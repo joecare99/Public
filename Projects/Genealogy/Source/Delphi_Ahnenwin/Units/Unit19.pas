@@ -234,6 +234,18 @@ begin
 end;
 
 procedure TForm19.alphlist;
+var
+  sl: TStringList;           //[ebp-4]   TStringList der aufzubauenden Zeilen
+  s: AnsiString;             //[ebp-8]   Namens-/Datums-Bruchstueck
+  datum: AnsiString;         //[ebp-0C]  Datumsschluessel (#15 + J/M/T)
+  len: Integer;              //[ebp-10]  Length(gvar_0061F038)
+  sechs: AnsiString;         //[ebp-14]  6-Zeichen-Block (Nummer)
+  block: AnsiString;         //[ebp-20]  6-Zeichen-Block fuer StrToInt
+  tmp: AnsiString;           //[ebp-24]/[ebp-58]/[ebp-8C] Trim-Ergebnisse
+  d1, d2, d3: AnsiString;    //[ebp-34..3C]/[ebp-68..70]/[ebp-9C..A4] Datumsteile
+  dat, norm: AnsiString;     //[ebp-30]/[ebp-64]/[ebp-98] und [ebp-2C]/[ebp-60]/[ebp-94]
+  fj, fm, ft: AnsiString;    //[ebp-40]/[ebp-48]/[ebp-50] Format-Ergebnisse
+  i, n: Integer;             //EBX/ESI   Schleifenzaehler / Blockanzahl
 begin
   { (00557514) Alphabetische Liste: wenn CheckBox7 gesetzt ist, werden
     zuerst vier Zeilen in Table14 eingefuegt (zwei Leerzeilen, die
@@ -265,14 +277,195 @@ begin
       DataModule2.Table14Zeile.AsString := ' ';   //00557621-00557635
       DataModule2.Table14.Post;                   //0055763B-0055764A
     end;
-    { TODO: Listing fehlt noch - Teil 2 ab 00557650 }
+    //00557650-0055765B: innerer Exception-Frame (push ebp / push 557CF8 /
+    //push fs:[eax] / mov fs:[eax],esp); Handler 557CF8 -> @HandleFinally,
+    //Resume 557CFD -> 00557CCD. Der Quelltext-try wird beim Abbau
+    //00557CC0..00557CF7 dokumentiert (KONVENTION).
+    try
+      sl := TStringList.Create;                        //0055765E-0055766A (dl=1)
+      len := Length(gvar_0061F038);                    //0055766D-00557677 (@LStrLen -> [ebp-10])
+      //0055767A-00557688: fild [ebp-10], fdiv [557DB0] = 7:Single, @ROUND
+      //-> ESI. Im Gegensatz zur toten Rechnung in nachf (0055820A) wird
+      //das Ergebnis hier als Schleifengrenze benutzt.
+      n := Round(len / 7);
+      //0055768A-0055768C: test esi,esi / jle 00557BAF ueberspringt die
+      //Schleife bei n <= 0 (for i := 1 to n hat hier dieselbe Wirkung).
+      for i := 1 to n do
+      begin
+        //00557692: EBX := 1 (i), 00557697/0055769A: @LStrClr([ebp-8]).
+        s := '';
+        //0055769F-005576AC: @LStrLAsg([ebp-0C], 557DBC). Das Literal ist
+        //9 Zeichen: #15 + 8 Leerzeichen (IDA zeigt nur die Leerzeichen;
+        //Laengenfeld 557DB8 = 9, spaeter LStrDelete(...,9) bei 00557C86).
+        datum := #15 + '        ';
+        //005576AC-005576C7: EDI = (i-1)*8-(i-1)+1 = (i-1)*7+1, dann
+        //@LStrCopy(gvar_0061F038, EDI, 6) -> [ebp-14].
+        sechs := Copy(gvar_0061F038, (i - 1) * 7 + 1, 6);
+        //005576CC-005576D9: @LStrCmp([ebp-14],'000000') / je 00557BA7
+        //-> eine rein numerische (unbesetzte) Nummer wird ausgelassen.
+        if sechs = '000000' then
+          Continue;
+        //005576DF-005576EF: @LStrCopy(gvar_0061F038, (i-1)*7+1, 6) -> [ebp-20]
+        block := Copy(gvar_0061F038, (i - 1) * 7 + 1, 6);
+        //005576F4-00557715: StrToInt(block) als Variant (varInteger in
+        //[ebp-1C]/[ebp-18]) an Table9.FindKey (DataModule2+9C, ecx=0 =
+        //ein Schluesselwert). Die 6 Ziffern sind der Tabellenschluessel.
+        DataModule2.Table9.FindKey([StrToInt(block)]);
+        //0055771A-0055773E: Table9Gebjahr.AsString (vtbl+60) -> [ebp-28],
+        //Trim -> [ebp-24], cmp/jbe 00557874. Leeres Gebjahr fuehrt zur
+        //Taufdatum-Pruefung (Teil 2c).
+        tmp := Trim(DataModule2.Table9Gebjahr.AsString);
+        if tmp <> '' then
+        begin
+          //00557744-00557793: fuenf @LStrCatN-Argumente in push-Reihenfolge
+          //= Ergebnisreihenfolge (Präzedenz nachf 00557F70..DC).
+          d1 := DataModule2.Table9Gebtag.AsString;     //[ebp-34]  (+894)
+          d2 := DataModule2.Table9Gebmonat.AsString;   //[ebp-38]  (+898)
+          d3 := DataModule2.Table9Gebjahr.AsString;    //[ebp-3C]  (+89C)
+          dat := d1 + '.' + d2 + '.' + d3;             //00557796-0055779E
+          sub_00550DA0(dat, norm);                     //005577A3-005577AE
+          s := s + ' * ' + norm;                       //005577AE-005577B9 (@LStrCat3)
+          //005577BE-0055786A: push #15 (557DF8) + versteckter
+          //Format-Ergebniszeiger @[ebp-40] auf dem Stack; Format('%4s',
+          //[jahr]) schreibt nach [ebp-40], '%2s' nach [ebp-48]/[ebp-50];
+          //@LStrCatN(4) setzt datum = #15 + jahr + monat + tag ( ueberschreibt
+          //den 9-Zeichen-Platzhalter von 0055769F).
+          fj := Format('%4s', [DataModule2.Table9Gebjahr.AsString]);
+          fm := Format('%2s', [DataModule2.Table9Gebmonat.AsString]);
+          ft := Format('%2s', [DataModule2.Table9Gebtag.AsString]);
+          datum := #15 + fj + fm + ft;                 //00557862-0055786A
+          //0055786F jmp 005579D5 -> direkt zur Sterbedatum-Pruefung.
+        end
+        else
+        begin
+          //00557874-00557898: Table9Taufjahr.AsString (+8AC) -> [ebp-5C],
+          //Trim -> [ebp-58], cmp/jbe 005579D5 (leer = kein Taufdatum).
+          tmp := Trim(DataModule2.Table9Taufjahr.AsString);
+          if tmp <> '' then
+          begin
+            //0055789E-005578F8: tauftag + '.' + taufmonat + '.' + taufjahr
+            //(+8A4/+8A8/+8AC), @LStrCatN(5) -> [ebp-64].
+            d1 := DataModule2.Table9Tauftag.AsString;     //[ebp-68]
+            d2 := DataModule2.Table9Taufmonat.AsString;   //[ebp-6C]
+            d3 := DataModule2.Table9Taufjahr.AsString;    //[ebp-70]
+            dat := d1 + '.' + d2 + '.' + d3;             //005578F3-005578F8
+            sub_00550DA0(dat, norm);                     //00557900-0055790B
+            s := s + ' ~ ' + norm;                       //0055790B-00557913 (557E1C)
+            //00557918-005579D0: #15 + %4s(taufjahr) + %2s(taufmonat) +
+            //%2s(tauftag); Ergebnis [ebp-74]/[ebp-7C]/[ebp-84].
+            fj := Format('%4s', [DataModule2.Table9Taufjahr.AsString]);
+            fm := Format('%2s', [DataModule2.Table9Taufmonat.AsString]);
+            ft := Format('%2s', [DataModule2.Table9Tauftag.AsString]);
+            datum := #15 + fj + fm + ft;                 //005579C2-005579D0
+          end;
+        end;
+        //005579D5-00557A05: Table9Stjahr.AsString (+8C4) -> [ebp-90],
+        //Trim -> [ebp-8C], cmp/jbe 00557AAB (unabhaengig vom Geb-/Tauf-Zweig).
+        tmp := Trim(DataModule2.Table9Stjahr.AsString);
+        if tmp <> '' then
+        begin
+          //00557A0B-00557A82: sttag + '.' + stmonat + '.' + stjahr
+          //(+8BC/+8C0/+8C4), @LStrCatN(5) -> [ebp-98].
+          d1 := DataModule2.Table9Sttag.AsString;        //[ebp-9C]
+          d2 := DataModule2.Table9Stmonat.AsString;      //[ebp-A0]
+          d3 := DataModule2.Table9Stjahr.AsString;       //[ebp-A4]
+          dat := d1 + '.' + d2 + '.' + d3;              //00557A77-00557A82
+          sub_00550DA0(dat, norm);                      //00557A87-00557A93
+          //00557A98-00557AA6: @LStrCatN(3) mit s, ' + ', norm (557E28).
+          s := s + ' + ' + norm;
+        end;
+        //00557AAB-00557ABC: gvar_0253692C (aus 61D4E0) mit 'Vorf'
+        //vergleichen (@LStrCmp, 557E34), jne 00557B2A.
+        if gvar_0253692C = 'Vorf' then
+        begin
+          //00557ABE-00557B25: @LStrCatN(6) inpush-Reihenfolge =
+          //Ergebnisreihenfolge: Table9Name (+880), ' ', Table9Vornamen
+          //(+884), datum ([ebp-0C]), s ([ebp-8]), '$' (557E44) -> [ebp-0A8],
+          //dann TStringList.Add (vtbl+38). Der 'Nach'-Zweig baut exakt
+          //dieselbe Zeile (Original-Quirk: beide lesen +880/+884).
+          sl.Add(DataModule2.Table9Name.AsString + ' ' +
+            DataModule2.Table9Vornamen.AsString + datum + s + '$');
+        end
+        //00557B2A-00557B3B: Vergleich mit 'Nach' (557E50), jne 00557BA7.
+        else if gvar_0253692C = 'Nach' then
+        begin
+          //00557B3D-00557BA4: [ebp-0B8] = +880, [ebp-0BC] = +884,
+          //Ergebnis [ebp-0B4], Add - identisch zum Vorf-Zweig.
+          sl.Add(DataModule2.Table9Name.AsString + ' ' +
+            DataModule2.Table9Vornamen.AsString + datum + s + '$');
+        end;
+        //00557BA7-00557BA9: inc ebx / dec esi / jne 00557697 (naechster
+        //Block). Das '$' steht am ENDE der Zeile; der spaetere
+        //Copy(Pos('$')+1,19) liefert deshalb leer (siehe Teil 2e).
+      end;
+      //00557BAF-00557BB9: sl.Sorted := True (dl=1, TStringList.SetSorted).
+      sl.Sorted := True;
+      //00557BB9-00557BC6: esi := sl.Count - 1 (GetCount vtbl+14);
+      //jl 00557CC0 ueberspringt die Ausgabe bei einer leeren Liste.
+      //00557BCC-00557BCD: inc esi, ebx := 0.
+      for i := 0 to sl.Count - 1 do
+      begin
+        //00557BCF-00557BDC: s := sl.Strings[i] (Get vtbl+0C -> [ebp-8]).
+        s := sl.Strings[i];
+        //00557BDC-00557BE9: Table14.Append (DataModule2+0E0).
+        DataModule2.Table14.Append;
+        //00557BEE-00557C05: zweites Get nach [ebp-0C4] fuer Pos('$').
+        //00557C05-00557C33: Copy(sl[i], Pos('$',sl[i])+1, 19) -> [ebp-0C0]
+        //(@LStrPos/@LStrCopy, versteckter Ergebniszeiger @[ebp-0C0]).
+        //Da das '$' am Ende der Zeile steht (Teil 2d), ist das Ergebnis
+        //fuer jede Zeile leer - Original-Quirk, bewusst nicht "korrigiert".
+        //00557C38-00557C4D: Table14Nm.AsString := Copy(...) ([eax+1EC], vtbl+0B0).
+        DataModule2.Table14Nm.AsString := Copy(sl[i], Pos('$', sl[i]) + 1, 19);
+        //00557C53-00557C6A: Delete(s, Pos('$',s), 19) - entfernt das '$'.
+        Delete(s, Pos('$', s), 19);
+        //00557C6F-00557C86: Delete(s, Pos(#15,s), 9) - entfernt den
+        //9-Zeichen-Datumsschluessel (#15 + J/M/T bzw. Platzhalter).
+        Delete(s, Pos(#15, s), 9);
+        //00557C8B-00557C9D: Table14Zeile.AsString := s ([eax+1E8], vtbl+0B0).
+        DataModule2.Table14Zeile.AsString := s;
+        //00557CA3-00557CB2: Table14.Post (vtbl+248).
+        DataModule2.Table14.Post;
+        //00557CB8-00557CBA: inc ebx / dec esi / jne 00557BCF.
+      end;
+    finally
+      //00557CC0-00557CC8: innerer Frame wird abgebaut (xor eax,eax /
+      //pop edx / 2x pop ecx / mov fs:[eax],edx / push 557CFF).
+      //00557CCD-00557CD8: verschachtelter Exception-Frame (push 557CED);
+      //Handler 557CED -> @HandleAnyException, @DoneExcept @00557CF2,
+      //Normalende jmp 557CF7. Das entspricht einem try..except mit
+      //leerem Except-Koerper um sl.Free. Der aeussere innere Handler
+      //00557CF8 -> @HandleFinally, Resume 00557CFD -> 00557CCD.
+      try
+        sl.Free;                                     //00557CDB-00557CE3 (TObject.Free)
+      except
+      end;
+    end;
+    //00557CFF: Sprungziel des CheckBox7-Guards (je 00557546). Ohne
+    //gesetzte Box wird nur dieser Rest ausgefuehrt.
+    //00557D07-00557D13: Pos('Vor', gvar_0253692C) > 0 (@LStrPos,
+    //Literal 557E60), jle 00557D41.
+    if Pos('Vor', gvar_0253692C) > 0 then
+    begin
+      //00557D15-00557D3C: weiteres try..except mit leerem Koerper
+      //(Handler 557D37 -> @HandleAnyException, @DoneExcept 00557D3C,
+      //Normalende jmp 00557D41). gvar_0061F058 ist in AHNGlobals als
+      //Integer deklariert, im Original aber ein Objektzeiger
+      //(mov eax,[0061F058] / call TObject.Free) - daher der Cast.
+      try
+        TObject(Pointer(gvar_0061F058)).Free;        //00557D23-00557D28
+      except
+      end;
+    end;
   finally
     //00557D4E-00557D73: @LStrArrayClr([ebp-C8],2B) = C8..20,
     //@LStrClr([ebp-14]), @LStrArrayClr([ebp-C],2) = 0C/08 - nur
     //verwaltete Lokale. Exception-Pfad 557D74 -> @HandleFinally ->
     //jmp 557D4E, Resume 557D7B, Epilog 00557D7B-00557D81
     //(pop edi/esi/ebx, mov esp,ebp, pop ebp, ret). Der innere
-    //Exception-Frame @00557650 (Handler 557CF8) kommt mit Teil 2.
+    //Exception-Frame @00557650 (Handler 557CF8, Resume 557CFD) wurde
+    //oben als try/finally mit try/except um sl.Free nachgebildet; die
+    //W1036 fuer sl ist erwartungskonform, weil die Original-Prolog-
+    //Nullschleife [ebp-4] (= sl) auf 0 setzt, bevor Create laeuft.
   end;
 end;
 
