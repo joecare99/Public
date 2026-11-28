@@ -684,9 +684,9 @@ Legend: **done** = the body was reconstructed from the listing,
 
 ## Unit22
 
-- methods: 2, reconstructed: 1, open: 1
+- methods: 2, reconstructed: 2, open: 0
 
-  - open `SpeedButton1Click`  @`0054E0D4`
+  - done `SpeedButton1Click`  @`0054E0D4`
   - done `SpeedButton2Click`  @`0054F568`
 
 ## Unit23
@@ -868,4 +868,4 @@ Legend: **done** = the body was reconstructed from the listing,
 
 ## Total
 
-- methods: 659, reconstructed: 647, open: 12
+- methods: 659, reconstructed: 648, open: 11
