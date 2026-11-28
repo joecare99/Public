@@ -637,7 +637,7 @@ Legend: **done** = the body was reconstructed from the listing,
 
 ## Unit19
 
-- methods: 23, reconstructed: 19, open: 4
+- methods: 23, reconstructed: 20, open: 3
 
   - done `sub_00550AB8`  @`00550AB8`
   - done `sub_00550B5C`  @`00550B5C`
@@ -653,9 +653,9 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `namgv`  @`0055748C`
   - done `vorchron`  @`005574B4`
   - done `voralph`  @`005574EC`
-  - open `alphlist`  @`00557514`
+  - open `alphlist`  @`00557514`  (Teil 1 00557514..0055764A DONE 2026-11-28, Teil 2 offen ab 00557650)
   - done `vorf`  @`00557E64`
-  - open `nachf`  @`00557E8C`
+  - done `nachf`  @`00557E8C`
   - done `BitBtn1Click`  @`00558730`
   - done `FormShow`  @`005587E0`
   - done `Button3Click`  @`00558850`
@@ -868,4 +868,4 @@ Legend: **done** = the body was reconstructed from the listing,
 
 ## Total
 
-- methods: 659, reconstructed: 641, open: 18
+- methods: 659, reconstructed: 642, open: 17
