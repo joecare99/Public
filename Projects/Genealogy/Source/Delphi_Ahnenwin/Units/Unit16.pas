@@ -184,8 +184,303 @@ begin
 end;
 
 procedure TForm16.Speichernunter1Click;
+const
+  //84 Zeichen (55D1C8): das Original baut je Kopfzeile ein
+  //@LStrCat3(Temp, DASHES, [ebp-8]) - bei htm-Dateien haengt [ebp-8] ein
+  //'<p>' an den Trennstrich an.
+  DASHES = '------------------------------------------------------------------------------------';
+var
+  F: TextFile;               //[ebp-1DC] TextFile-Record (AssignFile/Writeln/CloseFile)
+  s: AnsiString;             //[ebp-8]   '' oder '<p>' bei 'htm' im Dateinamen
+  tab: AnsiString;           //[ebp-0C]  #9 (55CF84) Spaltentrenner der Datenzeilen
+  cap: AnsiString;           //Form15.QRLabel3.Caption (Kopf-Variante)
 begin
-  { TODO: Listing fehlt noch - Originaladresse siehe Deklaration. }
+  { (0055BDB0) Bericht als Textdatei sichern: der SaveDialog liefert den
+    Zieldateinamen; je nach Modus (gvar_0253692C) wird ein anderer
+    Berichtskopf geschrieben, danach - je nach QRLabel3-Caption - die
+    Daten aus Table22 (Namens-/Ortsregister), Table14 ( Personenlisten)
+    oder Table27 (Namensvorsteher). Der Modus 'OFB' schreibt zusaetzlich
+    die globalen Ueberschriften. }
+  //0055BDB3-0055BDC2: mov ecx,56 = 86 -> 172 Slots [ebp-4]..[ebp-2B4]
+  //Nullschleife (2 push 0 je Lauf + push ecx), dann push ecx/ebx/esi;
+  //Self nach EBX, gvar_0253692C nach ESI.
+  //0055BDCC-0055BDD5: SEH-Frame (push ebp / push 55CF6C / push fs:[eax] /
+  //mov fs:[eax],esp); Handler 55CF6C -> @HandleFinally; der Finally-Koerper
+  //0055CF08-0055CF6B raeumt nur verwaltete Slots (siehe unten).
+  try
+    //0055BDD8-0055BE13: s := ''; tab := #9; Filter und DefaultExt setzen.
+    s := '';
+    tab := #9;                                             //0055BDE0
+    SaveDialog1.Filter := 'Text-Dateien (*.txt)|*.txt';     //0055BDF6
+    SaveDialog1.DefaultExt := 'txt';                        //0055BE09
+    if SaveDialog1.Execute then                             //0055BE13-0055BE20 (je -> 0055CEFB)
+    begin
+      //0055BE26-0055BE4F: leeren Dateinamen ausschliessen (Trim, jbe -> Ende).
+      if Trim(SaveDialog1.FileName) <> '' then
+      begin
+        //0055BE55-0055BE87: bei 'htm' im Dateinamen s := '<p>' (55CFCC, LStrLAsg).
+        if Pos('htm', SaveDialog1.FileName) > 0 then
+          s := '<p>';
+        //0055BE87-0055BEB4: AssignFile + Rewrite + @_IOTest.
+        AssignFile(F, SaveDialog1.FileName);               //0055BEA4
+        Rewrite(F);                                        //0055BEAF
+        //0055BEB9: [ebp-4] := '' (compilergeneriertes Leeren eines Temp-Slots).
+        //0055BEC1-0055BF56: der 'htm'-Test wird EIN ZWEITES MAL ausgefuehrt
+        //(Quirk: s wird erneut auf '<p>' gesetzt), dann vier Kopfzeilen
+        //via Write0Bool + WriteLn + _IOTest.
+        if Pos('htm', SaveDialog1.FileName) > 0 then       //0055BEDD
+        begin
+          Writeln(F, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">'); //0055BEF3
+          Writeln(F, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->'); //0055BF0D
+          Writeln(F, '<HTML>');                             //0055BF27
+          Writeln(F, '<BODY>');                             //0055BF41
+        end;
+        //0055BF5B-0055C043: Modus-Gate: 15 LStrCmp-Vergleiche, alle
+        //springen bei Gleichheit nach 0055C049; ein unbekannter Modus
+        //springt direkt auf 0055CEFB (Frame-Abbau OHNE CloseFile - Quirk).
+        if (gvar_0253692C = 'OLPN') or (gvar_0253692C = 'OLAP') or
+           (gvar_0253692C = 'NLBO') or (gvar_0253692C = 'NLAP') or
+           (gvar_0253692C = 'famb') or (gvar_0253692C = 'OFB') or
+           (gvar_0253692C = 'Einz') or (gvar_0253692C = 'Dopp') or
+           (gvar_0253692C = 'basa') or (gvar_0253692C = 'Sppr') or
+           (gvar_0253692C = 'Sppo') or (gvar_0253692C = 'Vorf') or
+           (gvar_0253692C = 'Nach') or (gvar_0253692C = 'Schacht') or
+           (gvar_0253692C = 'Tiny') then
+        begin
+          //0055C049-0055C0B9: 'Einz' - Kopfzeilen, danach ein Trennstrich
+          //als Cat3(DASHES,s) in [ebp-1F4].
+          if gvar_0253692C = 'Einz' then
+          begin
+            Writeln(F, 'Einzelpersonen');                   //0055C057
+            Writeln(F, '( = Personen ohne Eltern, Kinder, Ehe o.' + #228 + '., nicht adoptiert)'); //0055C071
+            Writeln(F, DASHES + s);                         //0055C08B (@LStrCat3)
+          end;
+          //0055C0B9-0055C129: 'Dopp'.
+          if gvar_0253692C = 'Dopp' then
+          begin
+            Writeln(F, 'Doppelte (?) Eintr' + #228 + 'ge');  //0055C0C7
+            Writeln(F, '( = Personen mit gleichen Namen, Vornamen, Geb.-Jahr, Taufjahr und Sterbejahr)'); //0055C0E1
+            Writeln(F, DASHES + s);                         //0055C0FB
+          end;
+          //0055C129-0055C384: 'Vorf' - zwei Varianten je nach Caption von
+          //Form15.QRLabel3 ([gvar_0061EF10]+2F8, GetCaption).
+          if gvar_0253692C = 'Vorf' then
+          begin
+            cap := Form15.QRLabel3.Caption;                 //0055C13B
+            if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
+            begin
+              Writeln(F, cap);                              //0055C1AF
+              Writeln(F, DASHES + s);                       //0055C1CA (Cat3)
+              Writeln(F, gvar_02536934);                    //0055C1F8
+              Writeln(F, DASHES + s);                       //0055C215 (Cat3)
+            end
+            else
+            begin
+              Writeln(F, 'Vorfahren von ');                 //0055C248
+              //0055C262..C2A1 / C2BB..C2FA / C317..C356: dreimal
+              //"wenn htm -> <br>"; der mittlere Trennstrich ist hier der
+              //nackte Literal (ohne s).
+              if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C287
+              Writeln(F, DASHES);                           //0055C2A1
+              if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C2E0
+              Writeln(F, gvar_02536934);                    //0055C2FA
+              if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C33C
+              Writeln(F, DASHES + s);                       //0055C356 (Cat3)
+            end;
+          end;
+          //0055C384-0055C429: 'famb'.
+          if gvar_0253692C = 'famb' then
+          begin
+            Writeln(F, 'Familienblatt');                    //0055C396
+            Writeln(F, DASHES + s);                         //0055C3B0
+            Writeln(F, gvar_02536934);                      //0055C3DE
+            Writeln(F, DASHES + s);                         //0055C3FB
+          end;
+          //0055C429-0055C55B: 'OFB' - wie 'Vorf' zwei Caption-Varianten.
+          if gvar_0253692C = 'OFB' then
+          begin
+            cap := Form15.QRLabel3.Caption;                 //0055C43B
+            if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
+            begin
+              Writeln(F, cap);                              //0055C4B1
+              Writeln(F, DASHES + s);                       //0055C4C6 (Cat3)
+            end
+            else
+            begin
+              Writeln(F, 'OFB');                            //0055C4F6
+              Writeln(F, gvar_02536438);                    //0055C510
+              Writeln(F, DASHES + s);                       //0055C52D (Cat3)
+            end;
+          end;
+          //0055C55B-0055C5B1: 'NLAP' - Namensliste aller Personen.
+          if gvar_0253692C = 'NLAP' then
+          begin
+            Writeln(F, 'Namensliste aller Personen');       //0055C569
+            Writeln(F, DASHES + s);                         //0055C583
+          end;
+          //0055C5B1-0055C60A: 'NLBO' - Titel aus gvar_02536930.
+          if gvar_0253692C = 'NLBO' then
+          begin
+            Writeln(F, gvar_02536930);                      //0055C5BF
+            Writeln(F, DASHES + s);                         //0055C5DC
+          end;
+          //0055C60A-0055C660: 'OLAP'.
+          if gvar_0253692C = 'OLAP' then
+          begin
+            Writeln(F, 'Ortsliste f' + #252 + 'r alle Personen'); //0055C618
+            Writeln(F, DASHES + s);                              //0055C632
+          end;
+          //0055C660-0055C6B9: 'OLPN'.
+          if gvar_0253692C = 'OLPN' then
+          begin
+            Writeln(F, gvar_02536930);                      //0055C66E
+            Writeln(F, DASHES + s);                         //0055C68B
+          end;
+          //0055C6B9-0055C712: 'Sppr'.
+          if gvar_0253692C = 'Sppr' then
+          begin
+            Writeln(F, gvar_02536930);                      //0055C6C7
+            Writeln(F, DASHES + s);                         //0055C6E4
+          end;
+          //0055C712-0055C76B: 'Sppo'.
+          if gvar_0253692C = 'Sppo' then
+          begin
+            Writeln(F, gvar_02536930);                      //0055C720
+            Writeln(F, DASHES + s);                         //0055C73D
+          end;
+          //0055C76B-0055C7C1: 'Tiny'.
+          if gvar_0253692C = 'Tiny' then
+          begin
+            Writeln(F, 'Tiny-Tafel');                       //0055C779
+            Writeln(F, DASHES + s);                         //0055C793
+          end;
+          //0055C7C1-0055C976: 'Nach' - wieder zwei Caption-Varianten.
+          if gvar_0253692C = 'Nach' then
+          begin
+            cap := Form15.QRLabel3.Caption;                 //0055C7D3
+            if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
+            begin
+              Writeln(F, cap);                              //0055C847
+              Writeln(F, DASHES + s);                       //0055C862
+              Writeln(F, gvar_02536934);                    //0055C890
+              Writeln(F, DASHES + s);                       //0055C8AD
+            end
+            else
+            begin
+              Writeln(F, gvar_0061F028);                    //0055C8E0
+              Writeln(F, DASHES + s);                       //0055C8FD
+              Writeln(F, gvar_02536934);                    //0055C92B
+              Writeln(F, DASHES + s);                       //0055C948
+            end;
+          end;
+          //0055C976-0055CA1E: 'Schacht'.
+          if gvar_0253692C = 'Schacht' then
+          begin
+            Writeln(F, gvar_02536930);                      //0055C988
+            Writeln(F, DASHES + s);                         //0055C9A5
+            Writeln(F, gvar_02536934);                      //0055C9D3
+            Writeln(F, DASHES + s);                         //0055C9F0
+          end;
+          //0055CA1E-0055CA4C: Datenloop-Weiche: Nach/Vorf/OFB ->
+          //0055CA4C, basa/Sppr/Sppo -> 0055CC92, alle anderen ->
+          //0055CD44. Die drei Zweige laufen danach gemeinsam in den
+          //Fuss (0055CE1C).
+          if (gvar_0253692C = 'Nach') or (gvar_0253692C = 'Vorf') or
+             (gvar_0253692C = 'OFB') then
+          begin
+            //0055CA4C-0055CAA8: Caption von Form15.QRLabel3 [2F8]
+            //entscheidet ueber Namens-/Ortsregister (Table22) oder
+            //Personenliste (Table14).
+            cap := Form15.QRLabel3.Caption;                 //0055CA4C
+            if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
+            begin
+              //0055CAA8-0055CB6A: Table22 [1B4] open/first; der
+              //EOF-Test steht doppelt (Schleifenkopf 0055CB6A und
+              //Rueckweg 0055CB7E) - wie in Unit18/Unit19 uebernommen.
+              DataModule2.Table22.Open;                     //0055CAA8
+              DataModule2.Table22.First;                    //0055CABA
+              while not DataModule2.Table22.EOF do
+              begin
+                //0055CAD1-0055CB39: @LStrCatN(4) in Push-Reihenfolge
+                //= No (1BC) + #9 ([ebp-0C]) + Zus (1C0) + s ([ebp-8]).
+                Writeln(F, DataModule2.Table22No.AsString + tab +
+                           DataModule2.Table22Zus.AsString + s);
+                DataModule2.Table22.Next;                   //0055CB3E
+              end;
+            end
+            else
+            begin
+              //0055CB89-0055CC45: Table14 [0E0] open/first, mit
+              //demselben doppelten EOF-Test (0055CC45/0055CC59).
+              DataModule2.Table14.Open;                     //0055CB89
+              DataModule2.Table14.First;                    //0055CB9B
+              while not DataModule2.Table14.EOF do
+              begin
+                //0055CBB2-0055CC14: CatN(4) = Zeile (1E8) + #9 +
+                //Nm (1EC) + s.
+                Writeln(F, DataModule2.Table14Zeile.AsString + tab +
+                           DataModule2.Table14Nm.AsString + s);
+                DataModule2.Table14.Next;                   //0055CC19
+              end;
+            end;
+          end
+          else
+          begin
+            //0055CC64-0055CC92: Weiche basa/Sppr/Sppo -> 0055CC92,
+            //sonst -> 0055CD44.
+            if (gvar_0253692C = 'basa') or (gvar_0253692C = 'Sppr') or
+               (gvar_0253692C = 'Sppo') then
+            begin
+              //0055CC92-0055CD25: Table27 [1F8] open/first; der
+              //EOF-Test steht wieder doppelt (0055CCB6/0055CD39).
+              DataModule2.Table27.Open;                     //0055CC92
+              DataModule2.Table27.First;                    //0055CCA4
+              while not DataModule2.Table27.EOF do
+              begin
+                //0055CCB8-0055CCEF: @LStrCat haengt s ([ebp-8]) an
+                //Namvorn (20C) an - nur zwei Operanden, kein Tab.
+                Writeln(F, DataModule2.Table27Namvorn.AsString + s);
+                DataModule2.Table27.Next;                   //0055CCF9
+              end;
+            end
+            else
+            begin
+              //0055CD44-0055CE1C: alle uebrigen Modi schreiben aus
+              //Table14 [0E0]; ACHTUNG: hier ist die Reihenfolge der
+              //CatN(4)-Pushes Nm + #9 + Zeile + s - im Gegensatz zum
+              //Nach/Vorf/OFB-Zweig oben (Zeile + #9 + Nm + s).
+              DataModule2.Table14.Open;                     //0055CD44
+              DataModule2.Table14.First;                    //0055CD56
+              while not DataModule2.Table14.EOF do
+              begin
+                Writeln(F, DataModule2.Table14Nm.AsString + tab +
+                           DataModule2.Table14Zeile.AsString + s); //0055CD6D-0055CDCB
+                DataModule2.Table14.Next;                   //0055CDDA
+              end;
+            end;
+          end;
+          //0055CE1C-0055CEFB: gemeinsamer Fuss aller bekannten Modi.
+          Writeln(F, DASHES + s);                           //0055CE1C (Cat3)
+          Writeln(F, 'AHNENWIN 5.1 / ' + DateToStr(Now));   //0055CE4A-0055CE8D
+          //0055CE92-0055CEEB: dritter 'htm'-Test, dann HTML-Schluss.
+          if Pos('htm', SaveDialog1.FileName) > 0 then
+          begin
+            Writeln(F, '</BODY>');                          //0055CEB7
+            Writeln(F, '</HTML>');                          //0055CED1
+          end;
+          CloseFile(F);                                     //0055CEEB-0055CEF6 (@Close + @_IOTest)
+        end;
+      end;
+    end;
+  finally
+    //0055CEFB-0055CF78: Frame abbauen (xor eax / 3x pop / mov fs:[eax],edx),
+    //Resume-Push 55CF73, Epilog 0055CF73-0055CF78. Der Finally-Koerper
+    //0055CF08-0055CF6B raeumt ausschliesslich verwaltete Slots:
+    //@LStrClr([ebp-2B4]), @LStrArrayClr([ebp-2B0],26), ([ebp-218],3),
+    //([ebp-20C],7), ([ebp-1F0],4), @LStrClr([ebp-1E0]),
+    //@LStrArrayClr([ebp-10],4) - reines SEH-Aufraeumen, deshalb
+    //kommentarbewehrter leerer finally (KONVENTION).
+  end;
 end;
 
 procedure TForm16.SpeedButton1Click(Sender: TObject);
