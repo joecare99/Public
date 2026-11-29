@@ -170,11 +170,191 @@ begin
   gvar_025368A8 := 0;
 end;
 
+{ Die X-Koordinate eines Jahres. Das Original rechnet
+  (Jahr - Minimum) * Massstab mit fild/fmul/@ROUND, addiert 14 und
+  den als Integer gelesenen Single-Slot gvar_025368A0 als 64-Bit-Wert
+  (005C71D2..005C71FA und die zahlreichen Wiederholungen). }
+function fgrX(AYear, AMinimum: Integer; AScale: Double): Int64;
+begin
+  Result := Round((AYear - AMinimum) * AScale) + 14 + Trunc(gvar_025368A0);
+end;
+
+{ Der pixel-Koordinatenpunkt einer Jahreszahl: X = Round(x*Skala),
+  Y = AY +/- Round(Offset*Skala). 005C7200..005C722A (MoveTo,
+  Offset oberhalb) bzw. 005C7275..005C729F (LineTo, unterhalb). }
+procedure fgrPoint(AYear, AMinimum: Integer; AScale: Double;
+  AY: Integer; AOffset: Single; AAbove: Boolean; var X, Y: Integer);
+begin
+  X := Round(fgrX(AYear, AMinimum, AScale) * gvar_02536898);
+  if AAbove then
+    Y := AY - Round(AOffset * gvar_02536898)
+  else
+    Y := AY + Round(AOffset * gvar_02536898);
+end;
+
+{ Textausgabe einer Personen-Zeile. Das Original wiederholt den
+  Block 005C732E..005C73A2 (bzw. 005C7436..005C74AA, 005C750C..005C7580)
+  mit dem konstanten Offset 5 (5C958C). }
+procedure fgrTextOut(const AText, AYear: AnsiString;
+  AMinimum: Integer; AScale: Double; AY: Integer);
+var
+  px, py: Integer;
+begin
+  fgrPoint(StrToInt(AYear), AMinimum, AScale, AY, 5, False, px, py);
+  gvar_02536894.TextOut(px, py, AText);
+end;
+
 // 005C7068
 procedure TForm11.Fgr(ANummer, AMinimum: Integer; AScale: Double;
   AFlag, AY, AMax: Integer);
+var
+  sText, sTmp: AnsiString;           //[ebp-8]/[ebp-10]..[-80]
+  px, py: Integer;                   //Pixel-Koordinaten
+  foundYear: AnsiString;             //Gebjahr als Text
 begin
-  { TODO: Listing fehlt noch - Originaladresse siehe Deklaration. }
+  { (005C7068) Rekursive Zeichnung einer Person in der Familien-Grafik.
+    ANummer (EDX) ist die Person, AMinimum (ECX) das Startjahr, AScale
+    (qword [ebp+8]) der Massstab, AFlag ([ebp+10]) kennzeichnet
+    nichteheliche Verbindungen, AY ([ebp+14]) die Y-Linie und AMax
+    ([ebp+18]) die obere Jahresgrenze. }
+  //005C706B-005C7097: 88 verwaltete Slots [ebp-4]..[ebp-224],
+  //Self nach EDI (spaeter nicht benutzt), ANummer nach [ebp-4],
+  //AY nach ESI, DataModule2 nach EBX; SEH-Frame (Handler 5C94F6).
+  try
+    //005C709A-005C7116: Filter wie in geschachtelt1Click, wenn
+    //gvar_02536BA0 > 1; zusaetzlich DBText-Farbe $FFFF.
+    if gvar_02536BA0 > 1 then
+    begin
+      sTmp := 'gebjahr<=' + IntToStr(gvar_02536BA0) +
+        ' and taufjahr<=' + IntToStr(gvar_02536BA0);       //005C70DA (@LStrCatN 4)
+      DataModule2.Table9.Filter := sTmp;                   //005C70EC
+      DataModule2.Table9.Filtered := True;                 //005C70FE
+      Form1.DBText1.Color := $FFFF;                        //005C7116 (+7B4)
+    end;
+    //005C711B-005C7136: optionaler Praefix fuer uneheliche Kinder.
+    sText := '';                                           //005C711E
+    if AFlag = 1 then
+      sText := 'nichtehelich: ';                            //005C7131
+    //005C7136-005C7171: Indizes zuruecksetzen und an den Anfang.
+    DataModule2.Table9.IndexName := '';                    //005C7140
+    DataModule2.Table9.First;                              //005C714D
+    DataModule2.Table10.IndexName := 'nm';                 //005C715F ([ebx+0A4])
+    DataModule2.Table10.First;                             //005C716C
+    //005C7171-005C718F: Person suchen; nicht gefunden -> codeseitig
+    //zum Abschluss (005C832E).
+    //005C718F: nicht gefunden -> 005C832E (spaeterer Zweig, Teil 2).
+    if DataModule2.Table9.FindKey([ANummer]) then          //005C7188
+    begin
+      //005C7195-005C71B4: Geburtsjahr der Person (89C).
+      foundYear := Trim(DataModule2.Table9Gebjahr.AsString); //005C71B0 (nur Test)
+      if foundYear <> '' then
+      begin
+        //005C71BA-005C729F: der StrToInt bekommt den ROhen Feldwert
+        //(die 005C71BA liest das Feld erneut), nicht das getrimmte
+        //Ergebnis - deshalb hier AsString direkt verwenden.
+        foundYear := DataModule2.Table9Gebjahr.AsString;     //005C71C7
+        //Von (Jahr-Minimum)*Skala + 14 + Offset eine senkrechte
+        //Linie mit drei Pixel Abstand ober-/unterhalb.
+        fgrPoint(StrToInt(foundYear), AMinimum, AScale, AY, 3, True, px, py); //005C722A
+        gvar_02536894.MoveTo(px, py);
+        fgrPoint(StrToInt(foundYear), AMinimum, AScale, AY, 3, False, px, py); //005C729F
+        gvar_02536894.LineTo(px, py);
+      //005C72A4-005C73A7: mit Sterbejahr (8C4) wird die Zeile
+      //'Name Vorname (Geb - Gest)' (@LStrCatN 9) bei Offset 5
+      //unterhalb der Linie ausgegeben.
+      foundYear := DataModule2.Table9Gebjahr.AsString;
+      if Trim(DataModule2.Table9Stjahr.AsString) <> '' then
+      begin
+        sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+          DataModule2.Table9Vornamen.AsString + ' (' + foundYear +
+          ' - ' + DataModule2.Table9Stjahr.AsString + ')';    //005C7329 (@LStrCatN 9)
+        fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);    //005C73A2
+      end
+      //005C73AC-005C74AF: ohne Sterbe-, aber mit Beginnjahr (8D8)
+      //dieselbe Zeile mit dem Beginnjahr als zweitem Datum.
+      else if Trim(DataModule2.Table9Begjahr.AsString) <> '' then
+      begin
+        sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+          DataModule2.Table9Vornamen.AsString + ' (' + foundYear +
+          ' - ' + DataModule2.Table9Begjahr.AsString + ')'; //005C7431 (@LStrCatN 9)
+        fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);    //005C74AA
+      end
+      //005C74B4-005C7580: ohne beide Jahre nur '(Geb - )'
+      //(@LStrCatN 7, Konstante 5C9598 = '- )').
+      else
+      begin
+        sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+          DataModule2.Table9Vornamen.AsString + ' (' + foundYear +
+          ' - )';                                             //005C7507 (@LStrCatN 7)
+        fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);    //005C7580
+      end;
+      //005C7585-005C75E7: Ankerpunkt auf der Jahreslinie fuer die
+      //spateren Verbindungslinien (MoveTo ohne Y-Offset).
+      px := Round(fgrX(StrToInt(foundYear), AMinimum, AScale) * gvar_02536898);
+      gvar_02536894.MoveTo(px, AY);
+      end
+    //005C75EC-005C7AD8: kein Geburtsjahr, aber Taufjahr (8AC) -
+    //gleiche Senkrechte und Textzeilen, nur mit Taufdaten.
+    else if Trim(DataModule2.Table9Taufjahr.AsString) <> '' then
+    begin
+      foundYear := DataModule2.Table9Taufjahr.AsString;      //005C7636
+      fgrPoint(StrToInt(foundYear), AMinimum, AScale, AY, 3, True, px, py); //005C7693
+      gvar_02536894.MoveTo(px, py);
+      fgrPoint(StrToInt(foundYear), AMinimum, AScale, AY, 3, False, px, py); //005C770E
+      gvar_02536894.LineTo(px, py);
+      if Trim(DataModule2.Table9Stjahr.AsString) <> '' then
+      begin
+        sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+          DataModule2.Table9Vornamen.AsString + ' (' + foundYear +
+          ' - ' + DataModule2.Table9Stjahr.AsString + ')';    //005C77B9 (@LStrCatN 9)
+        fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);    //005C783B
+      end
+      else if Trim(DataModule2.Table9Begjahr.AsString) <> '' then
+      begin
+        sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+          DataModule2.Table9Vornamen.AsString + ' (' + foundYear +
+          ' - ' + DataModule2.Table9Begjahr.AsString + ')'; //005C78EB (@LStrCatN 9)
+        fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);    //005C796D
+      end
+      else
+      begin
+        //005C7977-005C7A66: '(Tauf - )' mit @LStrCatN(8),
+        //Konstante 5C9598 = '- )'.
+        sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+          DataModule2.Table9Vornamen.AsString + ' (' + foundYear +
+          ' - )';                                             //005C79E4 (@LStrCatN 8)
+        fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);    //005C7A66
+      end;
+      //005C7A6B-005C7ACE: Ankerpunkt der Tauf-Linie.
+      px := Round(fgrX(StrToInt(foundYear), AMinimum, AScale) * gvar_02536898);
+      gvar_02536894.MoveTo(px, AY);
+    end
+    //005C7AD8-005C7BAD: weder Geburt noch Taufe, aber ein
+    //gemerkter Vergleichsjahr-Wert in gvar_025368AC -> nur Name,
+    //TextPosition an dessen Jahr.
+    else if Trim(gvar_025368AC) <> '' then
+    begin
+      foundYear := gvar_025368AC;                             //005C7AE3
+      sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+        DataModule2.Table9Vornamen.AsString;                  //005C7B3A (@LStrCatN 4)
+      fgrTextOut(sTmp, foundYear, AMinimum, AScale, AY);      //005C7BA8
+    end
+    //005C7BB2-005C7C3D: ganz ohne Jahr steht der Name am
+    //globalen Offset gvar_025368A0 + 14 (als Integer gelesen).
+    else
+    begin
+      sTmp := sText + DataModule2.Table9Name.AsString + ' ' +
+        DataModule2.Table9Vornamen.AsString;                  //005C7BF7 (@LStrCatN 4)
+      px := Round((Trunc(gvar_025368A0) + 14) * gvar_02536898); //005C7C2B
+      py := AY + Round(5 * gvar_02536898);                    //005C7C0F
+      gvar_02536894.TextOut(px, py, sTmp);                    //005C7C38
+    end;
+    { TODO: Listing fehlt noch - Teil 4 ab 005C7C3D (Linien zu den Kindern) }
+  end;
+  finally
+    //005C94xx: aeusserer Finally-Koerper raeumt nur verwaltete Slots
+    //(wird im letzten Teil dokumentiert, KONVENTION: leerer finally).
+  end;
 end;
 
 // 005C95E4
