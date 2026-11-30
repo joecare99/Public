@@ -47,6 +47,8 @@ type
   published
     procedure TestOsterDatumNachMarch;
     procedure TestErsterSonntagAbstand;
+    procedure TestSonntagsNamen;
+    procedure TestOster2026;
   end;
 
 implementation
@@ -167,8 +169,25 @@ end;
 
 procedure TForm10ViewModelTests.TestErsterSonntagAbstand;
 begin
-  CheckEquals(62.0, TForm10ViewModel.OsterDatum(1990) -
+  CheckEquals(63.0, TForm10ViewModel.OsterDatum(1990) -
     TForm10ViewModel.ErsterSonntag(1990), 0.000001);
+end;
+
+procedure TForm10ViewModelTests.TestSonntagsNamen;
+begin
+  CheckEquals('Septuagesima', TForm10ViewModel.SonntagsName(1));
+  CheckEquals('Ostern', TForm10ViewModel.SonntagsName(10));
+  CheckEquals('Pfingsten', TForm10ViewModel.SonntagsName(17));
+  CheckEquals('Trinitatis', TForm10ViewModel.SonntagsName(18));
+  CheckEquals('', TForm10ViewModel.SonntagsName(19));
+end;
+
+procedure TForm10ViewModelTests.TestOster2026;
+begin
+  CheckEquals(EncodeDate(2026, 2, 1), TForm10ViewModel.ErsterSonntag(2026), 0.000001);
+  CheckEquals(EncodeDate(2026, 4, 5), TForm10ViewModel.OsterDatum(2026), 0.000001);
+  CheckEquals(EncodeDate(2026, 5, 31),
+    TForm10ViewModel.ErsterSonntag(2026) + 17 * 7.0, 0.000001);
 end;
 
 initialization

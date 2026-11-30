@@ -18,6 +18,8 @@ type
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
+    procedure TestAltersTextCa;
+    procedure TestAltersTextGenau;
   end;
 
 implementation
@@ -77,6 +79,19 @@ end;
 procedure THelperTests.TestUmlautObercase;
 begin
   CheckEquals('M' + #$C4 + 'LLER', AHNHelpers.UmlautObercase('m' + #$E4 + 'ller'));
+end;
+
+procedure THelperTests.TestAltersTextCa;
+begin
+  { Wie im Hauptdialog: Sterbemonat fehlt -> nur Jahr, mit "ca.". }
+  CheckEquals('ca. 98 J', AHNHelpers.AltersText(
+    '21', '01', '1971', '2069', '', '03', '', '', ''));
+end;
+
+procedure THelperTests.TestAltersTextGenau;
+begin
+  CheckEquals('13 T1 M 98 J ', AHNHelpers.AltersText(
+    '21', '01', '1971', '2069', '03', '03', '', '', ''));
 end;
 
 initialization

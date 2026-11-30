@@ -16,7 +16,7 @@ unit AHNHelpers;
 interface
 
 uses
-  SysUtils, StrUtils;
+  SysUtils, StrUtils, DateUtils;
 
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
@@ -30,7 +30,85 @@ function DatumNormalisiertUnit19(const ADatum: AnsiString): AnsiString;
 { 00550BFC: Grossbuchstaben inklusive deutscher Umlaute. }
 function UmlautObercase(const AText: AnsiString): AnsiString;
 
+{ 005D3A70: Alter aus Geburt/Taufe und Sterbedatum. }
+function AltersText(gebtag, gebmonat, gebjahr: string;
+  stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string;
+
 implementation
+
+function AltersText(gebtag, gebmonat, gebjahr: string;
+  stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string;
+var
+  ok, ausTauf: Boolean;
+  sT, sM, sJ: string;
+  dT, dM, dJ: Integer;
+begin
+  Result := '';
+  ausTauf := False;
+  if Trim(gebjahr) = '' then
+  begin
+    gebtag := tauftag;
+    gebmonat := taufmonat;
+    gebjahr := taufjahr;
+    ausTauf := True;
+  end;
+  sT := ''; sM := ''; sJ := '';
+  ok := True;
+  try
+    StrToDate(gebtag + '.' + gebmonat + '.' + gebjahr);
+  except
+    ok := False;
+  end;
+  if ok then
+    try
+      StrToDate(sttag + '.' + stmonat + '.' + stjahr);
+    except
+      ok := False;
+    end;
+  if ok then
+  begin
+    dT := StrToInt(sttag) - StrToInt(gebtag);
+    dM := StrToInt(stmonat) - StrToInt(gebmonat);
+    dJ := StrToInt(stjahr) - StrToInt(gebjahr);
+    if dT < 0 then
+    begin
+      Dec(dM);
+      try
+        dT := DaysInAMonth(StrToInt(gebjahr), StrToInt(gebmonat)) -
+              StrToInt(gebtag) + StrToInt(sttag);
+      except
+      end;
+    end;
+    if dM < 0 then
+    begin
+      Dec(dJ);
+      Inc(dM, 12);
+    end;
+    if dT > 0 then sT := IntToStr(dT) + ' T';
+    if dM > 0 then sM := IntToStr(dM) + ' M ';
+    if dJ > 0 then sJ := IntToStr(dJ) + ' J ';
+    if ausTauf then
+      Result := sJ
+    else
+      Result := sT + sM + sJ;
+  end
+  else
+  begin
+    if Trim(gebjahr) <> '' then
+      if Trim(stjahr) <> '' then
+        try
+          Result := IntToStr(StrToInt(stjahr) - StrToInt(gebjahr)) + ' J';
+        except
+        end;
+    if (Trim(gebtag) <> '') or (Trim(gebmonat) <> '') or
+       (Trim(sttag) <> '') or (Trim(stmonat) <> '') then
+      try
+        { @LStrCatN(3) setzt das Ergebnis NEU - nicht anhaengen. }
+        Result := 'ca. ' + IntToStr(StrToInt(stjahr) - StrToInt(gebjahr)) + ' J';
+      except
+      end;
+  end;
+end;
 
 function UmlautObercase(const AText: AnsiString): AnsiString;
 var

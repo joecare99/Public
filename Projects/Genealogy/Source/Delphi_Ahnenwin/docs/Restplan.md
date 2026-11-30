@@ -1278,6 +1278,29 @@ Ziel: alle lokalen Variablen mit sprechenden deutschen Namen versehen und wieder
 - Verifikation: voller `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 32 tests`; alle Dateien measure-konform; CrossReference unveraendert 659/659/0.
 - **SVN-Blocker**: `svn commit` scheitert an `E731001: Unknown hostname 'diskstation.fritz.box'` (Server nicht erreichbar). Alle Aenderungen lokal vorhanden und teilweise schon staged; Nach-Commit bei wiederhergestellter Verbindung.
 
+## Screenshot-Vergleich Hauptdialog (2026-11-30)
+
+Vergleich `AhnenWin51_main_org.PNG` vs `AhnenWin51_main_nio.PNG`. Drei funktionale Abweichungen gefunden und behoben:
+
+1. **Altersfeld**: Original `ca. 98 J`, Kopie `98 Jca. 98 J`. Ursache: `altersberechnung` haengte den `ca.`-Text an statt ihn zu setzen. Das Original nutzt an 005D3DFE `@LStrCatN(3)` mit dem Ergebnis als Ziel - das ersetzt den Inhalt. Fix in `AHNHelpers.AltersText` (neu, oeffentlich und testbar); `Unit1.altersberechnung` delegiert dorthin. Zwei DUnit-Tests (`TestAltersTextCa`, `TestAltersTextGenau`) sichern das Verhalten.
+2. **Bild**: Original vollstaendiges Portraet, Kopie schmaler Streifen. Ursache: `faktor := Graphic.Height / Image1.Height` (invertiert). Das Original rechnet mit `fdivrp st(1),st` = `Image1.Height / Graphic.Height`. Bei der 64x64-JPGdatei ergibt das 176 px statt 23 px. Beide Stellen in Unit1 (`anzeigen`, Bild-Umbenennung) korrigiert.
+3. **Ehe-Kennung**: Original `o-oS1994`, Kopie `ooS1994`. Das Original initialisiert die Kennung mit `6F2D6F03` = 'o-o' und setzt sie nur bei `Ehes` auf 'oo' (005D6A1E/005D6A52). Unsere Rekonstruktion war invertiert. Fix in `TForm1.ehenanz`.
+
+Weiterhin sichtbar, aber nicht funktional (vermutlich Theme-/DPI-bedingt oder aus dem Original-DFM): zusaetzliches Symbol rechts in der Menueleiste, blau umrandete Eingabefelder, Gitternetzlinien/Bildlaufleiste im rechten Grid, weisser statt grauer Hintergrund. `Form1.dfm` unterscheidet sich vom Originalresource nur in zwei `Active`-Werten (lfbh2/Repso2).
+
+Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 34 tests`; CrossReference unveraendert 659/659/0.
+
+## Screenshot-Vergleich Osterberechnung (2026-11-30)
+
+Vergleich `AhnenWin51_Osterb_org.PNG` vs `AhnenWin51_Osterb_nio.PNG`:
+
+1. **Sonntagsnamen verstuedelt** (`tuagesimaSex`, `gesimaSexage`, ...): `Copy(Sonntag, (N-1)*3+1, 12)` statt `*12`. Zusaetzlich enthielt die lokale Namenliste falsche Eintraege (Karfreitag, Christi Himmelfahrt, Fronleichnam) statt Judica, Quasimodo, Misericordia, Jubilate, Cantate, Rogate, Exaudi, Trinitatis. Die 18 Namen (je 12 Zeichen) stecken jetzt in `TForm10ViewModel.SonntagsName`; `rechnen` ruft sie auf. DUnit-Test `TestSonntagsNamen` prueft die Positionen 1/10/17/18.
+2. **Nur 13 statt 18 Zeilen**: `for N := 1 to 13` -> `1 to 18`. Ostern (Nr. 10) und Pfingsten (Nr. 17) erhalten wieder die `<uesu>`-Hervorhebung.
+3. **Off-by-one im ViewModel**: `OsterDatum` war `21.03 + O + D` statt `+ O + D + 1`; damit war Ostern 04.04 statt 05.04.2026. Korrigiert; `ErsterSonntag := OsterDatum - 63`. DUnit-Test `TestOster2026` prueft 01.02., 05.04. und 31.05.2026.
+4. **Zweites Drucker-Symbol**: `Form10.dfm` ist nach Rueckbenennung byteidentisch mit dem Originalresource; `SpeedButton3` wird weder im Original noch bei uns ausgeblendet. Vermutlich Capture-/Theme-Artefakt, nicht geaendert.
+
+Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; CrossReference unveraendert 659/659/0.
+
 ### Schritt 3: gvar_* -> sprechende Namen (abgeschlossen)
 - **Alle 351 globalen Variablen** in `AHNGlobals.pas` umbenannt (6159 Whole-Word-Ersetzungen in 30 Units und 2 Docs). Kein `gvar_` mehr im Quelltext (`grep` = 0 Treffer); Originaladressen bleiben in den Deklarationskommentaren.
 - **Hand-kuratiert** (bekannt aus der Rekonstruktion): `gvar_0253692C->gModus`, `gvar_02536BA0->gJahresFilter`, `gvar_02536B9C->gDatenPfad`, `gvar_0061F028->gListenTitel`, `gvar_0061F034->gNamensZeile`, `gvar_0061F050->gSortierteNamen`, `gvar_0061F054->gSortierteKekZeilen`, `gvar_0061F01C->gNummernKette`, `gvar_0061F040->gSuchKette`, `gvar_0061F0A0->gBildPfad`, `gvar_02536960->gHtmlDatei`, `gvar_0061F120->gGrafikSkala`, `gvar_011AE1C4->gChartRasterA`, `gvar_019764C4->gChartRasterB`, `gvar_0061F30C->gPersonenSpiegel` und ~35 weitere.
@@ -1285,3 +1308,21 @@ Ziel: alle lokalen Variablen mit sprechenden deutschen Namen versehen und wieder
 - **Zehn kommentare-only Adressmarken** (`gvar_0061F0F8` usw.) ebenfalls benannt (`gForm12Zeiger`, `gForm1Zeiger`, ...), generische Platzhalter `gvar_<ADDRESS>`/`gvar_...` in Kommentaren ebenfalls ersetzt.
 - **Encoding-Reparatur**: zwei per PowerShell-Generierung entstandene BOMs in `AHNGlobals.pas`/`Unit4.pas` entfernt; `Recon-Notizen.md` auf BOM+CRLF und tabs=0 normiert.
 - Verifikation: voller `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 32 tests`; `gvar_` Treffer in `Units\*.pas` = **0**; alle Units `BOM=False ... bareLF=0 tabs=0 shy=0`, alle Docs `BOM=True ... tabs=0`; CrossReference unveraendert 659/659/0.
+
+### Schritt 4: Familienblatt-HTML - E/A-Fehler behoben (2026-11-30)
+- Original `AhnenWin51_FamilienblH_org.PNG` zeigt das gefuellte Familienblatt im Browser; die Kopie `AhnenWin51_Familienbl_nio.PNG` zeigte eine leere Druckvorschau und meldete einen E/A-Fehler.
+- **Ursache**: `famblattx_daten` (005F2F6C) schreibt alle Detailzeilen in die **globale** Dateivariable `gHtmlDatei` (`TTextRec` 02536960). Unsere Rekonstruktion von `FamblHTML` hatte ein lokales `f: TextFile` angelegt und `gHtmlDatei` nie initialisiert. Der erste Aufruf von `famblattx_daten` lief auf ein ungueltiges Handle -> E/A-Fehler; die Datei brach mitten in der Bestattungszeile ab (`# ca 042070 Mosbach [Fri`).
+- **Fix**: alle 40 Datei-Operationen in `FamblHTML` (`AssignFile`, `Rewrite`, `WriteLn`, `CloseFile`) auf `TextFile(gHtmlDatei)` umgestellt, lokales `f` entfernt. Damit schreiben `FamblHTML` und `famblattx_daten` in dieselbe Datei - genau wie im Original. Danach folgt wieder `Browser(gDatenPfad + 'fambl.htm')`.
+- Das temporaere Diagnose-Programm zur Lokalisierung (`tools\FbmlTest.dpr`) wurde wieder entfernt.
+- **Follow-up zu `AhnenWin51_FamilienblH_fio.PNG`** (HTML erscheint jetzt, Inhalte aber abweichend): Ehe-Suche verglich `Table10Nummer` statt `Table10Epnum` (3B8) mit der Mutter -> Ehe-Zeilen fehlten; korrigiert. Mutter-Ausgabe nutzte `Table17` statt `Table9` (005F751C) -> falsche Person; korrigiert. Kommentarzeilen wurden mit CR dazwischen in eine Zeile geschrieben -> CR wird jetzt entfernt, jede Zeile mit `<BR>` beendet.
+
+### Schritt 5: Exakter HTML-Vergleich fambl_org.htm vs fambl_nio.htm (2026-11-30)
+- **`CARE Joe (DS 1) Be, (ID: I0001)`** statt `(DS 1), Be (ID: I0001)`: Reihenfolge von ID und Religion in der Namenszeile war vertauscht; korrigiert (ID zuerst, dann `, Religion` davor).
+- **`+ af 032069 Binau [Sterbeanzeige]`** statt `(TU) (ca. 98 J) [Sterbeanzeige]`: das Original setzt `(' + Table1Todesurs + ')'` (005F6142, CheckBox8/31C) und `(' + Table1Alter + ')'` (005F61C0, CheckBox15/330) als eigene Klammern vor die Quelle; eingebaut.
+- **`Lebt(e) in Baden [Qu.: Geburtsurkunde]`** statt `Lebt(e) in Baden`: das Original haengt keine Quelle an (005F65E8); entfernt.
+- **Fehlende Ehezeilen** (`oo (S): 3.4.1994 Adelsheim [Quelle2]`, `TZ:`, `o|o 5.6.2099 Nimmerland [Quelle3]`): wurden im Original pro Kind vor dem `<DL>` geschrieben (005F7BD5 ff.). Neue Prozedur `famblEheZeilen` in Unit1, aufgerufen in allen drei Kinder-Schleifen.
+- **Zu viele Personen**: die `nichteheliche(s) Kind(er)`- und Vater-Schleifen liefen bis `Eof` statt nur bis Nummer-Wechsel; jetzt `Break` bei `Nummer <> startNr`. Damit verschwinden die zusaetzlichen `Mutter:`-Bloecke aller anderen Personen.
+- **Laufzeitfehler `Table31: Operation bei geschlossener Datenmenge nicht ausfuehrbar`**: Im Original werden vor der Adoptionssuche `Table17` und `Table31` geoeffnet und ihre Indizes zurueckgesetzt (005F6713-005F6794). In unserer Rekonstruktion fehlte das; nachgetragen. Ausserdem `Table10.Open` in `famblEheZeilen` ergaenzt.
+- **Gleicher Fehler danach bei `Table16`**: vor `Table16.FindKey` in der Kinder-Schleife fehlt ein `Open`; nachgetragen. Build `SUCCESS`, 36 Tests gruen, EXE 21:57:39.
+- Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; CrossReference unveraendert 659/659/0.
+- Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; CrossReference unveraendert 659/659/0.

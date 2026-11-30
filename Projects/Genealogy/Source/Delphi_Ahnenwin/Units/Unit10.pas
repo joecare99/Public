@@ -246,7 +246,6 @@ procedure TForm10.rechnen(AJahr: AnsiString);
 var
   Datei: TextFile;             // ebp-1FC
   Jahr: string;                // ebp-2C - the copy of the parameter
-  Sonntag: string;             // ebp-30 - the 13 names of the Sundays
   N: Integer;                  // ebx - the year as a number
   Tag: Double;                 // ebp-28 - the day that is walked over the Sundays
 begin
@@ -270,8 +269,6 @@ begin
     WriteLn(Datei, '<emp15>');
 
     N := StrToInt(Jahr);
-    { The names of the 13 Sundays, each of them 12 characters long. }
-    Sonntag := 'SeptuagesimaSexagesima  Estomihi    Invocavit   Reminiscere Oculi       Laetare     Palmarum    Karfreitag  Ostern      Christi HimmelfahrtPfingsten   Fronleichnam';
 
     { The Gauß Easter calculation of the original. The intermediates are
       named after their use in the listing. }
@@ -279,21 +276,21 @@ begin
     Tag := TForm10ViewModel.ErsterSonntag(N);
 
     WriteLn(Datei, '<tbliste>');
-    for N := 1 to 13 do
+    for N := 1 to 18 do
     begin
-      { The name of the Sunday is the N-th 12-character block of the
-        string. When it is "Ostern" or "Pfingsten" the line is emphasised. }
-      if Trim(Copy(Sonntag, (N - 1) * 3 + 1, 12)) = 'Ostern' then
+      { Die 18 Namen kommen jetzt aus dem ViewModel (testbar). Ostern und
+        Pfingsten werden im Original mit <uesu> hervorgehoben. }
+      if TForm10ViewModel.SonntagsName(N) = 'Ostern' then
         WriteLn(Datei, '<uesu>')
-      else if Trim(Copy(Sonntag, (N - 1) * 3 + 1, 12)) = 'Pfingsten' then
+      else if TForm10ViewModel.SonntagsName(N) = 'Pfingsten' then
         WriteLn(Datei, '<uesu>');
 
-      WriteLn(Datei, '<tbl><tab>' + Copy(Sonntag, (N - 1) * 3 + 1, 12) + '</tab>');
+      WriteLn(Datei, '<tbl><tab>' + TForm10ViewModel.SonntagsName(N) + '</tab>');
       WriteLn(Datei, '<tab><rb>' + FormatDateTime('dd.mm.yyyy', Tag) + '</rb></tab></tbl>');
 
-      if Trim(Copy(Sonntag, (N - 1) * 3 + 1, 12)) = 'Ostern' then
+      if TForm10ViewModel.SonntagsName(N) = 'Ostern' then
         WriteLn(Datei, '</uesu>')
-      else if Trim(Copy(Sonntag, (N - 1) * 3 + 1, 12)) = 'Pfingsten' then
+      else if TForm10ViewModel.SonntagsName(N) = 'Pfingsten' then
         WriteLn(Datei, '</uesu>');
 
       Tag := Tag + 7.0;
