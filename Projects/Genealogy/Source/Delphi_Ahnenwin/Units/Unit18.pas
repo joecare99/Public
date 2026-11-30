@@ -345,7 +345,7 @@ end;
 procedure TForm18.FormClose(sender: tobject; var action: tcloseaction);
 begin
   //0054D81C: Suchbegriff Edit23 in die globale Suche merken.
-  gvar_0253693C := Edit23.Text;
+  gStrWert18 := Edit23.Text;
 end;
 
 procedure TForm18.speichern;
@@ -398,7 +398,7 @@ end;
 procedure TForm18.BitBtn2Click(Sender: TObject);
 begin
   //00545CF8: Form18.Mode := 2, Form16 schliessen, dann Form18 schliessen.
-  { gvar_0061EFDC ist hier Form18; gvar_0061D6EC^ ist Form16. }
+  { gForm18Zeiger ist hier Form18; gForm16Zeiger^ ist Form16. }
   Form18.Mode := 2;
   Form16.Close;
   Close;
@@ -457,45 +457,45 @@ procedure TForm18.SpeedButton1Click(Sender: TObject);
 var
   s, t: AnsiString;
 begin
-  //0054C2BC: Suchkriterien der 9 Gruppen in gvar_0061EFE4 zusammenfassen.
+  //0054C2BC: Suchkriterien der 9 Gruppen in gSuchKriterien zusammenfassen.
   //Trennzeichen: #167 (Paragraph-Zeichen) zwischen den Gruppen, '%'
   //innerhalb der Gruppen. Die erste Gruppe fuehrt Edit23 mit.
-  gvar_0061EFE4 := '';
+  gSuchKriterien := '';
   s := Trim(ComboBox1.Text);
   if s <> '' then
-    gvar_0061EFE4 := Trim(Edit23.Text) + #$A7 + ComboBox1.Text + '%' +
+    gSuchKriterien := Trim(Edit23.Text) + #$A7 + ComboBox1.Text + '%' +
       ComboBox2.Text + '%' + Edit1.Text;
   s := Trim(ComboBox3.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox15.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox15.Text + '%' +
       ComboBox3.Text + '%' + ComboBox4.Text + '%' + Edit2.Text;
   s := Trim(ComboBox5.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox16.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox16.Text + '%' +
       ComboBox5.Text + '%' + ComboBox6.Text + '%' + Edit3.Text;
   s := Trim(ComboBox7.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox17.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox17.Text + '%' +
       ComboBox7.Text + '%' + ComboBox8.Text + '%' + Edit4.Text;
   s := Trim(ComboBox9.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox18.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox18.Text + '%' +
       ComboBox9.Text + '%' + ComboBox10.Text + '%' + Edit5.Text;
   s := Trim(ComboBox11.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox19.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox19.Text + '%' +
       ComboBox11.Text + '%' + ComboBox12.Text + '%' + Edit6.Text;
   s := Trim(ComboBox13.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox20.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox20.Text + '%' +
       ComboBox13.Text + '%' + ComboBox14.Text + '%' + Edit7.Text;
   s := Trim(ComboBox22.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox23.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox23.Text + '%' +
       ComboBox22.Text + '%' + ComboBox21.Text + '%' + Edit8.Text;
   s := Trim(ComboBox25.Text);
   if s <> '' then
-    gvar_0061EFE4 := gvar_0061EFE4 + #$A7 + ComboBox24.Text + '%' +
+    gSuchKriterien := gSuchKriterien + #$A7 + ComboBox24.Text + '%' +
       ComboBox25.Text + '%' + ComboBox26.Text + '%' + Edit9.Text;
   Form1.MainMenu1.Items[3].Items[5].Visible := True;
   DataModule2.Table16.Open;
@@ -1114,10 +1114,9 @@ begin
         Query1.First;                              //@00549E20-549E29
 
       //@00549E2E-549ECF: optionaler Zeitfilter auf der Personentabelle (T9).
-      if gvar_02536BA0 > 1 then                    //@00549E2E-549E36 (jle -> 54AE24)
+      if gJahresFilter > 1 then                    //@00549E2E-549E36 (jle -> 54AE24)
       begin
-        DataModule2.Table9.Filter := 'gebjahr<=' + IntToStr(gvar_02536BA0) +
-          ' and taufjahr<=' + IntToStr(gvar_02536BA0);  //@00549E3C-549E81 (@LStrCatN 4)
+        DataModule2.Table9.Filter := jahrFilterText(gJahresFilter); //@00549E3C-549E81
         DataModule2.Table9.Filtered := True;        //@00549E86-549EB2 (vtbl+198/+190)
         Form1.DBText1.Color := $FFFF;               //@00549EB8-549ECA (clYellow)
       end;
@@ -1420,7 +1419,7 @@ begin
     DataModule2.Table9.Filtered := False;                    //@0054B4AD-54B4BE (vtbl+190)
     DataModule2.Table9.IndexName := '';                      //@0054B4C4-54B4D3 (SetIndexName)
     DataModule2.Table15.IndexName := '';                     //@0054B4D8-54B4E7
-    gvar_0061EFE0 := '';                                     //@0054B4EC-54B4F1 (@LStrClr)
+    gStrTextWert18 := '';                                     //@0054B4EC-54B4F1 (@LStrClr)
   finally
     //@0054B4F6-54B4FB: aeusserer Frame abbauen (xor eax,eax / pop edx / pop
     //ecx / pop ecx / mov fs:[eax],edx), Resume-Adresse push 54BC1A.
@@ -1446,7 +1445,7 @@ var
 begin
   //0054C9C4: Treffer der Suche nach DataModule2.Table24 uebernehmen und
   //das Ergebnisfenster Form26 oeffnen.
-  gvar_0061EFE0 := 'over';
+  gStrTextWert18 := 'over';
   i := DataModule2.Table16.RecordCount;
   if i > 0 then
   begin
@@ -1493,12 +1492,12 @@ var
   end;
 
 begin
-  //0054CB08: Suchkriterien aus gvar_0061EFE4 auf die Felder verteilen
+  //0054CB08: Suchkriterien aus gSuchKriterien auf die Felder verteilen
   //(Gruppen 1-3; Trennung wie in SpeedButton1Click).
-  Edit23.Text := gvar_0253693C;
-  if gvar_0061EFE4 <> '' then
+  Edit23.Text := gStrWert18;
+  if gSuchKriterien <> '' then
   begin
-    s := gvar_0061EFE4;
+    s := gSuchKriterien;
     Edit23.Text := BisSep(#$A7);
     ComboBox1.Text := BisSep('%');
     ComboBox2.Text := BisSep('%');

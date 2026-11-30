@@ -62,7 +62,7 @@ begin
   { The listing writes the value 1 straight into TCustomForm.FModalResult
     (component offset $24C) instead of using the ModalResult property.
     Value 1 is idOk, i.e. "a new child record is to be created".
-    The global instance is dereferenced explicitly (mov eax,[gvar_...];
+    The global instance is dereferenced explicitly (mov eax,[g<...>];
     mov dword ptr [eax+24C],1) - Form4 and the global pointer always refer
     to the same object, so ModalResult is the equivalent expression. }
   Form4.ModalResult := 1;

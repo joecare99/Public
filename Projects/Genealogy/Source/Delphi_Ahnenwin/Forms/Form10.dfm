@@ -17,7 +17,7 @@ object Form10: TForm10
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 14
-  object WebBrowser1: TWebBrowser
+  object wbBrowser: TWebBrowser
     Left = 0
     Top = 33
     Width = 792
@@ -33,7 +33,7 @@ object Form10: TForm10
       8000000000000000000000000000000000000000000000000000000000000000
       00000000000000000100000000000000000000000000000000000000}
   end
-  object Panel1: TPanel
+  object panSteuerung: TPanel
     Left = 0
     Top = 0
     Width = 792
@@ -43,7 +43,7 @@ object Form10: TForm10
     DesignSize = (
       792
       33)
-    object SpeedButton1: TSpeedButton
+    object sbtFertig: TSpeedButton
       Left = 704
       Top = 4
       Width = 81
@@ -76,7 +76,7 @@ object Form10: TForm10
       ParentFont = False
       OnClick = SpeedButton1Click
     end
-    object SpeedButton2: TSpeedButton
+    object sbtDrucken: TSpeedButton
       Left = 8
       Top = 3
       Width = 29
@@ -100,7 +100,7 @@ object Form10: TForm10
       ShowHint = True
       OnClick = SpeedButton2Click
     end
-    object SpeedButton3: TSpeedButton
+    object sbtZurueck: TSpeedButton
       Left = 48
       Top = 3
       Width = 29
@@ -124,7 +124,7 @@ object Form10: TForm10
       ShowHint = True
       OnClick = SpeedButton3Click
     end
-    object SpeedButton4: TSpeedButton
+    object sbtVor: TSpeedButton
       Left = 88
       Top = 3
       Width = 29
@@ -142,7 +142,7 @@ object Form10: TForm10
       ShowHint = True
       OnClick = SpeedButton4Click
     end
-    object SpeedButton5: TSpeedButton
+    object sbtAlle: TSpeedButton
       Left = 128
       Top = 3
       Width = 29
@@ -307,7 +307,7 @@ object Form10: TForm10
       Visible = False
       OnClick = SpeedButton5Click
     end
-    object Edit1: TEdit
+    object edtURL: TEdit
       Left = 208
       Top = 4
       Width = 54
@@ -321,7 +321,7 @@ object Form10: TForm10
       TabOrder = 0
       OnChange = Edit1Change
     end
-    object Button2: TButton
+    object btnZurueck: TButton
       Left = 183
       Top = 6
       Width = 22
@@ -337,7 +337,7 @@ object Form10: TForm10
       TabStop = False
       OnClick = Button2Click
     end
-    object Button1: TButton
+    object btnVor: TButton
       Left = 266
       Top = 6
       Width = 22
@@ -354,15 +354,15 @@ object Form10: TForm10
       OnClick = Button1Click
     end
   end
-  object PrintDialog1: TPrintDialog
+  object dlgDrucken: TPrintDialog
     Left = 687
     Top = 366
   end
-  object SaveDialog1: TSaveDialog
+  object dlgSpeichern: TSaveDialog
     Left = 656
     Top = 366
   end
-  object FontDialog1: TFontDialog
+  object dlgSchrift: TFontDialog
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -11
@@ -373,7 +373,7 @@ object Form10: TForm10
     Left = 720
     Top = 366
   end
-  object OpenDialog1: TOpenDialog
+  object dlgOeffnen: TOpenDialog
     Left = 624
     Top = 366
   end

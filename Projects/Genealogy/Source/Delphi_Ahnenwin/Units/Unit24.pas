@@ -133,13 +133,13 @@ begin
      (ListBox6.Items.Count = 0) then
     Application.MessageBox('Weder Name noch Ort noch Hofname ausgew' + #228 + 'hlt',
       'OFB-Druck', 0);
-  gvar_02536B50 := 'butt1';
+  gStrTextWert113 := 'butt1';
   ModalResult := mrCancel;
 end;
 
 procedure TForm24.SpeedButton2Click(Sender: TObject);
 begin
-  gvar_02536B50 := 'butt8';
+  gStrTextWert113 := 'butt8';
   ModalResult := mrCancel;
 end;
 
@@ -155,36 +155,36 @@ var
 begin
   //0055F144: Listeninhalte und Auswahlstatus in die globalen
   //Suchkriterien rueberkopieren ( '%' getrennte Bitmasken-Zustaende ).
-  gvar_0061F0CC := '';
+  gStrTextWert24 := '';
   for I := 0 to ListBox3.Count - 1 do
-    gvar_0061F0CC := gvar_0061F0CC + ListBox3.Items[I] + '%';
-  gvar_0061F0D0 := '';
+    gStrTextWert24 := gStrTextWert24 + ListBox3.Items[I] + '%';
+  gStrTextWert242 := '';
   for I := 0 to ListBox4.Count - 1 do
-    gvar_0061F0D0 := gvar_0061F0D0 + ListBox4.Items[I] + '%';
-  gvar_025363E0 := 0; gvar_025363E4 := 0; gvar_025363E8 := 0;
-  gvar_025363EC := 0; gvar_025363F0 := 0; gvar_025363F4 := 0;
-  gvar_025363F8 := 0; gvar_025363FC := 0; gvar_02536400 := 0;
-  gvar_02536404 := 0; gvar_02536408 := 0; gvar_0253640C := 0;
-  gvar_02536410 := 0; gvar_02536414 := 0; gvar_02536418 := 0;
-  gvar_0253641C := 0; gvar_02536420 := 0; gvar_02536424 := 0;
-  if RadioButton1.Checked then gvar_025363E0 := 1;
-  if RadioButton2.Checked then gvar_025363E4 := 1;
-  if RadioButton3.Checked then gvar_025363E8 := 1;
-  if CheckBox1.Checked then gvar_0253641C := 1;
-  if CheckBox2.Checked then gvar_02536408 := 1;
-  if CheckBox3.Checked then gvar_02536420 := 1;
-  if CheckBox4.Checked then gvar_025363EC := 1;
-  if CheckBox5.Checked then gvar_025363F0 := 1;
-  if CheckBox6.Checked then gvar_025363F4 := 1;
-  if CheckBox7.Checked then gvar_025363F8 := 1;
-  if CheckBox8.Checked then gvar_025363FC := 1;
-  if CheckBox9.Checked then gvar_02536400 := 1;
-  if CheckBox10.Checked then gvar_02536404 := 1;
-  if CheckBox11.Checked then gvar_02536424 := 1;
-  if CheckBox14.Checked then gvar_0253640C := 1;
-  if CheckBox16.Checked then gvar_02536410 := 1;
-  if CheckBox17.Checked then gvar_02536414 := 1;
-  if CheckBox18.Checked then gvar_02536418 := 1;
+    gStrTextWert242 := gStrTextWert242 + ListBox4.Items[I] + '%';
+  gIntWert24 := 0; gIntWert242 := 0; gIntWert243 := 0;
+  gIntWert244 := 0; gIntWert245 := 0; gIntWert246 := 0;
+  gIntWert247 := 0; gIntWert248 := 0; gIntWert249 := 0;
+  gIntWert2410 := 0; gIntWert2411 := 0; gIntWert2412 := 0;
+  gIntWert2413 := 0; gIntWert2414 := 0; gIntWert2415 := 0;
+  gIntWert2416 := 0; gIntWert2417 := 0; gIntWert2418 := 0;
+  if RadioButton1.Checked then gIntWert24 := 1;
+  if RadioButton2.Checked then gIntWert242 := 1;
+  if RadioButton3.Checked then gIntWert243 := 1;
+  if CheckBox1.Checked then gIntWert2416 := 1;
+  if CheckBox2.Checked then gIntWert2411 := 1;
+  if CheckBox3.Checked then gIntWert2417 := 1;
+  if CheckBox4.Checked then gIntWert244 := 1;
+  if CheckBox5.Checked then gIntWert245 := 1;
+  if CheckBox6.Checked then gIntWert246 := 1;
+  if CheckBox7.Checked then gIntWert247 := 1;
+  if CheckBox8.Checked then gIntWert248 := 1;
+  if CheckBox9.Checked then gIntWert249 := 1;
+  if CheckBox10.Checked then gIntWert2410 := 1;
+  if CheckBox11.Checked then gIntWert2418 := 1;
+  if CheckBox14.Checked then gIntWert2412 := 1;
+  if CheckBox16.Checked then gIntWert2413 := 1;
+  if CheckBox17.Checked then gIntWert2414 := 1;
+  if CheckBox18.Checked then gIntWert2415 := 1;
 end;
 
 procedure TForm24.RadioButton4Click(Sender: TObject);

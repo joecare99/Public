@@ -196,14 +196,14 @@ var
   cap: AnsiString;           //Form15.QRLabel3.Caption (Kopf-Variante)
 begin
   { (0055BDB0) Bericht als Textdatei sichern: der SaveDialog liefert den
-    Zieldateinamen; je nach Modus (gvar_0253692C) wird ein anderer
+    Zieldateinamen; je nach Modus (gModus) wird ein anderer
     Berichtskopf geschrieben, danach - je nach QRLabel3-Caption - die
     Daten aus Table22 (Namens-/Ortsregister), Table14 ( Personenlisten)
     oder Table27 (Namensvorsteher). Der Modus 'OFB' schreibt zusaetzlich
     die globalen Ueberschriften. }
   //0055BDB3-0055BDC2: mov ecx,56 = 86 -> 172 Slots [ebp-4]..[ebp-2B4]
   //Nullschleife (2 push 0 je Lauf + push ecx), dann push ecx/ebx/esi;
-  //Self nach EBX, gvar_0253692C nach ESI.
+  //Self nach EBX, gModus nach ESI.
   //0055BDCC-0055BDD5: SEH-Frame (push ebp / push 55CF6C / push fs:[eax] /
   //mov fs:[eax],esp); Handler 55CF6C -> @HandleFinally; der Finally-Koerper
   //0055CF08-0055CF6B raeumt nur verwaltete Slots (siehe unten).
@@ -238,40 +238,40 @@ begin
         //0055BF5B-0055C043: Modus-Gate: 15 LStrCmp-Vergleiche, alle
         //springen bei Gleichheit nach 0055C049; ein unbekannter Modus
         //springt direkt auf 0055CEFB (Frame-Abbau OHNE CloseFile - Quirk).
-        if (gvar_0253692C = 'OLPN') or (gvar_0253692C = 'OLAP') or
-           (gvar_0253692C = 'NLBO') or (gvar_0253692C = 'NLAP') or
-           (gvar_0253692C = 'famb') or (gvar_0253692C = 'OFB') or
-           (gvar_0253692C = 'Einz') or (gvar_0253692C = 'Dopp') or
-           (gvar_0253692C = 'basa') or (gvar_0253692C = 'Sppr') or
-           (gvar_0253692C = 'Sppo') or (gvar_0253692C = 'Vorf') or
-           (gvar_0253692C = 'Nach') or (gvar_0253692C = 'Schacht') or
-           (gvar_0253692C = 'Tiny') then
+        if (gModus = 'OLPN') or (gModus = 'OLAP') or
+           (gModus = 'NLBO') or (gModus = 'NLAP') or
+           (gModus = 'famb') or (gModus = 'OFB') or
+           (gModus = 'Einz') or (gModus = 'Dopp') or
+           (gModus = 'basa') or (gModus = 'Sppr') or
+           (gModus = 'Sppo') or (gModus = 'Vorf') or
+           (gModus = 'Nach') or (gModus = 'Schacht') or
+           (gModus = 'Tiny') then
         begin
           //0055C049-0055C0B9: 'Einz' - Kopfzeilen, danach ein Trennstrich
           //als Cat3(DASHES,s) in [ebp-1F4].
-          if gvar_0253692C = 'Einz' then
+          if gModus = 'Einz' then
           begin
             Writeln(F, 'Einzelpersonen');                   //0055C057
             Writeln(F, '( = Personen ohne Eltern, Kinder, Ehe o.' + #228 + '., nicht adoptiert)'); //0055C071
             Writeln(F, DASHES + s);                         //0055C08B (@LStrCat3)
           end;
           //0055C0B9-0055C129: 'Dopp'.
-          if gvar_0253692C = 'Dopp' then
+          if gModus = 'Dopp' then
           begin
             Writeln(F, 'Doppelte (?) Eintr' + #228 + 'ge');  //0055C0C7
             Writeln(F, '( = Personen mit gleichen Namen, Vornamen, Geb.-Jahr, Taufjahr und Sterbejahr)'); //0055C0E1
             Writeln(F, DASHES + s);                         //0055C0FB
           end;
           //0055C129-0055C384: 'Vorf' - zwei Varianten je nach Caption von
-          //Form15.QRLabel3 ([gvar_0061EF10]+2F8, GetCaption).
-          if gvar_0253692C = 'Vorf' then
+          //Form15.QRLabel3 ([gForm15Zeiger]+2F8, GetCaption).
+          if gModus = 'Vorf' then
           begin
             cap := Form15.QRLabel3.Caption;                 //0055C13B
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C1AF
               Writeln(F, DASHES + s);                       //0055C1CA (Cat3)
-              Writeln(F, gvar_02536934);                    //0055C1F8
+              Writeln(F, gUntertitel);                    //0055C1F8
               Writeln(F, DASHES + s);                       //0055C215 (Cat3)
             end
             else
@@ -283,21 +283,21 @@ begin
               if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C287
               Writeln(F, DASHES);                           //0055C2A1
               if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C2E0
-              Writeln(F, gvar_02536934);                    //0055C2FA
+              Writeln(F, gUntertitel);                    //0055C2FA
               if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C33C
               Writeln(F, DASHES + s);                       //0055C356 (Cat3)
             end;
           end;
           //0055C384-0055C429: 'famb'.
-          if gvar_0253692C = 'famb' then
+          if gModus = 'famb' then
           begin
             Writeln(F, 'Familienblatt');                    //0055C396
             Writeln(F, DASHES + s);                         //0055C3B0
-            Writeln(F, gvar_02536934);                      //0055C3DE
+            Writeln(F, gUntertitel);                      //0055C3DE
             Writeln(F, DASHES + s);                         //0055C3FB
           end;
           //0055C429-0055C55B: 'OFB' - wie 'Vorf' zwei Caption-Varianten.
-          if gvar_0253692C = 'OFB' then
+          if gModus = 'OFB' then
           begin
             cap := Form15.QRLabel3.Caption;                 //0055C43B
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
@@ -308,85 +308,85 @@ begin
             else
             begin
               Writeln(F, 'OFB');                            //0055C4F6
-              Writeln(F, gvar_02536438);                    //0055C510
+              Writeln(F, gStrWert16);                    //0055C510
               Writeln(F, DASHES + s);                       //0055C52D (Cat3)
             end;
           end;
           //0055C55B-0055C5B1: 'NLAP' - Namensliste aller Personen.
-          if gvar_0253692C = 'NLAP' then
+          if gModus = 'NLAP' then
           begin
             Writeln(F, 'Namensliste aller Personen');       //0055C569
             Writeln(F, DASHES + s);                         //0055C583
           end;
-          //0055C5B1-0055C60A: 'NLBO' - Titel aus gvar_02536930.
-          if gvar_0253692C = 'NLBO' then
+          //0055C5B1-0055C60A: 'NLBO' - Titel aus gStrWert1.
+          if gModus = 'NLBO' then
           begin
-            Writeln(F, gvar_02536930);                      //0055C5BF
+            Writeln(F, gStrWert1);                      //0055C5BF
             Writeln(F, DASHES + s);                         //0055C5DC
           end;
           //0055C60A-0055C660: 'OLAP'.
-          if gvar_0253692C = 'OLAP' then
+          if gModus = 'OLAP' then
           begin
             Writeln(F, 'Ortsliste f' + #252 + 'r alle Personen'); //0055C618
             Writeln(F, DASHES + s);                              //0055C632
           end;
           //0055C660-0055C6B9: 'OLPN'.
-          if gvar_0253692C = 'OLPN' then
+          if gModus = 'OLPN' then
           begin
-            Writeln(F, gvar_02536930);                      //0055C66E
+            Writeln(F, gStrWert1);                      //0055C66E
             Writeln(F, DASHES + s);                         //0055C68B
           end;
           //0055C6B9-0055C712: 'Sppr'.
-          if gvar_0253692C = 'Sppr' then
+          if gModus = 'Sppr' then
           begin
-            Writeln(F, gvar_02536930);                      //0055C6C7
+            Writeln(F, gStrWert1);                      //0055C6C7
             Writeln(F, DASHES + s);                         //0055C6E4
           end;
           //0055C712-0055C76B: 'Sppo'.
-          if gvar_0253692C = 'Sppo' then
+          if gModus = 'Sppo' then
           begin
-            Writeln(F, gvar_02536930);                      //0055C720
+            Writeln(F, gStrWert1);                      //0055C720
             Writeln(F, DASHES + s);                         //0055C73D
           end;
           //0055C76B-0055C7C1: 'Tiny'.
-          if gvar_0253692C = 'Tiny' then
+          if gModus = 'Tiny' then
           begin
             Writeln(F, 'Tiny-Tafel');                       //0055C779
             Writeln(F, DASHES + s);                         //0055C793
           end;
           //0055C7C1-0055C976: 'Nach' - wieder zwei Caption-Varianten.
-          if gvar_0253692C = 'Nach' then
+          if gModus = 'Nach' then
           begin
             cap := Form15.QRLabel3.Caption;                 //0055C7D3
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C847
               Writeln(F, DASHES + s);                       //0055C862
-              Writeln(F, gvar_02536934);                    //0055C890
+              Writeln(F, gUntertitel);                    //0055C890
               Writeln(F, DASHES + s);                       //0055C8AD
             end
             else
             begin
-              Writeln(F, gvar_0061F028);                    //0055C8E0
+              Writeln(F, gListenTitel);                    //0055C8E0
               Writeln(F, DASHES + s);                       //0055C8FD
-              Writeln(F, gvar_02536934);                    //0055C92B
+              Writeln(F, gUntertitel);                    //0055C92B
               Writeln(F, DASHES + s);                       //0055C948
             end;
           end;
           //0055C976-0055CA1E: 'Schacht'.
-          if gvar_0253692C = 'Schacht' then
+          if gModus = 'Schacht' then
           begin
-            Writeln(F, gvar_02536930);                      //0055C988
+            Writeln(F, gStrWert1);                      //0055C988
             Writeln(F, DASHES + s);                         //0055C9A5
-            Writeln(F, gvar_02536934);                      //0055C9D3
+            Writeln(F, gUntertitel);                      //0055C9D3
             Writeln(F, DASHES + s);                         //0055C9F0
           end;
           //0055CA1E-0055CA4C: Datenloop-Weiche: Nach/Vorf/OFB ->
           //0055CA4C, basa/Sppr/Sppo -> 0055CC92, alle anderen ->
           //0055CD44. Die drei Zweige laufen danach gemeinsam in den
           //Fuss (0055CE1C).
-          if (gvar_0253692C = 'Nach') or (gvar_0253692C = 'Vorf') or
-             (gvar_0253692C = 'OFB') then
+          if (gModus = 'Nach') or (gModus = 'Vorf') or
+             (gModus = 'OFB') then
           begin
             //0055CA4C-0055CAA8: Caption von Form15.QRLabel3 [2F8]
             //entscheidet ueber Namens-/Ortsregister (Table22) oder
@@ -428,8 +428,8 @@ begin
           begin
             //0055CC64-0055CC92: Weiche basa/Sppr/Sppo -> 0055CC92,
             //sonst -> 0055CD44.
-            if (gvar_0253692C = 'basa') or (gvar_0253692C = 'Sppr') or
-               (gvar_0253692C = 'Sppo') then
+            if (gModus = 'basa') or (gModus = 'Sppr') or
+               (gModus = 'Sppo') then
             begin
               //0055CC92-0055CD25: Table27 [1F8] open/first; der
               //EOF-Test steht wieder doppelt (0055CCB6/0055CD39).
@@ -490,39 +490,39 @@ begin
     noch erzeugt werden sollen. Gibt es einen Abbruch, werden die
     vorbereiteten Eintragslisten wieder freigegeben. }
   Form16.Close;
-  if gvar_0253692C = 'Vorf' then
+  if gModus = 'Vorf' then
   begin
-    if gvar_0061F0BC = 0 then
+    if gListenZaehlerA = 0 then
     begin
       if MessageDlg('Namensregister ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
       begin
-        gvar_0061F0BC := 1;
+        gListenZaehlerA := 1;
         Form1.Refresh;
-        gvar_02536440 := gvar_0061F050;
+        gStrWert162 := gSortierteNamen;
         Form3.NList;
       end
       else
       begin
         try
-          TObject(Pointer(gvar_02536440)).Free;
+          TObject(Pointer(gStrWert162)).Free;
         except
         end;
       end;
     end;
-    if gvar_0061F0C0 = 0 then
+    if gListenZaehlerB = 0 then
     begin
       if MessageDlg('Ortsregister ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
       begin
-        gvar_0061F0C0 := 1;
-        gvar_0061F0BC := 1;
+        gListenZaehlerB := 1;
+        gListenZaehlerA := 1;
         Form1.Refresh;
-        gvar_02536444 := gvar_0061F054;
+        gStrWert163 := gSortierteKekZeilen;
         Form3.OList;
       end
       else
       begin
         try
-          TObject(Pointer(gvar_02536444)).Free;
+          TObject(Pointer(gStrWert163)).Free;
         except
         end;
       end;
@@ -560,7 +560,7 @@ begin
     namen, die Reportseite wird unsichtbar geschaltet, die Seiten
     werden einzeln gerendert und am Ende wird die Reportseite wieder
     angezeigt und in der Vorschau angezeigt. }
-  s_pdf := gvar_0253692C + '.pdf';
+  s_pdf := gModus + '.pdf';
   { Form16.WPPDFPrinter1.Filename := String(s_pdf); - im
     Kompatibilitaetsschicht nicht unterstuetzt (WPPDFR1-Shell). }
   Zaehler := 0;
@@ -590,11 +590,11 @@ begin
     "Vorf"/"Nach"/"OFB" bleibt der Merkstring erhalten, sonst wird er
     gelst; die berschrift der Vorschau und der Stand der selektierten
     Person wird zurckgesetzt. }
-  if (gvar_0253692C <> 'Vorf') and (gvar_0253692C <> 'Nach') and
-     (gvar_0253692C <> 'OFB') then
-    gvar_0253692C := '';
+  if (gModus <> 'Vorf') and (gModus <> 'Nach') and
+     (gModus <> 'OFB') then
+    gModus := '';
   Form15.QRLabel3.Caption := '';
-  if gvar_02536BA0 > 1 then
+  if gJahresFilter > 1 then
     Form1.DBText1.Color := $FFFF;
 end;
 
@@ -605,7 +605,7 @@ begin
   { (0055DCC4) Alle bersichtsseiten als HTML-Datei speichern: nur im
     OFB-Modus wird der Speichern-Dialog angeboten, danach schreibt die
     Methode eine HTML-Datei (DOCTYPE, ofb.css-Verweis, Ueberschrift aus
-    gvar_02536438, Ortsliste "<OL>" aus Table14 mit je einer
+    gStrWert16, Ortsliste "<OL>" aus Table14 mit je einer
     "<li>"-Zeile pro Ort und "<br>"-Umbruch fuer die Personenzeile)
     und haengt Datum + "AHNENWIN 5.1" als Fuss an. }
   //0055DCDA-0055DCE3: Exception-Frame (push ebp / push 55E0D6 / push
@@ -613,7 +613,7 @@ begin
   //Resume 55E0DD); das Original hatte hier keinen Quelltext-try.
   try
     //0055DCE6-0055DCF7: nur im OFB-Modus exportieren (jne 55E09D).
-    if gvar_0253692C = 'OFB' then
+    if gModus = 'OFB' then
     begin
       //0055DCFD-0055DD22: Dialog konfigurieren - FilterIndex 2, Endung
       //"htm", Options ofOverwritePrompt (Rodata-Konstante 2 @0055E0FC).
@@ -632,9 +632,9 @@ begin
           Writeln(F, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->'); //0055DDC9-DDDE
           Writeln(F, '<HTML>');                    //0055DDE3-DDF8
           //0055DDFD-0055DE07: globaler Einrueck-String auf 14 Leerzeichen.
-          gvar_0061F034 := '              ';
+          gNamensZeile := '              ';
           Writeln(F, '<BODY>');                    //0055DE0C-DE21
-          Writeln(F, '<B>' + gvar_02536438 + '</B><HR>'); //0055DE26-DE5D (@LStrCatN 3)
+          Writeln(F, '<B>' + gStrWert16 + '</B><HR>'); //0055DE26-DE5D (@LStrCatN 3)
           DataModule2.Table14.Open;                //0055DE62-DE6F
           DataModule2.Table14.First;               //0055DE74-DE81
           Writeln(F, '<OL>');                      //0055DE86-DE9B
@@ -695,13 +695,13 @@ procedure TForm16.showpagenumber;
 begin
   { (0055B940) The label under the preview shows the page number and
     the total number of pages. }
-  Label2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(gvar_0061F0B8);
+  Label2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(gSeitenZahl);
 end;
 
 procedure TForm16.Button3Click(Sender: TObject);
 begin
   { (0055BC10) "Vor" - the next page is shown. }
-  if QRPreview1.PageNumber < gvar_0061F0B8 then
+  if QRPreview1.PageNumber < gSeitenZahl then
     QRPreview1.PageNumber := QRPreview1.PageNumber + 1;
   showpagenumber;
 end;
@@ -709,7 +709,7 @@ end;
 procedure TForm16.Button4Click(Sender: TObject);
 begin
   { (0055BC38) "Letzte Seite" - the last page is shown. }
-  QRPreview1.PageNumber := gvar_0061F0B8;
+  QRPreview1.PageNumber := gSeitenZahl;
   showpagenumber;
 end;
 
@@ -750,7 +750,7 @@ begin
     is updated, and the print dialog gets the range. }
   QRPreview1.PageNumber := 1;
   Label2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(Page);
-  gvar_0061F0B8 := Page;
+  gSeitenZahl := Page;
   PrintDialog1.MaxPage := Page;
   PrintDialog1.ToPage  := Page;
 end;
@@ -771,7 +771,7 @@ begin
     druckt. }
   PrintDialog1.MinPage := 1;
   PrintDialog1.FromPage := 1;
-  PrintDialog1.MaxPage := gvar_0061F0B8;
+  PrintDialog1.MaxPage := gSeitenZahl;
   if PrintDialog1.Execute then
   begin
     { Form15.QuickRep1.PageRangeFrom := PrintDialog1.FromPage;

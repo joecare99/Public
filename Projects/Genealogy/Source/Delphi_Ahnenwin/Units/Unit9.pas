@@ -66,7 +66,7 @@ uses
 procedure TForm9.FormClick(Sender: TObject);
 begin
   { The listing closes the form through the global instance
-    (mov eax,[gvar_02536880]; call TCustomForm.Hide). The global instance
+    (mov eax,[gFormInstanz]; call TCustomForm.Hide). The global instance
     and Self are the same object, so Hide is the equivalent expression. }
   Hide;
 end;
@@ -108,13 +108,13 @@ begin
     the two global doubles at $02536924 and $0253691C. A value of 0 means
     that the file in question was not found - the program then shows no
     date at all, instead of the date of the epoch. }
-  if gvar_02536924 > 0 then
-    Label8.Caption := '(Ausgabe vom ' + DateToStr(gvar_02536924) + ')'
+  if gObjWert12 > 0 then
+    Label8.Caption := '(Ausgabe vom ' + DateToStr(gObjWert12) + ')'
   else
     Label8.Caption := '(Ausgabe vom )';
 
-  if gvar_0253691C > 0 then
-    Label9.Caption := 'Letzte Bearbeitung am ' + DateToStr(gvar_0253691C)
+  if gObjWert1 > 0 then
+    Label9.Caption := 'Letzte Bearbeitung am ' + DateToStr(gObjWert1)
   else
     Label9.Caption := 'Letzte Bearbeitung am ';
 end;
@@ -132,8 +132,8 @@ begin
   { The client width and height of the form are remembered in the two
     global integers at $02536884 and $02536888 - the listing reads them
     from the form and stores them in the globals. }
-  gvar_02536884 := ClientWidth;
-  gvar_02536888 := ClientHeight;
+  gIntWert9 := ClientWidth;
+  gIntWert92 := ClientHeight;
 end;
 
 end.

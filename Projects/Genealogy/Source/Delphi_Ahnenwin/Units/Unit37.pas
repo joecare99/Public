@@ -70,9 +70,9 @@ begin
     keeps it in edi. }
   PersonNr := DataModule2.Table1Nummer.AsInteger;
 
-  { The old occupation is taken from the global string gvar_025363B4, the
+  { The old occupation is taken from the global string gStrListIndex36, the
     new one from the edit field. }
-  OldJob := gvar_025363B4;
+  OldJob := gStrListIndex36;
   NewJob := Edit1.Text;
 
   { The occupation list is maintained under the index "ber": the old entry

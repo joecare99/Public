@@ -71,9 +71,9 @@ begin
     that the person list can be positioned on it again at the end. }
   PersonNr := DataModule2.Table1Nummer.AsInteger;
 
-  { The old farm name is taken from the global string gvar_025363CC, the
+  { The old farm name is taken from the global string gStrListIndex39, the
     new one from the edit field. }
-  OldName := gvar_025363CC;
+  OldName := gStrListIndex39;
   NewName := Edit1.Text;
 
   { The farm name list is maintained under the primary index: the old entry
@@ -134,8 +134,8 @@ end;
 procedure TForm40.FormActivate(Sender: TObject);
 begin
   { The farm name that is to be changed is taken from the global string
-    gvar_025363CC, which the calling form has filled. }
-  Edit1.Text := gvar_025363CC;
+    gStrListIndex39, which the calling form has filled. }
+  Edit1.Text := gStrListIndex39;
 end;
 
 end.

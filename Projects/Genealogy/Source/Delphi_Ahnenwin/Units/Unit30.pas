@@ -93,7 +93,7 @@ end;
 procedure TForm30.FormShow(Sender: TObject);
 begin
   { Die gewählte Quelle aus der Liste von Form29 anzeigen. }
-  DataModule2.Table38.FindKey([gvar_0061F0EC]);
+  DataModule2.Table38.FindKey([gListBoxAuswahl]);
   Label15.Caption := 'Matrikel Tegernsee';
   Label16.Caption := 'Matr.Tegernsee';
   Label17.Caption := 'Taufen - Trauungen - Sterbef' + #228 + 'lle';
@@ -123,7 +123,7 @@ begin
   DataModule2.Table38.Open;
   DataModule2.Table38.IndexName := 'tit';
 
-  if DataModule2.Table38.FindKey([gvar_0061F0EC]) then
+  if DataModule2.Table38.FindKey([gListBoxAuswahl]) then
   begin
     if DataModule2.Table38Titel.AsString <> DBEdit1.Text then
       DataModule2.Table38.Delete;
@@ -132,7 +132,7 @@ begin
   else
   begin
     DataModule2.Table38.Append;
-    DataModule2.Table38Titel.AsString := gvar_0061F0EC;
+    DataModule2.Table38Titel.AsString := gListBoxAuswahl;
   end;
 
   { Leere Textfelder aus DBEdit1 fuellen }
@@ -160,7 +160,7 @@ begin
   DataModule2.Table38.Post;
 
   { Bei Namensänderung: zugehoerige Datensaetze in Tabelle 20 aktualisieren }
-  if DataModule2.Table38Titel.AsString <> gvar_0061F0EC then
+  if DataModule2.Table38Titel.AsString <> gListBoxAuswahl then
   begin
     DataModule2.Table20.Open;
     DataModule2.Table20.DisableControls;
@@ -179,7 +179,7 @@ begin
 
   DataModule2.Table20.IndexName := '';
   DataModule2.Table20.First;
-  DataModule2.Table20.FindKey([gvar_0061F0EC]);
+  DataModule2.Table20.FindKey([gListBoxAuswahl]);
   DataModule2.Table20.EnableControls;
 
   Form30.Close;

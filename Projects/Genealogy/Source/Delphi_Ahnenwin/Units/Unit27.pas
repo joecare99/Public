@@ -84,15 +84,15 @@ begin
     Hide;
 
     { The global string at $0061F008 holds the kind of the export. }
-    if gvar_0061F008 = 'Alle' then
+    if gStrTextWert26 = 'Alle' then
       Form3.gedaus
-    else if gvar_0061F008 = 'vorged' then
+    else if gStrTextWert26 = 'vorged' then
       Form3.gedausv
-    else if gvar_0061F008 = 'nachged' then
+    else if gStrTextWert26 = 'nachged' then
       Form3.gedausv;
 
     { The global string at $0061EFE0 holds the "overwrite" flag. }
-    if gvar_0061EFE0 = 'over' then
+    if gStrTextWert18 = 'over' then
       Form3.gedausv;
   finally
     Screen.Cursor := crDefault;

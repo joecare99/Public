@@ -75,15 +75,15 @@ end;
 
 procedure TOKBottomDlg.SpeedButton1Click(Sender: TObject);
 var
-  flag: Integer;                     //[ebp-1C] = 1 (Durchlauf-Zaehler, 1..3)
-  idx: Integer;                      //ESI = 0 (Fortschritt: IntToStr(idx div 2))
-  zCount: Integer;                   //[ebp-20] = 0 (Gezaehlte Gruppen, 'Z  '-Zeile)
-  nr: Integer;                       //EBX = Table9Nummer (874) je Satz
+  durchlaufZaehler: Integer;                     //[ebp-1C] = 1 (Durchlauf-Zaehler, 1..3)
+  fortschrittIndex: Integer;                      //ESI = 0 (Fortschritt: IntToStr(fortschrittIndex div 2))
+  gruppenZaehler: Integer;                   //[ebp-20] = 0 (Gezaehlte Gruppen, 'Z  '-Zeile)
+  personenNummer: Integer;                       //EBX = Table9Nummer (874) je Satz
   sMax, sMin: AnsiString;            //[ebp-0C] '9999' / [ebp-10] '0000'
-  sA, sB: AnsiString;                //[ebp-14]/[ebp-18] geleert
-  sOld, sCur: AnsiString;            //[ebp-4]/[ebp-8] vorheriger/aktueller Name
-  sTmp1, sTmp2: AnsiString;          //[ebp-0B0]/[ebp-0B4] sdx/ucase-Temps
-  sRow: AnsiString;                  //[ebp-0AC] @LStrCatN(11)-Ergebnis
+  textA, textB: AnsiString;                //[ebp-14]/[ebp-18] geleert
+  alterName, aktuellerName: AnsiString;            //[ebp-4]/[ebp-8] vorheriger/aktueller Name
+  textPuffer1, textPuffer2: AnsiString;          //[ebp-0B0]/[ebp-0B4] sdx/ucase-Temps
+  zeilenText: AnsiString;                  //[ebp-0AC] @LStrCatN(11)-Ergebnis
 begin
   { (0054E0D4) OK-Schalter des Tiny-Tafel-Dialogs: die zehn Eingabezeilen
     werden mit den Praefixen 'N ' (Edit1), 'A ' (Edit2..6), 'T ' (Edit7)
@@ -100,9 +100,9 @@ begin
   //Nullschleife, push ecx/ebx/esi, Self nach EBX; SEH-Frame
   //(push 54F431), Handler 54F431 -> @HandleFinally.
   try
-    //0054E0F6-0054E100: flag ([ebp-1C]) := 1, zCount ([ebp-20]) := 0.
-    flag := 1;                                         //0054E0F6
-    zCount := 0;                                       //0054E100
+    //0054E0F6-0054E100: durchlaufZaehler ([ebp-1C]) := 1, gruppenZaehler ([ebp-20]) := 0.
+    durchlaufZaehler := 1;                                         //0054E0F6
+    gruppenZaehler := 0;                                       //0054E100
     //0054E102-0054E14A: Table14 [0E0] Open/Close/EmptyTable/Open;
     //Table15 [0E8].Open.
     DataModule2.Table14.Open;                          //0054E10F
@@ -117,12 +117,12 @@ begin
     //erst danach.
     try
       //0054E17A-0054E1A4: sMax := '9999' (54F44C), sMin := '0000'
-      //(54F45C), sA/sB := '' und ESI := 0.
+      //(54F45C), textA/textB := '' und ESI := 0.
       sMax := '9999';                                  //0054E182
       sMin := '0000';                                  //0054E18F
-      sA := '';                                        //0054E197
-      sB := '';                                        //0054E19F
-      idx := 0;                                        //0054E1A4 (ESI)
+      textA := '';                                        //0054E197
+      textB := '';                                        //0054E19F
+      fortschrittIndex := 0;                                        //0054E1A4 (ESI)
       //0054E1A6-0054E222: Edit1 (32C): wenn Trim(Text) <> '',
       //Table14.Append, Zeile (1E8) := 'N ' (54F46C) + Text, Post.
       if Trim(Edit1.Text) <> '' then
@@ -205,14 +205,14 @@ begin
       Form1.lab18ein;                                  //0054E6AE
       //0054E6B3-0054E6C5: Table9.IndexName := 'namgeb' (54F4D4).
       DataModule2.Table9.IndexName := 'namgeb';        //0054E6C5
-      //0054E6CA-0054EFAB: drei Durchlaeufe (flag = 1..3). Der erste
+      //0054E6CA-0054EFAB: drei Durchlaeufe (durchlaufZaehler = 1..3). Der erste
       //zaehlt die Gruppen nur, die beiden anderen schreiben die Zeilen.
       repeat
         //0054E6CA-0054E6EF: Jahr-Grenzen und Ortspaare zuruecksetzen.
         sMax := '9999';                                //0054E6D2
         sMin := '0000';                                //0054E6DF
-        sA := '';                                      //0054E6E7
-        sB := '';                                      //0054E6EF
+        textA := '';                                      //0054E6E7
+        textB := '';                                      //0054E6EF
         //0054E6F4-0054E74A: Table9.First; Saetze mit leerem Namen
         //werden NUR AM ANFANG des Durchlaufs uebersprungen (Quirk).
         DataModule2.Table9.First;                      //0054E701
@@ -221,61 +221,61 @@ begin
           DataModule2.Table9.Next;                     //0054E708
         if not DataModule2.Table9.EOF then
         begin
-          sOld := DataModule2.Table9Name.AsString;     //0054E74C -> [ebp-4]
+          alterName := DataModule2.Table9Name.AsString;     //0054E74C -> [ebp-4]
           while not DataModule2.Table9.EOF do
           begin
             //0054E766-0054E793: Fortschrittsanzeige (esi div 2).
-            Inc(idx);                                  //0054E766
-            Form1.Label18.Caption := IntToStr(idx div 2); //0054E77B (+400)
+            Inc(fortschrittIndex);                                  //0054E766
+            Form1.Label18.Caption := IntToStr(fortschrittIndex div 2); //0054E77B (+400)
             Form1.Label18.Refresh;                     //0054E7A0
-            nr := DataModule2.Table9Nummer.AsInteger;  //0054E7B7 -> EBX (874)
-            sCur := DataModule2.Table9Name.AsString;   //0054E7B9 -> [ebp-8]
+            personenNummer := DataModule2.Table9Nummer.AsInteger;  //0054E7B7 -> EBX (874)
+            aktuellerName := DataModule2.Table9Name.AsString;   //0054E7B9 -> [ebp-8]
             //0054E7D4-0054E8D3: bei Namenswechsel wird die abgeschlossene
             //Gruppe (wenn sie Datumsbereich UND Ortspaar hat) geschrieben
             //bzw. im ersten Durchlauf nur gezaehlt.
-            if sCur <> sOld then
+            if aktuellerName <> alterName then
             begin
               if ((sMax < '9999') or (sMin > '0000')) and
-                 ((sA <> '') or (sB <> '')) then
+                 ((textA <> '') or (textB <> '')) then
               begin
-                if flag > 1 then
+                if durchlaufZaehler > 1 then
                 begin
                   //0054E82D-0054E888: @LStrCatN(11), Push-Reihenfolge
                   //= sdx + ' ' + sMax + ':' + sMin + '  ' + ucase +
-                  //'\' + sA + '/' + sB (sMax haelt das MINIMUM,
+                  //'\' + textA + '/' + textB (sMax haelt das MINIMUM,
                   //sMin das MAXIMUM - vertauschte Namen wie in Unit20).
-                  Form1.sdx(sCur, sTmp1);              //0054E83D -> [ebp-0B0]
-                  Form1.ucase(sCur, sTmp2);            //0054E86D -> [ebp-0B4]
-                  sRow := sTmp1 + ' ' + sMax + ':' + sMin + '  ' +
-                          sTmp2 + '\' + sA + '/' + sB; //0054E88E (@LStrCatN)
+                  Form1.sdx(aktuellerName, textPuffer1);              //0054E83D -> [ebp-0B0]
+                  Form1.ucase(aktuellerName, textPuffer2);            //0054E86D -> [ebp-0B4]
+                  zeilenText := textPuffer1 + ' ' + sMax + ':' + sMin + '  ' +
+                          textPuffer2 + '\' + textA + '/' + textB; //0054E88E (@LStrCatN)
                   DataModule2.Table14.Append;         //0054E81B
-                  DataModule2.Table14Zeile.AsString := sRow; //0054E8AD
+                  DataModule2.Table14Zeile.AsString := zeilenText; //0054E8AD
                   DataModule2.Table14.Post;           //0054E8C2
                 end
                 else
-                  Inc(zCount);                         //0054E8CA
+                  Inc(gruppenZaehler);                         //0054E8CA
               end;
-              sOld := sCur;                            //0054E8CD (@LStrLAsg)
+              alterName := aktuellerName;                            //0054E8CD (@LStrLAsg)
               sMax := '9999';                          //0054E8E0
               sMin := '0000';                          //0054E8ED
-              sA := '';                                //0054E8F5
-              sB := '';                                //0054E8FD
+              textA := '';                                //0054E8F5
+              textB := '';                                //0054E8FD
             end;
             //0054E902-0054E9F0: Geburtsjahr (89C) / Geburtsort (8A0).
             //sMin speichert das groesste, sMax das kleinste Jahr; die
-            //jeweiligen Orte wandern nach sB bzw. sA (Namen vertauscht).
+            //jeweiligen Orte wandern nach textB bzw. textA (Namen vertauscht).
             if (DataModule2.Table9Gebort.AsString <> '') and
                (DataModule2.Table9Gebjahr.AsString <> '') then
             begin
               if DataModule2.Table9Gebjahr.AsString > sMin then
               begin
                 sMin := DataModule2.Table9Gebjahr.AsString; //0054E974
-                sB := DataModule2.Table9Gebort.AsString;    //0054E989
+                textB := DataModule2.Table9Gebort.AsString;    //0054E989
               end;
               if DataModule2.Table9Gebjahr.AsString < sMax then
               begin
                 sMax := DataModule2.Table9Gebjahr.AsString; //0054E9C6
-                sA := DataModule2.Table9Gebort.AsString;    //0054E9DB
+                textA := DataModule2.Table9Gebort.AsString;    //0054E9DB
               end;
             end;
             //0054E9F0-0054EADE: Taufjahr (8AC) / Taufort (8B0).
@@ -285,12 +285,12 @@ begin
               if DataModule2.Table9Taufjahr.AsString > sMin then
               begin
                 sMin := DataModule2.Table9Taufjahr.AsString; //0054EA62
-                sB := DataModule2.Table9Taufort.AsString;    //0054EA77
+                textB := DataModule2.Table9Taufort.AsString;    //0054EA77
               end;
               if DataModule2.Table9Taufjahr.AsString < sMax then
               begin
                 sMax := DataModule2.Table9Taufjahr.AsString; //0054EAB4
-                sA := DataModule2.Table9Taufort.AsString;    //0054EAC9
+                textA := DataModule2.Table9Taufort.AsString;    //0054EAC9
               end;
             end;
             //0054EADE-0054EBCC: Sterbejahr (8C4) / Sterbeort (8C8).
@@ -300,12 +300,12 @@ begin
               if DataModule2.Table9Stjahr.AsString > sMin then
               begin
                 sMin := DataModule2.Table9Stjahr.AsString;   //0054EB50
-                sB := DataModule2.Table9Stort.AsString;      //0054EB65
+                textB := DataModule2.Table9Stort.AsString;      //0054EB65
               end;
               if DataModule2.Table9Stjahr.AsString < sMax then
               begin
                 sMax := DataModule2.Table9Stjahr.AsString;   //0054EBA2
-                sA := DataModule2.Table9Stort.AsString;      //0054EBB7
+                textA := DataModule2.Table9Stort.AsString;      //0054EBB7
               end;
             end;
             //0054EBCC-0054ECBA: Beginnjahr (8D8) / Beginnort (8DC).
@@ -315,20 +315,20 @@ begin
               if DataModule2.Table9Begjahr.AsString > sMin then
               begin
                 sMin := DataModule2.Table9Begjahr.AsString;  //0054EC3E
-                sB := DataModule2.Table9Begort.AsString;     //0054EC53
+                textB := DataModule2.Table9Begort.AsString;     //0054EC53
               end;
               if DataModule2.Table9Begjahr.AsString < sMax then
               begin
                 sMax := DataModule2.Table9Begjahr.AsString;  //0054EC90
-                sA := DataModule2.Table9Begort.AsString;     //0054ECA5
+                textA := DataModule2.Table9Begort.AsString;     //0054ECA5
               end;
             end;
             //0054ECBA-0054ECE3: die Ehe-Eintraege der Person in Table15
-            //finden (FindKey([nr]) mit Variant-Temp [ebp-0FC], Typbyte 0
+            //finden (FindKey([personenNummer]) mit Variant-Temp [ebp-0FC], Typbyte 0
             //= varEmpty statt varInteger - Quirk ohne sichtbare Wirkung).
-            if DataModule2.Table15.FindKey([nr]) then
+            if DataModule2.Table15.FindKey([personenNummer]) then
             begin
-              if DataModule2.Table15Nummer.AsInteger = nr then //0054EEF2
+              if DataModule2.Table15Nummer.AsInteger = personenNummer then //0054EEF2
               repeat
                 //0054ECEE-0054EDDC: Hjahr (47C) / Hort (480).
                 if (DataModule2.Table15Hort.AsString <> '') and
@@ -337,12 +337,12 @@ begin
                   if DataModule2.Table15Hjahr.AsString > sMin then
                   begin
                     sMin := DataModule2.Table15Hjahr.AsString; //0054ED60
-                    sB := DataModule2.Table15Hort.AsString;    //0054ED75
+                    textB := DataModule2.Table15Hort.AsString;    //0054ED75
                   end;
                   if DataModule2.Table15Hjahr.AsString < sMax then
                   begin
                     sMax := DataModule2.Table15Hjahr.AsString; //0054EDB2
-                    sA := DataModule2.Table15Hort.AsString;    //0054EDC7
+                    textA := DataModule2.Table15Hort.AsString;    //0054EDC7
                   end;
                 end;
                 //0054EDDC-0054EECA: Sajahr (490) / Saort (494).
@@ -352,17 +352,17 @@ begin
                   if DataModule2.Table15Sajahr.AsString > sMin then
                   begin
                     sMin := DataModule2.Table15Sajahr.AsString; //0054EE4E
-                    sB := DataModule2.Table15Saort.AsString;    //0054EE63
+                    textB := DataModule2.Table15Saort.AsString;    //0054EE63
                   end;
                   if DataModule2.Table15Sajahr.AsString < sMax then
                   begin
                     sMax := DataModule2.Table15Sajahr.AsString; //0054EEA0
-                    sA := DataModule2.Table15Saort.AsString;    //0054EEB5
+                    textA := DataModule2.Table15Saort.AsString;    //0054EEB5
                   end;
                 end;
                 DataModule2.Table15.Next;                     //0054EED7
               until DataModule2.Table15.EOF or
-                    (DataModule2.Table15Nummer.AsInteger <> nr); //0054EF04
+                    (DataModule2.Table15Nummer.AsInteger <> personenNummer); //0054EF04
             end;
             //0054EF0C-0054EF19: naechster Personensatz (der EOF-Test
             //steht wieder am Schleifenkopf 0054EF1E).
@@ -371,14 +371,14 @@ begin
         end;
         //0054EF38-0054EF9E: nur im ERSTEN Durchlauf wird die Anzahl
         //der gruppierten Namen als 'Z  '-Zeile eingetragen.
-        if flag = 1 then
+        if durchlaufZaehler = 1 then
         begin
           DataModule2.Table14.Append;                    //0054EF4B
-          DataModule2.Table14Zeile.AsString := 'Z  ' + IntToStr(zCount); //0054EF6F (54F520)
+          DataModule2.Table14Zeile.AsString := 'Z  ' + IntToStr(gruppenZaehler); //0054EF6F (54F520)
           DataModule2.Table14.Post;                      //0054EF9E
         end;
-        Inc(flag);                                       //0054EFA4
-      until flag = 3;                                    //0054EFAB
+        Inc(durchlaufZaehler);                                       //0054EFA4
+      until durchlaufZaehler = 3;                                    //0054EFAB
       //0054EFB1-0054EFE0: Fortschritts-Labels ausblenden und
       //Tabellen zurueckschalten.
       Form1.Label18.Visible := False;                    //0054EFC0
@@ -413,11 +413,11 @@ begin
     Form15.QRDBText1.Enabled := True;                  //0054F17F (vtbl+64, dl=1)
     Form15.QRDBText2.Left := 0;                        //0054F191
     Form15.QRDBText2.Width := 0;                       //0054F1A5
-    Form15.QRLabel1.Caption := gvar_02536930;          //0054F1BF
+    Form15.QRLabel1.Caption := gStrWert1;          //0054F1BF
     Form15.QRLabel3.Caption := 'Tiny-Tafel';           //0054F1D6 (54F55C)
     Form15.QRBand1.Height := 20;                       //0054F1ED (mov edx,20)
-    if gvar_02536934 <> '' then                        //0054F1FA
-      Form15.QRLabel2.Caption := gvar_02536934;        //0054F211
+    if gUntertitel <> '' then                        //0054F1FA
+      Form15.QRLabel2.Caption := gUntertitel;        //0054F211
     DataModule2.Table14.Open;                          //0054F223
     Form15.QuickRep1.Page.Columns := 1;                //0054F240
     //0054F245-0054F288: Hilfscontrols ausblenden.

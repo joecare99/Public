@@ -9,21 +9,21 @@ unit Unit35;
 
   The dialog collects the criteria by which the FOKO list is compared. Every
   criterion has its own flag in a global variable, and the selected
-  criteria are additionally collected in one string (gvar_02536B98) that the
+  criteria are additionally collected in one string (gStrTextWert117) that the
   list uses as the ORDER BY clause:
 
-    CheckBox1  Geb.Jahr    -> gvar_02536B68
-    CheckBox2  Geb.Ort     -> gvar_02536B6C
-    CheckBox3  Taufjahr    -> gvar_02536B70
-    CheckBox4  Taufort     -> gvar_02536B74
-    CheckBox5  St.Jahr     -> gvar_02536B78
-    CheckBox6  St.Ort      -> gvar_02536B7C
-    CheckBox7  Best.Jahr   -> gvar_02536B80
-    CheckBox8  Best.Ort    -> gvar_02536B84
-    CheckBox9  Beruf       -> gvar_02536B88
-    CheckBox10 ID          -> gvar_02536B8C
+    CheckBox1  Geb.Jahr    -> gIntWert140
+    CheckBox2  Geb.Ort     -> gIntWert141
+    CheckBox3  Taufjahr    -> gIntWert142
+    CheckBox4  Taufort     -> gIntWert143
+    CheckBox5  St.Jahr     -> gIntWert144
+    CheckBox6  St.Ort      -> gIntWert145
+    CheckBox7  Best.Jahr   -> gIntWert146
+    CheckBox8  Best.Ort    -> gIntWert147
+    CheckBox9  Beruf       -> gIntWert148
+    CheckBox10 ID          -> gIntWert149
 
-  The flag gvar_02536B90 tells the caller whether the dialog was confirmed
+  The flag gIntWert150 tells the caller whether the dialog was confirmed
   (1) or cancelled (0).
 
   Method addresses (original binary):
@@ -82,7 +82,7 @@ procedure TForm35.BitBtn4Click(Sender: TObject);
 begin
   { "Abbruch" - the flag that tells the caller that the dialog was
     cancelled is cleared, and the dialog is closed with the cancel result. }
-  gvar_02536B90 := 0;
+  gIntWert150 := 0;
   ModalResult := 2;
 end;
 
@@ -93,58 +93,58 @@ begin
     set, the criterion string is rebuilt from the check boxes, and the
     dialog is closed with the cancel result (the caller reads the flags,
     not the modal result). }
-  gvar_02536B90 := 1;
-  gvar_02536B98 := '';
+  gIntWert150 := 1;
+  gStrTextWert117 := '';
 
   if CheckBox10.Checked then
   begin
-    gvar_02536B8C := 1;
-    gvar_02536B98 := gvar_02536B98 + ', ID';
+    gIntWert149 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', ID';
   end;
   if CheckBox9.Checked then
   begin
-    gvar_02536B88 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Beruf';
+    gIntWert148 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Beruf';
   end;
   if CheckBox1.Checked then
   begin
-    gvar_02536B68 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Geb.Jahr';
+    gIntWert140 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Geb.Jahr';
   end;
   if CheckBox2.Checked then
   begin
-    gvar_02536B6C := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Geb.Ort';
+    gIntWert141 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Geb.Ort';
   end;
   if CheckBox3.Checked then
   begin
-    gvar_02536B70 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Taufjahr';
+    gIntWert142 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Taufjahr';
   end;
   if CheckBox4.Checked then
   begin
-    gvar_02536B74 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Taufort';
+    gIntWert143 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Taufort';
   end;
   if CheckBox5.Checked then
   begin
-    gvar_02536B78 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', St.Jahr';
+    gIntWert144 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', St.Jahr';
   end;
   if CheckBox6.Checked then
   begin
-    gvar_02536B7C := 1;
-    gvar_02536B98 := gvar_02536B98 + ', St. Ort';
+    gIntWert145 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', St. Ort';
   end;
   if CheckBox7.Checked then
   begin
-    gvar_02536B80 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Best.Jahr';
+    gIntWert146 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Best.Jahr';
   end;
   if CheckBox8.Checked then
   begin
-    gvar_02536B84 := 1;
-    gvar_02536B98 := gvar_02536B98 + ', Best.Ort';
+    gIntWert147 := 1;
+    gStrTextWert117 := gStrTextWert117 + ', Best.Ort';
   end;
 
   ModalResult := 2;
