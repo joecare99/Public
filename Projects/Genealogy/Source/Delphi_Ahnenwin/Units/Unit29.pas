@@ -51,13 +51,13 @@ uses
 procedure TForm29.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked source is remembered. }
-  gvar_0061F0F0 := ListBox1.ItemIndex;
+  gListBoxIndex := ListBox1.ItemIndex;
 end;
 
 procedure TForm29.SpeedButton1Click(Sender: TObject);
 begin
   { The list is closed; no source is marked any more. }
-  gvar_0061F0F0 := 0;
+  gListBoxIndex := 0;
   ListBox1.ItemIndex := 0;
   ModalResult := mrCancel;
 end;
@@ -78,8 +78,8 @@ procedure TForm29.ListBox1DblClick(Sender: TObject);
 begin
   { The source that was clicked is taken over; the dialog for the source
     is shown. }
-  gvar_0061F0EC := ListBox1.Items[ListBox1.ItemIndex];
-  Form30.Label3.Caption := 'Aktuelle Quelle: ' + gvar_0061F0EC;
+  gListBoxAuswahl := ListBox1.Items[ListBox1.ItemIndex];
+  Form30.Label3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
   Form30.Show;
 end;
 
@@ -88,7 +88,7 @@ begin
   { The list of the sources is filled; the source that was marked is
     marked again. }
   if ListBox1.ItemIndex + 1 > 0 then
-    gvar_0061F0F0 := ListBox1.ItemIndex;
+    gListBoxIndex := ListBox1.ItemIndex;
   ListBox1.Clear;
   DataModule2.Table38.IndexName := 'tit';
   DataModule2.Table38.First;
@@ -97,7 +97,7 @@ begin
     ListBox1.Items.Add(DataModule2.Table38Titel.AsString);
     DataModule2.Table38.Next;
   end;
-  ListBox1.ItemIndex := gvar_0061F0F0;
+  ListBox1.ItemIndex := gListBoxIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   ListBox1.SetFocus;
 end;

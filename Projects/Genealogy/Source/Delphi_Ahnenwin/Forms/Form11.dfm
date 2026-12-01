@@ -17,7 +17,7 @@ object Form11: TForm11
   OnCreate = FormCreate
   PixelsPerInch = 96
   TextHeight = 13
-  object Panel1: TPanel
+  object panSteuerung: TPanel
     Left = 0
     Top = 0
     Width = 795
@@ -27,7 +27,7 @@ object Form11: TForm11
     DesignSize = (
       795
       41)
-    object SpeedButton1: TSpeedButton
+    object sbtFertig: TSpeedButton
       Left = 717
       Top = 7
       Width = 69
@@ -54,7 +54,7 @@ object Form11: TForm11
       NumGlyphs = 2
       OnClick = SpeedButton1Click
     end
-    object SpeedButton2: TSpeedButton
+    object sbtDrucken: TSpeedButton
       Left = 8
       Top = 10
       Width = 23
@@ -78,7 +78,7 @@ object Form11: TForm11
       ShowHint = True
       OnClick = SpeedButton2Click
     end
-    object Button1: TButton
+    object btnJahreVerlaengern: TButton
       Left = 56
       Top = 11
       Width = 117
@@ -88,7 +88,7 @@ object Form11: TForm11
       OnClick = Button1Click
     end
   end
-  object ScrollBox1: TScrollBox
+  object scbGrafik: TScrollBox
     Left = 0
     Top = 41
     Width = 795
@@ -96,7 +96,7 @@ object Form11: TForm11
     HorzScrollBar.Visible = False
     Align = alClient
     TabOrder = 1
-    object PaintBox1: TPaintBox
+    object pntGrafik: TPaintBox
       Left = 0
       Top = 0
       Width = 774
@@ -105,7 +105,7 @@ object Form11: TForm11
       OnPaint = PaintBox1Paint
     end
   end
-  object PrintDialog1: TPrintDialog
+  object dlgDrucken: TPrintDialog
     Left = 496
     Top = 8
   end

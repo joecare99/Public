@@ -51,7 +51,7 @@ uses
 procedure TForm36.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked occupation is remembered. }
-  gvar_025363B8 := ListBox1.ItemIndex;
+  gIntListIndex36 := ListBox1.ItemIndex;
 end;
 
 procedure TForm36.FormActivate(Sender: TObject);
@@ -59,7 +59,7 @@ begin
   { The list of the occupations is filled; the occupation that was marked
     is marked again. }
   if ListBox1.ItemIndex + 1 > 0 then
-    gvar_025363B8 := ListBox1.ItemIndex;
+    gIntListIndex36 := ListBox1.ItemIndex;
   ListBox1.Clear;
   DataModule2.Table35.IndexName := 'ber';
   DataModule2.Table35.First;
@@ -68,7 +68,7 @@ begin
     ListBox1.Items.Add(DataModule2.Table35Occ.AsString);
     DataModule2.Table35.Next;
   end;
-  ListBox1.ItemIndex := gvar_025363B8;
+  ListBox1.ItemIndex := gIntListIndex36;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   ListBox1.SetFocus;
 end;
@@ -82,7 +82,7 @@ end;
 procedure TForm36.BitBtn1Click(Sender: TObject);
 begin
   { The list is closed; no occupation is marked any more. }
-  gvar_025363B8 := 0;
+  gIntListIndex36 := 0;
   ListBox1.ItemIndex := 0;
   ModalResult := mrCancel;
 end;
@@ -154,9 +154,9 @@ procedure TForm36.ListBox1DblClick(Sender: TObject);
 begin
   { The occupation that was clicked is taken over; the dialog for the
     occupation is shown. }
-  gvar_025363B4 := ListBox1.Items[ListBox1.ItemIndex];
-  Form37.Label3.Caption := 'Aktueller Beruf :    ' + gvar_025363B4;
-  Form37.Edit1.Text := gvar_025363B4;
+  gStrListIndex36 := ListBox1.Items[ListBox1.ItemIndex];
+  Form37.Label3.Caption := 'Aktueller Beruf :    ' + gStrListIndex36;
+  Form37.Edit1.Text := gStrListIndex36;
   Form37.Show;
 end;
 

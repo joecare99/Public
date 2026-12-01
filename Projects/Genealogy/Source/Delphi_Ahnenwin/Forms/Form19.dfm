@@ -17,13 +17,13 @@ object Form19: TForm19
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Panel3: TPanel
+  object panGenerationen: TPanel
     Left = 236
     Top = 176
     Width = 191
     Height = 98
     TabOrder = 4
-    object Label1: TLabel
+    object lblGenerationen: TLabel
       Left = 30
       Top = 13
       Width = 129
@@ -36,7 +36,7 @@ object Form19: TForm19
       Font.Style = []
       ParentFont = False
     end
-    object Label3: TLabel
+    object lblKekNr: TLabel
       Left = 32
       Top = 32
       Width = 117
@@ -49,7 +49,7 @@ object Form19: TForm19
       Font.Style = []
       ParentFont = False
     end
-    object Edit1: TEdit
+    object edtGenerationen: TEdit
       Left = 78
       Top = 38
       Width = 41
@@ -58,7 +58,7 @@ object Form19: TForm19
       TabOrder = 0
       Text = '1'
     end
-    object Button1: TButton
+    object btnGenerationWeniger: TButton
       Left = 56
       Top = 40
       Width = 18
@@ -68,7 +68,7 @@ object Form19: TForm19
       TabStop = False
       OnClick = Button1Click
     end
-    object Button2: TButton
+    object btnGenerationMehr: TButton
       Left = 123
       Top = 40
       Width = 18
@@ -78,7 +78,7 @@ object Form19: TForm19
       TabStop = False
       OnClick = Button2Click
     end
-    object Edit2: TEdit
+    object edtKekNr: TEdit
       Left = 78
       Top = 46
       Width = 41
@@ -87,7 +87,7 @@ object Form19: TForm19
       TabOrder = 3
       Text = '1'
     end
-    object Button3: TButton
+    object btnKekWeniger: TButton
       Left = 56
       Top = 48
       Width = 18
@@ -97,7 +97,7 @@ object Form19: TForm19
       TabStop = False
       OnClick = Button3Click
     end
-    object Button4: TButton
+    object btnKekMehr: TButton
       Left = 123
       Top = 48
       Width = 18
@@ -108,7 +108,7 @@ object Form19: TForm19
       OnClick = Button4Click
     end
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 80
     Top = 326
     Width = 84
@@ -124,7 +124,7 @@ object Form19: TForm19
     OnClick = BitBtn1Click
     Kind = bkOK
   end
-  object BitBtn2: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 256
     Top = 326
     Width = 94
@@ -140,13 +140,13 @@ object Form19: TForm19
     OnClick = BitBtn2Click
     Kind = bkAbort
   end
-  object Panel1: TPanel
+  object panQuellenOptionen: TPanel
     Left = 0
     Top = 0
     Width = 235
     Height = 274
     TabOrder = 2
-    object CheckBox2: TCheckBox
+    object chkQuellen: TCheckBox
       Left = 18
       Top = 85
       Width = 97
@@ -161,7 +161,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox1: TCheckBox
+    object chkIDs: TCheckBox
       Left = 18
       Top = 21
       Width = 97
@@ -176,7 +176,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox3: TCheckBox
+    object chkTexte: TCheckBox
       Left = 18
       Top = 117
       Width = 97
@@ -191,7 +191,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 2
     end
-    object CheckBox4: TCheckBox
+    object chkBeruf: TCheckBox
       Left = 18
       Top = 149
       Width = 97
@@ -206,7 +206,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 3
     end
-    object CheckBox5: TCheckBox
+    object chkBekenntnis: TCheckBox
       Left = 18
       Top = 213
       Width = 97
@@ -221,7 +221,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 4
     end
-    object CheckBox6: TCheckBox
+    object chkTodesursachen: TCheckBox
       Left = 123
       Top = 21
       Width = 111
@@ -236,7 +236,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 5
     end
-    object CheckBox12: TCheckBox
+    object chkHofname: TCheckBox
       Left = 18
       Top = 181
       Width = 97
@@ -251,7 +251,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 6
     end
-    object CheckBox13: TCheckBox
+    object chkTaufpaten: TCheckBox
       Left = 123
       Top = 53
       Width = 97
@@ -266,7 +266,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 7
     end
-    object CheckBox14: TCheckBox
+    object chkTrauzeugen: TCheckBox
       Left = 123
       Top = 85
       Width = 97
@@ -281,7 +281,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 8
     end
-    object CheckBox15: TCheckBox
+    object chkLebensorte: TCheckBox
       Left = 123
       Top = 117
       Width = 97
@@ -297,7 +297,7 @@ object Form19: TForm19
       TabOrder = 9
       OnClick = CheckBox15Click
     end
-    object CheckBox16: TCheckBox
+    object chkBuergerorte: TCheckBox
       Left = 123
       Top = 181
       Width = 97
@@ -313,7 +313,7 @@ object Form19: TForm19
       TabOrder = 10
       Visible = False
     end
-    object CheckBox9: TCheckBox
+    object chkAndereSchreibweise: TCheckBox
       Left = 123
       Top = 149
       Width = 110
@@ -329,7 +329,7 @@ object Form19: TForm19
       TabOrder = 11
       Visible = False
     end
-    object CheckBox10: TCheckBox
+    object chkDatensatzNr: TCheckBox
       Left = 18
       Top = 53
       Width = 97
@@ -344,7 +344,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 12
     end
-    object CheckBox17: TCheckBox
+    object chkGrossbuchstaben: TCheckBox
       Left = 18
       Top = 242
       Width = 211
@@ -359,13 +359,13 @@ object Form19: TForm19
       TabOrder = 13
     end
   end
-  object Panel2: TPanel
+  object panListenoptionen: TPanel
     Left = 236
     Top = 0
     Width = 191
     Height = 127
     TabOrder = 3
-    object CheckBox7: TCheckBox
+    object chkAlphabetisch: TCheckBox
       Left = 22
       Top = 24
       Width = 162
@@ -380,7 +380,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox8: TCheckBox
+    object chkAhnenschwund: TCheckBox
       Left = 22
       Top = 56
       Width = 161
@@ -395,7 +395,7 @@ object Form19: TForm19
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox11: TCheckBox
+    object chkNichtehelich: TCheckBox
       Left = 22
       Top = 88
       Width = 163
@@ -411,13 +411,13 @@ object Form19: TForm19
       TabOrder = 2
     end
   end
-  object Panel4: TPanel
+  object panMarkierung: TPanel
     Left = 0
     Top = 274
     Width = 426
     Height = 41
     TabOrder = 5
-    object RadioButton1: TRadioButton
+    object radAlleMarkieren: TRadioButton
       Left = 64
       Top = 12
       Width = 113
@@ -432,7 +432,7 @@ object Form19: TForm19
       TabOrder = 0
       OnClick = RadioButton1Click
     end
-    object RadioButton2: TRadioButton
+    object radMarkierungenLoeschen: TRadioButton
       Left = 223
       Top = 13
       Width = 154
@@ -448,14 +448,14 @@ object Form19: TForm19
       OnClick = RadioButton2Click
     end
   end
-  object Panel5: TPanel
+  object panListenart: TPanel
     Left = 236
     Top = 127
     Width = 191
     Height = 49
-    Caption = 'Panel5'
+    Caption = 'panListenart'
     TabOrder = 6
-    object Label2: TLabel
+    object lblListenart: TLabel
       Left = 8
       Top = 18
       Width = 21
@@ -468,7 +468,7 @@ object Form19: TForm19
       Font.Style = []
       ParentFont = False
     end
-    object ComboBox1: TComboBox
+    object cmbListenart: TComboBox
       Left = 37
       Top = 14
       Width = 145

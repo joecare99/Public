@@ -54,7 +54,7 @@ begin
   { The list of the places is filled; the place that was marked is
     marked again. }
   if ListBox1.ItemIndex + 1 > 0 then
-    gvar_0061EFC0 := ListBox1.ItemIndex;
+    gListBoxItemIndex := ListBox1.ItemIndex;
   ListBox1.Clear;
   DataModule2.Table13.IndexName := 'ort_';
   DataModule2.Table13.First;
@@ -63,7 +63,7 @@ begin
     ListBox1.Items.Add(DataModule2.Table13Ort.AsString);
     DataModule2.Table13.Next;
   end;
-  ListBox1.ItemIndex := gvar_0061EFC0;
+  ListBox1.ItemIndex := gListBoxItemIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   ListBox1.SetFocus;
 end;
@@ -71,7 +71,7 @@ end;
 procedure TForm14.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked place is remembered. }
-  gvar_0061EFC0 := ListBox1.ItemIndex;
+  gListBoxItemIndex := ListBox1.ItemIndex;
 end;
 
 procedure TForm14.Button2Click(Sender: TObject);
@@ -85,15 +85,15 @@ begin
   { The return key has the same effect as a double click. }
   if Key = #13 then
   begin
-    gvar_0061EFB8 := ListBox1.Items[ListBox1.ItemIndex];
-    if Trim(gvar_0061EFB8) <> '' then
-      DataModule2.Table13.FindKey([gvar_0061EFB8]);
-    if Trim(gvar_0061EFB8) = '' then
+    gListBoxText := ListBox1.Items[ListBox1.ItemIndex];
+    if Trim(gListBoxText) <> '' then
+      DataModule2.Table13.FindKey([gListBoxText]);
+    if Trim(gListBoxText) = '' then
     begin
       ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
       Exit;
     end;
-    Form33.Label12.Caption := 'Aktueller Orts-Name: ' + gvar_0061EFB8;
+    Form33.Label12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
     Form33.Show;
   end;
 end;
@@ -107,7 +107,7 @@ end;
 procedure TForm14.BitBtn1Click(Sender: TObject);
 begin
   { The list is closed; no place is marked any more. }
-  gvar_0061EFC0 := 0;
+  gListBoxItemIndex := 0;
   ListBox1.ItemIndex := 0;
   Close;
 end;
@@ -116,15 +116,15 @@ procedure TForm14.ListBox1DblClick(Sender: TObject);
 begin
   { The place that was clicked is taken over into the list of the
     places and the dialog for the place is shown. }
-  gvar_0061EFB8 := ListBox1.Items[ListBox1.ItemIndex];
-  if Trim(gvar_0061EFB8) <> '' then
-    DataModule2.Table13.FindKey([gvar_0061EFB8]);
-  if Trim(gvar_0061EFB8) = '' then
+  gListBoxText := ListBox1.Items[ListBox1.ItemIndex];
+  if Trim(gListBoxText) <> '' then
+    DataModule2.Table13.FindKey([gListBoxText]);
+  if Trim(gListBoxText) = '' then
   begin
     ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
     Exit;
   end;
-  Form33.Label12.Caption := 'Aktueller Orts-Name: ' + gvar_0061EFB8;
+  Form33.Label12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
   Form33.Show;
 end;
 

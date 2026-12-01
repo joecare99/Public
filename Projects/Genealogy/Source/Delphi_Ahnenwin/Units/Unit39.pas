@@ -53,7 +53,7 @@ begin
   { The list of the estates is filled; the estate that was marked is
     marked again. }
   if ListBox1.ItemIndex + 1 > 0 then
-    gvar_025363D0 := ListBox1.ItemIndex;
+    gIntListIndex39 := ListBox1.ItemIndex;
   ListBox1.Clear;
   DataModule2.Table37.IndexName := '';
   DataModule2.Table37.First;
@@ -62,7 +62,7 @@ begin
     ListBox1.Items.Add(DataModule2.Table37Hofname.AsString);
     DataModule2.Table37.Next;
   end;
-  ListBox1.ItemIndex := gvar_025363D0;
+  ListBox1.ItemIndex := gIntListIndex39;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   ListBox1.SetFocus;
 end;
@@ -70,7 +70,7 @@ end;
 procedure TForm39.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked estate is remembered. }
-  gvar_025363D0 := ListBox1.ItemIndex;
+  gIntListIndex39 := ListBox1.ItemIndex;
 end;
 
 procedure TForm39.Button2Click(Sender: TObject);
@@ -145,7 +145,7 @@ end;
 procedure TForm39.BitBtn1Click(Sender: TObject);
 begin
   { The list is closed; no estate is marked any more. }
-  gvar_025363D0 := 0;
+  gIntListIndex39 := 0;
   ListBox1.ItemIndex := 0;
   ModalResult := mrCancel;
 end;
@@ -154,8 +154,8 @@ procedure TForm39.ListBox1DblClick(Sender: TObject);
 begin
   { The estate that was clicked is taken over; the dialog for the estate
     is shown. }
-  gvar_025363CC := ListBox1.Items[ListBox1.ItemIndex];
-  Form40.Label3.Caption := 'Aktueller Hofname:    ' + gvar_025363CC;
+  gStrListIndex39 := ListBox1.Items[ListBox1.ItemIndex];
+  Form40.Label3.Caption := 'Aktueller Hofname:    ' + gStrListIndex39;
   Form40.Show;
 end;
 

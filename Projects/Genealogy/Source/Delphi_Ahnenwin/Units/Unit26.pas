@@ -52,12 +52,12 @@ uses
 
 procedure TForm26.RadioButton2Click(Sender: TObject);
 var
-  s: AnsiString;
+  text1: AnsiString;
 begin
   //00550450: "Nachfahren-Datenbank (Gedcom)" anstossen.
-  gvar_0061F008 := 'nachged';
-  s := Trim(Form1.StringGrid2.Cells[0, 1]);
-  if s = '' then
+  gStrTextWert26 := 'nachged';
+  text1 := Trim(Form1.StringGrid2.Cells[0, 1]);
+  if text1 = '' then
   begin
     ShowMessage('Keine Nachfahren gefunden.');
     Form26.Close;
@@ -65,7 +65,7 @@ begin
   else
   begin
     nach_erm;
-    if gvar_0061F004 = 0 then
+    if gIntWert262 = 0 then
       los
     else
       Form26.Close;
@@ -74,111 +74,110 @@ end;
 
 procedure TForm26.nach_erm;
 var
-  nummer, key, gen, cnt, stufennr, i, n, lfn: Integer;
-  frontier, nextf, doneE, s, t, eing: AnsiString;
+  nummer, schluessel, generation, zaehler, stufennr, i, anzahl, laufNummer: Integer;
+  frontierListe, naechsteListe, erledigteListe, text1, text2, eingabeText: AnsiString;
 
   function Code(AValue: Integer): AnsiString;
   var
-    s: AnsiString;
+    text1: AnsiString;
   begin
     //0054F810: Zahl auf 6 Stellen mit fuehrenden Nullen (Code).
-    s := '000000' + IntToStr(AValue);
-    Result := Copy(s, Length(s) - 5, 6);
+    text1 := '000000' + IntToStr(AValue);
+    Result := Copy(text1, Length(text1) - 5, 6);
   end;
 
 begin
   //0054FC40: Nachfahren-Ausgabe in Gedcom via Table24 sammeln.
   nummer := DataModule2.Table1Nummer.AsInteger;
   DataModule2.Table1.IndexName := '';
-  eing := '1';
-  gvar_0061F004 := 0;
-  if not InputQuery('Nachfahren - Gedcom', 'Wieviele Generationen ? ', eing) then
+  eingabeText := '1';
+  gIntWert262 := 0;
+  if not InputQuery('Nachfahren - Gedcom', 'Wieviele Generationen ? ', eingabeText) then
   begin
-    gvar_0061F004 := 1;
+    gIntWert262 := 1;
     Exit;
   end;
-  if Trim(eing) = '' then
+  if Trim(eingabeText) = '' then
   begin
-    gvar_0061F004 := 1;
+    gIntWert262 := 1;
     Exit;
   end;
-  if gvar_02536BA0 > 1 then
+  if gJahresFilter > 1 then
   begin
-    s := 'gebjahr<=' + IntToStr(gvar_02536BA0) +
-      ' and taufjahr<=' + IntToStr(gvar_02536BA0);
-    DataModule2.Table1.Filter := s;
+    text1 := jahrFilterText(gJahresFilter);
+    DataModule2.Table1.Filter := text1;
     DataModule2.Table1.Filtered := True;
-    DataModule2.Table9.Filter := s;
+    DataModule2.Table9.Filter := text1;
     DataModule2.Table9.Filtered := True;
     Form1.DBText1.Color := clYellow;
   end;
   DataModule2.Table1.FindKey([nummer]);
-  gen := 1;
-  cnt := 1;
+  generation := 1;
+  zaehler := 1;
   DataModule2.Table24.Open;
   DataModule2.Table24.Close;
   DataModule2.Table24.EmptyTable;
-  DataModule2.Table24.IndexName := 'lfn';
+  DataModule2.Table24.IndexName := 'laufNummer';
   DataModule2.Table24.Open;
-  frontier := Code(DataModule2.Table1Nummer.AsInteger) + '*';
-  nextf := '';
-  doneE := '';
-  stufennr := StrToInt(eing);
+  frontierListe := Code(DataModule2.Table1Nummer.AsInteger) + '*';
+  naechsteListe := '';
+  erledigteListe := '';
+  stufennr := StrToInt(eingabeText);
   if stufennr > 0 then
   begin
     while stufennr > 0 do
     begin
-      n := Round(Length(frontier) / 7);
-      if n > 0 then
+      anzahl := Round(Length(frontierListe) / 7);
+      if anzahl > 0 then
       begin
-        for i := 1 to n do
+        for i := 1 to anzahl do
         begin
-          key := StrToInt(Copy(frontier, (i - 1) * 7 + 1, 6));
-          DataModule2.Table1.FindKey([key]);
-          s := Code(DataModule2.Table1Nummer.AsInteger) + '*';
-          if Pos(s, doneE) = 0 then
+          schluessel := StrToInt(Copy(frontierListe, (i - 1) * 7 + 1, 6));
+          DataModule2.Table1.FindKey([schluessel]);
+          text1 := Code(DataModule2.Table1Nummer.AsInteger) + '*';
+          if Pos(text1, erledigteListe) = 0 then
           begin
-            cnt := cnt + 1;
-            doneE := doneE + Code(DataModule2.Table1Nummer.AsInteger) + '*';
+            zaehler := zaehler + 1;
+            erledigteListe := erledigteListe + Code(DataModule2.Table1Nummer.AsInteger) + '*';
             if DataModule2.Table5.RecordCount > 0 then
             begin
               DataModule2.Table5.First;
               while not DataModule2.Table5.EOF do
               begin
-                s := Code(DataModule2.Table5Epnum.AsInteger) + '*';
-                if Pos(s, doneE) = 0 then
+                text1 := Code(DataModule2.Table5Epnum.AsInteger) + '*';
+                if Pos(text1, erledigteListe) = 0 then
                 begin
-                  cnt := cnt + 1;
-                  doneE := doneE +
+                  zaehler := zaehler + 1;
+                  erledigteListe := erledigteListe +
                     Code(DataModule2.Table5Epnum.AsInteger) + '*';
-                  t := UpperCase(DataModule2.Table1Geschlecht.AsString);
-                  if t = 'M' then
+                  text2 := UpperCase(DataModule2.Table1Geschlecht.AsString);
+                  if text2 = 'M' then
                   begin
                     DataModule2.Table9.IndexName := 'vat';
-                    key := DataModule2.Table1Nummer.AsInteger;
-                    if DataModule2.Table9.FindKey([key]) then
+                    schluessel := DataModule2.Table1Nummer.AsInteger;
+                    if DataModule2.Table9.FindKey([schluessel]) then
                     begin
                       repeat
-                        nextf := nextf +
+                        naechsteListe := naechsteListe +
                           Code(DataModule2.Table9Nummer.AsInteger) + '*';
                         DataModule2.Table9.Next;
                       until DataModule2.Table9.EOF or
-                        (DataModule2.Table9Vater.AsInteger <> key);
+                        (DataModule2.Table9Vater.AsInteger <> schluessel);
                     end;
                   end;
-                  t := UpperCase(DataModule2.Table1Geschlecht.AsString);
-                  if t = 'W' then
+                  text2 := UpperCase(DataModule2.Table1Geschlecht.AsString);
+                  if text2 = 'W' then
                   begin
                     DataModule2.Table9.IndexName := 'mut';
-                    key := DataModule2.Table1Nummer.AsInteger;
-                    if DataModule2.Table9.FindKey([key]) then
+                    schluessel := DataModule2.Table1Nummer.AsInteger;
+                    if DataModule2.Table9.FindKey([schluessel]) then
                     begin
                       repeat
-                        nextf := nextf +
+                        naechsteListe := naechsteListe +
                           Code(DataModule2.Table9Nummer.AsInteger) + '*';
                         DataModule2.Table9.Next;
                       until DataModule2.Table9.EOF or
-                        (DataModule2.Table9Mutter.AsInteger <> key);
+                        (DataModule2.Table9Mutter.AsInteger <> schluessel);
                     end;
                   end;
                 end;
@@ -188,32 +187,32 @@ begin
           end;
         end;
       end;
-      frontier := nextf;
-      nextf := '';
-      if Trim(frontier) = '' then
+      frontierListe := naechsteListe;
+      naechsteListe := '';
+      if Trim(frontierListe) = '' then
         Break;
-      gen := gen + 1;
+      generation := generation + 1;
       stufennr := stufennr - 1;
     end;
   end;
-  lfn := 0;
-  n := Round(Length(doneE) / 7);
-  if n > 0 then
+  laufNummer := 0;
+  anzahl := Round(Length(erledigteListe) / 7);
+  if anzahl > 0 then
   begin
-    for i := 1 to n do
+    for i := 1 to anzahl do
     begin
-      lfn := lfn + 1;
+      laufNummer := laufNummer + 1;
       DataModule2.Table24.Append;
-      DataModule2.Table24Lfdn.AsInteger := lfn;
-      DataModule2.Table24Pp.AsInteger := lfn;
+      DataModule2.Table24Lfdn.AsInteger := laufNummer;
+      DataModule2.Table24Pp.AsInteger := laufNummer;
       DataModule2.Table24Nummer.AsInteger :=
-        StrToInt(Copy(doneE, (i - 1) * 7 + 1, 6));
+        StrToInt(Copy(erledigteListe, (i - 1) * 7 + 1, 6));
       DataModule2.Table24.Post;
     end;
   end;
   DataModule2.Table1.FindKey([nummer]);
-  ShowMessage(IntToStr(gen - 1) + ' Generation(en) / ' +
-    IntToStr(cnt - 1) + ' Person(en) gefunden.');
+  ShowMessage(IntToStr(generation - 1) + ' Generation(en) / ' +
+    IntToStr(zaehler - 1) + ' Person(en) gefunden.');
 end;
 
 procedure TForm26.FormActivate(Sender: TObject);
@@ -226,32 +225,32 @@ end;
 
 procedure TForm26.RadioButton1Click(Sender: TObject);
 var
-  s: AnsiString;
+  text1: AnsiString;
   flag: Integer;
 begin
   //0054FA08: "Vorfahren-Datenbank (Gedcom)" anstossen.
-  s := Trim(Form1.Edit1.Text);
-  if s = '' then
-    s := Trim(Form1.Edit2.Text);
-  if s = '' then
+  text1 := Trim(Form1.Edit1.Text);
+  if text1 = '' then
+    text1 := Trim(Form1.Edit2.Text);
+  if text1 = '' then
   begin
     ShowMessage('Keine Vorfahren gefunden.');
     Form26.Close;
   end
   else
   begin
-    gvar_0253694C := 1;
-    gvar_0061F008 := 'vorged';
+    gIntWert128 := 1;
+    gStrTextWert26 := 'vorged';
     flag := 0;
     Form1.vorf_erm2(StrToInt(Form1.DBText1.Field.AsString),
       Form1.DBEdit7.Field.AsString, flag);
-    if gvar_0253694C = 0 then
+    if gIntWert128 = 0 then
     begin
       Form26.Close;
     end
     else
     begin
-      gvar_0061F000 := 0;
+      gIntWert26 := 0;
       Form1.SaveDialog1.FileName := '';
       Form1.SaveDialog1.FilterIndex := 1;
       Form1.SaveDialog1.DefaultExt := 'ged';
@@ -267,7 +266,7 @@ begin
       end
       else
       begin
-        gvar_0061F000 := 1;
+        gIntWert26 := 1;
         Mode := 2;
       end;
     end;
@@ -277,14 +276,14 @@ end;
 procedure TForm26.RadioButton3Click(Sender: TObject);
 begin
   //0054F9C8: "Alles" - alle Daten in einer Gedcom-Datei ausgeben.
-  gvar_0061F008 := 'Alle';
+  gStrTextWert26 := 'Alle';
   los;
 end;
 
 procedure TForm26.los;
 begin
   //0054F8B4: Speicher-Namen erfragen und dann die Gedcom-Ausgabe starten.
-  gvar_0061F000 := 0;
+  gIntWert26 := 0;
   Form1.SaveDialog1.DefaultExt := 'ged';
   Form1.SaveDialog1.Filter := 'Gedcom-Dateien (*.ged)|*.ged';
   Form1.SaveDialog1.Options := [ofOverwritePrompt];
@@ -301,7 +300,7 @@ begin
   end
   else
   begin
-    gvar_0061F000 := 1;
+    gIntWert26 := 1;
     Mode := 2;
   end;
 end;

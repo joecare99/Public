@@ -14,7 +14,7 @@ type
       Transaction: TComponent): Boolean;
     procedure AssertFourRows(DataSet: TDataSet);
   published
-    procedure ConnectRequiresRuntimeConfiguration;
+    procedure ConnectRejectsMissingDataDirectory;
     procedure TSQLQueryReadsSyntheticTable;
     procedure TSQLTableReadsSyntheticTable;
     procedure TSQLTableIndexGeneratesOrderedRead;
@@ -37,14 +37,12 @@ function TTestDBParadoxConnection.ConfigureConnection(
   Connection: TComponent; Transaction: TComponent): Boolean;
 var
   FixtureDirectory: string;
-  LibraryName: string;
 begin
   FixtureDirectory := GetEnvironmentVariable('DBPARADOX_TEST_FIXTURE_DIR');
-  LibraryName := GetEnvironmentVariable('DBPARADOX_TEST_PXLIB');
-  if (FixtureDirectory = '') or (LibraryName = '') then
+  if FixtureDirectory = '' then
   begin
     Ignore(
-      'Set DBPARADOX_TEST_FIXTURE_DIR and DBPARADOX_TEST_PXLIB to run pxlib integration tests.');
+      'Set DBPARADOX_TEST_FIXTURE_DIR to run native Paradox integration tests.');
     Exit(False);
   end;
   if not (Connection is TDBParadoxConnection) or
@@ -52,7 +50,6 @@ begin
     Fail('Invalid synthetic provider test setup.');
 
   TDBParadoxConnection(Connection).DatabaseName := FixtureDirectory;
-  TDBParadoxConnection(Connection).PxlibLibraryName := LibraryName;
   TDBParadoxConnection(Connection).Transaction :=
     TSQLTransaction(Transaction);
   TSQLTransaction(Transaction).Database := TDBParadoxConnection(Connection);
@@ -88,14 +85,17 @@ begin
   CheckEquals(Length(ExpectedIDs), RowIndex);
 end;
 
-procedure TTestDBParadoxConnection.ConnectRequiresRuntimeConfiguration;
+procedure TTestDBParadoxConnection.ConnectRejectsMissingDataDirectory;
 var
   Connection: TDBParadoxConnection;
   RaisedExpectedError: Boolean;
+  MissingDirectory: string;
 begin
   Connection := TDBParadoxConnection.Create(nil);
   try
-    Connection.DatabaseName := GetCurrentDir;
+    MissingDirectory := IncludeTrailingPathDelimiter(ExpandFileName(ParamStr(0))) +
+      'not-a-data-directory';
+    Connection.DatabaseName := MissingDirectory;
     RaisedExpectedError := False;
     try
       Connection.Connected := True;
@@ -104,7 +104,7 @@ begin
         RaisedExpectedError := True;
     end;
     CheckTrue(RaisedExpectedError,
-      'A connection without a configured pxlib runtime must fail explicitly.');
+      'A connection to a missing Paradox directory must fail explicitly.');
     CheckFalse(Connection.Connected);
   finally
     Connection.Free;

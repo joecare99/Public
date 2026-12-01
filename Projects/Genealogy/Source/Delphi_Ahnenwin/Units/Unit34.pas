@@ -17,7 +17,7 @@ unit Unit34;
       renamed as well.
 
   TForm28 opens the dialog: it puts the selected name into the global
-  string gvar_0253639C and shows the form.
+  string gStrListAuswahl28 and shows the form.
 
   Method addresses (original binary):
     00573B88  BitBtn1Click   (abort)
@@ -67,8 +67,8 @@ end;
 procedure TForm34.FormActivate(Sender: TObject);
 begin
   { The name that is to be changed is taken from the global string
-    gvar_0253639C, which TForm28 has filled with the selected list entry. }
-  Edit1.Text := gvar_0253639C;
+    gStrListAuswahl28, which TForm28 has filled with the selected list entry. }
+  Edit1.Text := gStrListAuswahl28;
 end;
 
 // 00573BA8
@@ -78,7 +78,7 @@ var
 begin
   { The old name is the one that was selected in TForm28, the new name is
     what the user typed into the edit field. }
-  OldName := gvar_0253639C;
+  OldName := gStrListAuswahl28;
   NewName := Edit1.Text;
 
   { The name list (NM.db) is maintained under the index "nam_": the old
