@@ -13,6 +13,7 @@ type
   private
     FPeople: TReadOnlyPersonSearch;
     FPartnershipsAvailable: Boolean;
+    FSourceMetadataAvailable: Boolean;
     FProvider: IIndexedLookupProvider;
     FCandidateNumbers, FRelatedNumbers, FHistory: TTable9RecordNumbers;
     FCurrentNumber: LongInt;
@@ -34,7 +35,8 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     procedure SetPeople(const People: TSearchPeople;
-      PartnershipsAvailable: Boolean = False);
+      PartnershipsAvailable: Boolean = False;
+      SourceMetadataAvailable: Boolean = False);
   end;
 
 implementation
@@ -163,7 +165,7 @@ begin
 end;
 
 procedure TReadOnlyPersonSearchForm.SetPeople(const People: TSearchPeople;
-  PartnershipsAvailable: Boolean);
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean);
 var
   NewPeople: TReadOnlyPersonSearch;
 begin
@@ -171,6 +173,7 @@ begin
   FProvider := NewPeople;
   FPeople := NewPeople;
   FPartnershipsAvailable := PartnershipsAvailable;
+  FSourceMetadataAvailable := SourceMetadataAvailable;
   ClearSearch(nil);
 end;
 
@@ -425,7 +428,77 @@ var
     KindText := Link.Kind;
     if KindText = '' then KindText := 'Verbindung';
     AddValue(KindText, Value);
-    AddEvent('  Datum/Ort', Link.Year, Link.Month, Link.Day, Link.Place);
+    AddEvent('  Heirat', Link.Year, Link.Month, Link.Day, Link.Place);
+    AddValue('  Heiratstext', Link.Ceremony);
+    AddValue('  Heiratsquelle (Titel)', Link.MarriageSource);
+    if FSourceMetadataAvailable and (Link.MarriageSourceMatchCount = 1) then
+    begin
+      AddValue('    Kürzel', Link.MarriageSourceAbbreviation);
+      AddValue('    Quellereignis', Link.MarriageSourceEvent);
+      AddValue('    Zeitraum', Trim(Link.MarriageSourceFrom + ' – ' +
+        Link.MarriageSourceTo));
+      AddValue('    Standort', Link.MarriageSourceLocation);
+      AddValue('    Repository', Link.MarriageSourceRepository);
+      AddValue('    Bestand', Link.MarriageSourceShelf);
+      AddValue('    Medium', Link.MarriageSourceMedia);
+    end
+    else if FSourceMetadataAvailable and (Link.MarriageSourceMatchCount > 1) then
+      if Link.SourceMetadataByLocale then
+        AddValue('    Hinweis', Format('Quellentitel nicht eindeutig (%d Treffer)',
+          [Link.MarriageSourceMatchCount]))
+      else
+        AddValue('    Hinweis', Format('%d passende Quellentitel; Locale-Position nicht verifiziert',
+          [Link.MarriageSourceMatchCount]));
+    AddEvent('  Standesamt', Link.CivilYear, Link.CivilMonth, Link.CivilDay,
+      Link.CivilPlace);
+    AddValue('  Standesamtstext', Link.CivilCeremony);
+    AddValue('  Standesamtsquelle (Titel)', Link.CivilSource);
+    if FSourceMetadataAvailable and (Link.CivilSourceMatchCount = 1) then
+    begin
+      AddValue('    Kürzel', Link.CivilSourceAbbreviation);
+      AddValue('    Quellereignis', Link.CivilSourceEvent);
+      AddValue('    Zeitraum', Trim(Link.CivilSourceFrom + ' – ' +
+        Link.CivilSourceTo));
+      AddValue('    Standort', Link.CivilSourceLocation);
+      AddValue('    Repository', Link.CivilSourceRepository);
+      AddValue('    Bestand', Link.CivilSourceShelf);
+      AddValue('    Medium', Link.CivilSourceMedia);
+    end
+    else if FSourceMetadataAvailable and (Link.CivilSourceMatchCount > 1) then
+      if Link.SourceMetadataByLocale then
+        AddValue('    Hinweis', Format('Quellentitel nicht eindeutig (%d Treffer)',
+          [Link.CivilSourceMatchCount]))
+      else
+        AddValue('    Hinweis', Format('%d passende Quellentitel; Locale-Position nicht verifiziert',
+          [Link.CivilSourceMatchCount]));
+    AddEvent('  Trennung', Link.SeparationYear, Link.SeparationMonth,
+      Link.SeparationDay, Link.SeparationPlace);
+    AddValue('  Trennungsquelle (Titel)', Link.SeparationSource);
+    if FSourceMetadataAvailable and (Link.SeparationSourceMatchCount = 1) then
+    begin
+      AddValue('    Kürzel', Link.SeparationSourceAbbreviation);
+      AddValue('    Quellereignis', Link.SeparationSourceEvent);
+      AddValue('    Zeitraum', Trim(Link.SeparationSourceFrom + ' – ' +
+        Link.SeparationSourceTo));
+      AddValue('    Standort', Link.SeparationSourceLocation);
+      AddValue('    Repository', Link.SeparationSourceRepository);
+      AddValue('    Bestand', Link.SeparationSourceShelf);
+      AddValue('    Medium', Link.SeparationSourceMedia);
+    end
+    else if FSourceMetadataAvailable and (Link.SeparationSourceMatchCount > 1) then
+      if Link.SourceMetadataByLocale then
+        AddValue('    Hinweis', Format('Quellentitel nicht eindeutig (%d Treffer)',
+          [Link.SeparationSourceMatchCount]))
+      else
+        AddValue('    Hinweis', Format('%d passende Quellentitel; Locale-Position nicht verifiziert',
+          [Link.SeparationSourceMatchCount]));
+    if (Link.PartnerNumber > 0) and (Link.PartnerNumber <> Person.Number) and
+       FPeople.TryGetPerson(Link.PartnerNumber, Partner) then
+      if Link.ReverseReferenceCount = 0 then
+        AddValue('  Hinweis', 'keine passende Gegenzeile beim Partner gefunden')
+      else if Link.ReverseReferenceCount > 1 then
+        AddValue('  Hinweis', Format('%d passende Gegenzeilen beim Partner; Zuordnung mehrdeutig',
+          [Link.ReverseReferenceCount]));
   end;
 
   procedure AddFamily(const Heading: string; const Members: TSearchFamilyMembers;

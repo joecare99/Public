@@ -10,13 +10,14 @@ implementation
 
 uses
   SysUtils, Forms, frmAhnenWinMain, GenealogyDataModule, GenealogyDataModuleAccess,
-  AboutForm, frm_Splash, Dialogs, ReadOnlyPersonSearch, ReadOnlyPersonSearchForm;
+  AboutForm, frm_Splash, Dialogs, ReadOnlyPersonSearch, ReadOnlyPersonSearchForm
+  {$IFDEF UNIX}, clocale{$ENDIF};
 
 procedure RunPersonSearchPreview;
 var
   SearchForm: TReadOnlyPersonSearchForm;
   People: TSearchPeople;
-  PartnershipsAvailable: Boolean;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
 begin
   try
     if ParamCount <> 2 then
@@ -24,8 +25,12 @@ begin
         'Aufruf: AHNWIN52 --read-only <Testdatenverzeichnis>');
     People := ReadSearchPeople(ParamStr(2));
     ReadSearchPartnerships(ParamStr(2), People, PartnershipsAvailable);
+    if PartnershipsAvailable then
+      ResolveSearchPartnershipSources(ParamStr(2), People, SourceMetadataAvailable)
+    else
+      SourceMetadataAvailable := False;
     Application.CreateForm(TReadOnlyPersonSearchForm, SearchForm);
-    SearchForm.SetPeople(People, PartnershipsAvailable);
+    SearchForm.SetPeople(People, PartnershipsAvailable, SourceMetadataAvailable);
   except
     on E: Exception do
     begin
