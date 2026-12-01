@@ -155,14 +155,14 @@ begin
     upper limit, a message is shown and the year stays. }
   if StrToInt(Edit1.Text) < MAX_YEAR then
   begin
-    Edit1.Text := IntToStr(gvar_025368E8 + 1);
+    Edit1.Text := IntToStr(gIntWert6 + 1);
     Kal;
   end
   else
   begin
     Application.MessageBox(PChar('Das Jahr darf hoechstens ' + IntToStr(MAX_YEAR) + ' sein.'),
                            PChar('Gregorianischer Kalender'), MB_OK);
-    Edit1.Text := IntToStr(gvar_025368E8);
+    Edit1.Text := IntToStr(gIntWert6);
   end;
 end;
 
@@ -173,14 +173,14 @@ begin
     the lower limit, a message is shown and the year stays. }
   if StrToInt(Edit1.Text) > MIN_YEAR then
   begin
-    Edit1.Text := IntToStr(gvar_025368E8 - 1);
+    Edit1.Text := IntToStr(gIntWert6 - 1);
     Kal;
   end
   else
   begin
     Application.MessageBox(PChar('Das Jahr darf fruehestens ' + IntToStr(MIN_YEAR) + ' sein.'),
                            PChar('Gregorianischer Kalender'), MB_OK);
-    Edit1.Text := IntToStr(gvar_025368E8);
+    Edit1.Text := IntToStr(gIntWert6);
   end;
 end;
 
@@ -202,7 +202,7 @@ begin
       if StrToInt(Edit1.Text) > MAX_YEAR then
         Application.MessageBox(PChar('Das Jahr darf hoechstens ' + IntToStr(MAX_YEAR) + ' sein.'),
                                PChar('Gregorianischer Kalender'), MB_OK);
-      Edit1.Text := IntToStr(gvar_025368E8);
+      Edit1.Text := IntToStr(gIntWert6);
     end;
   end;
 end;
@@ -278,8 +278,8 @@ begin
   if Edit1.Text = '' then
     Edit1.Text := IntToStr(Year)
   else
-    gvar_025368E8 := StrToInt(Edit1.Text);
-  Year := gvar_025368E8;
+    gIntWert6 := StrToInt(Edit1.Text);
+  Year := gIntWert6;
 
   { The head line of the three grids: So Mo Di Mi Do Fr Sa. }
   StringGrid1.Cells[0, 0] := 'So';
@@ -305,8 +305,8 @@ begin
   StringGrid3.Cells[6, 0] := 'Sa';
 
   { The walk through the year begins with the 1st of January. }
-  Tag := StrToDate('01.01.' + IntToStr(gvar_025368E8));
-  Year := gvar_025368E8;
+  Tag := StrToDate('01.01.' + IntToStr(gIntWert6));
+  Year := gIntWert6;
 
   { Grid 1 - January to April. The loop runs while the month is smaller
     than 5; the inner break leaves when the month is greater than 4, which

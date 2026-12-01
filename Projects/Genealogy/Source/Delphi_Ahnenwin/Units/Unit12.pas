@@ -9,16 +9,16 @@ unit Unit12;
 
   The dialog collects the options of the chart that Unit13 draws:
 
-    CheckBox1  Bilder                  -> gvar_0061F2BC
-    CheckBox2  Kekul                   -> gvar_0061F2C0
-    CheckBox3  Datensatz-Nr.           -> gvar_0061F2C4
-    CheckBox4  ID                      -> gvar_0061F2C8
-    CheckBox5  Beruf                   -> gvar_0061F2CC
-    CheckBox6  Hofname                 -> gvar_0061F2D0
-    CheckBox7  Bekenntnis              -> gvar_0061F2D4
-    CheckBox8  leere Boxen zeichnen    -> gvar_0061F2D8
+    CheckBox1  Bilder                  -> gSuchZaehler
+    CheckBox2  Kekul                   -> gIntWert12
+    CheckBox3  Datensatz-Nr.           -> gIntWert122
+    CheckBox4  ID                      -> gIntWert123
+    CheckBox5  Beruf                   -> gIntWert124
+    CheckBox6  Hofname                 -> gIntWert125
+    CheckBox7  Bekenntnis              -> gIntWert126
+    CheckBox8  leere Boxen zeichnen    -> gIntWert127
 
-  The kind of chart is taken from the global string gvar_0253692C, which
+  The kind of chart is taken from the global string gModus, which
   the caller sets to one of "Vorgr1", "Vorgr2", "Nachgr1", "Nachgr2".
 
   Method addresses (original binary):
@@ -75,14 +75,14 @@ uses
 procedure TForm12.FormShow(Sender: TObject);
 begin
   { All eight option flags are cleared when the dialog is shown. }
-  gvar_0061F2BC := 0;
-  gvar_0061F2C0 := 0;
-  gvar_0061F2C4 := 0;
-  gvar_0061F2C8 := 0;
-  gvar_0061F2CC := 0;
-  gvar_0061F2D0 := 0;
-  gvar_0061F2D4 := 0;
-  gvar_0061F2D8 := 0;
+  gSuchZaehler := 0;
+  gIntWert12 := 0;
+  gIntWert122 := 0;
+  gIntWert123 := 0;
+  gIntWert124 := 0;
+  gIntWert125 := 0;
+  gIntWert126 := 0;
+  gIntWert127 := 0;
 
   { The "leere Boxen zeichnen" option and the "Kekul" option with its two
     labels are shown by default. }
@@ -93,7 +93,7 @@ begin
   SpinEdit2.Visible := True;
 
   { For a descendant chart the Kekul option does not apply and is hidden. }
-  if Pos('Nachgr', gvar_0253692C) > 0 then
+  if Pos('Nachgr', gModus) > 0 then
   begin
     CheckBox2.Visible := False;
     Label2.Visible := False;
@@ -138,9 +138,9 @@ end;
 // 005627F8
 procedure TForm12.SpeedButton2Click(Sender: TObject);
 begin
-  { "Abbruch" - the global flag gvar_02536948 is set, which tells the
+  { "Abbruch" - the global flag gIntWert121 is set, which tells the
     caller that the chart was not to be drawn. }
-  gvar_02536948 := 1;
+  gIntWert121 := 1;
   ModalResult := 2;
 end;
 
@@ -148,17 +148,17 @@ end;
 procedure TForm12.SpeedButton1Click(Sender: TObject);
 begin
   { The eight option flags are taken over from the check boxes. }
-  if CheckBox1.Checked then gvar_0061F2BC := 1;
-  if CheckBox2.Checked then gvar_0061F2C0 := 1;
-  if CheckBox3.Checked then gvar_0061F2C4 := 1;
-  if CheckBox4.Checked then gvar_0061F2C8 := 1;
-  if CheckBox5.Checked then gvar_0061F2CC := 1;
-  if CheckBox6.Checked then gvar_0061F2D0 := 1;
-  if CheckBox7.Checked then gvar_0061F2D4 := 1;
-  if CheckBox8.Checked then gvar_0061F2D8 := 1;
+  if CheckBox1.Checked then gSuchZaehler := 1;
+  if CheckBox2.Checked then gIntWert12 := 1;
+  if CheckBox3.Checked then gIntWert122 := 1;
+  if CheckBox4.Checked then gIntWert123 := 1;
+  if CheckBox5.Checked then gIntWert124 := 1;
+  if CheckBox6.Checked then gIntWert125 := 1;
+  if CheckBox7.Checked then gIntWert126 := 1;
+  if CheckBox8.Checked then gIntWert127 := 1;
 
   { The kind of chart decides what is drawn. }
-  if gvar_0253692C = 'Vorgr1' then
+  if gModus = 'Vorgr1' then
   begin
     if SpinEdit1.Value < 15 then
     begin
@@ -169,7 +169,7 @@ begin
     else
       ShowMessage('Maximal 14 Generationen m' + #246 + 'glich');
   end
-  else if gvar_0253692C = 'Vorgr2' then
+  else if gModus = 'Vorgr2' then
   begin
     if SpinEdit1.Value < 15 then
     begin
@@ -180,11 +180,11 @@ begin
     else
       ShowMessage('Maximal 14 Generationen m' + #246 + 'glich');
   end
-  else if gvar_0253692C = 'Nachgr1' then
+  else if gModus = 'Nachgr1' then
   begin
     Form13.Caption := 'Nachfahren-Grafik I';
     Form13.Show;
-    { The listing calls a dynamic method of Form13.Button2 with the
+    { The listing calls a dynamic method of Form13.btnNachRechts with the
       selector -21. The dynamic method table of a class depends on the
       exact VCL version, and the decompilation does not preserve that
       table, so the selector cannot be resolved to a unique name from the
@@ -192,10 +192,10 @@ begin
       that application code invokes; it raises the published OnClick
       handler of the button. This is the one instruction of the whole
       reconstruction that could not be derived unambiguously. }
-    Form13.Button2.Click;
+    Form13.btnNachRechts.Click;
     ModalResult := 2;
   end
-  else if gvar_0253692C = 'Nachgr2' then
+  else if gModus = 'Nachgr2' then
   begin
     Form13.Caption := 'Nachfahren-Grafik II';
     Form13.Show;

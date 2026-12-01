@@ -35,7 +35,7 @@
         <PackageName Value="lazreport"/>
       </Item7>
     </RequiredPackages>
-    <Units Count="147">
+    <Units Count="148">
       <Unit0>
         <Filename Value="..\Source\AhnWin52Tests\AhnWin52Tests.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -663,6 +663,10 @@
         <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SiblingListModelTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit146>
+      <Unit147>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_ReadOnlyPersonSearchTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit147>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

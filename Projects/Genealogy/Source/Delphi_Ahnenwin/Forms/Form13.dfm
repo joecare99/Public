@@ -22,7 +22,7 @@ object Form13: TForm13
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 14
-  object PaintBox1: TPaintBox
+  object pntGrafik: TPaintBox
     Left = 0
     Top = 25
     Width = 783
@@ -34,7 +34,7 @@ object Form13: TForm13
     ShowHint = False
     OnPaint = PaintBox1Paint
   end
-  object Panel1: TPanel
+  object panSteuerung: TPanel
     Left = 0
     Top = 0
     Width = 800
@@ -42,7 +42,7 @@ object Form13: TForm13
     Align = alTop
     Alignment = taLeftJustify
     TabOrder = 0
-    object SpeedButton11: TSpeedButton
+    object sbtZoomWeniger: TSpeedButton
       Left = 634
       Top = 0
       Width = 25
@@ -66,7 +66,7 @@ object Form13: TForm13
       ShowHint = True
       Visible = False
     end
-    object SpeedButton12: TSpeedButton
+    object sbtZoomAlle: TSpeedButton
       Left = 1
       Top = 0
       Width = 25
@@ -84,7 +84,7 @@ object Form13: TForm13
       ShowHint = True
       OnClick = SpeedButton12Click
     end
-    object SpeedButton1: TSpeedButton
+    object sbtBoxWeniger: TSpeedButton
       Left = 584
       Top = 0
       Width = 25
@@ -109,14 +109,14 @@ object Form13: TForm13
       Visible = False
       OnClick = SpeedButton1Click
     end
-    object Label1: TLabel
+    object lblZoom: TLabel
       Left = 46
       Top = 6
       Width = 27
       Height = 14
       Caption = 'Zoom'
     end
-    object SpeedButton2: TSpeedButton
+    object sbtBoxMehr: TSpeedButton
       Left = 510
       Top = 0
       Width = 25
@@ -141,7 +141,7 @@ object Form13: TForm13
       ShowHint = True
       OnClick = SpeedButton2Click
     end
-    object SpeedButton13: TSpeedButton
+    object sbtZoomMehr: TSpeedButton
       Left = 609
       Top = 1
       Width = 24
@@ -166,21 +166,21 @@ object Form13: TForm13
       Visible = False
       OnClick = SpeedButton13Click
     end
-    object Label2: TLabel
+    object lblBoxbreite: TLabel
       Left = 164
       Top = 5
       Width = 46
       Height = 14
       Caption = 'Boxbreite'
     end
-    object Label3: TLabel
+    object lblLinienbreite: TLabel
       Left = 296
       Top = 5
       Width = 55
       Height = 14
       Caption = 'Linienbreite'
     end
-    object SpeedButton3: TSpeedButton
+    object sbtPDF: TSpeedButton
       Left = 441
       Top = -1
       Width = 39
@@ -194,7 +194,7 @@ object Form13: TForm13
       ParentFont = False
       OnClick = SpeedButton3Click
     end
-    object Button1: TButton
+    object btnSymmetrie: TButton
       Left = 666
       Top = 0
       Width = 39
@@ -205,7 +205,7 @@ object Form13: TForm13
       Visible = False
       OnClick = Button1Click
     end
-    object Button2: TButton
+    object btnNachRechts: TButton
       Left = 240
       Top = 0
       Width = 25
@@ -217,7 +217,7 @@ object Form13: TForm13
       TabOrder = 1
       OnClick = Button2Click
     end
-    object Button3: TButton
+    object btnNachLinks: TButton
       Left = 216
       Top = 0
       Width = 25
@@ -229,7 +229,7 @@ object Form13: TForm13
       TabOrder = 2
       OnClick = Button3Click
     end
-    object Button4: TButton
+    object btnJPG: TButton
       Left = 706
       Top = 0
       Width = 61
@@ -242,7 +242,7 @@ object Form13: TForm13
       Visible = False
       OnClick = Button4Click
     end
-    object Button5: TButton
+    object btnLinksKlein: TButton
       Left = 80
       Top = 0
       Width = 25
@@ -260,7 +260,7 @@ object Form13: TForm13
       TabOrder = 4
       OnClick = Button5Click
     end
-    object Button6: TButton
+    object btnRechtsKlein: TButton
       Left = 105
       Top = 0
       Width = 25
@@ -278,7 +278,7 @@ object Form13: TForm13
       TabOrder = 5
       OnClick = Button6Click
     end
-    object Button7: TButton
+    object btnLinksGross: TButton
       Left = 360
       Top = 0
       Width = 25
@@ -287,7 +287,7 @@ object Form13: TForm13
       TabOrder = 6
       OnClick = Button7Click
     end
-    object Button8: TButton
+    object btnRechtsGross: TButton
       Left = 384
       Top = 0
       Width = 25
@@ -297,7 +297,7 @@ object Form13: TForm13
       OnClick = Button8Click
     end
   end
-  object ScrollBar2: TScrollBar
+  object scrHorizontal: TScrollBar
     Left = 783
     Top = 25
     Width = 17
@@ -309,7 +309,7 @@ object Form13: TForm13
     TabStop = False
     OnChange = ScrollBar2Change
   end
-  object Memo1: TMemo
+  object memNotizen: TMemo
     Left = 344
     Top = 96
     Width = 417
@@ -318,7 +318,7 @@ object Form13: TForm13
     TabOrder = 3
     Visible = False
   end
-  object ScrollBar1: TScrollBar
+  object scrVertikal: TScrollBar
     Left = 0
     Top = 583
     Width = 800
@@ -329,11 +329,11 @@ object Form13: TForm13
     TabStop = False
     OnChange = ScrollBar1Change
   end
-  object PrintDialog1: TPrintDialog
+  object dlgDrucken: TPrintDialog
     Left = 40
     Top = 48
   end
-  object FontDialog1: TFontDialog
+  object dlgSchrift: TFontDialog
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -11
@@ -345,16 +345,16 @@ object Form13: TForm13
     Left = 96
     Top = 48
   end
-  object SaveDialog1: TSaveDialog
+  object dlgSpeichern: TSaveDialog
     Filter = 'Windows MetaFile |*.emf'
     Left = 152
     Top = 48
   end
-  object PrinterSetupDialog1: TPrinterSetupDialog
+  object dlgDruckerEinstellung: TPrinterSetupDialog
     Left = 216
     Top = 47
   end
-  object WPPDFPrinter1: TWPPDFPrinter
+  object pdfDrucker: TWPPDFPrinter
     CidFontMode = wpCIDOff
     PDFAMode = wpdfaOff
     PreselectedCJK = 128
@@ -384,8 +384,8 @@ object Form13: TForm13
     Left = 280
     Top = 48
   end
-  object WPPDFProperties1: TWPPDFProperties
-    PDFPrinter = WPPDFPrinter1
+  object pdfEigenschaften: TWPPDFProperties
+    PDFPrinter = pdfDrucker
     ShowStartButton = False
     ShowInputModes = False
     Left = 328

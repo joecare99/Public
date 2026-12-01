@@ -146,13 +146,13 @@ begin
     Table10 ('num' index, FindKey on Table1Vater) where Epnum =
     Table1Mutter emits spouse lines 'oo (S) ', 'oo (K) ', 'oo' or
     '(o-o)' with normalized dates; unconditional Table14.Post per
-    matching row. gvar_0061EFCC counts rows (+1 pair, +3 per parent). }
+    matching row. gSachZeilenZaehler counts rows (+1 pair, +3 per parent). }
   if (DataModule2.Table1Vater.AsInteger > 0) or
     (DataModule2.Table1Mutter.AsInteger > 0) then
   begin
     DataModule2.Table14.Append;
     DataModule2.Table14.Post;
-    Inc(gvar_0061EFCC);
+    Inc(gSachZeilenZaehler);
   end;
   if DataModule2.Table1Vater.AsInteger > 0 then
   begin
@@ -162,7 +162,7 @@ begin
     nam2(s);
     s := AIn + '           ';                               {0053FDEA CatN3}
     gebst(s);
-    Inc(gvar_0061EFCC, 3);
+    Inc(gSachZeilenZaehler, 3);
   end;
   DataModule2.Table10.IndexName := 'num';                   {0053FE0D}
   v := DataModule2.Table1Vater.AsInteger;
@@ -240,7 +240,7 @@ begin
     nam2(s);
     s := AIn + '           ';                               {00540445 CatN3}
     gebst(s);
-    Inc(gvar_0061EFCC, 3);
+    Inc(gSachZeilenZaehler, 3);
   end;
 end;
 
@@ -342,23 +342,23 @@ var
   row, nrSave: Integer;                 { Kinderschleifen-Index [edi],
                                           gespeicherte Table3-Nummer [ebp-34] }
 begin
-  { 005405EE: Nur wenn gvar_0253692C = 'Fbml' (Familienblatt im
+  { 005405EE: Nur wenn gModus = 'Fbml' (Familienblatt im
     Html-Container), wird hier weitergemacht; ansonsten faellt
     dieUnit in den Html-Abruch (FamblHTML mit ModalResult 2). }
-  if gvar_0253692C = 'Fbml' then
+  if gModus = 'Fbml' then
   begin
     ModalResult := 2;                        { 00540606: FModalResult[esi+24C] }
     Form1.FamblHTML;                         { 00540619: vollstaendiger Html-Weg }
     Exit;                                    { 0054061E: jmp 00544A67 }
   end;
 
-  { 00540623: Flag gvar_0061EFD0 setzen, Formular ausblenden,
+  { 00540623: Flag gIntWert17 setzen, Formular ausblenden,
     Anzeige aktualisieren, Ausgabedatei (Table14) oeffnen. }
-  gvar_0061EFD0 := 1;                        { 00540629: ds:[61EFD0] := 1 }
+  gIntWert17 := 1;                        { 00540629: ds:[61EFD0] := 1 }
   Self.Visible := False;                     { 0054062D: TCustomForm.SetVisible }
   Form1.Refresh;                             { 00540640: TControl.Refresh }
   DataModule2.Table14.Open;                  { 0054064D: TDataSet.Open ([0061EF08]+0E8) }
-  gvar_0061EFCC := 0;                        { 00540654: Sach-Reset (Zeilenzaehler) }
+  gSachZeilenZaehler := 0;                        { 00540654: Sach-Reset (Zeilenzaehler) }
   n := 0;                                    { 0054065B: Kind-Zaehler [ebp-30] := 0 }
   s1 := '';                                  { 00540661: LStrClr [ebp-10] }
   s2 := '';                                  { 00540666: LStrClr [ebp-4] }
@@ -367,53 +367,53 @@ begin
   DataModule2.Table3.IndexName := '';        { 00540685: TTable.SetIndexName('') }
   DataModule2.Table3.FindKey([nrMain]);     { 0054069E: FindKey-Schluesselpuffer [ebp-44] }
   geschH := UpperCase(DataModule2.Table3Geschlecht.AsString); { 005406A3: [ebp-0C] }
-  gvar_02536930 := 'Familienblatt';          { 005406BE: @LStrAsg }
+  gStrWert1 := 'Familienblatt';          { 005406BE: @LStrAsg }
 
   { 005406CD: Kopfzeilen-Name; bei CheckBox9 mit DS-Nummer
     (CatN 6 Argumente), sonst kurz (CatN 3 Argumente). }
   t := '';
   Form1.ucase(DataModule2.Table3Name.AsString, t);      { 005406DF: Name (610) }
   if CheckBox9.Checked then                     { 005406D5 }
-    gvar_02536934 := t + ' ' + DataModule2.Table3Vornamen.AsString +
+    gUntertitel := t + ' ' + DataModule2.Table3Vornamen.AsString +
       ' (DS ' + IntToStr(DataModule2.Table3Nummer.AsInteger) + ')'
   else                                          { 0054074F }
-    gvar_02536934 := t + ' ' + DataModule2.Table3Vornamen.AsString;   { CatN 3 }
+    gUntertitel := t + ' ' + DataModule2.Table3Vornamen.AsString;   { CatN 3 }
 
   { 0054079B / 00540801: IDNR (CB1) als " (ID: …)" anhängen. }
   if CheckBox1.Checked and
      (DataModule2.Table3IDNR.AsString <> '') then   { 005407BD: cmp String<>nil }
-    gvar_02536934 := gvar_02536934 + ' (ID: ' +
+    gUntertitel := gUntertitel + ' (ID: ' +
       Trim(DataModule2.Table3IDNR.AsString) + ')';
 
   { 00540801 / 00540857: Beruf (CB11) und Hausname (CB13)
     jeweils mit Voransatz ", " anhängen. }
   if CheckBox11.Checked and
      (DataModule2.Table3Beruf.AsString <> '') then   { 00540813: Beruf (620) }
-    gvar_02536934 := gvar_02536934 + ', ' + DataModule2.Table3Beruf.AsString;
+    gUntertitel := gUntertitel + ', ' + DataModule2.Table3Beruf.AsString;
   if CheckBox13.Checked and
      (DataModule2.Table3Hausname.AsString <> '') then { 00540869: Hausname (698) }
-    gvar_02536934 := gvar_02536934 + ', ' + DataModule2.Table3Hausname.AsString;
+    gUntertitel := gUntertitel + ', ' + DataModule2.Table3Hausname.AsString;
   if CheckBox7.Checked and
      (DataModule2.Table3Religion.AsString <> '') then { 005408BF: Religion (61C) }
-    gvar_02536934 := gvar_02536934 + ', ' + DataModule2.Table3Religion.AsString;
+    gUntertitel := gUntertitel + ', ' + DataModule2.Table3Religion.AsString;
 
   { 0054090F: Klammer "(gebJahr - stJahr)":
     QUIRK: die Testbedingung liest Table1-Gebjahr (55C),
     der angehängte Wert kommt aber von Table3-Gebjahr (62C). }
   if DataModule2.Table1Gebjahr.AsString <> '' then   { 00540915: QUIRK 55C }
-    gvar_02536934 := gvar_02536934 + ' (' + DataModule2.Table3Gebjahr.AsString + ' - '
+    gUntertitel := gUntertitel + ' (' + DataModule2.Table3Gebjahr.AsString + ' - '
   else                                       { 00540966 }
-    gvar_02536934 := gvar_02536934 + ' ( - ';
+    gUntertitel := gUntertitel + ' ( - ';
   if DataModule2.Table3Stjahr.AsString <> '' then    { 00540980: Stjahr (654) }
-    gvar_02536934 := gvar_02536934 + DataModule2.Table3Stjahr.AsString + ')'
+    gUntertitel := gUntertitel + DataModule2.Table3Stjahr.AsString + ')'
   else                                       { 005409CC }
-    gvar_02536934 := gvar_02536934 + ')';
+    gUntertitel := gUntertitel + ')';
 
   { 005409E0: Quelle (CB2): wenn die Quellennummer von
-    gvar_0061EFD4 abweicht und in Table38 gefunden wird,
+    gIntReserve172 abweicht und in Table38 gefunden wird,
     wird Zeile "Qu.: <Titel>." an s2 angehaengt. }
   if CheckBox2.Checked and
-     (DataModule2.Table3Quelle.AsString <> IntToStr(gvar_0061EFD4)) and
+     (DataModule2.Table3Quelle.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.Table38.FindKey([DataModule2.Table3Quelle.AsString]) then
     s2 := s2 + 'Qu.: ' + DataModule2.Table38Titel.AsString + '.' + #13#10;
 
@@ -441,7 +441,7 @@ begin
     eckige Klammern, wenn Quellennummer abweicht und
     Table38-Satz gefunden wird. }
   if CheckBox2.Checked and
-     (DataModule2.Table3Quelleg.AsString <> IntToStr(gvar_0061EFD4)) and
+     (DataModule2.Table3Quelleg.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.Table38.FindKey([DataModule2.Table3Quelleg.AsString]) then
     s2 := s2 + ' [' + DataModule2.Table38Titel.AsString + ']';
 
@@ -453,7 +453,7 @@ begin
   DataModule2.Table14.Append;                { 00540CEA: TDataSet.Append }
   DataModule2.Table14Zeile.AsString := s2;   { 00540CEF: Zeile (1E8) }
   DataModule2.Table14.Post;                  { 00540D02: TDataSet.Post }
-  Inc(gvar_0061EFCC);                        { 00540D12: Zeilenzaehler }
+  Inc(gSachZeilenZaehler);                        { 00540D12: Zeilenzaehler }
 
   { 00540D2B: Taufe-Zeile, falls Tauftag oder (gehandelt) Taufort
     angegeben ist; das Datum geht durch sub_0053D06C. Die Zeile
@@ -475,7 +475,7 @@ begin
 
   { 00540E3F: Quelle3 (CB2) mit Quelle-B-Stand; s2 += ' [Titel]'. }
   if CheckBox2.Checked and
-     (DataModule2.Table3Quellet.AsString <> IntToStr(gvar_0061EFD4)) and
+     (DataModule2.Table3Quellet.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.Table38.FindKey([DataModule2.Table3Quellet.AsString]) then
     s2 := s2 + ' [' + DataModule2.Table38Titel.AsString + ']';
 
@@ -483,13 +483,13 @@ begin
   DataModule2.Table14.Append;                { 00540EF7: TDataSet.Append }
   DataModule2.Table14Zeile.AsString := s2;   { 00540EFE: Zeile (1E8) }
   DataModule2.Table14.Post;                  { 005411?: TDataSet.Post }
-  Inc(gvar_0061EFCC);                        { TP-Zeile }
+  Inc(gSachZeilenZaehler);                        { TP-Zeile }
 
   { 00540F1F: St-Zeile (falls aktiviert) nach Table14. }
   DataModule2.Table14.Append;
   DataModule2.Table14Zeile.AsString := s2;
   DataModule2.Table14.Post;
-  Inc(gvar_0061EFCC);
+  Inc(gSachZeilenZaehler);
 
   { 00540F25: Taufpaten (CB4): neue Zeile "TP: <Taufpat>" (Cat3-
     Ueberschreib-Quirk) und gehaengter Table14-Satz. }
@@ -499,7 +499,7 @@ begin
     DataModule2.Table14.Append;                { 00540F79: TDataSet.Append }
     DataModule2.Table14Zeile.AsString := s2;   { 00540F86: Zeile (1E8) }
     DataModule2.Table14.Post;                  { 00540FA3: TDataSet.Post }
-    Inc(gvar_0061EFCC);                        { 00540FA9 }
+    Inc(gSachZeilenZaehler);                        { 00540FA9 }
   end;
 
   { 00540FA F: Sterbezeile (Sterbedatum) mit Ersatzüfung Stort. }
@@ -525,7 +525,7 @@ begin
   { 00541191: Quelle4 (CB2) mit Quelles (678): Quelle in
     eckige Klammern an s2 haengen. }
   if CheckBox2.Checked and
-     (DataModule2.Table3Quelles.AsString <> IntToStr(gvar_0061EFD4)) and
+     (DataModule2.Table3Quelles.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.Table38.FindKey([DataModule2.Table3Quelles.AsString]) then
     s2 := s2 + ' [' + DataModule2.Table38Titel.AsString + ']';
 
@@ -533,7 +533,7 @@ begin
   DataModule2.Table14.Append;
   DataModule2.Table14Zeile.AsString := s2;
   DataModule2.Table14.Post;
-  Inc(gvar_0061EFCC);
+  Inc(gSachZeilenZaehler);
 
   { 0054127E: Beerdigungszeile mit Ersatzprüfung Begort, dann
     neue Zeile "# <Datum>" (Cat3-Quirk), Beginn an Stort. }
@@ -551,7 +551,7 @@ begin
 
   { 0054139E: Quelle5 (CB2) mit Quelleb (67C): ' [Titel]'. }
   if CheckBox2.Checked and
-     (DataModule2.Table3Quelleb.AsString <> IntToStr(gvar_0061EFD4)) and
+     (DataModule2.Table3Quelleb.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.Table38.FindKey([DataModule2.Table3Quelleb.AsString]) then
     s2 := s2 + ' [' + DataModule2.Table38Titel.AsString + ']';
 
@@ -559,7 +559,7 @@ begin
   DataModule2.Table14.Append;
   DataModule2.Table14Zeile.AsString := s2;
   DataModule2.Table14.Post;
-  Inc(gvar_0061EFCC);                          {apeutic }
+  Inc(gSachZeilenZaehler);                          {apeutic }
 
   { 0054148B: lebt(e) in <Lebensort>-Zeile (nur bei Lebensort). }
   if Trim(DataModule2.Table3Lebensort.AsString) <> '' then
@@ -568,7 +568,7 @@ begin
     DataModule2.Table14Zeile.AsString := 'lebt(e) in ' +
       Trim(DataModule2.Table3Lebensort.AsString);     { 005414EE: Cat3 }
     DataModule2.Table14.Post;                { 0054150E: TDataSet.Post }
-    Inc(gvar_0061EFCC);                      { 00541514 }
+    Inc(gSachZeilenZaehler);                      { 00541514 }
   end;
 
   { 0054151A: Memo1 an der DBMemo1-Breite/ Größe ausrichten und leeren. }
@@ -586,7 +586,7 @@ begin
       DataModule2.Table14.Append;             { 005415D9: TDataSet.Append }
       DataModule2.Table14Zeile.AsString := DataModule2.Table3Kommentar.AsString;
       DataModule2.Table14.Post;               { TDataSet.Post }
-      Inc(gvar_0061EFCC);
+      Inc(gSachZeilenZaehler);
     end;
   end;
 
@@ -624,7 +624,7 @@ begin
         { 0054186F: Cat3-Quirk: 'adoptiert von ' + s1 (kein Alt-Anhaengen) }
         DataModule2.Table14Zeile.AsString := 'adoptiert von ' + s1;
         DataModule2.Table14.Post;             { 00541897 }
-        Inc(gvar_0061EFCC);                   { 0054189F }
+        Inc(gSachZeilenZaehler);                   { 0054189F }
       end;
     end;
   end;
@@ -665,7 +665,7 @@ begin
       DataModule2.Table14.Append;              { 00541AC4 }
       DataModule2.Table14Zeile.AsString := 'adoptierte: ' + s1;   { 00541AD6: Cat3 (CC8) }
       DataModule2.Table14.Post;                { 00541AFA }
-      Inc(gvar_0061EFCC);                      { 00541B06 }
+      Inc(gSachZeilenZaehler);                      { 00541B06 }
     end;
   end;
 
@@ -686,7 +686,7 @@ begin
         DataModule2.Table14.Append;            { 00541BA2 }
         DataModule2.Table14Zeile.AsString := '---------------------------'; { 00541BB5 }
         DataModule2.Table14.Post;              { 00541BCC }
-        Inc(gvar_0061EFCC);                    { 00541BD2 }
+        Inc(gSachZeilenZaehler);                    { 00541BD2 }
         nrPartner := StrToInt(Form1.StringGrid1.Cells[1, k]);   { 00541BDF..04 }
         DataModule2.Table10.IndexName := 'num';                   { 00541C14 }
         DataModule2.Table10.FindKey([nrMain]);                    { 00541C30 }
@@ -721,7 +721,7 @@ begin
                 s4 := s4 + ' ' + DataModule2.Table10Saort.AsString;   { 00541E8D }
               { Trauz-Quelle: sx-CBBlock  }
               if CheckBox2.Checked and
-                 (DataModule2.Table10Saqu.AsString <> IntToStr(gvar_0061EFD4)) and
+                 (DataModule2.Table10Saqu.AsString <> IntToStr(gIntReserve172)) and
                  DataModule2.Table38.FindKey([DataModule2.Table10Saqu.AsString]) then
                 s4 := s4 + ' [' + DataModule2.Table38Titel.AsString + ']';
               DataModule2.Table14.Append;
@@ -773,7 +773,7 @@ begin
               end;
               { Trauzquelle-Hochzeit (Hqu) noch an s4 }
               if CheckBox2.Checked and
-                 (DataModule2.Table10Hqu.AsString <> IntToStr(gvar_0061EFD4)) and
+                 (DataModule2.Table10Hqu.AsString <> IntToStr(gIntReserve172)) and
                  DataModule2.Table38.FindKey([DataModule2.Table10Hqu.AsString]) then
                 s4 := s4 + ' [' + DataModule2.Table38Titel.AsString + ']';
               if Length(s4) <= 4 then
@@ -795,7 +795,7 @@ begin
                   if DataModule2.Table10Schort.AsString <> '' then
                     s4 := s4 + ' ' + DataModule2.Table10Schort.AsString;
                   if CheckBox2.Checked and
-                     (DataModule2.Table10Schqu.AsString <> IntToStr(gvar_0061EFD4)) and
+                     (DataModule2.Table10Schqu.AsString <> IntToStr(gIntReserve172)) and
                      DataModule2.Table38.FindKey([DataModule2.Table10Schqu.AsString]) then
                     s4 := s4 + ' [' + DataModule2.Table38Titel.AsString + ']';
                   DataModule2.Table14.Append;
@@ -823,7 +823,7 @@ begin
           DataModule2.Table14Zeile.AsString := '         lebt(e) in ' +
             Trim(DataModule2.Table3Lebensort.AsString);
           DataModule2.Table14.Post;                  { 00542761 }
-          Inc(gvar_0061EFCC);                       { 00542767 }
+          Inc(gSachZeilenZaehler);                       { 00542767 }
         end;
 
         { FindKeys wieder herstellen (Uebergabe an Folgeblöcke). }
@@ -889,7 +889,7 @@ begin
               DataModule2.Table14.Append;               { 00542B82 }
               DataModule2.Table14Zeile.AsString := '   adoptiert von ' + s1; { 00542B8D/95 }
               DataModule2.Table14.Post;                 { 00542BB8 }
-              Inc(gvar_0061EFCC);                       { 00542BC0 }
+              Inc(gSachZeilenZaehler);                       { 00542BC0 }
             end;
           end;
         end;
@@ -939,7 +939,7 @@ begin
             DataModule2.Table14.Append;               { 00542E37 }
             DataModule2.Table14Zeile.AsString := '   adoptierte: ' + s1; { 00542E42/4F }
             DataModule2.Table14.Post;                 { 00542E65 }
-            Inc(gvar_0061EFCC);                       { 00542E75 }
+            Inc(gSachZeilenZaehler);                       { 00542E75 }
           end;
         end;
 
@@ -1374,12 +1374,12 @@ begin
         Form15.QRShape3.Visible := True;                   { 0054492F: SetVisible(dl=1) }
         Form15.QRDBText1.Visible := False;                 { 00544943: SetVisible(dl=0) }
         Form15.QRDBText2.Visible := False;                 { 00544957: SetVisible(dl=0) }
-        Form15.QRLabel1.Caption := gvar_02536930;          { 0054496F: TQRLabel.SetCaption }
+        Form15.QRLabel1.Caption := gStrWert1;          { 0054496F: TQRLabel.SetCaption }
         Form15.QRLabel1.Show;                              { 00544981: TControl.Show }
         Form15.QRLabel2.Show;                              { 00544993: TControl.Show }
-        t := Trim(gvar_02536934);                          { 0054499E: Trim }
+        t := Trim(gUntertitel);                          { 0054499E: Trim }
         if t<>'' then                                       { 005449B1: jbe 449CD }
-          Form15.QRLabel2.Caption := gvar_02536934;        { 005449C8: SetCaption (ungetrimmt, Quirk) }
+          Form15.QRLabel2.Caption := gUntertitel;        { 005449C8: SetCaption (ungetrimmt, Quirk) }
         DataModule2.Table14.Open;                          { 005449D5 }
         Form16.Label5.Visible := True;                     { 005449E9: SetVisible(dl=1) }
         Form16.Button9.Visible := True;                    { 005449FD: SetVisible(dl=1) }
@@ -1397,7 +1397,7 @@ begin
     TCustomForm.FModalResult (mrCancel); the flag that the family chart
     was requested is cleared; the person is shown again. }
   ModalResult := 2;
-  gvar_0061EFD0 := 0;
+  gIntWert17 := 0;
   Form1.anzeigen;
 end;
 
@@ -1416,15 +1416,15 @@ begin
     gelesen; alle Aufrufer übergeben xor ecx,ecx (toter Parameter);
     ESI = Self, EBX = DataModule2.
     Der erste Abschnitt (" Qu.: "/" Schreibweisen: ") läuft immer, die
-    Zeilenblöcke nur bei gvar_02536930 = 'Familienblatt' und CheckBox15.
+    Zeilenblöcke nur bei gStrWert1 = 'Familienblatt' und CheckBox15.
     Dort hängt der Familienblatt-Zweig die Geburtszeile an (s := s + ...),
     der andere Zweig überschreibt s; die Taufzeile überschreibt s in
     beiden Zweigen. }
   s := '';                                              {0053D391 LStrClr}
-  if gvar_02536930 = 'Familienblatt' then               {0053D3A2 LStrCmp}
+  if gStrWert1 = 'Familienblatt' then               {0053D3A2 LStrCmp}
     if CheckBox2.Checked and                           {0053D3BD je}
       (DataModule2.Table3Quelle.AsString <>            {0053D3D3}
-        IntToStr(gvar_0061EFD4)) and                    {0053D3E8 LStrCmp}
+        IntToStr(gIntReserve172)) and                    {0053D3E8 LStrCmp}
       DataModule2.Table38.FindKey([                    {0053D41D je, High = 0}
         DataModule2.Table3Quelle.AsString]) then
       s := AIn + ' Qu.: ' +                            {0053D447 CatN5, überschreibt s}
@@ -1433,7 +1433,7 @@ begin
     (Trim(DataModule2.Table3Namex.AsString) <> '') then {0053D47E Trim}
     s := s + AIn + ' Schreibweisen: ' +                {0053D4BA CatN5}
       Trim(DataModule2.Table3Namex.AsString) + #13#10; {0053D4AA Trim}
-  if (gvar_02536930 = 'Familienblatt') and              {0053D4D0 LStrCmp}
+  if (gStrWert1 = 'Familienblatt') and              {0053D4D0 LStrCmp}
     CheckBox15.Checked then                             {0053D4EB je}
   begin
     { Familienblatt: erst die Geburtszeile, dann die Taufzeile,
@@ -1450,7 +1450,7 @@ begin
         s := s + ' ' + DataModule2.Table3Gebort.AsString;    {0053D5D6 CatN3, roh}
       if CheckBox2.Checked and                         {0053D5F0 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053D61B LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053D61B LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053D650 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053D675 CatN4}
@@ -1473,7 +1473,7 @@ begin
         s := s + ' ' + DataModule2.Table3Taufort.AsString;   {0053D7B6 CatN3, roh}
       if CheckBox2.Checked and                         {0053D7D0 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053D807 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053D807 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053D842 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053D86D CatN4}
@@ -1501,7 +1501,7 @@ begin
         s := s + ' ' + DataModule2.Table3Gebort.AsString;    {0053D9DB CatN3, roh}
       if CheckBox2.Checked and                         {0053D9F5 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053DA2C LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053DA2C LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053DA67 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053DA92 CatN4}
@@ -1524,7 +1524,7 @@ begin
         s := s + ' ' + DataModule2.Table3Taufort.AsString;   {0053DBE6 CatN3, roh}
       if CheckBox2.Checked and                         {0053DC00 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053DC37 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053DC37 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053DC72 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053DC9D CatN4}
@@ -1547,7 +1547,7 @@ begin
     DataModule2.Table14.Post;                           {0053DD9E}
   end;
   s := '';                                              {0053DDA7 LStrClr}
-  if (gvar_02536930 = 'Familienblatt') and              {0053DDB8 LStrCmp}
+  if (gStrWert1 = 'Familienblatt') and              {0053DDB8 LStrCmp}
     CheckBox15.Checked then                             {0053DDD3 je}
   begin
     { Familienblatt: Sterbezeile mit eigenem Post, danach s leeren
@@ -1569,7 +1569,7 @@ begin
         s := s + ' (' + DataModule2.Table3Todesurs.AsString + ')'; {0053DF7A CatN4, roh}
       if CheckBox2.Checked and                         {0053DF94 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053DFCB LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053DFCB LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053E006 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053E031 CatN4}
@@ -1593,7 +1593,7 @@ begin
         s := s + ' ' + DataModule2.Table3Begort.AsString;   {0053E1B9 CatN3, roh}
       if CheckBox2.Checked and                         {0053E1D3 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053E20A LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053E20A LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053E249 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053E278 CatN4}
@@ -1619,7 +1619,7 @@ begin
         s := s + ' (' + DataModule2.Table3Todesurs.AsString + ')'; {0053E439 CatN4, roh}
       if CheckBox2.Checked and                         {0053E453 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053E48A LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053E48A LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053E4C9 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053E4F8 CatN4}
@@ -1636,7 +1636,7 @@ begin
         s := s + ' ' + DataModule2.Table3Begort.AsString;   {0053E636 CatN3, roh}
       if CheckBox2.Checked and                         {0053E650 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053E687 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053E687 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053E6C2 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053E6ED CatN4}
@@ -1665,10 +1665,10 @@ begin
     AIn ([ebp-4]) ist der Namenspräfix des Aufrufers, s = [ebp-8];
     ESI = Self, EBX = DataModule2. }
   s := '';                                              {0053E8AD LStrClr}
-  if gvar_02536930 = 'Familienblatt' then               {0053E8BE LStrCmp}
+  if gStrWert1 = 'Familienblatt' then               {0053E8BE LStrCmp}
     if CheckBox2.Checked and                           {0053E8D9 je}
       (DataModule2.Table3Quelle.AsString <>            {0053E8EF}
-        IntToStr(gvar_0061EFD4)) and                    {0053E904 LStrCmp}
+        IntToStr(gIntReserve172)) and                    {0053E904 LStrCmp}
       DataModule2.Table38.FindKey([                    {0053E939 je, High = 0}
         DataModule2.Table3Quelle.AsString]) then
       s := AIn + ' Qu.: ' +                            {0053E963 CatN5, überschreibt s}
@@ -1677,7 +1677,7 @@ begin
     (Trim(DataModule2.Table3Namex.AsString) <> '') then {0053E99A Trim}
     s := s + AIn + ' Schreibweisen: ' +                {0053E9D6 CatN5}
       Trim(DataModule2.Table3Namex.AsString) + #13#10; {0053E9C6 Trim}
-  if (gvar_02536930 = 'Familienblatt') and              {0053E9EC LStrCmp}
+  if (gStrWert1 = 'Familienblatt') and              {0053E9EC LStrCmp}
     CheckBox15.Checked then                             {0053EA07 je}
   begin
     { Familienblatt: Geburtszeile, Post, s leeren, Taufzeile. }
@@ -1693,7 +1693,7 @@ begin
         s := s + ' ' + DataModule2.Table3Gebort.AsString;    {0053EAFD CatN3, roh}
       if CheckBox2.Checked and                         {0053EB17 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053EB42 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053EB42 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053EB77 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053EB9C CatN4}
@@ -1717,7 +1717,7 @@ begin
         s := s + ' ' + DataModule2.Table3Taufort.AsString;   {0053ED06 CatN3, roh}
       if CheckBox2.Checked and                         {0053ED20 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053ED57 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053ED57 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053ED96 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053EDC5 CatN4}
@@ -1738,7 +1738,7 @@ begin
         s := s + ' ' + DataModule2.Table3Gebort.AsString;    {0053EF03 CatN3, roh}
       if CheckBox2.Checked and                         {0053EF1D je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053EF54 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053EF54 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053EF93 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053EFC2 CatN4}
@@ -1755,7 +1755,7 @@ begin
         s := s + ' ' + DataModule2.Table3Taufort.AsString;   {0053F100 CatN3, roh}
       if CheckBox2.Checked and                         {0053F11A je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053F151 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053F151 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053F18C je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053F1B7 CatN4}
@@ -1768,7 +1768,7 @@ begin
     DataModule2.Table14.Post;                           {0053F1F8}
   end;
   s := '';                                              {0053F201 LStrClr}
-  if (gvar_02536930 = 'Familienblatt') and              {0053F212 LStrCmp}
+  if (gStrWert1 = 'Familienblatt') and              {0053F212 LStrCmp}
     CheckBox15.Checked then                             {0053F22D je}
   begin
     { Familienblatt: Sterbezeile mit eigenem Post, danach s leeren
@@ -1794,7 +1794,7 @@ begin
         s := s + ' (' + DataModule2.Table3Todesurs.AsString + ')'; {0053F43B CatN4, roh}
       if CheckBox2.Checked and                         {0053F455 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053F48C LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053F48C LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053F4C7 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053F4F2 CatN4}
@@ -1818,7 +1818,7 @@ begin
         s := s + ' ' + DataModule2.Table3Begort.AsString;   {0053F67A CatN3, roh}
       if CheckBox2.Checked and                         {0053F694 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053F6CB LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053F6CB LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053F70A je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053F739 CatN4}
@@ -1844,7 +1844,7 @@ begin
         s := s + ' (' + DataModule2.Table3Todesurs.AsString + ')'; {0053F8EF CatN4, roh}
       if CheckBox2.Checked and                         {0053F909 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053F940 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053F940 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053F97F je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053F9AE CatN4}
@@ -1863,7 +1863,7 @@ begin
         s := s + ' ' + DataModule2.Table3Begort.AsString;   {0053FAE7 CatN3, roh}
       if CheckBox2.Checked and                         {0053FB01 je}
         (DataModule2.Table3Quelle.AsString <>
-          IntToStr(gvar_0061EFD4)) and                  {0053FB38 LStrCmp}
+          IntToStr(gIntReserve172)) and                  {0053FB38 LStrCmp}
         DataModule2.Table38.FindKey([
           DataModule2.Table3Quelle.AsString]) then      {0053FB73 je}
         s := s + ' [' + DataModule2.Table38Titel.AsString + ']'; {0053FB9E CatN4}

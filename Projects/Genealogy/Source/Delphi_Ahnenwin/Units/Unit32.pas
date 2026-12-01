@@ -62,82 +62,82 @@ begin
 
   if Sender = Image1 then
   begin
-    gvar_0061F0A0 := gvar_0061F064;
+    gBildPfad := gFeldText0;
     CopyLen := 1;
   end
   else if Sender = Image2 then
   begin
-    gvar_0061F0A0 := gvar_0061F068;
+    gBildPfad := gFeldText2;
     CopyLen := 1;
   end
   else if Sender = Image3 then
   begin
-    gvar_0061F0A0 := gvar_0061F06C;
+    gBildPfad := gFeldText1;
     CopyLen := 1;
   end
   else if Sender = Image4 then
   begin
-    gvar_0061F0A0 := gvar_0061F070;
+    gBildPfad := gFeldText3;
     CopyLen := 1;
   end
   else if Sender = Image5 then
   begin
-    gvar_0061F0A0 := gvar_0061F074;
+    gBildPfad := gFeldText4;
     CopyLen := 1;
   end
   else if Sender = Image6 then
   begin
-    gvar_0061F0A0 := gvar_0061F078;
+    gBildPfad := gFeldText5;
     CopyLen := 8;
   end
   else if Sender = Image7 then
   begin
-    gvar_0061F0A0 := gvar_0061F07C;
+    gBildPfad := gFeldText6;
     CopyLen := 8;
   end
   else if Sender = Image8 then
   begin
-    gvar_0061F0A0 := gvar_0061F080;
+    gBildPfad := gFeldText7;
     CopyLen := 8;
   end
   else if Sender = Image9 then
   begin
-    gvar_0061F0A0 := gvar_0061F084;
+    gBildPfad := gFeldText8;
     CopyLen := 8;
   end
   else if Sender = Image10 then
   begin
-    gvar_0061F0A0 := gvar_0061F088;
+    gBildPfad := gFeldText9;
     CopyLen := 8;
   end
   else if Sender = Image11 then
   begin
-    gvar_0061F0A0 := gvar_0061F08C;
+    gBildPfad := gFeldText10;
     CopyLen := 15;
   end
   else if Sender = Image12 then
   begin
-    gvar_0061F0A0 := gvar_0061F090;
+    gBildPfad := gFeldText11;
     CopyLen := 15;
   end
   else if Sender = Image13 then
   begin
-    gvar_0061F0A0 := gvar_0061F094;
+    gBildPfad := gFeldText12;
     CopyLen := 15;
   end
   else if Sender = Image14 then
   begin
-    gvar_0061F0A0 := gvar_0061F098;
+    gBildPfad := gFeldText13;
     CopyLen := 15;
   end
   else if Sender = Image15 then
   begin
-    gvar_0061F0A0 := gvar_0061F09C;
+    gBildPfad := gFeldText14;
     CopyLen := 15;
   end;
 
   if CopyLen > 0 then
-    gvar_0061F0A4 := IntToStr(StrToInt(Copy(gvar_02536B58, 6, CopyLen)));
+    gStrTextWert1 := IntToStr(StrToInt(Copy(gStrTextWert114, 6, CopyLen)));
 
   Form1.FamblHTML;
   Form32.Hide;
@@ -192,7 +192,7 @@ begin
   Imgs[15] := Image15;
 
   { Bildverzeichnis }
-  sPath := gvar_02536B9C + 'Bilder/';
+  sPath := gDatenPfad + 'Bilder/';
 
   { Tabelle öffnen }
   DataModule2.Table14.IndexName := 'namgeb';
@@ -205,28 +205,28 @@ begin
   begin
     Pattern := 0;
     sFile := '';
-    if Trim(gvar_02536B58) <> '' then
+    if Trim(gStrTextWert114) <> '' then
     begin
       { Muster 1: einstellige Nummer an Position 6 }
-      sFile := sPath + 'b' + IntToStr(StrToInt(Copy(gvar_02536B58, 6, 1))) + Char(i) + '.jpg';
+      sFile := sPath + 'b' + IntToStr(StrToInt(Copy(gStrTextWert114, 6, 1))) + Char(i) + '.jpg';
       if FileExists(sFile) then
         Pattern := 1
       else
       begin
         sFile := '';
-        if Length(gvar_02536B58) > 7 then
+        if Length(gStrTextWert114) > 7 then
         begin
           { Muster 2: achsstellige Nummer an Position 6 }
-          sFile := sPath + 'b' + IntToStr(StrToInt(Copy(gvar_02536B58, 6, 8))) + Char(i) + '.jpg';
+          sFile := sPath + 'b' + IntToStr(StrToInt(Copy(gStrTextWert114, 6, 8))) + Char(i) + '.jpg';
           if FileExists(sFile) then
             Pattern := 2
           else
           begin
             sFile := '';
-            if Length(gvar_02536B58) > 14 then
+            if Length(gStrTextWert114) > 14 then
             begin
               { Muster 3: fünfzehnstellige Nummer an Position 6 }
-              sFile := sPath + 'b' + IntToStr(StrToInt(Copy(gvar_02536B58, 6, 15))) + Char(i) + '.jpg';
+              sFile := sPath + 'b' + IntToStr(StrToInt(Copy(gStrTextWert114, 6, 15))) + Char(i) + '.jpg';
               if FileExists(sFile) then
                 Pattern := 3;
             end;
@@ -257,27 +257,27 @@ begin
       case Pattern of
         1:
           case i of
-            61: gvar_0061F064 := sFile;
-            62: gvar_0061F068 := sFile;
-            63: gvar_0061F06C := sFile;
-            64: gvar_0061F070 := sFile;
-            65: gvar_0061F074 := sFile;
+            61: gFeldText0 := sFile;
+            62: gFeldText2 := sFile;
+            63: gFeldText1 := sFile;
+            64: gFeldText3 := sFile;
+            65: gFeldText4 := sFile;
           end;
         2:
           case i of
-            61: gvar_0061F078 := sFile;
-            62: gvar_0061F07C := sFile;
-            63: gvar_0061F080 := sFile;
-            64: gvar_0061F084 := sFile;
-            65: gvar_0061F088 := sFile;
+            61: gFeldText5 := sFile;
+            62: gFeldText6 := sFile;
+            63: gFeldText7 := sFile;
+            64: gFeldText8 := sFile;
+            65: gFeldText9 := sFile;
           end;
         3:
           case i of
-            61: gvar_0061F08C := sFile;
-            62: gvar_0061F090 := sFile;
-            63: gvar_0061F094 := sFile;
-            64: gvar_0061F098 := sFile;
-            65: gvar_0061F09C := sFile;
+            61: gFeldText10 := sFile;
+            62: gFeldText11 := sFile;
+            63: gFeldText12 := sFile;
+            64: gFeldText13 := sFile;
+            65: gFeldText14 := sFile;
           end;
       end;
     end;

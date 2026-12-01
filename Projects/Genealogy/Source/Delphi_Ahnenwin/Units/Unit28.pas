@@ -54,7 +54,7 @@ begin
   { The list of the names is filled; the name that was marked is marked
     again. }
   if ListBox1.ItemIndex + 1 > 0 then
-    gvar_025363A0 := ListBox1.ItemIndex;
+    gIntListIndex28 := ListBox1.ItemIndex;
   ListBox1.Clear;
   DataModule2.Table12.First;
   while not DataModule2.Table12.Eof do
@@ -62,7 +62,7 @@ begin
     ListBox1.Items.Add(DataModule2.Table12Name.AsString);
     DataModule2.Table12.Next;
   end;
-  ListBox1.ItemIndex := gvar_025363A0;
+  ListBox1.ItemIndex := gIntListIndex28;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   ListBox1.SetFocus;
 end;
@@ -70,7 +70,7 @@ end;
 procedure TForm28.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked name is remembered. }
-  gvar_025363A0 := ListBox1.ItemIndex;
+  gIntListIndex28 := ListBox1.ItemIndex;
 end;
 
 procedure TForm28.Button2Click(Sender: TObject);
@@ -83,8 +83,8 @@ procedure TForm28.ListBox1DblClick(Sender: TObject);
 begin
   { The name that was clicked is taken over; the dialog for the name is
     shown. }
-  gvar_0253639C := ListBox1.Items[gvar_025363A0];
-  Form34.Label3.Caption := 'Aktueller Name: ' + gvar_0253639C;
+  gStrListAuswahl28 := ListBox1.Items[gIntListIndex28];
+  Form34.Label3.Caption := 'Aktueller Name: ' + gStrListAuswahl28;
   Form34.Show;
 end;
 
@@ -99,7 +99,7 @@ begin
     DataModule2.Table12Name.AsString := ' ';
     DataModule2.Table12.Post;
   end;
-  gvar_025363A0 := 0;
+  gIntListIndex28 := 0;
   ListBox1.ItemIndex := 0;
   ModalResult := mrCancel;
 end;
@@ -174,13 +174,13 @@ begin
   { The return key has the same effect as a double click. }
   if Key = #13 then
   begin
-    gvar_0253639C := ListBox1.Items[ListBox1.ItemIndex];
-    if Trim(gvar_0253639C) = '' then
+    gStrListAuswahl28 := ListBox1.Items[ListBox1.ItemIndex];
+    if Trim(gStrListAuswahl28) = '' then
     begin
       ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
       Exit;
     end;
-    Form34.Label3.Caption := 'Aktueller Name: ' + gvar_0253639C;
+    Form34.Label3.Caption := 'Aktueller Name: ' + gStrListAuswahl28;
     Form34.Show;
   end;
 end;
