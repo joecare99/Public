@@ -21,6 +21,9 @@ type
     procedure AccentedNamesFoldCaseButKeepAccents;
     procedure PersonDetailsShowOnlyAvailableValues;
     procedure ParentDetailsDistinguishMissingAndInvalidReferences;
+    procedure PartnershipDetailsShowSeparateEvents;
+    procedure ChildrenAndSiblingsUseOnlyValidParentLinks;
+    procedure RelatedNavigationPreservesSearchAndReturnsInOrder;
     procedure ReadSyntheticParadoxFile;
     procedure ReadSyntheticIntl850File;
   end;
@@ -28,7 +31,7 @@ type
 implementation
 
 uses
-  SysUtils, Forms, StdCtrls, IndexedLookupContract, PersonSearchLookupRequest,
+  SysUtils, Forms, StdCtrls, LCLType, IndexedLookupContract, PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm;
 
 type
@@ -207,6 +210,7 @@ var
   People: TSearchPeople;
   Provider: IIndexedLookupProvider;
   Matches: TIndexedLookupResult;
+  PartnershipsAvailable: Boolean;
 begin
   Directory := GetEnvironmentVariable('AHNWIN52_GEBA_TEST_FIXTURE');
   if Directory = '' then
@@ -217,6 +221,8 @@ begin
   AssertEquals('', People[0].DeathYear);
   AssertTrue(People[0].FatherFieldUnavailable);
   AssertTrue(People[0].MotherFieldUnavailable);
+  ReadSearchPartnerships(Directory, People, PartnershipsAvailable);
+  AssertFalse(PartnershipsAvailable);
   Provider := TReadOnlyPersonSearch.Create(People);
   Matches := FindPersonSearchCandidates(Provider, 'Muster', 'Anna');
   AssertEquals(2, Length(Matches.CandidateRecordNumbers));
@@ -295,6 +301,8 @@ var
   Reader: TReadOnlyPersonSearch;
   Provider: IIndexedLookupProvider;
   Person: TSearchPerson;
+  PartnershipsAvailable: Boolean;
+  Children, Siblings: TSearchFamilyMembers;
 
   procedure CheckMatches(const LastName, GivenNames: string;
     const Expected: array of LongInt);
@@ -314,6 +322,8 @@ begin
     Ignore('Set AHNWIN52_GEBA_INTL850_FIXTURE to the synthetic --intl850 directory.');
   People := ReadSearchPeople(Directory);
   AssertEquals(15, Length(People));
+  ReadSearchPartnerships(Directory, People, PartnershipsAvailable);
+  AssertTrue(PartnershipsAvailable);
   Reader := TReadOnlyPersonSearch.Create(People);
   Provider := Reader;
   AssertTrue(Reader.TryGetPerson(50, Person));
@@ -331,6 +341,18 @@ begin
   AssertEquals('Brühl', Person.BurialPlace);
   AssertEquals(51, Person.FatherNumber);
   AssertEquals(999, Person.MotherNumber);
+  AssertEquals(3, Length(Person.Partnerships));
+  AssertEquals(15, Person.Partnerships[0].PartnerNumber);
+  AssertEquals('Köln', Person.Partnerships[0].Place);
+  AssertEquals('1930', Person.Partnerships[0].Year);
+  AssertEquals(15, Person.Partnerships[1].PartnerNumber);
+  AssertEquals('1935', Person.Partnerships[1].Year);
+  AssertEquals(999, Person.Partnerships[2].PartnerNumber);
+  AssertEquals('Test ¢', Person.Partnerships[2].Place);
+  AssertTrue(Reader.TryGetPerson(15, Person));
+  AssertEquals(2, Length(Person.Partnerships));
+  AssertEquals(50, Person.Partnerships[0].PartnerNumber);
+  AssertTrue(Reader.TryGetPerson(50, Person));
   AssertFalse(Person.FatherFieldUnavailable);
   AssertFalse(Person.MotherFieldUnavailable);
   AssertTrue(Reader.TryGetPerson(51, Person));
@@ -339,6 +361,15 @@ begin
   AssertTrue(Reader.TryGetPerson(10, Person));
   AssertEquals(0, Person.FatherNumber);
   AssertEquals(0, Person.MotherNumber);
+  Reader.GetFamily(50, Children, Siblings);
+  AssertEquals(0, Length(Children));
+  AssertEquals(1, Length(Siblings));
+  AssertEquals(52, Siblings[0].Number);
+  AssertTrue(Siblings[0].SharedFather);
+  AssertFalse(Siblings[0].SharedMother);
+  Reader.GetFamily(51, Children, Siblings);
+  AssertEquals(2, Length(Children));
+  AssertEquals(0, Length(Siblings));
   CheckMatches('müller', 'ÄNNE', [51, 50]);
   CheckMatches('Müller', 'Anne', [54]);
   CheckMatches('Muller', 'Anne', [52]);
@@ -348,6 +379,140 @@ begin
   CheckMatches('özil', 'René', [58, 57]);
   CheckMatches('Ozil', 'Rene', [59]);
   CheckMatches('Müller', 'Nichtvorhanden', []);
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ChildrenAndSiblingsUseOnlyValidParentLinks;
+var
+  UI: TSearchUI;
+  Person, FullSibling, FatherSibling, MotherSibling, Child, Father, Mother,
+    Unrelated: TSearchPerson;
+begin
+  UI := TSearchUI.Create;
+  try
+    Person := SamplePerson(10, 'Person', 'Anna', '');
+    Person.FatherNumber := 20;
+    Person.MotherNumber := 30;
+    Father := SamplePerson(20, 'Vater', '', '');
+    Mother := SamplePerson(30, 'Mutter', '', '');
+    FullSibling := SamplePerson(11, 'Voll', 'Berta', '');
+    FullSibling.FatherNumber := 20;
+    FullSibling.MotherNumber := 30;
+    FatherSibling := SamplePerson(12, 'Halb', 'Carl', '');
+    FatherSibling.FatherNumber := 20;
+    MotherSibling := SamplePerson(13, 'Halb', 'Dora', '');
+    MotherSibling.MotherNumber := 30;
+    Child := SamplePerson(14, 'Kind', 'Eva', '');
+    Child.MotherNumber := 10;
+    Unrelated := SamplePerson(15, 'Ohne', 'Eltern', '');
+    Father.FatherNumber := 999;
+    Unrelated.FatherNumber := 999;
+    UI.Form.SetPeople([Person, FullSibling, FatherSibling, MotherSibling,
+      Child, Father, Mother, Unrelated]);
+    UI.Search('10', '');
+    AssertTrue(Pos('Kinder:', UI.Detail.Text) > 0);
+    AssertTrue(Pos('Kind Eva (Nr. 14)', UI.Detail.Text) > 0);
+    AssertTrue(Pos('Voll Berta (Nr. 11) – gemeinsamer Vater und gemeinsame Mutter',
+      UI.Detail.Text) > 0);
+    AssertTrue(Pos('Halb Carl (Nr. 12) – gemeinsamer Vater', UI.Detail.Text) > 0);
+    AssertTrue(Pos('Halb Dora (Nr. 13) – gemeinsame Mutter', UI.Detail.Text) > 0);
+    AssertEquals(0, Pos('Ohne Eltern', UI.Detail.Text));
+    UI.Search('20', '');
+    AssertTrue(Pos('Kinder:', UI.Detail.Text) > 0);
+    AssertEquals(0, Pos('Geschwister:', UI.Detail.Text));
+    AssertEquals(0, Pos('Ohne Eltern', UI.Detail.Text));
+  finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PartnershipDetailsShowSeparateEvents;
+var
+  UI: TSearchUI;
+  Person, Partner: TSearchPerson;
+begin
+  UI := TSearchUI.Create;
+  try
+    Person := SamplePerson(50, 'Müller', 'Änne', '');
+    Partner := SamplePerson(15, 'Muster', 'Berta', '');
+    SetLength(Person.Partnerships, 3);
+    Person.Partnerships[0].PartnerNumber := 15;
+    Person.Partnerships[0].Kind := 'Eheschliessung';
+    Person.Partnerships[0].Year := '1930';
+    Person.Partnerships[0].Place := 'Köln';
+    Person.Partnerships[1].PartnerNumber := 15;
+    Person.Partnerships[1].Kind := 'andere Beziehung';
+    Person.Partnerships[2].PartnerNumber := 999;
+    UI.Form.SetPeople([Person, Partner], True);
+    UI.Search('50', '');
+    AssertTrue(Pos('Eheschliessung: Muster Berta (Nr. 15)', UI.Detail.Text) > 0);
+    AssertTrue(Pos('andere Beziehung: Muster Berta (Nr. 15)', UI.Detail.Text) > 0);
+    AssertTrue(Pos('Datum/Ort: 1930 – Köln', UI.Detail.Text) > 0);
+    AssertTrue(Pos('Verbindung: Person nicht gefunden (Nr. 999)', UI.Detail.Text) > 0);
+    UI.Search('15', '');
+    AssertTrue(Pos('Keine Verbindungen eingetragen.', UI.Detail.Text) > 0);
+    AssertEquals(0, Pos('Köln', UI.Detail.Text));
+  finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.RelatedNavigationPreservesSearchAndReturnsInOrder;
+var
+  UI: TSearchUI;
+  Person, Father, Mother, Sibling: TSearchPerson;
+  Related: TListBox;
+  OpenButton, Back: TButton;
+  Key: Word;
+begin
+  UI := TSearchUI.Create;
+  try
+    Person := SamplePerson(10, 'Müller', 'Anna', '');
+    Person.FatherNumber := 20;
+    Person.MotherNumber := 999;
+    Father := SamplePerson(20, 'Müller', 'Jörg', '');
+    Father.MotherNumber := 30;
+    Mother := SamplePerson(30, 'Schäfer', 'Eva', '');
+    Sibling := SamplePerson(11, 'Müller', 'Berta', '');
+    Sibling.FatherNumber := 20;
+    SetLength(Person.Partnerships, 2);
+    Person.Partnerships[0].PartnerNumber := 30;
+    Person.Partnerships[1].PartnerNumber := 30;
+    UI.Form.SetPeople([Person, Father, Mother, Sibling], True);
+    Related := UI.Form.FindComponent('lstRelated') as TListBox;
+    OpenButton := UI.Form.FindComponent('btnOpenRelated') as TButton;
+    Back := UI.Form.FindComponent('btnBack') as TButton;
+    UI.Search('Müller', 'Anna');
+    AssertEquals(3, Related.Count);
+    AssertEquals('Vater: Müller Jörg (Nr. 20)', Related.Items[0]);
+    AssertEquals('Partner: Schäfer Eva (Nr. 30)', Related.Items[1]);
+    AssertEquals('Geschwister: Müller Berta (Nr. 11)', Related.Items[2]);
+    AssertFalse(OpenButton.Enabled);
+    AssertFalse(Back.Enabled);
+    Related.ItemIndex := 0;
+    Related.OnSelectionChange(Related, True);
+    AssertTrue(OpenButton.Enabled);
+    OpenButton.Click;
+    AssertTrue(Pos('Nr. 20', UI.Detail.Text) = 1);
+    AssertEquals('Mutter: Schäfer Eva (Nr. 30)', Related.Items[0]);
+    AssertTrue(Back.Enabled);
+    Related.ItemIndex := 0;
+    Key := VK_RETURN;
+    Related.OnKeyDown(Related, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Pos('Nr. 30', UI.Detail.Text) = 1);
+    AssertEquals('Müller', UI.Surname.Text);
+    AssertEquals('Anna', UI.GivenNames.Text);
+    AssertEquals(1, UI.Candidates.Count);
+    AssertEquals(0, UI.Candidates.ItemIndex);
+    Back.Click;
+    AssertTrue(Pos('Nr. 20', UI.Detail.Text) = 1);
+    Back.Click;
+    AssertTrue(Pos('Nr. 10', UI.Detail.Text) = 1);
+    AssertFalse(Back.Enabled);
+    Related.ItemIndex := 0;
+    Related.OnDblClick(Related);
+    AssertTrue(Back.Enabled);
+    UI.Search('999', '');
+    AssertFalse(Back.Enabled);
+    AssertEquals(0, Related.Count);
+    AssertEquals('', UI.Detail.Text);
+  finally UI.Free; end;
 end;
 
 initialization

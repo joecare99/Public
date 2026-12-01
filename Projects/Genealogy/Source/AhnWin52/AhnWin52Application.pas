@@ -16,14 +16,16 @@ procedure RunPersonSearchPreview;
 var
   SearchForm: TReadOnlyPersonSearchForm;
   People: TSearchPeople;
+  PartnershipsAvailable: Boolean;
 begin
   try
     if ParamCount <> 2 then
       raise EReadOnlyPersonSearch.Create(
         'Aufruf: AHNWIN52 --read-only <Testdatenverzeichnis>');
     People := ReadSearchPeople(ParamStr(2));
+    ReadSearchPartnerships(ParamStr(2), People, PartnershipsAvailable);
     Application.CreateForm(TReadOnlyPersonSearchForm, SearchForm);
-    SearchForm.SetPeople(People);
+    SearchForm.SetPeople(People, PartnershipsAvailable);
   except
     on E: Exception do
     begin

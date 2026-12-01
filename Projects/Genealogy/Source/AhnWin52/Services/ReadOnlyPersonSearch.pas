@@ -11,6 +11,12 @@ uses
 type
   EReadOnlyPersonSearch = class(Exception);
 
+  TSearchPartnership = record
+    PartnerNumber: LongInt;
+    Kind, Year, Month, Day, Place: string;
+  end;
+  TSearchPartnerships = array of TSearchPartnership;
+
   TSearchPerson = record
     Number: LongInt;
     FatherNumber, MotherNumber: LongInt;
@@ -21,8 +27,15 @@ type
     BirthPlace, BaptismPlace, Occupation, Residence: string;
     DeathYear, DeathMonth, DeathDay, DeathPlace: string;
     BurialYear, BurialMonth, BurialDay, BurialPlace: string;
+    Partnerships: TSearchPartnerships;
   end;
   TSearchPeople = array of TSearchPerson;
+
+  TSearchFamilyMember = record
+    Number: LongInt;
+    SharedFather, SharedMother: Boolean;
+  end;
+  TSearchFamilyMembers = array of TSearchFamilyMember;
 
   // An in-memory snapshot: this code does not open any legacy editing cursor.
   TReadOnlyPersonSearch = class(TInterfacedObject, IIndexedLookupProvider)
@@ -34,9 +47,12 @@ type
     destructor Destroy; override;
     function FindCandidates(const Request: TIndexedLookupRequest): TIndexedLookupResult;
     function TryGetPerson(Number: LongInt; out Person: TSearchPerson): Boolean;
+    procedure GetFamily(Number: LongInt; out Children, Siblings: TSearchFamilyMembers);
   end;
 
 function ReadSearchPeople(const Directory: string): TSearchPeople;
+procedure ReadSearchPartnerships(const Directory: string; var People: TSearchPeople;
+  out Available: Boolean);
 
 implementation
 
@@ -101,6 +117,51 @@ begin
     Person := FPeople[Index]
   else
     Person := Default(TSearchPerson);
+end;
+
+procedure TReadOnlyPersonSearch.GetFamily(Number: LongInt;
+  out Children, Siblings: TSearchFamilyMembers);
+var
+  Person, Row: TSearchPerson;
+  HasFather, HasMother, SharedFather, SharedMother: Boolean;
+  ChildCount, SiblingCount: SizeInt;
+
+  procedure Add(var List: TSearchFamilyMembers; var Count: SizeInt;
+    Father, Mother: Boolean);
+  begin
+    if Count = Length(List) then SetLength(List, Count * 2 + 8);
+    List[Count].Number := Row.Number;
+    List[Count].SharedFather := Father;
+    List[Count].SharedMother := Mother;
+    Inc(Count);
+  end;
+
+begin
+  Children := nil;
+  Siblings := nil;
+  if not TryGetPerson(Number, Person) then Exit;
+  HasFather := not Person.FatherFieldUnavailable and (Person.FatherNumber > 0) and
+    (Person.FatherNumber <> Number) and FByNumber.ContainsKey(Person.FatherNumber);
+  HasMother := not Person.MotherFieldUnavailable and (Person.MotherNumber > 0) and
+    (Person.MotherNumber <> Number) and FByNumber.ContainsKey(Person.MotherNumber);
+  ChildCount := 0;
+  SiblingCount := 0;
+  // FPeople already has the same deterministic order as the search results.
+  for Row in FPeople do
+  begin
+    if Row.Number = Number then Continue;
+    if (not Row.FatherFieldUnavailable and (Row.FatherNumber = Number)) or
+       (not Row.MotherFieldUnavailable and (Row.MotherNumber = Number)) then
+      Add(Children, ChildCount, False, False);
+    SharedFather := HasFather and not Row.FatherFieldUnavailable and
+      (Row.FatherNumber = Person.FatherNumber) and (Row.FatherNumber <> Row.Number);
+    SharedMother := HasMother and not Row.MotherFieldUnavailable and
+      (Row.MotherNumber = Person.MotherNumber) and (Row.MotherNumber <> Row.Number);
+    if SharedFather or SharedMother then
+      Add(Siblings, SiblingCount, SharedFather, SharedMother);
+  end;
+  SetLength(Children, ChildCount);
+  SetLength(Siblings, SiblingCount);
 end;
 
 function TReadOnlyPersonSearch.FindCandidates(
@@ -320,6 +381,121 @@ begin
     Result[I].BurialDay := ReadText(UDay);
     Result[I].BurialPlace := ReadText(BurialPlace, True);
   end;
+end;
+
+procedure ReadSearchPartnerships(const Directory: string; var People: TSearchPeople;
+  out Available: Boolean);
+var
+  Path, SortOrder: string;
+  Stream: TFileStream;
+  Fields: TDBParadoxFileFields;
+  Rows: TDBParadoxFileRows;
+  RecordSize, OwnerField, PartnerField, KindField, YearField, MonthField,
+    DayField, PlaceField: Integer;
+  Row: TDBParadoxFileRow;
+  Owners: specialize TDictionary<LongInt, SizeInt>;
+  Counts: array of SizeInt;
+  I, N: SizeInt;
+  Owner, Partner: LongInt;
+
+  function Field(const Name: string; Kind: Byte): Integer;
+  begin
+    for Result := 0 to High(Fields) do
+      if SameText(Fields[Result].Name, Name) then
+      begin
+        if (Fields[Result].FieldType = Kind) and
+           ((Kind <> $04) or (Fields[Result].FieldLength = 4)) then Exit;
+        Break;
+      end;
+    raise EReadOnlyPersonSearch.CreateFmt('Fehlendes oder ungültiges Feld %s in MRG.DB.', [Name]);
+  end;
+
+  function ReadID(Index: Integer): LongInt;
+  var
+    P: Integer;
+    Bits: Cardinal;
+  begin
+    P := Fields[Index].Offset;
+    Bits := (Cardinal(Row.Data[P]) shl 24) or
+      (Cardinal(Row.Data[P + 1]) shl 16) or
+      (Cardinal(Row.Data[P + 2]) shl 8) or Row.Data[P + 3];
+    if Bits = 0 then Exit(0);
+    Result := LongInt(Bits xor $80000000);
+  end;
+
+  function ReadValue(Index: Integer): string;
+  var
+    P, Len: Integer;
+  begin
+    P := Fields[Index].Offset;
+    Len := 0;
+    while (Len < Fields[Index].FieldLength) and (Row.Data[P + Len] <> 0) do
+    begin
+      if SameText(SortOrder, 'DBWINUS0') and (Row.Data[P + Len] > 127) then
+        raise EReadOnlyPersonSearch.CreateFmt('Nicht-ASCII-Daten in MRG.DB: %s.', [Fields[Index].Name]);
+      Inc(Len);
+    end;
+    SetString(Result, PAnsiChar(@Row.Data[P]), Len);
+    Result := TrimRight(Result);
+    if SameText(SortOrder, 'intl850') then Result := CP850ToUTF8(Result)
+    else if SameText(SortOrder, 'intl') then Result := CP437ToUTF8(Result);
+  end;
+
+begin
+  Available := False;
+  Path := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  if not FileExists(Path) then Exit;
+  Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
+  try
+    ReadDBParadoxTable(Path, Fields, Rows, RecordSize);
+    SortOrder := ReadParadoxSortOrder(Stream, Fields);
+  finally
+    Stream.Free;
+  end;
+  if not SameText(SortOrder, 'intl850') and not SameText(SortOrder, 'intl') and
+     not SameText(SortOrder, 'DBWINUS0') then
+    raise EReadOnlyPersonSearch.CreateFmt('Nicht unterstützte Sortierkennung in MRG.DB: %s.', [SortOrder]);
+  OwnerField := Field('Nummer', $04);
+  PartnerField := Field('Epnum', $04);
+  KindField := Field('Verbind', $01);
+  YearField := Field('Hjahr', $01);
+  MonthField := Field('Hmonat', $01);
+  DayField := Field('Htag', $01);
+  PlaceField := Field('Hort', $01);
+  Owners := specialize TDictionary<LongInt, SizeInt>.Create;
+  try
+    Counts := nil;
+    SetLength(Counts, Length(People));
+    for I := 0 to High(People) do Owners.Add(People[I].Number, I);
+    for Row in Rows do
+      if Owners.TryGetValue(ReadID(OwnerField), I) then Inc(Counts[I]);
+    for I := 0 to High(People) do
+    begin
+      People[I].Partnerships := nil;
+      SetLength(People[I].Partnerships, Counts[I]);
+      Counts[I] := 0;
+    end;
+    for Row in Rows do
+    begin
+      Owner := ReadID(OwnerField);
+      if not Owners.TryGetValue(Owner, I) then Continue;
+      Partner := ReadID(PartnerField);
+      N := Counts[I];
+      Inc(Counts[I]);
+      with People[I].Partnerships[N] do
+      begin
+        PartnerNumber := Partner;
+        Kind := ReadValue(KindField);
+        Year := ReadValue(YearField);
+        Month := ReadValue(MonthField);
+        Day := ReadValue(DayField);
+        Place := ReadValue(PlaceField);
+      end;
+    end;
+  finally
+    Owners.Free;
+  end;
+  Available := True;
 end;
 
 end.

@@ -9852,9 +9852,10 @@ begin
     The listing calls a function of the VCL that reports whether the
     directory exists - FileExists would return false for a directory, so
     DirectoryExists is the equivalent that matches the behaviour of the
-    original. }
-  if not DirectoryExists('Bilder') then
-    if not CreateDir('Bilder') then
+    original. BEWUSSTE ABWEICHUNG (Restplan.md): relativ zu gDatenPfad
+    statt zum EXE-/aktuellen Verzeichnis. }
+  if not DirectoryExists(gDatenPfad + 'Bilder') then
+    if not CreateDir(gDatenPfad + 'Bilder') then
       raise Exception.Create('Verzeichnis Bilder kann nicht erstellt werden');
 
   UpDown1.Visible := False;
@@ -10493,8 +10494,11 @@ begin
   UpDown1.Visible := False;
 
   { The picture of the person has the name of the number of the person
-    and a letter, for example "bilder\b1a.jpg". }
-  gDatenPfad := SysUtils.ExtractFilePath(ParamStr(0));
+    and a letter, for example "bilder\b1a.jpg".
+    BEWUSSTE ABWEICHUNG (Restplan.md): das Original setzt gDatenPfad
+    hier auf ExtractFilePath(ParamStr(0)) (005D4E57-005D4E78) und
+    verliert damit das Datenverzeichnis aus der Ini. Wir behalten
+    gDatenPfad bei, damit die Bilder aus dem Datenverzeichnis kommen. }
   gIntWert129 := Ord('a');
   while True do begin
     gStrWert12 := gDatenPfad + 'bilder\b' + Trim(IntToStr(nummer)) +
@@ -11645,10 +11649,14 @@ begin
     drittelA := Round(anzahl / 3) + 1;
     drittelB := Round(anzahl / 3) * 2 + 1;
     i := 1;
-    while not DataModule2.Table11.EOF do
+    //005FA4C3: die Schleife laeuft ueber Round(anzahl/3) Zeilen;
+    //nicht ueber Eof - FindKey([i]) setzt den Cursor immer wieder
+    //zurueck, daher endete die Eof-Schleife nie (App haengt).
+    while i <= Round(anzahl / 3) do
     begin
-      // erste Spalte
-      DataModule2.Table11.IndexName := 'num';
+      // erste Spalte (005FA2B2): FindKey mit dem aktuellen Index,
+      // das Original setzt hier kein IndexName - 'num' existiert bei
+      // chnt.db nicht und lieferte "Index num".
       DataModule2.Table11.FindKey([i]);
       txt := '<tblcnt><tab>' + DataModule2.Table11FELD001.AsString + '</tab>';
       WriteLn(HTMLDatei, txt);
@@ -11664,7 +11672,11 @@ begin
       WriteLn(HTMLDatei, '<tab>' + DataModule2.Table11FELD001.AsString + '</tab>');
       WriteLn(HTMLDatei, '<tabcnt>' + DataModule2.Table11FELD002.AsString +
         '.' + DataModule2.Table11FELD003.AsString + '.</tabcnt></tblcnt>');
-      DataModule2.Table11.Next;
+      //005FA34B / 005FA3FC / 005FA4AF: alle drei Spaltenzaehler
+      //ruecken, das Original ruft kein Table11.Next.
+      Inc(i);
+      Inc(drittelA);
+      Inc(drittelB);
     end;
     WriteLn(HTMLDatei, '<HR></HR>');
     WriteLn(HTMLDatei, 'AHNENWIN 5.1 / ' + DateToStr(Now));
@@ -12017,10 +12029,12 @@ begin
         if DataModule2.Table31.FindKey(
              [DataModule2.Table9Nummer.AsInteger]) then //005F4BE2
         begin
-          if DataModule2.Table31.FindKey(
-               [DataModule2.Table31Av.AsInteger]) and    //005F4C19
-             DataModule2.Table17.FindKey(
-               [DataModule2.Table31Av.AsInteger]) then
+          { Original 005F4C19: nur Table17.FindKey([Table31Av]).
+            Ein zusaetzliches Table31.FindKey([Av]) schlug fehl
+            (Table31 enthaelt nur Nummer=2) und unterdrueckte die
+            Adoptionszeile. }
+          if DataModule2.Table17.FindKey(
+               [DataModule2.Table31Av.AsInteger]) then   //005F4C19
           begin
             textPuffer := DataModule2.Table17Name.AsString + ' ' +
                     DataModule2.Table17Vornamen.AsString;
@@ -12283,8 +12297,11 @@ begin
   ActiveControl := ComboBox4;
 end;
 
-{ Ehezeilen einer Person fuer das Familienblatt (005F7BD5 ff.). }
-procedure famblEheZeilen(ANummer: Integer);
+{ Ehezeilen aus Table10 (MRG.DB) fuer Vater/Schwiegervater der
+  Startperson - 005F6D06..005F74A3 und 005F87D7..005F8F48.
+  Original-Strings: 'oo (S) ' (ohne Doppelpunkt), 'oo (K) ', 'oo ',
+  'o-o ', 'o|o ', 'TZ: ' (CheckBox6, Offset 314). }
+procedure famblEheZeilen10(ANummer: Integer);
 var
   datum: AnsiString;
   nameText: AnsiString;
@@ -12311,7 +12328,7 @@ begin
     datumNormalisieren(datum, nameText);
     WriteLn(TextFile(gHtmlDatei), 'oo (S): ' + nameText + ' ' +
       DataModule2.Table10Saort.AsString + quell + '<BR>');
-    if Form17.CheckBox12.Checked and
+    if Form17.CheckBox6.Checked and
        (Trim(DataModule2.Table10Trauz.AsString) <> '') then
       WriteLn(TextFile(gHtmlDatei), 'TZ: ' + DataModule2.Table10Trauz.AsString + '<BR>');
   end;
@@ -12328,11 +12345,89 @@ begin
   DataModule2.Table1.FindKey([gespeichert]);
 end;
 
+{ Ehezeilen der Startperson aus Table5 (MRG.DB, MasterFields 'Nummer'),
+  005F7570..005F8313. Im Original stehen 'oo (S): ', 'TZ: ',
+  'oo (K) '/'oo ', 'o-o : ', 'TZ: ', 'o|o ' - die Quellen aus
+  Saqu/Hqu/Schqu (CheckBox2/304), Trauzeugen aus Satrauz/Trauz
+  (CheckBox6/314). Der aktuelle Table5-Satz muss positioniert sein. }
+procedure famblEheZeilen5;
+var
+  datum, quell, nameText: AnsiString;
+  verbind: AnsiString;
+begin
+  verbind := DataModule2.Table5Verbind.AsString;
+  //005F7B2C..005F7D2F: Trauung (S)
+  quell := '';
+  if Form17.CheckBox2.Checked and
+     (Trim(DataModule2.Table5Saqu.AsString) <> '') then
+    quell := ' [' + DataModule2.Table5Saqu.AsString + ']';
+  if (Trim(DataModule2.Table5Sajahr.AsString) <> '') or
+     (Trim(DataModule2.Table5Saort.AsString) <> '') then
+  begin
+    datum := DataModule2.Table5Satag.AsString + '.' +
+      DataModule2.Table5Samonat.AsString + '.' +
+      DataModule2.Table5Sajahr.AsString;
+    datumNormalisieren(datum, nameText);
+    WriteLn(TextFile(gHtmlDatei), 'oo (S): ' + nameText + ' ' +
+      DataModule2.Table5Saort.AsString + quell + '<BR>');       //005F7BD5
+    if Form17.CheckBox6.Checked and
+       (Trim(DataModule2.Table5Satrauz.AsString) <> '') then
+      WriteLn(TextFile(gHtmlDatei), 'TZ: ' +
+        DataModule2.Table5Satrauz.AsString + '<BR>');           //005F7CEC
+  end;
+  //005F7D39..005F8178: Eheschliessung (H) und Trauzeugen
+  quell := '';
+  if Form17.CheckBox2.Checked and
+     (Trim(DataModule2.Table5Hqu.AsString) <> '') then
+    quell := ' [' + DataModule2.Table5Hqu.AsString + ']';
+  if (Trim(DataModule2.Table5Hjahr.AsString) <> '') or
+     (Trim(DataModule2.Table5Hort.AsString) <> '') then
+  begin
+    datum := DataModule2.Table5Htag.AsString + '.' +
+      DataModule2.Table5Hmonat.AsString + '.' +
+      DataModule2.Table5Hjahr.AsString;
+    datumNormalisieren(datum, nameText);
+    if Pos('Ehes', verbind) > 0 then
+    begin
+      if DataModule2.Table5Htag.AsString = 'HK' then
+        WriteLn(TextFile(gHtmlDatei), 'oo (K) ' + nameText + ' ' +
+          DataModule2.Table5Hort.AsString + quell + '<BR>')     //005F7EA3
+      else
+        WriteLn(TextFile(gHtmlDatei), 'oo ' + nameText + ' ' +
+          DataModule2.Table5Hort.AsString + quell + '<BR>');   //005F7F79
+    end
+    else if Pos('and', verbind) > 0 then
+      WriteLn(TextFile(gHtmlDatei), 'o-o ' + nameText + ' ' +
+        DataModule2.Table5Hort.AsString + quell + '<BR>');     //005F8076
+    if Form17.CheckBox6.Checked and
+       (Trim(DataModule2.Table5Trauz.AsString) <> '') then
+      WriteLn(TextFile(gHtmlDatei), 'TZ: ' +
+        DataModule2.Table5Trauz.AsString + '<BR>');            //005F812A
+  end;
+  //005F8177..005F8313: Scheidung/Trennung (Sch)
+  quell := '';
+  if Form17.CheckBox2.Checked and
+     (Trim(DataModule2.Table5Schqu.AsString) <> '') then
+    quell := ' [' + DataModule2.Table5Schqu.AsString + ']';
+  if (Trim(DataModule2.Table5Schjahr.AsString) <> '') or
+     (Trim(DataModule2.Table5Schort.AsString) <> '') then
+  begin
+    datum := DataModule2.Table5Schtag.AsString + '.' +
+      DataModule2.Table5Schmonat.AsString + '.' +
+      DataModule2.Table5Schjahr.AsString;
+    datumNormalisieren(datum, nameText);
+    WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
+      DataModule2.Table5Schort.AsString + quell + '<BR>');     //005F8242
+  end;
+end;
+
 procedure TForm1.FamblHTML;
 var
   startNr: Integer;                            //edi
   nameText, zusatzText, dateiName, textPuffer, filterText: AnsiString; //[ebp-0C]/[-60]/[-5C]
   tuText, alterText: AnsiString;             //Todesursache/Alter-Klammern
+  vaterNr, mutterNr, kindNr, kindNr2, gridZeile: Integer;
+  hatKindUeberschrift: Boolean;
 begin
   { (005F53E4..005F9A19) Familienblatt als HTML-Datei erzeugen:
     die Startperson und ihre Verwandten werden in eine Textdatei
@@ -12342,6 +12437,7 @@ begin
   try
     //005F540F-005F5425: Startnummer und Table1-Index zuruecksetzen.
     startNr := DataModule2.Table1Nummer.AsInteger;   //005F5419 (edi)
+    kindNr := 1;                                      //005F55EB ([ebp-24])
     DataModule2.Table1.IndexName := '';              //005F5425
     //005F542A-005F54EE: Jahresfilter, wenn gJahresFilter > 1.
     if gJahresFilter > 1 then                       //005F5431
@@ -12421,7 +12517,7 @@ begin
       ucase(DataModule2.Table1Name.AsString, nameText);            //005F59E6
       textPuffer := '<small><B>' + nameText + ' ' +
         DataModule2.Table1Vornamen.AsString + ' (DS ' +
-        IntToStr(startNr) + ') ' + zusatzText + '</B><HR>';        //005F5A4A (@LStrCatN 9)
+        IntToStr(startNr) + ')' + zusatzText + '</B><HR>';         //005F5A4A (@LStrCatN 9)
     end
     else
       textPuffer := '<small><B>' + DataModule2.Table1Name.AsString + ' ' +
@@ -12437,10 +12533,16 @@ begin
         Trim(DataModule2.Table1Namex.AsString) + '<BR>');       //005F5BFA
     //005F5C19-005F5C8F: Bildpfad aufbauen
     //(gBildPfad leer -> gStrWert12 als Basis).
+    //BEWUSSTE ABWEICHUNG VOM ORIGINAL (dokumentiert in Restplan.md):
+    //statt ExtractFilePath(ParamStr(0)) wird gDatenPfad verwendet,
+    //damit die Bilder auch beim Start aus build\ gefunden werden.
     if Trim(gBildPfad) = '' then
       gStrTextWert16 := gStrWert12;                           //005F5C3F
-    gStrTextWert16 := ExtractFilePath(ParamStr(0)) + 'Bilder\b' +
+    gStrTextWert16 := gDatenPfad + 'Bilder\b' +
       IntToStr(startNr) + 'a.jpg';                              //005F5C8F (@LStrCatN 4)
+    if (Trim(gBildPfad) <> '') and                             //005F5CA6
+       (DataModule2.Table1Nummer.AsInteger = StrToInt(gStrTextWert1)) then
+      gStrTextWert16 := gBildPfad;                              //005F5CDB
     //005F5C98-005F5D80: Bild existiert? dann <IMG SRC=...>.
     if FileExists(gStrTextWert16) then
       WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
@@ -12579,14 +12681,18 @@ begin
       if Trim(textPuffer) <> '' then
         WriteLn(TextFile(gHtmlDatei), 'adoptiert von ' + textPuffer + '<BR>');    //005F6984
     end;
-    //005F6A07-005F6C9D: Eltern ueber die Helper-Routine
-    //famblattx_daten (005F2F6C) ausgeben.
-    DataModule2.Table17.IndexName := '';                 //005F6A??
-    if DataModule2.Table17.FindKey([DataModule2.Table1Vater.AsInteger]) then //005F6C88
+    WriteLn(TextFile(gHtmlDatei), '<BR>');                  //005F6C14 (unbedingt)
+    //005F6A07-005F6C98: Vater der Startperson aus Table9 (nicht
+    //Table17!) - Referenz: Table1Vater=0, daher wird nichts ausgegeben.
+    DataModule2.Table9.IndexName := '';                  //005F6A75/005F6A4A
+    DataModule2.Table9.First;                            //005F6C35
+    if (DataModule2.Table1Vater.AsInteger > 0) and
+       DataModule2.Table9.FindKey([DataModule2.Table1Vater.AsInteger]) then //005F6C88
       famblattx_daten('    Vater : ');                   //005F6C98
     //005F6C9D-005F74E5: Eheschliessungen des Vaters aus
     //Table10 (0A4, Index 'num'); 'oo (S) ', 'oo (K) ', 'oo ',
     //'o-o ' und 'o|o ' mit Datum/Ort und Quellen in '[...]'.
+    DataModule2.Table10.Open;                            //005F6C35
     DataModule2.Table10.IndexName := 'num';              //005F6CAA
     if DataModule2.Table10.FindKey([DataModule2.Table1Vater.AsInteger]) then //005F6CD0
     begin
@@ -12639,66 +12745,146 @@ begin
         end;
       end;
     end;
-    //005F74C1-005F74E5: Mutter ausgeben (Original: Table9, nicht Table17).
+    //005F74C1-005F7534: Mutter der Startperson (Referenz: Table1Mutter=0)
     DataModule2.Table9.First;
     if (DataModule2.Table1Mutter.AsInteger > 0) and
        DataModule2.Table9.FindKey([DataModule2.Table1Mutter.AsInteger]) then
       famblattx_daten('    Mutter: ');                   //005F7534
-    //005F74E5-005F90BB: Kinder (ehelich) aus Table9 (9C) und
-    //Table16 (EC). Fuer jedes Kind wird ueber famblattx_daten
-    //eine Zeile mit '          Mutter: '/'          Vater: '
-    //geschrieben; CheckBox2/3 steuern die Bilder (Height=100).
-    textPuffer := '';
-    if DataModule2.Table9.FindKey([startNr]) then
+    //005F7539-005F94B0: Ehen der Startperson aus Table5 (MRG.DB,
+    //MasterFields 'Nummer' an Table1). Pro Ehe: <hr>, Ehezeilen,
+    //Ehepartner (Referenz DS 2 UTE Comp), dessen Vater (DS 3) und
+    //Mutter (DS 4), danach die ehelichen Kinder aus Table7.
+    DataModule2.Table9.First;                            //005F7539
+    DataModule2.Table5.Open;                             //entspr. 005F836E
+    DataModule2.Table5.IndexName := 'num';
+    DataModule2.Table5.First;
+    if DataModule2.Table5.RecordCount > 0 then
+    while not DataModule2.Table5.Eof do
     begin
-      WriteLn(TextFile(gHtmlDatei), '<emp>Kind(er): </emp><BR>');            //005F90D4
-      while not DataModule2.Table9.Eof do
+      gStrTextWert114 := gStrTextWert114 + IntToStr(DataModule2.Table5Epnum.AsInteger) + '*'; //005F7570
+      WriteLn(TextFile(gHtmlDatei), '<hr>');             //005F75B7
+      famblEheZeilen5;                                   //005F7BD5 ff.
+      //005F8313/005F8361: Ehepartner mit leerem Praefix
+      DataModule2.Table9.First;
+      if DataModule2.Table9.FindKey([DataModule2.Table5Epnum.AsInteger]) then
       begin
-        if DataModule2.Table9Nummer.AsInteger <> startNr then
-          Break;
-        if FileExists(gStrTextWert16) then
-          WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
-            '" Border=1 Align=right Height=100>');       //005F9195
-        famblEheZeilen(DataModule2.Table9Nummer.AsInteger);
-        famblattx_daten('          Mutter: ');            //005F90D4
-        DataModule2.Table9.Next;
+        vaterNr := DataModule2.Table9Vater.AsInteger;     //[ebp-2C]
+        mutterNr := DataModule2.Table9Mutter.AsInteger;   //[ebp-30]
+        famblattx_daten('');                              //005F8361
+        //005F871E/005F8797: Vater des Ehepartners (DS 3)
+        if vaterNr > 0 then
+        begin
+          DataModule2.Table9.First;
+          if DataModule2.Table9.FindKey([vaterNr]) then
+            famblattx_daten('    Vater : ');              //005F8797
+        end;
+        //005F8F7C/005F8FF5: Mutter des Ehepartners (DS 4)
+        if mutterNr > 0 then
+        begin
+          DataModule2.Table9.First;
+          if DataModule2.Table9.FindKey([mutterNr]) then
+            famblattx_daten('    Mutter: ');              //005F8FF5
+        end;
       end;
+      //005F8FFA-005F94B0: eheliche Kinder aus Table7. Die
+      //Ueberschriften erscheinen nur beim ersten Treffer (edi=1),
+      //in der Referenz gibt es keine Kinder -> keine Ueberschrift.
+      DataModule2.Table7.Open;                            //vor First (VCL-Bereich 004F....)
+      DataModule2.Table7.First;
+      hatKindUeberschrift := False;                      //edi=1 (005F9007)
+      if UpperCase(DataModule2.Table1Geschlecht.AsString) = 'M' then
+      begin
+        while not DataModule2.Table7.Eof do
+        begin
+          if (DataModule2.Table7Mutter.AsInteger = DataModule2.Table5Epnum.AsInteger) and
+             DataModule2.Table9.FindKey([DataModule2.Table7Nummer.AsInteger]) then
+          begin
+            if not hatKindUeberschrift then
+            begin
+              WriteLn(TextFile(gHtmlDatei), '<BR>');
+              WriteLn(TextFile(gHtmlDatei), '<emp>Kind(er): </emp>');        //005F90BB
+              WriteLn(TextFile(gHtmlDatei), '<BR>');
+              hatKindUeberschrift := True;                 //inc edi (005F90ED)
+            end;
+            if Form17.CheckBox5.Checked and FileExists(gStrTextWert16) then
+              WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
+                '" Border=1 Align=right Height=100>');    //005F9195
+            famblattx_daten('          ' + IntToStr(kindNr) + '. ');         //005F91FA
+            Inc(kindNr);
+          end;
+          DataModule2.Table7.Next;
+        end;
+      end
+      else if UpperCase(DataModule2.Table1Geschlecht.AsString) = 'W' then
+      begin
+        while not DataModule2.Table7.Eof do
+        begin
+          if (DataModule2.Table7Vater.AsInteger = DataModule2.Table5Epnum.AsInteger) and
+             DataModule2.Table9.FindKey([DataModule2.Table7Nummer.AsInteger]) then
+          begin
+            if not hatKindUeberschrift then
+            begin
+              WriteLn(TextFile(gHtmlDatei), '<BR>');
+              WriteLn(TextFile(gHtmlDatei), 'Kinder: ');   //005F92ED
+              WriteLn(TextFile(gHtmlDatei), '<BR>');
+              hatKindUeberschrift := True;                 //inc edi (005F931F)
+            end;
+            if Form17.CheckBox5.Checked and FileExists(gStrTextWert16) then
+              WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
+                '" Border=1 Align=right Height=100>');    //005F93C7
+            famblattx_daten('          ' + IntToStr(kindNr) + '. ');         //005F942C
+            Inc(kindNr);
+          end;
+          DataModule2.Table7.Next;
+        end;
+      end;
+      WriteLn(TextFile(gHtmlDatei), ' ');                //005F9467
+      DataModule2.Table5.Next;
     end;
-    //005F90C4-005F9440: 'Kinder: ' mit Vater-Zeilen.
-    DataModule2.Table16.Open;                                  //wie Table9/Table31
-    if DataModule2.Table16.FindKey([startNr]) then
+    //005F94B0-005F9865: uneheliche Kinder aus StringGrid2. Die
+    //Ueberschrift kommt nur vor, wenn eine Zeile mit leerer Spalte 5
+    //existiert (Referenz: nicht der Fall).
+    if Trim(StringGrid2.Cells[1, 0]) <> '' then
     begin
-      WriteLn(TextFile(gHtmlDatei), 'Kinder: <BR>');                        //005F9306
-      while not DataModule2.Table16.Eof do
-      begin
-        if DataModule2.Table16Nummer.AsInteger <> startNr then
+      hatKindUeberschrift := False;
+      for gridZeile := 0 to StringGrid2.RowCount - 1 do
+        if Trim(StringGrid2.Cells[5, gridZeile]) = '' then
+        begin
+          WriteLn(TextFile(gHtmlDatei), '<BR>');
+          WriteLn(TextFile(gHtmlDatei), '---------------------------<BR>');  //005F954E
+          WriteLn(TextFile(gHtmlDatei), 'Nichteheliche(s) Kind(er): ');      //005F9567
+          WriteLn(TextFile(gHtmlDatei), '<BR>');
           Break;
-        if FileExists(gStrTextWert16) then
-          WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
-            '" Border=1 Align=right Height=100>');       //005F93C7
-        famblEheZeilen(DataModule2.Table16Nummer.AsInteger);
-        famblattx_daten('          Vater: ');             //005F942C
-        DataModule2.Table16.Next;
-      end;
-    end;
-    //005F9535-005F9865: nichteheliche Kinder mit
-    //'---------------------------<BR>' und
-    //'Nichteheliche(s) Kind(er): '.
-    WriteLn(TextFile(gHtmlDatei), '---------------------------<BR>');        //005F954E
-    WriteLn(TextFile(gHtmlDatei), 'Nichteheliche(s) Kind(er): <BR>');        //005F9567
-    if DataModule2.Table9.FindKey([startNr]) then
-    begin
-      while not DataModule2.Table9.Eof do
-      begin
-        if DataModule2.Table9Nummer.AsInteger <> startNr then
-          Break;
-        if FileExists(gStrTextWert16) then
-          WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
-            '" Border=1 Align=right Height=100>');       //005F96FF
-        famblEheZeilen(DataModule2.Table9Nummer.AsInteger);
-        famblattx_daten('          Mutter: ');            //005F9764
-        DataModule2.Table9.Next;
-      end;
+        end;
+      DataModule2.Table9.IndexName := '';
+      for gridZeile := 0 to StringGrid2.RowCount - 1 do
+        if Trim(StringGrid2.Cells[5, gridZeile]) = '' then
+          if DataModule2.Table9.FindKey([StrToInt(StringGrid2.Cells[1, gridZeile])]) then
+          begin
+            if Form17.CheckBox5.Checked and FileExists(gStrTextWert16) then
+              WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
+                '" Border=1 Align=right Height=100>');    //005F96FF
+            famblattx_daten('          ' + IntToStr(kindNr) + '. ');         //005F9764
+            if UpperCase(DataModule2.Table1Geschlecht.AsString) = 'M' then
+            begin
+              if DataModule2.Table9Mutter.AsInteger > 0 then
+              begin
+                kindNr2 := DataModule2.Table9Mutter.AsInteger;
+                DataModule2.Table9.FindKey([kindNr2]);
+                famblattx_daten('          Mutter: ');      //005F97DD
+              end;
+            end
+            else if UpperCase(DataModule2.Table1Geschlecht.AsString) = 'W' then
+            begin
+              if DataModule2.Table9Vater.AsInteger > 0 then
+              begin
+                kindNr2 := DataModule2.Table9Vater.AsInteger;
+                DataModule2.Table9.FindKey([kindNr2]);
+                famblattx_daten('          Vater: ');       //005F9856
+              end;
+            end;
+            Inc(kindNr);
+          end;
     end;
     //005F9868-005F991D: HTML-Fuss und Datei schliessen.
     WriteLn(TextFile(gHtmlDatei), '<BR><BR><BR>');                          //005F9872

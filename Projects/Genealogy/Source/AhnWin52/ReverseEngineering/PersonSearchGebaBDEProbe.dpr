@@ -12,7 +12,7 @@ const
 type
   TProbeTable = class(TTable)
     function LanguageDriver: string;
-    procedure CreateIntl850Table(Database: TDatabase);
+    procedure CreateWithLanguageDriver(Database: TDatabase; const DriverName: string);
   end;
 
 function TProbeTable.LanguageDriver: string;
@@ -20,7 +20,7 @@ begin
   Result := GetLanguageDriverName;
 end;
 
-procedure TProbeTable.CreateIntl850Table(Database: TDatabase);
+procedure TProbeTable.CreateWithLanguageDriver(Database: TDatabase; const DriverName: string);
 var
   Desc: CRTblDesc;
   Fields, NativeFields: array of FLDDesc;
@@ -50,12 +50,58 @@ begin
   Desc.iIdxCount := 1;
   Desc.pidxDesc := @Primary;
   StrPCopy(Option.szName, 'LANGDRIVER');
-  StrPCopy(Driver, 'intl850');
+  FillChar(Driver, SizeOf(Driver), 0);
+  StrPLCopy(Driver, DriverName, High(Driver));
   Option.iLen := SizeOf(Driver);
   Desc.iOptParams := 1;
   Desc.pfldOptParams := @Option;
   Desc.pOptData := @Driver;
   Check(DbiCreateTable(Database.Handle, False, Desc));
+end;
+
+procedure CreatePartnerships(Database: TDatabase);
+var
+  Table: TProbeTable;
+
+  procedure AddLink(ID, Owner, Partner: Integer; const Kind, Year, Place: string);
+  begin
+    Table.Append;
+    Table.FieldByName('Numr').AsInteger := ID;
+    Table.FieldByName('Nummer').AsInteger := Owner;
+    Table.FieldByName('Epnum').AsInteger := Partner;
+    Table.FieldByName('Verbind').AsString := Kind;
+    Table.FieldByName('Hjahr').AsString := Year;
+    Table.FieldByName('Hort').AsString := Place;
+    Table.Post;
+  end;
+
+begin
+  Table := TProbeTable.Create(nil);
+  try
+    Table.DatabaseName := Database.DatabaseName;
+    Table.TableName := 'MRG.DB';
+    Table.TableType := ttParadox;
+    Table.Exclusive := True;
+    Table.FieldDefs.Add('Numr', ftInteger, 0, True);
+    Table.FieldDefs.Add('Nummer', ftInteger, 0, False);
+    Table.FieldDefs.Add('Epnum', ftInteger, 0, False);
+    Table.FieldDefs.Add('Verbind', ftString, 24, False);
+    Table.FieldDefs.Add('Hjahr', ftString, 4, False);
+    Table.FieldDefs.Add('Hmonat', ftString, 2, False);
+    Table.FieldDefs.Add('Htag', ftString, 2, False);
+    Table.FieldDefs.Add('Hort', ftString, 40, False);
+    Table.CreateWithLanguageDriver(Database, 'intl');
+    Table.Open;
+    if not SameText(Table.LanguageDriver, 'intl') then
+      raise Exception.Create('BDE did not create an intl relationship table.');
+    AddLink(1, 50, 15, 'Eheschliessung', '1930', 'K' + #246 + 'ln');
+    AddLink(2, 15, 50, 'Eheschliessung', '1930', 'K' + #246 + 'ln');
+    AddLink(3, 50, 15, 'andere Beziehung', '1935', '');
+    AddLink(4, 15, 50, 'andere Beziehung', '1935', '');
+    AddLink(5, 50, 999, 'andere Beziehung', '', 'Test ' + #162);
+  finally
+    Table.Free;
+  end;
 end;
 
 procedure AddPerson(Table: TTable; Number: Integer;
@@ -85,6 +131,10 @@ begin
     Table.FieldByName('Vater').AsInteger := 0;
     Table.FieldByName('Mutter').AsInteger := 51;
   end;
+  if Number = 52 then
+    Table.FieldByName('Vater').AsInteger := 51;
+  if Number = 53 then
+    Table.FieldByName('Mutter').AsInteger := 999;
   Table.Post;
 end;
 
@@ -185,7 +235,7 @@ begin
         Table.FieldDefs.Add('Begmonat', ftString, 2, False);
         Table.FieldDefs.Add('Begtag', ftString, 2, False);
         Table.FieldDefs.Add('Begort', ftString, 40, False);
-        Table.CreateIntl850Table(Database);
+        Table.CreateWithLanguageDriver(Database, 'intl850');
       end
       else
         Table.CreateTable;
@@ -244,6 +294,7 @@ begin
     finally
       Table.Free;
     end;
+    if UseIntl850 then CreatePartnerships(Database);
   finally
     Database.Free;
   end;

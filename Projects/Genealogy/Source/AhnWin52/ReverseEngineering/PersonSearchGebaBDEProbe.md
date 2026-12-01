@@ -67,3 +67,14 @@ Für die Nur-Lese-Elternanzeige enthält die `--intl850`-Tabelle die Felder
 `Vater` und `Mutter` als Paradox-Long. Die Testdaten unterscheiden einen
 auflösbaren Verweis, einen fehlenden Zielsatz, einen Selbstverweis, den
 expliziten Nullwert `0` und ein nicht gesetztes Feld (Paradox-NULL).
+Die Familienprojektion prüft damit auch zwei Kinder zur Nr. 51 sowie eine
+gemeinsame Vaterreferenz bei Nr. 50 und 52. Nr. 50 und 53 teilen nur den
+ungültigen Mutterverweis 999 und werden deshalb nicht als Geschwister geführt.
+
+Die Probe erzeugt auch `MRG.DB` mit Treiber `intl`. Zwei reziproke Paare
+prüfen, dass pro Person nur eigene Zeilen erscheinen, aber verschiedene
+Ereignisse für denselben Partner erhalten bleiben. Ein weiterer Satz verweist
+auf eine fehlende Person. Die Testwerte `Köln` und `Test ¢` prüfen die
+Dekodierung als CP437; `¢` unterscheidet CP437 hier von CP850. Die Vorschau
+behält die gelesene Zeilenreihenfolge bei; die historische `num`-Indexsortierung
+und die Prüfung auf fehlende Gegenzeilen sind nicht Teil dieses Schritts.
