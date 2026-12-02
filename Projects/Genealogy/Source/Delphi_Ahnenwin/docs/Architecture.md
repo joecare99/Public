@@ -7,7 +7,7 @@ den Code wartbar, ohne die Verhaltenstreue und die Rueckverfolgbarkeit auf den
 Original-Binary zu verlieren:
 
 1. **Sprechende Properties/Komponenten** mit 3-Zeichen-Typpraefix (View-Schicht).
-2. **MVVM-Schichtung**: View (Form) -> ViewModel (Logik) -> Model (DataModule2).
+2. **MVVM-inspirierte Aufgabentrennung**: View (Form) -> ViewModel -> Model und Services.
 3. **Tests** fuer alle neuen/geaenderten Helper und ViewModel-Methoden (DUnit).
 
 ## 2. Typpraefixe (3 Zeichen, verbindlich)
@@ -67,25 +67,40 @@ Regeln:
 - Die Offset-Kommentare (`//2F0`, `//944`, ...) bleiben unveraendert: sie sind
   die Originaladressen und jederzeit mit dem Disassembly vergleichbar.
 
-## 3. MVVM-Schichtung
+## 3. MVVM-inspirierte Aufgabentrennung
 
-- **View**: `TFormN` enthaelt nur UI-Verdrahtung (Events, ShowModal, Release,
-  Cursor, Grid-Zeilen schreiben).
-- **ViewModel**: neue Unit `UnitNVM.pas` mit `TFormNViewModel`. Sie besitzt die
-  ganze fachliche Logik (Daten lesen, Strings bauen, Filter, Berechnungen) und
-  greift ueber das Model auf DataModule2 zu. Sie ist ohne Forms testbar.
-- **Model**: `DataModule2` (unveraendert), Tabellen und Quellen.
+Das ist eine Rollenverteilung, kein MVVM-Framework. VCL-Events und bestehende
+DFM-Bindungen bleiben erhalten. Neue Aufrufe sind normale Delphi-Methoden;
+es werden weder `NotifyPropertyChanged` noch `ICommand` oder ein neues
+Binding-System eingefuehrt.
+
+- **View / Code-Behind**: Reagiert auf VCL-Events, liest Controls aus, ruft
+  das ViewModel auf und stellt dessen Ergebnisse dar. Dialoge, Fokus, Cursor
+  und Grid-Aktualisierung bleiben hier.
+- **ViewModel**: Bereitet Daten fuer die View auf (z. B. Anzeigetexte und
+  Grid-Zeilen), nimmt Benutzeraktionen entgegen und delegiert sie an Model
+  oder Service. Es kennt keine Forms oder Controls und fuehrt weder
+  BDE-Zugriffe noch Dateioperationen selbst aus.
+- **Model**: Haelt Fachdaten und kapselt deren Lesen und Schreiben. Das
+  bestehende Datenmodul und seine Tabellen/Datenquellen bleiben die Basis
+  fuer den BDE-Zugriff und die bestehenden DFM-Bindungen.
+- **Services**: Fuehren die eigentliche fachliche oder technische Arbeit aus,
+  z. B. Berechnungen, Bilddateioperationen oder Export. Bei Bedarf greifen
+  sie ueber das Model auf Fachdaten zu. Model und Services kennen weder
+  View noch ViewModel.
 - Die urspruenglichen Methoden bleiben als **duenne Kompatibilitaets-Wrapper**
   erhalten (Name + Originaladresse + Aufruf ins ViewModel). Damit bleiben
   CrossReference, Adresskommentare und das Verhalten dokumentiert.
 
-Reihenfolge der Einfuehrung: Unit19 (Parameterdialog/Listen) -> Unit11 (Grafik)
--> Unit1 (Hauptform) -> alle uebrigen Einheiten.
+Die Rollen werden schrittweise bei den im [Wartungsplan](Wartungsplan.md)
+priorisierten Ablaeufen eingefuehrt. Vorhandene ViewModels werden nicht
+allein wegen einer Abweichung von diesem Zielbild umgebaut.
 
 **Fortschritt (2026-11-30):** umbenannt und mit ViewModel versehen sind
 Unit19 (`Unit19VM`), Unit11 (`Unit11VM`), Unit13 (`Unit13VM`) und Unit10
 (`Unit10VM`). Die DUnit-Suite umfasst 32 Tests (Helper, ViewModels,
-UI/DB-Smoke). Offen: die restlichen Einheiten.
+UI/DB-Smoke). Dieser Stand beschreibt die damalige Einfuehrung, nicht die
+Abnahme nach dem heutigen Zielbild.
 
 ## 6. Globale Variablen (gvar_* -> sprechende Namen)
 

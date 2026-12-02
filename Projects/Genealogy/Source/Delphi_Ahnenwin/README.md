@@ -109,6 +109,11 @@ not `Create`.
 
 ## Verification
 
+The functional comparison cases and their evidence/status are maintained in
+[`docs\Referenz-Testmatrix.md`](docs/Referenz-Testmatrix.md). Build, DUnit and
+resource-streaming checks are automated; manual behavior comparisons are
+tracked separately and are not inferred from a successful build.
+
 ```cmd
 tools\streamcheck.cmd        load every form from its DFM and report
 tools\formtest.cmd          build and run the smoke test
@@ -120,17 +125,17 @@ It is the acceptance test for the resource half of the reconstruction: a unit
 is structurally correct only when its DFM round-trips through the VCL
 streaming mechanism.
 
-Current state: **40 / 40 forms stream, 0 failures.**
+Current state at 2026-12-02: **40 / 40 forms stream, 0 failures.** See [`docs\Referenz-Testmatrix.md`](docs/Referenz-Testmatrix.md) for the test evidence and scope.
 
 `FormTest` creates the data module and the main form and reports the state
 of the table of the persons. It has to be started in the directory of the
 data (the program looks for its tables there); `formtest.cmd` does that.
-Current state: **439 components, caption `AHNENWIN 5.1`, `AWD.DB` active,
-6 records.**
+Current state at 2026-12-02, using a fresh copy of the test data:
+**439 components, caption `AHNENWIN 5.1`, `AWD.DB` active, 8 records.**
 
-The behaviour of the program is compared with the original: both are
-started and their window trees (class, text and visibility of every
-child window) are compared. Current state: **identical, 121 controls.**
+The earlier report of identical window trees (121 controls) is historical:
+it has no dated run log or comparison artifact and has not been reproduced
+against a verified original executable. See [`docs\Referenz-Testmatrix.md`](docs/Referenz-Testmatrix.md); do not treat it as a current equivalence claim.
 
 ## The tool chain
 
@@ -297,15 +302,21 @@ restores the original run-time behaviour and lets the resource stream.
 Everything else in `Forms\` is byte-identical to
 `Source\Projects_AhnenWin\`.
 
-## What is still open
+## Current status and remaining work
 
-`docs\CrossReference.md` lists every method of the original program with
-its address in the AHNENWIN 5.1 binary and its reconstruction state.
-Current state: **324 of the 615 methods are reconstructed.**
+The maintenance roadmap and functional comparison matrix live in
+[`docs\Wartungsplan.md`](docs/Wartungsplan.md) and
+[`docs\Referenz-Testmatrix.md`](docs/Referenz-Testmatrix.md). The current
+source inventory in `docs\CrossReference.md` lists **659 / 659 methods
+reconstructed**; this measures method coverage, not functional equivalence to
+the original. The old reconstruction-wave status below is retained as
+historical project documentation and is not the current method count or the
+maintenance acceptance status.
 
-The order of the work follows the dependency edges that the same file records:
-the units with the fewest dependencies first, so that every method can be
-checked against methods that are already reconstructed.
+
+The original reconstruction workflow followed dependency order. Its wave
+notes below are historical; use the maintenance roadmap linked above for
+current work and acceptance status.
 
 ### Wave 0 - the leaf units (done)
 

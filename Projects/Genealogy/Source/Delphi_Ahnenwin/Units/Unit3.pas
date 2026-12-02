@@ -6316,58 +6316,60 @@ begin
     goto LPhase2;  {005C47F6 -> 005C27FD}
 
   LPhase3:
-  { TODO C7: fsc-Auswertung 005C47FC..005C52D2 - Listing-Extrakt L4643..5444 }
-  DataModule2.Table5.IndexName := 'fnr';  {005C4806}
-  DataModule2.Table5.First;  {005C4810}
+  { 005C47FC..005C52D2: die temporaere Tabelle fsc (gObjTextWert3)
+    auswerten. 005C4801/480B setzen deren Index und Position; Table5
+    (Offset $80) wird separat als Zieltabelle der Ehen geoeffnet. }
+  gObjTextWert3.IndexName := 'fnr';  {005C4806}
+  gObjTextWert3.First;  {005C4810}
   DataModule2.Table5.Open;  {005C481D [80]}
-  while not DataModule2.Table5.Eof do  {005C4949/4955 loop}
+  while not gObjTextWert3.Eof do  {005C4949/4955: fsc-EOF}
   begin
-    if (DataModule2.Table5.FieldByName('v').AsInteger > 0) and
-      (DataModule2.Table5.FieldByName('m').AsInteger > 0) then  {005C4836-4859}
+    if (gObjTextWert3.FieldByName('v').AsInteger > 0) and
+      (gObjTextWert3.FieldByName('m').AsInteger > 0) then  {005C4836-4859}
     begin
-      DataModule2.Table5.Append;  {005C4867}
+      DataModule2.Table5.Append;  {005C4867: spiegelter Ehe-Eintrag}
       DataModule2.Table5Nummer.AsInteger :=
-        DataModule2.Table5.FieldByName('v').AsInteger;  {005C488C [410]}
+        gObjTextWert3.FieldByName('v').AsInteger;  {005C488C [410]}
       DataModule2.Table5Epnum.AsInteger :=
-        DataModule2.Table5.FieldByName('m').AsInteger;  {005C48B2 [414]}
+        gObjTextWert3.FieldByName('m').AsInteger;  {005C48B2 [414]}
       DataModule2.Table5.Post;  {005C48C2}
-      DataModule2.Table5.Append;  {005C48D0}
+      DataModule2.Table5.Append;  {005C48D0: Gegenrichtung}
       DataModule2.Table5Nummer.AsInteger :=
-        DataModule2.Table5.FieldByName('m').AsInteger;  {005C48F5 [410]}
+        gObjTextWert3.FieldByName('m').AsInteger;  {005C48F5 [410]}
       DataModule2.Table5Epnum.AsInteger :=
-        DataModule2.Table5.FieldByName('v').AsInteger;  {005C491B [414]}
+        gObjTextWert3.FieldByName('v').AsInteger;  {005C491B [414]}
       DataModule2.Table5.Post;  {005C492B}
     end;
-    DataModule2.Table5.Next;  {005C4936}
+    gObjTextWert3.Next;  {005C4936}
   end;
-  DataModule2.Table5.First;  {005C4960}
-  while not DataModule2.Table5.Eof do  {005C4AF3/4AFF loop}
+  gObjTextWert3.First;  {005C4960}
+  while not gObjTextWert3.Eof do  {005C4AF3/4AFF: fsc-EOF}
   begin
-    if Length(Trim(DataModule2.Table5.FieldByName('k').AsString)) > 0 then  {005C499C}
+    if Length(Trim(gObjTextWert3.FieldByName('k').AsString)) > 0 then  {005C499C}
     begin
-      if Length(Trim(DataModule2.Table5.FieldByName('k').AsString)) div 6 > 0 then  {005C49D8-49F1}
+      if Length(Trim(gObjTextWert3.FieldByName('k').AsString)) div 6 > 0 then  {005C49D8-49F1}
       begin
-        iii := Length(Trim(DataModule2.Table5.FieldByName('k').AsString)) div 6;  {005C49F7 [-0A8]}
+        iii := Length(Trim(gObjTextWert3.FieldByName('k').AsString)) div 6;  {005C49F7 [-0A8]}
         kIdx := 1;  {005C49FD [-1C]}
         repeat  {005C4A04 loop-head}
           DataModule2.Table1.FindKey([
-            StrToInt(Copy(DataModule2.Table5.FieldByName('k').AsString,
+            StrToInt(Copy(gObjTextWert3.FieldByName('k').AsString,
               (kIdx - 1) * 6 + 1, 6))]);  {005C4A64}
           DataModule2.Table1.Edit;  {005C4A6E}
           DataModule2.Table1Vater.AsInteger :=
-            DataModule2.Table5.FieldByName('v').AsInteger;  {005C4A93 [538]}
+            gObjTextWert3.FieldByName('v').AsInteger;  {005C4A93 [538]}
           DataModule2.Table1Mutter.AsInteger :=
-            DataModule2.Table5.FieldByName('m').AsInteger;  {005C4AB9 [53C]}
+            gObjTextWert3.FieldByName('m').AsInteger;  {005C4AB9 [53C]}
           DataModule2.Table1.Post;  {005C4AC6}
           Inc(kIdx);  {005C4ACC}
           Dec(iii);  {005C4ACF}
         until iii = 0;
       end;
     end;
-    DataModule2.Table5.Next;  {005C4AE0}
+    gObjTextWert3.Next;  {005C4AE0}
   end;
   DataModule2.Table5.MasterSource := nil;  {005C4B0F [80]}
-  DataModule2.Table5.IndexName := 'num';  {005C4B21}
+  DataModule2.Table5.IndexName := 'num';  {005C4B21: Table5 bleibt Ehe-Zieltabelle}
   famIdx := 0;  {005C4B28 [-34]}
   married := 1;  {005C4B2B [-30]}
   childCount := 0;  {005C4B34 [-20]}
@@ -6529,8 +6531,12 @@ begin
   if startnr > 0 then  {005C533E [-0C]}
     DataModule2.Table1.FindKey([startnr]);  {005C535D}
   Screen.Cursor := crDefault;  {005C536B}
-  DataModule2.Table5.Close;  {005C5375}
-  DataModule2.Table5.DeleteTable;  {005C537F}
+  { 005C5370..537F verwenden den separaten Temp-Tabellenzeiger
+    gObjTextWert3 (25 36 86 0), nicht DataModule2.Table5 am Komponentenoffset
+    $80. Table5 zeigt laut DFM dauerhaft auf MRG.DB und enthält die soeben
+    importierten Ehen; gelöscht wird ausschließlich die Temp-Tabelle fsc. }
+  gObjTextWert3.Close;  {005C5375}
+  gObjTextWert3.DeleteTable;  {005C537F}
 end;
 
 function TForm3.Ziff(AIn: AnsiString): Integer;
