@@ -121,23 +121,30 @@ end;
 // 005CDBE0
 procedure TForm6.gridleeren;
 var
-  Row, Col: Integer;
+  RowCounter, ColCounter, RowIndex: Integer;
 begin
-  { All three month grids are cleared. The listing loops over the rows of
-    the first grid and over eight columns, and writes an empty string into
-    every cell of the three grids. }
-  Row := StringGrid1.ColCount - 1;
-  while Row > 0 do
+  { All three month grids are cleared. The original (005CDBE6..005CDC39)
+    takes StringGrid1.ColCount - 1 as the outer counter (ebp) and DECREMENTS
+    it (005CDC39: dec ebp); the inner counter ebx runs 0..7 and the column
+    esi starts at 1 and is incremented once per outer pass (005CDC37).
+    The previous reconstruction incremented the outer counter and therefore
+    never terminated - the Gregorian calendar hung in this method. }
+  RowCounter := StringGrid1.ColCount - 1;
+  ColCounter := 1;
+  if RowCounter <= 0 then
+    Exit;
+  while RowCounter <> 0 do
   begin
-    Col := 1;
-    while Col <> 8 do
+    RowIndex := 0;
+    while RowIndex <> 8 do
     begin
-      StringGrid1.Cells[Col, Row] := '';
-      StringGrid2.Cells[Col, Row] := '';
-      StringGrid3.Cells[Col, Row] := '';
-      Inc(Col);
+      StringGrid1.Cells[ColCounter, RowIndex] := '';
+      StringGrid2.Cells[ColCounter, RowIndex] := '';
+      StringGrid3.Cells[ColCounter, RowIndex] := '';
+      Inc(RowIndex);
     end;
-    Inc(Row);
+    Inc(ColCounter);
+    Dec(RowCounter);
   end;
 end;
 
@@ -304,9 +311,13 @@ begin
   StringGrid3.Cells[5, 0] := 'Fr';
   StringGrid3.Cells[6, 0] := 'Sa';
 
-  { The walk through the year begins with the 1st of January. }
+  { The walk through the year begins with the 1st of January. The original
+    sets the month variable to 1 here (005CDEEA: mov word [ebp-4],1);
+    without it the first two loops see December from DecodeDate(Now) and
+    stay empty. }
   Tag := StrToDate('01.01.' + IntToStr(gIntWert6));
   Year := gIntWert6;
+  Month := 1;
 
   { Grid 1 - January to April. The loop runs while the month is smaller
     than 5; the inner break leaves when the month is greater than 4, which
@@ -351,7 +362,9 @@ begin
   while Month > 8 do
   begin
     DecodeDate(Tag, Year, Month, Day_);
-    if (Month > 8) and (Month = 1) then
+    //005CDFFF: cmp [ebp-4],1; je - der Jahreswechsel bricht die Schleife
+    //unabhaengig von der vorherigen Monatspruefung ab.
+    if Month = 1 then
       Break;
     W := DayOfWeek(Tag);
     if Day_ = 1 then

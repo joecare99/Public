@@ -23,7 +23,7 @@ object Form4: TForm4
     Width = 179
     Height = 190
     Align = alClient
-    Caption = 'Panel1'
+    Caption = ''
     TabOrder = 0
     object RadioButton1: TRadioButton
       Left = 48

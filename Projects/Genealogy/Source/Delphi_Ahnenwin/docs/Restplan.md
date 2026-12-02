@@ -1353,3 +1353,17 @@ Der Vergleich war bis auf zwei Inhaltsunterschiede deckungsgleich (restlich: Bro
 - Verifikation: `.\\build.cmd` SUCCESS, `.\\tests.cmd` OK: 36 tests, EXE 11:10:43, Unit1.pas encoding-konform.
 - Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; CrossReference unveraendert 659/659/0.
 - Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; CrossReference unveraendert 659/659/0.
+
+### Schritt 9: Ueberlagerter Text im Dialog "Vater einfügen" (2026-12-02)
+- Screenshot `AhnenWin51_Vater_einfg_nio.PNG` zeigte beim 2. Radiobutton (`Auswahl`) einen zweiten, darueberliegenden Text. Das Original zeigt dort keinen ueberlagerten Text; die `TFORM4`-Ressource der Original-EXE und unsere Ressource waren vorher **byteidentisch** (1117 Bytes, 0 Diffs), ebenso `Unit4.pas` gegenueber dem IDR-Listing (005C68D8..005C6908). Ursache ist die Panel-Caption `Panel1`, die unter der hiesigen VCL-/Theme-Konfiguration genau in der Mitte des client-Bereichs und damit ueber die 2. Optionszeile gezeichnet wird (Hinweis des Users: Text aus dem Hintergrund/Panel).
+- **Aenderung (bewusste Abweichung vom Original-DFM)**: `Forms\Form4.dfm` - `Panel1.Caption = ''` statt `'Panel1'`. Die Radiobuttons (`Neu`, `Auswahl`, `zurück`), ihre Positionen (Top 40/88/136) und alle Event-Bindings bleiben unveraendert; nur die Panel-Caption entfaellt. Die kompilierte `TFORM4`-Ressource ist dadurch 1114 statt 1117 Bytes gross.
+- Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; `Form4.dfm`: `bytes=1729 BOM=False CR=74 LF=74 bareLF=0 tabs=0 shy=0` (wie alle anderen DFMs), `Restplan.md`: BOM=True, CRLF, tabs=0. CrossReference unveraendert 659/659/0.
+- Offen: Der User prueft den frischen EXE-Build im Original-Datenbestand; die isoliert gezeigte `Form4` (3 Radiobuttons) war schon vor der Aenderung frei von Ueberlagerung, der Effekt trat nur im Zusammenhang mit der laufenden Anwendung auf.
+- **Rueckmeldung 2026-12-02**: Ueberlagerter Text ist weg; Aenderung bleibt bestehen.
+
+### Schritt 10: Leere Familien-Grafik (2026-12-02)
+- Screenshot-Paar `AhnenWin51_FamGr_org.PNG` / `AhnenWin51_FamGr_nio.PNG`: das Original zeichnet Ueberschrift, Jahresachse 1970..2020 und die Personenlinien (`Care Joe (1971 - 2069)`, `o-o 1994`, `Ute Comp`); unsere Version zeigte eine leere PaintBox.
+- **Ursache 1 (Hauptfehler)**: `zeichnen` (005C95E4) setzt den Double-Slot `2536898` nur im **unteren** DWord auf 0 (005C961B: `xor eax,eax; mov [2536898],eax`), das obere DWord steht bei 005C9621 auf `3FF00000` - der Skalierungsfaktor ist damit **1.0**. Die Rekonstruktion hatte `gNumWert11 := 0` (ganzer Double) und damit alle Koordinaten auf 0 kollabiert (`y` nach 005C98CC = 0, `pntGrafik.Height` blieb 557). Korrigiert zu `gNumWert11 := 1`; der Druckerzweig (005C967D: `fstp qword ptr [2536898]`) ueberschreibt ihn weiterhin vollstaendig.
+- **Ursache 2**: 005C96FE ruft `TPen.SetStyle` mit `edx=0` = `psSolid`; die Rekonstruktion hatte `psClear`, wodurch auch die Achsenlinien verschwanden. Korrigiert zu `psSolid`.
+- Diagnose per temporaerem `DlgTest.dpr` (Timer ruft `Form1.FamGrafik1Click`): nach dem Fix `scale=1`, `y=67`, `minimum=1970`, `yearEnd=2026`, `PBHeight=187`; die grafische Ausgabe entspricht wieder dem Org-Screenshot. Diagnose-Dateien und -Code entfernt.
+- Verifikation: `.\build.cmd` -> `[build] SUCCESS`; `.\tests.cmd` -> `OK: 36 tests`; `Unit11.pas`: `bytes=45162 BOM=False CR=919 LF=919 bareLF=0 tabs=0 shy=0`; EXE 02.12.2026 10:04:29. CrossReference unveraendert 659/659/0.

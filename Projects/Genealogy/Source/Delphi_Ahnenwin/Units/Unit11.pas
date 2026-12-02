@@ -610,9 +610,12 @@ begin
   try
     //005C960A-005C9614: Form11.Caption := 'Familien-Grafik' (5CB1B0).
     Form11.Caption := 'Familien-Grafik';
-    //005C9619-005C9639: gNumWert11 := 0 (Double), gIntWert11 := 1,
-    //gNumWert113 := 30 (1E), gNumWert112 := 0.
-    gNumWert11 := 0;
+    //005C9619-005C9639: das Original setzt nur das UNTERE DWord des
+    //Double-Slots 2536898 auf 0 (005C961B), das obere DWord steht bei
+    //005C9621 auf 3FF00000 - der Double ist damit 1.0, nicht 0.0.
+    //Nur beim Drucken wird der vollstaendige Double neu berechnet.
+    //gIntWert11 := 1, gNumWert113 := 30 (1E), gNumWert112 := 0.
+    gNumWert11 := 1;
     gIntWert11 := 1;
     gNumWert113 := 30;
     gNumWert112 := 0;
@@ -633,7 +636,8 @@ begin
     pntGrafik.Canvas.FillRect(Rect(0, 0, Self.Width, Self.Height)); //005C96E1
     //005C96E6-005C972B: roter Stift, dnnen Strich, Arial 10 fett.
     ACanvas.Pen.Color := $FF0000;                      //005C96F1
-    ACanvas.Pen.Style := psClear;                      //005C96FE
+    //005C96FC: xor edx,edx -> TPenStyle 0 = psSolid (nicht psClear).
+    ACanvas.Pen.Style := psSolid;                      //005C96FE
     ACanvas.Brush.Style := bsSolid;                    //005C970B
     ACanvas.Font.Name := 'Arial';                      //005C971B (5CB1C8)
     ACanvas.Font.Size := 10;                           //005C972B
