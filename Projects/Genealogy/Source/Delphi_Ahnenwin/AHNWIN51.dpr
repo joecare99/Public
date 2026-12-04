@@ -76,13 +76,15 @@ uses
 {$R *.res}
 
 begin
-  { B3.2: resolve the data directory exactly once, before the BDE and any
-    form is initialized. AHNStart keeps the original order of preference
-    (parameter, AHNWIN51.ini, data next to the EXE, data in the inherited
-    working directory, EXE directory as last resort), freezes relative
-    values against the working directory inherited at start and reports a
-    missing AWD.DB with the directory actually used. The compatibility
-    change of the working directory remains in place until B3.4. }
+  { B3.2/B3.4: resolve the data directory exactly once, before the BDE and
+    any form is initialized. AHNStart keeps the original order of
+    preference (parameter, AHNWIN51.ini, data next to the EXE, data in the
+    inherited working directory, EXE directory as last resort), freezes
+    relative values against the working directory inherited at start and
+    reports a missing AWD.DB with the directory actually used. Since B3.4
+    the process working directory is no longer switched here; all file and
+    BDE accesses use the explicit path gDatenPfad. The only remaining CWD
+    coupling is the documented BDE alias fallback for paths > 120 chars. }
   DatenpfadVorbereiten;
 
   Application.Initialize;

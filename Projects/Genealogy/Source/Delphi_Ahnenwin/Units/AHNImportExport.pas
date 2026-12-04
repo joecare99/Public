@@ -5107,7 +5107,11 @@ begin
   startnr := DataModule2.Table1Nummer.AsInteger;  {//534 [edx+58]}
   DataModule2.Table1.Open;  {//[5C]}
   gObjTextWert3 := TTable.Create(Self);  {005BFC05: AOwner=Self in ecx=[ebp-4], dl=1}
-  gObjTextWert3.DatabaseName := ExtractFilePath(ParamStr(0));  {005BFBF2}
+  { B3.3: the original creates the temporary "fsc" table beside the EXE
+    (005BFBF2). The reconstruction puts it into the explicitly resolved
+    data directory instead, so an import does not write into a read-only
+    installation. The cleanup at the end removes the same table. }
+  gObjTextWert3.DatabaseName := gDatenPfad;
   gObjTextWert3.TableType := ttParadox;  {dl=1 -> TTableType: 0=ttDefault, 1=ttParadox}
   gObjTextWert3.TableName := 'fsc';  {005BFC4F}
   gObjTextWert3.FieldDefs.Clear;  {005BFC54}
@@ -5235,19 +5239,15 @@ begin
   zeile := '';
   while True do
   begin
+    { 005C011C: die naechste Zeile lesen und zeichenumgesetzt uebernehmen.
+      Der Original-Loop springt von seiner Endbedingung (005C0D33) genau
+      hierher zurueck. Ohne dieses Lesen bleibt "zeile" in allen
+      Header-Zweigen ohne eigenes ReadLn unveraendert (Endlosschleife). }
+    ReadLn(gObjReserve32, zeile);  {005C011C}
+    zsa(zeile, r);  {005C0141}
+    zeile := r;  {005C0152}
     if Pos('@ INDI', zeile) > 0 then
-    begin
-      { 005C0D48: Phase-I-Einstieg. }
-      if gStrTextWert310 = 'unic' then
-        ShowMessage('Die Gedcom-Datei ist im Unicode-Zeichensatz codiert.' +
-          #13#10 + 'Es kann (v.a.bei Umlauten) zu Lesefehlern kommen.');
-      personCount := 0;  {005C0D65 [10]}
-      famCount := 0;
-      Form1.Label18.Visible := True;
-      Form1.Label18.Caption := '0';
-      Form1.Label18.Refresh;
-      break;
-    end;
+      Break;  {005C0166 -> 005C0D48}
     if Pos('0 HEAD', zeile) = 4 then
       gStrTextWert310 := 'utf';  {005C017E - Original setzt hier 'utf' als Vorgabe}
     if UpperCase(Copy(zeile, 1, 6)) = '1 FILE' then
@@ -5354,8 +5354,21 @@ begin
       if Pos('1 CHAR UNIC', ucase(zeile)) > 0 then
         gStrTextWert310 := 'unic';  {005C0D2E}
     end;
-    { 005C0D33: '@ INDI'-Exits von oben }
+    { 005C0D33: Endbedingung des Header-Loops. Sie greift auch dann, wenn
+      einer der inneren ReadLn-Zweige die '@ INDI'-Zeile hereingeholt hat. }
+    if Pos('@ INDI', zeile) > 0 then
+      Break;
   end;
+
+  { 005C0D48: Phase-I-Einstieg. }
+  if gStrTextWert310 = 'unic' then
+    ShowMessage('Die Gedcom-Datei ist im Unicode-Zeichensatz codiert.' +
+      #13#10 + 'Es kann (v.a.bei Umlauten) zu Lesefehlern kommen.');
+  personCount := 0;  {005C0D65 [10]}
+  famCount := 0;
+  Form1.Label18.Visible := True;
+  Form1.Label18.Caption := '0';
+  Form1.Label18.Refresh;
 
   begin
     { Phase I (005C0DA0..005C2698): Objekte zählen und
@@ -11361,7 +11374,10 @@ begin
   Form1.Label18.Visible := False;                                 //005A5777..A5786 SetVisible(0)
   Form1.Label19.Visible := False;                                 //005A578B..A579A
   CloseFile(gObjReserve3);                                       //005A579F..A57A9 @Close+@_IOTest
-  ChDir(gDatenPfad);                                           //005A57AE..A57B5
+  { B3.4: the original changed the CWD back to the data directory here
+    (005A57AE..A57B5). Since B3.2/B3.3 every access uses an explicit path
+    or the BDE alias, and the process CWD is no longer the data directory;
+    this ChDir would leave a persistent, wrong CWD. Removed. }
   Form1.listen_akt;                                               //005A57BA..A57C1
   DataModule2.Table1.First;                                       //005A57C6..A57D0
   { SEH-Rahmen/Prolog-Teardown (005A57D5..58A9: 12x @LStrArrayClr/@LStrClr ab

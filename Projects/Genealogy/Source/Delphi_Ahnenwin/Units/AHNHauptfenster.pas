@@ -746,7 +746,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport,
+  AHNGlobals, AHNHelpers, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -1383,8 +1383,10 @@ begin
   gStrTextWert111 := '';
   gStrTextWert112 := '';
   aus1.Click;
-  if FileExists('fambl.htm') then
-    DeleteFile('fambl.htm');
+  { B3.4: the HTML is written to and displayed from gDatenPfad, so the old
+    copy is removed there and not in the process working directory. }
+  if FileExists(gDatenPfad + 'fambl.htm') then
+    SysUtils.DeleteFile(gDatenPfad + 'fambl.htm');
   Form17.CheckBox16.Show;
   Form17.CheckBox5.Show;
   Form17.ShowModal;
@@ -7504,8 +7506,8 @@ begin
   else
     StringGrid5.Visible := True;
   PageControl1.ActivePage := TabSheet2;
-  if FileExists('nvbez.HTM') then
-    SysUtils.DeleteFile('nvbez.HTM');
+  if FileExists(gDatenPfad + 'nvbez.HTM') then
+    SysUtils.DeleteFile(gDatenPfad + 'nvbez.HTM');
   anzeigen;
 end;
 
@@ -7647,7 +7649,7 @@ begin
       CopyFile(PChar(pbasis + sbasis + '.jpg'), PChar(FileListBox1.Items[i]), False);
     end;
   end;
-  ChDir(gDatenPfad);
+  { B3.4: all picture names above are absolute; no CWD change needed. }
   anzeigen;
 end;
 
@@ -9811,18 +9813,17 @@ var
   h: Integer;
   BdeAliasPfad: string;
 begin
-  { The directory of the data is remembered in the global string
+  { B3.3: the directory of the data is remembered in the global string
     gDatenPfad; it is the base for the help file, for the alias of the
-    BDE and for the configuration file.
+    BDE and for the configuration file. It comes from the once resolved
+    path of AHNStart and no longer from the process working directory.
 
-    The original takes the directory of the program file. The
-    reconstruction uses the current directory, because the program file
-    sets it to the directory of the data (the program file itself may be
-    started from somewhere else). }
-  gDatenPfad := IncludeTrailingPathDelimiter(GetCurrentDir);
+    The original takes the directory of the program file. }
+  gDatenPfad := DatenVerzeichnis;
 
   { Ensure the main form can be created in tests and in production even if
-    an earlier BDE session startup raised an exception. }
+    an earlier BDE session startup raised an exception. The BDE net file
+    is placed in the resolved data directory, independently of the CWD. }
   Session.NetFileDir := gDatenPfad;
 
   { The title and the help file depend on the Windows version: from Windows
@@ -9871,18 +9872,30 @@ begin
     cfmSession (the value 4 of the listing) keeps the alias for the
     session only.
 
-    The original takes the directory of the program file, the
-    reconstruction the current directory, which the program file has set
-    to the directory of the data. }
+    B3.3: the original takes the directory of the program file, the
+    reconstruction the explicitly resolved data directory. Registering
+    that directory instead of '.' makes the tables independent of the
+    process working directory. The original shared alias name is a single
+    space.
+
+    Paradox rejects very long alias paths: a 210-character data path was
+    reported as "Pfad nicht gefunden" at table open time, while a
+    51-character path worked and stayed readable after a CWD change.
+    B3.4: for long directories the original relative '.' is the only
+    BDE-compatible alias left; a probe confirmed that '.' is resolved
+    against the process CWD, not against NetFileDir. Therefore this single
+    place still sets the CWD to the data directory for paths over 120
+    characters. For normal paths the program is fully CWD-independent. }
   gModus := 'crea';
-  gDatenPfad := IncludeTrailingPathDelimiter(GetCurrentDir);
-  { The BDE Paradox driver has a legacy limit on expanded table paths.
-    Register the current directory relatively so the alias itself does not
-    embed a long absolute path. The process current directory is already the
-    selected data directory. The original shared alias name is a single space. }
   BdeAliasPfad := ' ';
   Session.ConfigMode := [cfmSession];
-  Session.AddStandardAlias(BdeAliasPfad, '.', 'PARADOX');
+  if Length(gDatenPfad) <= 120 then
+    Session.AddStandardAlias(BdeAliasPfad, gDatenPfad, 'PARADOX')
+  else
+  begin
+    Session.AddStandardAlias(BdeAliasPfad, '.', 'PARADOX');
+    SetCurrentDir(gDatenPfad);  // B3.4: BDE-Langpfad-Fallback, einziger CWD-Wechsel im Start
+  end;
   { DataModule2 is created by the DPR before this form is constructed so
     the form resource's DataSource references can be streamed. Retain this
     guard for tests that construct TForm1 directly. }
@@ -9942,6 +9955,10 @@ begin
   { The dates of the program file and of the database are shown in the
     about box.
 
+    B3.3: the EXE is looked up beside the program file, the database in
+    the explicitly resolved data directory. Both use an absolute base
+    instead of the CWD.
+
     The original opens both files without checking the result. When a file
     is missing, FileOpen returns -1 and FileGetDate(-1) returns -1, so
     FileDateToDateTime raises EConvertError ("Ungueltiges Argument zum
@@ -9949,7 +9966,7 @@ begin
     date when the file is there and falls back to 0 (the epoch) when it is
     not, so that the program starts without a database as well. The file
     handles are closed in every case - the original closes them too. }
-  h := FileOpen('AHNWIN51.exe', 64);
+  h := FileOpen(ExtractFilePath(ParamStr(0)) + 'AHNWIN51.exe', 64);
   if h >= 0 then
   begin
     gObjWert12 := FileDateToDateTime(FileGetDate(h));
@@ -9958,7 +9975,7 @@ begin
   else
     gObjWert12 := 0;
 
-  h := FileOpen('awd.db', 64);
+  h := FileOpen(gDatenPfad + 'AWD.DB', 64);
   if h >= 0 then
   begin
     gObjWert1 := FileDateToDateTime(FileGetDate(h));
@@ -10159,10 +10176,14 @@ begin
 
   speich1;
 
-  { The temporary files of the program are removed. }
+  { The temporary files of the program are removed. B3.4: the list box is
+    bound explicitly to the data directory; without the old CWD switch it
+    would otherwise enumerate (and delete) matching files in the directory
+    from which the program was started. }
+  FileListBox2.Directory := gDatenPfad;
   FileListBox2.Mask := '_q*.*';
   for i := 0 to FileListBox2.Count - 1 do
-    SysUtils.DeleteFile(FileListBox2.Items[i]);
+    SysUtils.DeleteFile(gDatenPfad + FileListBox2.Items[i]);
 
   if MessageDlg('AHNENWIN 5.1 beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
@@ -10196,10 +10217,10 @@ begin
     DataModule2.Table20.Close;
     DataModule2.Table35.Close;
 
-    if FileExists('vorfa.txt') then
-      SysUtils.DeleteFile('vorfa.txt');
-    if FileExists('kn.txt') then
-      SysUtils.DeleteFile('kn.txt');
+    if FileExists(gDatenPfad + 'vorfa.txt') then
+      SysUtils.DeleteFile(gDatenPfad + 'vorfa.txt');
+    if FileExists(gDatenPfad + 'kn.txt') then
+      SysUtils.DeleteFile(gDatenPfad + 'kn.txt');
 
     { The title of the window is written into the configuration file. }
     gStrWert15 := Copy(Caption, 1, 32);
@@ -11576,8 +11597,12 @@ end;
 
 procedure TForm1.alineu(AAnsiString: AnsiString);
 begin
-  { The original sets the shared database alias on all tables. The alias
-    maps to the relative directory '.' set up before DataModule2 is created. }
+  { The original sets the shared database alias on all tables. B3.3: the
+    alias maps to the explicitly resolved data directory, set up before
+    DataModule2 is created. Table34 (LOC2.db) and Table36 (lfbh.db) have
+    DFM filenames but were missing from the original assignment list;
+    they are bound here as well. Table23 keeps its dynamic database name
+    because it is opened on user-selected import source directories. }
   DataModule2.Table1.DatabaseName := AAnsiString;
   DataModule2.Table2.DatabaseName := AAnsiString;
   DataModule2.Table3.DatabaseName := AAnsiString;
@@ -11610,7 +11635,9 @@ begin
   DataModule2.Table31.DatabaseName := AAnsiString;
   DataModule2.Table32.DatabaseName := AAnsiString;
   DataModule2.Table33.DatabaseName := AAnsiString;
+  DataModule2.Table34.DatabaseName := AAnsiString;  // B3.3: LOC2.db
   DataModule2.Table35.DatabaseName := AAnsiString;
+  DataModule2.Table36.DatabaseName := AAnsiString;  // B3.3: lfbh.db
   DataModule2.Table37.DatabaseName := AAnsiString;
   DataModule2.Table38.DatabaseName := AAnsiString;
 end;
@@ -12152,7 +12179,7 @@ begin
   jpgName := UpperCase(SysUtils.ExtractFileName(gStrWert12));
   bmpName := UpperCase(SysUtils.ExtractFileName(gStrWert14));
   aus1.Click;
-  pfad := SysUtils.ExtractFilePath(ParamStr(0)) + 'bilder\';
+  pfad := gDatenPfad + 'bilder\';  // B3.3: Datenpfad statt EXE-Ordner
 
   if FileExists(pfad + jpgName) then
   begin
@@ -12209,8 +12236,10 @@ begin
   aus1.Click;
   nummer := DataModule2.Table1Nummer.AsInteger;
   OpenPictureDialog1.FilterIndex := 2;
-  pfad := SysUtils.ExtractFilePath(ParamStr(0)) + 'bilder\';
-  ChDir(pfad);
+  pfad := gDatenPfad + 'bilder\';  // B3.3: Datenpfad statt EXE-Ordner
+  { B3.4: the dialog opens in the picture directory without changing the
+    process working directory. All subsequent file names are absolute. }
+  OpenPictureDialog1.InitialDir := pfad;
   if OpenPictureDialog1.Execute then
   begin
     datei := OpenPictureDialog1.FileName;
@@ -12247,7 +12276,6 @@ begin
     SysUtils.DeleteFile(pfad + name);
   end;
   UpDown1.Visible := True;
-  ChDir(SysUtils.ExtractFilePath(ParamStr(0)));
 
   { The picture is scaled to the height of the image control. }
   if Image1.Picture.Graphic is TJPEGImage then
@@ -13457,7 +13485,10 @@ begin
   //005FC794: Alle Bilddateien des Ordners Bilder in einen neu anzulegenden
   //Unterordner verschieben.
   FileListBox1.Clear;
-  bildPfad := ExtractFilePath(ParamStr(0));
+  { B3.3: the picture archive lives in the data directory. The original
+    used the directory of the program file; a read-only installation must
+    not receive the moved pictures. }
+  bildPfad := gDatenPfad;
   t := bildPfad + 'bilder\';
   FileListBox1.ApplyFilePath(t);
   FileListBox1.Update;
@@ -13480,7 +13511,6 @@ begin
   zaehler := FileListBox1.Items.Count;
   if zaehler - 1 <= 0 then
   begin
-    ChDir(bildPfad);
     anzeigen;
     Exit;
   end;
@@ -13500,21 +13530,23 @@ begin
     pTo := PChar(t);
   end;
   SHFileOperation(fname);
-  ChDir(bildPfad);
+  { B3.4: the source and target names are absolute; no CWD change needed. }
   anzeigen;
 end;
 
 procedure TForm1.bmpjpg1Click(Sender: TObject);
 var
-  voldir, fdatei, fName: AnsiString;
+  bildPfad, fdatei, fName: AnsiString;
   img: TImage;
   jpg: TJPEGImage;
 begin
   //005FCC0C: Eine gewaehlte BMP-Datei nach JPEG konvertieren und im
-  //Bilder-Ordner ablegen.
+  //Bilder-Ordner des Datenverzeichnisses ablegen.
   PageControl1.ActivePage := TabSheet2;
-  voldir := GetCurrentDir;
-  ChDir(voldir + '\Bilder');
+  { B3.4: no process CWD switch. The dialog starts in the picture folder
+    and the JPEG is saved there under an absolute name. }
+  bildPfad := gDatenPfad + 'Bilder\';
+  OpenPictureDialog1.InitialDir := bildPfad;
   OpenPictureDialog1.FilterIndex := 1;
   fdatei := '';
   if OpenPictureDialog1.Execute then
@@ -13526,13 +13558,11 @@ begin
     jpg := TJPEGImage.Create;
     jpg.CompressionQuality := 50;
     jpg.Assign(img.Picture.Graphic);
-    fName := sub_005FCB74(fdatei, voldir);
-    ChDir(voldir + '\Bilder');
+    fName := sub_005FCB74(fdatei, bildPfad);
     jpg.SaveToFile(fName);
     jpg.Free;
     img.Free;
   end;
-  ChDir(voldir);
 end;
 
 procedure TForm1.inyTafelerstellen1Click(Sender: TObject);

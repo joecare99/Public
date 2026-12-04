@@ -14,6 +14,7 @@ uses
   SysUtils, Forms, TestFramework,
   TestHelpers in 'TestHelpers.pas',
   TestViewModel in 'TestViewModel.pas',
+  TestStart in 'TestStart.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

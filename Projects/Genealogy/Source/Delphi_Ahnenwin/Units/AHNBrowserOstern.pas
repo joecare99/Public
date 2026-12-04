@@ -148,9 +148,11 @@ begin
       Font.Size := dlgSchrift.Font.Size;
     end;
 
-    AssignFile(StyleFile, 'style.css');
+    { B3.4: the style sheet is user data in the data directory, not a file
+      in the process working directory or the read-only installation. }
+    AssignFile(StyleFile, gDatenPfad + 'style.css');
     Reset(StyleFile);
-    AssignFile(CorrFile, 'corr.css');
+    AssignFile(CorrFile, gDatenPfad + 'corr.css');
     Rewrite(CorrFile);
     while not Eof(StyleFile) do
     begin
@@ -169,8 +171,8 @@ begin
     end;
     CloseFile(StyleFile);
     CloseFile(CorrFile);
-    DeleteFile('style.css');
-    RenameFile('corr.css', 'style.css');
+    SysUtils.DeleteFile(gDatenPfad + 'style.css');
+    SysUtils.RenameFile(gDatenPfad + 'corr.css', gDatenPfad + 'style.css');
   end;
   wbBrowser.Refresh;
 end;
@@ -252,7 +254,9 @@ begin
   { The browser part of the window is hidden while the file is written. }
   sbtAlle.Visible := False;
 
-  AssignFile(Datei, 'ostern.xml');
+  { B3.4: the generated XML is shown from gDatenPfad (see Browser call at
+    the end), so it must be written to the same directory. }
+  AssignFile(Datei, gDatenPfad + 'ostern.xml');
   Rewrite(Datei);
   WriteLn(Datei, '<?xml version="1.0" encoding="ISO-8859-1"?>');
   WriteLn(Datei, '<?xml-StyleSheet type="text/css" href="style.css" ?>');
