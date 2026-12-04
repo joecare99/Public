@@ -3,7 +3,7 @@ unit TestViewModel;
 interface
 
 uses
-  TestFramework, SysUtils, AHNGlobals, Unit19VM, Unit11VM, Unit13VM, Unit10VM;
+  TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM;
 
 type
   TViewModelTests = class(TTestCase)

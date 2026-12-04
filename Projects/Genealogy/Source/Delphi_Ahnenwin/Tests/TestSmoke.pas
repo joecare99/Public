@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, DBTables,
-  AHNStart, Unit1, Unit2, Unit10, Unit11, Unit13, Unit19;
+  AHNStart, AHNHauptfenster, AHNDatenmodul, AHNBrowserOstern, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNListenParameter;
 
 type
   TSmokeTests = class(TTestCase)

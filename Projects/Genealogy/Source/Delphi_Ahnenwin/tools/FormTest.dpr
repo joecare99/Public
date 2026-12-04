@@ -10,8 +10,8 @@ program FormTest;
 uses
   SysUtils, Classes, Forms, Controls, Graphics, DBTables,
   AHNStart in '..\Units\AHNStart.pas',
-  Unit1 in '..\Units\Unit1.pas',
-  Unit2 in '..\Units\Unit2.pas';
+  AHNHauptfenster in '..\Units\AHNHauptfenster.pas',
+  AHNDatenmodul in '..\Units\AHNDatenmodul.pas';
 
 var
   F: TForm1;

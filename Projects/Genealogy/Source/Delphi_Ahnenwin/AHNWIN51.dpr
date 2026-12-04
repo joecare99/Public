@@ -32,31 +32,31 @@ uses
     silently dropped. The original binary links the unit as well (it is
     present in the decompilation as jpeg.pas). }
   JPEG,
-  Unit1  in 'Units\Unit1.pas',
-  Unit2  in 'Units\Unit2.pas',
-  Unit3  in 'Units\Unit3.pas',
+  AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
+  AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
+  AHNImportExport  in 'Units\AHNImportExport.pas',
   AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
-  Unit5  in 'Units\Unit5.pas',
+  AHNBericht5  in 'Units\AHNBericht5.pas',
   AHNGregorianischerKalender  in 'Units\AHNGregorianischerKalender.pas',
   AHNRevolutionskalender  in 'Units\AHNRevolutionskalender.pas',
   AHNSplash  in 'Units\AHNSplash.pas',
   AHNUeber  in 'Units\AHNUeber.pas',
-  Unit10 in 'Units\Unit10.pas',
-  Unit11 in 'Units\Unit11.pas',
+  AHNBrowserOstern in 'Units\AHNBrowserOstern.pas',
+  AHNFamiliengrafik in 'Units\AHNFamiliengrafik.pas',
   AHNGrafikoptionen in 'Units\AHNGrafikoptionen.pas',
-  Unit13 in 'Units\Unit13.pas',
+  AHNVerwandtschaftsgrafik in 'Units\AHNVerwandtschaftsgrafik.pas',
   AHNOrtsliste in 'Units\AHNOrtsliste.pas',
-  Unit15 in 'Units\Unit15.pas',
-  Unit16 in 'Units\Unit16.pas',
-  Unit17 in 'Units\Unit17.pas',
+  AHNZentralerBericht in 'Units\AHNZentralerBericht.pas',
+  AHNDruckvorschau in 'Units\AHNDruckvorschau.pas',
+  AHNFamilienblattParameter in 'Units\AHNFamilienblattParameter.pas',
   AHNGlobaleSuche in 'Units\AHNGlobaleSuche.pas',
-  Unit19 in 'Units\Unit19.pas',
+  AHNListenParameter in 'Units\AHNListenParameter.pas',
   AHNFokoErstellen in 'Units\AHNFokoErstellen.pas',
   AHNFokoBearbeiten in 'Units\AHNFokoBearbeiten.pas',
   AHNTinyTafelParameter in 'Units\AHNTinyTafelParameter.pas',
   AHNFokoBericht in 'Units\AHNFokoBericht.pas',
   AHNOFBParameter in 'Units\AHNOFBParameter.pas',
-  Unit25 in 'Units\Unit25.pas',
+  AHNBericht25 in 'Units\AHNBericht25.pas',
   AHNGedcomSchreiben in 'Units\AHNGedcomSchreiben.pas',
   AHNGedcomParameter in 'Units\AHNGedcomParameter.pas',
   AHNNamensliste in 'Units\AHNNamensliste.pas',
@@ -76,17 +76,14 @@ uses
 {$R *.res}
 
 begin
-  { The program works with relative paths (the picture directory "Bilder",
-    the BDE alias, par.cfg, style.css) and with the BDE, which creates
-    its PDOXUSRS.NET in the current directory. The original program
-    therefore has to be started from the directory that holds its data.
-
-    The reconstruction is more flexible: the directory of the data is
-    looked for by AHNStart (parameter, AHNWIN51.ini, the directory of the
-    program file, the current directory). The current directory is then
-    set to it, so that the data is found no matter from where the program
-    was started. }
-  DatenVerzeichnisSetzen;
+  { B3.2: resolve the data directory exactly once, before the BDE and any
+    form is initialized. AHNStart keeps the original order of preference
+    (parameter, AHNWIN51.ini, data next to the EXE, data in the inherited
+    working directory, EXE directory as last resort), freezes relative
+    values against the working directory inherited at start and reports a
+    missing AWD.DB with the directory actually used. The compatibility
+    change of the working directory remains in place until B3.4. }
+  DatenpfadVorbereiten;
 
   Application.Initialize;
   Application.Title := 'AHNENWIN 5.1';
