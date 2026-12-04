@@ -17,6 +17,20 @@ uses
 
 type
   TForm1 = class(TForm)
+  private
+    { B4.1: the steps of FormCreate. Their call order is the original one. }
+    procedure InitialisiereDatenpfadUndBdeSitzung;
+    procedure InitialisiereTitelUndHilfe;
+    procedure InitialisiereBildschirmUndBilderordner;
+    procedure InitialisiereBdeAliasUndDatenmodul;
+    procedure PruefeDrucker;
+    procedure InitialisiereGridsUndEditfelder;
+    procedure LadeVersionsdaten;
+    procedure OeffneTabellen;
+    procedure FuelleAuswahllisten;
+    procedure FinalisiereOberflaeche;
+    procedure LadeEinstellungen;
+    procedure SetzeBearbeitungsmodus;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -9805,13 +9819,7 @@ begin
       DataModule2.Table1.Post;
 end;
 
-procedure TForm1.FormCreate(Sender: TObject);
-var
-  OsVersion: TOsVersionInfo;
-  Faktor: Double;
-  i: Integer;
-  h: Integer;
-  BdeAliasPfad: string;
+procedure TForm1.InitialisiereDatenpfadUndBdeSitzung;
 begin
   { B3.3: the directory of the data is remembered in the global string
     gDatenPfad; it is the base for the help file, for the alias of the
@@ -9825,7 +9833,12 @@ begin
     an earlier BDE session startup raised an exception. The BDE net file
     is placed in the resolved data directory, independently of the CWD. }
   Session.NetFileDir := gDatenPfad;
+end;
 
+procedure TForm1.InitialisiereTitelUndHilfe;
+var
+  OsVersion: TOsVersionInfo;
+begin
   { The title and the help file depend on the Windows version: from Windows
     2000 on the program uses the compiled help file, before that the old
     help file. On a system that does not know GetVersionEx at all the
@@ -9847,7 +9860,10 @@ begin
     Application.Title := 'AHNENWIN 5.1';
     Application.HelpFile := gDatenPfad + ' ';
   end;
+end;
 
+procedure TForm1.InitialisiereBildschirmUndBilderordner;
+begin
   { The screen dimensions at the moment of the start are remembered, they
     are the reference for the scaling of the other forms. }
   gIntWert152 := Screen.Height;
@@ -9866,7 +9882,12 @@ begin
       raise Exception.Create('Verzeichnis Bilder kann nicht erstellt werden');
 
   UpDown1.Visible := False;
+end;
 
+procedure TForm1.InitialisiereBdeAliasUndDatenmodul;
+var
+  BdeAliasPfad: string;
+begin
   { The BDE is configured for the directory of the data: the tables are
     found through the standard alias "PARADOX". The configuration mode
     cfmSession (the value 4 of the listing) keeps the alias for the
@@ -9903,7 +9924,10 @@ begin
     Application.CreateForm(TDataModule2, DataModule2);
 
   alineu(' ');
+end;
 
+procedure TForm1.PruefeDrucker;
+begin
   { The program needs a printer; the list of the installed printers is
     shown in the memo while it is checked. }
   Memo1.Clear;
@@ -9914,7 +9938,13 @@ begin
     Halt(0);
   end;
   Memo1.Clear;
+end;
 
+procedure TForm1.InitialisiereGridsUndEditfelder;
+var
+  Faktor: Double;
+  i: Integer;
+begin
   { The form is scaled to the screen, and the row height and the column
     widths of the five month grids are taken from the height of the edit
     field. The listing multiplies the column widths with the factor 1.0;
@@ -9942,7 +9972,8 @@ begin
   for i := 0 to 3 do
     StringGrid5.ColWidths[i] := Round(StringGrid5.ColWidths[i] * Faktor);
 
-  { The password of the Paradox tables. }
+  { The password of the Paradox tables. It stays at the original position
+    between the grids and the edit fields. }
   Session.AddPassword('hheerrii');
 
   { The five edit fields for the unused import are put behind. }
@@ -9951,7 +9982,12 @@ begin
   Edit11.SendToBack;
   Edit12.SendToBack;
   Edit16.SendToBack;
+end;
 
+procedure TForm1.LadeVersionsdaten;
+var
+  h: Integer;
+begin
   { The dates of the program file and of the database are shown in the
     about box.
 
@@ -9983,7 +10019,10 @@ begin
   end
   else
     gObjWert1 := 0;
+end;
 
+procedure TForm1.OeffneTabellen;
+begin
   Application.ShowHint := True;
 
   { The tables of the database are opened. Table1 and Table5 are opened
@@ -10044,7 +10083,10 @@ begin
   DataModule2.Table10.IndexName := '';
   DataModule2.Table11.Open;
   DataModule2.Table11.IndexName := '';
+end;
 
+procedure TForm1.FuelleAuswahllisten;
+begin
   { The name list fills two of the combo boxes. }
   DataModule2.Table12.Exclusive := True;
   DataModule2.Table12.Exclusive := False;
@@ -10118,7 +10160,10 @@ begin
   ComboBox13.Text := DataModule2.Table1Quelles.AsString;
   ComboBox14.Text := DataModule2.Table1Quelleb.AsString;
   ComboBox15.Text := DataModule2.Table1Quelle.AsString;
+end;
 
+procedure TForm1.FinalisiereOberflaeche;
+begin
   { The fifth grid is only used while the calendar is shown. }
   StringGrid5.Visible := False;
 
@@ -10132,7 +10177,10 @@ begin
     FFormState of the splash screen). }
   if Form8 <> nil then
     Form8.Close;
+end;
 
+procedure TForm1.LadeEinstellungen;
+begin
   { par.cfg is a legacy fixed-size record. Empty or truncated files can be
     left by interrupted starts, so read only the bytes available and retain
     the DFM caption if there is no complete caption record. }
@@ -10159,9 +10207,32 @@ begin
 
   Caption := gStrWert15;
   Application.Title := gStrWert15;
+end;
 
+procedure TForm1.SetzeBearbeitungsmodus;
+begin
   DataModule2.Table1.Edit;
   DataModule2.Table5.Edit;
+end;
+
+procedure TForm1.FormCreate(Sender: TObject);
+begin
+  { B4.1: the original OnCreate is kept as a list of named steps. The call
+    order is identical to the accepted E3 version - no initialization,
+    printer check, exception or table-open was moved relative to another.
+    Comments: BDE/Datenanbindung, UI and Einstellungen mark the role. }
+  InitialisiereDatenpfadUndBdeSitzung;   { BDE/Datenanbindung }
+  InitialisiereTitelUndHilfe;            { UI }
+  InitialisiereBildschirmUndBilderordner;{ UI }
+  InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
+  PruefeDrucker;                         { UI }
+  InitialisiereGridsUndEditfelder;       { UI, BDE-Passwort an Originalstelle }
+  LadeVersionsdaten;                     { Einstellungen/UI }
+  OeffneTabellen;                        { BDE/Datenanbindung }
+  FuelleAuswahllisten;                   { Daten -> UI }
+  FinalisiereOberflaeche;                { UI }
+  LadeEinstellungen;                     { Einstellungen }
+  SetzeBearbeitungsmodus;                { Daten }
 end;
 
 
