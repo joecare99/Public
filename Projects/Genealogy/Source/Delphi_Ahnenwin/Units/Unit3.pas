@@ -14,8 +14,8 @@ interface
 
 uses
   Windows, SysUtils, StrUtils, Classes, Graphics, StdCtrls, Buttons, DBTables, DBCommon, 
-Dialogs, Forms, Controls, Grids, DB, QuickRpt, QRCtrls, AHNGlobals, Unit1, Unit2, Unit15, Unit16, Unit14, Unit24, Unit28, Unit29, Unit36, 
-Unit39, Unit26, Unit27;
+Dialogs, Forms, Controls, Grids, DB, QuickRpt, QRCtrls, AHNGlobals, Unit1, Unit2, Unit15, Unit16, AHNOrtsliste, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, 
+AHNHofnamenliste, AHNGedcomSchreiben, AHNGedcomParameter;
 
 type
   TForm3 = class(TForm)
@@ -91,6 +91,9 @@ var
   Form3: TForm3;
 
 implementation
+
+uses
+  AHNHelpers;
 
 {$R ..\Forms\Form3.DFM}
 
@@ -759,91 +762,11 @@ begin
 end;
 
 function sub_00582C24(A, B, C: AnsiString): AnsiString;
-  {00582C24 (ret 4, ruekwert via [ebp+8]) - Konvertiert ein deutsches
-   Datum (A = Tag, B = Monatsnummer, C = Jahr) in das nvj-konforme
-   Exportformat. Bei voller Monatsnummer (1..12) entsteht 'DD MON YYYY'
-   (Format %2s/%4s), sonst das Punktformat 'DD.MM.YYYY'. Enthaelt der
-   Teil A eines der Praefix-Kennzeichen um/UM/ca/CA/VO/vo/na/NA/ER/er,
-   wird der Rueckwert erst nach der Praefix-Kette (ABT/BEF/AFT/CAL)
-   gefuellt: 'ABT ' + Monatskuerzel + ' ' + Jahr ohne Tagesangabe.
-   Leerer Tag: 'MON YYYY', leeres Jahr: 'YYYY'. }
-var
-  mon, s, up1, up2, up3, up4, up5: AnsiString;
+  {00582C24 is the original GEDCOM date formatter. Kept as a local wrapper
+   for call-site compatibility; the implementation is also exposed as a
+   pure helper so that its malformed/partial-date cases can be unit-tested. }
 begin
-  mon := '';  {00582C6C}
-  case StrToInt(B) of  {00582C82 jumptable 00582C97}
-    1: mon := 'JAN';  {00582CCB 58319C}
-    2: mon := 'FEB';  {00582CDD 5831A8}
-    3: mon := 'MAR';  {00582CEF 5831B4}
-    4: mon := 'APR';  {00582D01 5831C0}
-    5: mon := 'MAY';  {00582D10 5831CC}
-    6: mon := 'JUN';  {00582D1F 5831D8}
-    7: mon := 'JUL';  {00582D2E 5831E4}
-    8: mon := 'AUG';  {00582D3D 5831F0}
-    9: mon := 'SEP';  {00582D4C 5831FC}
-    10: mon := 'OCT';  {00582D5B 583208}
-    11: mon := 'NOV';  {00582D6A 583214}
-    12: mon := 'DEC';  {00582D79 583220}
-  end;
-  s := Format('%2s', [A]) + ' ' + mon + ' ' + Format('%4s', [C]);  {00582D99-582DDB}
-  if mon = '' then  {00582DFF jne 00582E7C}
-    s := Format('%2s', [A]) + '.' + Format('%2s', [B]) + '.' +  {00582E05-582E77}
-      Format('%4s', [C]);
-  Result := '';  {00582E7F}
-  { Nur ohne Praefix-Kennzeichen wird der Standard-Rueckwert uebernommen; }
-  if Pos('um*UM*ca*CA*VO*vo*na*NA*ER*er', A) = 0 then  {00582E93}
-    Result := s;  {00582E7C/CatN5-Bereits}
-  up1 := UpperCase(s);  {00582EA6}
-  if Pos('UM', up1) > 0 then  {00582EB3}
-  begin
-    if StrToInt(B) > 0 then  {00582ED2}
-      Result := 'ABT ' + mon + ' ' + C;  {00582ED6-582EEE CatN4}
-  end
-  else
-  begin
-    up2 := UpperCase(s);  {00582F25}
-    if Pos('CA', up2) > 0 then  {00582F2D}
-    begin
-      if StrToInt(B) > 0 then  {00582F4C}
-        Result := 'ABT ' + mon + ' ' + C;  {00582F55-582F6D}
-    end
-    else
-    begin
-      up3 := UpperCase(s);  {00582FA4}
-      if Pos('VO', up3) > 0 then  {00582FB1}
-      begin
-        if StrToInt(B) > 0 then  {00582FCB}
-          Result := 'BEF ' + mon + ' ' + C;  {00582FD4-582FEC}
-      end
-      else
-      begin
-        up4 := UpperCase(s);  {00583023}
-        if Pos('NA', up4) > 0 then  {0058302B}
-        begin
-          if StrToInt(B) > 0 then  {0058304A}
-            Result := 'AFT ' + mon + ' ' + C;  {00583053-58306B}
-        end
-        else
-        begin
-          up5 := UpperCase(s);  {005830A2}
-          if Pos('ER', up5) > 0 then  {005830AA}
-          begin
-            if StrToInt(B) > 0 then  {005830C9}
-              Result := 'CAL ' + mon + ' ' + C;  {005830D2-5830EA}
-          end
-          else
-          begin
-            if Length(Trim(A)) = 0 then  {00583115-583124}
-            begin
-              Result := mon + ' ' + C;  {00583126-583139 CatN3}
-              if Length(Trim(B)) = 0 then  {0058313E}
-                Result := C;  {0058314F [ebp+8]=C}
-            end;
-          end;
-        end;
-      end;
-    end;
-  end;
+  Result := AHNHelpers.GedcomDatum(A, B, C);
 end;
 
 

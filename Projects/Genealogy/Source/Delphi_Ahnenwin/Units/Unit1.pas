@@ -747,9 +747,9 @@ implementation
 
 uses
   AHNGlobals, AHNHelpers, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, Unit2, Unit3,
-  Unit4, Unit5, Unit8, Unit9, Unit10, Unit11, Unit12, Unit13, Unit14, Unit15, Unit16, Unit20,
-  Unit21, Unit22, Unit24, Unit28, Unit29, Unit36, Unit39, Unit18, Unit7, Unit6, Unit19, Unit17, Unit35, Unit33, Unit26,
-  Unit31;
+  AHNKindEinfuegen, Unit5, AHNSplash, AHNUeber, Unit10, Unit11, AHNGrafikoptionen, Unit13, AHNOrtsliste, Unit15, Unit16, AHNFokoErstellen,
+  AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, Unit19, Unit17, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
+  AHNFokoFeldauswahl;
 {$R ..\Forms\Form1.DFM}
 
 { The local function of the original at the address 005D3148. It writes a
@@ -2617,6 +2617,7 @@ begin
   end;
   gModus := 'Vorgr1';
   gAktivesFormular := Form13;
+  gIntWert121 := 0;
   Form12.Caption := 'Vorfahren-Grafik I';
   Form12.ShowModal;
   anzeigen;
@@ -9808,6 +9809,7 @@ var
   Faktor: Double;
   i: Integer;
   h: Integer;
+  BdeAliasPfad: string;
 begin
   { The directory of the data is remembered in the global string
     gDatenPfad; it is the base for the help file, for the alias of the
@@ -9818,6 +9820,10 @@ begin
     sets it to the directory of the data (the program file itself may be
     started from somewhere else). }
   gDatenPfad := IncludeTrailingPathDelimiter(GetCurrentDir);
+
+  { Ensure the main form can be created in tests and in production even if
+    an earlier BDE session startup raised an exception. }
+  Session.NetFileDir := gDatenPfad;
 
   { The title and the help file depend on the Windows version: from Windows
     2000 on the program uses the compiled help file, before that the old
@@ -9870,12 +9876,16 @@ begin
     to the directory of the data. }
   gModus := 'crea';
   gDatenPfad := IncludeTrailingPathDelimiter(GetCurrentDir);
+  { The BDE Paradox driver has a legacy limit on expanded table paths.
+    Register the current directory relatively so the alias itself does not
+    embed a long absolute path. The process current directory is already the
+    selected data directory. The original shared alias name is a single space. }
+  BdeAliasPfad := ' ';
   Session.ConfigMode := [cfmSession];
-  Session.AddStandardAlias(' ', gDatenPfad, 'PARADOX');
-  { The data module is normally created by the program file, before the
-    forms, because the resources of the forms refer to it. The original
-    program creates it here; the reconstruction only creates it when it
-    does not exist yet. }
+  Session.AddStandardAlias(BdeAliasPfad, '.', 'PARADOX');
+  { DataModule2 is created by the DPR before this form is constructed so
+    the form resource's DataSource references can be streamed. Retain this
+    guard for tests that construct TForm1 directly. }
   if DataModule2 = nil then
     Application.CreateForm(TDataModule2, DataModule2);
 
@@ -10106,21 +10116,32 @@ begin
   if Form8 <> nil then
     Form8.Close;
 
-  { The window caption is taken from the configuration file "par.cfg"; it
-    holds a short string of up to 50 characters. When the file does not
-    exist, it is created and the caption of the form is kept. }
-
+  { par.cfg is a legacy fixed-size record. Empty or truncated files can be
+    left by interrupted starts, so read only the bytes available and retain
+    the DFM caption if there is no complete caption record. }
+  gStrWert15 := Caption;
   if FileExists(gDatenPfad + 'par.cfg') then
   begin
     gObjWert14 := TFileStream.Create(gDatenPfad + 'par.cfg', fmOpenRead);
-    gObjWert14.ReadBuffer(gStrWert15, 33);
+    try
+      if gObjWert14.Size >= SizeOf(gStrWert15) then
+        gObjWert14.ReadBuffer(gStrWert15, SizeOf(gStrWert15));
+    finally
+      gObjWert14.Free;
+    end;
   end
   else
+  begin
     gObjWert14 := TFileStream.Create(gDatenPfad + 'par.cfg', fmCreate);
+    try
+      gObjWert14.WriteBuffer(gStrWert15, SizeOf(gStrWert15));
+    finally
+      gObjWert14.Free;
+    end;
+  end;
 
   Caption := gStrWert15;
   Application.Title := gStrWert15;
-  gObjWert14.Free;
 
   DataModule2.Table1.Edit;
   DataModule2.Table5.Edit;
@@ -11555,9 +11576,8 @@ end;
 
 procedure TForm1.alineu(AAnsiString: AnsiString);
 begin
-  { The directory of the data is put into the database name of every
-    table of the data module. The tables are then found under that
-    directory. }
+  { The original sets the shared database alias on all tables. The alias
+    maps to the relative directory '.' set up before DataModule2 is created. }
   DataModule2.Table1.DatabaseName := AAnsiString;
   DataModule2.Table2.DatabaseName := AAnsiString;
   DataModule2.Table3.DatabaseName := AAnsiString;
@@ -13657,6 +13677,7 @@ begin
   end;
   gModus := 'Vorgr2';
   gAktivesFormular := Form13;
+  gIntWert121 := 0;
   Form12.Caption := 'Vorfahren-Grafik II';
   Form12.ShowModal;
   anzeigen;

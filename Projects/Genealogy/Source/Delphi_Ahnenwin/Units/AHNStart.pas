@@ -38,7 +38,7 @@ procedure SplashZeigen;
 implementation
 
 uses
-  SysUtils, Classes, IniFiles, Windows, Forms, Unit8;
+  SysUtils, Classes, IniFiles, Windows, Forms, AHNSplash;
 
 function DatenVerzeichnisAusIni: string;
 var

@@ -98,7 +98,7 @@ var
 implementation
 
 uses
-  Unit12, Unit2, AHNGlobals, AHNHelpers, AHNViewModel, Unit13VM, Math, Printers, jpeg, Types, Unit1;
+  AHNGrafikoptionen, Unit2, AHNGlobals, AHNHelpers, AHNViewModel, Unit13VM, Math, Printers, jpeg, Types, Unit1;
 {$R ..\Forms\Form13.DFM}
 
 
@@ -1779,6 +1779,7 @@ begin
   { 0056AB24-AD64: locate the starting person; the filter on
     Geburt/taufjahr is only applied when more than the merely present }
   startNr := DataModule2.Table1Nummer.AsInteger;                     //0056AB24-31
+  gIntReserve133 := startNr;                                         //root title for vz1/vz2
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);                  //0056AB34-51
   if gJahresFilter > 1 then                                         //0056AB56-5E
   begin
@@ -3246,6 +3247,9 @@ begin
     Inc(pufferZeigerA, $198);                                       //00567B25
   end;
   personenNummer := DataModule2.Table1Nummer.AsInteger;            //00567B32-44
+  gIntReserve133 := personenNummer;                               //root title for vz1/vz2
+  DataModule2.Table17.Open;
+  DataModule2.Table17.IndexName := '';
   gIntWert132 := StrToInt(Form12.SpinEdit1.Text);      //00567B46-63
   gNumWert13 := StrToInt(Form12.SpinEdit2.Text);      //00567B68-91
   DataModule2.Table17.IndexName := '';                   //00567B92-A1

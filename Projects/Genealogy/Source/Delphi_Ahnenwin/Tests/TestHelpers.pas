@@ -3,7 +3,7 @@ unit TestHelpers;
 interface
 
 uses
-  TestFramework, SysUtils, AHNHelpers, AHNGlobals;
+  TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals;
 
 type
   THelperTests = class(TTestCase)
@@ -11,6 +11,12 @@ type
     procedure TestZahl6Klein;
     procedure TestZahl6Null;
     procedure TestZahl6Lang;
+    procedure TestGedcomDatumMonat;
+    procedure TestGedcomDatumLeererMonat;
+    procedure TestGedcomDatumUnbekannterMonat;
+    procedure TestGedcomDatumPraefixLeererMonat;
+    procedure TestGregorianKalenderPosition;
+    procedure TestGregorianKalenderSchaltjahr;
     procedure TestJahrFilterText;
     procedure TestDatumUnit1Leer;
     procedure TestDatumUnit1HK;
@@ -38,6 +44,55 @@ procedure THelperTests.TestZahl6Lang;
 begin
   { Sieben Ziffern werden links abgeschnitten. }
   CheckEquals('234567', AHNHelpers.Zahl6(1234567));
+end;
+
+procedure THelperTests.TestGedcomDatumMonat;
+begin
+  CheckEquals('21 JAN 1971', AHNHelpers.GedcomDatum('21', '1', '1971'));
+  CheckEquals('ABT MAR 1971', AHNHelpers.GedcomDatum('um 21', '3', '1971'));
+end;
+
+procedure THelperTests.TestGedcomDatumLeererMonat;
+begin
+  CheckEquals('21.  .1971', AHNHelpers.GedcomDatum('21', '', '1971'));
+  CheckEquals('1971', AHNHelpers.GedcomDatum('', '', '1971'));
+end;
+
+procedure THelperTests.TestGedcomDatumUnbekannterMonat;
+begin
+  CheckEquals('21.13.1971', AHNHelpers.GedcomDatum('21', '13', '1971'));
+end;
+
+procedure THelperTests.TestGedcomDatumPraefixLeererMonat;
+begin
+  CheckEquals('ABT 1971', AHNHelpers.GedcomDatum('ca 21', '', '1971'));
+end;
+
+procedure THelperTests.TestGregorianKalenderPosition;
+var
+  Spalte, Zeile: Integer;
+begin
+  GregorianKalenderPosition(2026, 1, 1, Spalte, Zeile);
+  CheckEquals(3, Spalte);
+  CheckEquals(4, Zeile);
+  GregorianKalenderPosition(2026, 1, 4, Spalte, Zeile);
+  CheckEquals(4, Spalte);
+  CheckEquals(0, Zeile);
+  GregorianKalenderPosition(2026, 1, 31, Spalte, Zeile);
+  CheckEquals(7, Spalte);
+  CheckEquals(6, Zeile);
+  GregorianKalenderPosition(2026, 4, 30, Spalte, Zeile);
+  CheckEquals(26, Spalte);
+  CheckEquals(4, Zeile);
+end;
+
+procedure THelperTests.TestGregorianKalenderSchaltjahr;
+var
+  Spalte, Zeile: Integer;
+begin
+  GregorianKalenderPosition(2024, 2, 29, Spalte, Zeile);
+  CheckEquals(13, Spalte);
+  CheckEquals(4, Zeile);
 end;
 
 procedure THelperTests.TestJahrFilterText;

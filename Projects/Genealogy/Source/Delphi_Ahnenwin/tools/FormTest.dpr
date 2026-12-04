@@ -24,9 +24,6 @@ end;
 
 begin
   SetCurrentDir(DatenVerzeichnisSetzen);
-  { The BDE of Delphi 9 writes its net file into the root of the drive
-    when it has no configuration; it belongs next to the data. }
-  Session.NetFileDir := DatenVerzeichnis;
   Application.Initialize;
   SplashZeigen;
   Log('nach Splash');
