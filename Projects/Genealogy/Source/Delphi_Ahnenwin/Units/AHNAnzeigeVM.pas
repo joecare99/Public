@@ -7,7 +7,9 @@ unit AHNAnzeigeVM;
   Auswahl der Aktionen, Kommentar-Markierung, Verbindungstexte, Elternzeile,
   Geburts-/Sterbe-Marker und das Alter bei der Eheschliessung. Sie sind rein,
   enthalten keine Forms und keine BDE-Zugriffe und sind darum ohne UI per
-  DUnit testbar (Tests\TestAnzeige.pas).
+  DUnit testbar (Tests\TestAnzeige.pas). Seit B4.3 bereitet sie ausserdem
+  die Ergebnisse der Bildsuche auf; die Dateiarbeit liegt im Service
+  AHNBildService.
 
   Die View bleibt in AHNHauptfenster.pas: TForm1.anzeigen (005D42BC) und die
   von ihr gerufenen Teilschritte setzen die Ergebnisse in die Controls. Das
@@ -19,7 +21,7 @@ unit AHNAnzeigeVM;
 interface
 
 uses
-  SysUtils, AHNViewModel, AHNHelpers;
+  SysUtils, AHNViewModel, AHNHelpers, AHNBildService;
 
 type
   TAnzeigeViewModel = class(TViewModelBase)
@@ -44,6 +46,10 @@ type
     class function PersonenAlter(const AGebtag, AGebmonat, AGebjahr,
       AStjahr, AStmonat, ASttag, ATaufjahr, ATaufmonat,
       ATauftag: AnsiString): AnsiString; static;
+    { B4.3/005D4E57: Bildsuche an den Service delegieren. AIndex entspricht
+      gIntWert129, AJpg/ABmp den Original-Kandidaten gStrWert12/14. }
+    class function PersonenbildArt(const ADatenPfad: string; ANummer: Integer;
+      var AIndex: Integer; var AJpg, ABmp: string): TBildArt; static;
   end;
 
 implementation
@@ -115,6 +121,15 @@ class function TAnzeigeViewModel.PersonenAlter(const AGebtag, AGebmonat,
 begin
   Result := AHNHelpers.AltersText(AGebtag, AGebmonat, AGebjahr,
     AStjahr, AStmonat, ASttag, ATaufjahr, ATaufmonat, ATauftag);
+end;
+
+class function TAnzeigeViewModel.PersonenbildArt(const ADatenPfad: string;
+  ANummer: Integer; var AIndex: Integer; var AJpg, ABmp: string): TBildArt;
+begin
+  AIndex := Ord('a');
+  AJpg := TBildService.FindeBild(ADatenPfad, ANummer, AIndex, '.jpg');
+  ABmp := TBildService.FindeBild(ADatenPfad, ANummer, AIndex, '.bmp');
+  Result := TBildService.BildArt(AJpg, ABmp);
 end;
 
 end.

@@ -15,7 +15,9 @@ uses
   TestHelpers in 'TestHelpers.pas',
   TestViewModel in 'TestViewModel.pas',
   TestAnzeige in 'TestAnzeige.pas',
+  TestBild in 'TestBild.pas',
   TestStart in 'TestStart.pas',
+  TestKonfiguration in 'TestKonfiguration.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

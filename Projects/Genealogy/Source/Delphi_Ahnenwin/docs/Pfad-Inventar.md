@@ -62,19 +62,21 @@ Ein 8.3-Kurzpfad war auf dem verwendeten Volume nicht verfügbar (`%~sI` liefert
 
 **Historischer Zustand vor B3.4 (Bestandsaufnahme):** `AHNWIN51.dpr` wechselte beim Start in den gefundenen Ordner und setzte `Session.NetFileDir` dorthin. `Unit1.FormCreate` setzte danach `gDatenPfad := IncludeTrailingPathDelimiter(GetCurrentDir)`, richtete den sitzungslokalen BDE-Alias ein und rief `alineu` auf. Prozess-Arbeitsverzeichnis und Datenverzeichnis waren damit absichtlich gekoppelt; unqualifizierte Dateizugriffe, einige BDE-Tabellen, ClientDataSets aus der DFM und temporäre Dateien verließen sich indirekt auf dieses CWD. Beim Entfernen des Wechsels mussten deshalb nicht nur die `ParamStr(0)`-Stellen, sondern auch DFM-Dateinamen, Datasets ohne explizite DatabaseName, dynamische BDE-Tabellen und alle relativen Lösch-/Import-/Exportpfade behandelt werden.
 
-## Zugriffe nach Verantwortung
+## Inventar nach Verantwortung (B3.1-Baseline; vor Umsetzung)
 
-| Bereich / Ressource | Ist-Pfad und Fundstellen | Rolle / zu prüfen |
+Die folgende Tabelle hält den historischen Zustand vor B3.2–B3.4 fest. Für aktuelle Entscheidungen gelten die Abschnitte B3.2–B3.4 und „Noch offene Abnahme-Lücken“ oben; frühere Formulierungen „offen“ sind keine aktuellen Statusangaben.
+
+| Bereich / Ressource | Historischer Pfad / Fundstellen | Rolle / damaliges Risiko |
 |---|---|---|
-| `AHNWIN51.ini` | Neben der EXE über `ExtractFilePath(ParamStr(0))` (`AHNStart.pas`, ca. 43–56); Build schreibt die Datei nach `build\AHNWIN51.ini`. | Programmkonfiguration für Auswahl des Datenordners. Relative Werte werden aktuell relativ zum Prozess-CWD ausgewertet; offen, ob künftig relativ zur EXE oder INI gelten sollen. |
+| `AHNWIN51.ini` | (Baseline) Neben der EXE über `ExtractFilePath(ParamStr(0))`; Build schreibt `build\AHNWIN51.ini`. | Programmkonfiguration für Auswahl des Datenordners. Damals relative Werte gegen Prozess-CWD ausgewertet; aktuelle, eingefrorene Regel ist im B3.2-Abschnitt dokumentiert. |
 | `par.cfg` | Lesen, Anlegen und Schreiben über `gDatenPfad + 'par.cfg'` (`Unit1.pas`, ca. 10109–10123, 10183–10190). | Veränderliche Datenkonfiguration; Ziel ist aktuell der Datenordner. |
 | BDE-Netzdatei | `Session.NetFileDir := DatenVerzeichnis` im Anwendungsstart und in den Smoke-/Streamingtests. | BDE-Laufzeitdatei neben den Daten; Mehrbenutzer-/Benutzerrechte gesondert klären. |
-| Hilfe | `AHNWIN50.chm` bzw. `AHNWIN51.HLP` wird über `gDatenPfad` angesetzt (`Unit1.pas`, ca. 9826–9842). | Noch entscheiden, ob Installationsressource oder Dateninhalt. |
+| Hilfe | (Baseline) `AHNWIN50.chm` bzw. `AHNWIN51.HLP` wurde über `gDatenPfad` angesetzt. | Aktuell weiterhin datenpfadbasiert; historische Bereitstellung aus Installationsordnern/Altinstallationen noch im GUI-Workflow prüfen. |
 | `foko.abk` | Explizit aus `ExtractFilePath(ParamStr(0)) + 'foko.abk'` (`Unit38.pas`, ca. 37–64). | Installationsressource oder benutzerveränderbare Daten? Herkunft/Schreibverhalten prüfen. |
 | Start-/Versionsprüfung | `FileOpen('AHNWIN51.exe', …)` und `FileOpen('awd.db', …)` relativ zum CWD (`Unit1.pas`, ca. 9932–9958). | Erster Zugriff kann nach Entkopplung die falsche/nicht vorhandene EXE finden; zweiter hängt von der aktuellen BDE-/CWD-Basis ab. Explizite Pfadbasis festlegen. |
 | BDE-Tabellen | DataModule-DFM enthält meist nur Dateinamen; FormCreate richtet `' '` als sitzungslokalen Standardalias für `gDatenPfad` ein und `alineu` setzt DatabaseName für Tabelle 1–22, 24–33, 35, 37 und 38 (`Unit1.pas`, ca. 9863–9882, 11556–11595). | Tabelle 23, 34 und 36 werden dort nicht gesetzt. DFM-Dateinamen und Laufzeitzuweisungen vor Umstellung vollständig abgleichen. |
 
-### Datenbankdateien aus `DataModule2.dfm`
+### Datenbankdateien aus `DataModule2.dfm` (B3.1-Baseline; aktuelle Disposition siehe B3.3)
 
 Die folgenden Tabellen sind über die DFM an Dateinamen ohne Pfad gebunden. Die effektive BDE-Basis kann zusätzlich vom Alias, `DatabaseName`, Session-Zustand und CWD abhängen.
 
@@ -156,7 +158,7 @@ Open-/SaveDialog-Dateien sind in aller Regel **explizite Benutzerziele**. Eine P
 - `fambl.htm` und `nvbez.HTM` werden CWD-relativ gelöscht (`Unit1.pas`, ca. 1386–1387 und 7506–7507); `corr.css` wird CWD-relativ erzeugt (`Unit10.pas`, ca. 151–173).
 - BDE-Hilfstabellen `fsc` und `ahntab` siehe Abschnitt BDE.
 
-## CWD-Wechsel mit Nebenwirkungen — Stand nach B3.4
+## CWD-Wechsel mit Nebenwirkungen — aktueller Stand nach B3.4 (Langpfad-Fallback ausgenommen)
 
 | Stelle | Früher | Heute |
 |---|---|---|
@@ -169,17 +171,24 @@ Open-/SaveDialog-Dateien sind in aller Regel **explizite Benutzerziele**. Eine P
 | `FileListBox2` (`_q*.*`) | CWD-relativ gelesen und gelöscht | `Directory := gDatenPfad`; Löschen mit absoluten Namen. |
 | Dialoge | teils ohne `InitialDir` | Bilddialoge nutzen jetzt `InitialDir`; benutzergewählte Save-/Open-Ziele bleiben bewusst beim Benutzer. |
 
-## Offene Entscheidungen und notwendige Laufzeittests
+## Historische offene Punkte und aktueller Stand (Prüfdatum 2026-12-05)
 
-Vor B3.2/B3.3 klären:
+Die folgenden Einträge stammen aus der B3.1-Bestandsaufnahme vor Umsetzung. Sie sind keine aktuellen offenen Entscheidungen, soweit unten ein Beschluss/Ergebnis genannt ist. Aktuelle Abnahme-Lücken stehen danach.
 
-1. Welche Dateien sind Installationsressourcen (`foko.abk`, Hilfe, `Ahnw50.dll`), welche veränderliche Benutzerdaten (`par.cfg`, BDE, Bilder, XML/CSS), welche temporär? Ist Hilfe aktuell wirklich Dateninhalt?
-2. ~~Relative Argument-/INI-Pfade: Bezug zur EXE, INI oder zum beim Start geerbten CWD?~~ **Mit B3.2 geklärt:** Bezug zum beim Start geerbten CWD, einmalig eingefroren; absolute Pfade bleiben absolut. Siehe Abschnitt „B3.2 – einmalige Pfadauflösung“.
-3. CWD-Strategie: zunächst Kompatibilitätswechsel behalten oder entfernen? Entfernung erst nach expliziter Behandlung aller oben gelisteten relativen Zugriffe.
-4. BDE-Netzdatei, BDE-Alias, Tabellen ohne DatabaseName und Mehrbenutzersperren explizit konfigurieren.
-5. Bildordner: sollen vorhandene EXE-Bilder als Legacy-Fallback gelesen werden? Wo landen neue Bilder/Archive? `gBildPfad` als extern gewählter Pfad erhalten.
-6. `fsc`, `ahntab`, `_q*.*` und sonstige temporäre Dateien: Zielbasis und Cleanup bei Erfolg, Abbruch und Ausnahme festlegen.
-7. Export-Assets (z. B. `ofb.css`, Bilder) bei benutzergewähltem Ziel behandeln, ohne Zielnamen zu verfälschen.
-8. Auf einer frischen Testkopie verifizieren: DFM-ClientDataSet-XML-Verhalten; dBase-Importpfad; Bildoperationen; BDE-Tabellen in separatem Verzeichnis; `_q*.*`-Löschumfang; GEDCOM-`Table5.DeleteTable`-Effekt. Kein destruktiver Test auf Original-/Produktivdaten.
+### Beschlossene oder erledigte Punkte
 
-**Kernabnahme für E3:** Start aus fremdem CWD mit schreibgeschützter Installation und separatem, beschreibbarem Datenordner. Danach BDE, BDE-Netzdatei, `par.cfg`, Bildanzeige/-einfügen/-entfernen, XML/HTML/CSS, Import/Export und Sicherung prüfen; vor/nachher alle Ordnerdiffs erfassen. Benutzergewählte Dialogziele müssen weiterhin am tatsächlich gewählten Ort landen.
+1. Relative Argument-/INI-Pfade: Bezug zum beim Start geerbten CWD, einmalig eingefroren; absolute Pfade bleiben absolut (B3.2).
+2. Start-CWD-Wechsel ist für Pfade bis 120 Zeichen entfernt (B3.4). Der dokumentierte BDE-Fallback >120 Zeichen setzt ihn weiterhin gezielt auf den Datenordner.
+3. BDE-Netzdatei, normaler Alias, Tabellen 34/36 und GEDCOM-`fsc` sind explizit an die Datenbasis gebunden; Bildpfad-Umstellung ist implementiert, aber noch nicht Ende-zu-Ende verifiziert; `foko.abk` bleibt Installationsressource (B3.3).
+4. `Table5.DeleteTable`-Risiko ist statisch und per M10 geklärt: gelöscht wird `fsc`, `MRG.*` bleibt bitgenau erhalten.
+
+### Noch offene Abnahme-Lücken
+
+1. Herkunft/Rolle der Hilfe und Legacy-Bilder neben der EXE muss für Umgebungen mit Altinstallationen festgehalten werden; vorhandene externe Bildpfade (`gBildPfad`) bleiben ausdrücklich erhalten.
+2. `ahntab` im AHNEN-DOS-Import: effektive BDE-Basis und Cleanup auf Erfolg, Abbruch und Ausnahme durch Laufzeitsonde belegen (M13).
+3. Bildanzeige/-wechsel/-einfügen/-entfernen, `par.cfg`-Persistenz und HTML/CSS/Bild-Assets auf Wegwerfkopien prüfen (M5/M6/M7/M12). Die Bildpfade/-namen und Dateioperationen liegen seit B4.3 im Service `AHNBildService.pas`; die Bilder bleiben unter `gDatenPfad + 'bilder\'`, der Einfüge-Zaehler `Chr(61)` ist historisch bedingt unverändert. Die M5-Sonde auf frischer Wegwerfkopie ist 2026-12-05 bestanden (Anzeige, Bildwechsel, Einfügen, Entfernen); Originalvergleich und Installationsmanifeste fehlen weiterhin. Der Code für das Legacy-33-Byte-Format wurde 2026-12-05 in `AHNKonfiguration.pas` korrigiert; Build und 93 DUnit-Tests sind grün, GUI-Persistenznachweis noch offen.
+4. Sicherung, benutzergewählte Import-/Exportziele und dBase-Quellverzeichnis getrennt prüfen; die Quelle darf nicht verändert oder in den Datenordner umgelenkt werden (M12/M13).
+5. Den vollständigen BDE-/App-Start mit >120-Zeichen-Datenpfad, fremdem CWD und schreibgeschützter Installation prüfen oder diesen Fallback ausdrücklich aus dem E3-Scope nehmen (M14).
+6. DFM-ClientDataSet-XML-Verhalten und `_q*.*`-Löschumfang bleiben nur offen, falls die entsprechenden Funktionen weiterhin im E3-Abnahmescope liegen; dafür jeweils vor/nachher Manifeste auf einer frischen Kopie sichern.
+
+**Kernabnahme für E3 (aktualisiert 2026-12-05):** Start aus fremdem CWD mit schreibgeschützter Installation und separatem, beschreibbarem Datenordner. Der dokumentierte A9-Nachweis deckt nur den Start-/Tabellenzugriff für ≤120 Zeichen sowie Legacy-Start ab; er ist keine Abnahme der unten genannten Datei-Workflows. Offen bleiben M5/M6/M7/M12/M13: Bilder, gültiges 33-Byte-`par.cfg` und Persistenz, XML/HTML/CSS-Assets, dBase-Import/`ahntab`, Benutzerziele, Export und Backup. Für jeden offenen Fall frische Kopie und Vor-/Nachher-Manifeste über Installation, CWD, Daten, Quelle und Ziel erfassen. M14 deckt den >120-Zeichen-BDE-Fallback ab oder der Scope wird begründet beschränkt.

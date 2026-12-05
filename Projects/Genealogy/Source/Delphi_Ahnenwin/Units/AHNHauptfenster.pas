@@ -771,7 +771,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -10187,30 +10187,10 @@ end;
 
 procedure TForm1.LadeEinstellungen;
 begin
-  { par.cfg is a legacy fixed-size record. Empty or truncated files can be
-    left by interrupted starts, so read only the bytes available and retain
-    the DFM caption if there is no complete caption record. }
-  gStrWert15 := Caption;
-  if FileExists(gDatenPfad + 'par.cfg') then
-  begin
-    gObjWert14 := TFileStream.Create(gDatenPfad + 'par.cfg', fmOpenRead);
-    try
-      if gObjWert14.Size >= SizeOf(gStrWert15) then
-        gObjWert14.ReadBuffer(gStrWert15, SizeOf(gStrWert15));
-    finally
-      gObjWert14.Free;
-    end;
-  end
-  else
-  begin
-    gObjWert14 := TFileStream.Create(gDatenPfad + 'par.cfg', fmCreate);
-    try
-      gObjWert14.WriteBuffer(gStrWert15, SizeOf(gStrWert15));
-    finally
-      gObjWert14.Free;
-    end;
-  end;
-
+  { par.cfg uses the original 33-byte string[32] record, not the larger
+    reconstruction global string[50]. Empty/truncated files keep the DFM
+    caption as a safe fallback. }
+  gStrWert15 := LadeFenstertitel(gDatenPfad + 'par.cfg', Caption);
   Caption := gStrWert15;
   Application.Title := gStrWert15;
 end;
@@ -10299,14 +10279,9 @@ begin
     if FileExists(gDatenPfad + 'kn.txt') then
       SysUtils.DeleteFile(gDatenPfad + 'kn.txt');
 
-    { The title of the window is written into the configuration file. }
+    { The title of the window is written in the fixed legacy format. }
     gStrWert15 := Copy(Caption, 1, 32);
-    gObjWert14 := TFileStream.Create(gDatenPfad + 'par.cfg', fmCreate);
-    try
-      gObjWert14.WriteBuffer(gStrWert15, 33);
-    finally
-      gObjWert14.Free;
-    end;
+    SpeichereFenstertitel(gDatenPfad + 'par.cfg', gStrWert15);
 
     Session.RemoveAllPasswords;
     Application.Terminate;
@@ -10606,6 +10581,8 @@ end;
 procedure TForm1.ZeigePersonenbild;
 var
   faktor: Extended;
+  art: TBildArt;
+  idx: Integer;
 begin
   Image1.Picture.Graphic := nil;
   UpDown1.Visible := False;
@@ -10615,34 +10592,15 @@ begin
     BEWUSSTE ABWEICHUNG (Restplan.md): das Original setzt gDatenPfad
     hier auf ExtractFilePath(ParamStr(0)) (005D4E57-005D4E78) und
     verliert damit das Datenverzeichnis aus der Ini. Wir behalten
-    gDatenPfad bei, damit die Bilder aus dem Datenverzeichnis kommen. }
-  gIntWert129 := Ord('a');
-  while True do begin
-    gStrWert12 := gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
-                    Chr(gIntWert129) + '.jpg';
-    if FileExists(gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
-                  Chr(gIntWert129) + '.jpg') then
-      Break;
-    Inc(gIntWert129);
-    if UpperCase(Chr(gIntWert129)) = 'Z' then begin
-      gIntWert129 := Ord('a');
-      Break;
-    end;
-  end;
-  while True do begin
-    gStrWert14 := gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
-                    Chr(gIntWert129) + '.bmp';
-    if FileExists(gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
-                  Chr(gIntWert129) + '.bmp') then
-      Break;
-    Inc(gIntWert129);
-    if UpperCase(Chr(gIntWert129)) = 'Z' then begin
-      gIntWert129 := Ord('a');
-      Break;
-    end;
-  end;
+    gDatenPfad bei, damit die Bilder aus dem Datenverzeichnis kommen.
+    B4.3: Suche und Namensbildung liegen im Service, die Aufbereitung im
+    ViewModel; die View setzt nur noch die Controls. }
+  idx := gIntWert129;
+  art := TAnzeigeViewModel.PersonenbildArt(gDatenPfad, FAnzeigeNummer,
+    idx, gStrWert12, gStrWert14);
+  gIntWert129 := idx;
 
-  if FileExists(gStrWert12) then begin
+  if art = baJpg then begin
     UpDown1.Visible := True;
     Image1.Picture.LoadFromFile(gStrWert12);
     { The picture keeps its proportions, the height of the field is
@@ -10652,7 +10610,7 @@ begin
       faktor := Image1.Height / Image1.Picture.Graphic.Height;
       Image1.Width := Round(Image1.Picture.Graphic.Width * faktor);
     end;
-  end else if FileExists(gStrWert14) then begin
+  end else if art = baBmp then begin
     Image1.Picture.LoadFromFile(gStrWert14);
     UpDown1.Visible := True;
   end;
@@ -12283,16 +12241,17 @@ begin
   aus1.Click;
   pfad := gDatenPfad + 'bilder\';  // B3.3: Datenpfad statt EXE-Ordner
 
-  if FileExists(pfad + jpgName) then
+  { B4.3: Dateipruefung, Archivname und Loeschen liegen im Service. }
+  if TBildService.DateiVorhanden(pfad + jpgName) then
   begin
-    Image1.Picture.SaveToFile(pfad + '_' + Copy(jpgName, 2, Length(jpgName) - 1));
-    SysUtils.DeleteFile(pfad + jpgName);
+    Image1.Picture.SaveToFile(pfad + TBildService.ArchivName(jpgName));
+    TBildService.LoescheBild(pfad + jpgName);
   end;
 
-  if FileExists(pfad + bmpName) then
+  if TBildService.DateiVorhanden(pfad + bmpName) then
   begin
-    Image1.Picture.SaveToFile(pfad + '_' + Copy(bmpName, 2, Length(bmpName) - 1));
-    SysUtils.DeleteFile(pfad + bmpName);
+    Image1.Picture.SaveToFile(pfad + TBildService.ArchivName(bmpName));
+    TBildService.LoescheBild(pfad + bmpName);
   end;
 
   anzeigen;
@@ -12338,7 +12297,7 @@ begin
   aus1.Click;
   nummer := DataModule2.Table1Nummer.AsInteger;
   OpenPictureDialog1.FilterIndex := 2;
-  pfad := gDatenPfad + 'bilder\';  // B3.3: Datenpfad statt EXE-Ordner
+  pfad := TBildService.BildOrdner(gDatenPfad);  // B3.3: Datenpfad statt EXE-Ordner
   { B3.4: the dialog opens in the picture directory without changing the
     process working directory. All subsequent file names are absolute. }
   OpenPictureDialog1.InitialDir := pfad;
@@ -12347,35 +12306,25 @@ begin
     datei := OpenPictureDialog1.FileName;
     name := UpperCase(SysUtils.ExtractFileName(datei));
 
+    { B4.3: der Service sucht den freien Buchstaben; der historische
+      Zaehler ab Chr(61) bleibt unveraendert (siehe Kommentar oben). }
     if UpperCase(SysUtils.ExtractFileExt(datei)) = '.JPG' then
     begin
       Image1.Picture.LoadFromFile(datei);
-      i := 0;
-      repeat
-        if not FileExists(pfad + 'b' + IntToStr(nummer) + Chr(i + 61) + '.jpg') then
-        begin
-          Image1.Picture.SaveToFile(pfad + 'b' + IntToStr(nummer) +
-                                   Chr(i + 61) + '.jpg');
-          Break;
-        end;
-        Inc(i);
-      until i = 26;
+      i := TBildService.FreierBuchstabe(gDatenPfad, nummer, '.jpg');
+      if i >= 0 then
+        Image1.Picture.SaveToFile(pfad + 'b' + IntToStr(nummer) +
+          Chr(i + 61) + '.jpg');
     end
     else if UpperCase(SysUtils.ExtractFileExt(datei)) = '.BMP' then
     begin
       Image1.Picture.LoadFromFile(datei);
-      i := 0;
-      repeat
-        if not FileExists(pfad + 'b' + IntToStr(nummer) + Chr(i + 61) + '.bmp') then
-        begin
-          Image1.Picture.SaveToFile(pfad + 'b' + IntToStr(nummer) +
-                                   Chr(i + 61) + '.bmp');
-          Break;
-        end;
-        Inc(i);
-      until i = 26;
+      i := TBildService.FreierBuchstabe(gDatenPfad, nummer, '.bmp');
+      if i >= 0 then
+        Image1.Picture.SaveToFile(pfad + 'b' + IntToStr(nummer) +
+          Chr(i + 61) + '.bmp');
     end;
-    SysUtils.DeleteFile(pfad + name);
+    TBildService.LoescheBild(pfad + name);
   end;
   UpDown1.Visible := True;
 
@@ -12401,27 +12350,25 @@ begin
   //005FAC9C: Bild der Person mit UpDown durchblaettern. AButton
   //entscheidet die Richtung (0 = vor, 1 = zurueck).
   z := Chr(gIntWert129);
+  { B4.3: Pfad/Namensbildung und Dateipruefung liegen im Service. }
   if Ord(AButton) = 0 then
-    if FileExists(gDatenPfad + 'bilder\b' +
-       Trim(IntToStr(DataModule2.Table1Nummer.AsInteger)) +
-       Chr(Ord(z) + 1) + '.jpg') then
+    if TBildService.DateiVorhanden(TBildService.BildDatei(gDatenPfad,
+       DataModule2.Table1Nummer.AsInteger, Chr(Ord(z) + 1), '.jpg')) then
       gIntWert129 := gIntWert129 + 1;
   if Ord(AButton) = 1 then
     if gIntWert129 > Ord('a') then
       gIntWert129 := gIntWert129 - 1;
 
-  jpgneu := gDatenPfad + 'bilder\b' +
-    Trim(IntToStr(DataModule2.Table1Nummer.AsInteger)) +
-    Chr(gIntWert129) + '.jpg';
-  bmpneu := gDatenPfad + 'bilder\b' +
-    Trim(IntToStr(DataModule2.Table1Nummer.AsInteger)) +
-    Chr(gIntWert129) + '.bmp';
-  jpgalt := gDatenPfad + 'bilder\b' +
-    Trim(IntToStr(DataModule2.Table1Nummer.AsInteger)) + z + '.jpg';
-  bmpalt := gDatenPfad + 'bilder\b' +
-    Trim(IntToStr(DataModule2.Table1Nummer.AsInteger)) + z + '.bmp';
+  jpgneu := TBildService.BildDatei(gDatenPfad,
+    DataModule2.Table1Nummer.AsInteger, Chr(gIntWert129), '.jpg');
+  bmpneu := TBildService.BildDatei(gDatenPfad,
+    DataModule2.Table1Nummer.AsInteger, Chr(gIntWert129), '.bmp');
+  jpgalt := TBildService.BildDatei(gDatenPfad,
+    DataModule2.Table1Nummer.AsInteger, z, '.jpg');
+  bmpalt := TBildService.BildDatei(gDatenPfad,
+    DataModule2.Table1Nummer.AsInteger, z, '.bmp');
 
-  if FileExists(jpgneu) then
+  if TBildService.DateiVorhanden(jpgneu) then
   begin
     Image1.Picture.LoadFromFile(jpgneu);
     gStrWert12 := jpgneu;
@@ -12434,7 +12381,7 @@ begin
   end
   else
   begin
-    if FileExists(jpgalt) then
+    if TBildService.DateiVorhanden(jpgalt) then
     begin
       Image1.Picture.LoadFromFile(jpgalt);
       gStrWert12 := jpgalt;

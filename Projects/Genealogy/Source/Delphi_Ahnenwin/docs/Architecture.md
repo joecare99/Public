@@ -84,6 +84,14 @@ Binding-System eingefuehrt.
 - **Model**: Haelt Fachdaten und kapselt deren Lesen und Schreiben. Das
   bestehende Datenmodul und seine Tabellen/Datenquellen bleiben die Basis
   fuer den BDE-Zugriff und die bestehenden DFM-Bindungen.
+- **Legacy-Ausnahme bei daten-gebundenen VCL-Formularen**: Zur Bewahrung der
+  vorhandenen DFM-/DataSource-Bindungen darf Code-Behind weiterhin Felder aus
+  `DataModule2` lesen oder bearbeiten. Neue, reine Formatierung und
+  Darstellungsentscheidungen sollen im ViewModel liegen; neue BDE-Zugriffe
+  sollen nicht in ViewModels eingefuehrt werden. Diese Ausnahme ist kein
+  Beleg fuer eine vollstaendige View -> ViewModel -> Model-Kapselung. Eine
+  spaetere Daten-Snapshot-Grenze waere ein separates Refactoring mit eigenem
+  Regressionstest.
 - **Services**: Fuehren die eigentliche fachliche oder technische Arbeit aus,
   z. B. Berechnungen, Bilddateioperationen oder Export. Bei Bedarf greifen
   sie ueber das Model auf Fachdaten zu. Model und Services kennen weder
@@ -101,6 +109,14 @@ Unit19 (`Unit19VM`), Unit11 (`Unit11VM`), Unit13 (`Unit13VM`) und Unit10
 (`Unit10VM`). Die DUnit-Suite umfasst 32 Tests (Helper, ViewModels,
 UI/DB-Smoke). Dieser Stand beschreibt die damalige Einfuehrung, nicht die
 Abnahme nach dem heutigen Zielbild.
+
+**Fortschritt (2026-12-05, B4.3):** Bildsuche, Namensbildung und
+Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
+`TAnzeigeViewModel.PersonenbildArt` delegiert dorthin und bereitet JPG-/
+BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
+`Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
+`TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
+Die DUnit-Suite umfasst 93 Tests.
 
 ## 6. Globale Variablen (gvar_* -> sprechende Namen)
 
