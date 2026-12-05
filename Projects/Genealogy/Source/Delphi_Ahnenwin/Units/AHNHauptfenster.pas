@@ -18,6 +18,8 @@ uses
 type
   TForm1 = class(TForm)
   private
+    { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
+    FAnzeigeNummer: Longint;
     { B4.1: the steps of FormCreate. Their call order is the original one. }
     procedure InitialisiereDatenpfadUndBdeSitzung;
     procedure InitialisiereTitelUndHilfe;
@@ -31,6 +33,15 @@ type
     procedure FinalisiereOberflaeche;
     procedure LadeEinstellungen;
     procedure SetzeBearbeitungsmodus;
+    { B4.2: the steps of the person display (TForm1.anzeigen, 005D42BC). }
+    procedure SetzeAuswahlAktionen;
+    procedure MerkePersonennummer;
+    procedure ZeigePersonenkopf;
+    procedure ZeigeFamilienbezuege;
+    procedure ZeigePersonenbild;
+    procedure ZeigeWochentage;
+    procedure ZeigePersonenalter;
+    procedure FinalisierePersonenanzeige;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -760,7 +771,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -9120,21 +9131,16 @@ begin
   Edit2.Text := '';
   DataModule2.Table8.IndexName := '';
 
+  { Model liest die Eltern, ViewModel baut die Zeile auf (Nr. rechtsbuendig). }
   if DataModule2.Table8.FindKey([DataModule2.Table1Vater.AsInteger]) then
-  begin
-    s1 := Format('%6s', [IntToStr(DataModule2.Table8Nummer.AsInteger)]);
-    s2 := DataModule2.Table8Name.AsString;
-    s3 := DataModule2.Table8Vornamen.AsString;
-    Edit1.Text := s1 + ' ' + s2 + ' ' + s3;
-  end;
+    Edit1.Text := TAnzeigeViewModel.ElternZeile(
+      DataModule2.Table8Nummer.AsInteger, DataModule2.Table8Name.AsString,
+      DataModule2.Table8Vornamen.AsString);
 
   if DataModule2.Table8.FindKey([DataModule2.Table1Mutter.AsInteger]) then
-  begin
-    s1 := Format('%6s', [IntToStr(DataModule2.Table8Nummer.AsInteger)]);
-    s2 := DataModule2.Table8Name.AsString;
-    s3 := DataModule2.Table8Vornamen.AsString;
-    Edit2.Text := s1 + ' ' + s2 + ' ' + s3;
-  end;
+    Edit2.Text := TAnzeigeViewModel.ElternZeile(
+      DataModule2.Table8Nummer.AsInteger, DataModule2.Table8Name.AsString,
+      DataModule2.Table8Vornamen.AsString);
 end;
 
 procedure TForm1.StringGrid1DblClick(Sender: TObject);
@@ -10319,12 +10325,7 @@ begin
     in Label6. A marriage is marked with "o-o" in the last column, a
     marriage year with "K", a separation year with "S". }
   anzahl := DataModule2.Table5.RecordCount;
-  if anzahl = 0 then
-    Label6.Caption := 'Keine Verbindung'
-  else if anzahl = 1 then
-    Label6.Caption := '1 Verbindung'
-  else
-    Label6.Caption := IntToStr(anzahl) + ' Verbindungen';
+  Label6.Caption := TAnzeigeViewModel.VerbindungenText(anzahl);
 
   StringGrid1.RowCount := anzahl;
 
@@ -10341,25 +10342,19 @@ begin
       StringGrid1.Cells[1, i] := Format('%6s', [IntToStr(DataModule2.Table5Epnum.AsInteger)]);
       StringGrid1.Cells[2, i] := DataModule2.Table6Name.AsString + ' ' +
                                DataModule2.Table6Vornamen.AsString;
-      if Trim(DataModule2.Table6Gebjahr.AsString) <> '' then
-        StringGrid1.Cells[3, i] := '* ' + DataModule2.Table6Gebjahr.AsString
-      else if Trim(DataModule2.Table6Taufjahr.AsString) <> '' then
-        StringGrid1.Cells[3, i] := '~ ' + DataModule2.Table6Taufjahr.AsString;
-      if Trim(DataModule2.Table6Sttag.AsString + ' ' +
-             DataModule2.Table6Stmonat.AsString + ' ' +
-             DataModule2.Table6Stjahr.AsString) <> '' then
-        StringGrid1.Cells[4, i] := DataModule2.Table6Stjahr.AsString + '+ '
-      else if Trim(DataModule2.Table6Begtag.AsString + ' ' +
-                  DataModule2.Table6Begmonat.AsString + ' ' +
-                  DataModule2.Table6Begjahr.AsString) <> '' then
-        StringGrid1.Cells[4, i] := '# ' + DataModule2.Table6Begjahr.AsString;
+      StringGrid1.Cells[3, i] := TAnzeigeViewModel.GeburtsMarker(
+        DataModule2.Table6Gebjahr.AsString, DataModule2.Table6Taufjahr.AsString);
+      StringGrid1.Cells[4, i] := TAnzeigeViewModel.TodesMarker(
+        DataModule2.Table6Sttag.AsString, DataModule2.Table6Stmonat.AsString,
+        DataModule2.Table6Stjahr.AsString,
+        DataModule2.Table6Begtag.AsString, DataModule2.Table6Begmonat.AsString,
+        DataModule2.Table6Begjahr.AsString);
     end;
 
     { Das Original initialisiert die Kennung mit 'o-o' (6F2D6F03) und
       setzt sie nur bei 'Ehes' auf 'oo' - hier war sie invertiert. }
-    kennung := 'o-o';
-    if Pos('Ehes', DataModule2.Table5Verbind.AsString) > 0 then
-      kennung := 'oo';
+    kennung := TAnzeigeViewModel.VerbindungsKennung(
+      DataModule2.Table5Verbind.AsString);
     StringGrid1.Cells[5, i] := kennung;
 
     if Trim(DataModule2.Table5Sajahr.AsString) <> '' then
@@ -10538,37 +10533,38 @@ end;
 procedure altersberechnung(gebtag, gebmonat, gebjahr: string; var ergebnis: string;
   stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string);
 begin
-  ergebnis := AHNHelpers.AltersText(gebtag, gebmonat, gebjahr,
+  { B4.2: der StringBuffer bleibt an der Originalstelle, die fachliche
+    Berechnung liegt im ViewModel (und dort im Service AHNHelpers). }
+  ergebnis := TAnzeigeViewModel.PersonenAlter(gebtag, gebmonat, gebjahr,
     stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag);
 end;
 
-procedure TForm1.anzeigen;
-var
-  nummer: Longint;
-  ch: Byte;
-  s: string;
-  faktor: Extended;
+procedure TForm1.SetzeAuswahlAktionen;
 begin
-  { The entries for a new person and for drawing a family sheet are only
-    possible when a person is selected. }
+  { 005D42EC/005D42FC: neue Person und Familienblatt nur bei Auswahl. }
   neu1.Enabled := False;
   schen1.Enabled := False;
-  if DataModule2.Table1Nummer.AsInteger > 0 then begin
+  if TAnzeigeViewModel.IstPersonAusgewaehlt(DataModule2.Table1Nummer.AsInteger) then
+  begin
     neu1.Enabled := True;
     schen1.Enabled := True;
   end;
+end;
 
-  gridanp;
-
+procedure TForm1.MerkePersonennummer;
+begin
   { The number of the person is kept, the table is put on the last
     record to get the highest number and afterwards back to the person. }
-  nummer := DataModule2.Table1Nummer.AsInteger;
+  FAnzeigeNummer := DataModule2.Table1Nummer.AsInteger;
   DataModule2.Table1.IndexName := '';
   DataModule2.Table1.Last;
   gIntWert120 := DataModule2.Table1Nummer.AsInteger;
   DataModule2.Table1.First;
-  DataModule2.Table1.FindKey([nummer]);
+  DataModule2.Table1.FindKey([FAnzeigeNummer]);
+end;
 
+procedure TForm1.ZeigePersonenkopf;
+begin
   { The data of the person is shown in the fields of the form. }
   ComboBox6.Text := DataModule2.Table1Gebort.AsString;
   ComboBox7.Text := DataModule2.Table1Taufort.AsString;
@@ -10581,7 +10577,11 @@ begin
   ComboBox14.Text := DataModule2.Table1Quelles.AsString;
   ComboBox15.Text := DataModule2.Table1Quelleb.AsString;
   ComboBox26.Text := DataModule2.Table1Ort.AsString;
+end;
 
+procedure TForm1.ZeigeFamilienbezuege;
+begin
+  { Model liest die Beziehungen, ViewModel bereitet die Texte auf. }
   ehenanz;
   kinderanz;
   eltanz;
@@ -10599,10 +10599,14 @@ begin
     PopupMenu2.Items[1].Enabled := True;
 
   { A comment of the person is marked with a "T". }
-  Label20.Caption := '';
-  if Trim(DataModule2.Table1Kommentar.AsString) <> '' then
-    Label20.Caption := 'T';
+  Label20.Caption := TAnzeigeViewModel.KommentarMarker(
+    DataModule2.Table1Kommentar.AsString);
+end;
 
+procedure TForm1.ZeigePersonenbild;
+var
+  faktor: Extended;
+begin
   Image1.Picture.Graphic := nil;
   UpDown1.Visible := False;
 
@@ -10614,9 +10618,9 @@ begin
     gDatenPfad bei, damit die Bilder aus dem Datenverzeichnis kommen. }
   gIntWert129 := Ord('a');
   while True do begin
-    gStrWert12 := gDatenPfad + 'bilder\b' + Trim(IntToStr(nummer)) +
+    gStrWert12 := gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
                     Chr(gIntWert129) + '.jpg';
-    if FileExists(gDatenPfad + 'bilder\b' + Trim(IntToStr(nummer)) +
+    if FileExists(gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
                   Chr(gIntWert129) + '.jpg') then
       Break;
     Inc(gIntWert129);
@@ -10626,9 +10630,9 @@ begin
     end;
   end;
   while True do begin
-    gStrWert14 := gDatenPfad + 'bilder\b' + Trim(IntToStr(nummer)) +
+    gStrWert14 := gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
                     Chr(gIntWert129) + '.bmp';
-    if FileExists(gDatenPfad + 'bilder\b' + Trim(IntToStr(nummer)) +
+    if FileExists(gDatenPfad + 'bilder\b' + Trim(IntToStr(FAnzeigeNummer)) +
                   Chr(gIntWert129) + '.bmp') then
       Break;
     Inc(gIntWert129);
@@ -10652,14 +10656,22 @@ begin
     Image1.Picture.LoadFromFile(gStrWert14);
     UpDown1.Visible := True;
   end;
+end;
 
+procedure TForm1.ZeigeWochentage;
+begin
   wt33;
   wt34;
   wt35;
   wt36;
+end;
 
+procedure TForm1.ZeigePersonenalter;
+var
+  s: string;
+begin
   { The age of the person at the wedding is calculated and written into
-    the field of the table. }
+    the field of the table. Die Berechnung liegt im ViewModel/Service. }
   DataModule2.Table1.Edit;
   s := '';
   altersberechnung(
@@ -10675,7 +10687,10 @@ begin
     DataModule2.Table1Tauftag.AsString);
   DataModule2.Table1Alter.AsString := s;
   DataModule2.Table1.Post;
+end;
 
+procedure TForm1.FinalisierePersonenanzeige;
+begin
   try
     if PageControl1.ActivePage = TabSheet2 then
       DBEdit2.SetFocus;
@@ -10700,6 +10715,22 @@ begin
 
   DataModule2.Table1.Edit;
   DataModule2.Table5.Edit;
+end;
+
+procedure TForm1.anzeigen;
+begin
+  { B4.2: 005D42BC - the original OnShow/after-selection routine. The call
+    order is identical to the accepted E3/B4.1 version; only the pure
+    data preparation moved into AHNAnzeigeVM. The UI stays in the view. }
+  SetzeAuswahlAktionen;
+  gridanp;
+  MerkePersonennummer;
+  ZeigePersonenkopf;
+  ZeigeFamilienbezuege;
+  ZeigePersonenbild;
+  ZeigeWochentage;
+  ZeigePersonenalter;
+  FinalisierePersonenanzeige;
 end;
 
 procedure TForm1.FormKeyPress(Sender: TObject; var Key: Char);
