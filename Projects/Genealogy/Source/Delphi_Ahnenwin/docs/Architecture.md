@@ -121,7 +121,7 @@ Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
 BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
 `Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
 `TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
-Die DUnit-Suite umfasste im letzten dokumentierten Lauf 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06).
+Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach W3: 114 Unit-Tests plus 4 Golden-Integrationstests (0 Fehler).
 
 **Testbarkeitsgrenze (W1 und W2 abgenommen 2026-12-06):** Neue und
 geaenderte Logik erhaelt benannte DUnit-Gates. Der Dialogablauf der
@@ -142,13 +142,19 @@ Bytes werden exakt verglichen, Datennebenwirkungen gegen einen Kontrolllauf
 getrennt geprueft. Fehlende Fixtures sind ein klarer Testfehler bzw. expliziter
 Skip mit Ursache, niemals ein gruener Fallback.
 
-**Geplanter Frame-Pilot (W3, noch nicht implementiert):** Als erster Tab wird
-die Bilderuebersicht `TabSheet9` untersucht. Komponenten, Events, globale
-Querbezüge und Lebenszyklus werden vor dem Verschieben inventarisiert. Der
-Frame erhaelt Personenkontext und Auswahl-Callback explizit; DUnit prueft DFM-
-Streaming, Host-Integration und die vom Form getrennte Zustands-/Resetlogik.
-Kein Zugriff des Frames auf globales `Form1`; keine weiteren Tabs werden im
-Pilot mit umgebaut.
+**W3 Frame-Pilot (2026-12-06):** `TabSheet9` hostet nun `TBilderGalerieFrame`
+(`AHNBilderGalerie.pas`, `BilderGalerie.dfm`). Der Frame besitzt die 25
+Bildslots und sechs lokalen Beschriftungen; der Host reicht Datenpfad,
+Personennummer, Nachname und Vorname als expliziten Kontext und bleibt
+Eigentuemer der BDE-Abfrage sowie des Hauptbildes `Image1`. Es gibt keinen
+versteckten Zugriff des Frames auf globales `Form1`. `TForm1.TabSheet9Show`,
+`TabSheet9Exit` und `Image2Click` bleiben als adress-/DFM-kompatible Wrapper.
+Fuenf `TestBilderGalerie`-DUnit-Faelle pruefen echtes Frame-DFM-Streaming,
+Slotzuordnung, Personenwechsel, Exit-Cleanup und Auswahlbeschriftungen; ein
+Golden-Integrationstest prueft die Frame-Einbettung in der Form1-DFM. Das
+Legacy-Verhalten `Image26` nicht verbergen/nicht leeren und das doppelte
+Verbergen von `Image22` bleiben absichtlich erhalten. Bildtausch/Dateidialog
+und visueller Vergleich gegen das Original sind nicht Teil dieses Schnitts.
 
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)

@@ -20,6 +20,7 @@ uses
   TestKonfiguration in 'TestKonfiguration.pas',
   TestDialogDienst in 'TestDialogDienst.pas',
   TestSicherung in 'TestSicherung.pas',
+  TestBilderGalerie in 'TestBilderGalerie.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

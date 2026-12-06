@@ -16,6 +16,7 @@ uses
   SysUtils, Classes, Forms, Controls, Graphics, DB, DBTables, DBCommon,
   AHNStart in 'Units\AHNStart.pas',
   AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
+  AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
   AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
   AHNImportExport  in 'Units\AHNImportExport.pas',
   AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
@@ -126,6 +127,25 @@ begin
 
   WriteLn('Resource stream check:');
   CheckDataModule;
+  Inc(Checks);
+  try
+    with TBilderGalerieFrame.Create(nil) do
+    try
+      if ComponentCount <> 31 then
+        raise Exception.CreateFmt('TBilderGalerieFrame: expected 31 child controls, got %d',
+          [ComponentCount]);
+      WriteLn('  OK   TBilderGalerieFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TBilderGalerieFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
   CheckForm(TForm1);
   CheckForm(TForm3);
   CheckForm(TForm4);
