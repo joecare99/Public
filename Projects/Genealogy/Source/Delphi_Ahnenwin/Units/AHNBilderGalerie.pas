@@ -15,9 +15,25 @@ uses
   SysUtils, Classes, ExtCtrls, StdCtrls, Forms, Controls, JPEG, AHNHelpers;
 
 type
+  TBilderTauschFragenEvent = function(Sender: TObject;
+    const AFrage: string): Boolean of object;
+  TBilderTauschAbgeschlossenEvent = procedure(Sender: TObject;
+    const AAnzeigeDatei: string) of object;
+
   TBilderGalerieFrame = class(TFrame)
   private
+    FDatenPfad: string;
+    FPersonenNummer: Integer;
+    FNachname: AnsiString;
+    FVorname: AnsiString;
+    FErstesBild: TImage;
+    FErsteDatei: string;
+    FOnTauschFragen: TBilderTauschFragenEvent;
+    FOnTauschAbgeschlossen: TBilderTauschAbgeschlossenEvent;
     function BildSlot(ANummer: Integer): TImage;
+    procedure AuswahlZuruecksetzen;
+    procedure TauscheBilder(const AZweiteDatei, AErsteDatei: string;
+      AErstesBild, AZweitesBild: TImage);
   published
     Image2: TImage;
     Image3: TImage;
@@ -55,6 +71,10 @@ type
     procedure ZeigeBilder(const ADatenPfad: string; ANummer: Integer;
       const ANachname, AVorname: AnsiString);
     procedure BeimVerlassen;
+    property OnTauschFragen: TBilderTauschFragenEvent read FOnTauschFragen
+      write FOnTauschFragen;
+    property OnTauschAbgeschlossen: TBilderTauschAbgeschlossenEvent
+      read FOnTauschAbgeschlossen write FOnTauschAbgeschlossen;
   end;
 
 implementation
@@ -134,26 +154,30 @@ begin
   Image24.Visible := False;
   Image25.Visible := False;
 
+  FDatenPfad := ADatenPfad;
+  FPersonenNummer := ANummer;
+  FNachname := ANachname;
+  FVorname := AVorname;
+  FErstesBild := nil;
+  FErsteDatei := '';
   Label72.Caption := string(UmlautObercase(ANachname)) + ' ' + string(AVorname);
   nummer := IntToStr(ANummer);
-  zeichen := #61;
+  zeichen := 'a';
   repeat
-    if (zeichen >= 'a') and (zeichen <= 's') then
+    slot := Ord(zeichen) - Ord('a') + 2;
+    datei := pfad + 'b' + nummer + zeichen + '.jpg';
+    if FileExists(datei) then
     begin
-      slot := Ord(zeichen) - Ord('a') + 2;
-      datei := pfad + 'b' + nummer + zeichen + '.jpg';
-      if FileExists(datei) then
+      bild := BildSlot(slot);
+      if bild <> nil then
       begin
-        bild := BildSlot(slot);
-        if bild = nil then
-          Continue;
         bild.Picture.LoadFromFile(datei);
         bild.Visible := True;
         bild.Hint := datei;
       end;
     end;
     Inc(zeichen);
-  until zeichen = #122;
+  until zeichen = 'z';
 end;
 
 procedure TBilderGalerieFrame.BeimVerlassen;
@@ -165,11 +189,32 @@ begin
     BildSlot(i).Picture := nil;
 end;
 
+procedure TBilderGalerieFrame.AuswahlZuruecksetzen;
+begin
+  Label94.Caption := '';
+  Label95.Caption := '';
+  Label96.Caption := '';
+  Label97.Caption := '';
+  Label98.Caption := '';
+  FErstesBild := nil;
+  FErsteDatei := '';
+end;
+
+procedure TBilderGalerieFrame.TauscheBilder(const AZweiteDatei, AErsteDatei: string;
+  AErstesBild, AZweitesBild: TImage);
+begin
+  { Preserve the original order and TPicture.SaveToFile semantics: the first
+    picture is written to the second file, then the second to the first. }
+  AErstesBild.Picture.SaveToFile(AZweiteDatei);
+  AZweitesBild.Picture.SaveToFile(AErsteDatei);
+  ZeigeBilder(FDatenPfad, FPersonenNummer, FNachname, FVorname);
+end;
+
 procedure TBilderGalerieFrame.BildAngeklickt(Sender: TObject);
 var
-  bild: TImage;
+  bild, erstesBild: TImage;
   nummer: Integer;
-  beschriftung, auswahl: string;
+  beschriftung, frage, ersteDatei: string;
 begin
   if not (Sender is TImage) then
     Exit;
@@ -180,20 +225,38 @@ begin
   if (nummer < 2) or (nummer > 26) then
     Exit;
 
-  { The selection labels encode one-based gallery number and the historical
-    component number in the suffix. They are retained as-is for compatibility. }
-  Label95.Caption := 'ausgew' + #228 + 'hlt:';
+  { Captions mirror the original. Selection state used for file writes is kept
+    separately so display text does not become an operational API. }
   beschriftung := 'Bild ' + IntToStr(nummer - 1);
-  auswahl := bild.Hint + '*' + IntToStr(nummer);
   if Trim(Label98.Caption) <> '' then
   begin
+    Label95.Caption := 'ausgew' + #228 + 'hlt:';
     Label94.Caption := beschriftung;
-    Label97.Caption := auswahl;
+    Label97.Caption := bild.Hint + '*' + IntToStr(nummer);
+    if (FErstesBild = nil) or (FErsteDatei = '') or
+       not Assigned(FOnTauschFragen) then
+    begin
+      AuswahlZuruecksetzen;
+      Exit;
+    end;
+    frage := Label98.Caption + ' und ' + Label94.Caption + ' vertauschen ?';
+    ersteDatei := FErsteDatei;
+    erstesBild := FErstesBild;
+    if FOnTauschFragen(Self, frage) then
+    begin
+      TauscheBilder(bild.Hint, ersteDatei, erstesBild, bild);
+      if Assigned(FOnTauschAbgeschlossen) then
+        FOnTauschAbgeschlossen(Self, bild.Hint);
+    end;
+    AuswahlZuruecksetzen;
   end
   else
   begin
+    Label95.Caption := 'ausgew' + #228 + 'hlt:';
     Label98.Caption := beschriftung;
-    Label96.Caption := auswahl;
+    Label96.Caption := bild.Hint + '*' + IntToStr(nummer);
+    FErstesBild := bild;
+    FErsteDatei := bild.Hint;
   end;
 end;
 

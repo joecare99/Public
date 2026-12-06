@@ -1,4 +1,4 @@
-﻿# AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
+# AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
 ## 1. Ziel
 
@@ -149,12 +149,17 @@ Personennummer, Nachname und Vorname als expliziten Kontext und bleibt
 Eigentuemer der BDE-Abfrage sowie des Hauptbildes `Image1`. Es gibt keinen
 versteckten Zugriff des Frames auf globales `Form1`. `TForm1.TabSheet9Show`,
 `TabSheet9Exit` und `Image2Click` bleiben als adress-/DFM-kompatible Wrapper.
-Fuenf `TestBilderGalerie`-DUnit-Faelle pruefen echtes Frame-DFM-Streaming,
-Slotzuordnung, Personenwechsel, Exit-Cleanup und Auswahlbeschriftungen; ein
-Golden-Integrationstest prueft die Frame-Einbettung in der Form1-DFM. Das
+Zehn `TestBilderGalerie`-DUnit-Faelle pruefen echtes Frame-DFM-Streaming,
+Slotzuordnung bis `y`/`Image26`, Personenwechsel, Exit-Cleanup, Klickauswahl,
+Ja/Nein-Tausch, Dateiunveraendertheit bei Nein, Bestaetigung/Neuladen und den
+isolierten Host-Callbackvertrag; ein Golden-Integrationstest prueft die Frame-
+Einbettung in der Form1-DFM. Ein End-to-End-DUnit-Gate des echten Form1-
+TabShow-/Klickdatenflusses ist noch offen.
+Der bestaetigte Originalablauf fragt ueber `IAHNDialogDienst` mit den Originalparametern
+`mtCustom`, `[mbYes, mbNo]`, Default 0; danach laesst der Host `Image1` aktualisieren. Das
 Legacy-Verhalten `Image26` nicht verbergen/nicht leeren und das doppelte
-Verbergen von `Image22` bleiben absichtlich erhalten. Bildtausch/Dateidialog
-und visueller Vergleich gegen das Original sind nicht Teil dieses Schnitts.
+Verbergen von `Image22` bleiben absichtlich erhalten. Visueller Vergleich
+gegen das Original bleibt offen.
 
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)

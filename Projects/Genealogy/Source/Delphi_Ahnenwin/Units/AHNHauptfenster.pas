@@ -20,6 +20,10 @@ type
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
+    function GalerieTauschBestaetigen(Sender: TObject;
+      const AFrage: string): Boolean;
+    procedure GalerieTauschAbgeschlossen(Sender: TObject;
+      const AAnzeigeDatei: string);
     { B4.1: the steps of FormCreate. Their call order is the original one. }
     procedure InitialisiereDatenpfadUndBdeSitzung;
     procedure InitialisiereTitelUndHilfe;
@@ -5472,13 +5476,37 @@ end;
 
 procedure TForm1.Image2Click(Sender: TObject);
 begin
-  { 00614074: compatibility wrapper; the gallery frame owns slot selection. }
+  { 00614074: compatibility wrapper; gallery state remains owned by the frame. }
   BilderGalerie.BildAngeklickt(Sender);
+end;
+
+function TForm1.GalerieTauschBestaetigen(Sender: TObject;
+  const AFrage: string): Boolean;
+begin
+  Result := DialogDienst.Frage(AFrage, mtConfirmation,
+    [mbYes, mbNo], 0) = daJa;
+end;
+
+procedure TForm1.GalerieTauschAbgeschlossen(Sender: TObject;
+  const AAnzeigeDatei: string);
+begin
+  { The original reloads the ordinary person picture, then loads the second
+    selected gallery file into Image1 and refreshes it. }
+  if FileExists(AAnzeigeDatei) then
+  begin
+    Image1.Picture.LoadFromFile(AAnzeigeDatei);
+    Image1.Refresh;
+  end;
 end;
 
 procedure TForm1.TabSheet9Show(Sender: TObject);
 begin
   { 00615FD8: host supplies the selected person's data; frame renders gallery. }
+  if not Assigned(BilderGalerie.OnTauschFragen) then
+  begin
+    BilderGalerie.OnTauschFragen := GalerieTauschBestaetigen;
+    BilderGalerie.OnTauschAbgeschlossen := GalerieTauschAbgeschlossen;
+  end;
   BilderGalerie.ZeigeBilder(DatenVerzeichnis,
     DataModule2.Table1Nummer.AsInteger, DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString);

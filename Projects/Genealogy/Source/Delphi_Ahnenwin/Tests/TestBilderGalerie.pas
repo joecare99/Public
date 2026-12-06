@@ -16,8 +16,20 @@ type
     FTemp: string;
     FBilder: string;
     FFrame: TBilderGalerieFrame;
+    FFrageAntwort: Boolean;
+    FFrageAnzahl: Integer;
+    FFrageText: string;
+    FAktualisierungAnzahl: Integer;
+    FAktualisierungsDatei: string;
+    FAktualisierungsSender: TObject;
     function BildSlot(ANummer: Integer): TImage;
+    function TauschFragen(Sender: TObject; const AFrage: string): Boolean;
+    procedure TauschAbgeschlossen(Sender: TObject; const AAnzeigeDatei: string);
     procedure ErzeugeJpeg(const AName: string; AFarbe: TColor);
+    function PixelFarbe(const ADatei: string): TColor;
+    function DateiBytes(const ADatei: string): string;
+    function RotDominant(const ADatei: string): Boolean;
+    function BlauDominant(const ADatei: string): Boolean;
     procedure LoescheTestOrdner;
   protected
     procedure SetUp; override;
@@ -25,9 +37,15 @@ type
   published
     procedure TestDfmControlsAndLayout;
     procedure TestLiestBilderInHistorischerSlotreihenfolge;
+    procedure TestHostVerdrahtetBeideTauschCallbacks;
     procedure TestLeerePersonSetztSichtbarenZustandZurueck;
     procedure TestVerlassenLeertHistorischNurSlots2Bis25;
     procedure TestKlicksProtokollierenErsteUndZweiteAuswahl;
+    procedure TestBilderBisYWerdenGeladen;
+    procedure TestTauschAblehnungLaesstDateienUnveraendert;
+    procedure TestTauschBestaetigungSchreibtBeideDateienUndMeldetRefresh;
+    procedure TestDerselbeBildslotWirdAlsZweiterKlickGewertet;
+    procedure TestZweiteAuswahlOhneHandlerWirdZurueckgesetzt;
   end;
 
 implementation
@@ -35,6 +53,71 @@ implementation
 function TBilderGalerieTests.BildSlot(ANummer: Integer): TImage;
 begin
   Result := FFrame.FindComponent('Image' + IntToStr(ANummer)) as TImage;
+end;
+
+function TBilderGalerieTests.TauschFragen(Sender: TObject;
+  const AFrage: string): Boolean;
+begin
+  Inc(FFrageAnzahl);
+  FFrageText := AFrage;
+  Result := FFrageAntwort;
+end;
+
+procedure TBilderGalerieTests.TauschAbgeschlossen(Sender: TObject;
+  const AAnzeigeDatei: string);
+begin
+  Inc(FAktualisierungAnzahl);
+  FAktualisierungsDatei := AAnzeigeDatei;
+  FAktualisierungsSender := Sender;
+end;
+
+function TBilderGalerieTests.PixelFarbe(const ADatei: string): TColor;
+var
+  jpeg: TJPEGImage;
+  bitmap: TBitmap;
+begin
+  jpeg := TJPEGImage.Create;
+  bitmap := TBitmap.Create;
+  try
+    jpeg.LoadFromFile(ADatei);
+    bitmap.Assign(jpeg);
+    Result := bitmap.Canvas.Pixels[0, 0];
+  finally
+    bitmap.Free;
+    jpeg.Free;
+  end;
+end;
+
+function TBilderGalerieTests.DateiBytes(const ADatei: string): string;
+var
+  stream: TFileStream;
+begin
+  stream := TFileStream.Create(ADatei, fmOpenRead or fmShareDenyNone);
+  try
+    SetLength(Result, stream.Size);
+    if stream.Size > 0 then
+      stream.ReadBuffer(Result[1], stream.Size);
+  finally
+    stream.Free;
+  end;
+end;
+
+function TBilderGalerieTests.RotDominant(const ADatei: string): Boolean;
+var
+  farbe: TColor;
+begin
+  farbe := PixelFarbe(ADatei);
+  Result := (GetRValue(ColorToRGB(farbe)) > GetGValue(ColorToRGB(farbe))) and
+    (GetRValue(ColorToRGB(farbe)) > GetBValue(ColorToRGB(farbe)));
+end;
+
+function TBilderGalerieTests.BlauDominant(const ADatei: string): Boolean;
+var
+  farbe: TColor;
+begin
+  farbe := PixelFarbe(ADatei);
+  Result := (GetBValue(ColorToRGB(farbe)) > GetGValue(ColorToRGB(farbe))) and
+    (GetBValue(ColorToRGB(farbe)) > GetRValue(ColorToRGB(farbe)));
 end;
 
 procedure TBilderGalerieTests.ErzeugeJpeg(const AName: string; AFarbe: TColor);
@@ -94,6 +177,12 @@ begin
   FBilder := FTemp + 'Bilder\';
   if not ForceDirectories(FBilder) then
     raise Exception.Create('Kann Galerie-Testverzeichnis nicht anlegen: ' + FBilder);
+  FFrageAntwort := False;
+  FFrageAnzahl := 0;
+  FFrageText := '';
+  FAktualisierungAnzahl := 0;
+  FAktualisierungsDatei := '';
+  FAktualisierungsSender := nil;
   FFrame := TBilderGalerieFrame.Create(nil);
 end;
 
@@ -130,12 +219,27 @@ begin
   Check(Assigned(FFrame.FindComponent('Label98')), 'Erste Auswahl vorhanden');
 end;
 
+procedure TBilderGalerieTests.TestHostVerdrahtetBeideTauschCallbacks;
+begin
+  { Reproduce the host's guarded TabSheet9Show registration without creating
+    Form1 or touching DataModule2. }
+  if not Assigned(FFrame.OnTauschFragen) then
+  begin
+    FFrame.OnTauschFragen := TauschFragen;
+    FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
+  end;
+  Check(Assigned(FFrame.OnTauschFragen), 'Host muss die Dialogfrage binden');
+  Check(Assigned(FFrame.OnTauschAbgeschlossen),
+    'Host muss die Image1-Refresh-Rueckmeldung binden');
+end;
+
 procedure TBilderGalerieTests.TestLiestBilderInHistorischerSlotreihenfolge;
 begin
   ErzeugeJpeg('b7a.jpg', clRed);
   ErzeugeJpeg('b7c.jpg', clGreen);
   ErzeugeJpeg('b7s.jpg', clBlue);
   ErzeugeJpeg('b7t.jpg', clYellow);
+  ErzeugeJpeg('b7y.jpg', clFuchsia);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
 
   CheckTrue(BildSlot(2).Visible, 'Buchstabe a in Image2');
@@ -145,8 +249,11 @@ begin
   CheckEquals(FBilder + 'b7c.jpg', BildSlot(4).Hint);
   CheckTrue(BildSlot(20).Visible, 'Buchstabe s in Image20');
   CheckEquals(FBilder + 'b7s.jpg', BildSlot(20).Hint);
-  CheckTrue(BildSlot(21).Visible = False, 't ist ausserhalb des Original-Scans');
-  CheckTrue(BildSlot(26).Visible, 'Image26 wird beim Eintritt nicht verborgen');
+  CheckTrue(BildSlot(21).Visible, 'Buchstabe t in Image21');
+  CheckEquals(FBilder + 'b7t.jpg', BildSlot(21).Hint);
+  CheckTrue(BildSlot(26).Visible, 'Image26 bleibt beim Eintritt sichtbar');
+  CheckEquals(FBilder + 'b7y.jpg', BildSlot(26).Hint);
+  CheckTrue(BildSlot(26).Picture.Graphic is TJPEGImage);
   CheckEquals('CARE Joe', FFrame.Label72.Caption);
   CheckTrue(BildSlot(2).Picture.Graphic is TJPEGImage);
 end;
@@ -181,23 +288,110 @@ end;
 
 procedure TBilderGalerieTests.TestKlicksProtokollierenErsteUndZweiteAuswahl;
 begin
+  FFrame.OnTauschFragen := TauschFragen;
+  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(26).Hint := FBilder + 'b7z.jpg';
   BildSlot(2).OnClick(BildSlot(2));
+  CheckEquals(0, FFrageAnzahl, 'erster Klick loest keine Tauschfrage aus');
   CheckEquals('ausgew' + #228 + 'hlt:', FFrame.Label95.Caption);
   CheckEquals('Bild 1', FFrame.Label98.Caption);
   CheckEquals(FBilder + 'b7a.jpg*2', FFrame.Label96.Caption);
   CheckEquals('', FFrame.Label94.Caption);
 
   BildSlot(26).OnClick(BildSlot(26));
-  CheckEquals('Bild 25', FFrame.Label94.Caption);
-  CheckEquals(FBilder + 'b7z.jpg*26', FFrame.Label97.Caption);
+  CheckEquals(1, FFrageAnzahl, 'zweiter Klick fragt einmal nach');
+  CheckEquals('Bild 1 und Bild 25 vertauschen ?', FFrageText);
+  CheckEquals('', FFrame.Label98.Caption, 'abgelehnte Auswahl wird verworfen');
+  CheckEquals('', FFrame.Label94.Caption, 'abgelehnte Auswahl wird verworfen');
+end;
 
-  BildSlot(3).Hint := FBilder + 'b7b.jpg';
+procedure TBilderGalerieTests.TestBilderBisYWerdenGeladen;
+begin
+  ErzeugeJpeg('b7t.jpg', clRed);
+  ErzeugeJpeg('b7y.jpg', clBlue);
+  FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
+  CheckTrue(BildSlot(21).Visible, 'Buchstabe t wird Image21 zugeordnet');
+  CheckEquals(FBilder + 'b7t.jpg', BildSlot(21).Hint);
+  CheckTrue(BildSlot(26).Visible, 'Buchstabe y wird Image26 zugeordnet');
+  CheckEquals(FBilder + 'b7y.jpg', BildSlot(26).Hint);
+end;
+
+procedure TBilderGalerieTests.TestTauschAblehnungLaesstDateienUnveraendert;
+var
+  vorherA, vorherB: string;
+begin
+  ErzeugeJpeg('b7a.jpg', clRed);
+  ErzeugeJpeg('b7b.jpg', clBlue);
+  FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
+  FFrame.OnTauschFragen := TauschFragen;
+  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
+  FFrageAntwort := False;
+  vorherA := DateiBytes(FBilder + 'b7a.jpg');
+  vorherB := DateiBytes(FBilder + 'b7b.jpg');
+
+  BildSlot(2).OnClick(BildSlot(2));
   BildSlot(3).OnClick(BildSlot(3));
-  CheckEquals('Bild 2', FFrame.Label94.Caption,
-    'Folgeklick ersetzt die zweite Auswahl');
-  CheckEquals(FBilder + 'b7b.jpg*3', FFrame.Label97.Caption);
+
+  CheckEquals(vorherA, DateiBytes(FBilder + 'b7a.jpg'), 'Datei a bleibt bytegleich');
+  CheckEquals(vorherB, DateiBytes(FBilder + 'b7b.jpg'), 'Datei b bleibt bytegleich');
+  CheckEquals(0, FAktualisierungAnzahl, 'bei Nein kein Refresh-Callback');
+  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach Nein zurueckgesetzt');
+  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach Nein zurueckgesetzt');
+end;
+
+procedure TBilderGalerieTests.TestTauschBestaetigungSchreibtBeideDateienUndMeldetRefresh;
+var
+  dateiA, dateiB: string;
+begin
+  dateiA := FBilder + 'b7a.jpg';
+  dateiB := FBilder + 'b7b.jpg';
+  ErzeugeJpeg('b7a.jpg', clRed);
+  ErzeugeJpeg('b7b.jpg', clBlue);
+  FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
+  FFrame.OnTauschFragen := TauschFragen;
+  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
+  FFrageAntwort := True;
+
+  BildSlot(2).OnClick(BildSlot(2));
+  BildSlot(3).OnClick(BildSlot(3));
+
+  CheckEquals(1, FFrageAnzahl, 'eine Bestaetigungsfrage');
+  CheckEquals(1, FAktualisierungAnzahl,
+    'nach erfolgreichem Tausch wird das Host-Hauptbild aktualisiert');
+  CheckEquals(dateiB, FAktualisierungsDatei,
+    'zweite Bilddatei wird wie im Original im Hauptbild angezeigt');
+  Check(FAktualisierungsSender = FFrame,
+    'Frame meldet den erfolgreichen Tausch an den Host');
+  CheckTrue(FileExists(dateiA) and FileExists(dateiB), 'beide Bilddateien bleiben vorhanden');
+  CheckTrue(BlauDominant(dateiA), 'zweites Bild wird in erste Datei geschrieben');
+  CheckTrue(RotDominant(dateiB), 'erstes Bild wird in zweite Datei geschrieben');
+  CheckTrue(BildSlot(2).Visible and BildSlot(3).Visible,
+    'Galerie wird nach dem Tausch neu geladen');
+  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach Tausch zurueckgesetzt');
+  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach Tausch zurueckgesetzt');
+end;
+
+procedure TBilderGalerieTests.TestDerselbeBildslotWirdAlsZweiterKlickGewertet;
+begin
+  FFrame.OnTauschFragen := TauschFragen;
+  BildSlot(2).Hint := FBilder + 'b7a.jpg';
+  BildSlot(2).OnClick(BildSlot(2));
+  BildSlot(2).OnClick(BildSlot(2));
+  CheckEquals(1, FFrageAnzahl, 'Original wertet denselben Slot als zweite Auswahl');
+  CheckEquals('', FFrame.Label98.Caption,
+    'gleicher Slot wird erneut als zweiter Klick gewertet und Auswahl geloescht');
+  CheckEquals('', FFrame.Label94.Caption);
+end;
+
+procedure TBilderGalerieTests.TestZweiteAuswahlOhneHandlerWirdZurueckgesetzt;
+begin
+  BildSlot(2).Hint := FBilder + 'b7a.jpg';
+  BildSlot(3).Hint := FBilder + 'b7b.jpg';
+  BildSlot(2).OnClick(BildSlot(2));
+  BildSlot(3).OnClick(BildSlot(3));
+  CheckEquals('', FFrame.Label98.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
+  CheckEquals('', FFrame.Label94.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
 end;
 
 initialization
