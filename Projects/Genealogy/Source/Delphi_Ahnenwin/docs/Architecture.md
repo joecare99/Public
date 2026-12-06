@@ -8,7 +8,7 @@ Original-Binary zu verlieren:
 
 1. **Sprechende Properties/Komponenten** mit 3-Zeichen-Typpraefix (View-Schicht).
 2. **MVVM-inspirierte Aufgabentrennung**: View (Form) -> ViewModel -> Model und Services.
-3. **Tests** fuer alle neuen/geaenderten Helper und ViewModel-Methoden (DUnit).
+3. **Automatisierte Gates** fuer neue/geaenderte Logik: DUnit-Unit-Tests sowie klar markierte, ueber `tests.cmd` laufende Integrationstests auf Wegwerf-Fixtures.
 
 ## 2. Typpraefixe (3 Zeichen, verbindlich)
 
@@ -75,8 +75,13 @@ es werden weder `NotifyPropertyChanged` noch `ICommand` oder ein neues
 Binding-System eingefuehrt.
 
 - **View / Code-Behind**: Reagiert auf VCL-Events, liest Controls aus, ruft
-  das ViewModel auf und stellt dessen Ergebnisse dar. Dialoge, Fokus, Cursor
-  und Grid-Aktualisierung bleiben hier.
+  das ViewModel auf und stellt dessen Ergebnisse dar. Fokus, Cursor und
+  Grid-Aktualisierung bleiben hier. Modal-Dialoge werden schrittweise hinter
+  `IAHNDialogDienst` gekapselt; die produktive Implementierung bewahrt VCL-
+  Verhalten, Tests verwenden einen strikten Mock mit vorgegebenen Antworten
+  und Aufrufprotokoll. Neue/geänderte Logik erhält benannte DUnit-Gates in
+  `tests.cmd`; BDE-abhängige Fälle sind Integrationstests auf frischen
+  Wegwerfkopien, keine Tests gegen Produktiv- oder Golden-Dateien.
 - **ViewModel**: Bereitet Daten fuer die View auf (z. B. Anzeigetexte und
   Grid-Zeilen), nimmt Benutzeraktionen entgegen und delegiert sie an Model
   oder Service. Es kennt keine Forms oder Controls und fuehrt weder
@@ -116,7 +121,47 @@ Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
 BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
 `Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
 `TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
-Die DUnit-Suite umfasst 93 Tests.
+Die DUnit-Suite umfasste im letzten dokumentierten Lauf 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06).
+
+**Testbarkeitsgrenze (W1 und W2 abgenommen 2026-12-06):** Neue und
+geaenderte Logik erhaelt benannte DUnit-Gates. Der Dialogablauf der
+Datensicherung ist ueber `IAHNDialogDienst` (`AHNDialogDienst.pas`) hinter
+einen Produktionsadapter gekapselt; `TStriktDialogDienstMock` liefert
+Antworten in vorgegebener Reihenfolge und protokolliert jeden Aufruf. Die
+reine Funktion `SicherungsDialogAblauf` enthaelt die Ja/Nein/Abbrechen-
+Entscheidung ohne BDE und ohne Formular; `TForm1.datsich` uebernimmt nur noch
+die VCL-Ausfuehrung. Weitere `MessageDlg`/`ShowMessage`/`InputQuery`-Aufrufe
+bleiben bewusst unangetastet. Die schmale Sicherungsschnittstelle
+`IAHNSicherung` (`AHNSicherung.pas`) umschliesst den echten BDE-Leser und
+`.hej`-Schreiber; der Adapter injiziert nur fuer die Testdauer den W1-Mock.
+Der Golden-BDE-Integrationstest (`AHNGoldenTests.dpr`) ist ueber `tests.cmd`
+registriert und laeuft ausschliesslich auf einer frisch angelegten Temp-Kopie
+des versionierten Snapshots `Tests/Fixtures/M12`.
+`Data.hej` und `Test.hej` sind unveraenderliche Eingabe-/Erwartungsdateien;
+Bytes werden exakt verglichen, Datennebenwirkungen gegen einen Kontrolllauf
+getrennt geprueft. Fehlende Fixtures sind ein klarer Testfehler bzw. expliziter
+Skip mit Ursache, niemals ein gruener Fallback.
+
+**Geplanter Frame-Pilot (W3, noch nicht implementiert):** Als erster Tab wird
+die Bilderuebersicht `TabSheet9` untersucht. Komponenten, Events, globale
+Querbezüge und Lebenszyklus werden vor dem Verschieben inventarisiert. Der
+Frame erhaelt Personenkontext und Auswahl-Callback explizit; DUnit prueft DFM-
+Streaming, Host-Integration und die vom Form getrennte Zustands-/Resetlogik.
+Kein Zugriff des Frames auf globales `Form1`; keine weiteren Tabs werden im
+Pilot mit umgebaut.
+
+**Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
+Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)
+und die Bildoperationen (B4.3, Service + ViewModel + View). Reine
+Sichtdaten-Aufbereitung liegt in `AHNAnzeigeVM.pas` und `AHNHelpers`, die
+UI-Aktualisierung bleibt in `TForm1`, Datei- und Facharbeit liegt in den
+Services `AHNBildService` und `AHNKonfiguration`. Der direkte Zugriff auf
+`DataModule2` im Code-Behind bleibt die oben beschriebene, ausdruecklich
+dokumentierte Legacy-Grenze der datengebundenen VCL-Formulare; sie ist kein
+Beleg fuer eine vollstaendige View->ViewModel->Model-Kapselung. Die M2-Sonde
+auf einer frischen Wegwerfkopie bestaetigt Personenwechsel, leere Felder und
+Familienbezuege fuer alle acht Personen; der Originalvergleich ist davon
+getrennt und bleibt in E1 blockiert.
 
 ## 6. Globale Variablen (gvar_* -> sprechende Namen)
 
@@ -149,7 +194,17 @@ Adressdokumentation erhalten.
 - `Tests/TestViewModel.pas`: ViewModel-Methoden ohne UI.
 - `Tests/TestSmoke.pas`: erzeugt DataModule2 und die Formen gegen das konfigurierte
   BDE-Datenverzeichnis und prueft Komponenten/Initialisierung.
-- `tests.cmd` im Projektwurzelverzeichnis: baut und startet die Testsuite.
+- Dialoge werden für testbare Abläufe hinter `IAHNDialogDienst` abstrahiert.
+  Der Produktionsadapter ruft VCL auf; DUnit-Mocks liefern Antworten und
+  protokollieren/prüfen Aufrufe. Der Dienst ersetzt weder die fachliche
+  Sicherungslogik noch den echten Schreiber in Integrationstests.
+- BDE-Integrationstests laufen über dieselbe DUnit-Suite, aber ausschließlich
+  auf zur Laufzeit frisch angelegten Wegwerfkopien. Eingabe-Fixtures und Golden
+  Referenzen sind schreibgeschützt; fehlende Fixture/Voraussetzung muss als
+  expliziter Fehler/Skip mit Begründung erscheinen und darf nicht als Erfolg
+  gezählt werden.
+- `tests.cmd` im Projektwurzelverzeichnis: baut und startet die Suite samt
+  registrierten Unit- und Integrationstests.
 
 ## 5. Verifikation nach jeder Aenderung
 

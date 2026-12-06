@@ -18,6 +18,8 @@ uses
   TestBild in 'TestBild.pas',
   TestStart in 'TestStart.pas',
   TestKonfiguration in 'TestKonfiguration.pas',
+  TestDialogDienst in 'TestDialogDienst.pas',
+  TestSicherung in 'TestSicherung.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

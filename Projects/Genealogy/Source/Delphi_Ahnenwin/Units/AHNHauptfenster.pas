@@ -13,7 +13,7 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst;
 
 type
   TForm1 = class(TForm)
@@ -11375,6 +11375,7 @@ procedure TForm1.datsich;
 var
   nummer, laufnummer, i: Integer;
   f: TextFile;
+  ergebnis: TSicherungsDialogErgebnis;
 begin
   //005DCD54: Datensicherung: Die Personentabelle und die Nachtabellen
   //mrg/adop/ortv/quellv werden als Textzeilen in eine .hej-Datei
@@ -11382,20 +11383,21 @@ begin
   //Ausgangsdatensatz zurueckgesetzt.
   nummer := DataModule2.Table1Nummer.AsInteger;
   SaveDialog1.FileName := '';
-  if MessageDlg('Datensicherung ?', mtCustom, [mbYes, mbNo], 0) <> mrYes then
+  { W1: die beiden Pilot-Dialoge laufen ueber die schmale Dienstgrenze.
+    Der Adapter reicht Text, Typ, Buttons, Default und die SaveDialog-
+    Eigenschaften unveraendert an die VCL weiter; 005DCD54 bleibt erhalten. }
+  ergebnis := SicherungsDialogAblauf(DialogDienst, SaveDialog1,
+    'hej', 'Sicherungs-Dateien (*.hej)|*.hej', [ofHideReadOnly]);
+  if ergebnis.AntwortFrage <> daJa then
   begin
     anzeigen;
     Exit;
   end;
+  if ergebnis.AntwortZiel <> daJa then Exit;
 
-  SaveDialog1.DefaultExt := 'hej';
-  SaveDialog1.Filter := 'Sicherungs-Dateien (*.hej)|*.hej';
-  SaveDialog1.Options := [ofHideReadOnly];
-  if not SaveDialog1.Execute then Exit;
-
-  if Trim(SaveDialog1.FileName) > '.hej' then
+  if ergebnis.Schreiben then
   begin
-    AssignFile(f, SaveDialog1.FileName);
+    AssignFile(f, ergebnis.ZielDatei);
     Rewrite(f);
     if IOResult <> 0 then Exit;
 
@@ -11740,7 +11742,12 @@ begin
   gModus := 'CHNT';
   PageControl1.ActivePage := TabSheet2;
   speich1;
-  System.Assign(HTMLDatei, 'chnt.xml');
+  { B3.4b/M7: das Original schrieb 'chnt.xml' relativ in das
+    Arbeitsverzeichnis, Browser() liest aber gDatenPfad + 'chnt.xml'.
+    Bei getrenntem Datenordner landete die erzeugte Datei sonst im fremden
+    CWD und die Anzeige zeigte die alte Datei. Der Dateiname selbst bleibt
+    unveraendert; nur die Pfadbasis folgt gDatenPfad. }
+  System.Assign(HTMLDatei, gDatenPfad + 'chnt.xml');
   Rewrite(HTMLDatei);
   try
     WriteLn(HTMLDatei, '<?xml version="1.0" encoding=' + #$22 + 'ISO-8859-1' + #$22 + '?>');

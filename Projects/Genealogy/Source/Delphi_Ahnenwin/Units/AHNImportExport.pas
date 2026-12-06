@@ -8929,6 +8929,12 @@ begin
     mit AOwner=Self (ecx=[ebp-4], dl=1), danach 43 FieldDefs. }
   local := TTable.Create(Self);                                //005AFC04..13
   local.TableType := ttParadox;                                //005AFC16..1B
+  { B3.4/M13: das Original legte 'ahntab' ohne DatabaseName an und
+    erreichte den Datenordner nur ueber den Start-CWD-Wechsel. Nach dem
+    Entfernen dieses Wechsels landete die Hilfstabelle im fremden CWD.
+    Die explizite Basis auf gDatenPfad stellt das urspruengliche wirksame
+    Ziel wieder her; die benutzergewaehlte DB-Quelle bleibt Table23. }
+  local.DatabaseName := gDatenPfad;
   local.TableName := 'ahntab';                                 //005AFC20..28
   local.FieldDefs.Clear;                                       //005AFC2D..35
   local.FieldDefs.Add('n', ftAutoInc, 0, True);                //005AFC47
