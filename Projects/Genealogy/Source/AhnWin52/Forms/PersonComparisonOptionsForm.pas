@@ -3,7 +3,7 @@ unit PersonComparisonOptionsForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, Buttons, ExtCtrls;
 type
   TPersonComparisonOptionsForm=class(TForm)
@@ -59,7 +59,7 @@ var
 
 implementation
 
-{$R *.DFM}
+{$R *.dfm}
 
 procedure TPersonComparisonOptionsForm.BitBtn4Click(Sender : TObject);
 begin

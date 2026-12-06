@@ -71,10 +71,48 @@ Die Familienprojektion prüft damit auch zwei Kinder zur Nr. 51 sowie eine
 gemeinsame Vaterreferenz bei Nr. 50 und 52. Nr. 50 und 53 teilen nur den
 ungültigen Mutterverweis 999 und werden deshalb nicht als Geschwister geführt.
 
-Die Probe erzeugt auch `MRG.DB` mit Treiber `intl`. Zwei reziproke Paare
-prüfen, dass pro Person nur eigene Zeilen erscheinen, aber verschiedene
-Ereignisse für denselben Partner erhalten bleiben. Ein weiterer Satz verweist
-auf eine fehlende Person. Die Testwerte `Köln` und `Test ¢` prüfen die
-Dekodierung als CP437; `¢` unterscheidet CP437 hier von CP850. Die Vorschau
-behält die gelesene Zeilenreihenfolge bei; die historische `num`-Indexsortierung
-und die Prüfung auf fehlende Gegenzeilen sind nicht Teil dieses Schritts.
+Die Probe erzeugt eine `MRG.DB` nach dem dokumentierten Schema mit `intl`-Treiber
+und `num`-Index (`Nummer`, `Indj`, `Indm`, Primärschlüssel-Suffix `Numr`). Die BDE-
+Reihenfolge lautet für Besitzer 50 `Numr=1,6,5,3,9` und für Besitzer 15
+`Numr=2,8,4,10`; sie stimmt mit der Nur-Lese-Projektion überein. Zwei gleiche
+passende Gegenzeilen machen das erste Ereignis absichtlich mehrdeutig, während
+das spätere Ereignis desselben Paars eine eindeutige Gegenzeile behält. Ein
+weiterer einseitiger Datensatz und ein verwaister Partnerverweis prüfen, dass
+fehlende Gegenzeilen und fehlende Personen unterscheidbar bleiben. Die Vorschau
+liest Heirats-, Standesamts- und Trennungsdaten, Texte und Belegtexte (`Hqu`,
+`Saqu`, `Schqu`). Der historische Code sucht diese Werte
+über `Table38.Titel`; sie sind daher Titeltexte und keine Quellennummern.
+Synthetische Werte mit Umlaut prüfen ihre CP437-Dekodierung. `sour2.DB` wird
+im Nur-Lese-Modus mit ANSIINTL-Sortierkennung ausgewertet. Der `tit`-Index
+ist nicht eindeutig: BDE-`FindKey('DOPPELT')` positioniert auf Nr. 2 und die
+folgenden passenden Indexzeilen sind 2, 3 und 4. Der Test `a` liefert
+7, 8 und 9; `FindKey('a ')` positioniert ebenfalls auf Nr. 7, während der
+trim-basierte Vergleich dort keinen exakten Treffer findet. Auch Titel mit
+Akzenten können in der BDE-Collation gleichwertig sein: `Kirchenbuch Köln`
+findet sowohl Nr. 1 als auch Nr. 17; die Vorschau zählt beide und weist keine
+Metadaten zu. Andere Akzentvarianten bleiben getrennt (`Oertliche Sammlung` → 5,
+`Örtliche Sammlung` → 6). Die OS-Locale (Windows user locale bzw. Unix
+`LC_COLLATE`) wird für den Titelvergleich verwendet. Metadaten übernimmt die
+Vorschau trotz möglicher BDE-`FindKey`-Positionierung nur bei unverändertem
+Titeltext, um
+Treffer wie `a ` → Indexposition `a` nicht als Metadatenfund fehlzudeuten.
+Unix-`C`/`POSIX`-Locale wird bei vorhandenen Quellen abgelehnt. Diese BDE-Installation meldet für
+`ANSIINTL` die Sortierkennung `ANSIINTL`; der installierte generische Locale-
+Treiber und die konkrete OS-Locale können dennoch abweichen. Das ist im
+Zielbetrieb mit den tatsächlich verwendeten Titeln weiter abzugleichen.
+Nicht-ASCII-Titel, die nicht verlustfrei nach CP1252 abgebildet werden können,
+werden auf Unix nicht kollationiert. Geladen werden nur `Abk`, `Ereig`, `Von`,
+`Bis`, `Standort`, `Rep`, `Bestand` und `Med`, keine Memo-Felder. `Köln` sowie
+`Test ¢` prüfen ebenfalls die CP437-Dekodierung. Ein Gegenpaar mit ergänzenden Standesamts-/Trennungs-
+details zeigt, dass Paarerkennung nur auf gemeinsamen Basisdaten beruht;
+erweiterte Details verhindern die Erkennung nicht. Der synthetische doppelte
+Gegenverweis wird gezählt und als mehrdeutig angezeigt, ohne eine Zeile
+auszuwählen.
+
+Die optionale Sortierprobe (`--intl850 --sort-probe`) fügt absichtlich
+Nicht-Datumswerte ein und protokolliert neben der Recordfolge die originalen
+`Indj`-/`Indm`-Werte. BDE-`intl` ordnet den CP437-Wert `#129` im Jahresfeld vor
+`1930` ein und liefert die Reihenfolge `11,1,6,5,3,9,14,15,12,13`; im Monatsfeld
+liegt `0#129` vor `0z`. Der einfache Byte/Textvergleich der Vorschau kann das
+nicht reproduzieren. Daher lehnt sie nicht-ASCII-Sortierwerte weiterhin
+vorsichtshalber ab; die normale Fixture bleibt bei ASCII-Sortierwerten.

@@ -21,6 +21,13 @@ uses
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
 
+{ 00582C24: deutsches Datum in ein GEDCOM-Datum umwandeln. }
+function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;
+
+{ Position eines Kalendertages in den vier-Monats-StringGrid-Blöcken. }
+procedure GregorianKalenderPosition(Jahr, Monat, Tag: Integer;
+  out Spalte, Zeile: Integer);
+
 { 005D31EC: Datumsnormalisierer der Unit1. }
 function DatumNormalisiertUnit1(const ADatum: AnsiString): AnsiString;
 
@@ -139,6 +146,137 @@ var
 begin
   s := '000000' + IntToStr(n);
   Result := Copy(s, Length(s) - 5, 6);
+end;
+
+function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;
+var
+  MonthNumber: Integer;
+  MonthName: AnsiString;
+  S, UpperDate: AnsiString;
+begin
+  MonthNumber := 0;
+  try
+    MonthNumber := StrToInt(AMonat);
+  except
+    { The original formatter handles nonnumeric/empty months through its
+      exception path and falls back to the numeric dotted date. }
+  end;
+
+  MonthName := '';
+  case MonthNumber of
+    1: MonthName := 'JAN';
+    2: MonthName := 'FEB';
+    3: MonthName := 'MAR';
+    4: MonthName := 'APR';
+    5: MonthName := 'MAY';
+    6: MonthName := 'JUN';
+    7: MonthName := 'JUL';
+    8: MonthName := 'AUG';
+    9: MonthName := 'SEP';
+    10: MonthName := 'OCT';
+    11: MonthName := 'NOV';
+    12: MonthName := 'DEC';
+  end;
+
+  S := Format('%2s', [ATag]) + ' ' + MonthName + ' ' + Format('%4s', [AJahr]);
+  if MonthName = '' then
+    S := Format('%2s', [ATag]) + '.' + Format('%2s', [AMonat]) + '.' +
+      Format('%4s', [AJahr]);
+
+  Result := '';
+  if Pos('um*UM*ca*CA*VO*vo*na*NA*ER*er', ATag) = 0 then
+    Result := S;
+
+  UpperDate := UpperCase(S);
+  if Pos('UM', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'ABT ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'ABT ' + AJahr;
+    end;
+  end
+  else if Pos('CA', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'ABT ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'ABT ' + AJahr;
+    end;
+  end
+  else if Pos('VO', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'BEF ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'BEF ' + AJahr;
+    end;
+  end
+  else if Pos('NA', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'AFT ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'AFT ' + AJahr;
+    end;
+  end
+  else if Pos('ER', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'CAL ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'CAL ' + AJahr;
+    end;
+  end
+  else if Trim(ATag) = '' then
+  begin
+    Result := MonthName + ' ' + AJahr;
+    if Trim(AMonat) = '' then
+      Result := AJahr;
+  end;
+end;
+
+procedure GregorianKalenderPosition(Jahr, Monat, Tag: Integer;
+  out Spalte, Zeile: Integer);
+var
+  StartMonat, LaufMonat, LaufTag, LetzterTag, Wochentag: Integer;
+begin
+  if (Monat < 1) or (Monat > 12) or (Tag < 1) or
+     (Tag > DaysInAMonth(Jahr, Monat)) then
+    raise EConvertError.Create('Ungültiges gregorianisches Kalenderdatum');
+
+  { Mirrors Kal's original grid orientation: weekday selects the row
+    (Sunday=0 .. Saturday=6), while the column counts weeks. edi starts at
+    1 for each grid, advances by two at each month start, and once after
+    Saturdays. }
+  StartMonat := ((Monat - 1) div 4) * 4 + 1;
+  Spalte := 1;
+  for LaufMonat := StartMonat to Monat do
+  begin
+    if LaufMonat = Monat then
+      LetzterTag := Tag
+    else
+      LetzterTag := DaysInAMonth(Jahr, LaufMonat);
+
+    for LaufTag := 1 to LetzterTag do
+    begin
+      if LaufTag = 1 then
+        Inc(Spalte, 2);
+      Wochentag := DayOfWeek(EncodeDate(Jahr, LaufMonat, LaufTag));
+      if (LaufMonat = Monat) and (LaufTag = Tag) then
+      begin
+        Zeile := Wochentag - 1;
+        Exit;
+      end;
+      if Wochentag = 7 then
+        Inc(Spalte);
+    end;
+  end;
 end;
 
 function DatumNormalisiertUnit1(const ADatum: AnsiString): AnsiString;

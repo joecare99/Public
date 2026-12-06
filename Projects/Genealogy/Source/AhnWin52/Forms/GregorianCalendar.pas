@@ -3,7 +3,7 @@ unit GregorianCalendar;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  LCLType, SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons, Grids,
   GregorianCalendarViewModelIntf;
 
@@ -100,7 +100,7 @@ uses
   GregorianCalendarPrintCompatibilityError,
   GregorianCalendarPrintWorkflow;
 
-{$IFDEF FPC} {$R *.LFM} {$ELSE} {$R *.DFM} {$ENDIF}
+{$IFDEF FPC} {$R *.lfm} {$ELSE} {$R *.DFM} {$ENDIF}
 
 function TGregorianCalendarForm.RequireViewModel: IGregorianCalendarViewModel;
 begin

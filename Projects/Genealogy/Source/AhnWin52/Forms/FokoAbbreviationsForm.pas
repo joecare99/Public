@@ -3,7 +3,7 @@ unit FokoAbbreviationsForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls;
 type
   TFokoAbbreviationsForm=class(TForm)
@@ -25,7 +25,7 @@ var
 
 implementation
 
-{$R *.DFM}
+{$R *.dfm}
 
 procedure TFokoAbbreviationsForm.FormShow(Sender : TObject);
 var

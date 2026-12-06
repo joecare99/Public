@@ -32,68 +32,61 @@ uses
     silently dropped. The original binary links the unit as well (it is
     present in the decompilation as jpeg.pas). }
   JPEG,
-  Unit1  in 'Units\Unit1.pas',
-  Unit2  in 'Units\Unit2.pas',
-  Unit3  in 'Units\Unit3.pas',
-  Unit4  in 'Units\Unit4.pas',
-  Unit5  in 'Units\Unit5.pas',
-  Unit6  in 'Units\Unit6.pas',
-  Unit7  in 'Units\Unit7.pas',
-  Unit8  in 'Units\Unit8.pas',
-  Unit9  in 'Units\Unit9.pas',
-  Unit10 in 'Units\Unit10.pas',
-  Unit11 in 'Units\Unit11.pas',
-  Unit12 in 'Units\Unit12.pas',
-  Unit13 in 'Units\Unit13.pas',
-  Unit14 in 'Units\Unit14.pas',
-  Unit15 in 'Units\Unit15.pas',
-  Unit16 in 'Units\Unit16.pas',
-  Unit17 in 'Units\Unit17.pas',
-  Unit18 in 'Units\Unit18.pas',
-  Unit19 in 'Units\Unit19.pas',
-  Unit20 in 'Units\Unit20.pas',
-  Unit21 in 'Units\Unit21.pas',
-  Unit22 in 'Units\Unit22.pas',
-  Unit23 in 'Units\Unit23.pas',
-  Unit24 in 'Units\Unit24.pas',
-  Unit25 in 'Units\Unit25.pas',
-  Unit26 in 'Units\Unit26.pas',
-  Unit27 in 'Units\Unit27.pas',
-  Unit28 in 'Units\Unit28.pas',
-  Unit29 in 'Units\Unit29.pas',
-  Unit30 in 'Units\Unit30.pas',
-  Unit31 in 'Units\Unit31.pas',
-  Unit32 in 'Units\Unit32.pas',
-  Unit33 in 'Units\Unit33.pas',
-  Unit34 in 'Units\Unit34.pas',
-  Unit35 in 'Units\Unit35.pas',
-  Unit36 in 'Units\Unit36.pas',
-  Unit37 in 'Units\Unit37.pas',
-  Unit38 in 'Units\Unit38.pas',
-  Unit39 in 'Units\Unit39.pas',
-  Unit40 in 'Units\Unit40.pas';
+  AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
+  AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
+  AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
+  AHNImportExport  in 'Units\AHNImportExport.pas',
+  AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
+  AHNBericht5  in 'Units\AHNBericht5.pas',
+  AHNGregorianischerKalender  in 'Units\AHNGregorianischerKalender.pas',
+  AHNRevolutionskalender  in 'Units\AHNRevolutionskalender.pas',
+  AHNSplash  in 'Units\AHNSplash.pas',
+  AHNUeber  in 'Units\AHNUeber.pas',
+  AHNBrowserOstern in 'Units\AHNBrowserOstern.pas',
+  AHNFamiliengrafik in 'Units\AHNFamiliengrafik.pas',
+  AHNGrafikoptionen in 'Units\AHNGrafikoptionen.pas',
+  AHNVerwandtschaftsgrafik in 'Units\AHNVerwandtschaftsgrafik.pas',
+  AHNOrtsliste in 'Units\AHNOrtsliste.pas',
+  AHNZentralerBericht in 'Units\AHNZentralerBericht.pas',
+  AHNDruckvorschau in 'Units\AHNDruckvorschau.pas',
+  AHNFamilienblattParameter in 'Units\AHNFamilienblattParameter.pas',
+  AHNGlobaleSuche in 'Units\AHNGlobaleSuche.pas',
+  AHNListenParameter in 'Units\AHNListenParameter.pas',
+  AHNFokoErstellen in 'Units\AHNFokoErstellen.pas',
+  AHNFokoBearbeiten in 'Units\AHNFokoBearbeiten.pas',
+  AHNTinyTafelParameter in 'Units\AHNTinyTafelParameter.pas',
+  AHNFokoBericht in 'Units\AHNFokoBericht.pas',
+  AHNOFBParameter in 'Units\AHNOFBParameter.pas',
+  AHNBericht25 in 'Units\AHNBericht25.pas',
+  AHNGedcomSchreiben in 'Units\AHNGedcomSchreiben.pas',
+  AHNGedcomParameter in 'Units\AHNGedcomParameter.pas',
+  AHNNamensliste in 'Units\AHNNamensliste.pas',
+  AHNQuellenliste in 'Units\AHNQuellenliste.pas',
+  AHNQuelleBearbeiten in 'Units\AHNQuelleBearbeiten.pas',
+  AHNFokoFeldauswahl in 'Units\AHNFokoFeldauswahl.pas',
+  AHNFamilienblattBilder in 'Units\AHNFamilienblattBilder.pas',
+  AHNOrtBearbeiten in 'Units\AHNOrtBearbeiten.pas',
+  AHNNamenUmbenennen in 'Units\AHNNamenUmbenennen.pas',
+  AHNFokoVergleichParameter in 'Units\AHNFokoVergleichParameter.pas',
+  AHNBerufsliste in 'Units\AHNBerufsliste.pas',
+  AHNBerufUmbenennen in 'Units\AHNBerufUmbenennen.pas',
+  AHNFokoAbkuerzungen in 'Units\AHNFokoAbkuerzungen.pas',
+  AHNHofnamenliste in 'Units\AHNHofnamenliste.pas',
+  AHNHofnamenUmbenennen in 'Units\AHNHofnamenUmbenennen.pas';
 
 {$R *.res}
 
 begin
-  { The program works with relative paths (the picture directory "Bilder",
-    the BDE alias, par.cfg, style.css) and with the BDE, which creates
-    its PDOXUSRS.NET in the current directory. The original program
-    therefore has to be started from the directory that holds its data.
-
-    The reconstruction is more flexible: the directory of the data is
-    looked for by AHNStart (parameter, AHNWIN51.ini, the directory of the
-    program file, the current directory). The current directory is then
-    set to it, so that the data is found no matter from where the program
-    was started. }
-  DatenVerzeichnisSetzen;
-
-  { The BDE of Delphi 9 places its net file in the root of the drive when
-    it has no configuration file, and a normal user may not write there
-    ("Fehler beim Initialisieren des Netzwerkes / Zugriff verweigert").
-    The net file belongs next to the data, so its directory is set
-    explicitly. The session is not yet active at this point. }
-  Session.NetFileDir := DatenVerzeichnis;
+  { B3.2/B3.4: resolve the data directory exactly once, before the BDE and
+    any form is initialized. AHNStart keeps the original order of
+    preference (parameter, AHNWIN51.ini, data next to the EXE, data in the
+    inherited working directory, EXE directory as last resort), freezes
+    relative values against the working directory inherited at start and
+    reports a missing AWD.DB with the directory actually used. Since B3.4
+    the process working directory is no longer switched here; all file and
+    BDE accesses use the explicit path gDatenPfad. The only remaining CWD
+    coupling is the documented BDE alias fallback for paths > 120 chars. }
+  DatenpfadVorbereiten;
 
   Application.Initialize;
   Application.Title := 'AHNENWIN 5.1';
@@ -109,16 +102,8 @@ begin
     appears, and Update has exactly that effect. }
   SplashZeigen;
 
-  { The order of the forms is the order of the original program. The data
-    module is NOT created here: TForm1.FormCreate creates it, exactly as
-    the original does. }
-  { The data module is created before the forms. The original program
-    creates it in TForm1.FormCreate, but the resources of the forms refer
-    to it by name ("DataSource = DataModule2.DataSource1"), and the
-    reader of the resources dereferences the global variable while it
-    streams. If the data module does not exist yet, that is an access
-    violation. TForm1.FormCreate only creates the data module when it
-    does not exist yet, so that there is always exactly one. }
+  { Create the data module before any form DFM that references it. This
+    avoids stream-reader failures on DataSource links to DataModule2. }
   Application.CreateForm(TDataModule2, DataModule2);
 
   Application.CreateForm(TForm1, Form1);
