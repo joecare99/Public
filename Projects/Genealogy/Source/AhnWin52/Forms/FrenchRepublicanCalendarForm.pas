@@ -42,7 +42,7 @@ var
 
 implementation
 
-{$IFDEF FPC} {$R *.LFM}       {$ELSE} {$R *.DFM}       {$ENDIF}
+{$IFDEF FPC} {$R *.lfm}       {$ELSE} {$R *.DFM}       {$ENDIF}
 
 uses
   FrenchRepublicanComplementaryDays;

@@ -21,8 +21,11 @@ type
 implementation
 
 uses
-  ComCtrls, Windows, Forms, Messages, StdCtrls, SysUtils, Unit14, Unit33,
+  ComCtrls, LCLIntf, LCLType, Forms, StdCtrls, SysUtils, Unit14, Unit33,
   FokoAbbreviationsForm, frmAhnenWinMain;
+
+const
+  WM_NEXTDLGCTL = $0028;
 
 type
   TPlaceDialogCloseRecorder = class

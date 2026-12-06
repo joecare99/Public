@@ -26,6 +26,7 @@ type
     procedure RelatedNavigationPreservesSearchAndReturnsInOrder;
     procedure ReadSyntheticParadoxFile;
     procedure ReadSyntheticIntl850File;
+    procedure InvalidTenantSwitchRetainsCurrentData;
   end;
 
 implementation
@@ -211,6 +212,9 @@ var
   Provider: IIndexedLookupProvider;
   Matches: TIndexedLookupResult;
   PartnershipsAvailable: Boolean;
+  UI: TSearchUI;
+  ActiveTenant: TLabel;
+  Failed: Boolean;
 begin
   Directory := GetEnvironmentVariable('AHNWIN52_GEBA_TEST_FIXTURE');
   if Directory = '' then
@@ -233,6 +237,33 @@ begin
   AssertEquals(10, Matches.CandidateRecordNumbers[0]);
   Matches := FindPersonSearchCandidates(Provider, 'Niemals', 'Anna');
   AssertEquals(0, Length(Matches.CandidateRecordNumbers));
+  UI := TSearchUI.Create;
+  try
+    UI.Form.SetPeople([SamplePerson(99, 'Vorherig', 'Mandant', '')]);
+    UI.Search('99', '');
+    AssertTrue(Pos('Nr. 99', UI.Detail.Text) = 1);
+    UI.Form.OpenTenantDirectory(Directory);
+    ActiveTenant := UI.Form.FindComponent('lblActiveTenant') as TLabel;
+    AssertTrue(Pos(ExpandFileName(Directory), ActiveTenant.Caption) > 0);
+    AssertEquals(0, UI.Candidates.Count);
+    AssertEquals('', UI.Detail.Text);
+    UI.Search('10', '');
+    AssertEquals(1, UI.Candidates.Count);
+    AssertTrue(Pos('Alpha', UI.Candidates.Items[0]) > 0);
+    Failed := False;
+    try
+      UI.Form.OpenTenantDirectory('');
+    except
+      on E: EReadOnlyPersonSearch do
+        Failed := True;
+    end;
+    AssertTrue('The empty directory must be rejected.', Failed);
+    AssertTrue(Pos(ExpandFileName(Directory), ActiveTenant.Caption) > 0);
+    AssertEquals(1, UI.Candidates.Count);
+    AssertTrue(Pos('Nr. 10', UI.Detail.Text) = 1);
+  finally
+    UI.Free;
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.PersonDetailsShowOnlyAvailableValues;
@@ -446,6 +477,31 @@ begin
   CheckMatches('özil', 'René', [58, 57]);
   CheckMatches('Ozil', 'Rene', [59]);
   CheckMatches('Müller', 'Nichtvorhanden', []);
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.InvalidTenantSwitchRetainsCurrentData;
+var
+  UI: TSearchUI;
+  Failed: Boolean;
+begin
+  UI := TSearchUI.Create;
+  try
+    UI.Search('Alpha', 'Anna');
+    Failed := False;
+    try
+      UI.Form.OpenTenantDirectory('');
+    except
+      on E: EReadOnlyPersonSearch do
+        Failed := True;
+    end;
+    AssertTrue('The empty directory must be rejected.', Failed);
+    AssertEquals(1, UI.Candidates.Count);
+    AssertTrue(Pos('Nr. 10', UI.Detail.Text) = 1);
+    AssertEquals('Mandant: (keiner geöffnet)',
+      (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+  finally
+    UI.Free;
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.ChildrenAndSiblingsUseOnlyValidParentLinks;

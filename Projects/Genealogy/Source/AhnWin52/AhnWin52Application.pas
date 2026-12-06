@@ -16,21 +16,14 @@ uses
 procedure RunPersonSearchPreview;
 var
   SearchForm: TReadOnlyPersonSearchForm;
-  People: TSearchPeople;
-  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
 begin
   try
-    if ParamCount <> 2 then
+    if not (ParamCount in [1, 2]) then
       raise EReadOnlyPersonSearch.Create(
-        'Aufruf: AHNWIN52 --read-only <Testdatenverzeichnis>');
-    People := ReadSearchPeople(ParamStr(2));
-    ReadSearchPartnerships(ParamStr(2), People, PartnershipsAvailable);
-    if PartnershipsAvailable then
-      ResolveSearchPartnershipSources(ParamStr(2), People, SourceMetadataAvailable)
-    else
-      SourceMetadataAvailable := False;
+        'Aufruf: AHNWIN52 --read-only [Mandantenverzeichnis]');
     Application.CreateForm(TReadOnlyPersonSearchForm, SearchForm);
-    SearchForm.SetPeople(People, PartnershipsAvailable, SourceMetadataAvailable);
+    if ParamCount = 2 then
+      SearchForm.OpenTenantDirectory(ParamStr(2));
   except
     on E: Exception do
     begin

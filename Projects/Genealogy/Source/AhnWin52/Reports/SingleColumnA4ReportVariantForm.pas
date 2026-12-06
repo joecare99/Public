@@ -61,7 +61,7 @@ var
 
 implementation
 
-{$IFDEF FPC} {$R *.LFM}  {$ELSE} {$R *.DFM}  {$ENDIF} 
+{$IFDEF FPC} {$R *.lfm}  {$ELSE} {$R *.DFM}  {$ENDIF} 
 
 procedure TSingleColumnA4ReportVariantForm._PROC_005338D0(Sender : TObject);
 begin

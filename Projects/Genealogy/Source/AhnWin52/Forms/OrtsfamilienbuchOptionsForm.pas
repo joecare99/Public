@@ -3,7 +3,8 @@ unit OrtsfamilienbuchOptionsForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics, DB,
+  {$IFDEF FPC} LCLType, {$ELSE} Windows, Messages, {$ENDIF}
+  SysUtils, Classes, Graphics, DB,
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons;
   
 type
@@ -125,7 +126,7 @@ procedure RefreshFieldLists(FieldListForm: TOrtsfamilienbuchOptionsForm;
 implementation
 
 {$IFDEF FPC}
-{$R *.LFM}
+{$R *.lfm}
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}

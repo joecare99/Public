@@ -19,11 +19,14 @@ type
     FCurrentNumber: LongInt;
     FSurname, FGivenNames: TEdit;
     FCandidates, FRelated: TListBox;
-    FOpenRelated, FBack: TButton;
+    FSearchButton, FResetButton, FOpenRelated, FBack: TButton;
     FDetail: TMemo;
     FStatus: TLabel;
+    FActiveTenantLabel: TLabel;
+    FActiveTenantDirectory: string;
     procedure Search(Sender: TObject);
     procedure ClearSearch(Sender: TObject);
+    procedure SelectTenant(Sender: TObject);
     procedure ShowCandidate(Sender: TObject; User: Boolean);
     procedure OpenRelated(Sender: TObject);
     procedure GoBack(Sender: TObject);
@@ -37,18 +40,22 @@ type
     procedure SetPeople(const People: TSearchPeople;
       PartnershipsAvailable: Boolean = False;
       SourceMetadataAvailable: Boolean = False);
+    procedure OpenTenantDirectory(const Directory: string);
   end;
 
 implementation
 
 uses
-  SysUtils, Controls, ExtCtrls, LCLType, PersonSearchLookupRequest;
+  SysUtils, Controls, ExtCtrls, LCLType, Dialogs, Menus,
+  PersonSearchLookupRequest;
 
 constructor TReadOnlyPersonSearchForm.Create(AOwner: TComponent);
 var
   Panel, DetailsPanel, RelatedPanel, NavigationPanel: TPanel;
   LabelControl: TLabel;
   Button: TButton;
+  MainMenu: TMainMenu;
+  FileMenu, OpenTenantItem: TMenuItem;
 begin
   inherited CreateNew(AOwner);
   Caption := 'AHNENWIN 5.2 – Personensuche (Nur-Lese-Vorschau)';
@@ -61,8 +68,18 @@ begin
   Panel := TPanel.Create(Self);
   Panel.Parent := Self;
   Panel.Align := alTop;
-  Panel.Height := 92;
+  Panel.Height := 112;
   Panel.BevelOuter := bvNone;
+
+  MainMenu := TMainMenu.Create(Self);
+  FileMenu := TMenuItem.Create(MainMenu);
+  FileMenu.Caption := '&Datei';
+  MainMenu.Items.Add(FileMenu);
+  OpenTenantItem := TMenuItem.Create(MainMenu);
+  OpenTenantItem.Caption := 'Mandant öffnen/wechseln...';
+  OpenTenantItem.OnClick := @SelectTenant;
+  FileMenu.Add(OpenTenantItem);
+  Menu := MainMenu;
 
   FSurname := TEdit.Create(Self);
   FSurname.Name := 'edtSurname';
@@ -90,17 +107,25 @@ begin
   Button.Caption := '&Suchen';
   Button.Default := True;
   Button.OnClick := @Search;
+  FSearchButton := Button;
   Button := TButton.Create(Self);
   Button.Name := 'btnReset';
   Button.Parent := Panel;
   Button.SetBounds(581, 30, 100, 28);
   Button.Caption := 'Z&urücksetzen';
   Button.OnClick := @ClearSearch;
+  FResetButton := Button;
 
   FStatus := TLabel.Create(Self);
   FStatus.Name := 'lblStatus';
   FStatus.Parent := Panel;
   FStatus.SetBounds(12, 66, 660, 18);
+  FActiveTenantLabel := TLabel.Create(Self);
+  FActiveTenantLabel.Name := 'lblActiveTenant';
+  FActiveTenantLabel.Parent := Panel;
+  FActiveTenantLabel.AutoSize := False;
+  FActiveTenantLabel.SetBounds(12, 88, 850, 18);
+  FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
   DetailsPanel := TPanel.Create(Self);
   DetailsPanel.Parent := Self;
   DetailsPanel.Align := alBottom;
@@ -161,6 +186,12 @@ begin
   FCandidates.Align := alClient;
   FCandidates.BorderSpacing.Around := 12;
   FCandidates.OnSelectionChange := @ShowCandidate;
+  FSurname.Enabled := False;
+  FGivenNames.Enabled := False;
+  FSearchButton.Enabled := False;
+  FResetButton.Enabled := False;
+  FCandidates.Enabled := False;
+  FRelated.Enabled := False;
   ActiveControl := FSurname;
 end;
 
@@ -174,7 +205,52 @@ begin
   FPeople := NewPeople;
   FPartnershipsAvailable := PartnershipsAvailable;
   FSourceMetadataAvailable := SourceMetadataAvailable;
+  FActiveTenantDirectory := '';
+  FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
+  FSurname.Enabled := True;
+  FGivenNames.Enabled := True;
+  FSearchButton.Enabled := True;
+  FResetButton.Enabled := True;
+  FCandidates.Enabled := True;
+  FRelated.Enabled := True;
   ClearSearch(nil);
+end;
+
+procedure TReadOnlyPersonSearchForm.OpenTenantDirectory(const Directory: string);
+var
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+  NewDirectory: string;
+begin
+  if Trim(Directory) = '' then
+    raise EReadOnlyPersonSearch.Create('Mandantenverzeichnis fehlt.');
+  NewDirectory := ExpandFileName(Directory);
+  People := ReadSearchPeople(NewDirectory);
+  ReadSearchPartnerships(NewDirectory, People, PartnershipsAvailable);
+  if PartnershipsAvailable then
+    ResolveSearchPartnershipSources(NewDirectory, People, SourceMetadataAvailable)
+  else
+    SourceMetadataAvailable := False;
+
+  SetPeople(People, PartnershipsAvailable, SourceMetadataAvailable);
+  FActiveTenantDirectory := NewDirectory;
+  FActiveTenantLabel.Caption := UTF8String('Mandant: ' + NewDirectory);
+end;
+
+procedure TReadOnlyPersonSearchForm.SelectTenant(Sender: TObject);
+var
+  Dialog: TSelectDirectoryDialog;
+begin
+  Dialog := TSelectDirectoryDialog.Create(Self);
+  try
+    Dialog.Title := 'Mandantenverzeichnis öffnen';
+    if DirectoryExists(FActiveTenantDirectory) then
+      Dialog.InitialDir := FActiveTenantDirectory;
+    if Dialog.Execute then
+      OpenTenantDirectory(Dialog.FileName);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TReadOnlyPersonSearchForm.ClearSearch(Sender: TObject);
