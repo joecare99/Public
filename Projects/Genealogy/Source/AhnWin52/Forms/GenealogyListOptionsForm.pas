@@ -3,7 +3,7 @@ unit GenealogyListOptionsForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, Buttons;
 type
   TGenealogyListOptionsForm=class(TForm)
@@ -48,7 +48,7 @@ var
 
 implementation
 
-{$R *.DFM}
+{$IFDEF FPC} {$R *.dfm} {$ELSE} {$R *.DFM} {$ENDIF}
 
 procedure TGenealogyListOptionsForm.CheckBox9Click(Sender : TObject);
 begin

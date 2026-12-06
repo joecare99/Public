@@ -10,22 +10,20 @@ implementation
 
 uses
   SysUtils, Forms, frmAhnenWinMain, GenealogyDataModule, GenealogyDataModuleAccess,
-  AboutForm, frm_Splash, Dialogs, ReadOnlyPersonSearch, ReadOnlyPersonSearchForm;
+  AboutForm, frm_Splash, Dialogs, ReadOnlyPersonSearch, ReadOnlyPersonSearchForm
+  {$IFDEF UNIX}, clocale{$ENDIF};
 
 procedure RunPersonSearchPreview;
 var
   SearchForm: TReadOnlyPersonSearchForm;
-  People: TSearchPeople;
-  PartnershipsAvailable: Boolean;
 begin
   try
-    if ParamCount <> 2 then
+    if not (ParamCount in [1, 2]) then
       raise EReadOnlyPersonSearch.Create(
-        'Aufruf: AHNWIN52 --read-only <Testdatenverzeichnis>');
-    People := ReadSearchPeople(ParamStr(2));
-    ReadSearchPartnerships(ParamStr(2), People, PartnershipsAvailable);
+        'Aufruf: AHNWIN52 --read-only [Mandantenverzeichnis]');
     Application.CreateForm(TReadOnlyPersonSearchForm, SearchForm);
-    SearchForm.SetPeople(People, PartnershipsAvailable);
+    if ParamCount = 2 then
+      SearchForm.OpenTenantDirectory(ParamStr(2));
   except
     on E: Exception do
     begin

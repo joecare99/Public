@@ -19,7 +19,10 @@ type
 implementation
 
 uses
-  Windows, Forms, Messages, SysUtils, Unit30;
+  LCLIntf, LCLType, Forms, SysUtils, Unit30;
+
+const
+  WM_NEXTDLGCTL = $0028;
 
 procedure TTestAHW52SourceDialogKeyPress.TestEnterPostsNextDialogControlAndIsConsumed;
 var

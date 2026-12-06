@@ -3,7 +3,7 @@ unit AncestorChartOptionsForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, Buttons, ExtCtrls, Spin;
 type
   TAncestorChartOptionsForm=class(TForm)
@@ -58,7 +58,7 @@ implementation
 uses
   Unit13;
 
-{$IFDEF FPC} {$R *.LFM}  {$ELSE} {$R *.DFM}  {$ENDIF}
+{$IFDEF FPC} {$R *.lfm}  {$ELSE} {$R *.DFM}  {$ENDIF}
 
 procedure TAncestorChartOptionsForm.FormShow(Sender : TObject);
 begin

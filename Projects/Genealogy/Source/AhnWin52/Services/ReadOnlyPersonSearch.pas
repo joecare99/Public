@@ -12,8 +12,27 @@ type
   EReadOnlyPersonSearch = class(Exception);
 
   TSearchPartnership = record
-    PartnerNumber: LongInt;
-    Kind, Year, Month, Day, Place: string;
+    RecordNumber, PartnerNumber: LongInt;
+    ReverseReferenceCount: SizeInt;
+    SortYear, SortMonth: string;
+    Kind, Year, Month, Day, Place, Ceremony, MarriageSource: string;
+    CivilYear, CivilMonth, CivilDay, CivilPlace, CivilCeremony, CivilSource: string;
+    SeparationYear, SeparationMonth, SeparationDay, SeparationPlace,
+      SeparationSource: string;
+    MarriageSourceAbbreviation, MarriageSourceEvent, MarriageSourceFrom,
+      MarriageSourceTo, MarriageSourceLocation, MarriageSourceRepository,
+      MarriageSourceShelf, MarriageSourceMedia: string;
+    MarriageSourceMatchCount: SizeInt;
+    CivilSourceAbbreviation, CivilSourceEvent, CivilSourceFrom, CivilSourceTo,
+      CivilSourceLocation, CivilSourceRepository, CivilSourceShelf,
+      CivilSourceMedia: string;
+    CivilSourceMatchCount: SizeInt;
+    SeparationSourceAbbreviation, SeparationSourceEvent, SeparationSourceFrom,
+      SeparationSourceTo, SeparationSourceLocation, SeparationSourceRepository,
+      SeparationSourceShelf, SeparationSourceMedia: string;
+    SeparationSourceMatchCount: SizeInt;
+    SourceMetadataAvailable: Boolean;
+    SourceMetadataByLocale: Boolean;
   end;
   TSearchPartnerships = array of TSearchPartnership;
 
@@ -53,11 +72,26 @@ type
 function ReadSearchPeople(const Directory: string): TSearchPeople;
 procedure ReadSearchPartnerships(const Directory: string; var People: TSearchPeople;
   out Available: Boolean);
+procedure ResolveSearchPartnershipSources(const Directory: string;
+  var People: TSearchPeople; out Available: Boolean);
 
 implementation
 
 uses
-  Classes, Math, Generics.Defaults, DBParadoxFileReader, LazUTF8, LConvEncoding;
+  Classes, Math, Generics.Defaults, DBParadoxFileReader, LazUTF8, LConvEncoding
+  {$IFDEF UNIX}, ctypes, clocale{$ENDIF};
+
+{$IFDEF UNIX}
+function strcoll(Left, Right: PChar): cint; cdecl; external 'c' name 'strcoll';
+{$ENDIF}
+
+{$IFDEF MSWINDOWS}
+function CompareStringW(Locale: LongWord; Flags: LongWord; Left: PWideChar;
+  LeftLength: Integer; Right: PWideChar; RightLength: Integer): Integer;
+  stdcall; external 'kernel32' name 'CompareStringW';
+function GetUserDefaultLCID: LongWord; stdcall;
+  external 'kernel32' name 'GetUserDefaultLCID';
+{$ENDIF}
 
 function FoldName(const Value: string): string;
 begin
@@ -390,21 +424,37 @@ var
   Stream: TFileStream;
   Fields: TDBParadoxFileFields;
   Rows: TDBParadoxFileRows;
-  RecordSize, OwnerField, PartnerField, KindField, YearField, MonthField,
-    DayField, PlaceField: Integer;
+  RecordSize, RecordField, OwnerField, PartnerField, KindField, YearField,
+    MonthField, DayField, PlaceField, CeremonyField, MarriageSourceField,
+    CivilYearField, CivilMonthField, CivilDayField, CivilPlaceField,
+    CivilCeremonyField, CivilSourceField, SeparationYearField,
+    SeparationMonthField, SeparationDayField, SeparationPlaceField,
+    SeparationSourceField, SortYearField, SortMonthField: Integer;
   Row: TDBParadoxFileRow;
   Owners: specialize TDictionary<LongInt, SizeInt>;
   Counts: array of SizeInt;
-  I, N: SizeInt;
+  I, J, K, N, PartnerIndex: SizeInt;
   Owner, Partner: LongInt;
+  TempPartnership: TSearchPartnership;
 
-  function Field(const Name: string; Kind: Byte): Integer;
+  function SameEvent(const Left, Right: TSearchPartnership): Boolean;
+  begin
+    // The legacy app may store extended civil/separation details on only one
+    // side of a pair. Match the base event and the num-index date keys only.
+    Result := (Left.Kind = Right.Kind) and
+      (Left.Year = Right.Year) and (Left.Month = Right.Month) and
+      (Left.Day = Right.Day) and (Left.Place = Right.Place) and
+      (Left.SortYear = Right.SortYear) and (Left.SortMonth = Right.SortMonth);
+  end;
+
+  function Field(const Name: string; Kind: Byte; Width: Integer = 0): Integer;
   begin
     for Result := 0 to High(Fields) do
       if SameText(Fields[Result].Name, Name) then
       begin
         if (Fields[Result].FieldType = Kind) and
-           ((Kind <> $04) or (Fields[Result].FieldLength = 4)) then Exit;
+           ((Kind <> $04) or (Fields[Result].FieldLength = 4)) and
+           ((Width = 0) or (Fields[Result].FieldLength = Width)) then Exit;
         Break;
       end;
     raise EReadOnlyPersonSearch.CreateFmt('Fehlendes oder ungültiges Feld %s in MRG.DB.', [Name]);
@@ -423,7 +473,7 @@ var
     Result := LongInt(Bits xor $80000000);
   end;
 
-  function ReadValue(Index: Integer): string;
+  function ReadText(Index: Integer): string;
   var
     P, Len: Integer;
   begin
@@ -441,6 +491,20 @@ var
     else if SameText(SortOrder, 'intl') then Result := CP437ToUTF8(Result);
   end;
 
+  function ReadSortPart(Index: Integer): string;
+  var
+    P, Len: Integer;
+  begin
+    P := Fields[Index].Offset;
+    Len := 0;
+    while (Len < Fields[Index].FieldLength) and (Row.Data[P + Len] <> 0) do Inc(Len);
+    if SameText(SortOrder, 'DBWINUS0') and (Len > 0) and (Row.Data[P] > 127) then
+      raise EReadOnlyPersonSearch.CreateFmt('Nicht-ASCII-Sortierwert in MRG.DB: %s.',
+        [Fields[Index].Name]);
+    SetString(Result, PAnsiChar(@Row.Data[P]), Len);
+    Result := TrimRight(Result);
+  end;
+
 begin
   Available := False;
   Path := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
@@ -455,13 +519,38 @@ begin
   if not SameText(SortOrder, 'intl850') and not SameText(SortOrder, 'intl') and
      not SameText(SortOrder, 'DBWINUS0') then
     raise EReadOnlyPersonSearch.CreateFmt('Nicht unterstützte Sortierkennung in MRG.DB: %s.', [SortOrder]);
-  OwnerField := Field('Nummer', $04);
-  PartnerField := Field('Epnum', $04);
-  KindField := Field('Verbind', $01);
-  YearField := Field('Hjahr', $01);
-  MonthField := Field('Hmonat', $01);
-  DayField := Field('Htag', $01);
-  PlaceField := Field('Hort', $01);
+  RecordField := -1;
+  for I := 0 to High(Fields) do
+    if SameText(Fields[I].Name, 'Numr') and (Fields[I].FieldLength = 4) and
+       (Fields[I].FieldType in [$04, $16]) then
+    begin
+      RecordField := I;
+      Break;
+    end;
+  if RecordField < 0 then
+    raise EReadOnlyPersonSearch.Create('Fehlendes oder ungültiges Feld Numr in MRG.DB.');
+  OwnerField := Field('Nummer', $04, 4);
+  PartnerField := Field('Epnum', $04, 4);
+  KindField := Field('Verbind', $01, 20);
+  YearField := Field('Hjahr', $01, 4);
+  MonthField := Field('Hmonat', $01, 2);
+  DayField := Field('Htag', $01, 2);
+  PlaceField := Field('Hort', $01, 40);
+  CeremonyField := Field('Trauz', $01, 120);
+  CivilYearField := Field('Sajahr', $01, 4);
+  CivilMonthField := Field('Samonat', $01, 2);
+  CivilDayField := Field('Satag', $01, 2);
+  CivilPlaceField := Field('Saort', $01, 40);
+  CivilCeremonyField := Field('Satrauz', $01, 120);
+  MarriageSourceField := Field('Hqu', $01, 150);
+  CivilSourceField := Field('Saqu', $01, 150);
+  SeparationSourceField := Field('Schqu', $01, 150);
+  SeparationYearField := Field('Schjahr', $01, 4);
+  SeparationMonthField := Field('Schmonat', $01, 2);
+  SeparationDayField := Field('Schtag', $01, 2);
+  SeparationPlaceField := Field('Schort', $01, 40);
+  SortYearField := Field('Indj', $01, 4);
+  SortMonthField := Field('Indm', $01, 2);
   Owners := specialize TDictionary<LongInt, SizeInt>.Create;
   try
     Counts := nil;
@@ -484,17 +573,319 @@ begin
       Inc(Counts[I]);
       with People[I].Partnerships[N] do
       begin
+        RecordNumber := ReadID(RecordField);
         PartnerNumber := Partner;
-        Kind := ReadValue(KindField);
-        Year := ReadValue(YearField);
-        Month := ReadValue(MonthField);
-        Day := ReadValue(DayField);
-        Place := ReadValue(PlaceField);
+        SortYear := ReadSortPart(SortYearField);
+        SortMonth := ReadSortPart(SortMonthField);
+        Kind := ReadText(KindField);
+        Year := ReadText(YearField);
+        Month := ReadText(MonthField);
+        Day := ReadText(DayField);
+        Place := ReadText(PlaceField);
+        Ceremony := ReadText(CeremonyField);
+        MarriageSource := ReadText(MarriageSourceField);
+        CivilYear := ReadText(CivilYearField);
+        CivilMonth := ReadText(CivilMonthField);
+        CivilDay := ReadText(CivilDayField);
+        CivilPlace := ReadText(CivilPlaceField);
+        CivilCeremony := ReadText(CivilCeremonyField);
+        CivilSource := ReadText(CivilSourceField);
+        SeparationYear := ReadText(SeparationYearField);
+        SeparationMonth := ReadText(SeparationMonthField);
+        SeparationDay := ReadText(SeparationDayField);
+        SeparationPlace := ReadText(SeparationPlaceField);
+        SeparationSource := ReadText(SeparationSourceField);
       end;
     end;
+    // Mark paired references; keep orphan and one-sided references visible.
+    for I := 0 to High(People) do
+      for J := 0 to High(People[I].Partnerships) do
+      begin
+        Partner := People[I].Partnerships[J].PartnerNumber;
+        if (Partner <= 0) or (Partner = People[I].Number) or
+           not Owners.TryGetValue(Partner, PartnerIndex) then Continue;
+        for K := 0 to High(People[PartnerIndex].Partnerships) do
+          if (People[PartnerIndex].Partnerships[K].PartnerNumber = People[I].Number) and
+             SameEvent(People[I].Partnerships[J], People[PartnerIndex].Partnerships[K]) then
+            Inc(People[I].Partnerships[J].ReverseReferenceCount);
+      end;
+
+    // BDE index num: Nummer, Indj, Indm and the primary key Numr.
+    for I := 0 to High(People) do
+      for J := 1 to High(People[I].Partnerships) do
+      begin
+        TempPartnership := People[I].Partnerships[J];
+        N := J;
+        while (N > 0) and
+          ((CompareStr(People[I].Partnerships[N - 1].SortYear, TempPartnership.SortYear) > 0) or
+           ((People[I].Partnerships[N - 1].SortYear = TempPartnership.SortYear) and
+            (CompareStr(People[I].Partnerships[N - 1].SortMonth, TempPartnership.SortMonth) > 0)) or
+           ((People[I].Partnerships[N - 1].SortYear = TempPartnership.SortYear) and
+            (People[I].Partnerships[N - 1].SortMonth = TempPartnership.SortMonth) and
+            (People[I].Partnerships[N - 1].RecordNumber > TempPartnership.RecordNumber))) do
+        begin
+          People[I].Partnerships[N] := People[I].Partnerships[N - 1];
+          Dec(N);
+        end;
+        People[I].Partnerships[N] := TempPartnership;
+      end;
   finally
     Owners.Free;
   end;
+  Available := True;
+end;
+
+procedure ResolveSearchPartnershipSources(const Directory: string;
+  var People: TSearchPeople; out Available: Boolean);
+type
+  TSourceRecord = record
+    Number: LongInt;
+    Title, Abbreviation, EventName, DateFrom, DateTo, Location,
+      Repository, Shelf, Media: string;
+  end;
+  TSourceRecords = array of TSourceRecord;
+var
+  Path, SortOrder, LocaleName, RawLocale: string;
+  Stream: TFileStream;
+  Fields: TDBParadoxFileFields;
+  Rows: TDBParadoxFileRows;
+  RecordSize, NumberField, TitleField, AbbreviationField, EventField,
+    FromField, ToField, LocationField, RepositoryField, ShelfField,
+    MediaField: Integer;
+  Row: TDBParadoxFileRow;
+  Sources: TSourceRecords;
+  I, J, K, N: SizeInt;
+  RecordValue: TSourceRecord;
+  Partnership: ^TSearchPartnership;
+
+  function Field(const Name: string; Kind: Byte; Width: Integer = 0): Integer;
+  begin
+    for Result := 0 to High(Fields) do
+      if SameText(Fields[Result].Name, Name) then
+      begin
+        if (Fields[Result].FieldType = Kind) and
+           ((Kind <> $04) or (Fields[Result].FieldLength = 4)) and
+           ((Width = 0) or (Fields[Result].FieldLength = Width)) then Exit;
+        Break;
+      end;
+    raise EReadOnlyPersonSearch.CreateFmt('Fehlendes oder ungültiges Feld %s in sour2.DB.', [Name]);
+  end;
+
+  function ReadID(Index: Integer): LongInt;
+  var
+    P: Integer;
+    Bits: Cardinal;
+  begin
+    P := Fields[Index].Offset;
+    Bits := (Cardinal(Row.Data[P]) shl 24) or
+      (Cardinal(Row.Data[P + 1]) shl 16) or
+      (Cardinal(Row.Data[P + 2]) shl 8) or Row.Data[P + 3];
+    if Bits = 0 then Exit(0);
+    Result := LongInt(Bits xor $80000000);
+  end;
+
+  function ReadText(Index: Integer): string;
+  var
+    P, Len: Integer;
+    RawText: RawByteString;
+  begin
+    P := Fields[Index].Offset;
+    Len := 0;
+    while (Len < Fields[Index].FieldLength) and (Row.Data[P + Len] <> 0) do
+      Inc(Len);
+    SetString(RawText, PAnsiChar(@Row.Data[P]), Len);
+    Result := CP1252ToUTF8(TrimRight(AnsiString(RawText)));
+  end;
+
+  function CompareLocaleText(const Left, Right: string): Integer;
+  var
+    A, B: RawByteString;
+    WideA, WideB: UnicodeString;
+    NativeResult: Integer;
+  begin
+    {$IFDEF UNIX}
+    A := UTF8ToCP1252(Left);
+    B := UTF8ToCP1252(Right);
+    if CP1252ToUTF8(A) <> Left then
+      raise EReadOnlyPersonSearch.Create('Nicht darstellbarer Unicode-Titel für ANSIINTL.');
+    if CP1252ToUTF8(B) <> Right then
+      raise EReadOnlyPersonSearch.Create('Nicht darstellbarer Unicode-Titel für ANSIINTL.');
+    if (Pos(#0, string(A)) > 0) or (Pos(#0, string(B)) > 0) then
+      raise EReadOnlyPersonSearch.Create('Nullzeichen in sour2-Titel nicht unterstützt.');
+    Result := strcoll(PChar(A + #0), PChar(B + #0));
+    {$ENDIF}
+    {$IFDEF MSWINDOWS}
+    WideA := UTF8Decode(Left);
+    WideB := UTF8Decode(Right);
+    NativeResult := CompareStringW(GetUserDefaultLCID, 1, PWideChar(WideA), Length(WideA),
+      PWideChar(WideB), Length(WideB));
+    if NativeResult = 0 then RaiseLastOSError;
+    Result := NativeResult - 2;
+    {$ENDIF}
+    {$IFNDEF UNIX}{$IFNDEF MSWINDOWS}
+    raise EReadOnlyPersonSearch.Create('ANSIINTL-Titelsortierung auf dieser Plattform nicht verfügbar.');
+    {$ENDIF}{$ENDIF}
+  end;
+
+  function SameSourceTitle(const StoredTitle, RequestedTitle: string): Boolean;
+  var
+    StoredKey, RequestedKey: string;
+  begin
+    StoredKey := StoredTitle;
+    RequestedKey := RequestedTitle;
+    while (Length(StoredKey) > 0) and (StoredKey[Length(StoredKey)] = ' ') do
+      SetLength(StoredKey, Length(StoredKey) - 1);
+    while (Length(RequestedKey) > 0) and
+      (RequestedKey[Length(RequestedKey)] = ' ') do
+      SetLength(RequestedKey, Length(RequestedKey) - 1);
+    Result := (StoredTitle = RequestedTitle) and
+      (CompareLocaleText(StoredKey, RequestedKey) = 0);
+  end;
+
+  procedure SetMetadata(var Target: TSearchPartnership; const Source: TSourceRecord);
+  begin
+    if (Target.MarriageSource <> '') and
+       SameSourceTitle(Source.Title, Target.MarriageSource) then
+    begin
+      Inc(Target.MarriageSourceMatchCount);
+      if Target.MarriageSourceMatchCount = 1 then
+      begin
+        Target.MarriageSourceAbbreviation := Source.Abbreviation;
+        Target.MarriageSourceEvent := Source.EventName;
+        Target.MarriageSourceFrom := Source.DateFrom;
+        Target.MarriageSourceTo := Source.DateTo;
+        Target.MarriageSourceLocation := Source.Location;
+        Target.MarriageSourceRepository := Source.Repository;
+        Target.MarriageSourceShelf := Source.Shelf;
+        Target.MarriageSourceMedia := Source.Media;
+      end;
+    end;
+    if (Target.CivilSource <> '') and
+       SameSourceTitle(Source.Title, Target.CivilSource) then
+    begin
+      Inc(Target.CivilSourceMatchCount);
+      if Target.CivilSourceMatchCount = 1 then
+      begin
+        Target.CivilSourceAbbreviation := Source.Abbreviation;
+        Target.CivilSourceEvent := Source.EventName;
+        Target.CivilSourceFrom := Source.DateFrom;
+        Target.CivilSourceTo := Source.DateTo;
+        Target.CivilSourceLocation := Source.Location;
+        Target.CivilSourceRepository := Source.Repository;
+        Target.CivilSourceShelf := Source.Shelf;
+        Target.CivilSourceMedia := Source.Media;
+      end;
+    end;
+    if (Target.SeparationSource <> '') and
+       SameSourceTitle(Source.Title, Target.SeparationSource) then
+    begin
+      Inc(Target.SeparationSourceMatchCount);
+      if Target.SeparationSourceMatchCount = 1 then
+      begin
+        Target.SeparationSourceAbbreviation := Source.Abbreviation;
+        Target.SeparationSourceEvent := Source.EventName;
+        Target.SeparationSourceFrom := Source.DateFrom;
+        Target.SeparationSourceTo := Source.DateTo;
+        Target.SeparationSourceLocation := Source.Location;
+        Target.SeparationSourceRepository := Source.Repository;
+        Target.SeparationSourceShelf := Source.Shelf;
+        Target.SeparationSourceMedia := Source.Media;
+      end;
+    end;
+  end;
+
+begin
+  Available := False;
+  Path := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
+  if not FileExists(Path) then Exit;
+  Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
+  try
+    ReadDBParadoxTable(Path, Fields, Rows, RecordSize);
+    SortOrder := ReadParadoxSortOrder(Stream, Fields);
+  finally
+    Stream.Free;
+  end;
+  if not SameText(SortOrder, 'ANSIINTL') then
+    raise EReadOnlyPersonSearch.CreateFmt(
+      'Nicht unterstützte Sortierkennung in sour2.DB: %s.', [SortOrder]);
+  if Length(People) = 0 then
+  begin
+    Available := True;
+    Exit;
+  end;
+  if (Length(Rows) > 0) and (Length(People) > 0) then
+  begin
+    NumberField := Field('N', $04, 4);
+    TitleField := Field('Titel', $01, 80);
+    AbbreviationField := Field('Abk', $01, 80);
+    EventField := Field('Ereig', $01, 40);
+    FromField := Field('Von', $01, 10);
+    ToField := Field('Bis', $01, 10);
+    LocationField := Field('Standort', $01, 40);
+    RepositoryField := Field('Rep', $01, 60);
+    ShelfField := Field('Bestand', $01, 40);
+    MediaField := Field('Med', $01, 20);
+  end;
+  RawLocale := GetEnvironmentVariable('LC_COLLATE');
+  if RawLocale = '' then RawLocale := GetEnvironmentVariable('LANG');
+  LocaleName := RawLocale;
+  if Length(Rows) = 0 then
+  begin
+    if (Length(People) > 0) and (Length(People[0].Partnerships) > 0) then
+    begin
+      for I := 0 to High(People) do
+        for J := 0 to High(People[I].Partnerships) do
+        begin
+          People[I].Partnerships[J].SourceMetadataAvailable := True;
+          People[I].Partnerships[J].SourceMetadataByLocale := True;
+        end;
+    end;
+    Available := True;
+    Exit;
+  end;
+  {$IFDEF UNIX}
+  if (LocaleName = '') or SameText(LocaleName, 'C') or
+     SameText(LocaleName, 'POSIX') then
+    raise EReadOnlyPersonSearch.Create(
+      'ANSIINTL-Quellenmetadaten benötigen eine aktive OS-Sortierlocale.');
+  {$ENDIF}
+
+  SetLength(Sources, Length(Rows));
+  for I := 0 to High(Rows) do
+  begin
+    Row := Rows[I];
+    Sources[I].Number := ReadID(NumberField);
+    Sources[I].Title := ReadText(TitleField);
+    Sources[I].Abbreviation := ReadText(AbbreviationField);
+    Sources[I].EventName := ReadText(EventField);
+    Sources[I].DateFrom := ReadText(FromField);
+    Sources[I].DateTo := ReadText(ToField);
+    Sources[I].Location := ReadText(LocationField);
+    Sources[I].Repository := ReadText(RepositoryField);
+    Sources[I].Shelf := ReadText(ShelfField);
+    Sources[I].Media := ReadText(MediaField);
+  end;
+  for I := 0 to High(Sources) do
+    for J := I + 1 to High(Sources) do
+      if (CompareLocaleText(Sources[I].Title, Sources[J].Title) > 0) or
+         ((CompareLocaleText(Sources[I].Title, Sources[J].Title) = 0) and
+          (Sources[I].Number > Sources[J].Number)) then
+      begin
+        RecordValue := Sources[I];
+        Sources[I] := Sources[J];
+        Sources[J] := RecordValue;
+      end;
+  for I := 0 to High(People) do
+    for J := 0 to High(People[I].Partnerships) do
+    begin
+      Partnership := @People[I].Partnerships[J];
+      Partnership^.MarriageSourceMatchCount := 0;
+      Partnership^.CivilSourceMatchCount := 0;
+      Partnership^.SeparationSourceMatchCount := 0;
+      for K := 0 to High(Sources) do SetMetadata(Partnership^, Sources[K]);
+      Partnership^.SourceMetadataAvailable := True;
+      Partnership^.SourceMetadataByLocale := True;
+    end;
   Available := True;
 end;
 

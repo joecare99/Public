@@ -10,8 +10,8 @@ program FormTest;
 uses
   SysUtils, Classes, Forms, Controls, Graphics, DBTables,
   AHNStart in '..\Units\AHNStart.pas',
-  Unit1 in '..\Units\Unit1.pas',
-  Unit2 in '..\Units\Unit2.pas';
+  AHNHauptfenster in '..\Units\AHNHauptfenster.pas',
+  AHNDatenmodul in '..\Units\AHNDatenmodul.pas';
 
 var
   F: TForm1;
@@ -24,9 +24,6 @@ end;
 
 begin
   SetCurrentDir(DatenVerzeichnisSetzen);
-  { The BDE of Delphi 9 writes its net file into the root of the drive
-    when it has no configuration; it belongs next to the data. }
-  Session.NetFileDir := DatenVerzeichnis;
   Application.Initialize;
   SplashZeigen;
   Log('nach Splash');

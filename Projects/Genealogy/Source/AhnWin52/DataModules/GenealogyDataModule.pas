@@ -4,7 +4,7 @@ interface
 
 uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
-  Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, Cmp_SQLTable
+  Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, cmp_SQLTable
   {$IFDEF FPC}, paradox{$ENDIF};
 
 type
@@ -740,7 +740,7 @@ function CreateTemporaryDataModuleAdapter(
 implementation
 
 {$IFDEF FPC}
-{$R *.LFM}
+{$R *.lfm}
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}

@@ -3,7 +3,7 @@ unit DBLogDlg;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls;
 
 type
@@ -38,7 +38,7 @@ var
 
 implementation
 
-{$R *.DFM}
+{$R *.dfm}
 
 procedure TLoginDialog.FormShow(Sender : TObject);
 var

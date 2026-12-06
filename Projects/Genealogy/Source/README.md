@@ -33,7 +33,22 @@ in derselben `AWD.DB` aufgelöst. Leere, nicht auflösbare und ungültige Verwei
 werden getrennt angezeigt. Aus `MRG.DB` zeigt die Vorschau Partnername und
 -nummer, Verbindungsart sowie Heiratsdatum und -ort, soweit vorhanden. Pro
 Person werden nur deren eigene `Nummer`-Zeilen angezeigt; getrennte Ereignisse
-zum gleichen Partner bleiben getrennt. Memo-Texte werden nicht gelesen.
+zum gleichen Partner bleiben getrennt. Die Anzeige umfasst Heirat, Standesamt
+und Trennung mit den jeweils vorhandenen Datums- und Ortsfeldern sowie den
+zugehörigen gespeicherten Belegverweisen. Die Belegfelder `Hqu`, `Saqu` und
+`Schqu` enthalten laut historischem Zugriff den Titeltext selbst (Suche über
+`Table38.Titel`); sie werden deshalb unverändert als Titel angezeigt.
+Bei vorhandenem `sour2.DB` zeigt die Vorschau zusätzliche Quellmetadaten nur
+bei eindeutigem Titel nach OS-Locale-Vergleich; mehrdeutige Titel werden als
+solche markiert. Unix-`C`/`POSIX`-Sortierumgebungen ohne aktive Locale werden
+bei vorhandenen Quellzeilen abgelehnt. Memo-Felder werden nicht gelesen. Die
+Partnerliste folgt der `num`-Indexfolge (`Nummer`, `Indj`, `Indm`, Datensatz-Nr.);
+die BDE-Reihenfolge wurde mit synthetischen ASCII-Sortierwerten abgeglichen.
+Eine optionale BDE-Probe zeigt eine abweichende `intl`-Sortierung für
+Nicht-ASCII-Sortierwerte; solche Werte werden deshalb weiterhin abgelehnt. Die
+Anzeige weist bei auflösbaren Partnern auf fehlende oder mehrdeutige passende Gegenzeilen hin;
+sie wählt bei Mehrdeutigkeit keine Gegenzeile aus, fasst Datensätze nicht
+automatisch zusammen und repariert sie nicht. Memo-Texte werden nicht gelesen.
 
 Kinder und Geschwister werden aus den Elternverweisen in `AWD.DB` ermittelt.
 Die Vorschau zeigt bei Geschwistern, ob Vater, Mutter oder beide Elternteile

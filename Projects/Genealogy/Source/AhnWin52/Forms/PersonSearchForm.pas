@@ -8,7 +8,7 @@ unit PersonSearchForm;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, Buttons, DBTables,
   FormKeyPressBehavior;
 type
@@ -262,7 +262,7 @@ var
 
 implementation
 
-{$R *.DFM}
+{$R *.dfm}
 
 uses
   AncestorChartOptionsForm;
