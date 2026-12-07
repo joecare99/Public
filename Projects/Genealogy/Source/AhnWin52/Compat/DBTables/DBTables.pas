@@ -5,7 +5,7 @@ unit DBTables;
 interface
 
 uses
-  Classes, SQLDB, Cmp_SQLTable, DBTablesCompatErrors;
+  Classes, SQLDB, cmp_SQLTable, DBTablesCompatErrors;
 
 type
   /// Non-I/O compatibility surface for legacy BDE query components.

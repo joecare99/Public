@@ -49,6 +49,7 @@ uses
   tst_AHW52_InertMainFormHandlers,
   tst_AHW52_MainFormFocusHandlers,
   tst_AHW52_SelectionSearchLaunchTests,
+  tst_AHW52_ReadOnlyPersonSearchTests,
   tst_AHW52_PersonSelectionFrameTests,
   AHW52PersonEditFrameTests,
   AHW52PersonDetailsFrameTests,

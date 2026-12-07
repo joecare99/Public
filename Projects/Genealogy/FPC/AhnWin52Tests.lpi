@@ -12,7 +12,7 @@
     <BuildModes Count="1">
       <Item1 Name="Default" Default="True"/>
     </BuildModes>
-    <RequiredPackages Count="7">
+    <RequiredPackages Count="6">
       <Item1>
         <PackageName Value="FCL"/>
       </Item1>
@@ -29,13 +29,10 @@
         <PackageName Value="FrameViewer09"/>
       </Item5>
       <Item6>
-        <PackageName Value="fpvhttp"/>
-      </Item6>
-      <Item7>
         <PackageName Value="lazreport"/>
-      </Item7>
+      </Item6>
     </RequiredPackages>
-    <Units Count="147">
+    <Units Count="148">
       <Unit0>
         <Filename Value="..\Source\AhnWin52Tests\AhnWin52Tests.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -663,6 +660,10 @@
         <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_SiblingListModelTests.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit146>
+      <Unit147>
+        <Filename Value="..\Source\AhnWin52Tests\tst_AHW52_ReadOnlyPersonSearchTests.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit147>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

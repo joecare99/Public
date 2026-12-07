@@ -1,0 +1,241 @@
+unit TestBild;
+
+{-------------------------------------------------------------------------------
+  TestBild - DUnit cases for the picture service and the picture preparation
+  of the display ViewModel (B4.3).
+
+  All cases use a fresh throw-away directory below TEMP. No form, no BDE,
+  no productive data and no user-chosen import/export folder is touched.
+  The historical file-name peculiarities (Chr(61) on insert, the 'z' reset
+  on search, JPG before BMP) are covered explicitly.
+-------------------------------------------------------------------------------}
+
+interface
+
+uses
+  TestFramework, SysUtils, Classes, Windows, AHNBildService, AHNAnzeigeVM;
+
+type
+  TBildTests = class(TTestCase)
+  private
+    FVerzeichnis: string;
+    FOrdner: string;
+    procedure ErzeugeDatei(const AName: string);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestOrdnerUndDateiName;
+    procedure TestSucheErstesJpg;
+    procedure TestSucheSpringtZumNaechsten;
+    procedure TestSucheKeinJpgLaesstKandidat;
+    procedure TestSucheAbAktuellemZeichen;
+    procedure TestSucheBmpNachJpg;
+    procedure TestFreierBuchstabeHistorisch;
+    procedure TestFreierBuchstabeOhneDateien;
+    procedure TestArchivName;
+    procedure TestLoescheBild;
+    procedure TestBildArtVorrangJpg;
+    procedure TestBildArtNurBmp;
+    procedure TestVmBildVorhanden;
+    procedure TestVmBildFehlt;
+    procedure TestVmMehrereBilder;
+  end;
+
+implementation
+
+procedure TBildTests.SetUp;
+begin
+  inherited;
+  FVerzeichnis := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHNWin_Bilder_' + IntToStr(GetTickCount) + '\';
+  FOrdner := FVerzeichnis + 'bilder\';
+  if not ForceDirectories(FOrdner) then
+    raise Exception.Create('Kann Testordner nicht anlegen: ' + FOrdner);
+end;
+
+procedure TBildTests.TearDown;
+var
+  S: TSearchRec;
+begin
+  if SysUtils.FindFirst(FOrdner + '*.*', faAnyFile, S) = 0 then
+  begin
+    repeat
+      if (S.Name <> '.') and (S.Name <> '..') then
+        SysUtils.DeleteFile(FOrdner + S.Name);
+    until SysUtils.FindNext(S) <> 0;
+    SysUtils.FindClose(S);
+  end;
+  RemoveDir(FOrdner);
+  RemoveDir(FVerzeichnis);
+  inherited;
+end;
+
+procedure TBildTests.ErzeugeDatei(const AName: string);
+var
+  S: TFileStream;
+begin
+  S := TFileStream.Create(FOrdner + AName, fmCreate);
+  try
+    { Eine leere Datei genuegt: geprueft wird nur der Name. }
+  finally
+    S.Free;
+  end;
+end;
+
+procedure TBildTests.TestOrdnerUndDateiName;
+begin
+  CheckEquals(FOrdner, TBildService.BildOrdner(FVerzeichnis));
+  CheckEquals(FOrdner + 'b7a.jpg',
+    TBildService.BildDatei(FVerzeichnis, 7, 'a', '.jpg'));
+end;
+
+procedure TBildTests.TestSucheErstesJpg;
+var
+  idx: Integer;
+begin
+  ErzeugeDatei('b7a.jpg');
+  ErzeugeDatei('b7c.jpg');
+  idx := Ord('a');
+  CheckEquals(FOrdner + 'b7a.jpg',
+    TBildService.FindeBild(FVerzeichnis, 7, idx, '.jpg'));
+  CheckEquals(Ord('a'), idx);
+end;
+
+procedure TBildTests.TestSucheSpringtZumNaechsten;
+var
+  idx: Integer;
+begin
+  ErzeugeDatei('b7c.jpg');
+  idx := Ord('a');
+  CheckEquals(FOrdner + 'b7c.jpg',
+    TBildService.FindeBild(FVerzeichnis, 7, idx, '.jpg'));
+  CheckEquals(Ord('c'), idx);
+end;
+
+procedure TBildTests.TestSucheKeinJpgLaesstKandidat;
+var
+  idx: Integer;
+begin
+  idx := Ord('a');
+  CheckEquals(FOrdner + 'b7y.jpg',
+    TBildService.FindeBild(FVerzeichnis, 7, idx, '.jpg'));
+  CheckEquals(Ord('a'), idx, 'nach z wird der Zaehler zurueckgesetzt');
+end;
+
+procedure TBildTests.TestSucheAbAktuellemZeichen;
+var
+  idx: Integer;
+begin
+  ErzeugeDatei('b7e.jpg');
+  idx := Ord('d');
+  CheckEquals(FOrdner + 'b7e.jpg',
+    TBildService.FindeBild(FVerzeichnis, 7, idx, '.jpg'));
+  CheckEquals(Ord('e'), idx);
+end;
+
+procedure TBildTests.TestSucheBmpNachJpg;
+var
+  idx: Integer;
+  jpg, bmp: string;
+begin
+  ErzeugeDatei('b7c.jpg');
+  ErzeugeDatei('b7e.bmp');
+  idx := Ord('a');
+  jpg := TBildService.FindeBild(FVerzeichnis, 7, idx, '.jpg');
+  CheckEquals(Ord('c'), idx);
+  bmp := TBildService.FindeBild(FVerzeichnis, 7, idx, '.bmp');
+  CheckEquals(FOrdner + 'b7c.jpg', jpg);
+  CheckEquals(FOrdner + 'b7e.bmp', bmp);
+  CheckEquals(Ord('e'), idx);
+end;
+
+procedure TBildTests.TestFreierBuchstabeHistorisch;
+var
+  i: Integer;
+begin
+  { Das Original zaehlt ab Chr(61) - nicht ab 'a'. Das bleibt so. }
+  ErzeugeDatei('b1=.jpg');
+  i := TBildService.FreierBuchstabe(FVerzeichnis, 1, '.jpg');
+  { Das Delphi-9-FileExists behandelt '>' und '?' als Wildcards und
+    findet damit die vorhandene '='-Datei; der erste freie Platz ist '@'. }
+  CheckEquals(3, i);
+  CheckEquals(FOrdner + 'b1@.jpg',
+    TBildService.BildDatei(FVerzeichnis, 1, Chr(i + 61), '.jpg'));
+end;
+
+procedure TBildTests.TestFreierBuchstabeOhneDateien;
+begin
+  CheckEquals(0, TBildService.FreierBuchstabe(FVerzeichnis, 1, '.jpg'));
+  CheckEquals(FOrdner + 'b1=.jpg',
+    TBildService.BildDatei(FVerzeichnis, 1, Chr(0 + 61), '.jpg'));
+end;
+
+procedure TBildTests.TestArchivName;
+begin
+  CheckEquals('_1A.JPG', TBildService.ArchivName('B1A.JPG'));
+end;
+
+procedure TBildTests.TestLoescheBild;
+begin
+  ErzeugeDatei('b7a.jpg');
+  Check(TBildService.LoescheBild(FOrdner + 'b7a.jpg'));
+  CheckFalse(FileExists(FOrdner + 'b7a.jpg'));
+  CheckFalse(TBildService.LoescheBild(FOrdner + 'b7a.jpg'));
+end;
+
+procedure TBildTests.TestBildArtVorrangJpg;
+begin
+  ErzeugeDatei('b7a.jpg');
+  ErzeugeDatei('b7a.bmp');
+  Check(baJpg = TBildService.BildArt(FOrdner + 'b7a.jpg', FOrdner + 'b7a.bmp'));
+end;
+
+procedure TBildTests.TestBildArtNurBmp;
+begin
+  ErzeugeDatei('b7a.bmp');
+  Check(baBmp = TBildService.BildArt(FOrdner + 'b7a.jpg', FOrdner + 'b7a.bmp'));
+end;
+
+procedure TBildTests.TestVmBildVorhanden;
+var
+  idx: Integer;
+  jpg, bmp: string;
+begin
+  ErzeugeDatei('b8a.jpg');
+  Check(baJpg = TAnzeigeViewModel.PersonenbildArt(
+    FVerzeichnis, 8, idx, jpg, bmp));
+  CheckEquals(FOrdner + 'b8a.jpg', jpg);
+  CheckEquals(FOrdner + 'b8y.bmp', bmp, 'BMP-Kandidat bleibt der letzte gepruefte Name');
+  CheckEquals(Ord('a'), idx);
+end;
+
+procedure TBildTests.TestVmBildFehlt;
+var
+  idx: Integer;
+  jpg, bmp: string;
+begin
+  Check(baKeine = TAnzeigeViewModel.PersonenbildArt(
+    FVerzeichnis, 8, idx, jpg, bmp));
+  CheckEquals(FOrdner + 'b8y.jpg', jpg);
+  CheckEquals(FOrdner + 'b8y.bmp', bmp);
+  CheckEquals(Ord('a'), idx);
+end;
+
+procedure TBildTests.TestVmMehrereBilder;
+var
+  idx: Integer;
+  jpg, bmp: string;
+begin
+  ErzeugeDatei('b8b.jpg');
+  ErzeugeDatei('b8d.jpg');
+  Check(baJpg = TAnzeigeViewModel.PersonenbildArt(
+    FVerzeichnis, 8, idx, jpg, bmp));
+  CheckEquals(FOrdner + 'b8b.jpg', jpg);
+  CheckEquals(FOrdner + 'b8y.bmp', bmp);
+  CheckEquals(Ord('a'), idx, 'BMP-Suche setzt bei z zurueck');
+end;
+
+initialization
+  RegisterTest(TBildTests.Suite);
+end.

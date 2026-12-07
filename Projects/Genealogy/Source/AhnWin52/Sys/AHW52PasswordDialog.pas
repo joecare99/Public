@@ -3,7 +3,7 @@ unit AHW52PasswordDialog;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics,
+  SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, AHW52PasswordSessionIntf;
 
 type
@@ -38,7 +38,7 @@ var
 
 implementation
 
-{$R DBPWDlg.DFM}
+{$R DBPWDlg.dfm}
 
 procedure TPasswordDialog.EditChange(Sender : TObject);
 var
