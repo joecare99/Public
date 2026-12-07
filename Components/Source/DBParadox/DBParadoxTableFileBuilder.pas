@@ -514,14 +514,6 @@ begin
   Result.DatabaseFile := nil;
   Result.PrimaryIndexFile := nil;
   Result.MemoFile := nil;
-  if not Assigned(AMemoWriter) then
-    for FieldIndex := 0 to High(Fields) do
-      if Fields[FieldIndex].TypeCode in [$0C, $0E] then
-        for RowIndex := 0 to High(Rows) do
-          if Rows[RowIndex][FieldIndex] <> '' then
-            raise EDBParadoxTableBuildError.CreateFmt(
-              'Memo field "%s" requires a .MB writer.',
-              [Fields[FieldIndex].Name]);
   if Length(Rows) = 0 then
     raise EDBParadoxTableBuildError.Create(
       'At least one row is required to build a Paradox table.');
@@ -561,12 +553,8 @@ begin
 
   for RowIndex := 0 to High(ResolvedRows) do
   begin
-    if Assigned(AMemoWriter) then
-      EncodedRecords[RowIndex].Data := EncodeDBParadoxRecord(Fields,
-        ResolvedRows[RowIndex], AMemoWriter)
-    else
-      EncodedRecords[RowIndex].Data := EncodeDBParadoxRecord(Fields,
-        ResolvedRows[RowIndex]);
+    EncodedRecords[RowIndex].Data := EncodeDBParadoxRecord(Fields,
+      ResolvedRows[RowIndex], AMemoWriter);
     EncodedRecords[RowIndex].Key := Copy(
       EncodedRecords[RowIndex].Data,
       KeyOffset,

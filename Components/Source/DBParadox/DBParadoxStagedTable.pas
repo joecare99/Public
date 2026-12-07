@@ -123,16 +123,18 @@ procedure TDBParadoxStagedTable.ValidateRow(
   const AValues: TDBParadoxRecordValues);
 var
   FieldIndex, CharIndex: SizeInt;
+  ScalarValues: TDBParadoxRecordValues;
 begin
   if Length(AValues) <> Length(FFields) then
     raise EDBParadoxStagedTableError.Create(
       'The value count must match the table schema.');
 
+  ScalarValues := Copy(AValues);
   for FieldIndex := 0 to High(FFields) do
   begin
     if FFields[FieldIndex].TypeCode in
-      [ParadoxBlob, ParadoxOle, ParadoxGraphic] then
-      Continue;
+      [ParadoxMemo, ParadoxFormattedMemo, ParadoxBlob, ParadoxOle, ParadoxGraphic] then
+      ScalarValues[FieldIndex] := '';
     if FFields[FieldIndex].TypeCode = ParadoxAlpha then
     begin
       if Length(AValues[FieldIndex]) > FFields[FieldIndex].Length then
@@ -157,7 +159,7 @@ begin
   end;
 
   try
-    EncodeDBParadoxRecord(FFields, AValues);
+    EncodeDBParadoxRecord(FFields, ScalarValues);
   except
     on E: EDBParadoxRecordEncodingError do
       raise EDBParadoxStagedTableError.CreateFmt(
@@ -198,19 +200,9 @@ end;
 
 function TDBParadoxStagedTable.EncodeKey(
   const AValues: TDBParadoxRecordValues): TBytes;
-var
-  EncodedRow: TBytes;
-  FieldOffset, FieldIndex: SizeInt;
-  KeyLength: SizeInt;
 begin
-  Result := nil;
-  EncodedRow := EncodeDBParadoxRecord(FFields, AValues);
-  FieldOffset := 0;
-  for FieldIndex := 0 to FPrimaryKeyFieldIndex - 1 do
-    Inc(FieldOffset, FFields[FieldIndex].Length);
-  KeyLength := FFields[FPrimaryKeyFieldIndex].Length;
-  SetLength(Result, KeyLength);
-  Move(EncodedRow[FieldOffset], Result[0], KeyLength);
+  Result := EncodeDBParadoxRecord([FFields[FPrimaryKeyFieldIndex]],
+    [AValues[FPrimaryKeyFieldIndex]]);
 end;
 
 function TDBParadoxStagedTable.FindRowByKey(const AKey: TBytes): SizeInt;

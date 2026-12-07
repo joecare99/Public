@@ -24,11 +24,11 @@ type
     FSuballocatedUsedUnits: Integer;
     procedure LoadMemoFile;
     procedure AdvanceModificationCount;
-    function Append(const Contents: TBytes): Cardinal;
+    function Append(const Contents: TBytes; Graphic: Boolean = False): Cardinal;
     function AppendSuballocated(var MemoFile: TBytes;
       const Contents: TBytes): Cardinal;
-    procedure ValidateInlineReference(const Contents: TBytes;
-      FieldLength: SizeInt; const FieldName: string);
+    procedure ValidateInlineReference(FieldLength: SizeInt;
+      const FieldName: string);
     procedure Initialize;
   public
     constructor Create(const AMemoFileName: string; AEncryption: Cardinal); overload;
@@ -43,10 +43,18 @@ type
   end;
 
 function ReadDBParadoxMemo(const MemoFileName: string; Encryption: Cardinal;
-  const FieldData: TBytes; Graphic: Boolean = False;
-  BinaryPayload: Boolean = False): TBytes;
+  const FieldData: TBytes; Graphic: Boolean = False): TBytes;
+function LoadDBParadoxMemo(const MemoFileName: string;
+  Encryption: Cardinal): TBytes;
+function DecryptDBParadoxMemo(const Data: TBytes; Encryption: Cardinal): TBytes;
+function ReadDBParadoxMemoValue(const MemoFile, FieldData: TBytes;
+  Graphic: Boolean = False): TBytes;
+function IsDBParadoxMemoNull(const FieldData: TBytes): Boolean;
 function DecodeDBParadoxMemoText(const Data: TBytes): UnicodeString;
-function ReadDBParadoxEncryption(const DatabaseFileName: string): Cardinal;
+function EncodeDBParadoxMemoText(const Value: UnicodeString): TBytes;
+function ReadDBParadoxEncryption(const DatabaseFileName: string): Cardinal; overload;
+function ReadDBParadoxEncryption(const DatabaseHeader: TBytes): Cardinal; overload;
+function NewDBParadoxMemoImage(Encryption: Cardinal): TBytes;
 function EncodeDBParadoxBinaryValue(const Data: TBytes): UnicodeString;
 function DecodeDBParadoxBinaryValue(const Value: UnicodeString): TBytes;
 
@@ -55,9 +63,12 @@ implementation
 uses
   Classes, DBParadoxBlockCipher;
 
+function NormalizeLineEndings(const Value: UnicodeString): UnicodeString; forward;
+
 const
   MemoBlockSize = 4096;
   MemoBlockHeaderSize = 9;
+  GraphicBlockHeaderSize = 17;
   InlineReferenceSize = 10;
   SuballocatedBlockHeaderSize = 12;
   SuballocatedSlotSize = 5;
@@ -65,11 +76,6 @@ const
   SuballocatedDataStartUnit = 21;
   SuballocatedDataUnitSize = 16;
   MaximumSuballocatedBlobSize = 2048;
-  ParadoxMemoType = $0C;
-  ParadoxBlobType = $0D;
-  ParadoxFormattedMemoType = $0E;
-  ParadoxOleType = $0F;
-  ParadoxGraphicType = $10;
 
 function ReadUInt16LE(const Data: TBytes; Offset: SizeInt): Word;
 begin
@@ -177,9 +183,29 @@ begin
   end;
 end;
 
+function IsDBParadoxMemoNull(const FieldData: TBytes): Boolean;
+begin
+  if Length(FieldData) < InlineReferenceSize then
+    raise EDBParadoxMemoError.Create(
+      'A Paradox memo/blob reference must contain at least ten bytes.');
+  Result := ReadUInt32LE(FieldData, Length(FieldData) - 6) = 0;
+end;
+
 function DecodeDBParadoxMemoText(const Data: TBytes): UnicodeString;
 begin
   Result := DecodeWindows1252(Data);
+end;
+
+function EncodeDBParadoxMemoText(const Value: UnicodeString): TBytes;
+begin
+  Result := EncodeWindows1252(NormalizeLineEndings(Value));
+end;
+
+function ReadDBParadoxEncryption(const DatabaseHeader: TBytes): Cardinal;
+begin
+  Result := ReadUInt32LE(DatabaseHeader, $25);
+  if Result = $FF00FF00 then
+    Result := ReadUInt32LE(DatabaseHeader, $5C);
 end;
 
 function ReadDBParadoxEncryption(const DatabaseFileName: string): Cardinal;
@@ -212,6 +238,25 @@ begin
   end;
 end;
 
+function NewDBParadoxMemoImage(Encryption: Cardinal): TBytes;
+begin
+  Result := nil;
+  SetLength(Result, MemoBlockSize);
+  WriteUInt16LE(Result, 1, 1);
+  WriteUInt16LE(Result, 3, 1);
+  Result[5] := $82;
+  Result[6] := $73;
+  Result[7] := $02;
+  Result[9] := $29;
+  WriteUInt16LE(Result, $0B, MemoBlockSize);
+  WriteUInt16LE(Result, $0D, MemoBlockSize);
+  Result[$10] := $10;
+  WriteUInt16LE(Result, $11, SuballocatedSlotCount);
+  WriteUInt16LE(Result, $13, MaximumSuballocatedBlobSize);
+  if Encryption <> 0 then
+    TBlockCipher.EncryptMemoBlock(Result, Encryption);
+end;
+
 function EncodeDBParadoxBinaryValue(const Data: TBytes): UnicodeString;
 var
   Index: SizeInt;
@@ -238,30 +283,37 @@ end;
 
 function NormalizeLineEndings(const Value: UnicodeString): UnicodeString;
 var
-  Index: SizeInt;
+  Index, Dest: SizeInt;
 begin
-  Result := '';
+  SetLength(Result, 2 * Length(Value));
+  Dest := 0;
   Index := 1;
   while Index <= Length(Value) do
   begin
-    if Value[Index] = #13 then
+    if Value[Index] in [#13, #10] then
     begin
-      Result := Result + #13#10;
-      if (Index < Length(Value)) and (Value[Index + 1] = #10) then
+      Inc(Dest);
+      Result[Dest] := #13;
+      Inc(Dest);
+      Result[Dest] := #10;
+      if (Value[Index] = #13) and (Index < Length(Value)) and
+        (Value[Index + 1] = #10) then
         Inc(Index);
     end
-    else if Value[Index] = #10 then
-      Result := Result + #13#10
     else
-      Result := Result + Value[Index];
+    begin
+      Inc(Dest);
+      Result[Dest] := Value[Index];
+    end;
     Inc(Index);
   end;
+  SetLength(Result, Dest);
 end;
 
-function ReadMemoRange(const Data: TBytes; Offset: Cardinal;
+function ReadMemoRange(const Data: TBytes; Offset: QWord;
   Count: SizeInt): TBytes;
 begin
-  if (Count < 0) or (QWord(Offset) > QWord(High(SizeInt))) or
+  if (Count < 0) or (Offset > QWord(High(SizeInt))) or
     (Count > Length(Data)) or (SizeInt(Offset) > Length(Data) - Count) then
     raise EDBParadoxMemoError.Create(
       'A Paradox memo reference extends beyond the .MB file.');
@@ -270,25 +322,76 @@ begin
     Move(Data[SizeInt(Offset)], Result[0], Count);
 end;
 
-function ReadDBParadoxMemo(const MemoFileName: string; Encryption: Cardinal;
-  const FieldData: TBytes; Graphic, BinaryPayload: Boolean): TBytes;
+procedure DecryptMemoImage(var Data: TBytes; Encryption: Cardinal);
+begin
+  if Encryption = 0 then
+    Exit;
+  if (Length(Data) = 0) or (Length(Data) mod 256 <> 0) then
+    raise EDBParadoxMemoError.Create(
+      'An encrypted Paradox .MB file must contain complete cipher blocks.');
+  TBlockCipher.DecryptMemoBlock(Data, Encryption);
+end;
+
+function DecryptDBParadoxMemo(const Data: TBytes; Encryption: Cardinal): TBytes;
+begin
+  Result := CopyBytes(Data);
+  if Length(Result) > 0 then
+    DecryptMemoImage(Result, Encryption);
+end;
+
+function LoadDBParadoxMemo(const MemoFileName: string;
+  Encryption: Cardinal): TBytes;
 var
-  MemoFile: TBytes;
-  LeaderLength, PayloadLength, ValueLength, Index: SizeInt;
+  Stream: TFileStream;
+begin
+  Result := nil;
+  if not FileExists(MemoFileName) then
+    Exit;
+  Stream := TFileStream.Create(MemoFileName, fmOpenRead or fmShareDenyNone);
+  try
+    SetLength(Result, Stream.Size);
+    if Length(Result) > 0 then
+      Stream.ReadBuffer(Result[0], Length(Result));
+  finally
+    Stream.Free;
+  end;
+  DecryptMemoImage(Result, Encryption);
+end;
+
+function ReadDBParadoxMemo(const MemoFileName: string; Encryption: Cardinal;
+  const FieldData: TBytes; Graphic: Boolean): TBytes;
+var
+  RawSize: Cardinal;
+  Data: TBytes;
+begin
+  if IsDBParadoxMemoNull(FieldData) then
+    Exit(nil);
+  RawSize := ReadUInt32LE(FieldData, Length(FieldData) - 6);
+  Data := nil;
+  if QWord(RawSize) > QWord(Length(FieldData) - InlineReferenceSize) +
+    8 * Ord(Graphic) then
+    Data := LoadDBParadoxMemo(MemoFileName, Encryption);
+  Result := ReadDBParadoxMemoValue(Data, FieldData, Graphic);
+end;
+
+function ReadDBParadoxMemoValue(const MemoFile, FieldData: TBytes;
+  Graphic: Boolean): TBytes;
+var
+  LeaderLength, PayloadLength: SizeInt;
   RawSize, Location, Offset, StoredSize: Cardinal;
   BlobIndex: Byte;
+  BlockCount: Word;
   BlockType, HeaderLength: Byte;
   DataOffset: SizeInt;
   PointerData: TBytes;
 begin
   Result := nil;
-  if Length(FieldData) < InlineReferenceSize then
-    raise EDBParadoxMemoError.Create(
-      'A Paradox memo/blob reference must contain at least ten bytes.');
+  if IsDBParadoxMemoNull(FieldData) then
+    Exit;
   LeaderLength := Length(FieldData) - InlineReferenceSize;
   RawSize := ReadUInt32LE(FieldData, LeaderLength + 4);
-  if RawSize = 0 then
-    Exit;
+  if QWord(RawSize) > QWord(High(SizeInt)) then
+    raise EDBParadoxMemoError.Create('The Paradox memo value is too large.');
   if Graphic then
   begin
     if RawSize < 8 then
@@ -312,25 +415,10 @@ begin
   if Offset = 0 then
     raise EDBParadoxMemoError.Create(
       'A non-empty Paradox memo/blob has no .MB file offset.');
-  MemoFile := nil;
-  with TFileStream.Create(MemoFileName, fmOpenRead or fmShareDenyNone) do
-  try
-    if Size > High(SizeInt) then
-      raise EDBParadoxMemoError.Create('The Paradox .MB file is too large.');
-    SetLength(MemoFile, SizeInt(Size));
-    if Length(MemoFile) > 0 then
-      ReadBuffer(MemoFile[0], Length(MemoFile));
-  finally
-    Free;
-  end;
-  if Encryption <> 0 then
-  begin
-    if (Length(MemoFile) = 0) or (Length(MemoFile) mod 256 <> 0) then
-      raise EDBParadoxMemoError.Create(
-        'An encrypted Paradox .MB file must contain complete cipher blocks.');
-    TBlockCipher.DecryptMemoBlock(MemoFile, Encryption);
-  end;
-  if QWord(Offset) >= QWord(Length(MemoFile)) then
+  if Length(MemoFile) = 0 then
+    raise EDBParadoxMemoError.Create('The memo/blob reference requires a .MB file.');
+  if (Offset mod MemoBlockSize <> 0) or
+    (QWord(Offset) + MemoBlockSize > QWord(Length(MemoFile))) then
     raise EDBParadoxMemoError.Create(
       'A Paradox memo reference points outside the .MB file.');
   BlockType := MemoFile[SizeInt(Offset)];
@@ -341,44 +429,47 @@ begin
           raise EDBParadoxMemoError.Create(
             'A standalone Paradox memo block has an invalid blob index.');
         if Graphic then
-          HeaderLength := 17
+          HeaderLength := GraphicBlockHeaderSize
         else
-          HeaderLength := 9;
+          HeaderLength := MemoBlockHeaderSize;
         PointerData := ReadMemoRange(MemoFile, Offset + 3, 4);
         StoredSize := ReadUInt32LE(PointerData, 0);
         if StoredSize <> RawSize then
           raise EDBParadoxMemoError.Create(
             'The memo reference size differs from the standalone block size.');
-        Result := ReadMemoRange(MemoFile, Offset + HeaderLength, PayloadLength);
+        BlockCount := ReadUInt16LE(MemoFile, SizeInt(Offset) + 1);
+        if (QWord(BlockCount) * MemoBlockSize < QWord(PayloadLength) + HeaderLength) or
+          (QWord(Offset) + QWord(BlockCount) * MemoBlockSize > QWord(Length(MemoFile))) then
+          raise EDBParadoxMemoError.Create(
+            'A standalone memo exceeds its allocated blocks.');
+        Result := ReadMemoRange(MemoFile, QWord(Offset) + HeaderLength, PayloadLength);
       end;
     3:
       begin
+        if BlobIndex >= SuballocatedSlotCount then
+          raise EDBParadoxMemoError.Create('Invalid Paradox suballocated slot index.');
         PointerData := ReadMemoRange(MemoFile,
           Offset + 12 + Cardinal(BlobIndex) * SuballocatedSlotSize,
           SuballocatedSlotSize);
-        if PointerData[1] = 0 then
+        if (PointerData[1] = 0) or (PointerData[4] = 0) or
+          (PointerData[4] > SuballocatedDataUnitSize) then
           raise EDBParadoxMemoError.Create(
             'A Paradox memo block points to an empty suballocated slot.');
         StoredSize := (Cardinal(PointerData[1]) - 1) * 16 + PointerData[4];
         if StoredSize <> RawSize then
           raise EDBParadoxMemoError.Create(
             'The memo reference size differs from its suballocated block size.');
-        DataOffset := SizeInt(Offset) + PointerData[0] * 16;
-        if (DataOffset < 0) or (DataOffset > Length(MemoFile)) then
+        DataOffset := SizeInt(Offset) + PointerData[0] * SuballocatedDataUnitSize;
+        if (PointerData[0] < SuballocatedDataStartUnit) or
+          (StoredSize > MemoBlockSize - PointerData[0] * SuballocatedDataUnitSize) then
           raise EDBParadoxMemoError.Create(
-            'A Paradox suballocated memo points outside the .MB file.');
-        Result := ReadMemoRange(MemoFile, Cardinal(DataOffset), PayloadLength);
+            'A Paradox suballocated memo points outside its .MB block.');
+        Result := ReadMemoRange(MemoFile, DataOffset, PayloadLength);
       end;
   else
     raise EDBParadoxMemoUnsupported.CreateFmt(
       'Paradox memo block type %d is not supported.', [BlockType]);
   end;
-  Index := 0;
-  ValueLength := Length(Result);
-  while (Index < ValueLength) and (Result[Index] <> 0) do
-    Inc(Index);
-  if not BinaryPayload and (Index < ValueLength) then
-    SetLength(Result, Index);
 end;
 
 constructor TDBParadoxMemoWriter.Create(const AMemoFileName: string;
@@ -405,12 +496,13 @@ begin
   FSuballocatedBlockOffset := 0;
   FSuballocatedBlobCount := 0;
   FSuballocatedUsedUnits := SuballocatedDataStartUnit;
-  if FEncryption <> 0 then
-    TBlockCipher.DecryptMemoBlock(FMemoFile, FEncryption);
+  if Length(FMemoFile) = 0 then
+    Exit;
   if (Length(FMemoFile) < MemoBlockSize) or
     (Length(FMemoFile) mod MemoBlockSize <> 0) then
     raise EDBParadoxMemoError.Create(
       'The Paradox .MB file is not aligned to complete 4096-byte blocks.');
+  DecryptMemoImage(FMemoFile, FEncryption);
   if Length(FMemoFile) >= 5 then
     FModificationCount := ReadUInt16LE(FMemoFile, 3);
 end;
@@ -429,6 +521,8 @@ function TDBParadoxMemoWriter.CopyMemoFile: TBytes;
 begin
   LoadMemoFile;
   Result := CopyBytes(FMemoFile);
+  if (FEncryption <> 0) and (Length(Result) > 0) then
+    TBlockCipher.EncryptMemoBlock(Result, FEncryption);
 end;
 
 procedure TDBParadoxMemoWriter.LoadMemoFile;
@@ -463,17 +557,21 @@ begin
       'The Paradox .MB file is not aligned to complete 4096-byte blocks.');
   if Length(FMemoFile) >= 5 then
     FModificationCount := ReadUInt16LE(FMemoFile, 3);
+  FSuballocatedBlockOffset := 0;
+  FSuballocatedBlobCount := 0;
+  FSuballocatedUsedUnits := SuballocatedDataStartUnit;
 end;
 
 procedure TDBParadoxMemoWriter.AdvanceModificationCount;
 begin
-  Inc(FModificationCount);
-  if FModificationCount = 0 then
-    FModificationCount := 1;
+  if FModificationCount = High(Word) then
+    FModificationCount := 1
+  else
+    Inc(FModificationCount);
 end;
 
-procedure TDBParadoxMemoWriter.ValidateInlineReference(const Contents: TBytes;
-  FieldLength: SizeInt; const FieldName: string);
+procedure TDBParadoxMemoWriter.ValidateInlineReference(FieldLength: SizeInt;
+  const FieldName: string);
 begin
   if FieldLength < InlineReferenceSize then
     raise EDBParadoxMemoError.CreateFmt(
@@ -484,16 +582,19 @@ end;
 function TDBParadoxMemoWriter.AppendSuballocated(var MemoFile: TBytes;
   const Contents: TBytes): Cardinal;
 var
-  RequiredUnits, Start, Slot, DataUnitOffset, TableOffset, FinalUnitLength: Integer;
+  RequiredUnits, Start, Slot, DataUnitOffset, TableOffset, FinalUnitLength: SizeInt;
 begin
   RequiredUnits := (Length(Contents) + SuballocatedDataUnitSize - 1) div
     SuballocatedDataUnitSize;
+  if (RequiredUnits = 0) or (RequiredUnits > 255) then
+    raise EDBParadoxMemoUnsupported.Create(
+      'The value exceeds the supported Paradox suballocated-slot unit range.');
   if (FSuballocatedBlockOffset = 0) or
     (FSuballocatedBlobCount >= SuballocatedSlotCount) or
     (FSuballocatedUsedUnits + RequiredUnits > MemoBlockSize div SuballocatedDataUnitSize) then
   begin
     Start := Length(MemoFile);
-    if (Start mod MemoBlockSize <> 0) or (Cardinal(Start) > $FFFFFF00) then
+    if (Start mod MemoBlockSize <> 0) or (QWord(Start) > $FFFFFF00) then
       raise EDBParadoxMemoError.Create(
         'The Paradox memo file has an invalid or exhausted block offset.');
     SetLength(MemoFile, Start + MemoBlockSize);
@@ -524,18 +625,28 @@ begin
   Result := Cardinal(FSuballocatedBlockOffset) or Cardinal(Slot);
 end;
 
-function TDBParadoxMemoWriter.Append(const Contents: TBytes): Cardinal;
+function TDBParadoxMemoWriter.Append(const Contents: TBytes;
+  Graphic: Boolean): Cardinal;
 var
-  Start, BlockCount, ReservedLength: SizeInt;
+  Start, BlockCount, ReservedLength, HeaderLength: SizeInt;
 begin
+  if Length(Contents) = 0 then
+    raise EDBParadoxMemoError.Create(
+      'Empty memo data must be represented by a null inline reference.');
   LoadMemoFile;
-  if Length(Contents) <= MaximumSuballocatedBlobSize then
+  if Length(FMemoFile) = 0 then
+    raise EDBParadoxMemoError.Create(
+      'Writing an out-of-line memo/blob requires an existing .MB family member.');
+  if (Length(Contents) <= MaximumSuballocatedBlobSize) and not Graphic then
     Exit(AppendSuballocated(FMemoFile, Contents));
   Start := Length(FMemoFile);
-  if (Start mod MemoBlockSize <> 0) or (Cardinal(Start) > $FFFFFF00) then
+  if (Start mod MemoBlockSize <> 0) or (QWord(Start) > $FFFFFF00) then
     raise EDBParadoxMemoError.Create(
       'The Paradox memo file has an invalid or exhausted block offset.');
-  BlockCount := (Length(Contents) + MemoBlockHeaderSize + MemoBlockSize - 1) div
+  HeaderLength := MemoBlockHeaderSize;
+  if Graphic then
+    HeaderLength := GraphicBlockHeaderSize;
+  BlockCount := (Length(Contents) + HeaderLength + MemoBlockSize - 1) div
     MemoBlockSize;
   if (BlockCount < 1) or (BlockCount > High(Word)) then
     raise EDBParadoxMemoUnsupported.Create(
@@ -544,11 +655,14 @@ begin
   SetLength(FMemoFile, Start + ReservedLength);
   FMemoFile[Start] := 2;
   WriteUInt16LE(FMemoFile, Start + 1, Word(BlockCount));
-  WriteUInt32LE(FMemoFile, Start + 3, Length(Contents));
+  WriteUInt32LE(FMemoFile, Start + 3, Length(Contents) + 8 * Ord(Graphic));
   AdvanceModificationCount;
   WriteUInt16LE(FMemoFile, Start + 7, FModificationCount);
+  if Graphic then
+    FillChar(FMemoFile[Start + MemoBlockHeaderSize],
+      GraphicBlockHeaderSize - MemoBlockHeaderSize, 0);
   if Length(Contents) > 0 then
-    Move(Contents[0], FMemoFile[Start + MemoBlockHeaderSize], Length(Contents));
+    Move(Contents[0], FMemoFile[Start + HeaderLength], Length(Contents));
   FChanged := True;
   Result := Cardinal(Start) or $FF;
 end;
@@ -557,11 +671,11 @@ function TDBParadoxMemoWriter.EncodeText(const Value: UnicodeString;
   FieldLength: SizeInt; const FieldName: string): TBytes;
 var
   Contents: TBytes;
-  LeaderLength, Location: SizeInt;
+  LeaderLength: SizeInt;
   Reference: Cardinal;
 begin
-  ValidateInlineReference([], FieldLength, FieldName);
-  Contents := EncodeWindows1252(NormalizeLineEndings(Value));
+  ValidateInlineReference(FieldLength, FieldName);
+  Contents := EncodeDBParadoxMemoText(Value);
   SetLength(Result, FieldLength);
   LeaderLength := FieldLength - InlineReferenceSize;
   if Length(Contents) <= LeaderLength then
@@ -571,42 +685,32 @@ begin
     WriteUInt32LE(Result, LeaderLength + 4, Length(Contents));
     Exit;
   end;
-  Reference := Append(Contents);
+  Reference := Append(Contents, False);
   WriteUInt32LE(Result, LeaderLength, Reference);
   WriteUInt32LE(Result, LeaderLength + 4, Length(Contents));
   WriteUInt16LE(Result, LeaderLength + 8, FModificationCount);
-  Location := Length(Contents);
-  if Location < 0 then
-    raise EDBParadoxMemoError.Create('Invalid Paradox memo size.');
 end;
 
 function TDBParadoxMemoWriter.EncodeBinary(const Value: TBytes;
   FieldLength: SizeInt; const FieldName: string; Graphic: Boolean): TBytes;
 var
   LeaderLength: SizeInt;
-  Contents: TBytes;
   Reference: Cardinal;
 begin
-  ValidateInlineReference(Value, FieldLength, FieldName);
+  ValidateInlineReference(FieldLength, FieldName);
   SetLength(Result, FieldLength);
   if Length(Value) = 0 then
     Exit;
   LeaderLength := FieldLength - InlineReferenceSize;
-  if (not Graphic) and (Length(Value) <= LeaderLength) then
+  if Length(Value) <= LeaderLength then
   begin
     Move(Value[0], Result[0], Length(Value));
-    WriteUInt32LE(Result, LeaderLength + 4, Length(Value));
+    WriteUInt32LE(Result, LeaderLength + 4, Length(Value) + 8 * Ord(Graphic));
     Exit;
   end;
-  Contents := Value;
-  if Graphic then
-  begin
-    SetLength(Contents, Length(Value) + 8);
-    Move(Value[0], Contents[8], Length(Value));
-  end;
-  Reference := Append(Contents);
+  Reference := Append(Value, Graphic);
   WriteUInt32LE(Result, LeaderLength, Reference);
-  WriteUInt32LE(Result, LeaderLength + 4, Length(Contents));
+  WriteUInt32LE(Result, LeaderLength + 4, Length(Value) + 8 * Ord(Graphic));
   WriteUInt16LE(Result, LeaderLength + 8, FModificationCount);
 end;
 
@@ -621,15 +725,18 @@ begin
       'Save cannot write an in-memory memo family image.');
   if FEncryption <> 0 then
     TBlockCipher.EncryptMemoBlock(FMemoFile, FEncryption);
-  Stream := TFileStream.Create(FMemoFileName, fmCreate);
   try
-    if Length(FMemoFile) > 0 then
-      Stream.WriteBuffer(FMemoFile[0], Length(FMemoFile));
+    Stream := TFileStream.Create(FMemoFileName, fmCreate);
+    try
+      if Length(FMemoFile) > 0 then
+        Stream.WriteBuffer(FMemoFile[0], Length(FMemoFile));
+    finally
+      Stream.Free;
+    end;
   finally
-    Stream.Free;
+    if FEncryption <> 0 then
+      TBlockCipher.DecryptMemoBlock(FMemoFile, FEncryption);
   end;
-  if FEncryption <> 0 then
-    TBlockCipher.DecryptMemoBlock(FMemoFile, FEncryption);
   FChanged := False;
 end;
 

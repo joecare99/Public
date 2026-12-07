@@ -104,9 +104,8 @@ type
     IsNull: Boolean;
     IntegerValue: Int64;
     DoubleValue: Double;   { fuer pxfNumber }
-    StringValue: AnsiString;
+    StringValue: UnicodeString;
     BinaryValue: TBytes;
-    BinaryIsNull: Boolean;
   end;
 
   TDBParadoxValueArray = array of TDBParadoxValue;
@@ -121,6 +120,7 @@ type
   TDBParadoxCursor = class(TSQLCursor)
   private
     FConnection: TDBParadoxConnection;
+    FMemoData: TBytes;
     FRecordSize: Integer;
     FRecordCount: Integer;
     FNextRecord: Integer;
@@ -155,6 +155,7 @@ type
     Snapshot: TDBParadoxFamilySnapshot;
     StagedTable: TDBParadoxStagedTable;
     HasMutations: Boolean;
+    Encryption: Cardinal;
     RowsAffected: Integer;
     destructor Destroy; override;
     procedure ClearStagedState;
@@ -206,12 +207,13 @@ begin
   FreeAndNil(StagedTable);
   FreeAndNil(Snapshot);
   HasMutations := False;
+  Encryption := 0;
   RowsAffected := 0;
   CommitOutcome := dcoReady;
 end;
 
-function DecodeFieldValue(AConnection: TDBParadoxConnection;
-  const ATableName: string; const Field: TDBParadoxFileField;
+function DecodeFieldValue(const AMemoData: TBytes;
+  const Field: TDBParadoxFileField;
   const RecordData: TBytes; RecordNumber: Integer): TDBParadoxValue; forward;
 function ParameterValue(AParam: TParam; const Field: TDBParadoxField;
   const ParameterName: string): TDBParadoxValue; forward;
@@ -252,7 +254,8 @@ begin
   end;
 end;
 
-function SnapshotRowsAsValues(const AFields: TDBParadoxFileFields;
+function SnapshotRowsAsValues(const AMemoData: TBytes;
+  const AFields: TDBParadoxFileFields;
   const ARows: TDBParadoxFileRows): TDBParadoxTableRows;
 var
   RowIndex, FieldIndex: SizeInt;
@@ -267,16 +270,14 @@ begin
     SetLength(Result[RowIndex], Length(AFields));
     for FieldIndex := 0 to High(AFields) do
     begin
-      Value := DecodeFieldValue(nil, '', AFields[FieldIndex],
+      Value := DecodeFieldValue(AMemoData, AFields[FieldIndex],
         ARows[RowIndex].Data, ARows[RowIndex].RecordNumber);
       if Value.IsNull then
         Result[RowIndex][FieldIndex] := ''
-      else if Value.FieldType = pxfAlpha then
-        Result[RowIndex][FieldIndex] := UnicodeString(Value.StringValue)
-      else if Value.FieldType in [pxfMemo, pxfFormattedMemo] then
-        Result[RowIndex][FieldIndex] := UnicodeString(Value.StringValue)
+      else if Value.FieldType in [pxfAlpha, pxfMemo, pxfFormattedMemo] then
+        Result[RowIndex][FieldIndex] := Value.StringValue
       else if Value.FieldType in [pxfBlob, pxfOle, pxfGraphic] then
-        Result[RowIndex][FieldIndex] := ''
+        Result[RowIndex][FieldIndex] := EncodeDBParadoxBinaryValue(Value.BinaryValue)
       else if (Value.FieldType = pxfNumber) or (Value.FieldType = pxfDate) then
         Result[RowIndex][FieldIndex] := UnicodeString(FloatToStr(Value.DoubleValue))
       else
@@ -338,7 +339,8 @@ begin
 end;
 
 function SnapshotRowsAsFileRows(const AFields: TDBParadoxRecordFields;
-  const ARows: TDBParadoxTableRows): TDBParadoxFileRows;
+  const ARows: TDBParadoxTableRows;
+  AMemoWriter: TDBParadoxMemoWriter): TDBParadoxFileRows;
 var
   RowIndex: SizeInt;
 begin
@@ -348,15 +350,42 @@ begin
     Result[RowIndex].RecordNumber := RowIndex;
     Result[RowIndex].BlockNumber := 0;
     Result[RowIndex].RecordInBlock := RowIndex;
-    Result[RowIndex].Data := EncodeDBParadoxRecord(AFields, ARows[RowIndex]);
+    Result[RowIndex].Data := EncodeDBParadoxRecord(AFields, ARows[RowIndex],
+      AMemoWriter);
   end;
 end;
 
-function DecodeFieldValue(AConnection: TDBParadoxConnection;
-  const ATableName: string; const Field: TDBParadoxFileField;
+function NeedsMemoSidecar(const Fields: TDBParadoxRecordFields;
+  const Rows: TDBParadoxTableRows): Boolean;
+var
+  FieldIndex, RowIndex, InlineLimit: SizeInt;
+begin
+  for FieldIndex := 0 to High(Fields) do
+    if Fields[FieldIndex].TypeCode in [pxfMemo, pxfFormattedMemo,
+      pxfBlob, pxfOle, pxfGraphic] then
+    begin
+      InlineLimit := Fields[FieldIndex].Length - 10;
+      for RowIndex := 0 to High(Rows) do
+      begin
+        if Length(Rows[RowIndex][FieldIndex]) > InlineLimit then
+          Exit(True);
+        // Only text normalization can grow a value that otherwise fits.
+        if (Fields[FieldIndex].TypeCode in [pxfMemo, pxfFormattedMemo]) and
+          ((Pos(#10, Rows[RowIndex][FieldIndex]) > 0) or
+           (Pos(#13, Rows[RowIndex][FieldIndex]) > 0)) and
+          (Length(EncodeDBParadoxMemoText(Rows[RowIndex][FieldIndex])) > InlineLimit) then
+          Exit(True);
+      end;
+    end;
+  Result := False;
+end;
+
+function DecodeFieldValue(const AMemoData: TBytes;
+  const Field: TDBParadoxFileField;
   const RecordData: TBytes; RecordNumber: Integer): TDBParadoxValue;
 var
   ValueLength: SizeInt;
+  Reference: TBytes;
   Index: SizeInt;
   RawValue: LongInt;
   Bits: QWord;
@@ -367,7 +396,6 @@ begin
   Result.DoubleValue := 0;
   Result.StringValue := '';
   Result.BinaryValue := nil;
-  Result.BinaryIsNull := True;
 
   if (Field.Offset < 0) or (Field.FieldLength <= 0) or
     (Field.Offset > Length(RecordData) - Field.FieldLength) then
@@ -392,10 +420,8 @@ begin
         while (ValueLength > 0) and
           (RecordData[Field.Offset + ValueLength - 1] = Ord(' ')) do
           Dec(ValueLength);
-        SetLength(Result.StringValue, ValueLength);
-        for Index := 0 to ValueLength - 1 do
-          Result.StringValue[Index + 1] :=
-            AnsiChar(RecordData[Field.Offset + Index]);
+        Result.StringValue := DecodeDBParadoxMemoText(
+          Copy(RecordData, Field.Offset, ValueLength));
         Result.IsNull := False;
       end;
     pxfDate:
@@ -439,23 +465,12 @@ begin
       end;
     pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle, pxfGraphic:
       begin
-        Result.BinaryValue := ReadDBParadoxMemo(
-          ChangeFileExt(ExpandFileName(IncludeTrailingPathDelimiter(
-            AConnection.DatabaseName) + ATableName + '.DB'), '.MB'),
-          ReadDBParadoxEncryption(ExpandFileName(
-            IncludeTrailingPathDelimiter(AConnection.DatabaseName) +
-            ATableName + '.DB')),
-          Copy(RecordData, Field.Offset, Field.FieldLength),
-          Field.FieldType = pxfGraphic,
-          Field.FieldType in [pxfBlob, pxfOle, pxfGraphic]);
-        Result.BinaryIsNull := Result.BinaryValue = nil;
+        Reference := Copy(RecordData, Field.Offset, Field.FieldLength);
+        Result.IsNull := IsDBParadoxMemoNull(Reference);
+        Result.BinaryValue := ReadDBParadoxMemoValue(AMemoData, Reference,
+          Field.FieldType = pxfGraphic);
         if Field.FieldType in [pxfMemo, pxfFormattedMemo] then
-        begin
-          Result.StringValue := AnsiString(DecodeDBParadoxMemoText(Result.BinaryValue));
-          Result.IsNull := Result.BinaryIsNull;
-        end
-        else
-          Result.IsNull := Result.BinaryIsNull;
+          Result.StringValue := DecodeDBParadoxMemoText(Result.BinaryValue);
       end;
     pxfNumber:
       begin
@@ -518,10 +533,21 @@ begin
   Result.IntegerValue := 0;
   Result.DoubleValue := 0;
   Result.StringValue := '';
+  Result.BinaryValue := nil;
   if Result.IsNull then
     Exit;
 
   case Field.FieldType of
+    pxfMemo, pxfFormattedMemo:
+      begin
+        if not (AParam.DataType in [ftMemo, ftFmtMemo, ftWideMemo,
+          ftWideString, ftFixedWideChar, ftString, ftFixedChar]) then
+          raise EDBParadoxProviderError.CreateFmt(
+            'Parameter "%s" must be text for memo field "%s".',
+            [ParameterName, Field.Name]);
+        Result.StringValue := DecodeDBParadoxMemoText(
+          EncodeDBParadoxMemoText(AParam.AsUnicodeString));
+      end;
     pxfAlpha:
       begin
         if not (AParam.DataType in [ftString, ftFixedChar]) then
@@ -565,6 +591,15 @@ begin
             [ParameterName, Field.Name]);
         Result.DoubleValue := AParam.AsFloat;
       end;
+    pxfBlob, pxfOle, pxfGraphic:
+      begin
+        if not (AParam.DataType in [ftBlob, ftGraphic, ftParadoxOle,
+          ftTypedBinary, ftBytes, ftVarBytes]) then
+          raise EDBParadoxProviderError.CreateFmt(
+            'Parameter "%s" must be binary for field "%s".',
+            [ParameterName, Field.Name]);
+        Result.BinaryValue := AParam.AsBlob;
+      end;
   else
     RaiseUnsupported(Format('parameter comparison for field "%s"',
       [Field.Name]));
@@ -573,6 +608,8 @@ end;
 
 function CompareValues(const LeftValue, RightValue: TDBParadoxValue;
   NullsFirst: Boolean): Integer;
+var
+  ValueLength: SizeInt;
 begin
   if LeftValue.IsNull or RightValue.IsNull then
   begin
@@ -594,6 +631,25 @@ begin
   case LeftValue.FieldType of
     pxfAlpha:
       Result := CompareASCII(LeftValue.StringValue, RightValue.StringValue);
+    pxfMemo, pxfFormattedMemo:
+      Result := CompareStr(LeftValue.StringValue, RightValue.StringValue);
+    pxfBlob, pxfOle, pxfGraphic:
+      begin
+        ValueLength := Length(LeftValue.BinaryValue);
+        if Length(RightValue.BinaryValue) < ValueLength then
+          ValueLength := Length(RightValue.BinaryValue);
+        if ValueLength > 0 then
+          Result := CompareByte(LeftValue.BinaryValue[0],
+            RightValue.BinaryValue[0], ValueLength)
+        else
+          Result := 0;
+        if (Result = 0) and
+          (Length(LeftValue.BinaryValue) <> Length(RightValue.BinaryValue)) then
+          if Length(LeftValue.BinaryValue) < Length(RightValue.BinaryValue) then
+            Result := -1
+          else
+            Result := 1;
+      end;
     pxfLong, pxfAutoIncrement:
       if LeftValue.IntegerValue < RightValue.IntegerValue then
         Result := -1
@@ -689,17 +745,13 @@ var
   SnapshotRows: TDBParadoxFileRows;
   RecordFields: TDBParadoxRecordFields;
   RecordValues: TDBParadoxTableRows;
-  BinaryValue: TBytes;
-  SnapshotRowIndex, SnapshotFieldIndex: SizeInt;
+  MemoData: TBytes;
   HadSnapshot: Boolean;
 begin
   ParadoxCursor := RequireCursor(Cursor);
   if not ParadoxCursor.FConnection.Connected then
     raise EDBParadoxProviderError.Create(
       'The DBParadox connection is not initialized.');
-  BinaryValue := nil;
-  SnapshotRowIndex := -1;
-  SnapshotFieldIndex := -1;
   case Cursor.FStatementType of
     stSelect:
       begin
@@ -751,21 +803,13 @@ begin
             SnapshotFields := TransactionHandle.Snapshot.CopyFields;
             SnapshotRows := TransactionHandle.Snapshot.CopyRows;
             RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
-            RecordValues := SnapshotRowsAsValues(SnapshotFields, SnapshotRows);
-            if TransactionHandle.Snapshot.HasMemoFile then
-              for SnapshotRowIndex := 0 to High(SnapshotRows) do
-                for SnapshotFieldIndex := 0 to High(SnapshotFields) do
-                  if SnapshotFields[SnapshotFieldIndex].FieldType in
-                    [pxfBlob, pxfOle, pxfGraphic] then
-                  begin
-                    BinaryValue := DecodeFieldValue(Self,
-                      ParadoxCursor.FDMLPlan.TableName,
-                      SnapshotFields[SnapshotFieldIndex],
-                      SnapshotRows[SnapshotRowIndex].Data,
-                      SnapshotRows[SnapshotRowIndex].RecordNumber).BinaryValue;
-                    RecordValues[SnapshotRowIndex][SnapshotFieldIndex] :=
-                      EncodeDBParadoxBinaryValue(BinaryValue);
-                  end;
+            TransactionHandle.Encryption := ReadDBParadoxEncryption(
+              TransactionHandle.Snapshot.CopyDatabaseTemplate);
+            MemoData := DecryptDBParadoxMemo(
+              TransactionHandle.Snapshot.CopyMemoFile,
+              TransactionHandle.Encryption);
+            RecordValues := SnapshotRowsAsValues(MemoData, SnapshotFields,
+              SnapshotRows);
             TransactionHandle.StagedTable := TDBParadoxStagedTable.Create(
               TableFileName, RecordFields,
               TransactionHandle.Snapshot.PrimaryKeyFieldIndex, RecordValues);
@@ -780,7 +824,7 @@ begin
           SnapshotFields := TransactionHandle.Snapshot.CopyFields;
           RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
           ValidateDBParadoxDMLPlan(ParadoxCursor.FDMLPlan, RecordFields,
-            TransactionHandle.Snapshot.PrimaryKeyFieldIndex, AParams);
+            TransactionHandle.Snapshot.PrimaryKeyFieldIndex, AParams, True);
         except
           if not HadSnapshot then
             TransactionHandle.ClearStagedState;
@@ -820,7 +864,7 @@ var
   SnapshotFields: TDBParadoxFileFields;
   Parameter: TParam;
   PreparedDML: TDBParadoxPreparedDML;
-//  RowIndex: SizeInt;
+  MemoWriter: TDBParadoxMemoWriter;
 begin
   ParadoxCursor := RequireCursor(Cursor);
   if not Cursor.FPrepared then
@@ -853,7 +897,17 @@ begin
     end;
     PreparedDML := PrepareDBParadoxDML(ParadoxCursor.FDMLPlan,
       RecordFields, TransactionHandle.Snapshot.PrimaryKeyFieldIndex,
-      AParams, ExistingValues);
+      AParams, ExistingValues, True);
+    if ParadoxCursor.FDMLPlan.StatementType <> dpdDelete then
+    begin
+      // Validate the row before changing transaction state. No live files are written.
+      MemoWriter := TDBParadoxMemoWriter.Create(NewDBParadoxMemoImage(0), 0);
+      try
+        EncodeDBParadoxRecord(RecordFields, PreparedDML.Values, MemoWriter);
+      finally
+        MemoWriter.Free;
+      end;
+    end;
     case ParadoxCursor.FDMLPlan.StatementType of
       dpdInsert:
         ParadoxCursor.FAffectedRows :=
@@ -890,8 +944,14 @@ begin
         ParadoxCursor.FFields := SnapshotFields;
         RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
         StagedRows := TransactionHandle.StagedTable.Rows;
-        ParadoxCursor.FTableRows := SnapshotRowsAsFileRows(RecordFields,
-          StagedRows);
+        MemoWriter := TDBParadoxMemoWriter.Create(NewDBParadoxMemoImage(0), 0);
+        try
+          ParadoxCursor.FTableRows := SnapshotRowsAsFileRows(RecordFields,
+            StagedRows, MemoWriter);
+          ParadoxCursor.FMemoData := MemoWriter.CopyMemoFile;
+        finally
+          MemoWriter.Free;
+        end;
         ParadoxCursor.FRecordSize := TransactionHandle.Snapshot.RecordSize;
         ParadoxCursor.FRecordCount := Length(ParadoxCursor.FTableRows);
       end;
@@ -927,6 +987,7 @@ var
   Index: Integer;
   FieldType: TFieldType;
   Size: Integer;
+  FieldCodePage: TSystemCodePage;
 begin
   ParadoxCursor := RequireCursor(Cursor);
   for Index := 0 to High(ParadoxCursor.FResultFields) do
@@ -934,10 +995,8 @@ begin
     case ParadoxCursor.FFields[ParadoxCursor.FResultFields[Index]].FieldType of
       pxfAlpha:
         FieldType := ftString;
-      pxfMemo:
+      pxfMemo, pxfFormattedMemo:
         FieldType := ftMemo;
-      pxfFormattedMemo:
-        FieldType := ftFmtMemo;
       pxfBlob, pxfOle:
         FieldType := ftBlob;
       pxfGraphic:
@@ -961,9 +1020,13 @@ begin
       Size := ParadoxCursor.FFields[ParadoxCursor.FResultFields[Index]].FieldLength
     else
       Size := 0;
-    AddFieldDef(FieldDefs, Index + 1,
+    if FieldType = ftMemo then
+      FieldCodePage := 1252
+    else
+      FieldCodePage := 0;
+    FieldDefs.Add(
       ParadoxCursor.FFields[ParadoxCursor.FResultFields[Index]].Name,
-      FieldType, Size, 0, False, False, True);
+      FieldType, Size, 0, False, True, Index + 1, FieldCodePage);
   end;
 end;
 
@@ -995,32 +1058,34 @@ begin
       ParadoxCursor.FResultFields[FieldIndex]];
   if Value.IsNull then
     Exit(False);
+  if Field.FieldType in [pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle,
+    pxfGraphic] then
+  begin
+    Result := True;
+    CreateBlob := True;
+    Exit;
+  end;
   case Field.FieldType of
-      pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle, pxfGraphic:
-        begin
-          CreateBlob := True;
-          Exit(True);
-        end;
-      pxfAlpha:
-        begin
-          ValueLength := Length(Value.StringValue);
-          if ValueLength > FieldDef.Size then
-            ValueLength := FieldDef.Size;
-          if ValueLength > 0 then
-            Move(Value.StringValue[1], Buffer^, ValueLength);
-          PAnsiChar(Buffer)[ValueLength] := #0;
-          Result := True;
-        end;
-      pxfLong, pxfAutoIncrement:
-        begin
-          PLongInt(Buffer)^ := Value.IntegerValue;
-          Result := True;
-        end;
-      pxfDate, pxfNumber:
-        begin
-          PDouble(Buffer)^ := Value.DoubleValue;
-          Result := True;
-        end;
+    pxfAlpha:
+      begin
+        ValueLength := Length(Value.StringValue);
+        if ValueLength > FieldDef.Size then
+          ValueLength := FieldDef.Size;
+        for FieldIndex := 1 to ValueLength do
+          PAnsiChar(Buffer)[FieldIndex - 1] := AnsiChar(Value.StringValue[FieldIndex]);
+        PAnsiChar(Buffer)[ValueLength] := #0;
+        Result := True;
+      end;
+    pxfLong, pxfAutoIncrement:
+      begin
+        PLongInt(Buffer)^ := Value.IntegerValue;
+        Result := True;
+      end;
+    pxfDate, pxfNumber:
+      begin
+        PDouble(Buffer)^ := Value.DoubleValue;
+        Result := True;
+      end;
   else
     RaiseUnsupported(Format('Paradox field type %d in field "%s"',
       [Field.FieldType, Field.Name]));
@@ -1048,16 +1113,7 @@ begin
       [FieldDef.FieldNo]);
   RowIndex := ParadoxCursor.FResultFields[FieldIndex];
   Value := ParadoxCursor.FRows[ParadoxCursor.FCurrentRowIndex].Values[RowIndex];
-  if Value.BinaryIsNull then
-  begin
-    ABlobBuf^.BlobBuffer^.Size := 0;
-    Exit;
-  end;
-  if (FieldDef.DataType = ftMemo) or (FieldDef.DataType = ftFmtMemo) or
-    (FieldDef.DataType = ftWideMemo) then
-    BufferBytes := TBytes(Value.StringValue)
-  else
-    BufferBytes := Value.BinaryValue;
+  BufferBytes := Value.BinaryValue;
   BlobLength := Length(BufferBytes);
   ReAllocMem(ABlobBuf^.BlobBuffer^.Buffer, BlobLength);
   if BlobLength > 0 then
@@ -1131,6 +1187,8 @@ begin
     SecondaryIndexes :=
       TransactionHandle.Snapshot.CopySecondaryIndexes;
     MemoFile := TransactionHandle.Snapshot.CopyMemoFile;
+    if not TransactionHandle.Snapshot.HasMemoFile and NeedsMemoSidecar(Fields, Rows) then
+      MemoFile := NewDBParadoxMemoImage(TransactionHandle.Encryption);
     ExpectedMembers :=
       TransactionHandle.Snapshot.CopyExpectedFamilyMembers;
 
@@ -1143,18 +1201,18 @@ begin
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile);
       Validator := TDBParadoxPrimaryFamilyValidator.Create(Fields,
-        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows);
+        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile);
     end
     else
     begin
       Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows,
-        SecondaryIndexes);
+        SecondaryIndexes, MemoFile);
       Validator := TDBParadoxSecondaryFamilyValidator.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows,
-        SecondaryIndexes);
+        SecondaryIndexes, MemoFile);
     end;
     try
       try
@@ -1382,7 +1440,7 @@ begin
   begin
     for FieldIndex := 0 to High(FFields) do
       if FRequiredFields[FieldIndex] then
-        Values[FieldIndex] := DecodeFieldValue(FConnection, FPlan.TableName,
+        Values[FieldIndex] := DecodeFieldValue(FMemoData,
           FFields[FieldIndex], FTableRows[RowNumber].Data,
           FTableRows[RowNumber].RecordNumber)
       else
@@ -1502,6 +1560,7 @@ var
   TableExtension: string;
   FamilyLock: TDBParadoxFamilyLock;
   JournalPath: string;
+  Field: TDBParadoxFileField;
 begin
   if Length(FFields) <> 0 then
     raise EDBParadoxProviderError.Create(
@@ -1539,6 +1598,14 @@ begin
       else
         TDBParadoxFamilyJournal.RecoverWhileLocked(TableFileName);
       ReadDBParadoxTable(TableFileName, FFields, FTableRows, FRecordSize);
+      for Field in FFields do
+        if Field.FieldType in [pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle,
+          pxfGraphic] then
+        begin
+          FMemoData := LoadDBParadoxMemo(ChangeFileExt(TableFileName, '.MB'),
+            ReadDBParadoxEncryption(TableFileName));
+          Break;
+        end;
       if FConnection.ReadOnlyAccess then
       begin
         if FileExists(JournalPath) or DirectoryExists(JournalPath) then
@@ -1576,6 +1643,7 @@ begin
   end;
   SetLength(FFields, 0);
   SetLength(FTableRows, 0);
+  FMemoData := nil;
   SetLength(FResultFields, 0);
   SetLength(FRequiredFields, 0);
   SetLength(FRows, 0);

@@ -364,8 +364,12 @@ begin
         Result.FMembers[MemberIndex].Extension := Extensions[MemberIndex];
         Result.FMembers[MemberIndex].Data := LoadFileBytes(
           FamilyBaseName + Extensions[MemberIndex]);
-        if SameText(Extensions[MemberIndex], '.MB') then
-          Result.FMemoFile := CopyBytes(Result.FMembers[MemberIndex].Data);
+         if SameText(Extensions[MemberIndex], '.MB') then
+         begin
+           if Length(Result.FMembers[MemberIndex].Data) = 0 then
+             raise EDBParadoxFamilySnapshotError.Create('The .MB family member is empty.');
+           Result.FMemoFile := Result.FMembers[MemberIndex].Data;
+         end;
       end;
 
       DatabaseData := Result.FMembers[0].Data;
@@ -375,15 +379,9 @@ begin
       for MemberIndex := 0 to High(Extensions) do
         if SameText(Extensions[MemberIndex], '.PX') then
           PrimaryIndexData := Result.FMembers[MemberIndex].Data;
-      if Length(PrimaryIndexData) > 0 then
-        Result.FPrimaryKeyFieldIndex :=
-          DiscoverDBParadoxPrimaryKeyFieldIndex(Fields, Rows,
-            PrimaryKeyCount, PrimaryIndexData)
-      else if (PrimaryKeyCount = 1) and (Length(Fields) > 0) then
-        Result.FPrimaryKeyFieldIndex := 0
-      else
-        raise EDBParadoxFamilySnapshotError.Create(
-          'The memo family has no supported single-field primary key.');
+       Result.FPrimaryKeyFieldIndex :=
+         DiscoverDBParadoxPrimaryKeyFieldIndex(Fields, Rows,
+           PrimaryKeyCount, PrimaryIndexData);
       Result.FFields := CopyFileFields(Fields);
       Result.FRows := CopyFileRows(Rows);
       Result.FRecordSize := ParsedRecordSize;
