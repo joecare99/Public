@@ -30,6 +30,7 @@ type
     FDatabaseTemplate: TBytes;
     FPrimaryIndexTemplate: TBytes;
     FSecondaryIndexes: TDBParadoxSecondaryFamilyIndexes;
+    FMemoFile: TBytes;
     constructor CreateSnapshot;
   public
     destructor Destroy; override;
@@ -45,6 +46,8 @@ type
     function CopyDatabaseTemplate: TBytes;
     function CopyPrimaryIndexTemplate: TBytes;
     function CopySecondaryIndexes: TDBParadoxSecondaryFamilyIndexes;
+    function CopyMemoFile: TBytes;
+    function HasMemoFile: Boolean;
     function MatchesCurrentFiles: Boolean;
     property TableFileName: string read FTableFileName;
     property RecordSize: Integer read FRecordSize;
@@ -195,7 +198,8 @@ var
   Search: TSearchRec;
   SearchResult: Integer;
   Actual: TDBParadoxFamilyMembers;
-  PrimaryOnly, TwoXG, ClassicAndTwoXG: TDBParadoxFamilyMembers;
+  PrimaryOnly, PrimaryWithMemo, TwoXG, TwoXGWithMemo,
+    ClassicAndTwoXG, ClassicAndTwoXGWithMemo: TDBParadoxFamilyMembers;
 begin
   Directory := ExtractFileDir(ExpandFileName(ATableFileName));
   BaseName := ChangeFileExt(ExtractFileName(ATableFileName), '');
@@ -228,16 +232,27 @@ begin
   end;
 
   PrimaryOnly := FamilyMembersFor(['.DB', '.PX']);
+  PrimaryWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB']);
   TwoXG := FamilyMembersFor(['.DB', '.PX',
+    '.XG0', '.YG0', '.XG1', '.YG1']);
+  TwoXGWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB',
     '.XG0', '.YG0', '.XG1', '.YG1']);
   ClassicAndTwoXG := FamilyMembersFor(['.DB', '.PX',
     '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
+  ClassicAndTwoXGWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB',
+    '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
   if MemberSetsEqual(Actual, PrimaryOnly) then
     Result := PrimaryOnly
+  else if MemberSetsEqual(Actual, PrimaryWithMemo) then
+    Result := PrimaryWithMemo
   else if MemberSetsEqual(Actual, TwoXG) then
     Result := TwoXG
+  else if MemberSetsEqual(Actual, TwoXGWithMemo) then
+    Result := TwoXGWithMemo
   else if MemberSetsEqual(Actual, ClassicAndTwoXG) then
     Result := ClassicAndTwoXG
+  else if MemberSetsEqual(Actual, ClassicAndTwoXGWithMemo) then
+    Result := ClassicAndTwoXGWithMemo
   else
     raise EDBParadoxFamilySnapshotError.CreateFmt(
       'The table family "%s" is incomplete or has unsupported members.',
@@ -349,6 +364,8 @@ begin
         Result.FMembers[MemberIndex].Extension := Extensions[MemberIndex];
         Result.FMembers[MemberIndex].Data := LoadFileBytes(
           FamilyBaseName + Extensions[MemberIndex]);
+        if SameText(Extensions[MemberIndex], '.MB') then
+          Result.FMemoFile := CopyBytes(Result.FMembers[MemberIndex].Data);
       end;
 
       DatabaseData := Result.FMembers[0].Data;
@@ -358,9 +375,15 @@ begin
       for MemberIndex := 0 to High(Extensions) do
         if SameText(Extensions[MemberIndex], '.PX') then
           PrimaryIndexData := Result.FMembers[MemberIndex].Data;
-      Result.FPrimaryKeyFieldIndex :=
-        DiscoverDBParadoxPrimaryKeyFieldIndex(Fields, Rows,
-          PrimaryKeyCount, PrimaryIndexData);
+      if Length(PrimaryIndexData) > 0 then
+        Result.FPrimaryKeyFieldIndex :=
+          DiscoverDBParadoxPrimaryKeyFieldIndex(Fields, Rows,
+            PrimaryKeyCount, PrimaryIndexData)
+      else if (PrimaryKeyCount = 1) and (Length(Fields) > 0) then
+        Result.FPrimaryKeyFieldIndex := 0
+      else
+        raise EDBParadoxFamilySnapshotError.Create(
+          'The memo family has no supported single-field primary key.');
       Result.FFields := CopyFileFields(Fields);
       Result.FRows := CopyFileRows(Rows);
       Result.FRecordSize := ParsedRecordSize;
@@ -481,6 +504,21 @@ function TDBParadoxFamilySnapshot.CopySecondaryIndexes:
   TDBParadoxSecondaryFamilyIndexes;
 begin
   Result := CopyFamilyIndexes(FSecondaryIndexes);
+end;
+
+function TDBParadoxFamilySnapshot.CopyMemoFile: TBytes;
+begin
+  Result := CopyBytes(FMemoFile);
+end;
+
+function TDBParadoxFamilySnapshot.HasMemoFile: Boolean;
+var
+  Index: SizeInt;
+begin
+  for Index := 0 to High(FMembers) do
+    if SameText(FMembers[Index].Extension, '.MB') then
+      Exit(True);
+  Result := False;
 end;
 
 function TDBParadoxFamilySnapshot.MatchesCurrentFiles: Boolean;

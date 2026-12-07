@@ -15,6 +15,7 @@ type
     IDBParadoxFamilyStageBuilder)
   private
     FDatabaseTemplate: TBytes;
+    FMemoFile: TBytes;
     FPrimaryIndexTemplate: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
@@ -26,7 +27,7 @@ type
   public
     constructor Create(const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
       const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-      const ARows: TDBParadoxTableRows);
+      const ARows: TDBParadoxTableRows; const AMemoFile: TBytes = nil);
     procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
     procedure BuildMember(const AStageDirectory, ATableBaseName,
@@ -51,7 +52,7 @@ type
 implementation
 
 uses
-  Classes, DBParadoxFileReader;
+  Classes, DBParadoxFileReader, DBParadoxMemo;
 
 const
   PrimaryFamilyMembers: array[0..1] of string = ('.DB', '.PX');
@@ -79,6 +80,13 @@ begin
     (Cardinal(AData[AOffset + 1]) shl 8) or
     (Cardinal(AData[AOffset + 2]) shl 16) or
     (Cardinal(AData[AOffset + 3]) shl 24);
+end;
+
+function ReadEncryption(const AData: TBytes): Cardinal;
+begin
+  Result := ReadUInt32LE(AData, $25);
+  if Result = $FF00FF00 then
+    Result := ReadUInt32LE(AData, $5C);
 end;
 
 function ReadInt32LE(const AData: TBytes; AOffset: SizeInt): LongInt;
@@ -144,12 +152,13 @@ end;
 constructor TDBParadoxPrimaryFamilyStageBuilder.Create(
   const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows);
+  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes);
 var
   Index: SizeInt;
 begin
   inherited Create;
   FDatabaseTemplate := CopyBytes(ADatabaseTemplate);
+  FMemoFile := CopyBytes(AMemoFile);
   FPrimaryIndexTemplate := CopyBytes(APrimaryIndexTemplate);
   FFields := Copy(AFields, 0, Length(AFields));
   for Index := 0 to High(FFields) do
@@ -161,9 +170,30 @@ begin
 end;
 
 procedure TDBParadoxPrimaryFamilyStageBuilder.BuildFiles;
+var
+  MemoWriter: TDBParadoxMemoWriter;
 begin
-  FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
-    FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows);
+  if Length(FMemoFile) > 0 then
+  begin
+    MemoWriter := TDBParadoxMemoWriter.Create(FMemoFile,
+      ReadUInt32LE(FDatabaseTemplate, $25));
+    if ReadUInt32LE(FDatabaseTemplate, $25) = $FF00FF00 then
+    begin
+      MemoWriter.Free;
+      MemoWriter := TDBParadoxMemoWriter.Create(FMemoFile,
+        ReadUInt32LE(FDatabaseTemplate, $5C));
+    end;
+    try
+      FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
+        FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows,
+        MemoWriter);
+    finally
+      MemoWriter.Free;
+    end;
+  end
+  else
+    FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
+      FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows);
 end;
 
 procedure TDBParadoxPrimaryFamilyStageBuilder.BeginBuild(
@@ -176,6 +206,9 @@ begin
   if (Trim(AStageDirectory) = '') or (Trim(ATableBaseName) = '') then
     raise EDBParadoxPublicationError.Create(
       'A staging directory and table base name are required.');
+  if Length(FMemoFile) > 0 then
+    raise EDBParadoxPublicationError.Create(
+      'Primary-family memo writes are not supported yet.');
   if not IsPrimaryFamily(AMembers) then
     raise EDBParadoxPublicationError.Create(
       'The primary-family builder only supports .DB/.PX families.');
@@ -264,7 +297,6 @@ var
   DatabaseFileName: string;
   KeyFieldIndex: SizeInt;
   RootBlock: Word;
-  Encryption: Cardinal;
 begin
   if not IsPrimaryFamily(AMembers) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
@@ -309,17 +341,6 @@ begin
   if (Length(PrimaryIndex) < $5A) or (PrimaryIndex[4] <> 1) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
       'The staged primary index header is missing or has an unsupported type.');
-  Encryption := ReadUInt32LE(PrimaryIndex, $25);
-  if Encryption = $FF00FF00 then
-  begin
-    if Length(PrimaryIndex) < $60 then
-      raise EDBParadoxPrimaryFamilyValidationError.Create(
-        'The encrypted primary-index header is truncated.');
-    Encryption := ReadUInt32LE(PrimaryIndex, $5C);
-  end;
-  if Encryption <> 0 then
-    raise EDBParadoxPrimaryFamilyValidationError.Create(
-      'Encrypted primary indexes are not supported.');
   HeaderSize := ReadUInt16LE(PrimaryIndex, 2);
   BlockSize := Int64(PrimaryIndex[5]) * 1024;
   BlockCount := ReadUInt16LE(PrimaryIndex, $0C);

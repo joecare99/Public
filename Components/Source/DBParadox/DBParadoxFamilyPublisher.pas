@@ -166,7 +166,8 @@ var
   Extension: string;
   SearchPath: string;
   SearchResult: Integer;
-  PrimaryOnly, TwoXG, ClassicAndTwoXG: TDBParadoxFamilyMembers;
+  PrimaryOnly, PrimaryWithMemo, TwoXG, TwoXGWithMemo,
+    ClassicAndTwoXG, ClassicAndTwoXGWithMemo: TDBParadoxFamilyMembers;
 begin
   Files := nil;
   SearchPath := IncludeTrailingPathDelimiter(ADirectory) + ABaseName + '.*';
@@ -197,15 +198,26 @@ begin
     end;
   end;
   PrimaryOnly := FamilyMembersFor(['.DB', '.PX']);
+  PrimaryWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB']);
   TwoXG := FamilyMembersFor(['.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1']);
+  TwoXGWithMemo := FamilyMembersFor(
+    ['.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1']);
   ClassicAndTwoXG := FamilyMembersFor(
     ['.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
+  ClassicAndTwoXGWithMemo := FamilyMembersFor(
+    ['.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
   if MemberSetsEqual(Files, PrimaryOnly) then
     Result := PrimaryOnly
+  else if MemberSetsEqual(Files, PrimaryWithMemo) then
+    Result := PrimaryWithMemo
   else if MemberSetsEqual(Files, TwoXG) then
     Result := TwoXG
+  else if MemberSetsEqual(Files, TwoXGWithMemo) then
+    Result := TwoXGWithMemo
   else if MemberSetsEqual(Files, ClassicAndTwoXG) then
     Result := ClassicAndTwoXG
+  else if MemberSetsEqual(Files, ClassicAndTwoXGWithMemo) then
+    Result := ClassicAndTwoXGWithMemo
   else
     raise EDBParadoxPublicationError.CreateFmt(
       'The table family "%s" is incomplete or contains unsupported sidecars.',

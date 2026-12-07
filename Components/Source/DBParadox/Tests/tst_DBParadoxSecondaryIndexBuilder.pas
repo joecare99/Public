@@ -6,7 +6,8 @@ unit tst_DBParadoxSecondaryIndexBuilder;
 interface
 
 uses
-  SysUtils, DBParadoxSecondaryIndexBuilder, DBParadoxRecordEncoder,
+  SysUtils, Classes, DBParadoxBlockCipher, DBParadoxSecondaryIndexBuilder,
+  DBParadoxRecordEncoder,
   DBParadoxSecondaryFamilyAdapter,
   DBParadoxSecondaryIndexValidator, fpcunit, testregistry;
 
@@ -29,6 +30,7 @@ type
     procedure ChecksSecondaryIndexTreeDepthBoundary;
     procedure RejectsNonAsciiCaseFoldingAndInvalidKeys;
     procedure RebuildsBdeEmptyRootBlockTemplates;
+    procedure WritesEncryptedSecondaryDataAndIndexBlocks;
     procedure DiscoversTemplatesAndFieldNamesFromPopulatedIndexes;
     procedure RejectsMismatchedDiscoveredIndexMetadata;
     procedure MapsDiscoveredXgAndClassicIndexesToTableFields;
@@ -483,6 +485,56 @@ begin
   except
     on E: EDBParadoxSecondaryIndexBuildError do ;
   end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  WritesEncryptedSecondaryDataAndIndexBlocks;
+const
+  EncryptionKey: Cardinal = $37A75081;
+var
+  XgTemplate, YgTemplate: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Block: TBytes;
+  procedure EncryptTemplate(var Template: TBytes);
+  begin
+    Template[$25] := 0;
+    Template[$26] := $FF;
+    Template[$27] := 0;
+    Template[$28] := $FF;
+    Template[$5C] := Byte(EncryptionKey and $FF);
+    Template[$5D] := Byte((EncryptionKey shr 8) and $FF);
+    Template[$5E] := Byte((EncryptionKey shr 16) and $FF);
+    Template[$5F] := Byte((EncryptionKey shr 24) and $FF);
+  end;
+begin
+  XgTemplate := EmptyXgTemplate(True);
+  YgTemplate := EmptyYgTemplate;
+  EncryptTemplate(XgTemplate);
+  EncryptTemplate(YgTemplate);
+  SetLength(Records, 2);
+  Records[0] := MakeRecord(Key('Alpha', 'B'), 1);
+  Records[1] := MakeRecord(Key('Beta', 'A'), 2);
+
+  Built := BuildDBParadoxSecondaryIndexFiles(
+    XgTemplate, YgTemplate, 1, Records);
+
+  SetLength(Block, 2 * 1024);
+  Move(Built.DataFile[$800], Block[0], Length(Block));
+  TBlockCipher.DecryptDatabaseBlock(Block, EncryptionKey, 1);
+  CheckEquals(30, Block[4] + (Block[5] shl 8));
+  CheckEquals(Ord('A'), Block[6]);
+  CheckEquals($FF, Built.IndexFile[$26]);
+  CheckEquals($81, Built.IndexFile[$5C]);
+  Move(Built.IndexFile[$800], Block[0], Length(Block));
+  TBlockCipher.DecryptDatabaseBlock(Block, EncryptionKey, 1);
+  CheckEquals(0, Block[4] + (Block[5] shl 8));
+  CheckEquals(Ord('A'), Block[6]);
+  CheckEquals($FF00FF00, Built.DataFile[$25] +
+    (Built.DataFile[$26] shl 8) + (Built.DataFile[$27] shl 16) +
+    (Built.DataFile[$28] shl 24));
+  ValidateDBParadoxSecondaryIndexFiles(XgTemplate, YgTemplate,
+    Built.DataFile, Built.IndexFile, 1, 2);
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.

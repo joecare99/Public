@@ -15,8 +15,10 @@ type
   TDBParadoxConnection = class(TSQLConnection)
   private
     FOpenDocumentCount: Integer;
+    FReadOnlyAccess: Boolean;
     procedure CursorOpened;
     procedure CursorClosed;
+    procedure SetReadOnlyAccess(AValue: Boolean);
   protected
     procedure DoInternalConnect; override;
     procedure DoInternalDisconnect; override;
@@ -55,12 +57,16 @@ type
     procedure RollBackRetaining(AHandle: TSQLHandle); override;
   public
     constructor Create(AOwner: TComponent); override;
+  published
+    // Callers must exclude writers that do not use DBParadox family locks.
+    property ReadOnlyAccess: Boolean read FReadOnlyAccess
+      write SetReadOnlyAccess default False;
   end;
 
 implementation
 
 uses
-  SysUtils, DBParadoxSQLParser, DBParadoxFileReader,
+  SysUtils, DBParadoxSQLParser, DBParadoxFileReader, DBParadoxMemo,
   DBParadoxFamilyJournal, DBParadoxFamilyLock, DBParadoxFamilySnapshot,
   DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
   DBParadoxStagedTable, DBParadoxDMLExecutor,
@@ -72,6 +78,12 @@ const
   pxfDate = $02;    { Date: 4-Byte-Tagesnummer seit dem 1.1.1 }
   pxfLong = $04;
   pxfNumber = $06;  { Number: 8-Byte IEEE-Gleitkommazahl }
+  pxfMemo = $0C;
+  pxfBlob = $0D;
+  pxfFormattedMemo = $0E;
+  pxfOle = $0F;
+  pxfGraphic = $10;
+  pxfAutoIncrement = $16;
   { Differenz der Epochen: Paradox zaehlt Tage ab 1.1.0001, Delphi (TDateTime)
     ab 30.12.1899. }
   ParadoxDateOffset = 693594;
@@ -93,6 +105,8 @@ type
     IntegerValue: Int64;
     DoubleValue: Double;   { fuer pxfNumber }
     StringValue: AnsiString;
+    BinaryValue: TBytes;
+    BinaryIsNull: Boolean;
   end;
 
   TDBParadoxValueArray = array of TDBParadoxValue;
@@ -196,7 +210,8 @@ begin
   CommitOutcome := dcoReady;
 end;
 
-function DecodeFieldValue(const Field: TDBParadoxFileField;
+function DecodeFieldValue(AConnection: TDBParadoxConnection;
+  const ATableName: string; const Field: TDBParadoxFileField;
   const RecordData: TBytes; RecordNumber: Integer): TDBParadoxValue; forward;
 function ParameterValue(AParam: TParam; const Field: TDBParadoxField;
   const ParameterName: string): TDBParadoxValue; forward;
@@ -243,22 +258,29 @@ var
   RowIndex, FieldIndex: SizeInt;
   Value: TDBParadoxValue;
 begin
+  for FieldIndex := 0 to High(AFields) do
+    if AFields[FieldIndex].FieldType = pxfAutoIncrement then
+      RaiseUnsupported('writes to tables with autoincrement fields');
   SetLength(Result, Length(ARows));
   for RowIndex := 0 to High(ARows) do
   begin
     SetLength(Result[RowIndex], Length(AFields));
     for FieldIndex := 0 to High(AFields) do
     begin
-      Value := DecodeFieldValue(AFields[FieldIndex], ARows[RowIndex].Data,
-        ARows[RowIndex].RecordNumber);
+      Value := DecodeFieldValue(nil, '', AFields[FieldIndex],
+        ARows[RowIndex].Data, ARows[RowIndex].RecordNumber);
       if Value.IsNull then
         Result[RowIndex][FieldIndex] := ''
       else if Value.FieldType = pxfAlpha then
         Result[RowIndex][FieldIndex] := UnicodeString(Value.StringValue)
+      else if Value.FieldType in [pxfMemo, pxfFormattedMemo] then
+        Result[RowIndex][FieldIndex] := UnicodeString(Value.StringValue)
+      else if Value.FieldType in [pxfBlob, pxfOle, pxfGraphic] then
+        Result[RowIndex][FieldIndex] := ''
       else if (Value.FieldType = pxfNumber) or (Value.FieldType = pxfDate) then
         Result[RowIndex][FieldIndex] := UnicodeString(FloatToStr(Value.DoubleValue))
       else
-        Result[RowIndex][FieldIndex] := IntToStr(Value.IntegerValue);
+        Result[RowIndex][FieldIndex] := UnicodeString(IntToStr(Value.IntegerValue));
     end;
   end;
 end;
@@ -330,7 +352,8 @@ begin
   end;
 end;
 
-function DecodeFieldValue(const Field: TDBParadoxFileField;
+function DecodeFieldValue(AConnection: TDBParadoxConnection;
+  const ATableName: string; const Field: TDBParadoxFileField;
   const RecordData: TBytes; RecordNumber: Integer): TDBParadoxValue;
 var
   ValueLength: SizeInt;
@@ -343,6 +366,8 @@ begin
   Result.IntegerValue := 0;
   Result.DoubleValue := 0;
   Result.StringValue := '';
+  Result.BinaryValue := nil;
+  Result.BinaryIsNull := True;
 
   if (Field.Offset < 0) or (Field.FieldLength <= 0) or
     (Field.Offset > Length(RecordData) - Field.FieldLength) then
@@ -391,11 +416,11 @@ begin
         Result.DoubleValue := RawValue - ParadoxDateOffset;
         Result.IsNull := False;
       end;
-    pxfLong:
+    pxfLong, pxfAutoIncrement:
       begin
         if Field.FieldLength <> 4 then
           raise EDBParadoxProviderError.CreateFmt(
-            'Long field "%s" does not have its required four-byte width.',
+            'Integer field "%s" does not have its required four-byte width.',
             [Field.Name]);
         if (RecordData[Field.Offset] = 0) and
           (RecordData[Field.Offset + 1] = 0) and
@@ -411,6 +436,26 @@ begin
           RawValue := RawValue or LongInt($80000000);
         Result.IntegerValue := RawValue;
         Result.IsNull := False;
+      end;
+    pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle, pxfGraphic:
+      begin
+        Result.BinaryValue := ReadDBParadoxMemo(
+          ChangeFileExt(ExpandFileName(IncludeTrailingPathDelimiter(
+            AConnection.DatabaseName) + ATableName + '.DB'), '.MB'),
+          ReadDBParadoxEncryption(ExpandFileName(
+            IncludeTrailingPathDelimiter(AConnection.DatabaseName) +
+            ATableName + '.DB')),
+          Copy(RecordData, Field.Offset, Field.FieldLength),
+          Field.FieldType = pxfGraphic,
+          Field.FieldType in [pxfBlob, pxfOle, pxfGraphic]);
+        Result.BinaryIsNull := Result.BinaryValue = nil;
+        if Field.FieldType in [pxfMemo, pxfFormattedMemo] then
+        begin
+          Result.StringValue := AnsiString(DecodeDBParadoxMemoText(Result.BinaryValue));
+          Result.IsNull := Result.BinaryIsNull;
+        end
+        else
+          Result.IsNull := Result.BinaryIsNull;
       end;
     pxfNumber:
       begin
@@ -497,7 +542,7 @@ begin
             [ParameterName, Field.Name]);
         Result.DoubleValue := AParam.AsFloat;
       end;
-    pxfLong:
+    pxfLong, pxfAutoIncrement:
       begin
         if not (AParam.DataType in
           [ftSmallint, ftInteger, ftWord, ftAutoInc, ftLargeInt]) then
@@ -549,7 +594,7 @@ begin
   case LeftValue.FieldType of
     pxfAlpha:
       Result := CompareASCII(LeftValue.StringValue, RightValue.StringValue);
-    pxfLong:
+    pxfLong, pxfAutoIncrement:
       if LeftValue.IntegerValue < RightValue.IntegerValue then
         Result := -1
       else if LeftValue.IntegerValue > RightValue.IntegerValue then
@@ -573,6 +618,16 @@ constructor TDBParadoxConnection.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FOpenDocumentCount := 0;
+end;
+
+procedure TDBParadoxConnection.SetReadOnlyAccess(AValue: Boolean);
+begin
+  if FReadOnlyAccess = AValue then
+    Exit;
+  if Connected then
+    raise EDBParadoxProviderError.Create(
+      'DBParadox read-only access cannot change while connected.');
+  FReadOnlyAccess := AValue;
 end;
 
 procedure TDBParadoxConnection.DoInternalConnect;
@@ -634,12 +689,17 @@ var
   SnapshotRows: TDBParadoxFileRows;
   RecordFields: TDBParadoxRecordFields;
   RecordValues: TDBParadoxTableRows;
+  BinaryValue: TBytes;
+  SnapshotRowIndex, SnapshotFieldIndex: SizeInt;
   HadSnapshot: Boolean;
 begin
   ParadoxCursor := RequireCursor(Cursor);
   if not ParadoxCursor.FConnection.Connected then
     raise EDBParadoxProviderError.Create(
       'The DBParadox connection is not initialized.');
+  BinaryValue := nil;
+  SnapshotRowIndex := -1;
+  SnapshotFieldIndex := -1;
   case Cursor.FStatementType of
     stSelect:
       begin
@@ -650,6 +710,9 @@ begin
       end;
     stInsert, stUpdate, stDelete:
       begin
+        if ReadOnlyAccess then
+          raise EDBParadoxProviderError.Create(
+            'DBParadox read-only access does not permit data changes.');
         if not Assigned(ATransaction) or not ATransaction.Active then
           raise EDBParadoxProviderError.Create(
             'DBParadox DML requires an active explicit SQLDB transaction.');
@@ -689,6 +752,20 @@ begin
             SnapshotRows := TransactionHandle.Snapshot.CopyRows;
             RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
             RecordValues := SnapshotRowsAsValues(SnapshotFields, SnapshotRows);
+            if TransactionHandle.Snapshot.HasMemoFile then
+              for SnapshotRowIndex := 0 to High(SnapshotRows) do
+                for SnapshotFieldIndex := 0 to High(SnapshotFields) do
+                  if SnapshotFields[SnapshotFieldIndex].FieldType in
+                    [pxfBlob, pxfOle, pxfGraphic] then
+                  begin
+                    BinaryValue := DecodeFieldValue(Self,
+                      ParadoxCursor.FDMLPlan.TableName,
+                      SnapshotFields[SnapshotFieldIndex],
+                      SnapshotRows[SnapshotRowIndex].Data,
+                      SnapshotRows[SnapshotRowIndex].RecordNumber).BinaryValue;
+                    RecordValues[SnapshotRowIndex][SnapshotFieldIndex] :=
+                      EncodeDBParadoxBinaryValue(BinaryValue);
+                  end;
             TransactionHandle.StagedTable := TDBParadoxStagedTable.Create(
               TableFileName, RecordFields,
               TransactionHandle.Snapshot.PrimaryKeyFieldIndex, RecordValues);
@@ -743,7 +820,7 @@ var
   SnapshotFields: TDBParadoxFileFields;
   Parameter: TParam;
   PreparedDML: TDBParadoxPreparedDML;
-  RowIndex: SizeInt;
+//  RowIndex: SizeInt;
 begin
   ParadoxCursor := RequireCursor(Cursor);
   if not Cursor.FPrepared then
@@ -857,10 +934,20 @@ begin
     case ParadoxCursor.FFields[ParadoxCursor.FResultFields[Index]].FieldType of
       pxfAlpha:
         FieldType := ftString;
+      pxfMemo:
+        FieldType := ftMemo;
+      pxfFormattedMemo:
+        FieldType := ftFmtMemo;
+      pxfBlob, pxfOle:
+        FieldType := ftBlob;
+      pxfGraphic:
+        FieldType := ftGraphic;
       pxfDate:
         FieldType := ftDate;
       pxfLong:
         FieldType := ftInteger;
+      pxfAutoIncrement:
+        FieldType := ftAutoInc;
       pxfNumber:
         FieldType := ftFloat;
     else
@@ -909,6 +996,11 @@ begin
   if Value.IsNull then
     Exit(False);
   case Field.FieldType of
+      pxfMemo, pxfFormattedMemo, pxfBlob, pxfOle, pxfGraphic:
+        begin
+          CreateBlob := True;
+          Exit(True);
+        end;
       pxfAlpha:
         begin
           ValueLength := Length(Value.StringValue);
@@ -919,7 +1011,7 @@ begin
           PAnsiChar(Buffer)[ValueLength] := #0;
           Result := True;
         end;
-      pxfLong:
+      pxfLong, pxfAutoIncrement:
         begin
           PLongInt(Buffer)^ := Value.IntegerValue;
           Result := True;
@@ -938,9 +1030,39 @@ end;
 procedure TDBParadoxConnection.LoadBlobIntoBuffer(FieldDef: TFieldDef;
   ABlobBuf: PBufBlobField; Cursor: TSQLCursor;
   ATransaction: TSQLTransaction);
+var
+  ParadoxCursor: TDBParadoxCursor;
+  FieldIndex, RowIndex, BlobLength: SizeInt;
+  Value: TDBParadoxValue;
+  BufferBytes: TBytes;
 begin
-  RequireCursor(Cursor);
-  RaiseUnsupported('memo and blob fields');
+  ParadoxCursor := RequireCursor(Cursor);
+  if (ParadoxCursor.FCurrentRowIndex < 0) or
+    (ParadoxCursor.FCurrentRowIndex >= Length(ParadoxCursor.FRows)) then
+    raise EDBParadoxProviderError.Create(
+      'No current Paradox record is available for blob loading.');
+  FieldIndex := FieldDef.FieldNo - 1;
+  if (FieldIndex < 0) or (FieldIndex >= Length(ParadoxCursor.FResultFields)) then
+    raise EDBParadoxProviderError.CreateFmt(
+      'SQLDB field number %d is outside the Paradox result.',
+      [FieldDef.FieldNo]);
+  RowIndex := ParadoxCursor.FResultFields[FieldIndex];
+  Value := ParadoxCursor.FRows[ParadoxCursor.FCurrentRowIndex].Values[RowIndex];
+  if Value.BinaryIsNull then
+  begin
+    ABlobBuf^.BlobBuffer^.Size := 0;
+    Exit;
+  end;
+  if (FieldDef.DataType = ftMemo) or (FieldDef.DataType = ftFmtMemo) or
+    (FieldDef.DataType = ftWideMemo) then
+    BufferBytes := TBytes(Value.StringValue)
+  else
+    BufferBytes := Value.BinaryValue;
+  BlobLength := Length(BufferBytes);
+  ReAllocMem(ABlobBuf^.BlobBuffer^.Buffer, BlobLength);
+  if BlobLength > 0 then
+    Move(BufferBytes[0], ABlobBuf^.BlobBuffer^.Buffer^, BlobLength);
+  ABlobBuf^.BlobBuffer^.Size := BlobLength;
 end;
 
 procedure TDBParadoxConnection.FreeFldBuffers(Cursor: TSQLCursor);
@@ -967,7 +1089,7 @@ var
   TransactionHandle: TDBParadoxTransactionHandle;
   Fields: TDBParadoxRecordFields;
   Rows: TDBParadoxTableRows;
-  DatabaseTemplate, PrimaryIndexTemplate: TBytes;
+  DatabaseTemplate, PrimaryIndexTemplate, MemoFile: TBytes;
   SecondaryIndexes: TDBParadoxSecondaryFamilyIndexes;
   ExpectedMembers: TDBParadoxExpectedFamilyMembers;
   Builder: IDBParadoxFamilyStageBuilder;
@@ -1008,17 +1130,18 @@ begin
       TransactionHandle.Snapshot.CopyPrimaryIndexTemplate;
     SecondaryIndexes :=
       TransactionHandle.Snapshot.CopySecondaryIndexes;
+    MemoFile := TransactionHandle.Snapshot.CopyMemoFile;
     ExpectedMembers :=
       TransactionHandle.Snapshot.CopyExpectedFamilyMembers;
 
     if Length(SecondaryIndexes) = 0 then
     begin
-      if TransactionHandle.Snapshot.MemberCount <> 2 then
+      if TransactionHandle.Snapshot.MemberCount > 3 then
         raise EDBParadoxUnsupportedFeature.Create(
-          'The captured family has no supported primary-only or secondary-index rebuild adapter.');
+          'The captured family has no supported primary-only adapter.');
       Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(
         DatabaseTemplate, PrimaryIndexTemplate, Fields,
-        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows);
+        TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows, MemoFile);
       Validator := TDBParadoxPrimaryFamilyValidator.Create(Fields,
         TransactionHandle.Snapshot.PrimaryKeyFieldIndex, Rows);
     end
@@ -1259,8 +1382,9 @@ begin
   begin
     for FieldIndex := 0 to High(FFields) do
       if FRequiredFields[FieldIndex] then
-        Values[FieldIndex] := DecodeFieldValue(FFields[FieldIndex],
-          FTableRows[RowNumber].Data, FTableRows[RowNumber].RecordNumber)
+        Values[FieldIndex] := DecodeFieldValue(FConnection, FPlan.TableName,
+          FFields[FieldIndex], FTableRows[RowNumber].Data,
+          FTableRows[RowNumber].RecordNumber)
       else
       begin
         Values[FieldIndex].FieldType := FFields[FieldIndex].FieldType;
@@ -1377,6 +1501,7 @@ var
   TableFileName: string;
   TableExtension: string;
   FamilyLock: TDBParadoxFamilyLock;
+  JournalPath: string;
 begin
   if Length(FFields) <> 0 then
     raise EDBParadoxProviderError.Create(
@@ -1400,10 +1525,33 @@ begin
 
   FamilyLock := nil;
   try
-    FamilyLock := TDBParadoxFamilyLock.Create(TableFileName);
+    FamilyLock := TDBParadoxFamilyLock.Create(TableFileName,
+      FConnection.ReadOnlyAccess);
     try
-      TDBParadoxFamilyJournal.RecoverWhileLocked(TableFileName);
+      JournalPath := TableFileName + '.dbparadox-journal';
+      if FConnection.ReadOnlyAccess then
+      begin
+        if FileExists(JournalPath) or DirectoryExists(JournalPath) then
+          raise EDBParadoxProviderError.CreateFmt(
+            'The Paradox table has a pending recovery journal: "%s".',
+            [JournalPath]);
+      end
+      else
+        TDBParadoxFamilyJournal.RecoverWhileLocked(TableFileName);
       ReadDBParadoxTable(TableFileName, FFields, FTableRows, FRecordSize);
+      if FConnection.ReadOnlyAccess then
+      begin
+        if FileExists(JournalPath) or DirectoryExists(JournalPath) then
+          raise EDBParadoxProviderError.CreateFmt(
+            'A recovery journal appeared while reading "%s".',
+            [TableFileName]);
+        if not FamilyLock.Locked and
+          (FileExists(FamilyLock.LockPath) or
+           DirectoryExists(FamilyLock.LockPath)) then
+          raise EDBParadoxProviderError.CreateFmt(
+            'The table lock appeared while reading "%s"; retry the read.',
+            [TableFileName]);
+      end;
       FRecordCount := Length(FTableRows);
       FConnection.CursorOpened;
       FCursorRegistered := True;

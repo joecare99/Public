@@ -6,6 +6,7 @@ uses
   SysUtils,
   consoletestrunner,
   tst_DBParadoxConnection,
+  tst_DBParadoxBlockCipher,
   tst_DBParadoxDMLExecutor,
   tst_DBParadoxFamilyPublisher,
   tst_DBParadoxFamilyLock,

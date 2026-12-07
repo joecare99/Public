@@ -32,12 +32,18 @@ type
     procedure SQLDBTransactionRejectsRetaining;
     procedure SQLDBStagesDMLAndExposesChangesWithinTransaction;
     procedure SQLQueryReadsInternalFixtureWithoutPxlib;
+    procedure ReadOnlyQueryLeavesTableAndOrphanStageUnchanged;
+    procedure ReadOnlyQueryRejectsPendingJournalWithoutRecovery;
+    procedure ReadOnlyQueryRejectsConcurrentWriter;
+    procedure ReadOnlyConnectionRejectsWritesAndModeChanges;
     procedure SQLQueryRecoversPreparedFamilyBeforeReading;
     procedure SQLQueryReadsBDEAuthoredLiveFixtureWithoutPxlib;
     procedure SQLQueryReadsBDEDeletedFixtureWithoutResurrectingRow;
     procedure SQLQueryRejectsUnsupportedFieldType;
     procedure SQLQueryReadsSyntheticTable;
     procedure SQLQueryReadsBDELongValueEncodings;
+    procedure SQLQueryReadsAndFiltersAutoIncrementFields;
+    procedure DMLRejectsAutoIncrementTables;
     procedure SQLQueryReadsNumberAndDateFields;
     procedure SQLQueryReadsSecondaryIndexFixture;
     procedure SQLQueryRejectsDeletedSlotsUntilSupported;
@@ -1036,6 +1042,218 @@ begin
 end;
 
 procedure TTestDBParadoxConnection.
+  ReadOnlyQueryLeavesTableAndOrphanStageUnchanged;
+var
+  FixtureFileName, FixtureDirectory, StageDirectory, Sentinel: string;
+  OriginalData, AfterData: TBytes;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+begin
+  OriginalData := BuildInternalReaderFixture(2, 2);
+  FixtureFileName := WriteInternalReaderFixture(OriginalData);
+  FixtureDirectory := ExtractFileDir(FixtureFileName);
+  StageDirectory := IncludeTrailingPathDelimiter(FixtureDirectory) +
+    '.dbparadox-stage-Synthetic-orphan';
+  Sentinel := IncludeTrailingPathDelimiter(StageDirectory) + 'sentinel';
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    CheckTrue(CreateDir(StageDirectory));
+    WriteTestTextFile(Sentinel, 'unchanged');
+    Connection.ReadOnlyAccess := True;
+    Connection.DatabaseName := FixtureDirectory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT ID FROM Synthetic.DB ORDER BY ID';
+    Query.ReadOnly := True;
+    Query.Open;
+    CheckEquals(1, Query.FieldByName('ID').AsInteger);
+    Query.Next;
+    CheckEquals(2, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    if Transaction.Active then
+      Transaction.Commit;
+    Connection.Connected := False;
+    AfterData := ReadTestBytesFile(FixtureFileName);
+    CheckEquals(Length(OriginalData), Length(AfterData));
+    CheckTrue(CompareMem(@OriginalData[0], @AfterData[0], Length(OriginalData)));
+    CheckFalse(FileExists(FixtureFileName + '.dbparadox.lock'));
+    CheckTrue(DirectoryExists(StageDirectory));
+    CheckEquals('unchanged', ReadTestTextFile(Sentinel));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(Sentinel);
+    RemoveDir(StageDirectory);
+    DeleteFile(FixtureFileName);
+    RemoveDir(FixtureDirectory);
+  end;
+end;
+
+procedure TTestDBParadoxConnection.
+  ReadOnlyQueryRejectsPendingJournalWithoutRecovery;
+var
+  FixtureFileName, FixtureDirectory, JournalDirectory, Sentinel: string;
+  BeforeData, AfterData: TBytes;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  BeforeData := BuildInternalReaderFixture(2, 2);
+  FixtureFileName := WriteInternalReaderFixture(BeforeData);
+  FixtureDirectory := ExtractFileDir(FixtureFileName);
+  JournalDirectory := FixtureFileName + '.dbparadox-journal';
+  Sentinel := IncludeTrailingPathDelimiter(JournalDirectory) + 'state';
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    CheckTrue(CreateDir(JournalDirectory));
+    WriteTestTextFile(Sentinel, 'pending');
+    Connection.ReadOnlyAccess := True;
+    Connection.DatabaseName := FixtureDirectory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT ID FROM Synthetic.DB';
+    Rejected := False;
+    try
+      Query.Open;
+    except
+      on E: EDBParadoxProviderError do
+        Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Pending recovery must be rejected.');
+    CheckTrue(DirectoryExists(JournalDirectory));
+    CheckEquals('pending', ReadTestTextFile(Sentinel));
+    CheckFalse(FileExists(FixtureFileName + '.dbparadox.lock'));
+    AfterData := ReadTestBytesFile(FixtureFileName);
+    CheckEquals(Length(BeforeData), Length(AfterData));
+    CheckTrue(CompareMem(@BeforeData[0], @AfterData[0], Length(BeforeData)));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(Sentinel);
+    RemoveDir(JournalDirectory);
+    DeleteFile(FixtureFileName);
+    RemoveDir(FixtureDirectory);
+  end;
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryRejectsConcurrentWriter;
+var
+  FixtureFileName, FixtureDirectory: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Writer: TDBParadoxFamilyLock;
+  Rejected: Boolean;
+begin
+  FixtureFileName := WriteInternalReaderFixture(
+    BuildInternalReaderFixture(2, 2));
+  FixtureDirectory := ExtractFileDir(FixtureFileName);
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  Writer := nil;
+  try
+    Writer := TDBParadoxFamilyLock.Create(FixtureFileName);
+    Connection.ReadOnlyAccess := True;
+    Connection.DatabaseName := FixtureDirectory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT ID FROM Synthetic.DB';
+    Rejected := False;
+    try
+      Query.Open;
+    except
+      on E: EDBParadoxFamilyLockError do
+        Rejected := True;
+    end;
+    CheckTrue(Rejected, 'A concurrent writer must be rejected.');
+    FreeAndNil(Writer);
+    Query.Open;
+    CheckEquals(1, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    CheckTrue(FileExists(FixtureFileName + '.dbparadox.lock'));
+  finally
+    Writer.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(FixtureFileName + '.dbparadox.lock');
+    DeleteFile(FixtureFileName);
+    RemoveDir(FixtureDirectory);
+  end;
+end;
+
+procedure TTestDBParadoxConnection.
+  ReadOnlyConnectionRejectsWritesAndModeChanges;
+var
+  FixtureFileName, FixtureDirectory: string;
+  OriginalData, AfterData: TBytes;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  OriginalData := BuildInternalReaderFixture(2, 2);
+  FixtureFileName := WriteInternalReaderFixture(OriginalData);
+  FixtureDirectory := ExtractFileDir(FixtureFileName);
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.ReadOnlyAccess := True;
+    Connection.DatabaseName := FixtureDirectory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Rejected := False;
+    try
+      Connection.ReadOnlyAccess := False;
+    except
+      on E: EDBParadoxProviderError do
+        Rejected := True;
+    end;
+    CheckTrue(Rejected, 'A connected read-only mode must not be changed.');
+    Query.SQL.Text := 'UPDATE Synthetic.DB SET ID = 9 WHERE ID = 1';
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxProviderError do
+        Rejected := True;
+    end;
+    CheckTrue(Rejected, 'A read-only connection must reject DML.');
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(FixtureFileName);
+    CheckEquals(Length(OriginalData), Length(AfterData));
+    CheckTrue(CompareMem(@OriginalData[0], @AfterData[0], Length(OriginalData)));
+    CheckFalse(FileExists(FixtureFileName + '.dbparadox.lock'));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(FixtureFileName);
+    RemoveDir(FixtureDirectory);
+  end;
+end;
+
+procedure TTestDBParadoxConnection.
   SQLQueryRecoversPreparedFamilyBeforeReading;
 var
   DatabaseData: TBytes;
@@ -1347,6 +1565,125 @@ begin
     DeleteFile(FixtureFileName);
     DeleteFile(FixtureFileName + '.dbparadox.lock');
     RemoveDir(FixtureDirectory);
+  end;
+end;
+
+procedure TTestDBParadoxConnection.SQLQueryReadsAndFiltersAutoIncrementFields;
+const
+  ExpectedIDs: array[0..5] of Integer = (1, 4, 3, 2, 6, 5);
+  ExpectedValues: array[1..5] of LongInt =
+    (-2147483647, -1, 0, 1, High(LongInt));
+var
+  Data: TBytes;
+  FixtureFileName, FixtureDirectory: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Index: Integer;
+  Rejected: Boolean;
+begin
+  Data := BuildLongSemanticsFixture;
+  Data[$7A] := $16;
+  FixtureFileName := WriteInternalReaderFixture(Data, 'AutoValues.DB');
+  FixtureDirectory := ExtractFileDir(FixtureFileName);
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.ReadOnlyAccess := True;
+    Connection.DatabaseName := FixtureDirectory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.SQL.Text := 'SELECT ID, Value FROM AutoValues.DB ORDER BY Value';
+    Query.Open;
+    CheckTrue(Query.FieldByName('Value') is TAutoIncField);
+    for Index := Low(ExpectedIDs) to High(ExpectedIDs) do
+    begin
+      CheckFalse(Query.EOF);
+      CheckEquals(ExpectedIDs[Index], Query.FieldByName('ID').AsInteger);
+      if Index = 0 then
+        CheckTrue(Query.FieldByName('Value').IsNull)
+      else
+        CheckEquals(ExpectedValues[Index],
+          Query.FieldByName('Value').AsInteger);
+      Query.Next;
+    end;
+    CheckTrue(Query.EOF);
+    Query.Close;
+
+    Query.SQL.Text := 'SELECT ID FROM AutoValues.DB WHERE Value = :Target';
+    Query.ParamByName('Target').AsInteger := 1;
+    Query.Open;
+    CheckEquals(6, Query.FieldByName('ID').AsInteger);
+    Query.Next;
+    CheckTrue(Query.EOF);
+    Query.Close;
+
+    Query.ParamByName('Target').AsString := '1';
+    Rejected := False;
+    try
+      Query.Open;
+    except
+      on E: EDBParadoxProviderError do
+        Rejected := True;
+    end;
+    CheckTrue(Rejected, 'An autoincrement filter requires an integer.');
+    CheckFalse(FileExists(FixtureFileName + '.dbparadox.lock'));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(FixtureFileName);
+    RemoveDir(FixtureDirectory);
+  end;
+end;
+
+procedure TTestDBParadoxConnection.DMLRejectsAutoIncrementTables;
+var
+  TableFileName: string;
+  Data, AfterData: TBytes;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  TableFileName := WriteDMLFixture;
+  Data := ReadTestBytesFile(TableFileName);
+  Data[$7A] := $16;
+  WriteTestBytesFile(TableFileName, Data);
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := ExtractFileDir(TableFileName);
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text :=
+      'UPDATE Writable SET Tag = :NewTag WHERE ID = :TargetID';
+    Query.ParamByName('NewTag').AsInteger := 3;
+    Query.ParamByName('TargetID').AsInteger := 1;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxUnsupportedFeature do
+        Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Autoincrement table writes must remain disabled.');
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
   end;
 end;
 

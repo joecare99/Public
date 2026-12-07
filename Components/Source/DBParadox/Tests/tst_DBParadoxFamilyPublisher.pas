@@ -32,8 +32,10 @@ type
     procedure ProcessTerminationRecoversEveryPublishBoundary;
     procedure RecoveryProcessTerminationIsRepeatable;
     procedure PrimaryAdapterBuildsAndValidatesPublishedFamily;
+    procedure PrimaryAdapterRejectsUnsupportedMemoWrites;
     procedure SecondaryAdapterBuildsAndValidatesTwoXgFamily;
     procedure SecondaryAdapterBuildsAndValidatesClassicAndXgFamily;
+    procedure SecondaryAdapterRejectsUnsupportedMemoWrites;
     procedure ZProcessTerminationRecoversBdeFamilyImages;
     procedure ZProductionPublisherTerminationUsesBdeFamilies;
   end;
@@ -1679,7 +1681,7 @@ begin
   try
     WriteTextFile(TableFileName, 'old:.DB');
     WriteTextFile(ChangeFileExt(TableFileName, '.PX'), 'old:.PX');
-    WriteTextFile(ChangeFileExt(TableFileName, '.MB'), 'unsupported');
+    WriteTextFile(ChangeFileExt(TableFileName, '.FOO'), 'unsupported');
     RaisedExpectedError := False;
     try
       TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
@@ -1693,6 +1695,59 @@ begin
     Validator := nil;
     Builder := nil;
     RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  PrimaryAdapterRejectsUnsupportedMemoWrites;
+var
+  Builder: IDBParadoxFamilyStageBuilder;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  MemoFile: TBytes;
+  Rejected: Boolean;
+begin
+  SetLength(MemoFile, 1);
+  Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(
+    nil, nil, Fields, 0, Rows, MemoFile);
+  try
+    Rejected := False;
+    try
+      Builder.BeginBuild(GetTempDir(False), 'Synthetic', nil);
+    except
+      on E: EDBParadoxPublicationError do
+        Rejected := Pos('memo', LowerCase(E.Message)) > 0;
+    end;
+    CheckTrue(Rejected, 'Primary-family memo writes must fail closed.');
+  finally
+    Builder := nil;
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  SecondaryAdapterRejectsUnsupportedMemoWrites;
+var
+  Builder: IDBParadoxFamilyStageBuilder;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  MemoFile: TBytes;
+  Rejected: Boolean;
+begin
+  SetLength(MemoFile, 1);
+  Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+    nil, nil, Fields, 0, Rows, Indexes, MemoFile);
+  try
+    Rejected := False;
+    try
+      Builder.BeginBuild(GetTempDir(False), 'Synthetic', nil);
+    except
+      on E: EDBParadoxPublicationError do
+        Rejected := Pos('memo', LowerCase(E.Message)) > 0;
+    end;
+    CheckTrue(Rejected, 'Secondary-family memo writes must fail closed.');
+  finally
+    Builder := nil;
   end;
 end;
 

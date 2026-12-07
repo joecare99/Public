@@ -186,10 +186,15 @@ end;
 function IsAllowedFamily(const AMembers: TDBParadoxFamilyMembers): Boolean;
 const
   PrimaryOnly: array[0..1] of string = ('.DB', '.PX');
+  PrimaryWithMemo: array[0..2] of string = ('.DB', '.PX', '.MB');
   TwoXG: array[0..5] of string = (
     '.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1');
+  TwoXGWithMemo: array[0..6] of string = (
+    '.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1');
   ClassicAndTwoXG: array[0..7] of string = (
     '.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02');
+  ClassicAndTwoXGWithMemo: array[0..8] of string = (
+    '.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02');
 var
   Candidate: TDBParadoxFamilyMembers;
   Index: SizeInt;
@@ -201,15 +206,33 @@ begin
   Result := MemberSetsEqual(AMembers, Candidate);
   if Result then
     Exit;
+  SetLength(Candidate, Length(PrimaryWithMemo));
+  for Index := 0 to High(PrimaryWithMemo) do
+    Candidate[Index] := PrimaryWithMemo[Index];
+  Result := MemberSetsEqual(AMembers, Candidate);
+  if Result then
+    Exit;
   SetLength(Candidate, Length(TwoXG));
   for Index := 0 to High(TwoXG) do
     Candidate[Index] := TwoXG[Index];
   Result := MemberSetsEqual(AMembers, Candidate);
   if Result then
     Exit;
+  SetLength(Candidate, Length(TwoXGWithMemo));
+  for Index := 0 to High(TwoXGWithMemo) do
+    Candidate[Index] := TwoXGWithMemo[Index];
+  Result := MemberSetsEqual(AMembers, Candidate);
+  if Result then
+    Exit;
   SetLength(Candidate, Length(ClassicAndTwoXG));
   for Index := 0 to High(ClassicAndTwoXG) do
     Candidate[Index] := ClassicAndTwoXG[Index];
+  Result := MemberSetsEqual(AMembers, Candidate);
+  if Result then
+    Exit;
+  SetLength(Candidate, Length(ClassicAndTwoXGWithMemo));
+  for Index := 0 to High(ClassicAndTwoXGWithMemo) do
+    Candidate[Index] := ClassicAndTwoXGWithMemo[Index];
   Result := MemberSetsEqual(AMembers, Candidate);
 end;
 

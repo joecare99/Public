@@ -47,6 +47,11 @@ implementation
 const
   ParadoxAlpha = $01;
   ParadoxLong = $04;
+  ParadoxMemo = $0C;
+  ParadoxBlob = $0D;
+  ParadoxFormattedMemo = $0E;
+  ParadoxOle = $0F;
+  ParadoxGraphic = $10;
 
 function CopyFields(const ASource: TDBParadoxRecordFields):
   TDBParadoxRecordFields;
@@ -87,9 +92,11 @@ begin
   FFields := CopyFields(AFields);
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
   for FieldIndex := 0 to High(FFields) do
-    if not (FFields[FieldIndex].TypeCode in [ParadoxAlpha, ParadoxLong]) then
+    if not (FFields[FieldIndex].TypeCode in
+      [ParadoxAlpha, ParadoxLong, ParadoxMemo, ParadoxBlob,
+       ParadoxFormattedMemo, ParadoxOle, ParadoxGraphic]) then
       raise EDBParadoxStagedTableError.CreateFmt(
-        'Field "%s" is not Alpha or Long.',
+        'Field "%s" has an unsupported type for staging.',
         [FFields[FieldIndex].Name]);
 
   if not (FFields[FPrimaryKeyFieldIndex].TypeCode in
@@ -123,6 +130,9 @@ begin
 
   for FieldIndex := 0 to High(FFields) do
   begin
+    if FFields[FieldIndex].TypeCode in
+      [ParadoxBlob, ParadoxOle, ParadoxGraphic] then
+      Continue;
     if FFields[FieldIndex].TypeCode = ParadoxAlpha then
     begin
       if Length(AValues[FieldIndex]) > FFields[FieldIndex].Length then

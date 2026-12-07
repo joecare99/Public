@@ -5,7 +5,7 @@ unit DBParadoxRecordEncoder;
 interface
 
 uses
-  SysUtils;
+  SysUtils, DBParadoxMemo;
 
 type
   EDBParadoxRecordEncodingError = class(Exception);
@@ -21,7 +21,10 @@ type
   TDBParadoxRecordValues = array of UnicodeString;
 
 function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
-  const Values: TDBParadoxRecordValues): TBytes;
+  const Values: TDBParadoxRecordValues): TBytes; overload;
+function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
+  const Values: TDBParadoxRecordValues;
+  MemoWriter: TDBParadoxMemoWriter): TBytes; overload;
 
 implementation
 
@@ -314,16 +317,23 @@ end;
 
 function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
   const Values: TDBParadoxRecordValues): TBytes;
+begin
+  Result := EncodeDBParadoxRecord(Fields, Values, nil);
+end;
+
+function EncodeDBParadoxRecord(const Fields: TDBParadoxRecordFields;
+  const Values: TDBParadoxRecordValues;
+  MemoWriter: TDBParadoxMemoWriter): TBytes;
 var
   FieldIndex, Offset, ValueIndex: SizeInt;
   Field: TDBParadoxRecordField;
   Value: UnicodeString;
   EncodedLength: SizeInt;
+  BinaryValue: TBytes;
 begin
   if Length(Fields) <> Length(Values) then
     raise EDBParadoxRecordEncodingError.Create(
       'The value count must match the field count.');
-
   EncodedLength := 0;
   Result := nil;
   for FieldIndex := 0 to High(Fields) do
@@ -391,12 +401,26 @@ begin
               [Field.Name]);
           EncodeInteger(Value, Field.Name, 4, Result, Offset);
         end;
-      ParadoxMemo, ParadoxFormattedMemo, ParadoxBlob, ParadoxOle,
-      ParadoxGraphic:
+      ParadoxMemo, ParadoxFormattedMemo:
         if Value <> '' then
-          raise EDBParadoxUnsupportedRecordField.CreateFmt(
-            'No memo/blob writer is configured for field "%s".',
-            [Field.Name]);
+        begin
+          if not Assigned(MemoWriter) then
+            raise EDBParadoxUnsupportedRecordField.CreateFmt(
+              'No memo writer is configured for field "%s".', [Field.Name]);
+          BinaryValue := MemoWriter.EncodeText(Value, Field.Length, Field.Name);
+          Move(BinaryValue[0], Result[Offset], Field.Length);
+        end;
+      ParadoxBlob, ParadoxOle, ParadoxGraphic:
+        if Value <> '' then
+        begin
+          if not Assigned(MemoWriter) then
+            raise EDBParadoxUnsupportedRecordField.CreateFmt(
+              'No memo writer is configured for field "%s".', [Field.Name]);
+          BinaryValue := MemoWriter.EncodeBinary(
+            DecodeDBParadoxBinaryValue(Value), Field.Length, Field.Name,
+            Field.TypeCode = ParadoxGraphic);
+          Move(BinaryValue[0], Result[Offset], Field.Length);
+        end;
     else
       raise EDBParadoxUnsupportedRecordField.CreateFmt(
         'Field type 0x%.2x is not supported for field "%s".',
