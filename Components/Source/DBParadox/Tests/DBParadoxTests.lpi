@@ -24,7 +24,7 @@
         <PackageName Value="FCL"/>
       </Item1>
     </RequiredPackages>
-    <Units Count="16">
+    <Units Count="18">
       <Unit0>
         <Filename Value="DBParadoxTests.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -89,6 +89,14 @@
         <Filename Value="tst_DBParadoxFamilySnapshot.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit15>
+      <Unit16>
+        <Filename Value="tst_DBParadoxBlockCipher.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit16>
+      <Unit17>
+        <Filename Value="tst_DBParadoxMemo.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit17>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

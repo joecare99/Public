@@ -12,21 +12,23 @@ type
   EDBParadoxPrimaryFamilyValidationError = class(Exception);
 
   TDBParadoxPrimaryFamilyStageBuilder = class(TInterfacedObject,
-    IDBParadoxFamilyStageBuilder)
+    IDBParadoxFamilyStageBuilder, IDBParadoxMemoFamilyStageBuilder)
   private
     FDatabaseTemplate: TBytes;
+    FMemoFile: TBytes;
     FPrimaryIndexTemplate: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
     FRows: TDBParadoxTableRows;
     FBuiltFiles: TDBParadoxBuiltFiles;
     FBuildActive: Boolean;
-    FWrittenMembers: array[0..1] of Boolean;
+    FWrittenMembers: array of Boolean;
     procedure BuildFiles;
   public
+    function IncludesMemoMember: Boolean;
     constructor Create(const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
       const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-      const ARows: TDBParadoxTableRows);
+      const ARows: TDBParadoxTableRows; const AMemoFile: TBytes = nil);
     procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
     procedure BuildMember(const AStageDirectory, ATableBaseName,
@@ -38,12 +40,14 @@ type
   TDBParadoxPrimaryFamilyValidator = class(TInterfacedObject,
     IDBParadoxFamilyValidator)
   private
+    FMemoFile: TBytes;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
     FRows: TDBParadoxTableRows;
   public
     constructor Create(const AFields: TDBParadoxRecordFields;
-      APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows);
+      APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows;
+      const AMemoFile: TBytes = nil);
     procedure Validate(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
   end;
@@ -51,10 +55,7 @@ type
 implementation
 
 uses
-  Classes, DBParadoxFileReader;
-
-const
-  PrimaryFamilyMembers: array[0..1] of string = ('.DB', '.PX');
+  Classes, DBParadoxFileReader, DBParadoxMemo;
 
 function CopyBytes(const ASource: TBytes): TBytes;
 begin
@@ -63,9 +64,10 @@ end;
 
 function IsPrimaryFamily(const AMembers: TDBParadoxFamilyMembers): Boolean;
 begin
-  Result := (Length(AMembers) = Length(PrimaryFamilyMembers)) and
-    SameText(AMembers[0], PrimaryFamilyMembers[0]) and
-    SameText(AMembers[1], PrimaryFamilyMembers[1]);
+  Result := ((Length(AMembers) = 2) or (Length(AMembers) = 3)) and
+    SameText(AMembers[0], '.DB') and SameText(AMembers[1], '.PX');
+  if Result and (Length(AMembers) = 3) then
+    Result := SameText(AMembers[2], '.MB');
 end;
 
 function ReadUInt16LE(const AData: TBytes; AOffset: SizeInt): Word;
@@ -144,12 +146,13 @@ end;
 constructor TDBParadoxPrimaryFamilyStageBuilder.Create(
   const ADatabaseTemplate, APrimaryIndexTemplate: TBytes;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows);
+  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes);
 var
   Index: SizeInt;
 begin
   inherited Create;
   FDatabaseTemplate := CopyBytes(ADatabaseTemplate);
+  FMemoFile := CopyBytes(AMemoFile);
   FPrimaryIndexTemplate := CopyBytes(APrimaryIndexTemplate);
   FFields := Copy(AFields, 0, Length(AFields));
   for Index := 0 to High(FFields) do
@@ -160,10 +163,23 @@ begin
     FRows[Index] := Copy(ARows[Index], 0, Length(ARows[Index]));
 end;
 
-procedure TDBParadoxPrimaryFamilyStageBuilder.BuildFiles;
+function TDBParadoxPrimaryFamilyStageBuilder.IncludesMemoMember: Boolean;
 begin
-  FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
-    FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows);
+  Result := Length(FMemoFile) > 0;
+end;
+
+procedure TDBParadoxPrimaryFamilyStageBuilder.BuildFiles;
+var
+  MemoWriter: TDBParadoxMemoWriter;
+begin
+  MemoWriter := TDBParadoxMemoWriter.Create(FMemoFile,
+    ReadDBParadoxEncryption(FDatabaseTemplate));
+  try
+    FBuiltFiles := BuildDBParadoxTableFiles(FDatabaseTemplate,
+      FPrimaryIndexTemplate, FFields, FPrimaryKeyFieldIndex, FRows, MemoWriter);
+  finally
+    MemoWriter.Free;
+  end;
 end;
 
 procedure TDBParadoxPrimaryFamilyStageBuilder.BeginBuild(
@@ -178,9 +194,12 @@ begin
       'A staging directory and table base name are required.');
   if not IsPrimaryFamily(AMembers) then
     raise EDBParadoxPublicationError.Create(
-      'The primary-family builder only supports .DB/.PX families.');
-  FWrittenMembers[0] := False;
-  FWrittenMembers[1] := False;
+      'The primary-family builder only supports .DB/.PX[/.MB] families.');
+  if (Length(AMembers) = 3) <> (Length(FMemoFile) > 0) then
+    raise EDBParadoxPublicationError.Create(
+      'The requested memo-file membership differs from the source family.');
+  SetLength(FWrittenMembers, Length(AMembers));
+  FillChar(FWrittenMembers[0], Length(FWrittenMembers) * SizeOf(Boolean), 0);
   BuildFiles;
   FBuildActive := True;
 end;
@@ -204,6 +223,11 @@ begin
     MemberIndex := 1;
     Data := FBuiltFiles.PrimaryIndexFile;
   end
+  else if SameText(AMember, '.MB') and (Length(FMemoFile) > 0) then
+  begin
+    MemberIndex := 2;
+    Data := FBuiltFiles.MemoFile;
+  end
   else
     raise EDBParadoxPublicationError.CreateFmt(
       'The primary-family builder cannot write member "%s".', [AMember]);
@@ -221,9 +245,13 @@ begin
   if not FBuildActive then
     raise EDBParadoxPublicationError.Create(
       'A primary-family build is not active.');
-  if not FWrittenMembers[0] or not FWrittenMembers[1] then
+  if (Length(FWrittenMembers) < 2) or
+    not FWrittenMembers[0] or not FWrittenMembers[1] then
     raise EDBParadoxPublicationError.Create(
       'The primary-family build did not write both .DB and .PX members.');
+  if (Length(FWrittenMembers) = 3) and not FWrittenMembers[2] then
+    raise EDBParadoxPublicationError.Create(
+      'The primary-family build did not write the .MB member.');
   FBuildActive := False;
 end;
 
@@ -234,11 +262,12 @@ end;
 
 constructor TDBParadoxPrimaryFamilyValidator.Create(
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows);
+  const ARows: TDBParadoxTableRows; const AMemoFile: TBytes);
 var
   Index: SizeInt;
 begin
   inherited Create;
+  FMemoFile := CopyBytes(AMemoFile);
   FFields := Copy(AFields, 0, Length(AFields));
   for Index := 0 to High(FFields) do
     FFields[Index].Name := AFields[Index].Name;
@@ -254,21 +283,25 @@ procedure TDBParadoxPrimaryFamilyValidator.Validate(
 var
   Fields: TDBParadoxFileFields;
   Rows: TDBParadoxFileRows;
+  MemoWriter: TDBParadoxMemoWriter;
   RecordSize: Integer;
   PrimaryIndex: TBytes;
   Seen: array of Boolean;
   Encoded: TBytes;
   Index, RowIndex: SizeInt;
   HeaderSize, BlockSize, BlockCount: Int64;
+  ActualMemo: TBytes;
   Found: Boolean;
   DatabaseFileName: string;
   KeyFieldIndex: SizeInt;
   RootBlock: Word;
-  Encryption: Cardinal;
 begin
   if not IsPrimaryFamily(AMembers) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
-      'The primary-family validator only supports .DB/.PX families.');
+      'The primary-family validator only supports .DB/.PX[/.MB] families.');
+  if (Length(AMembers) = 3) <> (Length(FMemoFile) > 0) then
+    raise EDBParadoxPrimaryFamilyValidationError.Create(
+      'The staged memo-file membership differs from the snapshot.');
   DatabaseFileName := IncludeTrailingPathDelimiter(AStageDirectory) +
     ATableBaseName + '.DB';
   ReadDBParadoxTable(DatabaseFileName, Fields, Rows, RecordSize);
@@ -279,7 +312,6 @@ begin
     raise EDBParadoxPrimaryFamilyValidationError.CreateFmt(
       'The staged table contains %d rows; expected %d.',
       [Length(Rows), Length(FRows)]);
-
   if (FPrimaryKeyFieldIndex < 0) or
     (FPrimaryKeyFieldIndex >= Length(FFields)) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
@@ -287,21 +319,33 @@ begin
 
   Seen := nil;
   SetLength(Seen, Length(FRows));
-  for RowIndex := 0 to High(FRows) do
-  begin
-    Encoded := EncodeDBParadoxRecord(FFields, FRows[RowIndex]);
-    Found := False;
-    for Index := 0 to High(Rows) do
-      if not Seen[Index] and SameBytes(Encoded, Rows[Index].Data) then
-      begin
-        Seen[Index] := True;
-        Found := True;
-        Break;
-      end;
-    if not Found then
-      raise EDBParadoxPrimaryFamilyValidationError.CreateFmt(
-        'Expected row %d is missing or differs in the staged table.',
-        [RowIndex]);
+  MemoWriter := TDBParadoxMemoWriter.Create(FMemoFile,
+    ReadDBParadoxEncryption(DatabaseFileName));
+  try
+    for RowIndex := 0 to High(FRows) do
+    begin
+      Encoded := EncodeDBParadoxRecord(FFields, FRows[RowIndex], MemoWriter);
+      Found := False;
+      for Index := 0 to High(Rows) do
+        if not Seen[Index] and SameBytes(Encoded, Rows[Index].Data) then
+        begin
+          Seen[Index] := True;
+          Found := True;
+          Break;
+        end;
+      if not Found then
+        raise EDBParadoxPrimaryFamilyValidationError.CreateFmt(
+          'Expected row %d is missing or differs in the staged table.', [RowIndex]);
+    end;
+    if Length(FMemoFile) > 0 then
+    begin
+      ActualMemo := LoadFileBytes(ChangeFileExt(DatabaseFileName, '.MB'));
+      if not SameBytes(ActualMemo, MemoWriter.CopyMemoFile) then
+        raise EDBParadoxPrimaryFamilyValidationError.Create(
+          'The staged .MB differs from the expected memo build.');
+    end;
+  finally
+    MemoWriter.Free;
   end;
 
   PrimaryIndex := LoadFileBytes(IncludeTrailingPathDelimiter(AStageDirectory) +
@@ -309,17 +353,6 @@ begin
   if (Length(PrimaryIndex) < $5A) or (PrimaryIndex[4] <> 1) then
     raise EDBParadoxPrimaryFamilyValidationError.Create(
       'The staged primary index header is missing or has an unsupported type.');
-  Encryption := ReadUInt32LE(PrimaryIndex, $25);
-  if Encryption = $FF00FF00 then
-  begin
-    if Length(PrimaryIndex) < $60 then
-      raise EDBParadoxPrimaryFamilyValidationError.Create(
-        'The encrypted primary-index header is truncated.');
-    Encryption := ReadUInt32LE(PrimaryIndex, $5C);
-  end;
-  if Encryption <> 0 then
-    raise EDBParadoxPrimaryFamilyValidationError.Create(
-      'Encrypted primary indexes are not supported.');
   HeaderSize := ReadUInt16LE(PrimaryIndex, 2);
   BlockSize := Int64(PrimaryIndex[5]) * 1024;
   BlockCount := ReadUInt16LE(PrimaryIndex, $0C);

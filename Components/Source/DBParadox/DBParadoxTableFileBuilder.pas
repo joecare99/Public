@@ -5,7 +5,7 @@ unit DBParadoxTableFileBuilder;
 interface
 
 uses
-  SysUtils, DBParadoxRecordEncoder;
+  SysUtils, DBParadoxRecordEncoder, DBParadoxMemo;
 
 type
   EDBParadoxTableBuildError = class(Exception);
@@ -16,18 +16,25 @@ type
   TDBParadoxBuiltFiles = record
     DatabaseFile: TBytes;
     PrimaryIndexFile: TBytes;
+    MemoFile: TBytes;
   end;
 
 function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   EmptyPrimaryIndexTemplate: TBytes;
   const Fields: TDBParadoxRecordFields;
   PrimaryKeyFieldIndex: SizeInt;
-  const Rows: TDBParadoxTableRows): TDBParadoxBuiltFiles;
+  const Rows: TDBParadoxTableRows): TDBParadoxBuiltFiles; overload;
+function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
+  EmptyPrimaryIndexTemplate: TBytes;
+  const Fields: TDBParadoxRecordFields;
+  PrimaryKeyFieldIndex: SizeInt;
+  const Rows: TDBParadoxTableRows;
+  AMemoWriter: TDBParadoxMemoWriter): TDBParadoxBuiltFiles; overload;
 
 implementation
 
 uses
-  DBParadoxIndexFileBuilder;
+  DBParadoxIndexFileBuilder, DBParadoxBlockCipher;
 
 const
   ParadoxAutoIncrement = $16;
@@ -417,10 +424,14 @@ begin
     (PrimaryIndexTemplate[$59] <> PrimaryField.Length) then
     raise EDBParadoxTableBuildError.Create(
       'The primary-index field metadata does not match the table schema.');
-  if (ReadEncryption(DatabaseTemplate) <> 0) or
-    (ReadEncryption(PrimaryIndexTemplate) <> 0) then
-    raise EDBParadoxUnsupportedTableFeature.Create(
-      'Encrypted table and primary-index templates are not supported.');
+  if (ReadUInt32LE(DatabaseTemplate, $25) = EncryptionMarker) and
+    (Length(DatabaseTemplate) < $60) then
+    raise EDBParadoxTableBuildError.Create(
+      'The encrypted database template header is truncated.');
+  if (ReadUInt32LE(PrimaryIndexTemplate, $25) = EncryptionMarker) and
+    (Length(PrimaryIndexTemplate) < $60) then
+    raise EDBParadoxTableBuildError.Create(
+      'The encrypted primary-index template header is truncated.');
 end;
 
 procedure UpdateDatabaseHeader(var Data: TBytes; RecordCount,
@@ -475,12 +486,24 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   const Fields: TDBParadoxRecordFields;
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows): TDBParadoxBuiltFiles;
+begin
+  Result := BuildDBParadoxTableFiles(EmptyDatabaseTemplate,
+    EmptyPrimaryIndexTemplate, Fields, PrimaryKeyFieldIndex, Rows, nil);
+end;
+
+function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
+  EmptyPrimaryIndexTemplate: TBytes;
+  const Fields: TDBParadoxRecordFields;
+  PrimaryKeyFieldIndex: SizeInt;
+  const Rows: TDBParadoxTableRows;
+  AMemoWriter: TDBParadoxMemoWriter): TDBParadoxBuiltFiles;
 var
   DatabaseHeader, PrimaryIndexHeader: TTableHeader;
   ResolvedRows: TDBParadoxTableRows;
   EncodedRecords: TEncodedRecords;
   IndexEntries: TDBParadoxIndexEntries;
   LastIssued: Cardinal;
+  DatabaseEncryption: Cardinal;
   FieldIndex, RowIndex, KeyOffset, PhysicalCapacity,
     RecordsPerBlock, BlockCount, BlockIndex, StartIndex,
     RowsInBlock, BlockSize: Integer;
@@ -490,6 +513,7 @@ var
 begin
   Result.DatabaseFile := nil;
   Result.PrimaryIndexFile := nil;
+  Result.MemoFile := nil;
   if Length(Rows) = 0 then
     raise EDBParadoxTableBuildError.Create(
       'At least one row is required to build a Paradox table.');
@@ -511,6 +535,7 @@ begin
     PrimaryIndexHeader,
     Fields,
     PrimaryKeyFieldIndex);
+  DatabaseEncryption := ReadEncryption(EmptyDatabaseTemplate);
 
   for RowIndex := 0 to High(Rows) do
     if Length(Rows[RowIndex]) <> Length(Fields) then
@@ -528,8 +553,8 @@ begin
 
   for RowIndex := 0 to High(ResolvedRows) do
   begin
-    EncodedRecords[RowIndex].Data :=
-      EncodeDBParadoxRecord(Fields, ResolvedRows[RowIndex]);
+    EncodedRecords[RowIndex].Data := EncodeDBParadoxRecord(Fields,
+      ResolvedRows[RowIndex], AMemoWriter);
     EncodedRecords[RowIndex].Key := Copy(
       EncodedRecords[RowIndex].Data,
       KeyOffset,
@@ -602,6 +627,9 @@ begin
       BlockCount,
       DatabaseHeader.RecordSize,
       BlockSize);
+    if DatabaseEncryption <> 0 then
+      TBlockCipher.EncryptDatabaseBlock(TableBlock, DatabaseEncryption,
+        BlockIndex + 1);
     BlockOffset := DatabaseHeader.HeaderSize +
       SizeInt(BlockIndex) * BlockSize;
     Move(
@@ -612,6 +640,8 @@ begin
 
   Result.PrimaryIndexFile := BuildDBParadoxIndexFile(
     EmptyPrimaryIndexTemplate, 1, IndexEntries);
+  if Assigned(AMemoWriter) then
+    Result.MemoFile := AMemoWriter.CopyMemoFile;
 end;
 
 end.

@@ -13,10 +13,9 @@ uses
   DBParadoxTableFileBuilder, DBParadoxSecondaryIndexBuilder, 
   DBParadoxFileReader, DBParadoxStagedTable, DBParadoxDMLExecutor, 
   DBParadoxPrimaryKeyDiscovery, DBParadoxFamilyJournal, 
-  DBParadoxFamilySnapshot, DBParadoxFamilyLock, 
-  DBParadoxFamilyPublisher, DBParadoxPrimaryFamilyAdapter, 
-  DBParadoxSecondaryFamilyAdapter, DBParadoxSecondaryIndexValidator, 
-  LazarusPackageIntf;
+  DBParadoxFamilySnapshot, DBParadoxFamilyLock, DBParadoxFamilyPublisher, 
+  DBParadoxPrimaryFamilyAdapter, DBParadoxSecondaryFamilyAdapter, 
+  DBParadoxSecondaryIndexValidator, DBParadoxBlockCipher, LazarusPackageIntf;
 
 implementation
 
