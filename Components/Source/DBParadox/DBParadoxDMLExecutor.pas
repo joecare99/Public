@@ -5,7 +5,7 @@ unit DBParadoxDMLExecutor;
 interface
 
 uses
-  DB, DBParadoxRecordEncoder, DBParadoxSQLParser, SysUtils;
+  DB, DBParadoxRecordEncoder, DBParadoxSQLParser, DBParadoxMemo, SysUtils;
 
 type
   EDBParadoxDMLValidationError = class(Exception);
@@ -17,18 +17,23 @@ type
 
 procedure ValidateDBParadoxDMLPlan(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
-  Params: TParams);
+  Params: TParams; AllowMemo: Boolean = False);
 
 function PrepareDBParadoxDML(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
-  Params: TParams; const ExistingValues: TDBParadoxRecordValues):
-  TDBParadoxPreparedDML;
+  Params: TParams; const ExistingValues: TDBParadoxRecordValues;
+  AllowMemo: Boolean = False): TDBParadoxPreparedDML;
 
 implementation
 
 const
   ParadoxAlpha = $01;
   ParadoxLong = $04;
+  ParadoxMemo = $0C;
+  ParadoxBlob = $0D;
+  ParadoxFormattedMemo = $0E;
+  ParadoxOle = $0F;
+  ParadoxGraphic = $10;
 
 function FindField(const Fields: TDBParadoxRecordFields;
   const FieldName: string): SizeInt;
@@ -68,7 +73,7 @@ begin
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" must be a string for field "%s".',
             [Param.Name, Field.Name]);
-        Result := Param.AsString;
+        Result := UnicodeString(Param.AsString);
         if Length(Result) > Field.Length then
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" exceeds the physical width of field "%s".',
@@ -100,11 +105,30 @@ begin
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" is outside the supported non-NULL Long range.',
             [Param.Name]);
-        Result := IntToStr(IntegerValue);
+        Result := UnicodeString(IntToStr(IntegerValue));
       end;
+  else if Field.TypeCode in [ParadoxBlob, ParadoxOle, ParadoxGraphic] then
+  begin
+    if not (Param.DataType in [ftBlob, ftGraphic, ftParadoxOle,
+      ftTypedBinary, ftBytes, ftVarBytes]) then
+      raise EDBParadoxDMLValidationError.CreateFmt(
+        'Parameter "%s" must be binary for field "%s".',
+        [Param.Name, Field.Name]);
+    Result := EncodeDBParadoxBinaryValue(Param.AsBlob);
+  end
+  else if Field.TypeCode in [ParadoxMemo, ParadoxFormattedMemo] then
+  begin
+    if Param.DataType in [ftMemo, ftFmtMemo, ftWideMemo, ftWideString,
+      ftFixedWideChar, ftString, ftFixedChar] then
+      Result := Param.AsUnicodeString
+    else
+      raise EDBParadoxDMLValidationError.CreateFmt(
+        'Parameter "%s" must be text for memo field "%s".',
+        [Param.Name, Field.Name]);
+  end
   else
     raise EDBParadoxDMLValidationError.CreateFmt(
-      'Field "%s" is not a supported Alpha or Long field.', [Field.Name]);
+      'Field "%s" is not supported for DML.', [Field.Name]);
   end;
 end;
 
@@ -146,7 +170,7 @@ end;
 
 procedure ValidateDBParadoxDMLPlan(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
-  Params: TParams);
+  Params: TParams; AllowMemo: Boolean);
 var
   FieldIndex, Index, OtherIndex: SizeInt;
   Param: TParam;
@@ -175,6 +199,17 @@ begin
 
   for Index := 0 to High(Fields) do
     case Fields[Index].TypeCode of
+      ParadoxMemo, ParadoxFormattedMemo, ParadoxBlob, ParadoxOle, ParadoxGraphic:
+        begin
+          if not AllowMemo then
+            raise EDBParadoxDMLValidationError.CreateFmt(
+              'Memo/blob field "%s" is not writable without a family memo writer.',
+              [Fields[Index].Name]);
+          if Fields[Index].Length < 10 then
+            raise EDBParadoxDMLValidationError.CreateFmt(
+              'Memo/blob field "%s" is shorter than its reference header.',
+              [Fields[Index].Name]);
+        end;
       ParadoxAlpha:
         if (Fields[Index].Length <= 0) or
           (Fields[Index].Length > High(Byte)) then
@@ -274,16 +309,16 @@ end;
 
 function PrepareDBParadoxDML(const Plan: TDBParadoxDMLPlan;
   const Fields: TDBParadoxRecordFields; PrimaryKeyFieldIndex: SizeInt;
-  Params: TParams; const ExistingValues: TDBParadoxRecordValues):
-  TDBParadoxPreparedDML;
+  Params: TParams; const ExistingValues: TDBParadoxRecordValues;
+  AllowMemo: Boolean): TDBParadoxPreparedDML;
 var
-  Index, FieldIndex, KeyOffset: SizeInt;
+  Index, FieldIndex: SizeInt;
   Param: TParam;
   KeyField: TDBParadoxRecordField;
   KeyValues: TDBParadoxRecordValues;
-  EncodedRow: TBytes;
 begin
-  ValidateDBParadoxDMLPlan(Plan, Fields, PrimaryKeyFieldIndex, Params);
+  ValidateDBParadoxDMLPlan(Plan, Fields, PrimaryKeyFieldIndex, Params,
+    AllowMemo);
   Result.Values := nil;
   Result.PrimaryKey := nil;
 
@@ -327,13 +362,8 @@ begin
   end
   else
   begin
-    KeyOffset := 0;
-    for Index := 0 to PrimaryKeyFieldIndex - 1 do
-      Inc(KeyOffset, Fields[Index].Length);
-    SetLength(Result.PrimaryKey, Fields[PrimaryKeyFieldIndex].Length);
-    EncodedRow := EncodeDBParadoxRecord(Fields, Result.Values);
-    Move(EncodedRow[KeyOffset], Result.PrimaryKey[0],
-      Length(Result.PrimaryKey));
+    Result.PrimaryKey := EncodeDBParadoxRecord([Fields[PrimaryKeyFieldIndex]],
+      [Result.Values[PrimaryKeyFieldIndex]]);
   end;
 end;
 

@@ -38,7 +38,7 @@ procedure ReadDBParadoxTable(const FileName: string;
 implementation
 
 uses
-  Classes;
+  Classes, DBParadoxBlockCipher;
 
 const
   CommonHeaderSize = $58;
@@ -134,10 +134,6 @@ begin
     (Result.HeaderSize > Length(Data)) then
     raise EDBParadoxFileReadError.Create(
       'The Paradox table header contains invalid dimensions.');
-  if Result.Encryption <> 0 then
-    raise EDBParadoxFileReadError.Create(
-      'Encrypted Paradox tables are not supported by the internal reader.');
-
   BlockSize := Int64(Result.MaximumTableSize) * 1024;
   AvailableBlocks := (Int64(Length(Data)) - Result.HeaderSize) div BlockSize;
   if Result.BlockCount > AvailableBlocks then
@@ -230,7 +226,7 @@ begin
 end;
 
 procedure AppendBlockRows(const Data: TBytes; const Header: TTableHeader;
-  BlockNumber: Integer; var Rows: TDBParadoxFileRows);
+  BlockNumber: Integer; var Rows: TDBParadoxFileRows; out NextBlock: Integer);
 var
   BlockOffset: SizeInt;
   BlockSize: SizeInt;
@@ -240,6 +236,7 @@ var
   RecordIndex: Integer;
   RowIndex: SizeInt;
   SourceOffset: SizeInt;
+  BlockData: TBytes;
 begin
   BlockSize := Header.MaximumTableSize * 1024;
   BlockOffset := Header.HeaderSize + (BlockNumber - 1) * BlockSize;
@@ -247,7 +244,14 @@ begin
     raise EDBParadoxFileReadError.CreateFmt(
       'Paradox data block %d is outside the file.', [BlockNumber]);
 
-  DataSize := ReadInt16LE(Data, BlockOffset + 4);
+  SetLength(BlockData, BlockSize);
+  Move(Data[BlockOffset], BlockData[0], BlockSize);
+  if Header.Encryption <> 0 then
+    TBlockCipher.DecryptDatabaseBlock(BlockData, Header.Encryption,
+      BlockNumber);
+
+  NextBlock := ReadUInt16LE(BlockData, 0);
+  DataSize := ReadInt16LE(BlockData, 4);
   MaximumRecordData := BlockSize - DataBlockHeaderSize;
   if (DataSize < -Header.RecordSize) or
     (DataSize > MaximumRecordData - Header.RecordSize) or
@@ -275,9 +279,8 @@ begin
     Rows[RowIndex].RecordInBlock := RecordIndex;
     Rows[RowIndex].Data := nil;
     SetLength(Rows[RowIndex].Data, Header.RecordSize);
-    SourceOffset := BlockOffset + DataBlockHeaderSize +
-      RecordIndex * Header.RecordSize;
-    Move(Data[SourceOffset], Rows[RowIndex].Data[0], Header.RecordSize);
+    SourceOffset := DataBlockHeaderSize + RecordIndex * Header.RecordSize;
+    Move(BlockData[SourceOffset], Rows[RowIndex].Data[0], Header.RecordSize);
   end;
 end;
 
@@ -301,8 +304,6 @@ var
   BlockNumber: Integer;
   NextBlock: Integer;
   VisitedBlocks: array of Boolean;
-  BlockOffset: SizeInt;
-  BlockSize: SizeInt;
 begin
   Fields := nil;
   Rows := nil;
@@ -327,7 +328,6 @@ begin
   RecordSize := Header.RecordSize;
   PrimaryKeyFieldCount := Header.PrimaryKeyFieldCount;
   SetLength(VisitedBlocks, Header.BlockCount + 1);
-  BlockSize := Header.MaximumTableSize * 1024;
   BlockNumber := Header.FirstBlock;
   while BlockNumber <> 0 do
   begin
@@ -336,9 +336,7 @@ begin
       raise EDBParadoxFileReadError.Create(
         'The Paradox data-block chain contains an invalid or repeated block number.');
     VisitedBlocks[BlockNumber] := True;
-    AppendBlockRows(Data, Header, BlockNumber, Rows);
-    BlockOffset := Header.HeaderSize + (BlockNumber - 1) * BlockSize;
-    NextBlock := ReadUInt16LE(Data, BlockOffset);
+    AppendBlockRows(Data, Header, BlockNumber, Rows, NextBlock);
     BlockNumber := NextBlock;
   end;
 

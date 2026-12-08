@@ -16,6 +16,9 @@ procedure ValidateDBParadoxSecondaryIndexFiles(const XgTemplate, YgTemplate,
 
 implementation
 
+uses
+  DBParadoxBlockCipher;
+
 const
   DataHeaderSize = $78;
   IndexHeaderSize = $58;
@@ -50,6 +53,7 @@ type
   TSecondaryTreeWalker = class
   private
     FYgFile: TBytes;
+    FYgEncryption: Cardinal;
     FXgSummaries: TSecondaryBlockSummaries;
     FVisitedYg: TBlockVisited;
     FVisitedXg: TBlockVisited;
@@ -202,22 +206,36 @@ begin
       'The %s block-count metadata is inconsistent.', [ADescription]);
 end;
 
+function ReadFileEncryption(const AData: TBytes): Cardinal;
+begin
+  Result := ReadUInt32LE(AData, $25);
+  if Result = $FF00FF00 then
+    Result := ReadUInt32LE(AData, $5C);
+end;
+
 procedure ValidateBlockChain(const AData: TBytes;
   const AHeader: TSidecarHeader; const ADescription: string);
 var
   BlockNumber, BlockOffset, ExpectedNext, ExpectedPrevious: SizeInt;
+  BlockData: TBytes;
+  Encryption: Cardinal;
 begin
+  Encryption := ReadFileEncryption(AData);
   for BlockNumber := 1 to AHeader.BlockCount do
   begin
     BlockOffset := AHeader.HeaderSize +
       (BlockNumber - 1) * AHeader.BlockSize;
+    SetLength(BlockData, AHeader.BlockSize);
+    Move(AData[BlockOffset], BlockData[0], AHeader.BlockSize);
+    if Encryption <> 0 then
+      TBlockCipher.DecryptDatabaseBlock(BlockData, Encryption, BlockNumber);
     if BlockNumber < AHeader.BlockCount then
       ExpectedNext := BlockNumber + 1
     else
       ExpectedNext := 0;
     ExpectedPrevious := BlockNumber - 1;
-    if (ReadUInt16LE(AData, BlockOffset) <> ExpectedNext) or
-      (ReadUInt16LE(AData, BlockOffset + 2) <> ExpectedPrevious) then
+    if (ReadUInt16LE(BlockData, 0) <> ExpectedNext) or
+      (ReadUInt16LE(BlockData, 2) <> ExpectedPrevious) then
       raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
         'The %s block %d has an invalid forward or backward link.',
         [ADescription, BlockNumber]);
@@ -230,6 +248,8 @@ function ReadBlockRecordCount(const AData: TBytes;
 var
   BlockOffset: SizeInt;
   DataSize: SmallInt;
+  BlockData: TBytes;
+  Encryption: Cardinal;
 begin
   if (ABlockNumber < 1) or (ABlockNumber > AHeader.BlockCount) then
     raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
@@ -237,7 +257,12 @@ begin
       [ADescription, ABlockNumber]);
   BlockOffset := AHeader.HeaderSize +
     (ABlockNumber - 1) * AHeader.BlockSize;
-  DataSize := ReadInt16LE(AData, BlockOffset + 4);
+  SetLength(BlockData, AHeader.BlockSize);
+  Move(AData[BlockOffset], BlockData[0], AHeader.BlockSize);
+  Encryption := ReadFileEncryption(AData);
+  if Encryption <> 0 then
+    TBlockCipher.DecryptDatabaseBlock(BlockData, Encryption, ABlockNumber);
+  DataSize := ReadInt16LE(BlockData, 4);
   if (DataSize < 0) or (DataSize mod AHeader.RecordSize <> 0) then
     raise EDBParadoxSecondaryIndexValidationError.CreateFmt(
       'The %s block %d has an invalid record-data size.',
@@ -258,8 +283,9 @@ var
   TemplateHeader: TSidecarHeader;
   BlockNumber, BlockOffset, RecordIndex, RecordOffset: SizeInt;
   BlockRecordCount, TotalRecordCount, KeyField, FieldOffset: SizeInt;
-  Key, PreviousKey: TBytes;
+  Key, PreviousKey, BlockData: TBytes;
   SourceBlock: Integer;
+  Encryption: Cardinal;
 begin
   Result := nil;
   if Length(ATemplate) < DataHeaderSize then
@@ -271,6 +297,7 @@ begin
   TemplateHeader := ReadSidecarHeader(ATemplate, ATemplate[4], True, True,
     'XG template');
   AHeader := ReadSidecarHeader(AXgFile, ATemplate[4], True, False, 'XG data');
+  Encryption := ReadFileEncryption(AXgFile);
   if (AHeader.KeyFieldCount <= 0) or
     (AHeader.FieldCount <> AHeader.KeyFieldCount + 1) or
     (ATemplate[$39] <> AXgFile[$39]) or
@@ -333,13 +360,17 @@ begin
     BlockRecordCount := ReadBlockRecordCount(
       AXgFile, AHeader, BlockNumber, 'XG');
     TotalRecordCount := TotalRecordCount + BlockRecordCount;
-    RecordOffset := BlockOffset + DataBlockHeaderSize;
+    SetLength(BlockData, AHeader.BlockSize);
+    Move(AXgFile[BlockOffset], BlockData[0], AHeader.BlockSize);
+    if Encryption <> 0 then
+      TBlockCipher.DecryptDatabaseBlock(BlockData, Encryption, BlockNumber);
+    RecordOffset := DataBlockHeaderSize;
     for RecordIndex := 0 to BlockRecordCount - 1 do
     begin
       SetLength(Key, AKeyLength);
       if AKeyLength > 0 then
-        Move(AXgFile[RecordOffset], Key[0], AKeyLength);
-      SourceBlock := ReadParadoxShort(AXgFile,
+        Move(BlockData[RecordOffset], Key[0], AKeyLength);
+      SourceBlock := ReadParadoxShort(BlockData,
         RecordOffset + AKeyLength, False,
         'XG source block');
       if SourceBlock > ATableDataBlockCount then
@@ -369,6 +400,7 @@ constructor TSecondaryTreeWalker.Create(const AYgFile: TBytes;
 begin
   inherited Create;
   FYgFile := AYgFile;
+  FYgEncryption := ReadFileEncryption(AYgFile);
   FXgSummaries := AXgSummaries;
   FYgHeader := AYgHeader;
   FKeyLength := AKeyLength;
@@ -384,7 +416,7 @@ var
   BlockOffset, EntryIndex, EntryOffset, EntryCount: SizeInt;
   ChildBlockNumber, DeclaredRecordCount, CalculatedCount: Integer;
   ChildSummary: TSecondaryBlockSummary;
-  Key, PreviousKey: TBytes;
+  Key, PreviousKey, BlockData: TBytes;
   IsLeaf: Boolean;
 begin
   if (ABlockNumber < 1) or (ABlockNumber > FYgHeader.BlockCount) then
@@ -399,7 +431,12 @@ begin
     (ABlockNumber - 1) * FYgHeader.BlockSize;
   EntryCount := ReadBlockRecordCount(FYgFile, FYgHeader,
     ABlockNumber, 'YG');
-  EntryOffset := BlockOffset + DataBlockHeaderSize;
+  SetLength(BlockData, FYgHeader.BlockSize);
+  Move(FYgFile[BlockOffset], BlockData[0], FYgHeader.BlockSize);
+  if FYgEncryption <> 0 then
+    TBlockCipher.DecryptDatabaseBlock(BlockData, FYgEncryption,
+      ABlockNumber);
+  EntryOffset := DataBlockHeaderSize;
   PreviousKey := nil;
   Result.FirstKey := nil;
   Result.LastKey := nil;
@@ -410,13 +447,13 @@ begin
   begin
     SetLength(Key, FKeyLength);
     if FKeyLength > 0 then
-      Move(FYgFile[EntryOffset], Key[0], FKeyLength);
+      Move(BlockData[EntryOffset], Key[0], FKeyLength);
     ChildBlockNumber := ReadParadoxShort(
-      FYgFile, EntryOffset + FKeyLength, False, 'YG child block');
+      BlockData, EntryOffset + FKeyLength, False, 'YG child block');
     DeclaredRecordCount := ReadParadoxShort(
-      FYgFile, EntryOffset + FKeyLength + 2, False,
+      BlockData, EntryOffset + FKeyLength + 2, False,
       'YG subtree record count');
-    if ReadParadoxShort(FYgFile, EntryOffset + FKeyLength + 4, True,
+    if ReadParadoxShort(BlockData, EntryOffset + FKeyLength + 4, True,
       'YG reserved field') <> 0 then
       raise EDBParadoxSecondaryIndexValidationError.Create(
         'The YG reserved record field is not zero.');
