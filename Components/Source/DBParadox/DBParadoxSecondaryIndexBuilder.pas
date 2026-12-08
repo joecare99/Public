@@ -5,7 +5,7 @@ unit DBParadoxSecondaryIndexBuilder;
 interface
 
 uses
-  SysUtils, DBParadoxIndexFileBuilder;
+  SysUtils, DBParadoxIndexFileBuilder, DBParadoxBlockCipher;
 
 type
   EDBParadoxSecondaryIndexBuildError = class(Exception);
@@ -108,11 +108,20 @@ begin
     (Cardinal(Data[Offset + 3]) shl 24);
 end;
 
+function ReadEncryption(const Data: TBytes): Cardinal;
+begin
+  Result := ReadUInt32LE(Data, $25);
+  if Result = $FF00FF00 then
+    Result := ReadUInt32LE(Data, $5C);
+end;
+
 procedure ValidateEmptySidecarTemplate(const Data: TBytes;
   const Header: TSecondaryHeader; const Description: string);
 var
   BlockSize: SizeInt;
   BlockOffset: SizeInt;
+  BlockData: TBytes;
+  Encryption: Cardinal;
 begin
   if Header.RecordCount <> 0 then
     raise EDBParadoxSecondaryIndexBuildError.CreateFmt(
@@ -134,9 +143,14 @@ begin
       [Description]);
 
   BlockOffset := Header.HeaderSize;
-  if (ReadUInt16LE(Data, BlockOffset) <> 0) or
-    (ReadUInt16LE(Data, BlockOffset + 2) <> 0) or
-    (ReadInt16LE(Data, BlockOffset + 4) <> -Header.RecordSize) then
+  SetLength(BlockData, BlockSize);
+  Move(Data[BlockOffset], BlockData[0], BlockSize);
+  Encryption := ReadEncryption(Data);
+  if Encryption <> 0 then
+    TBlockCipher.DecryptDatabaseBlock(BlockData, Encryption, 1);
+  if (ReadUInt16LE(BlockData, 0) <> 0) or
+    (ReadUInt16LE(BlockData, 2) <> 0) or
+    (ReadInt16LE(BlockData, 4) <> -Header.RecordSize) then
     raise EDBParadoxSecondaryIndexBuildError.CreateFmt(
       'The %s template root block is not empty.', [Description]);
 end;
@@ -364,17 +378,13 @@ begin
       'The secondary-index tree schema does not match its data file.');
 
   Encryption := ReadUInt32LE(DataFile, $25);
-  if Encryption = $FF00FF00 then
-    Encryption := ReadUInt32LE(DataFile, $5C);
-  if Encryption <> 0 then
-    raise EDBParadoxUnsupportedSecondaryIndexFeature.Create(
-      'Encrypted secondary-index data files are not supported.');
+  if (Encryption = $FF00FF00) and (Length(DataFile) < $60) then
+    raise EDBParadoxSecondaryIndexBuildError.Create(
+      'The encrypted secondary-index data header is truncated.');
   Encryption := ReadUInt32LE(IndexFile, $25);
-  if Encryption = $FF00FF00 then
-    Encryption := ReadUInt32LE(IndexFile, $5C);
-  if Encryption <> 0 then
-    raise EDBParadoxUnsupportedSecondaryIndexFeature.Create(
-      'Encrypted secondary-index tree files are not supported.');
+  if (Encryption = $FF00FF00) and (Length(IndexFile) < $60) then
+    raise EDBParadoxSecondaryIndexBuildError.Create(
+      'The encrypted secondary-index tree header is truncated.');
 
   FieldOffset := $58;
   SetLength(DiscoveredFields, DataHeader.KeyFieldCount);
@@ -518,6 +528,8 @@ var
   KeyLength, RecordCapacity, RecordsPerBlock, BlockCount: Integer;
   BlockIndex, RecordIndex, InBlockCount, RecordOffset, BlockOffset: SizeInt;
   GroupStart: SizeInt;
+  Block: TBytes;
+  Encryption: Cardinal;
 begin
   KeyLength := SumKeyLength(Fields, Header.KeyFieldCount);
   RecordCapacity := (Header.MaximumTableSize * 1024 - DataBlockHeaderSize) div
@@ -552,6 +564,7 @@ begin
   Move(Template[0], Result[0], Header.HeaderSize);
   Result[$2F] := PrimaryIndexRevision;
   UpdateSecondaryDataHeader(Result, Length(Records), BlockCount);
+  Encryption := ReadEncryption(Template);
 
   for BlockIndex := 0 to BlockCount - 1 do
   begin
@@ -559,25 +572,29 @@ begin
     InBlockCount := Length(Records) - GroupStart;
     if InBlockCount > RecordsPerBlock then
       InBlockCount := RecordsPerBlock;
-    BlockOffset := Header.HeaderSize +
-      BlockIndex * Header.MaximumTableSize * 1024;
+    SetLength(Block, Header.MaximumTableSize * 1024);
     if BlockIndex < BlockCount - 1 then
-      WriteUInt16LE(Result, BlockOffset, Word(BlockIndex + 2))
+      WriteUInt16LE(Block, 0, Word(BlockIndex + 2))
     else
-      WriteUInt16LE(Result, BlockOffset, 0);
-    WriteUInt16LE(Result, BlockOffset + 2, Word(BlockIndex));
-    WriteInt16LE(Result, BlockOffset + 4,
+      WriteUInt16LE(Block, 0, 0);
+    WriteUInt16LE(Block, 2, Word(BlockIndex));
+    WriteInt16LE(Block, 4,
       SmallInt((InBlockCount - 1) * Header.RecordSize));
-    RecordOffset := BlockOffset + DataBlockHeaderSize;
+    RecordOffset := DataBlockHeaderSize;
 
     for RecordIndex := GroupStart to GroupStart + InBlockCount - 1 do
     begin
-      Move(Records[RecordIndex].Key[0], Result[RecordOffset], KeyLength);
+      Move(Records[RecordIndex].Key[0], Block[RecordOffset], KeyLength);
       Inc(RecordOffset, KeyLength);
-      WriteParadoxShort(Result, RecordOffset,
+      WriteParadoxShort(Block, RecordOffset,
         SmallInt(Records[RecordIndex].DataBlockNumber));
       Inc(RecordOffset, SizeOf(SmallInt));
     end;
+    if Encryption <> 0 then
+      TBlockCipher.EncryptDatabaseBlock(Block, Encryption, BlockIndex + 1);
+    BlockOffset := Header.HeaderSize +
+      BlockIndex * Header.MaximumTableSize * 1024;
+    Move(Block[0], Result[BlockOffset], Length(Block));
   end;
 end;
 

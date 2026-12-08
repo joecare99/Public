@@ -22,10 +22,15 @@ type
     procedure BuildsSortedSingleBlockDatabaseAndPrimaryIndex;
     procedure BuildsLinkedMultipleDataBlocks;
     procedure AllocatesMissingAutoIncrementValues;
+    procedure WritesEncryptedDatabaseAndPrimaryIndexBlocks;
     procedure RejectsDuplicateKeysAndInvalidTemplates;
   end;
 
 implementation
+
+uses
+  Classes, DBParadoxBlockCipher, DBParadoxFileReader,
+  DBParadoxPrimaryKeyDiscovery;
 
 function TTestDBParadoxTableFileBuilder.EmptyDatabaseTemplate(
   RecordSize, FieldCount, PrimaryKeyFieldCount: Word;
@@ -213,6 +218,96 @@ begin
   CheckEquals($80, Built.DatabaseFile[$800 + 6]);
   CheckEquals(11, Built.DatabaseFile[$800 + 9]);
   CheckEquals(20, Built.DatabaseFile[$800 + 17]);
+end;
+
+procedure TTestDBParadoxTableFileBuilder.
+  WritesEncryptedDatabaseAndPrimaryIndexBlocks;
+const
+  EncryptionKey: Cardinal = $37A75081;
+var
+  DatabaseTemplate, PrimaryIndexTemplate: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Built: TDBParadoxBuiltFiles;
+  Block: TBytes;
+  FileFields: TDBParadoxFileFields;
+  FileRows: TDBParadoxFileRows;
+  RecordSize, PrimaryKeyFieldCount, KeyFieldIndex: Integer;
+  BlockOffset, IndexBlockOffset: SizeInt;
+  DatabaseFileName, IndexFileName: string;
+  Stream: TFileStream;
+  procedure WriteFixture(const FileName: string; const Data: TBytes);
+  begin
+    Stream := TFileStream.Create(FileName, fmCreate);
+    try
+      Stream.WriteBuffer(Data[0], Length(Data));
+    finally
+      Stream.Free;
+    end;
+  end;
+begin
+  Fields := MakeFields;
+  DatabaseTemplate := EmptyDatabaseTemplate(8, 2, 1, 'ID', $04);
+  PrimaryIndexTemplate := EmptyPrimaryIndexTemplate($04, 4);
+  DatabaseTemplate[$25] := 0;
+  DatabaseTemplate[$26] := $FF;
+  DatabaseTemplate[$27] := 0;
+  DatabaseTemplate[$28] := $FF;
+  DatabaseTemplate[$5C] := Byte(EncryptionKey and $FF);
+  DatabaseTemplate[$5D] := Byte((EncryptionKey shr 8) and $FF);
+  DatabaseTemplate[$5E] := Byte((EncryptionKey shr 16) and $FF);
+  DatabaseTemplate[$5F] := Byte((EncryptionKey shr 24) and $FF);
+  PrimaryIndexTemplate[$25] := 0;
+  PrimaryIndexTemplate[$26] := $FF;
+  PrimaryIndexTemplate[$27] := 0;
+  PrimaryIndexTemplate[$28] := $FF;
+  PrimaryIndexTemplate[$5C] := Byte(EncryptionKey and $FF);
+  PrimaryIndexTemplate[$5D] := Byte((EncryptionKey shr 8) and $FF);
+  PrimaryIndexTemplate[$5E] := Byte((EncryptionKey shr 16) and $FF);
+  PrimaryIndexTemplate[$5F] := Byte((EncryptionKey shr 24) and $FF);
+  Rows := nil;
+  SetLength(Rows, 2);
+  Rows[0] := ['2', 'B'];
+  Rows[1] := ['1', 'A'];
+
+  Built := BuildDBParadoxTableFiles(
+    DatabaseTemplate, PrimaryIndexTemplate, Fields, 0, Rows);
+
+  BlockOffset := $800;
+  SetLength(Block, $800);
+  Move(Built.DatabaseFile[BlockOffset], Block[0], Length(Block));
+  TBlockCipher.DecryptDatabaseBlock(Block, EncryptionKey, 1);
+  CheckEquals(8, Block[4] + (Block[5] shl 8));
+  CheckEquals($80, Block[6]);
+  CheckEquals(1, Block[9]);
+  CheckEquals(Ord('A'), Block[10]);
+
+  IndexBlockOffset := $800;
+  Move(Built.PrimaryIndexFile[IndexBlockOffset], Block[0], Length(Block));
+  TBlockCipher.DecryptDatabaseBlock(Block, EncryptionKey, 1);
+  CheckEquals(0, Block[4] + (Block[5] shl 8));
+  CheckEquals($80, Block[6]);
+
+  DatabaseFileName := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'DBParadoxEncryptedBuild-' + IntToStr(GetTickCount64) + '.DB';
+  IndexFileName := ChangeFileExt(DatabaseFileName, '.PX');
+  WriteFixture(DatabaseFileName, Built.DatabaseFile);
+  WriteFixture(IndexFileName, Built.PrimaryIndexFile);
+  try
+    ReadDBParadoxTable(DatabaseFileName, FileFields, FileRows, RecordSize,
+      PrimaryKeyFieldCount);
+    CheckEquals(2, Length(FileRows));
+    CheckEquals(1, FileRows[0].Data[3]);
+    CheckEquals(Ord('A'), FileRows[0].Data[4]);
+    CheckEquals(2, FileRows[1].Data[3]);
+    CheckEquals(Ord('B'), FileRows[1].Data[4]);
+    KeyFieldIndex := DiscoverDBParadoxPrimaryKeyFieldIndex(FileFields,
+      FileRows, PrimaryKeyFieldCount, IndexFileName);
+    CheckEquals(0, KeyFieldIndex);
+  finally
+    DeleteFile(DatabaseFileName);
+    DeleteFile(IndexFileName);
+  end;
 end;
 
 procedure TTestDBParadoxTableFileBuilder.

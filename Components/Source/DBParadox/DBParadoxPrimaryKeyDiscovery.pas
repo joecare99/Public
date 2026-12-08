@@ -24,7 +24,7 @@ function DiscoverDBParadoxPrimaryKeyFieldIndex(
 implementation
 
 uses
-  Classes;
+  Classes, DBParadoxBlockCipher;
 
 const
   PrimaryIndexFileType = 1;
@@ -53,6 +53,7 @@ type
     FKeyLength: SizeInt;
     FTreeDepth: SizeInt;
     FVisitedBlocks: array of Boolean;
+    FEncryption: Cardinal;
     FIndexRecordCount: SizeInt;
     FEntries: TPrimaryIndexEntries;
     FPreviousKey: TBytes;
@@ -162,6 +163,7 @@ function TPrimaryIndexReader.ReadNode(BlockNumber, Level: SizeInt;
 var
   BlockOffset, RecordOffset, RecordCount, RecordIndex: SizeInt;
   DataSize: SmallInt;
+  BlockData: TBytes;
   MaximumRecordData: SizeInt;
   Key, ChildFirstKey: TBytes;
   TargetBlock, TargetCount: SmallInt;
@@ -178,7 +180,12 @@ begin
     raise EDBParadoxPrimaryKeyDiscoveryError.Create(
       'A primary-index tree block lies outside the file.');
 
-  DataSize := ReadInt16LE(FData, BlockOffset + 4);
+  SetLength(BlockData, FBlockSize);
+  Move(FData[BlockOffset], BlockData[0], FBlockSize);
+  if FEncryption <> 0 then
+    TBlockCipher.DecryptDatabaseBlock(BlockData, FEncryption, BlockNumber);
+
+  DataSize := ReadInt16LE(BlockData, 4);
   MaximumRecordData := FBlockSize - DataBlockHeaderSize;
   if (DataSize < -FRecordSize) or
     (DataSize > MaximumRecordData - FRecordSize) or
@@ -201,11 +208,10 @@ begin
   FirstKey := nil;
   for RecordIndex := 0 to RecordCount - 1 do
   begin
-    RecordOffset := BlockOffset + DataBlockHeaderSize +
-      RecordIndex * FRecordSize;
+    RecordOffset := DataBlockHeaderSize + RecordIndex * FRecordSize;
     Key := nil;
     SetLength(Key, FKeyLength);
-    Move(FData[RecordOffset], Key[0], FKeyLength);
+    Move(BlockData[RecordOffset], Key[0], FKeyLength);
     if RecordIndex > 0 then
     begin
       if CompareBytes(FirstKey, Key) >= 0 then
@@ -216,8 +222,8 @@ begin
       FirstKey := Copy(Key, 0, Length(Key));
     Inc(FIndexRecordCount);
 
-    TargetBlock := ReadParadoxShort(FData, RecordOffset + FKeyLength);
-    TargetCount := ReadParadoxShort(FData, RecordOffset + FKeyLength + 2);
+    TargetBlock := ReadParadoxShort(BlockData, RecordOffset + FKeyLength);
+    TargetCount := ReadParadoxShort(BlockData, RecordOffset + FKeyLength + 2);
     if (TargetBlock <= 0) or (TargetCount <= 0) then
       raise EDBParadoxPrimaryKeyDiscoveryError.CreateFmt(
         'A primary-index entry has an invalid target (%d) or record count (%d).',
@@ -272,6 +278,7 @@ var
   TotalRecordCount: Int64;
 begin
   FData := Copy(Data, 0, Length(Data));
+  FEncryption := 0;
   FEntries := nil;
   FVisitedBlocks := nil;
   FHasPreviousKey := False;
@@ -293,9 +300,10 @@ begin
         'The encrypted primary-index header is truncated.');
     Encryption := ReadUInt32LE(FData, $5C);
   end;
-  if Encryption <> 0 then
-    raise EDBParadoxUnsupportedPrimaryIndex.Create(
-      'Encrypted primary indexes are not supported.');
+  if (Encryption <> 0) and (Length(FData) < $60) then
+    raise EDBParadoxPrimaryKeyDiscoveryError.Create(
+      'The encrypted primary-index header is truncated.');
+  FEncryption := Encryption;
 
   FHeaderSize := ReadUInt16LE(FData, 2);
   FBlockSize := SizeInt(FData[5]) * 1024;

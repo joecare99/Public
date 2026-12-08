@@ -25,6 +25,9 @@ function BuildDBParadoxIndexFile(const TemplateFile: TBytes;
 
 implementation
 
+uses
+  DBParadoxBlockCipher;
+
 const
   DataBlockHeaderSize = 6;
   CommonHeaderSize = $58;
@@ -244,6 +247,7 @@ function BuildDBParadoxIndexFile(const TemplateFile: TBytes;
 var
   Header: TIndexHeader;
   KeyLength, PhysicalCapacity, LeafCount: Integer;
+  Encryption: Cardinal;
   RecordIndexCount: Integer;
   BaseGroupSize, LargerGroups, CurrentGroupSize, EntryOffset: Integer;
   LeafIndex, EntryIndex, ChildStart, ChildCount, LevelIndex, NodeIndex: Integer;
@@ -267,9 +271,16 @@ begin
     (Length(TemplateFile) <> Header.HeaderSize) then
     raise EDBParadoxIndexBuildError.Create(
       'The index builder requires a valid empty index template.');
-  if ReadEncryption(TemplateFile) <> 0 then
-    raise EDBParadoxUnsupportedIndexFeature.Create(
-      'Encrypted index templates are not supported by the Pascal index builder.');
+  if (ReadUInt32LE(TemplateFile, $25) = $FF00FF00) and
+    (Length(TemplateFile) < $60) then
+    raise EDBParadoxIndexBuildError.Create(
+      'The encrypted index template header is truncated.');
+  Encryption := ReadUInt32LE(TemplateFile, $25);
+  if Encryption = $FF00FF00 then
+    Encryption := ReadUInt32LE(TemplateFile, $5C);
+  if (Encryption <> 0) and (Length(TemplateFile) < $60) then
+    raise EDBParadoxIndexBuildError.Create(
+      'The encrypted index template header is truncated.');
 
   KeyLength := Header.RecordSize - DataBlockHeaderSize;
   PhysicalCapacity := (Header.MaximumTableSize * 1024 -
@@ -399,6 +410,9 @@ begin
   begin
     BlockOffset := Header.HeaderSize +
       NodeIndex * Header.MaximumTableSize * 1024;
+    if Encryption <> 0 then
+      TBlockCipher.EncryptDatabaseBlock(Blocks[NodeIndex], Encryption,
+        NodeIndex + 1);
     Move(Blocks[NodeIndex][0], Result[BlockOffset], Length(Blocks[NodeIndex]));
   end;
 

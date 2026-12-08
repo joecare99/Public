@@ -21,7 +21,8 @@ type
   TDBParadoxFamilyJournal = class
   public
     class procedure Prepare(const ATableFileName, AStageDirectory,
-      ATableBaseName: string; const AMembers: TDBParadoxFamilyMembers);
+      ATableBaseName: string; const AMembers: TDBParadoxFamilyMembers;
+      ANewMemo: Boolean = False);
     class procedure MarkCommitted(const ATableFileName: string);
     class procedure MarkRolledBack(const ATableFileName: string);
     class procedure Recover(const ATableFileName: string;
@@ -186,10 +187,15 @@ end;
 function IsAllowedFamily(const AMembers: TDBParadoxFamilyMembers): Boolean;
 const
   PrimaryOnly: array[0..1] of string = ('.DB', '.PX');
+  PrimaryWithMemo: array[0..2] of string = ('.DB', '.PX', '.MB');
   TwoXG: array[0..5] of string = (
     '.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1');
+  TwoXGWithMemo: array[0..6] of string = (
+    '.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1');
   ClassicAndTwoXG: array[0..7] of string = (
     '.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02');
+  ClassicAndTwoXGWithMemo: array[0..8] of string = (
+    '.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02');
 var
   Candidate: TDBParadoxFamilyMembers;
   Index: SizeInt;
@@ -201,9 +207,21 @@ begin
   Result := MemberSetsEqual(AMembers, Candidate);
   if Result then
     Exit;
+  SetLength(Candidate, Length(PrimaryWithMemo));
+  for Index := 0 to High(PrimaryWithMemo) do
+    Candidate[Index] := PrimaryWithMemo[Index];
+  Result := MemberSetsEqual(AMembers, Candidate);
+  if Result then
+    Exit;
   SetLength(Candidate, Length(TwoXG));
   for Index := 0 to High(TwoXG) do
     Candidate[Index] := TwoXG[Index];
+  Result := MemberSetsEqual(AMembers, Candidate);
+  if Result then
+    Exit;
+  SetLength(Candidate, Length(TwoXGWithMemo));
+  for Index := 0 to High(TwoXGWithMemo) do
+    Candidate[Index] := TwoXGWithMemo[Index];
   Result := MemberSetsEqual(AMembers, Candidate);
   if Result then
     Exit;
@@ -211,10 +229,16 @@ begin
   for Index := 0 to High(ClassicAndTwoXG) do
     Candidate[Index] := ClassicAndTwoXG[Index];
   Result := MemberSetsEqual(AMembers, Candidate);
+  if Result then
+    Exit;
+  SetLength(Candidate, Length(ClassicAndTwoXGWithMemo));
+  for Index := 0 to High(ClassicAndTwoXGWithMemo) do
+    Candidate[Index] := ClassicAndTwoXGWithMemo[Index];
+  Result := MemberSetsEqual(AMembers, Candidate);
 end;
 
 procedure CheckLiveFamily(const ATableFileName: string;
-  const AMembers: TJournalMembers);
+  const AMembers: TJournalMembers; AAllowMissingNewMemo: Boolean = False);
 var
   Search: TSearchRec;
   SearchPath, BaseName, Extension: string;
@@ -269,16 +293,24 @@ begin
       SysUtils.FindClose(Search);
     end;
   end;
+  if AAllowMissingNewMemo and (Length(Actual) = Length(Expected) - 1) then
+    for Index := 0 to High(AMembers) do
+      if AMembers[Index].BeforeHash = '-' then
+      begin
+        SetLength(Actual, Length(Actual) + 1);
+        Actual[High(Actual)] := AMembers[Index].Extension;
+        Break;
+      end;
   if not MemberSetsEqual(Actual, Expected) then
     raise EDBParadoxFamilyJournalError.Create(
       'The live Paradox family does not match its recovery journal.');
 end;
 
 function ManifestBody(const AStageDirectory, ATableBaseName: string;
-  const AMembers: TDBParadoxFamilyMembers): string;
+  const AMembers: TDBParadoxFamilyMembers; ANewMemo: Boolean): string;
 var
   Index: SizeInt;
-  StageName, StagePrefix, BeforePath, AfterPath: string;
+  StageName, StagePrefix, BeforePath, AfterPath, BeforeHash: string;
 begin
   StageName := ExtractFileName(ExcludeTrailingPathDelimiter(AStageDirectory));
   StagePrefix := '.dbparadox-stage-' + ATableBaseName + '-';
@@ -300,12 +332,19 @@ begin
       '.before' + PathDelim + IntToStr(Index) + '.snapshot';
     AfterPath := IncludeTrailingPathDelimiter(AStageDirectory) +
       ATableBaseName + AMembers[Index];
-    if not FileExists(BeforePath) or not FileExists(AfterPath) then
+    if ANewMemo and SameText(AMembers[Index], '.MB') and
+      not FileExists(BeforePath) then
+      BeforeHash := '-'
+    else if FileExists(BeforePath) then
+      BeforeHash := HashFile(BeforePath)
+    else
+      BeforeHash := '';
+    if (BeforeHash = '') or not FileExists(AfterPath) then
       raise EDBParadoxFamilyJournalError.CreateFmt(
         'The journal image for family member "%s" is missing.',
         [AMembers[Index]]);
     Result := Result + 'MEMBER=' + AMembers[Index] + #9 +
-      HashFile(BeforePath) + #9 + HashFile(AfterPath) + #10;
+      BeforeHash + #9 + HashFile(AfterPath) + #10;
   end;
 end;
 
@@ -379,7 +418,7 @@ begin
       raise EDBParadoxFamilyJournalError.Create(
         'The family journal staging path is invalid.');
     if not TryStrToInt(Copy(Lines[2], 7, MaxInt), Count) or (Count <= 0) or
-      (Count > 8) or (Lines.Count <> Count + 3) then
+      (Count > 9) or (Lines.Count <> Count + 3) then
       raise EDBParadoxFamilyJournalError.Create(
         'The family journal member count is invalid.');
     SetLength(AMembers, Count);
@@ -399,7 +438,9 @@ begin
       AMembers[Index].BeforeHash := Parts[1];
       AMembers[Index].AfterHash := Parts[2];
       if (ExtractFileExt('member' + Parts[0]) <> Parts[0]) or
-        not IsHexDigest(Parts[1]) or not IsHexDigest(Parts[2]) then
+        (not IsHexDigest(Parts[1]) and
+          not ((Parts[1] = '-') and SameText(Parts[0], '.MB'))) or
+        not IsHexDigest(Parts[2]) then
         raise EDBParadoxFamilyJournalError.Create(
           'A family journal member extension or digest is invalid.');
       Family[Index] := Parts[0];
@@ -457,7 +498,7 @@ var
   Index: SizeInt;
   TargetPath, ExpectedHash: string;
 begin
-  CheckLiveFamily(ATableFileName, AMembers);
+  CheckLiveFamily(ATableFileName, AMembers, AState <> 'COMMITTED');
   for Index := 0 to High(AMembers) do
   begin
     TargetPath := ChangeFileExt(ATableFileName, '') +
@@ -466,8 +507,9 @@ begin
       ExpectedHash := AMembers[Index].AfterHash
     else
       ExpectedHash := AMembers[Index].BeforeHash;
-    if not FileExists(TargetPath) or
-      not SameText(HashFile(TargetPath), ExpectedHash) then
+    if ((ExpectedHash = '-') and FileExists(TargetPath)) or
+      ((ExpectedHash <> '-') and (not FileExists(TargetPath) or
+        not SameText(HashFile(TargetPath), ExpectedHash))) then
       raise EDBParadoxFamilyJournalError.CreateFmt(
         'The live family member "%s" does not match journal state %s.',
         [AMembers[Index].Extension, AState]);
@@ -560,6 +602,20 @@ begin
       ExpectedHash := AMembers[Index].AfterHash;
     end;
 
+    if ExpectedHash = '-' then
+    begin
+      if FileExists(TargetPath) then
+      begin
+        if not SameText(HashFile(TargetPath), AMembers[Index].AfterHash) then
+          raise EDBParadoxFamilyJournalError.Create(
+            'The new .MB does not match its journal image.');
+        if not SysUtils.DeleteFile(TargetPath) then
+          raise EDBParadoxFamilyJournalError.Create('Cannot remove the new .MB.');
+      end;
+      if Assigned(AFaultInjector) then
+        AFaultInjector.Checkpoint(dreAfterMember, Index);
+      Continue;
+    end;
     if FileExists(TargetPath) and SameText(HashFile(TargetPath), ExpectedHash)
     then
     begin
@@ -580,27 +636,12 @@ begin
       AFaultInjector.Checkpoint(dreAfterMember, Index);
   end;
 
-  for Index := 0 to High(AMembers) do
-  begin
-    TargetPath := ChangeFileExt(ATableFileName, '') +
-      AMembers[Index].Extension;
-    if not FileExists(TargetPath) then
-      raise EDBParadoxFamilyJournalError.CreateFmt(
-        'Recovered member "%s" is missing.', [AMembers[Index].Extension]);
-    if AState = 'PREPARED' then
-      ExpectedHash := AMembers[Index].BeforeHash
-    else
-      ExpectedHash := AMembers[Index].AfterHash;
-    if not SameText(HashFile(TargetPath), ExpectedHash) then
-      raise EDBParadoxFamilyJournalError.CreateFmt(
-        'Recovered member "%s" failed checksum verification.',
-        [AMembers[Index].Extension]);
-  end;
+  VerifyLiveHashes(ATableFileName, AState, AMembers);
 end;
 
 class procedure TDBParadoxFamilyJournal.Prepare(const ATableFileName,
   AStageDirectory, ATableBaseName: string;
-  const AMembers: TDBParadoxFamilyMembers);
+  const AMembers: TDBParadoxFamilyMembers; ANewMemo: Boolean);
 var
   Directory, Body: string;
 begin
@@ -612,7 +653,7 @@ begin
     raise EDBParadoxFamilyJournalError.CreateFmt(
       'Cannot create family journal directory "%s".', [Directory]);
   try
-    Body := ManifestBody(AStageDirectory, ATableBaseName, AMembers);
+    Body := ManifestBody(AStageDirectory, ATableBaseName, AMembers, ANewMemo);
     WriteChecksummedManifest(Directory, Body);
     WriteState(Directory, SHA1Print(SHA1String(Body)), 'PREPARED');
   except
@@ -710,7 +751,7 @@ begin
     Exit;
   end;
   State := ReadState(Directory, Checksum);
-  CheckLiveFamily(ATableFileName, Members);
+  CheckLiveFamily(ATableFileName, Members, State <> 'STATE=COMMITTED');
   StageDirectory := IncludeTrailingPathDelimiter(
     ExtractFileDir(ExpandFileName(ATableFileName))) + StageName;
   if State = 'STATE=PREPARED' then
