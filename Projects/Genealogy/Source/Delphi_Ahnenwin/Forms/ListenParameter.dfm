@@ -66,7 +66,7 @@ object Form19: TForm19
       Caption = '-'
       TabOrder = 1
       TabStop = False
-      OnClick = Button1Click
+      OnClick = btnGenerationWenigerClick
     end
     object btnGenerationMehr: TButton
       Left = 123
@@ -76,7 +76,7 @@ object Form19: TForm19
       Caption = '+'
       TabOrder = 2
       TabStop = False
-      OnClick = Button2Click
+      OnClick = btnGenerationMehrClick
     end
     object edtKekNr: TEdit
       Left = 78
@@ -95,7 +95,7 @@ object Form19: TForm19
       Caption = '-'
       TabOrder = 4
       TabStop = False
-      OnClick = Button3Click
+      OnClick = btnKekWenigerClick
     end
     object btnKekMehr: TButton
       Left = 123
@@ -105,7 +105,7 @@ object Form19: TForm19
       Caption = '+'
       TabOrder = 5
       TabStop = False
-      OnClick = Button4Click
+      OnClick = btnKekMehrClick
     end
   end
   object bbtFertig: TBitBtn
@@ -121,7 +121,7 @@ object Form19: TForm19
     Font.Style = []
     ParentFont = False
     TabOrder = 0
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Kind = bkOK
   end
   object bbtAbbruch: TBitBtn
@@ -137,7 +137,7 @@ object Form19: TForm19
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = BitBtn2Click
+    OnClick = bbtAbbruchClick
     Kind = bkAbort
   end
   object panQuellenOptionen: TPanel
@@ -295,7 +295,7 @@ object Form19: TForm19
       Font.Style = []
       ParentFont = False
       TabOrder = 9
-      OnClick = CheckBox15Click
+      OnClick = chkLebensorteClick
     end
     object chkBuergerorte: TCheckBox
       Left = 123
@@ -430,7 +430,7 @@ object Form19: TForm19
       Font.Style = []
       ParentFont = False
       TabOrder = 0
-      OnClick = RadioButton1Click
+      OnClick = radAlleMarkierenClick
     end
     object radMarkierungenLoeschen: TRadioButton
       Left = 223
@@ -445,7 +445,7 @@ object Form19: TForm19
       Font.Style = []
       ParentFont = False
       TabOrder = 1
-      OnClick = RadioButton2Click
+      OnClick = radMarkierungenLoeschenClick
     end
   end
   object panListenart: TPanel
@@ -476,7 +476,7 @@ object Form19: TForm19
       ItemHeight = 13
       TabOrder = 0
       TabStop = False
-      OnChange = ComboBox1Change
+      OnChange = cmbListenartChange
       Items.Strings = (
         'Nachfahrenliste'
         'Stammliste')

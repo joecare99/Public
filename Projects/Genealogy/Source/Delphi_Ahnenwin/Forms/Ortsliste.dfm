@@ -1,7 +1,7 @@
 object Form14: TForm14
   Left = 276
   Top = 147
-  ActiveControl = ListBox1
+  ActiveControl = lstOrte
   BorderIcons = []
   BorderStyle = bsSingle
   Caption = 'Orts-Verwaltung'
@@ -18,13 +18,13 @@ object Form14: TForm14
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpTrennlinie: TShape
     Left = 0
     Top = 423
     Width = 339
     Height = 1
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 248
     Top = 440
     Width = 75
@@ -37,7 +37,7 @@ object Form14: TForm14
     Font.Style = []
     ParentFont = False
     TabOrder = 0
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -57,7 +57,7 @@ object Form14: TForm14
       0000}
     NumGlyphs = 2
   end
-  object Button1: TButton
+  object btnSuchen: TButton
     Left = 19
     Top = 440
     Width = 75
@@ -70,9 +70,9 @@ object Form14: TForm14
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = Button1Click
+    OnClick = btnSuchenClick
   end
-  object CheckBox1: TCheckBox
+  object chkGenau: TCheckBox
     Left = 100
     Top = 445
     Width = 57
@@ -80,7 +80,7 @@ object Form14: TForm14
     Caption = 'genau'
     TabOrder = 2
   end
-  object ListBox1: TListBox
+  object lstOrte: TListBox
     Left = 16
     Top = 24
     Width = 308
@@ -96,11 +96,11 @@ object Form14: TForm14
     ParentShowHint = False
     ShowHint = True
     TabOrder = 3
-    OnClick = ListBox1Click
-    OnDblClick = ListBox1DblClick
-    OnKeyPress = ListBox1KeyPress
+    OnClick = lstOrteClick
+    OnDblClick = lstOrteDblClick
+    OnKeyPress = lstOrteKeyPress
   end
-  object Button2: TButton
+  object btnSpeichern: TButton
     Left = 163
     Top = 440
     Width = 75
@@ -113,6 +113,6 @@ object Form14: TForm14
     Font.Style = []
     ParentFont = False
     TabOrder = 4
-    OnClick = Button2Click
+    OnClick = btnSpeichernClick
   end
 end

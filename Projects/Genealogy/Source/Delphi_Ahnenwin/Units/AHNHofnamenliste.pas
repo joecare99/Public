@@ -18,18 +18,18 @@ uses
 type
   TForm39 = class(TForm)
   published
-    Button1: TButton; //2F0
-    CheckBox1: TCheckBox; //2F4
-    BitBtn1: TBitBtn; //2F8
-    Shape1: TShape; //2FC
-    ListBox1: TListBox; //300
-    Button2: TButton; //304
+    btnSuchen: TButton; //2F0
+    chkGenau: TCheckBox; //2F4
+    bbtFertig: TBitBtn; //2F8
+    shpTrennlinie: TShape; //2FC
+    lstHofnamen: TListBox; //300
+    btnSpeichern: TButton; //304
     procedure FormActivate(Sender: TObject); //00576840
-    procedure ListBox1Click(Sender: TObject); //00576944
-    procedure Button2Click(Sender: TObject); //0057695C
-    procedure Button1Click(Sender: TObject); //005761A8
-    procedure BitBtn1Click(Sender: TObject); //0057674C
-    procedure ListBox1DblClick(Sender: TObject); //00576774
+    procedure lstHofnamenClick(Sender: TObject); //00576944
+    procedure btnSpeichernClick(Sender: TObject); //0057695C
+    procedure btnSuchenClick(Sender: TObject); //005761A8
+    procedure bbtFertigClick(Sender: TObject); //0057674C
+    procedure lstHofnamenDblClick(Sender: TObject); //00576774
   end;
 
 var
@@ -52,34 +52,34 @@ procedure TForm39.FormActivate(Sender: TObject);
 begin
   { The list of the estates is filled; the estate that was marked is
     marked again. }
-  if ListBox1.ItemIndex + 1 > 0 then
-    gIntListIndex39 := ListBox1.ItemIndex;
-  ListBox1.Clear;
+  if lstHofnamen.ItemIndex + 1 > 0 then
+    gIntListIndex39 := lstHofnamen.ItemIndex;
+  lstHofnamen.Clear;
   DataModule2.Table37.IndexName := '';
   DataModule2.Table37.First;
   while not DataModule2.Table37.Eof do
   begin
-    ListBox1.Items.Add(DataModule2.Table37Hofname.AsString);
+    lstHofnamen.Items.Add(DataModule2.Table37Hofname.AsString);
     DataModule2.Table37.Next;
   end;
-  ListBox1.ItemIndex := gIntListIndex39;
+  lstHofnamen.ItemIndex := gIntListIndex39;
   { The original uses SetActiveControl, which is private in Delphi 9. }
-  ListBox1.SetFocus;
+  lstHofnamen.SetFocus;
 end;
 
-procedure TForm39.ListBox1Click(Sender: TObject);
+procedure TForm39.lstHofnamenClick(Sender: TObject);
 begin
   { The number of the marked estate is remembered. }
-  gIntListIndex39 := ListBox1.ItemIndex;
+  gIntListIndex39 := lstHofnamen.ItemIndex;
 end;
 
-procedure TForm39.Button2Click(Sender: TObject);
+procedure TForm39.btnSpeichernClick(Sender: TObject);
 begin
   { The list of the estates is written into a text file. }
   Form1.Lb_speich(Form39);
 end;
 
-procedure TForm39.Button1Click(Sender: TObject);
+procedure TForm39.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
   hofname, oben: string;
@@ -88,7 +88,7 @@ begin
   { The persons whose estate is the same as the marked entry of the list
     are collected in the grid of the main form. }
   personennummer := DataModule2.Table1Nummer.AsInteger;
-  hofname := Copy(ListBox1.Items[ListBox1.ItemIndex], 1, 32);
+  hofname := Copy(lstHofnamen.Items[lstHofnamen.ItemIndex], 1, 32);
   if hofname <> '' then
   begin
     DataModule2.Table1.DisableControls;
@@ -114,7 +114,7 @@ begin
     begin
       Form1.ucase(DataModule2.Table1Hausname.AsString, oben);
       gefunden := Pos(oben, hofname) > 0;
-      if CheckBox1.Checked then
+      if chkGenau.Checked then
         gefunden := hofname = DataModule2.Table1Hausname.AsString;
       if gefunden then
       begin
@@ -142,20 +142,20 @@ begin
   end;
 end;
 
-procedure TForm39.BitBtn1Click(Sender: TObject);
+procedure TForm39.bbtFertigClick(Sender: TObject);
 begin
   { The list is closed; no estate is marked any more. }
   gIntListIndex39 := 0;
-  ListBox1.ItemIndex := 0;
+  lstHofnamen.ItemIndex := 0;
   ModalResult := mrCancel;
 end;
 
-procedure TForm39.ListBox1DblClick(Sender: TObject);
+procedure TForm39.lstHofnamenDblClick(Sender: TObject);
 begin
   { The estate that was clicked is taken over; the dialog for the estate
     is shown. }
-  gStrListIndex39 := ListBox1.Items[ListBox1.ItemIndex];
-  Form40.Label3.Caption := 'Aktueller Hofname:    ' + gStrListIndex39;
+  gStrListIndex39 := lstHofnamen.Items[lstHofnamen.ItemIndex];
+  Form40.lblAktuellerHofname.Caption := 'Aktueller Hofname:    ' + gStrListIndex39;
   Form40.Show;
 end;
 

@@ -52,44 +52,44 @@ type
     procedure nz2(ACanvas: TCanvas); //0056EB10, ACanvas in EDX
     procedure schieb_vm; //0056862C
     procedure schieb_vm1; //00568528
-    procedure ScrollBar1Change(Sender: TObject); //00572484
-    procedure ScrollBar2Change(Sender: TObject); //00572490
+    procedure scrVertikalChange(Sender: TObject); //00572484
+    procedure scrHorizontalChange(Sender: TObject); //00572490
     procedure nr1; //0056C0D4
     procedure Nach_erm; //0056A970
     procedure kek_ord; //005686F0
     procedure Proband1Click(ARoot, AOther: Integer); //005729E4, Register code; original pushes Sender additionally
-    procedure Button7Click(Sender: TObject); //00573120
+    procedure btnLinksGrossClick(Sender: TObject); //00573120
     procedure vorf_erm2(ARoot, AOther: Integer); //00572A78
-    procedure SpeedButton3Click(Sender: TObject); //00573450
+    procedure sbtPDFClick(Sender: TObject); //00573450
     procedure sam2(AOther: Integer); //00572D98, AOther in EDX
     procedure Symm; //00568834
     procedure kek_ord_2; //00568774
     procedure Verwandtschaft1Click(Sender: TObject); //0057249C
-    procedure Button8Click(Sender: TObject); //005730D4
+    procedure btnRechtsGrossClick(Sender: TObject); //005730D4
     procedure Vorf_erm1(AGens, AShift: Integer); //00563CF8, AGens in EDX, AShift in ECX
     procedure memein(AValue: Integer); //00566220, AValue in EDX
     procedure zerleg(AVal1: Integer; AVal2: Integer; ACanvas: TCanvas); //005675D8, IDR lists a function; result unused at 0056932E
     procedure FormCreate(Sender: TObject); //00570740
     procedure Vorf_erm; //00567A30
-    procedure Button1Click(Sender: TObject); //005707C0
-    procedure Button2Click(Sender: TObject); //00570838
-    procedure SpeedButton2Click(Sender: TObject); //0057082C
+    procedure btnSymmetrieClick(Sender: TObject); //005707C0
+    procedure btnNachRechtsClick(Sender: TObject); //00570838
+    procedure sbtBoxMehrClick(Sender: TObject); //0057082C
     procedure FormShow(Sender: TObject); //00570294
     procedure UpDown1Click; //005661E8
-    procedure SpeedButton1Click(Sender: TObject); //005704A8
+    procedure sbtBoxWenigerClick(Sender: TObject); //005704A8
     procedure FormClose(sender:tobject;var action:tcloseaction); //00570728
-    procedure SpeedButton12Click(Sender: TObject); //00570694
-    procedure Button3Click(Sender: TObject); //00570854
+    procedure sbtZoomAlleClick(Sender: TObject); //00570694
+    procedure btnNachLinksClick(Sender: TObject); //00570854
     procedure vr1; //00570D1C
-    procedure SpeedButton13Click(Sender: TObject); //00572478
+    procedure sbtZoomMehrClick(Sender: TObject); //00572478
     procedure vz1(AValue: TCanvas); //005711D4, AValue in EDX
     procedure vz2(AValue: TCanvas); //00569504, AValue in EDX
     procedure Vr2; //0056904C
     procedure nachf_neu(AGen: Integer); //00564668, AGen in EDX
-    procedure Button4Click(Sender: TObject); //00570890
-    procedure PaintBox1Paint(Sender:TObject); //00570C14
-    procedure Button6Click(Sender: TObject); //00572448
-    procedure Button5Click(Sender: TObject); //00572404
+    procedure btnJPGClick(Sender: TObject); //00570890
+    procedure pntGrafikPaint(Sender:TObject); //00570C14
+    procedure btnRechtsKleinClick(Sender: TObject); //00572448
+    procedure btnLinksKleinClick(Sender: TObject); //00572404
   end;
 
 var
@@ -1384,13 +1384,13 @@ begin
   end;
 end;
 
-procedure TForm13.ScrollBar1Change(Sender: TObject);
+procedure TForm13.scrVertikalChange(Sender: TObject);
 begin
   { 00572484: Scrollbalken 1 -> Graphik neu zeichnen. }
   pntGrafik.Refresh;
 end;
 
-procedure TForm13.ScrollBar2Change(Sender: TObject);
+procedure TForm13.scrHorizontalChange(Sender: TObject);
 begin
   { 00572490: Scrollbalken 2 -> Graphik neu zeichnen. }
   pntGrafik.Refresh;
@@ -2188,7 +2188,7 @@ begin
     ShowMessage('Keine Daten verf' + #252 + 'gbar.'); //00572A38-42
 end;
 
-procedure TForm13.Button7Click(Sender: TObject);
+procedure TForm13.btnLinksGrossClick(Sender: TObject);
 begin
   { 00573120: Linie dunnern - Strichbreite verkleinern, aber nicht unter 1. }
   if (pntGrafik.Canvas.Pen.Width - 1) > 0 then
@@ -2268,7 +2268,7 @@ begin
   sam2(AOther);                                        //00572D3B-41
 end;
 
-procedure TForm13.SpeedButton3Click(Sender: TObject);
+procedure TForm13.sbtPDFClick(Sender: TObject);
 var
   ZoomSave: Extended;  //00573463 [ebp-28]
   PageTotal: Integer;   //005734FA [ebp-10], Kopie [ebp-1C]
@@ -2622,7 +2622,7 @@ begin
                 'sind blutsverwandt.');
 end;
 
-procedure TForm13.Button8Click(Sender: TObject);
+procedure TForm13.btnRechtsGrossClick(Sender: TObject);
 begin
   { 005730D4: Linie dicker machen - Strichbreite erhohen, max. 3. }
   if pntGrafik.Canvas.Pen.Width < 3 then
@@ -3411,7 +3411,7 @@ begin
   pntGrafik.Refresh;                                      //005683F0-F9
 end;
 
-procedure TForm13.Button1Click(Sender: TObject);
+procedure TForm13.btnSymmetrieClick(Sender: TObject);
 begin
   //005707C0: zwischen symmetrisch / asymmetrisch umschalten.
   if gIntWert13 <> 0 then
@@ -3425,7 +3425,7 @@ begin
   pntGrafik.Refresh;
 end;
 
-procedure TForm13.Button2Click(Sender: TObject);
+procedure TForm13.btnNachRechtsClick(Sender: TObject);
 begin
   { 00570838: Verschiebungen in beiden Achsen -> Graphik neu zeichnen. }
   Inc(gIntWert1312, 10);
@@ -3433,7 +3433,7 @@ begin
   pntGrafik.Refresh;
 end;
 
-procedure TForm13.SpeedButton2Click(Sender: TObject);
+procedure TForm13.sbtBoxMehrClick(Sender: TObject);
 begin
   //0057082C: nur Form13 schliessen.
   Close;
@@ -3485,7 +3485,7 @@ begin
   end;
 end;
 
-procedure TForm13.SpeedButton12Click(Sender: TObject);
+procedure TForm13.sbtZoomAlleClick(Sender: TObject);
 begin
   //00570694: Zeichensatz waehlen (fuer Bild und Druck gleicher Stift).
   gObjTextWert13.Font.Name := 'Arial';                     //005706A6-BC
@@ -3501,7 +3501,7 @@ begin
     gGrafikSkala := gGrafikSkala - 0.1;
 end;
 
-procedure TForm13.SpeedButton1Click(Sender: TObject);
+procedure TForm13.sbtBoxWenigerClick(Sender: TObject);
 begin
   { 005704A8: Druckvorbereitung schafft die Aufrufkontexte und
     Graphik auf dem Drucker drucken. }
@@ -3543,7 +3543,7 @@ begin
   Form13.Hide;
 end;
 
-procedure TForm13.Button3Click(Sender: TObject);
+procedure TForm13.btnNachLinksClick(Sender: TObject);
 begin
   { 00570854: Vertikale Verschiebung zuruecksetzen -> Graphik neu zeichnen. }
   if gChartZeilenHoehe > 30 then
@@ -3666,7 +3666,7 @@ begin
   Screen.Cursor := crDefault;                       //0057117A-83
 end;
 
-procedure TForm13.SpeedButton13Click(Sender: TObject);
+procedure TForm13.sbtZoomMehrClick(Sender: TObject);
 begin
   { 00572478: Druckdialog anzeigen. }
   dlgDruckerEinstellung.Execute;
@@ -4641,7 +4641,7 @@ begin
   DataModule2.Table1.EnableControls;                                        //0056607D-87
 end;
 
-procedure TForm13.Button4Click(Sender: TObject);
+procedure TForm13.btnJPGClick(Sender: TObject);
 var
   Jpeg: TJPEGImage;     //00570928 [ebp-8]
   row: Integer;         //005708BA eax
@@ -4712,7 +4712,7 @@ begin
   end;
 end;
 
-procedure TForm13.PaintBox1Paint(Sender:TObject);
+procedure TForm13.pntGrafikPaint(Sender:TObject);
 begin
   { 00570C14: Retina-Dispatcher; je nach Aufrufmodus (gModus)
     zeichnen und auf pntGrafik ausgeben. }
@@ -4738,14 +4738,14 @@ begin
   end;
 end;
 
-procedure TForm13.Button6Click(Sender: TObject);
+procedure TForm13.btnRechtsKleinClick(Sender: TObject);
 begin
   { 00572448: Zoom ein. }
   gGrafikSkala := gGrafikSkala + 0.13;
   pntGrafik.Refresh;
 end;
 
-procedure TForm13.Button5Click(Sender: TObject);
+procedure TForm13.btnLinksKleinClick(Sender: TObject);
 begin
   { 00572404: Zoom aus. }
   if gGrafikSkala > 0.5 then

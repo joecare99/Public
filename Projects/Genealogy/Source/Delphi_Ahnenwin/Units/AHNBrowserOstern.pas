@@ -58,16 +58,16 @@ type
     procedure Browser(AUrl: AnsiString); //0055A4C8
     procedure rechnen(AJahr: AnsiString); //0055A54C
     procedure FormShow(Sender: TObject); //0055AEF8
-    procedure Button1Click(Sender: TObject); //0055B1CC
-    procedure Button2Click(Sender: TObject); //0055B0E4
-    procedure Edit1Change(Sender: TObject); //0055B000
-    procedure SpeedButton5Click(Sender: TObject); //0055A4B8
-    procedure SpeedButton1Click(Sender: TObject); //0055A160
+    procedure btnVorClick(Sender: TObject); //0055B1CC
+    procedure btnZurueckClick(Sender: TObject); //0055B0E4
+    procedure edtURLChange(Sender: TObject); //0055B000
+    procedure sbtAlleClick(Sender: TObject); //0055A4B8
+    procedure sbtFertigClick(Sender: TObject); //0055A160
     procedure BitBtn2Click(Sender: TObject); //0055A138
     procedure BitBtn1Click(Sender: TObject); //0055A124
-    procedure SpeedButton4Click(Sender: TObject); //0055A1D4
-    procedure SpeedButton3Click(Sender: TObject); //0055A1C0
-    procedure SpeedButton2Click(Sender: TObject); //0055A1AC
+    procedure sbtVorClick(Sender: TObject); //0055A1D4
+    procedure sbtZurueckClick(Sender: TObject); //0055A1C0
+    procedure sbtDruckenClick(Sender: TObject); //0055A1AC
   end;
 
 var
@@ -96,7 +96,7 @@ begin
 end;
 
 // 0055A160
-procedure TForm10.SpeedButton1Click(Sender: TObject);
+procedure TForm10.sbtFertigClick(Sender: TObject);
 begin
   { "Fertig" - the browser window is closed and restored to its normal
     size. When the main form is in the "large" mode, the colour of its
@@ -109,21 +109,21 @@ begin
 end;
 
 // 0055A1AC
-procedure TForm10.SpeedButton2Click(Sender: TObject);
+procedure TForm10.sbtDruckenClick(Sender: TObject);
 begin
   { The print preview of the browser is shown. }
   wbBrowser.ExecWB(OLECMDID_PRINTPREVIEW, 0);
 end;
 
 // 0055A1C0
-procedure TForm10.SpeedButton3Click(Sender: TObject);
+procedure TForm10.sbtZurueckClick(Sender: TObject);
 begin
   { The page is saved. }
   wbBrowser.ExecWB(OLECMDID_SAVEAS, 0);
 end;
 
 // 0055A1D4
-procedure TForm10.SpeedButton4Click(Sender: TObject);
+procedure TForm10.sbtVorClick(Sender: TObject);
 var
   StyleFile, CorrFile: TextFile;
   Line, FontName, FontSize: string;
@@ -178,7 +178,7 @@ begin
 end;
 
 // 0055A4B8
-procedure TForm10.SpeedButton5Click(Sender: TObject);
+procedure TForm10.sbtAlleClick(Sender: TObject);
 begin
   { The list of the person is shown. }
   Form32.Show;
@@ -206,7 +206,7 @@ begin
 end;
 
 // 0055B000
-procedure TForm10.Edit1Change(Sender: TObject);
+procedure TForm10.edtURLChange(Sender: TObject);
 begin
   { The year was typed in. Only years between 1581 and 2500 are accepted. }
   if (Trim(edtURL.Text) > '1581') and (Trim(edtURL.Text) < '2501') then
@@ -214,7 +214,7 @@ begin
 end;
 
 // 0055B0E4
-procedure TForm10.Button2Click(Sender: TObject);
+procedure TForm10.btnZurueckClick(Sender: TObject);
 begin
   { The "<" button shows the previous year. The earliest year is 1582. }
   if Trim(edtURL.Text) > '1582' then
@@ -223,7 +223,7 @@ begin
 end;
 
 // 0055B1CC
-procedure TForm10.Button1Click(Sender: TObject);
+procedure TForm10.btnVorClick(Sender: TObject);
 begin
   { The ">" button shows the next year. The latest year is 2500. }
   if Trim(edtURL.Text) < '2500' then

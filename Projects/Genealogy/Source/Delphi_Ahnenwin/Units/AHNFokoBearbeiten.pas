@@ -18,19 +18,19 @@ uses
 type
   TForm21 = class(TForm)
   published
-    DBGrid1: TDBGrid; //2F0
-    Label1: TLabel; //2F4
-    PopupMenu1: TPopupMenu; //2F8
-    Zeilelschen1: TMenuItem; //2FC
-    SpeedButton1: TSpeedButton; //300
-    Button2: TButton; //304
-    SpeedButton2: TSpeedButton; //308
-    SaveDialog1: TSaveDialog; //30C
-    procedure SpeedButton2Click(Sender: TObject); //005CBD94
-    procedure Button2Click(Sender: TObject); //005CBF14
-    procedure SpeedButton1Click(Sender: TObject); //005CBC64
-    procedure DBGrid1TitleClick(Sender: TObject; Column: TColumn); //005CBB1C
-    procedure Zeilelschen1Click(Sender: TObject); //005CBC10
+    dbgFoko: TDBGrid; //2F0
+    lblSortierhinweis: TLabel; //2F4
+    mnuZeile: TPopupMenu; //2F8
+    mnuZeileLoeschen: TMenuItem; //2FC
+    sbtFertig: TSpeedButton; //300
+    btnTextdateiSpeichern: TButton; //304
+    sbtDrucken: TSpeedButton; //308
+    dlgTextdatei: TSaveDialog; //30C
+    procedure sbtDruckenClick(Sender: TObject); //005CBD94
+    procedure btnTextdateiSpeichernClick(Sender: TObject); //005CBF14
+    procedure sbtFertigClick(Sender: TObject); //005CBC64
+    procedure dbgFokoTitleClick(Sender: TObject; Column: TColumn); //005CBB1C
+    procedure mnuZeileLoeschenClick(Sender: TObject); //005CBC10
   end;
 
 var
@@ -46,7 +46,7 @@ implementation
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm21.SpeedButton2Click(Sender: TObject);
+procedure TForm21.sbtDruckenClick(Sender: TObject);
 begin
   { Die QuickReport-Labels beschriften }
   Form23.QRLabel1.Caption := 'FOKO-Datei:';
@@ -64,21 +64,21 @@ begin
   { Form23.QuickRep1.Preview; }
 end;
 
-procedure TForm21.Button2Click(Sender: TObject);
+procedure TForm21.btnTextdateiSpeichernClick(Sender: TObject);
 var
   f: TextFile;
   s: string;
 begin
   { SaveDialog vorbereiten und Dateiwaehlung anzeigen }
-  SaveDialog1.DefaultExt := 'txt';
-  SaveDialog1.Filter := 'Text-Dateien (*.txt)|*.txt';
+  dlgTextdatei.DefaultExt := 'txt';
+  dlgTextdatei.Filter := 'Text-Dateien (*.txt)|*.txt';
 
-  if SaveDialog1.Execute then
+  if dlgTextdatei.Execute then
   begin
-    s := Trim(SaveDialog1.FileName);
+    s := Trim(dlgTextdatei.FileName);
     if s <> '' then
     begin
-      AssignFile(f, SaveDialog1.FileName);
+      AssignFile(f, dlgTextdatei.FileName);
       Rewrite(f);
 
       { Tabelle 20 exportieren }
@@ -115,7 +115,7 @@ begin
   end;
 end;
 
-procedure TForm21.SpeedButton1Click(Sender: TObject);
+procedure TForm21.sbtFertigClick(Sender: TObject);
 var
   i: Integer;
 begin
@@ -140,7 +140,7 @@ begin
     ModalResult := mrCancel;
 end;
 
-procedure TForm21.DBGrid1TitleClick(Sender: TObject; Column: TColumn);
+procedure TForm21.dbgFokoTitleClick(Sender: TObject; Column: TColumn);
 begin
   { Index nach dem angeklickten Spaltentitel setzen. }
   if Column.Title.Caption = 'NAME' then
@@ -151,7 +151,7 @@ begin
   Refresh;
 end;
 
-procedure TForm21.Zeilelschen1Click(Sender: TObject);
+procedure TForm21.mnuZeileLoeschenClick(Sender: TObject);
 begin
   if MessageDlg('Diese Zeile l' + #246 + 'schen ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
     DataModule2.Table20.Delete;

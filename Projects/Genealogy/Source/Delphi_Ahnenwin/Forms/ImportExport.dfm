@@ -19,75 +19,75 @@ object Form3: TForm3
   OnKeyDown = FormKeyDown
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblNameOder: TLabel
     Left = 24
     Top = 25
     Width = 55
     Height = 13
     Caption = 'Name  oder'
   end
-  object Label3: TLabel
+  object lblDatensatzNr: TLabel
     Left = 24
     Top = 39
     Width = 65
     Height = 13
     Caption = 'Datensatz-Nr.'
   end
-  object Label2: TLabel
+  object lblVornamen: TLabel
     Left = 24
     Top = 64
     Width = 48
     Height = 13
     Caption = 'Vornamen'
   end
-  object Edit1: TEdit
+  object edtNameOderNummer: TEdit
     Left = 112
     Top = 29
     Width = 241
     Height = 21
     TabOrder = 0
-    OnExit = Edit1Exit
-    OnKeyDown = Edit1KeyDown
-    OnKeyPress = Edit1KeyPress
+    OnExit = edtNameOderNummerExit
+    OnKeyDown = edtNameOderNummerKeyDown
+    OnKeyPress = edtNameOderNummerKeyPress
   end
-  object BitBtn2: TBitBtn
+  object bbtSchonGefunden: TBitBtn
     Left = 219
     Top = 96
     Width = 135
     Height = 25
     Caption = 'schon gefunden'
     TabOrder = 3
-    OnClick = BitBtn2Click
+    OnClick = bbtSchonGefundenClick
     Kind = bkAbort
   end
-  object Edit2: TEdit
+  object edtVornamen: TEdit
     Left = 112
     Top = 60
     Width = 241
     Height = 21
     TabOrder = 1
-    OnExit = Edit2Exit
-    OnKeyDown = Edit2KeyDown
-    OnKeyPress = Edit2KeyPress
+    OnExit = edtVornamenExit
+    OnKeyDown = edtVornamenKeyDown
+    OnKeyPress = edtVornamenKeyPress
   end
-  object Button1: TButton
+  object btnSuchen: TButton
     Left = 112
     Top = 96
     Width = 75
     Height = 25
     Caption = 'suchen'
     TabOrder = 2
-    OnClick = Button1Click
+    OnClick = btnSuchenClick
   end
-  object Query1: TQuery
+  object qryAuswahl: TQuery
     Left = 8
     Top = 104
   end
-  object OpenDialog1: TOpenDialog
+  object dlgOeffnen: TOpenDialog
     Left = 40
     Top = 103
   end
-  object SaveDialog1: TSaveDialog
+  object dlgSpeichern: TSaveDialog
     Left = 72
     Top = 104
   end

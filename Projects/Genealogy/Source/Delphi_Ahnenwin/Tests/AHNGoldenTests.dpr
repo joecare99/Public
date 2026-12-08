@@ -3,12 +3,12 @@ program AHNGoldenTests;
 {-------------------------------------------------------------------------------
   W2 Golden-Integrationstest (DUnit-Konsolenprogramm, aufgerufen von tests.cmd).
 
-  Der Aufbau läuft auf einer frischen Temp-Kopie der versionierten Fixture
+  Der Aufbau l?uft auf einer frischen Temp-Kopie der versionierten Fixture
   Tests\Fixtures\M12: echte Startsequenz, echter BDE-Leser, echter
-  .hej-Schreiber in TForm1.datsich. Der Dialog wird über die W1-Grenze durch
-  "Ja" und ein Ziel außerhalb des Datenordners ersetzt. Danach werden die
+  .hej-Schreiber in TForm1.datsich. Der Dialog wird ?ber die W1-Grenze durch
+  "Ja" und ein Ziel au?erhalb des Datenordners ersetzt. Danach werden die
   erzeugten Bytes gegen Test.hej und das Datenmanifest gegen den
-  Start-/Anzeige-Kontrollzustand geprüft.
+  Start-/Anzeige-Kontrollzustand gepr?ft.
 
   Keine Produktivdaten, keine Original-EXE, kein Schreiben in die Fixture.
 -------------------------------------------------------------------------------}
@@ -20,6 +20,7 @@ uses
   TestFramework, TextTestRunner,
   GoldenKontext in 'GoldenKontext.pas',
   TestGolden in 'TestGolden.pas',
+  TestGalerieHost in 'TestGalerieHost.pas',
   AHNStart in '..\Units\AHNStart.pas',
   AHNGlobals in '..\Units\AHNGlobals.pas',
   AHNDialogDienst in '..\Units\AHNDialogDienst.pas',
@@ -198,7 +199,7 @@ begin
       { Kontrollzustand: nach der Startsequenz mit anzeigen, vor der Sicherung. }
       ManifestVorher := OrdnerManifest(TempDatenPfad);
 
-      { Echter BDE-Leser und echter Schreiber über die schmale Grenze. }
+      { Echter BDE-Leser und echter Schreiber ?ber die schmale Grenze. }
       Sicherung.Datensichern(ZielDatei);
 
       ManifestNachher := OrdnerManifest(TempDatenPfad);
