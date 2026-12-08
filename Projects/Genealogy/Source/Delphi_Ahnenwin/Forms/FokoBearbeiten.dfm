@@ -17,7 +17,7 @@ object Form21: TForm21
   Position = poScreenCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblSortierhinweis: TLabel
     Left = 18
     Top = 19
     Width = 241
@@ -29,9 +29,9 @@ object Form21: TForm21
     Font.Name = 'Arial'
     Font.Style = [fsBold]
     ParentFont = False
-    PopupMenu = PopupMenu1
+    PopupMenu = mnuZeile
   end
-  object SpeedButton1: TSpeedButton
+  object sbtFertig: TSpeedButton
     Left = 584
     Top = 16
     Width = 74
@@ -55,9 +55,9 @@ object Form21: TForm21
       333A333333333333333338330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtFertigClick
   end
-  object SpeedButton2: TSpeedButton
+  object sbtDrucken: TSpeedButton
     Left = 416
     Top = 17
     Width = 23
@@ -79,23 +79,23 @@ object Form21: TForm21
     NumGlyphs = 2
     ParentShowHint = False
     ShowHint = True
-    OnClick = SpeedButton2Click
+    OnClick = sbtDruckenClick
   end
-  object DBGrid1: TDBGrid
+  object dbgFoko: TDBGrid
     Left = 1
     Top = 56
     Width = 789
     Height = 505
     DataSource = DataModule2.DataSource20
     Options = [dgEditing, dgTitles, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
-    PopupMenu = PopupMenu1
+    PopupMenu = mnuZeile
     TabOrder = 0
     TitleFont.Charset = DEFAULT_CHARSET
     TitleFont.Color = clWindowText
     TitleFont.Height = -11
     TitleFont.Name = 'MS Sans Serif'
     TitleFont.Style = []
-    OnTitleClick = DBGrid1TitleClick
+    OnTitleClick = dbgFokoTitleClick
     Columns = <
       item
         Expanded = False
@@ -145,7 +145,7 @@ object Form21: TForm21
         Visible = True
       end>
   end
-  object Button2: TButton
+  object btnTextdateiSpeichern: TButton
     Left = 472
     Top = 16
     Width = 105
@@ -155,17 +155,17 @@ object Form21: TForm21
     ParentShowHint = False
     ShowHint = True
     TabOrder = 1
-    OnClick = Button2Click
+    OnClick = btnTextdateiSpeichernClick
   end
-  object PopupMenu1: TPopupMenu
+  object mnuZeile: TPopupMenu
     Left = 272
     Top = 16
-    object Zeilelschen1: TMenuItem
+    object mnuZeileLoeschen: TMenuItem
       Caption = 'Zeile l'#246'schen'
-      OnClick = Zeilelschen1Click
+      OnClick = mnuZeileLoeschenClick
     end
   end
-  object SaveDialog1: TSaveDialog
+  object dlgTextdatei: TSaveDialog
     Filter = 'Textdatei|*.txt'
     Left = 328
     Top = 16

@@ -17,7 +17,7 @@ object Form4: TForm4
   OnCreate = FormCreate
   PixelsPerInch = 96
   TextHeight = 13
-  object Panel1: TPanel
+  object panAuswahl: TPanel
     Left = 0
     Top = 0
     Width = 179
@@ -25,7 +25,7 @@ object Form4: TForm4
     Align = alClient
     Caption = ''
     TabOrder = 0
-    object RadioButton1: TRadioButton
+    object radNeu: TRadioButton
       Left = 48
       Top = 40
       Width = 85
@@ -38,9 +38,9 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 0
-      OnClick = RadioButton1Click
+      OnClick = radNeuClick
     end
-    object RadioButton2: TRadioButton
+    object radAuswahl: TRadioButton
       Left = 48
       Top = 88
       Width = 85
@@ -53,9 +53,9 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 1
-      OnClick = RadioButton2Click
+      OnClick = radAuswahlClick
     end
-    object RadioButton3: TRadioButton
+    object radZurueck: TRadioButton
       Left = 48
       Top = 136
       Width = 85
@@ -68,7 +68,7 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 2
-      OnClick = RadioButton3Click
+      OnClick = radZurueckClick
     end
   end
 end

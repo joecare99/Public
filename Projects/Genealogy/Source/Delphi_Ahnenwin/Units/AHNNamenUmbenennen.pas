@@ -33,17 +33,17 @@ uses
 type
   TForm34 = class(TForm)
   published
-    Edit1: TEdit; //2F0
-    Label1: TLabel; //2F4
-    Shape1: TShape; //2F8
-    Shape2: TShape; //2FC
-    Label2: TLabel; //300
-    BitBtn1: TBitBtn; //304
-    BitBtn2: TBitBtn; //308
-    Label3: TLabel; //30C
-    procedure BitBtn2Click(Sender: TObject); //00573BA8
+    edtNeuerName: TEdit; //2F0
+    lblNeuerName: TLabel; //2F4
+    shpTrennlinieUnten: TShape; //2F8
+    shpTrennlinieOben: TShape; //2FC
+    lblHinweis: TLabel; //300
+    bbtAbbruch: TBitBtn; //304
+    bbtFertig: TBitBtn; //308
+    lblAktuellerName: TLabel; //30C
+    procedure bbtFertigClick(Sender: TObject); //00573BA8
     procedure FormActivate(Sender: TObject); //00573B94
-    procedure BitBtn1Click(Sender: TObject); //00573B88
+    procedure bbtAbbruchClick(Sender: TObject); //00573B88
   end;
 
 var
@@ -57,7 +57,7 @@ uses
 {$R ..\Forms\NamenUmbenennen.DFM}
 
 // 00573B88
-procedure TForm34.BitBtn1Click(Sender: TObject);
+procedure TForm34.bbtAbbruchClick(Sender: TObject);
 begin
   { The abort button only closes the dialog. }
   Close;
@@ -68,18 +68,18 @@ procedure TForm34.FormActivate(Sender: TObject);
 begin
   { The name that is to be changed is taken from the global string
     gStrListAuswahl28, which TForm28 has filled with the selected list entry. }
-  Edit1.Text := gStrListAuswahl28;
+  edtNeuerName.Text := gStrListAuswahl28;
 end;
 
 // 00573BA8
-procedure TForm34.BitBtn2Click(Sender: TObject);
+procedure TForm34.bbtFertigClick(Sender: TObject);
 var
   OldName, NewName: string;
 begin
   { The old name is the one that was selected in TForm28, the new name is
     what the user typed into the edit field. }
   OldName := gStrListAuswahl28;
-  NewName := Edit1.Text;
+  NewName := edtNeuerName.Text;
 
   { The name list (NM.db) is maintained under the index "nam_": the old
     entry is removed and the new one is added if it does not exist yet. }
@@ -97,12 +97,12 @@ begin
   { The person that is currently shown in the main form is renamed when it
     carries the old name. The listing reads the name field of the current
     record of Table1 - the record is the one the main form displays. }
-  if Edit1.Text <> OldName then
+  if edtNeuerName.Text <> OldName then
   begin
     if DataModule2.Table1Name.AsString = OldName then
     begin
       DataModule2.Table1.Edit;
-      DataModule2.Table1Name.AsString := Edit1.Text;
+      DataModule2.Table1Name.AsString := edtNeuerName.Text;
       DataModule2.Table1.Post;
     end;
   end;
