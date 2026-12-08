@@ -25,7 +25,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Unit16, WPPDFCompatibility, WPPDFEngineContract;
+  Classes, SysUtils, WPPDFCompatibility, WPPDFEngineContract;
 
 type
   TRecordingWPPDFEngine = class(TWPPDFEngine)

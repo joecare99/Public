@@ -19,7 +19,8 @@ type
 implementation
 
 uses
-  SysUtils, DB, BufDataset, Forms, LR_Class, Unit25ListReport, TwoColumnA4ReportForm;
+  SysUtils, DB, BufDataset, Forms, LR_Class, Unit25ListReport
+  {$IFDEF MSWINDOWS}, TwoColumnA4ReportForm{$ENDIF};
 
 function CreateSyntheticRows: TBufDataset;
 begin
@@ -142,6 +143,11 @@ end;
 
 procedure TTestAHW52Unit25ListReport.
   TestUnit25FormCreatesOwnedLazReportBuilder;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('TwoColumnA4ReportForm uses Windows-only APIs.');
+end;
+{$ELSE}
 var
   dataSet: TBufDataset;
   reportForm: TTwoColumnA4ReportForm;
@@ -162,6 +168,7 @@ begin
     dataSet.Free;
   end;
 end;
+{$ENDIF}
 
 initialization
   RegisterTest(TTestAHW52Unit25ListReport);

@@ -16,6 +16,13 @@ type
     procedure TestExtensionCheckIsCaseSensitiveAndUsesFileExtension;
     procedure TestAcceptedWorkflowWritesHeaderAndClosesWriter;
     procedure TestCancelledWorkflowCreatesNoSourceOrWriter;
+    procedure TestSourceCreationFailurePreservesExistingOutput;
+    procedure TestMissingSourceDoesNotCreateOutput;
+    procedure TestStagedExportPreservesOutputOnIterationFailure;
+    procedure TestStagedExportPreservesOutputOnWriteFailure;
+    procedure TestStagedExportReplacesOutputOnSuccess;
+    procedure TestStagedExportCleansUpAfterPublicationFailure;
+    procedure TestStagedWriterMatchesDirectWriterBytes;
     procedure TestFormSaveUsesInjectedWorkflowWithoutDialogOrFile;
   end;
 
@@ -50,10 +57,21 @@ type
     procedure Next;
   end;
 
+  TFailingUnit18ExportSource = class(TInterfacedObject, IUnit18ExportSource)
+  public
+    procedure First;
+    function EOF: Boolean;
+    function CurrentRow: TUnit18ExportRow;
+    procedure Next;
+  end;
+
   TFakeUnit18ExportSourceFactory = class(TInterfacedObject,
     IUnit18ExportSourceFactory)
   public
     CreateCount: Integer;
+    RaiseOnCreate: Boolean;
+    ReturnNil: Boolean;
+    FailDuringIteration: Boolean;
     function CreateSource: IUnit18ExportSource;
   end;
 
@@ -61,6 +79,7 @@ type
   public
     Lines: TStringList;
     Closed: Boolean;
+    CloseCount: Integer;
     constructor Create;
     destructor Destroy; override;
     procedure WriteLine(const LineText: string);
@@ -76,6 +95,22 @@ type
     Writer: TCollectingUnit18TextWriter;
     CreateCount: Integer;
     function CreateWriter(const OutputFileName: string): IUnit18TextWriter;
+  end;
+
+  TFailingUnit18Writer = class(TInterfacedObject, IUnit18TextWriter,
+    IUnit18PublishWriter)
+  private
+    FInner: IUnit18TextWriter;
+  public
+    constructor Create(const Inner: IUnit18TextWriter);
+    procedure WriteLine(const LineText: string);
+    procedure Close;
+    procedure Publish;
+  end;
+
+  TFailingUnit18WriterFactory = class(TInterfacedObject, IUnit18TextWriterFactory)
+  public
+    function CreateWriter(const FileName: string): IUnit18TextWriter;
   end;
 
   TTestableUnit18Form = class(TForm18)
@@ -140,11 +175,69 @@ begin
   raise Exception.Create('An empty source cannot advance.');
 end;
 
+procedure TFailingUnit18ExportSource.First;
+begin
+end;
+
+function TFailingUnit18ExportSource.EOF: Boolean;
+begin
+  Result := False;
+end;
+
+function TFailingUnit18ExportSource.CurrentRow: TUnit18ExportRow;
+begin
+  Result := Default(TUnit18ExportRow);
+end;
+
+procedure TFailingUnit18ExportSource.Next;
+begin
+  raise Exception.Create('Synthetic iteration failure.');
+end;
+
 function TFakeUnit18ExportSourceFactory.CreateSource:
   IUnit18ExportSource;
 begin
   Inc(CreateCount);
+  if RaiseOnCreate then
+    raise Exception.Create('Synthetic source initialization failure.');
+  if ReturnNil then
+    Exit(nil);
+  if FailDuringIteration then
+    Exit(TFailingUnit18ExportSource.Create);
   Result := TEmptyUnit18ExportSource.Create;
+end;
+
+procedure PreserveDate(InputText: AnsiString; var OutputText: AnsiString);
+begin
+  OutputText := InputText;
+end;
+
+function CreateExportTestDirectory: string;
+var
+  Id: TGUID;
+begin
+  if CreateGUID(Id) <> 0 then
+    raise Exception.Create('Could not generate the synthetic directory name.');
+  Result := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'U18-' + GUIDToString(Id) + ' '#$C3#$A4'.dir';
+  if not CreateDir(Result) then
+    raise Exception.Create('Could not create the synthetic export directory.');
+end;
+
+function ExportDirectoryEntryCount(const Directory: string): Integer;
+var
+  Search: TSearchRec;
+begin
+  Result := 0;
+  if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Search) = 0 then
+  try
+    repeat
+      if (Search.Name <> '.') and (Search.Name <> '..') then
+        Inc(Result);
+    until FindNext(Search) <> 0;
+  finally
+    FindClose(Search);
+  end;
 end;
 
 constructor TCollectingUnit18TextWriter.Create;
@@ -168,6 +261,7 @@ end;
 
 procedure TCollectingUnit18TextWriter.Close;
 begin
+  Inc(CloseCount);
   Closed := True;
 end;
 
@@ -179,6 +273,41 @@ begin
   Writer := TCollectingUnit18TextWriter.Create;
   FWriter := Writer;
   Result := FWriter;
+end;
+
+constructor TFailingUnit18Writer.Create(const Inner: IUnit18TextWriter);
+begin
+  inherited Create;
+  FInner := Inner;
+end;
+
+procedure TFailingUnit18Writer.WriteLine(const LineText: string);
+begin
+  FInner.WriteLine(LineText);
+  raise Exception.Create('Synthetic write failure.');
+end;
+
+procedure TFailingUnit18Writer.Close;
+begin
+  FInner.Close;
+end;
+
+procedure TFailingUnit18Writer.Publish;
+var
+  Publisher: IUnit18PublishWriter;
+begin
+  if not Supports(FInner, IUnit18PublishWriter, Publisher) then
+    raise Exception.Create('The synthetic writer cannot publish.');
+  Publisher.Publish;
+end;
+
+function TFailingUnit18WriterFactory.CreateWriter(
+  const FileName: string): IUnit18TextWriter;
+var
+  Factory: IUnit18TextWriterFactory;
+begin
+  Factory := TUnit18TextFileWriterFactory.Create;
+  Result := TFailingUnit18Writer.Create(Factory.CreateWriter(FileName));
 end;
 
 function TTestableUnit18Form.CreateSaveDialogBoundary:
@@ -319,6 +448,7 @@ begin
     AssertEquals(1, WriterFactory.CreateCount);
     AssertEquals(1, SourceFactory.CreateCount);
     AssertTrue(WriterFactory.Writer.Closed);
+    AssertEquals(1, WriterFactory.Writer.CloseCount);
     AssertEquals(2, WriterFactory.Writer.Lines.Count);
     AssertEquals(Unit18ExportHeader, WriterFactory.Writer.Lines[0]);
     AssertEquals(' ', WriterFactory.Writer.Lines[1]);
@@ -346,6 +476,330 @@ begin
     AssertEquals('FE', Dialog.Calls);
   finally
     DialogInterface := nil;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestSourceCreationFailurePreservesExistingOutput;
+var
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  SourceFactory: TFakeUnit18ExportSourceFactory;
+  SourceFactoryInterface: IUnit18ExportSourceFactory;
+  WriterFactory: IUnit18TextWriterFactory;
+  Directory, OutputFile: string;
+  Contents: TStringList;
+  Raised, OutputCreated: Boolean;
+begin
+  Directory := CreateExportTestDirectory;
+  OutputFile := IncludeTrailingPathDelimiter(Directory) + 'output.txt';
+  Contents := TStringList.Create;
+  Dialog := TFakeUnit18SaveDialog.Create;
+  DialogInterface := Dialog;
+  SourceFactory := TFakeUnit18ExportSourceFactory.Create;
+  SourceFactoryInterface := SourceFactory;
+  WriterFactory := TUnit18TextFileWriterFactory.Create;
+  OutputCreated := False;
+  try
+    if FileExists(OutputFile) then
+      raise Exception.Create('Refusing to overwrite an existing fixture.');
+    Contents.Add('Existing output must be preserved.');
+    OutputCreated := True;
+    Contents.SaveToFile(OutputFile);
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := OutputFile;
+    SourceFactory.RaiseOnCreate := True;
+    Raised := False;
+    try
+      RunUnit18SaveWorkflow(DialogInterface, SourceFactoryInterface,
+        WriterFactory, nil);
+    except
+      on E: Exception do
+        Raised := E.Message = 'Synthetic source initialization failure.';
+    end;
+    AssertTrue('The source initialization error must propagate.', Raised);
+    Contents.LoadFromFile(OutputFile);
+    AssertEquals(1, Contents.Count);
+    AssertEquals('Existing output must be preserved.', Contents[0]);
+  finally
+    WriterFactory := nil;
+    SourceFactoryInterface := nil;
+    DialogInterface := nil;
+    Contents.Free;
+    if OutputCreated then
+      DeleteFile(OutputFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestMissingSourceDoesNotCreateOutput;
+var
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  SourceFactory: TFakeUnit18ExportSourceFactory;
+  SourceFactoryInterface: IUnit18ExportSourceFactory;
+  WriterFactory: TFakeUnit18TextWriterFactory;
+  WriterFactoryInterface: IUnit18TextWriterFactory;
+  Raised: Boolean;
+begin
+  Dialog := TFakeUnit18SaveDialog.Create;
+  DialogInterface := Dialog;
+  SourceFactory := TFakeUnit18ExportSourceFactory.Create;
+  SourceFactoryInterface := SourceFactory;
+  WriterFactory := TFakeUnit18TextWriterFactory.Create;
+  WriterFactoryInterface := WriterFactory;
+  try
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := 'synthetic-family.txt';
+    SourceFactory.ReturnNil := True;
+    Raised := False;
+    try
+      RunUnit18SaveWorkflow(DialogInterface, SourceFactoryInterface,
+        WriterFactoryInterface, nil);
+    except
+      on E: EUnit18ExportArgumentError do
+        Raised := True;
+    end;
+    AssertTrue('A missing source must fail explicitly.', Raised);
+    AssertEquals('The writer must not be created.', 0,
+      WriterFactory.CreateCount);
+  finally
+    WriterFactoryInterface := nil;
+    SourceFactoryInterface := nil;
+    DialogInterface := nil;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestStagedExportPreservesOutputOnIterationFailure;
+var
+  Directory, OutputFile: string;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogIntf: IUnit18SaveDialog;
+  SourceFactory: TFakeUnit18ExportSourceFactory;
+  SourceFactoryIntf: IUnit18ExportSourceFactory;
+  WriterFactory: IUnit18TextWriterFactory;
+  Contents: TStringList;
+  Raised: Boolean;
+begin
+  Directory := CreateExportTestDirectory;
+  OutputFile := IncludeTrailingPathDelimiter(Directory) + 'output-'#$C3#$A4'.txt';
+  Dialog := TFakeUnit18SaveDialog.Create;
+  DialogIntf := Dialog;
+  SourceFactory := TFakeUnit18ExportSourceFactory.Create;
+  SourceFactoryIntf := SourceFactory;
+  WriterFactory := TUnit18TextFileWriterFactory.Create;
+  Contents := TStringList.Create;
+  try
+    Contents.Add('Existing output');
+    Contents.SaveToFile(OutputFile);
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := OutputFile;
+    SourceFactory.FailDuringIteration := True;
+    Raised := False;
+    try
+      RunUnit18SaveWorkflow(DialogIntf, SourceFactoryIntf, WriterFactory,
+        @PreserveDate);
+    except
+      on E: Exception do
+        Raised := E.Message = 'Synthetic iteration failure.';
+    end;
+    AssertTrue('The iteration error must propagate.', Raised);
+    Contents.LoadFromFile(OutputFile);
+    AssertEquals(1, Contents.Count);
+    AssertEquals('Existing output', Contents[0]);
+    AssertEquals('The staged file must be removed.', 1,
+      ExportDirectoryEntryCount(Directory));
+  finally
+    Contents.Free;
+    WriterFactory := nil;
+    SourceFactoryIntf := nil;
+    DialogIntf := nil;
+    DeleteFile(OutputFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestStagedExportPreservesOutputOnWriteFailure;
+var
+  Directory, OutputFile: string;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogIntf: IUnit18SaveDialog;
+  SourceFactory: IUnit18ExportSourceFactory;
+  WriterFactory: IUnit18TextWriterFactory;
+  Contents: TStringList;
+  Raised: Boolean;
+begin
+  Directory := CreateExportTestDirectory;
+  OutputFile := IncludeTrailingPathDelimiter(Directory) + 'output.txt';
+  Dialog := TFakeUnit18SaveDialog.Create;
+  DialogIntf := Dialog;
+  SourceFactory := TFakeUnit18ExportSourceFactory.Create;
+  WriterFactory := TFailingUnit18WriterFactory.Create;
+  Contents := TStringList.Create;
+  try
+    Contents.Add('Existing output');
+    Contents.SaveToFile(OutputFile);
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := OutputFile;
+    Raised := False;
+    try
+      RunUnit18SaveWorkflow(DialogIntf, SourceFactory, WriterFactory,
+        @PreserveDate);
+    except
+      on E: Exception do
+        Raised := E.Message = 'Synthetic write failure.';
+    end;
+    AssertTrue('The write error must propagate.', Raised);
+    Contents.LoadFromFile(OutputFile);
+    AssertEquals(1, Contents.Count);
+    AssertEquals('Existing output', Contents[0]);
+    AssertEquals('The staged file must be removed.', 1,
+      ExportDirectoryEntryCount(Directory));
+    DeleteFile(OutputFile);
+    Raised := False;
+    try
+      RunUnit18SaveWorkflow(DialogIntf, SourceFactory, WriterFactory,
+        @PreserveDate);
+    except
+      on E: Exception do
+        Raised := E.Message = 'Synthetic write failure.';
+    end;
+    AssertTrue(Raised);
+    AssertFalse('Failed exports must not create output.', FileExists(OutputFile));
+    AssertEquals(0, ExportDirectoryEntryCount(Directory));
+  finally
+    Contents.Free;
+    WriterFactory := nil;
+    SourceFactory := nil;
+    DialogIntf := nil;
+    DeleteFile(OutputFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestStagedExportReplacesOutputOnSuccess;
+var
+  Directory, OutputFile: string;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogIntf: IUnit18SaveDialog;
+  SourceFactory: IUnit18ExportSourceFactory;
+  WriterFactory: IUnit18TextWriterFactory;
+  Contents: TStringList;
+begin
+  Directory := CreateExportTestDirectory;
+  OutputFile := IncludeTrailingPathDelimiter(Directory) + 'output-'#$C3#$A4'.txt';
+  Dialog := TFakeUnit18SaveDialog.Create;
+  DialogIntf := Dialog;
+  SourceFactory := TFakeUnit18ExportSourceFactory.Create;
+  WriterFactory := TUnit18TextFileWriterFactory.Create;
+  Contents := TStringList.Create;
+  try
+    Contents.Add('Existing output');
+    Contents.SaveToFile(OutputFile);
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := OutputFile;
+    AssertTrue(RunUnit18SaveWorkflow(DialogIntf, SourceFactory, WriterFactory,
+      @PreserveDate));
+    Contents.LoadFromFile(OutputFile);
+    AssertEquals(2, Contents.Count);
+    AssertEquals(Unit18ExportHeader, Contents[0]);
+    AssertEquals(' ', Contents[1]);
+    AssertEquals('The staged file must be removed.', 1,
+      ExportDirectoryEntryCount(Directory));
+  finally
+    Contents.Free;
+    WriterFactory := nil;
+    SourceFactory := nil;
+    DialogIntf := nil;
+    DeleteFile(OutputFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestStagedExportCleansUpAfterPublicationFailure;
+var
+  Directory, OutputDirectory: string;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogIntf: IUnit18SaveDialog;
+  SourceFactory: IUnit18ExportSourceFactory;
+  WriterFactory: IUnit18TextWriterFactory;
+  Raised: Boolean;
+begin
+  Directory := CreateExportTestDirectory;
+  OutputDirectory := IncludeTrailingPathDelimiter(Directory) + 'output.txt';
+  Dialog := TFakeUnit18SaveDialog.Create;
+  DialogIntf := Dialog;
+  SourceFactory := TFakeUnit18ExportSourceFactory.Create;
+  WriterFactory := TUnit18TextFileWriterFactory.Create;
+  try
+    if not CreateDir(OutputDirectory) then
+      raise Exception.Create('Could not create the synthetic destination.');
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := OutputDirectory;
+    Raised := False;
+    try
+      RunUnit18SaveWorkflow(DialogIntf, SourceFactory, WriterFactory,
+        @PreserveDate);
+    except
+      on E: EOSError do
+        Raised := True;
+    end;
+    AssertTrue('Publication must fail rather than replace a directory.', Raised);
+    AssertTrue(DirectoryExists(OutputDirectory));
+    AssertEquals('The staged file must be removed.', 1,
+      ExportDirectoryEntryCount(Directory));
+  finally
+    WriterFactory := nil;
+    SourceFactory := nil;
+    DialogIntf := nil;
+    RemoveDir(OutputDirectory);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestStagedWriterMatchesDirectWriterBytes;
+var
+  Directory, DirectPath, StagedPath: string;
+  DirectWriter, StagedWriter: IUnit18TextWriter;
+  Factory: IUnit18TextWriterFactory;
+  Publisher: IUnit18PublishWriter;
+  DirectBytes, StagedBytes: TMemoryStream;
+begin
+  Directory := CreateExportTestDirectory;
+  DirectPath := IncludeTrailingPathDelimiter(Directory) + 'direct.txt';
+  StagedPath := IncludeTrailingPathDelimiter(Directory) + 'staged.txt';
+  DirectBytes := TMemoryStream.Create;
+  StagedBytes := TMemoryStream.Create;
+  try
+    DirectWriter := TUnit18TextFileWriter.Create(DirectPath);
+    DirectWriter.WriteLine('Synthetic '#$C3#$A4#9'line');
+    DirectWriter.Close;
+    Factory := TUnit18TextFileWriterFactory.Create;
+    StagedWriter := Factory.CreateWriter(StagedPath);
+    StagedWriter.WriteLine('Synthetic '#$C3#$A4#9'line');
+    StagedWriter.Close;
+    AssertTrue(Supports(StagedWriter, IUnit18PublishWriter, Publisher));
+    Publisher.Publish;
+    DirectBytes.LoadFromFile(DirectPath);
+    StagedBytes.LoadFromFile(StagedPath);
+    AssertEquals(DirectBytes.Size, StagedBytes.Size);
+    AssertTrue(CompareMem(DirectBytes.Memory, StagedBytes.Memory, DirectBytes.Size));
+  finally
+    Publisher := nil;
+    StagedWriter := nil;
+    DirectWriter := nil;
+    Factory := nil;
+    DirectBytes.Free;
+    StagedBytes.Free;
+    DeleteFile(DirectPath);
+    DeleteFile(StagedPath);
+    RemoveDir(Directory);
   end;
 end;
 
