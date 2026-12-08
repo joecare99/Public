@@ -31,6 +31,9 @@ Status je Backlog-Eintrag: **Offen → In Arbeit → Prüfung → Abgenommen**. 
 
 **Epic-Abnahme:** Eine andere Person kann den Referenzlauf reproduzieren und erkennen, welche Funktionen geprüft, welche Unterschiede bereits bekannt und welche Vergleiche noch blockiert sind.
 
+**Ergänzung (Nutzerentscheidung 2026-12-08):** Gleichheit in den folgenden sechs Bereichen ist Teil der E1-Abnahme; es handelt sich um **ungewollte Abweichungen, die zu beseitigen sind**, nicht um akzeptierte Unterschiede: Französischer Revolutionskalender (Unit7), Gregorianischer Kalender (Unit6), Familienblatt (Unit1/17/32), Vorfahrengrafik I und II (Unit13), Nachfahrengrafik I und II (Unit13) sowie GEDCOM-Import und -Export (Unit3/26/27; vom Nutzer als nicht funktionierend bezeichnet). Solange kein reproduzierbarer Originalvergleich auf getrennten, frischen Wegwerfkopien vorliegt, bleiben diese Punkte offen; ein grüner DUnit-Lauf allein belegt keine Gleichheit mit dem Original.
+
+
 ### F1.1 – Verlässlicher Build- und Testlauf
 
 | Backlog | Auftrag | Abnahme | Status |
