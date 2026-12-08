@@ -1,68 +1,165 @@
 # AhnWin52 Baseline and Traceability Matrix
 
-**Inventory date:** 2026-12-06; Linux test update: 2026-12-07  
-**Scope:** Repository/source inspection, fresh Windows builds/tests and a
-Linux product build. No live genealogy tenant was opened or modified.
+**Inventory date:** 2026-12-07
+
+**Scope:** Repository/source inspection, fresh Windows builds/tests, Linux
+product and preview-suite builds/runs, application path audit and probes on
+user-authorized dummy tenant copies. Subsequent read-only checks of a
+user-supplied sample tenant are identified below.
 “Verified” below describes the exact bounded evidence, not general feature
 parity.
+
+## Current scope-change validation
+
+- The user designated legacy `par.cfg` read-only, assigned password handling
+  to DBParadox, and excluded BDE comparison as a project gate.
+- An unconfigured argument-free launch now opens the separate read-only
+  preview. If initial configured-directory/table validation fails, it shows a
+  warning and then the empty preview. Product GUI smoke tests on Windows and
+  Linux exercised native tenant selection and search with a synthetic
+  Unicode-path fixture; Linux used an isolated Xvfb display.
+- A user-supplied sample exposed a Paradox autoincrement `sour2.N` field
+  rejected by the preview's integer-only schema check. The preview now accepts
+  both four-byte variants and still rejects unsupported types and widths.
+  Focused suites passed 20 tests / 2 ignored on Windows and Linux; read-only
+  probes loaded the sample on both, and the Windows product opened its preview.
+  The three accessed table hashes and directory entries remained unchanged.
+  Source-data and collation correctness were not established by this check.
+- The close action writes its caption to per-user `par2.cfg` and no longer
+  deletes unowned CWD files. An isolated close/configuration suite passed
+  eight tests on Windows and nine on Linux, including a preserved synthetic
+  `par.cfg`, a failing destination and unowned files on confirmed/cancelled
+  close. The preservation test failed against isolated legacy cleanup. The
+  additional Linux case confirms the caption writer targets a separate
+  writable directory while the current working directory is non-writable.
+  Separate probes verified Windows user AppData resolution and Linux writing
+  under an isolated `XDG_CONFIG_HOME`.
+- The application-added encrypted-table rejection was removed and a synthetic
+  encrypted data-module read test added. Against a later unmodified snapshot
+  of the independently changing provider, the data-module suite passed 6
+  Windows and 7 Linux tests, product compiles passed on both platforms, and
+  the full Windows FPCUnit suite passed 723 tests with 13 ignored. All 20
+  provider source files in that snapshot matched the live component by
+  SHA-256 after testing. An intermediate revision had compiler and text-read
+  failures; no diagnostic workarounds were used in the final runs.
+- Other paths and full UI lifecycle behavior remain unverified; these changes
+  do not establish complete read-only-install or arbitrary-CWD support.
 
 ## Product and test entry points
 
 | Area | Finding | Status and evidence |
 |---|---|---|
-| Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Verified by inspection.** Current Windows x86_64 product build passed with Lazarus 4.8 / FPC 3.2.2; 19 compiler warnings, 724 hints, 18 notes. Linux GTK2 product compilation also passed. This proves buildability only in the two configured environments. |
-| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Verified by inspection and fresh Windows run.** Current test project build passed (483 warnings, 1,715 hints, 120 notes); runner reported 697 tests, 0 errors, 0 failures, 13 ignored. Fixture environment variables were explicitly empty, so optional Paradox integration cases were not pointed at any external data. |
-| Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The user supplied `C:\Projekte\Lazarus\Package-Repo\packages\HtmlViewer\package\FrameViewer09.lpk`, containing the required `HtmlView` unit. | **Windows product/test and Linux product compile verified.** An isolated Linux Lazarus profile and copy of HtmlViewer resolved and compiled the package; the full test build then failed in Windows-only PDF code. An isolated runner of the existing read-only preview suite passed on Linux: 16 tests, 0 errors, 0 failures, 2 fixture-dependent tests ignored. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
-| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpi`/`.lpr`, covering its connection, DML, family publication/locks/snapshots, readers, primary/secondary indexes, encoders, staged tables and SQL parser. Built and ran a disposable copy so the pre-existing external test executable was not overwritten. | **Fresh Windows x86_64 component run passed:** FPC 3.2.2; build exited 0 (27 warnings, 88 hints); 119 tests, 0 errors, 0 failures, 5 ignored. All `DBPARADOX_*` environment variables were removed; fixtures were generated under the isolated temp copy. The five skips require BDE fixture/template directories. This is component-level synthetic evidence, not proof of AhnWin52 integration or Linux conformance. |
+| Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Latest builds passed on Windows and Linux.** The Linux build used a session-local `-FU` directory to avoid the stale shared `DBParadoxFileReader.ppu`; the artifact was left untouched. |
+| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Latest Windows run:** 748 tests, 0 errors, 0 failures, 13 ignored. **Latest Linux GTK2 run:** 748 tests, 0 errors, 0 failures, 25 ignored. Optional external-fixture cases were not run. |
+| Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | **Latest Windows product/test builds and complete suite passed.** The Linux product and test project built with an isolated Lazarus profile and HtmlViewer/FrameViewer09 package link; its complete suite passed with 25 documented ignores. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
+| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Earlier Windows and Linux x86_64 runs:** 139 tests, 0 errors, 0 failures, 5 ignored on each. The skips require BDE fixtures/templates, which are not project gates. Synthetic coverage does not prove production-write conformance. |
 
 ## Current application workflows
 
 | Workflow | Current implementation and evidence | Status / gap |
 |---|---|---|
-| Normal startup / legacy UI | `AhnWin52\AhnWin52Application.pas` creates `TGenealogyDataModule` and legacy main form. `GenealogyDataModule.InitializeDataAccess` uses `AHNWIN52_DATA_DIRECTORY`, falling back to the executable directory; it checks required interim Paradox `Table17`/`Table18` files and optionally uses `AHNWIN52_PXLIBRARY`. | **Partial.** The legacy main form still has no tenant-selection menu or general tenant-session boundary. Do not assume all tables follow the same path/provider setup. |
-| Read-only person/family browsing | `--read-only [directory]` runs a separate preview from `AhnWin52\Services\ReadOnlyPersonSearch.pas` and its form. It reads supported `AWD.DB`, optional `MRG.DB` and `sour2.DB` into an in-memory snapshot; tests cover name/number search, miss/reset, encoding, person/parent details, relationships, family links and navigation. The source documents CP850/locale/collation/source-resolution constraints and avoids legacy editing cursors. | **Verified bounded preview; not the normal application.** It now supports opening/switching directories from a File menu and may start without an active tenant. The older `--read-only <directory>` invocation remains supported. Preserve documented unsupported/ambiguous-data errors. |
-| Tenant open/switch and isolation | The read-only preview loads and validates the candidate directory (including optional relationship/source data) before replacing the current in-memory search state. On a load failure, the prior tenant label/data remain; a successful switch clears search, selection, details and navigation. The active directory is visible. | **Partial, read-only preview only.** No recent paths are persisted and the legacy normal startup/data module has not been moved to this lifecycle. The Linux form-level test for failed switch retention passed; fixture-backed successful switching, interactive GUI workflows and broader read-only permission cases remain unverified. |
-| Person and relationship editing | Normal app starts legacy data-bound UI; `GenealogyDataModule` exposes a mixture of `TSQLTable` and interim `TParadox` tables. Existing provider abstractions and write-buffer contract tests do not establish end-to-end UI write safety. | **Partial / gated.** Current wiring, transactional guarantees, sidecars and reopen correctness must be traced and verified before enabling new writes. |
+| Normal startup / legacy UI | A nonblank `AHNWIN52_DATA_DIRECTORY` selects the data module and legacy main form; an argument-free launch with no configured directory opens the empty preview. If initial configured-directory/table validation fails, a warning precedes that preview. `InitializeDataAccess` owns a native read-only connection/transaction and binds its datasets. | **Partial.** The fallback covers initial file-validation errors, not every startup exception. Required dummy-table reads, normal UI tenant selection and a complete session boundary remain open. |
+| Read-only person/family browsing | The default unconfigured launch and `--read-only [directory]` run a separate preview from `AhnWin52\Services\ReadOnlyPersonSearch.pas` and its form. It reads supported `AWD.DB`, optional `MRG.DB` and `sour2.DB` into an in-memory snapshot; tests cover name/number search, miss/reset, encoding, person/parent details, relationships, family links and navigation. The source documents CP850/locale/collation/source-resolution constraints and avoids legacy editing cursors. | **Verified bounded preview; not the normal application.** It supports selecting a tenant from a File menu. The older `--read-only <directory>` invocation remains supported. Preserve documented unsupported/ambiguous-data errors. |
+| Tenant open/switch and isolation | The read-only preview loads and validates the candidate directory (including optional relationship/source data) before replacing the current in-memory search state. On a load failure, the prior tenant label/data remain; a successful switch clears search, selection, details and navigation. The active directory is visible. | **Partial, read-only preview only.** A synthetic fixture-backed A→B→A form test passed on Windows and Linux, including filtered search, related-person history, cancellation, late candidate failure and unchanged tenant inventories/bytes. The picker outcome was simulated; earlier native picker smokes opened a first synthetic tenant. No recent paths are persisted. Broader permissions and legacy UI integration remain open. See [AW52-0021](Tickets/AW52-0021.md). |
+| Person and relationship editing | The data module's SQL datasets and native connection are read-only. Existing provider write-buffer contract tests do not establish end-to-end UI write safety. | **Gated.** Do not enable editing until transactional, sidecar and reopen guarantees are verified. |
 | Backup / restore | The Delphi reference test matrix includes legacy backup scenarios, but this inventory did not establish a Lazarus tenant backup/recovery workflow. | **Unknown / not evidenced in current product.** Require full file-family consistency, integrity verification and recoverable restore into an existing tenant before enabling. |
 | GEDCOM import/export | `Source\gedcom-import` contains a reusable-looking legacy object/parser/helper layer. `TGedComFile` has `LoadFromStream`/`WriteToStream`; `TGedComHelper.CreateNewHeader` sets `GEDC.VERS` to `5.5.1`. Separate tests exist in `Source\Test_Gen` and `FPC\fpcTestGedComFile.lpi`. The main `FPC\AHNWIN52.lpi` does not list the GEDCOM units/path; its FPCUnit runner tests a GEDCOM dialog cancellation flow, not parser conformance or tenant import/export. `AhnWin52\Unit26.pas` is a Windows-dependent reconstructed chooser, not proof of a connected portable workflow. | **Partial legacy assets; product integration and 5.5.1 conformance unknown.** Audit test fixtures and dependency portability before reuse; header version alone does not establish standards conformance. |
 | Additional reference functionality | `Delphi_Ahnenwin\docs\Unit-Zuordnung.md` maps 40 reference forms; `CrossReference.md` is an IDR method index. The test matrix explicitly separates builds/resource streaming from functional comparisons. | **Reference map available; coverage incomplete.** Prioritize workflows against observed/tested evidence rather than claiming blanket parity. |
 
+## Runtime path and writable-location audit
+
+The scoped [AW52-0022](Tickets/AW52-0022.md) preview smoke confirmed real
+installation write denial on Windows NTFS and Linux `tmpfs`, with unchanged
+installation and tenant inventories/hashes. Linux completed empty startup,
+native picker, synthetic search and close in one process with an isolated XDG
+home. Windows completed empty startup and an explicit-tenant search in separate
+processes; a genuinely isolated Windows profile is still needed for the native
+picker. These results do not prove the legacy main UI's full lifecycle.
+
+| Category | Observed behavior | Status / gap |
+|---|---|---|
+| Preview tenant files | `OpenTenantDirectory` normalizes the selected directory with `ExpandFileName`; `ReadOnlyPersonSearch` resolves `AWD.DB`, optional `MRG.DB` and `sour2.DB` under that directory and opens them read-only with write sharing denied while loading. No preview write path or process-CWD mutation was found. A relative directory argument is interpreted against the launch CWD once, then stored as an absolute directory. | **Bounded read-only behavior verified by source and preview tests.** Product startup from an unrelated CWD and non-mutating synthetic preview reads passed on both platforms; complete read-only-install and permission behavior remain unverified. |
+| Legacy startup/data | `AHNWIN52_DATA_DIRECTORY` selects the legacy data-module path; without it an argument-free launch opens the preview. The data module resolves static `.DB` names within the configured directory and supplies one native read-only connection and transaction to its datasets. | **Bounded integration verified.** A Linux UID-1000 test reads an unprotected synthetic table from a mode-`0555` tenant directory with mode-`0444` tables, confirms writes are denied, and verifies no sidecars or table changes. Dynamic names, unsupported formats, Windows permission behavior and complete UI switching remain open. |
+| Library configuration | The user prohibits pxlib. The product and tracked metadata probe no longer import FPC `TParadox` or configure that library. | **No product dependency.** DBParadox package registration and its own redistribution terms remain open. |
+| Preferences and installation | The user designated legacy `par.cfg` read-only. `TMainFormCloseActions.WriteCaptionConfiguration` now writes the existing 51-byte caption format as `par2.cfg` in the per-user `GetAppConfigDir(False)` directory. No FPC reader or migration was found. `FokoAbbreviationsForm` reads `foko.abk` beside the executable; the Delphi path inventory identifies it as a static read-only installation resource. | **Bounded close/configuration tests passed on Windows and Linux.** A Linux test proves the caption writer uses a separate writable destination while CWD is non-writable. Full-application and Windows read-only-install behavior remain unverified. |
+| Current working directory and cleanup | The close sequence no longer deletes `_q*.*`, `vorfa.txt` or `kn.txt` from the process CWD; files are intentionally retained. The unused hidden file-list controls with `C:\lazarus` directories were removed. No `SetCurrentDir` use was found in the application-owned Pascal sources searched. | **Bounded preservation and frame-streaming tests passed on Windows and Linux.** Output ownership, safe cleanup and broader arbitrary-CWD runtime behavior remain unresolved. |
+| Logs/cache/temp | Apart from caption configuration, no application-owned cache/temp or active log-path setup was found in the traced product code. Vendored libraries contain generic path/log helpers, but their use by this product was not established. | **Unknown / not configured.** Do not infer third-party capability is wired into the application. |
+| Backup/export | Legacy backup-related handlers are represented by reverse-engineered assembly comments in `FileRecordBackup.inc`/`datsich`, not a verified executable file-copy workflow. Unit18 stages output in an exclusively created sibling and publishes after a successful close; replacement changes file identity and does not preserve destination permissions/ACL. Unix output uses mode 0600 subject to umask; Windows inherits directory security. Cleanup is best effort. Unit16 still writes its selected destination directly. No complete tenant backup destination was established. | **Bounded Unit18 recovery tested on Windows and Linux.** Filesystem-specific rename/crash behavior, Unit16 recovery, broader permission and arbitrary-CWD behavior remain unverified. Backup/restore remains unverified. |
+
 ## Paradox driver and dependency findings
 
-- The product LPI declares package `DBParadox` and a relative source search path
-  `..\..\..\Components\Source\DBParadox`. From the project file's location this
-  resolves to
-  `C:\Projekte\Lazarus\Public_Genealogy\Components\Source\DBParadox`, which is
-  absent. The user confirmed the intended component checkout is
-  `C:\Projekte\Delphi\Components\Source\DBParadox`.
-- The fresh local Lazarus build resolved DBParadox source from that confirmed
-  location through this machine's Lazarus configuration/package registration.
-  The tests project's source paths contain the same project-relative path
-  mismatch. The dependency is present on the user's machine, but a clean
-  checkout/build environment still needs an explicit, reproducible way to
-  resolve the intended path rather than relying on an implicit registration.
+- The fresh [AW52-0020](Tickets/AW52-0020.md) probes used the identified,
+  unmodified DBParadox source and the actual read-only data module on Windows
+  and Linux GTK2 against disposable copies of all three approved dummy
+  tenants. Full `AWD`, `MRG`, `LOC` and `sour2` datasets failed on every
+  tenant with the provider's explicit non-ASCII alpha restriction; selected
+  numeric projections opened but lack an independent value oracle. The
+  120 copied family files and their inventories were unchanged and still
+  matched their sources. This is a confirmed SQLDB read blocker, not a
+  password diagnosis or a claim about the separate preview reader.
+- Additional isolated runs of ten existing DBParadox component tests passed
+  on Windows and Linux with no skips, covering selected read-only
+  lock/journal, write rejection and synthetic memo cases. An actual
+  data-module SQLDB projection independently matched synthetic ASCII
+  `vo.r.1900` components on both platforms without changing the two fixture
+  files. These results do not prove protected real-table memo/sidecar reads,
+  non-ASCII decoding, independent real-record values or full recovery.
+- The data module declares `Table20` as `FOKO.DBF`, used by the FOKO report
+  workflow, whereas the identified DBParadox source explicitly restricts
+  table extensions to `.DB`. This is a source-level format mismatch, not a
+  tested real-file result; [AW52-0026](Tickets/AW52-0026.md) tracks a
+  separate read-only DBF boundary.
+- A focused FPC 3.2.2 FCL-DB `TDbf` probe opened an independently specified
+  two-row CP437 DBF as read-only on Windows and Linux, but `AsWideString`
+  failed the expected accented name on both. Source inspection confirms
+  `ftString` bytes are copied directly; the `CodePage=437` property does not
+  decode those values. `TDbf` therefore requires an explicit conversion
+  boundary; using it without CP437 decoding is not accepted.
+- Read-only `TDbf` also opened a copied reference `FOKO.DBF` and its flagged
+  `FOKO.MDX` on both platforms without changing either file. This fixture has
+  14 fields but zero rows, so it supplies no production text oracle. Missing,
+  malformed and inaccessible-file probes produced explicit failures. The
+  FOKO report now uses a separate `TDbf`-to-`TBufDataset` snapshot, validates
+  the CP437 language ID and 14 character fields, and converts CP437 values
+  with the existing `CP437ToUTF8` helper. Only Unit21's report-preview getter
+  uses it; the editable grid remains bound to its original dataset.
+- A focused five-test FPCUnit suite passed on Windows and Linux. It verifies
+  CP437 names/places, textual dates, schema/code-page rejection, read-only
+  behavior, unchanged synthetic DBF bytes and no created sidecars. It does
+  not establish real-row text compatibility because the reference DBF is
+  empty. The adapter also opened that reference DBF as an empty read-only
+  `Table20` snapshot on Windows and Linux; the existing DBF and MDX SHA-256
+  hashes remained unchanged. The authoritative Windows product and test
+  projects built, and the test project compiled the new adapter and Unit21
+  integration from source. The obsolete
+  `Source\AhnWin52\AHNWIN51.lpi` selected a stale DBParadox unit during an
+  earlier build attempt and is not the authoritative target; see
+  [AW52-0026](Tickets/AW52-0026.md).
+- Product and test LPIs declare the registered `DBParadox` package; the
+  previously incorrect relative source path was removed. The user confirmed
+  the checkout is `C:\Projekte\Delphi\Components\Source\DBParadox`. Clean
+  environments still need reproducible package registration and licensing.
 - The resolved source includes `DBParadoxConnection`, SQLDB DML execution and
   family journal/lock/snapshot/publisher and primary/secondary-family modules.
   `DBParadoxFamilyLock` has Windows and Unix code branches. These facts show
   implementation assets exist in that external checkout; they do **not** prove
   the Lazarus application uses all those paths, Linux builds, package
   redistribution rights or production-safe behavior.
-- The current component suite verifies bounded synthetic SQLDB reads and
+- The previously run component suite verifies bounded synthetic SQLDB reads and
   transaction-scoped DML plus staged file-family publication. Publisher tests
   exercise injected failures, compensation, journals, repeated recovery and
   process termination at publication boundaries; primary and secondary
   family adapters are validated with synthetic templates. This extends older
   builder-only notes, which predate the inspected current checkout.
-- The driver explicitly rejects writes spanning multiple tables in one SQLDB
-  transaction, commit/rollback-retaining, and memo/blob operations. Some
-  record forms are rejected explicitly. These are provider limits, not silent
-  success cases.
-- `GenealogyDataModule.pas` uses `TParadox` for interim `Table17`/`Table18`
-  under FPC and `TSQLTable` for many other tables; it also imports
-  `Cmp_SQLTable`. No direct `TDBParadoxConnection` reference was found in the
-  inspected AhnWin52 Pascal source. Trace the actual registered `TSQLTable`
-  connection and the `Cmp_SQLTable` source/package before asserting that the
-  tested SQLDB DML and family publisher power application writes.
+- The previously tested driver rejected writes spanning multiple tables in
+  one SQLDB transaction, commit/rollback-retaining, and memo/blob operations.
+  The current independently changing component needs fresh verification.
+- `GenealogyDataModule.pas` now uses `TSQLTable` for `Table17`/`Table18` and
+  supplies its SQLDB datasets with one tenant-scoped native connection and
+  transaction. `TSQLTable.TableName` generates SQL rather than resolving a
+  physical path; the connection roots table access in the selected directory.
+  The connection and datasets are read-only. Do not claim that provider DML
+  or family publication powers application writes.
 - The inspected DBParadox source directory did not expose a package manifest or
   license/readme file at its top level. **License and dependency
   redistribution terms remain unknown** and need confirmation from the owner
@@ -70,9 +167,102 @@ parity.
 - `DevOps\AhnWin-Next-Reconstruction-Slices.md` records earlier limitations
   for Paradox writing/integration. The current external checkout now has
   synthetic SQLDB DML/family publication and recovery implementation/tests;
-  reconcile the older record with this source. App wiring and reference
+  reconcile the older record with this source. Complete app workflows and reference
   interoperability remain open, so this is not evidence to enable production
   writes.
+
+### Earlier dummy-tenant provider probes
+
+These observations precede the new connection-level read-only mode.
+
+- The user confirmed the `AHNENWIN Test`, `AHNENWIN_Muster` and
+  `AHNENWIN_Test2` directories under `C:\ProgramData` contain backed-up dummy
+  data. Two were copied into the session workspace: 28 table families and
+  156 files per copy, verified against the originals with SHA-256. No
+  password or record values were collected.
+- A temporary harness manually assigned a `TDBParadoxConnection` and
+  `TSQLTransaction` to three of the actual data module's `TSQLTable` components
+  with `ReadOnly=True`. On Windows and WSL/Linux (GTK2, copies on the Windows
+  filesystem), `Table37` read the unprotected `ndh.db`: one and two rows
+  respectively in the two different tenants. Protected `AWD.DB` failed with
+  `EDBParadoxFileReadError`; `FOKO.DBF` failed as an unsupported extension.
+  This is a harness result, not integrated application wiring.
+- In each copy, 23 of 27 `.DB` tables had nonzero encryption markers as
+  interpreted by the reader. Direct SELECTs on protected `AWD.DB`, `MRG.DB`,
+  `LOC.db` and `NUMRES.DB` were rejected. Unprotected `occ.db`, `lfbh.db`
+  and `ahntab.DB` failed on unsupported Paradox autoincrement type 22.
+- The SELECT probes created eight zero-byte `.dbparadox.lock` files per copy,
+  including for rejected protected tables. All 156 copied family files still
+  matched their originals. Source inspection shows that SELECT also invokes
+  `RecoverWhileLocked`; no pending journal was present in these probes, so
+  recovery mutation was not observed.
+- A separate Linux probe used a fresh family copy in a mode-`0555` temporary
+  directory as UID 1000. Reading the unprotected table failed with
+  `EDBParadoxFamilyLockError`/permission denied; no family file changed and
+  no lock file was created. Therefore `TSQLTable.ReadOnly` does not provide
+  the required non-mutating or non-writable-tenant behavior.
+- The user's password is not needed in chat or automated tests. These earlier
+  probes did not implement credential setup or protected-table support; see
+  the later evidence below and [AW52-0019](Tickets/AW52-0019.md).
+- The existing masked legacy password dialog now clears its edit control on
+  confirmation, cancellation/hide and failed session calls. Ten synthetic
+  FPCUnit cases passed on Windows and Linux GTK2, including modal OK and
+  Cancel. This dialog is not wired to the provider, its earlier session
+  operations are not rolled back on cancel, and clearing a control does not
+  guarantee all managed-string or OS memory copies are erased.
+
+### Integrated native read-only evidence
+
+- The user explicitly prohibits pxlib. The normal data module, its graphics
+  test double, project search paths and tracked metadata probe no longer
+  depend on FPC's `TParadox`/pxlib. Windows and Linux product binaries
+  contained no `pxlib` strings in the checked builds.
+- Explicit `AHNWIN52 --set-passwd` setup stores a confirmed masked password in
+  the current user's Windows Credential Manager under the supplied backup
+  tool's target, with the same UTF-16LE blob. On Linux it uses Secret Service
+  with schema `org.ahnwin52.Credentials` and a `target` attribute. Both
+  reject a password argument and have no plaintext-file fallback. Linux
+  requires an encrypted persistent keyring; backend configuration cannot be
+  independently verified by the application. Consumption of this stored
+  credential by DBParadox is not established and password handling belongs
+  to the component. The backup cipher is attributed to GPL-2.0 pxlib. The
+  user approved source reuse without a pxlib runtime dependency; the
+  component contains a Pascal cipher, but provenance and licensing are not
+  established. An earlier reader used the file's encryption value without
+  validating a password.
+- Windows tests used a separate random Credential Manager target and verified
+  the native blob format, round trip and deletion. Linux tests used a private,
+  encrypted temporary keyring, verified retrieval through an independent Secret
+  Service client and after daemon restart, checked that the keyring file did
+  not contain the synthetic value as plaintext, and checked explicit failure
+  when the service was absent. The actual user credential was never accessed.
+- `TDBParadoxConnection.ReadOnlyAccess` rejects DML and mode changes while
+  connected. It takes a shared read-only lock if a family sidecar already
+  exists, creates no sidecar, does not recover journals, rejects pending
+  journals and coordinated writers, and checks for a lock appearing during
+  a read when none existed. External non-DBParadox writers do not honor this
+  protocol and must be stopped; their concurrent activity cannot be detected
+  or made safe by this mode.
+- A session-local runner initialized the actual data module and read `ndh.db`
+  from two sets of three verified dummy-table copies on Windows and Linux.
+  The sets returned two and one rows respectively; protected `AWD.DB` and
+  DBF were rejected explicitly. No row contents were recorded. SHA-256
+  checks and inventories confirmed that the copied files and checked
+  original files were unchanged.
+- On the Linux permission-enforcing temporary filesystem as UID 1000, the
+  integrated module also read the copied unprotected table in a mode-`0555`
+  directory with mode-`0444` files. Its three file hashes and inventory
+  remained unchanged. This does not establish safety with non-cooperating
+  external writers or complete tenant-level snapshot consistency.
+- The earlier data-module integration suite passed 6 tests on Windows and 7 on Linux,
+  including tenant isolation, the then-present encrypted-table rejection,
+  Unicode/spaced paths, a persistent autoincrement field, an unrelated working
+  directory and Linux ambiguous case rejection. Projected autoincrement fields
+  in copies of `occ.db`, `lfbh.db` and `ahntab.DB` were also read on both
+  platforms; all six copies and originals retained their hashes and no
+  sidecars appeared. Autoincrement table writes remain gated. The legacy
+  graphic-form suite passed 17 tests on Windows. Comprehensive protected
+  reads, DBF, memo and complete encoding coverage remain open.
 
 ## Delphi/IDR reference traceability
 
@@ -86,43 +276,111 @@ parity.
 
 ## Test evidence and limitations
 
-- Fresh Windows product build after the portability edits: **exit 0**,
+- The latest Windows Lazarus test-project build and full suite passed **748
+  tests, 0 errors, 0 failures, 13 ignored**. The latest Linux GTK2 test-project
+  build and full suite passed **748 tests, 0 errors, 0 failures, 25 ignored**.
+  The former five Linux PDF-export skips were resolved by AW52-0025; the
+  focused portable-writer, Unit15 and Unit23 suites all pass. The Linux run
+  used an isolated Lazarus profile and a session-local `libsqlite3.so` alias
+  to the installed `libsqlite3.so.0`; that alias was created in the same WSL
+  session as the runner.
+- Latest isolated direct FPC product builds passed on Windows and Linux
+  against the same unmodified provider snapshot, with 37 warnings and 13 notes
+  on each. They do not compile the separate FOKO workflow; its focused runner
+  does. All 20 snapshot files still matched the live provider after the builds.
+  An earlier Windows FPCUnit project passed **714 tests, 0 errors,
+  0 failures, 13 ignored**. No Lazarus package rebuild is implied for the
+  direct builds. The snapshot's
+  `DBParadoxConnection.pas` SHA-256 is
+  `111E164498626C69CA3DE706CADCA30F0CB253CDAD287BA40EE3669379185A8E`;
+  the SHA-256 of the session's sorted 20-file source manifest is
+  `82DF96702587C3CED4B70EB5A0472E1CE1D829C42509F18DCE5BF063BE916203`.
+- The latest isolated data-module suite passed 6 Windows and 8 Linux tests,
+  including a synthetic encrypted read with unchanged table bytes and no
+  lock sidecar. Eight focused close/configuration tests passed on Windows
+  and nine on Linux, including a non-writable working-directory case. These are bounded results, not full-tenant or UI validation.
+- After removing the unused developer-path file browsers from the edit frame,
+  the focused frame suite passed 16 tests on each platform and the full
+  Windows suite passed 714 tests, 0 errors, 0 failures and 13 ignored before
+  the later Unit18 export fix. The
+  Linux test runner used a session-local SQLite runtime link. On WSL, package links
+  for CmpSQLTable and DBParadox were registered in an isolated Lazarus profile;
+  a fresh Linux GTK2 product build passed using a temporary project copy with
+  an isolated unit-output directory. The regular shared output contains a
+  stale duplicate `DBParadoxFileReader.ppu` (source unavailable there and RTL
+  checksum mismatch); it was not modified. The latest full Linux FPCUnit
+  project builds and passes with 748 tests and 25 ignored. Portable PDF output
+  is covered by AW52-0025; its raster/searchability and font limitations are
+  documented in that ticket.
+- Unit18 save-dialog, export and save-button suites passed 25 Windows tests,
+  including simulated iteration/write and publication failures, successful
+  replacement and direct-writer byte compatibility in a spaced Unicode
+  directory. An isolated Linux workflow probe also passed iteration/write and
+  publication failures, abandoned staging, replacement, byte and mode checks;
+  it did not compile the Windows-only form. Network filesystem semantics and
+  power-loss durability were not tested.
+- Earlier Windows product build after the portability edits: **exit 0**,
   x86_64-win64, Lazarus 4.8 / FPC 3.2.2; 19 warnings, 724 hints, 18 notes.
-- Latest Windows product build command exited 0 (Lazarus reported the product
-  was up to date). Fresh Windows test project build: **exit 0**, 483 warnings,
-  1,715 hints, 120 notes. FPCUnit freshly reported **697 tests, 0 errors,
-  0 failures, 13 ignored**.
-  Optional fixture variables were cleared; the ignored cases do not verify
-  native provider behavior or BDE compatibility.
-- Latest WSL Linux GTK2 product build: **exit 0**, Lazarus 4.8 / FPC 3.2.2,
-  354,548 lines compiled; 19 warnings, 724 hints, 18 notes.
-- On 2026-12-07, an isolated Linux profile linked a copy of the user-supplied
-  HtmlViewer 11.8 package. The full test build compiled `HtmlView` and
-  `Unit10`, then exited 2 on `ReportPdfFilePublisher.pas`: `Can't find unit
-  Windows`. A temporary portability probe also reached
-  `MormotPdfReportWriter.pas`, where `TPdfDocumentGdi` is unavailable because
-  the mORMot PDF unit is Windows-only. The probe was reverted; neither
-  portability fix nor full Linux FPCUnit success is claimed.
-- On 2026-12-07, a session-local runner containing only the existing
+- Earlier Windows product and test builds exited 0. The full FPCUnit run
+  reported **711 tests, 0 errors, 0 failures, 13 ignored**. The ignored
+  cases do not verify fixture-backed provider behavior or BDE compatibility.
+- Earlier WSL Linux GTK2 product build: **exit 0**, Lazarus 4.8 / FPC 3.2.2,
+  109,922 lines compiled; 4 warnings, 241 hints, 1 note.
+- Earlier Linux builds initially failed at Windows-specific PDF units. The
+  portable PDF blocker is now resolved in
+  [AW52-0025](Tickets/AW52-0025.md): `FpPdfReportWriter` bridges arbitrary
+  canvas pages through raster images, and Unit15 uses LazReport's native
+  fpPDF filter. The Unit15 page-header/detail-band boundary was corrected and
+  synthetic row content now appears in prepared output. Windows focused
+  writer/Unit15/FOKO suites passed 6/27/17 tests with no Windows ignores; Linux
+  passed the same counts with one Unit15 and two Unit23 Windows-only form
+  ignores. A new synthetic regression verifies that distinct prepared FOKO
+  pages render differently. The latest full suites passed 748 Windows tests
+  (13 ignored) and 748 Linux tests (25 ignored), with no errors or failures and
+  no remaining PDF-export skips. Independent `pypdf` inspection verified all
+  five metadata fields, generic/FOKO page geometry and nonblank embedded
+  images. Multi-page Unit15 output contains the initial two rows and all 98
+  distinct appended identifiers (`P003`–`P100`) across two pages; FOKO's two
+  page images match their corresponding rendered pages and are distinct.
+  The generic output remains raster-only and its
+  font appearance depends on LCL rendering; Unit15's EMF canvas route remains
+  unsupported on Unix. The unused legacy GDI writer is not verified on Linux.
+- An earlier session-local runner containing only the existing
   `TTestAHW52ReadOnlyPersonSearch` suite built and ran under WSL GTK2/X11
   with a locally generated `de_DE.UTF-8` locale: **16 tests, 0 errors,
   0 failures, 2 ignored**. The ignored tests require synthetic BDE fixtures;
   they cover actual Paradox file reads and source collation. The other tests
   include form-level invalid-switch retention but do not prove interactive
   application startup, successful tenant switching or permission handling.
+- The focused `TTestAHW52ReadOnlyPersonSearch` suite now has **25 tests,
+  0 errors, 0 failures, 2 ignored** on both platforms. It covers initial
+  selection, cancellation and search using a synthetic spaced/Unicode path,
+  a failed switch retaining the current result, valid and invalid source key
+  schemas, given-name-only search and filtered result navigation, navigation
+  across a bounded neighboring-person overview, and alphanumeric legacy date
+  components. A Windows product GUI smoke verified the given-name search with
+  synthetic data. The optional source-collation and external-fixture reads
+  remain unverified.
+- Product GUI smoke tests used an unrelated CWD and synthetic tenant files.
+  Windows and Linux GTK2 verified native picker cancellation, selecting and
+  searching a tenant in a spaced Unicode path, an empty window, explicit
+  preview arguments, configured validation-error recovery and graceful close.
+  Linux used an isolated Xvfb display. Neither platform changed the synthetic
+  table or made sidecars.
 - WSL's globally installed locales remain `C`, `C.utf8` and `POSIX`; the
   temporary locale was generated from installed locale source with
   `localedef --no-archive` and used via `LOCPATH`, without system changes.
-- No production or genealogy data was opened; no tenant fixture was generated
-  or mutated.
-- The separate DBParadox component suite was run only from an isolated copy
-  with synthetic temporary fixtures. All optional `DBPARADOX_*` inputs were
-  cleared, so no external or BDE fixture was consumed.
-- No full Linux test run or interactive application GUI runtime, clean Lazarus
-  profile, dependency redistribution
-  review, BDE-authored fixture comparison, normal-application tenant switch,
-  complete Paradox provider conformance or application-level
-  backup/restore/import/export was verified.
+- The earlier baseline runs used synthetic fixtures and verified copies of
+  user-authorized dummy tables. The later user-supplied sample-tenant check
+  above was read-only and did not log records.
+- The DBParadox component suite used synthetic temporary fixtures and an
+  explicitly configured conformance vector. Five BDE-dependent cases were
+  ignored on each platform.
+- The full Linux test suite is verified as a build/run, but Linux PDF
+  rendering, source-title collation with fixtures, dependency redistribution,
+  normal-application tenant switch,
+  complete Paradox provider conformance and application-level
+  backup/restore/import/export remain unverified.
 
 ## Next evidence gates
 
@@ -130,22 +388,20 @@ parity.
    `C:\Projekte\Delphi\Components\Source\DBParadox` reproducible from the
    project or an explicitly documented dependency checkout; identify version
    and license.
-2. Trace the product's actual `TSQLTable`/`TParadox` connection wiring and
-   reconcile the existing DevOps writer notes with current provider source.
-3. Configure and run the skipped BDE-authored reader/deleted-row and
-   publisher/recovery comparison cases using explicitly approved disposable
-   fixtures; never use production files.
-4. Trace `Cmp_SQLTable`/`TSQLTable` registration into
-   `TDBParadoxConnection`/family publication and demonstrate application-level
-   commit/reopen before enabling writes.
-5. Resolve Windows-specific PDF publication and mORMot GDI rendering in the
-   Linux test dependency graph without silently skipping supported behavior;
-   then run full Linux FPCUnit. Run source-title cases with approved synthetic
-   fixtures and a language-aware UTF-8 collation locale. Separately exercise
-   interactive GUI runtime on a supported desktop session.
-6. Extend the read-only preview lifecycle into the normal application only
-   after path/provider dependencies and tenant-bound data-module ownership are
-   established. Exercise GUI switching, cancellation, inaccessible paths,
+2. Extend the bounded native data-module wiring to protected tables, required
+   field types and an explicit normal-UI tenant lifecycle without pxlib.
+3. Verify required reader, deleted-row and publisher/recovery behavior using
+   synthetic or user-authorized disposable fixtures; never use production
+   files. BDE comparison is not required.
+4. Trace a future write path into `TDBParadoxConnection`/family publication
+   and demonstrate application-level commit/reopen before enabling writes.
+5. Portable generic-canvas and actual-report PDF paths are complete in
+   AW52-0025, with metadata, custom sizes, publication failures and Linux
+   export coverage validated. Run source-title cases with approved synthetic
+   fixtures and a language-aware UTF-8 locale. Separately exercise interactive
+   GUI runtime on a supported desktop session.
+6. Extend the read-only preview lifecycle into the normal application after
+   protected data is supported. Exercise GUI switching, cancellation, inaccessible paths,
    Unicode/spaced paths and repeated switches on each supported OS.
 7. Map exact Delphi workflows to current Lazarus units and tests, including
    backup/restore and GEDCOM 5.5.1.

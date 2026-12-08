@@ -38,6 +38,9 @@ type
     /// Prepares and writes the report through a caller-selected PDF provider.
     procedure ExportToPdf(const AMetadata: TReportPdfMetadata;
       const AFileName: string; const AWriter: IReportPdfWriter);
+    /// Exports the prepared report through the native LazReport fpPDF filter.
+    procedure ExportPreparedReportToPdf(const AMetadata: TReportPdfMetadata;
+      const AFileName: string);
     /// Dataset supplied by the caller; ownership remains with the caller.
     property DataSet: TDataSet read FDataSet;
     /// Loaded LazReport template and prepared report.
@@ -47,7 +50,8 @@ type
 implementation
 
 uses
-  SysUtils, Unit15ListReportTemplateResource;
+  SysUtils, Unit15ListReportTemplateResource,
+  PreparedLazReportPdfWriter;
 
 const
   RequiredFields: array[0..14] of string = (
@@ -158,8 +162,13 @@ var
 begin
   RequirePreparedPage(AIndex);
   pageInfo := FReport.EMFPages[AIndex];
+  {$IFDEF UNIX}
+  Result.WidthPoints := Round(pageInfo^.pgWidth * 72 / 254);
+  Result.HeightPoints := Round(pageInfo^.pgHeight * 72 / 254);
+  {$ELSE}
   Result.WidthPoints := pageInfo^.pgWidth;
   Result.HeightPoints := pageInfo^.pgHeight;
+  {$ENDIF}
   if pageInfo^.pgOr = poLandscape then
     Result.Orientation := rpoLandscape
   else
@@ -172,7 +181,13 @@ begin
   RequirePreparedPage(AIndex);
   if ACanvas = nil then
     raise EArgumentNilException.Create('ACanvas');
+  {$IFDEF UNIX}
+  raise EReportPdfError.Create(
+    'Unit15 EMF pages cannot be rendered to TCanvas on this platform; ' +
+    'use ExportPreparedReportToPdf.');
+  {$ELSE}
   FReport.EMFPages.Draw(AIndex, ACanvas, ATargetBounds);
+  {$ENDIF}
 end;
 
 procedure TUnit15ListReport.ExportToPdf(
@@ -190,6 +205,15 @@ begin
   finally
     pageSource := nil;
   end;
+end;
+
+procedure TUnit15ListReport.ExportPreparedReportToPdf(
+  const AMetadata: TReportPdfMetadata; const AFileName: string);
+begin
+  if not PrepareReport then
+    raise EReportPdfError.Create(
+      'LazReport did not prepare the Unit15 list report.');
+  ExportPreparedLazReportToPdf(AMetadata, FReport, AFileName);
 end;
 
 end.

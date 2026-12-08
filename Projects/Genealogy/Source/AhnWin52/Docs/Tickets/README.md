@@ -35,20 +35,30 @@ or genealogy records in tickets.
 | [AW52-0001](AW52-0001.md) | Create DevOps plan and ticket foundation | P0 | Review |
 | [AW52-0002](AW52-0002.md) | Baseline and traceability inventory | P0 | Review |
 | [AW52-0003](AW52-0003.md) | Reproducible Windows/Linux gates | P0 | Blocked |
-| [AW52-0004](AW52-0004.md) | Portability and writable path audit | P0 | Ready |
-| [AW52-0005](AW52-0005.md) | Open and switch tenant | P1 | In Progress |
-| [AW52-0006](AW52-0006.md) | Tenant storage boundary | P1 | Ready |
-| [AW52-0007](AW52-0007.md) | Read-only capability and write gating | P1 | Ready |
-| [AW52-0008](AW52-0008.md) | Person search and family navigation | P1 | Ready |
+| [AW52-0004](AW52-0004.md) | Portability and writable path audit | P0 | Blocked |
+| [AW52-0005](AW52-0005.md) | Open and switch tenant | P1 | Blocked |
+| [AW52-0006](AW52-0006.md) | Tenant storage boundary | P1 | Blocked |
+| [AW52-0007](AW52-0007.md) | Read-only capability and write gating | P1 | Blocked |
+| [AW52-0008](AW52-0008.md) | Person search and family navigation | P1 | Blocked |
 | [AW52-0009](AW52-0009.md) | Gated person and relationship editing | P2 | Blocked |
 | [AW52-0010](AW52-0010.md) | Paradox provider conformance gates | P0 | Blocked |
-| [AW52-0011](AW52-0011.md) | Tenant backup and verification | P1 | Ready |
+| [AW52-0011](AW52-0011.md) | Tenant backup and verification | P1 | Blocked |
 | [AW52-0012](AW52-0012.md) | Recoverable restore into existing tenant | P1 | Blocked |
-| [AW52-0013](AW52-0013.md) | GEDCOM 5.5.1 export | P2 | Ready |
+| [AW52-0013](AW52-0013.md) | GEDCOM 5.5.1 export | P2 | Blocked |
 | [AW52-0014](AW52-0014.md) | GEDCOM import and merge | P2 | Blocked |
 | [AW52-0015](AW52-0015.md) | GEDCOM 7 feasibility assessment | P3 | Blocked |
-| [AW52-0016](AW52-0016.md) | Usability, diagnostics and feature mapping | P2 | Ready |
+| [AW52-0016](AW52-0016.md) | Usability, diagnostics and feature mapping | P2 | Blocked |
 | [AW52-0017](AW52-0017.md) | Windows/Linux release validation | P1 | Blocked |
+| [AW52-0018](AW52-0018.md) | Connect GenealogyDataModule to DBParadox | P1 | Blocked |
+| [AW52-0019](AW52-0019.md) | Safe protected-tenant reads | P0 | Blocked |
+| [AW52-0020](AW52-0020.md) | Verify protected tenant reads | P0 | Blocked |
+| [AW52-0021](AW52-0021.md) | Verify isolated preview tenant switches | P1 | Review |
+| [AW52-0022](AW52-0022.md) | Verify preview startup from a read-only installation | P0 | Blocked |
+| [AW52-0023](AW52-0023.md) | Evaluate portable fpPDF report export | P0 | Review |
+| [AW52-0024](AW52-0024.md) | Correct FOKO report content and layout | P1 | Done |
+| [AW52-0025](AW52-0025.md) | Implement portable PDF export without losing contracts | P0 | Done |
+| [AW52-0026](AW52-0026.md) | Establish read-only FOKO DBF access | P2 | Review |
 
-Ticket 0001 is marked Review because these documents have been drafted but
-still need review and independent acceptance; no tests are represented as run.
+Tickets 0001/0002 remain in Review pending independent acceptance. Tickets
+0020–0023 are bounded evidence slices that do not alter parent safety gates;
+0024–0026 track separate follow-up implementation and compatibility work.

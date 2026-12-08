@@ -58,6 +58,75 @@ Validate packaging, startup, paths, permissions and representative workflows
 on both Windows and Linux. GEDCOM 7 is a separate assessment; no compatibility
 claim is made before a dedicated implementation and conformance tests.
 
+## Blocker-resolution sequence
+
+The ticket files remain the source of truth: AW52-0001 and AW52-0002 are in
+Review and AW52-0003–0019 remain Blocked. The declared ticket dependencies
+contain no cycle, but several parents combine independently executable
+read-only investigations with broader write, PDF or release gates. Bounded
+evidence slices AW52-0020–0023 have been added to the queue without changing
+the parent tickets' statuses or acceptance criteria.
+
+1. **Review and make bounded work claimable.** Complete the independent review
+   of AW52-0001/0002. AW52-0020–0023 separate protected reads, two-tenant
+   preview switching, installation permissions and portable PDF feasibility.
+   Each uses already available baseline evidence and can proceed without
+   assuming its parent ticket is accepted. A completed slice does not by
+   itself close a broader parent ticket or relax its safety gates.
+2. **Prove required tenant reads** (AW52-0018/0019). Use an identified,
+   unmodified DBParadox snapshot and synthetic fixtures or verified disposable
+   copies of the authorized dummy tenants. Verify required fields and record
+   values against independent known expectations for the tables needed by
+   browsing, including protected tables, encoding and legacy dates; do not
+   log record values. Where no independent expectation exists, record the
+   limitation rather than claiming correctness. Check table-family hashes,
+   inventories, lock/journal failure behavior and non-writable access on
+   Windows and Linux. Stop non-DBParadox writers during reads because they do
+   not participate in its locking protocol. Classify unsupported memo and DBF
+   use by workflow. Give reproducible provider failures to the DBParadox owner;
+   credential handling stays in DBParadox and no application password gate is
+   added. Neither BDE comparison nor a pxlib dependency is required.
+3. **Prove paths and permissions** (AW52-0004). Complete the path ownership
+   map and run startup, tenant selection and close from disposable,
+   write-denied installations on both platforms, with a separate user profile
+   and arbitrary working directory. Exercise denied tenant access and
+   readable/non-writable tenants; verify no installation or tenant mutation.
+   Keep legacy `par.cfg` read-only and app-owned settings separate.
+4. **Complete read-only tenant lifecycle** (AW52-0005/0006/0007/0008).
+   First test synthetic A-to-B-to-A switches in the preview, cancellation
+   and failed candidates, including search, related-person history and
+   tenant identity. Then integrate the lifecycle with the normal UI using the
+   verified read contract, release old resources and invalidate tenant-scoped
+   state. On both platforms verify no cross-tenant data, clear unsupported or
+   permission errors, and disabled writes. Read-only milestones should not
+   require unrelated write or PDF completion, but parent tickets remain
+   blocked until their recorded dependencies are accepted or formally revised.
+5. **Replace the Windows-only PDF path** (AW52-0003), independently of
+   tenant-read investigations. The portable generic canvas bridge and native
+   Unit15 LazReport route are complete in
+   [AW52-0025](Tickets/AW52-0025.md); focused exports and the full FPCUnit
+   suites passed on Windows and Linux, and synthetic PDFs were independently
+   inspected for metadata, geometry, content and image ink. The generic
+   bridge rasterizes at 96 DPI, so its text is not searchable and its fonts
+   depend on LCL rendering; Unit15's native route preserves vector text, while
+   its EMF canvas rendering remains unsupported on Unix. The legacy GDI
+   writer is not validated on Linux. FOKO DBF source compatibility remains a
+   separate [AW52-0026](Tickets/AW52-0026.md) slice.
+6. **Prove writes, backup and recovery** (AW52-0010/0011/0012). Refresh the
+   provider capability matrix on disposable full file families, including
+   indexes, memos, locking, commit/reopen and injected failures. Inventory
+   backup contents and establish a consistent snapshot; implement and verify
+   backup before recoverable restore with explicit confirmation and a
+   verified pre-restore backup. Editing and relationship writes
+   (AW52-0009) stay disabled until their per-operation provider and recovery
+   guarantees are established.
+7. **Deliver interoperability and releases by scope.** GEDCOM 5.5.1 export
+   (AW52-0013) can advance with a verified read contract and mapping without
+   waiting for write readiness. Import/merge (AW52-0014) still needs defined
+   conflict rules and proven write, backup and restore gates. Validate only
+   the workflows actually included in a release (AW52-0017); confirm
+   DBParadox provenance and redistribution terms before distribution.
+
 ## Critical gates
 
 - Building/streaming forms is not functional parity.

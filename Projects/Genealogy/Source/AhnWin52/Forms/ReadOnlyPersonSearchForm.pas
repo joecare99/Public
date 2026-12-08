@@ -15,7 +15,8 @@ type
     FPartnershipsAvailable: Boolean;
     FSourceMetadataAvailable: Boolean;
     FProvider: IIndexedLookupProvider;
-    FCandidateNumbers, FRelatedNumbers, FHistory: TTable9RecordNumbers;
+    FCandidateNumbers, FGivenNameMatches, FRelatedNumbers,
+      FHistory: TTable9RecordNumbers;
     FCurrentNumber: LongInt;
     FSurname, FGivenNames: TEdit;
     FCandidates, FRelated: TListBox;
@@ -24,6 +25,7 @@ type
     FStatus: TLabel;
     FActiveTenantLabel: TLabel;
     FActiveTenantDirectory: string;
+    FUpdatingCandidates: Boolean;
     procedure Search(Sender: TObject);
     procedure ClearSearch(Sender: TObject);
     procedure SelectTenant(Sender: TObject);
@@ -34,7 +36,10 @@ type
     procedure RelatedKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ResetNavigation;
     procedure ClearPerson;
+    procedure ShowOverview(Number: LongInt);
     procedure ShowPerson(const Person: TSearchPerson);
+  protected
+    function SelectTenantDirectory(out Directory: string): Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     procedure SetPeople(const People: TSearchPeople;
@@ -46,8 +51,28 @@ type
 implementation
 
 uses
-  SysUtils, Controls, ExtCtrls, LCLType, Dialogs, Menus,
-  PersonSearchLookupRequest;
+  SysUtils, Controls, ExtCtrls, LCLType, Dialogs, Menus;
+
+function HasTextDatePart(const Year, Month, Day: string): Boolean;
+var
+  Value: string;
+  I: SizeInt;
+begin
+  Value := Year + Month + Day;
+  for I := 1 to Length(Value) do
+    if not (Value[I] in ['0'..'9', ' ']) then Exit(True);
+  Result := False;
+end;
+
+function DisplayEventDate(const Year, Month, Day: string): string;
+begin
+  if (Year = '') and (Month = '') and (Day = '') then Exit('');
+  if HasTextDatePart(Year, Month, Day) then
+    Exit(Day + '.' + Month + '.' + Year);
+  if (Year <> '') and (Month = '') and (Day = '') then
+    Exit(Year);
+  Result := Format('%s / %s / %s (J/M/T)', [Year, Month, Day]);
+end;
 
 constructor TReadOnlyPersonSearchForm.Create(AOwner: TComponent);
 var
@@ -96,7 +121,7 @@ begin
   LabelControl.SetBounds(12, 12, 245, 18);
   LabelControl := TLabel.Create(Self);
   LabelControl.Parent := Panel;
-  LabelControl.Caption := '&Vornamen (exakt)';
+  LabelControl.Caption := '&Vornamen';
   LabelControl.FocusControl := FGivenNames;
   LabelControl.SetBounds(269, 12, 200, 18);
 
@@ -120,6 +145,7 @@ begin
   FStatus.Name := 'lblStatus';
   FStatus.Parent := Panel;
   FStatus.SetBounds(12, 66, 660, 18);
+  FStatus.Caption := 'Bitte wählen Sie unter Datei einen Mandanten aus.';
   FActiveTenantLabel := TLabel.Create(Self);
   FActiveTenantLabel.Name := 'lblActiveTenant';
   FActiveTenantLabel.Parent := Panel;
@@ -192,7 +218,6 @@ begin
   FResetButton.Enabled := False;
   FCandidates.Enabled := False;
   FRelated.Enabled := False;
-  ActiveControl := FSurname;
 end;
 
 procedure TReadOnlyPersonSearchForm.SetPeople(const People: TSearchPeople;
@@ -237,64 +262,81 @@ begin
   FActiveTenantLabel.Caption := UTF8String('Mandant: ' + NewDirectory);
 end;
 
-procedure TReadOnlyPersonSearchForm.SelectTenant(Sender: TObject);
+function TReadOnlyPersonSearchForm.SelectTenantDirectory(
+  out Directory: string): Boolean;
 var
   Dialog: TSelectDirectoryDialog;
 begin
+  Directory := '';
   Dialog := TSelectDirectoryDialog.Create(Self);
   try
     Dialog.Title := 'Mandantenverzeichnis öffnen';
     if DirectoryExists(FActiveTenantDirectory) then
       Dialog.InitialDir := FActiveTenantDirectory;
-    if Dialog.Execute then
-      OpenTenantDirectory(Dialog.FileName);
+    Result := Dialog.Execute;
+    if Result then
+      Directory := Dialog.FileName;
   finally
     Dialog.Free;
   end;
+end;
+
+procedure TReadOnlyPersonSearchForm.SelectTenant(Sender: TObject);
+var
+  Directory: string;
+begin
+  if SelectTenantDirectory(Directory) then
+    OpenTenantDirectory(Directory);
 end;
 
 procedure TReadOnlyPersonSearchForm.ClearSearch(Sender: TObject);
 begin
   FSurname.Clear;
   FGivenNames.Clear;
+  FGivenNameMatches := nil;
   FCandidateNumbers := nil;
   FCandidates.Clear;
   ResetNavigation;
   ClearPerson;
-  FStatus.Caption := 'Suche nach Personen-Nr. oder nach exaktem Namen.';
+  FStatus.Caption := 'Suche nach Personen-Nr. oder Namensanfang.';
   ActiveControl := FSurname;
 end;
 
 procedure TReadOnlyPersonSearchForm.Search(Sender: TObject);
 var
   Number: LongInt;
-  SearchResult: TIndexedLookupResult;
   Person: TSearchPerson;
-  Key: string;
+  Key, GivenKey: string;
 begin
+  FGivenNameMatches := nil;
   FCandidateNumbers := nil;
   FCandidates.Clear;
   ResetNavigation;
   ClearPerson;
   FStatus.Caption := '';
   Key := Trim(FSurname.Text);
-  if Key = '' then
+  GivenKey := Trim(FGivenNames.Text);
+  if (Key = '') and (GivenKey = '') then
   begin
-    FStatus.Caption := 'Bitte Nachnamen oder Personen-Nr. eingeben.';
+    FStatus.Caption := 'Bitte Namen oder Personen-Nr. eingeben.';
     Exit;
   end;
   if not Assigned(FProvider) then Exit;
   try
-    if TryStrToInt(Key, Number) then
+    if Key = '' then
     begin
-      if FPeople.TryGetPerson(Number, Person) then
-        SearchResult := CreateIndexedLookupResult([Number])
+      FGivenNameMatches := FPeople.FindPreviewGivenNameMatches(GivenKey);
+      if Length(FGivenNameMatches) > 0 then
+        Number := FGivenNameMatches[0]
       else
-        SearchResult := CreateIndexedLookupResult([]);
+        Number := 0;
+    end
+    else if TryStrToInt(Key, Number) then
+    begin
+      if not FPeople.TryGetPerson(Number, Person) then Number := 0;
     end
     else
-      SearchResult := FindPersonSearchCandidates(FProvider, Key,
-        Trim(FGivenNames.Text));
+      Number := FPeople.FindPreviewPerson(Key, GivenKey);
   except
     on E: EReadOnlyPersonSearch do
     begin
@@ -302,28 +344,78 @@ begin
       Exit;
     end;
   end;
-  FCandidateNumbers := SearchResult.CandidateRecordNumbers;
+  if (Number = 0) or not FPeople.TryGetPerson(Number, Person) then
+    FStatus.Caption := 'Keine Person gefunden.'
+  else
+  begin
+    ShowOverview(Number);
+    ShowPerson(Person);
+    if Length(FGivenNameMatches) > 0 then
+      FStatus.Caption := 'Vornamensuche: passende Personen.'
+    else
+      FStatus.Caption := 'Person ausgewählt; weitere Personen in der Liste.';
+  end;
+end;
+
+procedure TReadOnlyPersonSearchForm.ShowOverview(Number: LongInt);
+var
+  I, Selected: Integer;
+  MatchIndex, StartIndex, Count: SizeInt;
+  Person: TSearchPerson;
+  BirthDate: string;
+  Numbers: TTable9RecordNumbers;
+begin
+  if Length(FGivenNameMatches) > 0 then
+  begin
+    MatchIndex := 0;
+    while (MatchIndex < Length(FGivenNameMatches)) and
+      (FGivenNameMatches[MatchIndex] <> Number) do Inc(MatchIndex);
+    if MatchIndex = Length(FGivenNameMatches) then
+    begin
+      FUpdatingCandidates := True;
+      try
+        FCandidates.ItemIndex := -1;
+      finally
+        FUpdatingCandidates := False;
+      end;
+      FStatus.Caption := 'Verknüpfte Person außerhalb der Vornamensuche.';
+      Exit;
+    end;
+    Count := Length(FGivenNameMatches);
+    if Count > 20 then Count := 20;
+    StartIndex := MatchIndex - 10;
+    if StartIndex < 0 then StartIndex := 0;
+    if StartIndex > Length(FGivenNameMatches) - Count then
+      StartIndex := Length(FGivenNameMatches) - Count;
+    Numbers := Copy(FGivenNameMatches, StartIndex, Count);
+    FStatus.Caption := 'Vornamensuche: passende Personen.';
+  end
+  else
+    Numbers := FPeople.GetOverview(Number);
+  FUpdatingCandidates := True;
   FCandidates.Items.BeginUpdate;
   try
-    for Number in FCandidateNumbers do
+    FCandidateNumbers := Numbers;
+    FCandidates.Clear;
+    Selected := -1;
+    for I := 0 to High(FCandidateNumbers) do
     begin
-      if not FPeople.TryGetPerson(Number, Person) then
-        raise EInvalidLookupResult.Create('Unknown person in candidate list.');
+      if not FPeople.TryGetPerson(FCandidateNumbers[I], Person) then
+        raise EInvalidLookupResult.Create('Unknown person in overview.');
+      if HasTextDatePart(Person.BirthYear, Person.BirthMonth, Person.BirthDay) then
+        BirthDate := DisplayEventDate(Person.BirthYear, Person.BirthMonth, Person.BirthDay)
+      else
+        BirthDate := Person.BirthYear;
       FCandidates.Items.Add(Format('%d – %s, %s (%s)',
-        [Number, Person.Surname, Person.GivenNames, Person.BirthYear]));
+        [Person.Number, Person.Surname, Person.GivenNames, BirthDate]));
+      if Person.Number = Number then Selected := I;
     end;
+    FCandidates.ItemIndex := Selected;
+    if Selected > 5 then FCandidates.TopIndex := Selected - 5
+    else FCandidates.TopIndex := 0;
   finally
     FCandidates.Items.EndUpdate;
-  end;
-  case SearchResult.Kind of
-    ilrkNotFound: FStatus.Caption := 'Keine Person gefunden.';
-    ilrkSingleCandidate:
-      begin
-        FStatus.Caption := 'Eine Person gefunden.';
-        FCandidates.ItemIndex := 0;
-        ShowCandidate(nil, False);
-      end;
-    ilrkCandidateList: FStatus.Caption := 'Mehrere Treffer. Bitte eine Person auswählen.';
+    FUpdatingCandidates := False;
   end;
 end;
 
@@ -332,11 +424,13 @@ var
   Index: Integer;
   Person: TSearchPerson;
 begin
+  if FUpdatingCandidates then Exit;
   Index := FCandidates.ItemIndex;
   if (Index >= 0) and (Index < Length(FCandidateNumbers)) and
      FPeople.TryGetPerson(FCandidateNumbers[Index], Person) then
   begin
     ResetNavigation;
+    ShowOverview(Person.Number);
     ShowPerson(Person);
   end
   else
@@ -387,6 +481,7 @@ begin
      not FPeople.TryGetPerson(FRelatedNumbers[Index], Person) then Exit;
   SetLength(FHistory, Length(FHistory) + 1);
   FHistory[High(FHistory)] := FCurrentNumber;
+  ShowOverview(Person.Number);
   ShowPerson(Person);
   FBack.Enabled := True;
   ActiveControl := FRelated;
@@ -399,6 +494,7 @@ begin
   if Length(FHistory) = 0 then Exit;
   if not FPeople.TryGetPerson(FHistory[High(FHistory)], Person) then Exit;
   SetLength(FHistory, Length(FHistory) - 1);
+  ShowOverview(Person.Number);
   ShowPerson(Person);
   FBack.Enabled := Length(FHistory) > 0;
   if not FBack.Enabled then ActiveControl := FCandidates;
@@ -439,14 +535,7 @@ var
   var
     DateText: string;
   begin
-    DateText := '';
-    if (Year <> '') or (Month <> '') or (Day <> '') then
-    begin
-      if (Year <> '') and (Month = '') and (Day = '') then
-        DateText := Year
-      else
-        DateText := Format('%s / %s / %s (J/M/T)', [Year, Month, Day]);
-    end;
+    DateText := DisplayEventDate(Year, Month, Day);
     if Place <> '' then
     begin
       if DateText <> '' then DateText := DateText + PlaceSeparator;

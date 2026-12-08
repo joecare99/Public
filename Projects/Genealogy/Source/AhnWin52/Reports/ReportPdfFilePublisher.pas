@@ -15,10 +15,14 @@ procedure PublishPdfStream(const AFileName: string; APdfStream: TStream);
 implementation
 
 uses
-  Windows, SysUtils, ReportPdfContracts;
+  SysUtils, ReportPdfContracts
+  {$IFDEF MSWINDOWS}, Windows{$ENDIF}
+  {$IFDEF UNIX}, BaseUnix{$ENDIF};
 
+{$IFDEF MSWINDOWS}
 const
   MoveFileWriteThroughFlag = $00000008;
+{$ENDIF}
 
 procedure PublishPdfStream(const AFileName: string; APdfStream: TStream);
 var
@@ -46,11 +50,23 @@ begin
       fileStream.Free;
     end;
 
+    {$IFDEF MSWINDOWS}
     if not MoveFileEx(PChar(temporaryFile), PChar(destination),
       MOVEFILE_REPLACE_EXISTING or MoveFileWriteThroughFlag) then
       raise EReportPdfError.CreateFmt(
         'Could not publish PDF "%s": %s',
         [destination, SysErrorMessage(GetLastError)]);
+    {$ELSE}
+    {$IFDEF UNIX}
+    if fpRename(PChar(temporaryFile), PChar(destination)) <> 0 then
+      raise EReportPdfError.CreateFmt(
+        'Could not publish PDF "%s": %s',
+        [destination, SysErrorMessage(fpGetErrNo)]);
+    {$ELSE}
+    raise EReportPdfError.Create(
+      'Atomic PDF publication is not supported on this platform.');
+    {$ENDIF}
+    {$ENDIF}
   finally
     if FileExists(temporaryFile) then
       SysUtils.DeleteFile(temporaryFile);

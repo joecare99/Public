@@ -25,7 +25,7 @@ LazarusResources.Add('Unit15ListReport','LRF',[
   +'Value="gtBand" />'#13#10'          <StreamMode Value="0" />'#13#10'        '
   +'  <Size>'#13#10'            <Left Value="57" />'#13#10'            <Top Val'
   +'ue="43" />'#13#10'            <Width Value="511" />'#13#10'            <Hei'
-  +'ght Value="41" />'#13#10'          </Size>'#13#10'          <Flags Value="4'
+  +'ght Value="40" />'#13#10'          </Size>'#13#10'          <Flags Value="4'
   +'8" />'#13#10'          <Data>'#13#10'            <Script Value="" />'#13#10
   +'            <GapX Value="0" />'#13#10'            <GapY Value="0" />'#13#10
   +'          </Data>'#13#10'          <Tag Value="" />'#13#10'          <FURLI'

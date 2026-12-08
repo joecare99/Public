@@ -66,6 +66,10 @@ type
     destructor Destroy; override;
     function FindCandidates(const Request: TIndexedLookupRequest): TIndexedLookupResult;
     function TryGetPerson(Number: LongInt; out Person: TSearchPerson): Boolean;
+    function FindPreviewPerson(const Surname, GivenNames: string): LongInt;
+    function FindPreviewGivenNameMatches(
+      const GivenNames: string): TTable9RecordNumbers;
+    function GetOverview(Number: LongInt): TTable9RecordNumbers;
     procedure GetFamily(Number: LongInt; out Children, Siblings: TSearchFamilyMembers);
   end;
 
@@ -151,6 +155,62 @@ begin
     Person := FPeople[Index]
   else
     Person := Default(TSearchPerson);
+end;
+
+function TReadOnlyPersonSearch.FindPreviewPerson(const Surname,
+  GivenNames: string): LongInt;
+var
+  LastKey, FirstKey: string;
+  Row: TSearchPerson;
+begin
+  if (CP850ToUTF8(UTF8ToCP850(Surname)) <> Surname) or
+     (CP850ToUTF8(UTF8ToCP850(GivenNames)) <> GivenNames) then
+    raise EReadOnlyPersonSearch.Create(
+      'Der Suchtext enthält Zeichen außerhalb des unterstützten Zeichensatzes CP850.');
+  LastKey := FoldName(Surname);
+  FirstKey := FoldName(GivenNames);
+  for Row in FPeople do
+    if (Pos(LastKey, FoldName(Row.Surname)) = 1) and
+       ((FirstKey = '') or (Pos(FirstKey, FoldName(Row.GivenNames)) = 1)) then
+      Exit(Row.Number);
+  Result := 0;
+end;
+
+function TReadOnlyPersonSearch.GetOverview(Number: LongInt): TTable9RecordNumbers;
+var
+  Index, StartIndex, Count, I: SizeInt;
+begin
+  Result := nil;
+  if not FByNumber.TryGetValue(Number, Index) then Exit;
+  Count := Min(20, Length(FPeople));
+  StartIndex := Max(0, Min(Index - 10, Length(FPeople) - Count));
+  SetLength(Result, Count);
+  for I := 0 to Count - 1 do
+    Result[I] := FPeople[StartIndex + I].Number;
+end;
+
+function TReadOnlyPersonSearch.FindPreviewGivenNameMatches(
+  const GivenNames: string): TTable9RecordNumbers;
+var
+  FirstKey: string;
+  Row: TSearchPerson;
+  Count: SizeInt;
+begin
+  Result := nil;
+  if GivenNames = '' then Exit;
+  if CP850ToUTF8(UTF8ToCP850(GivenNames)) <> GivenNames then
+    raise EReadOnlyPersonSearch.Create(
+      'Der Suchtext enthält Zeichen außerhalb des unterstützten Zeichensatzes CP850.');
+  FirstKey := FoldName(GivenNames);
+  SetLength(Result, Length(FPeople));
+  Count := 0;
+  for Row in FPeople do
+    if Pos(FirstKey, FoldName(Row.GivenNames)) = 1 then
+    begin
+      Result[Count] := Row.Number;
+      Inc(Count);
+    end;
+  SetLength(Result, Count);
 end;
 
 procedure TReadOnlyPersonSearch.GetFamily(Number: LongInt;
@@ -396,23 +456,23 @@ begin
     Result[I].MotherFieldUnavailable := Mother < 0;
     Result[I].Surname := ReadText(Surname, True);
     Result[I].GivenNames := ReadText(GivenNames, True);
-    Result[I].BirthYear := ReadText(BYr);
-    Result[I].BirthMonth := ReadText(BMo);
-    Result[I].BirthDay := ReadText(BDay);
-    Result[I].BaptismYear := ReadText(TYr);
-    Result[I].BaptismMonth := ReadText(TMo);
-    Result[I].BaptismDay := ReadText(TDay);
+    Result[I].BirthYear := ReadText(BYr, True);
+    Result[I].BirthMonth := ReadText(BMo, True);
+    Result[I].BirthDay := ReadText(BDay, True);
+    Result[I].BaptismYear := ReadText(TYr, True);
+    Result[I].BaptismMonth := ReadText(TMo, True);
+    Result[I].BaptismDay := ReadText(TDay, True);
     Result[I].BirthPlace := ReadText(BirthPlace, True);
     Result[I].BaptismPlace := ReadText(BaptismPlace, True);
     Result[I].Occupation := ReadText(Occupation, True);
     Result[I].Residence := ReadText(Residence, True);
-    Result[I].DeathYear := ReadText(DYr);
-    Result[I].DeathMonth := ReadText(DMo);
-    Result[I].DeathDay := ReadText(DDay);
+    Result[I].DeathYear := ReadText(DYr, True);
+    Result[I].DeathMonth := ReadText(DMo, True);
+    Result[I].DeathDay := ReadText(DDay, True);
     Result[I].DeathPlace := ReadText(DeathPlace, True);
-    Result[I].BurialYear := ReadText(UYr);
-    Result[I].BurialMonth := ReadText(UMo);
-    Result[I].BurialDay := ReadText(UDay);
+    Result[I].BurialYear := ReadText(UYr, True);
+    Result[I].BurialMonth := ReadText(UMo, True);
+    Result[I].BurialDay := ReadText(UDay, True);
     Result[I].BurialPlace := ReadText(BurialPlace, True);
   end;
 end;
@@ -663,7 +723,8 @@ var
     for Result := 0 to High(Fields) do
       if SameText(Fields[Result].Name, Name) then
       begin
-        if (Fields[Result].FieldType = Kind) and
+        if ((Fields[Result].FieldType = Kind) or
+            ((Kind = $04) and (Fields[Result].FieldType = $16))) and
            ((Kind <> $04) or (Fields[Result].FieldLength = 4)) and
            ((Width = 0) or (Fields[Result].FieldLength = Width)) then Exit;
         Break;
