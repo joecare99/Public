@@ -32,8 +32,10 @@ type
     procedure ProcessTerminationRecoversEveryPublishBoundary;
     procedure RecoveryProcessTerminationIsRepeatable;
     procedure PrimaryAdapterBuildsAndValidatesPublishedFamily;
+    procedure PrimaryAdapterRejectsMismatchedMemoMembership;
     procedure SecondaryAdapterBuildsAndValidatesTwoXgFamily;
     procedure SecondaryAdapterBuildsAndValidatesClassicAndXgFamily;
+    procedure SecondaryAdapterPublishesAndRecoversNineFileMemoFamily;
     procedure ZProcessTerminationRecoversBdeFamilyImages;
     procedure ZProductionPublisherTerminationUsesBdeFamilies;
   end;
@@ -50,7 +52,7 @@ implementation
 uses
   Classes, DB, SQLDB, SysUtils, process, DBParadoxConnection,
   DBParadoxFamilyLock, DBParadoxFamilyPublisher,
-  DBParadoxFamilyJournal,
+  DBParadoxFamilyJournal, DBParadoxMemo,
   DBParadoxPrimaryFamilyAdapter, DBParadoxRecordEncoder,
   DBParadoxTableFileBuilder, DBParadoxFileReader,
   DBParadoxSecondaryFamilyAdapter, DBParadoxFamilySnapshot;
@@ -1679,7 +1681,7 @@ begin
   try
     WriteTextFile(TableFileName, 'old:.DB');
     WriteTextFile(ChangeFileExt(TableFileName, '.PX'), 'old:.PX');
-    WriteTextFile(ChangeFileExt(TableFileName, '.MB'), 'unsupported');
+    WriteTextFile(ChangeFileExt(TableFileName, '.FOO'), 'unsupported');
     RaisedExpectedError := False;
     try
       TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
@@ -1689,6 +1691,160 @@ begin
     end;
     CheckTrue(RaisedExpectedError);
     CheckEquals(0, BuilderObject.BuildCount);
+  finally
+    Validator := nil;
+    Builder := nil;
+    RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  PrimaryAdapterRejectsMismatchedMemoMembership;
+var
+  Builder: IDBParadoxFamilyStageBuilder;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  MemoFile: TBytes;
+  Rejected: Boolean;
+begin
+  SetLength(MemoFile, 1);
+  Builder := TDBParadoxPrimaryFamilyStageBuilder.Create(
+    nil, nil, Fields, 0, Rows, MemoFile);
+  try
+    Rejected := False;
+    try
+      Builder.BeginBuild(GetTempDir(False), 'Synthetic', ['.DB', '.PX']);
+    except
+      on E: EDBParadoxPublicationError do
+        Rejected := Pos('memo', LowerCase(E.Message)) > 0;
+    end;
+    CheckTrue(Rejected, 'The builder must not omit a configured .MB.');
+  finally
+    Builder := nil;
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  SecondaryAdapterPublishesAndRecoversNineFileMemoFamily;
+const
+  Note = 'A memo longer than the inline leader';
+  Names: AnsiString = 'ID'#0'GroupKey'#0'Suffix'#0'Note'#0;
+var
+  Directory, TableFileName, MemoFileName: string;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  DatabaseTemplate, PrimaryTemplate, MemoFile: TBytes;
+  Snapshot: TDBParadoxFamilySnapshot;
+  ActualFields: TDBParadoxFileFields;
+  ActualRows: TDBParadoxFileRows;
+  Index, RecordSize: Integer;
+  Fault: IDBParadoxPublicationFaultInjector;
+  Tx: TSQLTransaction;
+  Connection: TDBParadoxConnection;
+  Query: TSQLQuery;
+begin
+  Directory := NewScratchDirectory;
+  TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  MemoFileName := ChangeFileExt(TableFileName, '.MB');
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  WriteUInt16LE(DatabaseTemplate, 0, 52);
+  WriteUInt16LE(DatabaseTemplate, $21, 4);
+  DatabaseTemplate[$7E] := $0C;
+  DatabaseTemplate[$7F] := 20;
+  Move('Synthetic'#0, DatabaseTemplate[$78 + 4 * 6 + 4], Length('Synthetic') + 1);
+  Move(Names[1], DatabaseTemplate[$78 + 4 * 6 + 4 + 261], Length(Names));
+  PrimaryTemplate := MakeSecondaryPrimaryIndexTemplate;
+  SetLength(Fields, 4);
+  Fields[0].Name := 'ID'; Fields[0].TypeCode := $04; Fields[0].Length := 4;
+  Fields[1].Name := 'GroupKey'; Fields[1].TypeCode := $01; Fields[1].Length := 20;
+  Fields[2].Name := 'Suffix'; Fields[2].TypeCode := $01; Fields[2].Length := 8;
+  Fields[3].Name := 'Note'; Fields[3].TypeCode := $0C; Fields[3].Length := 20;
+  Rows := [['1', 'Alpha', 'A', Note], ['2', 'Beta', 'B', '']];
+  SetLength(Indexes, 3);
+  for Index := 0 to 1 do
+  begin
+    Indexes[Index].DataExtension := '.XG' + IntToStr(Index);
+    Indexes[Index].IndexExtension := '.YG' + IntToStr(Index);
+    if Index = 0 then
+      Indexes[Index].DataTemplate := MakeXgTemplate(False, 'GrpC')
+    else
+      Indexes[Index].DataTemplate := MakeXgTemplate(True, 'GrpI');
+    Indexes[Index].IndexTemplate := MakeYgTemplate;
+    Indexes[Index].KeyFieldIndexes := [1, 2, 0];
+  end;
+  Indexes[2].DataExtension := '.X02';
+  Indexes[2].IndexExtension := '.Y02';
+  Indexes[2].DataTemplate := MakeClassicX02Template;
+  Indexes[2].IndexTemplate := MakeClassicY02Template;
+  Indexes[2].KeyFieldIndexes := [1, 0];
+  try
+    WriteBytesFile(TableFileName, DatabaseTemplate);
+    WriteBytesFile(ChangeFileExt(TableFileName, '.PX'), PrimaryTemplate);
+    for Index := 0 to High(Indexes) do
+    begin
+      WriteBytesFile(ChangeFileExt(TableFileName, Indexes[Index].DataExtension),
+        Indexes[Index].DataTemplate);
+      WriteBytesFile(ChangeFileExt(TableFileName, Indexes[Index].IndexExtension),
+        Indexes[Index].IndexTemplate);
+    end;
+    MemoFile := NewDBParadoxMemoImage(0);
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+      DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes, MemoFile);
+    Validator := TDBParadoxSecondaryFamilyValidator.Create(
+      DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes, MemoFile);
+    TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    Fault := TTestFaultInjector.Create(dpeBeforeCleanup, -1);
+    try
+      TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator, Fault);
+      Fail('Expected cleanup interruption after commit');
+    except
+      on E: EDBParadoxPublishedCleanupError do ;
+    end;
+    TDBParadoxFamilyJournal.Recover(TableFileName);
+    Snapshot := TDBParadoxFamilySnapshot.Capture(TableFileName);
+    try
+      CheckEquals(9, Snapshot.MemberCount);
+      CheckEquals(3, Length(Snapshot.CopySecondaryIndexes));
+      CheckTrue(Snapshot.HasMemoFile);
+      CheckTrue(Snapshot.MatchesCurrentFiles);
+    finally
+      Snapshot.Free;
+    end;
+    ReadDBParadoxTable(TableFileName, ActualFields, ActualRows, RecordSize);
+    CheckEquals(52, RecordSize);
+    CheckEquals(Note, string(DecodeDBParadoxMemoText(ReadDBParadoxMemo(
+      MemoFileName, 0, Copy(ActualRows[0].Data, ActualFields[3].Offset, 20)))));
+    Connection := TDBParadoxConnection.Create(nil);
+    Tx := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    try
+      Connection.DatabaseName := Directory;
+      Connection.Transaction := Tx;
+      Tx.Database := Connection;
+      Tx.Options := [stoExplicitStart];
+      Query.Database := Connection;
+      Query.Transaction := Tx;
+      Connection.Open;
+      Tx.StartTransaction;
+      Query.SQL.Text := 'UPDATE Synthetic SET Note = :m WHERE ID = :id';
+      Query.ParamByName('m').AsMemo := Note + ' updated';
+      Query.ParamByName('id').AsInteger := 1;
+      Query.ExecSQL;
+      Tx.Commit;
+      Tx.StartTransaction;
+      Query.SQL.Text := 'SELECT Note FROM Synthetic WHERE ID = :id';
+      Query.ParamByName('id').AsInteger := 1;
+      Query.Open;
+      CheckEquals(Note + ' updated', Query.Fields[0].AsString);
+      Tx.Rollback;
+    finally
+      Query.Free;
+      Tx.Free;
+      Connection.Free;
+    end;
   finally
     Validator := nil;
     Builder := nil;

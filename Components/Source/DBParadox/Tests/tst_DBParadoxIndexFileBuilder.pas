@@ -185,12 +185,18 @@ begin
   end;
 
   Template := EmptyPrimaryIndexTemplate;
-  Template[$25] := $01;
+  Template[$25] := 0;
+  Template[$26] := $FF;
+  Template[$27] := 0;
+  Template[$28] := $FF;
+  Template[2] := 0;
+  Template[3] := $80;
+  SetLength(Template, $58);
   try
     BuildDBParadoxIndexFile(Template, 1, Entries);
-    Fail('Expected an encrypted template to be rejected.');
+    Fail('Expected an encrypted template with a truncated key header to be rejected.');
   except
-    on E: EDBParadoxUnsupportedIndexFeature do ;
+    on E: EDBParadoxIndexBuildError do ;
   end;
 end;
 
