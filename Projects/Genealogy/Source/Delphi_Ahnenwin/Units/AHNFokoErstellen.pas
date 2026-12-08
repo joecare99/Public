@@ -18,13 +18,13 @@ uses
 type
   TForm20 = class(TForm)
   published
-    Panel1: TPanel; //2F0
-    Label1: TLabel; //2F4
-    Label2: TLabel; //2F8
-    dblookupcombobox1: TDBLookupComboBox; //2FC
-    Edit1: TEdit; //300
-    BitBtn1: TBitBtn; //304
-    BitBtn2: TBitBtn; //308
+    panDaten: TPanel; //2F0
+    lblVerein: TLabel; //2F4
+    lblMitgliedsnummer: TLabel; //2F8
+    lkcVerein: TDBLookupComboBox; //2FC
+    edtMitgliedsnummer: TEdit; //300
+    bbtFertig: TBitBtn; //304
+    bbtAbbruch: TBitBtn; //308
     procedure BitBtn2Click(Sender: TObject); //005CC5CC
     procedure BitBtn1Click(Sender: TObject); //005CC5DC
     procedure dblookupcombobox1Click(Sender: TObject); //005CC5A4
@@ -332,12 +332,12 @@ procedure TForm20.dblookupcombobox1Click(Sender: TObject);
 begin
   { The field for the name gets the input.  The original uses
     SetActiveControl, which is private in Delphi 9. }
-  Edit1.SetFocus;
+  edtMitgliedsnummer.SetFocus;
 end;
 
 procedure TForm20.FormActivate(Sender: TObject);
 begin
-  dblookupcombobox1.ListSource := DataModule2.DataSource19;
+  lkcVerein.ListSource := DataModule2.DataSource19;
 end;
 
 

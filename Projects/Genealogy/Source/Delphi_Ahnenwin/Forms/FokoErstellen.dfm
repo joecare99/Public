@@ -16,13 +16,13 @@ object Form20: TForm20
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object Panel1: TPanel
+  object panDaten: TPanel
     Left = 0
     Top = 0
     Width = 433
     Height = 177
     TabOrder = 0
-    object Label1: TLabel
+    object lblVerein: TLabel
       Left = 8
       Top = 16
       Width = 187
@@ -35,7 +35,7 @@ object Form20: TForm20
       Font.Style = []
       ParentFont = False
     end
-    object Label2: TLabel
+    object lblMitgliedsnummer: TLabel
       Left = 8
       Top = 88
       Width = 132
@@ -48,7 +48,7 @@ object Form20: TForm20
       Font.Style = []
       ParentFont = False
     end
-    object dblookupcombobox1: TDBLookupComboBox
+    object lkcVerein: TDBLookupComboBox
       Left = 8
       Top = 40
       Width = 401
@@ -64,7 +64,7 @@ object Form20: TForm20
       TabOrder = 0
       OnClick = dblookupcombobox1Click
     end
-    object Edit1: TEdit
+    object edtMitgliedsnummer: TEdit
       Left = 8
       Top = 112
       Width = 49
@@ -78,7 +78,7 @@ object Form20: TForm20
       TabOrder = 1
     end
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 86
     Top = 196
     Width = 80
@@ -94,7 +94,7 @@ object Form20: TForm20
     OnClick = BitBtn1Click
     Kind = bkOK
   end
-  object BitBtn2: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 254
     Top = 196
     Width = 94

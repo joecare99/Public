@@ -29,14 +29,14 @@ uses
 type
   TForm37 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Shape1: TShape; //2F4
-    Shape2: TShape; //2F8
-    Label2: TLabel; //2FC
-    Edit1: TEdit; //300
-    BitBtn1: TBitBtn; //304
-    BitBtn2: TBitBtn; //308
-    Label3: TLabel; //30C
+    lblNeuerBeruf: TLabel; //2F0
+    shpTrennlinieUnten: TShape; //2F4
+    shpTrennlinieOben: TShape; //2F8
+    lblHinweis: TLabel; //2FC
+    edtNeuerBeruf: TEdit; //300
+    bbtAbbruch: TBitBtn; //304
+    bbtFertig: TBitBtn; //308
+    lblAktuellerBeruf: TLabel; //30C
     procedure BitBtn2Click(Sender: TObject); //00574D2C
     procedure BitBtn1Click(Sender: TObject); //00574D20
   end;
@@ -73,7 +73,7 @@ begin
   { The old occupation is taken from the global string gStrListIndex36, the
     new one from the edit field. }
   OldJob := gStrListIndex36;
-  NewJob := Edit1.Text;
+  NewJob := edtNeuerBeruf.Text;
 
   { The occupation list is maintained under the index "ber": the old entry
     is removed and the new one is added if it does not exist yet. An empty
@@ -94,7 +94,7 @@ begin
   end;
 
   { All persons with the old occupation are renamed as well. }
-  if Edit1.Text <> OldJob then
+  if edtNeuerBeruf.Text <> OldJob then
   begin
     DataModule2.Table1.Open;
     DataModule2.Table1.DisableControls;
@@ -104,7 +104,7 @@ begin
       if DataModule2.Table1Beruf.AsString = OldJob then
       begin
         DataModule2.Table1.Edit;
-        DataModule2.Table1Beruf.AsString := Edit1.Text;
+        DataModule2.Table1Beruf.AsString := edtNeuerBeruf.Text;
         DataModule2.Table1.Post;
       end;
       DataModule2.Table1.Next;

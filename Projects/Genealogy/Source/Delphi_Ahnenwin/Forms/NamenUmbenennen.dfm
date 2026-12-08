@@ -17,7 +17,7 @@ object Form34: TForm34
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblNeuerName: TLabel
     Left = 12
     Top = 57
     Width = 76
@@ -30,19 +30,19 @@ object Form34: TForm34
     Font.Style = []
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpTrennlinieUnten: TShape
     Left = 1
     Top = 140
     Width = 366
     Height = 1
   end
-  object Shape2: TShape
+  object shpTrennlinieOben: TShape
     Left = 1
     Top = 101
     Width = 366
     Height = 1
   end
-  object Label2: TLabel
+  object lblHinweis: TLabel
     Left = 37
     Top = 112
     Width = 292
@@ -55,7 +55,7 @@ object Form34: TForm34
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblAktuellerName: TLabel
     Left = 14
     Top = 20
     Width = 4
@@ -67,7 +67,7 @@ object Form34: TForm34
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Edit1: TEdit
+  object edtNeuerName: TEdit
     Left = 96
     Top = 56
     Width = 249
@@ -80,7 +80,7 @@ object Form34: TForm34
     ParentFont = False
     TabOrder = 0
   end
-  object BitBtn1: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 72
     Top = 160
     Width = 80
@@ -113,7 +113,7 @@ object Form34: TForm34
       0000}
     NumGlyphs = 2
   end
-  object BitBtn2: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 224
     Top = 160
     Width = 75

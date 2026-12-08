@@ -18,14 +18,14 @@ uses
 type
   TForm21 = class(TForm)
   published
-    DBGrid1: TDBGrid; //2F0
-    Label1: TLabel; //2F4
-    PopupMenu1: TPopupMenu; //2F8
-    Zeilelschen1: TMenuItem; //2FC
-    SpeedButton1: TSpeedButton; //300
-    Button2: TButton; //304
-    SpeedButton2: TSpeedButton; //308
-    SaveDialog1: TSaveDialog; //30C
+    dbgFoko: TDBGrid; //2F0
+    lblSortierhinweis: TLabel; //2F4
+    mnuZeile: TPopupMenu; //2F8
+    mnuZeileLoeschen: TMenuItem; //2FC
+    sbtFertig: TSpeedButton; //300
+    btnTextdateiSpeichern: TButton; //304
+    sbtDrucken: TSpeedButton; //308
+    dlgTextdatei: TSaveDialog; //30C
     procedure SpeedButton2Click(Sender: TObject); //005CBD94
     procedure Button2Click(Sender: TObject); //005CBF14
     procedure SpeedButton1Click(Sender: TObject); //005CBC64
@@ -70,15 +70,15 @@ var
   s: string;
 begin
   { SaveDialog vorbereiten und Dateiwaehlung anzeigen }
-  SaveDialog1.DefaultExt := 'txt';
-  SaveDialog1.Filter := 'Text-Dateien (*.txt)|*.txt';
+  dlgTextdatei.DefaultExt := 'txt';
+  dlgTextdatei.Filter := 'Text-Dateien (*.txt)|*.txt';
 
-  if SaveDialog1.Execute then
+  if dlgTextdatei.Execute then
   begin
-    s := Trim(SaveDialog1.FileName);
+    s := Trim(dlgTextdatei.FileName);
     if s <> '' then
     begin
-      AssignFile(f, SaveDialog1.FileName);
+      AssignFile(f, dlgTextdatei.FileName);
       Rewrite(f);
 
       { Tabelle 20 exportieren }

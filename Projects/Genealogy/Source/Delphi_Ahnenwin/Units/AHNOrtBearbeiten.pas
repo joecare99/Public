@@ -77,7 +77,7 @@ implementation
 procedure TForm33.FormActivate(Sender: TObject);
 begin
   { The place that was marked in the list of the places is shown. }
-  Edit1.Text := Form14.ListBox1.Items[Form14.ListBox1.ItemIndex];
+  Edit1.Text := Form14.lstOrte.Items[Form14.lstOrte.ItemIndex];
 end;
 
 procedure TForm33.FormKeyPress(Sender: TObject; var Key: Char);

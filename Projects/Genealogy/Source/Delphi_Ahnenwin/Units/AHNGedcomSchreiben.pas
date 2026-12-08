@@ -18,11 +18,11 @@ uses
 type
   TForm26 = class(TForm)
   published
-    GroupBox1: TGroupBox; //2F0
-    RadioButton1: TRadioButton; //2F4
-    RadioButton2: TRadioButton; //2F8
-    RadioButton3: TRadioButton; //2FC
-    SpeedButton1: TSpeedButton; //300
+    grpUmfang: TGroupBox; //2F0
+    radVorfahren: TRadioButton; //2F4
+    radNachfahren: TRadioButton; //2F8
+    radAllePersonen: TRadioButton; //2FC
+    sbtNichtsDergleichen: TSpeedButton; //300
     procedure RadioButton2Click(Sender: TObject); //00550450
     procedure nach_erm; //0054FC40
     procedure FormActivate(Sender: TObject); //00550540
@@ -218,9 +218,9 @@ end;
 procedure TForm26.FormActivate(Sender: TObject);
 begin
   { (00550540) When the dialog is opened, the radio buttons are not set yet. }
-  RadioButton1.Checked := False;
-  RadioButton2.Checked := False;
-  RadioButton3.Checked := False;
+  radVorfahren.Checked := False;
+  radNachfahren.Checked := False;
+  radAllePersonen.Checked := False;
 end;
 
 procedure TForm26.RadioButton1Click(Sender: TObject);

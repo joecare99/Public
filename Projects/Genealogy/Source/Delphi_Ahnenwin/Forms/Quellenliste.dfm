@@ -1,7 +1,7 @@
 object Form29: TForm29
   Left = 192
   Top = 114
-  ActiveControl = ListBox1
+  ActiveControl = lstQuellen
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'Quellen-Verwaltung'
@@ -18,13 +18,13 @@ object Form29: TForm29
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpTrennlinie: TShape
     Left = 0
     Top = 512
     Width = 555
     Height = 1
   end
-  object SpeedButton1: TSpeedButton
+  object sbtFertig: TSpeedButton
     Left = 440
     Top = 528
     Width = 73
@@ -56,7 +56,7 @@ object Form29: TForm29
     ParentFont = False
     OnClick = SpeedButton1Click
   end
-  object Button2: TButton
+  object btnSuchen: TButton
     Left = 40
     Top = 528
     Width = 75
@@ -71,7 +71,7 @@ object Form29: TForm29
     TabOrder = 0
     OnClick = Button2Click
   end
-  object CheckBox1: TCheckBox
+  object chkGenau: TCheckBox
     Left = 131
     Top = 532
     Width = 62
@@ -85,7 +85,7 @@ object Form29: TForm29
     ParentFont = False
     TabOrder = 1
   end
-  object ListBox1: TListBox
+  object lstQuellen: TListBox
     Left = 40
     Top = 22
     Width = 473
@@ -105,7 +105,7 @@ object Form29: TForm29
     OnClick = ListBox1Click
     OnDblClick = ListBox1DblClick
   end
-  object Button1: TButton
+  object btnSpeichern: TButton
     Left = 265
     Top = 529
     Width = 75

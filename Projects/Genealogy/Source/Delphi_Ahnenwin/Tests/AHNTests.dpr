@@ -21,6 +21,7 @@ uses
   TestDialogDienst in 'TestDialogDienst.pas',
   TestSicherung in 'TestSicherung.pas',
   TestBilderGalerie in 'TestBilderGalerie.pas',
+  TestKomponentenNamen in 'TestKomponentenNamen.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

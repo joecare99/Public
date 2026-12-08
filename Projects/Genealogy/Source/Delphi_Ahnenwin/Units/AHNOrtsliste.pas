@@ -18,12 +18,12 @@ uses
 type
   TForm14 = class(TForm)
   published
-    BitBtn1: TBitBtn; //2F0
-    Shape1: TShape; //2F4
-    Button1: TButton; //2F8
-    CheckBox1: TCheckBox; //2FC
-    ListBox1: TListBox; //300
-    Button2: TButton; //304
+    bbtFertig: TBitBtn; //2F0
+    shpTrennlinie: TShape; //2F4
+    btnSuchen: TButton; //2F8
+    chkGenau: TCheckBox; //2FC
+    lstOrte: TListBox; //300
+    btnSpeichern: TButton; //304
     procedure FormActivate(Sender: TObject); //0053C738
     procedure ListBox1Click(Sender: TObject); //0053C850
     procedure Button2Click(Sender: TObject); //0053C868
@@ -53,25 +53,25 @@ procedure TForm14.FormActivate(Sender: TObject);
 begin
   { The list of the places is filled; the place that was marked is
     marked again. }
-  if ListBox1.ItemIndex + 1 > 0 then
-    gListBoxItemIndex := ListBox1.ItemIndex;
-  ListBox1.Clear;
+  if lstOrte.ItemIndex + 1 > 0 then
+    gListBoxItemIndex := lstOrte.ItemIndex;
+  lstOrte.Clear;
   DataModule2.Table13.IndexName := 'ort_';
   DataModule2.Table13.First;
   while not DataModule2.Table13.Eof do
   begin
-    ListBox1.Items.Add(DataModule2.Table13Ort.AsString);
+    lstOrte.Items.Add(DataModule2.Table13Ort.AsString);
     DataModule2.Table13.Next;
   end;
-  ListBox1.ItemIndex := gListBoxItemIndex;
+  lstOrte.ItemIndex := gListBoxItemIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
-  ListBox1.SetFocus;
+  lstOrte.SetFocus;
 end;
 
 procedure TForm14.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked place is remembered. }
-  gListBoxItemIndex := ListBox1.ItemIndex;
+  gListBoxItemIndex := lstOrte.ItemIndex;
 end;
 
 procedure TForm14.Button2Click(Sender: TObject);
@@ -85,7 +85,7 @@ begin
   { The return key has the same effect as a double click. }
   if Key = #13 then
   begin
-    gListBoxText := ListBox1.Items[ListBox1.ItemIndex];
+    gListBoxText := lstOrte.Items[lstOrte.ItemIndex];
     if Trim(gListBoxText) <> '' then
       DataModule2.Table13.FindKey([gListBoxText]);
     if Trim(gListBoxText) = '' then
@@ -108,7 +108,7 @@ procedure TForm14.BitBtn1Click(Sender: TObject);
 begin
   { The list is closed; no place is marked any more. }
   gListBoxItemIndex := 0;
-  ListBox1.ItemIndex := 0;
+  lstOrte.ItemIndex := 0;
   Close;
 end;
 
@@ -116,7 +116,7 @@ procedure TForm14.ListBox1DblClick(Sender: TObject);
 begin
   { The place that was clicked is taken over into the list of the
     places and the dialog for the place is shown. }
-  gListBoxText := ListBox1.Items[ListBox1.ItemIndex];
+  gListBoxText := lstOrte.Items[lstOrte.ItemIndex];
   if Trim(gListBoxText) <> '' then
     DataModule2.Table13.FindKey([gListBoxText]);
   if Trim(gListBoxText) = '' then

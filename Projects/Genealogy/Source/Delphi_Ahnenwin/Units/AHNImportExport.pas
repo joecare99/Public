@@ -20,16 +20,16 @@ AHNHofnamenliste, AHNGedcomSchreiben, AHNGedcomParameter;
 type
   TForm3 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Label3: TLabel; //2F4
-    Label2: TLabel; //2F8
-    Edit1: TEdit; //2FC
-    BitBtn2: TBitBtn; //300
-    Edit2: TEdit; //304
-    Button1: TButton; //308
-    Query1: TQuery; //30C
-    OpenDialog1: TOpenDialog; //310
-    SaveDialog1: TSaveDialog; //314
+    lblNameOder: TLabel; //2F0
+    lblDatensatzNr: TLabel; //2F4
+    lblVornamen: TLabel; //2F8
+    edtNameOderNummer: TEdit; //2FC
+    bbtSchonGefunden: TBitBtn; //300
+    edtVornamen: TEdit; //304
+    btnSuchen: TButton; //308
+    qryAuswahl: TQuery; //30C
+    dlgOeffnen: TOpenDialog; //310
+    dlgSpeichern: TSaveDialog; //314
     procedure Bapm(AIn: AnsiString; AFlag: Integer; var AEs: AnsiString); //005797B0
     procedure Birt(AIn: AnsiString; var AEs: AnsiString); //00578E28
     procedure Sex(AIn: AnsiString; var AEs: AnsiString); //00578C84
@@ -5133,8 +5133,8 @@ begin
   end;
   gObjTextWert3.Open;  {005BFD45}
   gObjTextWert3.IndexName := 'Fnr';  {005BFD54}
-  OpenDialog1.Filter := 'Gedcom-Dateien (*.ged)|*.ged';  {005BFD6A}
-  if not OpenDialog1.Execute then
+  dlgOeffnen.Filter := 'Gedcom-Dateien (*.ged)|*.ged';  {005BFD6A}
+  if not dlgOeffnen.Execute then
   begin
     { 005C52E1: Abbruch-Epilog (Ohne Datenaustausch). }
     Form1.Label18.Visible := False;
@@ -5172,11 +5172,11 @@ begin
     else if gIntWert15 = IDYES then
     begin
       { 005BFE75: alle Tabellen leeren, auch die Formulareinstellungen. }
-      Form14.ListBox1.Clear;  {Form14.ListBox1 //300}
-      Form28.ListBox1.Clear;  {Form28.ListBox1 //300}
-      Form29.ListBox1.Clear;  {Form29.ListBox1 //2F8}
-      Form36.ListBox1.Clear;  {Form36.ListBox1 //300}
-      Form39.ListBox1.Clear;  {Form39.ListBox1 //300}
+      Form14.lstOrte.Clear;  {Form14.ListBox1 //300}
+      Form28.lstNamen.Clear;  {Form28.ListBox1 //300}
+      Form29.lstQuellen.Clear;  {Form29.ListBox1 //2F8}
+      Form36.lstBerufe.Clear;  {Form36.ListBox1 //300}
+      Form39.lstHofnamen.Clear;  {Form39.ListBox1 //300}
       DataModule2.Table5.MasterSource := nil;
       DataModule2.Table5.Open;
       DataModule2.Table5.Close;
@@ -5227,7 +5227,7 @@ begin
   Form1.Label19.Visible := True;
   Form1.Label19.Caption := 'Gedcom vorbereiten';
   Form1.Label19.Refresh;
-  AssignFile(gObjReserve32, OpenDialog1.FileName);
+  AssignFile(gObjReserve32, dlgOeffnen.FileName);
   DataModule2.Table38.Open;
   DataModule2.Table13.Open;
   header := '';
@@ -7122,9 +7122,9 @@ end;
 
 procedure TForm3.FormActivate(Sender: TObject);
 begin
-  Edit1.Text := '';
-  Edit2.Text := '';
-  ActiveControl := Edit1;
+  edtNameOderNummer.Text := '';
+  edtVornamen.Text := '';
+  ActiveControl := edtNameOderNummer;
 end;
 
 procedure TForm3.Button1Click(Sender: TObject);
@@ -7137,19 +7137,19 @@ begin
     and the closest match is searched in the index "geba". The form is
     closed in any case. }
   try
-    n := StrToInt(Edit1.Text);
+    n := StrToInt(edtNameOderNummer.Text);
     if n > 0 then
     begin
       DataModule2.Table9.IndexName := '';
       DataModule2.Table9.FindKey([n]);
     end;
   except
-    if Trim(Edit1.Text) <> '' then
+    if Trim(edtNameOderNummer.Text) <> '' then
     begin
-      s := LowerCase(Copy(Edit1.Text, 2, 30));
-      s := ucase(Copy(Edit1.Text, 1, 1)) + s;
-      t := LowerCase(Copy(Edit2.Text, 2, 30));
-      t := ucase(Copy(Edit2.Text, 1, 1)) + t;
+      s := LowerCase(Copy(edtNameOderNummer.Text, 2, 30));
+      s := ucase(Copy(edtNameOderNummer.Text, 1, 1)) + s;
+      t := LowerCase(Copy(edtVornamen.Text, 2, 30));
+      t := ucase(Copy(edtVornamen.Text, 1, 1)) + t;
       DataModule2.Table9.IndexName := 'geba';
       DataModule2.Table9.FindNearest([s, t]);
     end;
@@ -7164,13 +7164,13 @@ begin
   { A person number has been entered: register it, close this
     dialog and reposition the people table (Table9) on that number. }
   try
-    n := StrToInt(Edit1.Text);
+    n := StrToInt(edtNameOderNummer.Text);
     if n > 0 then
     begin
       gIntWert14 := n;
       Close;
       DataModule2.Table9.IndexName := '';
-      DataModule2.Table9.FindKey([StrToInt(Edit1.Text)]);
+      DataModule2.Table9.FindKey([StrToInt(edtNameOderNummer.Text)]);
     end;
   except
   end;
@@ -11611,15 +11611,15 @@ begin
 
   //005A7C6F..C79 DataModule2.Table1Nummer.AsInteger - Ergebnis ungenutzt
   Form1.Invalidate;                                  //005A7C7C..C85 TControl.Invalidate vtbl+7C
-  if Form26.RadioButton1.Checked then                //005A7C88..C9F Checked vtbl+0C4
+  if Form26.radVorfahren.Checked then                //005A7C88..C9F Checked vtbl+0C4
   begin
     sektion := 'nummer';                             //005A7CA1 [ebp-18]
     tbl := DataModule2.Table24;                      //005A7CAE..CB0 [1D0]
     tbl.IndexName := 'dsn';                          //005A7CB6..CBD
   end;
-  if Form26.RadioButton2.Checked then                //005A7CC2..CD9
+  if Form26.radNachfahren.Checked then                //005A7CC2..CD9
     sektion := 'nummer';                             //005A7CDB [ebp-18] tbl bleibt unveraendert
-  if Form26.RadioButton3.Checked then                //005A7CE8..CFF
+  if Form26.radAllePersonen.Checked then                //005A7CE8..CFF
   begin
     sektion := 'nummer';                             //005A7D01 [ebp-18]
     tbl := DataModule2.Table1;                       //005A7D0E..D10 [5C]
@@ -12844,9 +12844,9 @@ begin
   DataModule2.Table1.First;                        //0057EE9A..EE9F
   DataModule2.Table1.EnableControls;               //0057EEA4..EEA9
   DataModule2.Table5.EnableControls;               //0057EEAE..EEB6 [80]
-  OpenDialog1.Filter := 'Gedcom-Dateien (*.ged)|*.ged'; //0057EEBB..EEC9
-  if (not OpenDialog1.Execute) or                  //0057EECE..EEDB je->0058235A
-     (OpenDialog1.FileName = '') then              //0057EEE1..EEF3 je->0058235A
+  dlgOeffnen.Filter := 'Gedcom-Dateien (*.ged)|*.ged'; //0057EEBB..EEC9
+  if (not dlgOeffnen.Execute) or                  //0057EECE..EEDB je->0058235A
+     (dlgOeffnen.FileName = '') then              //0057EEE1..EEF3 je->0058235A
   begin
     { 0058235A..236F: Abbruch-Epilog (anzeigen + Cursor). }
     Form1.anzeigen;
@@ -12856,7 +12856,7 @@ begin
   Form1.Label19.Visible := True;                   //0057EEF9..EF08 [404]
   Form1.Label19.Caption := 'Gedcom vorbereiten';   //0057EF0D..EF1F [404]
   Form1.Label19.Refresh;                           //0057EF24..EF31
-  AssignFile(gObjReserve32, OpenDialog1.FileName); //0057EF36..EF4C @Assign
+  AssignFile(gObjReserve32, dlgOeffnen.FileName); //0057EF36..EF4C @Assign
   Reset(gObjReserve32);                            //0057EF51..EF5B @ResetText+@IOTest
   DataModule2.Table1.Open;                         //0057EF60..EF65 [5C]
   DataModule2.Table1.Close;                        //0057EF6A..EF6F

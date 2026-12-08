@@ -856,11 +856,11 @@ begin
   //005F0B9E: alle Ziel-Listen leeren. Die Comboboxen werden - wie im
   //Original - ueber den globalen Form1-Zeiger angesprochen, nicht ueber
   //Self; ComboBox5 und ComboBox26 werden im Original nicht geleert.
-  Form14.ListBox1.Clear;
-  Form28.ListBox1.Clear;
-  Form29.ListBox1.Clear;
-  Form36.ListBox1.Clear;
-  Form39.ListBox1.Clear;
+  Form14.lstOrte.Clear;
+  Form28.lstNamen.Clear;
+  Form29.lstQuellen.Clear;
+  Form36.lstBerufe.Clear;
+  Form39.lstHofnamen.Clear;
   Form1.ComboBox1.Clear;
   Form1.ComboBox2.Clear;
   Form1.ComboBox3.Clear;
@@ -2302,7 +2302,7 @@ begin
   gStrTextWert14 := '1';               {0060117B-00601185}
   {0060118A-006011A1: Ist die startseitige Option gesetzt, wird die
     Eingabe uebersprungen.}
-  if not Form26.RadioButton1.Checked then
+  if not Form26.radVorfahren.Checked then
   begin
     {006011A3-006011AF: Eingabe der Kekule-Nummer. Diese ist zugleich das
       Startjahr des Stammbaums - siehe 006012CF. Der Originalcode hat den
@@ -4078,7 +4078,7 @@ begin
   DataModule2.Table8.Refresh;
   DataModule2.Table17.Open;
   DataModule2.Table17.Refresh;
-  Form3.Edit1.Text := '';
+  Form3.edtNameOderNummer.Text := '';
   Form3.ShowModal;
   DBGrid1.Refresh;
   DBGrid1.SetFocus;
@@ -4747,7 +4747,7 @@ begin
   Label27.Caption := 'Ist ' + s + ' ' + DataModule2.Table1Vornamen.AsString +
                      ' blutsverwandt mit:';
   TabSheet7.Show;
-  Form3.Edit1.Text := '';
+  Form3.edtNameOderNummer.Text := '';
   gModus := 'Verw';
   Form3.ShowModal;
 end;
@@ -5449,20 +5449,20 @@ begin
       WriteLn(f, art);
       WriteLn(f, ' ');
       if Form28 = Sender then
-        for i := 0 to Form28.ListBox1.Count - 1 do
-          WriteLn(f, Form28.ListBox1.Items[i]);
+        for i := 0 to Form28.lstNamen.Count - 1 do
+          WriteLn(f, Form28.lstNamen.Items[i]);
       if Form14 = Sender then
-        for i := 0 to Form14.ListBox1.Count - 1 do
-          WriteLn(f, Form14.ListBox1.Items[i]);
+        for i := 0 to Form14.lstOrte.Count - 1 do
+          WriteLn(f, Form14.lstOrte.Items[i]);
       if Form36 = Sender then
-        for i := 0 to Form36.ListBox1.Count - 1 do
-          WriteLn(f, Form36.ListBox1.Items[i]);
+        for i := 0 to Form36.lstBerufe.Count - 1 do
+          WriteLn(f, Form36.lstBerufe.Items[i]);
       if Form29 = Sender then
-        for i := 0 to Form29.ListBox1.Count - 1 do
-          WriteLn(f, Form29.ListBox1.Items[i]);
+        for i := 0 to Form29.lstQuellen.Count - 1 do
+          WriteLn(f, Form29.lstQuellen.Items[i]);
       if Form39 = Sender then
-        for i := 0 to Form39.ListBox1.Count - 1 do
-          WriteLn(f, Form39.ListBox1.Items[i]);
+        for i := 0 to Form39.lstHofnamen.Count - 1 do
+          WriteLn(f, Form39.lstHofnamen.Items[i]);
       CloseFile(f);
     end;
   end;
@@ -7605,7 +7605,7 @@ begin
   Form4.ShowModal;
 
   { The partner is a new person. }
-  if Form4.RadioButton1.Checked then
+  if Form4.radNeu.Checked then
   begin
     elem_leer;
     elem('ein');
@@ -7655,7 +7655,7 @@ begin
   end;
 
   { The partner is a person that is already known. }
-  if Form4.RadioButton2.Checked then
+  if Form4.radAuswahl.Checked then
   begin
     Label27.Caption := 'Verbindung von ' + DataModule2.Table1Name.AsString +
                        ' ' + DataModule2.Table1Vornamen.AsString;
@@ -7820,7 +7820,7 @@ begin
   partnerNummer := 0;
 
   { The child is the child of the person and of the marked person. }
-  if Form4.RadioButton1.Checked then
+  if Form4.radNeu.Checked then
   begin
     elem('aus');
     ComboBox4.Text := '';
@@ -7893,7 +7893,7 @@ begin
 
   { The marked person is the child of the person; the page of the
     connections is shown. }
-  if Form4.RadioButton2.Checked then
+  if Form4.radAuswahl.Checked then
   begin
     elem('aus');
     DataModule2.Table8.Open;
@@ -7911,7 +7911,7 @@ begin
       Label27.Caption := 'Kind von ' + DataModule2.Table1Name.AsString +
                          ' ' + DataModule2.Table1Vornamen.AsString;
     TabSheet7.Show;
-    Form3.Edit1.Text := '';
+    Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
   end;
 
@@ -8017,7 +8017,7 @@ procedure TForm1.TabSheet7MouseDown(Sender: TObject; Button: TMouseButton; Shift
 begin
   { The dialog for the selection of a person is opened. }
 
-  Form3.Edit1.Text := '';
+  Form3.edtNameOderNummer.Text := '';
 
   Form3.ShowModal;
 
@@ -8058,7 +8058,7 @@ procedure TForm1.TabSheet1MouseDown(Sender: TObject; Button: TMouseButton; Shift
 begin
   { The dialog for the selection of a person is opened. }
 
-  Form3.Edit1.Text := '';
+  Form3.edtNameOderNummer.Text := '';
 
   Form3.ShowModal;
 
@@ -10365,11 +10365,11 @@ begin
     Label19.Caption := 'Daten l' + #246 + 'schen ...';
     Label19.Show;
     Label19.Refresh;
-    Form14.ListBox1.Clear;
-    Form28.ListBox1.Clear;
-    Form29.ListBox1.Clear;
-    Form36.ListBox1.Clear;
-    Form39.ListBox1.Clear;
+    Form14.lstOrte.Clear;
+    Form28.lstNamen.Clear;
+    Form29.lstQuellen.Clear;
+    Form36.lstBerufe.Clear;
+    Form39.lstHofnamen.Clear;
 
     DataModule2.Table2.Open;
     DataModule2.Table2.Close;
@@ -13475,7 +13475,7 @@ begin
   Form4.ShowModal;
 
   { The father is a new person. }
-  if Form4.RadioButton1.Checked then
+  if Form4.radNeu.Checked then
   begin
     elem('aus');
     Label35.Caption := 'Vater von ' + DataModule2.Table1Name.AsString +
@@ -13496,7 +13496,7 @@ begin
   end;
 
   { The father is a person that is already known. }
-  if Form4.RadioButton2.Checked then
+  if Form4.radAuswahl.Checked then
   begin
     elem('aus');
     DataModule2.Table9.Open;
@@ -13505,7 +13505,7 @@ begin
       Label27.Caption := 'Vater von ' + DataModule2.Table1Name.AsString +
                          ' ' + DataModule2.Table1Vornamen.AsString;
     TabSheet7.Show;
-    Form3.Edit1.Text := '';
+    Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
   end;
 
@@ -13532,7 +13532,7 @@ begin
   Form4.ShowModal;
 
   { The mother is a new person. }
-  if Form4.RadioButton1.Checked then
+  if Form4.radNeu.Checked then
   begin
     elem('aus');
     Label35.Caption := 'Mutter von ' + DataModule2.Table1Name.AsString +
@@ -13553,7 +13553,7 @@ begin
   end;
 
   { The mother is a person that is already known. }
-  if Form4.RadioButton2.Checked then
+  if Form4.radAuswahl.Checked then
   begin
     elem('aus');
     DataModule2.Table9.Open;
@@ -13562,7 +13562,7 @@ begin
       Label27.Caption := 'Mutter von ' + DataModule2.Table1Name.AsString +
                          ' ' + DataModule2.Table1Vornamen.AsString;
     TabSheet7.Show;
-    Form3.Edit1.Text := '';
+    Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
   end;
 

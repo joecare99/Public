@@ -1,7 +1,7 @@
 object Form36: TForm36
   Left = 192
   Top = 114
-  ActiveControl = ListBox1
+  ActiveControl = lstBerufe
   BorderStyle = bsSingle
   Caption = 'Berufe-Verwaltung'
   ClientHeight = 486
@@ -17,13 +17,13 @@ object Form36: TForm36
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpTrennlinie: TShape
     Left = 0
     Top = 441
     Width = 479
     Height = 1
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 384
     Top = 451
     Width = 75
@@ -56,7 +56,7 @@ object Form36: TForm36
       0000}
     NumGlyphs = 2
   end
-  object Button1: TButton
+  object btnSuchen: TButton
     Left = 24
     Top = 451
     Width = 75
@@ -71,7 +71,7 @@ object Form36: TForm36
     TabOrder = 1
     OnClick = Button1Click
   end
-  object CheckBox1: TCheckBox
+  object chkGenau: TCheckBox
     Left = 112
     Top = 454
     Width = 65
@@ -85,7 +85,7 @@ object Form36: TForm36
     ParentFont = False
     TabOrder = 2
   end
-  object ListBox1: TListBox
+  object lstBerufe: TListBox
     Left = 24
     Top = 24
     Width = 433
@@ -102,7 +102,7 @@ object Form36: TForm36
     OnClick = ListBox1Click
     OnDblClick = ListBox1DblClick
   end
-  object Button2: TButton
+  object btnSpeichern: TButton
     Left = 234
     Top = 452
     Width = 75

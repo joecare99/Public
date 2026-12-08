@@ -39,10 +39,10 @@ uses
 type
   TForm4 = class(TForm)
   published
-    Panel1: TPanel; //2F0
-    RadioButton1: TRadioButton; //2F4
-    RadioButton2: TRadioButton; //2F8
-    RadioButton3: TRadioButton; //2FC
+    panAuswahl: TPanel; //2F0
+    radNeu: TRadioButton; //2F4
+    radAuswahl: TRadioButton; //2F8
+    radZurueck: TRadioButton; //2FC
     procedure FormCreate(Sender: TObject); //005C6904
     procedure FormActivate(Sender: TObject); //005C6908
     procedure RadioButton3Click(Sender: TObject); //005C68F8
@@ -100,9 +100,9 @@ begin
   { Every activation clears all three radio buttons, so the dialog always
     starts without a preselected entry. The listing calls the virtual
     SetChecked (VMT slot $C8) with edx = 0 for each of the three buttons. }
-  RadioButton1.Checked := False;
-  RadioButton2.Checked := False;
-  RadioButton3.Checked := False;
+  radNeu.Checked := False;
+  radAuswahl.Checked := False;
+  radZurueck.Checked := False;
 end;
 
 end.

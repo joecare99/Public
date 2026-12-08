@@ -22,7 +22,7 @@ uses
 type
   TForm38 = class(TForm)
   published
-    Memo1: TMemo; //2F0
+    memAbkuerzungen: TMemo; //2F0
     procedure FormShow(Sender: TObject); //0053A054
   end;
 
@@ -52,13 +52,13 @@ begin
     Eof twice: once as the condition of the loop and once inside the loop
     body, so that a last line without a terminating line break is not
     added. }
-  Memo1.Clear;
+  memAbkuerzungen.Clear;
   while not Eof(F) do
   begin
     ReadLn(F, Line);
     if Eof(F) then
       Break;
-    Memo1.Lines.Add(Line);
+    memAbkuerzungen.Lines.Add(Line);
   end;
 
   CloseFile(F);

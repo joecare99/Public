@@ -18,12 +18,12 @@ uses
 type
   TForm29 = class(TForm)
   published
-    Button2: TButton; //2F0
-    CheckBox1: TCheckBox; //2F4
-    ListBox1: TListBox; //2F8
-    Shape1: TShape; //2FC
-    SpeedButton1: TSpeedButton; //300
-    Button1: TButton; //304
+    btnSuchen: TButton; //2F0
+    chkGenau: TCheckBox; //2F4
+    lstQuellen: TListBox; //2F8
+    shpTrennlinie: TShape; //2FC
+    sbtFertig: TSpeedButton; //300
+    btnSpeichern: TButton; //304
     procedure ListBox1Click(Sender: TObject); //0056223C
     procedure SpeedButton1Click(Sender: TObject); //00562254
     procedure Button1Click(Sender: TObject); //0056227C
@@ -51,14 +51,14 @@ uses
 procedure TForm29.ListBox1Click(Sender: TObject);
 begin
   { The number of the marked source is remembered. }
-  gListBoxIndex := ListBox1.ItemIndex;
+  gListBoxIndex := lstQuellen.ItemIndex;
 end;
 
 procedure TForm29.SpeedButton1Click(Sender: TObject);
 begin
   { The list is closed; no source is marked any more. }
   gListBoxIndex := 0;
-  ListBox1.ItemIndex := 0;
+  lstQuellen.ItemIndex := 0;
   ModalResult := mrCancel;
 end;
 
@@ -78,7 +78,7 @@ procedure TForm29.ListBox1DblClick(Sender: TObject);
 begin
   { The source that was clicked is taken over; the dialog for the source
     is shown. }
-  gListBoxAuswahl := ListBox1.Items[ListBox1.ItemIndex];
+  gListBoxAuswahl := lstQuellen.Items[lstQuellen.ItemIndex];
   Form30.Label3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
   Form30.Show;
 end;
@@ -87,19 +87,19 @@ procedure TForm29.FormActivate(Sender: TObject);
 begin
   { The list of the sources is filled; the source that was marked is
     marked again. }
-  if ListBox1.ItemIndex + 1 > 0 then
-    gListBoxIndex := ListBox1.ItemIndex;
-  ListBox1.Clear;
+  if lstQuellen.ItemIndex + 1 > 0 then
+    gListBoxIndex := lstQuellen.ItemIndex;
+  lstQuellen.Clear;
   DataModule2.Table38.IndexName := 'tit';
   DataModule2.Table38.First;
   while not DataModule2.Table38.Eof do
   begin
-    ListBox1.Items.Add(DataModule2.Table38Titel.AsString);
+    lstQuellen.Items.Add(DataModule2.Table38Titel.AsString);
     DataModule2.Table38.Next;
   end;
-  ListBox1.ItemIndex := gListBoxIndex;
+  lstQuellen.ItemIndex := gListBoxIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
-  ListBox1.SetFocus;
+  lstQuellen.SetFocus;
 end;
 
 
