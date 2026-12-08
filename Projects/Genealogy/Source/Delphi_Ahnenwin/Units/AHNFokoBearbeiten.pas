@@ -26,11 +26,11 @@ type
     btnTextdateiSpeichern: TButton; //304
     sbtDrucken: TSpeedButton; //308
     dlgTextdatei: TSaveDialog; //30C
-    procedure SpeedButton2Click(Sender: TObject); //005CBD94
-    procedure Button2Click(Sender: TObject); //005CBF14
-    procedure SpeedButton1Click(Sender: TObject); //005CBC64
-    procedure DBGrid1TitleClick(Sender: TObject; Column: TColumn); //005CBB1C
-    procedure Zeilelschen1Click(Sender: TObject); //005CBC10
+    procedure sbtDruckenClick(Sender: TObject); //005CBD94
+    procedure btnTextdateiSpeichernClick(Sender: TObject); //005CBF14
+    procedure sbtFertigClick(Sender: TObject); //005CBC64
+    procedure dbgFokoTitleClick(Sender: TObject; Column: TColumn); //005CBB1C
+    procedure mnuZeileLoeschenClick(Sender: TObject); //005CBC10
   end;
 
 var
@@ -46,7 +46,7 @@ implementation
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm21.SpeedButton2Click(Sender: TObject);
+procedure TForm21.sbtDruckenClick(Sender: TObject);
 begin
   { Die QuickReport-Labels beschriften }
   Form23.QRLabel1.Caption := 'FOKO-Datei:';
@@ -64,7 +64,7 @@ begin
   { Form23.QuickRep1.Preview; }
 end;
 
-procedure TForm21.Button2Click(Sender: TObject);
+procedure TForm21.btnTextdateiSpeichernClick(Sender: TObject);
 var
   f: TextFile;
   s: string;
@@ -115,7 +115,7 @@ begin
   end;
 end;
 
-procedure TForm21.SpeedButton1Click(Sender: TObject);
+procedure TForm21.sbtFertigClick(Sender: TObject);
 var
   i: Integer;
 begin
@@ -140,7 +140,7 @@ begin
     ModalResult := mrCancel;
 end;
 
-procedure TForm21.DBGrid1TitleClick(Sender: TObject; Column: TColumn);
+procedure TForm21.dbgFokoTitleClick(Sender: TObject; Column: TColumn);
 begin
   { Index nach dem angeklickten Spaltentitel setzen. }
   if Column.Title.Caption = 'NAME' then
@@ -151,7 +151,7 @@ begin
   Refresh;
 end;
 
-procedure TForm21.Zeilelschen1Click(Sender: TObject);
+procedure TForm21.mnuZeileLoeschenClick(Sender: TObject);
 begin
   if MessageDlg('Diese Zeile l' + #246 + 'schen ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
     DataModule2.Table20.Delete;

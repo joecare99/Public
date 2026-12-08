@@ -25,11 +25,11 @@ type
     lstHofnamen: TListBox; //300
     btnSpeichern: TButton; //304
     procedure FormActivate(Sender: TObject); //00576840
-    procedure ListBox1Click(Sender: TObject); //00576944
-    procedure Button2Click(Sender: TObject); //0057695C
-    procedure Button1Click(Sender: TObject); //005761A8
-    procedure BitBtn1Click(Sender: TObject); //0057674C
-    procedure ListBox1DblClick(Sender: TObject); //00576774
+    procedure lstHofnamenClick(Sender: TObject); //00576944
+    procedure btnSpeichernClick(Sender: TObject); //0057695C
+    procedure btnSuchenClick(Sender: TObject); //005761A8
+    procedure bbtFertigClick(Sender: TObject); //0057674C
+    procedure lstHofnamenDblClick(Sender: TObject); //00576774
   end;
 
 var
@@ -67,19 +67,19 @@ begin
   lstHofnamen.SetFocus;
 end;
 
-procedure TForm39.ListBox1Click(Sender: TObject);
+procedure TForm39.lstHofnamenClick(Sender: TObject);
 begin
   { The number of the marked estate is remembered. }
   gIntListIndex39 := lstHofnamen.ItemIndex;
 end;
 
-procedure TForm39.Button2Click(Sender: TObject);
+procedure TForm39.btnSpeichernClick(Sender: TObject);
 begin
   { The list of the estates is written into a text file. }
   Form1.Lb_speich(Form39);
 end;
 
-procedure TForm39.Button1Click(Sender: TObject);
+procedure TForm39.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
   hofname, oben: string;
@@ -142,7 +142,7 @@ begin
   end;
 end;
 
-procedure TForm39.BitBtn1Click(Sender: TObject);
+procedure TForm39.bbtFertigClick(Sender: TObject);
 begin
   { The list is closed; no estate is marked any more. }
   gIntListIndex39 := 0;
@@ -150,7 +150,7 @@ begin
   ModalResult := mrCancel;
 end;
 
-procedure TForm39.ListBox1DblClick(Sender: TObject);
+procedure TForm39.lstHofnamenDblClick(Sender: TObject);
 begin
   { The estate that was clicked is taken over; the dialog for the estate
     is shown. }

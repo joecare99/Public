@@ -46,9 +46,9 @@ object Form3: TForm3
     Width = 241
     Height = 21
     TabOrder = 0
-    OnExit = Edit1Exit
-    OnKeyDown = Edit1KeyDown
-    OnKeyPress = Edit1KeyPress
+    OnExit = edtNameOderNummerExit
+    OnKeyDown = edtNameOderNummerKeyDown
+    OnKeyPress = edtNameOderNummerKeyPress
   end
   object bbtSchonGefunden: TBitBtn
     Left = 219
@@ -57,7 +57,7 @@ object Form3: TForm3
     Height = 25
     Caption = 'schon gefunden'
     TabOrder = 3
-    OnClick = BitBtn2Click
+    OnClick = bbtSchonGefundenClick
     Kind = bkAbort
   end
   object edtVornamen: TEdit
@@ -66,9 +66,9 @@ object Form3: TForm3
     Width = 241
     Height = 21
     TabOrder = 1
-    OnExit = Edit2Exit
-    OnKeyDown = Edit2KeyDown
-    OnKeyPress = Edit2KeyPress
+    OnExit = edtVornamenExit
+    OnKeyDown = edtVornamenKeyDown
+    OnKeyPress = edtVornamenKeyPress
   end
   object btnSuchen: TButton
     Left = 112
@@ -77,7 +77,7 @@ object Form3: TForm3
     Height = 25
     Caption = 'suchen'
     TabOrder = 2
-    OnClick = Button1Click
+    OnClick = btnSuchenClick
   end
   object qryAuswahl: TQuery
     Left = 8

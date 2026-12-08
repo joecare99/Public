@@ -45,9 +45,9 @@ type
     radZurueck: TRadioButton; //2FC
     procedure FormCreate(Sender: TObject); //005C6904
     procedure FormActivate(Sender: TObject); //005C6908
-    procedure RadioButton3Click(Sender: TObject); //005C68F8
-    procedure RadioButton1Click(Sender: TObject); //005C68D8
-    procedure RadioButton2Click(Sender: TObject); //005C68E8
+    procedure radZurueckClick(Sender: TObject); //005C68F8
+    procedure radNeuClick(Sender: TObject); //005C68D8
+    procedure radAuswahlClick(Sender: TObject); //005C68E8
   end;
 
 var
@@ -58,7 +58,7 @@ implementation
 {$R ..\Forms\KindEinfuegen.DFM}
 
 // 005C68D8
-procedure TForm4.RadioButton1Click(Sender: TObject);
+procedure TForm4.radNeuClick(Sender: TObject);
 begin
   { The listing writes the value 1 straight into TCustomForm.FModalResult
     (component offset $24C) instead of using the ModalResult property.
@@ -70,7 +70,7 @@ begin
 end;
 
 // 005C68E8
-procedure TForm4.RadioButton2Click(Sender: TObject);
+procedure TForm4.radAuswahlClick(Sender: TObject);
 begin
   { Value 2 is idCancel in the Windows dialog result space. In this program
     the caller distinguishes the three cases by the state of the radio
@@ -80,7 +80,7 @@ begin
 end;
 
 // 005C68F8
-procedure TForm4.RadioButton3Click(Sender: TObject);
+procedure TForm4.radZurueckClick(Sender: TObject);
 begin
   { "zurueck" - the form is closed. The listing calls TCustomForm.Close
     through the global instance, without touching ModalResult. }

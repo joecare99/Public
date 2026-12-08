@@ -93,7 +93,7 @@ object Form40: TForm40
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = BitBtn1Click
+    OnClick = bbtAbbruchClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -126,7 +126,7 @@ object Form40: TForm40
     Font.Style = []
     ParentFont = False
     TabOrder = 2
-    OnClick = BitBtn2Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000

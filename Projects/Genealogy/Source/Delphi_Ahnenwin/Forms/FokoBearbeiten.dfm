@@ -55,7 +55,7 @@ object Form21: TForm21
       333A333333333333333338330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtFertigClick
   end
   object sbtDrucken: TSpeedButton
     Left = 416
@@ -79,7 +79,7 @@ object Form21: TForm21
     NumGlyphs = 2
     ParentShowHint = False
     ShowHint = True
-    OnClick = SpeedButton2Click
+    OnClick = sbtDruckenClick
   end
   object dbgFoko: TDBGrid
     Left = 1
@@ -95,7 +95,7 @@ object Form21: TForm21
     TitleFont.Height = -11
     TitleFont.Name = 'MS Sans Serif'
     TitleFont.Style = []
-    OnTitleClick = DBGrid1TitleClick
+    OnTitleClick = dbgFokoTitleClick
     Columns = <
       item
         Expanded = False
@@ -155,14 +155,14 @@ object Form21: TForm21
     ParentShowHint = False
     ShowHint = True
     TabOrder = 1
-    OnClick = Button2Click
+    OnClick = btnTextdateiSpeichernClick
   end
   object mnuZeile: TPopupMenu
     Left = 272
     Top = 16
     object mnuZeileLoeschen: TMenuItem
       Caption = 'Zeile l'#246'schen'
-      OnClick = Zeilelschen1Click
+      OnClick = mnuZeileLoeschenClick
     end
   end
   object dlgTextdatei: TSaveDialog

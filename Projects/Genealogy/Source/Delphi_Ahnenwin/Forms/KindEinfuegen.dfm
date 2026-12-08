@@ -38,7 +38,7 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 0
-      OnClick = RadioButton1Click
+      OnClick = radNeuClick
     end
     object radAuswahl: TRadioButton
       Left = 48
@@ -53,7 +53,7 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 1
-      OnClick = RadioButton2Click
+      OnClick = radAuswahlClick
     end
     object radZurueck: TRadioButton
       Left = 48
@@ -68,7 +68,7 @@ object Form4: TForm4
       Font.Style = [fsBold]
       ParentFont = False
       TabOrder = 2
-      OnClick = RadioButton3Click
+      OnClick = radZurueckClick
     end
   end
 end

@@ -56,24 +56,24 @@ type
     chkAndereSchreibweise: TCheckBox; //374
     chkDatensatzNr: TCheckBox; //378
     chkGrossbuchstaben: TCheckBox; //37C
-    procedure Button4Click(Sender: TObject); //005588F4
+    procedure btnKekMehrClick(Sender: TObject); //005588F4
     procedure voralph; //005574EC
     procedure vorf; //00557E64
-    procedure Button3Click(Sender: TObject); //00558850
+    procedure btnKekWenigerClick(Sender: TObject); //00558850
     procedure vorchron; //005574B4
     procedure namgv; //0055748C
-    procedure CheckBox15Click(Sender: TObject); //00558A00
+    procedure chkLebensorteClick(Sender: TObject); //00558A00
     procedure alphlist; //00557514
-    procedure ComboBox1Change(Sender: TObject); //00558964
+    procedure cmbListenartChange(Sender: TObject); //00558964
     procedure nachf; //00557E8C
-    procedure RadioButton2Click(Sender: TObject); //005511C0
-    procedure Button1Click(Sender: TObject); //005512D8
-    procedure BitBtn2Click(Sender: TObject); //0055108C
-    procedure RadioButton1Click(Sender: TObject); //005510A8
-    procedure Button2Click(Sender: TObject); //0055137C
+    procedure radMarkierungenLoeschenClick(Sender: TObject); //005511C0
+    procedure btnGenerationWenigerClick(Sender: TObject); //005512D8
+    procedure bbtAbbruchClick(Sender: TObject); //0055108C
+    procedure radAlleMarkierenClick(Sender: TObject); //005510A8
+    procedure btnGenerationMehrClick(Sender: TObject); //0055137C
     procedure Namgeb(ANR: Integer); //005513EC
     procedure FormShow(Sender: TObject); //005587E0
-    procedure BitBtn1Click(Sender: TObject); //00558730
+    procedure bbtFertigClick(Sender: TObject); //00558730
     procedure Nachliste; //00552034
   end;
 
@@ -129,7 +129,7 @@ end;
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm19.Button4Click(Sender: TObject);
+procedure TForm19.btnKekMehrClick(Sender: TObject);
 begin
   { 005588F4: Schrittzaehler erhohen. }
   edtKekNr.Text := IntToStr(StrToInt(edtKekNr.Text) + 1);
@@ -145,7 +145,7 @@ begin
   { 00557E64: Leere Routine (Kopf ohne Inhalt). }
 end;
 
-procedure TForm19.Button3Click(Sender: TObject);
+procedure TForm19.btnKekWenigerClick(Sender: TObject);
 begin
   { 00558850: Schrittzaehler herabsetzen, aber nicht unter 1. }
   if StrToInt(edtKekNr.Text) > 1 then
@@ -170,7 +170,7 @@ begin
     00555466, 00556F45) - im Original tut sie nichts (toter Code). }
 end;
 
-procedure TForm19.CheckBox15Click(Sender: TObject);
+procedure TForm19.chkLebensorteClick(Sender: TObject);
 begin
   { 00558A00: chkLebensorte wird gesetzt. }
   chkLebensorte.Checked := True;
@@ -412,7 +412,7 @@ begin
   end;
 end;
 
-procedure TForm19.ComboBox1Change(Sender: TObject);
+procedure TForm19.cmbListenartChange(Sender: TObject);
 begin
   { 00558964: Bei einer Auswahl wird geprueft, ob die Liste 'alph' (also
     alphabetisch) sein soll; wenn nicht, erscheinen die beiden
@@ -593,7 +593,7 @@ begin
   end;
 end;
 
-procedure TForm19.RadioButton2Click(Sender: TObject);
+procedure TForm19.radMarkierungenLoeschenClick(Sender: TObject);
 begin
   //005511C0: alle Selektions-CheckBoxen abwaehlen.
   chkIDs.Checked := False;
@@ -615,14 +615,14 @@ begin
   chkGrossbuchstaben.Checked := False;
 end;
 
-procedure TForm19.Button1Click(Sender: TObject);
+procedure TForm19.btnGenerationWenigerClick(Sender: TObject);
 begin
   //005512D8: Positionszahl in edtGenerationen um 1 verkleinern (unter 1 nicht).
   if edtGenerationen.Text > '1' then
     edtGenerationen.Text := IntToStr(StrToInt(edtGenerationen.Text) - 1);
 end;
 
-procedure TForm19.BitBtn2Click(Sender: TObject);
+procedure TForm19.bbtAbbruchClick(Sender: TObject);
 begin
   //0055108C: Form19.Mode := 2 und Form1 anzeige neu aufbauen.
   { gForm19Zeiger ist hier Form19; Form1 global per gForm1Zeiger^. }
@@ -630,7 +630,7 @@ begin
   Form1.anzeigen;
 end;
 
-procedure TForm19.RadioButton1Click(Sender: TObject);
+procedure TForm19.radAlleMarkierenClick(Sender: TObject);
 begin
   //005510A8: alle Selektions-CheckBoxen anwaehlen.
   chkIDs.Checked := True;
@@ -652,7 +652,7 @@ begin
   chkGrossbuchstaben.Checked := True;
 end;
 
-procedure TForm19.Button2Click(Sender: TObject);
+procedure TForm19.btnGenerationMehrClick(Sender: TObject);
 begin
   //0055137C: Positionszahl in edtGenerationen um 1 vergroessern.
   edtGenerationen.Text := IntToStr(StrToInt(edtGenerationen.Text) + 1);
@@ -891,7 +891,7 @@ begin
   DataModule2.Table29.IndexName := '';
 end;
 
-procedure TForm19.BitBtn1Click(Sender: TObject);
+procedure TForm19.bbtFertigClick(Sender: TObject);
 begin
   { 00558730: Nachfahren-Liste erzeugen, falls der Modus 'Nach'
     gesetzt ist. Bei alphabetischer Sortierung werden die beiden

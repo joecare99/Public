@@ -24,11 +24,11 @@ type
     shpTrennlinie: TShape; //2FC
     sbtFertig: TSpeedButton; //300
     btnSpeichern: TButton; //304
-    procedure ListBox1Click(Sender: TObject); //0056223C
-    procedure SpeedButton1Click(Sender: TObject); //00562254
-    procedure Button1Click(Sender: TObject); //0056227C
-    procedure Button2Click(Sender: TObject); //00561434
-    procedure ListBox1DblClick(Sender: TObject); //00562060
+    procedure lstQuellenClick(Sender: TObject); //0056223C
+    procedure sbtFertigClick(Sender: TObject); //00562254
+    procedure btnSpeichernClick(Sender: TObject); //0056227C
+    procedure btnSuchenClick(Sender: TObject); //00561434
+    procedure lstQuellenDblClick(Sender: TObject); //00562060
     procedure FormActivate(Sender: TObject); //00562128
   end;
 
@@ -48,13 +48,13 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm29.ListBox1Click(Sender: TObject);
+procedure TForm29.lstQuellenClick(Sender: TObject);
 begin
   { The number of the marked source is remembered. }
   gListBoxIndex := lstQuellen.ItemIndex;
 end;
 
-procedure TForm29.SpeedButton1Click(Sender: TObject);
+procedure TForm29.sbtFertigClick(Sender: TObject);
 begin
   { The list is closed; no source is marked any more. }
   gListBoxIndex := 0;
@@ -62,19 +62,19 @@ begin
   ModalResult := mrCancel;
 end;
 
-procedure TForm29.Button1Click(Sender: TObject);
+procedure TForm29.btnSpeichernClick(Sender: TObject);
 begin
   { The list of the sources is written into a text file. }
   Form1.Lb_speich(Form29);
 end;
 
-procedure TForm29.Button2Click(Sender: TObject);
+procedure TForm29.btnSuchenClick(Sender: TObject);
 begin
   { Die Liste der Quellen in eine Datei schreiben. }
   Form1.Lb_speich(Form29);
 end;
 
-procedure TForm29.ListBox1DblClick(Sender: TObject);
+procedure TForm29.lstQuellenDblClick(Sender: TObject);
 begin
   { The source that was clicked is taken over; the dialog for the source
     is shown. }

@@ -36,7 +36,7 @@ object Form39: TForm39
     Font.Style = []
     ParentFont = False
     TabOrder = 0
-    OnClick = Button1Click
+    OnClick = btnSuchenClick
   end
   object chkGenau: TCheckBox
     Left = 112
@@ -65,7 +65,7 @@ object Form39: TForm39
     Font.Style = []
     ParentFont = False
     TabOrder = 2
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -99,8 +99,8 @@ object Form39: TForm39
     ParentFont = False
     Sorted = True
     TabOrder = 3
-    OnClick = ListBox1Click
-    OnDblClick = ListBox1DblClick
+    OnClick = lstHofnamenClick
+    OnDblClick = lstHofnamenDblClick
   end
   object btnSpeichern: TButton
     Left = 249
@@ -115,6 +115,6 @@ object Form39: TForm39
     Font.Style = []
     ParentFont = False
     TabOrder = 4
-    OnClick = Button2Click
+    OnClick = btnSpeichernClick
   end
 end

@@ -24,12 +24,12 @@ type
     chkGenau: TCheckBox; //2FC
     lstBerufe: TListBox; //300
     btnSpeichern: TButton; //304
-    procedure ListBox1Click(Sender: TObject); //005758D8
+    procedure lstBerufeClick(Sender: TObject); //005758D8
     procedure FormActivate(Sender: TObject); //005758F0
-    procedure Button2Click(Sender: TObject); //00575A04
-    procedure BitBtn1Click(Sender: TObject); //0057522C
-    procedure Button1Click(Sender: TObject); //00575254
-    procedure ListBox1DblClick(Sender: TObject); //005757F4
+    procedure btnSpeichernClick(Sender: TObject); //00575A04
+    procedure bbtFertigClick(Sender: TObject); //0057522C
+    procedure btnSuchenClick(Sender: TObject); //00575254
+    procedure lstBerufeDblClick(Sender: TObject); //005757F4
   end;
 
 var
@@ -48,7 +48,7 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm36.ListBox1Click(Sender: TObject);
+procedure TForm36.lstBerufeClick(Sender: TObject);
 begin
   { The number of the marked occupation is remembered. }
   gIntListIndex36 := lstBerufe.ItemIndex;
@@ -73,13 +73,13 @@ begin
   lstBerufe.SetFocus;
 end;
 
-procedure TForm36.Button2Click(Sender: TObject);
+procedure TForm36.btnSpeichernClick(Sender: TObject);
 begin
   { The list of the occupations is written into a text file. }
   Form1.Lb_speich(Form36);
 end;
 
-procedure TForm36.BitBtn1Click(Sender: TObject);
+procedure TForm36.bbtFertigClick(Sender: TObject);
 begin
   { The list is closed; no occupation is marked any more. }
   gIntListIndex36 := 0;
@@ -87,7 +87,7 @@ begin
   ModalResult := mrCancel;
 end;
 
-procedure TForm36.Button1Click(Sender: TObject);
+procedure TForm36.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
   beruf, oben: string;
@@ -150,7 +150,7 @@ begin
   end;
 end;
 
-procedure TForm36.ListBox1DblClick(Sender: TObject);
+procedure TForm36.lstBerufeDblClick(Sender: TObject);
 begin
   { The occupation that was clicked is taken over; the dialog for the
     occupation is shown. }

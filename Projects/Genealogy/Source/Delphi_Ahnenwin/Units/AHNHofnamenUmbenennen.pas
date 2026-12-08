@@ -40,8 +40,8 @@ type
     bbtFertig: TBitBtn; //308
     lblAktuellerHofname: TLabel; //30C
     procedure FormActivate(Sender: TObject); //00575F0C
-    procedure BitBtn2Click(Sender: TObject); //00575C88
-    procedure BitBtn1Click(Sender: TObject); //00575C7C
+    procedure bbtFertigClick(Sender: TObject); //00575C88
+    procedure bbtAbbruchClick(Sender: TObject); //00575C7C
   end;
 
 var
@@ -55,14 +55,14 @@ uses
 {$R ..\Forms\HofnamenUmbenennen.DFM}
 
 // 00575C7C
-procedure TForm40.BitBtn1Click(Sender: TObject);
+procedure TForm40.bbtAbbruchClick(Sender: TObject);
 begin
   { The abort button only closes the dialog. }
   Close;
 end;
 
 // 00575C88
-procedure TForm40.BitBtn2Click(Sender: TObject);
+procedure TForm40.bbtFertigClick(Sender: TObject);
 var
   OldName, NewName: string;
   PersonNr: Integer;

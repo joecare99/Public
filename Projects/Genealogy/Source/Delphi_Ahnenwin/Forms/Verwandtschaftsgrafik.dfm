@@ -32,7 +32,7 @@ object Form13: TForm13
     ParentColor = False
     ParentShowHint = False
     ShowHint = False
-    OnPaint = PaintBox1Paint
+    OnPaint = pntGrafikPaint
   end
   object panSteuerung: TPanel
     Left = 0
@@ -82,7 +82,7 @@ object Form13: TForm13
       ParentFont = False
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton12Click
+      OnClick = sbtZoomAlleClick
     end
     object sbtBoxWeniger: TSpeedButton
       Left = 584
@@ -107,7 +107,7 @@ object Form13: TForm13
       ParentShowHint = False
       ShowHint = True
       Visible = False
-      OnClick = SpeedButton1Click
+      OnClick = sbtBoxWenigerClick
     end
     object lblZoom: TLabel
       Left = 46
@@ -139,7 +139,7 @@ object Form13: TForm13
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton2Click
+      OnClick = sbtBoxMehrClick
     end
     object sbtZoomMehr: TSpeedButton
       Left = 609
@@ -164,7 +164,7 @@ object Form13: TForm13
       ParentShowHint = False
       ShowHint = True
       Visible = False
-      OnClick = SpeedButton13Click
+      OnClick = sbtZoomMehrClick
     end
     object lblBoxbreite: TLabel
       Left = 164
@@ -192,7 +192,7 @@ object Form13: TForm13
       Font.Name = 'Arial'
       Font.Style = []
       ParentFont = False
-      OnClick = SpeedButton3Click
+      OnClick = sbtPDFClick
     end
     object btnSymmetrie: TButton
       Left = 666
@@ -203,7 +203,7 @@ object Form13: TForm13
       Enabled = False
       TabOrder = 0
       Visible = False
-      OnClick = Button1Click
+      OnClick = btnSymmetrieClick
     end
     object btnNachRechts: TButton
       Left = 240
@@ -215,7 +215,7 @@ object Form13: TForm13
       ParentShowHint = False
       ShowHint = True
       TabOrder = 1
-      OnClick = Button2Click
+      OnClick = btnNachRechtsClick
     end
     object btnNachLinks: TButton
       Left = 216
@@ -227,7 +227,7 @@ object Form13: TForm13
       ParentShowHint = False
       ShowHint = True
       TabOrder = 2
-      OnClick = Button3Click
+      OnClick = btnNachLinksClick
     end
     object btnJPG: TButton
       Left = 706
@@ -240,7 +240,7 @@ object Form13: TForm13
       ShowHint = True
       TabOrder = 3
       Visible = False
-      OnClick = Button4Click
+      OnClick = btnJPGClick
     end
     object btnLinksKlein: TButton
       Left = 80
@@ -258,7 +258,7 @@ object Form13: TForm13
       ParentShowHint = False
       ShowHint = True
       TabOrder = 4
-      OnClick = Button5Click
+      OnClick = btnLinksKleinClick
     end
     object btnRechtsKlein: TButton
       Left = 105
@@ -276,7 +276,7 @@ object Form13: TForm13
       ParentShowHint = False
       ShowHint = True
       TabOrder = 5
-      OnClick = Button6Click
+      OnClick = btnRechtsKleinClick
     end
     object btnLinksGross: TButton
       Left = 360
@@ -285,7 +285,7 @@ object Form13: TForm13
       Height = 25
       Caption = '<'
       TabOrder = 6
-      OnClick = Button7Click
+      OnClick = btnLinksGrossClick
     end
     object btnRechtsGross: TButton
       Left = 384
@@ -294,7 +294,7 @@ object Form13: TForm13
       Height = 25
       Caption = '>'
       TabOrder = 7
-      OnClick = Button8Click
+      OnClick = btnRechtsGrossClick
     end
   end
   object scrHorizontal: TScrollBar
@@ -307,7 +307,7 @@ object Form13: TForm13
     PageSize = 0
     TabOrder = 2
     TabStop = False
-    OnChange = ScrollBar2Change
+    OnChange = scrHorizontalChange
   end
   object memNotizen: TMemo
     Left = 344
@@ -327,7 +327,7 @@ object Form13: TForm13
     PageSize = 0
     TabOrder = 1
     TabStop = False
-    OnChange = ScrollBar1Change
+    OnChange = scrVertikalChange
   end
   object dlgDrucken: TPrintDialog
     Left = 40

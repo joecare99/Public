@@ -25,12 +25,12 @@ type
     lstOrte: TListBox; //300
     btnSpeichern: TButton; //304
     procedure FormActivate(Sender: TObject); //0053C738
-    procedure ListBox1Click(Sender: TObject); //0053C850
-    procedure Button2Click(Sender: TObject); //0053C868
-    procedure ListBox1KeyPress(Sender: TObject; var Key: Char); //0053C5C0
-    procedure Button1Click(Sender: TObject); //0053B964
-    procedure BitBtn1Click(Sender: TObject); //0053C430
-    procedure ListBox1DblClick(Sender: TObject); //0053C454
+    procedure lstOrteClick(Sender: TObject); //0053C850
+    procedure btnSpeichernClick(Sender: TObject); //0053C868
+    procedure lstOrteKeyPress(Sender: TObject; var Key: Char); //0053C5C0
+    procedure btnSuchenClick(Sender: TObject); //0053B964
+    procedure bbtFertigClick(Sender: TObject); //0053C430
+    procedure lstOrteDblClick(Sender: TObject); //0053C454
   end;
 
 var
@@ -68,19 +68,19 @@ begin
   lstOrte.SetFocus;
 end;
 
-procedure TForm14.ListBox1Click(Sender: TObject);
+procedure TForm14.lstOrteClick(Sender: TObject);
 begin
   { The number of the marked place is remembered. }
   gListBoxItemIndex := lstOrte.ItemIndex;
 end;
 
-procedure TForm14.Button2Click(Sender: TObject);
+procedure TForm14.btnSpeichernClick(Sender: TObject);
 begin
   { The list of the places is written into a text file. }
   Form1.Lb_speich(Form14);
 end;
 
-procedure TForm14.ListBox1KeyPress(Sender: TObject; var Key: Char);
+procedure TForm14.lstOrteKeyPress(Sender: TObject; var Key: Char);
 begin
   { The return key has the same effect as a double click. }
   if Key = #13 then
@@ -98,13 +98,13 @@ begin
   end;
 end;
 
-procedure TForm14.Button1Click(Sender: TObject);
+procedure TForm14.btnSuchenClick(Sender: TObject);
 begin
   { Die Liste der Orte in eine Datei schreiben. }
   Form1.Lb_speich(Form14);
 end;
 
-procedure TForm14.BitBtn1Click(Sender: TObject);
+procedure TForm14.bbtFertigClick(Sender: TObject);
 begin
   { The list is closed; no place is marked any more. }
   gListBoxItemIndex := 0;
@@ -112,7 +112,7 @@ begin
   Close;
 end;
 
-procedure TForm14.ListBox1DblClick(Sender: TObject);
+procedure TForm14.lstOrteDblClick(Sender: TObject);
 begin
   { The place that was clicked is taken over into the list of the
     places and the dialog for the place is shown. }

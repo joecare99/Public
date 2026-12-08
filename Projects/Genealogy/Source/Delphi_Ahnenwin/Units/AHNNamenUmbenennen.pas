@@ -41,9 +41,9 @@ type
     bbtAbbruch: TBitBtn; //304
     bbtFertig: TBitBtn; //308
     lblAktuellerName: TLabel; //30C
-    procedure BitBtn2Click(Sender: TObject); //00573BA8
+    procedure bbtFertigClick(Sender: TObject); //00573BA8
     procedure FormActivate(Sender: TObject); //00573B94
-    procedure BitBtn1Click(Sender: TObject); //00573B88
+    procedure bbtAbbruchClick(Sender: TObject); //00573B88
   end;
 
 var
@@ -57,7 +57,7 @@ uses
 {$R ..\Forms\NamenUmbenennen.DFM}
 
 // 00573B88
-procedure TForm34.BitBtn1Click(Sender: TObject);
+procedure TForm34.bbtAbbruchClick(Sender: TObject);
 begin
   { The abort button only closes the dialog. }
   Close;
@@ -72,7 +72,7 @@ begin
 end;
 
 // 00573BA8
-procedure TForm34.BitBtn2Click(Sender: TObject);
+procedure TForm34.bbtFertigClick(Sender: TObject);
 var
   OldName, NewName: string;
 begin

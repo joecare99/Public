@@ -59,18 +59,18 @@ type
     procedure Resi(AIn: AnsiString; var AEs: AnsiString); //0057CA24
     procedure ans(AIn: AnsiString; var AOut: AnsiString); //005836E8
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //00584254
-    procedure Edit2KeyPress(Sender: TObject; var Key: Char); //00584224
-    procedure Edit1KeyPress(Sender: TObject; var Key: Char); //005841F4
+    procedure edtVornamenKeyPress(Sender: TObject; var Key: Char); //00584224
+    procedure edtNameOderNummerKeyPress(Sender: TObject; var Key: Char); //005841F4
     function ucase(const AAnsiString: AnsiString): AnsiString; //00583788
     procedure showpreview; //00583D38
     procedure FormCreate(Sender: TObject); //0058426C
-    procedure Edit2Exit(Sender: TObject); //005841EC
-    procedure BitBtn2Click(Sender: TObject); //00584080
+    procedure edtVornamenExit(Sender: TObject); //005841EC
+    procedure bbtSchonGefundenClick(Sender: TObject); //00584080
     procedure FormActivate(Sender: TObject); //00584054
-    procedure Button1Click(Sender: TObject); //00583D74
-    procedure Edit1Exit(Sender: TObject); //005840EC
-    procedure Edit2KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //005840D0
-    procedure Edit1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //005840B4
+    procedure btnSuchenClick(Sender: TObject); //00583D74
+    procedure edtNameOderNummerExit(Sender: TObject); //005840EC
+    procedure edtVornamenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //005840D0
+    procedure edtNameOderNummerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //005840B4
     procedure refelt(AName: AnsiString; var AResult: AnsiString); //00583930
     procedure adrschreib; //005B3A3C
     procedure gedausxv; //005B4288
@@ -7032,7 +7032,7 @@ begin
     Close;
 end;
 
-procedure TForm3.Edit2KeyPress(Sender: TObject; var Key: Char);
+procedure TForm3.edtVornamenKeyPress(Sender: TObject; var Key: Char);
 begin
   if Key = #13 then
   begin
@@ -7041,7 +7041,7 @@ begin
   end;
 end;
 
-procedure TForm3.Edit1KeyPress(Sender: TObject; var Key: Char);
+procedure TForm3.edtNameOderNummerKeyPress(Sender: TObject; var Key: Char);
 begin
   if Key = #13 then
   begin
@@ -7106,12 +7106,12 @@ begin
   end;
 end;
 
-procedure TForm3.Edit2Exit(Sender: TObject);
+procedure TForm3.edtVornamenExit(Sender: TObject);
 begin
-  Button1Click(Sender);
+  btnSuchenClick(Sender);
 end;
 
-procedure TForm3.BitBtn2Click(Sender: TObject);
+procedure TForm3.bbtSchonGefundenClick(Sender: TObject);
 begin
   { The "Abbrechen" button: in the "Verwandte suchen" mode the original
     leaves the dialog result unchanged, otherwise it sets the cancel
@@ -7127,7 +7127,7 @@ begin
   ActiveControl := edtNameOderNummer;
 end;
 
-procedure TForm3.Button1Click(Sender: TObject);
+procedure TForm3.btnSuchenClick(Sender: TObject);
 var
   s, t: AnsiString;
   n: Integer;
@@ -7157,7 +7157,7 @@ begin
   Close;
 end;
 
-procedure TForm3.Edit1Exit(Sender: TObject);
+procedure TForm3.edtNameOderNummerExit(Sender: TObject);
 var
   n: Integer;
 begin
@@ -7176,13 +7176,13 @@ begin
   end;
 end;
 
-procedure TForm3.Edit2KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TForm3.edtVornamenKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if Key = $1B then
     ModalResult := mrCancel;
 end;
 
-procedure TForm3.Edit1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TForm3.edtNameOderNummerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if Key = $1B then
     ModalResult := mrCancel;

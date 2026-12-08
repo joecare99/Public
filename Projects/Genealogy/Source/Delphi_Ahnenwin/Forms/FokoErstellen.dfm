@@ -62,7 +62,7 @@ object Form20: TForm20
       ListField = 'TX'
       ParentFont = False
       TabOrder = 0
-      OnClick = dblookupcombobox1Click
+      OnClick = lkcVereinClick
     end
     object edtMitgliedsnummer: TEdit
       Left = 8
@@ -91,7 +91,7 @@ object Form20: TForm20
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Kind = bkOK
   end
   object bbtAbbruch: TBitBtn
@@ -107,7 +107,7 @@ object Form20: TForm20
     Font.Style = []
     ParentFont = False
     TabOrder = 2
-    OnClick = BitBtn2Click
+    OnClick = bbtAbbruchClick
     Kind = bkAbort
   end
 end

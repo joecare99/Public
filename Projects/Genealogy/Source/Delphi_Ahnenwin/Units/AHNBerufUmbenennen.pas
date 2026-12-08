@@ -37,8 +37,8 @@ type
     bbtAbbruch: TBitBtn; //304
     bbtFertig: TBitBtn; //308
     lblAktuellerBeruf: TLabel; //30C
-    procedure BitBtn2Click(Sender: TObject); //00574D2C
-    procedure BitBtn1Click(Sender: TObject); //00574D20
+    procedure bbtFertigClick(Sender: TObject); //00574D2C
+    procedure bbtAbbruchClick(Sender: TObject); //00574D20
   end;
 
 var
@@ -52,14 +52,14 @@ uses
 {$R ..\Forms\BerufUmbenennen.DFM}
 
 // 00574D20
-procedure TForm37.BitBtn1Click(Sender: TObject);
+procedure TForm37.bbtAbbruchClick(Sender: TObject);
 begin
   { The abort button only closes the dialog. }
   Close;
 end;
 
 // 00574D2C
-procedure TForm37.BitBtn2Click(Sender: TObject);
+procedure TForm37.bbtFertigClick(Sender: TObject);
 var
   OldJob, NewJob: string;
   PersonNr: Integer;

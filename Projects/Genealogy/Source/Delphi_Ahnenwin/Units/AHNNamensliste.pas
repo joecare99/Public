@@ -25,12 +25,12 @@ type
     lstNamen: TListBox; //300
     btnSpeichern: TButton; //304
     procedure FormActivate(Sender: TObject); //005749AC
-    procedure ListBox1Click(Sender: TObject); //00574AA0
-    procedure Button2Click(Sender: TObject); //00574AB8
-    procedure ListBox1DblClick(Sender: TObject); //005748EC
-    procedure BitBtn1Click(Sender: TObject); //00574124
-    procedure Button1Click(Sender: TObject); //00574220
-    procedure ListBox1KeyPress(Sender: TObject; var Key: Char); //005747C0
+    procedure lstNamenClick(Sender: TObject); //00574AA0
+    procedure btnSpeichernClick(Sender: TObject); //00574AB8
+    procedure lstNamenDblClick(Sender: TObject); //005748EC
+    procedure bbtFertigClick(Sender: TObject); //00574124
+    procedure btnSuchenClick(Sender: TObject); //00574220
+    procedure lstNamenKeyPress(Sender: TObject; var Key: Char); //005747C0
   end;
 
 var
@@ -67,19 +67,19 @@ begin
   lstNamen.SetFocus;
 end;
 
-procedure TForm28.ListBox1Click(Sender: TObject);
+procedure TForm28.lstNamenClick(Sender: TObject);
 begin
   { The number of the marked name is remembered. }
   gIntListIndex28 := lstNamen.ItemIndex;
 end;
 
-procedure TForm28.Button2Click(Sender: TObject);
+procedure TForm28.btnSpeichernClick(Sender: TObject);
 begin
   { The list of the names is written into a text file. }
   Form1.Lb_speich(Form28);
 end;
 
-procedure TForm28.ListBox1DblClick(Sender: TObject);
+procedure TForm28.lstNamenDblClick(Sender: TObject);
 begin
   { The name that was clicked is taken over; the dialog for the name is
     shown. }
@@ -88,7 +88,7 @@ begin
   Form34.Show;
 end;
 
-procedure TForm28.BitBtn1Click(Sender: TObject);
+procedure TForm28.bbtFertigClick(Sender: TObject);
 begin
   { A new name is created: the list gets a blank entry at the end. }
   DataModule2.Table12.Last;
@@ -104,7 +104,7 @@ begin
   ModalResult := mrCancel;
 end;
 
-procedure TForm28.Button1Click(Sender: TObject);
+procedure TForm28.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
   name, oben: string;
@@ -169,7 +169,7 @@ begin
   end;
 end;
 
-procedure TForm28.ListBox1KeyPress(Sender: TObject; var Key: Char);
+procedure TForm28.lstNamenKeyPress(Sender: TObject; var Key: Char);
 begin
   { The return key has the same effect as a double click. }
   if Key = #13 then

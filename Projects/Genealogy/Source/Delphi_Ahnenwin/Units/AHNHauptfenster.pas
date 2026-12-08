@@ -13282,7 +13282,7 @@ begin
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     DataModule2.Table19.Open;
-    Form20.BitBtn1Click(Sender);
+    Form20.bbtFertigClick(Sender);
   end;
 end;
 

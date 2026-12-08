@@ -63,8 +63,10 @@ Regeln:
   `Table1Nummer`. Die Entitaet wird ueber die Tabelle bestimmt (Table1=Person,
   Table5=Ehe, Table9=Kind, Table10=Ehe, Table14=Liste, Table17=Person_alt,
   Table18=Ehe_alt, Table24=Ahnen, Table38=Quelle, ...).
-- **Eventhandler-Namen bleiben unveraendert** (sie sind Teil der DFM-Verdrahtung
-  und der Originaladressen). Nur die Properties werden umbenannt.
+- **Komponentenbezogene Eventnamen folgen dem Elementnamen** (seit 2026-12-08):
+  `lstOrteClick`, `btnSuchenClick`, `radNeuClick`, `edtNameOderNummerKeyPress`.
+  Formularbezogene Events (`FormActivate`, `FormCreate`, `FormShow`,
+  `FormClose`, `FormKeyDown`) behalten ihre Namen.
 - Die Offset-Kommentare (`//2F0`, `//944`, ...) bleiben unveraendert: sie sind
   die Originaladressen und jederzeit mit dem Disassembly vergleichbar.
 
@@ -129,6 +131,8 @@ Zum Abschluss folgten am 2026-12-08 die sechs kleinen Dialoge:
   Kommentarreferenzen erhalten bleiben.
 - `Tests/TestKomponentenNamen.pas` deckt nun sechzehn Faelle ab.
 
+Am 2026-12-08 wurden zusaetzlich alle komponentenbezogenen Eventnamen der 18 O3-Formulare nach dem Elementnamen umbenannt: DFM-Bindungen, published-Deklarationen, Implementationen und der direkte Aufruf Form20.BitBtn1Click -> Form20.bbtFertigClick in AHNHauptfenster.pas. Historische Adress-/Offset-Kommentare mit den Altnamen bleiben bewusst erhalten. Der neue Gate-Fall TestEventnamenFolgenElementnamen prueft alle 18 DFMs zeilenweise; checkevents.py bleibt 0/0.
+
 ## 3. MVVM-inspirierte Aufgabentrennung
 
 Das ist eine Rollenverteilung, kein MVVM-Framework. VCL-Events und bestehende
@@ -183,7 +187,7 @@ Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
 BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
 `Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
 `TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
-Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler).
+Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach der Eventnamen-Korrektur: 137 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler).
 
 **Testbarkeitsgrenze (W1, W2 und W3 abgenommen 2026-12-06):** Neue und
 geaenderte Logik erhaelt benannte DUnit-Gates. Der Dialogablauf der

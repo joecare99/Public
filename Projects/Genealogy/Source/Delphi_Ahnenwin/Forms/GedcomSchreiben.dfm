@@ -41,7 +41,7 @@ object Form26: TForm26
       3333333333333333333888330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtNichtsDergleichenClick
   end
   object grpUmfang: TGroupBox
     Left = 8
@@ -62,7 +62,7 @@ object Form26: TForm26
       Font.Style = []
       ParentFont = False
       TabOrder = 0
-      OnClick = RadioButton1Click
+      OnClick = radVorfahrenClick
     end
     object radNachfahren: TRadioButton
       Left = 64
@@ -77,7 +77,7 @@ object Form26: TForm26
       Font.Style = []
       ParentFont = False
       TabOrder = 1
-      OnClick = RadioButton2Click
+      OnClick = radNachfahrenClick
     end
     object radAllePersonen: TRadioButton
       Left = 64
@@ -92,7 +92,7 @@ object Form26: TForm26
       Font.Style = []
       ParentFont = False
       TabOrder = 2
-      OnClick = RadioButton3Click
+      OnClick = radAllePersonenClick
     end
   end
 end

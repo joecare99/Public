@@ -23,13 +23,13 @@ type
     radNachfahren: TRadioButton; //2F8
     radAllePersonen: TRadioButton; //2FC
     sbtNichtsDergleichen: TSpeedButton; //300
-    procedure RadioButton2Click(Sender: TObject); //00550450
+    procedure radNachfahrenClick(Sender: TObject); //00550450
     procedure nach_erm; //0054FC40
     procedure FormActivate(Sender: TObject); //00550540
-    procedure RadioButton1Click(Sender: TObject); //0054FA08
-    procedure RadioButton3Click(Sender: TObject); //0054F9C8
+    procedure radVorfahrenClick(Sender: TObject); //0054FA08
+    procedure radAllePersonenClick(Sender: TObject); //0054F9C8
     procedure los; //0054F8B4
-    procedure SpeedButton1Click(Sender: TObject); //0054F9FC
+    procedure sbtNichtsDergleichenClick(Sender: TObject); //0054F9FC
   public
     Mode: Integer; //24C
   end;
@@ -50,7 +50,7 @@ uses
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm26.RadioButton2Click(Sender: TObject);
+procedure TForm26.radNachfahrenClick(Sender: TObject);
 var
   text1: AnsiString;
 begin
@@ -223,7 +223,7 @@ begin
   radAllePersonen.Checked := False;
 end;
 
-procedure TForm26.RadioButton1Click(Sender: TObject);
+procedure TForm26.radVorfahrenClick(Sender: TObject);
 var
   text1: AnsiString;
   flag: Integer;
@@ -273,7 +273,7 @@ begin
   end;
 end;
 
-procedure TForm26.RadioButton3Click(Sender: TObject);
+procedure TForm26.radAllePersonenClick(Sender: TObject);
 begin
   //0054F9C8: "Alles" - alle Daten in einer Gedcom-Datei ausgeben.
   gStrTextWert26 := 'Alle';
@@ -305,7 +305,7 @@ begin
   end;
 end;
 
-procedure TForm26.SpeedButton1Click(Sender: TObject);
+procedure TForm26.sbtNichtsDergleichenClick(Sender: TObject);
 begin
   { (0054F9FC) The button "nichts dergleichen" closes the dialog. }
   Close;

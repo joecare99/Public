@@ -54,7 +54,7 @@ object Form29: TForm29
       0000}
     NumGlyphs = 2
     ParentFont = False
-    OnClick = SpeedButton1Click
+    OnClick = sbtFertigClick
   end
   object btnSuchen: TButton
     Left = 40
@@ -69,7 +69,7 @@ object Form29: TForm29
     Font.Style = []
     ParentFont = False
     TabOrder = 0
-    OnClick = Button2Click
+    OnClick = btnSuchenClick
   end
   object chkGenau: TCheckBox
     Left = 131
@@ -102,8 +102,8 @@ object Form29: TForm29
     ShowHint = True
     Sorted = True
     TabOrder = 2
-    OnClick = ListBox1Click
-    OnDblClick = ListBox1DblClick
+    OnClick = lstQuellenClick
+    OnDblClick = lstQuellenDblClick
   end
   object btnSpeichern: TButton
     Left = 265
@@ -118,6 +118,6 @@ object Form29: TForm29
     Font.Style = []
     ParentFont = False
     TabOrder = 3
-    OnClick = Button1Click
+    OnClick = btnSpeichernClick
   end
 end

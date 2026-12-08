@@ -1308,6 +1308,14 @@ Ziel: alle lokalen Variablen mit sprechenden deutschen Namen versehen und wieder
 - **Gate erweitert:** `Tests/TestKomponentenNamen.pas` hat nun sechzehn Faelle (zehn bisher + sechs neue). Registriert in `AHNTests.dpr` und `tests.cmd`.
 - Verifikation: `tests.cmd` **136 Unit-Tests + 8 Golden-Tests, 0 Fehler** (Golden `probe.hej` 2370 B); `build.cmd` SUCCESS; StreamCheck 41/41; `checkimpl.py`/`checkevents.py` 0 Abweichungen. Kein Originalvergleich (E1), keine Produktivdaten.
 
+### Schritt 7: Eventnamen nach dem Element benennen (2026-12-08)
+- **Nutzerentscheidung:** Ein Eventname, der sich auf ein einzelnes Element bezieht, ist nach diesem Element zu benennen. Die fruehere Regel "Eventhandlernamen bleiben unveraendert" ist damit fuer O3 aufgehoben.
+- **Umfang:** Alle 18 O3-umbenannten Formulare (Unit3, 4, 10, 11, 13, 14, 19, 20, 21, 26, 28, 29, 34, 36, 37, 38, 39, 40). 94 komponentenbezogene DFM-Bindungen wurden umbenannt, z.B. `ListBox1Click -> lstOrteClick`, `ListBox1DblClick -> lstOrteDblClick`, `Button1Click -> btnSuchenClick`, `RadioButton1Click -> radNeuClick`, `Edit1Exit -> edtNameOderNummerExit`, `SpeedButton12Click -> sbtZoomAlleClick`, `DBGrid1TitleClick -> dbgFokoTitleClick`, `Zeilelschen1Click -> mnuZeileLoeschenClick`.
+- Formularbezogene Events (`FormActivate`, `FormCreate`, `FormShow`, `FormClose`, `FormKeyDown`) behalten ihre Namen. Die historischen Adress-/Offset-Kommentare mit den Altnamen (z.B. `005C68D8  RadioButton1Click`, `0055A160  SpeedButton1Click  (Fertig)`) blieben unveraendert.
+- Mitgezogen: die `published`-Deklarationen und Implementationen in den 18 Units, der interne Aufruf `Button1Click(Sender)` in `TForm3.edtVornamenExit` sowie die Fremdreferenz `Form20.BitBtn1Click -> Form20.bbtFertigClick` in `AHNHauptfenster.pas`.
+- **Gate:** `Tests/TestKomponentenNamen.pas` hat nun siebzehn Faelle; der neue Fall `TestEventnamenFolgenElementnamen` liest alle 18 DFMs aus `..\Forms\` und verlangt `Handler = Komponentenname + EventSuffix` fuer jede Bindung ab Einrueckung 4.
+- Verifikation: `tests.cmd` **137 Unit-Tests + 8 Golden-Tests, 0 Fehler** (Golden `probe.hej` 2370 B); `build.cmd` SUCCESS; StreamCheck 41/41; `checkimpl.py`/`checkevents.py` 0 Abweichungen. Kein Originalvergleich (E1), keine Produktivdaten.
+
 ## Screenshot-Vergleich Hauptdialog (2026-11-30)
 
 Vergleich `AhnenWin51_main_org.PNG` vs `AhnenWin51_main_nio.PNG`. Drei funktionale Abweichungen gefunden und behoben:

@@ -52,7 +52,7 @@ object Form11: TForm11
         333A333333333333333338330000333333333333333333333333333333333333
         0000}
       NumGlyphs = 2
-      OnClick = SpeedButton1Click
+      OnClick = sbtFertigClick
     end
     object sbtDrucken: TSpeedButton
       Left = 8
@@ -76,7 +76,7 @@ object Form11: TForm11
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton2Click
+      OnClick = sbtDruckenClick
     end
     object btnJahreVerlaengern: TButton
       Left = 56
@@ -85,7 +85,7 @@ object Form11: TForm11
       Height = 21
       Caption = 'um 5 Jahre verl'#228'ngern'
       TabOrder = 0
-      OnClick = Button1Click
+      OnClick = btnJahreVerlaengernClick
     end
   end
   object scbGrafik: TScrollBox
@@ -102,7 +102,7 @@ object Form11: TForm11
       Width = 774
       Height = 557
       Align = alTop
-      OnPaint = PaintBox1Paint
+      OnPaint = pntGrafikPaint
     end
   end
   object dlgDrucken: TPrintDialog
