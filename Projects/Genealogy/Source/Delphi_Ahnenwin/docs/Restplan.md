@@ -1316,6 +1316,14 @@ Ziel: alle lokalen Variablen mit sprechenden deutschen Namen versehen und wieder
 - **Gate:** `Tests/TestKomponentenNamen.pas` hat nun siebzehn Faelle; der neue Fall `TestEventnamenFolgenElementnamen` liest alle 18 DFMs aus `..\Forms\` und verlangt `Handler = Komponentenname + EventSuffix` fuer jede Bindung ab Einrueckung 4.
 - Verifikation: `tests.cmd` **137 Unit-Tests + 8 Golden-Tests, 0 Fehler** (Golden `probe.hej` 2370 B); `build.cmd` SUCCESS; StreamCheck 41/41; `checkimpl.py`/`checkevents.py` 0 Abweichungen. Kein Originalvergleich (E1), keine Produktivdaten.
 
+### Schritt 8: E1-Paarlauf Gregorianischer Kalender (2026-12-09)
+- **Freigabe:** Nutzer hat den Originalvergleich freigegeben und `C:\ProgramData\AHNENWIN_Test2` als Datenquelle genannt (`AHNENWIN Test` liefert einen Datumsfehler). Original-EXE: `C:\ProgramData\AHNENWIN_Muster\AHNWIN51.exe`, SHA-256 `817C1B1B…` (identisch mit der bekannten Originalkopie).
+- **Aufbau:** Zwei getrennte Wegwerfkopien unter `C:\Users\Mir\AppData\Local\Temp\e1p\{o,r}`; Daten jeweils neben der EXE, keine INI (eine Minimal-INI mit getrenntem Datenpfad erzeugt beim Original den Datumsfehler). Serieller Start, nie zwei Instanzen im selben Datenordner (sonst BDE-Fehler `$2109`). Menü-IDs aus der echten Menüstruktur: Kalender/Gregorianisch=93, Frz.=94, Familienblatt=54/55, Vorfahren Grafik I/II=83/84, Nachfahren Grafik I/II=90/91, GEDCOM schreiben/lesen=24/25.
+- **Befund:** `TForm6` Original 757×578, Rekonstruktion 487×380. Das Original-DFM aus der EXE (`TFORM6`) entspricht dem rekonstruierten DFM; Ursache ist `FormCreate`. IDR `Unit6.pas` 005CDB00/005CDB05: `ScaleBy(800, 640)`, Rekonstruktion hatte `ScaleBy(640, 800)`.
+- **Gleicher Befund im Revolutionskalender:** `TForm7` Original 1546×897, Rekonstruktion 136×83. IDR `Unit7.pas` 005CF100/005CF107: `ScaleBy(Screen.Width, 640)`, Rekonstruktion hatte `ScaleBy(640, Screen.Width)` (bei 2560 px Faktor 1/4 statt 4).
+- **Korrektur:** `Units/AHNGregorianischerKalender.pas` `ScaleBy(800, 640)` und `Units/AHNRevolutionskalender.pas` `ScaleBy(Screen.Width, 640)`; historische Adresskommentare `005CDACC`/`005CF0D0` unveraendert. Neuer Gate `Tests/TestKalender.pas` (vier Faelle), registriert in `AHNTests.dpr` und `tests.cmd`.
+- **Verifikation:** Nach dem Rebuild `TForm6` 757×578 und `TForm7` 1546×897, beide Screenshots deckungsgleich. `tests.cmd` **141 Unit-Tests + 8 Golden-Tests, 0 Fehler**; `build.cmd` SUCCESS. Die vier restlichen Nutzerbereiche (Familienblatt, Vorf./Nachf. Grafik I/II, GEDCOM) bleiben offen.
+
 ## Screenshot-Vergleich Hauptdialog (2026-11-30)
 
 Vergleich `AhnenWin51_main_org.PNG` vs `AhnenWin51_main_nio.PNG`. Drei funktionale Abweichungen gefunden und behoben:

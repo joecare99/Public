@@ -22,6 +22,8 @@ uses
   TestSicherung in 'TestSicherung.pas',
   TestBilderGalerie in 'TestBilderGalerie.pas',
   TestKomponentenNamen in 'TestKomponentenNamen.pas',
+  TestKalender in 'TestKalender.pas',
+  TestFamilienblatt in 'TestFamilienblatt.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

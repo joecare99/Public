@@ -12088,8 +12088,14 @@ begin
         IntToStr(startNr) + ')' + zusatzText + '</B><HR>';         //005F5A4A (@LStrCatN 9)
     end
     else
-      textPuffer := '<small><B>' + DataModule2.Table1Name.AsString + ' ' +
-        DataModule2.Table1Vornamen.AsString + ' ' + zusatzText + '</B><HR>'; //005F5AD0 (@LStrCatN 6)
+    begin
+      { 005F5A94: the original calls ucase in BOTH branches; without
+        CheckBox9 only the '(DS Nummer)' part is omitted. The old
+        reconstruction used the raw name and an extra blank. }
+      ucase(DataModule2.Table1Name.AsString, nameText);            //005F5A94
+      textPuffer := '<small><B>' + nameText + ' ' +
+        DataModule2.Table1Vornamen.AsString + zusatzText + '</B><HR>'; //005F5AD0 (@LStrCatN 6)
+    end;
     WriteLn(TextFile(gHtmlDatei), textPuffer);
     //005F5AEF-005F5C19: Quelle (5FC) und Schreibweisen (5BC).
     if Form17.CheckBox2.Checked and
@@ -12147,8 +12153,10 @@ begin
       WriteLn(TextFile(gHtmlDatei), '~ ' + nameText + ' ' + DataModule2.Table1Taufort.AsString +
         zusatzText + '<BR>');                               //005F6080
     end;
-    //005F608D-005F6113: '   Taufpate(n): ' aus Taufpat (984).
-    if Trim(DataModule2.Table1Taufpat.AsString) <> '' then
+    //005F60AF/005F60C6: '   Taufpate(n): ' aus Taufpat (984) nur bei
+    //CheckBox4 (Taufpaten, Offset 30C).
+    if Form17.CheckBox4.Checked and
+       (Trim(DataModule2.Table1Taufpat.AsString) <> '') then
       WriteLn(TextFile(gHtmlDatei), '   Taufpate(n): ' + DataModule2.Table1Taufpat.AsString +
         '<BR>');                                         //005F6113
     //005F6120-005F63B1: Sterbezeile '+ TT.MM.JJJJ Ort [Quelle]'
@@ -12198,8 +12206,10 @@ begin
     if Trim(DataModule2.Table1Lebensort.AsString) <> '' then
       WriteLn(TextFile(gHtmlDatei), 'Lebt(e) in ' + DataModule2.Table1Lebensort.AsString +
         '<BR>');                                            //005F65E8
-    //005F65DF-005F670C: Kommentar (5B0) zeilenweise ausgeben.
-    if Trim(DataModule2.Table1Kommentar.AsString) <> '' then
+    //005F6607/005F661E: Kommentar (5B0) zeilenweise ausgeben, nur
+    //bei CheckBox3 (Text(e), Offset 308).
+    if Form17.CheckBox3.Checked and
+       (Trim(DataModule2.Table1Kommentar.AsString) <> '') then
     begin
       textPuffer := DataModule2.Table1Kommentar.AsString;
       while Pos(#10, textPuffer) > 0 do
