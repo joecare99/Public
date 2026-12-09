@@ -5,6 +5,17 @@ feature advances only when its acceptance criteria and safety gates are met.
 See [Backlog](Backlog.md) for stable IDs and [Tickets](Tickets/README.md) for
 workable slices.
 
+## First-release scope
+
+The user requires the first release to include tenant opening and switching,
+search and family navigation, bounded person and relationship editing,
+verified backup and recoverable restore, and GEDCOM 5.5.1 export and import,
+including new-tenant import and explicitly confirmed merge. A read-only
+milestone is an intermediate build, not the first release. Reports are
+incremental: only individually verified reports may be offered. These scope
+decisions do not waive provider, permission, recovery or per-operation gates.
+If a required guarantee is missing, the first release remains blocked.
+
 ## Epics
 
 | Epic | Outcome | Included features |
@@ -34,6 +45,13 @@ working directories, Unicode/spaced paths, permission failures and switching.
 Keep existing `--read-only` behavior compatible unless a tested migration is
 approved.
 
+For legacy read-only memo text, the user accepts CP850 as a transitional
+compatibility policy because its character repertoire is closer to
+Windows-1252 than CP437. Conversion stays at the provider/SQLDB boundary;
+application text remains UTF-8. Existing alpha-field mappings remain separate.
+CP850 cannot represent the euro sign and is not proven correct for every
+legacy memo; the user accepts the associated compatibility risk.
+
 ### Increment 2 — Prove storage and recovery
 
 Establish the Paradox driver's read/write, index, memo, locking, encoding,
@@ -41,6 +59,10 @@ transaction and platform contracts using synthetic disposable fixtures.
 Design and verify complete backups and recoverable restore into an existing
 tenant with explicit warning, confirmation and pre-restore safety backup.
 Unsupported table families or uncertain recovery remain hard blockers.
+Plan a later transition away from the legacy memo-codepage limitation toward
+UTF-8-capable data storage. Its format, migration method, compatibility and
+recovery guarantees remain decisions to be specified and verified; this
+policy does not authorize rewriting existing tenant files.
 
 ### Increment 3 — Controlled writes and GEDCOM
 
@@ -54,6 +76,10 @@ mapping contract.
 ### Increment 4 — Broader feature coverage and release
 
 Prioritize remaining Delphi-reference workflows using evidence and user value.
+Implement report workflows with LazReport and/or fpReport, without a
+QuickReport product dependency. Preserve and test preview, print, export and
+layout behavior when each workflow is migrated; existing legacy compatibility
+code is not proof of a migrated report.
 Validate packaging, startup, paths, permissions and representative workflows
 on both Windows and Linux. GEDCOM 7 is a separate assessment; no compatibility
 claim is made before a dedicated implementation and conformance tests.
@@ -106,12 +132,15 @@ the parent tickets' statuses or acceptance criteria.
    Unit15 LazReport route are complete in
    [AW52-0025](Tickets/AW52-0025.md); focused exports and the full FPCUnit
    suites passed on Windows and Linux, and synthetic PDFs were independently
-   inspected for metadata, geometry, content and image ink. The generic
-   bridge rasterizes at 96 DPI, so its text is not searchable and its fonts
-   depend on LCL rendering; Unit15's native route preserves vector text, while
-   its EMF canvas rendering remains unsupported on Unix. The legacy GDI
-   writer is not validated on Linux. FOKO DBF source compatibility remains a
-   separate [AW52-0026](Tickets/AW52-0026.md) slice.
+   inspected for metadata, geometry, content and image ink. AW52-0031
+   subsequently verified synthetic prepared-page canvas rendering for
+   Unit15 and FOKO on both platforms using the shared LazReport renderer.
+   The generic PDF bridge rasterizes at 96 DPI, so its text is not searchable
+   and its fonts depend on LCL rendering; Unit15's native PDF export preserves
+   vector text. Neither report builder is integrated into the authoritative
+   product yet; preview and printing remain unverified. The legacy GDI writer
+   is not validated on Linux. FOKO DBF source compatibility remains a separate
+   [AW52-0026](Tickets/AW52-0026.md) slice.
 6. **Prove writes, backup and recovery** (AW52-0010/0011/0012). Refresh the
    provider capability matrix on disposable full file families, including
    indexes, memos, locking, commit/reopen and injected failures. Inventory

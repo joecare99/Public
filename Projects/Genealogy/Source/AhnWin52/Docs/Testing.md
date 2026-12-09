@@ -23,11 +23,48 @@
 | Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Latest product and test-project builds passed; full FPCUnit: 748 tests, 0 errors, 0 failures, 13 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
 | Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product built with an isolated unit-output directory, avoiding the stale shared `DBParadoxFileReader.ppu`. The complete test project built and ran: 748 tests, 0 errors, 0 failures, 25 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
 
-The latest Linux run includes `ReadOnlyTenantDirectoryCanBeReadWithoutSidecars`
-in `TTestAHW52DataAccessInitialization`. As UID 1000 on WSL's Linux
-filesystem, it denies writes to a synthetic tenant directory and table, reads
-the table through the native read-only data module, and verifies no lock
-sidecars or table changes. The focused data-access suite passed 8 tests.
+For AW52-0032, the focused read-only preview suite ran 30 cases with no
+errors or failures and three ignored cases on each platform. The Windows
+product and test projects and a Linux product build also passed. Linux used
+hash-matching copies of the product project files, the current source tree
+and native temporary output after a Windows-mount build stalled. These are
+bounded synthetic checks, not a new complete-suite or release result; see
+[AW52-0032](Tickets/AW52-0032.md) for the skipped cases and limitations.
+
+The current DBParadox component suite passed on Windows and Linux with 151
+tests, 0 errors, 0 failures and 5 ignored on each. A fresh focused run of
+the actual data-module integration suite passed 13 tests on Windows and 15 on
+Linux. Its synthetic tables cover encrypted reads, an encrypted CP850 memo
+sidecar read through the data module, persistent autoincrement fields,
+CP437/CP850/CP1252 text decoding, and the complete LOC `Table13` path
+with the distinguishing `ascii`/header-850 CP437 sentinel; the LOC regression
+checks both Unicode and UTF-8 field values through persistent `Table13`
+fields and a dynamic `Query1` projection. That synthetic query does not
+reproduce the extra U+00C2 from an earlier Linux probe. Linux additionally
+verifies ambiguous case-sensitive names and readable access to a non-writable tenant.
+The provider and product must not depend on pxlib. BDE fixtures are not a
+project gate.
+
+The focused marriage data-module adapter and transaction-contract suites also
+passed 6 and 8 tests on each platform. A data-module regression verifies
+that a read-only table or provider rejects marriage transaction start or
+reuse without changing an existing transaction. These SQLite and synthetic
+tests do not establish DBParadox marriage-write or recovery support.
+
+Separately, a session-local read-only probe opened persistent `Table38` and
+loaded non-null `sour2.Publ`/`Bem` memo fields through `AsUnicodeString` on
+the three authorized disposable copies on Windows and WSL/Linux. Only
+aggregate row and string-length counts were emitted. All 120 family hashes
+and 40-file inventories remained unchanged, with no new locks, journals or
+sidecars. This confirms access and non-mutation, not memo-content correctness
+or sidecar fidelity; independent expected values remain unavailable. The synthetic memo regression uses the
+provider's writer and cipher and is not an independent protected-format
+oracle.
+
+The Linux `ReadOnlyTenantDirectoryCanBeReadWithoutSidecars` test runs as UID
+1000 on WSL's Linux filesystem, denies writes to a synthetic tenant directory
+and table, reads the table through the native read-only data module, and
+verifies no lock sidecars or table changes.
 `ReadOnlyInstallDirectoryDoesNotReceiveCaptionConfiguration` also passes in
 the Linux close/configuration suite (9 tests), verifying the caption is
 written to a separate writable directory while the current working directory
@@ -40,15 +77,6 @@ The updated `TTestAHW52PasswordDialog` suite previously passed on Windows and in
 isolated Linux GTK2 runner: 10 tests, 0 errors, 0 failures, 0 ignored on each.
 It uses only synthetic passwords. Product builds also passed on both platforms;
 these results do not establish protected-table support or a full Linux suite.
-
-The DBParadox component suite previously passed on Windows and Linux with 139
-tests, 0 errors, 0 failures and 5 BDE-dependent cases ignored on each; this
-predates the latest component changes. A fresh isolated runner of the actual
-data-module integration suite passed 6 tests on Windows and 8 on Linux. It
-uses synthetic tables, including an encrypted table and a persistent
-autoincrement field; Linux additionally verifies ambiguous case-sensitive
-names and readable access to a non-writable tenant. The provider and product
-must not depend on pxlib. BDE fixtures are not a project gate.
 
 The isolated `TTestAHW52MainFormClose` suite passed eight tests on Windows
 and nine on Linux after the caption moved to user-owned `par2.cfg` and unowned CWD
@@ -82,9 +110,13 @@ multi-page PDF inspection verified metadata, page sizes, nonblank raster
 output, all Unit15 synthetic rows and distinct FOKO page images. The generic
 canvas writer is raster-only at 96 DPI,
 so text is not searchable and font appearance depends on LCL rendering.
-Unit15's native prepared-report export is vector-based; its EMF `RenderPage`
-route remains explicitly unsupported on Unix. This does not establish real
-FOKO DBF access, provider conformance or live-tenant visual equivalence.
+Unit15's native prepared-report export is vector-based. Subsequently,
+AW52-0031 replaced its canvas route on both platforms with the shared FOKO
+prepared-view renderer: the focused Unit15/FOKO/PDF-writer suites ran
+29/17/6 cases each with no failures or errors (Linux ignored one/two/zero
+Windows-only cases). The authoritative product build does not integrate these
+builders; canvas tests do not establish preview, printer behavior, real FOKO
+DBF access, provider conformance or live-tenant visual equivalence.
 
 Unit18's save-dialog, export and save-button suites passed 25 Windows tests.
 They cover source creation, simulated iteration and write failures, failed

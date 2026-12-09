@@ -11,8 +11,11 @@ a claim that the target architecture is already implemented.
 - An argument-free launch with `AHNWIN52_DATA_DIRECTORY` unset or blank opens
   the read-only preview without a tenant. The user selects one under
   **Datei > Mandant öffnen/wechseln**; search is disabled until it opens.
-  The preview reads supported Paradox tables into memory and does not enable
-  the legacy main form or editing.
+  The preview reads supported Paradox tables into memory. Its **Auswahl**
+  tab contains the search and tenant indicator; separate read-only tabs show
+  the available person, partnership and sibling snapshot. Other tabs clearly
+  report that they are unavailable. The preview does not enable the legacy
+  main form or editing; see [AW52-0032](Tickets/AW52-0032.md).
 - A nonblank `AHNWIN52_DATA_DIRECTORY` still selects the legacy data
   module/forms. If its directory or required tables fail initial validation
   on an argument-free launch, a warning is followed by the empty preview.
@@ -43,6 +46,22 @@ a claim that the target architecture is already implemented.
   conformance.
 
 ## Proposed runtime model
+
+### Reporting
+
+The user requires the new application to use LazReport and/or fpReport, not
+QuickReport. Existing QuickReport units and compatibility shims are legacy
+reference/test material, not a reporting dependency to introduce into the
+product. Existing LazReport/fpPDF work can be retained; fpPDF is a PDF
+backend, not a report engine. Do not claim fpReport integration until it is
+actually implemented and tested. Migrate each report workflow with its
+preview, printing, export and layout behavior verified before integration.
+
+The authoritative `FPC\AHNWIN52.lpi` no longer includes the QuickReport
+compatibility search path. Isolated full Windows and Linux builds succeeded
+without compiling the QuickReport compatibility units or `QRPrgres`; this is
+build evidence for the current product, not proof that all legacy report
+workflows have been migrated.
 
 ### Tenant session
 

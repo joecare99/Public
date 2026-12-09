@@ -50,9 +50,10 @@ parity.
 | Area | Finding | Status and evidence |
 |---|---|---|
 | Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Latest builds passed on Windows and Linux.** The Linux build used a session-local `-FU` directory to avoid the stale shared `DBParadoxFileReader.ppu`; the artifact was left untouched. |
-| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Latest Windows run:** 748 tests, 0 errors, 0 failures, 13 ignored. **Latest Linux GTK2 run:** 748 tests, 0 errors, 0 failures, 25 ignored. Optional external-fixture cases were not run. |
-| Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | **Latest Windows product/test builds and complete suite passed.** The Linux product and test project built with an isolated Lazarus profile and HtmlViewer/FrameViewer09 package link; its complete suite passed with 25 documented ignores. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
-| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Earlier Windows and Linux x86_64 runs:** 139 tests, 0 errors, 0 failures, 5 ignored on each. The skips require BDE fixtures/templates, which are not project gates. Synthetic coverage does not prove production-write conformance. |
+| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Last full-suite run before the focused encoding/LOC regressions:** Windows 748 tests, 0 errors, 0 failures, 13 ignored; Linux GTK2 748 tests, 0 errors, 0 failures, 25 ignored. The latest focused `TTestAHW52DataAccessInitialization` suite passed 13 Windows / 15 Linux tests, with no errors or failures. It includes the read-only marriage transaction guard, a synthetic encrypted `.MB` sidecar read through the data module and the LOC regression for persistent fields and a dynamic `SELECT Bland` projection using both `AsUnicodeString` and `AsString`. The full suite was not rerun. |
+| Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | The authoritative product rebuilt with isolated outputs on Windows and Linux after the memo-codepage changes and removal of the QR shim search path. The full test suite predates the focused encoding/LOC regressions; the focused data-module suite passed on both platforms afterward. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
+| Reporting engine boundary | The user requires LazReport and/or fpReport, without QuickReport in the new application. The authoritative `FPC\AHNWIN52.lpi` has no QuickReport package and no longer adds the legacy QuickReport shim search path. Isolated full rebuilds succeeded on Windows and Linux without compiling its shim units or `QRPrgres`. | Current-build evidence only: legacy QR-compatible source remains for references/tests; report migrations and fpReport integration must not be assumed complete. |
+| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Latest Windows and Linux x86_64 runs:** 151 tests, 0 errors, 0 failures, 5 ignored on each. The skips require BDE fixtures/templates, which are not project gates. Synthetic coverage does not prove production-write conformance. |
 
 ## Current application workflows
 
@@ -88,22 +89,93 @@ picker. These results do not prove the legacy main UI's full lifecycle.
 
 ## Paradox driver and dependency findings
 
-- The fresh [AW52-0020](Tickets/AW52-0020.md) probes used the identified,
-  unmodified DBParadox source and the actual read-only data module on Windows
-  and Linux GTK2 against disposable copies of all three approved dummy
-  tenants. Full `AWD`, `MRG`, `LOC` and `sour2` datasets failed on every
-  tenant with the provider's explicit non-ASCII alpha restriction; selected
-  numeric projections opened but lack an independent value oracle. The
-  120 copied family files and their inventories were unchanged and still
-  matched their sources. This is a confirmed SQLDB read blocker, not a
-  password diagnosis or a claim about the separate preview reader.
+- [AW52-0029](Tickets/AW52-0029.md) characterizes current synthetic
+  SQLDB commit/reopen with secondary indexes, memo/blob writes, lock handling
+  and publication fault/recovery cases on Windows and Linux. One write
+  transaction is restricted to one table; autoincrement writes are rejected.
+  Real-tenant fidelity, multi-table recovery and power-loss guarantees remain
+  unverified, so production writes remain disabled.
+- [AW52-0028](Tickets/AW52-0028.md) adds bounded read-only alpha decoding for
+  exact `intl` (CP437), `intl850` (CP850), `ANSIINTL` (CP1252) and, from
+  AW52-0030 evidence, `ascii` (CP437) metadata in the identified DBParadox
+  component. The full component suite passes 151 tests with 5 ignored on
+  Windows and Linux. Unknown/mis-cased metadata and non-ASCII field
+  comparisons remain unsupported. Synthetic persistent-field checks pass
+  through the actual data module; the bounded LOC sentinel and full-table read
+  also pass on both platforms. Other protected row-value correctness and
+  production-write safety are not established.
+- The latest [AW52-0020](Tickets/AW52-0020.md) probes used the current live
+  DBParadox component and actual read-only data module on Windows and Linux
+  GTK2 against disposable copies of three approved dummy tenants. All 120
+  copied `AWD`, `MRG`, `LOC` and `sour2` family files retained their hashes
+  and inventories after testing. Full `AWD` (`intl850`), `MRG` (`intl`) and
+  `sour2` (`ANSIINTL`) datasets open on both platforms. AW52-0030 now maps
+  `LOC=ascii` to CP437 based on an independent U+00A2 sentinel stored as
+  `$9B` despite header word 850; full 22-row SQLDB reads and the data-module
+  regression pass on Windows and Linux. An original-program restore and
+  export subsequently provided a limited oracle: selected printable-ASCII
+  text and parent numbers matched 38 restored persons, 29 marriages and four
+  sources on both platforms, including seven nonempty source memo values.
+  Twenty-three non-ASCII/control text values were skipped; complete protected
+  field, memo/sidecar and broader locking evidence remain open. Field-level
+  follow-up found two differing Muster marriage rows, each differing only in
+  `Htag`, `Hjahr` and `Hort`, plus one export marriage absent from Muster.
+  Four source titles/selected fields match; the Muster copy and input backup
+  each have two different additional titles, while the original restore/export
+  retains only the four shared titles. Across the input backup and original
+  export, 37/38 person lines, all 29 marriage lines, the adoption line, 20/22
+  location lines and 4/6 source lines are byte-identical. The remaining
+  person-line difference is at raw field offset 31 (possibly `Kommentar`,
+  mapping unverified); the two location differences are not safely pairable.
+  Inventories and hashes remained unchanged. The preview has no LOC
+  dependency, and writable gates remain closed. Details and limits are in
+  AW52-0020 and AW52-0030.
+- A later expanded original-export comparison of the restored copy on Windows
+  and Linux checked 1,852 `AWD`, 571 `MRG`, 2 adoption, 212 `LOC` and 40
+  source fields with zero differences, including ten nonempty ASCII person
+  comments. There were 61 skipped field comparisons and four non-ASCII
+  location keys could not be matched. The comparison uses the reconstructed
+  export format and is not complete validation of encoding, unexported
+  fields, memo sidecars, AhnWin52 import/export or write/recovery behavior.
+- A follow-up tried three `.hej` decoding candidates on both platforms.
+  Assuming CP1252 for this export, all 22 location keys and every compared
+  field except 27 person comments matched. For all 37 nonempty comments,
+  the SQLDB blob bytes decoded as CP437 or CP850 agree with that reference;
+  decoding as CP1252 agrees for only ten, as does `AsUnicodeString`.
+  This historical bounded finding is not proof of a universal encoding;
+  see AW52-0020 for reproducer, hashes and limitations.
+- The user initially selected CP437 as the working assumption for legacy
+  table memos. A later supplied dummy-tenant sample has a keyed person
+  comment whose backup contains `¢` and raw memo contains `$BD`; both
+  platforms decode it as CP850, not CP437. The data module now selects CP850
+  for read-only memo text only; the provider default remains CP1252. Memo
+  comparison/ordering with non-default codepages fail closed. Existing
+  per-metadata alpha mappings, binary blobs and writable behavior are
+  unchanged. The earlier comment sample did not distinguish CP437 from CP850,
+  and neither proves universal per-table memo semantics. The latest fixture
+  also contains a matched source memo with `$A2` sentinels in both `Publ` and
+  `Bem`, decoded as `¢` under CP1252. CP850 yields those two source-field
+  differences, while CP1252 instead yields 28 person-comment differences.
+  The user accepts CP850 uniformly as a transitional memo-read choice because
+  its repertoire more closely overlaps Windows-1252, and accepts this risk.
+  CP850 lacks the euro sign. Application text remains UTF-8; a later
+  UTF-8-capable storage transition is not designed. Write/recovery gates
+  remain closed; see AW52-0020.
+- [AW52-0030](Tickets/AW52-0030.md) investigates LOC's `ascii` sort-order
+  string alongside a separate header code-page word of 850. The user's
+  distinguishing U+00A2 sentinel matched CP437 byte `$9B` in the fresh LOC
+  copy; `$BD` and `$A2` were absent. The read-only provider now selects CP437
+  for exact `ascii` metadata and verifies the header-850 fixture on both
+  platforms. Non-ASCII sorting/comparison remain unsupported; no preview LOC
+  dependency or write path was added. The ticket is in Review.
 - Additional isolated runs of ten existing DBParadox component tests passed
   on Windows and Linux with no skips, covering selected read-only
   lock/journal, write rejection and synthetic memo cases. An actual
   data-module SQLDB projection independently matched synthetic ASCII
   `vo.r.1900` components on both platforms without changing the two fixture
-  files. These results do not prove protected real-table memo/sidecar reads,
-  non-ASCII decoding, independent real-record values or full recovery.
+  files. These selected cases do not prove protected memo/sidecar reads,
+  compatibility for other protected tables or full recovery; non-ASCII
+  ordering and comparison remain unsupported.
 - The data module declares `Table20` as `FOKO.DBF`, used by the FOKO report
   workflow, whereas the identified DBParadox source explicitly restricts
   table extensions to `.DB`. This is a source-level format mismatch, not a
@@ -343,8 +415,11 @@ These observations precede the new connection-level read-only mode.
   distinct appended identifiers (`P003`–`P100`) across two pages; FOKO's two
   page images match their corresponding rendered pages and are distinct.
   The generic output remains raster-only and its
-  font appearance depends on LCL rendering; Unit15's EMF canvas route remains
-  unsupported on Unix. The unused legacy GDI writer is not verified on Linux.
+  font appearance depends on LCL rendering; at that time Unit15's EMF canvas
+  route was unsupported on Unix. AW52-0031 subsequently replaced this route
+  on both platforms with the shared prepared-view renderer and verified
+  synthetic canvas content and clipping; the product does not yet integrate
+  either report builder. The unused legacy GDI writer is not verified on Linux.
 - An earlier session-local runner containing only the existing
   `TTestAHW52ReadOnlyPersonSearch` suite built and ran under WSL GTK2/X11
   with a locally generated `de_DE.UTF-8` locale: **16 tests, 0 errors,

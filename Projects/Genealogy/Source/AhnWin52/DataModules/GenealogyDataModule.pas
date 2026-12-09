@@ -803,6 +803,11 @@ var
   Transaction: TSQLTransaction;
 begin
   Transaction := RequireMarriageTransaction;
+  if FDataModule.Table5.ReadOnly or
+    ((FDataModule.Table5.Database is TDBParadoxConnection) and
+    TDBParadoxConnection(FDataModule.Table5.Database).ReadOnlyAccess) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Marriage-pair writes are unavailable for a read-only tenant.');
   if not Transaction.Active then
     Transaction.StartTransaction;
 end;
@@ -1118,6 +1123,7 @@ begin
     FParadoxConnection := TDBParadoxConnection.Create(Self);
     FParadoxTransaction := TSQLTransaction.Create(Self);
     FParadoxConnection.ReadOnlyAccess := True;
+    FParadoxConnection.MemoReadCodePage := 850;
     FParadoxConnection.DatabaseName := DataDirectory;
     FParadoxConnection.Transaction := FParadoxTransaction;
     FParadoxTransaction.Database := FParadoxConnection;

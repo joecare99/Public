@@ -10,6 +10,11 @@ P2 core writes/interoperability, P3 expansion.
 
 Current blockers and the proposed sequence for resolving them are in the
 [roadmap](Roadmap.md#blocker-resolution-sequence).
+The user's first-release scope includes editing, verified backup/restore and
+GEDCOM 5.5.1 import/export as well as read-only navigation; a read-only build
+alone is an intermediate milestone. Reports are included incrementally only
+when individually verified. All operation-specific safety gates remain in
+force.
 
 ## E01 — Baseline, evidence and delivery foundation
 
@@ -31,6 +36,10 @@ distinct.
   - Current state: latest full suites passed (748/13 Windows; 748/25 Linux).
     Portable PDF output is verified in AW52-0025; fixture-dependent provider
     behaviors and other release gates remain open. See the [evidence matrix](Evidence-Matrix.md).
+- [AW52-0027 — Characterize source-title matching](Tickets/AW52-0027.md)
+  - In review: synthetic exact-title and duplicate tests pass on Windows and
+    Linux; the Linux C-locale guard checks the active locale. Legacy
+    collation equivalence and Unix non-ASCII ordering remain unverified.
 - [AW52-0023 — Evaluate portable fpPDF report export](Tickets/AW52-0023.md)
   - In review: prototypes exposed FOKO content, generic-canvas and metadata
     gaps; they do not close AW52-0003.
@@ -112,8 +121,14 @@ relationship semantics pass.
 
 ### F03.03 — Additional reference features
 Convert verified Delphi workflows into prioritized feature tickets; do not
-equate a compiled form with delivered behavior.
+equate a compiled form with delivered behavior. Reporting must use LazReport
+and/or fpReport, not QuickReport; migrate and verify each workflow before
+enabling it in the product. Legacy shims remain reference/test material.
 
+- [AW52-0032 — Read-only tabs in the tenant preview](Tickets/AW52-0032.md)
+  - Review: available person and family tabs reuse the read-only preview
+    snapshot; search and tenant identity are confined to Auswahl.
+    Unsupported areas and all writes remain unavailable.
 - [AW52-0024 — Correct FOKO report content and layout](Tickets/AW52-0024.md)
   - Done: synthetic portrait content, pagination, clipping and LazReport
     state preservation pass on Windows and Linux; real DBF and portable PDF
@@ -122,6 +137,9 @@ equate a compiled form with delivered behavior.
   - Review: CP437-safe read-only snapshot feeds only Unit21's report path;
     focused Windows/Linux tests and the authoritative Windows project builds
     pass. The reference DBF has no rows, so live-row compatibility is unknown.
+- [AW52-0031 — Render prepared Unit15 pages on Linux](Tickets/AW52-0031.md)
+  - Review: synthetic canvas rendering works on Windows and Linux; product
+    integration, preview and printer behavior remain separate gates.
 - [AW52-0016 — Usability, diagnostics and feature mapping](Tickets/AW52-0016.md)
   - Blocked: AW52-0002 is in review and AW52-0003 remains blocked.
 
@@ -138,10 +156,35 @@ writes on disposable fixtures.
     separate AhnWin52 authentication gate. Stored-credential consumption
     has not been established.
 - [AW52-0020 — Verify protected tenant reads](Tickets/AW52-0020.md)
-  - Blocked: fresh Windows/Linux dummy-copy probes hit DBParadox's non-ASCII
-    alpha restriction; independent expected values and protected SQLDB
-    memo/sidecar and broader locking evidence remain necessary. Ten bounded
-    component cases and an ASCII text-date SQLDB probe pass on each platform.
+  - Blocked: current-provider dummy-copy probes open full `AWD` (`intl850`),
+    `MRG` (`intl`) and `sour2` (`ANSIINTL`) datasets on both platforms.
+    AW52-0030 now verifies the full LOC read path against a distinguishing
+    CP437 sentinel. Read-only `sour2` memo sidecar access completed on
+    disposable copies without mutation, but expected memo contents/fidelity,
+    independent values for other protected tables and broader locking
+    evidence remain necessary. Synthetic persistent-field tests cover
+    CP437/CP850/CP1252
+    Unicode and UTF-8 conversion through the actual data module.
+    A keyed person-memo `¢` sentinel in the supplied test tenant matches CP850
+    (`$BD`) on Windows/Linux; a source-row `¢` in both `Publ` and `Bem` uses
+    `$A2`/CP1252. The user accepts uniform CP850 for memo reads as a
+    transitional risk decision. This does not establish a universal legacy
+    encoding; broader row-value and locking evidence remain open.
+- [AW52-0028 — Verify DBParadox alpha-text decoding](Tickets/AW52-0028.md)
+  - Review: bounded read-only decoding for `intl`, `intl850` and `ANSIINTL`
+    passes synthetic tests; the 151-test component suite passes on Windows
+    and Linux. Unknown metadata and non-ASCII comparison remain unsupported;
+    protected row-value evidence remains under AW52-0020.
+- [AW52-0029 — Characterize disposable DBParadox writes](Tickets/AW52-0029.md)
+  - Review: synthetic cross-platform SQLDB, index, memo and recovery cases
+    pass; multi-table transactions and autoincrement writes are unsupported.
+    Production writes remain blocked.
+- [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
+  - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
+    despite header word 850. The read-only provider maps exact `ascii`
+    metadata to CP437; full LOC SQL reads and the data-module regression pass
+    on Windows and Linux. Legacy non-ASCII sorting/comparison remain
+    unsupported and the change does not unlock writes.
 
 ### F04.02 — Backup
 Define and implement consistent, complete, verifiable backups outside the

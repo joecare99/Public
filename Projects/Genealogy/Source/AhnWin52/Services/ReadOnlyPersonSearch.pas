@@ -88,6 +88,11 @@ uses
 {$IFDEF UNIX}
 function strcoll(Left, Right: PChar): cint; cdecl; external 'c' name 'strcoll';
 {$ENDIF}
+{$IFDEF LINUX}
+const LinuxLCCollate = 3;
+function query_collation_locale(Category: cint; Locale: PChar): PChar; cdecl;
+  external 'c' name 'setlocale';
+{$ENDIF}
 
 {$IFDEF MSWINDOWS}
 function CompareStringW(Locale: LongWord; Flags: LongWord; Left: PWideChar;
@@ -706,6 +711,9 @@ type
   TSourceRecords = array of TSourceRecord;
 var
   Path, SortOrder, LocaleName, RawLocale: string;
+  {$IFDEF LINUX}
+  ActiveLocale: PChar;
+  {$ENDIF}
   Stream: TFileStream;
   Fields: TDBParadoxFileFields;
   Rows: TDBParadoxFileRows;
@@ -905,6 +913,11 @@ begin
     Exit;
   end;
   {$IFDEF UNIX}
+  {$IFDEF LINUX}
+  ActiveLocale := query_collation_locale(LinuxLCCollate, nil);
+  if ActiveLocale = nil then LocaleName := ''
+  else LocaleName := string(ActiveLocale);
+  {$ENDIF}
   if (LocaleName = '') or SameText(LocaleName, 'C') or
      SameText(LocaleName, 'POSIX') then
     raise EReadOnlyPersonSearch.Create(

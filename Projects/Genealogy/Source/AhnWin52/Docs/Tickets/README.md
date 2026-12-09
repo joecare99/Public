@@ -58,6 +58,12 @@ or genealogy records in tickets.
 | [AW52-0024](AW52-0024.md) | Correct FOKO report content and layout | P1 | Done |
 | [AW52-0025](AW52-0025.md) | Implement portable PDF export without losing contracts | P0 | Done |
 | [AW52-0026](AW52-0026.md) | Establish read-only FOKO DBF access | P2 | Review |
+| [AW52-0027](AW52-0027.md) | Characterize source-title matching | P1 | Review |
+| [AW52-0028](AW52-0028.md) | Verify DBParadox alpha-text decoding | P0 | Review |
+| [AW52-0029](AW52-0029.md) | Characterize disposable DBParadox writes | P0 | Review |
+| [AW52-0030](AW52-0030.md) | Resolve LOC character encoding | P0 | Review |
+| [AW52-0031](AW52-0031.md) | Render prepared Unit15 pages on Linux | P1 | Review |
+| [AW52-0032](AW52-0032.md) | Read-only tabs in the tenant preview | P1 | Review |
 
 Tickets 0001/0002 remain in Review pending independent acceptance. Tickets
 0020–0023 are bounded evidence slices that do not alter parent safety gates;

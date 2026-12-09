@@ -51,7 +51,7 @@ implementation
 
 uses
   SysUtils, Unit15ListReportTemplateResource,
-  PreparedLazReportPdfWriter;
+  PreparedLazReportPdfWriter, PreparedLazReportPageRenderer;
 
 const
   RequiredFields: array[0..14] of string = (
@@ -181,13 +181,7 @@ begin
   RequirePreparedPage(AIndex);
   if ACanvas = nil then
     raise EArgumentNilException.Create('ACanvas');
-  {$IFDEF UNIX}
-  raise EReportPdfError.Create(
-    'Unit15 EMF pages cannot be rendered to TCanvas on this platform; ' +
-    'use ExportPreparedReportToPdf.');
-  {$ELSE}
-  FReport.EMFPages.Draw(AIndex, ACanvas, ATargetBounds);
-  {$ENDIF}
+  RenderPreparedLazReportPage(FReport, AIndex, ACanvas, ATargetBounds);
 end;
 
 procedure TUnit15ListReport.ExportToPdf(
