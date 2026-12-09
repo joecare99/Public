@@ -33,16 +33,21 @@ type
     procedure ReadSyntheticIntl850File;
     procedure SourceMetadataAcceptsAutoIncrementAndIntegerKeys;
     procedure SourceMetadataRejectsInvalidKeys;
+    procedure SourceMetadataMatchesExactDecodedTitles;
+    procedure SourceMetadataRejectsCLocale;
     procedure InvalidTenantSwitchRetainsCurrentData;
     procedure InvalidUnicodePathSwitchRetainsCurrentData;
     procedure StartsWithoutTenantAndOpensSelectedDirectory;
     procedure SwitchingTenantsResetsAndPreservesTheRightState;
+    procedure PreviewTabsExposeOnlyAvailableReadOnlyViews;
+    procedure PreviewTabsFollowPersonSelectionAndReset;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Forms, Menus, StdCtrls, LCLType, IndexedLookupContract,
+  Classes, SysUtils, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType,
+  IndexedLookupContract,
   PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm;
 
@@ -137,7 +142,8 @@ begin
 end;
 
 procedure WriteSyntheticSourceTable(const FileName: string;
-  NumberType, NumberWidth: Byte);
+  NumberType, NumberWidth: Byte; const Title1: RawByteString = 'Quelle A';
+  const Title2: RawByteString = 'Quelle A');
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -151,7 +157,8 @@ var
   Stream: TFileStream;
   Index, Offset, RecordSize: Integer;
 
-  procedure WriteRow(RowIndex, Number: Integer; const Abbreviation: string);
+  procedure WriteRow(RowIndex, Number: Integer; const Abbreviation: string;
+    const Title: RawByteString);
   var
     P: Integer;
   begin
@@ -162,7 +169,7 @@ var
       Data[P + 3] := Number;
     end;
     Inc(P, NumberWidth);
-    Move('Quelle A', Data[P], Length('Quelle A'));
+    if Title <> '' then Move(Title[1], Data[P], Length(Title));
     Inc(P, 80);
     Move(Abbreviation[1], Data[P], Length(Abbreviation));
     Inc(P, 80);
@@ -221,8 +228,8 @@ begin
   Move('ANSIINTL'#0, Data[Offset], Length('ANSIINTL') + 1);
   Data[HeaderSize + 4] := RecordSize and $FF;
   Data[HeaderSize + 5] := RecordSize shr 8;
-  WriteRow(0, 20, 'LATE');
-  WriteRow(1, 10, 'EARLY');
+  WriteRow(0, 20, 'LATE', Title1);
+  WriteRow(1, 10, 'EARLY', Title2);
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -399,6 +406,145 @@ begin
     AssertEquals(0, UI.Candidates.Count);
     AssertEquals('', UI.Detail.Text);
   finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewTabsExposeOnlyAvailableReadOnlyViews;
+const
+  Names: array[0..7] of string = ('Auswahl', 'Bearbeiten', 'Details',
+    'Ehen u.a.', 'Geschwister', 'Text', 'Adresse', 'Bilder');
+  UnavailablePages: array[0..3] of string =
+    ('tabEdit', 'tabText', 'tabAddress', 'tabPictures');
+var
+  Form: TReadOnlyPersonSearchForm;
+  Pages: TPageControl;
+  Memo: TMemo;
+  MessageLabel: TLabel;
+  Tab: TTabSheet;
+  SearchPanel, TenantPanel: TPanel;
+  I: Integer;
+begin
+  Form := TReadOnlyPersonSearchForm.Create(nil);
+  try
+    Pages := Form.FindComponent('pcPreview') as TPageControl;
+    AssertNotNull('Preview tabs are missing.', Pages);
+    AssertEquals(Length(Names), Pages.PageCount);
+    for I := Low(Names) to High(Names) do
+    begin
+      AssertEquals(Names[I], Pages.Pages[I].Caption);
+    end;
+    AssertEquals(0, Pages.ActivePageIndex);
+    SearchPanel := Form.FindComponent('pnlSelectionSearch') as TPanel;
+    AssertNotNull(SearchPanel);
+    AssertEquals('', SearchPanel.Caption);
+    AssertTrue('The search area must belong to Auswahl.',
+      SearchPanel.Parent = Pages.Pages[0]);
+    AssertTrue((Form.FindComponent('edtSurname') as TEdit).Parent = SearchPanel);
+    AssertTrue((Form.FindComponent('edtGivenNames') as TEdit).Parent = SearchPanel);
+    AssertTrue((Form.FindComponent('btnSearch') as TButton).Parent = SearchPanel);
+    AssertTrue((Form.FindComponent('btnReset') as TButton).Parent = SearchPanel);
+    AssertTrue((Form.FindComponent('lblStatus') as TLabel).Parent = SearchPanel);
+    TenantPanel := Form.FindComponent('pnlTenantStatus') as TPanel;
+    AssertNotNull(TenantPanel);
+    AssertEquals('', TenantPanel.Caption);
+    AssertTrue('The tenant indicator must belong to Auswahl.',
+      TenantPanel.Parent = Pages.Pages[0]);
+    AssertTrue((Form.FindComponent('lblActiveTenant') as TLabel).Parent =
+      TenantPanel);
+    for I := Low(UnavailablePages) to High(UnavailablePages) do
+    begin
+      MessageLabel := Form.FindComponent(UnavailablePages[I] + 'Unavailable') as TLabel;
+      AssertNotNull(MessageLabel);
+      AssertTrue(Pos('noch nicht verfügbar', MessageLabel.Caption) > 0);
+      Tab := Form.FindComponent(UnavailablePages[I]) as TTabSheet;
+      AssertNotNull(Tab);
+      AssertEquals('Unavailable tabs must not expose controls for editing.',
+        1, Tab.ControlCount);
+      AssertTrue(Tab.Controls[0] = MessageLabel);
+      Pages.ActivePage := Tab;
+      AssertTrue(Pages.ActivePage = Tab);
+    end;
+    Memo := Form.FindComponent('memPersonDetails') as TMemo;
+    AssertNotNull(Memo);
+    AssertTrue(Memo.ReadOnly);
+    AssertEquals('', Memo.Text);
+    Memo := Form.FindComponent('memPartnershipDetails') as TMemo;
+    AssertNotNull(Memo);
+    AssertTrue(Memo.ReadOnly);
+    AssertEquals('', Memo.Text);
+    Memo := Form.FindComponent('memSiblingDetails') as TMemo;
+    AssertNotNull(Memo);
+    AssertTrue(Memo.ReadOnly);
+    AssertEquals('', Memo.Text);
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewTabsFollowPersonSelectionAndReset;
+var
+  UI: TSearchUI;
+  Person, Partner, Sibling, Child, Father: TSearchPerson;
+  Detail, Partnerships, Siblings: TMemo;
+  Pages: TPageControl;
+begin
+  UI := TSearchUI.Create;
+  try
+    Person := SamplePerson(10, 'Person', 'Anna', '1900');
+    Person.FatherNumber := 20;
+    SetLength(Person.Partnerships, 1);
+    Person.Partnerships[0].PartnerNumber := 30;
+    Person.Partnerships[0].Kind := 'Ehe';
+    Person.Partnerships[0].Year := '1920';
+    Person.Partnerships[0].ReverseReferenceCount := 1;
+    Father := SamplePerson(20, 'Vater', 'Karl', '');
+    Partner := SamplePerson(30, 'Partner', 'Paul', '');
+    Sibling := SamplePerson(40, 'Schwester', 'Berta', '');
+    Sibling.FatherNumber := 20;
+    Child := SamplePerson(50, 'Kind', 'Clara', '');
+    Child.MotherNumber := 10;
+    UI.Form.SetPeople([Person, Father, Partner, Sibling, Child], True);
+    Detail := UI.Form.FindComponent('memPersonDetails') as TMemo;
+    Partnerships := UI.Form.FindComponent('memPartnershipDetails') as TMemo;
+    Siblings := UI.Form.FindComponent('memSiblingDetails') as TMemo;
+    Pages := UI.Form.FindComponent('pcPreview') as TPageControl;
+    AssertNotNull(Detail);
+    AssertNotNull(Partnerships);
+    AssertNotNull(Siblings);
+    AssertNotNull(Pages);
+
+    UI.Search('10', '');
+    Pages.ActivePageIndex := 2;
+    AssertTrue(Pos('Nr. 10', Detail.Text) = 1);
+    AssertTrue(Pos('1900', Detail.Text) > 0);
+    AssertTrue(Pos('Vater Karl', Detail.Text) > 0);
+    AssertEquals(0, Pos('Partner Paul', Detail.Text));
+    AssertTrue(Pos('Nr. 10', Partnerships.Text) = 1);
+    AssertTrue(Pos('Partner Paul', Partnerships.Text) > 0);
+    AssertTrue(Pos('1920', Partnerships.Text) > 0);
+    AssertTrue(Pos('Kind Clara', Partnerships.Text) > 0);
+    AssertTrue(Pos('Schwester Berta', Siblings.Text) > 0);
+    AssertTrue(Pos('gemeinsamer Vater', Siblings.Text) > 0);
+
+    UI.Search('20', '');
+    AssertTrue('A hidden search button must not change the selected person.',
+      Pos('Nr. 10', Detail.Text) = 1);
+    Pages.ActivePageIndex := 0;
+    UI.Search('20', '');
+    AssertTrue(Pos('Nr. 20', Detail.Text) = 1);
+    AssertEquals(0, Pos('Partner Paul', Partnerships.Text));
+    AssertEquals(0, Pos('Schwester Berta', Siblings.Text));
+    UI.Search('9999', '');
+    AssertEquals('', Detail.Text);
+    AssertEquals('', Partnerships.Text);
+    AssertEquals('', Siblings.Text);
+    UI.Search('10', '');
+    UI.ResetButton.Click;
+    AssertEquals('', Detail.Text);
+    AssertEquals('', Partnerships.Text);
+    AssertEquals('', Siblings.Text);
+  finally
+    UI.Free;
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.EmptyGivenNameFindsSurname;
@@ -968,6 +1114,107 @@ begin
   end;
 end;
 
+procedure TTestAHW52ReadOnlyPersonSearch.SourceMetadataMatchesExactDecodedTitles;
+var
+  Id: TGUID;
+  Directory, TableFile: string;
+  People: TSearchPeople;
+  Available: Boolean;
+  {$IFDEF UNIX}
+  LocaleName: string;
+  {$ENDIF}
+
+  procedure CheckSource(const Requested: string; ExpectedCount: Integer;
+    const ExpectedAbbreviation: string);
+  begin
+    People[0].Partnerships[0].MarriageSource := Requested;
+    ResolveSearchPartnershipSources(Directory, People, Available);
+    AssertTrue(Available);
+    AssertEquals(ExpectedCount, People[0].Partnerships[0].MarriageSourceMatchCount);
+    if ExpectedCount > 0 then
+      AssertEquals(ExpectedAbbreviation,
+        People[0].Partnerships[0].MarriageSourceAbbreviation);
+  end;
+
+begin
+  {$IFDEF UNIX}
+  LocaleName := GetEnvironmentVariable('LC_COLLATE');
+  if LocaleName = '' then LocaleName := GetEnvironmentVariable('LANG');
+  if (LocaleName = '') or SameText(LocaleName, 'C') or
+     SameText(LocaleName, 'POSIX') then
+    Ignore('Source metadata requires an active non-C collation locale.');
+  {$ENDIF}
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-sour2-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  TableFile := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
+  try
+    SetLength(People, 1);
+    People[0] := SamplePerson(10, 'Alpha', 'Anna', '');
+    SetLength(People[0].Partnerships, 1);
+    WriteSyntheticSourceTable(TableFile, $04, 4,
+      'M'#252'ller  ', 'M'#252'ller');
+    CheckSource('Müller', 2, 'EARLY');
+    CheckSource('Müller ', 0, '');
+    CheckSource('müller', 0, '');
+    CheckSource('Muller', 0, '');
+    WriteSyntheticSourceTable(TableFile, $04, 4,
+      'M'#252'ller', 'm'#252'ller');
+    CheckSource('Müller', 1, 'LATE');
+    CheckSource('müller', 1, 'EARLY');
+  finally
+    DeleteFile(TableFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SourceMetadataRejectsCLocale;
+{$IFDEF UNIX}
+var
+  Id: TGUID;
+  Directory, TableFile, LocaleName: string;
+  People: TSearchPeople;
+  Available, Rejected: Boolean;
+{$ENDIF}
+begin
+  {$IFDEF UNIX}
+  LocaleName := GetEnvironmentVariable('LC_ALL');
+  if LocaleName = '' then LocaleName := GetEnvironmentVariable('LC_COLLATE');
+  if LocaleName = '' then LocaleName := GetEnvironmentVariable('LANG');
+  if not (SameText(LocaleName, 'C') or SameText(LocaleName, 'POSIX') or
+    (LocaleName = 'aw52_missing_locale')) then
+    Ignore('Run with the C or deliberately unavailable locale.');
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-sour2-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  TableFile := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
+  try
+    WriteSyntheticSourceTable(TableFile, $04, 4);
+    SetLength(People, 1);
+    People[0] := SamplePerson(10, 'Alpha', 'Anna', '');
+    SetLength(People[0].Partnerships, 1);
+    People[0].Partnerships[0].MarriageSource := 'Quelle A';
+    Available := True;
+    Rejected := False;
+    try
+      ResolveSearchPartnershipSources(Directory, People, Available);
+    except
+      on E: EReadOnlyPersonSearch do
+        Rejected := Pos('OS-Sortierlocale', E.Message) > 0;
+    end;
+    AssertTrue('C locale must be rejected for non-empty source metadata.', Rejected);
+    AssertFalse(Available);
+  finally
+    DeleteFile(TableFile);
+    RemoveDir(Directory);
+  end;
+  {$ELSE}
+  Ignore('The C-locale guard is Unix-specific.');
+  {$ENDIF}
+end;
+
 procedure TTestAHW52ReadOnlyPersonSearch.InvalidTenantSwitchRetainsCurrentData;
 var
   UI: TSearchUI;
@@ -1114,12 +1361,14 @@ var
   SearchButton, OpenRelated, Back: TButton;
   TenantLabel: TLabel;
   Candidates, Related: TListBox;
-  Detail: TMemo;
+  Detail, TabDetail, TabPartnerships, TabSiblings: TMemo;
+  Pages: TPageControl;
   BeforeA, BeforeB, After: TMemoryStream;
   Failed: Boolean;
 
   procedure SearchGiven(const Prefix: string);
   begin
+    Pages.ActivePageIndex := 0;
     Surname.Text := '';
     GivenNames.Text := Prefix;
     SearchButton.Click;
@@ -1144,6 +1393,9 @@ var
     AssertEquals(0, Candidates.Count);
     AssertEquals(0, Related.Count);
     AssertEquals('', Detail.Text);
+    AssertEquals('', TabDetail.Text);
+    AssertEquals('', TabPartnerships.Text);
+    AssertEquals('', TabSiblings.Text);
     AssertFalse(Back.Enabled);
     AssertFalse(OpenRelated.Enabled);
   end;
@@ -1206,6 +1458,14 @@ begin
       Candidates := SearchForm.FindComponent('lstCandidates') as TListBox;
       Related := SearchForm.FindComponent('lstRelated') as TListBox;
       Detail := SearchForm.FindComponent('memDetail') as TMemo;
+      TabDetail := SearchForm.FindComponent('memPersonDetails') as TMemo;
+      TabPartnerships := SearchForm.FindComponent('memPartnershipDetails') as TMemo;
+      TabSiblings := SearchForm.FindComponent('memSiblingDetails') as TMemo;
+      Pages := SearchForm.FindComponent('pcPreview') as TPageControl;
+      AssertNotNull(TabDetail);
+      AssertNotNull(TabPartnerships);
+      AssertNotNull(TabSiblings);
+      AssertNotNull(Pages);
 
       SearchForm.SelectionAccepted := True;
       SearchForm.SelectedDirectory := TenantA;
@@ -1215,7 +1475,9 @@ begin
       AssertTrue(Pos('Adler, Anna', Detail.Text) > 0);
       OpenFather;
       AssertTrue(Pos('Adler, Anton', Detail.Text) > 0);
+      AssertTrue(Pos('Adler, Anton', TabDetail.Text) > 0);
       AssertEquals(-1, Candidates.ItemIndex);
+      Pages.ActivePageIndex := 2;
 
       SearchForm.SelectionAccepted := False;
       SearchForm.SelectedDirectory := TenantB;
@@ -1224,7 +1486,9 @@ begin
       AssertEquals('Anna', GivenNames.Text);
       AssertEquals(1, Candidates.Count);
       AssertTrue(Pos('Adler, Anton', Detail.Text) > 0);
+      AssertTrue(Pos('Adler, Anton', TabDetail.Text) > 0);
       AssertTrue(Back.Enabled);
+      AssertEquals(2, Pages.ActivePageIndex);
 
       SearchForm.SelectionAccepted := True;
       SearchForm.SelectedDirectory := InvalidTenant;
@@ -1239,13 +1503,18 @@ begin
       AssertEquals('Anna', GivenNames.Text);
       AssertEquals(1, Candidates.Count);
       AssertTrue(Pos('Adler, Anton', Detail.Text) > 0);
+      AssertTrue(Pos('Adler, Anton', TabDetail.Text) > 0);
       AssertTrue(Back.Enabled);
+      AssertEquals(2, Pages.ActivePageIndex);
+      Pages.ActivePageIndex := 0;
       Back.Click;
       AssertTrue(Pos('Adler, Anna', Detail.Text) > 0);
 
+      Pages.ActivePageIndex := 2;
       SearchForm.SelectedDirectory := TenantB;
       OpenItem.Click;
       AssertCleared(TenantB);
+      AssertEquals(2, Pages.ActivePageIndex);
       SearchGiven('Anna');
       AssertEquals(0, Candidates.Count);
       SearchGiven('Berta');

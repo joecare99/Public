@@ -36,13 +36,15 @@ type
     procedure TestUnit15FormCreatesOwnedLazReportBuilder;
     procedure TestPreparedPagesExposePdfPageContract;
     procedure TestPreparedPageRendersSyntheticRows;
+    procedure TestPreparedPagesRenderDistinctContent;
+    procedure TestPreparedPageHonorsExistingCanvasClip;
     procedure TestUnit15ReportExportsPdfFromSyntheticRows;
   end;
 
 implementation
 
 uses
-  SysUtils, Classes, DB, BufDataset, Forms, Graphics, LR_Class,
+  SysUtils, Classes, DB, BufDataset, Forms, Graphics, LR_Class, LCLIntf, LCLType,
   Unit15ListReport, Unit15GlobalSearchRows, Unit15VorlistRows,
   Unit15SingleColumnRows, Unit15SpitzbasRows,
   Unit15Table22Rows,
@@ -211,11 +213,16 @@ end;
 function BitmapContainsInk(ABitmap: TBitmap; const ABounds: TRect): Boolean;
 var
   x, y: Integer;
+  pixel: TColor;
 begin
   for y := ABounds.Top to ABounds.Bottom - 1 do
     for x := ABounds.Left to ABounds.Right - 1 do
-      if ColorToRGB(ABitmap.Canvas.Pixels[x, y]) <> ColorToRGB(clWhite) then
+    begin
+      pixel := ABitmap.Canvas.Pixels[x, y];
+      if (pixel <> clNone) and (pixel <> TColor(-1)) and
+        (ColorToRGB(pixel) <> ColorToRGB(clWhite)) then
         Exit(True);
+    end;
   Result := False;
 end;
 
@@ -1156,37 +1163,160 @@ end;
 
 procedure TTestAHW52Unit15ListReport.TestPreparedPageRendersSyntheticRows;
 var
+  dataSet, emptyRows: TBufDataset;
+  listReport, emptyReport: TUnit15ListReport;
+  bitmap, emptyBitmap: TBitmap;
+  x, y, fieldIndex: Integer;
+  different: Boolean;
+begin
+  dataSet := CreateSyntheticRows;
+  emptyRows := CreateSyntheticRows;
+  listReport := TUnit15ListReport.Create(nil, dataSet);
+  emptyReport := TUnit15ListReport.Create(nil, emptyRows);
+  bitmap := TBitmap.Create;
+  emptyBitmap := TBitmap.Create;
+  try
+    emptyRows.First;
+    while not emptyRows.EOF do
+    begin
+      emptyRows.Edit;
+      for fieldIndex := 0 to emptyRows.FieldCount - 1 do
+        emptyRows.Fields[fieldIndex].AsString := '';
+      emptyRows.Post;
+      emptyRows.Next;
+    end;
+    AssertTrue(listReport.PrepareReport);
+    AssertTrue(emptyReport.PrepareReport);
+    bitmap.PixelFormat := pf24bit;
+    bitmap.SetSize(595, 842);
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, bitmap.Width, bitmap.Height));
+    emptyBitmap.PixelFormat := pf24bit;
+    emptyBitmap.SetSize(595, 842);
+    emptyBitmap.Canvas.Brush.Color := clWhite;
+    emptyBitmap.Canvas.FillRect(Rect(0, 0, emptyBitmap.Width, emptyBitmap.Height));
+    listReport.RenderPage(0, bitmap.Canvas,
+      Rect(0, 0, bitmap.Width, bitmap.Height));
+    emptyReport.RenderPage(0, emptyBitmap.Canvas,
+      Rect(0, 0, emptyBitmap.Width, emptyBitmap.Height));
+    different := False;
+    for y := 0 to 69 do
+    begin
+      for x := 0 to 594 do
+        if bitmap.Canvas.Pixels[x, y] <> emptyBitmap.Canvas.Pixels[x, y] then
+        begin
+          different := True;
+          Break;
+        end;
+      if different then
+        Break;
+    end;
+    AssertTrue('Synthetic row values must affect the rendered page.', different);
+    AssertEquals('Rendering must preserve the caller dataset cursor.',
+      'Other 1', dataSet.FieldByName('QRDBText1').AsString);
+  finally
+    emptyBitmap.Free;
+    bitmap.Free;
+    emptyReport.Free;
+    listReport.Free;
+    emptyRows.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit15ListReport.TestPreparedPagesRenderDistinctContent;
+var
+  dataSet: TBufDataset;
+  listReport: TUnit15ListReport;
+  firstPage, lastPage: TBitmap;
+  index, x, y: Integer;
+  different: Boolean;
+begin
+  dataSet := CreateSyntheticRows;
+  listReport := nil;
+  firstPage := TBitmap.Create;
+  lastPage := TBitmap.Create;
+  try
+    for index := 3 to 100 do
+      dataSet.AppendRecord([Format('P%.3d', [index]), 'Given',
+        '01', '02', '1901', 'Birth', '03', '04', '1951', 'Death',
+        '05', '06', '1921', 'Baptism', 'Godparent']);
+    dataSet.Last;
+    listReport := TUnit15ListReport.Create(nil, dataSet);
+    AssertTrue(listReport.PrepareReport);
+    AssertTrue('Expected more than one prepared page.',
+      listReport.PreparedPageCount > 1);
+    firstPage.PixelFormat := pf24bit;
+    firstPage.SetSize(595, 842);
+    firstPage.Canvas.Brush.Color := clWhite;
+    firstPage.Canvas.FillRect(Rect(0, 0, 595, 842));
+    lastPage.PixelFormat := pf24bit;
+    lastPage.SetSize(595, 842);
+    lastPage.Canvas.Brush.Color := clWhite;
+    lastPage.Canvas.FillRect(Rect(0, 0, 595, 842));
+    listReport.RenderPage(0, firstPage.Canvas, Rect(0, 0, 595, 842));
+    listReport.RenderPage(listReport.PreparedPageCount - 1, lastPage.Canvas,
+      Rect(0, 0, 595, 842));
+    AssertTrue('The last page must contain visible content.',
+      BitmapContainsInk(lastPage, Rect(0, 0, 595, 300)));
+    different := False;
+    for y := 0 to 299 do
+    begin
+      for x := 0 to 594 do
+        if firstPage.Canvas.Pixels[x, y] <> lastPage.Canvas.Pixels[x, y] then
+        begin
+          different := True;
+          Break;
+        end;
+      if different then
+        Break;
+    end;
+    AssertTrue('Prepared pages must differ above the footer.', different);
+    AssertEquals('P100', dataSet.FieldByName('QRDBText1').AsString);
+  finally
+    lastPage.Free;
+    firstPage.Free;
+    listReport.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit15ListReport.TestPreparedPageHonorsExistingCanvasClip;
+var
   dataSet: TBufDataset;
   listReport: TUnit15ListReport;
   bitmap: TBitmap;
-  rejected: Boolean;
+  clipRegion, excludedRegion: HRGN;
 begin
   dataSet := CreateSyntheticRows;
   listReport := TUnit15ListReport.Create(nil, dataSet);
   bitmap := TBitmap.Create;
   try
     AssertTrue(listReport.PrepareReport);
-    {$IFDEF UNIX}
-    rejected := False;
-    try
-      listReport.RenderPage(0, bitmap.Canvas, Rect(0, 0, 595, 842));
-    except
-      on E: EReportPdfError do
-        rejected := Pos('ExportPreparedReportToPdf', E.Message) > 0;
-    end;
-    AssertTrue('Unsupported EMF canvas rendering must fail explicitly.',
-      rejected);
-    {$ELSE}
+    bitmap.PixelFormat := pf24bit;
     bitmap.SetSize(595, 842);
     bitmap.Canvas.Brush.Color := clWhite;
-    bitmap.Canvas.FillRect(Rect(0, 0, bitmap.Width, bitmap.Height));
-    listReport.RenderPage(0, bitmap.Canvas,
-      Rect(0, 0, bitmap.Width, bitmap.Height));
-    AssertTrue('The prepared Unit15 page should render visible rows.',
-      BitmapContainsInk(bitmap, Rect(0, 70, 595, 180)));
-    AssertEquals('Rendering must preserve the caller dataset cursor.',
-      'Other 1', dataSet.FieldByName('QRDBText1').AsString);
-    {$ENDIF}
+    bitmap.Canvas.FillRect(Rect(0, 0, 595, 842));
+    listReport.RenderPage(0, bitmap.Canvas, Rect(0, 0, 595, 842));
+    AssertTrue('The excluded region must contain content without a clip.',
+      BitmapContainsInk(bitmap, Rect(0, 0, 595, 70)));
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, 595, 842));
+    clipRegion := LCLIntf.CreateRectRgn(0, 0, 595, 842);
+    excludedRegion := LCLIntf.CreateRectRgn(0, 0, 595, 70);
+    try
+      LCLIntf.CombineRgn(clipRegion, clipRegion, excludedRegion, RGN_DIFF);
+      LCLIntf.SelectClipRGN(bitmap.Canvas.Handle, clipRegion);
+    finally
+      LCLIntf.DeleteObject(excludedRegion);
+      LCLIntf.DeleteObject(clipRegion);
+    end;
+    listReport.RenderPage(0, bitmap.Canvas, Rect(0, 0, 595, 842));
+    AssertFalse('The caller clip must still exclude its original hole.',
+      LCLIntf.RectVisible(bitmap.Canvas.Handle, Rect(0, 0, 595, 70)));
+    LCLIntf.SelectClipRGN(bitmap.Canvas.Handle, 0);
+    AssertFalse('Rendering must not draw inside the excluded region.',
+      BitmapContainsInk(bitmap, Rect(0, 0, 595, 70)));
   finally
     bitmap.Free;
     listReport.Free;
