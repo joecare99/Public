@@ -127,6 +127,15 @@ recording-action tests cover control flow only, not real form teardown or
 tenant switching; the full project suites and product builds were not rerun
 for this test/documentation slice. See [AW52-0040](Tickets/AW52-0040.md).
 
+The selection suite was subsequently rebuilt against the current DBParadox
+source and run on Windows and WSL/Linux GTK2: 36 tests, zero errors/failures,
+three ignored per platform. Two ignored cases need optional BDE-created
+fixtures; the third is the Unix C-locale case (not applicable on Windows,
+non-C locale on Linux). The new synthetic test rejects reuse of the active
+DataModule as its own candidate, checks it remains readable, and checks that
+a later different candidate releases the old module. This is not a configured
+UI switch test; product builds and full suites were not rerun for this guard.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
@@ -252,9 +261,11 @@ user profile is configured.
 
 ### CI availability
 
-No Git root, remote or CI workflow was present in the inspected `Source`
-workspace. No hosted runner is proposed; revisit CI once the canonical
-repository and dependency-registration policy are available.
+The repository root is `Public_Genealogy`, three levels above `Source`. Git
+reports the worktree as `D:\Projekte\Lazarus\Public_Genealogy`; a remote
+named `origin` is configured. There is no `.github\workflows` directory at
+that root. The remote hosting and dependency-registration policy have not
+been verified; no hosted runner is proposed.
 
 The WSL system has only C-style installed locales. A local locale can be
 generated and used without changing system locale configuration:

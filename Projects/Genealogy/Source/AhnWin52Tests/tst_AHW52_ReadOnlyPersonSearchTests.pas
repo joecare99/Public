@@ -46,6 +46,7 @@ type
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure PersonSelectionUsesProviderCodePageMapping;
+    procedure SessionRejectsActiveModuleAsCandidate;
   end;
 
 implementation
@@ -58,6 +59,13 @@ uses
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule;
 
 type
+  TRemovalObserver = class(TComponent)
+  public
+    Removed: Boolean;
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
   TSelectableSearchForm = class(TReadOnlyPersonSearchForm)
   public
     SelectedDirectory: string;
@@ -77,6 +85,14 @@ type
     destructor Destroy; override;
     procedure Search(const AName, AGivenNames: string);
   end;
+
+procedure TRemovalObserver.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation = opRemove then
+    Removed := True;
+end;
 
 function TSelectableSearchForm.SelectTenantDirectory(
   out Directory: string): Boolean;
@@ -2288,6 +2304,78 @@ begin
   finally
     DeleteFile(Path);
     RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SessionRejectsActiveModuleAsCandidate;
+var
+  Id: TGUID;
+  DirectoryA, DirectoryB, PathA, PathB: string;
+  Session: TGenealogyTenantSession;
+  Candidate, Active, Alias: TGenealogyDataModule;
+  Observer: TRemovalObserver;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  DirectoryA := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-session-a-' + GUIDToString(Id);
+  DirectoryB := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-session-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(DirectoryA));
+  try
+    AssertTrue(CreateDir(DirectoryB));
+    try
+      PathA := IncludeTrailingPathDelimiter(DirectoryA) + 'AWD.DB';
+      PathB := IncludeTrailingPathDelimiter(DirectoryB) + 'AWD.DB';
+      try
+        WriteSyntheticPreviewTable(PathA);
+        WriteSyntheticPreviewTable(PathB, '1980', '', '', 'DBWINUS0', 'Beta');
+        Session := TGenealogyTenantSession.Create;
+        Observer := TRemovalObserver.Create(nil);
+        try
+          Candidate := Session.PrepareReadOnlyTenant(DirectoryA);
+          Session.ActivatePreparedTenant(Candidate);
+          AssertNull(Candidate);
+          Active := Session.ActiveDataModule;
+          Active.FreeNotification(Observer);
+          Alias := Active;
+          Rejected := False;
+          try
+            Session.ActivatePreparedTenant(Alias);
+          except
+            on E: EArgumentException do
+              Rejected := True;
+          end;
+          AssertTrue('The active module must not be reactivated.', Rejected);
+          AssertTrue(Alias = Active);
+          AssertTrue(Session.ActiveDataModule = Active);
+          AssertFalse(Observer.Removed);
+          AssertTrue(Active.PreviewPersonQuery.Active);
+          AssertEquals('Alpha', Active.PreviewPersonQuery.FieldByName('Name').AsString);
+
+          Candidate := Session.PrepareReadOnlyTenant(DirectoryB);
+          try
+            Session.ActivatePreparedTenant(Candidate);
+            AssertNull(Candidate);
+          finally
+            Candidate.Free;
+          end;
+          AssertTrue('The replaced module must be released.', Observer.Removed);
+          AssertEquals('Beta', Session.ActiveDataModule.PreviewPersonQuery.
+            FieldByName('Name').AsString);
+        finally
+          Session.Free;
+          Observer.Free;
+        end;
+      finally
+        DeleteFile(PathA);
+        DeleteFile(PathB);
+      end;
+    finally
+      RemoveDir(DirectoryB);
+    end;
+  finally
+    RemoveDir(DirectoryA);
   end;
 end;
 

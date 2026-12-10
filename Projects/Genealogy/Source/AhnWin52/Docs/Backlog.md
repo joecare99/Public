@@ -137,8 +137,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     non-mutating full teardown/recreation is the recommended design, pending
     proof for all open/lazy forms, globals and callbacks. Protected-read/
     path/lifecycle gates remain in force, and no configured-UI switch or write
-    path is enabled. Focused close-coordinator tests pass on Windows (10) and
-    Linux (11); they use recording actions and do not test switching.
+    path is enabled. The selection session now rejects reactivation of its
+    own borrowed active module; the focused selection suite passes 36 tests
+    with three ignored on each platform. Focused close-coordinator tests pass
+    on Windows (10) and Linux (11); they use recording actions and do not test
+    configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
   - P0, Review: a temporary mitigation for the direct preview path, not the
     target architecture. Cross-table consistency and transient lock races

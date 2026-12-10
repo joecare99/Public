@@ -739,6 +739,7 @@ type
     function PrepareReadOnlyTenant(
       const ADataDirectory: string): TGenealogyDataModule;
     procedure ActivatePreparedTenant(var Candidate: TGenealogyDataModule);
+    { Borrowed reference: never free it or pass it as an activation candidate. }
     property ActiveDataModule: TGenealogyDataModule read FActiveDataModule;
   end;
 
@@ -1292,6 +1293,9 @@ procedure TGenealogyTenantSession.ActivatePreparedTenant(
 var
   Previous: TGenealogyDataModule;
 begin
+  if (Candidate <> nil) and (Candidate = FActiveDataModule) then
+    raise EArgumentException.Create(
+      'The active tenant cannot be activated as a new candidate.');
   if (Candidate = nil) or (Candidate.PreviewPersonQuery = nil) or
      not Candidate.PreviewPersonQuery.Active then
     raise EFOpenError.Create(
