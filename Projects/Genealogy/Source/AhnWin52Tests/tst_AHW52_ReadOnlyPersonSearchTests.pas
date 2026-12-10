@@ -41,15 +41,21 @@ type
     procedure SwitchingTenantsResetsAndPreservesTheRightState;
     procedure PreviewTabsExposeOnlyAvailableReadOnlyViews;
     procedure PreviewTabsFollowPersonSelectionAndReset;
+    procedure PreviewSiblingsFrameUsesAndClearsSnapshot;
+    procedure PreviewReadsRejectPendingJournalsAndWriterLocks;
+    procedure PreviewFailedGuardRetainsPreviousTenant;
+    procedure PersonSelectionLoadsFromReadOnlyDataModule;
+    procedure PersonSelectionUsesProviderCodePageMapping;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType,
+  Classes, SysUtils, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
-  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm;
+  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule;
 
 type
   TSelectableSearchForm = class(TReadOnlyPersonSearchForm)
@@ -83,7 +89,9 @@ procedure WriteSyntheticPreviewTable(const FileName: string;
   const BirthYear: RawByteString = '1980';
   const BirthMonth: RawByteString = '';
   const BirthDay: RawByteString = '';
-  const SortOrder: RawByteString = 'DBWINUS0');
+  const SortOrder: RawByteString = 'DBWINUS0';
+  const Surname: RawByteString = 'Alpha';
+  const GivenNames: RawByteString = 'Anna');
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -128,11 +136,86 @@ begin
   Offset := HeaderSize + 6;
   Data[Offset] := $80;
   Data[Offset + 3] := 10;
-  Move('Alpha', Data[Offset + 4], Length('Alpha'));
-  Move('Anna', Data[Offset + 24], Length('Anna'));
+  if Surname <> '' then Move(Surname[1], Data[Offset + 4], Length(Surname));
+  if GivenNames <> '' then Move(GivenNames[1], Data[Offset + 24], Length(GivenNames));
   if BirthYear <> '' then Move(BirthYear[1], Data[Offset + 44], Length(BirthYear));
   if BirthMonth <> '' then Move(BirthMonth[1], Data[Offset + 48], Length(BirthMonth));
   if BirthDay <> '' then Move(BirthDay[1], Data[Offset + 50], Length(BirthDay));
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticMarriageTable(const FileName: string);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  FieldCount = 23;
+  FieldNames: array[0..FieldCount - 1] of string = ('Numr', 'Nummer', 'Epnum',
+    'Verbind', 'Hjahr', 'Hmonat', 'Htag', 'Hort', 'Trauz', 'Sajahr',
+    'Samonat', 'Satag', 'Saort', 'Satrauz', 'Hqu', 'Saqu', 'Schqu',
+    'Schjahr', 'Schmonat', 'Schtag', 'Schort', 'Indj', 'Indm');
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 4, 2, 2, 40,
+    120, 4, 2, 2, 40, 120, 150, 150, 150, 4, 2, 2, 40, 4, 2);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset, RecordSize, RowOffset: Integer;
+begin
+  Data := nil;
+  SetLength(Data, HeaderSize + BlockSize);
+  RecordSize := 0;
+  for I := 0 to High(Widths) do Inc(RecordSize, Widths[I]);
+  Data[0] := RecordSize and $FF;
+  Data[1] := RecordSize shr 8;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 1;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], 8);
+  Data[HeaderSize + 4] := 0;
+  Data[HeaderSize + 5] := 0;
+  RowOffset := HeaderSize + 6;
+  Data[RowOffset] := $80;
+  Data[RowOffset + 3] := 1;
+  Data[RowOffset + 4] := $80;
+  Data[RowOffset + 7] := 10;
+  Data[RowOffset + 8] := $80;
+  Data[RowOffset + 11] := 20;
+  Offset := RowOffset + 12;
+  Move('Ehe', Data[Offset], Length('Ehe'));
+  Inc(Offset, 20);
+  Move('1950', Data[Offset], 4);
+  Inc(Offset, 4);
+  Move('01', Data[Offset], 2);
+  Inc(Offset, 2);
+  Move('02', Data[Offset], 2);
+  Inc(Offset, 2 + 40 + 120 + 4 + 2 + 2 + 40 + 120);
+  Move('Quelle A', Data[Offset], Length('Quelle A'));
+  Inc(Offset, 150 + 150 + 150 + 4 + 2 + 2 + 40);
+  Move('1950', Data[Offset], 4);
+  Inc(Offset, 4);
+  Move('01', Data[Offset], 2);
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -544,6 +627,283 @@ begin
     AssertEquals('', Siblings.Text);
   finally
     UI.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewSiblingsFrameUsesAndClearsSnapshot;
+var
+  UI: TSearchUI;
+  Person, Father, Sibling, SiblingTwo: TSearchPerson;
+  Frame: TAHW52SiblingsFrame;
+  Id: TGUID;
+  Root: string;
+  Failed: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-siblings-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  try
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Root) + 'AWD.DB');
+    UI := TSearchUI.Create;
+    try
+      Person := SamplePerson(10, 'Person', 'Anna', '');
+      Person.FatherNumber := 20;
+      Father := SamplePerson(20, 'Vater', 'Karl', '');
+      Sibling := SamplePerson(30, 'Schwester', 'Berta', '1901');
+      Sibling.FatherNumber := 20;
+      Sibling.DeathYear := '1980';
+      SiblingTwo := SamplePerson(40, 'Zweig', 'Clara', '');
+      SiblingTwo.FatherNumber := 20;
+      SiblingTwo.BaptismYear := '1902';
+      SiblingTwo.BurialYear := '1999';
+      UI.Form.SetPeople([Person, Father, Sibling, SiblingTwo]);
+      Frame := UI.Form.FindComponent('previewSiblingsFrame') as TAHW52SiblingsFrame;
+      AssertNotNull(Frame);
+      AssertTrue(Pos('unvollständig', Frame.Label26.Caption) > 0);
+      AssertFalse(goEditing in Frame.StringGrid4.Options);
+      AssertFalse(Assigned(Frame.StringGrid4.OnDblClick));
+      UI.Search('10', '');
+      AssertEquals('30', Frame.StringGrid4.Cells[0, 0]);
+      AssertEquals('Schwester Berta', Frame.StringGrid4.Cells[1, 0]);
+      AssertEquals('* 1901', Frame.StringGrid4.Cells[2, 0]);
+      AssertEquals('+ 1980', Frame.StringGrid4.Cells[3, 0]);
+      AssertEquals(2, Frame.StringGrid4.RowCount);
+      AssertEquals('40', Frame.StringGrid4.Cells[0, 1]);
+      AssertEquals('~ 1902', Frame.StringGrid4.Cells[2, 1]);
+      AssertEquals('# 1999', Frame.StringGrid4.Cells[3, 1]);
+      Failed := False;
+      try
+        UI.Form.OpenTenantDirectory(IncludeTrailingPathDelimiter(Root) + 'missing');
+      except
+        on E: EReadOnlyPersonSearch do Failed := True;
+      end;
+      AssertTrue(Failed);
+      AssertEquals('30', Frame.StringGrid4.Cells[0, 0]);
+      UI.Search('9999', '');
+      AssertEquals('', Frame.StringGrid4.Cells[0, 0]);
+      AssertEquals(1, Frame.StringGrid4.RowCount);
+      UI.Search('10', '');
+      UI.ResetButton.Click;
+      AssertEquals('', Frame.StringGrid4.Cells[1, 0]);
+      UI.Search('10', '');
+      UI.Form.OpenTenantDirectory(Root);
+      AssertEquals('', Frame.StringGrid4.Cells[0, 0]);
+      AssertEquals('', Frame.StringGrid4.Cells[1, 0]);
+    finally
+      UI.Free;
+    end;
+  finally
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'AWD.DB');
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewReadsRejectPendingJournalsAndWriterLocks;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directory, Path, Journal: string;
+  I: Integer;
+  People: TSearchPeople;
+  Available, Rejected: Boolean;
+  Guard: TDBParadoxFamilyLock;
+  Marker: TFileStream;
+  Before, After: TMemoryStream;
+
+  procedure ReadSelected;
+  begin
+    case I of
+      0: People := ReadSearchPeople(Directory);
+      1: ReadSearchPartnerships(Directory, People, Available);
+      2: ResolveSearchPartnershipSources(Directory, People, Available);
+    end;
+  end;
+
+  procedure AssertRejected(const Expected: string);
+  begin
+    Rejected := False;
+    try
+      ReadSelected;
+    except
+      on E: EReadOnlyPersonSearch do
+        Rejected := Pos(Expected, E.Message) > 0;
+    end;
+    AssertTrue('Expected guard rejection for ' + Names[I], Rejected);
+  end;
+
+  procedure AssertEntryCount(Expected: Integer);
+  var
+    Entry: TSearchRec;
+    Count: Integer;
+  begin
+    Count := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected directory inventory', Expected, Count);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-guard-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Before := TMemoryStream.Create;
+  After := TMemoryStream.Create;
+  try
+    for I := Low(Names) to High(Names) do
+    begin
+      Path := IncludeTrailingPathDelimiter(Directory) + Names[I];
+      Journal := Path + '.dbparadox-journal';
+      WriteSyntheticPreviewTable(Path);
+      Before.Clear;
+      Before.LoadFromFile(Path);
+      if I = 0 then
+      begin
+        ReadSelected;
+        AssertEntryCount(1);
+        After.Clear;
+        After.LoadFromFile(Path);
+        AssertEquals(Before.Size, After.Size);
+        AssertTrue(CompareMem(Before.Memory, After.Memory, Before.Size));
+      end;
+      Marker := TFileStream.Create(Journal, fmCreate);
+      try
+        Marker.WriteByte(42);
+      finally
+        Marker.Free;
+      end;
+      AssertRejected('Wiederherstellung');
+      After.Clear;
+      After.LoadFromFile(Journal);
+      AssertEquals(1, After.Size);
+      AssertEquals(42, PByte(After.Memory)^);
+      AssertFalse(FileExists(Path + '.dbparadox.lock'));
+      AssertEntryCount(2);
+      AssertTrue(DeleteFile(Journal));
+      AssertTrue(CreateDir(Journal));
+      try
+        AssertRejected('Wiederherstellung');
+        AssertEntryCount(2);
+      finally
+        AssertTrue(RemoveDir(Journal));
+      end;
+      Guard := TDBParadoxFamilyLock.Create(Path);
+      try
+        AssertRejected('lock');
+        AssertEntryCount(2);
+      finally
+        Guard.Free;
+      end;
+      AssertTrue(FileExists(Path + '.dbparadox.lock'));
+      After.Clear;
+      After.LoadFromFile(Path + '.dbparadox.lock');
+      AssertEquals(0, After.Size);
+      if I = 0 then
+      begin
+        ReadSelected;
+        AssertEntryCount(2);
+        After.Clear;
+        After.LoadFromFile(Path + '.dbparadox.lock');
+        AssertEquals(0, After.Size);
+      end;
+      AssertFalse(FileExists(Journal));
+      After.Clear;
+      After.LoadFromFile(Path);
+      AssertEquals(Before.Size, After.Size);
+      AssertTrue('Table bytes changed', CompareMem(Before.Memory, After.Memory, Before.Size));
+      AssertTrue(DeleteFile(Path + '.dbparadox.lock'));
+      AssertTrue(DeleteFile(Path));
+    end;
+  finally
+    After.Free;
+    Before.Free;
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewFailedGuardRetainsPreviousTenant;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Root, TenantA, TenantB, Path, Journal, ErrorMessage: string;
+  I: Integer;
+  UI: TSearchUI;
+  Marker: TFileStream;
+  Failed: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-guard-switch-' + GUIDToString(Id);
+  TenantA := IncludeTrailingPathDelimiter(Root) + 'A';
+  TenantB := IncludeTrailingPathDelimiter(Root) + 'B';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(TenantA));
+  AssertTrue(CreateDir(TenantB));
+  try
+    WriteSyntheticSwitchTable(IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB',
+      'Adler', 'Anna', 'Anton');
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB');
+    UI := TSearchUI.Create;
+    try
+      UI.Form.OpenTenantDirectory(TenantA);
+      UI.Search('Adler', 'Anna');
+      for I := Low(Names) to High(Names) do
+      begin
+        Path := IncludeTrailingPathDelimiter(TenantB) + Names[I];
+        if I > 0 then WriteSyntheticPreviewTable(Path);
+        if I = 2 then
+          WriteSyntheticMarriageTable(IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB');
+        Journal := Path + '.dbparadox-journal';
+        Marker := TFileStream.Create(Journal, fmCreate);
+        Marker.Free;
+        Failed := False;
+        ErrorMessage := '';
+        try
+          UI.Form.OpenTenantDirectory(TenantB);
+        except
+          on E: Exception do
+          begin
+            ErrorMessage := E.Message;
+            Failed := (Pos('Wiederherstellung', E.Message) > 0) or
+              (Pos('journal', LowerCase(E.Message)) > 0);
+          end;
+        end;
+        AssertTrue('Candidate did not reject journal for ' + Names[I] +
+          ': ' + ErrorMessage, Failed);
+        AssertTrue('Previous selection lost for ' + Names[I],
+          Pos('Adler, Anna', UI.Detail.Text) > 0);
+        AssertEquals('Mandant: ' + ExpandFileName(TenantA),
+          (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+        AssertTrue(FileExists(Journal));
+        AssertFalse(FileExists(Path + '.dbparadox.lock'));
+        AssertTrue(DeleteFile(Journal));
+        if I > 0 then AssertTrue(DeleteFile(Path));
+        if I = 2 then
+          AssertTrue(DeleteFile(IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB'));
+      end;
+    finally
+      UI.Free;
+    end;
+  finally
+    for I := Low(Names) to High(Names) do
+    begin
+      Path := IncludeTrailingPathDelimiter(TenantB) + Names[I];
+      DeleteFile(Path + '.dbparadox-journal');
+      DeleteFile(Path);
+    end;
+    DeleteFile(IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB');
+    RemoveDir(TenantA);
+    RemoveDir(TenantB);
+    RemoveDir(Root);
   end;
 end;
 
@@ -1787,6 +2147,148 @@ begin
     AssertEquals(0, Related.Count);
     AssertEquals('', UI.Detail.Text);
   finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PersonSelectionLoadsFromReadOnlyDataModule;
+var
+  Id: TGUID;
+  Directory, Path: string;
+  DataModule: TGenealogyDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+  Before, After, MarriageBefore, SourceBefore: TMemoryStream;
+  FileNames: array[0..2] of string;
+  Entry: TSearchRec;
+  Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-datamodule-selection-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Path := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  FileNames[0] := Path;
+  FileNames[1] := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  FileNames[2] := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
+  WriteSyntheticMarriageTable(FileNames[1]);
+  WriteSyntheticSourceTable(FileNames[2], $16, 4);
+  Before := TMemoryStream.Create;
+  After := TMemoryStream.Create;
+  MarriageBefore := TMemoryStream.Create;
+  SourceBefore := TMemoryStream.Create;
+  try
+    WriteSyntheticPreviewTable(Path);
+    Before.LoadFromFile(Path);
+    MarriageBefore.LoadFromFile(FileNames[1]);
+    SourceBefore.LoadFromFile(FileNames[2]);
+    DataModule := TGenealogyDataModule.Create(nil);
+    try
+      DataModule.InitializeReadOnlyPersonSelection(Directory);
+      AssertTrue(DataModule.PreviewPersonQuery.Active);
+      AssertTrue(DataModule.PreviewPersonQuery.ReadOnly);
+      AssertNotNull(DataModule.PreviewPersonQuery.FindField('Name'));
+      AssertTrue(DataModule.PreviewMarriageQuery.Active);
+      AssertTrue(DataModule.PreviewMarriageQuery.ReadOnly);
+      AssertTrue(DataModule.PreviewSourceQuery.Active);
+      AssertTrue(DataModule.PreviewSourceQuery.ReadOnly);
+      ReadSearchSnapshotFromDataModule(DataModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals(10, People[0].Number);
+      AssertEquals('Alpha', People[0].Surname);
+      AssertEquals('Anna', People[0].GivenNames);
+      AssertEquals('1980', People[0].BirthYear);
+      AssertTrue(PartnershipsAvailable);
+      AssertTrue(SourceMetadataAvailable);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals(20, People[0].Partnerships[0].PartnerNumber);
+      AssertEquals('Ehe', People[0].Partnerships[0].Kind);
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      AssertEquals('Quelle A', People[0].Partnerships[0].MarriageSource);
+      AssertEquals(2, People[0].Partnerships[0].MarriageSourceMatchCount);
+      AssertEquals('EARLY',
+        People[0].Partnerships[0].MarriageSourceAbbreviation);
+    finally
+      DataModule.Free;
+    end;
+    Count := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals(3, Count);
+    for Count := Low(FileNames) to High(FileNames) do
+    begin
+      After.Clear;
+      After.LoadFromFile(FileNames[Count]);
+      case Count of
+        0:
+          begin
+            AssertEquals(Before.Size, After.Size);
+            AssertTrue(CompareMem(Before.Memory, After.Memory, Before.Size));
+          end;
+        1:
+          begin
+            AssertEquals(MarriageBefore.Size, After.Size);
+            AssertTrue(CompareMem(MarriageBefore.Memory, After.Memory,
+              MarriageBefore.Size));
+          end;
+        2:
+          begin
+            AssertEquals(SourceBefore.Size, After.Size);
+            AssertTrue(CompareMem(SourceBefore.Memory, After.Memory,
+              SourceBefore.Size));
+          end;
+      end;
+    end;
+  finally
+    SourceBefore.Free;
+    MarriageBefore.Free;
+    After.Free;
+    Before.Free;
+    DeleteFile(Path);
+    DeleteFile(FileNames[1]);
+    DeleteFile(FileNames[2]);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PersonSelectionUsesProviderCodePageMapping;
+var
+  Id: TGUID;
+  Directory, Path: string;
+  Surname: RawByteString;
+  DataModule: TGenealogyDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-datamodule-codepage-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Path := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  try
+    Surname := 'M' + #129 + 'ller';
+    WriteSyntheticPreviewTable(Path, '1980', '', '', 'intl850', Surname);
+    DataModule := TGenealogyDataModule.Create(nil);
+    try
+      DataModule.InitializeReadOnlyPersonSelection(Directory);
+      ReadSearchSnapshotFromDataModule(DataModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Müller', People[0].Surname);
+    finally
+      DataModule.Free;
+    end;
+    AssertFalse(FileExists(Path + '.dbparadox.lock'));
+    AssertFalse(FileExists(Path + '.dbparadox-journal'));
+  finally
+    DeleteFile(Path);
+    RemoveDir(Directory);
+  end;
 end;
 
 initialization

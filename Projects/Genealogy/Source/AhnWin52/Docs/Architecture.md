@@ -11,26 +11,38 @@ a claim that the target architecture is already implemented.
 - An argument-free launch with `AHNWIN52_DATA_DIRECTORY` unset or blank opens
   the read-only preview without a tenant. The user selects one under
   **Datei > Mandant öffnen/wechseln**; search is disabled until it opens.
-  The preview reads supported Paradox tables into memory. Its **Auswahl**
-  tab contains the search and tenant indicator; separate read-only tabs show
-  the available person, partnership and sibling snapshot. Other tabs clearly
+  Tenant candidates and the supported read-only AWD/MRG/sour2 data are now
+  prepared through `TGenealogyTenantSession` and `TGenealogyDataModule` before
+  the preview snapshot is published. This is a bounded integration in the
+  separate read-only host, not yet the lifecycle for the configured legacy
+  application. Its **Auswahl**
+  tab contains the search and tenant indicator and selects the person for the
+  other tabs; it is not itself a preview. Separate read-only tabs show the
+  available person, partnership and sibling snapshot. Other tabs clearly
   report that they are unavailable. The preview does not enable the legacy
   main form or editing; see [AW52-0032](Tickets/AW52-0032.md).
+- The reference data sources, frame event risks and remaining tab-specific
+  read gaps are summarized in [Frame-Data-Map](Frame-Data-Map.md).
 - A nonblank `AHNWIN52_DATA_DIRECTORY` still selects the legacy data
   module/forms. If its directory or required tables fail initial validation
   on an argument-free launch, a warning is followed by the empty preview.
   Other startup errors are not covered by this fallback. The variable is a
   directory, not a password; its value is read as UTF-8.
   `--read-only [directory]` continues to force the separate preview.
-- `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements preview data
-  reading and family lookup. Its encoding/collation/source-resolution
-  restrictions are intentional safety/compatibility boundaries; retain them
-  unless separately evidenced and tested.
+- `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements the in-memory
+  search/family lookup and maps SQLDB datasets supplied by the DataModule into
+  the preview snapshot. Direct-reader helpers remain for compatibility tests,
+  but `ReadOnlyPersonSearchForm` no longer invokes them. Their eventual removal
+  is separate cleanup; encoding/collation/source-resolution restrictions
+  remain in force unless separately evidenced and tested.
 - `..\AhnWin52\DataModules\GenealogyDataModule.pas` owns a tenant-scoped
   native DBParadox connection and transaction and binds its SQL datasets
-  read-only. A synthetic protected-table read passed on both platforms; this
-  does not prove complete protected-tenant reads, cross-provider behavior,
-  safe writes or complete file-family persistence.
+  read-only. `TGenealogyTenantSession` prepares a candidate DataModule with
+  required AWD and optional MRG/sour2 SQLDB queries before activation; failed
+  preparation leaves the active session in place. Synthetic Windows/Linux
+  selection-host tests cover this path, including a CP850 non-ASCII field.
+  This does not prove complete protected-tenant reads, cross-provider
+  behavior, safe writes or complete file-family persistence.
 - FPCUnit sources live in `..\..\AhnWin52Tests`; current product validation and
   cross-platform availability must be established by the baseline ticket.
 - The user confirms the DBParadox checkout is
@@ -65,17 +77,35 @@ workflows have been migrated.
 
 ### Tenant session
 
-The UI owns a tenant-session coordinator that opens one selected directory,
-validates required files, constructs the selected storage adapter, and exposes
-an active tenant identity. Switching is a controlled lifecycle:
+The intended application is one main window with coordinated tabs. **Auswahl**
+is the first tab and selects the current person for the other tabs; search
+and tenant identity are confined to that tab. The other tabs display and,
+once their individual safety gates permit it, edit information for that same
+person. A selected-person change must update those views consistently. The
+current separate read-only host is an interim implementation, not the desired
+product architecture or a definition of Auswahl as a preview.
+
+The data module owns tenant opening, switching, the connection and transaction,
+read-only capability, and the data supplied to every tab. The UI requests
+these operations and presents the active identity;
+it must not open Paradox tables independently. Data may be projected into
+view models or snapshots, provided their source is the data module's access
+boundary. [AW52-0040](Tickets/AW52-0040.md) tracks the missing integration.
+Switching is a controlled lifecycle:
 
 1. Validate the candidate tenant without discarding the active one.
 2. Resolve unsaved changes explicitly once write workflows exist.
-3. Close and release old datasets, transactions, forms' data bindings,
-   navigation history and tenant-scoped caches.
-4. Initialize the candidate and publish its identity only after successful
-   open. On failure, leave the prior tenant usable or close cleanly; never show
-   one tenant's data under another tenant's identity.
+3. The selection-host `TGenealogyTenantSession` prepares its candidate
+   independently and validates the data required by that host before
+   activation. This staged path does not yet replace `InitializeDataAccess`
+   for the configured legacy application; that initializer still closes its
+   existing connection before rebinding and is not by itself a safe
+   late-failure switch.
+4. After successful preparation, the selection host releases the old session
+   and publishes its identity and snapshot together. Full legacy dataset,
+   form-binding and cache rebinding remains outstanding. On failure, keep the
+   prior tenant usable; never show one tenant's data under another tenant's
+   identity.
 
 Cancellation and a failed open do not count as a successful switch. Recent
 tenant persistence remains a separate decision; any preference belongs in a
@@ -182,10 +212,11 @@ application:
   the process working directory. Such files are retained until their ownership
   and safe cleanup are defined.
 - The separate read-only preview is narrower: it resolves the selected
-  directory to an absolute path, reads its supported tables only, and the
-  searched preview code does not write or change process CWD. Its startup
-  smoke tests used an unrelated working directory and a synthetic tenant;
-  broader installation and permission cases remain unverified.
+  directory to an absolute path, asks its DataModule session to read the
+  supported tables, and the searched preview code does not write or change
+  process CWD. Its startup smoke tests used an unrelated working directory
+  and a synthetic tenant; broader installation and permission cases remain
+  unverified.
 - `Unit16` and `Unit18` text-export handlers use selected save-dialog paths.
   Unit18 writes an exclusively created sibling staging file and publishes it
   only after the export closes successfully. Replacement does not preserve

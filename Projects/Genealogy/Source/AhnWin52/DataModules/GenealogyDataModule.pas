@@ -718,12 +718,29 @@ type
   private
     FParadoxConnection: TDBParadoxConnection;
     FParadoxTransaction: TSQLTransaction;
+    FPreviewPersonQuery, FPreviewMarriageQuery,
+      FPreviewSourceQuery: TSQLQuery;
   public
     destructor Destroy; override;
     procedure InitializeDataAccess; overload;
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
+    procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
     procedure CloseDataAccess;
+    property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
+    property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
+    property PreviewSourceQuery: TSQLQuery read FPreviewSourceQuery;
   end ;
+
+  TGenealogyTenantSession = class
+  private
+    FActiveDataModule: TGenealogyDataModule;
+  public
+    destructor Destroy; override;
+    function PrepareReadOnlyTenant(
+      const ADataDirectory: string): TGenealogyDataModule;
+    procedure ActivatePreparedTenant(var Candidate: TGenealogyDataModule);
+    property ActiveDataModule: TGenealogyDataModule read FActiveDataModule;
+  end;
 
 var
   DataModule2: TGenealogyDataModule;
@@ -1085,7 +1102,9 @@ begin
   else if ARequired then
     raise EFOpenError.CreateFmt(
       'Required Paradox table "%s" does not exist.',
-      [IncludeTrailingPathDelimiter(ADirectory) + Candidate]);
+      [IncludeTrailingPathDelimiter(ADirectory) + Candidate])
+  else
+    Result := '';
 end;
 
 procedure TGenealogyDataModule.InitializeDataAccess;
@@ -1149,6 +1168,61 @@ begin
   end;
 end;
 
+procedure TGenealogyDataModule.InitializeReadOnlyPersonSelection(
+  const ADataDirectory: string);
+var
+  DataDirectory, PersonTable, MarriageTable, SourceTable: string;
+
+  function OpenTableQuery(const TableName: string): TSQLQuery;
+  begin
+    Result := TSQLQuery.Create(Self);
+    try
+      Result.SQLConnection := FParadoxConnection;
+      Result.SQLTransaction := FParadoxTransaction;
+      Result.ReadOnly := True;
+      Result.SQL.Text := 'SELECT * FROM ' + TableName;
+      Result.Open;
+    except
+      FreeAndNil(Result);
+      raise;
+    end;
+  end;
+
+begin
+  if Trim(ADataDirectory) = '' then
+    raise EFOpenError.Create(
+      'An explicit AhnWin52 tenant data directory is required.');
+  DataDirectory := ExpandFileName(ADataDirectory);
+  if not DirectoryExists(DataDirectory) then
+    raise EFOpenError.CreateFmt(
+      'Configured AhnWin52 data directory "%s" does not exist.',
+      [DataDirectory]);
+  PersonTable := ResolveTenantTableName(DataDirectory, 'AWD.DB', True);
+  MarriageTable := ResolveTenantTableName(DataDirectory, 'MRG.DB', False);
+  SourceTable := ResolveTenantTableName(DataDirectory, 'sour2.DB', False);
+  CloseDataAccess;
+  FreeAndNil(FPreviewPersonQuery);
+  FreeAndNil(FPreviewMarriageQuery);
+  FreeAndNil(FPreviewSourceQuery);
+  try
+    FParadoxConnection := TDBParadoxConnection.Create(Self);
+    FParadoxTransaction := TSQLTransaction.Create(Self);
+    FParadoxConnection.ReadOnlyAccess := True;
+    FParadoxConnection.MemoReadCodePage := 850;
+    FParadoxConnection.DatabaseName := DataDirectory;
+    FParadoxConnection.Transaction := FParadoxTransaction;
+    FParadoxTransaction.Database := FParadoxConnection;
+    FPreviewPersonQuery := OpenTableQuery(PersonTable);
+    if MarriageTable <> '' then
+      FPreviewMarriageQuery := OpenTableQuery(MarriageTable);
+    if SourceTable <> '' then
+      FPreviewSourceQuery := OpenTableQuery(SourceTable);
+  except
+    CloseDataAccess;
+    raise;
+  end;
+end;
+
 procedure TGenealogyDataModule.CloseDataAccess;
 var
   Index: Integer;
@@ -1193,6 +1267,39 @@ begin
   finally
     inherited Destroy;
   end;
+end;
+
+destructor TGenealogyTenantSession.Destroy;
+begin
+  FreeAndNil(FActiveDataModule);
+  inherited Destroy;
+end;
+
+function TGenealogyTenantSession.PrepareReadOnlyTenant(
+  const ADataDirectory: string): TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.Create(nil);
+  try
+    Result.InitializeReadOnlyPersonSelection(ADataDirectory);
+  except
+    FreeAndNil(Result);
+    raise;
+  end;
+end;
+
+procedure TGenealogyTenantSession.ActivatePreparedTenant(
+  var Candidate: TGenealogyDataModule);
+var
+  Previous: TGenealogyDataModule;
+begin
+  if (Candidate = nil) or (Candidate.PreviewPersonQuery = nil) or
+     not Candidate.PreviewPersonQuery.Active then
+    raise EFOpenError.Create(
+      'A prepared tenant must have an active person data query.');
+  Previous := FActiveDataModule;
+  FActiveDataModule := Candidate;
+  Candidate := nil;
+  FreeAndNil(Previous);
 end;
 
 end.

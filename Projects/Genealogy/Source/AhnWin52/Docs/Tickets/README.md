@@ -64,6 +64,14 @@ or genealogy records in tickets.
 | [AW52-0030](AW52-0030.md) | Resolve LOC character encoding | P0 | Review |
 | [AW52-0031](AW52-0031.md) | Render prepared Unit15 pages on Linux | P1 | Review |
 | [AW52-0032](AW52-0032.md) | Read-only tabs in the tenant preview | P1 | Review |
+| [AW52-0033](AW52-0033.md) | Reuse the siblings frame in the read-only preview | P1 | Review |
+| [AW52-0034](AW52-0034.md) | Safe read-only details frame | P1 | Blocked |
+| [AW52-0035](AW52-0035.md) | Safe read-only relationship frame | P1 | Blocked |
+| [AW52-0036](AW52-0036.md) | Read-only person text tab | P2 | Blocked |
+| [AW52-0037](AW52-0037.md) | Read-only address tab | P2 | Blocked |
+| [AW52-0038](AW52-0038.md) | Read-only image tab | P2 | Blocked |
+| [AW52-0039](AW52-0039.md) | Guard direct preview reads against pending recovery | P0 | Review |
+| [AW52-0040](AW52-0040.md) | Route tenant lifecycle and tab data through the data module | P0 | In Progress |
 
 Tickets 0001/0002 remain in Review pending independent acceptance. Tickets
 0020–0023 are bounded evidence slices that do not alter parent safety gates;

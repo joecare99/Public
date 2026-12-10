@@ -33,7 +33,8 @@ keep synthetic, provider integration, reference-comparison and UI tests
 distinct.
 
 - [AW52-0003 — Reproducible Windows/Linux gates](Tickets/AW52-0003.md)
-  - Current state: latest full suites passed (748/13 Windows; 748/25 Linux).
+  - Current state: latest full suites passed (767 tests/14 ignored Windows;
+    772 tests/26 ignored Linux).
     Portable PDF output is verified in AW52-0025; fixture-dependent provider
     behaviors and other release gates remain open. See the [evidence matrix](Evidence-Matrix.md).
 - [AW52-0027 — Characterize source-title matching](Tickets/AW52-0027.md)
@@ -125,10 +126,36 @@ equate a compiled form with delivered behavior. Reporting must use LazReport
 and/or fpReport, not QuickReport; migrate and verify each workflow before
 enabling it in the product. Legacy shims remain reference/test material.
 
+- [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
+  - P0, In Progress: the separate selection host now prepares/switches
+    read-only tenants through a staged DataModule session and supplies its
+    tab snapshot through SQLDB. AW52-0040 now records the configured app's
+    legacy-module binding inventory and candidate-activation invariants;
+    the ordinary main-form close sequence performs save/post/backup/config/
+    shutdown work; other form close handlers can hide forms or alter
+    process-global state. They cannot be reused for switching. A dedicated
+    non-mutating full teardown/recreation is the recommended design, pending
+    proof for all open/lazy forms, globals and callbacks. Protected-read/
+    path/lifecycle gates remain in force, and no configured-UI switch or write
+    path is enabled. Focused close-coordinator tests pass on Windows (10) and
+    Linux (11); they use recording actions and do not test switching.
+- [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
+  - P0, Review: a temporary mitigation for the direct preview path, not the
+    target architecture. Cross-table consistency and transient lock races
+    remain limitations.
+
 - [AW52-0032 — Read-only tabs in the tenant preview](Tickets/AW52-0032.md)
   - Review: available person and family tabs reuse the read-only preview
     snapshot; search and tenant identity are confined to Auswahl.
     Unsupported areas and all writes remain unavailable.
+- [AW52-0033 — Reuse the siblings frame in the read-only preview](Tickets/AW52-0033.md)
+  - Review: reuse the frame for the existing bounded parent-link snapshot,
+    without claiming Delphi step-sibling parity or enabling writes.
+- [AW52-0034 — Safe read-only details frame](Tickets/AW52-0034.md) — P1, Blocked.
+- [AW52-0035 — Safe read-only relationship frame](Tickets/AW52-0035.md) — P1, Blocked.
+- [AW52-0036 — Read-only person text tab](Tickets/AW52-0036.md) — P2, Blocked.
+- [AW52-0037 — Read-only address tab](Tickets/AW52-0037.md) — P2, Blocked.
+- [AW52-0038 — Read-only image tab](Tickets/AW52-0038.md) — P2, Blocked.
 - [AW52-0024 — Correct FOKO report content and layout](Tickets/AW52-0024.md)
   - Done: synthetic portrait content, pagination, clipping and LazReport
     state preservation pass on Windows and Linux; real DBF and portable PDF
@@ -176,9 +203,14 @@ writes on disposable fixtures.
     and Linux. Unknown metadata and non-ASCII comparison remain unsupported;
     protected row-value evidence remains under AW52-0020.
 - [AW52-0029 — Characterize disposable DBParadox writes](Tickets/AW52-0029.md)
-  - Review: synthetic cross-platform SQLDB, index, memo and recovery cases
-    pass; multi-table transactions and autoincrement writes are unsupported.
-    Production writes remain blocked.
+  - Review: synthetic cross-platform SQLDB, eight-pair index, memo and bounded
+    recovery cases pass. The actual AWD family is now blocked by unverified
+    `intl850` index sorting; experimental `intl`, `ANSIINTL` and `DBWINUS0`
+    comparators match bounded synthetic BDE matrices/vectors but are not used
+    by the writer. `ascii` remains unresolved because BDE's CP1252 driver
+    mapping conflicts with the confirmed CP437 LOC sentinel. Multi-table
+    transactions and autoincrement writes are unsupported.
+    Editing and recovery remain blocked.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

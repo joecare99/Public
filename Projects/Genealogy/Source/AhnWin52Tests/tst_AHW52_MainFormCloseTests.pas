@@ -13,6 +13,8 @@ type
     procedure TestCaseConfirmedCloseSequence;
     procedure TestCaseCancelledCloseSequence;
     procedure TestCaseActionFailureStopsSequence;
+    procedure SaveFailureStopsBeforeExitConfirmation;
+    procedure BackupFailureStopsBeforeDatasetCloseAndTermination;
     procedure TestCaseCaptionConfigurationFile;
     procedure ClosePreservesUnownedWorkingDirectoryFiles;
     procedure WritesUserCaptionWithoutChangingLegacyConfiguration;
@@ -336,6 +338,48 @@ end;
 procedure TTestAHW52MainFormClose.TestCaseActionFailureStopsSequence;
 begin
     TestActionFailureStopsSequence;
+end;
+
+procedure TTestAHW52MainFormClose.SaveFailureStopsBeforeExitConfirmation;
+var
+  ActionsObject: TRecordingCloseActions;
+  Actions: IMainFormCloseActions;
+  Raised: Boolean;
+begin
+  ActionsObject := TRecordingCloseActions.Create(True, 'SaveCurrentPerson');
+  Actions := ActionsObject;
+  Raised := False;
+  try
+    ExecuteMainFormClose(Actions);
+  except
+    on E: Exception do
+      Raised := E.Message = 'Injected failure at SaveCurrentPerson.';
+  end;
+  AssertTrue('Save failure must propagate.', Raised);
+  AssertCallSequence(ActionsObject, ['ActivateDataPage', 'SaveCurrentPerson']);
+end;
+
+procedure TTestAHW52MainFormClose.BackupFailureStopsBeforeDatasetCloseAndTermination;
+var
+  ActionsObject: TRecordingCloseActions;
+  Actions: IMainFormCloseActions;
+  Raised: Boolean;
+begin
+  ActionsObject := TRecordingCloseActions.Create(True,
+    'CreateBackupWhenPersonExists');
+  Actions := ActionsObject;
+  Raised := False;
+  try
+    ExecuteMainFormClose(Actions);
+  except
+    on E: Exception do
+      Raised := E.Message = 'Injected failure at CreateBackupWhenPersonExists.';
+  end;
+  AssertTrue('Backup failure must propagate.', Raised);
+  AssertCallSequence(ActionsObject, [
+    'ActivateDataPage', 'SaveCurrentPerson', 'ConfirmApplicationExit',
+    'PostPendingPerson', 'PostPendingMarriage', 'CreateBackupWhenPersonExists'
+  ]);
 end;
 
 procedure TTestAHW52MainFormClose.TestCaseCaptionConfigurationFile;

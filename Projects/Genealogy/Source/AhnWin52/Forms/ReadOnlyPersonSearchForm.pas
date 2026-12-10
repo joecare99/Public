@@ -6,12 +6,14 @@ unit ReadOnlyPersonSearchForm;
 interface
 
 uses
-  Classes, Forms, StdCtrls, ComCtrls, IndexedLookupContract, ReadOnlyPersonSearch;
+  Classes, Forms, StdCtrls, ComCtrls, IndexedLookupContract, ReadOnlyPersonSearch,
+  AHW52SiblingsFrame, GenealogyDataModule;
 
 type
   TReadOnlyPersonSearchForm = class(TForm)
   private
     FPeople: TReadOnlyPersonSearch;
+    FTenantSession: TGenealogyTenantSession;
     FPartnershipsAvailable: Boolean;
     FSourceMetadataAvailable: Boolean;
     FProvider: IIndexedLookupProvider;
@@ -23,6 +25,7 @@ type
     FSearchButton, FResetButton, FOpenRelated, FBack: TButton;
     FDetail: TMemo;
     FPersonDetails, FPartnershipDetails, FSiblingDetails: TMemo;
+    FSiblingsFrame: TAHW52SiblingsFrame;
     FSelectionTab: TTabSheet;
     FStatus: TLabel;
     FActiveTenantLabel: TLabel;
@@ -44,6 +47,7 @@ type
     function SelectTenantDirectory(out Directory: string): Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure SetPeople(const People: TSearchPeople;
       PartnershipsAvailable: Boolean = False;
       SourceMetadataAvailable: Boolean = False);
@@ -155,6 +159,19 @@ begin
   FPartnershipDetails := AddReadOnlyMemo(Tab, 'memPartnershipDetails');
   Tab := AddTab('tabSiblings', 'Geschwister');
   FSiblingDetails := AddReadOnlyMemo(Tab, 'memSiblingDetails');
+  FSiblingsFrame := TAHW52SiblingsFrame.Create(Self);
+  FSiblingsFrame.Name := 'previewSiblingsFrame';
+  FSiblingsFrame.Parent := Tab;
+  FSiblingsFrame.Align := alTop;
+  FSiblingsFrame.Height := 250;
+  FSiblingsFrame.BorderSpacing.Around := 12;
+  FSiblingsFrame.Label26.Align := alTop;
+  FSiblingsFrame.Label26.AutoSize := True;
+  FSiblingsFrame.Label26.Caption :=
+    'Geschwister aus verfügbaren Elternverweisen (unvollständig)';
+  FSiblingsFrame.StringGrid4.Align := alClient;
+  FSiblingsFrame.StringGrid4.ShowHint := False;
+  FSiblingsFrame.StringGrid4.OnDblClick := nil;
   AddUnavailableTab('tabText', 'Text');
   AddUnavailableTab('tabAddress', 'Adresse');
   AddUnavailableTab('tabPictures', 'Bilder');
@@ -299,12 +316,19 @@ begin
   FRelated.Enabled := False;
 end;
 
+destructor TReadOnlyPersonSearchForm.Destroy;
+begin
+  FreeAndNil(FTenantSession);
+  inherited Destroy;
+end;
+
 procedure TReadOnlyPersonSearchForm.SetPeople(const People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable: Boolean);
 var
   NewPeople: TReadOnlyPersonSearch;
 begin
   NewPeople := TReadOnlyPersonSearch.Create(People);
+  FreeAndNil(FTenantSession);
   FProvider := NewPeople;
   FPeople := NewPeople;
   FPartnershipsAvailable := PartnershipsAvailable;
@@ -325,20 +349,56 @@ var
   People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable: Boolean;
   NewDirectory: string;
+  NewDataModule: TGenealogyDataModule;
+  NewSession: TGenealogyTenantSession;
+  Session: TGenealogyTenantSession;
+  NewPeople: TReadOnlyPersonSearch;
+  NewProvider: IIndexedLookupProvider;
 begin
   if Trim(Directory) = '' then
     raise EReadOnlyPersonSearch.Create('Mandantenverzeichnis fehlt.');
   NewDirectory := ExpandFileName(Directory);
-  People := ReadSearchPeople(NewDirectory);
-  ReadSearchPartnerships(NewDirectory, People, PartnershipsAvailable);
-  if PartnershipsAvailable then
-    ResolveSearchPartnershipSources(NewDirectory, People, SourceMetadataAvailable)
-  else
-    SourceMetadataAvailable := False;
-
-  SetPeople(People, PartnershipsAvailable, SourceMetadataAvailable);
+  NewSession := nil;
+  Session := FTenantSession;
+  if Session = nil then
+  begin
+    NewSession := TGenealogyTenantSession.Create;
+    Session := NewSession;
+  end;
+  NewDataModule := nil;
+  try
+    try
+      NewDataModule := Session.PrepareReadOnlyTenant(NewDirectory);
+      ReadSearchSnapshotFromDataModule(NewDataModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      NewPeople := TReadOnlyPersonSearch.Create(People);
+      NewProvider := NewPeople;
+    except
+      on E: EReadOnlyPersonSearch do raise;
+      on E: Exception do
+        raise EReadOnlyPersonSearch.Create(E.Message);
+    end;
+    Session.ActivatePreparedTenant(NewDataModule);
+  except
+    NewDataModule.Free;
+    NewSession.Free;
+    raise;
+  end;
+  if NewSession <> nil then
+    FTenantSession := NewSession;
+  FProvider := NewProvider;
+  FPeople := NewPeople;
+  FPartnershipsAvailable := PartnershipsAvailable;
+  FSourceMetadataAvailable := SourceMetadataAvailable;
+  FSurname.Enabled := True;
+  FGivenNames.Enabled := True;
+  FSearchButton.Enabled := True;
+  FResetButton.Enabled := True;
+  FCandidates.Enabled := True;
+  FRelated.Enabled := True;
   FActiveTenantDirectory := NewDirectory;
   FActiveTenantLabel.Caption := UTF8String('Mandant: ' + NewDirectory);
+  ClearSearch(nil);
 end;
 
 function TReadOnlyPersonSearchForm.SelectTenantDirectory(
@@ -528,6 +588,8 @@ begin
 end;
 
 procedure TReadOnlyPersonSearchForm.ClearPerson;
+var
+  I: Integer;
 begin
   FCurrentNumber := 0;
   FRelatedNumbers := nil;
@@ -537,6 +599,9 @@ begin
   FPersonDetails.Clear;
   FPartnershipDetails.Clear;
   FSiblingDetails.Clear;
+  for I := 0 to FSiblingsFrame.StringGrid4.ColCount - 1 do
+    FSiblingsFrame.StringGrid4.Cells[I, 0] := '';
+  FSiblingsFrame.StringGrid4.RowCount := 1;
 end;
 
 procedure TReadOnlyPersonSearchForm.RelatedSelectionChanged(Sender: TObject; User: Boolean);
@@ -594,6 +659,9 @@ var
   ListedPartnerCount: SizeInt;
   ActiveDetail: TMemo;
   PersonHeading: string;
+  Sibling: TSearchFamilyMember;
+  SiblingPerson: TSearchPerson;
+  SiblingRow: Integer;
 
   function PersonReference(const Entry: TSearchPerson): string;
   var
@@ -830,6 +898,24 @@ begin
     AddFamily('Kinder', Children, False);
     ActiveDetail := FSiblingDetails;
     AddFamily('Geschwister', Siblings, True);
+    SiblingRow := 0;
+    for Sibling in Siblings do
+      if FPeople.TryGetPerson(Sibling.Number, SiblingPerson) then
+      begin
+        FSiblingsFrame.StringGrid4.RowCount := SiblingRow + 1;
+        FSiblingsFrame.StringGrid4.Cells[0, SiblingRow] := IntToStr(Sibling.Number);
+        FSiblingsFrame.StringGrid4.Cells[1, SiblingRow] :=
+          Trim(SiblingPerson.Surname + ' ' + SiblingPerson.GivenNames);
+        if SiblingPerson.BirthYear <> '' then
+          FSiblingsFrame.StringGrid4.Cells[2, SiblingRow] := '* ' + SiblingPerson.BirthYear
+        else if SiblingPerson.BaptismYear <> '' then
+          FSiblingsFrame.StringGrid4.Cells[2, SiblingRow] := '~ ' + SiblingPerson.BaptismYear;
+        if SiblingPerson.DeathYear <> '' then
+          FSiblingsFrame.StringGrid4.Cells[3, SiblingRow] := '+ ' + SiblingPerson.DeathYear
+        else if SiblingPerson.BurialYear <> '' then
+          FSiblingsFrame.StringGrid4.Cells[3, SiblingRow] := '# ' + SiblingPerson.BurialYear;
+        Inc(SiblingRow);
+      end;
     if Length(Siblings) = 0 then
       FSiblingDetails.Lines.Add(
         'Keine Geschwister aus verfügbaren Elternverweisen ermittelt.');

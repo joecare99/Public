@@ -20,8 +20,8 @@
 
 | Platform | Required outcome | Environment status |
 |---|---|---|
-| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Latest product and test-project builds passed; full FPCUnit: 748 tests, 0 errors, 0 failures, 13 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
-| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product built with an isolated unit-output directory, avoiding the stale shared `DBParadoxFileReader.ppu`. The complete test project built and ran: 748 tests, 0 errors, 0 failures, 25 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
+| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Current product and test-project builds passed; full FPCUnit: 767 tests, 0 errors, 0 failures, 14 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
+| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product and complete test project built with isolated outputs; full FPCUnit: 772 tests, 0 errors, 0 failures, 26 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
 
 For AW52-0032, the focused read-only preview suite ran 30 cases with no
 errors or failures and three ignored cases on each platform. The Windows
@@ -30,6 +30,35 @@ hash-matching copies of the product project files, the current source tree
 and native temporary output after a Windows-mount build stalled. These are
 bounded synthetic checks, not a new complete-suite or release result; see
 [AW52-0032](Tickets/AW52-0032.md) for the skipped cases and limitations.
+
+For AW52-0033, the preview suite ran 31 cases with zero errors/failures and
+three ignored on Windows and Linux GTK2; the legacy siblings-frame streaming
+test also passed on each platform (Linux reused an earlier runner). Windows
+product/test builds and a Linux product build passed. Only synthetic
+snapshot behavior is covered, not full Delphi sibling semantics or a new
+complete-suite result; see [AW52-0033](Tickets/AW52-0033.md).
+
+For AW52-0039, the preview suite ran 33 cases with zero errors/failures and
+three ignored on each platform; Windows product/test and Linux product builds
+passed. Synthetic cases cover existing journals and coordinated writer
+locks for the three direct table reads and preserve a prior tenant on rejected
+switches. The provider-style checks are per-table and can miss a lock or
+journal created and removed entirely during a read; they do not prove an
+atomic snapshot or replace the blocked provider/recovery gates. See
+[AW52-0039](Tickets/AW52-0039.md) for precise coverage and skips.
+
+The current AW52-0040 slice routes the separate preview's tenant candidate
+preparation and tab snapshot through `TGenealogyDataModule`; the legacy direct
+reader helpers remain in source but are no longer called by the form. The
+focused selection suite passed 35 Windows and Linux GTK2 tests, with 0 errors,
+0 failures and 3 ignored on each platform. The DataModule initialization suite
+passed 13 Windows and 15 Linux tests. A synthetic `intl850` person name
+verifies CP850 mapping through the actual SQLDB-to-snapshot path. The current
+full FPCUnit runs passed 767 Windows tests (14 ignored) and 772 Linux GTK2
+tests (26 ignored), with zero errors and failures. The authoritative Windows
+and Linux product and test projects rebuilt from the current source. These
+tests are synthetic and do not close the configured legacy application
+lifecycle, protected-row, path or write/recovery gates.
 
 The current DBParadox component suite passed on Windows and Linux with 151
 tests, 0 errors, 0 failures and 5 ignored on each. A fresh focused run of
@@ -91,12 +120,19 @@ and Linux writes the expected 51-byte `par2.cfg` beneath an isolated
 searching `AhnWin52` and `AhnWin52Tests`; it ran with
 `--suite=TTestAHW52MainFormClose --format=plainnotiming`.
 
+The latest focused close-sequence run added injected save and backup failures:
+Windows passed 10 tests and WSL/Linux passed 11, with zero errors, failures or
+ignored cases, using the same isolated FPC 3.2.2 runner and selector. These
+recording-action tests cover control flow only, not real form teardown or
+tenant switching; the full project suites and product builds were not rerun
+for this test/documentation slice. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
 session-local `libsqlite3.so` link to the installed `libsqlite3.so.0` runtime.
-The latest complete FPCUnit runs passed on Windows (**748 tests, 13 ignored**)
-and Linux GTK2 (**748 tests, 25 ignored**), with 0 errors/failures. Product
+The latest complete FPCUnit runs passed on Windows (**767 tests, 14 ignored**)
+and Linux GTK2 (**772 tests, 26 ignored**), with 0 errors/failures. Product
 and test projects rebuilt on both platforms; Linux used an isolated Lazarus
 profile and a separate unit-output directory, leaving the stale shared
 `DBParadoxFileReader.ppu` untouched. No PDF-export tests were skipped in the
@@ -244,10 +280,11 @@ cover four-byte integer and autoincrement
 keys, duplicate-title ordering, and rejection of incorrect key types and
 widths. The earlier Unicode tenant-selection regression remains covered.
 These runs do not establish source-title collation because fixture tests were
-ignored. The latest full test-project run passed 748 tests with 25 ignored;
-PDF coverage is complete in AW52-0025, while fixture-dependent reads remain
-unverified. Keep the broader Linux gate open until the required non-BDE
-fixture cases are addressed. BDE-only cases are not prerequisites.
+ignored. The latest full test-project runs passed 767 Windows tests with 14
+ignored and 772 Linux tests with 26 ignored; PDF coverage is complete in
+AW52-0025, while fixture-dependent reads remain unverified. Keep the broader
+Linux gate open until the required non-BDE fixture cases are addressed.
+BDE-only cases are not prerequisites.
 
 For the source-key fix, the Windows and Linux product and test projects built.
 Read-only probes loaded the user-supplied sample tenant on both platforms;
