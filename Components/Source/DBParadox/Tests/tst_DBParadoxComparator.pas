@@ -13,12 +13,14 @@ type
     procedure ResolvesIndependentlyRegisteredComparators;
     procedure RejectsMissingAndDuplicateRegistrations;
     procedure ReturnedComparatorOutlivesFactory;
+    procedure ExperimentalIntl850MatchesSyntheticBdeExamples;
+    procedure ExperimentalIntl850RejectsUnsupportedInputs;
   end;
 
 implementation
 
 uses
-  SysUtils, DBParadoxComparator;
+  SysUtils, DBParadoxComparator, DBParadoxIntl850Experimental;
 
 type
   TTestComparator = class(TInterfacedObject, IComparator)
@@ -164,6 +166,84 @@ begin
     Factory.Free;
   end;
   CheckEquals(-1, Comparator.Compare('a', 'b', False));
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalIntl850MatchesSyntheticBdeExamples;
+var
+  Factory: TDBParadoxComparatorFactory;
+  Comparator: IComparator;
+
+  procedure CheckPair(const Left, Right: RawByteString;
+    Sensitive, Insensitive: ShortInt);
+  begin
+    CheckEquals(Sensitive, Comparator.Compare(Left, Right, False));
+    CheckEquals(-Sensitive, Comparator.Compare(Right, Left, False));
+    CheckEquals(Insensitive, Comparator.Compare(Left, Right, True));
+    CheckEquals(-Insensitive, Comparator.Compare(Right, Left, True));
+  end;
+
+begin
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparator(TDBParadoxIntl850ExperimentalComparator.Create);
+    Comparator := Factory.GetComparator('intl850-experimental');
+    CheckEquals(850, Comparator.GetEncoding);
+    CheckPair('Koblenz', RawByteString('K' + #$94 + 'ln'), -1, -1);
+    CheckPair(RawByteString('K' + #$94 + 'ln'), 'Koln', -1, -1);
+    CheckPair('Koln', 'Kulmbach', -1, -1);
+    CheckPair('a', 'A', -1, 0);
+    CheckPair('a', RawByteString(#$A0), -1, -1);
+    CheckPair('A', RawByteString(#$A0), 1, -1);
+    CheckPair('az', RawByteString(#$A0 + 'a'), 1, 1);
+    CheckPair('az', 'Aa', 1, 1);
+    CheckPair('oe', RawByteString(#$94), -1, -1);
+    CheckPair(RawByteString(#$94), RawByteString(#$99), -1, 0);
+    CheckPair('ss', RawByteString(#$E1), -1, -1);
+    CheckPair(RawByteString(#$84 + 'x'), 'aex', 1, 1);
+    CheckPair(RawByteString(#$E1 + 'x'), 'ssx', 1, 1);
+    CheckPair(RawByteString(#$94 + 'x'), 'oex', 1, 1);
+    CheckPair(RawByteString(#$91 + 'x'), 'aex', 1, 1);
+    CheckPair('', '', 0, 0);
+    CheckPair('', ' ', -1, -1);
+    CheckPair('a', 'a ', -1, -1);
+    CheckPair('a', 'ab', -1, -1);
+    CheckPair(RawByteString(StringOfChar(#$84, 255)),
+      RawByteString(StringOfChar(#$84, 255)), 0, 0);
+    CheckPair(RawByteString(StringOfChar(#$84, 254)),
+      RawByteString(StringOfChar(#$84, 255)), -1, -1);
+  finally
+    Comparator := nil;
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalIntl850RejectsUnsupportedInputs;
+var
+  Comparator: IComparator;
+  Rejected: Boolean;
+begin
+  Comparator := TDBParadoxIntl850ExperimentalComparator.Create;
+  Rejected := False;
+  try
+    Comparator.Compare(RawByteString('a' + #0 + 'b'), 'a', False);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Embedded NUL must not be silently truncated.');
+  Rejected := False;
+  try
+    Comparator.Compare('a', RawByteString('b' + #0), True);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Both operands must be validated before comparison.');
+  Rejected := False;
+  try
+    Comparator.Compare(RawByteString(StringOfChar('a', 256)), 'a', False);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Input beyond the investigated field size must be rejected.');
 end;
 
 initialization
