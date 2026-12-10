@@ -33,12 +33,15 @@ type
     {$IFDEF FPC}
     FReportPreviewWorkflow: IFokoListReportWorkflow;
     FOwnedFokoReportDataSet: TDataSet;
-    FReportPreviewActive: Boolean;
+    FReportOrDeleteActive: Boolean;
+    FReportAndDeleteSuspended: Boolean;
+    procedure EnterReportOrDelete;
     {$ENDIF}
   protected
     {$IFDEF FPC}
     function RequireActiveFokoDataSet: TDataSet;
     procedure DeleteConfirmedFokoRow(const ExpectedDataSet: TDataSet);
+    function ConfirmFokoDeletion: Boolean; virtual;
     /// Returns a read-only DBF snapshot for reports or the legacy caller-owned dataset.
     function GetFokoReportDataSet: TDataSet; virtual;
     {$ENDIF}
@@ -46,6 +49,9 @@ type
     { Public declarations }
     {$IFDEF FPC}
     destructor Destroy; override;
+    /// UI-thread-only gate for these two handlers, not for the grid or form.
+    function TrySuspendReportAndDelete: Boolean;
+    procedure ResumeReportAndDelete;
     /// Optional workflow override used by tests and alternative preview hosts.
     property ReportPreviewWorkflow: IFokoListReportWorkflow
       read FReportPreviewWorkflow write FReportPreviewWorkflow;
@@ -229,15 +235,19 @@ var
 {$ENDIF}
 begin
   {$IFDEF FPC}
-  expectedDataSet := RequireActiveFokoDataSet;
-  {$ENDIF}
+  EnterReportOrDelete;
+  try
+    expectedDataSet := RequireActiveFokoDataSet;
+    if ConfirmFokoDeletion then
+      DeleteConfirmedFokoRow(expectedDataSet);
+  finally
+    FReportOrDeleteActive := False;
+  end;
+  {$ELSE}
   if MessageDlg('Diese Zeile löschen ?', mtConfirmation, [mbYes, mbNo], 0) =
     mrYes then
-    {$IFDEF FPC}
-    DeleteConfirmedFokoRow(expectedDataSet);
-    {$ELSE}
     DeleteCurrentRowIfConfirmed(DataModule2.DataSource20.DataSet, True);
-    {$ENDIF}
+  {$ENDIF}
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -409,9 +419,7 @@ var
 {$ENDIF}
 begin
 {$IFDEF FPC}
-  if FReportPreviewActive then
-    raise EInvalidOperation.Create('The FOKO report preview is already active.');
-  FReportPreviewActive := True;
+  EnterReportOrDelete;
   try
     workflow := FReportPreviewWorkflow;
     if workflow = nil then
@@ -424,7 +432,7 @@ begin
         FreeAndNil(FOwnedFokoReportDataSet);
     end;
   finally
-    FReportPreviewActive := False;
+    FReportOrDeleteActive := False;
   end;
 {$ELSE}
 (*
@@ -575,6 +583,36 @@ begin
     Form21 := nil;
   FreeAndNil(FOwnedFokoReportDataSet);
   inherited Destroy;
+end;
+
+procedure TForm21.EnterReportOrDelete;
+begin
+  if FReportAndDeleteSuspended then
+    raise EInvalidOperation.Create('FOKO report and delete handlers are suspended.');
+  if FReportOrDeleteActive then
+    raise EInvalidOperation.Create('A FOKO report or delete handler is already active.');
+  FReportOrDeleteActive := True;
+end;
+
+function TForm21.TrySuspendReportAndDelete: Boolean;
+begin
+  Result := not (csDestroying in ComponentState) and
+    not FReportOrDeleteActive and not FReportAndDeleteSuspended;
+  if Result then
+    FReportAndDeleteSuspended := True;
+end;
+
+procedure TForm21.ResumeReportAndDelete;
+begin
+  if not FReportAndDeleteSuspended then
+    raise EInvalidOperation.Create('FOKO report and delete handlers are not suspended.');
+  FReportAndDeleteSuspended := False;
+end;
+
+function TForm21.ConfirmFokoDeletion: Boolean;
+begin
+  Result := MessageDlg('Diese Zeile löschen ?', mtConfirmation,
+    [mbYes, mbNo], 0) = mrYes;
 end;
 
 function TForm21.RequireActiveFokoDataSet: TDataSet;

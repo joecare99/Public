@@ -169,6 +169,16 @@ the locally present, untracked `Unit21.lfm` and do not test concurrent
 teardown, the modal confirmation dialog, actual switching or rollback. Full
 suites were not run. See [AW52-0040](Tickets/AW52-0040.md).
 
+The next Unit21 handler-gate slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2. Selectors
+`TTestAHW52Unit21FokoPreview`, `TTestAHW52FokoDbfReportDataSet` and
+`TTestAHW52FokoRowDeletion` passed 11, 5 and 1 tests respectively per
+platform, without errors, failures or skips. Confirmation is simulated via
+an override; no real modal dialog, grid edit, threaded teardown, real tenant
+mutation or configured switch was tested. The tests use the locally present,
+untracked `Unit21.lfm`. No full suite or product build was run for this slice.
+See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

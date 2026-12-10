@@ -18,6 +18,9 @@ type
     procedure TestReentrantPreviewIsRejectedAndGuardIsReset;
     procedure TestDestroyReleasesOwnedSnapshotOnly;
     procedure TestStreamedFormRecreationPreservesModuleAndCounter;
+    procedure TestSuspendedHandlersAndSyntheticRollback;
+    procedure TestConfirmationKeepsHandlersBusyAndRecovers;
+    procedure TestPreviewKeepsHandlersBusy;
   end;
 
 implementation
@@ -66,11 +69,22 @@ type
     function AcquireReportDataSet: TDataSet;
   end;
 
+  TConfirmationTestForm21 = class(TBindingTestForm21)
+  public
+    PromptCount: Integer;
+    ConfirmResult, ProbeBusy, SuspensionRejected, NestedPreviewRejected: Boolean;
+    RaiseOnConfirm: Boolean;
+    CandidateDuringConfirm: TGenealogyDataModule;
+  protected
+    function ConfirmFokoDeletion: Boolean; override;
+  end;
+
   TReentrantFokoWorkflow = class(TInterfacedObject, IFokoListReportWorkflow)
   public
     Form: TForm21;
     CallCount: Integer;
     TryNested, NestedRejected, DataSetSurvived, RaiseOnPreview: Boolean;
+    ProbeBusy, SuspensionRejected, NestedDeleteRejected: Boolean;
     procedure Preview(ADataSet: TDataSet);
     procedure ExportToPdf(ADataSet: TDataSet;
       const AMetadata: TReportPdfMetadata; const AFileName: string;
@@ -97,6 +111,17 @@ end;
 procedure TReentrantFokoWorkflow.Preview(ADataSet: TDataSet);
 begin
   Inc(CallCount);
+  if ProbeBusy then
+  begin
+    SuspensionRejected := not Form.TrySuspendReportAndDelete;
+    if not SuspensionRejected then
+      Form.ResumeReportAndDelete;
+    try
+      Form.Zeilelschen1Click(nil);
+    except
+      on EInvalidOperation do NestedDeleteRejected := True;
+    end;
+  end;
   if TryNested then
   begin
     TryNested := False;
@@ -109,6 +134,27 @@ begin
   end;
   if RaiseOnPreview then
     raise EAbort.Create('Synthetic preview failure');
+end;
+
+function TConfirmationTestForm21.ConfirmFokoDeletion: Boolean;
+begin
+  Inc(PromptCount);
+  if ProbeBusy then
+  begin
+    SuspensionRejected := not TrySuspendReportAndDelete;
+    if not SuspensionRejected then
+      ResumeReportAndDelete;
+    try
+      SpeedButton2Click(nil);
+    except
+      on EInvalidOperation do NestedPreviewRejected := True;
+    end;
+  end;
+  if CandidateDuringConfirm <> nil then
+    DataModule2 := CandidateDuringConfirm;
+  if RaiseOnConfirm then
+    raise EAbort.Create('Synthetic confirmation failure');
+  Result := ConfirmResult;
 end;
 
 procedure TReentrantFokoWorkflow.ExportToPdf(ADataSet: TDataSet;
@@ -586,6 +632,165 @@ begin
     DataModule2 := oldModule;
     GlobalVar_025358D8 := oldCounter;
     candidate.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestSuspendedHandlersAndSyntheticRollback;
+var
+  oldModule, moduleA, candidate: TGenealogyDataModule;
+  form: TConfirmationTestForm21;
+  workflowObject: TRecordingFokoWorkflow;
+  workflow: IFokoListReportWorkflow;
+  rejected: Boolean;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateSyntheticModule;
+  candidate := CreateSyntheticModule;
+  form := TConfirmationTestForm21.CreateNew(nil);
+  form.DBGrid1 := TDBGrid.Create(form);
+  workflowObject := TRecordingFokoWorkflow.Create;
+  workflow := workflowObject;
+  try
+    DataModule2 := moduleA;
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    form.ReportPreviewWorkflow := workflow;
+    AssertTrue('Idle handlers can be suspended.', form.TrySuspendReportAndDelete);
+    AssertFalse('A second suspension must not take ownership.',
+      form.TrySuspendReportAndDelete);
+    DataModule2 := candidate;
+    rejected := False;
+    try
+      form.SpeedButton2Click(nil);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('Suspension must block report dispatch.', rejected);
+    rejected := False;
+    try
+      form.Zeilelschen1Click(nil);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('Suspension must block the delete prompt.', rejected);
+    AssertEquals(0, form.PromptCount);
+    AssertEquals(0, workflowObject.CallCount);
+    AssertTrue(form.DBGrid1.DataSource = moduleA.DataSource20);
+    DataModule2 := moduleA;
+    form.ResumeReportAndDelete;
+    rejected := False;
+    try
+      form.ResumeReportAndDelete;
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('Resuming without a suspension must fail.', rejected);
+    form.Zeilelschen1Click(nil);
+    AssertEquals(1, form.PromptCount);
+    form.SpeedButton2Click(nil);
+    AssertEquals(1, workflowObject.CallCount);
+    AssertTrue(workflowObject.ReceivedDataSet = moduleA.Table20);
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    workflow := nil;
+    candidate.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestConfirmationKeepsHandlersBusyAndRecovers;
+var
+  oldModule, moduleA, candidate: TGenealogyDataModule;
+  form: TConfirmationTestForm21;
+  rejected: Boolean;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateSyntheticModule;
+  candidate := CreateSyntheticModule;
+  form := TConfirmationTestForm21.CreateNew(nil);
+  form.DBGrid1 := TDBGrid.Create(form);
+  try
+    DataModule2 := moduleA;
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    form.ProbeBusy := True;
+    form.Zeilelschen1Click(nil);
+    AssertTrue('A pending confirmation must prevent suspension.',
+      form.SuspensionRejected);
+    AssertTrue('A pending confirmation must prevent a nested preview.',
+      form.NestedPreviewRejected);
+    AssertTrue('Cancellation must release the busy state.',
+      form.TrySuspendReportAndDelete);
+    form.ResumeReportAndDelete;
+
+    form.ProbeBusy := False;
+    form.RaiseOnConfirm := True;
+    rejected := False;
+    try
+      form.Zeilelschen1Click(nil);
+    except
+      on EAbort do rejected := True;
+    end;
+    AssertTrue('Confirmation errors must propagate.', rejected);
+    AssertTrue('Confirmation errors must release the busy state.',
+      form.TrySuspendReportAndDelete);
+    form.ResumeReportAndDelete;
+
+    form.RaiseOnConfirm := False;
+    form.ConfirmResult := True;
+    form.CandidateDuringConfirm := candidate;
+    rejected := False;
+    try
+      form.Zeilelschen1Click(nil);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('Changing modules during confirmation must prevent deletion.',
+      rejected);
+    DataModule2 := moduleA;
+    AssertTrue('A rejected delete must release the busy state.',
+      form.TrySuspendReportAndDelete);
+    form.ResumeReportAndDelete;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    candidate.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestPreviewKeepsHandlersBusy;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TConfirmationTestForm21;
+  workflowObject: TReentrantFokoWorkflow;
+  workflow: IFokoListReportWorkflow;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateSyntheticModule;
+  form := TConfirmationTestForm21.CreateNew(nil);
+  form.DBGrid1 := TDBGrid.Create(form);
+  workflowObject := TReentrantFokoWorkflow.Create;
+  workflow := workflowObject;
+  try
+    DataModule2 := moduleA;
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    workflowObject.Form := form;
+    workflowObject.ProbeBusy := True;
+    form.ReportPreviewWorkflow := workflow;
+    form.SpeedButton2Click(nil);
+    AssertTrue('An active preview must prevent suspension.',
+      workflowObject.SuspensionRejected);
+    AssertTrue('An active preview must prevent a nested delete.',
+      workflowObject.NestedDeleteRejected);
+    AssertEquals('The delete confirmation must not open.', 0, form.PromptCount);
+    AssertTrue('A completed preview must release the busy state.',
+      form.TrySuspendReportAndDelete);
+    form.ResumeReportAndDelete;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    workflow := nil;
     moduleA.Free;
   end;
 end;
