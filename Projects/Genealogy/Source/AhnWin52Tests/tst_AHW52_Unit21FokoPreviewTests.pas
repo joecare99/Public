@@ -12,13 +12,16 @@ type
   published
     procedure TestButtonDispatchesCallerDatasetToInjectedWorkflow;
     procedure TestWorkflowPreparesEmbeddedTemplateWithoutOpeningPreviewUI;
+    procedure TestBindingGuardsReportAndConfirmedDeletion;
+    procedure TestMissingAndMismatchedBindingsAreRejected;
+    procedure TestStreamedGridRejectsChangedModule;
   end;
 
 implementation
 
 uses
   SysUtils, Classes, DB, BufDataset, FokoListReport, FokoListReportWorkflow, LR_Class,
-  ReportPdfContracts, Unit21;
+  ReportPdfContracts, Unit21, GenealogyDataModule, cmp_SQLTable, DBGrids;
 
 type
   TRecordingFokoWorkflow = class(TInterfacedObject,
@@ -51,6 +54,30 @@ type
   public
     constructor CreateForTest(ADataSet: TDataSet);
   end;
+
+  TBindingTestForm21 = class(TForm21)
+  public
+    function ActiveFokoDataSet: TDataSet;
+    procedure DeleteConfirmed(const ExpectedDataSet: TDataSet);
+  end;
+
+function TBindingTestForm21.ActiveFokoDataSet: TDataSet;
+begin
+  Result := RequireActiveFokoDataSet;
+end;
+
+procedure TBindingTestForm21.DeleteConfirmed(const ExpectedDataSet: TDataSet);
+begin
+  DeleteConfirmedFokoRow(ExpectedDataSet);
+end;
+
+function CreateSyntheticModule: TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.CreateNew(nil);
+  Result.Table20 := TSQLTable.Create(Result);
+  Result.DataSource20 := TDataSource.Create(Result);
+  Result.DataSource20.DataSet := Result.Table20;
+end;
 
 procedure TRecordingFokoWorkflow.Preview(ADataSet: TDataSet);
 begin
@@ -173,6 +200,139 @@ begin
     workflow := nil;
     presenter := nil;
     dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.
+  TestBindingGuardsReportAndConfirmedDeletion;
+var
+  oldModule, moduleA, moduleB: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  workflowObject: TRecordingFokoWorkflow;
+  workflow: IFokoListReportWorkflow;
+  rejected: Boolean;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateSyntheticModule;
+  moduleB := CreateSyntheticModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  form.DBGrid1 := TDBGrid.Create(form);
+  workflowObject := TRecordingFokoWorkflow.Create;
+  workflow := workflowObject;
+  try
+    DataModule2 := moduleA;
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    form.ReportPreviewWorkflow := workflow;
+    AssertTrue(form.ActiveFokoDataSet = moduleA.Table20);
+    form.SpeedButton2Click(nil);
+    AssertEquals(1, workflowObject.CallCount);
+    AssertTrue(workflowObject.ReceivedDataSet = moduleA.Table20);
+
+    DataModule2 := moduleB;
+    rejected := False;
+    try
+      form.SpeedButton2Click(nil);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('A report must reject a stale grid binding.', rejected);
+    AssertEquals(1, workflowObject.CallCount);
+    rejected := False;
+    try
+      form.DeleteConfirmed(moduleA.Table20);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('A stale grid must not delete from the new module.', rejected);
+
+    form.DBGrid1.DataSource := moduleB.DataSource20;
+    rejected := False;
+    try
+      form.DeleteConfirmed(moduleA.Table20);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('A changed dataset must not be deleted after confirmation.',
+      rejected);
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    workflow := nil;
+    moduleB.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.
+  TestMissingAndMismatchedBindingsAreRejected;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+
+  procedure CheckRejected;
+  var
+    rejected: Boolean;
+  begin
+    rejected := False;
+    try
+      form.ActiveFokoDataSet;
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('An incomplete FOKO binding must be rejected.', rejected);
+  end;
+
+begin
+  oldModule := DataModule2;
+  moduleA := CreateSyntheticModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := nil;
+    CheckRejected;
+    DataModule2 := moduleA;
+    CheckRejected;
+    form.DBGrid1 := TDBGrid.Create(form);
+    CheckRejected;
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    moduleA.DataSource20.DataSet := nil;
+    CheckRejected;
+    moduleA.DataSource20.DataSet := moduleA.Table20;
+    AssertTrue(form.ActiveFokoDataSet = moduleA.Table20);
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestStreamedGridRejectsChangedModule;
+var
+  oldModule, moduleA, moduleB: TGenealogyDataModule;
+  form: TForm21;
+  rejected: Boolean;
+begin
+  oldModule := DataModule2;
+  moduleA := TGenealogyDataModule.Create(nil);
+  moduleB := CreateSyntheticModule;
+  form := nil;
+  try
+    DataModule2 := moduleA;
+    form := TForm21.Create(nil);
+    AssertTrue('The streamed grid must reference the original data source.',
+      form.DBGrid1.DataSource = moduleA.DataSource20);
+    DataModule2 := moduleB;
+    rejected := False;
+    try
+      form.SpeedButton2Click(nil);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('The streamed form must reject the changed module.', rejected);
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleB.Free;
+    moduleA.Free;
   end;
 end;
 

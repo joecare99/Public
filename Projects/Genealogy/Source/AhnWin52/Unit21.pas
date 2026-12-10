@@ -36,6 +36,8 @@ type
     {$ENDIF}
   protected
     {$IFDEF FPC}
+    function RequireActiveFokoDataSet: TDataSet;
+    procedure DeleteConfirmedFokoRow(const ExpectedDataSet: TDataSet);
     /// Returns a read-only DBF snapshot for reports or the legacy caller-owned dataset.
     function GetFokoReportDataSet: TDataSet; virtual;
     {$ENDIF}
@@ -219,10 +221,21 @@ begin
 end;
 
 procedure TForm21.Zeilelschen1Click(Sender : TObject);
+{$IFDEF FPC}
+var
+  expectedDataSet: TDataSet;
+{$ENDIF}
 begin
+  {$IFDEF FPC}
+  expectedDataSet := RequireActiveFokoDataSet;
+  {$ENDIF}
   if MessageDlg('Diese Zeile löschen ?', mtConfirmation, [mbYes, mbNo], 0) =
     mrYes then
+    {$IFDEF FPC}
+    DeleteConfirmedFokoRow(expectedDataSet);
+    {$ELSE}
     DeleteCurrentRowIfConfirmed(DataModule2.DataSource20.DataSet, True);
+    {$ENDIF}
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
@@ -547,10 +560,30 @@ begin
 end;
 
 {$IFDEF FPC}
+function TForm21.RequireActiveFokoDataSet: TDataSet;
+begin
+  if (DataModule2 = nil) or (DBGrid1 = nil) or
+    (DataModule2.DataSource20 = nil) or (DataModule2.Table20 = nil) or
+    (DBGrid1.DataSource <> DataModule2.DataSource20) or
+    (DataModule2.DataSource20.DataSet <> DataModule2.Table20) then
+    raise EInvalidOperation.Create(
+      'The FOKO grid is not bound to the active data module.');
+  Result := DataModule2.Table20;
+end;
+
+procedure TForm21.DeleteConfirmedFokoRow(const ExpectedDataSet: TDataSet);
+begin
+  if RequireActiveFokoDataSet <> ExpectedDataSet then
+    raise EInvalidOperation.Create(
+      'The FOKO dataset changed while deletion was being confirmed.');
+  DeleteCurrentRowIfConfirmed(ExpectedDataSet, True);
+end;
+
 function TForm21.GetFokoReportDataSet: TDataSet;
 var
   tableName, databaseDirectory: string;
 begin
+  RequireActiveFokoDataSet;
   FreeAndNil(FOwnedFokoReportDataSet);
   tableName := DataModule2.Table20.TableName;
   if (DataModule2.Table20.Database <> nil) and

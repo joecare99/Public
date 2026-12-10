@@ -144,6 +144,19 @@ between export steps. The suite is also registered in `AhnWin52Tests.lpr`.
 It does not test concurrent destruction, staged-file publication or the
 configured UI; full suites and product builds were not rerun for this slice.
 
+For the Unit21 binding guard, `FPC\AhnWin52Tests.lpi` was rebuilt with
+Lazarus 4.8/FPC 3.2.2 and isolated `-FU`/`-FE` outputs on Windows and
+WSL/Linux GTK2. Run the resulting `AhnWin52Tests` with
+`--suite=TTestAHW52Unit21FokoPreview --format=plain` and
+`--suite=TTestAHW52FokoRowDeletion --format=plain`: respectively five and
+one tests passed on each platform, without errors, failures or skips. Linux
+used a session-local `libsqlite3.so` link to the installed runtime.
+The tests include the locally present streamed `Unit21.lfm`, which is
+untracked, and synthetic module/source mismatches; they do not exercise the
+confirmation dialog, real tenant writes, full lifecycle or switching.
+The project test executable was rebuilt, but full suites and product builds
+were not run for this slice. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
