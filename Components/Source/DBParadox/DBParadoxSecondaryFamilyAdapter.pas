@@ -33,6 +33,7 @@ type
     FPrimaryKeyFieldIndex: SizeInt;
     FRows: TDBParadoxTableRows;
     FIndexes: TDBParadoxSecondaryFamilyIndexes;
+    FDatabaseEncryption: Cardinal;
     FDatabaseFile: TBytes;
     FPrimaryIndexFile: TBytes;
     FMemoTemplate: TBytes;
@@ -60,6 +61,7 @@ type
     IDBParadoxFamilyValidator)
   private
     FDatabaseTemplate: TBytes;
+    FDatabaseEncryption: Cardinal;
     FPrimaryIndexTemplate: TBytes;
     FMemoTemplate: TBytes;
     FFields: TDBParadoxRecordFields;
@@ -79,13 +81,17 @@ type
 procedure DiscoverDBParadoxSecondaryFamilyIndex(const DataFile,
   IndexFile: TBytes; const DataExtension, IndexExtension: string;
   const AFields: TDBParadoxRecordFields; APrimaryIndexRevision,
-  ATableDataBlockCount: Integer; out AIndex: TDBParadoxSecondaryFamilyIndex);
+  ATableDataBlockCount: Integer; ADatabaseEncryption: Cardinal;
+  out AIndex: TDBParadoxSecondaryFamilyIndex);
 
 implementation
 
 uses
   Classes, DBParadoxFileReader, DBParadoxMemo,
-  DBParadoxSecondaryIndexValidator;
+  DBParadoxSecondaryIndexValidator, DBParadoxFamilyShape;
+
+procedure WriteUInt32LE(var AData: TBytes; AOffset: SizeInt;
+  AValue: Cardinal); forward;
 
 type
   TEncodedSourceRow = record
@@ -138,7 +144,8 @@ end;
 procedure DiscoverDBParadoxSecondaryFamilyIndex(const DataFile,
   IndexFile: TBytes; const DataExtension, IndexExtension: string;
   const AFields: TDBParadoxRecordFields; APrimaryIndexRevision,
-  ATableDataBlockCount: Integer; out AIndex: TDBParadoxSecondaryFamilyIndex);
+  ATableDataBlockCount: Integer; ADatabaseEncryption: Cardinal;
+  out AIndex: TDBParadoxSecondaryFamilyIndex);
 var
   KeyFields: TDBParadoxSecondaryIndexFields;
   FieldIndex, KeyFieldIndex, OtherIndex: SizeInt;
@@ -151,8 +158,10 @@ begin
   AIndex.KeyFieldIndexes := nil;
   DiscoveredIndex.DataExtension := UpperCase(DataExtension);
   DiscoveredIndex.IndexExtension := UpperCase(IndexExtension);
-  if SameText(DiscoveredIndex.DataExtension, '.XG0') or
-    SameText(DiscoveredIndex.DataExtension, '.XG1') then
+  if (Length(DiscoveredIndex.DataExtension) = 4) and
+    SameText(Copy(DiscoveredIndex.DataExtension, 1, 3), '.XG') and
+    (DiscoveredIndex.DataExtension[4] >= '0') and
+    (DiscoveredIndex.DataExtension[4] <= '7') then
   begin
     if not SameText(DiscoveredIndex.IndexExtension,
       StringReplace(DiscoveredIndex.DataExtension, '.XG', '.YG', [])) then
@@ -252,6 +261,17 @@ begin
     Result := ReadUInt32LE(AData, $5C);
 end;
 
+procedure WriteUInt32LE(var AData: TBytes; AOffset: SizeInt; AValue: Cardinal);
+begin
+  if (AOffset < 0) or (AOffset + 3 >= Length(AData)) then
+    raise EDBParadoxSecondaryFamilyValidationError.Create(
+      'A secondary family encryption field is truncated.');
+  AData[AOffset] := Byte(AValue);
+  AData[AOffset + 1] := Byte(AValue shr 8);
+  AData[AOffset + 2] := Byte(AValue shr 16);
+  AData[AOffset + 3] := Byte(AValue shr 24);
+end;
+
 function SameBytes(const ALeft, ARight: TBytes): Boolean;
 begin
   Result := (Length(ALeft) = Length(ARight)) and
@@ -308,38 +328,59 @@ begin
 end;
 
 function ExpectedMembers(const AIndexes: TDBParadoxSecondaryFamilyIndexes;
-  HasMemo: Boolean):
-  TDBParadoxFamilyMembers;
+  HasMemo: Boolean): TDBParadoxFamilyMembers;
 var
-  Index, Start: SizeInt;
+  Index, Start, XCount: SizeInt;
+  Extensions: TDBParadoxFamilyExtensions;
 begin
-  if (Length(AIndexes) <> 2) and (Length(AIndexes) <> 3) then
+  if Length(AIndexes) < 1 then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
-      'Exactly two XG indexes, optionally with one classic index, are supported.');
-  if not SameText(AIndexes[0].DataExtension, '.XG0') or
-    not SameText(AIndexes[0].IndexExtension, '.YG0') or
-    not SameText(AIndexes[1].DataExtension, '.XG1') or
-    not SameText(AIndexes[1].IndexExtension, '.YG1') then
-    raise EDBParadoxSecondaryFamilyValidationError.Create(
-      'The XG family must contain the .XG0/.YG0 and .XG1/.YG1 pairs.');
-  if (Length(AIndexes) = 3) and
-    (not SameText(AIndexes[2].DataExtension, '.X02') or
-     not SameText(AIndexes[2].IndexExtension, '.Y02')) then
-    raise EDBParadoxSecondaryFamilyValidationError.Create(
-      'Only the tested classic .X02/.Y02 pair may accompany two XG pairs.');
-
-  Result := nil;
-  Start := 2 + Ord(HasMemo);
-  SetLength(Result, Start + Length(AIndexes) * 2);
-  Result[0] := '.DB';
-  Result[1] := '.PX';
+      'At least one XG/YG pair is required.');
+  Extensions := nil;
+  SetLength(Extensions, 2 + Ord(HasMemo) + Length(AIndexes) * 2);
+  Extensions[0] := '.DB';
+  Extensions[1] := '.PX';
+  Start := 2;
   if HasMemo then
-    Result[2] := '.MB';
+  begin
+    Extensions[Start] := '.MB';
+    Inc(Start);
+  end;
+  XCount := 0;
   for Index := 0 to High(AIndexes) do
   begin
-    Result[Start + Index * 2] := AIndexes[Index].DataExtension;
-    Result[Start + Index * 2 + 1] := AIndexes[Index].IndexExtension;
+    Extensions[Start + Index * 2] := AIndexes[Index].DataExtension;
+    Extensions[Start + Index * 2 + 1] := AIndexes[Index].IndexExtension;
+    if SameText(AIndexes[Index].DataExtension, '.X02') then
+    begin
+      if (Index <> High(AIndexes)) or
+        not SameText(AIndexes[Index].IndexExtension, '.Y02') then
+        raise EDBParadoxSecondaryFamilyValidationError.Create(
+          'The optional classic .X02/.Y02 index must be last.');
+    end
+    else
+    begin
+      if not SameText(AIndexes[Index].DataExtension,
+        '.XG' + IntToStr(XCount)) or
+        not SameText(AIndexes[Index].IndexExtension,
+        '.YG' + IntToStr(XCount)) then
+        raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
+          'Expected the matching .XG%d/.YG%d index pair.', [XCount, XCount]);
+      Inc(XCount);
+    end;
   end;
+  if XCount < 1 then
+    raise EDBParadoxSecondaryFamilyValidationError.Create(
+      'At least one XG/YG pair is required.');
+  try
+    Extensions := CanonicalDBParadoxFamily(Extensions);
+  except
+    on E: EDBParadoxFamilyShapeError do
+      raise EDBParadoxSecondaryFamilyValidationError.Create(E.Message);
+  end;
+  SetLength(Result, Length(Extensions));
+  for Index := 0 to High(Extensions) do
+    Result[Index] := Extensions[Index];
 end;
 
 function SameMembers(const ALeft, ARight: TDBParadoxFamilyMembers): Boolean;
@@ -652,6 +693,7 @@ constructor TDBParadoxSecondaryFamilyStageBuilder.Create(
 begin
   inherited Create;
   FDatabaseTemplate := CopyBytes(ADatabaseTemplate);
+  FDatabaseEncryption := ReadDBParadoxEncryption(ADatabaseTemplate);
   FPrimaryIndexTemplate := CopyBytes(APrimaryIndexTemplate);
   FMemoTemplate := CopyBytes(AMemoFile);
   FFields := CopyFields(AFields);
@@ -678,6 +720,7 @@ procedure TDBParadoxSecondaryFamilyStageBuilder.BeginBuild(
   const AMembers: TDBParadoxFamilyMembers);
 var
   Members: TDBParadoxFamilyMembers;
+  Index: SizeInt;
 begin
   if FBuildActive then
     raise EDBParadoxPublicationError.Create(
@@ -689,6 +732,9 @@ begin
   if not SameMembers(Members, AMembers) then
     raise EDBParadoxPublicationError.Create(
       'The requested family does not match the configured secondary indexes.');
+  for Index := 0 to High(FIndexes) do
+    if not SameText(FIndexes[Index].DataExtension, '.X02') then
+      FIndexes[Index].DataTemplate := CopyBytes(FIndexes[Index].DataTemplate);
   SetLength(FWrittenMembers, Length(Members));
   if Length(FWrittenMembers) > 0 then
     FillChar(FWrittenMembers[0], Length(FWrittenMembers) * SizeOf(Boolean), 0);
@@ -775,8 +821,9 @@ constructor TDBParadoxSecondaryFamilyValidator.Create(
   const AMemoFile: TBytes);
 begin
   inherited Create;
-  FMemoTemplate := CopyBytes(AMemoFile);
   FDatabaseTemplate := CopyBytes(ADatabaseTemplate);
+  FDatabaseEncryption := ReadDBParadoxEncryption(ADatabaseTemplate);
+  FMemoTemplate := CopyBytes(AMemoFile);
   FPrimaryIndexTemplate := CopyBytes(APrimaryIndexTemplate);
   FFields := CopyFields(AFields);
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
@@ -790,6 +837,7 @@ procedure TDBParadoxSecondaryFamilyValidator.Validate(
 var
   Expected: TDBParadoxFamilyMembers;
   ExpectedDatabase, ExpectedPrimary, ExpectedMemo: TBytes;
+  MemoWriter: TDBParadoxMemoWriter;
   ActualIndex: TBytes;
   ExpectedSecondary: array of TDBParadoxBuiltSecondaryIndex;
   Index: SizeInt;
@@ -805,9 +853,14 @@ begin
   ValidateDatabaseRows(IncludeTrailingPathDelimiter(AStageDirectory) +
     ATableBaseName + '.DB', FFields, FRows);
   SetLength(ExpectedSecondary, Length(FIndexes));
-  BuildFamilyFiles(FDatabaseTemplate, FPrimaryIndexTemplate, FFields,
-    FPrimaryKeyFieldIndex, FRows, FIndexes, FMemoTemplate, ExpectedDatabase,
-    ExpectedPrimary, ExpectedMemo, ExpectedSecondary);
+  MemoWriter := TDBParadoxMemoWriter.Create(FMemoTemplate, FDatabaseEncryption);
+  try
+    BuildFamilyFiles(FDatabaseTemplate, FPrimaryIndexTemplate, FFields,
+      FPrimaryKeyFieldIndex, FRows, FIndexes, MemoWriter.CopyMemoFile,
+      ExpectedDatabase, ExpectedPrimary, ExpectedMemo, ExpectedSecondary);
+  finally
+    MemoWriter.Free;
+  end;
   if Length(ExpectedPrimary) <= $2C then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'The generated primary index does not contain a revision marker.');

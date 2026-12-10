@@ -51,6 +51,8 @@ function ReadDBParadoxMemoValue(const MemoFile, FieldData: TBytes;
   Graphic: Boolean = False): TBytes;
 function IsDBParadoxMemoNull(const FieldData: TBytes): Boolean;
 function DecodeDBParadoxMemoText(const Data: TBytes): UnicodeString;
+function DecodeDBParadoxMemoTextCodePage(const Data: TBytes;
+  CodePage: Word): UnicodeString;
 function EncodeDBParadoxMemoText(const Value: UnicodeString): TBytes;
 function ReadDBParadoxEncryption(const DatabaseFileName: string): Cardinal; overload;
 function ReadDBParadoxEncryption(const DatabaseHeader: TBytes): Cardinal; overload;
@@ -61,7 +63,7 @@ function DecodeDBParadoxBinaryValue(const Value: UnicodeString): TBytes;
 implementation
 
 uses
-  Classes, DBParadoxBlockCipher;
+  Classes, DBParadoxBlockCipher, charset, cp437, cp850, cp1252;
 
 function NormalizeLineEndings(const Value: UnicodeString): UnicodeString; forward;
 
@@ -194,6 +196,24 @@ end;
 function DecodeDBParadoxMemoText(const Data: TBytes): UnicodeString;
 begin
   Result := DecodeWindows1252(Data);
+end;
+
+function DecodeDBParadoxMemoTextCodePage(const Data: TBytes;
+  CodePage: Word): UnicodeString;
+var
+  Index: SizeInt;
+  Mapping: PUnicodeMap;
+begin
+  if (CodePage <> 437) and (CodePage <> 850) and (CodePage <> 1252) then
+    raise EDBParadoxMemoUnsupported.CreateFmt(
+      'Memo code page %d is not supported.', [CodePage]);
+  Mapping := GetMap(CodePage);
+  if Mapping = nil then
+    raise EDBParadoxMemoUnsupported.CreateFmt(
+      'Memo code page %d is unavailable.', [CodePage]);
+  SetLength(Result, Length(Data));
+  for Index := 0 to High(Data) do
+    Result[Index + 1] := WideChar(GetUnicode(AnsiChar(Data[Index]), Mapping));
 end;
 
 function EncodeDBParadoxMemoText(const Value: UnicodeString): TBytes;

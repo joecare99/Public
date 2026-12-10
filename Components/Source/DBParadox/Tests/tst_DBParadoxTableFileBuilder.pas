@@ -209,15 +209,15 @@ begin
   Rows := nil;
   SetLength(Rows, 2);
   Rows[0] := ['', 'A'];
-  Rows[1] := ['20', 'B'];
+  Rows[1] := ['11', 'B'];
 
   Built := BuildDBParadoxTableFiles(
     DatabaseTemplate, PrimaryIndexTemplate, Fields, 0, Rows);
 
-  CheckEquals(11, Built.DatabaseFile[$49]);
+  CheckEquals(12, Built.DatabaseFile[$49]);
   CheckEquals($80, Built.DatabaseFile[$800 + 6]);
   CheckEquals(11, Built.DatabaseFile[$800 + 9]);
-  CheckEquals(20, Built.DatabaseFile[$800 + 17]);
+  CheckEquals(12, Built.DatabaseFile[$800 + 17]);
 end;
 
 procedure TTestDBParadoxTableFileBuilder.

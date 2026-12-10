@@ -34,6 +34,7 @@ type
     procedure PrimaryAdapterBuildsAndValidatesPublishedFamily;
     procedure PrimaryAdapterRejectsMismatchedMemoMembership;
     procedure SecondaryAdapterBuildsAndValidatesTwoXgFamily;
+    procedure SecondaryAdapterPublishesEightXgPairs;
     procedure SecondaryAdapterBuildsAndValidatesClassicAndXgFamily;
     procedure SecondaryAdapterPublishesAndRecoversNineFileMemoFamily;
     procedure ZProcessTerminationRecoversBdeFamilyImages;
@@ -1796,6 +1797,7 @@ begin
     Validator := TDBParadoxSecondaryFamilyValidator.Create(
       DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes, MemoFile);
     TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+    TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
     Fault := TTestFaultInjector.Create(dpeBeforeCleanup, -1);
     try
       TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator, Fault);
@@ -1967,6 +1969,122 @@ begin
     Validator := nil;
     Builder := nil;
     RemoveDirectoryTree(Directory);
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.SecondaryAdapterPublishesEightXgPairs;
+const
+  Note = 'A memo longer than the inline leader';
+  Names: AnsiString = 'ID'#0'GroupKey'#0'Suffix'#0'Note'#0;
+var
+  Directory, TableFileName: string;
+  DatabaseTemplate, PrimaryTemplate, MemoFile: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  Builder: IDBParadoxFamilyStageBuilder;
+  Validator: IDBParadoxFamilyValidator;
+  Fault: IDBParadoxPublicationFaultInjector;
+  Snapshot: TDBParadoxFamilySnapshot;
+  ActualFields: TDBParadoxFileFields;
+  ActualRows: TDBParadoxFileRows;
+  Index, VariantIndex, RecordSize, ExpectedMembers: Integer;
+begin
+  for VariantIndex := 0 to 1 do
+  begin
+    Directory := NewScratchDirectory;
+    TableFileName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+    DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+    PrimaryTemplate := MakeSecondaryPrimaryIndexTemplate;
+    SetLength(Fields, 3 + VariantIndex);
+    Fields[0].Name := 'ID'; Fields[0].TypeCode := $04; Fields[0].Length := 4;
+    Fields[1].Name := 'GroupKey'; Fields[1].TypeCode := $01; Fields[1].Length := 20;
+    Fields[2].Name := 'Suffix'; Fields[2].TypeCode := $01; Fields[2].Length := 8;
+    if VariantIndex = 0 then
+      Rows := [['1', 'Alpha', 'A'], ['2', 'alpha', 'B'], ['3', 'Beta', 'A']]
+    else
+    begin
+      WriteUInt16LE(DatabaseTemplate, 0, 52);
+      WriteUInt16LE(DatabaseTemplate, $21, 4);
+      DatabaseTemplate[$7E] := $0C;
+      DatabaseTemplate[$7F] := 20;
+      Move('Synthetic'#0, DatabaseTemplate[$78 + 4 * 6 + 4], Length('Synthetic') + 1);
+      Move(Names[1], DatabaseTemplate[$78 + 4 * 6 + 4 + 261], Length(Names));
+      Fields[3].Name := 'Note'; Fields[3].TypeCode := $0C; Fields[3].Length := 20;
+      Rows := [['1', 'Alpha', 'A', ''], ['2', 'alpha', 'B', Note],
+        ['3', 'Beta', 'A', '']];
+    end;
+    SetLength(Indexes, 8);
+    for Index := 0 to High(Indexes) do
+    begin
+      Indexes[Index].DataExtension := '.XG' + IntToStr(Index);
+      Indexes[Index].IndexExtension := '.YG' + IntToStr(Index);
+      Indexes[Index].DataTemplate := MakeXgTemplate(False, 'Grp' + IntToStr(Index));
+      Indexes[Index].IndexTemplate := MakeYgTemplate;
+      Indexes[Index].KeyFieldIndexes := [1, 2, 0];
+    end;
+    try
+      WriteBytesFile(TableFileName, DatabaseTemplate);
+      WriteBytesFile(ChangeFileExt(TableFileName, '.PX'), PrimaryTemplate);
+      for Index := 0 to High(Indexes) do
+      begin
+        WriteBytesFile(ChangeFileExt(TableFileName, Indexes[Index].DataExtension),
+          Indexes[Index].DataTemplate);
+        WriteBytesFile(ChangeFileExt(TableFileName, Indexes[Index].IndexExtension),
+          Indexes[Index].IndexTemplate);
+      end;
+      if VariantIndex = 0 then
+      begin
+        Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+        Validator := TDBParadoxSecondaryFamilyValidator.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+      end
+      else
+      begin
+        MemoFile := NewDBParadoxMemoImage(0);
+        Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes, MemoFile);
+        Validator := TDBParadoxSecondaryFamilyValidator.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes, MemoFile);
+      end;
+      TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator);
+      if VariantIndex = 1 then
+      begin
+        Fault := TTestFaultInjector.Create(dpeBeforeCleanup, -1);
+        try
+          TDBParadoxFamilyPublisher.Publish(TableFileName, Builder, Validator, Fault);
+          Fail('Expected cleanup interruption after commit');
+        except
+          on E: EDBParadoxPublishedCleanupError do ;
+        end;
+        Fault := nil;
+        TDBParadoxFamilyJournal.Recover(TableFileName);
+      end;
+      ExpectedMembers := 18 + VariantIndex;
+      Snapshot := TDBParadoxFamilySnapshot.Capture(TableFileName);
+      try
+        CheckEquals(ExpectedMembers, Snapshot.MemberCount);
+        CheckEquals(8, Length(Snapshot.CopySecondaryIndexes));
+        CheckEquals(VariantIndex = 1, Snapshot.HasMemoFile);
+        CheckTrue(Snapshot.MatchesCurrentFiles);
+      finally
+        Snapshot.Free;
+      end;
+      ExerciseSQLDBCommit(TableFileName, ExpectedMembers);
+      if VariantIndex = 1 then
+      begin
+        ReadDBParadoxTable(TableFileName, ActualFields, ActualRows, RecordSize);
+        CheckEquals(Note, string(DecodeDBParadoxMemoText(ReadDBParadoxMemo(
+          ChangeFileExt(TableFileName, '.MB'), 0,
+          Copy(ActualRows[0].Data, ActualFields[3].Offset, 20)))));
+      end;
+    finally
+      Fault := nil;
+      Validator := nil;
+      Builder := nil;
+      RemoveDirectoryTree(Directory);
+    end;
   end;
 end;
 
