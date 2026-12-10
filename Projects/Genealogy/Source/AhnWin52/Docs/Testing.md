@@ -136,6 +136,14 @@ DataModule as its own candidate, checks it remains readable, and checks that
 a later different candidate releases the old module. This is not a configured
 UI switch test; product builds and full suites were not rerun for this guard.
 
+`TTestAHW52Unit18ExportSourceLifetime` passed three tests on Windows and
+WSL/Linux with FPC 3.2.2, zero errors/failures/skips, using an isolated
+`consoletestrunner` and the `AhnWin52` and `AhnWin52Tests` source paths. It
+checks adapter-first and dataset-first teardown and dataset destruction
+between export steps. The suite is also registered in `AhnWin52Tests.lpr`.
+It does not test concurrent destruction, staged-file publication or the
+configured UI; full suites and product builds were not rerun for this slice.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

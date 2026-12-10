@@ -139,9 +139,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     path/lifecycle gates remain in force, and no configured-UI switch or write
     path is enabled. The selection session now rejects reactivation of its
     own borrowed active module; the focused selection suite passes 36 tests
-    with three ignored on each platform. Focused close-coordinator tests pass
-    on Windows (10) and Linux (11); they use recording actions and do not test
-    configured-UI switching.
+    with three ignored on each platform. Unit18's borrowed export dataset now
+    fails explicitly if destroyed between operations; three focused tests
+    pass on each platform. This does not replace export quiescence. Focused
+    close-coordinator tests pass on Windows (10) and Linux (11); they use
+    recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
   - P0, Review: a temporary mitigation for the direct preview path, not the
     target architecture. Cross-table consistency and transient lock races
