@@ -143,10 +143,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     fails explicitly if destroyed between operations; three focused tests
     pass on each platform. This does not replace export quiescence. Focused
     Unit21 tests now reject stale or absent grid bindings for reports and
-    confirmed deletion; five form tests and one deletion-service test pass
-    on each platform. This is not a permission gate or a switch protocol.
-    Next: characterize non-mutating Unit21 teardown/recreation and rollback
-    with synthetic modules, including globals and report-snapshot ownership.
+    confirmed deletion. Unit21 now releases owned report snapshots, clears
+    its own form global on destruction and rejects nested previews. Eight
+    Unit21, five DBF and one deletion-service tests pass on each platform;
+    these are not a permission gate or a switch protocol. Next: characterize
+    modal confirmation and pending actions, and design non-mutating Unit21
+    quiescence and rollback with synthetic tests.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

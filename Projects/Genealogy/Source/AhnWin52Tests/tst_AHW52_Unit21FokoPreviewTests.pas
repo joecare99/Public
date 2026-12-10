@@ -15,13 +15,17 @@ type
     procedure TestBindingGuardsReportAndConfirmedDeletion;
     procedure TestMissingAndMismatchedBindingsAreRejected;
     procedure TestStreamedGridRejectsChangedModule;
+    procedure TestReentrantPreviewIsRejectedAndGuardIsReset;
+    procedure TestDestroyReleasesOwnedSnapshotOnly;
+    procedure TestStreamedFormRecreationPreservesModuleAndCounter;
   end;
 
 implementation
 
 uses
   SysUtils, Classes, DB, BufDataset, FokoListReport, FokoListReportWorkflow, LR_Class,
-  ReportPdfContracts, Unit21, GenealogyDataModule, cmp_SQLTable, DBGrids;
+  ReportPdfContracts, Unit21, GenealogyDataModule, cmp_SQLTable, DBGrids,
+  DBParadoxConnection, Dbf;
 
 type
   TRecordingFokoWorkflow = class(TInterfacedObject,
@@ -59,7 +63,60 @@ type
   public
     function ActiveFokoDataSet: TDataSet;
     procedure DeleteConfirmed(const ExpectedDataSet: TDataSet);
+    function AcquireReportDataSet: TDataSet;
   end;
+
+  TReentrantFokoWorkflow = class(TInterfacedObject, IFokoListReportWorkflow)
+  public
+    Form: TForm21;
+    CallCount: Integer;
+    TryNested, NestedRejected, DataSetSurvived, RaiseOnPreview: Boolean;
+    procedure Preview(ADataSet: TDataSet);
+    procedure ExportToPdf(ADataSet: TDataSet;
+      const AMetadata: TReportPdfMetadata; const AFileName: string;
+      const AWriter: IReportPdfWriter);
+  end;
+
+  TRemovalObserver = class(TComponent)
+  public
+    Target: TComponent;
+    Removed: Boolean;
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
+procedure TRemovalObserver.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = Target) then
+    Removed := True;
+end;
+
+procedure TReentrantFokoWorkflow.Preview(ADataSet: TDataSet);
+begin
+  Inc(CallCount);
+  if TryNested then
+  begin
+    TryNested := False;
+    try
+      Form.SpeedButton2Click(nil);
+    except
+      on EInvalidOperation do NestedRejected := True;
+    end;
+    DataSetSurvived := ADataSet.Active;
+  end;
+  if RaiseOnPreview then
+    raise EAbort.Create('Synthetic preview failure');
+end;
+
+procedure TReentrantFokoWorkflow.ExportToPdf(ADataSet: TDataSet;
+  const AMetadata: TReportPdfMetadata; const AFileName: string;
+  const AWriter: IReportPdfWriter);
+begin
+  raise Exception.Create('Unexpected PDF export.');
+end;
 
 function TBindingTestForm21.ActiveFokoDataSet: TDataSet;
 begin
@@ -69,6 +126,11 @@ end;
 procedure TBindingTestForm21.DeleteConfirmed(const ExpectedDataSet: TDataSet);
 begin
   DeleteConfirmedFokoRow(ExpectedDataSet);
+end;
+
+function TBindingTestForm21.AcquireReportDataSet: TDataSet;
+begin
+  Result := GetFokoReportDataSet;
 end;
 
 function CreateSyntheticModule: TGenealogyDataModule;
@@ -254,6 +316,9 @@ begin
     end;
     AssertTrue('A changed dataset must not be deleted after confirmation.',
       rejected);
+    form.SpeedButton2Click(nil);
+    AssertEquals(2, workflowObject.CallCount);
+    AssertTrue(workflowObject.ReceivedDataSet = moduleB.Table20);
   finally
     DataModule2 := oldModule;
     form.Free;
@@ -332,6 +397,195 @@ begin
     DataModule2 := oldModule;
     form.Free;
     moduleB.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.
+  TestReentrantPreviewIsRejectedAndGuardIsReset;
+var
+  dataSet: TBufDataset;
+  form: TTestableForm21;
+  workflowObject: TReentrantFokoWorkflow;
+  workflow: IFokoListReportWorkflow;
+  failed: Boolean;
+begin
+  dataSet := CreateSyntheticTable20;
+  form := TTestableForm21.CreateForTest(dataSet);
+  workflowObject := TReentrantFokoWorkflow.Create;
+  workflow := workflowObject;
+  try
+    workflowObject.Form := form;
+    workflowObject.TryNested := True;
+    workflowObject.RaiseOnPreview := True;
+    form.ReportPreviewWorkflow := workflow;
+    failed := False;
+    try
+      form.SpeedButton2Click(nil);
+    except
+      on EAbort do failed := True;
+    end;
+    AssertTrue('The workflow failure must propagate.', failed);
+    AssertTrue('Nested preview must be rejected.', workflowObject.NestedRejected);
+    AssertTrue('The outer dataset must remain active.',
+      workflowObject.DataSetSurvived);
+    AssertEquals(1, workflowObject.CallCount);
+    workflowObject.RaiseOnPreview := False;
+    form.SpeedButton2Click(nil);
+    AssertEquals('A later preview must be allowed after failure.',
+      2, workflowObject.CallCount);
+    AssertTrue('The borrowed dataset remains caller-owned.', dataSet.Active);
+  finally
+    form.Free;
+    workflow := nil;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestDestroyReleasesOwnedSnapshotOnly;
+const
+  Names: array[0..13] of string = ('GV', 'MNR', 'NAME', 'BEKENN', 'STAAT',
+    'PLZ_KZ', 'ORT', 'TER', 'MK', 'VON', 'BIS', 'ZTRL', 'KORRDAT', 'STD');
+  Sizes: array[0..13] of Integer = (3, 4, 32, 2, 3, 6, 24, 3, 2, 4, 4, 1, 8, 1);
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  table: TDbf;
+  fileStream: TFileStream;
+  connection: TDBParadoxConnection;
+  snapshot: TDataSet;
+  snapshotObserver, moduleObserver: TRemovalObserver;
+  workflowObject: TReentrantFokoWorkflow;
+  workflow: IFokoListReportWorkflow;
+  directoryName, fileName: string;
+  id: TGUID;
+  languageId: Byte;
+  i: Integer;
+begin
+  if CreateGUID(id) <> 0 then
+    raise Exception.Create('Unable to allocate a synthetic DBF directory.');
+  directoryName := IncludeTrailingPathDelimiter(GetTempDir) +
+    'AhnWin52-Unit21-' + GUIDToString(id);
+  if not CreateDir(directoryName) then
+    raise Exception.Create('Unable to create the synthetic DBF directory.');
+  fileName := IncludeTrailingPathDelimiter(directoryName) + 'FOKO.DBF';
+  oldModule := DataModule2;
+  moduleA := nil;
+  form := nil;
+  snapshotObserver := nil;
+  moduleObserver := nil;
+  try
+    table := TDbf.Create(nil);
+    try
+      table.FilePath := IncludeTrailingPathDelimiter(directoryName);
+      table.TableName := 'FOKO.DBF';
+      table.TableLevel := 3;
+      table.LanguageID := $0F;
+      for i := Low(Names) to High(Names) do
+        table.FieldDefs.Add(Names[i], ftString, Sizes[i]);
+      table.CreateTable;
+    finally
+      table.Free;
+    end;
+    { TDbf creation did not persist the requested language ID. }
+    fileStream := TFileStream.Create(fileName, fmOpenReadWrite);
+    try
+      fileStream.Position := 29;
+      languageId := $0F;
+      fileStream.WriteBuffer(languageId, SizeOf(languageId));
+    finally
+      fileStream.Free;
+    end;
+    moduleA := CreateSyntheticModule;
+    connection := TDBParadoxConnection.Create(moduleA);
+    connection.DatabaseName := directoryName;
+    moduleA.Table20.Database := connection;
+    moduleA.Table20.TableName := 'FOKO.DBF';
+    DataModule2 := moduleA;
+    form := TBindingTestForm21.CreateNew(nil);
+    form.DBGrid1 := TDBGrid.Create(form);
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    workflowObject := TReentrantFokoWorkflow.Create;
+    workflow := workflowObject;
+    workflowObject.Form := form;
+    workflowObject.TryNested := True;
+    form.ReportPreviewWorkflow := workflow;
+    form.SpeedButton2Click(nil);
+    AssertTrue('The nested DBF preview must be rejected.',
+      workflowObject.NestedRejected);
+    AssertTrue('The outer DBF snapshot must remain active.',
+      workflowObject.DataSetSurvived);
+    AssertEquals(1, workflowObject.CallCount);
+    form.ReportPreviewWorkflow := nil;
+    workflow := nil;
+    snapshot := form.AcquireReportDataSet;
+    AssertTrue('The report snapshot must be active.', snapshot.Active);
+    AssertTrue('The report snapshot must be separately owned.',
+      snapshot <> moduleA.Table20);
+    snapshotObserver := TRemovalObserver.Create(nil);
+    snapshotObserver.Target := snapshot;
+    snapshot.FreeNotification(snapshotObserver);
+    moduleObserver := TRemovalObserver.Create(nil);
+    moduleObserver.Target := moduleA.Table20;
+    moduleA.Table20.FreeNotification(moduleObserver);
+    FreeAndNil(form);
+    AssertTrue('Destroying the form must release its snapshot.',
+      snapshotObserver.Removed);
+    AssertFalse('Destroying the form must not free the module dataset.',
+      moduleObserver.Removed);
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    snapshotObserver.Free;
+    moduleObserver.Free;
+    moduleA.Free;
+    if FileExists(fileName) then
+      DeleteFile(fileName);
+    RemoveDir(directoryName);
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.
+  TestStreamedFormRecreationPreservesModuleAndCounter;
+var
+  oldModule, moduleA, candidate: TGenealogyDataModule;
+  oldForm, form, otherForm: TForm21;
+  oldCounter: LongInt;
+begin
+  oldModule := DataModule2;
+  oldForm := Form21;
+  oldCounter := GlobalVar_025358D8;
+  moduleA := TGenealogyDataModule.Create(nil);
+  candidate := CreateSyntheticModule;
+  form := nil;
+  try
+    DataModule2 := moduleA;
+    GlobalVar_025358D8 := 17;
+    form := TForm21.Create(nil);
+    Form21 := form;
+    AssertTrue(form.DBGrid1.DataSource = moduleA.DataSource20);
+    otherForm := TBindingTestForm21.CreateNew(nil);
+    otherForm.Free;
+    AssertTrue('Another form must not clear the global.', Form21 = form);
+    DataModule2 := candidate;
+    AssertTrue('A candidate must not rebind the old form.',
+      form.DBGrid1.DataSource = moduleA.DataSource20);
+    DataModule2 := moduleA;
+    FreeAndNil(form);
+    AssertTrue('The destroyed global form must be cleared.', Form21 = nil);
+    AssertEquals('The counter must not be reset by destruction.',
+      17, GlobalVar_025358D8);
+    AssertTrue('The old module must remain alive.', moduleA.DataSource20 <> nil);
+    form := TForm21.Create(nil);
+    Form21 := form;
+    AssertTrue('The recreated form must bind the still-live module.',
+      form.DBGrid1.DataSource = moduleA.DataSource20);
+  finally
+    form.Free;
+    Form21 := oldForm;
+    DataModule2 := oldModule;
+    GlobalVar_025358D8 := oldCounter;
+    candidate.Free;
     moduleA.Free;
   end;
 end;

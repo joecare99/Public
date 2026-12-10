@@ -33,6 +33,7 @@ type
     {$IFDEF FPC}
     FReportPreviewWorkflow: IFokoListReportWorkflow;
     FOwnedFokoReportDataSet: TDataSet;
+    FReportPreviewActive: Boolean;
     {$ENDIF}
   protected
     {$IFDEF FPC}
@@ -44,6 +45,7 @@ type
   public
     { Public declarations }
     {$IFDEF FPC}
+    destructor Destroy; override;
     /// Optional workflow override used by tests and alternative preview hosts.
     property ReportPreviewWorkflow: IFokoListReportWorkflow
       read FReportPreviewWorkflow write FReportPreviewWorkflow;
@@ -407,15 +409,22 @@ var
 {$ENDIF}
 begin
 {$IFDEF FPC}
-  workflow := FReportPreviewWorkflow;
-  if workflow = nil then
-    workflow := TFokoListReportWorkflow.Create;
-  reportDataSet := GetFokoReportDataSet;
+  if FReportPreviewActive then
+    raise EInvalidOperation.Create('The FOKO report preview is already active.');
+  FReportPreviewActive := True;
   try
-    workflow.Preview(reportDataSet);
+    workflow := FReportPreviewWorkflow;
+    if workflow = nil then
+      workflow := TFokoListReportWorkflow.Create;
+    reportDataSet := GetFokoReportDataSet;
+    try
+      workflow.Preview(reportDataSet);
+    finally
+      if reportDataSet = FOwnedFokoReportDataSet then
+        FreeAndNil(FOwnedFokoReportDataSet);
+    end;
   finally
-    if reportDataSet = FOwnedFokoReportDataSet then
-      FreeAndNil(FOwnedFokoReportDataSet);
+    FReportPreviewActive := False;
   end;
 {$ELSE}
 (*
@@ -560,6 +569,14 @@ begin
 end;
 
 {$IFDEF FPC}
+destructor TForm21.Destroy;
+begin
+  if Form21 = Self then
+    Form21 := nil;
+  FreeAndNil(FOwnedFokoReportDataSet);
+  inherited Destroy;
+end;
+
 function TForm21.RequireActiveFokoDataSet: TDataSet;
 begin
   if (DataModule2 = nil) or (DBGrid1 = nil) or

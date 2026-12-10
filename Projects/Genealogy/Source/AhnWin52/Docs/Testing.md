@@ -157,6 +157,18 @@ confirmation dialog, real tenant writes, full lifecycle or switching.
 The project test executable was rebuilt, but full suites and product builds
 were not run for this slice. See [AW52-0040](Tickets/AW52-0040.md).
 
+The subsequent Unit21 lifecycle slice rebuilt `FPC\AhnWin52Tests.lpi` and
+`FPC\AHNWIN52.lpi` on Windows and WSL/Linux GTK2 using isolated outputs.
+FPCUnit selectors `TTestAHW52Unit21FokoPreview`,
+`TTestAHW52FokoDbfReportDataSet` and `TTestAHW52FokoRowDeletion` passed
+8, 5 and 1 tests respectively on each platform, without errors, failures or
+skips. Tests cover synthetic DBF snapshot ownership, nested previews,
+failure/retry and destruction/recreation of the streamed form. The product
+build did not compile `Unit21`; the test project compiled it. The tests use
+the locally present, untracked `Unit21.lfm` and do not test concurrent
+teardown, the modal confirmation dialog, actual switching or rollback. Full
+suites were not run. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
