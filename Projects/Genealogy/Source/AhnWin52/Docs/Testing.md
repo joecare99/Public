@@ -655,6 +655,29 @@ test outcome and authorization files are not durable recovery markers. No
 real tenant, candidate activation, product build or full suite was involved.
 See [AW52-0040](Tickets/AW52-0040.md).
 
+The synthetic interruption test now also has a test-only marker: the child
+creates it under the exclusive tenant anchor before its first family change
+and deliberately exits after the change. On both platforms a cooperating test
+reader acquires the released shared anchor but refuses the marker before
+opening a preview, retaining the old session. An injected failure before
+restoration leaves the marker in place and the reader remains refused. Test
+code then takes exclusive tenant and family locks, restores the disposable
+files and verifies all five table bytes and the complete ten-file inventory
+before deleting the marker. After release a reader opens the actual preview
+and sees the original values; the final nine-file inventory and four empty
+locks are checked and removed. The synthetic replacement succeeded on both
+tested filesystems.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. The marker is a simple test file checked with `FileExists`, not a
+production journal; errors detecting it, durable ordering, interruption
+during restoration and power-loss behavior are not established. No real
+tenant, actual SQLDB writer, product build or full suite was involved.
+See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

@@ -3273,7 +3273,8 @@ const
     ('AWD.DB', 'MRG.DB', 'sour2.DB', 'new-person.db', 'new-marriage.db');
 var
   Id: TGUID;
-  Directory, Path, TenantAnchor, Expected, ResultPath, DirectoryName: string;
+  Directory, Path, TenantAnchor, PendingMarker, Expected, ResultPath,
+    DirectoryName: string;
   Authorization: RawByteString;
   Before: array[0..4] of TMemoryStream;
   Readers: array[0..2] of TDBParadoxFamilyLock;
@@ -3377,6 +3378,57 @@ var
     end;
   end;
 
+  function AcquireCleanTenantReader: TDBParadoxFamilyLock;
+  begin
+    Result := AcquireTenantReader;
+    if FileExists(PendingMarker) then
+    begin
+      FreeAndNil(Result);
+      raise EPreviewSyntheticRefusal.Create('Synthetic operation is incomplete.');
+    end;
+  end;
+
+  procedure VerifyRestoredTables;
+  var
+    Index: Integer;
+    Restored: TMemoryStream;
+    Found: TStringList;
+    Item: TSearchRec;
+  begin
+    Restored := TMemoryStream.Create;
+    Found := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      AssertEquals('The restored fixture must contain only expected files.',
+        10, Found.Count);
+      AssertTrue(Found.IndexOf('tenant-operation.pending') >= 0);
+      AssertTrue(Found.IndexOf('tenant-operation.dbparadox.lock') >= 0);
+      for Index := 0 to 4 do
+      begin
+        AssertTrue(Found.IndexOf(Names[Index]) >= 0);
+        if Index <= 2 then
+          AssertTrue(Found.IndexOf(Names[Index] + '.dbparadox.lock') >= 0);
+        Restored.Clear;
+        Restored.LoadFromFile(FilePath(Index));
+        AssertEquals(Before[Index].Size, Restored.Size);
+        AssertTrue(CompareMem(Before[Index].Memory, Restored.Memory,
+          Restored.Size));
+      end;
+    finally
+      Found.Free;
+      Restored.Free;
+    end;
+  end;
+
   procedure AssertTenantWriterCanLock;
   var
     Probe: TDBParadoxFamilyLock;
@@ -3436,7 +3488,7 @@ var
     end;
   end;
 
-  function RunInterruptedWriter: Boolean;
+  function RunInterruptedWriter(WithMarker: Boolean): Boolean;
   var
     EnvironmentIndex, Status: Integer;
   begin
@@ -3462,7 +3514,10 @@ var
       for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
         ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
       ProbeProcess.Environment.Values[ProbeVariable] := Directory;
-      ProbeProcess.Environment.Values[OutcomeVariable] := 'writer-interrupted';
+      if WithMarker then
+        ProbeProcess.Environment.Values[OutcomeVariable] := 'writer-marked'
+      else
+        ProbeProcess.Environment.Values[OutcomeVariable] := 'writer-interrupted';
       ProbeProcess.Options := [poWaitOnExit];
       InterruptionAttempted := True;
       ProbeProcess.Execute;
@@ -3501,7 +3556,7 @@ begin
     AssertTrue((Expected = 'reader-blocked') or
       (Expected = 'reader-available') or (Expected = 'reader-failure') or
       (Expected = 'writer-blocked') or (Expected = 'writer-available') or
-      (Expected = 'writer-interrupted'));
+      (Expected = 'writer-interrupted') or (Expected = 'writer-marked'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3510,6 +3565,7 @@ begin
     Id := StringToGUID(Copy(DirectoryName, Length(DirectoryPrefix) + 1, MaxInt));
     AssertEquals(DirectoryPrefix + GUIDToString(Id), DirectoryName);
     TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
+    PendingMarker := TenantAnchor + '.pending';
     AssertTrue(FileExists(TenantAnchor + '.dbparadox.lock'));
     for I := 0 to 2 do AssertTrue(FileExists(FilePath(I)));
     TenantReader := nil;
@@ -3517,7 +3573,7 @@ begin
     Candidate := nil;
     ProbeProcess := nil;
     Writer := nil;
-    if Expected = 'writer-interrupted' then
+    if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') then
     begin
       Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
       AssertTrue(FileExists(Path));
@@ -3535,6 +3591,12 @@ begin
       TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
       try
         AssertTrue(TenantWriter.Locked);
+        if Expected = 'writer-marked' then
+        begin
+          AssertFalse(FileExists(PendingMarker));
+          Stream := TFileStream.Create(PendingMarker, fmCreate);
+          Stream.Free;
+        end;
         if ReplaceUnderFamilyLock(0) then
         begin
           RunChild('reader-blocked');
@@ -3616,6 +3678,7 @@ begin
     DirectoryPrefix + GUIDToString(Id);
   AssertTrue(CreateDir(Directory));
   TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
+  PendingMarker := TenantAnchor + '.pending';
   for I := 0 to 4 do Before[I] := nil;
   for I := 0 to 2 do Readers[I] := nil;
   for I := 0 to 1 do
@@ -3785,7 +3848,7 @@ begin
       ' second=', SecondDone, ' attempt_error=', MoveError);
     RestoreTables;
 
-    Interrupted := RunInterruptedWriter;
+    Interrupted := RunInterruptedWriter(False);
     if Interrupted then
     begin
       TenantReader := AcquireTenantReader;
@@ -3803,9 +3866,80 @@ begin
     CheckSnapshot(OldModule, 'Alpha', '1950');
     WriteLn(StdErr, 'Preview interrupted tenant writer: interrupted=',
       Interrupted);
-    FreeAndNil(Session);
     RestoreTables;
     InterruptionAttempted := False;
+
+    Interrupted := RunInterruptedWriter(True);
+    AssertTrue('The incomplete-operation marker must remain.', FileExists(PendingMarker));
+    Refused := False;
+    try
+      TenantReader := AcquireCleanTenantReader;
+      FinalModule := TGenealogyDataModule.CreateNew(nil);
+      FinalModule.InitializeReadOnlyPersonSelection(Directory);
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('A marked operation must be refused before preview open.', Refused);
+    AssertTrue((TenantReader = nil) and (FinalModule = nil));
+    AssertTenantWriterCanLock;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    Failed := False;
+    try
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        raise EPreviewSyntheticFailure.Create('Synthetic recovery failure.');
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+    except
+      on EPreviewSyntheticFailure do Failed := True;
+    end;
+    AssertTrue('The synthetic recovery failure must be reached.', Failed);
+    AssertTrue('A failed recovery must leave the marker.', FileExists(PendingMarker));
+    Refused := False;
+    try
+      TenantReader := AcquireCleanTenantReader;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('The reader must remain blocked after recovery failure.', Refused);
+    AssertTrue(TenantReader = nil);
+    AssertTenantWriterCanLock;
+
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(TenantWriter.Locked);
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(Writer.Locked);
+        RestoreTables;
+        VerifyRestoredTables;
+        AssertTrue('Only verified restored files permit marker removal.',
+          DeleteFile(PendingMarker));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+    InterruptionAttempted := False;
+    TenantReader := AcquireCleanTenantReader;
+    try
+      FinalModule := TGenealogyDataModule.CreateNew(nil);
+      FinalModule.InitializeReadOnlyPersonSelection(Directory);
+      CheckSnapshot(FinalModule, 'Alpha', '1950');
+    finally
+      FreeAndNil(FinalModule);
+      FreeAndNil(TenantReader);
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview incomplete operation marker: interrupted=',
+      Interrupted);
+    FreeAndNil(Session);
 
     After := TMemoryStream.Create;
     Inventory := TStringList.Create;
@@ -3860,6 +3994,8 @@ begin
     Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic writer authorization.');
+    if FileExists(PendingMarker) and not DeleteFile(PendingMarker) then
+      raise Exception.Create('Could not remove synthetic incomplete marker.');
     for I := 0 to 6 do
     begin
       case I of
