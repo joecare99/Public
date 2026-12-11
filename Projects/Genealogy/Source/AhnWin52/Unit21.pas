@@ -10,7 +10,8 @@ uses
 type
   {$IFDEF FPC}
   TFokoGridObservation = (fgoUnavailable, fgoNotBrowsing,
-    fgoEditorActive, fgoModified, fgoCachedUpdates, fgoNoObservedChanges);
+    fgoEditorActive, fgoModified, fgoCachedUpdates, fgoNoObservedChanges,
+    fgoGridFocused);
   {$ENDIF}
   /// FOKO editor form; the row-delete menu acts on the grid's bound dataset.
   TForm21=class(TForm)
@@ -633,6 +634,8 @@ begin
     Exit(fgoModified);
   if DataModule2.Table20.ChangeCount <> 0 then
     Exit(fgoCachedUpdates);
+  if (ActiveControl <> nil) and DBGrid1.ContainsControl(ActiveControl) then
+    Exit(fgoGridFocused);
   Result := fgoNoObservedChanges;
 end;
 

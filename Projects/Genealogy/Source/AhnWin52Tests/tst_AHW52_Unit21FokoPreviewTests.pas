@@ -24,6 +24,8 @@ type
     procedure TestGridObservationRejectsUnavailableBindings;
     procedure TestGridObservationPreservesSyntheticEdits;
     procedure TestGridObservationDetectsActiveEditor;
+    procedure TestGridFocusObservationAndRestoration;
+    procedure TestDisabledGridDoesNotStopQueuedCallback;
   end;
 
 implementation
@@ -113,6 +115,30 @@ type
   public
     function ActiveEditor: TWinControl;
   end;
+
+  TQueuedGridProbe = class
+  public
+    DataSet: TDataSet;
+    CallCount: Integer;
+    procedure ChangeSyntheticData(Data: PtrInt);
+  end;
+
+  TFailingEnabledProbe = class
+    procedure EnabledChanged(Sender: TObject);
+  end;
+
+procedure TFailingEnabledProbe.EnabledChanged(Sender: TObject);
+begin
+  if not TControl(Sender).Enabled then
+    raise EAbort.Create('Synthetic grid-disable failure');
+end;
+
+procedure TQueuedGridProbe.ChangeSyntheticData(Data: PtrInt);
+begin
+  Inc(CallCount);
+  DataSet.Edit;
+  DataSet.FieldByName('name').AsString := 'queued synthetic edit';
+end;
 
 function TInspectableDBGrid.ActiveEditor: TWinControl;
 begin
@@ -1006,6 +1032,117 @@ begin
     moduleA.Table20.BeforeCancel := nil;
     form.Free;
     counter.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestGridFocusObservationAndRestoration;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TDBGrid;
+  failureProbe: TFailingEnabledProbe;
+  failed: Boolean;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := -10000;
+    form.Top := -10000;
+    grid := TDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.Align := alClient;
+    grid.DataSource := moduleA.DataSource20;
+    form.Show;
+    Application.ProcessMessages;
+    form.ActiveControl := grid;
+    AssertTrue('The grid must be the active control.', form.ActiveControl = grid);
+    AssertTrue('The observation must report an active grid.',
+      form.ObserveFokoGrid = fgoGridFocused);
+    grid.Enabled := False;
+    AssertTrue('Disabling the grid must remove it as the active control.',
+      form.ActiveControl = nil);
+    grid.Enabled := True;
+    AssertTrue('Re-enabling alone does not restore the active control.',
+      form.ActiveControl = nil);
+    AssertTrue('The synthetic dataset remains browsing.',
+      moduleA.Table20.State = dsBrowse);
+    AssertEquals('synthetic', moduleA.Table20.FieldByName('name').AsString);
+    form.ActiveControl := grid;
+    AssertTrue('Explicit restoration must restore the observation.',
+      form.ObserveFokoGrid = fgoGridFocused);
+
+    failureProbe := TFailingEnabledProbe.Create;
+    grid.AddHandlerOnEnabledChanged(@failureProbe.EnabledChanged);
+    try
+      failed := False;
+      try
+        grid.Enabled := False;
+      except
+        on EAbort do failed := True;
+      end;
+      AssertTrue('The synthetic disable failure must propagate.', failed);
+      AssertFalse('Failure can leave the grid disabled.', grid.Enabled);
+      AssertTrue('Failure can also leave the active control cleared.',
+        form.ActiveControl = nil);
+      grid.Enabled := True;
+      form.ActiveControl := grid;
+      AssertTrue('Explicit recovery must restore the active control.',
+        form.ObserveFokoGrid = fgoGridFocused);
+      AssertTrue(moduleA.Table20.State = dsBrowse);
+      AssertEquals('synthetic', moduleA.Table20.FieldByName('name').AsString);
+    finally
+      grid.RemoveHandlerOnEnabledChanged(@failureProbe.EnabledChanged);
+      failureProbe.Free;
+    end;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestDisabledGridDoesNotStopQueuedCallback;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TDBGrid;
+  probe: TQueuedGridProbe;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  grid := TDBGrid.Create(form);
+  probe := TQueuedGridProbe.Create;
+  try
+    DataModule2 := moduleA;
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.DataSource := moduleA.DataSource20;
+    probe.DataSet := moduleA.Table20;
+    AssertTrue(form.ObserveFokoGrid = fgoNoObservedChanges);
+    AssertTrue(form.TrySuspendReportAndDelete);
+    Application.QueueAsyncCall(@probe.ChangeSyntheticData, 0);
+    grid.Enabled := False;
+    Application.ProcessMessages;
+    AssertEquals('A queued callback must still run.', 1, probe.CallCount);
+    AssertTrue('The callback can still edit the synthetic dataset.',
+      moduleA.Table20.State = dsEdit);
+    AssertEquals('queued synthetic edit',
+      moduleA.Table20.FieldByName('name').AsString);
+    AssertTrue('The observation must detect the new edit.',
+      form.ObserveFokoGrid = fgoNotBrowsing);
+    grid.Enabled := True;
+    form.ResumeReportAndDelete;
+  finally
+    Application.RemoveAsyncCalls(probe);
+    DataModule2 := oldModule;
+    form.Free;
+    probe.Free;
     moduleA.Free;
   end;
 end;

@@ -191,6 +191,17 @@ present `Unit21.lfm` is untracked. No full suite, product build, actual
 tenant switch, grid freeze or rollback was tested. The observation cannot
 prove that teardown is safe. See [AW52-0040](Tickets/AW52-0040.md).
 
+The subsequent Unit21 focus slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2. Selectors
+`TTestAHW52Unit21FokoPreview`, `TTestAHW52FokoDbfReportDataSet` and
+`TTestAHW52FokoRowDeletion` passed 16, 5 and 1 tests per platform, without
+errors, failures or skips. Synthetic off-screen tests cover LCL
+`ActiveControl` loss/restoration, an injected enabled-change exception and a
+queued callback editing an in-memory dataset despite a disabled grid. This
+does not test real keyboard messages, operating-system focus, a real tenant,
+or a configured switch/rollback. The local `Unit21.lfm` is untracked; full
+suites and product builds were not run. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

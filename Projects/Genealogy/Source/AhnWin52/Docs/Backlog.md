@@ -149,11 +149,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     acquisition during confirmation, but does not cover the editable grid or
     other callbacks.
     A point-in-time grid observation now detects active editors, non-browse
-    states and cached changes without posting or cancelling. Fourteen Unit21,
-    five DBF and one deletion-service tests pass per platform. Grid freezing
-    and restoration remain unproven: next investigate focus/exit callbacks
-    and queued input on synthetic data. None of these is a permission gate
-    or a configured-switch protocol.
+    states, cached changes and an active grid without posting or cancelling.
+    Sixteen Unit21, five DBF and one deletion-service tests pass per platform.
+    Synthetic tests show disabling clears the active control and does not
+    stop an independently queued dataset callback; failure can leave partial
+    UI state. Grid freezing remains unproven. Next investigate posted input
+    messages and actual focus/exit paths on synthetic data. None of these is a
+    permission gate or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
