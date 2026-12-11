@@ -21,6 +21,7 @@ type
     procedure SameConnectionCanChangeDataDirectory;
     procedure SamePathParadoxTableReplacementDuringSave;
     procedure CharacterizeOpenParadoxTableReplacement;
+    procedure CharacterizeMultiBlockParadoxReplacement;
     procedure TenantPathSupportsSpacesUnicodeAndUnrelatedWorkingDirectory;
     procedure DataModuleReadsEncryptedTableWithoutCreatingSidecars;
     procedure DataModuleReadsIntl850Text;
@@ -354,6 +355,53 @@ begin
     SetLength(Result, Stream.Size);
     if Length(Result) > 0 then
       Stream.ReadBuffer(Result[0], Length(Result));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticMultiBlockExportTable(const FileName, Prefix: string);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 15 * 30;
+  BlockCount = 3;
+  RecordsPerBlock = 4;
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  BlockIndex, RecordIndex, BlockOffset, RecordOffset, RowNumber: Integer;
+  Number, Name: string;
+begin
+  WriteSyntheticExportTable(FileName, '1', 'Initial');
+  Data := ReadBytes(FileName);
+  SetLength(Data, HeaderSize + BlockCount * BlockSize);
+  FillChar(Data[HeaderSize], BlockCount * BlockSize, 0);
+  WriteUInt16LE(Data, 6, BlockCount * RecordsPerBlock);
+  WriteUInt16LE(Data, $0A, BlockCount);
+  WriteUInt16LE(Data, $0C, BlockCount);
+  WriteUInt16LE(Data, $10, BlockCount);
+  WriteUInt16LE(Data, $3A, BlockCount);
+  for BlockIndex := 0 to BlockCount - 1 do
+  begin
+    BlockOffset := HeaderSize + BlockIndex * BlockSize;
+    if BlockIndex < BlockCount - 1 then
+      WriteUInt16LE(Data, BlockOffset, BlockIndex + 2);
+    WriteUInt16LE(Data, BlockOffset + 2, BlockIndex);
+    WriteUInt16LE(Data, BlockOffset + 4, (RecordsPerBlock - 1) * RecordSize);
+    for RecordIndex := 0 to RecordsPerBlock - 1 do
+    begin
+      RowNumber := BlockIndex * RecordsPerBlock + RecordIndex + 1;
+      Number := IntToStr(RowNumber);
+      Name := Prefix + Format('%.2d', [RowNumber]);
+      RecordOffset := BlockOffset + 6 + RecordIndex * RecordSize;
+      Move(Number[1], Data[RecordOffset], Length(Number));
+      Move(Name[1], Data[RecordOffset + 30], Length(Name));
+    end;
+  end;
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
   finally
     Stream.Free;
   end;
@@ -1534,6 +1582,243 @@ begin
     FreshTable.Free;
     DataModule.Free;
     Inventory.Free;
+    if FileExists(OriginalFile) and not DeleteFile(OriginalFile) then
+      raise Exception.Create('Could not remove retained synthetic table.');
+    RemoveDataDirectoryFixture(Directories[1]);
+    RemoveDataDirectoryFixture(Directories[0]);
+  end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CharacterizeMultiBlockParadoxReplacement;
+const
+  Names: array[0..2] of string = ('MRG.DB', 'awd.db', 'ndh.db');
+  RowCount = 12;
+var
+  DataModule, BaselineModule, PreviousModule: TGenealogyDataModule;
+  OriginalTable, FreshTable: TSQLTable;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Factory: IUnit18ExportSourceFactory;
+  Source: IUnit18ExportSource;
+  Directories: array[0..1] of string;
+  BeforeData: array[0..1, 0..2] of TBytes;
+  AfterData: TBytes;
+  TargetFile, ReplacementFile, OriginalFile: string;
+  OriginalMoved, ReplacementMoved: Boolean;
+  FirstError, SecondError, I, J: Integer;
+  ActiveError, SourceError, FreshError: string;
+  Search: TSearchRec;
+  Inventory, ActiveRows, SourceRows, FreshRows: TStringList;
+
+  procedure CheckInventoryAndBytes(const Directory: string; Index: Integer);
+  var
+    Entry: Integer;
+  begin
+    Inventory.Clear;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Search) = 0 then
+    try
+      repeat
+        if (Search.Name <> '.') and (Search.Name <> '..') then
+          Inventory.Add(Search.Name);
+      until FindNext(Search) <> 0;
+    finally
+      FindClose(Search);
+    end;
+    AssertEquals('Unexpected files or locks in synthetic directory.', 3,
+      Inventory.Count);
+    for Entry := 0 to 2 do
+    begin
+      AssertTrue('Missing synthetic file ' + Names[Entry],
+        Inventory.IndexOf(Names[Entry]) >= 0);
+      AfterData := ReadBytes(IncludeTrailingPathDelimiter(Directory) +
+        Names[Entry]);
+      AssertEquals('Synthetic file size changed.',
+        Length(BeforeData[Index, Entry]), Length(AfterData));
+      if Length(AfterData) > 0 then
+        AssertTrue('Synthetic file bytes changed.',
+          CompareMem(@BeforeData[Index, Entry][0], @AfterData[0],
+            Length(AfterData)));
+    end;
+  end;
+
+  procedure CheckBaseline(const Directory, Prefix: string);
+  var
+    RowIndex: Integer;
+  begin
+    BaselineModule := CreateReinitializationTestModule;
+    try
+      BaselineModule.InitializeDataAccess(Directory);
+      BaselineModule.Table16.Open;
+      RowIndex := 0;
+      while not BaselineModule.Table16.EOF do
+      begin
+        Inc(RowIndex);
+        AssertTrue('Too many baseline rows.', RowIndex <= RowCount);
+        AssertEquals(Prefix + Format('%.2d', [RowIndex]),
+          BaselineModule.Table16.FieldByName('Name').AsString);
+        BaselineModule.Table16.Next;
+      end;
+      AssertEquals(RowCount, RowIndex);
+    finally
+      FreeAndNil(BaselineModule);
+    end;
+  end;
+
+  procedure CheckRows(Rows: TStringList; const ErrorName: string);
+  var
+    RowIndex: Integer;
+    Suffix: string;
+  begin
+    AssertTrue('Too many synthetic rows.', Rows.Count <= RowCount);
+    for RowIndex := 0 to Rows.Count - 1 do
+    begin
+      Suffix := Format('%.2d', [RowIndex + 1]);
+      AssertTrue('Unexpected synthetic row at position ' + Suffix,
+        (Rows[RowIndex] = 'A' + Suffix) or (Rows[RowIndex] = 'B' + Suffix));
+    end;
+    if ErrorName = '' then AssertEquals(RowCount, Rows.Count);
+  end;
+
+begin
+  Application.Initialize;
+  Directories[0] := CreateDataDirectoryFixture('TenantOne');
+  Directories[1] := CreateDataDirectoryFixture('TenantTwo');
+  TargetFile := IncludeTrailingPathDelimiter(Directories[0]) + 'ndh.db';
+  ReplacementFile := IncludeTrailingPathDelimiter(Directories[1]) + 'ndh.db';
+  OriginalFile := IncludeTrailingPathDelimiter(Directories[0]) + 'original.db';
+  DataModule := nil;
+  BaselineModule := nil;
+  FreshTable := nil;
+  Factory := nil;
+  Source := nil;
+  Inventory := TStringList.Create;
+  ActiveRows := TStringList.Create;
+  SourceRows := TStringList.Create;
+  FreshRows := TStringList.Create;
+  PreviousModule := DataModule2;
+  OriginalMoved := False;
+  ReplacementMoved := False;
+  FirstError := 0;
+  SecondError := 0;
+  ActiveError := '';
+  SourceError := '';
+  FreshError := '';
+  try
+    WriteSyntheticMultiBlockExportTable(TargetFile, 'A');
+    WriteSyntheticMultiBlockExportTable(ReplacementFile, 'B');
+    for I := 0 to 1 do
+      for J := 0 to 2 do
+        BeforeData[I, J] := ReadBytes(
+          IncludeTrailingPathDelimiter(Directories[I]) + Names[J]);
+    for I := 0 to 1 do
+      CheckInventoryAndBytes(Directories[I], I);
+    CheckBaseline(Directories[0], 'A');
+    CheckBaseline(Directories[1], 'B');
+    DataModule := CreateReinitializationTestModule;
+    DataModule.InitializeDataAccess(Directories[0]);
+    OriginalTable := DataModule.Table16;
+    Connection := TDBParadoxConnection(OriginalTable.Database);
+    Transaction := TSQLTransaction(OriginalTable.Transaction);
+    OriginalTable.Open;
+    AssertEquals('A01', OriginalTable.FieldByName('Name').AsString);
+    ActiveRows.Add(OriginalTable.FieldByName('Name').AsString);
+    DataModule2 := DataModule;
+    Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+
+    OriginalMoved := RenameFile(TargetFile, OriginalFile);
+    if not OriginalMoved then
+      FirstError := GetLastOSError
+    else
+    begin
+      ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
+      if not ReplacementMoved then
+        SecondError := GetLastOSError;
+    end;
+    try
+      OriginalTable.Next;
+      while not OriginalTable.EOF do
+      begin
+        AssertTrue('Active dataset did not terminate.', ActiveRows.Count < RowCount);
+        ActiveRows.Add(OriginalTable.FieldByName('Name').AsString);
+        OriginalTable.Next;
+      end;
+    except
+      on E: EDatabaseError do ActiveError := E.ClassName;
+    end;
+    try
+      Source := Factory.CreateSource;
+      Source.First;
+      while not Source.EOF do
+      begin
+        AssertTrue('Export source did not terminate.', SourceRows.Count < RowCount);
+        SourceRows.Add(Source.CurrentRow.Name);
+        Source.Next;
+      end;
+    except
+      on E: EDatabaseError do SourceError := E.ClassName;
+    end;
+    Source := nil;
+    if FileExists(TargetFile) then
+    begin
+      FreshTable := TSQLTable.Create(nil);
+      try
+        FreshTable.Database := Connection;
+        FreshTable.Transaction := Transaction;
+        FreshTable.TableName := 'ndh.db';
+        try
+          FreshTable.Open;
+          while not FreshTable.EOF do
+          begin
+            AssertTrue('Fresh dataset did not terminate.', FreshRows.Count < RowCount);
+            FreshRows.Add(FreshTable.FieldByName('Name').AsString);
+            FreshTable.Next;
+          end;
+        except
+          on E: EDatabaseError do FreshError := E.ClassName;
+        end;
+      finally
+        FreeAndNil(FreshTable);
+      end;
+    end
+    else
+      FreshError := 'NoTarget';
+    CheckRows(ActiveRows, ActiveError);
+    CheckRows(SourceRows, SourceError);
+    CheckRows(FreshRows, FreshError);
+    WriteLn(StdErr, 'Multi-block replacement: original_moved=', OriginalMoved,
+      ' first_error=', FirstError, ' replacement_moved=', ReplacementMoved,
+      ' second_error=', SecondError, ' active=', ActiveRows.CommaText,
+      ' active_error=', ActiveError, ' source=', SourceRows.CommaText,
+      ' source_error=', SourceError, ' fresh=', FreshRows.CommaText,
+      ' fresh_error=', FreshError);
+    AssertTrue((DataModule2 = DataModule) and (DataModule.Table16 = OriginalTable)
+      and (OriginalTable.Database = Connection) and
+      (OriginalTable.Transaction = Transaction) and OriginalTable.Active);
+    AssertEquals(ExpandFileName(Directories[0]), Connection.DatabaseName);
+
+    Factory := nil;
+    DataModule.CloseDataAccess;
+    if ReplacementMoved then
+      AssertTrue('Could not restore synthetic replacement.',
+        RenameFile(TargetFile, ReplacementFile));
+    if OriginalMoved then
+      AssertTrue('Could not restore synthetic original.',
+        RenameFile(OriginalFile, TargetFile));
+    for I := 0 to 1 do
+      CheckInventoryAndBytes(Directories[I], I);
+  finally
+    DataModule2 := PreviousModule;
+    Source := nil;
+    Factory := nil;
+    FreshTable.Free;
+    BaselineModule.Free;
+    DataModule.Free;
+    Inventory.Free;
+    ActiveRows.Free;
+    SourceRows.Free;
+    FreshRows.Free;
     if FileExists(OriginalFile) and not DeleteFile(OriginalFile) then
       raise Exception.Create('Could not remove retained synthetic table.');
     RemoveDataDirectoryFixture(Directories[1]);

@@ -439,6 +439,21 @@ closure; both directories are removed. No index/memo sidecars, multiblock
 iteration, real tenant, native dialog, product build or full suite were
 tested. See [AW52-0040](Tickets/AW52-0040.md).
 
+The multi-block DBParadox replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. Data-module
+initialization passed 19 Windows and 21 Linux cases without errors, failures
+or skips. Both synthetic tables were independently read before the probe:
+each had 12 rows in three linked blocks. On both platforms both renames
+succeeded after the original dataset's first row; the original iteration and
+the restarted Unit18 source each returned all 12 original rows, while a fresh
+dataset returned all 12 replacement rows. OS refusal and database errors are
+reported rather than bypassed. After restoration and closure, both complete
+three-file inventories and all six files' bytes match; both directories are
+removed. This standalone synthetic fixture has no indexes or memos, and two
+files per directory are empty preflight placeholders. No real tenant, native
+dialog, writer, product build or full suite was tested. This does not prove a
+general snapshot guarantee. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

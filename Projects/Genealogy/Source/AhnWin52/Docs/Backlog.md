@@ -198,8 +198,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     indexed and memo families are not covered. While a one-row synthetic
     DBParadox dataset stayed open, replacement succeeded on the tested
     Windows/Linux filesystems: the existing dataset/source saw the original
-    row and a fresh dataset saw the replacement. Next, investigate iteration
-    across the replacement using disposable multiblock tables.
+    row and a fresh dataset saw the replacement. A 12-row, three-block probe
+    likewise observed the old rows in the existing dataset/source and new
+    rows in a fresh dataset. Next, investigate a bounded cross-table read with
+    one table replaced between opens.
     Generation, mutation ownership and quiescence remain open. This is not a
     permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
