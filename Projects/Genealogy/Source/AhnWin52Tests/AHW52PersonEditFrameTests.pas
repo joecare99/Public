@@ -30,6 +30,9 @@ type
     procedure TestDataModuleAdapterDelegatesTransactionLifecycle;
     procedure TestDataModuleAdapterRequiresConfiguredTransaction;
     procedure TestDataModuleAdapterRejectsMissingForm;
+    procedure TestDataModuleAdapterRejectsDestroyedForm;
+    procedure TestDataModuleAdapterCanBeReleasedBeforeForm;
+    procedure TestRetainedAdapterRejectsOldDestroyedForm;
     procedure TestTemporaryDataModuleCanBeSubstituted;
     procedure TestTemporaryDataModuleRequiresInitialization;
     procedure TestDBEdit69ChangeResetsSharedStateWithoutHostDispatch;
@@ -571,6 +574,125 @@ begin
   temporaryAdapter := nil;
   AssertTrue('The temporary adapter factory must reject an absent form.',
     raisedExpectedError);
+end;
+
+procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterRejectsDestroyedForm;
+var
+  adapter: IGenealogyDataModule;
+  temporaryAdapter: ITemporaryDataModule;
+  dataModule: TGenealogyDataModule;
+  details: TMarriageDetails;
+  index: Integer;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  dataModule := TGenealogyDataModule.Create(nil);
+  adapter := nil;
+  temporaryAdapter := nil;
+  try
+    adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    FreeAndNil(dataModule);
+    details := Default(TMarriageDetails);
+    for index := 0 to 22 do
+    begin
+      rejected := False;
+      try
+        case index of
+          0: adapter.BeginTransaction;
+          1: adapter.CommitTransaction;
+          2: adapter.RollbackTransaction;
+          3: adapter.AppendMarriageRecord(1, 2, details);
+          4: adapter.GetTable1;
+          5: adapter.GetTable3;
+          6: adapter.GetTable1Nummer;
+          7: adapter.GetTable1Vater;
+          8: adapter.GetTable1Mutter;
+          9: adapter.GetTable1Name;
+          10: adapter.GetTable1Vornamen;
+          11: adapter.GetTable1Religion;
+          12: adapter.GetTable5;
+          13: adapter.GetTable5Numr;
+          14: adapter.GetTable5Epnum;
+          15: adapter.GetTable17;
+          16: adapter.GetTable18;
+          17: adapter.GetTable7;
+          18: adapter.GetTable8;
+          19: adapter.GetTable9;
+          20: adapter.GetTable13;
+          21: adapter.GetTable13Ort;
+          22: adapter.SetTable13Index('ort_');
+        end;
+      except
+        on EDataModuleInterfaceUnavailable do
+          rejected := True;
+      end;
+      AssertTrue('Adapter operation ' + IntToStr(index) +
+        ' must reject the destroyed module.', rejected);
+    end;
+  finally
+    temporaryAdapter := nil;
+    adapter := nil;
+    dataModule.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterCanBeReleasedBeforeForm;
+var
+  adapter: IGenealogyDataModule;
+  temporaryAdapter: ITemporaryDataModule;
+  dataModule: TGenealogyDataModule;
+begin
+  Application.Initialize;
+  dataModule := TGenealogyDataModule.Create(nil);
+  try
+    adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    AssertTrue(adapter.Table1 = dataModule.Table1);
+    adapter := nil;
+    temporaryAdapter := nil;
+    AssertTrue('Releasing adapters must leave the module usable.',
+      dataModule.Table1 <> nil);
+  finally
+    dataModule.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestRetainedAdapterRejectsOldDestroyedForm;
+var
+  oldModule, newModule: TGenealogyDataModule;
+  previousAdapter, oldAdapter: IGenealogyDataModule;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  oldModule := nil;
+  newModule := nil;
+  previousAdapter := GenealogyDataModuleAccess.GenealogyDataModule;
+  try
+    oldModule := TGenealogyDataModule.Create(nil);
+    newModule := TGenealogyDataModule.Create(nil);
+    oldAdapter := CreateGenealogyDataModuleAdapter(oldModule);
+    GenealogyDataModuleAccess.GenealogyDataModule := oldAdapter;
+    GenealogyDataModuleAccess.GenealogyDataModule :=
+      CreateGenealogyDataModuleAdapter(newModule);
+    FreeAndNil(oldModule);
+    rejected := False;
+    try
+      oldAdapter.GetTable1;
+    except
+      on EDataModuleInterfaceUnavailable do
+        rejected := True;
+    end;
+    AssertTrue('A retained old adapter must reject its destroyed module.',
+      rejected);
+    AssertTrue('The replacement adapter still resolves its own module.',
+      RequireGenealogyDataModule.Table1 = newModule.Table1);
+  finally
+    GenealogyDataModuleAccess.GenealogyDataModule := previousAdapter;
+    oldAdapter := nil;
+    oldModule.Free;
+    newModule.Free;
+  end;
 end;
 
 procedure TTestAHW52PersonEditFrame.

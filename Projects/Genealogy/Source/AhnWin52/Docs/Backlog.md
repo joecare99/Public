@@ -171,9 +171,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     builder clears a destroyed borrowed dataset between operations; 19 report
     cases pass on Windows and Linux (two Windows-only skips on Linux). This
     does not protect active preparation or establish quiescence. Next,
-    inventory remaining configured-form/callback owners and characterize a
-    synthetic non-mutating acquisition/refusal boundary. None of these is a
-    permission gate or a configured-switch protocol.
+    bounded additional form/consumer inventory identifies direct pointers,
+    mixed bindings, global state and unknown callbacks. The interface adapter
+    now rejects calls after sequential destruction of its borrowed module;
+    19 focused frame/adapter tests pass per platform. Returned pointers and
+    active calls are not protected. Next, characterize Unit20's late-bound
+    lookup source and refusal/restoration cases with synthetic modules. None
+    of these is a permission gate or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

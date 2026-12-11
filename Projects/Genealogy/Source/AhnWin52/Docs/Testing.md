@@ -263,6 +263,20 @@ untracked. No real tenants, full suites or product builds were used; the
 test project compiles the changed builder. Active/reentrant/concurrent
 dataset destruction is not protected. See [AW52-0040](Tickets/AW52-0040.md).
 
+The configured-form inventory identified a borrowed-module lifetime issue in
+the genealogy interface adapter. Before the fix a synthetic call through a
+retained adapter after module destruction reached the wrong transaction
+error; afterward all 23 interface operations reject the destroyed module
+explicitly. Tests also release adapters first and retain an old adapter while
+replacing the global interface with a second synthetic module. This is not a
+tenant-switch test and does not protect already returned pointers or active,
+reentrant or concurrent calls. On Windows and WSL/Linux GTK2 the authoritative
+test project rebuilt: `TTestAHW52PersonEditFrame` passed 19 cases per
+platform, `TTestAHW52DataAccessInitialization` 13/15 and
+`TTestAHW52MarriagePairDataModuleAdapter` 6/6, with no errors, failures or
+skips. Both authoritative product builds passed with compiler warnings.
+No full suite or real tenant was used. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

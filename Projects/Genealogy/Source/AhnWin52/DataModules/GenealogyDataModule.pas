@@ -765,6 +765,8 @@ type
     IGenealogyDataModule, ITemporaryDataModule)
   private
     FDataModule: TGenealogyDataModule;
+    FDataModuleObserver: TComponent;
+    function RequireDataModule: TGenealogyDataModule;
     function RequireMarriageTransaction: TSQLTransaction;
     procedure BeginTransaction;
     procedure CommitTransaction;
@@ -792,7 +794,33 @@ type
     procedure SetTable13Index(const IndexName: string);
   public
     constructor Create(ADataModule: TGenealogyDataModule);
+    destructor Destroy; override;
   end;
+
+  TGenealogyDataModuleObserver = class(TComponent)
+  private
+    FAdapter: TGenealogyDataModuleAdapter;
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  public
+    constructor CreateForAdapter(AAdapter: TGenealogyDataModuleAdapter);
+  end;
+
+constructor TGenealogyDataModuleObserver.CreateForAdapter(
+  AAdapter: TGenealogyDataModuleAdapter);
+begin
+  inherited Create(nil);
+  FAdapter := AAdapter;
+end;
+
+procedure TGenealogyDataModuleObserver.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FAdapter.FDataModule) then
+    FAdapter.FDataModule := nil;
+end;
 
 constructor TGenealogyDataModuleAdapter.Create(
   ADataModule: TGenealogyDataModule);
@@ -802,18 +830,39 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'A genealogy data module is required by the adapter.');
   FDataModule := ADataModule;
+  FDataModuleObserver := TGenealogyDataModuleObserver.CreateForAdapter(Self);
+  FDataModule.FreeNotification(FDataModuleObserver);
+end;
+
+destructor TGenealogyDataModuleAdapter.Destroy;
+begin
+  if (FDataModule <> nil) and (FDataModuleObserver <> nil) then
+    FDataModule.RemoveFreeNotification(FDataModuleObserver);
+  FDataModuleObserver.Free;
+  inherited Destroy;
+end;
+
+function TGenealogyDataModuleAdapter.RequireDataModule: TGenealogyDataModule;
+begin
+  Result := FDataModule;
+  if Result = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'The genealogy data module is no longer available.');
 end;
 
 function TGenealogyDataModuleAdapter.RequireMarriageTransaction:
   TSQLTransaction;
+var
+  DataModule: TGenealogyDataModule;
 begin
-  if FDataModule.Table5 = nil then
+  DataModule := RequireDataModule;
+  if DataModule.Table5 = nil then
     raise EDataModuleTransactionUnavailable.Create(
       'Table5 is not available for the SQLDB transaction.');
-  if not (FDataModule.Table5.Transaction is TSQLTransaction) then
+  if not (DataModule.Table5.Transaction is TSQLTransaction) then
     raise EDataModuleTransactionUnavailable.Create(
       'No SQLDB transaction is configured for Table5.');
-  Result := TSQLTransaction(FDataModule.Table5.Transaction);
+  Result := TSQLTransaction(DataModule.Table5.Transaction);
 end;
 
 procedure TGenealogyDataModuleAdapter.BeginTransaction;
@@ -821,9 +870,9 @@ var
   Transaction: TSQLTransaction;
 begin
   Transaction := RequireMarriageTransaction;
-  if FDataModule.Table5.ReadOnly or
-    ((FDataModule.Table5.Database is TDBParadoxConnection) and
-    TDBParadoxConnection(FDataModule.Table5.Database).ReadOnlyAccess) then
+  if RequireDataModule.Table5.ReadOnly or
+    ((RequireDataModule.Table5.Database is TDBParadoxConnection) and
+    TDBParadoxConnection(RequireDataModule.Table5.Database).ReadOnlyAccess) then
     raise EDataModuleWriteUnavailable.Create(
       'Marriage-pair writes are unavailable for a read-only tenant.');
   if not Transaction.Active then
@@ -858,7 +907,7 @@ var
   end;
 
 begin
-  DataSet := FDataModule.Table5;
+  DataSet := RequireDataModule.Table5;
   if DataSet = nil then
     raise EDataModuleWriteUnavailable.Create(
       'Table5 is not available for marriage-pair writes.');
@@ -942,100 +991,103 @@ end;
 
 function TGenealogyDataModuleAdapter.GetTable1: TDataSet;
 begin
-  Result := FDataModule.Table1;
+  Result := RequireDataModule.Table1;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable3: TDataSet;
 begin
-  Result := FDataModule.Table3;
+  Result := RequireDataModule.Table3;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Nummer: TField;
 begin
-  Result := FDataModule.Table1Nummer;
+  Result := RequireDataModule.Table1Nummer;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Vater: TField;
 begin
-  Result := FDataModule.Table1Vater;
+  Result := RequireDataModule.Table1Vater;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Mutter: TField;
 begin
-  Result := FDataModule.Table1Mutter;
+  Result := RequireDataModule.Table1Mutter;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Name: TField;
 begin
-  Result := FDataModule.Table1Name;
+  Result := RequireDataModule.Table1Name;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Vornamen: TField;
 begin
-  Result := FDataModule.Table1Vornamen;
+  Result := RequireDataModule.Table1Vornamen;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Religion: TField;
 begin
-  Result := FDataModule.Table1Religion;
+  Result := RequireDataModule.Table1Religion;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable5: TDataSet;
 begin
-  Result := FDataModule.Table5;
+  Result := RequireDataModule.Table5;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable5Numr: TField;
 begin
-  Result := FDataModule.Table5Numr;
+  Result := RequireDataModule.Table5Numr;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable5Epnum: TField;
 begin
-  Result := FDataModule.Table5Epnum;
+  Result := RequireDataModule.Table5Epnum;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable17: TDataSet;
 begin
-  Result := FDataModule.Table17;
+  Result := RequireDataModule.Table17;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable18: TDataSet;
 begin
-  Result := FDataModule.Table18;
+  Result := RequireDataModule.Table18;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable7: TDataSet;
 begin
-  Result := FDataModule.Table7;
+  Result := RequireDataModule.Table7;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable8: TDataSet;
 begin
-  Result := FDataModule.Table8;
+  Result := RequireDataModule.Table8;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable9: TDataSet;
 begin
-  Result := FDataModule.Table9;
+  Result := RequireDataModule.Table9;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable13: TDataSet;
 begin
-  Result := FDataModule.Table13;
+  Result := RequireDataModule.Table13;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable13Ort: TField;
 begin
-  Result := FDataModule.Table13Ort;
+  Result := RequireDataModule.Table13Ort;
 end;
 
 procedure TGenealogyDataModuleAdapter.SetTable13Index(
   const IndexName: string);
+var
+  DataModule: TGenealogyDataModule;
 begin
+  DataModule := RequireDataModule;
   if SameText(IndexName, 'ort_') then
   begin
-    FDataModule.Table13.IndexFieldNames := 'Ort';
+    DataModule.Table13.IndexFieldNames := 'Ort';
     Exit;
   end;
 
