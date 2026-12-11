@@ -76,8 +76,8 @@ type
   public
     Armed: Boolean;
     Mode: Integer;
-    TargetFile, ReplacementFile, OriginalFile: string;
-    OriginalMoved, ReplacementMoved, SawBoundary: Boolean;
+    TargetFile, ReplacementFile, OriginalFile, SavedTableFile: string;
+    OriginalMoved, ReplacementMoved, TableOriginalMoved, SawBoundary: Boolean;
     LockHeldDuringMoves, LockReleased: Boolean;
     WriterRejected, WriterAcquired: Boolean;
     AttemptError, CallbackCount: Integer;
@@ -138,9 +138,9 @@ begin
     WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
     Exit;
   end;
-  if Mode in [5, 6] then
+  if Mode in [5, 6, 7] then
   begin
-    if Mode = 6 then
+    if Mode in [6, 7] then
     begin
       OriginalMoved := RenameFile(TargetFile + '.dbparadox.lock', OriginalFile);
       if not OriginalMoved then
@@ -154,8 +154,25 @@ begin
       except
         on EDBParadoxFamilyLockError do WriterRejected := True;
       end;
+      if (Mode = 7) and OriginalMoved and WriterAcquired then
+      begin
+        LockHeldDuringMoves := AttemptedWriter.Locked;
+        TableOriginalMoved := RenameFile(TargetFile, SavedTableFile);
+        if not TableOriginalMoved then
+        begin
+          AttemptError := GetLastOSError;
+          raise EPreviewSyntheticRefusal.Create('Synthetic table move refused.');
+        end;
+        ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
+        if not ReplacementMoved then
+        begin
+          AttemptError := GetLastOSError;
+          raise EPreviewSyntheticRefusal.Create('Synthetic replacement refused.');
+        end;
+      end;
     finally
       AttemptedWriter.Free;
+      if Mode = 7 then LockReleased := True;
     end;
     Exit;
   end;
@@ -2805,19 +2822,19 @@ const
   Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
 var
   Id: TGUID;
-  Directory, Paths: string;
+  Directory, Paths, ReplacementPath, SavedTablePath, Outcome: string;
   Before: array[0..2] of TMemoryStream;
   Locks: array[0..2] of TDBParadoxFamilyLock;
   Writer: TDBParadoxFamilyLock;
   Candidate: TPreviewInstrumentedDataModule;
   Session: TGenealogyTenantSession;
   Prepared, OldModule: TGenealogyDataModule;
-  After: TMemoryStream;
+  After, ReplacementBefore: TMemoryStream;
   Inventory: TStringList;
   Entry: TSearchRec;
   People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable, Refused, OptionalMoved,
-    LockMoved: Boolean;
+    LockMoved, TableMoved, ReplacementMoved: Boolean;
   I: Integer;
 
   function TablePath(Index: Integer): string;
@@ -2894,11 +2911,29 @@ var
     LockMoved := False;
   end;
 
+  procedure RestoreMovedTables;
+  begin
+    if ReplacementMoved then
+    begin
+      if not RenameFile(TablePath(1), ReplacementPath) then
+        raise Exception.Create('Could not restore synthetic replacement table.');
+      ReplacementMoved := False;
+    end;
+    if TableMoved then
+    begin
+      if not RenameFile(SavedTablePath, TablePath(1)) then
+        raise Exception.Create('Could not restore synthetic original table.');
+      TableMoved := False;
+    end;
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'ahnwin-read-lease-' + GUIDToString(Id);
   AssertTrue(CreateDir(Directory));
+  ReplacementPath := IncludeTrailingPathDelimiter(Directory) + 'replacement.db';
+  SavedTablePath := IncludeTrailingPathDelimiter(Directory) + 'original.db';
   for I := 0 to 2 do
   begin
     Before[I] := nil;
@@ -2909,12 +2944,18 @@ begin
   Writer := nil;
   Inventory := nil;
   After := nil;
+  ReplacementBefore := nil;
   OptionalMoved := False;
   LockMoved := False;
+  TableMoved := False;
+  ReplacementMoved := False;
   try
     WriteSyntheticPreviewTable(TablePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
     WriteSyntheticMarriageTable(TablePath(1), '1950');
+    WriteSyntheticMarriageTable(ReplacementPath, '1965');
     WriteSyntheticSourceTable(TablePath(2), $16, 4);
+    ReplacementBefore := TMemoryStream.Create;
+    ReplacementBefore.LoadFromFile(ReplacementPath);
     for I := 0 to 2 do
     begin
       Before[I] := TMemoryStream.Create;
@@ -3030,6 +3071,101 @@ begin
       ReleaseLocks;
       RestoreMovedLock;
     end;
+
+    AcquireExistingLocks;
+    try
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 7;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.OriginalFile := TablePath(1) + '.dbparadox.lock.saved';
+      Candidate.SavedTableFile := SavedTablePath;
+      Candidate.ReplacementFile := ReplacementPath;
+      Outcome := 'opened';
+      try
+        Candidate.InitializeReadOnlyPersonSelection(Directory);
+      except
+        on EPreviewSyntheticRefusal do Outcome := 'refused-table-move';
+      end;
+      LockMoved := Candidate.OriginalMoved;
+      TableMoved := Candidate.TableOriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
+      AssertEquals(1, Candidate.CallbackCount);
+      AssertTrue(Candidate.SawBoundary);
+      AssertTrue('The original read lock must remain held.', Locks[1].Locked);
+      AssertTrue('The writer attempt must have exactly one outcome.',
+        Candidate.WriterAcquired xor Candidate.WriterRejected);
+      if Candidate.WriterAcquired then
+        AssertTrue('The new writer lock must be released before marriage open.',
+          Candidate.LockReleased);
+      if LockMoved then
+      begin
+        AssertTrue(FileExists(Candidate.OriginalFile));
+        After.Clear;
+        After.LoadFromFile(Candidate.OriginalFile);
+        AssertEquals(0, After.Size);
+        if Candidate.WriterAcquired then
+        begin
+          AssertTrue(FileExists(TablePath(1) + '.dbparadox.lock'));
+          After.Clear;
+          After.LoadFromFile(TablePath(1) + '.dbparadox.lock');
+          AssertEquals(0, After.Size);
+        end;
+      end;
+      if not LockMoved then
+      begin
+        AssertTrue(Candidate.WriterRejected);
+        AssertFalse(TableMoved or ReplacementMoved);
+      end;
+      if TableMoved then
+        AssertTrue('Table moves must occur under the new writer lock.',
+          LockMoved and Candidate.WriterAcquired and
+          Candidate.LockHeldDuringMoves);
+      if ReplacementMoved then
+        AssertTrue(TableMoved);
+      if Outcome = 'opened' then
+      begin
+        ReadSearchSnapshotFromDataModule(Candidate, People,
+          PartnershipsAvailable, SourceMetadataAvailable);
+        AssertEquals(1, Length(People));
+        AssertEquals('Alpha', People[0].Surname);
+        AssertTrue(PartnershipsAvailable and SourceMetadataAvailable);
+        AssertEquals(1, Length(People[0].Partnerships));
+        if ReplacementMoved then
+          AssertEquals('1965', People[0].Partnerships[0].Year)
+        else
+          AssertEquals('1950', People[0].Partnerships[0].Year);
+      end
+      else
+      begin
+        AssertEquals('refused-table-move', Outcome);
+        AssertFalse(Candidate.PreviewPersonQuery.Active);
+        AssertTrue(Candidate.PreviewPersonQuery.SQLConnection = nil);
+        AssertTrue(Candidate.PreviewPersonQuery.SQLTransaction = nil);
+      end;
+      AssertTrue(Session.ActiveDataModule = OldModule);
+      ReadSearchSnapshotFromDataModule(OldModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      WriteLn(StdErr, 'Preview replaced lock and table: outcome=', Outcome,
+        ' lock_moved=', LockMoved, ' writer_acquired=', Candidate.WriterAcquired,
+        ' table_moved=', TableMoved, ' replacement_moved=', ReplacementMoved,
+        ' attempt_error=', Candidate.AttemptError);
+    finally
+      if Candidate <> nil then
+      begin
+        LockMoved := Candidate.OriginalMoved;
+        TableMoved := Candidate.TableOriginalMoved;
+        ReplacementMoved := Candidate.ReplacementMoved;
+      end;
+      FreeAndNil(Candidate);
+      ReleaseLocks;
+      RestoreMovedTables;
+      RestoreMovedLock;
+    end;
     FreeAndNil(Session);
     for I := 0 to 2 do AssertWriterCanLock(I);
 
@@ -3070,7 +3206,12 @@ begin
     finally
       FindClose(Entry);
     end;
-    AssertEquals('Unexpected files in synthetic directory.', 6, Inventory.Count);
+    AssertEquals('Unexpected files in synthetic directory.', 7, Inventory.Count);
+    AssertTrue(Inventory.IndexOf('replacement.db') >= 0);
+    After.Clear;
+    After.LoadFromFile(ReplacementPath);
+    AssertEquals(ReplacementBefore.Size, After.Size);
+    AssertTrue(CompareMem(ReplacementBefore.Memory, After.Memory, After.Size));
     for I := 0 to 2 do
     begin
       AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
@@ -3085,17 +3226,24 @@ begin
     end;
   finally
     if Candidate <> nil then
-      if Candidate.Mode = 6 then LockMoved := Candidate.OriginalMoved;
+      if Candidate.Mode in [6, 7] then
+      begin
+        LockMoved := Candidate.OriginalMoved;
+        TableMoved := Candidate.TableOriginalMoved;
+        ReplacementMoved := Candidate.ReplacementMoved;
+      end;
     Candidate.Free;
     Session.Free;
     Writer.Free;
     ReleaseLocks;
+    RestoreMovedTables;
     RestoreMovedLock;
     if OptionalMoved and
       not RenameFile(TablePath(2) + '.saved', TablePath(2)) then
       raise Exception.Create('Could not restore the synthetic optional source.');
     Inventory.Free;
     After.Free;
+    ReplacementBefore.Free;
     for I := 0 to 2 do Before[I].Free;
     for I := 0 to 2 do
     begin
@@ -3106,6 +3254,8 @@ begin
       if FileExists(Paths) and not DeleteFile(Paths) then
         raise Exception.Create('Could not remove synthetic preview file.');
     end;
+    if FileExists(ReplacementPath) and not DeleteFile(ReplacementPath) then
+      raise Exception.Create('Could not remove synthetic replacement table.');
     if not RemoveDir(Directory) then
       raise Exception.Create('Could not remove synthetic preview directory.');
   end;

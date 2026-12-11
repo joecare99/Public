@@ -543,6 +543,23 @@ three empty lock files and the complete inventory. Linux used authenticated
 private Xvfb. No concurrent process, non-cooperating real writer, real tenant,
 product build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
 
+The lock-path-and-table replacement experiment rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The 39-case preview suite had zero
+errors/failures and three skips per platform: two unset optional BDE fixtures,
+plus the Unix-only C-locale test on Windows or non-C locale on Linux. On the
+tested Windows filesystem the lock-path rename was refused (sharing violation
+32), so no table move occurred and the preview remained unchanged. On Linux
+private tmpfs, test code moved the held lock path, acquired a new exclusive
+lock, replaced the synthetic marriage table under it and released the new
+lock before marriage open. Actual preview initialization produced A's person
+with B's marriage year; the previous synthetic session still returned A.
+After restoration the complete seven-file inventory, four table files and
+three empty locks were checked. Linux used authenticated private Xvfb. The
+lock-path move was deliberately non-cooperating test code, not behavior
+observed in a real writer. No concurrent process, indexes/memos, real tenant,
+candidate activation, product build or full suite was tested. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
