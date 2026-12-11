@@ -26,6 +26,10 @@ type
     procedure ExerciseMemoDML(Encryption: Cardinal);
     function WriteInternalReaderFixture(const Data: TBytes;
       const TableFileName: string = 'Synthetic.DB'): string;
+    procedure VerifyReadOnlyAlphaMapping(const SortOrder: string;
+      AlphaByte: Byte; ExpectedCharacter: WideChar; HeaderCodePage: Word = 0);
+    procedure VerifyReadOnlyAlphaEncodingRejected(const SortOrder: string;
+      HeaderCodePage: Word = 0);
   protected
     procedure TearDown; override;
   published
@@ -35,7 +39,15 @@ type
     procedure SQLDBStagesDMLAndExposesChangesWithinTransaction;
     procedure SQLDBMemoAndBlobCommitRollbackAndRecoverNewSidecar;
     procedure SQLDBMemoAndBlobInEncryptedFamily;
+    procedure DMLRejectsLossyAlphaSnapshot;
+    procedure DMLRejectsIncompatibleMemoCodePage;
     procedure SQLQueryReadsInternalFixtureWithoutPxlib;
+    procedure ReadOnlyQueryDecodesIntl850Alpha;
+    procedure ReadOnlyQueryDecodesIntlAlpha;
+    procedure ReadOnlyQueryDecodesAnsiIntlAlpha;
+    procedure ReadOnlyQueryRejectsUnknownAlphaEncoding;
+    procedure ReadOnlyQueryRejectsMisCasedAlphaEncoding;
+    procedure ReadOnlyQueryDecodesAsciiAlphaUsingSortOrder;
     procedure ReadOnlyQueryLeavesTableAndOrphanStageUnchanged;
     procedure ReadOnlyQueryRejectsPendingJournalWithoutRecovery;
     procedure ReadOnlyQueryRejectsConcurrentWriter;
@@ -44,6 +56,7 @@ type
     procedure SQLQueryReadsBDEAuthoredLiveFixtureWithoutPxlib;
     procedure SQLQueryReadsBDEDeletedFixtureWithoutResurrectingRow;
     procedure SQLQueryRejectsUnsupportedFieldType;
+    procedure SQLQueryRejectsUnverifiedFieldTypes;
     procedure SQLQueryReadsSyntheticTable;
     procedure SQLQueryReadsBDELongValueEncodings;
     procedure SQLQueryReadsAndFiltersAutoIncrementFields;
@@ -434,7 +447,7 @@ var
 begin
   Result := nil;
   SetLength(Result, HeaderSize + BlockSize);
-  WriteUInt16LE(Result, 0, 2);
+  WriteUInt16LE(Result, 0, 4);
   WriteUInt16LE(Result, 2, HeaderSize);
   Result[4] := 0;
   Result[5] := 2;
@@ -444,8 +457,8 @@ begin
   WriteUInt16LE(Result, $10, 1);
   WriteUInt16LE(Result, $21, 1);
   Result[$39] := $0C;
-  Result[$78] := $03;
-  Result[$79] := 2;
+  Result[$78] := $13;
+  Result[$79] := 4;
   Move('Value'#0, Result[FieldNamesOffset], 6);
 
   BlockOffset := HeaderSize;
@@ -1232,6 +1245,221 @@ begin
   end;
 end;
 
+procedure TTestDBParadoxConnection.VerifyReadOnlyAlphaMapping(
+  const SortOrder: string; AlphaByte: Byte; ExpectedCharacter: WideChar;
+  HeaderCodePage: Word);
+const
+  HeaderSize = $800;
+  RecordSize = 36;
+  SortOffset = $78 + 2 * 6 + 4 + 261 + 3 + 4 + 2 * 2;
+var
+  Data, AfterData: TBytes;
+  DriverName: AnsiString;
+  FileName: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  TextField: TField;
+  ActualText: UnicodeString;
+  I: Integer;
+begin
+  Data := BuildSQLQueryFixture;
+  DriverName := AnsiString(SortOrder) + #0;
+  Move(DriverName[1], Data[SortOffset], Length(DriverName));
+  Data[$6A] := Byte(HeaderCodePage);
+  Data[$6B] := Byte(HeaderCodePage shr 8);
+  for I := 0 to 3 do
+    FillChar(Data[HeaderSize + 6 + I * RecordSize + 4], 32, 0);
+  Data[HeaderSize + 10] := AlphaByte;
+  FileName := WriteInternalReaderFixture(Data, 'Table13.DB');
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := ExtractFileDir(FileName);
+    Connection.ReadOnlyAccess := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    Query.SQL.Text := 'SELECT Ort FROM Table13';
+    Query.Open;
+    TextField := Query.FieldByName('Ort');
+    CheckFalse(TextField.IsNull);
+    ActualText := TextField.AsUnicodeString;
+    CheckEquals(1, Length(ActualText));
+    CheckTrue(ActualText[1] = ExpectedCharacter,
+      Format('Expected U+%4.4X, got U+%4.4X.',
+        [Ord(ExpectedCharacter), Ord(ActualText[1])]));
+    CheckEquals(UTF8Encode(ExpectedCharacter), TextField.AsString);
+    Query.Close;
+    AfterData := ReadTestBytesFile(FileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    CheckFalse(FileExists(FileName + '.dbparadox.lock'));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(FileName);
+    RemoveDir(ExtractFileDir(FileName));
+  end;
+end;
+
+procedure TTestDBParadoxConnection.VerifyReadOnlyAlphaEncodingRejected(
+  const SortOrder: string; HeaderCodePage: Word);
+const
+  HeaderSize = $800;
+  SortOffset = $78 + 2 * 6 + 4 + 261 + 3 + 4 + 2 * 2;
+var
+  Data, AfterData: TBytes;
+  DriverName: AnsiString;
+  FileName: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  Data := BuildSQLQueryFixture;
+  DriverName := AnsiString(SortOrder) + #0;
+  Move(DriverName[1], Data[SortOffset], Length(DriverName));
+  Data[$6A] := Byte(HeaderCodePage);
+  Data[$6B] := Byte(HeaderCodePage shr 8);
+  Data[HeaderSize + 10] := $B5;
+  FileName := WriteInternalReaderFixture(Data, 'Table13.DB');
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := ExtractFileDir(FileName);
+    Connection.ReadOnlyAccess := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    Query.SQL.Text := 'SELECT Ort FROM Table13';
+    Rejected := False;
+    try
+      Query.Open;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Unknown alpha encoding must be rejected.');
+    AfterData := ReadTestBytesFile(FileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    CheckFalse(FileExists(FileName + '.dbparadox.lock'));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(FileName);
+    RemoveDir(ExtractFileDir(FileName));
+  end;
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryDecodesIntlAlpha;
+begin
+  VerifyReadOnlyAlphaMapping('intl', $9B, WideChar($00A2));
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryDecodesAnsiIntlAlpha;
+begin
+  VerifyReadOnlyAlphaMapping('ANSIINTL', $E9, WideChar($00E9));
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryDecodesIntl850Alpha;
+const
+  HeaderSize = $800;
+  RecordSize = 36;
+  SortOffset = $78 + 2 * 6 + 4 + 261 + 3 + 4 + 2 * 2;
+var
+  Data, AfterData: TBytes;
+  FileName: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  I: Integer;
+  Rejected: Boolean;
+begin
+  Data := BuildSQLQueryFixture;
+  Move('intl850'#0, Data[SortOffset], 8);
+  for I := 0 to 3 do
+    FillChar(Data[HeaderSize + 6 + I * RecordSize + 4], 32, 0);
+  Data[HeaderSize + 10] := Ord('M');
+  Data[HeaderSize + 11] := $81;
+  Move('ller', Data[HeaderSize + 12], 4);
+  FillChar(Data[HeaderSize + 6 + RecordSize + 4], 32, $8E);
+  Move('ASCII  ', Data[HeaderSize + 6 + 3 * RecordSize + 4], 7);
+  FileName := WriteInternalReaderFixture(Data, 'Table13.DB');
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := ExtractFileDir(FileName);
+    Connection.ReadOnlyAccess := True;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    Query.SQL.Text := 'SELECT ID, Ort FROM Table13';
+    Query.Open;
+    CheckTrue(Query.FieldByName('Ort').AsUnicodeString =
+      'M' + WideChar($00FC) + 'ller');
+    Query.Next;
+    CheckEquals(32, Length(Query.FieldByName('Ort').AsUnicodeString));
+    for I := 1 to 32 do
+      CheckTrue(Query.FieldByName('Ort').AsUnicodeString[I] = WideChar($00C4));
+    Query.Next;
+    CheckTrue(Query.FieldByName('Ort').IsNull);
+    Query.Next;
+    CheckEquals('ASCII', Query.FieldByName('Ort').AsString);
+    Query.Close;
+    Query.SQL.Text := 'SELECT ID, Ort FROM Table13 ORDER BY Ort';
+    Rejected := False;
+    try
+      Query.Open;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Non-ASCII ordering must be rejected.');
+    Query.SQL.Text := 'SELECT ID FROM Table13 WHERE Ort = :Place';
+    Query.ParamByName('Place').AsString := 'ASCII';
+    Rejected := False;
+    try
+      Query.Open;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Non-ASCII comparisons must be rejected.');
+    AfterData := ReadTestBytesFile(FileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    CheckFalse(FileExists(FileName + '.dbparadox.lock'));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    DeleteFile(FileName);
+    RemoveDir(ExtractFileDir(FileName));
+  end;
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryRejectsUnknownAlphaEncoding;
+begin
+  VerifyReadOnlyAlphaEncodingRejected('unknown');
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryRejectsMisCasedAlphaEncoding;
+begin
+  VerifyReadOnlyAlphaEncodingRejected('Intl');
+end;
+
+procedure TTestDBParadoxConnection.ReadOnlyQueryDecodesAsciiAlphaUsingSortOrder;
+begin
+  VerifyReadOnlyAlphaMapping('ascii', $9B, WideChar($00A2), 850);
+end;
+
 procedure TTestDBParadoxConnection.SQLQueryReadsInternalFixtureWithoutPxlib;
 var
   FixtureFileName: string;
@@ -1681,6 +1909,76 @@ begin
   end;
 end;
 
+procedure TTestDBParadoxConnection.SQLQueryRejectsUnverifiedFieldTypes;
+const
+  Types: array[0..1] of Byte = ($09, $17);
+  Sizes: array[0..1] of Byte = (1, 17);
+var
+  Data: TBytes;
+  FileName: string;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+  Index: Integer;
+begin
+  for Index := Low(Types) to High(Types) do
+  begin
+    Data := BuildUnsupportedFieldFixture;
+    WriteUInt16LE(Data, 0, 4 + Sizes[Index]);
+    WriteUInt16LE(Data, $21, 2);
+    Data[$78] := $04;
+    Data[$79] := 4;
+    Data[$7A] := Types[Index];
+    Data[$7B] := Sizes[Index];
+    if Types[Index] = $17 then
+      Data[$7B] := 2;
+    Move('ID'#0'Value'#0, Data[$78 + 2 * 2 + 4 + 2 * 4 + 261], 9);
+    Data[$806] := $80;
+    Data[$807] := 0;
+    Data[$809] := 1;
+    FileName := WriteInternalReaderFixture(Data, 'Unsafe.DB');
+    Connection := TDBParadoxConnection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    try
+      Connection.DatabaseName := ExtractFileDir(FileName);
+      Connection.ReadOnlyAccess := True;
+      Connection.Transaction := Transaction;
+      Transaction.Database := Connection;
+      Query.SQLConnection := Connection;
+      Query.SQLTransaction := Transaction;
+      Query.SQL.Text := 'SELECT ID FROM Unsafe.DB';
+      Query.Open;
+      CheckEquals(1, Query.FieldByName('ID').AsInteger);
+      Query.Close;
+      Query.SQL.Text := 'SELECT Value FROM Unsafe.DB';
+      Rejected := False;
+      try
+        Query.Open;
+      except
+        on E: EDBParadoxUnsupportedFeature do Rejected := True;
+      end;
+      CheckTrue(Rejected, 'Unverified logical and BCD values must be rejected.');
+      Query.Close;
+      Query.SQL.Text := 'SELECT ID FROM Unsafe.DB ORDER BY Value';
+      Rejected := False;
+      try
+        Query.Open;
+      except
+        on E: EDBParadoxUnsupportedFeature do Rejected := True;
+      end;
+      CheckTrue(Rejected, 'Ordering by an unverified field must be rejected.');
+    finally
+      Query.Free;
+      Transaction.Free;
+      Connection.Free;
+      DeleteFile(FileName);
+      RemoveDir(ExtractFileDir(FileName));
+    end;
+  end;
+end;
+
 procedure TTestDBParadoxConnection.SQLQueryRejectsUnsupportedFieldType;
 var
   FixtureFileName: string;
@@ -1883,6 +2181,127 @@ begin
   end;
 end;
 
+procedure TTestDBParadoxConnection.DMLRejectsLossyAlphaSnapshot;
+const
+  SortOffset = $78 + 2 * 6 + 4 + 261 + 3 + 4 + 2 * 2;
+var
+  TableFileName: string;
+  Data, AfterData: TBytes;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  TableFileName := WriteDMLFixture;
+  Data := ReadTestBytesFile(TableFileName);
+  Move('intl850'#0, Data[SortOffset], Length('intl850') + 1);
+  Data[$800 + 6 + 4] := $84;
+  WriteTestBytesFile(TableFileName, Data);
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := ExtractFileDir(TableFileName);
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Writable SET Tag = :tag WHERE ID = :id';
+    Query.ParamByName('tag').AsString := 'B';
+    Query.ParamByName('id').AsInteger := 1;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'An alpha value that changes bytes must be rejected.');
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+  end;
+end;
+
+procedure TTestDBParadoxConnection.DMLRejectsIncompatibleMemoCodePage;
+var
+  TableFileName: string;
+  Data, AfterData: TBytes;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  TableFileName := WriteMemoFixture(0);
+  Data := ReadTestBytesFile(TableFileName);
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := ExtractFileDir(TableFileName);
+    Connection.MemoReadCodePage := 850;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Writable SET Note = :note WHERE ID = :id';
+    Query.ParamByName('note').AsUnicodeString := WideChar($00E4);
+    Query.ParamByName('id').AsInteger := 1;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'A memo incompatible with its read code page must be rejected.');
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    CheckFalse(FileExists(ChangeFileExt(TableFileName, '.MB')));
+
+    Connection.Connected := False;
+    Connection.MemoReadCodePage := 1252;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Writable SET Note = :note WHERE ID = :id';
+    Query.ParamByName('note').AsUnicodeString := WideChar($00A2);
+    Query.ParamByName('id').AsInteger := 1;
+    Query.ExecSQL;
+    Transaction.Commit;
+    Data := ReadTestBytesFile(TableFileName);
+
+    Connection.Connected := False;
+    Connection.MemoReadCodePage := 850;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Writable SET Note = :note WHERE ID = :id';
+    Query.ParamByName('note').AsString := 'ASCII';
+    Query.ParamByName('id').AsInteger := 1;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: EDBParadoxUnsupportedFeature do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'An existing memo that cannot be rebuilt losslessly must be rejected.');
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+  finally
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+  end;
+end;
+
 procedure TTestDBParadoxConnection.DMLRejectsAutoIncrementTables;
 var
   TableFileName: string;
@@ -1908,17 +2327,17 @@ begin
     Query.SQLTransaction := Transaction;
     Transaction.StartTransaction;
     Query.SQL.Text :=
-      'UPDATE Writable SET Tag = :NewTag WHERE ID = :TargetID';
+      'INSERT INTO Writable (ID, Tag) VALUES (:TargetID, :NewTag)';
     Query.ParamByName('NewTag').AsInteger := 3;
     Query.ParamByName('TargetID').AsInteger := 1;
     Rejected := False;
     try
       Query.ExecSQL;
     except
-      on E: EDBParadoxUnsupportedFeature do
+      on E: EDBParadoxProviderError do
         Rejected := True;
     end;
-    CheckTrue(Rejected, 'Autoincrement table writes must remain disabled.');
+    CheckTrue(Rejected, 'Autoincrement table writes must remain blocked.');
     Transaction.Rollback;
     AfterData := ReadTestBytesFile(TableFileName);
     CheckEquals(Length(Data), Length(AfterData));
