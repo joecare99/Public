@@ -95,6 +95,9 @@ begin
   if TGenealogyDataModule(FDataModule).Table16 <> FDataSet then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset has changed.');
+  if not FDataSet.Active then
+    raise EUnit18ExportSourceUnavailable.Create(
+      'The original export dataset is not active.');
   Result := TUnit18DataSetExportSource.Create(FDataSet);
 end;
 

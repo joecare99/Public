@@ -347,12 +347,25 @@ authoritative test project on Windows and WSL/Linux GTK2. The initialization
 suite passed 15 Windows and 17 Linux cases without errors, failures or skips.
 With synthetic Paradox directories and a `CreateNew` module, missing-table
 preflight preserves the original open table; A→B→A and explicit close retain
-the table object, and the Unit18 factory still returns a source even after it
-is unbound. An injected close exception after an earlier table was unbound
-leaves the later table active; the test removes the callback and closes it.
+the table object. Before the later activity guard, the Unit18 factory also
+returned a source after it was unbound. An injected close exception after an
+earlier table was unbound leaves the later table active; the test removes the
+callback and closes it.
 The A/B synthetic `ndh.db` bytes and lock-file absence were checked, not the
 complete directory inventories. No real tenant, configured switch, full suite
 or product build was used. See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit18 inactive-source guard rebuilt the authoritative test project on
+Windows and WSL/Linux GTK2. The save-dialog suite passed 20 cases on each,
+and data-module initialization passed 15/17 cases, with no errors, failures
+or skips. Initially inactive and dialog-closed sources are rejected before
+fake-writer creation; cancellation and an unchanged active export still work.
+Before the fix, Windows reached an inactive dataset after writer creation and
+accepted an unbound data-module source. Synthetic data, fake dialogs/writers
+and temporary files were used; no real tenant, native dialog, full suite or
+product build was used. `Unit18.lfm` is locally untracked. Active rebinding,
+change-and-return and in-flight access remain unprotected. See
+[AW52-0040](Tickets/AW52-0040.md).
 
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,

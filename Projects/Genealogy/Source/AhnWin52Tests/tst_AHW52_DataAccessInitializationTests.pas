@@ -43,7 +43,7 @@ uses
   Classes, SysUtils, DB, SQLDB, cmp_SQLTable, DBParadoxConnection,
   DBParadoxBlockCipher, DBParadoxMemo, GenealogyDataModule,
   GenealogyDataModuleAccess, Unit18ExportWorkflow,
-  Unit18GlobalDataSetExportSource;
+  Unit18GlobalDataSetExportSource, Unit18DataSetExportSource;
 
 type
   TFailingDataSetClose = class
@@ -904,9 +904,13 @@ begin
     DataModule.CloseDataAccess;
     AssertFalse(OriginalTable.Active);
     AssertTrue(OriginalTable.Database = nil);
-    Source := Factory.CreateSource;
-    AssertTrue('Current factory also admits the unbound dataset.', Source <> nil);
-    Source := nil;
+    Rejected := False;
+    try
+      Source := Factory.CreateSource;
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('The unbound dataset must be rejected.', Rejected);
 
     AfterData := ReadBytes(FirstFile);
     AssertEquals(Length(FirstBefore), Length(AfterData));

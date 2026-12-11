@@ -189,8 +189,9 @@ enabling it in the product. Legacy shims remain reference/test material.
     remains functional. Synthetic in-place rebinding confirms the factory
     admits B and does not detect A→B→A. Actual synthetic data-module
     reinitialization confirms the same limitation and partial unbinding on
-    injected close failure. Next, reject inactive Unit18 sources before
-    writer creation; a generation token and controlled mutation ownership
+    injected close failure. The Unit18 factory now rejects inactive sources
+    before writer creation. Next, evaluate bounded connection/transaction
+    identity checks; a generation token and controlled mutation ownership
     remain open. None of these is a permission gate or a configured-switch
     protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
