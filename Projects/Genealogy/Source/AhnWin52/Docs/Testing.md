@@ -528,6 +528,21 @@ the fixture. This did not test non-writable directories, real writers, tenants,
 UI activation, product builds or full suites. No product lease was added. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The held-lock pathname experiment rebuilt the authoritative test project on
+Windows and WSL/Linux GTK2. The 39-case preview suite had zero errors/failures
+and three skips per platform: two unset optional BDE fixtures, plus the
+Unix-only C-locale test on Windows or non-C locale on Linux. On the tested
+Windows filesystem the held synthetic lock file could not be renamed
+(sharing violation, error 32), and an exclusive lock was refused. On Linux
+private tmpfs the rename succeeded and a new exclusive lock was acquired
+on the original pathname while the old shared lock handle remained held.
+The actual preview and the previous synthetic session still returned their
+unchanged expected snapshots; no candidate activation or table replacement
+occurred. The test restores the lock path and checks all three table bytes,
+three empty lock files and the complete inventory. Linux used authenticated
+private Xvfb. No concurrent process, non-cooperating real writer, real tenant,
+product build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

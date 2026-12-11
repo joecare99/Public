@@ -79,7 +79,7 @@ type
     TargetFile, ReplacementFile, OriginalFile: string;
     OriginalMoved, ReplacementMoved, SawBoundary: Boolean;
     LockHeldDuringMoves, LockReleased: Boolean;
-    WriterRejected: Boolean;
+    WriterRejected, WriterAcquired: Boolean;
     AttemptError, CallbackCount: Integer;
     WriterLock: TDBParadoxFamilyLock;
     destructor Destroy; override;
@@ -138,12 +138,19 @@ begin
     WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
     Exit;
   end;
-  if Mode = 5 then
+  if Mode in [5, 6] then
   begin
+    if Mode = 6 then
+    begin
+      OriginalMoved := RenameFile(TargetFile + '.dbparadox.lock', OriginalFile);
+      if not OriginalMoved then
+        AttemptError := GetLastOSError;
+    end;
     AttemptedWriter := nil;
     try
       try
         AttemptedWriter := TDBParadoxFamilyLock.Create(TargetFile);
+        WriterAcquired := AttemptedWriter.Locked;
       except
         on EDBParadoxFamilyLockError do WriterRejected := True;
       end;
@@ -2803,11 +2810,14 @@ var
   Locks: array[0..2] of TDBParadoxFamilyLock;
   Writer: TDBParadoxFamilyLock;
   Candidate: TPreviewInstrumentedDataModule;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule: TGenealogyDataModule;
   After: TMemoryStream;
   Inventory: TStringList;
   Entry: TSearchRec;
   People: TSearchPeople;
-  PartnershipsAvailable, SourceMetadataAvailable, Refused, OptionalMoved: Boolean;
+  PartnershipsAvailable, SourceMetadataAvailable, Refused, OptionalMoved,
+    LockMoved: Boolean;
   I: Integer;
 
   function TablePath(Index: Integer): string;
@@ -2870,6 +2880,20 @@ var
     Stream.Free;
   end;
 
+  procedure RestoreMovedLock;
+  var
+    LockPath, SavedPath: string;
+  begin
+    if not LockMoved then Exit;
+    LockPath := TablePath(1) + '.dbparadox.lock';
+    SavedPath := LockPath + '.saved';
+    if FileExists(LockPath) and not DeleteFile(LockPath) then
+      raise Exception.Create('Could not remove synthetic replacement lock.');
+    if not RenameFile(SavedPath, LockPath) then
+      raise Exception.Create('Could not restore synthetic original lock.');
+    LockMoved := False;
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -2881,10 +2905,12 @@ begin
     Locks[I] := nil;
   end;
   Candidate := nil;
+  Session := nil;
   Writer := nil;
   Inventory := nil;
   After := nil;
   OptionalMoved := False;
+  LockMoved := False;
   try
     WriteSyntheticPreviewTable(TablePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
     WriteSyntheticMarriageTable(TablePath(1), '1950');
@@ -2944,6 +2970,69 @@ begin
     end;
     for I := 0 to 2 do AssertWriterCanLock(I);
 
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directory);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    After := TMemoryStream.Create;
+    AcquireExistingLocks;
+    try
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 6;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.OriginalFile := TablePath(1) + '.dbparadox.lock.saved';
+      Candidate.InitializeReadOnlyPersonSelection(Directory);
+      LockMoved := Candidate.OriginalMoved;
+      AssertEquals(1, Candidate.CallbackCount);
+      AssertTrue(Candidate.SawBoundary);
+      AssertTrue('The original read lock must remain held.', Locks[1].Locked);
+      AssertTrue('The writer attempt must have exactly one outcome.',
+        Candidate.WriterAcquired xor Candidate.WriterRejected);
+      if LockMoved then
+      begin
+        AssertTrue(FileExists(Candidate.OriginalFile));
+        After.LoadFromFile(Candidate.OriginalFile);
+        AssertEquals(0, After.Size);
+        if Candidate.WriterAcquired then
+        begin
+          AssertTrue(FileExists(TablePath(1) + '.dbparadox.lock'));
+          After.Clear;
+          After.LoadFromFile(TablePath(1) + '.dbparadox.lock');
+          AssertEquals(0, After.Size);
+        end;
+      end
+      else
+        AssertTrue('The original lock must exclude the writer when not moved.',
+          Candidate.WriterRejected);
+      ReadSearchSnapshotFromDataModule(Candidate, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertTrue(PartnershipsAvailable and SourceMetadataAvailable);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      AssertTrue(Session.ActiveDataModule = OldModule);
+      ReadSearchSnapshotFromDataModule(OldModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      WriteLn(StdErr, 'Preview held lock pathname: moved=', LockMoved,
+        ' writer_acquired=', Candidate.WriterAcquired,
+        ' writer_rejected=', Candidate.WriterRejected,
+        ' attempt_error=', Candidate.AttemptError);
+    finally
+      if Candidate <> nil then LockMoved := Candidate.OriginalMoved;
+      FreeAndNil(Candidate);
+      ReleaseLocks;
+      RestoreMovedLock;
+    end;
+    FreeAndNil(Session);
+    for I := 0 to 2 do AssertWriterCanLock(I);
+
     OptionalMoved := RenameFile(TablePath(2), TablePath(2) + '.saved');
     AssertTrue('Could not set up the missing optional source.', OptionalMoved);
     AcquireExistingLocks;
@@ -2982,7 +3071,6 @@ begin
       FindClose(Entry);
     end;
     AssertEquals('Unexpected files in synthetic directory.', 6, Inventory.Count);
-    After := TMemoryStream.Create;
     for I := 0 to 2 do
     begin
       AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
@@ -2996,9 +3084,13 @@ begin
       AssertEquals('The synthetic lock file must remain empty.', 0, After.Size);
     end;
   finally
+    if Candidate <> nil then
+      if Candidate.Mode = 6 then LockMoved := Candidate.OriginalMoved;
     Candidate.Free;
+    Session.Free;
     Writer.Free;
     ReleaseLocks;
+    RestoreMovedLock;
     if OptionalMoved and
       not RenameFile(TablePath(2) + '.saved', TablePath(2)) then
       raise Exception.Create('Could not restore the synthetic optional source.');

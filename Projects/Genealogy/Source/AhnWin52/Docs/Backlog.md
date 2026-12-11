@@ -212,10 +212,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     platforms. A test-only lease over three pre-existing lock files excluded
     same-process writer-lock attempts through preview snapshot construction;
     missing or contended locks caused refusal and cleanup. This conditional
-    experiment is not enabled in the product. Next, characterize replacement
-    of a held lock path itself on disposable fixtures; unresolved lock identity,
-    mutation ownership, optional-table and permission contracts remain
-    blockers. This is not a permission gate or configured-switch protocol.
+    experiment is not enabled in the product. On the tested Windows
+    filesystem a held lock path could not be renamed, but on Linux tmpfs
+    renaming it allowed a new exclusive lock while the old read lock remained
+    held. Next, characterize the resulting preview snapshot if a synthetic
+    table is replaced under that new lock. Lock identity, mutation ownership,
+    optional-table and permission contracts remain blockers. This is not a
+    permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
