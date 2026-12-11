@@ -209,11 +209,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     closes the partial candidate and permits retry after release. A synthetic
     replacement performed under that lock and completed before the second
     open nevertheless produced an A-person/B-marriage snapshot on both
-    platforms. Next, inspect whether the provider exposes a non-mutating
-    read lease spanning all preview reads and characterize any viable bounded
-    protocol; missing guarantees remain blockers. Generation, mutation
-    ownership and quiescence remain open. This is not a permission gate or
-    configured-switch protocol.
+    platforms. A test-only lease over three pre-existing lock files excluded
+    same-process writer-lock attempts through preview snapshot construction;
+    missing or contended locks caused refusal and cleanup. This conditional
+    experiment is not enabled in the product. Next, characterize replacement
+    of a held lock path itself on disposable fixtures; unresolved lock identity,
+    mutation ownership, optional-table and permission contracts remain
+    blockers. This is not a permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

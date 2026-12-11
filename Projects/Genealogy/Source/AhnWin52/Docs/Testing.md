@@ -512,6 +512,22 @@ directories were removed. The test records OS refusal without forcing it.
 There was no real concurrent writer, index/memo sidecar, tenant, UI activation,
 product build or full suite. See [AW52-0040](Tickets/AW52-0040.md).
 
+The existing-lock preview lease experiment rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The focused preview suite had 39 cases,
+zero errors/failures and three skips per platform: two unset optional BDE
+fixtures, plus the Unix-only C-locale test on Windows or non-C locale on
+Linux. Linux used authenticated private Xvfb. A test-only helper required
+pre-existing synthetic lock files for all three named paths and held shared
+read locks across actual preview initialization and snapshot construction.
+Same-process exclusive writer-lock attempts failed while held and succeeded
+after release. A missing lock and a held writer caused refusal and released
+earlier locks. The source-table-absent case used its still-present lock file;
+it did not test creation of a table or concurrent processes. Three table files,
+three empty lock files and the complete inventory were checked after restoring
+the fixture. This did not test non-writable directories, real writers, tenants,
+UI activation, product builds or full suites. No product lease was added. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

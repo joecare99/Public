@@ -47,6 +47,7 @@ type
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
+    procedure PreviewExistingReadLocksCharacterizeLease;
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
   end;
@@ -78,6 +79,7 @@ type
     TargetFile, ReplacementFile, OriginalFile: string;
     OriginalMoved, ReplacementMoved, SawBoundary: Boolean;
     LockHeldDuringMoves, LockReleased: Boolean;
+    WriterRejected: Boolean;
     AttemptError, CallbackCount: Integer;
     WriterLock: TDBParadoxFamilyLock;
     destructor Destroy; override;
@@ -122,6 +124,8 @@ begin
 end;
 
 procedure TPreviewInstrumentedDataModule.PersonQueryOpened(DataSet: TDataSet);
+var
+  AttemptedWriter: TDBParadoxFamilyLock;
 begin
   if not SameText(Trim(TSQLQuery(DataSet).SQL.Text), 'SELECT * FROM AWD.DB') then
     Exit;
@@ -132,6 +136,20 @@ begin
   if Mode = 3 then
   begin
     WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
+    Exit;
+  end;
+  if Mode = 5 then
+  begin
+    AttemptedWriter := nil;
+    try
+      try
+        AttemptedWriter := TDBParadoxFamilyLock.Create(TargetFile);
+      except
+        on EDBParadoxFamilyLockError do WriterRejected := True;
+      end;
+    finally
+      AttemptedWriter.Free;
+    end;
     Exit;
   end;
   if not (Mode in [1, 4]) then Exit;
@@ -2771,6 +2789,233 @@ begin
       if not RemoveDir(Directories[I]) then
         raise Exception.Create('Could not remove synthetic preview directory.');
     end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewExistingReadLocksCharacterizeLease;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directory, Paths: string;
+  Before: array[0..2] of TMemoryStream;
+  Locks: array[0..2] of TDBParadoxFamilyLock;
+  Writer: TDBParadoxFamilyLock;
+  Candidate: TPreviewInstrumentedDataModule;
+  After: TMemoryStream;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable, Refused, OptionalMoved: Boolean;
+  I: Integer;
+
+  function TablePath(Index: Integer): string;
+  begin
+    Result := IncludeTrailingPathDelimiter(Directory) + Names[Index];
+  end;
+
+  procedure ReleaseLocks;
+  var
+    Index: Integer;
+  begin
+    for Index := High(Locks) downto Low(Locks) do
+      FreeAndNil(Locks[Index]);
+  end;
+
+  procedure AcquireExistingLocks;
+  var
+    Index: Integer;
+  begin
+    try
+      for Index := Low(Locks) to High(Locks) do
+      begin
+        Locks[Index] := TDBParadoxFamilyLock.Create(TablePath(Index), True);
+        if not Locks[Index].Locked then
+          raise EPreviewSyntheticRefusal.Create('Synthetic lock file is absent.');
+      end;
+    except
+      ReleaseLocks;
+      raise;
+    end;
+  end;
+
+  procedure AssertWriterCanLock(Index: Integer);
+  begin
+    Writer := TDBParadoxFamilyLock.Create(TablePath(Index));
+    try
+      AssertTrue(Writer.Locked);
+    finally
+      FreeAndNil(Writer);
+    end;
+  end;
+
+  procedure AssertWriterIsBlocked(Index: Integer);
+  begin
+    Refused := False;
+    try
+      Writer := TDBParadoxFamilyLock.Create(TablePath(Index));
+    except
+      on EDBParadoxFamilyLockError do Refused := True;
+    end;
+    FreeAndNil(Writer);
+    AssertTrue('The held synthetic read lock must exclude the writer.', Refused);
+  end;
+
+  procedure CreateEmptyLockFile(Index: Integer);
+  var
+    Stream: TFileStream;
+  begin
+    Stream := TFileStream.Create(TablePath(Index) + '.dbparadox.lock', fmCreate);
+    Stream.Free;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-read-lease-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  for I := 0 to 2 do
+  begin
+    Before[I] := nil;
+    Locks[I] := nil;
+  end;
+  Candidate := nil;
+  Writer := nil;
+  Inventory := nil;
+  After := nil;
+  OptionalMoved := False;
+  try
+    WriteSyntheticPreviewTable(TablePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticMarriageTable(TablePath(1), '1950');
+    WriteSyntheticSourceTable(TablePath(2), $16, 4);
+    for I := 0 to 2 do
+    begin
+      Before[I] := TMemoryStream.Create;
+      Before[I].LoadFromFile(TablePath(I));
+      CreateEmptyLockFile(I);
+    end;
+    AssertTrue(DeleteFile(TablePath(1) + '.dbparadox.lock'));
+    Refused := False;
+    try
+      AcquireExistingLocks;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('A missing lock file must not count as a lease.', Refused);
+    AssertFalse(FileExists(TablePath(1) + '.dbparadox.lock'));
+    AssertWriterCanLock(0);
+    CreateEmptyLockFile(1);
+
+    Writer := TDBParadoxFamilyLock.Create(TablePath(1));
+    Refused := False;
+    try
+      AcquireExistingLocks;
+    except
+      on EDBParadoxFamilyLockError do Refused := True;
+    end;
+    AssertTrue('A held writer lock must refuse lease acquisition.', Refused);
+    FreeAndNil(Writer);
+    AssertWriterCanLock(0);
+
+    AcquireExistingLocks;
+    try
+      for I := 0 to 2 do AssertWriterIsBlocked(I);
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 5;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.InitializeReadOnlyPersonSelection(Directory);
+      AssertEquals(1, Candidate.CallbackCount);
+      AssertTrue(Candidate.SawBoundary);
+      AssertTrue('The writer must be excluded between the query opens.',
+        Candidate.WriterRejected);
+      ReadSearchSnapshotFromDataModule(Candidate, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertTrue(PartnershipsAvailable);
+      AssertTrue(SourceMetadataAvailable);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      FreeAndNil(Candidate);
+    finally
+      ReleaseLocks;
+    end;
+    for I := 0 to 2 do AssertWriterCanLock(I);
+
+    OptionalMoved := RenameFile(TablePath(2), TablePath(2) + '.saved');
+    AssertTrue('Could not set up the missing optional source.', OptionalMoved);
+    AcquireExistingLocks;
+    try
+      AssertWriterIsBlocked(2);
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 5;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.InitializeReadOnlyPersonSelection(Directory);
+      AssertTrue(Candidate.SawBoundary and Candidate.WriterRejected);
+      ReadSearchSnapshotFromDataModule(Candidate, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertTrue(PartnershipsAvailable);
+      AssertFalse(SourceMetadataAvailable);
+      FreeAndNil(Candidate);
+    finally
+      ReleaseLocks;
+    end;
+    AssertTrue('Could not restore the synthetic optional source.',
+      RenameFile(TablePath(2) + '.saved', TablePath(2)));
+    OptionalMoved := False;
+    for I := 0 to 2 do AssertWriterCanLock(I);
+
+    Inventory := TStringList.Create;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files in synthetic directory.', 6, Inventory.Count);
+    After := TMemoryStream.Create;
+    for I := 0 to 2 do
+    begin
+      AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
+      AssertTrue(Inventory.IndexOf(Names[I] + '.dbparadox.lock') >= 0);
+      After.Clear;
+      After.LoadFromFile(TablePath(I));
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, After.Size));
+      After.Clear;
+      After.LoadFromFile(TablePath(I) + '.dbparadox.lock');
+      AssertEquals('The synthetic lock file must remain empty.', 0, After.Size);
+    end;
+  finally
+    Candidate.Free;
+    Writer.Free;
+    ReleaseLocks;
+    if OptionalMoved and
+      not RenameFile(TablePath(2) + '.saved', TablePath(2)) then
+      raise Exception.Create('Could not restore the synthetic optional source.');
+    Inventory.Free;
+    After.Free;
+    for I := 0 to 2 do Before[I].Free;
+    for I := 0 to 2 do
+    begin
+      Paths := TablePath(I) + '.dbparadox.lock';
+      if FileExists(Paths) and not DeleteFile(Paths) then
+        raise Exception.Create('Could not remove synthetic lock file.');
+      Paths := TablePath(I);
+      if FileExists(Paths) and not DeleteFile(Paths) then
+        raise Exception.Create('Could not remove synthetic preview file.');
+    end;
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove synthetic preview directory.');
   end;
 end;
 
