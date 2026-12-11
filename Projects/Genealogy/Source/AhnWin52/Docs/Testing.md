@@ -454,6 +454,20 @@ files per directory are empty preflight placeholders. No real tenant, native
 dialog, writer, product build or full suite was tested. This does not prove a
 general snapshot guarantee. See [AW52-0040](Tickets/AW52-0040.md).
 
+The synthetic cross-table replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. Data-module
+initialization passed 20 Windows and 22 Linux cases without errors, failures
+or skips. Baseline opens independently read each directory's two synthetic
+tables. Both platforms permitted replacement of A's second table with B's
+after A's first table was opened; the same connection and transaction then
+returned A's first and B's second values. OS refusal and database open errors
+are recorded, not bypassed. After restoration and closure, both complete
+four-file inventories and all eight files' bytes match; both directories are
+removed. The tables have no indexes or memos, two files per directory are
+empty preflight placeholders, and the actual preview was not exercised. No
+real tenant, concurrent writer, native dialog, product build or full suite
+was tested. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
