@@ -3888,7 +3888,8 @@ begin
       (Expected = 'writer-blocked') or (Expected = 'writer-available') or
       (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
       (Expected = 'writer-record') or (Expected = 'writer-publish-partial') or
-      (Expected = 'writer-publish-complete') or (Expected = 'reader-pending') or
+      (Expected = 'writer-publish-complete') or (Expected = 'writer-publish-change') or
+      (Expected = 'reader-pending') or
       (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
       (Expected = 'record-valid') or (Expected = 'record-invalid') or
       (Expected = 'published-valid') or (Expected = 'published-invalid') or
@@ -3985,7 +3986,7 @@ begin
     end;
     if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
       (Expected = 'writer-record') or (Expected = 'writer-publish-partial') or
-      (Expected = 'writer-publish-complete') then
+      (Expected = 'writer-publish-complete') or (Expected = 'writer-publish-change') then
     begin
       Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
       AssertTrue(FileExists(Path));
@@ -4005,14 +4006,16 @@ begin
         AssertTrue(TenantWriter.Locked);
         if (Expected = 'writer-marked') or (Expected = 'writer-record') or
           (Expected = 'writer-publish-partial') or
-          (Expected = 'writer-publish-complete') then
+          (Expected = 'writer-publish-complete') or
+          (Expected = 'writer-publish-change') then
         begin
           AssertFalse(FileExists(PendingMarker));
           Stream := TFileStream.Create(PendingMarker, fmCreate);
           Stream.Free;
         end;
         if (Expected = 'writer-publish-partial') or
-          (Expected = 'writer-publish-complete') then
+          (Expected = 'writer-publish-complete') or
+          (Expected = 'writer-publish-change') then
         begin
           Writer := TDBParadoxFamilyLock.Create(FilePath(0));
           AssertTrue(Writer.Locked);
@@ -4029,12 +4032,19 @@ begin
             PublicationStream.WriteBuffer(PublicationData[1], Length(PublicationData));
             PublicationStream.Free;
           end;
-          ResultPath := IncludeTrailingPathDelimiter(Directory) +
-            'writer-publication.done';
-          AssertFalse(FileExists(ResultPath));
-          Stream := TFileStream.Create(ResultPath, fmCreate);
-          Stream.Free;
-          Halt(74);
+          if Expected <> 'writer-publish-change' then
+          begin
+            ResultPath := IncludeTrailingPathDelimiter(Directory) +
+              'writer-publication.done';
+            AssertFalse(FileExists(ResultPath));
+            Stream := TFileStream.Create(ResultPath, fmCreate);
+            Stream.Free;
+            Halt(74);
+          end;
+          AssertTrue('The writer must validate its record before changing a table.',
+            PublishedRecordIsValid(False));
+          FreeAndNil(Writer);
+          FreeAndNil(RecordLines);
         end;
         if Expected = 'writer-record' then
         begin
@@ -4356,6 +4366,37 @@ begin
     RunChild('publication-complete');
     RunChild('reader-pending');
     VerifyPublicationRefusalAndCleanup;
+    Interrupted := RunInterruptedWriter('writer-publish-change');
+    AssertTrue(FileExists(PendingMarker));
+    AssertTrue(FileExists(TenantAnchor + '.record'));
+    if Interrupted then
+    begin
+      RunChild('published-valid');
+      RunChild('reader-pending');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(0), Before[3]);
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(TenantWriter.Locked);
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(Writer.Locked);
+        RestoreTables;
+        AssertTrue(DeleteFile(TenantAnchor + '.record'));
+        VerifyRestoredTables;
+        AssertTrue(DeleteFile(PendingMarker));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+    WriteLn(StdErr, 'Writer-published record after first family change: interrupted=',
+      Interrupted);
+    InterruptionAttempted := False;
     CheckRefusedPublication;
     VariantLines := TStringList.Create;
     VariantLines.Assign(RecordLines);

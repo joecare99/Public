@@ -777,6 +777,24 @@ no flush/directory-sync ordering, durable publication, record authenticity,
 real tenant, actual SQLDB writer, product build or full suite was established.
 The test uses MD5 only for bounded comparison, not trusted integrity.
 
+A follow-up uses the synthetic writer's own complete record: under the tenant
+anchor it writes, closes and validates the record, replaces the person family
+under its family lock and deliberately exits before changing marriage. A
+separate process validates the record and exact post-change inventory; another
+reader is refused by the marker. The parent verifies the old session, saved
+original and replacement bytes, then uses its in-memory move flags to restore
+and check the five-file fixture under tenant-then-family locks. No separate
+process restores it.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. Both tested filesystems permitted the synthetic moves. The MD5 record
+is not an authenticity guarantee, and deliberate exit is not OS-crash or
+power-loss evidence. No durable flush/order, generic recovery, real tenant,
+actual SQLDB writer, product build or full suite was established.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
