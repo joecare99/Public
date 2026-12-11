@@ -1,31 +1,39 @@
 unit AHNGeschwister;
 
 {-------------------------------------------------------------------------------
-  W3 continuation (2026-12-10): frame for the "Geschwister" tab (TabSheet5).
+  W3-Zielarchitektur, Schritt 6: frame for the "Geschwister" tab (TabSheet5).
 
   The frame owns Label26 and StringGrid4 and all local view behaviour:
-  title centring, grid clearing/row output and the double-click that asks
-  the host to open a person.  It has no hidden access to global Form1 and
-  does not read DataModule2; the host passes the context explicitly.  The
-  formatting rules live in AHNGeschwisterVM.
+  setting the caption with its original centring, grid clearing/row output
+  and the double-click that reports the cell to the event chain. It has no
+  hidden access to global Form1 and does not read DataModule2; the host
+  passes the context explicitly through the lists of AHNGeschwisterSignale.
+  The formatted texts and rules live in AHNGeschwisterVM.
+
+  Titel, Zeilen, Leerung und die Gitter-Geometrie laufen ueber die Kette
+  Host -> Ereignis -> ViewModel -> Aktion -> View; der Doppelklick meldet
+  auf der eigenen Liste (Sender bleibt der Frame, wie der alte Host-
+  Callback). Verheiratet wird nur in AHNGeschwisterVerdrahtung.pas.
 -------------------------------------------------------------------------------}
 
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, Grids, Controls, Forms, AHNGeschwisterVM;
+  SysUtils, Classes, StdCtrls, Grids, Controls, Forms,
+  AHNGeschwisterSignale, AHNGeschwisterVM;
 
 type
-  TGeschwisterPersonEvent = procedure(Sender: TObject; ANummer: Integer) of object;
-
   TGeschwisterFrame = class(TFrame)
   private
-    FOnPersonOeffnen: TGeschwisterPersonEvent;
+    FVM: TGeschwisterViewModel;
+    FDoppelklickListe: TGeschwisterDoppelklickListe;
   published
     Label26: TLabel;      //474 (original component address)
     StringGrid4: TStringGrid;  //478 (original component address)
     procedure GeschwisterDoppelklick(Sender: TObject);
   public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure SetzeSpaltenbreiten;
     procedure SetzeZeilenhoehe(AHoehe: Integer);
     procedure SkaliereSpalten(AFaktor: Double);
@@ -35,13 +43,75 @@ type
     procedure SetzeZeile(AZeile: Integer;
       const AZeilenDaten: TGeschwisterZeile; const AKennung: AnsiString);
     function ZeilenAnzahl: Integer;
-    property OnPersonOeffnen: TGeschwisterPersonEvent read FOnPersonOeffnen
-      write FOnPersonOeffnen;
+    { Der View kennt sein ViewModel und abonniert dessen Aktionslisten. }
+    procedure VerbindeViewModel(AVM: TGeschwisterViewModel);
+    procedure ViewTitelAusfuehren(Sender: TObject; const AText: AnsiString;
+      AKontextBreite: Integer);
+    procedure ViewLeerenAusfuehren(Sender: TObject);
+    procedure ViewZeilenhoeheAusfuehren(Sender: TObject; AHoehe: Integer);
+    procedure ViewSkalierenAusfuehren(Sender: TObject; AFaktor: Double);
+    procedure ViewSpaltenbreitenAusfuehren(Sender: TObject);
+    procedure ViewZeileAusfuehren(Sender: TObject; AZeile: Integer;
+      const AZeilenDaten: TGeschwisterZeile; const AKennung: AnsiString);
+    property VM: TGeschwisterViewModel read FVM;
+    { Vom View ausgehende Meldung; das VM abonniert sie. }
+    property DoppelklickEreignisse: TGeschwisterDoppelklickListe
+      read FDoppelklickListe;
   end;
 
 implementation
 
 {$R ..\Forms\Geschwister.dfm}
+
+constructor TGeschwisterFrame.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FDoppelklickListe := TGeschwisterDoppelklickListe.Create;
+end;
+
+destructor TGeschwisterFrame.Destroy;
+begin
+  { Erst abbestellen, dann deaktivieren - sonst bleibt ein TMethod-Zeiger
+    auf diesen Frame bzw. seine Liste haengen. }
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abbestellen(ViewTitelAusfuehren);
+    FVM.AktionLeeren.Abbestellen(ViewLeerenAusfuehren);
+    FVM.AktionZeilen.Abbestellen(ViewZeileAusfuehren);
+    FVM.AktionZeilenhoehe.Abbestellen(ViewZeilenhoeheAusfuehren);
+    FVM.AktionSkalieren.Abbestellen(ViewSkalierenAusfuehren);
+    FVM.AktionSpaltenbreiten.Abbestellen(ViewSpaltenbreitenAusfuehren);
+    { Das VM bestellt sich in Destroy von FDoppelklickListe ab. }
+    FVM.Free;
+    FVM := nil;
+  end;
+  FDoppelklickListe.Free;
+  inherited Destroy;
+end;
+
+procedure TGeschwisterFrame.VerbindeViewModel(AVM: TGeschwisterViewModel);
+begin
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abbestellen(ViewTitelAusfuehren);
+    FVM.AktionLeeren.Abbestellen(ViewLeerenAusfuehren);
+    FVM.AktionZeilen.Abbestellen(ViewZeileAusfuehren);
+    FVM.AktionZeilenhoehe.Abbestellen(ViewZeilenhoeheAusfuehren);
+    FVM.AktionSkalieren.Abbestellen(ViewSkalierenAusfuehren);
+    FVM.AktionSpaltenbreiten.Abbestellen(ViewSpaltenbreitenAusfuehren);
+    FVM.Free;
+  end;
+  FVM := AVM;
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abonnieren(ViewTitelAusfuehren);
+    FVM.AktionLeeren.Abonnieren(ViewLeerenAusfuehren);
+    FVM.AktionZeilen.Abonnieren(ViewZeileAusfuehren);
+    FVM.AktionZeilenhoehe.Abonnieren(ViewZeilenhoeheAusfuehren);
+    FVM.AktionSkalieren.Abonnieren(ViewSkalierenAusfuehren);
+    FVM.AktionSpaltenbreiten.Abonnieren(ViewSpaltenbreitenAusfuehren);
+  end;
+end;
 
 procedure TGeschwisterFrame.SetzeSpaltenbreiten;
 begin
@@ -121,10 +191,52 @@ procedure TGeschwisterFrame.GeschwisterDoppelklick(Sender: TObject);
 var
   zelle: AnsiString;
 begin
+  { Original binding StringGrid4.OnDblClick = StringGrid4DblClick (005E7654).
+    The numbered-cell rule lives in the view model: the frame always reports
+    the first cell on its own list; the view model filters it and forwards
+    the number to the host. }
   zelle := StringGrid4.Cells[0, StringGrid4.Row];
-  if TGeschwisterViewModel.IstNummerZelle(zelle) and
-     Assigned(FOnPersonOeffnen) then
-    FOnPersonOeffnen(Self, StrToInt(zelle));
+  FDoppelklickListe.Melden(Self, zelle);
+end;
+
+procedure TGeschwisterFrame.ViewTitelAusfuehren(Sender: TObject;
+  const AText: AnsiString; AKontextBreite: Integer);
+begin
+  SetzeTitel(AText, AKontextBreite);
+end;
+
+procedure TGeschwisterFrame.ViewLeerenAusfuehren(Sender: TObject);
+begin
+  Leere;
+end;
+
+procedure TGeschwisterFrame.ViewZeilenhoeheAusfuehren(Sender: TObject;
+  AHoehe: Integer);
+begin
+  SetzeZeilenhoehe(AHoehe);
+end;
+
+procedure TGeschwisterFrame.ViewSkalierenAusfuehren(Sender: TObject;
+  AFaktor: Double);
+begin
+  SkaliereSpalten(AFaktor);
+end;
+
+procedure TGeschwisterFrame.ViewSpaltenbreitenAusfuehren(Sender: TObject);
+begin
+  SetzeSpaltenbreiten;
+end;
+
+procedure TGeschwisterFrame.ViewZeileAusfuehren(Sender: TObject;
+  AZeile: Integer; const AZeilenDaten: TGeschwisterZeile;
+  const AKennung: AnsiString);
+begin
+  { Original: pro Zeile zuerst SetzeZeilenAnzahl(zeile), dann SetzeZeile.
+    Auf dem Rueckweg stellt der View die Zeilenzahl selbst sicher - das
+    Gitter waechst monoton und steht am Ende exakt so wie im Original. }
+  if StringGrid4.RowCount < AZeile then
+    StringGrid4.RowCount := AZeile;
+  SetzeZeile(AZeile, AZeilenDaten, AKennung);
 end;
 
 end.

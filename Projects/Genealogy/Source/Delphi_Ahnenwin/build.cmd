@@ -81,6 +81,8 @@ if /I "%1"=="-unit" (
   if /I "%2"=="BilderGalerie" set "UNITNAME=AHNBilderGalerie"
   if /I "%2"=="Geschwister" set "UNITNAME=AHNGeschwister"
   if /I "%2"=="GeschwisterVM" set "UNITNAME=AHNGeschwisterVM"
+  if /I "%2"=="GeschwisterSignale" set "UNITNAME=AHNGeschwisterSignale"
+  if /I "%2"=="GeschwisterVerdrahtung" set "UNITNAME=AHNGeschwisterVerdrahtung"
   if /I "%2"=="Text" set "UNITNAME=AHNText"
   if /I "%2"=="TextVM" set "UNITNAME=AHNTextVM"
   if /I "%2"=="TextSignale" set "UNITNAME=AHNTextSignale"
