@@ -12,7 +12,7 @@
     <BuildModes Count="1">
       <Item1 Name="Default" Default="True"/>
     </BuildModes>
-    <RequiredPackages Count="6">
+    <RequiredPackages Count="7">
       <Item1>
         <PackageName Value="FCL"/>
       </Item1>
@@ -31,6 +31,9 @@
       <Item6>
         <PackageName Value="lazreport"/>
       </Item6>
+      <Item7>
+        <PackageName Value="DBParadox"/>
+      </Item7>
     </RequiredPackages>
     <Units Count="148">
       <Unit0>
@@ -674,8 +677,8 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Sys;..\Source\AhnWin52\wPDF\Components;..\Source\AhnWin52\wPDF\Engine;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Model;..\Source\AhnWin52\Services;..\Source\AhnWin52\Relationships;..\Source\AhnWin52\Test;..\Source\AhnWin52\Reports;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\ThirdParty\mORMot2\src;..\Source\AhnWin52\ThirdParty\mORMot2\src\core;..\Source\AhnWin52\ThirdParty\mORMot2\src\ui;..\Source\AhnWin52\ThirdParty\mORMot2\src\lib;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\DBTables;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\BrowserCommands;..\Source\AhnWin52Tests;..\..\..\Components\Source;..\..\..\Components\Source\DBParadox;$(FPCSrcDir)\packages\pxlib\src;$(FPCSrcDir)\packages\fcl-db\src\paradox"/>
-      <UnitOutputDirectory Value="..\bin\$(TargetCPU)-$(TargetOS)\units"/>
+      <OtherUnitFiles Value="..\Source\AhnWin52;..\Source\AhnWin52\Sys;..\Source\AhnWin52\wPDF\Components;..\Source\AhnWin52\wPDF\Engine;..\Source\AhnWin52\Forms;..\Source\AhnWin52\Model;..\Source\AhnWin52\Services;..\Source\AhnWin52\Relationships;..\Source\AhnWin52\Test;..\Source\AhnWin52\Reports;..\Source\AhnWin52\DataModules;..\Source\AhnWin52\ThirdParty\mORMot2\src;..\Source\AhnWin52\ThirdParty\mORMot2\src\core;..\Source\AhnWin52\ThirdParty\mORMot2\src\ui;..\Source\AhnWin52\ThirdParty\mORMot2\src\lib;..\Source\AhnWin52\ViewModels;..\Source\AhnWin52\ViewModels\Interfaces;..\Source\AhnWin52\Compat\DBTables;..\Source\AhnWin52\Compat\QuickReport;..\Source\AhnWin52\Compat\BrowserCommands;..\Source\AhnWin52Tests;..\..\..\Components\Source;$(LazarusDir)\components\lazreport\source\addons\lrFclPDFExport"/>
+      <UnitOutputDirectory Value="..\bin\$(TargetCPU)-$(TargetOS)\units-AhnWin52Tests"/>
     </SearchPaths>
     <Other>
       <CustomOptions Value="-dNO_USE_PDFSECURITY -dNO_USE_UNISCRIBE -dZLIBPAS -dNOLIBDEFLATESTATIC"/>

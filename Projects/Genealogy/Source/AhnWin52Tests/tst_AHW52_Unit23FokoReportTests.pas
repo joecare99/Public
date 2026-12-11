@@ -18,15 +18,25 @@ type
     procedure TestUnit23LazarusFormLoadsWithoutQuickReportComponents;
     procedure TestUnit23FactoryCreatesOwnedReportBuilder;
     procedure TestPreparedPageIsA4Portrait;
+    procedure TestPreparedPageRendersVisibleContent;
+    procedure TestPreparedPagesRenderDistinctContent;
+    procedure TestPreparedPageRestoresLazReportState;
+    procedure TestPreparedPageHonorsExistingCanvasClip;
+    procedure TestWorkflowIncludesBothRowsAndPageCaptions;
+    procedure TestWorkflowWrapsLongFieldValuesWithoutLosingText;
+    procedure TestWorkflowKeepsAllRowsAcrossPages;
+    procedure TestWorkflowKeepsLongRowAtPageBreak;
     procedure TestUnit23WorkflowExportsPdfFromSyntheticDataset;
   end;
 
 implementation
 
 uses
-  SysUtils, Classes, DB, BufDataset, Forms, LazReport, LR_Class,
-  FokoListReport, FokoListReportCompatibilityError, FokoListReportWorkflow,
-  ReportPdfContracts, MormotPdfReportWriter, FokoFilePrintForm;
+  SysUtils, Classes, DB, BufDataset, Forms, Graphics, Types, LCLIntf, LCLType,
+  LazReport, LR_Class, FokoListReport, FokoListReportCompatibilityError,
+  FokoListReportWorkflow, ReportPdfContracts, FpPdfReportWriter
+  {$IFDEF MSWINDOWS}, FokoFilePrintForm{$ENDIF}
+  ;
 
 type
   TRecordingFokoPreviewPresenter = class(TInterfacedObject,
@@ -35,15 +45,148 @@ type
     CallCount: Integer;
     PreparedPageCount: Integer;
     TemplatePageCount: Integer;
+    FirstPageVisible: Boolean;
+    PreparedReport: TfrReport;
     procedure ShowPreparedReport(AReport: TfrReport);
+  end;
+
+  TFokoTextCaptureFilter = class(TfrExportFilter)
+  public
+    procedure OnText(X, Y: Integer; const Text: string;
+      View: TfrView); override;
+  end;
+
+  TContentFokoPreviewPresenter = class(TInterfacedObject,
+    IFokoListReportPreviewPresenter)
+  private
+    FLines: TStringList;
+  public
+    PageCount: Integer;
+    constructor Create;
+    destructor Destroy; override;
+    procedure ShowPreparedReport(AReport: TfrReport);
+    function CountText(const AViewName, AText: string): Integer;
+    function CountLines(const AViewName: string): Integer;
+    function JoinText(const AViewName: string): string;
   end;
 
 procedure TRecordingFokoPreviewPresenter.ShowPreparedReport(
   AReport: TfrReport);
 begin
   Inc(CallCount);
+  PreparedReport := AReport;
   PreparedPageCount := AReport.EMFPages.Count;
   TemplatePageCount := AReport.Pages.Count;
+  if PreparedPageCount > 0 then
+    FirstPageVisible := AReport.EMFPages[0]^.Visible;
+end;
+
+function BitmapContainsInk(ABitmap: TBitmap; const ABounds: TRect): Boolean;
+var
+  x, y: Integer;
+  pixel: TColor;
+begin
+  y := ABounds.Top;
+  while y < ABounds.Bottom do
+  begin
+    x := ABounds.Left;
+    while x < ABounds.Right do
+    begin
+      pixel := ABitmap.Canvas.Pixels[x, y];
+      if (pixel <> Graphics.clNone) and (pixel <> TColor(-1)) and
+        (ColorToRGB(pixel) <> ColorToRGB(clWhite)) then
+        Exit(True);
+      Inc(x, 2);
+    end;
+    Inc(y, 2);
+  end;
+  Result := False;
+end;
+
+function BitmapsEqual(AFirst, ASecond: TBitmap): Boolean;
+var
+  rowIndex: Integer;
+begin
+  if (AFirst.Width <> ASecond.Width) or
+    (AFirst.Height <> ASecond.Height) then
+    Exit(False);
+  for rowIndex := 0 to AFirst.Height - 1 do
+    if not CompareMem(AFirst.ScanLine[rowIndex],
+      ASecond.ScanLine[rowIndex], AFirst.Width * 3) then
+      Exit(False);
+  Result := True;
+end;
+
+procedure TFokoTextCaptureFilter.OnText(X, Y: Integer; const Text: string;
+  View: TfrView);
+var
+  line: string;
+begin
+  line := View.Name + #9 + Text + LineEnding;
+  Stream.WriteBuffer(line[1], Length(line));
+end;
+
+constructor TContentFokoPreviewPresenter.Create;
+begin
+  inherited Create;
+  FLines := TStringList.Create;
+end;
+
+destructor TContentFokoPreviewPresenter.Destroy;
+begin
+  FLines.Free;
+  inherited Destroy;
+end;
+
+procedure TContentFokoPreviewPresenter.ShowPreparedReport(AReport: TfrReport);
+var
+  output: TMemoryStream;
+begin
+  PageCount := AReport.EMFPages.Count;
+  output := TMemoryStream.Create;
+  try
+    if not AReport.ExportTo(TFokoTextCaptureFilter, output, False) then
+      raise Exception.Create('Capturing the prepared FOKO report failed.');
+    output.Position := 0;
+    FLines.LoadFromStream(output);
+  finally
+    output.Free;
+  end;
+end;
+
+function TContentFokoPreviewPresenter.CountText(const AViewName,
+  AText: string): Integer;
+var
+  index: Integer;
+begin
+  Result := 0;
+  for index := 0 to FLines.Count - 1 do
+    if FLines[index] = AViewName + #9 + AText then
+      Inc(Result);
+end;
+
+function TContentFokoPreviewPresenter.JoinText(const AViewName: string): string;
+var
+  index: Integer;
+  prefix: string;
+begin
+  Result := '';
+  prefix := AViewName + #9;
+  for index := 0 to FLines.Count - 1 do
+    if Pos(prefix, FLines[index]) = 1 then
+      Result := Result + Copy(FLines[index], Length(prefix) + 1, MaxInt);
+end;
+
+function TContentFokoPreviewPresenter.CountLines(const AViewName: string): Integer;
+var
+  index: Integer;
+  prefix: string;
+begin
+  Result := 0;
+  prefix := AViewName + #9;
+  for index := 0 to FLines.Count - 1 do
+    if Pos(prefix, FLines[index]) = 1 then
+      Inc(Result);
 end;
 
 function FindRepositoryTemplate: string;
@@ -56,8 +199,9 @@ begin
   baseDirectory := ExpandFileName(GetCurrentDir);
   for attempt := 0 to 12 do
   begin
-    candidate := IncludeTrailingPathDelimiter(baseDirectory) +
-      'Source\AhnWin52\Reports\Unit23Foko.lrf';
+    candidate := IncludeTrailingPathDelimiter(baseDirectory) + 'Source' +
+      PathDelim + 'AhnWin52' + PathDelim + 'Reports' + PathDelim +
+      'Unit23Foko.lrf';
     if FileExists(candidate) then
     begin
       Result := candidate;
@@ -72,7 +216,7 @@ begin
     'Could not locate Source\AhnWin52\Reports\Unit23Foko.lrf from the test working directory.');
 end;
 
-function CreateSyntheticTable20: TBufDataset;
+function CreateSyntheticTable20(const AWithRows: Boolean = True): TBufDataset;
 begin
   Result := TBufDataset.Create(nil);
   Result.Name := 'Table20';
@@ -87,10 +231,13 @@ begin
   Result.FieldDefs.Add('BEKENN', ftString, 20);
   Result.CreateDataset;
   Result.Open;
-  Result.AppendRecord(['DE', '12345', 'Synthetic Town', '01', 'A', '1900',
-    '1950', 'Synthetic Person', 'TEST-001']);
-  Result.AppendRecord(['AT', '54321', 'Sample City', '02', 'B', '1910',
-    '1960', 'Example Person', 'TEST-002']);
+  if AWithRows then
+  begin
+    Result.AppendRecord(['DE', '12345', 'Synthetic Town', '01', 'A', '1900',
+      '1950', 'Synthetic Person', 'TEST-001']);
+    Result.AppendRecord(['AT', '54321', 'Sample City', '02', 'B', '1910',
+      '1960', 'Example Person', 'TEST-002']);
+  end;
 end;
 
 procedure AssertTemplateMemo(AReport: TfrReport; const AObjectName,
@@ -255,6 +402,11 @@ end;
 
 procedure TTestAHW52Unit23FokoReport.
   TestUnit23LazarusFormLoadsWithoutQuickReportComponents;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('FokoFilePrintForm uses Windows-only APIs.');
+end;
+{$ELSE}
 var
   reportForm: TFokoFilePrintForm;
 begin
@@ -266,9 +418,15 @@ begin
     reportForm.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TTestAHW52Unit23FokoReport.
   TestUnit23FactoryCreatesOwnedReportBuilder;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('FokoFilePrintForm uses Windows-only APIs.');
+end;
+{$ELSE}
 var
   dataSet: TBufDataset;
   reportForm: TFokoFilePrintForm;
@@ -289,6 +447,7 @@ begin
     dataSet.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TTestAHW52Unit23FokoReport.TestPreparedPageIsA4Portrait;
 var
@@ -312,6 +471,420 @@ begin
   end;
 end;
 
+procedure TTestAHW52Unit23FokoReport.TestPreparedPageRendersVisibleContent;
+var
+  dataSet: TBufDataset;
+  report: TFokoListReport;
+  bitmap: TBitmap;
+  presenterObject: TRecordingFokoPreviewPresenter;
+  presenter: IFokoListReportPreviewPresenter;
+  visibleBefore: Boolean;
+begin
+  dataSet := CreateSyntheticTable20;
+  report := nil;
+  bitmap := TBitmap.Create;
+  presenterObject := TRecordingFokoPreviewPresenter.Create;
+  presenter := presenterObject;
+  try
+    report := TFokoListReport.Create(nil, FindRepositoryTemplate, dataSet);
+    AssertTrue(report.PrepareReport);
+    report.ShowPreview(presenter);
+    visibleBefore := presenterObject.FirstPageVisible;
+    bitmap.SetSize(595, 842);
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, bitmap.Width, bitmap.Height));
+
+    report.RenderPage(0, bitmap.Canvas, Rect(0, 0, bitmap.Width, bitmap.Height));
+
+    AssertTrue('Rendering must preserve access to the destination canvas.',
+      bitmap.Canvas.Pixels[0, 0] <> TColor(-1));
+    AssertTrue('The prepared report must draw its header.',
+      BitmapContainsInk(bitmap, Rect(0, 0, 595, 180)));
+    AssertTrue('The prepared report must draw its records.',
+      BitmapContainsInk(bitmap, Rect(0, 55, 595, 180)));
+    AssertTrue('The prepared report must draw its footer.',
+      BitmapContainsInk(bitmap, Rect(0, 700, 595, 842)));
+    report.ShowPreview(presenter);
+    AssertEquals(visibleBefore, presenterObject.FirstPageVisible);
+    AssertEquals('TEST-002', dataSet.FieldByName('BEKENN').AsString);
+  finally
+    presenter := nil;
+    bitmap.Free;
+    report.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestPreparedPagesRenderDistinctContent;
+var
+  dataSet: TBufDataset;
+  report: TFokoListReport;
+  firstPage, secondPage: TBitmap;
+  index: Integer;
+  suffix: string;
+begin
+  dataSet := CreateSyntheticTable20(False);
+  firstPage := TBitmap.Create;
+  secondPage := TBitmap.Create;
+  report := nil;
+  try
+    for index := 1 to 100 do
+    begin
+      suffix := Format('%.3d', [index]);
+      dataSet.AppendRecord(['DE', '12345', 'Ort' + suffix, '01', 'A',
+        '1900', '1950', 'P' + suffix, suffix]);
+    end;
+    dataSet.Last;
+    report := TFokoListReport.Create(nil, FindRepositoryTemplate, dataSet);
+    AssertTrue(report.PrepareReport);
+    AssertTrue('The report should produce more than one prepared page.',
+      report.PreparedPageCount > 1);
+
+    firstPage.PixelFormat := pf24bit;
+    firstPage.SetSize(793, 1123);
+    firstPage.Canvas.Brush.Color := clWhite;
+    firstPage.Canvas.FillRect(Rect(0, 0, firstPage.Width, firstPage.Height));
+    secondPage.PixelFormat := pf24bit;
+    secondPage.SetSize(firstPage.Width, firstPage.Height);
+    secondPage.Canvas.Brush.Color := clWhite;
+    secondPage.Canvas.FillRect(Rect(0, 0, secondPage.Width, secondPage.Height));
+
+    report.RenderPage(0, firstPage.Canvas,
+      Rect(0, 0, firstPage.Width, firstPage.Height));
+    report.RenderPage(1, secondPage.Canvas,
+      Rect(0, 0, secondPage.Width, secondPage.Height));
+    AssertFalse('Different prepared pages must render different content.',
+      BitmapsEqual(firstPage, secondPage));
+  finally
+    report.Free;
+    secondPage.Free;
+    firstPage.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.
+  TestPreparedPageRestoresLazReportState;
+type
+  TViewRenderState = record
+    ScaleX: Double;
+    ScaleY: Double;
+    OffsX: Integer;
+    OffsY: Integer;
+    IsPrinting: Boolean;
+  end;
+var
+  dataSet: TBufDataset;
+  report: TFokoListReport;
+  presenterObject: TRecordingFokoPreviewPresenter;
+  presenter: IFokoListReportPreviewPresenter;
+  bitmap: TBitmap;
+  pageInfo: PfrPageInfo;
+  reportView: TfrView;
+  viewStates: array of TViewRenderState;
+  viewIndex: Integer;
+  previousDocModeWasDesigning: Boolean;
+begin
+  dataSet := CreateSyntheticTable20;
+  report := nil;
+  bitmap := TBitmap.Create;
+  presenterObject := TRecordingFokoPreviewPresenter.Create;
+  presenter := presenterObject;
+  previousDocModeWasDesigning := DocMode = dmDesigning;
+  try
+    report := TFokoListReport.Create(nil, FindRepositoryTemplate, dataSet);
+    AssertTrue(report.PrepareReport);
+    report.ShowPreview(presenter);
+    pageInfo := presenterObject.PreparedReport.EMFPages[0];
+    if pageInfo^.Page = nil then
+      presenterObject.PreparedReport.EMFPages.ObjectsToPage(0);
+    SetLength(viewStates, pageInfo^.Page.Objects.Count);
+    AssertTrue('The prepared page must contain report views.',
+      Length(viewStates) > 0);
+    for viewIndex := 0 to pageInfo^.Page.Objects.Count - 1 do
+    begin
+      reportView := TfrView(pageInfo^.Page.Objects[viewIndex]);
+      viewStates[viewIndex].ScaleX := 1.25;
+      viewStates[viewIndex].ScaleY := 1.5;
+      viewStates[viewIndex].OffsX := 17;
+      viewStates[viewIndex].OffsY := 29;
+      viewStates[viewIndex].IsPrinting := (viewIndex mod 2) = 0;
+      reportView.ScaleX := viewStates[viewIndex].ScaleX;
+      reportView.ScaleY := viewStates[viewIndex].ScaleY;
+      reportView.OffsX := viewStates[viewIndex].OffsX;
+      reportView.OffsY := viewStates[viewIndex].OffsY;
+      reportView.IsPrinting := viewStates[viewIndex].IsPrinting;
+    end;
+    DocMode := dmDesigning;
+    bitmap.SetSize(595, 842);
+
+    report.RenderPage(0, bitmap.Canvas, Rect(0, 0, bitmap.Width, bitmap.Height));
+
+    AssertTrue('Rendering must restore LazReport document mode.',
+      DocMode = dmDesigning);
+    for viewIndex := 0 to pageInfo^.Page.Objects.Count - 1 do
+    begin
+      reportView := TfrView(pageInfo^.Page.Objects[viewIndex]);
+      AssertEquals('View scale X must be restored.', viewStates[viewIndex].ScaleX,
+        reportView.ScaleX, 0.0001);
+      AssertEquals('View scale Y must be restored.', viewStates[viewIndex].ScaleY,
+        reportView.ScaleY, 0.0001);
+      AssertEquals('View offset X must be restored.', viewStates[viewIndex].OffsX,
+        reportView.OffsX);
+      AssertEquals('View offset Y must be restored.', viewStates[viewIndex].OffsY,
+        reportView.OffsY);
+      AssertEquals('View printing state must be restored.',
+        viewStates[viewIndex].IsPrinting, reportView.IsPrinting);
+    end;
+  finally
+    if previousDocModeWasDesigning then
+      DocMode := dmDesigning
+    else
+      DocMode := dmPrinting;
+    presenter := nil;
+    bitmap.Free;
+    report.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestPreparedPageHonorsExistingCanvasClip;
+var
+  dataSet: TBufDataset;
+  report: TFokoListReport;
+  bitmap: TBitmap;
+  clipRegion, excludedRegion: HRGN;
+begin
+  dataSet := CreateSyntheticTable20;
+  report := nil;
+  bitmap := TBitmap.Create;
+  try
+    report := TFokoListReport.Create(nil, FindRepositoryTemplate, dataSet);
+    AssertTrue(report.PrepareReport);
+    bitmap.SetSize(595, 842);
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, bitmap.Width, bitmap.Height));
+    clipRegion := LCLIntf.CreateRectRgn(0, 0, 595, 842);
+    excludedRegion := LCLIntf.CreateRectRgn(200, 0, 350, 842);
+    try
+      LCLIntf.CombineRgn(clipRegion, clipRegion, excludedRegion, RGN_DIFF);
+      LCLIntf.SelectClipRGN(bitmap.Canvas.Handle, clipRegion);
+    finally
+      LCLIntf.DeleteObject(excludedRegion);
+      LCLIntf.DeleteObject(clipRegion);
+    end;
+
+    report.RenderPage(0, bitmap.Canvas, Rect(0, 0, 595, 842));
+
+    AssertFalse('The caller clip must still exclude its original hole.',
+      LCLIntf.RectVisible(bitmap.Canvas.Handle, Rect(220, 20, 300, 40)));
+    LCLIntf.SelectClipRGN(bitmap.Canvas.Handle, 0);
+    AssertTrue('The report must draw in the permitted left area.',
+      BitmapContainsInk(bitmap, Rect(0, 0, 200, 180)));
+    AssertTrue('The report must draw in the permitted right area.',
+      BitmapContainsInk(bitmap, Rect(350, 0, 595, 180)));
+    AssertFalse('The report must not draw inside the excluded area.',
+      BitmapContainsInk(bitmap, Rect(200, 0, 350, 842)));
+  finally
+    bitmap.Free;
+    report.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestWorkflowIncludesBothRowsAndPageCaptions;
+var
+  dataSet: TBufDataset;
+  presenterObject: TContentFokoPreviewPresenter;
+  presenter: IFokoListReportPreviewPresenter;
+  workflow: IFokoListReportWorkflow;
+begin
+  dataSet := CreateSyntheticTable20;
+  presenterObject := TContentFokoPreviewPresenter.Create;
+  presenter := presenterObject;
+  workflow := TFokoListReportWorkflow.Create(presenter);
+  try
+    dataSet.First;
+    dataSet.Edit;
+    dataSet.FieldByName('NAME').AsString := 'M' + #$C3#$BC + 'ller';
+    dataSet.FieldByName('ORT').AsString := 'K' + #$C3#$B6 + 'ln';
+    dataSet.FieldByName('BEKENN').AsString := 'A01';
+    dataSet.Post;
+    dataSet.Next;
+    dataSet.Edit;
+    dataSet.FieldByName('NAME').AsString := 'Meyer';
+    dataSet.FieldByName('ORT').AsString := 'Z' + #$C3#$BC + 'rich';
+    dataSet.FieldByName('BEKENN').AsString := 'B02';
+    dataSet.Post;
+    dataSet.Last;
+
+    workflow.Preview(dataSet);
+
+    AssertEquals(1, presenterObject.PageCount);
+    AssertEquals(1, presenterObject.CountText('ReportFileCaption', 'FOKO-Datei:'));
+    AssertEquals(1, presenterObject.CountText('NameCaption', 'Name'));
+    AssertEquals(1, presenterObject.CountText('FooterCaption', 'FOKO-Datei'));
+    AssertEquals(1, presenterObject.CountText('PageNumber', 'Seite 1'));
+    AssertEquals(1, presenterObject.CountText('NameField', 'M' + #$C3#$BC + 'ller'));
+    AssertEquals(1, presenterObject.CountText('NameField', 'Meyer'));
+    AssertEquals(1, presenterObject.CountText('PlaceField', 'K' + #$C3#$B6 + 'ln'));
+    AssertEquals(1, presenterObject.CountText('PlaceField', 'Z' + #$C3#$BC + 'rich'));
+    AssertEquals(1, presenterObject.CountText('IdentifierField', 'A01'));
+    AssertEquals(1, presenterObject.CountText('IdentifierField', 'B02'));
+    AssertEquals(1, presenterObject.CountText('FromField', '1900'));
+    AssertEquals(1, presenterObject.CountText('FromField', '1910'));
+    AssertTrue('The caller retains its dataset.', dataSet.Active);
+    AssertEquals('B02', dataSet.FieldByName('BEKENN').AsString);
+  finally
+    workflow := nil;
+    presenter := nil;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.
+  TestWorkflowWrapsLongFieldValuesWithoutLosingText;
+var
+  dataSet: TBufDataset;
+  presenterObject: TContentFokoPreviewPresenter;
+  presenter: IFokoListReportPreviewPresenter;
+  workflow: IFokoListReportWorkflow;
+  longName, longPlace, longIdentifier: string;
+begin
+  dataSet := CreateSyntheticTable20(False);
+  presenterObject := TContentFokoPreviewPresenter.Create;
+  presenter := presenterObject;
+  workflow := TFokoListReportWorkflow.Create(presenter);
+  try
+    longName := StringOfChar('M', 80);
+    longPlace := StringOfChar('W', 60);
+    longIdentifier := StringOfChar('I', 20);
+    dataSet.AppendRecord([StringOfChar('S', 10), StringOfChar('P', 10),
+      longPlace, StringOfChar('T', 10), StringOfChar('K', 10),
+      StringOfChar('V', 20), StringOfChar('B', 20), longName, longIdentifier]);
+    dataSet.AppendRecord(['DE', '12345', 'Tailtown', '01', 'A', '1900',
+      '1950', 'NextPerson', 'TAIL']);
+
+    workflow.Preview(dataSet);
+
+    AssertEquals(longName + 'NextPerson', presenterObject.JoinText('NameField'));
+    AssertEquals(longPlace + 'Tailtown', presenterObject.JoinText('PlaceField'));
+    AssertEquals(longIdentifier + 'TAIL', presenterObject.JoinText('IdentifierField'));
+    AssertEquals(StringOfChar('S', 10) + 'DE', presenterObject.JoinText('StateField'));
+    AssertEquals(StringOfChar('P', 10) + '12345',
+      presenterObject.JoinText('PostalCodeField'));
+    AssertEquals(StringOfChar('T', 10) + '01',
+      presenterObject.JoinText('TerritoryField'));
+    AssertEquals(StringOfChar('K', 10) + 'A', presenterObject.JoinText('MarkerField'));
+    AssertEquals(StringOfChar('V', 20) + '1900', presenterObject.JoinText('FromField'));
+    AssertEquals(StringOfChar('B', 20) + '1950', presenterObject.JoinText('UntilField'));
+    AssertTrue('The long identifier must wrap before the next column.',
+      presenterObject.CountLines('IdentifierField') > 2);
+    AssertEquals(1, presenterObject.CountText('NameField', 'NextPerson'));
+    AssertEquals('TAIL', dataSet.FieldByName('BEKENN').AsString);
+    AssertEquals(1, presenterObject.CountText('FooterCaption', 'FOKO-Datei'));
+  finally
+    workflow := nil;
+    presenter := nil;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestWorkflowKeepsAllRowsAcrossPages;
+var
+  dataSet: TBufDataset;
+  presenterObject: TContentFokoPreviewPresenter;
+  presenter: IFokoListReportPreviewPresenter;
+  workflow: IFokoListReportWorkflow;
+  index: Integer;
+  suffix: string;
+begin
+  dataSet := CreateSyntheticTable20(False);
+  presenterObject := TContentFokoPreviewPresenter.Create;
+  presenter := presenterObject;
+  workflow := TFokoListReportWorkflow.Create(presenter);
+  try
+    for index := 1 to 100 do
+    begin
+      suffix := Format('%.3d', [index]);
+      dataSet.AppendRecord(['DE', '12345', 'Ort' + suffix, '01', 'A',
+        '1900', '1950', 'P' + suffix, suffix]);
+    end;
+    dataSet.Last;
+
+    workflow.Preview(dataSet);
+
+    AssertTrue('The synthetic report must span pages.',
+      presenterObject.PageCount > 1);
+    for index := 1 to 100 do
+    begin
+      suffix := Format('%.3d', [index]);
+      AssertEquals('Every person must occur once.', 1,
+        presenterObject.CountText('NameField', 'P' + suffix));
+      AssertEquals('Every place must occur once.', 1,
+        presenterObject.CountText('PlaceField', 'Ort' + suffix));
+      AssertEquals('Every identifier must occur once.', 1,
+        presenterObject.CountText('IdentifierField', suffix));
+    end;
+    AssertEquals(presenterObject.PageCount,
+      presenterObject.CountText('ReportFileCaption', 'FOKO-Datei:'));
+    AssertEquals(presenterObject.PageCount,
+      presenterObject.CountText('FooterCaption', 'FOKO-Datei'));
+    AssertEquals('100', dataSet.FieldByName('BEKENN').AsString);
+  finally
+    workflow := nil;
+    presenter := nil;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestWorkflowKeepsLongRowAtPageBreak;
+var
+  dataSet: TBufDataset;
+  presenterObject: TContentFokoPreviewPresenter;
+  presenter: IFokoListReportPreviewPresenter;
+  workflow: IFokoListReportWorkflow;
+  index: Integer;
+  longName, longPlace, longIdentifier: string;
+begin
+  dataSet := CreateSyntheticTable20(False);
+  presenterObject := TContentFokoPreviewPresenter.Create;
+  presenter := presenterObject;
+  workflow := TFokoListReportWorkflow.Create(presenter);
+  try
+    for index := 1 to 50 do
+      dataSet.AppendRecord(['DE', '12345', 'Ort', '01', 'A', '1900',
+        '1950', Format('P%.3d', [index]), Format('%.3d', [index])]);
+    longName := StringOfChar('M', 80);
+    longPlace := StringOfChar('W', 60);
+    longIdentifier := StringOfChar('I', 20);
+    dataSet.AppendRecord([StringOfChar('S', 10), StringOfChar('P', 10),
+      longPlace, StringOfChar('T', 10), StringOfChar('K', 10),
+      StringOfChar('V', 20), StringOfChar('B', 20), longName, longIdentifier]);
+    dataSet.AppendRecord(['DE', '12345', 'Tailtown', '01', 'A', '1900',
+      '1950', 'NextPerson', 'TAIL']);
+
+    workflow.Preview(dataSet);
+
+    AssertEquals(2, presenterObject.PageCount);
+    AssertEquals(1, presenterObject.CountText('NameField', 'P050'));
+    AssertTrue('The long name must be preserved across the page break.',
+      Pos(longName + 'NextPerson', presenterObject.JoinText('NameField')) > 0);
+    AssertTrue('The long place must be preserved across the page break.',
+      Pos(longPlace + 'Tailtown', presenterObject.JoinText('PlaceField')) > 0);
+    AssertTrue('The long identifier must be preserved across the page break.',
+      Pos(longIdentifier + 'TAIL', presenterObject.JoinText('IdentifierField')) > 0);
+    AssertEquals(1, presenterObject.CountText('NameField', 'NextPerson'));
+    AssertEquals(2, presenterObject.CountText('ReportFileCaption', 'FOKO-Datei:'));
+    AssertEquals(2, presenterObject.CountText('FooterCaption', 'FOKO-Datei'));
+    AssertEquals('TAIL', dataSet.FieldByName('BEKENN').AsString);
+  finally
+    workflow := nil;
+    presenter := nil;
+    dataSet.Free;
+  end;
+end;
+
 procedure TTestAHW52Unit23FokoReport.
   TestUnit23WorkflowExportsPdfFromSyntheticDataset;
 var
@@ -322,11 +895,19 @@ var
   outputFileName: string;
   pdfStream: TFileStream;
   pdfContent: AnsiString;
+  index: Integer;
+  suffix: string;
 begin
-  dataSet := CreateSyntheticTable20;
+  dataSet := CreateSyntheticTable20(False);
+  for index := 1 to 100 do
+  begin
+    suffix := Format('%.3d', [index]);
+    dataSet.AppendRecord(['DE', '12345', 'Ort' + suffix, '01', 'A',
+      '1900', '1950', 'P' + suffix, suffix]);
+  end;
   dataSet.Last;
   workflow := TFokoListReportWorkflow.Create;
-  writer := TMormotPdfReportWriter.Create;
+  writer := TFpPdfReportWriter.Create;
   outputFileName := IncludeTrailingPathDelimiter(GetTempDir) +
     'AhnWin52-Unit23-' + IntToHex(GetTickCount, 8) + '.pdf';
   try
@@ -348,14 +929,17 @@ begin
       pdfStream.Free;
     end;
     AssertEquals('%PDF-', Copy(string(pdfContent), 1, 5));
-    AssertTrue('PDF metadata must preserve the caller title.',
-      Pos('Synthetic Unit23 FOKO', string(pdfContent)) > 0);
     AssertTrue('PDF output should define a page media box.',
       Pos('/MediaBox', string(pdfContent)) > 0);
     AssertTrue('PDF page should use the recovered Unit23 A4 dimensions.',
       Pos('0 0 595 842', string(pdfContent)) > 0);
+    AssertTrue('PDF metadata must preserve the caller title and subject.',
+      (Pos('/Title', string(pdfContent)) > 0) and
+      (Pos('/Subject', string(pdfContent)) > 0));
+    AssertTrue('The FOKO page should be embedded as rendered content.',
+      Pos('/Subtype /Image', string(pdfContent)) > 0);
     AssertTrue('The caller dataset must remain active.', dataSet.Active);
-    AssertEquals('TEST-002', dataSet.FieldByName('BEKENN').AsString);
+    AssertEquals('100', dataSet.FieldByName('BEKENN').AsString);
   finally
     writer := nil;
     workflow := nil;

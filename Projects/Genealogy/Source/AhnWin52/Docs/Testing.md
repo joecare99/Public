@@ -20,65 +20,205 @@
 
 | Platform | Required outcome | Environment status |
 |---|---|---|
-| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Fresh product/test builds pass; current FPCUnit run: 697 tests, 0 errors, 0 failures, 13 ignored. |
-| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. Product build passes. With the user-supplied HtmlViewer package, the full test build reaches Windows-specific PDF publication and fails. An isolated runner of the read-only preview suite passed 16 tests, 0 errors/failures, 2 fixture-dependent tests ignored, using a locally generated German UTF-8 locale and the WSL X11 display. Full FPCUnit, source-collation fixtures and interactive application GUI remain unverified. |
+| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Latest product and test-project builds passed; full FPCUnit: 748 tests, 0 errors, 0 failures, 13 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
+| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product built with an isolated unit-output directory, avoiding the stale shared `DBParadoxFileReader.ppu`. The complete test project built and ran: 748 tests, 0 errors, 0 failures, 25 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
 
-### Latest reproducible build commands
+For AW52-0032, the focused read-only preview suite ran 30 cases with no
+errors or failures and three ignored cases on each platform. The Windows
+product and test projects and a Linux product build also passed. Linux used
+hash-matching copies of the product project files, the current source tree
+and native temporary output after a Windows-mount build stalled. These are
+bounded synthetic checks, not a new complete-suite or release result; see
+[AW52-0032](Tickets/AW52-0032.md) for the skipped cases and limitations.
 
-Run from the Genealogy project root. On Windows, use the installed
-`C:\Lazarus\lazbuild.exe`; on WSL use the user-scoped Lazarus binary below.
-These commands built the product successfully on both platforms. The Linux
-test command needs the HtmlViewer package link described below and still
-fails compiling Windows-specific PDF dependencies.
+The current DBParadox component suite passed on Windows and Linux with 151
+tests, 0 errors, 0 failures and 5 ignored on each. A fresh focused run of
+the actual data-module integration suite passed 13 tests on Windows and 15 on
+Linux. Its synthetic tables cover encrypted reads, an encrypted CP850 memo
+sidecar read through the data module, persistent autoincrement fields,
+CP437/CP850/CP1252 text decoding, and the complete LOC `Table13` path
+with the distinguishing `ascii`/header-850 CP437 sentinel; the LOC regression
+checks both Unicode and UTF-8 field values through persistent `Table13`
+fields and a dynamic `Query1` projection. That synthetic query does not
+reproduce the extra U+00C2 from an earlier Linux probe. Linux additionally
+verifies ambiguous case-sensitive names and readable access to a non-writable tenant.
+The provider and product must not depend on pxlib. BDE fixtures are not a
+project gate.
+
+The focused marriage data-module adapter and transaction-contract suites also
+passed 6 and 8 tests on each platform. A data-module regression verifies
+that a read-only table or provider rejects marriage transaction start or
+reuse without changing an existing transaction. These SQLite and synthetic
+tests do not establish DBParadox marriage-write or recovery support.
+
+Separately, a session-local read-only probe opened persistent `Table38` and
+loaded non-null `sour2.Publ`/`Bem` memo fields through `AsUnicodeString` on
+the three authorized disposable copies on Windows and WSL/Linux. Only
+aggregate row and string-length counts were emitted. All 120 family hashes
+and 40-file inventories remained unchanged, with no new locks, journals or
+sidecars. This confirms access and non-mutation, not memo-content correctness
+or sidecar fidelity; independent expected values remain unavailable. The synthetic memo regression uses the
+provider's writer and cipher and is not an independent protected-format
+oracle.
+
+The Linux `ReadOnlyTenantDirectoryCanBeReadWithoutSidecars` test runs as UID
+1000 on WSL's Linux filesystem, denies writes to a synthetic tenant directory
+and table, reads the table through the native read-only data module, and
+verifies no lock sidecars or table changes.
+`ReadOnlyInstallDirectoryDoesNotReceiveCaptionConfiguration` also passes in
+the Linux close/configuration suite (9 tests), verifying the caption is
+written to a separate writable directory while the current working directory
+is non-writable. Both permission tests are skipped when run as root.
+Windows arbitrary-CWD and spaced/Unicode path cases pass in the full suite;
+a Windows installation-write-denial/full-application lifecycle run remains
+outstanding.
+
+The updated `TTestAHW52PasswordDialog` suite previously passed on Windows and in an
+isolated Linux GTK2 runner: 10 tests, 0 errors, 0 failures, 0 ignored on each.
+It uses only synthetic passwords. Product builds also passed on both platforms;
+these results do not establish protected-table support or a full Linux suite.
+
+The isolated `TTestAHW52MainFormClose` suite passed eight tests on Windows
+and nine on Linux after the caption moved to user-owned `par2.cfg` and unowned CWD
+cleanup was removed. It covers preservation of a synthetic `par.cfg`, an
+unavailable configuration directory, and matching unowned CWD files after
+confirmed and cancelled close. The file-preservation test fails when the
+legacy deletion callbacks are restored in an isolated baseline.
+Separate resolver probes verified Windows returns a user AppData directory
+and Linux writes the expected 51-byte `par2.cfg` beneath an isolated
+`XDG_CONFIG_HOME`. The isolated suite runner imported only
+`consoletestrunner` and `tst_AHW52_MainFormCloseTests`, with FPC 3.2.2
+searching `AhnWin52` and `AhnWin52Tests`; it ran with
+`--suite=TTestAHW52MainFormClose --format=plainnotiming`.
+
+After removing the two unused hidden file browsers from the edit frame, the
+focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
+including the production main-form streaming check. The Linux runner used a
+session-local `libsqlite3.so` link to the installed `libsqlite3.so.0` runtime.
+The latest complete FPCUnit runs passed on Windows (**748 tests, 13 ignored**)
+and Linux GTK2 (**748 tests, 25 ignored**), with 0 errors/failures. Product
+and test projects rebuilt on both platforms; Linux used an isolated Lazarus
+profile and a separate unit-output directory, leaving the stale shared
+`DBParadoxFileReader.ppu` untouched. No PDF-export tests were skipped in the
+latest Linux run.
+
+The focused PDF writer, Unit15 and Unit23 suites passed **6, 27 and 17 tests**
+on each platform. Linux ignored one Unit15 and two Unit23 Windows-only form
+tests; all export cases executed. A regression verifies distinct prepared
+FOKO pages render to distinct canvas content. AW52-0025's independent
+multi-page PDF inspection verified metadata, page sizes, nonblank raster
+output, all Unit15 synthetic rows and distinct FOKO page images. The generic
+canvas writer is raster-only at 96 DPI,
+so text is not searchable and font appearance depends on LCL rendering.
+Unit15's native prepared-report export is vector-based. Subsequently,
+AW52-0031 replaced its canvas route on both platforms with the shared FOKO
+prepared-view renderer: the focused Unit15/FOKO/PDF-writer suites ran
+29/17/6 cases each with no failures or errors (Linux ignored one/two/zero
+Windows-only cases). The authoritative product build does not integrate these
+builders; canvas tests do not establish preview, printer behavior, real FOKO
+DBF access, provider conformance or live-tenant visual equivalence.
+
+Unit18's save-dialog, export and save-button suites passed 25 Windows tests.
+They cover source creation, simulated iteration and write failures, failed
+publication, successful replacement and byte compatibility in a spaced
+Unicode directory. A separate Linux workflow probe exercised staged failure
+and success cases, byte compatibility and Unix mode 0600 without the
+Windows-only Unit18 form. Cleanup is best effort; network-filesystem rename
+behavior and power-loss durability were not tested.
+
+An intermediate provider revision had compiler and text-read failures during
+diagnosis. The component changed independently; the final runs used a later,
+unmodified snapshot whose 20 source files matched the live component by
+SHA-256 after testing. No diagnostic workarounds were used in those runs.
+The encrypted fixture establishes neither password authentication nor
+complete protected dummy-table coverage; see AW52-0018.
+
+The credential setup suite passed eight Windows tests, including a random,
+synthetic Credential Manager target that was removed afterwards. On Linux,
+seven common cases and an isolated no-service failure case passed; the two
+service-dependent cases were skipped in that run and passed separately with
+a private encrypted test keyring. A second Secret Service client retrieved
+the synthetic password, which survived a daemon restart. Both platforms also
+passed the modal-dialog background-save test with synthetic Unicode input.
+No real user credential was read or modified.
+
+### Reproducible build commands
+
+Run from the Genealogy project root. Set `AW52_LAZARUS_DIR` to the Lazarus
+installation directory containing `lazbuild` (or `lazbuild.exe`).
+Windows and Linux profiles must have the project packages registered;
+the Linux test profile additionally needs HtmlViewer/FrameViewer09.
 
 ```powershell
-& 'C:\Lazarus\lazbuild.exe' --build-all FPC\AHNWIN52.lpi
-& 'C:\Lazarus\lazbuild.exe' --build-all FPC\AhnWin52Tests.lpi
+if ([string]::IsNullOrWhiteSpace($env:AW52_LAZARUS_DIR)) {
+  throw 'Set AW52_LAZARUS_DIR to the Lazarus installation directory.'
+}
+$lazbuild = Join-Path $env:AW52_LAZARUS_DIR 'lazbuild.exe'
+& $lazbuild --no-write-project FPC\AHNWIN52.lpi
+if ($LASTEXITCODE -ne 0) { throw 'AhnWin52 product build failed.' }
+& $lazbuild --no-write-project FPC\AhnWin52Tests.lpi
+if ($LASTEXITCODE -ne 0) { throw 'AhnWin52 test-project build failed.' }
 .\bin\x86_64-win64\AhnWin52Tests.exe --all --format=plain
 ```
 
 ```bash
-/home/mir/fpcupdeluxe/lazarus/lazbuild --build-all FPC/AHNWIN52.lpi
-/home/mir/fpcupdeluxe/lazarus/lazbuild --build-all FPC/AhnWin52Tests.lpi
+set -euo pipefail
+: "${AW52_LAZARUS_DIR:?Set to the Lazarus installation directory}"
+: "${AW52_LAZARUS_PROFILE:?Set to an isolated profile with required packages}"
+: "${AW52_PRODUCT_UNITDIR:?Set to a fresh writable unit-output directory}"
+: "${AW52_SQLITE_TEST_LIBDIR:?Set to a fresh temporary library directory}"
+mkdir -p "$AW52_PRODUCT_UNITDIR" "$AW52_SQLITE_TEST_LIBDIR"
+"$AW52_LAZARUS_DIR/lazbuild" --no-write-project \
+  --primary-config-path="$AW52_LAZARUS_PROFILE" \
+  --opt=-FU"$AW52_PRODUCT_UNITDIR" FPC/AHNWIN52.lpi
+"$AW52_LAZARUS_DIR/lazbuild" \
+  --no-write-project --primary-config-path="$AW52_LAZARUS_PROFILE" \
+  FPC/AhnWin52Tests.lpi
+SQLITE_RUNTIME="$(ldconfig -p | awk '/libsqlite3\.so\.0 / { print $NF; exit }')"
+: "${SQLITE_RUNTIME:?Could not locate the installed libsqlite3.so.0 runtime}"
+ln -sfn "$SQLITE_RUNTIME" "$AW52_SQLITE_TEST_LIBDIR/libsqlite3.so"
+LD_LIBRARY_PATH="$AW52_SQLITE_TEST_LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+  ./bin/x86_64-linux/AhnWin52Tests --all --format=plain
 ```
 
-For the Linux product build, the equivalent command was run from `Source`:
+The isolated Linux profile must contain DBParadox and CmpSQLTable package
+links. The `-FU` override keeps product PPUs outside the shared output tree;
+do not delete or overwrite stale shared PPUs. The SQLite alias is a
+session-local workaround when the installed runtime provides
+`libsqlite3.so.0` but FPC looks for `libsqlite3.so`.
+
+For an isolated WSL build, set `AW52_LAZARUS_PROFILE_SOURCE` to the profile
+that already contains the DBParadox/CmpSQLTable links and
+`AW52_HTMLVIEWER_ROOT` to the supplied HtmlViewer checkout (containing
+`source` and `package`). Copy them to a temporary location before registering
+the package so the shared profile and checkout remain unchanged:
 
 ```bash
-/home/mir/fpcupdeluxe/lazarus/lazbuild --build-all ../FPC/AHNWIN52.lpi
-```
-
-The Linux Lazarus profile has registered DBParadox and CmpSQLTable package
-links. The user-supplied HtmlViewer 11.8 package is at
-`C:\Projekte\Lazarus\Package-Repo\packages\HtmlViewer\package\FrameViewer09.lpk`.
-It provides `HtmlView`/`THtmlViewer` required by `Unit10`. For the recorded
-build, a copy of the package and Lazarus profile was used so compiling it did
-not modify the shared HtmlViewer checkout or user profile. With that link,
-the full build reaches `ReportPdfFilePublisher.pas`, which imports `Windows`;
-an exploratory temporary portability change revealed that
-`MormotPdfReportWriter.pas` also relies on Windows-only `TPdfDocumentGdi`.
-That change was reverted. The unused `fpvhttp` requirement was removed from
-the test project.
-
-For an isolated WSL build, copy the existing profile and the supplied package
-to a fresh temporary directory, then register the copied package:
-
-```bash
+set -euo pipefail
+: "${AW52_LAZARUS_DIR:?Set to the Lazarus installation directory}"
+: "${AW52_LAZARUS_PROFILE_SOURCE:?Set to a profile with provider package links}"
+: "${AW52_HTMLVIEWER_ROOT:?Set to the HtmlViewer checkout root}"
 work="$(mktemp -d)"
-cp -a "$HOME/fpcupdeluxe/config_lazarus" "$work/config"
+cp -a "$AW52_LAZARUS_PROFILE_SOURCE" "$work/config"
 mkdir "$work/HtmlViewer"
-cp -a /mnt/c/Projekte/Lazarus/Package-Repo/packages/HtmlViewer/source \
-  /mnt/c/Projekte/Lazarus/Package-Repo/packages/HtmlViewer/package "$work/HtmlViewer/"
-lazbuild="$HOME/fpcupdeluxe/lazarus/lazbuild"
-"$lazbuild" --lazarusdir="$HOME/fpcupdeluxe/lazarus" --pcp="$work/config" \
+cp -a "$AW52_HTMLVIEWER_ROOT/source" "$AW52_HTMLVIEWER_ROOT/package" \
+  "$work/HtmlViewer/"
+"$AW52_LAZARUS_DIR/lazbuild" --lazarusdir="$AW52_LAZARUS_DIR" \
+  --primary-config-path="$work/config" \
   --add-package-link "$work/HtmlViewer/package/FrameViewer09.lpk"
-"$lazbuild" --lazarusdir="$HOME/fpcupdeluxe/lazarus" --pcp="$work/config" \
-  --build-all ../FPC/AhnWin52Tests.lpi
+"$AW52_LAZARUS_DIR/lazbuild" --lazarusdir="$AW52_LAZARUS_DIR" \
+  --primary-config-path="$work/config" --build-all FPC/AhnWin52Tests.lpi
 ```
 
-Run the build command from `Source`. This profile inherits the existing
-DBParadox/CmpSQLTable links; a clean machine must register those first. The
-full build still fails at the PDF code, and may reveal other blockers later.
+Run the isolated build from the Genealogy project root. A clean machine must
+register the provider packages before running the build; do not assume the
+user profile is configured.
+
+### CI availability
+
+No Git root, remote or CI workflow was present in the inspected `Source`
+workspace. No hosted runner is proposed; revisit CI once the canonical
+repository and dependency-registration policy are available.
 
 The WSL system has only C-style installed locales. A local locale can be
 generated and used without changing system locale configuration:
@@ -89,13 +229,53 @@ localedef --no-archive -i de_DE -f UTF-8 "$HOME/.cache/ahnwin52-locales/de_DE.ut
 LOCPATH="$HOME/.cache/ahnwin52-locales" LC_ALL=de_DE.UTF-8 locale charmap
 ```
 
-The existing preview suite was also compiled in a separate session-local
-runner (`files\AhnWin52LinuxPreviewTests.lpi` in the current Copilot session)
-and run under WSL GTK2/X11 with this locale and both optional fixture
-variables unset: 16 tests, 0 errors, 0 failures, 2 ignored. This is not a full
-test-project run or evidence of source-title collation, since the fixture tests
-were ignored. Do not mark the Linux gate passed until the PDF dependency graph,
-full suite and fixture-dependent cases are addressed.
+An earlier isolated preview runner (`files\AhnWin52LinuxPreviewTests.lpi` in
+the current Copilot session) ran under WSL GTK2/X11 with this locale and both
+optional fixture variables unset: 16 tests, 0 errors, 0 failures, 2 ignored.
+The prior complete test-project run also ran the focused
+`TTestAHW52ReadOnlyPersonSearch` suite: 17 tests, 0 errors, 0 failures, 2
+ignored, including the missing spaced/Unicode-path retention regression.
+The focused suite subsequently passed 25 tests with 2 ignored on both
+platforms, including surname-only and given-name-only searches, filtered
+result navigation, and textual date components such as `vo.r.1900` and CP850
+characters. A Windows product GUI smoke used a synthetic tenant to verify
+given-name-only prefix search and its filtered list. Synthetic source tables
+cover four-byte integer and autoincrement
+keys, duplicate-title ordering, and rejection of incorrect key types and
+widths. The earlier Unicode tenant-selection regression remains covered.
+These runs do not establish source-title collation because fixture tests were
+ignored. The latest full test-project run passed 748 tests with 25 ignored;
+PDF coverage is complete in AW52-0025, while fixture-dependent reads remain
+unverified. Keep the broader Linux gate open until the required non-BDE
+fixture cases are addressed. BDE-only cases are not prerequisites.
+
+For the source-key fix, the Windows and Linux product and test projects built.
+Read-only probes loaded the user-supplied sample tenant on both platforms;
+the Windows product also opened it with `--read-only`. The hashes of
+`AWD.DB`, `MRG.DB` and `sour2.DB` and the directory entries were unchanged.
+No sample genealogy records were logged. These checks do not prove source
+collation or all record values are correct.
+
+### Empty-start application smoke
+
+Launch the built product from a disposable working directory with
+`AHNWIN52_DATA_DIRECTORY` removed from the child environment. The window
+opens as a read-only preview with no tenant; its **Datei** menu opens the
+directory picker. Windows smoke tests cancelled the picker, selected a
+synthetic `AWD.DB` tenant in a spaced Unicode path, searched person 10 and
+closed normally. They also selected a tenant after the configured-tenant
+warning. Linux GTK2 smoke tests cancelled and used the native picker to select
+and search a synthetic tenant in a spaced Unicode path on an isolated Xvfb
+display. Both platforms checked blank values,
+`--read-only` with and without a synthetic directory, and recovery after
+missing configured directories or `MRG.DB`. The synthetic table remained
+unchanged and no sidecars appeared. Windows additionally checked argument
+validation for `--read-only` and `--set-passwd`. This does not establish
+legacy-main-form integration or a complete tenant-switch/permission workflow.
+The session evidence includes `files\startup-windows-gui-final.log`,
+`files\startup-linux-gui-final.log` and the synthetic Linux search screenshot
+`files\startup-linux-search.png`. Xvfb and its prerequisites were extracted
+only into the session workspace, not installed system-wide.
 
 Mark tests as **pass**, **fail**, **blocked** or **skipped with reason**. A
 missing environment, optional fixture or unsupported driver is not a pass.
@@ -109,9 +289,9 @@ relevant output, test count, skipped count and evidence path.
 2. **Synthetic integration tests:** generated disposable full Paradox file
    families; no production genealogy data. Verify actual reopen and provider
    behavior rather than only testing mocks/builders.
-3. **Reference comparisons:** isolated original and reconstruction copies;
-   never open the same data copy concurrently. Use Delphi/BDE comparison where
-   required and available. Separate manual observations from automated tests.
+3. **Reference observations:** isolated original and reconstruction copies;
+   never open the same data copy concurrently. Separate manual observations
+   from automated tests. BDE comparison is not a prerequisite.
 4. **UI/platform tests:** menu workflows, permission errors, startup outside
    the install directory and OS/widgetset-specific behavior. Use separate
    platform adapters where GUI automation differs.
@@ -123,6 +303,13 @@ relevant output, test count, skipped count and evidence path.
 
 - Paths with spaces and Unicode, arbitrary current directory, missing files,
   inaccessible directories, long paths as supported, and read-only install.
+- Current evidence does **not** satisfy these path cases: the preview resolves
+  a selected tenant directory but lacks permission/arbitrary-CWD integration
+  runs; the normal close path now writes per-user `par2.cfg` and no longer
+  deletes matching CWD files. Other paths, including a hard-coded file-list
+  directory in a form resource, need review. Test a read-only installation
+  only after remaining writes/deletions have safe, explicit ownership; do not
+  use a production directory for the probe.
 - Readable but non-writable tenant; writable tenant; failed open and failed
   switch; cancellation; active tenant remains correct; no state/data leakage
   after repeated switching.
@@ -149,6 +336,31 @@ test-copy backup and inventory. Keep original and reconstruction on separate
 copies. Compare hashes/manifests before and after; discard a fixture if its
 state is uncertain. Do not infer safety from application close or a successful
 command alone.
+
+The user approved `C:\ProgramData\AHNENWIN Test`,
+`C:\ProgramData\AHNENWIN_Muster` and `C:\ProgramData\AHNENWIN_Test2` as
+backed-up dummy tenants. Use verified copies, never the originals, and do not
+record their password or record contents. Automated credential tests must use
+synthetic test-only passwords, not the user's password.
+
+In earlier Windows and WSL/Linux runs, the integrated data module read unprotected
+`ndh.db` from two sets of copied dummy tables, and explicitly rejected
+protected `AWD.DB` and DBF. A separate Linux UID-1000 probe read a copy in a
+mode-`0555` directory with mode-`0444` files. The checked originals and
+copies retained their hashes and expected inventories. This is bounded
+evidence, not full platform conformance.
+
+On both platforms, projected autoincrement fields were also read from copies
+of `occ.db`, `lfbh.db` and `ahntab.DB` in two dummy tenants. The six copied
+tables and their originals retained their hashes, with no created sidecars.
+Writes to tables containing autoincrement fields remain disabled.
+
+Set `TDBParadoxConnection.ReadOnlyAccess` for non-mutating reads; SQLDB's
+`ReadOnly` flag alone does not prevent the default writable provider from
+creating lock files or recovering journals. The read-only mode coordinates
+only DBParadox family locks. Stop non-DBParadox writers before
+reading, because their concurrent modifications are not detectable through
+that protocol.
 
 ## Completion gates
 

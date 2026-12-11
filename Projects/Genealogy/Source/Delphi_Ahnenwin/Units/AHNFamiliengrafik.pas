@@ -47,12 +47,12 @@ type
     sbtFertig: TSpeedButton; //300
     sbtDrucken: TSpeedButton; //304
     btnJahreVerlaengern: TButton; //308
-    procedure SpeedButton2Click(Sender: TObject); //005CB428
-    procedure SpeedButton1Click(Sender: TObject); //005CB41C
+    procedure sbtDruckenClick(Sender: TObject); //005CB428
+    procedure sbtFertigClick(Sender: TObject); //005CB41C
     procedure FormActivate(Sender: TObject); //005CB49C
-    procedure Button1Click(Sender: TObject); //005CB488
+    procedure btnJahreVerlaengernClick(Sender: TObject); //005CB488
     procedure Fgr(ANummer, AMinimum: Integer; AScale: Double; AFlag, AY, AMax: Integer); //005C7068
-    procedure PaintBox1Paint(Sender: TObject); //005CB270
+    procedure pntGrafikPaint(Sender: TObject); //005CB270
     procedure zeichnen(ACanvas: TCanvas); //005C95E4
     procedure FormCreate(Sender: TObject); //005CB2A0
   end;
@@ -68,7 +68,7 @@ uses
 {$R ..\Forms\Familiengrafik.DFM}
 
 // 005CB270
-procedure TForm11.PaintBox1Paint(Sender: TObject);
+procedure TForm11.pntGrafikPaint(Sender: TObject);
 begin
   { While the chart is drawn for the printer, the paint box keeps its own
     background; the listing compares the canvas of the paint box with the
@@ -131,14 +131,14 @@ begin
 end;
 
 // 005CB41C
-procedure TForm11.SpeedButton1Click(Sender: TObject);
+procedure TForm11.sbtFertigClick(Sender: TObject);
 begin
   { "Fertig" - the chart window is closed. }
   Close;
 end;
 
 // 005CB428
-procedure TForm11.SpeedButton2Click(Sender: TObject);
+procedure TForm11.sbtDruckenClick(Sender: TObject);
 begin
   { The print button prints the chart on the printer. The chart is drawn
     by the same method that draws it on the screen, only with the canvas
@@ -155,7 +155,7 @@ begin
 end;
 
 // 005CB488
-procedure TForm11.Button1Click(Sender: TObject);
+procedure TForm11.btnJahreVerlaengernClick(Sender: TObject);
 begin
   { "um 5 Jahre verlangern" - the counter of the displayed generations is
     increased and the chart is drawn again. }

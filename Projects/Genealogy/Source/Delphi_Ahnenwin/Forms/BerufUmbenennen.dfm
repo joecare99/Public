@@ -15,7 +15,7 @@ object Form37: TForm37
   Position = poScreenCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblNeuerBeruf: TLabel
     Left = 12
     Top = 57
     Width = 69
@@ -28,19 +28,19 @@ object Form37: TForm37
     Font.Style = []
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpTrennlinieUnten: TShape
     Left = 1
     Top = 140
     Width = 366
     Height = 1
   end
-  object Shape2: TShape
+  object shpTrennlinieOben: TShape
     Left = 1
     Top = 101
     Width = 366
     Height = 1
   end
-  object Label2: TLabel
+  object lblHinweis: TLabel
     Left = 37
     Top = 112
     Width = 288
@@ -53,7 +53,7 @@ object Form37: TForm37
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblAktuellerBeruf: TLabel
     Left = 14
     Top = 24
     Width = 43
@@ -66,7 +66,7 @@ object Form37: TForm37
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Edit1: TEdit
+  object edtNeuerBeruf: TEdit
     Left = 96
     Top = 56
     Width = 249
@@ -79,7 +79,7 @@ object Form37: TForm37
     ParentFont = False
     TabOrder = 0
   end
-  object BitBtn1: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 72
     Top = 160
     Width = 80
@@ -92,7 +92,7 @@ object Form37: TForm37
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = BitBtn1Click
+    OnClick = bbtAbbruchClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -112,7 +112,7 @@ object Form37: TForm37
       0000}
     NumGlyphs = 2
   end
-  object BitBtn2: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 224
     Top = 160
     Width = 75
@@ -125,7 +125,7 @@ object Form37: TForm37
     Font.Style = []
     ParentFont = False
     TabOrder = 2
-    OnClick = BitBtn2Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000

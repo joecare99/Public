@@ -59,7 +59,7 @@ type
 implementation
 
 uses
-  SysUtils, FokoListReportCompatibilityError;
+  SysUtils, PreparedLazReportPageRenderer, FokoListReportCompatibilityError;
 
 const
   RequiredFields: array[0..8] of string = (
@@ -201,8 +201,13 @@ var
 begin
   RequirePreparedPage(AIndex);
   pageInfo := FReport.EMFPages[AIndex];
+  {$IFDEF UNIX}
+  Result.WidthPoints := Round(pageInfo^.pgWidth * 72 / 254);
+  Result.HeightPoints := Round(pageInfo^.pgHeight * 72 / 254);
+  {$ELSE}
   Result.WidthPoints := pageInfo^.pgWidth;
   Result.HeightPoints := pageInfo^.pgHeight;
+  {$ENDIF}
   if pageInfo^.pgOr = poLandscape then
     Result.Orientation := rpoLandscape
   else
@@ -215,7 +220,7 @@ begin
   RequirePreparedPage(AIndex);
   if ACanvas = nil then
     raise EArgumentNilException.Create('ACanvas');
-  FReport.EMFPages.Draw(AIndex, ACanvas, ATargetBounds);
+  RenderPreparedLazReportPage(FReport, AIndex, ACanvas, ATargetBounds);
 end;
 
 end.

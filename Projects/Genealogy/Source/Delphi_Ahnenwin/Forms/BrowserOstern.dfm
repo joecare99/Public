@@ -74,7 +74,7 @@ object Form10: TForm10
         0000}
       NumGlyphs = 2
       ParentFont = False
-      OnClick = SpeedButton1Click
+      OnClick = sbtFertigClick
     end
     object sbtDrucken: TSpeedButton
       Left = 8
@@ -98,7 +98,7 @@ object Form10: TForm10
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton2Click
+      OnClick = sbtDruckenClick
     end
     object sbtZurueck: TSpeedButton
       Left = 48
@@ -122,7 +122,7 @@ object Form10: TForm10
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton3Click
+      OnClick = sbtZurueckClick
     end
     object sbtVor: TSpeedButton
       Left = 88
@@ -140,7 +140,7 @@ object Form10: TForm10
       ParentFont = False
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton4Click
+      OnClick = sbtVorClick
     end
     object sbtAlle: TSpeedButton
       Left = 128
@@ -305,7 +305,7 @@ object Form10: TForm10
       ParentShowHint = False
       ShowHint = True
       Visible = False
-      OnClick = SpeedButton5Click
+      OnClick = sbtAlleClick
     end
     object edtURL: TEdit
       Left = 208
@@ -319,7 +319,7 @@ object Form10: TForm10
       Font.Style = []
       ParentFont = False
       TabOrder = 0
-      OnChange = Edit1Change
+      OnChange = edtURLChange
     end
     object btnZurueck: TButton
       Left = 183
@@ -335,7 +335,7 @@ object Form10: TForm10
       ParentFont = False
       TabOrder = 1
       TabStop = False
-      OnClick = Button2Click
+      OnClick = btnZurueckClick
     end
     object btnVor: TButton
       Left = 266
@@ -351,7 +351,7 @@ object Form10: TForm10
       ParentFont = False
       TabOrder = 2
       TabStop = False
-      OnClick = Button1Click
+      OnClick = btnVorClick
     end
   end
   object dlgDrucken: TPrintDialog

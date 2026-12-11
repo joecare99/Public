@@ -42,6 +42,7 @@ Original-Binary zu verlieren:
 | `dbg` | TDBGrid | `dbgPersonen` |
 | `dbe` | TDBEdit | `dbeName` |
 | `dbt` | TDBText | `dbtName` |
+| `lkc` | TDBLookupComboBox | `lkcVerein` |
 | `dlg` | TOpenDialog/TSaveDialog | `dlgOeffnen` |
 | `tmr` | TTimer | `tmrVerzoegerung` |
 | `prg` | TProgressBar | `prgFortschritt` |
@@ -62,10 +63,75 @@ Regeln:
   `Table1Nummer`. Die Entitaet wird ueber die Tabelle bestimmt (Table1=Person,
   Table5=Ehe, Table9=Kind, Table10=Ehe, Table14=Liste, Table17=Person_alt,
   Table18=Ehe_alt, Table24=Ahnen, Table38=Quelle, ...).
-- **Eventhandler-Namen bleiben unveraendert** (sie sind Teil der DFM-Verdrahtung
-  und der Originaladressen). Nur die Properties werden umbenannt.
+- **Komponentenbezogene Eventnamen folgen dem Elementnamen** (seit 2026-12-08):
+  `lstOrteClick`, `btnSuchenClick`, `radNeuClick`, `edtNameOderNummerKeyPress`.
+  Formularbezogene Events (`FormActivate`, `FormCreate`, `FormShow`,
+  `FormClose`, `FormKeyDown`) behalten ihre Namen.
 - Die Offset-Kommentare (`//2F0`, `//944`, ...) bleiben unveraendert: sie sind
   die Originaladressen und jederzeit mit dem Disassembly vergleichbar.
+
+**Umgesetzte Renames (O3):** Unit19 (36 Properties), Unit11 (7), Unit13 (28),
+Unit10 (14) und als Pilot 2026-12-08 Unit14/`Ortsliste` (6: `bbtFertig`,
+`shpTrennlinie`, `btnSuchen`, `chkGenau`, `lstOrte`, `btnSpeichern`). Bei
+Unit14 wurden DFM inklusive `ActiveControl`, die Unit-Deklaration und alle
+qualifizierten `Form14.ListBox1`-Zugriffe anderer Units mitgezogen; Eventhandler,
+Offsets, Captions und DFM-Bindungen blieben unveraendert. Der benannte Gate
+`Tests/TestKomponentenNamen.pas` streamt das echte DFM und verifiziert neue
+Namen, Fehlen der alten Namen und die unveraenderten Bindungen.
+Am 2026-12-08 folgten die vier benachbarten Listenformulare demselben Muster:
+
+- `Unit28`/`Namensliste`: `lstNamen`, `Unit36`/`Berufsliste`: `lstBerufe`,
+  `Unit39`/`Hofnamenliste`: `lstHofnamen`, `Unit29`/`Quellenliste`: `lstQuellen`; zusaetzlich
+  `shpTrennlinie`, `bbtFertig`, `btnSuchen`, `chkGenau`, `btnSpeichern` (jeweils nach
+  DFM-Caption). `Unit29` weicht ab: `Fertig` ist ein `TSpeedButton` => `sbtFertig`,
+  und `Button2`/`Button1` sind vertauscht (`btnSuchen`/`btnSpeichern`).
+- Die vier `FormXX.ListBox1`-Zugriffe in `AHNHauptfenster.pas` und
+  `AHNImportExport.pas` wurden mitgezogen; die historischen Offset-Kommentare
+  `{FormXX.ListBox1 //...}` blieben bewusst unveraendert.
+- `Tests/TestKomponentenNamen.pas` deckt nun sieben Faelle ab (ein eigener Fall
+  pro Formular bei den vier Listen); der Gate streamt das echte DFM und prueft
+  neue Namen, Klassen, Captions, `ActiveControl`, fehlende Altnamen und die
+  unveraenderten Eventbindungen.
+
+Am 2026-12-08 folgten die drei Umbenennen-Dialoge Unit34/NamenUmbenennen,
+Unit37/BerufUmbenennen und Unit40/HofnamenUmbenennen (je acht
+Properties): lblNeuerName/lblNeuerBeruf/lblNeuerHofname, lblHinweis,
+lblAktuellerName/lblAktuellerBeruf/lblAktuellerHofname,
+edtNeuerName/edtNeuerBeruf/edtNeuerHofname, btAbbruch, btFertig und
+die beiden unbeschrifteten Trennlinien shpTrennlinieOben/shpTrennlinieUnten (nach
+der DFM-Position benannt, nicht nach der Nummer). Die drei aufrufenden
+Listenformulare wurden bei FormXX.Label3/FormXX.Edit1 mitgezogen; Eventhandler
+und historische Methodenadress-Kommentare blieben unveraendert.
+
+**Falle beim DFM-Rename:** Ein Wortgrenzen-Ersatz von Label3 traf auch das
+Caption-Literal Caption = 'Label3' in BerufUmbenennen.dfm und
+HofnamenUmbenennen.dfm. Der Gate TestKomponentenNamen hat die geaenderten
+Captions sofort gemeldet; sie wurden wiederhergestellt. Bei spaeteren DFM-Renames
+mussen Caption-Literale ausdruecklich ausgenommen oder danach geprueft werden.
+Zum Abschluss folgten am 2026-12-08 die sechs kleinen Dialoge:
+
+- `Unit4`/`KindEinfuegen`: `panAuswahl`, `radNeu`, `radAuswahl`, `radZurueck`.
+- `Unit26`/`GedcomSchreiben`: `grpUmfang`, `radVorfahren`, `radNachfahren`,
+  `radAllePersonen`, `sbtNichtsDergleichen`.
+- `Unit20`/`FokoErstellen`: `panDaten`, `lblVerein`, `lblMitgliedsnummer`,
+  `lkcVerein` (neues Praefix `lkc` fuer `TDBLookupComboBox`),
+  `edtMitgliedsnummer`, `bbtFertig`, `bbtAbbruch`.
+- `Unit21`/`FokoBearbeiten`: `lblSortierhinweis`, `sbtFertig`, `sbtDrucken`,
+  `dbgFoko`, `btnTextdateiSpeichern`, `mnuZeile`, `mnuZeileLoeschen`,
+  `dlgTextdatei`; die `PopupMenu`-Bindungen von Grid und Label folgen.
+- `Unit38`/`FokoAbkuerzungen`: `memAbkuerzungen`.
+- `Unit3`/`ImportExport`: `lblNameOder`, `lblDatensatzNr`, `lblVornamen`,
+  `edtNameOderNummer`, `edtVornamen`, `bbtSchonGefunden`, `btnSuchen`,
+  `qryAuswahl`, `dlgOeffnen`, `dlgSpeichern`.
+- Fremdqualifizierte Zugriffe in `AHNHauptfenster.pas` und
+  `AHNImportExport.pas` wurden mitgezogen; `Form27.Edit1`,
+  `Form1.SaveDialog1` und sonst die historischen Offset-/Adresskommentare
+  blieben unveraendert. Der Rename-Ersatz arbeitet zeilenweise ausserhalb
+  von Kommentaren und String-Literalen, damit Captions und alte
+  Kommentarreferenzen erhalten bleiben.
+- `Tests/TestKomponentenNamen.pas` deckt nun sechzehn Faelle ab.
+
+Am 2026-12-08 wurden zusaetzlich alle komponentenbezogenen Eventnamen der 18 O3-Formulare nach dem Elementnamen umbenannt: DFM-Bindungen, published-Deklarationen, Implementationen und der direkte Aufruf Form20.BitBtn1Click -> Form20.bbtFertigClick in AHNHauptfenster.pas. Historische Adress-/Offset-Kommentare mit den Altnamen bleiben bewusst erhalten. Der neue Gate-Fall TestEventnamenFolgenElementnamen prueft alle 18 DFMs zeilenweise; checkevents.py bleibt 0/0.
 
 ## 3. MVVM-inspirierte Aufgabentrennung
 
@@ -121,9 +187,9 @@ Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
 BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
 `Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
 `TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
-Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach W3: 114 Unit-Tests plus 4 Golden-Integrationstests (0 Fehler).
+Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach der Eventnamen-Korrektur: 137 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach dem E1-Paarlauf und der Korrektur der Skalierung beider Kalender am 2026-12-09: 141 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler); neuer Gate `Tests/TestKalender.pas` mit vier Faellen. Nach dem W3-Folgeschritt am 2026-12-10 (Frame/ViewModel des Geschwister-Tabs): 150 Unit-Tests plus 10 Golden-Integrationstests (0 Fehler), StreamCheck 42/42. Nach dem Text-Tab am selben Tag: 155 Unit-Tests plus 13 Golden-Integrationstests (0 Fehler), StreamCheck 43/43. Nach den Tabs 7/8 (versteckte Suche und Adresse) am selben Tag: 166 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach dem ersten Schritt der W3-Zielarchitektur (SetFocus der Suche per Ereigniskette): 168 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45.
 
-**Testbarkeitsgrenze (W1 und W2 abgenommen 2026-12-06):** Neue und
+**Testbarkeitsgrenze (W1, W2 und W3 abgenommen 2026-12-06):** Neue und
 geaenderte Logik erhaelt benannte DUnit-Gates. Der Dialogablauf der
 Datensicherung ist ueber `IAHNDialogDienst` (`AHNDialogDienst.pas`) hinter
 einen Produktionsadapter gekapselt; `TStriktDialogDienstMock` liefert
@@ -153,13 +219,100 @@ Zehn `TestBilderGalerie`-DUnit-Faelle pruefen echtes Frame-DFM-Streaming,
 Slotzuordnung bis `y`/`Image26`, Personenwechsel, Exit-Cleanup, Klickauswahl,
 Ja/Nein-Tausch, Dateiunveraendertheit bei Nein, Bestaetigung/Neuladen und den
 isolierten Host-Callbackvertrag; ein Golden-Integrationstest prueft die Frame-
-Einbettung in der Form1-DFM. Ein End-to-End-DUnit-Gate des echten Form1-
-TabShow-/Klickdatenflusses ist noch offen.
+Einbettung in der Form1-DFM. Das End-to-End-DUnit-Gate des echten Form1-
+TabShow-/Klickdatenflusses ist mit `Tests/TestGalerieHost.pas` nachgeholt:
+vier Faelle im Golden-Rumpf mit echtem `TForm1`, echtem `TabSheet9Show`,
+`Image2Click`, injiziertem W1-Dialogdienst-Mock und selbst erzeugten JPEGs
+unter `%TEMP%`. Ja vertauscht beide Dateien und laedt die zweite in `Image1`;
+Nein und Abbrechen aendern weder Dateien noch `Image1`. Das Mock-Protokoll
+sichert die Host-Dialogparameter `Bild 1 und Bild 2 vertauschen ?`,
+`mtConfirmation`, `[mbYes, mbNo]`, Default 0.
 Der bestaetigte Originalablauf fragt ueber `IAHNDialogDienst` mit den Originalparametern
 `mtCustom`, `[mbYes, mbNo]`, Default 0; danach laesst der Host `Image1` aktualisieren. Das
 Legacy-Verhalten `Image26` nicht verbergen/nicht leeren und das doppelte
 Verbergen von `Image22` bleiben absichtlich erhalten. Visueller Vergleich
 gegen das Original bleibt offen.
+
+**W3 Folgeschritt (2026-12-10):** `TabSheet5` („Geschwister") hostet
+`TGeschwisterFrame` (`Units/AHNGeschwister.pas`, `Forms/Geschwister.dfm`).
+Der Frame besitzt `Label26` und `StringGrid4` samt Titelzentrierung,
+Leeren/Schreiben der Grid-Zellen und dem Doppelklick; der Host reicht den
+Kontext explizit und behält die BDE-Lesezugriffe sowie den
+`FindKey`/`anzeigen`-Pfad (`GeschwisterPersonOeffnen`). Die reine
+Aufbereitung (Titel, 6-Ziffern-Ketten, G/H-Kennung, fünf Spaltenwerte,
+Nummernzellentest) liegt im neuen `Units/AHNGeschwisterVM.pas`. Die
+ursprünglichen Form1-Felder und Adresskommentare `//474`, `//478` sind in
+den Frame gewandert; `TForm1.StringGrid4DblClick` und `TabSheet5Enter`
+bleiben als adress-/DFM-kompatible Wrapper. `Tests/TestGeschwister.pas`
+(acht BDE-freie Faelle) und `Tests/TestGeschwisterHost.pas` (zwei Faelle im
+Golden-Rumpf mit echter DFM und echten Daten) sichern Einbau und Pfad.
+Kein visueller Originalvergleich dieses Tabs; E1 bleibt getrennt.
+
+**W3 Folgeschritt 2 (2026-12-10):** `TabSheet6` („Text") hostet
+`TTextFrame` (`Units/AHNText.pas`, `Forms/Text.dfm`) mit `Label21` und
+`DBMemo1`. Der Frame hat nur View-Arbeit: Titel setzen und den Memo-Exit
+weitergeben; er greift nicht auf globales `Form1` zu und kennt kein
+`DataModule2`. Die Titelregel aus `TForm1.TabSheet6Enter` (005E28CC) liegt im
+neuen `Units/AHNTextVM.pas`: „Text zu:  " plus Name/Vorname, dann das erste
+nicht leere Jahr aus Geburt/Taufe/Tod/Begräbnis (`Trim` für die Prüfung,
+Rohwert für die Ausgabe). Der Host injiziert `DataSource1` und `DataField
+= 'Kommentar'` ausdrücklich, behält den alten Speicherpfad `speich1` hinter
+`OnMemoExit` und führt `DBMemo1` als adresskompatiblen Alias (//408) sowie
+`TForm1.DBMemo1Exit` als Wrapper (006180D0) weiter. Deshalb bleiben alle
+querverweisenden `Form1.DBMemo1`-Zugriffe in `AHNFamilienblattParameter`,
+`AHNListenParameter`, `AHNImportExport` und `AHNHauptfenster` unverändert.
+`Tests/TestText.pas` (fünf BDE-freie Fälle) und `Tests/TestTextHost.pas`
+(drei Golden-Fälle) sichern DFM, Datenbindung, Titel und Wrapper-Kette.
+Kein visueller Originalvergleich dieses Tabs; E1 bleibt getrennt.
+
+**W3 Folgeschritt 3 (2026-12-10):** `TabSheet7` (versteckte Suche) hostet
+`TSucheFrame` (`Units/AHNSuche.pas`, `Forms/Suche.dfm`) mit `Label27` und
+`DBGrid2`; `TabSheet8` („Adresse") hostet `TAdresseFrame`
+(`Units/AHNAdresse.pas`, `Forms/Adresse.dfm`) mit `Label78`, `Panel2` und
+dessen 28 Untercontrols. Beide Frames sind reine Views ohne `Form1`-Zugriff
+und ohne `DataModule2`. Die reinen Regeln liegen in `Units/AHNSucheVM.pas`
+(Indexname `namgeb` und die fünf Titelformen „Ist … blutsverwandt mit:",
+„Verbindung von …", „Kind von … u. …", „Vater von …", „Mutter von …") und
+`Units/AHNAdresseVM.pas` („Adresse von: " plus UpperCase-Name und Vorname,
+mit dem Leerzeichen auch bei leerem Vornamen). Der Host injiziert
+`DataSource9` bzw. `DataSource1` und alle sieben `DataField`-Werte in
+`VerdrahteSucheFrame`/`VerdrahteAdresseFrame`; die BDE-Pfade
+`TabSheet7Enter`, `DBGrid2DblClick` und `ComboBox4Exit` bleiben als
+adresskompatible Wrapper. `DBGrid2` (//488), `DBEdit1` (//7FC) und
+`ComboBox26` (//8AC) bleiben als Aliase im Host, weil sie aus weiteren
+Units bzw. Host-Handlern angesprochen werden. `Tests/TestSuche.pas` (fünf),
+`Tests/TestAdresse.pas` (sechs), `Tests/TestSucheHost.pas` (drei) und
+`Tests/TestAdresseHost.pas` (drei) sichern DFM, Datenbindung, Titelregeln
+und Wrapper-Verdrahtung. Der echte `TabSheet7Enter` wird im Golden-Rumpf
+nicht aufgerufen: er ruft `DBGrid2.SetFocus` auf einem unsichtbaren Tab und
+würfe dort `EInvalidOperation`; stattdessen wird die DFM-Verdrahtung geprüft.
+Kein visueller Originalvergleich; E1 bleibt getrennt.
+
+**W3-Zielarchitektur (2026-12-10, schrittweise):** Die Endfassung ist
+streng ereignisgetrennt. Der **Host ändert nur seinen eigenen Zustand** und
+meldet Änderungen über ein Ereignis; er kennt kein ViewModel. Das
+**ViewModel abonniert diese Ereignisse**, berechnet die Folge Zustände und
+meldet View-Aktionen über ein eigenes Ereignis; es kennt den View nicht.
+Der **View abonniert die Aktionen seines ViewModels** und führt sie selbst
+aus (`SetFocus`, Datenbindung, Titel). Eine dritte, neutrale Verdrahtungsunit
+kennt alle drei Seiten und verbindet sie; fachliche Klassen sprechen nie
+die Felder einer anderen Klasse an, sondern ausschließlich über Methoden
+bzw. Ereignisse. Die Migration läuft tabweise und dokumentiert jeden
+Schritt; die noch direkten Zugriffe sind Ablaufschuld.
+
+**Schritt 1 (Suche, `SetFocus`):** Neu `Units/AHNSucheSignale.pas` mit den
+neutralen Typen `TSucheZustand`/`TSucheZustandEreignis` und
+`TSucheAktion`/`TSucheAktionEreignis`. `TForm1` hat nur noch
+`OnSucheZustand` und `MeldeSucheZustand`; die drei `DBGrid2.SetFocus`-Stellen
+(Tab-Eintritt, Verbindungsauswahl, Personenanzeige) melden `szGridFokus`. `TSucheViewModel` empfängt das Ereignis in
+`ZustandGeaendert` und meldet `saGridFokusieren`; `TSucheFrame` führt es in
+`ViewAktionAusfuehren` aus und besitzt das ViewModel (`VerbindeViewModel`).
+`Units/AHNSucheVerdrahtung.pas` ist die einzige Stelle, die Host, VM und
+View kennt; der Host ruft nur `VerdrahteSucheSignale`. Die übrigen
+Suche-Pfade (Titel, `DataSource`, Doppelklick) bleiben zunächst bei den
+bisherigen Host-Wrappern und sind als nächste Schritte vermerkt.
+`Tests/TestSuche.pas` (zwei neue Fälle) und `Tests/TestSucheHost.pas`
+(prüft die Ereigniskette per `TMethod`) sichern den Übergang.
 
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)

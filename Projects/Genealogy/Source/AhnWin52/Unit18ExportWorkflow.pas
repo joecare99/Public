@@ -64,6 +64,11 @@ type
     function CreateWriter(const FileName: string): IUnit18TextWriter;
   end;
 
+  IUnit18PublishWriter = interface
+    ['{9478BA13-5442-4E42-BDAA-CB0A89431D80}']
+    procedure Publish;
+  end;
+
   TUnit18TextFileWriter = class(TInterfacedObject, IUnit18TextWriter)
   private
     FFile: TextFile;
@@ -87,6 +92,27 @@ procedure WriteUnit18ExportFile(Source: IUnit18ExportSource;
   Writer: IUnit18TextWriter; NormalizeDeathDate: TUnit18ExportNormalizer);
 
 implementation
+
+uses
+  Classes
+  {$IFDEF MSWINDOWS}, Windows{$ENDIF}
+  {$IFDEF UNIX}, BaseUnix{$ENDIF};
+
+type
+  TUnit18StagedTextFileWriter = class(TInterfacedObject, IUnit18TextWriter,
+    IUnit18PublishWriter)
+  private
+    FDestination: string;
+    FTemporary: string;
+    FStream: THandleStream;
+    FHandle: THandle;
+  public
+    constructor Create(const FileName: string);
+    destructor Destroy; override;
+    procedure WriteLine(const LineText: string);
+    procedure Close;
+    procedure Publish;
+  end;
 
 constructor TUnit18TextFileWriter.Create(const FileName: string);
 begin
@@ -122,7 +148,120 @@ end;
 function TUnit18TextFileWriterFactory.CreateWriter(
   const FileName: string): IUnit18TextWriter;
 begin
-  Result := TUnit18TextFileWriter.Create(FileName);
+  Result := TUnit18StagedTextFileWriter.Create(FileName);
+end;
+
+constructor TUnit18StagedTextFileWriter.Create(const FileName: string);
+var
+  Candidate: string;
+  Id: TGUID;
+  {$IFDEF MSWINDOWS}
+  WideName: UnicodeString;
+  {$ENDIF}
+begin
+  inherited Create;
+  FHandle := THandle(-1);
+  FDestination := ExpandFileName(FileName);
+  if CreateGUID(Id) <> 0 then
+    raise Exception.Create('Could not generate an export temporary file name.');
+  Candidate := ExtractFilePath(FDestination) + '.aw18-' + GUIDToString(Id) + '.tmp';
+  {$IFDEF MSWINDOWS}
+  WideName := UTF8Decode(Candidate);
+  FHandle := CreateFileW(PWideChar(WideName), GENERIC_WRITE, 0, nil,
+    CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
+  if FHandle = THandle(-1) then
+    RaiseLastOSError;
+  {$ELSE}
+  {$IFDEF UNIX}
+  FHandle := fpOpen(PChar(Candidate), O_WRONLY or O_CREAT or O_EXCL, &600);
+  if FHandle = THandle(-1) then
+    RaiseLastOSError;
+  {$ELSE}
+  raise Exception.Create('Staging exports is not supported on this platform.');
+  {$ENDIF}
+  {$ENDIF}
+  FTemporary := Candidate;
+  FStream := THandleStream.Create(FHandle);
+end;
+
+destructor TUnit18StagedTextFileWriter.Destroy;
+{$IFDEF MSWINDOWS}
+var
+  WideName: UnicodeString;
+{$ENDIF}
+begin
+  try
+    Close;
+  finally
+    if FTemporary <> '' then
+    begin
+      {$IFDEF MSWINDOWS}
+      WideName := UTF8Decode(FTemporary);
+      DeleteFileW(PWideChar(WideName));
+      {$ELSE}
+      {$IFDEF UNIX}
+      fpUnlink(PChar(FTemporary));
+      {$ENDIF}
+      {$ENDIF}
+    end;
+    inherited Destroy;
+  end;
+end;
+
+procedure TUnit18StagedTextFileWriter.WriteLine(const LineText: string);
+var
+  Data: string;
+begin
+  if FStream = nil then
+    raise EUnit18TextWriterClosed.Create('The export text file is not open.');
+  Data := LineText + LineEnding;
+  FStream.WriteBuffer(Data[1], Length(Data));
+end;
+
+procedure TUnit18StagedTextFileWriter.Close;
+var
+  Handle: THandle;
+begin
+  FreeAndNil(FStream);
+  if FHandle = THandle(-1) then
+    Exit;
+  Handle := FHandle;
+  FHandle := THandle(-1);
+  {$IFDEF MSWINDOWS}
+  if not CloseHandle(Handle) then
+    RaiseLastOSError;
+  {$ELSE}
+  {$IFDEF UNIX}
+  if fpClose(Handle) <> 0 then
+    RaiseLastOSError;
+  {$ENDIF}
+  {$ENDIF}
+end;
+
+procedure TUnit18StagedTextFileWriter.Publish;
+{$IFDEF MSWINDOWS}
+var
+  SourceName, DestinationName: UnicodeString;
+{$ENDIF}
+begin
+  if FTemporary = '' then
+    raise EUnit18TextWriterClosed.Create('The export has already been published.');
+  Close;
+  {$IFDEF MSWINDOWS}
+  SourceName := UTF8Decode(FTemporary);
+  DestinationName := UTF8Decode(FDestination);
+  if not MoveFileExW(PWideChar(SourceName), PWideChar(DestinationName),
+    MOVEFILE_REPLACE_EXISTING) then
+    RaiseLastOSError;
+  {$ELSE}
+  {$IFDEF UNIX}
+  if fpRename(PChar(FTemporary), PChar(FDestination)) <> 0 then
+    RaiseLastOSError;
+  {$ELSE}
+  raise Exception.Create('Publishing exports is not supported on this platform.');
+  {$ENDIF}
+  {$ENDIF}
+  FTemporary := '';
 end;
 
 function FormatUnit18ExportRow(const Row: TUnit18ExportRow;

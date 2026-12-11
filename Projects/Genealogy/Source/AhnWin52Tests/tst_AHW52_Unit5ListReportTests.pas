@@ -19,7 +19,8 @@ type
 implementation
 
 uses
-  SysUtils, DB, BufDataset, Forms, LR_Class, Unit5ListReport, SingleColumnA4ReportForm;
+  SysUtils, DB, BufDataset, Forms, LR_Class, Unit5ListReport
+  {$IFDEF MSWINDOWS}, SingleColumnA4ReportForm{$ENDIF};
 
 function CreateSyntheticRows: TBufDataset;
 var
@@ -42,12 +43,16 @@ end;
 procedure AssertMemo(AReport: TfrReport; const AObjectName, AExpectedText: string);
 var
   reportObject: TfrObject;
+  actualText, expectedText: string;
 begin
   reportObject := AReport.Pages[0].FindObject(AObjectName);
   if not (reportObject is TfrMemoView) then
     raise Exception.CreateFmt('Template object "%s" is not a memo.',
       [AObjectName]);
-  if Pos(AExpectedText, TfrMemoView(reportObject).Memo.Text) = 0 then
+  actualText := StringReplace(TfrMemoView(reportObject).Memo.Text, #13#10,
+    #10, [rfReplaceAll]);
+  expectedText := StringReplace(AExpectedText, #13#10, #10, [rfReplaceAll]);
+  if Pos(expectedText, actualText) = 0 then
     raise Exception.CreateFmt('Template object "%s" lacks "%s".',
       [AObjectName, AExpectedText]);
 end;
@@ -148,6 +153,11 @@ end;
 
 procedure TTestAHW52Unit5ListReport.
   TestUnit5FormCreatesOwnedLazReportBuilder;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('SingleColumnA4ReportForm uses Windows-only APIs.');
+end;
+{$ELSE}
 var
   dataSet: TBufDataset;
   reportForm: TSingleColumnA4ReportForm;
@@ -168,6 +178,7 @@ begin
     dataSet.Free;
   end;
 end;
+{$ENDIF}
 
 initialization
   RegisterTest(TTestAHW52Unit5ListReport);

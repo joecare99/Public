@@ -5,19 +5,22 @@ program ParadoxMetadataProbe;
 uses
   Classes,
   DB,
-  Paradox,
+  SQLDB,
+  DBParadoxConnection,
   SysUtils,
   TypInfo;
 
 procedure RunProbe;
 var
-  paradoxTable: TParadox;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  TablePath: string;
   fieldIndex: Integer;
 begin
-  if (ParamCount < 1) or (ParamCount > 2) then
+  if ParamCount <> 1 then
   begin
-    WriteLn(StdErr,
-      'Usage: ParadoxMetadataProbe <table.db> [path\to\pxlib.dll]');
+    WriteLn(StdErr, 'Usage: ParadoxMetadataProbe <table.db>');
     ExitCode := 2;
     Exit;
   end;
@@ -29,24 +32,31 @@ begin
     Exit;
   end;
 
-  paradoxTable := TParadox.Create(nil);
+  TablePath := ExpandFileName(ParamStr(1));
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
   try
-    if ParamCount = 2 then
-      paradoxTable.PXLibrary := ParamStr(2);
-
-    paradoxTable.FileName := ParamStr(1);
-    paradoxTable.Open;
+    Connection.ReadOnlyAccess := True;
+    Connection.DatabaseName := ExtractFileDir(TablePath);
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + ExtractFileName(TablePath);
+    Query.Open;
 
     WriteLn('Table metadata');
-    WriteLn('Field definitions (no records are read):');
+    WriteLn('Field definitions (record contents are not displayed):');
 
-    for fieldIndex := 0 to paradoxTable.FieldDefs.Count - 1 do
+    for fieldIndex := 0 to Query.FieldDefs.Count - 1 do
       WriteLn(
         fieldIndex + 1, #9,
-        paradoxTable.FieldDefs[fieldIndex].Name, #9,
+        Query.FieldDefs[fieldIndex].Name, #9,
         GetEnumName(TypeInfo(TFieldType),
-          Ord(paradoxTable.FieldDefs[fieldIndex].DataType)), #9,
-        paradoxTable.FieldDefs[fieldIndex].Size
+          Ord(Query.FieldDefs[fieldIndex].DataType)), #9,
+        Query.FieldDefs[fieldIndex].Size
       );
   except
     on error: Exception do
@@ -56,7 +66,9 @@ begin
     end;
   end;
 
-  paradoxTable.Free;
+  Query.Free;
+  Transaction.Free;
+  Connection.Free;
 end;
 
 begin

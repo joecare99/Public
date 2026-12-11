@@ -15,7 +15,7 @@ object Form38: TForm38
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Memo1: TMemo
+  object memAbkuerzungen: TMemo
     Left = 0
     Top = 0
     Width = 363

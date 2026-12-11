@@ -1,7 +1,7 @@
 object Form39: TForm39
   Left = 192
   Top = 124
-  ActiveControl = ListBox1
+  ActiveControl = lstHofnamen
   BorderStyle = bsSingle
   Caption = 'Hofnamen-Verwaltung'
   ClientHeight = 484
@@ -17,13 +17,13 @@ object Form39: TForm39
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpTrennlinie: TShape
     Left = -1
     Top = 441
     Width = 505
     Height = 1
   end
-  object Button1: TButton
+  object btnSuchen: TButton
     Left = 24
     Top = 451
     Width = 75
@@ -36,9 +36,9 @@ object Form39: TForm39
     Font.Style = []
     ParentFont = False
     TabOrder = 0
-    OnClick = Button1Click
+    OnClick = btnSuchenClick
   end
-  object CheckBox1: TCheckBox
+  object chkGenau: TCheckBox
     Left = 112
     Top = 454
     Width = 65
@@ -52,7 +52,7 @@ object Form39: TForm39
     ParentFont = False
     TabOrder = 1
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 408
     Top = 451
     Width = 75
@@ -65,7 +65,7 @@ object Form39: TForm39
     Font.Style = []
     ParentFont = False
     TabOrder = 2
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -85,7 +85,7 @@ object Form39: TForm39
       0000}
     NumGlyphs = 2
   end
-  object ListBox1: TListBox
+  object lstHofnamen: TListBox
     Left = 24
     Top = 24
     Width = 457
@@ -99,10 +99,10 @@ object Form39: TForm39
     ParentFont = False
     Sorted = True
     TabOrder = 3
-    OnClick = ListBox1Click
-    OnDblClick = ListBox1DblClick
+    OnClick = lstHofnamenClick
+    OnDblClick = lstHofnamenDblClick
   end
-  object Button2: TButton
+  object btnSpeichern: TButton
     Left = 249
     Top = 451
     Width = 75
@@ -115,6 +115,6 @@ object Form39: TForm39
     Font.Style = []
     ParentFont = False
     TabOrder = 4
-    OnClick = Button2Click
+    OnClick = btnSpeichernClick
   end
 end

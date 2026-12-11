@@ -42,12 +42,12 @@ type
 implementation
 
 uses
-  Buttons, Classes, DB, Dialogs, ExtCtrls, Paradox, PrintersDlgs, StdCtrls,
+  Buttons, Classes, DB, Dialogs, ExtCtrls, cmp_SQLTable, PrintersDlgs, StdCtrls,
   SysUtils, AncestorChartOptionsForm, GenealogyDataModule, Unit13,
   GenealogyDataModuleAccess, Unit13GraphicTextHelpers;
 
 type
-  TRecordingParadoxTable = class(TParadox)
+  TRecordingParadoxTable = class(TSQLTable)
   private
     FCallLog: TStrings;
     FLogName: string;

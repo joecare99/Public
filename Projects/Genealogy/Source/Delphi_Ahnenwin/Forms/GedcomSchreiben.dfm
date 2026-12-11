@@ -17,7 +17,7 @@ object Form26: TForm26
   OnActivate = FormActivate
   PixelsPerInch = 96
   TextHeight = 13
-  object SpeedButton1: TSpeedButton
+  object sbtNichtsDergleichen: TSpeedButton
     Left = 54
     Top = 174
     Width = 125
@@ -41,15 +41,15 @@ object Form26: TForm26
       3333333333333333333888330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtNichtsDergleichenClick
   end
-  object GroupBox1: TGroupBox
+  object grpUmfang: TGroupBox
     Left = 8
     Top = 8
     Width = 209
     Height = 153
     TabOrder = 0
-    object RadioButton1: TRadioButton
+    object radVorfahren: TRadioButton
       Left = 64
       Top = 24
       Width = 113
@@ -62,9 +62,9 @@ object Form26: TForm26
       Font.Style = []
       ParentFont = False
       TabOrder = 0
-      OnClick = RadioButton1Click
+      OnClick = radVorfahrenClick
     end
-    object RadioButton2: TRadioButton
+    object radNachfahren: TRadioButton
       Left = 64
       Top = 64
       Width = 113
@@ -77,9 +77,9 @@ object Form26: TForm26
       Font.Style = []
       ParentFont = False
       TabOrder = 1
-      OnClick = RadioButton2Click
+      OnClick = radNachfahrenClick
     end
-    object RadioButton3: TRadioButton
+    object radAllePersonen: TRadioButton
       Left = 64
       Top = 104
       Width = 113
@@ -92,7 +92,7 @@ object Form26: TForm26
       Font.Style = []
       ParentFont = False
       TabOrder = 2
-      OnClick = RadioButton3Click
+      OnClick = radAllePersonenClick
     end
   end
 end

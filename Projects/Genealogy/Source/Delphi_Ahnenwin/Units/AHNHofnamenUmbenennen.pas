@@ -31,17 +31,17 @@ uses
 type
   TForm40 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Shape1: TShape; //2F4
-    Shape2: TShape; //2F8
-    Label2: TLabel; //2FC
-    Edit1: TEdit; //300
-    BitBtn1: TBitBtn; //304
-    BitBtn2: TBitBtn; //308
-    Label3: TLabel; //30C
+    lblNeuerHofname: TLabel; //2F0
+    shpTrennlinieUnten: TShape; //2F4
+    shpTrennlinieOben: TShape; //2F8
+    lblHinweis: TLabel; //2FC
+    edtNeuerHofname: TEdit; //300
+    bbtAbbruch: TBitBtn; //304
+    bbtFertig: TBitBtn; //308
+    lblAktuellerHofname: TLabel; //30C
     procedure FormActivate(Sender: TObject); //00575F0C
-    procedure BitBtn2Click(Sender: TObject); //00575C88
-    procedure BitBtn1Click(Sender: TObject); //00575C7C
+    procedure bbtFertigClick(Sender: TObject); //00575C88
+    procedure bbtAbbruchClick(Sender: TObject); //00575C7C
   end;
 
 var
@@ -55,14 +55,14 @@ uses
 {$R ..\Forms\HofnamenUmbenennen.DFM}
 
 // 00575C7C
-procedure TForm40.BitBtn1Click(Sender: TObject);
+procedure TForm40.bbtAbbruchClick(Sender: TObject);
 begin
   { The abort button only closes the dialog. }
   Close;
 end;
 
 // 00575C88
-procedure TForm40.BitBtn2Click(Sender: TObject);
+procedure TForm40.bbtFertigClick(Sender: TObject);
 var
   OldName, NewName: string;
   PersonNr: Integer;
@@ -74,7 +74,7 @@ begin
   { The old farm name is taken from the global string gStrListIndex39, the
     new one from the edit field. }
   OldName := gStrListIndex39;
-  NewName := Edit1.Text;
+  NewName := edtNeuerHofname.Text;
 
   { The farm name list is maintained under the primary index: the old entry
     is removed and the new one is added if it does not exist yet. An empty
@@ -95,7 +95,7 @@ begin
   end;
 
   { All persons with the old farm name are renamed as well. }
-  if Edit1.Text <> OldName then
+  if edtNeuerHofname.Text <> OldName then
   begin
     DataModule2.Table1.Open;
     DataModule2.Table1.DisableControls;
@@ -105,7 +105,7 @@ begin
       if DataModule2.Table1Hausname.AsString = OldName then
       begin
         DataModule2.Table1.Edit;
-        DataModule2.Table1Hausname.AsString := Edit1.Text;
+        DataModule2.Table1Hausname.AsString := edtNeuerHofname.Text;
         DataModule2.Table1.Post;
       end;
       DataModule2.Table1.Next;
@@ -135,7 +135,7 @@ procedure TForm40.FormActivate(Sender: TObject);
 begin
   { The farm name that is to be changed is taken from the global string
     gStrListIndex39, which the calling form has filled. }
-  Edit1.Text := gStrListIndex39;
+  edtNeuerHofname.Text := gStrListIndex39;
 end;
 
 end.
