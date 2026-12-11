@@ -121,6 +121,14 @@ begin
       CreateGenealogyDataModuleAdapter(DataModule2);
     GenealogyDataModuleAccess.TemporaryDataModule :=
       CreateTemporaryDataModuleAdapter(DataModule2);
+    try
+      Form1.PersonSelectionFrame.BindReadOnlySelection(
+        DataModule2.OpenConfiguredPersonSelection);
+    except
+      on E: Exception do
+        MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
+          E.Message, mtWarning, [mbOK], 0);
+    end;
     Application.Run;
   finally
     GenealogyDataModuleAccess.TemporaryDataModule := nil;

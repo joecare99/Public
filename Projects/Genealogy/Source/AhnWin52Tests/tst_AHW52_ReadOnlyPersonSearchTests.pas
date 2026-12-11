@@ -45,6 +45,8 @@ type
     procedure PreviewReadsRejectPendingJournalsAndWriterLocks;
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
+    procedure ConfiguredMainSelectionUsesItsDataModule;
+    procedure ConfiguredMainSelectionShowsEmptyTable;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -61,7 +63,8 @@ uses
   AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
-  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule;
+  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
+  frmAhnenWinMain;
 
 type
   TRemovalObserver = class(TComponent)
@@ -226,7 +229,7 @@ procedure WriteSyntheticPreviewTable(const FileName: string;
   const BirthDay: RawByteString = '';
   const SortOrder: RawByteString = 'DBWINUS0';
   const Surname: RawByteString = 'Alpha';
-  const GivenNames: RawByteString = 'Anna');
+  const GivenNames: RawByteString = 'Anna'; Empty: Boolean = False);
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -250,6 +253,13 @@ begin
   Data[$0C] := 1;
   Data[$0E] := 1;
   Data[$10] := 1;
+  if Empty then
+  begin
+    Data[6] := 0;
+    Data[$0C] := 0;
+    Data[$0E] := 0;
+    Data[$10] := 0;
+  end;
   Data[$21] := FieldCount;
   Data[$39] := $0C;
   for Index := 0 to FieldCount - 1 do
@@ -2283,6 +2293,211 @@ begin
     AssertEquals(0, Related.Count);
     AssertEquals('', UI.Detail.Text);
   finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSelectionUsesItsDataModule;
+var
+  Id: TGUID;
+  Root, TenantA, TenantB, TenantBad: string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  After: TMemoryStream;
+  ModuleA, ModuleB, BadModule: TGenealogyDataModule;
+  MainA, MainB: TForm1;
+  SourceA: TDataSource;
+  I: Integer;
+  Failed: Boolean;
+  Entry: TSearchRec;
+  Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-configured-selection-' + GUIDToString(Id);
+  TenantA := IncludeTrailingPathDelimiter(Root) + 'a';
+  TenantB := IncludeTrailingPathDelimiter(Root) + 'b';
+  TenantBad := IncludeTrailingPathDelimiter(Root) + 'bad';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(TenantA));
+  AssertTrue(CreateDir(TenantB));
+  AssertTrue(CreateDir(TenantBad));
+  Files[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
+  Files[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
+  Files[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
+  Files[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
+  Files[4] := IncludeTrailingPathDelimiter(TenantBad) + 'AWD.DB';
+  Files[5] := IncludeTrailingPathDelimiter(TenantBad) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticPreviewTable(Files[2], '1980', '', '', 'intl850',
+    'M' + #$81 + 'ller', 'Berta');
+  WriteSyntheticMarriageTable(Files[3]);
+  WriteSyntheticMarriageTable(Files[4]);
+  WriteSyntheticMarriageTable(Files[5]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  ModuleA := nil;
+  ModuleB := nil;
+  BadModule := nil;
+  MainA := nil;
+  MainB := nil;
+  try
+    Application.Initialize;
+    ModuleA := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantA);
+    MainA := TForm1.Create(nil);
+    SourceA := ModuleA.OpenConfiguredPersonSelection;
+    MainA.PersonSelectionFrame.BindReadOnlySelection(SourceA);
+    AssertTrue(SourceA = ModuleA.OpenConfiguredPersonSelection);
+    AssertTrue(SourceA.DataSet.Active);
+    AssertTrue(TSQLQuery(SourceA.DataSet).ReadOnly);
+    AssertFalse(SourceA.DataSet.CanModify);
+    AssertFalse(SourceA.AutoEdit);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.ReadOnly);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.DataSource = SourceA);
+    AssertNotNull(MainA.PersonSelectionFrame.FindComponent('ReadOnlySelectionNotice'));
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.Columns[1].Visible);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Columns[4].Visible);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Columns[8].Visible);
+    AssertEquals('Alpha', SourceA.DataSet.FieldByName('Name').AsString);
+    AssertEquals('Anna', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    SourceA.DataSet.Next;
+    AssertEquals(20, SourceA.DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+
+    BadModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantBad);
+    Failed := False;
+    try
+      BadModule.OpenConfiguredPersonSelection;
+    except
+      on E: Exception do Failed := True;
+    end;
+    AssertTrue('Invalid candidate must fail before binding.', Failed);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.DataSource = SourceA);
+    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+
+    ModuleB := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantB);
+    MainB := TForm1.Create(nil);
+    MainB.PersonSelectionFrame.BindReadOnlySelection(
+      ModuleB.OpenConfiguredPersonSelection);
+    AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
+      FieldByName('Name').AsString);
+    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    ModuleA.CloseDataAccess;
+    AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
+    AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
+      FieldByName('Name').AsString);
+  finally
+    MainB.Free;
+    MainA.Free;
+    BadModule.Free;
+    ModuleB.Free;
+    ModuleA.Free;
+  end;
+  try
+    for I := Low(Files) to High(Files) do
+    begin
+      After.Clear;
+      After.LoadFromFile(Files[I]);
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      AssertFalse(FileExists(Files[I] + '.dbparadox.lock'));
+    end;
+    for I := 0 to 2 do
+    begin
+      case I of
+        0: Root := TenantA;
+        1: Root := TenantB;
+        2: Root := TenantBad;
+      end;
+      Count := 0;
+      if FindFirst(IncludeTrailingPathDelimiter(Root) + '*', faAnyFile, Entry) = 0 then
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+        until FindNext(Entry) <> 0;
+      finally
+        FindClose(Entry);
+      end;
+      AssertEquals(2, Count);
+    end;
+    for I := Low(Files) to High(Files) do
+      AssertTrue(DeleteFile(Files[I]));
+    AssertTrue(RemoveDir(TenantA));
+    AssertTrue(RemoveDir(TenantB));
+    AssertTrue(RemoveDir(TenantBad));
+    AssertTrue(RemoveDir(ExtractFileDir(TenantA)));
+  finally
+    for I := Low(Before) to High(Before) do Before[I].Free;
+    After.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSelectionShowsEmptyTable;
+var
+  Id: TGUID;
+  Directory, PersonFile, MarriageFile: string;
+  PersonBefore, MarriageBefore, After: TMemoryStream;
+  DataModule: TGenealogyDataModule;
+  MainForm: TForm1;
+  Entry: TSearchRec;
+  Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-empty-selection-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  PersonFile := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  WriteSyntheticPreviewTable(PersonFile, '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(MarriageFile);
+  PersonBefore := TMemoryStream.Create;
+  MarriageBefore := TMemoryStream.Create;
+  After := TMemoryStream.Create;
+  try
+    PersonBefore.LoadFromFile(PersonFile);
+    MarriageBefore.LoadFromFile(MarriageFile);
+    DataModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    try
+      MainForm := TForm1.Create(nil);
+      try
+        MainForm.PersonSelectionFrame.BindReadOnlySelection(
+          DataModule.OpenConfiguredPersonSelection);
+        AssertTrue(MainForm.PersonSelectionFrame.DBGrid1.DataSource.DataSet.IsEmpty);
+        AssertTrue(MainForm.PersonSelectionFrame.DBGrid1.ReadOnly);
+      finally
+        MainForm.Free;
+      end;
+    finally
+      DataModule.Free;
+    end;
+    After.LoadFromFile(PersonFile);
+    AssertEquals(PersonBefore.Size, After.Size);
+    AssertTrue(CompareMem(PersonBefore.Memory, After.Memory, PersonBefore.Size));
+    After.Clear;
+    After.LoadFromFile(MarriageFile);
+    AssertEquals(MarriageBefore.Size, After.Size);
+    AssertTrue(CompareMem(MarriageBefore.Memory, After.Memory, MarriageBefore.Size));
+    Count := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals(2, Count);
+  finally
+    PersonBefore.Free;
+    MarriageBefore.Free;
+    After.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Directory);
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.PersonSelectionLoadsFromReadOnlyDataModule;

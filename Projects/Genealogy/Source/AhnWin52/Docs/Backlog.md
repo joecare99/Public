@@ -127,13 +127,15 @@ and/or fpReport, not QuickReport; migrate and verify each workflow before
 enabling it in the product. Legacy shims remain reference/test material.
 
 - [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
-  - P0, In Progress: the separate configured-module candidate can now check
-    read-only AWD/MRG query opens without changing startup. Windows and Linux
-    product/test builds pass; data-module tests pass 22 Windows cases and 24
-    Linux cases (one permission-test skip in the root-mapped namespace).
-    This checks table opens, not field completeness or a configured switch.
-    Next, connect the normal main window's Auswahl frame to data-module-backed
-    person selection in a bounded read-only single-tenant slice.
+  - P0, In Progress: the configured main window's Auswahl grid now displays
+    available person fields from its own data module's read-only SQLDB query.
+    IDNR and absent fields are hidden; the other tabs do not yet follow the
+    selected person. Windows/Linux product and test builds and focused
+    synthetic suites pass; see the ticket for skips and the bounded Windows
+    startup smoke. No configured switch or editing is enabled.
+    Next, audit the original details frame and connect a bounded read-only
+    details view to the current selection, with synthetic selection and
+    missing-data tests on both platforms.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

@@ -718,6 +718,8 @@ type
   private
     FParadoxConnection: TDBParadoxConnection;
     FParadoxTransaction: TSQLTransaction;
+    FConfiguredSelectionQuery: TSQLQuery;
+    FConfiguredSelectionSource: TDataSource;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
   public
@@ -729,6 +731,7 @@ type
     procedure InitializeDataAccess; overload;
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
+    function OpenConfiguredPersonSelection: TDataSource;
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -1323,6 +1326,69 @@ begin
   end;
 end;
 
+function TGenealogyDataModule.OpenConfiguredPersonSelection: TDataSource;
+var
+  Query: TSQLQuery;
+  Source: TDataSource;
+  Field: TField;
+  FieldName, Value: string;
+  Index: Integer;
+const
+  DisplayTextFields: array[0..6] of string =
+    ('Name', 'Vornamen', 'Gebjahr', 'Gebort', 'Taufjahr', 'Taufort', 'Stjahr');
+begin
+  if not Assigned(FParadoxConnection) or
+     not FParadoxConnection.ReadOnlyAccess then
+    raise EFOpenError.Create('Lesender Mandantenzugriff ist nicht verfuegbar.');
+  if Assigned(FConfiguredSelectionSource) then
+    Exit(FConfiguredSelectionSource);
+  Query := TSQLQuery.Create(Self);
+  Source := nil;
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
+    Query.Open;
+    Field := Query.FieldByName('Nummer');
+    if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+      ftLargeint]) then
+      raise EDatabaseError.Create('Ungueltiger Typ des Feldes Nummer.');
+    Query.FieldByName('Name');
+    Query.FieldByName('Vornamen');
+    Query.First;
+    while not Query.EOF do
+    begin
+      for FieldName in DisplayTextFields do
+      begin
+        Field := Query.FindField(FieldName);
+        if (Field is TStringField) and not Field.IsNull and
+           (TStringField(Field).CodePage <> CP_UTF8) then
+        begin
+          Value := Field.AsString;
+          for Index := 1 to Length(Value) do
+            if Ord(Value[Index]) > 127 then
+              raise EDatabaseError.CreateFmt(
+                'Nicht-ASCII-Daten im Feld %s werden nicht unterstuetzt.',
+                [FieldName]);
+        end;
+      end;
+      Query.Next;
+    end;
+    Query.First;
+    Source := TDataSource.Create(Self);
+    Source.AutoEdit := False;
+    Source.DataSet := Query;
+    FConfiguredSelectionQuery := Query;
+    FConfiguredSelectionSource := Source;
+    Result := Source;
+  except
+    Source.Free;
+    Query.Free;
+    raise;
+  end;
+end;
+
 procedure TGenealogyDataModule.CloseDataAccess;
 var
   Index: Integer;
@@ -1331,6 +1397,8 @@ var
 begin
   if not Assigned(FParadoxConnection) then
     Exit;
+  FreeAndNil(FConfiguredSelectionSource);
+  FreeAndNil(FConfiguredSelectionQuery);
   for Index := 0 to ComponentCount - 1 do
     if Components[Index] is TSQLTable then
     begin

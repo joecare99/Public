@@ -1,5 +1,25 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured main-window Auswahl grid now uses a read-only person
+query owned by the configured data module. The authoritative product and test
+projects built on Windows and WSL/Linux GTK2 with isolated outputs. The
+focused selection suite passed 43 cases with three skips on each platform;
+the frame suite passed three cases each; data-module initialization passed
+22 Windows cases and 24 Linux cases with one skip. The selection skips are
+two unset optional BDE fixtures and the Unix-only C-locale case on Windows /
+non-C locale on Linux. Linux's permission case needs an unprivileged user and
+was skipped in the authenticated root-mapped private Xvfb namespace.
+
+Tests use synthetic SQLDB data and streamed main forms: two distinct
+tenants, navigation, an `intl850` name, empty and missing-field fixtures,
+source lifetime, read-only properties, hidden fields, unchanged file bytes
+and inventories. A Windows configured-start smoke used isolated paths and a
+synthetic tenant; the main window appeared without warning and fixture hashes
+and inventory remained unchanged. It did not inspect painted grid cells or
+exercise mouse/keyboard navigation; Linux product GUI startup, real tenants
+and the full suite were not tested. No other-tab synchronization, configured
+switch or writing is established.
+
 AW52-0040's separate configured candidate now tests required AWD/MRG query
 opens before return, rejecting malformed synthetic candidates while retaining
 the previous module. The authoritative Windows/Linux product and test
