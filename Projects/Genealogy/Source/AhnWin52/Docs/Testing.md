@@ -483,6 +483,20 @@ both directories are removed. No index/memo sidecars, concurrent writer,
 real tenant, native dialog, product build or full suite was tested. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The preview between-query writer-lock probe rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The preview suite reported 38 cases
+per platform, zero errors/failures and three skips each: two optional BDE
+fixtures were unset; the C-locale case is Unix-only on Windows and Linux
+used a non-C locale. Linux used authenticated private Xvfb. A test-only
+handler acquires and holds a synthetic DBParadox marriage-family writer lock
+after person open. Both platforms reject initialization, close/unbind the
+candidate's person query and retain the prior session. After release, retry
+succeeds even while the empty lock artifact remains; the test then removes
+that artifact and verifies complete inventories and all six fixture files'
+bytes. Both temporary directories are removed. No concurrent writer, real
+tenant, UI activation, product build or full suite was tested. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

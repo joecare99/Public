@@ -204,8 +204,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     first table and B's replacement second table on the same connection and
     transaction. A test-only `AfterOpen` seam in the actual preview
     initialization likewise produced an A-person/B-marriage snapshot on
-    Windows/Linux; an injected failure retained the old session. Next, use
-    that seam to characterize an arriving cooperative DBParadox writer lock.
+    Windows/Linux; an injected failure retained the old session. A held
+    cooperative DBParadox writer lock arriving at that seam is rejected,
+    closes the partial candidate and permits retry after release. Next,
+    characterize a cooperative replacement completed before the second open.
     Generation, mutation ownership and quiescence remain open. This is not a
     permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use

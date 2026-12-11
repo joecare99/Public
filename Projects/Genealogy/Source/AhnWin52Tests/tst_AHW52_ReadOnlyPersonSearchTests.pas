@@ -46,6 +46,7 @@ type
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
+    procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
   end;
@@ -77,6 +78,8 @@ type
     TargetFile, ReplacementFile, OriginalFile: string;
     OriginalMoved, ReplacementMoved, SawBoundary: Boolean;
     AttemptError, CallbackCount: Integer;
+    WriterLock: TDBParadoxFamilyLock;
+    destructor Destroy; override;
     procedure PersonQueryOpened(DataSet: TDataSet);
   protected
     procedure Notification(AComponent: TComponent;
@@ -111,6 +114,12 @@ begin
     TSQLQuery(AComponent).AfterOpen := @PersonQueryOpened;
 end;
 
+destructor TPreviewInstrumentedDataModule.Destroy;
+begin
+  WriterLock.Free;
+  inherited Destroy;
+end;
+
 procedure TPreviewInstrumentedDataModule.PersonQueryOpened(DataSet: TDataSet);
 begin
   if not SameText(Trim(TSQLQuery(DataSet).SQL.Text), 'SELECT * FROM AWD.DB') then
@@ -119,6 +128,11 @@ begin
   SawBoundary := DataSet.Active and (PreviewMarriageQuery = nil);
   if Mode = 2 then
     raise EPreviewSyntheticFailure.Create('Synthetic preview-open failure.');
+  if Mode = 3 then
+  begin
+    WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
+    Exit;
+  end;
   if Mode <> 1 then Exit;
   OriginalMoved := RenameFile(TargetFile, OriginalFile);
   if not OriginalMoved then
@@ -2513,6 +2527,187 @@ begin
       for J := 0 to 2 do Before[I, J].Free;
     if FileExists(OriginalFile) and not DeleteFile(OriginalFile) then
       raise Exception.Create('Could not remove retained synthetic table.');
+    for I := 0 to 1 do
+    begin
+      for J := 0 to 2 do
+        if FileExists(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) and
+          not DeleteFile(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) then
+          raise Exception.Create('Could not remove synthetic preview file.');
+      if not RemoveDir(Directories[I]) then
+        raise Exception.Create('Could not remove synthetic preview directory.');
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewInitializationRejectsLockBetweenQueryOpens;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directories: array[0..1] of string;
+  Before: array[0..1, 0..2] of TMemoryStream;
+  After: TMemoryStream;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule, RetryModule: TGenealogyDataModule;
+  Candidate: TPreviewInstrumentedDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable, Rejected: Boolean;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  I, J: Integer;
+  LockPath: string;
+
+  procedure CheckInventoryAndBytes(const Directory: string; Index: Integer);
+  var
+    EntryIndex: Integer;
+  begin
+    Inventory.Clear;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files or locks in synthetic directory.', 3,
+      Inventory.Count);
+    for EntryIndex := 0 to 2 do
+    begin
+      AssertTrue('Missing synthetic file ' + Names[EntryIndex],
+        Inventory.IndexOf(Names[EntryIndex]) >= 0);
+      After.Clear;
+      After.LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+        Names[EntryIndex]);
+      AssertEquals('Synthetic file size changed.',
+        Before[Index, EntryIndex].Size, After.Size);
+      AssertTrue('Synthetic file bytes changed.',
+        CompareMem(Before[Index, EntryIndex].Memory, After.Memory, After.Size));
+    end;
+  end;
+
+  procedure CheckSnapshot(Module: TGenealogyDataModule;
+    const Surname, Year: string);
+  begin
+    ReadSearchSnapshotFromDataModule(Module, People,
+      PartnershipsAvailable, SourceMetadataAvailable);
+    AssertEquals(1, Length(People));
+    AssertEquals(Surname, People[0].Surname);
+    AssertTrue(PartnershipsAvailable);
+    AssertTrue(SourceMetadataAvailable);
+    AssertEquals(1, Length(People[0].Partnerships));
+    AssertEquals(Year, People[0].Partnerships[0].Year);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directories[0] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-lock-a-' + GUIDToString(Id);
+  Directories[1] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-lock-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directories[0]));
+  AssertTrue(CreateDir(Directories[1]));
+  LockPath := IncludeTrailingPathDelimiter(Directories[1]) +
+    'MRG.DB.dbparadox.lock';
+  for I := 0 to 1 do
+    for J := 0 to 2 do Before[I, J] := nil;
+  After := nil;
+  Inventory := nil;
+  Session := nil;
+  Candidate := nil;
+  RetryModule := nil;
+  try
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[0]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[1]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Beta');
+    WriteSyntheticMarriageTable(IncludeTrailingPathDelimiter(Directories[0]) +
+      'MRG.DB', '1950');
+    WriteSyntheticMarriageTable(IncludeTrailingPathDelimiter(Directories[1]) +
+      'MRG.DB', '1965');
+    for I := 0 to 1 do
+    begin
+      WriteSyntheticSourceTable(IncludeTrailingPathDelimiter(Directories[I]) +
+        'sour2.DB', $16, 4);
+      for J := 0 to 2 do
+      begin
+        Before[I, J] := TMemoryStream.Create;
+        Before[I, J].LoadFromFile(IncludeTrailingPathDelimiter(Directories[I]) +
+          Names[J]);
+      end;
+    end;
+    After := TMemoryStream.Create;
+    Inventory := TStringList.Create;
+    for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directories[0]);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    RetryModule := TGenealogyDataModule.CreateNew(nil);
+    RetryModule.InitializeReadOnlyPersonSelection(Directories[1]);
+    CheckSnapshot(RetryModule, 'Beta', '1965');
+    FreeAndNil(RetryModule);
+
+    Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+    Candidate.Armed := True;
+    Candidate.Mode := 3;
+    Candidate.TargetFile := IncludeTrailingPathDelimiter(Directories[1]) +
+      'MRG.DB';
+    Rejected := False;
+    try
+      Candidate.InitializeReadOnlyPersonSelection(Directories[1]);
+    except
+      on EDBParadoxFamilyLockError do Rejected := True;
+    end;
+    AssertEquals(1, Candidate.CallbackCount);
+    AssertTrue('The lock must be acquired between the query opens.',
+      Candidate.SawBoundary);
+    AssertTrue('The writer lock must be held.', (Candidate.WriterLock <> nil)
+      and Candidate.WriterLock.Locked);
+    AssertTrue('Preview initialization must reject the writer lock.', Rejected);
+    AssertTrue('The opened person query must be closed on failure.',
+      Candidate.PreviewPersonQuery <> nil);
+    AssertFalse(Candidate.PreviewPersonQuery.Active);
+    AssertTrue(Candidate.PreviewPersonQuery.SQLConnection = nil);
+    AssertTrue(Candidate.PreviewPersonQuery.SQLTransaction = nil);
+    AssertTrue(Candidate.PreviewMarriageQuery = nil);
+    AssertTrue('The old session must remain active.',
+      Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    AssertTrue('The synthetic lock artifact must exist.', FileExists(LockPath));
+
+    FreeAndNil(Candidate.WriterLock);
+    After.Clear;
+    After.LoadFromFile(LockPath);
+    AssertEquals('The released lock file must be empty.', 0, After.Size);
+    RetryModule := TGenealogyDataModule.CreateNew(nil);
+    RetryModule.InitializeReadOnlyPersonSelection(Directories[1]);
+    CheckSnapshot(RetryModule, 'Beta', '1965');
+    FreeAndNil(RetryModule);
+    AssertTrue('The released lock artifact must remain empty.',
+      FileExists(LockPath));
+    After.Clear;
+    After.LoadFromFile(LockPath);
+    AssertEquals(0, After.Size);
+    AssertTrue(DeleteFile(LockPath));
+    FreeAndNil(Candidate);
+    FreeAndNil(Session);
+    for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+  finally
+    Candidate.Free;
+    RetryModule.Free;
+    Session.Free;
+    Inventory.Free;
+    After.Free;
+    for I := 0 to 1 do
+      for J := 0 to 2 do Before[I, J].Free;
+    if FileExists(LockPath) and not DeleteFile(LockPath) then
+      raise Exception.Create('Could not remove synthetic lock artifact.');
     for I := 0 to 1 do
     begin
       for J := 0 to 2 do
