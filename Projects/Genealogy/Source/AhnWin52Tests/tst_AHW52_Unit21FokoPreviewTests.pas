@@ -26,6 +26,8 @@ type
     procedure TestGridObservationDetectsActiveEditor;
     procedure TestGridFocusObservationAndRestoration;
     procedure TestDisabledGridDoesNotStopQueuedCallback;
+    procedure TestPostedGridKeyAcrossDisable;
+    procedure TestGridExitFailureAndRestoration;
   end;
 
 implementation
@@ -33,7 +35,8 @@ implementation
 uses
   SysUtils, Classes, DB, BufDataset, FokoListReport, FokoListReportWorkflow, LR_Class,
   ReportPdfContracts, Unit21, GenealogyDataModule, cmp_SQLTable, DBGrids,
-  DBParadoxConnection, Dbf, SQLDB, SQLite3Conn, Forms, Controls, StdCtrls;
+  DBParadoxConnection, Dbf, SQLDB, SQLite3Conn, Forms, Controls, StdCtrls,
+  LCLIntf, LCLType, LMessages;
 
 type
   TRecordingFokoWorkflow = class(TInterfacedObject,
@@ -112,7 +115,12 @@ type
   end;
 
   TInspectableDBGrid = class(TDBGrid)
+  protected
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
   public
+    PostedKeyCount, KeyDownCount: Integer;
+    LastKeyEnabled: Boolean;
+    procedure WndProc(var Message: TLMessage); override;
     function ActiveEditor: TWinControl;
   end;
 
@@ -126,6 +134,44 @@ type
   TFailingEnabledProbe = class
     procedure EnabledChanged(Sender: TObject);
   end;
+
+  TExitProbe = class
+    Count: Integer;
+    Fail: Boolean;
+    DataSet: TDataSet;
+    procedure GridExit(Sender: TObject);
+  end;
+
+procedure TExitProbe.GridExit(Sender: TObject);
+begin
+  Inc(Count);
+  if Fail then
+  begin
+    DataSet.Edit;
+    DataSet.FieldByName('name').AsString := 'exit callback edit';
+    raise EAbort.Create('Synthetic grid-exit failure');
+  end;
+end;
+
+procedure TInspectableDBGrid.WndProc(var Message: TLMessage);
+begin
+  if (Message.Msg = LM_KEYDOWN) and (Message.wParam = VK_F2) then
+  begin
+    Inc(PostedKeyCount);
+    LastKeyEnabled := Enabled;
+  end;
+  inherited WndProc(Message);
+end;
+
+procedure TInspectableDBGrid.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_F2 then
+  begin
+    Inc(KeyDownCount);
+    LastKeyEnabled := Enabled;
+  end;
+  inherited KeyDown(Key, Shift);
+end;
 
 procedure TFailingEnabledProbe.EnabledChanged(Sender: TObject);
 begin
@@ -1141,6 +1187,155 @@ begin
   finally
     Application.RemoveAsyncCalls(probe);
     DataModule2 := oldModule;
+    form.Free;
+    probe.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestPostedGridKeyAcrossDisable;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TInspectableDBGrid;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := -10000;
+    form.Top := -10000;
+    grid := TInspectableDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.DataSource := moduleA.DataSource20;
+    form.Show;
+    Application.ProcessMessages;
+    form.ActiveControl := grid;
+    AssertTrue('The grid must have widgetset focus.', grid.Focused);
+    AssertTrue('The report/delete gate must be acquired.',
+      form.TrySuspendReportAndDelete);
+    try
+      AssertTrue(PostMessage(grid.Handle, LM_KEYDOWN, VK_F2, 0));
+      Application.ProcessMessages;
+      {$IFDEF WINDOWS}
+      AssertEquals('The enabled grid must receive the baseline key.', 1, grid.KeyDownCount);
+      {$ELSE}
+      AssertEquals('The enabled grid must receive the baseline LCL message.', 1, grid.PostedKeyCount);
+      {$ENDIF}
+      AssertTrue('The synthetic LCL key must be queued.',
+        PostMessage(grid.Handle, LM_KEYDOWN, VK_F2, 0));
+      grid.Enabled := False;
+      Application.ProcessMessages;
+      {$IFDEF WINDOWS}
+      AssertEquals('The queued key reaches the disabled grid handler.', 2,
+        grid.KeyDownCount);
+      {$ELSE}
+      AssertEquals('The queued LCL message reaches the disabled grid.', 2,
+        grid.PostedKeyCount);
+      {$ENDIF}
+      AssertFalse('The grid was disabled at delivery.', grid.LastKeyEnabled);
+      AssertTrue('The second synthetic LCL key must be queued.',
+        PostMessage(grid.Handle, LM_KEYDOWN, VK_F2, 0));
+      grid.Enabled := True;
+      Application.ProcessMessages;
+      {$IFDEF WINDOWS}
+      AssertEquals('The queued key reaches the re-enabled grid handler.', 3,
+        grid.KeyDownCount);
+      {$ELSE}
+      AssertEquals('The queued LCL message reaches the re-enabled grid.', 3,
+        grid.PostedKeyCount);
+      AssertEquals('GTK2 LCL posts do not exercise native KeyDown here.', 0,
+        grid.KeyDownCount);
+      {$ENDIF}
+      AssertTrue('The grid was enabled at delivery.', grid.LastKeyEnabled);
+    finally
+      grid.Enabled := True;
+      form.ResumeReportAndDelete;
+    end;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestGridExitFailureAndRestoration;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TDBGrid;
+  other: TButton;
+  probe: TExitProbe;
+  failed: Boolean;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  probe := TExitProbe.Create;
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := -10000;
+    form.Top := -10000;
+    grid := TDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.DataSource := moduleA.DataSource20;
+    other := TButton.Create(form);
+    other.Parent := form;
+    probe.DataSet := moduleA.Table20;
+    grid.OnExit := @probe.GridExit;
+    form.Show;
+    Application.ProcessMessages;
+    form.ActiveControl := grid;
+    AssertTrue('The grid must have widgetset focus.', grid.Focused);
+    grid.Enabled := False;
+    {$IFDEF WINDOWS}
+    AssertEquals('Disabling a focused grid invokes OnExit here.', 1, probe.Count);
+    {$ELSE}
+    AssertEquals('Disabling does not invoke grid OnExit here.', 0, probe.Count);
+    {$ENDIF}
+    grid.Enabled := True;
+    form.ActiveControl := grid;
+    form.ActiveControl := other;
+    {$IFDEF WINDOWS}
+    AssertEquals('Changing focus invokes OnExit again.', 2, probe.Count);
+    {$ELSE}
+    AssertEquals('Changing focus invokes grid OnExit.', 1, probe.Count);
+    {$ENDIF}
+    form.ActiveControl := grid;
+    probe.Fail := True;
+    failed := False;
+    try
+      form.ActiveControl := other;
+    except
+      on EAbort do failed := True;
+    end;
+    AssertFalse('The synthetic EAbort is handled by the widgetset.', failed);
+    {$IFDEF WINDOWS}
+    AssertEquals('The failing OnExit ran.', 3, probe.Count);
+    {$ELSE}
+    AssertEquals('The failing OnExit ran.', 2, probe.Count);
+    {$ENDIF}
+    AssertTrue('The active control changed despite the failure.',
+      form.ActiveControl = other);
+    probe.Fail := False;
+    form.ActiveControl := grid;
+    AssertTrue('Explicit recovery must restore the active grid.',
+      form.ActiveControl = grid);
+    AssertEquals('Focus restoration must not undo the callback edit.',
+      'exit callback edit', moduleA.Table20.FieldByName('name').AsString);
+    AssertTrue(moduleA.Table20.State = dsEdit);
+    moduleA.Table20.Cancel;
+    AssertEquals('synthetic', moduleA.Table20.FieldByName('name').AsString);
+  finally
+    DataModule2 := oldModule;
+    probe.Fail := False;
+    if Assigned(form.DBGrid1) then
+      form.DBGrid1.OnExit := nil;
     form.Free;
     probe.Free;
     moduleA.Free;

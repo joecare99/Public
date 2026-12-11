@@ -202,6 +202,19 @@ does not test real keyboard messages, operating-system focus, a real tenant,
 or a configured switch/rollback. The local `Unit21.lfm` is untracked; full
 suites and product builds were not run. See [AW52-0040](Tickets/AW52-0040.md).
 
+The subsequent synthetic posted-input/exit slice rebuilt
+`FPC\AhnWin52Tests.lpi` with isolated outputs on Windows and WSL/Linux GTK2.
+The same three selectors passed 18, 5 and 1 tests respectively on each
+platform, without errors, failures or skips. The off-screen tests use an
+in-memory SQLite dataset and verify widgetset-reported focus. A posted F2
+reaches `KeyDown` on Windows while the grid is disabled; GTK2 receives the
+LCL message but does not invoke `KeyDown` even in the enabled baseline.
+`OnExit` on disabling differs between the two runs; a synthetic failing exit
+callback leaves an edit after focus is restored. The test cancels that edit.
+No native GTK key event, physical keyboard, real tenant, configured switch,
+full suite or product build was tested. `Unit21.lfm` remains locally
+untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

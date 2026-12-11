@@ -150,12 +150,16 @@ enabling it in the product. Legacy shims remain reference/test material.
     other callbacks.
     A point-in-time grid observation now detects active editors, non-browse
     states, cached changes and an active grid without posting or cancelling.
-    Sixteen Unit21, five DBF and one deletion-service tests pass per platform.
+    Eighteen Unit21, five DBF and one deletion-service tests pass per platform.
     Synthetic tests show disabling clears the active control and does not
     stop an independently queued dataset callback; failure can leave partial
-    UI state. Grid freezing remains unproven. Next investigate posted input
-    messages and actual focus/exit paths on synthetic data. None of these is a
-    permission gate or a configured-switch protocol.
+    UI state. A posted synthetic key reaches Windows `KeyDown` even while
+    disabled; GTK2 receives the LCL message without invoking `KeyDown`.
+    Disabling a focused grid invokes the injected exit callback on Windows
+    but not GTK2 in these tests; a failing exit can leave a synthetic edit.
+    Grid freezing remains unproven. Next investigate native GTK input and
+    editing/navigation and pending-editor restoration on both platforms.
+    None of these is a permission gate or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
