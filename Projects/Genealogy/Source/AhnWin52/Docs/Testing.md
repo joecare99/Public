@@ -739,6 +739,25 @@ mechanism; the record was not persisted before the writer operation. No child
 recovery action, durable ordering, real tenant, actual SQLDB writer, product
 build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
 
+The follow-up synthetic test publishes the complete record in the parent
+before the writer's first family change. The child checks the fixed record
+and exact pre-change inventory under tenant-then-family locks: absent and
+truncated records refuse the change and retain the pending marker. After a
+valid record and deliberate writer exit, another process checks the
+post-change layout; missing/truncated records and a bit changed in either
+the original or replacement are refused. The bytes are restored, the record
+is revalidated and the existing same-process fixture cleanup verifies all
+tables and inventory. No child recovery action is performed.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases with zero errors/failures and three skips on
+each platform: two unset optional BDE fixtures and the Unix-only C-locale
+case on Windows or non-C locale on Linux. Linux used authenticated private
+Xvfb and private tmpfs. Parent-side publication and simulated partial records
+do not establish writer-side interruption behavior, authenticity, flush or
+directory-sync ordering, OS-crash or power-loss durability. No real tenant,
+SQLDB writer, product build or full suite was involved.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

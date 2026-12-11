@@ -3513,6 +3513,67 @@ var
     end;
   end;
 
+  function PublishedRecordIsValid(AfterFirstChange: Boolean): Boolean;
+  var
+    Found, Lines: TStringList;
+    Item: TSearchRec;
+    Index: Integer;
+    OriginalPath, ReplacementPath: string;
+  begin
+    Result := False;
+    Found := TStringList.Create;
+    Lines := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      if AfterFirstChange then
+      begin
+        if (Found.Count <> 11) or (Found.IndexOf(Names[3]) >= 0) or
+          (Found.IndexOf('AWD.DB.saved') < 0) then Exit;
+        OriginalPath := SavedPath(0);
+        ReplacementPath := FilePath(0);
+      end
+      else
+      begin
+        if (Found.Count <> 12) or (Found.IndexOf(Names[3]) < 0) or
+          (Found.IndexOf('AWD.DB.saved') >= 0) or
+          (Found.IndexOf('writer-authorized') < 0) then Exit;
+        OriginalPath := FilePath(0);
+        ReplacementPath := FilePath(3);
+      end;
+      if (Found.IndexOf(Names[0]) < 0) or
+        (Found.IndexOf('tenant-operation.pending') < 0) or
+        (Found.IndexOf('tenant-operation.record') < 0) or
+        (Found.IndexOf('tenant-operation.dbparadox.lock') < 0) then Exit;
+      for Index := 1 to 2 do
+        if Found.IndexOf(Names[Index]) < 0 then Exit;
+      if Found.IndexOf(Names[4]) < 0 then Exit;
+      for Index := 0 to 2 do
+        if Found.IndexOf(Names[Index] + '.dbparadox.lock') < 0 then Exit;
+      Lines.LoadFromFile(TenantAnchor + '.record');
+      if Lines.Count <> 7 then Exit;
+      if (Lines[0] <> 'AW52-SYNTHETIC-OP-1') or
+        (Lines[1] <> 'operation=' + GUIDToString(Id)) then Exit;
+      if Lines[2] <> RecordLine('original', 'AWD.DB.saved', OriginalPath) then Exit;
+      if Lines[3] <> RecordLine('replacement', Names[3], ReplacementPath) then Exit;
+      if Lines[4] <> RecordLine('marriage', Names[1], FilePath(1)) then Exit;
+      if Lines[5] <> RecordLine('source', Names[2], FilePath(2)) then Exit;
+      if Lines[6] <> RecordLine('spare-marriage', Names[4], FilePath(4)) then Exit;
+      Result := True;
+    finally
+      Lines.Free;
+      Found.Free;
+    end;
+  end;
+
   procedure SaveSyntheticRecord(Lines: TStrings);
   begin
     TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
@@ -3545,7 +3606,7 @@ var
     end;
   end;
 
-  procedure ToggleReplacementByte;
+  procedure ToggleFixtureByte(const APath: string);
   var
     Data: TFileStream;
     Value: Byte;
@@ -3555,7 +3616,7 @@ var
       Writer := TDBParadoxFamilyLock.Create(FilePath(0));
       try
         AssertTrue(TenantWriter.Locked and Writer.Locked);
-        Data := TFileStream.Create(FilePath(3), fmOpenReadWrite or fmShareExclusive);
+        Data := TFileStream.Create(APath, fmOpenReadWrite or fmShareExclusive);
         try
           AssertTrue(Data.Size > 0);
           Data.Position := Data.Size - 1;
@@ -3685,7 +3746,8 @@ var
     end;
   end;
 
-  function RunInterruptedWriter(WithMarker: Boolean): Boolean;
+  function RunInterruptedWriter(const WriterMode: string;
+    ExpectPreflightRefusal: Boolean = False): Boolean;
   var
     EnvironmentIndex, Status: Integer;
   begin
@@ -3711,10 +3773,7 @@ var
       for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
         ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
       ProbeProcess.Environment.Values[ProbeVariable] := Directory;
-      if WithMarker then
-        ProbeProcess.Environment.Values[OutcomeVariable] := 'writer-marked'
-      else
-        ProbeProcess.Environment.Values[OutcomeVariable] := 'writer-interrupted';
+      ProbeProcess.Environment.Values[OutcomeVariable] := WriterMode;
       ProbeProcess.Options := [poWaitOnExit];
       InterruptionAttempted := True;
       ProbeProcess.Execute;
@@ -3731,6 +3790,8 @@ var
       'writer-interrupted.done');
     if Result then
     begin
+      AssertFalse('Incomplete publication must be refused before mutation.',
+        ExpectPreflightRefusal);
       AssertEquals('The writer must exit abruptly at the boundary.', 73, Status);
       AssertTrue(OriginalMoved[0] and ReplacementMoved[0]);
       ResultPath := IncludeTrailingPathDelimiter(Directory) +
@@ -3739,10 +3800,47 @@ var
     else
     begin
       AssertEquals('The refused writer probe must exit normally.', 0, Status);
-      ResultPath := IncludeTrailingPathDelimiter(Directory) + 'writer-refused.done';
+      if ExpectPreflightRefusal then
+        ResultPath := IncludeTrailingPathDelimiter(Directory) +
+          'writer-record-refused.done'
+      else
+        ResultPath := IncludeTrailingPathDelimiter(Directory) + 'writer-refused.done';
       AssertTrue('The writer must report the OS refusal.', FileExists(ResultPath));
     end;
     AssertTrue(DeleteFile(ResultPath));
+  end;
+
+  procedure CheckRefusedPublication;
+  begin
+    AssertFalse('Incomplete publication must not start a family change.',
+      RunInterruptedWriter('writer-record', True));
+    AssertFalse(OriginalMoved[0] or ReplacementMoved[0]);
+    AssertTrue(FileExists(PendingMarker));
+    Refused := False;
+    try
+      TenantReader := AcquireCleanTenantReader;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('The marker must block readers after refusal.', Refused);
+    AssertTrue(TenantReader = nil);
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    if FileExists(TenantAnchor + '.record') then RemoveSyntheticRecord;
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        VerifyRestoredTables;
+        AssertTrue(DeleteFile(PendingMarker));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+    InterruptionAttempted := False;
   end;
 
 begin
@@ -3754,8 +3852,10 @@ begin
       (Expected = 'reader-available') or (Expected = 'reader-failure') or
       (Expected = 'writer-blocked') or (Expected = 'writer-available') or
       (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
+      (Expected = 'writer-record') or
       (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
-      (Expected = 'record-valid') or (Expected = 'record-invalid'));
+      (Expected = 'record-valid') or (Expected = 'record-invalid') or
+      (Expected = 'published-valid') or (Expected = 'published-invalid'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3779,7 +3879,8 @@ begin
     Candidate := nil;
     ProbeProcess := nil;
     Writer := nil;
-    if (Expected = 'record-valid') or (Expected = 'record-invalid') then
+    if (Expected = 'record-valid') or (Expected = 'record-invalid') or
+      (Expected = 'published-valid') or (Expected = 'published-invalid') then
     begin
       TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
       try
@@ -3787,7 +3888,10 @@ begin
         Writer := TDBParadoxFamilyLock.Create(FilePath(0));
         try
           AssertTrue(Writer.Locked);
-          AssertEquals(Expected = 'record-valid', SyntheticRecordIsValid);
+          if (Expected = 'published-valid') or (Expected = 'published-invalid') then
+            AssertEquals(Expected = 'published-valid', PublishedRecordIsValid(True))
+          else
+            AssertEquals(Expected = 'record-valid', SyntheticRecordIsValid);
         finally
           FreeAndNil(Writer);
         end;
@@ -3821,7 +3925,8 @@ begin
       Stream.Free;
       Exit;
     end;
-    if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') then
+    if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
+      (Expected = 'writer-record') then
     begin
       Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
       AssertTrue(FileExists(Path));
@@ -3839,11 +3944,30 @@ begin
       TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
       try
         AssertTrue(TenantWriter.Locked);
-        if Expected = 'writer-marked' then
+        if (Expected = 'writer-marked') or (Expected = 'writer-record') then
         begin
           AssertFalse(FileExists(PendingMarker));
           Stream := TFileStream.Create(PendingMarker, fmCreate);
           Stream.Free;
+        end;
+        if Expected = 'writer-record' then
+        begin
+          Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+          try
+            AssertTrue(Writer.Locked);
+            Refused := not PublishedRecordIsValid(False);
+          finally
+            FreeAndNil(Writer);
+          end;
+          if Refused then
+          begin
+            ResultPath := IncludeTrailingPathDelimiter(Directory) +
+              'writer-record-refused.done';
+            AssertFalse(FileExists(ResultPath));
+            Stream := TFileStream.Create(ResultPath, fmCreate);
+            Stream.Free;
+            Exit;
+          end;
         end;
         if ReplaceUnderFamilyLock(0) then
         begin
@@ -4099,7 +4223,7 @@ begin
       ' second=', SecondDone, ' attempt_error=', MoveError);
     RestoreTables;
 
-    Interrupted := RunInterruptedWriter(False);
+    Interrupted := RunInterruptedWriter('writer-interrupted');
     if Interrupted then
     begin
       TenantReader := AcquireTenantReader;
@@ -4128,8 +4252,40 @@ begin
     RecordLines.Add(RecordLine('marriage', Names[1], FilePath(1)));
     RecordLines.Add(RecordLine('source', Names[2], FilePath(2)));
     RecordLines.Add(RecordLine('spare-marriage', Names[4], FilePath(4)));
-    Interrupted := RunInterruptedWriter(True);
+    CheckRefusedPublication;
+    VariantLines := TStringList.Create;
+    VariantLines.Assign(RecordLines);
+    VariantLines.Delete(6);
+    SaveSyntheticRecord(VariantLines);
+    CheckRefusedPublication;
+    SaveSyntheticRecord(RecordLines);
+    Interrupted := RunInterruptedWriter('writer-record');
     AssertTrue('The incomplete-operation marker must remain.', FileExists(PendingMarker));
+    if Interrupted then
+    begin
+      RunChild('published-valid');
+      RemoveSyntheticRecord;
+      RunChild('published-invalid');
+      SaveSyntheticRecord(VariantLines);
+      RunChild('published-invalid');
+      SaveSyntheticRecord(RecordLines);
+      ToggleFixtureByte(SavedPath(0));
+      try
+        RunChild('published-invalid');
+      finally
+        ToggleFixtureByte(SavedPath(0));
+      end;
+      ToggleFixtureByte(FilePath(0));
+      try
+        RunChild('published-invalid');
+      finally
+        ToggleFixtureByte(FilePath(0));
+      end;
+      RunChild('published-valid');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(0), Before[3]);
+    end;
+    RemoveSyntheticRecord;
     Refused := False;
     try
       TenantReader := AcquireCleanTenantReader;
@@ -4199,7 +4355,6 @@ begin
       RunChild('record-invalid');
       SaveSyntheticRecord(RecordLines);
       RunChild('record-valid');
-      VariantLines := TStringList.Create;
       VariantLines.Assign(RecordLines);
       VariantLines.Delete(6);
       SaveSyntheticRecord(VariantLines);
@@ -4217,11 +4372,11 @@ begin
       SaveSyntheticRecord(VariantLines);
       RunChild('record-invalid');
       SaveSyntheticRecord(RecordLines);
-      ToggleReplacementByte;
+      ToggleFixtureByte(FilePath(3));
       try
         RunChild('record-invalid');
       finally
-        ToggleReplacementByte;
+        ToggleFixtureByte(FilePath(3));
       end;
       CheckFixtureFile(SavedPath(0), Before[0]);
       CheckFixtureFile(FilePath(3), Before[3]);
@@ -4380,7 +4535,7 @@ begin
     Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic alternative table.');
-    for I := 0 to 10 do
+    for I := 0 to 13 do
     begin
       case I of
         0: Expected := 'reader-blocked';
@@ -4394,6 +4549,9 @@ begin
         8: Expected := 'inspect-ambiguous';
         9: Expected := 'record-valid';
         10: Expected := 'record-invalid';
+        11: Expected := 'writer-record-refused';
+        12: Expected := 'published-valid';
+        13: Expected := 'published-invalid';
       end;
       ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
       if FileExists(ResultPath) and not DeleteFile(ResultPath) then
