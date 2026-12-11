@@ -57,7 +57,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Process, DB, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  Classes, SysUtils, Process, MD5, DB, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -3284,7 +3284,7 @@ var
   Session: TGenealogyTenantSession;
   Prepared, OldModule, FinalModule: TGenealogyDataModule;
   After, AlternativeBefore: TMemoryStream;
-  Inventory: TStringList;
+  Inventory, RecordLines, VariantLines: TStringList;
   Entry: TSearchRec;
   ProbeProcess: TProcess;
   Stream: TFileStream;
@@ -3450,6 +3450,127 @@ var
       AssertTrue(CompareMem(AExpected.Memory, Actual.Memory, Actual.Size));
     finally
       Actual.Free;
+    end;
+  end;
+
+  function RecordLine(const Role, RecordName, APath: string): string;
+  var
+    Data: TFileStream;
+    Size: Int64;
+  begin
+    Data := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
+    try
+      Size := Data.Size;
+    finally
+      Data.Free;
+    end;
+    Result := Role + '=' + RecordName + '|' + IntToStr(Size) + '|' +
+      MD5Print(MD5File(APath));
+  end;
+
+  function SyntheticRecordIsValid: Boolean;
+  var
+    Found, Lines: TStringList;
+    Item: TSearchRec;
+    Index: Integer;
+  begin
+    Result := False;
+    Found := TStringList.Create;
+    Lines := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      if (Found.Count <> 11) or (Found.IndexOf(Names[0]) >= 0) or
+        (Found.IndexOf('AWD.DB.saved') < 0) or
+        (Found.IndexOf('tenant-operation.pending') < 0) or
+        (Found.IndexOf('tenant-operation.record') < 0) or
+        (Found.IndexOf('tenant-operation.dbparadox.lock') < 0) then Exit;
+      for Index := 1 to 4 do
+        if Found.IndexOf(Names[Index]) < 0 then Exit;
+      for Index := 0 to 2 do
+        if Found.IndexOf(Names[Index] + '.dbparadox.lock') < 0 then Exit;
+      Lines.LoadFromFile(TenantAnchor + '.record');
+      if Lines.Count <> 7 then Exit;
+      if (Lines[0] <> 'AW52-SYNTHETIC-OP-1') or
+        (Lines[1] <> 'operation=' + GUIDToString(Id)) then Exit;
+      if Lines[2] <> RecordLine('original', 'AWD.DB.saved', SavedPath(0)) then Exit;
+      if Lines[3] <> RecordLine('replacement', Names[3], FilePath(3)) then Exit;
+      if Lines[4] <> RecordLine('marriage', Names[1], FilePath(1)) then Exit;
+      if Lines[5] <> RecordLine('source', Names[2], FilePath(2)) then Exit;
+      if Lines[6] <> RecordLine('spare-marriage', Names[4], FilePath(4)) then Exit;
+      Result := True;
+    finally
+      Lines.Free;
+      Found.Free;
+    end;
+  end;
+
+  procedure SaveSyntheticRecord(Lines: TStrings);
+  begin
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        Lines.SaveToFile(TenantAnchor + '.record');
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+  end;
+
+  procedure RemoveSyntheticRecord;
+  begin
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        AssertTrue(DeleteFile(TenantAnchor + '.record'));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+  end;
+
+  procedure ToggleReplacementByte;
+  var
+    Data: TFileStream;
+    Value: Byte;
+  begin
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        Data := TFileStream.Create(FilePath(3), fmOpenReadWrite or fmShareExclusive);
+        try
+          AssertTrue(Data.Size > 0);
+          Data.Position := Data.Size - 1;
+          Data.ReadBuffer(Value, 1);
+          Value := Value xor 1;
+          Data.Position := Data.Size - 1;
+          Data.WriteBuffer(Value, 1);
+        finally
+          Data.Free;
+        end;
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
     end;
   end;
 
@@ -3633,7 +3754,8 @@ begin
       (Expected = 'reader-available') or (Expected = 'reader-failure') or
       (Expected = 'writer-blocked') or (Expected = 'writer-available') or
       (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
-      (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous'));
+      (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
+      (Expected = 'record-valid') or (Expected = 'record-invalid'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3644,7 +3766,8 @@ begin
     TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
     PendingMarker := TenantAnchor + '.pending';
     AssertTrue(FileExists(TenantAnchor + '.dbparadox.lock'));
-    if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') then
+    if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
+      (Expected = 'record-valid') or (Expected = 'record-invalid') then
     begin
       AssertTrue(FileExists(FilePath(1)));
       AssertTrue(FileExists(FilePath(2)));
@@ -3656,6 +3779,27 @@ begin
     Candidate := nil;
     ProbeProcess := nil;
     Writer := nil;
+    if (Expected = 'record-valid') or (Expected = 'record-invalid') then
+    begin
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          AssertEquals(Expected = 'record-valid', SyntheticRecordIsValid);
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
     if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') then
     begin
       TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
@@ -3799,6 +3943,8 @@ begin
   After := nil;
   AlternativeBefore := nil;
   Inventory := nil;
+  RecordLines := nil;
+  VariantLines := nil;
   ProbeProcess := nil;
   FirstDone := False;
   SecondDone := False;
@@ -3974,6 +4120,14 @@ begin
     RestoreTables;
     InterruptionAttempted := False;
 
+    RecordLines := TStringList.Create;
+    RecordLines.Add('AW52-SYNTHETIC-OP-1');
+    RecordLines.Add('operation=' + GUIDToString(Id));
+    RecordLines.Add(RecordLine('original', 'AWD.DB.saved', FilePath(0)));
+    RecordLines.Add(RecordLine('replacement', Names[3], FilePath(3)));
+    RecordLines.Add(RecordLine('marriage', Names[1], FilePath(1)));
+    RecordLines.Add(RecordLine('source', Names[2], FilePath(2)));
+    RecordLines.Add(RecordLine('spare-marriage', Names[4], FilePath(4)));
     Interrupted := RunInterruptedWriter(True);
     AssertTrue('The incomplete-operation marker must remain.', FileExists(PendingMarker));
     Refused := False;
@@ -4041,6 +4195,39 @@ begin
       AssertTrue(FileExists(SavedPath(0)));
       AssertTrue(FileExists(FilePath(3)));
       AssertTrue(FileExists(PendingMarker));
+
+      RunChild('record-invalid');
+      SaveSyntheticRecord(RecordLines);
+      RunChild('record-valid');
+      VariantLines := TStringList.Create;
+      VariantLines.Assign(RecordLines);
+      VariantLines.Delete(6);
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      VariantLines.Assign(RecordLines);
+      VariantLines[3] := VariantLines[2];
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      VariantLines.Assign(RecordLines);
+      VariantLines[1] := 'operation={00000000-0000-0000-0000-000000000000}';
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      VariantLines.Assign(RecordLines);
+      VariantLines[2] := VariantLines[2] + '0';
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      SaveSyntheticRecord(RecordLines);
+      ToggleReplacementByte;
+      try
+        RunChild('record-invalid');
+      finally
+        ToggleReplacementByte;
+      end;
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+      RunChild('record-valid');
+      RemoveSyntheticRecord;
+      AssertTrue(FileExists(PendingMarker));
       Refused := False;
       try
         TenantReader := AcquireCleanTenantReader;
@@ -4076,6 +4263,9 @@ begin
       AlternativeBefore := TMemoryStream.Create;
       AlternativeBefore.LoadFromFile(Path);
       RunChild('inspect-ambiguous');
+      SaveSyntheticRecord(RecordLines);
+      RunChild('record-invalid');
+      RemoveSyntheticRecord;
       CheckFixtureFile(SavedPath(0), Before[0]);
       CheckFixtureFile(FilePath(3), Before[3]);
       CheckFixtureFile(Path, AlternativeBefore);
@@ -4176,16 +4366,21 @@ begin
     Inventory.Free;
     After.Free;
     AlternativeBefore.Free;
+    RecordLines.Free;
+    VariantLines.Free;
     for I := 0 to 4 do Before[I].Free;
     Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic writer authorization.');
     if FileExists(PendingMarker) and not DeleteFile(PendingMarker) then
       raise Exception.Create('Could not remove synthetic incomplete marker.');
+    Path := TenantAnchor + '.record';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic operation record.');
     Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic alternative table.');
-    for I := 0 to 8 do
+    for I := 0 to 10 do
     begin
       case I of
         0: Expected := 'reader-blocked';
@@ -4197,6 +4392,8 @@ begin
         6: Expected := 'writer-refused';
         7: Expected := 'inspect-partial';
         8: Expected := 'inspect-ambiguous';
+        9: Expected := 'record-valid';
+        10: Expected := 'record-invalid';
       end;
       ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
       if FileExists(ResultPath) and not DeleteFile(ResultPath) then

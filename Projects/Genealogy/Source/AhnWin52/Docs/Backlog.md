@@ -239,10 +239,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     retry restored and checked the fixture on Windows/Linux. A separate
     process recognized the synthetic partial layout and an extra-file variant,
     but test policy refused recovery for both without verified provenance.
-    Next, test a bounded synthetic operation manifest and rejection of missing
-    or inconsistent evidence. Provisioning, optional tables, aliases,
-    permission errors and durable recovery remain unresolved. No tenant-wide
-    product lock or configured switch is enabled.
+    A fixed-format synthetic operation record now passes separate-process
+    self-consistency checks and rejects missing or inconsistent examples.
+    Next, exercise test-only publication before the first family change and
+    separate-process validation after interruption. Provisioning, optional
+    tables, aliases, permission errors and durable recovery remain unresolved.
+    No tenant-wide product lock or configured switch is enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

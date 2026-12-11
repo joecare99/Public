@@ -718,6 +718,27 @@ neither they nor the empty marker establish provenance, generic crash
 recovery or durable ordering. No real tenant, actual SQLDB writer, product
 build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
 
+A fixed-format synthetic operation record now captures an operation ID and
+five named file roles, sizes and MD5 checksums from the fixture before the
+synthetic writer starts. The parent writes that record only after the child
+exits and a test restoration has partially failed. A separate child checks
+the exact fixture inventory, ID, roles, sizes and contents under exclusive
+tenant-then-family locks. It accepts the matching record and rejects an
+absent record, a missing final entry, a duplicated role, a wrong operation ID,
+an inconsistent checksum, a changed table byte and an unexpected extra file.
+The byte is restored and validated before the existing test-only retry;
+fixture bytes, old session and final inventory remain checked.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This record and its fixed-path validator are test-only. MD5 here is a
+non-authenticating test comparison, not a secure integrity or provenance
+mechanism; the record was not persisted before the writer operation. No child
+recovery action, durable ordering, real tenant, actual SQLDB writer, product
+build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
