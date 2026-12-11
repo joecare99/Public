@@ -100,7 +100,7 @@ type
 implementation
 
 uses
-  DBParadoxFamilyJournal,
+  DBParadoxFamilyJournal, DBParadoxFamilyShape,
   {$IFDEF MSWINDOWS}
   Windows
   {$ELSE}
@@ -171,8 +171,8 @@ var
   Extension: string;
   SearchPath: string;
   SearchResult: Integer;
-  PrimaryOnly, PrimaryWithMemo, TwoXG, TwoXGWithMemo,
-    ClassicAndTwoXG, ClassicAndTwoXGWithMemo: TDBParadoxFamilyMembers;
+  Canonical: TDBParadoxFamilyExtensions;
+  FileIndex: SizeInt;
 begin
   Files := nil;
   SearchPath := IncludeTrailingPathDelimiter(ADirectory) + ABaseName + '.*';
@@ -202,31 +202,17 @@ begin
       SysUtils.FindClose(Search);
     end;
   end;
-  PrimaryOnly := FamilyMembersFor(['.DB', '.PX']);
-  PrimaryWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB']);
-  TwoXG := FamilyMembersFor(['.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1']);
-  TwoXGWithMemo := FamilyMembersFor(
-    ['.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1']);
-  ClassicAndTwoXG := FamilyMembersFor(
-    ['.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
-  ClassicAndTwoXGWithMemo := FamilyMembersFor(
-    ['.DB', '.PX', '.MB', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
-  if MemberSetsEqual(Files, PrimaryOnly) then
-    Result := PrimaryOnly
-  else if MemberSetsEqual(Files, PrimaryWithMemo) then
-    Result := PrimaryWithMemo
-  else if MemberSetsEqual(Files, TwoXG) then
-    Result := TwoXG
-  else if MemberSetsEqual(Files, TwoXGWithMemo) then
-    Result := TwoXGWithMemo
-  else if MemberSetsEqual(Files, ClassicAndTwoXG) then
-    Result := ClassicAndTwoXG
-  else if MemberSetsEqual(Files, ClassicAndTwoXGWithMemo) then
-    Result := ClassicAndTwoXGWithMemo
-  else
-    raise EDBParadoxPublicationError.CreateFmt(
-      'The table family "%s" is incomplete or contains unsupported sidecars.',
-      [ATableFileName]);
+  try
+    Canonical := DBParadoxFamilyShape.CanonicalDBParadoxFamily(Files);
+  except
+    on E: EDBParadoxFamilyShapeError do
+      raise EDBParadoxPublicationError.CreateFmt(
+        'The table family "%s" is incomplete or invalid: %s',
+        [ATableFileName, E.Message]);
+  end;
+  SetLength(Result, Length(Canonical));
+  for SearchResult := 0 to High(Canonical) do
+    Result[SearchResult] := Canonical[SearchResult];
 end;
 
 procedure CheckExactFamily(const ADirectory, ABaseName, ATableFileName: string;
@@ -380,13 +366,24 @@ var
   ErrorCode: Integer;
 begin
   {$IFDEF MSWINDOWS}
-  if not Windows.MoveFileEx(PChar(AReplacement), PChar(ATarget),
-    DBPARADOX_MOVEFILE_REPLACE_EXISTING or
+  if FileExists(ATarget) then
+  begin
+    if not Windows.MoveFileEx(PChar(AReplacement), PChar(ATarget),
+      DBPARADOX_MOVEFILE_REPLACE_EXISTING or
+      DBPARADOX_MOVEFILE_WRITE_THROUGH) then
+    begin
+      ErrorCode := GetLastError;
+      raise EDBParadoxPublicationError.CreateFmt(
+        'Cannot replace "%s" (%d: %s).',
+        [ATarget, ErrorCode, SysErrorMessage(ErrorCode)]);
+    end;
+  end
+  else if not Windows.MoveFileEx(PChar(AReplacement), PChar(ATarget),
     DBPARADOX_MOVEFILE_WRITE_THROUGH) then
   begin
     ErrorCode := GetLastError;
     raise EDBParadoxPublicationError.CreateFmt(
-      'Cannot replace "%s" (%d: %s).',
+      'Cannot publish "%s" (%d: %s).',
       [ATarget, ErrorCode, SysErrorMessage(ErrorCode)]);
   end;
   {$ELSE}
@@ -580,6 +577,12 @@ begin
         StagePath := IncludeTrailingPathDelimiter(StageDirectory) +
           BaseName + Members[Index];
         TargetPath := ParentDirectory + PathDelim + BaseName + Members[Index];
+        if Index = NewMemoIndex then
+        begin
+          with TFileStream.Create(TargetPath, fmCreate) do
+            Free;
+          Applied[Index] := True;
+        end;
         ReplaceFileStrict(StagePath, TargetPath);
         Applied[Index] := True;
         Notify(AFaultInjector, dpeAfterReplacement, Index);

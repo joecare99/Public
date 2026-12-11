@@ -32,6 +32,12 @@ const
   ParadoxMemo = $0C;
   ParadoxBlob = $0D;
   ParadoxFormattedMemo = $0E;
+  ParadoxShort = $03;
+  ParadoxDate = $02;
+  ParadoxNumber = $06;
+  ParadoxBcd = $17;
+  ParadoxLogical = $09;
+  ParadoxAutoIncrement = $16;
   ParadoxOle = $0F;
   ParadoxGraphic = $10;
 
@@ -69,11 +75,12 @@ begin
   case Field.TypeCode of
     ParadoxAlpha:
       begin
-        if not (Param.DataType in [ftString, ftFixedChar]) then
+        if not (Param.DataType in [ftString, ftFixedChar, ftWideString,
+          ftFixedWideChar]) then
           raise EDBParadoxDMLValidationError.CreateFmt(
-            'Parameter "%s" must be a string for field "%s".',
+            'Parameter "%s" must be text for field "%s".',
             [Param.Name, Field.Name]);
-        Result := UnicodeString(Param.AsString);
+        Result := Param.AsUnicodeString;
         if Length(Result) > Field.Length then
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" exceeds the physical width of field "%s".',
@@ -83,16 +90,12 @@ begin
             'Parameter "%s" ends with spaces and cannot be round-tripped.',
             [Param.Name]);
         for Index := 1 to Length(Result) do
-          if Ord(Result[Index]) = 0 then
+          if (Ord(Result[Index]) = 0) or (Ord(Result[Index]) > $7F) then
             raise EDBParadoxDMLValidationError.CreateFmt(
-              'Parameter "%s" contains an embedded NUL for field "%s".',
-              [Param.Name, Field.Name])
-          else if Ord(Result[Index]) > $7F then
-            raise EDBParadoxDMLValidationError.CreateFmt(
-              'Parameter "%s" contains non-ASCII text for field "%s".',
-              [Param.Name, Field.Name]);
+              'Parameter "%s" contains text that is not verified for the table code page.',
+              [Param.Name]);
       end;
-    ParadoxLong:
+    ParadoxShort, ParadoxLong:
       begin
         if not (Param.DataType in
           [ftSmallint, ftInteger, ftWord, ftLargeInt]) then
@@ -100,32 +103,62 @@ begin
             'Parameter "%s" must be an integer for field "%s".',
             [Param.Name, Field.Name]);
         IntegerValue := Param.AsLargeInt;
-        if (IntegerValue <= Low(LongInt)) or
+        if Field.TypeCode = ParadoxShort then
+        begin
+          if (IntegerValue <= Low(SmallInt)) or
+            (IntegerValue > High(SmallInt)) then
+            raise EDBParadoxDMLValidationError.CreateFmt(
+              'Parameter "%s" is outside the supported Short range.', [Param.Name]);
+        end
+        else if (IntegerValue <= Low(LongInt)) or
           (IntegerValue > High(LongInt)) then
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" is outside the supported non-NULL Long range.',
             [Param.Name]);
         Result := UnicodeString(IntToStr(IntegerValue));
       end;
-  else if Field.TypeCode in [ParadoxBlob, ParadoxOle, ParadoxGraphic] then
-  begin
-    if not (Param.DataType in [ftBlob, ftGraphic, ftParadoxOle,
-      ftTypedBinary, ftBytes, ftVarBytes]) then
-      raise EDBParadoxDMLValidationError.CreateFmt(
-        'Parameter "%s" must be binary for field "%s".',
-        [Param.Name, Field.Name]);
-    Result := EncodeDBParadoxBinaryValue(Param.AsBlob);
-  end
-  else if Field.TypeCode in [ParadoxMemo, ParadoxFormattedMemo] then
-  begin
-    if Param.DataType in [ftMemo, ftFmtMemo, ftWideMemo, ftWideString,
-      ftFixedWideChar, ftString, ftFixedChar] then
-      Result := Param.AsUnicodeString
-    else
-      raise EDBParadoxDMLValidationError.CreateFmt(
-        'Parameter "%s" must be text for memo field "%s".',
-        [Param.Name, Field.Name]);
-  end
+    ParadoxDate:
+      begin
+        if not (Param.DataType in [ftDate, ftDateTime]) then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Parameter "%s" must be a date for field "%s".',
+            [Param.Name, Field.Name]);
+        Result := UnicodeString(FloatToStr(Param.AsFloat));
+      end;
+    ParadoxNumber:
+      begin
+        if not (Param.DataType in [ftFloat, ftBCD, ftCurrency, ftFMTBcd]) then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Parameter "%s" must be numeric for field "%s".',
+            [Param.Name, Field.Name]);
+        Result := UnicodeString(FloatToStr(Param.AsFloat));
+      end;
+    ParadoxLogical:
+      begin
+        if Param.DataType <> ftBoolean then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Parameter "%s" must be boolean for field "%s".',
+            [Param.Name, Field.Name]);
+        if Param.AsBoolean then Result := 'TRUE' else Result := 'FALSE';
+      end;
+    ParadoxMemo, ParadoxFormattedMemo:
+      begin
+        if not (Param.DataType in [ftMemo, ftFmtMemo, ftWideMemo,
+          ftWideString, ftFixedWideChar, ftString, ftFixedChar]) then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Parameter "%s" must be text for memo field "%s".',
+            [Param.Name, Field.Name]);
+        Result := Param.AsUnicodeString;
+      end;
+    ParadoxBlob, ParadoxOle, ParadoxGraphic:
+      begin
+        if not (Param.DataType in [ftBlob, ftGraphic, ftParadoxOle,
+          ftTypedBinary, ftBytes, ftVarBytes]) then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Parameter "%s" must be binary for field "%s".',
+            [Param.Name, Field.Name]);
+        Result := EncodeDBParadoxBinaryValue(Param.AsBlob);
+      end;
   else
     raise EDBParadoxDMLValidationError.CreateFmt(
       'Field "%s" is not supported for DML.', [Field.Name]);
@@ -186,6 +219,12 @@ begin
       raise EDBParadoxDMLValidationError.Create(
         'The Long primary key does not have its supported four-byte width.');
   end
+  else if Fields[PrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
+  begin
+    if Fields[PrimaryKeyFieldIndex].Length <> 4 then
+      raise EDBParadoxDMLValidationError.Create(
+        'The autoincrement primary key must have a four-byte width.');
+  end
   else if Fields[PrimaryKeyFieldIndex].TypeCode = ParadoxAlpha then
   begin
     if (Fields[PrimaryKeyFieldIndex].Length <= 0) or
@@ -216,11 +255,30 @@ begin
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Alpha field "%s" has an unsupported width.',
             [Fields[Index].Name]);
-      ParadoxLong:
+      ParadoxShort:
+        if Fields[Index].Length <> 2 then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Short field "%s" must be two bytes.', [Fields[Index].Name]);
+      ParadoxLong, ParadoxAutoIncrement:
         if Fields[Index].Length <> 4 then
           raise EDBParadoxDMLValidationError.CreateFmt(
-            'Long field "%s" does not have its supported four-byte width.',
-            [Fields[Index].Name]);
+            'Long field "%s" must be four bytes.', [Fields[Index].Name]);
+      ParadoxDate:
+        if Fields[Index].Length <> 4 then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Date field "%s" must be four bytes.', [Fields[Index].Name]);
+      ParadoxNumber:
+        if Fields[Index].Length <> 8 then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Number field "%s" must be eight bytes.', [Fields[Index].Name]);
+      ParadoxBcd:
+        if Fields[Index].Length <> 17 then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'BCD field "%s" must be 17 bytes.', [Fields[Index].Name]);
+      ParadoxLogical:
+        if Fields[Index].Length <> 1 then
+          raise EDBParadoxDMLValidationError.CreateFmt(
+            'Logical field "%s" must be one byte.', [Fields[Index].Name]);
     else
       raise EDBParadoxDMLValidationError.CreateFmt(
         'Field "%s" is not supported for DML.', [Fields[Index].Name]);
@@ -232,12 +290,12 @@ begin
   case Plan.StatementType of
     dpdInsert:
       begin
-        if Length(Plan.InsertFields) <> Length(Fields) then
+        if Length(Plan.InsertFields) > Length(Fields) then
           raise EDBParadoxDMLValidationError.Create(
-            'INSERT must specify every table field exactly once.');
-        if Length(Plan.InsertParameters) <> Length(Fields) then
+            'INSERT specifies more fields than the table contains.');
+        if Length(Plan.InsertParameters) <> Length(Plan.InsertFields) then
           raise EDBParadoxDMLValidationError.Create(
-            'INSERT must provide one value for every table field.');
+            'INSERT must provide one value for each listed field.');
         for Index := 0 to High(Plan.InsertFields) do
         begin
           FieldIndex := FindField(Fields, Plan.InsertFields[Index]);
@@ -249,6 +307,10 @@ begin
             raise EDBParadoxDMLValidationError.CreateFmt(
               'INSERT field "%s" is specified more than once.',
               [Plan.InsertFields[Index]]);
+          if (Fields[FieldIndex].TypeCode = ParadoxAutoIncrement) and
+            (FieldIndex <> PrimaryKeyFieldIndex) then
+            raise EDBParadoxDMLValidationError.CreateFmt(
+              'INSERT cannot provide autoincrement field "%s".', [Fields[FieldIndex].Name]);
           UsedFields[FieldIndex] := True;
           Param := FindParameter(Params, Plan.InsertParameters[Index]);
           ValueFromParameter(Param, Fields[FieldIndex]);

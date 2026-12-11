@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, DBParadoxFamilySnapshot, DBParadoxFileReader,
-  DBParadoxFamilyPublisher, DBParadoxRecordEncoder,
+  DBParadoxFamilyPublisher, DBParadoxFamilyShape, DBParadoxRecordEncoder,
   DBParadoxTableFileBuilder, fpcunit, testregistry;
 
 type
@@ -19,6 +19,7 @@ type
     procedure TearDown; override;
   published
     procedure CapturesValidatedDefensivePrimaryFamilySnapshot;
+    procedure ValidatesEightIndexPairsAndRejectsGaps;
     procedure RejectsIncompleteAndUnknownFamilyMembers;
     procedure DetectsChangedLiveFamilyMember;
     procedure DetectsFamilyMembershipChanges;
@@ -208,6 +209,47 @@ begin
     CheckEquals($80, CopiedRows[0].Data[0]);
   finally
     Snapshot.Free;
+  end;
+end;
+
+procedure TTestDBParadoxFamilySnapshot.ValidatesEightIndexPairsAndRejectsGaps;
+var
+  Extensions, Canonical: TDBParadoxFamilyExtensions;
+  Index: SizeInt;
+begin
+  SetLength(Extensions, 19);
+  Extensions[0] := '.DB';
+  Extensions[1] := '.PX';
+  Extensions[2] := '.MB';
+  for Index := 0 to 7 do
+  begin
+    Extensions[3 + Index * 2] := '.XG' + IntToStr(Index);
+    Extensions[4 + Index * 2] := '.YG' + IntToStr(Index);
+  end;
+  Canonical := CanonicalDBParadoxFamily(Extensions);
+  CheckEquals(19, Length(Canonical));
+  CheckEquals('.XG7', Canonical[17]);
+  CheckEquals('.YG7', Canonical[18]);
+
+  SetLength(Extensions, 6);
+  Extensions[0] := '.DB';
+  Extensions[1] := '.PX';
+  Extensions[2] := '.XG0';
+  Extensions[3] := '.YG0';
+  Extensions[4] := '.XG2';
+  Extensions[5] := '.YG2';
+  try
+    CanonicalDBParadoxFamily(Extensions);
+    Fail('A gap in secondary pairs must be rejected.');
+  except
+    on E: EDBParadoxFamilyShapeError do ;
+  end;
+  Extensions := ['.DB', '.PX', '.X02', '.Y02'];
+  try
+    CanonicalDBParadoxFamily(Extensions);
+    Fail('A classic-only secondary family must be rejected.');
+  except
+    on E: EDBParadoxFamilyShapeError do ;
   end;
 end;
 

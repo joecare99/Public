@@ -41,6 +41,30 @@ Binärdaten verwendet; diese Werte werden als SQL-`NULL` zurückgelesen.
   eine Tabellenfamilie pro Transaktion, unterstützter einspaltiger Primärschlüssel,
   keine Memo-/Blob-Indexschlüssel, kein Commit einer vollständig leeren Tabelle.
 
+## Experimenteller intl850-Vergleicher
+
+`DBParadoxIntl850Experimental` stellt einen separat registrierbaren
+`IComparator` mit dem Namen `intl850-experimental` und Encoding CP850 bereit.
+Er wird **nicht automatisch registriert** und nicht für Indexvalidierung oder
+Schreibzugriffe verwendet. Seine Gewichte beruhen auf synthetischen
+BDE-Vergleichen; vollständige Übereinstimmung mit allen `intl850`-Indizes ist
+nicht belegt.
+
+Die Eingaben müssen bereits als CP850-Bytes vorliegen. Leere Strings sind
+zulässig; NUL-Bytes und Eingaben über 255 Bytes lösen
+`EDBParadoxComparatorError` aus, statt sie stillschweigend abzuschneiden.
+`Compare` liefert -1, 0 oder 1 und berücksichtigt den Parameter
+`ACaseInsensitive`. Eine eigene Factory kann den Vergleicher ausdrücklich
+registrieren:
+
+```pascal
+Factory.RegisterComparator(TDBParadoxIntl850ExperimentalComparator.Create);
+Comparator := Factory.GetComparator('intl850-experimental');
+```
+
+Diese begrenzte Schnittstelle ist kein allgemeiner Paradox-Feld- oder
+Schlüsselencoder und öffnet keine Schreibfreigabe.
+
 ## Tests
 
 ```powershell

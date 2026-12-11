@@ -312,6 +312,7 @@ function ResolveAutoIncrementRows(const Fields: TDBParadoxRecordFields;
 var
   AutoFieldIndex, FieldIndex, RowIndex: SizeInt;
   Value: UnicodeString;
+  ParsedAutoValue: Cardinal;
 begin
   AutoFieldIndex := -1;
   for FieldIndex := 0 to High(Fields) do
@@ -334,8 +335,19 @@ begin
 
   for RowIndex := 0 to High(Result) do
   begin
+    Value := Trim(Result[RowIndex][AutoFieldIndex]);
+    if (Value <> '') and (Value <> '0') then
+    begin
+      ParsedAutoValue := ParseAutoIncrement(Value,
+        UnicodeString(Fields[AutoFieldIndex].Name));
+      if ParsedAutoValue > LastIssued then
+        LastIssued := ParsedAutoValue;
+    end;
+  end;
+  for RowIndex := 0 to High(Result) do
+  begin
     Value := Result[RowIndex][AutoFieldIndex];
-    if Trim(Value) = '' then
+    if (Trim(Value) = '') or (Trim(Value) = '0') then
     begin
       if LastIssued >= Cardinal(High(LongInt)) then
         raise EDBParadoxTableBuildError.CreateFmt(
@@ -343,9 +355,7 @@ begin
           [Fields[AutoFieldIndex].Name]);
       Inc(LastIssued);
       Result[RowIndex][AutoFieldIndex] := UnicodeString(IntToStr(LastIssued));
-    end
-    else
-      ParseAutoIncrement(Value, UnicodeString(Fields[AutoFieldIndex].Name));
+    end;
   end;
 end;
 
@@ -486,9 +496,24 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   const Fields: TDBParadoxRecordFields;
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows): TDBParadoxBuiltFiles;
+var
+  MemoWriter: TDBParadoxMemoWriter;
 begin
-  Result := BuildDBParadoxTableFiles(EmptyDatabaseTemplate,
-    EmptyPrimaryIndexTemplate, Fields, PrimaryKeyFieldIndex, Rows, nil);
+  MemoWriter := nil;
+  if Length(Rows) > 0 then
+  begin
+    MemoWriter := TDBParadoxMemoWriter.Create(NewDBParadoxMemoImage(
+      ReadEncryption(EmptyDatabaseTemplate)), ReadEncryption(EmptyDatabaseTemplate));
+    try
+      Result := BuildDBParadoxTableFiles(EmptyDatabaseTemplate,
+        EmptyPrimaryIndexTemplate, Fields, PrimaryKeyFieldIndex, Rows, MemoWriter);
+    finally
+      MemoWriter.Free;
+    end;
+  end
+  else
+    Result := BuildDBParadoxTableFiles(EmptyDatabaseTemplate,
+      EmptyPrimaryIndexTemplate, Fields, PrimaryKeyFieldIndex, Rows, nil);
 end;
 
 function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
@@ -500,6 +525,7 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
 var
   DatabaseHeader, PrimaryIndexHeader: TTableHeader;
   ResolvedRows: TDBParadoxTableRows;
+  WorkingRows: TDBParadoxTableRows;
   EncodedRecords: TEncodedRecords;
   IndexEntries: TDBParadoxIndexEntries;
   LastIssued: Cardinal;
@@ -544,6 +570,15 @@ begin
 
   ResolvedRows := ResolveAutoIncrementRows(
     Fields, EmptyDatabaseTemplate, Rows, LastIssued);
+  WorkingRows := nil;
+  SetLength(WorkingRows, Length(ResolvedRows));
+  for RowIndex := 0 to High(ResolvedRows) do
+    WorkingRows[RowIndex] := Copy(ResolvedRows[RowIndex]);
+  if (PrimaryKeyFieldIndex >= 0) and
+    (Fields[PrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement) then
+    for RowIndex := 0 to High(WorkingRows) do
+      WorkingRows[RowIndex][PrimaryKeyFieldIndex] :=
+        ResolvedRows[RowIndex][PrimaryKeyFieldIndex];
   EncodedRecords := nil;
   IndexEntries := nil;
   SetLength(EncodedRecords, Length(ResolvedRows));
@@ -554,7 +589,7 @@ begin
   for RowIndex := 0 to High(ResolvedRows) do
   begin
     EncodedRecords[RowIndex].Data := EncodeDBParadoxRecord(Fields,
-      ResolvedRows[RowIndex], AMemoWriter);
+      WorkingRows[RowIndex], AMemoWriter);
     EncodedRecords[RowIndex].Key := Copy(
       EncodedRecords[RowIndex].Data,
       KeyOffset,
