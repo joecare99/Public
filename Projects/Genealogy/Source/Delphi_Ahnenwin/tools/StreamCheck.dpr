@@ -20,6 +20,7 @@ uses
   AHNGeschwister in 'Units\AHNGeschwister.pas',
   AHNText in 'Units\AHNText.pas',
   AHNSuche in 'Units\AHNSuche.pas',
+  AHNEreignisListe in 'Units\AHNEreignisListe.pas',
   AHNSucheSignale in 'Units\AHNSucheSignale.pas',
   AHNSucheVerdrahtung in 'Units\AHNSucheVerdrahtung.pas',
   AHNAdresse in 'Units\AHNAdresse.pas',

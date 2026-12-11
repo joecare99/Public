@@ -13,17 +13,25 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale;
 
 type
   TForm1 = class(TForm)
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
-    { W3-Zielarchitektur: der Host meldet Zustandsaenderungen nur ueber ein
-      Ereignis. Er kennt keinen ViewModel und keinen Such-View. }
-    FOnSucheZustand: TSucheZustandEreignis;
+    { W3-Zielarchitektur: der Host meldet nur ueber seine eigenen Listen.
+      Er kennt keinen ViewModel und keinen Such-View. }
+    FSucheZustand: TSucheZustandListe;
+    FSucheTitel: TSucheTitelListe;
+    FSucheQuelle: TSucheQuellenListe;
+    FAdresseTitel: TAdresseTitelListe;
     procedure MeldeSucheZustand(AZustand: TSucheZustand);
+    procedure MeldeSucheTitel(AArt: TSucheTitelArt;
+      const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
+      AHatPartner: Boolean);
+    procedure MeldeSucheQuelle(AQuelle: Pointer);
+    procedure MeldeAdresseTitel(const AName, AVorname: AnsiString);
     function GalerieTauschBestaetigen(Sender: TObject;
       const AFrage: string): Boolean;
     procedure GalerieTauschAbgeschlossen(Sender: TObject;
@@ -61,9 +69,13 @@ type
     procedure ZeigePersonenalter;
     procedure FinalisierePersonenanzeige;
   public
-    { W3-Zielarchitektur: wird von der neutralen Verdrahtungsunit gesetzt. }
-    property OnSucheZustand: TSucheZustandEreignis read FOnSucheZustand
-      write FOnSucheZustand;
+    destructor Destroy; override;
+    { W3-Zielarchitektur Schritt 2-4: Abonnentenlisten statt einzelner
+      TMethod-Zeiger. Abonnenten tragen sich vor ihrer Deaktivierung aus. }
+    property SucheZustandEreignisse: TSucheZustandListe read FSucheZustand;
+    property SucheTitelEreignisse: TSucheTitelListe read FSucheTitel;
+    property SucheQuellenEreignisse: TSucheQuellenListe read FSucheQuelle;
+    property AdresseTitelEreignisse: TAdresseTitelListe read FAdresseTitel;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -735,7 +747,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVM, AHNTextVM, AHNSucheVM, AHNAdresseVM, AHNSucheVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVM, AHNTextVM, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -1350,8 +1362,9 @@ begin
   { The list of the names is read again. }
   DataModule2.Table9.Refresh;
   DataModule2.Table9.Open;
-  DBGrid2.DataSource := DataModule2.DataSource9;
-  DataModule2.Table9.IndexName := TSucheViewModel.IndexName;
+  { Schritt 3: der Host meldet die Datenquelle; der View bindet sie. }
+  MeldeSucheQuelle(Pointer(DataModule2.DataSource9));
+  DataModule2.Table9.IndexName := SUCHE_INDEX_NAME;
   DataModule2.Table9.Open;
   { W3-Zielarchitektur Schritt 1: der Host meldet nur noch seinen Zustand;
     das ViewModel meldet die Aktion, der View fuehrt SetFocus aus. }
@@ -2800,10 +2813,10 @@ end;
 
 procedure TForm1.TabSheet8Enter(Sender: TObject);
 begin
-  { W3 continuation: the frame renders the name; the view model keeps the
-    original UpperCase rule and the exact spacing. }
-  AdresseFrame.SetzeTitel(TAdresseViewModel.Titel(
-    DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString));
+  { Schritt 4: der Host meldet nur die Rohdaten. Die Originalregel steht im
+    ViewModel, den Satz setzt der View selbst in sein Label. }
+  MeldeAdresseTitel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString);
 end;
 
 procedure TForm1.Listen2Click(Sender: TObject);
@@ -4731,8 +4744,8 @@ begin
   { The person is looked for in the list of the relations. }
   elem('aus');
   ucase(DataModule2.Table1Name.AsString, s);
-  SucheFrame.SetzeTitel(TSucheViewModel.TitelVerwandt(s,
-    DataModule2.Table1Vornamen.AsString));
+  MeldeSucheTitel(staVerwandt, s, DataModule2.Table1Vornamen.AsString,
+    '', '', False);
   TabSheet7.Show;
   Form3.edtNameOderNummer.Text := '';
   gModus := 'Verw';
@@ -5384,31 +5397,59 @@ end;
 
 procedure TForm1.MeldeSucheZustand(AZustand: TSucheZustand);
 begin
-  { Der Host besitzt nur sein Ereignis. Ob und wie daraus eine View-Aktion
-    wird, entscheidet allein das ViewModel. }
-  if Assigned(FOnSucheZustand) then
-    FOnSucheZustand(Self, AZustand);
+  { Der Host besitzt nur seine Abonnentenliste. Ob und wie daraus eine
+    View-Aktion wird, entscheiden allein die ViewModels. }
+  if Assigned(FSucheZustand) then
+    FSucheZustand.Melden(Self, AZustand);
+end;
+
+procedure TForm1.MeldeSucheTitel(AArt: TSucheTitelArt;
+  const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
+  AHatPartner: Boolean);
+begin
+  { Der Host meldet nur die Rohdaten. Welcher Satz daraus wird und dass der
+    View ihn in sein Label schreibt, entscheidet die Ereigniskette. }
+  if Assigned(FSucheTitel) then
+    FSucheTitel.Melden(Self, AArt, AName, AVorname,
+      APartnerName, APartnerVorname, AHatPartner);
+end;
+
+procedure TForm1.MeldeSucheQuelle(AQuelle: Pointer);
+begin
+  { Neutrales Pointer-Payload; nur der Such-View interpretiert es. }
+  if Assigned(FSucheQuelle) then
+    FSucheQuelle.Melden(Self, AQuelle);
+end;
+
+procedure TForm1.MeldeAdresseTitel(const AName, AVorname: AnsiString);
+begin
+  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
+  if Assigned(FAdresseTitel) then
+    FAdresseTitel.Melden(Self, AName, AVorname);
 end;
 
 procedure TForm1.VerdrahteSucheFrame;
 begin
   { W3 continuation: the search frame is a pure view. The host keeps the
-    BDE source, the index change and the double-click path of the original,
-    and it supplies the data source that was previously in the DFM. }
-  SucheFrame.OnGridDblClick := DBGrid2DblClick;
-  SucheFrame.DBGrid2.DataSource := DataModule2.DataSource9;
+    BDE objects and the double-click path of the original. Even the data
+    source that was previously in the DFM is now injected through the
+    event chain - the host never touches a field of the frame. }
   DBGrid2 := SucheFrame.DBGrid2;   //488 (adresskompatibler Alias)
-  { W3-Zielarchitektur Schritt 1: nur die Verdrahtungsunit kennt das
-    ViewModel. Der Host weiss nicht, dass es eines gibt. }
+  { Nur die Verdrahtungsunit kennt das ViewModel. Der Host weiss nicht,
+    dass es eines gibt. }
   VerdrahteSucheSignale(Self, SucheFrame);
+  { Die anfaengliche DataSource-Bindung geht denselben Weg wie spaeter
+    TabSheet7Enter: Meldung -> ViewModel -> Aktion -> View. }
+  MeldeSucheQuelle(Pointer(DataModule2.DataSource9));
 end;
 
 procedure TForm1.VerdrahteAdresseFrame;
 begin
   { W3 continuation: the host supplies the DataSource1 binding that was
-    previously in Hauptfenster.dfm, keeps the original BDE exit handler and
-    the two address-compatible aliases used by other units. }
-  AdresseFrame.OnOrtExit := ComboBox4Exit;
+    previously in Hauptfenster.dfm and the two address-compatible aliases.
+    Schritt 4: auch der Titel und der Ort-Exit laufen ueber die Ereigniskette;
+    der Host setzt keinen Callback mehr direkt auf den View. }
+  VerdrahteAdresseSignale(Self, AdresseFrame);
   AdresseFrame.DBEdit64.DataSource := DataModule2.DataSource1;
   AdresseFrame.DBEdit64.DataField := 'Adr1';
   AdresseFrame.DBEdit65.DataSource := DataModule2.DataSource1;
@@ -7706,8 +7747,8 @@ begin
   { The partner is a person that is already known. }
   if Form4.radAuswahl.Checked then
   begin
-    SucheFrame.SetzeTitel(TSucheViewModel.TitelVerbindung(
-      DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString));
+    MeldeSucheTitel(staVerbindung, DataModule2.Table1Name.AsString,
+      DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     MeldeSucheZustand(szGridFokus);
     Form3.ShowModal;
@@ -7950,15 +7991,13 @@ begin
     if Trim(StringGrid1.Cells[1, StringGrid1.Row]) <> '' then
     begin
       DataModule2.Table8.FindKey([StrToInt(StringGrid1.Cells[1, StringGrid1.Row])]);
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelKind(
-        DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString,
-        DataModule2.Table8Name.AsString,
-        DataModule2.Table8Vornamen.AsString, True));
+      MeldeSucheTitel(staKind, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, DataModule2.Table8Name.AsString,
+        DataModule2.Table8Vornamen.AsString, True);
     end
     else
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelKind(
-        DataModule2.Table1Name.AsString,
-        DataModule2.Table1Vornamen.AsString, '', '', False));
+      MeldeSucheTitel(staKind, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
@@ -9644,6 +9683,22 @@ begin
   DataModule2.Table5.Edit;
 end;
 
+destructor TForm1.Destroy;
+begin
+  { Die eigenen Komponenten zuerst freigeben: beide Frames bestellen ihre
+    ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
+    hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
+  inherited Destroy;
+  FAdresseTitel.Free;
+  FAdresseTitel := nil;
+  FSucheQuelle.Free;
+  FSucheQuelle := nil;
+  FSucheTitel.Free;
+  FSucheTitel := nil;
+  FSucheZustand.Free;
+  FSucheZustand := nil;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 begin
   { B4.1: the original OnCreate is kept as a list of named steps. The call
@@ -9655,6 +9710,10 @@ begin
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
+  FSucheZustand := TSucheZustandListe.Create; { W3-Zielarchitektur Schritt 2 }
+  FSucheTitel := TSucheTitelListe.Create;   { W3-Zielarchitektur Schritt 3 }
+  FSucheQuelle := TSucheQuellenListe.Create;{ W3-Zielarchitektur Schritt 3 }
+  FAdresseTitel := TAdresseTitelListe.Create;{ W3-Zielarchitektur Schritt 4 }
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
   PruefeDrucker;                         { UI }
@@ -13478,9 +13537,8 @@ begin
     DataModule2.Table9.Open;
     DataModule2.Table9.IndexName := '';
     if DataModule2.Table9.FindKey([gIntWert18]) then
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelVater(
-        DataModule2.Table1Name.AsString,
-        DataModule2.Table1Vornamen.AsString));
+      MeldeSucheTitel(staVater, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
@@ -13536,9 +13594,8 @@ begin
     DataModule2.Table9.Open;
     DataModule2.Table9.IndexName := '';
     if DataModule2.Table9.FindKey([gIntWert18]) then
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelMutter(
-        DataModule2.Table1Name.AsString,
-        DataModule2.Table1Vornamen.AsString));
+      MeldeSucheTitel(staMutter, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;

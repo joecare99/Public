@@ -154,10 +154,28 @@ zzg [ebp-38] (AnsiString) · unkMut [ebp-40] · unkVat [ebp-44] · kcount [ebp-1
 - Achtung bei der Titel-Priorität: `Trim` entscheidet, ob ein Jahr gesetzt wird; an den Titel kommt aber der Rohwert (inkl. Leerzeichen). Reihenfolge Geburt → Taufe → Tod → Begräbnis, Präfixe `*`, `~`, `+`, `#`, und doppelter Leerraum nach `Text zu:`.
 - Neue Gates: `TestText.pas` (5 Fälle) und `TestTextHost.pas` (3 Golden-Fälle). `tests.cmd`: 155 Unit-Tests + 13 Golden-Tests, 0 Fehler; StreamCheck 43/43; `build.cmd` SUCCESS. Kein visueller Originalvergleich; E1 bleibt getrennt.
 
+## W3-Zielarchitektur, Schritt 4: Adresse/Titel, Ort-Exit (2026-12-11)
+- Der Host setzt keinen Callback mehr direkt auf den Adress-View: `AdresseFrame.OnOrtExit := ComboBox4Exit` und `AdresseFrame.SetzeTitel(...)` in `TabSheet8Enter` sind weg. Neu sind `FAdresseTitel`/`MeldeAdresseTitel` im Host und die neutrale Unit `AHNAdresseSignale.pas` mit `TAdresseTitelListe`, `TAdresseTextListe` und `TAdresseOrtExitListe`.
+- `TAdresseViewModel` abonniert die Host-Titelliste und die View-Exit-Liste, baut den Originaltitel `Adresse von: <UPPERCASE-Name> <Vorname>` und meldet ihn über `AktionTexte`; `TAdresseFrame` setzt `Label78.Caption` selbst. Der Ort-Exit geht zurück über `AktionOrtExits` an `Form1.ComboBox4Exit`, mit der Ort-Kombo als Sender. Verdrahtet wird nur in `AHNAdresseVerdrahtung.pas`.
+- Die DataSource1/DataField-Injektion und die Aliase `DBEdit1`/`ComboBox26` bleiben ausdrücklich beim Host (wie beim Text- und Such-Frame). `TForm1.Destroy` gibt `FAdresseTitel` nach `inherited Destroy` frei; Frame und VM bestellen sich vor der Deaktivierung aus allen fremden Listen ab. `TForm1` streamt weiter 377 Komponenten.
+- Gates: 176 Unit-Tests + 19 Golden, 0 Fehler; Build SUCCESS; StreamCheck 45/45; checkimpl 0; checkevents nur `UpDown1Click`. Kein visueller Originalvergleich; E1 bleibt getrennt.
+
+## W3-Zielarchitektur, Schritt 3: Suche/Titel, DataSource, Doppelklick (2026-12-11)
+- Die fünf `SucheFrame.SetzeTitel(...)`-Aufrufe, die DFM-DataSource und der `OnGridDblClick`-Wrapper im Host sind weg. Der Host besitzt jetzt `FSucheTitel`/`FSucheQuelle`, meldet `MeldeSucheTitel` mit Rohdaten (`TSucheTitelArt`, Name, Vorname, Partner, HatPartner) und `MeldeSucheQuelle` mit einem `Pointer`. Er benutzt auch nicht mehr `TSucheViewModel.IndexName`/`Titel*`, sondern die neutrale Konstante `SUCHE_INDEX_NAME = 'namgeb'`.
+- `TSucheViewModel` baut den Titel in `TitelAus` und meldet ihn über `AktionTexte`; die Quelle geht über `AktionQuellen`. `TSucheFrame` abonniert beide und setzt `Label27.Caption`/`DBGrid2.DataSource` selbst. Der Klick läuft zurück: Frame-Liste → VM (`AbonniereDoppelklick`) → `AktionDoppelklicks` → `Form1.DBGrid2DblClick` mit dem Grid als Sender. Verdrahtet wird ausschließlich in `AHNSucheVerdrahtung.pas`.
+- Alle neuen Listen sind `TMulticastEreignis`-Ableitungen; Abbestellung in `TForm1.Destroy` (nach `inherited`), `TSucheFrame.Destroy` (vor `FVM.Free`) und `TSucheViewModel.Destroy` (von allen vier fremden Listen). `TForm1` streamt weiter 377 Komponenten.
+- Gates: 173 Unit-Tests + 19 Golden, 0 Fehler; Build SUCCESS; StreamCheck 45/45; checkimpl 0; checkevents nur `UpDown1Click`. Kein visueller Originalvergleich; E1 bleibt getrennt.
+
+## W3-Zielarchitektur, Schritt 2: Abonnentenlisten statt 1:1-Events (2026-12-11)
+- Delphi-Events sind `of object` und damit 1:1. Die 1:1-Zeiger aus Schritt 1 wurden durch `TMulticastEreignis` (`AHNEreignisListe.pas`) ersetzt: `Abonnieren`/`Abbestellen`/`Enthaelt`, Benachrichtigung über eine Kopie der `TMethod`-Liste.
+- Typisierte Ableitungen `TSucheZustandListe`/`TSucheAktionListe` in `AHNSucheSignale.pas`. Host: `FSucheZustand` + `MeldeSucheZustand` → `.Melden`; VM: `AbonniereZustand` + `AktionEreignisse`; View: `VerbindeViewModel` abonniert, `Destroy` bestellt ab.
+- Reihenfolge der Deaktivierung ist entscheidend: `TForm1.Destroy` ruft `inherited Destroy` (Frame und VM bestellen sich aus) und gibt erst danach die Zustandsliste frei. Die Liste ist ein `TObject`, deshalb bleibt die Komponentenzahl bei 377.
+- Gates: 169 Unit-Tests + 19 Golden, 0 Fehler; Build SUCCESS; StreamCheck 45/45; checkimpl 0; checkevents nur `UpDown1Click`. Kein visueller Originalvergleich; E1 bleibt getrennt.
+
 ## W3-Zielarchitektur, Schritt 1: SetFocus der Suche per Ereigniskette (2026-12-10)
 - Grundsatz: Der Host ändert nur seinen Zustand und meldet ihn per Ereignis; er kennt das ViewModel nicht. Das ViewModel kennt den View nicht und meldet Aktionen per Ereignis; der View führt sie aus. Verdrahtet wird nur in einer neutralen Unit. Direkte Feldzugriffe einer Klasse auf eine andere sind Ablaufschuld und werden tabweise abgebaut.
 - `AHNSucheSignale.pas` definiert `szGridFokus` und `saGridFokusieren` ohne Host-/VM-/View-Bezug. `TForm1.MeldeSucheZustand` ersetzt die drei `DBGrid2.SetFocus`-Aufrufe. `TSucheViewModel.ZustandGeaendert` meldet `OnAktion(saGridFokusieren)`; `TSucheFrame.ViewAktionAusfuehren` ruft `DBGrid2.SetFocus` und besitzt das VM. `AHNSucheVerdrahtung.pas` setzt `Form1.OnSucheZustand` und `Frame.VerbindeViewModel`.
-- Titel, DataSource und Doppelklick der Suche laufen noch über die alten Host-Wrapper – nächste Schritte. Adresse/Text/Geschwister/Bilder folgen einzeln.
+- Titel, DataSource und Doppelklick der Suche liefen zunächst noch über die alten Host-Wrapper und wurden in Schritt 3 abgelöst. Die Adresse folgte in Schritt 4; Text, Geschwister und Bilder bleiben einzeln offen.
 - Gates: 168 Unit-Tests + 19 Golden, 0 Fehler; Build SUCCESS; StreamCheck 45/45; checkimpl 0; checkevents nur `UpDown1Click`. Kein visueller Originalvergleich; E1 bleibt getrennt.
 
 ## W3-Folgeschritt 3: Such- und Adress-Tab als Frames + ViewModels (2026-12-10)
