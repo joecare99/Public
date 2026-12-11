@@ -3290,7 +3290,7 @@ var
   Stream, PublicationStream: TFileStream;
   People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone,
-    Refused, Failed, Interrupted, InterruptionAttempted: Boolean;
+    Refused, Failed, Interrupted, InterruptionAttempted, ChildRestored: Boolean;
   I, MoveError: Integer;
 
   function FilePath(Index: Integer): string;
@@ -3398,7 +3398,7 @@ var
     end;
   end;
 
-  procedure VerifyRestoredTables;
+  procedure VerifyRestoredTables(WithRecord: Boolean = False);
   var
     Index: Integer;
     Restored: TMemoryStream;
@@ -3418,8 +3418,15 @@ var
       finally
         FindClose(Item);
       end;
-      AssertEquals('The restored fixture must contain only expected files.',
-        10, Found.Count);
+      if WithRecord then
+      begin
+        AssertEquals('The restored fixture must contain only expected files.',
+          11, Found.Count);
+        AssertTrue(Found.IndexOf('tenant-operation.record') >= 0);
+      end
+      else
+        AssertEquals('The restored fixture must contain only expected files.',
+          10, Found.Count);
       AssertTrue(Found.IndexOf('tenant-operation.pending') >= 0);
       AssertTrue(Found.IndexOf('tenant-operation.dbparadox.lock') >= 0);
       for Index := 0 to 4 do
@@ -3525,7 +3532,7 @@ var
   end;
 
   function PublishedRecordIsValid(AfterFirstChange: Boolean;
-    WriterAuthorized: Boolean = True): Boolean;
+    WriterAuthorized: Boolean = True; RestoreAuthorized: Boolean = False): Boolean;
   var
     Found, Lines: TStringList;
     Item: TSearchRec;
@@ -3548,8 +3555,15 @@ var
       end;
       if AfterFirstChange then
       begin
-        if (Found.Count <> 11) or (Found.IndexOf(Names[3]) >= 0) or
+        if (Found.IndexOf(Names[3]) >= 0) or
           (Found.IndexOf('AWD.DB.saved') < 0) then Exit;
+        if RestoreAuthorized then
+        begin
+          if (Found.Count <> 12) or
+            (Found.IndexOf('restore-authorized') < 0) then Exit;
+        end
+        else if (Found.Count <> 11) or
+          (Found.IndexOf('restore-authorized') >= 0) then Exit;
         OriginalPath := SavedPath(0);
         ReplacementPath := FilePath(0);
       end
@@ -3739,28 +3753,105 @@ var
   procedure RunChild(const Outcome: string);
   var
     EnvironmentIndex: Integer;
+    AuthPath: string;
+    AuthStream: TFileStream;
+    AuthCreated: Boolean;
+    Token: RawByteString;
   begin
     ResultPath := IncludeTrailingPathDelimiter(Directory) + Outcome + '.done';
     AssertFalse(FileExists(ResultPath));
-    ProbeProcess := TProcess.Create(nil);
+    AuthCreated := False;
+    AuthPath := IncludeTrailingPathDelimiter(Directory) + 'restore-authorized';
     try
-      ProbeProcess.Executable := ExpandFileName(ParamStr(0));
-      ProbeProcess.Parameters.Add(
-        '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewCanObserveBetweenCooperativeFamilyUpdates');
-      ProbeProcess.Parameters.Add('--format=plain');
-      for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
-        ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
-      ProbeProcess.Environment.Values[ProbeVariable] := Directory;
-      ProbeProcess.Environment.Values[OutcomeVariable] := Outcome;
-      ProbeProcess.Options := [poWaitOnExit];
-      ProbeProcess.Execute;
-      AssertEquals('The separate tenant-anchor probe failed.', 0,
-        ProbeProcess.ExitStatus);
-      AssertTrue('The selected child test must confirm its result.',
-        FileExists(ResultPath));
-      AssertTrue(DeleteFile(ResultPath));
+      if (Outcome = 'restore-invalid') or (Outcome = 'restore-attempt') then
+      begin
+        AssertFalse(FileExists(AuthPath));
+        Token := RawByteString(GUIDToString(Id));
+        AuthStream := TFileStream.Create(AuthPath, fmCreate);
+        AuthCreated := True;
+        try
+          AuthStream.WriteBuffer(Token[1], Length(Token));
+        finally
+          AuthStream.Free;
+        end;
+      end;
+      ProbeProcess := TProcess.Create(nil);
+      try
+        ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+        ProbeProcess.Parameters.Add(
+          '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewCanObserveBetweenCooperativeFamilyUpdates');
+        ProbeProcess.Parameters.Add('--format=plain');
+        for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+          ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+        ProbeProcess.Environment.Values[ProbeVariable] := Directory;
+        ProbeProcess.Environment.Values[OutcomeVariable] := Outcome;
+        ProbeProcess.Options := [poWaitOnExit];
+        ProbeProcess.Execute;
+        AssertEquals('The separate tenant-anchor probe failed.', 0,
+          ProbeProcess.ExitStatus);
+        AssertTrue('The selected child test must confirm its result.',
+          FileExists(ResultPath));
+        AssertTrue(DeleteFile(ResultPath));
+      finally
+        FreeAndNil(ProbeProcess);
+      end;
     finally
-      FreeAndNil(ProbeProcess);
+      if AuthCreated and FileExists(AuthPath) and not DeleteFile(AuthPath) then
+        raise Exception.Create('Could not remove synthetic restore authorization.');
+    end;
+  end;
+
+  procedure CheckRejectedRestore;
+  var
+    BeforeNames, AfterNames: TStringList;
+    Copies: array of TMemoryStream;
+    Item: TSearchRec;
+    Index: Integer;
+
+    procedure ReadNames(NamesFound: TStringList);
+    begin
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            NamesFound.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      NamesFound.Sort;
+    end;
+
+  begin
+    Copies := nil;
+    BeforeNames := TStringList.Create;
+    AfterNames := TStringList.Create;
+    try
+      ToggleFixtureByte(SavedPath(0));
+      try
+        ReadNames(BeforeNames);
+        AssertEquals(11, BeforeNames.Count);
+        SetLength(Copies, BeforeNames.Count);
+        for Index := 0 to BeforeNames.Count - 1 do
+        begin
+          Copies[Index] := TMemoryStream.Create;
+          Copies[Index].LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+            BeforeNames[Index]);
+        end;
+        RunChild('restore-invalid');
+        ReadNames(AfterNames);
+        AssertEquals(BeforeNames.Text, AfterNames.Text);
+        for Index := 0 to BeforeNames.Count - 1 do
+          CheckFixtureFile(IncludeTrailingPathDelimiter(Directory) +
+            BeforeNames[Index], Copies[Index]);
+      finally
+        ToggleFixtureByte(SavedPath(0));
+      end;
+    finally
+      for Index := 0 to High(Copies) do Copies[Index].Free;
+      AfterNames.Free;
+      BeforeNames.Free;
     end;
   end;
 
@@ -3893,7 +3984,8 @@ begin
       (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
       (Expected = 'record-valid') or (Expected = 'record-invalid') or
       (Expected = 'published-valid') or (Expected = 'published-invalid') or
-      (Expected = 'publication-partial') or (Expected = 'publication-complete'));
+      (Expected = 'publication-partial') or (Expected = 'publication-complete') or
+      (Expected = 'restore-invalid') or (Expected = 'restore-attempt'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3917,6 +4009,49 @@ begin
     Candidate := nil;
     ProbeProcess := nil;
     Writer := nil;
+    if (Expected = 'restore-invalid') or (Expected = 'restore-attempt') then
+    begin
+      Path := IncludeTrailingPathDelimiter(Directory) + 'restore-authorized';
+      AssertTrue(FileExists(Path));
+      Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+      try
+        AssertEquals(Length(GUIDToString(Id)), Stream.Size);
+        SetLength(Authorization, Stream.Size);
+        Stream.ReadBuffer(Authorization[1], Length(Authorization));
+        AssertEquals(GUIDToString(Id), string(Authorization));
+      finally
+        Stream.Free;
+      end;
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          Refused := not PublishedRecordIsValid(True, True, True);
+          AssertEquals(Expected = 'restore-invalid', Refused);
+          if not Refused then
+          begin
+            if not RenameFile(FilePath(0), FilePath(3)) then
+              WriteLn(StdErr, 'Separate synthetic replacement move refused: error=',
+                GetLastOSError)
+            else if not RenameFile(SavedPath(0), FilePath(0)) then
+              WriteLn(StdErr, 'Separate synthetic original move refused: error=',
+                GetLastOSError);
+          end;
+          AssertTrue(FileExists(PendingMarker));
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
     if (Expected = 'record-valid') or (Expected = 'record-invalid') or
       (Expected = 'published-valid') or (Expected = 'published-invalid') or
       (Expected = 'publication-partial') or (Expected = 'publication-complete') then
@@ -4375,6 +4510,20 @@ begin
       RunChild('reader-pending');
       CheckFixtureFile(SavedPath(0), Before[0]);
       CheckFixtureFile(FilePath(0), Before[3]);
+      CheckRejectedRestore;
+      RunChild('published-valid');
+      After := TMemoryStream.Create;
+      After.LoadFromFile(TenantAnchor + '.record');
+      RunChild('restore-attempt');
+      OriginalMoved[0] := FileExists(SavedPath(0));
+      ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
+        not FileExists(FilePath(3));
+      ChildRestored := not OriginalMoved[0] and FileExists(FilePath(0)) and
+        FileExists(FilePath(3));
+      AssertTrue('The separate restore must leave a recognized fixture.',
+        ChildRestored or OriginalMoved[0]);
+      if ChildRestored then RunChild('reader-pending');
+      WriteLn(StdErr, 'Separate synthetic restore: restored=', ChildRestored);
     end;
     AssertTrue(Session.ActiveDataModule = OldModule);
     CheckSnapshot(OldModule, 'Alpha', '1950');
@@ -4385,8 +4534,9 @@ begin
       try
         AssertTrue(Writer.Locked);
         RestoreTables;
+        VerifyRestoredTables(True);
+        if Assigned(After) then CheckFixtureFile(TenantAnchor + '.record', After);
         AssertTrue(DeleteFile(TenantAnchor + '.record'));
-        VerifyRestoredTables;
         AssertTrue(DeleteFile(PendingMarker));
       finally
         FreeAndNil(Writer);
@@ -4396,6 +4546,7 @@ begin
     end;
     WriteLn(StdErr, 'Writer-published record after first family change: interrupted=',
       Interrupted);
+    FreeAndNil(After);
     InterruptionAttempted := False;
     CheckRefusedPublication;
     VariantLines := TStringList.Create;
@@ -4672,6 +4823,9 @@ begin
     Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic writer authorization.');
+    Path := IncludeTrailingPathDelimiter(Directory) + 'restore-authorized';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic restore authorization.');
     if FileExists(PendingMarker) and not DeleteFile(PendingMarker) then
       raise Exception.Create('Could not remove synthetic incomplete marker.');
     Path := TenantAnchor + '.record';
@@ -4680,7 +4834,7 @@ begin
     Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic alternative table.');
-    for I := 0 to 17 do
+    for I := 0 to 19 do
     begin
       case I of
         0: Expected := 'reader-blocked';
@@ -4701,6 +4855,8 @@ begin
         15: Expected := 'publication-partial';
         16: Expected := 'publication-complete';
         17: Expected := 'reader-pending';
+        18: Expected := 'restore-invalid';
+        19: Expected := 'restore-attempt';
       end;
       ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
       if FileExists(ResultPath) and not DeleteFile(ResultPath) then

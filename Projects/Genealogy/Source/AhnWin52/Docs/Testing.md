@@ -795,6 +795,27 @@ is not an authenticity guarantee, and deliberate exit is not OS-crash or
 power-loss evidence. No durable flush/order, generic recovery, real tenant,
 actual SQLDB writer, product build or full suite was established.
 
+For the fixed synthetic post-change fixture, a separately authorized test
+child now takes exclusive tenant then family locks, validates the record and
+performs the two restoration renames without the parent's move flags. A
+one-bit change in the saved original causes the shared validation gate to
+refuse before mutation; the parent compares every entry's bytes and the
+complete eleven-file inventory before and after that refusal. After the bit
+is restored, the child restores the valid fixture. The marker blocks another
+reader until the parent independently verifies all five table bytes, the
+record bytes and complete inventory, then removes the record and marker.
+The old session remains intact.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. Both child renames succeeded on the tested filesystems; OS-refusal and
+mid-restore interruption handling were not exercised in this slice. The
+test-only GUID authorization and MD5 record do not prove trusted provenance.
+No durable or general recovery, OS-crash or power-loss safety, real tenant,
+actual SQLDB writer, product build or full suite was established.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
