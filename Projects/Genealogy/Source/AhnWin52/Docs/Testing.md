@@ -234,6 +234,20 @@ The dataset stays in edit mode and the test explicitly cancels synthetic
 changes. Native queued GTK input across disable, actual tenants, full suites
 and product builds were not tested. See [AW52-0040](Tickets/AW52-0040.md).
 
+The following Unit21 slice rebuilt the test project on Windows and WSL/Linux:
+23 cases per platform, no failures or errors, two opposite-platform skips;
+the DBF and deletion-service selectors passed 5 and 1 cases without skips.
+The GTK2 suite ran twice on authenticated private Xvfb with opt-in XTest. It
+confirms a native key is pending for the grid by removing and reinserting the
+Xlib event; after focus changes the key reaches another synthetic edit
+control, bypassing a test-only grid gate. Disabling instead caused neither
+control to receive that key in this run. The same test-only gate blocks a
+grid key on Windows and GTK2 but does not stop an independent queued
+in-memory dataset callback. Reinserted events can have changed queue order;
+no claim is made for all native events or production callbacks. Full suites,
+product builds and real tenant operations were not run; `Unit21.lfm` remains
+untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

@@ -150,7 +150,7 @@ enabling it in the product. Legacy shims remain reference/test material.
     other callbacks.
     A point-in-time grid observation now detects active editors, non-browse
     states, cached changes and an active grid without posting or cancelling.
-    Twenty-one Unit21 cases (one platform-specific skip), five DBF and one
+    Twenty-three Unit21 cases (two platform-specific skips), five DBF and one
     deletion-service tests pass per platform.
     Synthetic tests show disabling clears the active control and does not
     stop an independently queued dataset callback; failure can leave partial
@@ -162,9 +162,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     native GTK XTest input navigates and inserts on an enabled grid. Pending
     editor text transfers to the field on Windows but stays in the GTK2
     editor when disabled, including after an injected failure. Grid freezing
-    remains unproven. Next investigate queued native GTK input across focus
-    loss and fail-closed input gating. None of these is a permission gate or
-    a configured-switch protocol.
+    remains unproven. A GTK Xlib key verified pending and reinserted was
+    delivered to a different control after focus changed; a test-only grid
+    KeyDown gate did not stop that or a queued dataset callback. A proposed
+    fail-closed contract remains unimplemented. Next inventory input ingress,
+    consumers and ownership across Unit21 and dependent forms. None of these
+    is a permission gate or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

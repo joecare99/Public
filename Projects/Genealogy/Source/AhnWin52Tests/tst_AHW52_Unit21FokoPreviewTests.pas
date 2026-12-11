@@ -31,6 +31,8 @@ type
     procedure TestPendingEditorAcrossDisable;
     procedure TestNativeGtkInsertKey;
     procedure TestPostedWindowsInsertKeyWhileDisabled;
+    procedure TestNativeGtkQueuedInsertAndFocusChanges;
+    procedure TestSyntheticGridKeyGateOnWindows;
   end;
 
 implementation
@@ -47,6 +49,10 @@ function gtk_widget_get_window(Widget: Pointer): Pointer; cdecl;
   external 'libgtk-x11-2.0.so.0';
 function gdk_x11_drawable_get_xid(Drawable: Pointer): PtrUInt; cdecl;
   external 'libgdk-x11-2.0.so.0';
+function gdk_display_get_default: Pointer; cdecl;
+  external 'libgdk-x11-2.0.so.0';
+function gdk_x11_display_get_xdisplay(Display: Pointer): Pointer; cdecl;
+  external 'libgdk-x11-2.0.so.0';
 function XOpenDisplay(DisplayName: PChar): Pointer; cdecl; external 'libX11.so.6';
 function XCloseDisplay(Display: Pointer): LongInt; cdecl; external 'libX11.so.6';
 function XKeysymToKeycode(Display: Pointer; KeySym: PtrUInt): Byte; cdecl;
@@ -54,6 +60,10 @@ function XKeysymToKeycode(Display: Pointer; KeySym: PtrUInt): Byte; cdecl;
 function XSetInputFocus(Display: Pointer; Window: PtrUInt; RevertTo: LongInt;
   Time: PtrUInt): LongInt; cdecl; external 'libX11.so.6';
 function XSync(Display: Pointer; Discard: LongInt): LongInt; cdecl;
+  external 'libX11.so.6';
+function XCheckTypedWindowEvent(Display: Pointer; Window: PtrUInt;
+  EventType: LongInt; Event: Pointer): LongInt; cdecl; external 'libX11.so.6';
+function XPutBackEvent(Display, Event: Pointer): LongInt; cdecl;
   external 'libX11.so.6';
 
 type
@@ -142,6 +152,8 @@ type
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
   public
     PostedKeyCount, KeyDownCount, InsertKeyCount, DownKeyCount: Integer;
+    BlockedInsertCount: Integer;
+    SuppressKeys: Boolean;
     LastKeyEnabled: Boolean;
     procedure WndProc(var Message: TLMessage); override;
     function ActiveEditor: TWinControl;
@@ -156,6 +168,11 @@ type
 
   TFailingEnabledProbe = class
     procedure EnabledChanged(Sender: TObject);
+  end;
+
+  TKeyProbe = class
+    Inserts: Integer;
+    procedure KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
   TExitProbe = class
@@ -189,7 +206,11 @@ end;
 procedure TInspectableDBGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   if Key = VK_INSERT then
+  begin
     Inc(InsertKeyCount);
+    if SuppressKeys then
+      Inc(BlockedInsertCount);
+  end;
   if Key = VK_DOWN then
     Inc(DownKeyCount);
   if Key = VK_F2 then
@@ -197,7 +218,18 @@ begin
     Inc(KeyDownCount);
     LastKeyEnabled := Enabled;
   end;
+  if SuppressKeys then
+  begin
+    Key := 0;
+    Exit;
+  end;
   inherited KeyDown(Key, Shift);
+end;
+
+procedure TKeyProbe.KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_INSERT then
+    Inc(Inserts);
 end;
 
 procedure TFailingEnabledProbe.EnabledChanged(Sender: TObject);
@@ -1631,6 +1663,243 @@ begin
       grid.Enabled := True;
       form.ResumeReportAndDelete;
     end;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Free;
+  end;
+  {$ELSE}
+  Ignore('Posted Windows key test only applies to Windows.');
+  {$ENDIF}
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestNativeGtkQueuedInsertAndFocusChanges;
+{$IFDEF LCLGTK2}
+const
+  GdkKeyInsert = $FF63;
+  XKeyPress = 2;
+type
+  TXEvent = array[0..23] of PtrInt;
+  TFocusProbeMode = (fpmDisable, fpmSwitch, fpmGate);
+
+  procedure RunCase(Mode: TFocusProbeMode);
+  var
+    oldModule, moduleA: TGenealogyDataModule;
+    form: TBindingTestForm21;
+    grid: TInspectableDBGrid;
+    other: TEdit;
+    probe: TKeyProbe;
+    callback: TQueuedGridProbe;
+    display, gtkDisplay, window: Pointer;
+    xid: PtrUInt;
+    keycode: Byte;
+    xtest: TLibHandle;
+    fakeKey: TXTestFakeKeyEvent;
+    event: TXEvent;
+    i: Integer;
+    found: Boolean;
+  begin
+    oldModule := DataModule2;
+    moduleA := CreateInMemoryGridModule;
+    form := TBindingTestForm21.CreateNew(nil);
+    probe := TKeyProbe.Create;
+    callback := TQueuedGridProbe.Create;
+    try
+      DataModule2 := moduleA;
+      form.Position := poDesigned;
+      form.Left := 20;
+      form.Top := 20;
+      grid := TInspectableDBGrid.Create(form);
+      form.DBGrid1 := grid;
+      grid.Parent := form;
+      grid.Align := alClient;
+      grid.Options := grid.Options + [dgEditing, dgCancelOnExit];
+      grid.DataSource := moduleA.DataSource20;
+      other := TEdit.Create(form);
+      other.Parent := form;
+      other.Align := alBottom;
+      other.OnKeyDown := @probe.KeyDown;
+      callback.DataSet := moduleA.Table20;
+      form.Show;
+      Application.ProcessMessages;
+      form.ActiveControl := grid;
+      AssertTrue('The grid must initially have focus.', grid.Focused);
+      AssertTrue(form.TrySuspendReportAndDelete);
+      try
+        xtest := LoadLibrary('libXtst.so.6');
+        AssertTrue('XTest must be available.', xtest <> NilHandle);
+        try
+          display := XOpenDisplay(nil);
+          AssertTrue('The isolated X display must open.', display <> nil);
+          try
+            Pointer(fakeKey) := GetProcedureAddress(xtest, 'XTestFakeKeyEvent');
+            AssertTrue(Assigned(fakeKey));
+            window := gtk_widget_get_window(Pointer(grid.Handle));
+            AssertTrue(window <> nil);
+            xid := gdk_x11_drawable_get_xid(window);
+            gtkDisplay := gdk_x11_display_get_xdisplay(gdk_display_get_default);
+            AssertTrue(gtkDisplay <> nil);
+            XSetInputFocus(display, xid, 2, 0);
+            XSync(display, 0);
+            Application.ProcessMessages;
+            keycode := XKeysymToKeycode(display, GdkKeyInsert);
+            AssertTrue(keycode <> 0);
+            AssertTrue(fakeKey(display, keycode, 1, 0) <> 0);
+            AssertTrue(fakeKey(display, keycode, 0, 0) <> 0);
+            XSync(display, 0);
+            found := False;
+            for i := 1 to 100 do
+            begin
+              FillChar(event, SizeOf(event), 0);
+              found := XCheckTypedWindowEvent(gtkDisplay, xid, XKeyPress,
+                @event) <> 0;
+              if found then Break;
+              Sleep(10);
+            end;
+            AssertTrue('The native key press must be queued for the grid.', found);
+            XPutBackEvent(gtkDisplay, @event);
+            AssertEquals('The key must not yet have reached KeyDown.', 0,
+              grid.InsertKeyCount);
+            case Mode of
+              fpmDisable: grid.Enabled := False;
+              fpmSwitch:
+                begin
+                  grid.SuppressKeys := True;
+                  form.ActiveControl := other;
+                end;
+              fpmGate: grid.SuppressKeys := True;
+            end;
+            AssertEquals('The grid must not receive the key before pumping.', 0,
+              grid.InsertKeyCount);
+            AssertEquals('The other control must not receive the key before pumping.',
+              0, probe.Inserts);
+            Application.ProcessMessages;
+            XSync(display, 0);
+            Application.ProcessMessages;
+            AssertTrue('The queued key must not insert into the synthetic dataset.',
+              moduleA.Table20.State = dsBrowse);
+            case Mode of
+              fpmDisable:
+                begin
+                  AssertEquals('The disabled grid did not receive the key.', 0,
+                    grid.InsertKeyCount);
+                  AssertEquals('The other control did not receive the key.', 0,
+                    probe.Inserts);
+                end;
+              fpmSwitch:
+                begin
+                  AssertTrue('The other control must be active.',
+                    form.ActiveControl = other);
+                  AssertEquals('The old grid did not receive the key.', 0,
+                    grid.InsertKeyCount);
+                  AssertEquals('The grid-only gate cannot intercept another control.', 0,
+                    grid.BlockedInsertCount);
+                  AssertEquals('GTK delivered the queued key to the new control.', 1,
+                    probe.Inserts);
+                end;
+              fpmGate:
+                begin
+                  AssertEquals('The test-only grid gate must receive the key.', 1,
+                    grid.BlockedInsertCount);
+                  AssertEquals('The other control did not receive the key.', 0,
+                    probe.Inserts);
+                  Application.QueueAsyncCall(@callback.ChangeSyntheticData, 0);
+                  Application.ProcessMessages;
+                  AssertEquals('The key gate must not stop an independent callback.',
+                    1, callback.CallCount);
+                  AssertTrue('The callback can still edit the synthetic dataset.',
+                    moduleA.Table20.State = dsEdit);
+                  moduleA.Table20.Cancel;
+                  grid.SuppressKeys := False;
+                  AssertTrue(fakeKey(display, keycode, 1, 0) <> 0);
+                  AssertTrue(fakeKey(display, keycode, 0, 0) <> 0);
+                  XSync(display, 0);
+                  for i := 1 to 100 do
+                  begin
+                    Application.ProcessMessages;
+                    if grid.InsertKeyCount > 1 then Break;
+                    Sleep(10);
+                  end;
+                  AssertEquals('The reopened grid receives a later key.', 2,
+                    grid.InsertKeyCount);
+                  AssertTrue('The later key starts a synthetic insert.',
+                    moduleA.Table20.State = dsInsert);
+                end;
+            end;
+            if moduleA.Table20.State = dsInsert then
+              moduleA.Table20.Cancel;
+          finally
+            XCloseDisplay(display);
+          end;
+        finally
+          UnloadLibrary(xtest);
+        end;
+      finally
+        grid.SuppressKeys := False;
+        grid.Enabled := True;
+        form.ResumeReportAndDelete;
+      end;
+    finally
+      Application.RemoveAsyncCalls(callback);
+      DataModule2 := oldModule;
+      form.Free;
+      callback.Free;
+      probe.Free;
+      moduleA.Free;
+    end;
+  end;
+{$ENDIF}
+begin
+  {$IFDEF LCLGTK2}
+  if GetEnvironmentVariable('AHW52_NATIVE_GTK_TEST') <> '1' then
+    Ignore('Requires an explicitly isolated GTK display.');
+  RunCase(fpmDisable);
+  RunCase(fpmSwitch);
+  RunCase(fpmGate);
+  {$ELSE}
+  Ignore('Native GTK test only applies to GTK2.');
+  {$ENDIF}
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestSyntheticGridKeyGateOnWindows;
+{$IFDEF WINDOWS}
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TInspectableDBGrid;
+{$ENDIF}
+begin
+  {$IFDEF WINDOWS}
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := -10000;
+    form.Top := -10000;
+    grid := TInspectableDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.DataSource := moduleA.DataSource20;
+    form.Show;
+    Application.ProcessMessages;
+    form.ActiveControl := grid;
+    AssertTrue(PostMessage(grid.Handle, LM_KEYDOWN, VK_INSERT, 0));
+    grid.SuppressKeys := True;
+    grid.Enabled := False;
+    Application.ProcessMessages;
+    AssertEquals('The test-only KeyDown gate must receive the key.', 1,
+      grid.BlockedInsertCount);
+    AssertTrue('The suppressed key must not start an insert.',
+      moduleA.Table20.State = dsBrowse);
+    grid.Enabled := True;
+    grid.SuppressKeys := False;
+    AssertTrue(PostMessage(grid.Handle, LM_KEYDOWN, VK_INSERT, 0));
+    Application.ProcessMessages;
+    AssertTrue('An unsuppressed key still starts an insert.',
+      moduleA.Table20.State = dsInsert);
+    moduleA.Table20.Cancel;
   finally
     DataModule2 := oldModule;
     form.Free;
