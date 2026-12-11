@@ -16,6 +16,10 @@ type
   private
     FDataModule: TComponent;
     FDataSet: TDataSet;
+    FDatabase: TComponent;
+    FTransaction: TComponent;
+    FTableName: string;
+    FBindingInvalidated: Boolean;
     FObserver: TComponent;
   public
     constructor Create;
@@ -56,6 +60,16 @@ begin
       FFactory.FDataModule := nil;
     if AComponent = FFactory.FDataSet then
       FFactory.FDataSet := nil;
+    if AComponent = FFactory.FDatabase then
+    begin
+      FFactory.FDatabase := nil;
+      FFactory.FBindingInvalidated := True;
+    end;
+    if AComponent = FFactory.FTransaction then
+    begin
+      FFactory.FTransaction := nil;
+      FFactory.FBindingInvalidated := True;
+    end;
   end;
 end;
 
@@ -65,11 +79,21 @@ begin
   FDataModule := DataModule2;
   if FDataModule <> nil then
     FDataSet := TGenealogyDataModule(FDataModule).Table16;
+  if FDataSet <> nil then
+  begin
+    FDatabase := TGenealogyDataModule(FDataModule).Table16.Database;
+    FTransaction := TGenealogyDataModule(FDataModule).Table16.Transaction;
+    FTableName := TGenealogyDataModule(FDataModule).Table16.TableName;
+  end;
   FObserver := TUnit18FactoryObserver.CreateForFactory(Self);
   if FDataModule <> nil then
     FDataModule.FreeNotification(FObserver);
   if FDataSet <> nil then
     FDataSet.FreeNotification(FObserver);
+  if FDatabase <> nil then
+    FDatabase.FreeNotification(FObserver);
+  if FTransaction <> nil then
+    FTransaction.FreeNotification(FObserver);
 end;
 
 destructor TUnit18GlobalDataSetExportSourceFactory.Destroy;
@@ -80,6 +104,10 @@ begin
       FDataModule.RemoveFreeNotification(FObserver);
     if FDataSet <> nil then
       FDataSet.RemoveFreeNotification(FObserver);
+    if FDatabase <> nil then
+      FDatabase.RemoveFreeNotification(FObserver);
+    if FTransaction <> nil then
+      FTransaction.RemoveFreeNotification(FObserver);
   end;
   FObserver.Free;
   inherited Destroy;
@@ -95,6 +123,12 @@ begin
   if TGenealogyDataModule(FDataModule).Table16 <> FDataSet then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset has changed.');
+  if FBindingInvalidated or
+    (TGenealogyDataModule(FDataModule).Table16.Database <> FDatabase) or
+    (TGenealogyDataModule(FDataModule).Table16.Transaction <> FTransaction) or
+    (TGenealogyDataModule(FDataModule).Table16.TableName <> FTableName) then
+    raise EUnit18ExportSourceUnavailable.Create(
+      'The original export dataset binding has changed.');
   if not FDataSet.Active then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset is not active.');

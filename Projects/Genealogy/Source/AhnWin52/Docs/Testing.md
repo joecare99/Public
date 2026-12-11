@@ -333,8 +333,9 @@ active/concurrent export. See [AW52-0040](Tickets/AW52-0040.md).
 The subsequent same-instance characterization rebuilt the test project on
 Windows and WSL/Linux GTK2; the 19 save-dialog cases passed without errors,
 failures or skips per platform. Two independent synthetic in-memory SQLite
-databases demonstrate that rebinding the same `Table16` to B allows B to be
-exported, and A→B→A is not detected. Canceling after A→B creates no writer
+databases demonstrated before the SQL-binding guard that rebinding the same
+`Table16` to B allowed B to be exported; A→B→A is still not detected when the
+original connection remains alive. Canceling after A→B creates no writer
 but leaves the externally rebound dataset on B. These are limitation tests,
 not proof that real tenant switching is safe. Fake dialog/writer and
 temporary test files were used; no real tenant, native dialog, full suite or
@@ -363,9 +364,20 @@ fake-writer creation; cancellation and an unchanged active export still work.
 Before the fix, Windows reached an inactive dataset after writer creation and
 accepted an unbound data-module source. Synthetic data, fake dialogs/writers
 and temporary files were used; no real tenant, native dialog, full suite or
-product build was used. `Unit18.lfm` is locally untracked. Active rebinding,
-change-and-return and in-flight access remain unprotected. See
+product build was used. `Unit18.lfm` is locally untracked. Change-and-return
+and in-flight access remain unprotected. See
 [AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent Unit18 binding guard rebuilt the test project on Windows and
+WSL/Linux GTK2. The save-dialog suite passed 21 tests on each, and the
+data-module suite passed 15/17 tests, without errors, failures or skips.
+Changed or destroyed connection/transaction objects, changed table name and
+initially unbound-to-bound transitions are rejected before fake-writer
+creation; cancellation and an initially inactive but unchanged binding work.
+Real data-module reinitialization destroys the original binding and is
+rejected. Synthetic A→B→A with still-live original objects remains accepted.
+No real tenant, native save dialog, product build or full suite was used;
+`Unit18.lfm` is untracked. See [AW52-0040](Tickets/AW52-0040.md).
 
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,

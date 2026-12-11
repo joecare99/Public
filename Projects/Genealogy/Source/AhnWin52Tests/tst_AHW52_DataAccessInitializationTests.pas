@@ -890,17 +890,25 @@ begin
       OriginalTable.Database.DatabaseName);
     OriginalTable.Open;
     AssertEquals('TenantTwo', OriginalTable.FieldByName('Hofname').AsString);
-    Source := Factory.CreateSource;
-    AssertTrue('Current factory admits in-place reinitialization.', Source <> nil);
-    Source := nil;
+    Rejected := False;
+    try
+      Source := Factory.CreateSource;
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('A new connection must be rejected.', Rejected);
 
     DataModule.InitializeDataAccess(FirstDirectory);
     AssertTrue(DataModule.Table16 = OriginalTable);
     OriginalTable.Open;
     AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
-    Source := Factory.CreateSource;
-    AssertTrue('Current factory does not detect A-B-A.', Source <> nil);
-    Source := nil;
+    Rejected := False;
+    try
+      Source := Factory.CreateSource;
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('The destroyed original binding must stay invalid.', Rejected);
     DataModule.CloseDataAccess;
     AssertFalse(OriginalTable.Active);
     AssertTrue(OriginalTable.Database = nil);
