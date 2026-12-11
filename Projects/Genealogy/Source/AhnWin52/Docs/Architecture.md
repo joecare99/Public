@@ -126,9 +126,10 @@ choosing project wiring. A boundary is preparation for a possible future SQL
 backend, not proof of portability or a migration requirement.
 
 Provider capability must be explicit. A read-only mode must never silently
-pretend that an incomplete or failed write succeeded. Required guarantees for
-each write include atomicity or recoverable staging, conflict behavior,
-indexes/memo sidecars, reopen correctness and errors/cancellation.
+pretend that an incomplete or failed write succeeded. Specify the actual
+transaction boundary, conflict behavior, required indexes/memo sidecars,
+reopen correctness, and errors/cancellation for each write. Do not assume
+or universally require multi-table atomicity or crash-safe staging.
 
 ### Protected-tenant credentials
 
@@ -236,9 +237,10 @@ application:
 
 Treat the full table file family as a unit: `.DB`, primary and secondary
 indexes, memo files and any required provider/lock files. An in-memory builder
-or primary-index test is not a production writer. Keep writes gated while
-secondary indexes, memo behavior, SQLDB DML, crash-safe
-publication and Linux remain unverified. Consult the latest
+or primary-index test is not a production writer. Keep each write gated
+until its required indexes, memo behavior, SQLDB DML and platform behavior
+are established; crash-safe publication is not a universal prerequisite.
+Consult the latest
 `..\..\..\DevOps\AhnWin-Next-Reconstruction-Slices.md` as historical
 reconstruction evidence; the current AhnWin52 tickets supersede its BDE
 requirements. Do not copy historic pass counts into new acceptance evidence.
@@ -250,9 +252,9 @@ tenant contents required for reopen. Record an integrity manifest and verify
 the result. Restore replaces an existing tenant only after a prominent warning
 and explicit confirmation; validate source, destination and contents first,
 then create and verify a safety backup of the current tenant. Stage and verify
-replacement and define rollback on interruption before implementation. If
-provider or filesystem semantics cannot guarantee recovery, do not enable
-restore.
+replacement, define handled-error reporting and retain the safety backup.
+Verify that the backup can restore the prior tenant on disposable fixtures.
+Do not claim automatic recovery from process termination or power loss.
 
 ### GEDCOM
 

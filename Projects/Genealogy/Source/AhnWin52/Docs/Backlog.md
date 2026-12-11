@@ -127,7 +127,14 @@ and/or fpReport, not QuickReport; migrate and verify each workflow before
 enabling it in the product. Legacy shims remain reference/test material.
 
 - [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
-  - P0, In Progress: the separate selection host now prepares/switches
+  - P0, In Progress: configured startup now prepares its own read-only
+    data module before assigning the global; failed candidates are freed.
+    Windows data-module tests pass 21 cases and the Windows product builds.
+    This does not open every dataset or implement a configured switch;
+    Linux and GUI startup remain untested for this slice. Next, identify and
+    validate the configured main form's required startup datasets in a
+    separate candidate.
+    The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's
     legacy-module binding inventory and candidate-activation invariants;
@@ -239,13 +246,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     retry restored and checked the fixture on Windows/Linux. A separate
     process recognized the synthetic partial layout and an extra-file variant,
     but test policy refused recovery for both without verified provenance.
-    A separate test process now validates a fixed synthetic record and
-    restores the interrupted fixture without the parent's move flags; an
-    altered file is refused without mutation. Next, interrupt this test-only
-    restoration between its two moves and characterize a separate retry.
-    Provisioning, optional tables, aliases, permission errors and durable
-    recovery remain unresolved. No tenant-wide product lock or configured
-    switch is enabled.
+    A separate test process validated a fixed synthetic record and restored
+    its fixture; this is historical evidence, not a required product
+    protocol. Following the user's BDE/Paradox baseline decision, further
+    tenant-wide crash/retry experiments are deferred. Next, map the actual
+    DBParadox write capabilities and remaining indexed/autoincrement gaps to
+    a bounded user workflow and its ordinary failure behavior. No tenant-wide
+    product lock, configured switch or write path is enabled by this decision.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
@@ -320,6 +327,10 @@ writes on disposable fixtures.
     mapping conflicts with the confirmed CP437 LOC sentinel. Multi-table
     transactions and autoincrement writes are unsupported.
     Editing and recovery remain blocked.
+- [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
+  - Ready for bounded inspection: map the existing `Table5`/`MRG.DB`
+    relationship workflow to actual provider behavior, and select its next
+    implementable gap without requiring tenant-wide crash recovery.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
@@ -336,7 +347,8 @@ read-only installation tree.
 
 ### F04.03 — Restore
 Restore into an existing tenant after warning, confirmation and a verified
-pre-restore backup, with interruption recovery.
+pre-restore backup; report failure and retain that backup. Automatic recovery
+after process termination or power loss is not a baseline prerequisite.
 
 - [AW52-0012 — Recoverable restore into existing tenant](Tickets/AW52-0012.md)
 

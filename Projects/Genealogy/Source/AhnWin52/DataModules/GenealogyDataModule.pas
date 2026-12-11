@@ -722,6 +722,8 @@ type
       FPreviewSourceQuery: TSQLQuery;
   public
     destructor Destroy; override;
+    class function PrepareConfiguredTenant(AOwner: TComponent;
+      const ADataDirectory: string): TGenealogyDataModule; static;
     procedure InitializeDataAccess; overload;
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
@@ -1158,6 +1160,18 @@ begin
       [IncludeTrailingPathDelimiter(ADirectory) + Candidate])
   else
     Result := '';
+end;
+
+class function TGenealogyDataModule.PrepareConfiguredTenant(AOwner: TComponent;
+  const ADataDirectory: string): TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.Create(AOwner);
+  try
+    Result.InitializeDataAccess(ADataDirectory);
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 procedure TGenealogyDataModule.InitializeDataAccess;

@@ -89,9 +89,9 @@ begin
   try
     frmSplash.Show;
     frmSplash.Update;
-    Application.CreateForm(TGenealogyDataModule, DataModule2);
     try
-      DataModule2.InitializeDataAccess(DataDirectory);
+      DataModule2 := TGenealogyDataModule.PrepareConfiguredTenant(
+        Application, DataDirectory);
     except
       on E: EFOpenError do
       begin

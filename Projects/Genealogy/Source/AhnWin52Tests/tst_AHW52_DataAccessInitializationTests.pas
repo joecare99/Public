@@ -15,6 +15,7 @@ type
   published
     procedure DataModuleStreamsAndConnectsNativeReadOnlyDatasets;
     procedure MissingRequiredTableDoesNotPartiallyConnect;
+    procedure PreparedConfiguredTenantPreservesExistingModule;
     procedure TenantSwitchReadsOnlyTheSelectedDirectory;
     procedure ReinitializationKeepsTableIdentityAcrossTransitions;
     procedure FailedCloseCanLeavePartiallyUnboundTables;
@@ -943,6 +944,51 @@ begin
   finally
     DataModule.Free;
     RemoveDataDirectoryFixture(DataDirectory);
+  end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  PreparedConfiguredTenantPreservesExistingModule;
+var
+  Existing, Candidate: TGenealogyDataModule;
+  Owner: TComponent;
+  FirstDirectory, SecondDirectory: string;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  FirstDirectory := CreateDataDirectoryFixture('TenantOne');
+  SecondDirectory := CreateDataDirectoryFixture('TenantTwo');
+  Owner := TComponent.Create(nil);
+  Existing := nil;
+  Candidate := nil;
+  try
+    Existing := TGenealogyDataModule.PrepareConfiguredTenant(Owner, FirstDirectory);
+    Existing.Table37.Open;
+    AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
+    AssertTrue(DeleteFile(IncludeTrailingPathDelimiter(SecondDirectory) + 'MRG.DB'));
+    Rejected := False;
+    try
+      Candidate := TGenealogyDataModule.PrepareConfiguredTenant(Owner, SecondDirectory);
+    except
+      on E: EFOpenError do Rejected := True;
+    end;
+    AssertTrue('Missing required table must reject the candidate.', Rejected);
+    AssertTrue(Candidate = nil);
+    AssertEquals('A failed candidate must be released.', 1, Owner.ComponentCount);
+    AssertTrue(Existing.Table37.Active);
+    AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
+    WriteSyntheticTable(IncludeTrailingPathDelimiter(SecondDirectory) + 'MRG.DB', '');
+    Candidate := TGenealogyDataModule.PrepareConfiguredTenant(Owner, SecondDirectory);
+    Candidate.Table37.Open;
+    AssertEquals('TenantTwo', Candidate.Table37Hofname.AsString);
+    AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
+    AssertTrue(Candidate.Table37.ReadOnly);
+  finally
+    Candidate.Free;
+    Existing.Free;
+    Owner.Free;
+    RemoveDataDirectoryFixture(FirstDirectory);
+    RemoveDataDirectoryFixture(SecondDirectory);
   end;
 end;
 

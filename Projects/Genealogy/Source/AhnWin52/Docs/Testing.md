@@ -1,5 +1,27 @@
 # Testing and Evidence Policy
 
+The configured-startup candidate slice in AW52-0040 built on Windows using the
+authoritative test and product projects with isolated outputs. The data-module
+suite passed 21 tests, 0 errors/failures/skips. It checks candidate cleanup,
+old-module retention and distinct synthetic tenant reads, not configured GUI
+switching. Linux, product GUI startup and full suites were not run.
+
+## Storage baseline and test scope
+
+The user's initial functional reference is ordinary BDE/Paradox capability,
+with modest improvements where useful. BDE itself and BDE comparisons are not
+required test dependencies. Do not impose tenant-wide transactions, custom
+operation journals, exhaustive crash matrices or power-loss recovery as
+generic DBParadox acceptance gates. Existing experiments remain historical
+evidence, not a product protocol.
+
+For each enabled workflow test the provider capabilities it actually uses,
+normal successful commit/reopen, supported indexes and memos, cancellation
+and handled errors on disposable fixtures. Record any possible partial state;
+do not report a failed operation as successful or claim untested recovery.
+Retain the requested explicit restore confirmation and verified pre-restore
+backup. None of this decision enables a currently unsupported write.
+
 ## Product and test entry points
 
 - Product project: `..\..\..\FPC\AHNWIN52.lpi`; program entry:
@@ -1048,8 +1070,9 @@ relevant output, test count, skipped count and evidence path.
   cancellation and injected partial failure.
 - Backup consistency, manifest/integrity verification, destination permission
   and overwrite behavior. Restore into an existing tenant with warning,
-  cancellation, corrupt archive, insufficient space, partial replacement,
-  interruption, rollback and successful reopen checks.
+  cancellation, corrupt archive, insufficient space, handled partial
+  replacement, prior-tenant recovery from its verified backup and successful
+  reopen checks. Do not require automatic crash recovery by default.
 - GEDCOM 5.5.1 parse/validation, escaping, encoding, dates, unsupported fields,
   identity mapping, duplicates/conflicts and round trip. Export must prove no
   tenant mutation. Import must prove preview, explicit confirmation, rollback
