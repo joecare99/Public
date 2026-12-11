@@ -379,6 +379,17 @@ rejected. Synthetic A→B→A with still-live original objects remains accepted.
 No real tenant, native save dialog, product build or full suite was used;
 `Unit18.lfm` is untracked. See [AW52-0040](Tickets/AW52-0040.md).
 
+The same-connection target characterization rebuilt the test project on
+Windows and WSL/Linux GTK2. The save-dialog suite passed 22 cases on each,
+and data-module initialization passed 16/18 cases, without errors, failures
+or skips. A fake dialog retargets one SQLite connection between disposable
+database files; A→B exports B, A→B→A exports A, and cancel creates no writer.
+A separate synthetic DBParadox test reads both directories using the same
+connection and confirms the factory accepts both targets. It checks the
+synthetic `ndh.db` bytes and absence of their locks, not whole inventories.
+No real tenant, native dialog, product build or full suite was used;
+`Unit18.lfm` remains untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

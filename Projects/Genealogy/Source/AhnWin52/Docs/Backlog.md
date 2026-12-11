@@ -190,9 +190,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     demonstrates partial unbinding on injected close failure. The factory
     now also rejects inactive or changed SQL connection/transaction/table
     bindings before writer creation; live-object A→B→A remains undetected.
-    Next, characterize changes inside one connection. A generation token and
-    controlled mutation ownership remain open; this is not a permission gate
-    or configured-switch protocol.
+    Synthetic SQLite and DBParadox tests show a changed target within the same
+    connection is still accepted. Next, compare its captured `DatabaseName`;
+    a generation token and controlled mutation ownership remain open. This is
+    not a permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

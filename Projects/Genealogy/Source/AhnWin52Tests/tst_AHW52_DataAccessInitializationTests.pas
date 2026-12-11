@@ -18,6 +18,7 @@ type
     procedure TenantSwitchReadsOnlyTheSelectedDirectory;
     procedure ReinitializationKeepsTableIdentityAcrossTransitions;
     procedure FailedCloseCanLeavePartiallyUnboundTables;
+    procedure SameConnectionCanChangeDataDirectory;
     procedure TenantPathSupportsSpacesUnicodeAndUnrelatedWorkingDirectory;
     procedure DataModuleReadsEncryptedTableWithoutCreatingSidecars;
     procedure DataModuleReadsIntl850Text;
@@ -988,6 +989,80 @@ begin
     if DataModule <> nil then DataModule.Table37.BeforeClose := nil;
     DataModule.Free;
     CloseFailure.Free;
+    RemoveDataDirectoryFixture(SecondDirectory);
+    RemoveDataDirectoryFixture(FirstDirectory);
+  end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.SameConnectionCanChangeDataDirectory;
+var
+  DataModule, PreviousModule: TGenealogyDataModule;
+  OriginalTable: TSQLTable;
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Factory: IUnit18ExportSourceFactory;
+  Source: IUnit18ExportSource;
+  FirstDirectory, SecondDirectory, FirstFile, SecondFile: string;
+  FirstBefore, SecondBefore, AfterData: TBytes;
+
+  procedure Retarget(const Directory: string);
+  begin
+    OriginalTable.Close;
+    if Transaction.Active then Transaction.Commit;
+    Connection.Connected := False;
+    Connection.DatabaseName := Directory;
+    Connection.Connected := True;
+    OriginalTable.Open;
+  end;
+begin
+  Application.Initialize;
+  FirstDirectory := CreateDataDirectoryFixture('TenantOne');
+  SecondDirectory := CreateDataDirectoryFixture('TenantTwo');
+  DataModule := nil;
+  Factory := nil;
+  Source := nil;
+  PreviousModule := DataModule2;
+  try
+    FirstFile := IncludeTrailingPathDelimiter(FirstDirectory) + 'ndh.db';
+    SecondFile := IncludeTrailingPathDelimiter(SecondDirectory) + 'ndh.db';
+    FirstBefore := ReadBytes(FirstFile);
+    SecondBefore := ReadBytes(SecondFile);
+    DataModule := CreateReinitializationTestModule;
+    DataModule.InitializeDataAccess(FirstDirectory);
+    OriginalTable := DataModule.Table16;
+    Connection := TDBParadoxConnection(OriginalTable.Database);
+    Transaction := TSQLTransaction(OriginalTable.Transaction);
+    OriginalTable.Open;
+    AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
+    DataModule2 := DataModule;
+    Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+    Retarget(SecondDirectory);
+    AssertTrue((DataModule.Table16 = OriginalTable) and
+      (OriginalTable.Database = Connection) and
+      (OriginalTable.Transaction = Transaction));
+    AssertEquals('TenantTwo', OriginalTable.FieldByName('Hofname').AsString);
+    Source := Factory.CreateSource;
+    AssertTrue('The current guard admits a changed provider target.', Source <> nil);
+    Source := nil;
+    Retarget(FirstDirectory);
+    AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
+    Source := Factory.CreateSource;
+    AssertTrue('A return to the original target is not detected.', Source <> nil);
+    Source := nil;
+    DataModule.CloseDataAccess;
+    AfterData := ReadBytes(FirstFile);
+    AssertEquals(Length(FirstBefore), Length(AfterData));
+    AssertTrue(CompareMem(@FirstBefore[0], @AfterData[0], Length(FirstBefore)));
+    AfterData := ReadBytes(SecondFile);
+    AssertEquals(Length(SecondBefore), Length(AfterData));
+    AssertTrue(CompareMem(@SecondBefore[0], @AfterData[0], Length(SecondBefore)));
+    AssertFalse(FileExists(FirstFile + '.dbparadox.lock'));
+    AssertFalse(FileExists(SecondFile + '.dbparadox.lock'));
+  finally
+    DataModule2 := PreviousModule;
+    Source := nil;
+    Factory := nil;
+    DataModule.Free;
     RemoveDataDirectoryFixture(SecondDirectory);
     RemoveDataDirectoryFixture(FirstDirectory);
   end;
