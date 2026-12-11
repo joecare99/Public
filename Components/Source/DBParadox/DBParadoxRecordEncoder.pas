@@ -34,6 +34,8 @@ const
   ParadoxShort = $03;
   ParadoxLong = $04;
   ParadoxNumber = $06;  { Number: 8-Byte IEEE-Gleitkommazahl }
+  ParadoxLogical = $09;
+  ParadoxBcd = $17;
   ParadoxDateOffset = 693594;
   ParadoxMemo = $0C;
   ParadoxBlob = $0D;
@@ -361,6 +363,22 @@ begin
           for ValueIndex := 1 to Length(Value) do
             Result[Offset + ValueIndex - 1] := Windows1252Byte(Value[ValueIndex]);
         end;
+      ParadoxLogical:
+        begin
+          if Field.Length <> 1 then
+            raise EDBParadoxRecordEncodingError.CreateFmt(
+              'Logical field "%s" must be one byte.', [Field.Name]);
+          if SameText(Value, 'TRUE') or (Value = '1') then
+            Result[Offset] := 1
+          else if SameText(Value, 'FALSE') or (Value = '0') or (Value = '') then
+            Result[Offset] := 0
+          else
+            raise EDBParadoxRecordEncodingError.CreateFmt(
+              'Logical value for field "%s" must be TRUE or FALSE.', [Field.Name]);
+        end;
+      ParadoxBcd:
+        raise EDBParadoxUnsupportedRecordField.CreateFmt(
+          'BCD field "%s" requires lossless packed-decimal support.', [Field.Name]);
       ParadoxDate:
         begin
           if Field.Length <> 4 then

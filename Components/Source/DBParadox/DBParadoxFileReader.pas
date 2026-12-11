@@ -34,6 +34,9 @@ procedure ReadDBParadoxTable(const FileName: string;
 procedure ReadDBParadoxTable(const FileName: string;
   out Fields: TDBParadoxFileFields; out Rows: TDBParadoxFileRows;
   out RecordSize, PrimaryKeyFieldCount: Integer); overload;
+procedure ReadDBParadoxTable(const FileName: string;
+  out Fields: TDBParadoxFileFields; out Rows: TDBParadoxFileRows;
+  out RecordSize, PrimaryKeyFieldCount: Integer; out SortOrder: string); overload;
 
 implementation
 
@@ -207,7 +210,7 @@ begin
   begin
     Fields[Index].FieldType := Data[DataHeaderOffset + Index * 2];
     FieldLength := Data[DataHeaderOffset + Index * 2 + 1];
-    if Fields[Index].FieldType = $0A then
+    if Fields[Index].FieldType in [$0A, $17] then
       FieldLength := 17;
     Fields[Index].Name := ReadAsciiFieldName(
       Data, NameOffset, Header.HeaderSize);
@@ -298,11 +301,22 @@ procedure ReadDBParadoxTable(const FileName: string;
   out Fields: TDBParadoxFileFields; out Rows: TDBParadoxFileRows;
   out RecordSize, PrimaryKeyFieldCount: Integer);
 var
+  SortOrder: string;
+begin
+  ReadDBParadoxTable(FileName, Fields, Rows, RecordSize,
+    PrimaryKeyFieldCount, SortOrder);
+end;
+
+procedure ReadDBParadoxTable(const FileName: string;
+  out Fields: TDBParadoxFileFields; out Rows: TDBParadoxFileRows;
+  out RecordSize, PrimaryKeyFieldCount: Integer; out SortOrder: string);
+var
   Stream: TFileStream;
   Data: TBytes;
   Header: TTableHeader;
   BlockNumber: Integer;
   NextBlock: Integer;
+  Offset, StartOffset, Index, TableNameLength: SizeInt;
   VisitedBlocks: array of Boolean;
 begin
   Fields := nil;
@@ -311,6 +325,7 @@ begin
   VisitedBlocks := nil;
   RecordSize := 0;
   PrimaryKeyFieldCount := 0;
+  SortOrder := '';
   Stream := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
   try
     if (Stream.Size - Int64(High(SizeInt))) > 0 then
@@ -325,6 +340,18 @@ begin
 
   Header := ReadTableHeader(Data);
   ReadFields(Data, Header, Fields);
+  if Header.Version = $0C then TableNameLength := 261
+  else TableNameLength := 79;
+  Offset := DataHeaderSize + Header.FieldCount * 6 + 4 + TableNameLength;
+  for Index := 0 to High(Fields) do
+    ReadAsciiFieldName(Data, Offset, Header.HeaderSize);
+  Inc(Offset, Header.FieldCount * SizeOf(Word));
+  StartOffset := Offset;
+  while (Offset < Header.HeaderSize) and (Data[Offset] in [33..126]) do
+    Inc(Offset);
+  if (StartOffset < Offset) and (Offset < Header.HeaderSize) and
+    (Data[Offset] = 0) then
+    SetString(SortOrder, PAnsiChar(@Data[StartOffset]), Offset - StartOffset);
   RecordSize := Header.RecordSize;
   PrimaryKeyFieldCount := Header.PrimaryKeyFieldCount;
   SetLength(VisitedBlocks, Header.BlockCount + 1);

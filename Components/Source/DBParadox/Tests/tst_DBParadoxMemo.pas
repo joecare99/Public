@@ -11,6 +11,7 @@ type
   TTestDBParadoxMemo = class(TTestCase)
   published
     procedure InlineCP1252CRLFAndNull;
+    procedure DecodesDistinctLegacyCodePages;
     procedure PacksEncryptedSuballocatedBlocksLikeCSharp;
     procedure RoundTripsAllocationBoundaryAndLargeBinaryValues;
     procedure RejectsInvalidReferences;
@@ -20,6 +21,15 @@ implementation
 
 uses
   SysUtils, DBParadoxMemo;
+
+procedure TTestDBParadoxMemo.DecodesDistinctLegacyCodePages;
+begin
+  CheckTrue(DecodeDBParadoxMemoTextCodePage([$9B], 437) = WideChar($00A2));
+  CheckTrue(DecodeDBParadoxMemoTextCodePage([$BD], 850) = WideChar($00A2));
+  CheckTrue(DecodeDBParadoxMemoTextCodePage([$A2], 1252) = WideChar($00A2));
+  CheckTrue(DecodeDBParadoxMemoTextCodePage([$BD], 437) <> WideChar($00A2));
+  CheckTrue(DecodeDBParadoxMemoTextCodePage([$BD], 1252) <> WideChar($00A2));
+end;
 
 procedure TTestDBParadoxMemo.InlineCP1252CRLFAndNull;
 var
