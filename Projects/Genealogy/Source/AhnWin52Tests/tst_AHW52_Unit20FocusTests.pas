@@ -16,6 +16,8 @@ type
     procedure TestDestroyClearsOnlyOwnGlobalForm;
     procedure TestQueuedCancelRejectsChangedGlobalForm;
     procedure TestQueuedGlobalLookupCanStillTargetNewForm;
+    procedure TestRemovingFormCallbacksLeavesIndependentOwners;
+    procedure TestRemovingCallbacksDoesNotStopRunningCallback;
   end;
 
 implementation
@@ -33,6 +35,21 @@ type
     procedure CancelCurrentGlobal(Data: PtrInt);
   end;
 
+  TAsyncTestForm20 = class(TForm20)
+  public
+    CallbackCount: Integer;
+    procedure CancelQueued(Data: PtrInt);
+    procedure OtherQueued(Data: PtrInt);
+  end;
+
+  TReentrantAsyncProbe = class
+    Started: Boolean;
+    Finished: Boolean;
+    LaterCount: Integer;
+    procedure RemoveWhileRunning(Data: PtrInt);
+    procedure Later(Data: PtrInt);
+  end;
+
 procedure TQueuedCancelProbe.CancelCaptured(Data: PtrInt);
 begin
   Called := True;
@@ -48,6 +65,29 @@ begin
   Called := True;
   if Form20 <> nil then
     Form20.BitBtn2Click(Form20);
+end;
+
+procedure TAsyncTestForm20.CancelQueued(Data: PtrInt);
+begin
+  Inc(CallbackCount);
+  BitBtn2Click(Self);
+end;
+
+procedure TAsyncTestForm20.OtherQueued(Data: PtrInt);
+begin
+  Inc(CallbackCount);
+end;
+
+procedure TReentrantAsyncProbe.RemoveWhileRunning(Data: PtrInt);
+begin
+  Started := True;
+  Application.RemoveAsyncCalls(Self);
+  Finished := True;
+end;
+
+procedure TReentrantAsyncProbe.Later(Data: PtrInt);
+begin
+  Inc(LaterCount);
 end;
 
 procedure TTestAHW52Unit20Focus.
@@ -270,6 +310,106 @@ begin
     probe.Free;
     newForm.Free;
     oldForm.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit20Focus.TestRemovingFormCallbacksLeavesIndependentOwners;
+var
+  oldForm: TAsyncTestForm20;
+  newForm, previousGlobalForm: TForm20;
+  module, previousModule: TGenealogyDataModule;
+  dataSet: TBufDataset;
+  capturedProbe, globalProbe: TQueuedCancelProbe;
+begin
+  Application.Initialize;
+  previousGlobalForm := Form20;
+  previousModule := DataModule2;
+  oldForm := nil;
+  newForm := nil;
+  module := nil;
+  capturedProbe := nil;
+  globalProbe := nil;
+  try
+    module := TGenealogyDataModule.CreateNew(nil);
+    dataSet := TBufDataset.Create(module);
+    dataSet.FieldDefs.Add('TX', ftString, 40);
+    dataSet.CreateDataset;
+    dataSet.AppendRecord(['old']);
+    module.DataSource19 := TDataSource.Create(module);
+    module.DataSource19.DataSet := dataSet;
+    oldForm := TAsyncTestForm20.CreateNew(nil);
+    oldForm.dblookupcombobox1 := TDBLookupComboBox.Create(oldForm);
+    oldForm.dblookupcombobox1.Parent := oldForm;
+    newForm := TForm20.CreateNew(nil);
+    capturedProbe := TQueuedCancelProbe.Create;
+    globalProbe := TQueuedCancelProbe.Create;
+    capturedProbe.Target := oldForm;
+    DataModule2 := module;
+    oldForm.FormActivate(oldForm);
+    dataSet.Edit;
+    dataSet.FieldByName('TX').AsString := 'pending';
+    Form20 := oldForm;
+    Application.QueueAsyncCall(@oldForm.CancelQueued, 0);
+    Application.QueueAsyncCall(@oldForm.OtherQueued, 0);
+    Application.QueueAsyncCall(@capturedProbe.CancelCaptured, 0);
+    Application.QueueAsyncCall(@globalProbe.CancelCurrentGlobal, 0);
+    Application.RemoveAsyncCalls(oldForm);
+    AssertEquals('Removal alone must not change the edit state.',
+      Ord(dsEdit), Ord(dataSet.State));
+    AssertEquals(Ord(mrNone), Ord(oldForm.ModalResult));
+    Form20 := newForm;
+    Application.ProcessMessages;
+    AssertEquals('Both methods owned by the form must be removed.',
+      0, oldForm.CallbackCount);
+    AssertTrue('The independent captured callback still runs.', capturedProbe.Called);
+    AssertTrue('Its old receiver refuses the changed global.', capturedProbe.Rejected);
+    AssertTrue('The independent global-lookup callback still runs.', globalProbe.Called);
+    AssertEquals(Ord(mrNone), Ord(oldForm.ModalResult));
+    AssertEquals(Ord(mrCancel), Ord(newForm.ModalResult));
+    AssertTrue(oldForm.dblookupcombobox1.ListSource = module.DataSource19);
+    AssertEquals(Ord(dsEdit), Ord(dataSet.State));
+    AssertEquals('pending', dataSet.FieldByName('TX').AsString);
+    Form20 := oldForm;
+    oldForm.BitBtn2Click(oldForm);
+    AssertEquals(Ord(mrCancel), Ord(oldForm.ModalResult));
+    dataSet.Cancel;
+  finally
+    if oldForm <> nil then Application.RemoveAsyncCalls(oldForm);
+    if capturedProbe <> nil then Application.RemoveAsyncCalls(capturedProbe);
+    if globalProbe <> nil then Application.RemoveAsyncCalls(globalProbe);
+    Form20 := previousGlobalForm;
+    DataModule2 := previousModule;
+    globalProbe.Free;
+    capturedProbe.Free;
+    newForm.Free;
+    oldForm.Free;
+    module.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit20Focus.TestRemovingCallbacksDoesNotStopRunningCallback;
+var
+  runningProbe, otherProbe: TReentrantAsyncProbe;
+begin
+  Application.Initialize;
+  runningProbe := TReentrantAsyncProbe.Create;
+  otherProbe := TReentrantAsyncProbe.Create;
+  try
+    Application.QueueAsyncCall(@runningProbe.RemoveWhileRunning, 0);
+    Application.QueueAsyncCall(@runningProbe.Later, 0);
+    Application.QueueAsyncCall(@otherProbe.Later, 0);
+    Application.ProcessMessages;
+    AssertTrue('The in-flight callback must have started.', runningProbe.Started);
+    AssertTrue('Removing calls cannot stop the callback already running.',
+      runningProbe.Finished);
+    AssertEquals('The later callback of the same receiver is removed.',
+      0, runningProbe.LaterCount);
+    AssertEquals('An independent receiver remains queued.', 1, otherProbe.LaterCount);
+  finally
+    Application.RemoveAsyncCalls(runningProbe);
+    Application.RemoveAsyncCalls(otherProbe);
+    otherProbe.Free;
+    runningProbe.Free;
   end;
 end;
 

@@ -181,8 +181,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     binding requires dialog recreation, not assumed rollback. Unit20 now
     clears its own form global on destruction and rejects cross-instance
     cancel calls. A synthetic queued callback resolving the global at dispatch
-    still reaches the new form. Next, characterize the owner scope of queued
-    callback removal without assuming complete queue drainage. None of these
+    still reaches the new form. Synthetic removal tests show form-owned
+    callbacks can be removed while independent and already running callbacks
+    remain; no production queue-removal policy is enabled. Next, investigate
+    Unit18's factory resolving `Table16` after the save dialog. None of these
     is a permission gate or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.

@@ -305,6 +305,17 @@ untracked `Unit20.lfm`; no native input, real tenant, full suite or product
 build was used. This does not test destruction during an active callback or
 prove queue quiescence. See [AW52-0040](Tickets/AW52-0040.md).
 
+The Unit20 async-owner slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows and
+WSL/Linux GTK2. `TTestAHW52Unit20Focus` passed eight cases and
+`TTestAHW52FokoDialog` passed 12, without errors, failures or skips. Synthetic
+tests keep both forms and the old module alive: removing the old form's
+queued methods leaves callbacks owned by other objects, while removal from
+inside a running callback does not stop that callback. The old in-memory
+edit remains pending until explicitly canceled by the test. No production
+queue removal was added or real tenant used. The existing streamed tests use
+untracked `Unit20.lfm`; native input, full suites and product builds were not
+run. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
