@@ -21,6 +21,9 @@ type
     procedure TestSuspendedHandlersAndSyntheticRollback;
     procedure TestConfirmationKeepsHandlersBusyAndRecovers;
     procedure TestPreviewKeepsHandlersBusy;
+    procedure TestGridObservationRejectsUnavailableBindings;
+    procedure TestGridObservationPreservesSyntheticEdits;
+    procedure TestGridObservationDetectsActiveEditor;
   end;
 
 implementation
@@ -28,7 +31,7 @@ implementation
 uses
   SysUtils, Classes, DB, BufDataset, FokoListReport, FokoListReportWorkflow, LR_Class,
   ReportPdfContracts, Unit21, GenealogyDataModule, cmp_SQLTable, DBGrids,
-  DBParadoxConnection, Dbf;
+  DBParadoxConnection, Dbf, SQLDB, SQLite3Conn, Forms, Controls, StdCtrls;
 
 type
   TRecordingFokoWorkflow = class(TInterfacedObject,
@@ -99,6 +102,32 @@ type
     procedure Notification(AComponent: TComponent;
       Operation: TOperation); override;
   end;
+
+  TDataSetActionCounter = class
+    Posts, Cancels: Integer;
+    procedure BeforePost(DataSet: TDataSet);
+    procedure BeforeCancel(DataSet: TDataSet);
+  end;
+
+  TInspectableDBGrid = class(TDBGrid)
+  public
+    function ActiveEditor: TWinControl;
+  end;
+
+function TInspectableDBGrid.ActiveEditor: TWinControl;
+begin
+  Result := Editor;
+end;
+
+procedure TDataSetActionCounter.BeforePost(DataSet: TDataSet);
+begin
+  Inc(Posts);
+end;
+
+procedure TDataSetActionCounter.BeforeCancel(DataSet: TDataSet);
+begin
+  Inc(Cancels);
+end;
 
 procedure TRemovalObserver.Notification(AComponent: TComponent;
   Operation: TOperation);
@@ -185,6 +214,35 @@ begin
   Result.Table20 := TSQLTable.Create(Result);
   Result.DataSource20 := TDataSource.Create(Result);
   Result.DataSource20.DataSet := Result.Table20;
+end;
+
+function CreateInMemoryGridModule: TGenealogyDataModule;
+var
+  connection: TSQLite3Connection;
+  transaction: TSQLTransaction;
+begin
+  Result := CreateSyntheticModule;
+  try
+    connection := TSQLite3Connection.Create(Result);
+    transaction := TSQLTransaction.Create(Result);
+    connection.DatabaseName := ':memory:';
+    connection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+    connection.Transaction := transaction;
+    transaction.Database := connection;
+    connection.Connected := True;
+    connection.ExecuteDirect(
+      'create table foko (id integer primary key, name varchar(40))');
+    connection.ExecuteDirect(
+      'insert into foko (id, name) values (1, ''synthetic'')');
+    transaction.Commit;
+    Result.Table20.Database := connection;
+    Result.Table20.Transaction := transaction;
+    Result.Table20.TableName := 'foko';
+    Result.Table20.Open;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 procedure TRecordingFokoWorkflow.Preview(ADataSet: TDataSet);
@@ -791,6 +849,163 @@ begin
     DataModule2 := oldModule;
     form.Free;
     workflow := nil;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestGridObservationRejectsUnavailableBindings;
+var
+  oldModule, moduleA, moduleB: TGenealogyDataModule;
+  form: TBindingTestForm21;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateSyntheticModule;
+  moduleB := CreateSyntheticModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := nil;
+    AssertTrue(form.ObserveFokoGrid = fgoUnavailable);
+    DataModule2 := moduleA;
+    AssertTrue(form.ObserveFokoGrid = fgoUnavailable);
+    form.DBGrid1 := TDBGrid.Create(form);
+    AssertTrue(form.ObserveFokoGrid = fgoUnavailable);
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    AssertTrue('Inactive dataset must not be reported clear.',
+      form.ObserveFokoGrid = fgoNotBrowsing);
+    DataModule2 := moduleB;
+    AssertTrue('A stale grid binding must not be reported clear.',
+      form.ObserveFokoGrid = fgoUnavailable);
+    moduleA.DataSource20.DataSet := nil;
+    DataModule2 := moduleA;
+    AssertTrue(form.ObserveFokoGrid = fgoUnavailable);
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleB.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestGridObservationPreservesSyntheticEdits;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  counter: TDataSetActionCounter;
+  postCount, cancelCount: Integer;
+
+  procedure CheckNoImplicitActions;
+  begin
+    AssertEquals('Observation must not post.', postCount, counter.Posts);
+    AssertEquals('Observation must not cancel.', cancelCount, counter.Cancels);
+  end;
+
+begin
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  form.DBGrid1 := TDBGrid.Create(form);
+  counter := TDataSetActionCounter.Create;
+  try
+    DataModule2 := moduleA;
+    form.DBGrid1.DataSource := moduleA.DataSource20;
+    moduleA.Table20.BeforePost := @counter.BeforePost;
+    moduleA.Table20.BeforeCancel := @counter.BeforeCancel;
+    AssertTrue('A clean browsing dataset should have no observed changes.',
+      form.ObserveFokoGrid = fgoNoObservedChanges);
+
+    moduleA.Table20.Edit;
+    moduleA.Table20.FieldByName('name').AsString := 'edited in memory';
+    postCount := counter.Posts;
+    cancelCount := counter.Cancels;
+    AssertTrue(form.ObserveFokoGrid = fgoNotBrowsing);
+    AssertTrue(moduleA.Table20.State = dsEdit);
+    AssertEquals('edited in memory', moduleA.Table20.FieldByName('name').AsString);
+    CheckNoImplicitActions;
+    moduleA.Table20.Cancel;
+
+    moduleA.Table20.Append;
+    moduleA.Table20.FieldByName('name').AsString := 'inserted in memory';
+    postCount := counter.Posts;
+    cancelCount := counter.Cancels;
+    AssertTrue(form.ObserveFokoGrid = fgoNotBrowsing);
+    AssertTrue(moduleA.Table20.State = dsInsert);
+    AssertEquals('inserted in memory', moduleA.Table20.FieldByName('name').AsString);
+    CheckNoImplicitActions;
+    moduleA.Table20.Cancel;
+
+    moduleA.Table20.Edit;
+    moduleA.Table20.FieldByName('name').AsString := 'cached in memory';
+    moduleA.Table20.Post;
+    postCount := counter.Posts;
+    cancelCount := counter.Cancels;
+    AssertTrue('A posted but unapplied SQLDB change must be detected.',
+      moduleA.Table20.ChangeCount > 0);
+    AssertTrue(form.ObserveFokoGrid = fgoCachedUpdates);
+    AssertEquals('cached in memory', moduleA.Table20.FieldByName('name').AsString);
+    CheckNoImplicitActions;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Table20.BeforePost := nil;
+    moduleA.Table20.BeforeCancel := nil;
+    counter.Free;
+    moduleA.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestGridObservationDetectsActiveEditor;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TInspectableDBGrid;
+  counter: TDataSetActionCounter;
+  fieldBefore: string;
+  stateBefore: TDataSetState;
+begin
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule;
+  form := TBindingTestForm21.CreateNew(nil);
+  counter := TDataSetActionCounter.Create;
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := -10000;
+    form.Top := -10000;
+    grid := TInspectableDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.Align := alClient;
+    grid.DataSource := moduleA.DataSource20;
+    moduleA.Table20.BeforePost := @counter.BeforePost;
+    moduleA.Table20.BeforeCancel := @counter.BeforeCancel;
+    form.Show;
+    Application.ProcessMessages;
+    grid.SelectedField := moduleA.Table20.FieldByName('name');
+    grid.EditorMode := True;
+    AssertTrue('The synthetic grid editor must be active.',
+      grid.EditorMode);
+    AssertTrue('An active grid editor must not be reported clear.',
+      form.ObserveFokoGrid = fgoEditorActive);
+    AssertTrue('The synthetic editor must accept text.',
+      grid.ActiveEditor is TCustomEdit);
+    TCustomEdit(grid.ActiveEditor).Text := 'pending editor input';
+    fieldBefore := moduleA.Table20.FieldByName('name').AsString;
+    stateBefore := moduleA.Table20.State;
+    AssertFalse('Pending editor input must not be reported clear.',
+      form.ObserveFokoGrid = fgoNoObservedChanges);
+    AssertEquals('pending editor input', TCustomEdit(grid.ActiveEditor).Text);
+    AssertEquals(fieldBefore, moduleA.Table20.FieldByName('name').AsString);
+    AssertTrue(moduleA.Table20.State = stateBefore);
+    AssertEquals('Observation must not post.', 0, counter.Posts);
+    AssertEquals('Observation must not cancel.', 0, counter.Cancels);
+    AssertTrue('Observation must leave the editor active.',
+      grid.EditorMode);
+  finally
+    DataModule2 := oldModule;
+    moduleA.Table20.BeforePost := nil;
+    moduleA.Table20.BeforeCancel := nil;
+    form.Free;
+    counter.Free;
     moduleA.Free;
   end;
 end;

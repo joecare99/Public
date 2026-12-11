@@ -148,9 +148,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     UI-thread-only gate suspends the report and delete handlers and refuses
     acquisition during confirmation, but does not cover the editable grid or
     other callbacks.
-    Eleven Unit21, five DBF and one deletion-service tests pass on each
-    platform. Next: investigate grid edit/insert state, pending input and
-    non-mutating UI-state restoration. None of these is a permission gate
+    A point-in-time grid observation now detects active editors, non-browse
+    states and cached changes without posting or cancelling. Fourteen Unit21,
+    five DBF and one deletion-service tests pass per platform. Grid freezing
+    and restoration remain unproven: next investigate focus/exit callbacks
+    and queued input on synthetic data. None of these is a permission gate
     or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.

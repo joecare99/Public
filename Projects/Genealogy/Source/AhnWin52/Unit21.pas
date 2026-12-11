@@ -8,6 +8,10 @@ uses
   {$IFDEF FPC}, DB, FokoListReportWorkflow{$ENDIF};
   
 type
+  {$IFDEF FPC}
+  TFokoGridObservation = (fgoUnavailable, fgoNotBrowsing,
+    fgoEditorActive, fgoModified, fgoCachedUpdates, fgoNoObservedChanges);
+  {$ENDIF}
   /// FOKO editor form; the row-delete menu acts on the grid's bound dataset.
   TForm21=class(TForm)
     DBGrid1: TDBGrid;
@@ -52,6 +56,8 @@ type
     /// UI-thread-only gate for these two handlers, not for the grid or form.
     function TrySuspendReportAndDelete: Boolean;
     procedure ResumeReportAndDelete;
+    /// UI-thread point-in-time observation; it does not freeze the grid or dataset.
+    function ObserveFokoGrid: TFokoGridObservation;
     /// Optional workflow override used by tests and alternative preview hosts.
     property ReportPreviewWorkflow: IFokoListReportWorkflow
       read FReportPreviewWorkflow write FReportPreviewWorkflow;
@@ -607,6 +613,27 @@ begin
   if not FReportAndDeleteSuspended then
     raise EInvalidOperation.Create('FOKO report and delete handlers are not suspended.');
   FReportAndDeleteSuspended := False;
+end;
+
+function TForm21.ObserveFokoGrid: TFokoGridObservation;
+begin
+  Result := fgoUnavailable;
+  if (csDestroying in ComponentState) or (DataModule2 = nil) or
+    (DBGrid1 = nil) or (DataModule2.DataSource20 = nil) or
+    (DataModule2.Table20 = nil) or
+    (DBGrid1.DataSource <> DataModule2.DataSource20) or
+    (DataModule2.DataSource20.DataSet <> DataModule2.Table20) then
+    Exit;
+
+  if DataModule2.Table20.State <> dsBrowse then
+    Exit(fgoNotBrowsing);
+  if DBGrid1.EditorMode then
+    Exit(fgoEditorActive);
+  if DataModule2.Table20.Modified then
+    Exit(fgoModified);
+  if DataModule2.Table20.ChangeCount <> 0 then
+    Exit(fgoCachedUpdates);
+  Result := fgoNoObservedChanges;
 end;
 
 function TForm21.ConfirmFokoDeletion: Boolean;
