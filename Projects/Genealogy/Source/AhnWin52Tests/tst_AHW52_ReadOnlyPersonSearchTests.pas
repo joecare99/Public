@@ -77,6 +77,7 @@ type
     Mode: Integer;
     TargetFile, ReplacementFile, OriginalFile: string;
     OriginalMoved, ReplacementMoved, SawBoundary: Boolean;
+    LockHeldDuringMoves, LockReleased: Boolean;
     AttemptError, CallbackCount: Integer;
     WriterLock: TDBParadoxFamilyLock;
     destructor Destroy; override;
@@ -133,18 +134,30 @@ begin
     WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
     Exit;
   end;
-  if Mode <> 1 then Exit;
-  OriginalMoved := RenameFile(TargetFile, OriginalFile);
-  if not OriginalMoved then
-  begin
-    AttemptError := GetLastOSError;
-    raise EPreviewSyntheticRefusal.Create('Synthetic original move refused.');
-  end;
-  ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
-  if not ReplacementMoved then
-  begin
-    AttemptError := GetLastOSError;
-    raise EPreviewSyntheticRefusal.Create('Synthetic replacement move refused.');
+  if not (Mode in [1, 4]) then Exit;
+  if Mode = 4 then
+    WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
+  try
+    if Mode = 4 then
+      LockHeldDuringMoves := (WriterLock <> nil) and WriterLock.Locked;
+    OriginalMoved := RenameFile(TargetFile, OriginalFile);
+    if not OriginalMoved then
+    begin
+      AttemptError := GetLastOSError;
+      raise EPreviewSyntheticRefusal.Create('Synthetic original move refused.');
+    end;
+    ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
+    if not ReplacementMoved then
+    begin
+      AttemptError := GetLastOSError;
+      raise EPreviewSyntheticRefusal.Create('Synthetic replacement move refused.');
+    end;
+  finally
+    if Mode = 4 then
+    begin
+      FreeAndNil(WriterLock);
+      LockReleased := True;
+    end;
   end;
 end;
 
@@ -2352,7 +2365,7 @@ var
   Inventory: TStringList;
   Entry: TSearchRec;
   I, J, Scenario: Integer;
-  TargetFile, ReplacementFile, OriginalFile, Outcome: string;
+  TargetFile, ReplacementFile, OriginalFile, LockPath, Outcome: string;
   OriginalMoved, ReplacementMoved: Boolean;
 
   procedure CheckInventoryAndBytes(const Directory: string; Index: Integer);
@@ -2410,6 +2423,9 @@ begin
   TargetFile := IncludeTrailingPathDelimiter(Directories[0]) + 'MRG.DB';
   ReplacementFile := IncludeTrailingPathDelimiter(Directories[1]) + 'MRG.DB';
   OriginalFile := IncludeTrailingPathDelimiter(Directories[0]) + 'original.db';
+  LockPath := TargetFile + '.dbparadox.lock';
+  OriginalMoved := False;
+  ReplacementMoved := False;
   for I := 0 to 1 do
     for J := 0 to 2 do
       Before[I, J] := nil;
@@ -2457,11 +2473,12 @@ begin
     AssertTrue(Prepared = nil);
     CheckSnapshot(OldModule, 'Alpha', '1950');
 
-    for Scenario := 0 to 2 do
+    for Scenario := 0 to 3 do
     begin
       Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
       Candidate.Armed := True;
-      Candidate.Mode := Scenario;
+      if Scenario = 3 then Candidate.Mode := 4
+      else Candidate.Mode := Scenario;
       Candidate.TargetFile := TargetFile;
       Candidate.ReplacementFile := ReplacementFile;
       Candidate.OriginalFile := OriginalFile;
@@ -2472,6 +2489,8 @@ begin
         on E: EPreviewSyntheticRefusal do Outcome := 'refused';
         on E: EPreviewSyntheticFailure do Outcome := 'injected-failure';
       end;
+      OriginalMoved := Candidate.OriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
       AssertEquals('The person-open seam must run exactly once.', 1,
         Candidate.CallbackCount);
       AssertTrue('The seam must run after person open and before marriage open.',
@@ -2481,15 +2500,32 @@ begin
         AssertEquals('opened', Outcome);
         CheckSnapshot(Candidate, 'Alpha', '1950');
       end
-      else if Scenario = 1 then
+      else if Scenario in [1, 3] then
       begin
+        if Scenario = 3 then
+        begin
+          AssertTrue('The writer lock must be held during the moves.',
+            Candidate.LockHeldDuringMoves);
+          AssertTrue('The writer lock must be released before marriage open.',
+            Candidate.LockReleased and (Candidate.WriterLock = nil));
+          AssertTrue('The synthetic lock artifact must exist.',
+            FileExists(LockPath));
+          After.Clear;
+          After.LoadFromFile(LockPath);
+          AssertEquals('The released lock file must be empty.', 0, After.Size);
+        end;
         if Outcome = 'opened' then
         begin
           AssertTrue(Candidate.OriginalMoved and Candidate.ReplacementMoved);
           CheckSnapshot(Candidate, 'Alpha', '1965');
         end
         else
+        begin
           AssertEquals('refused', Outcome);
+          AssertFalse(Candidate.PreviewPersonQuery.Active);
+          AssertTrue(Candidate.PreviewPersonQuery.SQLConnection = nil);
+          AssertTrue(Candidate.PreviewPersonQuery.SQLTransaction = nil);
+        end;
       end
       else
       begin
@@ -2500,27 +2536,45 @@ begin
       AssertTrue('The old session must remain active.',
         Session.ActiveDataModule = OldModule);
       CheckSnapshot(OldModule, 'Alpha', '1950');
-      OriginalMoved := Candidate.OriginalMoved;
-      ReplacementMoved := Candidate.ReplacementMoved;
       WriteLn(StdErr, 'Preview between-query replacement: scenario=', Scenario,
         ' outcome=', Outcome, ' original_moved=', OriginalMoved,
         ' replacement_moved=', ReplacementMoved,
         ' attempt_error=', Candidate.AttemptError);
       FreeAndNil(Candidate);
       if ReplacementMoved then
+      begin
         AssertTrue('Could not restore synthetic replacement.',
           RenameFile(TargetFile, ReplacementFile));
+        ReplacementMoved := False;
+      end;
       if OriginalMoved then
+      begin
         AssertTrue('Could not restore synthetic original.',
           RenameFile(OriginalFile, TargetFile));
+        OriginalMoved := False;
+      end;
+      if Scenario = 3 then
+        AssertTrue('Could not remove synthetic lock artifact.',
+          DeleteFile(LockPath));
       for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
     end;
     FreeAndNil(Session);
     for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
   finally
+    if Candidate <> nil then
+    begin
+      OriginalMoved := Candidate.OriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
+    end;
     Candidate.Free;
     Baseline.Free;
     Session.Free;
+    if ReplacementMoved and not RenameFile(TargetFile, ReplacementFile) then
+      raise Exception.Create('Could not restore synthetic replacement.');
+    if OriginalMoved and not RenameFile(OriginalFile, TargetFile) then
+      raise Exception.Create('Could not restore synthetic original.');
+    if FileExists(LockPath) and not DeleteFile(LockPath) then
+      raise Exception.Create('Could not remove synthetic lock artifact.');
     Inventory.Free;
     After.Free;
     for I := 0 to 1 do

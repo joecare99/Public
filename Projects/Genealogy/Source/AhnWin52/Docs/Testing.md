@@ -497,6 +497,21 @@ bytes. Both temporary directories are removed. No concurrent writer, real
 tenant, UI activation, product build or full suite was tested. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The transient-lock preview probe rebuilt the authoritative test project on
+Windows and WSL/Linux GTK2. The same 38-case preview suite passed on each
+with zero errors/failures and three skips each: two optional BDE fixtures were
+unset; the C-locale case is Unix-only on Windows and Linux used a non-C
+locale. Linux used authenticated private Xvfb. In the actual initializer's
+test-only seam a same-process writer-family lock was held while the synthetic
+marriage file was replaced and released before the marriage query opened.
+Both tested filesystems allowed the moves; the resulting snapshot combined A's
+person with B's marriage year, while the old session remained usable without
+candidate activation. The empty lock artifact and all six original file bytes
+and complete inventories were checked after restoration, then the temporary
+directories were removed. The test records OS refusal without forcing it.
+There was no real concurrent writer, index/memo sidecar, tenant, UI activation,
+product build or full suite. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
