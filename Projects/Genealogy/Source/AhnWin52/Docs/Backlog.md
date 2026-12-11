@@ -193,8 +193,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     The factory also rejects a still-changed exact `DatabaseName` on the same
     connection; synthetic SQLite and DBParadox A→B→A remains undetected.
     A synthetic SQLite replacement at the same path is also accepted and
-    exported; cancellation leaves that replacement in place. Next, investigate
-    same-path replacement using disposable DBParadox table families.
+    exported; cancellation leaves that replacement in place. The same holds
+    for a standalone synthetic DBParadox table after disconnect/reopen;
+    indexed and memo families are not covered. Next, characterize attempted
+    replacement while the synthetic DBParadox dataset remains open.
     Generation, mutation ownership and quiescence remain open. This is not a
     permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use

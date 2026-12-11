@@ -413,6 +413,19 @@ not test DBParadox replacement, native dialogs, active-connection replacement,
 real tenants, the product build or the full suite. `Unit18.lfm` remains
 untracked. See [AW52-0040](Tickets/AW52-0040.md).
 
+The DBParadox same-path replacement characterization rebuilt the authoritative
+test project on Windows and WSL/Linux GTK2. Data-module initialization passed
+17 Windows and 19 Linux tests without errors, failures or skips. After closing
+and disconnecting the actual provider, the fake dialog moves a standalone
+synthetic table to the original path and reconnects the same objects. The
+factory exports the replacement row; cancellation creates no writer and
+leaves the replacement active. Both complete three-file directory inventories
+and all six files' bytes match before and after each restored scenario; no
+lock remains and both directories are removed. The synthetic table has no
+index or memo sidecars and the other two files are empty preflight
+placeholders. No active-connection replacement, native dialog, real tenant,
+product build or full suite was tested. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
