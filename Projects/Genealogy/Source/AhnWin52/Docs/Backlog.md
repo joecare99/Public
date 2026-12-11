@@ -221,10 +221,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     alteration of held lock files from the required protection scope. A
     separate-process synthetic probe now confirms that an existing shared
     family lock excludes a cooperative writer until release on both
-    platforms. Next, specify and test how a tenant-wide cooperative operation
-    spans multiple family updates; missing locks, optional tables, aliases and
-    permissions remain unresolved. No tenant-wide product lock or configured
-    switch is enabled.
+    platforms. A synthetic sequential two-family operation showed that a
+    reader holding all family read locks can still observe the intermediate
+    state if it starts between updates. A proposed tenant-wide contract is
+    documented, not implemented. Next, characterize its basic shared/exclusive
+    boundary with synthetic fixtures; missing locks, optional tables, aliases,
+    permissions and recovery remain unresolved. No tenant-wide product lock or
+    configured switch is enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

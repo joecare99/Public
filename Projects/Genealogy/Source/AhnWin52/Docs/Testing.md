@@ -573,6 +573,24 @@ SQLDB transaction or a real writer. Linux ran on authenticated private Xvfb.
 No real tenant, product build or full suite was involved. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The sequential-family update characterization rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The focused preview suite had 41 cases,
+zero errors/failures and three skips per platform: two unset optional BDE
+fixtures, plus the Unix-only C-locale test on Windows or non-C locale on
+Linux. A test-only writer replaced a synthetic person table under its family
+lock, then a reader acquired all three existing shared family locks. Actual
+preview initialization saw the new person and old marriage; an attempted
+marriage writer was refused while the reader held its lock. After the reader
+released its locks, the second family replacement succeeded and a fresh
+preview saw both new values. The previous synthetic session retained both
+old values. The complete eight-file inventory, five table files and three
+empty locks matched after restoration. Both tested filesystems permitted the
+moves; OS refusal is recorded without forcing them. This is a synchronous
+same-process simulation, not an actual SQLDB multi-table transaction or
+publisher. No real tenant, candidate activation, product build or full suite
+was involved. Linux used authenticated private Xvfb. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

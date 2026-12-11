@@ -49,6 +49,7 @@ type
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
     procedure PreviewReadLockExcludesSeparateWriter;
+    procedure PreviewCanObserveBetweenCooperativeFamilyUpdates;
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
   end;
@@ -3259,6 +3260,243 @@ begin
       raise Exception.Create('Could not remove synthetic replacement table.');
     if not RemoveDir(Directory) then
       raise Exception.Create('Could not remove synthetic preview directory.');
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewCanObserveBetweenCooperativeFamilyUpdates;
+const
+  Names: array[0..4] of string =
+    ('AWD.DB', 'MRG.DB', 'sour2.DB', 'new-person.db', 'new-marriage.db');
+var
+  Id: TGUID;
+  Directory, Path: string;
+  Before: array[0..4] of TMemoryStream;
+  Readers: array[0..2] of TDBParadoxFamilyLock;
+  OriginalMoved, ReplacementMoved: array[0..1] of Boolean;
+  Writer: TDBParadoxFamilyLock;
+  Candidate: TPreviewInstrumentedDataModule;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule, FinalModule: TGenealogyDataModule;
+  After: TMemoryStream;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone: Boolean;
+  I, MoveError: Integer;
+
+  function FilePath(Index: Integer): string;
+  begin
+    Result := IncludeTrailingPathDelimiter(Directory) + Names[Index];
+  end;
+
+  function SavedPath(Index: Integer): string;
+  begin
+    Result := FilePath(Index) + '.saved';
+  end;
+
+  procedure ReleaseReaders;
+  var
+    Index: Integer;
+  begin
+    for Index := High(Readers) downto Low(Readers) do
+      FreeAndNil(Readers[Index]);
+  end;
+
+  function ReplaceUnderFamilyLock(Index: Integer): Boolean;
+  begin
+    Result := False;
+    Writer := TDBParadoxFamilyLock.Create(FilePath(Index));
+    try
+      AssertTrue(Writer.Locked);
+      OriginalMoved[Index] := RenameFile(FilePath(Index), SavedPath(Index));
+      if not OriginalMoved[Index] then
+      begin
+        MoveError := GetLastOSError;
+        Exit;
+      end;
+      ReplacementMoved[Index] := RenameFile(FilePath(Index + 3), FilePath(Index));
+      if not ReplacementMoved[Index] then
+      begin
+        MoveError := GetLastOSError;
+        Exit;
+      end;
+      Result := True;
+    finally
+      FreeAndNil(Writer);
+    end;
+  end;
+
+  procedure RestoreTables;
+  var
+    Index: Integer;
+  begin
+    for Index := 1 downto 0 do
+    begin
+      if ReplacementMoved[Index] then
+      begin
+        if not RenameFile(FilePath(Index), FilePath(Index + 3)) then
+          raise Exception.Create('Could not restore synthetic replacement.');
+        ReplacementMoved[Index] := False;
+      end;
+      if OriginalMoved[Index] then
+      begin
+        if not RenameFile(SavedPath(Index), FilePath(Index)) then
+          raise Exception.Create('Could not restore synthetic original.');
+        OriginalMoved[Index] := False;
+      end;
+    end;
+  end;
+
+  procedure CheckSnapshot(Module: TGenealogyDataModule;
+    const Surname, MarriageYear: string);
+  begin
+    ReadSearchSnapshotFromDataModule(Module, People,
+      PartnershipsAvailable, SourceMetadataAvailable);
+    AssertEquals(1, Length(People));
+    AssertEquals(Surname, People[0].Surname);
+    AssertTrue(PartnershipsAvailable and SourceMetadataAvailable);
+    AssertEquals(1, Length(People[0].Partnerships));
+    AssertEquals(MarriageYear, People[0].Partnerships[0].Year);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-family-sequence-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  for I := 0 to 4 do Before[I] := nil;
+  for I := 0 to 2 do Readers[I] := nil;
+  for I := 0 to 1 do
+  begin
+    OriginalMoved[I] := False;
+    ReplacementMoved[I] := False;
+  end;
+  Writer := nil;
+  Candidate := nil;
+  Session := nil;
+  FinalModule := nil;
+  After := nil;
+  Inventory := nil;
+  FirstDone := False;
+  SecondDone := False;
+  MoveError := 0;
+  try
+    WriteSyntheticPreviewTable(FilePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticMarriageTable(FilePath(1), '1950');
+    WriteSyntheticSourceTable(FilePath(2), $16, 4);
+    WriteSyntheticPreviewTable(FilePath(3), '1980', '', '', 'DBWINUS0', 'Beta');
+    WriteSyntheticMarriageTable(FilePath(4), '1965');
+    for I := 0 to 4 do
+    begin
+      Before[I] := TMemoryStream.Create;
+      Before[I].LoadFromFile(FilePath(I));
+    end;
+    for I := 0 to 2 do
+    begin
+      Writer := TDBParadoxFamilyLock.Create(FilePath(I));
+      FreeAndNil(Writer);
+    end;
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directory);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    FirstDone := ReplaceUnderFamilyLock(0);
+    if FirstDone then
+    begin
+      try
+        for I := 0 to 2 do
+        begin
+          Readers[I] := TDBParadoxFamilyLock.Create(FilePath(I), True);
+          AssertTrue(Readers[I].Locked);
+        end;
+        Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+        Candidate.Armed := True;
+        Candidate.Mode := 5;
+        Candidate.TargetFile := FilePath(1);
+        Candidate.InitializeReadOnlyPersonSelection(Directory);
+        AssertEquals(1, Candidate.CallbackCount);
+        AssertTrue(Candidate.SawBoundary);
+        AssertTrue('The second family writer is excluded during the read.',
+          Candidate.WriterRejected);
+        CheckSnapshot(Candidate, 'Beta', '1950');
+        AssertTrue(Session.ActiveDataModule = OldModule);
+        CheckSnapshot(OldModule, 'Alpha', '1950');
+      finally
+        FreeAndNil(Candidate);
+        ReleaseReaders;
+      end;
+      SecondDone := ReplaceUnderFamilyLock(1);
+      if SecondDone then
+      begin
+        FinalModule := TGenealogyDataModule.CreateNew(nil);
+        FinalModule.InitializeReadOnlyPersonSelection(Directory);
+        CheckSnapshot(FinalModule, 'Beta', '1965');
+        FreeAndNil(FinalModule);
+      end;
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview between cooperative family updates: first=',
+      FirstDone, ' second=', SecondDone, ' attempt_error=', MoveError);
+    FreeAndNil(Session);
+    RestoreTables;
+
+    After := TMemoryStream.Create;
+    Inventory := TStringList.Create;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files in synthetic directory.', 8, Inventory.Count);
+    for I := 0 to 4 do
+    begin
+      AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
+      After.Clear;
+      After.LoadFromFile(FilePath(I));
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, After.Size));
+      if I <= 2 then
+      begin
+        AssertTrue(Inventory.IndexOf(Names[I] + '.dbparadox.lock') >= 0);
+        After.Clear;
+        After.LoadFromFile(FilePath(I) + '.dbparadox.lock');
+        AssertEquals(0, After.Size);
+      end;
+    end;
+  finally
+    Candidate.Free;
+    FinalModule.Free;
+    Session.Free;
+    Writer.Free;
+    ReleaseReaders;
+    RestoreTables;
+    Inventory.Free;
+    After.Free;
+    for I := 0 to 4 do Before[I].Free;
+    for I := 0 to 4 do
+    begin
+      if I <= 2 then
+      begin
+        Path := FilePath(I) + '.dbparadox.lock';
+        if FileExists(Path) and not DeleteFile(Path) then
+          raise Exception.Create('Could not remove synthetic lock file.');
+      end;
+      Path := FilePath(I);
+      if FileExists(Path) and not DeleteFile(Path) then
+        raise Exception.Create('Could not remove synthetic table file.');
+    end;
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove synthetic directory.');
   end;
 end;
 
