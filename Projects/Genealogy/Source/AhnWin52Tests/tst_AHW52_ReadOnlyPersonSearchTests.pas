@@ -45,6 +45,7 @@ type
     procedure PreviewReadsRejectPendingJournalsAndWriterLocks;
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
+    procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
   end;
@@ -52,7 +53,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  Classes, SysUtils, DB, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -62,6 +63,22 @@ type
   TRemovalObserver = class(TComponent)
   public
     Removed: Boolean;
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
+  EPreviewSyntheticRefusal = class(Exception);
+  EPreviewSyntheticFailure = class(Exception);
+
+  TPreviewInstrumentedDataModule = class(TGenealogyDataModule)
+  public
+    Armed: Boolean;
+    Mode: Integer;
+    TargetFile, ReplacementFile, OriginalFile: string;
+    OriginalMoved, ReplacementMoved, SawBoundary: Boolean;
+    AttemptError, CallbackCount: Integer;
+    procedure PersonQueryOpened(DataSet: TDataSet);
+  protected
     procedure Notification(AComponent: TComponent;
       Operation: TOperation); override;
   end;
@@ -85,6 +102,37 @@ type
     destructor Destroy; override;
     procedure Search(const AName, AGivenNames: string);
   end;
+
+procedure TPreviewInstrumentedDataModule.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Armed and (Operation = opInsert) and (AComponent is TSQLQuery) then
+    TSQLQuery(AComponent).AfterOpen := @PersonQueryOpened;
+end;
+
+procedure TPreviewInstrumentedDataModule.PersonQueryOpened(DataSet: TDataSet);
+begin
+  if not SameText(Trim(TSQLQuery(DataSet).SQL.Text), 'SELECT * FROM AWD.DB') then
+    Exit;
+  Inc(CallbackCount);
+  SawBoundary := DataSet.Active and (PreviewMarriageQuery = nil);
+  if Mode = 2 then
+    raise EPreviewSyntheticFailure.Create('Synthetic preview-open failure.');
+  if Mode <> 1 then Exit;
+  OriginalMoved := RenameFile(TargetFile, OriginalFile);
+  if not OriginalMoved then
+  begin
+    AttemptError := GetLastOSError;
+    raise EPreviewSyntheticRefusal.Create('Synthetic original move refused.');
+  end;
+  ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
+  if not ReplacementMoved then
+  begin
+    AttemptError := GetLastOSError;
+    raise EPreviewSyntheticRefusal.Create('Synthetic replacement move refused.');
+  end;
+end;
 
 procedure TRemovalObserver.Notification(AComponent: TComponent;
   Operation: TOperation);
@@ -165,7 +213,8 @@ begin
   end;
 end;
 
-procedure WriteSyntheticMarriageTable(const FileName: string);
+procedure WriteSyntheticMarriageTable(const FileName: string;
+  const Year: RawByteString = '1950');
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -221,7 +270,7 @@ begin
   Offset := RowOffset + 12;
   Move('Ehe', Data[Offset], Length('Ehe'));
   Inc(Offset, 20);
-  Move('1950', Data[Offset], 4);
+  Move(Year[1], Data[Offset], 4);
   Inc(Offset, 4);
   Move('01', Data[Offset], 2);
   Inc(Offset, 2);
@@ -229,7 +278,7 @@ begin
   Inc(Offset, 2 + 40 + 120 + 4 + 2 + 2 + 40 + 120);
   Move('Quelle A', Data[Offset], Length('Quelle A'));
   Inc(Offset, 150 + 150 + 150 + 4 + 2 + 2 + 40);
-  Move('1950', Data[Offset], 4);
+  Move(Year[1], Data[Offset], 4);
   Inc(Offset, 4);
   Move('01', Data[Offset], 2);
   Stream := TFileStream.Create(FileName, fmCreate);
@@ -2269,6 +2318,210 @@ begin
     DeleteFile(FileNames[1]);
     DeleteFile(FileNames[2]);
     RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewInitializationCharacterizesBetweenQueryReplacement;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directories: array[0..1] of string;
+  Before: array[0..1, 0..2] of TMemoryStream;
+  After: TMemoryStream;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule, Baseline: TGenealogyDataModule;
+  Candidate: TPreviewInstrumentedDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  I, J, Scenario: Integer;
+  TargetFile, ReplacementFile, OriginalFile, Outcome: string;
+  OriginalMoved, ReplacementMoved: Boolean;
+
+  procedure CheckInventoryAndBytes(const Directory: string; Index: Integer);
+  var
+    EntryIndex: Integer;
+  begin
+    Inventory.Clear;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files or locks in synthetic directory.', 3,
+      Inventory.Count);
+    for EntryIndex := 0 to 2 do
+    begin
+      AssertTrue('Missing synthetic file ' + Names[EntryIndex],
+        Inventory.IndexOf(Names[EntryIndex]) >= 0);
+      After.Clear;
+      After.LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+        Names[EntryIndex]);
+      AssertEquals('Synthetic file size changed.',
+        Before[Index, EntryIndex].Size, After.Size);
+      AssertTrue('Synthetic file bytes changed.',
+        CompareMem(Before[Index, EntryIndex].Memory, After.Memory, After.Size));
+    end;
+  end;
+
+  procedure CheckSnapshot(Module: TGenealogyDataModule;
+    const Surname, Year: string);
+  begin
+    ReadSearchSnapshotFromDataModule(Module, People,
+      PartnershipsAvailable, SourceMetadataAvailable);
+    AssertEquals(1, Length(People));
+    AssertEquals(Surname, People[0].Surname);
+    AssertTrue(PartnershipsAvailable);
+    AssertTrue(SourceMetadataAvailable);
+    AssertEquals(1, Length(People[0].Partnerships));
+    AssertEquals(Year, People[0].Partnerships[0].Year);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directories[0] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-preview-a-' + GUIDToString(Id);
+  Directories[1] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-preview-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directories[0]));
+  AssertTrue(CreateDir(Directories[1]));
+  TargetFile := IncludeTrailingPathDelimiter(Directories[0]) + 'MRG.DB';
+  ReplacementFile := IncludeTrailingPathDelimiter(Directories[1]) + 'MRG.DB';
+  OriginalFile := IncludeTrailingPathDelimiter(Directories[0]) + 'original.db';
+  for I := 0 to 1 do
+    for J := 0 to 2 do
+      Before[I, J] := nil;
+  After := nil;
+  Inventory := nil;
+  Session := nil;
+  Baseline := nil;
+  Candidate := nil;
+  try
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[0]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[1]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Beta');
+    WriteSyntheticMarriageTable(TargetFile, '1950');
+    WriteSyntheticMarriageTable(ReplacementFile, '1965');
+    for I := 0 to 1 do
+    begin
+      WriteSyntheticSourceTable(IncludeTrailingPathDelimiter(Directories[I]) +
+        'sour2.DB', $16, 4);
+      for J := 0 to 2 do
+      begin
+        Before[I, J] := TMemoryStream.Create;
+        Before[I, J].LoadFromFile(IncludeTrailingPathDelimiter(Directories[I]) +
+          Names[J]);
+      end;
+    end;
+    After := TMemoryStream.Create;
+    Inventory := TStringList.Create;
+    for I := 0 to 1 do
+    begin
+      CheckInventoryAndBytes(Directories[I], I);
+      Baseline := TGenealogyDataModule.CreateNew(nil);
+      try
+        Baseline.InitializeReadOnlyPersonSelection(Directories[I]);
+        if I = 0 then CheckSnapshot(Baseline, 'Alpha', '1950')
+        else CheckSnapshot(Baseline, 'Beta', '1965');
+      finally
+        FreeAndNil(Baseline);
+      end;
+    end;
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directories[0]);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    for Scenario := 0 to 2 do
+    begin
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := Scenario;
+      Candidate.TargetFile := TargetFile;
+      Candidate.ReplacementFile := ReplacementFile;
+      Candidate.OriginalFile := OriginalFile;
+      Outcome := 'opened';
+      try
+        Candidate.InitializeReadOnlyPersonSelection(Directories[0]);
+      except
+        on E: EPreviewSyntheticRefusal do Outcome := 'refused';
+        on E: EPreviewSyntheticFailure do Outcome := 'injected-failure';
+      end;
+      AssertEquals('The person-open seam must run exactly once.', 1,
+        Candidate.CallbackCount);
+      AssertTrue('The seam must run after person open and before marriage open.',
+        Candidate.SawBoundary);
+      if Scenario = 0 then
+      begin
+        AssertEquals('opened', Outcome);
+        CheckSnapshot(Candidate, 'Alpha', '1950');
+      end
+      else if Scenario = 1 then
+      begin
+        if Outcome = 'opened' then
+        begin
+          AssertTrue(Candidate.OriginalMoved and Candidate.ReplacementMoved);
+          CheckSnapshot(Candidate, 'Alpha', '1965');
+        end
+        else
+          AssertEquals('refused', Outcome);
+      end
+      else
+      begin
+        AssertEquals('injected-failure', Outcome);
+        AssertTrue(Candidate.PreviewPersonQuery = nil);
+        AssertTrue(Candidate.PreviewMarriageQuery = nil);
+      end;
+      AssertTrue('The old session must remain active.',
+        Session.ActiveDataModule = OldModule);
+      CheckSnapshot(OldModule, 'Alpha', '1950');
+      OriginalMoved := Candidate.OriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
+      WriteLn(StdErr, 'Preview between-query replacement: scenario=', Scenario,
+        ' outcome=', Outcome, ' original_moved=', OriginalMoved,
+        ' replacement_moved=', ReplacementMoved,
+        ' attempt_error=', Candidate.AttemptError);
+      FreeAndNil(Candidate);
+      if ReplacementMoved then
+        AssertTrue('Could not restore synthetic replacement.',
+          RenameFile(TargetFile, ReplacementFile));
+      if OriginalMoved then
+        AssertTrue('Could not restore synthetic original.',
+          RenameFile(OriginalFile, TargetFile));
+      for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+    end;
+    FreeAndNil(Session);
+    for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+  finally
+    Candidate.Free;
+    Baseline.Free;
+    Session.Free;
+    Inventory.Free;
+    After.Free;
+    for I := 0 to 1 do
+      for J := 0 to 2 do Before[I, J].Free;
+    if FileExists(OriginalFile) and not DeleteFile(OriginalFile) then
+      raise Exception.Create('Could not remove retained synthetic table.');
+    for I := 0 to 1 do
+    begin
+      for J := 0 to 2 do
+        if FileExists(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) and
+          not DeleteFile(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) then
+          raise Exception.Create('Could not remove synthetic preview file.');
+      if not RemoveDir(Directories[I]) then
+        raise Exception.Create('Could not remove synthetic preview directory.');
+    end;
   end;
 end;
 

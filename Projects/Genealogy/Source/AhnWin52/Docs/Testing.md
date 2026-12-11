@@ -468,6 +468,21 @@ empty preflight placeholders, and the actual preview was not exercised. No
 real tenant, concurrent writer, native dialog, product build or full suite
 was tested. See [AW52-0040](Tickets/AW52-0040.md).
 
+The actual preview between-query replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. The preview suite
+reported 37 cases per platform, zero errors/failures and three skips each:
+two optional BDE fixtures were unset; the C-locale case is Unix-only on
+Windows and Linux used a non-C locale. Linux ran on authenticated private
+Xvfb. A test-only owned-query `AfterOpen` handler synchronously replaces
+synthetic `MRG.DB` after the person query opens. Both platforms allowed the
+renames, and actual preview initialization/snapshot construction yielded A's
+person with B's marriage year. An injected failure retained the prior
+synthetic session; actual UI activation was not tested. After restoration and
+closure, both complete three-file inventories and all six files' bytes match;
+both directories are removed. No index/memo sidecars, concurrent writer,
+real tenant, native dialog, product build or full suite was tested. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

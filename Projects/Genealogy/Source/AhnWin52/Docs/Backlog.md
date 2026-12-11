@@ -202,8 +202,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     likewise observed the old rows in the existing dataset/source and new
     rows in a fresh dataset. A synthetic two-table probe then observed A's
     first table and B's replacement second table on the same connection and
-    transaction. Next, investigate a safe deterministic test seam for the
-    actual preview initialization; this probe did not exercise the preview.
+    transaction. A test-only `AfterOpen` seam in the actual preview
+    initialization likewise produced an A-person/B-marriage snapshot on
+    Windows/Linux; an injected failure retained the old session. Next, use
+    that seam to characterize an arriving cooperative DBParadox writer lock.
     Generation, mutation ownership and quiescence remain open. This is not a
     permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
