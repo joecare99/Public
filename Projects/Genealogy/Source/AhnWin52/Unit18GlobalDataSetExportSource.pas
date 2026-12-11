@@ -16,8 +16,9 @@ type
   private
     FDataModule: TComponent;
     FDataSet: TDataSet;
-    FDatabase: TComponent;
+    FDatabase: TDataBase;
     FTransaction: TComponent;
+    FDatabaseName: string;
     FTableName: string;
     FBindingInvalidated: Boolean;
     FObserver: TComponent;
@@ -84,6 +85,8 @@ begin
     FDatabase := TGenealogyDataModule(FDataModule).Table16.Database;
     FTransaction := TGenealogyDataModule(FDataModule).Table16.Transaction;
     FTableName := TGenealogyDataModule(FDataModule).Table16.TableName;
+    if FDatabase <> nil then
+      FDatabaseName := FDatabase.DatabaseName;
   end;
   FObserver := TUnit18FactoryObserver.CreateForFactory(Self);
   if FDataModule <> nil then
@@ -129,6 +132,10 @@ begin
     (TGenealogyDataModule(FDataModule).Table16.TableName <> FTableName) then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset binding has changed.');
+  if FDatabase <> nil then
+    if FDatabase.DatabaseName <> FDatabaseName then
+      raise EUnit18ExportSourceUnavailable.Create(
+        'The original export database target has changed.');
   if not FDataSet.Active then
     raise EUnit18ExportSourceUnavailable.Create(
       'The original export dataset is not active.');

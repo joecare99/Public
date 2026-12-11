@@ -1291,6 +1291,7 @@ var
   Directory: string;
   Paths: array[0..1] of string;
   I, Scenario: Integer;
+  Rejected, Cancelled: Boolean;
 begin
   Application.Initialize;
   PreviousModule := DataModule2;
@@ -1353,44 +1354,61 @@ begin
     Change.Transaction := Transaction;
     Change.OriginalTarget := Paths[0];
     Change.OtherTarget := Paths[1];
-    for Scenario := 0 to 2 do
+    for Scenario := 0 to 5 do
     begin
       if Connection.DatabaseName <> Paths[0] then Change.Retarget(Paths[0]);
+      if Scenario in [3, 4] then
+      begin
+        Module.Table16.Close;
+        if Transaction.Active then Transaction.Commit;
+        Connection.Connected := False;
+        Connection.DatabaseName := '';
+      end;
       Change.ChangeCount := 0;
       Change.ReturnToOriginal := Scenario = 1;
       Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
       Dialog := TFakeUnit18SaveDialog.Create;
       DialogInterface := Dialog;
-      Dialog.Accepted := Scenario <> 2;
+      Dialog.Accepted := not (Scenario in [2, 4]);
       Dialog.CurrentFileName := 'synthetic.txt';
-      Dialog.OnExecute := @Change.Execute;
+      if Scenario <> 5 then Dialog.OnExecute := @Change.Execute;
       Writer := TFakeUnit18TextWriterFactory.Create;
       WriterInterface := Writer;
-      if Scenario = 2 then
+      Rejected := False;
+      Cancelled := False;
+      try
+        Cancelled := not RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate);
+      except
+        on EUnit18ExportSourceUnavailable do Rejected := True;
+      end;
+      if Scenario in [2, 4] then
       begin
-        AssertFalse(RunUnit18SaveWorkflow(DialogInterface, Factory,
-          WriterInterface, @PreserveDate));
+        AssertTrue('Cancellation must not validate the target.',
+          Cancelled and not Rejected);
         AssertEquals(0, Writer.CreateCount);
+      end
+      else if Scenario in [1, 5] then
+      begin
+        AssertFalse(Cancelled or Rejected);
+        AssertEquals(1, Writer.CreateCount);
+        AssertEquals(3, Writer.Writer.Lines.Count);
+        AssertTrue('The original target row must be exported.',
+          Pos('synthetic-old', Writer.Writer.Lines[2]) > 0);
       end
       else
       begin
-        AssertTrue(RunUnit18SaveWorkflow(DialogInterface, Factory,
-          WriterInterface, @PreserveDate));
-        AssertEquals(1, Writer.CreateCount);
-        AssertEquals(3, Writer.Writer.Lines.Count);
-        if Scenario = 0 then
-          AssertTrue('The current guard admits a changed target.',
-            Pos('synthetic-new', Writer.Writer.Lines[2]) > 0)
-        else
-          AssertTrue('Returning to the original target is not detected.',
-            Pos('synthetic-old', Writer.Writer.Lines[2]) > 0);
+        AssertTrue('Changed target must be rejected, case ' +
+          IntToStr(Scenario), Rejected);
+        AssertEquals('No writer for a changed target.', 0, Writer.CreateCount);
       end;
       AssertTrue((DataModule2 = Module) and (Module.Table16 = OriginalDataSet));
       AssertTrue(Module.Table16.Database = Connection);
       AssertTrue(Module.Table16.Transaction = Transaction);
-      if Scenario = 1 then AssertEquals(2, Change.ChangeCount)
+      if Scenario = 5 then AssertEquals(0, Change.ChangeCount)
+      else if Scenario = 1 then AssertEquals(2, Change.ChangeCount)
       else AssertEquals(1, Change.ChangeCount);
-      if Scenario = 1 then AssertEquals(Paths[0], Connection.DatabaseName)
+      if Scenario in [1, 5] then AssertEquals(Paths[0], Connection.DatabaseName)
       else AssertEquals(Paths[1], Connection.DatabaseName);
       WriterInterface := nil;
       DialogInterface := nil;

@@ -1002,6 +1002,7 @@ var
   Transaction: TSQLTransaction;
   Factory: IUnit18ExportSourceFactory;
   Source: IUnit18ExportSource;
+  Rejected: Boolean;
   FirstDirectory, SecondDirectory, FirstFile, SecondFile: string;
   FirstBefore, SecondBefore, AfterData: TBytes;
 
@@ -1041,9 +1042,13 @@ begin
       (OriginalTable.Database = Connection) and
       (OriginalTable.Transaction = Transaction));
     AssertEquals('TenantTwo', OriginalTable.FieldByName('Hofname').AsString);
-    Source := Factory.CreateSource;
-    AssertTrue('The current guard admits a changed provider target.', Source <> nil);
-    Source := nil;
+    Rejected := False;
+    try
+      Source := Factory.CreateSource;
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('The changed provider target must be rejected.', Rejected);
     Retarget(FirstDirectory);
     AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
     Source := Factory.CreateSource;
