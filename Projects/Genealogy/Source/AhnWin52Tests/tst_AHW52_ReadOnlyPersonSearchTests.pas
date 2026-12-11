@@ -3274,6 +3274,7 @@ const
 var
   Id: TGUID;
   Directory, Path, TenantAnchor, Expected, ResultPath, DirectoryName: string;
+  Authorization: RawByteString;
   Before: array[0..4] of TMemoryStream;
   Readers: array[0..2] of TDBParadoxFamilyLock;
   OriginalMoved, ReplacementMoved: array[0..1] of Boolean;
@@ -3288,7 +3289,7 @@ var
   Stream: TFileStream;
   People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone,
-    Refused, Failed: Boolean;
+    Refused, Failed, Interrupted, InterruptionAttempted: Boolean;
   I, MoveError: Integer;
 
   function FilePath(Index: Integer): string;
@@ -3435,6 +3436,63 @@ var
     end;
   end;
 
+  function RunInterruptedWriter: Boolean;
+  var
+    EnvironmentIndex, Status: Integer;
+  begin
+    AssertFalse(FileExists(IncludeTrailingPathDelimiter(Directory) +
+      'writer-interrupted.done'));
+    AssertFalse(FileExists(IncludeTrailingPathDelimiter(Directory) +
+      'writer-refused.done'));
+    Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
+    AssertFalse(FileExists(Path));
+    Authorization := RawByteString(GUIDToString(Id));
+    Stream := TFileStream.Create(Path, fmCreate);
+    try
+      Stream.WriteBuffer(Authorization[1], Length(Authorization));
+    finally
+      Stream.Free;
+    end;
+    ProbeProcess := TProcess.Create(nil);
+    try
+      ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+      ProbeProcess.Parameters.Add(
+        '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewCanObserveBetweenCooperativeFamilyUpdates');
+      ProbeProcess.Parameters.Add('--format=plain');
+      for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+        ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+      ProbeProcess.Environment.Values[ProbeVariable] := Directory;
+      ProbeProcess.Environment.Values[OutcomeVariable] := 'writer-interrupted';
+      ProbeProcess.Options := [poWaitOnExit];
+      InterruptionAttempted := True;
+      ProbeProcess.Execute;
+      Status := ProbeProcess.ExitStatus;
+    finally
+      FreeAndNil(ProbeProcess);
+      if FileExists(Path) and not DeleteFile(Path) then
+        raise Exception.Create('Could not remove synthetic writer authorization.');
+    end;
+    OriginalMoved[0] := FileExists(SavedPath(0));
+    ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
+      not FileExists(FilePath(3));
+    Result := FileExists(IncludeTrailingPathDelimiter(Directory) +
+      'writer-interrupted.done');
+    if Result then
+    begin
+      AssertEquals('The writer must exit abruptly at the boundary.', 73, Status);
+      AssertTrue(OriginalMoved[0] and ReplacementMoved[0]);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) +
+        'writer-interrupted.done';
+    end
+    else
+    begin
+      AssertEquals('The refused writer probe must exit normally.', 0, Status);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + 'writer-refused.done';
+      AssertTrue('The writer must report the OS refusal.', FileExists(ResultPath));
+    end;
+    AssertTrue(DeleteFile(ResultPath));
+  end;
+
 begin
   Directory := GetEnvironmentVariable(ProbeVariable);
   if Directory <> '' then
@@ -3442,7 +3500,8 @@ begin
     Expected := GetEnvironmentVariable(OutcomeVariable);
     AssertTrue((Expected = 'reader-blocked') or
       (Expected = 'reader-available') or (Expected = 'reader-failure') or
-      (Expected = 'writer-blocked') or (Expected = 'writer-available'));
+      (Expected = 'writer-blocked') or (Expected = 'writer-available') or
+      (Expected = 'writer-interrupted'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3456,6 +3515,49 @@ begin
     TenantReader := nil;
     TenantWriter := nil;
     Candidate := nil;
+    ProbeProcess := nil;
+    Writer := nil;
+    if Expected = 'writer-interrupted' then
+    begin
+      Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
+      AssertTrue(FileExists(Path));
+      Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+      try
+        AssertEquals(Length(GUIDToString(Id)), Stream.Size);
+        SetLength(Authorization, Stream.Size);
+        Stream.ReadBuffer(Authorization[1], Length(Authorization));
+        AssertEquals(GUIDToString(Id), string(Authorization));
+      finally
+        Stream.Free;
+      end;
+      AssertTrue(FileExists(FilePath(3)));
+      AssertFalse(FileExists(SavedPath(0)));
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        if ReplaceUnderFamilyLock(0) then
+        begin
+          RunChild('reader-blocked');
+          AssertTrue(TenantWriter.Locked);
+          ResultPath := IncludeTrailingPathDelimiter(Directory) +
+            'writer-interrupted.done';
+          AssertFalse(FileExists(ResultPath));
+          Stream := TFileStream.Create(ResultPath, fmCreate);
+          Stream.Free;
+          Halt(73);
+        end;
+        WriteLn(StdErr, 'Interrupted writer synthetic move refused: error=',
+          MoveError);
+        ResultPath := IncludeTrailingPathDelimiter(Directory) +
+          'writer-refused.done';
+        AssertFalse(FileExists(ResultPath));
+        Stream := TFileStream.Create(ResultPath, fmCreate);
+        Stream.Free;
+      finally
+        TenantWriter.Free;
+      end;
+      Exit;
+    end;
     Refused := False;
     try
       try
@@ -3533,6 +3635,7 @@ begin
   FirstDone := False;
   SecondDone := False;
   MoveError := 0;
+  InterruptionAttempted := False;
   try
     WriteSyntheticPreviewTable(FilePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
     WriteSyntheticMarriageTable(FilePath(1), '1950');
@@ -3680,8 +3783,29 @@ begin
     CheckSnapshot(OldModule, 'Alpha', '1950');
     WriteLn(StdErr, 'Preview tenant operation lease: first=', FirstDone,
       ' second=', SecondDone, ' attempt_error=', MoveError);
+    RestoreTables;
+
+    Interrupted := RunInterruptedWriter;
+    if Interrupted then
+    begin
+      TenantReader := AcquireTenantReader;
+      try
+        FinalModule := TGenealogyDataModule.CreateNew(nil);
+        FinalModule.InitializeReadOnlyPersonSelection(Directory);
+        CheckSnapshot(FinalModule, 'Beta', '1950');
+      finally
+        FreeAndNil(FinalModule);
+        FreeAndNil(TenantReader);
+      end;
+      AssertTenantWriterCanLock;
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview interrupted tenant writer: interrupted=',
+      Interrupted);
     FreeAndNil(Session);
     RestoreTables;
+    InterruptionAttempted := False;
 
     After := TMemoryStream.Create;
     Inventory := TStringList.Create;
@@ -3723,11 +3847,20 @@ begin
     TenantWriter.Free;
     ProbeProcess.Free;
     ReleaseReaders;
+    if InterruptionAttempted then
+    begin
+      OriginalMoved[0] := FileExists(SavedPath(0));
+      ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
+        not FileExists(FilePath(3));
+    end;
     RestoreTables;
     Inventory.Free;
     After.Free;
     for I := 0 to 4 do Before[I].Free;
-    for I := 0 to 4 do
+    Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic writer authorization.');
+    for I := 0 to 6 do
     begin
       case I of
         0: Expected := 'reader-blocked';
@@ -3735,6 +3868,8 @@ begin
         2: Expected := 'reader-failure';
         3: Expected := 'writer-blocked';
         4: Expected := 'writer-available';
+        5: Expected := 'writer-interrupted';
+        6: Expected := 'writer-refused';
       end;
       ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
       if FileExists(ResultPath) and not DeleteFile(ResultPath) then

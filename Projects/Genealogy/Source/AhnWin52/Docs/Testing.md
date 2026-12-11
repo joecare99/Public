@@ -634,6 +634,27 @@ SQLDB publication, a product lease or crash-recovery evidence. No real
 tenant, candidate activation, product build or full suite was involved.
 See [AW52-0040](Tickets/AW52-0040.md).
 
+The tenant-anchor interruption probe uses an authorized disposable fixture
+and an owned child test process. Under an exclusive tenant anchor the child
+replaces the synthetic person family, confirms another process cannot acquire
+a shared anchor, then deliberately calls `Halt(73)` without explicitly
+releasing the tenant lock or changing the marriage family. On Windows and
+Linux, the parent observes the expected exit and can acquire a shared anchor;
+actual preview initialization then returns the new person with the old
+marriage. The old session remains unchanged. The parent restores the fixture,
+checks five table files, four empty locks and the complete nine-file inventory,
+and removes them. Both tested filesystems permitted the table replacement.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This deliberate process exit is not an OS crash or power-loss test;
+the writer uses synthetic file renames, not SQLDB publication. The temporary
+test outcome and authorization files are not durable recovery markers. No
+real tenant, candidate activation, product build or full suite was involved.
+See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

@@ -230,11 +230,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     This is synchronous and same-process, not a SQLDB writer or product
     implementation. A separate child process was also refused between both
     changes, read the completed state after release, and was excluded in the
-    opposite writer-versus-reader direction on Windows/Linux. Next, characterize
-    a synthetic writer process interrupted between family changes and the
-    resulting lock-release/recovery gap. Provisioning, optional tables,
-    aliases, permissions and recovery remain unresolved. No tenant-wide
-    product lock or configured switch is enabled.
+    opposite writer-versus-reader direction on Windows/Linux. After a
+    synthetic writer deliberately exited between family changes, the anchor
+    became available and a fresh preview read a mixed state on both platforms.
+    Next, prototype a fail-closed incomplete-operation marker in tests only.
+    Provisioning, optional tables, aliases, permissions and durable recovery
+    remain unresolved. No tenant-wide product lock or configured switch is
+    enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
