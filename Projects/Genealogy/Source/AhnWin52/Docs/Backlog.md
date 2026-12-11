@@ -178,9 +178,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     active calls are not protected. Unit20 now refuses activation against a
     missing, replaced or destroyed lookup source; synthetic tests cover
     refusal/restoration and both destruction orders. An incomplete initial
-    binding requires dialog recreation, not assumed rollback. Next,
-    characterize Unit20 global-form cancel and callback ownership. None of
-    these is a permission gate or a configured-switch protocol.
+    binding requires dialog recreation, not assumed rollback. Unit20 now
+    clears its own form global on destruction and rejects cross-instance
+    cancel calls. A synthetic queued callback resolving the global at dispatch
+    still reaches the new form. Next, characterize the owner scope of queued
+    callback removal without assuming complete queue drainage. None of these
+    is a permission gate or a configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

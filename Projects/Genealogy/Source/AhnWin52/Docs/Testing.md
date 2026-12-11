@@ -292,6 +292,19 @@ No native XTest, real tenant, full suite or product build was run for this
 slice. This tests activation, not quiescence or an actual switch.
 See [AW52-0040](Tickets/AW52-0040.md).
 
+The Unit20 global-form slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows and
+WSL/Linux GTK2. `TTestAHW52Unit20Focus` passed six cases and
+`TTestAHW52FokoDialog` passed 12, without errors, failures or skips. Before the
+fix, three Windows cases failed: stale global after destruction, cancel of a
+different global form, and a queued callback captured on the old form.
+Synthetic callbacks show the new guard rejects that captured old form while
+preserving an in-memory edit, but a callback looking up the global only at
+dispatch still cancels the new form. No such product callback is claimed.
+The test calls a streamed button programmatically using the locally present,
+untracked `Unit20.lfm`; no native input, real tenant, full suite or product
+build was used. This does not test destruction during an active callback or
+prove queue quiescence. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

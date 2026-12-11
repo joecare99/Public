@@ -105,6 +105,8 @@ end;
 
 destructor TForm20.Destroy;
 begin
+  if Form20 = Self then
+    Form20 := nil;
   if FBoundSource <> nil then
     FBoundSource.RemoveFreeNotification(Self);
   inherited Destroy;
@@ -113,7 +115,14 @@ end;
 
 procedure TForm20.BitBtn2Click(Sender : TObject);
 begin
+  {$IFDEF FPC}
+  if Form20 <> Self then
+    raise EInvalidOperation.Create(
+      'The FOKO association dialog is no longer the active form.');
+  ModalResult := mrCancel;
+  {$ELSE}
   Form20.ModalResult := mrCancel;
+  {$ENDIF}
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
