@@ -195,8 +195,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     A synthetic SQLite replacement at the same path is also accepted and
     exported; cancellation leaves that replacement in place. The same holds
     for a standalone synthetic DBParadox table after disconnect/reopen;
-    indexed and memo families are not covered. Next, characterize attempted
-    replacement while the synthetic DBParadox dataset remains open.
+    indexed and memo families are not covered. While a one-row synthetic
+    DBParadox dataset stayed open, replacement succeeded on the tested
+    Windows/Linux filesystems: the existing dataset/source saw the original
+    row and a fresh dataset saw the replacement. Next, investigate iteration
+    across the replacement using disposable multiblock tables.
     Generation, mutation ownership and quiescence remain open. This is not a
     permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use

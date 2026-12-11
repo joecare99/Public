@@ -426,6 +426,19 @@ index or memo sidecars and the other two files are empty preflight
 placeholders. No active-connection replacement, native dialog, real tenant,
 product build or full suite was tested. See [AW52-0040](Tickets/AW52-0040.md).
 
+The open-DBParadox-table replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. Data-module
+initialization passed 18 Windows and 20 Linux cases without errors, failures
+or skips. In both runs the two renames succeeded while the synthetic one-row
+dataset stayed open; the existing dataset and Unit18 factory source read the
+original row, and a fresh dataset on the same connection/transaction read
+the replacement. The test accepts and reports filesystem refusal and
+fresh-open database errors rather than forcing replacement. Both complete
+three-file inventories and all six files' bytes match after restoration and
+closure; both directories are removed. No index/memo sidecars, multiblock
+iteration, real tenant, native dialog, product build or full suite were
+tested. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
