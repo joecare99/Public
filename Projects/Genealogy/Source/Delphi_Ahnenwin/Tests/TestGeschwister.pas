@@ -148,7 +148,8 @@ begin
   Check(FFrame.StringGrid4.ColWidths[3] = 64, 'Spalte 3 = 64');
   Check(FFrame.StringGrid4.ColWidths[4] = 33, 'Spalte 4 = 33');
   Check(FFrame.StringGrid4.HelpContext = 33, 'HelpContext 33 unveraendert');
-  Check(Pos('gew'#228'lt', FFrame.StringGrid4.Hint) > 0,
+  Check(Pos('(oder Eingabetaste) wechselt zur ausgew'#228'hlten Person',
+    FFrame.StringGrid4.Hint) > 0,
     'Hinweistext unveraendert');
   { Die neue eigene Liste des Views: vor der ersten Abonnierung leer. }
   Check(Assigned(FFrame.DoppelklickEreignisse), 'Doppelklickliste existiert');

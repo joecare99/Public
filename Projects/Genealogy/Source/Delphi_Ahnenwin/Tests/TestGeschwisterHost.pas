@@ -47,15 +47,24 @@ begin
   Check(Form1.FindComponent('GeschwisterFrame') is TGeschwisterFrame,
     'Hauptformular hostet TGeschwisterFrame');
   frame := Form1.FindComponent('GeschwisterFrame') as TGeschwisterFrame;
-  Check(Form1.FindComponent('Label26') is TLabel,
-    'Label26 ist im Host-DFM verfuegbar (Frame-Kind)');
-  Check(Form1.FindComponent('StringGrid4') = frame.StringGrid4,
-    'StringGrid4 ist das Frame-Grid des Hosts');
-  Check(frame.StringGrid4.ColWidths[0] = 54, 'Spalte 0 = 54');
-  Check(frame.StringGrid4.ColWidths[1] = 245, 'Spalte 1 = 245');
-  Check(frame.StringGrid4.ColWidths[2] = 64, 'Spalte 2 = 64');
-  Check(frame.StringGrid4.ColWidths[3] = 64, 'Spalte 3 = 64');
-  Check(frame.StringGrid4.ColWidths[4] = 33, 'Spalte 4 = 33');
+  Check(frame.FindComponent('Label26') is TLabel,
+    'Label26 ist ein Kind des Host-Frames (Frame-Kind)');
+  Check(frame.FindComponent('StringGrid4') is TStringGrid,
+    'StringGrid4 ist ein Kind des Host-Frames (Frame-Grid)');
+  { Schritt 6: FormCreate meldet gefuehlt ueber die Kette die Spaltenbreiten;
+    die Sicht legt sie aus der Grid-Breite neu fest (Originalregel). Die
+    abgelegten DFM-Werte 54/245/64/64/33 prueft der reine Frame-Test. }
+  Check(frame.StringGrid4.Width = 398, 'Grid-Breite aus dem Frame-DFM unveraendert');
+  Check(frame.StringGrid4.ColWidths[0] =
+    Round(frame.StringGrid4.Width * 1.3 / 10), 'Spalte 0 folgt der FormCreate-Ableitung');
+  Check(frame.StringGrid4.ColWidths[1] =
+    Round(frame.StringGrid4.Width * 4.5 / 10), 'Spalte 1 folgt der FormCreate-Ableitung');
+  Check(frame.StringGrid4.ColWidths[2] =
+    Round(frame.StringGrid4.Width * 1.2 / 10), 'Spalte 2 folgt der FormCreate-Ableitung');
+  Check(frame.StringGrid4.ColWidths[3] =
+    Round(frame.StringGrid4.Width * 1.2 / 10), 'Spalte 3 folgt der FormCreate-Ableitung');
+  Check(frame.StringGrid4.ColWidths[4] =
+    Round(frame.StringGrid4.Width * 1.5 / 10), 'Spalte 4 folgt der FormCreate-Ableitung');
   { Schritt 6: der Host besitzt seine sechs Listen. }
   Check(Assigned(Form1.GeschwisterTitelEreignisse),
     'Host besitzt die Titelliste des Geschwister-Tabs');
@@ -105,7 +114,7 @@ begin
       'Der View steht in der Titel-Aktionsliste des VMs');
     Check(frame.VM.AktionZeilen.Enthaelt(zeilenHandler),
       'Der View steht in der Zeilen-Aktionsliste des VMs');
-    Check(TMethod(vmTitel).Data = Form1,
+    Check(TMethod(vmTitel).Data = frame.VM,
       'Abonnent des Host-Listen gehoert zum ViewModel, nicht zum Host');
   end;
 end;
