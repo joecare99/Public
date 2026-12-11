@@ -560,6 +560,19 @@ observed in a real writer. No concurrent process, indexes/memos, real tenant,
 candidate activation, product build or full suite was tested. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The cross-process family-lock probe rebuilt the authoritative test project
+on Windows and WSL/Linux GTK2. The focused preview suite had 40 cases, zero
+errors/failures and three skips per platform: two unset optional BDE fixtures,
+plus the Unix-only C-locale test on Windows or non-C locale on Linux. A parent
+holds a shared read lock on an existing synthetic lock file; a separate
+instance of the test runner confirms that an exclusive writer lock is refused,
+then a fresh child acquires it after release. The fixture file bytes, empty
+lock file and complete two-file inventory were checked and removed. The
+fixture is not a valid Paradox table: this tests the lock component, not a
+SQLDB transaction or a real writer. Linux ran on authenticated private Xvfb.
+No real tenant, product build or full suite was involved. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

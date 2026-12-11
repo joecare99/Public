@@ -217,11 +217,14 @@ enabling it in the product. Legacy shims remain reference/test material.
     renaming it allowed a new exclusive lock while the old read lock remained
     held. After that test-only lock-path move, a synthetic table replacement
     under the new lock produced an A-person/B-marriage preview on Linux tmpfs;
-    Windows refused the lock-path move. Next, evaluate a stable tenant-wide
-    exclusion contract and fail-closed prerequisites before any product
-    implementation. Lock identity, mutation ownership, optional-table and
-    permission contracts remain blockers. This is not a permission gate or
-    configured-switch protocol.
+    Windows refused the lock-path move. The user excludes deliberate
+    alteration of held lock files from the required protection scope. A
+    separate-process synthetic probe now confirms that an existing shared
+    family lock excludes a cooperative writer until release on both
+    platforms. Next, specify and test how a tenant-wide cooperative operation
+    spans multiple family updates; missing locks, optional tables, aliases and
+    permissions remain unresolved. No tenant-wide product lock or configured
+    switch is enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

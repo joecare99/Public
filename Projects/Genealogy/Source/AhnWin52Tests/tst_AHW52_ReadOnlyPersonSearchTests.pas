@@ -48,6 +48,7 @@ type
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
+    procedure PreviewReadLockExcludesSeparateWriter;
     procedure PersonSelectionUsesProviderCodePageMapping;
     procedure SessionRejectsActiveModuleAsCandidate;
   end;
@@ -55,7 +56,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, DB, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  Classes, SysUtils, Process, DB, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -3258,6 +3259,171 @@ begin
       raise Exception.Create('Could not remove synthetic replacement table.');
     if not RemoveDir(Directory) then
       raise Exception.Create('Could not remove synthetic preview directory.');
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewReadLockExcludesSeparateWriter;
+const
+  ProbeVariable = 'AHNWIN52_SYNTHETIC_LOCK_PROBE';
+  OutcomeVariable = 'AHNWIN52_SYNTHETIC_LOCK_OUTCOME';
+  DirectoryPrefix = 'ahnwin-lock-process-';
+  TableName = 'probe.db';
+  FixtureText: RawByteString = 'synthetic lock fixture';
+var
+  Id: TGUID;
+  Directory, TablePath, Expected, DirectoryName, ResultPath: string;
+  Reader, Writer: TDBParadoxFamilyLock;
+  Stream: TFileStream;
+  ProbeProcess: TProcess;
+  Refused: Boolean;
+  I: Integer;
+  Buffer: RawByteString;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+
+  procedure RunWriterProbe(const AExpected: string);
+  var
+    EnvironmentIndex: Integer;
+  begin
+    ResultPath := IncludeTrailingPathDelimiter(Directory) +
+      'writer-' + AExpected + '.done';
+    AssertFalse(FileExists(ResultPath));
+    ProbeProcess := TProcess.Create(nil);
+    try
+      ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+      ProbeProcess.Parameters.Add(
+        '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewReadLockExcludesSeparateWriter');
+      ProbeProcess.Parameters.Add('--format=plain');
+      for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+        ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+      ProbeProcess.Environment.Values[ProbeVariable] := TablePath;
+      ProbeProcess.Environment.Values[OutcomeVariable] := AExpected;
+      ProbeProcess.Options := [poWaitOnExit];
+      ProbeProcess.Execute;
+      AssertEquals('The separate writer probe failed.', 0,
+        ProbeProcess.ExitStatus);
+      AssertTrue('The selected child test must run and confirm its result.',
+        FileExists(ResultPath));
+      AssertTrue(DeleteFile(ResultPath));
+    finally
+      FreeAndNil(ProbeProcess);
+    end;
+  end;
+
+begin
+  TablePath := GetEnvironmentVariable(ProbeVariable);
+  if TablePath <> '' then
+  begin
+    Expected := GetEnvironmentVariable(OutcomeVariable);
+    Directory := ExtractFileDir(ExpandFileName(TablePath));
+    DirectoryName := ExtractFileName(Directory);
+    AssertTrue((Expected = 'blocked') or (Expected = 'available'));
+    AssertEquals(TableName, ExtractFileName(TablePath));
+    AssertTrue(SameText(ExtractFileDir(Directory),
+      ExcludeTrailingPathDelimiter(ExpandFileName(GetTempDir(False)))));
+    AssertEquals(DirectoryPrefix, Copy(DirectoryName, 1, Length(DirectoryPrefix)));
+    Id := StringToGUID(Copy(DirectoryName, Length(DirectoryPrefix) + 1, MaxInt));
+    AssertEquals(DirectoryPrefix + GUIDToString(Id), DirectoryName);
+    AssertTrue(FileExists(TablePath));
+    AssertTrue(FileExists(TablePath + '.dbparadox.lock'));
+    Writer := nil;
+    Refused := False;
+    try
+      try
+        Writer := TDBParadoxFamilyLock.Create(TablePath);
+      except
+        on EDBParadoxFamilyLockError do Refused := True;
+      end;
+      if Expected = 'blocked' then
+        AssertTrue('The other process must be excluded.', Refused)
+      else
+        AssertTrue('The other process must acquire the released lock.',
+          not Refused and (Writer <> nil) and Writer.Locked);
+    finally
+      Writer.Free;
+    end;
+    ResultPath := IncludeTrailingPathDelimiter(Directory) +
+      'writer-' + Expected + '.done';
+    Stream := TFileStream.Create(ResultPath, fmCreate);
+    Stream.Free;
+    Exit;
+  end;
+
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    DirectoryPrefix + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  TablePath := IncludeTrailingPathDelimiter(Directory) + TableName;
+  Reader := nil;
+  Writer := nil;
+  ProbeProcess := nil;
+  Inventory := nil;
+  try
+    Stream := TFileStream.Create(TablePath, fmCreate);
+    try
+      Stream.WriteBuffer(FixtureText[1], Length(FixtureText));
+    finally
+      Stream.Free;
+    end;
+    Writer := TDBParadoxFamilyLock.Create(TablePath);
+    FreeAndNil(Writer);
+    Reader := TDBParadoxFamilyLock.Create(TablePath, True);
+    AssertTrue(Reader.Locked);
+    RunWriterProbe('blocked');
+    AssertTrue('The parent read lock must still be held.', Reader.Locked);
+    FreeAndNil(Reader);
+    RunWriterProbe('available');
+
+    Stream := TFileStream.Create(TablePath, fmOpenRead or fmShareDenyNone);
+    try
+      AssertEquals(Length(FixtureText), Stream.Size);
+      SetLength(Buffer, Stream.Size);
+      if Length(Buffer) <> 0 then Stream.ReadBuffer(Buffer[1], Length(Buffer));
+      AssertEquals(string(FixtureText), string(Buffer));
+    finally
+      Stream.Free;
+    end;
+    Stream := TFileStream.Create(TablePath + '.dbparadox.lock',
+      fmOpenRead or fmShareDenyNone);
+    try
+      AssertEquals('The lock file must remain empty.', 0, Stream.Size);
+    finally
+      Stream.Free;
+    end;
+    Inventory := TStringList.Create;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals(2, Inventory.Count);
+    AssertTrue(Inventory.IndexOf(TableName) >= 0);
+    AssertTrue(Inventory.IndexOf(TableName + '.dbparadox.lock') >= 0);
+  finally
+    ProbeProcess.Free;
+    Reader.Free;
+    Writer.Free;
+    Inventory.Free;
+    for I := 0 to 1 do
+    begin
+      if I = 0 then Expected := 'blocked' else Expected := 'available';
+      ResultPath := IncludeTrailingPathDelimiter(Directory) +
+        'writer-' + Expected + '.done';
+      if FileExists(ResultPath) and not DeleteFile(ResultPath) then
+        raise Exception.Create('Could not remove synthetic writer result.');
+    end;
+    if FileExists(TablePath + '.dbparadox.lock') and
+      not DeleteFile(TablePath + '.dbparadox.lock') then
+      raise Exception.Create('Could not remove synthetic lock file.');
+    if FileExists(TablePath) and not DeleteFile(TablePath) then
+      raise Exception.Create('Could not remove synthetic probe file.');
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove synthetic probe directory.');
   end;
 end;
 
