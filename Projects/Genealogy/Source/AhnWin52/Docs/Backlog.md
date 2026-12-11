@@ -223,11 +223,15 @@ enabling it in the product. Legacy shims remain reference/test material.
     family lock excludes a cooperative writer until release on both
     platforms. A synthetic sequential two-family operation showed that a
     reader holding all family read locks can still observe the intermediate
-    state if it starts between updates. A proposed tenant-wide contract is
-    documented, not implemented. Next, characterize its basic shared/exclusive
-    boundary with synthetic fixtures; missing locks, optional tables, aliases,
-    permissions and recovery remain unresolved. No tenant-wide product lock or
-    configured switch is enabled.
+    state if it starts between updates. A test-only shared/exclusive tenant
+    anchor refused a reader between two synthetic family updates; after both
+    updates the reader saw the completed state. Missing-anchor refusal, reader
+    failure cleanup and old-session retention also passed on both platforms.
+    This is synchronous and same-process, not a SQLDB writer or product
+    implementation. Next, characterize the tenant anchor across separate
+    processes on synthetic fixtures. Provisioning, optional tables, aliases,
+    permissions and recovery remain unresolved. No tenant-wide product lock
+    or configured switch is enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

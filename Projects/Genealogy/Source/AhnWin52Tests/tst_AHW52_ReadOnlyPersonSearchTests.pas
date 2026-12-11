@@ -3270,11 +3270,11 @@ const
     ('AWD.DB', 'MRG.DB', 'sour2.DB', 'new-person.db', 'new-marriage.db');
 var
   Id: TGUID;
-  Directory, Path: string;
+  Directory, Path, TenantAnchor: string;
   Before: array[0..4] of TMemoryStream;
   Readers: array[0..2] of TDBParadoxFamilyLock;
   OriginalMoved, ReplacementMoved: array[0..1] of Boolean;
-  Writer: TDBParadoxFamilyLock;
+  Writer, TenantWriter, TenantReader: TDBParadoxFamilyLock;
   Candidate: TPreviewInstrumentedDataModule;
   Session: TGenealogyTenantSession;
   Prepared, OldModule, FinalModule: TGenealogyDataModule;
@@ -3282,7 +3282,8 @@ var
   Inventory: TStringList;
   Entry: TSearchRec;
   People: TSearchPeople;
-  PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone: Boolean;
+  PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone,
+    Refused, Failed: Boolean;
   I, MoveError: Integer;
 
   function FilePath(Index: Integer): string;
@@ -3360,11 +3361,53 @@ var
     AssertEquals(MarriageYear, People[0].Partnerships[0].Year);
   end;
 
+  function AcquireTenantReader: TDBParadoxFamilyLock;
+  begin
+    Result := TDBParadoxFamilyLock.Create(TenantAnchor, True);
+    if not Result.Locked then
+    begin
+      FreeAndNil(Result);
+      raise EPreviewSyntheticRefusal.Create('Synthetic tenant anchor is absent.');
+    end;
+  end;
+
+  procedure AssertTenantWriterCanLock;
+  var
+    Probe: TDBParadoxFamilyLock;
+  begin
+    Probe := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(Probe.Locked);
+    finally
+      Probe.Free;
+    end;
+  end;
+
+  procedure AssertTenantWriterIsBlocked;
+  var
+    Probe: TDBParadoxFamilyLock;
+    Blocked: Boolean;
+  begin
+    Probe := nil;
+    Blocked := False;
+    try
+      try
+        Probe := TDBParadoxFamilyLock.Create(TenantAnchor);
+      except
+        on EDBParadoxFamilyLockError do Blocked := True;
+      end;
+    finally
+      Probe.Free;
+    end;
+    AssertTrue('The tenant reader must exclude the tenant writer.', Blocked);
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     'ahnwin-family-sequence-' + GUIDToString(Id);
   AssertTrue(CreateDir(Directory));
+  TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
   for I := 0 to 4 do Before[I] := nil;
   for I := 0 to 2 do Readers[I] := nil;
   for I := 0 to 1 do
@@ -3373,6 +3416,8 @@ begin
     ReplacementMoved[I] := False;
   end;
   Writer := nil;
+  TenantWriter := nil;
+  TenantReader := nil;
   Candidate := nil;
   Session := nil;
   FinalModule := nil;
@@ -3442,6 +3487,84 @@ begin
     CheckSnapshot(OldModule, 'Alpha', '1950');
     WriteLn(StdErr, 'Preview between cooperative family updates: first=',
       FirstDone, ' second=', SecondDone, ' attempt_error=', MoveError);
+    RestoreTables;
+
+    Refused := False;
+    try
+      TenantReader := AcquireTenantReader;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('A missing tenant anchor must fail closed.', Refused);
+    AssertFalse(FileExists(TenantAnchor + '.dbparadox.lock'));
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    with TFileStream.Create(TenantAnchor + '.dbparadox.lock', fmCreate) do Free;
+    Failed := False;
+    TenantReader := AcquireTenantReader;
+    try
+      AssertTenantWriterIsBlocked;
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 2;
+      try
+        Candidate.InitializeReadOnlyPersonSelection(Directory);
+      except
+        on EPreviewSyntheticFailure do Failed := True;
+      end;
+      AssertTrue('The injected preview failure must be reached.', Failed);
+    finally
+      FreeAndNil(Candidate);
+      FreeAndNil(TenantReader);
+    end;
+    AssertTenantWriterCanLock;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    FirstDone := False;
+    SecondDone := False;
+    MoveError := 0;
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(TenantWriter.Locked);
+      FirstDone := ReplaceUnderFamilyLock(0);
+      if FirstDone then
+      begin
+        Refused := False;
+        try
+          TenantReader := AcquireTenantReader;
+        except
+          on EDBParadoxFamilyLockError do Refused := True;
+        end;
+        AssertTrue('A reader between family updates must be refused.', Refused);
+        AssertTrue(TenantReader = nil);
+        AssertTrue(Session.ActiveDataModule = OldModule);
+        CheckSnapshot(OldModule, 'Alpha', '1950');
+        SecondDone := ReplaceUnderFamilyLock(1);
+      end;
+    finally
+      FreeAndNil(TenantReader);
+      FreeAndNil(TenantWriter);
+    end;
+    if FirstDone and SecondDone then
+    begin
+      TenantReader := AcquireTenantReader;
+      try
+        AssertTenantWriterIsBlocked;
+        FinalModule := TGenealogyDataModule.CreateNew(nil);
+        FinalModule.InitializeReadOnlyPersonSelection(Directory);
+        CheckSnapshot(FinalModule, 'Beta', '1965');
+      finally
+        FreeAndNil(FinalModule);
+        FreeAndNil(TenantReader);
+      end;
+      AssertTenantWriterCanLock;
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview tenant operation lease: first=', FirstDone,
+      ' second=', SecondDone, ' attempt_error=', MoveError);
     FreeAndNil(Session);
     RestoreTables;
 
@@ -3457,7 +3580,10 @@ begin
     finally
       FindClose(Entry);
     end;
-    AssertEquals('Unexpected files in synthetic directory.', 8, Inventory.Count);
+    AssertEquals('Unexpected files in synthetic directory.', 9, Inventory.Count);
+    AssertTrue(Inventory.IndexOf('tenant-operation.dbparadox.lock') >= 0);
+    After.LoadFromFile(TenantAnchor + '.dbparadox.lock');
+    AssertEquals(0, After.Size);
     for I := 0 to 4 do
     begin
       AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
@@ -3478,11 +3604,16 @@ begin
     FinalModule.Free;
     Session.Free;
     Writer.Free;
+    TenantReader.Free;
+    TenantWriter.Free;
     ReleaseReaders;
     RestoreTables;
     Inventory.Free;
     After.Free;
     for I := 0 to 4 do Before[I].Free;
+    Path := TenantAnchor + '.dbparadox.lock';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic tenant anchor.');
     for I := 0 to 4 do
     begin
       if I <= 2 then

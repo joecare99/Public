@@ -591,6 +591,27 @@ publisher. No real tenant, candidate activation, product build or full suite
 was involved. Linux used authenticated private Xvfb. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The sequential-family test now also prototypes a tenant-operation anchor
+entirely in test code. An absent anchor is refused without creating it; a
+pre-created anchor uses a shared reader and exclusive writer. While a
+synthetic writer holds the anchor over both family replacements, a reader
+between them is refused and the previous session remains usable. After writer
+release a shared reader opens the actual preview and sees both replacements;
+the exclusive anchor is refused during that read. An injected preview-open
+failure releases the reader anchor, after which an exclusive acquisition
+succeeds. The restored inventory includes five original synthetic table files,
+three empty family locks and one empty tenant lock; all table bytes are
+checked. Both replacements succeeded on both tested filesystems.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two optional BDE fixtures were unset; the C-locale test is Unix-only on
+Windows and Linux used a non-C locale. Linux used authenticated private Xvfb
+and private tmpfs. The new lease test is synchronous and same-process; it
+does not implement a real SQLDB writer, crash recovery or a product lock.
+No real tenant, candidate activation, product build or full suite was used.
+See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
