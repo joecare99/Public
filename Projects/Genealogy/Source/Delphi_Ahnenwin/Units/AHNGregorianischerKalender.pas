@@ -99,10 +99,13 @@ procedure TForm6.FormCreate(Sender: TObject);
 var
   Factor1, Factor2: Double;
 begin
-  { On a screen that is larger than 640 x 480 the form is scaled down. }
+  { Original 005CDB00/005CDB05: mov ecx,280 (640); mov edx,320 (800);
+    TWinControl.ScaleBy(M, D) therefore scales UP by 800/640 = 1.25 on a
+    screen larger than 640 x 480. The former 640/800 inversion made the
+    whole calendar form and its grids 20 percent too small. }
   if Screen.Width > 640 then
     if Screen.Height > 480 then
-      ScaleBy(640, 800);
+      ScaleBy(800, 640);
 
   { The row height and the column width of the three month grids are
     computed from the height of the character (18) and the width of the

@@ -8,30 +8,37 @@ a claim that the target architecture is already implemented.
 - The product project is `..\..\..\FPC\AHNWIN52.lpi` and its program entry is
   `..\..\..\FPC\AHNWIN52.lpr`. The older `Source\AhnWin52\AHNWIN51.lpi` is not
   the documented product entry point.
-- `..\AhnWin52Application.pas` has separate normal startup and
-  `--read-only <directory>` preview paths. Normal startup creates the legacy
-  data module/forms; the preview reads legacy Paradox tables into memory and
-  does not enable legacy editing forms.
-- Normal startup currently resolves its data directory from
-  `AHNWIN52_DATA_DIRECTORY` or falls back to the executable directory. The
-  environment-variable override is not an interactive tenant selector and
-  does not prove that every dataset uses the same provider/path configuration.
+- An argument-free launch with `AHNWIN52_DATA_DIRECTORY` unset or blank opens
+  the read-only preview without a tenant. The user selects one under
+  **Datei > Mandant öffnen/wechseln**; search is disabled until it opens.
+  The preview reads supported Paradox tables into memory. Its **Auswahl**
+  tab contains the search and tenant indicator; separate read-only tabs show
+  the available person, partnership and sibling snapshot. Other tabs clearly
+  report that they are unavailable. The preview does not enable the legacy
+  main form or editing; see [AW52-0032](Tickets/AW52-0032.md).
+- A nonblank `AHNWIN52_DATA_DIRECTORY` still selects the legacy data
+  module/forms. If its directory or required tables fail initial validation
+  on an argument-free launch, a warning is followed by the empty preview.
+  Other startup errors are not covered by this fallback. The variable is a
+  directory, not a password; its value is read as UTF-8.
+  `--read-only [directory]` continues to force the separate preview.
 - `..\AhnWin52\Services\ReadOnlyPersonSearch.pas` implements preview data
   reading and family lookup. Its encoding/collation/source-resolution
   restrictions are intentional safety/compatibility boundaries; retain them
   unless separately evidenced and tested.
-- `..\AhnWin52\DataModules\GenealogyDataModule.pas` exposes SQL datasets and
-  interim Paradox table usage. Existing adapters and DFM bindings do not prove
-  cross-provider behavior, safe write transactions or complete file-family
-  persistence.
+- `..\AhnWin52\DataModules\GenealogyDataModule.pas` owns a tenant-scoped
+  native DBParadox connection and transaction and binds its SQL datasets
+  read-only. A synthetic protected-table read passed on both platforms; this
+  does not prove complete protected-tenant reads, cross-provider behavior,
+  safe writes or complete file-family persistence.
 - FPCUnit sources live in `..\..\AhnWin52Tests`; current product validation and
   cross-platform availability must be established by the baseline ticket.
 - The user confirms the DBParadox checkout is
-  `C:\Projekte\Delphi\Components\Source\DBParadox`. The product LPI's relative
-  DBParadox path resolves elsewhere and is absent, while this machine's fresh
-  Windows build found the confirmed checkout through Lazarus registration.
-  Make that dependency resolution explicit/reproducible; do not rely on an
-  implicit machine-local registration for clean builds or redistribution.
+  `C:\Projekte\Delphi\Components\Source\DBParadox`. Product and test projects
+  use the registered Lazarus package; reproducible clean-machine registration
+  and redistribution terms remain open. The user prohibits any pxlib
+  dependency; the former `TParadox` datasets and package search paths were
+  removed from the product.
 - GEDCOM parser/model code and separate tests exist under
   `..\gedcom-import`, `..\Test_Gen` and `..\..\FPC\fpcTestGedComFile.lpi`, but
   they are not included in the main `AHNWIN52.lpi` unit/path list. Their
@@ -39,6 +46,22 @@ a claim that the target architecture is already implemented.
   conformance.
 
 ## Proposed runtime model
+
+### Reporting
+
+The user requires the new application to use LazReport and/or fpReport, not
+QuickReport. Existing QuickReport units and compatibility shims are legacy
+reference/test material, not a reporting dependency to introduce into the
+product. Existing LazReport/fpPDF work can be retained; fpPDF is a PDF
+backend, not a report engine. Do not claim fpReport integration until it is
+actually implemented and tested. Migrate each report workflow with its
+preview, printing, export and layout behavior verified before integration.
+
+The authoritative `FPC\AHNWIN52.lpi` no longer includes the QuickReport
+compatibility search path. Isolated full Windows and Linux builds succeeded
+without compiling the QuickReport compatibility units or `QRPrgres`; this is
+build evidence for the current product, not proof that all legacy report
+workflows have been migrated.
 
 ### Tenant session
 
@@ -54,8 +77,8 @@ an active tenant identity. Switching is a controlled lifecycle:
    open. On failure, leave the prior tenant usable or close cleanly; never show
    one tenant's data under another tenant's identity.
 
-Cancellation and a failed open do not count as a successful switch. Decide
-startup/recent-tenant persistence separately; any preference belongs in a
+Cancellation and a failed open do not count as a successful switch. Recent
+tenant persistence remains a separate decision; any preference belongs in a
 per-user writable configuration directory, not beside the executable.
 
 ### Provider boundary
@@ -76,6 +99,43 @@ Provider capability must be explicit. A read-only mode must never silently
 pretend that an incomplete or failed write succeeded. Required guarantees for
 each write include atomicity or recoverable staging, conflict behavior,
 indexes/memo sidecars, reopen correctness and errors/cancellation.
+
+### Protected-tenant credentials
+
+`AHNWIN52 --set-passwd` opens a masked local dialog with confirmation and
+explicitly persists the password for the current OS user; the flag accepts
+no password argument. On Windows it uses the same Generic Credential target,
+`AhnWin52Backup/ParadoxDatabasePassword`, and UTF-16LE blob as the supplied
+backup tool. On Linux it uses Secret Service with schema
+`org.ahnwin52.Credentials` and the target as the `target` attribute. Linux
+requires an available, unlocked, **encrypted persistent** keyring; the
+application cannot verify how a Secret Service backend is configured and
+never falls back to a plaintext file. The OS store can be accessed by other
+programs running as the same user; it is not protection against malware
+already acting as that user.
+
+The setup clears its controls and mutable buffers on completion or error,
+but managed-string, widget and OS memory copies cannot be guaranteed erased.
+The unused legacy password literal was removed from the active main-form
+source; historical and backup copies were not scrubbed.
+The credential-store API can read the stored value, but its consumption by
+DBParadox has not been established. The user assigned password handling to
+DBParadox, so AhnWin52 must not impose a separate authentication gate. The
+user-supplied backup tool's cipher is derived from GPL-2.0 pxlib. The
+component contains a Pascal cipher, but its provenance and distribution
+licensing are not established. Legacy Paradox table protection is not a
+modern confidentiality or access-control boundary.
+
+The existing legacy dialog is not wired to DBParadox and does not roll back
+earlier Add/Remove operations on cancel. The application-added rejection of
+encrypted tables has been removed; a synthetic encrypted read through the
+data module passed on both platforms. This does not establish correctness for
+all protected tenant tables or password authentication. The provider's explicit
+`ReadOnlyAccess` mode reads supported tables without creating sidecars or
+performing recovery, and rejects a pending journal or a coordinated writer.
+Non-DBParadox writers do not participate in this locking
+protocol and must be stopped before reading; their concurrency cannot be
+detected or guaranteed safe. AW52-0019 remains blocked on verified reads.
 
 ### Filesystem ownership and permissions
 
@@ -98,6 +158,47 @@ Resolve relative paths against the explicit tenant root rather than process
 current directory. Test spaces, Unicode, long paths where supported, missing
 files and access-denied errors on both target platforms.
 
+### Current path audit findings
+
+The proposed ownership rules above are not yet enforced in the legacy
+application:
+
+- The legacy FPC data-module path requires `AHNWIN52_DATA_DIRECTORY`; an
+  unconfigured argument-free launch instead opens the separate preview.
+  Static table names are resolved under the configured directory, with
+  ambiguous case-insensitive matches rejected; the data module assigns a
+  native connection/transaction and read-only flag to the datasets.
+  Dynamically assigned names, unsupported formats and a complete interactive
+  tenant lifecycle still need evidence.
+- The user designated legacy `par.cfg` read-only. The caption close action
+  now writes its existing 51-byte record to `par2.cfg` under the per-user
+  `GetAppConfigDir(False)` directory, not beside the executable. No FPC
+  reader or automatic migration was found. `FokoAbbreviationsForm` reads
+  `foko.abk` beside the executable as a static, read-only installation
+  resource, consistent with the Delphi path inventory. The unused hidden
+  file-list controls that streamed `C:\lazarus` were removed. Other path
+  behaviors still prevent a full read-only-install claim.
+- The close sequence no longer deletes `_q*.*`, `vorfa.txt` or `kn.txt` from
+  the process working directory. Such files are retained until their ownership
+  and safe cleanup are defined.
+- The separate read-only preview is narrower: it resolves the selected
+  directory to an absolute path, reads its supported tables only, and the
+  searched preview code does not write or change process CWD. Its startup
+  smoke tests used an unrelated working directory and a synthetic tenant;
+  broader installation and permission cases remain unverified.
+- `Unit16` and `Unit18` text-export handlers use selected save-dialog paths.
+  Unit18 writes an exclusively created sibling staging file and publishes it
+  only after the export closes successfully. Replacement does not preserve
+  prior destination permissions or ACL; Unix staging uses mode 0600 and
+  Windows staging inherits directory security. Cleanup is best effort and
+  crash durability and network-filesystem rename behavior are not established.
+  Unit16 recovery and broader permission and arbitrary-CWD behavior still
+  need end-to-end validation.
+  Apart from caption configuration, no active application-owned per-user
+  cache/log/temp root or complete backup destination was established. Do not
+  treat generic vendored-library helpers or reverse-engineered backup comments
+  as implemented backup behavior.
+
 ## Data safety
 
 ### Legacy Paradox
@@ -105,10 +206,11 @@ files and access-denied errors on both target platforms.
 Treat the full table file family as a unit: `.DB`, primary and secondary
 indexes, memo files and any required provider/lock files. An in-memory builder
 or primary-index test is not a production writer. Keep writes gated while
-secondary indexes, memo behavior, SQLDB DML, BDE reopen/lookup, crash-safe
+secondary indexes, memo behavior, SQLDB DML, crash-safe
 publication and Linux remain unverified. Consult the latest
-`..\..\..\DevOps\AhnWin-Next-Reconstruction-Slices.md` and linked evidence;
-do not copy historic pass counts into new acceptance evidence.
+`..\..\..\DevOps\AhnWin-Next-Reconstruction-Slices.md` as historical
+reconstruction evidence; the current AhnWin52 tickets supersede its BDE
+requirements. Do not copy historic pass counts into new acceptance evidence.
 
 ### Backup and restore
 

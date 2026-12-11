@@ -6,7 +6,7 @@ unit ReadOnlyPersonSearchForm;
 interface
 
 uses
-  Classes, Forms, StdCtrls, IndexedLookupContract, ReadOnlyPersonSearch;
+  Classes, Forms, StdCtrls, ComCtrls, IndexedLookupContract, ReadOnlyPersonSearch;
 
 type
   TReadOnlyPersonSearchForm = class(TForm)
@@ -15,15 +15,19 @@ type
     FPartnershipsAvailable: Boolean;
     FSourceMetadataAvailable: Boolean;
     FProvider: IIndexedLookupProvider;
-    FCandidateNumbers, FRelatedNumbers, FHistory: TTable9RecordNumbers;
+    FCandidateNumbers, FGivenNameMatches, FRelatedNumbers,
+      FHistory: TTable9RecordNumbers;
     FCurrentNumber: LongInt;
     FSurname, FGivenNames: TEdit;
     FCandidates, FRelated: TListBox;
     FSearchButton, FResetButton, FOpenRelated, FBack: TButton;
     FDetail: TMemo;
+    FPersonDetails, FPartnershipDetails, FSiblingDetails: TMemo;
+    FSelectionTab: TTabSheet;
     FStatus: TLabel;
     FActiveTenantLabel: TLabel;
     FActiveTenantDirectory: string;
+    FUpdatingCandidates: Boolean;
     procedure Search(Sender: TObject);
     procedure ClearSearch(Sender: TObject);
     procedure SelectTenant(Sender: TObject);
@@ -34,7 +38,10 @@ type
     procedure RelatedKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ResetNavigation;
     procedure ClearPerson;
+    procedure ShowOverview(Number: LongInt);
     procedure ShowPerson(const Person: TSearchPerson);
+  protected
+    function SelectTenantDirectory(out Directory: string): Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     procedure SetPeople(const People: TSearchPeople;
@@ -46,16 +53,76 @@ type
 implementation
 
 uses
-  SysUtils, Controls, ExtCtrls, LCLType, Dialogs, Menus,
-  PersonSearchLookupRequest;
+  SysUtils, Controls, ExtCtrls, LCLType, Dialogs, Menus;
+
+function HasTextDatePart(const Year, Month, Day: string): Boolean;
+var
+  Value: string;
+  I: SizeInt;
+begin
+  Value := Year + Month + Day;
+  for I := 1 to Length(Value) do
+    if not (Value[I] in ['0'..'9', ' ']) then Exit(True);
+  Result := False;
+end;
+
+function DisplayEventDate(const Year, Month, Day: string): string;
+begin
+  if (Year = '') and (Month = '') and (Day = '') then Exit('');
+  if HasTextDatePart(Year, Month, Day) then
+    Exit(Day + '.' + Month + '.' + Year);
+  if (Year <> '') and (Month = '') and (Day = '') then
+    Exit(Year);
+  Result := Format('%s / %s / %s (J/M/T)', [Year, Month, Day]);
+end;
 
 constructor TReadOnlyPersonSearchForm.Create(AOwner: TComponent);
 var
-  Panel, DetailsPanel, RelatedPanel, NavigationPanel: TPanel;
+  Panel, SearchPanel, DetailsPanel, RelatedPanel, NavigationPanel: TPanel;
   LabelControl: TLabel;
   Button: TButton;
   MainMenu: TMainMenu;
   FileMenu, OpenTenantItem: TMenuItem;
+  Pages: TPageControl;
+  SelectionTab, Tab: TTabSheet;
+
+  function AddTab(const AName, ACaption: string): TTabSheet;
+  begin
+    Result := TTabSheet.Create(Self);
+    Result.Name := AName;
+    Result.PageControl := Pages;
+    Result.Caption := ACaption;
+  end;
+
+  procedure AddUnavailableTab(const AName, ACaption: string);
+  var
+    UnavailableTab: TTabSheet;
+    MessageLabel: TLabel;
+  begin
+    UnavailableTab := AddTab(AName, ACaption);
+    MessageLabel := TLabel.Create(Self);
+    MessageLabel.Name := AName + 'Unavailable';
+    MessageLabel.Parent := UnavailableTab;
+    MessageLabel.Align := alTop;
+    MessageLabel.BorderSpacing.Around := 12;
+    MessageLabel.WordWrap := True;
+    MessageLabel.Caption := ACaption +
+      ' ist in der Nur-Lese-Vorschau noch nicht verfügbar.';
+  end;
+
+  function AddReadOnlyMemo(ATab: TTabSheet; const AName: string): TMemo;
+  begin
+    Result := TMemo.Create(Self);
+    Result.Name := AName;
+    Result.Parent := ATab;
+    Result.Align := alClient;
+    Result.BorderSpacing.Around := 12;
+    Result.ReadOnly := True;
+    Result.ScrollBars := ssAutoVertical;
+    Result.WordWrap := True;
+    Result.Clear;
+  end;
+
 begin
   inherited CreateNew(AOwner);
   Caption := 'AHNENWIN 5.2 – Personensuche (Nur-Lese-Vorschau)';
@@ -64,12 +131,6 @@ begin
   ClientHeight := 600;
   Constraints.MinWidth := 700;
   Constraints.MinHeight := 460;
-
-  Panel := TPanel.Create(Self);
-  Panel.Parent := Self;
-  Panel.Align := alTop;
-  Panel.Height := 112;
-  Panel.BevelOuter := bvNone;
 
   MainMenu := TMainMenu.Create(Self);
   FileMenu := TMenuItem.Create(MainMenu);
@@ -81,28 +142,76 @@ begin
   FileMenu.Add(OpenTenantItem);
   Menu := MainMenu;
 
-  FSurname := TEdit.Create(Self);
-  FSurname.Name := 'edtSurname';
-  FSurname.Parent := Panel;
-  FSurname.SetBounds(12, 32, 245, 25);
-  FGivenNames := TEdit.Create(Self);
-  FGivenNames.Name := 'edtGivenNames';
-  FGivenNames.Parent := Panel;
-  FGivenNames.SetBounds(269, 32, 200, 25);
+  Pages := TPageControl.Create(Self);
+  Pages.Name := 'pcPreview';
+  Pages.Parent := Self;
+  Pages.Align := alClient;
+  SelectionTab := AddTab('tabSelection', 'Auswahl');
+  FSelectionTab := SelectionTab;
+  AddUnavailableTab('tabEdit', 'Bearbeiten');
+  Tab := AddTab('tabPersonDetails', 'Details');
+  FPersonDetails := AddReadOnlyMemo(Tab, 'memPersonDetails');
+  Tab := AddTab('tabPartnerships', 'Ehen u.a.');
+  FPartnershipDetails := AddReadOnlyMemo(Tab, 'memPartnershipDetails');
+  Tab := AddTab('tabSiblings', 'Geschwister');
+  FSiblingDetails := AddReadOnlyMemo(Tab, 'memSiblingDetails');
+  AddUnavailableTab('tabText', 'Text');
+  AddUnavailableTab('tabAddress', 'Adresse');
+  AddUnavailableTab('tabPictures', 'Bilder');
+  Pages.ActivePage := SelectionTab;
+
+  Panel := TPanel.Create(Self);
+  Panel.Name := 'pnlTenantStatus';
+  Panel.Caption := '';
+  Panel.Parent := SelectionTab;
+  Panel.Align := alTop;
+  Panel.Height := 58;
+  Panel.BevelOuter := bvNone;
+
+  FActiveTenantLabel := TLabel.Create(Self);
+  FActiveTenantLabel.Name := 'lblActiveTenant';
+  FActiveTenantLabel.Parent := Panel;
+  FActiveTenantLabel.AutoSize := False;
+  FActiveTenantLabel.SetBounds(12, 10, 850, 18);
+  FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
+
   LabelControl := TLabel.Create(Self);
   LabelControl.Parent := Panel;
+  LabelControl.SetBounds(12, 32, 850, 18);
+  LabelControl.Caption := 'Nur-Lese-Vorschau; weitere Bereiche sind noch nicht verfügbar.';
+
+  SearchPanel := TPanel.Create(Self);
+  SearchPanel.Name := 'pnlSelectionSearch';
+  SearchPanel.Caption := '';
+  SearchPanel.Parent := SelectionTab;
+  SearchPanel.Align := alTop;
+  SearchPanel.Height := 88;
+  SearchPanel.BevelOuter := bvNone;
+
+  FSurname := TEdit.Create(Self);
+  FSurname.Name := 'edtSurname';
+  FSurname.Parent := SearchPanel;
+  FSurname.SetBounds(12, 32, 245, 25);
+  FSurname.Clear;
+  FGivenNames := TEdit.Create(Self);
+  FGivenNames.Name := 'edtGivenNames';
+  FGivenNames.Parent := SearchPanel;
+  FGivenNames.SetBounds(269, 32, 200, 25);
+  FGivenNames.Clear;
+  LabelControl := TLabel.Create(Self);
+  LabelControl.Parent := SearchPanel;
   LabelControl.Caption := '&Nachname oder Personen-Nr.';
   LabelControl.FocusControl := FSurname;
   LabelControl.SetBounds(12, 12, 245, 18);
   LabelControl := TLabel.Create(Self);
-  LabelControl.Parent := Panel;
-  LabelControl.Caption := '&Vornamen (exakt)';
+  LabelControl.Parent := SearchPanel;
+  LabelControl.Caption := '&Vornamen';
   LabelControl.FocusControl := FGivenNames;
   LabelControl.SetBounds(269, 12, 200, 18);
 
   Button := TButton.Create(Self);
   Button.Name := 'btnSearch';
-  Button.Parent := Panel;
+  Button.Parent := SearchPanel;
   Button.SetBounds(481, 30, 90, 28);
   Button.Caption := '&Suchen';
   Button.Default := True;
@@ -110,7 +219,7 @@ begin
   FSearchButton := Button;
   Button := TButton.Create(Self);
   Button.Name := 'btnReset';
-  Button.Parent := Panel;
+  Button.Parent := SearchPanel;
   Button.SetBounds(581, 30, 100, 28);
   Button.Caption := 'Z&urücksetzen';
   Button.OnClick := @ClearSearch;
@@ -118,16 +227,11 @@ begin
 
   FStatus := TLabel.Create(Self);
   FStatus.Name := 'lblStatus';
-  FStatus.Parent := Panel;
+  FStatus.Parent := SearchPanel;
   FStatus.SetBounds(12, 66, 660, 18);
-  FActiveTenantLabel := TLabel.Create(Self);
-  FActiveTenantLabel.Name := 'lblActiveTenant';
-  FActiveTenantLabel.Parent := Panel;
-  FActiveTenantLabel.AutoSize := False;
-  FActiveTenantLabel.SetBounds(12, 88, 850, 18);
-  FActiveTenantLabel.Caption := 'Mandant: (keiner geöffnet)';
+  FStatus.Caption := 'Bitte wählen Sie unter Datei einen Mandanten aus.';
   DetailsPanel := TPanel.Create(Self);
-  DetailsPanel.Parent := Self;
+  DetailsPanel.Parent := SelectionTab;
   DetailsPanel.Align := alBottom;
   DetailsPanel.Height := 270;
   DetailsPanel.BevelOuter := bvNone;
@@ -180,9 +284,10 @@ begin
   FDetail.ScrollBars := ssAutoVertical;
   FDetail.WordWrap := True;
   FDetail.BorderSpacing.Around := 12;
+  FDetail.Clear;
   FCandidates := TListBox.Create(Self);
   FCandidates.Name := 'lstCandidates';
-  FCandidates.Parent := Self;
+  FCandidates.Parent := SelectionTab;
   FCandidates.Align := alClient;
   FCandidates.BorderSpacing.Around := 12;
   FCandidates.OnSelectionChange := @ShowCandidate;
@@ -192,7 +297,6 @@ begin
   FResetButton.Enabled := False;
   FCandidates.Enabled := False;
   FRelated.Enabled := False;
-  ActiveControl := FSurname;
 end;
 
 procedure TReadOnlyPersonSearchForm.SetPeople(const People: TSearchPeople;
@@ -237,64 +341,83 @@ begin
   FActiveTenantLabel.Caption := UTF8String('Mandant: ' + NewDirectory);
 end;
 
-procedure TReadOnlyPersonSearchForm.SelectTenant(Sender: TObject);
+function TReadOnlyPersonSearchForm.SelectTenantDirectory(
+  out Directory: string): Boolean;
 var
   Dialog: TSelectDirectoryDialog;
 begin
+  Directory := '';
   Dialog := TSelectDirectoryDialog.Create(Self);
   try
     Dialog.Title := 'Mandantenverzeichnis öffnen';
     if DirectoryExists(FActiveTenantDirectory) then
       Dialog.InitialDir := FActiveTenantDirectory;
-    if Dialog.Execute then
-      OpenTenantDirectory(Dialog.FileName);
+    Result := Dialog.Execute;
+    if Result then
+      Directory := Dialog.FileName;
   finally
     Dialog.Free;
   end;
+end;
+
+procedure TReadOnlyPersonSearchForm.SelectTenant(Sender: TObject);
+var
+  Directory: string;
+begin
+  if SelectTenantDirectory(Directory) then
+    OpenTenantDirectory(Directory);
 end;
 
 procedure TReadOnlyPersonSearchForm.ClearSearch(Sender: TObject);
 begin
   FSurname.Clear;
   FGivenNames.Clear;
+  FGivenNameMatches := nil;
   FCandidateNumbers := nil;
   FCandidates.Clear;
   ResetNavigation;
   ClearPerson;
-  FStatus.Caption := 'Suche nach Personen-Nr. oder nach exaktem Namen.';
-  ActiveControl := FSurname;
+  FStatus.Caption := 'Suche nach Personen-Nr. oder Namensanfang.';
+  if FSurname.CanFocus then
+    ActiveControl := FSurname;
 end;
 
 procedure TReadOnlyPersonSearchForm.Search(Sender: TObject);
 var
   Number: LongInt;
-  SearchResult: TIndexedLookupResult;
   Person: TSearchPerson;
-  Key: string;
+  Key, GivenKey: string;
 begin
+  if FSelectionTab.PageControl.ActivePage <> FSelectionTab then Exit;
+  FGivenNameMatches := nil;
   FCandidateNumbers := nil;
   FCandidates.Clear;
   ResetNavigation;
   ClearPerson;
   FStatus.Caption := '';
   Key := Trim(FSurname.Text);
-  if Key = '' then
+  GivenKey := Trim(FGivenNames.Text);
+  if (Key = '') and (GivenKey = '') then
   begin
-    FStatus.Caption := 'Bitte Nachnamen oder Personen-Nr. eingeben.';
+    FStatus.Caption := 'Bitte Namen oder Personen-Nr. eingeben.';
     Exit;
   end;
   if not Assigned(FProvider) then Exit;
   try
-    if TryStrToInt(Key, Number) then
+    if Key = '' then
     begin
-      if FPeople.TryGetPerson(Number, Person) then
-        SearchResult := CreateIndexedLookupResult([Number])
+      FGivenNameMatches := FPeople.FindPreviewGivenNameMatches(GivenKey);
+      if Length(FGivenNameMatches) > 0 then
+        Number := FGivenNameMatches[0]
       else
-        SearchResult := CreateIndexedLookupResult([]);
+        Number := 0;
+    end
+    else if TryStrToInt(Key, Number) then
+    begin
+      if not FPeople.TryGetPerson(Number, Person) then Number := 0;
     end
     else
-      SearchResult := FindPersonSearchCandidates(FProvider, Key,
-        Trim(FGivenNames.Text));
+      Number := FPeople.FindPreviewPerson(Key, GivenKey);
   except
     on E: EReadOnlyPersonSearch do
     begin
@@ -302,28 +425,78 @@ begin
       Exit;
     end;
   end;
-  FCandidateNumbers := SearchResult.CandidateRecordNumbers;
+  if (Number = 0) or not FPeople.TryGetPerson(Number, Person) then
+    FStatus.Caption := 'Keine Person gefunden.'
+  else
+  begin
+    ShowOverview(Number);
+    ShowPerson(Person);
+    if Length(FGivenNameMatches) > 0 then
+      FStatus.Caption := 'Vornamensuche: passende Personen.'
+    else
+      FStatus.Caption := 'Person ausgewählt; weitere Personen in der Liste.';
+  end;
+end;
+
+procedure TReadOnlyPersonSearchForm.ShowOverview(Number: LongInt);
+var
+  I, Selected: Integer;
+  MatchIndex, StartIndex, Count: SizeInt;
+  Person: TSearchPerson;
+  BirthDate: string;
+  Numbers: TTable9RecordNumbers;
+begin
+  if Length(FGivenNameMatches) > 0 then
+  begin
+    MatchIndex := 0;
+    while (MatchIndex < Length(FGivenNameMatches)) and
+      (FGivenNameMatches[MatchIndex] <> Number) do Inc(MatchIndex);
+    if MatchIndex = Length(FGivenNameMatches) then
+    begin
+      FUpdatingCandidates := True;
+      try
+        FCandidates.ItemIndex := -1;
+      finally
+        FUpdatingCandidates := False;
+      end;
+      FStatus.Caption := 'Verknüpfte Person außerhalb der Vornamensuche.';
+      Exit;
+    end;
+    Count := Length(FGivenNameMatches);
+    if Count > 20 then Count := 20;
+    StartIndex := MatchIndex - 10;
+    if StartIndex < 0 then StartIndex := 0;
+    if StartIndex > Length(FGivenNameMatches) - Count then
+      StartIndex := Length(FGivenNameMatches) - Count;
+    Numbers := Copy(FGivenNameMatches, StartIndex, Count);
+    FStatus.Caption := 'Vornamensuche: passende Personen.';
+  end
+  else
+    Numbers := FPeople.GetOverview(Number);
+  FUpdatingCandidates := True;
   FCandidates.Items.BeginUpdate;
   try
-    for Number in FCandidateNumbers do
+    FCandidateNumbers := Numbers;
+    FCandidates.Clear;
+    Selected := -1;
+    for I := 0 to High(FCandidateNumbers) do
     begin
-      if not FPeople.TryGetPerson(Number, Person) then
-        raise EInvalidLookupResult.Create('Unknown person in candidate list.');
+      if not FPeople.TryGetPerson(FCandidateNumbers[I], Person) then
+        raise EInvalidLookupResult.Create('Unknown person in overview.');
+      if HasTextDatePart(Person.BirthYear, Person.BirthMonth, Person.BirthDay) then
+        BirthDate := DisplayEventDate(Person.BirthYear, Person.BirthMonth, Person.BirthDay)
+      else
+        BirthDate := Person.BirthYear;
       FCandidates.Items.Add(Format('%d – %s, %s (%s)',
-        [Number, Person.Surname, Person.GivenNames, Person.BirthYear]));
+        [Person.Number, Person.Surname, Person.GivenNames, BirthDate]));
+      if Person.Number = Number then Selected := I;
     end;
+    FCandidates.ItemIndex := Selected;
+    if Selected > 5 then FCandidates.TopIndex := Selected - 5
+    else FCandidates.TopIndex := 0;
   finally
     FCandidates.Items.EndUpdate;
-  end;
-  case SearchResult.Kind of
-    ilrkNotFound: FStatus.Caption := 'Keine Person gefunden.';
-    ilrkSingleCandidate:
-      begin
-        FStatus.Caption := 'Eine Person gefunden.';
-        FCandidates.ItemIndex := 0;
-        ShowCandidate(nil, False);
-      end;
-    ilrkCandidateList: FStatus.Caption := 'Mehrere Treffer. Bitte eine Person auswählen.';
+    FUpdatingCandidates := False;
   end;
 end;
 
@@ -332,11 +505,13 @@ var
   Index: Integer;
   Person: TSearchPerson;
 begin
+  if FUpdatingCandidates then Exit;
   Index := FCandidates.ItemIndex;
   if (Index >= 0) and (Index < Length(FCandidateNumbers)) and
      FPeople.TryGetPerson(FCandidateNumbers[Index], Person) then
   begin
     ResetNavigation;
+    ShowOverview(Person.Number);
     ShowPerson(Person);
   end
   else
@@ -359,6 +534,9 @@ begin
   FRelated.Clear;
   FOpenRelated.Enabled := False;
   FDetail.Clear;
+  FPersonDetails.Clear;
+  FPartnershipDetails.Clear;
+  FSiblingDetails.Clear;
 end;
 
 procedure TReadOnlyPersonSearchForm.RelatedSelectionChanged(Sender: TObject; User: Boolean);
@@ -387,6 +565,7 @@ begin
      not FPeople.TryGetPerson(FRelatedNumbers[Index], Person) then Exit;
   SetLength(FHistory, Length(FHistory) + 1);
   FHistory[High(FHistory)] := FCurrentNumber;
+  ShowOverview(Person.Number);
   ShowPerson(Person);
   FBack.Enabled := True;
   ActiveControl := FRelated;
@@ -399,6 +578,7 @@ begin
   if Length(FHistory) = 0 then Exit;
   if not FPeople.TryGetPerson(FHistory[High(FHistory)], Person) then Exit;
   SetLength(FHistory, Length(FHistory) - 1);
+  ShowOverview(Person.Number);
   ShowPerson(Person);
   FBack.Enabled := Length(FHistory) > 0;
   if not FBack.Enabled then ActiveControl := FCandidates;
@@ -412,6 +592,8 @@ var
   Children, Siblings: TSearchFamilyMembers;
   ListedPartners: array of LongInt;
   ListedPartnerCount: SizeInt;
+  ActiveDetail: TMemo;
+  PersonHeading: string;
 
   function PersonReference(const Entry: TSearchPerson): string;
   var
@@ -425,7 +607,10 @@ var
   procedure AddValue(const LabelText, Value: string);
   begin
     if Value <> '' then
+    begin
       FDetail.Lines.Add(LabelText + ': ' + Value);
+      ActiveDetail.Lines.Add(LabelText + ': ' + Value);
+    end;
   end;
 
   procedure AddRelated(const Role: string; const Relative: TSearchPerson);
@@ -439,14 +624,7 @@ var
   var
     DateText: string;
   begin
-    DateText := '';
-    if (Year <> '') or (Month <> '') or (Day <> '') then
-    begin
-      if (Year <> '') and (Month = '') and (Day = '') then
-        DateText := Year
-      else
-        DateText := Format('%s / %s / %s (J/M/T)', [Year, Month, Day]);
-    end;
+    DateText := DisplayEventDate(Year, Month, Day);
     if Place <> '' then
     begin
       if DateText <> '' then DateText := DateText + PlaceSeparator;
@@ -586,6 +764,7 @@ var
   begin
     if Length(Members) = 0 then Exit;
     FDetail.Lines.Add(Heading + ':');
+    ActiveDetail.Lines.Add(Heading + ':');
     for Member in Members do
       if FPeople.TryGetPerson(Member.Number, Relative) then
       begin
@@ -600,6 +779,7 @@ var
             Value := Value + PlaceSeparator + 'gemeinsame Mutter';
         end;
         FDetail.Lines.Add('  ' + Value);
+        ActiveDetail.Lines.Add('  ' + Value);
         if ShowSharedParents then AddRelated('Geschwister', Relative)
         else AddRelated('Kind', Relative);
       end;
@@ -614,8 +794,13 @@ begin
   FRelated.Items.BeginUpdate;
   FDetail.Lines.BeginUpdate;
   try
-    FDetail.Lines.Add(Format('Nr. %d – %s, %s',
-      [Person.Number, Person.Surname, Person.GivenNames]));
+    PersonHeading := Format('Nr. %d – %s, %s',
+      [Person.Number, Person.Surname, Person.GivenNames]);
+    FDetail.Lines.Add(PersonHeading);
+    FPersonDetails.Lines.Add(PersonHeading);
+    FPartnershipDetails.Lines.Add(PersonHeading);
+    FSiblingDetails.Lines.Add(PersonHeading);
+    ActiveDetail := FPersonDetails;
     AddEvent('Geburt', Person.BirthYear, Person.BirthMonth, Person.BirthDay,
       Person.BirthPlace);
     AddEvent('Taufe', Person.BaptismYear, Person.BaptismMonth, Person.BaptismDay,
@@ -628,16 +813,26 @@ begin
       Person.BurialPlace);
     AddParent('Vater', Person.FatherNumber, Person.FatherFieldUnavailable);
     AddParent('Mutter', Person.MotherNumber, Person.MotherFieldUnavailable);
+    ActiveDetail := FPartnershipDetails;
     if FPartnershipsAvailable then
     begin
       if Length(Person.Partnerships) = 0 then
-        FDetail.Lines.Add('Keine Verbindungen eingetragen.')
+      begin
+        FDetail.Lines.Add('Keine Verbindungen eingetragen.');
+        FPartnershipDetails.Lines.Add('Keine Verbindungen eingetragen.');
+      end
       else
         for Partnership in Person.Partnerships do AddPartnership(Partnership);
-    end;
+    end
+    else
+      FPartnershipDetails.Lines.Add('Verbindungsdaten (MRG.DB) nicht verfügbar.');
     FPeople.GetFamily(Person.Number, Children, Siblings);
     AddFamily('Kinder', Children, False);
+    ActiveDetail := FSiblingDetails;
     AddFamily('Geschwister', Siblings, True);
+    if Length(Siblings) = 0 then
+      FSiblingDetails.Lines.Add(
+        'Keine Geschwister aus verfügbaren Elternverweisen ermittelt.');
   finally
     FDetail.Lines.EndUpdate;
     FRelated.Items.EndUpdate;

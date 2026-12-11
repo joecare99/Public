@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, LCLType, Forms, Controls, ComCtrls, ExtCtrls, StdCtrls,
-  Grids, FileCtrl, DbCtrls, DBGrids, GenealogyDataModule,
+  Grids, DbCtrls, DBGrids, GenealogyDataModule,
   GenealogyDataModuleAccess;
 
 type
@@ -49,8 +49,6 @@ type
     Label80: TLabel;
     Label81: TLabel;
     Edit7: TEdit;
-    FileListBox2: TFileListBox;
-    FileListBox1: TFileListBox;
     Memo1: TMemo;
     DBNavigator1: TDBNavigator;
     DBEdit2: TDBEdit;

@@ -32,10 +32,11 @@ type
     { Private declarations }
     {$IFDEF FPC}
     FReportPreviewWorkflow: IFokoListReportWorkflow;
+    FOwnedFokoReportDataSet: TDataSet;
     {$ENDIF}
   protected
     {$IFDEF FPC}
-    /// Returns the legacy caller-owned FOKO dataset; virtual for isolated dispatch tests.
+    /// Returns a read-only DBF snapshot for reports or the legacy caller-owned dataset.
     function GetFokoReportDataSet: TDataSet; virtual;
     {$ENDIF}
   public
@@ -62,7 +63,8 @@ implementation
 {$ENDIF} 
 
 uses
-  GenealogyDataModule, FokoRowDeletionService;
+  GenealogyDataModule, FokoRowDeletionService
+  {$IFDEF FPC}, FokoDbfReportDataSet{$ENDIF};
 
 { ASM listing resource map; extracted from commented binary evidence only.
 Database/provider: DB.TDataSet.First(TDataSet);;
@@ -388,13 +390,20 @@ procedure TForm21.SpeedButton2Click(Sender : TObject);
 {$IFDEF FPC}
 var
   workflow: IFokoListReportWorkflow;
+  reportDataSet: TDataSet;
 {$ENDIF}
 begin
 {$IFDEF FPC}
   workflow := FReportPreviewWorkflow;
   if workflow = nil then
     workflow := TFokoListReportWorkflow.Create;
-  workflow.Preview(GetFokoReportDataSet);
+  reportDataSet := GetFokoReportDataSet;
+  try
+    workflow.Preview(reportDataSet);
+  finally
+    if reportDataSet = FOwnedFokoReportDataSet then
+      FreeAndNil(FOwnedFokoReportDataSet);
+  end;
 {$ELSE}
 (*
 005CBE74   53                     push    ebx
@@ -539,7 +548,22 @@ end;
 
 {$IFDEF FPC}
 function TForm21.GetFokoReportDataSet: TDataSet;
+var
+  tableName, databaseDirectory: string;
 begin
+  FreeAndNil(FOwnedFokoReportDataSet);
+  tableName := DataModule2.Table20.TableName;
+  if (DataModule2.Table20.Database <> nil) and
+    SameText(ExtractFileExt(tableName), '.DBF') then
+  begin
+    databaseDirectory := DataModule2.Table20.Database.DatabaseName;
+    if Trim(databaseDirectory) = '' then
+      raise EFokoDbfDataSetError.Create(
+        'The active tenant directory is unavailable for the FOKO DBF report.');
+    FOwnedFokoReportDataSet := CreateFokoDbfReportDataSet(
+      IncludeTrailingPathDelimiter(databaseDirectory) + tableName);
+    Exit(FOwnedFokoReportDataSet);
+  end;
   Result := DataModule2.Table20;
 end;
 {$ENDIF}

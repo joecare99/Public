@@ -1,0 +1,1389 @@
+Non-compiled evidence preserved before removing inert TForm1 adapters.
+Source: frmAhnenWinMain.pas. Both Pascal method bodies contained no
+executable statements outside the commented historical DeDe listings.
+The listings describe the original binary and remain inactive.
+
+===== TForm1.ComboBox20Exit =====
+
+{ ASM listing resource map; extracted from commented binary evidence only.
+UI/forms: TForm1.ComboBox1 (TComboBox); TForm1.ComboBox16 (TComboBox); TForm1.ComboBox17
+    (TComboBox); TForm1.ComboBox18 (TComboBox); TForm1.ComboBox19 (TComboBox); TForm1.ComboBox2
+    (TDBComboBox); TForm1.ComboBox20 (TComboBox); TForm1.ComboBox21 (TComboBox); TForm1.ComboBox22
+    (TComboBox); TForm1.ComboBox23 (TComboBox); TForm1.ComboBox24 (TComboBox); TForm1.ComboBox25
+    (TComboBox); TForm1.ComboBox26 (TComboBox); TForm1.ComboBox3 (TDBComboBox); TForm1.ComboBox6
+    (TComboBox); TForm1.ComboBox7 (TComboBox); TForm1.ComboBox8 (TComboBox); TForm1.ComboBox9
+    (TComboBox)
+Database/provider: DB.TDataSet.Append(TDataSet);; DB.TDataSet.Edit(TDataSet);;
+    DB.TDataSet.First(TDataSet);; DB.TDataSet.Open(TDataSet);;
+    DBTables.TSession.OpenDatabase(TSession;AnsiString):TDatabase;;
+    DBTables.TTable.FindKey(TTable;arrayofTVarRec;arrayofTVarRec;0..-1):Boolean;
+Global state: GlobalVar_0061DF08
+Unresolved field offsets: OFFS_0080; OFFS_00CC; OFFS_0424; OFFS_0438; OFFS_0450; OFFS_0454;
+    OFFS_0458; OFFS_045C; OFFS_0A44
+Project calls: Unit_00408494.Proc_00409448
+Framework/API calls: Controls.TControl.GetText(TControl):TCaption;; method TStrings.Add(string)
+Strings/files/dialog text: '_^[��]�'; 'ort_'
+  Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
+  This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
+}
+procedure TForm1.ComboBox20Exit(Sender : TObject);
+begin
+(*
+0060C6F0   55                     push    ebp
+0060C6F1   8BEC                   mov     ebp, esp
+0060C6F3   B905000000             mov     ecx, $00000005
+0060C6F8   6A00                   push    $00
+0060C6FA   6A00                   push    $00
+0060C6FC   49                     dec     ecx
+0060C6FD   75F9                   jnz     0060C6F8
+0060C6FF   51                     push    ecx
+0060C700   53                     push    ebx
+0060C701   56                     push    esi
+0060C702   57                     push    edi
+0060C703   8BF2                   mov     esi, edx
+0060C705   8BD8                   mov     ebx, eax
+0060C707   33C0                   xor     eax, eax
+0060C709   55                     push    ebp
+0060C70A   68C5CB6000             push    $0060CBC5
+
+***** TRY
+|
+0060C70F   64FF30                 push    dword ptr fs:[eax]
+0060C712   648920                 mov     fs:[eax], esp
+0060C715   8D45FC                 lea     eax, [ebp-$04]
+
+* Reference to: System.@LStrClr(void;void);
+|
+0060C718   E84B84DFFF             call    00404B68
+
+* Reference to control TForm1.ComboBox1 : TComboBox
+|
+0060C71D   8BBBB8070000           mov     edi, [ebx+$07B8]
+0060C723   3BF7                   cmp     esi, edi
+0060C725   750F                   jnz     0060C736
+0060C727   8D55FC                 lea     edx, [ebp-$04]
+0060C72A   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060C72C   E8D302E4FF             call    0044CA04
+0060C731   E932010000             jmp     0060C868
+
+* Reference to control TForm1.ComboBox2 : TDBComboBox
+|
+0060C736   8BBBBC070000           mov     edi, [ebx+$07BC]
+0060C73C   3BF7                   cmp     esi, edi
+0060C73E   750F                   jnz     0060C74F
+0060C740   8D55FC                 lea     edx, [ebp-$04]
+0060C743   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060C745   E8BA02E4FF             call    0044CA04
+0060C74A   E919010000             jmp     0060C868
+
+* Reference to control TForm1.ComboBox3 : TDBComboBox
+|
+0060C74F   8BBBC0070000           mov     edi, [ebx+$07C0]
+0060C755   3BF7                   cmp     esi, edi
+0060C757   750F                   jnz     0060C768
+0060C759   8D55FC                 lea     edx, [ebp-$04]
+0060C75C   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060C75E   E8A102E4FF             call    0044CA04
+0060C763   E900010000             jmp     0060C868
+
+* Reference to control TForm1.ComboBox20 : TComboBox
+|
+0060C768   8BBB94080000           mov     edi, [ebx+$0894]
+0060C76E   3BF7                   cmp     esi, edi
+0060C770   754E                   jnz     0060C7C0
+0060C772   8D55FC                 lea     edx, [ebp-$04]
+0060C775   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060C777   E88802E4FF             call    0044CA04
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C77C   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C781   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060C783   8B8080000000           mov     eax, [eax+$0080]
+
+* Reference to: DB.TDataSet.Edit(TDataSet);
+|
+0060C789   E8522EEAFF             call    004AF5E0
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C78E   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C793   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0424
+|
+0060C795   8B8024040000           mov     eax, [eax+$0424]
+0060C79B   8B55FC                 mov     edx, [ebp-$04]
+0060C79E   8B08                   mov     ecx, [eax]
+0060C7A0   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C7A6   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C7AB   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060C7AD   8B8080000000           mov     eax, [eax+$0080]
+0060C7B3   8B10                   mov     edx, [eax]
+0060C7B5   FF9248020000           call    dword ptr [edx+$0248]
+0060C7BB   E9A8000000             jmp     0060C868
+
+* Reference to control TForm1.ComboBox21 : TComboBox
+|
+0060C7C0   8BBB98080000           mov     edi, [ebx+$0898]
+0060C7C6   3BF7                   cmp     esi, edi
+0060C7C8   754B                   jnz     0060C815
+0060C7CA   8D55FC                 lea     edx, [ebp-$04]
+0060C7CD   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060C7CF   E83002E4FF             call    0044CA04
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C7D4   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C7D9   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060C7DB   8B8080000000           mov     eax, [eax+$0080]
+
+* Reference to: DB.TDataSet.Edit(TDataSet);
+|
+0060C7E1   E8FA2DEAFF             call    004AF5E0
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C7E6   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C7EB   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0438
+|
+0060C7ED   8B8038040000           mov     eax, [eax+$0438]
+0060C7F3   8B55FC                 mov     edx, [ebp-$04]
+0060C7F6   8B08                   mov     ecx, [eax]
+0060C7F8   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C7FE   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C803   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060C805   8B8080000000           mov     eax, [eax+$0080]
+0060C80B   8B10                   mov     edx, [eax]
+0060C80D   FF9248020000           call    dword ptr [edx+$0248]
+0060C813   EB53                   jmp     0060C868
+
+* Reference to control TForm1.ComboBox22 : TComboBox
+|
+0060C815   8BBB9C080000           mov     edi, [ebx+$089C]
+0060C81B   3BF7                   cmp     esi, edi
+0060C81D   7549                   jnz     0060C868
+0060C81F   8D55FC                 lea     edx, [ebp-$04]
+0060C822   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060C824   E8DB01E4FF             call    0044CA04
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C829   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C82E   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060C830   8B8080000000           mov     eax, [eax+$0080]
+
+* Reference to: DB.TDataSet.Edit(TDataSet);
+|
+0060C836   E8A52DEAFF             call    004AF5E0
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C83B   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C840   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0450
+|
+0060C842   8B8050040000           mov     eax, [eax+$0450]
+0060C848   8B55FC                 mov     edx, [ebp-$04]
+0060C84B   8B08                   mov     ecx, [eax]
+0060C84D   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C853   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C858   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060C85A   8B8080000000           mov     eax, [eax+$0080]
+0060C860   8B10                   mov     edx, [eax]
+0060C862   FF9248020000           call    dword ptr [edx+$0248]
+0060C868   8D55F8                 lea     edx, [ebp-$08]
+0060C86B   8B45FC                 mov     eax, [ebp-$04]
+
+* Reference to: Unit_00408494.Proc_00409448
+|
+0060C86E   E8D5CBDFFF             call    00409448
+0060C873   837DF800               cmp     dword ptr [ebp-$08], +$00
+0060C877   0F86E4010000           jbe     0060CA61
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C87D   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C882   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_00CC
+|
+0060C884   8B80CC000000           mov     eax, [eax+$00CC]
+
+* Reference to: DB.TDataSet.Open(TDataSet);
+|
+0060C88A   E8F903EAFF             call    004ACC88
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C88F   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C894   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_00CC
+|
+0060C896   8B80CC000000           mov     eax, [eax+$00CC]
+
+* Possible String Reference to: 'ort_'
+|
+0060C89C   BADCCB6000             mov     edx, $0060CBDC
+
+* Reference to: DBTables.TSession.OpenDatabase(TSession;AnsiString):TDatabase;
+|
+0060C8A1   E8B662ECFF             call    004D2B5C
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C8A6   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C8AB   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_00CC
+|
+0060C8AD   8B80CC000000           mov     eax, [eax+$00CC]
+
+* Reference to: DB.TDataSet.First(TDataSet);
+|
+0060C8B3   E81C29EAFF             call    004AF1D4
+0060C8B8   8D55F4                 lea     edx, [ebp-$0C]
+0060C8BB   8B45FC                 mov     eax, [ebp-$04]
+
+* Reference to: Unit_00408494.Proc_00409448
+|
+0060C8BE   E885CBDFFF             call    00409448
+0060C8C3   837DF400               cmp     dword ptr [ebp-$0C], +$00
+0060C8C7   0F8694010000           jbe     0060CA61
+0060C8CD   8B45FC                 mov     eax, [ebp-$04]
+0060C8D0   8945EC                 mov     [ebp-$14], eax
+0060C8D3   C645F00B               mov     byte ptr [ebp-$10], $0B
+0060C8D7   8D55EC                 lea     edx, [ebp-$14]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060C8DA   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060C8DF   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_00CC
+|
+0060C8E1   8B80CC000000           mov     eax, [eax+$00CC]
+0060C8E7   33C9                   xor     ecx, ecx
+
+* Reference to: DBTables.TTable.FindKey(TTable;arrayofTVarRec;arrayofTVarRec;0..-1):Boolean;
+|
+0060C8E9   E87669ECFF             call    004D3264
+0060C8EE   84C0                   test    al, al
+0060C8F0   0F856B010000           jnz     0060CA61
+
+* Reference to control TForm1.ComboBox1 : TComboBox
+|
+0060C8F6   8B83B8070000           mov     eax, [ebx+$07B8]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C8FC   8B803C020000           mov     eax, [eax+$023C]
+0060C902   8B55FC                 mov     edx, [ebp-$04]
+0060C905   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C907   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox2 : TDBComboBox
+|
+0060C90A   8B83BC070000           mov     eax, [ebx+$07BC]
+
+* Reference to field TDBComboBox.Items : TStrings
+|
+0060C910   8B803C020000           mov     eax, [eax+$023C]
+0060C916   8B55FC                 mov     edx, [ebp-$04]
+0060C919   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C91B   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox3 : TDBComboBox
+|
+0060C91E   8B83C0070000           mov     eax, [ebx+$07C0]
+
+* Reference to field TDBComboBox.Items : TStrings
+|
+0060C924   8B803C020000           mov     eax, [eax+$023C]
+0060C92A   8B55FC                 mov     edx, [ebp-$04]
+0060C92D   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C92F   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox6 : TComboBox
+|
+0060C932   8B835C080000           mov     eax, [ebx+$085C]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C938   8B803C020000           mov     eax, [eax+$023C]
+0060C93E   8B55FC                 mov     edx, [ebp-$04]
+0060C941   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C943   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox7 : TComboBox
+|
+0060C946   8B8360080000           mov     eax, [ebx+$0860]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C94C   8B803C020000           mov     eax, [eax+$023C]
+0060C952   8B55FC                 mov     edx, [ebp-$04]
+0060C955   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C957   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox8 : TComboBox
+|
+0060C95A   8B8364080000           mov     eax, [ebx+$0864]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C960   8B803C020000           mov     eax, [eax+$023C]
+0060C966   8B55FC                 mov     edx, [ebp-$04]
+0060C969   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C96B   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox9 : TComboBox
+|
+0060C96E   8B8368080000           mov     eax, [ebx+$0868]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C974   8B803C020000           mov     eax, [eax+$023C]
+0060C97A   8B55FC                 mov     edx, [ebp-$04]
+0060C97D   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C97F   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox16 : TComboBox
+|
+0060C982   8B8384080000           mov     eax, [ebx+$0884]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C988   8B803C020000           mov     eax, [eax+$023C]
+0060C98E   8B55FC                 mov     edx, [ebp-$04]
+0060C991   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C993   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox17 : TComboBox
+|
+0060C996   8B8388080000           mov     eax, [ebx+$0888]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C99C   8B803C020000           mov     eax, [eax+$023C]
+0060C9A2   8B55FC                 mov     edx, [ebp-$04]
+0060C9A5   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C9A7   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox18 : TComboBox
+|
+0060C9AA   8B838C080000           mov     eax, [ebx+$088C]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C9B0   8B803C020000           mov     eax, [eax+$023C]
+0060C9B6   8B55FC                 mov     edx, [ebp-$04]
+0060C9B9   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C9BB   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox19 : TComboBox
+|
+0060C9BE   8B8390080000           mov     eax, [ebx+$0890]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C9C4   8B803C020000           mov     eax, [eax+$023C]
+0060C9CA   8B55FC                 mov     edx, [ebp-$04]
+0060C9CD   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C9CF   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox20 : TComboBox
+|
+0060C9D2   8B8394080000           mov     eax, [ebx+$0894]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C9D8   8B803C020000           mov     eax, [eax+$023C]
+0060C9DE   8B55FC                 mov     edx, [ebp-$04]
+0060C9E1   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C9E3   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox21 : TComboBox
+|
+0060C9E6   8B8398080000           mov     eax, [ebx+$0898]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060C9EC   8B803C020000           mov     eax, [eax+$023C]
+0060C9F2   8B55FC                 mov     edx, [ebp-$04]
+0060C9F5   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060C9F7   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox22 : TComboBox
+|
+0060C9FA   8B839C080000           mov     eax, [ebx+$089C]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CA00   8B803C020000           mov     eax, [eax+$023C]
+0060CA06   8B55FC                 mov     edx, [ebp-$04]
+0060CA09   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CA0B   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox26 : TComboBox
+|
+0060CA0E   8B83AC080000           mov     eax, [ebx+$08AC]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CA14   8B803C020000           mov     eax, [eax+$023C]
+0060CA1A   8B55FC                 mov     edx, [ebp-$04]
+0060CA1D   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CA1F   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CA22   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CA27   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_00CC
+|
+0060CA29   8B80CC000000           mov     eax, [eax+$00CC]
+
+* Reference to: DB.TDataSet.Append(TDataSet);
+|
+0060CA2F   E8F02CEAFF             call    004AF724
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CA34   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CA39   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0A44
+|
+0060CA3B   8B80440A0000           mov     eax, [eax+$0A44]
+0060CA41   8B55FC                 mov     edx, [ebp-$04]
+0060CA44   8B08                   mov     ecx, [eax]
+0060CA46   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CA4C   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CA51   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_00CC
+|
+0060CA53   8B80CC000000           mov     eax, [eax+$00CC]
+0060CA59   8B10                   mov     edx, [eax]
+0060CA5B   FF9248020000           call    dword ptr [edx+$0248]
+0060CA61   833D1459530201         cmp     dword ptr [$02535914], +$01
+0060CA68   0F852F010000           jnz     0060CB9D
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CA6E   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CA73   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060CA75   8B8080000000           mov     eax, [eax+$0080]
+
+* Reference to: DB.TDataSet.Edit(TDataSet);
+|
+0060CA7B   E8602BEAFF             call    004AF5E0
+
+* Reference to control TForm1.ComboBox20 : TComboBox
+|
+0060CA80   8BBB94080000           mov     edi, [ebx+$0894]
+0060CA86   3BF7                   cmp     esi, edi
+0060CA88   7522                   jnz     0060CAAC
+0060CA8A   8D55E8                 lea     edx, [ebp-$18]
+0060CA8D   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CA8F   E870FFE3FF             call    0044CA04
+0060CA94   8B55E8                 mov     edx, [ebp-$18]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CA97   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CA9C   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0424
+|
+0060CA9E   8B8024040000           mov     eax, [eax+$0424]
+0060CAA4   8B08                   mov     ecx, [eax]
+0060CAA6   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to control TForm1.ComboBox21 : TComboBox
+|
+0060CAAC   8BBB98080000           mov     edi, [ebx+$0898]
+0060CAB2   3BF7                   cmp     esi, edi
+0060CAB4   7522                   jnz     0060CAD8
+0060CAB6   8D55E4                 lea     edx, [ebp-$1C]
+0060CAB9   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CABB   E844FFE3FF             call    0044CA04
+0060CAC0   8B55E4                 mov     edx, [ebp-$1C]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CAC3   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CAC8   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0438
+|
+0060CACA   8B8038040000           mov     eax, [eax+$0438]
+0060CAD0   8B08                   mov     ecx, [eax]
+0060CAD2   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to control TForm1.ComboBox22 : TComboBox
+|
+0060CAD8   8BBB9C080000           mov     edi, [ebx+$089C]
+0060CADE   3BF7                   cmp     esi, edi
+0060CAE0   7522                   jnz     0060CB04
+0060CAE2   8D55E0                 lea     edx, [ebp-$20]
+0060CAE5   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CAE7   E818FFE3FF             call    0044CA04
+0060CAEC   8B55E0                 mov     edx, [ebp-$20]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CAEF   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CAF4   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0450
+|
+0060CAF6   8B8050040000           mov     eax, [eax+$0450]
+0060CAFC   8B08                   mov     ecx, [eax]
+0060CAFE   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to control TForm1.ComboBox23 : TComboBox
+|
+0060CB04   8BBBA0080000           mov     edi, [ebx+$08A0]
+0060CB0A   3BF7                   cmp     esi, edi
+0060CB0C   7522                   jnz     0060CB30
+0060CB0E   8D55DC                 lea     edx, [ebp-$24]
+0060CB11   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CB13   E8ECFEE3FF             call    0044CA04
+0060CB18   8B55DC                 mov     edx, [ebp-$24]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CB1B   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CB20   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0454
+|
+0060CB22   8B8054040000           mov     eax, [eax+$0454]
+0060CB28   8B08                   mov     ecx, [eax]
+0060CB2A   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to control TForm1.ComboBox24 : TComboBox
+|
+0060CB30   8BBBA4080000           mov     edi, [ebx+$08A4]
+0060CB36   3BF7                   cmp     esi, edi
+0060CB38   7522                   jnz     0060CB5C
+0060CB3A   8D55D8                 lea     edx, [ebp-$28]
+0060CB3D   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CB3F   E8C0FEE3FF             call    0044CA04
+0060CB44   8B55D8                 mov     edx, [ebp-$28]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CB47   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CB4C   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0458
+|
+0060CB4E   8B8058040000           mov     eax, [eax+$0458]
+0060CB54   8B08                   mov     ecx, [eax]
+0060CB56   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to control TForm1.ComboBox25 : TComboBox
+|
+0060CB5C   8BBBA8080000           mov     edi, [ebx+$08A8]
+0060CB62   3BF7                   cmp     esi, edi
+0060CB64   7522                   jnz     0060CB88
+0060CB66   8D55D4                 lea     edx, [ebp-$2C]
+0060CB69   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CB6B   E894FEE3FF             call    0044CA04
+0060CB70   8B55D4                 mov     edx, [ebp-$2C]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CB73   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CB78   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_045C
+|
+0060CB7A   8B805C040000           mov     eax, [eax+$045C]
+0060CB80   8B08                   mov     ecx, [eax]
+0060CB82   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CB88   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CB8D   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060CB8F   8B8080000000           mov     eax, [eax+$0080]
+0060CB95   8B10                   mov     edx, [eax]
+0060CB97   FF9248020000           call    dword ptr [edx+$0248]
+0060CB9D   33C0                   xor     eax, eax
+0060CB9F   5A                     pop     edx
+0060CBA0   59                     pop     ecx
+0060CBA1   59                     pop     ecx
+0060CBA2   648910                 mov     fs:[eax], edx
+
+****** FINALLY
+|
+
+* Possible String Reference to: '_^[��]�'
+|
+0060CBA5   68CCCB6000             push    $0060CBCC
+0060CBAA   8D45D4                 lea     eax, [ebp-$2C]
+0060CBAD   BA06000000             mov     edx, $00000006
+
+* Reference to: System.@LStrArrayClr(void;void;Integer);
+|
+0060CBB2   E8D57FDFFF             call    00404B8C
+0060CBB7   8D45F4                 lea     eax, [ebp-$0C]
+0060CBBA   BA03000000             mov     edx, $00000003
+
+* Reference to: System.@LStrArrayClr(void;void;Integer);
+|
+0060CBBF   E8C87FDFFF             call    00404B8C
+0060CBC4   C3                     ret
+
+
+* Reference to: System.@HandleFinally;
+|
+0060CBC5   E90279DFFF             jmp     004044CC
+0060CBCA   EBDE                   jmp     0060CBAA
+
+****** END
+|
+0060CBCC   5F                     pop     edi
+0060CBCD   5E                     pop     esi
+0060CBCE   5B                     pop     ebx
+0060CBCF   8BE5                   mov     esp, ebp
+0060CBD1   5D                     pop     ebp
+0060CBD2   C3                     ret
+
+*)
+end;
+
+===== TForm1.ComboBox11Exit =====
+
+{ ASM listing resource map; extracted from commented binary evidence only.
+UI/forms: TForm1.ComboBox11 (TComboBox); TForm1.ComboBox12 (TComboBox); TForm1.ComboBox13
+    (TComboBox); TForm1.ComboBox14 (TComboBox); TForm1.ComboBox15 (TComboBox); TForm1.ComboBox23
+    (TComboBox); TForm1.ComboBox24 (TComboBox); TForm1.ComboBox25 (TComboBox)
+Database/provider: DB.TDataSet.Append(TDataSet);; DB.TDataSet.Edit(TDataSet);;
+    DB.TDataSet.Open(TDataSet);; DBTables.TSession.OpenDatabase(TSession;AnsiString):TDatabase;;
+    DBTables.TTable.FindKey(TTable;arrayofTVarRec;arrayofTVarRec;0..-1):Boolean;
+Global state: GlobalVar_0061DF08
+Unresolved field offsets: OFFS_005C; OFFS_0080; OFFS_0454; OFFS_0458; OFFS_045C; OFFS_0530;
+    OFFS_05A0; OFFS_05A4; OFFS_05A8; OFFS_05AC; OFFS_05FC; OFFS_0A18
+Project calls: Unit_00408494.Proc_00409448
+Framework/API calls: Controls.TControl.GetText(TControl):TCaption;; method TStrings.Add(string)
+Strings/files/dialog text: '_^[��]�'; 'tit'; '�(u����_^[��]�'
+  Unknown: raw binary addresses, unlabelled object offsets, and indirect targets are unresolved.
+  This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
+}
+procedure TForm1.ComboBox11Exit(Sender : TObject);
+begin
+(*
+0060CBE4   55                     push    ebp
+0060CBE5   8BEC                   mov     ebp, esp
+0060CBE7   B905000000             mov     ecx, $00000005
+0060CBEC   6A00                   push    $00
+0060CBEE   6A00                   push    $00
+0060CBF0   49                     dec     ecx
+0060CBF1   75F9                   jnz     0060CBEC
+0060CBF3   51                     push    ecx
+0060CBF4   53                     push    ebx
+0060CBF5   56                     push    esi
+0060CBF6   57                     push    edi
+0060CBF7   8BF2                   mov     esi, edx
+0060CBF9   8BD8                   mov     ebx, eax
+0060CBFB   33C0                   xor     eax, eax
+0060CBFD   55                     push    ebp
+
+* Possible String Reference to: '�(u����_^[��]�'
+|
+0060CBFE   689FCF6000             push    $0060CF9F
+
+***** TRY
+|
+0060CC03   64FF30                 push    dword ptr fs:[eax]
+0060CC06   648920                 mov     fs:[eax], esp
+0060CC09   8D45FC                 lea     eax, [ebp-$04]
+
+* Reference to: System.@LStrClr(void;void);
+|
+0060CC0C   E8577FDFFF             call    00404B68
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CC11   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CC16   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_005C
+|
+0060CC18   8B405C                 mov     eax, [eax+$5C]
+
+* Reference to: DB.TDataSet.Edit(TDataSet);
+|
+0060CC1B   E8C029EAFF             call    004AF5E0
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CC20   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CC25   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0080
+|
+0060CC27   8B8080000000           mov     eax, [eax+$0080]
+
+* Reference to: DB.TDataSet.Edit(TDataSet);
+|
+0060CC2D   E8AE29EAFF             call    004AF5E0
+
+* Reference to control TForm1.ComboBox11 : TComboBox
+|
+0060CC32   8BBB70080000           mov     edi, [ebx+$0870]
+0060CC38   3BF7                   cmp     esi, edi
+0060CC3A   7535                   jnz     0060CC71
+0060CC3C   8D55FC                 lea     edx, [ebp-$04]
+0060CC3F   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CC41   E8BEFDE3FF             call    0044CA04
+0060CC46   8D55F8                 lea     edx, [ebp-$08]
+
+* Reference to control TForm1.ComboBox11 : TComboBox
+|
+0060CC49   8B8370080000           mov     eax, [ebx+$0870]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CC4F   E8B0FDE3FF             call    0044CA04
+0060CC54   8B55F8                 mov     edx, [ebp-$08]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CC57   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CC5C   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_05FC
+|
+0060CC5E   8B80FC050000           mov     eax, [eax+$05FC]
+0060CC64   8B08                   mov     ecx, [eax]
+0060CC66   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CC6C   E9A0010000             jmp     0060CE11
+
+* Reference to control TForm1.ComboBox12 : TComboBox
+|
+0060CC71   8BBB74080000           mov     edi, [ebx+$0874]
+0060CC77   3BF7                   cmp     esi, edi
+0060CC79   7535                   jnz     0060CCB0
+0060CC7B   8D55FC                 lea     edx, [ebp-$04]
+0060CC7E   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CC80   E87FFDE3FF             call    0044CA04
+0060CC85   8D55F4                 lea     edx, [ebp-$0C]
+
+* Reference to control TForm1.ComboBox12 : TComboBox
+|
+0060CC88   8B8374080000           mov     eax, [ebx+$0874]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CC8E   E871FDE3FF             call    0044CA04
+0060CC93   8B55F4                 mov     edx, [ebp-$0C]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CC96   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CC9B   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_05A0
+|
+0060CC9D   8B80A0050000           mov     eax, [eax+$05A0]
+0060CCA3   8B08                   mov     ecx, [eax]
+0060CCA5   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CCAB   E961010000             jmp     0060CE11
+
+* Reference to control TForm1.ComboBox13 : TComboBox
+|
+0060CCB0   8BBB78080000           mov     edi, [ebx+$0878]
+0060CCB6   3BF7                   cmp     esi, edi
+0060CCB8   7535                   jnz     0060CCEF
+0060CCBA   8D55FC                 lea     edx, [ebp-$04]
+0060CCBD   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CCBF   E840FDE3FF             call    0044CA04
+0060CCC4   8D55F0                 lea     edx, [ebp-$10]
+
+* Reference to control TForm1.ComboBox13 : TComboBox
+|
+0060CCC7   8B8378080000           mov     eax, [ebx+$0878]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CCCD   E832FDE3FF             call    0044CA04
+0060CCD2   8B55F0                 mov     edx, [ebp-$10]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CCD5   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CCDA   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_05A4
+|
+0060CCDC   8B80A4050000           mov     eax, [eax+$05A4]
+0060CCE2   8B08                   mov     ecx, [eax]
+0060CCE4   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CCEA   E922010000             jmp     0060CE11
+
+* Reference to control TForm1.ComboBox14 : TComboBox
+|
+0060CCEF   8BBB7C080000           mov     edi, [ebx+$087C]
+0060CCF5   3BF7                   cmp     esi, edi
+0060CCF7   7535                   jnz     0060CD2E
+0060CCF9   8D55FC                 lea     edx, [ebp-$04]
+0060CCFC   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CCFE   E801FDE3FF             call    0044CA04
+0060CD03   8D55EC                 lea     edx, [ebp-$14]
+
+* Reference to control TForm1.ComboBox14 : TComboBox
+|
+0060CD06   8B837C080000           mov     eax, [ebx+$087C]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CD0C   E8F3FCE3FF             call    0044CA04
+0060CD11   8B55EC                 mov     edx, [ebp-$14]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CD14   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CD19   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_05A8
+|
+0060CD1B   8B80A8050000           mov     eax, [eax+$05A8]
+0060CD21   8B08                   mov     ecx, [eax]
+0060CD23   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CD29   E9E3000000             jmp     0060CE11
+
+* Reference to control TForm1.ComboBox15 : TComboBox
+|
+0060CD2E   8BBB80080000           mov     edi, [ebx+$0880]
+0060CD34   3BF7                   cmp     esi, edi
+0060CD36   7535                   jnz     0060CD6D
+0060CD38   8D55FC                 lea     edx, [ebp-$04]
+0060CD3B   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CD3D   E8C2FCE3FF             call    0044CA04
+0060CD42   8D55E8                 lea     edx, [ebp-$18]
+
+* Reference to control TForm1.ComboBox15 : TComboBox
+|
+0060CD45   8B8380080000           mov     eax, [ebx+$0880]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CD4B   E8B4FCE3FF             call    0044CA04
+0060CD50   8B55E8                 mov     edx, [ebp-$18]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CD53   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CD58   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_05AC
+|
+0060CD5A   8B80AC050000           mov     eax, [eax+$05AC]
+0060CD60   8B08                   mov     ecx, [eax]
+0060CD62   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CD68   E9A4000000             jmp     0060CE11
+
+* Reference to control TForm1.ComboBox23 : TComboBox
+|
+0060CD6D   8BBBA0080000           mov     edi, [ebx+$08A0]
+0060CD73   3BF7                   cmp     esi, edi
+0060CD75   7532                   jnz     0060CDA9
+0060CD77   8D55FC                 lea     edx, [ebp-$04]
+0060CD7A   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CD7C   E883FCE3FF             call    0044CA04
+0060CD81   8D55E4                 lea     edx, [ebp-$1C]
+
+* Reference to control TForm1.ComboBox23 : TComboBox
+|
+0060CD84   8B83A0080000           mov     eax, [ebx+$08A0]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CD8A   E875FCE3FF             call    0044CA04
+0060CD8F   8B55E4                 mov     edx, [ebp-$1C]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CD92   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CD97   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0454
+|
+0060CD99   8B8054040000           mov     eax, [eax+$0454]
+0060CD9F   8B08                   mov     ecx, [eax]
+0060CDA1   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CDA7   EB68                   jmp     0060CE11
+
+* Reference to control TForm1.ComboBox24 : TComboBox
+|
+0060CDA9   8BBBA4080000           mov     edi, [ebx+$08A4]
+0060CDAF   3BF7                   cmp     esi, edi
+0060CDB1   7524                   jnz     0060CDD7
+0060CDB3   8D55FC                 lea     edx, [ebp-$04]
+0060CDB6   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CDB8   E847FCE3FF             call    0044CA04
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CDBD   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CDC2   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0458
+|
+0060CDC4   8B8058040000           mov     eax, [eax+$0458]
+0060CDCA   8B55FC                 mov     edx, [ebp-$04]
+0060CDCD   8B08                   mov     ecx, [eax]
+0060CDCF   FF91B0000000           call    dword ptr [ecx+$00B0]
+0060CDD5   EB3A                   jmp     0060CE11
+
+* Reference to control TForm1.ComboBox25 : TComboBox
+|
+0060CDD7   8BBBA8080000           mov     edi, [ebx+$08A8]
+0060CDDD   3BF7                   cmp     esi, edi
+0060CDDF   7530                   jnz     0060CE11
+0060CDE1   8D55FC                 lea     edx, [ebp-$04]
+0060CDE4   8BC7                   mov     eax, edi
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CDE6   E819FCE3FF             call    0044CA04
+0060CDEB   8D55E0                 lea     edx, [ebp-$20]
+
+* Reference to control TForm1.ComboBox25 : TComboBox
+|
+0060CDEE   8B83A8080000           mov     eax, [ebx+$08A8]
+
+* Reference to: Controls.TControl.GetText(TControl):TCaption;
+|
+0060CDF4   E80BFCE3FF             call    0044CA04
+0060CDF9   8B55E0                 mov     edx, [ebp-$20]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CDFC   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CE01   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_045C
+|
+0060CE03   8B805C040000           mov     eax, [eax+$045C]
+0060CE09   8B08                   mov     ecx, [eax]
+0060CE0B   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CE11   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CE16   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_005C
+|
+0060CE18   8B405C                 mov     eax, [eax+$5C]
+0060CE1B   8B10                   mov     edx, [eax]
+0060CE1D   FF9248020000           call    dword ptr [edx+$0248]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CE23   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CE28   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0530
+|
+0060CE2A   8B8030050000           mov     eax, [eax+$0530]
+
+* Reference to: DB.TDataSet.Open(TDataSet);
+|
+0060CE30   E853FEE9FF             call    004ACC88
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CE35   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CE3A   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0530
+|
+0060CE3C   8B8030050000           mov     eax, [eax+$0530]
+
+* Possible String Reference to: 'tit'
+|
+0060CE42   BAB8CF6000             mov     edx, $0060CFB8
+
+* Reference to: DBTables.TSession.OpenDatabase(TSession;AnsiString):TDatabase;
+|
+0060CE47   E8105DECFF             call    004D2B5C
+0060CE4C   8D55DC                 lea     edx, [ebp-$24]
+0060CE4F   8B45FC                 mov     eax, [ebp-$04]
+
+* Reference to: Unit_00408494.Proc_00409448
+|
+0060CE52   E8F1C5DFFF             call    00409448
+0060CE57   8B55DC                 mov     edx, [ebp-$24]
+0060CE5A   8D45FC                 lea     eax, [ebp-$04]
+
+* Reference to: System.@LStrLAsg(void;void;void;void);
+|
+0060CE5D   E89E7DDFFF             call    00404C00
+0060CE62   837DFC00               cmp     dword ptr [ebp-$04], +$00
+0060CE66   0F8608010000           jbe     0060CF74
+0060CE6C   8B45FC                 mov     eax, [ebp-$04]
+0060CE6F   8945D4                 mov     [ebp-$2C], eax
+0060CE72   C645D80B               mov     byte ptr [ebp-$28], $0B
+0060CE76   8D55D4                 lea     edx, [ebp-$2C]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CE79   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CE7E   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0530
+|
+0060CE80   8B8030050000           mov     eax, [eax+$0530]
+0060CE86   33C9                   xor     ecx, ecx
+
+* Reference to: DBTables.TTable.FindKey(TTable;arrayofTVarRec;arrayofTVarRec;0..-1):Boolean;
+|
+0060CE88   E8D763ECFF             call    004D3264
+0060CE8D   84C0                   test    al, al
+0060CE8F   0F85DF000000           jnz     0060CF74
+
+* Reference to control TForm1.ComboBox11 : TComboBox
+|
+0060CE95   8B8370080000           mov     eax, [ebx+$0870]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CE9B   8B803C020000           mov     eax, [eax+$023C]
+0060CEA1   8B55FC                 mov     edx, [ebp-$04]
+0060CEA4   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CEA6   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox12 : TComboBox
+|
+0060CEA9   8B8374080000           mov     eax, [ebx+$0874]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CEAF   8B803C020000           mov     eax, [eax+$023C]
+0060CEB5   8B55FC                 mov     edx, [ebp-$04]
+0060CEB8   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CEBA   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox13 : TComboBox
+|
+0060CEBD   8B8378080000           mov     eax, [ebx+$0878]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CEC3   8B803C020000           mov     eax, [eax+$023C]
+0060CEC9   8B55FC                 mov     edx, [ebp-$04]
+0060CECC   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CECE   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox14 : TComboBox
+|
+0060CED1   8B837C080000           mov     eax, [ebx+$087C]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CED7   8B803C020000           mov     eax, [eax+$023C]
+0060CEDD   8B55FC                 mov     edx, [ebp-$04]
+0060CEE0   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CEE2   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox15 : TComboBox
+|
+0060CEE5   8B8380080000           mov     eax, [ebx+$0880]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CEEB   8B803C020000           mov     eax, [eax+$023C]
+0060CEF1   8B55FC                 mov     edx, [ebp-$04]
+0060CEF4   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CEF6   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox23 : TComboBox
+|
+0060CEF9   8B83A0080000           mov     eax, [ebx+$08A0]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CEFF   8B803C020000           mov     eax, [eax+$023C]
+0060CF05   8B55FC                 mov     edx, [ebp-$04]
+0060CF08   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CF0A   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox24 : TComboBox
+|
+0060CF0D   8B83A4080000           mov     eax, [ebx+$08A4]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CF13   8B803C020000           mov     eax, [eax+$023C]
+0060CF19   8B55FC                 mov     edx, [ebp-$04]
+0060CF1C   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CF1E   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to control TForm1.ComboBox25 : TComboBox
+|
+0060CF21   8B83A8080000           mov     eax, [ebx+$08A8]
+
+* Reference to field TComboBox.Items : TStrings
+|
+0060CF27   8B803C020000           mov     eax, [eax+$023C]
+0060CF2D   8B55FC                 mov     edx, [ebp-$04]
+0060CF30   8B08                   mov     ecx, [eax]
+
+* Reference to method TStrings.Add(string)
+|
+0060CF32   FF5138                 call    dword ptr [ecx+$38]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CF35   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CF3A   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0530
+|
+0060CF3C   8B8030050000           mov     eax, [eax+$0530]
+
+* Reference to: DB.TDataSet.Append(TDataSet);
+|
+0060CF42   E8DD27EAFF             call    004AF724
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CF47   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CF4C   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0A18
+|
+0060CF4E   8B80180A0000           mov     eax, [eax+$0A18]
+0060CF54   8B55FC                 mov     edx, [ebp-$04]
+0060CF57   8B08                   mov     ecx, [eax]
+0060CF59   FF91B0000000           call    dword ptr [ecx+$00B0]
+
+* Reference to pointer to GlobalVar_0061DF08
+|
+0060CF5F   A13CCC6100             mov     eax, dword ptr [$0061CC3C]
+0060CF64   8B00                   mov     eax, [eax]
+
+* Reference to field GlobalVar_0061DF08.OFFS_0530
+|
+0060CF66   8B8030050000           mov     eax, [eax+$0530]
+0060CF6C   8B10                   mov     edx, [eax]
+0060CF6E   FF9248020000           call    dword ptr [edx+$0248]
+0060CF74   33C0                   xor     eax, eax
+0060CF76   5A                     pop     edx
+0060CF77   59                     pop     ecx
+0060CF78   59                     pop     ecx
+0060CF79   648910                 mov     fs:[eax], edx
+
+****** FINALLY
+|
+
+* Possible String Reference to: '_^[��]�'
+|
+0060CF7C   68A6CF6000             push    $0060CFA6
+0060CF81   8D45DC                 lea     eax, [ebp-$24]
+
+* Reference to: System.@LStrClr(void;void);
+|
+0060CF84   E8DF7BDFFF             call    00404B68
+0060CF89   8D45E0                 lea     eax, [ebp-$20]
+0060CF8C   BA07000000             mov     edx, $00000007
+
+* Reference to: System.@LStrArrayClr(void;void;Integer);
+|
+0060CF91   E8F67BDFFF             call    00404B8C
+0060CF96   8D45FC                 lea     eax, [ebp-$04]
+
+* Reference to: System.@LStrClr(void;void);
+|
+0060CF99   E8CA7BDFFF             call    00404B68
+0060CF9E   C3                     ret
+
+
+* Reference to: System.@HandleFinally;
+|
+0060CF9F   E92875DFFF             jmp     004044CC
+0060CFA4   EBDB                   jmp     0060CF81
+
+****** END
+|
+0060CFA6   5F                     pop     edi
+0060CFA7   5E                     pop     esi
+0060CFA8   5B                     pop     ebx
+0060CFA9   8BE5                   mov     esp, ebp
+0060CFAB   5D                     pop     ebp
+0060CFAC   C3                     ret
+
+*)
+end;

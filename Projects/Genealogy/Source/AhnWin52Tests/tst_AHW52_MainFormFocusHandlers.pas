@@ -144,15 +144,14 @@ begin
 end;
 
 var
-  HelpPromptDialogCount: Integer;
-  HelpPromptDialogText: string;
+  HelpMessageBoxCount: Integer;
+  HelpMessageBoxText: string;
 
-function RecordHelpPrompt(const DialogCaption, DialogMessage: string;
-  DialogType: Longint; Buttons: PLongint; ButtonCount, DefaultIndex,
-  EscapeResult: Longint; UseDefaultPos: Boolean; X, Y: Longint): Longint;
+function RecordHelpMessageBox(Text, DialogCaption: PChar;
+  Flags: Longint): Integer;
 begin
-  Inc(HelpPromptDialogCount);
-  HelpPromptDialogText := DialogMessage;
+  Inc(HelpMessageBoxCount);
+  HelpMessageBoxText := StrPas(Text);
   Result := 1;
 end;
 
@@ -160,26 +159,26 @@ procedure TTestAHW52MainFormFocusHandlers.
   TestHelpMenuDisplaysManualGuidanceWithoutShowingDialog;
 var
   mainForm: TForm1;
-  previousPromptDialogFunction: TPromptDialogFunction;
+  previousMessageBoxFunction: TMessageBoxFunction;
 begin
   Application.Initialize;
-  previousPromptDialogFunction := PromptDialogFunction;
-  PromptDialogFunction := @RecordHelpPrompt;
-  HelpPromptDialogCount := 0;
-  HelpPromptDialogText := '';
+  previousMessageBoxFunction := MessageBoxFunction;
+  MessageBoxFunction := @RecordHelpMessageBox;
+  HelpMessageBoxCount := 0;
+  HelpMessageBoxText := '';
   mainForm := nil;
   try
     mainForm := TForm1.CreateNew(nil);
     mainForm.Hilfe1Click(mainForm);
 
     AssertEquals('The help menu should show the manual guidance once.',
-      1, HelpPromptDialogCount);
+      1, HelpMessageBoxCount);
     AssertEquals(
       'Bitte die beiliegende Datei "Handbuch.pdf" benützen',
-      HelpPromptDialogText);
+      HelpMessageBoxText);
   finally
     mainForm.Free;
-    PromptDialogFunction := previousPromptDialogFunction;
+    MessageBoxFunction := previousMessageBoxFunction;
   end;
 end;
 

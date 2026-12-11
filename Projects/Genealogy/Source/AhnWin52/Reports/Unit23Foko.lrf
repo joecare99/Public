@@ -49,7 +49,7 @@
             <Left Value="57"/>
             <Top Value="43"/>
             <Width Value="511"/>
-            <Height Value="41"/>
+            <Height Value="62"/>
           </Size>
           <Flags Value="48"/>
           <Data>
@@ -75,11 +75,11 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="57"/>
-            <Top Value="84"/>
+            <Top Value="105"/>
             <Width Value="511"/>
-            <Height Value="11"/>
+            <Height Value="18"/>
           </Size>
-          <Flags Value="48"/>
+          <Flags Value="49"/>
           <Data>
             <Script Value=""/>
             <GapX Value="0"/>
@@ -131,7 +131,7 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="60"/>
-            <Top Value="64"/>
+            <Top Value="84"/>
             <Width Value="504"/>
             <Height Value="0"/>
           </Size>
@@ -157,7 +157,7 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="60"/>
-            <Top Value="81"/>
+            <Top Value="103"/>
             <Width Value="504"/>
             <Height Value="0"/>
           </Size>
@@ -209,12 +209,12 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="61"/>
-            <Top Value="49"/>
+            <Top Value="66"/>
             <Width Value="150"/>
-            <Height Value="13"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -265,12 +265,12 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="61"/>
-            <Top Value="66"/>
-            <Width Value="70"/>
-            <Height Value="10"/>
+            <Top Value="86"/>
+            <Width Value="80"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -320,13 +320,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="153"/>
-            <Top Value="67"/>
-            <Width Value="27"/>
-            <Height Value="10"/>
+            <Left Value="155"/>
+            <Top Value="86"/>
+            <Width Value="45"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -376,13 +376,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="182"/>
-            <Top Value="67"/>
-            <Width Value="23"/>
-            <Height Value="10"/>
+            <Left Value="205"/>
+            <Top Value="86"/>
+            <Width Value="33"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -432,13 +432,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="206"/>
-            <Top Value="67"/>
-            <Width Value="42"/>
-            <Height Value="10"/>
+            <Left Value="242"/>
+            <Top Value="86"/>
+            <Width Value="43"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -488,13 +488,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="243"/>
-            <Top Value="67"/>
-            <Width Value="139"/>
-            <Height Value="10"/>
+            <Left Value="290"/>
+            <Top Value="86"/>
+            <Width Value="103"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -544,13 +544,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="381"/>
-            <Top Value="67"/>
-            <Width Value="29"/>
-            <Height Value="10"/>
+            <Left Value="403"/>
+            <Top Value="86"/>
+            <Width Value="30"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -600,13 +600,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="411"/>
-            <Top Value="67"/>
-            <Width Value="35"/>
-            <Height Value="10"/>
+            <Left Value="437"/>
+            <Top Value="86"/>
+            <Width Value="22"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -656,13 +656,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="447"/>
-            <Top Value="67"/>
-            <Width Value="53"/>
-            <Height Value="10"/>
+            <Left Value="463"/>
+            <Top Value="86"/>
+            <Width Value="46"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -712,13 +712,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="501"/>
-            <Top Value="67"/>
-            <Width Value="53"/>
-            <Height Value="10"/>
+            <Left Value="513"/>
+            <Top Value="86"/>
+            <Width Value="45"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -769,12 +769,12 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="61"/>
-            <Top Value="83"/>
-            <Width Value="90"/>
-            <Height Value="11"/>
+            <Top Value="106"/>
+            <Width Value="80"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="3"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -824,13 +824,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="154"/>
-            <Top Value="83"/>
-            <Width Value="27"/>
-            <Height Value="11"/>
+            <Left Value="155"/>
+            <Top Value="106"/>
+            <Width Value="32"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -880,13 +880,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="182"/>
-            <Top Value="83"/>
-            <Width Value="23"/>
-            <Height Value="11"/>
+            <Left Value="205"/>
+            <Top Value="106"/>
+            <Width Value="33"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -936,13 +936,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="207"/>
-            <Top Value="83"/>
-            <Width Value="42"/>
-            <Height Value="11"/>
+            <Left Value="242"/>
+            <Top Value="106"/>
+            <Width Value="43"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -992,13 +992,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="249"/>
-            <Top Value="83"/>
-            <Width Value="139"/>
-            <Height Value="11"/>
+            <Left Value="290"/>
+            <Top Value="106"/>
+            <Width Value="103"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1048,13 +1048,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="387"/>
-            <Top Value="83"/>
-            <Width Value="29"/>
-            <Height Value="11"/>
+            <Left Value="403"/>
+            <Top Value="106"/>
+            <Width Value="30"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1104,13 +1104,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="417"/>
-            <Top Value="83"/>
-            <Width Value="35"/>
-            <Height Value="11"/>
+            <Left Value="437"/>
+            <Top Value="106"/>
+            <Width Value="22"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1160,13 +1160,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="453"/>
-            <Top Value="83"/>
-            <Width Value="53"/>
-            <Height Value="11"/>
+            <Left Value="463"/>
+            <Top Value="106"/>
+            <Width Value="46"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1216,13 +1216,13 @@
           <Typ Value="gtMemo"/>
           <StreamMode Value="0"/>
           <Size>
-            <Left Value="507"/>
-            <Top Value="83"/>
-            <Width Value="53"/>
-            <Height Value="11"/>
+            <Left Value="513"/>
+            <Top Value="106"/>
+            <Width Value="45"/>
+            <Height Value="16"/>
           </Size>
-          <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <Flags Value="3"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1273,12 +1273,12 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="61"/>
-            <Top Value="803"/>
+            <Top Value="801"/>
             <Width Value="110"/>
-            <Height Value="12"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1329,12 +1329,12 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="260"/>
-            <Top Value="803"/>
+            <Top Value="801"/>
             <Width Value="105"/>
-            <Height Value="12"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>
@@ -1385,12 +1385,12 @@
           <StreamMode Value="0"/>
           <Size>
             <Left Value="440"/>
-            <Top Value="803"/>
+            <Top Value="801"/>
             <Width Value="128"/>
-            <Height Value="12"/>
+            <Height Value="16"/>
           </Size>
           <Flags Value="1"/>
-          <FillColor Value="clWhite"/>
+          <FillColor Value="clNone"/>
           <Frames>
             <FrameColor Value="clBlack"/>
             <FrameStyle Value="frsSolid"/>

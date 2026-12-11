@@ -20,14 +20,21 @@ type
 implementation
 
 uses
-  Forms,
+  Forms
+  {$IFDEF MSWINDOWS},
   SingleColumnA4ReportForm,
   SingleColumnA4ReportVariantForm,
   FokoFilePrintForm,
-  TwoColumnA4ReportForm;
+  TwoColumnA4ReportForm
+  {$ENDIF};
 
 procedure TTestAHW52ReportCounterCallbacks.
   TestUnit5CounterDecrementsWithoutClamping;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('Legacy report forms use Windows-only APIs.');
+end;
+{$ELSE}
 var
   reportForm: TSingleColumnA4ReportForm;
   previousValue: LongInt;
@@ -47,9 +54,15 @@ begin
     reportForm.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TTestAHW52ReportCounterCallbacks.
   TestUnit15CounterDecrementsWithoutClamping;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('Legacy report forms use Windows-only APIs.');
+end;
+{$ELSE}
 var
   reportForm: TSingleColumnA4ReportVariantForm;
   previousValue: LongInt;
@@ -69,9 +82,15 @@ begin
     reportForm.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TTestAHW52ReportCounterCallbacks.
   TestUnit23CounterDecrementsWithoutClamping;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('Legacy report forms use Windows-only APIs.');
+end;
+{$ELSE}
 var
   reportForm: TFokoFilePrintForm;
   previousValue: LongInt;
@@ -91,9 +110,15 @@ begin
     reportForm.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TTestAHW52ReportCounterCallbacks.
   TestUnit25CounterDecrementsWithoutClamping;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('Legacy report forms use Windows-only APIs.');
+end;
+{$ELSE}
 var
   reportForm: TTwoColumnA4ReportForm;
   previousValue: LongInt;
@@ -113,6 +138,7 @@ begin
     reportForm.Free;
   end;
 end;
+{$ENDIF}
 
 initialization
   RegisterTest(TTestAHW52ReportCounterCallbacks);

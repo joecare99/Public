@@ -35,17 +35,22 @@ type
     procedure TestMissingDFMFieldIsReported;
     procedure TestUnit15FormCreatesOwnedLazReportBuilder;
     procedure TestPreparedPagesExposePdfPageContract;
+    procedure TestPreparedPageRendersSyntheticRows;
+    procedure TestPreparedPagesRenderDistinctContent;
+    procedure TestPreparedPageHonorsExistingCanvasClip;
     procedure TestUnit15ReportExportsPdfFromSyntheticRows;
   end;
 
 implementation
 
 uses
-  SysUtils, Classes, DB, BufDataset, Forms, Graphics, LR_Class, Types,
+  SysUtils, Classes, DB, BufDataset, Forms, Graphics, LR_Class, LCLIntf, LCLType,
   Unit15ListReport, Unit15GlobalSearchRows, Unit15VorlistRows,
   Unit15SingleColumnRows, Unit15SpitzbasRows,
   Unit15Table22Rows,
-  SingleColumnA4ReportVariantForm, ReportPdfContracts, MormotPdfReportWriter;
+  ReportPdfContracts
+  {$IFDEF MSWINDOWS}, SingleColumnA4ReportVariantForm
+    {$ENDIF};
 
 type
   TDisplayTextOverride = class
@@ -167,15 +172,73 @@ begin
     'AhnWin52-Unit15-' + GUIDToString(fileId) + '.pdf';
 end;
 
+function LastPosition(const ASubText, AText: AnsiString): SizeInt;
+var
+  index: SizeInt;
+begin
+  Result := 0;
+  for index := Length(AText) - Length(ASubText) + 1 downto 1 do
+    if Copy(AText, index, Length(ASubText)) = ASubText then
+      Exit(index);
+end;
+
+function HasValidLatestPdfXref(const APdf: AnsiString): Boolean;
+var
+  startXrefPosition: SizeInt;
+  xrefPosition: SizeInt;
+  valuePosition: SizeInt;
+  valueEnd: SizeInt;
+  xrefOffset: Int64;
+begin
+  Result := False;
+  startXrefPosition := LastPosition('startxref', APdf);
+  if startXrefPosition = 0 then
+    Exit;
+  valuePosition := startXrefPosition + Length('startxref');
+  while (valuePosition <= Length(APdf)) and
+    (APdf[valuePosition] in [#0..#32]) do
+    Inc(valuePosition);
+  valueEnd := valuePosition;
+  while (valueEnd <= Length(APdf)) and
+    (APdf[valueEnd] in ['0'..'9']) do
+    Inc(valueEnd);
+  if valuePosition = valueEnd then
+    Exit;
+  xrefOffset := StrToInt64(Copy(APdf, valuePosition, valueEnd - valuePosition));
+  xrefPosition := LastPosition('xref',
+    Copy(APdf, 1, startXrefPosition - 1));
+  Result := (xrefPosition > 0) and (xrefOffset = xrefPosition - 1);
+end;
+
+function BitmapContainsInk(ABitmap: TBitmap; const ABounds: TRect): Boolean;
+var
+  x, y: Integer;
+  pixel: TColor;
+begin
+  for y := ABounds.Top to ABounds.Bottom - 1 do
+    for x := ABounds.Left to ABounds.Right - 1 do
+    begin
+      pixel := ABitmap.Canvas.Pixels[x, y];
+      if (pixel <> clNone) and (pixel <> TColor(-1)) and
+        (ColorToRGB(pixel) <> ColorToRGB(clWhite)) then
+        Exit(True);
+    end;
+  Result := False;
+end;
+
 procedure AssertMemo(AReport: TfrReport; const AObjectName, AExpectedText: string);
 var
   reportObject: TfrObject;
+  actualText, expectedText: string;
 begin
   reportObject := AReport.Pages[0].FindObject(AObjectName);
   if not (reportObject is TfrMemoView) then
     raise Exception.CreateFmt('Template object "%s" is not a memo.',
       [AObjectName]);
-  if Pos(AExpectedText, TfrMemoView(reportObject).Memo.Text) = 0 then
+  actualText := StringReplace(TfrMemoView(reportObject).Memo.Text, #13#10,
+    #10, [rfReplaceAll]);
+  expectedText := StringReplace(AExpectedText, #13#10, #10, [rfReplaceAll]);
+  if Pos(expectedText, actualText) = 0 then
     raise Exception.CreateFmt('Template object "%s" lacks "%s".',
       [AObjectName, AExpectedText]);
 end;
@@ -1046,6 +1109,11 @@ end;
 
 procedure TTestAHW52Unit15ListReport.
   TestUnit15FormCreatesOwnedLazReportBuilder;
+{$IFNDEF MSWINDOWS}
+begin
+  Ignore('SingleColumnA4ReportVariantForm uses Windows-only APIs.');
+end;
+{$ELSE}
 var
   dataSet: TBufDataset;
   reportForm: TSingleColumnA4ReportVariantForm;
@@ -1066,6 +1134,7 @@ begin
     dataSet.Free;
   end;
 end;
+{$ENDIF}
 
 procedure TTestAHW52Unit15ListReport.TestPreparedPagesExposePdfPageContract;
 var
@@ -1092,29 +1161,199 @@ begin
   end;
 end;
 
+procedure TTestAHW52Unit15ListReport.TestPreparedPageRendersSyntheticRows;
+var
+  dataSet, emptyRows: TBufDataset;
+  listReport, emptyReport: TUnit15ListReport;
+  bitmap, emptyBitmap: TBitmap;
+  x, y, fieldIndex: Integer;
+  different: Boolean;
+begin
+  dataSet := CreateSyntheticRows;
+  emptyRows := CreateSyntheticRows;
+  listReport := TUnit15ListReport.Create(nil, dataSet);
+  emptyReport := TUnit15ListReport.Create(nil, emptyRows);
+  bitmap := TBitmap.Create;
+  emptyBitmap := TBitmap.Create;
+  try
+    emptyRows.First;
+    while not emptyRows.EOF do
+    begin
+      emptyRows.Edit;
+      for fieldIndex := 0 to emptyRows.FieldCount - 1 do
+        emptyRows.Fields[fieldIndex].AsString := '';
+      emptyRows.Post;
+      emptyRows.Next;
+    end;
+    AssertTrue(listReport.PrepareReport);
+    AssertTrue(emptyReport.PrepareReport);
+    bitmap.PixelFormat := pf24bit;
+    bitmap.SetSize(595, 842);
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, bitmap.Width, bitmap.Height));
+    emptyBitmap.PixelFormat := pf24bit;
+    emptyBitmap.SetSize(595, 842);
+    emptyBitmap.Canvas.Brush.Color := clWhite;
+    emptyBitmap.Canvas.FillRect(Rect(0, 0, emptyBitmap.Width, emptyBitmap.Height));
+    listReport.RenderPage(0, bitmap.Canvas,
+      Rect(0, 0, bitmap.Width, bitmap.Height));
+    emptyReport.RenderPage(0, emptyBitmap.Canvas,
+      Rect(0, 0, emptyBitmap.Width, emptyBitmap.Height));
+    different := False;
+    for y := 0 to 69 do
+    begin
+      for x := 0 to 594 do
+        if bitmap.Canvas.Pixels[x, y] <> emptyBitmap.Canvas.Pixels[x, y] then
+        begin
+          different := True;
+          Break;
+        end;
+      if different then
+        Break;
+    end;
+    AssertTrue('Synthetic row values must affect the rendered page.', different);
+    AssertEquals('Rendering must preserve the caller dataset cursor.',
+      'Other 1', dataSet.FieldByName('QRDBText1').AsString);
+  finally
+    emptyBitmap.Free;
+    bitmap.Free;
+    emptyReport.Free;
+    listReport.Free;
+    emptyRows.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit15ListReport.TestPreparedPagesRenderDistinctContent;
+var
+  dataSet: TBufDataset;
+  listReport: TUnit15ListReport;
+  firstPage, lastPage: TBitmap;
+  index, x, y: Integer;
+  different: Boolean;
+begin
+  dataSet := CreateSyntheticRows;
+  listReport := nil;
+  firstPage := TBitmap.Create;
+  lastPage := TBitmap.Create;
+  try
+    for index := 3 to 100 do
+      dataSet.AppendRecord([Format('P%.3d', [index]), 'Given',
+        '01', '02', '1901', 'Birth', '03', '04', '1951', 'Death',
+        '05', '06', '1921', 'Baptism', 'Godparent']);
+    dataSet.Last;
+    listReport := TUnit15ListReport.Create(nil, dataSet);
+    AssertTrue(listReport.PrepareReport);
+    AssertTrue('Expected more than one prepared page.',
+      listReport.PreparedPageCount > 1);
+    firstPage.PixelFormat := pf24bit;
+    firstPage.SetSize(595, 842);
+    firstPage.Canvas.Brush.Color := clWhite;
+    firstPage.Canvas.FillRect(Rect(0, 0, 595, 842));
+    lastPage.PixelFormat := pf24bit;
+    lastPage.SetSize(595, 842);
+    lastPage.Canvas.Brush.Color := clWhite;
+    lastPage.Canvas.FillRect(Rect(0, 0, 595, 842));
+    listReport.RenderPage(0, firstPage.Canvas, Rect(0, 0, 595, 842));
+    listReport.RenderPage(listReport.PreparedPageCount - 1, lastPage.Canvas,
+      Rect(0, 0, 595, 842));
+    AssertTrue('The last page must contain visible content.',
+      BitmapContainsInk(lastPage, Rect(0, 0, 595, 300)));
+    different := False;
+    for y := 0 to 299 do
+    begin
+      for x := 0 to 594 do
+        if firstPage.Canvas.Pixels[x, y] <> lastPage.Canvas.Pixels[x, y] then
+        begin
+          different := True;
+          Break;
+        end;
+      if different then
+        Break;
+    end;
+    AssertTrue('Prepared pages must differ above the footer.', different);
+    AssertEquals('P100', dataSet.FieldByName('QRDBText1').AsString);
+  finally
+    lastPage.Free;
+    firstPage.Free;
+    listReport.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit15ListReport.TestPreparedPageHonorsExistingCanvasClip;
+var
+  dataSet: TBufDataset;
+  listReport: TUnit15ListReport;
+  bitmap: TBitmap;
+  clipRegion, excludedRegion: HRGN;
+begin
+  dataSet := CreateSyntheticRows;
+  listReport := TUnit15ListReport.Create(nil, dataSet);
+  bitmap := TBitmap.Create;
+  try
+    AssertTrue(listReport.PrepareReport);
+    bitmap.PixelFormat := pf24bit;
+    bitmap.SetSize(595, 842);
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, 595, 842));
+    listReport.RenderPage(0, bitmap.Canvas, Rect(0, 0, 595, 842));
+    AssertTrue('The excluded region must contain content without a clip.',
+      BitmapContainsInk(bitmap, Rect(0, 0, 595, 70)));
+    bitmap.Canvas.Brush.Color := clWhite;
+    bitmap.Canvas.FillRect(Rect(0, 0, 595, 842));
+    clipRegion := LCLIntf.CreateRectRgn(0, 0, 595, 842);
+    excludedRegion := LCLIntf.CreateRectRgn(0, 0, 595, 70);
+    try
+      LCLIntf.CombineRgn(clipRegion, clipRegion, excludedRegion, RGN_DIFF);
+      LCLIntf.SelectClipRGN(bitmap.Canvas.Handle, clipRegion);
+    finally
+      LCLIntf.DeleteObject(excludedRegion);
+      LCLIntf.DeleteObject(clipRegion);
+    end;
+    listReport.RenderPage(0, bitmap.Canvas, Rect(0, 0, 595, 842));
+    AssertFalse('The caller clip must still exclude its original hole.',
+      LCLIntf.RectVisible(bitmap.Canvas.Handle, Rect(0, 0, 595, 70)));
+    LCLIntf.SelectClipRGN(bitmap.Canvas.Handle, 0);
+    AssertFalse('Rendering must not draw inside the excluded region.',
+      BitmapContainsInk(bitmap, Rect(0, 0, 595, 70)));
+  finally
+    bitmap.Free;
+    listReport.Free;
+    dataSet.Free;
+  end;
+end;
+
 procedure TTestAHW52Unit15ListReport.TestUnit15ReportExportsPdfFromSyntheticRows;
 var
   dataSet: TBufDataset;
   listReport: TUnit15ListReport;
-  writer: IReportPdfWriter;
   metadata: TReportPdfMetadata;
   outputFileName: string;
   pdfStream: TFileStream;
   pdfContent: AnsiString;
+  index: Integer;
 begin
   dataSet := CreateSyntheticRows;
+  for index := 3 to 100 do
+    dataSet.AppendRecord([Format('P%.3d', [index]), 'Given',
+      '01', '02', '1901', 'Birth', '03', '04', '1951', 'Death',
+      '05', '06', '1921', 'Baptism', 'Godparent']);
   dataSet.Last;
   listReport := nil;
-  writer := TMormotPdfReportWriter.Create;
   outputFileName := NewTemporaryPdfName;
   try
-    metadata.Title := 'Synthetic Unit15 list report';
+    metadata.Title := 'Synthetic Unit15 list report ä';
     metadata.Author := 'AhnWin52 tests';
     metadata.Subject := 'Recovered Unit15 layout';
     metadata.Keywords := 'synthetic; Unit15';
     metadata.Creator := 'AhnWin52 test suite';
     listReport := TUnit15ListReport.Create(nil, dataSet);
-    listReport.ExportToPdf(metadata, outputFileName, writer);
+    AssertTrue('The Unit15 report should prepare.',
+      listReport.PrepareReport);
+    AssertTrue('The prepared Unit15 report should span multiple pages.',
+      listReport.PreparedPageCount > 1);
+    listReport.ExportPreparedReportToPdf(metadata, outputFileName);
 
     AssertTrue('The Unit15 PDF should be created.', FileExists(outputFileName));
     pdfStream := TFileStream.Create(outputFileName,
@@ -1127,15 +1366,24 @@ begin
       pdfStream.Free;
     end;
     AssertEquals('%PDF-', Copy(string(pdfContent), 1, 5));
-    AssertTrue('The Unit15 PDF should contain its requested title.',
-      Pos('Synthetic Unit15 list report', string(pdfContent)) > 0);
     AssertTrue('The Unit15 PDF should use recovered A4 page dimensions.',
       Pos('0 0 595 842', string(pdfContent)) > 0);
+    AssertTrue('The Unit15 PDF should preserve report metadata.',
+      (Pos('/Title', string(pdfContent)) > 0) and
+      (Pos('/Subject', string(pdfContent)) > 0) and
+      (Pos('/Creator', string(pdfContent)) > 0));
+    AssertTrue('The prepared PDF metadata should preserve Unicode.',
+      (Pos('/Title <FEFF', string(pdfContent)) > 0) and
+      (Pos('00E4>', string(pdfContent)) > 0));
+    AssertTrue('The metadata update must retain a valid incremental xref.',
+      HasValidLatestPdfXref(pdfContent));
+    AssertTrue('The Unit15 report should contain vector text content.',
+      (Pos('/Contents', string(pdfContent)) > 0) and
+      (Pos('/Font', string(pdfContent)) > 0));
     AssertTrue('The caller dataset should remain active.', dataSet.Active);
-    AssertEquals('Other 1', dataSet.FieldByName('QRDBText1').AsString);
+    AssertEquals('P100', dataSet.FieldByName('QRDBText1').AsString);
   finally
     listReport.Free;
-    writer := nil;
     dataSet.Free;
     if FileExists(outputFileName) then
       DeleteFile(outputFileName);

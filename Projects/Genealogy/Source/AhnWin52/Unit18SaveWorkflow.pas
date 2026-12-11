@@ -17,12 +17,16 @@ function RunUnit18SaveWorkflow(Dialog: IUnit18SaveDialog;
 
 implementation
 
+uses
+  SysUtils;
+
 function RunUnit18SaveWorkflow(Dialog: IUnit18SaveDialog;
   SourceFactory: IUnit18ExportSourceFactory;
   WriterFactory: IUnit18TextWriterFactory;
   NormalizeDeathDate: TUnit18ExportNormalizer): Boolean;
 var
   Writer: IUnit18TextWriter;
+  PublishWriter: IUnit18PublishWriter;
   Source: IUnit18ExportSource;
 begin
   if Dialog = nil then
@@ -41,17 +45,23 @@ begin
     raise EUnit18ExportArgumentError.Create(
       'WriterFactory must not be nil.');
 
+  Source := SourceFactory.CreateSource;
+  if Source = nil then
+    raise EUnit18ExportArgumentError.Create(
+      'SourceFactory returned no source.');
+
   Writer := WriterFactory.CreateWriter(Dialog.GetFileName);
   if Writer = nil then
     raise EUnit18ExportArgumentError.Create(
       'WriterFactory returned no writer.');
   try
-    Source := SourceFactory.CreateSource;
     WriteUnit18ExportFile(Source, Writer, NormalizeDeathDate);
-    Result := True;
   finally
     Writer.Close;
   end;
+  if Supports(Writer, IUnit18PublishWriter, PublishWriter) then
+    PublishWriter.Publish;
+  Result := True;
 end;
 
 end.
