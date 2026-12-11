@@ -758,6 +758,25 @@ do not establish writer-side interruption behavior, authenticity, flush or
 directory-sync ordering, OS-crash or power-loss durability. No real tenant,
 SQLDB writer, product build or full suite was involved.
 
+A synthetic writer now creates the pending marker and writes its own fixed
+record while holding the exclusive tenant and person-family locks. It
+deliberately exits before the first table change either after writing half
+the record with the stream still open or after writing and closing the
+complete record. A separate process acquires both released locks, identifies
+the partial record as incomplete and validates the complete one. Another
+child reader is refused by the marker in both cases. The parent verifies the
+old session, all five original table bytes and fixture inventory during
+test-only cleanup; no recovery is attempted.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. `Halt` is a deliberate process exit, not an OS crash or power failure;
+no flush/directory-sync ordering, durable publication, record authenticity,
+real tenant, actual SQLDB writer, product build or full suite was established.
+The test uses MD5 only for bounded comparison, not trusted integrity.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

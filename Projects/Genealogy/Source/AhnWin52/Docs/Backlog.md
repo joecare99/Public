@@ -239,13 +239,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     retry restored and checked the fixture on Windows/Linux. A separate
     process recognized the synthetic partial layout and an extra-file variant,
     but test policy refused recovery for both without verified provenance.
-    A fixed-format synthetic operation record published by the test parent
-    before the family change is checked by the writer and, after its
-    deliberate exit, by a separate process. Missing or incomplete evidence
-    prevents the synthetic change. Next, inject a writer exit during its own
-    test-only publication and characterize marker and record state. Provisioning,
-    optional tables, aliases, permission errors and durable recovery remain
-    unresolved. No tenant-wide product lock or configured switch is enabled.
+    A synthetic writer now publishes its own record under the tenant anchor;
+    a separate process classifies both a partial and a completed publication
+    after the writer deliberately exits before changing a table. Next, test
+    the writer-created complete record after its first synthetic family change.
+    Provisioning, optional tables, aliases, permission errors and durable
+    recovery remain unresolved. No tenant-wide product lock or configured
+    switch is enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

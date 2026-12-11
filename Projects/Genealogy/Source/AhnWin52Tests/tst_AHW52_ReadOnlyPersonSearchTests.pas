@@ -3275,7 +3275,7 @@ var
   Id: TGUID;
   Directory, Path, TenantAnchor, PendingMarker, Expected, ResultPath,
     DirectoryName: string;
-  Authorization: RawByteString;
+  Authorization, PublicationData: RawByteString;
   Before: array[0..4] of TMemoryStream;
   Readers: array[0..2] of TDBParadoxFamilyLock;
   OriginalMoved, ReplacementMoved: array[0..1] of Boolean;
@@ -3287,7 +3287,7 @@ var
   Inventory, RecordLines, VariantLines: TStringList;
   Entry: TSearchRec;
   ProbeProcess: TProcess;
-  Stream: TFileStream;
+  Stream, PublicationStream: TFileStream;
   People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone,
     Refused, Failed, Interrupted, InterruptionAttempted: Boolean;
@@ -3513,7 +3513,19 @@ var
     end;
   end;
 
-  function PublishedRecordIsValid(AfterFirstChange: Boolean): Boolean;
+  procedure BuildSyntheticRecord(Lines: TStrings);
+  begin
+    Lines.Add('AW52-SYNTHETIC-OP-1');
+    Lines.Add('operation=' + GUIDToString(Id));
+    Lines.Add(RecordLine('original', 'AWD.DB.saved', FilePath(0)));
+    Lines.Add(RecordLine('replacement', Names[3], FilePath(3)));
+    Lines.Add(RecordLine('marriage', Names[1], FilePath(1)));
+    Lines.Add(RecordLine('source', Names[2], FilePath(2)));
+    Lines.Add(RecordLine('spare-marriage', Names[4], FilePath(4)));
+  end;
+
+  function PublishedRecordIsValid(AfterFirstChange: Boolean;
+    WriterAuthorized: Boolean = True): Boolean;
   var
     Found, Lines: TStringList;
     Item: TSearchRec;
@@ -3543,9 +3555,15 @@ var
       end
       else
       begin
-        if (Found.Count <> 12) or (Found.IndexOf(Names[3]) < 0) or
-          (Found.IndexOf('AWD.DB.saved') >= 0) or
-          (Found.IndexOf('writer-authorized') < 0) then Exit;
+        if (Found.IndexOf(Names[3]) < 0) or
+          (Found.IndexOf('AWD.DB.saved') >= 0) then Exit;
+        if WriterAuthorized then
+        begin
+          if (Found.Count <> 12) or
+            (Found.IndexOf('writer-authorized') < 0) then Exit;
+        end
+        else if (Found.Count <> 11) or
+          (Found.IndexOf('writer-authorized') >= 0) then Exit;
         OriginalPath := FilePath(0);
         ReplacementPath := FilePath(3);
       end;
@@ -3786,6 +3804,18 @@ var
     OriginalMoved[0] := FileExists(SavedPath(0));
     ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
       not FileExists(FilePath(3));
+    if (WriterMode = 'writer-publish-partial') or
+      (WriterMode = 'writer-publish-complete') then
+    begin
+      AssertEquals('The writer must exit during synthetic publication.', 74, Status);
+      AssertFalse(OriginalMoved[0] or ReplacementMoved[0]);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) +
+        'writer-publication.done';
+      AssertTrue(FileExists(ResultPath));
+      AssertTrue(DeleteFile(ResultPath));
+      Result := True;
+      Exit;
+    end;
     Result := FileExists(IncludeTrailingPathDelimiter(Directory) +
       'writer-interrupted.done');
     if Result then
@@ -3810,10 +3840,8 @@ var
     AssertTrue(DeleteFile(ResultPath));
   end;
 
-  procedure CheckRefusedPublication;
+  procedure VerifyPublicationRefusalAndCleanup;
   begin
-    AssertFalse('Incomplete publication must not start a family change.',
-      RunInterruptedWriter('writer-record', True));
     AssertFalse(OriginalMoved[0] or ReplacementMoved[0]);
     AssertTrue(FileExists(PendingMarker));
     Refused := False;
@@ -3843,6 +3871,13 @@ var
     InterruptionAttempted := False;
   end;
 
+  procedure CheckRefusedPublication;
+  begin
+    AssertFalse('Incomplete publication must not start a family change.',
+      RunInterruptedWriter('writer-record', True));
+    VerifyPublicationRefusalAndCleanup;
+  end;
+
 begin
   Directory := GetEnvironmentVariable(ProbeVariable);
   if Directory <> '' then
@@ -3852,10 +3887,12 @@ begin
       (Expected = 'reader-available') or (Expected = 'reader-failure') or
       (Expected = 'writer-blocked') or (Expected = 'writer-available') or
       (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
-      (Expected = 'writer-record') or
+      (Expected = 'writer-record') or (Expected = 'writer-publish-partial') or
+      (Expected = 'writer-publish-complete') or (Expected = 'reader-pending') or
       (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
       (Expected = 'record-valid') or (Expected = 'record-invalid') or
-      (Expected = 'published-valid') or (Expected = 'published-invalid'));
+      (Expected = 'published-valid') or (Expected = 'published-invalid') or
+      (Expected = 'publication-partial') or (Expected = 'publication-complete'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3880,7 +3917,8 @@ begin
     ProbeProcess := nil;
     Writer := nil;
     if (Expected = 'record-valid') or (Expected = 'record-invalid') or
-      (Expected = 'published-valid') or (Expected = 'published-invalid') then
+      (Expected = 'published-valid') or (Expected = 'published-invalid') or
+      (Expected = 'publication-partial') or (Expected = 'publication-complete') then
     begin
       TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
       try
@@ -3888,7 +3926,27 @@ begin
         Writer := TDBParadoxFamilyLock.Create(FilePath(0));
         try
           AssertTrue(Writer.Locked);
-          if (Expected = 'published-valid') or (Expected = 'published-invalid') then
+          if (Expected = 'publication-partial') or
+            (Expected = 'publication-complete') then
+          begin
+            AssertEquals(Expected = 'publication-complete',
+              PublishedRecordIsValid(False, False));
+            AssertTrue(FileExists(PendingMarker));
+            AssertTrue(FileExists(TenantAnchor + '.record'));
+            if Expected = 'publication-partial' then
+            begin
+              RecordLines := TStringList.Create;
+              try
+                RecordLines.LoadFromFile(TenantAnchor + '.record');
+                AssertTrue((RecordLines.Count >= 2) and (RecordLines.Count < 7));
+                AssertEquals('AW52-SYNTHETIC-OP-1', RecordLines[0]);
+                AssertEquals('operation=' + GUIDToString(Id), RecordLines[1]);
+              finally
+                RecordLines.Free;
+              end;
+            end;
+          end
+          else if (Expected = 'published-valid') or (Expected = 'published-invalid') then
             AssertEquals(Expected = 'published-valid', PublishedRecordIsValid(True))
           else
             AssertEquals(Expected = 'record-valid', SyntheticRecordIsValid);
@@ -3926,7 +3984,8 @@ begin
       Exit;
     end;
     if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
-      (Expected = 'writer-record') then
+      (Expected = 'writer-record') or (Expected = 'writer-publish-partial') or
+      (Expected = 'writer-publish-complete') then
     begin
       Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
       AssertTrue(FileExists(Path));
@@ -3944,11 +4003,38 @@ begin
       TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
       try
         AssertTrue(TenantWriter.Locked);
-        if (Expected = 'writer-marked') or (Expected = 'writer-record') then
+        if (Expected = 'writer-marked') or (Expected = 'writer-record') or
+          (Expected = 'writer-publish-partial') or
+          (Expected = 'writer-publish-complete') then
         begin
           AssertFalse(FileExists(PendingMarker));
           Stream := TFileStream.Create(PendingMarker, fmCreate);
           Stream.Free;
+        end;
+        if (Expected = 'writer-publish-partial') or
+          (Expected = 'writer-publish-complete') then
+        begin
+          Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+          AssertTrue(Writer.Locked);
+          AssertFalse(FileExists(TenantAnchor + '.record'));
+          RecordLines := TStringList.Create;
+          BuildSyntheticRecord(RecordLines);
+          PublicationData := RawByteString(RecordLines.Text);
+          AssertTrue(Length(PublicationData) > 2);
+          PublicationStream := TFileStream.Create(TenantAnchor + '.record', fmCreate);
+          if Expected = 'writer-publish-partial' then
+            PublicationStream.WriteBuffer(PublicationData[1], Length(PublicationData) div 2)
+          else
+          begin
+            PublicationStream.WriteBuffer(PublicationData[1], Length(PublicationData));
+            PublicationStream.Free;
+          end;
+          ResultPath := IncludeTrailingPathDelimiter(Directory) +
+            'writer-publication.done';
+          AssertFalse(FileExists(ResultPath));
+          Stream := TFileStream.Create(ResultPath, fmCreate);
+          Stream.Free;
+          Halt(74);
         end;
         if Expected = 'writer-record' then
         begin
@@ -3990,6 +4076,22 @@ begin
       finally
         TenantWriter.Free;
       end;
+      Exit;
+    end;
+    if Expected = 'reader-pending' then
+    begin
+      Refused := False;
+      try
+        TenantReader := AcquireCleanTenantReader;
+      except
+        on EPreviewSyntheticRefusal do Refused := True;
+      end;
+      AssertTrue('The marker must block the separate reader.', Refused);
+      AssertTrue(TenantReader = nil);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
       Exit;
     end;
     Refused := False;
@@ -4245,13 +4347,15 @@ begin
     InterruptionAttempted := False;
 
     RecordLines := TStringList.Create;
-    RecordLines.Add('AW52-SYNTHETIC-OP-1');
-    RecordLines.Add('operation=' + GUIDToString(Id));
-    RecordLines.Add(RecordLine('original', 'AWD.DB.saved', FilePath(0)));
-    RecordLines.Add(RecordLine('replacement', Names[3], FilePath(3)));
-    RecordLines.Add(RecordLine('marriage', Names[1], FilePath(1)));
-    RecordLines.Add(RecordLine('source', Names[2], FilePath(2)));
-    RecordLines.Add(RecordLine('spare-marriage', Names[4], FilePath(4)));
+    BuildSyntheticRecord(RecordLines);
+    AssertTrue(RunInterruptedWriter('writer-publish-partial'));
+    RunChild('publication-partial');
+    RunChild('reader-pending');
+    VerifyPublicationRefusalAndCleanup;
+    AssertTrue(RunInterruptedWriter('writer-publish-complete'));
+    RunChild('publication-complete');
+    RunChild('reader-pending');
+    VerifyPublicationRefusalAndCleanup;
     CheckRefusedPublication;
     VariantLines := TStringList.Create;
     VariantLines.Assign(RecordLines);
@@ -4535,7 +4639,7 @@ begin
     Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic alternative table.');
-    for I := 0 to 13 do
+    for I := 0 to 17 do
     begin
       case I of
         0: Expected := 'reader-blocked';
@@ -4552,6 +4656,10 @@ begin
         11: Expected := 'writer-record-refused';
         12: Expected := 'published-valid';
         13: Expected := 'published-invalid';
+        14: Expected := 'writer-publication';
+        15: Expected := 'publication-partial';
+        16: Expected := 'publication-complete';
+        17: Expected := 'reader-pending';
       end;
       ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
       if FileExists(ResultPath) and not DeleteFile(ResultPath) then
