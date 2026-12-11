@@ -3335,7 +3335,7 @@ var
     end;
   end;
 
-  procedure RestoreTables;
+  procedure RestoreTables(InjectFailure: Boolean = False);
   var
     Index: Integer;
   begin
@@ -3344,13 +3344,23 @@ var
       if ReplacementMoved[Index] then
       begin
         if not RenameFile(FilePath(Index), FilePath(Index + 3)) then
+        begin
+          WriteLn(StdErr, 'Synthetic replacement restore refused: error=',
+            GetLastOSError);
           raise Exception.Create('Could not restore synthetic replacement.');
+        end;
         ReplacementMoved[Index] := False;
+        if InjectFailure and (Index = 0) then
+          raise EPreviewSyntheticFailure.Create('Synthetic partial restore failure.');
       end;
       if OriginalMoved[Index] then
       begin
         if not RenameFile(SavedPath(Index), FilePath(Index)) then
+        begin
+          WriteLn(StdErr, 'Synthetic original restore refused: error=',
+            GetLastOSError);
           raise Exception.Create('Could not restore synthetic original.');
+        end;
         OriginalMoved[Index] := False;
       end;
     end;
@@ -3909,6 +3919,46 @@ begin
     AssertTrue(TenantReader = nil);
     AssertTenantWriterCanLock;
 
+    if Interrupted then
+    begin
+      Failed := False;
+      try
+        TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+        try
+          AssertTrue(TenantWriter.Locked);
+          Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+          try
+            AssertTrue(Writer.Locked);
+            RestoreTables(True);
+          finally
+            FreeAndNil(Writer);
+          end;
+        finally
+          FreeAndNil(TenantWriter);
+        end;
+      except
+        on EPreviewSyntheticFailure do Failed := True;
+      end;
+      AssertTrue('The partial restore failure must be reached.', Failed);
+      AssertTrue(OriginalMoved[0]);
+      AssertFalse(ReplacementMoved[0]);
+      AssertFalse(FileExists(FilePath(0)));
+      AssertTrue(FileExists(SavedPath(0)));
+      AssertTrue(FileExists(FilePath(3)));
+      AssertTrue(FileExists(PendingMarker));
+      Refused := False;
+      try
+        TenantReader := AcquireCleanTenantReader;
+      except
+        on EPreviewSyntheticRefusal do Refused := True;
+      end;
+      AssertTrue('A partial restore must remain blocked.', Refused);
+      AssertTrue(TenantReader = nil);
+      AssertTrue(Session.ActiveDataModule = OldModule);
+      CheckSnapshot(OldModule, 'Alpha', '1950');
+      AssertTenantWriterCanLock;
+    end;
+
     TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
     try
       AssertTrue(TenantWriter.Locked);
@@ -3938,7 +3988,7 @@ begin
     AssertTrue(Session.ActiveDataModule = OldModule);
     CheckSnapshot(OldModule, 'Alpha', '1950');
     WriteLn(StdErr, 'Preview incomplete operation marker: interrupted=',
-      Interrupted);
+      Interrupted, ' partial_restore_tested=', Interrupted);
     FreeAndNil(Session);
 
     After := TMemoryStream.Create;

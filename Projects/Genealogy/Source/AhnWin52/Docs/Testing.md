@@ -678,6 +678,26 @@ during restoration and power-loss behavior are not established. No real
 tenant, actual SQLDB writer, product build or full suite was involved.
 See [AW52-0040](Tickets/AW52-0040.md).
 
+The synthetic marker test now injects a second failure during test
+restoration: after moving the replacement person table aside and before
+restoring its saved original. The marker remains, the cooperative test reader
+is refused, and the previous session remains usable. A retry in the same
+process uses the retained in-memory move flags, takes the tenant lock before
+the family lock, restores the original and verifies all five table bytes
+and the complete ten-file inventory before marker removal. The fresh preview
+then sees the original values; the final nine-file inventory and empty locks
+are checked. Both tested filesystems permitted the moves. Restore-move
+refusals are logged with the OS error and are not forced.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This in-memory retry is not a restarted recovery process, production
+journal, actual SQLDB writer, OS crash or power-loss test. No real tenant,
+product build or full suite was involved. See
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
