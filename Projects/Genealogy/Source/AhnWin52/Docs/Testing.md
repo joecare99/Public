@@ -248,6 +248,21 @@ no claim is made for all native events or production callbacks. Full suites,
 product builds and real tenant operations were not run; `Unit21.lfm` remains
 untracked. See [AW52-0040](Tickets/AW52-0040.md).
 
+The current report-lifetime slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2 using Lazarus 4.8/FPC 3.2.2.
+`--suite=TTestAHW52Unit23FokoReport --format=plain` ran 19 cases on each
+platform, zero errors/failures; Linux skipped two Windows-only form/factory
+tests. The new synthetic dataset-first regression failed before the fix and
+now checks a clear exception on later preparation and preservation of the
+already prepared page count; the report-first case checks the borrowed
+dataset remains usable. Unit21 ran 23 cases with two GTK-only skips on
+Windows and four skips on Linux (two Windows-only and two native GTK probes
+not opted in on an isolated display). DBF and deletion-service selectors
+passed five and one cases without skips on both. The local `Unit21.lfm` is
+untracked. No real tenants, full suites or product builds were used; the
+test project compiles the changed builder. Active/reentrant/concurrent
+dataset destruction is not protected. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
