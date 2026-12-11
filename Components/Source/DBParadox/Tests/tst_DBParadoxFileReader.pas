@@ -16,6 +16,7 @@ type
   published
     procedure ReadsUnencryptedVersionSevenTable;
     procedure ReadsVersionNineTable;
+    procedure ReadsEncryptedVersionNineTable;
     procedure RejectsUnsupportedFileVersion;
     procedure RejectsPhysicalRecordCountMismatch;
     procedure RejectsPrimaryKeyFieldCountExceedingSchema;
@@ -24,7 +25,7 @@ type
 implementation
 
 uses
-  Classes, DBParadoxFileReader;
+  Classes, DBParadoxFileReader, DBParadoxBlockCipher;
 
 procedure WriteUInt16LE(var Data: TBytes; Offset: SizeInt; Value: Word);
 begin
@@ -161,6 +162,48 @@ begin
     CheckEquals(0, Fields[0].Offset);
     CheckEquals('Label', Fields[1].Name);
     CheckEquals(4, Fields[1].Offset);
+    CheckEquals(2, Length(Rows));
+    CheckEquals(1, Rows[0].Data[3]);
+    CheckEquals(Ord('A'), Rows[0].Data[4]);
+    CheckEquals(2, Rows[1].Data[3]);
+    CheckEquals(Ord('B'), Rows[1].Data[4]);
+  finally
+    DeleteFile(FileName);
+  end;
+end;
+
+procedure TTestDBParadoxFileReader.ReadsEncryptedVersionNineTable;
+const
+  EncryptionKey = $37A75081;
+  HeaderSize = $800;
+  BlockSize = $800;
+var
+  Data: TBytes;
+  BlockData: TBytes;
+  FileName: string;
+  Fields: TDBParadoxFileFields;
+  Rows: TDBParadoxFileRows;
+  RecordSize: Integer;
+  PrimaryKeyFieldCount: Integer;
+begin
+  Data := BuildFixture(2, 2, 1, $09);
+  Data[$25] := $00;
+  Data[$26] := $FF;
+  Data[$27] := $00;
+  Data[$28] := $FF;
+  WriteInt32LE(Data, $5C, EncryptionKey);
+
+  SetLength(BlockData, BlockSize);
+  Move(Data[HeaderSize], BlockData[0], BlockSize);
+  TBlockCipher.EncryptDatabaseBlock(BlockData, EncryptionKey, 1);
+  Move(BlockData[0], Data[HeaderSize], BlockSize);
+
+  FileName := WriteFixture(Data);
+  try
+    ReadDBParadoxTable(FileName, Fields, Rows, RecordSize,
+      PrimaryKeyFieldCount);
+    CheckEquals(5, RecordSize);
+    CheckEquals(1, PrimaryKeyFieldCount);
     CheckEquals(2, Length(Rows));
     CheckEquals(1, Rows[0].Data[3]);
     CheckEquals(Ord('A'), Rows[0].Data[4]);

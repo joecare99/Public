@@ -514,15 +514,10 @@ ResourceString
   rsCrea = 'crea';
   rsParadox  = 'PARADOX';
   rsFirstSetupPrn =  'Bitte zuerst einen Drucker installieren.';
-  rsPassword = 'hheerrii';
   rsAWD_db = 'awd.db';
   rsPrivacyTitle = 'Datenschutz';
   rsMaximumBirthYear = 'Geburtsjahr maximal';
-  rsQ_SpS= '_q*.*';
   rsExitQuestuion = 'AHNENWIN 5.1 beenden ?';
-  rsVorfaTxt = 'vorfa.txt';
-  rsKnTxt = 'kn.txt';
-  rsParCfg = 'par.cfg';
   rsClosePostError = 'Fehler beim Speichern von %s vor dem Beenden: %s';
   rsDSNeu = 'dsneu';
   rsNum = 'num';
@@ -556,20 +551,17 @@ type
   private
     FForm: TForm1;
     FCloseAction: PCloseAction;
-    procedure DeleteFileOrRaise(const FileName: string);
     procedure PostDataSetOrReportError(DataSet: TDataSet;
       const DataSetName: string);
   public
     constructor Create(AForm: TForm1; CloseAction: PCloseAction);
     procedure ActivateDataPage;
     procedure SaveCurrentPerson;
-    procedure DeleteGeneratedReportFiles;
     function ConfirmApplicationExit: Boolean;
     procedure PostPendingPerson;
     procedure PostPendingMarriage;
     procedure CreateBackupWhenPersonExists;
     procedure CloseApplicationDataSets;
-    procedure DeleteAuxiliaryTextFiles;
     procedure WriteCaptionConfiguration;
     procedure ClearCachedPasswords;
     procedure TerminateApplication;
@@ -803,12 +795,6 @@ begin
   FCloseAction := CloseAction;
 end;
 
-procedure TMainFormCloseActions.DeleteFileOrRaise(const FileName: string);
-begin
-  if FileExists(FileName) and not SysUtils.DeleteFile(FileName) then
-    raise EInOutError.CreateFmt('Could not delete file "%s".', [FileName]);
-end;
-
 procedure TMainFormCloseActions.PostDataSetOrReportError(DataSet: TDataSet;
   const DataSetName: string);
 begin
@@ -832,22 +818,6 @@ end;
 procedure TMainFormCloseActions.SaveCurrentPerson;
 begin
   FForm.speich1(FForm);
-end;
-
-procedure TMainFormCloseActions.DeleteGeneratedReportFiles;
-var
-  Index: Integer;
-  FileName: string;
-begin
-  FForm.PersonEditFrame.FileListBox2.Directory := GetCurrentDir;
-  FForm.PersonEditFrame.FileListBox2.Mask := rsQ_SpS;
-  for Index := 0 to FForm.PersonEditFrame.FileListBox2.Items.Count - 1 do
-  begin
-    FileName := IncludeTrailingPathDelimiter(
-      FForm.PersonEditFrame.FileListBox2.Directory) +
-      FForm.PersonEditFrame.FileListBox2.Items[Index];
-    DeleteFileOrRaise(FileName);
-  end;
 end;
 
 function TMainFormCloseActions.ConfirmApplicationExit: Boolean;
@@ -898,19 +868,10 @@ begin
   DataModule2.Table35.Close;
 end;
 
-procedure TMainFormCloseActions.DeleteAuxiliaryTextFiles;
-begin
-  DeleteFileOrRaise(rsVorfaTxt);
-  DeleteFileOrRaise(rsKnTxt);
-end;
-
 procedure TMainFormCloseActions.WriteCaptionConfiguration;
-var
-  FileName: string;
 begin
-  FileName := IncludeTrailingPathDelimiter(ExtractFilePath(Application.ExeName)) +
-    rsParCfg;
-  WriteMainFormCaptionConfiguration(FileName, FForm.Caption);
+  WriteMainFormUserCaptionConfiguration(MainFormUserConfigDirectory,
+    FForm.Caption);
 end;
 
 procedure TMainFormCloseActions.ClearCachedPasswords;
@@ -929,7 +890,7 @@ begin
 end;
 
 {$IFDEF FPC}
-{$R *.LFM}
+{$R *.lfm}
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}

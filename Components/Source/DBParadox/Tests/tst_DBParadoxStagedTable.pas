@@ -143,7 +143,9 @@ begin
   try
     AssertStagedWriteRejected(Table, ['1', 'Duplicate']);
     AssertStagedWriteRejected(Table, ['3', 'This name is too long']);
-    AssertStagedWriteRejected(Table, ['3', 'Non-ASCII-ä']);
+    CheckEquals(1, Table.Insert(['3', 'Non-ASCII-ä']));
+    CheckEquals(3, Table.RowCount);
+    CheckEquals(1, Table.DeleteByPrimaryKey(LongKey(3)));
     AssertStagedWriteRejected(Table, ['3', 'Embedded'#0'NUL']);
     try
       Table.UpdateByPrimaryKey(LongKey(2), ['3', 'Duplicate key']);

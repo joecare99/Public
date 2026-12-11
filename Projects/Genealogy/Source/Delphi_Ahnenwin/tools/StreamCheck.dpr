@@ -13,48 +13,55 @@ program StreamCheck;
 -------------------------------------------------------------------------------}
 
 uses
-  SysUtils, Classes, Forms, Controls, Graphics, DB, DBTables, DBCommon,
+  SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
   AHNStart in 'Units\AHNStart.pas',
-  Unit1  in 'Units\Unit1.pas',
-  Unit2  in 'Units\Unit2.pas',
-  Unit3  in 'Units\Unit3.pas',
-  Unit4  in 'Units\Unit4.pas',
-  Unit5  in 'Units\Unit5.pas',
-  Unit6  in 'Units\Unit6.pas',
-  Unit7  in 'Units\Unit7.pas',
-  Unit8  in 'Units\Unit8.pas',
-  Unit9  in 'Units\Unit9.pas',
-  Unit10 in 'Units\Unit10.pas',
-  Unit11 in 'Units\Unit11.pas',
-  Unit12 in 'Units\Unit12.pas',
-  Unit13 in 'Units\Unit13.pas',
-  Unit14 in 'Units\Unit14.pas',
-  Unit15 in 'Units\Unit15.pas',
-  Unit16 in 'Units\Unit16.pas',
-  Unit17 in 'Units\Unit17.pas',
-  Unit18 in 'Units\Unit18.pas',
-  Unit19 in 'Units\Unit19.pas',
-  Unit20 in 'Units\Unit20.pas',
-  Unit21 in 'Units\Unit21.pas',
-  Unit22 in 'Units\Unit22.pas',
-  Unit23 in 'Units\Unit23.pas',
-  Unit24 in 'Units\Unit24.pas',
-  Unit25 in 'Units\Unit25.pas',
-  Unit26 in 'Units\Unit26.pas',
-  Unit27 in 'Units\Unit27.pas',
-  Unit28 in 'Units\Unit28.pas',
-  Unit29 in 'Units\Unit29.pas',
-  Unit30 in 'Units\Unit30.pas',
-  Unit31 in 'Units\Unit31.pas',
-  Unit32 in 'Units\Unit32.pas',
-  Unit33 in 'Units\Unit33.pas',
-  Unit34 in 'Units\Unit34.pas',
-  Unit35 in 'Units\Unit35.pas',
-  Unit36 in 'Units\Unit36.pas',
-  Unit37 in 'Units\Unit37.pas',
-  Unit38 in 'Units\Unit38.pas',
-  Unit39 in 'Units\Unit39.pas',
-  Unit40 in 'Units\Unit40.pas';
+  AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
+  AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
+  AHNGeschwister in 'Units\AHNGeschwister.pas',
+  AHNText in 'Units\AHNText.pas',
+  AHNSuche in 'Units\AHNSuche.pas',
+  AHNSucheSignale in 'Units\AHNSucheSignale.pas',
+  AHNSucheVerdrahtung in 'Units\AHNSucheVerdrahtung.pas',
+  AHNAdresse in 'Units\AHNAdresse.pas',
+  AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
+  AHNImportExport  in 'Units\AHNImportExport.pas',
+  AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
+  AHNBericht5  in 'Units\AHNBericht5.pas',
+  AHNGregorianischerKalender  in 'Units\AHNGregorianischerKalender.pas',
+  AHNRevolutionskalender  in 'Units\AHNRevolutionskalender.pas',
+  AHNSplash  in 'Units\AHNSplash.pas',
+  AHNUeber  in 'Units\AHNUeber.pas',
+  AHNBrowserOstern in 'Units\AHNBrowserOstern.pas',
+  AHNFamiliengrafik in 'Units\AHNFamiliengrafik.pas',
+  AHNGrafikoptionen in 'Units\AHNGrafikoptionen.pas',
+  AHNVerwandtschaftsgrafik in 'Units\AHNVerwandtschaftsgrafik.pas',
+  AHNOrtsliste in 'Units\AHNOrtsliste.pas',
+  AHNZentralerBericht in 'Units\AHNZentralerBericht.pas',
+  AHNDruckvorschau in 'Units\AHNDruckvorschau.pas',
+  AHNFamilienblattParameter in 'Units\AHNFamilienblattParameter.pas',
+  AHNGlobaleSuche in 'Units\AHNGlobaleSuche.pas',
+  AHNListenParameter in 'Units\AHNListenParameter.pas',
+  AHNFokoErstellen in 'Units\AHNFokoErstellen.pas',
+  AHNFokoBearbeiten in 'Units\AHNFokoBearbeiten.pas',
+  AHNTinyTafelParameter in 'Units\AHNTinyTafelParameter.pas',
+  AHNFokoBericht in 'Units\AHNFokoBericht.pas',
+  AHNOFBParameter in 'Units\AHNOFBParameter.pas',
+  AHNBericht25 in 'Units\AHNBericht25.pas',
+  AHNGedcomSchreiben in 'Units\AHNGedcomSchreiben.pas',
+  AHNGedcomParameter in 'Units\AHNGedcomParameter.pas',
+  AHNNamensliste in 'Units\AHNNamensliste.pas',
+  AHNQuellenliste in 'Units\AHNQuellenliste.pas',
+  AHNQuelleBearbeiten in 'Units\AHNQuelleBearbeiten.pas',
+  AHNFokoFeldauswahl in 'Units\AHNFokoFeldauswahl.pas',
+  AHNFamilienblattBilder in 'Units\AHNFamilienblattBilder.pas',
+  AHNOrtBearbeiten in 'Units\AHNOrtBearbeiten.pas',
+  AHNNamenUmbenennen in 'Units\AHNNamenUmbenennen.pas',
+  AHNFokoVergleichParameter in 'Units\AHNFokoVergleichParameter.pas',
+  AHNBerufsliste in 'Units\AHNBerufsliste.pas',
+  AHNBerufUmbenennen in 'Units\AHNBerufUmbenennen.pas',
+  AHNFokoAbkuerzungen in 'Units\AHNFokoAbkuerzungen.pas',
+  AHNHofnamenliste in 'Units\AHNHofnamenliste.pas',
+  AHNHofnamenUmbenennen in 'Units\AHNHofnamenUmbenennen.pas';
 
 var
   Failures: Integer;
@@ -126,6 +133,123 @@ begin
 
   WriteLn('Resource stream check:');
   CheckDataModule;
+  Inc(Checks);
+  try
+    with TBilderGalerieFrame.Create(nil) do
+    try
+      if ComponentCount <> 31 then
+        raise Exception.CreateFmt('TBilderGalerieFrame: expected 31 child controls, got %d',
+          [ComponentCount]);
+      WriteLn('  OK   TBilderGalerieFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TBilderGalerieFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TGeschwisterFrame.Create(nil) do
+    try
+      if ComponentCount <> 2 then
+        raise Exception.CreateFmt('TGeschwisterFrame: expected 2 child controls, got %d',
+          [ComponentCount]);
+      WriteLn('  OK   TGeschwisterFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TGeschwisterFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TTextFrame.Create(nil) do
+    try
+      if ComponentCount <> 2 then
+        raise Exception.CreateFmt('TTextFrame: expected 2 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('DBMemo1') is TDBMemo) then
+        raise Exception.Create('TTextFrame: DBMemo1 ist kein TDBMemo');
+      if not (FindComponent('Label21') is TLabel) then
+        raise Exception.Create('TTextFrame: Label21 ist kein TLabel');
+      if not Assigned(TDBMemo(FindComponent('DBMemo1')).OnExit) then
+        raise Exception.Create('TTextFrame: MemoExit ist nicht verdrahtet');
+      WriteLn('  OK   TTextFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TTextFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TSucheFrame.Create(nil) do
+    try
+      if ComponentCount <> 2 then
+        raise Exception.CreateFmt('TSucheFrame: expected 2 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('DBGrid2') is TDBGrid) then
+        raise Exception.Create('TSucheFrame: DBGrid2 ist kein TDBGrid');
+      if not (FindComponent('Label27') is TLabel) then
+        raise Exception.Create('TSucheFrame: Label27 ist kein TLabel');
+      if not Assigned(TDBGrid(FindComponent('DBGrid2')).OnDblClick) then
+        raise Exception.Create('TSucheFrame: GridDblClick ist nicht verdrahtet');
+      WriteLn('  OK   TSucheFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TSucheFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TAdresseFrame.Create(nil) do
+    try
+      if ComponentCount <> 30 then
+        raise Exception.CreateFmt('TAdresseFrame: expected 30 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('Panel2') is TPanel) then
+        raise Exception.Create('TAdresseFrame: Panel2 ist kein TPanel');
+      if not (FindComponent('Label78') is TLabel) then
+        raise Exception.Create('TAdresseFrame: Label78 ist kein TLabel');
+      if not (FindComponent('DBEdit64') is TDBEdit) then
+        raise Exception.Create('TAdresseFrame: DBEdit64 ist kein TDBEdit');
+      if not (FindComponent('DBEdit1') is TDBEdit) then
+        raise Exception.Create('TAdresseFrame: DBEdit1 ist kein TDBEdit');
+      if not Assigned(TComboBox(FindComponent('ComboBox26')).OnExit) then
+        raise Exception.Create('TAdresseFrame: OrtExit ist nicht verdrahtet');
+      WriteLn('  OK   TAdresseFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TAdresseFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
   CheckForm(TForm1);
   CheckForm(TForm3);
   CheckForm(TForm4);

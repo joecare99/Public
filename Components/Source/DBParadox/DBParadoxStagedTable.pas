@@ -47,6 +47,17 @@ implementation
 const
   ParadoxAlpha = $01;
   ParadoxLong = $04;
+  ParadoxAutoIncrement = $16;
+  ParadoxShort = $03;
+  ParadoxDate = $02;
+  ParadoxNumber = $06;
+  ParadoxLogical = $09;
+  ParadoxBcd = $17;
+  ParadoxMemo = $0C;
+  ParadoxBlob = $0D;
+  ParadoxFormattedMemo = $0E;
+  ParadoxOle = $0F;
+  ParadoxGraphic = $10;
 
 function CopyFields(const ASource: TDBParadoxRecordFields):
   TDBParadoxRecordFields;
@@ -87,15 +98,18 @@ begin
   FFields := CopyFields(AFields);
   FPrimaryKeyFieldIndex := APrimaryKeyFieldIndex;
   for FieldIndex := 0 to High(FFields) do
-    if not (FFields[FieldIndex].TypeCode in [ParadoxAlpha, ParadoxLong]) then
+    if not (FFields[FieldIndex].TypeCode in
+      [ParadoxAlpha, ParadoxLong, ParadoxShort, ParadoxDate, ParadoxNumber,
+       ParadoxLogical, ParadoxAutoIncrement, ParadoxMemo, ParadoxBlob,
+       ParadoxFormattedMemo, ParadoxOle, ParadoxGraphic]) then
       raise EDBParadoxStagedTableError.CreateFmt(
-        'Field "%s" is not Alpha or Long.',
+        'Field "%s" has an unsupported type for staging.',
         [FFields[FieldIndex].Name]);
 
   if not (FFields[FPrimaryKeyFieldIndex].TypeCode in
-    [ParadoxAlpha, ParadoxLong]) then
+    [ParadoxAlpha, ParadoxLong, ParadoxAutoIncrement]) then
     raise EDBParadoxStagedTableError.Create(
-      'The primary key must be an Alpha or Long field.');
+      'The primary key must be Alpha, Long or autoincrement.');
 
   FOriginalRows := CopyRows(ARows);
   for RowIndex := 0 to High(FOriginalRows) do
@@ -116,13 +130,20 @@ procedure TDBParadoxStagedTable.ValidateRow(
   const AValues: TDBParadoxRecordValues);
 var
   FieldIndex, CharIndex: SizeInt;
+  ScalarValues: TDBParadoxRecordValues;
 begin
   if Length(AValues) <> Length(FFields) then
     raise EDBParadoxStagedTableError.Create(
       'The value count must match the table schema.');
 
+  ScalarValues := Copy(AValues);
   for FieldIndex := 0 to High(FFields) do
   begin
+    if FFields[FieldIndex].TypeCode in
+      [ParadoxMemo, ParadoxFormattedMemo, ParadoxBlob, ParadoxOle, ParadoxGraphic] then
+      ScalarValues[FieldIndex] := '';
+    if FFields[FieldIndex].TypeCode = ParadoxAutoIncrement then
+      ScalarValues[FieldIndex] := '';
     if FFields[FieldIndex].TypeCode = ParadoxAlpha then
     begin
       if Length(AValues[FieldIndex]) > FFields[FieldIndex].Length then
@@ -135,28 +156,35 @@ begin
           'Value for field "%s" ends with spaces and cannot be round-tripped.',
           [FFields[FieldIndex].Name]);
       for CharIndex := 1 to Length(AValues[FieldIndex]) do
-        if Ord(AValues[FieldIndex][CharIndex]) = 0 then
+        if (Ord(AValues[FieldIndex][CharIndex]) = 0) or
+          (Ord(AValues[FieldIndex][CharIndex]) > $FF) then
           raise EDBParadoxStagedTableError.CreateFmt(
-            'Embedded NUL in field "%s" cannot be round-tripped.',
-            [FFields[FieldIndex].Name])
-        else if Ord(AValues[FieldIndex][CharIndex]) > $7F then
-          raise EDBParadoxStagedTableError.CreateFmt(
-            'Non-ASCII value for field "%s" is not supported.',
+            'Field "%s" contains a character outside the supported byte range.',
             [FFields[FieldIndex].Name]);
     end;
   end;
 
+  for FieldIndex := 0 to High(FFields) do
+    if FFields[FieldIndex].TypeCode = ParadoxBcd then
+      raise EDBParadoxStagedTableError.CreateFmt(
+        'BCD field "%s" cannot be staged losslessly yet.', [FFields[FieldIndex].Name]);
   try
-    EncodeDBParadoxRecord(FFields, AValues);
+    EncodeDBParadoxRecord(FFields, ScalarValues);
   except
     on E: EDBParadoxRecordEncodingError do
       raise EDBParadoxStagedTableError.CreateFmt(
         'The row cannot be encoded: %s: %s', [E.ClassName, E.Message]);
   end;
 
-  if AValues[FPrimaryKeyFieldIndex] = '' then
+  if (FFields[FPrimaryKeyFieldIndex].TypeCode <> ParadoxAutoIncrement) and
+    (AValues[FPrimaryKeyFieldIndex] = '') then
     raise EDBParadoxStagedTableError.Create(
       'The primary key cannot be NULL or empty.');
+  if (FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement) and
+    (Trim(AValues[FPrimaryKeyFieldIndex]) <> '') and
+    (Trim(AValues[FPrimaryKeyFieldIndex]) <> '0') then
+    raise EDBParadoxStagedTableError.Create(
+      'Autoincrement keys are assigned by the table writer.');
 end;
 
 procedure TDBParadoxStagedTable.ValidateKey(const AKey: TBytes);
@@ -165,6 +193,8 @@ var
   IsNullKey: Boolean;
   KeyTerminated: Boolean;
 begin
+  if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
+    Exit;
   if Length(AKey) <> FFields[FPrimaryKeyFieldIndex].Length then
     raise EDBParadoxStagedTableError.Create(
       'The primary-key value has an invalid encoded width.');
@@ -189,18 +219,18 @@ end;
 function TDBParadoxStagedTable.EncodeKey(
   const AValues: TDBParadoxRecordValues): TBytes;
 var
-  EncodedRow: TBytes;
-  FieldOffset, FieldIndex: SizeInt;
-  KeyLength: SizeInt;
+  Index: SizeInt;
 begin
-  Result := nil;
-  EncodedRow := EncodeDBParadoxRecord(FFields, AValues);
-  FieldOffset := 0;
-  for FieldIndex := 0 to FPrimaryKeyFieldIndex - 1 do
-    Inc(FieldOffset, FFields[FieldIndex].Length);
-  KeyLength := FFields[FPrimaryKeyFieldIndex].Length;
-  SetLength(Result, KeyLength);
-  Move(EncodedRow[FieldOffset], Result[0], KeyLength);
+  if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
+  begin
+    SetLength(Result, 4);
+    for Index := 0 to 3 do
+      Result[Index] := Byte(StrToInt64Def(AValues[FPrimaryKeyFieldIndex], 0) shr
+        ((3 - Index) * 8));
+    Exit;
+  end;
+  Result := EncodeDBParadoxRecord([FFields[FPrimaryKeyFieldIndex]],
+    [AValues[FPrimaryKeyFieldIndex]]);
 end;
 
 function TDBParadoxStagedTable.FindRowByKey(const AKey: TBytes): SizeInt;
@@ -244,17 +274,30 @@ function TDBParadoxStagedTable.Insert(
   const AValues: TDBParadoxRecordValues): Integer;
 var
   Key: TBytes;
-  NewRowIndex: SizeInt;
+  NewRowIndex, FieldIndex: SizeInt;
+  NewValues: TDBParadoxRecordValues;
+  HighestValue: Int64;
 begin
   RequireActive;
-  ValidateRow(AValues);
-  Key := EncodeKey(AValues);
+  NewValues := Copy(AValues, 0, Length(AValues));
+  if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
+  begin
+    HighestValue := 0;
+    for FieldIndex := 0 to High(FRows) do
+      if StrToInt64Def(FRows[FieldIndex][FPrimaryKeyFieldIndex], 0) > HighestValue then
+        HighestValue := StrToInt64Def(FRows[FieldIndex][FPrimaryKeyFieldIndex], 0);
+    if HighestValue = High(LongInt) then
+      raise EDBParadoxStagedTableError.Create('Autoincrement range exhausted.');
+    NewValues[FPrimaryKeyFieldIndex] := UnicodeString(IntToStr(HighestValue + 1));
+  end;
+  ValidateRow(NewValues);
+  Key := EncodeKey(NewValues);
   if FindRowByKey(Key) >= 0 then
     raise EDBParadoxStagedTableError.Create(
       'Primary-key values must be unique.');
   NewRowIndex := Length(FRows);
   SetLength(FRows, NewRowIndex + 1);
-  FRows[NewRowIndex] := Copy(AValues, 0, Length(AValues));
+  FRows[NewRowIndex] := NewValues;
   Result := 1;
 end;
 
@@ -263,6 +306,7 @@ function TDBParadoxStagedTable.UpdateByPrimaryKey(const AKey: TBytes;
 var
   RowIndex, OtherIndex: SizeInt;
   NewKey, OtherKey: TBytes;
+  NewValues: TDBParadoxRecordValues;
 begin
   RequireActive;
   ValidateKey(AKey);
@@ -270,11 +314,16 @@ begin
   RowIndex := FindRowByKey(AKey);
   if RowIndex < 0 then
     Exit(0);
+  NewValues := Copy(AValues, 0, Length(AValues));
+  if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
+    NewValues[FPrimaryKeyFieldIndex] := FRows[RowIndex][FPrimaryKeyFieldIndex];
+  ValidateRow(NewValues);
 
-  NewKey := EncodeKey(AValues);
-  if (Length(NewKey) <> Length(AKey)) or
-    ((Length(AKey) > 0) and
-     (CompareByte(NewKey[0], AKey[0], Length(AKey)) <> 0)) then
+  NewKey := EncodeKey(NewValues);
+  if (FFields[FPrimaryKeyFieldIndex].TypeCode <> ParadoxAutoIncrement) and
+    ((Length(NewKey) <> Length(AKey)) or
+     ((Length(AKey) > 0) and
+      (CompareByte(NewKey[0], AKey[0], Length(AKey)) <> 0))) then
     raise EDBParadoxStagedTableError.Create(
       'Updating the primary key is not supported.');
 
@@ -289,7 +338,7 @@ begin
           'Primary-key values must be unique.');
     end;
 
-  FRows[RowIndex] := Copy(AValues, 0, Length(AValues));
+  FRows[RowIndex] := NewValues;
   Result := 1;
 end;
 

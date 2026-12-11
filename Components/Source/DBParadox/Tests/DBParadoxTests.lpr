@@ -3,9 +3,13 @@ program DBParadoxTests;
 {$mode objfpc}{$H+}
 
 uses
+  {$IFDEF UNIX}cwstring,{$ENDIF}
   SysUtils,
   consoletestrunner,
+  tst_DBParadoxComparator,
   tst_DBParadoxConnection,
+  tst_DBParadoxBlockCipher,
+  tst_DBParadoxMemo,
   tst_DBParadoxDMLExecutor,
   tst_DBParadoxFamilyPublisher,
   tst_DBParadoxFamilyLock,

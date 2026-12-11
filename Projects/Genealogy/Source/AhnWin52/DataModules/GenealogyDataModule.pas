@@ -4,16 +4,10 @@ interface
 
 uses
    SysUtils, Classes, Graphics, GenealogyDataModuleAccess,
-  Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, Cmp_SQLTable
-  {$IFDEF FPC}, paradox{$ENDIF};
+  Controls, Forms, Dialogs, StdCtrls, DB, sqldb, IBConnection, cmp_SQLTable,
+  DBParadoxConnection;
 
 type
-  {$IFDEF FPC}
-  TInterimParadoxTable = TParadox;
-  {$ELSE}
-  TInterimParadoxTable = TSQLTable;
-  {$ENDIF}
-
  // TSQLQuery = TQuery;
  // TSQLTable = TTable;
 
@@ -77,8 +71,8 @@ type
     Table16Hname: TStringField;
     Table16Geschlecht: TStringField;
     DataSource17: TDataSource;
-    Table17: TInterimParadoxTable;
-    Table18: TInterimParadoxTable;
+    Table17: TSQLTable;
+    Table18: TSQLTable;
     DataSource18: TDataSource;
     Table19: TSQLTable;
     DataSource19: TDataSource;
@@ -722,10 +716,13 @@ type
     Table7Rufname: TStringField;
     procedure _PROC_00533514(Sender : TObject);
   private
-    { Private declarations }
+    FParadoxConnection: TDBParadoxConnection;
+    FParadoxTransaction: TSQLTransaction;
   public
-    { Public declarations }
-    procedure InitializeDataAccess;
+    destructor Destroy; override;
+    procedure InitializeDataAccess; overload;
+    procedure InitializeDataAccess(const ADataDirectory: string); overload;
+    procedure CloseDataAccess;
   end ;
 
 var
@@ -740,7 +737,7 @@ function CreateTemporaryDataModuleAdapter(
 implementation
 
 {$IFDEF FPC}
-{$R *.LFM}
+{$R *.lfm}
 {$ELSE}
 {$R *.DFM}
 {$ENDIF}
@@ -806,6 +803,11 @@ var
   Transaction: TSQLTransaction;
 begin
   Transaction := RequireMarriageTransaction;
+  if FDataModule.Table5.ReadOnly or
+    ((FDataModule.Table5.Database is TDBParadoxConnection) and
+    TDBParadoxConnection(FDataModule.Table5.Database).ReadOnlyAccess) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Marriage-pair writes are unavailable for a read-only tenant.');
   if not Transaction.Active then
     Transaction.StartTransaction;
 end;
@@ -1041,55 +1043,156 @@ begin
   Dec(GlobalVar_0061DF0C);
 end;
 
-procedure TGenealogyDataModule.InitializeDataAccess;
+function ResolveTenantTableName(const ADirectory, ATableName: string;
+  ARequired: Boolean): string;
 var
-  dataDirectory: string;
-  table17FileName: string;
-  table18FileName: string;
-  pxLibraryPath: string;
+  Candidate, Match: string;
+  Search: TSearchRec;
+  SearchResult: Integer;
 begin
-  {$IFDEF FPC}
-  dataDirectory := GetEnvironmentVariable('AHNWIN52_DATA_DIRECTORY');
-  if dataDirectory = '' then
-    dataDirectory := ExtractFilePath(ParamStr(0));
-  dataDirectory := ExpandFileName(dataDirectory);
-  if not DirectoryExists(dataDirectory) then
+  Result := ATableName;
+  if ATableName = '' then
+    Exit;
+  if ExtractFileName(ATableName) <> ATableName then
     raise EFOpenError.CreateFmt(
-      'Configured AhnWin52 data directory "%s" does not exist.',
-      [dataDirectory]);
-
-  table17FileName := IncludeTrailingPathDelimiter(dataDirectory) +
-    ExtractFileName(Table17.FileName);
-  table18FileName := IncludeTrailingPathDelimiter(dataDirectory) +
-    ExtractFileName(Table18.FileName);
-  if not FileExists(table17FileName) then
-    raise EFOpenError.CreateFmt(
-      'Required Paradox table "%s" does not exist.', [table17FileName]);
-  if not FileExists(table18FileName) then
-    raise EFOpenError.CreateFmt(
-      'Required Paradox table "%s" does not exist.', [table18FileName]);
-
-  pxLibraryPath := GetEnvironmentVariable('AHNWIN52_PXLIBRARY');
-  if pxLibraryPath <> '' then
-  begin
-    if not FileExists(pxLibraryPath) then
-      raise EFOpenError.CreateFmt(
-        'Configured pxlib library "%s" does not exist.', [pxLibraryPath]);
+      'A tenant table name must not contain a path: "%s".', [ATableName]);
+  Candidate := ATableName;
+  if ExtractFileExt(Candidate) = '' then
+    Candidate := Candidate + '.DB';
+  if not SameText(ExtractFileExt(Candidate), '.DB') then
+    Exit;
+  Match := '';
+  SearchResult := FindFirst(IncludeTrailingPathDelimiter(ADirectory) + '*',
+    faAnyFile, Search);
+  if SearchResult = 0 then
+  try
+    repeat
+      if ((Search.Attr and faDirectory) = 0) and
+        SameText(Search.Name, Candidate) then
+      begin
+        if Match <> '' then
+          raise EFOpenError.CreateFmt(
+            'Ambiguous case-insensitive tenant table name "%s".',
+            [Candidate]);
+        Match := Search.Name;
+      end;
+    until FindNext(Search) <> 0;
+  finally
+    FindClose(Search);
   end;
-
-  Table17.FileName := table17FileName;
-  Table18.FileName := table18FileName;
-  if pxLibraryPath <> '' then
-  begin
-    Table17.PXLibrary := pxLibraryPath;
-    Table18.PXLibrary := pxLibraryPath;
-  end;
-  {$ENDIF}
+  if Match <> '' then
+    Result := Match
+  else if ARequired then
+    raise EFOpenError.CreateFmt(
+      'Required Paradox table "%s" does not exist.',
+      [IncludeTrailingPathDelimiter(ADirectory) + Candidate]);
 end;
 
-{$IFDEF FPC}
-initialization
-  RegisterClass(TParadox);
-{$ENDIF}
+procedure TGenealogyDataModule.InitializeDataAccess;
+begin
+  InitializeDataAccess(GetEnvironmentVariable('AHNWIN52_DATA_DIRECTORY'));
+end;
+
+procedure TGenealogyDataModule.InitializeDataAccess(const ADataDirectory: string);
+var
+  DataDirectory: string;
+  Index: Integer;
+  Table: TSQLTable;
+  Query: TSQLQuery;
+  ResolvedNames: array of string;
+begin
+  if Trim(ADataDirectory) = '' then
+    raise EFOpenError.Create(
+      'An explicit AhnWin52 tenant data directory is required.');
+  DataDirectory := ExpandFileName(ADataDirectory);
+  if not DirectoryExists(DataDirectory) then
+    raise EFOpenError.CreateFmt(
+      'Configured AhnWin52 data directory "%s" does not exist.',
+      [DataDirectory]);
+  SetLength(ResolvedNames, ComponentCount);
+  for Index := 0 to High(ResolvedNames) do
+    if Components[Index] is TSQLTable then
+    begin
+      Table := TSQLTable(Components[Index]);
+      ResolvedNames[Index] := ResolveTenantTableName(DataDirectory,
+        Table.TableName, (Table = Table17) or (Table = Table18));
+    end;
+
+  CloseDataAccess;
+  try
+    FParadoxConnection := TDBParadoxConnection.Create(Self);
+    FParadoxTransaction := TSQLTransaction.Create(Self);
+    FParadoxConnection.ReadOnlyAccess := True;
+    FParadoxConnection.MemoReadCodePage := 850;
+    FParadoxConnection.DatabaseName := DataDirectory;
+    FParadoxConnection.Transaction := FParadoxTransaction;
+    FParadoxTransaction.Database := FParadoxConnection;
+    for Index := 0 to High(ResolvedNames) do
+      if Components[Index] is TSQLTable then
+      begin
+        Table := TSQLTable(Components[Index]);
+        Table.TableName := ResolvedNames[Index];
+        Table.Database := FParadoxConnection;
+        Table.Transaction := FParadoxTransaction;
+        Table.ReadOnly := True;
+      end
+      else if Components[Index] is TSQLQuery then
+      begin
+        Query := TSQLQuery(Components[Index]);
+        Query.SQLConnection := FParadoxConnection;
+        Query.SQLTransaction := FParadoxTransaction;
+        Query.ReadOnly := True;
+      end;
+  except
+    CloseDataAccess;
+    raise;
+  end;
+end;
+
+procedure TGenealogyDataModule.CloseDataAccess;
+var
+  Index: Integer;
+  Table: TSQLTable;
+  Query: TSQLQuery;
+begin
+  if not Assigned(FParadoxConnection) then
+    Exit;
+  for Index := 0 to ComponentCount - 1 do
+    if Components[Index] is TSQLTable then
+    begin
+      Table := TSQLTable(Components[Index]);
+      if Table.Database = FParadoxConnection then
+      begin
+        Table.Close;
+        Table.Transaction := nil;
+        Table.Database := nil;
+      end;
+    end
+    else if Components[Index] is TSQLQuery then
+    begin
+      Query := TSQLQuery(Components[Index]);
+      if Query.SQLConnection = FParadoxConnection then
+      begin
+        Query.Close;
+        Query.SQLTransaction := nil;
+        Query.SQLConnection := nil;
+      end;
+    end;
+  if Assigned(FParadoxTransaction) and FParadoxTransaction.Active then
+    FParadoxTransaction.Rollback;
+  if FParadoxConnection.Connected then
+    FParadoxConnection.Connected := False;
+  FreeAndNil(FParadoxTransaction);
+  FreeAndNil(FParadoxConnection);
+end;
+
+destructor TGenealogyDataModule.Destroy;
+begin
+  try
+    CloseDataAccess;
+  finally
+    inherited Destroy;
+  end;
+end;
 
 end.

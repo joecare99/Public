@@ -4422,9 +4422,9 @@ object DataModule2: TGenealogyDataModule
     left = 352
     top = 160
   end
-  object Table17: TParadox
+  object Table17: TSQLTable
     FieldDefs = <>
-    FileName = 'awd.db'
+    TableName = 'AWD.DB'
     left = 400
     top = 160
     object Table17Nummer: TIntegerField
@@ -4947,9 +4947,9 @@ object DataModule2: TGenealogyDataModule
       Size = 40
     end
   end
-  object Table18: TParadox
+  object Table18: TSQLTable
     FieldDefs = <>
-    FileName = 'MRG.DB'
+    TableName = 'MRG.DB'
     left = 504
     top = 160
     object Table18Numr: TAutoIncField

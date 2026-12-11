@@ -418,39 +418,6 @@ object AHW52PersonEditFrame: TAHW52PersonEditFrame
       ParentFont = False
       TabOrder = 25
     end
-    object FileListBox2: TFileListBox
-      Left = 715
-      Height = 129
-      Top = 11
-      Width = 193
-      Directory = 'C:\lazarus'
-      Font.CharSet = ANSI_CHARSET
-      Font.Color = clWindowText
-      Font.Height = -16
-      Font.Name = 'Arial'
-      Font.Style = [fsBold]
-      ItemHeight = 0
-      Mask = '_q*.*'
-      ParentFont = False
-      TabOrder = 37
-      Visible = False
-    end
-    object FileListBox1: TFileListBox
-      Left = 565
-      Height = 23
-      Top = 235
-      Width = 193
-      Directory = 'C:\lazarus'
-      Font.CharSet = ANSI_CHARSET
-      Font.Color = clWindowText
-      Font.Height = -16
-      Font.Name = 'Arial'
-      Font.Style = [fsBold]
-      ItemHeight = 19
-      ParentFont = False
-      TabOrder = 29
-      Visible = False
-    end
     object Memo1: TMemo
       Left = 75
       Height = 55

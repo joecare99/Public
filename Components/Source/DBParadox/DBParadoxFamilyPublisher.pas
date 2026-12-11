@@ -72,6 +72,11 @@ type
       AMemberIndex: Integer);
   end;
 
+  IDBParadoxMemoFamilyStageBuilder = interface
+    ['{A0170418-5DC5-4370-A282-115408AF25F8}']
+    function IncludesMemoMember: Boolean;
+  end;
+
   TDBParadoxFamilyPublisher = class
   private
     class procedure PublishCore(const ATableFileName: string;
@@ -95,7 +100,7 @@ type
 implementation
 
 uses
-  DBParadoxFamilyJournal,
+  DBParadoxFamilyJournal, DBParadoxFamilyShape,
   {$IFDEF MSWINDOWS}
   Windows
   {$ELSE}
@@ -166,7 +171,8 @@ var
   Extension: string;
   SearchPath: string;
   SearchResult: Integer;
-  PrimaryOnly, TwoXG, ClassicAndTwoXG: TDBParadoxFamilyMembers;
+  Canonical: TDBParadoxFamilyExtensions;
+  FileIndex: SizeInt;
 begin
   Files := nil;
   SearchPath := IncludeTrailingPathDelimiter(ADirectory) + ABaseName + '.*';
@@ -196,20 +202,17 @@ begin
       SysUtils.FindClose(Search);
     end;
   end;
-  PrimaryOnly := FamilyMembersFor(['.DB', '.PX']);
-  TwoXG := FamilyMembersFor(['.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1']);
-  ClassicAndTwoXG := FamilyMembersFor(
-    ['.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
-  if MemberSetsEqual(Files, PrimaryOnly) then
-    Result := PrimaryOnly
-  else if MemberSetsEqual(Files, TwoXG) then
-    Result := TwoXG
-  else if MemberSetsEqual(Files, ClassicAndTwoXG) then
-    Result := ClassicAndTwoXG
-  else
-    raise EDBParadoxPublicationError.CreateFmt(
-      'The table family "%s" is incomplete or contains unsupported sidecars.',
-      [ATableFileName]);
+  try
+    Canonical := DBParadoxFamilyShape.CanonicalDBParadoxFamily(Files);
+  except
+    on E: EDBParadoxFamilyShapeError do
+      raise EDBParadoxPublicationError.CreateFmt(
+        'The table family "%s" is incomplete or invalid: %s',
+        [ATableFileName, E.Message]);
+  end;
+  SetLength(Result, Length(Canonical));
+  for SearchResult := 0 to High(Canonical) do
+    Result[SearchResult] := Canonical[SearchResult];
 end;
 
 procedure CheckExactFamily(const ADirectory, ABaseName, ATableFileName: string;
@@ -363,13 +366,24 @@ var
   ErrorCode: Integer;
 begin
   {$IFDEF MSWINDOWS}
-  if not Windows.MoveFileEx(PChar(AReplacement), PChar(ATarget),
-    DBPARADOX_MOVEFILE_REPLACE_EXISTING or
+  if FileExists(ATarget) then
+  begin
+    if not Windows.MoveFileEx(PChar(AReplacement), PChar(ATarget),
+      DBPARADOX_MOVEFILE_REPLACE_EXISTING or
+      DBPARADOX_MOVEFILE_WRITE_THROUGH) then
+    begin
+      ErrorCode := GetLastError;
+      raise EDBParadoxPublicationError.CreateFmt(
+        'Cannot replace "%s" (%d: %s).',
+        [ATarget, ErrorCode, SysErrorMessage(ErrorCode)]);
+    end;
+  end
+  else if not Windows.MoveFileEx(PChar(AReplacement), PChar(ATarget),
     DBPARADOX_MOVEFILE_WRITE_THROUGH) then
   begin
     ErrorCode := GetLastError;
     raise EDBParadoxPublicationError.CreateFmt(
-      'Cannot replace "%s" (%d: %s).',
+      'Cannot publish "%s" (%d: %s).',
       [ATarget, ErrorCode, SysErrorMessage(ErrorCode)]);
   end;
   {$ELSE}
@@ -456,9 +470,10 @@ class procedure TDBParadoxFamilyPublisher.PublishCore(
   const AFaultInjector: IDBParadoxPublicationFaultInjector);
 var
   TablePath, ParentDirectory, BaseName, StageDirectory: string;
-  Members: TDBParadoxFamilyMembers;
+  Members, SourceMembers: TDBParadoxFamilyMembers;
   Lock: TDBParadoxFamilyLock;
-  Index: Integer;
+  Index, NewMemoIndex: Integer;
+  MemoBuilder: IDBParadoxMemoFamilyStageBuilder;
   BeforeDirectory: string;
   SnapshotPath, StagePath, TargetPath, RestorePath: string;
   Applied: array of Boolean;
@@ -490,6 +505,16 @@ begin
     if ARequireExpectedMembers then
       CheckExpectedSnapshot(ParentDirectory, BaseName, Members,
         AExpectedMembers);
+    SourceMembers := Copy(Members);
+    NewMemoIndex := -1;
+    if Supports(ABuilder, IDBParadoxMemoFamilyStageBuilder, MemoBuilder) and
+      MemoBuilder.IncludesMemoMember and
+      not FileExists(ParentDirectory + PathDelim + BaseName + '.MB') then
+    begin
+      NewMemoIndex := Length(Members);
+      SetLength(Members, NewMemoIndex + 1);
+      Members[NewMemoIndex] := '.MB';
+    end;
     StageDirectory := NewStageDirectory(ParentDirectory, BaseName);
     Notify(AFaultInjector, dpeStageDirectoryCreated, -1);
     BeforeDirectory := IncludeTrailingPathDelimiter(StageDirectory) +
@@ -502,6 +527,8 @@ begin
     SetLength(Applied, Length(Members));
     for Index := 0 to High(Members) do
     begin
+      if Index = NewMemoIndex then
+        Continue;
       TargetPath := ParentDirectory + PathDelim + BaseName + Members[Index];
       SnapshotPath := IncludeTrailingPathDelimiter(BeforeDirectory) +
         IntToStr(Index) + '.snapshot';
@@ -525,9 +552,11 @@ begin
     Notify(AFaultInjector, dpeStageBuilt, -1);
     AValidator.Validate(StageDirectory, BaseName, Members);
     Notify(AFaultInjector, dpeStageValidated, -1);
-    CheckExactFamily(ParentDirectory, BaseName, TablePath, Members);
+    CheckExactFamily(ParentDirectory, BaseName, TablePath, SourceMembers);
     for Index := 0 to High(Members) do
     begin
+      if Index = NewMemoIndex then
+        Continue;
       TargetPath := ParentDirectory + PathDelim + BaseName + Members[Index];
       SnapshotPath := IncludeTrailingPathDelimiter(BeforeDirectory) +
         IntToStr(Index) + '.snapshot';
@@ -538,7 +567,7 @@ begin
     end;
     Notify(AFaultInjector, dpeSnapshotRechecked, -1);
     TDBParadoxFamilyJournal.Prepare(TablePath, StageDirectory, BaseName,
-      Members);
+      Members, NewMemoIndex >= 0);
     Notify(AFaultInjector, dpeJournalPrepared, -1);
 
     try
@@ -548,6 +577,12 @@ begin
         StagePath := IncludeTrailingPathDelimiter(StageDirectory) +
           BaseName + Members[Index];
         TargetPath := ParentDirectory + PathDelim + BaseName + Members[Index];
+        if Index = NewMemoIndex then
+        begin
+          with TFileStream.Create(TargetPath, fmCreate) do
+            Free;
+          Applied[Index] := True;
+        end;
         ReplaceFileStrict(StagePath, TargetPath);
         Applied[Index] := True;
         Notify(AFaultInjector, dpeAfterReplacement, Index);
@@ -570,10 +605,19 @@ begin
                   IntToStr(Index) + '.snapshot';
                 RestorePath := IncludeTrailingPathDelimiter(StageDirectory) +
                   'restore-' + IntToStr(Index);
-                CopyFileStrict(SnapshotPath, RestorePath);
-                TargetPath := ParentDirectory + PathDelim + BaseName +
-                  Members[Index];
-                ReplaceFileStrict(RestorePath, TargetPath);
+                 TargetPath := ParentDirectory + PathDelim + BaseName +
+                   Members[Index];
+                 if Index = NewMemoIndex then
+                 begin
+                   if not SysUtils.DeleteFile(TargetPath) then
+                     raise EDBParadoxPublicationError.CreateFmt(
+                       'Cannot remove newly published member "%s".', [TargetPath]);
+                 end
+                 else
+                 begin
+                   CopyFileStrict(SnapshotPath, RestorePath);
+                   ReplaceFileStrict(RestorePath, TargetPath);
+                 end;
                 Applied[Index] := False;
               except
                 on CompensationError: Exception do

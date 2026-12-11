@@ -14,13 +14,30 @@ type
     procedure TestCaseCancelledCloseSequence;
     procedure TestCaseActionFailureStopsSequence;
     procedure TestCaseCaptionConfigurationFile;
+    procedure ClosePreservesUnownedWorkingDirectoryFiles;
+    procedure WritesUserCaptionWithoutChangingLegacyConfiguration;
+    {$IFDEF UNIX}
+    procedure ReadOnlyInstallDirectoryDoesNotReceiveCaptionConfiguration;
+    {$ENDIF}
+    procedure RejectsUnavailableUserConfigurationDirectory;
     procedure TestCaseNilActionsRejected;
   end;
 
 implementation
 
 uses
+  {$IFDEF UNIX}
+  BaseUnix,
+  {$ENDIF}
   Classes, SysUtils, MainFormCloseBehavior;
+
+{$IFDEF UNIX}
+procedure SetUnixMode(const Directory: string; Mode: mode_t);
+begin
+  if fpchmod(PChar(Directory), Mode) <> 0 then
+    RaiseLastOSError;
+end;
+{$ENDIF}
 
 type
   TRecordingCloseActions = class(TInterfacedObject, IMainFormCloseActions)
@@ -28,12 +45,15 @@ type
     FCalls: TStringList;
     FConfirmed: Boolean;
     FFailAt: string;
+    FCleanupDirectory: string;
     procedure RecordCall(const Name: string);
   public
-    constructor Create(const Confirmed: Boolean; const FailAt: string = '');
+    constructor Create(const Confirmed: Boolean; const FailAt: string = '';
+      const CleanupDirectory: string = '');
     destructor Destroy; override;
     procedure ActivateDataPage;
     procedure SaveCurrentPerson;
+    // Model the removed legacy cleanup to catch its reintroduction.
     procedure DeleteGeneratedReportFiles;
     function ConfirmApplicationExit: Boolean;
     procedure PostPendingPerson;
@@ -49,12 +69,13 @@ type
   end;
 
 constructor TRecordingCloseActions.Create(const Confirmed: Boolean;
-  const FailAt: string);
+  const FailAt: string; const CleanupDirectory: string);
 begin
   inherited Create;
   FCalls := TStringList.Create;
   FConfirmed := Confirmed;
   FFailAt := FailAt;
+  FCleanupDirectory := CleanupDirectory;
 end;
 
 destructor TRecordingCloseActions.Destroy;
@@ -83,6 +104,8 @@ end;
 procedure TRecordingCloseActions.DeleteGeneratedReportFiles;
 begin
   RecordCall('DeleteGeneratedReportFiles');
+  if FCleanupDirectory <> '' then
+    DeleteFile(IncludeTrailingPathDelimiter(FCleanupDirectory) + '_q-existing.txt');
 end;
 
 function TRecordingCloseActions.ConfirmApplicationExit: Boolean;
@@ -114,6 +137,11 @@ end;
 procedure TRecordingCloseActions.DeleteAuxiliaryTextFiles;
 begin
   RecordCall('DeleteAuxiliaryTextFiles');
+  if FCleanupDirectory <> '' then
+  begin
+    DeleteFile(IncludeTrailingPathDelimiter(FCleanupDirectory) + 'vorfa.txt');
+    DeleteFile(IncludeTrailingPathDelimiter(FCleanupDirectory) + 'kn.txt');
+  end;
 end;
 
 procedure TRecordingCloseActions.WriteCaptionConfiguration;
@@ -171,13 +199,11 @@ begin
   AssertCallSequence(ActionsObject, [
     'ActivateDataPage',
     'SaveCurrentPerson',
-    'DeleteGeneratedReportFiles',
     'ConfirmApplicationExit',
     'PostPendingPerson',
     'PostPendingMarriage',
     'CreateBackupWhenPersonExists',
     'CloseApplicationDataSets',
-    'DeleteAuxiliaryTextFiles',
     'WriteCaptionConfiguration',
     'ClearCachedPasswords',
     'TerminateApplication'
@@ -198,7 +224,6 @@ begin
   AssertCallSequence(ActionsObject, [
     'ActivateDataPage',
     'SaveCurrentPerson',
-    'DeleteGeneratedReportFiles',
     'ConfirmApplicationExit',
     'CancelClose'
   ]);
@@ -226,7 +251,6 @@ begin
   AssertCallSequence(ActionsObject, [
     'ActivateDataPage',
     'SaveCurrentPerson',
-    'DeleteGeneratedReportFiles',
     'ConfirmApplicationExit',
     'PostPendingPerson',
     'PostPendingMarriage',
@@ -317,6 +341,194 @@ end;
 procedure TTestAHW52MainFormClose.TestCaseCaptionConfigurationFile;
 begin
     TestCaptionConfigurationFile;
+end;
+
+procedure TTestAHW52MainFormClose.ClosePreservesUnownedWorkingDirectoryFiles;
+const
+  FixtureNames: array[0..2] of string = (
+    '_q-existing.txt', 'vorfa.txt', 'kn.txt');
+var
+  Id: TGUID;
+  RootDirectory, PreviousDirectory, FileName: string;
+  Text: TStringList;
+  Actions: IMainFormCloseActions;
+  Confirmed: Boolean;
+  Index: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  RootDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-close-' + GUIDToString(Id);
+  AssertTrue(CreateDir(RootDirectory));
+  PreviousDirectory := GetCurrentDir;
+  Text := TStringList.Create;
+  try
+    for Index := 0 to High(FixtureNames) do
+    begin
+      Text.Text := 'unowned fixture ' + IntToStr(Index);
+      Text.SaveToFile(IncludeTrailingPathDelimiter(RootDirectory) +
+        FixtureNames[Index]);
+    end;
+    AssertTrue(SetCurrentDir(RootDirectory));
+    for Confirmed := False to True do
+    begin
+      Actions := TRecordingCloseActions.Create(Confirmed, '', RootDirectory);
+      try
+        AssertEquals(Confirmed, ExecuteMainFormClose(Actions));
+      finally
+        Actions := nil;
+      end;
+      for Index := 0 to High(FixtureNames) do
+      begin
+        FileName := IncludeTrailingPathDelimiter(RootDirectory) +
+          FixtureNames[Index];
+        AssertTrue('Unowned file must remain: ' + FixtureNames[Index],
+          FileExists(FileName));
+        Text.LoadFromFile(FileName);
+        AssertEquals('unowned fixture ' + IntToStr(Index), Trim(Text.Text));
+      end;
+    end;
+  finally
+    SetCurrentDir(PreviousDirectory);
+    Text.Free;
+    for Index := 0 to High(FixtureNames) do
+      DeleteFile(IncludeTrailingPathDelimiter(RootDirectory) +
+        FixtureNames[Index]);
+    RemoveDir(RootDirectory);
+  end;
+end;
+
+procedure TTestAHW52MainFormClose.
+  WritesUserCaptionWithoutChangingLegacyConfiguration;
+var
+  Id: TGUID;
+  RootDirectory, ConfigDirectory, LegacyFile, ConfigFile,
+    PreviousDirectory: string;
+  Text: TStringList;
+  Input: TFileStream;
+  CaptionRecord: string[50];
+begin
+  AssertEquals(0, CreateGUID(Id));
+  RootDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-config-' + GUIDToString(Id);
+  AssertTrue(CreateDir(RootDirectory));
+  ConfigDirectory := IncludeTrailingPathDelimiter(RootDirectory) + 'user config';
+  LegacyFile := IncludeTrailingPathDelimiter(RootDirectory) + 'par.cfg';
+  ConfigFile := IncludeTrailingPathDelimiter(ConfigDirectory) + 'par2.cfg';
+  PreviousDirectory := GetCurrentDir;
+  Text := TStringList.Create;
+  try
+    Text.Text := 'legacy configuration';
+    Text.SaveToFile(LegacyFile);
+    AssertTrue(SetCurrentDir(RootDirectory));
+    AssertFalse(SameFileName(
+      ExcludeTrailingPathDelimiter(MainFormUserConfigDirectory),
+      ExcludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(ParamStr(0))))));
+    WriteMainFormUserCaptionConfiguration(ConfigDirectory, 'Synthetic caption');
+    AssertFalse(FileExists(IncludeTrailingPathDelimiter(RootDirectory) +
+      'par2.cfg'));
+    Text.LoadFromFile(LegacyFile);
+    AssertEquals('legacy configuration', Trim(Text.Text));
+    Input := TFileStream.Create(ConfigFile, fmOpenRead or fmShareDenyNone);
+    try
+      AssertEquals(Int64(SizeOf(CaptionRecord)), Input.Size);
+      Input.ReadBuffer(CaptionRecord[0], SizeOf(CaptionRecord));
+      AssertEquals('Synthetic caption', string(CaptionRecord));
+    finally
+      Input.Free;
+    end;
+  finally
+    SetCurrentDir(PreviousDirectory);
+    Text.Free;
+    if FileExists(ConfigFile) then
+      DeleteFile(ConfigFile);
+    if DirectoryExists(ConfigDirectory) then
+      RemoveDir(ConfigDirectory);
+    if FileExists(LegacyFile) then
+      DeleteFile(LegacyFile);
+    RemoveDir(RootDirectory);
+  end;
+end;
+
+{$IFDEF UNIX}
+procedure TTestAHW52MainFormClose.
+  ReadOnlyInstallDirectoryDoesNotReceiveCaptionConfiguration;
+var
+  Id: TGUID;
+  InstallDirectory, UserDirectory, ConfigDirectory, ConfigFile, WriteProbe,
+    PreviousDirectory: string;
+  Handle: cint;
+begin
+  if fpgetuid = 0 then
+    Ignore('Requires an unprivileged user to verify installation write denial.');
+  AssertEquals(0, CreateGUID(Id));
+  InstallDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-install-ro-' + GUIDToString(Id);
+  UserDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-user-config-' + GUIDToString(Id);
+  ConfigDirectory := IncludeTrailingPathDelimiter(UserDirectory) + 'config';
+  ConfigFile := IncludeTrailingPathDelimiter(ConfigDirectory) + 'par2.cfg';
+  WriteProbe := IncludeTrailingPathDelimiter(InstallDirectory) + 'write-probe';
+  AssertTrue(CreateDir(InstallDirectory));
+  AssertTrue(CreateDir(UserDirectory));
+  PreviousDirectory := GetCurrentDir;
+  try
+    AssertTrue(SetCurrentDir(InstallDirectory));
+    SetUnixMode(InstallDirectory, &0555);
+    Handle := fpOpen(PChar(WriteProbe), O_WRONLY or O_CREAT or O_EXCL, &0600);
+    if Handle >= 0 then
+    begin
+      fpClose(Handle);
+      DeleteFile(WriteProbe);
+      Fail('The installation directory must reject file creation.');
+    end;
+    AssertFalse(FileExists(WriteProbe));
+
+    WriteMainFormUserCaptionConfiguration(ConfigDirectory, 'Synthetic caption');
+    AssertTrue(FileExists(ConfigFile));
+    AssertFalse(FileExists(
+      IncludeTrailingPathDelimiter(InstallDirectory) + 'par2.cfg'));
+  finally
+    SetCurrentDir(PreviousDirectory);
+    SetUnixMode(InstallDirectory, &0755);
+    if FileExists(ConfigFile) then
+      DeleteFile(ConfigFile);
+    if DirectoryExists(ConfigDirectory) then
+      RemoveDir(ConfigDirectory);
+    RemoveDir(UserDirectory);
+    RemoveDir(InstallDirectory);
+  end;
+end;
+{$ENDIF}
+
+procedure TTestAHW52MainFormClose.
+  RejectsUnavailableUserConfigurationDirectory;
+var
+  ParentFile: string;
+  Stream: TFileStream;
+  Rejected: Boolean;
+begin
+  ParentFile := GetTempFileName(GetTempDir(False), 'AFC');
+  Stream := TFileStream.Create(ParentFile, fmCreate);
+  Stream.Free;
+  try
+    Rejected := False;
+    try
+      WriteMainFormUserCaptionConfiguration(
+        IncludeTrailingPathDelimiter(ParentFile) + 'child', 'Synthetic');
+    except
+      on E: Exception do
+        Rejected := True;
+    end;
+    AssertTrue('An unavailable config directory must fail.', Rejected);
+    Stream := TFileStream.Create(ParentFile, fmOpenRead or fmShareDenyNone);
+    try
+      AssertEquals(Int64(0), Stream.Size);
+    finally
+      Stream.Free;
+    end;
+  finally
+    DeleteFile(ParentFile);
+  end;
 end;
 
 procedure TTestAHW52MainFormClose.TestCaseNilActionsRejected;
