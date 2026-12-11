@@ -28,6 +28,9 @@ type
     procedure TestDisabledGridDoesNotStopQueuedCallback;
     procedure TestPostedGridKeyAcrossDisable;
     procedure TestGridExitFailureAndRestoration;
+    procedure TestPendingEditorAcrossDisable;
+    procedure TestNativeGtkInsertKey;
+    procedure TestPostedWindowsInsertKeyWhileDisabled;
   end;
 
 implementation
@@ -36,7 +39,27 @@ uses
   SysUtils, Classes, DB, BufDataset, FokoListReport, FokoListReportWorkflow, LR_Class,
   ReportPdfContracts, Unit21, GenealogyDataModule, cmp_SQLTable, DBGrids,
   DBParadoxConnection, Dbf, SQLDB, SQLite3Conn, Forms, Controls, StdCtrls,
-  LCLIntf, LCLType, LMessages;
+  LCLIntf, LCLType, LMessages
+  {$IFDEF LCLGTK2}, Dynlibs{$ENDIF};
+
+{$IFDEF LCLGTK2}
+function gtk_widget_get_window(Widget: Pointer): Pointer; cdecl;
+  external 'libgtk-x11-2.0.so.0';
+function gdk_x11_drawable_get_xid(Drawable: Pointer): PtrUInt; cdecl;
+  external 'libgdk-x11-2.0.so.0';
+function XOpenDisplay(DisplayName: PChar): Pointer; cdecl; external 'libX11.so.6';
+function XCloseDisplay(Display: Pointer): LongInt; cdecl; external 'libX11.so.6';
+function XKeysymToKeycode(Display: Pointer; KeySym: PtrUInt): Byte; cdecl;
+  external 'libX11.so.6';
+function XSetInputFocus(Display: Pointer; Window: PtrUInt; RevertTo: LongInt;
+  Time: PtrUInt): LongInt; cdecl; external 'libX11.so.6';
+function XSync(Display: Pointer; Discard: LongInt): LongInt; cdecl;
+  external 'libX11.so.6';
+
+type
+  TXTestFakeKeyEvent = function(Display: Pointer; Keycode: Cardinal;
+    IsPress: LongInt; Delay: PtrUInt): LongInt; cdecl;
+{$ENDIF}
 
 type
   TRecordingFokoWorkflow = class(TInterfacedObject,
@@ -118,7 +141,7 @@ type
   protected
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
   public
-    PostedKeyCount, KeyDownCount: Integer;
+    PostedKeyCount, KeyDownCount, InsertKeyCount, DownKeyCount: Integer;
     LastKeyEnabled: Boolean;
     procedure WndProc(var Message: TLMessage); override;
     function ActiveEditor: TWinControl;
@@ -165,6 +188,10 @@ end;
 
 procedure TInspectableDBGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
+  if Key = VK_INSERT then
+    Inc(InsertKeyCount);
+  if Key = VK_DOWN then
+    Inc(DownKeyCount);
   if Key = VK_F2 then
   begin
     Inc(KeyDownCount);
@@ -288,7 +315,7 @@ begin
   Result.DataSource20.DataSet := Result.Table20;
 end;
 
-function CreateInMemoryGridModule: TGenealogyDataModule;
+function CreateInMemoryGridModule(IncludeSecondRow: Boolean = False): TGenealogyDataModule;
 var
   connection: TSQLite3Connection;
   transaction: TSQLTransaction;
@@ -306,6 +333,9 @@ begin
       'create table foko (id integer primary key, name varchar(40))');
     connection.ExecuteDirect(
       'insert into foko (id, name) values (1, ''synthetic'')');
+    if IncludeSecondRow then
+      connection.ExecuteDirect(
+        'insert into foko (id, name) values (2, ''synthetic second'')');
     transaction.Commit;
     Result.Table20.Database := connection;
     Result.Table20.Transaction := transaction;
@@ -1340,6 +1370,275 @@ begin
     probe.Free;
     moduleA.Free;
   end;
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestPendingEditorAcrossDisable;
+
+  procedure RunCase(InjectFailure: Boolean);
+  var
+    oldModule, moduleA: TGenealogyDataModule;
+    form: TBindingTestForm21;
+    grid: TInspectableDBGrid;
+    failureProbe: TFailingEnabledProbe;
+    counter: TDataSetActionCounter;
+    failed: Boolean;
+  begin
+    oldModule := DataModule2;
+    moduleA := CreateInMemoryGridModule;
+    form := TBindingTestForm21.CreateNew(nil);
+    failureProbe := TFailingEnabledProbe.Create;
+    counter := TDataSetActionCounter.Create;
+    try
+      DataModule2 := moduleA;
+      form.Position := poDesigned;
+      form.Left := -10000;
+      form.Top := -10000;
+      grid := TInspectableDBGrid.Create(form);
+      form.DBGrid1 := grid;
+      grid.Parent := form;
+      grid.Align := alClient;
+      grid.Options := grid.Options + [dgEditing, dgCancelOnExit];
+      grid.DataSource := moduleA.DataSource20;
+      moduleA.Table20.BeforePost := @counter.BeforePost;
+      moduleA.Table20.BeforeCancel := @counter.BeforeCancel;
+      form.Show;
+      Application.ProcessMessages;
+      form.ActiveControl := grid;
+      grid.SelectedField := moduleA.Table20.FieldByName('name');
+      grid.EditorMode := True;
+      AssertTrue(grid.EditorMode);
+      AssertTrue(grid.ActiveEditor is TCustomEdit);
+      TCustomEdit(grid.ActiveEditor).Text := 'pending synthetic input';
+      AssertTrue(moduleA.Table20.State = dsEdit);
+      AssertEquals('synthetic', moduleA.Table20.FieldByName('name').AsString);
+      AssertEquals(0, counter.Posts);
+      AssertEquals(0, counter.Cancels);
+      if InjectFailure then
+        grid.AddHandlerOnEnabledChanged(@failureProbe.EnabledChanged);
+      try
+        failed := False;
+        try
+          grid.Enabled := False;
+        except
+          on EAbort do failed := True;
+        end;
+        AssertTrue('The injected failure must propagate exactly when enabled.',
+          failed = InjectFailure);
+        AssertFalse('The grid remains disabled after either path.', grid.Enabled);
+        AssertTrue('The dataset remains in edit state.', moduleA.Table20.State = dsEdit);
+        AssertEquals('Disabling must not post the synthetic edit.', 0, counter.Posts);
+        AssertEquals('Disabling must not cancel the synthetic edit.', 0, counter.Cancels);
+        {$IFDEF WINDOWS}
+        AssertFalse('The Windows editor is closed.', grid.EditorMode);
+        AssertEquals('Windows transfers the input to the field.',
+          'pending synthetic input', moduleA.Table20.FieldByName('name').AsString);
+        {$ELSE}
+        AssertTrue('The GTK2 editor remains active.', grid.EditorMode);
+        AssertEquals('GTK2 retains the pending text in the editor.',
+          'pending synthetic input', TCustomEdit(grid.ActiveEditor).Text);
+        AssertEquals('GTK2 has not transferred the text to the field.',
+          'synthetic', moduleA.Table20.FieldByName('name').AsString);
+        {$ENDIF}
+        grid.Enabled := True;
+        form.ActiveControl := grid;
+        AssertTrue('The active control can be restored.', form.ActiveControl = grid);
+        AssertTrue('The dataset remains in edit state.', moduleA.Table20.State = dsEdit);
+        {$IFDEF WINDOWS}
+        AssertFalse('Focus restoration does not reopen the editor.', grid.EditorMode);
+        AssertEquals('The field still contains the transferred input.',
+          'pending synthetic input', moduleA.Table20.FieldByName('name').AsString);
+        {$ELSE}
+        AssertTrue('The editor is still active.', grid.EditorMode);
+        AssertEquals('The editor still contains the input.',
+          'pending synthetic input', TCustomEdit(grid.ActiveEditor).Text);
+        AssertEquals('The field still has its original value.',
+          'synthetic', moduleA.Table20.FieldByName('name').AsString);
+        {$ENDIF}
+        AssertEquals(0, counter.Posts);
+        AssertEquals(0, counter.Cancels);
+        moduleA.Table20.Cancel;
+      finally
+        if InjectFailure then
+          grid.RemoveHandlerOnEnabledChanged(@failureProbe.EnabledChanged);
+      end;
+    finally
+      DataModule2 := oldModule;
+      moduleA.Table20.BeforePost := nil;
+      moduleA.Table20.BeforeCancel := nil;
+      form.Free;
+      counter.Free;
+      failureProbe.Free;
+      moduleA.Free;
+    end;
+  end;
+
+begin
+  RunCase(False);
+  RunCase(True);
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestNativeGtkInsertKey;
+{$IFDEF LCLGTK2}
+const
+  GdkKeyInsert = $FF63;
+  GdkKeyDown = $FF54;
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TInspectableDBGrid;
+  i: Integer;
+  display, window: Pointer;
+  keycode: Byte;
+  xtest: TLibHandle;
+  fakeKey: TXTestFakeKeyEvent;
+
+  procedure SendKey(KeySym: PtrUInt);
+  begin
+    keycode := XKeysymToKeycode(display, KeySym);
+    AssertTrue('The key must exist in the X keymap.', keycode <> 0);
+    AssertTrue('Native XTest key press must be sent.',
+      fakeKey(display, keycode, 1, 0) <> 0);
+    AssertTrue('Native XTest key release must be sent.',
+      fakeKey(display, keycode, 0, 0) <> 0);
+    XSync(display, 0);
+  end;
+{$ENDIF}
+begin
+  {$IFDEF LCLGTK2}
+  if GetEnvironmentVariable('AHW52_NATIVE_GTK_TEST') <> '1' then
+    Ignore('Requires an explicitly isolated GTK display.');
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule(True);
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := 20;
+    form.Top := 20;
+    grid := TInspectableDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.Align := alClient;
+    grid.Options := grid.Options + [dgEditing, dgCancelOnExit];
+    grid.DataSource := moduleA.DataSource20;
+    form.Show;
+    Application.ProcessMessages;
+    form.ActiveControl := grid;
+    AssertTrue('The grid must have widgetset focus.', grid.Focused);
+    AssertTrue('The report/delete gate must be acquired.',
+      form.TrySuspendReportAndDelete);
+    try
+      xtest := LoadLibrary('libXtst.so.6');
+      AssertTrue('The XTest library is required for this opt-in test.',
+        xtest <> NilHandle);
+      try
+        display := XOpenDisplay(nil);
+        AssertTrue('The isolated X display must open.', display <> nil);
+        try
+          Pointer(fakeKey) := GetProcedureAddress(xtest, 'XTestFakeKeyEvent');
+          AssertTrue('The XTest key function must be available.', Assigned(fakeKey));
+          window := gtk_widget_get_window(Pointer(grid.Handle));
+          AssertTrue('The grid must have a native window.', window <> nil);
+          XSetInputFocus(display, gdk_x11_drawable_get_xid(window), 2, 0);
+          XSync(display, 0);
+          SendKey(GdkKeyDown);
+          for i := 1 to 100 do
+          begin
+            Application.ProcessMessages;
+            if grid.DownKeyCount > 0 then Break;
+            Sleep(10);
+          end;
+          AssertEquals('The native down key must reach the grid.', 1,
+            grid.DownKeyCount);
+          AssertEquals('The native down key navigates to the second row.', 2,
+            moduleA.Table20.FieldByName('id').AsInteger);
+          SendKey(GdkKeyInsert);
+          for i := 1 to 100 do
+          begin
+            Application.ProcessMessages;
+            if grid.InsertKeyCount > 0 then Break;
+            Sleep(10);
+          end;
+        finally
+          XCloseDisplay(display);
+        end;
+      finally
+        UnloadLibrary(xtest);
+      end;
+      AssertEquals('The native insert key must reach the grid.', 1,
+        grid.InsertKeyCount);
+      AssertTrue('The native insert key starts a synthetic insert.',
+        moduleA.Table20.State = dsInsert);
+      moduleA.Table20.Cancel;
+    finally
+      form.ResumeReportAndDelete;
+    end;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Free;
+  end;
+  {$ELSE}
+  Ignore('Native GTK test only applies to GTK2.');
+  {$ENDIF}
+end;
+
+procedure TTestAHW52Unit21FokoPreview.TestPostedWindowsInsertKeyWhileDisabled;
+{$IFDEF WINDOWS}
+var
+  oldModule, moduleA: TGenealogyDataModule;
+  form: TBindingTestForm21;
+  grid: TInspectableDBGrid;
+{$ENDIF}
+begin
+  {$IFDEF WINDOWS}
+  oldModule := DataModule2;
+  moduleA := CreateInMemoryGridModule(True);
+  form := TBindingTestForm21.CreateNew(nil);
+  try
+    DataModule2 := moduleA;
+    form.Position := poDesigned;
+    form.Left := -10000;
+    form.Top := -10000;
+    grid := TInspectableDBGrid.Create(form);
+    form.DBGrid1 := grid;
+    grid.Parent := form;
+    grid.Align := alClient;
+    grid.Options := grid.Options + [dgEditing, dgCancelOnExit];
+    grid.DataSource := moduleA.DataSource20;
+    form.Show;
+    Application.ProcessMessages;
+    form.ActiveControl := grid;
+    AssertTrue(form.TrySuspendReportAndDelete);
+    try
+      AssertTrue(PostMessage(grid.Handle, LM_KEYDOWN, VK_INSERT, 0));
+      grid.Enabled := False;
+      Application.ProcessMessages;
+      AssertEquals('The queued key reaches the disabled grid.', 1,
+        grid.InsertKeyCount);
+      AssertTrue('The disabled grid starts a synthetic insert.',
+        moduleA.Table20.State = dsInsert);
+      moduleA.Table20.Cancel;
+      grid.Enabled := True;
+      form.ActiveControl := grid;
+      AssertTrue(PostMessage(grid.Handle, LM_KEYDOWN, VK_DOWN, 0));
+      Application.ProcessMessages;
+      AssertEquals('The posted down key reaches the enabled grid.', 1,
+        grid.DownKeyCount);
+      AssertEquals('The posted down key navigates to the second row.', 2,
+        moduleA.Table20.FieldByName('id').AsInteger);
+    finally
+      grid.Enabled := True;
+      form.ResumeReportAndDelete;
+    end;
+  finally
+    DataModule2 := oldModule;
+    form.Free;
+    moduleA.Free;
+  end;
+  {$ELSE}
+  Ignore('Posted Windows key test only applies to Windows.');
+  {$ENDIF}
 end;
 
 initialization

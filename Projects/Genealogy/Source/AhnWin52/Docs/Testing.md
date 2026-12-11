@@ -215,6 +215,25 @@ No native GTK key event, physical keyboard, real tenant, configured switch,
 full suite or product build was tested. `Unit21.lfm` remains locally
 untracked. See [AW52-0040](Tickets/AW52-0040.md).
 
+The next Unit21 slice rebuilt the authoritative test project on Windows and
+WSL/Linux GTK2. The Unit21 selector reported 21 cases, zero failures/errors
+and one platform-specific skip on each platform; the DBF and deletion-service
+selectors passed 5 and 1 tests. On Linux the opt-in GTK test used XTest in an
+authenticated, TCP-disabled Xvfb inside private user/mount/network namespaces;
+the temporary X server and tools were not installed system-wide. Without opt-in,
+the native GTK case and Windows-only case are both skipped. Run the native
+probe **only on an isolated test display**, for example with `xvfb-run -a` and
+`AHW52_NATIVE_GTK_TEST=1`; it changes X focus and injects keyboard events.
+It requires XTest and `libXtst.so.6`, loaded only when the test is enabled.
+
+Windows' posted Insert starts a synthetic insert even after disabling the
+grid; GTK2's native XTest Down/Insert navigate and insert on an enabled grid.
+Pending editor text is transferred to the field on Windows but remains in the
+GTK2 editor during disable/restoration, with and without an injected exception.
+The dataset stays in edit mode and the test explicitly cancels synthetic
+changes. Native queued GTK input across disable, actual tenants, full suites
+and product builds were not tested. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
