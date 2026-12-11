@@ -57,6 +57,12 @@ Die Vorschläge für Unit5 und Unit25 sind nur unterscheidbare Platzhalter, **ke
 | AHNFamiliengrafik (formerly Unit11) | `AHNFamiliengrafikVM.pas` | `TForm11ViewModel` | Grafik-Koordinaten und Filterlogik **(B2.4 umgesetzt 2026‑12‑04)** |
 | AHNVerwandtschaftsgrafik (formerly Unit13) | `AHNVerwandtschaftsgrafikVM.pas` | `TForm13ViewModel` | Index-/Zeilenarithmetik der Verwandtschaftsgrafik **(B2.4 umgesetzt 2026‑12‑04)** |
 | AHNListenParameter (formerly Unit19) | `AHNListenParameterVM.pas` | `TForm19ViewModel` | Datums-, Nummern- und Namensformatierung für Listen **(B2.4 umgesetzt 2026‑12‑04)** |
+| AHNGeschwister (Frame des Tabs `TabSheet5`, 2026-12-10) | `AHNGeschwisterVM.pas` | `TGeschwisterViewModel` | Titel, 6-Ziffern-Ketten, G/H-Kennung, Grid-Zellen des Geschwister-Tabs (W3-Folgeschritt) |
+| AHNText (Frame des Tabs `TabSheet6`, 2026-12-10) | `AHNTextVM.pas` | `TTextViewModel` | Titel des Text-Tabs: Priorität Geburt/Taufe/Tod/Begräbnis, `Trim`-Prüfung mit Rohwert-Ausgabe |
+| AHNSuche (Frame des Tabs `TabSheet7`, 2026-12-10) | `AHNSucheVM.pas` | `TSucheViewModel` | Indexname `namgeb` und die fünf Titelformen der versteckten Personenliste (Verwandtschaft, Verbindung, Kind mit/ohne Partner, Vater, Mutter) |
+| AHNAdresse (Frame des Tabs `TabSheet8`, 2026-12-10) | `AHNAdresseVM.pas` | `TAdresseViewModel` | Titel „Adresse von: " mit `UpperCase`-Name und Vorname (Leerzeichen bleibt auch bei leerem Vornamen stehen) |
+| Suche (W3-Zielarchitektur Schritt 1) | `AHNSucheSignale.pas` | `TSucheZustand`, `TSucheAktion` | Neutrale Ereignistypen ohne Host-/VM-/View-Bezug: Host meldet Zustand, VM meldet Aktion |
+| Suche (W3-Zielarchitektur Schritt 1) | `AHNSucheVerdrahtung.pas` | `VerdrahteSucheSignale` | Einzige Stelle, die Host, ViewModel und View kennt und ihre Ereignisse verbindet |
 | gemeinsam | `AHNViewModel.pas` | Basisklasse(n) | Gemeinsame ViewModel-Basis |
 
 Beim Umbenennen einer View-Unit ist die jeweilige ViewModel-Unit mit zu prüfen, aber nicht automatisch mitzubenennen: Die Datei- und Klassennamen des ViewModels bekommen eigene fachliche Namen und müssen ihre tatsächlichen Verbraucher berücksichtigen. In B2.4 sind die vier ViewModel-Dateien fachlich benannt worden; die ViewModel-Klassen behalten ihre Originalnamen, damit `Tests/TestViewModel.pas` und die querverweisenden Kommentare lesbar bleiben.

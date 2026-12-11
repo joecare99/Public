@@ -21,7 +21,13 @@ uses
   TestDialogDienst in 'TestDialogDienst.pas',
   TestSicherung in 'TestSicherung.pas',
   TestBilderGalerie in 'TestBilderGalerie.pas',
+  TestGeschwister in 'TestGeschwister.pas',
+  TestText in 'TestText.pas',
+  TestSuche in 'TestSuche.pas',
+  TestAdresse in 'TestAdresse.pas',
   TestKomponentenNamen in 'TestKomponentenNamen.pas',
+  TestKalender in 'TestKalender.pas',
+  TestFamilienblatt in 'TestFamilienblatt.pas',
   TestSmoke in 'TestSmoke.pas',
   TextTestRunner;
 

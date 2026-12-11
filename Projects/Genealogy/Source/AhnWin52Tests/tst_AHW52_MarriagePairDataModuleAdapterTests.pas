@@ -28,6 +28,7 @@ type
     procedure TestRejectsNonBrowseTableState;
     procedure TestRejectsInactiveTable;
     procedure TestRejectsMissingRequiredField;
+    procedure TestRejectsReadOnlyTableWithoutEndingTransaction;
   end;
 
 implementation
@@ -188,6 +189,27 @@ begin
   Result := Query.FieldByName('row_count').AsInteger;
   Query.Close;
   Transaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestRejectsReadOnlyTableWithoutEndingTransaction;
+var
+  Rejected: Boolean;
+begin
+  FDataModule.Table5.Close;
+  FDataModule.Table5.ReadOnly := True;
+  if not FTransaction.Active then
+    FTransaction.StartTransaction;
+  Rejected := False;
+  try
+    FPairTransaction.BeginTransaction;
+  except
+    on E: EDataModuleWriteUnavailable do
+      Rejected := True;
+  end;
+  AssertTrue('A read-only table must reject marriage writes.', Rejected);
+  AssertTrue('The existing transaction must remain active.',
+    FTransaction.Active);
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.

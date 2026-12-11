@@ -641,8 +641,11 @@ begin
       mainForm.PersonEditFrame.Parent = mainForm.TabSheet2);
     AssertEquals('The edit tab caption should remain unchanged.',
       'Bearbeiten', mainForm.TabSheet2.Caption);
-    AssertEquals('The edit frame should own the original 70 controls.',
-      70, mainForm.PersonEditFrame.ComponentCount);
+    AssertEquals('The edit frame should own 68 active streamed controls.',
+      68, mainForm.PersonEditFrame.ComponentCount);
+    AssertTrue('The unused developer-path file browsers must not be streamed.',
+      (mainForm.PersonEditFrame.FindComponent('FileListBox1') = nil) and
+      (mainForm.PersonEditFrame.FindComponent('FileListBox2') = nil));
     AssertEquals('DBEdit2 should retain its original data field.',
       'Vornamen', mainForm.PersonEditFrame.DBEdit2.DataField);
     AssertEquals('DBComboBox3 should retain its original data field.',

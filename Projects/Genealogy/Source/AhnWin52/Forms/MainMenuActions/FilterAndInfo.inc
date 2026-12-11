@@ -1414,7 +1414,9 @@ end;
 
 procedure TForm1.Hilfe1Click(Sender : TObject);
 begin
-  ShowMessage('Bitte die beiliegende Datei "Handbuch.pdf" benützen');
+  Application.MessageBox(
+    PChar('Bitte die beiliegende Datei "Handbuch.pdf" benützen'),
+    PChar(Caption), 0);
 end;
 
 procedure TForm1.Fenstertitelndern1Click(Sender : TObject);

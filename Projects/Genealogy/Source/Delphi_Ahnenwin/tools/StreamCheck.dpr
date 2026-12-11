@@ -13,10 +13,16 @@ program StreamCheck;
 -------------------------------------------------------------------------------}
 
 uses
-  SysUtils, Classes, Forms, Controls, Graphics, DB, DBTables, DBCommon,
+  SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
   AHNStart in 'Units\AHNStart.pas',
   AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
   AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
+  AHNGeschwister in 'Units\AHNGeschwister.pas',
+  AHNText in 'Units\AHNText.pas',
+  AHNSuche in 'Units\AHNSuche.pas',
+  AHNSucheSignale in 'Units\AHNSucheSignale.pas',
+  AHNSucheVerdrahtung in 'Units\AHNSucheVerdrahtung.pas',
+  AHNAdresse in 'Units\AHNAdresse.pas',
   AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
   AHNImportExport  in 'Units\AHNImportExport.pas',
   AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
@@ -144,6 +150,104 @@ begin
     begin
       Inc(Failures);
       WriteLn('  FAIL TBilderGalerieFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TGeschwisterFrame.Create(nil) do
+    try
+      if ComponentCount <> 2 then
+        raise Exception.CreateFmt('TGeschwisterFrame: expected 2 child controls, got %d',
+          [ComponentCount]);
+      WriteLn('  OK   TGeschwisterFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TGeschwisterFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TTextFrame.Create(nil) do
+    try
+      if ComponentCount <> 2 then
+        raise Exception.CreateFmt('TTextFrame: expected 2 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('DBMemo1') is TDBMemo) then
+        raise Exception.Create('TTextFrame: DBMemo1 ist kein TDBMemo');
+      if not (FindComponent('Label21') is TLabel) then
+        raise Exception.Create('TTextFrame: Label21 ist kein TLabel');
+      if not Assigned(TDBMemo(FindComponent('DBMemo1')).OnExit) then
+        raise Exception.Create('TTextFrame: MemoExit ist nicht verdrahtet');
+      WriteLn('  OK   TTextFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TTextFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TSucheFrame.Create(nil) do
+    try
+      if ComponentCount <> 2 then
+        raise Exception.CreateFmt('TSucheFrame: expected 2 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('DBGrid2') is TDBGrid) then
+        raise Exception.Create('TSucheFrame: DBGrid2 ist kein TDBGrid');
+      if not (FindComponent('Label27') is TLabel) then
+        raise Exception.Create('TSucheFrame: Label27 ist kein TLabel');
+      if not Assigned(TDBGrid(FindComponent('DBGrid2')).OnDblClick) then
+        raise Exception.Create('TSucheFrame: GridDblClick ist nicht verdrahtet');
+      WriteLn('  OK   TSucheFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TSucheFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TAdresseFrame.Create(nil) do
+    try
+      if ComponentCount <> 30 then
+        raise Exception.CreateFmt('TAdresseFrame: expected 30 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('Panel2') is TPanel) then
+        raise Exception.Create('TAdresseFrame: Panel2 ist kein TPanel');
+      if not (FindComponent('Label78') is TLabel) then
+        raise Exception.Create('TAdresseFrame: Label78 ist kein TLabel');
+      if not (FindComponent('DBEdit64') is TDBEdit) then
+        raise Exception.Create('TAdresseFrame: DBEdit64 ist kein TDBEdit');
+      if not (FindComponent('DBEdit1') is TDBEdit) then
+        raise Exception.Create('TAdresseFrame: DBEdit1 ist kein TDBEdit');
+      if not Assigned(TComboBox(FindComponent('ComboBox26')).OnExit) then
+        raise Exception.Create('TAdresseFrame: OrtExit ist nicht verdrahtet');
+      WriteLn('  OK   TAdresseFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TAdresseFrame: ', E.ClassName, ' - ', E.Message);
     end;
   end;
   CheckForm(TForm1);

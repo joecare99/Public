@@ -3,9 +3,9 @@ program AhnWin52Tests;
 {$mode objfpc}{$H+}
 
 uses
-  {$IFDEF UNIX}{$IFDEF UseCThreads}
+  {$IFDEF UNIX}
   cthreads,
-  {$ENDIF}{$ENDIF}
+  {$ENDIF}
   Interfaces, Forms, consoletestrunner,
   tst_AHW52_AboutFormTests,
   tst_AHW52_DateWeekdayAbbreviationTests,
@@ -24,7 +24,9 @@ uses
   tst_AHW52_IndexedSeekContractTests,
   tst_AHW52_LoginDialogTests,
   tst_AHW52_PasswordDialogTests,
+  tst_AHW52_CredentialStoreTests,
   tst_AHW52_FokoRowDeletionTests,
+  tst_AHW52_FokoDbfReportDataSetTests,
   tst_AHW52_FamilyNameListSelectionTests,
   tst_AHW52_FamilyNameDialogFinishTests,
   tst_AHW52_ComparisonParameterCancelTests,

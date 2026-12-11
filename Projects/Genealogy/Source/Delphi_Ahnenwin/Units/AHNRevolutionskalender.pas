@@ -63,12 +63,15 @@ implementation
 // 005CF0D0
 procedure TForm7.FormCreate(Sender: TObject);
 begin
-  { On a screen that is larger than 640 x 480 the form is scaled down to
-    that size. The listing compares the screen width with 280 hex (640)
-    and the screen height with 1E0 hex (480). }
+  { Original 005CF100/005CF107: mov edx,eax (Screen.Width) and
+    mov ecx,280 (640) before TWinControl.ScaleBy, i.e. ScaleBy(Screen.Width,
+    640). On a 2560-pixel screen this scales the 385x217 DFM up by 4 to
+    1540x868; the former inverted call scaled it down to a tiny dialog.
+    The listing compares the screen width with 280 hex (640) and the
+    screen height with 1E0 hex (480). }
   if Screen.Width > 640 then
     if Screen.Height > 480 then
-      ScaleBy(640, Screen.Width);
+      ScaleBy(Screen.Width, 640);
 end;
 
 // 005CF118

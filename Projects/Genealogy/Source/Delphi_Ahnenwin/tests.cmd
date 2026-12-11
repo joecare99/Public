@@ -1,0 +1,53 @@
+@echo off
+REM ============================================================================
+REM  tests.cmd - baut und startet die DUnit-Testsuiten:
+REM    AHNTests.exe       Unit-Tests und headless Smoketests
+REM    AHNGoldenTests.exe W2 Golden-Integrationstest (echter BDE, echte .hej)
+REM ============================================================================
+setlocal
+set "ROOT=%~dp0"
+set "DCC=C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE"
+set "LIB=C:\copy\delphi\RAD Studio\3.0\lib"
+set "OUT=%ROOT%build"
+set "OUTG=%OUT%\golden"
+set "U=%ROOT%Tests;%ROOT%Units;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
+set "UG=%ROOT%Tests;%ROOT%Units;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUTG%;%OUT%;%LIB%"
+
+if not exist "%DCC%" (
+  echo [tests] FATAL: dcc32 not found
+  exit /b 1
+)
+if not exist "%OUT%" mkdir "%OUT%"
+if not exist "%OUTG%" mkdir "%OUTG%"
+
+cd /d "%OUT%"
+echo [tests] compiling test units from source ...
+for %%T in (TestHelpers TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestGeschwister TestText TestSuche TestAdresse GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestKomponentenNamen TestKalender TestFamilienblatt TestSmoke) do (
+  "%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
+  if errorlevel 1 goto :fail
+)
+
+echo [tests] compiling AHNTests.dpr from source ...
+"%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\AHNTests.dpr"
+if errorlevel 1 goto :fail
+
+echo [tests] running freshly compiled suite ...
+"%OUT%\AHNTests.exe"
+if errorlevel 1 goto :fail
+
+echo [tests] compiling AHNGoldenTests.dpr from source ...
+cd /d "%ROOT%Tests"
+"%DCC%" -B -Q -N0"%OUTG%" -E"%OUTG%" -U"%UG%" "AHNGoldenTests.dpr"
+if errorlevel 1 goto :fail
+
+echo [tests] running W2 golden integration test ...
+cd /d "%OUTG%"
+"%OUTG%\AHNGoldenTests.exe"
+if errorlevel 1 goto :fail
+
+echo [tests] SUCCESS
+exit /b 0
+
+:fail
+echo [tests] FAILED
+exit /b 1

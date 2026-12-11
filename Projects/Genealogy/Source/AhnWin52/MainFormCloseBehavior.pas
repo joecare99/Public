@@ -12,13 +12,11 @@ type
     ['{6FC860D9-70EF-40D1-B4AE-CC1F01E572A8}']
     procedure ActivateDataPage;
     procedure SaveCurrentPerson;
-    procedure DeleteGeneratedReportFiles;
     function ConfirmApplicationExit: Boolean;
     procedure PostPendingPerson;
     procedure PostPendingMarriage;
     procedure CreateBackupWhenPersonExists;
     procedure CloseApplicationDataSets;
-    procedure DeleteAuxiliaryTextFiles;
     procedure WriteCaptionConfiguration;
     procedure ClearCachedPasswords;
     procedure TerminateApplication;
@@ -30,6 +28,10 @@ function ExecuteMainFormClose(const Actions: IMainFormCloseActions): Boolean;
 
 /// Writes the legacy 51-byte ShortString[50] window-caption configuration.
 procedure WriteMainFormCaptionConfiguration(const FileName, Caption: string);
+
+function MainFormUserConfigDirectory: string;
+procedure WriteMainFormUserCaptionConfiguration(const ConfigDirectory,
+  Caption: string);
 
 implementation
 
@@ -43,7 +45,6 @@ begin
 
   Actions.ActivateDataPage;
   Actions.SaveCurrentPerson;
-  Actions.DeleteGeneratedReportFiles;
 
   if not Actions.ConfirmApplicationExit then
   begin
@@ -55,7 +56,6 @@ begin
   Actions.PostPendingMarriage;
   Actions.CreateBackupWhenPersonExists;
   Actions.CloseApplicationDataSets;
-  Actions.DeleteAuxiliaryTextFiles;
   Actions.WriteCaptionConfiguration;
   Actions.ClearCachedPasswords;
   Actions.TerminateApplication;
@@ -78,6 +78,35 @@ begin
   finally
     OutputStream.Free;
   end;
+end;
+
+function MainFormUserConfigDirectory: string;
+var
+  ExecutableDirectory: string;
+begin
+  Result := GetAppConfigDir(False);
+  if (Trim(Result) = '') or
+    not SameFileName(ExcludeTrailingPathDelimiter(Result),
+      ExcludeTrailingPathDelimiter(ExpandFileName(Result))) then
+    raise EInOutError.Create('The user configuration directory is unavailable.');
+  ExecutableDirectory := ExtractFilePath(ExpandFileName(ParamStr(0)));
+  if SameFileName(ExcludeTrailingPathDelimiter(Result),
+    ExcludeTrailingPathDelimiter(ExecutableDirectory)) then
+    raise EInOutError.Create(
+      'The user configuration directory must not be the executable directory.');
+end;
+
+procedure WriteMainFormUserCaptionConfiguration(const ConfigDirectory,
+  Caption: string);
+begin
+  if Trim(ConfigDirectory) = '' then
+    raise EArgumentException.Create('ConfigDirectory must not be empty.');
+  if not DirectoryExists(ConfigDirectory) and
+    not ForceDirectories(ConfigDirectory) then
+    raise EInOutError.CreateFmt(
+      'Could not create user configuration directory "%s".', [ConfigDirectory]);
+  WriteMainFormCaptionConfiguration(
+    IncludeTrailingPathDelimiter(ConfigDirectory) + 'par2.cfg', Caption);
 end;
 
 end.

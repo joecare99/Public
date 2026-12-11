@@ -26,6 +26,8 @@ type
     PasswordAdded: Boolean;
     FSession: IAHW52PasswordSession;
     function RequireSession: IAHW52PasswordSession;
+  protected
+    procedure DoHide; override;
   public
     property PasswordSession: IAHW52PasswordSession read FSession
       write FSession;
@@ -57,30 +59,51 @@ begin
   Result := FSession;
 end;
 
+procedure TPasswordDialog.DoHide;
+begin
+  if not (csDesigning in ComponentState) and Assigned(Edit) then
+    Edit.Clear;
+  inherited DoHide;
+end;
+
 procedure TPasswordDialog.AddButtonClick(Sender : TObject);
 begin
-  RequireSession.AddPassword(Edit.Text);
-  PasswordAdded := True;
-  Edit.Clear;
+  try
+    RequireSession.AddPassword(Edit.Text);
+    PasswordAdded := True;
+  finally
+    Edit.Clear;
+  end;
   Edit.SetFocus;
 end;
 
 procedure TPasswordDialog.RemoveButtonClick(Sender : TObject);
 begin
-  RequireSession.RemovePassword(Edit.Text);
-  Edit.Clear;
+  try
+    RequireSession.RemovePassword(Edit.Text);
+  finally
+    Edit.Clear;
+  end;
   Edit.SetFocus;
 end;
 
 procedure TPasswordDialog.RemoveAllButtonClick(Sender : TObject);
 begin
-  RequireSession.RemoveAllPasswords;
+  try
+    RequireSession.RemoveAllPasswords;
+  finally
+    Edit.Clear;
+  end;
   Edit.SetFocus;
 end;
 
 procedure TPasswordDialog.OKButtonClick(Sender : TObject);
 begin
-  RequireSession.AddPassword(Edit.Text);
+  try
+    RequireSession.AddPassword(Edit.Text);
+  finally
+    Edit.Clear;
+  end;
 end;
 
 { ASM listing resource map; extracted from commented binary evidence only.
