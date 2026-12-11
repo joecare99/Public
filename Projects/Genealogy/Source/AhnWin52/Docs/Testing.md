@@ -612,6 +612,28 @@ does not implement a real SQLDB writer, crash recovery or a product lock.
 No real tenant, candidate activation, product build or full suite was used.
 See [AW52-0040](Tickets/AW52-0040.md).
 
+The tenant-anchor characterization now also launches separate test-runner
+processes against the disposable fixture. While the parent holds the
+exclusive anchor between two synthetic family replacements, a child reader
+is refused. After both replacements and release, another child obtains a
+shared anchor, performs actual preview initialization and sees the new
+person and marriage. A child writer is refused while the parent holds a
+shared anchor and succeeds after its release. Another child handles an
+injected preview-open failure under the shared lock; after it exits, the
+parent can acquire the exclusive lock. This does not distinguish explicit
+cleanup from OS release on child exit. The old parent session, complete
+nine-file inventory, five table bytes and four empty locks were verified;
+both replacements succeeded on both tested filesystems.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2. The
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. The writer is still a synchronous test simulation, not DBParadox
+SQLDB publication, a product lease or crash-recovery evidence. No real
+tenant, candidate activation, product build or full suite was involved.
+See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

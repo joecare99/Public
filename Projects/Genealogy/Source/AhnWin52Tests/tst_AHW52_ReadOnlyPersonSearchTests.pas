@@ -3266,11 +3266,14 @@ end;
 procedure TTestAHW52ReadOnlyPersonSearch.
   PreviewCanObserveBetweenCooperativeFamilyUpdates;
 const
+  ProbeVariable = 'AHNWIN52_SYNTHETIC_TENANT_PROBE';
+  OutcomeVariable = 'AHNWIN52_SYNTHETIC_TENANT_OUTCOME';
+  DirectoryPrefix = 'ahnwin-family-sequence-';
   Names: array[0..4] of string =
     ('AWD.DB', 'MRG.DB', 'sour2.DB', 'new-person.db', 'new-marriage.db');
 var
   Id: TGUID;
-  Directory, Path, TenantAnchor: string;
+  Directory, Path, TenantAnchor, Expected, ResultPath, DirectoryName: string;
   Before: array[0..4] of TMemoryStream;
   Readers: array[0..2] of TDBParadoxFamilyLock;
   OriginalMoved, ReplacementMoved: array[0..1] of Boolean;
@@ -3281,6 +3284,8 @@ var
   After: TMemoryStream;
   Inventory: TStringList;
   Entry: TSearchRec;
+  ProbeProcess: TProcess;
+  Stream: TFileStream;
   People: TSearchPeople;
   PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone,
     Refused, Failed: Boolean;
@@ -3402,10 +3407,111 @@ var
     AssertTrue('The tenant reader must exclude the tenant writer.', Blocked);
   end;
 
+  procedure RunChild(const Outcome: string);
+  var
+    EnvironmentIndex: Integer;
+  begin
+    ResultPath := IncludeTrailingPathDelimiter(Directory) + Outcome + '.done';
+    AssertFalse(FileExists(ResultPath));
+    ProbeProcess := TProcess.Create(nil);
+    try
+      ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+      ProbeProcess.Parameters.Add(
+        '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewCanObserveBetweenCooperativeFamilyUpdates');
+      ProbeProcess.Parameters.Add('--format=plain');
+      for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+        ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+      ProbeProcess.Environment.Values[ProbeVariable] := Directory;
+      ProbeProcess.Environment.Values[OutcomeVariable] := Outcome;
+      ProbeProcess.Options := [poWaitOnExit];
+      ProbeProcess.Execute;
+      AssertEquals('The separate tenant-anchor probe failed.', 0,
+        ProbeProcess.ExitStatus);
+      AssertTrue('The selected child test must confirm its result.',
+        FileExists(ResultPath));
+      AssertTrue(DeleteFile(ResultPath));
+    finally
+      FreeAndNil(ProbeProcess);
+    end;
+  end;
+
 begin
+  Directory := GetEnvironmentVariable(ProbeVariable);
+  if Directory <> '' then
+  begin
+    Expected := GetEnvironmentVariable(OutcomeVariable);
+    AssertTrue((Expected = 'reader-blocked') or
+      (Expected = 'reader-available') or (Expected = 'reader-failure') or
+      (Expected = 'writer-blocked') or (Expected = 'writer-available'));
+    Directory := ExpandFileName(Directory);
+    DirectoryName := ExtractFileName(Directory);
+    AssertTrue(SameText(ExtractFileDir(Directory),
+      ExcludeTrailingPathDelimiter(ExpandFileName(GetTempDir(False)))));
+    AssertEquals(DirectoryPrefix, Copy(DirectoryName, 1, Length(DirectoryPrefix)));
+    Id := StringToGUID(Copy(DirectoryName, Length(DirectoryPrefix) + 1, MaxInt));
+    AssertEquals(DirectoryPrefix + GUIDToString(Id), DirectoryName);
+    TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
+    AssertTrue(FileExists(TenantAnchor + '.dbparadox.lock'));
+    for I := 0 to 2 do AssertTrue(FileExists(FilePath(I)));
+    TenantReader := nil;
+    TenantWriter := nil;
+    Candidate := nil;
+    Refused := False;
+    try
+      try
+        if Copy(Expected, 1, 6) = 'reader' then
+          TenantReader := AcquireTenantReader
+        else
+          TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      except
+        on EDBParadoxFamilyLockError do Refused := True;
+      end;
+      if (Expected = 'reader-blocked') or (Expected = 'writer-blocked') then
+        AssertTrue('The child must be refused while the parent holds the lock.',
+          Refused)
+      else
+      begin
+        AssertFalse('The child must acquire the released lock.', Refused);
+        if Expected = 'writer-available' then
+          AssertTrue((TenantWriter <> nil) and TenantWriter.Locked)
+        else
+        begin
+          AssertTrue((TenantReader <> nil) and TenantReader.Locked);
+          Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+          if Expected = 'reader-failure' then
+          begin
+            Candidate.Armed := True;
+            Candidate.Mode := 2;
+            Failed := False;
+            try
+              Candidate.InitializeReadOnlyPersonSelection(Directory);
+            except
+              on EPreviewSyntheticFailure do Failed := True;
+            end;
+            AssertTrue('The child preview failure must be reached.', Failed);
+          end
+          else
+          begin
+            Candidate.InitializeReadOnlyPersonSelection(Directory);
+            CheckSnapshot(Candidate, 'Beta', '1965');
+          end;
+        end;
+      end;
+    finally
+      Candidate.Free;
+      TenantReader.Free;
+      TenantWriter.Free;
+    end;
+    ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+    AssertFalse(FileExists(ResultPath));
+    Stream := TFileStream.Create(ResultPath, fmCreate);
+    Stream.Free;
+    Exit;
+  end;
+
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
-    'ahnwin-family-sequence-' + GUIDToString(Id);
+    DirectoryPrefix + GUIDToString(Id);
   AssertTrue(CreateDir(Directory));
   TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
   for I := 0 to 4 do Before[I] := nil;
@@ -3423,6 +3529,7 @@ begin
   FinalModule := nil;
   After := nil;
   Inventory := nil;
+  ProbeProcess := nil;
   FirstDone := False;
   SecondDone := False;
   MoveError := 0;
@@ -3539,6 +3646,8 @@ begin
         end;
         AssertTrue('A reader between family updates must be refused.', Refused);
         AssertTrue(TenantReader = nil);
+        RunChild('reader-blocked');
+        AssertTrue(TenantWriter.Locked);
         AssertTrue(Session.ActiveDataModule = OldModule);
         CheckSnapshot(OldModule, 'Alpha', '1950');
         SecondDone := ReplaceUnderFamilyLock(1);
@@ -3549,9 +3658,14 @@ begin
     end;
     if FirstDone and SecondDone then
     begin
+      RunChild('reader-available');
+      RunChild('reader-failure');
+      AssertTenantWriterCanLock;
       TenantReader := AcquireTenantReader;
       try
         AssertTenantWriterIsBlocked;
+        RunChild('writer-blocked');
+        AssertTrue(TenantReader.Locked);
         FinalModule := TGenealogyDataModule.CreateNew(nil);
         FinalModule.InitializeReadOnlyPersonSelection(Directory);
         CheckSnapshot(FinalModule, 'Beta', '1965');
@@ -3560,6 +3674,7 @@ begin
         FreeAndNil(TenantReader);
       end;
       AssertTenantWriterCanLock;
+      RunChild('writer-available');
     end;
     AssertTrue(Session.ActiveDataModule = OldModule);
     CheckSnapshot(OldModule, 'Alpha', '1950');
@@ -3606,11 +3721,25 @@ begin
     Writer.Free;
     TenantReader.Free;
     TenantWriter.Free;
+    ProbeProcess.Free;
     ReleaseReaders;
     RestoreTables;
     Inventory.Free;
     After.Free;
     for I := 0 to 4 do Before[I].Free;
+    for I := 0 to 4 do
+    begin
+      case I of
+        0: Expected := 'reader-blocked';
+        1: Expected := 'reader-available';
+        2: Expected := 'reader-failure';
+        3: Expected := 'writer-blocked';
+        4: Expected := 'writer-available';
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      if FileExists(ResultPath) and not DeleteFile(ResultPath) then
+        raise Exception.Create('Could not remove synthetic tenant probe result.');
+    end;
     Path := TenantAnchor + '.dbparadox.lock';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic tenant anchor.');
