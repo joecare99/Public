@@ -342,6 +342,18 @@ product build was used. `Unit18.lfm` remains untracked. The proposed
 generation boundary and remaining uncontrolled paths are documented in
 [AW52-0040](Tickets/AW52-0040.md).
 
+The subsequent data-module reinitialization characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. The initialization
+suite passed 15 Windows and 17 Linux cases without errors, failures or skips.
+With synthetic Paradox directories and a `CreateNew` module, missing-table
+preflight preserves the original open table; A→B→A and explicit close retain
+the table object, and the Unit18 factory still returns a source even after it
+is unbound. An injected close exception after an earlier table was unbound
+leaves the later table active; the test removes the callback and closes it.
+The A/B synthetic `ndh.db` bytes and lock-file absence were checked, not the
+complete directory inventories. No real tenant, configured switch, full suite
+or product build was used. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

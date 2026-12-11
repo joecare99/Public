@@ -187,10 +187,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     factory now rejects changed or destroyed module/dataset objects after
     its save dialog, before writer creation; unchanged synthetic export
     remains functional. Synthetic in-place rebinding confirms the factory
-    admits B and does not detect A→B→A. Next, characterize actual data-module
-    reinitialization and map mutation ownership before introducing a
-    generation token. None of these is a permission gate or a
-    configured-switch protocol.
+    admits B and does not detect A→B→A. Actual synthetic data-module
+    reinitialization confirms the same limitation and partial unbinding on
+    injected close failure. Next, reject inactive Unit18 sources before
+    writer creation; a generation token and controlled mutation ownership
+    remain open. None of these is a permission gate or a configured-switch
+    protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

@@ -16,6 +16,8 @@ type
     procedure DataModuleStreamsAndConnectsNativeReadOnlyDatasets;
     procedure MissingRequiredTableDoesNotPartiallyConnect;
     procedure TenantSwitchReadsOnlyTheSelectedDirectory;
+    procedure ReinitializationKeepsTableIdentityAcrossTransitions;
+    procedure FailedCloseCanLeavePartiallyUnboundTables;
     procedure TenantPathSupportsSpacesUnicodeAndUnrelatedWorkingDirectory;
     procedure DataModuleReadsEncryptedTableWithoutCreatingSidecars;
     procedure DataModuleReadsIntl850Text;
@@ -40,7 +42,20 @@ uses
   {$ENDIF}
   Classes, SysUtils, DB, SQLDB, cmp_SQLTable, DBParadoxConnection,
   DBParadoxBlockCipher, DBParadoxMemo, GenealogyDataModule,
-  GenealogyDataModuleAccess;
+  GenealogyDataModuleAccess, Unit18ExportWorkflow,
+  Unit18GlobalDataSetExportSource;
+
+type
+  TFailingDataSetClose = class
+    Calls: Integer;
+    procedure BeforeClose(DataSet: TDataSet);
+  end;
+
+procedure TFailingDataSetClose.BeforeClose(DataSet: TDataSet);
+begin
+  Inc(Calls);
+  raise Exception.Create('Synthetic close failure');
+end;
 
 {$IFDEF UNIX}
 procedure SetUnixMode(const FileName: string; Mode: mode_t);
@@ -796,6 +811,173 @@ begin
     DataModule.Free;
     RemoveDataDirectoryFixture(FirstDirectory);
     RemoveDataDirectoryFixture(SecondDirectory);
+  end;
+end;
+
+function CreateReinitializationTestModule: TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.CreateNew(nil);
+  try
+    Result.Table16 := TSQLTable.Create(Result);
+    Result.Table16.TableName := 'ndh.db';
+    Result.Table37 := TSQLTable.Create(Result);
+    Result.Table37.TableName := 'ndh.db';
+    Result.Table17 := TSQLTable.Create(Result);
+    Result.Table17.TableName := 'AWD.DB';
+    Result.Table18 := TSQLTable.Create(Result);
+    Result.Table18.TableName := 'MRG.DB';
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  ReinitializationKeepsTableIdentityAcrossTransitions;
+var
+  DataModule, PreviousModule: TGenealogyDataModule;
+  OriginalTable: TSQLTable;
+  OriginalConnection: TDataBase;
+  Factory: IUnit18ExportSourceFactory;
+  Source: IUnit18ExportSource;
+  FirstDirectory, SecondDirectory, InvalidDirectory: string;
+  FirstFile, SecondFile: string;
+  FirstBefore, SecondBefore, AfterData: TBytes;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  FirstDirectory := CreateDataDirectoryFixture('TenantOne');
+  SecondDirectory := CreateDataDirectoryFixture('TenantTwo');
+  InvalidDirectory := CreateDataDirectoryFixture('Invalid');
+  DataModule := nil;
+  Factory := nil;
+  Source := nil;
+  PreviousModule := DataModule2;
+  try
+    AssertTrue(DeleteFile(IncludeTrailingPathDelimiter(InvalidDirectory) +
+      'MRG.DB'));
+    FirstFile := IncludeTrailingPathDelimiter(FirstDirectory) + 'ndh.db';
+    SecondFile := IncludeTrailingPathDelimiter(SecondDirectory) + 'ndh.db';
+    FirstBefore := ReadBytes(FirstFile);
+    SecondBefore := ReadBytes(SecondFile);
+    DataModule := CreateReinitializationTestModule;
+    DataModule.InitializeDataAccess(FirstDirectory);
+    OriginalTable := DataModule.Table16;
+    OriginalConnection := OriginalTable.Database;
+    OriginalTable.Open;
+    AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
+    DataModule2 := DataModule;
+    Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+
+    Rejected := False;
+    try
+      DataModule.InitializeDataAccess(InvalidDirectory);
+    except
+      on EFOpenError do Rejected := True;
+    end;
+    AssertTrue('Missing required table must fail preflight.', Rejected);
+    AssertTrue(OriginalTable.Active);
+    AssertTrue(OriginalTable.Database = OriginalConnection);
+    AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
+    Source := Factory.CreateSource;
+    AssertTrue(Source <> nil);
+    Source := nil;
+
+    DataModule.InitializeDataAccess(SecondDirectory);
+    AssertTrue(DataModule.Table16 = OriginalTable);
+    AssertFalse(OriginalTable.Active);
+    AssertEquals(ExpandFileName(SecondDirectory),
+      OriginalTable.Database.DatabaseName);
+    OriginalTable.Open;
+    AssertEquals('TenantTwo', OriginalTable.FieldByName('Hofname').AsString);
+    Source := Factory.CreateSource;
+    AssertTrue('Current factory admits in-place reinitialization.', Source <> nil);
+    Source := nil;
+
+    DataModule.InitializeDataAccess(FirstDirectory);
+    AssertTrue(DataModule.Table16 = OriginalTable);
+    OriginalTable.Open;
+    AssertEquals('TenantOne', OriginalTable.FieldByName('Hofname').AsString);
+    Source := Factory.CreateSource;
+    AssertTrue('Current factory does not detect A-B-A.', Source <> nil);
+    Source := nil;
+    DataModule.CloseDataAccess;
+    AssertFalse(OriginalTable.Active);
+    AssertTrue(OriginalTable.Database = nil);
+    Source := Factory.CreateSource;
+    AssertTrue('Current factory also admits the unbound dataset.', Source <> nil);
+    Source := nil;
+
+    AfterData := ReadBytes(FirstFile);
+    AssertEquals(Length(FirstBefore), Length(AfterData));
+    AssertTrue(CompareMem(@FirstBefore[0], @AfterData[0], Length(FirstBefore)));
+    AfterData := ReadBytes(SecondFile);
+    AssertEquals(Length(SecondBefore), Length(AfterData));
+    AssertTrue(CompareMem(@SecondBefore[0], @AfterData[0], Length(SecondBefore)));
+    AssertFalse(FileExists(FirstFile + '.dbparadox.lock'));
+    AssertFalse(FileExists(SecondFile + '.dbparadox.lock'));
+  finally
+    DataModule2 := PreviousModule;
+    Source := nil;
+    Factory := nil;
+    DataModule.Free;
+    RemoveDataDirectoryFixture(InvalidDirectory);
+    RemoveDataDirectoryFixture(SecondDirectory);
+    RemoveDataDirectoryFixture(FirstDirectory);
+  end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  FailedCloseCanLeavePartiallyUnboundTables;
+var
+  DataModule: TGenealogyDataModule;
+  OriginalConnection: TDataBase;
+  CloseFailure: TFailingDataSetClose;
+  FirstDirectory, SecondDirectory: string;
+  Failed: Boolean;
+begin
+  Application.Initialize;
+  FirstDirectory := CreateDataDirectoryFixture('TenantOne');
+  SecondDirectory := CreateDataDirectoryFixture('TenantTwo');
+  DataModule := nil;
+  CloseFailure := nil;
+  try
+    DataModule := CreateReinitializationTestModule;
+    DataModule.InitializeDataAccess(FirstDirectory);
+    DataModule.Table16.Open;
+    DataModule.Table37.Open;
+    OriginalConnection := DataModule.Table37.Database;
+    CloseFailure := TFailingDataSetClose.Create;
+    DataModule.Table37.BeforeClose := @CloseFailure.BeforeClose;
+    Failed := False;
+    try
+      DataModule.InitializeDataAccess(SecondDirectory);
+    except
+      on E: Exception do
+      begin
+        if E.Message <> 'Synthetic close failure' then raise;
+        Failed := True;
+      end;
+    end;
+    AssertTrue('The injected close failure must propagate.', Failed);
+    AssertEquals(1, CloseFailure.Calls);
+    AssertFalse(DataModule.Table16.Active);
+    AssertTrue('The first table has already been unbound.',
+      DataModule.Table16.Database = nil);
+    AssertTrue('The failing table remains active on the original connection.',
+      DataModule.Table37.Active and
+      (DataModule.Table37.Database = OriginalConnection));
+    AssertEquals('TenantOne', DataModule.Table37.FieldByName('Hofname').AsString);
+    DataModule.Table37.BeforeClose := nil;
+    DataModule.CloseDataAccess;
+    AssertFalse(DataModule.Table37.Active);
+    AssertTrue(DataModule.Table37.Database = nil);
+  finally
+    if DataModule <> nil then DataModule.Table37.BeforeClose := nil;
+    DataModule.Free;
+    CloseFailure.Free;
+    RemoveDataDirectoryFixture(SecondDirectory);
+    RemoveDataDirectoryFixture(FirstDirectory);
   end;
 end;
 
