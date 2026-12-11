@@ -83,6 +83,8 @@ if /I "%1"=="-unit" (
   if /I "%2"=="GeschwisterVM" set "UNITNAME=AHNGeschwisterVM"
   if /I "%2"=="Text" set "UNITNAME=AHNText"
   if /I "%2"=="TextVM" set "UNITNAME=AHNTextVM"
+  if /I "%2"=="TextSignale" set "UNITNAME=AHNTextSignale"
+  if /I "%2"=="TextVerdrahtung" set "UNITNAME=AHNTextVerdrahtung"
   if /I "%2"=="Suche" set "UNITNAME=AHNSuche"
   if /I "%2"=="SucheVM" set "UNITNAME=AHNSucheVM"
   if /I "%2"=="EreignisListe" set "UNITNAME=AHNEreignisListe"

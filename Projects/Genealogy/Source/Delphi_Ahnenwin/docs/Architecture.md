@@ -187,7 +187,7 @@ Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
 BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
 `Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
 `TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
-Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach der Eventnamen-Korrektur: 137 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach dem E1-Paarlauf und der Korrektur der Skalierung beider Kalender am 2026-12-09: 141 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler); neuer Gate `Tests/TestKalender.pas` mit vier Faellen. Nach dem W3-Folgeschritt am 2026-12-10 (Frame/ViewModel des Geschwister-Tabs): 150 Unit-Tests plus 10 Golden-Integrationstests (0 Fehler), StreamCheck 42/42. Nach dem Text-Tab am selben Tag: 155 Unit-Tests plus 13 Golden-Integrationstests (0 Fehler), StreamCheck 43/43. Nach den Tabs 7/8 (versteckte Suche und Adresse) am selben Tag: 166 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach dem ersten Schritt der W3-Zielarchitektur (SetFocus der Suche per Ereigniskette): 168 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 2 (Abonnentenlisten statt 1:1-Events, Abbestellung bei Deaktivierung): 169 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 3 (Titel, DataSource und Doppelklick der Suche auf derselben Kette): 173 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 4 (Adresse: Titel und Ort-Exit auf derselben Kette): 176 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45.
+Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach der Eventnamen-Korrektur: 137 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach dem E1-Paarlauf und der Korrektur der Skalierung beider Kalender am 2026-12-09: 141 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler); neuer Gate `Tests/TestKalender.pas` mit vier Faellen. Nach dem W3-Folgeschritt am 2026-12-10 (Frame/ViewModel des Geschwister-Tabs): 150 Unit-Tests plus 10 Golden-Integrationstests (0 Fehler), StreamCheck 42/42. Nach dem Text-Tab am selben Tag: 155 Unit-Tests plus 13 Golden-Integrationstests (0 Fehler), StreamCheck 43/43. Nach den Tabs 7/8 (versteckte Suche und Adresse) am selben Tag: 166 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach dem ersten Schritt der W3-Zielarchitektur (SetFocus der Suche per Ereigniskette): 168 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 2 (Abonnentenlisten statt 1:1-Events, Abbestellung bei Deaktivierung): 169 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 3 (Titel, DataSource und Doppelklick der Suche auf derselben Kette): 173 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 4 (Adresse: Titel und Ort-Exit auf derselben Kette): 176 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 5 (Text: Titel und Memo-Exit auf derselben Kette): 179 Unit-Tests plus 20 Golden-Integrationstests (0 Fehler), StreamCheck 45/45.
 
 **Testbarkeitsgrenze (W1, W2 und W3 abgenommen 2026-12-06):** Neue und
 geaenderte Logik erhaelt benannte DUnit-Gates. Der Dialogablauf der
@@ -378,6 +378,38 @@ das ViewModel von beiden fremden Listen; `TForm1.Destroy` gibt
 `FAdresseTitel` nach `inherited Destroy` frei. Drei neue Fälle in
 `Tests/TestAdresse.pas` und das erweiterte Golden-Gate
 (`Tests/TestAdresseHost.pas`) prüfen die Kette per `TMethod`.
+
+**Schritt 5 (Text, Titel/Memo-Exit):** Auch im Text-Tab verbanden zwei
+direkte Member-Zugriffe Host und View: der `SetzeTitel`-Aufruf in
+`TabSheet6Enter` und die Zuweisung
+`TextFrame.OnMemoExit := TextMemoVerlassen` in `VerdrahteTextFrame`.
+Neu ist `Units/AHNTextSignale.pas` mit `TTextTitelListe` (die sechs
+Rohdaten Name, Vorname, Geburts-, Tauf-, Sterbe-, Begräbnisjahr),
+`TTextTextListe` (fertiger Satz) und `TTextMemoExitListe` (nur Sender,
+das Memo). Der Host besitzt `FTextTitel` und meldet über
+`MeldeTextTitel`; er kennt das ViewModel nicht mehr (weder den
+statischen Titelaufruf noch den direkten Host-Handler auf den View).
+Das ViewModel abonniert die Host- und die View-Liste, baut den
+unveränderten Satz `Text zu:  <Name> <Vorname>[ * <Geb>| ~ <Tauf>|
++ <St>| # <Beg>]` (mit Trim-Prüfung, aber Rohwert-Ausgabe) und meldet
+ihn über `AktionTexte`; der View setzt `Label21.Caption` selbst. Den
+Memo-Exit reicht das VM über `AktionMemoExits` an
+`Form1.TextMemoVerlassen` (006180D0 mit `speich1`), mit dem Memo als
+Sender; `TextMemoVerlassen` wurde deshalb in den `published`-Bereich
+des Hosts verlegt, damit die neutrale Verdrahtung darauf zugreifen
+kann. Die DBMemo1-DataSource/DataField-Injektion und der DBMemo1-Alias
+(//408) bleiben ausdrücklich beim Host. Nur `AHNTextVerdrahtung.pas`
+kennt alle drei Seiten. `TTextFrame.Destroy` bestellt sich von der
+Titel-Aktionsliste ab; das ViewModel von beiden fremden Listen;
+`TForm1.Destroy` gibt `FTextTitel` nach `inherited Destroy` frei.
+Auch die Reihenfolge in `FormCreate` wurde angepasst: `FTextTitel` wird jetzt
+vor `VerdrahteTextFrame` erschaffen (der Verdrahtung fehlt sonst die Liste).
+Drei neue Fälle in `Tests/TestText.pas` (
+`TestMemoExitMeldung` statt `TestMemoExitCallback`,
+`TestTitelRohdatenWerdenZurAktion`, `TestTitelAktionErreichtView`,
+`TestMemoExitKette`) und das erweiterte Golden-Gate
+(`Tests/TestTextHost.pas`, nun vier Fälle) prüfen die Kette per
+`TMethod` sowie mit einer Live-Probe (Memo-Exit ⇒ Speicherver).
 
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)

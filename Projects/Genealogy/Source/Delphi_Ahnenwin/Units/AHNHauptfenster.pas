@@ -13,7 +13,7 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale;
 
 type
   TForm1 = class(TForm)
@@ -26,12 +26,15 @@ type
     FSucheTitel: TSucheTitelListe;
     FSucheQuelle: TSucheQuellenListe;
     FAdresseTitel: TAdresseTitelListe;
+    FTextTitel: TTextTitelListe;
     procedure MeldeSucheZustand(AZustand: TSucheZustand);
     procedure MeldeSucheTitel(AArt: TSucheTitelArt;
       const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
       AHatPartner: Boolean);
     procedure MeldeSucheQuelle(AQuelle: Pointer);
     procedure MeldeAdresseTitel(const AName, AVorname: AnsiString);
+    procedure MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+      AStjahr, ABegjahr: AnsiString);
     function GalerieTauschBestaetigen(Sender: TObject;
       const AFrage: string): Boolean;
     procedure GalerieTauschAbgeschlossen(Sender: TObject;
@@ -41,7 +44,6 @@ type
     { W3 continuation: the Text frame stays BDE-free; the host injects the
       data source and keeps the save path of the original memo exit. }
     procedure VerdrahteTextFrame;
-    procedure TextMemoVerlassen(Sender: TObject);
     { W3 continuation: the search and address frames stay BDE-free. The host
       injects DataSource9/DataSource1 and keeps the original BDE handlers. }
     procedure VerdrahteSucheFrame;
@@ -70,12 +72,13 @@ type
     procedure FinalisierePersonenanzeige;
   public
     destructor Destroy; override;
-    { W3-Zielarchitektur Schritt 2-4: Abonnentenlisten statt einzelner
+    { W3-Zielarchitektur Schritt 2-5: Abonnentenlisten statt einzelner
       TMethod-Zeiger. Abonnenten tragen sich vor ihrer Deaktivierung aus. }
     property SucheZustandEreignisse: TSucheZustandListe read FSucheZustand;
     property SucheTitelEreignisse: TSucheTitelListe read FSucheTitel;
     property SucheQuellenEreignisse: TSucheQuellenListe read FSucheQuelle;
     property AdresseTitelEreignisse: TAdresseTitelListe read FAdresseTitel;
+    property TextTitelEreignisse: TTextTitelListe read FTextTitel;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -552,6 +555,7 @@ type
     procedure DBComboBox1Exit(Sender: TObject); //00618254
     procedure DBEdit10Change(Sender: TObject); //006180CC
     procedure DBMemo1Exit(Sender: TObject); //006180D0
+    procedure TextMemoVerlassen(Sender: TObject); //006180D0 (Original-Speicher); Ziel der Text-Ausgangskette (Schritt 5), publiziert fuer AHNTextVerdrahtung
     procedure PopupMenu2Popup(Sender: TObject); //00618938
     procedure DBComboBox7Exit(Sender: TObject); //00618A30
     procedure ComboBox5Exit(Sender: TObject); //006183B8
@@ -747,7 +751,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVM, AHNTextVM, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVM, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -5386,10 +5390,11 @@ end;
 
 procedure TForm1.VerdrahteTextFrame;
 begin
-  { W3 continuation: the frame is a pure view. The host supplies the data
-    binding that was previously in Hauptfenster.dfm and keeps the original
-    published DBMemo1 name as an explicit alias (//408). }
-  TextFrame.OnMemoExit := TextMemoVerlassen;
+  { W3 continuation: the frame is a pure view. Schritt 5: Titel und
+    Memo-Exit laufen ueber die Ereigniskette; der Host setzt keinen Callback
+    mehr direkt auf den View. Die Datenbindung und der DBMemo1-Alias bleiben
+    ausdrueckliche Injektion des Hosts. }
+  VerdrahteTextSignale(Self, TextFrame);
   TextFrame.DBMemo1.DataSource := DataModule2.DataSource1;
   TextFrame.DBMemo1.DataField := 'Kommentar';
   DBMemo1 := TextFrame.DBMemo1;
@@ -5426,6 +5431,15 @@ begin
   { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
   if Assigned(FAdresseTitel) then
     FAdresseTitel.Melden(Self, AName, AVorname);
+end;
+
+procedure TForm1.MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+  AStjahr, ABegjahr: AnsiString);
+begin
+  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
+  if Assigned(FTextTitel) then
+    FTextTitel.Melden(Self, AName, AVorname, AGebjahr, ATaufjahr,
+      AStjahr, ABegjahr);
 end;
 
 procedure TForm1.VerdrahteSucheFrame;
@@ -9685,12 +9699,14 @@ end;
 
 destructor TForm1.Destroy;
 begin
-  { Die eigenen Komponenten zuerst freigeben: beide Frames bestellen ihre
+  { Die eigenen Komponenten zuerst freigeben: alle Frames bestellen ihre
     ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
     hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
   inherited Destroy;
   FAdresseTitel.Free;
   FAdresseTitel := nil;
+  FTextTitel.Free;
+  FTextTitel := nil;
   FSucheQuelle.Free;
   FSucheQuelle := nil;
   FSucheTitel.Free;
@@ -9709,11 +9725,12 @@ begin
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
-  VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
   FSucheZustand := TSucheZustandListe.Create; { W3-Zielarchitektur Schritt 2 }
   FSucheTitel := TSucheTitelListe.Create;   { W3-Zielarchitektur Schritt 3 }
   FSucheQuelle := TSucheQuellenListe.Create;{ W3-Zielarchitektur Schritt 3 }
   FAdresseTitel := TAdresseTitelListe.Create;{ W3-Zielarchitektur Schritt 4 }
+  FTextTitel := TTextTitelListe.Create;{ W3-Zielarchitektur Schritt 5 }
+  VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
   PruefeDrucker;                         { UI }
@@ -10208,12 +10225,12 @@ end;
 
 procedure TForm1.TabSheet6Enter(Sender: TObject);
 begin
-  { W3 continuation: the frame renders the title; the view model keeps the
-    original priority birth/baptism/death/burial and the exact spacing. }
-  TextFrame.SetzeTitel(TTextViewModel.Titel(
-    DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString,
-    DataModule2.Table1Gebjahr.AsString, DataModule2.Table1Taufjahr.AsString,
-    DataModule2.Table1Stjahr.AsString, DataModule2.Table1Begjahr.AsString));
+  { Schritt 5: der Host meldet nur die Rohdaten. Die Originalregel steht im
+    ViewModel, den Satz setzt der View selbst in sein Label. }
+  MeldeTextTitel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString, DataModule2.Table1Gebjahr.AsString,
+    DataModule2.Table1Taufjahr.AsString, DataModule2.Table1Stjahr.AsString,
+    DataModule2.Table1Begjahr.AsString);
 end;
 
 procedure TForm1.IDslschen1Click(Sender: TObject);
