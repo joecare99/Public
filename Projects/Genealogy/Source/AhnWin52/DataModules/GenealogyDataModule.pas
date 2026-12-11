@@ -724,6 +724,8 @@ type
     destructor Destroy; override;
     class function PrepareConfiguredTenant(AOwner: TComponent;
       const ADataDirectory: string): TGenealogyDataModule; static;
+    class function PrepareConfiguredTenantWithTableCheck(AOwner: TComponent;
+      const ADataDirectory: string): TGenealogyDataModule; static;
     procedure InitializeDataAccess; overload;
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
@@ -1168,6 +1170,37 @@ begin
   Result := TGenealogyDataModule.Create(AOwner);
   try
     Result.InitializeDataAccess(ADataDirectory);
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+class function TGenealogyDataModule.PrepareConfiguredTenantWithTableCheck(
+  AOwner: TComponent; const ADataDirectory: string): TGenealogyDataModule;
+var
+  Query: TSQLQuery;
+begin
+  Result := PrepareConfiguredTenant(AOwner, ADataDirectory);
+  try
+    Query := TSQLQuery.Create(nil);
+    try
+      Query.SQLConnection := Result.FParadoxConnection;
+      Query.SQLTransaction := Result.FParadoxTransaction;
+      Query.ReadOnly := True;
+      Query.SQL.Text := 'SELECT * FROM ' + Result.Table17.TableName;
+      Query.Open;
+      Query.Close;
+      Query.SQL.Text := 'SELECT * FROM ' + Result.Table18.TableName;
+      Query.Open;
+      Query.Close;
+    finally
+      Query.Free;
+    end;
+    if Result.FParadoxTransaction.Active then
+      Result.FParadoxTransaction.Rollback;
+    if Result.FParadoxConnection.Connected then
+      Result.FParadoxConnection.Connected := False;
   except
     Result.Free;
     raise;

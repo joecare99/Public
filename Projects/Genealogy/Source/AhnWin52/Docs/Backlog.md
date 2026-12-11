@@ -127,13 +127,13 @@ and/or fpReport, not QuickReport; migrate and verify each workflow before
 enabling it in the product. Legacy shims remain reference/test material.
 
 - [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
-  - P0, In Progress: configured startup now prepares its own read-only
-    data module before assigning the global; failed candidates are freed.
-    Windows data-module tests pass 21 cases and the Windows product builds.
-    This does not open every dataset or implement a configured switch;
-    Linux and GUI startup remain untested for this slice. Next, identify and
-    validate the configured main form's required startup datasets in a
-    separate candidate.
+  - P0, In Progress: the separate configured-module candidate can now check
+    read-only AWD/MRG query opens without changing startup. Windows and Linux
+    product/test builds pass; data-module tests pass 22 Windows cases and 24
+    Linux cases (one permission-test skip in the root-mapped namespace).
+    This checks table opens, not field completeness or a configured switch.
+    Next, connect the normal main window's Auswahl frame to data-module-backed
+    person selection in a bounded read-only single-tenant slice.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

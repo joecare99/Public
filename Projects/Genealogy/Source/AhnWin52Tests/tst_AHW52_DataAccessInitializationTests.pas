@@ -16,6 +16,7 @@ type
     procedure DataModuleStreamsAndConnectsNativeReadOnlyDatasets;
     procedure MissingRequiredTableDoesNotPartiallyConnect;
     procedure PreparedConfiguredTenantPreservesExistingModule;
+    procedure CheckedConfiguredCandidateRejectsInvalidTables;
     procedure TenantSwitchReadsOnlyTheSelectedDirectory;
     procedure ReinitializationKeepsTableIdentityAcrossTransitions;
     procedure FailedCloseCanLeavePartiallyUnboundTables;
@@ -47,7 +48,7 @@ uses
   BaseUnix,
   {$ENDIF}
   Classes, SysUtils, DB, SQLDB, cmp_SQLTable, DBParadoxConnection,
-  DBParadoxBlockCipher, DBParadoxMemo, GenealogyDataModule,
+  DBParadoxBlockCipher, DBParadoxMemo, DBParadoxFileReader, GenealogyDataModule,
   GenealogyDataModuleAccess, Unit18ExportWorkflow,
   Unit18GlobalDataSetExportSource, Unit18DataSetExportSource,
   Unit18SaveDialogWorkflow, Unit18SaveWorkflow;
@@ -983,6 +984,86 @@ begin
     AssertEquals('TenantTwo', Candidate.Table37Hofname.AsString);
     AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
     AssertTrue(Candidate.Table37.ReadOnly);
+  finally
+    Candidate.Free;
+    Existing.Free;
+    Owner.Free;
+    RemoveDataDirectoryFixture(FirstDirectory);
+    RemoveDataDirectoryFixture(SecondDirectory);
+  end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CheckedConfiguredCandidateRejectsInvalidTables;
+var
+  Existing, Candidate: TGenealogyDataModule;
+  Owner: TComponent;
+  FirstDirectory, SecondDirectory, AwdFile, MrgFile: string;
+  AwdBefore, MrgBefore, AfterData: TBytes;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  FirstDirectory := CreateDataDirectoryFixture('TenantOne');
+  SecondDirectory := CreateDataDirectoryFixture('TenantTwo');
+  AwdFile := IncludeTrailingPathDelimiter(SecondDirectory) + 'awd.db';
+  MrgFile := IncludeTrailingPathDelimiter(SecondDirectory) + 'MRG.DB';
+  Owner := TComponent.Create(nil);
+  Existing := nil;
+  Candidate := nil;
+  try
+    Existing := TGenealogyDataModule.PrepareConfiguredTenant(Owner, FirstDirectory);
+    Existing.Table37.Open;
+    Rejected := False;
+    try
+      Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithTableCheck(
+        Owner, SecondDirectory);
+    except
+      on E: EDBParadoxFileReadError do Rejected := True;
+    end;
+    AssertTrue('The empty person table must be rejected.', Rejected);
+    AssertTrue(Candidate = nil);
+    AssertEquals('The failed candidate must be released.', 1, Owner.ComponentCount);
+    AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
+    WriteSyntheticTable(AwdFile, 'Person');
+    AwdBefore := ReadBytes(AwdFile);
+    Rejected := False;
+    try
+      Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithTableCheck(
+        Owner, SecondDirectory);
+    except
+      on E: EDBParadoxFileReadError do Rejected := True;
+    end;
+    AssertTrue('The empty marriage table must be rejected.', Rejected);
+    AssertTrue(Candidate = nil);
+    AssertEquals('The failed candidate must be released.', 1, Owner.ComponentCount);
+    AssertTrue(Existing.Table37.Active);
+    AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
+    AfterData := ReadBytes(AwdFile);
+    AssertEquals(Length(AwdBefore), Length(AfterData));
+    AssertTrue(CompareMem(@AwdBefore[0], @AfterData[0], Length(AwdBefore)));
+
+    WriteSyntheticTable(MrgFile, 'Marriage');
+    MrgBefore := ReadBytes(MrgFile);
+    Candidate := TGenealogyDataModule.PrepareConfiguredTenantWithTableCheck(
+      Owner, SecondDirectory);
+    AssertFalse(Candidate.Table17.Active);
+    AssertFalse(Candidate.Table18.Active);
+    AssertTrue(Candidate.Table17.ReadOnly);
+    AssertFalse(Candidate.Table17.Transaction.Active);
+    AssertFalse(Candidate.Table17.Database.Connected);
+    Candidate.Table37.Open;
+    AssertEquals('TenantTwo', Candidate.Table37Hofname.AsString);
+    AssertEquals('TenantOne', Existing.Table37Hofname.AsString);
+    Candidate.Free;
+    Candidate := nil;
+    AfterData := ReadBytes(AwdFile);
+    AssertEquals(Length(AwdBefore), Length(AfterData));
+    AssertTrue(CompareMem(@AwdBefore[0], @AfterData[0], Length(AwdBefore)));
+    AfterData := ReadBytes(MrgFile);
+    AssertEquals(Length(MrgBefore), Length(AfterData));
+    AssertTrue(CompareMem(@MrgBefore[0], @AfterData[0], Length(MrgBefore)));
+    AssertFalse(FileExists(AwdFile + '.dbparadox.lock'));
+    AssertFalse(FileExists(MrgFile + '.dbparadox.lock'));
   finally
     Candidate.Free;
     Existing.Free;

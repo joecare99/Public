@@ -1,5 +1,13 @@
 # Testing and Evidence Policy
 
+AW52-0040's separate configured candidate now tests required AWD/MRG query
+opens before return, rejecting malformed synthetic candidates while retaining
+the previous module. The authoritative Windows/Linux product and test
+projects built; the focused data-module suite passed 22 Windows cases without
+skips and 24 Linux cases with one skip. Linux used authenticated private
+Xvfb in a root-mapped namespace; the unprivileged permission test was skipped.
+No configured GUI switch, real tenant or full suite was tested.
+
 The configured-startup candidate slice in AW52-0040 built on Windows using the
 authoritative test and product projects with isolated outputs. The data-module
 suite passed 21 tests, 0 errors/failures/skips. It checks candidate cleanup,
