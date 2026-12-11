@@ -236,9 +236,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     A test-only incomplete-operation marker then refused a cooperating reader
     until the synthetic files had been restored and checked. A test failure
     after moving the replacement aside retained the marker; a same-process
-    retry restored and checked the fixture on Windows/Linux. Next, investigate
-    whether a separate process can safely identify this interrupted state
-    without the test's in-memory flags. Provisioning, optional tables, aliases,
+    retry restored and checked the fixture on Windows/Linux. A separate
+    process recognized the synthetic partial layout and an extra-file variant,
+    but test policy refused recovery for both without verified provenance.
+    Next, test a bounded synthetic operation manifest and rejection of missing
+    or inconsistent evidence. Provisioning, optional tables, aliases,
     permission errors and durable recovery remain unresolved. No tenant-wide
     product lock or configured switch is enabled.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use

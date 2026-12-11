@@ -3283,7 +3283,7 @@ var
   Candidate: TPreviewInstrumentedDataModule;
   Session: TGenealogyTenantSession;
   Prepared, OldModule, FinalModule: TGenealogyDataModule;
-  After: TMemoryStream;
+  After, AlternativeBefore: TMemoryStream;
   Inventory: TStringList;
   Entry: TSearchRec;
   ProbeProcess: TProcess;
@@ -3439,6 +3439,72 @@ var
     end;
   end;
 
+  procedure CheckFixtureFile(const APath: string; AExpected: TMemoryStream);
+  var
+    Actual: TMemoryStream;
+  begin
+    Actual := TMemoryStream.Create;
+    try
+      Actual.LoadFromFile(APath);
+      AssertEquals(AExpected.Size, Actual.Size);
+      AssertTrue(CompareMem(AExpected.Memory, Actual.Memory, Actual.Size));
+    finally
+      Actual.Free;
+    end;
+  end;
+
+  procedure InspectPartialInventory(WithAlternative: Boolean);
+  var
+    Found: TStringList;
+    Item: TSearchRec;
+    Index: Integer;
+    Shape, ExpectedShape: string;
+    HasCore: Boolean;
+    Rejected: Boolean;
+  begin
+    Found := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      HasCore := (Found.IndexOf('tenant-operation.pending') >= 0) and
+        (Found.IndexOf('tenant-operation.dbparadox.lock') >= 0) and
+        (Found.IndexOf('AWD.DB.saved') >= 0) and (Found.IndexOf(Names[0]) < 0);
+      for Index := 1 to 4 do
+        HasCore := HasCore and (Found.IndexOf(Names[Index]) >= 0);
+      for Index := 0 to 2 do
+        HasCore := HasCore and
+          (Found.IndexOf(Names[Index] + '.dbparadox.lock') >= 0);
+      Shape := 'unrecognized';
+      if HasCore and (Found.Count = 10) then
+        Shape := 'partial-layout'
+      else if HasCore and (Found.Count = 11) and
+        (Found.IndexOf('alternative.db') >= 0) then
+        Shape := 'ambiguous-extra';
+      if WithAlternative then ExpectedShape := 'ambiguous-extra'
+      else ExpectedShape := 'partial-layout';
+      AssertEquals(ExpectedShape, Shape);
+      Rejected := False;
+      try
+        if FileExists(PendingMarker) then
+          raise EPreviewSyntheticRefusal.Create(
+            'Synthetic inventory has no verified recovery record.');
+      except
+        on EPreviewSyntheticRefusal do Rejected := True;
+      end;
+      AssertTrue('The inventory alone must not authorize recovery.', Rejected);
+    finally
+      Found.Free;
+    end;
+  end;
+
   procedure AssertTenantWriterCanLock;
   var
     Probe: TDBParadoxFamilyLock;
@@ -3566,7 +3632,8 @@ begin
     AssertTrue((Expected = 'reader-blocked') or
       (Expected = 'reader-available') or (Expected = 'reader-failure') or
       (Expected = 'writer-blocked') or (Expected = 'writer-available') or
-      (Expected = 'writer-interrupted') or (Expected = 'writer-marked'));
+      (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
+      (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous'));
     Directory := ExpandFileName(Directory);
     DirectoryName := ExtractFileName(Directory);
     AssertTrue(SameText(ExtractFileDir(Directory),
@@ -3577,12 +3644,39 @@ begin
     TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
     PendingMarker := TenantAnchor + '.pending';
     AssertTrue(FileExists(TenantAnchor + '.dbparadox.lock'));
-    for I := 0 to 2 do AssertTrue(FileExists(FilePath(I)));
+    if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') then
+    begin
+      AssertTrue(FileExists(FilePath(1)));
+      AssertTrue(FileExists(FilePath(2)));
+    end
+    else
+      for I := 0 to 2 do AssertTrue(FileExists(FilePath(I)));
     TenantReader := nil;
     TenantWriter := nil;
     Candidate := nil;
     ProbeProcess := nil;
     Writer := nil;
+    if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') then
+    begin
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          InspectPartialInventory(Expected = 'inspect-ambiguous');
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
     if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') then
     begin
       Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
@@ -3703,6 +3797,7 @@ begin
   Session := nil;
   FinalModule := nil;
   After := nil;
+  AlternativeBefore := nil;
   Inventory := nil;
   ProbeProcess := nil;
   FirstDone := False;
@@ -3957,6 +4052,46 @@ begin
       AssertTrue(Session.ActiveDataModule = OldModule);
       CheckSnapshot(OldModule, 'Alpha', '1950');
       AssertTenantWriterCanLock;
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+      RunChild('inspect-partial');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+
+      Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
+      AssertFalse(FileExists(Path));
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          WriteSyntheticPreviewTable(Path, '1980', '', '', 'DBWINUS0', 'Gamma');
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      AlternativeBefore := TMemoryStream.Create;
+      AlternativeBefore.LoadFromFile(Path);
+      RunChild('inspect-ambiguous');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+      CheckFixtureFile(Path, AlternativeBefore);
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(TenantWriter.Locked and Writer.Locked);
+          AssertTrue(DeleteFile(Path));
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      AssertTrue(FileExists(PendingMarker));
     end;
 
     TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
@@ -4040,13 +4175,17 @@ begin
     RestoreTables;
     Inventory.Free;
     After.Free;
+    AlternativeBefore.Free;
     for I := 0 to 4 do Before[I].Free;
     Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
     if FileExists(Path) and not DeleteFile(Path) then
       raise Exception.Create('Could not remove synthetic writer authorization.');
     if FileExists(PendingMarker) and not DeleteFile(PendingMarker) then
       raise Exception.Create('Could not remove synthetic incomplete marker.');
-    for I := 0 to 6 do
+    Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic alternative table.');
+    for I := 0 to 8 do
     begin
       case I of
         0: Expected := 'reader-blocked';
@@ -4056,6 +4195,8 @@ begin
         4: Expected := 'writer-available';
         5: Expected := 'writer-interrupted';
         6: Expected := 'writer-refused';
+        7: Expected := 'inspect-partial';
+        8: Expected := 'inspect-ambiguous';
       end;
       ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
       if FileExists(ResultPath) and not DeleteFile(ResultPath) then

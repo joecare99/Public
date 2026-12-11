@@ -698,6 +698,26 @@ journal, actual SQLDB writer, OS crash or power-loss test. No real tenant,
 product build or full suite was involved. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+A separate test-runner process now inspects the synthetic interrupted
+restoration under exclusive tenant-then-family locks, without the parent's
+move flags. It recognizes the ten-entry partial layout and, in a second
+run, an eleven-entry layout with a separately generated alternative table.
+The test policy refuses recovery for both because no verified operation
+record establishes file roles. The parent checks the saved original, staged
+replacement and extra synthetic table byte-for-byte before and after the
+child reads them; it then removes the extra fixture under the same lock order
+and completes the existing in-memory-flag retry. The old session, restored
+files and final inventory remain verified.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This fixed-name inventory classifier and refusal are test-only;
+neither they nor the empty marker establish provenance, generic crash
+recovery or durable ordering. No real tenant, actual SQLDB writer, product
+build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
