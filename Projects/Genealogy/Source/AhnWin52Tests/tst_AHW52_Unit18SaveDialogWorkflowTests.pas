@@ -21,6 +21,7 @@ type
     procedure TestGlobalFactoryPreservesCancellationWithoutModule;
     procedure TestGlobalFactoryRejectsDestroyedModule;
     procedure TestGlobalFactoryExportsFromUnchangedModule;
+    procedure TestGlobalFactoryCharacterizesInPlaceRebinding;
     procedure TestMissingSourceDoesNotCreateOutput;
     procedure TestStagedExportPreservesOutputOnIterationFailure;
     procedure TestStagedExportPreservesOutputOnWriteFailure;
@@ -137,6 +138,34 @@ type
     ChangeKind: Integer;
     procedure Execute(Sender: TObject);
   end;
+
+  TDialogDataSetRebind = class
+    DataSet: Cmp_SQLTable.TSQLTable;
+    OriginalConnection, OtherConnection: TSQLite3Connection;
+    OriginalTransaction, OtherTransaction: TSQLTransaction;
+    ReturnToOriginal: Boolean;
+    RebindCount: Integer;
+    procedure Bind(Connection: TSQLite3Connection; Transaction: TSQLTransaction);
+    procedure Execute(Sender: TObject);
+  end;
+
+procedure TDialogDataSetRebind.Bind(Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction);
+begin
+  DataSet.Close;
+  DataSet.Transaction := nil;
+  DataSet.Database := Connection;
+  DataSet.Transaction := Transaction;
+  DataSet.Open;
+  Inc(RebindCount);
+end;
+
+procedure TDialogDataSetRebind.Execute(Sender: TObject);
+begin
+  Bind(OtherConnection, OtherTransaction);
+  if ReturnToOriginal then
+    Bind(OriginalConnection, OriginalTransaction);
+end;
 
 procedure TDialogModuleChange.Execute(Sender: TObject);
 begin
@@ -882,6 +911,146 @@ begin
     Query.Free;
     Transaction.Free;
     Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryCharacterizesInPlaceRebinding;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  OriginalDataSet: Cmp_SQLTable.TSQLTable;
+  Connections: array[0..1] of TSQLite3Connection;
+  Transactions: array[0..1] of TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogDataSetRebind;
+  I, Scenario: Integer;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Module := nil;
+  Query := nil;
+  Change := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  for I := 0 to 1 do
+  begin
+    Connections[I] := nil;
+    Transactions[I] := nil;
+  end;
+  try
+    Module := CreateSyntheticExportModule;
+    OriginalDataSet := Module.Table16;
+    Query := TSQLQuery.Create(nil);
+    for I := 0 to 1 do
+    begin
+      Connections[I] := TSQLite3Connection.Create(nil);
+      Transactions[I] := TSQLTransaction.Create(nil);
+      Connections[I].DatabaseName := ':memory:';
+      Connections[I].OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+      Connections[I].Transaction := Transactions[I];
+      Transactions[I].Database := Connections[I];
+      Connections[I].Connected := True;
+      Query.Database := Connections[I];
+      Query.Transaction := Transactions[I];
+      Query.SQL.Text := 'create table synthetic_export (Nummer integer, ' +
+        'Name varchar(40), Gebtag varchar(10), Gebmonat varchar(10), ' +
+        'Gebjahr varchar(10), Gebort varchar(40), Sttag varchar(10), ' +
+        'Stmonat varchar(10), Stjahr varchar(10), Stort varchar(40), ' +
+        'Htag varchar(10), Hmonat varchar(10), Hjahr varchar(10), ' +
+        'Hort varchar(40), Hname varchar(40))';
+      Query.ExecSQL;
+      if I = 0 then
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (101, ''synthetic-old'')'
+      else
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (202, ''synthetic-new'')';
+      Query.ExecSQL;
+      Transactions[I].Commit;
+      Query.Transaction := nil;
+      Query.Database := nil;
+    end;
+    Module.Table16.TableName := 'synthetic_export';
+    Change := TDialogDataSetRebind.Create;
+    Change.DataSet := Module.Table16;
+    Change.OriginalConnection := Connections[0];
+    Change.OriginalTransaction := Transactions[0];
+    Change.OtherConnection := Connections[1];
+    Change.OtherTransaction := Transactions[1];
+    DataModule2 := Module;
+    for Scenario := 0 to 2 do
+    begin
+      Change.Bind(Connections[0], Transactions[0]);
+      Change.RebindCount := 0;
+      Change.ReturnToOriginal := Scenario = 1;
+      Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+      Dialog := TFakeUnit18SaveDialog.Create;
+      DialogInterface := Dialog;
+      Dialog.Accepted := Scenario <> 2;
+      Dialog.CurrentFileName := 'synthetic.txt';
+      Dialog.OnExecute := @Change.Execute;
+      Writer := TFakeUnit18TextWriterFactory.Create;
+      WriterInterface := Writer;
+      if Scenario = 2 then
+      begin
+        AssertFalse(RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate));
+        AssertEquals(0, Writer.CreateCount);
+      end
+      else
+      begin
+        AssertTrue(RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate));
+        AssertEquals(1, Writer.CreateCount);
+        AssertEquals(3, Writer.Writer.Lines.Count);
+        if Scenario = 0 then
+          AssertTrue('The current guard admits the rebound source.',
+            Pos('synthetic-new', Writer.Writer.Lines[2]) > 0)
+        else
+          AssertTrue('A return to the original source is not detected.',
+            Pos('synthetic-old', Writer.Writer.Lines[2]) > 0);
+      end;
+      AssertTrue('The module and dataset identities must remain unchanged.',
+        (DataModule2 = Module) and (Module.Table16 = OriginalDataSet));
+      if Scenario = 1 then
+      begin
+        AssertEquals(2, Change.RebindCount);
+        AssertTrue(Module.Table16.Database = Connections[0]);
+      end
+      else
+      begin
+        AssertEquals(1, Change.RebindCount);
+        AssertTrue(Module.Table16.Database = Connections[1]);
+      end;
+      WriterInterface := nil;
+      DialogInterface := nil;
+      Factory := nil;
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    DialogInterface := nil;
+    Factory := nil;
+    Change.Free;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    for I := 0 to 1 do
+    begin
+      Transactions[I].Free;
+      Connections[I].Free;
+    end;
   end;
 end;
 

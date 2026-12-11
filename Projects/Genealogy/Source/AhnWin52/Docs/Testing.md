@@ -330,6 +330,18 @@ used temporary test files; no real tenant or native save dialog was used.
 was run. The guard does not detect in-place dataset rebinding or protect an
 active/concurrent export. See [AW52-0040](Tickets/AW52-0040.md).
 
+The subsequent same-instance characterization rebuilt the test project on
+Windows and WSL/Linux GTK2; the 19 save-dialog cases passed without errors,
+failures or skips per platform. Two independent synthetic in-memory SQLite
+databases demonstrate that rebinding the same `Table16` to B allows B to be
+exported, and A→B→A is not detected. Canceling after A→B creates no writer
+but leaves the externally rebound dataset on B. These are limitation tests,
+not proof that real tenant switching is safe. Fake dialog/writer and
+temporary test files were used; no real tenant, native dialog, full suite or
+product build was used. `Unit18.lfm` remains untracked. The proposed
+generation boundary and remaining uncontrolled paths are documented in
+[AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
