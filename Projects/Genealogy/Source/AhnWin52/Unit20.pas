@@ -4,7 +4,7 @@ interface
 
 uses
   SysUtils, Classes, Graphics,
-  Controls, Forms, Dialogs, StdCtrls, ExtCtrls, DbCtrls, Buttons;
+  Controls, Forms, Dialogs, StdCtrls, ExtCtrls, DB, DbCtrls, Buttons;
   
 type
   TForm20=class(TForm)
@@ -22,9 +22,18 @@ type
     procedure _PROC_005CD7E9(Sender : TObject);
     procedure _PROC_005CD818(Sender : TObject);
   private
-    { Private declarations }
+    {$IFDEF FPC}
+    FBoundSource: TDataSource;
+    FSourceWasBound: Boolean;
+    FBindingComplete: Boolean;
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+    {$ENDIF}
   public
-    { Public declarations }
+    {$IFDEF FPC}
+    destructor Destroy; override;
+    {$ENDIF}
   end ;
 
 var
@@ -50,9 +59,57 @@ begin
 end;
 
 procedure TForm20.FormActivate(Sender : TObject);
+{$IFDEF FPC}
+var
+  source: TDataSource;
+{$ENDIF}
 begin
+  {$IFDEF FPC}
+  if (DataModule2 = nil) or (DataModule2.DataSource19 = nil) or
+    (dblookupcombobox1 = nil) then
+    raise EInvalidOperation.Create(
+      'The FOKO association lookup source is unavailable.');
+  source := DataModule2.DataSource19;
+  if FSourceWasBound then
+  begin
+    if not FBindingComplete or (FBoundSource = nil) or (FBoundSource <> source) or
+      (dblookupcombobox1.ListSource <> FBoundSource) then
+      raise EInvalidOperation.Create(
+        'The FOKO association dialog must be recreated for a different source.');
+    Exit;
+  end;
+  if (dblookupcombobox1.ListSource <> nil) and
+    (dblookupcombobox1.ListSource <> source) then
+    raise EInvalidOperation.Create(
+      'The FOKO association lookup already has a different source.');
+  FBoundSource := source;
+  FBoundSource.FreeNotification(Self);
+  FSourceWasBound := True;
+  dblookupcombobox1.ListSource := source;
+  if (FBoundSource <> source) or (dblookupcombobox1.ListSource <> source) then
+    raise EInvalidOperation.Create(
+      'The FOKO association lookup could not retain its source.');
+  FBindingComplete := True;
+  {$ELSE}
   dblookupcombobox1.ListSource := DataModule2.DataSource19;
+  {$ENDIF}
 end;
+
+{$IFDEF FPC}
+procedure TForm20.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FBoundSource) then
+    FBoundSource := nil;
+end;
+
+destructor TForm20.Destroy;
+begin
+  if FBoundSource <> nil then
+    FBoundSource.RemoveFreeNotification(Self);
+  inherited Destroy;
+end;
+{$ENDIF}
 
 procedure TForm20.BitBtn2Click(Sender : TObject);
 begin

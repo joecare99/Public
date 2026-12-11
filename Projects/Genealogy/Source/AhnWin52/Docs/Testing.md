@@ -277,6 +277,21 @@ platform, `TTestAHW52DataAccessInitialization` 13/15 and
 skips. Both authoritative product builds passed with compiler warnings.
 No full suite or real tenant was used. See [AW52-0040](Tickets/AW52-0040.md).
 
+The Unit20 lookup slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows and
+WSL/Linux GTK2. `TTestAHW52FokoDialog` passed 12 cases and
+`TTestAHW52Unit20Focus` passed two, without skips. The synthetic cases cover
+unavailable input, rejected retargeting, restoration of the original global,
+external rebinding, failed initial binding and both destruction orders;
+one also streams the locally present untracked `Unit20.lfm`. Before the fix,
+the Windows run produced an access violation and two retargeting failures.
+The Unit21 suite passed 23 cases with two GTK-only skips on Windows and four
+skips on Linux (two Windows-only, two native GTK without opt-in). An initial
+shared-display Linux run failed its widget-focus assertion; the isolated,
+authenticated private-Xvfb rerun passed. `Unit21.lfm` also remains untracked.
+No native XTest, real tenant, full suite or product build was run for this
+slice. This tests activation, not quiescence or an actual switch.
+See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
