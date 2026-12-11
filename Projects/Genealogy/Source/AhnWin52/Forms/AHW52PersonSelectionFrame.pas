@@ -19,6 +19,7 @@ type
     FReadOnlyNotice: TLabel;
   public
     procedure BindReadOnlySelection(ASource: TDataSource);
+    procedure IndicateReadOnlyDetailsConnected;
     procedure SelectionTabExit(Sender: TObject);
     procedure SelectionTabMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
@@ -57,6 +58,13 @@ begin
     DBGrid1.Top := FReadOnlyNotice.Top + FReadOnlyNotice.Height + 4;
     DBGrid1.Height := DBGrid1.Height - FReadOnlyNotice.Height - 4;
   end;
+end;
+
+procedure TAHW52PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+begin
+  if FReadOnlyNotice <> nil then
+    FReadOnlyNotice.Caption :=
+      'Nur Lesen; der Details-Tab folgt der Auswahl, weitere Tabs noch nicht.';
 end;
 
 procedure TAHW52PersonSelectionFrame.DBGrid1DblClick(Sender: TObject);

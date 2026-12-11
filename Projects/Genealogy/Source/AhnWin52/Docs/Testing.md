@@ -1,7 +1,30 @@
 # Testing and Evidence Policy
 
-AW52-0040's configured main-window Auswahl grid now uses a read-only person
-query owned by the configured data module. The authoritative product and test
+AW52-0040's configured Details tab now follows the current Auswahl data
+source in a read-only memo. The original editable detail controls are hidden
+in this path; the religion exit handler in the original frame writes to
+`Table1`, so this does not certify the other legacy commands or tabs. Synthetic
+tests cover record navigation, two separate modules, empty/missing fields,
+supported and unsupported text codepages, refused editable inputs, source loss
+and reattachment, and both destruction orders. File bytes and inventories
+were unchanged; source rebinding in a test is not a configured switch.
+
+The authoritative Windows and WSL/Linux GTK2 product/test projects built with
+isolated outputs. Selection: 43 cases, three skips on each platform; selection
+and details frame suites: three cases each; data-module initialization:
+22 Windows cases and 24 Linux cases, one Linux skip. Two selection fixtures
+were unset, the C-locale case is Unix-only on Windows and Linux used a non-C
+locale. Linux's permission case needs an unprivileged user; the authenticated
+private Xvfb namespace was root-mapped. A Windows GUI smoke sent a key message
+to the configured application's tab control and inspected the initial
+synthetic person in its Details memo. The two fixture files and inventory were
+unchanged; the owned process was terminated after inspection. It did not
+exercise person selection through the native grid. No real tenant, Linux
+product GUI smoke or full suite was tested.
+
+In the preceding AW52-0040 slice, the configured main-window Auswahl grid
+was connected to a read-only person query owned by the configured data module.
+The authoritative product and test
 projects built on Windows and WSL/Linux GTK2 with isolated outputs. The
 focused selection suite passed 43 cases with three skips on each platform;
 the frame suite passed three cases each; data-module initialization passed
@@ -17,8 +40,8 @@ and inventories. A Windows configured-start smoke used isolated paths and a
 synthetic tenant; the main window appeared without warning and fixture hashes
 and inventory remained unchanged. It did not inspect painted grid cells or
 exercise mouse/keyboard navigation; Linux product GUI startup, real tenants
-and the full suite were not tested. No other-tab synchronization, configured
-switch or writing is established.
+and the full suite were not tested. At that checkpoint, no other-tab
+synchronization, configured switch or writing was established.
 
 AW52-0040's separate configured candidate now tests required AWD/MRG query
 opens before return, rejecting malformed synthetic candidates while retaining

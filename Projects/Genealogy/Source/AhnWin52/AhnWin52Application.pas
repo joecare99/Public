@@ -10,7 +10,7 @@ procedure RunAhnWin52;
 implementation
 
 uses
-  Classes, SysUtils, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
+  Classes, SysUtils, DB, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
   GenealogyDataModuleAccess, AboutForm, frm_Splash, Dialogs,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, AHW52CredentialSetupDialog,
   AHW52CredentialStore
@@ -42,6 +42,7 @@ procedure RunAhnWin52;
 var
   DataDirectory, StartupError: string;
   TenantOpenFailed: Boolean;
+  SelectionSource: TDataSource;
 begin
   Application.Scaled := True;
   RequireDerivedFormResource := True;
@@ -121,9 +122,12 @@ begin
       CreateGenealogyDataModuleAdapter(DataModule2);
     GenealogyDataModuleAccess.TemporaryDataModule :=
       CreateTemporaryDataModuleAdapter(DataModule2);
+    Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
     try
-      Form1.PersonSelectionFrame.BindReadOnlySelection(
-        DataModule2.OpenConfiguredPersonSelection);
+      SelectionSource := DataModule2.OpenConfiguredPersonSelection;
+      Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
+      Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
+      Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
     except
       on E: Exception do
         MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +

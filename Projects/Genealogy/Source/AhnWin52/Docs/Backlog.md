@@ -129,13 +129,15 @@ enabling it in the product. Legacy shims remain reference/test material.
 - [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
   - P0, In Progress: the configured main window's Auswahl grid now displays
     available person fields from its own data module's read-only SQLDB query.
-    IDNR and absent fields are hidden; the other tabs do not yet follow the
-    selected person. Windows/Linux product and test builds and focused
-    synthetic suites pass; see the ticket for skips and the bounded Windows
-    startup smoke. No configured switch or editing is enabled.
-    Next, audit the original details frame and connect a bounded read-only
-    details view to the current selection, with synthetic selection and
-    missing-data tests on both platforms.
+    IDNR and absent fields are hidden. The Details tab now follows the
+    selection through a separate read-only view, distinguishing absent
+    fields from empty values; the other tabs remain unconnected.
+    Windows/Linux product and test builds and focused synthetic suites pass;
+    a bounded Windows GUI smoke displayed the initial synthetic details.
+    See the ticket for skips and limits. No configured switch or editing is
+    enabled by this slice.
+    Next, add exact person-number search with ambiguity and failure handling,
+    preserving the current selection and details when no unique match exists.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

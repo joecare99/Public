@@ -59,7 +59,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Process, MD5, DB, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  Classes, SysUtils, Process, MD5, DB, BufDataset, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -2305,6 +2305,10 @@ var
   ModuleA, ModuleB, BadModule: TGenealogyDataModule;
   MainA, MainB: TForm1;
   SourceA: TDataSource;
+  OriginalData: TDataSet;
+  MemoryData: TBufDataset;
+  UnsafeSource: TDataSource;
+  DetailsA, DetailsB: TMemo;
   I: Integer;
   Failed: Boolean;
   Entry: TSearchRec;
@@ -2328,7 +2332,7 @@ begin
   Files[5] := IncludeTrailingPathDelimiter(TenantBad) + 'MRG.DB';
   WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
   WriteSyntheticMarriageTable(Files[1]);
-  WriteSyntheticPreviewTable(Files[2], '1980', '', '', 'intl850',
+  WriteSyntheticPreviewTable(Files[2], '1980', '05', '11', 'intl850',
     'M' + #$81 + 'ller', 'Berta');
   WriteSyntheticMarriageTable(Files[3]);
   WriteSyntheticMarriageTable(Files[4]);
@@ -2349,7 +2353,22 @@ begin
     ModuleA := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantA);
     MainA := TForm1.Create(nil);
     SourceA := ModuleA.OpenConfiguredPersonSelection;
+    MainA.PersonDetailsFrame.BindReadOnlySelection(nil);
+    DetailsA := MainA.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertNotNull(DetailsA);
+    AssertTrue(DetailsA.ReadOnly);
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    for I := 0 to MainA.PersonDetailsFrame.ControlCount - 1 do
+      if MainA.PersonDetailsFrame.Controls[I] <> DetailsA then
+        AssertFalse(MainA.PersonDetailsFrame.Controls[I].Visible);
     MainA.PersonSelectionFrame.BindReadOnlySelection(SourceA);
+    MainA.PersonDetailsFrame.BindReadOnlySelection(SourceA);
+    MainA.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+    AssertTrue(Pos('Name: Alpha', DetailsA.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
+    AssertTrue(Pos('Geburtsjahr: (nicht eingetragen)', DetailsA.Text) > 0);
+    AssertTrue(Pos('Geburtsort: (Feld nicht verfügbar)', DetailsA.Text) > 0);
+    AssertTrue(Pos('Beruf: (Feld nicht verfügbar)', DetailsA.Text) > 0);
     AssertTrue(SourceA = ModuleA.OpenConfiguredPersonSelection);
     AssertTrue(SourceA.DataSet.Active);
     AssertTrue(TSQLQuery(SourceA.DataSet).ReadOnly);
@@ -2366,6 +2385,66 @@ begin
     SourceA.DataSet.Next;
     AssertEquals(20, SourceA.DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    AssertTrue(Pos('Nummer: 20', DetailsA.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Vornamen: Anna', DetailsA.Text));
+    OriginalData := SourceA.DataSet;
+    SourceA.DataSet := nil;
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Anton', DetailsA.Text));
+    SourceA.DataSet := OriginalData;
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+    SourceA.DataSet.First;
+    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
+    SourceA.DataSet.Next;
+
+    UnsafeSource := TDataSource.Create(nil);
+    try
+      UnsafeSource.DataSet := SourceA.DataSet;
+      UnsafeSource.AutoEdit := True;
+      Failed := False;
+      try
+        MainA.PersonDetailsFrame.BindReadOnlySelection(UnsafeSource);
+      except
+        on E: EInvalidOperation do Failed := True;
+      end;
+      AssertTrue('Writable data source must be refused.', Failed);
+      AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+      MemoryData := TBufDataset.Create(nil);
+      try
+        MemoryData.FieldDefs.Add('Nummer', ftInteger);
+        TFieldDef.Create(MemoryData.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
+        MemoryData.FieldDefs.Add('Vornamen', ftString, 20);
+        MemoryData.CreateDataset;
+        MemoryData.Append;
+        MemoryData.FieldByName('Nummer').AsInteger := 30;
+        MemoryData.FieldByName('Name').AsString := 'Müller';
+        MemoryData.FieldByName('Vornamen').AsString := 'Berta';
+        MemoryData.Post;
+        UnsafeSource.DataSet := MemoryData;
+        UnsafeSource.AutoEdit := False;
+        Failed := False;
+        try
+          MainA.PersonDetailsFrame.BindReadOnlySelection(UnsafeSource);
+        except
+          on E: EInvalidOperation do Failed := True;
+        end;
+        AssertTrue('Writable dataset must be refused.', Failed);
+        AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+        MemoryData.ReadOnly := True;
+        AssertEquals(1252, TStringField(MemoryData.FieldByName('Name')).CodePage);
+        MainA.PersonDetailsFrame.BindReadOnlySelection(UnsafeSource);
+        AssertTrue(Pos('Name: (Zeichenkodierung nicht unterstützt)', DetailsA.Text) > 0);
+        AssertTrue(Pos('Vornamen: Berta', DetailsA.Text) > 0);
+        MainA.PersonDetailsFrame.BindReadOnlySelection(SourceA);
+        AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+      finally
+        UnsafeSource.DataSet := nil;
+        MemoryData.Free;
+      end;
+    finally
+      UnsafeSource.Free;
+    end;
 
     BadModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantBad);
     Failed := False;
@@ -2377,18 +2456,37 @@ begin
     AssertTrue('Invalid candidate must fail before binding.', Failed);
     AssertTrue(MainA.PersonSelectionFrame.DBGrid1.DataSource = SourceA);
     AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
 
     ModuleB := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantB);
     MainB := TForm1.Create(nil);
     MainB.PersonSelectionFrame.BindReadOnlySelection(
       ModuleB.OpenConfiguredPersonSelection);
+    MainB.PersonDetailsFrame.BindReadOnlySelection(
+      ModuleB.OpenConfiguredPersonSelection);
+    DetailsB := MainB.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
+    AssertTrue(Pos('Vornamen: Berta', DetailsB.Text) > 0);
+    AssertTrue(Pos('Geburtstag: 11', DetailsB.Text) > 0);
+    AssertTrue(Pos('Geburtsmonat: 05', DetailsB.Text) > 0);
+    AssertTrue(Pos('Geburtsjahr: 1980', DetailsB.Text) > 0);
+    SourceA.DataSet := ModuleB.OpenConfiguredPersonSelection.DataSet;
+    AssertTrue(Pos('Name: Müller', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Anton', DetailsA.Text));
+    SourceA.DataSet := OriginalData;
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
     AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
       FieldByName('Name').AsString);
     AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
     ModuleA.CloseDataAccess;
     AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Anton', DetailsA.Text));
+    AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
     AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
       FieldByName('Name').AsString);
+    FreeAndNil(MainB);
+    AssertTrue(ModuleB.OpenConfiguredPersonSelection.DataSet.Active);
   finally
     MainB.Free;
     MainA.Free;
@@ -2442,6 +2540,7 @@ var
   PersonBefore, MarriageBefore, After: TMemoryStream;
   DataModule: TGenealogyDataModule;
   MainForm: TForm1;
+  Details: TMemo;
   Entry: TSearchRec;
   Count: Integer;
 begin
@@ -2465,6 +2564,10 @@ begin
       try
         MainForm.PersonSelectionFrame.BindReadOnlySelection(
           DataModule.OpenConfiguredPersonSelection);
+        MainForm.PersonDetailsFrame.BindReadOnlySelection(
+          DataModule.OpenConfiguredPersonSelection);
+        Details := MainForm.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+        AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
         AssertTrue(MainForm.PersonSelectionFrame.DBGrid1.DataSource.DataSet.IsEmpty);
         AssertTrue(MainForm.PersonSelectionFrame.DBGrid1.ReadOnly);
       finally
