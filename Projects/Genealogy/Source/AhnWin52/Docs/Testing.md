@@ -401,6 +401,18 @@ identity or protect in-flight operations. No real tenant, native dialog,
 product build or full suite was used; `Unit18.lfm` remains untracked. See
 [AW52-0040](Tickets/AW52-0040.md).
 
+The same-path replacement characterization rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The save-dialog suite passed 23 tests
+on each, without errors, failures or skips. After closing and disconnecting
+the synthetic SQLite dataset, the fake dialog moves another database to the
+same path and reconnects the original objects. The factory accepts and
+exports the replacement row; cancellation creates no writer and leaves the
+replacement active. Both database byte sequences match their pre-test
+contents, and the temporary directory is removed without leftovers. This does
+not test DBParadox replacement, native dialogs, active-connection replacement,
+real tenants, the product build or the full suite. `Unit18.lfm` remains
+untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a

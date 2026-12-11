@@ -192,9 +192,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     bindings before writer creation; live-object A→B→A remains undetected.
     The factory also rejects a still-changed exact `DatabaseName` on the same
     connection; synthetic SQLite and DBParadox A→B→A remains undetected.
-    Next, characterize replacement at the same path using disposable files;
-    generation, controlled mutation ownership and quiescence remain open.
-    This is not a permission gate or configured-switch protocol.
+    A synthetic SQLite replacement at the same path is also accepted and
+    exported; cancellation leaves that replacement in place. Next, investigate
+    same-path replacement using disposable DBParadox table families.
+    Generation, mutation ownership and quiescence remain open. This is not a
+    permission gate or configured-switch protocol.
     Close-coordinator tests pass on Windows (10) and Linux (11); they use
     recording actions and do not test configured-UI switching.
 - [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)

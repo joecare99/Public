@@ -25,6 +25,7 @@ type
     procedure TestGlobalFactoryCharacterizesInPlaceRebinding;
     procedure TestGlobalFactoryRejectsDestroyedBinding;
     procedure TestGlobalFactoryCharacterizesConnectionTargetChange;
+    procedure TestGlobalFactoryCharacterizesSamePathReplacement;
     procedure TestMissingSourceDoesNotCreateOutput;
     procedure TestStagedExportPreservesOutputOnIterationFailure;
     procedure TestStagedExportPreservesOutputOnWriteFailure;
@@ -164,6 +165,27 @@ type
     procedure Retarget(const Target: string);
     procedure Execute(Sender: TObject);
   end;
+
+  TDialogDatabaseFileReplacement = class
+    DataSet: Cmp_SQLTable.TSQLTable;
+    Connection: TSQLite3Connection;
+    Transaction: TSQLTransaction;
+    TargetPath, ReplacementPath, OriginalPath: string;
+    procedure Execute(Sender: TObject);
+  end;
+
+procedure TDialogDatabaseFileReplacement.Execute(Sender: TObject);
+begin
+  DataSet.Close;
+  if Transaction.Active then Transaction.Commit;
+  Connection.Connected := False;
+  if not RenameFile(TargetPath, OriginalPath) then
+    raise Exception.Create('Could not retain the synthetic original database.');
+  if not RenameFile(ReplacementPath, TargetPath) then
+    raise Exception.Create('Could not install the synthetic replacement database.');
+  Connection.Connected := True;
+  DataSet.Open;
+end;
 
 procedure TDialogConnectionTargetChange.Retarget(const Target: string);
 begin
@@ -1431,6 +1453,175 @@ begin
     Transaction.Free;
     Connection.Free;
     for I := 0 to 1 do
+      if FileExists(Paths[I]) and not DeleteFile(Paths[I]) then
+        raise Exception.Create('Could not remove a synthetic SQLite database.');
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove the synthetic SQLite directory.');
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryCharacterizesSamePathReplacement;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  OriginalDataSet: Cmp_SQLTable.TSQLTable;
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Replacement: TDialogDatabaseFileReplacement;
+  Directory: string;
+  Paths: array[0..2] of string;
+  BeforeBytes: array[0..1] of TMemoryStream;
+  AfterBytes: TMemoryStream;
+  I, Scenario: Integer;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Directory := CreateExportTestDirectory;
+  Paths[0] := IncludeTrailingPathDelimiter(Directory) + 'target.sqlite';
+  Paths[1] := IncludeTrailingPathDelimiter(Directory) + 'replacement.sqlite';
+  Paths[2] := IncludeTrailingPathDelimiter(Directory) + 'original.sqlite';
+  Module := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Replacement := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  BeforeBytes[0] := nil;
+  BeforeBytes[1] := nil;
+  AfterBytes := nil;
+  try
+    Module := CreateSyntheticExportModule;
+    OriginalDataSet := Module.Table16;
+    Connection := TSQLite3Connection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.OpenFlags := [sofReadWrite, sofCreate];
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    for I := 0 to 1 do
+    begin
+      Connection.DatabaseName := Paths[I];
+      Connection.Connected := True;
+      Query.SQL.Text := 'create table synthetic_export (Nummer integer, ' +
+        'Name varchar(40), Gebtag varchar(10), Gebmonat varchar(10), ' +
+        'Gebjahr varchar(10), Gebort varchar(40), Sttag varchar(10), ' +
+        'Stmonat varchar(10), Stjahr varchar(10), Stort varchar(40), ' +
+        'Htag varchar(10), Hmonat varchar(10), Hjahr varchar(10), ' +
+        'Hort varchar(40), Hname varchar(40))';
+      Query.ExecSQL;
+      if I = 0 then
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (101, ''synthetic-old'')'
+      else
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (202, ''synthetic-new'')';
+      Query.ExecSQL;
+      Transaction.Commit;
+      Connection.Connected := False;
+      BeforeBytes[I] := TMemoryStream.Create;
+      BeforeBytes[I].LoadFromFile(Paths[I]);
+    end;
+    Query.Free;
+    Query := nil;
+    AfterBytes := TMemoryStream.Create;
+    Connection.OpenFlags := [sofReadWrite];
+    Connection.DatabaseName := Paths[0];
+    Connection.Connected := True;
+    Module.Table16.Database := Connection;
+    Module.Table16.Transaction := Transaction;
+    Module.Table16.TableName := 'synthetic_export';
+    Module.Table16.Open;
+    DataModule2 := Module;
+    Replacement := TDialogDatabaseFileReplacement.Create;
+    Replacement.DataSet := Module.Table16;
+    Replacement.Connection := Connection;
+    Replacement.Transaction := Transaction;
+    Replacement.TargetPath := Paths[0];
+    Replacement.ReplacementPath := Paths[1];
+    Replacement.OriginalPath := Paths[2];
+    for Scenario := 0 to 1 do
+    begin
+      Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+      Dialog := TFakeUnit18SaveDialog.Create;
+      DialogInterface := Dialog;
+      Dialog.Accepted := Scenario = 0;
+      Dialog.CurrentFileName := 'synthetic.txt';
+      Dialog.OnExecute := @Replacement.Execute;
+      Writer := TFakeUnit18TextWriterFactory.Create;
+      WriterInterface := Writer;
+      if Scenario = 0 then
+      begin
+        AssertTrue(RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate));
+        AssertEquals(1, Writer.CreateCount);
+        AssertEquals(3, Writer.Writer.Lines.Count);
+        AssertTrue('The replacement row is exported at the unchanged path.',
+          Pos('synthetic-new', Writer.Writer.Lines[2]) > 0);
+      end
+      else
+      begin
+        AssertFalse(RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate));
+        AssertEquals(0, Writer.CreateCount);
+        AssertEquals('synthetic-new', Module.Table16.FieldByName('Name').AsString);
+      end;
+      AssertTrue((DataModule2 = Module) and (Module.Table16 = OriginalDataSet));
+      AssertTrue((Module.Table16.Database = Connection) and
+        (Module.Table16.Transaction = Transaction));
+      AssertEquals(Paths[0], Connection.DatabaseName);
+      WriterInterface := nil;
+      DialogInterface := nil;
+      Factory := nil;
+      Module.Table16.Close;
+      if Transaction.Active then Transaction.Commit;
+      Connection.Connected := False;
+      for I := 0 to 1 do
+      begin
+        AfterBytes.Clear;
+        if I = 0 then AfterBytes.LoadFromFile(Paths[2])
+        else AfterBytes.LoadFromFile(Paths[0]);
+        AssertEquals('Synthetic database size changed.', BeforeBytes[I].Size,
+          AfterBytes.Size);
+        AssertTrue('Synthetic database bytes changed.',
+          CompareMem(BeforeBytes[I].Memory, AfterBytes.Memory, AfterBytes.Size));
+      end;
+      if not RenameFile(Paths[0], Paths[1]) or
+        not RenameFile(Paths[2], Paths[0]) then
+        raise Exception.Create('Could not restore the synthetic test files.');
+      Connection.Connected := True;
+      Module.Table16.Open;
+      AssertEquals('synthetic-old', Module.Table16.FieldByName('Name').AsString);
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    DialogInterface := nil;
+    Factory := nil;
+    Replacement.Free;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    BeforeBytes[0].Free;
+    BeforeBytes[1].Free;
+    AfterBytes.Free;
+    for I := 0 to 2 do
       if FileExists(Paths[I]) and not DeleteFile(Paths[I]) then
         raise Exception.Create('Could not remove a synthetic SQLite database.');
     if not RemoveDir(Directory) then
