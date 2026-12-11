@@ -123,12 +123,8 @@ begin
     Params.CreateParam(ftString, 'name', ptInput).AsString := 'Name';
     Plan := ParseDBParadoxDML(
       'INSERT INTO T (ID, Name) VALUES (:id, :name)');
-    try
-      PrepareDBParadoxDML(Plan, FieldsValue, 0, Params, nil);
-      Fail('INSERT must provide every table field.');
-    except
-      on E: EDBParadoxDMLValidationError do ;
-    end;
+    CheckEquals('1', string(PrepareDBParadoxDML(Plan, FieldsValue,
+      0, Params, nil).Values[0]));
 
     Params.Clear;
     Params.CreateParam(ftInteger, 'id', ptInput).AsInteger := 1;

@@ -632,7 +632,7 @@ begin
   Built := BuildDBParadoxSecondaryIndexFiles(
     EmptyXgTemplate(True), EmptyYgTemplate, 1, Records);
   DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
-    '.XG0', '.YG0', Fields, 1, 2, Discovered);
+    '.XG0', '.YG0', Fields, 1, 2, 0, Discovered);
   CheckEquals(2, Length(Discovered.KeyFieldIndexes));
   CheckEquals(1, Discovered.KeyFieldIndexes[0]);
   CheckEquals(2, Discovered.KeyFieldIndexes[1]);
@@ -640,7 +640,7 @@ begin
   Fields[2].Name := 'SuffixOther';
   try
     DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
-      '.XG0', '.YG0', Fields, 1, 2, Discovered);
+      '.XG0', '.YG0', Fields, 1, 2, 0, Discovered);
     Fail('Expected unknown index field to be rejected.');
   except
     on E: EDBParadoxSecondaryFamilyValidationError do ;
@@ -653,7 +653,7 @@ begin
   Built := BuildDBParadoxSecondaryIndexFiles(
     EmptyX02Template, EmptyY02Template, 1, Records);
   DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
-    '.X02', '.Y02', Fields, 1, 2, Discovered);
+    '.X02', '.Y02', Fields, 1, 2, 0, Discovered);
   CheckEquals(2, Length(Discovered.KeyFieldIndexes));
   CheckEquals(1, Discovered.KeyFieldIndexes[0]);
   CheckEquals(3, Discovered.KeyFieldIndexes[1]);

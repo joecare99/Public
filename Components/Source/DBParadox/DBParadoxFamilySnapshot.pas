@@ -6,7 +6,8 @@ interface
 
 uses
   SysUtils, DBParadoxFileReader, DBParadoxRecordEncoder,
-  DBParadoxSecondaryFamilyAdapter, DBParadoxFamilyPublisher;
+  DBParadoxSecondaryFamilyAdapter, DBParadoxFamilyPublisher,
+  DBParadoxFamilyShape;
 
 type
   EDBParadoxFamilySnapshotError = class(Exception);
@@ -24,6 +25,7 @@ type
     FMembers: TDBParadoxSnapshotMembers;
     FFields: TDBParadoxFileFields;
     FRows: TDBParadoxFileRows;
+    FSortOrder: string;
     FRecordSize: Integer;
     FPrimaryKeyFieldCount: Integer;
     FPrimaryKeyFieldIndex: SizeInt;
@@ -51,6 +53,7 @@ type
     function MatchesCurrentFiles: Boolean;
     property TableFileName: string read FTableFileName;
     property RecordSize: Integer read FRecordSize;
+    property SortOrder: string read FSortOrder;
     property PrimaryKeyFieldCount: Integer read FPrimaryKeyFieldCount;
     property PrimaryKeyFieldIndex: SizeInt read FPrimaryKeyFieldIndex;
   end;
@@ -197,9 +200,9 @@ var
   Directory, BaseName, SearchPath, FullName, Extension: string;
   Search: TSearchRec;
   SearchResult: Integer;
-  Actual: TDBParadoxFamilyMembers;
-  PrimaryOnly, PrimaryWithMemo, TwoXG, TwoXGWithMemo,
-    ClassicAndTwoXG, ClassicAndTwoXGWithMemo: TDBParadoxFamilyMembers;
+  Actual, Canonical: TDBParadoxFamilyMembers;
+  Index: SizeInt;
+  Found: Boolean;
 begin
   Directory := ExtractFileDir(ExpandFileName(ATableFileName));
   BaseName := ChangeFileExt(ExtractFileName(ATableFileName), '');
@@ -231,32 +234,29 @@ begin
     end;
   end;
 
-  PrimaryOnly := FamilyMembersFor(['.DB', '.PX']);
-  PrimaryWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB']);
-  TwoXG := FamilyMembersFor(['.DB', '.PX',
-    '.XG0', '.YG0', '.XG1', '.YG1']);
-  TwoXGWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB',
-    '.XG0', '.YG0', '.XG1', '.YG1']);
-  ClassicAndTwoXG := FamilyMembersFor(['.DB', '.PX',
-    '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
-  ClassicAndTwoXGWithMemo := FamilyMembersFor(['.DB', '.PX', '.MB',
-    '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02']);
-  if MemberSetsEqual(Actual, PrimaryOnly) then
-    Result := PrimaryOnly
-  else if MemberSetsEqual(Actual, PrimaryWithMemo) then
-    Result := PrimaryWithMemo
-  else if MemberSetsEqual(Actual, TwoXG) then
-    Result := TwoXG
-  else if MemberSetsEqual(Actual, TwoXGWithMemo) then
-    Result := TwoXGWithMemo
-  else if MemberSetsEqual(Actual, ClassicAndTwoXG) then
-    Result := ClassicAndTwoXG
-  else if MemberSetsEqual(Actual, ClassicAndTwoXGWithMemo) then
-    Result := ClassicAndTwoXGWithMemo
-  else
-    raise EDBParadoxFamilySnapshotError.CreateFmt(
-      'The table family "%s" is incomplete or has unsupported members.',
-      [ATableFileName]);
+  try
+    Canonical := DBParadoxFamilyShape.CanonicalDBParadoxFamily(Actual);
+  except
+    on E: EDBParadoxFamilyShapeError do
+      raise EDBParadoxFamilySnapshotError.CreateFmt(
+        'The table family "%s" is incomplete or invalid: %s',
+        [ATableFileName, E.Message]);
+  end;
+  for Index := 0 to High(Canonical) do
+  begin
+    Found := False;
+    for SearchResult := 0 to High(Actual) do
+      if SameText(Canonical[Index], Actual[SearchResult]) then
+      begin
+        Canonical[Index] := Actual[SearchResult];
+        Found := True;
+        Break;
+      end;
+    if not Found then
+      raise EDBParadoxFamilySnapshotError.Create(
+        'The canonical family contains an undiscovered member.');
+  end;
+  Result := Copy(Canonical, 0, Length(Canonical));
 end;
 
 function LoadFileBytes(const AFileName: string): TBytes;
@@ -345,6 +345,8 @@ var
   FamilyBaseName: string;
   DatabaseRevision: Integer;
   SecondaryCount: SizeInt;
+  Encryption: Cardinal;
+  HasClassicIndex: Boolean;
 begin
   if Trim(ATableFileName) = '' then
     raise EDBParadoxFamilySnapshotError.Create(
@@ -373,8 +375,11 @@ begin
       end;
 
       DatabaseData := Result.FMembers[0].Data;
+      for MemberIndex := 0 to High(Extensions) do
+        if SameText(Extensions[MemberIndex], '.DB') then
+          DatabaseData := Result.FMembers[MemberIndex].Data;
       ReadDBParadoxTable(Result.FTableFileName, Fields, Rows,
-        ParsedRecordSize, PrimaryKeyCount);
+        ParsedRecordSize, PrimaryKeyCount, Result.FSortOrder);
       PrimaryIndexData := nil;
       for MemberIndex := 0 to High(Extensions) do
         if SameText(Extensions[MemberIndex], '.PX') then
@@ -388,30 +393,51 @@ begin
       Result.FPrimaryKeyFieldCount := PrimaryKeyCount;
       Result.FDatabaseTemplate := HeaderTemplate(DatabaseData, True);
       Result.FPrimaryIndexTemplate := HeaderTemplate(PrimaryIndexData, False);
+      Encryption := ReadUInt32LE(DatabaseData, $25);
+      if Encryption = $FF00FF00 then
+        Encryption := ReadUInt32LE(DatabaseData, $5C);
 
-      if Length(Extensions) > 2 then
+      SecondaryCount := 0;
+      for MemberIndex := 0 to High(Extensions) do
+        if (Length(Extensions[MemberIndex]) = 4) and
+          SameText(Copy(Extensions[MemberIndex], 1, 3), '.XG') then
+          Inc(SecondaryCount);
+      if SecondaryCount > 0 then
       begin
         RecordFields := MakeRecordFields(Fields);
         DataBlockCount := ReadUInt16LE(DatabaseData, $0C);
         DatabaseRevision := PrimaryIndexData[$2C];
-        SecondaryCount := (Length(Extensions) - 2) div 2;
-        SetLength(Result.FSecondaryIndexes, SecondaryCount);
-        for Index := 0 to SecondaryCount - 1 do
+        HasClassicIndex := False;
+        for MemberIndex := 0 to High(Extensions) do
+          if SameText(Extensions[MemberIndex], '.X02') then
+            HasClassicIndex := True;
+        SetLength(Result.FSecondaryIndexes,
+          SecondaryCount + Ord(HasClassicIndex));
+        for Index := 0 to High(Result.FSecondaryIndexes) do
         begin
-          DataMemberIndex := -1;
-          IndexMemberIndex := -1;
-          for MemberIndex := 0 to High(Extensions) do
+          if Index < SecondaryCount then
           begin
-            if (Index < 2) and SameText(Extensions[MemberIndex],
-              '.XG' + IntToStr(Index)) then
-              DataMemberIndex := MemberIndex
-            else if (Index < 2) and SameText(Extensions[MemberIndex],
-              '.YG' + IntToStr(Index)) then
-              IndexMemberIndex := MemberIndex
-            else if (Index = 2) and SameText(Extensions[MemberIndex], '.X02') then
-              DataMemberIndex := MemberIndex
-            else if (Index = 2) and SameText(Extensions[MemberIndex], '.Y02') then
-              IndexMemberIndex := MemberIndex;
+            DataMemberIndex := -1;
+            IndexMemberIndex := -1;
+            for MemberIndex := 0 to High(Extensions) do
+            begin
+              if SameText(Extensions[MemberIndex], '.XG' + IntToStr(Index)) then
+                DataMemberIndex := MemberIndex
+              else if SameText(Extensions[MemberIndex], '.YG' + IntToStr(Index)) then
+                IndexMemberIndex := MemberIndex;
+            end;
+          end
+          else
+          begin
+            DataMemberIndex := -1;
+            IndexMemberIndex := -1;
+            for MemberIndex := 0 to High(Extensions) do
+            begin
+              if SameText(Extensions[MemberIndex], '.X02') then
+                DataMemberIndex := MemberIndex
+              else if SameText(Extensions[MemberIndex], '.Y02') then
+                IndexMemberIndex := MemberIndex;
+            end;
           end;
           if (DataMemberIndex < 0) or (IndexMemberIndex < 0) then
             raise EDBParadoxFamilySnapshotError.Create(
@@ -420,7 +446,7 @@ begin
             Result.FMembers[DataMemberIndex].Data,
             Result.FMembers[IndexMemberIndex].Data,
             Extensions[DataMemberIndex], Extensions[IndexMemberIndex],
-            RecordFields, DatabaseRevision, DataBlockCount,
+            RecordFields, DatabaseRevision, DataBlockCount, 0,
             Result.FSecondaryIndexes[Index]);
         end;
       end;
