@@ -316,6 +316,20 @@ queue removal was added or real tenant used. The existing streamed tests use
 untracked `Unit20.lfm`; native input, full suites and product builds were not
 run. See [AW52-0040](Tickets/AW52-0040.md).
 
+The Unit18 factory-identity slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows
+and WSL/Linux GTK2. Save-dialog, source-lifetime, export-workflow and
+save-button suites passed 18, 3, 8 and 3 cases respectively, without skips
+or errors on either platform. Synthetic dialog changes of the module or
+dataset now fail before fake-writer creation; cancellation with no initial
+module still works. A live in-memory SQLite `Table16` produces a synthetic
+row through the unchanged path, and releasing the factory leaves it active.
+Before the fix, Windows reached an inactive replacement after writer creation
+and hit an access violation for a destroyed module. Existing staging tests
+used temporary test files; no real tenant or native save dialog was used.
+`Unit18.lfm` is locally present but untracked. No full suite or product build
+was run. The guard does not detect in-place dataset rebinding or protect an
+active/concurrent export. See [AW52-0040](Tickets/AW52-0040.md).
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
