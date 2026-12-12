@@ -25,6 +25,8 @@ type
   published
     procedure TestCommitsTwoReciprocalRowsWithAllDetails;
     procedure TestSecondInsertFailureRollsBackFirstRow;
+    procedure CharacterizesCommitOfUnrelatedActiveTransaction;
+    procedure CharacterizesRollbackOfUnrelatedActiveTransaction;
     procedure TestRejectsNonBrowseTableState;
     procedure TestRejectsInactiveTable;
     procedure TestRejectsMissingRequiredField;
@@ -170,6 +172,8 @@ begin
     'Schort varchar(40), Hqu varchar(150), Saqu varchar(150), ' +
     'Schqu varchar(150), Indj varchar(4), Indm varchar(2))';
   Query.ExecSQL;
+  Query.SQL.Text := 'create table unrelated_work (value integer not null)';
+  Query.ExecSQL;
   TSQLTransaction(FTransaction).Commit;
 end;
 
@@ -273,6 +277,72 @@ begin
     TSQLTransaction(FTransaction).Active);
   AssertEquals('The first post must be rolled back with the failed second row.',
     0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  CharacterizesCommitOfUnrelatedActiveTransaction;
+var
+  Query: TSQLQuery;
+begin
+  Query := TSQLQuery(FSetupQuery);
+  Query.SQL.Text := 'insert into unrelated_work (value) values (7)';
+  Query.ExecSQL;
+  AssertTrue('The unrelated write must be in an active transaction.',
+    FTransaction.Active);
+
+  WriteMarriagePairAtomically(FPairTransaction,
+    CreateMarriagePairRequest(101, 202, CreateTestDetails));
+  AssertFalse('The shared transaction was committed.', FTransaction.Active);
+
+  Query.SQL.Text := 'select count(*) as row_count from unrelated_work';
+  Query.Open;
+  AssertEquals('The adapter currently commits unrelated pending work.',
+    1, Query.FieldByName('row_count').AsInteger);
+  Query.Close;
+  FTransaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  CharacterizesRollbackOfUnrelatedActiveTransaction;
+var
+  Query: TSQLQuery;
+  RaisedFailure: Boolean;
+begin
+  Query := TSQLQuery(FSetupQuery);
+  Query.SQL.Text :=
+    'create trigger fail_second_pair_row before insert on marriages ' +
+    'when new.Nummer = 202 and new.Epnum = 101 begin ' +
+    'select raise(abort, ''synthetic second-row failure''); end';
+  Query.ExecSQL;
+  FTransaction.Commit;
+  FDataModule.Table5.Open;
+
+  Query.SQL.Text := 'insert into unrelated_work (value) values (7)';
+  Query.ExecSQL;
+  AssertTrue('The unrelated write must be in an active transaction.',
+    FTransaction.Active);
+  RaisedFailure := False;
+  try
+    WriteMarriagePairAtomically(FPairTransaction,
+      CreateMarriagePairRequest(101, 202, CreateTestDetails));
+  except
+    on E: EMarriagePairRollbackFailure do
+      raise;
+    on E: Exception do
+    begin
+      RaisedFailure := True;
+      AssertTrue('Expected the injected second-row failure.',
+        Pos('synthetic second-row failure', LowerCase(E.Message)) > 0);
+    end;
+  end;
+  AssertTrue('The second marriage insert must fail.', RaisedFailure);
+  AssertFalse('The shared transaction was rolled back.', FTransaction.Active);
+  Query.SQL.Text := 'select count(*) as row_count from unrelated_work';
+  Query.Open;
+  AssertEquals('The adapter currently rolls back unrelated pending work.',
+    0, Query.FieldByName('row_count').AsInteger);
+  Query.Close;
+  FTransaction.Rollback;
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.

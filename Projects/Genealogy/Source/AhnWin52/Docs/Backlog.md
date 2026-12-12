@@ -393,10 +393,11 @@ writes on disposable fixtures.
     remain unsupported.
     Editing and recovery remain blocked.
 - [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
-  - Ready for bounded inspection: the generic provider's single
-    autoincrement-primary-key blocker has a synthetic implementation/test;
-    map the actual `Table5`/`MRG.DB` schema and reciprocal workflow, then
-    identify remaining operation-specific gaps. No product write enablement.
+  - In Progress: synthetic SQLite tests show the actual adapter commits or
+    rolls back unrelated work when it reuses an active transaction. Design
+    operation-owned transaction handling that also works with an open SQLDB
+    dataset; then verify the actual `MRG.DB` schema and a disposable
+    DBParadox pair write. No product write enablement.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

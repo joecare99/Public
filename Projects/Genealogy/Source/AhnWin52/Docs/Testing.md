@@ -1722,7 +1722,14 @@ evidence, not full platform conformance.
 On both platforms, projected autoincrement fields were also read from copies
 of `occ.db`, `lfbh.db` and `ahntab.DB` in two dummy tenants. The six copied
 tables and their originals retained their hashes, with no created sidecars.
-Writes to tables containing autoincrement fields remain disabled.
+The configured application remains read-only. Later component tests cover
+bounded synthetic writes with one four-byte autoincrement primary key; this
+does not establish support for those copied tables or application writes.
+
+AW52-0041's synthetic SQLite marriage-adapter suite passed eight tests on
+Windows and WSL/Linux, without skips. It exposes unrelated work being
+committed or rolled back by a shared transaction; it is not DBParadox
+marriage-write, real-tenant, product-build or full-suite evidence.
 
 Set `TDBParadoxConnection.ReadOnlyAccess` for non-mutating reads; SQLDB's
 `ReadOnly` flag alone does not prevent the default writable provider from
