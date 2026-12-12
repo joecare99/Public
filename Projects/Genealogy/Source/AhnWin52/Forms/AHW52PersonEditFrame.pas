@@ -5,7 +5,7 @@ unit AHW52PersonEditFrame;
 interface
 
 uses
-  Classes, SysUtils, LCLType, Forms, Controls, ComCtrls, ExtCtrls, StdCtrls,
+  Classes, SysUtils, Types, LCLType, Forms, Controls, ComCtrls, ExtCtrls, StdCtrls,
   Grids, DbCtrls, DBGrids, DB, GenealogyDataModule,
   GenealogyDataModuleAccess;
 
@@ -142,9 +142,17 @@ type
     FOnSaveRequested: TNotifyEvent;
     FChildrenLink: TChildrenDataLink;
     FChildrenModule: TGenealogyDataModule;
+    FChildrenRows: TConfiguredChildren;
+    FChildrenClickRow: Integer;
+    FSelectingChild: Boolean;
     function GetReadOnlyChildrenMode: Boolean;
     procedure ClearChildren;
     procedure UpdateReadOnlyChildren(Sender: TObject);
+    procedure SelectChild(ARow: Integer);
+    procedure ChildMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure ChildDblClick(Sender: TObject);
+    procedure ChildKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function GetFatherSearchText: string;
     function GetMotherSearchText: string;
     procedure FocusControl(Target: TWinControl);
@@ -219,6 +227,8 @@ procedure TAHW52PersonEditFrame.ClearChildren;
 var
   Col, Row: Integer;
 begin
+  FChildrenRows := nil;
+  FChildrenClickRow := -1;
   for Row := 1 to StringGrid2.RowCount - 1 do
     for Col := 0 to StringGrid2.ColCount - 1 do
       StringGrid2.Cells[Col, Row] := '';
@@ -255,7 +265,10 @@ begin
     StringGrid2.Cells[2, 0] := 'Elternverweis';
     StringGrid2.PopupMenu := nil;
     StringGrid2.ShowHint := False;
-    StringGrid2.OnDblClick := nil;
+    StringGrid2.TabStop := True;
+    StringGrid2.OnMouseDown := @ChildMouseDown;
+    StringGrid2.OnDblClick := @ChildDblClick;
+    StringGrid2.OnKeyDown := @ChildKeyDown;
     StringGrid2.Options := StringGrid2.Options - [goEditing, goRowMoving];
   end;
   FChildrenLink.DataSource := nil;
@@ -314,11 +327,83 @@ begin
             else Relation := 'Mutter';
             StringGrid2.Cells[2, I + 1] := Relation;
           end;
+          FChildrenRows := Children;
         end;
     end;
   except
     ClearChildren;
     Label7.Caption := 'Kinderanzeige fehlgeschlagen.';
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.SelectChild(ARow: Integer);
+var
+  Number: LongInt;
+  ResultCode: TConfiguredPersonNumberResult;
+begin
+  if FSelectingChild or (FChildrenLink = nil) then Exit;
+  if (FChildrenModule = nil) or (FChildrenLink.DataSource = nil) then
+  begin
+    Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+    Exit;
+  end;
+  if (ARow < 1) or (ARow > Length(FChildrenRows)) then
+  begin
+    Label7.Caption := 'Keine Kinderzeile ausgewählt.';
+    Exit;
+  end;
+  Number := FChildrenRows[ARow - 1].Number;
+  FSelectingChild := True;
+  try
+    try
+      ResultCode := FChildrenModule.SelectConfiguredPersonNumber(
+        FChildrenLink.DataSource, Number);
+      case ResultCode of
+        cpnNotFound: Label7.Caption := 'Kindperson nicht gefunden.';
+        cpnAmbiguous: Label7.Caption := 'Personennummer ist mehrfach vorhanden.';
+        cpnUnavailable: Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+      end;
+    except
+      Label7.Caption := 'Kindernavigation fehlgeschlagen.';
+    end;
+  finally
+    FSelectingChild := False;
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.ChildMouseDown(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  Col, Row: Integer;
+  Bounds: TRect;
+begin
+  FChildrenClickRow := -1;
+  if (Sender <> StringGrid2) or (Button <> mbLeft) then Exit;
+  StringGrid2.MouseToCell(X, Y, Col, Row);
+  if (Col >= 0) and (Row >= 1) and (Row <= Length(FChildrenRows)) then
+  begin
+    Bounds := StringGrid2.CellRect(Col, Row);
+    if PtInRect(Bounds, Point(X, Y)) then FChildrenClickRow := Row;
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.ChildDblClick(Sender: TObject);
+var
+  Row: Integer;
+begin
+  if (FChildrenLink = nil) or (Sender <> StringGrid2) then Exit;
+  Row := FChildrenClickRow;
+  FChildrenClickRow := -1;
+  if Row = StringGrid2.Row then SelectChild(Row);
+end;
+
+procedure TAHW52PersonEditFrame.ChildKeyDown(Sender: TObject;
+  var Key: Word; Shift: TShiftState);
+begin
+  if (Sender = StringGrid2) and (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    SelectChild(StringGrid2.Row);
   end;
 end;
 

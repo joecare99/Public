@@ -1,12 +1,30 @@
 # Testing and Evidence Policy
 
+AW52-0040's child-navigation integration test exercises double-click and
+Enter handlers, header/empty and refresh-stale clicks, changed grid text,
+modified Enter, empty selection, filtered and duplicate targets, a scroll
+failure, source/module loss, independent modules and synchronized views.
+All ten synthetic table files and inventories were checked after restoring a
+temporary replacement. Windows and WSL/Linux GTK2 product/test builds passed.
+Selection passed 48 cases with three skips each (two optional BDE fixtures
+and the Unix-only/non-C locale case); edit frame 19 each; resize 11/12;
+Details three each; relationships and siblings one each; data-module
+initialization 22/24 with one Linux root-namespace permission skip. Other
+Linux frame suites passed. Locally untracked legacy resources were used.
+Private GTK2/Openbox screenshots at 96/144 DPI show the children grid; at
+96 DPI XTest double-click and Enter changed its rows in both directions
+using a deliberately cyclic synthetic fixture. Fixture hashes and inventory
+were unchanged. This is not physical or Windows native input. The separate
+queries are not a common filesystem snapshot. No real tenant or full suite
+was tested.
+
 AW52-0040's configured children grid uses a separate read-only data-module
 query and preserves the person selection. Five synthetic families exercise
 both parent fields, CP850 names, missing/invalid field types, self and
 negative references, duplicate child/current numbers, empty data, selection
 changes, query failure, source/module loss, separate modules and unchanged
-ten table files and inventories. The existing popup and double-click are
-disabled on this grid; other legacy edit controls are unchanged.
+ten table files and inventories. The existing popup and legacy double-click
+were disabled in that list-only slice; other legacy edit controls are unchanged.
 
 Windows and WSL/Linux GTK2 product/test builds passed. Selection passed
 48 cases with three skips each (two unset optional BDE fixtures and the
