@@ -44,25 +44,52 @@ parity.
   failures; no diagnostic workarounds were used in the final runs.
 - Other paths and full UI lifecycle behavior remain unverified; these changes
   do not establish complete read-only-install or arbitrary-CWD support.
+- The read-only selection host now opens and switches candidate tenants via
+  `TGenealogyTenantSession` in the DataModule. Required AWD and available
+  MRG/sour2 data are opened through read-only SQLDB queries and mapped to the
+  existing tab snapshot before activation; a failed preparation preserves the
+  prior tenant and selection. Windows selection tests passed 35 cases with
+  0 errors/failures and 3 ignored; the DataModule initialization suite passed
+  13 cases; the Linux DataModule initialization suite passed 15 cases.
+  Linux GTK2 selection tests passed 35 cases with 0 errors/failures and
+  3 ignored. The synthetic mapping includes a CP850 non-ASCII person name.
+  Windows and Linux product and test projects rebuilt against these sources.
+  The configured legacy application's DataModule lifecycle and form bindings,
+  direct-reader-helper removal, independent protected-row oracles and full
+  tenant/path lifecycle remain outstanding; a bounded configured-startup
+  smoke is recorded below. This does not change write, import or recovery gates.
+- A fresh full FPCUnit run after the AW52-0040 selection tests passed on
+  Windows (767 tests, 0 errors/failures, 14 ignored) and Linux GTK2 (772 tests,
+  0 errors/failures, 26 ignored). Both authoritative product and test projects
+  rebuilt from the current source. These refreshed quality results do not
+  resolve fixture-dependent provider reads or interactive lifecycle gates.
+- A configured Windows legacy-UI smoke then ran against fresh session-local
+  copies of `Test`, `Muster` and `Test2`, with tenant, CWD, APPDATA,
+  LOCALAPPDATA and temporary paths isolated. The main window was visible and
+  closed gracefully for all three. Current-source read probes opened full
+  AWD/MRG/LOC/sour2 datasets: Test and Test2 had 8/6/11/11 rows; Muster had
+  38/28/20/6. All three inventories and hashes were unchanged, and the
+  original baselines still match their manifest. This is startup/read evidence,
+  not protected-value, tenant-switch or write acceptance; see AW52-0040.
 
 ## Product and test entry points
 
 | Area | Finding | Status and evidence |
 |---|---|---|
 | Product project | The product project is `..\..\..\FPC\AHNWIN52.lpi`, entry `..\..\..\FPC\AHNWIN52.lpr`; `Source\AhnWin52\AHNWIN51.lpi` is not the documented product project. The Lazarus project lists five packages (DBParadox, Printer4Lazarus, CmpSQLTable, LCL, FCL) and eight project units. | **Latest builds passed on Windows and Linux.** The Linux build used a session-local `-FU` directory to avoid the stale shared `DBParadoxFileReader.ppu`; the artifact was left untouched. |
-| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Last full-suite run before the focused encoding/LOC regressions:** Windows 748 tests, 0 errors, 0 failures, 13 ignored; Linux GTK2 748 tests, 0 errors, 0 failures, 25 ignored. The latest focused `TTestAHW52DataAccessInitialization` suite passed 13 Windows / 15 Linux tests, with no errors or failures. It includes the read-only marriage transaction guard, a synthetic encrypted `.MB` sidecar read through the data module and the LOC regression for persistent fields and a dynamic `SELECT Bland` projection using both `AsUnicodeString` and `AsString`. The full suite was not rerun. |
+| Current test project | `..\..\..\FPC\AhnWin52Tests.lpi`, runner `..\AhnWin52Tests\AhnWin52Tests.lpr`. The runner registers product FPCUnit suites including read-only search, DBParadox connection/SQL parser/write-buffer contracts and a GEDCOM-dialog cancellation suite. | **Current full-suite run:** Windows 767 tests, 0 errors, 0 failures, 14 ignored; Linux GTK2 772 tests, 0 errors, 0 failures, 26 ignored. The focused `TTestAHW52DataAccessInitialization` suite passed 13 Windows / 15 Linux tests, with no errors or failures. It includes the read-only marriage transaction guard, a synthetic encrypted `.MB` sidecar read through the data module and the LOC regression for persistent fields and a dynamic `SELECT Bland` projection using both `AsUnicodeString` and `AsString`. |
 | Build environment | Lazarus 4.8 and FPC 3.2.2 for x86_64 are installed on Windows and in WSL Ubuntu 26.04. The Linux GTK2 product build exited 0 after package links for DBParadox and CmpSQLTable were registered. The supplied HtmlViewer/FrameViewer09 checkout provides the required `HtmlView` unit. | The authoritative product rebuilt with isolated outputs on Windows and Linux after the memo-codepage changes and removal of the QR shim search path. The full test suite predates the focused encoding/LOC regressions; the focused data-module suite passed on both platforms afterward. Portable, variable-based build commands and package prerequisites are recorded in `Testing.md`. No Git root, remote or CI workflow was present in the inspected `Source` workspace, so no runner is proposed. The former five Linux PDF-export skips are now exercised by the portable fpPDF routes. A local `de_DE.UTF-8` locale was generated without system installation; language-aware source-title collation remains untested because its fixture was absent. |
 | Reporting engine boundary | The user requires LazReport and/or fpReport, without QuickReport in the new application. The authoritative `FPC\AHNWIN52.lpi` has no QuickReport package and no longer adds the legacy QuickReport shim search path. Isolated full rebuilds succeeded on Windows and Linux without compiling its shim units or `QRPrgres`. | Current-build evidence only: legacy QR-compatible source remains for references/tests; report migrations and fpReport integration must not be assumed complete. |
-| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Latest Windows and Linux x86_64 runs:** 151 tests, 0 errors, 0 failures, 5 ignored on each. The skips require BDE fixtures/templates, which are not project gates. Synthetic coverage does not prove production-write conformance. |
+| DBParadox component suite | The user-confirmed component has its own `Tests\DBParadoxTests.lpr`, covering connection, DML, family publication/locks/snapshots, readers, indexes, encoders, comparator registration, staged tables and SQL parsing. It was built from the supplied source with outputs isolated in the session workspace. | **Latest Windows and Linux x86_64 runs:** 160 tests, 0 errors, 0 failures, 5 optional-fixture skips on each. The new comparator registry is not connected to index operations and provides no legacy comparators. Synthetic coverage does not prove production-write conformance; see [AW52-0029](Tickets/AW52-0029.md). |
 
 ## Current application workflows
 
 | Workflow | Current implementation and evidence | Status / gap |
 |---|---|---|
-| Normal startup / legacy UI | A nonblank `AHNWIN52_DATA_DIRECTORY` selects the data module and legacy main form; an argument-free launch with no configured directory opens the empty preview. If initial configured-directory/table validation fails, a warning precedes that preview. `InitializeDataAccess` owns a native read-only connection/transaction and binds its datasets. | **Partial.** The fallback covers initial file-validation errors, not every startup exception. Required dummy-table reads, normal UI tenant selection and a complete session boundary remain open. |
-| Read-only person/family browsing | The default unconfigured launch and `--read-only [directory]` run a separate preview from `AhnWin52\Services\ReadOnlyPersonSearch.pas` and its form. It reads supported `AWD.DB`, optional `MRG.DB` and `sour2.DB` into an in-memory snapshot; tests cover name/number search, miss/reset, encoding, person/parent details, relationships, family links and navigation. The source documents CP850/locale/collation/source-resolution constraints and avoids legacy editing cursors. | **Verified bounded preview; not the normal application.** It supports selecting a tenant from a File menu. The older `--read-only <directory>` invocation remains supported. Preserve documented unsupported/ambiguous-data errors. |
-| Tenant open/switch and isolation | The read-only preview loads and validates the candidate directory (including optional relationship/source data) before replacing the current in-memory search state. On a load failure, the prior tenant label/data remain; a successful switch clears search, selection, details and navigation. The active directory is visible. | **Partial, read-only preview only.** A synthetic fixture-backed A→B→A form test passed on Windows and Linux, including filtered search, related-person history, cancellation, late candidate failure and unchanged tenant inventories/bytes. The picker outcome was simulated; earlier native picker smokes opened a first synthetic tenant. No recent paths are persisted. Broader permissions and legacy UI integration remain open. See [AW52-0021](Tickets/AW52-0021.md). |
-| Person and relationship editing | The data module's SQL datasets and native connection are read-only. Existing provider write-buffer contract tests do not establish end-to-end UI write safety. | **Gated.** Do not enable editing until transactional, sidecar and reopen guarantees are verified. |
+| Normal startup / legacy UI | A nonblank `AHNWIN52_DATA_DIRECTORY` selects the data module and legacy main form; an argument-free launch with no configured directory opens the empty preview. If initial configured-directory/table validation fails, a warning precedes that preview. `InitializeDataAccess` owns a native read-only connection/transaction and binds its datasets. | **Bounded Windows startup smoke passed** on isolated copies of Test, Muster and Test2: the configured main window was visible and closed gracefully; hashes and inventories remained unchanged. Full UI tenant switching, protected-field correctness and a complete session boundary remain open. |
+| Read-only person/family browsing | The default unconfigured launch and `--read-only [directory]` run a separate preview from `AhnWin52\Services\ReadOnlyPersonSearch.pas` and its form. `TGenealogyTenantSession` opens supported `AWD.DB` and available `MRG.DB`/`sour2.DB` through the DataModule's read-only SQLDB queries; a mapper builds the in-memory tab snapshot. Tests cover name/number search, miss/reset, encoding, person/parent details, relationships, family links and navigation. The source documents CP850/locale/collation/source-resolution constraints and avoids legacy editing cursors. Direct-reader helpers remain but are not called by the form. | **Verified bounded DataModule-backed preview; not the normal application.** It supports selecting a tenant from a File menu. The older `--read-only <directory>` invocation remains supported. Preserve documented unsupported/ambiguous-data errors. |
+| Tenant open/switch and isolation | The read-only preview asks the DataModule session to prepare a candidate and its required data before replacing the current tenant session and snapshot. On a load failure, the prior tenant label/data remain; a successful switch clears search, selection, details and navigation. The active directory is visible. | **Partial, read-only preview only.** Synthetic fixture-backed A→B→A form tests cover filtered search, related-person history, cancellation, late candidate failure and unchanged tenant inventories/bytes; the new DataModule-backed selection path passed 35 Windows and Linux tests with 3 ignored each. The picker outcome was simulated; earlier native picker smokes opened a first synthetic tenant. No recent paths are persisted. Broader permissions and legacy UI integration remain open. See [AW52-0021](Tickets/AW52-0021.md) and [AW52-0040](Tickets/AW52-0040.md). |
+| Person and relationship editing | The product data module's SQL datasets and native connection remain read-only. The provider now recognizes the eight-pair family shape, but a fresh Test-copy snapshot is rejected on unsupported `intl850` index sorting; see [AW52-0029](Tickets/AW52-0029.md). | **Gated.** No tenant commit/reopen/restore round-trip succeeded. Do not enable editing until index semantics and transactional, sidecar and reopen guarantees are verified. |
 | Backup / restore | The Delphi reference test matrix includes legacy backup scenarios, but this inventory did not establish a Lazarus tenant backup/recovery workflow. | **Unknown / not evidenced in current product.** Require full file-family consistency, integrity verification and recoverable restore into an existing tenant before enabling. |
 | GEDCOM import/export | `Source\gedcom-import` contains a reusable-looking legacy object/parser/helper layer. `TGedComFile` has `LoadFromStream`/`WriteToStream`; `TGedComHelper.CreateNewHeader` sets `GEDC.VERS` to `5.5.1`. Separate tests exist in `Source\Test_Gen` and `FPC\fpcTestGedComFile.lpi`. The main `FPC\AHNWIN52.lpi` does not list the GEDCOM units/path; its FPCUnit runner tests a GEDCOM dialog cancellation flow, not parser conformance or tenant import/export. `AhnWin52\Unit26.pas` is a Windows-dependent reconstructed chooser, not proof of a connected portable workflow. | **Partial legacy assets; product integration and 5.5.1 conformance unknown.** Audit test fixtures and dependency portability before reuse; header version alone does not establish standards conformance. |
 | Additional reference functionality | `Delphi_Ahnenwin\docs\Unit-Zuordnung.md` maps 40 reference forms; `CrossReference.md` is an IDR method index. The test matrix explicitly separates builds/resource streaming from functional comparisons. | **Reference map available; coverage incomplete.** Prioritize workflows against observed/tested evidence rather than claiming blanket parity. |
@@ -79,7 +106,7 @@ picker. These results do not prove the legacy main UI's full lifecycle.
 
 | Category | Observed behavior | Status / gap |
 |---|---|---|
-| Preview tenant files | `OpenTenantDirectory` normalizes the selected directory with `ExpandFileName`; `ReadOnlyPersonSearch` resolves `AWD.DB`, optional `MRG.DB` and `sour2.DB` under that directory and opens them read-only with write sharing denied while loading. No preview write path or process-CWD mutation was found. A relative directory argument is interpreted against the launch CWD once, then stored as an absolute directory. | **Bounded read-only behavior verified by source and preview tests.** Product startup from an unrelated CWD and non-mutating synthetic preview reads passed on both platforms; complete read-only-install and permission behavior remain unverified. |
+| Preview tenant files | `OpenTenantDirectory` normalizes the selected directory with `ExpandFileName`; the DataModule resolves required `AWD.DB` and optional `MRG.DB`/`sour2.DB` under that directory and opens SQLDB datasets through a read-only DBParadox connection. No preview write path or process-CWD mutation was found. A relative directory argument is interpreted against the launch CWD once, then stored as an absolute directory. Direct-reader helpers remain outside the form's runtime path. | **Bounded read-only behavior verified by source and preview tests.** Product startup from an unrelated CWD and non-mutating synthetic preview reads passed on both platforms; complete read-only-install and permission behavior remain unverified. |
 | Legacy startup/data | `AHNWIN52_DATA_DIRECTORY` selects the legacy data-module path; without it an argument-free launch opens the preview. The data module resolves static `.DB` names within the configured directory and supplies one native read-only connection and transaction to its datasets. | **Bounded integration verified.** A Linux UID-1000 test reads an unprotected synthetic table from a mode-`0555` tenant directory with mode-`0444` tables, confirms writes are denied, and verifies no sidecars or table changes. Dynamic names, unsupported formats, Windows permission behavior and complete UI switching remain open. |
 | Library configuration | The user prohibits pxlib. The product and tracked metadata probe no longer import FPC `TParadox` or configure that library. | **No product dependency.** DBParadox package registration and its own redistribution terms remain open. |
 | Preferences and installation | The user designated legacy `par.cfg` read-only. `TMainFormCloseActions.WriteCaptionConfiguration` now writes the existing 51-byte caption format as `par2.cfg` in the per-user `GetAppConfigDir(False)` directory. No FPC reader or migration was found. `FokoAbbreviationsForm` reads `foko.abk` beside the executable; the Delphi path inventory identifies it as a static read-only installation resource. | **Bounded close/configuration tests passed on Windows and Linux.** A Linux test proves the caption writer uses a separate writable destination while CWD is non-writable. Full-application and Windows read-only-install behavior remain unverified. |
@@ -93,13 +120,16 @@ picker. These results do not prove the legacy main UI's full lifecycle.
   SQLDB commit/reopen with secondary indexes, memo/blob writes, lock handling
   and publication fault/recovery cases on Windows and Linux. One write
   transaction is restricted to one table; autoincrement writes are rejected.
-  Real-tenant fidelity, multi-table recovery and power-loss guarantees remain
-  unverified, so production writes remain disabled.
+  A current snapshot probe against a disposable Test copy recognizes the
+  eight-pair family but rejects unsupported `intl850` sorting before mutation.
+  Real-tenant fidelity, multi-table recovery and power-loss
+  guarantees remain unverified, so production writes remain disabled.
 - [AW52-0028](Tickets/AW52-0028.md) adds bounded read-only alpha decoding for
   exact `intl` (CP437), `intl850` (CP850), `ANSIINTL` (CP1252) and, from
   AW52-0030 evidence, `ascii` (CP437) metadata in the identified DBParadox
-  component. The full component suite passes 151 tests with 5 ignored on
-  Windows and Linux. Unknown/mis-cased metadata and non-ASCII field
+  component. The historical AW52-0028 component run passed 151 tests with 5
+  ignored on Windows and Linux; current handoff evidence is in AW52-0029.
+  Unknown/mis-cased metadata and non-ASCII field
   comparisons remain unsupported. Synthetic persistent-field checks pass
   through the actual data module; the bounded LOC sentinel and full-table read
   also pass on both platforms. Other protected row-value correctness and
@@ -348,9 +378,9 @@ These observations precede the new connection-level read-only mode.
 
 ## Test evidence and limitations
 
-- The latest Windows Lazarus test-project build and full suite passed **748
-  tests, 0 errors, 0 failures, 13 ignored**. The latest Linux GTK2 test-project
-  build and full suite passed **748 tests, 0 errors, 0 failures, 25 ignored**.
+- The latest Windows Lazarus test-project build and full suite passed **767
+  tests, 0 errors, 0 failures, 14 ignored**. The latest Linux GTK2 test-project
+  build and full suite passed **772 tests, 0 errors, 0 failures, 26 ignored**.
   The former five Linux PDF-export skips were resolved by AW52-0025; the
   focused portable-writer, Unit15 and Unit23 suites all pass. The Linux run
   used an isolated Lazarus profile and a session-local `libsqlite3.so` alias
@@ -360,7 +390,7 @@ These observations precede the new connection-level read-only mode.
   against the same unmodified provider snapshot, with 37 warnings and 13 notes
   on each. They do not compile the separate FOKO workflow; its focused runner
   does. All 20 snapshot files still matched the live provider after the builds.
-  An earlier Windows FPCUnit project passed **714 tests, 0 errors,
+  An earlier Windows FPCUnit   project passed **714 tests, 0 errors,
   0 failures, 13 ignored**. No Lazarus package rebuild is implied for the
   direct builds. The snapshot's
   `DBParadoxConnection.pas` SHA-256 is
@@ -381,9 +411,9 @@ These observations precede the new connection-level read-only mode.
   an isolated unit-output directory. The regular shared output contains a
   stale duplicate `DBParadoxFileReader.ppu` (source unavailable there and RTL
   checksum mismatch); it was not modified. The latest full Linux FPCUnit
-  project builds and passes with 748 tests and 25 ignored. Portable PDF output
-  is covered by AW52-0025; its raster/searchability and font limitations are
-  documented in that ticket.
+  project had passed with 748 tests and 25 ignored at that point. Portable
+  PDF output is covered by AW52-0025; its raster/searchability and font
+  limitations are documented in that ticket.
 - Unit18 save-dialog, export and save-button suites passed 25 Windows tests,
   including simulated iteration/write and publication failures, successful
   replacement and direct-writer byte compatibility in a spaced Unicode
@@ -407,7 +437,8 @@ These observations precede the new connection-level read-only mode.
   writer/Unit15/FOKO suites passed 6/27/17 tests with no Windows ignores; Linux
   passed the same counts with one Unit15 and two Unit23 Windows-only form
   ignores. A new synthetic regression verifies that distinct prepared FOKO
-  pages render differently. The latest full suites passed 748 Windows tests
+  pages render differently. The full suites at that verification point passed
+  748 Windows tests
   (13 ignored) and 748 Linux tests (25 ignored), with no errors or failures and
   no remaining PDF-export skips. Independent `pypdf` inspection verified all
   five metadata fields, generic/FOKO page geometry and nonblank embedded

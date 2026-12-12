@@ -6,7 +6,7 @@ unit ReadOnlyPersonSearch;
 interface
 
 uses
-  SysUtils, Generics.Collections, IndexedLookupContract;
+  SysUtils, Generics.Collections, IndexedLookupContract, GenealogyDataModule;
 
 type
   EReadOnlyPersonSearch = class(Exception);
@@ -78,11 +78,15 @@ procedure ReadSearchPartnerships(const Directory: string; var People: TSearchPeo
   out Available: Boolean);
 procedure ResolveSearchPartnershipSources(const Directory: string;
   var People: TSearchPeople; out Available: Boolean);
+procedure ReadSearchSnapshotFromDataModule(
+  DataModule: TGenealogyDataModule; out People: TSearchPeople;
+  out PartnershipsAvailable, SourceMetadataAvailable: Boolean);
 
 implementation
 
 uses
-  Classes, Math, Generics.Defaults, DBParadoxFileReader, LazUTF8, LConvEncoding
+  Classes, Math, DB, SQLDB, Generics.Defaults, DBParadoxFileReader, DBParadoxFamilyLock,
+  LazUTF8, LConvEncoding
   {$IFDEF UNIX}, ctypes, clocale{$ENDIF};
 
 {$IFDEF UNIX}
@@ -347,6 +351,44 @@ begin
   SetString(Result, PAnsiChar(@Header[Start]), Offset - Start);
 end;
 
+procedure ReadPreviewTable(const Path: string; out Fields: TDBParadoxFileFields;
+  out Rows: TDBParadoxFileRows; out RecordSize: Integer; out SortOrder: string);
+var
+  FamilyLock: TDBParadoxFamilyLock;
+  JournalPath: string;
+  Stream: TFileStream;
+begin
+  FamilyLock := nil;
+  try
+    try
+      FamilyLock := TDBParadoxFamilyLock.Create(Path, True);
+    except
+      on E: EDBParadoxFamilyLockError do
+        raise EReadOnlyPersonSearch.Create(E.Message);
+    end;
+    JournalPath := Path + '.dbparadox-journal';
+    if FileExists(JournalPath) or DirectoryExists(JournalPath) then
+      raise EReadOnlyPersonSearch.CreateFmt(
+        'Für die Tabelle steht eine Wiederherstellung aus: %s.', [Path]);
+    Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
+    try
+      ReadDBParadoxTable(Path, Fields, Rows, RecordSize);
+      SortOrder := ReadParadoxSortOrder(Stream, Fields);
+    finally
+      Stream.Free;
+    end;
+    if FileExists(JournalPath) or DirectoryExists(JournalPath) then
+      raise EReadOnlyPersonSearch.CreateFmt(
+        'Während des Lesens wurde ein Wiederherstellungsjournal angelegt: %s.', [Path]);
+    if not FamilyLock.Locked and
+       (FileExists(FamilyLock.LockPath) or DirectoryExists(FamilyLock.LockPath)) then
+      raise EReadOnlyPersonSearch.CreateFmt(
+        'Während des Lesens wurde eine Tabellensperre angelegt: %s.', [Path]);
+  finally
+    FamilyLock.Free;
+  end;
+end;
+
 function ReadSearchPeople(const Directory: string): TSearchPeople;
 var
   Fields: TDBParadoxFileFields;
@@ -357,7 +399,6 @@ var
   BirthPlace, BaptismPlace, Occupation, Residence: Integer;
   DYr, DMo, DDay, DeathPlace, UYr, UMo, UDay, BurialPlace: Integer;
   Path, SortOrder: string;
-  Stream: TFileStream;
   CP850: Boolean;
 
   function FindField(const Name: string; FieldType: Byte;
@@ -417,14 +458,7 @@ begin
   if (Directory = '') or not DirectoryExists(Directory) then
     raise EReadOnlyPersonSearch.Create('Testdatenverzeichnis nicht gefunden.');
   Path := IncludeTrailingPathDelimiter(ExpandFileName(Directory)) + 'AWD.DB';
-  // Keep a read-only handle denying writes while the reader loads the rows.
-  Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
-  try
-    ReadDBParadoxTable(Path, Fields, Rows, RecordSize);
-    SortOrder := ReadParadoxSortOrder(Stream, Fields);
-  finally
-    Stream.Free;
-  end;
+  ReadPreviewTable(Path, Fields, Rows, RecordSize, SortOrder);
   CP850 := SameText(SortOrder, 'intl850');
   if not CP850 and not SameText(SortOrder, 'DBWINUS0') then
     raise EReadOnlyPersonSearch.CreateFmt('Nicht unterstützte Paradox-Sortierkennung: %s.', [SortOrder]);
@@ -486,7 +520,6 @@ procedure ReadSearchPartnerships(const Directory: string; var People: TSearchPeo
   out Available: Boolean);
 var
   Path, SortOrder: string;
-  Stream: TFileStream;
   Fields: TDBParadoxFileFields;
   Rows: TDBParadoxFileRows;
   RecordSize, RecordField, OwnerField, PartnerField, KindField, YearField,
@@ -574,13 +607,7 @@ begin
   Available := False;
   Path := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
   if not FileExists(Path) then Exit;
-  Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
-  try
-    ReadDBParadoxTable(Path, Fields, Rows, RecordSize);
-    SortOrder := ReadParadoxSortOrder(Stream, Fields);
-  finally
-    Stream.Free;
-  end;
+  ReadPreviewTable(Path, Fields, Rows, RecordSize, SortOrder);
   if not SameText(SortOrder, 'intl850') and not SameText(SortOrder, 'intl') and
      not SameText(SortOrder, 'DBWINUS0') then
     raise EReadOnlyPersonSearch.CreateFmt('Nicht unterstützte Sortierkennung in MRG.DB: %s.', [SortOrder]);
@@ -714,7 +741,6 @@ var
   {$IFDEF LINUX}
   ActiveLocale: PChar;
   {$ENDIF}
-  Stream: TFileStream;
   Fields: TDBParadoxFileFields;
   Rows: TDBParadoxFileRows;
   RecordSize, NumberField, TitleField, AbbreviationField, EventField,
@@ -867,13 +893,7 @@ begin
   Available := False;
   Path := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
   if not FileExists(Path) then Exit;
-  Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
-  try
-    ReadDBParadoxTable(Path, Fields, Rows, RecordSize);
-    SortOrder := ReadParadoxSortOrder(Stream, Fields);
-  finally
-    Stream.Free;
-  end;
+  ReadPreviewTable(Path, Fields, Rows, RecordSize, SortOrder);
   if not SameText(SortOrder, 'ANSIINTL') then
     raise EReadOnlyPersonSearch.CreateFmt(
       'Nicht unterstützte Sortierkennung in sour2.DB: %s.', [SortOrder]);
@@ -961,6 +981,339 @@ begin
       Partnership^.SourceMetadataByLocale := True;
     end;
   Available := True;
+end;
+
+procedure ReadSearchSnapshotFromDataModule(
+  DataModule: TGenealogyDataModule; out People: TSearchPeople;
+  out PartnershipsAvailable, SourceMetadataAvailable: Boolean);
+type
+  TSourceRecord = record
+    Number: LongInt;
+    Title, Abbreviation, EventName, DateFrom, DateTo, Location,
+      Repository, Shelf, Media: string;
+  end;
+var
+  PersonData, MarriageData, SourceData: TDataSet;
+  Person, Other: TSearchPerson;
+  Partnership: TSearchPartnership;
+  Source: TSourceRecord;
+  Owners: specialize TDictionary<LongInt, SizeInt>;
+  Sources: array of TSourceRecord;
+  Field: TField;
+  I, PersonIndex, J, K: SizeInt;
+  Owner, Partner: LongInt;
+  LocaleName: string;
+  {$IFDEF LINUX}
+  ActiveLocale: PChar;
+  {$ENDIF}
+
+  function FindDataField(DataSet: TDataSet; const Name: string;
+    Required: Boolean): TField;
+  begin
+    Result := DataSet.FindField(Name);
+    if Required and (Result = nil) then
+      raise EReadOnlyPersonSearch.CreateFmt(
+        'Fehlendes Feld %s in DataModule-Abfrage.', [Name]);
+  end;
+
+  function TextValue(DataSet: TDataSet; const Name: string;
+    Required: Boolean = False): string;
+  var
+    Index: SizeInt;
+  begin
+    Field := FindDataField(DataSet, Name, Required);
+    if (Field = nil) or Field.IsNull then Exit('');
+    Result := TrimRight(Field.AsString);
+    if (Field is TStringField) and
+       (TStringField(Field).CodePage <> CP_UTF8) then
+      for Index := 1 to Length(Result) do
+        if Ord(Result[Index]) > 127 then
+          raise EReadOnlyPersonSearch.CreateFmt(
+            'Nicht-ASCII-Daten im Feld %s werden für diese Tabellenkodierung nicht unterstützt.',
+            [Name]);
+  end;
+
+  function IntegerValue(DataSet: TDataSet; const Name: string;
+    Required: Boolean = False): LongInt;
+  begin
+    Field := FindDataField(DataSet, Name, Required);
+    if Field = nil then Exit(0);
+    if not Field.IsNull then
+    begin
+      if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+        ftLargeint]) then
+        raise EReadOnlyPersonSearch.CreateFmt(
+          'Ungültiger Zahlentyp in DataModule-Feld %s.', [Name]);
+      Result := Field.AsLargeInt;
+    end
+    else
+      Result := 0;
+  end;
+
+  procedure RequireTextFields(DataSet: TDataSet; const Names: array of string);
+  var
+    Index: Integer;
+  begin
+    for Index := Low(Names) to High(Names) do
+      FindDataField(DataSet, Names[Index], True);
+  end;
+
+  procedure ApplySourceMetadata(var Target: TSearchPartnership;
+    const Value: TSourceRecord);
+  begin
+    if (Target.MarriageSource <> '') and (Target.MarriageSource = Value.Title) then
+    begin
+      Inc(Target.MarriageSourceMatchCount);
+      if Target.MarriageSourceMatchCount = 1 then
+      begin
+        Target.MarriageSourceAbbreviation := Value.Abbreviation;
+        Target.MarriageSourceEvent := Value.EventName;
+        Target.MarriageSourceFrom := Value.DateFrom;
+        Target.MarriageSourceTo := Value.DateTo;
+        Target.MarriageSourceLocation := Value.Location;
+        Target.MarriageSourceRepository := Value.Repository;
+        Target.MarriageSourceShelf := Value.Shelf;
+        Target.MarriageSourceMedia := Value.Media;
+      end;
+    end;
+    if (Target.CivilSource <> '') and (Target.CivilSource = Value.Title) then
+    begin
+      Inc(Target.CivilSourceMatchCount);
+      if Target.CivilSourceMatchCount = 1 then
+      begin
+        Target.CivilSourceAbbreviation := Value.Abbreviation;
+        Target.CivilSourceEvent := Value.EventName;
+        Target.CivilSourceFrom := Value.DateFrom;
+        Target.CivilSourceTo := Value.DateTo;
+        Target.CivilSourceLocation := Value.Location;
+        Target.CivilSourceRepository := Value.Repository;
+        Target.CivilSourceShelf := Value.Shelf;
+        Target.CivilSourceMedia := Value.Media;
+      end;
+    end;
+    if (Target.SeparationSource <> '') and
+       (Target.SeparationSource = Value.Title) then
+    begin
+      Inc(Target.SeparationSourceMatchCount);
+      if Target.SeparationSourceMatchCount = 1 then
+      begin
+        Target.SeparationSourceAbbreviation := Value.Abbreviation;
+        Target.SeparationSourceEvent := Value.EventName;
+        Target.SeparationSourceFrom := Value.DateFrom;
+        Target.SeparationSourceTo := Value.DateTo;
+        Target.SeparationSourceLocation := Value.Location;
+        Target.SeparationSourceRepository := Value.Repository;
+        Target.SeparationSourceShelf := Value.Shelf;
+        Target.SeparationSourceMedia := Value.Media;
+      end;
+    end;
+  end;
+
+begin
+  People := nil;
+  PartnershipsAvailable := False;
+  SourceMetadataAvailable := False;
+  if DataModule = nil then
+    raise EReadOnlyPersonSearch.Create('DataModule für die Personenauswahl fehlt.');
+  PersonData := DataModule.PreviewPersonQuery;
+  if (PersonData = nil) or not PersonData.Active then
+    raise EReadOnlyPersonSearch.Create(
+      'Die AWD-Personendaten wurden vom DataModule nicht geöffnet.');
+  RequireTextFields(PersonData, ['Name', 'Vornamen', 'Gebjahr', 'Gebmonat',
+    'Gebtag', 'Taufjahr', 'Taufmonat', 'Tauftag']);
+  FindDataField(PersonData, 'Nummer', True);
+  SetLength(People, 0);
+  PersonData.First;
+  while not PersonData.EOF do
+  begin
+    I := Length(People);
+    SetLength(People, I + 1);
+    Person := Default(TSearchPerson);
+    Person.Number := IntegerValue(PersonData, 'Nummer', True);
+    Person.FatherFieldUnavailable := FindDataField(PersonData, 'Vater', False) = nil;
+    Person.MotherFieldUnavailable := FindDataField(PersonData, 'Mutter', False) = nil;
+    Person.FatherNumber := IntegerValue(PersonData, 'Vater');
+    Person.MotherNumber := IntegerValue(PersonData, 'Mutter');
+    Person.Surname := TextValue(PersonData, 'Name', True);
+    Person.GivenNames := TextValue(PersonData, 'Vornamen', True);
+    Person.BirthYear := TextValue(PersonData, 'Gebjahr', True);
+    Person.BirthMonth := TextValue(PersonData, 'Gebmonat', True);
+    Person.BirthDay := TextValue(PersonData, 'Gebtag', True);
+    Person.BaptismYear := TextValue(PersonData, 'Taufjahr', True);
+    Person.BaptismMonth := TextValue(PersonData, 'Taufmonat', True);
+    Person.BaptismDay := TextValue(PersonData, 'Tauftag', True);
+    Person.BirthPlace := TextValue(PersonData, 'Gebort');
+    Person.BaptismPlace := TextValue(PersonData, 'Taufort');
+    Person.Occupation := TextValue(PersonData, 'Beruf');
+    Person.Residence := TextValue(PersonData, 'Lebensort');
+    Person.DeathYear := TextValue(PersonData, 'Stjahr');
+    Person.DeathMonth := TextValue(PersonData, 'Stmonat');
+    Person.DeathDay := TextValue(PersonData, 'Sttag');
+    Person.DeathPlace := TextValue(PersonData, 'Stort');
+    Person.BurialYear := TextValue(PersonData, 'Begjahr');
+    Person.BurialMonth := TextValue(PersonData, 'Begmonat');
+    Person.BurialDay := TextValue(PersonData, 'Begtag');
+    Person.BurialPlace := TextValue(PersonData, 'Begort');
+    People[I] := Person;
+    PersonData.Next;
+  end;
+
+  MarriageData := DataModule.PreviewMarriageQuery;
+  if (MarriageData <> nil) and MarriageData.Active then
+  begin
+    RequireTextFields(MarriageData, ['Verbind', 'Hjahr', 'Hmonat', 'Htag',
+      'Hort', 'Trauz', 'Sajahr', 'Samonat', 'Satag', 'Saort', 'Satrauz',
+      'Hqu', 'Saqu', 'Schqu', 'Schjahr', 'Schmonat', 'Schtag', 'Schort',
+      'Indj', 'Indm']);
+    FindDataField(MarriageData, 'Numr', True);
+    FindDataField(MarriageData, 'Nummer', True);
+    FindDataField(MarriageData, 'Epnum', True);
+    Owners := specialize TDictionary<LongInt, SizeInt>.Create;
+    try
+      for I := 0 to High(People) do
+        Owners.Add(People[I].Number, I);
+      MarriageData.First;
+      while not MarriageData.EOF do
+      begin
+        Owner := IntegerValue(MarriageData, 'Nummer', True);
+        if Owners.TryGetValue(Owner, PersonIndex) then
+        begin
+          Partnership := Default(TSearchPartnership);
+          Partnership.RecordNumber := IntegerValue(MarriageData, 'Numr', True);
+          Partnership.PartnerNumber := IntegerValue(MarriageData, 'Epnum', True);
+          Partnership.Kind := TextValue(MarriageData, 'Verbind', True);
+          Partnership.Year := TextValue(MarriageData, 'Hjahr', True);
+          Partnership.Month := TextValue(MarriageData, 'Hmonat', True);
+          Partnership.Day := TextValue(MarriageData, 'Htag', True);
+          Partnership.Place := TextValue(MarriageData, 'Hort', True);
+          Partnership.Ceremony := TextValue(MarriageData, 'Trauz', True);
+          Partnership.CivilYear := TextValue(MarriageData, 'Sajahr', True);
+          Partnership.CivilMonth := TextValue(MarriageData, 'Samonat', True);
+          Partnership.CivilDay := TextValue(MarriageData, 'Satag', True);
+          Partnership.CivilPlace := TextValue(MarriageData, 'Saort', True);
+          Partnership.CivilCeremony := TextValue(MarriageData, 'Satrauz', True);
+          Partnership.MarriageSource := TextValue(MarriageData, 'Hqu', True);
+          Partnership.CivilSource := TextValue(MarriageData, 'Saqu', True);
+          Partnership.SeparationSource := TextValue(MarriageData, 'Schqu', True);
+          Partnership.SeparationYear := TextValue(MarriageData, 'Schjahr', True);
+          Partnership.SeparationMonth := TextValue(MarriageData, 'Schmonat', True);
+          Partnership.SeparationDay := TextValue(MarriageData, 'Schtag', True);
+          Partnership.SeparationPlace := TextValue(MarriageData, 'Schort', True);
+          Partnership.SortYear := TextValue(MarriageData, 'Indj', True);
+          Partnership.SortMonth := TextValue(MarriageData, 'Indm', True);
+          J := Length(People[PersonIndex].Partnerships);
+          SetLength(People[PersonIndex].Partnerships, J + 1);
+          People[PersonIndex].Partnerships[J] := Partnership;
+        end;
+        MarriageData.Next;
+      end;
+      for I := 0 to High(People) do
+        for J := 0 to High(People[I].Partnerships) do
+        begin
+          Partner := People[I].Partnerships[J].PartnerNumber;
+          if (Partner <= 0) or (Partner = People[I].Number) or
+             not Owners.TryGetValue(Partner, PersonIndex) then Continue;
+          for K := 0 to High(People[PersonIndex].Partnerships) do
+          begin
+            Other := People[PersonIndex];
+            if (Other.Partnerships[K].PartnerNumber = People[I].Number) and
+               (Other.Partnerships[K].Kind = People[I].Partnerships[J].Kind) and
+               (Other.Partnerships[K].Year = People[I].Partnerships[J].Year) and
+               (Other.Partnerships[K].Month = People[I].Partnerships[J].Month) and
+               (Other.Partnerships[K].Day = People[I].Partnerships[J].Day) and
+               (Other.Partnerships[K].Place = People[I].Partnerships[J].Place) and
+               (Other.Partnerships[K].SortYear = People[I].Partnerships[J].SortYear) and
+               (Other.Partnerships[K].SortMonth = People[I].Partnerships[J].SortMonth) then
+              Inc(People[I].Partnerships[J].ReverseReferenceCount);
+          end;
+        end;
+      for I := 0 to High(People) do
+        for J := 1 to High(People[I].Partnerships) do
+        begin
+          Partnership := People[I].Partnerships[J];
+          PersonIndex := J;
+          while (PersonIndex > 0) and
+            ((People[I].Partnerships[PersonIndex - 1].SortYear > Partnership.SortYear) or
+             ((People[I].Partnerships[PersonIndex - 1].SortYear = Partnership.SortYear) and
+              (People[I].Partnerships[PersonIndex - 1].SortMonth > Partnership.SortMonth)) or
+             ((People[I].Partnerships[PersonIndex - 1].SortYear = Partnership.SortYear) and
+              (People[I].Partnerships[PersonIndex - 1].SortMonth = Partnership.SortMonth) and
+              (People[I].Partnerships[PersonIndex - 1].RecordNumber > Partnership.RecordNumber))) do
+          begin
+            People[I].Partnerships[PersonIndex] :=
+              People[I].Partnerships[PersonIndex - 1];
+            Dec(PersonIndex);
+          end;
+          People[I].Partnerships[PersonIndex] := Partnership;
+        end;
+    finally
+      Owners.Free;
+    end;
+    PartnershipsAvailable := True;
+  end;
+
+  SourceData := DataModule.PreviewSourceQuery;
+  if (SourceData = nil) or not SourceData.Active then Exit;
+  SourceMetadataAvailable := True;
+  if (SourceData.IsEmpty) then
+  begin
+    for I := 0 to High(People) do
+      for J := 0 to High(People[I].Partnerships) do
+      begin
+        People[I].Partnerships[J].SourceMetadataAvailable := True;
+        People[I].Partnerships[J].SourceMetadataByLocale := True;
+      end;
+    Exit;
+  end;
+  if Length(People) = 0 then Exit;
+
+  {$IFDEF LINUX}
+  ActiveLocale := query_collation_locale(LinuxLCCollate, nil);
+  if ActiveLocale = nil then LocaleName := '' else LocaleName := string(ActiveLocale);
+  if (LocaleName = '') or SameText(LocaleName, 'C') or SameText(LocaleName, 'POSIX') then
+    raise EReadOnlyPersonSearch.Create(
+      'ANSIINTL-Quellenmetadaten benötigen eine aktive OS-Sortierlocale.');
+  {$ENDIF}
+
+  RequireTextFields(SourceData, ['Titel', 'Abk', 'Ereig', 'Von', 'Bis',
+    'Standort', 'Rep', 'Bestand', 'Med']);
+  FindDataField(SourceData, 'N', True);
+  SetLength(Sources, 0);
+  SourceData.First;
+  while not SourceData.EOF do
+  begin
+    I := Length(Sources);
+    SetLength(Sources, I + 1);
+    Sources[I].Number := IntegerValue(SourceData, 'N', True);
+    Sources[I].Title := TextValue(SourceData, 'Titel', True);
+    Sources[I].Abbreviation := TextValue(SourceData, 'Abk', True);
+    Sources[I].EventName := TextValue(SourceData, 'Ereig', True);
+    Sources[I].DateFrom := TextValue(SourceData, 'Von', True);
+    Sources[I].DateTo := TextValue(SourceData, 'Bis', True);
+    Sources[I].Location := TextValue(SourceData, 'Standort', True);
+    Sources[I].Repository := TextValue(SourceData, 'Rep', True);
+    Sources[I].Shelf := TextValue(SourceData, 'Bestand', True);
+    Sources[I].Media := TextValue(SourceData, 'Med', True);
+    SourceData.Next;
+  end;
+  for I := 0 to High(Sources) do
+    for J := I + 1 to High(Sources) do
+      if (Sources[I].Title > Sources[J].Title) or
+         ((Sources[I].Title = Sources[J].Title) and
+          (Sources[I].Number > Sources[J].Number)) then
+      begin
+        Source := Sources[I];
+        Sources[I] := Sources[J];
+        Sources[J] := Source;
+      end;
+  for I := 0 to High(People) do
+    for J := 0 to High(People[I].Partnerships) do
+    begin
+      for PersonIndex := 0 to High(Sources) do
+        ApplySourceMetadata(People[I].Partnerships[J], Sources[PersonIndex]);
+      People[I].Partnerships[J].SourceMetadataAvailable := True;
+      People[I].Partnerships[J].SourceMetadataByLocale := True;
+    end;
 end;
 
 end.

@@ -1,14 +1,25 @@
 unit AHW52PersonDetailsFrame;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
 uses
-  Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls,
+  Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
   GenealogyDataModuleAccess;
 
 type
+  TPersonDetailsDataLink = class(TDataLink)
+  private
+    FOnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+  public
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
   TAHW52PersonDetailsFrame = class(TFrame)
   published
     Label35: TLabel;
@@ -108,11 +119,128 @@ type
     procedure ComboBox18Exit(Sender: TObject);
     procedure ComboBox19Exit(Sender: TObject);
     procedure DBEdit19Exit(Sender: TObject);
+  private
+    FReadOnlyDetails: TMemo;
+    FDetailsLink: TPersonDetailsDataLink;
+    procedure UpdateReadOnlyDetails(Sender: TObject);
+  public
+    destructor Destroy; override;
+    procedure BindReadOnlySelection(ASource: TDataSource);
   end;
 
 implementation
 
 {$R *.lfm}
+
+procedure TPersonDetailsDataLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TPersonDetailsDataLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+destructor TAHW52PersonDetailsFrame.Destroy;
+begin
+  FreeAndNil(FDetailsLink);
+  inherited Destroy;
+end;
+
+procedure TAHW52PersonDetailsFrame.BindReadOnlySelection(ASource: TDataSource);
+var
+  I: Integer;
+begin
+  if (ASource <> nil) and
+     ((ASource.DataSet = nil) or not ASource.DataSet.Active or
+      ASource.AutoEdit or ASource.DataSet.CanModify) then
+    raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
+  if FReadOnlyDetails = nil then
+  begin
+    for I := 0 to ControlCount - 1 do
+      Controls[I].Visible := False;
+    FReadOnlyDetails := TMemo.Create(Self);
+    FReadOnlyDetails.Name := 'ReadOnlyPersonDetails';
+    FReadOnlyDetails.Parent := Self;
+    FReadOnlyDetails.Align := alClient;
+    FReadOnlyDetails.BorderSpacing.Around := 12;
+    FReadOnlyDetails.ReadOnly := True;
+    FReadOnlyDetails.ScrollBars := ssAutoVertical;
+    FDetailsLink := TPersonDetailsDataLink.Create;
+    FDetailsLink.ReadOnly := True;
+    FDetailsLink.OnChange := @UpdateReadOnlyDetails;
+  end;
+  FDetailsLink.DataSource := ASource;
+  UpdateReadOnlyDetails(Self);
+end;
+
+procedure TAHW52PersonDetailsFrame.UpdateReadOnlyDetails(Sender: TObject);
+const
+  Names: array[0..15] of string =
+    ('Nummer', 'Name', 'Vornamen', 'Beruf', 'Lebensort',
+     'Gebtag', 'Gebmonat', 'Gebjahr', 'Gebort',
+     'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort',
+     'Sttag', 'Stmonat', 'Stjahr');
+  Captions: array[0..15] of string =
+    ('Nummer', 'Name', 'Vornamen', 'Beruf', 'Wohnort',
+     'Geburtstag', 'Geburtsmonat', 'Geburtsjahr', 'Geburtsort',
+     'Tauftag', 'Taufmonat', 'Taufjahr', 'Taufort',
+     'Sterbetag', 'Sterbemonat', 'Sterbejahr');
+var
+  Data: TDataSet;
+  Field: TField;
+  Value: string;
+  I, J: Integer;
+begin
+  if FReadOnlyDetails = nil then Exit;
+  FReadOnlyDetails.Lines.BeginUpdate;
+  try
+    FReadOnlyDetails.Clear;
+    if (FDetailsLink = nil) or not FDetailsLink.Active or
+       (FDetailsLink.DataSet = nil) then
+    begin
+      FReadOnlyDetails.Lines.Add('Keine Person ausgewählt.');
+      Exit;
+    end;
+    Data := FDetailsLink.DataSet;
+    try
+      if Data.IsEmpty then
+      begin
+        FReadOnlyDetails.Lines.Add('Keine Person ausgewählt.');
+        Exit;
+      end;
+      FReadOnlyDetails.Lines.Add('Personendetails (nur Lesen)');
+      for I := Low(Names) to High(Names) do
+      begin
+        Field := Data.FindField(Names[I]);
+        if Field = nil then Value := '(Feld nicht verfügbar)'
+        else if Field.IsNull then Value := '(nicht eingetragen)'
+        else
+        begin
+          Value := TrimRight(Field.AsString);
+          if Value = '' then Value := '(nicht eingetragen)'
+          else if (Field is TStringField) and
+                  (TStringField(Field).CodePage <> CP_UTF8) then
+            for J := 1 to Length(Value) do
+              if Ord(Value[J]) > 127 then
+              begin
+                Value := '(Zeichenkodierung nicht unterstützt)';
+                Break;
+              end;
+        end;
+        FReadOnlyDetails.Lines.Add(Captions[I] + ': ' + Value);
+      end;
+    except
+      FReadOnlyDetails.Clear;
+      FReadOnlyDetails.Lines.Add('Personendetails konnten nicht gelesen werden.');
+    end;
+  finally
+    FReadOnlyDetails.Lines.EndUpdate;
+  end;
+end;
 
 procedure TAHW52PersonDetailsFrame.TabSheet3Enter(Sender: TObject);
 begin

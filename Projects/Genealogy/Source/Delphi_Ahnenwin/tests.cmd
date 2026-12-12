@@ -22,7 +22,7 @@ if not exist "%OUTG%" mkdir "%OUTG%"
 
 cd /d "%OUT%"
 echo [tests] compiling test units from source ...
-for %%T in (TestHelpers TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestGeschwister TestText TestSuche TestAdresse GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestKomponentenNamen TestKalender TestFamilienblatt TestSmoke) do (
+for %%T in (TestHelpers TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestSuche TestAdresse GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestKomponentenNamen TestKalender TestFamilienblatt TestSmoke) do (
   "%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
   if errorlevel 1 goto :fail
 )

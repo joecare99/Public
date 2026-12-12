@@ -11,6 +11,9 @@ type
  // TSQLQuery = TQuery;
  // TSQLTable = TTable;
 
+  TConfiguredPersonNumberResult = (cpnFound, cpnNotFound, cpnAmbiguous,
+    cpnUnavailable);
+
   { Legacy class name: TDataModule2 }
 
   TGenealogyDataModule=class(TForm)
@@ -718,12 +721,39 @@ type
   private
     FParadoxConnection: TDBParadoxConnection;
     FParadoxTransaction: TSQLTransaction;
+    FConfiguredSelectionQuery: TSQLQuery;
+    FConfiguredSelectionSource: TDataSource;
+    FPreviewPersonQuery, FPreviewMarriageQuery,
+      FPreviewSourceQuery: TSQLQuery;
   public
     destructor Destroy; override;
+    class function PrepareConfiguredTenant(AOwner: TComponent;
+      const ADataDirectory: string): TGenealogyDataModule; static;
+    class function PrepareConfiguredTenantWithTableCheck(AOwner: TComponent;
+      const ADataDirectory: string): TGenealogyDataModule; static;
     procedure InitializeDataAccess; overload;
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
+    procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
+    function OpenConfiguredPersonSelection: TDataSource;
+    function SelectConfiguredPersonNumber(ASource: TDataSource;
+      ANumber: LongInt): TConfiguredPersonNumberResult;
     procedure CloseDataAccess;
+    property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
+    property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
+    property PreviewSourceQuery: TSQLQuery read FPreviewSourceQuery;
   end ;
+
+  TGenealogyTenantSession = class
+  private
+    FActiveDataModule: TGenealogyDataModule;
+  public
+    destructor Destroy; override;
+    function PrepareReadOnlyTenant(
+      const ADataDirectory: string): TGenealogyDataModule;
+    procedure ActivatePreparedTenant(var Candidate: TGenealogyDataModule);
+    { Borrowed reference: never free it or pass it as an activation candidate. }
+    property ActiveDataModule: TGenealogyDataModule read FActiveDataModule;
+  end;
 
 var
   DataModule2: TGenealogyDataModule;
@@ -747,6 +777,8 @@ type
     IGenealogyDataModule, ITemporaryDataModule)
   private
     FDataModule: TGenealogyDataModule;
+    FDataModuleObserver: TComponent;
+    function RequireDataModule: TGenealogyDataModule;
     function RequireMarriageTransaction: TSQLTransaction;
     procedure BeginTransaction;
     procedure CommitTransaction;
@@ -774,7 +806,33 @@ type
     procedure SetTable13Index(const IndexName: string);
   public
     constructor Create(ADataModule: TGenealogyDataModule);
+    destructor Destroy; override;
   end;
+
+  TGenealogyDataModuleObserver = class(TComponent)
+  private
+    FAdapter: TGenealogyDataModuleAdapter;
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  public
+    constructor CreateForAdapter(AAdapter: TGenealogyDataModuleAdapter);
+  end;
+
+constructor TGenealogyDataModuleObserver.CreateForAdapter(
+  AAdapter: TGenealogyDataModuleAdapter);
+begin
+  inherited Create(nil);
+  FAdapter := AAdapter;
+end;
+
+procedure TGenealogyDataModuleObserver.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FAdapter.FDataModule) then
+    FAdapter.FDataModule := nil;
+end;
 
 constructor TGenealogyDataModuleAdapter.Create(
   ADataModule: TGenealogyDataModule);
@@ -784,18 +842,39 @@ begin
     raise EDataModuleInterfaceUnavailable.Create(
       'A genealogy data module is required by the adapter.');
   FDataModule := ADataModule;
+  FDataModuleObserver := TGenealogyDataModuleObserver.CreateForAdapter(Self);
+  FDataModule.FreeNotification(FDataModuleObserver);
+end;
+
+destructor TGenealogyDataModuleAdapter.Destroy;
+begin
+  if (FDataModule <> nil) and (FDataModuleObserver <> nil) then
+    FDataModule.RemoveFreeNotification(FDataModuleObserver);
+  FDataModuleObserver.Free;
+  inherited Destroy;
+end;
+
+function TGenealogyDataModuleAdapter.RequireDataModule: TGenealogyDataModule;
+begin
+  Result := FDataModule;
+  if Result = nil then
+    raise EDataModuleInterfaceUnavailable.Create(
+      'The genealogy data module is no longer available.');
 end;
 
 function TGenealogyDataModuleAdapter.RequireMarriageTransaction:
   TSQLTransaction;
+var
+  DataModule: TGenealogyDataModule;
 begin
-  if FDataModule.Table5 = nil then
+  DataModule := RequireDataModule;
+  if DataModule.Table5 = nil then
     raise EDataModuleTransactionUnavailable.Create(
       'Table5 is not available for the SQLDB transaction.');
-  if not (FDataModule.Table5.Transaction is TSQLTransaction) then
+  if not (DataModule.Table5.Transaction is TSQLTransaction) then
     raise EDataModuleTransactionUnavailable.Create(
       'No SQLDB transaction is configured for Table5.');
-  Result := TSQLTransaction(FDataModule.Table5.Transaction);
+  Result := TSQLTransaction(DataModule.Table5.Transaction);
 end;
 
 procedure TGenealogyDataModuleAdapter.BeginTransaction;
@@ -803,9 +882,9 @@ var
   Transaction: TSQLTransaction;
 begin
   Transaction := RequireMarriageTransaction;
-  if FDataModule.Table5.ReadOnly or
-    ((FDataModule.Table5.Database is TDBParadoxConnection) and
-    TDBParadoxConnection(FDataModule.Table5.Database).ReadOnlyAccess) then
+  if RequireDataModule.Table5.ReadOnly or
+    ((RequireDataModule.Table5.Database is TDBParadoxConnection) and
+    TDBParadoxConnection(RequireDataModule.Table5.Database).ReadOnlyAccess) then
     raise EDataModuleWriteUnavailable.Create(
       'Marriage-pair writes are unavailable for a read-only tenant.');
   if not Transaction.Active then
@@ -840,7 +919,7 @@ var
   end;
 
 begin
-  DataSet := FDataModule.Table5;
+  DataSet := RequireDataModule.Table5;
   if DataSet = nil then
     raise EDataModuleWriteUnavailable.Create(
       'Table5 is not available for marriage-pair writes.');
@@ -924,100 +1003,103 @@ end;
 
 function TGenealogyDataModuleAdapter.GetTable1: TDataSet;
 begin
-  Result := FDataModule.Table1;
+  Result := RequireDataModule.Table1;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable3: TDataSet;
 begin
-  Result := FDataModule.Table3;
+  Result := RequireDataModule.Table3;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Nummer: TField;
 begin
-  Result := FDataModule.Table1Nummer;
+  Result := RequireDataModule.Table1Nummer;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Vater: TField;
 begin
-  Result := FDataModule.Table1Vater;
+  Result := RequireDataModule.Table1Vater;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Mutter: TField;
 begin
-  Result := FDataModule.Table1Mutter;
+  Result := RequireDataModule.Table1Mutter;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Name: TField;
 begin
-  Result := FDataModule.Table1Name;
+  Result := RequireDataModule.Table1Name;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Vornamen: TField;
 begin
-  Result := FDataModule.Table1Vornamen;
+  Result := RequireDataModule.Table1Vornamen;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable1Religion: TField;
 begin
-  Result := FDataModule.Table1Religion;
+  Result := RequireDataModule.Table1Religion;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable5: TDataSet;
 begin
-  Result := FDataModule.Table5;
+  Result := RequireDataModule.Table5;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable5Numr: TField;
 begin
-  Result := FDataModule.Table5Numr;
+  Result := RequireDataModule.Table5Numr;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable5Epnum: TField;
 begin
-  Result := FDataModule.Table5Epnum;
+  Result := RequireDataModule.Table5Epnum;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable17: TDataSet;
 begin
-  Result := FDataModule.Table17;
+  Result := RequireDataModule.Table17;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable18: TDataSet;
 begin
-  Result := FDataModule.Table18;
+  Result := RequireDataModule.Table18;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable7: TDataSet;
 begin
-  Result := FDataModule.Table7;
+  Result := RequireDataModule.Table7;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable8: TDataSet;
 begin
-  Result := FDataModule.Table8;
+  Result := RequireDataModule.Table8;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable9: TDataSet;
 begin
-  Result := FDataModule.Table9;
+  Result := RequireDataModule.Table9;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable13: TDataSet;
 begin
-  Result := FDataModule.Table13;
+  Result := RequireDataModule.Table13;
 end;
 
 function TGenealogyDataModuleAdapter.GetTable13Ort: TField;
 begin
-  Result := FDataModule.Table13Ort;
+  Result := RequireDataModule.Table13Ort;
 end;
 
 procedure TGenealogyDataModuleAdapter.SetTable13Index(
   const IndexName: string);
+var
+  DataModule: TGenealogyDataModule;
 begin
+  DataModule := RequireDataModule;
   if SameText(IndexName, 'ort_') then
   begin
-    FDataModule.Table13.IndexFieldNames := 'Ort';
+    DataModule.Table13.IndexFieldNames := 'Ort';
     Exit;
   end;
 
@@ -1085,7 +1167,52 @@ begin
   else if ARequired then
     raise EFOpenError.CreateFmt(
       'Required Paradox table "%s" does not exist.',
-      [IncludeTrailingPathDelimiter(ADirectory) + Candidate]);
+      [IncludeTrailingPathDelimiter(ADirectory) + Candidate])
+  else
+    Result := '';
+end;
+
+class function TGenealogyDataModule.PrepareConfiguredTenant(AOwner: TComponent;
+  const ADataDirectory: string): TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.Create(AOwner);
+  try
+    Result.InitializeDataAccess(ADataDirectory);
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+class function TGenealogyDataModule.PrepareConfiguredTenantWithTableCheck(
+  AOwner: TComponent; const ADataDirectory: string): TGenealogyDataModule;
+var
+  Query: TSQLQuery;
+begin
+  Result := PrepareConfiguredTenant(AOwner, ADataDirectory);
+  try
+    Query := TSQLQuery.Create(nil);
+    try
+      Query.SQLConnection := Result.FParadoxConnection;
+      Query.SQLTransaction := Result.FParadoxTransaction;
+      Query.ReadOnly := True;
+      Query.SQL.Text := 'SELECT * FROM ' + Result.Table17.TableName;
+      Query.Open;
+      Query.Close;
+      Query.SQL.Text := 'SELECT * FROM ' + Result.Table18.TableName;
+      Query.Open;
+      Query.Close;
+    finally
+      Query.Free;
+    end;
+    if Result.FParadoxTransaction.Active then
+      Result.FParadoxTransaction.Rollback;
+    if Result.FParadoxConnection.Connected then
+      Result.FParadoxConnection.Connected := False;
+  except
+    Result.Free;
+    raise;
+  end;
 end;
 
 procedure TGenealogyDataModule.InitializeDataAccess;
@@ -1149,6 +1276,190 @@ begin
   end;
 end;
 
+procedure TGenealogyDataModule.InitializeReadOnlyPersonSelection(
+  const ADataDirectory: string);
+var
+  DataDirectory, PersonTable, MarriageTable, SourceTable: string;
+
+  function OpenTableQuery(const TableName: string): TSQLQuery;
+  begin
+    Result := TSQLQuery.Create(Self);
+    try
+      Result.SQLConnection := FParadoxConnection;
+      Result.SQLTransaction := FParadoxTransaction;
+      Result.ReadOnly := True;
+      Result.SQL.Text := 'SELECT * FROM ' + TableName;
+      Result.Open;
+    except
+      FreeAndNil(Result);
+      raise;
+    end;
+  end;
+
+begin
+  if Trim(ADataDirectory) = '' then
+    raise EFOpenError.Create(
+      'An explicit AhnWin52 tenant data directory is required.');
+  DataDirectory := ExpandFileName(ADataDirectory);
+  if not DirectoryExists(DataDirectory) then
+    raise EFOpenError.CreateFmt(
+      'Configured AhnWin52 data directory "%s" does not exist.',
+      [DataDirectory]);
+  PersonTable := ResolveTenantTableName(DataDirectory, 'AWD.DB', True);
+  MarriageTable := ResolveTenantTableName(DataDirectory, 'MRG.DB', False);
+  SourceTable := ResolveTenantTableName(DataDirectory, 'sour2.DB', False);
+  CloseDataAccess;
+  FreeAndNil(FPreviewPersonQuery);
+  FreeAndNil(FPreviewMarriageQuery);
+  FreeAndNil(FPreviewSourceQuery);
+  try
+    FParadoxConnection := TDBParadoxConnection.Create(Self);
+    FParadoxTransaction := TSQLTransaction.Create(Self);
+    FParadoxConnection.ReadOnlyAccess := True;
+    FParadoxConnection.MemoReadCodePage := 850;
+    FParadoxConnection.DatabaseName := DataDirectory;
+    FParadoxConnection.Transaction := FParadoxTransaction;
+    FParadoxTransaction.Database := FParadoxConnection;
+    FPreviewPersonQuery := OpenTableQuery(PersonTable);
+    if MarriageTable <> '' then
+      FPreviewMarriageQuery := OpenTableQuery(MarriageTable);
+    if SourceTable <> '' then
+      FPreviewSourceQuery := OpenTableQuery(SourceTable);
+  except
+    CloseDataAccess;
+    raise;
+  end;
+end;
+
+function TGenealogyDataModule.OpenConfiguredPersonSelection: TDataSource;
+var
+  Query: TSQLQuery;
+  Source: TDataSource;
+  Field: TField;
+  FieldName, Value: string;
+  Index: Integer;
+const
+  DisplayTextFields: array[0..6] of string =
+    ('Name', 'Vornamen', 'Gebjahr', 'Gebort', 'Taufjahr', 'Taufort', 'Stjahr');
+begin
+  if not Assigned(FParadoxConnection) or
+     not FParadoxConnection.ReadOnlyAccess then
+    raise EFOpenError.Create('Lesender Mandantenzugriff ist nicht verfuegbar.');
+  if Assigned(FConfiguredSelectionSource) then
+    Exit(FConfiguredSelectionSource);
+  Query := TSQLQuery.Create(Self);
+  Source := nil;
+  try
+    Query.SQLConnection := FParadoxConnection;
+    Query.SQLTransaction := FParadoxTransaction;
+    Query.ReadOnly := True;
+    Query.SQL.Text := 'SELECT * FROM ' + Table17.TableName;
+    Query.Open;
+    Field := Query.FieldByName('Nummer');
+    if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+      ftLargeint]) then
+      raise EDatabaseError.Create('Ungueltiger Typ des Feldes Nummer.');
+    Query.FieldByName('Name');
+    Query.FieldByName('Vornamen');
+    Query.First;
+    while not Query.EOF do
+    begin
+      for FieldName in DisplayTextFields do
+      begin
+        Field := Query.FindField(FieldName);
+        if (Field is TStringField) and not Field.IsNull and
+           (TStringField(Field).CodePage <> CP_UTF8) then
+        begin
+          Value := Field.AsString;
+          for Index := 1 to Length(Value) do
+            if Ord(Value[Index]) > 127 then
+              raise EDatabaseError.CreateFmt(
+                'Nicht-ASCII-Daten im Feld %s werden nicht unterstuetzt.',
+                [FieldName]);
+        end;
+      end;
+      Query.Next;
+    end;
+    Query.First;
+    Source := TDataSource.Create(Self);
+    Source.AutoEdit := False;
+    Source.DataSet := Query;
+    FConfiguredSelectionQuery := Query;
+    FConfiguredSelectionSource := Source;
+    Result := Source;
+  except
+    Source.Free;
+    Query.Free;
+    raise;
+  end;
+end;
+
+function TGenealogyDataModule.SelectConfiguredPersonNumber(ASource: TDataSource;
+  ANumber: LongInt): TConfiguredPersonNumberResult;
+var
+  Query: TSQLQuery;
+  OriginalBookmark, MatchBookmark: TBookmark;
+  NumberField: TField;
+  Count: Integer;
+begin
+  Result := cpnUnavailable;
+  if (ANumber <= 0) or (ASource = nil) or
+     (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then
+    Exit;
+  Query := FConfiguredSelectionQuery;
+  if Query.IsEmpty then Exit(cpnNotFound);
+  OriginalBookmark := Query.GetBookmark;
+  MatchBookmark := nil;
+  try
+    if not Query.BookmarkValid(OriginalBookmark) then
+      raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
+    NumberField := Query.FieldByName('Nummer');
+    Query.DisableControls;
+    try
+      try
+        Count := 0;
+        Query.First;
+        while not Query.EOF do
+        begin
+          if not NumberField.IsNull and (NumberField.AsLargeInt = ANumber) then
+          begin
+            Inc(Count);
+            if Count = 1 then MatchBookmark := Query.GetBookmark
+            else Break;
+          end;
+          Query.Next;
+        end;
+        if Count = 1 then
+        begin
+          if not Query.BookmarkValid(MatchBookmark) then
+            raise EDatabaseError.Create('Der gefundene Datensatz ist nicht mehr verfuegbar.');
+          Query.GotoBookmark(MatchBookmark);
+          Result := cpnFound;
+        end
+        else
+        begin
+          Query.GotoBookmark(OriginalBookmark);
+          if Count = 0 then Result := cpnNotFound
+          else Result := cpnAmbiguous;
+        end;
+      except
+        if Query.Active and Query.BookmarkValid(OriginalBookmark) then
+          Query.GotoBookmark(OriginalBookmark);
+        raise;
+      end;
+    finally
+      Query.EnableControls;
+    end;
+  finally
+    Query.FreeBookmark(MatchBookmark);
+    Query.FreeBookmark(OriginalBookmark);
+  end;
+end;
+
 procedure TGenealogyDataModule.CloseDataAccess;
 var
   Index: Integer;
@@ -1157,6 +1468,8 @@ var
 begin
   if not Assigned(FParadoxConnection) then
     Exit;
+  FreeAndNil(FConfiguredSelectionSource);
+  FreeAndNil(FConfiguredSelectionQuery);
   for Index := 0 to ComponentCount - 1 do
     if Components[Index] is TSQLTable then
     begin
@@ -1193,6 +1506,42 @@ begin
   finally
     inherited Destroy;
   end;
+end;
+
+destructor TGenealogyTenantSession.Destroy;
+begin
+  FreeAndNil(FActiveDataModule);
+  inherited Destroy;
+end;
+
+function TGenealogyTenantSession.PrepareReadOnlyTenant(
+  const ADataDirectory: string): TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.Create(nil);
+  try
+    Result.InitializeReadOnlyPersonSelection(ADataDirectory);
+  except
+    FreeAndNil(Result);
+    raise;
+  end;
+end;
+
+procedure TGenealogyTenantSession.ActivatePreparedTenant(
+  var Candidate: TGenealogyDataModule);
+var
+  Previous: TGenealogyDataModule;
+begin
+  if (Candidate <> nil) and (Candidate = FActiveDataModule) then
+    raise EArgumentException.Create(
+      'The active tenant cannot be activated as a new candidate.');
+  if (Candidate = nil) or (Candidate.PreviewPersonQuery = nil) or
+     not Candidate.PreviewPersonQuery.Active then
+    raise EFOpenError.Create(
+      'A prepared tenant must have an active person data query.');
+  Previous := FActiveDataModule;
+  FActiveDataModule := Candidate;
+  Candidate := nil;
+  FreeAndNil(Previous);
 end;
 
 end.

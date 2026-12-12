@@ -21,6 +21,7 @@ uses
   TestDialogDienst in 'TestDialogDienst.pas',
   TestSicherung in 'TestSicherung.pas',
   TestBilderGalerie in 'TestBilderGalerie.pas',
+  TestBilderGalerieVM in 'TestBilderGalerieVM.pas',
   TestGeschwister in 'TestGeschwister.pas',
   TestText in 'TestText.pas',
   TestSuche in 'TestSuche.pas',

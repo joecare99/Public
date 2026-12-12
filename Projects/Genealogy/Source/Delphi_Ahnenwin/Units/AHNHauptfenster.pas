@@ -13,31 +13,60 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale, AHNGeschwisterSignale, AHNBilderGalerieSignale;
 
 type
   TForm1 = class(TForm)
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
-    { W3-Zielarchitektur: der Host meldet Zustandsaenderungen nur ueber ein
-      Ereignis. Er kennt keinen ViewModel und keinen Such-View. }
-    FOnSucheZustand: TSucheZustandEreignis;
+    { W3-Zielarchitektur: der Host meldet nur ueber seine eigenen Listen.
+      Er kennt keinen ViewModel und keinen Such-View. }
+    FSucheZustand: TSucheZustandListe;
+    FSucheTitel: TSucheTitelListe;
+    FSucheQuelle: TSucheQuellenListe;
+    FAdresseTitel: TAdresseTitelListe;
+    FTextTitel: TTextTitelListe;
+    FGeschwisterTitel: TGeschwisterTitelListe;
+    FGeschwisterLeeren: TGeschwisterLeerenListe;
+    FGeschwisterZeilen: TGeschwisterZeilenListe;
+    FGeschwisterSkalieren: TGeschwisterSkalierenListe;
+    FGeschwisterZeilenhoehe: TGeschwisterZeilenhoeheListe;
+    FGeschwisterSpaltenbreiten: TGeschwisterSpaltenbreitenListe;
+    FGalerieKontext: TBilderGalerieKontextListe;   { W3-Zielarchitektur Schritt 7 }
+    FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
     procedure MeldeSucheZustand(AZustand: TSucheZustand);
-    function GalerieTauschBestaetigen(Sender: TObject;
-      const AFrage: string): Boolean;
-    procedure GalerieTauschAbgeschlossen(Sender: TObject;
-      const AAnzeigeDatei: string);
-    { W3 continuation: host callback of the Geschwister frame. }
-    procedure GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer);
+    procedure MeldeSucheTitel(AArt: TSucheTitelArt;
+      const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
+      AHatPartner: Boolean);
+    procedure MeldeSucheQuelle(AQuelle: Pointer);
+    procedure MeldeAdresseTitel(const AName, AVorname: AnsiString);
+    procedure MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+      AStjahr, ABegjahr: AnsiString);
+    procedure MeldeGeschwisterTitel(const AName, AVorname, AGebtag,
+      AGebmonat, AGebjahr, ATauftag, ATaufmonat, ATaufjahr: AnsiString;
+      AKontextBreite: Integer);
+    procedure MeldeGeschwisterLeeren;
+    procedure MeldeGeschwisterZeile(AZeile, ANummer: Integer;
+      const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+      const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+      const AAktuell: AnsiString);
+    procedure MeldeGeschwisterSkalieren(AFaktor: Double);
+    procedure MeldeGeschwisterZeilenhoehe(AHoehe: Integer);
+    procedure MeldeGeschwisterSpaltenbreiten;
     { W3 continuation: the Text frame stays BDE-free; the host injects the
       data source and keeps the save path of the original memo exit. }
     procedure VerdrahteTextFrame;
-    procedure TextMemoVerlassen(Sender: TObject);
     { W3 continuation: the search and address frames stay BDE-free. The host
       injects DataSource9/DataSource1 and keeps the original BDE handlers. }
     procedure VerdrahteSucheFrame;
     procedure VerdrahteAdresseFrame;
+    { W3-Zielarchitektur Schritt 6: der Host meldet Titel, Zeilen, Leerung
+      und Gitter-Geometrie nur ueber eigene Listen; verheiratet wird hier. }
+    procedure VerdrahteGeschwisterFrame;
+    { W3-Zielarchitektur Schritt 7: auch die Bildergalerie meldet Kontext
+      und Verlassen nur ueber eigene Listen. }
+    procedure VerdrahteGalerieFrame;
     { B4.1: the steps of FormCreate. Their call order is the original one. }
     procedure InitialisiereDatenpfadUndBdeSitzung;
     procedure InitialisiereTitelUndHilfe;
@@ -61,9 +90,26 @@ type
     procedure ZeigePersonenalter;
     procedure FinalisierePersonenanzeige;
   public
-    { W3-Zielarchitektur: wird von der neutralen Verdrahtungsunit gesetzt. }
-    property OnSucheZustand: TSucheZustandEreignis read FOnSucheZustand
-      write FOnSucheZustand;
+    destructor Destroy; override;
+    { W3-Zielarchitektur Schritt 2-6: Abonnentenlisten statt einzelner
+      TMethod-Zeiger. Abonnenten tragen sich vor ihrer Deaktivierung aus. }
+    property SucheZustandEreignisse: TSucheZustandListe read FSucheZustand;
+    property SucheTitelEreignisse: TSucheTitelListe read FSucheTitel;
+    property SucheQuellenEreignisse: TSucheQuellenListe read FSucheQuelle;
+    property AdresseTitelEreignisse: TAdresseTitelListe read FAdresseTitel;
+    property TextTitelEreignisse: TTextTitelListe read FTextTitel;
+    property GeschwisterTitelEreignisse: TGeschwisterTitelListe read FGeschwisterTitel;
+    property GeschwisterLeerenEreignisse: TGeschwisterLeerenListe read FGeschwisterLeeren;
+    property GeschwisterZeilenEreignisse: TGeschwisterZeilenListe read FGeschwisterZeilen;
+    property GeschwisterSkalierenEreignisse: TGeschwisterSkalierenListe read FGeschwisterSkalieren;
+    property GeschwisterZeilenhoeheEreignisse: TGeschwisterZeilenhoeheListe read FGeschwisterZeilenhoehe;
+    property GeschwisterSpaltenbreitenEreignisse: TGeschwisterSpaltenbreitenListe read FGeschwisterSpaltenbreiten;
+    property GalerieKontextEreignisse: TBilderGalerieKontextListe read FGalerieKontext;
+    property GalerieVerlassenEreignisse: TBilderGalerieVerlassenListe read FGalerieVerlassen;
+    { Schritt 7: nur Rohdaten und Verlassen; die Regeln liegen im VM. }
+    procedure MeldeGalerieKontext(const ADatenPfad: string; ANummer: Integer;
+      const ANachname, AVorname: AnsiString);
+    procedure MeldeGalerieVerlassen;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -540,6 +586,12 @@ type
     procedure DBComboBox1Exit(Sender: TObject); //00618254
     procedure DBEdit10Change(Sender: TObject); //006180CC
     procedure DBMemo1Exit(Sender: TObject); //006180D0
+    procedure TextMemoVerlassen(Sender: TObject); //006180D0 (Original-Speicher); Ziel der Text-Ausgangskette (Schritt 5), publiziert fuer AHNTextVerdrahtung
+    procedure GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer); //005E7654 (Original); Ziel der Geschwister-Ausgangskette (Schritt 6), publiziert fuer AHNGeschwisterVerdrahtung
+    function GalerieTauschBestaetigen(Sender: TObject;
+      const AFrage: string): Boolean; //Ziel der Galerie-Rueckfrage (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
+    procedure GalerieTauschAbgeschlossen(Sender: TObject;
+      const AAnzeigeDatei: string); //Image1-Refresh (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
     procedure PopupMenu2Popup(Sender: TObject); //00618938
     procedure DBComboBox7Exit(Sender: TObject); //00618A30
     procedure ComboBox5Exit(Sender: TObject); //006183B8
@@ -735,7 +787,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVM, AHNTextVM, AHNSucheVM, AHNAdresseVM, AHNSucheVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -1350,8 +1402,9 @@ begin
   { The list of the names is read again. }
   DataModule2.Table9.Refresh;
   DataModule2.Table9.Open;
-  DBGrid2.DataSource := DataModule2.DataSource9;
-  DataModule2.Table9.IndexName := TSucheViewModel.IndexName;
+  { Schritt 3: der Host meldet die Datenquelle; der View bindet sie. }
+  MeldeSucheQuelle(Pointer(DataModule2.DataSource9));
+  DataModule2.Table9.IndexName := SUCHE_INDEX_NAME;
   DataModule2.Table9.Open;
   { W3-Zielarchitektur Schritt 1: der Host meldet nur noch seinen Zustand;
     das ViewModel meldet die Aktion, der View fuehrt SetFocus aus. }
@@ -1450,7 +1503,9 @@ begin
   StringGrid3.ColWidths[3] := Round(StringGrid3.Width * 1.2 / 10);
   StringGrid3.ColWidths[4] := Round(StringGrid3.Width * 1.5 / 10);
 
-  GeschwisterFrame.SetzeSpaltenbreiten;
+  { Schritt 6: statt GeschwisterFrame.SetzeSpaltenbreiten meldet der Host;
+    die Sicht legt die Breiten selbst neu fest. }
+  MeldeGeschwisterSpaltenbreiten;
 
   StringGrid5.ColWidths[0] := Round(StringGrid5.Width * 1.3 / 10);
   StringGrid5.ColWidths[1] := Round(StringGrid5.Width * 5.3 / 10);
@@ -2800,10 +2855,10 @@ end;
 
 procedure TForm1.TabSheet8Enter(Sender: TObject);
 begin
-  { W3 continuation: the frame renders the name; the view model keeps the
-    original UpperCase rule and the exact spacing. }
-  AdresseFrame.SetzeTitel(TAdresseViewModel.Titel(
-    DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString));
+  { Schritt 4: der Host meldet nur die Rohdaten. Die Originalregel steht im
+    ViewModel, den Satz setzt der View selbst in sein Label. }
+  MeldeAdresseTitel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString);
 end;
 
 procedure TForm1.Listen2Click(Sender: TObject);
@@ -4731,8 +4786,8 @@ begin
   { The person is looked for in the list of the relations. }
   elem('aus');
   ucase(DataModule2.Table1Name.AsString, s);
-  SucheFrame.SetzeTitel(TSucheViewModel.TitelVerwandt(s,
-    DataModule2.Table1Vornamen.AsString));
+  MeldeSucheTitel(staVerwandt, s, DataModule2.Table1Vornamen.AsString,
+    '', '', False);
   TabSheet7.Show;
   Form3.edtNameOderNummer.Text := '';
   gModus := 'Verw';
@@ -5373,10 +5428,11 @@ end;
 
 procedure TForm1.VerdrahteTextFrame;
 begin
-  { W3 continuation: the frame is a pure view. The host supplies the data
-    binding that was previously in Hauptfenster.dfm and keeps the original
-    published DBMemo1 name as an explicit alias (//408). }
-  TextFrame.OnMemoExit := TextMemoVerlassen;
+  { W3 continuation: the frame is a pure view. Schritt 5: Titel und
+    Memo-Exit laufen ueber die Ereigniskette; der Host setzt keinen Callback
+    mehr direkt auf den View. Die Datenbindung und der DBMemo1-Alias bleiben
+    ausdrueckliche Injektion des Hosts. }
+  VerdrahteTextSignale(Self, TextFrame);
   TextFrame.DBMemo1.DataSource := DataModule2.DataSource1;
   TextFrame.DBMemo1.DataField := 'Kommentar';
   DBMemo1 := TextFrame.DBMemo1;
@@ -5384,31 +5440,116 @@ end;
 
 procedure TForm1.MeldeSucheZustand(AZustand: TSucheZustand);
 begin
-  { Der Host besitzt nur sein Ereignis. Ob und wie daraus eine View-Aktion
-    wird, entscheidet allein das ViewModel. }
-  if Assigned(FOnSucheZustand) then
-    FOnSucheZustand(Self, AZustand);
+  { Der Host besitzt nur seine Abonnentenliste. Ob und wie daraus eine
+    View-Aktion wird, entscheiden allein die ViewModels. }
+  if Assigned(FSucheZustand) then
+    FSucheZustand.Melden(Self, AZustand);
+end;
+
+procedure TForm1.MeldeSucheTitel(AArt: TSucheTitelArt;
+  const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
+  AHatPartner: Boolean);
+begin
+  { Der Host meldet nur die Rohdaten. Welcher Satz daraus wird und dass der
+    View ihn in sein Label schreibt, entscheidet die Ereigniskette. }
+  if Assigned(FSucheTitel) then
+    FSucheTitel.Melden(Self, AArt, AName, AVorname,
+      APartnerName, APartnerVorname, AHatPartner);
+end;
+
+procedure TForm1.MeldeSucheQuelle(AQuelle: Pointer);
+begin
+  { Neutrales Pointer-Payload; nur der Such-View interpretiert es. }
+  if Assigned(FSucheQuelle) then
+    FSucheQuelle.Melden(Self, AQuelle);
+end;
+
+procedure TForm1.MeldeAdresseTitel(const AName, AVorname: AnsiString);
+begin
+  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
+  if Assigned(FAdresseTitel) then
+    FAdresseTitel.Melden(Self, AName, AVorname);
+end;
+
+procedure TForm1.MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+  AStjahr, ABegjahr: AnsiString);
+begin
+  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
+  if Assigned(FTextTitel) then
+    FTextTitel.Melden(Self, AName, AVorname, AGebjahr, ATaufjahr,
+      AStjahr, ABegjahr);
+end;
+
+procedure TForm1.MeldeGeschwisterTitel(const AName, AVorname, AGebtag,
+  AGebmonat, AGebjahr, ATauftag, ATaufmonat, ATaufjahr: AnsiString;
+  AKontextBreite: Integer);
+begin
+  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette.
+    Die Tab-Breite ist der Zentrier-Kontext der Originalregel. }
+  if Assigned(FGeschwisterTitel) then
+    FGeschwisterTitel.Melden(Self, AName, AVorname, AGebtag, AGebmonat,
+      AGebjahr, ATauftag, ATaufmonat, ATaufjahr, AKontextBreite);
+end;
+
+procedure TForm1.MeldeGeschwisterLeeren;
+begin
+  { Nur die Meldung; die Sicht fuehrt die Leerung selbst durch. }
+  if Assigned(FGeschwisterLeeren) then
+    FGeschwisterLeeren.Melden(Self);
+end;
+
+procedure TForm1.MeldeGeschwisterZeile(AZeile, ANummer: Integer;
+  const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+  const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+  const AAktuell: AnsiString);
+begin
+  { Nur Rohdaten; die Sicht rechnet Zeile und Kennung selbst im ViewModel. }
+  if Assigned(FGeschwisterZeilen) then
+    FGeschwisterZeilen.Melden(Self, AZeile, ANummer, AName, AVorname,
+      AGebjahr, ATaufjahr, AStjahr, ABegjahr, AArt, AMutter, AGeschwVater,
+      AGeschwMutter, AAktuell);
+end;
+
+procedure TForm1.MeldeGeschwisterSkalieren(AFaktor: Double);
+begin
+  if Assigned(FGeschwisterSkalieren) then
+    FGeschwisterSkalieren.Melden(Self, AFaktor);
+end;
+
+procedure TForm1.MeldeGeschwisterZeilenhoehe(AHoehe: Integer);
+begin
+  if Assigned(FGeschwisterZeilenhoehe) then
+    FGeschwisterZeilenhoehe.Melden(Self, AHoehe);
+end;
+
+procedure TForm1.MeldeGeschwisterSpaltenbreiten;
+begin
+  if Assigned(FGeschwisterSpaltenbreiten) then
+    FGeschwisterSpaltenbreiten.Melden(Self);
 end;
 
 procedure TForm1.VerdrahteSucheFrame;
 begin
   { W3 continuation: the search frame is a pure view. The host keeps the
-    BDE source, the index change and the double-click path of the original,
-    and it supplies the data source that was previously in the DFM. }
-  SucheFrame.OnGridDblClick := DBGrid2DblClick;
-  SucheFrame.DBGrid2.DataSource := DataModule2.DataSource9;
+    BDE objects and the double-click path of the original. Even the data
+    source that was previously in the DFM is now injected through the
+    event chain - the host never touches a field of the frame. }
   DBGrid2 := SucheFrame.DBGrid2;   //488 (adresskompatibler Alias)
-  { W3-Zielarchitektur Schritt 1: nur die Verdrahtungsunit kennt das
-    ViewModel. Der Host weiss nicht, dass es eines gibt. }
+  { Nur die Verdrahtungsunit kennt das ViewModel. Der Host weiss nicht,
+    dass es eines gibt. }
   VerdrahteSucheSignale(Self, SucheFrame);
+  { Die anfaengliche DataSource-Bindung geht denselben Weg wie spaeter
+    TabSheet7Enter: Meldung -> ViewModel -> Aktion -> View. }
+  MeldeSucheQuelle(Pointer(DataModule2.DataSource9));
 end;
 
 procedure TForm1.VerdrahteAdresseFrame;
 begin
   { W3 continuation: the host supplies the DataSource1 binding that was
-    previously in Hauptfenster.dfm, keeps the original BDE exit handler and
-    the two address-compatible aliases used by other units. }
-  AdresseFrame.OnOrtExit := ComboBox4Exit;
+    previously in Hauptfenster.dfm and the two address-compatible aliases.
+    Schritt 4: auch der Titel und der Ort-Exit laufen ueber die Ereigniskette;
+    der Host setzt keinen Callback mehr direkt auf den View. }
+  VerdrahteAdresseSignale(Self, AdresseFrame);
   AdresseFrame.DBEdit64.DataSource := DataModule2.DataSource1;
   AdresseFrame.DBEdit64.DataField := 'Adr1';
   AdresseFrame.DBEdit65.DataSource := DataModule2.DataSource1;
@@ -5425,6 +5566,37 @@ begin
   AdresseFrame.DBEdit15.DataField := 'Ur';
   DBEdit1 := AdresseFrame.DBEdit1;         //7FC (adresskompatibler Alias)
   ComboBox26 := AdresseFrame.ComboBox26;   //8AC (adresskompatibler Alias)
+end;
+
+procedure TForm1.VerdrahteGeschwisterFrame;
+begin
+  { W3-Zielarchitektur Schritt 6: der Host setzt keinen Callback mehr direkt
+    auf den Geschwister-View (OnPersonOeffnen) und ruft Titel, Zeilen,
+    Leerung und Gitter-Geometrie nicht mehr direkt auf. Nur die
+    Verdrahtungsunit kennt Host, ViewModel, View und die Kette. }
+  VerdrahteGeschwisterSignale(Self, GeschwisterFrame);
+end;
+
+procedure TForm1.MeldeGalerieKontext(const ADatenPfad: string; ANummer: Integer;
+  const ANachname, AVorname: AnsiString);
+begin
+  { Schritt 7: nur Rohdaten; Scan, Beschriftung und Auswahl liegen im VM. }
+  if Assigned(FGalerieKontext) then
+    FGalerieKontext.Melden(Self, ADatenPfad, ANummer, ANachname, AVorname);
+end;
+
+procedure TForm1.MeldeGalerieVerlassen;
+begin
+  if Assigned(FGalerieVerlassen) then
+    FGalerieVerlassen.Melden(Self);
+end;
+
+procedure TForm1.VerdrahteGalerieFrame;
+begin
+  { Schritt 7: der Host setzt keinen Callback mehr direkt auf den
+    Galerie-View und ruft ZeigeBilder/BeimVerlassen nicht mehr auf. Nur die
+    Verdrahtungsunit kennt Host, ViewModel und View. }
+  VerdrahteBilderGalerieSignale(Self, BilderGalerie);
 end;
 
 procedure TForm1.PopupMenu2Popup(Sender: TObject);
@@ -5550,13 +5722,10 @@ end;
 
 procedure TForm1.TabSheet9Show(Sender: TObject);
 begin
-  { 00615FD8: host supplies the selected person's data; frame renders gallery. }
-  if not Assigned(BilderGalerie.OnTauschFragen) then
-  begin
-    BilderGalerie.OnTauschFragen := GalerieTauschBestaetigen;
-    BilderGalerie.OnTauschAbgeschlossen := GalerieTauschAbgeschlossen;
-  end;
-  BilderGalerie.ZeigeBilder(DatenVerzeichnis,
+  { 00615FD8: der Host meldet die Rohdaten; VM und View rendern die Galerie.
+    Schritt 7: keine direkte Callback-Zuweisung und kein direkter Aufruf
+    mehr auf den Frame - die Verdrahtung steht in FormCreate. }
+  MeldeGalerieKontext(DatenVerzeichnis,
     DataModule2.Table1Nummer.AsInteger, DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString);
 end;
@@ -6147,9 +6316,9 @@ end;
 
 procedure TForm1.TabSheet9Exit(Sender: TObject);
 begin
-  { 00617F78: release gallery picture payloads on tab exit. }
-  if Assigned(BilderGalerie) then
-    BilderGalerie.BeimVerlassen;
+  { 00617F78: die Kette meldet Verlassen; das VM veranlasst das Leeren der
+    Bildinhalte 2..25 im View (Image26 bleibt wie im Original stehen). }
+  MeldeGalerieVerlassen;
 end;
 
 procedure TForm1.ComboBox4DblClick(Sender: TObject);
@@ -7706,8 +7875,8 @@ begin
   { The partner is a person that is already known. }
   if Form4.radAuswahl.Checked then
   begin
-    SucheFrame.SetzeTitel(TSucheViewModel.TitelVerbindung(
-      DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString));
+    MeldeSucheTitel(staVerbindung, DataModule2.Table1Name.AsString,
+      DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     MeldeSucheZustand(szGridFokus);
     Form3.ShowModal;
@@ -7950,15 +8119,13 @@ begin
     if Trim(StringGrid1.Cells[1, StringGrid1.Row]) <> '' then
     begin
       DataModule2.Table8.FindKey([StrToInt(StringGrid1.Cells[1, StringGrid1.Row])]);
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelKind(
-        DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString,
-        DataModule2.Table8Name.AsString,
-        DataModule2.Table8Vornamen.AsString, True));
+      MeldeSucheTitel(staKind, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, DataModule2.Table8Name.AsString,
+        DataModule2.Table8Vornamen.AsString, True);
     end
     else
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelKind(
-        DataModule2.Table1Name.AsString,
-        DataModule2.Table1Vornamen.AsString, '', '', False));
+      MeldeSucheTitel(staKind, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
@@ -8236,15 +8403,14 @@ begin
   if DataModule2.Table1.RecordCount <= 1 then
     Exit;
 
-  { W3 continuation: the frame renders the title; the view model formats it. }
-  if not Assigned(GeschwisterFrame.OnPersonOeffnen) then
-    GeschwisterFrame.OnPersonOeffnen := GeschwisterPersonOeffnen;
-  GeschwisterFrame.SetzeTitel(
-    TGeschwisterViewModel.Titel(DataModule2.Table1Name.AsString,
-      DataModule2.Table1Vornamen.AsString,
-      DataModule2.Table1Gebtag.AsString, DataModule2.Table1Gebmonat.AsString,
-      DataModule2.Table1Gebjahr.AsString, DataModule2.Table1Tauftag.AsString,
-      DataModule2.Table1Taufmonat.AsString, DataModule2.Table1Taufjahr.AsString),
+  { Schritt 6: der Host meldet nur die Rohdaten. Der Doppelklick-Weg
+    (OnPersonOeffnen) ist in der FormCreate verdrahtet, die Originalregel
+    steht im ViewModel, den Satz setzt der View selbst. }
+  MeldeGeschwisterTitel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString,
+    DataModule2.Table1Gebtag.AsString, DataModule2.Table1Gebmonat.AsString,
+    DataModule2.Table1Gebjahr.AsString, DataModule2.Table1Tauftag.AsString,
+    DataModule2.Table1Taufmonat.AsString, DataModule2.Table1Taufjahr.AsString,
     TabSheet5.Width);
 
   s1 := '';
@@ -8267,10 +8433,10 @@ begin
         if DataModule2.Table10Nummer.AsInteger <> vater then
           Break;
         if DataModule2.Table10Epnum.AsInteger = mutter then
-          s1 := TGeschwisterViewModel.NummernKette(
+          s1 := AnhaengeNummerKette(
             DataModule2.Table10Epnum.AsInteger, s1)
         else
-          s2 := TGeschwisterViewModel.NummernKette(
+          s2 := AnhaengeNummerKette(
             DataModule2.Table10Epnum.AsInteger, s2);
         DataModule2.Table10.Next;
       until DataModule2.Table10.Eof;
@@ -8282,16 +8448,18 @@ begin
         if DataModule2.Table10Nummer.AsInteger <> mutter then
           Break;
         if DataModule2.Table10Epnum.AsInteger = vater then
-          s3 := TGeschwisterViewModel.NummernKette(
+          s3 := AnhaengeNummerKette(
             DataModule2.Table10Epnum.AsInteger, s3)
         else
-          s4 := TGeschwisterViewModel.NummernKette(
+          s4 := AnhaengeNummerKette(
             DataModule2.Table10Epnum.AsInteger, s4);
         DataModule2.Table10.Next;
       until DataModule2.Table10.Eof;
 
-  { The grid is cleared. }
-  GeschwisterFrame.Leere;
+  { Das Gitter wird geleert: der Host meldet die Leerung, die Sicht fuehrt
+    sie selbst aus. }
+  MeldeGeschwisterLeeren;
+
 
   zeile := 1;
 
@@ -8328,15 +8496,15 @@ begin
           repeat
             if DataModule2.Table8Mutter.AsInteger <> person then
             begin
-              GeschwisterFrame.SetzeZeilenAnzahl(zeile);
-              GeschwisterFrame.SetzeZeile(zeile,
-                TGeschwisterViewModel.Zeile(DataModule2.Table8Nummer.AsInteger,
-                  DataModule2.Table8Name.AsString,
-                  DataModule2.Table8Vornamen.AsString,
-                  DataModule2.Table8Gebjahr.AsString,
-                  DataModule2.Table8Taufjahr.AsString,
-                  DataModule2.Table8Stjahr.AsString,
-                  DataModule2.Table8Begjahr.AsString), 'S');
+              { Schritt 6: Rohdaten an die Kette; S-Zeilen bekommen ihr
+                Kennungsmerkmal wie das Original als Konstante mit. }
+              MeldeGeschwisterZeile(zeile, DataModule2.Table8Nummer.AsInteger,
+                DataModule2.Table8Name.AsString,
+                DataModule2.Table8Vornamen.AsString,
+                DataModule2.Table8Gebjahr.AsString,
+                DataModule2.Table8Taufjahr.AsString,
+                DataModule2.Table8Stjahr.AsString,
+                DataModule2.Table8Begjahr.AsString, 'S', 0, 0, 0, 'S');
               Inc(zeile);
             end;
             DataModule2.Table8.Next;
@@ -8358,15 +8526,15 @@ begin
           repeat
             if DataModule2.Table8Vater.AsInteger <> person then
             begin
-              GeschwisterFrame.SetzeZeilenAnzahl(zeile);
-              GeschwisterFrame.SetzeZeile(zeile,
-                TGeschwisterViewModel.Zeile(DataModule2.Table8Nummer.AsInteger,
-                  DataModule2.Table8Name.AsString,
-                  DataModule2.Table8Vornamen.AsString,
-                  DataModule2.Table8Gebjahr.AsString,
-                  DataModule2.Table8Taufjahr.AsString,
-                  DataModule2.Table8Stjahr.AsString,
-                  DataModule2.Table8Begjahr.AsString), 'S');
+              { Schritt 6: Rohdaten an die Kette; S-Zeilen bekommen ihr
+                Kennungsmerkmal wie das Original als Konstante mit. }
+              MeldeGeschwisterZeile(zeile, DataModule2.Table8Nummer.AsInteger,
+                DataModule2.Table8Name.AsString,
+                DataModule2.Table8Vornamen.AsString,
+                DataModule2.Table8Gebjahr.AsString,
+                DataModule2.Table8Taufjahr.AsString,
+                DataModule2.Table8Stjahr.AsString,
+                DataModule2.Table8Begjahr.AsString, 'S', 0, 0, 0, 'S');
               Inc(zeile);
             end;
             DataModule2.Table8.Next;
@@ -8388,53 +8556,52 @@ end;
 
 procedure TForm1.geschw(ANummer, AVater: Integer; AMutter, AVater2: Integer;
   AArt, AText: string; var A1, A2: string; var A3: Integer);
-var
-  kennung: string;
 begin
   { Die Geschwister der Person werden gesucht.  Die Tabelle der Verbindungen
     (Table8) steht dabei auf dem ersten Kind; sie wird hier durchlaufen.
 
     A1 sammelt die Nummern der Geschwister, A2 die Nummern der Eltern der
-    Geschwister und A3 zaehlt die Zeilen des Gitters. }
-  kennung := AText;
+    Geschwister und A3 zaehlt die Zeilen des Gitters.
+
+    Schritt 6: Der Host meldet nur die Zeilen-Rohdaten und die Kenngroessen
+    der Originalregel. Die G/H-Regel steht im ViewModel; der Zustand AAktuell
+    wird nicht mehr durchgereicht, weil die Kennung bei vater/mutter immer
+    frisch gebaut wird (AText steckt hier in der unverbrauchten Kette s5).
+    Die Zahlkette ist der neutrale AnhaengeNummerKette. }
   repeat
     if DataModule2.Table8.FieldByName(AArt).AsInteger <> AVater2 then
       Break;
 
     if DataModule2.Table8Nummer.AsInteger <> ANummer then
     begin
-      A1 := TGeschwisterViewModel.NummernKette(
+      A1 := AnhaengeNummerKette(
         DataModule2.Table8Nummer.AsInteger, A1);
 
       if AArt = 'vater' then
       begin
         if DataModule2.Table8Vater.AsInteger > 0 then
-          A2 := TGeschwisterViewModel.NummernKette(
+          A2 := AnhaengeNummerKette(
             DataModule2.Table8Vater.AsInteger, A2);
       end;
 
       if AArt = 'mutter' then
       begin
         if DataModule2.Table8Mutter.AsInteger > 0 then
-          A2 := TGeschwisterViewModel.NummernKette(
+          A2 := AnhaengeNummerKette(
             DataModule2.Table8Mutter.AsInteger, A2);
       end;
 
-      { "G" stands for a full sibling, "H" for a half sibling. The view
-        model decides; the frame renders the five columns. }
-      kennung := TGeschwisterViewModel.Kennung(AArt, AMutter,
+      { "G" steht fuer volle Geschwister, "H" fuer Halbgeschwister. Die G/H-
+        Regel steht im ViewModel, die Sicht schreibt die fuenf Spalten. }
+      MeldeGeschwisterZeile(A3, DataModule2.Table8Nummer.AsInteger,
+        DataModule2.Table8Name.AsString,
+        DataModule2.Table8Vornamen.AsString,
+        DataModule2.Table8Gebjahr.AsString,
+        DataModule2.Table8Taufjahr.AsString,
+        DataModule2.Table8Stjahr.AsString,
+        DataModule2.Table8Begjahr.AsString, AArt, AMutter,
         DataModule2.Table8Vater.AsInteger, DataModule2.Table8Mutter.AsInteger,
-        kennung);
-      GeschwisterFrame.SetzeZeilenAnzahl(A3);
-      GeschwisterFrame.SetzeZeile(A3,
-        TGeschwisterViewModel.Zeile(DataModule2.Table8Nummer.AsInteger,
-          DataModule2.Table8Name.AsString,
-          DataModule2.Table8Vornamen.AsString,
-          DataModule2.Table8Gebjahr.AsString,
-          DataModule2.Table8Taufjahr.AsString,
-          DataModule2.Table8Stjahr.AsString,
-          DataModule2.Table8Begjahr.AsString), kennung);
-
+        AText);
       Inc(A3);
     end;
 
@@ -9414,8 +9581,10 @@ begin
   for i := 0 to 4 do
     StringGrid3.ColWidths[i] := Round(StringGrid3.ColWidths[i] * Faktor);
 
-  GeschwisterFrame.SetzeZeilenhoehe(DBEdit2.Height - 2);
-  GeschwisterFrame.SkaliereSpalten(Faktor);
+  { Schritt 6: Geometrie des Geschwister-Frames wird ueber die Kette
+    gemeldet; die Sicht skaliert und setzt die Zeilenhoehe selbst. }
+  MeldeGeschwisterZeilenhoehe(DBEdit2.Height - 2);
+  MeldeGeschwisterSkalieren(Faktor);
 
   StringGrid5.DefaultRowHeight := DBEdit2.Height - 2;
   for i := 0 to 3 do
@@ -9644,6 +9813,40 @@ begin
   DataModule2.Table5.Edit;
 end;
 
+destructor TForm1.Destroy;
+begin
+  { Die eigenen Komponenten zuerst freigeben: alle Frames bestellen ihre
+    ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
+    hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
+  inherited Destroy;
+  FAdresseTitel.Free;
+  FAdresseTitel := nil;
+  FTextTitel.Free;
+  FTextTitel := nil;
+  FGeschwisterTitel.Free;
+  FGeschwisterTitel := nil;
+  FGeschwisterLeeren.Free;
+  FGeschwisterLeeren := nil;
+  FGeschwisterZeilen.Free;
+  FGeschwisterZeilen := nil;
+  FGeschwisterSkalieren.Free;
+  FGeschwisterSkalieren := nil;
+  FGeschwisterZeilenhoehe.Free;
+  FGeschwisterZeilenhoehe := nil;
+  FGeschwisterSpaltenbreiten.Free;
+  FGeschwisterSpaltenbreiten := nil;
+  FGalerieKontext.Free;
+  FGalerieKontext := nil;
+  FGalerieVerlassen.Free;
+  FGalerieVerlassen := nil;
+  FSucheQuelle.Free;
+  FSucheQuelle := nil;
+  FSucheTitel.Free;
+  FSucheTitel := nil;
+  FSucheZustand.Free;
+  FSucheZustand := nil;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 begin
   { B4.1: the original OnCreate is kept as a list of named steps. The call
@@ -9654,9 +9857,24 @@ begin
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
+  FSucheZustand := TSucheZustandListe.Create; { W3-Zielarchitektur Schritt 2 }
+  FSucheTitel := TSucheTitelListe.Create;   { W3-Zielarchitektur Schritt 3 }
+  FSucheQuelle := TSucheQuellenListe.Create;{ W3-Zielarchitektur Schritt 3 }
+  FAdresseTitel := TAdresseTitelListe.Create;{ W3-Zielarchitektur Schritt 4 }
+  FTextTitel := TTextTitelListe.Create;{ W3-Zielarchitektur Schritt 5 }
+  FGeschwisterTitel := TGeschwisterTitelListe.Create; { W3-Zielarchitektur Schritt 6 }
+  FGeschwisterLeeren := TGeschwisterLeerenListe.Create;{ W3-Zielarchitektur Schritt 6 }
+  FGeschwisterZeilen := TGeschwisterZeilenListe.Create;{ W3-Zielarchitektur Schritt 6 }
+  FGeschwisterSkalieren := TGeschwisterSkalierenListe.Create;{ W3-Zielarchitektur Schritt 6 }
+  FGeschwisterZeilenhoehe := TGeschwisterZeilenhoeheListe.Create;{ W3-Zielarchitektur Schritt 6 }
+  FGeschwisterSpaltenbreiten := TGeschwisterSpaltenbreitenListe.Create;{ W3-Zielarchitektur Schritt 6 }
+  FGalerieKontext := TBilderGalerieKontextListe.Create;{ W3-Zielarchitektur Schritt 7 }
+  FGalerieVerlassen := TBilderGalerieVerlassenListe.Create;{ W3-Zielarchitektur Schritt 7 }
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
+  VerdrahteGeschwisterFrame;             { UI, BDE-Datenbindung des Geschwister-Frames }
+  VerdrahteGalerieFrame;                 { UI, Ereigniskette der Bildergalerie }
   PruefeDrucker;                         { UI }
   InitialisiereGridsUndEditfelder;       { UI, BDE-Passwort an Originalstelle }
   LadeVersionsdaten;                     { Einstellungen/UI }
@@ -10149,12 +10367,12 @@ end;
 
 procedure TForm1.TabSheet6Enter(Sender: TObject);
 begin
-  { W3 continuation: the frame renders the title; the view model keeps the
-    original priority birth/baptism/death/burial and the exact spacing. }
-  TextFrame.SetzeTitel(TTextViewModel.Titel(
-    DataModule2.Table1Name.AsString, DataModule2.Table1Vornamen.AsString,
-    DataModule2.Table1Gebjahr.AsString, DataModule2.Table1Taufjahr.AsString,
-    DataModule2.Table1Stjahr.AsString, DataModule2.Table1Begjahr.AsString));
+  { Schritt 5: der Host meldet nur die Rohdaten. Die Originalregel steht im
+    ViewModel, den Satz setzt der View selbst in sein Label. }
+  MeldeTextTitel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString, DataModule2.Table1Gebjahr.AsString,
+    DataModule2.Table1Taufjahr.AsString, DataModule2.Table1Stjahr.AsString,
+    DataModule2.Table1Begjahr.AsString);
 end;
 
 procedure TForm1.IDslschen1Click(Sender: TObject);
@@ -13478,9 +13696,8 @@ begin
     DataModule2.Table9.Open;
     DataModule2.Table9.IndexName := '';
     if DataModule2.Table9.FindKey([gIntWert18]) then
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelVater(
-        DataModule2.Table1Name.AsString,
-        DataModule2.Table1Vornamen.AsString));
+      MeldeSucheTitel(staVater, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;
@@ -13536,9 +13753,8 @@ begin
     DataModule2.Table9.Open;
     DataModule2.Table9.IndexName := '';
     if DataModule2.Table9.FindKey([gIntWert18]) then
-      SucheFrame.SetzeTitel(TSucheViewModel.TitelMutter(
-        DataModule2.Table1Name.AsString,
-        DataModule2.Table1Vornamen.AsString));
+      MeldeSucheTitel(staMutter, DataModule2.Table1Name.AsString,
+        DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;

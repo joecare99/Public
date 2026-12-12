@@ -17,6 +17,15 @@ type
     procedure TestAcceptedWorkflowWritesHeaderAndClosesWriter;
     procedure TestCancelledWorkflowCreatesNoSourceOrWriter;
     procedure TestSourceCreationFailurePreservesExistingOutput;
+    procedure TestGlobalFactoryRejectsChangedSourceBeforeWriter;
+    procedure TestGlobalFactoryPreservesCancellationWithoutModule;
+    procedure TestGlobalFactoryRejectsDestroyedModule;
+    procedure TestGlobalFactoryExportsFromUnchangedModule;
+    procedure TestGlobalFactoryRejectsInactiveSourceBeforeWriter;
+    procedure TestGlobalFactoryCharacterizesInPlaceRebinding;
+    procedure TestGlobalFactoryRejectsDestroyedBinding;
+    procedure TestGlobalFactoryCharacterizesConnectionTargetChange;
+    procedure TestGlobalFactoryCharacterizesSamePathReplacement;
     procedure TestMissingSourceDoesNotCreateOutput;
     procedure TestStagedExportPreservesOutputOnIterationFailure;
     procedure TestStagedExportPreservesOutputOnWriteFailure;
@@ -29,7 +38,9 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Unit18, Unit18ExportWorkflow,
+  Classes, SysUtils, Forms, Cmp_SQLTable, SQLite3Conn, SQLDB,
+  GenealogyDataModule, Unit18, Unit18DataSetExportSource,
+  Unit18GlobalDataSetExportSource, Unit18ExportWorkflow,
   Unit18SaveDialogWorkflow, Unit18SaveWorkflow;
 
 type
@@ -40,6 +51,7 @@ type
     CurrentFilterIndex: Integer;
     CurrentDefaultExt: string;
     Calls: string;
+    OnExecute: TNotifyEvent;
     FilterIndexWhenExecuted: Integer;
     DefaultExtWhenExecuted: string;
     procedure SetFilterIndex(Value: Integer);
@@ -124,6 +136,124 @@ type
     function CreateTextWriterFactory: IUnit18TextWriterFactory; override;
   end;
 
+  TDialogModuleChange = class
+    OldModule: TGenealogyDataModule;
+    NewModule: TGenealogyDataModule;
+    ChangeKind: Integer;
+    procedure Execute(Sender: TObject);
+  end;
+
+  TDialogDataSetRebind = class
+    DataSet: Cmp_SQLTable.TSQLTable;
+    OriginalConnection, OtherConnection: TSQLite3Connection;
+    OriginalTransaction, OtherTransaction: TSQLTransaction;
+    AlternateTransaction: TSQLTransaction;
+    ChangeKind: Integer;
+    ReturnToOriginal: Boolean;
+    RebindCount: Integer;
+    procedure Bind(Connection: TSQLite3Connection; Transaction: TSQLTransaction);
+    procedure Execute(Sender: TObject);
+  end;
+
+  TDialogConnectionTargetChange = class
+    DataSet: Cmp_SQLTable.TSQLTable;
+    Connection: TSQLite3Connection;
+    Transaction: TSQLTransaction;
+    OriginalTarget, OtherTarget: string;
+    ReturnToOriginal: Boolean;
+    ChangeCount: Integer;
+    procedure Retarget(const Target: string);
+    procedure Execute(Sender: TObject);
+  end;
+
+  TDialogDatabaseFileReplacement = class
+    DataSet: Cmp_SQLTable.TSQLTable;
+    Connection: TSQLite3Connection;
+    Transaction: TSQLTransaction;
+    TargetPath, ReplacementPath, OriginalPath: string;
+    procedure Execute(Sender: TObject);
+  end;
+
+procedure TDialogDatabaseFileReplacement.Execute(Sender: TObject);
+begin
+  DataSet.Close;
+  if Transaction.Active then Transaction.Commit;
+  Connection.Connected := False;
+  if not RenameFile(TargetPath, OriginalPath) then
+    raise Exception.Create('Could not retain the synthetic original database.');
+  if not RenameFile(ReplacementPath, TargetPath) then
+    raise Exception.Create('Could not install the synthetic replacement database.');
+  Connection.Connected := True;
+  DataSet.Open;
+end;
+
+procedure TDialogConnectionTargetChange.Retarget(const Target: string);
+begin
+  DataSet.Close;
+  if Transaction.Active then Transaction.Commit;
+  Connection.Connected := False;
+  Connection.DatabaseName := Target;
+  Connection.Connected := True;
+  DataSet.Open;
+  Inc(ChangeCount);
+end;
+
+procedure TDialogConnectionTargetChange.Execute(Sender: TObject);
+begin
+  Retarget(OtherTarget);
+  if ReturnToOriginal then Retarget(OriginalTarget);
+end;
+
+procedure TDialogDataSetRebind.Bind(Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction);
+begin
+  DataSet.Close;
+  if (DataSet.Transaction <> nil) and
+    (DataSet.Transaction <> Transaction) and DataSet.Transaction.Active then
+    TSQLTransaction(DataSet.Transaction).Commit;
+  DataSet.Transaction := nil;
+  DataSet.Database := Connection;
+  DataSet.Transaction := Transaction;
+  DataSet.Open;
+  Inc(RebindCount);
+end;
+
+procedure TDialogDataSetRebind.Execute(Sender: TObject);
+begin
+  case ChangeKind of
+    0:
+      begin
+        Bind(OtherConnection, OtherTransaction);
+        if ReturnToOriginal then
+          Bind(OriginalConnection, OriginalTransaction);
+      end;
+    1: Bind(OriginalConnection, AlternateTransaction);
+    2:
+      begin
+        DataSet.Close;
+        DataSet.TableName := 'synthetic_alternate';
+        DataSet.Open;
+        Inc(RebindCount);
+      end;
+    3: Bind(OriginalConnection, OriginalTransaction);
+  end;
+end;
+
+procedure TDialogModuleChange.Execute(Sender: TObject);
+begin
+  case ChangeKind of
+    0: DataModule2 := NewModule;
+    1: OldModule.Table16 := NewModule.Table16;
+    2: FreeAndNil(OldModule.Table16);
+    3:
+      begin
+        DataModule2 := nil;
+        FreeAndNil(OldModule);
+      end;
+    4: OldModule.Table16.Close;
+  end;
+end;
+
 procedure TFakeUnit18SaveDialog.SetFilterIndex(Value: Integer);
 begin
   Calls := Calls + 'F';
@@ -135,6 +265,8 @@ begin
   Calls := Calls + 'E';
   FilterIndexWhenExecuted := CurrentFilterIndex;
   DefaultExtWhenExecuted := CurrentDefaultExt;
+  if Assigned(OnExecute) then
+    OnExecute(Self);
   Result := Accepted;
 end;
 
@@ -568,6 +700,1059 @@ begin
     WriterFactoryInterface := nil;
     SourceFactoryInterface := nil;
     DialogInterface := nil;
+  end;
+end;
+
+function CreateSyntheticExportModule: TGenealogyDataModule;
+begin
+  Result := TGenealogyDataModule.CreateNew(nil);
+  try
+    Result.Table16 := Cmp_SQLTable.TSQLTable.Create(Result);
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryRejectsChangedSourceBeforeWriter;
+var
+  PreviousModule, OldModule, NewModule: TGenealogyDataModule;
+  OriginalDataSet: Cmp_SQLTable.TSQLTable;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Source: IUnit18ExportSource;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogModuleChange;
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Kind: Integer;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  try
+    Connection := TSQLite3Connection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.DatabaseName := ':memory:';
+    Connection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    Query.SQL.Text := 'create table original_source (value integer)';
+    Query.ExecSQL;
+    Transaction.Commit;
+    for Kind := 0 to 3 do
+    begin
+      OldModule := nil;
+      NewModule := nil;
+      Change := nil;
+      DialogInterface := nil;
+      Factory := nil;
+      WriterInterface := nil;
+      Source := nil;
+      try
+        OldModule := CreateSyntheticExportModule;
+        NewModule := CreateSyntheticExportModule;
+        if Kind < 2 then
+        begin
+          OldModule.Table16.Database := Connection;
+          OldModule.Table16.Transaction := Transaction;
+          OldModule.Table16.TableName := 'original_source';
+          OldModule.Table16.Open;
+        end;
+        if Kind = 3 then
+          FreeAndNil(OldModule.Table16);
+        OriginalDataSet := OldModule.Table16;
+        DataModule2 := OldModule;
+        Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+        Change := TDialogModuleChange.Create;
+        Change.OldModule := OldModule;
+        Change.NewModule := NewModule;
+        if Kind = 3 then Change.ChangeKind := 1
+        else Change.ChangeKind := Kind;
+        Dialog := TFakeUnit18SaveDialog.Create;
+        DialogInterface := Dialog;
+        Dialog.Accepted := True;
+        Dialog.CurrentFileName := 'synthetic.txt';
+        Dialog.OnExecute := @Change.Execute;
+        Writer := TFakeUnit18TextWriterFactory.Create;
+        WriterInterface := Writer;
+        Rejected := False;
+        try
+          RunUnit18SaveWorkflow(DialogInterface, Factory, WriterInterface, nil);
+        except
+          on EUnit18ExportSourceUnavailable do Rejected := True;
+        end;
+        AssertTrue('Changed source must be rejected, case ' + IntToStr(Kind),
+          Rejected);
+        AssertEquals('A rejected source must not create a writer.', 0,
+          Writer.CreateCount);
+        if Kind < 2 then
+        begin
+          DataModule2 := OldModule;
+          OldModule.Table16 := OriginalDataSet;
+          Source := Factory.CreateSource;
+          AssertTrue('The restored original source must remain usable.',
+            Source <> nil);
+        end;
+      finally
+        DataModule2 := nil;
+        Source := nil;
+        WriterInterface := nil;
+        Factory := nil;
+        DialogInterface := nil;
+        Change.Free;
+        OldModule.Free;
+        NewModule.Free;
+      end;
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryRejectsInactiveSourceBeforeWriter;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogModuleChange;
+  Scenario: Integer;
+  Rejected, Cancelled: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Module := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Change := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  try
+    Module := CreateSyntheticExportModule;
+    Connection := TSQLite3Connection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.DatabaseName := ':memory:';
+    Connection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    Query.SQL.Text := 'create table synthetic_export (value integer)';
+    Query.ExecSQL;
+    Transaction.Commit;
+    Module.Table16.Database := Connection;
+    Module.Table16.Transaction := Transaction;
+    Module.Table16.TableName := 'synthetic_export';
+    DataModule2 := Module;
+    Change := TDialogModuleChange.Create;
+    Change.OldModule := Module;
+    Change.ChangeKind := 4;
+    for Scenario := 0 to 3 do
+    begin
+      if Scenario >= 2 then
+        Module.Table16.Open
+      else
+        Module.Table16.Close;
+      Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+      Dialog := TFakeUnit18SaveDialog.Create;
+      DialogInterface := Dialog;
+      Dialog.Accepted := (Scenario mod 2) = 0;
+      Dialog.CurrentFileName := 'synthetic.txt';
+      if Scenario >= 2 then Dialog.OnExecute := @Change.Execute;
+      Writer := TFakeUnit18TextWriterFactory.Create;
+      WriterInterface := Writer;
+      Rejected := False;
+      Cancelled := False;
+      try
+        Cancelled := not RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate);
+      except
+        on EUnit18ExportSourceUnavailable do Rejected := True;
+      end;
+      AssertEquals('No writer may be created for an inactive source.',
+        0, Writer.CreateCount);
+      if Dialog.Accepted then
+        AssertTrue('The inactive source must be rejected.', Rejected)
+      else
+        AssertTrue('Cancellation must remain possible.',
+          Cancelled and not Rejected);
+      AssertFalse(Module.Table16.Active);
+      WriterInterface := nil;
+      DialogInterface := nil;
+      Factory := nil;
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    DialogInterface := nil;
+    Factory := nil;
+    Change.Free;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryPreservesCancellationWithoutModule;
+var
+  PreviousModule, NewModule: TGenealogyDataModule;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogModuleChange;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  NewModule := nil;
+  Change := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  try
+    DataModule2 := nil;
+    Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+    NewModule := CreateSyntheticExportModule;
+    Change := TDialogModuleChange.Create;
+    Change.NewModule := NewModule;
+    Change.ChangeKind := 0;
+    Dialog := TFakeUnit18SaveDialog.Create;
+    DialogInterface := Dialog;
+    Dialog.OnExecute := @Change.Execute;
+    Dialog.Accepted := False;
+    Writer := TFakeUnit18TextWriterFactory.Create;
+    WriterInterface := Writer;
+    AssertFalse('Cancellation must work without an initial module.',
+      RunUnit18SaveWorkflow(DialogInterface, Factory, WriterInterface, nil));
+    AssertEquals(0, Writer.CreateCount);
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := 'synthetic.txt';
+    Rejected := False;
+    try
+      RunUnit18SaveWorkflow(DialogInterface, Factory, WriterInterface, nil);
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('A factory without an original module must not adopt a later one.',
+      Rejected);
+    AssertEquals(0, Writer.CreateCount);
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    Factory := nil;
+    DialogInterface := nil;
+    Change.Free;
+    NewModule.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.TestGlobalFactoryRejectsDestroyedModule;
+var
+  PreviousModule, OldModule: TGenealogyDataModule;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogModuleChange;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  OldModule := nil;
+  Change := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  try
+    OldModule := CreateSyntheticExportModule;
+    DataModule2 := OldModule;
+    Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+    Change := TDialogModuleChange.Create;
+    Change.OldModule := OldModule;
+    Change.ChangeKind := 3;
+    Dialog := TFakeUnit18SaveDialog.Create;
+    DialogInterface := Dialog;
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := 'synthetic.txt';
+    Dialog.OnExecute := @Change.Execute;
+    Writer := TFakeUnit18TextWriterFactory.Create;
+    WriterInterface := Writer;
+    Rejected := False;
+    try
+      RunUnit18SaveWorkflow(DialogInterface, Factory, WriterInterface, nil);
+    except
+      on EUnit18ExportSourceUnavailable do Rejected := True;
+    end;
+    AssertTrue('A destroyed original module must be rejected.', Rejected);
+    AssertEquals(0, Writer.CreateCount);
+  finally
+    if Change <> nil then OldModule := Change.OldModule;
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    Factory := nil;
+    DialogInterface := nil;
+    Change.Free;
+    OldModule.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.TestGlobalFactoryExportsFromUnchangedModule;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Module := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  try
+    Module := CreateSyntheticExportModule;
+    Connection := TSQLite3Connection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.DatabaseName := ':memory:';
+    Connection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Connection.Connected := True;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    Query.SQL.Text := 'create table synthetic_export (Nummer integer, ' +
+      'Name varchar(40), Gebtag varchar(10), Gebmonat varchar(10), ' +
+      'Gebjahr varchar(10), Gebort varchar(40), Sttag varchar(10), ' +
+      'Stmonat varchar(10), Stjahr varchar(10), Stort varchar(40), ' +
+      'Htag varchar(10), Hmonat varchar(10), Hjahr varchar(10), ' +
+      'Hort varchar(40), Hname varchar(40))';
+    Query.ExecSQL;
+    Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+      'values (101, ''synthetic-old'')';
+    Query.ExecSQL;
+    Transaction.Commit;
+    Module.Table16.Database := Connection;
+    Module.Table16.Transaction := Transaction;
+    Module.Table16.TableName := 'synthetic_export';
+    Module.Table16.Open;
+    DataModule2 := Module;
+    Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+    Dialog := TFakeUnit18SaveDialog.Create;
+    DialogInterface := Dialog;
+    Dialog.Accepted := True;
+    Dialog.CurrentFileName := 'synthetic.txt';
+    Writer := TFakeUnit18TextWriterFactory.Create;
+    WriterInterface := Writer;
+    AssertTrue('The unchanged source must still export.',
+      RunUnit18SaveWorkflow(DialogInterface, Factory, WriterInterface, @PreserveDate));
+    AssertEquals(1, Writer.CreateCount);
+    AssertEquals(3, Writer.Writer.Lines.Count);
+    AssertEquals(Unit18ExportHeader, Writer.Writer.Lines[0]);
+    AssertTrue('The original synthetic row must reach the writer.',
+      Pos('synthetic-old', Writer.Writer.Lines[2]) > 0);
+    AssertTrue(Writer.Writer.Closed);
+    Factory := nil;
+    AssertTrue('Releasing the factory must not close its borrowed dataset.',
+      Module.Table16.Active);
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    Factory := nil;
+    DialogInterface := nil;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryCharacterizesInPlaceRebinding;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  OriginalDataSet: Cmp_SQLTable.TSQLTable;
+  Connections: array[0..1] of TSQLite3Connection;
+  Transactions: array[0..1] of TSQLTransaction;
+  AlternateTransaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogDataSetRebind;
+  I, Scenario: Integer;
+  Rejected, Cancelled: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Module := nil;
+  Query := nil;
+  Change := nil;
+  AlternateTransaction := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  for I := 0 to 1 do
+  begin
+    Connections[I] := nil;
+    Transactions[I] := nil;
+  end;
+  try
+    Module := CreateSyntheticExportModule;
+    OriginalDataSet := Module.Table16;
+    Query := TSQLQuery.Create(nil);
+    for I := 0 to 1 do
+    begin
+      Connections[I] := TSQLite3Connection.Create(nil);
+      Transactions[I] := TSQLTransaction.Create(nil);
+      Connections[I].DatabaseName := ':memory:';
+      Connections[I].OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+      Connections[I].Transaction := Transactions[I];
+      Transactions[I].Database := Connections[I];
+      Connections[I].Connected := True;
+      Query.Database := Connections[I];
+      Query.Transaction := Transactions[I];
+      Query.SQL.Text := 'create table synthetic_export (Nummer integer, ' +
+        'Name varchar(40), Gebtag varchar(10), Gebmonat varchar(10), ' +
+        'Gebjahr varchar(10), Gebort varchar(40), Sttag varchar(10), ' +
+        'Stmonat varchar(10), Stjahr varchar(10), Stort varchar(40), ' +
+        'Htag varchar(10), Hmonat varchar(10), Hjahr varchar(10), ' +
+        'Hort varchar(40), Hname varchar(40))';
+      Query.ExecSQL;
+      if I = 0 then
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (101, ''synthetic-old'')'
+      else
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (202, ''synthetic-new'')';
+      Query.ExecSQL;
+      if I = 0 then
+      begin
+        Query.SQL.Text := 'create table synthetic_alternate as ' +
+          'select * from synthetic_export';
+        Query.ExecSQL;
+      end;
+      Transactions[I].Commit;
+      Query.Transaction := nil;
+      Query.Database := nil;
+    end;
+    Module.Table16.TableName := 'synthetic_export';
+    Change := TDialogDataSetRebind.Create;
+    Change.DataSet := Module.Table16;
+    Change.OriginalConnection := Connections[0];
+    Change.OriginalTransaction := Transactions[0];
+    Change.OtherConnection := Connections[1];
+    Change.OtherTransaction := Transactions[1];
+    AlternateTransaction := TSQLTransaction.Create(nil);
+    AlternateTransaction.Database := Connections[0];
+    Change.AlternateTransaction := AlternateTransaction;
+    DataModule2 := Module;
+    for Scenario := 0 to 8 do
+    begin
+      Module.Table16.Close;
+      Module.Table16.TableName := 'synthetic_export';
+      Change.Bind(Connections[0], Transactions[0]);
+      if Scenario in [5, 8] then
+      begin
+        Module.Table16.Close;
+        Module.Table16.Transaction := nil;
+        Module.Table16.Database := nil;
+      end
+      else if Scenario = 7 then Module.Table16.Close;
+      Change.RebindCount := 0;
+      Change.ReturnToOriginal := Scenario = 1;
+      case Scenario of
+        3: Change.ChangeKind := 1;
+        4, 6: Change.ChangeKind := 2;
+        5, 7, 8: Change.ChangeKind := 3;
+      else
+        Change.ChangeKind := 0;
+      end;
+      Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+      Dialog := TFakeUnit18SaveDialog.Create;
+      DialogInterface := Dialog;
+      Dialog.Accepted := not (Scenario in [2, 6, 8]);
+      Dialog.CurrentFileName := 'synthetic.txt';
+      Dialog.OnExecute := @Change.Execute;
+      Writer := TFakeUnit18TextWriterFactory.Create;
+      WriterInterface := Writer;
+      Rejected := False;
+      Cancelled := False;
+      try
+        Cancelled := not RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate);
+      except
+        on EUnit18ExportSourceUnavailable do Rejected := True;
+      end;
+      if Scenario in [2, 6, 8] then
+      begin
+        AssertTrue('Cancel must not validate the changed binding.',
+          Cancelled and not Rejected);
+        AssertEquals(0, Writer.CreateCount);
+      end
+      else if Scenario in [1, 7] then
+      begin
+        AssertFalse(Cancelled or Rejected);
+        AssertEquals(1, Writer.CreateCount);
+        AssertEquals(3, Writer.Writer.Lines.Count);
+        AssertTrue('The original source must be used.',
+          Pos('synthetic-old', Writer.Writer.Lines[2]) > 0);
+      end
+      else
+      begin
+        AssertTrue('Changed binding must be rejected, case ' +
+          IntToStr(Scenario), Rejected);
+        AssertEquals('No writer for a changed binding.', 0, Writer.CreateCount);
+      end;
+      AssertTrue('The module and dataset identities must remain unchanged.',
+        (DataModule2 = Module) and (Module.Table16 = OriginalDataSet));
+      if Scenario = 1 then
+      begin
+        AssertEquals(2, Change.RebindCount);
+        AssertTrue(Module.Table16.Database = Connections[0]);
+      end
+      else if Scenario in [0, 2] then
+      begin
+        AssertEquals(1, Change.RebindCount);
+        AssertTrue(Module.Table16.Database = Connections[1]);
+      end
+      else AssertEquals(1, Change.RebindCount);
+      WriterInterface := nil;
+      DialogInterface := nil;
+      Factory := nil;
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    DialogInterface := nil;
+    Factory := nil;
+    Change.Free;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    AlternateTransaction.Free;
+    for I := 0 to 1 do
+    begin
+      Transactions[I].Free;
+      Connections[I].Free;
+    end;
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryCharacterizesConnectionTargetChange;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  OriginalDataSet: Cmp_SQLTable.TSQLTable;
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Change: TDialogConnectionTargetChange;
+  Directory: string;
+  Paths: array[0..1] of string;
+  I, Scenario: Integer;
+  Rejected, Cancelled: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Directory := CreateExportTestDirectory;
+  Paths[0] := IncludeTrailingPathDelimiter(Directory) + 'first.sqlite';
+  Paths[1] := IncludeTrailingPathDelimiter(Directory) + 'second.sqlite';
+  Module := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Change := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  try
+    Module := CreateSyntheticExportModule;
+    OriginalDataSet := Module.Table16;
+    Connection := TSQLite3Connection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.OpenFlags := [sofReadWrite, sofCreate];
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    for I := 0 to 1 do
+    begin
+      Connection.DatabaseName := Paths[I];
+      Connection.Connected := True;
+      Query.SQL.Text := 'create table synthetic_export (Nummer integer, ' +
+        'Name varchar(40), Gebtag varchar(10), Gebmonat varchar(10), ' +
+        'Gebjahr varchar(10), Gebort varchar(40), Sttag varchar(10), ' +
+        'Stmonat varchar(10), Stjahr varchar(10), Stort varchar(40), ' +
+        'Htag varchar(10), Hmonat varchar(10), Hjahr varchar(10), ' +
+        'Hort varchar(40), Hname varchar(40))';
+      Query.ExecSQL;
+      if I = 0 then
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (101, ''synthetic-old'')'
+      else
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (202, ''synthetic-new'')';
+      Query.ExecSQL;
+      Transaction.Commit;
+      Connection.Connected := False;
+    end;
+    Query.Free;
+    Query := nil;
+    Connection.OpenFlags := [sofReadWrite];
+    Connection.DatabaseName := Paths[0];
+    Connection.Connected := True;
+    Module.Table16.Database := Connection;
+    Module.Table16.Transaction := Transaction;
+    Module.Table16.TableName := 'synthetic_export';
+    Module.Table16.Open;
+    DataModule2 := Module;
+    Change := TDialogConnectionTargetChange.Create;
+    Change.DataSet := Module.Table16;
+    Change.Connection := Connection;
+    Change.Transaction := Transaction;
+    Change.OriginalTarget := Paths[0];
+    Change.OtherTarget := Paths[1];
+    for Scenario := 0 to 5 do
+    begin
+      if Connection.DatabaseName <> Paths[0] then Change.Retarget(Paths[0]);
+      if Scenario in [3, 4] then
+      begin
+        Module.Table16.Close;
+        if Transaction.Active then Transaction.Commit;
+        Connection.Connected := False;
+        Connection.DatabaseName := '';
+      end;
+      Change.ChangeCount := 0;
+      Change.ReturnToOriginal := Scenario = 1;
+      Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+      Dialog := TFakeUnit18SaveDialog.Create;
+      DialogInterface := Dialog;
+      Dialog.Accepted := not (Scenario in [2, 4]);
+      Dialog.CurrentFileName := 'synthetic.txt';
+      if Scenario <> 5 then Dialog.OnExecute := @Change.Execute;
+      Writer := TFakeUnit18TextWriterFactory.Create;
+      WriterInterface := Writer;
+      Rejected := False;
+      Cancelled := False;
+      try
+        Cancelled := not RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate);
+      except
+        on EUnit18ExportSourceUnavailable do Rejected := True;
+      end;
+      if Scenario in [2, 4] then
+      begin
+        AssertTrue('Cancellation must not validate the target.',
+          Cancelled and not Rejected);
+        AssertEquals(0, Writer.CreateCount);
+      end
+      else if Scenario in [1, 5] then
+      begin
+        AssertFalse(Cancelled or Rejected);
+        AssertEquals(1, Writer.CreateCount);
+        AssertEquals(3, Writer.Writer.Lines.Count);
+        AssertTrue('The original target row must be exported.',
+          Pos('synthetic-old', Writer.Writer.Lines[2]) > 0);
+      end
+      else
+      begin
+        AssertTrue('Changed target must be rejected, case ' +
+          IntToStr(Scenario), Rejected);
+        AssertEquals('No writer for a changed target.', 0, Writer.CreateCount);
+      end;
+      AssertTrue((DataModule2 = Module) and (Module.Table16 = OriginalDataSet));
+      AssertTrue(Module.Table16.Database = Connection);
+      AssertTrue(Module.Table16.Transaction = Transaction);
+      if Scenario = 5 then AssertEquals(0, Change.ChangeCount)
+      else if Scenario = 1 then AssertEquals(2, Change.ChangeCount)
+      else AssertEquals(1, Change.ChangeCount);
+      if Scenario in [1, 5] then AssertEquals(Paths[0], Connection.DatabaseName)
+      else AssertEquals(Paths[1], Connection.DatabaseName);
+      WriterInterface := nil;
+      DialogInterface := nil;
+      Factory := nil;
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    DialogInterface := nil;
+    Factory := nil;
+    Change.Free;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    for I := 0 to 1 do
+      if FileExists(Paths[I]) and not DeleteFile(Paths[I]) then
+        raise Exception.Create('Could not remove a synthetic SQLite database.');
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove the synthetic SQLite directory.');
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryCharacterizesSamePathReplacement;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  OriginalDataSet: Cmp_SQLTable.TSQLTable;
+  Connection: TSQLite3Connection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Replacement: TDialogDatabaseFileReplacement;
+  Directory: string;
+  Paths: array[0..2] of string;
+  BeforeBytes: array[0..1] of TMemoryStream;
+  AfterBytes: TMemoryStream;
+  I, Scenario: Integer;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  Directory := CreateExportTestDirectory;
+  Paths[0] := IncludeTrailingPathDelimiter(Directory) + 'target.sqlite';
+  Paths[1] := IncludeTrailingPathDelimiter(Directory) + 'replacement.sqlite';
+  Paths[2] := IncludeTrailingPathDelimiter(Directory) + 'original.sqlite';
+  Module := nil;
+  Connection := nil;
+  Transaction := nil;
+  Query := nil;
+  Replacement := nil;
+  DialogInterface := nil;
+  Factory := nil;
+  WriterInterface := nil;
+  BeforeBytes[0] := nil;
+  BeforeBytes[1] := nil;
+  AfterBytes := nil;
+  try
+    Module := CreateSyntheticExportModule;
+    OriginalDataSet := Module.Table16;
+    Connection := TSQLite3Connection.Create(nil);
+    Transaction := TSQLTransaction.Create(nil);
+    Query := TSQLQuery.Create(nil);
+    Connection.OpenFlags := [sofReadWrite, sofCreate];
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Query.Database := Connection;
+    Query.Transaction := Transaction;
+    for I := 0 to 1 do
+    begin
+      Connection.DatabaseName := Paths[I];
+      Connection.Connected := True;
+      Query.SQL.Text := 'create table synthetic_export (Nummer integer, ' +
+        'Name varchar(40), Gebtag varchar(10), Gebmonat varchar(10), ' +
+        'Gebjahr varchar(10), Gebort varchar(40), Sttag varchar(10), ' +
+        'Stmonat varchar(10), Stjahr varchar(10), Stort varchar(40), ' +
+        'Htag varchar(10), Hmonat varchar(10), Hjahr varchar(10), ' +
+        'Hort varchar(40), Hname varchar(40))';
+      Query.ExecSQL;
+      if I = 0 then
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (101, ''synthetic-old'')'
+      else
+        Query.SQL.Text := 'insert into synthetic_export (Nummer, Name) ' +
+          'values (202, ''synthetic-new'')';
+      Query.ExecSQL;
+      Transaction.Commit;
+      Connection.Connected := False;
+      BeforeBytes[I] := TMemoryStream.Create;
+      BeforeBytes[I].LoadFromFile(Paths[I]);
+    end;
+    Query.Free;
+    Query := nil;
+    AfterBytes := TMemoryStream.Create;
+    Connection.OpenFlags := [sofReadWrite];
+    Connection.DatabaseName := Paths[0];
+    Connection.Connected := True;
+    Module.Table16.Database := Connection;
+    Module.Table16.Transaction := Transaction;
+    Module.Table16.TableName := 'synthetic_export';
+    Module.Table16.Open;
+    DataModule2 := Module;
+    Replacement := TDialogDatabaseFileReplacement.Create;
+    Replacement.DataSet := Module.Table16;
+    Replacement.Connection := Connection;
+    Replacement.Transaction := Transaction;
+    Replacement.TargetPath := Paths[0];
+    Replacement.ReplacementPath := Paths[1];
+    Replacement.OriginalPath := Paths[2];
+    for Scenario := 0 to 1 do
+    begin
+      Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+      Dialog := TFakeUnit18SaveDialog.Create;
+      DialogInterface := Dialog;
+      Dialog.Accepted := Scenario = 0;
+      Dialog.CurrentFileName := 'synthetic.txt';
+      Dialog.OnExecute := @Replacement.Execute;
+      Writer := TFakeUnit18TextWriterFactory.Create;
+      WriterInterface := Writer;
+      if Scenario = 0 then
+      begin
+        AssertTrue(RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate));
+        AssertEquals(1, Writer.CreateCount);
+        AssertEquals(3, Writer.Writer.Lines.Count);
+        AssertTrue('The replacement row is exported at the unchanged path.',
+          Pos('synthetic-new', Writer.Writer.Lines[2]) > 0);
+      end
+      else
+      begin
+        AssertFalse(RunUnit18SaveWorkflow(DialogInterface, Factory,
+          WriterInterface, @PreserveDate));
+        AssertEquals(0, Writer.CreateCount);
+        AssertEquals('synthetic-new', Module.Table16.FieldByName('Name').AsString);
+      end;
+      AssertTrue((DataModule2 = Module) and (Module.Table16 = OriginalDataSet));
+      AssertTrue((Module.Table16.Database = Connection) and
+        (Module.Table16.Transaction = Transaction));
+      AssertEquals(Paths[0], Connection.DatabaseName);
+      WriterInterface := nil;
+      DialogInterface := nil;
+      Factory := nil;
+      Module.Table16.Close;
+      if Transaction.Active then Transaction.Commit;
+      Connection.Connected := False;
+      for I := 0 to 1 do
+      begin
+        AfterBytes.Clear;
+        if I = 0 then AfterBytes.LoadFromFile(Paths[2])
+        else AfterBytes.LoadFromFile(Paths[0]);
+        AssertEquals('Synthetic database size changed.', BeforeBytes[I].Size,
+          AfterBytes.Size);
+        AssertTrue('Synthetic database bytes changed.',
+          CompareMem(BeforeBytes[I].Memory, AfterBytes.Memory, AfterBytes.Size));
+      end;
+      if not RenameFile(Paths[0], Paths[1]) or
+        not RenameFile(Paths[2], Paths[0]) then
+        raise Exception.Create('Could not restore the synthetic test files.');
+      Connection.Connected := True;
+      Module.Table16.Open;
+      AssertEquals('synthetic-old', Module.Table16.FieldByName('Name').AsString);
+    end;
+  finally
+    DataModule2 := PreviousModule;
+    WriterInterface := nil;
+    DialogInterface := nil;
+    Factory := nil;
+    Replacement.Free;
+    if Module <> nil then
+    begin
+      Module.Table16.Close;
+      Module.Table16.Transaction := nil;
+      Module.Table16.Database := nil;
+    end;
+    Module.Free;
+    Query.Free;
+    Transaction.Free;
+    Connection.Free;
+    BeforeBytes[0].Free;
+    BeforeBytes[1].Free;
+    AfterBytes.Free;
+    for I := 0 to 2 do
+      if FileExists(Paths[I]) and not DeleteFile(Paths[I]) then
+        raise Exception.Create('Could not remove a synthetic SQLite database.');
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove the synthetic SQLite directory.');
+  end;
+end;
+
+procedure TTestAHW52Unit18SaveDialogWorkflow.
+  TestGlobalFactoryRejectsDestroyedBinding;
+var
+  PreviousModule, Module: TGenealogyDataModule;
+  Connection, ReplacementConnection: TSQLite3Connection;
+  Transaction, ReplacementTransaction: TSQLTransaction;
+  Query: TSQLQuery;
+  Dialog: TFakeUnit18SaveDialog;
+  DialogInterface: IUnit18SaveDialog;
+  Factory: IUnit18ExportSourceFactory;
+  Writer: TFakeUnit18TextWriterFactory;
+  WriterInterface: IUnit18TextWriterFactory;
+  Scenario: Integer;
+  Rejected: Boolean;
+begin
+  Application.Initialize;
+  PreviousModule := DataModule2;
+  try
+    for Scenario := 0 to 1 do
+    begin
+      Module := nil;
+      Connection := nil;
+      ReplacementConnection := nil;
+      Transaction := nil;
+      ReplacementTransaction := nil;
+      Query := nil;
+      Factory := nil;
+      DialogInterface := nil;
+      WriterInterface := nil;
+      try
+        Module := CreateSyntheticExportModule;
+        Connection := TSQLite3Connection.Create(nil);
+        Transaction := TSQLTransaction.Create(nil);
+        Query := TSQLQuery.Create(nil);
+        Connection.DatabaseName := ':memory:';
+        Connection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+        Connection.Transaction := Transaction;
+        Transaction.Database := Connection;
+        Connection.Connected := True;
+        Query.Database := Connection;
+        Query.Transaction := Transaction;
+        Query.SQL.Text := 'create table synthetic_export (value integer)';
+        Query.ExecSQL;
+        Transaction.Commit;
+        Query.Free;
+        Query := nil;
+        Module.Table16.Database := Connection;
+        Module.Table16.Transaction := Transaction;
+        Module.Table16.TableName := 'synthetic_export';
+        Module.Table16.Open;
+        DataModule2 := Module;
+        Factory := TUnit18GlobalDataSetExportSourceFactory.Create;
+        Module.Table16.Close;
+        Module.Table16.Transaction := nil;
+        Module.Table16.Database := nil;
+        if Transaction.Active then Transaction.Commit;
+        if Scenario = 0 then
+        begin
+          FreeAndNil(Connection);
+          ReplacementConnection := TSQLite3Connection.Create(nil);
+          ReplacementConnection.DatabaseName := ':memory:';
+          ReplacementConnection.OpenFlags := [sofReadWrite, sofCreate, sofMemory];
+          ReplacementTransaction := TSQLTransaction.Create(nil);
+          ReplacementConnection.Transaction := ReplacementTransaction;
+          ReplacementTransaction.Database := ReplacementConnection;
+          ReplacementConnection.Connected := True;
+          Query := TSQLQuery.Create(nil);
+          Query.Database := ReplacementConnection;
+          Query.Transaction := ReplacementTransaction;
+          Query.SQL.Text := 'create table synthetic_export (value integer)';
+          Query.ExecSQL;
+          ReplacementTransaction.Commit;
+          Module.Table16.Database := ReplacementConnection;
+        end
+        else
+        begin
+          Connection.Transaction := nil;
+          FreeAndNil(Transaction);
+          ReplacementTransaction := TSQLTransaction.Create(nil);
+          Connection.Transaction := ReplacementTransaction;
+          ReplacementTransaction.Database := Connection;
+          Module.Table16.Database := Connection;
+        end;
+        Module.Table16.Transaction := ReplacementTransaction;
+        Module.Table16.Open;
+        Dialog := TFakeUnit18SaveDialog.Create;
+        DialogInterface := Dialog;
+        Dialog.Accepted := True;
+        Dialog.CurrentFileName := 'synthetic.txt';
+        Writer := TFakeUnit18TextWriterFactory.Create;
+        WriterInterface := Writer;
+        Rejected := False;
+        try
+          RunUnit18SaveWorkflow(DialogInterface, Factory, WriterInterface, nil);
+        except
+          on EUnit18ExportSourceUnavailable do Rejected := True;
+        end;
+        AssertTrue('Destroyed binding must be rejected, case ' +
+          IntToStr(Scenario), Rejected);
+        AssertEquals(0, Writer.CreateCount);
+        Factory := nil;
+        AssertTrue('Factory destruction must leave the new dataset active.',
+          Module.Table16.Active);
+      finally
+        DataModule2 := nil;
+        WriterInterface := nil;
+        DialogInterface := nil;
+        Factory := nil;
+        if Module <> nil then
+        begin
+          Module.Table16.Close;
+          Module.Table16.Transaction := nil;
+          Module.Table16.Database := nil;
+        end;
+        Module.Free;
+        Query.Free;
+        ReplacementTransaction.Free;
+        Transaction.Free;
+        ReplacementConnection.Free;
+        Connection.Free;
+      end;
+    end;
+  finally
+    DataModule2 := PreviousModule;
   end;
 end;
 
