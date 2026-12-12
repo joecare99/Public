@@ -759,6 +759,7 @@ type
     FParadoxTransaction: TSQLTransaction;
     FConfiguredSelectionQuery: TSQLQuery;
     FConfiguredSelectionSource: TDataSource;
+    FConfiguredNumberSearchActive: Boolean;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
   public
@@ -1472,60 +1473,66 @@ var
   Count: Integer;
 begin
   Result := cpnUnavailable;
-  if (ANumber <= 0) or (ASource = nil) or
-     (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then
-    Exit;
-  Query := FConfiguredSelectionQuery;
-  if Query.IsEmpty then Exit(cpnNotFound);
-  OriginalBookmark := Query.GetBookmark;
-  MatchBookmark := nil;
+  if FConfiguredNumberSearchActive then Exit;
+  FConfiguredNumberSearchActive := True;
   try
-    if not Query.BookmarkValid(OriginalBookmark) then
-      raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
-    NumberField := Query.FieldByName('Nummer');
-    Query.DisableControls;
+    if (ANumber <= 0) or (ASource = nil) or
+       (ASource <> FConfiguredSelectionSource) or
+       (FConfiguredSelectionQuery = nil) or
+       (ASource.DataSet <> FConfiguredSelectionQuery) or
+       not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+       FConfiguredSelectionQuery.CanModify then
+      Exit;
+    Query := FConfiguredSelectionQuery;
+    if Query.IsEmpty then Exit(cpnNotFound);
+    OriginalBookmark := Query.GetBookmark;
+    MatchBookmark := nil;
     try
+      if not Query.BookmarkValid(OriginalBookmark) then
+        raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
+      NumberField := Query.FieldByName('Nummer');
+      Query.DisableControls;
       try
-        Count := 0;
-        Query.First;
-        while not Query.EOF do
-        begin
-          if not NumberField.IsNull and (NumberField.AsLargeInt = ANumber) then
+        try
+          Count := 0;
+          Query.First;
+          while not Query.EOF do
           begin
-            Inc(Count);
-            if Count = 1 then MatchBookmark := Query.GetBookmark
-            else Break;
+            if not NumberField.IsNull and (NumberField.AsLargeInt = ANumber) then
+            begin
+              Inc(Count);
+              if Count = 1 then MatchBookmark := Query.GetBookmark
+              else Break;
+            end;
+            Query.Next;
           end;
-          Query.Next;
+          if Count = 1 then
+          begin
+            if not Query.BookmarkValid(MatchBookmark) then
+              raise EDatabaseError.Create('Der gefundene Datensatz ist nicht mehr verfuegbar.');
+            Query.GotoBookmark(MatchBookmark);
+            Result := cpnFound;
+          end
+          else
+          begin
+            Query.GotoBookmark(OriginalBookmark);
+            if Count = 0 then Result := cpnNotFound
+            else Result := cpnAmbiguous;
+          end;
+        except
+          if Query.Active and Query.BookmarkValid(OriginalBookmark) then
+            Query.GotoBookmark(OriginalBookmark);
+          raise;
         end;
-        if Count = 1 then
-        begin
-          if not Query.BookmarkValid(MatchBookmark) then
-            raise EDatabaseError.Create('Der gefundene Datensatz ist nicht mehr verfuegbar.');
-          Query.GotoBookmark(MatchBookmark);
-          Result := cpnFound;
-        end
-        else
-        begin
-          Query.GotoBookmark(OriginalBookmark);
-          if Count = 0 then Result := cpnNotFound
-          else Result := cpnAmbiguous;
-        end;
-      except
-        if Query.Active and Query.BookmarkValid(OriginalBookmark) then
-          Query.GotoBookmark(OriginalBookmark);
-        raise;
+      finally
+        Query.EnableControls;
       end;
     finally
-      Query.EnableControls;
+      Query.FreeBookmark(MatchBookmark);
+      Query.FreeBookmark(OriginalBookmark);
     end;
   finally
-    Query.FreeBookmark(MatchBookmark);
-    Query.FreeBookmark(OriginalBookmark);
+    FConfiguredNumberSearchActive := False;
   end;
 end;
 

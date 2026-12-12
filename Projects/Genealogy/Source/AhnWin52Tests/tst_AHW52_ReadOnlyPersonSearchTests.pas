@@ -130,6 +130,8 @@ type
     ControlsDisabledAfterNested: Boolean;
     NestedNumber, NumberAfterNested: LongInt;
     NestedResult: TConfiguredPersonNumberResult;
+    OtherModule: TGenealogyDataModule;
+    OtherSource: TDataSource;
     procedure AfterScroll(DataSet: TDataSet);
   end;
 
@@ -297,7 +299,11 @@ begin
       GateBeforeNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
       NestedFailed := False;
       try
-        NestedResult := Probe.WrappedSearch(NestedNumber, True, FailNested);
+        if OtherModule <> nil then
+          NestedResult := OtherModule.SelectConfiguredPersonNumber(
+            OtherSource, NestedNumber)
+        else
+          NestedResult := Probe.WrappedSearch(NestedNumber, True, FailNested);
       except
         on E: EPreviewSyntheticFailure do NestedFailed := True;
       end;
@@ -5204,8 +5210,8 @@ var
   Files: array[0..1] of string;
   Before: array[0..1] of TMemoryStream;
   After: TMemoryStream;
-  Module: TGenealogyDataModule;
-  Source: TDataSource;
+  Module, OtherModule: TGenealogyDataModule;
+  Source, OtherSource: TDataSource;
   OriginalData: TDataSet;
   Probe: TDelayedImageProbe;
   Callback: TDelayedSearchCallback;
@@ -5363,7 +5369,8 @@ var
 
   procedure ExerciseNestedValidSearch(OuterNumber, InnerNumber: LongInt;
     ExpectedOuter, ExpectedInner: TConfiguredPersonNumberResult;
-    ExpectedInnerPerson, ExpectedFinalPerson: LongInt; OuterFails: Boolean);
+    ExpectedInnerPerson, ExpectedFinalPerson: LongInt; OuterFails: Boolean;
+    Independent: TGenealogyDataModule);
   var
     Actual: TConfiguredPersonNumberResult;
     Failed: Boolean;
@@ -5380,6 +5387,8 @@ var
     Callback.NestedNumber := InnerNumber;
     Callback.FailNested := False;
     Callback.RaiseOnDelivery := OuterFails;
+    Callback.OtherModule := Independent;
+    Callback.OtherSource := OtherSource;
     Failed := False;
     Source.DataSet.AfterScroll := @Callback.AfterScroll;
     try
@@ -5412,6 +5421,8 @@ var
     Probe.Dispatch;
     AssertEquals('synthetic image after valid nested search', Probe.GuardedResult);
     Callback.InvokeNested := False;
+    Callback.OtherModule := nil;
+    Callback.OtherSource := nil;
     Probe.FUseDepth := False;
   end;
 
@@ -5431,6 +5442,8 @@ begin
     Before[I].LoadFromFile(Files[I]);
   end;
   Module := nil;
+  OtherModule := nil;
+  OtherSource := nil;
   Probe := nil;
   Callback := nil;
   try
@@ -5528,10 +5541,21 @@ begin
     Source.DataSet.First;
     AssertEquals(Ord(cpnFound),
       Ord(Module.SelectConfiguredPersonNumber(Source, 10)));
-    ExerciseNestedValidSearch(10, 10, cpnAmbiguous, cpnFound, 10, 10, False);
-    ExerciseNestedValidSearch(20, 10, cpnFound, cpnFound, 10, 20, False);
-    ExerciseNestedValidSearch(999, 999, cpnNotFound, cpnNotFound, 20, 10, False);
-    ExerciseNestedValidSearch(10, 10, cpnUnavailable, cpnFound, 10, 10, True);
+    ExerciseNestedValidSearch(10, 10, cpnFound, cpnUnavailable, 20, 10, False, nil);
+    ExerciseNestedValidSearch(20, 10, cpnFound, cpnUnavailable, 20, 20, False, nil);
+    ExerciseNestedValidSearch(999, 999, cpnNotFound, cpnUnavailable, 20, 10, False, nil);
+    ExerciseNestedValidSearch(10, 10, cpnUnavailable, cpnUnavailable, 20, 10, True, nil);
+    AssertEquals(Ord(cpnFound), Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+    AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+    OtherModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    OtherSource := OtherModule.OpenConfiguredPersonSelection;
+    AssertEquals(Ord(cpnFound),
+      Ord(OtherModule.SelectConfiguredPersonNumber(OtherSource, 20)));
+    ExerciseNestedValidSearch(10, 10, cpnFound, cpnFound, 20, 10, False, OtherModule);
+    AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    FreeAndNil(OtherModule);
+    OtherSource := nil;
     FreeAndNil(Callback);
 
     Probe.Capture;
@@ -5570,6 +5594,7 @@ begin
   finally
     Callback.Free;
     Probe.Free;
+    OtherModule.Free;
     Module.Free;
     try
       for I := Low(Files) to High(Files) do

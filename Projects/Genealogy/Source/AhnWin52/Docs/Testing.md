@@ -1,5 +1,19 @@
 # Testing and Evidence Policy
 
+AW52-0040 now rejects reentrant configured number searches per data module,
+returning `cpnUnavailable` before touching the query. A Windows red test
+reproduced the previous false ambiguity; after the fix the nested search is
+refused, the outer unique hit succeeds, errors release the guard, and a
+second module using the same synthetic directory remains usable. The two
+fixture files and complete inventory stayed unchanged. The authoritative
+Windows and WSL/Linux GTK2 product and test projects built; the selection
+suite passed 52 cases per platform with three skips (two absent optional BDE
+fixtures, plus the Unix-only C-locale case on Windows or non-C locale on
+Linux). Linux used authenticated private Xvfb. This is not a general
+reentrancy, lifetime or thread-safety guarantee; name search and other
+dataset access remain outside the guard.
+No real tenant or image, asynchronous callback or full suite was involved.
+
 AW52-0040's one-shot synthetic `AfterScroll` invokes a real nested configured
 number search on the outer search's query. A normal search finds the unique
 synthetic 10, but outer 10 / inner 10 reports ambiguous on both platforms
