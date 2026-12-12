@@ -143,9 +143,9 @@ enabling it in the product. Legacy shims remain reference/test material.
     follows frame size while preserving selection. A bounded startup fit now
     uses a scrollable tab surface when native bounds exceed the work area,
     without shrinking its font; details and platform limits are in the ticket.
-    Next investigate a pre-existing GTK/Openbox native-height oscillation
-    observed in both this build and the previous commit on larger displays,
-    then add the bounded surname/given-name prefix search.
+    GTK2 menu attachment is now deferred to prevent the observed Openbox
+    resize-event storm; the existing fit is applied after menu realization.
+    Next add the bounded read-only surname/given-name prefix search.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

@@ -467,6 +467,9 @@ type
     function Proc_005FBFD8(const FileName: string): string;
     function Proc_005D3AB8(Value: Extended): string;
   protected
+    {$IFDEF LCLGTK2}
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    {$ENDIF}
     function ScreenFitWorkArea: TRect; virtual;
     procedure ActivateCalendarEditTab; virtual;
     procedure SaveBeforeCalendar(Sender: TObject); virtual;
@@ -493,6 +496,9 @@ type
     FScreenFitActive: Boolean;
     FScreenFitPending: Boolean;
     FScreenFitShown: Boolean;
+    {$IFDEF LCLGTK2}
+    FDeferredMainMenu: TMainMenu;
+    {$ENDIF}
     procedure QueueScreenFit;
     procedure FitScreenWindow(Data: PtrInt);
     function BuildCalendarMenuActions: TCalendarMenuActions;
@@ -909,6 +915,15 @@ begin
   inherited Destroy;
 end;
 
+{$IFDEF LCLGTK2}
+procedure TForm1.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FDeferredMainMenu) then
+    FDeferredMainMenu := nil;
+end;
+{$ENDIF}
+
 function TForm1.ScreenFitWorkArea: TRect;
 begin
   if Monitor <> nil then
@@ -934,7 +949,18 @@ var
   ExtraWidth, ExtraHeight, NewWidth, NewHeight, NewLeft, NewTop: Integer;
 begin
   FScreenFitPending := False;
-  if not Visible or (WindowState <> wsNormal) or not HandleAllocated then Exit;
+  if not Visible or not HandleAllocated then Exit;
+  {$IFDEF LCLGTK2}
+  if FDeferredMainMenu <> nil then
+  begin
+    if Menu = nil then Menu := FDeferredMainMenu;
+    FDeferredMainMenu.RemoveFreeNotification(Self);
+    FDeferredMainMenu := nil;
+    QueueScreenFit;
+    Exit;
+  end;
+  {$ENDIF}
+  if WindowState <> wsNormal then Exit;
   Area := ScreenFitWorkArea;
   AreaWidth := Area.Right - Area.Left;
   AreaHeight := Area.Bottom - Area.Top;
@@ -3488,6 +3514,15 @@ Strings/files/dialog text: 'tit'
 }
 procedure TForm1.FormShow(Sender : TObject);
 begin
+  {$IFDEF LCLGTK2}
+  // Attach the menu after realization to avoid GTK2 native resize feedback.
+  if (FDeferredMainMenu = nil) and (Menu <> nil) then
+  begin
+    FDeferredMainMenu := Menu;
+    FDeferredMainMenu.FreeNotification(Self);
+    Menu := nil;
+  end;
+  {$ENDIF}
   FPreviousResizeHeight := Height;
   FScreenFitShown := True;
   QueueScreenFit;

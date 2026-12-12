@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's GTK2 menu-realization fix passed Windows and WSL/Linux product
+and test builds. Focused resize tests passed 10 on Windows and 11 on GTK2,
+including invalid work areas and the GTK2/Openbox run. Nine frame suites,
+44 selection cases (three skips per platform), and 22 Windows / 24 Linux data-module cases
+(one Linux permission skip) passed. Private GTK2/Openbox product captures
+with synthetic data at 96/144 DPI on 1600×1200 and 2400×1600 displays
+showed an open menu, selection and Details; scrolling was checked on the
+small 144-DPI display. Fixture hashes and inventory were unchanged.
+
+To check idle native geometry on an already started, settled test window on
+a **private** X11 display, run
+`bash AhnWin52Tests/gtk2-main-geometry-smoke.sh <window-id>` with `xev` and
+`timeout` available. The four-second event check
+failed against the previous product (1510 configure events) and passed for
+all four tested display/DPI combinations (zero events); the small-display
+check was repeated after opening and dismissing the menu. Do not interact with
+the window during the measurement. Other window managers, mixed-DPI moves,
+the full suite and a Windows product screenshot were not tested.
+
 AW52-0040's startup screen fit was built for Windows and WSL/Linux with
 isolated outputs. Eight resize cases passed on Windows and GTK2 with private
 Openbox; the prior focused run also covered nine frame suites, 44 selection
@@ -15,7 +34,7 @@ Fixture inventories and hashes were unchanged. Other window managers,
 mixed-DPI moves, real tenants and the full suite remain untested. At larger
 display sizes native client height repeatedly alternated at both DPI values;
 an isolated build of previous commit `379f518f` reproduced this pre-existing
-GTK/Openbox behavior. It is the next investigation, not a fixed issue.
+GTK/Openbox behavior. The subsequent bounded correction is described above.
 
 The AW52-0040 read-only selection grid now follows its visible frame on
 shrink and regrow without changing the selected person or grid font in a

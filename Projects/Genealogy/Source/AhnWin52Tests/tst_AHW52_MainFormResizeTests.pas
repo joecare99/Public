@@ -17,13 +17,18 @@ type
     procedure TestGridColumnWidthsFollowRecoveredRatios;
     procedure TestSmallWorkAreaKeepsContentAndFont;
     procedure TestPositionOnlyFitKeepsNormalLayout;
+    procedure TestInvalidWorkAreaRetainsMenuAndLayout;
     procedure TestDestroyBeforeQueuedFit;
+    procedure TestMenuSurvivesHideAndShow;
+    {$IFDEF LCLGTK2}
+    procedure TestDeferredMenuMayBeDestroyed;
+    {$ENDIF}
   end;
 
 implementation
 
 uses
-  Classes, Types, Forms, Controls, LCLIntf, SysUtils, frmAhnenWinMain;
+  Classes, Types, Forms, Controls, Menus, LCLIntf, SysUtils, frmAhnenWinMain;
 
 type
   TReentrantResizeForm = class(TForm1)
@@ -45,6 +50,19 @@ type
   protected
     function ScreenFitWorkArea: TRect; override;
   end;
+
+  TInvalidScreenForm = class(TForm1)
+  public
+    WorkAreaRead: Boolean;
+  protected
+    function ScreenFitWorkArea: TRect; override;
+  end;
+
+function TInvalidScreenForm.ScreenFitWorkArea: TRect;
+begin
+  WorkAreaRead := True;
+  Result := Rect(0, 0, 0, 0);
+end;
 
 function TOffsetScreenForm.ScreenFitWorkArea: TRect;
 begin
@@ -338,6 +356,34 @@ begin
   end;
 end;
 
+procedure TTestAHW52MainFormResize.TestInvalidWorkAreaRetainsMenuAndLayout;
+var
+  MainForm: TInvalidScreenForm;
+  OriginalMenu: TMainMenu;
+  I: Integer;
+begin
+  Application.Initialize;
+  MainForm := TInvalidScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    OriginalMenu := MainForm.Menu;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if (MainForm.Menu = OriginalMenu) and MainForm.WorkAreaRead then Break;
+      Sleep(20);
+    end;
+    AssertTrue('The menu is restored even with an invalid work area.',
+      MainForm.Menu = OriginalMenu);
+    AssertTrue('The invalid work area was checked.', MainForm.WorkAreaRead);
+    AssertEquals('An invalid work area leaves the normal layout intact.',
+      Ord(alClient), Ord(MainForm.PageControl1.Align));
+  finally
+    MainForm.Free;
+  end;
+end;
+
 procedure TTestAHW52MainFormResize.TestDestroyBeforeQueuedFit;
 var
   MainForm: TSmallScreenForm;
@@ -349,6 +395,57 @@ begin
   MainForm.Free;
   Application.ProcessMessages;
 end;
+
+procedure TTestAHW52MainFormResize.TestMenuSurvivesHideAndShow;
+var
+  MainForm: TSmallScreenForm;
+  OriginalMenu: TMainMenu;
+  I: Integer;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    OriginalMenu := MainForm.Menu;
+    AssertNotNull(OriginalMenu);
+    MainForm.Show;
+    MainForm.Hide;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if MainForm.Menu = OriginalMenu then Break;
+      Sleep(20);
+    end;
+    AssertTrue('The same main menu is restored after hiding and showing.',
+      MainForm.Menu = OriginalMenu);
+    AssertTrue('Restored menu entries remain available.',
+      MainForm.Menu.Items.Count > 0);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+{$IFDEF LCLGTK2}
+procedure TTestAHW52MainFormResize.TestDeferredMenuMayBeDestroyed;
+var
+  MainForm: TSmallScreenForm;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    MainForm.FormShow(nil);
+    AssertTrue('The menu is temporarily detached.', MainForm.Menu = nil);
+    FreeAndNil(MainForm.MainMenu1);
+    MainForm.Show;
+    Application.ProcessMessages;
+    AssertTrue('A destroyed deferred menu is not restored.', MainForm.Menu = nil);
+  finally
+    MainForm.Free;
+  end;
+end;
+{$ENDIF}
 
 initialization
   RegisterTest(TTestAHW52MainFormResize);
