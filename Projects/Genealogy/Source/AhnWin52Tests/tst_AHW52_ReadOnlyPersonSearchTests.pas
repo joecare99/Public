@@ -127,6 +127,8 @@ type
     CaptureDuringScan, CapturedNewDuringScan: Boolean;
     InvokeNested, FailNested, NestedFailed: Boolean;
     GateBeforeNested, GateAfterNested: Boolean;
+    ControlsDisabledAfterNested: Boolean;
+    NestedNumber, NumberAfterNested: LongInt;
     NestedResult: TConfiguredPersonNumberResult;
     procedure AfterScroll(DataSet: TDataSet);
   end;
@@ -295,11 +297,13 @@ begin
       GateBeforeNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
       NestedFailed := False;
       try
-        NestedResult := Probe.WrappedSearch(0, True, FailNested);
+        NestedResult := Probe.WrappedSearch(NestedNumber, True, FailNested);
       except
         on E: EPreviewSyntheticFailure do NestedFailed := True;
       end;
       GateAfterNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+      ControlsDisabledAfterNested := DataSet.ControlsDisabled;
+      NumberAfterNested := DataSet.FieldByName('Nummer').AsInteger;
     end;
     CapturedNewDuringScan := Probe.TryCapture('synthetic image for B');
     if CapturedNewDuringScan then Probe.Dispatch;
@@ -5321,6 +5325,7 @@ var
     Callback.AcceptedDuringScan := False;
     Callback.InvokeNested := True;
     Callback.FailNested := InnerFails;
+    Callback.NestedNumber := 0;
     Callback.RaiseOnDelivery := OuterFails;
     Failed := False;
     Source.DataSet.AfterScroll := @Callback.AfterScroll;
@@ -5352,6 +5357,60 @@ var
     AssertTrue(Probe.TryCapture('synthetic image after nested search'));
     Probe.Dispatch;
     AssertEquals('synthetic image after nested search', Probe.GuardedResult);
+    Callback.InvokeNested := False;
+    Probe.FUseDepth := False;
+  end;
+
+  procedure ExerciseNestedValidSearch(OuterNumber, InnerNumber: LongInt;
+    ExpectedOuter, ExpectedInner: TConfiguredPersonNumberResult;
+    ExpectedInnerPerson, ExpectedFinalPerson: LongInt; OuterFails: Boolean);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Probe.FUseDepth := True;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.InvokeNested := True;
+    Callback.NestedNumber := InnerNumber;
+    Callback.FailNested := False;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := SearchWithPreInvalidation(OuterNumber, True);
+        AssertFalse(OuterFails);
+        AssertEquals(Ord(ExpectedOuter), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.ControlsDisabledAfterNested);
+    AssertTrue(Callback.GateBeforeNested);
+    AssertTrue(Callback.GateAfterNested);
+    AssertFalse(Callback.NestedFailed);
+    AssertEquals(Ord(ExpectedInner), Ord(Callback.NestedResult));
+    AssertEquals(ExpectedInnerPerson, Callback.NumberAfterNested);
+    AssertFalse(Callback.CapturedNewDuringScan);
+    AssertFalse(Callback.AcceptedDuringScan);
+    AssertEquals(OuterFails, Failed);
+    AssertEquals(ExpectedFinalPerson, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(0, Probe.FRequestDepth);
+    AssertTrue(Probe.TryCapture('synthetic image after valid nested search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after valid nested search', Probe.GuardedResult);
     Callback.InvokeNested := False;
     Probe.FUseDepth := False;
   end;
@@ -5466,6 +5525,13 @@ begin
     ExerciseNestedRequest(True, False, False);
     ExerciseNestedRequest(True, True, False);
     ExerciseNestedRequest(True, True, True);
+    Source.DataSet.First;
+    AssertEquals(Ord(cpnFound),
+      Ord(Module.SelectConfiguredPersonNumber(Source, 10)));
+    ExerciseNestedValidSearch(10, 10, cpnAmbiguous, cpnFound, 10, 10, False);
+    ExerciseNestedValidSearch(20, 10, cpnFound, cpnFound, 10, 20, False);
+    ExerciseNestedValidSearch(999, 999, cpnNotFound, cpnNotFound, 20, 10, False);
+    ExerciseNestedValidSearch(10, 10, cpnUnavailable, cpnFound, 10, 10, True);
     FreeAndNil(Callback);
 
     Probe.Capture;

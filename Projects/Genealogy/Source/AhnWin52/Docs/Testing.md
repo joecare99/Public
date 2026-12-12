@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0040's one-shot synthetic `AfterScroll` invokes a real nested configured
+number search on the outer search's query. A normal search finds the unique
+synthetic 10, but outer 10 / inner 10 reports ambiguous on both platforms
+because the inner scan moves the cursor back over the already counted row.
+Outer 20 / inner 10 finds 20; nested misses return not-found and preserve 10;
+an exception after the inner hit restores 10. The test-only depth gate remains
+held during the nested call and unwinds, without preventing this cursor
+interference. Both fixture files and the complete inventory stay unchanged.
+Windows/Linux GTK2 test projects built; the one extended test passed on each
+without skips, Linux on authenticated private Xvfb. The callback was
+injected, not an observed production callback; no real tenant or image,
+asynchronous dispatch, product build or full suite was involved.
+
 AW52-0040's injected scan callback invokes an inner test-wrapped search with
 zero while an outer search holds its test gate. On both platforms the inner
 call returns unavailable but clears the boolean gate early, allowing a new B

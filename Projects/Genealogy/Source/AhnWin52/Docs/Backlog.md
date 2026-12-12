@@ -189,8 +189,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     re-enables controls. A test-only pre-invalidation wrapper rejects it,
     but new requests during the scan still succeed unless a test-only gate
     blocks them. A nested invalid-number call opens the boolean test gate
-    early; a test-only depth counter remains closed. Next, characterize
-    nested valid searches against the same query; no product gate is established.
+    early; a test-only depth counter remains closed. A synthetic nested valid
+    search on the same query can make a unique number appear ambiguous.
+    Next, reject reentrant configured number searches per module; no image
+    or tenant-switch gate is established.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
