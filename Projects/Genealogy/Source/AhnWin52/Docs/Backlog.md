@@ -173,9 +173,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     The configured address host follows the same selection and shows
     supported address fields, including `Ort`, without legacy inputs.
     The configured Bilder tab now explicitly indicates that loading is
-    unavailable and clears/hides all legacy slots. Next, characterize
-    anchored file access and bounded decoding with synthetic images; no
-    gallery loading, image swapping or file writes are enabled.
+    unavailable and clears/hides all legacy slots. Test-only anchored
+    handles and JPEG dimension checks have been characterized on Windows
+    and Linux; aliases, parser resources and session lifetime remain open.
+    Next, investigate hardlinks, parent symlinks and permissions using
+    disposable fixtures. No gallery loading, image swapping or file writes
+    are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its

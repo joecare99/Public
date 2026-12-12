@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's test-only image-boundary prototype uses relative handles and
+rejects tested final-component links, missing and multipart names. File
+replacement yielded different old/new handle contents on Windows and Linux;
+directory replacement was refused on Windows (error 5) and succeeded on
+private Linux tmpfs, retaining the old directory handle. Synthetic file
+bytes and complete inventories were verified after restoration. A generated
+4x3 JPEG decodes; a 512x512 header, truncated data and an over-4096-byte
+stream are refused before decode by arbitrary test limits. Header parsing is
+itself unbounded by those dimension checks and no memory use was measured.
+The authoritative test project built on both systems; the picture suite passed
+five cases on each with no skips, using private Xvfb on Linux. No real tenant,
+real-world JPEG, product build or full suite was involved. Hardlinks, parent-path
+links, permissions, other reparse points, aliasing and session lifetime remain
+unproved; these tests do not enable product image loading.
+The test binary was run with
+`--suite=TTestAHW52PicturesFrame --format=plainnotiming`; builds used the
+authoritative `FPC\AhnWin52Tests.lpi`, isolated outputs and the existing Linux
+Lazarus profile described below.
+
 AW52-0040's configured image placeholder clears and hides all 25 legacy
 slots and reports that images are unavailable; it does not open image files.
 Windows/Linux product and test builds passed. Picture, address and text

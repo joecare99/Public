@@ -13,12 +13,551 @@ type
   published
     procedure TestMainFormStreamsPicturesFrameAndPreservesLayout;
     procedure TestReadOnlyPlaceholderHidesAndClearsAllSlots;
+    procedure TestSyntheticJPEGHeaderAndDecodeBounds;
+    procedure TestSyntheticAnchoredImageHandles;
+    procedure TestSyntheticImageSymlinksAreRefused;
   end;
 
 implementation
 
 uses
+  Classes, SysUtils, Types, FPImage, FPReadJPEG, FPWriteJPEG,
+  {$ifdef windows}Windows,{$endif}
+  {$ifdef linux}BaseUnix,{$endif}
   Forms, frmAhnenWinMain;
+
+{$ifdef windows}
+{$packrecords c}
+type
+  TTestUnicodeString = record
+    Len, MaxLen: Word;
+    Buffer: PWideChar;
+  end;
+  TTestObjectAttributes = record
+    Len: LongWord;
+    Root: THandle;
+    Name: ^TTestUnicodeString;
+    Attributes: LongWord;
+    Security, Quality: Pointer;
+  end;
+  TTestIoStatus = record
+    Status: PtrUInt;
+    Information: PtrUInt;
+  end;
+{$packrecords default}
+
+function TestNtOpenFile(out Handle: THandle; Access: LongWord;
+  var Attributes: TTestObjectAttributes; var IoStatus: TTestIoStatus;
+  Share, Options: LongWord): LongInt; stdcall; external 'ntdll.dll' name 'NtOpenFile';
+function TestCreateSymbolicLink(LinkName, TargetName: PWideChar;
+  Flags: LongWord): ByteBool; stdcall; external 'kernel32.dll' name 'CreateSymbolicLinkW';
+
+function TestCheckHandle(Handle: THandle; Directory: Boolean): Boolean;
+var
+  Info: TByHandleFileInformation;
+begin
+  Result := GetFileInformationByHandle(Handle, Info) and
+    ((Info.dwFileAttributes and $400) = 0) and
+    (((Info.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) = Directory);
+end;
+{$endif}
+
+{$ifdef linux}
+function TestOpenAt(Parent: cint; Name: PChar; Flags: cint): cint; cdecl;
+  external 'c' name 'openat';
+
+function TestCheckHandle(Handle: PtrInt; Directory: Boolean): Boolean;
+var
+  Info: Stat;
+begin
+  Result := (fpFStat(Handle, Info) = 0) and
+    ((Directory and fpS_ISDIR(Info.st_mode)) or
+     ((not Directory) and fpS_ISREG(Info.st_mode)));
+end;
+{$endif}
+
+function TestOpenRoot(const Path: string): PtrInt;
+{$ifdef windows}
+var
+  WidePath: UnicodeString;
+  Handle: THandle;
+{$endif}
+begin
+  Result := -1;
+  {$ifdef windows}
+  WidePath := UTF8Decode(Path);
+  Handle := CreateFileW(PWideChar(WidePath), $100080, 7, nil, OPEN_EXISTING,
+    FILE_FLAG_BACKUP_SEMANTICS or $200000, 0);
+  if Handle = INVALID_HANDLE_VALUE then Exit;
+  if not TestCheckHandle(Handle, True) then
+    CloseHandle(Handle)
+  else Result := PtrInt(Handle);
+  {$endif}
+  {$ifdef linux}
+  Result := fpOpen(PChar(Path), O_RDONLY or O_DIRECTORY or O_NOFOLLOW);
+  if (Result >= 0) and not TestCheckHandle(Result, True) then
+  begin
+    fpClose(Result);
+    Result := -1;
+  end;
+  {$endif}
+end;
+
+function TestOpenChild(Parent: PtrInt; const Name: string;
+  Directory: Boolean): PtrInt;
+{$ifdef windows}
+var
+  WideName: UnicodeString;
+  NameRecord: TTestUnicodeString;
+  Attributes: TTestObjectAttributes;
+  IoStatus: TTestIoStatus;
+  Handle: THandle;
+  Options: LongWord;
+{$endif}
+{$ifdef linux}
+var
+  Flags: cint;
+{$endif}
+begin
+  Result := -1;
+  if (Parent < 0) or (Name = '') or (Name = '.') or (Name = '..') or
+     (Pos('/', Name) <> 0) or (Pos('\', Name) <> 0) or
+     (Pos(':', Name) <> 0) then Exit;
+  {$ifdef windows}
+  WideName := UTF8Decode(Name);
+  FillChar(NameRecord, SizeOf(NameRecord), 0);
+  NameRecord.Len := Length(WideName) * SizeOf(WideChar);
+  NameRecord.MaxLen := NameRecord.Len;
+  NameRecord.Buffer := PWideChar(WideName);
+  FillChar(Attributes, SizeOf(Attributes), 0);
+  Attributes.Len := SizeOf(Attributes);
+  Attributes.Root := THandle(Parent);
+  Attributes.Name := @NameRecord;
+  Attributes.Attributes := $40;
+  FillChar(IoStatus, SizeOf(IoStatus), 0);
+  Options := $200000 or $20;
+  if Directory then Options := Options or $1 else Options := Options or $40;
+  if TestNtOpenFile(Handle, $100081, Attributes, IoStatus, 7, Options) < 0 then Exit;
+  if not TestCheckHandle(Handle, Directory) then CloseHandle(Handle)
+  else Result := PtrInt(Handle);
+  {$endif}
+  {$ifdef linux}
+  Flags := O_RDONLY or O_NOFOLLOW or O_NONBLOCK;
+  if Directory then Flags := Flags or O_DIRECTORY;
+  Result := TestOpenAt(Parent, PChar(Name), Flags);
+  if (Result >= 0) and not TestCheckHandle(Result, Directory) then
+  begin
+    fpClose(Result);
+    Result := -1;
+  end;
+  {$endif}
+end;
+
+function TestReadHandleByte(Handle: PtrInt): Byte;
+var
+  Extra: Byte;
+begin
+  if (FileSeek(Handle, 0, 0) <> 0) or (FileRead(Handle, Result, 1) <> 1) or
+     (FileRead(Handle, Extra, 1) <> 0) then
+    raise Exception.Create('Cannot read synthetic handle.');
+end;
+
+procedure TestWriteByteFile(const Path: string; Value: Byte);
+var
+  Stream: TFileStream;
+begin
+  Stream := TFileStream.Create(Path, fmCreate);
+  try
+    Stream.WriteBuffer(Value, 1);
+  finally
+    Stream.Free;
+  end;
+end;
+
+function TestCreateLink(const LinkPath, TargetPath: string;
+  Directory: Boolean): Boolean;
+{$ifdef windows}
+var
+  LinkWide, TargetWide: UnicodeString;
+  Flags: LongWord;
+{$endif}
+begin
+  Result := False;
+  {$ifdef windows}
+  LinkWide := UTF8Decode(LinkPath);
+  TargetWide := UTF8Decode(TargetPath);
+  Flags := 2;
+  if Directory then Flags := Flags or 1;
+  Result := TestCreateSymbolicLink(PWideChar(LinkWide), PWideChar(TargetWide), Flags);
+  if not Result then
+  begin
+    Flags := Flags and not LongWord(2);
+    Result := TestCreateSymbolicLink(PWideChar(LinkWide), PWideChar(TargetWide), Flags);
+  end;
+  {$endif}
+  {$ifdef linux}
+  Result := fpSymlink(PChar(TargetPath), PChar(LinkPath)) = 0;
+  {$endif}
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticAnchoredImageHandles;
+var
+  Id: TGUID;
+  Root, Tenant, Pictures, SavedPictures, Other, AFile, BFile, SavedFile,
+    ReplacementFile: string;
+  RootHandle, DirectoryHandle, OldFile, NewDirectory, NewFile: PtrInt;
+  FirstMoved, SecondMoved, FileMoved, ReplacementMoved: Boolean;
+  Entries: TSearchRec;
+  Count, FirstError, SecondError: Integer;
+begin
+  {$if not defined(windows) and not defined(linux)}
+  Ignore('The handle prototype is limited to Windows and Linux.');
+  {$endif}
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-handles-' + GUIDToString(Id);
+  Tenant := Root + PathDelim + 'tenant';
+  Pictures := Tenant + PathDelim + 'Bilder';
+  SavedPictures := Tenant + PathDelim + 'saved';
+  Other := Tenant + PathDelim + 'other';
+  AFile := Pictures + PathDelim + 'b10a.jpg';
+  BFile := Other + PathDelim + 'b10a.jpg';
+  SavedFile := Pictures + PathDelim + 'saved.jpg';
+  ReplacementFile := Pictures + PathDelim + 'replacement.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(Pictures));
+  AssertTrue(CreateDir(Other));
+  TestWriteByteFile(AFile, Ord('A'));
+  TestWriteByteFile(BFile, Ord('B'));
+  TestWriteByteFile(ReplacementFile, Ord('C'));
+  RootHandle := -1;
+  DirectoryHandle := -1;
+  OldFile := -1;
+  NewDirectory := -1;
+  NewFile := -1;
+  FirstMoved := False;
+  SecondMoved := False;
+  try
+    RootHandle := TestOpenRoot(Tenant);
+    AssertTrue('The disposable root must open.', RootHandle >= 0);
+    AssertEquals(-1, TestOpenChild(RootHandle, '..', True));
+    AssertEquals(-1, TestOpenChild(RootHandle, 'Bilder/b10a.jpg', False));
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    AssertTrue('The image directory must open relative to the root.', DirectoryHandle >= 0);
+    AssertEquals(-1, TestOpenChild(DirectoryHandle, 'b10b.jpg', False));
+    OldFile := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    AssertTrue('The image must open relative to its directory.', OldFile >= 0);
+    AssertEquals(Ord('A'), TestReadHandleByte(OldFile));
+    FileMoved := False;
+    ReplacementMoved := False;
+    FirstError := 0;
+    SecondError := 0;
+    try
+      FileMoved := RenameFile(AFile, SavedFile);
+      if not FileMoved then FirstError := GetLastOSError;
+      if FileMoved then
+      begin
+        ReplacementMoved := RenameFile(ReplacementFile, AFile);
+        if not ReplacementMoved then SecondError := GetLastOSError;
+        if ReplacementMoved then
+        begin
+          AssertEquals(Ord('A'), TestReadHandleByte(OldFile));
+          NewFile := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+          AssertTrue(NewFile >= 0);
+          AssertEquals(Ord('C'), TestReadHandleByte(NewFile));
+          FileClose(NewFile);
+          NewFile := -1;
+        end;
+      end;
+      WriteLn('Synthetic anchored file replacement: first=', FileMoved,
+        ' error=', FirstError, ' second=', ReplacementMoved,
+        ' error=', SecondError);
+    finally
+      if NewFile >= 0 then
+      begin
+        FileClose(NewFile);
+        NewFile := -1;
+      end;
+      if ReplacementMoved then
+        AssertTrue('Restore the replacement file.', RenameFile(AFile, ReplacementFile));
+      if FileMoved then
+        AssertTrue('Restore the original file.', RenameFile(SavedFile, AFile));
+    end;
+    FirstError := 0;
+    SecondError := 0;
+    FirstMoved := RenameFile(Pictures, SavedPictures);
+    if not FirstMoved then FirstError := GetLastOSError;
+    if FirstMoved then
+    begin
+      SecondMoved := RenameFile(Other, Pictures);
+      if not SecondMoved then SecondError := GetLastOSError;
+      if SecondMoved then
+      begin
+        AssertEquals(Ord('A'), TestReadHandleByte(OldFile));
+        NewFile := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+        AssertTrue(NewFile >= 0);
+        AssertEquals(Ord('A'), TestReadHandleByte(NewFile));
+        FileClose(NewFile);
+        NewFile := -1;
+        NewDirectory := TestOpenChild(RootHandle, 'Bilder', True);
+        AssertTrue(NewDirectory >= 0);
+        NewFile := TestOpenChild(NewDirectory, 'b10a.jpg', False);
+        AssertTrue(NewFile >= 0);
+        AssertEquals(Ord('B'), TestReadHandleByte(NewFile));
+      end;
+    end;
+    WriteLn('Synthetic anchored directory replacement: first=', FirstMoved,
+      ' error=', FirstError, ' second=', SecondMoved,
+      ' error=', SecondError);
+  finally
+    if NewFile >= 0 then FileClose(NewFile);
+    if NewDirectory >= 0 then FileClose(NewDirectory);
+    if OldFile >= 0 then FileClose(OldFile);
+    if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+    if RootHandle >= 0 then FileClose(RootHandle);
+    if SecondMoved then
+      AssertTrue('Restore the replacement directory.', RenameFile(Pictures, Other));
+    if FirstMoved then
+      AssertTrue('Restore the original directory.', RenameFile(SavedPictures, Pictures));
+    RootHandle := TestOpenRoot(Tenant);
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    OldFile := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    try
+      AssertTrue(OldFile >= 0);
+      AssertEquals(Ord('A'), TestReadHandleByte(OldFile));
+    finally
+      if OldFile >= 0 then FileClose(OldFile);
+      if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+      if RootHandle >= 0 then FileClose(RootHandle);
+    end;
+    RootHandle := TestOpenRoot(Tenant);
+    DirectoryHandle := TestOpenChild(RootHandle, 'other', True);
+    OldFile := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    try
+      AssertTrue(OldFile >= 0);
+      AssertEquals(Ord('B'), TestReadHandleByte(OldFile));
+    finally
+      if OldFile >= 0 then FileClose(OldFile);
+      if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+      if RootHandle >= 0 then FileClose(RootHandle);
+    end;
+    Count := 0;
+    if FindFirst(Tenant + PathDelim + '*', faAnyFile, Entries) = 0 then
+    try
+      repeat
+        if (Entries.Name <> '.') and (Entries.Name <> '..') then Inc(Count);
+      until FindNext(Entries) <> 0;
+    finally
+      SysUtils.FindClose(Entries);
+    end;
+    AssertEquals(2, Count);
+    AssertTrue(FileExists(ReplacementFile));
+    RootHandle := TestOpenRoot(Pictures);
+    OldFile := TestOpenChild(RootHandle, 'replacement.jpg', False);
+    try
+      AssertTrue(OldFile >= 0);
+      AssertEquals(Ord('C'), TestReadHandleByte(OldFile));
+    finally
+      if OldFile >= 0 then FileClose(OldFile);
+      if RootHandle >= 0 then FileClose(RootHandle);
+    end;
+    AssertTrue(SysUtils.DeleteFile(AFile));
+    AssertTrue(SysUtils.DeleteFile(BFile));
+    AssertTrue(SysUtils.DeleteFile(ReplacementFile));
+    AssertTrue(RemoveDir(Pictures));
+    AssertTrue(RemoveDir(Other));
+    AssertTrue(RemoveDir(Tenant));
+    AssertTrue(RemoveDir(Root));
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticImageSymlinksAreRefused;
+var
+  Id: TGUID;
+  Root, Tenant, OutsideDir, Pictures, ExternalFile, LinkFile: string;
+  RootHandle, DirectoryHandle, Candidate: PtrInt;
+  DirectoryLink, FileLink: Boolean;
+begin
+  {$if not defined(windows) and not defined(linux)}
+  Ignore('The handle prototype is limited to Windows and Linux.');
+  {$endif}
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-links-' + GUIDToString(Id);
+  Tenant := Root + PathDelim + 'tenant';
+  OutsideDir := Root + PathDelim + 'outside';
+  Pictures := Tenant + PathDelim + 'Bilder';
+  ExternalFile := OutsideDir + PathDelim + 'external.jpg';
+  LinkFile := Pictures + PathDelim + 'b10a.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(OutsideDir));
+  TestWriteByteFile(ExternalFile, Ord('X'));
+  RootHandle := -1;
+  DirectoryHandle := -1;
+  Candidate := -1;
+  DirectoryLink := False;
+  FileLink := False;
+  try
+    DirectoryLink := TestCreateLink(Pictures, OutsideDir, True);
+    if not DirectoryLink then
+      Ignore('Creating a disposable symbolic link is unavailable on this system.');
+    Candidate := TestOpenRoot(Pictures);
+    if Candidate >= 0 then FileClose(Candidate);
+    AssertEquals('A symlinked root must be refused.', -1, Candidate);
+    RootHandle := TestOpenRoot(Tenant);
+    AssertTrue(RootHandle >= 0);
+    Candidate := TestOpenChild(RootHandle, 'Bilder', True);
+    if Candidate >= 0 then FileClose(Candidate);
+    AssertEquals('A symlinked image directory must be refused.', -1, Candidate);
+    {$ifdef windows}
+    AssertTrue(RemoveDir(Pictures));
+    {$else}
+    AssertTrue(SysUtils.DeleteFile(Pictures));
+    {$endif}
+    DirectoryLink := False;
+    AssertTrue(CreateDir(Pictures));
+    FileLink := TestCreateLink(LinkFile, ExternalFile, False);
+    if not FileLink then
+      Ignore('Creating a disposable file symbolic link is unavailable on this system.');
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    AssertTrue(DirectoryHandle >= 0);
+    Candidate := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    if Candidate >= 0 then FileClose(Candidate);
+    AssertEquals('A symlinked image must be refused.', -1, Candidate);
+  finally
+    if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+    if RootHandle >= 0 then FileClose(RootHandle);
+    if FileLink then AssertTrue(SysUtils.DeleteFile(LinkFile));
+    if DirectoryLink then
+    begin
+      {$ifdef windows} AssertTrue(RemoveDir(Pictures)); {$else}
+      AssertTrue(SysUtils.DeleteFile(Pictures)); {$endif}
+    end
+    else if DirectoryExists(Pictures) then AssertTrue(RemoveDir(Pictures));
+    RootHandle := TestOpenRoot(OutsideDir);
+    Candidate := TestOpenChild(RootHandle, 'external.jpg', False);
+    try
+      AssertTrue(Candidate >= 0);
+      AssertEquals(Ord('X'), TestReadHandleByte(Candidate));
+    finally
+      if Candidate >= 0 then FileClose(Candidate);
+      if RootHandle >= 0 then FileClose(RootHandle);
+    end;
+    AssertTrue(SysUtils.DeleteFile(ExternalFile));
+    AssertTrue(RemoveDir(OutsideDir));
+    AssertTrue(RemoveDir(Tenant));
+    AssertTrue(RemoveDir(Root));
+  end;
+end;
+
+function TrySyntheticBoundedJPEG(Stream: TMemoryStream; out Attempted: Boolean;
+  out Width, Height: Integer): Boolean;
+var
+  Size: TPoint;
+  Reader: TFPReaderJPEG;
+  Image: TFPMemoryImage;
+begin
+  Result := False;
+  Attempted := False;
+  Width := 0;
+  Height := 0;
+  if (Stream.Size = 0) or (Stream.Size > 4096) then Exit;
+  try
+    Stream.Position := 0;
+    Size := TFPReaderJPEG.ImageSize(Stream);
+    if (Size.X <= 0) or (Size.Y <= 0) or (Size.X > 32) or
+       (Size.Y > 32) or (Int64(Size.X) * Size.Y > 1024) then Exit;
+    Reader := TFPReaderJPEG.Create;
+    Image := TFPMemoryImage.Create(0, 0);
+    try
+      Stream.Position := 0;
+      Attempted := True;
+      Image.LoadFromStream(Stream, Reader);
+      Width := Image.Width;
+      Height := Image.Height;
+      Result := (Width = Size.X) and (Height = Size.Y);
+    finally
+      Image.Free;
+      Reader.Free;
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticJPEGHeaderAndDecodeBounds;
+var
+  Image: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+  Stream, Damaged: TMemoryStream;
+  Color: TFPColor;
+  Attempted: Boolean;
+  Width, Height, I: Integer;
+  Marker: array[0..1] of Byte;
+  Found: Boolean;
+  HeaderSize: TPoint;
+begin
+  Image := TFPMemoryImage.Create(4, 3);
+  Writer := TFPWriterJPEG.Create;
+  Stream := TMemoryStream.Create;
+  Damaged := TMemoryStream.Create;
+  try
+    Color.Red := $FFFF;
+    Color.Green := 0;
+    Color.Blue := 0;
+    Color.Alpha := $FFFF;
+    Image.Colors[0, 0] := Color;
+    Image.SaveToStream(Stream, Writer);
+    AssertTrue(Stream.Size < 4096);
+    AssertTrue(TrySyntheticBoundedJPEG(Stream, Attempted, Width, Height));
+    AssertTrue(Attempted);
+    AssertEquals(4, Width);
+    AssertEquals(3, Height);
+
+    Damaged.CopyFrom(Stream, 0);
+    Found := False;
+    for I := 0 to Damaged.Size - 10 do
+    begin
+      Damaged.Position := I;
+      Damaged.ReadBuffer(Marker, 2);
+      if (Marker[0] = $FF) and (Marker[1] in [$C0, $C2]) then
+      begin
+        Damaged.Position := I + 5;
+        Marker[0] := $02;
+        Marker[1] := $00;
+        Damaged.WriteBuffer(Marker, 2);
+        Damaged.WriteBuffer(Marker, 2);
+        Found := True;
+        Break;
+      end;
+    end;
+    AssertTrue('The generated JPEG must contain a supported SOF marker.', Found);
+    Damaged.Position := 0;
+    HeaderSize := TFPReaderJPEG.ImageSize(Damaged);
+    AssertEquals(512, HeaderSize.X);
+    AssertEquals(512, HeaderSize.Y);
+    AssertFalse(TrySyntheticBoundedJPEG(Damaged, Attempted, Width, Height));
+    AssertFalse('Oversized dimensions must be rejected before decoding.', Attempted);
+
+    Damaged.Size := 3;
+    Damaged.Position := 0;
+    Marker[0] := $FF;
+    Marker[1] := $D8;
+    Damaged.WriteBuffer(Marker, 2);
+    AssertFalse(TrySyntheticBoundedJPEG(Damaged, Attempted, Width, Height));
+    AssertFalse(Attempted);
+    Damaged.Size := 4097;
+    AssertFalse(TrySyntheticBoundedJPEG(Damaged, Attempted, Width, Height));
+    AssertFalse(Attempted);
+  finally
+    Damaged.Free;
+    Stream.Free;
+    Writer.Free;
+    Image.Free;
+  end;
+end;
 
 procedure TTestAHW52PicturesFrame.
   TestMainFormStreamsPicturesFrameAndPreservesLayout;
