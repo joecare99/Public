@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0040's synthetic callback captures and dispatches a new B image request
+during the actual configured number scan after test-only pre-invalidation.
+Without an acquisition gate the result is accepted during hit, miss and
+injected exception scans, including a direct unwrapped miss; redispatch after
+the scan is rejected. A test-only boolean gate refuses these captures and
+allows a fresh request after every outcome. The miss and exception restore A;
+the hit selects B. The two-file fixture and complete inventory stayed
+unchanged. The authoritative Windows/Linux GTK2 test projects built; the one
+extended test passed on each without skips, Linux on authenticated private
+Xvfb. The injected synchronous callback and test helper are not a product
+queue, cancellation or nested/concurrent gating contract. No real tenant or
+image, product build or full suite was involved.
+
 AW52-0040's test wrapper invalidates its synthetic result generation before
 the actual configured number search. During an injected `AfterScroll`,
 the old result is rejected for a hit, miss and callback exception; direct

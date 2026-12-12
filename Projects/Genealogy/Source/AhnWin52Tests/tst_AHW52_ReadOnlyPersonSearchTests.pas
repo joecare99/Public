@@ -90,6 +90,8 @@ type
     FModule: TGenealogyDataModule;
     FLink: TDelayedImageLink;
     FGeneration, FCapturedGeneration: QWord;
+    FCapturedResult: string;
+    FRequestsBlocked: Boolean;
     procedure Changed(Sender: TObject);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -98,6 +100,7 @@ type
     constructor Create(AModule: TGenealogyDataModule; ASource: TDataSource);
     destructor Destroy; override;
     procedure Capture;
+    function TryCapture(const AResult: string): Boolean;
     procedure Dispatch;
     function NaiveAccepts: Boolean;
     function GenerationAccepts: Boolean;
@@ -117,6 +120,7 @@ type
     Probe: TDelayedImageProbe;
     Armed, Fired, RaiseOnDelivery: Boolean;
     ControlsWereDisabled, GenerationUnchanged, AcceptedDuringScan: Boolean;
+    CaptureDuringScan, CapturedNewDuringScan: Boolean;
     procedure AfterScroll(DataSet: TDataSet);
   end;
 
@@ -222,14 +226,23 @@ end;
 procedure TDelayedImageProbe.Capture;
 begin
   FCapturedGeneration := FGeneration;
+  FCapturedResult := 'synthetic image for A';
   NaiveResult := '';
   GuardedResult := '';
 end;
 
+function TDelayedImageProbe.TryCapture(const AResult: string): Boolean;
+begin
+  Result := not FRequestsBlocked;
+  if not Result then Exit;
+  Capture;
+  FCapturedResult := AResult;
+end;
+
 procedure TDelayedImageProbe.Dispatch;
 begin
-  if NaiveAccepts then NaiveResult := 'synthetic image for A';
-  if GenerationAccepts then GuardedResult := 'synthetic image for A';
+  if NaiveAccepts then NaiveResult := FCapturedResult;
+  if GenerationAccepts then GuardedResult := FCapturedResult;
 end;
 
 function TDelayedImageProbe.NaiveAccepts: Boolean;
@@ -250,6 +263,15 @@ begin
   Armed := False;
   Fired := True;
   ControlsWereDisabled := DataSet.ControlsDisabled;
+  if CaptureDuringScan then
+  begin
+    CapturedNewDuringScan := Probe.TryCapture('synthetic image for B');
+    if CapturedNewDuringScan then Probe.Dispatch;
+    AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for B';
+    if RaiseOnDelivery then
+      raise EPreviewSyntheticFailure.Create('Synthetic delayed-result failure.');
+    Exit;
+  end;
   GenerationUnchanged := Probe.FGeneration = Probe.FCapturedGeneration;
   Probe.Dispatch;
   AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for A';
@@ -5150,10 +5172,16 @@ var
   Entry: TSearchRec;
   I, Count: Integer;
 
-  function SearchWithPreInvalidation(Number: LongInt): TConfiguredPersonNumberResult;
+  function SearchWithPreInvalidation(Number: LongInt;
+    BlockRequests: Boolean): TConfiguredPersonNumberResult;
   begin
     Inc(Probe.FGeneration);
-    Result := Module.SelectConfiguredPersonNumber(Source, Number);
+    Probe.FRequestsBlocked := BlockRequests;
+    try
+      Result := Module.SelectConfiguredPersonNumber(Source, Number);
+    finally
+      Probe.FRequestsBlocked := False;
+    end;
   end;
 
   procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery, PreInvalidate: Boolean;
@@ -5172,7 +5200,7 @@ var
     try
       try
         if PreInvalidate then
-          Actual := SearchWithPreInvalidation(Number)
+          Actual := SearchWithPreInvalidation(Number, False)
         else
           Actual := Module.SelectConfiguredPersonNumber(Source, Number);
         AssertFalse(RaiseOnDelivery);
@@ -5196,6 +5224,56 @@ var
     Probe.Dispatch;
     AssertEquals('synthetic image for A', Probe.NaiveResult);
     AssertEquals('', Probe.GuardedResult);
+  end;
+
+  procedure ExerciseNewRequest(Number: LongInt;
+    RaiseOnDelivery, UseWrapper, BlockRequests: Boolean;
+    Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.RaiseOnDelivery := RaiseOnDelivery;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if UseWrapper then
+          Actual := SearchWithPreInvalidation(Number, BlockRequests)
+        else
+          Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        AssertFalse(RaiseOnDelivery);
+        AssertEquals(Ord(Expected), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertEquals(RaiseOnDelivery, Failed);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertEquals(not BlockRequests, Callback.CapturedNewDuringScan);
+    AssertEquals(not BlockRequests, Callback.AcceptedDuringScan);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
+    if Callback.CapturedNewDuringScan then
+    begin
+      Probe.GuardedResult := '';
+      Probe.Dispatch;
+      AssertEquals('', Probe.GuardedResult);
+    end;
+    AssertTrue(Probe.TryCapture('synthetic image after search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after search', Probe.GuardedResult);
   end;
 
 begin
@@ -5297,10 +5375,17 @@ begin
     ExerciseSearch(20, False, True, cpnFound, 20);
     ExerciseSearch(999, False, True, cpnNotFound, 10);
     ExerciseSearch(20, True, True, cpnUnavailable, 10);
+    ExerciseNewRequest(999, False, False, False, cpnNotFound, 10);
+    ExerciseNewRequest(20, False, True, False, cpnFound, 20);
+    ExerciseNewRequest(999, False, True, False, cpnNotFound, 10);
+    ExerciseNewRequest(20, True, True, False, cpnUnavailable, 10);
+    ExerciseNewRequest(20, False, True, True, cpnFound, 20);
+    ExerciseNewRequest(999, False, True, True, cpnNotFound, 10);
+    ExerciseNewRequest(20, True, True, True, cpnUnavailable, 10);
     FreeAndNil(Callback);
 
     Probe.Capture;
-    AssertEquals(Ord(cpnUnavailable), Ord(SearchWithPreInvalidation(0)));
+    AssertEquals(Ord(cpnUnavailable), Ord(SearchWithPreInvalidation(0, False)));
     AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
     Probe.Dispatch;
     AssertEquals('synthetic image for A', Probe.NaiveResult);
