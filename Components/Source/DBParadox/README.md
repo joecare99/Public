@@ -65,6 +65,49 @@ Comparator := Factory.GetComparator('intl850-experimental');
 Diese begrenzte Schnittstelle ist kein allgemeiner Paradox-Feld- oder
 Schlüsselencoder und öffnet keine Schreibfreigabe.
 
+## Experimentelle `intl`- und `ANSIINTL`-Vergleicher
+
+`DBParadoxIntlDriversExperimental` stellt separat registrierbare Vergleicher
+`intl-experimental` (CP437) und `ANSIINTL-experimental` (CP1252) bereit. Sie
+werden nicht automatisch registriert und weder zur Indexvalidierung noch beim
+Schreiben verwendet. Der Vergleich verarbeitet die jeweiligen Legacy-Bytes;
+NUL und Eingaben über 255 Bytes lösen `EDBParadoxComparatorError` aus.
+
+Für ungeschützte, synthetische BDE-Indizes stimmten die Implementierungen auf
+Windows und Linux mit je 130.050 Einzelbyte- und 100.000
+Mehrbytevergleichen pro Treiber überein. Das ist begrenzte Evidenz, keine
+vollständige Kollations- oder Indexspezifikation und keine Schreibfreigabe.
+
+```pascal
+Factory.RegisterComparator(TDBParadoxIntlExperimentalComparator.Create);
+Factory.RegisterComparator(TDBParadoxAnsiIntlExperimentalComparator.Create);
+```
+
+## Experimenteller `DBWINUS0`-Vergleicher
+
+`DBParadoxDBWinUS0Experimental` stellt den separat registrierbaren
+`DBWINUS0-experimental`-Vergleicher mit CP1252 bereit. Er ist nicht
+automatisch registriert und wird weder zur Indexvalidierung noch beim
+Schreiben verwendet. Die aus synthetischen BDE-Indizes abgeleitete Regel
+vergleicht Bytes lexikografisch; im case-insensitive Modus werden nur
+ASCII-Kleinbuchstaben auf ihre Großbuchstaben abgebildet. Leere Eingaben sind
+zulässig, NUL und mehr als 255 Bytes werden abgewiesen.
+
+Der Vergleich stimmt auf Windows und Linux mit 130.050 BDE
+Einzelbytevergleichen und 100.000 BDE-Mehrbytevektoren überein. Das belegt
+nicht die vollständige Index- oder Schreibkompatibilität.
+
+Die `ascii`-Indizes hatten in diesen synthetischen Proben dieselben
+Vergleichs- und Kontextmatrizen. Für `ascii` wird dennoch kein allgemeiner
+Vergleicher bereitgestellt: Die BDE-Treiberliste weist `ascii` CP1252/ANSI
+zu, während der bestätigte LOC-Sentinel in der konkreten AhnWin-Tabelle CP437
+benötigt. Diese Abweichung kann table-spezifisch sein; eine einzelne
+Kodierung für alle `ascii`-Tabellen ist nicht belegt.
+
+```pascal
+Factory.RegisterComparator(TDBParadoxDBWinUS0ExperimentalComparator.Create);
+```
+
 ## Tests
 
 ```powershell

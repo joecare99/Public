@@ -15,12 +15,18 @@ type
     procedure ReturnedComparatorOutlivesFactory;
     procedure ExperimentalIntl850MatchesSyntheticBdeExamples;
     procedure ExperimentalIntl850RejectsUnsupportedInputs;
+    procedure ExperimentalIntlDriversRegisterWithSeparateEncodings;
+    procedure ExperimentalIntlDriversRejectUnsupportedInputs;
+    procedure ExperimentalDBWinUS0MatchesSyntheticBdeExamples;
+    procedure ExperimentalDBWinUS0RejectsUnsupportedInputs;
   end;
 
 implementation
 
 uses
-  SysUtils, DBParadoxComparator, DBParadoxIntl850Experimental;
+  SysUtils, DBParadoxComparator, DBParadoxIntl850Experimental,
+  DBParadoxIntlDriversExperimental, DBParadoxDBWinUS0Experimental;
+
 
 type
   TTestComparator = class(TInterfacedObject, IComparator)
@@ -244,6 +250,145 @@ begin
     on E: EDBParadoxComparatorError do Rejected := True;
   end;
   CheckTrue(Rejected, 'Input beyond the investigated field size must be rejected.');
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalIntlDriversRegisterWithSeparateEncodings;
+var
+  Factory: TDBParadoxComparatorFactory;
+  Intl, AnsiIntl: IComparator;
+
+  procedure CheckPair(const Comparator: IComparator; const Left, Right: RawByteString;
+    Sensitive, Insensitive: ShortInt);
+  begin
+    CheckEquals(Sensitive, Comparator.Compare(Left, Right, False));
+    CheckEquals(-Sensitive, Comparator.Compare(Right, Left, False));
+    CheckEquals(Insensitive, Comparator.Compare(Left, Right, True));
+    CheckEquals(-Insensitive, Comparator.Compare(Right, Left, True));
+  end;
+
+begin
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparator(TDBParadoxIntlExperimentalComparator.Create);
+    Factory.RegisterComparator(TDBParadoxAnsiIntlExperimentalComparator.Create);
+    Intl := Factory.GetComparator('intl-experimental');
+    AnsiIntl := Factory.GetComparator('ANSIINTL-experimental');
+    CheckEquals(437, Intl.GetEncoding);
+    CheckEquals(1252, AnsiIntl.GetEncoding);
+    CheckPair(Intl, 'a', 'A', -1, 0);
+    CheckPair(AnsiIntl, 'a', 'A', -1, 0);
+    CheckPair(Intl, 'Koblenz', RawByteString('K' + #$94 + 'ln'), -1, -1);
+    CheckPair(AnsiIntl, 'Koblenz', RawByteString('K' + #$F6 + 'ln'), -1, -1);
+    CheckPair(Intl, 'oe', RawByteString(#$94), -1, -1);
+    CheckPair(AnsiIntl, 'oe', RawByteString(#$F6), -1, -1);
+    CheckPair(Intl, 'ss', RawByteString(#$E1), -1, -1);
+    CheckPair(AnsiIntl, 'ss', RawByteString(#$DF), -1, -1);
+    CheckPair(Intl, RawByteString(#$86), RawByteString(#$8F), -1, 0);
+    CheckPair(Intl, RawByteString(#$91), RawByteString(#$92), -1, 0);
+    CheckPair(Intl, RawByteString(#$E8), RawByteString(#$ED), -1, 0);
+    CheckPair(Intl, RawByteString(#$E9), RawByteString(#$ED), -1, 1);
+    CheckPair(AnsiIntl, RawByteString(#$C5), RawByteString(#$E5), 1, 0);
+    CheckPair(AnsiIntl, RawByteString(#$C6), RawByteString(#$E6), 1, 0);
+    CheckEquals(0, Intl.Compare('', '', True));
+    CheckEquals(0, AnsiIntl.Compare('', '', False));
+  finally
+    Intl := nil;
+    AnsiIntl := nil;
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalIntlDriversRejectUnsupportedInputs;
+var
+  Comparators: array[0..1] of IComparator;
+  I: Integer;
+  Rejected: Boolean;
+begin
+  Comparators[0] := TDBParadoxIntlExperimentalComparator.Create;
+  Comparators[1] := TDBParadoxAnsiIntlExperimentalComparator.Create;
+  for I := Low(Comparators) to High(Comparators) do
+  begin
+    Rejected := False;
+    try
+      Comparators[I].Compare(RawByteString('a' + #0 + 'b'), 'a', False);
+    except
+      on E: EDBParadoxComparatorError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Embedded NUL must be rejected.');
+    Rejected := False;
+    try
+      Comparators[I].Compare(
+        RawByteString(StringOfChar('a', 256)), 'a', True);
+    except
+      on E: EDBParadoxComparatorError do Rejected := True;
+    end;
+    CheckTrue(Rejected, 'Inputs longer than the tested width must be rejected.');
+  end;
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalDBWinUS0MatchesSyntheticBdeExamples;
+var
+  Factory: TDBParadoxComparatorFactory;
+  Comparator: IComparator;
+
+  procedure CheckPair(const Left, Right: RawByteString;
+    Sensitive, Insensitive: ShortInt);
+  begin
+    CheckEquals(Sensitive, Comparator.Compare(Left, Right, False));
+    CheckEquals(-Sensitive, Comparator.Compare(Right, Left, False));
+    CheckEquals(Insensitive, Comparator.Compare(Left, Right, True));
+    CheckEquals(-Insensitive, Comparator.Compare(Right, Left, True));
+  end;
+
+begin
+  Factory := TDBParadoxComparatorFactory.Create;
+  try
+    Factory.RegisterComparator(TDBParadoxDBWinUS0ExperimentalComparator.Create);
+    Comparator := Factory.GetComparator('DBWINUS0-experimental');
+    CheckEquals(1252, Comparator.GetEncoding);
+    CheckPair('a', 'A', 1, 0);
+    CheckPair('a', '[', 1, -1);
+    CheckPair('A', '[', -1, -1);
+    CheckPair('a', RawByteString(#$E1), -1, -1);
+    CheckPair(RawByteString(#$80), RawByteString(#$E9), -1, -1);
+    CheckPair('', ' ', -1, -1);
+    CheckPair('a', 'a ', -1, -1);
+    CheckPair('a', 'ab', -1, -1);
+    CheckPair(RawByteString(StringOfChar('x', 255)),
+      RawByteString(StringOfChar('x', 255)), 0, 0);
+  finally
+    Comparator := nil;
+    Factory.Free;
+  end;
+end;
+
+procedure TTestDBParadoxComparator.ExperimentalDBWinUS0RejectsUnsupportedInputs;
+var
+  Comparator: IComparator;
+  Rejected: Boolean;
+begin
+  Comparator := TDBParadoxDBWinUS0ExperimentalComparator.Create;
+  Rejected := False;
+  try
+    Comparator.Compare(RawByteString('a' + #0 + 'b'), 'a', False);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Embedded NUL must be rejected.');
+  Rejected := False;
+  try
+    Comparator.Compare('a', RawByteString('b' + #0), True);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Both operands must be validated before comparison.');
+  Rejected := False;
+  try
+    Comparator.Compare(RawByteString(StringOfChar('a', 256)), 'a', False);
+  except
+    on E: EDBParadoxComparatorError do Rejected := True;
+  end;
+  CheckTrue(Rejected, 'Inputs longer than 255 bytes must be rejected.');
 end;
 
 initialization
