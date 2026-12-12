@@ -19,12 +19,13 @@ type
     procedure TestSyntheticImageHardlinkOutsideTenant;
     procedure TestSyntheticImageRootParentSymlink;
     procedure TestSyntheticImageDirectoryPermissionDenied;
+    procedure TestSyntheticJPEGIsolatedProcess;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Types, FPImage, FPReadJPEG, FPWriteJPEG,
+  Classes, SysUtils, Types, Process, FPImage, FPReadJPEG, FPWriteJPEG,
   {$ifdef windows}Windows,{$endif}
   {$ifdef linux}BaseUnix,{$endif}
   Forms, frmAhnenWinMain;
@@ -47,6 +48,19 @@ type
     Status: PtrUInt;
     Information: PtrUInt;
   end;
+  TTestJobBasicLimit = record
+    ProcessTime, JobTime: Int64;
+    Flags: LongWord;
+    MinWorkingSet, MaxWorkingSet: PtrUInt;
+    ActiveProcesses: LongWord;
+    Affinity: PtrUInt;
+    Priority, Scheduling: LongWord;
+  end;
+  TTestJobExtendedLimit = record
+    Basic: TTestJobBasicLimit;
+    IoCounters: array[0..5] of QWord;
+    ProcessMemory, JobMemory, PeakProcessMemory, PeakJobMemory: PtrUInt;
+  end;
 {$packrecords default}
 
 function TestNtOpenFile(out Handle: THandle; Access: LongWord;
@@ -56,6 +70,16 @@ function TestCreateSymbolicLink(LinkName, TargetName: PWideChar;
   Flags: LongWord): ByteBool; stdcall; external 'kernel32.dll' name 'CreateSymbolicLinkW';
 function TestCreateHardLink(LinkName, TargetName: PWideChar;
   Security: Pointer): LongBool; stdcall; external 'kernel32.dll' name 'CreateHardLinkW';
+function TestCreateJob(Security, Name: Pointer): THandle; stdcall;
+  external 'kernel32.dll' name 'CreateJobObjectW';
+function TestSetJob(Job: THandle; InfoClass: LongWord; Info: Pointer;
+  InfoSize: LongWord): LongBool; stdcall;
+  external 'kernel32.dll' name 'SetInformationJobObject';
+function TestQueryJob(Job: THandle; InfoClass: LongWord; Info: Pointer;
+  InfoSize: LongWord; ReturnLength: Pointer): LongBool; stdcall;
+  external 'kernel32.dll' name 'QueryInformationJobObject';
+function TestAssignJob(Job, ProcessHandle: THandle): LongBool; stdcall;
+  external 'kernel32.dll' name 'AssignProcessToJobObject';
 
 function TestCheckHandle(Handle: THandle; Directory: Boolean): Boolean;
 var
@@ -767,6 +791,341 @@ begin
     end;
   except
     Result := False;
+  end;
+end;
+
+function TestJPEGChildMemoryLimit(out Job: PtrInt): string;
+const
+  LimitBytes = 512 * 1024 * 1024;
+{$ifdef windows}
+var
+  Info: TTestJobExtendedLimit;
+  Handle: THandle;
+{$endif}
+{$ifdef linux}
+var
+  Limit: TRLimit;
+{$endif}
+begin
+  Job := -1;
+  Result := 'unavailable';
+  {$ifdef windows}
+  Handle := TestCreateJob(nil, nil);
+  if Handle = 0 then Exit('create-error-' + IntToStr(GetLastOSError));
+  FillChar(Info, SizeOf(Info), 0);
+  Info.Basic.Flags := $100;
+  Info.ProcessMemory := LimitBytes;
+  if not TestSetJob(Handle, 9, @Info, SizeOf(Info)) then
+  begin
+    Result := 'set-error-' + IntToStr(GetLastOSError);
+    CloseHandle(Handle);
+    Exit;
+  end;
+  if not TestAssignJob(Handle, GetCurrentProcess) then
+  begin
+    Result := 'assign-error-' + IntToStr(GetLastOSError);
+    CloseHandle(Handle);
+    Exit;
+  end;
+  Job := PtrInt(Handle);
+  FillChar(Info, SizeOf(Info), 0);
+  if not TestQueryJob(Handle, 9, @Info, SizeOf(Info), nil) then
+    Exit('query-error-' + IntToStr(GetLastOSError));
+  if ((Info.Basic.Flags and $100) = 0) or
+     (Info.ProcessMemory <> LimitBytes) then Exit('unexpected-limit');
+  Result := 'job-commit-' + IntToStr(Info.ProcessMemory);
+  {$endif}
+  {$ifdef linux}
+  if fpGetRLimit(RLIMIT_AS, @Limit) <> 0 then
+    Exit('get-error-' + IntToStr(fpGetErrno));
+  if Limit.rlim_cur > LimitBytes then Limit.rlim_cur := LimitBytes;
+  if fpSetRLimit(RLIMIT_AS, @Limit) <> 0 then
+    Exit('set-error-' + IntToStr(fpGetErrno));
+  if fpGetRLimit(RLIMIT_AS, @Limit) <> 0 then
+    Exit('verify-error-' + IntToStr(fpGetErrno));
+  if Limit.rlim_cur > LimitBytes then Exit('unexpected-limit');
+  Result := 'address-space-' + IntToStr(Limit.rlim_cur);
+  {$endif}
+end;
+
+function TestJPEGChildPeak(Job: PtrInt): string;
+{$ifdef windows}
+var
+  Info: TTestJobExtendedLimit;
+{$endif}
+{$ifdef linux}
+var
+  Lines: TStringList;
+  I: Integer;
+  Value: string;
+{$endif}
+begin
+  Result := 'unavailable';
+  {$ifdef windows}
+  if Job >= 0 then
+  begin
+    FillChar(Info, SizeOf(Info), 0);
+    if TestQueryJob(THandle(Job), 9, @Info, SizeOf(Info), nil) then
+      Result := 'job-commit-bytes-' + IntToStr(Info.PeakProcessMemory);
+  end;
+  {$endif}
+  {$ifdef linux}
+  Lines := TStringList.Create;
+  try
+    try
+      Lines.LoadFromFile('/proc/self/status');
+      for I := 0 to Lines.Count - 1 do
+        if Pos('VmHWM:', Lines[I]) = 1 then
+        begin
+          Value := Trim(Copy(Lines[I], 7, MaxInt));
+          Result := 'rss-' + StringReplace(Value, ' ', '', [rfReplaceAll]);
+          Break;
+        end;
+    except
+      Result := 'unavailable';
+    end;
+  finally
+    Lines.Free;
+  end;
+  {$endif}
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticJPEGIsolatedProcess;
+const
+  ModeVariable = 'AHNWIN52_SYNTHETIC_JPEG_MODE';
+  TokenVariable = 'AHNWIN52_SYNTHETIC_JPEG_TOKEN';
+  Modes: array[0..3] of string = ('valid', 'damaged', 'large', 'timeout');
+var
+  Mode, Token, LimitStatus, Outcome, Text, Piece, MemoryProbe: string;
+  Job: PtrInt;
+  Image: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+  Stream: TMemoryStream;
+  Color: TFPColor;
+  Header: TPoint;
+  Marker: array[0..3] of Byte;
+  Attempted, Found, TimedOut: Boolean;
+  Width, Height, I, J, Available, Count, HeaderEnd: Integer;
+  Child: TProcess;
+  Id: TGUID;
+  StartTick, ReadyTick: QWord;
+  Buffer: array[0..4095] of Byte;
+  {$ifdef linux}
+  Mapping: Pointer;
+  MapError: cint;
+  {$endif}
+
+  procedure DrainOutput;
+  begin
+    Available := Child.Output.NumBytesAvailable;
+    while Available > 0 do
+    begin
+      if Available > SizeOf(Buffer) then Count := SizeOf(Buffer)
+      else Count := Available;
+      Count := Child.Output.Read(Buffer, Count);
+      if Count <= 0 then Break;
+      SetString(Piece, PAnsiChar(@Buffer[0]), Count);
+      Text := Text + Piece;
+      if Length(Text) > 65536 then
+        raise Exception.Create('Synthetic child output exceeded its limit.');
+      Available := Child.Output.NumBytesAvailable;
+    end;
+  end;
+
+begin
+  Mode := SysUtils.GetEnvironmentVariable(ModeVariable);
+  Token := SysUtils.GetEnvironmentVariable(TokenVariable);
+  if Mode <> '' then
+  begin
+    AssertTrue((Mode = 'valid') or (Mode = 'damaged') or
+      (Mode = 'large') or (Mode = 'timeout'));
+    AssertEquals(GUIDToString(StringToGUID(Token)), Token);
+    LimitStatus := TestJPEGChildMemoryLimit(Job);
+    try
+      WriteLn('JPEG-READY|', Token, '|', Mode, '|', LimitStatus);
+      Flush(Output);
+      if Mode = 'timeout' then
+      begin
+        Sleep(5000);
+        Fail('The watchdog did not stop the synthetic child.');
+      end;
+      MemoryProbe := 'not-tested';
+      {$ifdef linux}
+      if (Mode = 'valid') and (Pos('address-space-', LimitStatus) = 1) then
+      begin
+        Mapping := fpMMap(nil, 512 * 1024 * 1024, PROT_NONE,
+          MAP_PRIVATE or MAP_ANONYMOUS, -1, 0);
+        MapError := fpGetErrno;
+        if Mapping <> Pointer(PtrInt(-1)) then
+        begin
+          fpMunmap(Mapping, 512 * 1024 * 1024);
+          Fail('The synthetic address-space limit did not refuse the mapping.');
+        end;
+        AssertEquals('The mapping must be refused for lack of address space.',
+          ESysENOMEM, MapError);
+        MemoryProbe := 'mapping-denied';
+      end;
+      {$endif}
+      Image := TFPMemoryImage.Create(4, 3);
+      Writer := TFPWriterJPEG.Create;
+      Stream := TMemoryStream.Create;
+      try
+        Color.Red := $FFFF;
+        Color.Green := 0;
+        Color.Blue := 0;
+        Color.Alpha := $FFFF;
+        Image.Colors[0, 0] := Color;
+        Image.SaveToStream(Stream, Writer);
+        AssertTrue(Stream.Size < 4096);
+        if Mode = 'damaged' then
+        begin
+          Found := False;
+          for I := 0 to Stream.Size - 4 do
+          begin
+            Stream.Position := I;
+            Stream.ReadBuffer(Marker, 4);
+            if (Marker[0] = $FF) and (Marker[1] = $DA) then
+            begin
+              HeaderEnd := I + 2 + (Integer(Marker[2]) shl 8) + Marker[3];
+              AssertTrue((HeaderEnd > I + 3) and (HeaderEnd + 1 < Stream.Size));
+              Stream.Size := HeaderEnd + 1;
+              Found := True;
+              Break;
+            end;
+          end;
+          AssertTrue('The synthetic scan header must exist.', Found);
+        end
+        else if Mode = 'large' then
+        begin
+          Found := False;
+          for I := 0 to Stream.Size - 10 do
+          begin
+            Stream.Position := I;
+            Stream.ReadBuffer(Marker, 2);
+            if (Marker[0] = $FF) and (Marker[1] in [$C0, $C2]) then
+            begin
+              Stream.Position := I + 5;
+              Marker[0] := $02;
+              Marker[1] := $00;
+              Stream.WriteBuffer(Marker, 2);
+              Stream.WriteBuffer(Marker, 2);
+              Found := True;
+              Break;
+            end;
+          end;
+          AssertTrue(Found);
+        end;
+        Stream.Position := 0;
+        Header := TFPReaderJPEG.ImageSize(Stream);
+        if Mode = 'large' then
+        begin
+          AssertEquals(512, Header.X);
+          AssertEquals(512, Header.Y);
+        end
+        else
+        begin
+          AssertEquals(4, Header.X);
+          AssertEquals(3, Header.Y);
+        end;
+        if TrySyntheticBoundedJPEG(Stream, Attempted, Width, Height) then
+          Outcome := 'decoded'
+        else Outcome := 'refused';
+        if Mode = 'large' then
+        begin
+          AssertFalse(Attempted);
+          AssertEquals('refused', Outcome);
+        end
+        else
+        begin
+          AssertTrue('Valid header must reach the decoder.', Attempted);
+          if Mode = 'valid' then
+          begin
+            AssertEquals('decoded', Outcome);
+            AssertEquals(4, Width);
+            AssertEquals(3, Height);
+          end;
+        end;
+        WriteLn('JPEG-RESULT|', Token, '|', Mode, '|', Outcome, '|',
+          LimitStatus, '|', TestJPEGChildPeak(Job), '|', MemoryProbe);
+        Flush(Output);
+      finally
+        Stream.Free;
+        Writer.Free;
+        Image.Free;
+      end;
+    finally
+      {$ifdef windows}
+      if Job >= 0 then CloseHandle(THandle(Job));
+      {$endif}
+    end;
+    Exit;
+  end;
+
+  for J := Low(Modes) to High(Modes) do
+  begin
+    AssertEquals(0, CreateGUID(Id));
+    Token := GUIDToString(Id);
+    Child := TProcess.Create(nil);
+    try
+      Child.Executable := ExpandFileName(ParamStr(0));
+      Child.Parameters.Add(
+        '--suite=TTestAHW52PicturesFrame.TestSyntheticJPEGIsolatedProcess');
+      Child.Parameters.Add('--format=plainnotiming');
+      for I := 1 to GetEnvironmentVariableCount do
+        Child.Environment.Add(GetEnvironmentString(I));
+      Child.Environment.Values[ModeVariable] := Modes[J];
+      Child.Environment.Values[TokenVariable] := Token;
+      Child.Options := [poUsePipes, poStderrToOutPut];
+      Child.Execute;
+      StartTick := GetTickCount64;
+      ReadyTick := 0;
+      Text := '';
+      TimedOut := False;
+      while Child.Running do
+      begin
+        DrainOutput;
+        if (ReadyTick = 0) and
+           (Pos('JPEG-READY|' + Token + '|' + Modes[J] + '|', Text) > 0) then
+          ReadyTick := GetTickCount64;
+        if (GetTickCount64 - StartTick > 15000) or
+           ((Modes[J] = 'timeout') and (ReadyTick <> 0) and
+            (GetTickCount64 - ReadyTick > 250)) then
+        begin
+          TimedOut := True;
+          Child.Terminate(124);
+          Break;
+        end;
+        Sleep(10);
+      end;
+      Child.WaitOnExit;
+      DrainOutput;
+      if Modes[J] = 'timeout' then
+      begin
+        AssertTrue('The child must start before testing the watchdog.', ReadyTick <> 0);
+        AssertTrue('The watchdog must stop only its own child.', TimedOut);
+        AssertEquals(0, Pos('JPEG-RESULT|' + Token + '|', Text));
+        WriteLn('Synthetic JPEG child watchdog stopped the owned child.');
+      end
+      else
+      begin
+        AssertFalse('The synthetic JPEG child timed out.', TimedOut);
+        AssertEquals('The synthetic JPEG child failed: ' + Text, 0, Child.ExitStatus);
+        AssertTrue('The selected child test must report its result: ' + Text,
+          Pos('JPEG-RESULT|' + Token + '|' + Modes[J] + '|', Text) > 0);
+        I := Pos('JPEG-RESULT|' + Token + '|', Text);
+        Piece := Copy(Text, I, MaxInt);
+        I := Pos(LineEnding, Piece);
+        if I > 0 then SetLength(Piece, I - 1);
+        WriteLn(Piece, '|elapsed-ms-', GetTickCount64 - StartTick);
+      end;
+    finally
+      if Child.Running then
+      begin
+        Child.Terminate(124);
+        Child.WaitOnExit;
+      end;
+      Child.Free;
+    end;
   end;
 end;
 

@@ -177,8 +177,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     handles and JPEG dimension checks have been characterized on Windows
     and Linux. Synthetic tests now also characterize hardlinks outside the
     test tenant, symlinked root parents and Linux mode-bit denial; no general
-    containment or session-lifetime guarantee follows. Next, investigate
-    JPEG parser failures and resource limits in isolated child processes.
+    containment or session-lifetime guarantee follows. Isolated synthetic
+    JPEG probes show that the decoder accepts a stream truncated after a
+    valid header; arbitrary test-only resource limits do not establish image
+    integrity. Next, compare truncated outputs with intact decoded images.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches

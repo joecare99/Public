@@ -1,5 +1,19 @@
 # Testing and Evidence Policy
 
+AW52-0040's isolated synthetic JPEG children decoded both an intact 4x3
+image and a stream truncated after its valid scan header on Windows/Linux;
+pixel fidelity was not tested. A 512x512 header was rejected before decoding
+by arbitrary test limits. An owned-child watchdog was exercised. Windows
+configured and queried a 512 MiB per-process job commit limit (about 7.4 MB
+observed peak, no allocation-denial probe); Linux used a 512 MiB `RLIMIT_AS`
+and verified `ENOMEM` for a 512 MiB `PROT_NONE` mapping, with peak RSS around
+32,272–32,568 kB. Limits start after test-application initialization; these
+different memory metrics do not prove a parser bound or hostile-input safety.
+The test project built on both systems: picture suite nine cases, one
+Linux-only skip on Windows, none on Linux. Linux used private Xvfb/tmpfs
+with DAC override capabilities dropped. No real tenant, product build or
+full suite was used; product image loading remains disabled.
+
 AW52-0040's synthetic alias tests show that the test-only prototype opens a
 hardlink to a file outside the disposable tenant and follows a symbolic
 link in a root's parent path, while refusing a final-component symlink and
