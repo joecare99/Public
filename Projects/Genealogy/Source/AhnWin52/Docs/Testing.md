@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0042's three authorized disposable LOC families have an `ascii`
+`Ort_` index whose case-insensitive option contrasts with the tested
+case-sensitive SQL comparison. Only headers were inspected; all 120 files
+and complete inventories matched their manifest before and after. The
+actual DataModule adapter now explicitly refuses place rename and merge
+while this key comparison is unverified. Synthetic indexless LOC tests
+confirm the refusal preserves the open cursor, active transaction, all four
+fixture files and inventory. Windows/WSL Linux product and test projects
+built with isolated outputs; initialization passed 23/25 cases and adapter
+tests 12 on each platform, without skips. No indexed lookup, full suite,
+production write or complete index semantics are established. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 ## Place-key lookup characterization
 
 The DataModule's DBParadox connection queried synthetic indexless `LOC.db`

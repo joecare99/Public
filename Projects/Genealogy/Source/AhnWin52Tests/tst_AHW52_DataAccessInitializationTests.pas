@@ -877,6 +877,7 @@ var
   procedure RunCase(WithNonAscii: Boolean);
   var
     I: Integer;
+    Adapter: IGenealogyDataModule;
   begin
     DirectoryName := CreateDataDirectoryFixture('TenantOne');
     DataModule := nil;
@@ -938,6 +939,33 @@ var
         CheckPreservedState;
       end;
       FreeAndNil(Query);
+      Adapter := CreateGenealogyDataModuleAdapter(DataModule);
+      try
+        Rejected := False;
+        try
+          Adapter.RenameOrt('Bonn', 'Bonn');
+        except
+          on E: EDataModuleWriteUnavailable do
+          begin
+            Rejected := Pos('ort_', E.Message) > 0;
+          end;
+        end;
+        AssertTrue('Rename must explain the unavailable place key', Rejected);
+        CheckPreservedState;
+        Rejected := False;
+        try
+          Adapter.MergeOrt('Bonn', 'bonn');
+        except
+          on E: EDataModuleWriteUnavailable do
+          begin
+            Rejected := Pos('ort_', E.Message) > 0;
+          end;
+        end;
+        AssertTrue('Merge must explain the unavailable place key', Rejected);
+        CheckPreservedState;
+      finally
+        Adapter := nil;
+      end;
       DataModule.CloseDataAccess;
       for I := Low(Names) to High(Names) do
       begin

@@ -858,6 +858,7 @@ type
     procedure ValidateListWriteRequest(const OldValue, NewValue: string;
       AllowSameValue: Boolean);
     procedure RefuseListWrite;
+    procedure RefusePlaceWrite;
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
     function GetTable1Nummer: TField;
@@ -942,6 +943,13 @@ begin
     'Global list changes are not yet available.');
 end;
 
+procedure TGenealogyDataModuleAdapter.RefusePlaceWrite;
+begin
+  RequireDataModule;
+  raise EDataModuleWriteUnavailable.Create(
+    'Place list changes are unavailable: ort_ key comparison is not yet verified.');
+end;
+
 procedure TGenealogyDataModuleAdapter.ValidateListWriteRequest(
   const OldValue, NewValue: string; AllowSameValue: Boolean);
 begin
@@ -988,14 +996,14 @@ procedure TGenealogyDataModuleAdapter.RenameOrt(
   const OldValue, NewValue: string);
 begin
   ValidateListWriteRequest(OldValue, NewValue, True);
-  RefuseListWrite;
+  RefusePlaceWrite;
 end;
 
 procedure TGenealogyDataModuleAdapter.MergeOrt(
   const OldValue, NewValue: string);
 begin
   ValidateListWriteRequest(OldValue, NewValue, False);
-  RefuseListWrite;
+  RefusePlaceWrite;
 end;
 
 procedure TGenealogyDataModuleAdapter.RenameQuelle(

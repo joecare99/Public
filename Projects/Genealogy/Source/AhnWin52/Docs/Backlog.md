@@ -408,10 +408,12 @@ writes on disposable fixtures.
     merge conflicts and provider consistency still need evidence. No UI calls
     these methods and no write gate is opened. A synthetic DataModule
     `LOC.db` query counts case-sensitive ASCII matches, but refuses non-ASCII
-    parameters or rows; its comparison is not proven equivalent to the
-    original place index. Next: inspect the authorized copy's `LOC.db` and
-    `ort_` metadata without logging records and identify the actual key
-    comparison before implementing the same-value rename no-op.
+    parameters or rows. Three authorized copies describe `Ort_` as a
+    case-insensitive `ascii` secondary index, so bytewise SQL equality is
+    not sufficient evidence for legacy-key uniqueness. Valid place requests
+    now report the unverified comparison explicitly and remain unavailable.
+    Next: investigate independently testable `ascii` index comparison in
+    DBParadox before implementing even the same-value rename no-op.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
