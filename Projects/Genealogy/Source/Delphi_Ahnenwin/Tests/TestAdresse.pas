@@ -4,13 +4,14 @@ unit TestAdresse;
 
   Reine Frame- und ViewModel-Faelle: echtes Frame-DFM, keine BDE, keine
   Produktivdaten. DataSource/DataField werden vom Host injiziert
-  (Tests/TestAdresseHost.pas im Golden-Rumpf). }
+  (Tests/TestAdresseHost.pas im Golden-Rumpf). Schritt 4 prueft Titel und
+  Ort-Exit ohne Form1 und ohne DataModule2. }
 
 interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, DBCtrls,
-  AHNAdresse, AHNAdresseVM;
+  AHNAdresse, AHNAdresseVM, AHNAdresseSignale;
 
 type
   TAdresseTests = class(TTestCase)
@@ -18,7 +19,13 @@ type
     FFrame: TAdresseFrame;
     FRufAnzahl: Integer;
     FRufSender: TObject;
+    FTitelRufe: Integer;
+    FTitelText: AnsiString;
+    FKlickRufe: Integer;
+    FKlickSender: TObject;
     procedure OrtVerlassen(Sender: TObject);
+    procedure TitelMelder(Sender: TObject; const AText: AnsiString);
+    procedure KlickMelder(Sender: TObject);
     procedure PruefeLeereBindung(AEdit: TDBEdit; const AName: string);
   protected
     procedure SetUp; override;
@@ -29,7 +36,10 @@ type
     procedure TestKeineBdeBindungImFrame;
     procedure TestTitel;
     procedure TestSetzeTitel;
-    procedure TestComboExitCallback;
+    procedure TestOrtExitMeldung;
+    procedure TestTitelRohdatenWerdenZurAktion;
+    procedure TestTitelAktionErreichtView;
+    procedure TestOrtExitKette;
   end;
 
 implementation
@@ -38,6 +48,18 @@ procedure TAdresseTests.OrtVerlassen(Sender: TObject);
 begin
   Inc(FRufAnzahl);
   FRufSender := Sender;
+end;
+
+procedure TAdresseTests.TitelMelder(Sender: TObject; const AText: AnsiString);
+begin
+  Inc(FTitelRufe);
+  FTitelText := AText;
+end;
+
+procedure TAdresseTests.KlickMelder(Sender: TObject);
+begin
+  Inc(FKlickRufe);
+  FKlickSender := Sender;
 end;
 
 procedure TAdresseTests.PruefeLeereBindung(AEdit: TDBEdit; const AName: string);
@@ -56,6 +78,10 @@ begin
   FFrame := TAdresseFrame.Create(nil);
   FRufAnzahl := 0;
   FRufSender := nil;
+  FTitelRufe := 0;
+  FTitelText := '';
+  FKlickRufe := 0;
+  FKlickSender := nil;
 end;
 
 procedure TAdresseTests.TearDown;
@@ -120,15 +146,66 @@ begin
     'Titel steht im Label des Frames');
 end;
 
-procedure TAdresseTests.TestComboExitCallback;
+procedure TAdresseTests.TestOrtExitMeldung;
 begin
-  FFrame.OnOrtExit := OrtVerlassen;
+  FFrame.OrtExitEreignisse.Abonnieren(OrtVerlassen);
   FFrame.ComboBox26.OnExit(FFrame.ComboBox26);
   Check(FRufAnzahl = 1, 'Ein Exit meldet genau einmal');
   Check(FRufSender = FFrame.ComboBox26, 'Sender ist die Ort-Kombo');
-  FFrame.OnOrtExit := nil;
+  FFrame.OrtExitEreignisse.Abbestellen(OrtVerlassen);
   FFrame.OrtExit(nil);
-  Check(FRufAnzahl = 1, 'Ohne Host-Callback bleibt es still');
+  Check(FRufAnzahl = 1, 'Abbestellter Empfaenger wird nicht mehr gerufen');
+  CheckEquals(0, FFrame.OrtExitEreignisse.Anzahl, 'Liste ist danach leer');
+end;
+
+procedure TAdresseTests.TestTitelRohdatenWerdenZurAktion;
+var
+  vm: TAdresseViewModel;
+begin
+  vm := TAdresseViewModel.Create(0);
+  try
+    vm.AktionTexte.Abonnieren(TitelMelder);
+    vm.TitelEingetroffen(nil, 'care', 'Joe');
+    CheckEquals(1, FTitelRufe, 'Genau eine Titel-Aktion gemeldet');
+    CheckEquals('Adresse von: CARE Joe', FTitelText, 'Satz wurde im VM gebaut');
+    vm.TitelEingetroffen(nil, 'mayer', '');
+    CheckEquals('Adresse von: MAYER ', FTitelText, 'Leerzeichen bleibt erhalten');
+  finally
+    vm.Free;
+  end;
+end;
+
+procedure TAdresseTests.TestTitelAktionErreichtView;
+var
+  vm: TAdresseViewModel;
+  textHandler: TAdresseTextEreignis;
+begin
+  vm := TAdresseViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  Check(FFrame.VM = vm, 'Der View kennt sein ViewModel');
+  textHandler := FFrame.ViewTitelAusfuehren;
+  Check(vm.AktionTexte.Enthaelt(TMethod(textHandler).Code,
+    TMethod(textHandler).Data), 'Der View steht in der Titel-Aktionsliste');
+  vm.TitelEingetroffen(nil, 'care', 'Joe');
+  CheckEquals('Adresse von: CARE Joe', FFrame.Label78.Caption,
+    'Der View setzt den gemeldeten Titel selbst in sein Label');
+end;
+
+procedure TAdresseTests.TestOrtExitKette;
+var
+  vm: TAdresseViewModel;
+  vmKlick: TAdresseOrtExitEreignis;
+begin
+  vm := TAdresseViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  vm.AbonniereOrtExit(FFrame.OrtExitEreignisse);
+  vm.AktionOrtExits.Abonnieren(KlickMelder);
+  FFrame.ComboBox26.OnExit(FFrame.ComboBox26);
+  CheckEquals(1, FKlickRufe, 'Der Exit erreicht die Aktionsliste des VMs');
+  Check(FKlickSender = FFrame.ComboBox26, 'Der Sender bleibt die Ort-Kombo');
+  vmKlick := vm.OrtExitEingetroffen;
+  Check(FFrame.OrtExitEreignisse.Enthaelt(TMethod(vmKlick).Code,
+    TMethod(vmKlick).Data), 'Das ViewModel steht in der Exit-Liste des Views');
 end;
 
 initialization

@@ -26,6 +26,9 @@ type
     procedure BindDataSet;
     procedure ValidateDataSet;
     procedure RequirePreparedPage(AIndex: Integer);
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
   public
     /// Loads the LazReport template and binds the already-named Table20 dataset.
     constructor Create(AOwner: TComponent; const ATemplateFileName: string;
@@ -52,7 +55,7 @@ type
     /// Draws a prepared page onto a supplied canvas without taking its ownership.
     procedure RenderPage(AIndex: Integer; ACanvas: TCanvas;
       const ATargetBounds: TRect);
-    /// Dataset supplied by the caller; ownership remains with the caller.
+    /// Borrowed dataset; nil after its destruction.
     property DataSet: TDataSet read FDataSet;
   end;
 
@@ -102,8 +105,17 @@ begin
       [ADataSet.Name]);
 
   FDataSet := ADataSet;
+  FDataSet.FreeNotification(Self);
   FReport := TfrReport.Create(Self);
   FReport.ShowProgress := False;
+end;
+
+procedure TFokoListReport.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FDataSet) then
+    FDataSet := nil;
 end;
 
 procedure TFokoListReport.BindDataSet;
@@ -119,6 +131,9 @@ procedure TFokoListReport.ValidateDataSet;
 var
   fieldIndex: Integer;
 begin
+  if FDataSet = nil then
+    raise EDatabaseError.Create(
+      'The Unit23 report dataset is no longer available.');
   if not FDataSet.Active then
     raise EDatabaseError.Create(
       'The Unit23 report requires an already active Table20 dataset.');

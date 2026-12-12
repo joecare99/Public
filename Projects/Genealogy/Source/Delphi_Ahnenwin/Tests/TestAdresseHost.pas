@@ -5,7 +5,8 @@ unit TestAdresseHost;
   TForm1 und DataModule2 stammen aus ihren echten DFMs auf einer frischen
   Temp-Kopie der M12-Fixture. Geprueft werden der DFM-Einbau des
   Adress-Frames, die vom Host injizierte Datenbindung, die adresskompatiblen
-  Aliase, der echte Tab-Eintritt und die Wrapper-Verdrahtung des Ort-Exits. }
+  Aliase, der echte Tab-Eintritt und die vollstaendige Ereigniskette
+  (Schritt 4). Der Host wird dabei nie als Besitzer des ViewModels behandelt. }
 
 interface
 
@@ -24,11 +25,14 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNAdresseVM;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNAdresseVM, AHNAdresseSignale;
 
 procedure TAdresseHostTests.TestFrameDfmUndDatenbindung;
 var
   frame: TAdresseFrame;
+  titel: TAdresseTitelEreignis;
+  textHandler: TAdresseTextEreignis;
+  vmTitel: TAdresseTitelEreignis;
 begin
   Check(Form1.FindComponent('AdresseFrame') is TAdresseFrame,
     'Hauptformular hostet TAdresseFrame');
@@ -45,7 +49,24 @@ begin
   Check(frame.DBEdit1.DataField = 'Tel', 'Tel injiziert');
   Check(frame.DBEdit11.DataField = 'Ema', 'Ema injiziert');
   Check(frame.DBEdit15.DataField = 'Ur', 'Ur injiziert');
-  Check(Assigned(frame.OnOrtExit), 'Host-BDE-Pfad ist verdrahtet');
+  { Schritt 4: der Host besitzt nur seine Titel-Liste; das VM abonniert sie
+    und der View abonniert die Aktionsliste des VMs. }
+  Check(Assigned(Form1.AdresseTitelEreignisse),
+    'Host besitzt eine Abonnentenliste fuer Titel-Rohdaten');
+  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
+  if Assigned(frame.VM) then
+  begin
+    titel := frame.VM.TitelEingetroffen;
+    vmTitel := titel;
+    textHandler := frame.ViewTitelAusfuehren;
+    Check(Form1.AdresseTitelEreignisse.Enthaelt(
+      TMethod(titel).Code, TMethod(titel).Data),
+      'Das VM steht in der Host-Titelliste');
+    Check(frame.VM.AktionTexte.Enthaelt(
+      TMethod(textHandler).Code, TMethod(textHandler).Data),
+      'Der View steht in der Titel-Aktionsliste');
+    Check(TMethod(vmTitel).Code <> nil, 'Abonnenten nutzen echte TMethod-Zeiger');
+  end;
 end;
 
 procedure TAdresseHostTests.TestTabEintrittSetztTitel;
@@ -61,20 +82,28 @@ begin
   erwartet := TAdresseViewModel.Titel(DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString);
   CheckEquals(erwartet, frame.Label78.Caption,
-    'Titel aus den echten Daten und der Originalregel');
+    'Titel ueber die Kette aus den echten Daten und der Originalregel');
 end;
 
 procedure TAdresseHostTests.TestAdressWrapperIstVerdrahtet;
 var
-  erwartet: TNotifyEvent;
-  tatsaechlich: TNotifyEvent;
+  frame: TAdresseFrame;
+  erwartet: TAdresseOrtExitEreignis;
 begin
+  frame := Form1.FindComponent('AdresseFrame') as TAdresseFrame;
+  Check(Assigned(frame), 'Frame vorhanden');
+  if not Assigned(frame) then
+    Exit;
+  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
+  if not Assigned(frame.VM) then
+    Exit;
   erwartet := Form1.ComboBox4Exit;
-  tatsaechlich := Form1.AdresseFrame.OnOrtExit;
-  Check(TMethod(tatsaechlich).Code = TMethod(erwartet).Code,
-    'ComboBox4Exit ist der Host-Callback');
-  Check(TMethod(tatsaechlich).Data = Form1,
-    'Der Callback gehoert zur Form1-Instanz');
+  { Der Host registriert seinen BDE-Handler auf der Aktionsliste des VMs;
+    der direkte Callback auf dem Frame gibt es nicht mehr. }
+  Check(frame.VM.AktionOrtExits.Enthaelt(TMethod(erwartet).Code,
+    TMethod(erwartet).Data), 'ComboBox4Exit ist der Host-Abonnent');
+  Check(TMethod(erwartet).Data = Form1,
+    'Der Handler gehoert zur Form1-Instanz');
 end;
 
 initialization

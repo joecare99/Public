@@ -12,6 +12,8 @@ type
   published
     procedure TestTemplateContainsRecoveredCaptionsAndFieldBindings;
     procedure TestSyntheticDatasetPreparesReportPages;
+    procedure TestBorrowedDatasetDestructionIsReported;
+    procedure TestReportDestructionKeepsBorrowedDataset;
     procedure TestPreviewUsesInjectedPresenter;
     procedure TestPrintFailsWithNamedCompatibilityException;
     procedure TestMissingDatasetFieldIsReported;
@@ -309,6 +311,60 @@ begin
     AssertEquals('TEST-002', dataSet.FieldByName('BEKENN').AsString);
   finally
     fokoReport.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestBorrowedDatasetDestructionIsReported;
+var
+  dataSet: TBufDataset;
+  fokoReport: TFokoListReport;
+  rejected: Boolean;
+  preparedPages: Integer;
+begin
+  dataSet := CreateSyntheticTable20;
+  fokoReport := nil;
+  try
+    fokoReport := TFokoListReport.Create(nil, FindRepositoryTemplate, dataSet);
+    AssertTrue('The report must prepare with the live dataset.',
+      fokoReport.PrepareReport);
+    preparedPages := fokoReport.PreparedPageCount;
+    AssertTrue(preparedPages > 0);
+    FreeAndNil(dataSet);
+    AssertTrue('The destroyed borrowed dataset must no longer be exposed.',
+      fokoReport.DataSet = nil);
+    AssertEquals('Already prepared page count is preserved.',
+      preparedPages, fokoReport.PreparedPageCount);
+    rejected := False;
+    try
+      fokoReport.PrepareReport;
+    except
+      on E: EDatabaseError do
+      begin
+        rejected := True;
+        AssertTrue('The error must identify the unavailable dataset.',
+          Pos('dataset', LowerCase(E.Message)) > 0);
+      end;
+    end;
+    AssertTrue('Preparation must reject the missing borrowed dataset.', rejected);
+  finally
+    fokoReport.Free;
+    dataSet.Free;
+  end;
+end;
+
+procedure TTestAHW52Unit23FokoReport.TestReportDestructionKeepsBorrowedDataset;
+var
+  dataSet: TBufDataset;
+  fokoReport: TFokoListReport;
+begin
+  dataSet := CreateSyntheticTable20;
+  try
+    fokoReport := TFokoListReport.Create(nil, FindRepositoryTemplate, dataSet);
+    fokoReport.Free;
+    AssertTrue('The caller still owns an active dataset.', dataSet.Active);
+    AssertEquals('TEST-002', dataSet.FieldByName('BEKENN').AsString);
+  finally
     dataSet.Free;
   end;
 end;

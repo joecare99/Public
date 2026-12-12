@@ -4,13 +4,15 @@ unit TestSuche;
 
   Reine Frame- und ViewModel-Faelle: echtes Frame-DFM, keine BDE, keine
   Produktivdaten. Das Frame-DFM enthaelt bewusst keine DataSource-Bindung;
-  die injiziert der Host (Tests/TestSucheHost.pas im Golden-Rumpf). }
+  die injiziert der Host ueber die Ereigniskette (Tests/TestSucheHost.pas
+  im Golden-Rumpf). Schritt 3 prueft Titel, Datenquelle und Doppelklick
+  ohne Form1 und ohne DataModule2. }
 
 interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, Grids, DBGrids,
-  AHNSuche, AHNSucheVM, AHNSucheSignale;
+  DB, AHNSuche, AHNSucheVM, AHNSucheSignale;
 
 type
   TSucheTests = class(TTestCase)
@@ -20,8 +22,14 @@ type
     FRufSender: TObject;
     FAktionRufe: Integer;
     FAktion: TSucheAktion;
+    FTitelRufe: Integer;
+    FTitelText: AnsiString;
+    FKlickRufe: Integer;
+    FKlickSender: TObject;
     procedure GridDoppelklick(Sender: TObject);
     procedure AktionMelder(Sender: TObject; AAktion: TSucheAktion);
+    procedure TitelMelder(Sender: TObject; const AText: AnsiString);
+    procedure KlickMelder(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -30,9 +38,14 @@ type
     procedure TestSpaltenUndOptionen;
     procedure TestTitelTexte;
     procedure TestSetzeTitel;
-    procedure TestGridDblClickCallback;
+    procedure TestGridDblClickMeldung;
     procedure TestViewModelMeldetAktion;
     procedure TestViewAbonniertViewModel;
+    procedure TestAbonnementUndAbbestellung;
+    procedure TestTitelRohdatenWerdenZurAktion;
+    procedure TestTitelAktionErreichtView;
+    procedure TestQuellenAktionErreichtView;
+    procedure TestDoppelklickKette;
   end;
 
 implementation
@@ -49,6 +62,18 @@ begin
   FAktion := AAktion;
 end;
 
+procedure TSucheTests.TitelMelder(Sender: TObject; const AText: AnsiString);
+begin
+  Inc(FTitelRufe);
+  FTitelText := AText;
+end;
+
+procedure TSucheTests.KlickMelder(Sender: TObject);
+begin
+  Inc(FKlickRufe);
+  FKlickSender := Sender;
+end;
+
 procedure TSucheTests.SetUp;
 begin
   inherited SetUp;
@@ -56,6 +81,11 @@ begin
   FFrame := TSucheFrame.Create(nil);
   FRufAnzahl := 0;
   FRufSender := nil;
+  FAktionRufe := 0;
+  FTitelRufe := 0;
+  FTitelText := '';
+  FKlickRufe := 0;
+  FKlickSender := nil;
 end;
 
 procedure TSucheTests.TearDown;
@@ -79,7 +109,7 @@ begin
   Check(TMethod(FFrame.DBGrid2.OnDblClick).Data = FFrame,
     'GridDblClick gehoert zum Frame, nicht zum Host');
   Check(FFrame.DBGrid2.DataSource = nil,
-    'Keine DataSource im Frame (Host injiziert sie)');
+    'Keine DataSource im Frame-DFM (Host meldet sie)');
 end;
 
 procedure TSucheTests.TestSpaltenUndOptionen;
@@ -97,6 +127,7 @@ end;
 procedure TSucheTests.TestTitelTexte;
 begin
   CheckEquals('namgeb', TSucheViewModel.IndexName, 'Indexname des Suchgrids');
+  CheckEquals('namgeb', SUCHE_INDEX_NAME, 'Neutrale Indexkonstante');
   CheckEquals('Ist CARE Joe blutsverwandt mit:',
     TSucheViewModel.TitelVerwandt('CARE', 'Joe'), 'Verwandtschafts-Titel');
   CheckEquals('Verbindung von CARE Joe',
@@ -120,15 +151,21 @@ begin
     'Titel steht im Label des Frames');
 end;
 
-procedure TSucheTests.TestGridDblClickCallback;
+procedure TSucheTests.TestGridDblClickMeldung;
+var
+  m: TSucheDoppelklickEreignis;
 begin
-  FFrame.OnGridDblClick := GridDoppelklick;
+  FFrame.DoppelklickEreignisse.Abonnieren(GridDoppelklick);
   FFrame.DBGrid2.OnDblClick(FFrame);
-  Check(FRufAnzahl = 1, 'Ein Doppelklick meldet genau einmal');
-  Check(FRufSender = FFrame, 'Sender ist das Grid bzw. der Frame');
-  FFrame.OnGridDblClick := nil;
+  CheckEquals(1, FRufAnzahl, 'Ein Doppelklick meldet genau einmal');
+  Check(FRufSender = FFrame.DBGrid2, 'Sender ist das Grid');
+  FFrame.DoppelklickEreignisse.Abbestellen(GridDoppelklick);
   FFrame.DBGrid2.OnDblClick(FFrame);
-  Check(FRufAnzahl = 1, 'Ohne Host-Callback bleibt es still');
+  CheckEquals(1, FRufAnzahl, 'Abbestellter Empfaenger wird nicht mehr gerufen');
+  m := GridDoppelklick;
+  CheckEquals(0, FFrame.DoppelklickEreignisse.Anzahl,
+    'Liste ist nach Abbestellung leer');
+  Check(TMethod(m).Code <> nil, 'Handler ist eine Delphi-Methode');
 end;
 
 procedure TSucheTests.TestViewModelMeldetAktion;
@@ -138,7 +175,7 @@ begin
   vm := TSucheViewModel.Create(0);
   try
     FAktionRufe := 0;
-    vm.OnAktion := AktionMelder;
+    vm.AktionEreignisse.Abonnieren(AktionMelder);
     vm.ZustandGeaendert(nil, szGridFokus);
     Check(FAktionRufe = 1, 'Eine Zustandsaenderung meldet genau eine Aktion');
     Check(FAktion = saGridFokusieren, 'Die Aktion ist der Grid-Fokus');
@@ -150,14 +187,111 @@ end;
 procedure TSucheTests.TestViewAbonniertViewModel;
 var
   vm: TSucheViewModel;
+  handler: TSucheAktionEreignis;
+  textHandler: TSucheTextEreignis;
+  quellenHandler: TSucheQuellenEreignis;
 begin
   vm := TSucheViewModel.Create(0);
   { Der Frame besitzt das ViewModel und gibt es in Destroy frei. }
   FFrame.VerbindeViewModel(vm);
   Check(FFrame.VM = vm, 'Der View kennt sein ViewModel');
-  Check(TMethod(vm.OnAktion).Data = FFrame,
-    'Die Aktionsmeldung gehoert zum View, nicht zum ViewModel');
-  Check(TMethod(vm.OnAktion).Code <> nil, 'Aktion ist verdrahtet');
+  handler := FFrame.ViewAktionAusfuehren;
+  textHandler := FFrame.ViewTitelAusfuehren;
+  quellenHandler := FFrame.ViewQuelleAusfuehren;
+  Check(vm.AktionEreignisse.Enthaelt(TMethod(handler).Code,
+    TMethod(handler).Data), 'Der View steht in der Fokus-Aktionsliste');
+  Check(vm.AktionTexte.Enthaelt(TMethod(textHandler).Code,
+    TMethod(textHandler).Data), 'Der View steht in der Titel-Aktionsliste');
+  Check(vm.AktionQuellen.Enthaelt(TMethod(quellenHandler).Code,
+    TMethod(quellenHandler).Data), 'Der View steht in der Quellen-Aktionsliste');
+  CheckEquals(1, vm.AktionEreignisse.Anzahl, 'Ein Fokus-Abonnent');
+  CheckEquals(1, vm.AktionTexte.Anzahl, 'Ein Titel-Abonnent');
+  CheckEquals(1, vm.AktionQuellen.Anzahl, 'Ein Quellen-Abonnent');
+end;
+
+procedure TSucheTests.TestAbonnementUndAbbestellung;
+var
+  vm: TSucheViewModel;
+begin
+  vm := TSucheViewModel.Create(0);
+  try
+    FAktionRufe := 0;
+    vm.AktionEreignisse.Abonnieren(AktionMelder);
+    CheckEquals(1, vm.AktionEreignisse.Anzahl, 'Ein Abonnent eingetragen');
+    vm.ZustandGeaendert(nil, szGridFokus);
+    CheckEquals(1, FAktionRufe, 'Abonnent wurde benachrichtigt');
+    vm.AktionEreignisse.Abbestellen(AktionMelder);
+    CheckEquals(0, vm.AktionEreignisse.Anzahl, 'Abonnent vor Deaktivierung ausgetragen');
+    vm.ZustandGeaendert(nil, szGridFokus);
+    CheckEquals(1, FAktionRufe, 'Abbestellter Abonnent wird nicht mehr gerufen');
+  finally
+    vm.Free;
+  end;
+end;
+
+procedure TSucheTests.TestTitelRohdatenWerdenZurAktion;
+var
+  vm: TSucheViewModel;
+begin
+  vm := TSucheViewModel.Create(0);
+  try
+    vm.AktionTexte.Abonnieren(TitelMelder);
+    vm.TitelEingetroffen(nil, staVerbindung, 'CARE', 'Joe', '', '', False);
+    CheckEquals(1, FTitelRufe, 'Genau eine Titel-Aktion gemeldet');
+    CheckEquals('Verbindung von CARE Joe', FTitelText, 'Satz wurde im VM gebaut');
+    vm.TitelEingetroffen(nil, staKind, 'CARE', 'Joe', 'MAYER', 'Susanne', True);
+    CheckEquals('Kind von CARE Joe u. MAYER Susanne', FTitelText,
+      'Auch der Kind-Titel kommt aus der Regel des VMs');
+  finally
+    vm.Free;
+  end;
+end;
+
+procedure TSucheTests.TestTitelAktionErreichtView;
+var
+  vm: TSucheViewModel;
+begin
+  vm := TSucheViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  vm.TitelEingetroffen(nil, staMutter, 'CARE', 'Joe', '', '', False);
+  CheckEquals('Mutter von CARE Joe', FFrame.Label27.Caption,
+    'Der View setzt den gemeldeten Titel selbst in sein Label');
+end;
+
+procedure TSucheTests.TestQuellenAktionErreichtView;
+var
+  vm: TSucheViewModel;
+  ds: TDataSource;
+begin
+  ds := TDataSource.Create(nil);
+  try
+    vm := TSucheViewModel.Create(0);
+    FFrame.VerbindeViewModel(vm);
+    vm.QuelleEingetroffen(nil, Pointer(ds));
+    Check(FFrame.DBGrid2.DataSource = ds,
+      'Der View bindet die gemeldete Datenquelle selbst');
+    FFrame.DBGrid2.DataSource := nil;
+  finally
+    ds.Free;
+  end;
+end;
+
+procedure TSucheTests.TestDoppelklickKette;
+var
+  vm: TSucheViewModel;
+  aktionHandler: TSucheAktionEreignis;
+begin
+  vm := TSucheViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  vm.AbonniereDoppelklick(FFrame.DoppelklickEreignisse);
+  vm.AktionDoppelklicks.Abonnieren(KlickMelder);
+  FFrame.DBGrid2.OnDblClick(FFrame);
+  CheckEquals(1, FKlickRufe, 'Der Klick erreicht die Aktionsliste des VMs');
+  Check(FKlickSender = FFrame.DBGrid2, 'Der Sender bleibt das Grid');
+  Check(FFrame.DoppelklickEreignisse.Enthaelt(vm.DoppelklickEingetroffen),
+    'Das ViewModel steht in der Klickliste des Views');
+  aktionHandler := FFrame.ViewAktionAusfuehren;
+  Check(TMethod(aktionHandler).Code <> nil, 'Abonnentenlisten nutzen echte TMethod-Zeiger');
 end;
 
 initialization

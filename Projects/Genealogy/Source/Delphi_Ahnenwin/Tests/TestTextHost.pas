@@ -5,7 +5,8 @@ unit TestTextHost;
   TForm1 und DataModule2 stammen aus ihren echten DFMs auf einer frischen
   Temp-Kopie der M12-Fixture. Geprueft werden der DFM-Einbau des Text-Frames,
   der adresskompatible DBMemo1-Alias, die vom Host injizierte Datenbindung,
-  der Tab-Eintritt und die Wrapper-Kette des echten Memo-Exits. }
+  der echte Tab-Eintritt, und die vollstaendige Sendeseite der Kette
+  (Schritt 5). Der Host wird dabei nie als Besitzer des ViewModels behandelt. }
 
 interface
 
@@ -21,13 +22,14 @@ type
   published
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabEintrittSetztTitel;
-    procedure TestAdressWrapperErreichtFrame;
+    procedure TestAdressWrapperIstVerdrahtet;
+    procedure TestSpeicherKetteErreichtHostHandler;
   end;
 
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNTextVM, AHNTextSignale;
 
 procedure TTextHostTests.MemoExitZaehler(Sender: TObject);
 begin
@@ -47,40 +49,79 @@ begin
     'Host hat DataSource1 injiziert');
   Check(frame.DBMemo1.DataField = 'Kommentar',
     'Host hat das Datenfeld Kommentar injiziert');
-  Check(Assigned(frame.OnMemoExit), 'Host-Speicherpfad ist verdrahtet');
+  { Schritt 5: der Host besitzt nur seine Titel-Liste; das VM abonniert sie
+    und der View abonniert die Aktionsliste des VMs. }
+  Check(Assigned(Form1.TextTitelEreignisse),
+    'Host besitzt eine Abonnentenliste fuer Titel-Rohdaten');
+  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
 end;
 
 procedure TTextHostTests.TestTabEintrittSetztTitel;
 var
   frame: TTextFrame;
+  erwartet: string;
 begin
   frame := Form1.FindComponent('TextFrame') as TTextFrame;
   Check(Assigned(frame), 'Frame vorhanden');
   if not Assigned(frame) then
     Exit;
   Form1.TabSheet6Enter(nil);
-  Check(Pos('Text zu:', frame.Label21.Caption) = 1,
-    'Titel wurde aus den echten Daten gesetzt');
+  erwartet := TTextViewModel.Titel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString, DataModule2.Table1Gebjahr.AsString,
+    DataModule2.Table1Taufjahr.AsString, DataModule2.Table1Stjahr.AsString,
+    DataModule2.Table1Begjahr.AsString);
+  CheckEquals(erwartet, frame.Label21.Caption,
+    'Titel ueber die Kette aus den echten Daten und der Originalregel');
 end;
 
-procedure TTextHostTests.TestAdressWrapperErreichtFrame;
+procedure TTextHostTests.TestAdressWrapperIstVerdrahtet;
 var
   frame: TTextFrame;
-  alt: TTextMemoExitEvent;
+  titel: TTextTitelEreignis;
+  textHandler: TTextTextEreignis;
 begin
   frame := Form1.FindComponent('TextFrame') as TTextFrame;
   Check(Assigned(frame), 'Frame vorhanden');
   if not Assigned(frame) then
     Exit;
-  alt := frame.OnMemoExit;
-  frame.OnMemoExit := MemoExitZaehler;
+  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
+  if not Assigned(frame.VM) then
+    Exit;
+  titel := frame.VM.TitelEingetroffen;
+  textHandler := frame.ViewTitelAusfuehren;
+  Check(Form1.TextTitelEreignisse.Enthaelt(TMethod(titel).Code,
+    TMethod(titel).Data), 'Das VM steht in der Host-Titelliste');
+  Check(frame.VM.AktionTexte.Enthaelt(TMethod(textHandler).Code,
+    TMethod(textHandler).Data),
+    'Der View steht in der Titel-Aktionsliste des VMs');
+end;
+
+procedure TTextHostTests.TestSpeicherKetteErreichtHostHandler;
+var
+  frame: TTextFrame;
+  erwartet: TTextMemoExitEreignis;
+begin
+  frame := Form1.FindComponent('TextFrame') as TTextFrame;
+  Check(Assigned(frame), 'Frame vorhanden');
+  if not Assigned(frame) then
+    Exit;
+  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
+  if not Assigned(frame.VM) then
+    Exit;
+  { Der Host registriert seinen Speicherver auf der Aktionsliste des VMs;
+    der direkte Callback TextFrame.OnMemoExit gibt es nicht mehr. }
+  erwartet := Form1.TextMemoVerlassen;
+  Check(frame.VM.AktionMemoExits.Enthaelt(TMethod(erwartet).Code,
+    TMethod(erwartet).Data), 'TextMemoVerlassen ist der Host-Abonnent');
+  Check(TMethod(erwartet).Data = Form1,
+    'Der Handler gehoert zur Form1-Instanz');
+  { Live-Probe: der Exit des Memos traegt den Speicherver aus. }
+  frame.VM.AktionMemoExits.Abonnieren(MemoExitZaehler);
   try
-    FExitAnzahl := 0;
-    Form1.DBMemo1Exit(nil);
-    Check(FExitAnzahl = 1,
-      'Der Adress-Wrapper DBMemo1Exit erreicht den Frame-Exit');
+    frame.MemoExitEreignisse.Melden(frame.DBMemo1);
+    Check(FExitAnzahl = 1, 'Speicherver wurde ueber die Kette ausgeloest');
   finally
-    frame.OnMemoExit := alt;
+    frame.VM.AktionMemoExits.Abbestellen(MemoExitZaehler);
   end;
 end;
 

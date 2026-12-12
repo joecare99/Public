@@ -16,6 +16,25 @@ incremental: only individually verified reports may be offered. These scope
 decisions do not waive provider, permission, recovery or per-operation gates.
 If a required guarantee is missing, the first release remains blocked.
 
+## Storage capability baseline
+
+The user sets the ordinary capabilities of BDE with the Paradox driver as the
+initial functional reference, with modest additional capability where useful.
+This is not a requirement to install BDE, run a BDE comparison, or reproduce
+every BDE behavior. The user considers DBParadox potentially more capable;
+that is not yet a verified comparison.
+
+Use the capabilities DBParadox actually provides for each workflow and
+document its limitations. A tenant-wide transaction, durable operation record,
+automatic multi-table recovery, and power-loss guarantees are not universal
+release prerequisites. The recent synthetic tenant-anchor/record experiments
+are evidence, not a mandated product design. Preserve the explicitly requested
+backup and restore workflow, confirmation and verified pre-restore backup;
+test ordinary failures and report any possible partial state instead of
+claiming unsupported automatic recovery. Unsupported index, field, write or
+lifecycle behavior remains a blocker for the specific affected operation.
+This decision does not itself enable writes or establish BDE parity.
+
 ## Epics
 
 | Epic | Outcome | Included features |
@@ -58,7 +77,9 @@ Establish the Paradox driver's read/write, index, memo, locking, encoding,
 transaction and platform contracts using synthetic disposable fixtures.
 Design and verify complete backups and recoverable restore into an existing
 tenant with explicit warning, confirmation and pre-restore safety backup.
-Unsupported table families or uncertain recovery remain hard blockers.
+Unsupported table families block only the operations that need them. Restore
+must preserve a verified pre-restore backup and report failures; do not assume
+or require automatic recovery from process termination or power loss.
 Plan a later transition away from the legacy memo-codepage limitation toward
 UTF-8-capable data storage. Its format, migration method, compatibility and
 recovery guarantees remain decisions to be specified and verified; this
@@ -146,9 +167,9 @@ the parent tickets' statuses or acceptance criteria.
    indexes, memos, locking, commit/reopen and injected failures. Inventory
    backup contents and establish a consistent snapshot; implement and verify
    backup before recoverable restore with explicit confirmation and a
-   verified pre-restore backup. Editing and relationship writes
-   (AW52-0009) stay disabled until their per-operation provider and recovery
-   guarantees are established.
+   verified pre-restore backup. Editing and relationship writes (AW52-0009)
+   stay disabled until their required provider capabilities and applicable
+   backup/restore workflow are established.
 7. **Deliver interoperability and releases by scope.** GEDCOM 5.5.1 export
    (AW52-0013) can advance with a verified read contract and mapping without
    waiting for write readiness. Import/merge (AW52-0014) still needs defined
@@ -161,10 +182,12 @@ the parent tickets' statuses or acceptance criteria.
 - Building/streaming forms is not functional parity.
 - A read-only adapter or synthetic unit test does not prove SQLDB/Paradox
   writes or recovery.
-- Relationship changes that require reciprocal records must survive injected
-  partial failures and reopen checks before activation.
+- Relationship changes need defined behavior for provider errors and reopen
+  checks; do not assume or require a multi-table transaction. Never report a
+  partial operation as successful.
 - Backup must cover and verify the complete tenant file family, not only
-  `AWD.DB`; restore must preserve/recover the old tenant if replacement fails.
+  `AWD.DB`; retain the verified pre-restore backup and report failed or partial
+  replacement. Do not promise automatic recovery after a crash.
 - Do not enable edit or merge commands if the required provider guarantees are
   absent. Fail closed and report the blocker.
 - Record environment, versions, fixture provenance, commands, results and
