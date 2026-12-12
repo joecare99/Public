@@ -1,5 +1,20 @@
 # Testing and Evidence Policy
 
+AW52-0040 now uses a shared per-module guard for configured name and number
+searches. A Windows red test reproduced a unique number falsely reported
+ambiguous when an injected inner name search moved the shared cursor. After
+the fix, synthetic mixed and nested name calls are refused on the same
+module, while a second module remains usable. Callback errors unwind the
+guard; ordinary invalid, missing and successful name searches remain covered.
+The two fixture files and complete inventory stayed unchanged. Authoritative
+Windows and WSL/Linux GTK2 product and test projects built; the selection
+suite passed 52 cases per platform with three skips (two absent optional BDE
+fixtures, plus the Unix-only C-locale case on Windows or non-C locale on
+Linux). Linux used authenticated private Xvfb. No full suite, real tenant or
+image, asynchronous callback or configured switch was involved. Direct
+dataset access, module destruction, other callbacks and threads are not
+protected by this guard.
+
 AW52-0040 now rejects reentrant configured number searches per data module,
 returning `cpnUnavailable` before touching the query. A Windows red test
 reproduced the previous false ambiguity; after the fix the nested search is
@@ -10,8 +25,8 @@ Windows and WSL/Linux GTK2 product and test projects built; the selection
 suite passed 52 cases per platform with three skips (two absent optional BDE
 fixtures, plus the Unix-only C-locale case on Windows or non-C locale on
 Linux). Linux used authenticated private Xvfb. This is not a general
-reentrancy, lifetime or thread-safety guarantee; name search and other
-dataset access remain outside the guard.
+reentrancy, lifetime or thread-safety guarantee; at that stage name search
+was outside the guard, as was other direct dataset access.
 No real tenant or image, asynchronous callback or full suite was involved.
 
 AW52-0040's one-shot synthetic `AfterScroll` invokes a real nested configured

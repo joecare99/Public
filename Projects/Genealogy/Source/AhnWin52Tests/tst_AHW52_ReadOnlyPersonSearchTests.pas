@@ -130,6 +130,8 @@ type
     ControlsDisabledAfterNested: Boolean;
     NestedNumber, NumberAfterNested: LongInt;
     NestedResult: TConfiguredPersonNumberResult;
+    NestedNameSearch: Boolean;
+    NestedNameResult: TConfiguredPersonNameResult;
     OtherModule: TGenealogyDataModule;
     OtherSource: TDataSource;
     procedure AfterScroll(DataSet: TDataSet);
@@ -299,7 +301,13 @@ begin
       GateBeforeNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
       NestedFailed := False;
       try
-        if OtherModule <> nil then
+        if NestedNameSearch and (OtherModule <> nil) then
+          NestedNameResult := OtherModule.SelectConfiguredPersonName(
+            OtherSource, 'Al', 'Anna', False)
+        else if NestedNameSearch then
+          NestedNameResult := Probe.FModule.SelectConfiguredPersonName(
+            Probe.FLink.DataSource, 'Al', 'Anna', False)
+        else if OtherModule <> nil then
           NestedResult := OtherModule.SelectConfiguredPersonNumber(
             OtherSource, NestedNumber)
         else
@@ -5426,6 +5434,94 @@ var
     Probe.FUseDepth := False;
   end;
 
+  procedure ExerciseMixedSearch(OuterIsNumber, InnerIsName, Independent,
+    OuterFails: Boolean);
+  var
+    NumberResult: TConfiguredPersonNumberResult;
+    NameResult: TConfiguredPersonNameResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    if Independent then
+    begin
+      OtherSource.DataSet.First;
+      OtherSource.DataSet.Next;
+      Callback.OtherModule := OtherModule;
+      Callback.OtherSource := OtherSource;
+    end
+    else
+    begin
+      Callback.OtherModule := nil;
+      Callback.OtherSource := nil;
+    end;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.InvokeNested := True;
+    Callback.NestedNameSearch := InnerIsName;
+    Callback.NestedNumber := 10;
+    Callback.FailNested := False;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if OuterIsNumber then
+        begin
+          NumberResult := Module.SelectConfiguredPersonNumber(Source, 10);
+          AssertFalse(OuterFails);
+          AssertEquals(Ord(cpnFound), Ord(NumberResult));
+        end
+        else
+        begin
+          NameResult := Module.SelectConfiguredPersonName(Source, 'Al', 'Anton', False);
+          AssertFalse(OuterFails);
+          AssertEquals(Ord(cnsFound), Ord(NameResult));
+        end;
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.ControlsDisabledAfterNested);
+    AssertFalse(Callback.NestedFailed);
+    if InnerIsName then
+    begin
+      if Independent then
+        AssertEquals(Ord(cnsFound), Ord(Callback.NestedNameResult))
+      else
+        AssertEquals(Ord(cnsUnavailable), Ord(Callback.NestedNameResult));
+    end
+    else
+    begin
+      if Independent then
+        AssertEquals(Ord(cpnFound), Ord(Callback.NestedResult))
+      else
+        AssertEquals(Ord(cpnUnavailable), Ord(Callback.NestedResult));
+    end;
+    if Independent then
+    begin
+      AssertEquals(20, Callback.NumberAfterNested);
+      AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    end
+    else
+      AssertEquals(20, Callback.NumberAfterNested);
+    AssertEquals(OuterFails, Failed);
+    if OuterFails or OuterIsNumber then
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger)
+    else
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    Callback.InvokeNested := False;
+    Callback.NestedNameSearch := False;
+    Callback.OtherModule := nil;
+    Callback.OtherSource := nil;
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -5554,10 +5650,27 @@ begin
       Ord(OtherModule.SelectConfiguredPersonNumber(OtherSource, 20)));
     ExerciseNestedValidSearch(10, 10, cpnFound, cpnFound, 20, 10, False, OtherModule);
     AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    ExerciseMixedSearch(True, True, False, False);
+    ExerciseMixedSearch(False, False, False, False);
+    ExerciseMixedSearch(False, True, False, False);
+    ExerciseMixedSearch(True, True, False, True);
+    ExerciseMixedSearch(False, False, False, True);
+    ExerciseMixedSearch(False, True, False, True);
+    AssertEquals(Ord(cpnFound), Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+    AssertEquals(Ord(cnsInvalid),
+      Ord(Module.SelectConfiguredPersonName(Source, '', '', False)));
+    AssertEquals(Ord(cnsNotFound),
+      Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Missing', False)));
+    AssertEquals(Ord(cnsFound),
+      Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Anna', False)));
+    ExerciseMixedSearch(True, True, True, False);
+    ExerciseMixedSearch(False, False, True, False);
+    ExerciseMixedSearch(False, True, True, False);
     FreeAndNil(OtherModule);
     OtherSource := nil;
     FreeAndNil(Callback);
 
+    Source.DataSet.First;
     Probe.Capture;
     AssertEquals(Ord(cpnUnavailable), Ord(SearchWithPreInvalidation(0, False)));
     AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);

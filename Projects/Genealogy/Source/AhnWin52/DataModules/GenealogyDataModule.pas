@@ -759,7 +759,7 @@ type
     FParadoxTransaction: TSQLTransaction;
     FConfiguredSelectionQuery: TSQLQuery;
     FConfiguredSelectionSource: TDataSource;
-    FConfiguredNumberSearchActive: Boolean;
+    FConfiguredSelectionSearchActive: Boolean;
     FPreviewPersonQuery, FPreviewMarriageQuery,
       FPreviewSourceQuery: TSQLQuery;
   public
@@ -1473,8 +1473,8 @@ var
   Count: Integer;
 begin
   Result := cpnUnavailable;
-  if FConfiguredNumberSearchActive then Exit;
-  FConfiguredNumberSearchActive := True;
+  if FConfiguredSelectionSearchActive then Exit;
+  FConfiguredSelectionSearchActive := True;
   try
     if (ANumber <= 0) or (ASource = nil) or
        (ASource <> FConfiguredSelectionSource) or
@@ -1532,7 +1532,7 @@ begin
       Query.FreeBookmark(OriginalBookmark);
     end;
   finally
-    FConfiguredNumberSearchActive := False;
+    FConfiguredSelectionSearchActive := False;
   end;
 end;
 
@@ -2140,58 +2140,65 @@ var
   end;
 
 begin
-  Surname := Trim(ASurname);
-  GivenNames := Trim(AGivenNames);
-  Result := cnsInvalid;
-  if ((Surname = '') and (GivenNames = '')) or
-     (Pos(#0, Surname) > 0) or (Pos(#0, GivenNames) > 0) or
-     (FindInvalidUTF8Codepoint(PChar(Surname), Length(Surname)) <> -1) or
-     (FindInvalidUTF8Codepoint(PChar(GivenNames), Length(GivenNames)) <> -1) then
-    Exit;
-  Surname := UTF8LowerCase(Surname);
-  GivenNames := UTF8LowerCase(GivenNames);
   Result := cnsUnavailable;
-  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
-     (FConfiguredSelectionQuery = nil) or
-     (ASource.DataSet <> FConfiguredSelectionQuery) or
-     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
-     FConfiguredSelectionQuery.CanModify then
-    Exit;
-  Query := FConfiguredSelectionQuery;
-  if Query.IsEmpty then Exit(cnsNotFound);
-  OriginalBookmark := Query.GetBookmark;
+  if FConfiguredSelectionSearchActive then Exit;
+  FConfiguredSelectionSearchActive := True;
   try
-    if not Query.BookmarkValid(OriginalBookmark) then
-      raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
-    SurnameField := Query.FieldByName('Name');
-    GivenNamesField := Query.FieldByName('Vornamen');
-    Query.DisableControls;
+    Surname := Trim(ASurname);
+    GivenNames := Trim(AGivenNames);
+    Result := cnsInvalid;
+    if ((Surname = '') and (GivenNames = '')) or
+       (Pos(#0, Surname) > 0) or (Pos(#0, GivenNames) > 0) or
+       (FindInvalidUTF8Codepoint(PChar(Surname), Length(Surname)) <> -1) or
+       (FindInvalidUTF8Codepoint(PChar(GivenNames), Length(GivenNames)) <> -1) then
+      Exit;
+    Surname := UTF8LowerCase(Surname);
+    GivenNames := UTF8LowerCase(GivenNames);
+    Result := cnsUnavailable;
+    if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+       (FConfiguredSelectionQuery = nil) or
+       (ASource.DataSet <> FConfiguredSelectionQuery) or
+       not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+       FConfiguredSelectionQuery.CanModify then
+      Exit;
+    Query := FConfiguredSelectionQuery;
+    if Query.IsEmpty then Exit(cnsNotFound);
+    OriginalBookmark := Query.GetBookmark;
     try
+      if not Query.BookmarkValid(OriginalBookmark) then
+        raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
+      SurnameField := Query.FieldByName('Name');
+      GivenNamesField := Query.FieldByName('Vornamen');
+      Query.DisableControls;
       try
-        if ANext then Query.Next else Query.First;
-        while not Query.EOF and not Matches do Query.Next;
-        if Query.EOF and ANext then
-        begin
-          Query.First;
+        try
+          if ANext then Query.Next else Query.First;
           while not Query.EOF and not Matches do Query.Next;
-        end;
-        if Query.EOF then
-        begin
-          Query.GotoBookmark(OriginalBookmark);
-          Result := cnsNotFound;
+          if Query.EOF and ANext then
+          begin
+            Query.First;
+            while not Query.EOF and not Matches do Query.Next;
+          end;
+          if Query.EOF then
+          begin
+            Query.GotoBookmark(OriginalBookmark);
+            Result := cnsNotFound;
+          end
+          else
+            Result := cnsFound;
+        except
+          if Query.Active and Query.BookmarkValid(OriginalBookmark) then
+            Query.GotoBookmark(OriginalBookmark);
+          raise;
         end
-        else
-          Result := cnsFound;
-      except
-        if Query.Active and Query.BookmarkValid(OriginalBookmark) then
-          Query.GotoBookmark(OriginalBookmark);
-        raise;
+      finally
+        Query.EnableControls;
       end;
     finally
-      Query.EnableControls;
+      Query.FreeBookmark(OriginalBookmark);
     end;
   finally
-    Query.FreeBookmark(OriginalBookmark);
+    FConfiguredSelectionSearchActive := False;
   end;
 end;
 
