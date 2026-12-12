@@ -126,6 +126,7 @@ begin
     Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
     Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
     Form1.AddressFrame.BindReadOnlySelection(nil, nil);
+    Form1.PicturesFrame.EnableReadOnlyPlaceholder;
     Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
     Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
     Form1.gridanp;

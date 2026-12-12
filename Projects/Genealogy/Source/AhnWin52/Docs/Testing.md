@@ -1,5 +1,16 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured image placeholder clears and hides all 25 legacy
+slots and reports that images are unavailable; it does not open image files.
+Windows/Linux product and test builds passed. Picture, address and text
+frame suites passed 2/2/3 tests on each platform; resize passed 11/12,
+without skips. Synthetic in-memory first/last bitmaps exercise clearing,
+idempotence and the existing inert tab/click handlers. Private GTK2/Openbox
+96/144-DPI screenshots show the status; XTest selected the tab, and the
+synthetic tenant fixture without picture files retained its inventory and
+hashes. No actual JPEG decoding, real tenant, Windows-native input or full
+suite was tested; builds used locally untracked legacy form resources.
+
 AW52-0040's configured address host reads eight address fields from the
 validated selection and hides the legacy panel. Synthetic tests exercise
 selection changes, CP850 city text, empty/missing fields, an unsupported

@@ -172,8 +172,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     and private GTK2 96/144-DPI text screenshots are recorded in AW52-0040.
     The configured address host follows the same selection and shows
     supported address fields, including `Ort`, without legacy inputs.
-    Next, investigate a bounded read-only image host and tenant-owned path
-    boundary; no image swapping or file writes are enabled.
+    The configured Bilder tab now explicitly indicates that loading is
+    unavailable and clears/hides all legacy slots. Next, characterize
+    anchored file access and bounded decoding with synthetic images; no
+    gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its

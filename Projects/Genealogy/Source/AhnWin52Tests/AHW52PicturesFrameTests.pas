@@ -1,16 +1,18 @@
 unit AHW52PicturesFrameTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
 uses
-  AHW52PicturesFrame, ExtCtrls, fpcunit, testregistry;
+  AHW52PicturesFrame, ExtCtrls, StdCtrls, fpcunit, testregistry;
 
 type
   TTestAHW52PicturesFrame = class(TTestCase)
   published
     procedure TestMainFormStreamsPicturesFrameAndPreservesLayout;
+    procedure TestReadOnlyPlaceholderHidesAndClearsAllSlots;
   end;
 
 implementation
@@ -101,6 +103,46 @@ begin
       mainForm.TabSheet9.OnExit = @picturesFrame.TabSheet9Exit);
   finally
     mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestReadOnlyPlaceholderHidesAndClearsAllSlots;
+var
+  MainForm: TForm1;
+  Frame: TAHW52PicturesFrame;
+  Status: TLabel;
+  I, OriginalCount: Integer;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    Frame := MainForm.PicturesFrame;
+    Frame.Image2.Picture.Bitmap.SetSize(2, 2);
+    Frame.Image26.Picture.Bitmap.SetSize(2, 2);
+    OriginalCount := Frame.ComponentCount;
+    Frame.EnableReadOnlyPlaceholder;
+    AssertEquals(OriginalCount + 1, Frame.ComponentCount);
+    Status := Frame.FindComponent('ReadOnlyPicturesStatus') as TLabel;
+    AssertNotNull(Status);
+    AssertEquals('Bilder sind im Lesemodus noch nicht verfügbar.', Status.Caption);
+    AssertTrue(Status.Visible);
+    for I := 0 to Frame.ControlCount - 1 do
+      if Frame.Controls[I] <> Status then
+      begin
+        AssertFalse(Frame.Controls[I].Visible);
+        AssertFalse(Frame.Controls[I].Enabled);
+        if Frame.Controls[I] is TImage then
+          AssertTrue(TImage(Frame.Controls[I]).Picture.Graphic = nil);
+      end;
+    Frame.TabSheet9Show(nil);
+    Frame.ImageClick(Frame.Image2);
+    Frame.TabSheet9Exit(nil);
+    Frame.EnableReadOnlyPlaceholder;
+    AssertEquals(OriginalCount + 1, Frame.ComponentCount);
+    AssertFalse(Frame.Image26.Visible);
+    AssertTrue(Frame.Image26.Picture.Graphic = nil);
+  finally
+    MainForm.Free;
   end;
 end;
 
