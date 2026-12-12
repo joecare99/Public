@@ -1,5 +1,16 @@
 # Testing and Evidence Policy
 
+AW52-0040's test wrapper invalidates its synthetic result generation before
+the actual configured number search. During an injected `AfterScroll`,
+the old result is rejected for a hit, miss and callback exception; direct
+searches still accept it at that point. A zero-number call also invalidates
+without changing the selected person. Fixture bytes and complete two-file
+inventory remained unchanged. The authoritative Windows and Linux GTK2 test
+projects built; the extended test passed once per platform without skips,
+Linux on authenticated private Xvfb. No actual asynchronous dispatch, real
+tenant or image, product build or full suite was involved. The test wrapper
+does not govern other calls or new requests and is not a product gate.
+
 AW52-0040's test-only `AfterScroll` callback delivers an old synthetic image
 result while the actual configured number search scans person B under
 `DisableControls`. The observer's generation has not changed and accepts

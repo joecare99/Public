@@ -186,8 +186,9 @@ enabling it in the product. Legacy shims remain reference/test material.
     `DisableControls` suppresses its notifications. Restoring a nil-bound
     source also defeats source identity alone. A synthetic callback during
     the actual number search also accepts the old result until the scan
-    re-enables controls. Next, test pre-invalidation around that search
-    without presenting a test wrapper as a complete product guarantee.
+    re-enables controls. A test-only pre-invalidation wrapper rejects it
+    during the scan but can be bypassed by direct calls. Next, characterize
+    new requests captured during that scan; no product gate is established.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches

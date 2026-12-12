@@ -5150,7 +5150,13 @@ var
   Entry: TSearchRec;
   I, Count: Integer;
 
-  procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery: Boolean;
+  function SearchWithPreInvalidation(Number: LongInt): TConfiguredPersonNumberResult;
+  begin
+    Inc(Probe.FGeneration);
+    Result := Module.SelectConfiguredPersonNumber(Source, Number);
+  end;
+
+  procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery, PreInvalidate: Boolean;
     Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
   var
     Actual: TConfiguredPersonNumberResult;
@@ -5165,7 +5171,10 @@ var
     Source.DataSet.AfterScroll := @Callback.AfterScroll;
     try
       try
-        Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        if PreInvalidate then
+          Actual := SearchWithPreInvalidation(Number)
+        else
+          Actual := Module.SelectConfiguredPersonNumber(Source, Number);
         AssertFalse(RaiseOnDelivery);
         AssertEquals(Ord(Expected), Ord(Actual));
       except
@@ -5177,8 +5186,9 @@ var
     AssertTrue(Callback.Fired);
     AssertEquals(RaiseOnDelivery, Failed);
     AssertTrue(Callback.ControlsWereDisabled);
-    AssertTrue(Callback.GenerationUnchanged);
-    AssertTrue(Callback.AcceptedDuringScan);
+    AssertEquals(not PreInvalidate, Callback.GenerationUnchanged);
+    AssertEquals(not PreInvalidate, Callback.AcceptedDuringScan);
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
     AssertFalse(Source.DataSet.ControlsDisabled);
     AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
     Probe.NaiveResult := '';
@@ -5281,10 +5291,20 @@ begin
 
     Callback := TDelayedSearchCallback.Create;
     Callback.Probe := Probe;
-    ExerciseSearch(20, False, cpnFound, 20);
-    ExerciseSearch(999, False, cpnNotFound, 10);
-    ExerciseSearch(20, True, cpnUnavailable, 10);
+    ExerciseSearch(20, False, False, cpnFound, 20);
+    ExerciseSearch(999, False, False, cpnNotFound, 10);
+    ExerciseSearch(20, True, False, cpnUnavailable, 10);
+    ExerciseSearch(20, False, True, cpnFound, 20);
+    ExerciseSearch(999, False, True, cpnNotFound, 10);
+    ExerciseSearch(20, True, True, cpnUnavailable, 10);
     FreeAndNil(Callback);
+
+    Probe.Capture;
+    AssertEquals(Ord(cpnUnavailable), Ord(SearchWithPreInvalidation(0)));
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
 
     Probe.Capture;
     Source.DataSet.Close;
