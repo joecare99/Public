@@ -1,5 +1,20 @@
 # Testing and Evidence Policy
 
+AW52-0040's isolated synthetic JPEG comparison decodes a 32x32 reference and
+compares all 1,024 RGBA pixels with a fresh decode of each candidate. On both
+Windows and Linux, the intact stream matched; truncation immediately after
+the scan header or after one scan byte changed all 1,024 pixels, and a
+mid-scan cut changed 288. Removing one or both final EOI bytes changed none
+in this one fixture. Every candidate was reported decoded. This is a
+same-decoder comparison, not an independent image-fidelity oracle or proof
+that other truncations are safe. The test project built on both systems;
+picture suite: nine cases including six comparison children, one Linux-only
+skip on Windows and none on Linux. Linux used private Xvfb/tmpfs with DAC
+override capabilities dropped; children reported their existing test-only
+512 MiB job-commit/`RLIMIT_AS` limits and the parent watchdog remained active.
+No real image or tenant, product build or full suite was used; product image
+loading remains blocked.
+
 AW52-0040's isolated synthetic JPEG children decoded both an intact 4x3
 image and a stream truncated after its valid scan header on Windows/Linux;
 pixel fidelity was not tested. A 512x512 header was rejected before decoding

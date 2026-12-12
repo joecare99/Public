@@ -894,7 +894,9 @@ procedure TTestAHW52PicturesFrame.TestSyntheticJPEGIsolatedProcess;
 const
   ModeVariable = 'AHNWIN52_SYNTHETIC_JPEG_MODE';
   TokenVariable = 'AHNWIN52_SYNTHETIC_JPEG_TOKEN';
-  Modes: array[0..3] of string = ('valid', 'damaged', 'large', 'timeout');
+  Modes: array[0..9] of string = ('valid', 'damaged', 'large', 'timeout',
+    'pixels-full', 'pixels-scan0', 'pixels-scan1', 'pixels-mid',
+    'pixels-eoi1', 'pixels-eoi2');
 var
   Mode, Token, LimitStatus, Outcome, Text, Piece, MemoryProbe: string;
   Job: PtrInt;
@@ -932,13 +934,152 @@ var
     end;
   end;
 
+  procedure CompareSyntheticPixels;
+  var
+    Original, Candidate: TMemoryStream;
+    InputImage, ReferenceImage, DecodedImage: TFPMemoryImage;
+    JPEGWriter: TFPWriterJPEG;
+    JPEGReader: TFPReaderJPEG;
+    Pixel, Expected, Actual: TFPColor;
+    Size: TPoint;
+    B: array[0..3] of Byte;
+    X, Y, K, ScanStart, EoiStart, Cut, Different: Integer;
+    Comparison, HeaderStatus: string;
+    HasScan: Boolean;
+  begin
+    Original := TMemoryStream.Create;
+    Candidate := TMemoryStream.Create;
+    InputImage := TFPMemoryImage.Create(32, 32);
+    ReferenceImage := TFPMemoryImage.Create(0, 0);
+    DecodedImage := TFPMemoryImage.Create(0, 0);
+    JPEGWriter := TFPWriterJPEG.Create;
+    JPEGReader := TFPReaderJPEG.Create;
+    try
+      for Y := 0 to 31 do
+        for X := 0 to 31 do
+        begin
+          Pixel.Red := (X * 1901 + Y * 317) mod 65536;
+          Pixel.Green := (X * 727 + Y * 1597) mod 65536;
+          Pixel.Blue := (X * 997 + Y * 1093) mod 65536;
+          Pixel.Alpha := $FFFF;
+          InputImage.Colors[X, Y] := Pixel;
+        end;
+      InputImage.SaveToStream(Original, JPEGWriter);
+      AssertTrue('The synthetic JPEG must fit the test byte limit.',
+        (Original.Size > 4) and (Original.Size <= 4096));
+      Original.Position := Original.Size - 2;
+      Original.ReadBuffer(B, 2);
+      AssertTrue('The intact synthetic JPEG must end in EOI.',
+        (B[0] = $FF) and (B[1] = $D9));
+      EoiStart := Original.Size - 2;
+      ScanStart := -1;
+      HasScan := False;
+      for K := 0 to EoiStart - 4 do
+      begin
+        Original.Position := K;
+        Original.ReadBuffer(B, 4);
+        if (B[0] = $FF) and (B[1] = $DA) then
+        begin
+          ScanStart := K + 2 + (Integer(B[2]) shl 8) + B[3];
+          AssertTrue('The scan header must precede scan bytes.',
+            (ScanStart > K + 3) and (ScanStart + 2 < EoiStart));
+          HasScan := True;
+          Break;
+        end;
+      end;
+      AssertTrue('The generated JPEG must have a scan header.', HasScan);
+      Original.Position := 0;
+      Size := TFPReaderJPEG.ImageSize(Original);
+      AssertEquals(32, Size.X);
+      AssertEquals(32, Size.Y);
+      Original.Position := 0;
+      ReferenceImage.LoadFromStream(Original, JPEGReader);
+      AssertEquals(32, ReferenceImage.Width);
+      AssertEquals(32, ReferenceImage.Height);
+      FreeAndNil(JPEGReader);
+      JPEGReader := TFPReaderJPEG.Create;
+
+      Candidate.CopyFrom(Original, 0);
+      if Mode = 'pixels-scan0' then Cut := ScanStart
+      else if Mode = 'pixels-scan1' then Cut := ScanStart + 1
+      else if Mode = 'pixels-mid' then Cut := ScanStart + (EoiStart - ScanStart) div 2
+      else if Mode = 'pixels-eoi1' then Cut := Original.Size - 1
+      else if Mode = 'pixels-eoi2' then Cut := EoiStart
+      else Cut := Original.Size;
+      Candidate.Size := Cut;
+      if Mode <> 'pixels-full' then
+        AssertTrue('The synthetic candidate must really be truncated.',
+          Candidate.Size < Original.Size);
+      HeaderStatus := 'ok';
+      Comparison := 'not-attempted';
+      try
+        Candidate.Position := 0;
+        Size := TFPReaderJPEG.ImageSize(Candidate);
+        if (Size.X <> 32) or (Size.Y <> 32) then
+          HeaderStatus := 'unexpected-dimensions';
+      except
+        on E: Exception do HeaderStatus := 'error-' + E.ClassName;
+      end;
+      if HeaderStatus = 'ok' then
+      begin
+        try
+          Candidate.Position := 0;
+          DecodedImage.LoadFromStream(Candidate, JPEGReader);
+          if (DecodedImage.Width <> 32) or (DecodedImage.Height <> 32) then
+            Comparison := 'unexpected-dimensions'
+          else
+          begin
+            Different := 0;
+            for Y := 0 to 31 do
+              for X := 0 to 31 do
+              begin
+                Expected := ReferenceImage.Colors[X, Y];
+                Actual := DecodedImage.Colors[X, Y];
+                if (Expected.Red <> Actual.Red) or
+                   (Expected.Green <> Actual.Green) or
+                   (Expected.Blue <> Actual.Blue) or
+                   (Expected.Alpha <> Actual.Alpha) then Inc(Different);
+              end;
+            Comparison := 'different-pixels-' + IntToStr(Different) + '-of-1024';
+            if Mode = 'pixels-full' then AssertEquals(0, Different);
+          end;
+        except
+          on E: Exception do
+          begin
+            if Mode = 'pixels-full' then raise;
+            Comparison := 'decode-error-' + E.ClassName;
+          end;
+        end;
+      end;
+      if Mode = 'pixels-full' then
+      begin
+        AssertEquals('ok', HeaderStatus);
+        AssertEquals('different-pixels-0-of-1024', Comparison);
+      end;
+      WriteLn('JPEG-RESULT|', Token, '|', Mode, '|header-', HeaderStatus,
+        '|', Comparison, '|cut-', Cut, '-of-', Original.Size, '|scan-',
+        ScanStart, '|', LimitStatus, '|', TestJPEGChildPeak(Job));
+      Flush(Output);
+    finally
+      JPEGReader.Free;
+      JPEGWriter.Free;
+      DecodedImage.Free;
+      ReferenceImage.Free;
+      InputImage.Free;
+      Candidate.Free;
+      Original.Free;
+    end;
+  end;
+
 begin
   Mode := SysUtils.GetEnvironmentVariable(ModeVariable);
   Token := SysUtils.GetEnvironmentVariable(TokenVariable);
   if Mode <> '' then
   begin
-    AssertTrue((Mode = 'valid') or (Mode = 'damaged') or
-      (Mode = 'large') or (Mode = 'timeout'));
+    Found := False;
+    for J := Low(Modes) to High(Modes) do
+      if Mode = Modes[J] then Found := True;
+    AssertTrue('The synthetic child mode must be known.', Found);
     AssertEquals(GUIDToString(StringToGUID(Token)), Token);
     LimitStatus := TestJPEGChildMemoryLimit(Job);
     try
@@ -948,6 +1089,11 @@ begin
       begin
         Sleep(5000);
         Fail('The watchdog did not stop the synthetic child.');
+      end;
+      if Pos('pixels-', Mode) = 1 then
+      begin
+        CompareSyntheticPixels;
+        Exit;
       end;
       MemoryProbe := 'not-tested';
       {$ifdef linux}
