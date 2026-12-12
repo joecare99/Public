@@ -92,6 +92,8 @@ type
     FGeneration, FCapturedGeneration: QWord;
     FCapturedResult: string;
     FRequestsBlocked: Boolean;
+    FUseDepth: Boolean;
+    FRequestDepth: Integer;
     procedure Changed(Sender: TObject);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -104,6 +106,8 @@ type
     procedure Dispatch;
     function NaiveAccepts: Boolean;
     function GenerationAccepts: Boolean;
+    function WrappedSearch(Number: LongInt; BlockRequests,
+      FailBeforeSearch: Boolean): TConfiguredPersonNumberResult;
   end;
 
   TRemovalObserver = class(TComponent)
@@ -121,6 +125,9 @@ type
     Armed, Fired, RaiseOnDelivery: Boolean;
     ControlsWereDisabled, GenerationUnchanged, AcceptedDuringScan: Boolean;
     CaptureDuringScan, CapturedNewDuringScan: Boolean;
+    InvokeNested, FailNested, NestedFailed: Boolean;
+    GateBeforeNested, GateAfterNested: Boolean;
+    NestedResult: TConfiguredPersonNumberResult;
     procedure AfterScroll(DataSet: TDataSet);
   end;
 
@@ -233,7 +240,7 @@ end;
 
 function TDelayedImageProbe.TryCapture(const AResult: string): Boolean;
 begin
-  Result := not FRequestsBlocked;
+  Result := not FRequestsBlocked and (FRequestDepth = 0);
   if not Result then Exit;
   Capture;
   FCapturedResult := AResult;
@@ -256,6 +263,24 @@ begin
   Result := NaiveAccepts and (FGeneration = FCapturedGeneration);
 end;
 
+function TDelayedImageProbe.WrappedSearch(Number: LongInt; BlockRequests,
+  FailBeforeSearch: Boolean): TConfiguredPersonNumberResult;
+begin
+  Inc(FGeneration);
+  if BlockRequests then
+    if FUseDepth then Inc(FRequestDepth)
+    else FRequestsBlocked := True;
+  try
+    if FailBeforeSearch then
+      raise EPreviewSyntheticFailure.Create('Synthetic nested wrapper failure.');
+    Result := FModule.SelectConfiguredPersonNumber(FLink.DataSource, Number);
+  finally
+    if BlockRequests then
+      if FUseDepth then Dec(FRequestDepth)
+      else FRequestsBlocked := False;
+  end;
+end;
+
 procedure TDelayedSearchCallback.AfterScroll(DataSet: TDataSet);
 begin
   if not Armed or DataSet.EOF or
@@ -265,6 +290,17 @@ begin
   ControlsWereDisabled := DataSet.ControlsDisabled;
   if CaptureDuringScan then
   begin
+    if InvokeNested then
+    begin
+      GateBeforeNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+      NestedFailed := False;
+      try
+        NestedResult := Probe.WrappedSearch(0, True, FailNested);
+      except
+        on E: EPreviewSyntheticFailure do NestedFailed := True;
+      end;
+      GateAfterNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+    end;
     CapturedNewDuringScan := Probe.TryCapture('synthetic image for B');
     if CapturedNewDuringScan then Probe.Dispatch;
     AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for B';
@@ -5175,13 +5211,7 @@ var
   function SearchWithPreInvalidation(Number: LongInt;
     BlockRequests: Boolean): TConfiguredPersonNumberResult;
   begin
-    Inc(Probe.FGeneration);
-    Probe.FRequestsBlocked := BlockRequests;
-    try
-      Result := Module.SelectConfiguredPersonNumber(Source, Number);
-    finally
-      Probe.FRequestsBlocked := False;
-    end;
+    Result := Probe.WrappedSearch(Number, BlockRequests, False);
   end;
 
   procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery, PreInvalidate: Boolean;
@@ -5274,6 +5304,56 @@ var
     AssertTrue(Probe.TryCapture('synthetic image after search'));
     Probe.Dispatch;
     AssertEquals('synthetic image after search', Probe.GuardedResult);
+  end;
+
+  procedure ExerciseNestedRequest(UseDepth, InnerFails, OuterFails: Boolean);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Probe.FUseDepth := UseDepth;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.InvokeNested := True;
+    Callback.FailNested := InnerFails;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := SearchWithPreInvalidation(999, True);
+        AssertFalse(OuterFails);
+        AssertEquals(Ord(cpnNotFound), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.GateBeforeNested);
+    AssertEquals(InnerFails, Callback.NestedFailed);
+    if not InnerFails then
+      AssertEquals(Ord(cpnUnavailable), Ord(Callback.NestedResult));
+    AssertEquals(UseDepth, Callback.GateAfterNested);
+    AssertEquals(not UseDepth, Callback.CapturedNewDuringScan);
+    AssertEquals(not UseDepth, Callback.AcceptedDuringScan);
+    AssertEquals(OuterFails, Failed);
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(0, Probe.FRequestDepth);
+    AssertTrue(Probe.TryCapture('synthetic image after nested search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after nested search', Probe.GuardedResult);
+    Callback.InvokeNested := False;
+    Probe.FUseDepth := False;
   end;
 
 begin
@@ -5382,6 +5462,10 @@ begin
     ExerciseNewRequest(20, False, True, True, cpnFound, 20);
     ExerciseNewRequest(999, False, True, True, cpnNotFound, 10);
     ExerciseNewRequest(20, True, True, True, cpnUnavailable, 10);
+    ExerciseNestedRequest(False, False, False);
+    ExerciseNestedRequest(True, False, False);
+    ExerciseNestedRequest(True, True, False);
+    ExerciseNestedRequest(True, True, True);
     FreeAndNil(Callback);
 
     Probe.Capture;

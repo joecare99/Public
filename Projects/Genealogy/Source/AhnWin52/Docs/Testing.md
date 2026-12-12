@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0040's injected scan callback invokes an inner test-wrapped search with
+zero while an outer search holds its test gate. On both platforms the inner
+call returns unavailable but clears the boolean gate early, allowing a new B
+request. A test-only depth counter retains the outer block until completion;
+it also unwinds when an exception is injected before the inner call and when
+the outer callback later throws. The outer miss/error restores A, a fresh
+post-operation request succeeds, and both files and the complete synthetic
+inventory stay unchanged. Windows/Linux GTK2 test projects built; the one
+extended test passed on each with no skips, Linux on authenticated private
+Xvfb. The inner number is invalid and does not scan; no general nested-query,
+queue, concurrency or product-gate guarantee follows. No real tenant or
+image, product build or full suite was involved.
+
 AW52-0040's synthetic callback captures and dispatches a new B image request
 during the actual configured number scan after test-only pre-invalidation.
 Without an acquisition gate the result is accepted during hit, miss and
