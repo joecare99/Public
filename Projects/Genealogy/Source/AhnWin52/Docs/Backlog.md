@@ -132,12 +132,15 @@ enabling it in the product. Legacy shims remain reference/test material.
     IDNR and absent fields are hidden. The Details tab now follows the
     selection through a separate read-only view, distinguishing absent
     fields from empty values; the other tabs remain unconnected.
-    Windows/Linux product and test builds and focused synthetic suites pass;
-    a bounded Windows GUI smoke displayed the initial synthetic details.
+    Exact positive person-number search now uses the same read-only query;
+    misses and duplicate numbers retain the current person. Windows/Linux
+    product and test builds and focused synthetic suites pass; a bounded
+    Windows GUI smoke selected a second synthetic person via an Enter message.
     See the ticket for skips and limits. No configured switch or editing is
     enabled by this slice.
-    Next, add exact person-number search with ambiguity and failure handling,
-    preserving the current selection and details when no unique match exists.
+    Next, trace the reference and preview name-search behavior and add
+    bounded surname/given-name prefix results with explicit choice among
+    multiple matches, preserving the current selection on failure.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

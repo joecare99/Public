@@ -47,6 +47,7 @@ type
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure ConfiguredMainSelectionUsesItsDataModule;
     procedure ConfiguredMainSelectionShowsEmptyTable;
+    procedure ConfiguredPersonNumberSearchPreservesSelection;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -76,6 +77,11 @@ type
 
   EPreviewSyntheticRefusal = class(Exception);
   EPreviewSyntheticFailure = class(Exception);
+
+  TFailOnceOnScroll = class
+    Armed, Fired: Boolean;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
 
   TPreviewInstrumentedDataModule = class(TGenealogyDataModule)
   public
@@ -120,6 +126,16 @@ begin
   inherited Notification(AComponent, Operation);
   if Armed and (Operation = opInsert) and (AComponent is TSQLQuery) then
     TSQLQuery(AComponent).AfterOpen := @PersonQueryOpened;
+end;
+
+procedure TFailOnceOnScroll.AfterScroll(DataSet: TDataSet);
+begin
+  if Armed then
+  begin
+    Armed := False;
+    Fired := True;
+    raise EPreviewSyntheticFailure.Create('Synthetic scroll failure.');
+  end;
 end;
 
 destructor TPreviewInstrumentedDataModule.Destroy;
@@ -468,7 +484,7 @@ begin
 end;
 
 procedure WriteSyntheticSwitchTable(const FileName, Surname, ChildName,
-  FatherName: string);
+  FatherName: string; SecondNumber: Integer = 20);
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -529,7 +545,7 @@ begin
   Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
   Data[HeaderSize + 4] := RecordSize;
   WriteRow(0, 10, 20, ChildName);
-  WriteRow(1, 20, 0, FatherName);
+  WriteRow(1, SecondNumber, 0, FatherName);
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -2293,6 +2309,192 @@ begin
     AssertEquals(0, Related.Count);
     AssertEquals('', UI.Detail.Text);
   finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonNumberSearchPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..2] of string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  After: TMemoryStream;
+  Modules: array[0..2] of TGenealogyDataModule;
+  MainForms: array[0..2] of TForm1;
+  Sources: array[0..2] of TDataSource;
+  OriginalDataSet: TDataSet;
+  Observer: TFailOnceOnScroll;
+  Details: TMemo;
+  Entry: TSearchRec;
+  I, Count: Integer;
+  Key: Word;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNumberStatus') as TLabel).Caption;
+  end;
+
+  procedure Search(Index: Integer; const Text: string);
+  begin
+    (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNumberEdit') as TEdit).Text := Text;
+    (MainForms[Index].PersonSelectionFrame.
+      FindComponent('FindPersonNumberButton') as TButton).Click;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-number-search-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 2 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[I * 2] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[I * 2 + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    MainForms[I] := nil;
+  end;
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticSwitchTable(Files[2], 'Beta', 'Berta', 'Bernd', 10);
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  for I := 0 to 2 do WriteSyntheticMarriageTable(Files[I * 2 + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 2 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      MainForms[I] := TForm1.Create(nil);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonSelectionFrame.BindPersonNumberSearch(Modules[I]);
+    end;
+    Details := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonNumberEdit') as TEdit).Text);
+    AssertEquals('', Status(0));
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    Search(0, ' 0020 ');
+    AssertEquals('Person ausgewählt.', Status(0));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+
+    Search(0, '999');
+    AssertEquals('Personennummer nicht gefunden.', Status(0));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    for I := 0 to 5 do
+    begin
+      case I of
+        0: Search(0, '');
+        1: Search(0, '0');
+        2: Search(0, '-1');
+        3: Search(0, '+10');
+        4: Search(0, '12x');
+        5: Search(0, '2147483648');
+      end;
+      AssertEquals('Bitte eine positive Personennummer eingeben.', Status(0));
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    end;
+
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Search(0, '10');
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue('The scan must reach the injected failure.', Observer.Fired);
+    AssertEquals('Personensuche fehlgeschlagen.', Status(0));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+
+    (MainForms[0].PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit).
+      Text := '10';
+    Key := VK_RETURN;
+    with MainForms[0].PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit do
+      OnKeyDown(Self, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Person ausgewählt.', Status(0));
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    Search(0, '10');
+    AssertEquals('Person ausgewählt.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+
+    Sources[1].DataSet.Next;
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    Search(1, '10');
+    AssertEquals('Personennummer ist mehrfach vorhanden.', Status(1));
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    AssertTrue(Pos('Vornamen: Bernd',
+      (MainForms[1].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo).Text) > 0);
+    Search(2, '10');
+    AssertEquals('Personennummer nicht gefunden.', Status(2));
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+
+    OriginalDataSet := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    Search(0, '10');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals('Bernd', Sources[0].DataSet.FieldByName('Vornamen').AsString);
+    Sources[0].DataSet := OriginalDataSet;
+    Modules[0].CloseDataAccess;
+    Search(0, '10');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
+    FreeAndNil(Modules[0]);
+    Search(0, '10');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    FreeAndNil(MainForms[1]);
+    AssertTrue(Sources[1].DataSet.Active);
+  finally
+    for I := 0 to 2 do
+    begin
+      MainForms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 2 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 2 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
 end;
 
 procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSelectionUsesItsDataModule;

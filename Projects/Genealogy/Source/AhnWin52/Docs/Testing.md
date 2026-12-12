@@ -1,5 +1,27 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured Auswahl now searches exact positive decimal person
+numbers through its existing read-only data-module query. Synthetic tests
+cover unique and current matches, miss, duplicate, invalid/oversized input,
+empty data, injected scroll failure and restored selection, independent
+modules, rebound/lost sources, destruction order and Details synchronization.
+The six fixture files and their directory inventories remain unchanged.
+Search scans the query linearly on the UI thread; restoration is conditional
+on the original dataset and bookmark remaining usable.
+
+The authoritative Windows and WSL/Linux GTK2 product/test projects built
+with isolated outputs. Selection: 44 cases, three skips per platform;
+selection and details frame suites: three cases each; data-module
+initialization: 22 Windows and 24 Linux cases, one Linux skip. Two selection
+fixtures were unset, the C-locale case is Unix-only on Windows and Linux used
+a non-C locale. Linux's permission case needs an unprivileged user; its
+authenticated private Xvfb namespace was root-mapped. A Windows GUI smoke
+sent text and an Enter key message to the configured search edit and observed
+the second synthetic person in Details; both fixture files and inventory were
+unchanged. It did not exercise physical keyboard or mouse input. No Linux
+product GUI smoke, real tenant or full suite was tested. Builds used locally
+present untracked legacy form resources, not a verified clean checkout.
+
 AW52-0040's configured Details tab now follows the current Auswahl data
 source in a read-only memo. The original editable detail controls are hidden
 in this path; the religion exit handler in the original frame writes to

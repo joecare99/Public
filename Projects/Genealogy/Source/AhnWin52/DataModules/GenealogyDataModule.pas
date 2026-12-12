@@ -11,6 +11,9 @@ type
  // TSQLQuery = TQuery;
  // TSQLTable = TTable;
 
+  TConfiguredPersonNumberResult = (cpnFound, cpnNotFound, cpnAmbiguous,
+    cpnUnavailable);
+
   { Legacy class name: TDataModule2 }
 
   TGenealogyDataModule=class(TForm)
@@ -732,6 +735,8 @@ type
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
     function OpenConfiguredPersonSelection: TDataSource;
+    function SelectConfiguredPersonNumber(ASource: TDataSource;
+      ANumber: LongInt): TConfiguredPersonNumberResult;
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -1386,6 +1391,72 @@ begin
     Source.Free;
     Query.Free;
     raise;
+  end;
+end;
+
+function TGenealogyDataModule.SelectConfiguredPersonNumber(ASource: TDataSource;
+  ANumber: LongInt): TConfiguredPersonNumberResult;
+var
+  Query: TSQLQuery;
+  OriginalBookmark, MatchBookmark: TBookmark;
+  NumberField: TField;
+  Count: Integer;
+begin
+  Result := cpnUnavailable;
+  if (ANumber <= 0) or (ASource = nil) or
+     (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then
+    Exit;
+  Query := FConfiguredSelectionQuery;
+  if Query.IsEmpty then Exit(cpnNotFound);
+  OriginalBookmark := Query.GetBookmark;
+  MatchBookmark := nil;
+  try
+    if not Query.BookmarkValid(OriginalBookmark) then
+      raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
+    NumberField := Query.FieldByName('Nummer');
+    Query.DisableControls;
+    try
+      try
+        Count := 0;
+        Query.First;
+        while not Query.EOF do
+        begin
+          if not NumberField.IsNull and (NumberField.AsLargeInt = ANumber) then
+          begin
+            Inc(Count);
+            if Count = 1 then MatchBookmark := Query.GetBookmark
+            else Break;
+          end;
+          Query.Next;
+        end;
+        if Count = 1 then
+        begin
+          if not Query.BookmarkValid(MatchBookmark) then
+            raise EDatabaseError.Create('Der gefundene Datensatz ist nicht mehr verfuegbar.');
+          Query.GotoBookmark(MatchBookmark);
+          Result := cpnFound;
+        end
+        else
+        begin
+          Query.GotoBookmark(OriginalBookmark);
+          if Count = 0 then Result := cpnNotFound
+          else Result := cpnAmbiguous;
+        end;
+      except
+        if Query.Active and Query.BookmarkValid(OriginalBookmark) then
+          Query.GotoBookmark(OriginalBookmark);
+        raise;
+      end;
+    finally
+      Query.EnableControls;
+    end;
+  finally
+    Query.FreeBookmark(MatchBookmark);
+    Query.FreeBookmark(OriginalBookmark);
   end;
 end;
 

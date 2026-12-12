@@ -127,6 +127,7 @@ begin
       SelectionSource := DataModule2.OpenConfiguredPersonSelection;
       Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
       Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
+      Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
       Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
     except
       on E: Exception do
