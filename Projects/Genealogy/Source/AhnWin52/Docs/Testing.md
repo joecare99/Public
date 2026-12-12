@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0040's synthetic alias tests show that the test-only prototype opens a
+hardlink to a file outside the disposable tenant and follows a symbolic
+link in a root's parent path, while refusing a final-component symlink and
+missing components. Windows and Linux test projects built; the picture suite
+ran eight cases with one Linux-only permission skip on Windows and no skips
+on Linux. On private Linux tmpfs/Xvfb, the test process dropped DAC override
+and read-search capabilities; mode 000 on its own disposable directory
+produced `EACCES`. Windows ACL denial was not tested. Fixture bytes and
+inventories were verified after restoration. No real tenant, product build
+or full suite was involved; this is not a general containment or alias policy.
+The suite used `--suite=TTestAHW52PicturesFrame --format=plainnotiming`.
+
 AW52-0040's test-only image-boundary prototype uses relative handles and
 rejects tested final-component links, missing and multipart names. File
 replacement yielded different old/new handle contents on Windows and Linux;
@@ -11,9 +23,9 @@ stream are refused before decode by arbitrary test limits. Header parsing is
 itself unbounded by those dimension checks and no memory use was measured.
 The authoritative test project built on both systems; the picture suite passed
 five cases on each with no skips, using private Xvfb on Linux. No real tenant,
-real-world JPEG, product build or full suite was involved. Hardlinks, parent-path
-links, permissions, other reparse points, aliasing and session lifetime remain
-unproved; these tests do not enable product image loading.
+real-world JPEG, product build or full suite was involved. That slice did not
+cover hardlinks, parent-path links, permissions, other reparse points,
+aliasing or session lifetime; it does not enable product image loading.
 The test binary was run with
 `--suite=TTestAHW52PicturesFrame --format=plainnotiming`; builds used the
 authoritative `FPC\AhnWin52Tests.lpi`, isolated outputs and the existing Linux

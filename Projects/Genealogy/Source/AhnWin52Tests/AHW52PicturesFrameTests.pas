@@ -16,6 +16,9 @@ type
     procedure TestSyntheticJPEGHeaderAndDecodeBounds;
     procedure TestSyntheticAnchoredImageHandles;
     procedure TestSyntheticImageSymlinksAreRefused;
+    procedure TestSyntheticImageHardlinkOutsideTenant;
+    procedure TestSyntheticImageRootParentSymlink;
+    procedure TestSyntheticImageDirectoryPermissionDenied;
   end;
 
 implementation
@@ -51,6 +54,8 @@ function TestNtOpenFile(out Handle: THandle; Access: LongWord;
   Share, Options: LongWord): LongInt; stdcall; external 'ntdll.dll' name 'NtOpenFile';
 function TestCreateSymbolicLink(LinkName, TargetName: PWideChar;
   Flags: LongWord): ByteBool; stdcall; external 'kernel32.dll' name 'CreateSymbolicLinkW';
+function TestCreateHardLink(LinkName, TargetName: PWideChar;
+  Security: Pointer): LongBool; stdcall; external 'kernel32.dll' name 'CreateHardLinkW';
 
 function TestCheckHandle(Handle: THandle; Directory: Boolean): Boolean;
 var
@@ -65,6 +70,7 @@ end;
 {$ifdef linux}
 function TestOpenAt(Parent: cint; Name: PChar; Flags: cint): cint; cdecl;
   external 'c' name 'openat';
+function TestLibcErrno: Pcint; cdecl; external 'c' name '__errno_location';
 
 function TestCheckHandle(Handle: PtrInt; Directory: Boolean): Boolean;
 var
@@ -197,6 +203,283 @@ begin
   {$endif}
   {$ifdef linux}
   Result := fpSymlink(PChar(TargetPath), PChar(LinkPath)) = 0;
+  {$endif}
+end;
+
+function TestSameFile(First, Second: PtrInt): Boolean;
+{$ifdef windows}
+var
+  A, B: TByHandleFileInformation;
+{$endif}
+{$ifdef linux}
+var
+  A, B: Stat;
+{$endif}
+begin
+  Result := False;
+  {$ifdef windows}
+  Result := GetFileInformationByHandle(THandle(First), A) and
+    GetFileInformationByHandle(THandle(Second), B) and
+    (A.dwVolumeSerialNumber = B.dwVolumeSerialNumber) and
+    (A.nFileIndexHigh = B.nFileIndexHigh) and
+    (A.nFileIndexLow = B.nFileIndexLow);
+  {$endif}
+  {$ifdef linux}
+  Result := (fpFStat(First, A) = 0) and (fpFStat(Second, B) = 0) and
+    (A.st_dev = B.st_dev) and (A.st_ino = B.st_ino);
+  {$endif}
+end;
+
+function TestEntryCount(const Path: string): Integer;
+var
+  Entry: TSearchRec;
+begin
+  Result := 0;
+  if FindFirst(Path + PathDelim + '*', faAnyFile, Entry) <> 0 then
+    raise Exception.Create('Cannot enumerate synthetic directory.');
+  try
+    repeat
+      if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Result);
+    until FindNext(Entry) <> 0;
+  finally
+    SysUtils.FindClose(Entry);
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticImageHardlinkOutsideTenant;
+var
+  Id: TGUID;
+  Root, Tenant, Pictures, OutsideDir, SourceFile, LinkFile: string;
+  TenantHandle, PictureHandle, SourceRoot, SourceHandle, ImageHandle: PtrInt;
+  Linked: Boolean;
+  {$ifdef windows} LinkWide, SourceWide: UnicodeString; {$endif}
+begin
+  {$if not defined(windows) and not defined(linux)}
+  Ignore('The handle prototype is limited to Windows and Linux.');
+  {$endif}
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-hardlink-' + GUIDToString(Id);
+  Tenant := Root + PathDelim + 'tenant';
+  Pictures := Tenant + PathDelim + 'Bilder';
+  OutsideDir := Root + PathDelim + 'outside';
+  SourceFile := OutsideDir + PathDelim + 'source.jpg';
+  LinkFile := Pictures + PathDelim + 'b10a.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(Pictures));
+  AssertTrue(CreateDir(OutsideDir));
+  TestWriteByteFile(SourceFile, Ord('H'));
+  TenantHandle := -1;
+  PictureHandle := -1;
+  SourceRoot := -1;
+  SourceHandle := -1;
+  ImageHandle := -1;
+  Linked := False;
+  try
+    TenantHandle := TestOpenRoot(Tenant);
+    AssertTrue(TenantHandle >= 0);
+    AssertEquals(-1, TestOpenChild(TenantHandle, 'missing', True));
+    PictureHandle := TestOpenChild(TenantHandle, 'Bilder', True);
+    AssertTrue(PictureHandle >= 0);
+    AssertEquals(-1, TestOpenChild(PictureHandle, 'missing.jpg', False));
+    SourceRoot := TestOpenRoot(OutsideDir);
+    SourceHandle := TestOpenChild(SourceRoot, 'source.jpg', False);
+    AssertTrue(SourceHandle >= 0);
+    AssertEquals(Ord('H'), TestReadHandleByte(SourceHandle));
+    {$ifdef windows}
+    LinkWide := UTF8Decode(LinkFile);
+    SourceWide := UTF8Decode(SourceFile);
+    Linked := TestCreateHardLink(PWideChar(LinkWide), PWideChar(SourceWide), nil);
+    {$endif}
+    {$ifdef linux}
+    Linked := fpLink(PChar(SourceFile), PChar(LinkFile)) = 0;
+    {$endif}
+    if not Linked then
+    begin
+      WriteLn('Synthetic hardlink creation refused, OS error=', GetLastOSError);
+      Ignore('Creating a disposable hardlink is unavailable on this filesystem.');
+    end;
+    ImageHandle := TestOpenChild(PictureHandle, 'b10a.jpg', False);
+    AssertTrue('The prototype accepts this regular hardlink.', ImageHandle >= 0);
+    AssertTrue('Both handles must identify the same file.',
+      TestSameFile(SourceHandle, ImageHandle));
+    AssertEquals(Ord('H'), TestReadHandleByte(ImageHandle));
+    AssertEquals(Ord('H'), TestReadHandleByte(SourceHandle));
+    AssertEquals(2, TestEntryCount(Root));
+    AssertEquals(1, TestEntryCount(Tenant));
+    AssertEquals(1, TestEntryCount(Pictures));
+    AssertEquals(1, TestEntryCount(OutsideDir));
+  finally
+    if ImageHandle >= 0 then FileClose(ImageHandle);
+    if SourceHandle >= 0 then FileClose(SourceHandle);
+    if SourceRoot >= 0 then FileClose(SourceRoot);
+    if PictureHandle >= 0 then FileClose(PictureHandle);
+    if TenantHandle >= 0 then FileClose(TenantHandle);
+    if Linked then AssertTrue(SysUtils.DeleteFile(LinkFile));
+    SourceRoot := TestOpenRoot(OutsideDir);
+    SourceHandle := TestOpenChild(SourceRoot, 'source.jpg', False);
+    try
+      AssertTrue(SourceHandle >= 0);
+      AssertEquals(Ord('H'), TestReadHandleByte(SourceHandle));
+    finally
+      if SourceHandle >= 0 then FileClose(SourceHandle);
+      if SourceRoot >= 0 then FileClose(SourceRoot);
+    end;
+    AssertEquals(0, TestEntryCount(Pictures));
+    AssertEquals(1, TestEntryCount(OutsideDir));
+    AssertTrue(SysUtils.DeleteFile(SourceFile));
+    AssertTrue(RemoveDir(Pictures));
+    AssertTrue(RemoveDir(Tenant));
+    AssertTrue(RemoveDir(OutsideDir));
+    AssertTrue(RemoveDir(Root));
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticImageRootParentSymlink;
+var
+  Id: TGUID;
+  Root, Actual, AliasPath, Tenant, Pictures, ImageFile, AliasTenant: string;
+  RootHandle, DirectoryHandle, ImageHandle, FinalLink: PtrInt;
+  Linked: Boolean;
+begin
+  {$if not defined(windows) and not defined(linux)}
+  Ignore('The handle prototype is limited to Windows and Linux.');
+  {$endif}
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-parent-' + GUIDToString(Id);
+  Actual := Root + PathDelim + 'actual';
+  AliasPath := Root + PathDelim + 'alias';
+  Tenant := Actual + PathDelim + 'tenant';
+  AliasTenant := AliasPath + PathDelim + 'tenant';
+  Pictures := Tenant + PathDelim + 'Bilder';
+  ImageFile := Pictures + PathDelim + 'b10a.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Actual));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(Pictures));
+  TestWriteByteFile(ImageFile, Ord('P'));
+  RootHandle := -1;
+  DirectoryHandle := -1;
+  ImageHandle := -1;
+  Linked := False;
+  try
+    AssertEquals(-1, TestOpenRoot(Root + PathDelim + 'missing'));
+    Linked := TestCreateLink(AliasPath, Actual, True);
+    if not Linked then
+    begin
+      WriteLn('Synthetic parent symlink creation refused, OS error=', GetLastOSError);
+      Ignore('Creating a disposable directory symlink is unavailable.');
+    end;
+    FinalLink := TestOpenRoot(AliasPath);
+    if FinalLink >= 0 then FileClose(FinalLink);
+    AssertEquals('A final-component symlink is refused.', -1, FinalLink);
+    RootHandle := TestOpenRoot(AliasTenant);
+    AssertTrue('The prototype follows an ancestor symlink.', RootHandle >= 0);
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    AssertTrue(DirectoryHandle >= 0);
+    ImageHandle := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    AssertTrue(ImageHandle >= 0);
+    AssertEquals(Ord('P'), TestReadHandleByte(ImageHandle));
+    AssertEquals(2, TestEntryCount(Root));
+    AssertEquals(1, TestEntryCount(Actual));
+    AssertEquals(1, TestEntryCount(Tenant));
+    AssertEquals(1, TestEntryCount(Pictures));
+  finally
+    if ImageHandle >= 0 then FileClose(ImageHandle);
+    if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+    if RootHandle >= 0 then FileClose(RootHandle);
+    if Linked then
+    begin
+      {$ifdef windows}
+      AssertTrue(RemoveDir(AliasPath));
+      {$else}
+      AssertTrue(SysUtils.DeleteFile(AliasPath));
+      {$endif}
+    end;
+    RootHandle := TestOpenRoot(Tenant);
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    ImageHandle := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    try
+      AssertTrue(ImageHandle >= 0);
+      AssertEquals(Ord('P'), TestReadHandleByte(ImageHandle));
+    finally
+      if ImageHandle >= 0 then FileClose(ImageHandle);
+      if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+      if RootHandle >= 0 then FileClose(RootHandle);
+    end;
+    AssertTrue(SysUtils.DeleteFile(ImageFile));
+    AssertTrue(RemoveDir(Pictures));
+    AssertTrue(RemoveDir(Tenant));
+    AssertTrue(RemoveDir(Actual));
+    AssertTrue(RemoveDir(Root));
+  end;
+end;
+
+procedure TTestAHW52PicturesFrame.TestSyntheticImageDirectoryPermissionDenied;
+{$ifdef linux}
+var
+  Id: TGUID;
+  Root, Tenant, Pictures, ImageFile: string;
+  RootHandle, DirectoryHandle, ImageHandle: PtrInt;
+  Changed: Boolean;
+  OpenError: cint;
+{$endif}
+begin
+  {$ifndef linux}
+  Ignore('The disposable mode-bit permission probe is Linux-only.');
+  {$else}
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-permission-' + GUIDToString(Id);
+  Tenant := Root + PathDelim + 'tenant';
+  Pictures := Tenant + PathDelim + 'Bilder';
+  ImageFile := Pictures + PathDelim + 'b10a.jpg';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(Tenant));
+  AssertTrue(CreateDir(Pictures));
+  TestWriteByteFile(ImageFile, Ord('D'));
+  RootHandle := -1;
+  DirectoryHandle := -1;
+  ImageHandle := -1;
+  Changed := False;
+  try
+    RootHandle := TestOpenRoot(Tenant);
+    AssertTrue(RootHandle >= 0);
+    AssertEquals(0, fpChmod(PChar(Pictures), 0));
+    Changed := True;
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    OpenError := TestLibcErrno^;
+    if DirectoryHandle >= 0 then
+    begin
+      WriteLn('Synthetic mode 000 directory remained readable; uid=', fpGetEUid);
+      Ignore('The test process bypasses the disposable directory mode bits.');
+    end;
+    AssertEquals('A denied directory must report EACCES.', ESysEACCES, OpenError);
+    AssertEquals(1, TestEntryCount(Root));
+    AssertEquals(1, TestEntryCount(Tenant));
+  finally
+    if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+    if RootHandle >= 0 then FileClose(RootHandle);
+    if Changed then AssertEquals(0, fpChmod(PChar(Pictures), &700));
+    RootHandle := TestOpenRoot(Tenant);
+    DirectoryHandle := TestOpenChild(RootHandle, 'Bilder', True);
+    ImageHandle := TestOpenChild(DirectoryHandle, 'b10a.jpg', False);
+    try
+      AssertTrue(ImageHandle >= 0);
+      AssertEquals(Ord('D'), TestReadHandleByte(ImageHandle));
+      AssertEquals(1, TestEntryCount(Pictures));
+    finally
+      if ImageHandle >= 0 then FileClose(ImageHandle);
+      if DirectoryHandle >= 0 then FileClose(DirectoryHandle);
+      if RootHandle >= 0 then FileClose(RootHandle);
+    end;
+    AssertTrue(SysUtils.DeleteFile(ImageFile));
+    AssertTrue(RemoveDir(Pictures));
+    AssertTrue(RemoveDir(Tenant));
+    AssertTrue(RemoveDir(Root));
+  end;
   {$endif}
 end;
 

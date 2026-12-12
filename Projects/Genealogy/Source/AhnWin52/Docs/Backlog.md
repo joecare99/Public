@@ -175,10 +175,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     The configured Bilder tab now explicitly indicates that loading is
     unavailable and clears/hides all legacy slots. Test-only anchored
     handles and JPEG dimension checks have been characterized on Windows
-    and Linux; aliases, parser resources and session lifetime remain open.
-    Next, investigate hardlinks, parent symlinks and permissions using
-    disposable fixtures. No gallery loading, image swapping or file writes
-    are enabled.
+    and Linux. Synthetic tests now also characterize hardlinks outside the
+    test tenant, symlinked root parents and Linux mode-bit denial; no general
+    containment or session-lifetime guarantee follows. Next, investigate
+    JPEG parser failures and resource limits in isolated child processes.
+    No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
