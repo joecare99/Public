@@ -31,6 +31,15 @@ type
     SharedFather, SharedMother: Boolean;
   end;
   TConfiguredSiblings = array of TConfiguredSibling;
+  TConfiguredPartnershipStatus = (cpsAvailable, cpsNoPerson, cpsInvalidPerson,
+    cpsAmbiguousPerson, cpsInvalidTable, cpsUnavailable);
+  TConfiguredPartnership = record
+    PartnerNumber: LongInt;
+    PartnerStatus: TConfiguredParentResult;
+    Surname, GivenNames, Kind, Year: string;
+    KindAvailable, YearAvailable: Boolean;
+  end;
+  TConfiguredPartnerships = array of TConfiguredPartnership;
 
   { Legacy class name: TDataModule2 }
 
@@ -765,6 +774,8 @@ type
       out AFather, AMother: TConfiguredParentResult;
       out ASiblings: TConfiguredSiblings;
       out AAmbiguousRows: Boolean): TConfiguredSiblingStatus;
+    function GetConfiguredPartnerships(ASource: TDataSource;
+      out APartnerships: TConfiguredPartnerships): TConfiguredPartnershipStatus;
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -798,6 +809,7 @@ uses LazUTF8, Generics.Collections;
 
 type
   TPersonNumberCounts = specialize TDictionary<LongInt, Integer>;
+  TConfiguredPersonMap = specialize TDictionary<LongInt, TConfiguredParentInfo>;
 
 {$IFDEF FPC}
 {$R *.lfm}
@@ -1800,6 +1812,160 @@ begin
     Result := cssAvailable;
   finally
     Counts.Free;
+  end;
+end;
+
+function TGenealogyDataModule.GetConfiguredPartnerships(ASource: TDataSource;
+  out APartnerships: TConfiguredPartnerships): TConfiguredPartnershipStatus;
+var
+  Query: TSQLQuery;
+  People: TConfiguredPersonMap;
+  Person: TConfiguredParentInfo;
+  Rows: TConfiguredPartnerships;
+  NumberField, SurnameField, GivenField, OwnerField, PartnerField,
+    KindField, YearField: TField;
+  CurrentNumber, Number: Int64;
+  Count: Integer;
+
+  function IntegerField(Field: TField): Boolean;
+  begin
+    Result := (Field <> nil) and
+      (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc, ftLargeint]);
+  end;
+
+  function SafeText(Field: TField): string;
+  var
+    I: Integer;
+  begin
+    if Field = nil then Exit('');
+    if not (Field.DataType in [ftString, ftFixedChar, ftWideString,
+      ftFixedWideChar]) then
+      raise EDatabaseError.Create('Nicht unterstuetztes Textfeld in Partnerschaft.');
+    if Field.IsNull then Exit('');
+    Result := TrimRight(Field.AsString);
+    if (Field is TStringField) and (TStringField(Field).CodePage <> CP_UTF8) then
+      for I := 1 to Length(Result) do
+        if Ord(Result[I]) > 127 then
+          raise EDatabaseError.Create('Nicht-ASCII-Text in Partnerschaft wird nicht unterstuetzt.');
+  end;
+
+begin
+  APartnerships := nil;
+  Result := cpsUnavailable;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then Exit;
+  if FConfiguredSelectionQuery.IsEmpty then Exit(cpsNoPerson);
+  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if NumberField.IsNull then Exit(cpsInvalidPerson);
+  CurrentNumber := NumberField.AsLargeInt;
+  if (CurrentNumber <= 0) or (CurrentNumber > High(LongInt)) then
+    Exit(cpsInvalidPerson);
+  People := TConfiguredPersonMap.Create;
+  try
+    Query := TSQLQuery.Create(Self);
+    try
+      Query.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Query.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Query.ReadOnly := True;
+      Query.SQL.Assign(FConfiguredSelectionQuery.SQL);
+      Query.Open;
+      NumberField := Query.FieldByName('Nummer');
+      SurnameField := Query.FieldByName('Name');
+      GivenField := Query.FieldByName('Vornamen');
+      while not Query.EOF do
+      begin
+        if not NumberField.IsNull then
+        begin
+          Number := NumberField.AsLargeInt;
+          if (Number > 0) and (Number <= High(LongInt)) then
+          begin
+            if People.TryGetValue(LongInt(Number), Person) then
+            begin
+              Person.Status := cprAmbiguous;
+              Person.Surname := '';
+              Person.GivenNames := '';
+              People.Items[LongInt(Number)] := Person;
+            end
+            else
+            begin
+              Person := Default(TConfiguredParentInfo);
+              Person.Status := cprFound;
+              Person.Surname := SafeText(SurnameField);
+              Person.GivenNames := SafeText(GivenField);
+              People.Add(LongInt(Number), Person);
+            end;
+          end;
+        end;
+        Query.Next;
+      end;
+    finally
+      Query.Free;
+    end;
+    if not People.TryGetValue(LongInt(CurrentNumber), Person) or
+       (Person.Status <> cprFound) then Exit(cpsAmbiguousPerson);
+    Query := TSQLQuery.Create(Self);
+    try
+      Query.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Query.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Query.ReadOnly := True;
+      Query.SQL.Text := 'SELECT * FROM ' + Table5.TableName;
+      Query.Open;
+      OwnerField := Query.FindField('Nummer');
+      if not IntegerField(OwnerField) then Exit(cpsInvalidTable);
+      PartnerField := Query.FindField('Epnum');
+      KindField := Query.FindField('Verbind');
+      YearField := Query.FindField('Hjahr');
+      Count := 0;
+      Rows := nil;
+      while not Query.EOF do
+      begin
+        if not OwnerField.IsNull and (OwnerField.AsLargeInt = CurrentNumber) then
+        begin
+          if Count = Length(Rows) then SetLength(Rows, Count * 2 + 8);
+          Rows[Count] := Default(TConfiguredPartnership);
+          Rows[Count].KindAvailable := KindField <> nil;
+          Rows[Count].YearAvailable := YearField <> nil;
+          Rows[Count].Kind := SafeText(KindField);
+          Rows[Count].Year := SafeText(YearField);
+          if PartnerField = nil then
+            Rows[Count].PartnerStatus := cprFieldMissing
+          else if not IntegerField(PartnerField) then
+            Rows[Count].PartnerStatus := cprInvalid
+          else if PartnerField.IsNull or (PartnerField.AsLargeInt = 0) then
+            Rows[Count].PartnerStatus := cprNotEntered
+          else
+          begin
+            Number := PartnerField.AsLargeInt;
+            if (Number < 0) or (Number > High(LongInt)) or
+               (Number = CurrentNumber) then
+              Rows[Count].PartnerStatus := cprInvalid
+            else
+            begin
+              Rows[Count].PartnerNumber := LongInt(Number);
+              if People.TryGetValue(LongInt(Number), Person) then
+              begin
+                Rows[Count].PartnerStatus := Person.Status;
+                Rows[Count].Surname := Person.Surname;
+                Rows[Count].GivenNames := Person.GivenNames;
+              end
+              else Rows[Count].PartnerStatus := cprNotFound;
+            end;
+          end;
+          Inc(Count);
+        end;
+        Query.Next;
+      end;
+      SetLength(Rows, Count);
+      APartnerships := Rows;
+      Result := cpsAvailable;
+    finally
+      Query.Free;
+    end;
+  finally
+    People.Free;
   end;
 end;
 

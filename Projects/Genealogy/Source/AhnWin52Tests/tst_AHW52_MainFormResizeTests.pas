@@ -15,6 +15,7 @@ type
     procedure TestSeparateFormsKeepSeparateResizeBaselines;
     procedure TestReentrantResizeProcessesLatestHeightOnce;
     procedure TestGridColumnWidthsFollowRecoveredRatios;
+    procedure TestReadOnlyPartnershipColumnsFitViewport;
     procedure TestSmallWorkAreaKeepsContentAndFont;
     procedure TestPositionOnlyFitKeepsNormalLayout;
     procedure TestInvalidWorkAreaRetainsMenuAndLayout;
@@ -28,7 +29,8 @@ type
 implementation
 
 uses
-  Classes, Types, Forms, Controls, Menus, LCLIntf, SysUtils, frmAhnenWinMain;
+  Classes, Types, Forms, Controls, ExtCtrls, Menus, LCLIntf, SysUtils,
+  frmAhnenWinMain;
 
 type
   TReentrantResizeForm = class(TForm1)
@@ -261,6 +263,35 @@ begin
       mainForm.PersonEditFrame.StringGrid5.ColWidths[3]);
   finally
     mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestReadOnlyPartnershipColumnsFitViewport;
+var
+  MainForm: TForm1;
+  Viewport: TScrollBox;
+  I, Total: Integer;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    MainForm.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+    Viewport := TScrollBox(MainForm.FindComponent('ScreenFitViewport'));
+    AssertNotNull('Screen viewport exists.', Viewport);
+    Viewport.Align := alNone;
+    Viewport.Width := 800;
+    MainForm.RelationshipsFrame.StringGrid3.Align := alNone;
+    MainForm.RelationshipsFrame.StringGrid3.Width := 1500;
+    MainForm.gridanp;
+    Total := 0;
+    for I := 0 to 4 do
+      Inc(Total, MainForm.RelationshipsFrame.StringGrid3.ColWidths[I]);
+    AssertTrue('All partnership columns fit within the viewport.',
+      Total <= Viewport.ClientWidth - 16);
+    AssertTrue('The status column remains usable.',
+      MainForm.RelationshipsFrame.StringGrid3.ColWidths[4] > 100);
+  finally
+    MainForm.Free;
   end;
 end;
 

@@ -154,10 +154,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     it scans on the UI thread and is not a cross-query snapshot. The
     configured Geschwister tab lists uniquely identified shared-parent
     siblings and allows selection by double-click or Enter through the
-    existing unique-number lookup. Next, add a bounded read-only partnership
-    list to `Ehen u.a.` via the data module; legacy editing and row
-    activation remain disabled. Step-siblings, partner/child navigation and
-    history remain separate.
+    existing unique-number lookup. `Ehen u.a.` now shows a bounded read-only
+    data-module partnership list; legacy input controls are hidden and
+    disabled. Next, navigate from an eligible partner row via the same
+    unique-number lookup. Step-siblings, child navigation and history remain
+    separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

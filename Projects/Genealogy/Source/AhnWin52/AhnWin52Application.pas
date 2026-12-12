@@ -124,6 +124,8 @@ begin
       CreateTemporaryDataModuleAdapter(DataModule2);
     Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
     Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
+    Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+    Form1.gridanp;
     try
       SelectionSource := DataModule2.OpenConfiguredPersonSelection;
       Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
@@ -131,6 +133,7 @@ begin
       Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
       Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
       Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
+      Form1.RelationshipsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
       Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
     except
       on E: Exception do

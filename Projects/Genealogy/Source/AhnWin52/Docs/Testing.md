@@ -1,5 +1,26 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured partnership list uses separate read-only person and
+MRG queries while preserving the selection cursor. Synthetic tests cover
+multiple relationships, CP850 partner names, missing fields, invalid, missing
+and duplicate references, duplicate current persons, empty data, selection
+changes, source/module loss, query failure, independent modules and eight
+unchanged table files and inventories. The viewport-column regression and
+private GTK2/Openbox screenshots at 96/144 DPI cover the readable layout;
+both screenshots show two resolved partners and one ambiguous partner.
+The screenshot fixture's inventory and hashes were unchanged. There was no
+native partner-navigation, Windows product screenshot, real tenant or full
+suite test. Query scans run on the UI thread and do not form a common
+filesystem snapshot.
+
+Windows and WSL/Linux GTK2 product/test builds passed. The selection suite
+reported 47 cases and three skips per platform: two unset optional BDE
+fixtures and the Unix-only/non-C locale case. Resize passed 11/12,
+selection/details frames three each, relationships/siblings frames one each,
+and data-module initialization 22/24 with one Linux root-namespace permission
+skip. Other Linux frame suites passed. Locally untracked legacy form resources
+were used.
+
 AW52-0040's configured sibling-navigation test invokes mouse and keyboard
 handlers against five synthetic tenants. It checks valid activation,
 header/empty space, refresh-invalidated clicks, modified grid text, an empty

@@ -43938,6 +43938,8 @@ Framework/API calls: Grids.TCustomGrid.SetColWidths(TCustomGrid;Longint;Integer)
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.gridanp;
+var
+  PartnershipWidth: Integer;
 begin
   with PersonEditFrame.StringGrid1 do
   begin
@@ -43959,11 +43961,27 @@ begin
 
   with RelationshipsFrame.StringGrid3 do
   begin
-    ColWidths[0] := Round(Width * 1.3 / 10);
-    ColWidths[1] := Round(Width * 4.5 / 10);
-    ColWidths[2] := Round(Width * 1.2 / 10);
-    ColWidths[3] := Round(Width * 1.2 / 10);
-    ColWidths[4] := Round(Width * 1.5 / 10);
+    if RelationshipsFrame.ReadOnlyMode then
+    begin
+      PartnershipWidth := Width;
+      if (FScreenFitViewport <> nil) and
+        (FScreenFitViewport.ClientWidth > 32) and
+        (FScreenFitViewport.ClientWidth - 32 < PartnershipWidth) then
+        PartnershipWidth := FScreenFitViewport.ClientWidth - 32;
+      ColWidths[0] := Round(PartnershipWidth * 0.10);
+      ColWidths[1] := Round(PartnershipWidth * 0.31);
+      ColWidths[2] := Round(PartnershipWidth * 0.15);
+      ColWidths[3] := Round(PartnershipWidth * 0.17);
+      ColWidths[4] := Round(PartnershipWidth * 0.24);
+    end
+    else
+    begin
+      ColWidths[0] := Round(Width * 1.3 / 10);
+      ColWidths[1] := Round(Width * 4.5 / 10);
+      ColWidths[2] := Round(Width * 1.2 / 10);
+      ColWidths[3] := Round(Width * 1.2 / 10);
+      ColWidths[4] := Round(Width * 1.5 / 10);
+    end;
   end;
 
   with SiblingsFrame.StringGrid4 do

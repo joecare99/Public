@@ -50,6 +50,7 @@ type
     procedure ConfiguredPersonNumberSearchPreservesSelection;
     procedure ConfiguredParentNavigationPreservesSelection;
     procedure ConfiguredSiblingListPreservesSelection;
+    procedure ConfiguredPartnershipListPreservesSelection;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -88,6 +89,7 @@ type
   TParentDisplayFailModule = class(TGenealogyDataModule)
   public
     Armed, Fired: Boolean;
+    SkipQueries: Integer;
     procedure QueryOpened(DataSet: TDataSet);
   protected
     procedure Notification(AComponent: TComponent;
@@ -159,6 +161,11 @@ end;
 
 procedure TParentDisplayFailModule.QueryOpened(DataSet: TDataSet);
 begin
+  if SkipQueries > 0 then
+  begin
+    Dec(SkipQueries);
+    Exit;
+  end;
   Fired := True;
   raise EPreviewSyntheticFailure.Create('Synthetic parent lookup failure.');
 end;
@@ -403,6 +410,99 @@ begin
   Move(Year[1], Data[Offset], 4);
   Inc(Offset, 4);
   Move('01', Data[Offset], 2);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticPartnershipTable(const FileName: string;
+  MissingOptional: Boolean = False; InvalidOwner: Boolean = False);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 36;
+  FieldCount = 5;
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 4);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  Names: array[0..FieldCount - 1] of string;
+  I, Offset: Integer;
+
+  procedure PutNumber(P: Integer; N: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(N) xor $80000000;
+    Data[P] := Byte(U shr 24);
+    Data[P + 1] := Byte(U shr 16);
+    Data[P + 2] := Byte(U shr 8);
+    Data[P + 3] := Byte(U);
+  end;
+
+  procedure PutRow(Row, Owner, Partner: Integer; const Kind, Year: string);
+  var
+    P: Integer;
+  begin
+    P := HeaderSize + 6 + Row * RecordSize;
+    PutNumber(P, Row + 1);
+    if InvalidOwner then Move('10  ', Data[P + 4], 4)
+    else PutNumber(P + 4, Owner);
+    PutNumber(P + 8, Partner);
+    if Kind <> '' then Move(Kind[1], Data[P + 12], Length(Kind));
+    if Year <> '' then Move(Year[1], Data[P + 32], Length(Year));
+  end;
+
+begin
+  Names[0] := 'Numr';
+  Names[1] := 'Nummer';
+  Names[2] := 'Epnum';
+  Names[3] := 'Verbind';
+  Names[4] := 'Hjahr';
+  if MissingOptional then
+  begin
+    Names[2] := 'Xpart';
+    Names[3] := 'Xkind';
+    Names[4] := 'Xyear';
+  end;
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 8;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  if InvalidOwner then Data[$78 + 2] := $01;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(Names[I][1], Data[Offset], Length(Names[I]));
+    Inc(Offset, Length(Names[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], 8);
+  Data[HeaderSize + 4] := Byte((RecordSize * 7) and $FF);
+  Data[HeaderSize + 5] := Byte((RecordSize * 7) shr 8);
+  PutRow(0, 10, 20, 'Ehe', '1950');
+  PutRow(1, 10, 50, 'Verbindung', '');
+  PutRow(2, 10, 70, '', '1980');
+  PutRow(3, 10, 99, '', '');
+  PutRow(4, 10, 0, '', '');
+  PutRow(5, 10, -1, '', '');
+  PutRow(6, 10, 10, '', '');
+  PutRow(7, 40, 10, 'Ehe', '1950');
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -2836,6 +2936,218 @@ begin
       Observer.Free;
       for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
       for I := 0 to 2 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPartnershipListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..3] of string;
+  Files: array[0..7] of string;
+  Before: array[0..7] of TMemoryStream;
+  Modules: array[0..3] of TGenealogyDataModule;
+  Forms: array[0..3] of TForm1;
+  Sources: array[0..3] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Grid: TStringGrid;
+  Heading, StatusLabel: TLabel;
+  Details: TMemo;
+  Entry: TSearchRec;
+  I, Count, ComponentsBefore: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-partnerships-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 3 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  WriteSyntheticParentTable(Files[2], False, False, False, True);
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[6], False, False, False, True);
+  WriteSyntheticPartnershipTable(Files[1]);
+  WriteSyntheticPartnershipTable(Files[3], True);
+  WriteSyntheticPartnershipTable(Files[5]);
+  WriteSyntheticPartnershipTable(Files[7], False, True);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 3 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      Forms[I].RelationshipsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+    end;
+    Grid := Forms[0].RelationshipsFrame.StringGrid3;
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(8, Grid.RowCount);
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Vater', Grid.Cells[1, 1]);
+    AssertEquals('Ehe', Grid.Cells[2, 1]);
+    AssertEquals('1950', Grid.Cells[3, 1]);
+    AssertEquals('verfügbar', Grid.Cells[4, 1]);
+    AssertEquals('50', Grid.Cells[0, 2]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 2]);
+    AssertEquals('', Grid.Cells[3, 2]);
+    AssertEquals('70', Grid.Cells[0, 3]);
+    AssertEquals('', Grid.Cells[1, 3]);
+    AssertEquals('mehrdeutig', Grid.Cells[4, 3]);
+    AssertEquals('99', Grid.Cells[0, 4]);
+    AssertEquals('nicht gefunden', Grid.Cells[4, 4]);
+    AssertEquals('nicht eingetragen', Grid.Cells[4, 5]);
+    AssertEquals('ungültiger Verweis', Grid.Cells[4, 6]);
+    AssertEquals('ungültiger Verweis', Grid.Cells[4, 7]);
+    AssertFalse(goEditing in Grid.Options);
+    AssertFalse(Assigned(Grid.OnClick));
+    AssertFalse(Assigned(Grid.OnDblClick));
+    AssertFalse(Forms[0].RelationshipsFrame.DBEdit35.Visible);
+    AssertFalse(Forms[0].RelationshipsFrame.DBEdit35.Enabled);
+    AssertFalse(Forms[0].RelationshipsFrame.DBComboBox1.Visible);
+    AssertFalse(Forms[0].RelationshipsFrame.ComboBox20.Enabled);
+    AssertEquals('Feld fehlt', Forms[1].RelationshipsFrame.StringGrid3.Cells[4, 1]);
+    AssertEquals('(Feld fehlt)', Forms[1].RelationshipsFrame.StringGrid3.Cells[2, 1]);
+    AssertEquals('(Feld fehlt)', Forms[1].RelationshipsFrame.StringGrid3.Cells[3, 1]);
+    AssertEquals('Keine Person ausgewählt.', Status(2));
+    AssertEquals('Partnerschaftsfeld Nummer fehlt oder ist ungültig.', Status(3));
+
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet4;
+    Application.ProcessMessages;
+    Heading := Forms[0].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipHeading') as TLabel;
+    StatusLabel := Forms[0].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipStatus') as TLabel;
+    AssertTrue(Grid.Width > 0);
+    AssertTrue(Grid.Height > 0);
+    AssertTrue(Heading.Visible and (Heading.Height > 0));
+    AssertTrue(StatusLabel.Visible and (StatusLabel.Height > 0));
+    AssertTrue(Heading.Top + Heading.Height <= StatusLabel.Top);
+    AssertTrue(StatusLabel.Top + StatusLabel.Height <= Grid.Top);
+    AssertTrue(Grid.ColWidths[0] > 0);
+    AssertTrue(Grid.ColWidths[1] > Grid.ColWidths[0]);
+    Forms[0].Hide;
+
+    Sources[0].DataSet.Next;
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt', Status(0)) > 0);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 40)));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    Sources[0].DataSet.First;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Fired := False;
+    FailureModule.SkipQueries := 1;
+    FailureModule.Armed := True;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Partnerschaftsanzeige fehlgeschlagen.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    AssertEquals('20', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Last;
+    AssertEquals('Personennummer nicht eindeutig verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    Sources[0].AutoEdit := True;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(1));
+    AssertEquals('', Forms[1].RelationshipsFrame.StringGrid3.Cells[0, 1]);
+  finally
+    for I := 0 to 3 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 3 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 3 do RemoveDir(Directories[I]);
       RemoveDir(Root);
     end;
   end;
