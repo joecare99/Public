@@ -138,9 +138,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     Windows GUI smoke selected a second synthetic person via an Enter message.
     See the ticket for skips and limits. No configured switch or editing is
     enabled by this slice.
-    Next, trace the reference and preview name-search behavior and add
-    bounded surname/given-name prefix results with explicit choice among
-    multiple matches, preserving the current selection on failure.
+    The DPI/resize correction fixes the one-pixel startup font and improves
+    the configured selection and details. A 144-DPI GTK2 window can still
+    exceed a small screen; an experimental LCL-only cap was not shipped.
+    Next, address native window/work-area fit and accessible small-screen
+    layout, then add the planned bounded surname/given-name prefix search.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

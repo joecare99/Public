@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0040's DPI correction was built with the authoritative Windows and
+WSL/Linux product and test projects. Focused suites pass: five resize cases,
+all nine frame suites, 44 selection cases (three skips per platform), and
+22 Windows / 24 Linux data-module cases (one Linux permission skip). Linux
+used authenticated private Xvfb and a root-mapped namespace. Windows at
+144 DPI and isolated Linux GTK2 at 96/144 DPI were visually checked with
+synthetic data; fixture inventories and hashes were unchanged. The captures
+show Auswahl, Bearbeiten and Details only; the remaining frames were not
+visually inspected. At 144 DPI a 1600×1200 GTK2 display is smaller than the
+uncapped window, so screen-fit remains open. See AW52-0040 for the discarded
+cap experiment, screenshot limitations and next validation slice.
+
 AW52-0040's configured Auswahl now searches exact positive decimal person
 numbers through its existing read-only data-module query. Synthetic tests
 cover unique and current matches, miss, duplicate, invalid/oversized input,

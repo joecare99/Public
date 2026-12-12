@@ -165,6 +165,7 @@ begin
     FReadOnlyDetails := TMemo.Create(Self);
     FReadOnlyDetails.Name := 'ReadOnlyPersonDetails';
     FReadOnlyDetails.Parent := Self;
+    FReadOnlyDetails.Font.Assign(Screen.MenuFont);
     FReadOnlyDetails.Align := alClient;
     FReadOnlyDetails.BorderSpacing.Around := 12;
     FReadOnlyDetails.ReadOnly := True;

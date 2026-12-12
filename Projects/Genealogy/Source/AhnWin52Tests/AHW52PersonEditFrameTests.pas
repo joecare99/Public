@@ -780,6 +780,10 @@ begin
         @mainForm.PersonEditFrame.DBCheckBox1Exit);
     AssertTrue('DBGrid3 should retain its double-click binding.',
       Assigned(mainForm.PersonEditFrame.DBGrid3.OnDblClick));
+    AssertFalse('The transient lookup grid is hidden at startup.',
+      mainForm.PersonEditFrame.DBGrid3.Visible);
+    AssertFalse('The transient lookup label is hidden at startup.',
+      mainForm.PersonEditFrame.Label81.Visible);
     AssertTrue('DBGrid3 should retain its key-down binding.',
       Assigned(mainForm.PersonEditFrame.DBGrid3.OnKeyDown));
     AssertTrue('The grid should retain its lifecycle event bindings.',

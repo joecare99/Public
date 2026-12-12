@@ -10,7 +10,10 @@ uses
 type
   TTestAHW52MainFormResize = class(TTestCase)
   published
-    procedure TestResizeStoresCurrentHeightAfterScaling;
+    procedure TestStartupAndRepeatedResizePreserveUsableFont;
+    procedure TestShowResetsBaselineAfterInitialDpiScaling;
+    procedure TestSeparateFormsKeepSeparateResizeBaselines;
+    procedure TestReentrantResizeProcessesLatestHeightOnce;
     procedure TestGridColumnWidthsFollowRecoveredRatios;
   end;
 
@@ -19,28 +22,122 @@ implementation
 uses
   Forms, frmAhnenWinMain;
 
-procedure TTestAHW52MainFormResize.TestResizeStoresCurrentHeightAfterScaling;
+type
+  TReentrantResizeForm = class(TForm1)
+  public
+    Armed: Boolean;
+    ScaleCalls: Integer;
+    procedure ScaleControls(Multiplier, Divider: Integer); override;
+  end;
+
+procedure TReentrantResizeForm.ScaleControls(Multiplier, Divider: Integer);
+begin
+  if Armed then
+  begin
+    Inc(ScaleCalls);
+    if ScaleCalls = 1 then
+    begin
+      Height := Height + 10;
+      FormResize(nil);
+    end;
+  end;
+  inherited ScaleControls(Multiplier, Divider);
+end;
+
+procedure TTestAHW52MainFormResize.TestStartupAndRepeatedResizePreserveUsableFont;
 var
   mainForm: TForm1;
-  previousGlobalForm: TForm1;
-  previousHeight: LongInt;
+  originalHeight: Integer;
 begin
   Application.Initialize;
-  previousGlobalForm := Form1;
-  previousHeight := GlobalVar_02535BA4;
   mainForm := TForm1.Create(nil);
   try
-    mainForm.Height := 500;
-    Form1 := mainForm;
-    GlobalVar_02535BA4 := 400;
-
+    AssertTrue('The initial tab font must not collapse to one pixel.',
+      Abs(mainForm.PageControl1.Font.Height) > 1);
     mainForm.FormResize(nil);
-
-    AssertEquals('Resize stores the current global form height.', 500,
-      GlobalVar_02535BA4);
+    originalHeight := mainForm.Height;
+    mainForm.PageControl1.Font.Height := -20;
+    mainForm.FormResize(nil);
+    AssertEquals('An unchanged height must not scale again.', -20,
+      mainForm.PageControl1.Font.Height);
+    mainForm.Height := originalHeight * 2;
+    mainForm.FormResize(nil);
+    AssertEquals('Doubling the height scales the font once.', 40,
+      Abs(mainForm.PageControl1.Font.Height));
+    mainForm.FormResize(nil);
+    AssertEquals('A repeated notification does not scale again.', 40,
+      Abs(mainForm.PageControl1.Font.Height));
+    mainForm.Height := originalHeight;
+    mainForm.FormResize(nil);
+    AssertEquals('Returning to the original height restores the font.', 20,
+      Abs(mainForm.PageControl1.Font.Height));
   finally
-    Form1 := previousGlobalForm;
-    GlobalVar_02535BA4 := previousHeight;
+    mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestShowResetsBaselineAfterInitialDpiScaling;
+var
+  mainForm: TForm1;
+begin
+  Application.Initialize;
+  mainForm := TForm1.Create(nil);
+  try
+    mainForm.FormResize(nil);
+    mainForm.OnResize := nil;
+    mainForm.Height := mainForm.Height * 2;
+    mainForm.PageControl1.Font.Height := -24;
+    mainForm.FormShow(nil);
+    mainForm.FormResize(nil);
+    AssertEquals('Showing the DPI-scaled form must not scale it twice.',
+      -24, mainForm.PageControl1.Font.Height);
+  finally
+    mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestSeparateFormsKeepSeparateResizeBaselines;
+var
+  firstForm, secondForm: TForm1;
+begin
+  Application.Initialize;
+  firstForm := TForm1.Create(nil);
+  try
+    firstForm.FormResize(nil);
+    firstForm.PageControl1.Font.Height := -20;
+    secondForm := TForm1.Create(nil);
+    try
+      secondForm.FormResize(nil);
+      secondForm.Height := secondForm.Height * 2;
+      secondForm.FormResize(nil);
+      firstForm.FormResize(nil);
+      AssertEquals('Another form must not alter this form''s resize baseline.',
+        -20, firstForm.PageControl1.Font.Height);
+    finally
+      secondForm.Free;
+    end;
+  finally
+    firstForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestReentrantResizeProcessesLatestHeightOnce;
+var
+  mainForm: TReentrantResizeForm;
+begin
+  Application.Initialize;
+  mainForm := TReentrantResizeForm.Create(nil);
+  try
+    mainForm.FormResize(nil);
+    mainForm.Armed := True;
+    mainForm.Height := mainForm.Height * 2;
+    mainForm.FormResize(nil);
+    AssertEquals('Both distinct heights must be processed exactly once.',
+      2, mainForm.ScaleCalls);
+    mainForm.FormResize(nil);
+    AssertEquals('The last height must be retained after reentrancy.',
+      2, mainForm.ScaleCalls);
+  finally
     mainForm.Free;
   end;
 end;

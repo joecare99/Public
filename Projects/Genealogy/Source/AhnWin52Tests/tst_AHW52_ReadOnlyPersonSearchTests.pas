@@ -61,7 +61,7 @@ implementation
 
 uses
   Classes, SysUtils, Process, MD5, DB, BufDataset, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
-  AHW52SiblingsFrame, DBParadoxFamilyLock,
+  AHW52PersonSelectionFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
@@ -2343,6 +2343,31 @@ var
       FindComponent('FindPersonNumberButton') as TButton).Click;
   end;
 
+  procedure CheckSearchLayout;
+  var
+    NumberLabel, StatusLabel: TLabel;
+    NumberEdit: TEdit;
+    FindButton: TButton;
+    Frame: TAHW52PersonSelectionFrame;
+  begin
+    Frame := MainForms[0].PersonSelectionFrame;
+    NumberLabel := Frame.FindComponent('PersonNumberLabel') as TLabel;
+    NumberEdit := Frame.FindComponent('PersonNumberEdit') as TEdit;
+    FindButton := Frame.FindComponent('FindPersonNumberButton') as TButton;
+    StatusLabel := Frame.FindComponent('PersonNumberStatus') as TLabel;
+    AssertTrue('The number label and edit must not overlap.',
+      NumberLabel.Left + NumberLabel.Width <= NumberEdit.Left);
+    AssertTrue('The number edit and button must not overlap.',
+      NumberEdit.Left + NumberEdit.Width <= FindButton.Left);
+    Frame.DBGrid1.Canvas.Font.Assign(FindButton.Font);
+    AssertTrue('The search button must fit its caption.',
+      FindButton.Width >= Frame.DBGrid1.Canvas.TextWidth('Suchen') + 8);
+    AssertTrue('The status must be below the search controls.',
+      StatusLabel.Top >= FindButton.Top + FindButton.Height);
+    AssertTrue('The grid must be below the status.',
+      Frame.DBGrid1.Top >= StatusLabel.Top + StatusLabel.Height);
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -2384,6 +2409,15 @@ begin
     AssertEquals('', (MainForms[0].PersonSelectionFrame.
       FindComponent('PersonNumberEdit') as TEdit).Text);
     AssertEquals('', Status(0));
+    CheckSearchLayout;
+    MainForms[0].PersonSelectionFrame.SelectionTabShow(nil);
+    with MainForms[0].PersonSelectionFrame.DBGrid1 do
+    begin
+      AssertTrue('The birth year column must fit four digits.',
+        Columns[3].Width >= Canvas.TextWidth('0000') + 16);
+      AssertTrue('The number column must fit a full positive integer.',
+        Columns[0].Width >= Canvas.TextWidth('2147483647') + 16);
+    end;
     AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
     Search(0, ' 0020 ');
     AssertEquals('Person ausgewählt.', Status(0));
@@ -2392,6 +2426,7 @@ begin
 
     Search(0, '999');
     AssertEquals('Personennummer nicht gefunden.', Status(0));
+    CheckSearchLayout;
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
     for I := 0 to 5 do
