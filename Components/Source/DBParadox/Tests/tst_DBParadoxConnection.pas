@@ -2442,6 +2442,40 @@ begin
     AfterData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
     CheckEquals(Length(IndexData), Length(AfterData));
     CheckTrue(CompareMem(@IndexData[0], @AfterData[0], Length(IndexData)));
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Writable (Tag) VALUES (:NewTag)';
+    Query.ParamByName('NewTag').AsString := 'E';
+    Query.ExecSQL;
+    Query.SQL.Text := 'SELECT ID FROM Writable WHERE Tag = :Tag';
+    Query.ParamByName('Tag').AsString := 'E';
+    Query.Open;
+    CheckEquals(13, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Query.SQL.Text := 'DELETE FROM Writable WHERE ID = :TargetID';
+    Query.ParamByName('TargetID').AsInteger := 13;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Transaction.Commit;
+    Data := ReadTestBytesFile(TableFileName);
+    CheckEquals(13, ReadDBParadoxAutoIncrementCounter(Data),
+      'A generated then deleted key must advance the committed counter');
+
+    Connection.Connected := False;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Writable (Tag) VALUES (:NewTag)';
+    Query.ParamByName('NewTag').AsString := 'F';
+    Query.ExecSQL;
+    Query.SQL.Text := 'SELECT ID FROM Writable WHERE Tag = :Tag';
+    Query.ParamByName('Tag').AsString := 'F';
+    Query.Open;
+    CheckEquals(14, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
   finally
     Query.Free;
     Transaction.Free;

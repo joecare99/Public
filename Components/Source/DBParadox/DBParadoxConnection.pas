@@ -1388,6 +1388,10 @@ begin
       TransactionHandle.Snapshot.CopyFields);
     Rows := TransactionHandle.StagedTable.Rows;
     DatabaseTemplate := TransactionHandle.Snapshot.CopyDatabaseTemplate;
+    if Fields[TransactionHandle.Snapshot.PrimaryKeyFieldIndex].TypeCode =
+      pxfAutoIncrement then
+      AdvanceDBParadoxAutoIncrementCounter(DatabaseTemplate,
+        TransactionHandle.StagedTable.LastAutoIncrementValue);
     PrimaryIndexTemplate :=
       TransactionHandle.Snapshot.CopyPrimaryIndexTemplate;
     SecondaryIndexes :=
