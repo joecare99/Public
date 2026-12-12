@@ -18,6 +18,8 @@ type
     FTransaction: TSQLTransaction;
     function CountPersistedRows: Integer;
     procedure CreateTableSchema;
+    procedure CallListOperation(const OperationIndex: Integer;
+      const OldValue, NewValue: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -30,12 +32,143 @@ type
     procedure TestRejectsSelfPairBeforeStartingTransaction;
     procedure TestRejectsMissingRequiredField;
     procedure TestRejectsReadOnlyTableWithoutEndingTransaction;
+    procedure TestListOperationsRefuseWithoutChangingData;
+    procedure TestListOperationsRejectBlankValues;
+    procedure TestMergeRejectsSameValue;
+    procedure TestRenameSameValuePassesArgumentValidation;
   end;
 
 implementation
 
 uses
   Cmp_SQLTable, DB, Forms, SysUtils, Variants;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  CallListOperation(const OperationIndex: Integer;
+  const OldValue, NewValue: string);
+begin
+  case OperationIndex of
+    0: FDataModuleInterface.RenameVorname(OldValue, NewValue);
+    1: FDataModuleInterface.MergeVorname(OldValue, NewValue);
+    2: FDataModuleInterface.RenameNachname(OldValue, NewValue);
+    3: FDataModuleInterface.MergeNachname(OldValue, NewValue);
+    4: FDataModuleInterface.RenameOrt(OldValue, NewValue);
+    5: FDataModuleInterface.MergeOrt(OldValue, NewValue);
+    6: FDataModuleInterface.RenameQuelle(OldValue, NewValue);
+    7: FDataModuleInterface.MergeQuelle(OldValue, NewValue);
+    8: FDataModuleInterface.RenameBeruf(OldValue, NewValue);
+    9: FDataModuleInterface.MergeBeruf(OldValue, NewValue);
+  else
+    Fail('Unknown list operation index.');
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestListOperationsRefuseWithoutChangingData;
+var
+  I: Integer;
+  Refused: Boolean;
+begin
+  for I := 0 to 9 do
+  begin
+    Refused := False;
+    try
+      CallListOperation(I, 'old', 'new');
+    except
+      on E: EDataModuleWriteUnavailable do
+        Refused := True;
+    end;
+    AssertTrue('List operation must be unavailable: ' + IntToStr(I), Refused);
+    AssertFalse('Refusal must not start a transaction', FTransaction.Active);
+  end;
+  AssertEquals(0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestListOperationsRejectBlankValues;
+var
+  I, EmptyCase: Integer;
+  Rejected: Boolean;
+  EmptyValue: string;
+begin
+  for I := 0 to 9 do
+    for EmptyCase := 0 to 1 do
+    begin
+      if EmptyCase = 0 then
+        EmptyValue := ''
+      else
+        EmptyValue := '   ';
+      Rejected := False;
+      try
+        CallListOperation(I, EmptyValue, 'new');
+      except
+        on E: EDataModuleWriteRequestInvalid do
+          Rejected := True;
+      end;
+      AssertTrue('Blank old value must be rejected: ' + IntToStr(I), Rejected);
+
+      Rejected := False;
+      try
+        CallListOperation(I, 'old', EmptyValue);
+      except
+        on E: EDataModuleWriteRequestInvalid do
+          Rejected := True;
+      end;
+      AssertTrue('Blank new value must be rejected: ' + IntToStr(I), Rejected);
+    end;
+  AssertFalse('Invalid requests must not start a transaction',
+    FTransaction.Active);
+  AssertEquals(0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMergeRejectsSameValue;
+var
+  I: Integer;
+  Rejected: Boolean;
+begin
+  for I := 1 to 9 do
+    if Odd(I) then
+    begin
+      Rejected := False;
+      try
+        CallListOperation(I, 'same', 'same');
+      except
+        on E: EDataModuleWriteRequestInvalid do
+          Rejected := True;
+      end;
+      AssertTrue('Merge to itself must be rejected: ' + IntToStr(I), Rejected);
+    end;
+  AssertFalse('Invalid requests must not start a transaction',
+    FTransaction.Active);
+  AssertEquals(0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestRenameSameValuePassesArgumentValidation;
+var
+  I: Integer;
+  Unavailable: Boolean;
+begin
+  for I := 0 to 8 do
+    if not Odd(I) then
+    begin
+      Unavailable := False;
+      try
+        CallListOperation(I, 'same', 'same');
+      except
+        on E: EDataModuleWriteUnavailable do
+          Unavailable := True;
+        on E: EDataModuleWriteRequestInvalid do
+          Fail('Same-value rename must not be rejected as invalid.');
+      end;
+      AssertTrue('Valid same-value rename still needs supported lookup: ' +
+        IntToStr(I), Unavailable);
+    end;
+  AssertFalse('Same-value rename must not start a transaction',
+    FTransaction.Active);
+  AssertEquals(0, CountPersistedRows);
+end;
 
 function CreateTestDetails: TMarriageDetails;
 begin

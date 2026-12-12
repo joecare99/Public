@@ -845,6 +845,19 @@ type
       const Details: TMarriageDetails);
     procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
+    procedure RenameVorname(const OldValue, NewValue: string);
+    procedure MergeVorname(const OldValue, NewValue: string);
+    procedure RenameNachname(const OldValue, NewValue: string);
+    procedure MergeNachname(const OldValue, NewValue: string);
+    procedure RenameOrt(const OldValue, NewValue: string);
+    procedure MergeOrt(const OldValue, NewValue: string);
+    procedure RenameQuelle(const OldValue, NewValue: string);
+    procedure MergeQuelle(const OldValue, NewValue: string);
+    procedure RenameBeruf(const OldValue, NewValue: string);
+    procedure MergeBeruf(const OldValue, NewValue: string);
+    procedure ValidateListWriteRequest(const OldValue, NewValue: string;
+      AllowSameValue: Boolean);
+    procedure RefuseListWrite;
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
     function GetTable1Nummer: TField;
@@ -920,6 +933,97 @@ begin
   if Result = nil then
     raise EDataModuleInterfaceUnavailable.Create(
       'The genealogy data module is no longer available.');
+end;
+
+procedure TGenealogyDataModuleAdapter.RefuseListWrite;
+begin
+  RequireDataModule;
+  raise EDataModuleWriteUnavailable.Create(
+    'Global list changes are not yet available.');
+end;
+
+procedure TGenealogyDataModuleAdapter.ValidateListWriteRequest(
+  const OldValue, NewValue: string; AllowSameValue: Boolean);
+begin
+  if Trim(OldValue) = '' then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'The old list value must not be empty.');
+  if Trim(NewValue) = '' then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'The new list value must not be empty.');
+  if not AllowSameValue and (OldValue = NewValue) then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'A list value cannot be merged into itself.');
+end;
+
+procedure TGenealogyDataModuleAdapter.RenameVorname(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, True);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.MergeVorname(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, False);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.RenameNachname(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, True);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.MergeNachname(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, False);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.RenameOrt(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, True);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.MergeOrt(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, False);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.RenameQuelle(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, True);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.MergeQuelle(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, False);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.RenameBeruf(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, True);
+  RefuseListWrite;
+end;
+
+procedure TGenealogyDataModuleAdapter.MergeBeruf(
+  const OldValue, NewValue: string);
+begin
+  ValidateListWriteRequest(OldValue, NewValue, False);
+  RefuseListWrite;
 end;
 
 function TGenealogyDataModuleAdapter.RequireMarriageTransaction:

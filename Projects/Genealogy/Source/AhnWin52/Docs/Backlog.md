@@ -398,6 +398,17 @@ writes on disposable fixtures.
     refuses ambient transactions, but the normal open-dataset lifecycle
     activates the shared transaction; design that lifecycle before testing
     actual `MRG.DB` writes. No UI or product write enablement.
+- [AW52-0042 — Define DataModule-owned global-list rename and merge](Tickets/AW52-0042.md)
+  - Blocked: `IGenealogyDataModule` declares rename/merge operations for
+    given names, surnames, places, sources and occupations. Empty inputs and
+    merge-to-self are rejected; valid requests remain unavailable and cannot
+    mutate data. The confirmed contract requires one unique source for either
+    operation, a new target for rename, and one existing distinct target for
+    merge. String keys are transitional; list-key semantics, affected fields,
+    merge conflicts and provider consistency still need evidence. No UI calls
+    these methods and no write gate is opened. Next: map the `LOC.db` key and
+    actual place references, then test a DataModule-owned read-only unique
+    lookup before considering the same-value rename no-op.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

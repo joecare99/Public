@@ -37,9 +37,27 @@ type
     Schqu: string;
   end;
 
-  { Exposes only members used by verified, migrated genealogy consumers. }
+  { List operations are declared ahead of their supported write capability. }
   IGenealogyDataModule = interface(IInterface)
-    ['{4C70C57A-93E5-4A2A-9D8F-3788A047A5F1}']
+    ['{7A9BCA48-2170-4F96-9D98-30ED6DA9F45E}']
+    { List operations use legacy string keys temporarily. Blank values are
+      invalid. OldValue must identify exactly one entry for either operation.
+      Rename requires NewValue not to exist, except OldValue=NewValue is a
+      no-op after the unique old entry is verified. Merge requires a distinct
+      NewValue identifying exactly one existing entry. The DataModule owns
+      the list and all affected references as one consistent operation.
+      UI validation is supplementary; these rules are authoritative here.
+      String keys are transitional and will be replaced by stable identifiers. }
+    procedure RenameVorname(const OldValue, NewValue: string);
+    procedure MergeVorname(const OldValue, NewValue: string);
+    procedure RenameNachname(const OldValue, NewValue: string);
+    procedure MergeNachname(const OldValue, NewValue: string);
+    procedure RenameOrt(const OldValue, NewValue: string);
+    procedure MergeOrt(const OldValue, NewValue: string);
+    procedure RenameQuelle(const OldValue, NewValue: string);
+    procedure MergeQuelle(const OldValue, NewValue: string);
+    procedure RenameBeruf(const OldValue, NewValue: string);
+    procedure MergeBeruf(const OldValue, NewValue: string);
     { Owns both reciprocal appends and their transaction; refuses ambient work. }
     procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
