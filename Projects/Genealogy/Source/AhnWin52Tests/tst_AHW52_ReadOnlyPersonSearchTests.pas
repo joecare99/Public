@@ -53,6 +53,7 @@ type
     procedure ConfiguredPartnershipListPreservesSelection;
     procedure ConfiguredChildrenListPreservesSelection;
     procedure ConfiguredPersonContextFormatsFieldStates;
+    procedure ConfiguredPersonTextTracksSelection;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -67,6 +68,7 @@ implementation
 uses
   Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52PersonSelectionFrame, AHW52PersonEditFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
+  DBParadoxMemo,
   IndexedLookupContract,
   PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
@@ -339,6 +341,89 @@ begin
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticPersonMemoTable(const FileName: string; FieldType: Byte);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 76;
+  FieldCount = 4;
+  FieldNames: array[0..3] of string = ('Nummer', 'Name', 'Vornamen', 'Kommentar');
+  Widths: array[0..3] of Byte = (4, 20, 20, 32);
+  LongText: RawByteString =
+    'Known synthetic sidecar text long enough to exceed the inline memo capacity. '#$BD;
+  ShortText: RawByteString = 'Kurz '#$82;
+var
+  Data, Payload, FieldData, MemoImage: TBytes;
+  Writer: TDBParadoxMemoWriter;
+  Stream: TFileStream;
+  I, Offset, P: Integer;
+
+  procedure PutMemo(Row: Integer; const Text: RawByteString);
+  begin
+    SetLength(Payload, Length(Text));
+    if Length(Text) > 0 then Move(Text[1], Payload[0], Length(Text));
+    FieldData := Writer.EncodeBinary(Payload, Widths[3], 'Kommentar');
+    Move(FieldData[0], Data[HeaderSize + 6 + Row * RecordSize + 44],
+      Length(FieldData));
+  end;
+
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 3;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I = 0 then Data[$78 + I * 2] := $04
+    else if I = 3 then Data[$78 + I * 2] := FieldType
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Data[HeaderSize + 4] := RecordSize * 2;
+  for I := 0 to 2 do
+  begin
+    P := HeaderSize + 6 + I * RecordSize;
+    Data[P] := $80;
+    Data[P + 3] := (I + 1) * 10;
+    Move('Alpha', Data[P + 4], 5);
+    Move('Anna', Data[P + 24], 4);
+  end;
+  Writer := TDBParadoxMemoWriter.Create(NewDBParadoxMemoImage(0), 0);
+  try
+    PutMemo(0, LongText);
+    PutMemo(1, ShortText);
+    MemoImage := Writer.CopyMemoFile;
+  finally
+    Writer.Free;
+  end;
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+  Stream := TFileStream.Create(ChangeFileExt(FileName, '.MB'), fmCreate);
+  try
+    Stream.WriteBuffer(MemoImage[0], Length(MemoImage));
   finally
     Stream.Free;
   end;
@@ -3311,6 +3396,167 @@ begin
     finally
       for I := Low(Before) to High(Before) do Before[I].Free;
       Observer.Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonTextTracksSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..12] of string;
+  Before: array[0..12] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  Memos: array[0..4] of TMemo;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  Edit: TFileStream;
+  Rejected: Boolean;
+  I, Count: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].PersonTextFrame.FindComponent(
+      'ReadOnlyPersonTextStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-text-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  for I := 0 to 2 do
+  begin
+    Files[I * 3] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[I * 3 + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.MB';
+    Files[I * 3 + 2] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    if I = 2 then WriteSyntheticPersonMemoTable(Files[I * 3], $0D)
+    else WriteSyntheticPersonMemoTable(Files[I * 3], $0C);
+    WriteSyntheticMarriageTable(Files[I * 3 + 2]);
+  end;
+  Files[9] := IncludeTrailingPathDelimiter(Directories[3]) + 'AWD.DB';
+  Files[10] := IncludeTrailingPathDelimiter(Directories[3]) + 'MRG.DB';
+  Files[11] := IncludeTrailingPathDelimiter(Directories[4]) + 'AWD.DB';
+  Files[12] := IncludeTrailingPathDelimiter(Directories[4]) + 'MRG.DB';
+  WriteSyntheticPreviewTable(Files[9]);
+  WriteSyntheticMarriageTable(Files[10]);
+  WriteSyntheticPreviewTable(Files[11], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(Files[12]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonTextFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Memos[I] := Forms[I].PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
+      AssertNotNull(Memos[I]);
+      AssertTrue(Memos[I].ReadOnly);
+    end;
+    AssertEquals('Personentext (nur Lesen)', Status(0));
+    AssertTrue(Pos('Known synthetic sidecar text', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[1].Text) > 0);
+    AssertEquals('Der Feldtyp von Kommentar wird nicht unterstützt.', Status(2));
+    AssertEquals('', Memos[2].Text);
+    AssertEquals('Das Feld Kommentar ist nicht verfügbar.', Status(3));
+    AssertEquals('Keine Person ausgewählt.', Status(4));
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Kurz é', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[1].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 30)));
+    AssertEquals('Kein Personentext eingetragen.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 10)));
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personentext nicht verfügbar.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    Sources[0].DataSet := OriginalData;
+    AssertTrue(Pos('¢', Memos[0].Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personentext nicht verfügbar.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Personentext nicht verfügbar.', Status(1));
+    AssertEquals('', Memos[1].Text);
+    Edit := TFileStream.Create(Files[4], fmOpenReadWrite);
+    try
+      Edit.Position := 4096;
+      Edit.WriteByte($FF);
+    finally
+      Edit.Free;
+    end;
+    try
+      Modules[1].InitializeDataAccess(Directories[1]);
+      Rejected := False;
+      try
+        Modules[1].OpenConfiguredPersonSelection;
+      except
+        on E: EDBParadoxMemoUnsupported do Rejected := True;
+      end;
+      AssertTrue('A damaged synthetic memo must reject the selection.', Rejected);
+      AssertEquals('Personentext nicht verfügbar.', Status(1));
+      AssertEquals('', Memos[1].Text);
+    finally
+      Modules[1].CloseDataAccess;
+      Before[4].SaveToFile(Files[4]);
+    end;
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        if I < 3 then AssertEquals(3, Count) else AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
       After.Free;
       for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
       for I := 0 to 4 do RemoveDir(Directories[I]);

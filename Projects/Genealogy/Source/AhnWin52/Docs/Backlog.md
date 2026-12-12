@@ -164,9 +164,14 @@ enabling it in the product. Legacy shims remain reference/test material.
     person's number and names. In configured read-only mode the other edit
     controls are now hidden and disabled, with the identified save, refresh,
     search-reset and tab callbacks guarded; context, children and legacy-mode
-    behavior are retained. Next, trace the Text tab's `Kommentar` memo and
-    save callback, then provide a bounded read-only text host if the existing
-    provider contract supports it; report unsupported content explicitly.
+    behavior are retained. The Text tab now follows the data-module
+    selection through a read-only `Kommentar` memo view; missing or
+    unsupported data is identified, and the legacy save callback is
+    suppressed. CP850 remains the accepted transitional memo policy, not
+    proof of all real memo contents. Focused Windows/Linux builds and tests
+    and private GTK2 96/144-DPI text screenshots are recorded in AW52-0040.
+    Next, trace and safely expose supported
+    selected-person address fields in a separate read-only host.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its

@@ -1,5 +1,27 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured Text tab reads `Kommentar` through the existing
+data-module selection and suppresses the legacy memo/save path. Synthetic
+inline and sidecar memos cover CP850 characters, selection changes, missing,
+empty and unsupported field types, independent modules, source rebinding,
+module destruction and explicit close. A deliberately damaged synthetic
+sidecar causes selection opening to fail after the previous view was cleared;
+it does not inject a field-access error into an active view. All 13 synthetic
+files and their five directory inventories are compared after restoration.
+The legacy and read-only callback paths and focused-control transition are
+tested separately. CP850 remains a transitional assumption; real memo
+fidelity, exact line endings, in-place rebinding, arbitrary callbacks and
+cross-query snapshots are not established.
+
+Windows and WSL/Linux product and test builds passed. Focused selection:
+50 cases, three skips each (two optional BDE fixtures and a platform/locale
+case); Text frame: three; Edit frame: 20; resize: 11/12; data-module
+initialization: 22/24 with one Linux root-namespace permission skip. Private
+GTK2/Openbox 96/144-DPI screenshots show the status and 120-line synthetic
+text, with XTest Ctrl+End reaching the last line; fixture inventories and
+hashes were unchanged. No Windows-native input, real tenant or full suite
+was tested. Builds used locally untracked legacy form resources.
+
 AW52-0040's configured Bearbeiten read-only host hides and disables the
 other legacy controls and guards the identified save, refresh, search-reset,
 grid and tab callbacks and frame show methods. Tests enter this mode with a
