@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0040's deterministic delayed-result test uses the actual configured
+synthetic data-module selection and a test-only data-link observer. Identity
+alone accepts the old A result after A-to-B, A-to-B-to-A and query close/reopen;
+an observed-event generation rejects it. Both reject after query closure,
+data-access closure or module destruction; the unchanged control accepts.
+Fixture bytes and the complete two-file inventory remained unchanged. This is
+not an asynchronous callback, complete notification contract or product
+generation gate. The authoritative test projects built on Windows and
+WSL/Linux GTK2; the selection suite passed 52 cases with three skips per
+platform (two optional fixtures and the platform/locale-specific C-locale
+case). Linux used authenticated private Xvfb. No real tenant or image,
+product build or full suite was involved; image loading remains blocked.
+
 AW52-0040's artificial JPEG end-marker probe truncates a generated 32x32
 image at three scan boundaries, appends `FF D9` and compares all pixels with
 the intact same-decoder reference. On both platforms the three variants

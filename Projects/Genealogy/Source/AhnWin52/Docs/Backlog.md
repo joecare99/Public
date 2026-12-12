@@ -180,8 +180,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     containment or session-lifetime guarantee follows. Isolated synthetic
     JPEG probes show that the decoder accepts truncated streams, sometimes
     with different pixels from the intact decoded image, even after an
-    artificial end marker makes a tail check pass. Next, characterize
-    selection and module lifetime for delayed synthetic image results.
+    artificial end marker makes a tail check pass. A test-only delayed-result
+    observer shows source identity alone accepts stale A results after A-to-B
+    and A-to-B-to-A; observed data-link generation rejects them. Next,
+    characterize suppressed-control notification gaps and source rebinding.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches

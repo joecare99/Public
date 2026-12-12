@@ -46,6 +46,7 @@ type
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure ConfiguredMainSelectionUsesItsDataModule;
+    procedure ConfiguredDelayedImageResultTracksSelectionLifetime;
     procedure ConfiguredMainSelectionShowsEmptyTable;
     procedure ConfiguredPersonNumberSearchPreservesSelection;
     procedure ConfiguredParentNavigationPreservesSelection;
@@ -76,6 +77,32 @@ uses
   frmAhnenWinMain;
 
 type
+  TDelayedImageLink = class(TDataLink)
+  public
+    OnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+  end;
+
+  TDelayedImageProbe = class(TComponent)
+  private
+    FModule: TGenealogyDataModule;
+    FLink: TDelayedImageLink;
+    FGeneration, FCapturedGeneration: QWord;
+    procedure Changed(Sender: TObject);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    NaiveResult, GuardedResult: string;
+    constructor Create(AModule: TGenealogyDataModule; ASource: TDataSource);
+    destructor Destroy; override;
+    procedure Capture;
+    procedure Dispatch;
+    function NaiveAccepts: Boolean;
+    function GenerationAccepts: Boolean;
+  end;
+
   TRemovalObserver = class(TComponent)
   public
     Removed: Boolean;
@@ -137,6 +164,77 @@ type
     destructor Destroy; override;
     procedure Search(const AName, AGivenNames: string);
   end;
+
+procedure TDelayedImageLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(OnChange) then OnChange(Self);
+end;
+
+procedure TDelayedImageLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(OnChange) then OnChange(Self);
+end;
+
+constructor TDelayedImageProbe.Create(AModule: TGenealogyDataModule;
+  ASource: TDataSource);
+begin
+  inherited Create(nil);
+  FModule := AModule;
+  FModule.FreeNotification(Self);
+  FLink := TDelayedImageLink.Create;
+  FLink.OnChange := @Changed;
+  FLink.DataSource := ASource;
+end;
+
+destructor TDelayedImageProbe.Destroy;
+begin
+  if FModule <> nil then FModule.RemoveFreeNotification(Self);
+  FLink.OnChange := nil;
+  FLink.Free;
+  inherited Destroy;
+end;
+
+procedure TDelayedImageProbe.Changed(Sender: TObject);
+begin
+  Inc(FGeneration);
+end;
+
+procedure TDelayedImageProbe.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FModule) then
+  begin
+    FModule := nil;
+    Inc(FGeneration);
+  end;
+end;
+
+procedure TDelayedImageProbe.Capture;
+begin
+  FCapturedGeneration := FGeneration;
+  NaiveResult := '';
+  GuardedResult := '';
+end;
+
+procedure TDelayedImageProbe.Dispatch;
+begin
+  if NaiveAccepts then NaiveResult := 'synthetic image for A';
+  if GenerationAccepts then GuardedResult := 'synthetic image for A';
+end;
+
+function TDelayedImageProbe.NaiveAccepts: Boolean;
+begin
+  Result := (FModule <> nil) and
+    FModule.IsConfiguredPersonSelection(FLink.DataSource);
+end;
+
+function TDelayedImageProbe.GenerationAccepts: Boolean;
+begin
+  Result := NaiveAccepts and (FGeneration = FCapturedGeneration);
+end;
 
 procedure TPreviewInstrumentedDataModule.Notification(AComponent: TComponent;
   Operation: TOperation);
@@ -5013,6 +5111,116 @@ begin
   finally
     for I := Low(Before) to High(Before) do Before[I].Free;
     After.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredDelayedImageResultTracksSelectionLifetime;
+var
+  Id: TGUID;
+  Directory: string;
+  Files: array[0..1] of string;
+  Before: array[0..1] of TMemoryStream;
+  After: TMemoryStream;
+  Module: TGenealogyDataModule;
+  Source: TDataSource;
+  Probe: TDelayedImageProbe;
+  Entry: TSearchRec;
+  I, Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-lifetime-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Files[0] := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  Files[1] := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  Module := nil;
+  Probe := nil;
+  try
+    Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    Source := Module.OpenConfiguredPersonSelection;
+    Probe := TDelayedImageProbe.Create(Module, Source);
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Capture;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.GuardedResult);
+
+    Probe.Capture;
+    Source.DataSet.Next;
+    AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.Next;
+    Source.DataSet.First;
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    Source.DataSet.Close;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+    Source.DataSet.Open;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    Module.CloseDataAccess;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Module.Free;
+    Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    Source := Module.OpenConfiguredPersonSelection;
+    Probe.Free;
+    Probe := TDelayedImageProbe.Create(Module, Source);
+    Probe.Capture;
+    FreeAndNil(Module);
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+  finally
+    Probe.Free;
+    Module.Free;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      Count := 0;
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+        until FindNext(Entry) <> 0;
+      finally
+        FindClose(Entry);
+      end;
+      AssertEquals(2, Count);
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      RemoveDir(Directory);
+    end;
   end;
 end;
 
