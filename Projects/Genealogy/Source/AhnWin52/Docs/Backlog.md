@@ -184,8 +184,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     observer shows source identity alone accepts stale A results after A-to-B
     and A-to-B-to-A; observed data-link generation rejects them except while
     `DisableControls` suppresses its notifications. Restoring a nil-bound
-    source also defeats source identity alone. Next, characterize a
-    deterministic callback during the actual configured number-search scan.
+    source also defeats source identity alone. A synthetic callback during
+    the actual number search also accepts the old result until the scan
+    re-enables controls. Next, test pre-invalidation around that search
+    without presenting a test wrapper as a complete product guarantee.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches

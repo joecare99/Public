@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0040's test-only `AfterScroll` callback delivers an old synthetic image
+result while the actual configured number search scans person B under
+`DisableControls`. The observer's generation has not changed and accepts
+the result for a hit, a miss and an injected callback exception on both
+platforms; after the scan it rejects the old result. The hit selects B while
+the other paths restore A. The complete two-file fixture and inventory
+remained unchanged. The authoritative Windows/Linux GTK2 test projects
+built and the extended single test passed on each without skips; Linux used
+private authenticated Xvfb. The reentrant callback is injected, not evidence
+of an actual asynchronous event or queue pump. No real tenant or image,
+product build or full suite was involved; product image loading stays blocked.
+
 AW52-0040's synthetic delayed-result test now dispatches during
 `DisableControls`: after A-to-B or A-to-B-to-A, neither transition changes
 the test observer's generation before `EnableControls`, so the old result

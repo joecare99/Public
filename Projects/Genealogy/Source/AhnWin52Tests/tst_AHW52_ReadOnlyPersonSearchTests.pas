@@ -113,6 +113,13 @@ type
   EPreviewSyntheticRefusal = class(Exception);
   EPreviewSyntheticFailure = class(Exception);
 
+  TDelayedSearchCallback = class
+    Probe: TDelayedImageProbe;
+    Armed, Fired, RaiseOnDelivery: Boolean;
+    ControlsWereDisabled, GenerationUnchanged, AcceptedDuringScan: Boolean;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
   TFailOnceOnScroll = class
     Armed, Fired: Boolean;
     procedure AfterScroll(DataSet: TDataSet);
@@ -234,6 +241,20 @@ end;
 function TDelayedImageProbe.GenerationAccepts: Boolean;
 begin
   Result := NaiveAccepts and (FGeneration = FCapturedGeneration);
+end;
+
+procedure TDelayedSearchCallback.AfterScroll(DataSet: TDataSet);
+begin
+  if not Armed or DataSet.EOF or
+     (DataSet.FieldByName('Nummer').AsInteger <> 20) then Exit;
+  Armed := False;
+  Fired := True;
+  ControlsWereDisabled := DataSet.ControlsDisabled;
+  GenerationUnchanged := Probe.FGeneration = Probe.FCapturedGeneration;
+  Probe.Dispatch;
+  AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for A';
+  if RaiseOnDelivery then
+    raise EPreviewSyntheticFailure.Create('Synthetic delayed-result failure.');
 end;
 
 procedure TPreviewInstrumentedDataModule.Notification(AComponent: TComponent;
@@ -5125,8 +5146,48 @@ var
   Source: TDataSource;
   OriginalData: TDataSet;
   Probe: TDelayedImageProbe;
+  Callback: TDelayedSearchCallback;
   Entry: TSearchRec;
   I, Count: Integer;
+
+  procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery: Boolean;
+    Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.RaiseOnDelivery := RaiseOnDelivery;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        AssertFalse(RaiseOnDelivery);
+        AssertEquals(Ord(Expected), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertEquals(RaiseOnDelivery, Failed);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.GenerationUnchanged);
+    AssertTrue(Callback.AcceptedDuringScan);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -5144,6 +5205,7 @@ begin
   end;
   Module := nil;
   Probe := nil;
+  Callback := nil;
   try
     Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
     Source := Module.OpenConfiguredPersonSelection;
@@ -5217,6 +5279,13 @@ begin
     AssertEquals('synthetic image for A', Probe.NaiveResult);
     AssertEquals('', Probe.GuardedResult);
 
+    Callback := TDelayedSearchCallback.Create;
+    Callback.Probe := Probe;
+    ExerciseSearch(20, False, cpnFound, 20);
+    ExerciseSearch(999, False, cpnNotFound, 10);
+    ExerciseSearch(20, True, cpnUnavailable, 10);
+    FreeAndNil(Callback);
+
     Probe.Capture;
     Source.DataSet.Close;
     Probe.Dispatch;
@@ -5244,6 +5313,7 @@ begin
     AssertEquals('', Probe.NaiveResult);
     AssertEquals('', Probe.GuardedResult);
   finally
+    Callback.Free;
     Probe.Free;
     Module.Free;
     try
