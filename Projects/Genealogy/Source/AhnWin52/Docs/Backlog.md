@@ -406,9 +406,12 @@ writes on disposable fixtures.
     operation, a new target for rename, and one existing distinct target for
     merge. String keys are transitional; list-key semantics, affected fields,
     merge conflicts and provider consistency still need evidence. No UI calls
-    these methods and no write gate is opened. Next: map the `LOC.db` key and
-    actual place references, then test a DataModule-owned read-only unique
-    lookup before considering the same-value rename no-op.
+    these methods and no write gate is opened. A synthetic DataModule
+    `LOC.db` query counts case-sensitive ASCII matches, but refuses non-ASCII
+    parameters or rows; its comparison is not proven equivalent to the
+    original place index. Next: inspect the authorized copy's `LOC.db` and
+    `ort_` metadata without logging records and identify the actual key
+    comparison before implementing the same-value rename no-op.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

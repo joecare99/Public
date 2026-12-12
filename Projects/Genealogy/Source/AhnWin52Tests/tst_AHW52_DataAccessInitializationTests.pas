@@ -32,6 +32,7 @@ type
     procedure DataModuleReadsAnsiIntlText;
     procedure DataModuleReadsPersistentAutoIncrementField;
     procedure DataModuleReadsAsciiLocTextUsingSortOrder;
+    procedure CharacterizePlaceLookupComparisonAndDatasetState;
     procedure DataModuleReadsCP850MemoAndPreservesBlobBytes;
     procedure DataModuleReadsProtectedMemoFromSidecarWithoutMutation;
     procedure ReadOnlyMarriageWriteDoesNotTouchTransactions;
@@ -358,6 +359,41 @@ begin
     SetLength(Result, Stream.Size);
     if Length(Result) > 0 then
       Stream.ReadBuffer(Result[0], Length(Result));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticLocValues(const FileName: string;
+  const Values: array of RawByteString);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 470;
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I: Integer;
+begin
+  if (Length(Values) < 1) or
+    (Length(Values) * RecordSize > BlockSize - 6) then
+    raise Exception.Create('Invalid synthetic place row count.');
+  WriteSyntheticLocTable(FileName);
+  Data := ReadBytes(FileName);
+  FillChar(Data[HeaderSize], BlockSize, 0);
+  WriteUInt16LE(Data, 6, Length(Values));
+  WriteUInt16LE(Data, HeaderSize + 4, (Length(Values) - 1) * RecordSize);
+  for I := 0 to High(Values) do
+  begin
+    if Length(Values[I]) > 40 then
+      raise Exception.Create('Synthetic place value is too long.');
+    if Length(Values[I]) > 0 then
+      Move(Values[I][1], Data[HeaderSize + 6 + I * RecordSize],
+        Length(Values[I]));
+  end;
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
   finally
     Stream.Free;
   end;
@@ -798,6 +834,147 @@ begin
     DataModule.Free;
     RemoveDataDirectoryFixture(DataDirectory);
   end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CharacterizePlaceLookupComparisonAndDatasetState;
+const
+  Names: array[0..3] of string = ('awd.db', 'MRG.DB', 'ndh.db', 'LOC.db');
+var
+  DataModule: TGenealogyDataModule;
+  Query: TSQLQuery;
+  Transaction: TSQLTransaction;
+  DirectoryName, TableFile: string;
+  BeforeData: array[0..3] of TBytes;
+  AfterData: TBytes;
+  Inventory: TStringList;
+  Search: TSearchRec;
+  Rejected: Boolean;
+
+  function MatchCount(const Value: string): Integer;
+  begin
+    Query.Close;
+    Query.Params.ParamByName('place').AsString := Value;
+    Query.Open;
+    Result := 0;
+    while not Query.EOF do
+    begin
+      Inc(Result);
+      Query.Next;
+    end;
+    Query.Close;
+  end;
+
+  procedure CheckPreservedState;
+  begin
+    AssertTrue('The existing place dataset must remain open',
+      DataModule.Table13.Active);
+    AssertEquals('bonn', DataModule.Table13Ort.AsString);
+    AssertTrue('The existing SQLDB transaction must remain active',
+      Transaction.Active);
+  end;
+
+  procedure RunCase(WithNonAscii: Boolean);
+  var
+    I: Integer;
+  begin
+    DirectoryName := CreateDataDirectoryFixture('TenantOne');
+    DataModule := nil;
+    Query := nil;
+    Inventory := TStringList.Create;
+    try
+      TableFile := IncludeTrailingPathDelimiter(DirectoryName) + 'LOC.db';
+      if WithNonAscii then
+        WriteSyntheticLocValues(TableFile, ['Bonn', 'bonn', 'K'#$94'ln'])
+      else
+        WriteSyntheticLocValues(TableFile, ['Bonn', 'bonn', 'Bonn']);
+      for I := Low(Names) to High(Names) do
+        BeforeData[I] := ReadBytes(IncludeTrailingPathDelimiter(DirectoryName) +
+          Names[I]);
+      DataModule := TGenealogyDataModule.Create(nil);
+      DataModule.InitializeDataAccess(DirectoryName);
+      DataModule.Table13.Open;
+      DataModule.Table13.Next;
+      Transaction := TSQLTransaction(DataModule.Table13.Transaction);
+      CheckPreservedState;
+      Query := TSQLQuery.Create(nil);
+      Query.SQLConnection := TSQLConnection(DataModule.Table13.Database);
+      Query.SQLTransaction := Transaction;
+      Query.ReadOnly := True;
+      Query.SQL.Text := 'SELECT Ort FROM LOC.db WHERE Ort = :place';
+
+      if WithNonAscii then
+      begin
+        Rejected := False;
+        try
+          MatchCount('Bonn');
+        except
+          on E: EDBParadoxUnsupportedFeature do
+            Rejected := True;
+        end;
+        AssertTrue('A non-ASCII row must refuse the comparison', Rejected);
+        CheckPreservedState;
+      end
+      else
+      begin
+        AssertEquals('Exact duplicates', 2, MatchCount('Bonn'));
+        CheckPreservedState;
+        AssertEquals('Different case', 1, MatchCount('bonn'));
+        CheckPreservedState;
+        AssertEquals('No exact match', 0, MatchCount('BONN'));
+        CheckPreservedState;
+        Rejected := False;
+        try
+          MatchCount(string(UTF8Encode(
+            UnicodeString('K') + WideChar($00F6) + 'ln')));
+        except
+          on E: EDBParadoxUnsupportedFeature do
+            Rejected := True;
+        end;
+        AssertTrue('A non-ASCII parameter must refuse the comparison', Rejected);
+        CheckPreservedState;
+        AssertEquals('ASCII lookup still works after refusal', 2,
+          MatchCount('Bonn'));
+        CheckPreservedState;
+      end;
+      FreeAndNil(Query);
+      DataModule.CloseDataAccess;
+      for I := Low(Names) to High(Names) do
+      begin
+        AfterData := ReadBytes(IncludeTrailingPathDelimiter(DirectoryName) +
+          Names[I]);
+        AssertEquals('File size: ' + Names[I], Length(BeforeData[I]),
+          Length(AfterData));
+        if Length(AfterData) > 0 then
+          AssertTrue('File bytes: ' + Names[I],
+            CompareMem(@BeforeData[I][0], @AfterData[0], Length(AfterData)));
+      end;
+      if FindFirst(IncludeTrailingPathDelimiter(DirectoryName) + '*',
+        faAnyFile, Search) = 0 then
+      try
+        repeat
+          if (Search.Name <> '.') and (Search.Name <> '..') then
+            Inventory.Add(Search.Name);
+        until FindNext(Search) <> 0;
+      finally
+        FindClose(Search);
+      end;
+      AssertEquals('Fixture inventory count', Length(Names), Inventory.Count);
+      for I := Low(Names) to High(Names) do
+        AssertTrue('Missing fixture entry: ' + Names[I],
+          Inventory.IndexOf(Names[I]) >= 0);
+    finally
+      Query.Free;
+      DataModule.Free;
+      Inventory.Free;
+      RemoveDataDirectoryFixture(DirectoryName);
+    end;
+  end;
+
+begin
+  Application.Initialize;
+  RunCase(False);
+  RunCase(True);
 end;
 
 procedure TTestAHW52DataAccessInitialization.

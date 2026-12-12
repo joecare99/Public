@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+## Place-key lookup characterization
+
+The DataModule's DBParadox connection queried synthetic indexless `LOC.db`
+fixtures with a separate SQLDB query while `Table13` and its transaction
+remained active. Exact ASCII duplicate/case counts passed, and the query
+refused a non-ASCII parameter or a non-ASCII value in the compared column.
+The test verifies a later ASCII query after parameter refusal, the existing
+dataset position/transaction, all four file bytes and the full inventory.
+Windows/WSL Linux test projects built; the DataModule suite passed 23/25
+cases respectively with no skips. This does not establish `ort_` index
+equivalence, production rename/merge, or a DBParadox write contract.
+
 ## Current DBParadox autoincrement DML evidence
 
 The bounded SQLDB DML path supports one four-byte autoincrement primary key:
