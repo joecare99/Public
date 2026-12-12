@@ -18,6 +18,11 @@ type
   TConfiguredParentKind = (cpFather, cpMother);
   TConfiguredParentResult = (cprFound, cprNoPerson, cprFieldMissing,
     cprNotEntered, cprInvalid, cprNotFound, cprAmbiguous, cprUnavailable);
+  TConfiguredParentInfo = record
+    Status: TConfiguredParentResult;
+    Number: LongInt;
+    Surname, GivenNames: string;
+  end;
 
   { Legacy class name: TDataModule2 }
 
@@ -746,6 +751,8 @@ type
       const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
     function SelectConfiguredParent(ASource: TDataSource;
       AParent: TConfiguredParentKind): TConfiguredParentResult;
+    procedure GetConfiguredParentDetails(ASource: TDataSource;
+      out AFather, AMother: TConfiguredParentInfo);
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -1471,12 +1478,48 @@ begin
   end;
 end;
 
+function ConfiguredParentReference(Query: TSQLQuery;
+  AParent: TConfiguredParentKind): TConfiguredParentInfo;
+var
+  ParentField, NumberField: TField;
+  ParentNumber: Int64;
+begin
+  Result := Default(TConfiguredParentInfo);
+  Result.Status := cprNoPerson;
+  if Query.IsEmpty then Exit;
+  if AParent = cpFather then ParentField := Query.FindField('Vater')
+  else ParentField := Query.FindField('Mutter');
+  if ParentField = nil then
+  begin
+    Result.Status := cprFieldMissing;
+    Exit;
+  end;
+  Result.Status := cprInvalid;
+  if not (ParentField.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+    ftLargeint]) then Exit;
+  if ParentField.IsNull then
+  begin
+    Result.Status := cprNotEntered;
+    Exit;
+  end;
+  ParentNumber := ParentField.AsLargeInt;
+  if ParentNumber = 0 then
+  begin
+    Result.Status := cprNotEntered;
+    Exit;
+  end;
+  if (ParentNumber < 0) or (ParentNumber > High(LongInt)) then Exit;
+  NumberField := Query.FieldByName('Nummer');
+  if not NumberField.IsNull and (NumberField.AsLargeInt = ParentNumber) then
+    Exit;
+  Result.Number := LongInt(ParentNumber);
+  Result.Status := cprNotFound;
+end;
+
 function TGenealogyDataModule.SelectConfiguredParent(ASource: TDataSource;
   AParent: TConfiguredParentKind): TConfiguredParentResult;
 var
-  Query: TSQLQuery;
-  ParentField, NumberField: TField;
-  ParentNumber: Int64;
+  ParentInfo: TConfiguredParentInfo;
   NumberResult: TConfiguredPersonNumberResult;
 begin
   Result := cprUnavailable;
@@ -1486,27 +1529,101 @@ begin
      not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
      FConfiguredSelectionQuery.CanModify then
     Exit;
-  Query := FConfiguredSelectionQuery;
-  if Query.IsEmpty then Exit(cprNoPerson);
-  if AParent = cpFather then ParentField := Query.FindField('Vater')
-  else ParentField := Query.FindField('Mutter');
-  if ParentField = nil then Exit(cprFieldMissing);
-  if not (ParentField.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
-    ftLargeint]) then Exit(cprInvalid);
-  if ParentField.IsNull then Exit(cprNotEntered);
-  ParentNumber := ParentField.AsLargeInt;
-  if ParentNumber = 0 then Exit(cprNotEntered);
-  if (ParentNumber < 0) or (ParentNumber > High(LongInt)) then Exit(cprInvalid);
-  NumberField := Query.FieldByName('Nummer');
-  if not NumberField.IsNull and (NumberField.AsLargeInt = ParentNumber) then
-    Exit(cprInvalid);
-  NumberResult := SelectConfiguredPersonNumber(ASource, LongInt(ParentNumber));
+  ParentInfo := ConfiguredParentReference(FConfiguredSelectionQuery, AParent);
+  Result := ParentInfo.Status;
+  if Result <> cprNotFound then Exit;
+  NumberResult := SelectConfiguredPersonNumber(ASource, ParentInfo.Number);
   case NumberResult of
     cpnFound: Result := cprFound;
     cpnNotFound: Result := cprNotFound;
     cpnAmbiguous: Result := cprAmbiguous;
     cpnUnavailable: Result := cprUnavailable;
   end;
+end;
+
+procedure TGenealogyDataModule.GetConfiguredParentDetails(ASource: TDataSource;
+  out AFather, AMother: TConfiguredParentInfo);
+var
+  Father, Mother: TConfiguredParentInfo;
+  Lookup: TSQLQuery;
+  NumberField, SurnameField, GivenNamesField: TField;
+  FatherCount, MotherCount: Integer;
+  Number: Int64;
+
+  function SafeText(Field: TField): string;
+  var
+    I: Integer;
+  begin
+    if Field.IsNull then Exit('');
+    Result := TrimRight(Field.AsString);
+    if (Field is TStringField) and (TStringField(Field).CodePage <> CP_UTF8) then
+      for I := 1 to Length(Result) do
+        if Ord(Result[I]) > 127 then
+          raise EDatabaseError.Create('Nicht-ASCII-Elternname wird nicht unterstuetzt.');
+  end;
+
+  procedure AcceptMatch(var ParentInfo: TConfiguredParentInfo; var Count: Integer);
+  begin
+    Inc(Count);
+    if Count = 1 then
+    begin
+      ParentInfo.Surname := SafeText(SurnameField);
+      ParentInfo.GivenNames := SafeText(GivenNamesField);
+      ParentInfo.Status := cprFound;
+    end
+    else
+    begin
+      ParentInfo.Surname := '';
+      ParentInfo.GivenNames := '';
+      ParentInfo.Status := cprAmbiguous;
+    end;
+  end;
+
+begin
+  AFather := Default(TConfiguredParentInfo);
+  AMother := Default(TConfiguredParentInfo);
+  AFather.Status := cprUnavailable;
+  AMother.Status := cprUnavailable;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then
+    Exit;
+  Father := ConfiguredParentReference(FConfiguredSelectionQuery, cpFather);
+  Mother := ConfiguredParentReference(FConfiguredSelectionQuery, cpMother);
+  if (Father.Status = cprNotFound) or (Mother.Status = cprNotFound) then
+  begin
+    FatherCount := 0;
+    MotherCount := 0;
+    Lookup := TSQLQuery.Create(Self);
+    try
+      Lookup.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Lookup.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Lookup.ReadOnly := True;
+      Lookup.SQL.Assign(FConfiguredSelectionQuery.SQL);
+      Lookup.Open;
+      NumberField := Lookup.FieldByName('Nummer');
+      SurnameField := Lookup.FieldByName('Name');
+      GivenNamesField := Lookup.FieldByName('Vornamen');
+      while not Lookup.EOF do
+      begin
+        if not NumberField.IsNull then
+        begin
+          Number := NumberField.AsLargeInt;
+          if (Father.Number > 0) and (Number = Father.Number) then
+            AcceptMatch(Father, FatherCount);
+          if (Mother.Number > 0) and (Number = Mother.Number) then
+            AcceptMatch(Mother, MotherCount);
+        end;
+        Lookup.Next;
+      end;
+    finally
+      Lookup.Free;
+    end;
+  end;
+  AFather := Father;
+  AMother := Mother;
 end;
 
 function TGenealogyDataModule.SelectConfiguredPersonName(ASource: TDataSource;

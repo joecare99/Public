@@ -164,7 +164,10 @@ procedure TAHW52PersonDetailsFrame.Notification(AComponent: TComponent;
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FParentModule) then
+  begin
     FParentModule := nil;
+    if not (csDestroying in ComponentState) then UpdateReadOnlyDetails(Self);
+  end;
 end;
 
 procedure TAHW52PersonDetailsFrame.BindReadOnlySelection(ASource: TDataSource);
@@ -206,7 +209,11 @@ begin
   if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
   FParentModule := AModule;
   FParentModule.FreeNotification(Self);
-  if FParentStatus <> nil then Exit;
+  if FParentStatus <> nil then
+  begin
+    UpdateReadOnlyDetails(Self);
+    Exit;
+  end;
   Panel := TPanel.Create(Self);
   Panel.Name := 'ReadOnlyParentNavigation';
   Panel.Caption := '';
@@ -244,6 +251,7 @@ begin
   FParentStatus.Anchors := [akLeft, akTop, akRight];
   Panel.Height := FParentStatus.Top + FParentStatus.Height + 4;
   Realign;
+  UpdateReadOnlyDetails(Self);
 end;
 
 procedure TAHW52PersonDetailsFrame.SelectParent(AParent: TConfiguredParentKind);
@@ -297,8 +305,33 @@ const
 var
   Data: TDataSet;
   Field: TField;
-  Value: string;
+  Value, FatherText, MotherText: string;
+  Father, Mother: TConfiguredParentInfo;
   I, J: Integer;
+
+  function ParentText(const ParentInfo: TConfiguredParentInfo): string;
+  var
+    Surname, GivenNames: string;
+  begin
+    case ParentInfo.Status of
+      cprFound:
+        begin
+          Surname := ParentInfo.Surname;
+          GivenNames := ParentInfo.GivenNames;
+          if Surname = '' then Surname := '(Name nicht eingetragen)';
+          if GivenNames = '' then GivenNames := '(Vornamen nicht eingetragen)';
+          Result := IntToStr(ParentInfo.Number) + ' ' + Surname + ' ' + GivenNames;
+        end;
+      cprNoPerson: Result := '(keine Person ausgewählt)';
+      cprFieldMissing: Result := '(Feld nicht verfügbar)';
+      cprNotEntered: Result := '(nicht eingetragen)';
+      cprInvalid: Result := '(ungültiger Verweis)';
+      cprNotFound: Result := IntToStr(ParentInfo.Number) + ' (Person nicht gefunden)';
+      cprAmbiguous: Result := IntToStr(ParentInfo.Number) + ' (Nummer mehrfach vorhanden)';
+      else Result := '(Personenauswahl nicht verfügbar)';
+    end;
+  end;
+
 begin
   if FReadOnlyDetails = nil then Exit;
   if FParentStatus <> nil then FParentStatus.Caption := '';
@@ -319,6 +352,21 @@ begin
         Exit;
       end;
       FReadOnlyDetails.Lines.Add('Personendetails (nur Lesen)');
+      if FParentStatus <> nil then
+      begin
+        FatherText := '(Personenauswahl nicht verfügbar)';
+        MotherText := FatherText;
+        if FParentModule <> nil then
+          try
+            FParentModule.GetConfiguredParentDetails(FDetailsLink.DataSource,
+              Father, Mother);
+            FatherText := ParentText(Father);
+            MotherText := ParentText(Mother);
+          except
+            FatherText := '(Anzeige fehlgeschlagen)';
+            MotherText := FatherText;
+          end;
+      end;
       for I := Low(Names) to High(Names) do
       begin
         Field := Data.FindField(Names[I]);
@@ -338,6 +386,11 @@ begin
               end;
         end;
         FReadOnlyDetails.Lines.Add(Captions[I] + ': ' + Value);
+        if (I = 2) and (FParentStatus <> nil) then
+        begin
+          FReadOnlyDetails.Lines.Add('Vater: ' + FatherText);
+          FReadOnlyDetails.Lines.Add('Mutter: ' + MotherText);
+        end;
       end;
     except
       FReadOnlyDetails.Clear;

@@ -149,9 +149,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     `Nächster` cycles through matches in query order. This does not claim
     Delphi index ordering. The Details tab now navigates to a uniquely
     resolved father or mother through the data module, retaining selection
-    on missing, invalid or ambiguous references. Next, display parent names
-    and numbers read-only without moving the current selection. Partner/child
-    navigation and history remain separate.
+    on missing, invalid or ambiguous references. Their names and numbers are
+    now displayed using a separate read-only query without moving selection;
+    it scans on the UI thread and is not a cross-query snapshot. Next, connect
+    a bounded read-only shared-parent sibling list. Step-siblings, selection
+    from that list, partner/child navigation and history remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

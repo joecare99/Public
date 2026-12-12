@@ -84,6 +84,15 @@ type
     procedure AfterScroll(DataSet: TDataSet);
   end;
 
+  TParentDisplayFailModule = class(TGenealogyDataModule)
+  public
+    Armed, Fired: Boolean;
+    procedure QueryOpened(DataSet: TDataSet);
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
   TPreviewInstrumentedDataModule = class(TGenealogyDataModule)
   public
     Armed: Boolean;
@@ -137,6 +146,20 @@ begin
     Fired := True;
     raise EPreviewSyntheticFailure.Create('Synthetic scroll failure.');
   end;
+end;
+
+procedure TParentDisplayFailModule.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Armed and (Operation = opInsert) and (AComponent is TSQLQuery) then
+    TSQLQuery(AComponent).AfterOpen := @QueryOpened;
+end;
+
+procedure TParentDisplayFailModule.QueryOpened(DataSet: TDataSet);
+begin
+  Fired := True;
+  raise EPreviewSyntheticFailure.Create('Synthetic parent lookup failure.');
 end;
 
 destructor TPreviewInstrumentedDataModule.Destroy;
@@ -557,7 +580,8 @@ begin
 end;
 
 procedure WriteSyntheticParentTable(const FileName: string;
-  DuplicateParent: Boolean = False; InvalidField: Boolean = False);
+  DuplicateParent: Boolean = False; InvalidField: Boolean = False;
+  AccentMother: Boolean = False);
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -624,7 +648,10 @@ begin
     Inc(Offset, Length(FieldNames[I]) + 1);
   end;
   Inc(Offset, FieldCount * SizeOf(Word));
-  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  if AccentMother then
+    Move('intl850', Data[Offset], Length('intl850'))
+  else
+    Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
   Data[HeaderSize + 4] := RecordSize * 2;
   PutRow(0, 10, 20, 30, 'Anna');
   if DuplicateParent then
@@ -636,6 +663,7 @@ begin
   begin
     PutRow(1, 20, 0, 40, 'Anton');
     PutRow(2, 30, -1, 30, 'Berta');
+    if AccentMother then Data[HeaderSize + 6 + 2 * RecordSize + 33] := $82;
   end;
   Stream := TFileStream.Create(FileName, fmCreate);
   try
@@ -2792,9 +2820,10 @@ var
   Sources: array[0..4] of TDataSource;
   After: TMemoryStream;
   Observer: TFailOnceOnScroll;
+  FailureModule: TParentDisplayFailModule;
   OriginalData: TDataSet;
   Entry: TSearchRec;
-  I, Count: Integer;
+  I, Count, ComponentCountBefore: Integer;
 
   procedure Navigate(Index: Integer; Father: Boolean);
   var
@@ -2877,7 +2906,7 @@ begin
   WriteSyntheticParentTable(Files[2], True);
   WriteSyntheticPreviewTable(Files[4]);
   WriteSyntheticPreviewTable(Files[6], '', '', '', 'DBWINUS0', '', '', True);
-  WriteSyntheticParentTable(Files[8], False, True);
+  WriteSyntheticParentTable(Files[8], False, True, True);
   for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
   After := TMemoryStream.Create;
   Observer := TFailOnceOnScroll.Create;
@@ -2890,7 +2919,14 @@ begin
     Application.Initialize;
     for I := 0 to 4 do
     begin
-      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else
+        Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
       MainForms[I] := TForm1.Create(nil);
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
       MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
@@ -2899,10 +2935,27 @@ begin
     end;
     CheckLayout;
     AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha Berta', Details(0)) > 0);
+    AssertEquals(10, Number(0));
+    ComponentCountBefore := FailureModule.ComponentCount;
+    FailureModule.Armed := True;
+    MainForms[0].PersonDetailsFrame.BindParentNavigation(Modules[0]);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentCountBefore, FailureModule.ComponentCount);
+    AssertTrue(Pos('Vater: (Anzeige fehlgeschlagen)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: (Anzeige fehlgeschlagen)', Details(0)) > 0);
+    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    AssertEquals(10, Number(0));
+    MainForms[0].PersonDetailsFrame.BindParentNavigation(Modules[0]);
+    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
     Navigate(0, True);
     AssertEquals('Elternteil ausgewählt.', Status(0));
     AssertEquals(20, Number(0));
     AssertTrue(Pos('Vornamen: Anton', Details(0)) > 0);
+    AssertTrue(Pos('Vater: (nicht eingetragen)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 40 (Person nicht gefunden)', Details(0)) > 0);
     AssertEquals(10, Number(1));
     Navigate(0, True);
     AssertEquals('Kein Elternteil eingetragen.', Status(0));
@@ -2915,6 +2968,9 @@ begin
     AssertEquals('Elternteil ausgewählt.', Status(0));
     AssertEquals(30, Number(0));
     AssertTrue(Pos('Vornamen: Berta', Details(0)) > 0);
+    AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: (ungültiger Verweis)', Details(0)) > 0);
+    AssertEquals(0, Pos('Alpha Anton', Details(0)));
     Navigate(0, True);
     AssertEquals('Elternverweis ist ungültig.', Status(0));
     AssertEquals(30, Number(0));
@@ -2923,6 +2979,7 @@ begin
     AssertEquals(30, Number(0));
 
     MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
+    AssertTrue(Pos('Vater: (Personenauswahl nicht verfügbar)', Details(0)) > 0);
     Navigate(0, True);
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertEquals(30, Number(0));
@@ -2932,19 +2989,26 @@ begin
     AssertEquals('Elternnummer ist mehrfach vorhanden.', Status(1));
     AssertEquals(10, Number(1));
     AssertTrue(Pos('Vornamen: Anna', Details(1)) > 0);
+    AssertTrue(Pos('Vater: 20 (Nummer mehrfach vorhanden)', Details(1)) > 0);
+    AssertTrue(Pos('Mutter: 30 (Person nicht gefunden)', Details(1)) > 0);
     Sources[1].DataSet.Next;
+    AssertTrue(Pos('Vater: (nicht eingetragen)', Details(1)) > 0);
     Navigate(1, True);
     AssertEquals('Kein Elternteil eingetragen.', Status(1));
     AssertEquals('Anton', Sources[1].DataSet.FieldByName('Vornamen').AsString);
     Navigate(2, True);
     AssertEquals('Elternfeld ist nicht verfügbar.', Status(2));
     AssertEquals(10, Number(2));
+    AssertTrue(Pos('Vater: (Feld nicht verfügbar)', Details(2)) > 0);
+    AssertTrue(Pos('Mutter: (Feld nicht verfügbar)', Details(2)) > 0);
     Navigate(3, True);
     AssertEquals('Keine Person ausgewählt.', Status(3));
     AssertTrue(Sources[3].DataSet.IsEmpty);
     Navigate(4, True);
     AssertEquals('Elternverweis ist ungültig.', Status(4));
     AssertEquals(10, Number(4));
+    AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(4)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha Bérta', Details(4)) > 0);
 
     Sources[0].DataSet.First;
     Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
@@ -2971,7 +3035,9 @@ begin
     Navigate(0, True);
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertTrue(Pos('Keine Person ausgewählt.', Details(0)) > 0);
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
     FreeAndNil(Modules[0]);
+    AssertTrue(Pos('Vater: (Personenauswahl nicht verfügbar)', Details(0)) > 0);
     Navigate(0, True);
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     FreeAndNil(MainForms[1]);

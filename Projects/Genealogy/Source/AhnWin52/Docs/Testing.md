@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's parent-identity display uses a separate read-only data-module
+query without moving the selection cursor. The five-fixture integration test
+checks both parents, a CP850-accented name, null/zero, absent and invalid
+fields, negative/self and missing/duplicate references, source rebinding,
+module destruction, query-open failure, temporary-query cleanup and unchanged
+file bytes and inventories. Both parent values are cleared on query failure.
+Windows and WSL/Linux GTK2 product/test builds passed. The selection suite
+reported 45 cases with three skips per platform (two unset optional BDE
+fixtures and a locale-specific case); resize passed 10/11, selection and
+details frames 3 each and data-module initialization 22/24 with one Linux
+root-namespace permission skip. The other Linux frame suites passed.
+Private GTK2/Openbox screenshots at 96/144 DPI show readable parent lines
+and stable geometry with unchanged synthetic-fixture hashes and inventory;
+the screenshot fixture has no parent fields, so it does not demonstrate
+resolved names. No real tenant, native navigation, Windows product screenshot
+or full suite was tested; locally untracked legacy form resources were used.
+The separate query is linear on the UI thread and may see a different file
+view after external changes; it is not a cross-query snapshot.
+
 AW52-0040's read-only parent-navigation integration test uses five synthetic
 tenant fixtures and exercises father/mother navigation, null/zero, missing
 field, invalid field type, negative and self references, missing and duplicate
