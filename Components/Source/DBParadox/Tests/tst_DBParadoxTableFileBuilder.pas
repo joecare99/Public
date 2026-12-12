@@ -215,6 +215,7 @@ begin
     DatabaseTemplate, PrimaryIndexTemplate, Fields, 0, Rows);
 
   CheckEquals(12, Built.DatabaseFile[$49]);
+  CheckEquals(12, ReadDBParadoxAutoIncrementCounter(Built.DatabaseFile));
   CheckEquals($80, Built.DatabaseFile[$800 + 6]);
   CheckEquals(11, Built.DatabaseFile[$800 + 9]);
   CheckEquals(12, Built.DatabaseFile[$800 + 17]);

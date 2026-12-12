@@ -30,6 +30,8 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   PrimaryKeyFieldIndex: SizeInt;
   const Rows: TDBParadoxTableRows;
   AMemoWriter: TDBParadoxMemoWriter): TDBParadoxBuiltFiles; overload;
+function ReadDBParadoxAutoIncrementCounter(
+  const DatabaseTemplate: TBytes): Cardinal;
 
 implementation
 
@@ -74,6 +76,15 @@ begin
     (Cardinal(Data[Offset + 1]) shl 8) or
     (Cardinal(Data[Offset + 2]) shl 16) or
     (Cardinal(Data[Offset + 3]) shl 24);
+end;
+
+function ReadDBParadoxAutoIncrementCounter(
+  const DatabaseTemplate: TBytes): Cardinal;
+begin
+  if Length(DatabaseTemplate) < AutoIncrementOffset + SizeOf(Cardinal) then
+    raise EDBParadoxTableBuildError.Create(
+      'The table header is too short to contain the autoincrement counter.');
+  Result := ReadUInt32LE(DatabaseTemplate, AutoIncrementOffset);
 end;
 
 function ReadInt32LE(const Data: TBytes; Offset: SizeInt): LongInt;
@@ -324,7 +335,7 @@ begin
       AutoFieldIndex := FieldIndex;
     end;
 
-  LastIssued := ReadUInt32LE(DatabaseTemplate, AutoIncrementOffset);
+  LastIssued := ReadDBParadoxAutoIncrementCounter(DatabaseTemplate);
   Result := nil;
   if AutoFieldIndex = -1 then
     Exit(Copy(Rows, 0, Length(Rows)));

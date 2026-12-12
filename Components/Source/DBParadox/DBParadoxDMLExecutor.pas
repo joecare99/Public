@@ -95,7 +95,7 @@ begin
               'Parameter "%s" contains text that is not verified for the table code page.',
               [Param.Name]);
       end;
-    ParadoxShort, ParadoxLong:
+    ParadoxShort, ParadoxLong, ParadoxAutoIncrement:
       begin
         if not (Param.DataType in
           [ftSmallint, ftInteger, ftWord, ftLargeInt]) then
@@ -110,8 +110,11 @@ begin
             raise EDBParadoxDMLValidationError.CreateFmt(
               'Parameter "%s" is outside the supported Short range.', [Param.Name]);
         end
-        else if (IntegerValue <= Low(LongInt)) or
-          (IntegerValue > High(LongInt)) then
+        else if (IntegerValue > High(LongInt)) or
+          ((Field.TypeCode = ParadoxAutoIncrement) and
+           (IntegerValue <= 0)) or
+          ((Field.TypeCode <> ParadoxAutoIncrement) and
+           (IntegerValue <= Low(LongInt))) then
           raise EDBParadoxDMLValidationError.CreateFmt(
             'Parameter "%s" is outside the supported non-NULL Long range.',
             [Param.Name]);
@@ -307,8 +310,7 @@ begin
             raise EDBParadoxDMLValidationError.CreateFmt(
               'INSERT field "%s" is specified more than once.',
               [Plan.InsertFields[Index]]);
-          if (Fields[FieldIndex].TypeCode = ParadoxAutoIncrement) and
-            (FieldIndex <> PrimaryKeyFieldIndex) then
+          if Fields[FieldIndex].TypeCode = ParadoxAutoIncrement then
             raise EDBParadoxDMLValidationError.CreateFmt(
               'INSERT cannot provide autoincrement field "%s".', [Fields[FieldIndex].Name]);
           UsedFields[FieldIndex] := True;

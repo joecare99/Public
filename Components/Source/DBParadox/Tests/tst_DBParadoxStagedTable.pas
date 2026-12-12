@@ -20,6 +20,8 @@ type
     procedure StagesInsertUpdateDeleteAndReportsRowsAffected;
     procedure RollbackRestoresOriginalRows;
     procedure FailedWritesDoNotChangeStagedRows;
+    procedure AutoIncrementPrimaryKeysAreGeneratedAndNotReused;
+    procedure RejectsExplicitAutoIncrementPrimaryKeys;
     procedure RejectsDuplicateInitialKeysAndUnsupportedFields;
   end;
 
@@ -180,6 +182,71 @@ begin
       on E: EDBParadoxStagedTableError do ;
     end;
     CheckEquals('2', Table.Rows[1][0]);
+  finally
+    Table.Free;
+  end;
+end;
+
+procedure TTestDBParadoxStagedTable.
+  AutoIncrementPrimaryKeysAreGeneratedAndNotReused;
+var
+  AutoFields: TDBParadoxRecordFields;
+  ExistingAutoRows: TDBParadoxTableRows;
+  Table: TDBParadoxStagedTable;
+  Rows: TDBParadoxTableRows;
+  EncodedRow, AutoKey: TBytes;
+begin
+  AutoFields := Fields;
+  AutoFields[0].TypeCode := $16;
+  ExistingAutoRows := [['1', 'One'], ['2', 'Two']];
+  Table := TDBParadoxStagedTable.Create(
+    'SyntheticAuto.DB', AutoFields, 0, ExistingAutoRows, 10);
+  try
+    CheckEquals(1, Table.Insert(['', 'Three']));
+    Rows := Table.Rows;
+    CheckEquals(3, Length(Rows));
+    CheckEquals('11', Rows[2][0]);
+    EncodedRow := EncodeDBParadoxRecord(AutoFields, ['11', '']);
+    SetLength(AutoKey, 4);
+    Move(EncodedRow[0], AutoKey[0], Length(AutoKey));
+    CheckTrue(Table.UpdateByPrimaryKey(AutoKey, ['11', 'Changed']) = 1,
+      'A non-key field on an autoincrement row should be updateable.');
+    Rows := Table.Rows;
+    CheckEquals('Changed', Rows[2][1]);
+    CheckTrue(Table.DeleteByPrimaryKey(AutoKey) = 1,
+      'The generated autoincrement key should be deletable.');
+    CheckEquals(1, Table.Insert(['', 'Four']));
+    Rows := Table.Rows;
+    CheckEquals(3, Length(Rows));
+    CheckEquals('12', Rows[2][0]);
+  finally
+    Table.Free;
+  end;
+end;
+
+procedure TTestDBParadoxStagedTable.
+  RejectsExplicitAutoIncrementPrimaryKeys;
+var
+  AutoFields: TDBParadoxRecordFields;
+  ExistingAutoRows: TDBParadoxTableRows;
+  Table: TDBParadoxStagedTable;
+  Rejected: Boolean;
+begin
+  AutoFields := Fields;
+  AutoFields[0].TypeCode := $16;
+  ExistingAutoRows := [['1', 'One']];
+  Table := TDBParadoxStagedTable.Create(
+    'SyntheticAuto.DB', AutoFields, 0, ExistingAutoRows, 1);
+  try
+    Rejected := False;
+    try
+      Table.Insert(['2', 'Explicit']);
+    except
+      on E: EDBParadoxStagedTableError do Rejected := True;
+    end;
+    CheckTrue(Rejected,
+      'An inserted row must not choose its autoincrement key.');
+    CheckEquals(1, Table.RowCount);
   finally
     Table.Free;
   end;

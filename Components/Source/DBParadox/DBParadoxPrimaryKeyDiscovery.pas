@@ -30,6 +30,7 @@ const
   PrimaryIndexFileType = 1;
   ParadoxAlpha = $01;
   ParadoxLong = $04;
+  ParadoxAutoIncrement = $16;
   DataBlockHeaderSize = 6;
   IndexHeaderSize = $58;
   IndexFieldDescriptorOffset = $58;
@@ -320,9 +321,14 @@ begin
   KeyFieldType := FData[IndexFieldDescriptorOffset];
   KeyFieldLength := FData[IndexFieldDescriptorOffset + 1];
   FKeyLength := KeyFieldLength;
-  if not (KeyFieldType in [ParadoxAlpha, ParadoxLong]) then
+  if not (KeyFieldType in
+    [ParadoxAlpha, ParadoxLong, ParadoxAutoIncrement]) then
     raise EDBParadoxUnsupportedPrimaryIndex.Create(
-      'The primary key must be an Alpha or Long field.');
+      'The primary key must be an Alpha, Long or autoincrement field.');
+  if (KeyFieldType = ParadoxAutoIncrement) and
+    (KeyFieldLength <> 4) then
+    raise EDBParadoxUnsupportedPrimaryIndex.Create(
+      'The autoincrement primary key must have a four-byte width.');
   if (KeyFieldLength <= 0) or
     (FRecordSize <> KeyFieldLength + DataBlockHeaderSize) then
     raise EDBParadoxPrimaryKeyDiscoveryError.Create(
