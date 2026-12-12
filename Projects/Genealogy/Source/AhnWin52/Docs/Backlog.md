@@ -147,10 +147,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     resize-event storm; the existing fit is applied after menu realization.
     Surname and given-name prefixes now search the same read-only query;
     `Nächster` cycles through matches in query order. This does not claim
-    Delphi index ordering. Next, plan and implement bounded read-only
-    father/mother navigation using the selected person's references and the
-    data-module number lookup; retain selection for invalid or ambiguous
-    references. Partner/child navigation and history remain separate.
+    Delphi index ordering. The Details tab now navigates to a uniquely
+    resolved father or mother through the data module, retaining selection
+    on missing, invalid or ambiguous references. Next, display parent names
+    and numbers read-only without moving the current selection. Partner/child
+    navigation and history remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

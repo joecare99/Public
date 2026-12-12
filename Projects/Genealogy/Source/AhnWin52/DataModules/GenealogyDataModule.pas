@@ -15,6 +15,9 @@ type
     cpnUnavailable);
   TConfiguredPersonNameResult = (cnsFound, cnsNotFound, cnsInvalid,
     cnsUnavailable);
+  TConfiguredParentKind = (cpFather, cpMother);
+  TConfiguredParentResult = (cprFound, cprNoPerson, cprFieldMissing,
+    cprNotEntered, cprInvalid, cprNotFound, cprAmbiguous, cprUnavailable);
 
   { Legacy class name: TDataModule2 }
 
@@ -741,6 +744,8 @@ type
       ANumber: LongInt): TConfiguredPersonNumberResult;
     function SelectConfiguredPersonName(ASource: TDataSource;
       const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
+    function SelectConfiguredParent(ASource: TDataSource;
+      AParent: TConfiguredParentKind): TConfiguredParentResult;
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -1463,6 +1468,44 @@ begin
   finally
     Query.FreeBookmark(MatchBookmark);
     Query.FreeBookmark(OriginalBookmark);
+  end;
+end;
+
+function TGenealogyDataModule.SelectConfiguredParent(ASource: TDataSource;
+  AParent: TConfiguredParentKind): TConfiguredParentResult;
+var
+  Query: TSQLQuery;
+  ParentField, NumberField: TField;
+  ParentNumber: Int64;
+  NumberResult: TConfiguredPersonNumberResult;
+begin
+  Result := cprUnavailable;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then
+    Exit;
+  Query := FConfiguredSelectionQuery;
+  if Query.IsEmpty then Exit(cprNoPerson);
+  if AParent = cpFather then ParentField := Query.FindField('Vater')
+  else ParentField := Query.FindField('Mutter');
+  if ParentField = nil then Exit(cprFieldMissing);
+  if not (ParentField.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+    ftLargeint]) then Exit(cprInvalid);
+  if ParentField.IsNull then Exit(cprNotEntered);
+  ParentNumber := ParentField.AsLargeInt;
+  if ParentNumber = 0 then Exit(cprNotEntered);
+  if (ParentNumber < 0) or (ParentNumber > High(LongInt)) then Exit(cprInvalid);
+  NumberField := Query.FieldByName('Nummer');
+  if not NumberField.IsNull and (NumberField.AsLargeInt = ParentNumber) then
+    Exit(cprInvalid);
+  NumberResult := SelectConfiguredPersonNumber(ASource, LongInt(ParentNumber));
+  case NumberResult of
+    cpnFound: Result := cprFound;
+    cpnNotFound: Result := cprNotFound;
+    cpnAmbiguous: Result := cprAmbiguous;
+    cpnUnavailable: Result := cprUnavailable;
   end;
 end;
 

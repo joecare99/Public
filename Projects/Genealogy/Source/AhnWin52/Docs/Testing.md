@@ -1,5 +1,23 @@
 # Testing and Evidence Policy
 
+AW52-0040's read-only parent-navigation integration test uses five synthetic
+tenant fixtures and exercises father/mother navigation, null/zero, missing
+field, invalid field type, negative and self references, missing and duplicate
+target numbers, an empty table, source rebinding/loss, independent modules,
+injected scan failure, Details synchronization and the visible layout. It
+compares the ten fixture files and directory inventories after use. Parent
+navigation uses the existing unique-number scan and is not an edit or switch.
+Windows and WSL/Linux product/test builds passed. The selection suite reported
+45 cases with three skips per platform (two unset optional fixtures and a
+locale-specific case). Resize passed 10 Windows/11 Linux, selection and
+details frames 3 each, and data-module initialization 22 Windows/24 Linux
+with one Linux root-namespace permission skip. Other Linux frame suites also
+passed. Private GTK2/Openbox product screenshots at 96/144 DPI show the
+parent buttons and Details; geometry was stable and the synthetic fixture's
+inventory and hashes unchanged. The screenshots do not exercise native
+parent navigation. No real tenant, Windows product screenshot or full suite
+was tested; builds used locally untracked legacy form resources.
+
 AW52-0040's configured selection supports read-only surname/given-name
 prefixes and cyclic next-match navigation. The synthetic selection test covers
 empty initial edits, combined and individual prefixes, UTF-8 lowercase and a

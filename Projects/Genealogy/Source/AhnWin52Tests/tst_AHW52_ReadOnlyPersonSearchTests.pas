@@ -48,6 +48,7 @@ type
     procedure ConfiguredMainSelectionUsesItsDataModule;
     procedure ConfiguredMainSelectionShowsEmptyTable;
     procedure ConfiguredPersonNumberSearchPreservesSelection;
+    procedure ConfiguredParentNavigationPreservesSelection;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -547,6 +548,95 @@ begin
   Data[HeaderSize + 4] := RecordSize;
   WriteRow(0, 10, 20, ChildName);
   WriteRow(1, SecondNumber, 0, FatherName);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticParentTable(const FileName: string;
+  DuplicateParent: Boolean = False; InvalidField: Boolean = False);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  FieldCount = 5;
+  RecordSize = 52;
+  FieldNames: array[0..FieldCount - 1] of string =
+    ('Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen');
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 20);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset: Integer;
+
+  procedure PutNumber(P: Integer; N: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(N) xor $80000000;
+    Data[P] := Byte(U shr 24);
+    Data[P + 1] := Byte(U shr 16);
+    Data[P + 2] := Byte(U shr 8);
+    Data[P + 3] := Byte(U);
+  end;
+
+  procedure PutRow(Row, Number, Father, Mother: LongInt; const Given: string);
+  var
+    P: Integer;
+  begin
+    P := HeaderSize + 6 + Row * RecordSize;
+    PutNumber(P, Number);
+    if InvalidField then
+    begin
+      Data[P + 4] := Ord('2');
+      Data[P + 5] := Ord('0');
+    end
+    else if Father <> Low(LongInt) then PutNumber(P + 4, Father);
+    PutNumber(P + 8, Mother);
+    Move('Alpha', Data[P + 12], 5);
+    Move(Given[1], Data[P + 32], Length(Given));
+  end;
+
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 3;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if (I < 3) and not (InvalidField and (I = 1)) then
+      Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Data[HeaderSize + 4] := RecordSize * 2;
+  PutRow(0, 10, 20, 30, 'Anna');
+  if DuplicateParent then
+  begin
+    PutRow(1, 20, Low(LongInt), 0, 'Anton');
+    PutRow(2, 20, 0, 0, 'Berta');
+  end
+  else
+  begin
+    PutRow(1, 20, 0, 40, 'Anton');
+    PutRow(2, 30, -1, 30, 'Berta');
+  end;
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -2685,6 +2775,241 @@ begin
       Observer.Free;
       for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
       for I := 0 to 2 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredParentNavigationPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  MainForms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  After: TMemoryStream;
+  Observer: TFailOnceOnScroll;
+  OriginalData: TDataSet;
+  Entry: TSearchRec;
+  I, Count: Integer;
+
+  procedure Navigate(Index: Integer; Father: Boolean);
+  var
+    ButtonName: string;
+  begin
+    if Father then ButtonName := 'SelectFatherButton'
+    else ButtonName := 'SelectMotherButton';
+    (MainForms[Index].PersonDetailsFrame.FindComponent(ButtonName) as TButton).Click;
+  end;
+
+  procedure CheckLayout;
+  var
+    Navigation: TPanel;
+    FatherButton, MotherButton: TButton;
+    StatusLabel: TLabel;
+    Memo: TMemo;
+  begin
+    MainForms[0].OnActivate := nil;
+    MainForms[0].TabSheet2.OnExit := nil;
+    MainForms[0].Show;
+    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet3;
+    Application.ProcessMessages;
+    MainForms[0].PersonDetailsFrame.Realign;
+    Navigation := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyParentNavigation') as TPanel;
+    AssertEquals('', Navigation.Caption);
+    FatherButton := MainForms[0].PersonDetailsFrame.
+      FindComponent('SelectFatherButton') as TButton;
+    MotherButton := MainForms[0].PersonDetailsFrame.
+      FindComponent('SelectMotherButton') as TButton;
+    StatusLabel := MainForms[0].PersonDetailsFrame.
+      FindComponent('ParentNavigationStatus') as TLabel;
+    Memo := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertTrue('Parent buttons overlap.',
+      FatherButton.Left + FatherButton.Width <= MotherButton.Left);
+    AssertTrue('Status overlaps parent buttons.',
+      MotherButton.Top + MotherButton.Height <= StatusLabel.Top);
+    AssertTrue('Status exceeds navigation panel.',
+      StatusLabel.Top + StatusLabel.Height <= Navigation.ClientHeight);
+    AssertTrue(Format('Navigation panel overlaps details: panel=%d+%d memo=%d frame=%d.',
+      [Navigation.Top, Navigation.Height, Memo.Top,
+       MainForms[0].PersonDetailsFrame.ClientHeight]),
+      Navigation.Top + Navigation.Height <= Memo.Top);
+    MainForms[0].Hide;
+  end;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonDetailsFrame.
+      FindComponent('ParentNavigationStatus') as TLabel).Caption;
+  end;
+
+  function Number(Index: Integer): Integer;
+  begin
+    Result := Sources[Index].DataSet.FieldByName('Nummer').AsInteger;
+  end;
+
+  function Details(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo).Text;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-parent-navigation-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    MainForms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0]);
+  WriteSyntheticParentTable(Files[2], True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticPreviewTable(Files[6], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[8], False, True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      MainForms[I] := TForm1.Create(nil);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindParentNavigation(Modules[I]);
+    end;
+    CheckLayout;
+    AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Elternteil ausgewählt.', Status(0));
+    AssertEquals(20, Number(0));
+    AssertTrue(Pos('Vornamen: Anton', Details(0)) > 0);
+    AssertEquals(10, Number(1));
+    Navigate(0, True);
+    AssertEquals('Kein Elternteil eingetragen.', Status(0));
+    AssertEquals(20, Number(0));
+    Navigate(0, False);
+    AssertEquals('Elternteil nicht gefunden.', Status(0));
+    AssertEquals(20, Number(0));
+    Sources[0].DataSet.First;
+    Navigate(0, False);
+    AssertEquals('Elternteil ausgewählt.', Status(0));
+    AssertEquals(30, Number(0));
+    AssertTrue(Pos('Vornamen: Berta', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Elternverweis ist ungültig.', Status(0));
+    AssertEquals(30, Number(0));
+    Navigate(0, False);
+    AssertEquals('Elternverweis ist ungültig.', Status(0));
+    AssertEquals(30, Number(0));
+
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals(30, Number(0));
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[0]);
+
+    Navigate(1, True);
+    AssertEquals('Elternnummer ist mehrfach vorhanden.', Status(1));
+    AssertEquals(10, Number(1));
+    AssertTrue(Pos('Vornamen: Anna', Details(1)) > 0);
+    Sources[1].DataSet.Next;
+    Navigate(1, True);
+    AssertEquals('Kein Elternteil eingetragen.', Status(1));
+    AssertEquals('Anton', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    Navigate(2, True);
+    AssertEquals('Elternfeld ist nicht verfügbar.', Status(2));
+    AssertEquals(10, Number(2));
+    Navigate(3, True);
+    AssertEquals('Keine Person ausgewählt.', Status(3));
+    AssertTrue(Sources[3].DataSet.IsEmpty);
+    Navigate(4, True);
+    AssertEquals('Elternverweis ist ungültig.', Status(4));
+    AssertEquals(10, Number(4));
+
+    Sources[0].DataSet.First;
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Navigate(0, True);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Elternnavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Number(0));
+    AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+
+    Sources[0].AutoEdit := True;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals(10, Number(0));
+    Sources[0].AutoEdit := False;
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    Sources[0].DataSet := OriginalData;
+    AssertEquals(10, Number(0));
+    Modules[0].CloseDataAccess;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertTrue(Pos('Keine Person ausgewählt.', Details(0)) > 0);
+    FreeAndNil(Modules[0]);
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    FreeAndNil(MainForms[1]);
+    AssertTrue(Sources[1].DataSet.Active);
+  finally
+    for I := 0 to 4 do
+    begin
+      MainForms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
       RemoveDir(Root);
     end;
   end;
