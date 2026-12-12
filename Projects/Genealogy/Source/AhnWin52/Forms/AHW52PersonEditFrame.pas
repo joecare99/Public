@@ -287,7 +287,7 @@ end;
 procedure TAHW52PersonEditFrame.BindReadOnlyChildren(ASource: TDataSource;
   AModule: TGenealogyDataModule);
 var
-  LineHeight: Integer;
+  I, LineHeight: Integer;
 begin
   if (ASource <> nil) and
     ((AModule = nil) or (ASource.DataSet = nil) or
@@ -298,6 +298,12 @@ begin
     FChildrenLink := TChildrenDataLink.Create;
     FChildrenLink.ReadOnly := True;
     FChildrenLink.OnChange := @UpdateReadOnlyChildren;
+    for I := 0 to ControlCount - 1 do
+      if (Controls[I] <> StringGrid2) and (Controls[I] <> Label7) then
+      begin
+        Controls[I].Enabled := False;
+        Controls[I].Visible := False;
+      end;
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
     FPersonContext := TMemo.Create(Self);
@@ -306,10 +312,16 @@ begin
     FPersonContext.Font.Assign(Screen.MenuFont);
     FPersonContext.ReadOnly := True;
     FPersonContext.ScrollBars := ssAutoVertical;
-    FPersonContext.SetBounds(StringGrid2.Left + StringGrid2.Width + LineHeight,
-      Label1.Top, StringGrid2.Width * 2 div 3, LineHeight * 7);
+    FPersonContext.SetBounds(LineHeight, LineHeight, StringGrid2.Width,
+      LineHeight * 7);
+    FPersonContext.TabOrder := 0;
     Label7.Font.Assign(Screen.MenuFont);
     Label7.AutoSize := True;
+    Label7.Left := FPersonContext.Left;
+    Label7.Top := FPersonContext.Top + FPersonContext.Height + LineHeight;
+    StringGrid2.Left := FPersonContext.Left;
+    StringGrid2.Top := Label7.Top + Label7.Height + LineHeight div 2;
+    StringGrid2.TabOrder := 1;
     StringGrid2.Font.Assign(Screen.MenuFont);
     StringGrid2.TitleFont.Assign(Screen.MenuFont);
     StringGrid2.DefaultRowHeight := LineHeight * 3 div 2 + 4;
@@ -508,11 +520,16 @@ end;
 
 procedure TAHW52PersonEditFrame.FocusPrimaryField;
 begin
-  FocusControl(DBEdit2);
+  if ReadOnlyChildrenMode then
+  begin
+    if StringGrid2.CanFocus then FocusControl(StringGrid2);
+  end
+  else FocusControl(DBEdit2);
 end;
 
 procedure TAHW52PersonEditFrame.ShowSearchGrid;
 begin
+  if ReadOnlyChildrenMode then Exit;
   StringGrid5.Show;
 end;
 
@@ -551,6 +568,7 @@ end;
 
 procedure TAHW52PersonEditFrame.ShowProgress;
 begin
+  if ReadOnlyChildrenMode then Exit;
   Label18.Show;
   Label18.Caption := '0 %';
   Label18.Refresh;
@@ -569,6 +587,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBNavigator1BeforeAction(Sender: TObject; Button: TDBNavButtonType);
 begin
+  if ReadOnlyChildrenMode then Exit;
   if Assigned(FOnSaveRequested) then
     FOnSaveRequested(Sender);
 end;
@@ -671,6 +690,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBCheckBox1Exit(Sender: TObject);
 begin
+  if ReadOnlyChildrenMode then Exit;
   RequireGenealogyDataModule.Table1.Refresh;
 end;
 
@@ -680,6 +700,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBEdit69Change(Sender: TObject);
 begin
+  if ReadOnlyChildrenMode then Exit;
   ResetPersonEditSearchState;
 end;
 
@@ -689,6 +710,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBGrid3Exit(Sender: TObject);
 begin
+  if ReadOnlyChildrenMode then Exit;
   DBGrid3.Visible := False;
   Label81.Visible := False;
   FocusControl(DBComboBox3);
@@ -696,6 +718,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  if ReadOnlyChildrenMode then Exit;
   if Key = VK_ESCAPE then
   begin
     DBComboBox3.Text := '';
@@ -737,7 +760,7 @@ end;
 
 procedure TAHW52PersonEditFrame.TabSheet2Enter(Sender: TObject);
 begin
-  if Assigned(FOnHostAction) then
+  if not ReadOnlyChildrenMode and Assigned(FOnHostAction) then
     FOnHostAction(Sender, peaTabSheet2Enter);
   if FChildrenLink <> nil then UpdateReadOnlyChildren(Self);
 end;

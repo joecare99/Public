@@ -22,6 +22,7 @@ type
     procedure TestFrameForwardsOnlyHostOwnedActions;
     procedure TestGridEscapeAndExitBehaviorStaysInsideFrame;
     procedure TestEditTabShowAndFormActivationFocusPrimaryField;
+    procedure TestConfiguredReadOnlyHostSuppressesLegacyActions;
     procedure TestUnparentedFocusRaisesExplicitError;
     procedure TestDBCheckBoxExitRefreshesDatasetThroughInterface;
     procedure TestDBCheckBoxExitRequiresInitializedInterface;
@@ -42,7 +43,7 @@ type
 implementation
 
 uses
-  BufDataset, Forms, GenealogyDataModule, LCLType, SQLite3Conn, SQLDB,
+  BufDataset, Forms, GenealogyDataModule, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, Unit32,
   GenealogyDataModuleAccess, frmAhnenWinMain;
 
@@ -985,6 +986,84 @@ begin
       mainForm.ActiveControl = mainForm.PersonEditFrame.DBEdit2);
   finally
     mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestConfiguredReadOnlyHostSuppressesLegacyActions;
+var
+  MainForm: TForm1;
+  EditFrame: TAHW52PersonEditFrame;
+  Context: TMemo;
+  PreviousControl: TWinControl;
+  I: Integer;
+  Key: Word;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    EditFrame := MainForm.PersonEditFrame;
+    FHostActionCount := 0;
+    FLastSender := nil;
+    EditFrame.OnHostAction := @RecordHostAction;
+    EditFrame.OnSaveRequested := @RecordSaveRequest;
+    MainForm.OnActivate := nil;
+    MainForm.Show;
+    MainForm.PageControl1.ActivePage := MainForm.TabSheet2;
+    Application.ProcessMessages;
+    MainForm.ActiveControl := EditFrame.DBCheckBox1;
+    AssertTrue(MainForm.ActiveControl = EditFrame.DBCheckBox1);
+    FHostActionCount := 0;
+    FLastSender := nil;
+    EditFrame.BindReadOnlyChildren(nil, nil);
+    Context := EditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    AssertNotNull(Context);
+    AssertTrue(Context.ReadOnly);
+    AssertTrue(Context.Visible);
+    AssertTrue(EditFrame.StringGrid2.Visible);
+    AssertTrue(EditFrame.StringGrid2.Enabled);
+    for I := 0 to EditFrame.ControlCount - 1 do
+      if (EditFrame.Controls[I] <> Context) and
+         (EditFrame.Controls[I] <> EditFrame.StringGrid2) and
+         (EditFrame.Controls[I] <> EditFrame.Label7) then
+      begin
+        AssertFalse('Legacy control remains visible: ' + EditFrame.Controls[I].Name,
+          EditFrame.Controls[I].Visible);
+        AssertFalse('Legacy control remains enabled: ' + EditFrame.Controls[I].Name,
+          EditFrame.Controls[I].Enabled);
+      end;
+    EditFrame.TabSheet2Enter(EditFrame);
+    EditFrame.DBNavigator1BeforeAction(EditFrame.DBNavigator1, nbPost);
+    AssertEquals(0, FHostActionCount);
+    AssertTrue(FLastSender = nil);
+    EditFrame.DBCheckBox1Exit(EditFrame.DBCheckBox1);
+    GlobalVar_0061E0A0 := 'read-only sentinel';
+    EditFrame.DBEdit69Change(EditFrame.DBEdit69);
+    AssertEquals('read-only sentinel', GlobalVar_0061E0A0);
+    EditFrame.ShowSearchGrid;
+    EditFrame.ShowProgress;
+    AssertFalse(EditFrame.StringGrid5.Visible);
+    AssertFalse(EditFrame.Label18.Visible);
+    AssertFalse(EditFrame.Label19.Visible);
+    Key := VK_ESCAPE;
+    EditFrame.DBGrid3KeyDown(EditFrame.DBGrid3, Key, []);
+    EditFrame.DBGrid3Exit(EditFrame.DBGrid3);
+    AssertEquals(VK_ESCAPE, Key);
+    Application.ProcessMessages;
+    AssertTrue('The read-only child grid should be focusable.',
+      EditFrame.StringGrid2.CanFocus);
+    EditFrame.FocusPrimaryField;
+    AssertTrue(MainForm.ActiveControl = EditFrame.StringGrid2);
+    MainForm.PageControl1.ActivePage := MainForm.TabSheet1;
+    Application.ProcessMessages;
+    MainForm.ActiveControl := MainForm.PersonSelectionFrame.DBGrid1;
+    PreviousControl := MainForm.ActiveControl;
+    MainForm.FormActivate(MainForm);
+    AssertTrue('Activating another tab must not steal focus.',
+      MainForm.ActiveControl = PreviousControl);
+    MainForm.Hide;
+  finally
+    GlobalVar_0061E0A0 := '';
+    MainForm.Free;
   end;
 end;
 

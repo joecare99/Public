@@ -1,5 +1,25 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured Bearbeiten read-only host hides and disables the
+other legacy controls and guards the identified save, refresh, search-reset,
+grid and tab callbacks and frame show methods. Tests enter this mode with a
+legacy checkbox active and check the controls, direct callback invocations,
+active/inactive-tab focus and unchanged legacy behavior. Existing synthetic
+selection tests cover navigation, empty data, independent modules,
+source/module loss and unchanged ten-file inventories. Windows/Linux
+product/test builds passed; selection had 49 cases with three skips each
+(two unset optional BDE fixtures and the Unix-only/non-C locale case);
+edit frame 20 each; resize 11/12; Details three each; relationships and
+siblings one each; data-module initialization 22/24 with one Linux
+root-namespace permission skip. Other Linux frame suites passed. Locally
+untracked legacy form resources were used. Private GTK2/Openbox screenshots
+at 96/144 DPI show the context and children; XTest double-click and Enter at
+96 DPI navigated both ways using an intentionally cyclic synthetic fixture.
+Fixture hashes were unchanged. Direct external control changes, arbitrary
+queued/already-running callbacks and other tabs are not comprehensively
+gated. No physical or Windows-native input, real tenant or full suite was
+tested; this is not a general write or switch guarantee.
+
 AW52-0040's read-only Bearbeiten person context uses the existing configured
 selection, with a data-module source/dataset identity check. Synthetic
 tests cover number/name search and child navigation, CP850 text, empty data,

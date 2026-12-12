@@ -161,10 +161,13 @@ enabling it in the product. Legacy shims remain reference/test material.
     grid now shows bounded, read-only parent-reference matches from the data
     module, with its old popup disabled; double-click and Enter navigate via
     the unique-number lookup. A separate read-only context shows the selected
-    person's number and names. Next, inventory and suppress non-enabled
-    legacy edit controls in configured read-only mode while preserving
-    context, children, focus and legacy-mode behavior. Step-siblings, history
-    and all editing remain separate.
+    person's number and names. In configured read-only mode the other edit
+    controls are now hidden and disabled, with the identified save, refresh,
+    search-reset and tab callbacks guarded; context, children and legacy-mode
+    behavior are retained. Next, trace the Text tab's `Kommentar` memo and
+    save callback, then provide a bounded read-only text host if the existing
+    provider contract supports it; report unsupported content explicitly.
+    Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's
