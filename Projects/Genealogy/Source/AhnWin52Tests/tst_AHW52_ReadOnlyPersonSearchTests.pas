@@ -54,6 +54,7 @@ type
     procedure ConfiguredChildrenListPreservesSelection;
     procedure ConfiguredPersonContextFormatsFieldStates;
     procedure ConfiguredPersonTextTracksSelection;
+    procedure ConfiguredPersonAddressTracksSelection;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -338,6 +339,66 @@ begin
   if BirthYear <> '' then Move(BirthYear[1], Data[Offset + 44], Length(BirthYear));
   if BirthMonth <> '' then Move(BirthMonth[1], Data[Offset + 48], Length(BirthMonth));
   if BirthDay <> '' then Move(BirthDay[1], Data[Offset + 50], Length(BirthDay));
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticAddressTable(const FileName: string; const Address: RawByteString);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 168;
+  FieldCount = 10;
+  FieldNames: array[0..9] of string =
+    ('Nummer', 'Name', 'Vornamen', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Tel', 'Ema');
+  Widths: array[0..9] of Byte = (4, 20, 20, 20, 20, 20, 20, 20, 4, 20);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset, P: Integer;
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 2;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I in [0, 8] then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('intl850', Data[Offset], 7);
+  Data[HeaderSize + 4] := RecordSize;
+  for I := 0 to 1 do
+  begin
+    P := HeaderSize + 6 + I * RecordSize;
+    Data[P] := $80;
+    Data[P + 3] := (I + 1) * 10;
+    Move('Alpha', Data[P + 4], 5);
+    Move('Anna', Data[P + 24], 4);
+  end;
+  P := HeaderSize + 6;
+  Move(Address[1], Data[P + 44], Length(Address));
+  Move('12345', Data[P + 84], 5);
+  Move('K'#$94'ln', Data[P + 104], 4);
+  Move('test@example.invalid', Data[P + 148], 20);
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -3399,6 +3460,131 @@ begin
       After.Free;
       for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
       for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonAddressTracksSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Dirs: array[0..2] of string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  Modules: array[0..2] of TGenealogyDataModule;
+  Forms: array[0..2] of TForm1;
+  Sources: array[0..2] of TDataSource;
+  Views: array[0..2] of TMemo;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  I, Count: Integer;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-address-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 2 do
+  begin
+    Dirs[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Dirs[I]));
+    Files[I * 2] := IncludeTrailingPathDelimiter(Dirs[I]) + 'AWD.DB';
+    Files[I * 2 + 1] := IncludeTrailingPathDelimiter(Dirs[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticAddressTable(Files[0], 'Adresse A');
+  WriteSyntheticAddressTable(Files[2], 'Adresse B');
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticMarriageTable(Files[3]);
+  WriteSyntheticMarriageTable(Files[5]);
+  After := TMemoryStream.Create;
+  for I := 0 to 5 do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 2 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Dirs[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].AddressFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Views[I] := Forms[I].AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+      AssertNotNull(Views[I]);
+    end;
+    AssertTrue(Pos('Anschrift 1: Adresse A', Views[0].Text) > 0);
+    AssertTrue(Pos('Ort: Köln', Views[0].Text) > 0);
+    AssertTrue(Pos('PLZ: 12345', Views[0].Text) > 0);
+    AssertTrue(Pos('Telefon: (Feldtyp nicht unterstützt)', Views[0].Text) > 0);
+    AssertTrue(Pos('Web-Adresse: (Feld nicht verfügbar)', Views[0].Text) > 0);
+    AssertTrue(Pos('Email: test@example.invalid', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) > 0);
+    AssertTrue(Pos('Keine Person ausgewählt', Views[2].Text) > 0);
+    Rejected := False;
+    try
+      Forms[0].AddressFrame.BindReadOnlySelection(Sources[1], Modules[0]);
+    except
+      on E: EInvalidOperation do Rejected := True;
+    end;
+    AssertTrue(Rejected);
+    AssertTrue(Pos('Adresse A', Views[0].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Anschrift 1: (nicht eingetragen)', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse A', Views[0].Text) = 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 10)));
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertTrue(Pos('nicht verfügbar', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse A', Views[0].Text) = 0);
+    Sources[0].DataSet := OriginalData;
+    AssertTrue(Pos('Adresse A', Views[0].Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertTrue(Pos('nicht verfügbar', Views[0].Text) > 0);
+    Modules[1].CloseDataAccess;
+    AssertTrue(Pos('nicht verfügbar', Views[1].Text) > 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) = 0);
+  finally
+    for I := 0 to 2 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := 0 to 5 do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 2 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Dirs[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := 0 to 5 do Before[I].Free;
+      After.Free;
+      for I := 0 to 5 do DeleteFile(Files[I]);
+      for I := 0 to 2 do RemoveDir(Dirs[I]);
       RemoveDir(Root);
     end;
   end;

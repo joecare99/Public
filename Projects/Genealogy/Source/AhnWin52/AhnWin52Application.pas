@@ -125,6 +125,7 @@ begin
     Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
     Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
     Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
+    Form1.AddressFrame.BindReadOnlySelection(nil, nil);
     Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
     Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
     Form1.gridanp;
@@ -134,6 +135,7 @@ begin
       Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
       Form1.PersonEditFrame.BindReadOnlyChildren(SelectionSource, DataModule2);
       Form1.PersonTextFrame.BindReadOnlySelection(SelectionSource, DataModule2);
+      Form1.AddressFrame.BindReadOnlySelection(SelectionSource, DataModule2);
       Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
       Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
       Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);

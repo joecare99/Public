@@ -170,8 +170,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     suppressed. CP850 remains the accepted transitional memo policy, not
     proof of all real memo contents. Focused Windows/Linux builds and tests
     and private GTK2 96/144-DPI text screenshots are recorded in AW52-0040.
-    Next, trace and safely expose supported
-    selected-person address fields in a separate read-only host.
+    The configured address host follows the same selection and shows
+    supported address fields, including `Ort`, without legacy inputs.
+    Next, investigate a bounded read-only image host and tenant-owned path
+    boundary; no image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its

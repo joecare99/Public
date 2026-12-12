@@ -1,5 +1,20 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured address host reads eight address fields from the
+validated selection and hides the legacy panel. Synthetic tests exercise
+selection changes, CP850 city text, empty/missing fields, an unsupported
+field type, empty selection, invalid binding, source/module loss and six
+unchanged fixture files with their three directory inventories. They do not
+inject an active field-read exception or a non-UTF-8 field. Windows/Linux
+product and test builds passed; selection: 51 cases with three fixture/locale
+skips per platform; address frame: two; text frame: three; resize: 11/12;
+data module: 22/24 with one Linux root-namespace permission skip. Private
+GTK2/Openbox screenshots at 96/144 DPI show the eight synthetic values.
+Screenshot cleanup hung after capture and was stopped, so its separate
+temporary fixture was not compared after the run. No real tenant,
+Windows-native input or full suite was tested; locally untracked legacy form
+resources were used for the builds.
+
 AW52-0040's configured Text tab reads `Kommentar` through the existing
 data-module selection and suppresses the legacy memo/save path. Synthetic
 inline and sidecar memos cover CP850 characters, selection changes, missing,
