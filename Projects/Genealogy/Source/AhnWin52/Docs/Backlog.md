@@ -387,13 +387,16 @@ writes on disposable fixtures.
     `intl850` index sorting; experimental `intl`, `ANSIINTL` and `DBWINUS0`
     comparators match bounded synthetic BDE matrices/vectors but are not used
     by the writer. `ascii` remains unresolved because BDE's CP1252 driver
-    mapping conflicts with the confirmed CP437 LOC sentinel. Multi-table
-    transactions and autoincrement writes are unsupported.
+    mapping conflicts with the confirmed CP437 LOC sentinel. One
+    four-byte autoincrement primary key now has bounded synthetic DML coverage;
+    multiple/non-primary autoincrement fields and multi-table transactions
+    remain unsupported.
     Editing and recovery remain blocked.
 - [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
-  - Ready for bounded inspection: map the existing `Table5`/`MRG.DB`
-    relationship workflow to actual provider behavior, and select its next
-    implementable gap without requiring tenant-wide crash recovery.
+  - Ready for bounded inspection: the generic provider's single
+    autoincrement-primary-key blocker has a synthetic implementation/test;
+    map the actual `Table5`/`MRG.DB` schema and reciprocal workflow, then
+    identify remaining operation-specific gaps. No product write enablement.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

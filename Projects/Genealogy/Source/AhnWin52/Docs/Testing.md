@@ -1,5 +1,30 @@
 # Testing and Evidence Policy
 
+## Current DBParadox autoincrement DML evidence
+
+The bounded SQLDB DML path supports one four-byte autoincrement primary key:
+inserts omit the generated field, predicates may use it, and updates cannot
+change it. The table-header counter seeds the staged value and remains
+monotonic across deletion. Synthetic tests cover insert/update/delete,
+commit/reopen, explicit-key rejection and unchanged database/index bytes after
+rejected writes. This does not enable application writes, support
+multiple/non-primary autoincrement fields, or prove multi-table transactions
+or tenant recovery.
+
+The full DBParadox suite reports **168 tests, 0 errors, 0 failures, 5 ignored**
+on Windows and WSL/Linux. The Linux rerun explicitly configured the conformance
+file because the isolated test executable is outside the source-tree search
+path:
+
+```sh
+DBPARADOX_CONFORMANCE_VECTOR_FILE=/mnt/c/Projekte/Delphi/Components/Source/DBParadox/Tests/Conformance/vectors.txt \
+  /tmp/dbparadox-lazbuild/bin/DBParadoxTests --all --format=plain --progress
+```
+
+The five ignored cases require optional BDE reader fixtures, a secondary-index
+fixture, or BDE publisher crash templates. The tested Linux run used synthetic
+component fixtures and did not touch tenant data.
+
 AW52-0040's one-shot synthetic callback directly moves the selection cursor
 while a guarded search is scanning. `First` can cause unique number 10 to
 be reported ambiguous; `Next` to EOF can cause existing number 20 or name
