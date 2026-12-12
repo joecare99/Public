@@ -43968,11 +43968,20 @@ begin
 
   with SiblingsFrame.StringGrid4 do
   begin
-    ColWidths[0] := Round(Width * 1.3 / 10);
-    ColWidths[1] := Round(Width * 4.5 / 10);
-    ColWidths[2] := Round(Width * 1.2 / 10);
-    ColWidths[3] := Round(Width * 1.2 / 10);
-    ColWidths[4] := Round(Width * 1.5 / 10);
+    if ColCount = 3 then
+    begin
+      ColWidths[0] := Round(Width * 0.14);
+      ColWidths[1] := Round(Width * 0.50);
+      ColWidths[2] := Round(Width * 0.30);
+    end
+    else
+    begin
+      ColWidths[0] := Round(Width * 1.3 / 10);
+      ColWidths[1] := Round(Width * 4.5 / 10);
+      ColWidths[2] := Round(Width * 1.2 / 10);
+      ColWidths[3] := Round(Width * 1.2 / 10);
+      ColWidths[4] := Round(Width * 1.5 / 10);
+    end;
   end;
 
   with PersonEditFrame.StringGrid5 do

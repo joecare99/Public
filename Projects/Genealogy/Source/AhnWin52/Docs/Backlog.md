@@ -151,9 +151,11 @@ enabling it in the product. Legacy shims remain reference/test material.
     resolved father or mother through the data module, retaining selection
     on missing, invalid or ambiguous references. Their names and numbers are
     now displayed using a separate read-only query without moving selection;
-    it scans on the UI thread and is not a cross-query snapshot. Next, connect
-    a bounded read-only shared-parent sibling list. Step-siblings, selection
-    from that list, partner/child navigation and history remain separate.
+    it scans on the UI thread and is not a cross-query snapshot. The
+    configured Geschwister tab now lists uniquely identified shared-parent
+    siblings and reports incomplete or ambiguous references. Next, allow
+    selection of an existing sibling by double-click or Enter. Step-siblings,
+    partner/child navigation and history remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

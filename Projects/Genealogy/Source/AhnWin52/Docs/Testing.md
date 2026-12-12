@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured sibling list uses a separate read-only data-module
+query, preserving the selection cursor. Five synthetic tenants test shared
+father, mother and both, CP850 names, missing/invalid fields, negative/self
+and missing/duplicate parents, duplicate sibling and current numbers, empty
+data, source rebinding, module destruction, query failure, query cleanup and
+unchanged bytes and inventories. The Windows and WSL/Linux GTK2 product/test
+builds passed. Selection reported 46 cases and three skips per platform:
+two unset optional BDE fixtures and a locale-specific case. Resize passed
+10/11, selection/details frames 3 each, sibling frame 1 each and data-module
+initialization 22/24 with one Linux root-namespace permission skip. The
+other Linux frame suites passed. Private GTK2/Openbox screenshots at 96/144
+DPI show three synthetic rows and the now-visible title/status; window
+geometry and fixture hashes/inventory remained unchanged. A pre-fix GTK
+regression showed zero-height labels, and one 144-DPI display startup needed
+a fresh retry. Screenshots do not test physical input or row activation. No
+real tenant, Windows product screenshot or full suite was tested; locally
+untracked legacy form resources were used. The query and number-count map
+run on the UI thread and do not establish a cross-query snapshot.
+
 AW52-0040's parent-identity display uses a separate read-only data-module
 query without moving the selection cursor. The five-fixture integration test
 checks both parents, a CP850-accented name, null/zero, absent and invalid

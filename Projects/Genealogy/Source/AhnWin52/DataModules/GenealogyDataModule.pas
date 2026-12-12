@@ -23,6 +23,14 @@ type
     Number: LongInt;
     Surname, GivenNames: string;
   end;
+  TConfiguredSiblingStatus = (cssAvailable, cssNoPerson, cssInvalidPerson,
+    cssAmbiguousPerson, cssUnavailable);
+  TConfiguredSibling = record
+    Number: LongInt;
+    Surname, GivenNames: string;
+    SharedFather, SharedMother: Boolean;
+  end;
+  TConfiguredSiblings = array of TConfiguredSibling;
 
   { Legacy class name: TDataModule2 }
 
@@ -753,6 +761,10 @@ type
       AParent: TConfiguredParentKind): TConfiguredParentResult;
     procedure GetConfiguredParentDetails(ASource: TDataSource;
       out AFather, AMother: TConfiguredParentInfo);
+    function GetConfiguredSiblings(ASource: TDataSource;
+      out AFather, AMother: TConfiguredParentResult;
+      out ASiblings: TConfiguredSiblings;
+      out AAmbiguousRows: Boolean): TConfiguredSiblingStatus;
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -782,7 +794,10 @@ function CreateTemporaryDataModuleAdapter(
 
 implementation
 
-uses LazUTF8;
+uses LazUTF8, Generics.Collections;
+
+type
+  TPersonNumberCounts = specialize TDictionary<LongInt, Integer>;
 
 {$IFDEF FPC}
 {$R *.lfm}
@@ -1624,6 +1639,168 @@ begin
   end;
   AFather := Father;
   AMother := Mother;
+end;
+
+function TGenealogyDataModule.GetConfiguredSiblings(ASource: TDataSource;
+  out AFather, AMother: TConfiguredParentResult;
+  out ASiblings: TConfiguredSiblings;
+  out AAmbiguousRows: Boolean): TConfiguredSiblingStatus;
+var
+  Father, Mother: TConfiguredParentInfo;
+  Lookup: TSQLQuery;
+  Counts: TPersonNumberCounts;
+  NumberField, FatherField, MotherField, SurnameField, GivenNamesField: TField;
+  CurrentNumber, Number: Int64;
+  Candidates, Rows: TConfiguredSiblings;
+  CandidateCount, RowCount, Occurrences, I: Integer;
+  SharedFather, SharedMother: Boolean;
+
+  function IntegerField(Field: TField): Boolean;
+  begin
+    Result := (Field <> nil) and
+      (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc, ftLargeint]);
+  end;
+
+  function MatchesParent(Field: TField; const ParentInfo: TConfiguredParentInfo;
+    PersonNumber: Int64): Boolean;
+  var
+    Ref: Int64;
+  begin
+    Result := False;
+    if (ParentInfo.Status <> cprNotFound) or not IntegerField(Field) or
+       Field.IsNull then Exit;
+    Ref := Field.AsLargeInt;
+    Result := (Ref = ParentInfo.Number) and (Ref <> PersonNumber);
+  end;
+
+  function SafeText(Field: TField): string;
+  var
+    J: Integer;
+  begin
+    if Field.IsNull then Exit('');
+    Result := TrimRight(Field.AsString);
+    if (Field is TStringField) and (TStringField(Field).CodePage <> CP_UTF8) then
+      for J := 1 to Length(Result) do
+        if Ord(Result[J]) > 127 then
+          raise EDatabaseError.Create('Nicht-ASCII-Geschwistername wird nicht unterstuetzt.');
+  end;
+
+  function CountOf(PersonNumber: LongInt): Integer;
+  begin
+    if not Counts.TryGetValue(PersonNumber, Result) then Result := 0;
+  end;
+
+  procedure ResolveParent(var ParentInfo: TConfiguredParentInfo);
+  begin
+    if ParentInfo.Status <> cprNotFound then Exit;
+    case CountOf(ParentInfo.Number) of
+      0: ParentInfo.Status := cprNotFound;
+      1: ParentInfo.Status := cprFound;
+      else ParentInfo.Status := cprAmbiguous;
+    end;
+  end;
+
+begin
+  Result := cssUnavailable;
+  AFather := cprUnavailable;
+  AMother := cprUnavailable;
+  ASiblings := nil;
+  AAmbiguousRows := False;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then Exit;
+  if FConfiguredSelectionQuery.IsEmpty then Exit(cssNoPerson);
+  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if NumberField.IsNull then Exit(cssInvalidPerson);
+  CurrentNumber := NumberField.AsLargeInt;
+  if (CurrentNumber <= 0) or (CurrentNumber > High(LongInt)) then
+    Exit(cssInvalidPerson);
+  Father := ConfiguredParentReference(FConfiguredSelectionQuery, cpFather);
+  Mother := ConfiguredParentReference(FConfiguredSelectionQuery, cpMother);
+  Counts := TPersonNumberCounts.Create;
+  try
+    Lookup := TSQLQuery.Create(Self);
+    try
+      Lookup.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Lookup.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Lookup.ReadOnly := True;
+      Lookup.SQL.Assign(FConfiguredSelectionQuery.SQL);
+      Lookup.Open;
+      NumberField := Lookup.FieldByName('Nummer');
+      FatherField := Lookup.FindField('Vater');
+      MotherField := Lookup.FindField('Mutter');
+      if (Father.Status = cprNotFound) and not IntegerField(FatherField) then
+        if FatherField = nil then Father.Status := cprFieldMissing
+        else Father.Status := cprInvalid;
+      if (Mother.Status = cprNotFound) and not IntegerField(MotherField) then
+        if MotherField = nil then Mother.Status := cprFieldMissing
+        else Mother.Status := cprInvalid;
+      SurnameField := Lookup.FieldByName('Name');
+      GivenNamesField := Lookup.FieldByName('Vornamen');
+      CandidateCount := 0;
+      while not Lookup.EOF do
+      begin
+        if not NumberField.IsNull then
+        begin
+          Number := NumberField.AsLargeInt;
+          if (Number > 0) and (Number <= High(LongInt)) then
+          begin
+            if Counts.TryGetValue(LongInt(Number), Occurrences) then
+              Counts.Items[LongInt(Number)] := Occurrences + 1
+            else
+              Counts.Add(LongInt(Number), 1);
+            SharedFather := MatchesParent(FatherField, Father, Number);
+            SharedMother := MatchesParent(MotherField, Mother, Number);
+            if (Number <> CurrentNumber) and (SharedFather or SharedMother) then
+            begin
+              if CandidateCount = Length(Candidates) then
+                SetLength(Candidates, CandidateCount * 2 + 8);
+              Candidates[CandidateCount].Number := LongInt(Number);
+              Candidates[CandidateCount].Surname := SafeText(SurnameField);
+              Candidates[CandidateCount].GivenNames := SafeText(GivenNamesField);
+              Candidates[CandidateCount].SharedFather := SharedFather;
+              Candidates[CandidateCount].SharedMother := SharedMother;
+              Inc(CandidateCount);
+            end;
+          end;
+        end;
+        Lookup.Next;
+      end;
+    finally
+      Lookup.Free;
+    end;
+    if CountOf(LongInt(CurrentNumber)) <> 1 then
+      Exit(cssAmbiguousPerson);
+    ResolveParent(Father);
+    ResolveParent(Mother);
+    RowCount := 0;
+    SetLength(Rows, CandidateCount);
+    for I := 0 to CandidateCount - 1 do
+    begin
+      Candidates[I].SharedFather := Candidates[I].SharedFather and
+        (Father.Status = cprFound);
+      Candidates[I].SharedMother := Candidates[I].SharedMother and
+        (Mother.Status = cprFound);
+      if not (Candidates[I].SharedFather or Candidates[I].SharedMother) then
+        Continue;
+      if CountOf(Candidates[I].Number) <> 1 then
+      begin
+        AAmbiguousRows := True;
+        Continue;
+      end;
+      Rows[RowCount] := Candidates[I];
+      Inc(RowCount);
+    end;
+    SetLength(Rows, RowCount);
+    AFather := Father.Status;
+    AMother := Mother.Status;
+    ASiblings := Rows;
+    Result := cssAvailable;
+  finally
+    Counts.Free;
+  end;
 end;
 
 function TGenealogyDataModule.SelectConfiguredPersonName(ASource: TDataSource;

@@ -123,12 +123,14 @@ begin
     GenealogyDataModuleAccess.TemporaryDataModule :=
       CreateTemporaryDataModuleAdapter(DataModule2);
     Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
+    Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
     try
       SelectionSource := DataModule2.OpenConfiguredPersonSelection;
       Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
       Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
       Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
       Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
+      Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
       Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
     except
       on E: Exception do
