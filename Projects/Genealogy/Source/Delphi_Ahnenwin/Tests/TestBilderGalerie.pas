@@ -8,7 +8,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Windows, Forms, Controls, Graphics,
-  ExtCtrls, JPEG, AHNBilderGalerie;
+  ExtCtrls, JPEG, AHNBilderGalerie, AHNBilderGalerieSignale, AHNBilderGalerieVM;
 
 type
   TBilderGalerieTests = class(TTestCase)
@@ -16,6 +16,9 @@ type
     FTemp: string;
     FBilder: string;
     FFrame: TBilderGalerieFrame;
+    FVM: TBilderGalerieViewModel;
+    FKontext: TBilderGalerieKontextListe;
+    FVerlassen: TBilderGalerieVerlassenListe;
     FFrageAntwort: Boolean;
     FFrageAnzahl: Integer;
     FFrageText: string;
@@ -184,12 +187,30 @@ begin
   FAktualisierungsDatei := '';
   FAktualisierungsSender := nil;
   FFrame := TBilderGalerieFrame.Create(nil);
+  FKontext := TBilderGalerieKontextListe.Create;
+  FVerlassen := TBilderGalerieVerlassenListe.Create;
+  FVM := TBilderGalerieViewModel.Create(0);
+  { Dieselbe Kette wie in FormCreate/VerdrahteGalerieSignale, nur ohne Host. }
+  FVM.AbonniereKontext(FKontext);
+  FVM.AbonniereVerlassen(FVerlassen);
+  FVM.AbonniereKlick(FFrame.KlickEreignisse);
+  FFrame.VerbindeViewModel(FVM);
+  FVM.AktionFrage.Abonnieren(TauschFragen);
+  FVM.AktionAnzeige.Abonnieren(TauschAbgeschlossen);
 end;
 
 procedure TBilderGalerieTests.TearDown;
 begin
+  { Erst abbestellen, bevor das VM mit dem Frame freigegeben wird. }
+  FVM.AktionFrage.Abbestellen(TauschFragen);
+  FVM.AktionAnzeige.Abbestellen(TauschAbgeschlossen);
   FFrame.Free;
   FFrame := nil;
+  FVM := nil;
+  FVerlassen.Free;
+  FVerlassen := nil;
+  FKontext.Free;
+  FKontext := nil;
   LoescheTestOrdner;
   inherited TearDown;
 end;
@@ -220,17 +241,28 @@ begin
 end;
 
 procedure TBilderGalerieTests.TestHostVerdrahtetBeideTauschCallbacks;
+var
+  frageHandler: TBilderGalerieFrageEreignis;
 begin
-  { Reproduce the host's guarded TabSheet9Show registration without creating
-    Form1 or touching DataModule2. }
-  if not Assigned(FFrame.OnTauschFragen) then
-  begin
-    FFrame.OnTauschFragen := TauschFragen;
-    FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
-  end;
-  Check(Assigned(FFrame.OnTauschFragen), 'Host muss die Dialogfrage binden');
-  Check(Assigned(FFrame.OnTauschAbgeschlossen),
-    'Host muss die Image1-Refresh-Rueckmeldung binden');
+  { Schritt 7: der Host bindet keine 1:1-Callbacks mehr auf den View, sondern
+    abonniert die Rueckweg-Listen des ViewModels. Der Abonnent gehoert dem
+    Test-Host (dieser Testklasse), nicht dem Frame oder dem VM. }
+  Check(FFrame.VM = FVM, 'Frame besitzt das verdrahtete ViewModel');
+  Check(FVM.AktionFrage.Enthaelt(TauschFragen),
+    'Dialogfrage ist auf der Aktionsliste des VMs abonniert');
+  Check(FVM.AktionAnzeige.Enthaelt(TauschAbgeschlossen),
+    'Image1-Refresh ist auf der Aktionsliste des VMs abonniert');
+  frageHandler := TauschFragen;
+  Check(TMethod(frageHandler).Data = Self,
+    'Abonnent gehoert dem Host, nicht dem View');
+  Check(FVM.AktionTexte.Enthaelt(FFrame.ViewTextAusfuehren),
+    'View abonniert die Text-Aktion des VMs');
+  Check(FVM.AktionBilder.Enthaelt(FFrame.ViewBilderAusfuehren),
+    'View abonniert die Bilder-Aktion des VMs');
+  Check(FVM.AktionTausch.Enthaelt(FFrame.ViewTauschAusfuehren),
+    'View abonniert die Tausch-Aktion des VMs');
+  Check(FFrame.KlickEreignisse.Enthaelt(FVM.KlickEingetroffen),
+    'VM abonniert die Klick-Liste des Views');
 end;
 
 procedure TBilderGalerieTests.TestLiestBilderInHistorischerSlotreihenfolge;
@@ -288,8 +320,6 @@ end;
 
 procedure TBilderGalerieTests.TestKlicksProtokollierenErsteUndZweiteAuswahl;
 begin
-  FFrame.OnTauschFragen := TauschFragen;
-  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(26).Hint := FBilder + 'b7z.jpg';
   BildSlot(2).OnClick(BildSlot(2));
@@ -324,8 +354,6 @@ begin
   ErzeugeJpeg('b7a.jpg', clRed);
   ErzeugeJpeg('b7b.jpg', clBlue);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
-  FFrame.OnTauschFragen := TauschFragen;
-  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   FFrageAntwort := False;
   vorherA := DateiBytes(FBilder + 'b7a.jpg');
   vorherB := DateiBytes(FBilder + 'b7b.jpg');
@@ -349,8 +377,6 @@ begin
   ErzeugeJpeg('b7a.jpg', clRed);
   ErzeugeJpeg('b7b.jpg', clBlue);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
-  FFrame.OnTauschFragen := TauschFragen;
-  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   FFrageAntwort := True;
 
   BildSlot(2).OnClick(BildSlot(2));
@@ -374,7 +400,6 @@ end;
 
 procedure TBilderGalerieTests.TestDerselbeBildslotWirdAlsZweiterKlickGewertet;
 begin
-  FFrame.OnTauschFragen := TauschFragen;
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(2).OnClick(BildSlot(2));
   BildSlot(2).OnClick(BildSlot(2));
@@ -386,6 +411,8 @@ end;
 
 procedure TBilderGalerieTests.TestZweiteAuswahlOhneHandlerWirdZurueckgesetzt;
 begin
+  { Ohne Abonnent bleibt die VM-Antwort False (Original: kein Callback). }
+  FVM.AktionFrage.Abbestellen(TauschFragen);
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(3).Hint := FBilder + 'b7b.jpg';
   BildSlot(2).OnClick(BildSlot(2));

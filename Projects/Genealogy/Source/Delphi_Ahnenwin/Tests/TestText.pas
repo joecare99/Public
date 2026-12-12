@@ -4,13 +4,14 @@ unit TestText;
 
   Reine Frame- und ViewModel-Faelle: echtes Frame-DFM, keine BDE, keine
   Produktivdaten. Das Frame-DFM enthaelt bewusst keine DataSource-Bindung;
-  die injiziert der Host (Tests/TestTextHost.pas im Golden-Rumpf). }
+  die injiziert der Host (Tests/TestTextHost.pas im Golden-Rumpf). Schritt 5
+  prueft Titel und Memo-Exit ueber die Ereigniskette ohne Form1. }
 
 interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls,
-  AHNText, AHNTextVM;
+  AHNText, AHNTextVM, AHNTextSignale;
 
 type
   TTextTests = class(TTestCase)
@@ -18,7 +19,13 @@ type
     FFrame: TTextFrame;
     FRufAnzahl: Integer;
     FRufSender: TObject;
+    FTitelRufe: Integer;
+    FTitelText: AnsiString;
+    FKlickRufe: Integer;
+    FKlickSender: TObject;
     procedure MemoVerlassen(Sender: TObject);
+    procedure TitelMelder(Sender: TObject; const AText: AnsiString);
+    procedure KlickMelder(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -27,7 +34,10 @@ type
     procedure TestTitelPrioritaet;
     procedure TestTitelTrimUndRohwert;
     procedure TestSetzeTitel;
-    procedure TestMemoExitCallback;
+    procedure TestMemoExitMeldung;
+    procedure TestTitelRohdatenWerdenZurAktion;
+    procedure TestTitelAktionErreichtView;
+    procedure TestMemoExitKette;
   end;
 
 implementation
@@ -38,6 +48,18 @@ begin
   FRufSender := Sender;
 end;
 
+procedure TTextTests.TitelMelder(Sender: TObject; const AText: AnsiString);
+begin
+  Inc(FTitelRufe);
+  FTitelText := AText;
+end;
+
+procedure TTextTests.KlickMelder(Sender: TObject);
+begin
+  Inc(FKlickRufe);
+  FKlickSender := Sender;
+end;
+
 procedure TTextTests.SetUp;
 begin
   inherited SetUp;
@@ -45,6 +67,10 @@ begin
   FFrame := TTextFrame.Create(nil);
   FRufAnzahl := 0;
   FRufSender := nil;
+  FTitelRufe := 0;
+  FTitelText := '';
+  FKlickRufe := 0;
+  FKlickSender := nil;
 end;
 
 procedure TTextTests.TearDown;
@@ -105,15 +131,65 @@ begin
     'Titel steht im Label des Frames');
 end;
 
-procedure TTextTests.TestMemoExitCallback;
+procedure TTextTests.TestMemoExitMeldung;
 begin
-  FFrame.OnMemoExit := MemoVerlassen;
-  FFrame.MemoExit(nil);
+  FFrame.MemoExitEreignisse.Abonnieren(MemoVerlassen);
+  FFrame.DBMemo1.OnExit(FFrame.DBMemo1);
   Check(FRufAnzahl = 1, 'Ein Exit meldet genau einmal');
-  Check(FRufSender = FFrame, 'Sender ist der Frame');
-  FFrame.OnMemoExit := nil;
-  FFrame.MemoExit(nil);
-  Check(FRufAnzahl = 1, 'Ohne Host-Callback bleibt es still');
+  Check(FRufSender = FFrame.DBMemo1, 'Sender ist das Memo, nicht der Frame');
+  FFrame.MemoExitEreignisse.Abbestellen(MemoVerlassen);
+  FFrame.DBMemo1.OnExit(FFrame.DBMemo1);
+  Check(FRufAnzahl = 1, 'Abbestellter Empfaenger wird nicht mehr gerufen');
+  CheckEquals(0, FFrame.MemoExitEreignisse.Anzahl, 'Liste ist danach leer');
+end;
+
+procedure TTextTests.TestTitelRohdatenWerdenZurAktion;
+var
+  vm: TTextViewModel;
+begin
+  vm := TTextViewModel.Create(0);
+  try
+    vm.AktionTexte.Abonnieren(TitelMelder);
+    vm.TitelEingetroffen(nil, 'CARE', 'Joe', '', '1972', '', '');
+    CheckEquals(1, FTitelRufe, 'Genau eine Titel-Aktion gemeldet');
+    CheckEquals('Text zu:  CARE Joe ~ 1972', FTitelText,
+      'Satz wurde im VM gebaut (Trim-Regel, Rohwert)');
+  finally
+    vm.Free;
+  end;
+end;
+
+procedure TTextTests.TestTitelAktionErreichtView;
+var
+  vm: TTextViewModel;
+  textHandler: TTextTextEreignis;
+begin
+  vm := TTextViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  Check(FFrame.VM = vm, 'Der View kennt sein ViewModel');
+  textHandler := FFrame.ViewTitelAusfuehren;
+  Check(vm.AktionTexte.Enthaelt(TMethod(textHandler).Code,
+    TMethod(textHandler).Data), 'Der View steht in der Titel-Aktionsliste');
+  vm.TitelEingetroffen(nil, 'CARE', 'Joe', ' 1971 ', '', '', '');
+  CheckEquals('Text zu:  CARE Joe *  1971 ', FFrame.Label21.Caption,
+    'Der View setzt den gemeldeten Titel selbst in sein Label');
+end;
+
+procedure TTextTests.TestMemoExitKette;
+var
+  vm: TTextViewModel;
+  vmHandler: TTextMemoExitEreignis;
+begin
+  vm := TTextViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  vm.AbonniereMemoExit(FFrame.MemoExitEreignisse);
+  vm.AktionMemoExits.Abonnieren(KlickMelder);
+  FFrame.MemoExitEreignisse.Melden(FFrame.DBMemo1);
+  CheckEquals(1, FKlickRufe, 'Der Exit erreicht die Aktionsliste des VMs');
+  Check(FKlickSender = FFrame.DBMemo1, 'Der Sender bleibt das Memo');
+  vmHandler := vm.MemoExitEingetroffen;
+  Check(FFrame.MemoExitEreignisse.Enthaelt(TMethod(vmHandler).Code,
+    TMethod(vmHandler).Data), 'Das ViewModel steht in der Exit-Liste des Views');
 end;
 
 initialization

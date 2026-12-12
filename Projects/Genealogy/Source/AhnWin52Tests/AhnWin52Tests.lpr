@@ -119,6 +119,7 @@ uses
   tst_AHW52_Unit18ComboBoxExitTests,
   tst_AHW52_Unit18CounterCallbackTests,
   tst_AHW52_Unit18ExportWorkflowTests,
+  tst_AHW52_Unit18ExportSourceLifetimeTests,
   tst_AHW52_Unit18SaveButtonWorkflowTests,
   tst_AHW52_Unit18SaveDialogWorkflowTests,
   tst_AHW52_Unit18StringNormalizerTests,

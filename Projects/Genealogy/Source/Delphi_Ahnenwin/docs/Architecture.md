@@ -185,9 +185,10 @@ Abnahme nach dem heutigen Zielbild.
 Dateioperationen der Personenanzeige liegen im Service `AHNBildService.pas`;
 `TAnzeigeViewModel.PersonenbildArt` delegiert dorthin und bereitet JPG-/
 BMP-Kandidaten sowie den Original-Zaehler auf. `TForm1` aktualisiert nur
-`Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (Bildgalerie
-`TabSheet9Show`, `bild_entf`, `bmpjpg1Click`) bleiben bewusst in der View.
-Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach der Eventnamen-Korrektur: 137 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach dem E1-Paarlauf und der Korrektur der Skalierung beider Kalender am 2026-12-09: 141 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler); neuer Gate `Tests/TestKalender.pas` mit vier Faellen. Nach dem W3-Folgeschritt am 2026-12-10 (Frame/ViewModel des Geschwister-Tabs): 150 Unit-Tests plus 10 Golden-Integrationstests (0 Fehler), StreamCheck 42/42. Nach dem Text-Tab am selben Tag: 155 Unit-Tests plus 13 Golden-Integrationstests (0 Fehler), StreamCheck 43/43. Nach den Tabs 7/8 (versteckte Suche und Adresse) am selben Tag: 166 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach dem ersten Schritt der W3-Zielarchitektur (SetFocus der Suche per Ereigniskette): 168 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45.
+`Image1` und `UpDown1`. Nicht gleichartige Bildbloecke (`bild_entf`,
+`bmpjpg1Click`) bleiben bewusst in der View; `TabSheet9Show` der Bildgalerie
+laeuft seit Schritt 7 ueber die Ereigniskette.
+Vor dem W3-Pilot umfasste die DUnit-Suite 109 Unit-Tests plus 3 Golden-Integrationstests (2026-12-06). Nach dem W3-Frame-Pilot und dem Host-Gate: 120 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Mit dem O3-Namenspilot (Unit14) am 2026-12-08: 123 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den vier benachbarten Listenformularen am selben Tag: 127 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den drei Umbenennen-Dialogen: 130 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach den sechs kleinen Dialogen: 136 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach der Eventnamen-Korrektur: 137 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler). Nach dem E1-Paarlauf und der Korrektur der Skalierung beider Kalender am 2026-12-09: 141 Unit-Tests plus 8 Golden-Integrationstests (0 Fehler); neuer Gate `Tests/TestKalender.pas` mit vier Faellen. Nach dem W3-Folgeschritt am 2026-12-10 (Frame/ViewModel des Geschwister-Tabs): 150 Unit-Tests plus 10 Golden-Integrationstests (0 Fehler), StreamCheck 42/42. Nach dem Text-Tab am selben Tag: 155 Unit-Tests plus 13 Golden-Integrationstests (0 Fehler), StreamCheck 43/43. Nach den Tabs 7/8 (versteckte Suche und Adresse) am selben Tag: 166 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach dem ersten Schritt der W3-Zielarchitektur (SetFocus der Suche per Ereigniskette): 168 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 2 (Abonnentenlisten statt 1:1-Events, Abbestellung bei Deaktivierung): 169 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 3 (Titel, DataSource und Doppelklick der Suche auf derselben Kette): 173 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 4 (Adresse: Titel und Ort-Exit auf derselben Kette): 176 Unit-Tests plus 19 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 5 (Text: Titel und Memo-Exit auf derselben Kette): 179 Unit-Tests plus 20 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 6 (Geschwister, 2026-12-11): 185 Unit-Tests plus 23 Golden-Integrationstests (0 Fehler), StreamCheck 45/45. Nach Schritt 7 (Bildergalerie, 2026-12-12): 191 Unit-Tests plus 23 Golden-Integrationstests (0 Fehler), StreamCheck 45/45.
 
 **Testbarkeitsgrenze (W1, W2 und W3 abgenommen 2026-12-06):** Neue und
 geaenderte Logik erhaelt benannte DUnit-Gates. Der Dialogablauf der
@@ -309,10 +310,166 @@ neutralen Typen `TSucheZustand`/`TSucheZustandEreignis` und
 `ViewAktionAusfuehren` aus und besitzt das ViewModel (`VerbindeViewModel`).
 `Units/AHNSucheVerdrahtung.pas` ist die einzige Stelle, die Host, VM und
 View kennt; der Host ruft nur `VerdrahteSucheSignale`. Die übrigen
-Suche-Pfade (Titel, `DataSource`, Doppelklick) bleiben zunächst bei den
-bisherigen Host-Wrappern und sind als nächste Schritte vermerkt.
+Suche-Pfade (Titel, `DataSource`, Doppelklick) blieben zunächst bei den
+bisherigen Host-Wrappern und wurden in Schritt 3 abgelöst.
 `Tests/TestSuche.pas` (zwei neue Fälle) und `Tests/TestSucheHost.pas`
 (prüft die Ereigniskette per `TMethod`) sichern den Übergang.
+
+**Schritt 2 (Abonnentenlisten):** Delphi-Methoden-Events sind 1:1; für
+mehrere Abonnenten und eine saubere Deaktivierung reicht ein `TMethod`
+nicht aus. Neu `Units/AHNEreignisListe.pas` mit `TMulticastEreignis` als
+wiederverwendbarer Liste (`Abonnieren`, `Abbestellen`, `Enthaelt`, `Anzahl`,
+`Leeren`); Benachrichtigungen laufen über eine Kopie der Liste, damit sich
+ein Handler während der Zustellung selbst abbestellen kann. In
+`AHNSucheSignale.pas` gibt es die typisierten Ableitungen
+`TSucheZustandListe` und `TSucheAktionListe`. Der Host besitzt jetzt
+`FSucheZustand` (kein Single-Event mehr), das ViewModel `FAktion`, und
+beide Seiten tragen sich in `Destroy` aus der jeweils fremden Liste aus,
+bevor sie sich deaktivieren: `TForm1.Destroy` gibt die Komponenten (damit
+den Such-Frame) frei und erst danach die Liste; `TSucheFrame.Destroy`
+bestellt sich von `FVM.AktionEreignisse` ab, bevor es das VM freigibt;
+`TSucheViewModel.AbonniereZustand`/`Destroy` halten die Host-Liste. Die
+Liste ist ein einfaches `TObject`, daher bleibt `TForm1` bei 377
+streamenden Komponenten. Ein neuer Fall in `Tests/TestSuche.pas` prüft
+Abonnement, Abbestellung und Benachrichtigung; das Golden-Gate
+prüft beide Listen per `TMethod`-Vergleich.
+
+**Schritt 3 (Suche, Titel/DataSource/Doppelklick):** Die verbleibenden
+direkten Host-Zugriffe auf den Such-View sind entfernt. `AHNSucheSignale.pas`
+enthält jetzt die neutrale Indexkonstante `SUCHE_INDEX_NAME = 'namgeb'`
+(Host und VM nutzen sie, ohne sich zu kennen), `TSucheTitelArt` mit den
+fünf Titelformen, `TSucheTextListe`, `TSucheQuellenListe` und
+`TSucheDoppelklickListe`. Der Host besitzt `FSucheTitel` und
+`FSucheQuelle` und meldet `MeldeSucheTitel` / `MeldeSucheQuelle`; er
+verwendet nicht einmal mehr `TSucheViewModel.IndexName` oder eine der
+`Titel*`-Funktionen. Das ViewModel abonniert die drei Listen
+(`AbonniereTitel`, `AbonniereQuelle`, zusätzlich zu `AbonniereZustand`),
+baut den Titel in `TitelAus` aus den Rohdaten und meldet ihn über
+`AktionTexte`; die Datenquelle wandert als neutrales `Pointer`-Payload
+über `AktionQuellen`. Der View abonniert beide Aktionslisten und führt
+`Label27.Caption` und `DBGrid2.DataSource` selbst aus. Der Doppelklick
+läuft in Gegenrichtung: `TSucheFrame` meldet ihn auf
+`DoppelklickEreignisse`, das ViewModel abonniert die Liste und gibt den
+ursprünglichen `Sender` (das Grid) über `AktionDoppelklicks` an den
+Host-Handler `DBGrid2DblClick` weiter. Nur `AHNSucheVerdrahtung.pas`
+kennt alle drei Seiten. `TForm1.Destroy` gibt die drei Host-Listen erst
+nach `inherited Destroy` frei; `TSucheFrame.Destroy` bestellt sich von
+allen drei Aktionslisten ab, bevor es das VM freigibt, und das VM
+bestellt sich in `Destroy` von allen vier fremden Listen ab. Vier neue
+Fälle in `Tests/TestSuche.pas` und das erweiterte Golden-Gate
+(`Tests/TestSucheHost.pas`) prüfen die komplette Kette per `TMethod`.
+
+**Schritt 4 (Adresse, Titel/Ort-Exit):** Das letzte direkte Event des Hosts
+auf einem Frame (`AdresseFrame.OnOrtExit := ComboBox4Exit`) und der
+`SetzeTitel`-Aufruf in `TabSheet8Enter` sind entfernt. Neu ist
+`Units/AHNAdresseSignale.pas` mit `TAdresseTitelListe` (Rohdaten Name und
+Vorname), `TAdresseTextListe` (fertiger Satz) und
+`TAdresseOrtExitListe` (nur Sender). Der Host besitzt `FAdresseTitel` und
+meldet über `MeldeAdresseTitel`; er kennt das ViewModel nicht mehr. Das
+ViewModel abonniert die Host- und die View-Liste, baut den unveränderten
+Titel `Adresse von: <UPPERCASE-Name> <Vorname>` und meldet ihn über
+`AktionTexte`; der View setzt `Label78.Caption` selbst. Der Ort-Exit läuft
+zurück über `TAdresseFrame.OrtExitEreignisse` →
+`TAdresseViewModel.AktionOrtExits` → `Form1.ComboBox4Exit`, mit der
+Ort-Kombo als Sender. Die DataSource1/DataField-Injektion bleibt wie
+bisher ausdrücklich beim Host (querverweisende Aliase `DBEdit1`,
+`ComboBox26`). Nur `AHNAdresseVerdrahtung.pas` kennt alle drei Seiten.
+`TAdresseFrame.Destroy` bestellt sich von der Titel-Aktionsliste ab,
+das ViewModel von beiden fremden Listen; `TForm1.Destroy` gibt
+`FAdresseTitel` nach `inherited Destroy` frei. Drei neue Fälle in
+`Tests/TestAdresse.pas` und das erweiterte Golden-Gate
+(`Tests/TestAdresseHost.pas`) prüfen die Kette per `TMethod`.
+
+**Schritt 5 (Text, Titel/Memo-Exit):** Auch im Text-Tab verbanden zwei
+direkte Member-Zugriffe Host und View: der `SetzeTitel`-Aufruf in
+`TabSheet6Enter` und die Zuweisung
+`TextFrame.OnMemoExit := TextMemoVerlassen` in `VerdrahteTextFrame`.
+Neu ist `Units/AHNTextSignale.pas` mit `TTextTitelListe` (die sechs
+Rohdaten Name, Vorname, Geburts-, Tauf-, Sterbe-, Begräbnisjahr),
+`TTextTextListe` (fertiger Satz) und `TTextMemoExitListe` (nur Sender,
+das Memo). Der Host besitzt `FTextTitel` und meldet über
+`MeldeTextTitel`; er kennt das ViewModel nicht mehr (weder den
+statischen Titelaufruf noch den direkten Host-Handler auf den View).
+Das ViewModel abonniert die Host- und die View-Liste, baut den
+unveränderten Satz `Text zu:  <Name> <Vorname>[ * <Geb>| ~ <Tauf>|
++ <St>| # <Beg>]` (mit Trim-Prüfung, aber Rohwert-Ausgabe) und meldet
+ihn über `AktionTexte`; der View setzt `Label21.Caption` selbst. Den
+Memo-Exit reicht das VM über `AktionMemoExits` an
+`Form1.TextMemoVerlassen` (006180D0 mit `speich1`), mit dem Memo als
+Sender; `TextMemoVerlassen` wurde deshalb in den `published`-Bereich
+des Hosts verlegt, damit die neutrale Verdrahtung darauf zugreifen
+kann. Die DBMemo1-DataSource/DataField-Injektion und der DBMemo1-Alias
+(//408) bleiben ausdrücklich beim Host. Nur `AHNTextVerdrahtung.pas`
+kennt alle drei Seiten. `TTextFrame.Destroy` bestellt sich von der
+Titel-Aktionsliste ab; das ViewModel von beiden fremden Listen;
+`TForm1.Destroy` gibt `FTextTitel` nach `inherited Destroy` frei.
+Auch die Reihenfolge in `FormCreate` wurde angepasst: `FTextTitel` wird jetzt
+vor `VerdrahteTextFrame` erschaffen (der Verdrahtung fehlt sonst die Liste).
+Drei neue Fälle in `Tests/TestText.pas` (
+`TestMemoExitMeldung` statt `TestMemoExitCallback`,
+`TestTitelRohdatenWerdenZurAktion`, `TestTitelAktionErreichtView`,
+`TestMemoExitKette`) und das erweiterte Golden-Gate
+(`Tests/TestTextHost.pas`, nun vier Fälle) prüfen die Kette per
+`TMethod` sowie mit einer Live-Probe (Memo-Exit ⇒ Speicherver).
+
+**Schritt 6 (Geschwister, Titel/Zeilen/Leerung/Geometrie/Doppelklick):** Als
+letzter der nachgezogenen Tabs laufen jetzt alle sechs Ereigniswege des
+Geschwister-Frames ueber die Kette Host -> Ereignis -> ViewModel -> Aktion ->
+View. `Units/AHNGeschwisterSignale.pas` enthaelt die 13 neutralen, typisierten
+Abonnentenlisten, den Datensatz `TGeschwisterZeile` und die kettenneutrale
+`AnhaengeNummerKette`; keine dieser Typen kennt Host, VM oder View. Der Host
+besitzt die sechs Listen und meldet in `FormCreate`/`TabSheet5Enter` nur
+Rohdaten (`MeldeGeschwisterTitel`, `MeldeGeschwisterZeilen`, Leerung,
+`MeldeGeschwisterSpaltenbreiten`, `MeldeGeschwisterZeilenhoehe`). Das
+ViewModel baut den Titel, die sechsstelligen Nummernketten und die G/H/S-
+Kennung (als Klassenmethode; das lokale `kennText` vermeidet eine
+Namensueberschattung) und reicht Aktionen an den View weiter. Der
+Doppelklick laeuft zurueck View -> VM -> Host (`GeschwisterPersonOeffnen`
+mit `StrToInt`/`FindKey`/`anzeigen`), der Sender bleibt wie im alten
+Host-Callback der Frame. `TForm1.VerdrahteGeschwisterFrame` (in `FormCreate`)
+ruft `VerdrahteGeschwisterSignale`; `AHNGeschwisterVerdrahtung.pas` ist die
+einzige Einheit, die Host, ViewModel und View kennt. `FormCreate` replays die
+originale Spaltenbreiten-Ableitung aus der Grid-Breite (Faktoren
+1.3/4.5/1.2/1.2/1.5), deshalb prueft das Host-Gate die Live-Werte und das
+reine Frame-Gate die im DFM abgelegten Werte (54/245/64/64/33). Die
+abonnierten Listen gehoeren dem ViewModel (`TMethod(...).Data = frame.VM`),
+nicht dem Host; Frame und VM bestellen sich vor der Deaktivierung ab. Sechs
+neue Faelle in `Tests/TestGeschwister.pas` und das auf fünf Fälle erweiterte
+`Tests/TestGeschwisterHost.pas` (fünf Fälle) sichern Titelkette, Zeilen, Leerung,
+Geometrie-Replay, Zeilenhöhe und Doppelklick per `TMethod` und Live-Probe.
+Wie in allen W3-Schritten wird `TabSheet7Enter` im Golden-Rumpf nicht
+aufgerufen (`EInvalidOperation` durch `DBGrid2.SetFocus` auf dem
+versteckten Tab).
+
+**Schritt 7 (Bildergalerie, 2026-12-12):** Mit der Bildergalerie ist der
+letzte der nachgezogenen Tabs auf die Ereigniskette umgestellt. Neu sind
+`Units/AHNBilderGalerieSignale.pas` (neun neutrale Abonnentenlisten, die
+Werttypen `TBilderGalerieBild`/`TBilderGalerieAuswahl`/`TBilderGalerieTausch`
+und die Boolean-Funktion `TBilderGalerieFrageEreignis` fuer die Ja/Nein-
+Rueckfrage), `Units/AHNBilderGalerieVM.pas` und
+`Units/AHNBilderGalerieVerdrahtung.pas`. Der Host besitzt
+`FGalerieKontext`/`FGalerieVerlassen` und meldet in `TabSheet9Show`/
+`TabSheet9Exit` nur Rohdaten; er setzt keine 1:1-Callbacks mehr auf den View
+und ruft `ZeigeBilder`/`BeimVerlassen` nicht mehr direkt auf. Das ViewModel
+baut den Ueberschriftentext mit `UmlautObercase`, den historischen Scan
+`a..y` mit `Slot = Ord(Zeichen) - Ord('a') + 2`, die Auswahlbeschriftungen,
+die Frage `Bild N und Bild M vertauschen ?` und die Reihenfolge der beiden
+`SaveToFile`-Aufrufe. Der Klick geht zurueck View -> VM -> Host: die
+`TBilderGalerieFrame`-Klickliste meldet Slot und Hint, das VM meldet die
+Frage an `Form1.GalerieTauschBestaetigen` (publiziert, originale Dialog-
+parameter unveraendert) und nach Ja den Refresh an
+`Form1.GalerieTauschAbgeschlossen` (`Image1`). Die Beschriftungsfelder
+werden ueber eine Feldermenge geschrieben, damit das Originalverhalten
+erhalten bleibt: beim Eintritt nur Label94/Label98 leeren, nach einem Klick
+alle fuenf. Verdrahtet wird nur in `FormCreate` ueber
+`VerdrahteBilderGalerieFrame`. `Image22` wird weiter zweimal versteckt,
+`Image26` beim Eintritt nicht angefasst und beim Verlassen nicht geleert;
+`bild_entf` und `bmpjpg1Click` bleiben bewusst in der View. Sechs neue
+Faelle in `Tests/TestBilderGalerieVM.pas` und das umgestellte
+`Tests/TestBilderGalerie.pas`/`Tests/TestGalerieHost.pas` sichern Regeln und
+Kette per `TMethod` und Live-Probe. `Tests/TestBilderGalerie.pas` hat unver-
+aendert 11 Faelle, das Host-Gate weiter vier. Kein visueller Original-
+vergleich; E1 bleibt getrennt.
 
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)

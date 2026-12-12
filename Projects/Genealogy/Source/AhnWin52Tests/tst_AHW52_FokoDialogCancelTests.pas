@@ -12,6 +12,13 @@ type
   published
     procedure TestLookupClickFocusesMemberNumberEdit;
     procedure TestActivationAssignsFokoAssociationListSource;
+    procedure TestActivationRefusesDifferentModuleAndRestoresOld;
+    procedure TestStreamedDialogRefusesSourceChange;
+    procedure TestActivationRejectsMissingSourceAndCanRetry;
+    procedure TestActivationDetectsExternallyReboundLookup;
+    procedure TestFailedInitialBindingRequiresNewDialog;
+    procedure TestDestroyedSourceRequiresNewDialog;
+    procedure TestDialogDestructionKeepsBorrowedSource;
     procedure TestCancelButtonSetsCancelModalResult;
     procedure TestUnboundCounterIncrement;
     procedure TestUnboundCounterDecrement;
@@ -20,7 +27,313 @@ type
 implementation
 
 uses
-  SysUtils, Controls, DB, DBCtrls, StdCtrls, GenealogyDataModule, Unit20;
+  Classes, SysUtils, Controls, DB, BufDataset, DBCtrls, StdCtrls, GenealogyDataModule,
+  Unit20;
+
+function CreateSyntheticModule(const Value: string): TGenealogyDataModule;
+var
+  dataSet: TBufDataset;
+begin
+  Result := TGenealogyDataModule.CreateNew(nil);
+  try
+    dataSet := TBufDataset.Create(Result);
+    dataSet.FieldDefs.Add('TX', ftString, 40);
+    dataSet.CreateDataset;
+    dataSet.AppendRecord([Value]);
+    Result.DataSource19 := TDataSource.Create(Result);
+    Result.DataSource19.DataSet := dataSet;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+function CreateSyntheticDialog: TForm20;
+begin
+  Result := TForm20.CreateNew(nil);
+  try
+    Result.dblookupcombobox1 := TDBLookupComboBox.Create(Result);
+    Result.dblookupcombobox1.Parent := Result;
+    Result.dblookupcombobox1.KeyField := 'TX';
+    Result.dblookupcombobox1.ListField := 'TX';
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestActivationRefusesDifferentModuleAndRestoresOld;
+var
+  oldModule, newModule, previousModule: TGenealogyDataModule;
+  dialog: TForm20;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  oldModule := nil;
+  newModule := nil;
+  dialog := nil;
+  try
+    oldModule := CreateSyntheticModule('old');
+    newModule := CreateSyntheticModule('new');
+    dialog := CreateSyntheticDialog;
+    DataModule2 := oldModule;
+    dialog.FormActivate(dialog);
+    DataModule2 := newModule;
+    rejected := False;
+    try
+      dialog.FormActivate(dialog);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('A bound dialog must refuse a different module source.', rejected);
+    AssertTrue('A refusal must preserve the old source.',
+      dialog.dblookupcombobox1.ListSource = oldModule.DataSource19);
+    AssertEquals('old', oldModule.DataSource19.DataSet.FieldByName('TX').AsString);
+    DataModule2 := oldModule;
+    dialog.FormActivate(dialog);
+    AssertTrue('The old source remains usable after restoration.',
+      dialog.dblookupcombobox1.ListSource = oldModule.DataSource19);
+    AssertEquals(Ord(dsBrowse), Ord(oldModule.DataSource19.DataSet.State));
+  finally
+    DataModule2 := previousModule;
+    dialog.Free;
+    newModule.Free;
+    oldModule.Free;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestActivationRejectsMissingSourceAndCanRetry;
+var
+  oldModule, missingModule, previousModule: TGenealogyDataModule;
+  dialog: TForm20;
+  rejected: Boolean;
+  attempt: Integer;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  oldModule := nil;
+  missingModule := nil;
+  dialog := nil;
+  try
+    oldModule := CreateSyntheticModule('old');
+    missingModule := TGenealogyDataModule.CreateNew(nil);
+    dialog := CreateSyntheticDialog;
+    for attempt := 0 to 1 do
+    begin
+      if attempt = 0 then DataModule2 := nil
+      else DataModule2 := missingModule;
+      rejected := False;
+      try
+        dialog.FormActivate(dialog);
+      except
+        on EInvalidOperation do rejected := True;
+      end;
+      AssertTrue('An unavailable module or source must be rejected.', rejected);
+      AssertTrue(dialog.dblookupcombobox1.ListSource = nil);
+    end;
+    DataModule2 := oldModule;
+    dialog.FormActivate(dialog);
+    DataModule2 := missingModule;
+    rejected := False;
+    try
+      dialog.FormActivate(dialog);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('An unavailable replacement must be rejected.', rejected);
+    AssertTrue('The existing source must remain bound.',
+      dialog.dblookupcombobox1.ListSource = oldModule.DataSource19);
+    DataModule2 := oldModule;
+    dialog.FormActivate(dialog);
+  finally
+    DataModule2 := previousModule;
+    dialog.Free;
+    missingModule.Free;
+    oldModule.Free;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestStreamedDialogRefusesSourceChange;
+var
+  oldModule, newModule, previousModule: TGenealogyDataModule;
+  dialog: TForm20;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  oldModule := nil;
+  newModule := nil;
+  dialog := nil;
+  try
+    oldModule := CreateSyntheticModule('old');
+    newModule := CreateSyntheticModule('new');
+    DataModule2 := oldModule;
+    dialog := TForm20.Create(nil);
+    AssertTrue('The streamed form must bind the activation handler.',
+      Assigned(dialog.OnActivate));
+    AssertEquals('TX', dialog.dblookupcombobox1.KeyField);
+    dialog.OnActivate(dialog);
+    DataModule2 := newModule;
+    rejected := False;
+    try
+      dialog.OnActivate(dialog);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('The streamed dialog must reject a different source.', rejected);
+    AssertTrue(dialog.dblookupcombobox1.ListSource = oldModule.DataSource19);
+  finally
+    DataModule2 := previousModule;
+    dialog.Free;
+    newModule.Free;
+    oldModule.Free;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestDestroyedSourceRequiresNewDialog;
+var
+  oldModule, newModule, previousModule: TGenealogyDataModule;
+  dialog, newDialog: TForm20;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  oldModule := nil;
+  newModule := nil;
+  dialog := nil;
+  newDialog := nil;
+  try
+    oldModule := CreateSyntheticModule('old');
+    newModule := CreateSyntheticModule('new');
+    dialog := CreateSyntheticDialog;
+    DataModule2 := oldModule;
+    dialog.FormActivate(dialog);
+    DataModule2 := nil;
+    FreeAndNil(oldModule);
+    AssertTrue('The lookup must release the destroyed source.',
+      dialog.dblookupcombobox1.ListSource = nil);
+    DataModule2 := newModule;
+    rejected := False;
+    try
+      dialog.FormActivate(dialog);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('A dialog with a destroyed source must be recreated.', rejected);
+    AssertTrue(dialog.dblookupcombobox1.ListSource = nil);
+    newDialog := CreateSyntheticDialog;
+    newDialog.FormActivate(newDialog);
+    AssertTrue('A new dialog can bind the new source.',
+      newDialog.dblookupcombobox1.ListSource = newModule.DataSource19);
+    AssertEquals('new', newModule.DataSource19.DataSet.FieldByName('TX').AsString);
+  finally
+    DataModule2 := previousModule;
+    newDialog.Free;
+    dialog.Free;
+    newModule.Free;
+    oldModule.Free;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestActivationDetectsExternallyReboundLookup;
+var
+  oldModule, newModule, previousModule: TGenealogyDataModule;
+  dialog: TForm20;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  oldModule := nil;
+  newModule := nil;
+  dialog := nil;
+  try
+    oldModule := CreateSyntheticModule('old');
+    newModule := CreateSyntheticModule('new');
+    dialog := CreateSyntheticDialog;
+    DataModule2 := oldModule;
+    dialog.FormActivate(dialog);
+    dialog.dblookupcombobox1.ListSource := newModule.DataSource19;
+    rejected := False;
+    try
+      dialog.FormActivate(dialog);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('An externally changed lookup must be rejected.', rejected);
+    AssertTrue('The guard must not silently overwrite the changed lookup.',
+      dialog.dblookupcombobox1.ListSource = newModule.DataSource19);
+    dialog.dblookupcombobox1.ListSource := oldModule.DataSource19;
+    dialog.FormActivate(dialog);
+  finally
+    DataModule2 := previousModule;
+    dialog.Free;
+    newModule.Free;
+    oldModule.Free;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestFailedInitialBindingRequiresNewDialog;
+var
+  module, previousModule: TGenealogyDataModule;
+  dialog: TForm20;
+  failed, rejected: Boolean;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  module := nil;
+  dialog := nil;
+  try
+    module := CreateSyntheticModule('old');
+    dialog := CreateSyntheticDialog;
+    dialog.dblookupcombobox1.KeyField := 'MISSING';
+    DataModule2 := module;
+    failed := False;
+    try
+      dialog.FormActivate(dialog);
+    except
+      on EDatabaseError do failed := True;
+    end;
+    AssertTrue('The missing lookup field must fail the initial binding.', failed);
+    dialog.dblookupcombobox1.KeyField := 'TX';
+    rejected := False;
+    try
+      dialog.FormActivate(dialog);
+    except
+      on EInvalidOperation do rejected := True;
+    end;
+    AssertTrue('A failed initial binding must require a new dialog.', rejected);
+    AssertTrue('The source dataset remains usable.', module.DataSource19.DataSet.Active);
+  finally
+    DataModule2 := previousModule;
+    dialog.Free;
+    module.Free;
+  end;
+end;
+
+procedure TTestAHW52FokoDialog.TestDialogDestructionKeepsBorrowedSource;
+var
+  module, previousModule: TGenealogyDataModule;
+  dialog: TForm20;
+begin
+  Application.Initialize;
+  previousModule := DataModule2;
+  module := nil;
+  dialog := nil;
+  try
+    module := CreateSyntheticModule('old');
+    dialog := CreateSyntheticDialog;
+    DataModule2 := module;
+    dialog.FormActivate(dialog);
+    FreeAndNil(dialog);
+    AssertTrue(module.DataSource19.DataSet.Active);
+    AssertEquals('old', module.DataSource19.DataSet.FieldByName('TX').AsString);
+  finally
+    DataModule2 := previousModule;
+    dialog.Free;
+    module.Free;
+  end;
+end;
 
 procedure TTestAHW52FokoDialog.TestLookupClickFocusesMemberNumberEdit;
 var

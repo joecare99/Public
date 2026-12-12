@@ -1,39 +1,32 @@
 unit AHNBilderGalerie;
 
 {-------------------------------------------------------------------------------
-  W3 frame pilot: gallery view for the Pictures tab (TabSheet9).
+  W3 frame pilot / Zielarchitektur Schritt 7: gallery view for the Pictures
+  tab (TabSheet9).
 
-  The frame owns only gallery controls and their local selection display.
-  The host supplies the current data path/person and keeps responsibility for
-  reading the BDE record and for the main-person Image1. Legacy slot mapping
-  and the historical Image26 visibility/cleanup behavior are preserved.
+  The frame owns only gallery controls and their local view work: hiding and
+  loading image slots, writing captions, saving the two pictures and clearing
+  them on tab exit. All rules (caption text, historical a..y scan, selection,
+  question and swap order) live in AHNBilderGalerieVM. The frame has no hidden
+  access to global Form1 and does not read DataModule2; the host passes the
+  context through the neutral lists of AHNBilderGalerieSignale.
+
+  Host -> Meldung -> VM -> Aktion -> View; the click goes back View -> VM ->
+  Host. The only unit marrying the three sides is AHNBilderGalerieVerdrahtung.
 -------------------------------------------------------------------------------}
 
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, StdCtrls, Forms, Controls, JPEG, AHNHelpers;
+  SysUtils, Classes, ExtCtrls, StdCtrls, Forms, Controls, JPEG,
+  AHNBilderGalerieSignale, AHNBilderGalerieVM;
 
 type
-  TBilderTauschFragenEvent = function(Sender: TObject;
-    const AFrage: string): Boolean of object;
-  TBilderTauschAbgeschlossenEvent = procedure(Sender: TObject;
-    const AAnzeigeDatei: string) of object;
-
   TBilderGalerieFrame = class(TFrame)
   private
-    FDatenPfad: string;
-    FPersonenNummer: Integer;
-    FNachname: AnsiString;
-    FVorname: AnsiString;
-    FErstesBild: TImage;
-    FErsteDatei: string;
-    FOnTauschFragen: TBilderTauschFragenEvent;
-    FOnTauschAbgeschlossen: TBilderTauschAbgeschlossenEvent;
+    FVM: TBilderGalerieViewModel;
+    FKlickListe: TBilderGalerieKlickListe;
     function BildSlot(ANummer: Integer): TImage;
-    procedure AuswahlZuruecksetzen;
-    procedure TauscheBilder(const AZweiteDatei, AErsteDatei: string;
-      AErstesBild, AZweitesBild: TImage);
   published
     Image2: TImage;
     Image3: TImage;
@@ -68,18 +61,79 @@ type
     Label72: TLabel;
     procedure BildAngeklickt(Sender: TObject);
   public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { Kompatibilitaets-Wrapper fuer Tests: sie rufen das VM direkt auf; der
+      Produktionshost meldet ueber GalerieKontextEreignisse bzw.
+      GalerieVerlassenEreignisse. }
     procedure ZeigeBilder(const ADatenPfad: string; ANummer: Integer;
       const ANachname, AVorname: AnsiString);
     procedure BeimVerlassen;
-    property OnTauschFragen: TBilderTauschFragenEvent read FOnTauschFragen
-      write FOnTauschFragen;
-    property OnTauschAbgeschlossen: TBilderTauschAbgeschlossenEvent
-      read FOnTauschAbgeschlossen write FOnTauschAbgeschlossen;
+    { Der View kennt sein ViewModel und abonniert dessen Aktionslisten. }
+    procedure VerbindeViewModel(AVM: TBilderGalerieViewModel);
+    procedure ViewTextAusfuehren(Sender: TObject; const AText: AnsiString);
+    procedure ViewBilderAusfuehren(Sender: TObject;
+      const ABilder: TBilderGalerieBildArray);
+    procedure ViewLeerenAusfuehren(Sender: TObject);
+    procedure ViewAuswahlAusfuehren(Sender: TObject;
+      const AAuswahl: TBilderGalerieAuswahl);
+    procedure ViewTauschAusfuehren(Sender: TObject;
+      const ATausch: TBilderGalerieTausch);
+    property VM: TBilderGalerieViewModel read FVM;
+    { Vom View ausgehende Meldung; das VM abonniert sie. }
+    property KlickEreignisse: TBilderGalerieKlickListe read FKlickListe;
   end;
 
 implementation
 
 {$R ..\Forms\BilderGalerie.dfm}
+
+constructor TBilderGalerieFrame.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FKlickListe := TBilderGalerieKlickListe.Create;
+end;
+
+destructor TBilderGalerieFrame.Destroy;
+begin
+  { Erst abbestellen, dann deaktivieren - sonst bleibt ein TMethod-Zeiger
+    auf diesen Frame bzw. seine Liste haengen. }
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abbestellen(ViewTextAusfuehren);
+    FVM.AktionBilder.Abbestellen(ViewBilderAusfuehren);
+    FVM.AktionLeeren.Abbestellen(ViewLeerenAusfuehren);
+    FVM.AktionAuswahl.Abbestellen(ViewAuswahlAusfuehren);
+    FVM.AktionTausch.Abbestellen(ViewTauschAusfuehren);
+    { Das VM bestellt sich in Destroy von FKlickListe ab. }
+    FVM.Free;
+    FVM := nil;
+  end;
+  FKlickListe.Free;
+  inherited Destroy;
+end;
+
+procedure TBilderGalerieFrame.VerbindeViewModel(AVM: TBilderGalerieViewModel);
+begin
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abbestellen(ViewTextAusfuehren);
+    FVM.AktionBilder.Abbestellen(ViewBilderAusfuehren);
+    FVM.AktionLeeren.Abbestellen(ViewLeerenAusfuehren);
+    FVM.AktionAuswahl.Abbestellen(ViewAuswahlAusfuehren);
+    FVM.AktionTausch.Abbestellen(ViewTauschAusfuehren);
+    FVM.Free;
+  end;
+  FVM := AVM;
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abonnieren(ViewTextAusfuehren);
+    FVM.AktionBilder.Abonnieren(ViewBilderAusfuehren);
+    FVM.AktionLeeren.Abonnieren(ViewLeerenAusfuehren);
+    FVM.AktionAuswahl.Abonnieren(ViewAuswahlAusfuehren);
+    FVM.AktionTausch.Abonnieren(ViewTauschAusfuehren);
+  end;
+end;
 
 function TBilderGalerieFrame.BildSlot(ANummer: Integer): TImage;
 begin
@@ -116,71 +170,47 @@ end;
 
 procedure TBilderGalerieFrame.ZeigeBilder(const ADatenPfad: string;
   ANummer: Integer; const ANachname, AVorname: AnsiString);
-var
-  pfad, nummer, datei: string;
-  zeichen: Char;
-  slot: Integer;
-  bild: TImage;
 begin
-  { The original clears the two visible selection markers on entry, hides
-    images 2..25 (Image22 twice), and leaves Image26 untouched. Preserve this
-    oddity as part of the W3 behavior baseline. }
-  Label98.Caption := '';
-  Label94.Caption := '';
-  pfad := IncludeTrailingPathDelimiter(ADatenPfad) + 'Bilder\';
-  Image2.Visible := False;
-  Image3.Visible := False;
-  Image4.Visible := False;
-  Image5.Visible := False;
-  Image6.Visible := False;
-  Image7.Visible := False;
-  Image8.Visible := False;
-  Image9.Visible := False;
-  Image10.Visible := False;
-  Image11.Visible := False;
-  Image12.Visible := False;
-  Image13.Visible := False;
-  Image14.Visible := False;
-  Image15.Visible := False;
-  Image16.Visible := False;
-  Image17.Visible := False;
-  Image18.Visible := False;
-  Image19.Visible := False;
-  Image20.Visible := False;
-  Image21.Visible := False;
-  Image22.Visible := False;
-  Image22.Visible := False;
-  Image23.Visible := False;
-  Image24.Visible := False;
-  Image25.Visible := False;
-
-  FDatenPfad := ADatenPfad;
-  FPersonenNummer := ANummer;
-  FNachname := ANachname;
-  FVorname := AVorname;
-  FErstesBild := nil;
-  FErsteDatei := '';
-  Label72.Caption := string(UmlautObercase(ANachname)) + ' ' + string(AVorname);
-  nummer := IntToStr(ANummer);
-  zeichen := 'a';
-  repeat
-    slot := Ord(zeichen) - Ord('a') + 2;
-    datei := pfad + 'b' + nummer + zeichen + '.jpg';
-    if FileExists(datei) then
-    begin
-      bild := BildSlot(slot);
-      if bild <> nil then
-      begin
-        bild.Picture.LoadFromFile(datei);
-        bild.Visible := True;
-        bild.Hint := datei;
-      end;
-    end;
-    Inc(zeichen);
-  until zeichen = 'z';
+  if Assigned(FVM) then
+    FVM.KontextEingetroffen(Self, ADatenPfad, ANummer, ANachname, AVorname);
 end;
 
 procedure TBilderGalerieFrame.BeimVerlassen;
+begin
+  if Assigned(FVM) then
+    FVM.VerlassenEingetroffen(Self);
+end;
+
+procedure TBilderGalerieFrame.ViewTextAusfuehren(Sender: TObject;
+  const AText: AnsiString);
+begin
+  Label72.Caption := AText;
+end;
+
+procedure TBilderGalerieFrame.ViewBilderAusfuehren(Sender: TObject;
+  const ABilder: TBilderGalerieBildArray);
+var
+  i, slot: Integer;
+  bild: TImage;
+begin
+  { Original: images 2..25 are hidden (Image22 twice), Image26 is left
+    untouched; the files delivered by the VM are then loaded and shown. }
+  for slot := 2 to 25 do
+    BildSlot(slot).Visible := False;
+  Image22.Visible := False;
+  for i := 0 to High(ABilder) do
+  begin
+    bild := BildSlot(ABilder[i].Slot);
+    if bild <> nil then
+    begin
+      bild.Picture.LoadFromFile(ABilder[i].Datei);
+      bild.Visible := True;
+      bild.Hint := ABilder[i].Datei;
+    end;
+  end;
+end;
+
+procedure TBilderGalerieFrame.ViewLeerenAusfuehren(Sender: TObject);
 var
   i: Integer;
 begin
@@ -189,32 +219,39 @@ begin
     BildSlot(i).Picture := nil;
 end;
 
-procedure TBilderGalerieFrame.AuswahlZuruecksetzen;
+procedure TBilderGalerieFrame.ViewAuswahlAusfuehren(Sender: TObject;
+  const AAuswahl: TBilderGalerieAuswahl);
 begin
-  Label94.Caption := '';
-  Label95.Caption := '';
-  Label96.Caption := '';
-  Label97.Caption := '';
-  Label98.Caption := '';
-  FErstesBild := nil;
-  FErsteDatei := '';
+  if gl94 in AAuswahl.Felder then
+    Label94.Caption := AAuswahl.Label94;
+  if gl95 in AAuswahl.Felder then
+    Label95.Caption := AAuswahl.Label95;
+  if gl96 in AAuswahl.Felder then
+    Label96.Caption := AAuswahl.Label96;
+  if gl97 in AAuswahl.Felder then
+    Label97.Caption := AAuswahl.Label97;
+  if gl98 in AAuswahl.Felder then
+    Label98.Caption := AAuswahl.Label98;
 end;
 
-procedure TBilderGalerieFrame.TauscheBilder(const AZweiteDatei, AErsteDatei: string;
-  AErstesBild, AZweitesBild: TImage);
+procedure TBilderGalerieFrame.ViewTauschAusfuehren(Sender: TObject;
+  const ATausch: TBilderGalerieTausch);
+var
+  erstesBild, zweitesBild: TImage;
 begin
-  { Preserve the original order and TPicture.SaveToFile semantics: the first
-    picture is written to the second file, then the second to the first. }
-  AErstesBild.Picture.SaveToFile(AZweiteDatei);
-  AZweitesBild.Picture.SaveToFile(AErsteDatei);
-  ZeigeBilder(FDatenPfad, FPersonenNummer, FNachname, FVorname);
+  erstesBild := BildSlot(ATausch.ErsterSlot);
+  zweitesBild := BildSlot(ATausch.ZweiterSlot);
+  if (erstesBild = nil) or (zweitesBild = nil) then
+    Exit;
+  { Preserve the original order and TPicture.SaveToFile semantics. }
+  erstesBild.Picture.SaveToFile(ATausch.ZweiteDatei);
+  zweitesBild.Picture.SaveToFile(ATausch.ErsteDatei);
 end;
 
 procedure TBilderGalerieFrame.BildAngeklickt(Sender: TObject);
 var
-  bild, erstesBild: TImage;
+  bild: TImage;
   nummer: Integer;
-  beschriftung, frage, ersteDatei: string;
 begin
   if not (Sender is TImage) then
     Exit;
@@ -224,40 +261,8 @@ begin
   nummer := StrToIntDef(Copy(bild.Name, 6, MaxInt), 0);
   if (nummer < 2) or (nummer > 26) then
     Exit;
-
-  { Captions mirror the original. Selection state used for file writes is kept
-    separately so display text does not become an operational API. }
-  beschriftung := 'Bild ' + IntToStr(nummer - 1);
-  if Trim(Label98.Caption) <> '' then
-  begin
-    Label95.Caption := 'ausgew' + #228 + 'hlt:';
-    Label94.Caption := beschriftung;
-    Label97.Caption := bild.Hint + '*' + IntToStr(nummer);
-    if (FErstesBild = nil) or (FErsteDatei = '') or
-       not Assigned(FOnTauschFragen) then
-    begin
-      AuswahlZuruecksetzen;
-      Exit;
-    end;
-    frage := Label98.Caption + ' und ' + Label94.Caption + ' vertauschen ?';
-    ersteDatei := FErsteDatei;
-    erstesBild := FErstesBild;
-    if FOnTauschFragen(Self, frage) then
-    begin
-      TauscheBilder(bild.Hint, ersteDatei, erstesBild, bild);
-      if Assigned(FOnTauschAbgeschlossen) then
-        FOnTauschAbgeschlossen(Self, bild.Hint);
-    end;
-    AuswahlZuruecksetzen;
-  end
-  else
-  begin
-    Label95.Caption := 'ausgew' + #228 + 'hlt:';
-    Label98.Caption := beschriftung;
-    Label96.Caption := bild.Hint + '*' + IntToStr(nummer);
-    FErstesBild := bild;
-    FErsteDatei := bild.Hint;
-  end;
+  { Der Sender der Meldung bleibt wie im alten Host-Callback der Frame. }
+  FKlickListe.Melden(Self, nummer, bild.Hint);
 end;
 
 initialization

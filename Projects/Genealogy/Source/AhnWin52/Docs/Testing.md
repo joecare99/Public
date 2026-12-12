@@ -1,5 +1,100 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured Auswahl now searches exact positive decimal person
+numbers through its existing read-only data-module query. Synthetic tests
+cover unique and current matches, miss, duplicate, invalid/oversized input,
+empty data, injected scroll failure and restored selection, independent
+modules, rebound/lost sources, destruction order and Details synchronization.
+The six fixture files and their directory inventories remain unchanged.
+Search scans the query linearly on the UI thread; restoration is conditional
+on the original dataset and bookmark remaining usable.
+
+The authoritative Windows and WSL/Linux GTK2 product/test projects built
+with isolated outputs. Selection: 44 cases, three skips per platform;
+selection and details frame suites: three cases each; data-module
+initialization: 22 Windows and 24 Linux cases, one Linux skip. Two selection
+fixtures were unset, the C-locale case is Unix-only on Windows and Linux used
+a non-C locale. Linux's permission case needs an unprivileged user; its
+authenticated private Xvfb namespace was root-mapped. A Windows GUI smoke
+sent text and an Enter key message to the configured search edit and observed
+the second synthetic person in Details; both fixture files and inventory were
+unchanged. It did not exercise physical keyboard or mouse input. No Linux
+product GUI smoke, real tenant or full suite was tested. Builds used locally
+present untracked legacy form resources, not a verified clean checkout.
+
+AW52-0040's configured Details tab now follows the current Auswahl data
+source in a read-only memo. The original editable detail controls are hidden
+in this path; the religion exit handler in the original frame writes to
+`Table1`, so this does not certify the other legacy commands or tabs. Synthetic
+tests cover record navigation, two separate modules, empty/missing fields,
+supported and unsupported text codepages, refused editable inputs, source loss
+and reattachment, and both destruction orders. File bytes and inventories
+were unchanged; source rebinding in a test is not a configured switch.
+
+The authoritative Windows and WSL/Linux GTK2 product/test projects built with
+isolated outputs. Selection: 43 cases, three skips on each platform; selection
+and details frame suites: three cases each; data-module initialization:
+22 Windows cases and 24 Linux cases, one Linux skip. Two selection fixtures
+were unset, the C-locale case is Unix-only on Windows and Linux used a non-C
+locale. Linux's permission case needs an unprivileged user; the authenticated
+private Xvfb namespace was root-mapped. A Windows GUI smoke sent a key message
+to the configured application's tab control and inspected the initial
+synthetic person in its Details memo. The two fixture files and inventory were
+unchanged; the owned process was terminated after inspection. It did not
+exercise person selection through the native grid. No real tenant, Linux
+product GUI smoke or full suite was tested.
+
+In the preceding AW52-0040 slice, the configured main-window Auswahl grid
+was connected to a read-only person query owned by the configured data module.
+The authoritative product and test
+projects built on Windows and WSL/Linux GTK2 with isolated outputs. The
+focused selection suite passed 43 cases with three skips on each platform;
+the frame suite passed three cases each; data-module initialization passed
+22 Windows cases and 24 Linux cases with one skip. The selection skips are
+two unset optional BDE fixtures and the Unix-only C-locale case on Windows /
+non-C locale on Linux. Linux's permission case needs an unprivileged user and
+was skipped in the authenticated root-mapped private Xvfb namespace.
+
+Tests use synthetic SQLDB data and streamed main forms: two distinct
+tenants, navigation, an `intl850` name, empty and missing-field fixtures,
+source lifetime, read-only properties, hidden fields, unchanged file bytes
+and inventories. A Windows configured-start smoke used isolated paths and a
+synthetic tenant; the main window appeared without warning and fixture hashes
+and inventory remained unchanged. It did not inspect painted grid cells or
+exercise mouse/keyboard navigation; Linux product GUI startup, real tenants
+and the full suite were not tested. At that checkpoint, no other-tab
+synchronization, configured switch or writing was established.
+
+AW52-0040's separate configured candidate now tests required AWD/MRG query
+opens before return, rejecting malformed synthetic candidates while retaining
+the previous module. The authoritative Windows/Linux product and test
+projects built; the focused data-module suite passed 22 Windows cases without
+skips and 24 Linux cases with one skip. Linux used authenticated private
+Xvfb in a root-mapped namespace; the unprivileged permission test was skipped.
+No configured GUI switch, real tenant or full suite was tested.
+
+The configured-startup candidate slice in AW52-0040 built on Windows using the
+authoritative test and product projects with isolated outputs. The data-module
+suite passed 21 tests, 0 errors/failures/skips. It checks candidate cleanup,
+old-module retention and distinct synthetic tenant reads, not configured GUI
+switching. Linux, product GUI startup and full suites were not run.
+
+## Storage baseline and test scope
+
+The user's initial functional reference is ordinary BDE/Paradox capability,
+with modest improvements where useful. BDE itself and BDE comparisons are not
+required test dependencies. Do not impose tenant-wide transactions, custom
+operation journals, exhaustive crash matrices or power-loss recovery as
+generic DBParadox acceptance gates. Existing experiments remain historical
+evidence, not a product protocol.
+
+For each enabled workflow test the provider capabilities it actually uses,
+normal successful commit/reopen, supported indexes and memos, cancellation
+and handled errors on disposable fixtures. Record any possible partial state;
+do not report a failed operation as successful or claim untested recovery.
+Retain the requested explicit restore confirmation and verified pre-restore
+backup. None of this decision enables a currently unsupported write.
+
 ## Product and test entry points
 
 - Product project: `..\..\..\FPC\AHNWIN52.lpi`; program entry:
@@ -20,8 +115,8 @@
 
 | Platform | Required outcome | Environment status |
 |---|---|---|
-| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Latest product and test-project builds passed; full FPCUnit: 748 tests, 0 errors, 0 failures, 13 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
-| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product built with an isolated unit-output directory, avoiding the stale shared `DBParadoxFileReader.ppu`. The complete test project built and ran: 748 tests, 0 errors, 0 failures, 25 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
+| Windows | Fresh product build, FPCUnit, disposable Paradox integration where available, installation write-denial and tenant workflows | Lazarus 4.8 / FPC 3.2.2 x86_64-win64. Current product and test-project builds passed; full FPCUnit: 767 tests, 0 errors, 0 failures, 14 ignored. The empty-start preview and its native picker were exercised with a synthetic tenant. Complete provider and installation/tenant workflows remain separate gates. |
+| Linux | Fresh product build, FPCUnit, compatible driver integration and representative tenant workflows | WSL Ubuntu 26.04, Lazarus 4.8 / FPC 3.2.2, GTK2. The product and complete test project built with isolated outputs; full FPCUnit: 772 tests, 0 errors, 0 failures, 26 ignored. The former five PDF-export skips are now exercised by the portable fpPDF routes. The isolated Lazarus profile includes DBParadox, CmpSQLTable and HtmlViewer links. An isolated-display GUI smoke exercised the native tenant picker and search; complete provider conformance remains unverified. |
 
 For AW52-0032, the focused read-only preview suite ran 30 cases with no
 errors or failures and three ignored cases on each platform. The Windows
@@ -30,6 +125,35 @@ hash-matching copies of the product project files, the current source tree
 and native temporary output after a Windows-mount build stalled. These are
 bounded synthetic checks, not a new complete-suite or release result; see
 [AW52-0032](Tickets/AW52-0032.md) for the skipped cases and limitations.
+
+For AW52-0033, the preview suite ran 31 cases with zero errors/failures and
+three ignored on Windows and Linux GTK2; the legacy siblings-frame streaming
+test also passed on each platform (Linux reused an earlier runner). Windows
+product/test builds and a Linux product build passed. Only synthetic
+snapshot behavior is covered, not full Delphi sibling semantics or a new
+complete-suite result; see [AW52-0033](Tickets/AW52-0033.md).
+
+For AW52-0039, the preview suite ran 33 cases with zero errors/failures and
+three ignored on each platform; Windows product/test and Linux product builds
+passed. Synthetic cases cover existing journals and coordinated writer
+locks for the three direct table reads and preserve a prior tenant on rejected
+switches. The provider-style checks are per-table and can miss a lock or
+journal created and removed entirely during a read; they do not prove an
+atomic snapshot or replace the blocked provider/recovery gates. See
+[AW52-0039](Tickets/AW52-0039.md) for precise coverage and skips.
+
+The current AW52-0040 slice routes the separate preview's tenant candidate
+preparation and tab snapshot through `TGenealogyDataModule`; the legacy direct
+reader helpers remain in source but are no longer called by the form. The
+focused selection suite passed 35 Windows and Linux GTK2 tests, with 0 errors,
+0 failures and 3 ignored on each platform. The DataModule initialization suite
+passed 13 Windows and 15 Linux tests. A synthetic `intl850` person name
+verifies CP850 mapping through the actual SQLDB-to-snapshot path. The current
+full FPCUnit runs passed 767 Windows tests (14 ignored) and 772 Linux GTK2
+tests (26 ignored), with zero errors and failures. The authoritative Windows
+and Linux product and test projects rebuilt from the current source. These
+tests are synthetic and do not close the configured legacy application
+lifecycle, protected-row, path or write/recovery gates.
 
 The current DBParadox component suite passed on Windows and Linux with 151
 tests, 0 errors, 0 failures and 5 ignored on each. A fresh focused run of
@@ -91,12 +215,708 @@ and Linux writes the expected 51-byte `par2.cfg` beneath an isolated
 searching `AhnWin52` and `AhnWin52Tests`; it ran with
 `--suite=TTestAHW52MainFormClose --format=plainnotiming`.
 
+The latest focused close-sequence run added injected save and backup failures:
+Windows passed 10 tests and WSL/Linux passed 11, with zero errors, failures or
+ignored cases, using the same isolated FPC 3.2.2 runner and selector. These
+recording-action tests cover control flow only, not real form teardown or
+tenant switching; the full project suites and product builds were not rerun
+for this test/documentation slice. See [AW52-0040](Tickets/AW52-0040.md).
+
+The selection suite was subsequently rebuilt against the current DBParadox
+source and run on Windows and WSL/Linux GTK2: 36 tests, zero errors/failures,
+three ignored per platform. Two ignored cases need optional BDE-created
+fixtures; the third is the Unix C-locale case (not applicable on Windows,
+non-C locale on Linux). The new synthetic test rejects reuse of the active
+DataModule as its own candidate, checks it remains readable, and checks that
+a later different candidate releases the old module. This is not a configured
+UI switch test; product builds and full suites were not rerun for this guard.
+
+`TTestAHW52Unit18ExportSourceLifetime` passed three tests on Windows and
+WSL/Linux with FPC 3.2.2, zero errors/failures/skips, using an isolated
+`consoletestrunner` and the `AhnWin52` and `AhnWin52Tests` source paths. It
+checks adapter-first and dataset-first teardown and dataset destruction
+between export steps. The suite is also registered in `AhnWin52Tests.lpr`.
+It does not test concurrent destruction, staged-file publication or the
+configured UI; full suites and product builds were not rerun for this slice.
+
+For the Unit21 binding guard, `FPC\AhnWin52Tests.lpi` was rebuilt with
+Lazarus 4.8/FPC 3.2.2 and isolated `-FU`/`-FE` outputs on Windows and
+WSL/Linux GTK2. Run the resulting `AhnWin52Tests` with
+`--suite=TTestAHW52Unit21FokoPreview --format=plain` and
+`--suite=TTestAHW52FokoRowDeletion --format=plain`: respectively five and
+one tests passed on each platform, without errors, failures or skips. Linux
+used a session-local `libsqlite3.so` link to the installed runtime.
+The tests include the locally present streamed `Unit21.lfm`, which is
+untracked, and synthetic module/source mismatches; they do not exercise the
+confirmation dialog, real tenant writes, full lifecycle or switching.
+The project test executable was rebuilt, but full suites and product builds
+were not run for this slice. See [AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent Unit21 lifecycle slice rebuilt `FPC\AhnWin52Tests.lpi` and
+`FPC\AHNWIN52.lpi` on Windows and WSL/Linux GTK2 using isolated outputs.
+FPCUnit selectors `TTestAHW52Unit21FokoPreview`,
+`TTestAHW52FokoDbfReportDataSet` and `TTestAHW52FokoRowDeletion` passed
+8, 5 and 1 tests respectively on each platform, without errors, failures or
+skips. Tests cover synthetic DBF snapshot ownership, nested previews,
+failure/retry and destruction/recreation of the streamed form. The product
+build did not compile `Unit21`; the test project compiled it. The tests use
+the locally present, untracked `Unit21.lfm` and do not test concurrent
+teardown, the modal confirmation dialog, actual switching or rollback. Full
+suites were not run. See [AW52-0040](Tickets/AW52-0040.md).
+
+The next Unit21 handler-gate slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2. Selectors
+`TTestAHW52Unit21FokoPreview`, `TTestAHW52FokoDbfReportDataSet` and
+`TTestAHW52FokoRowDeletion` passed 11, 5 and 1 tests respectively per
+platform, without errors, failures or skips. Confirmation is simulated via
+an override; no real modal dialog, grid edit, threaded teardown, real tenant
+mutation or configured switch was tested. The tests use the locally present,
+untracked `Unit21.lfm`. No full suite or product build was run for this slice.
+See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit21 grid-observation slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2. Selectors
+`TTestAHW52Unit21FokoPreview`, `TTestAHW52FokoDbfReportDataSet` and
+`TTestAHW52FokoRowDeletion` passed 14, 5 and 1 tests respectively per
+platform, without errors, failures or skips. An in-memory SQLite table and
+off-screen grid test browse/edit/insert, cached changes and pending editor
+text, with counters checking that observation does not post or cancel.
+Test setup itself posts/cancels only synthetic in-memory data. The locally
+present `Unit21.lfm` is untracked. No full suite, product build, actual
+tenant switch, grid freeze or rollback was tested. The observation cannot
+prove that teardown is safe. See [AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent Unit21 focus slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2. Selectors
+`TTestAHW52Unit21FokoPreview`, `TTestAHW52FokoDbfReportDataSet` and
+`TTestAHW52FokoRowDeletion` passed 16, 5 and 1 tests per platform, without
+errors, failures or skips. Synthetic off-screen tests cover LCL
+`ActiveControl` loss/restoration, an injected enabled-change exception and a
+queued callback editing an in-memory dataset despite a disabled grid. This
+does not test real keyboard messages, operating-system focus, a real tenant,
+or a configured switch/rollback. The local `Unit21.lfm` is untracked; full
+suites and product builds were not run. See [AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent synthetic posted-input/exit slice rebuilt
+`FPC\AhnWin52Tests.lpi` with isolated outputs on Windows and WSL/Linux GTK2.
+The same three selectors passed 18, 5 and 1 tests respectively on each
+platform, without errors, failures or skips. The off-screen tests use an
+in-memory SQLite dataset and verify widgetset-reported focus. A posted F2
+reaches `KeyDown` on Windows while the grid is disabled; GTK2 receives the
+LCL message but does not invoke `KeyDown` even in the enabled baseline.
+`OnExit` on disabling differs between the two runs; a synthetic failing exit
+callback leaves an edit after focus is restored. The test cancels that edit.
+No native GTK key event, physical keyboard, real tenant, configured switch,
+full suite or product build was tested. `Unit21.lfm` remains locally
+untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
+The next Unit21 slice rebuilt the authoritative test project on Windows and
+WSL/Linux GTK2. The Unit21 selector reported 21 cases, zero failures/errors
+and one platform-specific skip on each platform; the DBF and deletion-service
+selectors passed 5 and 1 tests. On Linux the opt-in GTK test used XTest in an
+authenticated, TCP-disabled Xvfb inside private user/mount/network namespaces;
+the temporary X server and tools were not installed system-wide. Without opt-in,
+the native GTK case and Windows-only case are both skipped. Run the native
+probe **only on an isolated test display**, for example with `xvfb-run -a` and
+`AHW52_NATIVE_GTK_TEST=1`; it changes X focus and injects keyboard events.
+It requires XTest and `libXtst.so.6`, loaded only when the test is enabled.
+
+Windows' posted Insert starts a synthetic insert even after disabling the
+grid; GTK2's native XTest Down/Insert navigate and insert on an enabled grid.
+Pending editor text is transferred to the field on Windows but remains in the
+GTK2 editor during disable/restoration, with and without an injected exception.
+The dataset stays in edit mode and the test explicitly cancels synthetic
+changes. Native queued GTK input across disable, actual tenants, full suites
+and product builds were not tested. See [AW52-0040](Tickets/AW52-0040.md).
+
+The following Unit21 slice rebuilt the test project on Windows and WSL/Linux:
+23 cases per platform, no failures or errors, two opposite-platform skips;
+the DBF and deletion-service selectors passed 5 and 1 cases without skips.
+The GTK2 suite ran twice on authenticated private Xvfb with opt-in XTest. It
+confirms a native key is pending for the grid by removing and reinserting the
+Xlib event; after focus changes the key reaches another synthetic edit
+control, bypassing a test-only grid gate. Disabling instead caused neither
+control to receive that key in this run. The same test-only gate blocks a
+grid key on Windows and GTK2 but does not stop an independent queued
+in-memory dataset callback. Reinserted events can have changed queue order;
+no claim is made for all native events or production callbacks. Full suites,
+product builds and real tenant operations were not run; `Unit21.lfm` remains
+untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
+The current report-lifetime slice rebuilt `FPC\AhnWin52Tests.lpi` with
+isolated outputs on Windows and WSL/Linux GTK2 using Lazarus 4.8/FPC 3.2.2.
+`--suite=TTestAHW52Unit23FokoReport --format=plain` ran 19 cases on each
+platform, zero errors/failures; Linux skipped two Windows-only form/factory
+tests. The new synthetic dataset-first regression failed before the fix and
+now checks a clear exception on later preparation and preservation of the
+already prepared page count; the report-first case checks the borrowed
+dataset remains usable. Unit21 ran 23 cases with two GTK-only skips on
+Windows and four skips on Linux (two Windows-only and two native GTK probes
+not opted in on an isolated display). DBF and deletion-service selectors
+passed five and one cases without skips on both. The local `Unit21.lfm` is
+untracked. No real tenants, full suites or product builds were used; the
+test project compiles the changed builder. Active/reentrant/concurrent
+dataset destruction is not protected. See [AW52-0040](Tickets/AW52-0040.md).
+
+The configured-form inventory identified a borrowed-module lifetime issue in
+the genealogy interface adapter. Before the fix a synthetic call through a
+retained adapter after module destruction reached the wrong transaction
+error; afterward all 23 interface operations reject the destroyed module
+explicitly. Tests also release adapters first and retain an old adapter while
+replacing the global interface with a second synthetic module. This is not a
+tenant-switch test and does not protect already returned pointers or active,
+reentrant or concurrent calls. On Windows and WSL/Linux GTK2 the authoritative
+test project rebuilt: `TTestAHW52PersonEditFrame` passed 19 cases per
+platform, `TTestAHW52DataAccessInitialization` 13/15 and
+`TTestAHW52MarriagePairDataModuleAdapter` 6/6, with no errors, failures or
+skips. Both authoritative product builds passed with compiler warnings.
+No full suite or real tenant was used. See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit20 lookup slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows and
+WSL/Linux GTK2. `TTestAHW52FokoDialog` passed 12 cases and
+`TTestAHW52Unit20Focus` passed two, without skips. The synthetic cases cover
+unavailable input, rejected retargeting, restoration of the original global,
+external rebinding, failed initial binding and both destruction orders;
+one also streams the locally present untracked `Unit20.lfm`. Before the fix,
+the Windows run produced an access violation and two retargeting failures.
+The Unit21 suite passed 23 cases with two GTK-only skips on Windows and four
+skips on Linux (two Windows-only, two native GTK without opt-in). An initial
+shared-display Linux run failed its widget-focus assertion; the isolated,
+authenticated private-Xvfb rerun passed. `Unit21.lfm` also remains untracked.
+No native XTest, real tenant, full suite or product build was run for this
+slice. This tests activation, not quiescence or an actual switch.
+See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit20 global-form slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows and
+WSL/Linux GTK2. `TTestAHW52Unit20Focus` passed six cases and
+`TTestAHW52FokoDialog` passed 12, without errors, failures or skips. Before the
+fix, three Windows cases failed: stale global after destruction, cancel of a
+different global form, and a queued callback captured on the old form.
+Synthetic callbacks show the new guard rejects that captured old form while
+preserving an in-memory edit, but a callback looking up the global only at
+dispatch still cancels the new form. No such product callback is claimed.
+The test calls a streamed button programmatically using the locally present,
+untracked `Unit20.lfm`; no native input, real tenant, full suite or product
+build was used. This does not test destruction during an active callback or
+prove queue quiescence. See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit20 async-owner slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows and
+WSL/Linux GTK2. `TTestAHW52Unit20Focus` passed eight cases and
+`TTestAHW52FokoDialog` passed 12, without errors, failures or skips. Synthetic
+tests keep both forms and the old module alive: removing the old form's
+queued methods leaves callbacks owned by other objects, while removal from
+inside a running callback does not stop that callback. The old in-memory
+edit remains pending until explicitly canceled by the test. No production
+queue removal was added or real tenant used. The existing streamed tests use
+untracked `Unit20.lfm`; native input, full suites and product builds were not
+run. See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit18 factory-identity slice rebuilt `FPC\AhnWin52Tests.lpi` on Windows
+and WSL/Linux GTK2. Save-dialog, source-lifetime, export-workflow and
+save-button suites passed 18, 3, 8 and 3 cases respectively, without skips
+or errors on either platform. Synthetic dialog changes of the module or
+dataset now fail before fake-writer creation; cancellation with no initial
+module still works. A live in-memory SQLite `Table16` produces a synthetic
+row through the unchanged path, and releasing the factory leaves it active.
+Before the fix, Windows reached an inactive replacement after writer creation
+and hit an access violation for a destroyed module. Existing staging tests
+used temporary test files; no real tenant or native save dialog was used.
+`Unit18.lfm` is locally present but untracked. No full suite or product build
+was run. The guard does not detect in-place dataset rebinding or protect an
+active/concurrent export. See [AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent same-instance characterization rebuilt the test project on
+Windows and WSL/Linux GTK2; the 19 save-dialog cases passed without errors,
+failures or skips per platform. Two independent synthetic in-memory SQLite
+databases demonstrated before the SQL-binding guard that rebinding the same
+`Table16` to B allowed B to be exported; A→B→A is still not detected when the
+original connection remains alive. Canceling after A→B creates no writer
+but leaves the externally rebound dataset on B. These are limitation tests,
+not proof that real tenant switching is safe. Fake dialog/writer and
+temporary test files were used; no real tenant, native dialog, full suite or
+product build was used. `Unit18.lfm` remains untracked. The proposed
+generation boundary and remaining uncontrolled paths are documented in
+[AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent data-module reinitialization characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. The initialization
+suite passed 15 Windows and 17 Linux cases without errors, failures or skips.
+With synthetic Paradox directories and a `CreateNew` module, missing-table
+preflight preserves the original open table; A→B→A and explicit close retain
+the table object. Before the later activity guard, the Unit18 factory also
+returned a source after it was unbound. An injected close exception after an
+earlier table was unbound leaves the later table active; the test removes the
+callback and closes it.
+The A/B synthetic `ndh.db` bytes and lock-file absence were checked, not the
+complete directory inventories. No real tenant, configured switch, full suite
+or product build was used. See [AW52-0040](Tickets/AW52-0040.md).
+
+The Unit18 inactive-source guard rebuilt the authoritative test project on
+Windows and WSL/Linux GTK2. The save-dialog suite passed 20 cases on each,
+and data-module initialization passed 15/17 cases, with no errors, failures
+or skips. Initially inactive and dialog-closed sources are rejected before
+fake-writer creation; cancellation and an unchanged active export still work.
+Before the fix, Windows reached an inactive dataset after writer creation and
+accepted an unbound data-module source. Synthetic data, fake dialogs/writers
+and temporary files were used; no real tenant, native dialog, full suite or
+product build was used. `Unit18.lfm` is locally untracked. Change-and-return
+and in-flight access remain unprotected. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent Unit18 binding guard rebuilt the test project on Windows and
+WSL/Linux GTK2. The save-dialog suite passed 21 tests on each, and the
+data-module suite passed 15/17 tests, without errors, failures or skips.
+Changed or destroyed connection/transaction objects, changed table name and
+initially unbound-to-bound transitions are rejected before fake-writer
+creation; cancellation and an initially inactive but unchanged binding work.
+Real data-module reinitialization destroys the original binding and is
+rejected. Synthetic A→B→A with still-live original objects remains accepted.
+No real tenant, native save dialog, product build or full suite was used;
+`Unit18.lfm` is untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
+The same-connection target characterization rebuilt the test project on
+Windows and WSL/Linux GTK2. The save-dialog suite passed 22 cases on each,
+and data-module initialization passed 16/18 cases, without errors, failures
+or skips. A fake dialog retargets one SQLite connection between disposable
+database files; before the target guard, A→B exported B, A→B→A exported A,
+and cancel created no writer. A separate synthetic DBParadox test reads both
+directories using the same connection and previously confirmed acceptance of
+both targets. It checks the
+synthetic `ndh.db` bytes and absence of their locks, not whole inventories.
+No real tenant, native dialog, product build or full suite was used;
+`Unit18.lfm` remains untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
+The subsequent exact `DatabaseName` guard rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The save-dialog suite passed 22 cases
+on each, and data-module initialization passed 16/18 cases, with no errors,
+failures or skips. The changed-target assertions failed on Windows before the
+fix and pass afterwards; cancellation and an unchanged target remain usable.
+A→B→A is still accepted. Exact string comparison does not establish file
+identity or protect in-flight operations. No real tenant, native dialog,
+product build or full suite was used; `Unit18.lfm` remains untracked. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The same-path replacement characterization rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The save-dialog suite passed 23 tests
+on each, without errors, failures or skips. After closing and disconnecting
+the synthetic SQLite dataset, the fake dialog moves another database to the
+same path and reconnects the original objects. The factory accepts and
+exports the replacement row; cancellation creates no writer and leaves the
+replacement active. Both database byte sequences match their pre-test
+contents, and the temporary directory is removed without leftovers. This does
+not test DBParadox replacement, native dialogs, active-connection replacement,
+real tenants, the product build or the full suite. `Unit18.lfm` remains
+untracked. See [AW52-0040](Tickets/AW52-0040.md).
+
+The DBParadox same-path replacement characterization rebuilt the authoritative
+test project on Windows and WSL/Linux GTK2. Data-module initialization passed
+17 Windows and 19 Linux tests without errors, failures or skips. After closing
+and disconnecting the actual provider, the fake dialog moves a standalone
+synthetic table to the original path and reconnects the same objects. The
+factory exports the replacement row; cancellation creates no writer and
+leaves the replacement active. Both complete three-file directory inventories
+and all six files' bytes match before and after each restored scenario; no
+lock remains and both directories are removed. The synthetic table has no
+index or memo sidecars and the other two files are empty preflight
+placeholders. No active-connection replacement, native dialog, real tenant,
+product build or full suite was tested. See [AW52-0040](Tickets/AW52-0040.md).
+
+The open-DBParadox-table replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. Data-module
+initialization passed 18 Windows and 20 Linux cases without errors, failures
+or skips. In both runs the two renames succeeded while the synthetic one-row
+dataset stayed open; the existing dataset and Unit18 factory source read the
+original row, and a fresh dataset on the same connection/transaction read
+the replacement. The test accepts and reports filesystem refusal and
+fresh-open database errors rather than forcing replacement. Both complete
+three-file inventories and all six files' bytes match after restoration and
+closure; both directories are removed. No index/memo sidecars, multiblock
+iteration, real tenant, native dialog, product build or full suite were
+tested. See [AW52-0040](Tickets/AW52-0040.md).
+
+The multi-block DBParadox replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. Data-module
+initialization passed 19 Windows and 21 Linux cases without errors, failures
+or skips. Both synthetic tables were independently read before the probe:
+each had 12 rows in three linked blocks. On both platforms both renames
+succeeded after the original dataset's first row; the original iteration and
+the restarted Unit18 source each returned all 12 original rows, while a fresh
+dataset returned all 12 replacement rows. OS refusal and database errors are
+reported rather than bypassed. After restoration and closure, both complete
+three-file inventories and all six files' bytes match; both directories are
+removed. This standalone synthetic fixture has no indexes or memos, and two
+files per directory are empty preflight placeholders. No real tenant, native
+dialog, writer, product build or full suite was tested. This does not prove a
+general snapshot guarantee. See [AW52-0040](Tickets/AW52-0040.md).
+
+The synthetic cross-table replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. Data-module
+initialization passed 20 Windows and 22 Linux cases without errors, failures
+or skips. Baseline opens independently read each directory's two synthetic
+tables. Both platforms permitted replacement of A's second table with B's
+after A's first table was opened; the same connection and transaction then
+returned A's first and B's second values. OS refusal and database open errors
+are recorded, not bypassed. After restoration and closure, both complete
+four-file inventories and all eight files' bytes match; both directories are
+removed. The tables have no indexes or memos, two files per directory are
+empty preflight placeholders, and the actual preview was not exercised. No
+real tenant, concurrent writer, native dialog, product build or full suite
+was tested. See [AW52-0040](Tickets/AW52-0040.md).
+
+The actual preview between-query replacement characterization rebuilt the
+authoritative test project on Windows and WSL/Linux GTK2. The preview suite
+reported 37 cases per platform, zero errors/failures and three skips each:
+two optional BDE fixtures were unset; the C-locale case is Unix-only on
+Windows and Linux used a non-C locale. Linux ran on authenticated private
+Xvfb. A test-only owned-query `AfterOpen` handler synchronously replaces
+synthetic `MRG.DB` after the person query opens. Both platforms allowed the
+renames, and actual preview initialization/snapshot construction yielded A's
+person with B's marriage year. An injected failure retained the prior
+synthetic session; actual UI activation was not tested. After restoration and
+closure, both complete three-file inventories and all six files' bytes match;
+both directories are removed. No index/memo sidecars, concurrent writer,
+real tenant, native dialog, product build or full suite was tested. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The preview between-query writer-lock probe rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The preview suite reported 38 cases
+per platform, zero errors/failures and three skips each: two optional BDE
+fixtures were unset; the C-locale case is Unix-only on Windows and Linux
+used a non-C locale. Linux used authenticated private Xvfb. A test-only
+handler acquires and holds a synthetic DBParadox marriage-family writer lock
+after person open. Both platforms reject initialization, close/unbind the
+candidate's person query and retain the prior session. After release, retry
+succeeds even while the empty lock artifact remains; the test then removes
+that artifact and verifies complete inventories and all six fixture files'
+bytes. Both temporary directories are removed. No concurrent writer, real
+tenant, UI activation, product build or full suite was tested. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The transient-lock preview probe rebuilt the authoritative test project on
+Windows and WSL/Linux GTK2. The same 38-case preview suite passed on each
+with zero errors/failures and three skips each: two optional BDE fixtures were
+unset; the C-locale case is Unix-only on Windows and Linux used a non-C
+locale. Linux used authenticated private Xvfb. In the actual initializer's
+test-only seam a same-process writer-family lock was held while the synthetic
+marriage file was replaced and released before the marriage query opened.
+Both tested filesystems allowed the moves; the resulting snapshot combined A's
+person with B's marriage year, while the old session remained usable without
+candidate activation. The empty lock artifact and all six original file bytes
+and complete inventories were checked after restoration, then the temporary
+directories were removed. The test records OS refusal without forcing it.
+There was no real concurrent writer, index/memo sidecar, tenant, UI activation,
+product build or full suite. See [AW52-0040](Tickets/AW52-0040.md).
+
+The existing-lock preview lease experiment rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The focused preview suite had 39 cases,
+zero errors/failures and three skips per platform: two unset optional BDE
+fixtures, plus the Unix-only C-locale test on Windows or non-C locale on
+Linux. Linux used authenticated private Xvfb. A test-only helper required
+pre-existing synthetic lock files for all three named paths and held shared
+read locks across actual preview initialization and snapshot construction.
+Same-process exclusive writer-lock attempts failed while held and succeeded
+after release. A missing lock and a held writer caused refusal and released
+earlier locks. The source-table-absent case used its still-present lock file;
+it did not test creation of a table or concurrent processes. Three table files,
+three empty lock files and the complete inventory were checked after restoring
+the fixture. This did not test non-writable directories, real writers, tenants,
+UI activation, product builds or full suites. No product lease was added. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The held-lock pathname experiment rebuilt the authoritative test project on
+Windows and WSL/Linux GTK2. The 39-case preview suite had zero errors/failures
+and three skips per platform: two unset optional BDE fixtures, plus the
+Unix-only C-locale test on Windows or non-C locale on Linux. On the tested
+Windows filesystem the held synthetic lock file could not be renamed
+(sharing violation, error 32), and an exclusive lock was refused. On Linux
+private tmpfs the rename succeeded and a new exclusive lock was acquired
+on the original pathname while the old shared lock handle remained held.
+The actual preview and the previous synthetic session still returned their
+unchanged expected snapshots; no candidate activation or table replacement
+occurred. The test restores the lock path and checks all three table bytes,
+three empty lock files and the complete inventory. Linux used authenticated
+private Xvfb. No concurrent process, non-cooperating real writer, real tenant,
+product build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
+
+The lock-path-and-table replacement experiment rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The 39-case preview suite had zero
+errors/failures and three skips per platform: two unset optional BDE fixtures,
+plus the Unix-only C-locale test on Windows or non-C locale on Linux. On the
+tested Windows filesystem the lock-path rename was refused (sharing violation
+32), so no table move occurred and the preview remained unchanged. On Linux
+private tmpfs, test code moved the held lock path, acquired a new exclusive
+lock, replaced the synthetic marriage table under it and released the new
+lock before marriage open. Actual preview initialization produced A's person
+with B's marriage year; the previous synthetic session still returned A.
+After restoration the complete seven-file inventory, four table files and
+three empty locks were checked. Linux used authenticated private Xvfb. The
+lock-path move was deliberately non-cooperating test code, not behavior
+observed in a real writer. No concurrent process, indexes/memos, real tenant,
+candidate activation, product build or full suite was tested. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The cross-process family-lock probe rebuilt the authoritative test project
+on Windows and WSL/Linux GTK2. The focused preview suite had 40 cases, zero
+errors/failures and three skips per platform: two unset optional BDE fixtures,
+plus the Unix-only C-locale test on Windows or non-C locale on Linux. A parent
+holds a shared read lock on an existing synthetic lock file; a separate
+instance of the test runner confirms that an exclusive writer lock is refused,
+then a fresh child acquires it after release. The fixture file bytes, empty
+lock file and complete two-file inventory were checked and removed. The
+fixture is not a valid Paradox table: this tests the lock component, not a
+SQLDB transaction or a real writer. Linux ran on authenticated private Xvfb.
+No real tenant, product build or full suite was involved. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The sequential-family update characterization rebuilt the authoritative test
+project on Windows and WSL/Linux GTK2. The focused preview suite had 41 cases,
+zero errors/failures and three skips per platform: two unset optional BDE
+fixtures, plus the Unix-only C-locale test on Windows or non-C locale on
+Linux. A test-only writer replaced a synthetic person table under its family
+lock, then a reader acquired all three existing shared family locks. Actual
+preview initialization saw the new person and old marriage; an attempted
+marriage writer was refused while the reader held its lock. After the reader
+released its locks, the second family replacement succeeded and a fresh
+preview saw both new values. The previous synthetic session retained both
+old values. The complete eight-file inventory, five table files and three
+empty locks matched after restoration. Both tested filesystems permitted the
+moves; OS refusal is recorded without forcing them. This is a synchronous
+same-process simulation, not an actual SQLDB multi-table transaction or
+publisher. No real tenant, candidate activation, product build or full suite
+was involved. Linux used authenticated private Xvfb. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+The sequential-family test now also prototypes a tenant-operation anchor
+entirely in test code. An absent anchor is refused without creating it; a
+pre-created anchor uses a shared reader and exclusive writer. While a
+synthetic writer holds the anchor over both family replacements, a reader
+between them is refused and the previous session remains usable. After writer
+release a shared reader opens the actual preview and sees both replacements;
+the exclusive anchor is refused during that read. An injected preview-open
+failure releases the reader anchor, after which an exclusive acquisition
+succeeds. The restored inventory includes five original synthetic table files,
+three empty family locks and one empty tenant lock; all table bytes are
+checked. Both replacements succeeded on both tested filesystems.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two optional BDE fixtures were unset; the C-locale test is Unix-only on
+Windows and Linux used a non-C locale. Linux used authenticated private Xvfb
+and private tmpfs. The new lease test is synchronous and same-process; it
+does not implement a real SQLDB writer, crash recovery or a product lock.
+No real tenant, candidate activation, product build or full suite was used.
+See [AW52-0040](Tickets/AW52-0040.md).
+
+The tenant-anchor characterization now also launches separate test-runner
+processes against the disposable fixture. While the parent holds the
+exclusive anchor between two synthetic family replacements, a child reader
+is refused. After both replacements and release, another child obtains a
+shared anchor, performs actual preview initialization and sees the new
+person and marriage. A child writer is refused while the parent holds a
+shared anchor and succeeds after its release. Another child handles an
+injected preview-open failure under the shared lock; after it exits, the
+parent can acquire the exclusive lock. This does not distinguish explicit
+cleanup from OS release on child exit. The old parent session, complete
+nine-file inventory, five table bytes and four empty locks were verified;
+both replacements succeeded on both tested filesystems.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2. The
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. The writer is still a synchronous test simulation, not DBParadox
+SQLDB publication, a product lease or crash-recovery evidence. No real
+tenant, candidate activation, product build or full suite was involved.
+See [AW52-0040](Tickets/AW52-0040.md).
+
+The tenant-anchor interruption probe uses an authorized disposable fixture
+and an owned child test process. Under an exclusive tenant anchor the child
+replaces the synthetic person family, confirms another process cannot acquire
+a shared anchor, then deliberately calls `Halt(73)` without explicitly
+releasing the tenant lock or changing the marriage family. On Windows and
+Linux, the parent observes the expected exit and can acquire a shared anchor;
+actual preview initialization then returns the new person with the old
+marriage. The old session remains unchanged. The parent restores the fixture,
+checks five table files, four empty locks and the complete nine-file inventory,
+and removes them. Both tested filesystems permitted the table replacement.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This deliberate process exit is not an OS crash or power-loss test;
+the writer uses synthetic file renames, not SQLDB publication. The temporary
+test outcome and authorization files are not durable recovery markers. No
+real tenant, candidate activation, product build or full suite was involved.
+See [AW52-0040](Tickets/AW52-0040.md).
+
+The synthetic interruption test now also has a test-only marker: the child
+creates it under the exclusive tenant anchor before its first family change
+and deliberately exits after the change. On both platforms a cooperating test
+reader acquires the released shared anchor but refuses the marker before
+opening a preview, retaining the old session. An injected failure before
+restoration leaves the marker in place and the reader remains refused. Test
+code then takes exclusive tenant and family locks, restores the disposable
+files and verifies all five table bytes and the complete ten-file inventory
+before deleting the marker. After release a reader opens the actual preview
+and sees the original values; the final nine-file inventory and four empty
+locks are checked and removed. The synthetic replacement succeeded on both
+tested filesystems.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. The marker is a simple test file checked with `FileExists`, not a
+production journal; errors detecting it, durable ordering, interruption
+during restoration and power-loss behavior are not established. No real
+tenant, actual SQLDB writer, product build or full suite was involved.
+See [AW52-0040](Tickets/AW52-0040.md).
+
+The synthetic marker test now injects a second failure during test
+restoration: after moving the replacement person table aside and before
+restoring its saved original. The marker remains, the cooperative test reader
+is refused, and the previous session remains usable. A retry in the same
+process uses the retained in-memory move flags, takes the tenant lock before
+the family lock, restores the original and verifies all five table bytes
+and the complete ten-file inventory before marker removal. The fresh preview
+then sees the original values; the final nine-file inventory and empty locks
+are checked. Both tested filesystems permitted the moves. Restore-move
+refusals are logged with the OS error and are not forced.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This in-memory retry is not a restarted recovery process, production
+journal, actual SQLDB writer, OS crash or power-loss test. No real tenant,
+product build or full suite was involved. See
+[AW52-0040](Tickets/AW52-0040.md).
+
+A separate test-runner process now inspects the synthetic interrupted
+restoration under exclusive tenant-then-family locks, without the parent's
+move flags. It recognizes the ten-entry partial layout and, in a second
+run, an eleven-entry layout with a separately generated alternative table.
+The test policy refuses recovery for both because no verified operation
+record establishes file roles. The parent checks the saved original, staged
+replacement and extra synthetic table byte-for-byte before and after the
+child reads them; it then removes the extra fixture under the same lock order
+and completes the existing in-memory-flag retry. The old session, restored
+files and final inventory remain verified.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This fixed-name inventory classifier and refusal are test-only;
+neither they nor the empty marker establish provenance, generic crash
+recovery or durable ordering. No real tenant, actual SQLDB writer, product
+build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
+
+A fixed-format synthetic operation record now captures an operation ID and
+five named file roles, sizes and MD5 checksums from the fixture before the
+synthetic writer starts. The parent writes that record only after the child
+exits and a test restoration has partially failed. A separate child checks
+the exact fixture inventory, ID, roles, sizes and contents under exclusive
+tenant-then-family locks. It accepts the matching record and rejects an
+absent record, a missing final entry, a duplicated role, a wrong operation ID,
+an inconsistent checksum, a changed table byte and an unexpected extra file.
+The byte is restored and validated before the existing test-only retry;
+fixture bytes, old session and final inventory remain checked.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale case on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. This record and its fixed-path validator are test-only. MD5 here is a
+non-authenticating test comparison, not a secure integrity or provenance
+mechanism; the record was not persisted before the writer operation. No child
+recovery action, durable ordering, real tenant, actual SQLDB writer, product
+build or full suite was involved. See [AW52-0040](Tickets/AW52-0040.md).
+
+The follow-up synthetic test publishes the complete record in the parent
+before the writer's first family change. The child checks the fixed record
+and exact pre-change inventory under tenant-then-family locks: absent and
+truncated records refuse the change and retain the pending marker. After a
+valid record and deliberate writer exit, another process checks the
+post-change layout; missing/truncated records and a bit changed in either
+the original or replacement are refused. The bytes are restored, the record
+is revalidated and the existing same-process fixture cleanup verifies all
+tables and inventory. No child recovery action is performed.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases with zero errors/failures and three skips on
+each platform: two unset optional BDE fixtures and the Unix-only C-locale
+case on Windows or non-C locale on Linux. Linux used authenticated private
+Xvfb and private tmpfs. Parent-side publication and simulated partial records
+do not establish writer-side interruption behavior, authenticity, flush or
+directory-sync ordering, OS-crash or power-loss durability. No real tenant,
+SQLDB writer, product build or full suite was involved.
+
+A synthetic writer now creates the pending marker and writes its own fixed
+record while holding the exclusive tenant and person-family locks. It
+deliberately exits before the first table change either after writing half
+the record with the stream still open or after writing and closing the
+complete record. A separate process acquires both released locks, identifies
+the partial record as incomplete and validates the complete one. Another
+child reader is refused by the marker in both cases. The parent verifies the
+old session, all five original table bytes and fixture inventory during
+test-only cleanup; no recovery is attempted.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. `Halt` is a deliberate process exit, not an OS crash or power failure;
+no flush/directory-sync ordering, durable publication, record authenticity,
+real tenant, actual SQLDB writer, product build or full suite was established.
+The test uses MD5 only for bounded comparison, not trusted integrity.
+
+A follow-up uses the synthetic writer's own complete record: under the tenant
+anchor it writes, closes and validates the record, replaces the person family
+under its family lock and deliberately exits before changing marriage. A
+separate process validates the record and exact post-change inventory; another
+reader is refused by the marker. The parent verifies the old session, saved
+original and replacement bytes, then uses its in-memory move flags to restore
+and check the five-file fixture under tenant-then-family locks. No separate
+process restores it.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. Both tested filesystems permitted the synthetic moves. The MD5 record
+is not an authenticity guarantee, and deliberate exit is not OS-crash or
+power-loss evidence. No durable flush/order, generic recovery, real tenant,
+actual SQLDB writer, product build or full suite was established.
+
+For the fixed synthetic post-change fixture, a separately authorized test
+child now takes exclusive tenant then family locks, validates the record and
+performs the two restoration renames without the parent's move flags. A
+one-bit change in the saved original causes the shared validation gate to
+refuse before mutation; the parent compares every entry's bytes and the
+complete eleven-file inventory before and after that refusal. After the bit
+is restored, the child restores the valid fixture. The marker blocks another
+reader until the parent independently verifies all five table bytes, the
+record bytes and complete inventory, then removes the record and marker.
+The old session remains intact.
+
+The authoritative test project rebuilt on Windows and WSL/Linux GTK2; the
+focused suite passed 41 cases, zero errors/failures and three skips each:
+two unset optional BDE fixtures, plus the Unix-only C-locale test on Windows
+or non-C locale on Linux. Linux used authenticated private Xvfb and private
+tmpfs. Both child renames succeeded on the tested filesystems; OS-refusal and
+mid-restore interruption handling were not exercised in this slice. The
+test-only GUID authorization and MD5 record do not prove trusted provenance.
+No durable or general recovery, OS-crash or power-loss safety, real tenant,
+actual SQLDB writer, product build or full suite was established.
+
 After removing the two unused hidden file browsers from the edit frame, the
 focused `TTestAHW52PersonEditFrame` suite passed 16 tests on Windows and Linux,
 including the production main-form streaming check. The Linux runner used a
 session-local `libsqlite3.so` link to the installed `libsqlite3.so.0` runtime.
-The latest complete FPCUnit runs passed on Windows (**748 tests, 13 ignored**)
-and Linux GTK2 (**748 tests, 25 ignored**), with 0 errors/failures. Product
+The latest complete FPCUnit runs passed on Windows (**767 tests, 14 ignored**)
+and Linux GTK2 (**772 tests, 26 ignored**), with 0 errors/failures. Product
 and test projects rebuilt on both platforms; Linux used an isolated Lazarus
 profile and a separate unit-output directory, leaving the stale shared
 `DBParadoxFileReader.ppu` untouched. No PDF-export tests were skipped in the
@@ -216,9 +1036,11 @@ user profile is configured.
 
 ### CI availability
 
-No Git root, remote or CI workflow was present in the inspected `Source`
-workspace. No hosted runner is proposed; revisit CI once the canonical
-repository and dependency-registration policy are available.
+The repository root is `Public_Genealogy`, three levels above `Source`. Git
+reports the worktree as `D:\Projekte\Lazarus\Public_Genealogy`; a remote
+named `origin` is configured. There is no `.github\workflows` directory at
+that root. The remote hosting and dependency-registration policy have not
+been verified; no hosted runner is proposed.
 
 The WSL system has only C-style installed locales. A local locale can be
 generated and used without changing system locale configuration:
@@ -244,10 +1066,11 @@ cover four-byte integer and autoincrement
 keys, duplicate-title ordering, and rejection of incorrect key types and
 widths. The earlier Unicode tenant-selection regression remains covered.
 These runs do not establish source-title collation because fixture tests were
-ignored. The latest full test-project run passed 748 tests with 25 ignored;
-PDF coverage is complete in AW52-0025, while fixture-dependent reads remain
-unverified. Keep the broader Linux gate open until the required non-BDE
-fixture cases are addressed. BDE-only cases are not prerequisites.
+ignored. The latest full test-project runs passed 767 Windows tests with 14
+ignored and 772 Linux tests with 26 ignored; PDF coverage is complete in
+AW52-0025, while fixture-dependent reads remain unverified. Keep the broader
+Linux gate open until the required non-BDE fixture cases are addressed.
+BDE-only cases are not prerequisites.
 
 For the source-key fix, the Windows and Linux product and test projects built.
 Read-only probes loaded the user-supplied sample tenant on both platforms;
@@ -320,8 +1143,9 @@ relevant output, test count, skipped count and evidence path.
   cancellation and injected partial failure.
 - Backup consistency, manifest/integrity verification, destination permission
   and overwrite behavior. Restore into an existing tenant with warning,
-  cancellation, corrupt archive, insufficient space, partial replacement,
-  interruption, rollback and successful reopen checks.
+  cancellation, corrupt archive, insufficient space, handled partial
+  replacement, prior-tenant recovery from its verified backup and successful
+  reopen checks. Do not require automatic crash recovery by default.
 - GEDCOM 5.5.1 parse/validation, escaping, encoding, dates, unsupported fields,
   identity mapping, duplicates/conflicts and round trip. Export must prove no
   tenant mutation. Import must prove preview, explicit confirmation, rollback
