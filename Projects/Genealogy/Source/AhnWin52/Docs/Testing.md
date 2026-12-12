@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0040's synthetic delayed-result test now dispatches during
+`DisableControls`: after A-to-B or A-to-B-to-A, neither transition changes
+the test observer's generation before `EnableControls`, so the old result
+is accepted. After enabling controls the generation rejects it. A temporary
+nil dataset followed by restoring the same query is detected by that
+observer but not by source identity alone after restoration. The synthetic
+fixture's two files and complete inventory remained unchanged. The
+authoritative Windows and WSL/Linux GTK2 test projects built; the one
+extended test passed without skips on each, Linux on private authenticated
+Xvfb. Dispatch was synchronous and injected; no actual asynchronous
+operation, real tenant or image, product build or full suite was involved.
+These observations do not make a product cancellation or session gate.
+
 AW52-0040's deterministic delayed-result test uses the actual configured
 synthetic data-module selection and a test-only data-link observer. Identity
 alone accepts the old A result after A-to-B, A-to-B-to-A and query close/reopen;

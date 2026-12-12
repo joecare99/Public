@@ -5123,6 +5123,7 @@ var
   After: TMemoryStream;
   Module: TGenealogyDataModule;
   Source: TDataSource;
+  OriginalData: TDataSet;
   Probe: TDelayedImageProbe;
   Entry: TSearchRec;
   I, Count: Integer;
@@ -5164,6 +5165,54 @@ begin
     Source.DataSet.Next;
     Source.DataSet.First;
     AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.DisableControls;
+    try
+      Source.DataSet.Next;
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Probe.FGeneration = Probe.FCapturedGeneration);
+      Probe.Dispatch;
+      AssertEquals('synthetic image for A', Probe.GuardedResult);
+    finally
+      Source.DataSet.EnableControls;
+    end;
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.DisableControls;
+    try
+      Source.DataSet.Next;
+      Source.DataSet.First;
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Probe.FGeneration = Probe.FCapturedGeneration);
+      Probe.Dispatch;
+      AssertEquals('synthetic image for A', Probe.GuardedResult);
+    finally
+      Source.DataSet.EnableControls;
+    end;
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    OriginalData := Source.DataSet;
+    Source.DataSet := nil;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+    Source.DataSet := OriginalData;
     Probe.Dispatch;
     AssertEquals('synthetic image for A', Probe.NaiveResult);
     AssertEquals('', Probe.GuardedResult);
