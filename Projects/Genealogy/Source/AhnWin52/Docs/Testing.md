@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured sibling-navigation test invokes mouse and keyboard
+handlers against five synthetic tenants. It checks valid activation,
+header/empty space, refresh-invalidated clicks, modified grid text, an empty
+list, a filtered-out target, a duplicate target across two disposable file
+views, source and module loss, an injected scroll exception, Details/list
+synchronization and an independent module. It checks the original ten table
+files and their directory inventories after restoration. Product and test
+projects built on Windows and WSL/Linux GTK2. Selection: 46 cases, three
+skips per platform (two unset optional BDE fixtures and a locale-specific
+case); resize: 10/11; selection/details frames: 3 each; sibling frame: 1;
+data-module initialization: 22/24 with one Linux root-namespace permission
+skip. Other Linux frame suites passed. Private GTK2/Openbox screenshots at
+96/144 DPI show readable sibling rows; at 96 DPI XTest double-click and
+Enter changed the displayed rows as expected. The screenshot fixture's
+inventory and hashes remained unchanged. This is not physical input, a
+Windows native-input test, a real tenant or a full suite; locally untracked
+legacy form resources were used. The lookup and list scan run on the UI
+thread and do not form a common snapshot.
+
 AW52-0040's configured sibling list uses a separate read-only data-module
 query, preserving the selection cursor. Five synthetic tenants test shared
 father, mother and both, CP850 names, missing/invalid fields, negative/self

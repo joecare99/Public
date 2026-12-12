@@ -62,7 +62,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52PersonSelectionFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -2852,10 +2852,18 @@ var
   Forms: array[0..4] of TForm1;
   Sources: array[0..4] of TDataSource;
   FailureModule: TParentDisplayFailModule;
+  Observer: TFailOnceOnScroll;
   OriginalData: TDataSet;
   After: TMemoryStream;
   Entry: TSearchRec;
   Grid: TStringGrid;
+  Details: TMemo;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
   I, Count, ComponentsBefore: Integer;
 
   function Status(Index: Integer): string;
@@ -2885,6 +2893,7 @@ begin
   WriteSyntheticPreviewTable(Files[8], '', '', '', 'DBWINUS0', '', '', True);
   for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
   After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
   for I := Low(Before) to High(Before) do
   begin
     Before[I] := TMemoryStream.Create;
@@ -2904,8 +2913,10 @@ begin
       Sources[I] := Modules[I].OpenConfiguredPersonSelection;
       Forms[I] := TForm1.Create(nil);
       Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
     end;
     Grid := Forms[0].SiblingsFrame.StringGrid4;
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
     AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals(4, Grid.RowCount);
     AssertEquals('40', Grid.Cells[0, 1]);
@@ -2918,7 +2929,10 @@ begin
     AssertEquals('Mutter', Grid.Cells[2, 3]);
     AssertTrue(Pos('Mehrdeutige Personen ausgelassen', Status(0)) > 0);
     AssertFalse(goEditing in Grid.Options);
-    AssertFalse(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
     AssertTrue(Pos('Vater: mehrdeutig', Status(1)) > 0);
     AssertTrue(Pos('Mutter: verfügbar', Status(1)) > 0);
     AssertEquals(3, Forms[1].SiblingsFrame.StringGrid4.RowCount);
@@ -2957,6 +2971,122 @@ begin
     AssertTrue(Grid.ColWidths[0] > 0);
     AssertTrue(Grid.ColWidths[1] > Grid.ColWidths[0]);
     AssertEquals('40', Grid.Cells[0, 1]);
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate the selected row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 3) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Empty space must not activate the selected row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('A refresh must invalidate a pending click.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(40, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.First;
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '60';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('The displayed cell is not the navigation identity.', 50,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 50', Details.Text) > 0);
+    Sources[0].DataSet.First;
+    Grid.Row := 1;
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Geschwisternavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 40';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Geschwisterperson nicht gefunden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+      AssertEquals('70', Grid.Cells[0, 4]);
+      Grid.Row := 4;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[4].SiblingsFrame.StringGrid4.OnKeyDown(
+      Forms[4].SiblingsFrame.StringGrid4, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[4].DataSet.IsEmpty);
     Forms[0].Hide;
 
     ComponentsBefore := FailureModule.ComponentCount;
@@ -3002,13 +3132,24 @@ begin
     Sources[0].DataSet := Sources[1].DataSet;
     AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
     AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
     Sources[0].DataSet := OriginalData;
     AssertEquals('40', Grid.Cells[0, 1]);
     Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[1], Modules[0]);
     FreeAndNil(Modules[0]);
     AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
     AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
     AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    Key := VK_RETURN;
+    Forms[1].SiblingsFrame.StringGrid4.OnKeyDown(
+      Forms[1].SiblingsFrame.StringGrid4, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(1));
   finally
     for I := 0 to 4 do
     begin
@@ -3040,6 +3181,7 @@ begin
     finally
       for I := Low(Before) to High(Before) do Before[I].Free;
       After.Free;
+      Observer.Free;
       for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
       for I := 0 to 4 do RemoveDir(Directories[I]);
       RemoveDir(Root);

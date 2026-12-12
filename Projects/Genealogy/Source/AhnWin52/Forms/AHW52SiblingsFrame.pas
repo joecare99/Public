@@ -23,8 +23,15 @@ type
     FLink: TSiblingDataLink;
     FModule: TGenealogyDataModule;
     FStatus: TLabel;
+    FRows: TConfiguredSiblings;
+    FClickRow: Integer;
+    FSelecting: Boolean;
     procedure UpdateReadOnlySiblings(Sender: TObject);
     procedure ClearRows;
+    procedure SelectSibling(ARow: Integer);
+    procedure SiblingMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure SiblingKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -42,7 +49,7 @@ implementation
 
 {$R *.lfm}
 
-uses SysUtils;
+uses SysUtils, Types, LCLType;
 
 procedure TSiblingDataLink.ActiveChanged;
 begin
@@ -78,6 +85,8 @@ procedure TAHW52SiblingsFrame.ClearRows;
 var
   Col, Row: Integer;
 begin
+  FRows := nil;
+  FClickRow := -1;
   for Row := 1 to StringGrid4.RowCount - 1 do
     for Col := 0 to StringGrid4.ColCount - 1 do
       StringGrid4.Cells[Col, Row] := '';
@@ -126,7 +135,10 @@ begin
     StringGrid4.Cells[1, 0] := 'Name';
     StringGrid4.Cells[2, 0] := 'Gemeinsame Eltern';
     StringGrid4.ShowHint := False;
-    StringGrid4.OnDblClick := nil;
+    StringGrid4.TabStop := True;
+    StringGrid4.OnMouseDown := @SiblingMouseDown;
+    StringGrid4.OnDblClick := @StringGrid4DblClick;
+    StringGrid4.OnKeyDown := @SiblingKeyDown;
     StringGrid4.Options := StringGrid4.Options - [goEditing];
   end;
   FLink.DataSource := nil;
@@ -191,11 +203,72 @@ begin
             else Relation := 'Mutter';
             StringGrid4.Cells[2, I + 1] := Relation;
           end;
+          FRows := Siblings;
         end;
     end;
   except
     ClearRows;
     FStatus.Caption := 'Geschwisteranzeige fehlgeschlagen.';
+  end;
+end;
+
+procedure TAHW52SiblingsFrame.SelectSibling(ARow: Integer);
+var
+  Number: LongInt;
+  ResultCode: TConfiguredPersonNumberResult;
+begin
+  if FSelecting or (FStatus = nil) then Exit;
+  if (FModule = nil) or (FLink = nil) or (FLink.DataSource = nil) then
+  begin
+    FStatus.Caption := 'Personenauswahl nicht verfügbar.';
+    Exit;
+  end;
+  if (ARow < 1) or (ARow > Length(FRows)) then
+  begin
+    FStatus.Caption := 'Keine Geschwisterzeile ausgewählt.';
+    Exit;
+  end;
+  Number := FRows[ARow - 1].Number;
+  FSelecting := True;
+  try
+    try
+      ResultCode := FModule.SelectConfiguredPersonNumber(FLink.DataSource, Number);
+      case ResultCode of
+        cpnNotFound: FStatus.Caption := 'Geschwisterperson nicht gefunden.';
+        cpnAmbiguous: FStatus.Caption := 'Personennummer ist mehrfach vorhanden.';
+        cpnUnavailable: FStatus.Caption := 'Personenauswahl nicht verfügbar.';
+      end;
+    except
+      FStatus.Caption := 'Geschwisternavigation fehlgeschlagen.';
+    end;
+  finally
+    FSelecting := False;
+  end;
+end;
+
+procedure TAHW52SiblingsFrame.SiblingMouseDown(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  Col, Row: Integer;
+  Bounds: TRect;
+begin
+  FClickRow := -1;
+  if (Sender <> StringGrid4) or (Button <> mbLeft) then Exit;
+  StringGrid4.MouseToCell(X, Y, Col, Row);
+  if (Col >= 0) and (Row >= 1) and (Row <= Length(FRows)) then
+  begin
+    Bounds := StringGrid4.CellRect(Col, Row);
+    if PtInRect(Bounds, Point(X, Y)) then FClickRow := Row;
+  end;
+end;
+
+procedure TAHW52SiblingsFrame.SiblingKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (Sender = StringGrid4) and (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    SelectSibling(StringGrid4.Row);
   end;
 end;
 
@@ -205,7 +278,13 @@ begin
 end;
 
 procedure TAHW52SiblingsFrame.StringGrid4DblClick(Sender: TObject);
+var
+  Row: Integer;
 begin
+  if (FLink = nil) or (Sender <> StringGrid4) then Exit;
+  Row := FClickRow;
+  FClickRow := -1;
+  if Row = StringGrid4.Row then SelectSibling(Row);
 end;
 
 end.

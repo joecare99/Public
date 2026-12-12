@@ -131,7 +131,7 @@ enabling it in the product. Legacy shims remain reference/test material.
     available person fields from its own data module's read-only SQLDB query.
     IDNR and absent fields are hidden. The Details tab now follows the
     selection through a separate read-only view, distinguishing absent
-    fields from empty values; the other tabs remain unconnected.
+    fields from empty values; other tabs are not covered by this binding.
     Exact positive person-number search now uses the same read-only query;
     misses and duplicate numbers retain the current person. Windows/Linux
     product and test builds and focused synthetic suites pass; a bounded
@@ -152,10 +152,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     on missing, invalid or ambiguous references. Their names and numbers are
     now displayed using a separate read-only query without moving selection;
     it scans on the UI thread and is not a cross-query snapshot. The
-    configured Geschwister tab now lists uniquely identified shared-parent
-    siblings and reports incomplete or ambiguous references. Next, allow
-    selection of an existing sibling by double-click or Enter. Step-siblings,
-    partner/child navigation and history remain separate.
+    configured Geschwister tab lists uniquely identified shared-parent
+    siblings and allows selection by double-click or Enter through the
+    existing unique-number lookup. Next, add a bounded read-only partnership
+    list to `Ehen u.a.` via the data module; legacy editing and row
+    activation remain disabled. Step-siblings, partner/child navigation and
+    history remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's
