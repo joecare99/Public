@@ -13,6 +13,8 @@ type
 
   TConfiguredPersonNumberResult = (cpnFound, cpnNotFound, cpnAmbiguous,
     cpnUnavailable);
+  TConfiguredPersonNameResult = (cnsFound, cnsNotFound, cnsInvalid,
+    cnsUnavailable);
 
   { Legacy class name: TDataModule2 }
 
@@ -737,6 +739,8 @@ type
     function OpenConfiguredPersonSelection: TDataSource;
     function SelectConfiguredPersonNumber(ASource: TDataSource;
       ANumber: LongInt): TConfiguredPersonNumberResult;
+    function SelectConfiguredPersonName(ASource: TDataSource;
+      const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
     procedure CloseDataAccess;
     property PreviewPersonQuery: TSQLQuery read FPreviewPersonQuery;
     property PreviewMarriageQuery: TSQLQuery read FPreviewMarriageQuery;
@@ -765,6 +769,8 @@ function CreateTemporaryDataModuleAdapter(
   ADataModule: TGenealogyDataModule): ITemporaryDataModule;
 
 implementation
+
+uses LazUTF8;
 
 {$IFDEF FPC}
 {$R *.lfm}
@@ -1456,6 +1462,78 @@ begin
     end;
   finally
     Query.FreeBookmark(MatchBookmark);
+    Query.FreeBookmark(OriginalBookmark);
+  end;
+end;
+
+function TGenealogyDataModule.SelectConfiguredPersonName(ASource: TDataSource;
+  const ASurname, AGivenNames: string; ANext: Boolean): TConfiguredPersonNameResult;
+var
+  Query: TSQLQuery;
+  OriginalBookmark: TBookmark;
+  Surname, GivenNames: string;
+  SurnameField, GivenNamesField: TField;
+
+  function Matches: Boolean;
+  begin
+    Result := ((Surname = '') or
+      (Pos(Surname, UTF8LowerCase(SurnameField.AsString)) = 1)) and
+      ((GivenNames = '') or
+      (Pos(GivenNames, UTF8LowerCase(GivenNamesField.AsString)) = 1));
+  end;
+
+begin
+  Surname := Trim(ASurname);
+  GivenNames := Trim(AGivenNames);
+  Result := cnsInvalid;
+  if ((Surname = '') and (GivenNames = '')) or
+     (Pos(#0, Surname) > 0) or (Pos(#0, GivenNames) > 0) or
+     (FindInvalidUTF8Codepoint(PChar(Surname), Length(Surname)) <> -1) or
+     (FindInvalidUTF8Codepoint(PChar(GivenNames), Length(GivenNames)) <> -1) then
+    Exit;
+  Surname := UTF8LowerCase(Surname);
+  GivenNames := UTF8LowerCase(GivenNames);
+  Result := cnsUnavailable;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then
+    Exit;
+  Query := FConfiguredSelectionQuery;
+  if Query.IsEmpty then Exit(cnsNotFound);
+  OriginalBookmark := Query.GetBookmark;
+  try
+    if not Query.BookmarkValid(OriginalBookmark) then
+      raise EDatabaseError.Create('Die aktuelle Person kann nicht gesichert werden.');
+    SurnameField := Query.FieldByName('Name');
+    GivenNamesField := Query.FieldByName('Vornamen');
+    Query.DisableControls;
+    try
+      try
+        if ANext then Query.Next else Query.First;
+        while not Query.EOF and not Matches do Query.Next;
+        if Query.EOF and ANext then
+        begin
+          Query.First;
+          while not Query.EOF and not Matches do Query.Next;
+        end;
+        if Query.EOF then
+        begin
+          Query.GotoBookmark(OriginalBookmark);
+          Result := cnsNotFound;
+        end
+        else
+          Result := cnsFound;
+      except
+        if Query.Active and Query.BookmarkValid(OriginalBookmark) then
+          Query.GotoBookmark(OriginalBookmark);
+        raise;
+      end;
+    finally
+      Query.EnableControls;
+    end;
+  finally
     Query.FreeBookmark(OriginalBookmark);
   end;
 end;

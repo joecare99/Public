@@ -145,7 +145,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     without shrinking its font; details and platform limits are in the ticket.
     GTK2 menu attachment is now deferred to prevent the observed Openbox
     resize-event storm; the existing fit is applied after menu realization.
-    Next add the bounded read-only surname/given-name prefix search.
+    Surname and given-name prefixes now search the same read-only query;
+    `Nächster` cycles through matches in query order. This does not claim
+    Delphi index ordering. Next, plan and implement bounded read-only
+    father/mother navigation using the selected person's references and the
+    data-module number lookup; retain selection for invalid or ambiguous
+    references. Partner/child navigation and history remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

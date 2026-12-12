@@ -21,9 +21,16 @@ type
     FNumberModule: TGenealogyDataModule;
     FNumberEdit: TEdit;
     FNumberStatus: TLabel;
+    FSurnameEdit, FGivenNamesEdit: TEdit;
+    FNameStatus: TLabel;
     procedure SearchPersonNumber(Sender: TObject);
     procedure PersonNumberKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState);
+    procedure SearchPersonName(Sender: TObject);
+    procedure SearchNextPersonName(Sender: TObject);
+    procedure PersonNameKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure FindPersonName(ANext: Boolean);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -97,9 +104,9 @@ end;
 procedure TAHW52PersonSelectionFrame.BindPersonNumberSearch(
   AModule: TGenealogyDataModule);
 var
-  LabelControl: TLabel;
-  Button: TButton;
-  RowTop, RowHeight: Integer;
+  LabelControl, GivenLabel: TLabel;
+  Button, NextButton: TButton;
+  RowTop, RowHeight, OldGridTop: Integer;
 begin
   if (AModule = nil) or (DBGrid1.DataSource = nil) then
     raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
@@ -109,6 +116,7 @@ begin
   if FNumberEdit <> nil then Exit;
 
   RowTop := DBGrid1.Top;
+  OldGridTop := RowTop;
   LabelControl := TLabel.Create(Self);
   LabelControl.Parent := Self;
   LabelControl.Left := DBGrid1.Left;
@@ -149,9 +157,122 @@ begin
   FNumberStatus.Width := ClientWidth - FNumberStatus.Left * 2;
   FNumberStatus.Anchors := [akLeft, akTop, akRight];
   FNumberStatus.Top := RowTop + RowHeight + 4;
-  DBGrid1.Top := FNumberStatus.Top + FNumberStatus.Height + 4;
-  DBGrid1.Height := DBGrid1.Height - (DBGrid1.Top - RowTop);
+
+  RowTop := FNumberStatus.Top + FNumberStatus.Height + 4;
+  LabelControl := TLabel.Create(Self);
+  LabelControl.Name := 'PersonSurnameLabel';
+  LabelControl.Parent := Self;
+  LabelControl.Font.Assign(Screen.MenuFont);
+  LabelControl.Caption := 'Nachname:';
+  LabelControl.SetBounds(DBGrid1.Left, RowTop + 4, LabelControl.Width,
+    LabelControl.Height);
+  FSurnameEdit := TEdit.Create(Self);
+  FSurnameEdit.Name := 'PersonSurnameEdit';
+  FSurnameEdit.Text := '';
+  FSurnameEdit.Parent := Self;
+  FSurnameEdit.Font.Assign(Screen.MenuFont);
+  FSurnameEdit.SetBounds(LabelControl.Left + LabelControl.Width + 8, RowTop,
+    130, FSurnameEdit.Height);
+  FSurnameEdit.AnchorToNeighbour(akLeft, 8, LabelControl);
+  FSurnameEdit.OnKeyDown := @PersonNameKeyDown;
+  GivenLabel := TLabel.Create(Self);
+  GivenLabel.Name := 'PersonGivenNamesLabel';
+  GivenLabel.Parent := Self;
+  GivenLabel.Font.Assign(Screen.MenuFont);
+  GivenLabel.Caption := 'Vornamen:';
+  GivenLabel.Left := FSurnameEdit.Left + FSurnameEdit.Width + 8;
+  GivenLabel.Top := RowTop + 4;
+  GivenLabel.AnchorToNeighbour(akLeft, 8, FSurnameEdit);
+  FGivenNamesEdit := TEdit.Create(Self);
+  FGivenNamesEdit.Name := 'PersonGivenNamesEdit';
+  FGivenNamesEdit.Text := '';
+  FGivenNamesEdit.Parent := Self;
+  FGivenNamesEdit.Font.Assign(Screen.MenuFont);
+  FGivenNamesEdit.SetBounds(GivenLabel.Left + GivenLabel.Width + 8, RowTop,
+    130, FGivenNamesEdit.Height);
+  FGivenNamesEdit.AnchorToNeighbour(akLeft, 8, GivenLabel);
+  FGivenNamesEdit.OnKeyDown := @PersonNameKeyDown;
+  Button := TButton.Create(Self);
+  Button.Name := 'FindPersonNameButton';
+  Button.Parent := Self;
+  Button.Font.Assign(Screen.MenuFont);
+  Button.AutoSize := True;
+  Button.Caption := 'Suchen';
+  Button.Left := FGivenNamesEdit.Left + FGivenNamesEdit.Width + 8;
+  Button.Top := RowTop;
+  Button.AnchorToNeighbour(akLeft, 8, FGivenNamesEdit);
+  Button.OnClick := @SearchPersonName;
+  NextButton := TButton.Create(Self);
+  NextButton.Name := 'FindNextPersonNameButton';
+  NextButton.Parent := Self;
+  NextButton.Font.Assign(Screen.MenuFont);
+  NextButton.AutoSize := True;
+  NextButton.Caption := 'Nächster';
+  NextButton.Hint := 'Nächster Treffer in Tabellenreihenfolge; am Ende von vorn.';
+  NextButton.ShowHint := True;
+  NextButton.Left := Button.Left + Button.Width + 8;
+  NextButton.Top := RowTop;
+  NextButton.AnchorToNeighbour(akLeft, 8, Button);
+  NextButton.OnClick := @SearchNextPersonName;
+  RowHeight := FSurnameEdit.Height;
+  if FGivenNamesEdit.Height > RowHeight then RowHeight := FGivenNamesEdit.Height;
+  if Button.Height > RowHeight then RowHeight := Button.Height;
+  if NextButton.Height > RowHeight then RowHeight := NextButton.Height;
+  FNameStatus := TLabel.Create(Self);
+  FNameStatus.Name := 'PersonNameStatus';
+  FNameStatus.Caption := '';
+  FNameStatus.Parent := Self;
+  FNameStatus.Font.Assign(Screen.MenuFont);
+  FNameStatus.AutoSize := False;
+  FNameStatus.SetBounds(DBGrid1.Left, RowTop + RowHeight + 4,
+    ClientWidth - DBGrid1.Left * 2, RowHeight);
+  FNameStatus.Anchors := [akLeft, akTop, akRight];
+  DBGrid1.Top := FNameStatus.Top + FNameStatus.Height + 4;
+  DBGrid1.Height := DBGrid1.Height - (DBGrid1.Top - OldGridTop);
   Realign;
+end;
+
+procedure TAHW52PersonSelectionFrame.FindPersonName(ANext: Boolean);
+var
+  ResultCode: TConfiguredPersonNameResult;
+begin
+  if FNumberModule = nil then
+  begin
+    FNameStatus.Caption := 'Personenauswahl ist nicht verfügbar.';
+    Exit;
+  end;
+  try
+    ResultCode := FNumberModule.SelectConfiguredPersonName(DBGrid1.DataSource,
+      FSurnameEdit.Text, FGivenNamesEdit.Text, ANext);
+    case ResultCode of
+      cnsFound: FNameStatus.Caption := 'Passende Person ausgewählt.';
+      cnsNotFound: FNameStatus.Caption := 'Kein passender Name gefunden.';
+      cnsInvalid: FNameStatus.Caption := 'Bitte einen gültigen Namen eingeben.';
+      cnsUnavailable: FNameStatus.Caption := 'Personenauswahl ist nicht verfügbar.';
+    end;
+  except
+    FNameStatus.Caption := 'Namenssuche fehlgeschlagen.';
+  end;
+end;
+
+procedure TAHW52PersonSelectionFrame.SearchPersonName(Sender: TObject);
+begin
+  FindPersonName(False);
+end;
+
+procedure TAHW52PersonSelectionFrame.SearchNextPersonName(Sender: TObject);
+begin
+  FindPersonName(True);
+end;
+
+procedure TAHW52PersonSelectionFrame.PersonNameKeyDown(Sender: TObject;
+  var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    Key := 0;
+    FindPersonName(False);
+  end;
 end;
 
 procedure TAHW52PersonSelectionFrame.SearchPersonNumber(Sender: TObject);

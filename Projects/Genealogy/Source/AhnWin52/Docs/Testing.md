@@ -1,5 +1,23 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured selection supports read-only surname/given-name
+prefixes and cyclic next-match navigation. The synthetic selection test covers
+empty initial edits, combined and individual prefixes, UTF-8 lowercase and a
+decoded CP850 umlaut, multiple matches, wrap, invalid input, empty datasets,
+no match, source loss/rebinding, a scroll exception and Details synchronization.
+It compares all six fixture files and their directory inventories after use.
+Search is a linear UI-thread scan in query order, not a collation guarantee.
+Windows and WSL/Linux product/test builds passed. The selection suite reported
+44 cases with three skips per platform (two unset optional fixtures and a
+locale-specific case). Resize passed 10 Windows/11 Linux, selection and
+details frames 3 each, and data-module initialization 22 Windows/24 Linux
+with one Linux root-namespace permission skip. Other Linux frame suites also
+passed. Private GTK2/Openbox screenshots at 96/144 DPI show readable, initially
+empty inputs and the synthetic selection; four-second geometry samples were
+stable and fixture hashes/inventory unchanged. This was not a native input
+search, Windows product screenshot, real tenant or full-suite run. Locally
+untracked legacy form resources were used in the builds.
+
 AW52-0040's GTK2 menu-realization fix passed Windows and WSL/Linux product
 and test builds. Focused resize tests passed 10 on Windows and 11 on GTK2,
 including invalid work areas and the GTK2/Openbox run. Nine frame suites,

@@ -484,7 +484,8 @@ begin
 end;
 
 procedure WriteSyntheticSwitchTable(const FileName, Surname, ChildName,
-  FatherName: string; SecondNumber: Integer = 20);
+  FatherName: string; SecondNumber: Integer = 20;
+  const SortOrder: RawByteString = 'DBWINUS0');
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -542,7 +543,7 @@ begin
     Inc(Offset, Length(FieldNames[Index]) + 1);
   end;
   Inc(Offset, FieldCount * SizeOf(Word));
-  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Move(SortOrder[1], Data[Offset], Length(SortOrder));
   Data[HeaderSize + 4] := RecordSize;
   WriteRow(0, 10, 20, ChildName);
   WriteRow(1, SecondNumber, 0, FatherName);
@@ -2343,11 +2344,31 @@ var
       FindComponent('FindPersonNumberButton') as TButton).Click;
   end;
 
+  procedure SearchName(Index: Integer; const Surname, GivenNames: string;
+    Next: Boolean = False);
+  var
+    Frame: TAHW52PersonSelectionFrame;
+  begin
+    Frame := MainForms[Index].PersonSelectionFrame;
+    (Frame.FindComponent('PersonSurnameEdit') as TEdit).Text := Surname;
+    (Frame.FindComponent('PersonGivenNamesEdit') as TEdit).Text := GivenNames;
+    if Next then
+      (Frame.FindComponent('FindNextPersonNameButton') as TButton).Click
+    else
+      (Frame.FindComponent('FindPersonNameButton') as TButton).Click;
+  end;
+
+  function NameStatus(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNameStatus') as TLabel).Caption;
+  end;
+
   procedure CheckSearchLayout;
   var
-    NumberLabel, StatusLabel: TLabel;
-    NumberEdit: TEdit;
-    FindButton: TButton;
+    NumberLabel, StatusLabel, SurnameLabel, GivenLabel, NameStatusLabel: TLabel;
+    NumberEdit, SurnameEdit, GivenEdit: TEdit;
+    FindButton, FindNameButton, NextNameButton: TButton;
     Frame: TAHW52PersonSelectionFrame;
   begin
     Frame := MainForms[0].PersonSelectionFrame;
@@ -2366,6 +2387,22 @@ var
       StatusLabel.Top >= FindButton.Top + FindButton.Height);
     AssertTrue('The grid must be below the status.',
       Frame.DBGrid1.Top >= StatusLabel.Top + StatusLabel.Height);
+    SurnameLabel := Frame.FindComponent('PersonSurnameLabel') as TLabel;
+    SurnameEdit := Frame.FindComponent('PersonSurnameEdit') as TEdit;
+    GivenLabel := Frame.FindComponent('PersonGivenNamesLabel') as TLabel;
+    GivenEdit := Frame.FindComponent('PersonGivenNamesEdit') as TEdit;
+    FindNameButton := Frame.FindComponent('FindPersonNameButton') as TButton;
+    NextNameButton := Frame.FindComponent('FindNextPersonNameButton') as TButton;
+    NameStatusLabel := Frame.FindComponent('PersonNameStatus') as TLabel;
+    AssertTrue(StatusLabel.Top + StatusLabel.Height <= SurnameEdit.Top);
+    AssertTrue(SurnameLabel.Left + SurnameLabel.Width <= SurnameEdit.Left);
+    AssertTrue(SurnameEdit.Left + SurnameEdit.Width <= GivenLabel.Left);
+    AssertTrue(GivenLabel.Left + GivenLabel.Width <= GivenEdit.Left);
+    AssertTrue(GivenEdit.Left + GivenEdit.Width <= FindNameButton.Left);
+    AssertTrue(FindNameButton.Left + FindNameButton.Width <= NextNameButton.Left);
+    AssertTrue(NextNameButton.Left + NextNameButton.Width <= Frame.ClientWidth);
+    AssertTrue(NextNameButton.Top + NextNameButton.Height <= NameStatusLabel.Top);
+    AssertTrue(NameStatusLabel.Top + NameStatusLabel.Height <= Frame.DBGrid1.Top);
   end;
 
   procedure CheckResizedSelection;
@@ -2438,7 +2475,8 @@ begin
     MainForms[I] := nil;
   end;
   WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
-  WriteSyntheticSwitchTable(Files[2], 'Beta', 'Berta', 'Bernd', 10);
+  WriteSyntheticSwitchTable(Files[2], 'M' + #$81 + 'ller', 'Berta', 'Bernd',
+    10, 'intl850');
   WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
   for I := 0 to 2 do WriteSyntheticMarriageTable(Files[I * 2 + 1]);
   After := TMemoryStream.Create;
@@ -2463,6 +2501,10 @@ begin
       FindComponent('ReadOnlyPersonDetails') as TMemo;
     AssertEquals('', (MainForms[0].PersonSelectionFrame.
       FindComponent('PersonNumberEdit') as TEdit).Text);
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonSurnameEdit') as TEdit).Text);
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonGivenNamesEdit') as TEdit).Text);
     AssertEquals('', Status(0));
     CheckSearchLayout;
     MainForms[0].PersonSelectionFrame.SelectionTabShow(nil);
@@ -2479,6 +2521,59 @@ begin
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
     CheckResizedSelection;
+
+    SearchName(0, '  aLP ', ' aN ');
+    AssertEquals('Passende Person ausgewählt.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    SearchName(0, 'alp', 'an', True);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    SearchName(0, 'alp', 'an', True);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, '', 'ANT');
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, 'alpha', '');
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, 'absent', '');
+    AssertEquals('Kein passender Name gefunden.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, ' ', ' ');
+    AssertEquals('Bitte einen gültigen Namen eingeben.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cnsInvalid), Ord(Modules[0].SelectConfiguredPersonName(
+      Sources[0], #$FF, '', False)));
+    Sources[0].AutoEdit := True;
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    SearchName(1, 'MÜL', 'ber');
+    AssertEquals('Passende Person ausgewählt.', NameStatus(1));
+    AssertEquals('Berta', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    SearchName(1, 'mül', 'ber', True);
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(2, 'x', '');
+    AssertEquals('Kein passender Name gefunden.', NameStatus(2));
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Fired := False;
+    Observer.Armed := True;
+    SearchName(0, 'alpha', 'ant');
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Namenssuche fehlgeschlagen.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    (MainForms[0].PersonSelectionFrame.FindComponent('PersonGivenNamesEdit') as TEdit).
+      Text := 'ant';
+    Key := VK_RETURN;
+    with MainForms[0].PersonSelectionFrame.FindComponent('PersonGivenNamesEdit') as TEdit do
+      OnKeyDown(Self, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Anton', Sources[0].DataSet.FieldByName('Vornamen').AsString);
 
     Search(0, '999');
     AssertEquals('Personennummer nicht gefunden.', Status(0));
@@ -2501,6 +2596,7 @@ begin
     end;
 
     Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Fired := False;
     Observer.Armed := True;
     Search(0, '10');
     Sources[0].DataSet.AfterScroll := nil;
@@ -2535,15 +2631,21 @@ begin
 
     OriginalDataSet := Sources[0].DataSet;
     Sources[0].DataSet := Sources[1].DataSet;
+    SearchName(0, 'mül', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
     Search(0, '10');
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertEquals('Bernd', Sources[0].DataSet.FieldByName('Vornamen').AsString);
     Sources[0].DataSet := OriginalDataSet;
     Modules[0].CloseDataAccess;
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
     Search(0, '10');
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
     FreeAndNil(Modules[0]);
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
     Search(0, '10');
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
