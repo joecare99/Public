@@ -1,5 +1,20 @@
 # Testing and Evidence Policy
 
+AW52-0040's artificial JPEG end-marker probe truncates a generated 32x32
+image at three scan boundaries, appends `FF D9` and compares all pixels with
+the intact same-decoder reference. On both platforms the three variants
+passed a last-two-byte marker check and decoded, but differed in 1,024,
+1,024 and 288 of 1,024 pixels; the matching truncated controls without the
+marker had the same counts, and the intact control had none. This is
+synthetic evidence against that naive marker check, not a JPEG validator or
+independent fidelity oracle. The test project built on both systems; the
+picture suite ran nine cases with one Linux-only skip on Windows, none on
+Linux. Three new isolated children reported the test-only 512 MiB Windows
+job-commit or Linux `RLIMIT_AS` limit after initialization; the parent
+watchdog remained active. Linux used private Xvfb/tmpfs with DAC override
+capabilities dropped. No real image or tenant, product build or full suite
+was involved; product image loading stays blocked.
+
 AW52-0040's isolated synthetic JPEG comparison decodes a 32x32 reference and
 compares all 1,024 RGBA pixels with a fresh decode of each candidate. On both
 Windows and Linux, the intact stream matched; truncation immediately after

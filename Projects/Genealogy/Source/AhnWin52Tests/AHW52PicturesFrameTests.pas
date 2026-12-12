@@ -894,9 +894,10 @@ procedure TTestAHW52PicturesFrame.TestSyntheticJPEGIsolatedProcess;
 const
   ModeVariable = 'AHNWIN52_SYNTHETIC_JPEG_MODE';
   TokenVariable = 'AHNWIN52_SYNTHETIC_JPEG_TOKEN';
-  Modes: array[0..9] of string = ('valid', 'damaged', 'large', 'timeout',
+  Modes: array[0..12] of string = ('valid', 'damaged', 'large', 'timeout',
     'pixels-full', 'pixels-scan0', 'pixels-scan1', 'pixels-mid',
-    'pixels-eoi1', 'pixels-eoi2');
+    'pixels-eoi1', 'pixels-eoi2', 'pixels-forged-scan0',
+    'pixels-forged-scan1', 'pixels-forged-mid');
 var
   Mode, Token, LimitStatus, Outcome, Text, Piece, MemoryProbe: string;
   Job: PtrInt;
@@ -945,7 +946,7 @@ var
     B: array[0..3] of Byte;
     X, Y, K, ScanStart, EoiStart, Cut, Different: Integer;
     Comparison, HeaderStatus: string;
-    HasScan: Boolean;
+    HasScan, Forged, TailEOI: Boolean;
   begin
     Original := TMemoryStream.Create;
     Candidate := TMemoryStream.Create;
@@ -1000,16 +1001,35 @@ var
       JPEGReader := TFPReaderJPEG.Create;
 
       Candidate.CopyFrom(Original, 0);
-      if Mode = 'pixels-scan0' then Cut := ScanStart
-      else if Mode = 'pixels-scan1' then Cut := ScanStart + 1
-      else if Mode = 'pixels-mid' then Cut := ScanStart + (EoiStart - ScanStart) div 2
+      Forged := Pos('pixels-forged-', Mode) = 1;
+      if (Mode = 'pixels-scan0') or (Mode = 'pixels-forged-scan0') then Cut := ScanStart
+      else if (Mode = 'pixels-scan1') or (Mode = 'pixels-forged-scan1') then Cut := ScanStart + 1
+      else if (Mode = 'pixels-mid') or (Mode = 'pixels-forged-mid') then
+        Cut := ScanStart + (EoiStart - ScanStart) div 2
       else if Mode = 'pixels-eoi1' then Cut := Original.Size - 1
       else if Mode = 'pixels-eoi2' then Cut := EoiStart
       else Cut := Original.Size;
       Candidate.Size := Cut;
+      if Forged then
+      begin
+        AssertTrue('The forged marker must replace missing scan bytes.',
+          Cut < EoiStart);
+        Candidate.Position := Candidate.Size;
+        B[0] := $FF;
+        B[1] := $D9;
+        Candidate.WriteBuffer(B, 2);
+      end;
       if Mode <> 'pixels-full' then
         AssertTrue('The synthetic candidate must really be truncated.',
           Candidate.Size < Original.Size);
+      AssertTrue(Candidate.Size >= 2);
+      Candidate.Position := Candidate.Size - 2;
+      Candidate.ReadBuffer(B, 2);
+      TailEOI := (B[0] = $FF) and (B[1] = $D9);
+      if Forged or (Mode = 'pixels-full') then
+        AssertTrue('The naive end-marker check must pass.', TailEOI)
+      else
+        AssertFalse('The truncated control must lack the end marker.', TailEOI);
       HeaderStatus := 'ok';
       Comparison := 'not-attempted';
       try
@@ -1057,8 +1077,8 @@ var
         AssertEquals('different-pixels-0-of-1024', Comparison);
       end;
       WriteLn('JPEG-RESULT|', Token, '|', Mode, '|header-', HeaderStatus,
-        '|', Comparison, '|cut-', Cut, '-of-', Original.Size, '|scan-',
-        ScanStart, '|', LimitStatus, '|', TestJPEGChildPeak(Job));
+        '|', Comparison, '|cut-', Cut, '-of-', Original.Size, '|tail-eoi-',
+        TailEOI, '|scan-', ScanStart, '|', LimitStatus, '|', TestJPEGChildPeak(Job));
       Flush(Output);
     finally
       JPEGReader.Free;

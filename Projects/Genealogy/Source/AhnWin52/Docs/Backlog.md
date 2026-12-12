@@ -179,9 +179,9 @@ enabling it in the product. Legacy shims remain reference/test material.
     test tenant, symlinked root parents and Linux mode-bit denial; no general
     containment or session-lifetime guarantee follows. Isolated synthetic
     JPEG probes show that the decoder accepts truncated streams, sometimes
-    with different pixels from the intact decoded image; arbitrary test-only
-    limits do not establish image integrity. Next, test whether an artificial
-    end marker can mask a truncated stream.
+    with different pixels from the intact decoded image, even after an
+    artificial end marker makes a tail check pass. Next, characterize
+    selection and module lifetime for delayed synthetic image results.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
