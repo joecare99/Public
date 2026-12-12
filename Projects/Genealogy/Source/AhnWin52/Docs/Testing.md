@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0040's one-shot synthetic callback directly moves the selection cursor
+while a guarded search is scanning. `First` can cause unique number 10 to
+be reported ambiguous; `Next` to EOF can cause existing number 20 or name
+Anton to be missed. Other tested hits/misses, injected exceptions, restored
+selection and subsequent searches behaved as documented in the ticket.
+The two fixture files and full inventory stayed unchanged. Authoritative
+Windows and WSL/Linux GTK2 test projects rebuilt; one extended test passed
+on each without skips, Linux on authenticated private Xvfb. This is an
+injected synchronous callback, not evidence of an actual product callback.
+No product build, full suite, real tenant or image, asynchronous dispatch or
+configured switch was involved; no new product protection is implied.
+
 AW52-0040 now uses a shared per-module guard for configured name and number
 searches. A Windows red test reproduced a unique number falsely reported
 ambiguous when an injected inner name search moved the shared cursor. After

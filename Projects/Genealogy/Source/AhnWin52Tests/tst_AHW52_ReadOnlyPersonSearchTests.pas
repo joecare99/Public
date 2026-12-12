@@ -142,6 +142,13 @@ type
     procedure AfterScroll(DataSet: TDataSet);
   end;
 
+  TDirectSearchScroll = class
+    Armed, Fired, MoveToFirst, RaiseAfterMove: Boolean;
+    ControlsWereDisabled, AtEndAfterMove: Boolean;
+    NumberAfterMove: LongInt;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
   TParentDisplayFailModule = class(TGenealogyDataModule)
   public
     Armed, Fired: Boolean;
@@ -349,6 +356,21 @@ begin
     Fired := True;
     raise EPreviewSyntheticFailure.Create('Synthetic scroll failure.');
   end;
+end;
+
+procedure TDirectSearchScroll.AfterScroll(DataSet: TDataSet);
+begin
+  if not Armed or DataSet.EOF or
+     (DataSet.FieldByName('Nummer').AsInteger <> 20) then Exit;
+  Armed := False;
+  Fired := True;
+  ControlsWereDisabled := DataSet.ControlsDisabled;
+  if MoveToFirst then DataSet.First else DataSet.Next;
+  AtEndAfterMove := DataSet.EOF;
+  if not AtEndAfterMove then
+    NumberAfterMove := DataSet.FieldByName('Nummer').AsInteger;
+  if RaiseAfterMove then
+    raise EPreviewSyntheticFailure.Create('Synthetic direct cursor failure.');
 end;
 
 procedure TParentDisplayFailModule.Notification(AComponent: TComponent;
@@ -5522,6 +5544,54 @@ var
     Callback.OtherSource := nil;
   end;
 
+  procedure ExerciseDirectMove(IsName, MoveToFirst, RaiseAfterMove: Boolean;
+    Number: LongInt; const GivenName: string;
+    ExpectedNumberResult: TConfiguredPersonNumberResult;
+    ExpectedNameResult: TConfiguredPersonNameResult; ExpectedPerson: LongInt);
+  var
+    Direct: TDirectSearchScroll;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Direct := TDirectSearchScroll.Create;
+    try
+      Direct.Armed := True;
+      Direct.MoveToFirst := MoveToFirst;
+      Direct.RaiseAfterMove := RaiseAfterMove;
+      Failed := False;
+      Source.DataSet.AfterScroll := @Direct.AfterScroll;
+      try
+        try
+          if IsName then
+            AssertEquals(Ord(ExpectedNameResult),
+              Ord(Module.SelectConfiguredPersonName(Source, 'Al', GivenName, False)))
+          else
+            AssertEquals(Ord(ExpectedNumberResult),
+              Ord(Module.SelectConfiguredPersonNumber(Source, Number)));
+          AssertFalse(RaiseAfterMove);
+        except
+          on E: EPreviewSyntheticFailure do Failed := True;
+        end;
+      finally
+        Source.DataSet.AfterScroll := nil;
+      end;
+      AssertTrue(Direct.Fired);
+      AssertTrue(Direct.ControlsWereDisabled);
+      AssertEquals(not MoveToFirst, Direct.AtEndAfterMove);
+      if MoveToFirst then AssertEquals(10, Direct.NumberAfterMove);
+      AssertEquals(RaiseAfterMove, Failed);
+      AssertFalse(Source.DataSet.ControlsDisabled);
+      AssertEquals(ExpectedPerson, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(Ord(cpnFound),
+        Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+      AssertEquals(Ord(cnsFound),
+        Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Anna', False)));
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Direct.Free;
+    end;
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -5666,6 +5736,15 @@ begin
     ExerciseMixedSearch(True, True, True, False);
     ExerciseMixedSearch(False, False, True, False);
     ExerciseMixedSearch(False, True, True, False);
+    ExerciseDirectMove(False, True, False, 10, '', cpnAmbiguous, cnsUnavailable, 10);
+    ExerciseDirectMove(False, True, False, 20, '', cpnFound, cnsUnavailable, 20);
+    ExerciseDirectMove(False, True, False, 999, '', cpnNotFound, cnsUnavailable, 10);
+    ExerciseDirectMove(False, False, False, 20, '', cpnNotFound, cnsUnavailable, 10);
+    ExerciseDirectMove(False, True, True, 10, '', cpnUnavailable, cnsUnavailable, 10);
+    ExerciseDirectMove(True, False, False, 0, 'Anton', cpnUnavailable, cnsNotFound, 10);
+    ExerciseDirectMove(True, False, False, 0, 'Missing', cpnUnavailable, cnsNotFound, 10);
+    ExerciseDirectMove(True, True, False, 0, 'Anton', cpnUnavailable, cnsFound, 20);
+    ExerciseDirectMove(True, False, True, 0, 'Anton', cpnUnavailable, cnsUnavailable, 10);
     FreeAndNil(OtherModule);
     OtherSource := nil;
     FreeAndNil(Callback);

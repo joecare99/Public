@@ -192,9 +192,9 @@ enabling it in the product. Legacy shims remain reference/test material.
     early; a test-only depth counter remains closed. A synthetic nested valid
     number search could make a unique number appear ambiguous; the shared
     per-module guard now rejects nested configured name and number searches.
-    Next, inventory and characterize direct selection-dataset navigation
-    during a search, which the guard does not prevent; no image or
-    tenant-switch gate is established.
+    Direct cursor movement in a synthetic callback still yields a false
+    ambiguity or miss. Next, characterize a separate test-only scan cursor;
+    no image or tenant-switch gate is established.
     No gallery loading, image swapping or file writes are enabled.
     Step-siblings, history and all editing remain separate.
     The separate selection host now prepares/switches
