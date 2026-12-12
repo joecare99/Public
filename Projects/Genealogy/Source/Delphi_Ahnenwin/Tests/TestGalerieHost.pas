@@ -49,7 +49,8 @@ implementation
 
 uses
   SysUtils, Classes, Forms, Controls, JPEG,
-  AHNDatenmodul, AHNHauptfenster, AHNBilderGalerie, GoldenKontext;
+  AHNDatenmodul, AHNHauptfenster, AHNBilderGalerie, AHNBilderGalerieSignale,
+  AHNBilderGalerieVM, GoldenKontext;
 
 function RotAnteil(AColor: TColor): Byte;
 begin
@@ -251,7 +252,7 @@ begin
   mockIntf := mockObj;
   SetDialogDienst(mockIntf);
   try
-    Form1.BilderGalerie.ZeigeBilder(TempDatenPfad, FNummer, 'CARE', 'Joe');
+    Form1.MeldeGalerieKontext(TempDatenPfad, FNummer, 'CARE', 'Joe');
     Form1.Image2Click(Form1.BilderGalerie.FindComponent('Image2'));
     Form1.Image2Click(Form1.BilderGalerie.FindComponent('Image3'));
     AProtokoll := mockObj.ProtokollText;
@@ -267,11 +268,30 @@ begin
 end;
 
 procedure TBilderGalerieHostTests.TestHostVerdrahtetBeideGaleriesCallbacks;
+var
+  frageHandler: TBilderGalerieFrageEreignis;
+  anzeigeHandler: TBilderGalerieAnzeigeEreignis;
 begin
-  Check(Assigned(Form1.BilderGalerie.OnTauschFragen),
-    'Host bindet GalerieTauschBestaetigen');
-  Check(Assigned(Form1.BilderGalerie.OnTauschAbgeschlossen),
-    'Host bindet GalerieTauschAbgeschlossen');
+  { Schritt 7: der Host bindet keine 1:1-Callbacks mehr direkt auf den View;
+    die VM-Aktionslisten tragen die echten Host-Handler. }
+  Check(Assigned(Form1.BilderGalerie.VM), 'Frame besitzt das VM aus FormCreate');
+  frageHandler := Form1.GalerieTauschBestaetigen;
+  anzeigeHandler := Form1.GalerieTauschAbgeschlossen;
+  Check(Form1.BilderGalerie.VM.AktionFrage.Enthaelt(frageHandler),
+    'Host abonniert die Rueckfrage des VMs');
+  Check(Form1.BilderGalerie.VM.AktionAnzeige.Enthaelt(anzeigeHandler),
+    'Host abonniert die Image1-Aktion des VMs');
+  Check(TMethod(frageHandler).Data = Form1,
+    'Abonnent gehoert dem Host, nicht dem Frame');
+  Check(Form1.GalerieKontextEreignisse.Enthaelt(
+    Form1.BilderGalerie.VM.KontextEingetroffen),
+    'VM abonniert die Host-Kontextliste');
+  Check(Form1.GalerieVerlassenEreignisse.Enthaelt(
+    Form1.BilderGalerie.VM.VerlassenEingetroffen),
+    'VM abonniert die Host-Verlassenliste');
+  Check(Form1.BilderGalerie.KlickEreignisse.Enthaelt(
+    Form1.BilderGalerie.VM.KlickEingetroffen),
+    'VM abonniert die Klickliste des Views');
 end;
 
 procedure TBilderGalerieHostTests.TestJaTauschtDateienUndSetztImage1;

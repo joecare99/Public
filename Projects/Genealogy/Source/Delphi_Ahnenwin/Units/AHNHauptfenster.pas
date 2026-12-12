@@ -13,7 +13,7 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale, AHNGeschwisterSignale;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale, AHNGeschwisterSignale, AHNBilderGalerieSignale;
 
 type
   TForm1 = class(TForm)
@@ -33,6 +33,8 @@ type
     FGeschwisterSkalieren: TGeschwisterSkalierenListe;
     FGeschwisterZeilenhoehe: TGeschwisterZeilenhoeheListe;
     FGeschwisterSpaltenbreiten: TGeschwisterSpaltenbreitenListe;
+    FGalerieKontext: TBilderGalerieKontextListe;   { W3-Zielarchitektur Schritt 7 }
+    FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
     procedure MeldeSucheZustand(AZustand: TSucheZustand);
     procedure MeldeSucheTitel(AArt: TSucheTitelArt;
       const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
@@ -52,10 +54,6 @@ type
     procedure MeldeGeschwisterSkalieren(AFaktor: Double);
     procedure MeldeGeschwisterZeilenhoehe(AHoehe: Integer);
     procedure MeldeGeschwisterSpaltenbreiten;
-    function GalerieTauschBestaetigen(Sender: TObject;
-      const AFrage: string): Boolean;
-    procedure GalerieTauschAbgeschlossen(Sender: TObject;
-      const AAnzeigeDatei: string);
     { W3 continuation: the Text frame stays BDE-free; the host injects the
       data source and keeps the save path of the original memo exit. }
     procedure VerdrahteTextFrame;
@@ -66,6 +64,9 @@ type
     { W3-Zielarchitektur Schritt 6: der Host meldet Titel, Zeilen, Leerung
       und Gitter-Geometrie nur ueber eigene Listen; verheiratet wird hier. }
     procedure VerdrahteGeschwisterFrame;
+    { W3-Zielarchitektur Schritt 7: auch die Bildergalerie meldet Kontext
+      und Verlassen nur ueber eigene Listen. }
+    procedure VerdrahteGalerieFrame;
     { B4.1: the steps of FormCreate. Their call order is the original one. }
     procedure InitialisiereDatenpfadUndBdeSitzung;
     procedure InitialisiereTitelUndHilfe;
@@ -103,6 +104,12 @@ type
     property GeschwisterSkalierenEreignisse: TGeschwisterSkalierenListe read FGeschwisterSkalieren;
     property GeschwisterZeilenhoeheEreignisse: TGeschwisterZeilenhoeheListe read FGeschwisterZeilenhoehe;
     property GeschwisterSpaltenbreitenEreignisse: TGeschwisterSpaltenbreitenListe read FGeschwisterSpaltenbreiten;
+    property GalerieKontextEreignisse: TBilderGalerieKontextListe read FGalerieKontext;
+    property GalerieVerlassenEreignisse: TBilderGalerieVerlassenListe read FGalerieVerlassen;
+    { Schritt 7: nur Rohdaten und Verlassen; die Regeln liegen im VM. }
+    procedure MeldeGalerieKontext(const ADatenPfad: string; ANummer: Integer;
+      const ANachname, AVorname: AnsiString);
+    procedure MeldeGalerieVerlassen;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -581,6 +588,10 @@ type
     procedure DBMemo1Exit(Sender: TObject); //006180D0
     procedure TextMemoVerlassen(Sender: TObject); //006180D0 (Original-Speicher); Ziel der Text-Ausgangskette (Schritt 5), publiziert fuer AHNTextVerdrahtung
     procedure GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer); //005E7654 (Original); Ziel der Geschwister-Ausgangskette (Schritt 6), publiziert fuer AHNGeschwisterVerdrahtung
+    function GalerieTauschBestaetigen(Sender: TObject;
+      const AFrage: string): Boolean; //Ziel der Galerie-Rueckfrage (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
+    procedure GalerieTauschAbgeschlossen(Sender: TObject;
+      const AAnzeigeDatei: string); //Image1-Refresh (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
     procedure PopupMenu2Popup(Sender: TObject); //00618938
     procedure DBComboBox7Exit(Sender: TObject); //00618A30
     procedure ComboBox5Exit(Sender: TObject); //006183B8
@@ -776,7 +787,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, AHNGeschwisterVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -5566,6 +5577,28 @@ begin
   VerdrahteGeschwisterSignale(Self, GeschwisterFrame);
 end;
 
+procedure TForm1.MeldeGalerieKontext(const ADatenPfad: string; ANummer: Integer;
+  const ANachname, AVorname: AnsiString);
+begin
+  { Schritt 7: nur Rohdaten; Scan, Beschriftung und Auswahl liegen im VM. }
+  if Assigned(FGalerieKontext) then
+    FGalerieKontext.Melden(Self, ADatenPfad, ANummer, ANachname, AVorname);
+end;
+
+procedure TForm1.MeldeGalerieVerlassen;
+begin
+  if Assigned(FGalerieVerlassen) then
+    FGalerieVerlassen.Melden(Self);
+end;
+
+procedure TForm1.VerdrahteGalerieFrame;
+begin
+  { Schritt 7: der Host setzt keinen Callback mehr direkt auf den
+    Galerie-View und ruft ZeigeBilder/BeimVerlassen nicht mehr auf. Nur die
+    Verdrahtungsunit kennt Host, ViewModel und View. }
+  VerdrahteBilderGalerieSignale(Self, BilderGalerie);
+end;
+
 procedure TForm1.PopupMenu2Popup(Sender: TObject);
 begin
   { The entries of the menu are only enabled when a person is worked on
@@ -5689,13 +5722,10 @@ end;
 
 procedure TForm1.TabSheet9Show(Sender: TObject);
 begin
-  { 00615FD8: host supplies the selected person's data; frame renders gallery. }
-  if not Assigned(BilderGalerie.OnTauschFragen) then
-  begin
-    BilderGalerie.OnTauschFragen := GalerieTauschBestaetigen;
-    BilderGalerie.OnTauschAbgeschlossen := GalerieTauschAbgeschlossen;
-  end;
-  BilderGalerie.ZeigeBilder(DatenVerzeichnis,
+  { 00615FD8: der Host meldet die Rohdaten; VM und View rendern die Galerie.
+    Schritt 7: keine direkte Callback-Zuweisung und kein direkter Aufruf
+    mehr auf den Frame - die Verdrahtung steht in FormCreate. }
+  MeldeGalerieKontext(DatenVerzeichnis,
     DataModule2.Table1Nummer.AsInteger, DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString);
 end;
@@ -6286,9 +6316,9 @@ end;
 
 procedure TForm1.TabSheet9Exit(Sender: TObject);
 begin
-  { 00617F78: release gallery picture payloads on tab exit. }
-  if Assigned(BilderGalerie) then
-    BilderGalerie.BeimVerlassen;
+  { 00617F78: die Kette meldet Verlassen; das VM veranlasst das Leeren der
+    Bildinhalte 2..25 im View (Image26 bleibt wie im Original stehen). }
+  MeldeGalerieVerlassen;
 end;
 
 procedure TForm1.ComboBox4DblClick(Sender: TObject);
@@ -9805,6 +9835,10 @@ begin
   FGeschwisterZeilenhoehe := nil;
   FGeschwisterSpaltenbreiten.Free;
   FGeschwisterSpaltenbreiten := nil;
+  FGalerieKontext.Free;
+  FGalerieKontext := nil;
+  FGalerieVerlassen.Free;
+  FGalerieVerlassen := nil;
   FSucheQuelle.Free;
   FSucheQuelle := nil;
   FSucheTitel.Free;
@@ -9834,10 +9868,13 @@ begin
   FGeschwisterSkalieren := TGeschwisterSkalierenListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGeschwisterZeilenhoehe := TGeschwisterZeilenhoeheListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGeschwisterSpaltenbreiten := TGeschwisterSpaltenbreitenListe.Create;{ W3-Zielarchitektur Schritt 6 }
+  FGalerieKontext := TBilderGalerieKontextListe.Create;{ W3-Zielarchitektur Schritt 7 }
+  FGalerieVerlassen := TBilderGalerieVerlassenListe.Create;{ W3-Zielarchitektur Schritt 7 }
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
   VerdrahteGeschwisterFrame;             { UI, BDE-Datenbindung des Geschwister-Frames }
+  VerdrahteGalerieFrame;                 { UI, Ereigniskette der Bildergalerie }
   PruefeDrucker;                         { UI }
   InitialisiereGridsUndEditfelder;       { UI, BDE-Passwort an Originalstelle }
   LadeVersionsdaten;                     { Einstellungen/UI }
