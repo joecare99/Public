@@ -11,8 +11,10 @@ type
   EDataModuleInterfaceUnavailable = class(Exception);
   EUnsupportedGenealogyDataIndex = class(Exception);
   EDataModuleTransactionUnavailable = class(Exception);
+  EDataModuleTransactionRollbackFailure = class(Exception);
   EDataModuleWriteUnavailable = class(Exception);
   EDataModuleWriteState = class(EDataModuleWriteUnavailable);
+  EDataModuleWriteRequestInvalid = class(Exception);
 
   TMarriageDetails = record
     Htag: string;
@@ -37,12 +39,9 @@ type
 
   { Exposes only members used by verified, migrated genealogy consumers. }
   IGenealogyDataModule = interface(IInterface)
-    ['{E0F51AF0-7299-4B0B-911C-21642AC8F1A0}']
-    { Begin starts a transaction if the provider has not already started one. }
-    procedure BeginTransaction;
-    procedure CommitTransaction;
-    procedure RollbackTransaction;
-    procedure AppendMarriageRecord(const PersonNumber, PartnerNumber: Integer;
+    ['{4C70C57A-93E5-4A2A-9D8F-3788A047A5F1}']
+    { Owns both reciprocal appends and their transaction; refuses ambient work. }
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;

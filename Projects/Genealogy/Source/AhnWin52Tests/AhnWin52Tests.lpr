@@ -100,7 +100,6 @@ uses
   tst_AHW52_Unit23FokoReportTests,
   tst_AHW52_ReportPdfWriterTests,
   tst_AHW52_ReportLifecycleContractTests,
-  tst_AHW52_MarriagePairTransactionContractTests,
   tst_AHW52_MarriagePairDataModuleAdapterTests,
   tst_AHW52_Unit21FokoPreviewTests,
   tst_AHW52_Unit5ListReportTests,

@@ -47,10 +47,7 @@ type
     FTable1: TDataSet;
     FTable18: TDataSet;
     FTable13: TDataSet;
-    procedure BeginTransaction;
-    procedure CommitTransaction;
-    procedure RollbackTransaction;
-    procedure AppendMarriageRecord(const PersonNumber, PartnerNumber: Integer;
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
@@ -141,25 +138,7 @@ begin
   FTable13 := ATable13;
 end;
 
-procedure TFakePlaceSearchDataModule.BeginTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The place-search fixture does not provide transactions.');
-end;
-
-procedure TFakePlaceSearchDataModule.CommitTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The place-search fixture does not provide transactions.');
-end;
-
-procedure TFakePlaceSearchDataModule.RollbackTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The place-search fixture does not provide transactions.');
-end;
-
-procedure TFakePlaceSearchDataModule.AppendMarriageRecord(
+procedure TFakePlaceSearchDataModule.WriteMarriagePair(
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 begin
   raise EDataModuleWriteUnavailable.Create(

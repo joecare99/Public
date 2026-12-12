@@ -840,10 +840,10 @@ type
     FDataModuleObserver: TComponent;
     function RequireDataModule: TGenealogyDataModule;
     function RequireMarriageTransaction: TSQLTransaction;
-    procedure BeginTransaction;
-    procedure CommitTransaction;
-    procedure RollbackTransaction;
-    procedure AppendMarriageRecord(const PersonNumber, PartnerNumber: Integer;
+    procedure AppendMarriageRecord(DataModule: TGenealogyDataModule;
+      const PersonNumber, PartnerNumber: Integer;
+      const Details: TMarriageDetails);
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
@@ -937,31 +937,8 @@ begin
   Result := TSQLTransaction(DataModule.Table5.Transaction);
 end;
 
-procedure TGenealogyDataModuleAdapter.BeginTransaction;
-var
-  Transaction: TSQLTransaction;
-begin
-  Transaction := RequireMarriageTransaction;
-  if RequireDataModule.Table5.ReadOnly or
-    ((RequireDataModule.Table5.Database is TDBParadoxConnection) and
-    TDBParadoxConnection(RequireDataModule.Table5.Database).ReadOnlyAccess) then
-    raise EDataModuleWriteUnavailable.Create(
-      'Marriage-pair writes are unavailable for a read-only tenant.');
-  if not Transaction.Active then
-    Transaction.StartTransaction;
-end;
-
-procedure TGenealogyDataModuleAdapter.CommitTransaction;
-begin
-  RequireMarriageTransaction.Commit;
-end;
-
-procedure TGenealogyDataModuleAdapter.RollbackTransaction;
-begin
-  RequireMarriageTransaction.Rollback;
-end;
-
 procedure TGenealogyDataModuleAdapter.AppendMarriageRecord(
+  DataModule: TGenealogyDataModule;
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 var
   DataSet: TDataSet;
@@ -979,7 +956,7 @@ var
   end;
 
 begin
-  DataSet := RequireDataModule.Table5;
+  DataSet := DataModule.Table5;
   if DataSet = nil then
     raise EDataModuleWriteUnavailable.Create(
       'Table5 is not available for marriage-pair writes.');
@@ -1055,6 +1032,73 @@ begin
               [OriginalFailure,
                CancelError.ClassName + ': ' + CancelError.Message]);
         end;
+      end;
+      raise;
+    end;
+  end;
+end;
+
+procedure TGenealogyDataModuleAdapter.WriteMarriagePair(
+  const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
+var
+  DataModule: TGenealogyDataModule;
+  Transaction: TSQLTransaction;
+  OriginalFailure: string;
+begin
+  if PersonNumber <= 0 then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'A marriage requires a positive person number.');
+  if PartnerNumber <= 0 then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'A marriage requires a positive partner number.');
+  if PersonNumber = PartnerNumber then
+    raise EDataModuleWriteRequestInvalid.Create(
+      'A person cannot be connected to themselves.');
+
+  DataModule := RequireDataModule;
+  if DataModule.Table5 = nil then
+    raise EDataModuleTransactionUnavailable.Create(
+      'Table5 is not available for marriage-pair writes.');
+  if DataModule.Table5.ReadOnly or
+    ((DataModule.Table5.Database is TDBParadoxConnection) and
+    TDBParadoxConnection(DataModule.Table5.Database).ReadOnlyAccess) then
+    raise EDataModuleWriteUnavailable.Create(
+      'Marriage-pair writes are unavailable for a read-only tenant.');
+  if DataModule.Table5.Active and
+    (DataModule.Table5.State <> dsBrowse) then
+    raise EDataModuleWriteState.Create(
+      'Table5 must be in browse state before a marriage-pair write.');
+
+  Transaction := RequireMarriageTransaction;
+  if Transaction.Active then
+    raise EDataModuleTransactionUnavailable.Create(
+      'Marriage-pair writes require an inactive transaction owned by the ' +
+      'DataModule; the existing transaction was left untouched.');
+  if DataModule.Table5.Active then
+    raise EDataModuleTransactionUnavailable.Create(
+      'Table5 must be closed before the DataModule can own its write ' +
+      'transaction.');
+
+  Transaction.StartTransaction;
+  try
+    DataModule.Table5.Open;
+    AppendMarriageRecord(DataModule, PersonNumber, PartnerNumber, Details);
+    AppendMarriageRecord(DataModule, PartnerNumber, PersonNumber, Details);
+    DataModule.Table5.Close;
+    Transaction.Commit;
+  except
+    on E: Exception do
+    begin
+      OriginalFailure := E.ClassName + ': ' + E.Message;
+      try
+        if Transaction.Active then
+          Transaction.Rollback;
+      except
+        on RollbackError: Exception do
+          raise EDataModuleTransactionRollbackFailure.CreateFmt(
+            'Marriage-pair write failed (%s); rollback also failed (%s).',
+            [OriginalFailure,
+             RollbackError.ClassName + ': ' + RollbackError.Message]);
       end;
       raise;
     end;

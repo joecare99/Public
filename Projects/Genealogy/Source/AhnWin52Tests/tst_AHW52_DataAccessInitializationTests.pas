@@ -712,12 +712,13 @@ var
   Transaction: TSQLTransaction;
   DataDirectory: string;
   Rejected: Boolean;
+  Details: TMarriageDetails;
 
   procedure ExpectRejected;
   begin
     Rejected := False;
     try
-      Adapter.BeginTransaction;
+      Adapter.WriteMarriagePair(1, 2, Details);
     except
       on E: EDataModuleWriteUnavailable do
         Rejected := True;
@@ -732,6 +733,7 @@ begin
   try
     DataModule.InitializeDataAccess(DataDirectory);
     Adapter := CreateGenealogyDataModuleAdapter(DataModule);
+    Details := Default(TMarriageDetails);
     Transaction := TSQLTransaction(DataModule.Table5.Transaction);
     AssertFalse(Transaction.Active);
     ExpectRejected;

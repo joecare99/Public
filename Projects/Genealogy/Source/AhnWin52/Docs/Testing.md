@@ -1726,10 +1726,13 @@ The configured application remains read-only. Later component tests cover
 bounded synthetic writes with one four-byte autoincrement primary key; this
 does not establish support for those copied tables or application writes.
 
-AW52-0041's synthetic SQLite marriage-adapter suite passed eight tests on
-Windows and WSL/Linux, without skips. It exposes unrelated work being
-committed or rolled back by a shared transaction; it is not DBParadox
-marriage-write, real-tenant, product-build or full-suite evidence.
+AW52-0041's DataModule-owned synthetic SQLite marriage-operation suite passed
+eight tests on Windows and WSL/Linux, without skips. It verifies pair success,
+second-row rollback and safe refusal of an ambient transaction. This is not
+DBParadox marriage-write, real-tenant or full-suite evidence; the operation
+is not exposed in the UI. The product and test projects rebuilt on both
+platforms; focused dependent DataModule suites also passed, with one Linux
+permission-dependent skip.
 
 Set `TDBParadoxConnection.ReadOnlyAccess` for non-mutating reads; SQLDB's
 `ReadOnly` flag alone does not prevent the default writable provider from

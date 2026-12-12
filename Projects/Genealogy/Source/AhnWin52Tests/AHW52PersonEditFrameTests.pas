@@ -28,7 +28,7 @@ type
     procedure TestDBCheckBoxExitRequiresInitializedInterface;
     procedure TestDBCheckBoxExitPropagatesRefreshErrors;
     procedure TestDataModuleAdapterDelegatesTable1;
-    procedure TestDataModuleAdapterDelegatesTransactionLifecycle;
+    procedure TestDataModuleAdapterRefusesAmbientTransaction;
     procedure TestDataModuleAdapterRequiresConfiguredTransaction;
     procedure TestDataModuleAdapterRejectsMissingForm;
     procedure TestDataModuleAdapterRejectsDestroyedForm;
@@ -61,10 +61,7 @@ type
   TFakeGenealogyDataModule = class(TInterfacedObject, IGenealogyDataModule)
   private
     FTable1: TDataSet;
-    procedure BeginTransaction;
-    procedure CommitTransaction;
-    procedure RollbackTransaction;
-    procedure AppendMarriageRecord(const PersonNumber, PartnerNumber: Integer;
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
@@ -110,25 +107,7 @@ begin
   Result := FTable1;
 end;
 
-procedure TFakeGenealogyDataModule.BeginTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The synthetic module does not provide transactions.');
-end;
-
-procedure TFakeGenealogyDataModule.CommitTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The synthetic module does not provide transactions.');
-end;
-
-procedure TFakeGenealogyDataModule.RollbackTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The synthetic module does not provide transactions.');
-end;
-
-procedure TFakeGenealogyDataModule.AppendMarriageRecord(
+procedure TFakeGenealogyDataModule.WriteMarriagePair(
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 begin
   raise EDataModuleWriteUnavailable.Create(
@@ -455,12 +434,14 @@ begin
 end;
 
 procedure TTestAHW52PersonEditFrame.
-  TestDataModuleAdapterDelegatesTransactionLifecycle;
+  TestDataModuleAdapterRefusesAmbientTransaction;
 var
   adapter: IGenealogyDataModule;
   connection: TSQLite3Connection;
   dataModule: TGenealogyDataModule;
   transaction: TSQLTransaction;
+  details: TMarriageDetails;
+  rejected: Boolean;
 begin
   Application.Initialize;
   dataModule := TGenealogyDataModule.Create(nil);
@@ -473,25 +454,30 @@ begin
     transaction.Database := connection;
     connection.Connected := True;
     dataModule.Table5.Transaction := transaction;
+    dataModule.Table5.Database := connection;
+    dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
 
-    adapter.BeginTransaction;
-    AssertTrue('BeginTransaction should start the Table5 transaction.',
-      transaction.Active);
-    adapter.RollbackTransaction;
-    AssertFalse('RollbackTransaction should end the Table5 transaction.',
-      transaction.Active);
-
-    adapter.BeginTransaction;
-    AssertTrue('A second transaction should be startable after rollback.',
-      transaction.Active);
-    adapter.CommitTransaction;
-    AssertFalse('CommitTransaction should end the Table5 transaction.',
+    transaction.StartTransaction;
+    details := Default(TMarriageDetails);
+    rejected := False;
+    try
+      adapter.WriteMarriagePair(1, 2, details);
+    except
+      on EDataModuleTransactionUnavailable do
+        rejected := True;
+    end;
+    AssertTrue('A pre-existing transaction must not be commandeered.',
+      rejected);
+    AssertTrue('The pre-existing transaction must remain active.',
       transaction.Active);
   finally
     adapter := nil;
     if Assigned(dataModule.Table5) then
+    begin
       dataModule.Table5.Transaction := nil;
+      dataModule.Table5.Database := nil;
+    end;
     dataModule.Free;
     if transaction.Active then
       transaction.Rollback;
@@ -511,35 +497,16 @@ begin
   Application.Initialize;
   dataModule := TGenealogyDataModule.Create(nil);
   try
+    dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
     raisedExpectedError := False;
     try
-      adapter.BeginTransaction;
+      adapter.WriteMarriagePair(1, 2, Default(TMarriageDetails));
     except
       on EDataModuleTransactionUnavailable do
         raisedExpectedError := True;
     end;
     AssertTrue('A missing Table5 transaction must fail explicitly.',
-      raisedExpectedError);
-
-    raisedExpectedError := False;
-    try
-      adapter.CommitTransaction;
-    except
-      on EDataModuleTransactionUnavailable do
-        raisedExpectedError := True;
-    end;
-    AssertTrue('Commit must report a missing Table5 transaction explicitly.',
-      raisedExpectedError);
-
-    raisedExpectedError := False;
-    try
-      adapter.RollbackTransaction;
-    except
-      on EDataModuleTransactionUnavailable do
-        raisedExpectedError := True;
-    end;
-    AssertTrue('Rollback must report a missing Table5 transaction explicitly.',
       raisedExpectedError);
   finally
     adapter := nil;
@@ -595,34 +562,31 @@ begin
     temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
     FreeAndNil(dataModule);
     details := Default(TMarriageDetails);
-    for index := 0 to 22 do
+    for index := 0 to 19 do
     begin
       rejected := False;
       try
         case index of
-          0: adapter.BeginTransaction;
-          1: adapter.CommitTransaction;
-          2: adapter.RollbackTransaction;
-          3: adapter.AppendMarriageRecord(1, 2, details);
-          4: adapter.GetTable1;
-          5: adapter.GetTable3;
-          6: adapter.GetTable1Nummer;
-          7: adapter.GetTable1Vater;
-          8: adapter.GetTable1Mutter;
-          9: adapter.GetTable1Name;
-          10: adapter.GetTable1Vornamen;
-          11: adapter.GetTable1Religion;
-          12: adapter.GetTable5;
-          13: adapter.GetTable5Numr;
-          14: adapter.GetTable5Epnum;
-          15: adapter.GetTable17;
-          16: adapter.GetTable18;
-          17: adapter.GetTable7;
-          18: adapter.GetTable8;
-          19: adapter.GetTable9;
-          20: adapter.GetTable13;
-          21: adapter.GetTable13Ort;
-          22: adapter.SetTable13Index('ort_');
+          0: adapter.WriteMarriagePair(1, 2, details);
+          1: adapter.GetTable1;
+          2: adapter.GetTable3;
+          3: adapter.GetTable1Nummer;
+          4: adapter.GetTable1Vater;
+          5: adapter.GetTable1Mutter;
+          6: adapter.GetTable1Name;
+          7: adapter.GetTable1Vornamen;
+          8: adapter.GetTable1Religion;
+          9: adapter.GetTable5;
+          10: adapter.GetTable5Numr;
+          11: adapter.GetTable5Epnum;
+          12: adapter.GetTable17;
+          13: adapter.GetTable18;
+          14: adapter.GetTable7;
+          15: adapter.GetTable8;
+          16: adapter.GetTable9;
+          17: adapter.GetTable13;
+          18: adapter.GetTable13Ort;
+          19: adapter.SetTable13Index('ort_');
         end;
       except
         on EDataModuleInterfaceUnavailable do

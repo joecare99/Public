@@ -393,11 +393,11 @@ writes on disposable fixtures.
     remain unsupported.
     Editing and recovery remain blocked.
 - [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
-  - In Progress: synthetic SQLite tests show the actual adapter commits or
-    rolls back unrelated work when it reuses an active transaction. Design
-    operation-owned transaction handling that also works with an open SQLDB
-    dataset; then verify the actual `MRG.DB` schema and a disposable
-    DBParadox pair write. No product write enablement.
+  - In Progress: the consumer API now exposes one DataModule-owned
+    `WriteMarriagePair` action rather than transaction primitives. It safely
+    refuses ambient transactions, but the normal open-dataset lifecycle
+    activates the shared transaction; design that lifecycle before testing
+    actual `MRG.DB` writes. No UI or product write enablement.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
