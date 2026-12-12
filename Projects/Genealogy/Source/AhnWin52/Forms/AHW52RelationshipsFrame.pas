@@ -24,9 +24,17 @@ type
     FLink: TPartnershipDataLink;
     FModule: TGenealogyDataModule;
     FStatus: TLabel;
+    FRows: TConfiguredPartnerships;
+    FClickRow: Integer;
+    FSelecting: Boolean;
     function GetReadOnlyMode: Boolean;
     procedure ClearRows;
     procedure UpdateReadOnlyPartnerships(Sender: TObject);
+    procedure SelectPartner(ARow: Integer);
+    procedure PartnerMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure PartnerDblClick(Sender: TObject);
+    procedure PartnerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -88,7 +96,7 @@ implementation
 
 {$R *.lfm}
 
-uses SysUtils;
+uses SysUtils, Types, LCLType;
 
 procedure TPartnershipDataLink.ActiveChanged;
 begin
@@ -124,6 +132,8 @@ procedure TAHW52RelationshipsFrame.ClearRows;
 var
   Col, Row: Integer;
 begin
+  FRows := nil;
+  FClickRow := -1;
   for Row := 1 to StringGrid3.RowCount - 1 do
     for Col := 0 to StringGrid3.ColCount - 1 do
       StringGrid3.Cells[Col, Row] := '';
@@ -188,8 +198,11 @@ begin
     StringGrid3.Cells[3, 0] := 'Kirchl. Heirat';
     StringGrid3.Cells[4, 0] := 'Partnerstatus';
     StringGrid3.ShowHint := False;
+    StringGrid3.TabStop := True;
     StringGrid3.OnClick := nil;
-    StringGrid3.OnDblClick := nil;
+    StringGrid3.OnMouseDown := @PartnerMouseDown;
+    StringGrid3.OnDblClick := @PartnerDblClick;
+    StringGrid3.OnKeyDown := @PartnerKeyDown;
     StringGrid3.Options := StringGrid3.Options - [goEditing];
   end;
   FLink.DataSource := nil;
@@ -248,11 +261,88 @@ begin
             else StringGrid3.Cells[3, I + 1] := '(Feld fehlt)';
             StringGrid3.Cells[4, I + 1] := PartnerState(Rows[I].PartnerStatus);
           end;
+          FRows := Rows;
         end;
     end;
   except
     ClearRows;
     FStatus.Caption := 'Partnerschaftsanzeige fehlgeschlagen.';
+  end;
+end;
+
+procedure TAHW52RelationshipsFrame.SelectPartner(ARow: Integer);
+var
+  Number: LongInt;
+  ResultCode: TConfiguredPersonNumberResult;
+begin
+  if FSelecting or (FStatus = nil) then Exit;
+  if (FModule = nil) or (FLink = nil) or (FLink.DataSource = nil) then
+  begin
+    FStatus.Caption := 'Personenauswahl nicht verfügbar.';
+    Exit;
+  end;
+  if (ARow < 1) or (ARow > Length(FRows)) then
+  begin
+    FStatus.Caption := 'Keine Partnerschaftszeile ausgewählt.';
+    Exit;
+  end;
+  if (FRows[ARow - 1].PartnerStatus <> cprFound) or
+    (FRows[ARow - 1].PartnerNumber <= 0) then
+  begin
+    FStatus.Caption := 'Partner nicht eindeutig verfügbar.';
+    Exit;
+  end;
+  Number := FRows[ARow - 1].PartnerNumber;
+  FSelecting := True;
+  try
+    try
+      ResultCode := FModule.SelectConfiguredPersonNumber(FLink.DataSource, Number);
+      case ResultCode of
+        cpnNotFound: FStatus.Caption := 'Partnerperson nicht gefunden.';
+        cpnAmbiguous: FStatus.Caption := 'Personennummer ist mehrfach vorhanden.';
+        cpnUnavailable: FStatus.Caption := 'Personenauswahl nicht verfügbar.';
+      end;
+    except
+      FStatus.Caption := 'Partnernavigation fehlgeschlagen.';
+    end;
+  finally
+    FSelecting := False;
+  end;
+end;
+
+procedure TAHW52RelationshipsFrame.PartnerMouseDown(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  Col, Row: Integer;
+  Bounds: TRect;
+begin
+  FClickRow := -1;
+  if (Sender <> StringGrid3) or (Button <> mbLeft) then Exit;
+  StringGrid3.MouseToCell(X, Y, Col, Row);
+  if (Col >= 0) and (Row >= 1) and (Row <= Length(FRows)) then
+  begin
+    Bounds := StringGrid3.CellRect(Col, Row);
+    if PtInRect(Bounds, Point(X, Y)) then FClickRow := Row;
+  end;
+end;
+
+procedure TAHW52RelationshipsFrame.PartnerDblClick(Sender: TObject);
+var
+  Row: Integer;
+begin
+  if (FLink = nil) or (Sender <> StringGrid3) then Exit;
+  Row := FClickRow;
+  FClickRow := -1;
+  if Row = StringGrid3.Row then SelectPartner(Row);
+end;
+
+procedure TAHW52RelationshipsFrame.PartnerKeyDown(Sender: TObject;
+  var Key: Word; Shift: TShiftState);
+begin
+  if (Sender = StringGrid3) and (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    SelectPartner(StringGrid3.Row);
   end;
 end;
 

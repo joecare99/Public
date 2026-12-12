@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's partner-navigation integration test exercises mouse and keyboard
+handlers with synthetic families, including header/empty and refresh-stale
+clicks, changed grid text, invalid and ambiguous rows, missing or duplicate
+lookup targets, an injected scroll failure, source/module loss, empty data,
+independent modules and Details/sibling/list synchronization. Eight table
+files and their inventories were checked after restoring the temporary
+replacement. Private GTK2/Openbox screenshots at 96/144 DPI show the list;
+at 96 DPI XTest double-click and Enter selected a partner and returned to the
+original person. Fixture hashes and inventory were unchanged. This is not
+physical input, Windows native input, a real tenant or a full suite; the
+queries remain synchronous and do not form a common filesystem snapshot.
+
+The Windows and WSL/Linux GTK2 product/test projects built. Selection
+passed 47 cases with three skips each (two unset optional BDE fixtures and
+the Unix-only/non-C locale case), resize 11/12, Details frame three,
+relationships/siblings frames one each, and data-module initialization
+22/24 with one Linux root-namespace permission skip. Other Linux frame suites
+passed. Locally untracked legacy form resources were used.
+
 AW52-0040's configured partnership list uses separate read-only person and
 MRG queries while preserving the selection cursor. Synthetic tests cover
 multiple relationships, CP850 partner names, missing fields, invalid, missing

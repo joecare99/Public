@@ -156,9 +156,10 @@ enabling it in the product. Legacy shims remain reference/test material.
     siblings and allows selection by double-click or Enter through the
     existing unique-number lookup. `Ehen u.a.` now shows a bounded read-only
     data-module partnership list; legacy input controls are hidden and
-    disabled. Next, navigate from an eligible partner row via the same
-    unique-number lookup. Step-siblings, child navigation and history remain
-    separate.
+    disabled. Eligible partner rows now navigate through the same
+    unique-number lookup by double-click or Enter. Next, trace the legacy
+    children grid and introduce a safe read-only children list through the
+    data module. Step-siblings, child navigation and history remain separate.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's
