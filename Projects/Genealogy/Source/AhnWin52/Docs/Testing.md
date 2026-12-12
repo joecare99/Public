@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+The AW52-0040 read-only selection grid now follows its visible frame on
+shrink and regrow without changing the selected person or grid font in a
+synthetic integration test. Windows and WSL/Linux product/test builds and
+the 44-case selection suite passed; three cases were skipped per platform.
+Five resize and three selection/details frame cases passed on each platform;
+Linux also ran the other frame suites and 24 data-module cases with one
+root-namespace permission skip. Product screenshots used synthetic data on
+Windows at 144 DPI and private GTK2 at 96/144 DPI, with unchanged fixture
+inventories and hashes. The GTK2 144-DPI product window still exceeds the
+1600×1200 display. The frame test does not cover main-window resizing.
+See AW52-0040 for the separate native-bounds probe and remaining fit work.
+
 AW52-0040's DPI correction was built with the authoritative Windows and
 WSL/Linux product and test projects. Focused suites pass: five resize cases,
 all nine frame suites, 44 selection cases (three skips per platform), and

@@ -60,7 +60,7 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Process, MD5, DB, BufDataset, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  Classes, SysUtils, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
   AHW52PersonSelectionFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
@@ -2368,6 +2368,61 @@ var
       Frame.DBGrid1.Top >= StatusLabel.Top + StatusLabel.Height);
   end;
 
+  procedure CheckResizedSelection;
+  var
+    Frame: TAHW52PersonSelectionFrame;
+    GridWidth, GridHeight, FontHeight, SelectedNumber: Integer;
+  begin
+    Frame := MainForms[0].PersonSelectionFrame;
+    MainForms[0].OnActivate := nil;
+    MainForms[0].TabSheet2.OnExit := nil;
+    MainForms[0].Show;
+    Application.ProcessMessages;
+    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet1;
+    Application.ProcessMessages;
+    AssertTrue('The selection frame must fit the visible tab.',
+      Frame.Width <= MainForms[0].TabSheet1.ClientWidth);
+    AssertTrue('The tab must fit the page control.',
+      MainForms[0].TabSheet1.ClientWidth <= MainForms[0].PageControl1.ClientWidth);
+    AssertTrue('The shown grid must fit the selection frame horizontally.',
+      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+    AssertTrue('The shown grid must fit the selection frame vertically.',
+      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+    Frame.Align := alNone;
+    Frame.SetBounds(0, 0, 1100, 800);
+    Frame.Realign;
+    Application.ProcessMessages;
+    GridWidth := Frame.DBGrid1.Width;
+    GridHeight := Frame.DBGrid1.Height;
+    FontHeight := Frame.DBGrid1.Font.Height;
+    SelectedNumber := Sources[0].DataSet.FieldByName('Nummer').AsInteger;
+    Frame.SetBounds(0, 0, 800, 600);
+    Frame.Realign;
+    Application.ProcessMessages;
+    AssertEquals('The grid follows the narrower selection frame.',
+      GridWidth - 300, Frame.DBGrid1.Width);
+    AssertEquals('The grid follows the shorter selection frame.',
+      GridHeight - 200, Frame.DBGrid1.Height);
+    AssertTrue('The grid remains within the narrower selection frame.',
+      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+    AssertTrue('The grid remains within the shorter selection frame.',
+      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+    AssertEquals('Resizing the selection frame does not shrink the grid font.',
+      FontHeight, Frame.DBGrid1.Font.Height);
+    AssertEquals('Resizing does not change the selected person.',
+      SelectedNumber, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    CheckSearchLayout;
+    Frame.SetBounds(0, 0, 1100, 800);
+    Frame.Realign;
+    Application.ProcessMessages;
+    AssertEquals('The grid grows back when the frame widens.',
+      GridWidth, Frame.DBGrid1.Width);
+    AssertEquals('The grid grows back when the frame becomes taller.',
+      GridHeight, Frame.DBGrid1.Height);
+    Frame.Align := alClient;
+    MainForms[0].Hide;
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -2423,6 +2478,7 @@ begin
     AssertEquals('Person ausgewählt.', Status(0));
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    CheckResizedSelection;
 
     Search(0, '999');
     AssertEquals('Personennummer nicht gefunden.', Status(0));

@@ -60,7 +60,7 @@ end;
 
 procedure TAHW52PersonSelectionFrame.BindReadOnlySelection(ASource: TDataSource);
 var
-  Index: Integer;
+  Index, GridWidth, GridHeight: Integer;
 begin
   if (ASource = nil) or (ASource.DataSet = nil) or
      not ASource.DataSet.Active or ASource.AutoEdit then
@@ -85,6 +85,13 @@ begin
     DBGrid1.Top := FReadOnlyNotice.Top + FReadOnlyNotice.Height + 4;
     DBGrid1.Height := DBGrid1.Height - FReadOnlyNotice.Height - 4;
   end;
+  DBGrid1.Anchors := [akLeft, akTop];
+  GridWidth := ClientWidth - DBGrid1.Left * 2;
+  GridHeight := ClientHeight - DBGrid1.Top - DBGrid1.Left;
+  if GridWidth < 1 then GridWidth := 1;
+  if GridHeight < 1 then GridHeight := 1;
+  DBGrid1.SetBounds(DBGrid1.Left, DBGrid1.Top, GridWidth, GridHeight);
+  DBGrid1.Anchors := [akLeft, akTop, akRight, akBottom];
 end;
 
 procedure TAHW52PersonSelectionFrame.BindPersonNumberSearch(
