@@ -1,5 +1,23 @@
 # Testing and Evidence Policy
 
+AW52-0040's read-only Bearbeiten person context uses the existing configured
+selection, with a data-module source/dataset identity check. Synthetic
+tests cover number/name search and child navigation, CP850 text, empty data,
+missing/empty/unsupported field types and encodings, independent modules,
+source rebinding and module destruction. Ten synthetic table files and
+directory inventories remained unchanged. Windows and WSL/Linux GTK2
+product/test builds passed; selection had 49 cases with three skips each
+(two unset optional BDE fixtures and the Unix-only/non-C locale case);
+edit frame 19 each; resize 11/12; Details three each; relationships and
+siblings one each; data-module initialization 22/24 with one Linux
+root-namespace permission skip. Other Linux frame suites passed. Locally
+untracked legacy form resources were used. GTK2/Openbox screenshots at
+96/144 DPI show the context; at 96 DPI XTest double-click and Enter updated
+it in both directions using an intentionally cyclic synthetic fixture.
+Fixture inventories and hashes were unchanged. No physical input, Windows
+native input, real tenant or full suite was tested; remaining legacy controls
+do not establish a safe editing workflow.
+
 AW52-0040's child-navigation integration test exercises double-click and
 Enter handlers, header/empty and refresh-stale clicks, changed grid text,
 modified Enter, empty selection, filtered and duplicate targets, a scroll

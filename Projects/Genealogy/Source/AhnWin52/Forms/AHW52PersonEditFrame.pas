@@ -145,9 +145,11 @@ type
     FChildrenRows: TConfiguredChildren;
     FChildrenClickRow: Integer;
     FSelectingChild: Boolean;
+    FPersonContext: TMemo;
     function GetReadOnlyChildrenMode: Boolean;
     procedure ClearChildren;
     procedure UpdateReadOnlyChildren(Sender: TObject);
+    procedure UpdatePersonContext;
     procedure SelectChild(ARow: Integer);
     procedure ChildMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
@@ -181,12 +183,59 @@ type
     property ReadOnlyChildrenMode: Boolean read GetReadOnlyChildrenMode;
   end;
 
+function FormatReadOnlyPersonContext(ADataSet: TDataSet): string;
+
 implementation
 
 uses
   AHW52LegacySharedState;
 
 {$R *.lfm}
+
+function FormatReadOnlyPersonContext(ADataSet: TDataSet): string;
+var
+  Lines: TStringList;
+
+  function FieldValue(const Name: string; IsNumber: Boolean): string;
+  var
+    Field: TField;
+    I: Integer;
+  begin
+    Field := ADataSet.FindField(Name);
+    if Field = nil then Exit('(Feld nicht verfügbar)');
+    if IsNumber then
+    begin
+      if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+        ftLargeint]) then Exit('(Feldtyp nicht unterstützt)');
+    end
+    else if not (Field is TStringField) then
+      Exit('(Feldtyp nicht unterstützt)');
+    if Field.IsNull then Exit('(nicht eingetragen)');
+    Result := TrimRight(Field.AsString);
+    if Result = '' then Exit('(nicht eingetragen)');
+    if not IsNumber and (TStringField(Field).CodePage <> CP_UTF8) then
+      for I := 1 to Length(Result) do
+        if Ord(Result[I]) > 127 then
+          Exit('(Zeichenkodierung nicht unterstützt)');
+  end;
+
+begin
+  Lines := TStringList.Create;
+  try
+    Lines.Add('Ausgewählte Person (nur Lesen)');
+    if (ADataSet = nil) or not ADataSet.Active or ADataSet.IsEmpty then
+      Lines.Add('Keine Person ausgewählt.')
+    else
+    begin
+      Lines.Add('Nummer: ' + FieldValue('Nummer', True));
+      Lines.Add('Name: ' + FieldValue('Name', False));
+      Lines.Add('Vornamen: ' + FieldValue('Vornamen', False));
+    end;
+    Result := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
 
 procedure TChildrenDataLink.ActiveChanged;
 begin
@@ -251,6 +300,14 @@ begin
     FChildrenLink.OnChange := @UpdateReadOnlyChildren;
     LineHeight := Abs(Screen.MenuFont.Height);
     if LineHeight < 12 then LineHeight := 16;
+    FPersonContext := TMemo.Create(Self);
+    FPersonContext.Name := 'ReadOnlyPersonContext';
+    FPersonContext.Parent := Self;
+    FPersonContext.Font.Assign(Screen.MenuFont);
+    FPersonContext.ReadOnly := True;
+    FPersonContext.ScrollBars := ssAutoVertical;
+    FPersonContext.SetBounds(StringGrid2.Left + StringGrid2.Width + LineHeight,
+      Label1.Top, StringGrid2.Width * 2 div 3, LineHeight * 7);
     Label7.Font.Assign(Screen.MenuFont);
     Label7.AutoSize := True;
     StringGrid2.Font.Assign(Screen.MenuFont);
@@ -279,6 +336,19 @@ begin
   UpdateReadOnlyChildren(Self);
 end;
 
+procedure TAHW52PersonEditFrame.UpdatePersonContext;
+begin
+  if FPersonContext = nil then Exit;
+  FPersonContext.Text := 'Personenauswahl nicht verfügbar.';
+  if (FChildrenModule = nil) or (FChildrenLink = nil) then Exit;
+  try
+    if FChildrenModule.IsConfiguredPersonSelection(FChildrenLink.DataSource) then
+      FPersonContext.Text := FormatReadOnlyPersonContext(FChildrenLink.DataSet);
+  except
+    FPersonContext.Text := 'Personenkontext konnte nicht gelesen werden.';
+  end;
+end;
+
 procedure TAHW52PersonEditFrame.UpdateReadOnlyChildren(Sender: TObject);
 var
   Status: TConfiguredChildrenStatus;
@@ -300,6 +370,7 @@ var
 
 begin
   if FChildrenLink = nil then Exit;
+  UpdatePersonContext;
   ClearChildren;
   Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
   if FChildrenModule = nil then Exit;

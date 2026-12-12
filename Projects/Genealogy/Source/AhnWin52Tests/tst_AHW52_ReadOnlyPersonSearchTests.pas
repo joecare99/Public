@@ -52,6 +52,7 @@ type
     procedure ConfiguredSiblingListPreservesSelection;
     procedure ConfiguredPartnershipListPreservesSelection;
     procedure ConfiguredChildrenListPreservesSelection;
+    procedure ConfiguredPersonContextFormatsFieldStates;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -65,7 +66,7 @@ implementation
 
 uses
   Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
-  AHW52PersonSelectionFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
+  AHW52PersonSelectionFrame, AHW52PersonEditFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
   IndexedLookupContract,
   PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
@@ -2578,7 +2579,7 @@ var
   Sources: array[0..2] of TDataSource;
   OriginalDataSet: TDataSet;
   Observer: TFailOnceOnScroll;
-  Details: TMemo;
+  Details, PersonContext: TMemo;
   Entry: TSearchRec;
   I, Count: Integer;
   Key: Word;
@@ -2749,9 +2750,13 @@ begin
       MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
       MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
       MainForms[I].PersonSelectionFrame.BindPersonNumberSearch(Modules[I]);
+      if I = 0 then
+        MainForms[I].PersonEditFrame.BindReadOnlyChildren(Sources[I], Modules[I]);
     end;
     Details := MainForms[0].PersonDetailsFrame.
       FindComponent('ReadOnlyPersonDetails') as TMemo;
+    PersonContext := MainForms[0].PersonEditFrame.
+      FindComponent('ReadOnlyPersonContext') as TMemo;
     AssertEquals('', (MainForms[0].PersonSelectionFrame.
       FindComponent('PersonNumberEdit') as TEdit).Text);
     AssertEquals('', (MainForms[0].PersonSelectionFrame.
@@ -2773,12 +2778,14 @@ begin
     AssertEquals('Person ausgewählt.', Status(0));
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    AssertTrue(Pos('Nummer: 20', PersonContext.Text) > 0);
     CheckResizedSelection;
 
     SearchName(0, '  aLP ', ' aN ');
     AssertEquals('Passende Person ausgewählt.', NameStatus(0));
     AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', PersonContext.Text) > 0);
     SearchName(0, 'alp', 'an', True);
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
@@ -2959,7 +2966,7 @@ var
   Edit: TFileStream;
   Grid: TStringGrid;
   Entry: TSearchRec;
-  Details: TMemo;
+  Details, Context, OtherContext: TMemo;
   Observer: TFailOnceOnScroll;
   Key: Word;
   R: TRect;
@@ -3031,6 +3038,16 @@ begin
       end;
     end;
     Grid := Forms[0].PersonEditFrame.StringGrid2;
+    Context := Forms[0].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    OtherContext := Forms[1].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    AssertNotNull(Context);
+    AssertTrue(Context.ReadOnly);
+    AssertTrue(Pos('Nummer: 10', Context.Text) > 0);
+    AssertTrue(Pos('Name: Alpha', Context.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
+    AssertTrue(Pos('Keine Person ausgewählt.',
+      (Forms[3].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
     AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertEquals(2, Grid.RowCount);
     AssertEquals('', Grid.Cells[0, 1]);
@@ -3043,6 +3060,8 @@ begin
     AssertTrue(Assigned(Grid.OnKeyDown));
     AssertTrue(Grid.TabStop);
     AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Nummer: 20', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
     AssertEquals(4, Grid.RowCount);
     AssertEquals('10', Grid.Cells[0, 1]);
     AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
@@ -3093,6 +3112,7 @@ begin
       (R.Top + R.Bottom) div 2);
     Grid.OnDblClick(Grid);
     AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Context.Text) > 0);
     AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
     AssertEquals('', Grid.Cells[0, 1]);
     AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
@@ -3104,6 +3124,11 @@ begin
     AssertEquals(0, Key);
     AssertEquals('Cell text is not the navigation identity.', 40,
       Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 40', Context.Text) > 0);
+    AssertEquals(0, Pos('Nummer: 10', Context.Text));
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 50)));
+    AssertTrue(Pos('Vornamen: Väterkind', Context.Text) > 0);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 40)));
     AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
     AssertEquals('10', Forms[0].SiblingsFrame.StringGrid4.Cells[0, 1]);
     AssertTrue(Pos('Keine Partnerschaften ermittelt',
@@ -3236,15 +3261,18 @@ begin
     OriginalData := Sources[0].DataSet;
     Sources[0].DataSet := Sources[1].DataSet;
     AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('Personenauswahl nicht verfügbar.', Context.Text);
     AssertEquals('', Grid.Cells[0, 1]);
     Key := VK_RETURN;
     Grid.OnKeyDown(Grid, Key, []);
     AssertEquals(30, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
     Sources[0].DataSet := OriginalData;
     AssertEquals('10', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Nummer: 20', Context.Text) > 0);
     FreeAndNil(Modules[0]);
     AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
     AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Context.Text);
     Key := VK_RETURN;
     Grid.OnKeyDown(Grid, Key, []);
     AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
@@ -3288,6 +3316,54 @@ begin
       for I := 0 to 4 do RemoveDir(Directories[I]);
       RemoveDir(Root);
     end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonContextFormatsFieldStates;
+var
+  Data: TBufDataset;
+  Text: string;
+begin
+  Data := TBufDataset.Create(nil);
+  try
+    Data.FieldDefs.Add('Nummer', ftInteger);
+    TFieldDef.Create(Data.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
+    Data.CreateDataset;
+    AssertTrue(Pos('Keine Person ausgewählt.', FormatReadOnlyPersonContext(Data)) > 0);
+    Data.Append;
+    Data.FieldByName('Nummer').AsInteger := 7;
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Nummer: 7', Text) > 0);
+    AssertTrue(Pos('Name: (nicht eingetragen)', Text) > 0);
+    AssertTrue(Pos('Vornamen: (Feld nicht verfügbar)', Text) > 0);
+    Data.Edit;
+    Data.FieldByName('Name').AsString := 'Müller';
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Name: (Zeichenkodierung nicht unterstützt)', Text) > 0);
+    Data.Close;
+    AssertTrue(Pos('Keine Person ausgewählt.', FormatReadOnlyPersonContext(Data)) > 0);
+  finally
+    Data.Free;
+  end;
+  Data := TBufDataset.Create(nil);
+  try
+    Data.FieldDefs.Add('Nummer', ftString, 10);
+    Data.FieldDefs.Add('Name', ftInteger);
+    Data.FieldDefs.Add('Vornamen', ftString, 20);
+    Data.CreateDataset;
+    Data.Append;
+    Data.FieldByName('Nummer').AsString := '7';
+    Data.FieldByName('Name').AsInteger := 42;
+    Data.FieldByName('Vornamen').AsString := 'Anna';
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Nummer: (Feldtyp nicht unterstützt)', Text) > 0);
+    AssertTrue(Pos('Name: (Feldtyp nicht unterstützt)', Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', Text) > 0);
+  finally
+    Data.Free;
   end;
 end;
 

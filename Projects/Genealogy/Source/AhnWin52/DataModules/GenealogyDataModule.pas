@@ -771,6 +771,7 @@ type
     procedure InitializeDataAccess(const ADataDirectory: string); overload;
     procedure InitializeReadOnlyPersonSelection(const ADataDirectory: string);
     function OpenConfiguredPersonSelection: TDataSource;
+    function IsConfiguredPersonSelection(ASource: TDataSource): Boolean;
     function SelectConfiguredPersonNumber(ASource: TDataSource;
       ANumber: LongInt): TConfiguredPersonNumberResult;
     function SelectConfiguredPersonName(ASource: TDataSource;
@@ -1450,6 +1451,16 @@ begin
     Query.Free;
     raise;
   end;
+end;
+
+function TGenealogyDataModule.IsConfiguredPersonSelection(
+  ASource: TDataSource): Boolean;
+begin
+  Result := (ASource <> nil) and (ASource = FConfiguredSelectionSource) and
+    (FConfiguredSelectionQuery <> nil) and
+    (ASource.DataSet = FConfiguredSelectionQuery) and
+    FConfiguredSelectionQuery.Active and not ASource.AutoEdit and
+    not FConfiguredSelectionQuery.CanModify;
 end;
 
 function TGenealogyDataModule.SelectConfiguredPersonNumber(ASource: TDataSource;
