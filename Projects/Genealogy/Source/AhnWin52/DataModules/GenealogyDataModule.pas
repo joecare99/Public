@@ -31,6 +31,15 @@ type
     SharedFather, SharedMother: Boolean;
   end;
   TConfiguredSiblings = array of TConfiguredSibling;
+  TConfiguredChildrenStatus = (ccsAvailable, ccsNoPerson, ccsInvalidPerson,
+    ccsAmbiguousPerson, ccsUnavailable);
+  TConfiguredChildFieldStatus = (ccfAvailable, ccfMissing, ccfInvalid);
+  TConfiguredChild = record
+    Number: LongInt;
+    Surname, GivenNames: string;
+    AsFather, AsMother: Boolean;
+  end;
+  TConfiguredChildren = array of TConfiguredChild;
   TConfiguredPartnershipStatus = (cpsAvailable, cpsNoPerson, cpsInvalidPerson,
     cpsAmbiguousPerson, cpsInvalidTable, cpsUnavailable);
   TConfiguredPartnership = record
@@ -774,6 +783,10 @@ type
       out AFather, AMother: TConfiguredParentResult;
       out ASiblings: TConfiguredSiblings;
       out AAmbiguousRows: Boolean): TConfiguredSiblingStatus;
+    function GetConfiguredChildren(ASource: TDataSource;
+      out AFatherField, AMotherField: TConfiguredChildFieldStatus;
+      out AChildren: TConfiguredChildren;
+      out AAmbiguousRows: Boolean): TConfiguredChildrenStatus;
     function GetConfiguredPartnerships(ASource: TDataSource;
       out APartnerships: TConfiguredPartnerships): TConfiguredPartnershipStatus;
     procedure CloseDataAccess;
@@ -1810,6 +1823,129 @@ begin
     AMother := Mother.Status;
     ASiblings := Rows;
     Result := cssAvailable;
+  finally
+    Counts.Free;
+  end;
+end;
+
+function TGenealogyDataModule.GetConfiguredChildren(ASource: TDataSource;
+  out AFatherField, AMotherField: TConfiguredChildFieldStatus;
+  out AChildren: TConfiguredChildren;
+  out AAmbiguousRows: Boolean): TConfiguredChildrenStatus;
+var
+  Query: TSQLQuery;
+  Counts: TPersonNumberCounts;
+  NumberField, FatherField, MotherField, SurnameField, GivenField: TField;
+  CurrentNumber, Number: Int64;
+  Candidates, Rows: TConfiguredChildren;
+  CandidateCount, RowCount, Occurrences, I: Integer;
+  AsFather, AsMother: Boolean;
+
+  function FieldStatus(Field: TField): TConfiguredChildFieldStatus;
+  begin
+    if Field = nil then Exit(ccfMissing);
+    if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+      ftLargeint]) then Exit(ccfInvalid);
+    Result := ccfAvailable;
+  end;
+
+  function SafeText(Field: TField): string;
+  var
+    J: Integer;
+  begin
+    if Field.IsNull then Exit('');
+    Result := TrimRight(Field.AsString);
+    if (Field is TStringField) and (TStringField(Field).CodePage <> CP_UTF8) then
+      for J := 1 to Length(Result) do
+        if Ord(Result[J]) > 127 then
+          raise EDatabaseError.Create('Nicht-ASCII-Kindername wird nicht unterstuetzt.');
+  end;
+
+  function CountOf(PersonNumber: LongInt): Integer;
+  begin
+    if not Counts.TryGetValue(PersonNumber, Result) then Result := 0;
+  end;
+
+begin
+  Result := ccsUnavailable;
+  AFatherField := ccfMissing;
+  AMotherField := ccfMissing;
+  AChildren := nil;
+  AAmbiguousRows := False;
+  if (ASource = nil) or (ASource <> FConfiguredSelectionSource) or
+     (FConfiguredSelectionQuery = nil) or
+     (ASource.DataSet <> FConfiguredSelectionQuery) or
+     not FConfiguredSelectionQuery.Active or ASource.AutoEdit or
+     FConfiguredSelectionQuery.CanModify then Exit;
+  if FConfiguredSelectionQuery.IsEmpty then Exit(ccsNoPerson);
+  NumberField := FConfiguredSelectionQuery.FieldByName('Nummer');
+  if NumberField.IsNull then Exit(ccsInvalidPerson);
+  CurrentNumber := NumberField.AsLargeInt;
+  if (CurrentNumber <= 0) or (CurrentNumber > High(LongInt)) then
+    Exit(ccsInvalidPerson);
+  Counts := TPersonNumberCounts.Create;
+  try
+    Query := TSQLQuery.Create(Self);
+    try
+      Query.SQLConnection := FConfiguredSelectionQuery.SQLConnection;
+      Query.SQLTransaction := FConfiguredSelectionQuery.SQLTransaction;
+      Query.ReadOnly := True;
+      Query.SQL.Assign(FConfiguredSelectionQuery.SQL);
+      Query.Open;
+      NumberField := Query.FieldByName('Nummer');
+      FatherField := Query.FindField('Vater');
+      MotherField := Query.FindField('Mutter');
+      AFatherField := FieldStatus(FatherField);
+      AMotherField := FieldStatus(MotherField);
+      SurnameField := Query.FieldByName('Name');
+      GivenField := Query.FieldByName('Vornamen');
+      CandidateCount := 0;
+      while not Query.EOF do
+      begin
+        if not NumberField.IsNull then
+        begin
+          Number := NumberField.AsLargeInt;
+          if (Number > 0) and (Number <= High(LongInt)) then
+          begin
+            if Counts.TryGetValue(LongInt(Number), Occurrences) then
+              Counts.Items[LongInt(Number)] := Occurrences + 1
+            else Counts.Add(LongInt(Number), 1);
+            AsFather := (AFatherField = ccfAvailable) and
+              not FatherField.IsNull and (FatherField.AsLargeInt = CurrentNumber);
+            AsMother := (AMotherField = ccfAvailable) and
+              not MotherField.IsNull and (MotherField.AsLargeInt = CurrentNumber);
+            if (Number <> CurrentNumber) and (AsFather or AsMother) then
+            begin
+              if CandidateCount = Length(Candidates) then
+                SetLength(Candidates, CandidateCount * 2 + 8);
+              Candidates[CandidateCount].Number := LongInt(Number);
+              Candidates[CandidateCount].Surname := SafeText(SurnameField);
+              Candidates[CandidateCount].GivenNames := SafeText(GivenField);
+              Candidates[CandidateCount].AsFather := AsFather;
+              Candidates[CandidateCount].AsMother := AsMother;
+              Inc(CandidateCount);
+            end;
+          end;
+        end;
+        Query.Next;
+      end;
+    finally
+      Query.Free;
+    end;
+    if CountOf(LongInt(CurrentNumber)) <> 1 then Exit(ccsAmbiguousPerson);
+    RowCount := 0;
+    SetLength(Rows, CandidateCount);
+    for I := 0 to CandidateCount - 1 do
+      if CountOf(Candidates[I].Number) <> 1 then
+        AAmbiguousRows := True
+      else
+      begin
+        Rows[RowCount] := Candidates[I];
+        Inc(RowCount);
+      end;
+    SetLength(Rows, RowCount);
+    AChildren := Rows;
+    Result := ccsAvailable;
   finally
     Counts.Free;
   end;

@@ -1,5 +1,24 @@
 # Testing and Evidence Policy
 
+AW52-0040's configured children grid uses a separate read-only data-module
+query and preserves the person selection. Five synthetic families exercise
+both parent fields, CP850 names, missing/invalid field types, self and
+negative references, duplicate child/current numbers, empty data, selection
+changes, query failure, source/module loss, separate modules and unchanged
+ten table files and inventories. The existing popup and double-click are
+disabled on this grid; other legacy edit controls are unchanged.
+
+Windows and WSL/Linux GTK2 product/test builds passed. Selection passed
+48 cases with three skips each (two unset optional BDE fixtures and the
+Unix-only/non-C locale case); edit frame 19 each; resize 11/12; relationships
+and siblings frames one each; data-module initialization 22/24 with one
+Linux root-namespace permission skip. Other Linux frame suites passed.
+Private GTK2/Openbox screenshots at 96/144 DPI show three synthetic children;
+fixture inventory and hashes were unchanged. No real tenant, Windows product
+screenshot, child activation or full suite was tested; locally untracked
+legacy form resources were used. The query runs on the UI thread and is not
+a common filesystem snapshot with the selected person.
+
 AW52-0040's partner-navigation integration test exercises mouse and keyboard
 handlers with synthetic families, including header/empty and refresh-stale
 clicks, changed grid text, invalid and ambiguous rows, missing or duplicate

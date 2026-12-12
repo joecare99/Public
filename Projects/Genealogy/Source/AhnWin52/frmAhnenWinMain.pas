@@ -43952,11 +43952,20 @@ begin
 
   with PersonEditFrame.StringGrid2 do
   begin
-    ColWidths[1] := Round(Width * 1.3 / 10);
-    ColWidths[2] := Round(Width * 4.5 / 10);
-    ColWidths[3] := Round(Width * 1.1 / 10);
-    ColWidths[4] := Round(Width * 1.1 / 10);
-    ColWidths[5] := Round(Width * 1.4 / 10);
+    if PersonEditFrame.ReadOnlyChildrenMode then
+    begin
+      ColWidths[0] := Round(Width * 0.14);
+      ColWidths[1] := Round(Width * 0.48);
+      ColWidths[2] := Round(Width * 0.33);
+    end
+    else
+    begin
+      ColWidths[1] := Round(Width * 1.3 / 10);
+      ColWidths[2] := Round(Width * 4.5 / 10);
+      ColWidths[3] := Round(Width * 1.1 / 10);
+      ColWidths[4] := Round(Width * 1.1 / 10);
+      ColWidths[5] := Round(Width * 1.4 / 10);
+    end;
   end;
 
   with RelationshipsFrame.StringGrid3 do

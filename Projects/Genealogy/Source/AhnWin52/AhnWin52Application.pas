@@ -123,6 +123,7 @@ begin
     GenealogyDataModuleAccess.TemporaryDataModule :=
       CreateTemporaryDataModuleAdapter(DataModule2);
     Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
+    Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
     Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
     Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
     Form1.gridanp;
@@ -130,6 +131,7 @@ begin
       SelectionSource := DataModule2.OpenConfiguredPersonSelection;
       Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
       Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
+      Form1.PersonEditFrame.BindReadOnlyChildren(SelectionSource, DataModule2);
       Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
       Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
       Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
