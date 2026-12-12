@@ -140,11 +140,12 @@ enabling it in the product. Legacy shims remain reference/test material.
     enabled by this slice.
     The DPI/resize correction fixes the one-pixel startup font and improves
     the configured selection and details. The read-only selection grid now
-    follows frame size while preserving selection; main-window resize still
-    scales controls. A 144-DPI GTK2 window can still exceed a small screen.
-    A probe found native bounds settle after `OnShow`; no product cap or
-    scroll-container fix was shipped. Next, establish safe native fitting and
-    content access, then add the bounded surname/given-name prefix search.
+    follows frame size while preserving selection. A bounded startup fit now
+    uses a scrollable tab surface when native bounds exceed the work area,
+    without shrinking its font; details and platform limits are in the ticket.
+    Next investigate a pre-existing GTK/Openbox native-height oscillation
+    observed in both this build and the previous commit on larger displays,
+    then add the bounded surname/given-name prefix search.
     The separate selection host now prepares/switches
     read-only tenants through a staged DataModule session and supplies its
     tab snapshot through SQLDB. AW52-0040 now records the configured app's

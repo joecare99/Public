@@ -15,12 +15,15 @@ type
     procedure TestSeparateFormsKeepSeparateResizeBaselines;
     procedure TestReentrantResizeProcessesLatestHeightOnce;
     procedure TestGridColumnWidthsFollowRecoveredRatios;
+    procedure TestSmallWorkAreaKeepsContentAndFont;
+    procedure TestPositionOnlyFitKeepsNormalLayout;
+    procedure TestDestroyBeforeQueuedFit;
   end;
 
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Classes, Types, Forms, Controls, LCLIntf, SysUtils, frmAhnenWinMain;
 
 type
   TReentrantResizeForm = class(TForm1)
@@ -29,6 +32,35 @@ type
     ScaleCalls: Integer;
     procedure ScaleControls(Multiplier, Divider: Integer); override;
   end;
+
+  TSmallScreenForm = class(TForm1)
+  public
+    ShowFontHeight: Integer;
+    procedure RecordShow(Sender: TObject);
+  protected
+    function ScreenFitWorkArea: TRect; override;
+  end;
+
+  TOffsetScreenForm = class(TForm1)
+  protected
+    function ScreenFitWorkArea: TRect; override;
+  end;
+
+function TOffsetScreenForm.ScreenFitWorkArea: TRect;
+begin
+  Result := Rect(50, 70, 3000, 3000);
+end;
+
+function TSmallScreenForm.ScreenFitWorkArea: TRect;
+begin
+  Result := Rect(0, 0, 800, 600);
+end;
+
+procedure TSmallScreenForm.RecordShow(Sender: TObject);
+begin
+  FormShow(Sender);
+  ShowFontHeight := PageControl1.Font.Height;
+end;
 
 procedure TReentrantResizeForm.ScaleControls(Multiplier, Divider: Integer);
 begin
@@ -212,6 +244,110 @@ begin
   finally
     mainForm.Free;
   end;
+end;
+
+procedure TTestAHW52MainFormResize.TestSmallWorkAreaKeepsContentAndFont;
+var
+  MainForm: TSmallScreenForm;
+  Viewport: TScrollBox;
+  NativeBounds: TRect;
+  I, PageWidth, PageHeight: Integer;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    MainForm.OnShow := @MainForm.RecordShow;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if (GetWindowRect(MainForm.Handle, NativeBounds) <> 0) and
+        (NativeBounds.Right - NativeBounds.Left <= 800) and
+        (NativeBounds.Bottom - NativeBounds.Top <= 600) then Break;
+      Sleep(20);
+    end;
+    AssertTrue('The native window bounds are available.',
+      GetWindowRect(MainForm.Handle, NativeBounds) <> 0);
+    AssertTrue('The native window fits the work area horizontally.',
+      NativeBounds.Right - NativeBounds.Left <= 800);
+    AssertTrue('The native window fits the work area vertically.',
+      NativeBounds.Bottom - NativeBounds.Top <= 600);
+    AssertTrue('The window is inside the work area.',
+      (MainForm.Left >= 0) and (MainForm.Top >= 0) and
+      (MainForm.Left + NativeBounds.Right - NativeBounds.Left <= 800) and
+      (MainForm.Top + NativeBounds.Bottom - NativeBounds.Top <= 600));
+    Viewport := MainForm.FindComponent('ScreenFitViewport') as TScrollBox;
+    AssertNotNull(Viewport);
+    AssertTrue('The tab content is wider than the fitted viewport.',
+      MainForm.PageControl1.Width > Viewport.ClientWidth);
+    AssertTrue('The tab content is taller than the fitted viewport.',
+      MainForm.PageControl1.Height > Viewport.ClientHeight);
+    AssertEquals('Fitting the window must not shrink tab text.',
+      MainForm.ShowFontHeight, MainForm.PageControl1.Font.Height);
+    AssertTrue('The originally active tab remains selected.',
+      MainForm.PageControl1.ActivePage = MainForm.TabSheet2);
+    Viewport.HorzScrollBar.Position := 50;
+    Viewport.VertScrollBar.Position := 50;
+    AssertTrue('The oversized content can be scrolled horizontally.',
+      Viewport.HorzScrollBar.Position > 0);
+    AssertTrue('The oversized content can be scrolled vertically.',
+      Viewport.VertScrollBar.Position > 0);
+    PageWidth := MainForm.PageControl1.Width;
+    PageHeight := MainForm.PageControl1.Height;
+    MainForm.Height := MainForm.Height - 80;
+    Application.ProcessMessages;
+    AssertEquals('A later resize must not shrink tab text.',
+      MainForm.ShowFontHeight, MainForm.PageControl1.Font.Height);
+    AssertEquals('A later resize keeps the content width.', PageWidth,
+      MainForm.PageControl1.Width);
+    AssertEquals('A later resize keeps the content height.', PageHeight,
+      MainForm.PageControl1.Height);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestPositionOnlyFitKeepsNormalLayout;
+var
+  MainForm: TOffsetScreenForm;
+  I, FontHeight: Integer;
+begin
+  Application.Initialize;
+  MainForm := TOffsetScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    MainForm.Position := poDesigned;
+    MainForm.SetBounds(0, 0, MainForm.Width, MainForm.Height);
+    FontHeight := MainForm.PageControl1.Font.Height;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if (MainForm.Left >= 50) and (MainForm.Top >= 70) then Break;
+      Sleep(20);
+    end;
+    AssertTrue('A fitting window is moved inside the work area.',
+      (MainForm.Left >= 50) and (MainForm.Top >= 70));
+    AssertEquals('Position-only fitting keeps the normal tab layout.',
+      Ord(alClient), Ord(MainForm.PageControl1.Align));
+    AssertEquals('Position-only fitting does not resize the font.',
+      FontHeight, MainForm.PageControl1.Font.Height);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestDestroyBeforeQueuedFit;
+var
+  MainForm: TSmallScreenForm;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  MainForm.OnActivate := nil;
+  MainForm.Show;
+  MainForm.Free;
+  Application.ProcessMessages;
 end;
 
 initialization

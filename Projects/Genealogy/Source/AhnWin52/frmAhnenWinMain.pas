@@ -3,7 +3,7 @@ unit frmAhnenWinMain;
 interface
 
 uses
-  {$IFNDEF FPC} Windows, Messages,  {$ENDIF}SysUtils, DateUtils, StrUtils, Classes, Graphics, Controls, Forms, Menus,
+  {$IFNDEF FPC} Windows, Messages,  {$ENDIF}SysUtils, DateUtils, StrUtils, Classes, Types, Graphics, Controls, Forms, Menus,
   Dialogs, StdCtrls, ExtCtrls, Buttons, ComCtrls, DBGrids, DbCtrls, FileCtrl,
   ExtDlgs, PrintersDlgs, DB, BufDataset, sqldb,
   AHW52PersonSelectionFrame, AHW52PersonEditFrame,
@@ -467,6 +467,7 @@ type
     function Proc_005FBFD8(const FileName: string): string;
     function Proc_005D3AB8(Value: Extended): string;
   protected
+    function ScreenFitWorkArea: TRect; virtual;
     procedure ActivateCalendarEditTab; virtual;
     procedure SaveBeforeCalendar(Sender: TObject); virtual;
     function CreateGregorianCalendarForm: TGregorianCalendarForm; virtual;
@@ -488,11 +489,17 @@ type
   private
     FPreviousResizeHeight: Integer;
     FResizingControls: Boolean;
+    FScreenFitViewport: TScrollBox;
+    FScreenFitActive: Boolean;
+    FScreenFitPending: Boolean;
+    FScreenFitShown: Boolean;
+    procedure QueueScreenFit;
+    procedure FitScreenWindow(Data: PtrInt);
     function BuildCalendarMenuActions: TCalendarMenuActions;
     procedure HandlePersonEditHostAction(Sender: TObject;
       HostAction: TPersonEditTabHostAction);
   public
-    { Public declarations }
+    destructor Destroy; override;
   end ;
 
 var
@@ -896,6 +903,80 @@ end;
 {$R *.DFM}
 {$ENDIF}
 
+destructor TForm1.Destroy;
+begin
+  Application.RemoveAsyncCalls(Self);
+  inherited Destroy;
+end;
+
+function TForm1.ScreenFitWorkArea: TRect;
+begin
+  if Monitor <> nil then
+    Result := Monitor.WorkareaRect
+  else
+    Result := Screen.WorkAreaRect;
+end;
+
+procedure TForm1.QueueScreenFit;
+begin
+  if not FScreenFitPending and FScreenFitShown and
+    not (csDestroying in ComponentState) then
+  begin
+    FScreenFitPending := True;
+    Application.QueueAsyncCall(@FitScreenWindow, 0);
+  end;
+end;
+
+procedure TForm1.FitScreenWindow(Data: PtrInt);
+var
+  Area, NativeBounds: TRect;
+  AreaWidth, AreaHeight, NativeWidth, NativeHeight: Integer;
+  ExtraWidth, ExtraHeight, NewWidth, NewHeight, NewLeft, NewTop: Integer;
+begin
+  FScreenFitPending := False;
+  if not Visible or (WindowState <> wsNormal) or not HandleAllocated then Exit;
+  Area := ScreenFitWorkArea;
+  AreaWidth := Area.Right - Area.Left;
+  AreaHeight := Area.Bottom - Area.Top;
+  if (AreaWidth <= 0) or (AreaHeight <= 0) or
+    (GetWindowRect(Handle, NativeBounds) = 0) then Exit;
+  NativeWidth := NativeBounds.Right - NativeBounds.Left;
+  NativeHeight := NativeBounds.Bottom - NativeBounds.Top;
+  if (NativeWidth <= 0) or (NativeHeight <= 0) then Exit;
+  ExtraWidth := NativeWidth - Width;
+  ExtraHeight := NativeHeight - Height;
+  if ExtraWidth < 0 then ExtraWidth := 0;
+  if ExtraHeight < 0 then ExtraHeight := 0;
+  NewWidth := Width;
+  NewHeight := Height;
+  if NativeWidth > AreaWidth then NewWidth := AreaWidth - ExtraWidth;
+  if NativeHeight > AreaHeight then NewHeight := AreaHeight - ExtraHeight;
+  if (NewWidth <= 0) or (NewHeight <= 0) then Exit;
+
+  if ((NativeWidth > AreaWidth) or (NativeHeight > AreaHeight)) and
+    not FScreenFitActive then
+  begin
+    FScreenFitActive := True;
+    PageControl1.Align := alNone;
+    PageControl1.SetBounds(0, 0, PageControl1.Width, PageControl1.Height);
+  end;
+  // GTK's GetWindowRect may report client-origin coordinates with frame size.
+  NewLeft := Left;
+  NewTop := Top;
+  if NewLeft + NewWidth + ExtraWidth > Area.Right then
+    NewLeft := Area.Right - NewWidth - ExtraWidth;
+  if NewTop + NewHeight + ExtraHeight > Area.Bottom then
+    NewTop := Area.Bottom - NewHeight - ExtraHeight;
+  if NewLeft < Area.Left then NewLeft := Area.Left;
+  if NewTop < Area.Top then NewTop := Area.Top;
+  if (NewLeft <> Left) or (NewTop <> Top) or
+    (NewWidth <> Width) or (NewHeight <> Height) then
+  begin
+    Position := poDesigned;
+    SetBounds(NewLeft, NewTop, NewWidth, NewHeight);
+  end;
+end;
+
 procedure TForm1.HandlePersonEditHostAction(Sender: TObject;
   HostAction: TPersonEditTabHostAction);
 begin
@@ -942,7 +1023,25 @@ Strings/files/dialog text: rcXXX; rsAhnenWin; rsAhnenWinChm; rsAhnenWinExe; rsAh
   This is not a runtime dependency map; original offsets refer to the decompiled binary layout.
 }
 procedure TForm1.FormCreate(Sender : TObject);
+var
+  PageZOrder, I: Integer;
 begin
+  PageZOrder := 0;
+  for I := 0 to ControlCount - 1 do
+    if Controls[I] = PageControl1 then
+    begin
+      PageZOrder := I;
+      Break;
+    end;
+  FScreenFitViewport := TScrollBox.Create(Self);
+  FScreenFitViewport.Name := 'ScreenFitViewport';
+  FScreenFitViewport.Parent := Self;
+  FScreenFitViewport.BorderStyle := bsNone;
+  FScreenFitViewport.Align := alClient;
+  PageControl1.Parent := FScreenFitViewport;
+  PageControl1.Align := alClient;
+  SetChildZPosition(FScreenFitViewport, PageZOrder);
+
   if Assigned(PersonSelectionFrame) then
   begin
     TabSheet1.OnExit := @PersonSelectionFrame.SelectionTabExit;
@@ -3390,6 +3489,8 @@ Strings/files/dialog text: 'tit'
 procedure TForm1.FormShow(Sender : TObject);
 begin
   FPreviousResizeHeight := Height;
+  FScreenFitShown := True;
+  QueueScreenFit;
 (*
 005D938C   53                     push    ebx
 005D938D   56                     push    esi
@@ -22536,6 +22637,12 @@ begin
   if FResizingControls then Exit;
   FResizingControls := True;
   try
+    if FScreenFitActive then
+    begin
+      FPreviousResizeHeight := Height;
+      gridanp;
+      Exit;
+    end;
     repeat
       currentHeight := Height;
       if currentHeight <= 0 then Exit;

@@ -1,5 +1,22 @@
 # Testing and Evidence Policy
 
+AW52-0040's startup screen fit was built for Windows and WSL/Linux with
+isolated outputs. Eight resize cases passed on Windows and GTK2 with private
+Openbox; the prior focused run also covered nine frame suites, 44 selection
+cases (three skips per platform) and 22 Windows / 24 Linux data-module cases
+(one Linux permission skip in a root-mapped namespace). Windows exercised a
+simulated work area, not a product screenshot or actual small display.
+
+Private GTK2/Openbox screenshots at 96/144 DPI used a synthetic tenant and
+1600×1200 and 2400×1600 displays. At 144 DPI and 1600×1200, the decorated
+outer bounds were exactly 1600×1200; XTest scrolled horizontally and
+vertically, returned to the tabs and opened the selected person's Details.
+Fixture inventories and hashes were unchanged. Other window managers,
+mixed-DPI moves, real tenants and the full suite remain untested. At larger
+display sizes native client height repeatedly alternated at both DPI values;
+an isolated build of previous commit `379f518f` reproduced this pre-existing
+GTK/Openbox behavior. It is the next investigation, not a fixed issue.
+
 The AW52-0040 read-only selection grid now follows its visible frame on
 shrink and regrow without changing the selected person or grid font in a
 synthetic integration test. Windows and WSL/Linux product/test builds and
@@ -8,9 +25,9 @@ Five resize and three selection/details frame cases passed on each platform;
 Linux also ran the other frame suites and 24 data-module cases with one
 root-namespace permission skip. Product screenshots used synthetic data on
 Windows at 144 DPI and private GTK2 at 96/144 DPI, with unchanged fixture
-inventories and hashes. The GTK2 144-DPI product window still exceeds the
-1600×1200 display. The frame test does not cover main-window resizing.
-See AW52-0040 for the separate native-bounds probe and remaining fit work.
+inventories and hashes. At that earlier checkpoint the GTK2 144-DPI product
+window exceeded the 1600×1200 display. The frame test did not cover
+main-window resizing; see the later startup-fit evidence above.
 
 AW52-0040's DPI correction was built with the authoritative Windows and
 WSL/Linux product and test projects. Focused suites pass: five resize cases,
@@ -20,9 +37,9 @@ used authenticated private Xvfb and a root-mapped namespace. Windows at
 144 DPI and isolated Linux GTK2 at 96/144 DPI were visually checked with
 synthetic data; fixture inventories and hashes were unchanged. The captures
 show Auswahl, Bearbeiten and Details only; the remaining frames were not
-visually inspected. At 144 DPI a 1600×1200 GTK2 display is smaller than the
-uncapped window, so screen-fit remains open. See AW52-0040 for the discarded
-cap experiment, screenshot limitations and next validation slice.
+visually inspected. At that checkpoint, a 1600×1200 GTK2 display at 144 DPI
+was smaller than the uncapped window. See the later startup-fit evidence above
+and AW52-0040 for the discarded cap experiment and remaining limitations.
 
 AW52-0040's configured Auswahl now searches exact positive decimal person
 numbers through its existing read-only data-module query. Synthetic tests
