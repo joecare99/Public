@@ -443,8 +443,11 @@ writes on disposable fixtures.
     that probe. New external `DBWINUS0` tests compare explicit mixed-key
     boundaries across three synthetic XG blocks and one three-entry YG
     block, and reject six damaged-tree variants in both case modes.
-    The focused suite passed 23 tests on Windows/Linux. Next: independently
-    check synthetic mixed-key YG parent/leaf boundaries in a multilevel tree.
+    The focused suite previously passed 23 tests on Windows/Linux. A
+    subsequent synthetic mixed-key two-level YG tree checks every boundary
+    across 114 XG blocks and rejects 14 malformed variants in both case
+    modes; the focused suite now passes 25 tests per platform. Next: exercise
+    mixed-key multiblock output through the actual family-stage builder.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

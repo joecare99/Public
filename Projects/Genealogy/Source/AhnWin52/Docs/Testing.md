@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0042's external secondary-builder suite now checks a synthetic mixed-key
+tree with 114 XG blocks, two YG leaves and a two-entry root in both `DBWINUS0`
+case modes. Independent explicit byte expectations cover each XG boundary,
+each leaf entry and both parent entries; 14 malformed trees are refused with
+the expected diagnosis. Direct-source FPC 3.2.2 `-B -Cr` focused suites passed
+25 tests without skips per platform. The user reports a manual commit of
+three DBParadox files; its contents were not independently verified, and the
+external test file is not included in this project's commit. No real tenant,
+production code change, SQLDB DML, publication, product build or full suite
+was involved. Actual multilevel behavior, `intl`, lookup and write safety
+remain unproven. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's external secondary-builder suite now checks independently specified
 full mixed numeric/Alpha/autoincrement key boundaries for 200 synthetic
 records across three XG blocks and three YG leaf entries in one YG block.
