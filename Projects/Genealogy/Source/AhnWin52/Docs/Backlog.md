@@ -478,8 +478,10 @@ writes on disposable fixtures.
     separate supported family after CP850 pre-staging refusal. A subsequent
     attempt on the first family is rejected by the single-family guard;
     staged work remains readable; a further update to that family succeeds and
-    explicit commit/rollback publishes/discards both updates. Next: test a
-    deletion from that family after the refusal.
+    explicit commit/rollback publishes/discards both updates. A delete after
+    the refusal also succeeds; commit publishes it with the staged update,
+    while rollback retains both prior values. Next: test an insert after
+    the refusal.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
