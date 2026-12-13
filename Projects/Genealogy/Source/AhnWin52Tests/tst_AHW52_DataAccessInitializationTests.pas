@@ -33,6 +33,7 @@ type
     procedure DataModuleReadsPersistentAutoIncrementField;
     procedure DataModuleReadsAsciiLocTextUsingSortOrder;
     procedure CharacterizePlaceLookupComparisonAndDatasetState;
+    procedure CharacterizePlaceIndexWriterConstraints;
     procedure DataModuleReadsCP850MemoAndPreservesBlobBytes;
     procedure DataModuleReadsProtectedMemoFromSidecarWithoutMutation;
     procedure ReadOnlyMarriageWriteDoesNotTouchTransactions;
@@ -50,6 +51,8 @@ uses
   {$ENDIF}
   Classes, SysUtils, DB, SQLDB, cmp_SQLTable, DBParadoxConnection,
   DBParadoxBlockCipher, DBParadoxMemo, DBParadoxFileReader, GenealogyDataModule,
+  DBParadoxSecondaryIndexBuilder, DBParadoxSecondaryFamilyAdapter,
+  DBParadoxRecordEncoder,
   GenealogyDataModuleAccess, Unit18ExportWorkflow,
   Unit18GlobalDataSetExportSource, Unit18DataSetExportSource,
   Unit18SaveDialogWorkflow, Unit18SaveWorkflow;
@@ -834,6 +837,139 @@ begin
     DataModule.Free;
     RemoveDataDirectoryFixture(DataDirectory);
   end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CharacterizePlaceIndexWriterConstraints;
+var
+  Xg, Yg, DataTemplate, IndexTemplate: TBytes;
+  Fields: TDBParadoxSecondaryIndexFields;
+  TableFields: TDBParadoxRecordFields;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  FamilyIndex: TDBParadoxSecondaryFamilyIndex;
+  Offset, SortOffset, I, J: Integer;
+  Rejected: Boolean;
+
+  procedure PutName(const Value: AnsiString);
+  begin
+    if Length(Value) > 0 then
+      Move(Value[1], Xg[Offset], Length(Value));
+    Inc(Offset, Length(Value) + 1);
+  end;
+
+  procedure SetRecord(Index: Integer; const Value: AnsiString;
+    BlockNumber: Integer);
+  var
+    K: Integer;
+  begin
+    SetLength(Records[Index].Key, 80);
+    for K := 1 to Length(Value) do
+    begin
+      Records[Index].Key[K - 1] := Ord(Value[K]);
+      Records[Index].Key[40 + K - 1] := Ord(Value[K]);
+    end;
+    Records[Index].DataBlockNumber := BlockNumber;
+  end;
+
+begin
+  SetLength(Xg, $800);
+  SetLength(Yg, $800);
+  WriteUInt16LE(Xg, 0, 82);
+  WriteUInt16LE(Xg, 2, $800);
+  Xg[4] := 8;
+  Xg[5] := 2;
+  WriteUInt16LE(Xg, $21, 3);
+  WriteUInt16LE(Xg, $23, 2);
+  Xg[$39] := $0B;
+  Xg[$55] := 1;
+  Xg[$78] := 1; Xg[$79] := 40;
+  Xg[$7A] := 1; Xg[$7B] := 40;
+  Xg[$7C] := 3; Xg[$7D] := 2;
+  Offset := $78 + 3 * 2 + 4 + 3 * 4 + 79;
+  PutName('Ort');
+  PutName('Ort');
+  PutName('Blk Num');
+  Inc(Offset, 3 * 2);
+  SortOffset := Offset;
+  PutName('ascii');
+  PutName('Ort_');
+  WriteUInt16LE(Yg, 0, 86);
+  WriteUInt16LE(Yg, 2, $800);
+  Yg[4] := 7;
+  Yg[5] := 2;
+  WriteUInt16LE(Yg, $21, 2);
+  Yg[$58] := 1; Yg[$59] := 40;
+  Yg[$5A] := 1; Yg[$5B] := 40;
+
+  SetLength(Records, 4);
+  SetRecord(0, 'Bonn', 1);
+  SetRecord(1, 'bonn', 2);
+  SetRecord(2, 'Bonn ', 3);
+  SetRecord(3, '', 4);
+  Rejected := False;
+  try
+    BuildDBParadoxSecondaryIndexFiles(Xg, Yg, 1, Records);
+  except
+    on E: EDBParadoxUnsupportedSecondaryIndexFeature do
+      Rejected := Pos('ascii', E.Message) > 0;
+  end;
+  AssertTrue('The writer must refuse the ascii sort order', Rejected);
+
+  FillChar(Xg[SortOffset], 32, 0);
+  Offset := SortOffset;
+  PutName('DBWINUS0');
+  PutName('Ort_');
+  Built := BuildDBParadoxSecondaryIndexFiles(Xg, Yg, 1, Records);
+  Offset := $800 + 6;
+  AssertEquals('Empty key sorts first', 4, Built.DataFile[Offset + 81]);
+  for I := 1 to 3 do
+  begin
+    Inc(Offset, 82);
+    AssertEquals('Stable block order', I, Built.DataFile[Offset + 81]);
+    for J := 0 to 39 do
+      AssertEquals('Both physical components are folded equally',
+        Built.DataFile[Offset + J], Built.DataFile[Offset + 40 + J]);
+    AssertEquals(Ord('B'), Built.DataFile[Offset]);
+    AssertEquals(Ord('O'), Built.DataFile[Offset + 1]);
+    AssertEquals(Ord('N'), Built.DataFile[Offset + 2]);
+    AssertEquals(Ord('N'), Built.DataFile[Offset + 3]);
+  end;
+  AssertEquals('A trailing space remains distinct', Ord(' '),
+    Built.DataFile[Offset + 4]);
+  AssertTrue('Case variants have equal composite keys',
+    CompareMem(@Built.DataFile[$800 + 6 + 82],
+      @Built.DataFile[$800 + 6 + 2 * 82], 80));
+  DiscoverDBParadoxSecondaryIndexTemplates(Built.DataFile, Built.IndexFile,
+    DataTemplate, IndexTemplate, Fields);
+  AssertEquals(2, Length(Fields));
+  AssertEquals('Ort', Fields[0].Name);
+  AssertEquals('Ort', Fields[1].Name);
+  SetLength(TableFields, 1);
+  TableFields[0].Name := 'Ort';
+  TableFields[0].TypeCode := 1;
+  TableFields[0].Length := 40;
+  Rejected := False;
+  try
+    DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
+      '.XG0', '.YG0', TableFields, 1, 4, 0, FamilyIndex);
+  except
+    on E: EDBParadoxSecondaryFamilyValidationError do
+      Rejected := Pos('repeats table field', E.Message) > 0;
+  end;
+  AssertTrue('The family adapter must refuse a repeated physical field',
+    Rejected);
+
+  Records[0].Key[0] := $94;
+  Rejected := False;
+  try
+    BuildDBParadoxSecondaryIndexFiles(Xg, Yg, 1, Records);
+  except
+    on E: EDBParadoxUnsupportedSecondaryIndexFeature do
+      Rejected := Pos('Non-ASCII', E.Message) > 0;
+  end;
+  AssertTrue('The control writer must refuse non-ASCII case folding',
+    Rejected);
 end;
 
 procedure TTestAHW52DataAccessInitialization.

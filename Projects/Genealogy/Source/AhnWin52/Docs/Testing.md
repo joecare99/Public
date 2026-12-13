@@ -13,6 +13,15 @@ tests 12 on each platform, without skips. No indexed lookup, full suite,
 production write or complete index semantics are established. See
 [AW52-0042](Tickets/AW52-0042.md).
 
+The follow-up synthetic XG/YG test checks that the provider rejects the
+`ascii` label and, with a `DBWINUS0` control, rejects repeated mapped `Ort`
+fields and non-ASCII case folding. It also checks empty, case-distinct and
+space-suffixed control keys. Windows/Linux test builds and DataModule suites
+passed 24/26 cases without skips; a separate probe compiled directly against
+the authoritative DBParadox sources passed on both platforms. The control
+does not establish `ascii` lookup semantics. No real tenant, product build or
+full suite was used; see [AW52-0042](Tickets/AW52-0042.md).
+
 ## Place-key lookup characterization
 
 The DataModule's DBParadox connection queried synthetic indexless `LOC.db`

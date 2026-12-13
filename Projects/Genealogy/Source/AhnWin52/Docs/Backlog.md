@@ -412,8 +412,11 @@ writes on disposable fixtures.
     case-insensitive `ascii` secondary index, so bytewise SQL equality is
     not sufficient evidence for legacy-key uniqueness. Valid place requests
     now report the unverified comparison explicitly and remain unavailable.
-    Next: investigate independently testable `ascii` index comparison in
-    DBParadox before implementing even the same-value rename no-op.
+    The provider also refuses `ascii` secondary-index construction and
+    repeated physical key fields; a synthetic `DBWINUS0` control is not
+    evidence to remove either restriction. Next: independently establish
+    the repeated physical key's role and comparison before even implementing
+    the same-value rename no-op.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
