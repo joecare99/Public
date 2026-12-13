@@ -85,7 +85,7 @@ end;
 
 procedure TFamilienblattDruckAnsichtPort.BereiteBerichtVor;
 begin
-  Form15.BereiteFamilienblattVor(gStrWert1, gUntertitel, Form1.Memo1.Width);
+  Form15.BereiteFamilienblattVor(gStrWert1, gUntertitel);
 end;
 
 procedure TFamilienblattDruckAnsichtPort.BereiteVorschauVor;
@@ -95,7 +95,7 @@ end;
 
 procedure TFamilienblattDruckAnsichtPort.FinalisiereBerichtlayout;
 begin
-  Form15.FinalisiereFamilienblattLayout;
+  Form15.FinalisiereFamilienblattLayout(Form1.Memo1.Width);
 end;
 
 procedure TFamilienblattDruckAnsichtPort.LadeBilder;

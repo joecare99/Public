@@ -54,12 +54,13 @@ type
     procedure SetzeBerichtstandard;
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
+    procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
     procedure RichteGlobaleSucheEin(ADataSet: TDataSet);
     procedure SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
     procedure SetzeQuellenlisteSpalten(ASpalten: Integer);
-    procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string;
-      AMemoBreite: Integer);
-    procedure FinalisiereFamilienblattLayout;
+    procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string);
+    procedure FinalisiereFamilienblattLayout(AMemoBreite: Integer);
     procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
       AKind: string; ASuffix: Char);
   end;
@@ -123,8 +124,29 @@ begin
   { Die QuickReport-Kompatibilitaetsschicht implementiert keine Vorschau. }
 end;
 
-procedure TForm15.BereiteFamilienblattVor(const ATitel, AUntertitel: string;
-  AMemoBreite: Integer);
+procedure TForm15.BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  QRMemo1.Lines.Clear;
+  QRDBText2.DataField := '';
+  QuickRep1.DataSet := ADataSet;
+  QRDBText1.DataSet := ADataSet;
+  QRDBText1.DataField := 'zeile';
+  QRDBText1.Enabled := True;
+  QRDBText2.Enabled := False;
+  QRDBText1.Font.Name := 'Arial';
+  QRDBText2.Font.Name := 'Arial';
+  QRDBText1.Font.Size := 10;
+  PByte(Integer(QRDBText1) + $0E0)^ := 0;
+  QRDBText1.Enabled := True;
+  QRDBText2.Enabled := False;
+  QRDBText1.Left := 10;
+  QRDBText1.Width := 600;
+  QRLabel1.Caption := ATitel;
+  QRLabel3.Caption := 'Nachfahren';
+end;
+
+procedure TForm15.BereiteFamilienblattVor(const ATitel, AUntertitel: string);
 begin
   QRBand1.Height := 55;
   QRBand3.Height := 20;
@@ -144,7 +166,7 @@ begin
   QuickRep1.Page.Columns := 1;
 end;
 
-procedure TForm15.FinalisiereFamilienblattLayout;
+procedure TForm15.FinalisiereFamilienblattLayout(AMemoBreite: Integer);
 begin
   QRShape1.Width := QRBand1.Width - 10;
   QRShape2.Width := QRBand1.Width - 10;

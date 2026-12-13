@@ -25,7 +25,7 @@ if not exist "%OUTG%" mkdir "%OUTG%"
 
 cd /d "%OUT%"
 echo [tests] compiling test units from source ...
-for %%T in (TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestSmoke) do (
+for %%T in (TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke) do (
   "%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
   if errorlevel 1 goto :fail
 )

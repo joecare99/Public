@@ -42,6 +42,9 @@ uses
   TestQuellenlisteDruck in 'TestQuellenlisteDruck.pas',
   TestOrtslisteDruck in 'TestOrtslisteDruck.pas',
   TestPersonenlisteDruck in 'TestPersonenlisteDruck.pas',
+  TestFamilienblattDruck in 'TestFamilienblattDruck.pas',
+  TestSpitzbasisDruck in 'TestSpitzbasisDruck.pas',
+  TestGeschachtelteNachfahren in 'TestGeschachtelteNachfahren.pas',
   TestSmoke in 'TestSmoke.pas',
   AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
   TextTestRunner;

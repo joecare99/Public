@@ -14,14 +14,35 @@ interface
 
 uses
   SysUtils, Classes, DB, DBTables, DBCommon, Forms, Controls, Grids, AHNHelpers,
-  AHNPersonenlisteVertrag;
+   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag;
 
 type
+  TSpitzbasisTabellenZustand = record
+    WarAktiv: Boolean;
+    IndexName: string;
+    Filter: string;
+    Gefiltert: Boolean;
+    Marke: TBookmark;
+    MarkeGueltig: Boolean;
+    ControlsDeaktiviert: Boolean;
+    Erfasst: Boolean;
+  end;
+
   TDataModule2 = class(TDataModule)
   private
     FPersonenlistenAktuelleNummer: Integer;
     FPersonenlistenTable1ControlsDisabled: Boolean;
     FPersonenlistenTable5ControlsDisabled: Boolean;
+    FSpitzbasisScanAktiv: Boolean;
+    FSpitzbasisZustandGesichert: Boolean;
+    FSpitzbasisTable8Zustand: TSpitzbasisTabellenZustand;
+    FSpitzbasisTable9Zustand: TSpitzbasisTabellenZustand;
+    FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
+    FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
+    procedure MerkeSpitzbasisTabellenzustand(ATabelle: TTable;
+      var AZustand: TSpitzbasisTabellenZustand);
+    procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
+      var AZustand: TSpitzbasisTabellenZustand);
   published
     DataSource1: TDataSource; //58
     Table1: TTable; //5C
@@ -733,6 +754,21 @@ type
     function OrtslistenPersonenAnzahl: Integer;
     function FamilienblattPersonenAnzahl: Integer;
     procedure BereiteFamilienblattQuellenVor;
+    function SpitzbasisPersonenAnzahl: Integer;
+    function SpitzbasisProbandHatEltern: Boolean;
+    function GeschachtelteNachfahrenPersonenAnzahl: Integer;
+    function GeschachtelteNachfahrenStartNummer: Integer;
+    function GeschachtelteNachfahrenStartGeschlecht: string;
+    procedure BereiteGeschachtelteNachfahrenJahresfilterVor(AJahr: Integer);
+    procedure ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
+      const AGeschlecht: string; out ATitel, AUntertitel: string);
+    procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
+      AJahresfilter: Integer; out AGesamt: Integer);
+    procedure ScanneSpitzbasis(AArt: TSpitzbasisArt;
+      AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
+    procedure StelleSpitzbasisScanIndizesZurueck;
+    procedure SchliesseSpitzbasisScan(AScanErfolgreich: Boolean);
+    procedure OeffneSpitzbasisBerichtsdaten(AArt: TSpitzbasisArt);
     function SammleOrtsliste(const ANameOderOrt: string;
       AAllePersonen, AOrtsliste: Boolean): TStringList;
     procedure SchreibeOrtsliste(AOrte: TStrings);
@@ -751,6 +787,8 @@ var
   DataModule2: TDataModule2;
 
 implementation
+
+uses AHNGlobals;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -812,6 +850,674 @@ end;
 function TDataModule2.FamilienblattPersonenAnzahl: Integer;
 begin
   Result := Table1.RecordCount;
+end;
+
+function TDataModule2.SpitzbasisPersonenAnzahl: Integer;
+begin
+  Result := Table1.RecordCount;
+end;
+
+function TDataModule2.SpitzbasisProbandHatEltern: Boolean;
+begin
+  Table12.Open;
+  Result := (Table1Vater.AsInteger <> 0) or (Table1Mutter.AsInteger <> 0);
+end;
+
+function TDataModule2.GeschachtelteNachfahrenPersonenAnzahl: Integer;
+begin
+  Result := Table1.RecordCount;
+end;
+
+function TDataModule2.GeschachtelteNachfahrenStartNummer: Integer;
+begin
+  Result := Table1Nummer.AsInteger;
+end;
+
+function TDataModule2.GeschachtelteNachfahrenStartGeschlecht: string;
+begin
+  Result := UpperCase(Table1Geschlecht.AsString);
+end;
+
+procedure TDataModule2.BereiteGeschachtelteNachfahrenJahresfilterVor(
+  AJahr: Integer);
+begin
+  Table1.Filter := jahrFilterText(AJahr);
+  Table1.Filtered := True;
+  Table9.Filter := jahrFilterText(AJahr);
+  Table9.Filtered := True;
+  Table17.Filter := jahrFilterText(AJahr);
+  Table17.Filtered := True;
+end;
+
+procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
+  const AGeschlecht: string; out ATitel, AUntertitel: string);
+var
+  feldElternteil, feldFehlend: string;
+  datumKette, datum, textName, zeilenText, untertitel: string;
+
+  function Partnerliste(ANummer: Integer): string;
+  begin
+    Result := '';
+    Table18.IndexName := 'num';
+    Table18.FindKey([ANummer]);
+    while not Table18.Eof do
+    begin
+      if Table18Nummer.AsInteger <> ANummer then
+        Break;
+      if Table18Epnum.AsInteger > 0 then
+      begin
+        if (Table18Sajahr.AsString <> '') or (Table18Saort.AsString <> '') then
+          Result := Result + AHNHelpers.Zahl6(Table18Epnum.AsInteger) +
+            Format('%2s', [Table18Satag.AsString]) + '.' +
+            Format('%2s', [Table18Samonat.AsString]) + '.' +
+            Format('%4s', [Table18Sajahr.AsString])
+        else
+          Result := Result + AHNHelpers.Zahl6(Table18Epnum.AsInteger) +
+            Format('%2s', [Table18Htag.AsString]) + '.' +
+            Format('%2s', [Table18Hmonat.AsString]) + '.' +
+            Format('%4s', [Table18Hjahr.AsString]);
+        if Pos('Ehes', Table18Verbind.AsString) > 0 then
+          Result := Result + 'E'
+        else
+          Result := Result + ' ';
+      end;
+      Table18.Next;
+    end;
+  end;
+
+  function NummerAusPartnerkette(const AKette: string; AIndex: Integer): Integer;
+  begin
+    Result := StrToInt(Copy(AKette, (AIndex - 1) * 17 + 1, 6));
+  end;
+
+  function PartnerMarke(const AKette: string; AIndex: Integer): string;
+  begin
+    if Copy(AKette, (AIndex - 1) * 17 + 17, 1) = 'E' then
+      Result := 'oo'
+    else
+      Result := 'o-o';
+  end;
+
+  function Datumsteil(const AKette: string; AIndex: Integer): string;
+  begin
+    Result := Copy(AKette, (AIndex - 1) * 17 + 7, 10);
+  end;
+
+  function Personendatum: string;
+  var
+    s, d: string;
+  begin
+    Table38.Open;
+    Table38.IndexName := 'tit';
+    Table38.First;
+    s := '';
+    if (Table17Gebjahr.AsString <> '') or (Table17Gebort.AsString <> '') then
+    begin
+      d := AHNHelpers.DatumNormalisiertUnit1(Table17Gebtag.AsString + '.' +
+        Table17Gebmonat.AsString + '.' + Table17Gebjahr.AsString);
+      s := s + ' * ' + d;
+    end
+    else if (Table17Taufjahr.AsString <> '') or
+            (Table17Taufort.AsString <> '') then
+    begin
+      d := AHNHelpers.DatumNormalisiertUnit1(Table17Tauftag.AsString + '.' +
+        Table17Taufmonat.AsString + '.' + Table17Taufjahr.AsString);
+      s := s + ' ~ ' + d;
+    end;
+    if (Table17Stjahr.AsString <> '') or (Table17Stort.AsString <> '') then
+    begin
+      d := AHNHelpers.DatumNormalisiertUnit1(Table17Sttag.AsString + '.' +
+        Table17Stmonat.AsString + '.' + Table17Stjahr.AsString);
+      s := s + d;
+    end
+    else if (Table17Begjahr.AsString <> '') or
+            (Table17Begort.AsString <> '') then
+    begin
+      d := AHNHelpers.DatumNormalisiertUnit1(Table17Begtag.AsString + '.' +
+        Table17Begmonat.AsString + '.' + Table17Begjahr.AsString);
+      s := s + d;
+    end;
+    Result := s;
+  end;
+
+  procedure SchreibeAktuellePerson(const AEinschub: string);
+  begin
+    textName := AHNHelpers.UmlautObercase(Table17Name.AsString);
+    datum := Personendatum;
+    zeilenText := AEinschub + textName + ' ' + Table17Vornamen.AsString +
+      ' ' + datum;
+    Table14.Append;
+    Table14Zeile.AsString := zeilenText;
+    Table14.Post;
+  end;
+
+  procedure ZeileAktuellePerson(const AEinschub: string);
+  begin
+    SchreibeAktuellePerson(AEinschub);
+  end;
+
+  procedure ZeilePartner(ANummer: Integer; const AKette: string;
+    AIndex: Integer; const AEinschub: string);
+  var
+    eheMarke, datumFeld: string;
+  begin
+    Table17.IndexName := '';
+    if Table17.FindKey([ANummer]) then
+    begin
+      eheMarke := PartnerMarke(AKette, AIndex);
+      datumFeld := Datumsteil(AKette, AIndex);
+      textName := AHNHelpers.UmlautObercase(Table17Name.AsString);
+      datum := Personendatum;
+      if AEinschub = '' then
+        zeilenText := eheMarke + datumFeld + ' : ' + textName + ' ' +
+          Table17Vornamen.AsString + ' ' + datum
+      else
+        zeilenText := AEinschub + eheMarke + ' ' + datumFeld + ' : ' +
+          textName + ' ' + Table17Vornamen.AsString + ' ' + datum;
+      Table14.Append;
+      Table14Zeile.AsString := zeilenText;
+      Table14.Post;
+    end;
+  end;
+
+  procedure SetzeTable17KinderIndex(const AGeschlecht: string);
+  begin
+    feldElternteil := 'Vater';
+    feldFehlend := 'Mutter';
+    if UpperCase(AGeschlecht) = 'M' then
+    begin
+      Table17.IndexName := 'vat';
+      feldElternteil := 'Vater';
+      feldFehlend := 'Mutter';
+    end
+    else if UpperCase(AGeschlecht) = 'W' then
+    begin
+      Table17.IndexName := 'mut';
+      feldElternteil := 'Mutter';
+      feldFehlend := 'Vater';
+    end;
+    if (UpperCase(AGeschlecht) <> 'M') and
+       (UpperCase(AGeschlecht) <> 'W') then
+      Table17.IndexName := '';
+  end;
+
+  procedure SetzeTable9KinderIndex(const APartnerGeschlecht: string);
+  begin
+    if UpperCase(APartnerGeschlecht) = 'M' then
+    begin
+      Table9.IndexName := 'mut';
+      feldElternteil := 'Mutter';
+      feldFehlend := 'Vater';
+    end
+    else if UpperCase(APartnerGeschlecht) = 'W' then
+    begin
+      Table9.IndexName := 'vat';
+      feldElternteil := 'Vater';
+      feldFehlend := 'Mutter';
+    end;
+  end;
+
+  function Einrueckung(AEbene: Integer): string;
+  begin
+    case AEbene of
+      1: Result := '- -     ';
+      2: Result := '- - -       ';
+    else
+      Result := '- - - -         ';
+    end;
+  end;
+
+  function PartnerEinrueckung(AEbene: Integer): string;
+  begin
+    case AEbene of
+      0: Result := '';
+      1: Result := '        ';
+    else
+      Result := '             ';
+    end;
+  end;
+
+  procedure FuegeEinelternKinderHinzu(ANummer, AEbene: Integer);
+  var
+    personGeschlecht: string;
+  begin
+    if not Table17.FindKey([ANummer]) then
+      Exit;
+    personGeschlecht := UpperCase(Table17Geschlecht.AsString);
+    SetzeTable17KinderIndex(personGeschlecht);
+    if Table17.FindKey([ANummer]) then
+      while Table17.FieldByName(feldElternteil).AsInteger = ANummer do
+      begin
+        if Table17.FieldByName(feldFehlend).AsInteger = 0 then
+          ZeileAktuellePerson(Einrueckung(AEbene));
+        Table17.Next;
+        if Table17.Eof then
+          Break;
+      end;
+    Table17.IndexName := '';
+  end;
+
+  procedure VerarbeitePaar(ANummer, APartnerNummer, AEbene: Integer);
+  var
+    kinder: TStringList;
+    partnerKetteKind: string;
+    i, j, kindNummer, partnerNummer, anzahlPartner: Integer;
+    partnerGeschlecht: string;
+  begin
+    if AEbene >= 3 then
+      Exit;
+    if not Table17.FindKey([APartnerNummer]) then
+      Exit;
+    partnerGeschlecht := UpperCase(Table17Geschlecht.AsString);
+    SetzeTable9KinderIndex(partnerGeschlecht);
+    kinder := TStringList.Create;
+    try
+      if Table9.FindKey([ANummer]) then
+        while Table9.FieldByName(feldElternteil).AsInteger = ANummer do
+        begin
+          if Table9.FieldByName(feldFehlend).AsInteger = APartnerNummer then
+            kinder.Add(IntToStr(Table9Nummer.AsInteger));
+          Table9.Next;
+          if Table9.Eof then
+            Break;
+        end;
+
+      for i := 0 to kinder.Count - 1 do
+      begin
+        kindNummer := StrToInt(kinder[i]);
+        Table17.IndexName := '';
+        if not Table17.FindKey([kindNummer]) then
+          Continue;
+        ZeileAktuellePerson(Einrueckung(AEbene + 1));
+        FuegeEinelternKinderHinzu(kindNummer, AEbene + 2);
+        if AEbene >= 2 then
+          Continue;
+
+        partnerKetteKind := Partnerliste(kindNummer);
+        anzahlPartner := Round(Length(partnerKetteKind) / 17);
+        for j := 1 to anzahlPartner do
+        begin
+          partnerNummer := NummerAusPartnerkette(partnerKetteKind, j);
+          ZeilePartner(partnerNummer, partnerKetteKind, j,
+            PartnerEinrueckung(AEbene + 1));
+          VerarbeitePaar(kindNummer, partnerNummer, AEbene + 1);
+        end;
+      end;
+    finally
+      kinder.Free;
+    end;
+  end;
+
+  procedure VerarbeiteStartpartner(AStartNummer: Integer);
+  var
+    partnerKetteStart: string;
+    i, anzahlPartner, partnerNummer: Integer;
+  begin
+    partnerKetteStart := Partnerliste(AStartNummer);
+    anzahlPartner := Round(Length(partnerKetteStart) / 17);
+    for i := 1 to anzahlPartner do
+    begin
+      partnerNummer := NummerAusPartnerkette(partnerKetteStart, i);
+      ZeilePartner(partnerNummer, partnerKetteStart, i, '');
+      VerarbeitePaar(AStartNummer, partnerNummer, 0);
+    end;
+  end;
+
+begin
+  Table1.FindKey([AStartNummer]);
+  Table14.Open;
+  Table14.Close;
+  Table14.EmptyTable;
+  Table14.Open;
+  Table17.Open;
+  Table18.Open;
+
+  textName := AHNHelpers.UmlautObercase(Table1Name.AsString);
+  untertitel := textName + ' ' + Table1Vornamen.AsString + ', ' +
+    Table1Beruf.AsString + '  ' + Table1Religion.AsString;
+  datumKette := '';
+  if Table1Gebjahr.AsString <> '' then
+  begin
+    datum := AHNHelpers.DatumNormalisiertUnit1(Table1Gebtag.AsString + '.' +
+      Table1Gebmonat.AsString + '.' + Table1Gebjahr.AsString);
+    datumKette := ' * ' + Trim(datum);
+  end
+  else if Table1Taufjahr.AsString <> '' then
+  begin
+    datum := AHNHelpers.DatumNormalisiertUnit1(Table1Tauftag.AsString + '.' +
+      Table1Taufmonat.AsString + '.' + Table1Taufjahr.AsString);
+    datumKette := ' ~ ' + Trim(datum);
+  end;
+  if Table1Stjahr.AsString <> '' then
+  begin
+    datum := AHNHelpers.DatumNormalisiertUnit1(Table1Sttag.AsString + '.' +
+      Table1Stmonat.AsString + '.' + Table1Stjahr.AsString);
+    datumKette := datumKette + ' + ' + Trim(datum);
+  end;
+  Table14.Append;
+  Table14Zeile.AsString := untertitel + datumKette;
+  Table14.Post;
+  if Table1Gebjahr.AsString <> '' then
+    untertitel := untertitel + ' (' + Table1Gebjahr.AsString + ' - '
+  else
+    untertitel := untertitel + ' ( - ';
+  if Table1Stjahr.AsString <> '' then
+    untertitel := untertitel + Table1Stjahr.AsString + ')'
+  else
+    untertitel := untertitel + ')';
+  ATitel := 'Nachfahren von';
+  AUntertitel := untertitel;
+
+  Table18.IndexName := 'num';
+  Table17.IndexName := '';
+  Table9.IndexName := '';
+  SetzeTable17KinderIndex(AGeschlecht);
+  if Table17.FindKey([AStartNummer]) then
+    while Table17.FieldByName(feldElternteil).AsInteger = AStartNummer do
+    begin
+      if Table17.FieldByName(feldFehlend).AsInteger = 0 then
+        ZeileAktuellePerson(Einrueckung(1));
+      Table17.Next;
+      if Table17.Eof then
+        Break;
+    end;
+  Table17.IndexName := '';
+  VerarbeiteStartpartner(AStartNummer);
+end;
+
+procedure TDataModule2.BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
+  AJahresfilter: Integer; out AGesamt: Integer);
+begin
+  FSpitzbasisScanAktiv := True;
+  try
+    FSpitzbasisZustandGesichert := False;
+    FSpitzbasisTable8Zustand.Erfasst := False;
+    FSpitzbasisTable9Zustand.Erfasst := False;
+    FSpitzbasisTable18Zustand.Erfasst := False;
+    FSpitzbasisTable24Zustand.Erfasst := False;
+    FSpitzbasisTable8Zustand.MarkeGueltig := False;
+    FSpitzbasisTable9Zustand.MarkeGueltig := False;
+    FSpitzbasisTable18Zustand.MarkeGueltig := False;
+    FSpitzbasisTable24Zustand.MarkeGueltig := False;
+    FSpitzbasisZustandGesichert := True;
+    MerkeSpitzbasisTabellenzustand(Table8, FSpitzbasisTable8Zustand);
+    MerkeSpitzbasisTabellenzustand(Table9, FSpitzbasisTable9Zustand);
+    MerkeSpitzbasisTabellenzustand(Table18, FSpitzbasisTable18Zustand);
+    MerkeSpitzbasisTabellenzustand(Table24, FSpitzbasisTable24Zustand);
+    FSpitzbasisZustandGesichert := True;
+
+    Table27.Close;
+    Table27.EmptyTable;
+    Table27.Open;
+
+    if AProbandenAhnen then
+    begin
+      Table9.Open;
+      Table9.IndexName := '';
+      Table24.Open;
+      Table24.IndexName := '';
+      Table24.First;
+      AGesamt := Table24.RecordCount;
+    end
+    else
+    begin
+      Table9.Open;
+      Table9.IndexName := '';
+      Table9.First;
+      AGesamt := Table9.RecordCount;
+    end;
+
+    Table18.Open;
+    Table8.Open;
+    Table8.IndexName := '';
+    Table18.IndexName := 'num';
+    if AJahresfilter > 1 then
+    begin
+      Table8.Filter := jahrFilterText(AJahresfilter);
+      Table8.Filtered := True;
+      Table9.Filter := jahrFilterText(AJahresfilter);
+      Table9.Filtered := True;
+    end;
+    if not AProbandenAhnen then
+    begin
+      AGesamt := Table9.RecordCount;
+    end;
+  except
+    try
+      StelleSpitzbasisScanIndizesZurueck;
+    finally
+      SchliesseSpitzbasisScan(False);
+    end;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.ScanneSpitzbasis(AArt: TSpitzbasisArt;
+  AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
+var
+  datensatz: TDataSet;
+  counter: Integer;
+  trenner, datum, textName: string;
+  spitzenAhnen, probandenAhnen: Boolean;
+
+  procedure HaengeSpitzbasisDatenAn;
+  begin
+    if (Table9Gebjahr.AsString <> '') or (Table9Gebort.AsString <> '') then
+    begin
+      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Gebtag.AsString + '.' +
+        Table9Gebmonat.AsString + '.' + Table9Gebjahr.AsString);
+      Table27Namvorn.AsString := Table27Namvorn.AsString + ' * ' + datum + ' ' +
+        Table9Gebort.AsString;
+    end
+    else if (Table9Taufjahr.AsString <> '') or (Table9Taufort.AsString <> '') then
+    begin
+      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Tauftag.AsString + '.' +
+        Table9Taufmonat.AsString + '.' + Table9Taufjahr.AsString);
+      Table27Namvorn.AsString := Table27Namvorn.AsString + ' ~ ' + datum + ' ' +
+        Table9Taufort.AsString;
+    end;
+
+    if (Table9Stjahr.AsString <> '') or (Table9Stort.AsString <> '') then
+    begin
+      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Sttag.AsString + '.' +
+        Table9Stmonat.AsString + '.' + Table9Stjahr.AsString);
+      Table27Namvorn.AsString := Table27Namvorn.AsString + ' + ' + datum + ' ' +
+        Table9Stort.AsString;
+    end
+    else if (Table9Begjahr.AsString <> '') or (Table9Begort.AsString <> '') then
+    begin
+      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Begtag.AsString + '.' +
+        Table9Begmonat.AsString + '.' + Table9Begjahr.AsString);
+      Table27Namvorn.AsString := Table27Namvorn.AsString + ' # ' + datum + ' ' +
+        Table9Begort.AsString;
+    end;
+  end;
+
+begin
+  spitzenAhnen := AArt <> sbaBasisAhnen;
+  probandenAhnen := AArt = sbaProbandenSpitzenAhnen;
+  if probandenAhnen then
+    datensatz := Table24
+  else
+    datensatz := Table9;
+
+  datensatz.First;
+  counter := 0;
+  while not datensatz.Eof do
+  begin
+    if Assigned(AFortschritt) then
+      AFortschritt.Fortschritt(counter, AGesamt);
+
+    if probandenAhnen then
+      Table9.FindKey([Table24Nummer.AsInteger]);
+
+    if spitzenAhnen then
+    begin
+      if (Table9Vater.AsInteger = 0) and (Table9Mutter.AsInteger = 0) and
+         (Trim(Table9Name.AsString) <> '') and (Table9Name.AsString <> 'NN') then
+      begin
+        trenner := '';
+        if Table18.FindKey([Table9Nummer.AsInteger]) then
+          if Pos('Ehes', Table18Verbind.AsString) > 0 then
+            trenner := ', oo'
+          else
+            trenner := ', o-o';
+
+        Table27.Append;
+        Table27Kn.AsString := Format('%6s', [IntToStr(Table9Nummer.AsInteger)]);
+        if probandenAhnen then
+          textName := '[' + FloatToStr(Table24Kek.AsFloat) + '] ' +
+            Table9Name.AsString + ' ' + Table9Vornamen.AsString + ' ' + trenner
+        else
+          textName := Table9Name.AsString + ' ' + Table9Vornamen.AsString + ' ' + trenner;
+        Table27Namvorn.AsString := textName;
+        Table27Kmt.AsString := Table9Lebensort.AsString;
+        HaengeSpitzbasisDatenAn;
+        Table27.Post;
+      end;
+    end
+    else if (Table9Gebjahr.AsString <> '') and (Table9Stjahr.AsString <> '') and
+      (Table9Name.AsString <> '') then
+    begin
+      if (StrToInt(Table9Stjahr.AsString) - StrToInt(Table9Gebjahr.AsString) >= 50) and
+         (not Table18.FindKey([Table9Nummer.AsInteger])) then
+      begin
+        trenner := '';
+        Table8.IndexName := '';
+        if UpperCase(Table9Geschlecht.AsString) = 'M' then
+          Table8.IndexName := 'vat'
+        else if UpperCase(Table9Geschlecht.AsString) = 'W' then
+          Table8.IndexName := 'mut';
+        if Table8.FindKey([Table9Nummer.AsInteger]) then
+          trenner := '(Nachfahren)';
+        Table27.Append;
+        Table27Kn.AsString := Format('%6s', [IntToStr(Table9Nummer.AsInteger)]);
+        Table27Namvorn.AsString := Table9Name.AsString + ' ' +
+          Table9Vornamen.AsString + ' ' + trenner;
+        Table27Kmt.AsString := Table9Lebensort.AsString;
+        HaengeSpitzbasisDatenAn;
+        Table27.Post;
+      end;
+    end;
+
+    Inc(counter);
+    datensatz.Next;
+  end;
+
+end;
+
+procedure TDataModule2.StelleSpitzbasisScanIndizesZurueck;
+begin
+  if not FSpitzbasisScanAktiv then
+    Exit;
+  if not FSpitzbasisZustandGesichert then
+    Exit;
+  try
+    try
+      StelleSpitzbasisTabellenzustandWiederHer(Table8, FSpitzbasisTable8Zustand);
+    finally
+      try
+        StelleSpitzbasisTabellenzustandWiederHer(Table9, FSpitzbasisTable9Zustand);
+      finally
+        try
+          StelleSpitzbasisTabellenzustandWiederHer(Table18, FSpitzbasisTable18Zustand);
+        finally
+          StelleSpitzbasisTabellenzustandWiederHer(Table24, FSpitzbasisTable24Zustand);
+        end;
+      end;
+    end;
+  finally
+    FSpitzbasisZustandGesichert := False;
+  end;
+end;
+
+procedure TDataModule2.SchliesseSpitzbasisScan(AScanErfolgreich: Boolean);
+begin
+  if not FSpitzbasisScanAktiv then
+    Exit;
+  try
+    if Table27.Active and (Table27.State in [dsEdit, dsInsert]) then
+      Table27.Cancel;
+    if Table27.Active then
+      Table27.Close;
+    if not AScanErfolgreich then
+    begin
+      Table27.Open;
+      Table27.EmptyTable;
+      Table27.Close;
+    end;
+  finally
+    if FSpitzbasisZustandGesichert then
+      StelleSpitzbasisScanIndizesZurueck;
+    FSpitzbasisScanAktiv := False;
+  end;
+end;
+
+procedure TDataModule2.MerkeSpitzbasisTabellenzustand(ATabelle: TTable;
+  var AZustand: TSpitzbasisTabellenZustand);
+begin
+  AZustand.WarAktiv := ATabelle.Active;
+  AZustand.IndexName := ATabelle.IndexName;
+  AZustand.Filter := ATabelle.Filter;
+  AZustand.Gefiltert := ATabelle.Filtered;
+  AZustand.MarkeGueltig := False;
+  AZustand.ControlsDeaktiviert := ATabelle.ControlsDisabled;
+  if AZustand.WarAktiv and not ATabelle.IsEmpty then
+  begin
+    AZustand.Marke := ATabelle.GetBookmark;
+    AZustand.MarkeGueltig := True;
+  end;
+  AZustand.Erfasst := True;
+end;
+
+procedure TDataModule2.StelleSpitzbasisTabellenzustandWiederHer(
+  ATabelle: TTable; var AZustand: TSpitzbasisTabellenZustand);
+begin
+  if not AZustand.Erfasst then
+    Exit;
+  try
+    if ATabelle.Active then
+    begin
+      ATabelle.Filtered := False;
+      ATabelle.IndexName := AZustand.IndexName;
+      ATabelle.Filter := AZustand.Filter;
+      ATabelle.Filtered := AZustand.Gefiltert;
+      if AZustand.MarkeGueltig and ATabelle.BookmarkValid(AZustand.Marke) then
+        ATabelle.GotoBookmark(AZustand.Marke);
+    end
+    else if AZustand.WarAktiv then
+    begin
+      ATabelle.Open;
+      ATabelle.IndexName := AZustand.IndexName;
+      ATabelle.Filter := AZustand.Filter;
+      ATabelle.Filtered := AZustand.Gefiltert;
+      if AZustand.MarkeGueltig and ATabelle.BookmarkValid(AZustand.Marke) then
+        ATabelle.GotoBookmark(AZustand.Marke);
+    end;
+    if not AZustand.WarAktiv and ATabelle.Active then
+      ATabelle.Close;
+  finally
+    if AZustand.ControlsDeaktiviert and ATabelle.Active and
+      not ATabelle.ControlsDisabled then
+      ATabelle.DisableControls
+    else if not AZustand.ControlsDeaktiviert and ATabelle.ControlsDisabled then
+      ATabelle.EnableControls;
+    if AZustand.MarkeGueltig then
+    begin
+      ATabelle.FreeBookmark(AZustand.Marke);
+      AZustand.MarkeGueltig := False;
+    end;
+    AZustand.Erfasst := False;
+  end;
+end;
+
+procedure TDataModule2.OeffneSpitzbasisBerichtsdaten(AArt: TSpitzbasisArt);
+begin
+  Table27.Open;
+  if AArt = sbaProbandenSpitzenAhnen then
+    Table27.IndexName := 'ds'
+  else
+    Table27.IndexName := 'Namvg';
 end;
 
 procedure TDataModule2.BereiteFamilienblattQuellenVor;
