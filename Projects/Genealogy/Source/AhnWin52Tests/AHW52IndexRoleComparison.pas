@@ -20,6 +20,7 @@ type
     LogicalBytes: TBytes;
   end;
   TIndexRoleEntries = array of TIndexRoleEntry;
+  TIndexRoleComponents = array of TBytes;
 
   TIndexRoleCounts = record
     Entries, Unmatched, Ambiguous, UniqueMatches, DuplicateMatches,
@@ -31,7 +32,42 @@ procedure CompareIndexRoleEntries(const Rows: TIndexRoleRows;
   const Entries: TIndexRoleEntries; PrimaryWidth, LogicalWidth: SizeInt;
   out Counts: TIndexRoleCounts);
 
+procedure SplitCompositeIndexKey(const Key: TBytes;
+  const ComponentWidths: array of SizeInt; PrimaryWidth: SizeInt;
+  out Components: TIndexRoleComponents; out Primary: TBytes);
+
 implementation
+
+procedure SplitCompositeIndexKey(const Key: TBytes;
+  const ComponentWidths: array of SizeInt; PrimaryWidth: SizeInt;
+  out Components: TIndexRoleComponents; out Primary: TBytes);
+var
+  I, Offset: SizeInt;
+begin
+  Components := nil;
+  Primary := nil;
+  if (Length(ComponentWidths) = 0) or (PrimaryWidth <= 0) or
+    (PrimaryWidth > Length(Key)) then
+    raise EIndexRoleComparison.Create('Invalid composite key widths.');
+  Offset := 0;
+  for I := 0 to High(ComponentWidths) do
+  begin
+    if (ComponentWidths[I] <= 0) or
+      (ComponentWidths[I] > Length(Key) - PrimaryWidth - Offset) then
+      raise EIndexRoleComparison.Create('Invalid composite key widths.');
+    Inc(Offset, ComponentWidths[I]);
+  end;
+  if Offset <> Length(Key) - PrimaryWidth then
+    raise EIndexRoleComparison.Create('Invalid composite key size.');
+  SetLength(Components, Length(ComponentWidths));
+  Offset := 0;
+  for I := 0 to High(ComponentWidths) do
+  begin
+    Components[I] := Copy(Key, Offset, ComponentWidths[I]);
+    Inc(Offset, ComponentWidths[I]);
+  end;
+  Primary := Copy(Key, Offset, PrimaryWidth);
+end;
 
 procedure CompareIndexRoleEntries(const Rows: TIndexRoleRows;
   const Entries: TIndexRoleEntries; PrimaryWidth, LogicalWidth: SizeInt;

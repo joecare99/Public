@@ -65,50 +65,118 @@ begin
     raise Exception.Create('Unsupported table field.');
 end;
 
-procedure Examine(const Dir, Suffix, LogicalName: string;
+type
+  TComponentSpec = record
+    Name: string;
+    FieldType, Width: Byte;
+    FieldIndex: Integer;
+  end;
+  TComponentSpecs = array of TComponentSpec;
+  TRoleRowGroups = array of TIndexRoleRows;
+  TRoleEntryGroups = array of TIndexRoleEntries;
+  TWidths = array of SizeInt;
+
+procedure Examine(const Dir, Suffix: string;
   const Fields: TDBParadoxFileFields; const TableRows: TDBParadoxFileRows;
   Primary: Integer);
 var
-  Rows: TIndexRoleRows;
-  Entries: TIndexRoleEntries;
+  Specs: TComponentSpecs;
+  Widths: TWidths;
+  Rows: TRoleRowGroups;
+  Entries: TRoleEntryGroups;
   Counts: TIndexRoleCounts;
-  Data, Block: TBytes;
+  Data, Block, Key, PrimaryBytes: TBytes;
+  Components: TIndexRoleComponents;
   Seen: array of Boolean;
-  Logical, I, J, HeaderSize, BlockSize, IndexSize, BlockCount, BlockNumber,
-    Previous, Next, Visited, RawSize, UsedSize, EntryCount, Position: Integer;
+  I, J, K, FieldCount, ExpectedSize, ExpectedFlag, HeaderSize, BlockSize,
+    IndexSize, BlockCount, BlockNumber, Previous, Next, Visited, RawSize,
+    UsedSize, EntryCount, Position: Integer;
   NamesOffset: SizeInt;
   Encryption: Cardinal;
-begin
-  Logical := FindField(Fields, LogicalName, 4, 4);
-  SetLength(Rows, Length(TableRows));
-  for I := 0 to High(TableRows) do
+
+  procedure Add(const Name: string; FieldType, Width: Byte);
+  var
+    N: SizeInt;
   begin
-    Rows[I].PrimaryBytes := Copy(TableRows[I].Data, Fields[Primary].Offset, 4);
-    Rows[I].LogicalBytes := Copy(TableRows[I].Data, Fields[Logical].Offset, 4);
+    N := Length(Specs);
+    SetLength(Specs, N + 1);
+    Specs[N].Name := Name;
+    Specs[N].FieldType := FieldType;
+    Specs[N].Width := Width;
+    Specs[N].FieldIndex := FindField(Fields, Name, FieldType, Width);
+  end;
+
+begin
+  Specs := nil;
+  if (Suffix = '0') or (Suffix = '2') or (Suffix = '4') then
+    Add('Nummer', 4, 4)
+  else if (Suffix = '1') or (Suffix = '3') then
+    Add('Epnum', 4, 4)
+  else raise Exception.Create('Unsupported index.');
+  if (Suffix = '1') or (Suffix = '2') then
+  begin
+    Add('Indj', 1, 4);
+    Add('Indm', 1, 2);
+  end
+  else if Suffix = '4' then
+  begin
+    Add('Hjahr', 1, 4);
+    Add('Hmonat', 1, 2);
+    Add('Htag', 1, 2);
+    Add('Sajahr', 1, 4);
+    Add('Samonat', 1, 2);
+    Add('Satag', 1, 2);
+  end;
+  ExpectedFlag := 1;
+  if (Suffix = '1') or (Suffix = '2') then ExpectedFlag := 0;
+  FieldCount := Length(Specs) + 2;
+  ExpectedSize := 6;
+  SetLength(Widths, Length(Specs));
+  SetLength(Rows, Length(Specs));
+  SetLength(Entries, Length(Specs));
+  for J := 0 to High(Specs) do
+  begin
+    Widths[J] := Specs[J].Width;
+    Inc(ExpectedSize, Specs[J].Width);
+    SetLength(Rows[J], Length(TableRows));
+    for I := 0 to High(TableRows) do
+    begin
+      Rows[J][I].PrimaryBytes := Copy(TableRows[I].Data, Fields[Primary].Offset, 4);
+      Rows[J][I].LogicalBytes := Copy(TableRows[I].Data,
+        Fields[Specs[J].FieldIndex].Offset, Specs[J].Width);
+    end;
   end;
   Data := LoadBytes(Dir + 'MRG.XG' + Suffix);
-  if (Length(Data) < $80) or (Data[4] <> 8) or
-    (U16(Data, $21) <> 3) or (U16(Data, $23) <> 2) or
-    (Data[$55] <> 1) or (Data[$78] <> 4) or (Data[$79] <> 4) or
-    (Data[$7A] <> $16) or (Data[$7B] <> 4) or
-    (Data[$7C] <> 3) or (Data[$7D] <> 2) then
+  if (Length(Data) < $78 + 2 * FieldCount) or (Data[4] <> 8) or
+    (U16(Data, $21) <> FieldCount) or (U16(Data, $23) <> FieldCount - 1) or
+    (Data[$55] <> ExpectedFlag) then
     raise Exception.Create('Unsupported index layout.');
   HeaderSize := U16(Data, 2);
   BlockSize := Data[5] * 1024;
   IndexSize := U16(Data, 0);
   BlockCount := U16(Data, $0C);
-  if (HeaderSize < $80) or (HeaderSize > Length(Data)) or
-    (IndexSize <> 10) or (BlockSize < IndexSize + 6) or
+  if (HeaderSize < $78 + 2 * FieldCount) or (HeaderSize > Length(Data)) or
+    (IndexSize <> ExpectedSize) or (BlockSize < IndexSize + 6) or
     (Int64(HeaderSize) + Int64(BlockSize) * BlockCount > Length(Data)) then
     raise Exception.Create('Invalid index size.');
-  if Data[$39] = $0B then NamesOffset := $78 + 3 * 2 + 4 + 3 * 4 + 79
-  else if Data[$39] = $0C then NamesOffset := $78 + 3 * 2 + 4 + 3 * 4 + 261
+  for J := 0 to High(Specs) do
+    if (Data[$78 + 2 * J] <> Specs[J].FieldType) or
+      (Data[$79 + 2 * J] <> Specs[J].Width) then
+      raise Exception.Create('Unsupported index component.');
+  J := Length(Specs);
+  if (Data[$78 + 2 * J] <> $16) or (Data[$79 + 2 * J] <> 4) or
+    (Data[$7A + 2 * J] <> 3) or (Data[$7B + 2 * J] <> 2) then
+    raise Exception.Create('Unsupported index primary or hint.');
+  if Data[$39] = $0B then NamesOffset := $78 + FieldCount * 2 + 4 + FieldCount * 4 + 79
+  else if Data[$39] = $0C then NamesOffset := $78 + FieldCount * 2 + 4 + FieldCount * 4 + 261
   else raise Exception.Create('Unsupported index version.');
-  if (ReadHeaderName(Data, NamesOffset, HeaderSize) <> LogicalName) or
-    (ReadHeaderName(Data, NamesOffset, HeaderSize) <> 'Numr') or
+  for J := 0 to High(Specs) do
+    if ReadHeaderName(Data, NamesOffset, HeaderSize) <> Specs[J].Name then
+      raise Exception.Create('Unexpected index fields.');
+  if (ReadHeaderName(Data, NamesOffset, HeaderSize) <> 'Numr') or
     (ReadHeaderName(Data, NamesOffset, HeaderSize) <> 'Blk Num') then
     raise Exception.Create('Unexpected index fields.');
-  Inc(NamesOffset, 3 * SizeOf(Word));
+  Inc(NamesOffset, FieldCount * SizeOf(Word));
   if ReadHeaderName(Data, NamesOffset, HeaderSize) <> 'intl' then
     raise Exception.Create('Unexpected sort order.');
   Encryption := U32(Data, $25);
@@ -117,7 +185,6 @@ begin
   BlockNumber := U16(Data, $0E);
   Previous := 0;
   Visited := 0;
-  Entries := nil;
   while BlockNumber <> 0 do
   begin
     if (BlockNumber > BlockCount) or Seen[BlockNumber] then
@@ -138,29 +205,42 @@ begin
       raise Exception.Create('Index entries exceed block.');
     for I := 0 to EntryCount - 1 do
     begin
-      J := Length(Entries);
-      SetLength(Entries, J + 1);
       Position := 6 + I * IndexSize;
-      Entries[J].LogicalBytes := Copy(Block, Position, 4);
-      Entries[J].PrimaryBytes := Copy(Block, Position + 4, 4);
+      Key := Copy(Block, Position, IndexSize - 2);
+      SplitCompositeIndexKey(Key, Widths, 4, Components, PrimaryBytes);
+      for J := 0 to High(Specs) do
+      begin
+        K := Length(Entries[J]);
+        SetLength(Entries[J], K + 1);
+        Entries[J][K].LogicalBytes := Components[J];
+        Entries[J][K].PrimaryBytes := PrimaryBytes;
+      end;
     end;
     Previous := BlockNumber;
     BlockNumber := Next;
   end;
-  if (Visited <> BlockCount) or (Length(Entries) <> U32(Data, 6)) then
+  if (Visited <> BlockCount) or (Length(Entries[0]) <> U32(Data, 6)) then
     raise Exception.Create('Index block or entry count mismatch.');
-  CompareIndexRoleEntries(Rows, Entries, 4, 4, Counts);
-  WriteLn('XG', Suffix, ' rows=', Length(Rows), ' entries=', Counts.Entries,
-    ' unique=', Counts.UniqueMatches, ' unmatched=', Counts.Unmatched,
-    ' ambiguous=', Counts.Ambiguous, ' duplicate_hits=', Counts.DuplicateMatches,
-    ' seen_rows=', Counts.SeenRows, ' field_exact=', Counts.LogicalExact);
+  for J := 0 to High(Specs) do
+  begin
+    CompareIndexRoleEntries(Rows[J], Entries[J], 4, Widths[J], Counts);
+    Write('XG', Suffix, ' field=', Specs[J].Name, ' rows=', Length(TableRows),
+      ' entries=', Counts.Entries, ' unique=', Counts.UniqueMatches,
+      ' unmatched=', Counts.Unmatched, ' ambiguous=', Counts.Ambiguous,
+      ' duplicate_hits=', Counts.DuplicateMatches, ' seen_rows=', Counts.SeenRows,
+      ' field_exact=', Counts.LogicalExact);
+    if Specs[J].FieldType = 1 then
+      Write(' ascii_eligible=', Counts.AsciiEligible, ' ascii_fold_equal=',
+        Counts.AsciiFoldEqual, ' non_ascii=', Counts.NonAscii);
+    WriteLn;
+  end;
 end;
 
 var
   Dir, SortOrder: string;
   Fields: TDBParadoxFileFields;
   TableRows: TDBParadoxFileRows;
-  RecordSize, KeyCount, Primary: Integer;
+  RecordSize, KeyCount, Primary, IndexNumber: Integer;
 begin
   if ParamCount <> 1 then Halt(2);
   Dir := IncludeTrailingPathDelimiter(ParamStr(1));
@@ -170,6 +250,6 @@ begin
     KeyCount, Dir + 'MRG.PX');
   if Primary <> FindField(Fields, 'Numr', $16, 4) then
     raise Exception.Create('Unsupported primary key.');
-  Examine(Dir, '0', 'Nummer', Fields, TableRows, Primary);
-  Examine(Dir, '3', 'Epnum', Fields, TableRows, Primary);
+  for IndexNumber := 0 to 4 do
+    Examine(Dir, IntToStr(IndexNumber), Fields, TableRows, Primary);
 end.

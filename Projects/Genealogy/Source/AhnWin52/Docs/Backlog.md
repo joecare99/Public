@@ -431,9 +431,12 @@ writes on disposable fixtures.
     titles match after ASCII folding, while three non-ASCII cases are
     unassessed. In the same copies all 80 `MRG.XG0`/`XG3` entries
     uniquely match rows by primary bytes and their numeric components match
-    the complete table fields on Windows/Linux. Next: investigate the mixed
-    composite `MRG.XG1`/`XG2`/`XG4` components. Logical roles, lookup and
-    writing remain unproven; the prototype is not connected to publication.
+    the complete table fields on Windows/Linux. All 120 entries of mixed
+    `MRG.XG1`/`XG2`/`XG4` likewise uniquely match rows and all 520
+    non-primary components match their table bytes; all 400 Alpha comparisons
+    are ASCII-eligible. Next: synthetic mixed-component `DBWINUS0` writer
+    controls, retaining the provider's `intl` refusal. Logical roles, lookup
+    and writing remain unproven; the prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

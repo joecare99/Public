@@ -1,5 +1,19 @@
 # Testing and Evidence Policy
 
+AW52-0042's extended marriage probe compared `MRG.XG1`, `XG2` and `XG4`
+on the three authorized copies. Each of 120 entries uniquely matched a
+row by `Numr`; all 520 numeric and Alpha components matched the complete
+table bytes. The 400 Alpha comparisons were ASCII-eligible; none exercised
+non-ASCII. Windows/Linux direct-source `-B -Cr` probes agreed, and all 120
+copy hashes and full inventories were unchanged. Synthetic tests cover mixed
+widths, refusal without partial output, ambiguous/missing/repeated keys and
+invalid XG headers. The test project built using registered provider packages;
+the DataModule suite passed 26 Windows cases without skips and 28 Linux cases
+with one unprivileged-permission skip under private root-mapped Xvfb. No
+product build, full suite or tenant write was used. This does not establish
+`intl` collation, role provenance, ordering, YG fidelity or write safety.
+See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's read-only `MarriageIndexRoleProbe` matched all 80 `MRG.XG0` and
 `XG3` entries in three authorized copies uniquely to rows by the `Numr`
 primary bytes. Each numeric first component matched its corresponding complete

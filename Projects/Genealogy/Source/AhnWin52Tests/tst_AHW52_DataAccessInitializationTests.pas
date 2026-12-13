@@ -988,6 +988,8 @@ var
   Rows: TIndexRoleRows;
   Entries: TIndexRoleEntries;
   Counts: TIndexRoleCounts;
+  Components: TIndexRoleComponents;
+  Key, Primary: TBytes;
   Refused: Boolean;
 begin
   SetLength(Rows, 5);
@@ -1024,6 +1026,33 @@ begin
   end;
   AssertTrue('Invalid widths are refused', Refused);
   AssertEquals('No partial counts on refusal', 0, Counts.Entries);
+
+  Key := [$80,$00,$00,$07, Ord('a'),$E4,0,$20, Ord('x'),0,
+    $80,$00,$00,$09];
+  SplitCompositeIndexKey(Key, [4,4,2], 4, Components, Primary);
+  AssertEquals(3, Length(Components));
+  AssertTrue(CompareMem(@Components[0][0], @Key[0], 4));
+  AssertTrue(CompareMem(@Components[1][0], @Key[4], 4));
+  AssertTrue(CompareMem(@Components[2][0], @Key[8], 2));
+  AssertTrue(CompareMem(@Primary[0], @Key[10], 4));
+  Refused := False;
+  try
+    SplitCompositeIndexKey(Key, [4,4,1], 4, Components, Primary);
+  except
+    on E: EIndexRoleComparison do Refused := True;
+  end;
+  AssertTrue('Incomplete component widths are refused', Refused);
+  AssertEquals(0, Length(Components));
+  AssertEquals(0, Length(Primary));
+  Refused := False;
+  try
+    SplitCompositeIndexKey(Key, [4,0,6], 4, Components, Primary);
+  except
+    on E: EIndexRoleComparison do Refused := True;
+  end;
+  AssertTrue('Zero-width components are refused', Refused);
+  AssertEquals(0, Length(Components));
+  AssertEquals(0, Length(Primary));
 end;
 
 procedure TTestAHW52DataAccessInitialization.
