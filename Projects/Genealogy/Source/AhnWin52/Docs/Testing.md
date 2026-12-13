@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0042's synthetic SQLDB multiblock test preserves the provider's
+lossless-rebuild refusal for a trailing-space family and checks unchanged
+bytes. A separate family without trailing spaces passes SQLDB update/delete/
+insert, generated ID 201, commit/reopen and rollback of ID 202 on both
+platforms. Explicit checks cover all 200 records, two primary entries,
+three XG boundaries and YG references/counts, and full inventories. The
+FPC 3.2.2 `-B -Cr` focused publisher suite passed 27 cases per platform
+with two optional BDE crash-matrix skips. The external test revision is
+outside the project commit. No real tenant, indexed lookup, product build,
+full suite or production write/recovery guarantee is involved. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's synthetic mixed-key publisher test injects handled failures
 after replacing the first and last members in both `DBWINUS0` case modes.
 The four original files, old reopened row and full inventory match after
@@ -7,7 +19,7 @@ compensation; a subsequent publication and reopen succeeds. Direct-source
 FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases per platform,
 with two optional BDE crash-matrix skips. The external test revision is
 outside the project commit. No real tenant, SQLDB DML, product build or full
-suite was involved in this case; these are not crash-durability or
+suite was involved in that replacement-failure slice; these are not crash-durability or
 production write/recovery guarantees. See [AW52-0042](Tickets/AW52-0042.md).
 
 AW52-0042's external publisher test now publishes a disposable 200-row

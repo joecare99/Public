@@ -456,8 +456,11 @@ writes on disposable fixtures.
     platform. Actual synthetic publication now succeeds after a corrupted
     stage is refused and the original family is verified unchanged. Injected
     exceptions after the first and last replacement restore the original
-    family and allow a successful retry on both platforms. Next: exercise
-    SQLDB mutations and commit/rollback on the synthetic multiblock family.
+    family and allow a successful retry on both platforms. SQLDB rejects
+    the trailing-space family as not losslessly rebuildable; a separate
+    lossless synthetic family passes insert/update/delete, commit/reopen,
+    rollback and explicit multiblock boundary checks. Next: exercise
+    repeated numeric prefixes where secondary fields determine key order.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
