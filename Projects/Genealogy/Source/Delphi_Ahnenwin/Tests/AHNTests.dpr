@@ -39,6 +39,9 @@ uses
   TestFamilienblatt in 'TestFamilienblatt.pas',
   TestListenvorschau in 'TestListenvorschau.pas',
   TestGlobaleSucheDruck in 'TestGlobaleSucheDruck.pas',
+  TestQuellenlisteDruck in 'TestQuellenlisteDruck.pas',
+  TestOrtslisteDruck in 'TestOrtslisteDruck.pas',
+  TestPersonenlisteDruck in 'TestPersonenlisteDruck.pas',
   TestSmoke in 'TestSmoke.pas',
   AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
   TextTestRunner;

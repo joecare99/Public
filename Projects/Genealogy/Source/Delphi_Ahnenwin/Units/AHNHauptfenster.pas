@@ -723,7 +723,6 @@ type
     procedure bmpjpg1Click(Sender: TObject); //005FCC0C
     procedure inyTafelerstellen1Click(Sender: TObject); //005FC5B0
     procedure Familienblatt2Click(Sender: TObject); //005FB580
-    procedure Famblatt; //005FB604
     procedure Grafik1Click(Sender: TObject); //005FB294
     procedure Grafikneu1Click(Sender: TObject); //005FB3CC
     procedure Liste1Click(Sender: TObject); //005FBEAC
@@ -776,6 +775,9 @@ uses
   AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
+  AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
+  AHNPersonenlisteVertrag, AHNPersonenlisteDruckKomposition,
+  AHNFamilienblattDruckKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
 {$R ..\Forms\Hauptfenster.DFM}
@@ -1622,231 +1624,8 @@ begin
 end;
 
 procedure TForm1.Einzelpersonenmarkieren1Click(Sender: TObject);
-var
-  text1, text2, text3, text4, text5, text6: string;
-  personenAnzahl, laufNummer, personenNummer, zeilenAnzahl: Integer;
 begin
-  { The persons that have no parents, no children and no marriage are
-    collected; they are shown in the grid.  In the mode "Dopp" the
-    persons whose name is written more than once are collected and
-    written into the table of the report.
-
-    The list of the pairs of parents is not filled in the original, so
-    that a pair can appear twice in the grid. }
-  if gModus <> 'Dopp' then
-    gModus := 'Einz';
-  PageControl1.ActivePage := TabSheet2;
-  aus1.Click;
-  speich1;
-  if DataModule2.Table1.RecordCount < 2 then
-  begin
-    ShowMessage('Keine Daten verf' + #252 + 'gbar.');
-    Exit;
-  end;
-  text1 := 'J';
-  DataModule2.Table14.Open;
-  DataModule2.Table14.Close;
-  DataModule2.Table14.EmptyTable;
-  DataModule2.Table14.Open;
-  personenNummer := DataModule2.Table1Nummer.AsInteger;
-  DataModule2.Table1.IndexName := 'namgeb';
-  tabdisab;
-  DataModule2.Table1.First;
-  DataModule2.Table17.Open;
-  DataModule2.Table17.Refresh;
-  laufNummer := 1;
-  text2 := '';
-  text3 := '';
-  personenAnzahl := 0;
-  zeilenAnzahl := 0;
-  Label19.Caption := 'Einzelpers.ermitt. ';
-  if gModus = 'Dopp' then
-    Label19.Caption := 'Mehrfach-Eintr.ermitt. ';
-  lab18ein;
-  StringGrid5.RowCount := 1;
-  StringGrid5.Cells[1, 0] := 'Einzelpersonen';
-
-  if gModus = 'Einz' then
-  begin
-    DataModule2.Table1.First;
-    while not DataModule2.Table1.Eof do
-    begin
-      Label18.Caption := IntToStr(laufNummer);
-      Label18.Refresh;
-      Inc(laufNummer);
-      DataModule2.Table17.IndexName := '';
-      if UpperCase(DataModule2.Table1Geschlecht.AsString) = 'M' then
-        DataModule2.Table17.IndexName := 'vat'
-      else if UpperCase(DataModule2.Table1Geschlecht.AsString) = 'W' then
-        DataModule2.Table17.IndexName := 'mut';
-      tabenab;
-
-      { The person must have no father, no mother, no entry in the table
-        of the children and no marriage. }
-      if (DataModule2.Table1Vater.AsInteger - 1 < 0) and
-         (DataModule2.Table1Mutter.AsInteger - 1 < 0) and
-         (not DataModule2.Table17.FindKey([DataModule2.Table1Nummer.AsInteger])) and
-         (DataModule2.Table5.RecordCount = 0) then
-      begin
-        DataModule2.Table17.IndexName := '';
-        DataModule2.Table17.FindKey([DataModule2.Table1Nummer.AsInteger]);
-        if Trim(DataModule2.Table17Kistat.AsString) = '' then
-          try
-            ucase(DataModule2.Table17Name.AsString, text5);
-            geb_sterb(text6);
-            gitterZeile(text5 + ' ' + DataModule2.Table17Vornamen.AsString + ', ' +
-              DataModule2.Table17Beruf.AsString + ' ' + text6,
-              IntToStr(DataModule2.Table17Nummer.AsInteger), zeilenAnzahl);
-          except
-          end;
-      end;
-      tabdisab;
-      DataModule2.Table1.Next;
-    end;
-  end
-  else if gModus = 'Dopp' then
-  begin
-    DataModule2.Table1.First;
-    while not DataModule2.Table1.Eof do
-    begin
-      text4 := '';
-      try
-        Label18.Caption := IntToStr(laufNummer);
-        Label18.Refresh;
-        Inc(laufNummer);
-
-        { The fields that are wanted are added to the text. }
-        if gIntWert140 = 1 then
-          text4 := text4 + ' * ' + DataModule2.Table1Gebjahr.AsString;
-        if gIntWert141 = 1 then
-          text4 := text4 + ' ' + Trim(DataModule2.Table1Gebort.AsString);
-        if gIntWert142 = 1 then
-          text4 := text4 + ' ~ ' + DataModule2.Table1Taufjahr.AsString;
-        if gIntWert143 = 1 then
-          text4 := text4 + ' ' + DataModule2.Table1Taufort.AsString;
-        if gIntWert144 = 1 then
-          text4 := text4 + ' + ' + DataModule2.Table1Stjahr.AsString;
-        if gIntWert145 = 1 then
-          text4 := text4 + ' ' + DataModule2.Table1Stort.AsString;
-        if gIntWert146 = 1 then
-          text4 := text4 + ' # ' + DataModule2.Table1Begjahr.AsString;
-        if gIntWert147 = 1 then
-          text4 := text4 + ' ' + DataModule2.Table1Begort.AsString;
-        if gIntWert148 = 1 then
-          text4 := text4 + ' ' + DataModule2.Table1Beruf.AsString;
-        if gIntWert149 = 1 then
-          text4 := text4 + ' ' + DataModule2.Table1IDNR.AsString;
-
-        if (Trim(DataModule2.Table1Name.AsString) <> '') and
-           (Trim(DataModule2.Table1Name.AsString) <> 'NN') and
-           (Trim(DataModule2.Table1Name.AsString) <> '?') then
-        begin
-          ucase(DataModule2.Table1Name.AsString, text5);
-          if text5 + ' ' + DataModule2.Table1Vornamen.AsString + text4 = text2 then
-          begin
-            { The person was written before: the first entry gets the
-              number of the person that was found first. }
-            if personenAnzahl = 0 then
-            begin
-              DataModule2.Table14.Append;
-              DataModule2.Table14Zeile.AsString := '(' + text3 + ') ' + text2;
-              DataModule2.Table14.Post;
-            end;
-            DataModule2.Table14.Append;
-            ucase(DataModule2.Table1Name.AsString, text6);
-            DataModule2.Table14Zeile.AsString := '(' +
-              IntToStr(DataModule2.Table1Nummer.AsInteger) + ') ' + text6 + ' ' +
-              DataModule2.Table1Vornamen.AsString + text4;
-            DataModule2.Table14.Post;
-            personenAnzahl := 1;
-          end
-          else
-            personenAnzahl := 0;
-        end;
-
-        { The text of the person is kept for the comparison with the next
-          person. }
-        ucase(DataModule2.Table1Name.AsString, text5);
-        text2 := text5 + ' ' + DataModule2.Table1Vornamen.AsString;
-        if gIntWert140 = 1 then
-          text2 := text2 + ' * ' + DataModule2.Table1Gebjahr.AsString;
-        if gIntWert141 = 1 then
-          text2 := text2 + ' ' + Trim(DataModule2.Table1Gebort.AsString);
-        if gIntWert142 = 1 then
-          text2 := text2 + ' ~ ' + DataModule2.Table1Taufjahr.AsString;
-        if gIntWert143 = 1 then
-          text2 := text2 + ' ' + DataModule2.Table1Taufort.AsString;
-        if gIntWert144 = 1 then
-          text2 := text2 + ' + ' + DataModule2.Table1Stjahr.AsString;
-        if gIntWert145 = 1 then
-          text2 := text2 + ' ' + DataModule2.Table1Stort.AsString;
-        if gIntWert146 = 1 then
-          text2 := text2 + ' # ' + DataModule2.Table1Begjahr.AsString;
-        if gIntWert147 = 1 then
-          text2 := text2 + ' ' + DataModule2.Table1Begort.AsString;
-        if gIntWert148 = 1 then
-          text2 := text2 + ' ' + DataModule2.Table1Beruf.AsString;
-        if gIntWert149 = 1 then
-          text2 := text2 + ' ' + DataModule2.Table1IDNR.AsString;
-        text3 := IntToStr(DataModule2.Table1Nummer.AsInteger);
-      except
-      end;
-      DataModule2.Table1.Next;
-    end;
-  end;
-
-  Label18.Visible := False;
-  Label19.Visible := False;
-  tabenab;
-  DataModule2.Table1.IndexName := '';
-  DataModule2.Table1.FindKey([personenNummer]);
-  if gModus = 'Einz' then
-  begin
-    StringGrid5.Visible := True;
-    Exit;
-  end;
-  if DataModule2.Table14.RecordCount <= 0 then
-  begin
-    ShowMessage('Keine Treffer gefunden.');
-    Exit;
-  end;
-
-  { The report is prepared. }
-  Form16.SpeedButton3.Visible := True;
-  Form16.SpeedButton6.Visible := False;
-  QRDefault;
-  Form15.QRMemo1.Lines.Clear;
-  Form15.QRDBText1.DataField := '';
-  Form15.QRDBText2.DataField := '';
-  Form15.QuickRep1.DataSet := DataModule2.Table14;
-  Form15.QRDBText1.DataSet := DataModule2.Table14;
-  Form15.QRDBText1.DataField := 'zeile';
-  Form15.QRDBText1.Enabled := True;
-  Form15.QRDBText2.Enabled := True;
-  Form15.QRDBText1.Font.Name := 'Arial';
-  Form15.QRDBText2.Font.Name := 'Arial';
-  Form15.QRDBText1.Font.Size := 10;
-  Form15.QRDBText2.DataSet := nil;
-  Form15.QRDBText1.Alignment := taLeftJustify;
-  Form15.QRDBText2.Alignment := taRightJustify;
-  Form15.QRDBText1.Left := 10;
-  Form15.QRDBText1.Width := 258;
-  Form15.QRDBText2.Left := 0;
-  Form15.QRDBText2.Width := 0;
-  Form15.QRLabel1.Caption := 'Einzelpersonen';
-  Form15.QRLabel3.Caption := 'Einzelpersonen';
-  if gModus = 'Dopp' then
-  begin
-    Form15.QRLabel1.Caption := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
-    Form15.QRLabel3.Caption := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
-  end;
-  DataModule2.Table14.Open;
-  Form15.QuickRep1.Page.Columns := 1;
-  Form15.QRLabel2.Caption := '(= ohne Eltern, Kinder, Ehe o' + #228 + '., nicht adoptiert)';
-  if gModus = 'Dopp' then
-    Form15.QRLabel2.Caption := '(Name, Vorname' + gStrTextWert117 + ' gleich.)';
-  { The original sets the event for the preview of the report and shows
-    the preview; the compatibility layer of QuickReport has neither. }
+  PersonenlisteDruckbefehlAusfuehren(plaEinzelpersonen);
 end;
 
 procedure TForm1.DBLookupComboBox4Enter;
@@ -3839,43 +3618,7 @@ end;
 
 procedure TForm1.Quellenliste1Click(Sender: TObject);
 begin
-  { The list of the sources is written into the table of the report and
-    printed. }
-  gModus := 'QL';
-  gStrWert1 := 'Quellenliste';
-  gUntertitel := '';
-  Screen.Cursor := crHourGlass;
-  DataModule2.Table38.Open;
-  DataModule2.Table38.IndexName := 'tit';
-  DataModule2.Table38.First;
-  if DataModule2.Table38.RecordCount = 0 then
-  begin
-    ShowMessage('Keine Quellenangaben verf' + #252 + 'gbar.');
-    Exit;
-  end;
-
-  { The table of the report is filled with the titles of the sources. }
-  DataModule2.Table14.Open;
-  DataModule2.Table14.Close;
-  DataModule2.Table14.EmptyTable;
-  DataModule2.Table14.Open;
-  DataModule2.Table14.Append;
-  DataModule2.Table14Zeile.AsString := ' ';
-  DataModule2.Table14.Post;
-  repeat
-    DataModule2.Table14.Append;
-    DataModule2.Table14Zeile.AsString := DataModule2.Table38Titel.AsString;
-    DataModule2.Table14.Post;
-    DataModule2.Table38.Next;
-  until DataModule2.Table38.Eof;
-
-  { The report is printed. }
-  Form15.QuickRep1.Page.Columns := 1;
-  druck(gStrWert1, gUntertitel);
-  DataModule2.Table14.Open;
-  Screen.Cursor := crDefault;
-  { The original shows the preview of the report; the compatibility layer
-    of QuickReport has no preview. }
+  QuellenlisteDruckbefehlAusfuehren;
 end;
 
 procedure TForm1.TabSheet1Show(Sender: TObject);
@@ -7186,10 +6929,7 @@ end;
 
 procedure TForm1.Einzelpersonen1Click(Sender: TObject);
 begin
-  gModus := 'Einz';
-
-  Einzelpersonenmarkieren1Click(Sender);
-
+  PersonenlisteDruckbefehlAusfuehren(plaEinzelpersonen);
 end;
 
 procedure TForm1.DBLookupComboBox11Enter;
@@ -7309,26 +7049,7 @@ end;
 
 procedure TForm1.DoppelteEintrge1Click(Sender: TObject);
 begin
-  { 00607310: Doppelte Eintraege aufsucht/zeigt. Zuerst werden die
-    neun Vergleichs-Globale (gIntWert140..B90) zurueckgesetzt und die
-    Vergleiche von Form35 angezeigt; falls sich ein Ergebnis aufsummiert,
-    werden die Einzelpersonen markiert. }
-  gIntWert140 := 0;
-  gIntWert141 := 0;
-  gIntWert142 := 0;
-  gIntWert143 := 0;
-  gIntWert144 := 0;
-  gIntWert145 := 0;
-  gIntWert146 := 0;
-  gIntWert147 := 0;
-  gIntWert148 := 0;
-  gIntWert149 := 0;
-  gIntWert150 := 0;
-  gModus := 'Dopp';
-  Form35.ShowModal;
-  Refresh;
-  if gIntWert150 > 0 then
-    Einzelpersonenmarkieren1Click(Sender);
+  PersonenlisteDruckbefehlAusfuehren(plaMehrfachEintraege);
 end;
 
 procedure TForm1.DBLookupComboBox2Enter;
@@ -12912,129 +12633,12 @@ end;
 
 procedure TForm1.allePersonen1Click(Sender: TObject);
 begin
-  { All persons are shown; the place of the person is determined. }
-  PageControl1.ActivePage := TabSheet2;
-  aus1.Click;
-  gModus := 'NLAP';
-  frbestimmtenOrt1.Click;
+  AllePersonenNamenslisteDruckbefehlAusfuehren;
 end;
 
 procedure TForm1.Probandenname1Click(Sender: TObject);
-var
-  olname: AnsiString;
-  zeile: AnsiString;
-  liste: TStringList;
-  i: Integer;
 begin
-  //005F26E0: Ortsliste fuer den markierten Namen (oder fuer alle
-  //Personen, wenn OLAP): die in Frage kommenden Orte werden in einer
-  //sortierten Liste gesammelt, dann wie eine Liste in Table14
-  //geschrieben und ueber Form15/QuickRep in der Vorschau angezeigt.
-  olname := ComboBox4.Text;
-  PageControl1.ActivePage := TabSheet2;
-  i := DataModule2.Table1Nummer.AsInteger;
-  aus1.Click;
-  speich1;
-  if gModus <> 'OLAP' then
-    gModus := 'OLPN';
-  if DataModule2.Table1.RecordCount < 2 then
-  begin
-    ShowMessage('Keine Daten verf' + #252 + 'gbar.');
-    Exit;
-  end;
-  DataModule2.Table1.FindKey([i]);
-  gStrWert1 := 'Ortsliste f' + #252 + 'r Name: ' + olname;
-  if gModus = 'OLAP' then
-    gStrWert1 := 'Ortsliste (alle Personen)';
-  Form5.Caption := gStrWert1;
-  zeile := '';
-  liste := TStringList.Create;
-  liste.Sorted := True;
-  liste.Duplicates := dupIgnore;
-  try
-    DataModule2.Table8.Open;
-    DataModule2.Table8.IndexName := 'namgeb';
-    DataModule2.Table8.First;
-    DataModule2.Table10.Open;
-    DataModule2.Table10.IndexName := 'num';
-    if gModus = 'OLAP' then
-    begin
-      Screen.Cursor := crHourGlass;
-      try
-        DataModule2.Table13.IndexName := 'ort_';
-        DataModule2.Table13.First;
-        while not DataModule2.Table13.EOF do
-        begin
-          liste.Add(DataModule2.Table13Ort.AsString);
-          DataModule2.Table13.Next;
-        end;
-      finally
-        Screen.Cursor := crDefault;
-      end;
-    end
-    else if gModus = 'OLPN' then
-    begin
-      Screen.Cursor := crHourGlass;
-      try
-        DataModule2.Table8.IndexName := 'namgeb';
-        DataModule2.Table8.FindKey([olname]);
-        while True do
-        begin
-          if DataModule2.Table8.EOF then
-            Break;
-          liste.Add(DataModule2.Table8Gebort.AsString);
-          liste.Add(DataModule2.Table8Taufort.AsString);
-          liste.Add(DataModule2.Table8Stort.AsString);
-          liste.Add(DataModule2.Table8Begort.AsString);
-          DataModule2.Table10.First;
-          while True do
-          begin
-            if DataModule2.Table10.EOF then
-              Break;
-            if DataModule2.Table10Nummer.AsInteger =
-               DataModule2.Table8Nummer.AsInteger then
-            begin
-              liste.Add(DataModule2.Table10Hort.AsString);
-              liste.Add(DataModule2.Table10Saort.AsString);
-              liste.Add(DataModule2.Table10Schort.AsString);
-            end;
-            DataModule2.Table10.Next;
-          end;
-          DataModule2.Table8.Next;
-          if DataModule2.Table8.EOF then
-            Break;
-          if DataModule2.Table8Name.AsString <> olname then
-            Break;
-        end;
-      finally
-        Screen.Cursor := crDefault;
-      end;
-    end;
-    Screen.Cursor := crHourGlass;
-    if liste.Count > 0 then
-    begin
-      if Trim(liste.Strings[0]) = '' then
-        liste.Delete(0);
-    end;
-    DataModule2.Table14.Open;
-    DataModule2.Table14.Close;
-    DataModule2.Table14.EmptyTable;
-    DataModule2.Table14.Open;
-    for i := 0 to liste.Count - 1 do
-    begin
-      DataModule2.Table14.Append;
-      DataModule2.Table14Zeile.AsString := liste.Strings[i];
-      DataModule2.Table14.Post;
-    end;
-    Form15.QuickRep1.Page.Columns := 2;
-    druck(gStrWert1, zeile);
-    DataModule2.Table14.Open;
-  finally
-    liste.Free;
-    Screen.Cursor := crDefault;
-    { Form15.QuickRep1.Preview - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }
-  end;
+  ProbandennameDruckbefehlAusfuehren(ComboBox4.Text);
 end;
 
 procedure TForm1.StringGrid2RowMoved(Sender: TObject; FromIndex, ToIndex: Longint);
@@ -13072,134 +12676,8 @@ begin
 end;
 
 procedure TForm1.frbestimmtenOrt1Click(Sender: TObject);
-var
-  s, s2, titel: string;
-  liste: TStringList;
-  gefunden, ok: Boolean;
-  i, anzahl: Integer;
 begin
-  { The names of the persons of a place are collected in a list; the list
-    is written into the table of the report and printed.  In the mode
-    "NLAP" the list contains all the persons. }
-  if gModus <> 'NLAP' then
-    gModus := 'NLBO';
-  speich1;
-  PageControl1.ActivePage := TabSheet2;
-  aus1.Click;
-  if DataModule2.Table1.RecordCount - 1 <= 0 then
-  begin
-    ShowMessage('Keine Daten verf' + #252 + 'gbar.');
-    Exit;
-  end;
-  s := '';
-  s2 := '';
-  gefunden := (Pos(DataModule2.Table8Gebort.AsString, s) > 0) or
-             (Pos(DataModule2.Table8Taufort.AsString, s) > 0) or
-             (Pos(DataModule2.Table8Stort.AsString, s) > 0) or
-             (Pos(DataModule2.Table8Begort.AsString, s) > 0) or
-             (Pos(DataModule2.Table8Lebensort.AsString, s) > 0);
-  titel := 'Namensliste f' + #252 + 'r den Ort';
-  if gModus = 'NLAP' then
-  begin
-    s := '';
-    titel := 'Namensliste (alle Personen)';
-    Form5.Caption := titel;
-    ok := True;
-  end
-  else
-    ok := InputQuery(titel, '', s);
-  if not ok then
-    Exit;
-  s2 := s;
-  Refresh;
-  if PageControl1.PageCount <> 2 then
-    PageControl1.ActivePage := TabSheet2;
-  gStrWert1 := titel + ' ' + s;
-
-  liste := TStringList.Create;
-  try
-    liste.Sorted := True;
-    liste.Duplicates := dupIgnore;
-    DataModule2.Table8.Open;
-    DataModule2.Table8.IndexName := 'namgeb';
-    DataModule2.Table8.First;
-    DataModule2.Table10.Open;
-    DataModule2.Table10.IndexName := 'num';
-    DataModule2.Table10.First;
-    Screen.Cursor := crHourGlass;
-
-    while not DataModule2.Table8.Eof do
-    begin
-      if gModus <> 'NLAP' then
-      begin
-        { the person is wanted when one of the places is the place that
-          was given; the place of the life is only searched in the text. }
-        if (DataModule2.Table8Gebort.AsString = s2) or
-           (DataModule2.Table8Taufort.AsString = s2) or
-           (DataModule2.Table8Stort.AsString = s2) or
-           (DataModule2.Table8Begort.AsString = s2) or
-           (Pos(DataModule2.Table8Lebensort.AsString, s) > 0) then
-          liste.Add(DataModule2.Table8Name.AsString);
-      end
-      else
-      begin
-        if Trim(DataModule2.Table8Name.AsString) <> '' then
-          liste.Add(DataModule2.Table8Name.AsString);
-      end;
-
-      { The marriages of the person are looked through as well. }
-      DataModule2.Table10.First;
-      if gModus <> 'NLAP' then
-        if DataModule2.Table10.FindKey([DataModule2.Table8Nummer.AsInteger]) then
-          while (not DataModule2.Table10.Eof) and
-                (DataModule2.Table10Nummer.AsInteger = DataModule2.Table8Nummer.AsInteger) do
-          begin
-            if (DataModule2.Table10Hort.AsString = s2) or
-               (DataModule2.Table10Saort.AsString = s2) or
-               (DataModule2.Table10Schort.AsString = s2) then
-              liste.Add(DataModule2.Table8Name.AsString);
-            DataModule2.Table10.Next;
-          end;
-      DataModule2.Table8.Next;
-    end;
-
-    if liste.Count > 0 then
-    begin
-      { An empty first entry is removed. }
-      if Trim(liste.Strings[0]) = '' then
-        liste.Delete(0);
-
-      DataModule2.Table14.Open;
-      DataModule2.Table14.Close;
-      DataModule2.Table14.EmptyTable;
-      DataModule2.Table14.Open;
-      anzahl := liste.Count;
-      i := 0;
-      while anzahl > 0 do
-      begin
-        DataModule2.Table14.Append;
-        DataModule2.Table14Zeile.AsString := liste.Strings[i];
-        DataModule2.Table14.Post;
-        Inc(i);
-        Dec(anzahl);
-      end;
-
-      Form15.QuickRep1.Page.Columns := 3;
-      if Form16.Button5.Caption = 'A 4' then
-        Form15.QuickRep1.Page.Columns := 4;
-      druck(gStrWert1, '');
-      Screen.Cursor := crDefault;
-      { The original shows the preview of the report; the compatibility
-        layer of QuickReport has no preview. }
-    end
-    else
-    begin
-      ShowMessage('Keine Namen f' + #252 + 'r "' + s + '" gefunden.');
-    end;
-    Screen.Cursor := crDefault;
-  finally
-    liste.Free;
-  end;
+  NamenslisteOrtDruckbefehlAusfuehren;
 end;
 
 procedure TForm1.Browser1Click;
@@ -13222,11 +12700,7 @@ end;
 
 procedure TForm1.allePersonen2Click(Sender: TObject);
 begin
-  { All persons are shown; the name of the person is determined. }
-  PageControl1.ActivePage := TabSheet2;
-  aus1.Click;
-  gModus := 'OLAP';
-  Probandenname1.Click;
+  AllePersonenOrtslisteDruckbefehlAusfuehren;
 end;
 
 procedure TForm1.Browser(AUrl: AnsiString);
@@ -13537,109 +13011,8 @@ begin
 end;
 
 procedure TForm1.Familienblatt2Click(Sender: TObject);
-var
-  ftitel: AnsiString;
 begin
-  //005FB580: zwei Zeichen-Konstanten einstellen und dann Famblatt
-  //aufrufen; Titel und detaillierte Zeichen werden gelaoscht.
-  gModus := 'famb';
-  gStrTextWert114 := '';
-  gStrTextWert15 := '';
-  gStrTextWert16 := '';
-  gStrTextWert17 := '';
-  gStrTextWert110 := '';
-  gStrTextWert111 := '';
-  gStrTextWert112 := '';
-  aus1.Click;
-  Famblatt;
-end;
-
-procedure TForm1.Famblatt;
-var
-  fname: AnsiString;
-begin
-  //005FB604: Familienblatt erzeugen. Die Auswahl in Form17 anzeigen,
-  //dann das Layout auf Form15 aufbauen und die Bilder (Vater, Mutter,
-  //Kind) aus pictures\b<nummer>.jpg laden.
-  speich1;
-  DataModule2.Table38.Open;
-  DataModule2.Table38.IndexName := 'tit';
-  DataModule2.Table38.First;
-  if DataModule2.Table1.RecordCount < 2 then
-  begin
-    ShowMessage('Keine Daten verf' + #252 + 'gbar.');
-    Exit;
-  end;
-  PageControl1.ActivePage := TabSheet2;
-  gStrWert1 := 'Familienblatt';
-  gUntertitel := '';
-  Form17.ShowModal;
-  if Form17.ModalResult = 2 then
-    Exit;
-  Form15.QRBand1.Height := 55;
-  Form15.QRBand3.Height := 20;
-  Form15.QRBand4.Height := 24;
-  Form15.QRShape1.AutoSize := True;
-  Form15.QRShape2.AutoSize := True;
-  Form15.QRDBText1.AutoSize := False;
-  Form15.QRDBText2.AutoSize := False;
-  Form15.QRLabel1.Caption := gStrWert1;
-  Form15.QRLabel1.Visible := True;
-  Form15.QRLabel2.AutoSize := True;
-  Form15.QRLabel2.Visible := True;
-  Form15.QRLabel3.Visible := True;
-  if Trim(gUntertitel) <> '' then
-    Form15.QRLabel2.Caption := gUntertitel;
-  Form15.QRLabel3.Caption := 'Familienblatt';
-  Form15.QuickRep1.Page.Columns := 1;
-  Form16.Label5.Visible := True;      // 35C
-  Form16.Button9.Visible := True;     // 358
-  Form16.Button5.Visible := True;     // 360
-  Form16.SpeedButton3.Visible := True; // 34C
-  Form16.SpeedButton6.Visible := False; // 350
-  { Form15.QuickRep1.OnPreview := showpreview } // 2AC/2A8
-  Form15.QRShape1.Width := Form15.QRBand1.Width - 10;
-  Form15.QRShape2.Width := Form15.QRBand1.Width - 10;
-  Form15.QRShape3.Width := Form15.QRBand1.Width - 10;
-  Form15.QRSysData2.Left := Form15.QRShape3.Width - Form15.QRSysData2.Width;
-  Form15.QRDBText1.Width := Form15.QRBand3.Width - Form15.QRDBText1.Left;
-  Form15.QRMemo1.Width := Memo1.Width;
-  Form15.QRImage1.Picture := nil;
-  Form15.QRImage2.Picture := nil;
-  Form15.QRImage3.Picture := nil;
-  if not Form17.CheckBox16.Visible then
-    Exit;
-
-  // Vater
-  fname := gDatenPfad + 'bilder\b' + Trim(IntToStr(DataModule2.Table1Nummer.AsInteger)) +
-    AnsiChar(gIntWert129) + '.jpg';
-  if FileExists(fname) then
-  begin
-    Form15.QRImage1.Picture.LoadFromFile(fname);
-    Form15.QRImage1.Left := 673 - Form15.QRImage1.Width;
-  end;
-
-  // Mutter
-  fname := gDatenPfad + 'bilder\b' + Trim(StringGrid1.Cells[1, 0]) +
-    AnsiChar(gIntWert129) + '.jpg';
-  if FileExists(fname) then
-  begin
-    Form15.QRImage2.Picture.LoadFromFile(fname);
-    Form15.QRImage2.Top := Form15.QRImage1.Height * 9;
-    Form15.QRImage2.Left := 673 - Form15.QRImage2.Width;
-  end;
-
-  // Kind
-  fname := gDatenPfad + 'bilder\b' + Trim(StringGrid1.Cells[1, 1]) +
-    AnsiChar(gIntWert129) + '.jpg';
-  if FileExists(fname) then
-  begin
-    Form15.QRImage3.Picture.LoadFromFile(fname);
-    Form15.QRImage3.Top := Form15.QRImage2.Height * 2 * 9;
-    Form15.QRImage3.Left := 673 - Form15.QRImage3.Width;
-  end;
-  { Form15.QuickRep1.Preview - die Vorschau ist im
-    Kompatibilitaetsschicht nicht implementiert. }
+  FamilienblattDruckbefehlAusfuehren;
 end;
 
 procedure TForm1.Grafik1Click(Sender: TObject);

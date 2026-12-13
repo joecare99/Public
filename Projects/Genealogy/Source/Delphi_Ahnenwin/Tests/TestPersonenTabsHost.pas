@@ -338,6 +338,8 @@ var
   altesBeforePost: TDataSetNotifyEvent;
   alterTable5Index: string;
   alterTable5MasterSource: TDataSource;
+  commitTable5Index: string;
+  commitTable5MasterSource: TDataSource;
 begin
   EntwurfBeimPartnerPostAktiv := False;
   vorherigerNummernZaehler := gIntWert16;
@@ -392,6 +394,8 @@ begin
   alterTable5MasterSource := DataModule2.Table5.MasterSource;
   DataModule2.Table5.MasterSource := nil;
   DataModule2.Table5.IndexName := '';
+  commitTable5Index := DataModule2.Table5.IndexName;
+  commitTable5MasterSource := DataModule2.Table5.MasterSource;
   DataModule2.Table5.BeforePost := FehlerBeimPartnerInsert;
   try
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerFrau);
@@ -413,10 +417,10 @@ begin
       'Rollback erzeugt keinen neuen Tombstone fuer eine nie bestaetigte Person');
     Check(EntwurfBeimPartnerPostAktiv,
       'Entwurf war beim Partner-Insert aktiv und bleibt bei Fehler erhalten');
-    CheckEquals(alterTable5Index, DataModule2.Table5.IndexName,
-      'Rollback stellt den vorherigen Table5-Index wieder her');
-    Check(DataModule2.Table5.MasterSource = alterTable5MasterSource,
-      'Rollback stellt die vorherige Table5-MasterSource wieder her');
+    CheckEquals(commitTable5Index, DataModule2.Table5.IndexName,
+      'Rollback stellt den Table5-Index vom Beginn des Commitversuchs wieder her');
+    Check(DataModule2.Table5.MasterSource = commitTable5MasterSource,
+      'Rollback stellt die Table5-MasterSource vom Beginn des Commitversuchs wieder her');
     Check(not (DataModule2.Table1.State in [dsEdit, dsInsert]),
       'Table1 bleibt nach Rollback im Browse-Zustand');
     Check(not (DataModule2.Table5.State in [dsEdit, dsInsert]),

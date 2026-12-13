@@ -1,5 +1,56 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## MVVM-Fortschritt: Berichtspfade im Hauptfenster
+
+**Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
+Einstiegspunkte ohne Ablaufsteuerung. `AHNListenvorschauKomposition` verdrahtet
+den ViewModel-/Dienstaufruf mit den vorhandenen globalen Instanzen; die
+Schrittfolge liegt in `AHNListenvorschauDienst`, `Table14`-Operationen in
+`TDataModule2` und die jeweiligen Controls in `TForm15`/`TForm16`. Das
+ViewModel selbst hat keine globalen Formular- oder Datenmodulreferenzen.
+
+**Berichtsschnitt 2 – Druck der globalen Suche:** `TForm1.drucken1Click`
+stößt `GlobaleSucheDruckbefehlAusfuehren` an. `TGlobaleSucheDruckDienst`
+besitzt den Ablauf samt Treffer-/Abbruchzweigen; sein Port wird in
+`AHNGlobaleSucheDruckKomposition` mit VCL-Dialogen, vorhandener `Table16`,
+`TForm15` und `TForm16` verdrahtet. `TGlobaleSucheDruckViewModel` nimmt den
+View-Befehl an. Layout/Kopfzeile bleiben Methoden von `TForm15`,
+Vorschausteuerung von `TForm16`, Tabellenzugriffe von `TDataModule2`. Es wird
+kein Dataset dupliziert. `Tests/TestGlobaleSucheDruck.pas` prüft Erfolgsfolge,
+Trefferlosigkeit und Titelabbruch. Build, 252 DUnit-Tests, 49 StreamChecks und
+statische Prüfungen (0 Befunde) sind gelaufen. Ein Golden-Lauf meldete zuvor den
+in `MVVM-Uebergabe.md` dokumentierten Table5-Index-Testfehler; die Erwartung
+wurde danach testseitig auf den Zustand am Beginn des Commitversuchs korrigiert.
+Der anschließende Golden-Prozess wurde vom Benutzer manuell abgebrochen; der
+korrigierte Stand ist daher nicht mit Golden verifiziert. Visueller
+Reportvergleich bleibt offen.
+
+**Berichtsschnitt 3 – Quellenliste:** `TForm1.Quellenliste1Click` ist ein
+reiner Einstieg zu `QuellenlisteDruckbefehlAusfuehren`. `TQuellenlisteDruckDienst`
+steuert den Anwendungsfall, während `AHNQuellenlisteDruckKomposition` den Port
+mit BDE, Dialogmeldung und vorhandenem Bericht/Vorschaudienst verbindet.
+`TDataModule2.ErzeugeQuellenliste` verwendet die bestehenden `Table38` und
+`Table14`, behält deren Reihenfolge sowie die führende Leerzeile. Die
+Einspalteneinstellung liegt auf `TForm15`. Zwei DUnit-Fälle sichern Erfolg und
+fehlende Quellen. Nach diesem Schnitt: Build erfolgreich, 254 DUnit-Tests,
+49 StreamChecks und statische Prüfungen ohne Befund. Golden wurde nicht erneut
+gestartet; der vorherige Golden-Prozess wurde manuell abgebrochen und der
+korrigierte Rollback-Test bleibt daher unbestätigt.
+
+**Berichtsschnitt 4 – Orts-/Namenslisten:** Die vier Menüpunkte für
+Ortslisten (markierter Name/alle Personen) und Namenslisten (Ort/alle Personen)
+delegieren an `TOrtslistenDruckDienst`; ihre BDE-Listenbildung liegt in
+`TDataModule2.SammleOrtsliste` und das Schreiben weiterhin in `Table14`.
+Vorhandene `Table8`/`Table10`/`Table13` sowie deren Index- und Iterationsfolge
+bleiben erhalten. Der Kompositionsport bildet die alten Auswahl-, Speicher-,
+Modus- und Cursorpfade nach. Der Dienst verwendet `TOrtslistenModus`; nur die
+Kompositionsgrenze übersetzt die Enumeration in Legacy-`gModus`-Strings.
+`TestOrtslisteDruck` prüft Datenweitergabe, Modus, Abbruch und Leer-Treffer. Im
+vollständigen Lauf: Build erfolgreich, 259 DUnit- und 48 Golden-Tests bestanden,
+StreamCheck 49/49, `checkimpl.py`/`checkevents.py` ohne Befund. Der frühere
+Golden-Rollbackfehler ist nun mit der Testkorrektur verifiziert; visueller
+Reportvergleich bleibt offen.
+
 ## 1. Ziel
 
 Die Rekonstruktion ist abgeschlossen (659/659 Methoden). Die naechste Stufe macht

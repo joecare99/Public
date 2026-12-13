@@ -92,6 +92,7 @@ type
     procedure ZeigeListenwerkzeuge;
     procedure SetzeVorschaustandard;
     procedure BereiteGlobaleSucheVorschauVor;
+    procedure BereiteFamilienblattVorschauVor;
   end;
 
 var
@@ -123,6 +124,15 @@ begin
   Button5.Visible := False;
   SpeedButton6.Enabled := False;
   SpeedButton1.Enabled := True;
+end;
+
+procedure TForm16.BereiteFamilienblattVorschauVor;
+begin
+  Label5.Visible := True;
+  Button9.Visible := True;
+  Button5.Visible := True;
+  SpeedButton3.Visible := True;
+  SpeedButton6.Visible := False;
 end;
 
 { The method bodies of this unit are reconstructed from the IDR

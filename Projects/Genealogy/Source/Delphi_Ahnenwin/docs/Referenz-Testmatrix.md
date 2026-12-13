@@ -41,6 +41,43 @@ cd /d %DATA%
 | A8 | Nach B3.3 BDE-Zugriff mit separatem Wegwerfprogramm (`B33BdeTest`) bei 51- und 210-Zeichen-Datenpfad; `Session.NetFileDir`, Alias `' '`, Tabelle `AWD.DB` vor und nach `SetCurrentDir('C:\')`. | Tabellen liegen im Datenordner, bleiben bei CWD-Wechsel lesbar; lange Pfade nutzen den dokumentierten `'.'`-Fallback. Keine Produktivdaten, keine Schreibzugriffe auf Tabellen. | **Bestanden 2026‑12‑04:** 51 Zeichen → `Alias=absolut`, 8 Sätze vor und nach CWD-Wechsel, `NetFileDir` im Datenordner; 210 Zeichen → absoluter Alias scheitert mit `Pfad nicht gefunden`, `'.'`-Fallback → 8 Sätze. Zusätzlich Build SUCCESS, 50 DUnit-Tests, 40/40 StreamChecks, `checkimpl`/`checkevents` 0/0. |
 | A9 | Nach B3.4 Wegwerf-Sonde `B34ReadOnlyProbe` mit Produktions-Startsequenz ohne Langpfad-Fallback: schreibgeschützte Installation (Deny-Write-ACE), INI mit separatem Datenordner (51 Zeichen), Start aus fremdem CWD; danach Legacy-Lauf (EXE im Datenordner, keine INI). SHA-256-Ordnerdiffs vor/nach. | Für den getesteten Normalpfad (≤120 Zeichen): CWD bleibt unverändert; 439 Komponenten, `AWD.DB` aktiv mit 8 Sätzen, `NetFileDir` im Datenordner; keine Dateien in Installation, fremdem CWD oder Datenordner verändert/neu angelegt. Keine Produktivdaten, keine Original-EXE. | **Bestanden 2026‑12‑04, nur für den Normalpfad:** `CWD.vorher = CWD.nachVorbereiten = CWD.nachForm = …\fremdes-cwd`; `Komponenten=439`, `Table1=AWD.DB Active=True Recs=8`, `NetFileDir=…\daten\`; Installation/Fremd-CWD/Daten **0 Diffs**; Legacy-Lauf identisch, **0 Diffs**. Die Sonde umfasste keine Bild-, Konfigurations-, Import-, Export- oder Sicherungsaktionen und keinen >120-Zeichen-Pfad. Zusätzlich Build SUCCESS, **51 DUnit-Tests** (neuer Fall `TestVorbereitenAendertCwdNicht`), 40/40 StreamChecks, `checkimpl`/`checkevents` 0/0. |
 
+## Berichtspfade im Hauptfenster
+
+Der Druck der globalen Suchergebnisse ist in `TGlobaleSucheDruckDienst`
+ausgelagert; `TForm1.drucken1Click` delegiert an die Komposition. Die Tests
+`TestGlobaleSucheDruck` prüfen die Reihenfolge und die beiden frühen
+Abbruchzweige ohne VCL-Dialoge oder BDE. Die Berichtskonfiguration liegt in
+`TForm15`, die Vorschau-Controls in `TForm16`; die vorhandene `Table16` bleibt
+das Dataset. Letzter Lauf: Build erfolgreich, 252 DUnit-Tests erfolgreich,
+StreamCheck 49/49 und `checkimpl.py`/`checkevents.py` ohne Befund. Golden:
+48 Tests, einer fehlerhaft wegen einer falschen Table5-Ausgangserwartung im
+Rollback-Test. Der Test wurde anschließend so korrigiert, dass er den Zustand
+am Beginn des Commitversuchs prüft und die Testumgebung separat restauriert.
+Der nachfolgende Golden-Prozess wurde vom Benutzer manuell abgebrochen; der
+korrigierte Stand ist nicht ausgewertet und zählt weder als bestanden noch als
+fehlgeschlagen. Keine visuellen QuickReport- oder Original-Paarprüfungen
+ausgeführt.
+
+**Quellenlisten-Druck:** `TestQuellenlisteDruck` prüft die Dienstreihenfolge
+und den frühen Abbruch ohne Quellen. Die BDE-Aufbereitung befindet sich in
+`TDataModule2.ErzeugeQuellenliste` und nutzt nur die bestehenden `Table38` und
+`Table14`; Layout und Vorschau bleiben bei ihren Formularen. Build erfolgreich,
+254 DUnit-Tests erfolgreich, StreamCheck 49/49, statische Prüfungen ohne
+Befund. Golden wurde nicht erneut ausgeführt; siehe Status des manuellen
+Abbruchs oben.
+
+**Orts- und Namenslisten:** `TestOrtslisteDruck` prüft die Dienstreihenfolge,
+den typisierten Modus, die ausgewählte Namensübergabe vor dem Auswahlwechsel,
+Abbruch der Ortseingabe, den leeren Trefferpfad und den Alle-Personen-Einstieg.
+`TDataModule2.SammleOrtsliste` nutzt weiterhin die bestehenden `Table8`,
+`Table10`, `Table13`; `Table14` bleibt das Berichtsdataset. `TOrtslistenModus`
+ist eine Enumeration; die Kompositionsgrenze übersetzt sie zu Legacy-Strings.
+Nach dem gemeinsamen vollständigen Lauf mit Quellenliste: Build SUCCESS,
+**259 DUnit- und 48 Golden-Tests erfolgreich**, StreamCheck 49/49,
+`checkimpl.py` und `checkevents.py` jeweils ohne Befund. Der vorherige
+Rollback-Goldenfehler ist mit der Testkorrektur nun verifiziert. Keine visuelle
+QuickReport-Vorschau gerendert oder mit dem Original verglichen.
+
 ## Architekturpilot Ehe
 
 | Nachweis | Reproduktion und Umfang |

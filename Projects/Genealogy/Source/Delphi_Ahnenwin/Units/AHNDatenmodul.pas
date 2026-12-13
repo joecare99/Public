@@ -13,10 +13,15 @@ unit AHNDatenmodul;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, Forms, Controls, Grids;
+  SysUtils, Classes, DB, DBTables, DBCommon, Forms, Controls, Grids, AHNHelpers,
+  AHNPersonenlisteVertrag;
 
 type
   TDataModule2 = class(TDataModule)
+  private
+    FPersonenlistenAktuelleNummer: Integer;
+    FPersonenlistenTable1ControlsDisabled: Boolean;
+    FPersonenlistenTable5ControlsDisabled: Boolean;
   published
     DataSource1: TDataSource; //58
     Table1: TTable; //5C
@@ -724,6 +729,22 @@ type
     function GlobaleSuchergebnisseAnzahl: Integer;
     function GlobaleSuchergebnisseDaten: TDataSet;
     procedure OeffneGlobaleSuchergebnisse;
+    function ErzeugeQuellenliste: Boolean;
+    function OrtslistenPersonenAnzahl: Integer;
+    function FamilienblattPersonenAnzahl: Integer;
+    procedure BereiteFamilienblattQuellenVor;
+    function SammleOrtsliste(const ANameOderOrt: string;
+      AAllePersonen, AOrtsliste: Boolean): TStringList;
+    procedure SchreibeOrtsliste(AOrte: TStrings);
+    function PersonenlistenAnzahl: Integer;
+    function BereitePersonenlistenScanVor: Integer;
+    procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      out ARasterZeilen: TPersonenlistenRaster);
+    procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
+    function BerichtZeilenAnzahl: Integer;
+    procedure OeffneBerichtsdaten;
   end;
 
 var
@@ -757,6 +778,383 @@ end;
 procedure TDataModule2.OeffneGlobaleSuchergebnisse;
 begin
   Table16.Open;
+end;
+
+function TDataModule2.ErzeugeQuellenliste: Boolean;
+begin
+  Table38.Open;
+  Table38.IndexName := 'tit';
+  Table38.First;
+  Result := Table38.RecordCount <> 0;
+  if not Result then
+    Exit;
+
+  Table14.Open;
+  Table14.Close;
+  Table14.EmptyTable;
+  Table14.Open;
+  Table14.Append;
+  Table14Zeile.AsString := ' ';
+  Table14.Post;
+  repeat
+    Table14.Append;
+    Table14Zeile.AsString := Table38Titel.AsString;
+    Table14.Post;
+    Table38.Next;
+  until Table38.Eof;
+end;
+
+function TDataModule2.OrtslistenPersonenAnzahl: Integer;
+begin
+  Result := Table1.RecordCount;
+end;
+
+function TDataModule2.FamilienblattPersonenAnzahl: Integer;
+begin
+  Result := Table1.RecordCount;
+end;
+
+procedure TDataModule2.BereiteFamilienblattQuellenVor;
+begin
+  Table38.Open;
+  Table38.IndexName := 'tit';
+  Table38.First;
+end;
+
+function TDataModule2.SammleOrtsliste(const ANameOderOrt: string;
+  AAllePersonen, AOrtsliste: Boolean): TStringList;
+var
+  liste: TStringList;
+begin
+  liste := TStringList.Create;
+  liste.Sorted := True;
+  liste.Duplicates := dupIgnore;
+
+  Table8.Open;
+  Table8.IndexName := 'namgeb';
+  Table8.First;
+  Table10.Open;
+  Table10.IndexName := 'num';
+
+  if AOrtsliste and AAllePersonen then
+  begin
+    Table13.IndexName := 'ort_';
+    Table13.First;
+    while not Table13.EOF do
+    begin
+      liste.Add(Table13Ort.AsString);
+      Table13.Next;
+    end;
+  end
+  else if AOrtsliste then
+  begin
+    Table8.IndexName := 'namgeb';
+    Table8.FindKey([ANameOderOrt]);
+    while True do
+    begin
+      if Table8.EOF then
+        Break;
+      liste.Add(Table8Gebort.AsString);
+      liste.Add(Table8Taufort.AsString);
+      liste.Add(Table8Stort.AsString);
+      liste.Add(Table8Begort.AsString);
+      Table10.First;
+      while True do
+      begin
+        if Table10.EOF then
+          Break;
+        if Table10Nummer.AsInteger = Table8Nummer.AsInteger then
+        begin
+          liste.Add(Table10Hort.AsString);
+          liste.Add(Table10Saort.AsString);
+          liste.Add(Table10Schort.AsString);
+        end;
+        Table10.Next;
+      end;
+      Table8.Next;
+      if Table8.EOF then
+        Break;
+      if Table8Name.AsString <> ANameOderOrt then
+        Break;
+    end;
+  end;
+
+  if not AOrtsliste then
+  begin
+    while not Table8.Eof do
+    begin
+      if AAllePersonen then
+      begin
+        if Trim(Table8Name.AsString) <> '' then
+          liste.Add(Table8Name.AsString);
+      end
+      else if (Table8Gebort.AsString = ANameOderOrt) or
+              (Table8Taufort.AsString = ANameOderOrt) or
+              (Table8Stort.AsString = ANameOderOrt) or
+              (Table8Begort.AsString = ANameOderOrt) or
+              (Pos(Table8Lebensort.AsString, ANameOderOrt) > 0) then
+        liste.Add(Table8Name.AsString);
+
+      Table10.First;
+      if not AAllePersonen then
+        if Table10.FindKey([Table8Nummer.AsInteger]) then
+          while (not Table10.Eof) and
+                (Table10Nummer.AsInteger = Table8Nummer.AsInteger) do
+          begin
+            if (Table10Hort.AsString = ANameOderOrt) or
+               (Table10Saort.AsString = ANameOderOrt) or
+               (Table10Schort.AsString = ANameOderOrt) then
+              liste.Add(Table8Name.AsString);
+            Table10.Next;
+          end;
+      Table8.Next;
+    end;
+  end;
+
+  if (liste.Count > 0) and (Trim(liste.Strings[0]) = '') then
+    liste.Delete(0);
+  Result := liste;
+end;
+
+procedure TDataModule2.SchreibeOrtsliste(AOrte: TStrings);
+var
+  i: Integer;
+begin
+  Table14.Open;
+  Table14.Close;
+  Table14.EmptyTable;
+  Table14.Open;
+  for i := 0 to AOrte.Count - 1 do
+  begin
+    Table14.Append;
+    Table14Zeile.AsString := AOrte[i];
+    Table14.Post;
+  end;
+end;
+
+function TDataModule2.PersonenlistenAnzahl: Integer;
+begin
+  Result := Table1.RecordCount;
+end;
+
+function TDataModule2.BerichtZeilenAnzahl: Integer;
+begin
+  Result := Table14.RecordCount;
+end;
+
+function TDataModule2.BereitePersonenlistenScanVor: Integer;
+begin
+  FPersonenlistenAktuelleNummer := Table1Nummer.AsInteger;
+  Result := FPersonenlistenAktuelleNummer;
+  try
+    Table14.Open;
+    Table14.Close;
+    Table14.EmptyTable;
+    Table14.Open;
+    Table1.IndexName := 'namgeb';
+    Table17.Open;
+    Table17.Refresh;
+    Table1.DisableControls;
+    FPersonenlistenTable1ControlsDisabled := True;
+    Table5.DisableControls;
+    FPersonenlistenTable5ControlsDisabled := True;
+  except
+    SchliessePersonenlistenScan(FPersonenlistenAktuelleNummer);
+    raise;
+  end;
+end;
+
+procedure TDataModule2.ScannePersonenliste(
+  APersonenlistenArt: TPersonenlistenArt;
+  AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  out ARasterZeilen: TPersonenlistenRaster);
+var
+  laufNummer, personenAnzahl: Integer;
+  text2, text3, text4, text5, text6: string;
+  function OptionenText(const APerson: TDataSet): string;
+  begin
+    Result := '';
+    if ploGeburtsjahr in AOptionen then
+      Result := Result + ' * ' + APerson.FieldByName('Gebjahr').AsString;
+    if ploGeburtsort in AOptionen then
+      Result := Result + ' ' + Trim(APerson.FieldByName('Gebort').AsString);
+    if ploTaufjahr in AOptionen then
+      Result := Result + ' ~ ' + APerson.FieldByName('Taufjahr').AsString;
+    if ploTaufort in AOptionen then
+      Result := Result + ' ' + APerson.FieldByName('Taufort').AsString;
+    if ploSterbejahr in AOptionen then
+      Result := Result + ' + ' + APerson.FieldByName('Stjahr').AsString;
+    if ploSterbeort in AOptionen then
+      Result := Result + ' ' + APerson.FieldByName('Stort').AsString;
+    if ploBestattungsjahr in AOptionen then
+      Result := Result + ' # ' + APerson.FieldByName('Begjahr').AsString;
+    if ploBestattungsort in AOptionen then
+      Result := Result + ' ' + APerson.FieldByName('Begort').AsString;
+    if ploBeruf in AOptionen then
+      Result := Result + ' ' + APerson.FieldByName('Beruf').AsString;
+    if ploIDNR in AOptionen then
+      Result := Result + ' ' + APerson.FieldByName('IDNR').AsString;
+  end;
+
+  procedure FuegeRasterzeileHinzu(const AName, ANummer: string);
+  begin
+    SetLength(ARasterZeilen, Length(ARasterZeilen) + 1);
+    ARasterZeilen[High(ARasterZeilen)].Name := AName;
+    ARasterZeilen[High(ARasterZeilen)].Nummer := ANummer;
+  end;
+
+  function DatumUndOrte: string;
+  var
+    rohDatum, teilDatum: string;
+  begin
+    Result := '';
+    if (Table17Gebjahr.AsString <> '') or (Table17Gebort.AsString <> '') then
+    begin
+      rohDatum := Table17Gebtag.AsString + '.' + Table17Gebmonat.AsString + '.' +
+        Table17Gebjahr.AsString;
+      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
+      Result := ' * ' + teilDatum + ' ' + Table17Gebort.AsString;
+    end
+    else if (Table17Taufjahr.AsString <> '') or (Table17Taufort.AsString <> '') then
+    begin
+      rohDatum := Table17Tauftag.AsString + '.' + Table17Taufmonat.AsString + '.' +
+        Table17Taufjahr.AsString;
+      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
+      Result := ' ~ ' + teilDatum + ' ' + Table17Taufort.AsString;
+    end;
+
+    if (Table17Stjahr.AsString <> '') or (Table17Stort.AsString <> '') then
+    begin
+      rohDatum := Table17Sttag.AsString + '.' + Table17Stmonat.AsString + '.' +
+        Table17Stjahr.AsString;
+      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
+      Result := Result + teilDatum + ' ' + Table17Stort.AsString;
+    end
+    else if (Table17Begjahr.AsString <> '') or (Table17Begort.AsString <> '') then
+    begin
+      rohDatum := Table17Begtag.AsString + '.' + Table17Begmonat.AsString + '.' +
+        Table17Begjahr.AsString;
+      teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
+      Result := Result + teilDatum + ' ' + Table17Begort.AsString;
+    end;
+  end;
+
+  procedure FortschrittAktualisieren;
+  begin
+    if Assigned(AFortschritt) then
+      AFortschritt.Fortschritt(laufNummer);
+    Inc(laufNummer);
+  end;
+
+begin
+  SetLength(ARasterZeilen, 0);
+  laufNummer := 1;
+  text2 := '';
+  text3 := '';
+  personenAnzahl := 0;
+  Table1.First;
+
+  if APersonenlistenArt = plaEinzelpersonen then
+  begin
+    while not Table1.Eof do
+    begin
+      FortschrittAktualisieren;
+      Table17.IndexName := '';
+      if UpperCase(Table1Geschlecht.AsString) = 'M' then
+        Table17.IndexName := 'vat'
+      else if UpperCase(Table1Geschlecht.AsString) = 'W' then
+        Table17.IndexName := 'mut';
+
+      { The historic handler re-enabled controls for the relationship check. }
+      Table1.EnableControls;
+      Table5.EnableControls;
+      try
+        if (Table1Vater.AsInteger - 1 < 0) and
+           (Table1Mutter.AsInteger - 1 < 0) and
+           (not Table17.FindKey([Table1Nummer.AsInteger])) and
+           (Table5.RecordCount = 0) then
+        begin
+          Table17.IndexName := '';
+          Table17.FindKey([Table1Nummer.AsInteger]);
+          if Trim(Table17Kistat.AsString) = '' then
+            FuegeRasterzeileHinzu(AHNHelpers.UmlautObercase(Table17Name.AsString) +
+              ' ' + Table17Vornamen.AsString + ', ' + Table17Beruf.AsString +
+              ' ' + DatumUndOrte, IntToStr(Table17Nummer.AsInteger));
+        end;
+      finally
+        Table1.DisableControls;
+        Table5.DisableControls;
+      end;
+      Table1.Next;
+    end;
+  end
+  else
+  begin
+    while not Table1.Eof do
+    begin
+      FortschrittAktualisieren;
+      try
+        text4 := OptionenText(Table1);
+        if (Trim(Table1Name.AsString) <> '') and
+           (Trim(Table1Name.AsString) <> 'NN') and
+           (Trim(Table1Name.AsString) <> '?') then
+        begin
+          text5 := AHNHelpers.UmlautObercase(Table1Name.AsString);
+          if text5 + ' ' + Table1Vornamen.AsString + text4 = text2 then
+          begin
+            if personenAnzahl = 0 then
+            begin
+              Table14.Append;
+              Table14Zeile.AsString := '(' + text3 + ') ' + text2;
+              Table14.Post;
+            end;
+            Table14.Append;
+            text6 := AHNHelpers.UmlautObercase(Table1Name.AsString);
+            Table14Zeile.AsString := '(' + IntToStr(Table1Nummer.AsInteger) +
+              ') ' + text6 + ' ' + Table1Vornamen.AsString + text4;
+            Table14.Post;
+            personenAnzahl := 1;
+          end
+          else
+            personenAnzahl := 0;
+        end;
+
+        text5 := AHNHelpers.UmlautObercase(Table1Name.AsString);
+        text2 := text5 + ' ' + Table1Vornamen.AsString + OptionenText(Table1);
+        text3 := IntToStr(Table1Nummer.AsInteger);
+      except
+        { Die Originalschleife ignoriert fehlerhafte Saetze und faehrt fort. }
+      end;
+      Table1.Next;
+    end;
+  end;
+end;
+
+procedure TDataModule2.SchliessePersonenlistenScan(APersonenNummer: Integer);
+begin
+  try
+    Table1.IndexName := '';
+    if APersonenNummer > 0 then
+      Table1.FindKey([APersonenNummer]);
+  finally
+    if FPersonenlistenTable1ControlsDisabled then
+    begin
+      Table1.EnableControls;
+      FPersonenlistenTable1ControlsDisabled := False;
+    end;
+    if FPersonenlistenTable5ControlsDisabled then
+    begin
+      Table5.EnableControls;
+      FPersonenlistenTable5ControlsDisabled := False;
+    end;
+  end;
+end;
+
+
+procedure TDataModule2.OeffneBerichtsdaten;
+begin
+  Table14.Open;
 end;
 
 end.

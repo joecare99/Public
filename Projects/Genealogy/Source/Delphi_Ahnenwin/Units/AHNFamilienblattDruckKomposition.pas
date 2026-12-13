@@ -1,0 +1,133 @@
+unit AHNFamilienblattDruckKomposition;
+
+interface
+
+procedure FamilienblattDruckbefehlAusfuehren;
+
+implementation
+
+uses
+  SysUtils, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
+  AHNFamilienblattParameter, AHNZentralerBericht, AHNDruckvorschau,
+  AHNFamilienblattDruckDienst, AHNFamilienblattDruckVM;
+
+type
+  TFamilienblattDruckDatenPort = class(TInterfacedObject,
+    IFamilienblattDruckDaten)
+  public
+    procedure BereiteQuellenVor;
+    function PersonenAnzahl: Integer;
+  end;
+
+  TFamilienblattDruckAnsichtPort = class(TInterfacedObject,
+    IFamilienblattDruckAnsicht)
+  public
+    procedure SetzeDruckkontext;
+    procedure SpeicherePerson;
+    procedure ZeigeKeineDaten;
+    procedure AktivierePersonenregister;
+    procedure SetzeBerichtstitel;
+    function ZeigeParameter: Boolean;
+    procedure BereiteBerichtVor;
+    procedure BereiteVorschauVor;
+    procedure FinalisiereBerichtlayout;
+    procedure LadeBilder;
+  end;
+
+procedure TFamilienblattDruckDatenPort.BereiteQuellenVor;
+begin
+  DataModule2.BereiteFamilienblattQuellenVor;
+end;
+
+function TFamilienblattDruckDatenPort.PersonenAnzahl: Integer;
+begin
+  Result := DataModule2.FamilienblattPersonenAnzahl;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.SetzeDruckkontext;
+begin
+  gModus := 'famb';
+  gStrTextWert114 := '';
+  gStrTextWert15 := '';
+  gStrTextWert16 := '';
+  gStrTextWert17 := '';
+  gStrTextWert110 := '';
+  gStrTextWert111 := '';
+  gStrTextWert112 := '';
+  Form1.aus1.Click;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.SpeicherePerson;
+begin
+  Form1.speich1;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.ZeigeKeineDaten;
+begin
+  ShowMessage('Keine Daten verf' + #252 + 'gbar.');
+end;
+
+procedure TFamilienblattDruckAnsichtPort.AktivierePersonenregister;
+begin
+  Form1.PageControl1.ActivePage := Form1.TabSheet2;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.SetzeBerichtstitel;
+begin
+  gStrWert1 := 'Familienblatt';
+  gUntertitel := '';
+end;
+
+function TFamilienblattDruckAnsichtPort.ZeigeParameter: Boolean;
+begin
+  Result := Form17.ShowModal <> 2;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.BereiteBerichtVor;
+begin
+  Form15.BereiteFamilienblattVor(gStrWert1, gUntertitel, Form1.Memo1.Width);
+end;
+
+procedure TFamilienblattDruckAnsichtPort.BereiteVorschauVor;
+begin
+  Form16.BereiteFamilienblattVorschauVor;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.FinalisiereBerichtlayout;
+begin
+  Form15.FinalisiereFamilienblattLayout;
+end;
+
+procedure TFamilienblattDruckAnsichtPort.LadeBilder;
+begin
+  if Form17.CheckBox16.Visible then
+    Form15.LadeFamilienblattBilder(gDatenPfad,
+      IntToStr(DataModule2.Table1Nummer.AsInteger),
+      Form1.StringGrid1.Cells[1, 0], Form1.StringGrid1.Cells[1, 1],
+      AnsiChar(gIntWert129));
+end;
+
+procedure FamilienblattDruckbefehlAusfuehren;
+var
+  daten: IFamilienblattDruckDaten;
+  ansicht: IFamilienblattDruckAnsicht;
+  dienst: TFamilienblattDruckDienst;
+  viewModel: TFamilienblattDruckViewModel;
+begin
+  daten := TFamilienblattDruckDatenPort.Create;
+  ansicht := TFamilienblattDruckAnsichtPort.Create;
+  dienst := nil;
+  viewModel := nil;
+  try
+    dienst := TFamilienblattDruckDienst.Create(daten, ansicht);
+    viewModel := TFamilienblattDruckViewModel.Create(dienst);
+    viewModel.Druckbefehl;
+  finally
+    viewModel.Free;
+    dienst.Free;
+    ansicht := nil;
+    daten := nil;
+  end;
+end;
+
+end.

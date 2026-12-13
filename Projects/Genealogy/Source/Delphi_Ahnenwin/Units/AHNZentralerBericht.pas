@@ -56,6 +56,12 @@ type
       const ATitel, AUntertitel: string);
     procedure RichteGlobaleSucheEin(ADataSet: TDataSet);
     procedure SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
+    procedure SetzeQuellenlisteSpalten(ASpalten: Integer);
+    procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string;
+      AMemoBreite: Integer);
+    procedure FinalisiereFamilienblattLayout;
+    procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
+      AKind: string; ASuffix: Char);
   end;
 
 var
@@ -115,6 +121,69 @@ begin
   QRBand1.Height := 30;
   QRShape3.AutoSize := True;
   { Die QuickReport-Kompatibilitaetsschicht implementiert keine Vorschau. }
+end;
+
+procedure TForm15.BereiteFamilienblattVor(const ATitel, AUntertitel: string;
+  AMemoBreite: Integer);
+begin
+  QRBand1.Height := 55;
+  QRBand3.Height := 20;
+  QRBand4.Height := 24;
+  QRShape1.AutoSize := True;
+  QRShape2.AutoSize := True;
+  QRDBText1.AutoSize := False;
+  QRDBText2.AutoSize := False;
+  QRLabel1.Caption := ATitel;
+  QRLabel1.Visible := True;
+  QRLabel2.AutoSize := True;
+  QRLabel2.Visible := True;
+  QRLabel3.Visible := True;
+  if Trim(AUntertitel) <> '' then
+    QRLabel2.Caption := AUntertitel;
+  QRLabel3.Caption := 'Familienblatt';
+  QuickRep1.Page.Columns := 1;
+end;
+
+procedure TForm15.FinalisiereFamilienblattLayout;
+begin
+  QRShape1.Width := QRBand1.Width - 10;
+  QRShape2.Width := QRBand1.Width - 10;
+  QRShape3.Width := QRBand1.Width - 10;
+  QRSysData2.Left := QRShape3.Width - QRSysData2.Width;
+  QRDBText1.Width := QRBand3.Width - QRDBText1.Left;
+  QRMemo1.Width := AMemoBreite;
+  QRImage1.Picture := nil;
+  QRImage2.Picture := nil;
+  QRImage3.Picture := nil;
+end;
+
+procedure TForm15.LadeFamilienblattBilder(const ADatenPfad, AVater,
+  AMutter, AKind: string; ASuffix: Char);
+var
+  dateiname: string;
+begin
+  dateiname := ADatenPfad + 'bilder\b' + Trim(AVater) + ASuffix + '.jpg';
+  if FileExists(dateiname) then
+  begin
+    QRImage1.Picture.LoadFromFile(dateiname);
+    QRImage1.Left := 673 - QRImage1.Width;
+  end;
+
+  dateiname := ADatenPfad + 'bilder\b' + Trim(AMutter) + ASuffix + '.jpg';
+  if FileExists(dateiname) then
+  begin
+    QRImage2.Picture.LoadFromFile(dateiname);
+    QRImage2.Top := QRImage1.Height * 9;
+    QRImage2.Left := 673 - QRImage2.Width;
+  end;
+
+  dateiname := ADatenPfad + 'bilder\b' + Trim(AKind) + ASuffix + '.jpg';
+  if FileExists(dateiname) then
+  begin
+    QRImage3.Picture.LoadFromFile(dateiname);
+    QRImage3.Top := QRImage2.Height * 2 * 9;
+    QRImage3.Left := 673 - QRImage3.Width;
+  end;
 end;
 
 procedure TForm15.RichteGlobaleSucheEin(ADataSet: TDataSet);
@@ -234,6 +303,11 @@ begin
   end;
   QRBand3.Height := 19;
   QRShape1.Left := QRShape1.Width - 75;
+end;
+
+procedure TForm15.SetzeQuellenlisteSpalten(ASpalten: Integer);
+begin
+  QuickRep1.Page.Columns := ASpalten;
 end;
 
 end.
