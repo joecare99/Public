@@ -423,9 +423,12 @@ writes on disposable fixtures.
     Index discovery has no primary-role input; synthetic repeated names and
     ambiguous schemas remain rejected. The external family validator now
     checks XG descriptor bounds before indexing. Provider suites passed 171
-    cases with five optional skips per platform. Next: test an explicit
-    ordered role contract and independently specified synthetic bytes without
-    connecting it to publication; real roles and lookup remain unproven.
+    cases with five optional skips per platform. An isolated test-only
+    explicit-role prototype now checks specified ASCII byte sequences and
+    refuses unsupported or conflicting inputs; its evidence flag is only an
+    assertion. Next: seek independently attributable role evidence in other
+    authorized, hash-verified disposable indexes; real roles and lookup remain
+    unproven and the prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

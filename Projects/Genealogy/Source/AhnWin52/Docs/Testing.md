@@ -1,5 +1,21 @@
 # Testing and Evidence Policy
 
+AW52-0042's DataModule test suite includes an in-memory, test-only role
+prototype with explicit ordered field, width and logical/primary role.
+Independently specified synthetic byte arrays cover empty, padded,
+space-suffixed and case-variant values, reversed order and multiple logical
+fields. Missing, duplicate, inconsistent and unsupported role information,
+types, widths, collation and non-ASCII bytes are refused with no partial key.
+Its evidence flag is asserted, not validated, and the synthetic fold mode
+does not establish Paradox semantics or enable publication.
+
+The authoritative AhnWin52 test project rebuilt on Windows and WSL/Linux
+using isolated outputs and registered provider packages. The DataModule
+suite passed 25 cases without skips on Windows and 27 on Linux with one
+unprivileged-permission skip in the private root-mapped Xvfb namespace.
+No provider-source rebuild, real tenant, product build or application full
+suite was used. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's synthetic repeated-alpha-component fixture compares all 40 key
 bytes for empty, `Bonn` and `Bonn ` values. The `DBWINUS0` case-insensitive
 low-level builder folds both components; a separately specified hypothetical

@@ -34,6 +34,7 @@ type
     procedure DataModuleReadsAsciiLocTextUsingSortOrder;
     procedure CharacterizePlaceLookupComparisonAndDatasetState;
     procedure CharacterizePlaceIndexWriterConstraints;
+    procedure PrototypeExplicitPlaceIndexRoles;
     procedure DataModuleReadsCP850MemoAndPreservesBlobBytes;
     procedure DataModuleReadsProtectedMemoFromSidecarWithoutMutation;
     procedure ReadOnlyMarriageWriteDoesNotTouchTransactions;
@@ -58,6 +59,8 @@ uses
   Unit18SaveDialogWorkflow, Unit18SaveWorkflow;
 
 type
+  ETestPlaceRoleContract = class(Exception);
+
   TFailingDataSetClose = class
     Calls: Integer;
     procedure BeforeClose(DataSet: TDataSet);
@@ -976,6 +979,205 @@ begin
   end;
   AssertTrue('The control writer must refuse non-ASCII case folding',
     Rejected);
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  PrototypeExplicitPlaceIndexRoles;
+type
+  TRole = (roleUnknown, roleLogical, rolePrimary);
+  TTestCollation = (collationUnknown, collationTestAsciiFold);
+  TField = record
+    TypeCode: Byte;
+    Data: TBytes;
+  end;
+  TFields = array of TField;
+  TComponent = record
+    FieldIndex: Integer;
+    Width: Integer;
+    Role: TRole;
+    HasEvidence: Boolean;
+  end;
+  TComponents = array of TComponent;
+var
+  Fields: TFields;
+  Components: TComponents;
+  Key: TBytes;
+  Collation: TTestCollation;
+  PrimaryField: Integer;
+
+  procedure BuildTestKey(const Source: TFields; const Parts: TComponents;
+    Primary: Integer; Mode: TTestCollation; out Output: TBytes);
+  var
+    I, J, K, Total, PrimaryCount, LogicalCount, Offset: Integer;
+    B: Byte;
+  begin
+    Output := nil;
+    if (Mode <> collationTestAsciiFold) or (Primary < 0) or
+      (Primary >= Length(Source)) or (Length(Parts) < 2) or
+      (Length(Parts) > 8) then
+      raise ETestPlaceRoleContract.Create('Unsupported test layout.');
+    Total := 0;
+    PrimaryCount := 0;
+    LogicalCount := 0;
+    for I := 0 to High(Parts) do
+    begin
+      if not Parts[I].HasEvidence then
+        raise ETestPlaceRoleContract.Create('Missing role evidence.');
+      if (Parts[I].FieldIndex < 0) or
+        (Parts[I].FieldIndex >= Length(Source)) then
+        raise ETestPlaceRoleContract.Create('Invalid field.');
+      if (Parts[I].Width < 1) or (Parts[I].Width > 255) or
+        (Length(Source[Parts[I].FieldIndex].Data) <> Parts[I].Width) or
+        (Source[Parts[I].FieldIndex].TypeCode <> 1) then
+        raise ETestPlaceRoleContract.Create('Unsupported field width or type.');
+      case Parts[I].Role of
+        roleLogical: Inc(LogicalCount);
+        rolePrimary:
+          begin
+            if Parts[I].FieldIndex <> Primary then
+              raise ETestPlaceRoleContract.Create('Conflicting primary field.');
+            Inc(PrimaryCount);
+          end;
+        else
+          raise ETestPlaceRoleContract.Create('Unknown role.');
+      end;
+      for J := 0 to I - 1 do
+        if (Parts[J].FieldIndex = Parts[I].FieldIndex) and
+          (Parts[J].Role = Parts[I].Role) then
+          raise ETestPlaceRoleContract.Create('Repeated role and field.');
+      for K := 0 to Parts[I].Width - 1 do
+        if Source[Parts[I].FieldIndex].Data[K] > $7F then
+          raise ETestPlaceRoleContract.Create('Unsupported non-ASCII byte.');
+      Inc(Total, Parts[I].Width);
+    end;
+    if (PrimaryCount <> 1) or (LogicalCount = 0) then
+      raise ETestPlaceRoleContract.Create('Incomplete roles.');
+    SetLength(Output, Total);
+    Offset := 0;
+    for I := 0 to High(Parts) do
+      for K := 0 to Parts[I].Width - 1 do
+      begin
+        B := Source[Parts[I].FieldIndex].Data[K];
+        if (Parts[I].Role = roleLogical) and (B >= Ord('a')) and
+          (B <= Ord('z')) then
+          Dec(B, Ord('a') - Ord('A'));
+        Output[Offset] := B;
+        Inc(Offset);
+      end;
+  end;
+
+  procedure SetSource(const Value: array of Byte);
+  var
+    I: Integer;
+  begin
+    SetLength(Fields[0].Data, Length(Value));
+    for I := 0 to High(Value) do
+      Fields[0].Data[I] := Value[I];
+  end;
+
+  procedure CheckKey(const Expected: array of Byte);
+  var
+    I: Integer;
+  begin
+    BuildTestKey(Fields, Components, PrimaryField, Collation, Key);
+    AssertEquals('Complete key width', Length(Expected), Length(Key));
+    for I := 0 to High(Expected) do
+      AssertEquals('Physical byte ' + IntToStr(I), Expected[I], Key[I]);
+  end;
+
+  procedure ExpectRefusal(const Reason: string);
+  var
+    Refused: Boolean;
+  begin
+    Refused := False;
+    Key := [$FF, $FF];
+    try
+      BuildTestKey(Fields, Components, PrimaryField, Collation, Key);
+    except
+      on E: ETestPlaceRoleContract do Refused := True;
+    end;
+    AssertTrue(Reason, Refused);
+    AssertEquals('No partial key after ' + Reason, 0, Length(Key));
+  end;
+
+  procedure ResetLayout;
+  begin
+    SetLength(Fields, 1);
+    Fields[0].TypeCode := 1;
+    SetSource([Ord('B'), Ord('o'), Ord('n'), Ord('n'), 0, 0]);
+    SetLength(Components, 2);
+    Components[0].FieldIndex := 0;
+    Components[0].Width := 6;
+    Components[0].Role := roleLogical;
+    Components[0].HasEvidence := True;
+    Components[1] := Components[0];
+    Components[1].Role := rolePrimary;
+    PrimaryField := 0;
+    Collation := collationTestAsciiFold;
+  end;
+
+begin
+  ResetLayout;
+  CheckKey([$42,$4F,$4E,$4E,0,0,$42,$6F,$6E,$6E,0,0]);
+  SetSource([$62,$6F,$6E,$6E,0,0]);
+  CheckKey([$42,$4F,$4E,$4E,0,0,$62,$6F,$6E,$6E,0,0]);
+  SetSource([$42,$6F,$6E,$6E,$20,0]);
+  CheckKey([$42,$4F,$4E,$4E,$20,0,$42,$6F,$6E,$6E,$20,0]);
+  SetSource([0,0,0,0,0,0]);
+  CheckKey([0,0,0,0,0,0,0,0,0,0,0,0]);
+  ResetLayout;
+  Components[0].Role := rolePrimary;
+  Components[1].Role := roleLogical;
+  CheckKey([$42,$6F,$6E,$6E,0,0,$42,$4F,$4E,$4E,0,0]);
+  ResetLayout;
+  SetLength(Fields, 2);
+  Fields[1].TypeCode := 1;
+  Fields[1].Data := Copy(Fields[0].Data, 0, 6);
+  Fields[1].Data[0] := Ord('z');
+  SetLength(Components, 3);
+  Components[2] := Components[1];
+  Components[1] := Components[0];
+  Components[1].FieldIndex := 1;
+  CheckKey([$42,$4F,$4E,$4E,0,0,$5A,$4F,$4E,$4E,0,0,
+    $42,$6F,$6E,$6E,0,0]);
+
+  ResetLayout; Components[0].HasEvidence := False;
+  ExpectRefusal('missing evidence');
+  ResetLayout; Components[0].Role := roleUnknown;
+  ExpectRefusal('unknown role');
+  ResetLayout; SetLength(Components, 3); Components[2] := Components[0];
+  ExpectRefusal('duplicate logical component');
+  ResetLayout; SetLength(Components, 1);
+  ExpectRefusal('incomplete component list');
+  ResetLayout; Components[1].Role := roleLogical;
+  ExpectRefusal('missing primary');
+  ResetLayout; SetLength(Components, 3); Components[2] := Components[1];
+  ExpectRefusal('multiple primary components');
+  ResetLayout; Components[0].Role := rolePrimary;
+  ExpectRefusal('multiple primaries without logical component');
+  ResetLayout; PrimaryField := -1;
+  ExpectRefusal('invalid primary field');
+  ResetLayout; Components[0].FieldIndex := 1;
+  ExpectRefusal('invalid source field');
+  ResetLayout; Components[0].Width := 5;
+  ExpectRefusal('inconsistent width');
+  ResetLayout; Components[0].Width := 0;
+  ExpectRefusal('zero width');
+  ResetLayout; Fields[0].TypeCode := 4;
+  ExpectRefusal('unsupported field type');
+  ResetLayout; Collation := collationUnknown;
+  ExpectRefusal('unsupported collation');
+  ResetLayout; Fields[0].Data[1] := $94;
+  ExpectRefusal('non-ASCII logical and primary bytes');
+  ResetLayout;
+  SetLength(Fields, 2);
+  Fields[1].TypeCode := 1;
+  Fields[1].Data := Copy(Fields[0].Data, 0, 6);
+  Components[1].FieldIndex := 1;
+  ExpectRefusal('primary role conflicts with selected field');
+  PrimaryField := 1;
+  Fields[1].Data[1] := $94;
+  ExpectRefusal('non-ASCII primary byte');
 end;
 
 procedure TTestAHW52DataAccessInitialization.
