@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0042's actual external family-stage builder now stages mixed-key XG/YG
+output for 200 synthetic rows in both `DBWINUS0` case modes. Explicit full
+boundary keys and three references/counts match 82/82/36-entry blocks;
+case-insensitive non-ASCII input is refused before staging. The disposable
+directory is emptied and removed. Direct-source FPC 3.2.2 `-B -Cr` focused
+publisher suites passed 27 tests per platform with two optional BDE crash
+matrix skips. Other suite cases exercise synthetic publication; this new case
+does not. The changed external test file is outside the project commit and
+its component directory has no visible Git repository. No real tenant, SQLDB
+DML, product build or full suite was involved; this is not a real-format
+oracle or a write/recovery guarantee. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's external secondary-builder suite now checks a synthetic mixed-key
 tree with 114 XG blocks, two YG leaves and a two-entry root in both `DBWINUS0`
 case modes. Independent explicit byte expectations cover each XG boundary,

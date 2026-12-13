@@ -446,8 +446,12 @@ writes on disposable fixtures.
     The focused suite previously passed 23 tests on Windows/Linux. A
     subsequent synthetic mixed-key two-level YG tree checks every boundary
     across 114 XG blocks and rejects 14 malformed variants in both case
-    modes; the focused suite now passes 25 tests per platform. Next: exercise
-    mixed-key multiblock output through the actual family-stage builder.
+    modes; the focused suite passes 25 tests per platform. The actual
+    family-stage builder now also produces three XG blocks and three YG
+    entries for 200 mixed-key rows in both modes; explicit boundary checks
+    and non-ASCII refusal pass. Its focused publisher suite passed 27 tests
+    with two optional skips per platform. Next: build and validate the
+    complete synthetic four-member family, including corruption refusal.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
