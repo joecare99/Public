@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable SQLDB test holds the staged family's cooperative lock
+in the same process. Commit raises `EDBParadoxFamilyLockError` and retains
+the active transaction, staged value and single-family guard. After lock
+release, retry or rollback succeeds and another supported family can be
+updated in a new transaction. Both index modes, reopened rows and indexes,
+bytes, locks and complete inventories are checked. Windows/Linux FPC 3.2.2
+`-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix skips
+each. The external test revision is outside the project commit. No
+concurrent-process, crash-recovery or production-write guarantee is implied.
+
 AW52-0042 uses two supported disposable families to test the single-family
 boundary across transaction completion. After refusal of the second family,
 it can be updated in a new transaction on the same connection after either
