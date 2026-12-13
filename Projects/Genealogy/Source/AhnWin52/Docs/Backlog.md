@@ -474,7 +474,9 @@ writes on disposable fixtures.
     After a caught non-ASCII parameter refusal, an explicit commit publishes
     earlier staged ASCII work; rollback discards it. A CP850 refusal before
     staging permits a read and leaves the family unchanged on commit/rollback.
-    Next: characterize a valid write after refusal in the same transaction.
+    A valid subsequent write succeeds in the same transaction, including to a
+    separate supported family after CP850 pre-staging refusal. Next: test
+    refusal of a second family once the first write has been staged.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

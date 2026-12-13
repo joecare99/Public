@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable indexed SQLDB families allow a valid second write
+after a caught parameter refusal; explicit commit publishes the valid writes
+and rollback discards them. After CP850 pre-staging refusal, a write to a
+separate supported synthetic family also succeeds in the same transaction;
+only that family is staged. Rows, index entries, bytes and complete inventories
+are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips per platform. The external test revision
+is outside the project commit. This is not a multi-table transaction or
+production recovery guarantee. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's disposable indexed SQLDB families characterize caught errors:
 after a non-ASCII parameter refusal, explicitly committing publishes earlier
 staged ASCII work; rollback discards it. A CP850 lossless-rebuild refusal
