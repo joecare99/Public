@@ -429,9 +429,11 @@ writes on disposable fixtures.
     assertion. In three hash-verified copies, all 28 `sour2.XG0` entries
     uniquely match the table's `N` primary bytes; all 25 ASCII-eligible
     titles match after ASCII folding, while three non-ASCII cases are
-    unassessed. Next: compare `MRG.XG0`/`XG3` components against their
-    table and primary keys. Logical roles, lookup and writing remain unproven;
-    the prototype is not connected to publication.
+    unassessed. In the same copies all 80 `MRG.XG0`/`XG3` entries
+    uniquely match rows by primary bytes and their numeric components match
+    the complete table fields on Windows/Linux. Next: investigate the mixed
+    composite `MRG.XG1`/`XG2`/`XG4` components. Logical roles, lookup and
+    writing remain unproven; the prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0042's read-only `MarriageIndexRoleProbe` matched all 80 `MRG.XG0` and
+`XG3` entries in three authorized copies uniquely to rows by the `Numr`
+primary bytes. Each numeric first component matched its corresponding complete
+four-byte table field. Direct-source range-checked Windows/Linux runs agreed;
+truncated and invalid-descriptor synthetic headers were refused on both.
+All 120 copy hashes and complete inventories were unchanged. The existing
+comparison helper tests were not rerun. No product build, application suite
+or tenant write was used. The probe holds no provider lease and is limited
+to verified copies without concurrent writers; it proves neither role
+provenance nor ordering, YG fidelity or write safety. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's read-only `SourceIndexRoleProbe` matched all 28 entries in three
 authorized `sour2.XG0` copies uniquely to table rows by the four `N` primary
 bytes, without using block hints. The 25 ASCII-eligible title components
