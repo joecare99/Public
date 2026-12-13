@@ -38,6 +38,7 @@ uses
   TestKalender in 'TestKalender.pas',
   TestFamilienblatt in 'TestFamilienblatt.pas',
   TestListenvorschau in 'TestListenvorschau.pas',
+  TestGlobaleSucheDruck in 'TestGlobaleSucheDruck.pas',
   TestSmoke in 'TestSmoke.pas',
   AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
   TextTestRunner;

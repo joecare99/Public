@@ -50,6 +50,12 @@ type
     QRShape2: TQRShape; //364
     QRLabel3: TQRLabel; //368
     QRImage4: TQRImage; //36C
+  public
+    procedure SetzeBerichtstandard;
+    procedure RichteListenberichtEin(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
+    procedure RichteGlobaleSucheEin(ADataSet: TDataSet);
+    procedure SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
   end;
 
 var
@@ -57,7 +63,177 @@ var
 
 implementation
 
+uses Graphics, Printers;
+
 {$R ..\Forms\ZentralerBericht.DFM}
 
+procedure TForm15.SetzeBerichtstandard;
+begin
+  QuickRep1.Page.Orientation := poPortrait;
+  QRLabel1.Font.Style := [fsBold];
+  QRLabel2.Font.Style := [fsBold];
+  QRDBText1.Visible := True;
+  QRDBText2.Visible := True;
+  QRDBText3.Visible := False;
+  QRDBText4.Visible := False;
+  QRDBText5.Visible := False;
+  QRDBText6.Visible := False;
+  QRDBText7.Visible := False;
+  QRDBText8.Visible := False;
+  QRDBText9.Visible := False;
+  QRDBText10.Visible := False;
+  QRDBText11.Visible := False;
+  QRDBText12.Visible := False;
+  QRDBText13.Visible := False;
+  QRDBText14.Visible := False;
+  QRDBText15.Visible := False;
+  QRLabel2.Caption := '';
+end;
+
+procedure TForm15.RichteListenberichtEin(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  QRMemo1.Lines.Clear;
+  QRDBText1.DataField := '';
+  QRDBText2.DataField := '';
+  QuickRep1.DataSet := ADataSet;
+  QRDBText1.DataSet := ADataSet;
+  QRDBText1.DataField := 'zeile';
+  QRDBText1.Transparent := False;
+  QRDBText2.Transparent := True;
+  QRDBText1.Font.Size := 10;
+  QRDBText1.AutoStretch := True;
+  QRDBText2.DataSet := nil;
+  QRDBText1.Left := 10;
+  QRDBText1.Width := 600;
+  QRDBText2.Left := 0;
+  QRDBText2.Width := 0;
+  QRLabel1.Caption := ATitel;
+  QRLabel3.Caption := ATitel;
+  if AUntertitel <> '' then
+    QRLabel2.Caption := AUntertitel;
+  QRBand1.Height := 30;
+  QRShape3.AutoSize := True;
+  { Die QuickReport-Kompatibilitaetsschicht implementiert keine Vorschau. }
+end;
+
+procedure TForm15.RichteGlobaleSucheEin(ADataSet: TDataSet);
+begin
+  QuickRep1.DataSet := ADataSet;
+  QuickRep1.Page.Orientation := poLandscape;
+  QuickRep1.Page.Columns := 1;
+  QRMemo1.Lines.Clear;
+  QRLabel2.Font.Style := [];
+  QRDBText3.Enabled := True;
+  QRDBText4.Enabled := True;
+  QRDBText5.Enabled := True;
+  QRDBText6.Enabled := True;
+  QRDBText7.Enabled := True;
+  QRDBText8.Enabled := True;
+  QRDBText9.Enabled := True;
+  QRDBText10.Enabled := True;
+  QRDBText11.Enabled := True;
+  QRDBText12.Enabled := True;
+  QRDBText13.Enabled := True;
+  QRDBText14.Enabled := True;
+  QRDBText15.Enabled := True;
+  QRShape1.Width := 980;
+  QRShape2.Width := 980;
+  QRShape3.Enabled := True;
+  QRShape3.Width := 980;
+  QRLabel3.Caption := 'Globale Suche';
+  QRDBText1.DataSet := ADataSet;
+  QRDBText2.DataSet := ADataSet;
+  QRDBText3.DataSet := ADataSet;
+  QRDBText4.DataSet := ADataSet;
+  QRDBText5.DataSet := ADataSet;
+  QRDBText6.DataSet := ADataSet;
+  QRDBText7.DataSet := ADataSet;
+  QRDBText8.DataSet := ADataSet;
+  QRDBText9.DataSet := ADataSet;
+  QRDBText10.DataSet := ADataSet;
+  QRDBText11.DataSet := ADataSet;
+  QRDBText12.DataSet := ADataSet;
+  QRDBText13.DataSet := ADataSet;
+  QRDBText14.DataSet := ADataSet;
+  QRDBText15.DataSet := ADataSet;
+
+  QRDBText1.DataField := 'name';
+  QRDBText2.DataField := 'nummer';
+  QRDBText3.DataField := 'gebtag';
+  QRDBText4.DataField := 'gebmonat';
+  QRDBText5.DataField := 'gebjahr';
+  QRDBText6.DataField := 'gebort';
+  QRDBText7.DataField := 'sttag';
+  QRDBText8.DataField := 'stmonat';
+  QRDBText9.DataField := 'stjahr';
+  QRDBText10.DataField := 'stort';
+  QRDBText11.DataField := 'htag';
+  QRDBText12.DataField := 'hmonat';
+  QRDBText13.DataField := 'hjahr';
+  QRDBText14.DataField := 'hort';
+  QRDBText15.DataField := 'hname';
+
+  QRDBText1.Font.Size := 8;
+  QRDBText2.Font.Size := 8;
+  QRDBText3.Font.Size := 8;
+  QRDBText4.Font.Size := 8;
+  QRDBText5.Font.Size := 8;
+  QRDBText6.Font.Size := 8;
+  QRDBText7.Font.Size := 8;
+  QRDBText8.Font.Size := 8;
+  QRDBText9.Font.Size := 8;
+  QRDBText10.Font.Size := 8;
+  QRDBText11.Font.Size := 8;
+  QRDBText12.Font.Size := 8;
+  QRDBText13.Font.Size := 8;
+  QRDBText14.Font.Size := 8;
+  QRDBText15.Font.Size := 8;
+
+  QRDBText1.Top := 0;
+  QRDBText2.Top := 0;
+  QRDBText2.Left := 10;
+  QRDBText2.Width := 35;
+  QRDBText1.Left := 51;
+  QRDBText1.Width := 150;
+  QRDBText3.Left := 210;
+  QRDBText3.Width := 21;
+  QRDBText4.Left := 231;
+  QRDBText4.Width := 16;
+  QRDBText5.Left := 247;
+  QRDBText5.Width := 32;
+  QRDBText6.Left := 279;
+  QRDBText6.Width := 120;
+  QRDBText7.Left := 400;
+  QRDBText7.Width := 21;
+  QRDBText8.Left := 421;
+  QRDBText8.Width := 16;
+  QRDBText9.Left := 437;
+  QRDBText9.Width := 32;
+  QRDBText10.Left := 469;
+  QRDBText10.Width := 120;
+  QRDBText11.Left := 590;
+  QRDBText11.Width := 39;
+  QRDBText12.Left := 628;
+  QRDBText12.Width := 19;
+  QRDBText13.Left := 647;
+  QRDBText13.Width := 23;
+  QRDBText14.Left := 668;
+  QRDBText14.Width := 123;
+  QRDBText15.Left := 796;
+  QRDBText15.Width := 175;
+end;
+
+procedure TForm15.SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
+begin
+  QRLabel1.Caption := ATitel;
+  if Length(AUntertitel) > 0 then
+  begin
+    QRLabel2.Caption := AUntertitel;
+    QRBand1.Height := 55;
+  end;
+  QRBand3.Height := 19;
+  QRShape1.Left := QRShape1.Width - 75;
+end;
 
 end.

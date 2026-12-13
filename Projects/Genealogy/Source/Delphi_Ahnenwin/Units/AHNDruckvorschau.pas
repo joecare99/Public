@@ -89,6 +89,9 @@ type
     procedure Button2Click(Sender: TObject); //0055BD0C
   public
     Zaehler: Integer; //39C - Zaehler von Quickreport1NeedData
+    procedure ZeigeListenwerkzeuge;
+    procedure SetzeVorschaustandard;
+    procedure BereiteGlobaleSucheVorschauVor;
   end;
 
 var
@@ -101,6 +104,26 @@ implementation
 uses
   AHNHauptfenster, AHNDatenmodul, AHNImportExport, AHNZentralerBericht;
 
+procedure TForm16.ZeigeListenwerkzeuge;
+begin
+  SpeedButton3.Visible := True;
+  SpeedButton6.Visible := False;
+end;
+
+procedure TForm16.SetzeVorschaustandard;
+begin
+  Button5.Visible := True;
+  Button9.Visible := True;
+end;
+
+procedure TForm16.BereiteGlobaleSucheVorschauVor;
+begin
+  Label5.Visible := False;
+  Button9.Visible := False;
+  Button5.Visible := False;
+  SpeedButton6.Enabled := False;
+  SpeedButton1.Enabled := True;
+end;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are

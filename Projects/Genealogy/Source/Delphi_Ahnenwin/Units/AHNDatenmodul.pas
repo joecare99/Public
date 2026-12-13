@@ -718,6 +718,12 @@ type
     Table7Ur: TStringField; //B3C
     Table7Quelle: TStringField; //B40
     Table7Rufname: TStringField; //B44
+  public
+    function ListenberichtDatenZurBindung: TDataSet;
+    procedure OeffneListenberichtDaten;
+    function GlobaleSuchergebnisseAnzahl: Integer;
+    function GlobaleSuchergebnisseDaten: TDataSet;
+    procedure OeffneGlobaleSuchergebnisse;
   end;
 
 var
@@ -727,5 +733,30 @@ implementation
 
 {$R ..\Forms\Datenmodul.DFM}
 
+function TDataModule2.ListenberichtDatenZurBindung: TDataSet;
+begin
+  Table14.Close;
+  Result := Table14;
+end;
+
+procedure TDataModule2.OeffneListenberichtDaten;
+begin
+  Table14.Open;
+end;
+
+function TDataModule2.GlobaleSuchergebnisseAnzahl: Integer;
+begin
+  Result := Table16.RecordCount;
+end;
+
+function TDataModule2.GlobaleSuchergebnisseDaten: TDataSet;
+begin
+  Result := Table16;
+end;
+
+procedure TDataModule2.OeffneGlobaleSuchergebnisse;
+begin
+  Table16.Open;
+end;
 
 end.

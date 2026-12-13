@@ -775,7 +775,7 @@ implementation
 uses
   AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
-  AHNListenvorschauVM,
+  AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
 {$R ..\Forms\Hauptfenster.DFM}
@@ -2053,140 +2053,8 @@ end;
 
 
 procedure TForm1.drucken1Click(Sender: TObject);
-var
-  s: AnsiString;
 begin
-  //0060482C: Druck der Ergebnisse der "Globale Suche" (Form15/QuickRep).
-  gModus := 'Over';
-  s := '';
-  if DataModule2.Table16.RecordCount <= 0 then
-  begin
-    ShowMessage('Keine Suchergebnisse vorhanden.');
-    Exit;
-  end;
-  if not InputQuery('Globale Suche', 'Überschrift: ', s) then
-    Exit;
-  gStrWert1 := s;
-  gUntertitel := 'Nr.       Name' + ' ' + 'geb.am' + ' ' + 'in' + ' ' + '...';
-  { list form layout to be per recon approximation of coping/caps (the
-    positions row over deviations are in the 0060482C listing). }
-  Form15.QuickRep1.DataSet := DataModule2.Table16;
-  Form15.QuickRep1.Page.Orientation := poLandscape;
-  Form15.QuickRep1.Page.Columns := 1;
-  Form15.QRMemo1.Lines.Clear;
-  Form15.QRLabel2.Font.Style := [];
-  Form15.QRDBText3.Enabled := True;
-  Form15.QRDBText4.Enabled := True;
-  Form15.QRDBText5.Enabled := True;
-  Form15.QRDBText6.Enabled := True;
-  Form15.QRDBText7.Enabled := True;
-  Form15.QRDBText8.Enabled := True;
-  Form15.QRDBText9.Enabled := True;
-  Form15.QRDBText10.Enabled := True;
-  Form15.QRDBText11.Enabled := True;
-  Form15.QRDBText12.Enabled := True;
-  Form15.QRDBText13.Enabled := True;
-  Form15.QRDBText14.Enabled := True;
-  Form15.QRDBText15.Enabled := True;
-  Form15.QRShape1.Width := 980;
-  Form15.QRShape2.Width := 980;
-  Form15.QRShape3.Enabled := True;
-  Form15.QRShape3.Width := 980;
-  Form15.QRLabel3.Caption := 'Globale Suche';
-  Form15.QRDBText1.DataSet := DataModule2.Table16;
-  Form15.QRDBText2.DataSet := DataModule2.Table16;
-  Form15.QRDBText3.DataSet := DataModule2.Table16;
-  Form15.QRDBText4.DataSet := DataModule2.Table16;
-  Form15.QRDBText5.DataSet := DataModule2.Table16;
-  Form15.QRDBText6.DataSet := DataModule2.Table16;
-  Form15.QRDBText7.DataSet := DataModule2.Table16;
-  Form15.QRDBText8.DataSet := DataModule2.Table16;
-  Form15.QRDBText9.DataSet := DataModule2.Table16;
-  Form15.QRDBText10.DataSet := DataModule2.Table16;
-  Form15.QRDBText11.DataSet := DataModule2.Table16;
-  Form15.QRDBText12.DataSet := DataModule2.Table16;
-  Form15.QRDBText13.DataSet := DataModule2.Table16;
-  Form15.QRDBText14.DataSet := DataModule2.Table16;
-  Form15.QRDBText15.DataSet := DataModule2.Table16;
-  Form15.QRDBText1.DataField := 'name';
-  Form15.QRDBText2.DataField := 'nummer';
-  Form15.QRDBText3.DataField := 'gebtag';
-  Form15.QRDBText4.DataField := 'gebmonat';
-  Form15.QRDBText5.DataField := 'gebjahr';
-  Form15.QRDBText6.DataField := 'gebort';
-  Form15.QRDBText7.DataField := 'sttag';
-  Form15.QRDBText8.DataField := 'stmonat';
-  Form15.QRDBText9.DataField := 'stjahr';
-  Form15.QRDBText10.DataField := 'stort';
-  Form15.QRDBText11.DataField := 'htag';
-  Form15.QRDBText12.DataField := 'hmonat';
-  Form15.QRDBText13.DataField := 'hjahr';
-  Form15.QRDBText14.DataField := 'hort';
-  Form15.QRDBText15.DataField := 'hname';
-  Form15.QRDBText1.Font.Size := 8;
-  Form15.QRDBText2.Font.Size := 8;
-  Form15.QRDBText3.Font.Size := 8;
-  Form15.QRDBText4.Font.Size := 8;
-  Form15.QRDBText5.Font.Size := 8;
-  Form15.QRDBText6.Font.Size := 8;
-  Form15.QRDBText7.Font.Size := 8;
-  Form15.QRDBText8.Font.Size := 8;
-  Form15.QRDBText9.Font.Size := 8;
-  Form15.QRDBText10.Font.Size := 8;
-  Form15.QRDBText11.Font.Size := 8;
-  Form15.QRDBText12.Font.Size := 8;
-  Form15.QRDBText13.Font.Size := 8;
-  Form15.QRDBText14.Font.Size := 8;
-  Form15.QRDBText15.Font.Size := 8;
-  { Kopf-/Spaltenanordnung (entnimmt der 0060482C-Listing) }
-  Form15.QRDBText1.Top := 0;
-  Form15.QRDBText2.Top := 0;
-  Form15.QRDBText2.Left := 10;
-  Form15.QRDBText2.Width := 35;
-  Form15.QRDBText1.Left := 51;
-  Form15.QRDBText1.Width := 150;
-  Form15.QRDBText3.Left := 210;
-  Form15.QRDBText3.Width := 21;
-  Form15.QRDBText4.Left := 231;
-  Form15.QRDBText4.Width := 16;
-  Form15.QRDBText5.Left := 247;
-  Form15.QRDBText5.Width := 32;
-  Form15.QRDBText6.Left := 279;
-  Form15.QRDBText6.Width := 120;
-  Form15.QRDBText7.Left := 400;
-  Form15.QRDBText7.Width := 21;
-  Form15.QRDBText8.Left := 421;
-  Form15.QRDBText8.Width := 16;
-  Form15.QRDBText9.Left := 437;
-  Form15.QRDBText9.Width := 32;
-  Form15.QRDBText10.Left := 469;
-  Form15.QRDBText10.Width := 120;
-  Form15.QRDBText11.Left := 590;
-  Form15.QRDBText11.Width := 39;
-  Form15.QRDBText12.Left := 628;
-  Form15.QRDBText12.Width := 19;
-  Form15.QRDBText13.Left := 647;
-  Form15.QRDBText13.Width := 23;
-  Form15.QRDBText14.Left := 668;
-  Form15.QRDBText14.Width := 123;
-  Form15.QRDBText15.Left := 796;
-  Form15.QRDBText15.Width := 175;
-  DataModule2.Table16.Open;
-  Form15.QRLabel1.Caption := gStrWert1;
-  if Length(gUntertitel) > 0 then
-  begin
-    Form15.QRLabel2.Caption := gUntertitel;
-    Form15.QRBand1.Height := 55;
-  end;
-  Form15.QRBand3.Height := 19;
-  Form15.QRShape1.Left := Form15.QRShape1.Width - 75;
-  Form16.Label5.Visible := False;
-  Form16.Button9.Visible := False;
-  Form16.Button5.Visible := False;
-  Form16.SpeedButton6.Enabled := False;
-  Form16.SpeedButton1.Enabled := True;
-  { Form15.QuickRep1.Preview - die Vorschau ist im
-    Kompatibilitaetsschicht nicht implementiert. }
+  GlobaleSucheDruckbefehlAusfuehren;
 end;
 
 procedure TForm1.QRDefault;
