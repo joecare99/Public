@@ -1,5 +1,16 @@
 # Testing and Evidence Policy
 
+AW52-0042's external secondary-builder suite now checks independently specified
+full mixed numeric/Alpha/autoincrement key boundaries for 200 synthetic
+records across three XG blocks and three YG leaf entries in one YG block.
+Both `DBWINUS0` case modes pass; six independently damaged YG variants are
+rejected for the expected reasons. Direct-source FPC 3.2.2 `-B -Cr` focused
+suites passed 23 tests with no skips per platform. The changed external test
+file is not in a Git repository and cannot be committed with the project.
+No real tenant, production code change, SQLDB DML, publication, product build
+or full suite was involved. Real multiblock and multilevel behavior, `intl`,
+lookup and write safety remain unproven. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's bounded marriage probe found one XG block and one single-level
 YG entry in each of 15 pairs on three authorized copies. Each YG reference,
 declared count and complete first key matched its XG block on Windows and
@@ -11,7 +22,7 @@ direct console runner after private-Xvfb setup failed. Inventories and all
 120 hashes were unchanged. Windows deny-write/delete read handles were held,
 but provider leases and exclusion of uncooperative WSL writers were not
 established; a running legacy process's open files were not checked. No
-product build or full application suite was run. Multiblock behavior,
+product build or full application suite was run. Real multiblock behavior,
 collation, lookup and write safety remain unproven. See
 [AW52-0042](Tickets/AW52-0042.md).
 

@@ -440,10 +440,13 @@ writes on disposable fixtures.
     All 15 single-block `MRG.XG`/`YG` pairs on those copies have a YG entry
     referring to the XG block whose first full key and entry count match;
     Windows/Linux probes agree. Multiple blocks/entries remain unsupported by
-    that probe. Next: independently check synthetic multiblock boundaries
-    and malformed references in the external provider tests. Logical roles,
-    lookup and writing remain unproven; the prototype is not connected to
-    publication.
+    that probe. New external `DBWINUS0` tests compare explicit mixed-key
+    boundaries across three synthetic XG blocks and one three-entry YG
+    block, and reject six damaged-tree variants in both case modes.
+    The focused suite passed 23 tests on Windows/Linux. Next: independently
+    check synthetic mixed-key YG parent/leaf boundaries in a multilevel tree.
+    Real multiblock semantics, lookup and writing remain unproven; the
+    prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
