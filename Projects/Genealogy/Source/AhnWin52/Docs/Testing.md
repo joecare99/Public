@@ -1,6 +1,20 @@
 # Testing and Evidence Policy
 
-AW52-0042's actual external family-stage builder now stages mixed-key XG/YG
+AW52-0042's external family-stage test now builds and validates all four
+synthetic `.DB`/`.PX`/`.XG0`/`.YG0` members in both `DBWINUS0` case modes.
+All 200 table records, their 144/56 block assignment and both complete
+primary-index entries are checked against explicit bytes. Four separately
+corrupted members are refused with expected diagnostics, remain unmodified
+by validation and pass after restoration; the staging directory is emptied
+and removed. Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites
+passed 27 cases per platform with two optional BDE crash-matrix skips.
+Other cases publish synthetic families; this case does not. The external test
+revision is outside the project commit. No real tenant, SQLDB DML, product
+build or full suite was involved; this is not an independent real-format
+oracle or production write/recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+In the preceding AW52-0042 slice, the external family-stage builder staged mixed-key XG/YG
 output for 200 synthetic rows in both `DBWINUS0` case modes. Explicit full
 boundary keys and three references/counts match 82/82/36-entry blocks;
 case-insensitive non-ASCII input is refused before staging. The disposable

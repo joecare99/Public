@@ -449,9 +449,12 @@ writes on disposable fixtures.
     modes; the focused suite passes 25 tests per platform. The actual
     family-stage builder now also produces three XG blocks and three YG
     entries for 200 mixed-key rows in both modes; explicit boundary checks
-    and non-ASCII refusal pass. Its focused publisher suite passed 27 tests
-    with two optional skips per platform. Next: build and validate the
-    complete synthetic four-member family, including corruption refusal.
+    and non-ASCII refusal pass. The complete staged four-member family now
+    passes the actual validator; explicit table and primary-index checks
+    and four separate corrupt-member refusals pass in both modes. Its
+    focused publisher suite passed 27 tests with two optional skips per
+    platform. Next: exercise synthetic multiblock publication and
+    prepublication corruption refusal.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
