@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's synthetic mixed-key publisher test injects handled failures
+after replacing the first and last members in both `DBWINUS0` case modes.
+The four original files, old reopened row and full inventory match after
+compensation; a subsequent publication and reopen succeeds. Direct-source
+FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases per platform,
+with two optional BDE crash-matrix skips. The external test revision is
+outside the project commit. No real tenant, SQLDB DML, product build or full
+suite was involved in this case; these are not crash-durability or
+production write/recovery guarantees. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's external publisher test now publishes a disposable 200-row
 mixed-key, four-member family in both `DBWINUS0` case modes. A test-only
 corruption of its staged YG reference is refused by the actual validator;
