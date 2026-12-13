@@ -434,9 +434,12 @@ writes on disposable fixtures.
     the complete table fields on Windows/Linux. All 120 entries of mixed
     `MRG.XG1`/`XG2`/`XG4` likewise uniquely match rows and all 520
     non-primary components match their table bytes; all 400 Alpha comparisons
-    are ASCII-eligible. Next: synthetic mixed-component `DBWINUS0` writer
-    controls, retaining the provider's `intl` refusal. Logical roles, lookup
-    and writing remain unproven; the prototype is not connected to publication.
+    are ASCII-eligible. Synthetic mixed numeric/Alpha/primary `DBWINUS0`
+    XG/YG writer controls now cover both case modes and retain `intl` refusal;
+    provider suites passed 173 cases with five optional skips per platform.
+    Next: investigate bounded `MRG.XG`/`YG` block correspondence. Logical
+    roles, lookup and writing remain unproven; the prototype is not connected
+    to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

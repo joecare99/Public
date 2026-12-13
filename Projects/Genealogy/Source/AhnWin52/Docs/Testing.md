@@ -1,5 +1,16 @@
 # Testing and Evidence Policy
 
+AW52-0042's external DBParadox tests now exercise synthetic mixed numeric,
+Alpha and autoincrement keys through the low-level builder and family-stage
+builder. Explicit whole-key XG/YG byte expectations cover empty, padded,
+lowercase and non-ASCII values; case-insensitive non-ASCII and `intl` are
+refused. These are single-record `DBWINUS0` controls, not `intl` evidence,
+SQLDB DML or publication. Direct-source FPC `-B -Cr` full suites passed
+173 cases with five optional fixture skips per platform. The tests are in
+the authoritative external component, which is not part of this project's
+Git commit. No real tenant, product build or application suite was used.
+See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's extended marriage probe compared `MRG.XG1`, `XG2` and `XG4`
 on the three authorized copies. Each of 120 entries uniquely matched a
 row by `Numr`; all 520 numeric and Alpha components matched the complete
