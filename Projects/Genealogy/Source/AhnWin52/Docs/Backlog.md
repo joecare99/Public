@@ -467,8 +467,10 @@ writes on disposable fixtures.
     rollback preserves all four files after an ASCII control commit.
     With existing U+00E4 in a case-sensitive single-block index, an ASCII
     update commits for CP1252 but CP850 is refused as not losslessly
-    rebuildable; file bytes and rollback are checked. Next: characterize
-    existing non-ASCII values across synthetic table/index blocks.
+    rebuildable; file bytes and rollback are checked. A 200-row case-sensitive
+    multiblock fixture reproduces these outcomes with explicit table and
+    index checks. Next: distinguish non-indexed non-ASCII values from
+    index-folding constraints in both case modes.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

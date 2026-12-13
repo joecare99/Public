@@ -1,5 +1,17 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable 200-row mixed-key families contain existing U+00E4
+near the end of the second table block. An ASCII SQLDB update commits with
+CP1252 and is refused as not losslessly rebuildable with CP850. Both
+case-sensitive index fixtures check every table row and XG key, synthetic
+block hints, primary and YG boundaries, rollback and complete inventories.
+FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases on each of
+Windows/Linux with two optional BDE crash-matrix skips. The external test
+revision is outside the project commit; numeric references are unique, so
+these tests do not establish non-ASCII collation. No real tenant, indexed
+lookup or production write/recovery guarantee is involved. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's disposable single-block, case-sensitive index fixtures retain
 U+00E4 as CP1252 `$E4` or CP850 `$84`. An ASCII SQLDB update commits and
 reopens for CP1252; CP850 is refused as not losslessly rebuildable.
