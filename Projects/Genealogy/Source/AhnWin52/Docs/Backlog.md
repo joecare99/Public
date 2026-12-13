@@ -416,9 +416,13 @@ writes on disposable fixtures.
     repeated physical key fields. In 42 entries from three authorized copies
     the second component matches the table's primary bytes and the first is
     its ASCII-folded form; the synthetic `DBWINUS0` control folds both.
-    This bounded observation does not establish full lookup semantics.
-    Next: investigate explicit indexed-versus-primary component metadata and
-    preserve both provider refusals before implementing any rename no-op.
+    The external family builder now conservatively refuses a case-insensitive
+    type-8 index containing an alpha primary field; the lower-level builder
+    remains independently callable without that guard. The direct-source
+    provider suites passed 169 cases with five optional skips per platform.
+    This does not establish full lookup semantics. Next: specify and
+    independently verify indexed-versus-primary roles and expected physical
+    bytes before any role-aware writer or rename no-op.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

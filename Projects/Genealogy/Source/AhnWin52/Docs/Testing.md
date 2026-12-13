@@ -1,5 +1,18 @@
 # Testing and Evidence Policy
 
+AW52-0042's external DBParadox secondary-family guard rejects case-insensitive
+type-8 indexes containing an alpha primary field before building family
+content. A synthetic regression covers first and last key positions and a
+case-sensitive control; it failed on Windows before the guard. Existing
+numeric-primary cases remain green. Direct authoritative-source FPC builds
+and provider full suites passed on Windows and WSL/Linux: 169 cases, zero
+errors/failures and five optional fixture skips per platform (three reader
+fixtures and two BDE publisher/recovery fixtures). The publisher may already
+create a lock/stage, copy before-images or perform pending recovery; direct
+low-level index-builder calls are not guarded. No real tenant, product build
+or application full suite was used. External provider changes are not in the
+project commit. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's three authorized disposable LOC families have an `ascii`
 `Ort_` index whose case-insensitive option contrasts with the tested
 case-sensitive SQL comparison. Only headers were inspected; all 120 files
