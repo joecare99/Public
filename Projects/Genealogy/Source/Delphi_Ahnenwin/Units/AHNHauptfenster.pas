@@ -13,20 +13,15 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlSignale;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM;
 
 type
-  TForm1 = class(TForm)
+  TForm1 = class(TForm, IEheAktionen, ITextAktionen, IAdresseAktionen,
+    ISucheAktionen, IAuswahlAktionen, IGeschwisterAktionen,
+    IPersonenEntwurfAktionen)
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
-    { W3-Zielarchitektur: der Host meldet nur ueber seine eigenen Listen.
-      Er kennt keinen ViewModel und keinen Such-View. }
-    FSucheZustand: TSucheZustandListe;
-    FSucheTitel: TSucheTitelListe;
-    FSucheQuelle: TSucheQuellenListe;
-    FAdresseTitel: TAdresseTitelListe;
-    FTextTitel: TTextTitelListe;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -35,18 +30,15 @@ type
     FGeschwisterSpaltenbreiten: TGeschwisterSpaltenbreitenListe;
     FGalerieKontext: TBilderGalerieKontextListe;   { W3-Zielarchitektur Schritt 7 }
     FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
-    FAuswahlAktiv: TAuswahlAktivListe;             { bewusste Abweichung 2026-12-13 }
-    FAuswahlEscape: TAuswahlAktivListe;
-    procedure MeldeSucheZustand(AZustand: TSucheZustand);
-    procedure MeldeSucheTitel(AArt: TSucheTitelArt;
-      const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
-      AHatPartner: Boolean);
-    procedure MeldeSucheQuelle(AQuelle: Pointer);
-    procedure MeldeAuswahlAktiv;
+    FEheTitel: TEheTitelListe;                     { W3 Ehe-Tab }
+    FEheZeilen: TEheZeilenListe;                   { W3 Ehe-Tab: Partner-Gitter }
+    procedure MeldeEheTitel(const AName, AVorname: AnsiString);
+    procedure MeldeEheZeilen(const AZeilen: TEheZeilen);
+    function SammleEheZeilen: TEheZeilen;
+    procedure VerdrahtePersonenFrames;
+    procedure PersonenNavigatorKlick(Sender: TObject; Button: TNavigateBtn);
+    procedure VerdrahteEheFrame;
     procedure VerdrahteAuswahlFrame;
-    procedure MeldeAdresseTitel(const AName, AVorname: AnsiString);
-    procedure MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
-      AStjahr, ABegjahr: AnsiString);
     procedure MeldeGeschwisterTitel(const AName, AVorname, AGebtag,
       AGebmonat, AGebjahr, ATauftag, ATaufmonat, ATaufjahr: AnsiString;
       AKontextBreite: Integer);
@@ -62,11 +54,11 @@ type
       data source and keeps the save path of the original memo exit. }
     procedure VerdrahteTextFrame;
     { W3 continuation: the search and address frames stay BDE-free. The host
-      injects DataSource9/DataSource1 and keeps the original BDE handlers. }
+      injects the existing datasets once and keeps the original BDE handlers. }
     procedure VerdrahteSucheFrame;
     procedure VerdrahteAdresseFrame;
-    { W3-Zielarchitektur Schritt 6: der Host meldet Titel, Zeilen, Leerung
-      und Gitter-Geometrie nur ueber eigene Listen; verheiratet wird hier. }
+    { W3: Titel, Zeilen, Leerung und Geometrie laufen ueber Host-Listen;
+      Doppelklick-Auswahl geht direkt ueber IGeschwisterAktionen. }
     procedure VerdrahteGeschwisterFrame;
     { W3-Zielarchitektur Schritt 7: auch die Bildergalerie meldet Kontext
       und Verlassen nur ueber eigene Listen. }
@@ -94,14 +86,127 @@ type
     procedure ZeigePersonenalter;
     procedure FinalisierePersonenanzeige;
   public
+    { Legacy-Zugriffe auf Controls der Personen-Frames (Original-Offsets). }
+    Label5: TLabel; //36C
+    Label6: TLabel; //378
+    Label7: TLabel; //37C
+    Label8: TLabel; //384
+    Label11: TLabel; //3A0
+    Label12: TLabel; //3A4
+    Label18: TLabel; //400
+    Label19: TLabel; //404
+    Label20: TLabel; //41C
+    Label22: TLabel; //44C
+    Label23: TLabel; //450
+    Label24: TLabel; //454
+    Label25: TLabel; //458
+    Image1: TImage; //6B8
+    Label3: TLabel; //360
+    Label10: TLabel; //390
+    Label79: TLabel; //778
+    DBText1: TDBText; //7B4
+    Label81: TLabel; //7E8
+    Edit7: TEdit; //8E8
+    FileListBox2: TFileListBox; //848
+    FileListBox1: TFileListBox; //6FC
+    Memo1: TMemo; //40C
+    DBNavigator1: TDBNavigator; //354
+    DBEdit2: TDBEdit; //364
+    DBEdit3: TDBEdit; //368
+    StringGrid1: TStringGrid; //370
+    StringGrid2: TStringGrid; //374
+    DBEdit5: TDBEdit; //388
+    Edit1: TEdit; //3A8
+    Edit2: TEdit; //3AC
+    DBEdit7: TDBEdit; //3B0
+    DBEdit8: TDBEdit; //3BC
+    DBEdit9: TDBEdit; //3C0
+    DBEdit10: TDBEdit; //3C4
+    DBEdit12: TDBEdit; //3D0
+    DBEdit13: TDBEdit; //3D4
+    DBEdit14: TDBEdit; //3D8
+    DBEdit16: TDBEdit; //3E0
+    DBEdit17: TDBEdit; //3E4
+    DBEdit18: TDBEdit; //3E8
+    DBEdit20: TDBEdit; //3F0
+    DBEdit21: TDBEdit; //3F4
+    DBEdit22: TDBEdit; //3F8
+    DBCheckBox1: TDBCheckBox; //62C
+    UpDown1: TUpDown; //6C0
+    DBEdit69: TDBEdit; //790
+    DBGrid3: TDBGrid; //7E0
+    DBComboBox3: TDBComboBox; //7D4
+    ComboBox4: TComboBox; //858
+    ComboBox6: TComboBox; //85C
+    ComboBox7: TComboBox; //860
+    ComboBox8: TComboBox; //864
+    ComboBox9: TComboBox; //868
+    StringGrid5: TStringGrid; //674
+    Edit3: TEdit; //8E4
+    Edit11: TEdit; //8EC
+    Edit12: TEdit; //8F0
+    Edit16: TEdit; //8F4
+    Button1: TButton; //9C8
+    Label35: TLabel; //494
+    Label44: TLabel; //538
+    Label45: TLabel; //53C
+    Label46: TLabel; //540
+    Label47: TLabel; //544
+    Label49: TLabel; //548
+    Label48: TLabel; //54C
+    DBText2: TDBText; //594
+    DBEdit57: TDBEdit; //4D0
+    DBEdit56: TDBEdit; //4D4
+    DBEdit55: TDBEdit; //4D8
+    DBEdit52: TDBEdit; //4E0
+    DBEdit51: TDBEdit; //4E4
+    DBEdit50: TDBEdit; //4E8
+    DBEdit49: TDBEdit; //4F0
+    DBEdit48: TDBEdit; //4F4
+    DBEdit47: TDBEdit; //4F8
+    DBEdit44: TDBEdit; //4FC
+    DBEdit43: TDBEdit; //500
+    DBEdit42: TDBEdit; //504
+    DBEdit40: TDBEdit; //50C
+    DBComboBox7: TDBComboBox; //510
+    Edit4: TEdit; //550
+    Edit5: TEdit; //554
+    Edit6: TEdit; //558
+    Edit30: TEdit; //564
+    Edit10: TEdit; //568
+    Edit9: TEdit; //56C
+    Edit8: TEdit; //570
+    Edit31: TEdit; //574
+    Edit13: TEdit; //578
+    Edit14: TEdit; //57C
+    Edit15: TEdit; //580
+    Panel1: TPanel; //584
+    Label64: TLabel; //588
+    ComboBox5: TComboBox; //598
+    DBEdit32: TDBEdit; //58C
+    DBEdit33: TDBEdit; //590
+    ComboBox1: TComboBox; //7B8
+    ComboBox2: TComboBox; //7BC
+    ComboBox3: TComboBox; //7C0
+    ComboBox10: TComboBox; //86C
+    ComboBox11: TComboBox; //870
+    ComboBox12: TComboBox; //874
+    ComboBox13: TComboBox; //878
+    ComboBox14: TComboBox; //87C
+    ComboBox15: TComboBox; //880
+    ComboBox16: TComboBox; //884
+    ComboBox17: TComboBox; //888
+    ComboBox18: TComboBox; //88C
+    ComboBox19: TComboBox; //890
+    DBEdit19: TDBEdit; //9B4
+
     destructor Destroy; override;
-    { W3-Zielarchitektur Schritt 2-6: Abonnentenlisten statt einzelner
-      TMethod-Zeiger. Abonnenten tragen sich vor ihrer Deaktivierung aus. }
-    property SucheZustandEreignisse: TSucheZustandListe read FSucheZustand;
-    property SucheTitelEreignisse: TSucheTitelListe read FSucheTitel;
-    property SucheQuellenEreignisse: TSucheQuellenListe read FSucheQuelle;
-    property AdresseTitelEreignisse: TAdresseTitelListe read FAdresseTitel;
-    property TextTitelEreignisse: TTextTitelListe read FTextTitel;
+    procedure SetzeSuchTitel(AArt: TSucheTitelArt;
+      const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
+      AHatPartner: Boolean);
+    procedure AdressortVerlassen;
+    procedure KommentarVerlassen;
+    procedure SuchtrefferAuswaehlen;
     property GeschwisterTitelEreignisse: TGeschwisterTitelListe read FGeschwisterTitel;
     property GeschwisterLeerenEreignisse: TGeschwisterLeerenListe read FGeschwisterLeeren;
     property GeschwisterZeilenEreignisse: TGeschwisterZeilenListe read FGeschwisterZeilen;
@@ -110,19 +215,40 @@ type
     property GeschwisterSpaltenbreitenEreignisse: TGeschwisterSpaltenbreitenListe read FGeschwisterSpaltenbreiten;
     property GalerieKontextEreignisse: TBilderGalerieKontextListe read FGalerieKontext;
     property GalerieVerlassenEreignisse: TBilderGalerieVerlassenListe read FGalerieVerlassen;
-    property AuswahlAktivEreignisse: TAuswahlAktivListe read FAuswahlAktiv;
-    property AuswahlEscapeEreignisse: TAuswahlAktivListe read FAuswahlEscape;
+    property EheTitelEreignisse: TEheTitelListe read FEheTitel;
+    property EheZeilenEreignisse: TEheZeilenListe read FEheZeilen;
+    { IEheAktionen: senderlose Exit-Weiterleitung zu den Legacy-BDE-Handlern. }
+    procedure EheFeldVerlassen(AAktion: TEheAktion);
+    procedure EheAktionAusfuehren(Sender: TObject; AAktion: TEheAktion);
+    procedure VerbindungAuswaehlen(APartnerNummer: Integer);
+    procedure GeschwisterAuswaehlen(ANummer: Integer);
+    procedure BruderEntwurfBeginnen;
+    procedure SchwesterEntwurfBeginnen;
+    procedure VerwirfAktivenPersonenEntwurf;
     { Schritt 7: nur Rohdaten und Verlassen; die Regeln liegen im VM. }
     procedure MeldeGalerieKontext(const ADatenPfad: string; ANummer: Integer;
       const ANachname, AVorname: AnsiString);
     procedure MeldeGalerieVerlassen;
     { Bewusste Abweichung 2026-12-13: BDE-Schritte des Auswahl-Tabs. Der
       Host kennt das ViewModel nicht - er empfaengt nur neutrale Auftraege. }
+    { IAuswahlAktionen: senderlose BDE-Aktionen des Inline-Auswahlfilters. }
+    procedure PersonSuchen(const AAuftrag: TAuswahlSuchauftrag);
+    procedure PersonOeffnen(ANummer: Integer);
+    procedure BuchstabeSuchen(AKey: Word);
+    procedure Schliessen;
+    { Legacy-Kompatibilitaets-Handler mit urspruenglicher Signatur. }
     procedure AuswahlPersonSuchen(Sender: TObject;
       const AAuftrag: TAuswahlSuchauftrag);
     procedure AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
     procedure AuswahlBuchstabe(Sender: TObject; AKey: Word);
     procedure AuswahlZurueck(Sender: TObject);
+    { Commit-Grenze fuer den fluechtigen Details-Personenentwurf. }
+    function BestaetigePersonenEntwurf(
+      AAuftrag: TNeuePersonAuftrag): Integer;
+    { IPersonenEntwurfAktionen: explizite BDE-Grenze des Person-Entwurfs. }
+    function PersonenBezugErmitteln: TPersonenBezug;
+    function PersonenEntwurfBestaetigen(
+      AAuftrag: TNeuePersonAuftrag): Integer;
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -145,63 +271,22 @@ type
     PageControl1: TPageControl; //338
     TabSheet1: TTabSheet; //33C
     TabSheet2: TTabSheet; //340
+    BearbeitenFrame: TBearbeitenFrame;
     TabSheet3: TTabSheet; //344
+    DetailsFrame: TDetailsFrame;
     TabSheet4: TTabSheet; //348
     TabSheet5: TTabSheet; //34C
     GeschwisterFrame: TGeschwisterFrame;
     TabSheet6: TTabSheet; //350
     TextFrame: TTextFrame;
-    DBNavigator1: TDBNavigator; //354
-    Label1: TLabel; //358
-    Label2: TLabel; //35C
-    Label3: TLabel; //360
-    DBEdit2: TDBEdit; //364
-    DBEdit3: TDBEdit; //368
-    Label5: TLabel; //36C
-    StringGrid1: TStringGrid; //370
-    StringGrid2: TStringGrid; //374
-    Label6: TLabel; //378
-    Label7: TLabel; //37C
-    Shape2: TShape; //380
-    Label8: TLabel; //384
-    DBEdit5: TDBEdit; //388
     Label9: TLabel; //38C
-    Label10: TLabel; //390
-    DBEdit6: TDBEdit; //394
     Prfen1: TMenuItem; //398
-    Shape3: TShape; //39C
-    Label11: TLabel; //3A0
-    Label12: TLabel; //3A4
-    Edit1: TEdit; //3A8
-    Edit2: TEdit; //3AC
-    DBEdit7: TDBEdit; //3B0
-    Label4: TLabel; //3B4
-    Label13: TLabel; //3B8
-    DBEdit8: TDBEdit; //3BC
-    DBEdit9: TDBEdit; //3C0
-    DBEdit10: TDBEdit; //3C4
     Label14: TLabel; //3C8
-    Label15: TLabel; //3CC
-    DBEdit12: TDBEdit; //3D0
-    DBEdit13: TDBEdit; //3D4
-    DBEdit14: TDBEdit; //3D8
-    Label16: TLabel; //3DC
-    DBEdit16: TDBEdit; //3E0
-    DBEdit17: TDBEdit; //3E4
-    DBEdit18: TDBEdit; //3E8
-    Label17: TLabel; //3EC
-    DBEdit20: TDBEdit; //3F0
-    DBEdit21: TDBEdit; //3F4
-    DBEdit22: TDBEdit; //3F8
     SaveDialog1: TSaveDialog; //3FC
-    Label18: TLabel; //400
-    Label19: TLabel; //404
     DBMemo1: TDBMemo; //408 (adresskompatibler Alias des TextFrame-Memos)
-    Memo1: TMemo; //40C
     Datensichern1: TMenuItem; //410
     OpenDialog1: TOpenDialog; //414
     Datenlschen1: TMenuItem; //418
-    Label20: TLabel; //41C
     DBGrid1: TDBGrid; //424 (adresskompatibler Alias des Frame-Grids)
     AuswahlFrame: TAuswahlFrame;
     GregorianischerKalender1: TMenuItem; //428
@@ -212,11 +297,6 @@ type
     IDSatznr1: TMenuItem; //43C
     IDslschen1: TMenuItem; //440
     N4: TMenuItem; //444
-    DBEdit4: TDBEdit; //448
-    Label22: TLabel; //44C
-    Label23: TLabel; //450
-    Label24: TLabel; //454
-    Label25: TLabel; //458
     PopupMenu1: TPopupMenu; //45C
     PopupMenu2: TPopupMenu; //460
     Verbindungeinfgen1: TMenuItem; //464
@@ -226,76 +306,10 @@ type
     beenden1: TMenuItem; //47C
     TabSheet7: TTabSheet; //480
     SucheFrame: TSucheFrame;
+    EheFrame: TEheFrame;   { W3: Frame des 4. Tabs }
     TabSheet8: TTabSheet; //484
     AdresseFrame: TAdresseFrame;
     DBGrid2: TDBGrid; //488 (adresskompatibler Alias des Such-Frames)
-    Label28: TLabel; //490
-    Label35: TLabel; //494
-    Label41: TLabel; //498
-    DBEdit25: TDBEdit; //49C
-    Label63: TLabel; //4A0
-    Label29: TLabel; //4A4
-    Label30: TLabel; //4A8
-    Label31: TLabel; //4AC
-    Label32: TLabel; //4B0
-    Label52: TLabel; //4B4
-    Label33: TLabel; //4B8
-    Label34: TLabel; //4BC
-    Label39: TLabel; //4C0
-    Label40: TLabel; //4C4
-    Label42: TLabel; //4C8
-    Label43: TLabel; //4CC
-    DBEdit57: TDBEdit; //4D0
-    DBEdit56: TDBEdit; //4D4
-    DBEdit55: TDBEdit; //4D8
-    DBEdit60: TDBEdit; //4DC
-    DBEdit52: TDBEdit; //4E0
-    DBEdit51: TDBEdit; //4E4
-    DBEdit50: TDBEdit; //4E8
-    DBEdit59: TDBEdit; //4EC
-    DBEdit49: TDBEdit; //4F0
-    DBEdit48: TDBEdit; //4F4
-    DBEdit47: TDBEdit; //4F8
-    DBEdit44: TDBEdit; //4FC
-    DBEdit43: TDBEdit; //500
-    DBEdit42: TDBEdit; //504
-    DBEdit26: TDBEdit; //508
-    DBEdit40: TDBEdit; //50C
-    DBComboBox7: TDBComboBox; //510
-    DBCheckBox2: TDBCheckBox; //514
-    Edit32: TEdit; //518
-    Label53: TLabel; //51C
-    Label60: TLabel; //520
-    Label59: TLabel; //524
-    Label58: TLabel; //528
-    Label57: TLabel; //52C
-    DBEdit31: TDBEdit; //530
-    Label50: TLabel; //534
-    Label44: TLabel; //538
-    Label45: TLabel; //53C
-    Label46: TLabel; //540
-    Label47: TLabel; //544
-    Label49: TLabel; //548
-    Label48: TLabel; //54C
-    Edit4: TEdit; //550
-    Edit5: TEdit; //554
-    Edit6: TEdit; //558
-    Shape4: TShape; //55C
-    Shape5: TShape; //560
-    Edit30: TEdit; //564
-    Edit10: TEdit; //568
-    Edit9: TEdit; //56C
-    Edit8: TEdit; //570
-    Edit31: TEdit; //574
-    Edit13: TEdit; //578
-    Edit14: TEdit; //57C
-    Edit15: TEdit; //580
-    Panel1: TPanel; //584
-    Label64: TLabel; //588
-    DBEdit32: TDBEdit; //58C
-    DBEdit33: TDBEdit; //590
-    DBText2: TDBText; //594
-    ComboBox5: TComboBox; //598
     Shape6: TShape; //59C
     Shape7: TShape; //5A0
     StringGrid3: TStringGrid; //5A4
@@ -324,7 +338,6 @@ type
     DBEdit61: TDBEdit; //600
     DBEdit62: TDBEdit; //604
     DBEdit63: TDBEdit; //608
-    Label68: TLabel; //60C
     Filter1: TMenuItem; //610
     ID1: TMenuItem; //614
     N2: TMenuItem; //618
@@ -332,7 +345,6 @@ type
     Datenschutzein1: TMenuItem; //620
     Datenschutzaus1: TMenuItem; //624
     N5: TMenuItem; //628
-    DBCheckBox1: TDBCheckBox; //62C
     PopupMenu3: TPopupMenu; //630
     PopupMenu4: TPopupMenu; //634
     Vatereinfgen1: TMenuItem; //638
@@ -350,7 +362,6 @@ type
     ExcelExport1: TMenuItem; //668
     N8: TMenuItem; //66C
     Partnersuche1: TMenuItem; //670
-    StringGrid5: TStringGrid; //674
     GlobaleSuche1: TMenuItem; //678
     LetzteSuche1: TMenuItem; //67C
     anzeigen1: TMenuItem; //680
@@ -367,9 +378,7 @@ type
     Probandenname1: TMenuItem; //6AC
     FamGrafik1: TMenuItem; //6B0
     einfgen1: TMenuItem; //6B4
-    Image1: TImage; //6B8
     OpenPictureDialog1: TOpenPictureDialog; //6BC
-    UpDown1: TUpDown; //6C0
     entfernen1: TMenuItem; //6C4
     Grafik1: TMenuItem; //6C8
     Grafikneu1: TMenuItem; //6CC
@@ -384,7 +393,6 @@ type
     OFBDruck1: TMenuItem; //6F0
     N16: TMenuItem; //6F4
     alleBilderentfernen1: TMenuItem; //6F8
-    FileListBox1: TFileListBox; //6FC
     N17: TMenuItem; //700
     bmpjpg1: TMenuItem; //704
     N18: TMenuItem; //708
@@ -404,13 +412,11 @@ type
     geschachtelt1: TMenuItem; //76C
     N24: TMenuItem; //770
     GrafikI1: TMenuItem; //774
-    Label79: TLabel; //778
     Spitzenahnen1: TMenuItem; //77C
     Proband1: TMenuItem; //780
     allePersonen3: TMenuItem; //784
     Basisahnen1: TMenuItem; //788
     N25: TMenuItem; //78C
-    DBEdit69: TDBEdit; //790
     N20: TMenuItem; //794
     Verwandtschaft1: TMenuItem; //798
     FamilienblattHTML1: TMenuItem; //79C
@@ -419,45 +425,20 @@ type
     NamensListeeditieren1: TMenuItem; //7A8
     N26: TMenuItem; //7AC
     Listenaktualisieren1: TMenuItem; //7B0
-    DBText1: TDBText; //7B4
-    ComboBox1: TComboBox; //7B8
-    ComboBox2: TComboBox; //7BC
-    ComboBox3: TComboBox; //7C0
     QuellenListeeditieren1: TMenuItem; //7C4
     N27: TMenuItem; //7C8
     drucken1: TMenuItem; //7CC
-    DBComboBox2: TDBComboBox; //7D0
-    DBComboBox3: TDBComboBox; //7D4
     Query1: TQuery; //7D8
-    Label80: TLabel; //7DC
-    DBGrid3: TDBGrid; //7E0
     DataSource1: TDataSource; //7E4
-    Label81: TLabel; //7E8
     DBEdit1: TDBEdit; //7FC (adresskompatibler Alias des Adress-Frames)
     N29: TMenuItem; //834
     DoppelteEintrge1: TMenuItem; //838
     N30: TMenuItem; //83C
     nichtverknpfteBeziehungen1: TMenuItem; //840
     Einzelpersonen1: TMenuItem; //844
-    FileListBox2: TFileListBox; //848
     bernehmen1: TMenuItem; //84C
     Neu2: TMenuItem; //850
     SpeedButton1: TSpeedButton; //854
-    ComboBox4: TComboBox; //858
-    ComboBox6: TComboBox; //85C
-    ComboBox7: TComboBox; //860
-    ComboBox8: TComboBox; //864
-    ComboBox9: TComboBox; //868
-    ComboBox10: TComboBox; //86C
-    ComboBox11: TComboBox; //870
-    ComboBox12: TComboBox; //874
-    ComboBox13: TComboBox; //878
-    ComboBox14: TComboBox; //87C
-    ComboBox15: TComboBox; //880
-    ComboBox16: TComboBox; //884
-    ComboBox17: TComboBox; //888
-    ComboBox18: TComboBox; //88C
-    ComboBox19: TComboBox; //890
     ComboBox20: TComboBox; //894
     ComboBox21: TComboBox; //898
     ComboBox22: TComboBox; //89C
@@ -478,11 +459,6 @@ type
     N28: TMenuItem; //8D8
     EhenKiordnen1: TMenuItem; //8DC
     PrinterSetupDialog1: TPrinterSetupDialog; //8E0
-    Edit3: TEdit; //8E4
-    Edit7: TEdit; //8E8
-    Edit11: TEdit; //8EC
-    Edit12: TEdit; //8F0
-    Edit16: TEdit; //8F4
     N31: TMenuItem; //8F8
     Fenstertitelndern1: TMenuItem; //8FC
     Quellenliste1: TMenuItem; //900
@@ -500,12 +476,9 @@ type
     TabSheet9: TTabSheet; //930
     BilderGalerie: TBilderGalerieFrame;
     ColorDialog1: TColorDialog; //9AC
-    Label99: TLabel; //9B0
-    DBEdit19: TDBEdit; //9B4
     GebDatumTaufdatum1: TMenuItem; //9BC
     N32: TMenuItem; //9C0
     SicherungsDateieinlesen2: TMenuItem; //9C4
-    Button1: TButton; //9C8
     procedure listen_akt; //005F0AF0
     procedure ComboBox1Exit; //00603A50
     procedure DBLookupComboBox17Exit; //00603740
@@ -600,8 +573,7 @@ type
     procedure DBComboBox1Exit(Sender: TObject); //00618254
     procedure DBEdit10Change(Sender: TObject); //006180CC
     procedure DBMemo1Exit(Sender: TObject); //006180D0
-    procedure TextMemoVerlassen(Sender: TObject); //006180D0 (Original-Speicher); Ziel der Text-Ausgangskette (Schritt 5), publiziert fuer AHNTextVerdrahtung
-    procedure GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer); //005E7654 (Original); Ziel der Geschwister-Ausgangskette (Schritt 6), publiziert fuer AHNGeschwisterVerdrahtung
+    procedure GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer); //005E7654 Kompatibilitaetseinstieg
     function GalerieTauschBestaetigen(Sender: TObject;
       const AFrage: string): Boolean; //Ziel der Galerie-Rueckfrage (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
     procedure GalerieTauschAbgeschlossen(Sender: TObject;
@@ -801,8 +773,9 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNAuswahlVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
+  AHNListenvorschauVM,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
 {$R ..\Forms\Hauptfenster.DFM}
@@ -841,10 +814,11 @@ end;
   floating point value into its decimal string representation, padded on
   the left with spaces so that the result is 25 characters wide; longer
   strings are cut off on the left. The original has no name for it, IDR
-  lists it as sub_005D39D8. }
+  lists it as sub_005D39D8. The pure core now lives in
+  AHNHelpers.Zahl25; this wrapper keeps the historic call sites intact. }
 function zahl25(wert: Extended): string;
 begin
-  Result := RightStr('                         ' + FloatToStr(wert), 25);
+  Result := AHNHelpers.Zahl25(wert);
 end;
 
 
@@ -861,33 +835,11 @@ end;
 procedure altersberechnung(gebtag, gebmonat, gebjahr: string; var ergebnis: string;
   stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string); forward;
 
-{ The local function of the original at the address 005D7C50. It reads a
-  date in the German notation "day.month.year" and returns the name of
-  the weekday. An empty string is returned when the date cannot be read.
-  The original has no name for it, IDR lists it as sub_005D7C50. }
-procedure Wochentag(datum: AnsiString; var ergebnis: AnsiString);
-var
-  d: TDateTime;
-  ok: Boolean;
-begin
-  ergebnis := '';
-  ok := True;
-  try
-    d := StrToDate(datum);
-  except
-    ok := False;
-  end;
-  if ok then
-    case DayOfWeek(d) of
-      1: ergebnis := 'So';
-      2: ergebnis := 'Mo';
-      3: ergebnis := 'Di';
-      4: ergebnis := 'Mi';
-      5: ergebnis := 'Do';
-      6: ergebnis := 'Fr';
-      7: ergebnis := 'Sa';
-    end;
-end;
+{ sub_005D7C50 (the original's local "Wochentag") is now the pure service
+  AHNHelpers.WochentagName (address comment there). It maps a German date
+  "day.month.year" to 'So'..'Sa' and returns '' when the date is unreadable.
+  The seven wrappers wt33..wt39 keep the BDE reads and the label handling;
+  no weekday computation remains in the host. }
 
 procedure TForm1.listen_akt;
 var
@@ -1416,13 +1368,9 @@ begin
   { The list of the names is read again. }
   DataModule2.Table9.Refresh;
   DataModule2.Table9.Open;
-  { Schritt 3: der Host meldet die Datenquelle; der View bindet sie. }
-  MeldeSucheQuelle(Pointer(DataModule2.DataSource9));
   DataModule2.Table9.IndexName := SUCHE_INDEX_NAME;
   DataModule2.Table9.Open;
-  { W3-Zielarchitektur Schritt 1: der Host meldet nur noch seinen Zustand;
-    das ViewModel meldet die Aktion, der View fuehrt SetFocus aus. }
-  MeldeSucheZustand(szGridFokus);
+  SucheFrame.FokussiereSuchtreffer;
 end;
 
 procedure TForm1.FamilienblattHTML1Click(Sender: TObject);
@@ -2243,65 +2191,12 @@ end;
 
 procedure TForm1.QRDefault;
 begin
-  { The report is put into its default state: the page is upright, the two
-    labels are bold, only the two fields of the report are shown and the
-    caption of the second label is empty. }
-  Form15.QuickRep1.Page.Orientation := poPortrait;
-  Form15.QRLabel1.Font.Style := [fsBold];
-  Form15.QRLabel2.Font.Style := [fsBold];
-  Form15.QRDBText1.Visible := True;
-  Form15.QRDBText2.Visible := True;
-  Form15.QRDBText3.Visible := False;
-  Form15.QRDBText4.Visible := False;
-  Form15.QRDBText5.Visible := False;
-  Form15.QRDBText6.Visible := False;
-  Form15.QRDBText7.Visible := False;
-  Form15.QRDBText8.Visible := False;
-  Form15.QRDBText9.Visible := False;
-  Form15.QRDBText10.Visible := False;
-  Form15.QRDBText11.Visible := False;
-  Form15.QRDBText12.Visible := False;
-  Form15.QRDBText13.Visible := False;
-  Form15.QRDBText14.Visible := False;
-  Form15.QRDBText15.Visible := False;
-  Form15.QRLabel2.Caption := '';
-  Form16.Button5.Visible := True;
-  Form16.Button9.Visible := True;
+  ListenberichtStandardWiederherstellen;
 end;
 
 procedure TForm1.druck(ATitel, AUntertitel: string);
-  //005EFF30: die Listenvorschau in Form15 aufbauen. Table14 ist die
-  //Datenquelle, eine Zeile ohne Kopfdrueck wird ueber QRDBText1
-  //("zeile") angezeigt, QRBand3 stellt die Kopfzeile.
 begin
-  DataModule2.Table14.Close;
-  Form16.SpeedButton3.Visible := True;   // 34C
-  Form16.SpeedButton6.Visible := False;  // 350
-  QRDefault;
-  Form15.QRMemo1.Lines.Clear;
-  Form15.QRDBText1.DataField := '';
-  Form15.QRDBText2.DataField := '';
-  Form15.QuickRep1.DataSet := DataModule2.Table14;
-  Form15.QRDBText1.DataSet := DataModule2.Table14;
-  Form15.QRDBText1.DataField := 'zeile';
-  Form15.QRDBText1.Transparent := False; // 0E0
-  Form15.QRDBText2.Transparent := True;  // 0E0 mit dl=1
-  Form15.QRDBText1.Font.Size := 10;
-  Form15.QRDBText1.AutoStretch := True; // 64
-  Form15.QRDBText2.DataSet := nil;
-  Form15.QRDBText1.Left := 10;
-  Form15.QRDBText1.Width := 600;
-  Form15.QRDBText2.Left := 0;
-  Form15.QRDBText2.Width := 0;
-  Form15.QRLabel1.Caption := ATitel;
-  Form15.QRLabel3.Caption := ATitel;
-  if AUntertitel <> '' then
-    Form15.QRLabel2.Caption := AUntertitel;
-  Form15.QRBand1.Height := 30;
-  Form15.QRShape3.AutoSize := True;     // 64
-  DataModule2.Table14.Open;
-  { Form15.QuickRep1.OnPreview := showpreview - die Vorschau ist im
-    Kompatibilitaetsschicht nicht implementiert. }
+  ListenberichtVorbereiten(ATitel, AUntertitel);
 end;
 
 procedure TForm1.vorf_erm2(ANummer: Integer; AText: AnsiString; var AFlag: Integer);
@@ -2869,9 +2764,8 @@ end;
 
 procedure TForm1.TabSheet8Enter(Sender: TObject);
 begin
-  { Schritt 4: der Host meldet nur die Rohdaten. Die Originalregel steht im
-    ViewModel, den Satz setzt der View selbst in sein Label. }
-  MeldeAdresseTitel(DataModule2.Table1Name.AsString,
+  { Der Frame bereitet die Rohdaten synchron fuer sein Label auf. }
+  AdresseFrame.ZeigeTitel(DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString);
 end;
 
@@ -4120,7 +4014,7 @@ procedure TForm1.TabSheet1Show(Sender: TObject);
 begin
   { Bewusste Abweichung vom Original (2026-12-13): der modale Dialog Form3
     entfaellt im Tab-Pfad. Die BDE-Vorbereitung bleibt an der Originalstelle;
-    Felder leeren, Fokus und Grid-Refresh laufen ueber die Ereigniskette. }
+    Felder leeren, Fokus und Grid-Refresh laufen direkt im Auswahl-Frame. }
   if gJahresFilter > 1 then
   begin
     DataModule2.Table9.Filter := jahrFilterText(gJahresFilter);
@@ -4134,13 +4028,7 @@ begin
   DataModule2.Table8.Refresh;
   DataModule2.Table17.Open;
   DataModule2.Table17.Refresh;
-  MeldeAuswahlAktiv;
-end;
-
-procedure TForm1.MeldeAuswahlAktiv;
-begin
-  if Assigned(FAuswahlAktiv) then
-    FAuswahlAktiv.Melden(Self);
+  AuswahlFrame.AuswahlAktivieren;
 end;
 
 procedure TForm1.VerdrahteAuswahlFrame;
@@ -4149,8 +4037,14 @@ begin
     behaelt den Namen DBGrid1 (//424). Die DataSource-Injektion bleibt wie
     beim Text-Frame ausdruecklich beim Host. }
   DBGrid1 := AuswahlFrame.DBGrid1;
-  VerdrahteAuswahlSignale(Self, AuswahlFrame);
-  AuswahlFrame.DBGrid1.DataSource := DataModule2.DataSource9;
+  AuswahlFrame.SetzeAuswahlAktionen(Self);
+  AuswahlFrame.BindeDaten(DataModule2.Table9);
+end;
+
+procedure TForm1.PersonSuchen(
+  const AAuftrag: TAuswahlSuchauftrag);
+begin
+  AuswahlPersonSuchen(Self, AAuftrag);
 end;
 
 procedure TForm1.AuswahlPersonSuchen(Sender: TObject;
@@ -4171,6 +4065,11 @@ begin
   end;
 end;
 
+procedure TForm1.PersonOeffnen(ANummer: Integer);
+begin
+  AuswahlPersonOeffnen(Self, ANummer);
+end;
+
 procedure TForm1.AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
 begin
   { Original DBGrid1DblClick / Enter-Zweig von DBGrid1KeyDown. }
@@ -4183,10 +4082,20 @@ begin
   end;
 end;
 
+procedure TForm1.BuchstabeSuchen(AKey: Word);
+begin
+  AuswahlBuchstabe(Self, AKey);
+end;
+
 procedure TForm1.AuswahlBuchstabe(Sender: TObject; AKey: Word);
 begin
   if Pos(Chr(AKey), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') > 0 then
     DataModule2.Table9.FindNearest([Chr(AKey)]);
+end;
+
+procedure TForm1.Schliessen;
+begin
+  AuswahlZurueck(Self);
 end;
 
 procedure TForm1.AuswahlZurueck(Sender: TObject);
@@ -4855,7 +4764,7 @@ begin
   { The person is looked for in the list of the relations. }
   elem('aus');
   ucase(DataModule2.Table1Name.AsString, s);
-  MeldeSucheTitel(staVerwandt, s, DataModule2.Table1Vornamen.AsString,
+  SetzeSuchTitel(staVerwandt, s, DataModule2.Table1Vornamen.AsString,
     '', '', False);
   TabSheet7.Show;
   Form3.edtNameOderNummer.Text := '';
@@ -5486,10 +5395,10 @@ procedure TForm1.DBMemo1Exit(Sender: TObject);
 begin
   { Address/DFM-compatible wrapper (006180D0). The live binding lives in
     Forms\Text.dfm with the frame's own handler. }
-  TextFrame.MemoExit(Sender);
+  KommentarVerlassen;
 end;
 
-procedure TForm1.TextMemoVerlassen(Sender: TObject);
+procedure TForm1.KommentarVerlassen;
 begin
   { Original DBMemo1Exit: the data is saved when the memo is left. }
   speich1;
@@ -5497,56 +5406,17 @@ end;
 
 procedure TForm1.VerdrahteTextFrame;
 begin
-  { W3 continuation: the frame is a pure view. Schritt 5: Titel und
-    Memo-Exit laufen ueber die Ereigniskette; der Host setzt keinen Callback
-    mehr direkt auf den View. Die Datenbindung und der DBMemo1-Alias bleiben
-    ausdrueckliche Injektion des Hosts. }
-  VerdrahteTextSignale(Self, TextFrame);
-  TextFrame.DBMemo1.DataSource := DataModule2.DataSource1;
-  TextFrame.DBMemo1.DataField := 'Kommentar';
-  DBMemo1 := TextFrame.DBMemo1;
+  TextFrame.SetzeTextAktionen(Self);
+  TextFrame.BindeDaten(DataModule2.Table1);
+  DBMemo1 := TextFrame.dbmKommentar; { Offset-Alias fuer Reports und Export }
 end;
 
-procedure TForm1.MeldeSucheZustand(AZustand: TSucheZustand);
-begin
-  { Der Host besitzt nur seine Abonnentenliste. Ob und wie daraus eine
-    View-Aktion wird, entscheiden allein die ViewModels. }
-  if Assigned(FSucheZustand) then
-    FSucheZustand.Melden(Self, AZustand);
-end;
-
-procedure TForm1.MeldeSucheTitel(AArt: TSucheTitelArt;
+procedure TForm1.SetzeSuchTitel(AArt: TSucheTitelArt;
   const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
   AHatPartner: Boolean);
 begin
-  { Der Host meldet nur die Rohdaten. Welcher Satz daraus wird und dass der
-    View ihn in sein Label schreibt, entscheidet die Ereigniskette. }
-  if Assigned(FSucheTitel) then
-    FSucheTitel.Melden(Self, AArt, AName, AVorname,
-      APartnerName, APartnerVorname, AHatPartner);
-end;
-
-procedure TForm1.MeldeSucheQuelle(AQuelle: Pointer);
-begin
-  { Neutrales Pointer-Payload; nur der Such-View interpretiert es. }
-  if Assigned(FSucheQuelle) then
-    FSucheQuelle.Melden(Self, AQuelle);
-end;
-
-procedure TForm1.MeldeAdresseTitel(const AName, AVorname: AnsiString);
-begin
-  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
-  if Assigned(FAdresseTitel) then
-    FAdresseTitel.Melden(Self, AName, AVorname);
-end;
-
-procedure TForm1.MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
-  AStjahr, ABegjahr: AnsiString);
-begin
-  { Nur Rohdaten; die Regel und der View-Zugriff liegen auf der Ereigniskette. }
-  if Assigned(FTextTitel) then
-    FTextTitel.Melden(Self, AName, AVorname, AGebjahr, ATaufjahr,
-      AStjahr, ABegjahr);
+  SucheFrame.SetzeTitel(AArt, AName, AVorname, APartnerName,
+    APartnerVorname, AHatPartner);
 end;
 
 procedure TForm1.MeldeGeschwisterTitel(const AName, AVorname, AGebtag,
@@ -5599,42 +5469,324 @@ end;
 
 procedure TForm1.VerdrahteSucheFrame;
 begin
-  { W3 continuation: the search frame is a pure view. The host keeps the
-    BDE objects and the double-click path of the original. Even the data
-    source that was previously in the DFM is now injected through the
-    event chain - the host never touches a field of the frame. }
-  DBGrid2 := SucheFrame.DBGrid2;   //488 (adresskompatibler Alias)
-  { Nur die Verdrahtungsunit kennt das ViewModel. Der Host weiss nicht,
-    dass es eines gibt. }
-  VerdrahteSucheSignale(Self, SucheFrame);
-  { Die anfaengliche DataSource-Bindung geht denselben Weg wie spaeter
-    TabSheet7Enter: Meldung -> ViewModel -> Aktion -> View. }
-  MeldeSucheQuelle(Pointer(DataModule2.DataSource9));
+  { Das bestehende Table9 wird genau einmal an die lokale Frame-Quelle
+    gebunden. Die fachliche Klickaktion wird senderlos an den Host gemeldet. }
+  SucheFrame.BindeDaten(DataModule2.Table9);
+  SucheFrame.SetzeSuchAktionen(Self);
+  DBGrid2 := SucheFrame.grdSuchtreffer; //488 (adresskompatibler Alias)
+end;
+
+procedure TForm1.SuchtrefferAuswaehlen;
+begin
+  { Der BDE-Handler ignoriert Sender; den Offset-Alias weitergeben, damit
+    der historische Eintrittspunkt erhalten bleibt. }
+  DBGrid2DblClick(DBGrid2);
+end;
+
+procedure TForm1.MeldeEheTitel(const AName, AVorname: AnsiString);
+begin
+  { Der Host meldet nur die Rohdaten; Titelregel und Label liegen im VM/View. }
+  if Assigned(FEheTitel) then
+    FEheTitel.Melden(Self, AName, AVorname);
+end;
+
+procedure TForm1.MeldeEheZeilen(const AZeilen: TEheZeilen);
+begin
+  if Assigned(FEheZeilen) then
+    FEheZeilen.Melden(Self, AZeilen);
+end;
+
+function TForm1.SammleEheZeilen: TEheZeilen;
+var
+  i, j: Integer;
+begin
+  { Rohzeilen des Verbindungs-Gitters, Spalten 0..5. Das VM verwirft
+    Spalte 0 und meldet die Zielzeilen an den View. }
+  SetLength(Result, StringGrid1.RowCount);
+  for i := 0 to StringGrid1.RowCount - 1 do
+    for j := 0 to 5 do
+      Result[i].Spalte[j] := StringGrid1.Cells[j, i];
+end;
+
+procedure TForm1.EheFeldVerlassen(AAktion: TEheAktion);
+begin
+  EheAktionAusfuehren(nil, AAktion);
+end;
+
+procedure TForm1.EheAktionAusfuehren(Sender: TObject; AAktion: TEheAktion);
+begin
+  { Legacy-Wrapper fuer die sechs Feld-Exits; die BDE-Handler bleiben. }
+  case AAktion of
+    eaHjahrExit:    DBEdit37Exit(Sender);
+    eaSajahrExit:   DBEdit45Exit(Sender);
+    eaSchjahrExit:  DBEdit63Exit(Sender);
+    eaVerbindExit:  DBComboBox1Exit(Sender);
+    eaOrtExit, eaHeiratsortExit: ComboBox20Exit(ComboBox20);
+    eaStandesamtortExit: ComboBox20Exit(ComboBox21);
+    eaScheidungsortExit: ComboBox20Exit(ComboBox22);
+    eaQuelleExit, eaHeiratsquelleExit: ComboBox11Exit(ComboBox23);
+    eaStandesamtsquelleExit: ComboBox11Exit(ComboBox24);
+    eaScheidungsquelleExit: ComboBox11Exit(ComboBox25);
+  end;
+end;
+
+procedure TForm1.VerdrahtePersonenFrames;
+begin
+  { Die Frames besitzen die Controls. Alte Handler (auch mit Sender-/Key-
+    Auswertung) und Popup-Menues bleiben direkt am Hauptformular. }
+  Label5 := BearbeitenFrame.Label5;
+  Label6 := BearbeitenFrame.Label6;
+  Label7 := BearbeitenFrame.Label7;
+  Label8 := BearbeitenFrame.Label8;
+  Label11 := BearbeitenFrame.Label11;
+  Label12 := BearbeitenFrame.Label12;
+  Label18 := BearbeitenFrame.Label18;
+  Label19 := BearbeitenFrame.Label19;
+  Label20 := BearbeitenFrame.Label20;
+  Label22 := BearbeitenFrame.Label22;
+  Label23 := BearbeitenFrame.Label23;
+  Label24 := BearbeitenFrame.Label24;
+  Label25 := BearbeitenFrame.Label25;
+  Image1 := BearbeitenFrame.Image1;
+  Label3 := BearbeitenFrame.Label3;
+  Label10 := BearbeitenFrame.Label10;
+  Label79 := BearbeitenFrame.Label79;
+  DBText1 := BearbeitenFrame.DBText1;
+  Label81 := BearbeitenFrame.Label81;
+  Edit7 := BearbeitenFrame.Edit7;
+  FileListBox2 := BearbeitenFrame.FileListBox2;
+  FileListBox1 := BearbeitenFrame.FileListBox1;
+  Memo1 := BearbeitenFrame.Memo1;
+  DBNavigator1 := BearbeitenFrame.DBNavigator1;
+  DBEdit2 := BearbeitenFrame.DBEdit2;
+  DBEdit3 := BearbeitenFrame.DBEdit3;
+  StringGrid1 := BearbeitenFrame.StringGrid1;
+  StringGrid2 := BearbeitenFrame.StringGrid2;
+  DBEdit5 := BearbeitenFrame.DBEdit5;
+  Edit1 := BearbeitenFrame.Edit1;
+  Edit2 := BearbeitenFrame.Edit2;
+  DBEdit7 := BearbeitenFrame.DBEdit7;
+  DBEdit8 := BearbeitenFrame.DBEdit8;
+  DBEdit9 := BearbeitenFrame.DBEdit9;
+  DBEdit10 := BearbeitenFrame.DBEdit10;
+  DBEdit12 := BearbeitenFrame.DBEdit12;
+  DBEdit13 := BearbeitenFrame.DBEdit13;
+  DBEdit14 := BearbeitenFrame.DBEdit14;
+  DBEdit16 := BearbeitenFrame.DBEdit16;
+  DBEdit17 := BearbeitenFrame.DBEdit17;
+  DBEdit18 := BearbeitenFrame.DBEdit18;
+  DBEdit20 := BearbeitenFrame.DBEdit20;
+  DBEdit21 := BearbeitenFrame.DBEdit21;
+  DBEdit22 := BearbeitenFrame.DBEdit22;
+  DBCheckBox1 := BearbeitenFrame.DBCheckBox1;
+  UpDown1 := BearbeitenFrame.UpDown1;
+  DBEdit69 := BearbeitenFrame.DBEdit69;
+  DBGrid3 := BearbeitenFrame.DBGrid3;
+  DBComboBox3 := BearbeitenFrame.DBComboBox3;
+  ComboBox4 := BearbeitenFrame.ComboBox4;
+  ComboBox6 := BearbeitenFrame.ComboBox6;
+  ComboBox7 := BearbeitenFrame.ComboBox7;
+  ComboBox8 := BearbeitenFrame.ComboBox8;
+  ComboBox9 := BearbeitenFrame.ComboBox9;
+  StringGrid5 := BearbeitenFrame.StringGrid5;
+  Edit3 := BearbeitenFrame.Edit3;
+  Edit11 := BearbeitenFrame.Edit11;
+  Edit12 := BearbeitenFrame.Edit12;
+  Edit16 := BearbeitenFrame.Edit16;
+  Button1 := BearbeitenFrame.Button1;
+
+  BearbeitenFrame.StringGrid1.PopupMenu := PopupMenu1;
+  BearbeitenFrame.StringGrid2.PopupMenu := PopupMenu2;
+  BearbeitenFrame.Edit1.PopupMenu := PopupMenu3;
+  BearbeitenFrame.Edit2.PopupMenu := PopupMenu4;
+  BearbeitenFrame.DBNavigator1.BeforeAction := DBNavigator1BeforeAction;
+  BearbeitenFrame.DBNavigator1.OnClick := PersonenNavigatorKlick;
+  BearbeitenFrame.DBEdit2.OnExit := DBEdit2Exit;
+  BearbeitenFrame.DBEdit3.OnExit := DBEdit3Exit;
+  BearbeitenFrame.StringGrid1.OnDblClick := StringGrid1DblClick;
+  BearbeitenFrame.StringGrid1.OnRowMoved := StringGrid1RowMoved;
+  BearbeitenFrame.StringGrid2.OnDblClick := StringGrid2DblClick;
+  BearbeitenFrame.StringGrid2.OnRowMoved := StringGrid2RowMoved;
+  BearbeitenFrame.DBEdit5.OnMouseDown := DBEdit5MouseDown;
+  BearbeitenFrame.DBEdit6.OnExit := DBEdit6Exit;
+  BearbeitenFrame.Edit1.OnDblClick := Edit1DblClick;
+  BearbeitenFrame.Edit2.OnDblClick := Edit2DblClick;
+  BearbeitenFrame.DBEdit7.OnExit := DBEdit7Exit;
+  BearbeitenFrame.DBEdit8.OnChange := DBEdit8Change;
+  BearbeitenFrame.DBEdit8.OnExit := DBEdit8Exit;
+  BearbeitenFrame.DBEdit9.OnChange := DBEdit9Change;
+  BearbeitenFrame.DBEdit9.OnExit := DBEdit9Exit;
+  BearbeitenFrame.DBEdit10.OnChange := DBEdit10Change;
+  BearbeitenFrame.DBEdit10.OnExit := DBEdit10Exit;
+  BearbeitenFrame.DBEdit12.OnExit := DBEdit12Exit;
+  BearbeitenFrame.DBEdit13.OnExit := DBEdit13Exit;
+  BearbeitenFrame.DBEdit14.OnExit := DBEdit14Exit;
+  BearbeitenFrame.DBEdit16.OnExit := DBEdit16Exit;
+  BearbeitenFrame.DBEdit17.OnExit := DBEdit17Exit;
+  BearbeitenFrame.DBEdit18.OnExit := DBEdit18Exit;
+  BearbeitenFrame.DBEdit20.OnExit := DBEdit20Exit;
+  BearbeitenFrame.DBEdit21.OnExit := DBEdit21Exit;
+  BearbeitenFrame.DBEdit22.OnExit := DBEdit22Exit;
+  BearbeitenFrame.DBCheckBox1.OnExit := DBCheckBox1Exit;
+  BearbeitenFrame.UpDown1.OnClick := UpDown1Click;
+  BearbeitenFrame.DBEdit69.OnChange := DBEdit69Change;
+  BearbeitenFrame.DBGrid3.OnDblClick := DBGrid3DblClick;
+  BearbeitenFrame.DBGrid3.OnExit := DBGrid3Exit;
+  BearbeitenFrame.DBGrid3.OnKeyDown := DBGrid3KeyDown;
+  BearbeitenFrame.DBComboBox3.OnChange := DBComboBox3Change;
+  BearbeitenFrame.DBComboBox3.OnExit := DBComboBox3Exit;
+  BearbeitenFrame.ComboBox4.OnDblClick := ComboBox4DblClick;
+  BearbeitenFrame.ComboBox4.OnExit := ComboBox4Exit;
+  BearbeitenFrame.ComboBox6.OnExit := ComboBox4Exit;
+  BearbeitenFrame.ComboBox7.OnExit := ComboBox4Exit;
+  BearbeitenFrame.ComboBox8.OnExit := ComboBox4Exit;
+  BearbeitenFrame.ComboBox9.OnExit := ComboBox4Exit;
+  BearbeitenFrame.StringGrid5.OnDblClick := StringGrid5DblClick;
+  BearbeitenFrame.StringGrid5.OnKeyDown := StringGrid5KeyDown;
+  BearbeitenFrame.StringGrid5.OnMouseDown := StringGrid5MouseDown;
+  BearbeitenFrame.Button1.OnClick := Button1Click;
+
+  DetailsFrame.SetzePersonenEntwurfAktionen(Self);
+  Label35 := DetailsFrame.Label35;
+  Label44 := DetailsFrame.Label44;
+  Label45 := DetailsFrame.Label45;
+  Label46 := DetailsFrame.Label46;
+  Label47 := DetailsFrame.Label47;
+  Label49 := DetailsFrame.Label49;
+  Label48 := DetailsFrame.Label48;
+  DBText2 := DetailsFrame.DBText2;
+  DBEdit57 := DetailsFrame.DBEdit57;
+  DBEdit56 := DetailsFrame.DBEdit56;
+  DBEdit55 := DetailsFrame.DBEdit55;
+  DBEdit52 := DetailsFrame.DBEdit52;
+  DBEdit51 := DetailsFrame.DBEdit51;
+  DBEdit50 := DetailsFrame.DBEdit50;
+  DBEdit49 := DetailsFrame.DBEdit49;
+  DBEdit48 := DetailsFrame.DBEdit48;
+  DBEdit47 := DetailsFrame.DBEdit47;
+  DBEdit44 := DetailsFrame.DBEdit44;
+  DBEdit43 := DetailsFrame.DBEdit43;
+  DBEdit42 := DetailsFrame.DBEdit42;
+  DBEdit40 := DetailsFrame.DBEdit40;
+  DBComboBox7 := DetailsFrame.DBComboBox7;
+  Edit4 := DetailsFrame.Edit4;
+  Edit5 := DetailsFrame.Edit5;
+  Edit6 := DetailsFrame.Edit6;
+  Edit30 := DetailsFrame.Edit30;
+  Edit10 := DetailsFrame.Edit10;
+  Edit9 := DetailsFrame.Edit9;
+  Edit8 := DetailsFrame.Edit8;
+  Edit31 := DetailsFrame.Edit31;
+  Edit13 := DetailsFrame.Edit13;
+  Edit14 := DetailsFrame.Edit14;
+  Edit15 := DetailsFrame.Edit15;
+  Panel1 := DetailsFrame.Panel1;
+  Label64 := DetailsFrame.Label64;
+  ComboBox5 := DetailsFrame.ComboBox5;
+  DBEdit32 := DetailsFrame.DBEdit32;
+  DBEdit33 := DetailsFrame.DBEdit33;
+  ComboBox1 := DetailsFrame.ComboBox1;
+  ComboBox2 := DetailsFrame.ComboBox2;
+  ComboBox3 := DetailsFrame.ComboBox3;
+  ComboBox10 := DetailsFrame.ComboBox10;
+  ComboBox11 := DetailsFrame.ComboBox11;
+  ComboBox12 := DetailsFrame.ComboBox12;
+  ComboBox13 := DetailsFrame.ComboBox13;
+  ComboBox14 := DetailsFrame.ComboBox14;
+  ComboBox15 := DetailsFrame.ComboBox15;
+  ComboBox16 := DetailsFrame.ComboBox16;
+  ComboBox17 := DetailsFrame.ComboBox17;
+  ComboBox18 := DetailsFrame.ComboBox18;
+  ComboBox19 := DetailsFrame.ComboBox19;
+  DBEdit19 := DetailsFrame.DBEdit19;
+
+  DetailsFrame.DBEdit55.OnExit := DBEdit55Exit;
+  DetailsFrame.DBEdit52.OnExit := DBEdit52Exit;
+  DetailsFrame.DBEdit47.OnExit := DBEdit47Exit;
+  DetailsFrame.DBEdit44.OnExit := DBEdit44Exit;
+  DetailsFrame.DBEdit40.OnExit := DBEdit40Exit;
+  DetailsFrame.DBComboBox7.OnExit := DBComboBox7Exit;
+  DetailsFrame.Edit6.OnExit := Edit6Exit;
+  DetailsFrame.Edit10.OnExit := Edit10Exit;
+  DetailsFrame.Edit13.OnExit := Edit13Exit;
+  DetailsFrame.ComboBox5.OnChange := ComboBox5Change;
+  DetailsFrame.ComboBox5.OnExit := ComboBox5Exit;
+  DetailsFrame.DBEdit32.OnExit := DBEdit32Exit;
+  DetailsFrame.DBEdit33.OnExit := DBEdit33Exit;
+  DetailsFrame.ComboBox1.OnExit := ComboBox20Exit;
+  DetailsFrame.ComboBox1.OnKeyPress := ComboBox1KeyPress;
+  DetailsFrame.ComboBox2.OnExit := ComboBox20Exit;
+  DetailsFrame.ComboBox2.OnKeyPress := ComboBox2KeyPress;
+  DetailsFrame.ComboBox3.OnExit := ComboBox20Exit;
+  DetailsFrame.ComboBox3.OnKeyPress := ComboBox3KeyPress;
+  DetailsFrame.ComboBox10.OnExit := ComboBox4Exit;
+  DetailsFrame.ComboBox11.OnExit := ComboBox11Exit;
+  DetailsFrame.ComboBox12.OnExit := ComboBox11Exit;
+  DetailsFrame.ComboBox13.OnExit := ComboBox11Exit;
+  DetailsFrame.ComboBox14.OnExit := ComboBox11Exit;
+  DetailsFrame.ComboBox15.OnExit := ComboBox11Exit;
+  DetailsFrame.ComboBox16.OnExit := ComboBox4Exit;
+  DetailsFrame.ComboBox17.OnExit := ComboBox4Exit;
+  DetailsFrame.ComboBox18.OnExit := ComboBox4Exit;
+  DetailsFrame.ComboBox19.OnExit := ComboBox4Exit;
+  DetailsFrame.DBEdit19.OnExit := DBEdit32Exit;
+
+  BearbeitenFrame.BindePersonenDaten(DataModule2.Table1);
+  DetailsFrame.BindePersonenDaten(DataModule2.Table1);
+end;
+
+procedure TForm1.PersonenNavigatorKlick(Sender: TObject; Button: TNavigateBtn);
+begin
+  { Der VCL-Navigator liefert die Taste mit; der Legacy-Handler ignoriert sie. }
+  DBNavigator1Click(Sender);
+end;
+
+procedure TForm1.VerdrahteEheFrame;
+begin
+  { Adresskompatible Aliase fuer die verbleibenden Legacy-Handler. }
+  StringGrid3 := EheFrame.grdPartner;
+  Label67 := EheFrame.Label67;
+  Label69 := EheFrame.Label69;
+  Label70 := EheFrame.Label70;
+  Label71 := EheFrame.Label71;
+  DBEdit35 := EheFrame.DBEdit35;
+  DBEdit36 := EheFrame.DBEdit36;
+  DBEdit37 := EheFrame.DBEdit37;
+  DBEdit38 := EheFrame.DBEdit38;
+  DBEdit39 := EheFrame.DBEdit39;
+  DBEdit41 := EheFrame.DBEdit41;
+  DBEdit45 := EheFrame.DBEdit45;
+  DBEdit46 := EheFrame.DBEdit46;
+  DBEdit61 := EheFrame.DBEdit61;
+  DBEdit62 := EheFrame.DBEdit62;
+  DBEdit63 := EheFrame.DBEdit63;
+  DBComboBox1 := EheFrame.DBComboBox1;
+  ComboBox20 := EheFrame.ComboBox20;
+  ComboBox21 := EheFrame.ComboBox21;
+  ComboBox22 := EheFrame.ComboBox22;
+  ComboBox23 := EheFrame.ComboBox23;
+  ComboBox24 := EheFrame.ComboBox24;
+  ComboBox25 := EheFrame.ComboBox25;
+
+  VerdrahteEheSignale(Self, EheFrame);
+  { Der Frame ist jetzt in TabSheet4 eingebettet und hat ein Parent-Fenster. }
+  EheFrame.SetzeVerbindungsEintraege;
+
+  EheFrame.BindeDaten(DataModule2.Table5);
 end;
 
 procedure TForm1.VerdrahteAdresseFrame;
 begin
-  { W3 continuation: the host supplies the DataSource1 binding that was
-    previously in Hauptfenster.dfm and the two address-compatible aliases.
-    Schritt 4: auch der Titel und der Ort-Exit laufen ueber die Ereigniskette;
-    der Host setzt keinen Callback mehr direkt auf den View. }
-  VerdrahteAdresseSignale(Self, AdresseFrame);
-  AdresseFrame.DBEdit64.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit64.DataField := 'Adr1';
-  AdresseFrame.DBEdit65.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit65.DataField := 'Adr2';
-  AdresseFrame.DBEdit66.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit66.DataField := 'PLZ';
-  AdresseFrame.DBEdit68.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit68.DataField := 'Adrzus';
-  AdresseFrame.DBEdit1.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit1.DataField := 'Tel';
-  AdresseFrame.DBEdit11.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit11.DataField := 'Ema';
-  AdresseFrame.DBEdit15.DataSource := DataModule2.DataSource1;
-  AdresseFrame.DBEdit15.DataField := 'Ur';
-  DBEdit1 := AdresseFrame.DBEdit1;         //7FC (adresskompatibler Alias)
-  ComboBox26 := AdresseFrame.ComboBox26;   //8AC (adresskompatibler Alias)
+  AdresseFrame.SetzeAdresseAktionen(Self);
+  AdresseFrame.BindeDaten(DataModule2.Table1);
+  DBEdit1 := AdresseFrame.dbeTelefon;         //7FC (adresskompatibler Alias)
+  ComboBox26 := AdresseFrame.cmbAdressort;    //8AC (adresskompatibler Alias)
+end;
+
+procedure TForm1.AdressortVerlassen;
+begin
+  { Der gemeinsame Legacy-Handler unterscheidet seine Felder per Sender. }
+  ComboBox4Exit(ComboBox26);
 end;
 
 procedure TForm1.VerdrahteGeschwisterFrame;
@@ -6366,8 +6518,8 @@ end;
 
 procedure TForm1.TabSheet2Show(Sender: TObject);
 begin
-  { The field for the name of the father gets the input. }
-
+  { The field for the name gets focus; a new-record path may have already
+    selected another field in anzeigen. }
   DBEdit2.SetFocus;
 
 end;
@@ -7710,9 +7862,9 @@ begin
   Label24.Visible := False;
   if DataModule2.Table1Stjahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table1Sttag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table1Sttag.AsString + '.' +
               DataModule2.Table1Stmonat.AsString + '.' +
-              DataModule2.Table1Stjahr.AsString, s);
+              DataModule2.Table1Stjahr.AsString);
     if s <> '' then
     begin
       Label24.Caption := s;
@@ -7730,9 +7882,9 @@ begin
   Label25.Visible := False;
   if DataModule2.Table1Begjahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table1Begtag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table1Begtag.AsString + '.' +
               DataModule2.Table1Begmonat.AsString + '.' +
-              DataModule2.Table1Begjahr.AsString, s);
+              DataModule2.Table1Begjahr.AsString);
     if s <> '' then
     begin
       Label25.Caption := s;
@@ -7750,9 +7902,9 @@ begin
   Label22.Visible := False;
   if DataModule2.Table1Gebjahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table1Gebtag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table1Gebtag.AsString + '.' +
               DataModule2.Table1Gebmonat.AsString + '.' +
-              DataModule2.Table1Gebjahr.AsString, s);
+              DataModule2.Table1Gebjahr.AsString);
     if s <> '' then
     begin
       Label22.Caption := s;
@@ -7770,9 +7922,9 @@ begin
   Label23.Visible := False;
   if DataModule2.Table1Taufjahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table1Tauftag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table1Tauftag.AsString + '.' +
               DataModule2.Table1Taufmonat.AsString + '.' +
-              DataModule2.Table1Taufjahr.AsString, s);
+              DataModule2.Table1Taufjahr.AsString);
     if s <> '' then
     begin
       Label23.Caption := s;
@@ -7790,9 +7942,9 @@ begin
   Label69.Visible := False;
   if DataModule2.Table5Hjahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table5Htag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table5Htag.AsString + '.' +
               DataModule2.Table5Hmonat.AsString + '.' +
-              DataModule2.Table5Hjahr.AsString, s);
+              DataModule2.Table5Hjahr.AsString);
     if s <> '' then
     begin
       Label69.Caption := s;
@@ -7811,9 +7963,9 @@ begin
   Label70.Visible := False;
   if DataModule2.Table5Sajahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table5Satag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table5Satag.AsString + '.' +
               DataModule2.Table5Samonat.AsString + '.' +
-              DataModule2.Table5Sajahr.AsString, s);
+              DataModule2.Table5Sajahr.AsString);
     if s <> '' then
     begin
       Label70.Caption := s;
@@ -7831,9 +7983,9 @@ begin
   Label71.Visible := False;
   if DataModule2.Table5Schjahr.AsString <> '' then
   begin
-    Wochentag(DataModule2.Table5Schtag.AsString + '.' +
+    s := AHNHelpers.WochentagName(DataModule2.Table5Schtag.AsString + '.' +
               DataModule2.Table5Schmonat.AsString + '.' +
-              DataModule2.Table5Schjahr.AsString, s);
+              DataModule2.Table5Schjahr.AsString);
     if s <> '' then
     begin
       Label71.Caption := s;
@@ -7873,6 +8025,8 @@ var
   geschlecht: string[1];
 begin
   { A new connection (a marriage) is created for the person. }
+  if DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.VerwerfePersonenEntwurf;
   DataModule2.Table12.Open;
   gIntWert111 := 0;
   gIntWert110 := 1;
@@ -7894,60 +8048,20 @@ begin
   { The partner is a new person. }
   if Form4.radNeu.Checked then
   begin
-    elem_leer;
-    elem('ein');
-    ComboBox4.Text := '';
-    ComboBox6.Text := '';
-    ComboBox7.Text := '';
-    ComboBox8.Text := '';
-    ComboBox9.Text := '';
-    ComboBox10.Text := '';
-    ComboBox11.Text := '';
-    ComboBox12.Text := '';
-    ComboBox13.Text := '';
-    ComboBox14.Text := '';
-    ComboBox15.Text := '';
-    ComboBox16.Text := '';
-    ComboBox17.Text := '';
-    ComboBox18.Text := '';
-    ComboBox19.Text := '';
-    ComboBox23.Text := '';
-    ComboBox24.Text := '';
-    ComboBox25.Text := '';
-    DBCheckBox1.Checked := False;
-    Edit1.Text := '';
-    Edit2.Text := '';
-    Label22.Caption := '';
-    Label23.Caption := '';
-    Label24.Caption := '';
-    Label25.Caption := '';
-    Label6.Caption := '';
-    Label7.Caption := '';
-    Image1.Picture := nil;
-    Label35.Caption := 'Verbindung von ' + DataModule2.Table1Name.AsString +
-                       ' ' + DataModule2.Table1Vornamen.AsString;
-    Label35.Visible := True;
-    Label35.Refresh;
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.Append;
-    DBCheckBox1.Checked := False;
-    DataModule2.Table1Lebt.AsString := 'n';
-    { The partner has the other gender. }
-    if geschlecht = 'M' then
-      DataModule2.Table1Geschlecht.AsString := 'w';
-    if geschlecht = 'W' then
-      DataModule2.Table1Geschlecht.AsString := 'm';
     PageControl1.ActivePage := TabSheet3;
-    ComboBox10.SetFocus;
+    if geschlecht = 'M' then
+      DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerFrau)
+    else
+      DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerMann);
   end;
 
   { The partner is a person that is already known. }
   if Form4.radAuswahl.Checked then
   begin
-    MeldeSucheTitel(staVerbindung, DataModule2.Table1Name.AsString,
+    SetzeSuchTitel(staVerbindung, DataModule2.Table1Name.AsString,
       DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
-    MeldeSucheZustand(szGridFokus);
+    SucheFrame.FokussiereSuchtreffer;
     Form3.ShowModal;
   end;
 
@@ -8088,6 +8202,8 @@ begin
   { A new child is created. The dialog of the program asks whether the
     child is the child of the person alone or of the person and of the
     person that is marked in the list. }
+  if DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.VerwerfePersonenEntwurf;
   gIntWert110 := 2;
   gIntWert18 := DataModule2.Table1Nummer.AsInteger;
   geschlecht := Trim(DataModule2.Table1Geschlecht.AsString);
@@ -8109,73 +8225,8 @@ begin
   { The child is the child of the person and of the marked person. }
   if Form4.radNeu.Checked then
   begin
-    elem('aus');
-    ComboBox4.Text := '';
-    ComboBox6.Text := '';
-    ComboBox7.Text := '';
-    ComboBox8.Text := '';
-    ComboBox9.Text := '';
-    ComboBox11.Text := '';
-    ComboBox12.Text := '';
-    ComboBox13.Text := '';
-    ComboBox14.Text := '';
-    ComboBox15.Text := '';
-    ComboBox16.Text := '';
-    ComboBox17.Text := '';
-    ComboBox18.Text := '';
-    ComboBox19.Text := '';
-    DBCheckBox1.Checked := False;
-    Edit1.Text := '';
-    Edit2.Text := '';
-    Label22.Caption := '';
-    Label23.Caption := '';
-    Label24.Caption := '';
-    Label25.Caption := '';
-    Label6.Caption := '';
-    Label7.Caption := '';
-    Image1.Picture := nil;
-
-    if Trim(StringGrid1.Cells[1, StringGrid1.Row]) <> '' then
-      partnerNummer := StrToInt(StringGrid1.Cells[1, StringGrid1.Row]);
-
-    DataModule2.Table8.Open;
-    DataModule2.Table8.IndexName := '';
-    if partnerNummer > 0 then
-    begin
-      if DataModule2.Table8.FindKey([partnerNummer]) then
-      begin
-        Label35.Caption := 'Kind von: ' + DataModule2.Table1Name.AsString +
-                           ' ' + DataModule2.Table1Vornamen.AsString;
-        Label35.Caption := Label35.Caption + ' u. ' +
-                           DataModule2.Table8Name.AsString + ' ' +
-                           DataModule2.Table8Vornamen.AsString;
-      end
-      else
-        Label35.Caption := 'Kind von ' + DataModule2.Table1Name.AsString +
-                           ' ' + DataModule2.Table1Vornamen.AsString;
-    end
-    else
-      Label35.Caption := 'Kind von ' + DataModule2.Table1Name.AsString +
-                         ' ' + DataModule2.Table1Vornamen.AsString;
-    Label35.Visible := True;
-
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.Append;
-    DBCheckBox1.Checked := False;
-    DataModule2.Table1Lebt.AsString := 'n';
-    if UpperCase(geschlecht) = 'M' then
-    begin
-      DataModule2.Table1Vater.AsInteger := personNummer;
-      DataModule2.Table1Mutter.AsInteger := partnerNummer;
-    end;
-    if UpperCase(geschlecht) = 'W' then
-    begin
-      DataModule2.Table1Mutter.AsInteger := personNummer;
-      DataModule2.Table1Vater.AsInteger := partnerNummer;
-    end;
     PageControl1.ActivePage := TabSheet3;
-    ComboBox10.SetFocus;
-    anzeigen;
+    DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbKind);
   end;
 
   { The marked person is the child of the person; the page of the
@@ -8188,12 +8239,12 @@ begin
     if Trim(StringGrid1.Cells[1, StringGrid1.Row]) <> '' then
     begin
       DataModule2.Table8.FindKey([StrToInt(StringGrid1.Cells[1, StringGrid1.Row])]);
-      MeldeSucheTitel(staKind, DataModule2.Table1Name.AsString,
+      SetzeSuchTitel(staKind, DataModule2.Table1Name.AsString,
         DataModule2.Table1Vornamen.AsString, DataModule2.Table8Name.AsString,
         DataModule2.Table8Vornamen.AsString, True);
     end
     else
-      MeldeSucheTitel(staKind, DataModule2.Table1Name.AsString,
+      SetzeSuchTitel(staKind, DataModule2.Table1Name.AsString,
         DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
@@ -8204,38 +8255,39 @@ begin
 end;
 
 procedure TForm1.StringGrid3Click(Sender: TObject);
+begin
+  { 005E9118: historischer Einstieg beim Tab-Eintritt. }
+  EheFrame.grdPartnerClick(Sender);
+end;
+
+procedure TForm1.VerbindungAuswaehlen(APartnerNummer: Integer);
 var
   personNummer: Integer;
-  eheNummer: Integer;
 begin
   { The marriage that is marked in the list is shown in the fields of the
     page. }
   personNummer := DataModule2.Table1Nummer.AsInteger;
 
-  if Trim(StringGrid3.Cells[0, StringGrid3.Row]) <> '' then
+  DataModule2.Table5.IndexName := 'num';
+  DataModule2.Table5.FindKey([personNummer]);
+  while DataModule2.Table5Nummer.AsInteger = personNummer do
   begin
-    eheNummer := StrToInt(StringGrid3.Cells[0, StringGrid3.Row]);
-    DataModule2.Table5.IndexName := 'num';
-    DataModule2.Table5.FindKey([personNummer]);
-    while DataModule2.Table5Nummer.AsInteger = personNummer do
+    if DataModule2.Table5Epnum.AsInteger = APartnerNummer then
     begin
-      if DataModule2.Table5Epnum.AsInteger = eheNummer then
-      begin
-        ComboBox20.Text := DataModule2.Table5Hort.AsString;
-        ComboBox21.Text := DataModule2.Table5Saort.AsString;
-        ComboBox22.Text := DataModule2.Table5Schort.AsString;
-        ComboBox23.Text := DataModule2.Table5Hqu.AsString;
-        ComboBox24.Text := DataModule2.Table5Saqu.AsString;
-        ComboBox25.Text := DataModule2.Table5Schqu.AsString;
-        wt37;
-        wt38;
-        wt39;
-        Break;
-      end;
-      DataModule2.Table5.Next;
-      if DataModule2.Table5.Eof then
-        Break;
+      ComboBox20.Text := DataModule2.Table5Hort.AsString;
+      ComboBox21.Text := DataModule2.Table5Saort.AsString;
+      ComboBox22.Text := DataModule2.Table5Schort.AsString;
+      ComboBox23.Text := DataModule2.Table5Hqu.AsString;
+      ComboBox24.Text := DataModule2.Table5Saqu.AsString;
+      ComboBox25.Text := DataModule2.Table5Schqu.AsString;
+      wt37;
+      wt38;
+      wt39;
+      Break;
     end;
+    DataModule2.Table5.Next;
+    if DataModule2.Table5.Eof then
+      Break;
   end;
 end;
 
@@ -8311,8 +8363,10 @@ end;
 procedure TForm1.TabSheet4Enter(Sender: TObject);
 begin
   { The page shows the marriages of the person. }
-  Label67.Caption := 'Verbindung(en) von : ' + DataModule2.Table1Name.AsString +
-                    ' ' + DataModule2.Table1Vornamen.AsString;
+  { W3: der Host meldet nur Rohdaten; die Originalregel steht im VM und
+    das View setzt sein Label selbst. }
+  MeldeEheTitel(DataModule2.Table1Name.AsString,
+    DataModule2.Table1Vornamen.AsString);
   DataModule2.Table5.First;
   wt37;
   wt38;
@@ -8342,8 +8396,8 @@ end;
 procedure TForm1.TabSheet1MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   { Bewusste Abweichung: statt Form3.ShowModal nur Felder leeren und Fokus
-    setzen - ueber dieselbe MeldeAuswahlAktiv-Kette wie TabSheet1Show. }
-  MeldeAuswahlAktiv;
+    setzen - dieselbe lokale Frame-Aktion wie TabSheet1Show. }
+  AuswahlFrame.AuswahlAktivieren;
 end;
 
 procedure TForm1.ucase(aansistring:ansistring;var aergebnis:ansistring);
@@ -8420,12 +8474,48 @@ end;
 
 procedure TForm1.GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer);
 begin
-  { Original StringGrid4DblClick (005E7654): the marked sibling is shown.
-    The frame reads the cell and reports the number; the host keeps the
-    FindKey/tab switch/anzeigen sequence. }
+  { Kompatibilitaetspfad fuer den bisherigen senderbehafteten Hostaufruf. }
+  GeschwisterAuswaehlen(ANummer);
+end;
+
+procedure TForm1.GeschwisterAuswaehlen(ANummer: Integer);
+begin
+  { Original StringGrid4DblClick (005E7654): die markierte Person anzeigen. }
   DataModule2.Table1.FindKey([ANummer]);
   PageControl1.ActivePage := TabSheet2;
   anzeigen;
+end;
+
+procedure TForm1.BruderEntwurfBeginnen;
+begin
+  if (DataModule2.Table1Vater.AsInteger <= 0) and
+     (DataModule2.Table1Mutter.AsInteger <= 0) then
+  begin
+    MessageDlg('Fuer einen Geschwisterentwurf muss mindestens ein Elternteil bekannt sein.',
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  PageControl1.ActivePage := TabSheet3;
+  DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbBruder);
+end;
+
+procedure TForm1.SchwesterEntwurfBeginnen;
+begin
+  if (DataModule2.Table1Vater.AsInteger <= 0) and
+     (DataModule2.Table1Mutter.AsInteger <= 0) then
+  begin
+    MessageDlg('Fuer einen Geschwisterentwurf muss mindestens ein Elternteil bekannt sein.',
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  PageControl1.ActivePage := TabSheet3;
+  DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbSchwester);
+end;
+
+procedure TForm1.VerwirfAktivenPersonenEntwurf;
+begin
+  if DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.VerwerfePersonenEntwurf;
 end;
 
 procedure TForm1.StringGrid4DblClick(Sender: TObject);
@@ -8437,9 +8527,7 @@ end;
 
 procedure TForm1.DBGrid1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  { Adresskompatibler Rueckfall (005E7728): das Grid sitzt jetzt im Frame und
-    meldet Taste/Uebernahme/Escape ueber die Kette. Der alte Host-Handler
-    delegiert nur noch an dieselben BDE-Schritte. }
+  { Adresskompatibler Legacy-Wrapper (005E7728). }
   AuswahlBuchstabe(Self, Key);
   if Key = 13 then
     AuswahlPersonOeffnen(Self, DBGrid1.Fields[0].AsInteger);
@@ -9551,7 +9639,7 @@ begin
     if not CreateDir(gDatenPfad + 'Bilder') then
       raise Exception.Create('Verzeichnis Bilder kann nicht erstellt werden');
 
-  UpDown1.Visible := False;
+  BearbeitenFrame.UpDown1.Visible := False;
 end;
 
 procedure TForm1.InitialisiereBdeAliasUndDatenmodul;
@@ -9872,10 +9960,6 @@ begin
     ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
     hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
   inherited Destroy;
-  FAdresseTitel.Free;
-  FAdresseTitel := nil;
-  FTextTitel.Free;
-  FTextTitel := nil;
   FGeschwisterTitel.Free;
   FGeschwisterTitel := nil;
   FGeschwisterLeeren.Free;
@@ -9892,16 +9976,10 @@ begin
   FGalerieKontext := nil;
   FGalerieVerlassen.Free;
   FGalerieVerlassen := nil;
-  FAuswahlAktiv.Free;
-  FAuswahlAktiv := nil;
-  FAuswahlEscape.Free;
-  FAuswahlEscape := nil;
-  FSucheQuelle.Free;
-  FSucheQuelle := nil;
-  FSucheTitel.Free;
-  FSucheTitel := nil;
-  FSucheZustand.Free;
-  FSucheZustand := nil;
+  FEheTitel.Free;
+  FEheTitel := nil;
+  FEheZeilen.Free;
+  FEheZeilen := nil;
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
@@ -9914,11 +9992,7 @@ begin
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
-  FSucheZustand := TSucheZustandListe.Create; { W3-Zielarchitektur Schritt 2 }
-  FSucheTitel := TSucheTitelListe.Create;   { W3-Zielarchitektur Schritt 3 }
-  FSucheQuelle := TSucheQuellenListe.Create;{ W3-Zielarchitektur Schritt 3 }
-  FAdresseTitel := TAdresseTitelListe.Create;{ W3-Zielarchitektur Schritt 4 }
-  FTextTitel := TTextTitelListe.Create;{ W3-Zielarchitektur Schritt 5 }
+  VerdrahtePersonenFrames;              { UI, lokale Personen-DataSources }
   FGeschwisterTitel := TGeschwisterTitelListe.Create; { W3-Zielarchitektur Schritt 6 }
   FGeschwisterLeeren := TGeschwisterLeerenListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGeschwisterZeilen := TGeschwisterZeilenListe.Create;{ W3-Zielarchitektur Schritt 6 }
@@ -9927,8 +10001,9 @@ begin
   FGeschwisterSpaltenbreiten := TGeschwisterSpaltenbreitenListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGalerieKontext := TBilderGalerieKontextListe.Create;{ W3-Zielarchitektur Schritt 7 }
   FGalerieVerlassen := TBilderGalerieVerlassenListe.Create;{ W3-Zielarchitektur Schritt 7 }
-  FAuswahlAktiv := TAuswahlAktivListe.Create; { bewusste Abweichung 2026-12-13 }
-  FAuswahlEscape := TAuswahlAktivListe.Create;
+  FEheTitel := TEheTitelListe.Create;        { W3 Ehe-Tab }
+  FEheZeilen := TEheZeilenListe.Create;      { W3 Ehe-Tab: Partner-Gitter }
+  VerdrahteEheFrame;                     { UI, Partner-Gitter des Ehe-Tabs }
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
   VerdrahteAuswahlFrame;                 { UI, Inline-Filter des Auswahl-Tabs }
@@ -9968,6 +10043,7 @@ begin
 
   if MessageDlg('AHNENWIN 5.1 beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
+    VerwirfAktivenPersonenEntwurf;
     if Trim(DBText1.Field.AsString) <> '' then
     begin
       if DataModule2.Table1.State in [dsEdit, dsInsert] then
@@ -10070,6 +10146,13 @@ begin
 
     DataModule2.Table5.Next;
   end;
+
+  { 005D6C68..005D6D6D: der in der Rekonstruktion fehlende Block. Die
+    Verbindungszeilen von StringGrid1 werden an das Ehe-ViewModel gemeldet;
+    das VM verwirft die immer leere Spalte 0, das View schreibt die Zellen
+    in sein Partner-Gitter. Ohne diese Kette blieben im 4. Tab die
+    Ehepartner, die Orte und die Quellen leer. }
+  MeldeEheZeilen(SammleEheZeilen);
 end;
 
 procedure TForm1.FormShow(Sender: TObject);
@@ -10209,8 +10292,7 @@ end;
 
 procedure TForm1.DBGrid1DblClick(Sender: TObject);
 begin
-  { Adresskompatibler Rueckfall (005E2C2C): der Frame meldet die Nummer
-    jetzt neutral; dieser Handler fuehrt denselben BDE-Schritt aus. }
+  { Adresskompatibler Legacy-Wrapper (005E2C2C). }
   AuswahlPersonOeffnen(Self, DBGrid1.Fields[0].AsInteger);
 end;
 
@@ -10375,7 +10457,7 @@ begin
   end;
   try
     if PageControl1.ActivePage = TabSheet7 then
-      MeldeSucheZustand(szGridFokus);
+       SucheFrame.FokussiereSuchtreffer;
   except
   end;
 
@@ -10422,9 +10504,8 @@ end;
 
 procedure TForm1.TabSheet6Enter(Sender: TObject);
 begin
-  { Schritt 5: der Host meldet nur die Rohdaten. Die Originalregel steht im
-    ViewModel, den Satz setzt der View selbst in sein Label. }
-  MeldeTextTitel(DataModule2.Table1Name.AsString,
+  { Der Frame bereitet die Rohdaten synchron fuer sein Label auf. }
+  TextFrame.ZeigeTitel(DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString, DataModule2.Table1Gebjahr.AsString,
     DataModule2.Table1Taufjahr.AsString, DataModule2.Table1Stjahr.AsString,
     DataModule2.Table1Begjahr.AsString);
@@ -11405,6 +11486,242 @@ begin
   DataModule2.Table36.DatabaseName := AAnsiString;  // B3.3: lfbh.db
   DataModule2.Table37.DatabaseName := AAnsiString;
   DataModule2.Table38.DatabaseName := AAnsiString;
+end;
+
+function TForm1.BestaetigePersonenEntwurf(
+  AAuftrag: TNeuePersonAuftrag): Integer;
+var
+  datenbank: TDatabase;
+  ruecksprungNummer: Integer;
+  plan: TPersonenAenderungen;
+  i: Integer;
+  aufrufEigeneTransaktion: Boolean;
+  reservierteNummer: Integer;
+  alterNaechsteZaehler, alterHoechstZaehler: Integer;
+  alterTable5Index: string;
+  alterTable5MasterSource: TDataSource;
+  table1SchonOffen, table3SchonOffen, table4SchonOffen,
+    table5SchonOffen: Boolean;
+begin
+  Result := 0;
+  if AAuftrag = nil then
+    raise Exception.Create('Kein Personenentwurf zur Bestaetigung vorhanden.');
+  if AAuftrag.AktuellePersonNummer <= 0 then
+    raise Exception.Create('Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
+  if (Trim(AAuftrag.Feldwert('Name')) = '') and
+     (Trim(AAuftrag.Feldwert('Vornamen')) = '') then
+    raise Exception.Create('Bitte mindestens Name oder Vornamen eingeben.');
+
+  { Erforderliche BDE-Tabellen eigenstaendig oeffnen. DataModule2 verwaltet
+    weiterhin genau die vorhandenen Tabellen; keine Dataset-Kopie entsteht. }
+  table1SchonOffen := DataModule2.Table1.Active;
+  table3SchonOffen := DataModule2.Table3.Active;
+  table4SchonOffen := DataModule2.Table4.Active;
+  table5SchonOffen := DataModule2.Table5.Active;
+  if not table1SchonOffen then DataModule2.Table1.Open;
+  if not table3SchonOffen then DataModule2.Table3.Open;
+  if not table4SchonOffen then DataModule2.Table4.Open;
+  if not table5SchonOffen then DataModule2.Table5.Open;
+  alterTable5Index := DataModule2.Table5.IndexName;
+  alterTable5MasterSource := DataModule2.Table5.MasterSource;
+
+  { Beziehung vor dem ersten BDE-Schreibschritt vollstaendig validieren. }
+  reservierteNummer := gIntWert16;
+  alterNaechsteZaehler := gIntWert16;
+  alterHoechstZaehler := gIntWert120;
+  DataModule2.Table4.Open;
+  DataModule2.Table4.IndexName := '';
+  DataModule2.Table4.First;
+  { Wiederverwendung einer Nummer aus der geloeschten-Personen-Reserve hat
+    Vorrang vor der monotonen naechsten Nummer. }
+  reservierteNummer := gIntWert16;
+  while not DataModule2.Table4.Eof do
+  begin
+    if DataModule2.Table4Num.AsInteger > 0 then
+    begin
+      reservierteNummer := DataModule2.Table4Num.AsInteger;
+      Break;
+    end;
+    DataModule2.Table4.Next;
+  end;
+  if DataModule2.Table4.Eof and (reservierteNummer <= gIntWert120) then
+    reservierteNummer := gIntWert120 + 1;
+  DataModule2.Table1.IndexName := '';
+  while DataModule2.Table1.FindKey([reservierteNummer]) do
+    Inc(reservierteNummer);
+  plan := AAuftrag.ErzeugeBeziehungsPlan(reservierteNummer);
+  for i := 0 to High(plan) do
+    if (plan[i].PersonNummer <= 0) or (plan[i].Wert < 0) or
+       (plan[i].PartnerNummer < 0) then
+      raise Exception.Create('Der Personen-Beziehungsplan ist ungueltig.');
+
+  { Bestehende Eingaben der aktuellen Person werden vor dem isolierten
+    Personen/Beziehungs-Commit nach dem bisherigen Hostverhalten gesichert. }
+  if DataModule2.Table1.State in [dsEdit, dsInsert] then
+    DataModule2.Table1.Post;
+  ruecksprungNummer := DataModule2.Table1Nummer.AsInteger;
+
+  datenbank := DataModule2.Table1.OpenDatabase;
+  try
+    if (datenbank = nil) or (DataModule2.Table1.Database <> datenbank) or
+       (DataModule2.Table3.Database <> datenbank) or
+       (DataModule2.Table4.Database <> datenbank) or
+       (DataModule2.Table5.Database <> datenbank) then
+      raise Exception.Create('Personen- und Beziehungsdaten liegen nicht auf derselben BDE-Datenbank.');
+
+    if datenbank.InTransaction then
+      raise Exception.Create('Personenentwurf kann nicht innerhalb einer bereits laufenden BDE-Transaktion bestaetigt werden.');
+    aufrufEigeneTransaktion := True;
+    datenbank.TransIsolation := tiDirtyRead;
+    datenbank.StartTransaction;
+    try
+    DataModule2.Table1.IndexName := '';
+    if DataModule2.Table1.FindKey([reservierteNummer]) then
+      raise Exception.Create('Die reservierte Personen-Nummer ist bereits vergeben.');
+    DataModule2.Table4.IndexName := '';
+    DataModule2.Table4.First;
+    while not DataModule2.Table4.Eof do
+    begin
+      if DataModule2.Table4Num.AsInteger = reservierteNummer then
+      begin
+        DataModule2.Table4.Delete;
+        Break;
+      end;
+      DataModule2.Table4.Next;
+    end;
+    if reservierteNummer > gIntWert120 then
+      gIntWert120 := reservierteNummer;
+
+    DataModule2.Table1.IndexName := '';
+    if not DataModule2.Table1.FindKey([AAuftrag.AktuellePersonNummer]) then
+      raise Exception.Create('Die Bezugsperson konnte beim Bestaetigen nicht gefunden werden.');
+
+    if DataModule2.Table1.State in [dsEdit, dsInsert] then
+      DataModule2.Table1.Post;
+    DataModule2.Table1.Append;
+    DataModule2.Table1Nummer.AsInteger := reservierteNummer;
+    DataModule2.Table1Vater.AsInteger := StrToIntDef(AAuftrag.Feldwert('Vater'), 0);
+    DataModule2.Table1Mutter.AsInteger := StrToIntDef(AAuftrag.Feldwert('Mutter'), 0);
+    DataModule2.Table1Name.AsString := AAuftrag.Feldwert('Name');
+    DataModule2.Table1Vornamen.AsString := AAuftrag.Feldwert('Vornamen');
+    DataModule2.Table1Geschlecht.AsString := AAuftrag.Feldwert('Geschlecht');
+    DataModule2.Table1Religion.AsString := AAuftrag.Feldwert('Religion');
+    DataModule2.Table1Beruf.AsString := AAuftrag.Feldwert('Beruf');
+    DataModule2.Table1Gebtag.AsString := AAuftrag.Feldwert('Gebtag');
+    DataModule2.Table1Gebmonat.AsString := AAuftrag.Feldwert('Gebmonat');
+    DataModule2.Table1Gebjahr.AsString := AAuftrag.Feldwert('Gebjahr');
+    DataModule2.Table1Gebort.AsString := AAuftrag.Feldwert('Gebort');
+    DataModule2.Table1Tauftag.AsString := AAuftrag.Feldwert('Tauftag');
+    DataModule2.Table1Taufmonat.AsString := AAuftrag.Feldwert('Taufmonat');
+    DataModule2.Table1Taufjahr.AsString := AAuftrag.Feldwert('Taufjahr');
+    DataModule2.Table1Taufort.AsString := AAuftrag.Feldwert('Taufort');
+    DataModule2.Table1Taufpat.AsString := AAuftrag.Feldwert('Taufpat');
+    DataModule2.Table1Lebensort.AsString := AAuftrag.Feldwert('Lebensort');
+    DataModule2.Table1Sttag.AsString := AAuftrag.Feldwert('Sttag');
+    DataModule2.Table1Stmonat.AsString := AAuftrag.Feldwert('Stmonat');
+    DataModule2.Table1Stjahr.AsString := AAuftrag.Feldwert('Stjahr');
+    DataModule2.Table1Stort.AsString := AAuftrag.Feldwert('Stort');
+    DataModule2.Table1Todesurs.AsString := AAuftrag.Feldwert('Todesurs');
+    DataModule2.Table1Begtag.AsString := AAuftrag.Feldwert('Begtag');
+    DataModule2.Table1Begmonat.AsString := AAuftrag.Feldwert('Begmonat');
+    DataModule2.Table1Begjahr.AsString := AAuftrag.Feldwert('Begjahr');
+    DataModule2.Table1Begort.AsString := AAuftrag.Feldwert('Begort');
+    DataModule2.Table1Quelleg.AsString := AAuftrag.Feldwert('Quelleg');
+    DataModule2.Table1Quellet.AsString := AAuftrag.Feldwert('Quellet');
+    DataModule2.Table1Quelles.AsString := AAuftrag.Feldwert('Quelles');
+    DataModule2.Table1Quelleb.AsString := AAuftrag.Feldwert('Quelleb');
+    DataModule2.Table1Quelle.AsString := AAuftrag.Feldwert('Quelle');
+    DataModule2.Table1Lebt.AsString := AAuftrag.Feldwert('Lebt');
+    DataModule2.Table1Namex.AsString := AAuftrag.Feldwert('Namex');
+    DataModule2.Table1IDNR.AsString := AAuftrag.Feldwert('IDNR');
+    DataModule2.Table1Kistat.AsString := AAuftrag.Feldwert('Kistat');
+    DataModule2.Table1Hausname.AsString := AAuftrag.Feldwert('Hausname');
+    DataModule2.Table1Rufname.AsString := AAuftrag.Feldwert('Rufname');
+    DataModule2.Table1.Post;
+
+    for i := 0 to High(plan) do
+      case plan[i].Art of
+        paaElternverweis:
+          begin
+            if plan[i].PersonNummer = reservierteNummer then
+            begin
+              if plan[i].Elternfeld = pefVater then
+                DataModule2.Table1Vater.AsInteger := plan[i].Wert
+              else
+                DataModule2.Table1Mutter.AsInteger := plan[i].Wert;
+            end
+            else
+            begin
+              if not DataModule2.Table1.FindKey([plan[i].PersonNummer]) then
+                raise Exception.Create('Person fuer Elternverweis nicht gefunden.');
+              DataModule2.Table1.Edit;
+              if plan[i].Elternfeld = pefVater then
+                DataModule2.Table1Vater.AsInteger := plan[i].Wert
+              else
+                DataModule2.Table1Mutter.AsInteger := plan[i].Wert;
+              DataModule2.Table1.Post;
+            end;
+          end;
+        paaPartnerverbindung:
+          begin
+            DataModule2.Table5.MasterSource := nil;
+            DataModule2.Table5.IndexName := '';
+            DataModule2.Table5.Append;
+            DataModule2.Table5Nummer.AsInteger := plan[i].PersonNummer;
+            DataModule2.Table5Epnum.AsInteger := plan[i].PartnerNummer;
+            DataModule2.Table5Verbind.AsString := plan[i].Verbindungsart;
+            DataModule2.Table5.Post;
+          end;
+      end;
+
+    if aufrufEigeneTransaktion then
+      datenbank.Commit;
+    Result := reservierteNummer;
+    gIntWert18 := ruecksprungNummer;
+    gIntWert16 := reservierteNummer + 1;
+    DataModule2.Table5.IndexName := 'num';
+    DataModule2.Table5.MasterSource := DataModule2.DataSource1;
+    DataModule2.Table1.IndexName := '';
+    if DataModule2.Table1.FindKey([ruecksprungNummer]) then
+      anzeigen;
+  except
+    if aufrufEigeneTransaktion and datenbank.InTransaction then
+      datenbank.Rollback;
+    gIntWert16 := alterNaechsteZaehler;
+    gIntWert120 := alterHoechstZaehler;
+    if DataModule2.Table1.State in [dsEdit, dsInsert] then
+      DataModule2.Table1.Cancel;
+    if DataModule2.Table5.State in [dsEdit, dsInsert] then
+      DataModule2.Table5.Cancel;
+    DataModule2.Table5.MasterSource := nil;
+    DataModule2.Table5.IndexName := alterTable5Index;
+    DataModule2.Table5.MasterSource := alterTable5MasterSource;
+    DataModule2.Table1.IndexName := '';
+    DataModule2.Table1.FindKey([ruecksprungNummer]);
+      raise;
+    end;
+  finally
+    if datenbank <> nil then
+      DataModule2.Table1.CloseDatabase(datenbank);
+    if not table5SchonOffen then DataModule2.Table5.Close;
+    if not table4SchonOffen then DataModule2.Table4.Close;
+    if not table3SchonOffen then DataModule2.Table3.Close;
+    if not table1SchonOffen then DataModule2.Table1.Close;
+  end;
+end;
+
+function TForm1.PersonenBezugErmitteln: TPersonenBezug;
+begin
+  Result.Nummer := DataModule2.Table1Nummer.AsInteger;
+  Result.Geschlecht := DataModule2.Table1Geschlecht.AsString;
+  Result.VaterNummer := DataModule2.Table1Vater.AsInteger;
+  Result.MutterNummer := DataModule2.Table1Mutter.AsInteger;
+end;
+
+function TForm1.PersonenEntwurfBestaetigen(
+  AAuftrag: TNeuePersonAuftrag): Integer;
+begin
+  Result := BestaetigePersonenEntwurf(AAuftrag);
 end;
 
 procedure TForm1.tabenab;
@@ -13707,6 +14024,8 @@ end;
 procedure TForm1.Vatereinfgen1Click(Sender: TObject);
 begin
   { A new father is created for the person. }
+  if DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.VerwerfePersonenEntwurf;
   if DataModule2.Table1.State in [dsEdit, dsInsert] then
   begin
     if DataModule2.Table1Nummer.AsInteger > 0 then
@@ -13726,22 +14045,8 @@ begin
   { The father is a new person. }
   if Form4.radNeu.Checked then
   begin
-    elem('aus');
-    Label35.Caption := 'Vater von ' + DataModule2.Table1Name.AsString +
-                       ' ' + DataModule2.Table1Vornamen.AsString;
-    Label35.Visible := True;
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.Append;
-    DBCheckBox1.Checked := False;
-    DataModule2.Table1Lebt.AsString := 'n';
-    DataModule2.Table1Geschlecht.AsString := 'm';
     PageControl1.ActivePage := TabSheet3;
-    ComboBox10.SetFocus;
-    ComboBox10.Text := '';
-    ComboBox16.Text := '';
-    ComboBox17.Text := '';
-    ComboBox18.Text := '';
-    ComboBox19.Text := '';
+    DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbVater);
   end;
 
   { The father is a person that is already known. }
@@ -13751,7 +14056,7 @@ begin
     DataModule2.Table9.Open;
     DataModule2.Table9.IndexName := '';
     if DataModule2.Table9.FindKey([gIntWert18]) then
-      MeldeSucheTitel(staVater, DataModule2.Table1Name.AsString,
+       SetzeSuchTitel(staVater, DataModule2.Table1Name.AsString,
         DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
@@ -13764,6 +14069,8 @@ end;
 procedure TForm1.Muttereinfgen1Click(Sender: TObject);
 begin
   { A new mother is created for the person. }
+  if DetailsFrame.PersonenEntwurfAktiv then
+    DetailsFrame.VerwerfePersonenEntwurf;
   if DataModule2.Table1.State in [dsEdit, dsInsert] then
   begin
     if DataModule2.Table1Nummer.AsInteger > 0 then
@@ -13783,22 +14090,8 @@ begin
   { The mother is a new person. }
   if Form4.radNeu.Checked then
   begin
-    elem('aus');
-    Label35.Caption := 'Mutter von ' + DataModule2.Table1Name.AsString +
-                       ' ' + DataModule2.Table1Vornamen.AsString;
-    Label35.Visible := True;
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.Append;
-    DBCheckBox1.Checked := False;
-    DataModule2.Table1Lebt.AsString := 'n';
-    DataModule2.Table1Geschlecht.AsString := 'w';
     PageControl1.ActivePage := TabSheet3;
-    ComboBox10.SetFocus;
-    ComboBox10.Text := '';
-    ComboBox16.Text := '';
-    ComboBox17.Text := '';
-    ComboBox18.Text := '';
-    ComboBox19.Text := '';
+    DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbMutter);
   end;
 
   { The mother is a person that is already known. }
@@ -13808,7 +14101,7 @@ begin
     DataModule2.Table9.Open;
     DataModule2.Table9.IndexName := '';
     if DataModule2.Table9.FindKey([gIntWert18]) then
-      MeldeSucheTitel(staMutter, DataModule2.Table1Name.AsString,
+       SetzeSuchTitel(staMutter, DataModule2.Table1Name.AsString,
         DataModule2.Table1Vornamen.AsString, '', '', False);
     TabSheet7.Show;
     Form3.edtNameOderNummer.Text := '';
@@ -14176,6 +14469,11 @@ procedure TForm1.TabSheet3Exit(Sender: TObject);
 var
   personNr: Integer;
 begin
+  { Der explizite Entwurf gehoert dem Frame; Tabwechsel darf ihn weder
+    implizit committen noch als unbenannten Live-Datensatz speichern. }
+  if DetailsFrame.PersonenEntwurfAktiv then
+    Exit;
+
   { A person without a name is not saved at all. }
   if Trim(DataModule2.Table1Name.AsString) = '' then
     if Trim(DataModule2.Table1Vornamen.AsString) = '' then

@@ -4,6 +4,10 @@ object AuswahlFrame: TAuswahlFrame
   Width = 792
   Height = 500
   TabOrder = 0
+  object dscAuswahl: TDataSource
+    Left = 744
+    Top = 8
+  end
   object panFilter: TPanel
     Left = 0
     Top = 0
@@ -83,6 +87,7 @@ object AuswahlFrame: TAuswahlFrame
     ParentShowHint = False
     ShowHint = False
     TabOrder = 1
+    DataSource = dscAuswahl
     TitleFont.Charset = DEFAULT_CHARSET
     TitleFont.Color = clBlack
     TitleFont.Height = -12

@@ -26,23 +26,30 @@ uses
   TestSucheHost in 'TestSucheHost.pas',
   TestAdresseHost in 'TestAdresseHost.pas',
   TestAuswahlHost in 'TestAuswahlHost.pas',
+  TestEheHost in 'TestEheHost.pas',
+  TestPersonenTabsHost in 'TestPersonenTabsHost.pas',
   AHNStart in '..\Units\AHNStart.pas',
   AHNGlobals in '..\Units\AHNGlobals.pas',
   AHNDialogDienst in '..\Units\AHNDialogDienst.pas',
   AHNSicherung in '..\Units\AHNSicherung.pas',
   AHNDatenmodul in '..\Units\AHNDatenmodul.pas',
   AHNHauptfenster in '..\Units\AHNHauptfenster.pas',
+  AHNBearbeiten in '..\Units\AHNBearbeiten.pas',
+  AHNDetails in '..\Units\AHNDetails.pas',
+  AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
   AHNBilderGalerie in '..\Units\AHNBilderGalerie.pas',
   AHNGeschwister in '..\Units\AHNGeschwister.pas',
   AHNText in '..\Units\AHNText.pas',
   AHNSuche in '..\Units\AHNSuche.pas',
   AHNAuswahl in '..\Units\AHNAuswahl.pas',
   AHNEreignisListe in '..\Units\AHNEreignisListe.pas',
-  AHNSucheSignale in '..\Units\AHNSucheSignale.pas',
-  AHNSucheVerdrahtung in '..\Units\AHNSucheVerdrahtung.pas',
-  AHNAuswahlSignale in '..\Units\AHNAuswahlSignale.pas',
-  AHNAuswahlVM in '..\Units\AHNAuswahlVM.pas',
-  AHNAuswahlVerdrahtung in '..\Units\AHNAuswahlVerdrahtung.pas',
+  AHNAuswahlAktionen in '..\Units\AHNAuswahlAktionen.pas',
+  AHNAuswahlVM in '..\ViewModels\AHNAuswahlVM.pas',
+  AHNSucheAktionen in '..\Units\AHNSucheAktionen.pas',
+  AHNEhe in '..\Units\AHNEhe.pas',
+  AHNEheVM in '..\Units\AHNEheVM.pas',
+  AHNEheSignale in '..\Units\AHNEheSignale.pas',
+  AHNEheVerdrahtung in '..\Units\AHNEheVerdrahtung.pas',
   AHNAdresse in '..\Units\AHNAdresse.pas',
   AHNImportExport in '..\Units\AHNImportExport.pas',
   AHNKindEinfuegen in '..\Units\AHNKindEinfuegen.pas',
@@ -246,4 +253,17 @@ begin
 
   WriteLn('AHNENWIN 5.1 - W2 Golden-Integrationstest');
   RunRegisteredTests(rxbHaltOnFailures);
+  { Die Produktions-App lebt bis zum Prozessende; der Golden-Konsolenrunner
+    raeumt den neu angelegten Frame-/ClientDataSet-Baum explizit vor der
+    RTL-Finalisierung auf. }
+  if Form1 <> nil then
+  begin
+    Form1.Free;
+    Form1 := nil;
+  end;
+  if DataModule2 <> nil then
+  begin
+    DataModule2.Free;
+    DataModule2 := nil;
+  end;
 end.

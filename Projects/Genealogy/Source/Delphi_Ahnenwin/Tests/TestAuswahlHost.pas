@@ -3,14 +3,15 @@ unit TestAuswahlHost;
 { Host-Gate der bewussten Abweichung vom Auswahl-Dialog (2026-12-13) im
   AHNGoldenTests-Rumpf. TForm1 und DataModule2 stammen aus ihren echten
   DFMs auf der frischen M12-Temp-Kopie. Geprueft werden der DFM-Einbau
-  des Auswahl-Frames, die injizierte DataSource9, die unveraenderten
-  Tab-Bindings, die vollstaendige Ereigniskette und die BDE-Schritte
+  des Auswahl-Frames, die lokale DataSource auf Table9, die unveraenderten
+  Tab-Bindings, der Interface-Vertrag und die BDE-Schritte
   (nur FindKey/FindNearest, keine Schreibzugriffe). }
 
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, AHNAuswahl;
+  TestFramework, SysUtils, Classes, Forms, Controls, AHNAuswahl,
+  AHNAuswahlAktionen;
 
 type
   TAuswahlMouseDownEvent = procedure(Sender: TObject; Button: TMouseButton;
@@ -20,7 +21,7 @@ type
   published
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabBindingsUnveraendert;
-    procedure TestKetteZumHost;
+    procedure TestFachvertragZumHost;
     procedure TestForm3BleibtFuerAndereAufrufer;
     procedure TestSuchauftragErreichtTabelle9;
   end;
@@ -28,8 +29,8 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNAuswahlVM,
-  AHNAuswahlSignale, AHNImportExport, DB;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext,
+  AHNImportExport, DB;
 
 procedure TAuswahlHostTests.TestFrameDfmUndDatenbindung;
 var
@@ -39,11 +40,13 @@ begin
     'Hauptformular hostet TAuswahlFrame');
   frame := Form1.FindComponent('AuswahlFrame') as TAuswahlFrame;
   Check(Form1.DBGrid1 = frame.DBGrid1, 'DBGrid1-Alias zeigt auf das Frame-Grid');
-  Check(frame.DBGrid1.DataSource = DataModule2.DataSource9,
-    'DataSource9 wurde wie frueher in TabSheet1Show injiziert');
+  Check(frame.dscAuswahl.DataSet = DataModule2.Table9,
+    'Lokale Quelle bindet an das einmal uebernommene Table9');
+  Check(frame.DBGrid1.DataSource = frame.dscAuswahl,
+    'Grid bindet an lokale Quelle statt DataSource9');
   CheckEquals(40, frame.panFilter.Height, 'Filter-Panel ist 40 px hoch');
   CheckEquals('', frame.panFilter.Caption, 'Panel-Caption bleibt leer');
-  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
+  Check(Assigned(frame.dscAuswahl.DataSet), 'Lokale Quelle ist verbunden');
 end;
 
 procedure TAuswahlHostTests.TestTabBindingsUnveraendert;
@@ -62,42 +65,25 @@ begin
   Check(Form1.TabSheet1.Caption = 'Auswahl', 'Erster Tab heisst weiter Auswahl');
 end;
 
-procedure TAuswahlHostTests.TestKetteZumHost;
+procedure TAuswahlHostTests.TestFachvertragZumHost;
 var
-  frame: TAuswahlFrame;
-  aktiv, escape, fokus, grid: TAuswahlAktivEreignis;
-  auftrag: TAuswahlSuchauftragEreignis;
-  such: TAuswahlSuchEreignis;
-  nummer: TAuswahlNummerEreignis;
-  buchstabe: TAuswahlBuchstabeEreignis;
+  aktionen: IAuswahlAktionen;
+  auftrag: TAuswahlSuchauftrag;
 begin
-  frame := Form1.FindComponent('AuswahlFrame') as TAuswahlFrame;
-  Check(Assigned(frame), 'Auswahl-Frame vorhanden');
-  if not Assigned(frame) then
+  Check(Form1.GetInterface(IAuswahlAktionen, aktionen),
+    'Form1 implementiert IAuswahlAktionen');
+  if not Assigned(aktionen) then
     Exit;
-  Check(Assigned(Form1.AuswahlAktivEreignisse), 'Host besitzt die Aktiv-Liste');
-  Check(Assigned(Form1.AuswahlEscapeEreignisse), 'Host besitzt die Escape-Liste');
-  if not Assigned(frame.VM) then
-    Exit;
-  aktiv := frame.VM.AktivEingetroffen;
-  escape := frame.VM.EscapeEingetroffen;
-  fokus := frame.ViewFokusAusfuehren;
-  grid := frame.ViewGridAusfuehren;
-  auftrag := Form1.AuswahlPersonSuchen;
-  Check(Form1.AuswahlAktivEreignisse.Enthaelt(aktiv),
-    'Das VM steht in der Host-Aktivliste');
-  Check(Form1.AuswahlEscapeEreignisse.Enthaelt(escape),
-    'Das VM steht in der Host-Escapeliste');
-  Check(frame.VM.AktionFokus.Enthaelt(fokus), 'View steht in der Fokus-Aktion');
-  Check(frame.VM.AktionGrid.Enthaelt(grid), 'View steht in der Grid-Aktion');
-  Check(frame.VM.AktionSuchauftraege.Enthaelt(auftrag),
-    'Host steht in der Suchauftrags-Aktion');
-  such := frame.VM.SucheEingetroffen;
-  nummer := frame.VM.NummerEingetroffen;
-  buchstabe := frame.VM.BuchstabeEingetroffen;
-  Check(frame.SuchEreignisse.Enthaelt(such), 'VM abonniert die Suchliste');
-  Check(frame.UebernahmeEreignisse.Enthaelt(nummer), 'VM abonniert die Nummerliste');
-  Check(frame.BuchstabenEreignisse.Enthaelt(buchstabe), 'VM abonniert die Tastenliste');
+  Check(DataModule2.Table9.Active, 'Table9 ist geoeffnet');
+  auftrag.Art := asaNummer;
+  auftrag.Nummer := 1;
+  auftrag.Name := '';
+  auftrag.Vorname := '';
+  auftrag.SetzeNummer := False;
+  aktionen.PersonSuchen(auftrag);
+  Check(DataModule2.Table9.Active, 'FindKey hat die Tabelle nicht geschlossen');
+  CheckEquals(1, DataModule2.Table9Nummer.AsInteger,
+    'FindKey positioniert auf Person 1');
 end;
 
 procedure TAuswahlHostTests.TestForm3BleibtFuerAndereAufrufer;
@@ -129,6 +115,10 @@ begin
   auftrag.Vorname := 'JOE';
   Form1.AuswahlPersonSuchen(nil, auftrag);
   Check(DataModule2.Table9.Active, 'FindNearest hat die Tabelle nicht geschlossen');
+  CheckEquals(AUSWAHL_INDEX_NAME, DataModule2.Table9.IndexName,
+    'FindNearest behaelt den Auswahlindex');
+  Check(SameText(DataModule2.Table9Name.AsString, 'CARE'),
+    'FindNearest positioniert auf dem angeforderten Namen');
 end;
 
 initialization

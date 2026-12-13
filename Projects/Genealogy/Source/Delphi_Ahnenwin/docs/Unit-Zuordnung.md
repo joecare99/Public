@@ -53,32 +53,63 @@ Die Vorschläge für Unit5 und Unit25 sind nur unterscheidbare Platzhalter, **ke
 
 | View-Unit | ViewModel-Unit | ViewModel-Klasse | Bekannte Rolle |
 |---|---|---|---|
+| AHNBearbeiten (Frame des Tabs `TabSheet2`, 2026-12-13) | — (offen: W3o) | — | Oberflaeche der Personenanzeige mit lokaler `dscBearbeitenPerson` auf dem bestehenden `Table1`; bestehende Ereignisbehandler bleiben vorerst im Hauptformular. |
+| AHNDetails (Frame des Tabs `TabSheet3`, 2026-12-13) | `ViewModels/AHNPersonenEntwurfVM.pas` | `TPersonenEntwurfViewModel` | Normalansicht weiter auf lokaler `dscDetailsPerson`/bestehendem `Table1`; PersonNeuEntwurf auf eigenem fluechtigen `TClientDataSet` via `dscPersonenEntwurf`; Beziehungstypen Vater, Mutter, Partner m/w, Kind, Bruder, Schwester; erzeugt validierten Auftrags-Snapshot, noch kein BDE-Commit. |
 | AHNBrowserOstern (formerly Unit10) | `AHNBrowserOsternVM.pas` | `TForm10ViewModel` | Osterdatum, Sonntagsdatum und -namen **(B2.4 umgesetzt 2026‑12‑04)** |
 | AHNFamiliengrafik (formerly Unit11) | `AHNFamiliengrafikVM.pas` | `TForm11ViewModel` | Grafik-Koordinaten und Filterlogik **(B2.4 umgesetzt 2026‑12‑04)** |
 | AHNVerwandtschaftsgrafik (formerly Unit13) | `AHNVerwandtschaftsgrafikVM.pas` | `TForm13ViewModel` | Index-/Zeilenarithmetik der Verwandtschaftsgrafik **(B2.4 umgesetzt 2026‑12‑04)** |
 | AHNListenParameter (formerly Unit19) | `AHNListenParameterVM.pas` | `TForm19ViewModel` | Datums-, Nummern- und Namensformatierung für Listen **(B2.4 umgesetzt 2026‑12‑04)** |
-| AHNGeschwister (Frame des Tabs `TabSheet5`, 2026-12-10; Schritt 6 2026-12-11) | `AHNGeschwisterVM.pas` | `TGeschwisterViewModel` | Titel, 6-Ziffern-Ketten, G/H/S-Kennung (Klassenmethode `Kennung`, lokales `kennText`), Grid-Zellen und Geometrie des Geschwister-Tabs (W3-Folgeschritt); ab Schritt 6 auch `AbonniereTitel`/`AbonniereZeilen`/`AbonniereLeeren`/`AbonniereSkalieren`/`AbonniereZeilenhoehe`/`AbonniereSpaltenbreiten`/`AbonniereDoppelklick` samt Aktionslisten und dem Doppelklick-Rueckweg. Frame: `AHNGeschwister.pas`; Signale: `AHNGeschwisterSignale.pas` (13 neutrale Listen, `TGeschwisterZeile`, `AnhaengeNummerKette`); Verdrahtung: `AHNGeschwisterVerdrahtung.pas` (einzige Einheit mit Host/VM/View; `TForm1.FormCreate` ruft `VerdrahteGeschwisterSignale` ueber `VerdrahteGeschwisterFrame`, Zeile 5560/5566) |
+| AHNGeschwister (Frame des Tabs `TabSheet5`, 2026-12-10; Schritt 6 2026-12-11; Folgeumbau 2026-12-13) | `AHNGeschwisterVM.pas` | `TGeschwisterViewModel` | Titel, 6-Ziffern-Ketten, G/H/S-Kennung (Klassenmethode `Kennung`, lokales `kennText`), Grid-Zellen und Geometrie; abonniert Host-Titel/Zeilen/Leerung/Geometrie und meldet View-Aktionen. Doppelklick wird direkt im Frame gefiltert und senderlos ueber `IGeschwisterAktionen` an den Host gemeldet; keine Doppelklick-Eventliste im VM. Frame: `AHNGeschwister.pas`; Signale: `AHNGeschwisterSignale.pas` (acht Listen, `TGeschwisterZeile`, `AnhaengeNummerKette`, `IGeschwisterAktionen`); Verdrahtung: `AHNGeschwisterVerdrahtung.pas` verbindet Host/VM/View und setzt das Interface (TForm1.FormCreate). |
 | AHNBilderGalerie (Frame des Tabs `TabSheet9`, 2026-12-06; Schritt 7 2026-12-12) | `AHNBilderGalerieVM.pas` | `TBilderGalerieViewModel` | Ueberschrift mit `UmlautObercase`, historischer Scan `a..y` mit Slot 2..26, Auswahlbeschriftungen, Ja/Nein-Frage und die zwei `SaveToFile`-Aufrufe des Bildtauschs (W3-Zielarchitektur Schritt 7); Frame `AHNBilderGalerie.pas`, Signale `AHNBilderGalerieSignale.pas` (neun neutrale Listen, `TBilderGalerieBild`, `TBilderGalerieAuswahl`, `TBilderGalerieTausch`, Boolean-Frage), Verdrahtung `AHNBilderGalerieVerdrahtung.pas` (einzige Einheit mit Host/VM/View; `TForm1.FormCreate` ruft `VerdrahteBilderGalerieSignale` ueber `VerdrahteBilderGalerieFrame`) |
-| AHNText (Frame des Tabs `TabSheet6`, 2026-12-10; Schritt 5 2026-12-11) | `AHNTextVM.pas` | `TTextViewModel` | Titel des Text-Tabs: Priorität Geburt/Taufe/Tod/Begräbnis, `Trim`-Prüfung mit Rohwert-Ausgabe; ab Schritt 5 auch `AbonniereTitel`/`AbonniereMemoExit`, `TitelEingetroffen`, zwei Aktionslisten, Memo-Exit mit dem Memo als Sender |
-| AHNSuche (Frame des Tabs `TabSheet7`, 2026-12-10; Schritt 3 2026-12-11) | `AHNSucheVM.pas` | `TSucheViewModel` | Indexname `namgeb` und die fünf Titelformen der versteckten Personenliste (Verwandtschaft, Verbindung, Kind mit/ohne Partner, Vater, Mutter); ab Schritt 3 auch `TitelAus`, Abonnement der Host-/View-Listen und die vier Aktionslisten |
-| AHNAdresse (Frame des Tabs `TabSheet8`, 2026-12-10; Schritt 4 2026-12-11) | `AHNAdresseVM.pas` | `TAdresseViewModel` | Titel „Adresse von: " mit `UpperCase`-Name und Vorname (Leerzeichen bleibt auch bei leerem Vornamen stehen); ab Schritt 4 auch `AbonniereTitel`/`AbonniereOrtExit`, `TitelEingetroffen` und die zwei Aktionslisten |
-| gemeinsam (W3-Zielarchitektur Schritt 2) | `AHNEreignisListe.pas` | `TMulticastEreignis` | Wiederverwendbare Abonnentenliste statt 1:1-Events; `Abonnieren`/`Abbestellen`, Benachrichtigung ueber eine Kopie |
-| Suche (W3-Zielarchitektur Schritte 1–3) | `AHNSucheSignale.pas` | `SUCHE_INDEX_NAME`, `TSucheZustand`, `TSucheAktion`, `TSucheTitelArt`, `TSucheZustandListe`, `TSucheAktionListe`, `TSucheTitelListe`, `TSucheTextListe`, `TSucheQuellenListe`, `TSucheDoppelklickListe` | Neutrale Ereignistypen, Konstanten und typisierte Abonnentenlisten ohne Host-/VM-/View-Bezug |
-| Suche (W3-Zielarchitektur Schritte 1–3) | `AHNSucheVerdrahtung.pas` | `VerdrahteSucheSignale` | Einzige Stelle, die Host, ViewModel und View kennt und alle sechs Abonnentenlisten verbindet |
-| Adresse (W3-Zielarchitektur Schritt 4) | `AHNAdresseSignale.pas` | `TAdresseTitelListe`, `TAdresseTextListe`, `TAdresseOrtExitListe` | Neutrale Ereignistypen und Abonnentenlisten ohne Host-/VM-/View-Bezug |
-| Adresse (W3-Zielarchitektur Schritt 4) | `AHNAdresseVerdrahtung.pas` | `VerdrahteAdresseSignale` | Einzige Stelle, die Host, ViewModel und View kennt und die drei Abonnentenlisten verbindet |
-| Text (W3-Zielarchitektur Schritt 5) | `AHNTextSignale.pas` | `TTextTitelListe`, `TTextTextListe`, `TTextMemoExitListe` | Neutrale Ereignistypen und Abonnentenlisten ohne Host-/VM-/View-Bezug |
-| Text (W3-Zielarchitektur Schritt 5) | `AHNTextVerdrahtung.pas` | `VerdrahteTextSignale` | Einzige Stelle, die Host, ViewModel und View kennt und die drei Abonnentenlisten verbindet |
+| AHNText (Frame des Tabs `TabSheet6`) | `ViewModels/AHNTextVM.pas` | `TTextViewModel` | Synchrone Titelregel: Priorität Geburt/Taufe/Tod/Begräbnis, `Trim`-Prüfung mit Rohwert-Ausgabe |
+| AHNSuche (Frame des Tabs `TabSheet7`) | `ViewModels/AHNSucheVM.pas` | `TSucheViewModel` | Indexname `namgeb` und die fünf Titelformen der versteckten Personenliste (Verwandtschaft, Verbindung, Kind mit/ohne Partner, Vater, Mutter) |
+| AHNAdresse (Frame des Tabs `TabSheet8`) | `ViewModels/AHNAdresseVM.pas` | `TAdresseViewModel` | Synchrone Titelregel mit `UpperCase`-Nachname und Vorname; Trennleerzeichen bleibt bei leerem Vornamen erhalten |
+| gemeinsam | `AHNEreignisListe.pas` | `TMulticastEreignis` | Wiederverwendbare Abonnentenliste für weiterhin kaskadierte Frames |
+| Suche | `Units/AHNSucheAktionen.pas` | `ISucheAktionen` | Senderloser Fachvertrag `SuchtrefferAuswaehlen`, `TSucheTitelArt` und `SUCHE_INDEX_NAME` |
+| Adresse | `Units/AHNAdresseAktionen.pas` | `IAdresseAktionen` | Senderloser Aufruf `AdressortVerlassen` statt Ereigniskette |
+| Text | `Units/AHNTextAktionen.pas` | `ITextAktionen` | Senderloser Aufruf `KommentarVerlassen` statt Ereigniskette |
 | Geschwister (W3-Zielarchitektur Schritt 6) | `AHNGeschwisterSignale.pas` | 13 typisierte Listen, `TGeschwisterZeile`, `AnhaengeNummerKette` | Neutrale Ereignistypen, Datensatz und Abonnentenlisten ohne Host-/VM-/View-Bezug |
 | Geschwister (W3-Zielarchitektur Schritt 6) | `AHNGeschwisterVerdrahtung.pas` | `VerdrahteGeschwisterSignale` | Einzige Stelle, die Host, ViewModel und View kennt und alle 13 Abonnentenlisten verbindet; aufgerufen in `TForm1.FormCreate` via `VerdrahteGeschwisterFrame` (Zeile 5560/5566) |
 | Bildergalerie (W3-Zielarchitektur Schritt 7) | `AHNBilderGalerieSignale.pas` | neun typisierte Listen, `TBilderGalerieBild`, `TBilderGalerieAuswahl`, `TBilderGalerieTausch`, `TBilderGalerieFrageEreignis` | Neutrale Ereignistypen, Werttypen und Abonnentenlisten ohne Host-/VM-/View-Bezug; die Frage ist eine Boolean-Funktion (eine Antwort) |
 | Bildergalerie (W3-Zielarchitektur Schritt 7) | `AHNBilderGalerieVerdrahtung.pas` | `VerdrahteBilderGalerieSignale` | Einzige Stelle, die Host, ViewModel und View kennt und alle neun Abonnentenlisten verbindet; aufgerufen in `TForm1.FormCreate` via `VerdrahteBilderGalerieFrame` |
 | gemeinsam | `AHNViewModel.pas` | Basisklasse(n) | Gemeinsame ViewModel-Basis |
 | Hauptformular (O1, Schritt 11, 2026-12-13) | `AHNHelpers.pas` | `DatumPruefMeldung` | Reine Datum-Pruefung (005D859C) ohne Forms/Controls/BDE; `TForm1.datcheck` ist nur noch der Dialog-Wrapper. Kein VM-/View-Bezug; neun Regressionstests in `Tests/TestDatum.pas` |
+| Hauptformular (O1, Schritt 13, 2026-12-13) | `AHNHelpers.pas` | `WochentagName` | Reine Wochentags-Berechnung (005D7C50 / `sub_005D7C50`): deutsches Datum `Tag.Monat.Jahr` → `So`..`Sa`, `''` bei nicht lesbarem Datum. Kein Host-/View-Bezug; `var`-Parameter des Originals ist ein Funktionsergebnis. Die sieben wrappers `wt33`..`wt39` (32 Ruferstellen) rufen den Service, behalten aber BDE-Leszugriff und Label-Sichtbarkeit; acht Regressionstests in `Tests/TestWochentag.pas` |
+| Hauptformular (O1, Schritt 14, 2026-12-13) | `AHNHelpers.pas` | `Zahl25` | Reine 25-Stellen-Formatierung (005D39D8 / `sub_005D39D8`): `FloatToStr` + links mit Leerzeichen auffuellen, `RightStr` schneidet von links ab. Kein Host-/View-Bezug; der lokale Wrapper `zahl25` bleibt wie `zahl6`/`datumNormalisieren` mit den drei Kek-Ruferstellen erhalten; fuenf Regressionstests in `Tests/TestZahl25.pas` |
+| Ehe-Tab (W3 + Fehlerkorrektur, Folgeumbau 2026-12-13) | `AHNEheVM.pas` | `TEheViewModel` | Reine Regeln des 4. Tabs: `Titel` (005E8FC4) und `Zeilen` (005D6C68..005D6D31 — `StringGrid1` Spalten 1..5 → `StringGrid3` Spalten 0..4, der fehlende Block); keine Controls/Forms/BDE. Abonniert nur Host-Titel-/Zeilenlisten und meldet View-Ausgaben; Feld-Exits gehen nicht ueber das VM. Sieben Regressionstests in `Tests/TestEheVM.pas` |
+| Ehe-Tab (W3 + Fehlerkorrektur, 2026-12-13) | `AHNEheSignale.pas` | `TEheTitelListe`, `TEheZeilenListe`, `TEheTextListe`, `TEheZeile`, `TEheAktion`, `IEheAktionen` | Neutrale Titel-/Zeilenereignisse und der senderlose Fachvertrag fuer Partnerauswahl und Feld-Exits; keine Feld-Exit-Liste |
+| Ehe-Tab (W3 + Fehlerkorrektur, Folgeumbau 2026-12-13) | `AHNEhe.pas` | `TEheFrame` | Frame des 4. Tabs mit 37 Controls (`Forms/Ehe.dfm`), `SetzeTitel`, `SetzeZeilen`, `SetzeVerbindungsEintraege`; Feld-Exits rufen `IEheAktionen` direkt. Besitzt weiter das VM fuer Titel/Zeilen, keine BDE. Acht Frame-Tests in `Tests/TestEheFrame.pas` |
+| Ehe-Tab (W3 + Fehlerkorrektur, Folgeumbau 2026-12-13) | `AHNEheVerdrahtung.pas` | `VerdrahteEheSignale` | Verbindet Host-Titel-/Zeilenlisten mit dem VM und VM-Ausgaben mit der View; Exit-Aufrufe laufen direkt ueber `IEheAktionen` statt VM-Aktionsliste. |
+| Auswahl (bewusste Abweichung, Folgeumbau 2026-12-13) | `ViewModels/AHNAuswahlVM.pas` | `TAuswahlViewModel` | Reine Regeln des Inline-Filters: `SuchauftragAus` (Zahl > 0 → `FindKey`, sonst `FindNearest` im Index `geba`), `Namensteil` mit `UmlautObercase`, `gIntWert14` nur am ersten EditExit; keine Controls/Forms/BDE/Events. Frame `AHNAuswahl.pas`; Listen- und Verdrahtungsunits entfernt. |
+| Auswahl (bewusste Abweichung, Folgeumbau 2026-12-13) | `AHNAuswahlAktionen.pas` | `IAuswahlAktionen`, `TAuswahlSuchauftrag`, `AUSWAHL_INDEX_NAME` | Senderloser Fachvertrag fuer Suche, Trefferuebernahme, Buchstabennavigation und Schliessen; neutrale Werte fuer die pure Suchregel. `Form3` bleibt fuer andere Modal-Aufrufer unveraendert. |
 
 Beim Umbenennen einer View-Unit ist die jeweilige ViewModel-Unit mit zu prüfen, aber nicht automatisch mitzubenennen: Die Datei- und Klassennamen des ViewModels bekommen eigene fachliche Namen und müssen ihre tatsächlichen Verbraucher berücksichtigen. In B2.4 sind die vier ViewModel-Dateien fachlich benannt worden; die ViewModel-Klassen behalten ihre Originalnamen, damit `Tests/TestViewModel.pas` und die querverweisenden Kommentare lesbar bleiben.
 
 ## Erzeugungs- und Streamingverträge
+
+**Ehe-Architekturpilot:** `AHNEhe.pas` / `Forms/Ehe.dfm`: `StringGrid3` →
+`grdPartner`, `GitterKlick` → `grdPartnerClick`, neue `dscEhe` für alle zwölf
+DB-Controls. `AHNEheSignale.pas` definiert `IEheAktionen` fuer Partnerauswahl
+und Feld-Exits. Der Host behält den
+Alias `StringGrid3` und den Originaleinstieg `StringGrid3Click` (`005E9118`),
+implementiert die Auswahl per Partnernummer und übergibt nur `Table5` an den
+Frame. `AHNEheVerdrahtung.pas` bleibt für Titel und Zeilen zuständig; die
+sechs Feld-Exits laufen jetzt direkt senderlos ueber `EheFeldVerlassen`.
+Keine Unit-Pfade wurden in diesem Pilot verschoben.
+
+**Text-Folgeumbau:** `Units/AHNTextVM.pas` → `ViewModels/AHNTextVM.pas`.
+`Units/AHNTextSignale.pas` und `Units/AHNTextVerdrahtung.pas` entfallen;
+der senderlose Vertrag steht in `Units/AHNTextAktionen.pas`. Im Frame werden
+`DBMemo1` → `dbmKommentar`, `Label21` → `lblTextTitel` und `MemoExit` →
+`dbmKommentarExit`; `dscKommentar` ist die neue lokale Datenquelle.
+Alias und Adress-Wrapper im Host bleiben.
+
+**Adress-Folgeumbau:** `AHNAdresseVM.pas` liegt nun unter `ViewModels/`.
+`AHNAdresseSignale.pas` und `AHNAdresseVerdrahtung.pas` entfallen; der
+einzige fachliche Vertrag steht in `Units/AHNAdresseAktionen.pas`. Die 30
+Alt-/Neu-Bezeichner stehen paarweise in `Tests/TestAdresse.pas`. Im Host
+bleiben `DBEdit1` (`//7FC`) und `ComboBox26` (`//8AC`) als Aliase für
+`dbeTelefon` bzw. `cmbAdressort` bestehen.
 
 - `AHNWIN51.dpr` enthält die Anwendungs-Units (historisch Unit1 bis Unit40, aktive Dateien `AHN*.pas`). Das Datenmodul wird zuerst erzeugt, dann die Formulare in der dort festgehaltenen Reihenfolge — die 35 `CreateForm`-Aufrufe sind nach B2.5 bytegleich geblieben. DFM-Ressourcen können beim Streamen globale Datenquellen wie `DataModule2.DataSource1` dereferenzieren; der globale Instanzname `DataModule2` bleibt trotz `Datenmodul.dfm` unverändert.
 - Unit8 / `Form8` ist der Splashscreen und wird durch `AHNStart.SplashZeigen` **vor** der Formularsequenz erzeugt. Die Hauptform schließt ihn im Create-Pfad.

@@ -37,6 +37,7 @@ object GeschwisterFrame: TGeschwisterFrame
     ScrollBars = ssVertical
     ShowHint = True
     TabOrder = 0
+    PopupMenu = pmnGeschwister
     OnDblClick = GeschwisterDoppelklick
     ColWidths = (
       54
@@ -44,5 +45,18 @@ object GeschwisterFrame: TGeschwisterFrame
       64
       64
       33)
+  end
+  object pmnGeschwister: TPopupMenu
+    OnPopup = pmnGeschwisterPopup
+    Left = 616
+    Top = 79
+    object mniBruderHinzufuegen: TMenuItem
+      Caption = 'Bruder hinzuf'#252'gen'
+      OnClick = BruderHinzufuegenClick
+    end
+    object mniSchwesterHinzufuegen: TMenuItem
+      Caption = 'Schwester hinzuf'#252'gen'
+      OnClick = SchwesterHinzufuegenClick
+    end
   end
 end

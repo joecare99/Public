@@ -4,12 +4,16 @@ object TextFrame: TTextFrame
   Width = 792
   Height = 500
   TabOrder = 0
-  object DBMemo1: TDBMemo
+  object dscKommentar: TDataSource
+  end
+  object dbmKommentar: TDBMemo
     Left = 48
     Top = 40
     Width = 617
     Height = 433
     Hint = 'Zeilenumbruch mit [Strg][Eingabetaste]'
+    DataField = 'Kommentar'
+    DataSource = dscKommentar
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -21,9 +25,9 @@ object TextFrame: TTextFrame
     ShowHint = True
     TabOrder = 0
     WantTabs = True
-    OnExit = MemoExit
+    OnExit = dbmKommentarExit
   end
-  object Label21: TLabel
+  object lblTextTitel: TLabel
     Left = 48
     Top = 11
     Width = 3

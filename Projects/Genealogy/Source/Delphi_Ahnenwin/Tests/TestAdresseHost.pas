@@ -1,109 +1,117 @@
 unit TestAdresseHost;
 
-{ W3-Fortsetzung: Host-Gate im AHNGoldenTests-Rumpf.
-
-  TForm1 und DataModule2 stammen aus ihren echten DFMs auf einer frischen
-  Temp-Kopie der M12-Fixture. Geprueft werden der DFM-Einbau des
-  Adress-Frames, die vom Host injizierte Datenbindung, die adresskompatiblen
-  Aliase, der echte Tab-Eintritt und die vollstaendige Ereigniskette
-  (Schritt 4). Der Host wird dabei nie als Besitzer des ViewModels behandelt. }
-
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, DBCtrls,
-  AHNAdresse;
+  TestFramework, DB;
 
 type
   TAdresseHostTests = class(TTestCase)
+  private
+    procedure StoppePosting(ADataSet: TDataSet);
   published
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabEintrittSetztTitel;
-    procedure TestAdressWrapperIstVerdrahtet;
+    procedure TestOrtExitErreichtAdressfeld;
   end;
 
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNAdresseVM, AHNAdresseSignale;
+  SysUtils, AHNAdresse, AHNAdresseVM, AHNDatenmodul, AHNHauptfenster;
+
+type
+  EAdressPostingProbe = class(Exception);
 
 procedure TAdresseHostTests.TestFrameDfmUndDatenbindung;
 var
   frame: TAdresseFrame;
-  titel: TAdresseTitelEreignis;
-  textHandler: TAdresseTextEreignis;
-  vmTitel: TAdresseTitelEreignis;
 begin
-  Check(Form1.FindComponent('AdresseFrame') is TAdresseFrame,
-    'Hauptformular hostet TAdresseFrame');
-  frame := Form1.FindComponent('AdresseFrame') as TAdresseFrame;
-  Check(Form1.DBEdit1 = frame.DBEdit1, 'DBEdit1-Alias zeigt auf das Frame-Edit');
-  Check(Form1.ComboBox26 = frame.ComboBox26,
-    'ComboBox26-Alias zeigt auf die Frame-Kombo');
-  Check(frame.DBEdit64.DataSource = DataModule2.DataSource1,
-    'Host hat DataSource1 injiziert');
-  Check(frame.DBEdit64.DataField = 'Adr1', 'Adr1 injiziert');
-  Check(frame.DBEdit65.DataField = 'Adr2', 'Adr2 injiziert');
-  Check(frame.DBEdit66.DataField = 'PLZ', 'PLZ injiziert');
-  Check(frame.DBEdit68.DataField = 'Adrzus', 'Adrzus injiziert');
-  Check(frame.DBEdit1.DataField = 'Tel', 'Tel injiziert');
-  Check(frame.DBEdit11.DataField = 'Ema', 'Ema injiziert');
-  Check(frame.DBEdit15.DataField = 'Ur', 'Ur injiziert');
-  { Schritt 4: der Host besitzt nur seine Titel-Liste; das VM abonniert sie
-    und der View abonniert die Aktionsliste des VMs. }
-  Check(Assigned(Form1.AdresseTitelEreignisse),
-    'Host besitzt eine Abonnentenliste fuer Titel-Rohdaten');
-  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
-  if Assigned(frame.VM) then
-  begin
-    titel := frame.VM.TitelEingetroffen;
-    vmTitel := titel;
-    textHandler := frame.ViewTitelAusfuehren;
-    Check(Form1.AdresseTitelEreignisse.Enthaelt(
-      TMethod(titel).Code, TMethod(titel).Data),
-      'Das VM steht in der Host-Titelliste');
-    Check(frame.VM.AktionTexte.Enthaelt(
-      TMethod(textHandler).Code, TMethod(textHandler).Data),
-      'Der View steht in der Titel-Aktionsliste');
-    Check(TMethod(vmTitel).Code <> nil, 'Abonnenten nutzen echte TMethod-Zeiger');
-  end;
+  Check(Form1.FindComponent('AdresseFrame') is TAdresseFrame);
+  frame := Form1.AdresseFrame;
+  Check(Form1.DBEdit1 = frame.dbeTelefon, 'Offset-Alias Telefon');
+  Check(Form1.ComboBox26 = frame.cmbAdressort, 'Offset-Alias Adressort');
+  Check(frame.dscAdresse.DataSet = DataModule2.Table1);
+  Check(frame.dbeAnschrift1.Field = DataModule2.Table1Adr1);
+  Check(frame.dbeAnschrift2.Field = DataModule2.Table1Adr2);
+  Check(frame.dbePostleitzahl.Field = DataModule2.Table1PLZ);
+  Check(frame.dbeAdresszusatz.Field = DataModule2.Table1Adrzus);
+  Check(frame.dbeTelefon.Field = DataModule2.Table1Tel);
+  Check(frame.dbeEmail.Field = DataModule2.Table1Ema);
+  Check(frame.dbeWebAdresse.Field = DataModule2.Table1Ur);
 end;
 
 procedure TAdresseHostTests.TestTabEintrittSetztTitel;
 var
-  frame: TAdresseFrame;
   erwartet: string;
 begin
-  frame := Form1.FindComponent('AdresseFrame') as TAdresseFrame;
-  Check(Assigned(frame), 'Frame vorhanden');
-  if not Assigned(frame) then
-    Exit;
   Form1.TabSheet8Enter(nil);
   erwartet := TAdresseViewModel.Titel(DataModule2.Table1Name.AsString,
     DataModule2.Table1Vornamen.AsString);
-  CheckEquals(erwartet, frame.Label78.Caption,
-    'Titel ueber die Kette aus den echten Daten und der Originalregel');
+  CheckEquals(erwartet, Form1.AdresseFrame.lblAdresseTitel.Caption);
 end;
 
-procedure TAdresseHostTests.TestAdressWrapperIstVerdrahtet;
-var
-  frame: TAdresseFrame;
-  erwartet: TAdresseOrtExitEreignis;
+procedure TAdresseHostTests.StoppePosting(ADataSet: TDataSet);
 begin
-  frame := Form1.FindComponent('AdresseFrame') as TAdresseFrame;
-  Check(Assigned(frame), 'Frame vorhanden');
-  if not Assigned(frame) then
-    Exit;
-  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
-  if not Assigned(frame.VM) then
-    Exit;
-  erwartet := Form1.ComboBox4Exit;
-  { Der Host registriert seinen BDE-Handler auf der Aktionsliste des VMs;
-    der direkte Callback auf dem Frame gibt es nicht mehr. }
-  Check(frame.VM.AktionOrtExits.Enthaelt(TMethod(erwartet).Code,
-    TMethod(erwartet).Data), 'ComboBox4Exit ist der Host-Abonnent');
-  Check(TMethod(erwartet).Data = Form1,
-    'Der Handler gehoert zur Form1-Instanz');
+  raise EAdressPostingProbe.Create('Adressort vor Post pruefen');
+end;
+
+procedure TAdresseHostTests.TestOrtExitErreichtAdressfeld;
+const
+  ProbeOrt = 'Testort';
+var
+  table: TDataSet;
+  vorher: TDataSetNotifyEvent;
+  alterOrtText, alterOrt: string;
+  alterSatz: Integer;
+  erreicht: Boolean;
+begin
+  table := DataModule2.Table1;
+  if table.State = dsEdit then
+    table.Cancel;
+  Check(table.State = dsBrowse, 'Fixture muss im Browse-Modus sein');
+  alterSatz := DataModule2.Table1Nummer.AsInteger;
+  alterOrtText := Form1.AdresseFrame.cmbAdressort.Text;
+  vorher := table.BeforePost;
+  try
+    Check(table.Locate('Nummer', 1, []), 'Person 1 in M12');
+    alterOrt := DataModule2.Table1Ort.AsString;
+    Check(alterOrt <> ProbeOrt, 'Probe unterscheidet sich von den Fixture-Daten');
+    { Der Legacy-Handler funktioniert fuer mehrere Felder. Fuer die
+      unveraenderte Adresse muessen auch seine anderen Combos synchron sein. }
+    Form1.anzeigen;
+    Form1.ComboBox4.Text := DataModule2.Table1Name.AsString;
+    Form1.ComboBox10.Text := DataModule2.Table1Name.AsString;
+    Form1.ComboBox6.Text := DataModule2.Table1Gebort.AsString;
+    Form1.ComboBox7.Text := DataModule2.Table1Taufort.AsString;
+    Form1.ComboBox8.Text := DataModule2.Table1Stort.AsString;
+    Form1.ComboBox9.Text := DataModule2.Table1Begort.AsString;
+    Form1.ComboBox16.Text := Form1.ComboBox6.Text;
+    Form1.ComboBox17.Text := Form1.ComboBox7.Text;
+    Form1.ComboBox18.Text := Form1.ComboBox8.Text;
+    Form1.ComboBox19.Text := Form1.ComboBox9.Text;
+    Form1.AdresseFrame.cmbAdressort.Text := alterOrt;
+    table.BeforePost := StoppePosting;
+    Form1.AdresseFrame.cmbAdressort.OnExit(Form1.AdresseFrame.cmbAdressort);
+
+    Form1.AdresseFrame.cmbAdressort.Text := ProbeOrt;
+    erreicht := False;
+    try
+      Form1.AdresseFrame.cmbAdressort.OnExit(Form1.AdresseFrame.cmbAdressort);
+    except
+      on E: EAdressPostingProbe do erreicht := True;
+    end;
+    Check(erreicht, 'Legacy-Handler hat Post erreicht');
+    CheckEquals(ProbeOrt, DataModule2.Table1Ort.AsString, 'Richtiges Ortsfeld');
+    table.Cancel;
+    CheckEquals(alterOrt, DataModule2.Table1Ort.AsString, 'Nicht gespeichert');
+  finally
+    table.Cancel;
+    table.BeforePost := vorher;
+    table.Locate('Nummer', alterSatz, []);
+    Form1.anzeigen;
+    Form1.AdresseFrame.cmbAdressort.Text := alterOrtText;
+  end;
 end;
 
 initialization

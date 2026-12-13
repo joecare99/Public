@@ -20,6 +20,7 @@ Original-Binary zu verlieren:
 | `lbl` | TLabel | `lblGenerationen` |
 | `edt` | TEdit | `edtGenerationen` |
 | `mem` | TMemo | `memKommentar` |
+| `dbm` | TDBMemo | `dbmKommentar` |
 | `chk` | TCheckBox | `chkQuellen` |
 | `rad` | TRadioButton | `radAlleMarkieren` |
 | `cmb` | TComboBox | `cmbListenart` |
@@ -237,11 +238,13 @@ gegen das Original bleibt offen.
 **W3 Folgeschritt (2026-12-10):** `TabSheet5` („Geschwister") hostet
 `TGeschwisterFrame` (`Units/AHNGeschwister.pas`, `Forms/Geschwister.dfm`).
 Der Frame besitzt `Label26` und `StringGrid4` samt Titelzentrierung,
-Leeren/Schreiben der Grid-Zellen und dem Doppelklick; der Host reicht den
-Kontext explizit und behält die BDE-Lesezugriffe sowie den
+Leeren/Schreiben der Grid-Zellen und den Doppelklick; die Auswahl geht
+senderlos ueber `IGeschwisterAktionen`. Der Host reicht den Kontext explizit
+und behält die BDE-Lesezugriffe sowie den
 `FindKey`/`anzeigen`-Pfad (`GeschwisterPersonOeffnen`). Die reine
-Aufbereitung (Titel, 6-Ziffern-Ketten, G/H-Kennung, fünf Spaltenwerte,
-Nummernzellentest) liegt im neuen `Units/AHNGeschwisterVM.pas`. Die
+Aufbereitung (Titel, 6-Ziffern-Ketten, G/H-Kennung, fünf Spaltenwerte)
+liegt im neuen `Units/AHNGeschwisterVM.pas`; der Nummernzellentest liegt
+beim Frame. Die
 ursprünglichen Form1-Felder und Adresskommentare `//474`, `//478` sind in
 den Frame gewandert; `TForm1.StringGrid4DblClick` und `TabSheet5Enter`
 bleiben als adress-/DFM-kompatible Wrapper. `Tests/TestGeschwister.pas`
@@ -266,18 +269,18 @@ querverweisenden `Form1.DBMemo1`-Zugriffe in `AHNFamilienblattParameter`,
 (drei Golden-Fälle) sichern DFM, Datenbindung, Titel und Wrapper-Kette.
 Kein visueller Originalvergleich dieses Tabs; E1 bleibt getrennt.
 
-**W3 Folgeschritt 3 (2026-12-10):** `TabSheet7` (versteckte Suche) hostet
-`TSucheFrame` (`Units/AHNSuche.pas`, `Forms/Suche.dfm`) mit `Label27` und
-`DBGrid2`; `TabSheet8` („Adresse") hostet `TAdresseFrame`
+**W3 Folgeschritt 3 (2026-12-10; Such-Bindung/Titel/Doppelklick unten aktualisiert):** `TabSheet7` (versteckte Suche) hostet
+`TSucheFrame` (`Units/AHNSuche.pas`, `Forms/Suche.dfm`) mit nun fachlich
+benanntem `lblSuchTitel` und `grdSuchtreffer`; `TabSheet8` („Adresse") hostet `TAdresseFrame`
 (`Units/AHNAdresse.pas`, `Forms/Adresse.dfm`) mit `Label78`, `Panel2` und
 dessen 28 Untercontrols. Beide Frames sind reine Views ohne `Form1`-Zugriff
-und ohne `DataModule2`. Die reinen Regeln liegen in `Units/AHNSucheVM.pas`
+und ohne `DataModule2`. Die reinen Regeln liegen in `ViewModels/AHNSucheVM.pas`
 (Indexname `namgeb` und die fünf Titelformen „Ist … blutsverwandt mit:",
 „Verbindung von …", „Kind von … u. …", „Vater von …", „Mutter von …") und
 `Units/AHNAdresseVM.pas` („Adresse von: " plus UpperCase-Name und Vorname,
-mit dem Leerzeichen auch bei leerem Vornamen). Der Host injiziert
-`DataSource9` bzw. `DataSource1` und alle sieben `DataField`-Werte in
-`VerdrahteSucheFrame`/`VerdrahteAdresseFrame`; die BDE-Pfade
+mit dem Leerzeichen auch bei leerem Vornamen). Der Host bindet die vorhandene
+`Table9` einmal an `dscSuche` und injiziert `DataSource1` bzw. alle sieben
+`DataField`-Werte in `VerdrahteAdresseFrame`; die BDE-Pfade
 `TabSheet7Enter`, `DBGrid2DblClick` und `ComboBox4Exit` bleiben als
 adresskompatible Wrapper. `DBGrid2` (//488), `DBEdit1` (//7FC) und
 `ComboBox26` (//8AC) bleiben als Aliase im Host, weil sie aus weiteren
@@ -289,8 +292,8 @@ nicht aufgerufen: er ruft `DBGrid2.SetFocus` auf einem unsichtbaren Tab und
 würfe dort `EInvalidOperation`; stattdessen wird die DFM-Verdrahtung geprüft.
 Kein visueller Originalvergleich; E1 bleibt getrennt.
 
-**W3-Zielarchitektur (2026-12-10, schrittweise):** Die Endfassung ist
-streng ereignisgetrennt. Der **Host ändert nur seinen eigenen Zustand** und
+**W3-Zielarchitektur (2026-12-10, schrittweise; nicht auf alle Tabs gleich anzuwenden):** Das bisherige Zielbild war
+streng ereignisgetrennt: der **Host ändert nur seinen eigenen Zustand** und
 meldet Änderungen über ein Ereignis; er kennt kein ViewModel. Das
 **ViewModel abonniert diese Ereignisse**, berechnet die Folge Zustände und
 meldet View-Aktionen über ein eigenes Ereignis; es kennt den View nicht.
@@ -301,7 +304,7 @@ die Felder einer anderen Klasse an, sondern ausschließlich über Methoden
 bzw. Ereignisse. Die Migration läuft tabweise und dokumentiert jeden
 Schritt; die noch direkten Zugriffe sind Ablaufschuld.
 
-**Schritt 1 (Suche, `SetFocus`):** Neu `Units/AHNSucheSignale.pas` mit den
+**Schritt 1 (Suche, `SetFocus`; historisch, ersetzt im Such-Folgeumbau):** Neu `Units/AHNSucheSignale.pas` mit den
 neutralen Typen `TSucheZustand`/`TSucheZustandEreignis` und
 `TSucheAktion`/`TSucheAktionEreignis`. `TForm1` hat nur noch
 `OnSucheZustand` und `MeldeSucheZustand`; die drei `DBGrid2.SetFocus`-Stellen
@@ -315,7 +318,7 @@ bisherigen Host-Wrappern und wurden in Schritt 3 abgelöst.
 `Tests/TestSuche.pas` (zwei neue Fälle) und `Tests/TestSucheHost.pas`
 (prüft die Ereigniskette per `TMethod`) sichern den Übergang.
 
-**Schritt 2 (Abonnentenlisten):** Delphi-Methoden-Events sind 1:1; für
+**Schritt 2 (Abonnentenlisten; historisch, entfernt im Such-Folgeumbau):** Delphi-Methoden-Events sind 1:1; für
 mehrere Abonnenten und eine saubere Deaktivierung reicht ein `TMethod`
 nicht aus. Neu `Units/AHNEreignisListe.pas` mit `TMulticastEreignis` als
 wiederverwendbarer Liste (`Abonnieren`, `Abbestellen`, `Enthaelt`, `Anzahl`,
@@ -334,7 +337,7 @@ streamenden Komponenten. Ein neuer Fall in `Tests/TestSuche.pas` prüft
 Abonnement, Abbestellung und Benachrichtigung; das Golden-Gate
 prüft beide Listen per `TMethod`-Vergleich.
 
-**Schritt 3 (Suche, Titel/DataSource/Doppelklick):** Die verbleibenden
+**Schritt 3 (Suche, Titel/DataSource/Doppelklick; historisch, entfernt im Such-Folgeumbau):** Die verbleibenden
 direkten Host-Zugriffe auf den Such-View sind entfernt. `AHNSucheSignale.pas`
 enthält jetzt die neutrale Indexkonstante `SUCHE_INDEX_NAME = 'namgeb'`
 (Host und VM nutzen sie, ohne sich zu kennen), `TSucheTitelArt` mit den
@@ -359,7 +362,20 @@ bestellt sich in `Destroy` von allen vier fremden Listen ab. Vier neue
 Fälle in `Tests/TestSuche.pas` und das erweiterte Golden-Gate
 (`Tests/TestSucheHost.pas`) prüfen die komplette Kette per `TMethod`.
 
-**Schritt 4 (Adresse, Titel/Ort-Exit):** Das letzte direkte Event des Hosts
+**Such-Frame-Folgeumbau:** Die Titel-/Quellen-/Fokus-/Klick-Ereignisketten
+sind entfernt. `Forms/Suche.dfm` bindet `grdSuchtreffer` an die lokale
+`dscSuche`; der Host bindet das bestehende `Table9` genau einmal. Die
+Titelregeln liegen in `ViewModels/AHNSucheVM.pas`, der Host setzt den Titel
+über einen schmalen Frame-Aufruf; Fokus ist ebenfalls ein lokaler Frame-Aufruf.
+Der Grid-Doppelklick ruft senderlos `ISucheAktionen.SuchtrefferAuswaehlen`;
+der Host passt das auf den vorhandenen BDE-Handler an. Der Offset-Alias
+`DBGrid2` bleibt erhalten. `AHNSucheSignale` und `AHNSucheVerdrahtung` sind
+entfernt. Der aktualisierte Testnachweis steht in
+`Referenz-Testmatrix.md#folgeumbau-such-frame`. Coverage verwendet den
+Vereinigungslauf aus DUnit und Golden; `Table9`-Binding und Index-/Fokuspfad
+liegen im Host-Gate.
+
+**Schritt 4 (Adresse, Titel/Ort-Exit; historisch, siehe Folgeumbau unten):** Das letzte direkte Event des Hosts
 auf einem Frame (`AdresseFrame.OnOrtExit := ComboBox4Exit`) und der
 `SetzeTitel`-Aufruf in `TabSheet8Enter` sind entfernt. Neu ist
 `Units/AHNAdresseSignale.pas` mit `TAdresseTitelListe` (Rohdaten Name und
@@ -380,7 +396,7 @@ das ViewModel von beiden fremden Listen; `TForm1.Destroy` gibt
 `Tests/TestAdresse.pas` und das erweiterte Golden-Gate
 (`Tests/TestAdresseHost.pas`) prüfen die Kette per `TMethod`.
 
-**Schritt 5 (Text, Titel/Memo-Exit):** Auch im Text-Tab verbanden zwei
+**Schritt 5 (Text, Titel/Memo-Exit; historisch, siehe Folgeumbau unten):** Auch im Text-Tab verbanden zwei
 direkte Member-Zugriffe Host und View: der `SetzeTitel`-Aufruf in
 `TabSheet6Enter` und die Zuweisung
 `TextFrame.OnMemoExit := TextMemoVerlassen` in `VerdrahteTextFrame`.
@@ -412,11 +428,11 @@ Drei neue Fälle in `Tests/TestText.pas` (
 (`Tests/TestTextHost.pas`, nun vier Fälle) prüfen die Kette per
 `TMethod` sowie mit einer Live-Probe (Memo-Exit ⇒ Speicherver).
 
-**Schritt 6 (Geschwister, Titel/Zeilen/Leerung/Geometrie/Doppelklick):** Als
-letzter der nachgezogenen Tabs laufen jetzt alle sechs Ereigniswege des
-Geschwister-Frames ueber die Kette Host -> Ereignis -> ViewModel -> Aktion ->
-View. `Units/AHNGeschwisterSignale.pas` enthaelt die 13 neutralen, typisierten
-Abonnentenlisten, den Datensatz `TGeschwisterZeile` und die kettenneutrale
+**Schritt 6 (Geschwister, Titel/Zeilen/Leerung/Geometrie; Doppelklick-Folgeumbau):**
+Titel, Zeilen, Leerung und Geometrie laufen ueber die Kette Host -> Ereignis ->
+ViewModel -> Aktion -> View. `Units/AHNGeschwisterSignale.pas` enthaelt acht
+neutrale, typisierte Abonnentenlisten, den Datensatz `TGeschwisterZeile`
+und die kettenneutrale
 `AnhaengeNummerKette`; keine dieser Typen kennt Host, VM oder View. Der Host
 besitzt die sechs Listen und meldet in `FormCreate`/`TabSheet5Enter` nur
 Rohdaten (`MeldeGeschwisterTitel`, `MeldeGeschwisterZeilen`, Leerung,
@@ -424,22 +440,28 @@ Rohdaten (`MeldeGeschwisterTitel`, `MeldeGeschwisterZeilen`, Leerung,
 ViewModel baut den Titel, die sechsstelligen Nummernketten und die G/H/S-
 Kennung (als Klassenmethode; das lokale `kennText` vermeidet eine
 Namensueberschattung) und reicht Aktionen an den View weiter. Der
-Doppelklick laeuft zurueck View -> VM -> Host (`GeschwisterPersonOeffnen`
-mit `StrToInt`/`FindKey`/`anzeigen`), der Sender bleibt wie im alten
-Host-Callback der Frame. `TForm1.VerdrahteGeschwisterFrame` (in `FormCreate`)
-ruft `VerdrahteGeschwisterSignale`; `AHNGeschwisterVerdrahtung.pas` ist die
+Doppelklick prueft im Frame die Originalregel `Zelle > ' '` und ruft dann
+senderlos `IGeschwisterAktionen.GeschwisterAuswaehlen` auf. Der Host erledigt
+weiterhin `FindKey`/Tabwechsel/`anzeigen`; `GeschwisterPersonOeffnen(Sender, ..)`
+bleibt als Kompatibilitaetseinstieg erhalten.
+`TForm1.VerdrahteGeschwisterFrame` (in `FormCreate`) ruft
+`VerdrahteGeschwisterSignale`; `AHNGeschwisterVerdrahtung.pas` ist die
 einzige Einheit, die Host, ViewModel und View kennt. `FormCreate` replays die
 originale Spaltenbreiten-Ableitung aus der Grid-Breite (Faktoren
 1.3/4.5/1.2/1.2/1.5), deshalb prueft das Host-Gate die Live-Werte und das
 reine Frame-Gate die im DFM abgelegten Werte (54/245/64/64/33). Die
 abonnierten Listen gehoeren dem ViewModel (`TMethod(...).Data = frame.VM`),
-nicht dem Host; Frame und VM bestellen sich vor der Deaktivierung ab. Sechs
-neue Faelle in `Tests/TestGeschwister.pas` und das auf fünf Fälle erweiterte
-`Tests/TestGeschwisterHost.pas` (fünf Fälle) sichern Titelkette, Zeilen, Leerung,
-Geometrie-Replay, Zeilenhöhe und Doppelklick per `TMethod` und Live-Probe.
+nicht dem Host; Frame und VM bestellen sich vor der Deaktivierung ab. Das
+Frame-Gate (`Tests/TestGeschwister.pas`, 13 Faelle) und das Host-Gate
+(`Tests/TestGeschwisterHost.pas`, sechs Faelle) sichern Titelkette, Zeilen,
+Leerung, Geometrie-Replay und Zeilenhoehe. Der Folgeumbau testet den senderlosen
+Doppelklick-Filter im Frame-Mock und den echten Hostpfad im Golden-Test.
 Wie in allen W3-Schritten wird `TabSheet7Enter` im Golden-Rumpf nicht
 aufgerufen (`EInvalidOperation` durch `DBGrid2.SetFocus` auf dem
-versteckten Tab).
+versteckten Tab). Aktueller Folgeumbau-Gate-Stand (2026-12-13):
+**234 DUnit + 38 Golden**, Build SUCCESS, StreamCheck 47/47,
+`checkimpl.py` 0; `checkevents.py` meldet nur den bekannten
+`UpDown1Click`-Befund.
 
 **Schritt 7 (Bildergalerie, 2026-12-12):** Mit der Bildergalerie ist der
 letzte der nachgezogenen Tabs auf die Ereigniskette umgestellt. Neu sind
@@ -494,6 +516,88 @@ scheiterte zunaechst mit `E2003 DatumPruefMeldung`. `tests.cmd`:
 **200 Unit-Tests + 23 Golden-Tests, 0 Fehler**; Build SUCCESS;
 StreamCheck 45/45; statische Checks 0/0 (nur `UpDown1Click`).
 
+**Bewusste Abweichung vom Original, Auswahl-Filter (2026-12-13; vereinfacht 2026-12-13):** Der
+skalierte Modal-Dialog `Form3` beim Wechsel auf den 1. Tab `Auswahl`
+(`TabSheet1Show` @0060EAF0, `TabSheet1MouseDown` @005E62D4) wird im Tab-Pfad
+durch ein dauerhaftes 40 px hohes `panFilter` im neuen `TAuswahlFrame`
+ersetzt; das `DBGrid1` wandert mit in den Frame. Der Host besitzt weiter die
+BDE-Schritte, aber die Auswahl-spezifischen Ereignislisten und Verdrahtungs-Unit
+sind entfernt: Aktivierung leert Felder, setzt den Fokus und refresht das Grid
+direkt im Frame; Suche, Trefferuebernahme, Buchstabennavigation und Escape
+laufen senderlos ueber `IAuswahlAktionen`. Die unveraenderten Suchregeln
+(`SuchauftragAus`, `FindKey`/`FindNearest`, `gIntWert14` nur am ersten EditExit)
+liegen als pure Funktionen in `ViewModels/AHNAuswahlVM.pas`. `dscAuswahl` ist
+lokal im Frame-DFM und bindet genau einmal an das vorhandene `Table9`; es wird
+kein zweiter BDE-Cursor angelegt. `Form3` bleibt fuer die acht uebrigen
+`ShowModal`-Aufrufer (u. a. `Verwandtschaft1Click`, Vater/Mutter) erhalten;
+die Abweichung betrifft ausschliesslich den Tab-Pfad. Sie ist bewusst und
+ohne E1-Gleichheitsbehauptung dokumentiert (`Restplan.md`, `Recon-Notizen.md`).
+`tests.cmd`: **236 Unit-Tests + 36 Golden-Tests, 0 Fehler**; Build SUCCESS;
+StreamCheck 47/47; `checkimpl.py` 0; `checkevents.py` nur der bekannte
+`UpDown1Click`-Befund. Kein visueller Originalvergleich; E1 bleibt getrennt.
+
+**O1, Schritt 13 (2026-12-13):** Zweiter Fall des optionalen Backlogs O1.
+Die lokale Funktion `sub_005D7C50` des Originals (`Wochentag`) ist als pure
+Service-Funktion `AHNHelpers.WochentagName(const ADatum: AnsiString):
+AnsiString` in die Model-/Service-Schicht ueberfuehrt: sie bildet ein
+deutsches Datum `Tag.Monat.Jahr` ueber `StrToDate`/`DayOfWeek` auf
+`So`..`Sa` ab und liefert bei nicht lesbarem Datum `''`. Nur der
+`var`-Parameter wurde in ein Funktionsergebnis ueberfuehrt (gleiches Muster
+wie `DatumPruefMeldung`); die Originalabbildung selbst ist unveraendert.
+Die sieben wrappers `wt33`..`wt39` (32 Ruferstellen) rufen jetzt den
+Service; BDE-Leszugriffe, die Jahres-Leerpruefung und die
+`LabelXX.Visible`/`Caption`-Zuweisungen bleiben ausdruecklich im Host —
+keine Fachregel im Code-Behind, kein Host-/View-Bezug im Service. Der
+Regressionstest `Tests/TestWochentag.pas` (acht Faelle, deutsches Datumsformat
+in `SetUp`/`TearDown`) stand vor der Implementierung und scheiterte
+zunaechst mit `E2003 WochentagName`. `tests.cmd`: **228 Unit-Tests +
+28 Golden-Tests, 0 Fehler**; Build SUCCESS; StreamCheck 46/46; statische
+Checks 0/0 (nur `UpDown1Click`).
+
+**O1, Schritt 14 (2026-12-13):** Dritter Fall des optionalen Backlogs O1.
+Die reine Formatierung `sub_005D39D8` (`zahl25`: `FloatToStr` des Rohwerts,
+links mit Leerzeichen auf 25 Zeichen auffuellen, `RightStr` schneidet
+laengere Strings von links ab) ist als `AHNHelpers.Zahl25(wert: Extended):
+string` in die Service-Schicht ueberfuehrt. Der Ausdruck ist 1:1 erhalten,
+einschliesslich der bewussten Abhaengigkeit vom globalen Dezimaltrenner.
+Anders als bei den beiden vorigen Faellen bleibt der lokale Wrapper `zahl25`
+erhalten — genau wie die Nachbarn `zahl6` und `datumNormalisieren` —, damit
+die drei historischen Ruferstellen in der Kek-Ausgabe unberuehrt bleiben.
+Kein Host-/View-Bezug im Service, keine Fachregel im Code-Behind. Der
+Regressionstest `Tests/TestZahl25.pas` (fuenf Faelle, `DecimalSeparator` in
+`SetUp`/`TearDown` auf `','` gesetzt) stand vor der Implementierung und
+scheiterte zunaechst mit `E2003 Zahl25`. `tests.cmd`: **233 Unit-Tests +
+28 Golden-Tests, 0 Fehler**; Build SUCCESS; StreamCheck 46/46; statische
+Checks 0/0 (nur `UpDown1Click`).
+
+**W3 + Fehlerkorrektur, Ehe-Tab (2026-12-13; Exit-Vertrag vereinfacht):** Der 4. Tab `Ehen u.a.`
+ist als `TEheFrame` (`Forms/Ehe.dfm`, `Units/AHNEhe.pas`, 37 Controls
+plus lokale DataSource)
+ausgelagert. Titel und Zeilen laufen ueber die Host-/VM-Kette: der Host meldet Titel-Rohdaten
+und die Verbindungszeilen auf eigenen Listen, das ViewModel baut den Satz
+`Verbindung(en) von : <Name> <Vorname>` und die Zielzeilen, der View setzt
+`Label67` und das Partner-Gitter selbst; Grid-Klick geht ueber `IEheAktionen`,
+und die sechs Feld-Exits laufen direkt und senderlos ueber
+`IEheAktionen.EheFeldVerlassen` auf die unveraenderten BDE-Handler.
+`AHNEheVerdrahtung.pas` verbindet weiterhin Host, VM und View fuer Titel und
+Partnerzeilen. Die sechs Feld-Exits gehen jetzt direkt und senderlos ueber
+`IEheAktionen.EheFeldVerlassen`; die Ort-/Quellenfelder tragen ihren fachlichen
+Typ statt den bisherigen VCL-Sender weiter. Das ViewModel leitet keine Exit-
+Aktionen mehr weiter. Der Frame besitzt weiter sein VM und bestellt dessen
+View-Aktionen vor der Deaktivierung ab; das Interface wird durch die VCL-
+Lebensdauer des Hosts nicht referenzgezaehlt.
+
+Gleichzeitig ist der beobachtete Fehler behoben: Das Original `ehenanz`
+(005D6604) kopiert am Ende (005D6C68..005D6D6D) `StringGrid1` Spalten 1..5
+in `StringGrid3` Spalten 0..4; dieser Block fehlte in der Rekonstruktion,
+weshalb Partner, Orte und Quellen leer blieben. Die Regel liegt jetzt als
+reine Klassenmethode `TEheViewModel.Zeilen` im Service, der Host sammelt
+die Rohzeilen, und der View schreibt die Zielzellen. Keine Produktivdaten,
+kein visueller E1-Vergleich. Urspruenglicher Lauf: **249 Unit-Tests + 33
+Golden-Tests**; nach dem Exit-Folgeumbau **235 Unit-Tests + 37 Golden-Tests**;
+Build SUCCESS; StreamCheck 47/47; `checkimpl.py` 0, bekannter `UpDown1Click`-
+Befund unveraendert.
+
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)
 und die Bildoperationen (B4.3, Service + ViewModel + View). Reine
@@ -506,6 +610,126 @@ Beleg fuer eine vollstaendige View->ViewModel->Model-Kapselung. Die M2-Sonde
 auf einer frischen Wegwerfkopie bestaetigt Personenwechsel, leere Felder und
 Familienbezuege fuer alle acht Personen; der Originalvergleich ist davon
 getrennt und bleibt in E1 blockiert.
+
+### Architekturpilot: Ehe-Frame mit lokaler DataSource und Interface
+
+- `Forms/Ehe.dfm` bindet alle elf `TDBEdit` und die `TDBComboBox` an die
+  frameeigene `dscEhe`. `DataField` steht nur noch im DFM. Der Host ruft
+  `BindeDaten(DataModule2.Table5)` einmal auf; der Frame besitzt die DataSource,
+  nicht das Dataset. `Table5` (`MRG.DB`) behält den Master-Bezug zur Person.
+  Kein zweiter Cursor, kein ClientDataSet und keine neue Speicherlogik.
+- `grdPartner` (zuvor `StringGrid3` im Frame) meldet nur die Partnernummer
+  an `IEheAktionen.VerbindungAuswaehlen`, ohne Sender, Controls oder VM im
+  Aufruf. Eine leere Zeile löst nichts aus. `TForm1` implementiert das Interface
+  über die vorhandene BDE-Suche. Der VCL-eigene Frame hält die nicht
+  referenzgezählte Host-Schnittstelle nur während seiner eigenen Lebensdauer.
+  Host-Alias `StringGrid3` und Originaleinstieg `StringGrid3Click` (`005E9118`)
+  bleiben für Altcode erhalten.
+- Titel und Partnerzeilen werden weiterhin im ViewModel aufbereitet. Die sechs
+  Feld-Exits und ihre Legacy-Handler bleiben unverändert verdrahtet. Das ist
+  bewusst ein Pilot, kein Umbau aller Frames. Interfaces sollen fachliche
+  Aufrufe ausdrücken, keine Ereignislisten oder VCL-Typen spiegeln.
+- Abnahme und Reproduktion: [Referenz-Testmatrix](Referenz-Testmatrix.md#architekturpilot-ehe).
+
+### Folgeumbau: Text-Frame ohne Ereigniskette
+
+- `TextFrame` besitzt `dscKommentar`. `dbmKommentar` ist im DFM an diese
+  Quelle und an `Kommentar` gebunden. Der Host übergibt `Table1` einmal an
+  `BindeDaten`; der Frame besitzt weder die Tabelle noch eine Kopie davon.
+- `dbmKommentarExit` ruft `ITextAktionen.KommentarVerlassen` ohne VCL-Sender
+  auf; `TForm1` behält den bisherigen `speich1`-Pfad. Der Legacy-Alias
+  `Form1.DBMemo1` bleibt für Berichte und Export, der Einstieg `DBMemo1Exit`
+  (`006180D0`) bleibt für die Rückverfolgbarkeit erhalten.
+- `TabSheet6Enter` übergibt die sechs Werte an `TextFrame.ZeigeTitel`.
+  Der Frame setzt `lblTextTitel` über die reine Titelfunktion in
+  `ViewModels/AHNTextVM.pas`. Der Text-Tab hat keine Abonnentenlisten,
+  kein ViewModel-Objekt und keine separate Verdrahtungs-Unit mehr.
+- Nachweis: [Text-Frame](Referenz-Testmatrix.md#folgeumbau-text-frame).
+
+### Folgeumbau: Adress-Frame
+
+- Alle sieben `TDBEdit` binden im DFM an die lokale `dscAdresse`. Der Host
+  übergibt einmal `DataModule2.Table1`; es gibt keinen zusätzlichen Cursor.
+  `panAdresse`, `lblAdresseTitel`, `dbeTelefon`, `cmbAdressort` und die
+  übrigen Komponenten tragen fachliche Namen. Captions und Tab-Reihenfolge
+  bleiben erhalten.
+- Der Frame berechnet den Titel synchron mit `ViewModels/AHNAdresseVM.pas`.
+  `cmbAdressortExit` ruft `IAdresseAktionen.AdressortVerlassen` ohne Sender
+  auf. Erst der Host setzt für den unveränderten Mehrfeld-Handler
+  `ComboBox4Exit` den Legacy-Sender `ComboBox26` ein. `DBEdit1` bleibt
+  ebenfalls als Alias am originalen Offset. Keine Signal- oder
+  Verdrahtungs-Unit mehr für diesen Tab.
+- Nachweis: [Adress-Frame](Referenz-Testmatrix.md#folgeumbau-adress-frame).
+
+### Bearbeiten und Details als eigene Frames
+
+Die letzten beiden direkt im Hauptformular aufgebauten Tabs sind ausgelagert:
+`TabSheet2` hostet `TBearbeitenFrame` (`Units/AHNBearbeiten.pas`,
+`Forms/Bearbeiten.dfm`), `TabSheet3` hostet `TDetailsFrame`
+(`Units/AHNDetails.pas`, `Forms/Details.dfm`). Damit haben alle neun Tabs
+einen eigenen Frame. Positionen, Tabreihenfolge und Feldnamen der 156
+verschobenen Controls bleiben erhalten.
+
+Jeder Frame besitzt eine lokale `TDataSource`, die auf das bestehende
+`DataModule2.Table1` zeigt. So teilen die Controls nicht länger dasselbe
+`TDataSource`-Objekt und es wird kein BDE-Dataset dupliziert. Die temporäre
+Adoptiveltern-Abfrage bleibt davon getrennt. Der Host behält derzeit noch
+Tabwechsel, Popupmenüs und die vorhandene Bearbeitungs- und Speicherlogik.
+`VerdrahtePersonenFrames` bindet die bestehenden VCL-Handler direkt, ohne
+neue Ereigniskette. Für Legacy-Aufrufer benötigte Control-Felder (z. B.
+`Image1` für die Galerie) zeigen auf die Controls der Frames. Die Inline-Auswahl
+und `Form3` sind davon nicht betroffen.
+
+Das Host-Gate prüft zusätzlich die Tab-Ereignisse, Originalmaße 792×500,
+Tab-Order, Popupmenüs, beide unabhängigen lokalen DataSources und die
+`DBEdit69.OnChange`-Rücksetzung; StreamCheck streamt die beiden
+Frame-Ressourcen separat. Ein eigenes ViewModel und der Abbau der
+Legacy-Control-Aliase sind Folgearbeiten. Die erkannte Ansichtsaufteilung ist
+Normalansicht mit Bild, Sprung-/Ergebnisliste und Adoptiveltern-Auswahl
+(`Query1`/`DBGrid3`); die Query-DataSource ist nicht die Personen-DataSource.
+
+Auch `TDetailsFrame` ist nicht statisch: mindestens `Normal` und
+`PersonNeuEntwurf` sind belegt. Fachliche Vorgabe für den neuen Ablauf:
+Jede neue Person wird zuerst als flüchtiger Entwurf mit expliziter Beziehung
+zur aktuellen Person erfasst: Vater, Mutter, Partner (m/w), Kind, Bruder oder
+Schwester. Der Entwurf soll in einem separaten In-Memory-DataSet (z. B.
+`TClientDataSet`) liegen. Eine zweite `TTable` auf `AWD.DB` wäre keine
+isolierte Eingabe. Der Frame besitzt dafür jetzt ein flüchtiges
+`TPersonenEntwurfViewModel` und `dscPersonenEntwurf`; die Detail-DB-Controls
+wechseln bei Entwurf auf dieses Dataset und bei Verwerfen zurück auf
+`dscDetailsPerson`. **Abbrechen** verwirft den Entwurf ohne BDE-Schreibzugriff;
+**Bestätigen** validiert und überträgt Person und Beziehung auf die bereits
+vorhandenen BDE-Datasets. `TabSheet3Exit` darf dafür nicht länger implizit
+Person/Beziehungen speichern.
+
+Der erste vertikale Schritt ist absichtlich auf Entwurf, Datenbindung,
+Abbruch und Erzeugen eines validierten `TNeuePersonAuftrag` beschränkt. Es
+gibt noch keinen BDE-Commit und die alten `neu1`-/Eltern-/Partner-/Kind-
+Menüpfade erzeugen diesen Entwurf noch nicht. Der Auftrag kann jetzt einen
+reinen `TPersonenAenderungen`-Plan für Elternverweise oder wechselseitige
+Partnerverbindungen erzeugen; auch dieser Plan führt keine BDE-Schreibzugriffe
+aus. Dabei ist `Table31` ausdrücklich der separate Adoptionseintrag (`Av`/
+`Am`): Die angefragten Beziehungen Vater/Mutter schreiben den biologischen
+Verweis in `Table1.Vater`/`Table1.Mutter`, nicht in `Table31`. Adoption bleibt
+ein eigener, noch nicht implementierter Beziehungstyp. Das verhindert, dass
+eine teilweise Umleitung den bisherigen Speicherpfad stillschweigend verändert.
+
+Die Beziehungskontexte sind nicht nur Sichtbarkeitsmodi: Vater/Mutter setzt
+einen Elternverweis der aktuellen Person; Kind setzt einen Elternverweis am
+neuen Datensatz; Partner verwendet die erwarteten wechselseitigen `Table5`-
+Verweise; Bruder/Schwester übernimmt die bekannten Elternverweise. Die
+Zuordnung und Eingabe von Geschlecht sowie Pflichtfeldern muss vor dem ersten
+persistenten Schreibschritt geklärt werden. Bestehende Einstiegspfade
+`neu1Click`, `Verbindungeinfgen1Click`, `Vatereinfgen1Click`,
+`Muttereinfgen1Click` und `Kindereinfgen1Click` liefern die aktuellen
+Verhaltensbelege; `TabSheet3Enter` und `TabSheet3Exit` belegen die
+Synchronisierung und den derzeit impliziten Speicherpfad.
+
+Abnahmekern für die spätere Implementierung: Abbruch hinterlässt weder einen
+Personensatz noch einen Beziehungseintrag; Bestätigung erzeugt die korrekte
+Person und genau die fachlich nötigen Beziehungen. Die BDE-Tabellen bleiben
+die einzige persistente Datenhaltung.
+Kein visueller Originalvergleich.
 
 ## 6. Globale Variablen (gvar_* -> sprechende Namen)
 

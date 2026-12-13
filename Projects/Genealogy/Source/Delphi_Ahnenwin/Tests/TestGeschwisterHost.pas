@@ -5,8 +5,8 @@ unit TestGeschwisterHost;
   TForm1 und DataModule2 stammen aus ihren echten DFMs auf einer frischen
   Temp-Kopie der M12-Fixture. Geprueft werden der DFM-Einbau des
   Geschwister-Frames, die sechs Host-Listen mit dem verbundenen
-  ViewModel, der echte Tab-Eintritt sowie die vollstaendige Ereigniskette
-  Titel/Zeilen/Doppelklick (Plan von W3-Schritt 6). Der Host wird nie als
+  ViewModel, der echte Tab-Eintritt sowie die Titel-/Zeilenkette und den
+  direkten senderlosen Auswahlvertrag (Plan von W3-Schritt 6). Der Host wird nie als
   Besitzer des ViewModels behandelt: der Frame besitzt es. }
 
 interface
@@ -22,6 +22,8 @@ type
     procedure TestTabEintrittSetztTitel;
     procedure TestTabEintrittZeilen;
     procedure TestKetteVerdrahtet;
+    procedure TestDoppelklickOeffnetPersonSenderlos;
+    procedure TestBruderUndSchwesterStartenFluechtigenEntwurf;
     procedure TestGeometrieLive;
   end;
 
@@ -29,7 +31,7 @@ implementation
 
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNGeschwisterVM,
-  AHNGeschwisterSignale;
+  AHNGeschwisterSignale, AHNPersonenEntwurfVM;
 
 procedure TGeschwisterHostTests.TestFrameIstImHostDfmEingebaut;
 var
@@ -40,9 +42,9 @@ var
   vmSkalieren: TGeschwisterSkalierenEreignis;
   vmZeilenhoehe: TGeschwisterZeilenhoeheEreignis;
   vmSpaltenbreiten: TGeschwisterSpaltenbreitenEreignis;
-  vmDoppelklick: TGeschwisterDoppelklickEreignis;
   textHandler: TGeschwisterTextEreignis;
   zeilenHandler: TGeschwisterZeilenAktionEreignis;
+  aktionen: IGeschwisterAktionen;
 begin
   Check(Form1.FindComponent('GeschwisterFrame') is TGeschwisterFrame,
     'Hauptformular hostet TGeschwisterFrame');
@@ -87,9 +89,13 @@ begin
     vmSkalieren := frame.VM.SkalierenEingetroffen;
     vmZeilenhoehe := frame.VM.ZeilenhoeheEingetroffen;
     vmSpaltenbreiten := frame.VM.SpaltenbreitenEingetroffen;
-    vmDoppelklick := frame.VM.DoppelklickEingetroffen;
     textHandler := frame.ViewTitelAusfuehren;
     zeilenHandler := frame.ViewZeileAusfuehren;
+    Check(Form1.GetInterface(IGeschwisterAktionen, aktionen),
+      'Der Host implementiert den senderlosen Auswahlvertrag');
+    Check(Assigned(aktionen), 'Host-Interface ist gesetzt');
+    Check(Assigned(frame.GeschwisterAktionen),
+      'Die Verdrahtung setzt das Interface direkt am Frame');
     Check(Form1.GeschwisterTitelEreignisse.Enthaelt(
       TMethod(vmTitel).Code, TMethod(vmTitel).Data),
       'Das VM steht in der Host-Titelliste');
@@ -108,8 +114,6 @@ begin
     Check(Form1.GeschwisterSpaltenbreitenEreignisse.Enthaelt(
       TMethod(vmSpaltenbreiten).Code, TMethod(vmSpaltenbreiten).Data),
       'Das VM steht in der Host-Spaltenbreitenliste');
-    Check(frame.DoppelklickEreignisse.Enthaelt(vmDoppelklick),
-      'Das VM abonniert die Doppelklickliste des Frames');
     Check(frame.VM.AktionTexte.Enthaelt(textHandler),
       'Der View steht in der Titel-Aktionsliste des VMs');
     Check(frame.VM.AktionZeilen.Enthaelt(zeilenHandler),
@@ -160,10 +164,9 @@ procedure TGeschwisterHostTests.TestKetteVerdrahtet;
 var
   frame: TGeschwisterFrame;
   vmTitel: TGeschwisterTitelEreignis;
-  vmDoppelklick: TGeschwisterDoppelklickEreignis;
   textHandler: TGeschwisterTextEreignis;
   zeilenHandler: TGeschwisterZeilenAktionEreignis;
-  hostOeffnen: TGeschwisterPersonOeffnenEreignis;
+  aktionen: IGeschwisterAktionen;
 begin
   frame := Form1.FindComponent('GeschwisterFrame') as TGeschwisterFrame;
   Check(Assigned(frame), 'Frame vorhanden');
@@ -173,23 +176,102 @@ begin
   if not Assigned(frame.VM) then
     Exit;
   vmTitel := frame.VM.TitelEingetroffen;
-  vmDoppelklick := frame.VM.DoppelklickEingetroffen;
   textHandler := frame.ViewTitelAusfuehren;
   zeilenHandler := frame.ViewZeileAusfuehren;
-  hostOeffnen := Form1.GeschwisterPersonOeffnen;
+  Check(Form1.GetInterface(IGeschwisterAktionen, aktionen),
+    'Host implementiert IGeschwisterAktionen');
   Check(Form1.GeschwisterTitelEreignisse.Enthaelt(
     TMethod(vmTitel).Code, TMethod(vmTitel).Data),
     'Titelkette: ViewModel abonniert die Host-Liste');
-  Check(frame.DoppelklickEreignisse.Enthaelt(vmDoppelklick),
-    'Doppelkette: ViewModel abonniert die Liste des Views');
   Check(frame.VM.AktionTexte.Enthaelt(textHandler),
     'View ausgefuehrt: Titel-Aktion steht auf der Aktionsliste');
   Check(frame.VM.AktionZeilen.Enthaelt(zeilenHandler),
     'View ausgefuehrt: Zeilen-Aktion steht auf der Aktionsliste');
-  Check(frame.VM.AktionPersonOeffnen.Enthaelt(hostOeffnen),
-    'Gegenrichtung: der Host ist auf der PersonOeffnen-Aktionsliste');
-  Check(TMethod(hostOeffnen).Data = Form1,
-    'Der Host-Handler gehoert zur Form1-Instanz');
+  Check(Assigned(aktionen) and Assigned(frame.GeschwisterAktionen),
+    'Die Gegenrichtung verwendet direkt das Host-Interface');
+end;
+
+procedure TGeschwisterHostTests.TestDoppelklickOeffnetPersonSenderlos;
+var
+  frame: TGeschwisterFrame;
+  nummer: Integer;
+begin
+  frame := Form1.FindComponent('GeschwisterFrame') as TGeschwisterFrame;
+  Check(Assigned(frame), 'Frame vorhanden');
+  if not Assigned(frame) then
+    Exit;
+
+  { Der aktuelle Datensatz wird nur erneut gefunden/angezeigt; es wird kein
+    BDE-Datensatz geaendert. Damit prueft der Golden-Test den echten
+    Interface-Pfad bis zum Host-Handler. }
+  nummer := DataModule2.Table1Nummer.AsInteger;
+  frame.StringGrid4.RowCount := 1;
+  frame.StringGrid4.Row := 0;
+  frame.StringGrid4.Cells[0, 0] := IntToStr(nummer);
+  frame.GeschwisterDoppelklick(nil);
+
+  CheckEquals(nummer, DataModule2.Table1Nummer.AsInteger,
+    'Die Nummer aus der Zelle wird am aktuellen BDE-Datensatz gefunden');
+  Check(Form1.PageControl1.ActivePage = Form1.TabSheet2,
+    'Die senderlose Hostaktion wechselt wie bisher zur Personenanzeige');
+
+  { Der alte, senderbehaftete Handler bleibt fuer bestehende Aufrufer als
+    Kompatibilitaetspfad erhalten. }
+  Form1.GeschwisterPersonOeffnen(nil, nummer);
+  CheckEquals(nummer, DataModule2.Table1Nummer.AsInteger,
+    'Der bisherige Host-Handler bleibt aufrufbar');
+end;
+
+procedure TGeschwisterHostTests.TestBruderUndSchwesterStartenFluechtigenEntwurf;
+var
+  frame: TGeschwisterFrame;
+  bezugNummer: Integer;
+  alterVater, alteMutter: Integer;
+begin
+  frame := Form1.FindComponent('GeschwisterFrame') as TGeschwisterFrame;
+  Check(Assigned(frame), 'Geschwisterframe vorhanden');
+  if not Assigned(frame) then Exit;
+
+  bezugNummer := DataModule2.Table1Nummer.AsInteger;
+  alterVater := DataModule2.Table1Vater.AsInteger;
+  alteMutter := DataModule2.Table1Mutter.AsInteger;
+  if (alterVater <= 0) and (alteMutter <= 0) then
+  begin
+    { Die Fixture-Person ohne Eltern bleibt unangetastet: der Host muss
+      Geschwisterentwuerfe ohne gemeinsame Eltern ablehnen. }
+    Form1.BruderEntwurfBeginnen;
+    Check(not Form1.DetailsFrame.PersonenEntwurfAktiv,
+      'Ohne bekannten Elternteil wird kein Bruderentwurf begonnen');
+    Form1.SchwesterEntwurfBeginnen;
+    Check(not Form1.DetailsFrame.PersonenEntwurfAktiv,
+      'Ohne bekannten Elternteil wird kein Schwesterentwurf begonnen');
+    Exit;
+  end;
+
+  Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbBruder);
+  CheckEquals(alterVater,
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vater').AsInteger);
+  CheckEquals(alteMutter,
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Mutter').AsInteger);
+  Form1.DetailsFrame.VerwerfePersonenEntwurf;
+
+  frame.BruderHinzufuegenClick(nil);
+  Check(Form1.DetailsFrame.PersonenEntwurfAktiv,
+    'Kontextmenue beginnt den Bruderentwurf');
+  Check(Ord(npbBruder) = Ord(Form1.DetailsFrame.PersonenEntwurfBeziehung),
+    'Beziehungstyp des Entwurfs ist Bruder');
+  Check(DataModule2.Table1.FindKey([bezugNummer]),
+    'Der Bruderentwurf hat keinen Datensatz in Table1 eingefuegt');
+  Form1.DetailsFrame.VerwerfePersonenEntwurf;
+
+  frame.SchwesterHinzufuegenClick(nil);
+  Check(Form1.DetailsFrame.PersonenEntwurfAktiv,
+    'Kontextmenue beginnt den Schwesterentwurf');
+  Check(Ord(npbSchwester) = Ord(Form1.DetailsFrame.PersonenEntwurfBeziehung),
+    'Beziehungstyp des Entwurfs ist Schwester');
+  Check(DataModule2.Table1.FindKey([bezugNummer]),
+    'Die aktuelle Person bleibt im vorhandenen Table1');
+  Form1.DetailsFrame.VerwerfePersonenEntwurf;
 end;
 
 procedure TGeschwisterHostTests.TestGeometrieLive;

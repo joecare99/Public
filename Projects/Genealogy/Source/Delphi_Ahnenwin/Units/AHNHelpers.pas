@@ -21,6 +21,10 @@ uses
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
 
+{ 005D39D8: Zahl auf 25 Stellen mit fuehrenden Leerzeichen; laengere
+  Strings werden von links abgeschnitten. }
+function Zahl25(wert: Extended): string;
+
 { 00582C24: deutsches Datum in ein GEDCOM-Datum umwandeln. }
 function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;
 
@@ -45,6 +49,12 @@ function AltersText(gebtag, gebmonat, gebjahr: string;
   wenn alle drei Teile leer sind oder das Datum gueltig ist; sonst den
   originalen ShowMessage-Text. Der Host besitzt nur noch den Dialog. }
 function DatumPruefMeldung(const p1, p2, p3: string): string;
+
+{ 005D7C50 (sub_005D7C50): reine Wochentags-Berechnung des Hauptformulars.
+  Ein im deutschen Format lesbares Datum "Tag.Monat.Jahr" ergibt 'So'..'Sa',
+  ein nicht lesbares Datum ''. Kein Host-/View-Bezug; die sieben wrappers
+  wt33..wt39 behalten Lesezugriff und Label-Sichtbarkeit. }
+function WochentagName(const ADatum: AnsiString): AnsiString;
 
 implementation
 
@@ -151,6 +161,14 @@ var
 begin
   s := '000000' + IntToStr(n);
   Result := Copy(s, Length(s) - 5, 6);
+end;
+
+function Zahl25(wert: Extended): string;
+begin
+  { Exakt der Originalausdruck - 25 Leerzeichen, dann der Rohwert; RightStr
+    schneidet bei Bedarf von links ab. FloatToStr nutzt bewusst den
+    globalen Dezimaltrenner (im Original deutsch ','). }
+  Result := RightStr('                         ' + FloatToStr(wert), 25);
 end;
 
 function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;
@@ -399,6 +417,29 @@ begin
     StrToDate(d);
   except
     Result := 'Datum : ' + d + '   Okay ?';
+  end;
+end;
+
+function WochentagName(const ADatum: AnsiString): AnsiString;
+var
+  d: TDateTime;
+begin
+  Result := '';
+  try
+    d := StrToDate(ADatum);
+  except
+    Exit;
+  end;
+  { DayOfWeek aus DateUtils: 1 = Sonntag .. 7 = Samstag - exakt die
+    Originalabbildung, nur ohne den var-Parameter des Hosts. }
+  case DayOfWeek(d) of
+    1: Result := 'So';
+    2: Result := 'Mo';
+    3: Result := 'Di';
+    4: Result := 'Mi';
+    5: Result := 'Do';
+    6: Result := 'Fr';
+    7: Result := 'Sa';
   end;
 end;
 

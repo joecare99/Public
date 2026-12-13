@@ -13,9 +13,9 @@ unit AHNGeschwisterVM;
 
   Der Host meldet die Titel-Rohdaten und jede Zielzeile (ausser fur das
   Gitter wird nichts sichtbar) ueber Abonnentenlisten; das ViewModel baut
-  Titel, Kennung und Zeile und meldet sie ueber seine Aktionslisten. Den
-  Doppelklick meldet der View, das ViewModel filtert ihn mit der Regel
-  IstNummerZelle und reicht die Nummer an den Host weiter. Das ViewModel
+  Titel, Kennung und Zeile und meldet sie ueber seine Aktionslisten. Die
+  reine Zellregel IstNummerZelle bleibt hier; der Frame ruft sie auf und
+  meldet eine gueltige Nummer direkt ueber IGeschwisterAktionen. Das ViewModel
   kennt weder Host noch View - nur die Typen aus AHNGeschwisterSignale.
 -------------------------------------------------------------------------------}
 
@@ -30,14 +30,12 @@ type
     FTitelQuelle: TGeschwisterTitelListe;
     FLeerenQuelle: TGeschwisterLeerenListe;
     FZeilenQuelle: TGeschwisterZeilenListe;
-    FDoppelklickQuelle: TGeschwisterDoppelklickListe;
     FSkalierenQuelle: TGeschwisterSkalierenListe;
     FZeilenhoeheQuelle: TGeschwisterZeilenhoeheListe;
     FSpaltenbreitenQuelle: TGeschwisterSpaltenbreitenListe;
     FAktionText: TGeschwisterTextListe;
     FAktionLeeren: TGeschwisterLeerenListe;
     FAktionZeilen: TGeschwisterZeilenAktionenListe;
-    FAktionPersonOeffnen: TGeschwisterPersonOeffnenListe;
     FAktionSkalieren: TGeschwisterSkalierenListe;
     FAktionZeilenhoehe: TGeschwisterZeilenhoeheListe;
     FAktionSpaltenbreiten: TGeschwisterSpaltenbreitenListe;
@@ -55,9 +53,6 @@ type
       ANummer: Integer; const AName, AVorname, AGebjahr, ATaufjahr,
       AStjahr, ABegjahr: AnsiString; const AArt: AnsiString; AMutter,
       AGeschwVater, AGeschwMutter: Integer; const AAktuell: AnsiString);
-    { View -> ViewModel -> Host: Doppelklick; Nummerfilter liegt beim VM. }
-    procedure DoppelklickEingetroffen(Sender: TObject;
-      const AZelle: AnsiString);
     { Host -> ViewModel -> View: Gitter-Geometrie. }
     procedure SkalierenEingetroffen(Sender: TObject; AFaktor: Double);
     procedure ZeilenhoeheEingetroffen(Sender: TObject; AHoehe: Integer);
@@ -66,15 +61,13 @@ type
     procedure AbonniereTitel(AQuelle: TGeschwisterTitelListe);
     procedure AbonniereLeeren(AQuelle: TGeschwisterLeerenListe);
     procedure AbonniereZeilen(AQuelle: TGeschwisterZeilenListe);
-    procedure AbonniereDoppelklick(AQuelle: TGeschwisterDoppelklickListe);
     procedure AbonniereSkalieren(AQuelle: TGeschwisterSkalierenListe);
     procedure AbonniereZeilenhoehe(AQuelle: TGeschwisterZeilenhoeheListe);
     procedure AbonniereSpaltenbreiten(AQuelle: TGeschwisterSpaltenbreitenListe);
-    { ViewModel -> View bzw. Host: Aktionen. }
+    { ViewModel -> View: formatierte Aktionen. }
     property AktionTexte: TGeschwisterTextListe read FAktionText;
     property AktionLeeren: TGeschwisterLeerenListe read FAktionLeeren;
     property AktionZeilen: TGeschwisterZeilenAktionenListe read FAktionZeilen;
-    property AktionPersonOeffnen: TGeschwisterPersonOeffnenListe read FAktionPersonOeffnen;
     property AktionSkalieren: TGeschwisterSkalierenListe read FAktionSkalieren;
     property AktionZeilenhoehe: TGeschwisterZeilenhoeheListe read FAktionZeilenhoehe;
     property AktionSpaltenbreiten: TGeschwisterSpaltenbreitenListe read FAktionSpaltenbreiten;
@@ -96,7 +89,6 @@ begin
   FAktionText := TGeschwisterTextListe.Create;
   FAktionLeeren := TGeschwisterLeerenListe.Create;
   FAktionZeilen := TGeschwisterZeilenAktionenListe.Create;
-  FAktionPersonOeffnen := TGeschwisterPersonOeffnenListe.Create;
   FAktionSkalieren := TGeschwisterSkalierenListe.Create;
   FAktionZeilenhoehe := TGeschwisterZeilenhoeheListe.Create;
   FAktionSpaltenbreiten := TGeschwisterSpaltenbreitenListe.Create;
@@ -111,8 +103,6 @@ begin
     FLeerenQuelle.Abbestellen(LeerenEingetroffen);
   if Assigned(FZeilenQuelle) then
     FZeilenQuelle.Abbestellen(ZeilenEingetroffen);
-  if Assigned(FDoppelklickQuelle) then
-    FDoppelklickQuelle.Abbestellen(DoppelklickEingetroffen);
   if Assigned(FSkalierenQuelle) then
     FSkalierenQuelle.Abbestellen(SkalierenEingetroffen);
   if Assigned(FZeilenhoeheQuelle) then
@@ -122,7 +112,6 @@ begin
   FAktionSpaltenbreiten.Free;
   FAktionZeilenhoehe.Free;
   FAktionSkalieren.Free;
-  FAktionPersonOeffnen.Free;
   FAktionZeilen.Free;
   FAktionLeeren.Free;
   FAktionText.Free;
@@ -154,15 +143,6 @@ begin
   FZeilenQuelle := AQuelle;
   if Assigned(FZeilenQuelle) then
     FZeilenQuelle.Abonnieren(ZeilenEingetroffen);
-end;
-
-procedure TGeschwisterViewModel.AbonniereDoppelklick(AQuelle: TGeschwisterDoppelklickListe);
-begin
-  if Assigned(FDoppelklickQuelle) then
-    FDoppelklickQuelle.Abbestellen(DoppelklickEingetroffen);
-  FDoppelklickQuelle := AQuelle;
-  if Assigned(FDoppelklickQuelle) then
-    FDoppelklickQuelle.Abonnieren(DoppelklickEingetroffen);
 end;
 
 procedure TGeschwisterViewModel.AbonniereSkalieren(AQuelle: TGeschwisterSkalierenListe);
@@ -223,16 +203,6 @@ begin
   FAktionZeilen.Melden(Self, AZeile,
     Zeile(ANummer, AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr),
     kennText);
-end;
-
-procedure TGeschwisterViewModel.DoppelklickEingetroffen(Sender: TObject;
-  const AZelle: AnsiString);
-begin
-  { Original StringGrid4DblClick (005E7654): nur Zellen mit Inhalt melden.
-    Der Host-Handler bekommt den Zeilenwert als Zahl und den Sender, so wie
-    der alte OnPersonOeffnen-Callback ihn lieferte (Frame). }
-  if IstNummerZelle(AZelle) then
-    FAktionPersonOeffnen.Melden(Sender, StrToInt(AZelle));
 end;
 
 procedure TGeschwisterViewModel.SkalierenEingetroffen(Sender: TObject;

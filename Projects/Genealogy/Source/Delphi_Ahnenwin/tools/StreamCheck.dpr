@@ -16,14 +16,22 @@ uses
   SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
   AHNStart in 'Units\AHNStart.pas',
   AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
+  AHNBearbeiten in 'Units\AHNBearbeiten.pas',
+  AHNDetails in 'Units\AHNDetails.pas',
+  AHNPersonenEntwurfVM in 'ViewModels\AHNPersonenEntwurfVM.pas',
   AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
   AHNGeschwister in 'Units\AHNGeschwister.pas',
   AHNText in 'Units\AHNText.pas',
   AHNSuche in 'Units\AHNSuche.pas',
   AHNAuswahl in 'Units\AHNAuswahl.pas',
+  AHNAuswahlAktionen in 'Units\AHNAuswahlAktionen.pas',
+  AHNAuswahlVM in 'ViewModels\AHNAuswahlVM.pas',
+  AHNEhe in 'Units\AHNEhe.pas',
+  AHNEheVM in 'Units\AHNEheVM.pas',
+  AHNEheSignale in 'Units\AHNEheSignale.pas',
+  AHNEheVerdrahtung in 'Units\AHNEheVerdrahtung.pas',
   AHNEreignisListe in 'Units\AHNEreignisListe.pas',
-  AHNSucheSignale in 'Units\AHNSucheSignale.pas',
-  AHNSucheVerdrahtung in 'Units\AHNSucheVerdrahtung.pas',
+  AHNSucheAktionen in 'Units\AHNSucheAktionen.pas',
   AHNAdresse in 'Units\AHNAdresse.pas',
   AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
   AHNImportExport  in 'Units\AHNImportExport.pas',
@@ -119,6 +127,34 @@ begin
   end;
 end;
 
+type
+  TPersonenFrameClass = class of TFrame;
+
+procedure CheckPersonenFrame(AClass: TPersonenFrameClass; AComponentCount: Integer);
+var
+  Frame: TFrame;
+begin
+  Inc(Checks);
+  try
+    Frame := AClass.Create(nil);
+    try
+      if Frame.ComponentCount <> AComponentCount then
+        raise Exception.CreateFmt('expected %d components, got %d',
+          [AComponentCount, Frame.ComponentCount]);
+      WriteLn('  OK   ', AClass.ClassName, '  (', Frame.Name, ', ',
+        Frame.ComponentCount, ' components)');
+    finally
+      Frame.Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL ', AClass.ClassName, ': ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+end;
+
 begin
   Failures := 0;
   Checks := 0;
@@ -158,8 +194,8 @@ begin
   try
     with TGeschwisterFrame.Create(nil) do
     try
-      if ComponentCount <> 2 then
-        raise Exception.CreateFmt('TGeschwisterFrame: expected 2 child controls, got %d',
+      if ComponentCount <> 5 then
+        raise Exception.CreateFmt('TGeschwisterFrame: expected 5 child components, got %d',
           [ComponentCount]);
       WriteLn('  OK   TGeschwisterFrame  (', Name, ', ', ComponentCount,
         ' controls)');
@@ -177,17 +213,20 @@ begin
   try
     with TTextFrame.Create(nil) do
     try
-      if ComponentCount <> 2 then
-        raise Exception.CreateFmt('TTextFrame: expected 2 child controls, got %d',
+      if ComponentCount <> 3 then
+        raise Exception.CreateFmt('TTextFrame: expected 3 components, got %d',
           [ComponentCount]);
-      if not (FindComponent('DBMemo1') is TDBMemo) then
-        raise Exception.Create('TTextFrame: DBMemo1 ist kein TDBMemo');
-      if not (FindComponent('Label21') is TLabel) then
-        raise Exception.Create('TTextFrame: Label21 ist kein TLabel');
-      if not Assigned(TDBMemo(FindComponent('DBMemo1')).OnExit) then
-        raise Exception.Create('TTextFrame: MemoExit ist nicht verdrahtet');
+      if not (FindComponent('dbmKommentar') is TDBMemo) then
+        raise Exception.Create('TTextFrame: dbmKommentar ist kein TDBMemo');
+      if not (FindComponent('lblTextTitel') is TLabel) then
+        raise Exception.Create('TTextFrame: lblTextTitel ist kein TLabel');
+      if not Assigned(dbmKommentar.OnExit) then
+        raise Exception.Create('TTextFrame: dbmKommentarExit ist nicht verdrahtet');
+      if (dscKommentar = nil) or (dbmKommentar.DataSource <> dscKommentar) or
+         (dbmKommentar.DataField <> 'Kommentar') then
+        raise Exception.Create('TTextFrame: lokale Kommentar-Bindung fehlt');
       WriteLn('  OK   TTextFrame  (', Name, ', ', ComponentCount,
-        ' controls)');
+        ' components)');
     finally
       Free;
     end;
@@ -202,17 +241,20 @@ begin
   try
     with TSucheFrame.Create(nil) do
     try
-      if ComponentCount <> 2 then
-        raise Exception.CreateFmt('TSucheFrame: expected 2 child controls, got %d',
+      if ComponentCount <> 3 then
+        raise Exception.CreateFmt('TSucheFrame: expected 3 components, got %d',
           [ComponentCount]);
-      if not (FindComponent('DBGrid2') is TDBGrid) then
-        raise Exception.Create('TSucheFrame: DBGrid2 ist kein TDBGrid');
-      if not (FindComponent('Label27') is TLabel) then
-        raise Exception.Create('TSucheFrame: Label27 ist kein TLabel');
-      if not Assigned(TDBGrid(FindComponent('DBGrid2')).OnDblClick) then
-        raise Exception.Create('TSucheFrame: GridDblClick ist nicht verdrahtet');
+      if not (FindComponent('grdSuchtreffer') is TDBGrid) then
+        raise Exception.Create('TSucheFrame: grdSuchtreffer ist kein TDBGrid');
+      if not (FindComponent('lblSuchTitel') is TLabel) then
+        raise Exception.Create('TSucheFrame: lblSuchTitel ist kein TLabel');
+      if not (FindComponent('dscSuche') is TDataSource) then
+        raise Exception.Create('TSucheFrame: dscSuche fehlt');
+      if (grdSuchtreffer.DataSource <> dscSuche) or
+         not Assigned(grdSuchtreffer.OnDblClick) then
+        raise Exception.Create('TSucheFrame: lokale Bindung/OnDblClick fehlt');
       WriteLn('  OK   TSucheFrame  (', Name, ', ', ComponentCount,
-        ' controls)');
+        ' components)');
     finally
       Free;
     end;
@@ -227,21 +269,20 @@ begin
   try
     with TAdresseFrame.Create(nil) do
     try
-      if ComponentCount <> 30 then
-        raise Exception.CreateFmt('TAdresseFrame: expected 30 child controls, got %d',
+      if ComponentCount <> 31 then
+        raise Exception.CreateFmt('TAdresseFrame: expected 31 components, got %d',
           [ComponentCount]);
-      if not (FindComponent('Panel2') is TPanel) then
-        raise Exception.Create('TAdresseFrame: Panel2 ist kein TPanel');
-      if not (FindComponent('Label78') is TLabel) then
-        raise Exception.Create('TAdresseFrame: Label78 ist kein TLabel');
-      if not (FindComponent('DBEdit64') is TDBEdit) then
-        raise Exception.Create('TAdresseFrame: DBEdit64 ist kein TDBEdit');
-      if not (FindComponent('DBEdit1') is TDBEdit) then
-        raise Exception.Create('TAdresseFrame: DBEdit1 ist kein TDBEdit');
-      if not Assigned(TComboBox(FindComponent('ComboBox26')).OnExit) then
-        raise Exception.Create('TAdresseFrame: OrtExit ist nicht verdrahtet');
+      if not (FindComponent('panAdresse') is TPanel) then
+        raise Exception.Create('TAdresseFrame: panAdresse ist kein TPanel');
+      if not (FindComponent('lblAdresseTitel') is TLabel) then
+        raise Exception.Create('TAdresseFrame: lblAdresseTitel ist kein TLabel');
+      if (dbeAnschrift1 = nil) or (dbeTelefon = nil) or (dscAdresse = nil) or
+         (dbeAnschrift1.DataSource <> dscAdresse) or (dbeTelefon.DataSource <> dscAdresse) then
+        raise Exception.Create('TAdresseFrame: lokale Adressbindung fehlt');
+      if (cmbAdressort = nil) or not Assigned(cmbAdressort.OnExit) then
+        raise Exception.Create('TAdresseFrame: cmbAdressortExit ist nicht verdrahtet');
       WriteLn('  OK   TAdresseFrame  (', Name, ', ', ComponentCount,
-        ' controls)');
+        ' components)');
     finally
       Free;
     end;
@@ -256,8 +297,8 @@ begin
   try
     with TAuswahlFrame.Create(nil) do
     try
-      if ComponentCount <> 8 then
-        raise Exception.CreateFmt('TAuswahlFrame: expected 8 child controls, got %d',
+      if ComponentCount <> 9 then
+        raise Exception.CreateFmt('TAuswahlFrame: expected 9 child controls, got %d',
           [ComponentCount]);
       if not (FindComponent('panFilter') is TPanel) then
         raise Exception.Create('TAuswahlFrame: panFilter ist kein TPanel');
@@ -267,6 +308,11 @@ begin
         raise Exception.Create('TAuswahlFrame: panFilter.Caption ist nicht leer');
       if not (FindComponent('DBGrid1') is TDBGrid) then
         raise Exception.Create('TAuswahlFrame: DBGrid1 ist kein TDBGrid');
+      if not (FindComponent('dscAuswahl') is TDataSource) then
+        raise Exception.Create('TAuswahlFrame: dscAuswahl ist keine TDataSource');
+      if TDBGrid(FindComponent('DBGrid1')).DataSource <>
+        TDataSource(FindComponent('dscAuswahl')) then
+        raise Exception.Create('TAuswahlFrame: Grid bindet nicht an dscAuswahl');
       if not (FindComponent('edtNameOderNummer') is TEdit) then
         raise Exception.Create('TAuswahlFrame: edtNameOderNummer ist kein TEdit');
       if not (FindComponent('edtVornamen') is TEdit) then
@@ -289,6 +335,39 @@ begin
       WriteLn('  FAIL TAuswahlFrame: ', E.ClassName, ' - ', E.Message);
     end;
   end;
+  Inc(Checks);
+  try
+    with TEheFrame.Create(nil) do
+    try
+      if ComponentCount <> 38 then
+        raise Exception.CreateFmt('TEheFrame: expected 38 components, got %d',
+          [ComponentCount]);
+      if not (FindComponent('grdPartner') is TStringGrid) then
+        raise Exception.Create('TEheFrame: grdPartner ist kein TStringGrid');
+      if not Assigned(grdPartner.OnClick) then
+        raise Exception.Create('TEheFrame: grdPartnerClick ist nicht verdrahtet');
+      if (dscEhe = nil) or (DBEdit35.DataSource <> dscEhe) then
+        raise Exception.Create('TEheFrame: lokale dscEhe-Bindung fehlt');
+      if not (FindComponent('Label67') is TLabel) then
+        raise Exception.Create('TEheFrame: Label67 ist kein TLabel');
+      if not (FindComponent('ComboBox20') is TComboBox) then
+        raise Exception.Create('TEheFrame: Ort-Kombo fehlt');
+      if not (FindComponent('ComboBox23') is TComboBox) then
+        raise Exception.Create('TEheFrame: Quellen-Kombo fehlt');
+      WriteLn('  OK   TEheFrame  (', Name, ', ', ComponentCount,
+        ' components)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TEheFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  CheckPersonenFrame(TBearbeitenFrame, 75);
+  CheckPersonenFrame(TDetailsFrame, 87);
   CheckForm(TForm1);
   CheckForm(TForm3);
   CheckForm(TForm4);

@@ -4,25 +4,22 @@ unit TestGeschwister;
   fuer den Geschwister-Tab (TabSheet5).
 
   Reine Frame- und ViewModel-Faelle: echtes Frame-DFM, keine BDE, keine
-  Produktivdaten. Titel, Zeilen, Leerung, Geometrie und der Doppelklick
-  laufen ueber die Ereigniskette Host -> ViewModel -> Aktion -> View.
+  Produktivdaten. Titel, Zeilen, Leerung und Geometrie laufen ueber die
+  Ereigniskette; der Doppelklick wird direkt und senderlos ueber
+  IGeschwisterAktionen gemeldet.
   Der Host-DFM-Einbau und die Tab-Eintritte werden im Golden-Rumpf
   geprueft (Tests/TestGeschwisterHost.pas). }
 
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, Grids,
+  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, Grids, Menus,
   AHNGeschwister, AHNGeschwisterVM, AHNGeschwisterSignale;
 
 type
   TGeschwisterTests = class(TTestCase)
   private
     FFrame: TGeschwisterFrame;
-    FRufAnzahl: Integer;
-    FRufNummer: Integer;
-    FRufSender: TObject;
-    FRufZelle: AnsiString;
     FTitelRufe: Integer;
     FTitelText: AnsiString;
     FRowAnzahl: Integer;
@@ -34,8 +31,6 @@ type
     FSkalierenListe: TGeschwisterSkalierenListe;
     FZeilenhoeheListe: TGeschwisterZeilenhoeheListe;
     FSpaltenbreitenListe: TGeschwisterSpaltenbreitenListe;
-    procedure PersonGeroeffnet(Sender: TObject; ANummer: Integer);
-    procedure DoppelklickZelle(Sender: TObject; const AZelle: AnsiString);
     procedure TitelMelder(Sender: TObject; const AText: AnsiString;
       AKontextBreite: Integer);
     procedure ZeilenMelder(Sender: TObject; AZeile: Integer;
@@ -50,8 +45,8 @@ type
     procedure TestKennungGUndH;
     procedure TestZeilenZellen;
     procedure TestLeerenUndZeilenSetzen;
-    procedure TestDoppelklickMeldetAufListe;
-    procedure TestDoppelklickKetteUeberVm;
+    procedure TestDoppelklickDirektUndSenderlos;
+    procedure TestKontextmenueStartetEntwurfNurBeiVorhandenerAktion;
     procedure TestTitelRohdatenWerdenZurAktion;
     procedure TestTitelAktionErreichtView;
     procedure TestLeerenKette;
@@ -65,20 +60,32 @@ implementation
 uses
   AHNHelpers;
 
-procedure TGeschwisterTests.PersonGeroeffnet(Sender: TObject;
-  ANummer: Integer);
+type
+  TGeschwisterAktionenProbe = class(TInterfacedObject, IGeschwisterAktionen)
+  public
+    Anzahl: Integer;
+    Nummer: Integer;
+    BruderEntwuerfe: Integer;
+    SchwesterEntwuerfe: Integer;
+    procedure GeschwisterAuswaehlen(ANummer: Integer);
+    procedure BruderEntwurfBeginnen;
+    procedure SchwesterEntwurfBeginnen;
+  end;
+
+procedure TGeschwisterAktionenProbe.GeschwisterAuswaehlen(ANummer: Integer);
 begin
-  Inc(FRufAnzahl);
-  FRufNummer := ANummer;
-  FRufSender := Sender;
+  Inc(Anzahl);
+  Nummer := ANummer;
 end;
 
-procedure TGeschwisterTests.DoppelklickZelle(Sender: TObject;
-  const AZelle: AnsiString);
+procedure TGeschwisterAktionenProbe.BruderEntwurfBeginnen;
 begin
-  Inc(FRufAnzahl);
-  FRufSender := Sender;
-  FRufZelle := AZelle;
+  Inc(BruderEntwuerfe);
+end;
+
+procedure TGeschwisterAktionenProbe.SchwesterEntwurfBeginnen;
+begin
+  Inc(SchwesterEntwuerfe);
 end;
 
 procedure TGeschwisterTests.TitelMelder(Sender: TObject; const AText: AnsiString;
@@ -101,10 +108,6 @@ begin
   inherited SetUp;
   Application.Initialize;
   FFrame := TGeschwisterFrame.Create(nil);
-  FRufAnzahl := 0;
-  FRufNummer := 0;
-  FRufSender := nil;
-  FRufZelle := '';
   FTitelRufe := 0;
   FTitelText := '';
   FRowAnzahl := 0;
@@ -135,10 +138,8 @@ begin
 end;
 
 procedure TGeschwisterTests.TestFrameDfmUndControls;
-var
-  handler: TGeschwisterDoppelklickEreignis;
 begin
-  Check(FFrame.ComponentCount = 2, 'Genau zwei Controls im Frame-DFM');
+  Check(FFrame.ComponentCount = 5, 'Frame streamt Controls und Kontextmenue');
   Check(FFrame.FindComponent('Label26') is TLabel, 'Label26 ist ein TLabel');
   Check(FFrame.FindComponent('StringGrid4') is TStringGrid,
     'StringGrid4 ist ein TStringGrid');
@@ -151,11 +152,11 @@ begin
   Check(Pos('(oder Eingabetaste) wechselt zur ausgew'#228'hlten Person',
     FFrame.StringGrid4.Hint) > 0,
     'Hinweistext unveraendert');
-  { Die neue eigene Liste des Views: vor der ersten Abonnierung leer. }
-  Check(Assigned(FFrame.DoppelklickEreignisse), 'Doppelklickliste existiert');
-  handler := DoppelklickZelle;
-  Check(FFrame.DoppelklickEreignisse.Enthaelt(handler) = False,
-    'Die leere Doppelklickliste enthaelt noch keinen fremden Handler');
+  Check(not Assigned(FFrame.GeschwisterAktionen),
+    'Das Host-Interface wird erst durch die Verdrahtung gesetzt');
+  Check(FFrame.FindComponent('pmnGeschwister') is TPopupMenu);
+  Check(FFrame.FindComponent('mniBruderHinzufuegen') is TMenuItem);
+  Check(FFrame.FindComponent('mniSchwesterHinzufuegen') is TMenuItem);
 end;
 
 procedure TGeschwisterTests.TestTitelMitGeburtUndTaufe;
@@ -234,55 +235,49 @@ begin
   Check(FFrame.StringGrid4.Cells[4, 1] = 'S', 'Zeile 2, Kennung S');
 end;
 
-procedure TGeschwisterTests.TestDoppelklickMeldetAufListe;
+procedure TGeschwisterTests.TestDoppelklickDirektUndSenderlos;
 var
-  handler: TGeschwisterDoppelklickEreignis;
+  probe: TGeschwisterAktionenProbe;
+  aktionen: IGeschwisterAktionen;
 begin
-  handler := DoppelklickZelle;
-  FFrame.DoppelklickEreignisse.Abonnieren(handler);
+  probe := TGeschwisterAktionenProbe.Create;
+  aktionen := probe;
+  FFrame.SetzeGeschwisterAktionen(aktionen);
   FFrame.StringGrid4.RowCount := 1;
   FFrame.StringGrid4.Row := 0;
   FFrame.StringGrid4.Cells[0, 0] := '     7';
   FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(1, FRufAnzahl, 'Ein Doppelklick wird genau einmal gemeldet');
-  CheckEquals('     7', FRufZelle, 'Die Zelle wird roh gemeldet');
-  Check(FRufSender = FFrame, 'Sender ist der Frame');
-  { Das Filtern ist Aufgabe des ViewModels: selbst eine Leerzelle wird
-    noch auf der Rohliste gemeldet. }
+  CheckEquals(1, probe.Anzahl, 'Eine Nummer wird genau einmal gemeldet');
+  CheckEquals(7, probe.Nummer, 'Die Zellnummer wird als Integer uebergeben');
   FFrame.StringGrid4.Cells[0, 0] := ' ';
   FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(2, FRufAnzahl, 'Auch die Leerzelle wird roh gemeldet');
-  FFrame.DoppelklickEreignisse.Abbestellen(handler);
+  CheckEquals(1, probe.Anzahl, 'Leerzellen loesen keine Hostaktion aus');
+  FFrame.StringGrid4.Cells[0, 0] := '';
   FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(2, FRufAnzahl, 'Abbestellter Empfaenger wird nicht gerufen');
-  Check(FFrame.DoppelklickEreignisse.Enthaelt(handler) = False,
-    'Die Liste ist danach leer');
+  CheckEquals(1, probe.Anzahl, 'Leere Zellen loesen keine Hostaktion aus');
 end;
 
-procedure TGeschwisterTests.TestDoppelklickKetteUeberVm;
+procedure TGeschwisterTests.TestKontextmenueStartetEntwurfNurBeiVorhandenerAktion;
 var
-  vm: TGeschwisterViewModel;
+  probe: TGeschwisterAktionenProbe;
+  aktionen: IGeschwisterAktionen;
 begin
-  vm := TGeschwisterViewModel.Create(0);
-  { Der Frame besitzt das ViewModel; es wird in TearDown mit ihm frei. }
-  FFrame.VerbindeViewModel(vm);
-  Check(FFrame.VM = vm, 'Der View kennt sein ViewModel');
-  vm.AbonniereDoppelklick(FFrame.DoppelklickEreignisse);
-  vm.AktionPersonOeffnen.Abonnieren(PersonGeroeffnet);
-  Check(FFrame.DoppelklickEreignisse.Enthaelt(vm.DoppelklickEingetroffen),
-    'Das ViewModel ist auf der Liste des Frames angemeldet');
-  Check(vm.AktionPersonOeffnen.Enthaelt(PersonGeroeffnet),
-    'Der Empfaenger steht auf der PersonOeffnen-Aktionsliste');
-  FFrame.StringGrid4.RowCount := 1;
-  FFrame.StringGrid4.Row := 0;
-  FFrame.StringGrid4.Cells[0, 0] := '     7';
-  FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(1, FRufAnzahl, 'Der Filter laesst echte Nummern durch');
-  CheckEquals(7, FRufNummer, 'Der Nummerwert wird uebernommen');
-  Check(FRufSender = FFrame, 'Sender bleibt der Frame');
-  FFrame.StringGrid4.Cells[0, 0] := ' ';
-  FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(1, FRufAnzahl, 'Die Leerzelle traegt keine Aktion');
+  FFrame.pmnGeschwisterPopup(nil);
+  Check(not FFrame.mniBruderHinzufuegen.Enabled,
+    'Ohne Host-Aktion ist der neue Bruderpfad deaktiviert');
+  Check(not FFrame.mniSchwesterHinzufuegen.Enabled,
+    'Ohne Host-Aktion ist der neue Schwesterpfad deaktiviert');
+
+  probe := TGeschwisterAktionenProbe.Create;
+  aktionen := probe;
+  FFrame.SetzeGeschwisterAktionen(aktionen);
+  FFrame.pmnGeschwisterPopup(nil);
+  Check(FFrame.mniBruderHinzufuegen.Enabled);
+  Check(FFrame.mniSchwesterHinzufuegen.Enabled);
+  FFrame.BruderHinzufuegenClick(nil);
+  CheckEquals(1, probe.BruderEntwuerfe);
+  FFrame.SchwesterHinzufuegenClick(nil);
+  CheckEquals(1, probe.SchwesterEntwuerfe);
 end;
 
 procedure TGeschwisterTests.TestTitelRohdatenWerdenZurAktion;

@@ -4,35 +4,40 @@ unit AHNGeschwister;
   W3-Zielarchitektur, Schritt 6: frame for the "Geschwister" tab (TabSheet5).
 
   The frame owns Label26 and StringGrid4 and all local view behaviour:
-  setting the caption with its original centring, grid clearing/row output
-  and the double-click that reports the cell to the event chain. It has no
-  hidden access to global Form1 and does not read DataModule2; the host
+  setting the caption with its original centring, grid clearing/row output,
+  and the double-click that applies the original cell filter before using
+  IGeschwisterAktionen. It has no hidden access to global Form1 and does not
+  read DataModule2; the host
   passes the context explicitly through the lists of AHNGeschwisterSignale.
   The formatted texts and rules live in AHNGeschwisterVM.
 
-  Titel, Zeilen, Leerung und die Gitter-Geometrie laufen ueber die Kette
-  Host -> Ereignis -> ViewModel -> Aktion -> View; der Doppelklick meldet
-  auf der eigenen Liste (Sender bleibt der Frame, wie der alte Host-
-  Callback). Verheiratet wird nur in AHNGeschwisterVerdrahtung.pas.
+  Titel, Zeilen, Leerung und die Gitter-Geometrie laufen weiter ueber die
+  Ereigniskette; der Doppelklick geht nach der lokalen Nummernpruefung direkt
+  senderlos ueber IGeschwisterAktionen an den Host.
 -------------------------------------------------------------------------------}
 
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, Grids, Controls, Forms,
+  SysUtils, Classes, StdCtrls, Grids, Controls, Forms, Menus,
   AHNGeschwisterSignale, AHNGeschwisterVM;
 
 type
   TGeschwisterFrame = class(TFrame)
   private
     FVM: TGeschwisterViewModel;
-    FDoppelklickListe: TGeschwisterDoppelklickListe;
+    FGeschwisterAktionen: IGeschwisterAktionen;
   published
     Label26: TLabel;      //474 (original component address)
     StringGrid4: TStringGrid;  //478 (original component address)
+    pmnGeschwister: TPopupMenu;
+    mniBruderHinzufuegen: TMenuItem;
+    mniSchwesterHinzufuegen: TMenuItem;
     procedure GeschwisterDoppelklick(Sender: TObject);
+    procedure BruderHinzufuegenClick(Sender: TObject);
+    procedure SchwesterHinzufuegenClick(Sender: TObject);
+    procedure pmnGeschwisterPopup(Sender: TObject);
   public
-    constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure SetzeSpaltenbreiten;
     procedure SetzeZeilenhoehe(AHoehe: Integer);
@@ -45,6 +50,8 @@ type
     function ZeilenAnzahl: Integer;
     { Der View kennt sein ViewModel und abonniert dessen Aktionslisten. }
     procedure VerbindeViewModel(AVM: TGeschwisterViewModel);
+    procedure SetzeGeschwisterAktionen(
+      const AAktionen: IGeschwisterAktionen);
     procedure ViewTitelAusfuehren(Sender: TObject; const AText: AnsiString;
       AKontextBreite: Integer);
     procedure ViewLeerenAusfuehren(Sender: TObject);
@@ -54,25 +61,16 @@ type
     procedure ViewZeileAusfuehren(Sender: TObject; AZeile: Integer;
       const AZeilenDaten: TGeschwisterZeile; const AKennung: AnsiString);
     property VM: TGeschwisterViewModel read FVM;
-    { Vom View ausgehende Meldung; das VM abonniert sie. }
-    property DoppelklickEreignisse: TGeschwisterDoppelklickListe
-      read FDoppelklickListe;
+    property GeschwisterAktionen: IGeschwisterAktionen
+      read FGeschwisterAktionen;
   end;
 
 implementation
 
 {$R ..\Forms\Geschwister.dfm}
 
-constructor TGeschwisterFrame.Create(AOwner: TComponent);
-begin
-  inherited Create(AOwner);
-  FDoppelklickListe := TGeschwisterDoppelklickListe.Create;
-end;
-
 destructor TGeschwisterFrame.Destroy;
 begin
-  { Erst abbestellen, dann deaktivieren - sonst bleibt ein TMethod-Zeiger
-    auf diesen Frame bzw. seine Liste haengen. }
   if Assigned(FVM) then
   begin
     FVM.AktionTexte.Abbestellen(ViewTitelAusfuehren);
@@ -81,12 +79,16 @@ begin
     FVM.AktionZeilenhoehe.Abbestellen(ViewZeilenhoeheAusfuehren);
     FVM.AktionSkalieren.Abbestellen(ViewSkalierenAusfuehren);
     FVM.AktionSpaltenbreiten.Abbestellen(ViewSpaltenbreitenAusfuehren);
-    { Das VM bestellt sich in Destroy von FDoppelklickListe ab. }
     FVM.Free;
     FVM := nil;
   end;
-  FDoppelklickListe.Free;
   inherited Destroy;
+end;
+
+procedure TGeschwisterFrame.SetzeGeschwisterAktionen(
+  const AAktionen: IGeschwisterAktionen);
+begin
+  FGeschwisterAktionen := AAktionen;
 end;
 
 procedure TGeschwisterFrame.VerbindeViewModel(AVM: TGeschwisterViewModel);
@@ -100,6 +102,7 @@ begin
     FVM.AktionSkalieren.Abbestellen(ViewSkalierenAusfuehren);
     FVM.AktionSpaltenbreiten.Abbestellen(ViewSpaltenbreitenAusfuehren);
     FVM.Free;
+    FVM := nil;
   end;
   FVM := AVM;
   if Assigned(FVM) then
@@ -191,12 +194,32 @@ procedure TGeschwisterFrame.GeschwisterDoppelklick(Sender: TObject);
 var
   zelle: AnsiString;
 begin
-  { Original binding StringGrid4.OnDblClick = StringGrid4DblClick (005E7654).
-    The numbered-cell rule lives in the view model: the frame always reports
-    the first cell on its own list; the view model filters it and forwards
-    the number to the host. }
+  { Original StringGrid4DblClick (005E7654): only cells greater than a
+    space are converted to a number and opened. Filter locally so the
+    senderless host contract gets an Integer, not a grid payload. }
+  if FGeschwisterAktionen = nil then
+    Exit;
   zelle := StringGrid4.Cells[0, StringGrid4.Row];
-  FDoppelklickListe.Melden(Self, zelle);
+  if TGeschwisterViewModel.IstNummerZelle(zelle) then
+    FGeschwisterAktionen.GeschwisterAuswaehlen(StrToInt(zelle));
+end;
+
+procedure TGeschwisterFrame.BruderHinzufuegenClick(Sender: TObject);
+begin
+  if FGeschwisterAktionen <> nil then
+    FGeschwisterAktionen.BruderEntwurfBeginnen;
+end;
+
+procedure TGeschwisterFrame.SchwesterHinzufuegenClick(Sender: TObject);
+begin
+  if FGeschwisterAktionen <> nil then
+    FGeschwisterAktionen.SchwesterEntwurfBeginnen;
+end;
+
+procedure TGeschwisterFrame.pmnGeschwisterPopup(Sender: TObject);
+begin
+  mniBruderHinzufuegen.Enabled := FGeschwisterAktionen <> nil;
+  mniSchwesterHinzufuegen.Enabled := FGeschwisterAktionen <> nil;
 end;
 
 procedure TGeschwisterFrame.ViewTitelAusfuehren(Sender: TObject;

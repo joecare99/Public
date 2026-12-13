@@ -22,13 +22,14 @@ if not exist "%DCC%" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 REM -U search path: project units, forms, compat units, build output, Delphi RTL
-set "U=%ROOT%Units;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
+set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
 
 if /I "%1"=="-clean" (
   echo [build] cleaning...
   if exist "%OUT%\*" del /q "%OUT%\*"
   del /q "%ROOT%*.dcu" 2>nul
   del /q "%ROOT%Units\*.dcu" 2>nul
+  del /q "%ROOT%ViewModels\*.dcu" 2>nul
   del /q "%ROOT%Forms\*.dcu" 2>nul
   del /q "%ROOT%Compat\QuickReport\*.dcu" 2>nul
   del /q "%ROOT%Compat\WPPDF\*.dcu" 2>nul
@@ -88,16 +89,16 @@ if /I "%1"=="-unit" (
   if /I "%2"=="GeschwisterVerdrahtung" set "UNITNAME=AHNGeschwisterVerdrahtung"
   if /I "%2"=="Text" set "UNITNAME=AHNText"
   if /I "%2"=="TextVM" set "UNITNAME=AHNTextVM"
-  if /I "%2"=="TextSignale" set "UNITNAME=AHNTextSignale"
-  if /I "%2"=="TextVerdrahtung" set "UNITNAME=AHNTextVerdrahtung"
+  if /I "%2"=="TextAktionen" set "UNITNAME=AHNTextAktionen"
   if /I "%2"=="Suche" set "UNITNAME=AHNSuche"
   if /I "%2"=="SucheVM" set "UNITNAME=AHNSucheVM"
+  if /I "%2"=="SucheAktionen" set "UNITNAME=AHNSucheAktionen"
   if /I "%2"=="EreignisListe" set "UNITNAME=AHNEreignisListe"
-  if /I "%2"=="SucheSignale" set "UNITNAME=AHNSucheSignale"
-  if /I "%2"=="SucheVerdrahtung" set "UNITNAME=AHNSucheVerdrahtung"
   if /I "%2"=="Adresse" set "UNITNAME=AHNAdresse"
   if /I "%2"=="AdresseVM" set "UNITNAME=AHNAdresseVM"
+  if /I "%2"=="AdresseAktionen" set "UNITNAME=AHNAdresseAktionen"
   set "UNITFILE=%ROOT%Units\!UNITNAME!.pas"
+  if exist "%ROOT%ViewModels\!UNITNAME!.pas" set "UNITFILE=%ROOT%ViewModels\!UNITNAME!.pas"
   if not exist "!UNITFILE!" (
     echo [build] FATAL: !UNITFILE! not found
     exit /b 1
@@ -111,7 +112,7 @@ if /I "%1"=="-unit" (
 )
 
 echo [build] removing the cached units (a stale DCU hides errors) ...
-del /q "%ROOT%build\*.dcu" "%ROOT%Units\*.dcu" 2>nul
+del /q "%ROOT%build\*.dcu" "%ROOT%Units\*.dcu" "%ROOT%ViewModels\*.dcu" 2>nul
 
 echo [build] compiling AHNStart ...
 pushd "%OUT%"

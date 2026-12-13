@@ -1,30 +1,29 @@
 unit TestAuswahl;
 
-{ Frame-Gates der bewussten Abweichung vom Auswahl-Dialog (2026-12-13).
-  Echtes Frame-DFM, keine BDE, keine Produktivdaten: Panel-Geometrie,
-  Original-Captions, Grid-Spalten, Meldungen und die VM-Aktionen. }
+{ Frame-Gates der bewussten Inline-Auswahl: echtes DFM, lokale DataSource,
+  unveraenderte Captions/Geometrie und senderloser Fachvertrag. }
 
 interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls,
-  Grids, DBGrids, DB, AHNAuswahl, AHNAuswahlVM, AHNAuswahlSignale;
+  Grids, DBGrids, DB, DBTables, DBClient, AHNAuswahl, AHNAuswahlAktionen;
 
 type
   TAuswahlTests = class(TTestCase)
   private
     FFrame: TAuswahlFrame;
     FSuchRufe: Integer;
-    FSuchBegriff: TAuswahlSuchbegriff;
+    FSuchAuftrag: TAuswahlSuchauftrag;
     FBuchstabenRufe: Integer;
     FBuchstabe: Word;
     FEscapeRufe: Integer;
     FNummerRufe: Integer;
     FNummer: Integer;
-    procedure SuchMelder(Sender: TObject; const ABegriff: TAuswahlSuchbegriff);
-    procedure BuchstabenMelder(Sender: TObject; AKey: Word);
-    procedure AktivMelder(Sender: TObject);
-    procedure NummerMelder(Sender: TObject; ANummer: Integer);
+    procedure PersonSuchen(const AAuftrag: TAuswahlSuchauftrag);
+    procedure PersonOeffnen(ANummer: Integer);
+    procedure BuchstabeSuchen(AKey: Word);
+    procedure Schliessen;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -32,38 +31,76 @@ type
     procedure TestFrameDfmUndPanel;
     procedure TestOriginalCaptions;
     procedure TestGridSpaltenUndPosition;
-    procedure TestSuchenMeldung;
-    procedure TestEditExitMeldungen;
-    procedure TestUebernahmeMeldung;
-    procedure TestTastenMeldungen;
-    procedure TestVerbindeViewModel;
-    procedure TestFelderAktionErreichtFrame;
+    procedure TestSuchauftragZumInterface;
+    procedure TestEscapeZumInterface;
+    procedure TestGridaktionenZumInterface;
+    procedure TestAktivierungLeertFelder;
+    procedure TestLokaleDatenquelle;
   end;
 
 implementation
 
-procedure TAuswahlTests.SuchMelder(Sender: TObject;
-  const ABegriff: TAuswahlSuchbegriff);
+type
+  TAuswahlAktionenProbe = class(TInterfacedObject, IAuswahlAktionen)
+  private
+    FOwner: TAuswahlTests;
+  public
+    constructor Create(AOwner: TAuswahlTests);
+    procedure PersonSuchen(const AAuftrag: TAuswahlSuchauftrag);
+    procedure PersonOeffnen(ANummer: Integer);
+    procedure BuchstabeSuchen(AKey: Word);
+    procedure Schliessen;
+  end;
+
+constructor TAuswahlAktionenProbe.Create(AOwner: TAuswahlTests);
 begin
-  Inc(FSuchRufe);
-  FSuchBegriff := ABegriff;
+  inherited Create;
+  FOwner := AOwner;
 end;
 
-procedure TAuswahlTests.BuchstabenMelder(Sender: TObject; AKey: Word);
+procedure TAuswahlAktionenProbe.PersonSuchen(
+  const AAuftrag: TAuswahlSuchauftrag);
+begin
+  FOwner.PersonSuchen(AAuftrag);
+end;
+
+procedure TAuswahlAktionenProbe.PersonOeffnen(ANummer: Integer);
+begin
+  FOwner.PersonOeffnen(ANummer);
+end;
+
+procedure TAuswahlAktionenProbe.BuchstabeSuchen(AKey: Word);
+begin
+  FOwner.BuchstabeSuchen(AKey);
+end;
+
+procedure TAuswahlAktionenProbe.Schliessen;
+begin
+  FOwner.Schliessen;
+end;
+
+procedure TAuswahlTests.PersonSuchen(
+  const AAuftrag: TAuswahlSuchauftrag);
+begin
+  Inc(FSuchRufe);
+  FSuchAuftrag := AAuftrag;
+end;
+
+procedure TAuswahlTests.PersonOeffnen(ANummer: Integer);
+begin
+  Inc(FNummerRufe);
+  FNummer := ANummer;
+end;
+
+procedure TAuswahlTests.BuchstabeSuchen(AKey: Word);
 begin
   Inc(FBuchstabenRufe);
   FBuchstabe := AKey;
 end;
 
-procedure TAuswahlTests.AktivMelder(Sender: TObject);
+procedure TAuswahlTests.Schliessen;
 begin
   Inc(FEscapeRufe);
-end;
-
-procedure TAuswahlTests.NummerMelder(Sender: TObject; ANummer: Integer);
-begin
-  Inc(FNummerRufe);
-  FNummer := ANummer;
 end;
 
 procedure TAuswahlTests.SetUp;
@@ -75,9 +112,6 @@ begin
   FBuchstabenRufe := 0;
   FEscapeRufe := 0;
   FNummerRufe := 0;
-  FSuchBegriff.NameOderNummer := '';
-  FSuchBegriff.Vorname := '';
-  FSuchBegriff.Quelle := asqButton;
 end;
 
 procedure TAuswahlTests.TearDown;
@@ -89,122 +123,119 @@ end;
 
 procedure TAuswahlTests.TestFrameDfmUndPanel;
 begin
-  CheckEquals(8, FFrame.ComponentCount, 'Acht Controls im Frame-DFM');
+  CheckEquals(9, FFrame.ComponentCount, 'Acht Controls und eine lokale Quelle');
   Check(FFrame.FindComponent('panFilter') is TPanel, 'panFilter ist ein TPanel');
   CheckEquals(40, FFrame.panFilter.Height, 'Panel ist 40 px hoch');
   CheckEquals('', FFrame.panFilter.Caption, 'Panel-Caption ist leer');
-  Check(FFrame.FindComponent('edtNameOderNummer') is TEdit, 'Erstes Edit vorhanden');
-  Check(FFrame.FindComponent('edtVornamen') is TEdit, 'Zweites Edit vorhanden');
-  Check(FFrame.FindComponent('btnSuchen') is TButton, 'suchen-Button vorhanden');
-  Check(FFrame.FindComponent('DBGrid1') is TDBGrid, 'DBGrid1 ist im Frame');
-  Check(Assigned(FFrame.btnSuchen.OnClick), 'btnSuchenClick ist verdrahtet');
-  Check(Assigned(FFrame.DBGrid1.OnDblClick), 'GridDblClick ist verdrahtet');
-  Check(FFrame.DBGrid1.DataSource = nil,
-    'Keine DataSource im Frame-DFM (Host injiziert sie)');
+  Check(FFrame.FindComponent('edtNameOderNummer') is TEdit);
+  Check(FFrame.FindComponent('edtVornamen') is TEdit);
+  Check(FFrame.FindComponent('btnSuchen') is TButton);
+  Check(FFrame.FindComponent('DBGrid1') is TDBGrid);
+  Check(FFrame.FindComponent('dscAuswahl') is TDataSource);
+  Check(Assigned(FFrame.btnSuchen.OnClick));
+  Check(Assigned(FFrame.DBGrid1.OnDblClick));
+  Check(FFrame.DBGrid1.DataSource = FFrame.dscAuswahl);
+  CheckEquals(9, FFrame.DBGrid1.Columns.Count);
 end;
 
 procedure TAuswahlTests.TestOriginalCaptions;
 begin
-  CheckEquals('Name  oder', FFrame.lblNameOder.Caption, 'Label des ersten Edits');
-  CheckEquals('Datensatz-Nr.', FFrame.lblDatensatzNr.Caption, 'Zweites Label');
-  CheckEquals('Vornamen', FFrame.lblVornamen.Caption, 'Label des zweiten Edits');
-  CheckEquals('suchen', FFrame.btnSuchen.Caption, 'Button-Caption unveraendert');
+  CheckEquals('Name  oder', FFrame.lblNameOder.Caption);
+  CheckEquals('Datensatz-Nr.', FFrame.lblDatensatzNr.Caption);
+  CheckEquals('Vornamen', FFrame.lblVornamen.Caption);
+  CheckEquals('suchen', FFrame.btnSuchen.Caption);
 end;
 
 procedure TAuswahlTests.TestGridSpaltenUndPosition;
 begin
-  CheckEquals(44, FFrame.DBGrid1.Top, 'Grid beginnt unter dem 40px-Panel');
-  CheckEquals(446, FFrame.DBGrid1.Height, 'Untere Kante bleibt bei 490');
-  CheckEquals(740, FFrame.DBGrid1.Width, 'Grid-Breite unveraendert');
-  CheckEquals(9, FFrame.DBGrid1.Columns.Count, 'Neun Spalten wie im Original');
-  CheckEquals('Nummer', FFrame.DBGrid1.Columns[0].FieldName, 'ERSTE Spalte Nummer');
-  CheckEquals('*', FFrame.DBGrid1.Columns[3].Title.Caption, 'Gebjahr-Titel *');
-  CheckEquals('~', FFrame.DBGrid1.Columns[5].Title.Caption, 'Taufjahr-Titel ~');
-  CheckEquals('+', FFrame.DBGrid1.Columns[7].Title.Caption, 'Stjahr-Titel +');
+  CheckEquals(44, FFrame.DBGrid1.Top);
+  CheckEquals(446, FFrame.DBGrid1.Height);
+  CheckEquals(740, FFrame.DBGrid1.Width);
+  CheckEquals(9, FFrame.DBGrid1.Columns.Count);
+  CheckEquals('Nummer', FFrame.DBGrid1.Columns[0].FieldName);
+  CheckEquals('*', FFrame.DBGrid1.Columns[3].Title.Caption);
+  CheckEquals('~', FFrame.DBGrid1.Columns[5].Title.Caption);
+  CheckEquals('+', FFrame.DBGrid1.Columns[7].Title.Caption);
 end;
 
-procedure TAuswahlTests.TestSuchenMeldung;
+procedure TAuswahlTests.TestSuchauftragZumInterface;
+var
+  aktionen: IAuswahlAktionen;
 begin
-  FFrame.SuchEreignisse.Abonnieren(SuchMelder);
-  FFrame.edtNameOderNummer.Text := '12';
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
+  FFrame.edtNameOderNummer.Text := '23';
   FFrame.edtVornamen.Text := 'Joe';
   FFrame.btnSuchenClick(FFrame);
-  CheckEquals(1, FSuchRufe, 'Genau eine Such-Meldung');
-  Check(FSuchBegriff.Quelle = asqButton, 'Quelle ist der Button');
-  CheckEquals('12', FSuchBegriff.NameOderNummer, 'Erster Rohwert');
-  CheckEquals('Joe', FSuchBegriff.Vorname, 'Zweiter Rohwert');
+  CheckEquals(1, FSuchRufe, 'Ein senderloser Suchauftrag');
+  Check(FSuchAuftrag.Art = asaNummer, 'Zahlenregel bleibt erhalten');
+  CheckEquals(23, FSuchAuftrag.Nummer);
+  Check(not FSuchAuftrag.SetzeNummer);
 end;
 
-procedure TAuswahlTests.TestEditExitMeldungen;
-begin
-  FFrame.SuchEreignisse.Abonnieren(SuchMelder);
-  FFrame.edtNameOderNummerExit(FFrame);
-  CheckEquals(1, FSuchRufe, 'Erster Exit meldet');
-  Check(FSuchBegriff.Quelle = asqNameExit, 'Quelle ist der erste Edit');
-  FFrame.edtVornamenExit(FFrame);
-  CheckEquals(2, FSuchRufe, 'Zweiter Exit meldet');
-  Check(FSuchBegriff.Quelle = asqVornameExit, 'Quelle ist der zweite Edit');
-end;
-
-procedure TAuswahlTests.TestUebernahmeMeldung;
-begin
-  FFrame.UebernahmeEreignisse.Abonnieren(NummerMelder);
-  FFrame.UebernahmeEreignisse.Melden(FFrame, 42);
-  CheckEquals(1, FNummerRufe, 'Genau eine Uebernahme-Meldung');
-  CheckEquals(42, FNummer, 'Nummer ist unveraendert');
-end;
-
-procedure TAuswahlTests.TestTastenMeldungen;
+procedure TAuswahlTests.TestEscapeZumInterface;
 var
+  aktionen: IAuswahlAktionen;
   key: Word;
 begin
-  FFrame.BuchstabenEreignisse.Abonnieren(BuchstabenMelder);
-  FFrame.EscapeEreignisse.Abonnieren(AktivMelder);
-  key := Ord('A');
-  FFrame.GridKeyDown(FFrame, key, []);
-  CheckEquals(1, FBuchstabenRufe, 'Buchstabe gemeldet');
-  CheckEquals(Ord('A'), FBuchstabe, 'Taste unveraendert');
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
   key := 27;
-  FFrame.GridKeyDown(FFrame, key, []);
-  CheckEquals(1, FEscapeRufe, 'Escape gemeldet');
+  FFrame.edtNameOderNummerKeyDown(FFrame.edtNameOderNummer, key, []);
+  CheckEquals(1, FEscapeRufe, 'Escape wird senderlos an den Host gemeldet');
 end;
 
-procedure TAuswahlTests.TestVerbindeViewModel;
+procedure TAuswahlTests.TestGridaktionenZumInterface;
 var
-  vm: TAuswahlViewModel;
-  felder: TAuswahlFelderEreignis;
-  fokus: TAuswahlAktivEreignis;
-  grid: TAuswahlAktivEreignis;
+  aktionen: IAuswahlAktionen;
+  dataset: TClientDataSet;
+  key: Word;
 begin
-  vm := TAuswahlViewModel.Create(0);
-  FFrame.VerbindeViewModel(vm);
-  Check(FFrame.VM = vm, 'Der View kennt sein ViewModel');
-  felder := FFrame.ViewFelderAusfuehren;
-  fokus := FFrame.ViewFokusAusfuehren;
-  grid := FFrame.ViewGridAusfuehren;
-  Check(vm.AktionFelder.Enthaelt(felder), 'View in der Felder-Aktion');
-  Check(vm.AktionFokus.Enthaelt(fokus), 'View in der Fokus-Aktion');
-  Check(vm.AktionGrid.Enthaelt(grid), 'View in der Grid-Aktion');
-  vm.AbonniereSuche(FFrame.SuchEreignisse);
-  vm.AbonniereNummer(FFrame.UebernahmeEreignisse);
-  vm.AbonniereBuchstaben(FFrame.BuchstabenEreignisse);
-  Check(FFrame.SuchEreignisse.Enthaelt(vm.SucheEingetroffen),
-    'VM abonniert die Suchliste des Frames');
-  Check(FFrame.UebernahmeEreignisse.Enthaelt(vm.NummerEingetroffen),
-    'VM abonniert die Uebernahmeliste des Frames');
-  Check(FFrame.BuchstabenEreignisse.Enthaelt(vm.BuchstabeEingetroffen),
-    'VM abonniert die Tastenliste des Frames');
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
+  dataset := TClientDataSet.Create(nil);
+  try
+    dataset.FieldDefs.Add('Nummer', ftInteger, 0, False);
+    dataset.CreateDataSet;
+    dataset.AppendRecord([42]);
+    FFrame.BindeDaten(dataset);
+    FFrame.GridDblClick(FFrame.DBGrid1);
+    CheckEquals(1, FNummerRufe, 'Doppelklick ruft den Fachvertrag');
+    CheckEquals(42, FNummer, 'Doppelklick uebergibt die Grid-Nummer');
+    key := Ord('C');
+    FFrame.GridKeyDown(FFrame.DBGrid1, key, []);
+    CheckEquals(1, FBuchstabenRufe, 'Buchstabennavigation ruft den Fachvertrag');
+    CheckEquals(Ord('C'), FBuchstabe);
+    key := 13;
+    FFrame.GridKeyDown(FFrame.DBGrid1, key, []);
+    CheckEquals(2, FNummerRufe, 'Enter uebernimmt dieselbe Grid-Nummer');
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
 end;
 
-procedure TAuswahlTests.TestFelderAktionErreichtFrame;
-var
-  vm: TAuswahlViewModel;
+procedure TAuswahlTests.TestAktivierungLeertFelder;
 begin
-  vm := TAuswahlViewModel.Create(0);
-  FFrame.VerbindeViewModel(vm);
-  vm.AktionFelder.Melden(nil, 'CARE', 'JOE');
-  CheckEquals('CARE', FFrame.edtNameOderNummer.Text, 'Name steht im Edit');
-  CheckEquals('JOE', FFrame.edtVornamen.Text, 'Vorname steht im Edit');
+  FFrame.edtNameOderNummer.Text := 'Care';
+  FFrame.edtVornamen.Text := 'Joe';
+  FFrame.AuswahlAktivieren;
+  CheckEquals('', FFrame.edtNameOderNummer.Text);
+  CheckEquals('', FFrame.edtVornamen.Text);
+end;
+
+procedure TAuswahlTests.TestLokaleDatenquelle;
+var
+  dataset: TTable;
+begin
+  dataset := TTable.Create(nil);
+  try
+    FFrame.BindeDaten(dataset);
+    Check(FFrame.dscAuswahl.DataSet = dataset);
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
 end;
 
 initialization
