@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's shared-prefix synthetic SQLDB test checks all 200 full XG keys
+and synthetic block hints after update/delete/insert and commit/reopen, in
+both `DBWINUS0` case modes. It checks all table records, `.PX` entries and
+three YG boundaries; rollback preserves the four files and full inventory.
+Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases
+per platform with two optional BDE crash-matrix skips. The external test
+revision is outside the project commit. This ASCII-only round trip is not a
+real-format oracle, indexed-lookup test or production write/recovery
+guarantee. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's synthetic SQLDB multiblock test preserves the provider's
 lossless-rebuild refusal for a trailing-space family and checks unchanged
 bytes. A separate family without trailing spaces passes SQLDB update/delete/
