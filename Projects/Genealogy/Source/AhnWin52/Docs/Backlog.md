@@ -471,7 +471,10 @@ writes on disposable fixtures.
     multiblock fixture reproduces these outcomes with explicit table and
     index checks. A separate fixture places the non-ASCII value outside the
     secondary key: CP1252 commits and CP850 refuses in both index modes.
-    Next: characterize commit and rollback after SQLDB refusal.
+    After a caught non-ASCII parameter refusal, an explicit commit publishes
+    earlier staged ASCII work; rollback discards it. A CP850 refusal before
+    staging permits a read and leaves the family unchanged on commit/rollback.
+    Next: characterize a valid write after refusal in the same transaction.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

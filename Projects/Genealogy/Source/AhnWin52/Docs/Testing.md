@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable indexed SQLDB families characterize caught errors:
+after a non-ASCII parameter refusal, explicitly committing publishes earlier
+staged ASCII work; rollback discards it. A CP850 lossless-rebuild refusal
+before staging permits a read and preserves family bytes on commit/rollback.
+Both `DBWINUS0` modes pass on Windows/Linux: 27 focused publisher cases,
+two optional BDE crash-matrix skips per platform, direct-source FPC 3.2.2
+`-B -Cr`. The external test revision is outside the project commit; this is
+not a general transaction or production recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's disposable families place U+00E4 outside an ASCII secondary
 key. In both `DBWINUS0` case modes, an ASCII update commits with CP1252;
 CP850 is refused by the table-wide lossless-rebuild check before index
