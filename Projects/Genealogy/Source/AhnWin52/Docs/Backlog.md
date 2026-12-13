@@ -469,8 +469,9 @@ writes on disposable fixtures.
     update commits for CP1252 but CP850 is refused as not losslessly
     rebuildable; file bytes and rollback are checked. A 200-row case-sensitive
     multiblock fixture reproduces these outcomes with explicit table and
-    index checks. Next: distinguish non-indexed non-ASCII values from
-    index-folding constraints in both case modes.
+    index checks. A separate fixture places the non-ASCII value outside the
+    secondary key: CP1252 commits and CP850 refuses in both index modes.
+    Next: characterize commit and rollback after SQLDB refusal.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

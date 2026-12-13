@@ -1,5 +1,14 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable families place U+00E4 outside an ASCII secondary
+key. In both `DBWINUS0` case modes, an ASCII update commits with CP1252;
+CP850 is refused by the table-wide lossless-rebuild check before index
+folding. Complete rows, index entries, rollback, file bytes and inventories
+are checked. Windows/Linux direct-source FPC 3.2.2 `-B -Cr` publisher suite:
+27 cases, two optional BDE crash-matrix skips per platform. The external test
+revision is outside the project commit; this is not general collation or
+production write/recovery evidence. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's disposable 200-row mixed-key families contain existing U+00E4
 near the end of the second table block. An ASCII SQLDB update commits with
 CP1252 and is refused as not losslessly rebuildable with CP850. Both
