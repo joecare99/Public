@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042 uses two supported disposable families to test the single-family
+boundary across transaction completion. After refusal of the second family,
+it can be updated in a new transaction on the same connection after either
+commit or rollback; all four commit/rollback combinations are checked in
+both index modes. Reopened values, rows, index entries, family bytes and the
+complete inventory are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. No multi-table atomicity or
+production-write guarantee is implied.
+
 AW52-0042's disposable two-family SQLDB test stages an update, catches the
 single-family refusal, then inserts into the staged family with generated
 ID 4. Rollback preserves prior family bytes and counter 3; commit publishes
