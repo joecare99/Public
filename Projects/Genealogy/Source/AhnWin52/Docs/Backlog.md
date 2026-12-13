@@ -486,8 +486,9 @@ writes on disposable fixtures.
     after either commit or rollback. A same-process held family lock refuses
     commit while preserving staged work for retry or rollback. A second
     connection's commit causes snapshot-conflict refusals until rollback;
-    its committed data remains intact. Next: test a fresh transaction on
-    that same family after rollback.
+    its committed data remains intact. A fresh transaction on that family
+    reads the new value and can reapply the update with commit or rollback.
+    Next: characterize a second commit between snapshot check and publication.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

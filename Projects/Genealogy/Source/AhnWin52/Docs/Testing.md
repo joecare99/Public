@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable two-connection SQLDB test starts a new transaction on
+the same family after a snapshot conflict and rollback. It reads the other
+writer's committed value and reapplies the previous update; commit preserves
+both values, while rollback preserves the other writer's family bytes.
+Both index modes, reopened rows and indexes, bytes, locks and complete
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. No automatic merge, concurrent-process,
+recovery or production-write guarantee is implied.
+
 AW52-0042 uses two sequential SQLDB connections on one disposable family.
 After the second commits, the first connection refuses commit, retry, read
 and update of its changed snapshot; its transaction stays active and
