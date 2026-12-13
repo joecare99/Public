@@ -413,10 +413,12 @@ writes on disposable fixtures.
     not sufficient evidence for legacy-key uniqueness. Valid place requests
     now report the unverified comparison explicitly and remain unavailable.
     The provider also refuses `ascii` secondary-index construction and
-    repeated physical key fields; a synthetic `DBWINUS0` control is not
-    evidence to remove either restriction. Next: independently establish
-    the repeated physical key's role and comparison before even implementing
-    the same-value rename no-op.
+    repeated physical key fields. In 42 entries from three authorized copies
+    the second component matches the table's primary bytes and the first is
+    its ASCII-folded form; the synthetic `DBWINUS0` control folds both.
+    This bounded observation does not establish full lookup semantics.
+    Next: investigate explicit indexed-versus-primary component metadata and
+    preserve both provider refusals before implementing any rename no-op.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

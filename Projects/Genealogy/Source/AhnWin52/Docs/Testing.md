@@ -22,6 +22,18 @@ the authoritative DBParadox sources passed on both platforms. The control
 does not establish `ascii` lookup semantics. No real tenant, product build or
 full suite was used; see [AW52-0042](Tickets/AW52-0042.md).
 
+The physical-key follow-up compared 42 entries on three hash-verified
+disposable copies on Windows/Linux: each second XG0 component exactly matched
+one table primary field, and each first component matched an ASCII-folded
+version of the second. The block hint agreed with the reader's row block in
+only 7/20, 5/11 and 5/11 cases when decoded as the current writer's Paradox
+short; its semantics are unresolved. Inventories and all 120 hashes were
+unchanged. The synthetic `DBWINUS0` control folds both components, unlike
+the observed sample. DataModule suites passed 24/26 cases and a source-built
+provider probe passed on both platforms. No product build, full suite,
+complete collation oracle or write enablement; see
+[AW52-0042](Tickets/AW52-0042.md).
+
 ## Place-key lookup characterization
 
 The DataModule's DBParadox connection queried synthetic indexless `LOC.db`

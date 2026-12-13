@@ -940,6 +940,12 @@ begin
   AssertTrue('Case variants have equal composite keys',
     CompareMem(@Built.DataFile[$800 + 6 + 82],
       @Built.DataFile[$800 + 6 + 2 * 82], 80));
+  AssertFalse('The control folds rather than preserving the primary key',
+    CompareMem(@Built.DataFile[$800 + 6 + 82 + 40],
+      @Records[0].Key[40], 40));
+  AssertFalse('A second case variant also loses its primary spelling',
+    CompareMem(@Built.DataFile[$800 + 6 + 2 * 82 + 40],
+      @Records[1].Key[40], 40));
   DiscoverDBParadoxSecondaryIndexTemplates(Built.DataFile, Built.IndexFile,
     DataTemplate, IndexTemplate, Fields);
   AssertEquals(2, Length(Fields));
