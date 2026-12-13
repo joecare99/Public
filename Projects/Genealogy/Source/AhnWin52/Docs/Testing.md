@@ -1,6 +1,15 @@
 # Testing and Evidence Policy
 
 AW52-0042's disposable two-family SQLDB test stages an update, catches the
+single-family refusal, then inserts into the staged family with generated
+ID 4. Rollback preserves prior family bytes and counter 3; commit publishes
+both changes and counter 4. Both index modes, committed rows and index entries,
+reopened values, family bytes and inventories are checked. Windows/Linux FPC
+3.2.2 `-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix
+skips each. The external test revision is outside the project commit. No
+multi-table atomicity or production-write guarantee is implied.
+
+AW52-0042's disposable two-family SQLDB test stages an update, catches the
 single-family refusal, then deletes another row in the staged family.
 Rollback retains both prior values and family bytes; commit publishes the
 update and deletion. Both index modes, committed rows and index entries,

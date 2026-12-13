@@ -480,8 +480,9 @@ writes on disposable fixtures.
     staged work remains readable; a further update to that family succeeds and
     explicit commit/rollback publishes/discards both updates. A delete after
     the refusal also succeeds; commit publishes it with the staged update,
-    while rollback retains both prior values. Next: test an insert after
-    the refusal.
+    while rollback retains both prior values. An insert after the refusal
+    generates an ID and follows the same commit/rollback boundary. Next:
+    test a previously refused supported family in a new transaction.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
