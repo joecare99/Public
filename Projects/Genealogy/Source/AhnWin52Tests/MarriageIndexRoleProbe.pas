@@ -3,7 +3,8 @@ program MarriageIndexRoleProbe;
 {$mode objfpc}{$H+}
 
 uses Classes, SysUtils, DBParadoxFileReader, DBParadoxBlockCipher,
-  DBParadoxPrimaryKeyDiscovery, AHW52IndexRoleComparison;
+  DBParadoxPrimaryKeyDiscovery, AHW52IndexRoleComparison,
+  AHW52IndexBoundaryComparison;
 
 function U16(const Data: TBytes; Offset: SizeInt): Word;
 begin
@@ -85,6 +86,7 @@ var
   Rows: TRoleRowGroups;
   Entries: TRoleEntryGroups;
   Counts: TIndexRoleCounts;
+  Boundary: TIndexBoundaryObservation;
   Data, Block, Key, PrimaryBytes: TBytes;
   Components: TIndexRoleComponents;
   Seen: array of Boolean;
@@ -221,6 +223,15 @@ begin
   end;
   if (Visited <> BlockCount) or (Length(Entries[0]) <> U32(Data, 6)) then
     raise Exception.Create('Index block or entry count mismatch.');
+  InspectSingleBlockSecondaryPair(Data, LoadBytes(Dir + 'MRG.YG' + Suffix),
+    Boundary);
+  WriteLn('YG', Suffix, ' key_width=', Boundary.KeyWidth,
+    ' xg_entries=', Boundary.XgEntries, ' yg_entries=', Boundary.YgEntries,
+    ' reference_valid=', BoolToStr(Boundary.ReferenceValid, True),
+    ' count_matches=', BoolToStr(Boundary.CountMatches, True),
+    ' first_key_equal=', BoolToStr(Boundary.FirstKeyEqual, True),
+    ' last_key_equal=', BoolToStr(Boundary.LastKeyEqual, True),
+    ' reserved_zero=', BoolToStr(Boundary.ReservedValue = 0, True));
   for J := 0 to High(Specs) do
   begin
     CompareIndexRoleEntries(Rows[J], Entries[J], 4, Widths[J], Counts);

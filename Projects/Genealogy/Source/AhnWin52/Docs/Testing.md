@@ -1,5 +1,20 @@
 # Testing and Evidence Policy
 
+AW52-0042's bounded marriage probe found one XG block and one single-level
+YG entry in each of 15 pairs on three authorized copies. Each YG reference,
+declared count and complete first key matched its XG block on Windows and
+Linux; none matched the last key. Three focused synthetic cases passed on
+each platform with `-B -Cr`, covering mismatches, unsupported/truncated
+layouts and encrypted synthetic blocks. The authoritative test project built
+on both platforms; its registered cases ran on Windows, while Linux used the
+direct console runner after private-Xvfb setup failed. Inventories and all
+120 hashes were unchanged. Windows deny-write/delete read handles were held,
+but provider leases and exclusion of uncooperative WSL writers were not
+established; a running legacy process's open files were not checked. No
+product build or full application suite was run. Multiblock behavior,
+collation, lookup and write safety remain unproven. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's external DBParadox tests now exercise synthetic mixed numeric,
 Alpha and autoincrement keys through the low-level builder and family-stage
 builder. Explicit whole-key XG/YG byte expectations cover empty, padded,

@@ -22,6 +22,7 @@ uses
   tst_AHW52_DBTablesCompatTests,
   tst_AHW52_IndexedLookupProviderTests,
   tst_AHW52_IndexedSeekContractTests,
+  tst_AHW52_IndexBoundaryTests,
   tst_AHW52_LoginDialogTests,
   tst_AHW52_PasswordDialogTests,
   tst_AHW52_CredentialStoreTests,

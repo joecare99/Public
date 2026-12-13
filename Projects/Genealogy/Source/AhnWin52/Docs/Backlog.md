@@ -437,9 +437,13 @@ writes on disposable fixtures.
     are ASCII-eligible. Synthetic mixed numeric/Alpha/primary `DBWINUS0`
     XG/YG writer controls now cover both case modes and retain `intl` refusal;
     provider suites passed 173 cases with five optional skips per platform.
-    Next: investigate bounded `MRG.XG`/`YG` block correspondence. Logical
-    roles, lookup and writing remain unproven; the prototype is not connected
-    to publication.
+    All 15 single-block `MRG.XG`/`YG` pairs on those copies have a YG entry
+    referring to the XG block whose first full key and entry count match;
+    Windows/Linux probes agree. Multiple blocks/entries remain unsupported by
+    that probe. Next: independently check synthetic multiblock boundaries
+    and malformed references in the external provider tests. Logical roles,
+    lookup and writing remain unproven; the prototype is not connected to
+    publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
