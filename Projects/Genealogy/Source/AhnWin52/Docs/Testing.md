@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable single-block, case-sensitive index fixtures retain
+U+00E4 as CP1252 `$E4` or CP850 `$84`. An ASCII SQLDB update commits and
+reopens for CP1252; CP850 is refused as not losslessly rebuildable.
+Explicit table/index bytes, rollback and complete inventories are checked.
+Windows/Linux direct-source FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips per platform. The external test revision
+is outside the project commit. No general encoding, indexed-lookup or
+production write/recovery guarantee follows. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's disposable `ANSIINTL`/CP1252 table with a `DBWINUS0` index
 rejects U+00E4 SQLDB update and insert parameters before index folding in
 both case modes. An ASCII control commits; rollback of earlier staged ASCII
