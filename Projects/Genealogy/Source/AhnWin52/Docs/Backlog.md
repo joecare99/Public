@@ -484,8 +484,10 @@ writes on disposable fixtures.
     generates an ID and follows the same commit/rollback boundary. A
     previously refused supported family is writable in a new transaction
     after either commit or rollback. A same-process held family lock refuses
-    commit while preserving staged work for retry or rollback. Next:
-    characterize a changed snapshot from a second SQLDB connection.
+    commit while preserving staged work for retry or rollback. A second
+    connection's commit causes snapshot-conflict refusals until rollback;
+    its committed data remains intact. Next: test a fresh transaction on
+    that same family after rollback.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042 uses two sequential SQLDB connections on one disposable family.
+After the second commits, the first connection refuses commit, retry, read
+and update of its changed snapshot; its transaction stays active and
+rollback preserves the second commit. A new transaction can update another
+family. Both index modes, reopened rows and indexes, bytes, locks and complete
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. No concurrent-process, recovery or
+production-write guarantee is implied.
+
 AW52-0042's disposable SQLDB test holds the staged family's cooperative lock
 in the same process. Commit raises `EDBParadoxFamilyLockError` and retains
 the active transaction, staged value and single-family guard. After lock
