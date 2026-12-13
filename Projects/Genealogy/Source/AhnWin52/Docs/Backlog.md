@@ -475,8 +475,10 @@ writes on disposable fixtures.
     earlier staged ASCII work; rollback discards it. A CP850 refusal before
     staging permits a read and leaves the family unchanged on commit/rollback.
     A valid subsequent write succeeds in the same transaction, including to a
-    separate supported family after CP850 pre-staging refusal. Next: test
-    refusal of a second family once the first write has been staged.
+    separate supported family after CP850 pre-staging refusal. A subsequent
+    attempt on the first family is rejected by the single-family guard;
+    staged work remains readable and commit/rollback behaves as requested.
+    Next: test another valid write to the staged family after that refusal.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

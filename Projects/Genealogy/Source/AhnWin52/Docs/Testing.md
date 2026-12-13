@@ -1,5 +1,14 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable two-family SQLDB test confirms that after a CP850
+pre-staging refusal and a successful write to the other family, another
+write to the first is rejected by the single-family guard. The transaction
+remains active and staged work survives commit or is discarded by rollback.
+Both index modes, rows, index entries, bytes and inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test revision is outside the
+project commit. No multi-table atomicity or production-write guarantee.
+
 AW52-0042's disposable indexed SQLDB families allow a valid second write
 after a caught parameter refusal; explicit commit publishes the valid writes
 and rollback discards them. After CP850 pre-staging refusal, a write to a
