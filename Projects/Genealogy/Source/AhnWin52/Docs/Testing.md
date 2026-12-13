@@ -1,5 +1,22 @@
 # Testing and Evidence Policy
 
+AW52-0042's synthetic repeated-alpha-component fixture compares all 40 key
+bytes for empty, `Bonn` and `Bonn ` values. The `DBWINUS0` case-insensitive
+low-level builder folds both components; a separately specified hypothetical
+folded-index/original-primary key differs for the latter two. A
+case-sensitive control preserves both; repeated mappings and ambiguous
+case-insensitive table-field names are refused. This synthetic contract is
+not a real-format oracle. A truncated-XG-descriptor test reproduced an
+`ERangeError` on Windows with `-Cr` before the external family-validator fix;
+the fix checks buffer and declared-header bounds before indexing.
+
+Direct-source provider full suites passed 171 cases with five optional
+fixture skips on each platform: Windows with `-Cr`, WSL/Linux without it.
+Linux range-checked publisher and secondary-builder suites additionally
+passed 26 and 20 cases, with two publisher fixture skips. No real tenant,
+product build or application full suite was used. Provider changes and tests
+are external to the project commit; see [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's external DBParadox secondary-family guard rejects case-insensitive
 type-8 indexes containing an alpha primary field before building family
 content. A synthetic regression covers first and last key positions and a
