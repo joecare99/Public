@@ -1,5 +1,14 @@
 # Testing and Evidence Policy
 
+AW52-0042's test-only publisher override commits a second SQLDB update after
+the first snapshot precheck but before the family lock. The publisher rejects
+the stale family under lock; retry and read conflict until explicit rollback,
+which preserves the other commit. Both index modes, reopened rows and indexes,
+family bytes, locks and complete inventories are checked. Windows/Linux FPC
+3.2.2 `-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix
+skips each. The external test revision is outside the project commit. No
+concurrent-process, recovery or production-write guarantee is implied.
+
 AW52-0042's disposable two-connection SQLDB test starts a new transaction on
 the same family after a snapshot conflict and rollback. It reads the other
 writer's committed value and reapplies the previous update; commit preserves

@@ -488,7 +488,10 @@ writes on disposable fixtures.
     connection's commit causes snapshot-conflict refusals until rollback;
     its committed data remains intact. A fresh transaction on that family
     reads the new value and can reapply the update with commit or rollback.
-    Next: characterize a second commit between snapshot check and publication.
+    A second commit between the first snapshot precheck and publisher lock
+    is rejected by the locked expected-member check; retry conflicts until
+    rollback, preserving the second commit. Next: characterize a competing
+    staged commit while the first publisher holds the family lock.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
