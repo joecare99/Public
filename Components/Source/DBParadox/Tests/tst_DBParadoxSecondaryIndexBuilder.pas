@@ -305,11 +305,15 @@ begin
       Built, TotalRecords);
     CheckEquals($800 + XgBlocks * $800, Length(Built.DataFile));
     CheckEquals(XgBlocks, Integer(Built.DataFile[$0C]));
+    CheckEquals(0, Integer(Built.DataFile[$0D]));
     CheckEquals($800 + 3 * $800, Length(Built.IndexFile));
     CheckEquals(3, Integer(Built.IndexFile[$0C]));
+    CheckEquals(0, Integer(Built.IndexFile[$0D]));
     CheckEquals(3, Integer(Built.IndexFile[$1E]));
+    CheckEquals(0, Integer(Built.IndexFile[$1F]));
     CheckEquals(2, Integer(Built.IndexFile[$20]));
     CheckEquals(116, Integer(Built.IndexFile[6]));
+    for I := 7 to 9 do CheckEquals(0, Integer(Built.IndexFile[I]));
     for Block := 0 to XgBlocks - 1 do
     begin
       FirstValue := Block * PerXgBlock;
@@ -331,11 +335,15 @@ begin
     for Leaf := 0 to 1 do
     begin
       LeafOffset := $800 + Leaf * $800;
+      CheckEquals(Leaf + 2, Integer(Built.IndexFile[LeafOffset]));
+      CheckEquals(Leaf, Integer(Built.IndexFile[LeafOffset + 2]));
       CheckEquals((EntriesPerLeaf - 1) * 18,
         Integer(Built.IndexFile[LeafOffset + 4]) +
         (Integer(Built.IndexFile[LeafOffset + 5]) shl 8));
     end;
     RootOffset := $800 + 2 * $800;
+    CheckEquals(0, Integer(Built.IndexFile[RootOffset]));
+    CheckEquals(2, Integer(Built.IndexFile[RootOffset + 2]));
     CheckEquals(18, Integer(Built.IndexFile[RootOffset + 4]) +
       (Integer(Built.IndexFile[RootOffset + 5]) shl 8));
     CheckEntry(RootOffset + 6, 0, 1, 5358);
@@ -370,7 +378,7 @@ begin
   begin
     BuildMixedMultiBlockFixture(Mode = 1, DataTemplate, IndexTemplate,
       Built, TotalRecords);
-    for Damage := 0 to 10 do
+    for Damage := 0 to 13 do
     begin
       DataFile := Copy(Built.DataFile, 0, Length(Built.DataFile));
       IndexFile := Copy(Built.IndexFile, 0, Length(Built.IndexFile));
@@ -421,6 +429,18 @@ begin
         10: begin
           SetShort(Root2 + 12, 3);
           ExpectedMessage := 'contains a cycle';
+        end;
+        11: begin
+          SetShort(Leaf2 + 12, 0);
+          ExpectedMessage := 'must be positive';
+        end;
+        12: begin
+          SetShort(Leaf2 + 12, 115);
+          ExpectedMessage := 'nonexistent XG block';
+        end;
+        13: begin
+          SetLength(DataFile, Length(DataFile) - 1);
+          ExpectedMessage := 'file length';
         end;
       end;
       Rejected := False;
