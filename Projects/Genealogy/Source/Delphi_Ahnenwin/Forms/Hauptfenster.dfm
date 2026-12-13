@@ -97,95 +97,12 @@ object Form1: TForm1
       OnExit = TabSheet1Exit
       OnMouseDown = TabSheet1MouseDown
       OnShow = TabSheet1Show
-      object DBGrid1: TDBGrid
-        Left = 28
-        Top = 10
-        Width = 740
-        Height = 480
-        Hint = 
-          'Auswahl durch Doppelclick auf Name oder <ENTER>;  Schlie'#223'en auch' +
-          ' mit <ESC>'
-        DataSource = DataModule2.DataSource1
-        Font.Charset = DEFAULT_CHARSET
-        Font.Color = clBlack
-        Font.Height = -12
-        Font.Name = 'Arial'
-        Font.Style = []
-        Options = [dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgRowSelect, dgAlwaysShowSelection, dgConfirmDelete, dgCancelOnExit]
-        ParentFont = False
-        ParentShowHint = False
-        ShowHint = False
+      object AuswahlFrame: TAuswahlFrame
+        Left = 0
+        Top = 0
+        Width = 792
+        Height = 500
         TabOrder = 0
-        TitleFont.Charset = DEFAULT_CHARSET
-        TitleFont.Color = clBlack
-        TitleFont.Height = -12
-        TitleFont.Name = 'Arial'
-        TitleFont.Style = []
-        OnDblClick = DBGrid1DblClick
-        OnKeyDown = DBGrid1KeyDown
-        Columns = <
-          item
-            Expanded = False
-            FieldName = 'Nummer'
-            Width = 54
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Name'
-            Width = 218
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Vornamen'
-            Width = 220
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Gebjahr'
-            ImeName = '*'
-            Title.Alignment = taCenter
-            Title.Caption = '*'
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Gebort'
-            Title.Caption = 'Geb.-Ort'
-            Width = 250
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Taufjahr'
-            Title.Alignment = taCenter
-            Title.Caption = '~'
-            Width = 64
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Taufort'
-            Title.Caption = 'Tauf-Ort'
-            Width = 250
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'Stjahr'
-            Title.Alignment = taCenter
-            Title.Caption = '+'
-            Width = 64
-            Visible = True
-          end
-          item
-            Expanded = False
-            FieldName = 'IDNR'
-            Width = 64
-            Visible = True
-          end>
       end
     end
     object TabSheet2: TTabSheet

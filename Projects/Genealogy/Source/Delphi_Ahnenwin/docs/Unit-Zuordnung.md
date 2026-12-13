@@ -74,6 +74,7 @@ Die Vorschläge für Unit5 und Unit25 sind nur unterscheidbare Platzhalter, **ke
 | Bildergalerie (W3-Zielarchitektur Schritt 7) | `AHNBilderGalerieSignale.pas` | neun typisierte Listen, `TBilderGalerieBild`, `TBilderGalerieAuswahl`, `TBilderGalerieTausch`, `TBilderGalerieFrageEreignis` | Neutrale Ereignistypen, Werttypen und Abonnentenlisten ohne Host-/VM-/View-Bezug; die Frage ist eine Boolean-Funktion (eine Antwort) |
 | Bildergalerie (W3-Zielarchitektur Schritt 7) | `AHNBilderGalerieVerdrahtung.pas` | `VerdrahteBilderGalerieSignale` | Einzige Stelle, die Host, ViewModel und View kennt und alle neun Abonnentenlisten verbindet; aufgerufen in `TForm1.FormCreate` via `VerdrahteBilderGalerieFrame` |
 | gemeinsam | `AHNViewModel.pas` | Basisklasse(n) | Gemeinsame ViewModel-Basis |
+| Hauptformular (O1, Schritt 11, 2026-12-13) | `AHNHelpers.pas` | `DatumPruefMeldung` | Reine Datum-Pruefung (005D859C) ohne Forms/Controls/BDE; `TForm1.datcheck` ist nur noch der Dialog-Wrapper. Kein VM-/View-Bezug; neun Regressionstests in `Tests/TestDatum.pas` |
 
 Beim Umbenennen einer View-Unit ist die jeweilige ViewModel-Unit mit zu prüfen, aber nicht automatisch mitzubenennen: Die Datei- und Klassennamen des ViewModels bekommen eigene fachliche Namen und müssen ihre tatsächlichen Verbraucher berücksichtigen. In B2.4 sind die vier ViewModel-Dateien fachlich benannt worden; die ViewModel-Klassen behalten ihre Originalnamen, damit `Tests/TestViewModel.pas` und die querverweisenden Kommentare lesbar bleiben.
 

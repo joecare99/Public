@@ -13,6 +13,9 @@ program AHNTests;
 uses
   SysUtils, Forms, TestFramework,
   TestHelpers in 'TestHelpers.pas',
+  TestDatum in 'TestDatum.pas',
+  TestAuswahl in 'TestAuswahl.pas',
+  TestAuswahlVM in 'TestAuswahlVM.pas',
   TestViewModel in 'TestViewModel.pas',
   TestAnzeige in 'TestAnzeige.pas',
   TestBild in 'TestBild.pas',

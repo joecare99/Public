@@ -471,6 +471,29 @@ Kette per `TMethod` und Live-Probe. `Tests/TestBilderGalerie.pas` hat unver-
 aendert 11 Faelle, das Host-Gate weiter vier. Kein visueller Original-
 vergleich; E1 bleibt getrennt.
 
+**E1-Teilpaarlauf 2026-12-13:** Auf frischen getrennten Wegwerfkopien
+(`%TEMP%\e1g\{o,r}`) mit identischen Test-JPEGs wurde die Rekonstruktions-
+sicht der Galerie visuell geprueft: Titel `CARE JOE`, drei Bilder in den
+Slots 2/3/4, leere Auswahl-Labels — wie von der Schritt-7-Kette erwartet.
+Die Original-EXE startete ebenfalls, liess sich aber in dieser Session
+nicht auf `TabSheet9` navigieren (synthetische Mausklicks und `Ctrl+Tab`
+wurden vom VCL-Tab-Control bzw. `DBGrid`/`TMemo` nicht verarbeitet).
+Ein Original-Screenshot und damit der Paarvergleich bleiben offen; es wird
+keine E1-Gleichheit behauptet. Naeheres in `Restplan.md`.
+
+**O1, Schritt 11 (2026-12-13):** Erster umgesetzter Fall des optionalen
+Backlogs O1. `TForm1.datcheck` (005D859C, 14 Aufrufe in `Edit*Exit`-
+Handlern) ist von einem duennen Dialog-Wrapper auf den puren Service
+`AHNHelpers.DatumPruefMeldung` umgestellt: der Helper prueft mit Trim je
+Teil und `StrToDate` ueber die punktkonkatenierten Rohwerte und liefert
+`''` oder den originalen Meldetext; der Host besitzt nur noch
+`ShowMessage`. Damit bleibt die Aufgabentrennung erhalten: kein VM-/View-
+Bezug im Service, keine Fachregel im Code-Behind. Der Regressionstest
+`Tests/TestDatum.pas` (neun Faelle) stand vor der Implementierung und
+scheiterte zunaechst mit `E2003 DatumPruefMeldung`. `tests.cmd`:
+**200 Unit-Tests + 23 Golden-Tests, 0 Fehler**; Build SUCCESS;
+StreamCheck 45/45; statische Checks 0/0 (nur `UpDown1Click`).
+
 **Abnahme E4 (2026-12-05):** Alle drei priorisierten Ablaeufe haben benannte
 Teilschritte: `FormCreate` (B4.1, 12 Schritte), `anzeigen` (B4.2, 9 Schritte)
 und die Bildoperationen (B4.3, Service + ViewModel + View). Reine

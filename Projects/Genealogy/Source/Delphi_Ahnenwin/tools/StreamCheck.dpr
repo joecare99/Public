@@ -20,6 +20,7 @@ uses
   AHNGeschwister in 'Units\AHNGeschwister.pas',
   AHNText in 'Units\AHNText.pas',
   AHNSuche in 'Units\AHNSuche.pas',
+  AHNAuswahl in 'Units\AHNAuswahl.pas',
   AHNEreignisListe in 'Units\AHNEreignisListe.pas',
   AHNSucheSignale in 'Units\AHNSucheSignale.pas',
   AHNSucheVerdrahtung in 'Units\AHNSucheVerdrahtung.pas',
@@ -249,6 +250,43 @@ begin
     begin
       Inc(Failures);
       WriteLn('  FAIL TAdresseFrame: ', E.ClassName, ' - ', E.Message);
+    end;
+  end;
+  Inc(Checks);
+  try
+    with TAuswahlFrame.Create(nil) do
+    try
+      if ComponentCount <> 8 then
+        raise Exception.CreateFmt('TAuswahlFrame: expected 8 child controls, got %d',
+          [ComponentCount]);
+      if not (FindComponent('panFilter') is TPanel) then
+        raise Exception.Create('TAuswahlFrame: panFilter ist kein TPanel');
+      if TPanel(FindComponent('panFilter')).Height <> 40 then
+        raise Exception.Create('TAuswahlFrame: panFilter ist nicht 40 px hoch');
+      if TPanel(FindComponent('panFilter')).Caption <> '' then
+        raise Exception.Create('TAuswahlFrame: panFilter.Caption ist nicht leer');
+      if not (FindComponent('DBGrid1') is TDBGrid) then
+        raise Exception.Create('TAuswahlFrame: DBGrid1 ist kein TDBGrid');
+      if not (FindComponent('edtNameOderNummer') is TEdit) then
+        raise Exception.Create('TAuswahlFrame: edtNameOderNummer ist kein TEdit');
+      if not (FindComponent('edtVornamen') is TEdit) then
+        raise Exception.Create('TAuswahlFrame: edtVornamen ist kein TEdit');
+      if not (FindComponent('btnSuchen') is TButton) then
+        raise Exception.Create('TAuswahlFrame: btnSuchen ist kein TButton');
+      if not Assigned(TButton(FindComponent('btnSuchen')).OnClick) then
+        raise Exception.Create('TAuswahlFrame: btnSuchenClick ist nicht verdrahtet');
+      if not Assigned(TDBGrid(FindComponent('DBGrid1')).OnDblClick) then
+        raise Exception.Create('TAuswahlFrame: GridDblClick ist nicht verdrahtet');
+      WriteLn('  OK   TAuswahlFrame  (', Name, ', ', ComponentCount,
+        ' controls)');
+    finally
+      Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Inc(Failures);
+      WriteLn('  FAIL TAuswahlFrame: ', E.ClassName, ' - ', E.Message);
     end;
   end;
   CheckForm(TForm1);

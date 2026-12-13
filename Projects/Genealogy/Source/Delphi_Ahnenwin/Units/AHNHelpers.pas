@@ -41,6 +41,11 @@ function UmlautObercase(const AText: AnsiString): AnsiString;
 function AltersText(gebtag, gebmonat, gebjahr: string;
   stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string;
 
+{ 005D859C (TForm1.datcheck): reine Datum-Pruefung ohne Dialog. Liefert ''
+  wenn alle drei Teile leer sind oder das Datum gueltig ist; sonst den
+  originalen ShowMessage-Text. Der Host besitzt nur noch den Dialog. }
+function DatumPruefMeldung(const p1, p2, p3: string): string;
+
 implementation
 
 function AltersText(gebtag, gebmonat, gebjahr: string;
@@ -376,6 +381,24 @@ begin
         Break;
       end;
     end;
+  end;
+end;
+
+function DatumPruefMeldung(const p1, p2, p3: string): string;
+var
+  d: string;
+begin
+  Result := '';
+  { Trim gilt je Teil; die Pruefung laeuft nur wenn mindestens ein Teil
+    gefuellt ist. Konkateniert werden die ROHWERTE mit Punkten - genau wie
+    im Original, ohne Normalisierer und ohne Ersetzen der Prefixe. }
+  if (Trim(p1) = '') and (Trim(p2) = '') and (Trim(p3) = '') then
+    Exit;
+  d := p1 + '.' + p2 + '.' + p3;
+  try
+    StrToDate(d);
+  except
+    Result := 'Datum : ' + d + '   Okay ?';
   end;
 end;
 

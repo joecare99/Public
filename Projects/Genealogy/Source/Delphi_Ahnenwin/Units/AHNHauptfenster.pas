@@ -13,7 +13,7 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale, AHNGeschwisterSignale, AHNBilderGalerieSignale;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNSucheSignale, AHNAdresseSignale, AHNTextSignale, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlSignale;
 
 type
   TForm1 = class(TForm)
@@ -35,11 +35,15 @@ type
     FGeschwisterSpaltenbreiten: TGeschwisterSpaltenbreitenListe;
     FGalerieKontext: TBilderGalerieKontextListe;   { W3-Zielarchitektur Schritt 7 }
     FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
+    FAuswahlAktiv: TAuswahlAktivListe;             { bewusste Abweichung 2026-12-13 }
+    FAuswahlEscape: TAuswahlAktivListe;
     procedure MeldeSucheZustand(AZustand: TSucheZustand);
     procedure MeldeSucheTitel(AArt: TSucheTitelArt;
       const AName, AVorname, APartnerName, APartnerVorname: AnsiString;
       AHatPartner: Boolean);
     procedure MeldeSucheQuelle(AQuelle: Pointer);
+    procedure MeldeAuswahlAktiv;
+    procedure VerdrahteAuswahlFrame;
     procedure MeldeAdresseTitel(const AName, AVorname: AnsiString);
     procedure MeldeTextTitel(const AName, AVorname, AGebjahr, ATaufjahr,
       AStjahr, ABegjahr: AnsiString);
@@ -106,10 +110,19 @@ type
     property GeschwisterSpaltenbreitenEreignisse: TGeschwisterSpaltenbreitenListe read FGeschwisterSpaltenbreiten;
     property GalerieKontextEreignisse: TBilderGalerieKontextListe read FGalerieKontext;
     property GalerieVerlassenEreignisse: TBilderGalerieVerlassenListe read FGalerieVerlassen;
+    property AuswahlAktivEreignisse: TAuswahlAktivListe read FAuswahlAktiv;
+    property AuswahlEscapeEreignisse: TAuswahlAktivListe read FAuswahlEscape;
     { Schritt 7: nur Rohdaten und Verlassen; die Regeln liegen im VM. }
     procedure MeldeGalerieKontext(const ADatenPfad: string; ANummer: Integer;
       const ANachname, AVorname: AnsiString);
     procedure MeldeGalerieVerlassen;
+    { Bewusste Abweichung 2026-12-13: BDE-Schritte des Auswahl-Tabs. Der
+      Host kennt das ViewModel nicht - er empfaengt nur neutrale Auftraege. }
+    procedure AuswahlPersonSuchen(Sender: TObject;
+      const AAuftrag: TAuswahlSuchauftrag);
+    procedure AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
+    procedure AuswahlBuchstabe(Sender: TObject; AKey: Word);
+    procedure AuswahlZurueck(Sender: TObject);
   published
     MainMenu1: TMainMenu; //2F0
     Datei1: TMenuItem; //2F4
@@ -189,7 +202,8 @@ type
     OpenDialog1: TOpenDialog; //414
     Datenlschen1: TMenuItem; //418
     Label20: TLabel; //41C
-    DBGrid1: TDBGrid; //424
+    DBGrid1: TDBGrid; //424 (adresskompatibler Alias des Frame-Grids)
+    AuswahlFrame: TAuswahlFrame;
     GregorianischerKalender1: TMenuItem; //428
     FrzRevolutionskalender1: TMenuItem; //42C
     Osterberechnung1: TMenuItem; //430
@@ -787,7 +801,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNSucheVerdrahtung, AHNAdresseVerdrahtung, AHNTextVerdrahtung, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNAuswahlVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, QuickRpt, QRCtrls, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNBericht5, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNZentralerBericht, AHNDruckvorschau, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
   AHNFokoFeldauswahl;
@@ -4104,26 +4118,81 @@ end;
 
 procedure TForm1.TabSheet1Show(Sender: TObject);
 begin
-  { The list of the persons is shown; the dialog for the selection of a
-    person is opened first. }
+  { Bewusste Abweichung vom Original (2026-12-13): der modale Dialog Form3
+    entfaellt im Tab-Pfad. Die BDE-Vorbereitung bleibt an der Originalstelle;
+    Felder leeren, Fokus und Grid-Refresh laufen ueber die Ereigniskette. }
   if gJahresFilter > 1 then
   begin
     DataModule2.Table9.Filter := jahrFilterText(gJahresFilter);
     DataModule2.Table9.Filtered := True;
     DBText1.Color := $00FFFF;
   end;
-  DBGrid1.DataSource := DataModule2.DataSource9;
-  DataModule2.Table9.IndexName := 'geba';
+  DataModule2.Table9.IndexName := AUSWAHL_INDEX_NAME;
   DataModule2.Table1.Refresh;
   DataModule2.Table3.Refresh;
   DataModule2.Table9.Refresh;
   DataModule2.Table8.Refresh;
   DataModule2.Table17.Open;
   DataModule2.Table17.Refresh;
-  Form3.edtNameOderNummer.Text := '';
-  Form3.ShowModal;
-  DBGrid1.Refresh;
-  DBGrid1.SetFocus;
+  MeldeAuswahlAktiv;
+end;
+
+procedure TForm1.MeldeAuswahlAktiv;
+begin
+  if Assigned(FAuswahlAktiv) then
+    FAuswahlAktiv.Melden(Self);
+end;
+
+procedure TForm1.VerdrahteAuswahlFrame;
+begin
+  { Adresskompatibler Alias: das Grid gehoert jetzt dem Frame, der Host
+    behaelt den Namen DBGrid1 (//424). Die DataSource-Injektion bleibt wie
+    beim Text-Frame ausdruecklich beim Host. }
+  DBGrid1 := AuswahlFrame.DBGrid1;
+  VerdrahteAuswahlSignale(Self, AuswahlFrame);
+  AuswahlFrame.DBGrid1.DataSource := DataModule2.DataSource9;
+end;
+
+procedure TForm1.AuswahlPersonSuchen(Sender: TObject;
+  const AAuftrag: TAuswahlSuchauftrag);
+begin
+  { Original btnSuchenClick / edtNameOderNummerExit (00583D74/005840EC). }
+  if AAuftrag.Art = asaNummer then
+  begin
+    if AAuftrag.SetzeNummer then
+      gIntWert14 := AAuftrag.Nummer;
+    DataModule2.Table9.IndexName := '';
+    DataModule2.Table9.FindKey([AAuftrag.Nummer]);
+  end
+  else if AAuftrag.Art = asaName then
+  begin
+    DataModule2.Table9.IndexName := AUSWAHL_INDEX_NAME;
+    DataModule2.Table9.FindNearest([AAuftrag.Name, AAuftrag.Vorname]);
+  end;
+end;
+
+procedure TForm1.AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
+begin
+  { Original DBGrid1DblClick / Enter-Zweig von DBGrid1KeyDown. }
+  if DataModule2.Table1Nummer.AsInteger > 0 then
+  begin
+    DataModule2.Table1.IndexName := '';
+    DataModule2.Table1.FindKey([ANummer]);
+    PageControl1.ActivePage := TabSheet2;
+    anzeigen;
+  end;
+end;
+
+procedure TForm1.AuswahlBuchstabe(Sender: TObject; AKey: Word);
+begin
+  if Pos(Chr(AKey), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') > 0 then
+    DataModule2.Table9.FindNearest([Chr(AKey)]);
+end;
+
+procedure TForm1.AuswahlZurueck(Sender: TObject);
+begin
+  PageControl1.ActivePage := TabSheet2;
+  anzeigen;
 end;
 
 procedure TForm1.fcapt;
@@ -8272,12 +8341,9 @@ end;
 
 procedure TForm1.TabSheet1MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
-  { The dialog for the selection of a person is opened. }
-
-  Form3.edtNameOderNummer.Text := '';
-
-  Form3.ShowModal;
-
+  { Bewusste Abweichung: statt Form3.ShowModal nur Felder leeren und Fokus
+    setzen - ueber dieselbe MeldeAuswahlAktiv-Kette wie TabSheet1Show. }
+  MeldeAuswahlAktiv;
 end;
 
 procedure TForm1.ucase(aansistring:ansistring;var aergebnis:ansistring);
@@ -8371,25 +8437,14 @@ end;
 
 procedure TForm1.DBGrid1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  { A letter jumps to the person whose name begins with this letter. }
-  if Pos(Chr(Key), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') > 0 then
-    DataModule2.Table9.FindNearest([Chr(Key)]);
-
-  { The return key takes over the person that is marked in the grid. }
+  { Adresskompatibler Rueckfall (005E7728): das Grid sitzt jetzt im Frame und
+    meldet Taste/Uebernahme/Escape ueber die Kette. Der alte Host-Handler
+    delegiert nur noch an dieselben BDE-Schritte. }
+  AuswahlBuchstabe(Self, Key);
   if Key = 13 then
-  begin
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.FindKey([DBGrid1.Fields[0].AsInteger]);
-    PageControl1.ActivePage := TabSheet2;
-    anzeigen;
-  end;
-
-  { The escape key shows the person again. }
+    AuswahlPersonOeffnen(Self, DBGrid1.Fields[0].AsInteger);
   if Key = 27 then
-  begin
-    PageControl1.ActivePage := TabSheet2;
-    anzeigen;
-  end;
+    AuswahlZurueck(Self);
 end;
 
 procedure TForm1.TabSheet5Enter(Sender: TObject);
@@ -8610,17 +8665,15 @@ begin
 end;
 
 procedure TForm1.datcheck(p1, p2, p3: string);
+var
+  m: string;
 begin
   { The three parts of the date are checked. If the date is not a valid
-    one, the user is asked whether the date is correct. }
-  if (Trim(p1) <> '') or (Trim(p2) <> '') or (Trim(p3) <> '') then
-  begin
-    try
-      StrToDate(p1 + '.' + p2 + '.' + p3);
-    except
-      ShowMessage('Datum : ' + p1 + '.' + p2 + '.' + p3 + '   Okay ?');
-    end;
-  end;
+    one, the user is asked whether the date is correct. The pure check
+    (005D859C) lives in AHNHelpers; this wrapper only owns the dialog. }
+  m := AHNHelpers.DatumPruefMeldung(p1, p2, p3);
+  if m <> '' then
+    ShowMessage(m);
 end;
 
 procedure TForm1.kinderanz;
@@ -9839,6 +9892,10 @@ begin
   FGalerieKontext := nil;
   FGalerieVerlassen.Free;
   FGalerieVerlassen := nil;
+  FAuswahlAktiv.Free;
+  FAuswahlAktiv := nil;
+  FAuswahlEscape.Free;
+  FAuswahlEscape := nil;
   FSucheQuelle.Free;
   FSucheQuelle := nil;
   FSucheTitel.Free;
@@ -9870,8 +9927,11 @@ begin
   FGeschwisterSpaltenbreiten := TGeschwisterSpaltenbreitenListe.Create;{ W3-Zielarchitektur Schritt 6 }
   FGalerieKontext := TBilderGalerieKontextListe.Create;{ W3-Zielarchitektur Schritt 7 }
   FGalerieVerlassen := TBilderGalerieVerlassenListe.Create;{ W3-Zielarchitektur Schritt 7 }
+  FAuswahlAktiv := TAuswahlAktivListe.Create; { bewusste Abweichung 2026-12-13 }
+  FAuswahlEscape := TAuswahlAktivListe.Create;
   VerdrahteTextFrame;                    { UI, BDE-Datenbindung des Text-Frames }
   VerdrahteSucheFrame;                   { UI, BDE-Datenbindung des Such-Frames }
+  VerdrahteAuswahlFrame;                 { UI, Inline-Filter des Auswahl-Tabs }
   VerdrahteAdresseFrame;                 { UI, BDE-Datenbindung des Adress-Frames }
   VerdrahteGeschwisterFrame;             { UI, BDE-Datenbindung des Geschwister-Frames }
   VerdrahteGalerieFrame;                 { UI, Ereigniskette der Bildergalerie }
@@ -10149,14 +10209,9 @@ end;
 
 procedure TForm1.DBGrid1DblClick(Sender: TObject);
 begin
-  { The person that was clicked in the list is looked for and shown. }
-  if DataModule2.Table1Nummer.AsInteger > 0 then
-  begin
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.FindKey([DBGrid1.Fields[0].AsInteger]);
-    PageControl1.ActivePage := TabSheet2;
-    anzeigen;
-  end;
+  { Adresskompatibler Rueckfall (005E2C2C): der Frame meldet die Nummer
+    jetzt neutral; dieser Handler fuehrt denselben BDE-Schritt aus. }
+  AuswahlPersonOeffnen(Self, DBGrid1.Fields[0].AsInteger);
 end;
 
 { Calculates the age of a person at the date of the wedding from the
