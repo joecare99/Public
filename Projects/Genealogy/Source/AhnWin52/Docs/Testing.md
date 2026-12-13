@@ -1,5 +1,14 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable two-family SQLDB test now performs another valid
+update on the staged family after the single-family refusal. Explicit commit
+publishes both updates; rollback discards both. Both index modes, committed
+rows and index entries, reopened values, family bytes and full inventories
+are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips each. The external test revision is
+outside the project commit. No multi-table atomicity or production-write
+guarantee is implied.
+
 AW52-0042's disposable two-family SQLDB test confirms that after a CP850
 pre-staging refusal and a successful write to the other family, another
 write to the first is rejected by the single-family guard. The transaction

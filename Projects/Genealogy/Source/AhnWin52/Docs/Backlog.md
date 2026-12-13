@@ -477,8 +477,9 @@ writes on disposable fixtures.
     A valid subsequent write succeeds in the same transaction, including to a
     separate supported family after CP850 pre-staging refusal. A subsequent
     attempt on the first family is rejected by the single-family guard;
-    staged work remains readable and commit/rollback behaves as requested.
-    Next: test another valid write to the staged family after that refusal.
+    staged work remains readable; a further update to that family succeeds and
+    explicit commit/rollback publishes/discards both updates. Next: test a
+    deletion from that family after the refusal.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
