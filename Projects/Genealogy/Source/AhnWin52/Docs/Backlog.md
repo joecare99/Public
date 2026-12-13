@@ -426,9 +426,12 @@ writes on disposable fixtures.
     cases with five optional skips per platform. An isolated test-only
     explicit-role prototype now checks specified ASCII byte sequences and
     refuses unsupported or conflicting inputs; its evidence flag is only an
-    assertion. Next: seek independently attributable role evidence in other
-    authorized, hash-verified disposable indexes; real roles and lookup remain
-    unproven and the prototype is not connected to publication.
+    assertion. In three hash-verified copies, all 28 `sour2.XG0` entries
+    uniquely match the table's `N` primary bytes; all 25 ASCII-eligible
+    titles match after ASCII folding, while three non-ASCII cases are
+    unassessed. Next: compare `MRG.XG0`/`XG3` components against their
+    table and primary keys. Logical roles, lookup and writing remain unproven;
+    the prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

@@ -1,5 +1,23 @@
 # Testing and Evidence Policy
 
+AW52-0042's read-only `SourceIndexRoleProbe` matched all 28 entries in three
+authorized `sour2.XG0` copies uniquely to table rows by the four `N` primary
+bytes, without using block hints. The 25 ASCII-eligible title components
+match the corresponding full 80-byte table fields after ASCII uppercasing;
+three non-ASCII cases are excluded. It checks a specific `ANSIINTL` layout,
+not general collation, logical role, index order or YG fidelity. All 120
+copy hashes and three complete inventories were unchanged.
+
+The direct-source, range-checked probe produced identical aggregates on
+Windows and WSL/Linux. The AhnWin52 test project rebuilt with registered
+provider packages; the DataModule suite passed 26 Windows cases without
+skips and 28 Linux cases with one unprivileged-permission skip in the
+private root-mapped Xvfb namespace. Synthetic cases exercise ambiguity,
+duplicate hits, missing keys, ASCII/non-ASCII and bad widths. No real tenant
+write, product build or application full suite was used. The probe must run
+only against verified copies without concurrent writers because it does not
+hold a provider lease. See [AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's DataModule test suite includes an in-memory, test-only role
 prototype with explicit ordered field, width and logical/primary role.
 Independently specified synthetic byte arrays cover empty, padded,

@@ -35,6 +35,7 @@ type
     procedure CharacterizePlaceLookupComparisonAndDatasetState;
     procedure CharacterizePlaceIndexWriterConstraints;
     procedure PrototypeExplicitPlaceIndexRoles;
+    procedure CompareIndexRolesWithoutBlockHints;
     procedure DataModuleReadsCP850MemoAndPreservesBlobBytes;
     procedure DataModuleReadsProtectedMemoFromSidecarWithoutMutation;
     procedure ReadOnlyMarriageWriteDoesNotTouchTransactions;
@@ -53,7 +54,7 @@ uses
   Classes, SysUtils, DB, SQLDB, cmp_SQLTable, DBParadoxConnection,
   DBParadoxBlockCipher, DBParadoxMemo, DBParadoxFileReader, GenealogyDataModule,
   DBParadoxSecondaryIndexBuilder, DBParadoxSecondaryFamilyAdapter,
-  DBParadoxRecordEncoder,
+  DBParadoxRecordEncoder, AHW52IndexRoleComparison,
   GenealogyDataModuleAccess, Unit18ExportWorkflow,
   Unit18GlobalDataSetExportSource, Unit18DataSetExportSource,
   Unit18SaveDialogWorkflow, Unit18SaveWorkflow;
@@ -979,6 +980,50 @@ begin
   end;
   AssertTrue('The control writer must refuse non-ASCII case folding',
     Rejected);
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CompareIndexRolesWithoutBlockHints;
+var
+  Rows: TIndexRoleRows;
+  Entries: TIndexRoleEntries;
+  Counts: TIndexRoleCounts;
+  Refused: Boolean;
+begin
+  SetLength(Rows, 5);
+  Rows[0].PrimaryBytes := [1]; Rows[0].LogicalBytes := [$41,$62,0,$20];
+  Rows[1].PrimaryBytes := [2]; Rows[1].LogicalBytes := [$E4,0,0,0];
+  Rows[2].PrimaryBytes := [3]; Rows[2].LogicalBytes := [$41,0,0,0];
+  Rows[3].PrimaryBytes := [3]; Rows[3].LogicalBytes := [$42,0,0,0];
+  Rows[4].PrimaryBytes := [4]; Rows[4].LogicalBytes := [$63,$61,$74,$20];
+  SetLength(Entries, 6);
+  Entries[0].PrimaryBytes := [1]; Entries[0].LogicalBytes := [$41,$42,0,$20];
+  Entries[1].PrimaryBytes := [1]; Entries[1].LogicalBytes := [$41,$62,0,$20];
+  Entries[2].PrimaryBytes := [2]; Entries[2].LogicalBytes := [$E4,0,0,0];
+  Entries[3].PrimaryBytes := [3]; Entries[3].LogicalBytes := [$41,0,0,0];
+  Entries[4].PrimaryBytes := [9]; Entries[4].LogicalBytes := [0,0,0,0];
+  Entries[5].PrimaryBytes := [4]; Entries[5].LogicalBytes := [$44,$4F,$47,$20];
+  CompareIndexRoleEntries(Rows, Entries, 1, 4, Counts);
+  AssertEquals(6, Counts.Entries);
+  AssertEquals(1, Counts.Unmatched);
+  AssertEquals(1, Counts.Ambiguous);
+  AssertEquals(4, Counts.UniqueMatches);
+  AssertEquals(1, Counts.DuplicateMatches);
+  AssertEquals(3, Counts.SeenRows);
+  AssertEquals(2, Counts.LogicalExact);
+  AssertEquals(3, Counts.AsciiEligible);
+  AssertEquals(1, Counts.AsciiFoldEqual);
+  AssertEquals(1, Counts.NonAscii);
+
+  SetLength(Entries[5].LogicalBytes, 3);
+  Refused := False;
+  try
+    CompareIndexRoleEntries(Rows, Entries, 1, 4, Counts);
+  except
+    on E: EIndexRoleComparison do Refused := True;
+  end;
+  AssertTrue('Invalid widths are refused', Refused);
+  AssertEquals('No partial counts on refusal', 0, Counts.Entries);
 end;
 
 procedure TTestAHW52DataAccessInitialization.
