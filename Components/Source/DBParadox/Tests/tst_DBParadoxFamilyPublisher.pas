@@ -34,6 +34,9 @@ type
     procedure PrimaryAdapterBuildsAndValidatesPublishedFamily;
     procedure PrimaryAdapterRejectsMismatchedMemoMembership;
     procedure SecondaryAdapterBuildsAndValidatesTwoXgFamily;
+    procedure SecondaryAdapterRejectsCaseInsensitiveAlphaPrimaryKey;
+    procedure SecondaryAdapterCharacterizesMixedNumericAlphaKeys;
+    procedure SecondaryAdapterRejectsTruncatedKeyDescriptors;
     procedure SecondaryAdapterPublishesEightXgPairs;
     procedure SecondaryAdapterBuildsAndValidatesClassicAndXgFamily;
     procedure SecondaryAdapterPublishesAndRecoversNineFileMemoFamily;
@@ -56,7 +59,8 @@ uses
   DBParadoxFamilyJournal, DBParadoxMemo,
   DBParadoxPrimaryFamilyAdapter, DBParadoxRecordEncoder,
   DBParadoxTableFileBuilder, DBParadoxFileReader,
-  DBParadoxSecondaryFamilyAdapter, DBParadoxFamilySnapshot;
+  DBParadoxSecondaryFamilyAdapter, DBParadoxSecondaryIndexBuilder,
+  DBParadoxFamilySnapshot;
 
 const
   EightFileMembers: array[0..7] of string = (
@@ -1722,6 +1726,318 @@ begin
     CheckTrue(Rejected, 'The builder must not omit a configured .MB.');
   finally
     Builder := nil;
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  SecondaryAdapterCharacterizesMixedNumericAlphaKeys;
+var
+  Directory, DataName, IndexName: string;
+  DatabaseTemplate, PrimaryTemplate, Xg, Yg, Actual, Expected: TBytes;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  Builder: IDBParadoxFamilyStageBuilder;
+  NamesOffset, SortOffset, Mode, Sample, I: SizeInt;
+  Refused: Boolean;
+begin
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  WriteUInt16LE(DatabaseTemplate, 0, 14);
+  WriteUInt16LE(DatabaseTemplate, $21, 4);
+  DatabaseTemplate[$78] := $16; DatabaseTemplate[$79] := 4;
+  DatabaseTemplate[$7A] := $04; DatabaseTemplate[$7B] := 4;
+  DatabaseTemplate[$7C] := $01; DatabaseTemplate[$7D] := 4;
+  DatabaseTemplate[$7E] := $01; DatabaseTemplate[$7F] := 2;
+  NamesOffset := $78 + 4 * 2 + 4 + 4 * 4;
+  FillChar(DatabaseTemplate[NamesOffset], Length(DatabaseTemplate) - NamesOffset, 0);
+  WriteAscii(DatabaseTemplate, NamesOffset, 'Synthetic');
+  NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261;
+  WriteAscii(DatabaseTemplate, NamesOffset, 'ID');
+  WriteAscii(DatabaseTemplate, NamesOffset, 'Reference');
+  WriteAscii(DatabaseTemplate, NamesOffset, 'GroupKey');
+  WriteAscii(DatabaseTemplate, NamesOffset, 'Suffix');
+  PrimaryTemplate := MakeSecondaryPrimaryIndexTemplate;
+  PrimaryTemplate[$58] := $16;
+  SetLength(Fields, 4);
+  Fields[0].Name := 'ID'; Fields[0].TypeCode := $16; Fields[0].Length := 4;
+  Fields[1].Name := 'Reference'; Fields[1].TypeCode := $04; Fields[1].Length := 4;
+  Fields[2].Name := 'GroupKey'; Fields[2].TypeCode := $01; Fields[2].Length := 4;
+  Fields[3].Name := 'Suffix'; Fields[3].TypeCode := $01; Fields[3].Length := 2;
+  Xg := MakeXgTemplate(False, 'Mixed');
+  WriteUInt16LE(Xg, 0, 16);
+  WriteUInt16LE(Xg, $21, 5);
+  WriteUInt16LE(Xg, $23, 4);
+  Xg[$78] := $04; Xg[$79] := 4;
+  Xg[$7A] := $01; Xg[$7B] := 4;
+  Xg[$7C] := $01; Xg[$7D] := 2;
+  Xg[$7E] := $16; Xg[$7F] := 4;
+  Xg[$80] := $03; Xg[$81] := 2;
+  NamesOffset := $78 + 5 * 2 + 4 + 5 * 4 + 261;
+  FillChar(Xg[NamesOffset], Length(Xg) - NamesOffset, 0);
+  WriteAscii(Xg, NamesOffset, 'Reference');
+  WriteAscii(Xg, NamesOffset, 'GroupKey');
+  WriteAscii(Xg, NamesOffset, 'Suffix');
+  WriteAscii(Xg, NamesOffset, 'ID');
+  WriteAscii(Xg, NamesOffset, 'Blk Num');
+  SortOffset := NamesOffset + 5 * SizeOf(Word);
+  NamesOffset := SortOffset;
+  WriteAscii(Xg, NamesOffset, 'DBWINUS0');
+  WriteAscii(Xg, NamesOffset, 'Mixed');
+  Yg := MakeYgTemplate;
+  WriteUInt16LE(Yg, 0, 20);
+  WriteUInt16LE(Yg, $21, 4);
+  WriteUInt16LE(Yg, $23, 4);
+  Yg[$58] := $04; Yg[$59] := 4;
+  Yg[$5A] := $01; Yg[$5B] := 4;
+  Yg[$5C] := $01; Yg[$5D] := 2;
+  Yg[$5E] := $16; Yg[$5F] := 4;
+  SetLength(Indexes, 1);
+  Indexes[0].DataExtension := '.XG0';
+  Indexes[0].IndexExtension := '.YG0';
+  Indexes[0].IndexTemplate := Yg;
+  Indexes[0].KeyFieldIndexes := [1, 2, 3, 0];
+  Directory := NewScratchDirectory;
+  DataName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.XG0';
+  IndexName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.YG0';
+  try
+    for Mode := 0 to 1 do
+    begin
+      Xg[$55] := Mode;
+      for Sample := 0 to 2 do
+      begin
+        case Sample of
+          0: Rows := [['97', '97', '', '']];
+          1: Rows := [['97', '97', 'ab ', 'x']];
+        else
+          Rows := [['97', '97', WideChar($00E4), '']];
+        end;
+        Indexes[0].DataTemplate := Xg;
+        Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+        try
+          Refused := False;
+          try
+            Builder.BeginBuild(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+          except
+            on E: EDBParadoxUnsupportedSecondaryIndexFeature do Refused := True;
+          end;
+          if (Mode = 1) and (Sample = 2) then
+          begin
+            CheckTrue(Refused, 'Non-ASCII case folding must be refused.');
+            CheckFalse(FileExists(IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB'));
+            CheckFalse(FileExists(IncludeTrailingPathDelimiter(Directory) + 'Synthetic.PX'));
+            CheckFalse(FileExists(DataName));
+            CheckFalse(FileExists(IndexName));
+            Continue;
+          end;
+          CheckFalse(Refused, 'Supported mixed keys should build.');
+          Builder.BuildMember(Directory, 'Synthetic', '.XG0');
+          Builder.BuildMember(Directory, 'Synthetic', '.YG0');
+          case Sample of
+            0: Expected := [$80,0,0,$61, 0,0,0,0, 0,0, $80,0,0,$61];
+            1: if Mode = 0 then
+                Expected := [$80,0,0,$61, Ord('a'),Ord('b'),$20,0,
+                  Ord('x'),0, $80,0,0,$61]
+              else
+                Expected := [$80,0,0,$61, Ord('A'),Ord('B'),$20,0,
+                  Ord('X'),0, $80,0,0,$61];
+          else
+            Expected := [$80,0,0,$61, $E4,0,0,0, 0,0, $80,0,0,$61];
+          end;
+          Actual := LoadTestFileBytes(DataName);
+          for I := 0 to High(Expected) do
+            CheckEquals(Integer(Expected[I]), Integer(Actual[$806 + I]));
+          Actual := LoadTestFileBytes(IndexName);
+          for I := 0 to High(Expected) do
+            CheckEquals(Integer(Expected[I]), Integer(Actual[$806 + I]));
+        finally
+          Builder.AbortBuild;
+          Builder := nil;
+          if FileExists(DataName) and not DeleteFile(DataName) then
+            raise Exception.Create('Cannot remove synthetic XG.');
+          if FileExists(IndexName) and not DeleteFile(IndexName) then
+            raise Exception.Create('Cannot remove synthetic YG.');
+        end;
+      end;
+      NamesOffset := SortOffset;
+      FillChar(Xg[NamesOffset], Length(Xg) - NamesOffset, 0);
+      WriteAscii(Xg, NamesOffset, 'intl');
+      WriteAscii(Xg, NamesOffset, 'Mixed');
+      Indexes[0].DataTemplate := Xg;
+      Rows := [['97', '97', 'ab ', 'x']];
+      Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+      try
+        Refused := False;
+        try
+          Builder.BeginBuild(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+        except
+          on E: EDBParadoxUnsupportedSecondaryIndexFeature do
+            Refused := Pos('intl', E.Message) > 0;
+        end;
+        CheckTrue(Refused, 'The intl template must be refused in both modes.');
+        CheckFalse(FileExists(IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB'));
+        CheckFalse(FileExists(IncludeTrailingPathDelimiter(Directory) + 'Synthetic.PX'));
+        CheckFalse(FileExists(DataName));
+        CheckFalse(FileExists(IndexName));
+      finally
+        Builder.AbortBuild;
+        Builder := nil;
+      end;
+      NamesOffset := SortOffset;
+      FillChar(Xg[NamesOffset], Length(Xg) - NamesOffset, 0);
+      WriteAscii(Xg, NamesOffset, 'DBWINUS0');
+      WriteAscii(Xg, NamesOffset, 'Mixed');
+    end;
+  finally
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Cannot remove synthetic stage directory.');
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  SecondaryAdapterRejectsCaseInsensitiveAlphaPrimaryKey;
+var
+  Builder: IDBParadoxFamilyStageBuilder;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  DatabaseTemplate, PrimaryTemplate: TBytes;
+  Rejected: Boolean;
+  KeyPosition, FieldIndex, NamesOffset: SizeInt;
+begin
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  DatabaseTemplate[$78] := $01;
+  PrimaryTemplate := MakeSecondaryPrimaryIndexTemplate;
+  PrimaryTemplate[$58] := $01;
+  SetLength(Fields, 3);
+  Fields[0].Name := 'ID'; Fields[0].TypeCode := $01; Fields[0].Length := 4;
+  Fields[1].Name := 'GroupKey'; Fields[1].TypeCode := $01; Fields[1].Length := 20;
+  Fields[2].Name := 'Suffix'; Fields[2].TypeCode := $01; Fields[2].Length := 8;
+  Rows := [['Abc', 'Alpha', 'B'], ['abc', 'alpha', 'A']];
+  SetLength(Indexes, 1);
+  Indexes[0].DataExtension := '.XG0';
+  Indexes[0].IndexExtension := '.YG0';
+  Indexes[0].DataTemplate := MakeXgTemplate(True, 'GrpI');
+  Indexes[0].DataTemplate[$7C] := $01;
+  Indexes[0].IndexTemplate := MakeYgTemplate;
+  Indexes[0].IndexTemplate[$5C] := $01;
+  Indexes[0].KeyFieldIndexes := [1, 2, 0];
+
+  for KeyPosition := 0 to 1 do
+  begin
+    if KeyPosition = 1 then
+    begin
+      Indexes[0].KeyFieldIndexes := [0, 1, 2];
+      for FieldIndex := 0 to 2 do
+      begin
+        Indexes[0].DataTemplate[$78 + FieldIndex * 2] := $01;
+        Indexes[0].DataTemplate[$79 + FieldIndex * 2] :=
+          Fields[Indexes[0].KeyFieldIndexes[FieldIndex]].Length;
+        Indexes[0].IndexTemplate[$58 + FieldIndex * 2] := $01;
+        Indexes[0].IndexTemplate[$59 + FieldIndex * 2] :=
+          Fields[Indexes[0].KeyFieldIndexes[FieldIndex]].Length;
+      end;
+      NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261;
+      FillChar(Indexes[0].DataTemplate[NamesOffset],
+        Length(Indexes[0].DataTemplate) - NamesOffset, 0);
+      WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'ID');
+      WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'GroupKey');
+      WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'Suffix');
+      WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'Blk Num');
+      Inc(NamesOffset, 4 * SizeOf(Word));
+      WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'DBWINUS0');
+      WriteAscii(Indexes[0].DataTemplate, NamesOffset, 'GrpI');
+    end;
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+      DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+    Rejected := False;
+    try
+      try
+        Builder.BeginBuild(GetTempDir(False), 'Synthetic',
+          ['.DB', '.PX', '.XG0', '.YG0']);
+      except
+        on E: EDBParadoxSecondaryFamilyValidationError do
+          Rejected := Pos('primary', LowerCase(E.Message)) > 0;
+      end;
+      CheckTrue(Rejected, 'Case-insensitive indexes must not fold alpha primary keys.');
+    finally
+      Builder.AbortBuild;
+      Builder := nil;
+    end;
+  end;
+
+  Indexes[0].DataTemplate[$55] := 0;
+  Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+    DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+  try
+    Builder.BeginBuild(GetTempDir(False), 'Synthetic',
+      ['.DB', '.PX', '.XG0', '.YG0']);
+  finally
+    Builder.AbortBuild;
+    Builder := nil;
+  end;
+end;
+
+procedure TTestDBParadoxFamilyPublisher.
+  SecondaryAdapterRejectsTruncatedKeyDescriptors;
+var
+  Builder: IDBParadoxFamilyStageBuilder;
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Indexes: TDBParadoxSecondaryFamilyIndexes;
+  DatabaseTemplate, PrimaryTemplate: TBytes;
+  FieldIndex, TruncationCase: Integer;
+  Rejected: Boolean;
+begin
+  DatabaseTemplate := MakeSecondaryDatabaseTemplate;
+  PrimaryTemplate := MakeSecondaryPrimaryIndexTemplate;
+  SetLength(Fields, 5);
+  for FieldIndex := 0 to High(Fields) do
+  begin
+    Fields[FieldIndex].Name := 'Field' + IntToStr(FieldIndex);
+    Fields[FieldIndex].TypeCode := $01;
+    Fields[FieldIndex].Length := 4;
+  end;
+  Rows := nil;
+  SetLength(Indexes, 1);
+  Indexes[0].DataExtension := '.XG0';
+  Indexes[0].IndexExtension := '.YG0';
+  Indexes[0].DataTemplate := MakeXgTemplate(False, 'Grp');
+  WriteUInt16LE(Indexes[0].DataTemplate, $21, 6);
+  WriteUInt16LE(Indexes[0].DataTemplate, $23, 5);
+  for FieldIndex := 0 to 3 do
+  begin
+    Indexes[0].DataTemplate[$78 + FieldIndex * 2] := $01;
+    Indexes[0].DataTemplate[$79 + FieldIndex * 2] := 4;
+  end;
+  Indexes[0].IndexTemplate := MakeYgTemplate;
+  Indexes[0].KeyFieldIndexes := [0, 1, 2, 3, 4];
+  for TruncationCase := 0 to 1 do
+  begin
+    if TruncationCase = 0 then
+      SetLength(Indexes[0].DataTemplate, $80)
+    else
+    begin
+      SetLength(Indexes[0].DataTemplate, $800);
+      WriteUInt16LE(Indexes[0].DataTemplate, 2, $80);
+    end;
+    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+      DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+    Rejected := False;
+    try
+      try
+        Builder.BeginBuild(GetTempDir(False), 'Synthetic',
+          ['.DB', '.PX', '.XG0', '.YG0']);
+      except
+        on E: EDBParadoxSecondaryFamilyValidationError do
+          Rejected := Pos('truncated', LowerCase(E.Message)) > 0;
+      end;
+      CheckTrue(Rejected, 'Truncated XG key descriptors must be rejected explicitly.');
+    finally
+      Builder.AbortBuild;
+      Builder := nil;
+    end;
   end;
 end;
 
