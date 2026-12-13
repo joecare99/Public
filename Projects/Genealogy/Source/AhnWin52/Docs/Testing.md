@@ -1,6 +1,19 @@
 # Testing and Evidence Policy
 
-AW52-0042's external family-stage test now builds and validates all four
+AW52-0042's external publisher test now publishes a disposable 200-row
+mixed-key, four-member family in both `DBWINUS0` case modes. A test-only
+corruption of its staged YG reference is refused by the actual validator;
+all four original files and the complete inventory are verified before a
+successful retry. The reopened published files match the checked stage and
+all table rows match explicit bytes; the empty lock is checked and cleaned.
+Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases
+per platform with two optional BDE crash-matrix skips. The external test
+revision is outside the project commit. No real tenant, SQLDB DML, product
+build or full suite was involved; this is not an independent real-format,
+crash-durability or production write/recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+In the preceding AW52-0042 slice, the external family-stage test built and validated all four
 synthetic `.DB`/`.PX`/`.XG0`/`.YG0` members in both `DBWINUS0` case modes.
 All 200 table records, their 144/56 block assignment and both complete
 primary-index entries are checked against explicit bytes. Four separately
@@ -8,7 +21,7 @@ corrupted members are refused with expected diagnostics, remain unmodified
 by validation and pass after restoration; the staging directory is emptied
 and removed. Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites
 passed 27 cases per platform with two optional BDE crash-matrix skips.
-Other cases publish synthetic families; this case does not. The external test
+Other cases published synthetic families; that slice did not. The external test
 revision is outside the project commit. No real tenant, SQLDB DML, product
 build or full suite was involved; this is not an independent real-format
 oracle or production write/recovery guarantee. See

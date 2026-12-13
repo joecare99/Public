@@ -453,8 +453,10 @@ writes on disposable fixtures.
     passes the actual validator; explicit table and primary-index checks
     and four separate corrupt-member refusals pass in both modes. Its
     focused publisher suite passed 27 tests with two optional skips per
-    platform. Next: exercise synthetic multiblock publication and
-    prepublication corruption refusal.
+    platform. Actual synthetic publication now succeeds after a corrupted
+    stage is refused and the original family is verified unchanged.
+    Next: exercise early/late replacement failures and compensation on the
+    multiblock family.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
