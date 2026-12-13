@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's disposable `ANSIINTL`/CP1252 table with a `DBWINUS0` index
+rejects U+00E4 SQLDB update and insert parameters before index folding in
+both case modes. An ASCII control commits; rollback of earlier staged ASCII
+work preserves all four files, rows and full inventory. Windows/Linux
+direct-source FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips per platform. The external test revision is outside
+the project commit; this is not non-ASCII write support, a real-format
+oracle, indexed lookup or a production recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
 AW52-0042's shared-prefix synthetic SQLDB test checks all 200 full XG keys
 and synthetic block hints after update/delete/insert and commit/reopen, in
 both `DBWINUS0` case modes. It checks all table records, `.PX` entries and

@@ -462,7 +462,11 @@ writes on disposable fixtures.
     rollback and explicit multiblock boundary checks. A second SQLDB family
     with repeated numeric prefixes checks every full XG key against explicit
     case-sensitive/insensitive Alpha, suffix and ID ordering, plus rollback.
-    Next: characterize non-ASCII SQLDB and index-folding boundaries.
+    With explicit `ANSIINTL` table metadata, non-ASCII SQLDB update and
+    insert parameters are refused before index folding in both modes;
+    rollback preserves all four files after an ASCII control commit.
+    Next: characterize existing non-ASCII values under CP1252 and CP850
+    table metadata during ASCII SQLDB updates.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
