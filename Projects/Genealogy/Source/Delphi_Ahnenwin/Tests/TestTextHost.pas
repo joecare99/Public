@@ -1,87 +1,109 @@
 unit TestTextHost;
 
-{ W3-Fortsetzung: Host-Gate im AHNGoldenTests-Rumpf.
-
-  TForm1 und DataModule2 stammen aus ihren echten DFMs auf einer frischen
-  Temp-Kopie der M12-Fixture. Geprueft werden der DFM-Einbau des Text-Frames,
-  der adresskompatible DBMemo1-Alias, die vom Host injizierte Datenbindung,
-  der Tab-Eintritt und die Wrapper-Kette des echten Memo-Exits. }
-
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls,
-  AHNText;
+  TestFramework, DB;
 
 type
   TTextHostTests = class(TTestCase)
   private
-    FExitAnzahl: Integer;
-    procedure MemoExitZaehler(Sender: TObject);
+    procedure StoppePosting(ADataSet: TDataSet);
+    procedure PruefeOriginalSpeicherpfad(ALegacyEinstieg: Boolean);
   published
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabEintrittSetztTitel;
-    procedure TestAdressWrapperErreichtFrame;
+    procedure TestKommentarExitErreichtSpeicherpfad;
+    procedure TestLegacyWrapperErreichtSpeicherpfad;
   end;
 
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext;
+  SysUtils, AHNDatenmodul, AHNHauptfenster, AHNText, AHNTextVM;
 
-procedure TTextHostTests.MemoExitZaehler(Sender: TObject);
-begin
-  Inc(FExitAnzahl);
-end;
+type
+  EPostingProbe = class(Exception);
 
 procedure TTextHostTests.TestFrameDfmUndDatenbindung;
 var
   frame: TTextFrame;
 begin
-  Check(Form1.FindComponent('TextFrame') is TTextFrame,
-    'Hauptformular hostet TTextFrame');
-  frame := Form1.FindComponent('TextFrame') as TTextFrame;
-  Check(frame.Label21.Caption = '', 'Titel ist vor dem Tab-Eintritt leer');
-  Check(Form1.DBMemo1 = frame.DBMemo1, 'DBMemo1-Alias zeigt auf das Frame-Memo');
-  Check(frame.DBMemo1.DataSource = DataModule2.DataSource1,
-    'Host hat DataSource1 injiziert');
-  Check(frame.DBMemo1.DataField = 'Kommentar',
-    'Host hat das Datenfeld Kommentar injiziert');
-  Check(Assigned(frame.OnMemoExit), 'Host-Speicherpfad ist verdrahtet');
+  Check(Form1.FindComponent('TextFrame') is TTextFrame);
+  frame := Form1.TextFrame;
+  CheckEquals('', frame.lblTextTitel.Caption, 'Vor Tab-Eintritt');
+  Check(Form1.TextFrame.dbmKommentar = frame.dbmKommentar, 'Offset-Alias fuer Reports/Export');
+  Check(frame.dbmKommentar.DataSource = frame.dscKommentar);
+  Check(frame.dscKommentar.DataSet = DataModule2.tblPersonen);
+  CheckEquals('Kommentar', frame.dbmKommentar.DataField);
+  Check(frame.dbmKommentar.Field = DataModule2.tblPersonenKommentar);
 end;
 
 procedure TTextHostTests.TestTabEintrittSetztTitel;
 var
-  frame: TTextFrame;
+  erwartet: string;
 begin
-  frame := Form1.FindComponent('TextFrame') as TTextFrame;
-  Check(Assigned(frame), 'Frame vorhanden');
-  if not Assigned(frame) then
-    Exit;
-  Form1.TabSheet6Enter(nil);
-  Check(Pos('Text zu:', frame.Label21.Caption) = 1,
-    'Titel wurde aus den echten Daten gesetzt');
+  Form1.tabTextEnter(nil);
+  erwartet := TTextViewModel.Titel(DataModule2.tblPersonenName.AsString,
+    DataModule2.tblPersonenVornamen.AsString, DataModule2.tblPersonenGebjahr.AsString,
+    DataModule2.tblPersonenTaufjahr.AsString, DataModule2.tblPersonenStjahr.AsString,
+    DataModule2.tblPersonenBegjahr.AsString);
+  CheckEquals(erwartet, Form1.TextFrame.lblTextTitel.Caption,
+    'Titel aus den echten BDE-Daten');
 end;
 
-procedure TTextHostTests.TestAdressWrapperErreichtFrame;
-var
-  frame: TTextFrame;
-  alt: TTextMemoExitEvent;
+procedure TTextHostTests.StoppePosting(ADataSet: TDataSet);
 begin
-  frame := Form1.FindComponent('TextFrame') as TTextFrame;
-  Check(Assigned(frame), 'Frame vorhanden');
-  if not Assigned(frame) then
-    Exit;
-  alt := frame.OnMemoExit;
-  frame.OnMemoExit := MemoExitZaehler;
+  raise EPostingProbe.Create('speich1 erreicht, kein BDE-Schreibzugriff');
+end;
+
+procedure TTextHostTests.PruefeOriginalSpeicherpfad(ALegacyEinstieg: Boolean);
+var
+  vorher: TDataSetNotifyEvent;
+  erreicht: Boolean;
+begin
+  if DataModule2.tblPersonen.State = dsEdit then
+    DataModule2.tblPersonen.Cancel; { vorherige Golden-Faelle teilen diese Kopie }
+  Check(DataModule2.tblPersonen.State = dsBrowse, 'Fixture muss im Browse-Modus sein');
+  Check(not DataModule2.tblPersonen.IsEmpty, 'Fixture enthaelt eine Person');
+  vorher := DataModule2.tblPersonen.BeforePost;
+  erreicht := False;
+  DataModule2.tblPersonen.Edit;
   try
-    FExitAnzahl := 0;
-    Form1.DBMemo1Exit(nil);
-    Check(FExitAnzahl = 1,
-      'Der Adress-Wrapper DBMemo1Exit erreicht den Frame-Exit');
+    { Erzwingt den bestehenden Post-Zweig von speich1. BeforePost bricht
+      vor jeder Schreiboperation und vor dem folgenden Delete ab. }
+    DataModule2.tblPersonenName.Clear;
+    DataModule2.tblPersonenVornamen.Clear;
+    DataModule2.tblPersonen.BeforePost := StoppePosting;
+    try
+      if ALegacyEinstieg then
+        Form1.DBMemo1Exit(Form1.TextFrame.dbmKommentar)
+      else
+        Form1.TextFrame.dbmKommentar.OnExit(Form1.TextFrame.dbmKommentar);
+    except
+      on E: EPostingProbe do
+        erreicht := True;
+    end;
+    Check(erreicht, 'Der echte speich1-Handler muss Post aufrufen');
   finally
-    frame.OnMemoExit := alt;
+    DataModule2.tblPersonen.BeforePost := vorher;
+    DataModule2.tblPersonen.Cancel;
   end;
+end;
+
+procedure TTextHostTests.TestKommentarExitErreichtSpeicherpfad;
+begin
+  PruefeOriginalSpeicherpfad(False);
+end;
+
+procedure TTextHostTests.TestLegacyWrapperErreichtSpeicherpfad;
+begin
+  { Auch der normale Browse-Fall muss ohne Ausnahme zurueckkehren. }
+  if DataModule2.tblPersonen.State = dsEdit then
+    DataModule2.tblPersonen.Cancel;
+  Check(DataModule2.tblPersonen.State = dsBrowse, 'Fixture muss im Browse-Modus sein');
+  Form1.DBMemo1Exit(Form1.TextFrame.dbmKommentar);
+  PruefeOriginalSpeicherpfad(True);
 end;
 
 initialization

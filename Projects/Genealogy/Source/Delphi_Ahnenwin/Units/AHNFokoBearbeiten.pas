@@ -49,17 +49,17 @@ implementation
 procedure TForm21.sbtDruckenClick(Sender: TObject);
 begin
   { Die QuickReport-Labels beschriften }
-  Form23.QRLabel1.Caption := 'FOKO-Datei:';
-  Form23.QRLabel2.Caption := 'Name';
-  Form23.QRLabel4.Caption := 'Bek.';
-  Form23.QRLabel5.Caption := 'Staat';
-  Form23.QRLabel6.Caption := 'PLZ';
-  Form23.QRLabel7.Caption := 'Ort';
-  Form23.QRLabel8.Caption := 'Terr.';
-  Form23.QRLabel9.Caption := 'MK';
-  Form23.QRLabel10.Caption := 'von';
-  Form23.QRLabel11.Caption := 'bis';
-  Form23.QRLabel3.Caption := 'FOKO-Datei';
+  Form23.qrlWert1.Caption := 'FOKO-Datei:';
+  Form23.qrlWert2.Caption := 'Name';
+  Form23.qrlWert4.Caption := 'Bek.';
+  Form23.qrlWert5.Caption := 'Staat';
+  Form23.qrlWert6.Caption := 'PLZ';
+  Form23.qrlWert7.Caption := 'Ort';
+  Form23.qrlWert8.Caption := 'Terr.';
+  Form23.qrlWert9.Caption := 'MK';
+  Form23.qrlWert10.Caption := 'von';
+  Form23.qrlWert11.Caption := 'bis';
+  Form23.qrlWert3.Caption := 'FOKO-Datei';
   { Die Vorschau wird von der QuickReport-Kompatibilitaetsschicht nicht unterstützt. }
   { Form23.QuickRep1.Preview; }
 end;
@@ -82,9 +82,9 @@ begin
       Rewrite(f);
 
       { Tabelle 20 exportieren }
-      DataModule2.Table20.DisableControls;
-      DataModule2.Table20.Open;
-      DataModule2.Table20.First;
+      DataModule2.tblFokoMitglieder.DisableControls;
+      DataModule2.tblFokoMitglieder.Open;
+      DataModule2.tblFokoMitglieder.First;
 
       { Kopfzeile }
       Write(f, 'Name' + #9 + 'Bekenntnis' + #9 + 'Staat' + #9 + 'PLZ_KZ' + #9 +
@@ -92,25 +92,25 @@ begin
       Writeln(f);
 
       { Datensaetze }
-      while not DataModule2.Table20.Eof do
+      while not DataModule2.tblFokoMitglieder.Eof do
       begin
-        Write(f, DataModule2.Table20NAME.AsString + #9);
-        Write(f, DataModule2.Table20BEKENN.AsString + #9);
-        Write(f, DataModule2.Table20STAAT.AsString + #9);
-        Write(f, DataModule2.Table20PLZ_KZ.AsString + #9);
-        Write(f, DataModule2.Table20ORT.AsString + #9);
-        Write(f, DataModule2.Table20TER.AsString + #9);
-        Write(f, DataModule2.Table20MK.AsString + #9);
-        Write(f, DataModule2.Table20VON.AsString);
-        Write(f, DataModule2.Table20BIS.AsString);
+        Write(f, DataModule2.tblFokoMitgliederNAME.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederBEKENN.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederSTAAT.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederPLZ_KZ.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederORT.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederTER.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederMK.AsString + #9);
+        Write(f, DataModule2.tblFokoMitgliederVON.AsString);
+        Write(f, DataModule2.tblFokoMitgliederBIS.AsString);
         Writeln(f);
-        DataModule2.Table20.Next;
+        DataModule2.tblFokoMitglieder.Next;
       end;
 
       CloseFile(f);
 
-      DataModule2.Table20.First;
-      DataModule2.Table20.EnableControls;
+      DataModule2.tblFokoMitglieder.First;
+      DataModule2.tblFokoMitglieder.EnableControls;
     end;
   end;
 end;
@@ -120,17 +120,17 @@ var
   i: Integer;
 begin
   { Die Sätze ohne PLZ_KZ zählen. }
-  DataModule2.Table20.DisableControls;
-  DataModule2.Table20.First;
+  DataModule2.tblFokoMitglieder.DisableControls;
+  DataModule2.tblFokoMitglieder.First;
   i := 0;
-  while not DataModule2.Table20.Eof do
+  while not DataModule2.tblFokoMitglieder.Eof do
   begin
-    if Trim(DataModule2.Table20PLZ_KZ.AsString) = '' then
+    if Trim(DataModule2.tblFokoMitgliederPLZ_KZ.AsString) = '' then
       Inc(i);
-    DataModule2.Table20.Next;
+    DataModule2.tblFokoMitglieder.Next;
   end;
-  DataModule2.Table20.First;
-  DataModule2.Table20.EnableControls;
+  DataModule2.tblFokoMitglieder.First;
+  DataModule2.tblFokoMitglieder.EnableControls;
   if i > 0 then
   begin
     if MessageDlg('Es fehlen noch PLZs. Weiter editieren ?', mtConfirmation, [mbYes, mbNo], 0) = mrNo then
@@ -144,17 +144,17 @@ procedure TForm21.dbgFokoTitleClick(Sender: TObject; Column: TColumn);
 begin
   { Index nach dem angeklickten Spaltentitel setzen. }
   if Column.Title.Caption = 'NAME' then
-    DataModule2.Table20.IndexName := 'nam';
+    DataModule2.tblFokoMitglieder.IndexName := 'nam';
   if Column.Title.Caption = 'ORT' then
-    DataModule2.Table20.IndexName := 'ort';
-  DataModule2.Table20.First;
+    DataModule2.tblFokoMitglieder.IndexName := 'ort';
+  DataModule2.tblFokoMitglieder.First;
   Refresh;
 end;
 
 procedure TForm21.mnuZeileLoeschenClick(Sender: TObject);
 begin
   if MessageDlg('Diese Zeile l' + #246 + 'schen ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
-    DataModule2.Table20.Delete;
+    DataModule2.tblFokoMitglieder.Delete;
 end;
 
 

@@ -12,42 +12,42 @@ object OKBottomDlg1: TOKBottomDlg1
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Bevel1: TBevel
+  object bvlWert1: TBevel
     Left = 8
     Top = 8
     Width = 326
     Height = 224
     Shape = bsFrame
   end
-  object Label1: TLabel
+  object lblIhrName: TLabel
     Left = 15
     Top = 26
     Width = 43
     Height = 13
     Caption = 'Ihr Name'
   end
-  object Label2: TLabel
+  object lblAnschrift: TLabel
     Left = 15
     Top = 74
     Width = 41
     Height = 13
     Caption = 'Anschrift'
   end
-  object Label3: TLabel
+  object lblPLZ: TLabel
     Left = 15
     Top = 106
     Width = 23
     Height = 13
     Caption = 'PLZ '
   end
-  object Label5: TLabel
+  object lblInternatTel: TLabel
     Left = 16
     Top = 202
     Width = 56
     Height = 13
     Caption = 'internat.Tel.'
   end
-  object SpeedButton1: TSpeedButton
+  object sbtFertig: TSpeedButton
     Left = 72
     Top = 330
     Width = 69
@@ -71,9 +71,9 @@ object OKBottomDlg1: TOKBottomDlg1
       333A333333333333333338330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtFertigClick
   end
-  object SpeedButton2: TSpeedButton
+  object sbtAbbruch: TSpeedButton
     Left = 200
     Top = 330
     Width = 74
@@ -97,9 +97,9 @@ object OKBottomDlg1: TOKBottomDlg1
       3333333333333333333888330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton2Click
+    OnClick = sbtAbbruchClick
   end
-  object Label6: TLabel
+  object lblBitteunbedingtangeben: TLabel
     Left = 15
     Top = 45
     Width = 123
@@ -112,56 +112,56 @@ object OKBottomDlg1: TOKBottomDlg1
     Font.Style = []
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblOrt: TLabel
     Left = 15
     Top = 138
     Width = 14
     Height = 13
     Caption = 'Ort'
   end
-  object Label8: TLabel
+  object lblEmail: TLabel
     Left = 15
     Top = 170
     Width = 25
     Height = 13
     Caption = 'Email'
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 80
     Top = 22
     Width = 233
     Height = 21
     TabOrder = 0
   end
-  object Edit2: TEdit
+  object edtVorname: TEdit
     Left = 80
     Top = 70
     Width = 233
     Height = 21
     TabOrder = 1
   end
-  object Edit3: TEdit
+  object edtWert3: TEdit
     Left = 80
     Top = 102
     Width = 233
     Height = 21
     TabOrder = 2
   end
-  object Edit4: TEdit
+  object edtWert4: TEdit
     Left = 80
     Top = 198
     Width = 233
     Height = 21
     TabOrder = 5
   end
-  object Panel1: TPanel
+  object panWert1: TPanel
     Left = 8
     Top = 231
     Width = 325
     Height = 42
     TabOrder = 6
   end
-  object CheckBox1: TCheckBox
+  object chkTexteausschlie223en: TCheckBox
     Left = 120
     Top = 246
     Width = 113
@@ -169,20 +169,20 @@ object OKBottomDlg1: TOKBottomDlg1
     Caption = 'Texte ausschlie'#223'en'
     TabOrder = 7
   end
-  object Panel2: TPanel
+  object panCodierung: TPanel
     Left = 8
     Top = 273
     Width = 325
     Height = 41
     TabOrder = 8
-    object Label4: TLabel
+    object lblCodierung: TLabel
       Left = 16
       Top = 13
       Width = 51
       Height = 13
       Caption = 'Codierung:'
     end
-    object RadioButton1: TRadioButton
+    object radANSI: TRadioButton
       Left = 162
       Top = 13
       Width = 71
@@ -190,7 +190,7 @@ object OKBottomDlg1: TOKBottomDlg1
       Caption = 'ANSI'
       TabOrder = 0
     end
-    object RadioButton2: TRadioButton
+    object radUTF8: TRadioButton
       Left = 82
       Top = 13
       Width = 63
@@ -198,7 +198,7 @@ object OKBottomDlg1: TOKBottomDlg1
       Caption = 'UTF-8'
       TabOrder = 1
     end
-    object RadioButton3: TRadioButton
+    object radUnicode: TRadioButton
       Left = 234
       Top = 13
       Width = 71
@@ -209,14 +209,14 @@ object OKBottomDlg1: TOKBottomDlg1
       Visible = False
     end
   end
-  object Edit5: TEdit
+  object edtWert5: TEdit
     Left = 80
     Top = 134
     Width = 233
     Height = 21
     TabOrder = 3
   end
-  object Edit6: TEdit
+  object edtWert6: TEdit
     Left = 80
     Top = 166
     Width = 233

@@ -86,7 +86,7 @@ object Form21: TForm21
     Top = 56
     Width = 789
     Height = 505
-    DataSource = DataModule2.DataSource20
+    DataSource = DataModule2.dscFokoMitglieder
     Options = [dgEditing, dgTitles, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
     PopupMenu = mnuZeile
     TabOrder = 0

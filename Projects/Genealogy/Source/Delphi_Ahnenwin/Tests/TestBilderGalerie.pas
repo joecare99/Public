@@ -8,7 +8,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Windows, Forms, Controls, Graphics,
-  ExtCtrls, JPEG, AHNBilderGalerie;
+  ExtCtrls, JPEG, AHNBilderGalerie, AHNBilderGalerieSignale, AHNBilderGalerieVM;
 
 type
   TBilderGalerieTests = class(TTestCase)
@@ -16,6 +16,9 @@ type
     FTemp: string;
     FBilder: string;
     FFrame: TBilderGalerieFrame;
+    FVM: TBilderGalerieViewModel;
+    FKontext: TBilderGalerieKontextListe;
+    FVerlassen: TBilderGalerieVerlassenListe;
     FFrageAntwort: Boolean;
     FFrageAnzahl: Integer;
     FFrageText: string;
@@ -52,7 +55,12 @@ implementation
 
 function TBilderGalerieTests.BildSlot(ANummer: Integer): TImage;
 begin
-  Result := FFrame.FindComponent('Image' + IntToStr(ANummer)) as TImage;
+  { Image2 ist der Auswahl-Slot und heisst jetzt imgGalerie, die uebrigen
+    Slots(imgWert3..imgWert26) tragen ihre Nummer im Namen. }
+  if ANummer = 2 then
+    Result := FFrame.FindComponent('imgGalerie') as TImage
+  else
+    Result := FFrame.FindComponent('imgWert' + IntToStr(ANummer)) as TImage;
 end;
 
 function TBilderGalerieTests.TauschFragen(Sender: TObject;
@@ -184,12 +192,30 @@ begin
   FAktualisierungsDatei := '';
   FAktualisierungsSender := nil;
   FFrame := TBilderGalerieFrame.Create(nil);
+  FKontext := TBilderGalerieKontextListe.Create;
+  FVerlassen := TBilderGalerieVerlassenListe.Create;
+  FVM := TBilderGalerieViewModel.Create(0);
+  { Dieselbe Kette wie in FormCreate/VerdrahteGalerieSignale, nur ohne Host. }
+  FVM.AbonniereKontext(FKontext);
+  FVM.AbonniereVerlassen(FVerlassen);
+  FVM.AbonniereKlick(FFrame.KlickEreignisse);
+  FFrame.VerbindeViewModel(FVM);
+  FVM.AktionFrage.Abonnieren(TauschFragen);
+  FVM.AktionAnzeige.Abonnieren(TauschAbgeschlossen);
 end;
 
 procedure TBilderGalerieTests.TearDown;
 begin
+  { Erst abbestellen, bevor das VM mit dem Frame freigegeben wird. }
+  FVM.AktionFrage.Abbestellen(TauschFragen);
+  FVM.AktionAnzeige.Abbestellen(TauschAbgeschlossen);
   FFrame.Free;
   FFrame := nil;
+  FVM := nil;
+  FVerlassen.Free;
+  FVerlassen := nil;
+  FKontext.Free;
+  FKontext := nil;
   LoescheTestOrdner;
   inherited TearDown;
 end;
@@ -211,26 +237,37 @@ begin
     CheckTrue(bild.Stretch, 'Stretch Image' + IntToStr(i));
     Check(Assigned(bild.OnClick), 'OnClick Image' + IntToStr(i));
   end;
-  Check(Assigned(FFrame.FindComponent('Label72')), 'Personenname vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label94')), 'Auswahl 2 vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label95')), 'Auswahlstatus vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label96')), 'Erster Pfad vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label97')), 'Zweiter Pfad vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label98')), 'Erste Auswahl vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert72')), 'Personenname vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert94')), 'Auswahl 2 vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert95')), 'Auswahlstatus vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert96')), 'Erster Pfad vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert97')), 'Zweiter Pfad vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert98')), 'Erste Auswahl vorhanden');
 end;
 
 procedure TBilderGalerieTests.TestHostVerdrahtetBeideTauschCallbacks;
+var
+  frageHandler: TBilderGalerieFrageEreignis;
 begin
-  { Reproduce the host's guarded TabSheet9Show registration without creating
-    Form1 or touching DataModule2. }
-  if not Assigned(FFrame.OnTauschFragen) then
-  begin
-    FFrame.OnTauschFragen := TauschFragen;
-    FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
-  end;
-  Check(Assigned(FFrame.OnTauschFragen), 'Host muss die Dialogfrage binden');
-  Check(Assigned(FFrame.OnTauschAbgeschlossen),
-    'Host muss die Image1-Refresh-Rueckmeldung binden');
+  { Schritt 7: der Host bindet keine 1:1-Callbacks mehr auf den View, sondern
+    abonniert die Rueckweg-Listen des ViewModels. Der Abonnent gehoert dem
+    Test-Host (dieser Testklasse), nicht dem Frame oder dem VM. }
+  Check(FFrame.VM = FVM, 'Frame besitzt das verdrahtete ViewModel');
+  Check(FVM.AktionFrage.Enthaelt(TauschFragen),
+    'Dialogfrage ist auf der Aktionsliste des VMs abonniert');
+  Check(FVM.AktionAnzeige.Enthaelt(TauschAbgeschlossen),
+    'Image1-Refresh ist auf der Aktionsliste des VMs abonniert');
+  frageHandler := TauschFragen;
+  Check(TMethod(frageHandler).Data = Self,
+    'Abonnent gehoert dem Host, nicht dem View');
+  Check(FVM.AktionTexte.Enthaelt(FFrame.ViewTextAusfuehren),
+    'View abonniert die Text-Aktion des VMs');
+  Check(FVM.AktionBilder.Enthaelt(FFrame.ViewBilderAusfuehren),
+    'View abonniert die Bilder-Aktion des VMs');
+  Check(FVM.AktionTausch.Enthaelt(FFrame.ViewTauschAusfuehren),
+    'View abonniert die Tausch-Aktion des VMs');
+  Check(FFrame.KlickEreignisse.Enthaelt(FVM.KlickEingetroffen),
+    'VM abonniert die Klick-Liste des Views');
 end;
 
 procedure TBilderGalerieTests.TestLiestBilderInHistorischerSlotreihenfolge;
@@ -254,7 +291,7 @@ begin
   CheckTrue(BildSlot(26).Visible, 'Image26 bleibt beim Eintritt sichtbar');
   CheckEquals(FBilder + 'b7y.jpg', BildSlot(26).Hint);
   CheckTrue(BildSlot(26).Picture.Graphic is TJPEGImage);
-  CheckEquals('CARE Joe', FFrame.Label72.Caption);
+  CheckEquals('CARE Joe', FFrame.lblWert72.Caption);
   CheckTrue(BildSlot(2).Picture.Graphic is TJPEGImage);
 end;
 
@@ -262,15 +299,15 @@ procedure TBilderGalerieTests.TestLeerePersonSetztSichtbarenZustandZurueck;
 begin
   ErzeugeJpeg('b7a.jpg', clRed);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
-  FFrame.Label95.Caption := 'Auswahl bleibt';
+  FFrame.lblWert95.Caption := 'Auswahl bleibt';
   FFrame.ZeigeBilder(FTemp, 8, 'UTE', 'Comp');
 
   CheckFalse(BildSlot(2).Visible, 'kein Bild fuer Person 8');
-  CheckEquals('', FFrame.Label98.Caption, 'erste Auswahl wird geloescht');
-  CheckEquals('', FFrame.Label94.Caption, 'zweite Auswahl wird geloescht');
-  CheckEquals('Auswahl bleibt', FFrame.Label95.Caption,
+  CheckEquals('', FFrame.lblWert98.Caption, 'erste Auswahl wird geloescht');
+  CheckEquals('', FFrame.lblWert94.Caption, 'zweite Auswahl wird geloescht');
+  CheckEquals('Auswahl bleibt', FFrame.lblWert95.Caption,
     'Label95 wird vom Original beim Eintritt nicht zurueckgesetzt');
-  CheckEquals('UTE Comp', FFrame.Label72.Caption);
+  CheckEquals('UTE Comp', FFrame.lblWert72.Caption);
 end;
 
 procedure TBilderGalerieTests.TestVerlassenLeertHistorischNurSlots2Bis25;
@@ -288,22 +325,20 @@ end;
 
 procedure TBilderGalerieTests.TestKlicksProtokollierenErsteUndZweiteAuswahl;
 begin
-  FFrame.OnTauschFragen := TauschFragen;
-  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(26).Hint := FBilder + 'b7z.jpg';
   BildSlot(2).OnClick(BildSlot(2));
   CheckEquals(0, FFrageAnzahl, 'erster Klick loest keine Tauschfrage aus');
-  CheckEquals('ausgew' + #228 + 'hlt:', FFrame.Label95.Caption);
-  CheckEquals('Bild 1', FFrame.Label98.Caption);
-  CheckEquals(FBilder + 'b7a.jpg*2', FFrame.Label96.Caption);
-  CheckEquals('', FFrame.Label94.Caption);
+  CheckEquals('ausgew' + #228 + 'hlt:', FFrame.lblWert95.Caption);
+  CheckEquals('Bild 1', FFrame.lblWert98.Caption);
+  CheckEquals(FBilder + 'b7a.jpg*2', FFrame.lblWert96.Caption);
+  CheckEquals('', FFrame.lblWert94.Caption);
 
   BildSlot(26).OnClick(BildSlot(26));
   CheckEquals(1, FFrageAnzahl, 'zweiter Klick fragt einmal nach');
   CheckEquals('Bild 1 und Bild 25 vertauschen ?', FFrageText);
-  CheckEquals('', FFrame.Label98.Caption, 'abgelehnte Auswahl wird verworfen');
-  CheckEquals('', FFrame.Label94.Caption, 'abgelehnte Auswahl wird verworfen');
+  CheckEquals('', FFrame.lblWert98.Caption, 'abgelehnte Auswahl wird verworfen');
+  CheckEquals('', FFrame.lblWert94.Caption, 'abgelehnte Auswahl wird verworfen');
 end;
 
 procedure TBilderGalerieTests.TestBilderBisYWerdenGeladen;
@@ -324,8 +359,6 @@ begin
   ErzeugeJpeg('b7a.jpg', clRed);
   ErzeugeJpeg('b7b.jpg', clBlue);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
-  FFrame.OnTauschFragen := TauschFragen;
-  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   FFrageAntwort := False;
   vorherA := DateiBytes(FBilder + 'b7a.jpg');
   vorherB := DateiBytes(FBilder + 'b7b.jpg');
@@ -336,8 +369,8 @@ begin
   CheckEquals(vorherA, DateiBytes(FBilder + 'b7a.jpg'), 'Datei a bleibt bytegleich');
   CheckEquals(vorherB, DateiBytes(FBilder + 'b7b.jpg'), 'Datei b bleibt bytegleich');
   CheckEquals(0, FAktualisierungAnzahl, 'bei Nein kein Refresh-Callback');
-  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach Nein zurueckgesetzt');
-  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach Nein zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert98.Caption, 'Auswahl nach Nein zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert94.Caption, 'Auswahl nach Nein zurueckgesetzt');
 end;
 
 procedure TBilderGalerieTests.TestTauschBestaetigungSchreibtBeideDateienUndMeldetRefresh;
@@ -349,8 +382,6 @@ begin
   ErzeugeJpeg('b7a.jpg', clRed);
   ErzeugeJpeg('b7b.jpg', clBlue);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
-  FFrame.OnTauschFragen := TauschFragen;
-  FFrame.OnTauschAbgeschlossen := TauschAbgeschlossen;
   FFrageAntwort := True;
 
   BildSlot(2).OnClick(BildSlot(2));
@@ -368,30 +399,31 @@ begin
   CheckTrue(RotDominant(dateiB), 'erstes Bild wird in zweite Datei geschrieben');
   CheckTrue(BildSlot(2).Visible and BildSlot(3).Visible,
     'Galerie wird nach dem Tausch neu geladen');
-  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach Tausch zurueckgesetzt');
-  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach Tausch zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert98.Caption, 'Auswahl nach Tausch zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert94.Caption, 'Auswahl nach Tausch zurueckgesetzt');
 end;
 
 procedure TBilderGalerieTests.TestDerselbeBildslotWirdAlsZweiterKlickGewertet;
 begin
-  FFrame.OnTauschFragen := TauschFragen;
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(2).OnClick(BildSlot(2));
   BildSlot(2).OnClick(BildSlot(2));
   CheckEquals(1, FFrageAnzahl, 'Original wertet denselben Slot als zweite Auswahl');
-  CheckEquals('', FFrame.Label98.Caption,
+  CheckEquals('', FFrame.lblWert98.Caption,
     'gleicher Slot wird erneut als zweiter Klick gewertet und Auswahl geloescht');
-  CheckEquals('', FFrame.Label94.Caption);
+  CheckEquals('', FFrame.lblWert94.Caption);
 end;
 
 procedure TBilderGalerieTests.TestZweiteAuswahlOhneHandlerWirdZurueckgesetzt;
 begin
+  { Ohne Abonnent bleibt die VM-Antwort False (Original: kein Callback). }
+  FVM.AktionFrage.Abbestellen(TauschFragen);
   BildSlot(2).Hint := FBilder + 'b7a.jpg';
   BildSlot(3).Hint := FBilder + 'b7b.jpg';
   BildSlot(2).OnClick(BildSlot(2));
   BildSlot(3).OnClick(BildSlot(3));
-  CheckEquals('', FFrame.Label98.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
-  CheckEquals('', FFrame.Label94.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
+  CheckEquals('', FFrame.lblWert98.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
+  CheckEquals('', FFrame.lblWert94.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
 end;
 
 initialization

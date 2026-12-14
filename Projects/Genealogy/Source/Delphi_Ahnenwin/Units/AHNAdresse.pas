@@ -1,77 +1,79 @@
 unit AHNAdresse;
 
-{-------------------------------------------------------------------------------
-  W3 continuation (2026-12-10): frame for the "Adresse" tab (TabSheet8).
-
-  The frame owns Label78, Panel2 and all of its labels, shapes, DB edits and
-  the place combo, plus the local view behaviour: setting the caption and
-  forwarding the combo exit. It has no hidden access to global Form1 and does
-  not touch DataModule2. The host injects DataSource1 and all DataFields
-  explicitly and keeps the BDE path (ComboBox4Exit) as an address-compatible
-  wrapper. The caption rule lives in AHNAdresseVM.
--------------------------------------------------------------------------------}
-
 interface
 
 uses
-  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls;
+  Forms, StdCtrls, ExtCtrls, DB, DBCtrls, AHNAdresseAktionen;
 
 type
   TAdresseFrame = class(TFrame)
   private
-    FOnOrtExit: TNotifyEvent;
+    FAktionen: IAdresseAktionen;
   published
-    Label78: TLabel;  //768 (original component address)
-    Panel2: TPanel;   //740 (original component address)
-    Label73: TLabel;  //744
-    Label74: TLabel;  //748
-    Label75: TLabel;  //74C
-    Label76: TLabel;  //750
-    Label77: TLabel;  //754
-    DBEdit64: TDBEdit; //758
-    DBEdit65: TDBEdit; //75C
-    DBEdit66: TDBEdit; //760
-    DBEdit68: TDBEdit; //764
-    Shape9: TShape;   //7EC
-    Label82: TLabel;  //7F0
-    Label83: TLabel;  //7F4
-    Label84: TLabel;  //7F8
-    DBEdit1: TDBEdit; //7FC (adresskompatibler Alias im Host)
-    DBEdit11: TDBEdit; //800
-    DBEdit15: TDBEdit; //804
-    Shape10: TShape;  //808
-    Shape11: TShape;  //80C
-    Label86: TLabel;  //810
-    Label87: TLabel;  //814
-    Label85: TLabel;  //818
-    Label88: TLabel;  //81C
-    Label89: TLabel;  //820
-    Label90: TLabel;  //824
-    Label91: TLabel;  //828
-    Label92: TLabel;  //82C
-    Label93: TLabel;  //830
-    ComboBox26: TComboBox; //8AC (adresskompatibler Alias im Host)
-    procedure OrtExit(Sender: TObject);
+    dscAdresse: TDataSource;
+    lblAdresseTitel: TLabel; //768
+    panAdresse: TPanel; //740
+    lblAnschrift1: TLabel; //744
+    lblAnschrift2: TLabel; //748
+    lblPostleitzahl: TLabel; //74C
+    lblOrt: TLabel; //750
+    lblAdresszusatz: TLabel; //754
+    dbeAnschrift1: TDBEdit; //758
+    dbeAnschrift2: TDBEdit; //75C
+    dbePostleitzahl: TDBEdit; //760
+    dbeAdresszusatz: TDBEdit; //764
+    shpAdressrahmen: TShape; //7EC
+    lblTelefon: TLabel; //7F0
+    lblEmail: TLabel; //7F4
+    lblWebAdresse: TLabel; //7F8
+    dbeTelefon: TDBEdit; //7FC (Alias DBEdit1 im Host)
+    dbeEmail: TDBEdit; //800
+    dbeWebAdresse: TDBEdit; //804
+    shpKontaktTrennlinie: TShape; //808
+    shpKontaktRahmen: TShape; //80C
+    lblBeispielEmail: TLabel; //810
+    lblBeispielWebAdresse: TLabel; //814
+    lblBeispielTelefon: TLabel; //818
+    lblBeispielAnschrift1: TLabel; //81C
+    lblBeispielAnschrift2: TLabel; //820
+    lblBeispielPostleitzahl: TLabel; //824
+    lblBeispielOrt: TLabel; //828
+    lblBeispielAdresszusatz: TLabel; //82C
+    lblBeispiele: TLabel; //830
+    cmbAdressort: TComboBox; //8AC (Alias ComboBox26 im Host)
+    procedure cmbAdressortExit(Sender: TObject);
   public
-    procedure SetzeTitel(const ATitel: AnsiString);
-    property OnOrtExit: TNotifyEvent read FOnOrtExit write FOnOrtExit;
+    procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
+    procedure ZeigeTitel(const AName, AVorname: AnsiString);
   end;
 
 implementation
 
+uses
+  AHNAdresseVM;
+
 {$R ..\Forms\Adresse.dfm}
 
-procedure TAdresseFrame.SetzeTitel(const ATitel: AnsiString);
+procedure TAdresseFrame.BindeDaten(ADataSet: TDataSet);
 begin
-  Label78.Caption := ATitel;
+  dscAdresse.DataSet := ADataSet;
 end;
 
-procedure TAdresseFrame.OrtExit(Sender: TObject);
+procedure TAdresseFrame.SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
 begin
-  { Original binding ComboBox26.OnExit = ComboBox4Exit. The BDE path stays
-    in the host and is reached through this callback with the combo as Sender. }
-  if Assigned(FOnOrtExit) then
-    FOnOrtExit(Sender);
+  FAktionen := AAktionen;
+end;
+
+procedure TAdresseFrame.ZeigeTitel(const AName, AVorname: AnsiString);
+begin
+  lblAdresseTitel.Caption := TAdresseViewModel.Titel(AName, AVorname);
+end;
+
+procedure TAdresseFrame.cmbAdressortExit(Sender: TObject);
+begin
+  if Assigned(FAktionen) then
+    FAktionen.AdressortVerlassen;
 end;
 
 end.

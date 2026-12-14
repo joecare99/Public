@@ -18,7 +18,7 @@ object Form30: TForm30
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblNeueQuelle: TLabel
     Left = 12
     Top = 63
     Width = 75
@@ -31,19 +31,19 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 1
     Top = 460
     Width = 408
     Height = 1
   end
-  object Shape2: TShape
+  object shpWert2: TShape
     Left = 1
     Top = 421
     Width = 681
     Height = 1
   end
-  object Label2: TLabel
+  object lblAllegleichlautendenQuellenwe: TLabel
     Left = 53
     Top = 432
     Width = 295
@@ -56,7 +56,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblWert3: TLabel
     Left = 14
     Top = 16
     Width = 43
@@ -69,13 +69,13 @@ object Form30: TForm30
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Shape3: TShape
+  object shpWert3: TShape
     Left = 2
     Top = 45
     Width = 680
     Height = 1
   end
-  object Label4: TLabel
+  object lblAbk: TLabel
     Left = 12
     Top = 91
     Width = 31
@@ -88,7 +88,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblEreignis: TLabel
     Left = 12
     Top = 119
     Width = 55
@@ -101,7 +101,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label6: TLabel
+  object lblVon: TLabel
     Left = 12
     Top = 147
     Width = 27
@@ -114,7 +114,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblBis: TLabel
     Left = 12
     Top = 175
     Width = 25
@@ -127,7 +127,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label8: TLabel
+  object lblStandort: TLabel
     Left = 12
     Top = 203
     Width = 57
@@ -140,7 +140,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label9: TLabel
+  object lblWert9: TLabel
     Left = 12
     Top = 233
     Width = 56
@@ -153,7 +153,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label11: TLabel
+  object lblRep: TLabel
     Left = 12
     Top = 279
     Width = 31
@@ -166,7 +166,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label12: TLabel
+  object lblBemerkung: TLabel
     Left = 12
     Top = 311
     Width = 70
@@ -179,7 +179,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label13: TLabel
+  object lblBestand: TLabel
     Left = 12
     Top = 359
     Width = 52
@@ -192,7 +192,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label14: TLabel
+  object lblMedium: TLabel
     Left = 12
     Top = 387
     Width = 50
@@ -205,13 +205,13 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Shape4: TShape
+  object shpWert4: TShape
     Left = 408
     Top = 0
     Width = 1
     Height = 461
   end
-  object Label15: TLabel
+  object lblWert15: TLabel
     Left = 424
     Top = 62
     Width = 45
@@ -224,7 +224,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label16: TLabel
+  object lblWert16: TLabel
     Left = 424
     Top = 90
     Width = 45
@@ -237,7 +237,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label17: TLabel
+  object lblWert17: TLabel
     Left = 424
     Top = 118
     Width = 45
@@ -250,7 +250,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label18: TLabel
+  object lblWert18: TLabel
     Left = 424
     Top = 146
     Width = 45
@@ -263,7 +263,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label19: TLabel
+  object lblWert19: TLabel
     Left = 424
     Top = 174
     Width = 45
@@ -276,7 +276,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label20: TLabel
+  object lblWert20: TLabel
     Left = 424
     Top = 202
     Width = 45
@@ -289,7 +289,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label21: TLabel
+  object lblWert21: TLabel
     Left = 424
     Top = 232
     Width = 45
@@ -302,7 +302,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label23: TLabel
+  object lblWert23: TLabel
     Left = 424
     Top = 278
     Width = 45
@@ -315,7 +315,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label24: TLabel
+  object lblWert24: TLabel
     Left = 424
     Top = 310
     Width = 45
@@ -328,7 +328,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label25: TLabel
+  object lblWert25: TLabel
     Left = 424
     Top = 360
     Width = 45
@@ -341,7 +341,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label26: TLabel
+  object lblWert26: TLabel
     Left = 424
     Top = 388
     Width = 45
@@ -354,7 +354,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object Label27: TLabel
+  object lblBeispiele: TLabel
     Left = 424
     Top = 15
     Width = 57
@@ -367,7 +367,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
   end
-  object BitBtn1: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 72
     Top = 473
     Width = 80
@@ -380,7 +380,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
     TabOrder = 0
-    OnClick = BitBtn1Click
+    OnClick = bbtAbbruchClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -400,7 +400,7 @@ object Form30: TForm30
       0000}
     NumGlyphs = 2
   end
-  object BitBtn2: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 264
     Top = 473
     Width = 75
@@ -413,7 +413,7 @@ object Form30: TForm30
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = BitBtn2Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -433,13 +433,13 @@ object Form30: TForm30
       0000}
     NumGlyphs = 2
   end
-  object DBEdit1: TDBEdit
+  object dbeTitel: TDBEdit
     Left = 96
     Top = 61
     Width = 289
     Height = 24
     DataField = 'Titel'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -448,13 +448,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 2
   end
-  object DBEdit2: TDBEdit
+  object dbeAbk: TDBEdit
     Left = 96
     Top = 89
     Width = 194
     Height = 24
     DataField = 'Abk'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -463,13 +463,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 3
   end
-  object DBEdit3: TDBEdit
+  object dbeEreig: TDBEdit
     Left = 96
     Top = 117
     Width = 289
     Height = 24
     DataField = 'Ereig'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -478,13 +478,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 4
   end
-  object DBEdit4: TDBEdit
+  object dbeVon: TDBEdit
     Left = 96
     Top = 145
     Width = 113
     Height = 24
     DataField = 'Von'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -493,13 +493,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 5
   end
-  object DBEdit5: TDBEdit
+  object dbeBis: TDBEdit
     Left = 96
     Top = 173
     Width = 113
     Height = 24
     DataField = 'Bis'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -508,13 +508,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 6
   end
-  object DBEdit6: TDBEdit
+  object dbeStandort: TDBEdit
     Left = 96
     Top = 201
     Width = 289
     Height = 24
     DataField = 'Standort'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -523,13 +523,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 7
   end
-  object DBMemo1: TDBMemo
+  object dbmPubl: TDBMemo
     Left = 96
     Top = 229
     Width = 289
     Height = 41
     DataField = 'Publ'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -539,13 +539,13 @@ object Form30: TForm30
     ScrollBars = ssVertical
     TabOrder = 8
   end
-  object DBEdit7: TDBEdit
+  object dbeRep: TDBEdit
     Left = 96
     Top = 277
     Width = 289
     Height = 24
     DataField = 'Rep'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -554,13 +554,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 9
   end
-  object DBMemo3: TDBMemo
+  object dbmBem: TDBMemo
     Left = 96
     Top = 307
     Width = 289
     Height = 41
     DataField = 'Bem'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -570,13 +570,13 @@ object Form30: TForm30
     ScrollBars = ssVertical
     TabOrder = 10
   end
-  object DBEdit8: TDBEdit
+  object dbeBestand: TDBEdit
     Left = 96
     Top = 357
     Width = 289
     Height = 24
     DataField = 'Bestand'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -585,13 +585,13 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 11
   end
-  object DBEdit9: TDBEdit
+  object dbeMed: TDBEdit
     Left = 96
     Top = 385
     Width = 289
     Height = 24
     DataField = 'Med'
-    DataSource = DataModule2.DataSource38
+    DataSource = DataModule2.dscGedcomQuellenTitel
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13

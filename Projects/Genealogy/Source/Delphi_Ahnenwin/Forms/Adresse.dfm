@@ -4,7 +4,9 @@ object AdresseFrame: TAdresseFrame
   Width = 792
   Height = 500
   TabOrder = 0
-  object Label78: TLabel
+  object dscAdresse: TDataSource
+  end
+  object lblAdresseTitel: TLabel
     Left = 77
     Top = 39
     Width = 3
@@ -12,7 +14,7 @@ object AdresseFrame: TAdresseFrame
     Color = clSilver
     ParentColor = False
   end
-  object Panel2: TPanel
+  object panAdresse: TPanel
     Left = 76
     Top = 72
     Width = 629
@@ -25,7 +27,7 @@ object AdresseFrame: TAdresseFrame
     Font.Style = [fsBold]
     ParentFont = False
     TabOrder = 0
-    object Label73: TLabel
+    object lblAnschrift1: TLabel
       Left = 16
       Top = 41
       Width = 62
@@ -38,7 +40,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Label74: TLabel
+    object lblAnschrift2: TLabel
       Left = 16
       Top = 82
       Width = 62
@@ -51,7 +53,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Label75: TLabel
+    object lblPostleitzahl: TLabel
       Left = 16
       Top = 123
       Width = 22
@@ -64,7 +66,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Label76: TLabel
+    object lblOrt: TLabel
       Left = 16
       Top = 164
       Width = 18
@@ -77,7 +79,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Label77: TLabel
+    object lblAdresszusatz: TLabel
       Left = 16
       Top = 202
       Width = 38
@@ -90,13 +92,13 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Shape9: TShape
+    object shpAdressrahmen: TShape
       Left = 8
       Top = 240
       Width = 399
       Height = 1
     end
-    object Label82: TLabel
+    object lblTelefon: TLabel
       Left = 16
       Top = 258
       Width = 41
@@ -109,7 +111,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Label83: TLabel
+    object lblEmail: TLabel
       Left = 16
       Top = 290
       Width = 31
@@ -122,7 +124,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Label84: TLabel
+    object lblWebAdresse: TLabel
       Left = 16
       Top = 322
       Width = 78
@@ -135,20 +137,20 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object Shape10: TShape
+    object shpKontaktTrennlinie: TShape
       Left = 416
       Top = 23
       Width = 201
       Height = 327
       Brush.Color = clBtnFace
     end
-    object Shape11: TShape
+    object shpKontaktRahmen: TShape
       Left = 416
       Top = 240
       Width = 201
       Height = 1
     end
-    object Label86: TLabel
+    object lblBeispielEmail: TLabel
       Left = 432
       Top = 288
       Width = 155
@@ -161,7 +163,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label87: TLabel
+    object lblBeispielWebAdresse: TLabel
       Left = 432
       Top = 320
       Width = 148
@@ -174,7 +176,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label85: TLabel
+    object lblBeispielTelefon: TLabel
       Left = 432
       Top = 256
       Width = 81
@@ -187,7 +189,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label88: TLabel
+    object lblBeispielAnschrift1: TLabel
       Left = 432
       Top = 40
       Width = 66
@@ -200,7 +202,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label89: TLabel
+    object lblBeispielAnschrift2: TLabel
       Left = 432
       Top = 80
       Width = 119
@@ -213,7 +215,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label90: TLabel
+    object lblBeispielPostleitzahl: TLabel
       Left = 432
       Top = 120
       Width = 48
@@ -226,7 +228,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label91: TLabel
+    object lblBeispielOrt: TLabel
       Left = 432
       Top = 160
       Width = 59
@@ -239,7 +241,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label92: TLabel
+    object lblBeispielAdresszusatz: TLabel
       Left = 432
       Top = 200
       Width = 74
@@ -252,7 +254,7 @@ object AdresseFrame: TAdresseFrame
       Font.Style = []
       ParentFont = False
     end
-    object Label93: TLabel
+    object lblBeispiele: TLabel
       Left = 415
       Top = 5
       Width = 55
@@ -265,7 +267,9 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object DBEdit64: TDBEdit
+    object dbeAnschrift1: TDBEdit
+      DataField = 'Adr1'
+      DataSource = dscAdresse
       Left = 104
       Top = 40
       Width = 297
@@ -279,7 +283,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 0
     end
-    object DBEdit65: TDBEdit
+    object dbeAnschrift2: TDBEdit
+      DataField = 'Adr2'
+      DataSource = dscAdresse
       Left = 104
       Top = 80
       Width = 297
@@ -293,7 +299,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 1
     end
-    object DBEdit66: TDBEdit
+    object dbePostleitzahl: TDBEdit
+      DataField = 'PLZ'
+      DataSource = dscAdresse
       Left = 104
       Top = 120
       Width = 297
@@ -307,7 +315,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 2
     end
-    object DBEdit68: TDBEdit
+    object dbeAdresszusatz: TDBEdit
+      DataField = 'Adrzus'
+      DataSource = dscAdresse
       Left = 104
       Top = 200
       Width = 297
@@ -321,7 +331,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 4
     end
-    object DBEdit1: TDBEdit
+    object dbeTelefon: TDBEdit
+      DataField = 'Tel'
+      DataSource = dscAdresse
       Left = 104
       Top = 256
       Width = 297
@@ -335,7 +347,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 5
     end
-    object DBEdit11: TDBEdit
+    object dbeEmail: TDBEdit
+      DataField = 'Ema'
+      DataSource = dscAdresse
       Left = 104
       Top = 288
       Width = 297
@@ -349,7 +363,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 6
     end
-    object DBEdit15: TDBEdit
+    object dbeWebAdresse: TDBEdit
+      DataField = 'Ur'
+      DataSource = dscAdresse
       Left = 104
       Top = 320
       Width = 297
@@ -363,7 +379,7 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 7
     end
-    object ComboBox26: TComboBox
+    object cmbAdressort: TComboBox
       Left = 104
       Top = 157
       Width = 298
@@ -371,7 +387,7 @@ object AdresseFrame: TAdresseFrame
       Style = csSimple
       ItemHeight = 0
       TabOrder = 3
-      OnExit = OrtExit
+      OnExit = cmbAdressortExit
     end
   end
 end

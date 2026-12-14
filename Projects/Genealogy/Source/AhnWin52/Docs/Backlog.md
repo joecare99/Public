@@ -33,7 +33,8 @@ keep synthetic, provider integration, reference-comparison and UI tests
 distinct.
 
 - [AW52-0003 — Reproducible Windows/Linux gates](Tickets/AW52-0003.md)
-  - Current state: latest full suites passed (748/13 Windows; 748/25 Linux).
+  - Current state: latest full suites passed (767 tests/14 ignored Windows;
+    772 tests/26 ignored Linux).
     Portable PDF output is verified in AW52-0025; fixture-dependent provider
     behaviors and other release gates remain open. See the [evidence matrix](Evidence-Matrix.md).
 - [AW52-0027 — Characterize source-title matching](Tickets/AW52-0027.md)
@@ -125,10 +126,215 @@ equate a compiled form with delivered behavior. Reporting must use LazReport
 and/or fpReport, not QuickReport; migrate and verify each workflow before
 enabling it in the product. Legacy shims remain reference/test material.
 
+- [AW52-0040 — Route tenant lifecycle and tab data through the data module](Tickets/AW52-0040.md)
+  - P0, In Progress: the configured main window's Auswahl grid now displays
+    available person fields from its own data module's read-only SQLDB query.
+    IDNR and absent fields are hidden. The Details tab now follows the
+    selection through a separate read-only view, distinguishing absent
+    fields from empty values; other tabs are not covered by this binding.
+    Exact positive person-number search now uses the same read-only query;
+    misses and duplicate numbers retain the current person. Windows/Linux
+    product and test builds and focused synthetic suites pass; a bounded
+    Windows GUI smoke selected a second synthetic person via an Enter message.
+    See the ticket for skips and limits. No configured switch or editing is
+    enabled by this slice.
+    The DPI/resize correction fixes the one-pixel startup font and improves
+    the configured selection and details. The read-only selection grid now
+    follows frame size while preserving selection. A bounded startup fit now
+    uses a scrollable tab surface when native bounds exceed the work area,
+    without shrinking its font; details and platform limits are in the ticket.
+    GTK2 menu attachment is now deferred to prevent the observed Openbox
+    resize-event storm; the existing fit is applied after menu realization.
+    Surname and given-name prefixes now search the same read-only query;
+    `Nächster` cycles through matches in query order. This does not claim
+    Delphi index ordering. The Details tab now navigates to a uniquely
+    resolved father or mother through the data module, retaining selection
+    on missing, invalid or ambiguous references. Their names and numbers are
+    now displayed using a separate read-only query without moving selection;
+    it scans on the UI thread and is not a cross-query snapshot. The
+    configured Geschwister tab lists uniquely identified shared-parent
+    siblings and allows selection by double-click or Enter through the
+    existing unique-number lookup. `Ehen u.a.` now shows a bounded read-only
+    data-module partnership list; legacy input controls are hidden and
+    disabled. Eligible partner rows now navigate through the same
+    unique-number lookup by double-click or Enter. The Bearbeiten children
+    grid now shows bounded, read-only parent-reference matches from the data
+    module, with its old popup disabled; double-click and Enter navigate via
+    the unique-number lookup. A separate read-only context shows the selected
+    person's number and names. In configured read-only mode the other edit
+    controls are now hidden and disabled, with the identified save, refresh,
+    search-reset and tab callbacks guarded; context, children and legacy-mode
+    behavior are retained. The Text tab now follows the data-module
+    selection through a read-only `Kommentar` memo view; missing or
+    unsupported data is identified, and the legacy save callback is
+    suppressed. CP850 remains the accepted transitional memo policy, not
+    proof of all real memo contents. Focused Windows/Linux builds and tests
+    and private GTK2 96/144-DPI text screenshots are recorded in AW52-0040.
+    The configured address host follows the same selection and shows
+    supported address fields, including `Ort`, without legacy inputs.
+    The configured Bilder tab now explicitly indicates that loading is
+    unavailable and clears/hides all legacy slots. Test-only anchored
+    handles and JPEG dimension checks have been characterized on Windows
+    and Linux. Synthetic tests now also characterize hardlinks outside the
+    test tenant, symlinked root parents and Linux mode-bit denial; no general
+    containment or session-lifetime guarantee follows. Isolated synthetic
+    JPEG probes show that the decoder accepts truncated streams, sometimes
+    with different pixels from the intact decoded image, even after an
+    artificial end marker makes a tail check pass. A test-only delayed-result
+    observer shows source identity alone accepts stale A results after A-to-B
+    and A-to-B-to-A; observed data-link generation rejects them except while
+    `DisableControls` suppresses its notifications. Restoring a nil-bound
+    source also defeats source identity alone. A synthetic callback during
+    the actual number search also accepts the old result until the scan
+    re-enables controls. A test-only pre-invalidation wrapper rejects it,
+    but new requests during the scan still succeed unless a test-only gate
+    blocks them. A nested invalid-number call opens the boolean test gate
+    early; a test-only depth counter remains closed. A synthetic nested valid
+    number search could make a unique number appear ambiguous; the shared
+    per-module guard now rejects nested configured name and number searches.
+    Direct cursor movement in a synthetic callback still yields a false
+    ambiguity or miss. Next, characterize a separate test-only scan cursor;
+    no image or tenant-switch gate is established.
+    No gallery loading, image swapping or file writes are enabled.
+    Step-siblings, history and all editing remain separate.
+    The separate selection host now prepares/switches
+    read-only tenants through a staged DataModule session and supplies its
+    tab snapshot through SQLDB. AW52-0040 now records the configured app's
+    legacy-module binding inventory and candidate-activation invariants;
+    the ordinary main-form close sequence performs save/post/backup/config/
+    shutdown work; other form close handlers can hide forms or alter
+    process-global state. They cannot be reused for switching. A dedicated
+    non-mutating full teardown/recreation is the recommended design, pending
+    proof for all open/lazy forms, globals and callbacks. Protected-read/
+    path/lifecycle gates remain in force, and no configured-UI switch or write
+    path is enabled. The selection session now rejects reactivation of its
+    own borrowed active module; the focused selection suite passes 36 tests
+    with three ignored on each platform. Unit18's borrowed export dataset now
+    fails explicitly if destroyed between operations; three focused tests
+    pass on each platform. This does not replace export quiescence. Focused
+    Unit21 tests now reject stale or absent grid bindings for reports and
+    confirmed deletion. Unit21 now releases owned report snapshots, clears
+    its own form global on destruction and rejects nested previews. A
+    UI-thread-only gate suspends the report and delete handlers and refuses
+    acquisition during confirmation, but does not cover the editable grid or
+    other callbacks.
+    A point-in-time grid observation now detects active editors, non-browse
+    states, cached changes and an active grid without posting or cancelling.
+    Twenty-three Unit21 cases (two platform-specific skips), five DBF and one
+    deletion-service tests pass per platform.
+    Synthetic tests show disabling clears the active control and does not
+    stop an independently queued dataset callback; failure can leave partial
+    UI state. A posted synthetic key reaches Windows `KeyDown` even while
+    disabled; GTK2 receives the LCL message without invoking `KeyDown`.
+    Disabling a focused grid invokes the injected exit callback on Windows
+    but not GTK2 in these tests; a failing exit can leave a synthetic edit.
+    A queued Windows Insert starts an in-memory insert even after disabling;
+    native GTK XTest input navigates and inserts on an enabled grid. Pending
+    editor text transfers to the field on Windows but stays in the GTK2
+    editor when disabled, including after an injected failure. Grid freezing
+    remains unproven. A GTK Xlib key verified pending and reinserted was
+    delivered to a different control after focus changed; a test-only grid
+    KeyDown gate did not stop that or a queued dataset callback. A proposed
+    fail-closed contract remains unimplemented. The Unit21 input/owner
+    inventory now distinguishes executing handlers from commented stubs and
+    records unaccounted LCL/provider/third-party callbacks. Its report
+    builder clears a destroyed borrowed dataset between operations; 19 report
+    cases pass on Windows and Linux (two Windows-only skips on Linux). This
+    does not protect active preparation or establish quiescence. Next,
+    bounded additional form/consumer inventory identifies direct pointers,
+    mixed bindings, global state and unknown callbacks. The interface adapter
+    now rejects calls after sequential destruction of its borrowed module;
+    19 focused frame/adapter tests pass per platform. Returned pointers and
+    active calls are not protected. Unit20 now refuses activation against a
+    missing, replaced or destroyed lookup source; synthetic tests cover
+    refusal/restoration and both destruction orders. An incomplete initial
+    binding requires dialog recreation, not assumed rollback. Unit20 now
+    clears its own form global on destruction and rejects cross-instance
+    cancel calls. A synthetic queued callback resolving the global at dispatch
+    still reaches the new form. Synthetic removal tests show form-owned
+    callbacks can be removed while independent and already running callbacks
+    remain; no production queue-removal policy is enabled. Unit18's export
+    factory now rejects changed or destroyed module/dataset objects after
+    its save dialog, before writer creation; unchanged synthetic export
+    remains functional. Actual synthetic data-module reinitialization
+    demonstrates partial unbinding on injected close failure. The factory
+    now also rejects inactive or changed SQL connection/transaction/table
+    bindings before writer creation; live-object A→B→A remains undetected.
+    The factory also rejects a still-changed exact `DatabaseName` on the same
+    connection; synthetic SQLite and DBParadox A→B→A remains undetected.
+    A synthetic SQLite replacement at the same path is also accepted and
+    exported; cancellation leaves that replacement in place. The same holds
+    for a standalone synthetic DBParadox table after disconnect/reopen;
+    indexed and memo families are not covered. While a one-row synthetic
+    DBParadox dataset stayed open, replacement succeeded on the tested
+    Windows/Linux filesystems: the existing dataset/source saw the original
+    row and a fresh dataset saw the replacement. A 12-row, three-block probe
+    likewise observed the old rows in the existing dataset/source and new
+    rows in a fresh dataset. A synthetic two-table probe then observed A's
+    first table and B's replacement second table on the same connection and
+    transaction. A test-only `AfterOpen` seam in the actual preview
+    initialization likewise produced an A-person/B-marriage snapshot on
+    Windows/Linux; an injected failure retained the old session. A held
+    cooperative DBParadox writer lock arriving at that seam is rejected,
+    closes the partial candidate and permits retry after release. A synthetic
+    replacement performed under that lock and completed before the second
+    open nevertheless produced an A-person/B-marriage snapshot on both
+    platforms. A test-only lease over three pre-existing lock files excluded
+    same-process writer-lock attempts through preview snapshot construction;
+    missing or contended locks caused refusal and cleanup. This conditional
+    experiment is not enabled in the product. On the tested Windows
+    filesystem a held lock path could not be renamed, but on Linux tmpfs
+    renaming it allowed a new exclusive lock while the old read lock remained
+    held. After that test-only lock-path move, a synthetic table replacement
+    under the new lock produced an A-person/B-marriage preview on Linux tmpfs;
+    Windows refused the lock-path move. The user excludes deliberate
+    alteration of held lock files from the required protection scope. A
+    separate-process synthetic probe now confirms that an existing shared
+    family lock excludes a cooperative writer until release on both
+    platforms. A synthetic sequential two-family operation showed that a
+    reader holding all family read locks can still observe the intermediate
+    state if it starts between updates. A test-only shared/exclusive tenant
+    anchor refused a reader between two synthetic family updates; after both
+    updates the reader saw the completed state. Missing-anchor refusal, reader
+    failure cleanup and old-session retention also passed on both platforms.
+    This is synchronous and same-process, not a SQLDB writer or product
+    implementation. A separate child process was also refused between both
+    changes, read the completed state after release, and was excluded in the
+    opposite writer-versus-reader direction on Windows/Linux. After a
+    synthetic writer deliberately exited between family changes, the anchor
+    became available and a fresh preview read a mixed state on both platforms.
+    A test-only incomplete-operation marker then refused a cooperating reader
+    until the synthetic files had been restored and checked. A test failure
+    after moving the replacement aside retained the marker; a same-process
+    retry restored and checked the fixture on Windows/Linux. A separate
+    process recognized the synthetic partial layout and an extra-file variant,
+    but test policy refused recovery for both without verified provenance.
+    A separate test process validated a fixed synthetic record and restored
+    its fixture; this is historical evidence, not a required product
+    protocol. Following the user's BDE/Paradox baseline decision, further
+    tenant-wide crash/retry experiments are deferred. Next, map the actual
+    DBParadox write capabilities and remaining indexed/autoincrement gaps to
+    a bounded user workflow and its ordinary failure behavior. No tenant-wide
+    product lock, configured switch or write path is enabled by this decision.
+    Close-coordinator tests pass on Windows (10) and Linux (11); they use
+    recording actions and do not test configured-UI switching.
+- [AW52-0039 — Guard direct preview reads against pending recovery](Tickets/AW52-0039.md)
+  - P0, Review: a temporary mitigation for the direct preview path, not the
+    target architecture. Cross-table consistency and transient lock races
+    remain limitations.
+
 - [AW52-0032 — Read-only tabs in the tenant preview](Tickets/AW52-0032.md)
   - Review: available person and family tabs reuse the read-only preview
     snapshot; search and tenant identity are confined to Auswahl.
     Unsupported areas and all writes remain unavailable.
+- [AW52-0033 — Reuse the siblings frame in the read-only preview](Tickets/AW52-0033.md)
+  - Review: reuse the frame for the existing bounded parent-link snapshot,
+    without claiming Delphi step-sibling parity or enabling writes.
+- [AW52-0034 — Safe read-only details frame](Tickets/AW52-0034.md) — P1, Blocked.
+- [AW52-0035 — Safe read-only relationship frame](Tickets/AW52-0035.md) — P1, Blocked.
+- [AW52-0036 — Read-only person text tab](Tickets/AW52-0036.md) — P2, Blocked.
+- [AW52-0037 — Read-only address tab](Tickets/AW52-0037.md) — P2, Blocked.
+- [AW52-0038 — Read-only image tab](Tickets/AW52-0038.md) — P2, Blocked.
 - [AW52-0024 — Correct FOKO report content and layout](Tickets/AW52-0024.md)
   - Done: synthetic portrait content, pagination, clipping and LazReport
     state preservation pass on Windows and Linux; real DBF and portable PDF
@@ -176,9 +382,120 @@ writes on disposable fixtures.
     and Linux. Unknown metadata and non-ASCII comparison remain unsupported;
     protected row-value evidence remains under AW52-0020.
 - [AW52-0029 — Characterize disposable DBParadox writes](Tickets/AW52-0029.md)
-  - Review: synthetic cross-platform SQLDB, index, memo and recovery cases
-    pass; multi-table transactions and autoincrement writes are unsupported.
-    Production writes remain blocked.
+  - Review: synthetic cross-platform SQLDB, eight-pair index, memo and bounded
+    recovery cases pass. The actual AWD family is now blocked by unverified
+    `intl850` index sorting; experimental `intl`, `ANSIINTL` and `DBWINUS0`
+    comparators match bounded synthetic BDE matrices/vectors but are not used
+    by the writer. `ascii` remains unresolved because BDE's CP1252 driver
+    mapping conflicts with the confirmed CP437 LOC sentinel. One
+    four-byte autoincrement primary key now has bounded synthetic DML coverage;
+    multiple/non-primary autoincrement fields and multi-table transactions
+    remain unsupported.
+    Editing and recovery remain blocked.
+- [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
+  - In Progress: the consumer API now exposes one DataModule-owned
+    `WriteMarriagePair` action rather than transaction primitives. It safely
+    refuses ambient transactions, but the normal open-dataset lifecycle
+    activates the shared transaction; design that lifecycle before testing
+    actual `MRG.DB` writes. No UI or product write enablement.
+- [AW52-0042 — Define DataModule-owned global-list rename and merge](Tickets/AW52-0042.md)
+  - Blocked: `IGenealogyDataModule` declares rename/merge operations for
+    given names, surnames, places, sources and occupations. Empty inputs and
+    merge-to-self are rejected; valid requests remain unavailable and cannot
+    mutate data. The confirmed contract requires one unique source for either
+    operation, a new target for rename, and one existing distinct target for
+    merge. String keys are transitional; list-key semantics, affected fields,
+    merge conflicts and provider consistency still need evidence. No UI calls
+    these methods and no write gate is opened. A synthetic DataModule
+    `LOC.db` query counts case-sensitive ASCII matches, but refuses non-ASCII
+    parameters or rows. Three authorized copies describe `Ort_` as a
+    case-insensitive `ascii` secondary index, so bytewise SQL equality is
+    not sufficient evidence for legacy-key uniqueness. Valid place requests
+    now report the unverified comparison explicitly and remain unavailable.
+    The provider also refuses `ascii` secondary-index construction and
+    repeated physical key fields. In 42 entries from three authorized copies
+    the second component matches the table's primary bytes and the first is
+    its ASCII-folded form; the synthetic `DBWINUS0` control folds both.
+    The external family builder now conservatively refuses a case-insensitive
+    type-8 index containing an alpha primary field; the lower-level builder
+    remains independently callable without that guard. The direct-source
+    provider suites passed 169 cases with five optional skips per platform.
+    Index discovery has no primary-role input; synthetic repeated names and
+    ambiguous schemas remain rejected. The external family validator now
+    checks XG descriptor bounds before indexing. Provider suites passed 171
+    cases with five optional skips per platform. An isolated test-only
+    explicit-role prototype now checks specified ASCII byte sequences and
+    refuses unsupported or conflicting inputs; its evidence flag is only an
+    assertion. In three hash-verified copies, all 28 `sour2.XG0` entries
+    uniquely match the table's `N` primary bytes; all 25 ASCII-eligible
+    titles match after ASCII folding, while three non-ASCII cases are
+    unassessed. In the same copies all 80 `MRG.XG0`/`XG3` entries
+    uniquely match rows by primary bytes and their numeric components match
+    the complete table fields on Windows/Linux. All 120 entries of mixed
+    `MRG.XG1`/`XG2`/`XG4` likewise uniquely match rows and all 520
+    non-primary components match their table bytes; all 400 Alpha comparisons
+    are ASCII-eligible. Synthetic mixed numeric/Alpha/primary `DBWINUS0`
+    XG/YG writer controls now cover both case modes and retain `intl` refusal;
+    provider suites passed 173 cases with five optional skips per platform.
+    All 15 single-block `MRG.XG`/`YG` pairs on those copies have a YG entry
+    referring to the XG block whose first full key and entry count match;
+    Windows/Linux probes agree. Multiple blocks/entries remain unsupported by
+    that probe. New external `DBWINUS0` tests compare explicit mixed-key
+    boundaries across three synthetic XG blocks and one three-entry YG
+    block, and reject six damaged-tree variants in both case modes.
+    The focused suite previously passed 23 tests on Windows/Linux. A
+    subsequent synthetic mixed-key two-level YG tree checks every boundary
+    across 114 XG blocks and rejects 14 malformed variants in both case
+    modes; the focused suite passes 25 tests per platform. The actual
+    family-stage builder now also produces three XG blocks and three YG
+    entries for 200 mixed-key rows in both modes; explicit boundary checks
+    and non-ASCII refusal pass. The complete staged four-member family now
+    passes the actual validator; explicit table and primary-index checks
+    and four separate corrupt-member refusals pass in both modes. Its
+    focused publisher suite passed 27 tests with two optional skips per
+    platform. Actual synthetic publication now succeeds after a corrupted
+    stage is refused and the original family is verified unchanged. Injected
+    exceptions after the first and last replacement restore the original
+    family and allow a successful retry on both platforms. SQLDB rejects
+    the trailing-space family as not losslessly rebuildable; a separate
+    lossless synthetic family passes insert/update/delete, commit/reopen,
+    rollback and explicit multiblock boundary checks. A second SQLDB family
+    with repeated numeric prefixes checks every full XG key against explicit
+    case-sensitive/insensitive Alpha, suffix and ID ordering, plus rollback.
+    With explicit `ANSIINTL` table metadata, non-ASCII SQLDB update and
+    insert parameters are refused before index folding in both modes;
+    rollback preserves all four files after an ASCII control commit.
+    With existing U+00E4 in a case-sensitive single-block index, an ASCII
+    update commits for CP1252 but CP850 is refused as not losslessly
+    rebuildable; file bytes and rollback are checked. A 200-row case-sensitive
+    multiblock fixture reproduces these outcomes with explicit table and
+    index checks. A separate fixture places the non-ASCII value outside the
+    secondary key: CP1252 commits and CP850 refuses in both index modes.
+    After a caught non-ASCII parameter refusal, an explicit commit publishes
+    earlier staged ASCII work; rollback discards it. A CP850 refusal before
+    staging permits a read and leaves the family unchanged on commit/rollback.
+    A valid subsequent write succeeds in the same transaction, including to a
+    separate supported family after CP850 pre-staging refusal. A subsequent
+    attempt on the first family is rejected by the single-family guard;
+    staged work remains readable; a further update to that family succeeds and
+    explicit commit/rollback publishes/discards both updates. A delete after
+    the refusal also succeeds; commit publishes it with the staged update,
+    while rollback retains both prior values. An insert after the refusal
+    generates an ID and follows the same commit/rollback boundary. A
+    previously refused supported family is writable in a new transaction
+    after either commit or rollback. A same-process held family lock refuses
+    commit while preserving staged work for retry or rollback. A second
+    connection's commit causes snapshot-conflict refusals until rollback;
+    its committed data remains intact. A fresh transaction on that family
+    reads the new value and can reapply the update with commit or rollback.
+    A second commit between the first snapshot precheck and publisher lock
+    is rejected by the locked expected-member check; retry conflicts until
+    rollback, preserving the second commit. A competing staged commit while
+    the first publisher holds the lock is refused, and after the first
+    publication its retry conflicts until rollback. Next: inject a handled
+    first-publication failure before replacement and test both transactions.
+    Real multiblock semantics, lookup and writing remain unproven; the
+    prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`
@@ -195,7 +512,8 @@ read-only installation tree.
 
 ### F04.03 — Restore
 Restore into an existing tenant after warning, confirmation and a verified
-pre-restore backup, with interruption recovery.
+pre-restore backup; report failure and retain that backup. Automatic recovery
+after process termination or power loss is not a baseline prerequisite.
 
 - [AW52-0012 — Recoverable restore into existing tenant](Tickets/AW52-0012.md)
 

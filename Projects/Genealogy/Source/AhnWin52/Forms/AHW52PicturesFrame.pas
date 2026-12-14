@@ -1,6 +1,7 @@
 unit AHW52PicturesFrame;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
@@ -42,7 +43,10 @@ type
     Label98: TLabel;
     Label72: TLabel;
     procedure ImageClick(Sender: TObject);
+  private
+    FReadOnlyStatus: TLabel;
   public
+    procedure EnableReadOnlyPlaceholder;
     procedure TabSheet9Show(Sender: TObject);
     procedure TabSheet9Exit(Sender: TObject);
   end;
@@ -50,6 +54,33 @@ type
 implementation
 
 {$R *.lfm}
+
+procedure TAHW52PicturesFrame.EnableReadOnlyPlaceholder;
+var
+  I, LineHeight: Integer;
+begin
+  if FReadOnlyStatus <> nil then Exit;
+  for I := 0 to ControlCount - 1 do
+  begin
+    if Controls[I] is TImage then
+      TImage(Controls[I]).Picture.Clear;
+    Controls[I].Enabled := False;
+    Controls[I].Visible := False;
+  end;
+  LineHeight := Abs(Screen.MenuFont.Height);
+  if LineHeight < 12 then LineHeight := 16;
+  FReadOnlyStatus := TLabel.Create(Self);
+  FReadOnlyStatus.Name := 'ReadOnlyPicturesStatus';
+  FReadOnlyStatus.Parent := Self;
+  FReadOnlyStatus.Font.Assign(Screen.MenuFont);
+  FReadOnlyStatus.AutoSize := False;
+  FReadOnlyStatus.WordWrap := True;
+  FReadOnlyStatus.Align := alTop;
+  FReadOnlyStatus.BorderSpacing.Left := LineHeight;
+  FReadOnlyStatus.BorderSpacing.Top := LineHeight;
+  FReadOnlyStatus.Height := LineHeight * 3;
+  FReadOnlyStatus.Caption := 'Bilder sind im Lesemodus noch nicht verfügbar.';
+end;
 
 procedure TAHW52PicturesFrame.ImageClick(Sender: TObject);
 begin

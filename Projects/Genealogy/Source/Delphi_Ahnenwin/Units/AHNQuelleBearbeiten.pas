@@ -19,52 +19,52 @@ uses
 type
   TForm30 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Shape1: TShape; //2F4
-    Shape2: TShape; //2F8
-    Label2: TLabel; //2FC
-    Label3: TLabel; //300
-    BitBtn1: TBitBtn; //304
-    BitBtn2: TBitBtn; //308
-    Shape3: TShape; //30C
-    DBEdit1: TDBEdit; //310
-    Label4: TLabel; //314
-    DBEdit2: TDBEdit; //318
-    Label5: TLabel; //31C
-    DBEdit3: TDBEdit; //320
-    Label6: TLabel; //324
-    Label7: TLabel; //328
-    DBEdit4: TDBEdit; //32C
-    DBEdit5: TDBEdit; //330
-    Label8: TLabel; //334
-    DBEdit6: TDBEdit; //338
-    Label9: TLabel; //33C
-    DBMemo1: TDBMemo; //340
-    Label11: TLabel; //344
-    DBEdit7: TDBEdit; //348
-    Label12: TLabel; //34C
-    DBMemo3: TDBMemo; //350
-    Label13: TLabel; //354
-    DBEdit8: TDBEdit; //358
-    Label14: TLabel; //35C
-    DBEdit9: TDBEdit; //360
-    Shape4: TShape; //364
-    Label15: TLabel; //368
-    Label16: TLabel; //36C
-    Label17: TLabel; //370
-    Label18: TLabel; //374
-    Label19: TLabel; //378
-    Label20: TLabel; //37C
-    Label21: TLabel; //380
-    Label23: TLabel; //384
-    Label24: TLabel; //388
-    Label25: TLabel; //38C
-    Label26: TLabel; //390
-    Label27: TLabel; //394
+    lblNeueQuelle: TLabel; //2F0
+    shpWert1: TShape; //2F4
+    shpWert2: TShape; //2F8
+    lblAllegleichlautendenQuellenwe: TLabel; //2FC
+    lblWert3: TLabel; //300
+    bbtAbbruch: TBitBtn; //304
+    bbtFertig: TBitBtn; //308
+    shpWert3: TShape; //30C
+    dbeTitel: TDBEdit; //310
+    lblAbk: TLabel; //314
+    dbeAbk: TDBEdit; //318
+    lblEreignis: TLabel; //31C
+    dbeEreig: TDBEdit; //320
+    lblVon: TLabel; //324
+    lblBis: TLabel; //328
+    dbeVon: TDBEdit; //32C
+    dbeBis: TDBEdit; //330
+    lblStandort: TLabel; //334
+    dbeStandort: TDBEdit; //338
+    lblWert9: TLabel; //33C
+    dbmPubl: TDBMemo; //340
+    lblRep: TLabel; //344
+    dbeRep: TDBEdit; //348
+    lblBemerkung: TLabel; //34C
+    dbmBem: TDBMemo; //350
+    lblBestand: TLabel; //354
+    dbeBestand: TDBEdit; //358
+    lblMedium: TLabel; //35C
+    dbeMed: TDBEdit; //360
+    shpWert4: TShape; //364
+    lblWert15: TLabel; //368
+    lblWert16: TLabel; //36C
+    lblWert17: TLabel; //370
+    lblWert18: TLabel; //374
+    lblWert19: TLabel; //378
+    lblWert20: TLabel; //37C
+    lblWert21: TLabel; //380
+    lblWert23: TLabel; //384
+    lblWert24: TLabel; //388
+    lblWert25: TLabel; //38C
+    lblWert26: TLabel; //390
+    lblBeispiele: TLabel; //394
     procedure FormKeyPress(Sender: TObject; var Key: Char); //00560EA8
     procedure FormShow(Sender: TObject); //00560EC8
-    procedure BitBtn1Click(Sender: TObject); //005601E8
-    procedure BitBtn2Click(Sender: TObject); //005601F4
+    procedure bbtAbbruchClick(Sender: TObject); //005601E8
+    procedure bbtFertigClick(Sender: TObject); //005601F4
   end;
 
 var
@@ -93,94 +93,94 @@ end;
 procedure TForm30.FormShow(Sender: TObject);
 begin
   { Die gewählte Quelle aus der Liste von Form29 anzeigen. }
-  DataModule2.Table38.FindKey([gListBoxAuswahl]);
-  Label15.Caption := 'Matrikel Tegernsee';
-  Label16.Caption := 'Matr.Tegernsee';
-  Label17.Caption := 'Taufen - Trauungen - Sterbef' + #228 + 'lle';
-  Label18.Caption := '1756';
-  Label19.Caption := '1798';
-  Label20.Caption := 'AEM M' + #252 + 'nchen';
-  Label21.Caption := 'Erzbistum M' + #252 + 'nchen-Freising';
-  Label23.Caption := '[Adresse des Archivs]';
-  Label24.Caption := 'kann im Lesesaal eingesehen werden;' + #13 + #10 +
+  DataModule2.tblGedcomQuellenTitel.FindKey([gListBoxAuswahl]);
+  lblWert15.Caption := 'Matrikel Tegernsee';
+  lblWert16.Caption := 'Matr.Tegernsee';
+  lblWert17.Caption := 'Taufen - Trauungen - Sterbef' + #228 + 'lle';
+  lblWert18.Caption := '1756';
+  lblWert19.Caption := '1798';
+  lblWert20.Caption := 'AEM M' + #252 + 'nchen';
+  lblWert21.Caption := 'Erzbistum M' + #252 + 'nchen-Freising';
+  lblWert23.Caption := '[Adresse des Archivs]';
+  lblWert24.Caption := 'kann im Lesesaal eingesehen werden;' + #13 + #10 +
     'fotografieren nicht erlaubt; Mi...';
-  Label25.Caption := 'Pfr. Tegernsee Bd. 12';
-  Label26.Caption := 'Buch - Microfiche - Microfilm';
+  lblWert25.Caption := 'Pfr. Tegernsee Bd. 12';
+  lblWert26.Caption := 'Buch - Microfiche - Microfilm';
 end;
 
-procedure TForm30.BitBtn1Click(Sender: TObject);
+procedure TForm30.bbtAbbruchClick(Sender: TObject);
 begin
   Close;
 end;
 
-procedure TForm30.BitBtn2Click(Sender: TObject);
+procedure TForm30.bbtFertigClick(Sender: TObject);
 begin
   { Wenn im Bearbeite- oder Einfuegemodus: Datensatz speichern }
-  if DataModule2.Table38.State in [dsEdit, dsInsert] then
-    DataModule2.Table38.Post;
+  if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+    DataModule2.tblGedcomQuellenTitel.Post;
 
   { Quelle suchen oder neu anlegen }
-  DataModule2.Table38.Open;
-  DataModule2.Table38.IndexName := 'tit';
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
 
-  if DataModule2.Table38.FindKey([gListBoxAuswahl]) then
+  if DataModule2.tblGedcomQuellenTitel.FindKey([gListBoxAuswahl]) then
   begin
-    if DataModule2.Table38Titel.AsString <> DBEdit1.Text then
-      DataModule2.Table38.Delete;
-    DataModule2.Table38.Edit;
+    if DataModule2.tblGedcomQuellenTitelTitel.AsString <> dbeTitel.Text then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+    DataModule2.tblGedcomQuellenTitel.Edit;
   end
   else
   begin
-    DataModule2.Table38.Append;
-    DataModule2.Table38Titel.AsString := gListBoxAuswahl;
+    DataModule2.tblGedcomQuellenTitel.Append;
+    DataModule2.tblGedcomQuellenTitelTitel.AsString := gListBoxAuswahl;
   end;
 
   { Leere Textfelder aus DBEdit1 fuellen }
-  if DataModule2.Table38Abk.AsString = '' then
-    DataModule2.Table38Abk.AsString := DBEdit1.Text;
-  if DataModule2.Table38Ereig.AsString = '' then
-    DataModule2.Table38Ereig.AsString := DBEdit1.Text;
-  if DataModule2.Table38Von.AsString = '' then
-    DataModule2.Table38Von.AsString := DBEdit1.Text;
-  if DataModule2.Table38Bis.AsString = '' then
-    DataModule2.Table38Bis.AsString := DBEdit1.Text;
-  if DataModule2.Table38Standort.AsString = '' then
-    DataModule2.Table38Standort.AsString := DBEdit1.Text;
-  if DataModule2.Table38Publ.AsString = '' then
-    DataModule2.Table38Publ.AsString := DBEdit1.Text;
-  if DataModule2.Table38Rep.AsString = '' then
-    DataModule2.Table38Rep.AsString := DBEdit1.Text;
-  if DataModule2.Table38Bem.AsString = '' then
-    DataModule2.Table38Bem.AsString := DBEdit1.Text;
-  if DataModule2.Table38Bestand.AsString = '' then
-    DataModule2.Table38Bestand.AsString := DBEdit1.Text;
-  if DataModule2.Table38Med.AsString = '' then
-    DataModule2.Table38Med.AsString := DBEdit1.Text;
+  if DataModule2.tblGedcomQuellenTitelAbk.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelAbk.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelEreig.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelEreig.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelVon.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelVon.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelBis.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelBis.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelStandort.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelStandort.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelPubl.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelPubl.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelRep.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelRep.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelBem.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelBem.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelBestand.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelBestand.AsString := dbeTitel.Text;
+  if DataModule2.tblGedcomQuellenTitelMed.AsString = '' then
+    DataModule2.tblGedcomQuellenTitelMed.AsString := dbeTitel.Text;
 
-  DataModule2.Table38.Post;
+  DataModule2.tblGedcomQuellenTitel.Post;
 
   { Bei Namensänderung: zugehoerige Datensaetze in Tabelle 20 aktualisieren }
-  if DataModule2.Table38Titel.AsString <> gListBoxAuswahl then
+  if DataModule2.tblGedcomQuellenTitelTitel.AsString <> gListBoxAuswahl then
   begin
-    DataModule2.Table20.Open;
-    DataModule2.Table20.DisableControls;
-    DataModule2.Table20.First;
-    while not DataModule2.Table20.Eof do
+    DataModule2.tblFokoMitglieder.Open;
+    DataModule2.tblFokoMitglieder.DisableControls;
+    DataModule2.tblFokoMitglieder.First;
+    while not DataModule2.tblFokoMitglieder.Eof do
     begin
-      DataModule2.Table20.Next;
+      DataModule2.tblFokoMitglieder.Next;
     end;
-    DataModule2.Table20.EnableControls;
+    DataModule2.tblFokoMitglieder.EnableControls;
   end
   else
   begin
-    DataModule2.Table20.Close;
-    DataModule2.Table20.Open;
+    DataModule2.tblFokoMitglieder.Close;
+    DataModule2.tblFokoMitglieder.Open;
   end;
 
-  DataModule2.Table20.IndexName := '';
-  DataModule2.Table20.First;
-  DataModule2.Table20.FindKey([gListBoxAuswahl]);
-  DataModule2.Table20.EnableControls;
+  DataModule2.tblFokoMitglieder.IndexName := '';
+  DataModule2.tblFokoMitglieder.First;
+  DataModule2.tblFokoMitglieder.FindKey([gListBoxAuswahl]);
+  DataModule2.tblFokoMitglieder.EnableControls;
 
   Form30.Close;
 end;

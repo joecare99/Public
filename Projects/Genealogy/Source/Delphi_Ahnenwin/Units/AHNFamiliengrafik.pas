@@ -266,10 +266,10 @@ procedure fgrMarriageLine(const AYear: AnsiString; AMinimum: Integer;
 var
   geburtsJahr, taufJahr, sterbeJahr, bestattungsJahr: AnsiString;
 begin
-  geburtsJahr := Trim(DataModule2.Table9Gebjahr.AsString);
-  taufJahr := Trim(DataModule2.Table9Taufjahr.AsString);
-  sterbeJahr := Trim(DataModule2.Table9Stjahr.AsString);
-  bestattungsJahr := Trim(DataModule2.Table9Begjahr.AsString);
+  geburtsJahr := Trim(DataModule2.tblPersonen6Gebjahr.AsString);
+  taufJahr := Trim(DataModule2.tblPersonen6Taufjahr.AsString);
+  sterbeJahr := Trim(DataModule2.tblPersonen6Stjahr.AsString);
+  bestattungsJahr := Trim(DataModule2.tblPersonen6Begjahr.AsString);
   if (geburtsJahr = '') and (taufJahr = '') then
   begin
     if (sterbeJahr <> '') or (bestattungsJahr <> '') then
@@ -322,35 +322,35 @@ begin
     begin
       vm := TForm11ViewModel.Create(gJahresFilter);
       try
-        DataModule2.Table9.Filter := vm.FilterText;         //005C70DA/005C70EC
+        DataModule2.tblPersonen6.Filter := vm.FilterText;         //005C70DA/005C70EC
       finally
         vm.Free;
       end;
-      DataModule2.Table9.Filtered := True;                 //005C70FE
-      Form1.DBText1.Color := $FFFF;                        //005C7116 (+7B4)
+      DataModule2.tblPersonen6.Filtered := True;                 //005C70FE
+      Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;                        //005C7116 (+7B4)
     end;
     //005C711B-005C7136: optionaler Praefix fuer uneheliche Kinder.
     praefixText := '';                                           //005C711E
     if AFlag = 1 then
       praefixText := 'nichtehelich: ';                            //005C7131
     //005C7136-005C7171: Indizes zuruecksetzen und an den Anfang.
-    DataModule2.Table9.IndexName := '';                    //005C7140
-    DataModule2.Table9.First;                              //005C714D
-    DataModule2.Table10.IndexName := 'nm';                 //005C715F ([ebx+0A4])
-    DataModule2.Table10.First;                             //005C716C
+    DataModule2.tblPersonen6.IndexName := '';                    //005C7140
+    DataModule2.tblPersonen6.First;                              //005C714D
+    DataModule2.tblEhen2.IndexName := 'nm';                 //005C715F ([ebx+0A4])
+    DataModule2.tblEhen2.First;                             //005C716C
     //005C7171-005C718F: Person suchen; nicht gefunden -> codeseitig
     //zum Abschluss (005C832E).
     //005C718F: nicht gefunden -> 005C832E (spaeterer Zweig, Teil 2).
-    if DataModule2.Table9.FindKey([ANummer]) then          //005C7188
+    if DataModule2.tblPersonen6.FindKey([ANummer]) then          //005C7188
     begin
       //005C7195-005C71B4: Geburtsjahr der Person (89C).
-      gefundenesJahr := Trim(DataModule2.Table9Gebjahr.AsString); //005C71B0 (nur Test)
+      gefundenesJahr := Trim(DataModule2.tblPersonen6Gebjahr.AsString); //005C71B0 (nur Test)
       if gefundenesJahr <> '' then
       begin
         //005C71BA-005C729F: der StrToInt bekommt den ROhen Feldwert
         //(die 005C71BA liest das Feld erneut), nicht das getrimmte
         //Ergebnis - deshalb hier AsString direkt verwenden.
-        gefundenesJahr := DataModule2.Table9Gebjahr.AsString;     //005C71C7
+        gefundenesJahr := DataModule2.tblPersonen6Gebjahr.AsString;     //005C71C7
         //Von (Jahr-Minimum)*Skala + 14 + Offset eine senkrechte
         //Linie mit drei Pixel Abstand ober-/unterhalb.
         fgrPoint(StrToInt(gefundenesJahr), AMinimum, AScale, AY, 3, True, px, py); //005C722A
@@ -360,29 +360,29 @@ begin
       //005C72A4-005C73A7: mit Sterbejahr (8C4) wird die Zeile
       //'Name Vorname (Geb - Gest)' (@LStrCatN 9) bei Offset 5
       //unterhalb der Linie ausgegeben.
-      gefundenesJahr := DataModule2.Table9Gebjahr.AsString;
-      if Trim(DataModule2.Table9Stjahr.AsString) <> '' then
+      gefundenesJahr := DataModule2.tblPersonen6Gebjahr.AsString;
+      if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
       begin
-        ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-          DataModule2.Table9Vornamen.AsString + ' (' + gefundenesJahr +
-          ' - ' + DataModule2.Table9Stjahr.AsString + ')';    //005C7329 (@LStrCatN 9)
+        ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+          DataModule2.tblPersonen6Vornamen.AsString + ' (' + gefundenesJahr +
+          ' - ' + DataModule2.tblPersonen6Stjahr.AsString + ')';    //005C7329 (@LStrCatN 9)
         fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);    //005C73A2
       end
       //005C73AC-005C74AF: ohne Sterbe-, aber mit Beginnjahr (8D8)
       //dieselbe Zeile mit dem Beginnjahr als zweitem Datum.
-      else if Trim(DataModule2.Table9Begjahr.AsString) <> '' then
+      else if Trim(DataModule2.tblPersonen6Begjahr.AsString) <> '' then
       begin
-        ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-          DataModule2.Table9Vornamen.AsString + ' (' + gefundenesJahr +
-          ' - ' + DataModule2.Table9Begjahr.AsString + ')'; //005C7431 (@LStrCatN 9)
+        ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+          DataModule2.tblPersonen6Vornamen.AsString + ' (' + gefundenesJahr +
+          ' - ' + DataModule2.tblPersonen6Begjahr.AsString + ')'; //005C7431 (@LStrCatN 9)
         fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);    //005C74AA
       end
       //005C74B4-005C7580: ohne beide Jahre nur '(Geb - )'
       //(@LStrCatN 7, Konstante 5C9598 = '- )').
       else
       begin
-        ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-          DataModule2.Table9Vornamen.AsString + ' (' + gefundenesJahr +
+        ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+          DataModule2.tblPersonen6Vornamen.AsString + ' (' + gefundenesJahr +
           ' - )';                                             //005C7507 (@LStrCatN 7)
         fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);    //005C7580
       end;
@@ -393,33 +393,33 @@ begin
       end
     //005C75EC-005C7AD8: kein Geburtsjahr, aber Taufjahr (8AC) -
     //gleiche Senkrechte und Textzeilen, nur mit Taufdaten.
-    else if Trim(DataModule2.Table9Taufjahr.AsString) <> '' then
+    else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
     begin
-      gefundenesJahr := DataModule2.Table9Taufjahr.AsString;      //005C7636
+      gefundenesJahr := DataModule2.tblPersonen6Taufjahr.AsString;      //005C7636
       fgrPoint(StrToInt(gefundenesJahr), AMinimum, AScale, AY, 3, True, px, py); //005C7693
       gObjWert11.MoveTo(px, py);
       fgrPoint(StrToInt(gefundenesJahr), AMinimum, AScale, AY, 3, False, px, py); //005C770E
       gObjWert11.LineTo(px, py);
-      if Trim(DataModule2.Table9Stjahr.AsString) <> '' then
+      if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
       begin
-        ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-          DataModule2.Table9Vornamen.AsString + ' (' + gefundenesJahr +
-          ' - ' + DataModule2.Table9Stjahr.AsString + ')';    //005C77B9 (@LStrCatN 9)
+        ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+          DataModule2.tblPersonen6Vornamen.AsString + ' (' + gefundenesJahr +
+          ' - ' + DataModule2.tblPersonen6Stjahr.AsString + ')';    //005C77B9 (@LStrCatN 9)
         fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);    //005C783B
       end
-      else if Trim(DataModule2.Table9Begjahr.AsString) <> '' then
+      else if Trim(DataModule2.tblPersonen6Begjahr.AsString) <> '' then
       begin
-        ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-          DataModule2.Table9Vornamen.AsString + ' (' + gefundenesJahr +
-          ' - ' + DataModule2.Table9Begjahr.AsString + ')'; //005C78EB (@LStrCatN 9)
+        ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+          DataModule2.tblPersonen6Vornamen.AsString + ' (' + gefundenesJahr +
+          ' - ' + DataModule2.tblPersonen6Begjahr.AsString + ')'; //005C78EB (@LStrCatN 9)
         fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);    //005C796D
       end
       else
       begin
         //005C7977-005C7A66: '(Tauf - )' mit @LStrCatN(8),
         //Konstante 5C9598 = '- )'.
-        ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-          DataModule2.Table9Vornamen.AsString + ' (' + gefundenesJahr +
+        ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+          DataModule2.tblPersonen6Vornamen.AsString + ' (' + gefundenesJahr +
           ' - )';                                             //005C79E4 (@LStrCatN 8)
         fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);    //005C7A66
       end;
@@ -433,16 +433,16 @@ begin
     else if Trim(gStrWert11) <> '' then
     begin
       gefundenesJahr := gStrWert11;                             //005C7AE3
-      ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-        DataModule2.Table9Vornamen.AsString;                  //005C7B3A (@LStrCatN 4)
+      ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+        DataModule2.tblPersonen6Vornamen.AsString;                  //005C7B3A (@LStrCatN 4)
       fgrTextOut(ausgabeText, gefundenesJahr, AMinimum, AScale, AY);      //005C7BA8
     end
     //005C7BB2-005C7C3D: ganz ohne Jahr steht der Name am
     //globalen Offset gNumWert112 + 14 (als Integer gelesen).
     else
     begin
-      ausgabeText := praefixText + DataModule2.Table9Name.AsString + ' ' +
-        DataModule2.Table9Vornamen.AsString;                  //005C7BF7 (@LStrCatN 4)
+      ausgabeText := praefixText + DataModule2.tblPersonen6Name.AsString + ' ' +
+        DataModule2.tblPersonen6Vornamen.AsString;                  //005C7BF7 (@LStrCatN 4)
       px := Round((Trunc(gNumWert112) + 14) * gNumWert11); //005C7C2B
       py := AY + Round(5 * gNumWert11);                    //005C7C0F
       gObjWert11.TextOut(px, py, ausgabeText);                    //005C7C38
@@ -452,58 +452,58 @@ begin
     //005C7CC6) laeuft auf: (Stjahr<>'') und (Gebjahr<>'' oder
     //Taufjahr<>''), sonst Begjahr<>'', sonst nur der Sonderfall
     //Geburt/Taufe mit 'Lebt=j' und '...' (siehe unten).
-    if (Trim(DataModule2.Table9Stjahr.AsString) <> '') and
-       ((Trim(DataModule2.Table9Gebjahr.AsString) <> '') or
-        (Trim(DataModule2.Table9Taufjahr.AsString) <> '')) then
+    if (Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '') and
+       ((Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '') or
+        (Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '')) then
     begin
       //005C7D78: Linie auf AY am Sterbejahr.
-      fgrLineToAt(StrToInt(DataModule2.Table9Stjahr.AsString),
+      fgrLineToAt(StrToInt(DataModule2.tblPersonen6Stjahr.AsString),
         AMinimum, AScale, AY, 0, False);
       //005C7E9C: MoveTo drei Pixel ueber AY.
-      fgrMoveToAt(StrToInt(DataModule2.Table9Stjahr.AsString),
+      fgrMoveToAt(StrToInt(DataModule2.tblPersonen6Stjahr.AsString),
         AMinimum, AScale, AY, 3, True);
       //005C7FD3: LineTo drei Pixel unter AY; danach geht es direkt
       //zu 005C832E (Pen.Color-Pruefung).
-      fgrLineToAt(StrToInt(DataModule2.Table9Stjahr.AsString),
+      fgrLineToAt(StrToInt(DataModule2.tblPersonen6Stjahr.AsString),
         AMinimum, AScale, AY, 3, False);
     end
-    else if Trim(DataModule2.Table9Begjahr.AsString) <> '' then
+    else if Trim(DataModule2.tblPersonen6Begjahr.AsString) <> '' then
     begin
       //005C7E01/005C7F38/005C8073: dieselben drei Linien am
       //Beginnjahr (8D8), wenn kein Sterbejahr vorhanden ist.
-      fgrLineToAt(StrToInt(DataModule2.Table9Begjahr.AsString),
+      fgrLineToAt(StrToInt(DataModule2.tblPersonen6Begjahr.AsString),
         AMinimum, AScale, AY, 0, False);
-      fgrMoveToAt(StrToInt(DataModule2.Table9Begjahr.AsString),
+      fgrMoveToAt(StrToInt(DataModule2.tblPersonen6Begjahr.AsString),
         AMinimum, AScale, AY, 3, True);
-      fgrLineToAt(StrToInt(DataModule2.Table9Begjahr.AsString),
+      fgrLineToAt(StrToInt(DataModule2.tblPersonen6Begjahr.AsString),
         AMinimum, AScale, AY, 3, False);
     end
     //005C807D-005C832E: mit Geburts- (89C) oder Taufjahr (8AC),
     //wenn keine der obigen Linien gezogen wurde.
-    else if Trim(DataModule2.Table9Gebjahr.AsString) <> '' then
+    else if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
     begin
       //005C80AE/005C80C1: 'Lebt' (8F4) = 'j' -> Linie zum
       //obersten Jahr AMax ([ebp+18]) auf der Personenlinie.
-      if DataModule2.Table9Lebt.AsString = 'j' then
+      if DataModule2.tblPersonen6Lebt.AsString = 'j' then
         fgrLineToAt(AMax, AMinimum, AScale, AY, 0, False)  //005C811B
       else
       begin
         //005C8125/005C8146: FindKey in Table10 ('nm') mit der
         //Personennummer (874); bei Treffer kein '...'.
-        if not DataModule2.Table10.FindKey([DataModule2.Table9Nummer.AsInteger]) then
-          fgrDots(DataModule2.Table9Gebjahr.AsString,
+        if not DataModule2.tblEhen2.FindKey([DataModule2.tblPersonen6Nummer.AsInteger]) then
+          fgrDots(DataModule2.tblPersonen6Gebjahr.AsString,
             AMinimum, AScale, AY);                          //005C81CE
       end;
     end
-    else if Trim(DataModule2.Table9Taufjahr.AsString) <> '' then
+    else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
     begin
       //005C8209/005C822C: identischer Sonderfall mit Taufjahr.
-      if DataModule2.Table9Lebt.AsString = 'j' then
+      if DataModule2.tblPersonen6Lebt.AsString = 'j' then
         fgrLineToAt(AMax, AMinimum, AScale, AY, 0, False)  //005C8276
       else
       begin
-        if not DataModule2.Table10.FindKey([DataModule2.Table9Nummer.AsInteger]) then
-          fgrDots(DataModule2.Table9Taufjahr.AsString,
+        if not DataModule2.tblEhen2.FindKey([DataModule2.tblPersonen6Nummer.AsInteger]) then
+          fgrDots(DataModule2.tblPersonen6Taufjahr.AsString,
             AMinimum, AScale, AY);                          //005C8329
       end;
     end;
@@ -513,35 +513,35 @@ begin
     //Eintraege mit derselben Nummer (3B4).
     if (gObjWert11.Pen.Color <> 0) and
        (gObjWert11.Pen.Color <> $FF) and
-       DataModule2.Table10.FindKey([ANummer]) then
+       DataModule2.tblEhen2.FindKey([ANummer]) then
     begin
-      while DataModule2.Table10Nummer.AsInteger = ANummer do
+      while DataModule2.tblEhen2Nummer.AsInteger = ANummer do
       begin
         //005C8384-005C8A5C: Eheschliessung (Sajahr, 3D8).
-        if Trim(DataModule2.Table10Sajahr.AsString) <> '' then
+        if Trim(DataModule2.tblEhen2Sajahr.AsString) <> '' then
         begin
-          fgrMarriageMark(DataModule2.Table10Sajahr.AsString,
+          fgrMarriageMark(DataModule2.tblEhen2Sajahr.AsString,
             'ooS ', AMinimum, AScale, AY);                        //005C8556
-          fgrMarriageLine(DataModule2.Table10Sajahr.AsString,
+          fgrMarriageLine(DataModule2.tblEhen2Sajahr.AsString,
             AMinimum, AScale, AY);                                //005C8A5C
         end
         //005C8A61-005C9139: Trauung (Hjahr, 3C4) - identische
         //Zeichnung mit 'ooK ' statt 'ooS '.
-        else if Trim(DataModule2.Table10Hjahr.AsString) <> '' then
+        else if Trim(DataModule2.tblEhen2Hjahr.AsString) <> '' then
         begin
-          fgrMarriageMark(DataModule2.Table10Hjahr.AsString,
+          fgrMarriageMark(DataModule2.tblEhen2Hjahr.AsString,
             'ooK ', AMinimum, AScale, AY);                        //005C8C33
-          fgrMarriageLine(DataModule2.Table10Hjahr.AsString,
+          fgrMarriageLine(DataModule2.tblEhen2Hjahr.AsString,
             AMinimum, AScale, AY);                                //005C9134
         end;
         //005C9139-005C91B1: nach einem gezeichneten Ehe-Eintrag
         //(Sajahr oder Hjahr) wird die Schleife verlassen, sonst
         //naechster satz und Pruefung auf EOF.
-        if (Trim(DataModule2.Table10Sajahr.AsString) <> '') or
-           (Trim(DataModule2.Table10Hjahr.AsString) <> '') then
+        if (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') or
+           (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') then
           Break;                                                  //005C9164/9191
-        DataModule2.Table10.Next;                                 //005C919B
-        if DataModule2.Table10.Eof then
+        DataModule2.tblEhen2.Next;                                 //005C919B
+        if DataModule2.tblEhen2.Eof then
           Break;                                                  //005C91AF
       end;
     end;
@@ -550,30 +550,30 @@ begin
     //werden nur die roten Senkrechten ohne 'ooS'/'ooK'-Text und
     //ohne gestrichelte Verbindung gezeichnet.
     if (gObjWert11.Pen.Color = 0) and
-       DataModule2.Table10.FindKey([ANummer]) then
+       DataModule2.tblEhen2.FindKey([ANummer]) then
     begin
-      while DataModule2.Table10Nummer.AsInteger = ANummer do
+      while DataModule2.tblEhen2Nummer.AsInteger = ANummer do
       begin
-        if Trim(DataModule2.Table10Sajahr.AsString) <> '' then
+        if Trim(DataModule2.tblEhen2Sajahr.AsString) <> '' then
         begin
           gObjWert11.Pen.Color := $FF;                         //005C9243
-          fgrMoveToAt(StrToInt(DataModule2.Table10Sajahr.AsString),
+          fgrMoveToAt(StrToInt(DataModule2.tblEhen2Sajahr.AsString),
             AMinimum, AScale, AY, 10, True);                      //005C92BE
-          fgrLineToAt(StrToInt(DataModule2.Table10Sajahr.AsString),
+          fgrLineToAt(StrToInt(DataModule2.tblEhen2Sajahr.AsString),
             AMinimum, AScale, AY, 0, False);                      //005C9326
           gObjWert11.Pen.Color := $FF0000;                     //005C9338
         end
-        else if Trim(DataModule2.Table10Hjahr.AsString) <> '' then
+        else if Trim(DataModule2.tblEhen2Hjahr.AsString) <> '' then
         begin
           gObjWert11.Pen.Color := $FF;                         //005C9380
-          fgrMoveToAt(StrToInt(DataModule2.Table10Hjahr.AsString),
+          fgrMoveToAt(StrToInt(DataModule2.tblEhen2Hjahr.AsString),
             AMinimum, AScale, AY, 10, True);                      //005C93FB
-          fgrLineToAt(StrToInt(DataModule2.Table10Hjahr.AsString),
+          fgrLineToAt(StrToInt(DataModule2.tblEhen2Hjahr.AsString),
             AMinimum, AScale, AY, 0, False);                      //005C9463
           gObjWert11.Pen.Color := $FF0000;                     //005C9475
         end;
-        DataModule2.Table10.Next;                                 //005C9482
-        if DataModule2.Table10.Eof then
+        DataModule2.tblEhen2.Next;                                 //005C9482
+        if DataModule2.tblEhen2.Eof then
           Break;                                                  //005C9496
       end;
     end;
@@ -646,14 +646,14 @@ begin
     //005C9757-005C98E4: Ueberschrift 'Familien-Grafik zu <Name> <Vorname>'
     //mit optionalem Rufnamen und Hausnamen (@LStrCatN 4 bzw. 3).
     titelText := 'Familien-Grafik zu ' +                  //005C97E7 (5CB1DC)
-              DataModule2.Table1Name.AsString + ' ' +  //005C976E (540)
-              DataModule2.Table1Vornamen.AsString;     //005C978B (544)
+              DataModule2.tblPersonenName.AsString + ' ' +  //005C976E (540)
+              DataModule2.tblPersonenVornamen.AsString;     //005C978B (544)
     //005C97BE: [550] ist Table1Beruf (nicht Rufname [600]) - der
     //Originalcode haengt den Beruf an die Ueberschrift.
-    if Trim(DataModule2.Table1Beruf.AsString) <> '' then  //005C97BE (550)
-      titelText := titelText + ', ' + DataModule2.Table1Beruf.AsString; //005C97EC
-    if Trim(DataModule2.Table1Hausname.AsString) <> '' then //005C9815 (5C8)
-      titelText := titelText + ', ' + DataModule2.Table1Hausname.AsString; //005C983F
+    if Trim(DataModule2.tblPersonenBeruf.AsString) <> '' then  //005C97BE (550)
+      titelText := titelText + ', ' + DataModule2.tblPersonenBeruf.AsString; //005C97EC
+    if Trim(DataModule2.tblPersonenHausname.AsString) <> '' then //005C9815 (5C8)
+      titelText := titelText + ', ' + DataModule2.tblPersonenHausname.AsString; //005C983F
     ACanvas.TextOut(Round((gNumWert112 + 20) * gNumWert11), y,
                     titelText);                           //005C9868
     ACanvas.Font.Size := 8;                            //005C9878
@@ -666,35 +666,35 @@ begin
       y := Round((y + gNumWert113 + 2) * gNumWert11); //005C98CC
     //005C98CE-005C99BE: Geburtsjahr (55C, sonst Taufjahr 56C) und
     //Sterbejahr (8C4, sonst Beginnjahr 8D8) der aktuellen Person.
-    if Trim(DataModule2.Table1Gebjahr.AsString) <> '' then //005C98EE
-      geburtsText := Trim(DataModule2.Table1Gebjahr.AsString) //005C9906
+    if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //005C98EE
+      geburtsText := Trim(DataModule2.tblPersonenGebjahr.AsString) //005C9906
     else
-      geburtsText := Trim(DataModule2.Table1Taufjahr.AsString); //005C9943
-    if Trim(DataModule2.Table9Stjahr.AsString) <> '' then //005C996A
-      sterbeText := Trim(DataModule2.Table9Stjahr.AsString)  //005C997E
+      geburtsText := Trim(DataModule2.tblPersonenTaufjahr.AsString); //005C9943
+    if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then //005C996A
+      sterbeText := Trim(DataModule2.tblPersonen6Stjahr.AsString)  //005C997E
     else
-      sterbeText := Trim(DataModule2.Table9Begjahr.AsString); //005C99BB
+      sterbeText := Trim(DataModule2.tblPersonen6Begjahr.AsString); //005C99BB
     //005C99BE-005C9B38: Grid 1 - die letzten 4 Zeichen der Spalten 4
     //und 3 erweitern Sterbe-/Geburtsjahr (nur wenn Sr. 3 nicht leer).
     spaltenIndex := 0;
-    while Trim(Form1.StringGrid1.Cells[1, spaltenIndex]) <> '' do
+    while Trim(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]) <> '' do
     begin
-      if RightStr(Form1.StringGrid1.Cells[4, spaltenIndex], 4) > sterbeText then
-        sterbeText := RightStr(Form1.StringGrid1.Cells[4, spaltenIndex], 4); //005C9A32
-      if (RightStr(Form1.StringGrid1.Cells[3, spaltenIndex], 4) < geburtsText) and
-         (Trim(RightStr(Form1.StringGrid1.Cells[3, spaltenIndex], 4)) <> '') then
-        geburtsText := RightStr(Form1.StringGrid1.Cells[3, spaltenIndex], 4); //005C9AFA
+      if RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[4, spaltenIndex], 4) > sterbeText then
+        sterbeText := RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[4, spaltenIndex], 4); //005C9A32
+      if (RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[3, spaltenIndex], 4) < geburtsText) and
+         (Trim(RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[3, spaltenIndex], 4)) <> '') then
+        geburtsText := RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[3, spaltenIndex], 4); //005C9AFA
       Inc(spaltenIndex);                                         //005C9AFF
     end;
     //005C9B3E-005C9CC4: Grid 2 (Form1 [374]) - identische Pruefung.
     spaltenIndex := 0;
-    while Trim(Form1.StringGrid2.Cells[1, spaltenIndex]) <> '' do
+    while Trim(Form1.BearbeitenFrame.grdKinder.Cells[1, spaltenIndex]) <> '' do
     begin
-      if RightStr(Form1.StringGrid2.Cells[4, spaltenIndex], 4) > sterbeText then
-        sterbeText := RightStr(Form1.StringGrid2.Cells[4, spaltenIndex], 4); //005C9BBE
-      if (RightStr(Form1.StringGrid2.Cells[3, spaltenIndex], 4) < geburtsText) and
-         (Trim(RightStr(Form1.StringGrid2.Cells[3, spaltenIndex], 4)) <> '') then
-        geburtsText := RightStr(Form1.StringGrid2.Cells[3, spaltenIndex], 4); //005C9C86
+      if RightStr(Form1.BearbeitenFrame.grdKinder.Cells[4, spaltenIndex], 4) > sterbeText then
+        sterbeText := RightStr(Form1.BearbeitenFrame.grdKinder.Cells[4, spaltenIndex], 4); //005C9BBE
+      if (RightStr(Form1.BearbeitenFrame.grdKinder.Cells[3, spaltenIndex], 4) < geburtsText) and
+         (Trim(RightStr(Form1.BearbeitenFrame.grdKinder.Cells[3, spaltenIndex], 4)) <> '') then
+        geburtsText := RightStr(Form1.BearbeitenFrame.grdKinder.Cells[3, spaltenIndex], 4); //005C9C86
       Inc(spaltenIndex);                                         //005C9C8B
     end;
     //005C9CCA-005C9CF5: ohne Geburtsjahr keine Darstellung (Original
@@ -712,7 +712,7 @@ begin
       //Jahrzehnt gerundet. gIntWert112 steuert eine 5-Jahres-Erweiterung.
       if (sterbeText <= '2000') and (Trim(sterbeText) = '') then
       begin
-        if DataModule2.Table9Lebt.AsString = 'j' then   //005C9D59 (5CB258)
+        if DataModule2.tblPersonen6Lebt.AsString = 'j' then   //005C9D59 (5CB258)
           yearEnd := StrToInt(Copy(DateToStr(Now), 7, 4)) //005C9D99
         else
           yearEnd := StrToInt(geburtsText) + 100;            //005C9DA5 (64)
@@ -758,19 +758,19 @@ begin
       ACanvas.Pen.Color := 0;                           //005CA084
       y := y + Round(gNumWert113 * gNumWert11);    //005CA0A1
       ACanvas.Font.Style := [fsBold];                   //005CA0B0
-      Fgr(DataModule2.Table1Nummer.AsInteger, minimum, scaleX, 0, y,
+      Fgr(DataModule2.tblPersonenNummer.AsInteger, minimum, scaleX, 0, y,
           yearEnd);                                     //005CA0DC
       ACanvas.Font.Style := [];                         //005CA0ED
       ACanvas.Pen.Color := $FF0000;                     //005CA0FD
       //005CA102-005CA1D4: Ehepartner aus Grid 2 - jedes Paar mit
       //leerer Spalte 5 bekommt eine eigene Fgr-Zeile (flag = 1).
       spaltenIndex := 0;
-      while Trim(Form1.StringGrid2.Cells[1, spaltenIndex]) <> '' do
+      while Trim(Form1.BearbeitenFrame.grdKinder.Cells[1, spaltenIndex]) <> '' do
       begin
-        if Trim(Form1.StringGrid2.Cells[5, spaltenIndex]) = '' then
+        if Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, spaltenIndex]) = '' then
         begin
           y := y + Round(gNumWert113 * gNumWert11); //005CA154
-          Fgr(StrToInt(Form1.StringGrid2.Cells[1, spaltenIndex]), minimum,
+          Fgr(StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1, spaltenIndex]), minimum,
               scaleX, 1, y, yearEnd);                    //005CA196
         end;
         Inc(spaltenIndex);                                        //005CA19B
@@ -778,30 +778,30 @@ begin
       //005CA1DA-005CAE65: Hauptloop ueber Grid 1 - eine Fgr-Zeile
       //pro Person, dann die Ehe-Verbindungen aus Table5.
       spaltenIndex := 0;
-      while Trim(Form1.StringGrid1.Cells[1, spaltenIndex]) <> '' do
+      while Trim(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]) <> '' do
       begin
         ACanvas.Pen.Color := $FF;                         //005CA1EC
         y := y + Round((gNumWert113 + 10) * gNumWert11); //005CA218
         ACanvas.Font.Style := [fsBold];                  //005CA226
-        Fgr(StrToInt(Form1.StringGrid1.Cells[1, spaltenIndex]), minimum,
+        Fgr(StrToInt(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]), minimum,
             scaleX, 0, y, yearEnd);                      //005CA26B
         ACanvas.Font.Style := [];                        //005CA27C
         //005CA281-005CAD40: Table5 [80] von vorn; nur Saetze mit
         //Epnum [414] = aktueller Personennummer zeichnen eine
         //Verbindungslinie und eine Jahreszahl.
-        DataModule2.Table5.First;                        //005CA28E
-        while not DataModule2.Table5.EOF do
+        DataModule2.tblEhen.First;                        //005CA28E
+        while not DataModule2.tblEhen.EOF do
         begin
           gStrWert11 := '';                           //005CA29D
-          jahrAchse := StrToInt(Form1.StringGrid1.Cells[1, spaltenIndex]); //005CA2CD (ESI)
-          if DataModule2.Table5Epnum.AsInteger = jahrAchse then  //005CA2E3
+          jahrAchse := StrToInt(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]); //005CA2CD (ESI)
+          if DataModule2.tblEhenEpnum.AsInteger = jahrAchse then  //005CA2E3
           begin
             //005CA2E9-005CA803: Sajahr [434] vorhanden -> Linie von
             //Jahreszahl -10 bis Grundlinie, Text mit den ersten drei
             //Zeichen aus Grid-Spalte 5.
-            if Trim(DataModule2.Table5Sajahr.AsString) <> '' then
+            if Trim(DataModule2.tblEhenSajahr.AsString) <> '' then
             begin
-              gStrWert11 := DataModule2.Table5Sajahr.AsString; //005CA342
+              gStrWert11 := DataModule2.tblEhenSajahr.AsString; //005CA342
               ACanvas.MoveTo(Round((gNumWert112 + 14 +
                     (StrToInt(gStrWert11) - minimum) * scaleX) *
                     gNumWert11),
@@ -809,10 +809,10 @@ begin
               ACanvas.LineTo(Round((gNumWert112 + 14 +
                     (StrToInt(gStrWert11) - minimum) * scaleX) *
                     gNumWert11), y);                   //005CA43F
-              ausgabeText := LeftStr(Form1.StringGrid1.Cells[5, spaltenIndex], 3) +
-                      ' ' + DataModule2.Table5Sajahr.AsString; //005CA4AE (@LStrCatN 3)
+              ausgabeText := LeftStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[5, spaltenIndex], 3) +
+                      ' ' + DataModule2.tblEhenSajahr.AsString; //005CA4AE (@LStrCatN 3)
               ACanvas.TextOut(Round((gNumWert112 + 19 +
-                    (StrToInt(DataModule2.Table5Sajahr.AsString) -
+                    (StrToInt(DataModule2.tblEhenSajahr.AsString) -
                      minimum) * scaleX) * gNumWert11),
                     y - Round(15 * gNumWert11), ausgabeText); //005CA543
               ACanvas.Pen.Style := psSolid;              //005CA7F9
@@ -820,9 +820,9 @@ begin
             else
             begin
               //005CA803-005CAD18: kein Sajahr -> Hjahr [420].
-              if Trim(DataModule2.Table5Hjahr.AsString) <> '' then
+              if Trim(DataModule2.tblEhenHjahr.AsString) <> '' then
               begin
-                gStrWert11 := DataModule2.Table5Hjahr.AsString; //005CA85C
+                gStrWert11 := DataModule2.tblEhenHjahr.AsString; //005CA85C
                 ACanvas.MoveTo(Round((gNumWert112 + 14 +
                       (StrToInt(gStrWert11) - minimum) * scaleX) *
                       gNumWert11),
@@ -830,30 +830,30 @@ begin
                 ACanvas.LineTo(Round((gNumWert112 + 14 +
                       (StrToInt(gStrWert11) - minimum) * scaleX) *
                       gNumWert11), y);                   //005CA959
-                ausgabeText := LeftStr(Form1.StringGrid1.Cells[5, spaltenIndex], 3) +
-                        ' ' + DataModule2.Table5Hjahr.AsString; //005CA9C8
+                ausgabeText := LeftStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[5, spaltenIndex], 3) +
+                        ' ' + DataModule2.tblEhenHjahr.AsString; //005CA9C8
                 ACanvas.TextOut(Round((gNumWert112 + 19 +
-                      (StrToInt(DataModule2.Table5Hjahr.AsString) -
+                      (StrToInt(DataModule2.tblEhenHjahr.AsString) -
                        minimum) * scaleX) * gNumWert11),
                       y - Round(15 * gNumWert11), ausgabeText); //005CAA5D
                 ACanvas.Pen.Style := psSolid;               //005CAD13
               end;
             end;
           end;
-          DataModule2.Table5.Next;                       //005CAD27
+          DataModule2.tblEhen.Next;                       //005CAD27
         end;
         //005CAD5C-005CAE65: roemische Generation aus Grid 2 - nur
         //Eintraege, deren Spalte 5 mit roem(spaltenIndex+1) uebereinstimmt,
         //bekommen eine weitere Fgr-Zeile (flag = 0).
         ACanvas.Pen.Color := $FF0000;                      //005CAD67
         jahrAchse := 0;
-        while Trim(Form1.StringGrid2.Cells[1, jahrAchse]) <> '' do
+        while Trim(Form1.BearbeitenFrame.grdKinder.Cells[1, jahrAchse]) <> '' do
         begin
           Form1.roem(spaltenIndex + 1, ausgabeText);                       //005CAE09
-          if Trim(Form1.StringGrid2.Cells[5, jahrAchse]) = ausgabeText then
+          if Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, jahrAchse]) = ausgabeText then
           begin
             y := y + Round(gNumWert113 * gNumWert11); //005CADE1
-            Fgr(StrToInt(Form1.StringGrid2.Cells[1, jahrAchse]),
+            Fgr(StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1, jahrAchse]),
                 minimum, scaleX, 0, y, yearEnd);           //005CAE21
           end;
           Inc(jahrAchse);                                         //005CAE26

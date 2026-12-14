@@ -18,141 +18,141 @@ object Form32: TForm32
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Image1: TImage
+  object imgPersonenbild: TImage
     Left = 32
     Top = 32
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image2: TImage
+  object imgGalerie: TImage
     Left = 160
     Top = 32
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image3: TImage
+  object imgWert3: TImage
     Left = 288
     Top = 32
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image4: TImage
+  object imgWert4: TImage
     Left = 416
     Top = 32
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image5: TImage
+  object imgWert5: TImage
     Left = 544
     Top = 32
     Width = 105
     Height = 104
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image6: TImage
+  object imgWert6: TImage
     Left = 32
     Top = 176
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image7: TImage
+  object imgWert7: TImage
     Left = 160
     Top = 176
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image8: TImage
+  object imgWert8: TImage
     Left = 288
     Top = 176
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image9: TImage
+  object imgWert9: TImage
     Left = 416
     Top = 176
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image10: TImage
+  object imgWert10: TImage
     Left = 544
     Top = 176
     Width = 105
     Height = 104
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image11: TImage
+  object imgWert11: TImage
     Left = 32
     Top = 320
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image12: TImage
+  object imgWert12: TImage
     Left = 160
     Top = 320
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image13: TImage
+  object imgWert13: TImage
     Left = 288
     Top = 320
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image14: TImage
+  object imgWert14: TImage
     Left = 416
     Top = 320
     Width = 105
     Height = 105
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Image15: TImage
+  object imgWert15: TImage
     Left = 544
     Top = 320
     Width = 105
     Height = 104
     Stretch = True
-    OnDblClick = Image1DblClick
+    OnDblClick = imgPersonenbildDblClick
   end
-  object Label1: TLabel
+  object lblProband: TLabel
     Left = 32
     Top = 8
     Width = 40
     Height = 13
     Caption = 'Proband'
   end
-  object Label2: TLabel
+  object lblVerbindung1: TLabel
     Left = 32
     Top = 152
     Width = 63
     Height = 13
     Caption = 'Verbindung 1'
   end
-  object Label3: TLabel
+  object lblVerbindung2: TLabel
     Left = 32
     Top = 296
     Width = 63

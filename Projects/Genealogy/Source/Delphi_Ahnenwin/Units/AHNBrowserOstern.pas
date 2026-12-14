@@ -105,7 +105,7 @@ begin
   Width := 800;
   Height := 600;
   if gJahresFilter > 1 then
-    Form1.DBText1.Color := clYellow;
+    Form1.BearbeitenFrame.dbtNummer.Color := clYellow;
 end;
 
 // 0055A1AC

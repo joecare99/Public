@@ -22,14 +22,18 @@ type
     procedure TestFrameForwardsOnlyHostOwnedActions;
     procedure TestGridEscapeAndExitBehaviorStaysInsideFrame;
     procedure TestEditTabShowAndFormActivationFocusPrimaryField;
+    procedure TestConfiguredReadOnlyHostSuppressesLegacyActions;
     procedure TestUnparentedFocusRaisesExplicitError;
     procedure TestDBCheckBoxExitRefreshesDatasetThroughInterface;
     procedure TestDBCheckBoxExitRequiresInitializedInterface;
     procedure TestDBCheckBoxExitPropagatesRefreshErrors;
     procedure TestDataModuleAdapterDelegatesTable1;
-    procedure TestDataModuleAdapterDelegatesTransactionLifecycle;
+    procedure TestDataModuleAdapterRefusesAmbientTransaction;
     procedure TestDataModuleAdapterRequiresConfiguredTransaction;
     procedure TestDataModuleAdapterRejectsMissingForm;
+    procedure TestDataModuleAdapterRejectsDestroyedForm;
+    procedure TestDataModuleAdapterCanBeReleasedBeforeForm;
+    procedure TestRetainedAdapterRejectsOldDestroyedForm;
     procedure TestTemporaryDataModuleCanBeSubstituted;
     procedure TestTemporaryDataModuleRequiresInitialization;
     procedure TestDBEdit69ChangeResetsSharedStateWithoutHostDispatch;
@@ -39,7 +43,7 @@ type
 implementation
 
 uses
-  BufDataset, Forms, GenealogyDataModule, LCLType, SQLite3Conn, SQLDB,
+  BufDataset, Forms, GenealogyDataModule, LCLType, SQLite3Conn, SQLDB, StdCtrls,
   SysUtils, Unit32,
   GenealogyDataModuleAccess, frmAhnenWinMain;
 
@@ -57,11 +61,18 @@ type
   TFakeGenealogyDataModule = class(TInterfacedObject, IGenealogyDataModule)
   private
     FTable1: TDataSet;
-    procedure BeginTransaction;
-    procedure CommitTransaction;
-    procedure RollbackTransaction;
-    procedure AppendMarriageRecord(const PersonNumber, PartnerNumber: Integer;
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
+    procedure RenameVorname(const OldValue, NewValue: string);
+    procedure MergeVorname(const OldValue, NewValue: string);
+    procedure RenameNachname(const OldValue, NewValue: string);
+    procedure MergeNachname(const OldValue, NewValue: string);
+    procedure RenameOrt(const OldValue, NewValue: string);
+    procedure MergeOrt(const OldValue, NewValue: string);
+    procedure RenameQuelle(const OldValue, NewValue: string);
+    procedure MergeQuelle(const OldValue, NewValue: string);
+    procedure RenameBeruf(const OldValue, NewValue: string);
+    procedure MergeBeruf(const OldValue, NewValue: string);
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
     function GetTable1Nummer: TField;
@@ -106,30 +117,33 @@ begin
   Result := FTable1;
 end;
 
-procedure TFakeGenealogyDataModule.BeginTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The synthetic module does not provide transactions.');
-end;
-
-procedure TFakeGenealogyDataModule.CommitTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The synthetic module does not provide transactions.');
-end;
-
-procedure TFakeGenealogyDataModule.RollbackTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The synthetic module does not provide transactions.');
-end;
-
-procedure TFakeGenealogyDataModule.AppendMarriageRecord(
+procedure TFakeGenealogyDataModule.WriteMarriagePair(
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 begin
   raise EDataModuleWriteUnavailable.Create(
     'The synthetic module does not provide marriage writes.');
 end;
+
+procedure TFakeGenealogyDataModule.RenameVorname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.MergeVorname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.RenameNachname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.MergeNachname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.RenameOrt(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.MergeOrt(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.RenameQuelle(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.MergeQuelle(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.RenameBeruf(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakeGenealogyDataModule.MergeBeruf(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 
 function TFakeGenealogyDataModule.GetTable3: TDataSet;
 begin
@@ -451,12 +465,14 @@ begin
 end;
 
 procedure TTestAHW52PersonEditFrame.
-  TestDataModuleAdapterDelegatesTransactionLifecycle;
+  TestDataModuleAdapterRefusesAmbientTransaction;
 var
   adapter: IGenealogyDataModule;
   connection: TSQLite3Connection;
   dataModule: TGenealogyDataModule;
   transaction: TSQLTransaction;
+  details: TMarriageDetails;
+  rejected: Boolean;
 begin
   Application.Initialize;
   dataModule := TGenealogyDataModule.Create(nil);
@@ -469,25 +485,30 @@ begin
     transaction.Database := connection;
     connection.Connected := True;
     dataModule.Table5.Transaction := transaction;
+    dataModule.Table5.Database := connection;
+    dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
 
-    adapter.BeginTransaction;
-    AssertTrue('BeginTransaction should start the Table5 transaction.',
-      transaction.Active);
-    adapter.RollbackTransaction;
-    AssertFalse('RollbackTransaction should end the Table5 transaction.',
-      transaction.Active);
-
-    adapter.BeginTransaction;
-    AssertTrue('A second transaction should be startable after rollback.',
-      transaction.Active);
-    adapter.CommitTransaction;
-    AssertFalse('CommitTransaction should end the Table5 transaction.',
+    transaction.StartTransaction;
+    details := Default(TMarriageDetails);
+    rejected := False;
+    try
+      adapter.WriteMarriagePair(1, 2, details);
+    except
+      on EDataModuleTransactionUnavailable do
+        rejected := True;
+    end;
+    AssertTrue('A pre-existing transaction must not be commandeered.',
+      rejected);
+    AssertTrue('The pre-existing transaction must remain active.',
       transaction.Active);
   finally
     adapter := nil;
     if Assigned(dataModule.Table5) then
+    begin
       dataModule.Table5.Transaction := nil;
+      dataModule.Table5.Database := nil;
+    end;
     dataModule.Free;
     if transaction.Active then
       transaction.Rollback;
@@ -507,35 +528,16 @@ begin
   Application.Initialize;
   dataModule := TGenealogyDataModule.Create(nil);
   try
+    dataModule.Table5.ReadOnly := False;
     adapter := CreateGenealogyDataModuleAdapter(dataModule);
     raisedExpectedError := False;
     try
-      adapter.BeginTransaction;
+      adapter.WriteMarriagePair(1, 2, Default(TMarriageDetails));
     except
       on EDataModuleTransactionUnavailable do
         raisedExpectedError := True;
     end;
     AssertTrue('A missing Table5 transaction must fail explicitly.',
-      raisedExpectedError);
-
-    raisedExpectedError := False;
-    try
-      adapter.CommitTransaction;
-    except
-      on EDataModuleTransactionUnavailable do
-        raisedExpectedError := True;
-    end;
-    AssertTrue('Commit must report a missing Table5 transaction explicitly.',
-      raisedExpectedError);
-
-    raisedExpectedError := False;
-    try
-      adapter.RollbackTransaction;
-    except
-      on EDataModuleTransactionUnavailable do
-        raisedExpectedError := True;
-    end;
-    AssertTrue('Rollback must report a missing Table5 transaction explicitly.',
       raisedExpectedError);
   finally
     adapter := nil;
@@ -571,6 +573,122 @@ begin
   temporaryAdapter := nil;
   AssertTrue('The temporary adapter factory must reject an absent form.',
     raisedExpectedError);
+end;
+
+procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterRejectsDestroyedForm;
+var
+  adapter: IGenealogyDataModule;
+  temporaryAdapter: ITemporaryDataModule;
+  dataModule: TGenealogyDataModule;
+  details: TMarriageDetails;
+  index: Integer;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  dataModule := TGenealogyDataModule.Create(nil);
+  adapter := nil;
+  temporaryAdapter := nil;
+  try
+    adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    FreeAndNil(dataModule);
+    details := Default(TMarriageDetails);
+    for index := 0 to 19 do
+    begin
+      rejected := False;
+      try
+        case index of
+          0: adapter.WriteMarriagePair(1, 2, details);
+          1: adapter.GetTable1;
+          2: adapter.GetTable3;
+          3: adapter.GetTable1Nummer;
+          4: adapter.GetTable1Vater;
+          5: adapter.GetTable1Mutter;
+          6: adapter.GetTable1Name;
+          7: adapter.GetTable1Vornamen;
+          8: adapter.GetTable1Religion;
+          9: adapter.GetTable5;
+          10: adapter.GetTable5Numr;
+          11: adapter.GetTable5Epnum;
+          12: adapter.GetTable17;
+          13: adapter.GetTable18;
+          14: adapter.GetTable7;
+          15: adapter.GetTable8;
+          16: adapter.GetTable9;
+          17: adapter.GetTable13;
+          18: adapter.GetTable13Ort;
+          19: adapter.SetTable13Index('ort_');
+        end;
+      except
+        on EDataModuleInterfaceUnavailable do
+          rejected := True;
+      end;
+      AssertTrue('Adapter operation ' + IntToStr(index) +
+        ' must reject the destroyed module.', rejected);
+    end;
+  finally
+    temporaryAdapter := nil;
+    adapter := nil;
+    dataModule.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestDataModuleAdapterCanBeReleasedBeforeForm;
+var
+  adapter: IGenealogyDataModule;
+  temporaryAdapter: ITemporaryDataModule;
+  dataModule: TGenealogyDataModule;
+begin
+  Application.Initialize;
+  dataModule := TGenealogyDataModule.Create(nil);
+  try
+    adapter := CreateGenealogyDataModuleAdapter(dataModule);
+    temporaryAdapter := CreateTemporaryDataModuleAdapter(dataModule);
+    AssertTrue(adapter.Table1 = dataModule.Table1);
+    adapter := nil;
+    temporaryAdapter := nil;
+    AssertTrue('Releasing adapters must leave the module usable.',
+      dataModule.Table1 <> nil);
+  finally
+    dataModule.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestRetainedAdapterRejectsOldDestroyedForm;
+var
+  oldModule, newModule: TGenealogyDataModule;
+  previousAdapter, oldAdapter: IGenealogyDataModule;
+  rejected: Boolean;
+begin
+  Application.Initialize;
+  oldModule := nil;
+  newModule := nil;
+  previousAdapter := GenealogyDataModuleAccess.GenealogyDataModule;
+  try
+    oldModule := TGenealogyDataModule.Create(nil);
+    newModule := TGenealogyDataModule.Create(nil);
+    oldAdapter := CreateGenealogyDataModuleAdapter(oldModule);
+    GenealogyDataModuleAccess.GenealogyDataModule := oldAdapter;
+    GenealogyDataModuleAccess.GenealogyDataModule :=
+      CreateGenealogyDataModuleAdapter(newModule);
+    FreeAndNil(oldModule);
+    rejected := False;
+    try
+      oldAdapter.GetTable1;
+    except
+      on EDataModuleInterfaceUnavailable do
+        rejected := True;
+    end;
+    AssertTrue('A retained old adapter must reject its destroyed module.',
+      rejected);
+    AssertTrue('The replacement adapter still resolves its own module.',
+      RequireGenealogyDataModule.Table1 = newModule.Table1);
+  finally
+    GenealogyDataModuleAccess.GenealogyDataModule := previousAdapter;
+    oldAdapter := nil;
+    oldModule.Free;
+    newModule.Free;
+  end;
 end;
 
 procedure TTestAHW52PersonEditFrame.
@@ -658,6 +776,10 @@ begin
         @mainForm.PersonEditFrame.DBCheckBox1Exit);
     AssertTrue('DBGrid3 should retain its double-click binding.',
       Assigned(mainForm.PersonEditFrame.DBGrid3.OnDblClick));
+    AssertFalse('The transient lookup grid is hidden at startup.',
+      mainForm.PersonEditFrame.DBGrid3.Visible);
+    AssertFalse('The transient lookup label is hidden at startup.',
+      mainForm.PersonEditFrame.Label81.Visible);
     AssertTrue('DBGrid3 should retain its key-down binding.',
       Assigned(mainForm.PersonEditFrame.DBGrid3.OnKeyDown));
     AssertTrue('The grid should retain its lifecycle event bindings.',
@@ -859,6 +981,84 @@ begin
       mainForm.ActiveControl = mainForm.PersonEditFrame.DBEdit2);
   finally
     mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonEditFrame.TestConfiguredReadOnlyHostSuppressesLegacyActions;
+var
+  MainForm: TForm1;
+  EditFrame: TAHW52PersonEditFrame;
+  Context: TMemo;
+  PreviousControl: TWinControl;
+  I: Integer;
+  Key: Word;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    EditFrame := MainForm.PersonEditFrame;
+    FHostActionCount := 0;
+    FLastSender := nil;
+    EditFrame.OnHostAction := @RecordHostAction;
+    EditFrame.OnSaveRequested := @RecordSaveRequest;
+    MainForm.OnActivate := nil;
+    MainForm.Show;
+    MainForm.PageControl1.ActivePage := MainForm.TabSheet2;
+    Application.ProcessMessages;
+    MainForm.ActiveControl := EditFrame.DBCheckBox1;
+    AssertTrue(MainForm.ActiveControl = EditFrame.DBCheckBox1);
+    FHostActionCount := 0;
+    FLastSender := nil;
+    EditFrame.BindReadOnlyChildren(nil, nil);
+    Context := EditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    AssertNotNull(Context);
+    AssertTrue(Context.ReadOnly);
+    AssertTrue(Context.Visible);
+    AssertTrue(EditFrame.StringGrid2.Visible);
+    AssertTrue(EditFrame.StringGrid2.Enabled);
+    for I := 0 to EditFrame.ControlCount - 1 do
+      if (EditFrame.Controls[I] <> Context) and
+         (EditFrame.Controls[I] <> EditFrame.StringGrid2) and
+         (EditFrame.Controls[I] <> EditFrame.Label7) then
+      begin
+        AssertFalse('Legacy control remains visible: ' + EditFrame.Controls[I].Name,
+          EditFrame.Controls[I].Visible);
+        AssertFalse('Legacy control remains enabled: ' + EditFrame.Controls[I].Name,
+          EditFrame.Controls[I].Enabled);
+      end;
+    EditFrame.TabSheet2Enter(EditFrame);
+    EditFrame.DBNavigator1BeforeAction(EditFrame.DBNavigator1, nbPost);
+    AssertEquals(0, FHostActionCount);
+    AssertTrue(FLastSender = nil);
+    EditFrame.DBCheckBox1Exit(EditFrame.DBCheckBox1);
+    GlobalVar_0061E0A0 := 'read-only sentinel';
+    EditFrame.DBEdit69Change(EditFrame.DBEdit69);
+    AssertEquals('read-only sentinel', GlobalVar_0061E0A0);
+    EditFrame.ShowSearchGrid;
+    EditFrame.ShowProgress;
+    AssertFalse(EditFrame.StringGrid5.Visible);
+    AssertFalse(EditFrame.Label18.Visible);
+    AssertFalse(EditFrame.Label19.Visible);
+    Key := VK_ESCAPE;
+    EditFrame.DBGrid3KeyDown(EditFrame.DBGrid3, Key, []);
+    EditFrame.DBGrid3Exit(EditFrame.DBGrid3);
+    AssertEquals(VK_ESCAPE, Key);
+    Application.ProcessMessages;
+    AssertTrue('The read-only child grid should be focusable.',
+      EditFrame.StringGrid2.CanFocus);
+    EditFrame.FocusPrimaryField;
+    AssertTrue(MainForm.ActiveControl = EditFrame.StringGrid2);
+    MainForm.PageControl1.ActivePage := MainForm.TabSheet1;
+    Application.ProcessMessages;
+    MainForm.ActiveControl := MainForm.PersonSelectionFrame.DBGrid1;
+    PreviousControl := MainForm.ActiveControl;
+    MainForm.FormActivate(MainForm);
+    AssertTrue('Activating another tab must not steal focus.',
+      MainForm.ActiveControl = PreviousControl);
+    MainForm.Hide;
+  finally
+    GlobalVar_0061E0A0 := '';
+    MainForm.Free;
   end;
 end;
 

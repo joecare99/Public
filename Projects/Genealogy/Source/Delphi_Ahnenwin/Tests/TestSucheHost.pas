@@ -1,55 +1,41 @@
 unit TestSucheHost;
 
-{ W3-Fortsetzung: Host-Gate im AHNGoldenTests-Rumpf.
-
-  TForm1 und DataModule2 stammen aus ihren echten DFMs auf einer frischen
-  Temp-Kopie der M12-Fixture. Geprueft werden der DFM-Einbau des Such-Frames,
-  die injizierte DataSource9, der adresskompatible DBGrid2-Alias, der echte
-  Tab-Eintritt und die Wrapper-Verdrahtung des Such-Doppelklicks. }
-
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, Grids, DBGrids,
-  AHNSuche;
+  TestFramework, SysUtils, Classes, Forms, ComCtrls, AHNSuche, AHNSucheAktionen;
 
 type
   TSucheHostTests = class(TTestCase)
   published
-    procedure TestFrameDfmUndDatenbindung;
+    procedure TestFrameDfmUndLokaleDatenbindung;
     procedure TestTabEintrittIstVerdrahtet;
-    procedure TestAdressWrapperIstVerdrahtet;
+    procedure TestTitelformenAmHostFrame;
+    procedure TestFachlicheAktionIstImplementiert;
   end;
 
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, AHNSucheVM, AHNSucheSignale;
+  DB, AHNDatenmodul, AHNHauptfenster, AHNSucheVM;
 
-procedure TSucheHostTests.TestFrameDfmUndDatenbindung;
+procedure TSucheHostTests.TestFrameDfmUndLokaleDatenbindung;
 var
   frame: TSucheFrame;
 begin
-  Check(Form1.FindComponent('SucheFrame') is TSucheFrame,
-    'Hauptformular hostet TSucheFrame');
-  frame := Form1.FindComponent('SucheFrame') as TSucheFrame;
-  Check(Form1.DBGrid2 = frame.DBGrid2, 'DBGrid2-Alias zeigt auf das Frame-Grid');
-  Check(frame.DBGrid2.DataSource = DataModule2.DataSource9,
-    'Host hat DataSource9 injiziert');
-  Check(Assigned(frame.OnGridDblClick), 'Host-Doppelklickpfad ist verdrahtet');
-  Check(Form1.TabSheet7.TabVisible = False, 'Tab bleibt unsichtbar');
-  Check(Form1.TabSheet7.ShowHint, 'Hint-Anzeige des Tabs unveraendert');
-  { W3-Zielarchitektur Schritt 1: der Host meldet nur ein Ereignis, das
-    ViewModel meldet die Aktion, der View fuehrt sie aus. }
-  Check(Assigned(Form1.OnSucheZustand), 'Host meldet Zustandsaenderungen');
-  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
-  if Assigned(frame.VM) then
-  begin
-    Check(TMethod(Form1.OnSucheZustand).Data = frame.VM,
-      'Das Zustandsereignis gehoert zum ViewModel');
-    Check(TMethod(frame.VM.OnAktion).Data = frame,
-      'Die Aktionsmeldung gehoert zum View');
-  end;
+  Check(Form1.FindComponent('SucheFrame') is TSucheFrame);
+  frame := Form1.SucheFrame;
+  Check(Form1.SucheFrame.grdSuchtreffer = frame.grdSuchtreffer,
+    'Offset-Alias bleibt auf dem fachlich benannten Grid');
+  Check(frame.dscSuche.DataSet = DataModule2.tblPersonen6,
+    'Lokale Quelle teilt das existierende Table9');
+  Check(frame.grdSuchtreffer.DataSource = frame.dscSuche);
+  Check(frame.grdSuchtreffer.DataSource <> DataModule2.dscPersonen6,
+    'Grid nutzt die lokale Quelle statt der globalen Quelle');
+  Check(Form1.tabWert7.TabVisible = False);
+  Check(Form1.tabWert7.ShowHint);
+  { Tab-Eintritt oeffnet und indiziert den BDE-Cursor; der echte Fokus wird
+    bewusst nur im interaktiven Lauf auf einem sichtbaren Tab gesetzt. }
 end;
 
 procedure TSucheHostTests.TestTabEintrittIstVerdrahtet;
@@ -57,29 +43,36 @@ var
   erwartet: TNotifyEvent;
   tatsaechlich: TNotifyEvent;
 begin
-  { Der Original-Handler ruft DBGrid2.SetFocus auf; das ist auf einem
-    unsichtbaren Tab im Golden-Rumpf nicht ausfuehrbar. Geprueft wird daher
-    die echte DFM-Verdrahtung und der unveraenderte Indexname. }
-  erwartet := Form1.TabSheet7Enter;
-  tatsaechlich := Form1.TabSheet7.OnEnter;
-  Check(TMethod(tatsaechlich).Code = TMethod(erwartet).Code,
-    'TabSheet7Enter ist der echte OnEnter-Handler');
-  Check(TMethod(tatsaechlich).Data = Form1,
-    'OnEnter gehoert zur Form1-Instanz');
-  CheckEquals('namgeb', TSucheViewModel.IndexName, 'Indexname unveraendert');
+  erwartet := Form1.tabWert7Enter;
+  tatsaechlich := Form1.tabWert7.OnEnter;
+  Check(TMethod(tatsaechlich).Code = TMethod(erwartet).Code);
+  Check(TMethod(tatsaechlich).Data = Form1);
+  CheckEquals(SUCHE_INDEX_NAME, TSucheViewModel.IndexName);
 end;
 
-procedure TSucheHostTests.TestAdressWrapperIstVerdrahtet;
-var
-  erwartet: TNotifyEvent;
-  tatsaechlich: TNotifyEvent;
+procedure TSucheHostTests.TestTitelformenAmHostFrame;
 begin
-  erwartet := Form1.DBGrid2DblClick;
-  tatsaechlich := Form1.SucheFrame.OnGridDblClick;
-  Check(TMethod(tatsaechlich).Code = TMethod(erwartet).Code,
-    'DBGrid2DblClick ist der Host-Callback');
-  Check(TMethod(tatsaechlich).Data = Form1,
-    'Der Callback gehoert zur Form1-Instanz');
+  Form1.SetzeSuchTitel(staVerwandt, 'CARE', 'Joe', '', '', False);
+  CheckEquals('Ist CARE Joe blutsverwandt mit:',
+    Form1.SucheFrame.lblSuchTitel.Caption);
+  Form1.SetzeSuchTitel(staVerbindung, 'CARE', 'Joe', '', '', False);
+  CheckEquals('Verbindung von CARE Joe', Form1.SucheFrame.lblSuchTitel.Caption);
+  Form1.SetzeSuchTitel(staKind, 'CARE', 'Joe', 'MAYER', 'Susanne', True);
+  CheckEquals('Kind von CARE Joe u. MAYER Susanne',
+    Form1.SucheFrame.lblSuchTitel.Caption);
+  Form1.SetzeSuchTitel(staVater, 'CARE', 'Joe', '', '', False);
+  CheckEquals('Vater von CARE Joe', Form1.SucheFrame.lblSuchTitel.Caption);
+  Form1.SetzeSuchTitel(staMutter, 'CARE', 'Joe', '', '', False);
+  CheckEquals('Mutter von CARE Joe', Form1.SucheFrame.lblSuchTitel.Caption);
+end;
+
+procedure TSucheHostTests.TestFachlicheAktionIstImplementiert;
+var
+  aktionen: ISucheAktionen;
+begin
+  Check(Form1.GetInterface(ISucheAktionen, aktionen),
+    'Host implementiert den fachlichen Suchvertrag');
+  Check(Assigned(Form1.SucheFrame), 'Der Such-Frame ist gehostet');
 end;
 
 initialization

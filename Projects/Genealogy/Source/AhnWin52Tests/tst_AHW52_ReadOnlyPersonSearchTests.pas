@@ -41,17 +41,141 @@ type
     procedure SwitchingTenantsResetsAndPreservesTheRightState;
     procedure PreviewTabsExposeOnlyAvailableReadOnlyViews;
     procedure PreviewTabsFollowPersonSelectionAndReset;
+    procedure PreviewSiblingsFrameUsesAndClearsSnapshot;
+    procedure PreviewReadsRejectPendingJournalsAndWriterLocks;
+    procedure PreviewFailedGuardRetainsPreviousTenant;
+    procedure PersonSelectionLoadsFromReadOnlyDataModule;
+    procedure ConfiguredMainSelectionUsesItsDataModule;
+    procedure ConfiguredDelayedImageResultTracksSelectionLifetime;
+    procedure ConfiguredMainSelectionShowsEmptyTable;
+    procedure ConfiguredPersonNumberSearchPreservesSelection;
+    procedure ConfiguredParentNavigationPreservesSelection;
+    procedure ConfiguredSiblingListPreservesSelection;
+    procedure ConfiguredPartnershipListPreservesSelection;
+    procedure ConfiguredChildrenListPreservesSelection;
+    procedure ConfiguredPersonContextFormatsFieldStates;
+    procedure ConfiguredPersonTextTracksSelection;
+    procedure ConfiguredPersonAddressTracksSelection;
+    procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
+    procedure PreviewInitializationRejectsLockBetweenQueryOpens;
+    procedure PreviewExistingReadLocksCharacterizeLease;
+    procedure PreviewReadLockExcludesSeparateWriter;
+    procedure PreviewCanObserveBetweenCooperativeFamilyUpdates;
+    procedure PersonSelectionUsesProviderCodePageMapping;
+    procedure SessionRejectsActiveModuleAsCandidate;
   end;
 
 implementation
 
 uses
-  Classes, SysUtils, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType,
+  Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  AHW52PersonSelectionFrame, AHW52PersonEditFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
+  DBParadoxMemo,
   IndexedLookupContract,
   PersonSearchLookupRequest,
-  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm;
+  ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
+  frmAhnenWinMain;
 
 type
+  TDelayedImageLink = class(TDataLink)
+  public
+    OnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+  end;
+
+  TDelayedImageProbe = class(TComponent)
+  private
+    FModule: TGenealogyDataModule;
+    FLink: TDelayedImageLink;
+    FGeneration, FCapturedGeneration: QWord;
+    FCapturedResult: string;
+    FRequestsBlocked: Boolean;
+    FUseDepth: Boolean;
+    FRequestDepth: Integer;
+    procedure Changed(Sender: TObject);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    NaiveResult, GuardedResult: string;
+    constructor Create(AModule: TGenealogyDataModule; ASource: TDataSource);
+    destructor Destroy; override;
+    procedure Capture;
+    function TryCapture(const AResult: string): Boolean;
+    procedure Dispatch;
+    function NaiveAccepts: Boolean;
+    function GenerationAccepts: Boolean;
+    function WrappedSearch(Number: LongInt; BlockRequests,
+      FailBeforeSearch: Boolean): TConfiguredPersonNumberResult;
+  end;
+
+  TRemovalObserver = class(TComponent)
+  public
+    Removed: Boolean;
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
+  EPreviewSyntheticRefusal = class(Exception);
+  EPreviewSyntheticFailure = class(Exception);
+
+  TDelayedSearchCallback = class
+    Probe: TDelayedImageProbe;
+    Armed, Fired, RaiseOnDelivery: Boolean;
+    ControlsWereDisabled, GenerationUnchanged, AcceptedDuringScan: Boolean;
+    CaptureDuringScan, CapturedNewDuringScan: Boolean;
+    InvokeNested, FailNested, NestedFailed: Boolean;
+    GateBeforeNested, GateAfterNested: Boolean;
+    ControlsDisabledAfterNested: Boolean;
+    NestedNumber, NumberAfterNested: LongInt;
+    NestedResult: TConfiguredPersonNumberResult;
+    NestedNameSearch: Boolean;
+    NestedNameResult: TConfiguredPersonNameResult;
+    OtherModule: TGenealogyDataModule;
+    OtherSource: TDataSource;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
+  TFailOnceOnScroll = class
+    Armed, Fired: Boolean;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
+  TDirectSearchScroll = class
+    Armed, Fired, MoveToFirst, RaiseAfterMove: Boolean;
+    ControlsWereDisabled, AtEndAfterMove: Boolean;
+    NumberAfterMove: LongInt;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
+  TParentDisplayFailModule = class(TGenealogyDataModule)
+  public
+    Armed, Fired: Boolean;
+    SkipQueries: Integer;
+    procedure QueryOpened(DataSet: TDataSet);
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
+  TPreviewInstrumentedDataModule = class(TGenealogyDataModule)
+  public
+    Armed: Boolean;
+    Mode: Integer;
+    TargetFile, ReplacementFile, OriginalFile, SavedTableFile: string;
+    OriginalMoved, ReplacementMoved, TableOriginalMoved, SawBoundary: Boolean;
+    LockHeldDuringMoves, LockReleased: Boolean;
+    WriterRejected, WriterAcquired: Boolean;
+    AttemptError, CallbackCount: Integer;
+    WriterLock: TDBParadoxFamilyLock;
+    destructor Destroy; override;
+    procedure PersonQueryOpened(DataSet: TDataSet);
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
+  end;
+
   TSelectableSearchForm = class(TReadOnlyPersonSearchForm)
   public
     SelectedDirectory: string;
@@ -72,6 +196,296 @@ type
     procedure Search(const AName, AGivenNames: string);
   end;
 
+procedure TDelayedImageLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(OnChange) then OnChange(Self);
+end;
+
+procedure TDelayedImageLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(OnChange) then OnChange(Self);
+end;
+
+constructor TDelayedImageProbe.Create(AModule: TGenealogyDataModule;
+  ASource: TDataSource);
+begin
+  inherited Create(nil);
+  FModule := AModule;
+  FModule.FreeNotification(Self);
+  FLink := TDelayedImageLink.Create;
+  FLink.OnChange := @Changed;
+  FLink.DataSource := ASource;
+end;
+
+destructor TDelayedImageProbe.Destroy;
+begin
+  if FModule <> nil then FModule.RemoveFreeNotification(Self);
+  FLink.OnChange := nil;
+  FLink.Free;
+  inherited Destroy;
+end;
+
+procedure TDelayedImageProbe.Changed(Sender: TObject);
+begin
+  Inc(FGeneration);
+end;
+
+procedure TDelayedImageProbe.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FModule) then
+  begin
+    FModule := nil;
+    Inc(FGeneration);
+  end;
+end;
+
+procedure TDelayedImageProbe.Capture;
+begin
+  FCapturedGeneration := FGeneration;
+  FCapturedResult := 'synthetic image for A';
+  NaiveResult := '';
+  GuardedResult := '';
+end;
+
+function TDelayedImageProbe.TryCapture(const AResult: string): Boolean;
+begin
+  Result := not FRequestsBlocked and (FRequestDepth = 0);
+  if not Result then Exit;
+  Capture;
+  FCapturedResult := AResult;
+end;
+
+procedure TDelayedImageProbe.Dispatch;
+begin
+  if NaiveAccepts then NaiveResult := FCapturedResult;
+  if GenerationAccepts then GuardedResult := FCapturedResult;
+end;
+
+function TDelayedImageProbe.NaiveAccepts: Boolean;
+begin
+  Result := (FModule <> nil) and
+    FModule.IsConfiguredPersonSelection(FLink.DataSource);
+end;
+
+function TDelayedImageProbe.GenerationAccepts: Boolean;
+begin
+  Result := NaiveAccepts and (FGeneration = FCapturedGeneration);
+end;
+
+function TDelayedImageProbe.WrappedSearch(Number: LongInt; BlockRequests,
+  FailBeforeSearch: Boolean): TConfiguredPersonNumberResult;
+begin
+  Inc(FGeneration);
+  if BlockRequests then
+    if FUseDepth then Inc(FRequestDepth)
+    else FRequestsBlocked := True;
+  try
+    if FailBeforeSearch then
+      raise EPreviewSyntheticFailure.Create('Synthetic nested wrapper failure.');
+    Result := FModule.SelectConfiguredPersonNumber(FLink.DataSource, Number);
+  finally
+    if BlockRequests then
+      if FUseDepth then Dec(FRequestDepth)
+      else FRequestsBlocked := False;
+  end;
+end;
+
+procedure TDelayedSearchCallback.AfterScroll(DataSet: TDataSet);
+begin
+  if not Armed or DataSet.EOF or
+     (DataSet.FieldByName('Nummer').AsInteger <> 20) then Exit;
+  Armed := False;
+  Fired := True;
+  ControlsWereDisabled := DataSet.ControlsDisabled;
+  if CaptureDuringScan then
+  begin
+    if InvokeNested then
+    begin
+      GateBeforeNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+      NestedFailed := False;
+      try
+        if NestedNameSearch and (OtherModule <> nil) then
+          NestedNameResult := OtherModule.SelectConfiguredPersonName(
+            OtherSource, 'Al', 'Anna', False)
+        else if NestedNameSearch then
+          NestedNameResult := Probe.FModule.SelectConfiguredPersonName(
+            Probe.FLink.DataSource, 'Al', 'Anna', False)
+        else if OtherModule <> nil then
+          NestedResult := OtherModule.SelectConfiguredPersonNumber(
+            OtherSource, NestedNumber)
+        else
+          NestedResult := Probe.WrappedSearch(NestedNumber, True, FailNested);
+      except
+        on E: EPreviewSyntheticFailure do NestedFailed := True;
+      end;
+      GateAfterNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+      ControlsDisabledAfterNested := DataSet.ControlsDisabled;
+      NumberAfterNested := DataSet.FieldByName('Nummer').AsInteger;
+    end;
+    CapturedNewDuringScan := Probe.TryCapture('synthetic image for B');
+    if CapturedNewDuringScan then Probe.Dispatch;
+    AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for B';
+    if RaiseOnDelivery then
+      raise EPreviewSyntheticFailure.Create('Synthetic delayed-result failure.');
+    Exit;
+  end;
+  GenerationUnchanged := Probe.FGeneration = Probe.FCapturedGeneration;
+  Probe.Dispatch;
+  AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for A';
+  if RaiseOnDelivery then
+    raise EPreviewSyntheticFailure.Create('Synthetic delayed-result failure.');
+end;
+
+procedure TPreviewInstrumentedDataModule.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Armed and (Operation = opInsert) and (AComponent is TSQLQuery) then
+    TSQLQuery(AComponent).AfterOpen := @PersonQueryOpened;
+end;
+
+procedure TFailOnceOnScroll.AfterScroll(DataSet: TDataSet);
+begin
+  if Armed then
+  begin
+    Armed := False;
+    Fired := True;
+    raise EPreviewSyntheticFailure.Create('Synthetic scroll failure.');
+  end;
+end;
+
+procedure TDirectSearchScroll.AfterScroll(DataSet: TDataSet);
+begin
+  if not Armed or DataSet.EOF or
+     (DataSet.FieldByName('Nummer').AsInteger <> 20) then Exit;
+  Armed := False;
+  Fired := True;
+  ControlsWereDisabled := DataSet.ControlsDisabled;
+  if MoveToFirst then DataSet.First else DataSet.Next;
+  AtEndAfterMove := DataSet.EOF;
+  if not AtEndAfterMove then
+    NumberAfterMove := DataSet.FieldByName('Nummer').AsInteger;
+  if RaiseAfterMove then
+    raise EPreviewSyntheticFailure.Create('Synthetic direct cursor failure.');
+end;
+
+procedure TParentDisplayFailModule.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Armed and (Operation = opInsert) and (AComponent is TSQLQuery) then
+    TSQLQuery(AComponent).AfterOpen := @QueryOpened;
+end;
+
+procedure TParentDisplayFailModule.QueryOpened(DataSet: TDataSet);
+begin
+  if SkipQueries > 0 then
+  begin
+    Dec(SkipQueries);
+    Exit;
+  end;
+  Fired := True;
+  raise EPreviewSyntheticFailure.Create('Synthetic parent lookup failure.');
+end;
+
+destructor TPreviewInstrumentedDataModule.Destroy;
+begin
+  WriterLock.Free;
+  inherited Destroy;
+end;
+
+procedure TPreviewInstrumentedDataModule.PersonQueryOpened(DataSet: TDataSet);
+var
+  AttemptedWriter: TDBParadoxFamilyLock;
+begin
+  if not SameText(Trim(TSQLQuery(DataSet).SQL.Text), 'SELECT * FROM AWD.DB') then
+    Exit;
+  Inc(CallbackCount);
+  SawBoundary := DataSet.Active and (PreviewMarriageQuery = nil);
+  if Mode = 2 then
+    raise EPreviewSyntheticFailure.Create('Synthetic preview-open failure.');
+  if Mode = 3 then
+  begin
+    WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
+    Exit;
+  end;
+  if Mode in [5, 6, 7] then
+  begin
+    if Mode in [6, 7] then
+    begin
+      OriginalMoved := RenameFile(TargetFile + '.dbparadox.lock', OriginalFile);
+      if not OriginalMoved then
+        AttemptError := GetLastOSError;
+    end;
+    AttemptedWriter := nil;
+    try
+      try
+        AttemptedWriter := TDBParadoxFamilyLock.Create(TargetFile);
+        WriterAcquired := AttemptedWriter.Locked;
+      except
+        on EDBParadoxFamilyLockError do WriterRejected := True;
+      end;
+      if (Mode = 7) and OriginalMoved and WriterAcquired then
+      begin
+        LockHeldDuringMoves := AttemptedWriter.Locked;
+        TableOriginalMoved := RenameFile(TargetFile, SavedTableFile);
+        if not TableOriginalMoved then
+        begin
+          AttemptError := GetLastOSError;
+          raise EPreviewSyntheticRefusal.Create('Synthetic table move refused.');
+        end;
+        ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
+        if not ReplacementMoved then
+        begin
+          AttemptError := GetLastOSError;
+          raise EPreviewSyntheticRefusal.Create('Synthetic replacement refused.');
+        end;
+      end;
+    finally
+      AttemptedWriter.Free;
+      if Mode = 7 then LockReleased := True;
+    end;
+    Exit;
+  end;
+  if not (Mode in [1, 4]) then Exit;
+  if Mode = 4 then
+    WriterLock := TDBParadoxFamilyLock.Create(TargetFile);
+  try
+    if Mode = 4 then
+      LockHeldDuringMoves := (WriterLock <> nil) and WriterLock.Locked;
+    OriginalMoved := RenameFile(TargetFile, OriginalFile);
+    if not OriginalMoved then
+    begin
+      AttemptError := GetLastOSError;
+      raise EPreviewSyntheticRefusal.Create('Synthetic original move refused.');
+    end;
+    ReplacementMoved := RenameFile(ReplacementFile, TargetFile);
+    if not ReplacementMoved then
+    begin
+      AttemptError := GetLastOSError;
+      raise EPreviewSyntheticRefusal.Create('Synthetic replacement move refused.');
+    end;
+  finally
+    if Mode = 4 then
+    begin
+      FreeAndNil(WriterLock);
+      LockReleased := True;
+    end;
+  end;
+end;
+
+procedure TRemovalObserver.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Operation = opRemove then
+    Removed := True;
+end;
+
 function TSelectableSearchForm.SelectTenantDirectory(
   out Directory: string): Boolean;
 begin
@@ -83,7 +497,9 @@ procedure WriteSyntheticPreviewTable(const FileName: string;
   const BirthYear: RawByteString = '1980';
   const BirthMonth: RawByteString = '';
   const BirthDay: RawByteString = '';
-  const SortOrder: RawByteString = 'DBWINUS0');
+  const SortOrder: RawByteString = 'DBWINUS0';
+  const Surname: RawByteString = 'Alpha';
+  const GivenNames: RawByteString = 'Anna'; Empty: Boolean = False);
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -107,6 +523,13 @@ begin
   Data[$0C] := 1;
   Data[$0E] := 1;
   Data[$10] := 1;
+  if Empty then
+  begin
+    Data[6] := 0;
+    Data[$0C] := 0;
+    Data[$0E] := 0;
+    Data[$10] := 0;
+  end;
   Data[$21] := FieldCount;
   Data[$39] := $0C;
   for Index := 0 to FieldCount - 1 do
@@ -128,11 +551,323 @@ begin
   Offset := HeaderSize + 6;
   Data[Offset] := $80;
   Data[Offset + 3] := 10;
-  Move('Alpha', Data[Offset + 4], Length('Alpha'));
-  Move('Anna', Data[Offset + 24], Length('Anna'));
+  if Surname <> '' then Move(Surname[1], Data[Offset + 4], Length(Surname));
+  if GivenNames <> '' then Move(GivenNames[1], Data[Offset + 24], Length(GivenNames));
   if BirthYear <> '' then Move(BirthYear[1], Data[Offset + 44], Length(BirthYear));
   if BirthMonth <> '' then Move(BirthMonth[1], Data[Offset + 48], Length(BirthMonth));
   if BirthDay <> '' then Move(BirthDay[1], Data[Offset + 50], Length(BirthDay));
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticAddressTable(const FileName: string; const Address: RawByteString);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 168;
+  FieldCount = 10;
+  FieldNames: array[0..9] of string =
+    ('Nummer', 'Name', 'Vornamen', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Tel', 'Ema');
+  Widths: array[0..9] of Byte = (4, 20, 20, 20, 20, 20, 20, 20, 4, 20);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset, P: Integer;
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 2;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I in [0, 8] then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('intl850', Data[Offset], 7);
+  Data[HeaderSize + 4] := RecordSize;
+  for I := 0 to 1 do
+  begin
+    P := HeaderSize + 6 + I * RecordSize;
+    Data[P] := $80;
+    Data[P + 3] := (I + 1) * 10;
+    Move('Alpha', Data[P + 4], 5);
+    Move('Anna', Data[P + 24], 4);
+  end;
+  P := HeaderSize + 6;
+  Move(Address[1], Data[P + 44], Length(Address));
+  Move('12345', Data[P + 84], 5);
+  Move('K'#$94'ln', Data[P + 104], 4);
+  Move('test@example.invalid', Data[P + 148], 20);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticPersonMemoTable(const FileName: string; FieldType: Byte);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 76;
+  FieldCount = 4;
+  FieldNames: array[0..3] of string = ('Nummer', 'Name', 'Vornamen', 'Kommentar');
+  Widths: array[0..3] of Byte = (4, 20, 20, 32);
+  LongText: RawByteString =
+    'Known synthetic sidecar text long enough to exceed the inline memo capacity. '#$BD;
+  ShortText: RawByteString = 'Kurz '#$82;
+var
+  Data, Payload, FieldData, MemoImage: TBytes;
+  Writer: TDBParadoxMemoWriter;
+  Stream: TFileStream;
+  I, Offset, P: Integer;
+
+  procedure PutMemo(Row: Integer; const Text: RawByteString);
+  begin
+    SetLength(Payload, Length(Text));
+    if Length(Text) > 0 then Move(Text[1], Payload[0], Length(Text));
+    FieldData := Writer.EncodeBinary(Payload, Widths[3], 'Kommentar');
+    Move(FieldData[0], Data[HeaderSize + 6 + Row * RecordSize + 44],
+      Length(FieldData));
+  end;
+
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 3;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I = 0 then Data[$78 + I * 2] := $04
+    else if I = 3 then Data[$78 + I * 2] := FieldType
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Data[HeaderSize + 4] := RecordSize * 2;
+  for I := 0 to 2 do
+  begin
+    P := HeaderSize + 6 + I * RecordSize;
+    Data[P] := $80;
+    Data[P + 3] := (I + 1) * 10;
+    Move('Alpha', Data[P + 4], 5);
+    Move('Anna', Data[P + 24], 4);
+  end;
+  Writer := TDBParadoxMemoWriter.Create(NewDBParadoxMemoImage(0), 0);
+  try
+    PutMemo(0, LongText);
+    PutMemo(1, ShortText);
+    MemoImage := Writer.CopyMemoFile;
+  finally
+    Writer.Free;
+  end;
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+  Stream := TFileStream.Create(ChangeFileExt(FileName, '.MB'), fmCreate);
+  try
+    Stream.WriteBuffer(MemoImage[0], Length(MemoImage));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticMarriageTable(const FileName: string;
+  const Year: RawByteString = '1950');
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  FieldCount = 23;
+  FieldNames: array[0..FieldCount - 1] of string = ('Numr', 'Nummer', 'Epnum',
+    'Verbind', 'Hjahr', 'Hmonat', 'Htag', 'Hort', 'Trauz', 'Sajahr',
+    'Samonat', 'Satag', 'Saort', 'Satrauz', 'Hqu', 'Saqu', 'Schqu',
+    'Schjahr', 'Schmonat', 'Schtag', 'Schort', 'Indj', 'Indm');
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 4, 2, 2, 40,
+    120, 4, 2, 2, 40, 120, 150, 150, 150, 4, 2, 2, 40, 4, 2);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset, RecordSize, RowOffset: Integer;
+begin
+  Data := nil;
+  SetLength(Data, HeaderSize + BlockSize);
+  RecordSize := 0;
+  for I := 0 to High(Widths) do Inc(RecordSize, Widths[I]);
+  Data[0] := RecordSize and $FF;
+  Data[1] := RecordSize shr 8;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 1;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], 8);
+  Data[HeaderSize + 4] := 0;
+  Data[HeaderSize + 5] := 0;
+  RowOffset := HeaderSize + 6;
+  Data[RowOffset] := $80;
+  Data[RowOffset + 3] := 1;
+  Data[RowOffset + 4] := $80;
+  Data[RowOffset + 7] := 10;
+  Data[RowOffset + 8] := $80;
+  Data[RowOffset + 11] := 20;
+  Offset := RowOffset + 12;
+  Move('Ehe', Data[Offset], Length('Ehe'));
+  Inc(Offset, 20);
+  Move(Year[1], Data[Offset], 4);
+  Inc(Offset, 4);
+  Move('01', Data[Offset], 2);
+  Inc(Offset, 2);
+  Move('02', Data[Offset], 2);
+  Inc(Offset, 2 + 40 + 120 + 4 + 2 + 2 + 40 + 120);
+  Move('Quelle A', Data[Offset], Length('Quelle A'));
+  Inc(Offset, 150 + 150 + 150 + 4 + 2 + 2 + 40);
+  Move(Year[1], Data[Offset], 4);
+  Inc(Offset, 4);
+  Move('01', Data[Offset], 2);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticPartnershipTable(const FileName: string;
+  MissingOptional: Boolean = False; InvalidOwner: Boolean = False);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 36;
+  FieldCount = 5;
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 4);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  Names: array[0..FieldCount - 1] of string;
+  I, Offset: Integer;
+
+  procedure PutNumber(P: Integer; N: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(N) xor $80000000;
+    Data[P] := Byte(U shr 24);
+    Data[P + 1] := Byte(U shr 16);
+    Data[P + 2] := Byte(U shr 8);
+    Data[P + 3] := Byte(U);
+  end;
+
+  procedure PutRow(Row, Owner, Partner: Integer; const Kind, Year: string);
+  var
+    P: Integer;
+  begin
+    P := HeaderSize + 6 + Row * RecordSize;
+    PutNumber(P, Row + 1);
+    if InvalidOwner then Move('10  ', Data[P + 4], 4)
+    else PutNumber(P + 4, Owner);
+    PutNumber(P + 8, Partner);
+    if Kind <> '' then Move(Kind[1], Data[P + 12], Length(Kind));
+    if Year <> '' then Move(Year[1], Data[P + 32], Length(Year));
+  end;
+
+begin
+  Names[0] := 'Numr';
+  Names[1] := 'Nummer';
+  Names[2] := 'Epnum';
+  Names[3] := 'Verbind';
+  Names[4] := 'Hjahr';
+  if MissingOptional then
+  begin
+    Names[2] := 'Xpart';
+    Names[3] := 'Xkind';
+    Names[4] := 'Xyear';
+  end;
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 8;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  if InvalidOwner then Data[$78 + 2] := $01;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(Names[I][1], Data[Offset], Length(Names[I]));
+    Inc(Offset, Length(Names[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], 8);
+  Data[HeaderSize + 4] := Byte((RecordSize * 7) and $FF);
+  Data[HeaderSize + 5] := Byte((RecordSize * 7) shr 8);
+  PutRow(0, 10, 20, 'Ehe', '1950');
+  PutRow(1, 10, 50, 'Verbindung', '');
+  PutRow(2, 10, 70, '', '1980');
+  PutRow(3, 10, 99, '', '');
+  PutRow(4, 10, 0, '', '');
+  PutRow(5, 10, -1, '', '');
+  PutRow(6, 10, 10, '', '');
+  PutRow(7, 40, 10, 'Ehe', '1950');
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -239,7 +974,8 @@ begin
 end;
 
 procedure WriteSyntheticSwitchTable(const FileName, Surname, ChildName,
-  FatherName: string);
+  FatherName: string; SecondNumber: Integer = 20;
+  const SortOrder: RawByteString = 'DBWINUS0');
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -297,10 +1033,137 @@ begin
     Inc(Offset, Length(FieldNames[Index]) + 1);
   end;
   Inc(Offset, FieldCount * SizeOf(Word));
-  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Move(SortOrder[1], Data[Offset], Length(SortOrder));
   Data[HeaderSize + 4] := RecordSize;
   WriteRow(0, 10, 20, ChildName);
-  WriteRow(1, 20, 0, FatherName);
+  WriteRow(1, SecondNumber, 0, FatherName);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticParentTable(const FileName: string;
+  DuplicateParent: Boolean = False; InvalidField: Boolean = False;
+  AccentMother: Boolean = False; SiblingCase: Boolean = False;
+  AmbiguousSiblingCase: Boolean = False; MissingFather: Boolean = False);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  FieldCount = 5;
+  RecordSize = 52;
+  FieldNames: array[0..FieldCount - 1] of string =
+    ('Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen');
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 20);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset: Integer;
+
+  procedure PutNumber(P: Integer; N: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(N) xor $80000000;
+    Data[P] := Byte(U shr 24);
+    Data[P + 1] := Byte(U shr 16);
+    Data[P + 2] := Byte(U shr 8);
+    Data[P + 3] := Byte(U);
+  end;
+
+  procedure PutRow(Row, Number, Father, Mother: LongInt; const Given: string);
+  var
+    P: Integer;
+  begin
+    P := HeaderSize + 6 + Row * RecordSize;
+    PutNumber(P, Number);
+    if InvalidField then
+    begin
+      Data[P + 4] := Ord('2');
+      Data[P + 5] := Ord('0');
+    end
+    else if Father <> Low(LongInt) then PutNumber(P + 4, Father);
+    PutNumber(P + 8, Mother);
+    Move('Alpha', Data[P + 12], 5);
+    Move(Given[1], Data[P + 32], Length(Given));
+  end;
+
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  if SiblingCase then Data[6] := 8
+  else if AmbiguousSiblingCase then Data[6] := 6
+  else Data[6] := 3;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if (I < 3) and not (InvalidField and (I = 1)) then
+      Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if MissingFather and (I = 1) then Move('Other', Data[Offset], 5)
+    else Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  if AccentMother or SiblingCase then
+    Move('intl850', Data[Offset], Length('intl850'))
+  else
+    Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  if SiblingCase then
+  begin
+    Data[HeaderSize + 4] := Byte((RecordSize * 7) and $FF);
+    Data[HeaderSize + 5] := Byte((RecordSize * 7) shr 8);
+  end
+  else if AmbiguousSiblingCase then
+  begin
+    Data[HeaderSize + 4] := Byte((RecordSize * 5) and $FF);
+    Data[HeaderSize + 5] := Byte((RecordSize * 5) shr 8);
+  end
+  else Data[HeaderSize + 4] := RecordSize * 2;
+  PutRow(0, 10, 20, 30, 'Anna');
+  if SiblingCase then
+  begin
+    PutRow(1, 20, 0, 0, 'Vater');
+    PutRow(2, 30, 0, 0, 'Mutter');
+    PutRow(3, 40, 20, 30, 'Beide');
+    PutRow(4, 50, 20, -1, 'Vaterkind');
+    Data[HeaderSize + 6 + 4 * RecordSize + 33] := $84;
+    PutRow(5, 60, 60, 30, 'Mutterkind');
+    PutRow(6, 70, 20, 30, 'Doppelt');
+    PutRow(7, 70, 0, 0, 'Anders');
+  end
+  else if AmbiguousSiblingCase then
+  begin
+    PutRow(1, 20, 0, 0, 'Vater');
+    PutRow(2, 20, 0, 0, 'Doppelt');
+    PutRow(3, 30, 0, 0, 'Mutter');
+    PutRow(4, 40, 0, 30, 'Mutterkind');
+    PutRow(5, 50, 20, 30, 'Beide');
+  end
+  else if DuplicateParent then
+  begin
+    PutRow(1, 20, Low(LongInt), 0, 'Anton');
+    PutRow(2, 20, 0, 0, 'Berta');
+  end
+  else
+  begin
+    PutRow(1, 20, 0, 40, 'Anton');
+    PutRow(2, 30, -1, 30, 'Berta');
+    if AccentMother then Data[HeaderSize + 6 + 2 * RecordSize + 33] := $82;
+  end;
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -544,6 +1407,283 @@ begin
     AssertEquals('', Siblings.Text);
   finally
     UI.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewSiblingsFrameUsesAndClearsSnapshot;
+var
+  UI: TSearchUI;
+  Person, Father, Sibling, SiblingTwo: TSearchPerson;
+  Frame: TAHW52SiblingsFrame;
+  Id: TGUID;
+  Root: string;
+  Failed: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-siblings-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  try
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Root) + 'AWD.DB');
+    UI := TSearchUI.Create;
+    try
+      Person := SamplePerson(10, 'Person', 'Anna', '');
+      Person.FatherNumber := 20;
+      Father := SamplePerson(20, 'Vater', 'Karl', '');
+      Sibling := SamplePerson(30, 'Schwester', 'Berta', '1901');
+      Sibling.FatherNumber := 20;
+      Sibling.DeathYear := '1980';
+      SiblingTwo := SamplePerson(40, 'Zweig', 'Clara', '');
+      SiblingTwo.FatherNumber := 20;
+      SiblingTwo.BaptismYear := '1902';
+      SiblingTwo.BurialYear := '1999';
+      UI.Form.SetPeople([Person, Father, Sibling, SiblingTwo]);
+      Frame := UI.Form.FindComponent('previewSiblingsFrame') as TAHW52SiblingsFrame;
+      AssertNotNull(Frame);
+      AssertTrue(Pos('unvollständig', Frame.Label26.Caption) > 0);
+      AssertFalse(goEditing in Frame.StringGrid4.Options);
+      AssertFalse(Assigned(Frame.StringGrid4.OnDblClick));
+      UI.Search('10', '');
+      AssertEquals('30', Frame.StringGrid4.Cells[0, 0]);
+      AssertEquals('Schwester Berta', Frame.StringGrid4.Cells[1, 0]);
+      AssertEquals('* 1901', Frame.StringGrid4.Cells[2, 0]);
+      AssertEquals('+ 1980', Frame.StringGrid4.Cells[3, 0]);
+      AssertEquals(2, Frame.StringGrid4.RowCount);
+      AssertEquals('40', Frame.StringGrid4.Cells[0, 1]);
+      AssertEquals('~ 1902', Frame.StringGrid4.Cells[2, 1]);
+      AssertEquals('# 1999', Frame.StringGrid4.Cells[3, 1]);
+      Failed := False;
+      try
+        UI.Form.OpenTenantDirectory(IncludeTrailingPathDelimiter(Root) + 'missing');
+      except
+        on E: EReadOnlyPersonSearch do Failed := True;
+      end;
+      AssertTrue(Failed);
+      AssertEquals('30', Frame.StringGrid4.Cells[0, 0]);
+      UI.Search('9999', '');
+      AssertEquals('', Frame.StringGrid4.Cells[0, 0]);
+      AssertEquals(1, Frame.StringGrid4.RowCount);
+      UI.Search('10', '');
+      UI.ResetButton.Click;
+      AssertEquals('', Frame.StringGrid4.Cells[1, 0]);
+      UI.Search('10', '');
+      UI.Form.OpenTenantDirectory(Root);
+      AssertEquals('', Frame.StringGrid4.Cells[0, 0]);
+      AssertEquals('', Frame.StringGrid4.Cells[1, 0]);
+    finally
+      UI.Free;
+    end;
+  finally
+    DeleteFile(IncludeTrailingPathDelimiter(Root) + 'AWD.DB');
+    RemoveDir(Root);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewReadsRejectPendingJournalsAndWriterLocks;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directory, Path, Journal: string;
+  I: Integer;
+  People: TSearchPeople;
+  Available, Rejected: Boolean;
+  Guard: TDBParadoxFamilyLock;
+  Marker: TFileStream;
+  Before, After: TMemoryStream;
+
+  procedure ReadSelected;
+  begin
+    case I of
+      0: People := ReadSearchPeople(Directory);
+      1: ReadSearchPartnerships(Directory, People, Available);
+      2: ResolveSearchPartnershipSources(Directory, People, Available);
+    end;
+  end;
+
+  procedure AssertRejected(const Expected: string);
+  begin
+    Rejected := False;
+    try
+      ReadSelected;
+    except
+      on E: EReadOnlyPersonSearch do
+        Rejected := Pos(Expected, E.Message) > 0;
+    end;
+    AssertTrue('Expected guard rejection for ' + Names[I], Rejected);
+  end;
+
+  procedure AssertEntryCount(Expected: Integer);
+  var
+    Entry: TSearchRec;
+    Count: Integer;
+  begin
+    Count := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected directory inventory', Expected, Count);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-guard-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Before := TMemoryStream.Create;
+  After := TMemoryStream.Create;
+  try
+    for I := Low(Names) to High(Names) do
+    begin
+      Path := IncludeTrailingPathDelimiter(Directory) + Names[I];
+      Journal := Path + '.dbparadox-journal';
+      WriteSyntheticPreviewTable(Path);
+      Before.Clear;
+      Before.LoadFromFile(Path);
+      if I = 0 then
+      begin
+        ReadSelected;
+        AssertEntryCount(1);
+        After.Clear;
+        After.LoadFromFile(Path);
+        AssertEquals(Before.Size, After.Size);
+        AssertTrue(CompareMem(Before.Memory, After.Memory, Before.Size));
+      end;
+      Marker := TFileStream.Create(Journal, fmCreate);
+      try
+        Marker.WriteByte(42);
+      finally
+        Marker.Free;
+      end;
+      AssertRejected('Wiederherstellung');
+      After.Clear;
+      After.LoadFromFile(Journal);
+      AssertEquals(1, After.Size);
+      AssertEquals(42, PByte(After.Memory)^);
+      AssertFalse(FileExists(Path + '.dbparadox.lock'));
+      AssertEntryCount(2);
+      AssertTrue(DeleteFile(Journal));
+      AssertTrue(CreateDir(Journal));
+      try
+        AssertRejected('Wiederherstellung');
+        AssertEntryCount(2);
+      finally
+        AssertTrue(RemoveDir(Journal));
+      end;
+      Guard := TDBParadoxFamilyLock.Create(Path);
+      try
+        AssertRejected('lock');
+        AssertEntryCount(2);
+      finally
+        Guard.Free;
+      end;
+      AssertTrue(FileExists(Path + '.dbparadox.lock'));
+      After.Clear;
+      After.LoadFromFile(Path + '.dbparadox.lock');
+      AssertEquals(0, After.Size);
+      if I = 0 then
+      begin
+        ReadSelected;
+        AssertEntryCount(2);
+        After.Clear;
+        After.LoadFromFile(Path + '.dbparadox.lock');
+        AssertEquals(0, After.Size);
+      end;
+      AssertFalse(FileExists(Journal));
+      After.Clear;
+      After.LoadFromFile(Path);
+      AssertEquals(Before.Size, After.Size);
+      AssertTrue('Table bytes changed', CompareMem(Before.Memory, After.Memory, Before.Size));
+      AssertTrue(DeleteFile(Path + '.dbparadox.lock'));
+      AssertTrue(DeleteFile(Path));
+    end;
+  finally
+    After.Free;
+    Before.Free;
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewFailedGuardRetainsPreviousTenant;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Root, TenantA, TenantB, Path, Journal, ErrorMessage: string;
+  I: Integer;
+  UI: TSearchUI;
+  Marker: TFileStream;
+  Failed: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-guard-switch-' + GUIDToString(Id);
+  TenantA := IncludeTrailingPathDelimiter(Root) + 'A';
+  TenantB := IncludeTrailingPathDelimiter(Root) + 'B';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(TenantA));
+  AssertTrue(CreateDir(TenantB));
+  try
+    WriteSyntheticSwitchTable(IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB',
+      'Adler', 'Anna', 'Anton');
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB');
+    UI := TSearchUI.Create;
+    try
+      UI.Form.OpenTenantDirectory(TenantA);
+      UI.Search('Adler', 'Anna');
+      for I := Low(Names) to High(Names) do
+      begin
+        Path := IncludeTrailingPathDelimiter(TenantB) + Names[I];
+        if I > 0 then WriteSyntheticPreviewTable(Path);
+        if I = 2 then
+          WriteSyntheticMarriageTable(IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB');
+        Journal := Path + '.dbparadox-journal';
+        Marker := TFileStream.Create(Journal, fmCreate);
+        Marker.Free;
+        Failed := False;
+        ErrorMessage := '';
+        try
+          UI.Form.OpenTenantDirectory(TenantB);
+        except
+          on E: Exception do
+          begin
+            ErrorMessage := E.Message;
+            Failed := (Pos('Wiederherstellung', E.Message) > 0) or
+              (Pos('journal', LowerCase(E.Message)) > 0);
+          end;
+        end;
+        AssertTrue('Candidate did not reject journal for ' + Names[I] +
+          ': ' + ErrorMessage, Failed);
+        AssertTrue('Previous selection lost for ' + Names[I],
+          Pos('Adler, Anna', UI.Detail.Text) > 0);
+        AssertEquals('Mandant: ' + ExpandFileName(TenantA),
+          (UI.Form.FindComponent('lblActiveTenant') as TLabel).Caption);
+        AssertTrue(FileExists(Journal));
+        AssertFalse(FileExists(Path + '.dbparadox.lock'));
+        AssertTrue(DeleteFile(Journal));
+        if I > 0 then AssertTrue(DeleteFile(Path));
+        if I = 2 then
+          AssertTrue(DeleteFile(IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB'));
+      end;
+    finally
+      UI.Free;
+    end;
+  finally
+    for I := Low(Names) to High(Names) do
+    begin
+      Path := IncludeTrailingPathDelimiter(TenantB) + Names[I];
+      DeleteFile(Path + '.dbparadox-journal');
+      DeleteFile(Path);
+    end;
+    DeleteFile(IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB');
+    RemoveDir(TenantA);
+    RemoveDir(TenantB);
+    RemoveDir(Root);
   end;
 end;
 
@@ -1787,6 +2927,5831 @@ begin
     AssertEquals(0, Related.Count);
     AssertEquals('', UI.Detail.Text);
   finally UI.Free; end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonNumberSearchPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..2] of string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  After: TMemoryStream;
+  Modules: array[0..2] of TGenealogyDataModule;
+  MainForms: array[0..2] of TForm1;
+  Sources: array[0..2] of TDataSource;
+  OriginalDataSet: TDataSet;
+  Observer: TFailOnceOnScroll;
+  Details, PersonContext: TMemo;
+  Entry: TSearchRec;
+  I, Count: Integer;
+  Key: Word;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNumberStatus') as TLabel).Caption;
+  end;
+
+  procedure Search(Index: Integer; const Text: string);
+  begin
+    (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNumberEdit') as TEdit).Text := Text;
+    (MainForms[Index].PersonSelectionFrame.
+      FindComponent('FindPersonNumberButton') as TButton).Click;
+  end;
+
+  procedure SearchName(Index: Integer; const Surname, GivenNames: string;
+    Next: Boolean = False);
+  var
+    Frame: TAHW52PersonSelectionFrame;
+  begin
+    Frame := MainForms[Index].PersonSelectionFrame;
+    (Frame.FindComponent('PersonSurnameEdit') as TEdit).Text := Surname;
+    (Frame.FindComponent('PersonGivenNamesEdit') as TEdit).Text := GivenNames;
+    if Next then
+      (Frame.FindComponent('FindNextPersonNameButton') as TButton).Click
+    else
+      (Frame.FindComponent('FindPersonNameButton') as TButton).Click;
+  end;
+
+  function NameStatus(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNameStatus') as TLabel).Caption;
+  end;
+
+  procedure CheckSearchLayout;
+  var
+    NumberLabel, StatusLabel, SurnameLabel, GivenLabel, NameStatusLabel: TLabel;
+    NumberEdit, SurnameEdit, GivenEdit: TEdit;
+    FindButton, FindNameButton, NextNameButton: TButton;
+    Frame: TAHW52PersonSelectionFrame;
+  begin
+    Frame := MainForms[0].PersonSelectionFrame;
+    NumberLabel := Frame.FindComponent('PersonNumberLabel') as TLabel;
+    NumberEdit := Frame.FindComponent('PersonNumberEdit') as TEdit;
+    FindButton := Frame.FindComponent('FindPersonNumberButton') as TButton;
+    StatusLabel := Frame.FindComponent('PersonNumberStatus') as TLabel;
+    AssertTrue('The number label and edit must not overlap.',
+      NumberLabel.Left + NumberLabel.Width <= NumberEdit.Left);
+    AssertTrue('The number edit and button must not overlap.',
+      NumberEdit.Left + NumberEdit.Width <= FindButton.Left);
+    Frame.DBGrid1.Canvas.Font.Assign(FindButton.Font);
+    AssertTrue('The search button must fit its caption.',
+      FindButton.Width >= Frame.DBGrid1.Canvas.TextWidth('Suchen') + 8);
+    AssertTrue('The status must be below the search controls.',
+      StatusLabel.Top >= FindButton.Top + FindButton.Height);
+    AssertTrue('The grid must be below the status.',
+      Frame.DBGrid1.Top >= StatusLabel.Top + StatusLabel.Height);
+    SurnameLabel := Frame.FindComponent('PersonSurnameLabel') as TLabel;
+    SurnameEdit := Frame.FindComponent('PersonSurnameEdit') as TEdit;
+    GivenLabel := Frame.FindComponent('PersonGivenNamesLabel') as TLabel;
+    GivenEdit := Frame.FindComponent('PersonGivenNamesEdit') as TEdit;
+    FindNameButton := Frame.FindComponent('FindPersonNameButton') as TButton;
+    NextNameButton := Frame.FindComponent('FindNextPersonNameButton') as TButton;
+    NameStatusLabel := Frame.FindComponent('PersonNameStatus') as TLabel;
+    AssertTrue(StatusLabel.Top + StatusLabel.Height <= SurnameEdit.Top);
+    AssertTrue(SurnameLabel.Left + SurnameLabel.Width <= SurnameEdit.Left);
+    AssertTrue(SurnameEdit.Left + SurnameEdit.Width <= GivenLabel.Left);
+    AssertTrue(GivenLabel.Left + GivenLabel.Width <= GivenEdit.Left);
+    AssertTrue(GivenEdit.Left + GivenEdit.Width <= FindNameButton.Left);
+    AssertTrue(FindNameButton.Left + FindNameButton.Width <= NextNameButton.Left);
+    AssertTrue(NextNameButton.Left + NextNameButton.Width <= Frame.ClientWidth);
+    AssertTrue(NextNameButton.Top + NextNameButton.Height <= NameStatusLabel.Top);
+    AssertTrue(NameStatusLabel.Top + NameStatusLabel.Height <= Frame.DBGrid1.Top);
+  end;
+
+  procedure CheckResizedSelection;
+  var
+    Frame: TAHW52PersonSelectionFrame;
+    GridWidth, GridHeight, FontHeight, SelectedNumber: Integer;
+  begin
+    Frame := MainForms[0].PersonSelectionFrame;
+    MainForms[0].OnActivate := nil;
+    MainForms[0].TabSheet2.OnExit := nil;
+    MainForms[0].Show;
+    Application.ProcessMessages;
+    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet1;
+    Application.ProcessMessages;
+    AssertTrue('The selection frame must fit the visible tab.',
+      Frame.Width <= MainForms[0].TabSheet1.ClientWidth);
+    AssertTrue('The tab must fit the page control.',
+      MainForms[0].TabSheet1.ClientWidth <= MainForms[0].PageControl1.ClientWidth);
+    AssertTrue('The shown grid must fit the selection frame horizontally.',
+      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+    AssertTrue('The shown grid must fit the selection frame vertically.',
+      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+    Frame.Align := alNone;
+    Frame.SetBounds(0, 0, 1100, 800);
+    Frame.Realign;
+    Application.ProcessMessages;
+    GridWidth := Frame.DBGrid1.Width;
+    GridHeight := Frame.DBGrid1.Height;
+    FontHeight := Frame.DBGrid1.Font.Height;
+    SelectedNumber := Sources[0].DataSet.FieldByName('Nummer').AsInteger;
+    Frame.SetBounds(0, 0, 800, 600);
+    Frame.Realign;
+    Application.ProcessMessages;
+    AssertEquals('The grid follows the narrower selection frame.',
+      GridWidth - 300, Frame.DBGrid1.Width);
+    AssertEquals('The grid follows the shorter selection frame.',
+      GridHeight - 200, Frame.DBGrid1.Height);
+    AssertTrue('The grid remains within the narrower selection frame.',
+      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+    AssertTrue('The grid remains within the shorter selection frame.',
+      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+    AssertEquals('Resizing the selection frame does not shrink the grid font.',
+      FontHeight, Frame.DBGrid1.Font.Height);
+    AssertEquals('Resizing does not change the selected person.',
+      SelectedNumber, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    CheckSearchLayout;
+    Frame.SetBounds(0, 0, 1100, 800);
+    Frame.Realign;
+    Application.ProcessMessages;
+    AssertEquals('The grid grows back when the frame widens.',
+      GridWidth, Frame.DBGrid1.Width);
+    AssertEquals('The grid grows back when the frame becomes taller.',
+      GridHeight, Frame.DBGrid1.Height);
+    Frame.Align := alClient;
+    MainForms[0].Hide;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-number-search-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 2 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[I * 2] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[I * 2 + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    MainForms[I] := nil;
+  end;
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticSwitchTable(Files[2], 'M' + #$81 + 'ller', 'Berta', 'Bernd',
+    10, 'intl850');
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  for I := 0 to 2 do WriteSyntheticMarriageTable(Files[I * 2 + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 2 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      MainForms[I] := TForm1.Create(nil);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonSelectionFrame.BindPersonNumberSearch(Modules[I]);
+      if I = 0 then
+        MainForms[I].PersonEditFrame.BindReadOnlyChildren(Sources[I], Modules[I]);
+    end;
+    Details := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo;
+    PersonContext := MainForms[0].PersonEditFrame.
+      FindComponent('ReadOnlyPersonContext') as TMemo;
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonNumberEdit') as TEdit).Text);
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonSurnameEdit') as TEdit).Text);
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonGivenNamesEdit') as TEdit).Text);
+    AssertEquals('', Status(0));
+    CheckSearchLayout;
+    MainForms[0].PersonSelectionFrame.SelectionTabShow(nil);
+    with MainForms[0].PersonSelectionFrame.DBGrid1 do
+    begin
+      AssertTrue('The birth year column must fit four digits.',
+        Columns[3].Width >= Canvas.TextWidth('0000') + 16);
+      AssertTrue('The number column must fit a full positive integer.',
+        Columns[0].Width >= Canvas.TextWidth('2147483647') + 16);
+    end;
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    Search(0, ' 0020 ');
+    AssertEquals('Person ausgewählt.', Status(0));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    AssertTrue(Pos('Nummer: 20', PersonContext.Text) > 0);
+    CheckResizedSelection;
+
+    SearchName(0, '  aLP ', ' aN ');
+    AssertEquals('Passende Person ausgewählt.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', PersonContext.Text) > 0);
+    SearchName(0, 'alp', 'an', True);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    SearchName(0, 'alp', 'an', True);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, '', 'ANT');
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, 'alpha', '');
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, 'absent', '');
+    AssertEquals('Kein passender Name gefunden.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, ' ', ' ');
+    AssertEquals('Bitte einen gültigen Namen eingeben.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cnsInvalid), Ord(Modules[0].SelectConfiguredPersonName(
+      Sources[0], #$FF, '', False)));
+    Sources[0].AutoEdit := True;
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    SearchName(1, 'MÜL', 'ber');
+    AssertEquals('Passende Person ausgewählt.', NameStatus(1));
+    AssertEquals('Berta', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    SearchName(1, 'mül', 'ber', True);
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(2, 'x', '');
+    AssertEquals('Kein passender Name gefunden.', NameStatus(2));
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Fired := False;
+    Observer.Armed := True;
+    SearchName(0, 'alpha', 'ant');
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Namenssuche fehlgeschlagen.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    (MainForms[0].PersonSelectionFrame.FindComponent('PersonGivenNamesEdit') as TEdit).
+      Text := 'ant';
+    Key := VK_RETURN;
+    with MainForms[0].PersonSelectionFrame.FindComponent('PersonGivenNamesEdit') as TEdit do
+      OnKeyDown(Self, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Anton', Sources[0].DataSet.FieldByName('Vornamen').AsString);
+
+    Search(0, '999');
+    AssertEquals('Personennummer nicht gefunden.', Status(0));
+    CheckSearchLayout;
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    for I := 0 to 5 do
+    begin
+      case I of
+        0: Search(0, '');
+        1: Search(0, '0');
+        2: Search(0, '-1');
+        3: Search(0, '+10');
+        4: Search(0, '12x');
+        5: Search(0, '2147483648');
+      end;
+      AssertEquals('Bitte eine positive Personennummer eingeben.', Status(0));
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    end;
+
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Fired := False;
+    Observer.Armed := True;
+    Search(0, '10');
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue('The scan must reach the injected failure.', Observer.Fired);
+    AssertEquals('Personensuche fehlgeschlagen.', Status(0));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+
+    (MainForms[0].PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit).
+      Text := '10';
+    Key := VK_RETURN;
+    with MainForms[0].PersonSelectionFrame.FindComponent('PersonNumberEdit') as TEdit do
+      OnKeyDown(Self, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Person ausgewählt.', Status(0));
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    Search(0, '10');
+    AssertEquals('Person ausgewählt.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+
+    Sources[1].DataSet.Next;
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    Search(1, '10');
+    AssertEquals('Personennummer ist mehrfach vorhanden.', Status(1));
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    AssertTrue(Pos('Vornamen: Bernd',
+      (MainForms[1].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo).Text) > 0);
+    Search(2, '10');
+    AssertEquals('Personennummer nicht gefunden.', Status(2));
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+
+    OriginalDataSet := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    SearchName(0, 'mül', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
+    Search(0, '10');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals('Bernd', Sources[0].DataSet.FieldByName('Vornamen').AsString);
+    Sources[0].DataSet := OriginalDataSet;
+    Modules[0].CloseDataAccess;
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
+    Search(0, '10');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
+    FreeAndNil(Modules[0]);
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
+    Search(0, '10');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    FreeAndNil(MainForms[1]);
+    AssertTrue(Sources[1].DataSet.Active);
+  finally
+    for I := 0 to 2 do
+    begin
+      MainForms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 2 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 2 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredChildrenListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Edit: TFileStream;
+  Grid: TStringGrid;
+  Entry: TSearchRec;
+  Details, Context, OtherContext: TMemo;
+  Observer: TFailOnceOnScroll;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
+  FatherField, MotherField: TConfiguredChildFieldStatus;
+  Children: TConfiguredChildren;
+  ChildStatus: TConfiguredChildrenStatus;
+  Ambiguous: Boolean;
+  I, Count, ComponentsBefore: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-children-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  Edit := TFileStream.Create(Files[0], fmOpenReadWrite);
+  try
+    Edit.Position := $800 + 6 + 3 * 52 + 8;
+    Edit.WriteByte($80);
+    Edit.WriteByte(0);
+    Edit.WriteByte(0);
+    Edit.WriteByte(20);
+  finally
+    Edit.Free;
+  end;
+  WriteSyntheticParentTable(Files[2], False, True, False, True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticPreviewTable(Files[6], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[8], False, False, False, True, False, True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonEditFrame.BindReadOnlyChildren(Sources[I], Modules[I]);
+      if I = 0 then
+      begin
+        Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+        Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+        Forms[I].RelationshipsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      end;
+    end;
+    Grid := Forms[0].PersonEditFrame.StringGrid2;
+    Context := Forms[0].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    OtherContext := Forms[1].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    AssertNotNull(Context);
+    AssertTrue(Context.ReadOnly);
+    AssertTrue(Pos('Nummer: 10', Context.Text) > 0);
+    AssertTrue(Pos('Name: Alpha', Context.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
+    AssertTrue(Pos('Keine Person ausgewählt.',
+      (Forms[3].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Kinder (unvollständig): 0', Forms[0].PersonEditFrame.Label7.Caption) > 0);
+    AssertFalse(goEditing in Grid.Options);
+    AssertFalse(goRowMoving in Grid.Options);
+    AssertFalse(Assigned(Grid.PopupMenu));
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Nummer: 20', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
+    AssertEquals(4, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
+    AssertEquals('Vater', Grid.Cells[2, 1]);
+    AssertEquals('40', Grid.Cells[0, 2]);
+    AssertEquals('Vater und Mutter', Grid.Cells[2, 2]);
+    AssertEquals('50', Grid.Cells[0, 3]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 3]);
+    AssertTrue(Pos('Mehrdeutige ausgelassen', Forms[0].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    ChildStatus := Modules[0].GetConfiguredChildren(Sources[0], FatherField,
+      MotherField, Children, Ambiguous);
+    AssertEquals(Ord(ccsAvailable), Ord(ChildStatus));
+    AssertEquals(Ord(ccfAvailable), Ord(FatherField));
+    AssertEquals(Ord(ccfAvailable), Ord(MotherField));
+    AssertTrue(Ambiguous);
+    AssertEquals(3, Length(Children));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet2;
+    Application.ProcessMessages;
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate a row.', 20,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 3) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Refresh invalidates the pending click.', 20,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '10';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Cell text is not the navigation identity.', 40,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 40', Context.Text) > 0);
+    AssertEquals(0, Pos('Nummer: 10', Context.Text));
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 50)));
+    AssertTrue(Pos('Vornamen: Väterkind', Context.Text) > 0);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 40)));
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    AssertEquals('10', Forms[0].SiblingsFrame.StringGrid4.Cells[0, 1]);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt',
+      (Forms[0].RelationshipsFrame.FindComponent('ReadOnlyPartnershipStatus') as TLabel).Caption) > 0);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    Grid.Row := 1;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, [ssShift]);
+    AssertEquals(VK_RETURN, Key);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Kindernavigation fehlgeschlagen.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 10';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Kindperson nicht gefunden.', Forms[0].PersonEditFrame.Label7.Caption);
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+      AssertEquals('70', Grid.Cells[0, 4]);
+      Grid.Row := 4;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Forms[0].PersonEditFrame.Label7.Caption);
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[3].PersonEditFrame.StringGrid2.OnKeyDown(
+      Forms[3].PersonEditFrame.StringGrid2, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[3].DataSet.IsEmpty);
+    AssertEquals('Keine Kinderzeile ausgewählt.', Forms[3].PersonEditFrame.Label7.Caption);
+    Forms[3].PersonEditFrame.TabSheet2Enter(nil);
+    Forms[0].Hide;
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 30)));
+    AssertEquals(3, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Mutter', Grid.Cells[2, 1]);
+    AssertEquals('60', Grid.Cells[0, 2]);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 60)));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Last;
+    AssertEquals('Kinder: Personennummer mehrdeutig.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(Ord(cpnFound), Ord(Modules[1].SelectConfiguredPersonNumber(Sources[1], 30)));
+    AssertTrue(Pos('Vater ungültig', Forms[1].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals('10', Forms[1].PersonEditFrame.StringGrid2.Cells[0, 1]);
+    AssertEquals('Mutter', Forms[1].PersonEditFrame.StringGrid2.Cells[2, 1]);
+    AssertTrue(Pos('Vater fehlt', Forms[2].PersonEditFrame.Label7.Caption) > 0);
+    AssertTrue(Pos('Mutter fehlt', Forms[2].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals('Kinder: Keine Person ausgewählt.', Forms[3].PersonEditFrame.Label7.Caption);
+    AssertEquals(Ord(cpnFound), Ord(Modules[4].SelectConfiguredPersonNumber(Sources[4], 30)));
+    AssertTrue(Pos('Vater fehlt', Forms[4].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals('10', Forms[4].PersonEditFrame.StringGrid2.Cells[0, 1]);
+    AssertEquals('Mutter', Forms[4].PersonEditFrame.StringGrid2.Cells[2, 1]);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertEquals('10', Grid.Cells[0, 1]);
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Fired := False;
+    FailureModule.Armed := True;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Kinderanzeige fehlgeschlagen.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    Sources[0].AutoEdit := True;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('Personenauswahl nicht verfügbar.', Context.Text);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(30, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Nummer: 20', Context.Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Context.Text);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[1].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Forms[1].PersonEditFrame.StringGrid2.Cells[0, 1]);
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      Observer.Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonAddressTracksSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Dirs: array[0..2] of string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  Modules: array[0..2] of TGenealogyDataModule;
+  Forms: array[0..2] of TForm1;
+  Sources: array[0..2] of TDataSource;
+  Views: array[0..2] of TMemo;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  I, Count: Integer;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-address-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 2 do
+  begin
+    Dirs[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Dirs[I]));
+    Files[I * 2] := IncludeTrailingPathDelimiter(Dirs[I]) + 'AWD.DB';
+    Files[I * 2 + 1] := IncludeTrailingPathDelimiter(Dirs[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticAddressTable(Files[0], 'Adresse A');
+  WriteSyntheticAddressTable(Files[2], 'Adresse B');
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticMarriageTable(Files[3]);
+  WriteSyntheticMarriageTable(Files[5]);
+  After := TMemoryStream.Create;
+  for I := 0 to 5 do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 2 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Dirs[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].AddressFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Views[I] := Forms[I].AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+      AssertNotNull(Views[I]);
+    end;
+    AssertTrue(Pos('Anschrift 1: Adresse A', Views[0].Text) > 0);
+    AssertTrue(Pos('Ort: Köln', Views[0].Text) > 0);
+    AssertTrue(Pos('PLZ: 12345', Views[0].Text) > 0);
+    AssertTrue(Pos('Telefon: (Feldtyp nicht unterstützt)', Views[0].Text) > 0);
+    AssertTrue(Pos('Web-Adresse: (Feld nicht verfügbar)', Views[0].Text) > 0);
+    AssertTrue(Pos('Email: test@example.invalid', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) > 0);
+    AssertTrue(Pos('Keine Person ausgewählt', Views[2].Text) > 0);
+    Rejected := False;
+    try
+      Forms[0].AddressFrame.BindReadOnlySelection(Sources[1], Modules[0]);
+    except
+      on E: EInvalidOperation do Rejected := True;
+    end;
+    AssertTrue(Rejected);
+    AssertTrue(Pos('Adresse A', Views[0].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Anschrift 1: (nicht eingetragen)', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse A', Views[0].Text) = 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 10)));
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertTrue(Pos('nicht verfügbar', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse A', Views[0].Text) = 0);
+    Sources[0].DataSet := OriginalData;
+    AssertTrue(Pos('Adresse A', Views[0].Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertTrue(Pos('nicht verfügbar', Views[0].Text) > 0);
+    Modules[1].CloseDataAccess;
+    AssertTrue(Pos('nicht verfügbar', Views[1].Text) > 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) = 0);
+  finally
+    for I := 0 to 2 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := 0 to 5 do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 2 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Dirs[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := 0 to 5 do Before[I].Free;
+      After.Free;
+      for I := 0 to 5 do DeleteFile(Files[I]);
+      for I := 0 to 2 do RemoveDir(Dirs[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonTextTracksSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..12] of string;
+  Before: array[0..12] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  Memos: array[0..4] of TMemo;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  Edit: TFileStream;
+  Rejected: Boolean;
+  I, Count: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].PersonTextFrame.FindComponent(
+      'ReadOnlyPersonTextStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-text-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  for I := 0 to 2 do
+  begin
+    Files[I * 3] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[I * 3 + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.MB';
+    Files[I * 3 + 2] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    if I = 2 then WriteSyntheticPersonMemoTable(Files[I * 3], $0D)
+    else WriteSyntheticPersonMemoTable(Files[I * 3], $0C);
+    WriteSyntheticMarriageTable(Files[I * 3 + 2]);
+  end;
+  Files[9] := IncludeTrailingPathDelimiter(Directories[3]) + 'AWD.DB';
+  Files[10] := IncludeTrailingPathDelimiter(Directories[3]) + 'MRG.DB';
+  Files[11] := IncludeTrailingPathDelimiter(Directories[4]) + 'AWD.DB';
+  Files[12] := IncludeTrailingPathDelimiter(Directories[4]) + 'MRG.DB';
+  WriteSyntheticPreviewTable(Files[9]);
+  WriteSyntheticMarriageTable(Files[10]);
+  WriteSyntheticPreviewTable(Files[11], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(Files[12]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonTextFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Memos[I] := Forms[I].PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
+      AssertNotNull(Memos[I]);
+      AssertTrue(Memos[I].ReadOnly);
+    end;
+    AssertEquals('Personentext (nur Lesen)', Status(0));
+    AssertTrue(Pos('Known synthetic sidecar text', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[1].Text) > 0);
+    AssertEquals('Der Feldtyp von Kommentar wird nicht unterstützt.', Status(2));
+    AssertEquals('', Memos[2].Text);
+    AssertEquals('Das Feld Kommentar ist nicht verfügbar.', Status(3));
+    AssertEquals('Keine Person ausgewählt.', Status(4));
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Kurz é', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[1].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 30)));
+    AssertEquals('Kein Personentext eingetragen.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 10)));
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personentext nicht verfügbar.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    Sources[0].DataSet := OriginalData;
+    AssertTrue(Pos('¢', Memos[0].Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personentext nicht verfügbar.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Personentext nicht verfügbar.', Status(1));
+    AssertEquals('', Memos[1].Text);
+    Edit := TFileStream.Create(Files[4], fmOpenReadWrite);
+    try
+      Edit.Position := 4096;
+      Edit.WriteByte($FF);
+    finally
+      Edit.Free;
+    end;
+    try
+      Modules[1].InitializeDataAccess(Directories[1]);
+      Rejected := False;
+      try
+        Modules[1].OpenConfiguredPersonSelection;
+      except
+        on E: EDBParadoxMemoUnsupported do Rejected := True;
+      end;
+      AssertTrue('A damaged synthetic memo must reject the selection.', Rejected);
+      AssertEquals('Personentext nicht verfügbar.', Status(1));
+      AssertEquals('', Memos[1].Text);
+    finally
+      Modules[1].CloseDataAccess;
+      Before[4].SaveToFile(Files[4]);
+    end;
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        if I < 3 then AssertEquals(3, Count) else AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonContextFormatsFieldStates;
+var
+  Data: TBufDataset;
+  Text: string;
+begin
+  Data := TBufDataset.Create(nil);
+  try
+    Data.FieldDefs.Add('Nummer', ftInteger);
+    TFieldDef.Create(Data.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
+    Data.CreateDataset;
+    AssertTrue(Pos('Keine Person ausgewählt.', FormatReadOnlyPersonContext(Data)) > 0);
+    Data.Append;
+    Data.FieldByName('Nummer').AsInteger := 7;
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Nummer: 7', Text) > 0);
+    AssertTrue(Pos('Name: (nicht eingetragen)', Text) > 0);
+    AssertTrue(Pos('Vornamen: (Feld nicht verfügbar)', Text) > 0);
+    Data.Edit;
+    Data.FieldByName('Name').AsString := 'Müller';
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Name: (Zeichenkodierung nicht unterstützt)', Text) > 0);
+    Data.Close;
+    AssertTrue(Pos('Keine Person ausgewählt.', FormatReadOnlyPersonContext(Data)) > 0);
+  finally
+    Data.Free;
+  end;
+  Data := TBufDataset.Create(nil);
+  try
+    Data.FieldDefs.Add('Nummer', ftString, 10);
+    Data.FieldDefs.Add('Name', ftInteger);
+    Data.FieldDefs.Add('Vornamen', ftString, 20);
+    Data.CreateDataset;
+    Data.Append;
+    Data.FieldByName('Nummer').AsString := '7';
+    Data.FieldByName('Name').AsInteger := 42;
+    Data.FieldByName('Vornamen').AsString := 'Anna';
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Nummer: (Feldtyp nicht unterstützt)', Text) > 0);
+    AssertTrue(Pos('Name: (Feldtyp nicht unterstützt)', Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', Text) > 0);
+  finally
+    Data.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPartnershipListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..3] of string;
+  Files: array[0..7] of string;
+  Before: array[0..7] of TMemoryStream;
+  Modules: array[0..3] of TGenealogyDataModule;
+  Forms: array[0..3] of TForm1;
+  Sources: array[0..3] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Grid: TStringGrid;
+  Heading, StatusLabel: TLabel;
+  Details: TMemo;
+  Entry: TSearchRec;
+  Observer: TFailOnceOnScroll;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
+  I, Count, ComponentsBefore: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-partnerships-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 3 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  WriteSyntheticParentTable(Files[2], False, False, False, True);
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[6], False, False, False, True);
+  WriteSyntheticPartnershipTable(Files[1]);
+  WriteSyntheticPartnershipTable(Files[3], True);
+  WriteSyntheticPartnershipTable(Files[5]);
+  WriteSyntheticPartnershipTable(Files[7], False, True);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 3 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Forms[I].RelationshipsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+    end;
+    Grid := Forms[0].RelationshipsFrame.StringGrid3;
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(8, Grid.RowCount);
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Vater', Grid.Cells[1, 1]);
+    AssertEquals('Ehe', Grid.Cells[2, 1]);
+    AssertEquals('1950', Grid.Cells[3, 1]);
+    AssertEquals('verfügbar', Grid.Cells[4, 1]);
+    AssertEquals('50', Grid.Cells[0, 2]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 2]);
+    AssertEquals('', Grid.Cells[3, 2]);
+    AssertEquals('70', Grid.Cells[0, 3]);
+    AssertEquals('', Grid.Cells[1, 3]);
+    AssertEquals('mehrdeutig', Grid.Cells[4, 3]);
+    AssertEquals('99', Grid.Cells[0, 4]);
+    AssertEquals('nicht gefunden', Grid.Cells[4, 4]);
+    AssertEquals('nicht eingetragen', Grid.Cells[4, 5]);
+    AssertEquals('ungültiger Verweis', Grid.Cells[4, 6]);
+    AssertEquals('ungültiger Verweis', Grid.Cells[4, 7]);
+    AssertFalse(goEditing in Grid.Options);
+    AssertFalse(Assigned(Grid.OnClick));
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
+    AssertFalse(Forms[0].RelationshipsFrame.DBEdit35.Visible);
+    AssertFalse(Forms[0].RelationshipsFrame.DBEdit35.Enabled);
+    AssertFalse(Forms[0].RelationshipsFrame.DBComboBox1.Visible);
+    AssertFalse(Forms[0].RelationshipsFrame.ComboBox20.Enabled);
+    AssertEquals('Feld fehlt', Forms[1].RelationshipsFrame.StringGrid3.Cells[4, 1]);
+    AssertEquals('(Feld fehlt)', Forms[1].RelationshipsFrame.StringGrid3.Cells[2, 1]);
+    AssertEquals('(Feld fehlt)', Forms[1].RelationshipsFrame.StringGrid3.Cells[3, 1]);
+    AssertEquals('Keine Person ausgewählt.', Status(2));
+    AssertEquals('Partnerschaftsfeld Nummer fehlt oder ist ungültig.', Status(3));
+
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet4;
+    Application.ProcessMessages;
+    Heading := Forms[0].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipHeading') as TLabel;
+    StatusLabel := Forms[0].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipStatus') as TLabel;
+    AssertTrue(Grid.Width > 0);
+    AssertTrue(Grid.Height > 0);
+    AssertTrue(Heading.Visible and (Heading.Height > 0));
+    AssertTrue(StatusLabel.Visible and (StatusLabel.Height > 0));
+    AssertTrue(Heading.Top + Heading.Height <= StatusLabel.Top);
+    AssertTrue(StatusLabel.Top + StatusLabel.Height <= Grid.Top);
+    AssertTrue(Grid.ColWidths[0] > 0);
+    AssertTrue(Grid.ColWidths[1] > Grid.ColWidths[0]);
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate a row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 7) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Refresh invalidates the pending click.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt', Status(0)) > 0);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.First;
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '20';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Cell text is not the navigation identity.', 50,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 50', Details.Text) > 0);
+    AssertEquals('10', Forms[0].SiblingsFrame.StringGrid4.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    for I := 3 to 7 do
+    begin
+      Grid.Row := I;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Partner nicht eindeutig verfügbar.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    end;
+    Grid.Row := 1;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, [ssShift]);
+    AssertEquals(VK_RETURN, Key);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Partnernavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 20';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Partnerperson nicht gefunden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+      AssertEquals('verfügbar', Grid.Cells[4, 3]);
+      Grid.Row := 3;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[2].RelationshipsFrame.StringGrid3.OnKeyDown(
+      Forms[2].RelationshipsFrame.StringGrid3, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+    Forms[0].Hide;
+
+    Sources[0].DataSet.Next;
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt', Status(0)) > 0);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 40)));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    Sources[0].DataSet.First;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Fired := False;
+    FailureModule.SkipQueries := 1;
+    FailureModule.Armed := True;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Partnerschaftsanzeige fehlgeschlagen.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    AssertEquals('20', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Last;
+    AssertEquals('Personennummer nicht eindeutig verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    Sources[0].AutoEdit := True;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(1));
+    AssertEquals('', Forms[1].RelationshipsFrame.StringGrid3.Cells[0, 1]);
+  finally
+    for I := 0 to 3 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 3 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      Observer.Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 3 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredSiblingListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  Observer: TFailOnceOnScroll;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  Grid: TStringGrid;
+  Details: TMemo;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
+  I, Count, ComponentsBefore: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].SiblingsFrame.FindComponent(
+      'ReadOnlySiblingStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-siblings-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  WriteSyntheticParentTable(Files[2], False, False, False, False, True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticParentTable(Files[6], False, True);
+  WriteSyntheticPreviewTable(Files[8], '', '', '', 'DBWINUS0', '', '', True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+    end;
+    Grid := Forms[0].SiblingsFrame.StringGrid4;
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(4, Grid.RowCount);
+    AssertEquals('40', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Beide', Grid.Cells[1, 1]);
+    AssertEquals('Vater und Mutter', Grid.Cells[2, 1]);
+    AssertEquals('50', Grid.Cells[0, 2]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 2]);
+    AssertEquals('Vater', Grid.Cells[2, 2]);
+    AssertEquals('60', Grid.Cells[0, 3]);
+    AssertEquals('Mutter', Grid.Cells[2, 3]);
+    AssertTrue(Pos('Mehrdeutige Personen ausgelassen', Status(0)) > 0);
+    AssertFalse(goEditing in Grid.Options);
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
+    AssertTrue(Pos('Vater: mehrdeutig', Status(1)) > 0);
+    AssertTrue(Pos('Mutter: verfügbar', Status(1)) > 0);
+    AssertEquals(3, Forms[1].SiblingsFrame.StringGrid4.RowCount);
+    AssertEquals('40', Forms[1].SiblingsFrame.StringGrid4.Cells[0, 1]);
+    AssertEquals('Mutter', Forms[1].SiblingsFrame.StringGrid4.Cells[2, 1]);
+    AssertEquals('50', Forms[1].SiblingsFrame.StringGrid4.Cells[0, 2]);
+    AssertEquals('Mutter', Forms[1].SiblingsFrame.StringGrid4.Cells[2, 2]);
+    AssertTrue(Pos('Vater: Feld fehlt', Status(2)) > 0);
+    AssertTrue(Pos('Mutter: Feld fehlt', Status(2)) > 0);
+    AssertTrue(Pos('Vater: ungültiger Verweis', Status(3)) > 0);
+    AssertTrue(Pos('Mutter: verfügbar', Status(3)) > 0);
+    Sources[3].DataSet.Next;
+    AssertTrue(Pos('Mutter: nicht gefunden', Status(3)) > 0);
+    AssertEquals('Keine Person ausgewählt.', Status(4));
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet5;
+    Application.ProcessMessages;
+    AssertTrue(Grid.Width > 0);
+    AssertTrue(Grid.Height > 0);
+    AssertTrue('Sibling title must be visible.',
+      Forms[0].SiblingsFrame.Label26.Visible);
+    AssertTrue('Sibling title must have height.',
+      Forms[0].SiblingsFrame.Label26.Height > 0);
+    AssertTrue('Sibling status must have height.',
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Height > 0);
+    AssertTrue('Sibling title must precede its status.',
+      Forms[0].SiblingsFrame.Label26.Top + Forms[0].SiblingsFrame.Label26.Height <=
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Top);
+    AssertTrue('Sibling title must precede the grid.',
+      Forms[0].SiblingsFrame.Label26.Top + Forms[0].SiblingsFrame.Label26.Height <= Grid.Top);
+    AssertTrue('Sibling status must precede the grid.',
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Top +
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Height <= Grid.Top);
+    AssertTrue(Grid.ColWidths[0] > 0);
+    AssertTrue(Grid.ColWidths[1] > Grid.ColWidths[0]);
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate the selected row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 3) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Empty space must not activate the selected row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('A refresh must invalidate a pending click.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(40, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.First;
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '60';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('The displayed cell is not the navigation identity.', 50,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 50', Details.Text) > 0);
+    Sources[0].DataSet.First;
+    Grid.Row := 1;
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Geschwisternavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 40';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Geschwisterperson nicht gefunden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+      AssertEquals('70', Grid.Cells[0, 4]);
+      Grid.Row := 4;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[4].SiblingsFrame.StringGrid4.OnKeyDown(
+      Forms[4].SiblingsFrame.StringGrid4, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[4].DataSet.IsEmpty);
+    Forms[0].Hide;
+
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Armed := True;
+    Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[0], Modules[0]);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Geschwisteranzeige fehlgeschlagen.', Status(0));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[0], Modules[0]);
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Next;
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Keine Geschwister ermittelt', Status(0)) > 0);
+    Sources[0].DataSet.First;
+    AssertEquals('40', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 50)));
+    AssertTrue(Pos('Mutter: ungültiger Verweis', Status(0)) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 60)));
+    AssertTrue(Pos('Vater: ungültiger Verweis', Status(0)) > 0);
+    Sources[0].DataSet.Last;
+    AssertEquals('Personennummer nicht eindeutig verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := True;
+    Forms[0].SiblingsFrame.TabSheet5Enter(Forms[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].SiblingsFrame.TabSheet5Enter(Forms[0]);
+    AssertEquals('40', Grid.Cells[0, 1]);
+
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[1], Modules[0]);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    Key := VK_RETURN;
+    Forms[1].SiblingsFrame.StringGrid4.OnKeyDown(
+      Forms[1].SiblingsFrame.StringGrid4, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(1));
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredParentNavigationPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  MainForms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  After: TMemoryStream;
+  Observer: TFailOnceOnScroll;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  Entry: TSearchRec;
+  I, Count, ComponentCountBefore: Integer;
+
+  procedure Navigate(Index: Integer; Father: Boolean);
+  var
+    ButtonName: string;
+  begin
+    if Father then ButtonName := 'SelectFatherButton'
+    else ButtonName := 'SelectMotherButton';
+    (MainForms[Index].PersonDetailsFrame.FindComponent(ButtonName) as TButton).Click;
+  end;
+
+  procedure CheckLayout;
+  var
+    Navigation: TPanel;
+    FatherButton, MotherButton: TButton;
+    StatusLabel: TLabel;
+    Memo: TMemo;
+  begin
+    MainForms[0].OnActivate := nil;
+    MainForms[0].TabSheet2.OnExit := nil;
+    MainForms[0].Show;
+    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet3;
+    Application.ProcessMessages;
+    MainForms[0].PersonDetailsFrame.Realign;
+    Navigation := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyParentNavigation') as TPanel;
+    AssertEquals('', Navigation.Caption);
+    FatherButton := MainForms[0].PersonDetailsFrame.
+      FindComponent('SelectFatherButton') as TButton;
+    MotherButton := MainForms[0].PersonDetailsFrame.
+      FindComponent('SelectMotherButton') as TButton;
+    StatusLabel := MainForms[0].PersonDetailsFrame.
+      FindComponent('ParentNavigationStatus') as TLabel;
+    Memo := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertTrue('Parent buttons overlap.',
+      FatherButton.Left + FatherButton.Width <= MotherButton.Left);
+    AssertTrue('Status overlaps parent buttons.',
+      MotherButton.Top + MotherButton.Height <= StatusLabel.Top);
+    AssertTrue('Status exceeds navigation panel.',
+      StatusLabel.Top + StatusLabel.Height <= Navigation.ClientHeight);
+    AssertTrue(Format('Navigation panel overlaps details: panel=%d+%d memo=%d frame=%d.',
+      [Navigation.Top, Navigation.Height, Memo.Top,
+       MainForms[0].PersonDetailsFrame.ClientHeight]),
+      Navigation.Top + Navigation.Height <= Memo.Top);
+    MainForms[0].Hide;
+  end;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonDetailsFrame.
+      FindComponent('ParentNavigationStatus') as TLabel).Caption;
+  end;
+
+  function Number(Index: Integer): Integer;
+  begin
+    Result := Sources[Index].DataSet.FieldByName('Nummer').AsInteger;
+  end;
+
+  function Details(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo).Text;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-parent-navigation-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    MainForms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0]);
+  WriteSyntheticParentTable(Files[2], True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticPreviewTable(Files[6], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[8], False, True, True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else
+        Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      MainForms[I] := TForm1.Create(nil);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindParentNavigation(Modules[I]);
+    end;
+    CheckLayout;
+    AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha Berta', Details(0)) > 0);
+    AssertEquals(10, Number(0));
+    ComponentCountBefore := FailureModule.ComponentCount;
+    FailureModule.Armed := True;
+    MainForms[0].PersonDetailsFrame.BindParentNavigation(Modules[0]);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentCountBefore, FailureModule.ComponentCount);
+    AssertTrue(Pos('Vater: (Anzeige fehlgeschlagen)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: (Anzeige fehlgeschlagen)', Details(0)) > 0);
+    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    AssertEquals(10, Number(0));
+    MainForms[0].PersonDetailsFrame.BindParentNavigation(Modules[0]);
+    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Elternteil ausgewählt.', Status(0));
+    AssertEquals(20, Number(0));
+    AssertTrue(Pos('Vornamen: Anton', Details(0)) > 0);
+    AssertTrue(Pos('Vater: (nicht eingetragen)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 40 (Person nicht gefunden)', Details(0)) > 0);
+    AssertEquals(10, Number(1));
+    Navigate(0, True);
+    AssertEquals('Kein Elternteil eingetragen.', Status(0));
+    AssertEquals(20, Number(0));
+    Navigate(0, False);
+    AssertEquals('Elternteil nicht gefunden.', Status(0));
+    AssertEquals(20, Number(0));
+    Sources[0].DataSet.First;
+    Navigate(0, False);
+    AssertEquals('Elternteil ausgewählt.', Status(0));
+    AssertEquals(30, Number(0));
+    AssertTrue(Pos('Vornamen: Berta', Details(0)) > 0);
+    AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: (ungültiger Verweis)', Details(0)) > 0);
+    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    Navigate(0, True);
+    AssertEquals('Elternverweis ist ungültig.', Status(0));
+    AssertEquals(30, Number(0));
+    Navigate(0, False);
+    AssertEquals('Elternverweis ist ungültig.', Status(0));
+    AssertEquals(30, Number(0));
+
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
+    AssertTrue(Pos('Vater: (Personenauswahl nicht verfügbar)', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals(30, Number(0));
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[0]);
+
+    Navigate(1, True);
+    AssertEquals('Elternnummer ist mehrfach vorhanden.', Status(1));
+    AssertEquals(10, Number(1));
+    AssertTrue(Pos('Vornamen: Anna', Details(1)) > 0);
+    AssertTrue(Pos('Vater: 20 (Nummer mehrfach vorhanden)', Details(1)) > 0);
+    AssertTrue(Pos('Mutter: 30 (Person nicht gefunden)', Details(1)) > 0);
+    Sources[1].DataSet.Next;
+    AssertTrue(Pos('Vater: (nicht eingetragen)', Details(1)) > 0);
+    Navigate(1, True);
+    AssertEquals('Kein Elternteil eingetragen.', Status(1));
+    AssertEquals('Anton', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    Navigate(2, True);
+    AssertEquals('Elternfeld ist nicht verfügbar.', Status(2));
+    AssertEquals(10, Number(2));
+    AssertTrue(Pos('Vater: (Feld nicht verfügbar)', Details(2)) > 0);
+    AssertTrue(Pos('Mutter: (Feld nicht verfügbar)', Details(2)) > 0);
+    Navigate(3, True);
+    AssertEquals('Keine Person ausgewählt.', Status(3));
+    AssertTrue(Sources[3].DataSet.IsEmpty);
+    Navigate(4, True);
+    AssertEquals('Elternverweis ist ungültig.', Status(4));
+    AssertEquals(10, Number(4));
+    AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(4)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha Bérta', Details(4)) > 0);
+
+    Sources[0].DataSet.First;
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Navigate(0, True);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Elternnavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Number(0));
+    AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+
+    Sources[0].AutoEdit := True;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals(10, Number(0));
+    Sources[0].AutoEdit := False;
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    Sources[0].DataSet := OriginalData;
+    AssertEquals(10, Number(0));
+    Modules[0].CloseDataAccess;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertTrue(Pos('Keine Person ausgewählt.', Details(0)) > 0);
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
+    FreeAndNil(Modules[0]);
+    AssertTrue(Pos('Vater: (Personenauswahl nicht verfügbar)', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    FreeAndNil(MainForms[1]);
+    AssertTrue(Sources[1].DataSet.Active);
+  finally
+    for I := 0 to 4 do
+    begin
+      MainForms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSelectionUsesItsDataModule;
+var
+  Id: TGUID;
+  Root, TenantA, TenantB, TenantBad: string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  After: TMemoryStream;
+  ModuleA, ModuleB, BadModule: TGenealogyDataModule;
+  MainA, MainB: TForm1;
+  SourceA: TDataSource;
+  OriginalData: TDataSet;
+  MemoryData: TBufDataset;
+  UnsafeSource: TDataSource;
+  DetailsA, DetailsB: TMemo;
+  I: Integer;
+  Failed: Boolean;
+  Entry: TSearchRec;
+  Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-configured-selection-' + GUIDToString(Id);
+  TenantA := IncludeTrailingPathDelimiter(Root) + 'a';
+  TenantB := IncludeTrailingPathDelimiter(Root) + 'b';
+  TenantBad := IncludeTrailingPathDelimiter(Root) + 'bad';
+  AssertTrue(CreateDir(Root));
+  AssertTrue(CreateDir(TenantA));
+  AssertTrue(CreateDir(TenantB));
+  AssertTrue(CreateDir(TenantBad));
+  Files[0] := IncludeTrailingPathDelimiter(TenantA) + 'AWD.DB';
+  Files[1] := IncludeTrailingPathDelimiter(TenantA) + 'MRG.DB';
+  Files[2] := IncludeTrailingPathDelimiter(TenantB) + 'AWD.DB';
+  Files[3] := IncludeTrailingPathDelimiter(TenantB) + 'MRG.DB';
+  Files[4] := IncludeTrailingPathDelimiter(TenantBad) + 'AWD.DB';
+  Files[5] := IncludeTrailingPathDelimiter(TenantBad) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticPreviewTable(Files[2], '1980', '05', '11', 'intl850',
+    'M' + #$81 + 'ller', 'Berta');
+  WriteSyntheticMarriageTable(Files[3]);
+  WriteSyntheticMarriageTable(Files[4]);
+  WriteSyntheticMarriageTable(Files[5]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  ModuleA := nil;
+  ModuleB := nil;
+  BadModule := nil;
+  MainA := nil;
+  MainB := nil;
+  try
+    Application.Initialize;
+    ModuleA := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantA);
+    MainA := TForm1.Create(nil);
+    SourceA := ModuleA.OpenConfiguredPersonSelection;
+    MainA.PersonDetailsFrame.BindReadOnlySelection(nil);
+    DetailsA := MainA.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertNotNull(DetailsA);
+    AssertTrue(DetailsA.ReadOnly);
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    for I := 0 to MainA.PersonDetailsFrame.ControlCount - 1 do
+      if MainA.PersonDetailsFrame.Controls[I] <> DetailsA then
+        AssertFalse(MainA.PersonDetailsFrame.Controls[I].Visible);
+    MainA.PersonSelectionFrame.BindReadOnlySelection(SourceA);
+    MainA.PersonDetailsFrame.BindReadOnlySelection(SourceA);
+    MainA.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+    AssertTrue(Pos('Name: Alpha', DetailsA.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
+    AssertTrue(Pos('Geburtsjahr: (nicht eingetragen)', DetailsA.Text) > 0);
+    AssertTrue(Pos('Geburtsort: (Feld nicht verfügbar)', DetailsA.Text) > 0);
+    AssertTrue(Pos('Beruf: (Feld nicht verfügbar)', DetailsA.Text) > 0);
+    AssertTrue(SourceA = ModuleA.OpenConfiguredPersonSelection);
+    AssertTrue(SourceA.DataSet.Active);
+    AssertTrue(TSQLQuery(SourceA.DataSet).ReadOnly);
+    AssertFalse(SourceA.DataSet.CanModify);
+    AssertFalse(SourceA.AutoEdit);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.ReadOnly);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.DataSource = SourceA);
+    AssertNotNull(MainA.PersonSelectionFrame.FindComponent('ReadOnlySelectionNotice'));
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.Columns[1].Visible);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Columns[4].Visible);
+    AssertFalse(MainA.PersonSelectionFrame.DBGrid1.Columns[8].Visible);
+    AssertEquals('Alpha', SourceA.DataSet.FieldByName('Name').AsString);
+    AssertEquals('Anna', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    SourceA.DataSet.Next;
+    AssertEquals(20, SourceA.DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    AssertTrue(Pos('Nummer: 20', DetailsA.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Vornamen: Anna', DetailsA.Text));
+    OriginalData := SourceA.DataSet;
+    SourceA.DataSet := nil;
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Anton', DetailsA.Text));
+    SourceA.DataSet := OriginalData;
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+    SourceA.DataSet.First;
+    AssertTrue(Pos('Vornamen: Anna', DetailsA.Text) > 0);
+    SourceA.DataSet.Next;
+
+    UnsafeSource := TDataSource.Create(nil);
+    try
+      UnsafeSource.DataSet := SourceA.DataSet;
+      UnsafeSource.AutoEdit := True;
+      Failed := False;
+      try
+        MainA.PersonDetailsFrame.BindReadOnlySelection(UnsafeSource);
+      except
+        on E: EInvalidOperation do Failed := True;
+      end;
+      AssertTrue('Writable data source must be refused.', Failed);
+      AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+      MemoryData := TBufDataset.Create(nil);
+      try
+        MemoryData.FieldDefs.Add('Nummer', ftInteger);
+        TFieldDef.Create(MemoryData.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
+        MemoryData.FieldDefs.Add('Vornamen', ftString, 20);
+        MemoryData.CreateDataset;
+        MemoryData.Append;
+        MemoryData.FieldByName('Nummer').AsInteger := 30;
+        MemoryData.FieldByName('Name').AsString := 'Müller';
+        MemoryData.FieldByName('Vornamen').AsString := 'Berta';
+        MemoryData.Post;
+        UnsafeSource.DataSet := MemoryData;
+        UnsafeSource.AutoEdit := False;
+        Failed := False;
+        try
+          MainA.PersonDetailsFrame.BindReadOnlySelection(UnsafeSource);
+        except
+          on E: EInvalidOperation do Failed := True;
+        end;
+        AssertTrue('Writable dataset must be refused.', Failed);
+        AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+        MemoryData.ReadOnly := True;
+        AssertEquals(1252, TStringField(MemoryData.FieldByName('Name')).CodePage);
+        MainA.PersonDetailsFrame.BindReadOnlySelection(UnsafeSource);
+        AssertTrue(Pos('Name: (Zeichenkodierung nicht unterstützt)', DetailsA.Text) > 0);
+        AssertTrue(Pos('Vornamen: Berta', DetailsA.Text) > 0);
+        MainA.PersonDetailsFrame.BindReadOnlySelection(SourceA);
+        AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+      finally
+        UnsafeSource.DataSet := nil;
+        MemoryData.Free;
+      end;
+    finally
+      UnsafeSource.Free;
+    end;
+
+    BadModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantBad);
+    Failed := False;
+    try
+      BadModule.OpenConfiguredPersonSelection;
+    except
+      on E: Exception do Failed := True;
+    end;
+    AssertTrue('Invalid candidate must fail before binding.', Failed);
+    AssertTrue(MainA.PersonSelectionFrame.DBGrid1.DataSource = SourceA);
+    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+
+    ModuleB := TGenealogyDataModule.PrepareConfiguredTenant(nil, TenantB);
+    MainB := TForm1.Create(nil);
+    MainB.PersonSelectionFrame.BindReadOnlySelection(
+      ModuleB.OpenConfiguredPersonSelection);
+    MainB.PersonDetailsFrame.BindReadOnlySelection(
+      ModuleB.OpenConfiguredPersonSelection);
+    DetailsB := MainB.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
+    AssertTrue(Pos('Vornamen: Berta', DetailsB.Text) > 0);
+    AssertTrue(Pos('Geburtstag: 11', DetailsB.Text) > 0);
+    AssertTrue(Pos('Geburtsmonat: 05', DetailsB.Text) > 0);
+    AssertTrue(Pos('Geburtsjahr: 1980', DetailsB.Text) > 0);
+    SourceA.DataSet := ModuleB.OpenConfiguredPersonSelection.DataSet;
+    AssertTrue(Pos('Name: Müller', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Anton', DetailsA.Text));
+    SourceA.DataSet := OriginalData;
+    AssertTrue(Pos('Vornamen: Anton', DetailsA.Text) > 0);
+    AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
+      FieldByName('Name').AsString);
+    AssertEquals('Anton', SourceA.DataSet.FieldByName('Vornamen').AsString);
+    ModuleA.CloseDataAccess;
+    AssertNull(MainA.PersonSelectionFrame.DBGrid1.DataSource);
+    AssertTrue(Pos('Keine Person ausgewählt.', DetailsA.Text) > 0);
+    AssertEquals(0, Pos('Anton', DetailsA.Text));
+    AssertTrue(Pos('Name: Müller', DetailsB.Text) > 0);
+    AssertEquals('Müller', MainB.PersonSelectionFrame.DBGrid1.DataSource.DataSet.
+      FieldByName('Name').AsString);
+    FreeAndNil(MainB);
+    AssertTrue(ModuleB.OpenConfiguredPersonSelection.DataSet.Active);
+  finally
+    MainB.Free;
+    MainA.Free;
+    BadModule.Free;
+    ModuleB.Free;
+    ModuleA.Free;
+  end;
+  try
+    for I := Low(Files) to High(Files) do
+    begin
+      After.Clear;
+      After.LoadFromFile(Files[I]);
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      AssertFalse(FileExists(Files[I] + '.dbparadox.lock'));
+    end;
+    for I := 0 to 2 do
+    begin
+      case I of
+        0: Root := TenantA;
+        1: Root := TenantB;
+        2: Root := TenantBad;
+      end;
+      Count := 0;
+      if FindFirst(IncludeTrailingPathDelimiter(Root) + '*', faAnyFile, Entry) = 0 then
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+        until FindNext(Entry) <> 0;
+      finally
+        FindClose(Entry);
+      end;
+      AssertEquals(2, Count);
+    end;
+    for I := Low(Files) to High(Files) do
+      AssertTrue(DeleteFile(Files[I]));
+    AssertTrue(RemoveDir(TenantA));
+    AssertTrue(RemoveDir(TenantB));
+    AssertTrue(RemoveDir(TenantBad));
+    AssertTrue(RemoveDir(ExtractFileDir(TenantA)));
+  finally
+    for I := Low(Before) to High(Before) do Before[I].Free;
+    After.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredDelayedImageResultTracksSelectionLifetime;
+var
+  Id: TGUID;
+  Directory: string;
+  Files: array[0..1] of string;
+  Before: array[0..1] of TMemoryStream;
+  After: TMemoryStream;
+  Module, OtherModule: TGenealogyDataModule;
+  Source, OtherSource: TDataSource;
+  OriginalData: TDataSet;
+  Probe: TDelayedImageProbe;
+  Callback: TDelayedSearchCallback;
+  Entry: TSearchRec;
+  I, Count: Integer;
+
+  function SearchWithPreInvalidation(Number: LongInt;
+    BlockRequests: Boolean): TConfiguredPersonNumberResult;
+  begin
+    Result := Probe.WrappedSearch(Number, BlockRequests, False);
+  end;
+
+  procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery, PreInvalidate: Boolean;
+    Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.RaiseOnDelivery := RaiseOnDelivery;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if PreInvalidate then
+          Actual := SearchWithPreInvalidation(Number, False)
+        else
+          Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        AssertFalse(RaiseOnDelivery);
+        AssertEquals(Ord(Expected), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertEquals(RaiseOnDelivery, Failed);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertEquals(not PreInvalidate, Callback.GenerationUnchanged);
+    AssertEquals(not PreInvalidate, Callback.AcceptedDuringScan);
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+  end;
+
+  procedure ExerciseNewRequest(Number: LongInt;
+    RaiseOnDelivery, UseWrapper, BlockRequests: Boolean;
+    Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.RaiseOnDelivery := RaiseOnDelivery;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if UseWrapper then
+          Actual := SearchWithPreInvalidation(Number, BlockRequests)
+        else
+          Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        AssertFalse(RaiseOnDelivery);
+        AssertEquals(Ord(Expected), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertEquals(RaiseOnDelivery, Failed);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertEquals(not BlockRequests, Callback.CapturedNewDuringScan);
+    AssertEquals(not BlockRequests, Callback.AcceptedDuringScan);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
+    if Callback.CapturedNewDuringScan then
+    begin
+      Probe.GuardedResult := '';
+      Probe.Dispatch;
+      AssertEquals('', Probe.GuardedResult);
+    end;
+    AssertTrue(Probe.TryCapture('synthetic image after search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after search', Probe.GuardedResult);
+  end;
+
+  procedure ExerciseNestedRequest(UseDepth, InnerFails, OuterFails: Boolean);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Probe.FUseDepth := UseDepth;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.InvokeNested := True;
+    Callback.FailNested := InnerFails;
+    Callback.NestedNumber := 0;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := SearchWithPreInvalidation(999, True);
+        AssertFalse(OuterFails);
+        AssertEquals(Ord(cpnNotFound), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.GateBeforeNested);
+    AssertEquals(InnerFails, Callback.NestedFailed);
+    if not InnerFails then
+      AssertEquals(Ord(cpnUnavailable), Ord(Callback.NestedResult));
+    AssertEquals(UseDepth, Callback.GateAfterNested);
+    AssertEquals(not UseDepth, Callback.CapturedNewDuringScan);
+    AssertEquals(not UseDepth, Callback.AcceptedDuringScan);
+    AssertEquals(OuterFails, Failed);
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(0, Probe.FRequestDepth);
+    AssertTrue(Probe.TryCapture('synthetic image after nested search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after nested search', Probe.GuardedResult);
+    Callback.InvokeNested := False;
+    Probe.FUseDepth := False;
+  end;
+
+  procedure ExerciseNestedValidSearch(OuterNumber, InnerNumber: LongInt;
+    ExpectedOuter, ExpectedInner: TConfiguredPersonNumberResult;
+    ExpectedInnerPerson, ExpectedFinalPerson: LongInt; OuterFails: Boolean;
+    Independent: TGenealogyDataModule);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Probe.FUseDepth := True;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.InvokeNested := True;
+    Callback.NestedNumber := InnerNumber;
+    Callback.FailNested := False;
+    Callback.RaiseOnDelivery := OuterFails;
+    Callback.OtherModule := Independent;
+    Callback.OtherSource := OtherSource;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := SearchWithPreInvalidation(OuterNumber, True);
+        AssertFalse(OuterFails);
+        AssertEquals(Ord(ExpectedOuter), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.ControlsDisabledAfterNested);
+    AssertTrue(Callback.GateBeforeNested);
+    AssertTrue(Callback.GateAfterNested);
+    AssertFalse(Callback.NestedFailed);
+    AssertEquals(Ord(ExpectedInner), Ord(Callback.NestedResult));
+    AssertEquals(ExpectedInnerPerson, Callback.NumberAfterNested);
+    AssertFalse(Callback.CapturedNewDuringScan);
+    AssertFalse(Callback.AcceptedDuringScan);
+    AssertEquals(OuterFails, Failed);
+    AssertEquals(ExpectedFinalPerson, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(0, Probe.FRequestDepth);
+    AssertTrue(Probe.TryCapture('synthetic image after valid nested search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after valid nested search', Probe.GuardedResult);
+    Callback.InvokeNested := False;
+    Callback.OtherModule := nil;
+    Callback.OtherSource := nil;
+    Probe.FUseDepth := False;
+  end;
+
+  procedure ExerciseMixedSearch(OuterIsNumber, InnerIsName, Independent,
+    OuterFails: Boolean);
+  var
+    NumberResult: TConfiguredPersonNumberResult;
+    NameResult: TConfiguredPersonNameResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    if Independent then
+    begin
+      OtherSource.DataSet.First;
+      OtherSource.DataSet.Next;
+      Callback.OtherModule := OtherModule;
+      Callback.OtherSource := OtherSource;
+    end
+    else
+    begin
+      Callback.OtherModule := nil;
+      Callback.OtherSource := nil;
+    end;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.InvokeNested := True;
+    Callback.NestedNameSearch := InnerIsName;
+    Callback.NestedNumber := 10;
+    Callback.FailNested := False;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if OuterIsNumber then
+        begin
+          NumberResult := Module.SelectConfiguredPersonNumber(Source, 10);
+          AssertFalse(OuterFails);
+          AssertEquals(Ord(cpnFound), Ord(NumberResult));
+        end
+        else
+        begin
+          NameResult := Module.SelectConfiguredPersonName(Source, 'Al', 'Anton', False);
+          AssertFalse(OuterFails);
+          AssertEquals(Ord(cnsFound), Ord(NameResult));
+        end;
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.ControlsDisabledAfterNested);
+    AssertFalse(Callback.NestedFailed);
+    if InnerIsName then
+    begin
+      if Independent then
+        AssertEquals(Ord(cnsFound), Ord(Callback.NestedNameResult))
+      else
+        AssertEquals(Ord(cnsUnavailable), Ord(Callback.NestedNameResult));
+    end
+    else
+    begin
+      if Independent then
+        AssertEquals(Ord(cpnFound), Ord(Callback.NestedResult))
+      else
+        AssertEquals(Ord(cpnUnavailable), Ord(Callback.NestedResult));
+    end;
+    if Independent then
+    begin
+      AssertEquals(20, Callback.NumberAfterNested);
+      AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    end
+    else
+      AssertEquals(20, Callback.NumberAfterNested);
+    AssertEquals(OuterFails, Failed);
+    if OuterFails or OuterIsNumber then
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger)
+    else
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    Callback.InvokeNested := False;
+    Callback.NestedNameSearch := False;
+    Callback.OtherModule := nil;
+    Callback.OtherSource := nil;
+  end;
+
+  procedure ExerciseDirectMove(IsName, MoveToFirst, RaiseAfterMove: Boolean;
+    Number: LongInt; const GivenName: string;
+    ExpectedNumberResult: TConfiguredPersonNumberResult;
+    ExpectedNameResult: TConfiguredPersonNameResult; ExpectedPerson: LongInt);
+  var
+    Direct: TDirectSearchScroll;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Direct := TDirectSearchScroll.Create;
+    try
+      Direct.Armed := True;
+      Direct.MoveToFirst := MoveToFirst;
+      Direct.RaiseAfterMove := RaiseAfterMove;
+      Failed := False;
+      Source.DataSet.AfterScroll := @Direct.AfterScroll;
+      try
+        try
+          if IsName then
+            AssertEquals(Ord(ExpectedNameResult),
+              Ord(Module.SelectConfiguredPersonName(Source, 'Al', GivenName, False)))
+          else
+            AssertEquals(Ord(ExpectedNumberResult),
+              Ord(Module.SelectConfiguredPersonNumber(Source, Number)));
+          AssertFalse(RaiseAfterMove);
+        except
+          on E: EPreviewSyntheticFailure do Failed := True;
+        end;
+      finally
+        Source.DataSet.AfterScroll := nil;
+      end;
+      AssertTrue(Direct.Fired);
+      AssertTrue(Direct.ControlsWereDisabled);
+      AssertEquals(not MoveToFirst, Direct.AtEndAfterMove);
+      if MoveToFirst then AssertEquals(10, Direct.NumberAfterMove);
+      AssertEquals(RaiseAfterMove, Failed);
+      AssertFalse(Source.DataSet.ControlsDisabled);
+      AssertEquals(ExpectedPerson, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(Ord(cpnFound),
+        Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+      AssertEquals(Ord(cnsFound),
+        Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Anna', False)));
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Direct.Free;
+    end;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-lifetime-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Files[0] := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  Files[1] := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  Module := nil;
+  OtherModule := nil;
+  OtherSource := nil;
+  Probe := nil;
+  Callback := nil;
+  try
+    Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    Source := Module.OpenConfiguredPersonSelection;
+    Probe := TDelayedImageProbe.Create(Module, Source);
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Capture;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.GuardedResult);
+
+    Probe.Capture;
+    Source.DataSet.Next;
+    AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.Next;
+    Source.DataSet.First;
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.DisableControls;
+    try
+      Source.DataSet.Next;
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Probe.FGeneration = Probe.FCapturedGeneration);
+      Probe.Dispatch;
+      AssertEquals('synthetic image for A', Probe.GuardedResult);
+    finally
+      Source.DataSet.EnableControls;
+    end;
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.DisableControls;
+    try
+      Source.DataSet.Next;
+      Source.DataSet.First;
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Probe.FGeneration = Probe.FCapturedGeneration);
+      Probe.Dispatch;
+      AssertEquals('synthetic image for A', Probe.GuardedResult);
+    finally
+      Source.DataSet.EnableControls;
+    end;
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    OriginalData := Source.DataSet;
+    Source.DataSet := nil;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+    Source.DataSet := OriginalData;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Callback := TDelayedSearchCallback.Create;
+    Callback.Probe := Probe;
+    ExerciseSearch(20, False, False, cpnFound, 20);
+    ExerciseSearch(999, False, False, cpnNotFound, 10);
+    ExerciseSearch(20, True, False, cpnUnavailable, 10);
+    ExerciseSearch(20, False, True, cpnFound, 20);
+    ExerciseSearch(999, False, True, cpnNotFound, 10);
+    ExerciseSearch(20, True, True, cpnUnavailable, 10);
+    ExerciseNewRequest(999, False, False, False, cpnNotFound, 10);
+    ExerciseNewRequest(20, False, True, False, cpnFound, 20);
+    ExerciseNewRequest(999, False, True, False, cpnNotFound, 10);
+    ExerciseNewRequest(20, True, True, False, cpnUnavailable, 10);
+    ExerciseNewRequest(20, False, True, True, cpnFound, 20);
+    ExerciseNewRequest(999, False, True, True, cpnNotFound, 10);
+    ExerciseNewRequest(20, True, True, True, cpnUnavailable, 10);
+    ExerciseNestedRequest(False, False, False);
+    ExerciseNestedRequest(True, False, False);
+    ExerciseNestedRequest(True, True, False);
+    ExerciseNestedRequest(True, True, True);
+    Source.DataSet.First;
+    AssertEquals(Ord(cpnFound),
+      Ord(Module.SelectConfiguredPersonNumber(Source, 10)));
+    ExerciseNestedValidSearch(10, 10, cpnFound, cpnUnavailable, 20, 10, False, nil);
+    ExerciseNestedValidSearch(20, 10, cpnFound, cpnUnavailable, 20, 20, False, nil);
+    ExerciseNestedValidSearch(999, 999, cpnNotFound, cpnUnavailable, 20, 10, False, nil);
+    ExerciseNestedValidSearch(10, 10, cpnUnavailable, cpnUnavailable, 20, 10, True, nil);
+    AssertEquals(Ord(cpnFound), Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+    AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+    OtherModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    OtherSource := OtherModule.OpenConfiguredPersonSelection;
+    AssertEquals(Ord(cpnFound),
+      Ord(OtherModule.SelectConfiguredPersonNumber(OtherSource, 20)));
+    ExerciseNestedValidSearch(10, 10, cpnFound, cpnFound, 20, 10, False, OtherModule);
+    AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    ExerciseMixedSearch(True, True, False, False);
+    ExerciseMixedSearch(False, False, False, False);
+    ExerciseMixedSearch(False, True, False, False);
+    ExerciseMixedSearch(True, True, False, True);
+    ExerciseMixedSearch(False, False, False, True);
+    ExerciseMixedSearch(False, True, False, True);
+    AssertEquals(Ord(cpnFound), Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+    AssertEquals(Ord(cnsInvalid),
+      Ord(Module.SelectConfiguredPersonName(Source, '', '', False)));
+    AssertEquals(Ord(cnsNotFound),
+      Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Missing', False)));
+    AssertEquals(Ord(cnsFound),
+      Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Anna', False)));
+    ExerciseMixedSearch(True, True, True, False);
+    ExerciseMixedSearch(False, False, True, False);
+    ExerciseMixedSearch(False, True, True, False);
+    ExerciseDirectMove(False, True, False, 10, '', cpnAmbiguous, cnsUnavailable, 10);
+    ExerciseDirectMove(False, True, False, 20, '', cpnFound, cnsUnavailable, 20);
+    ExerciseDirectMove(False, True, False, 999, '', cpnNotFound, cnsUnavailable, 10);
+    ExerciseDirectMove(False, False, False, 20, '', cpnNotFound, cnsUnavailable, 10);
+    ExerciseDirectMove(False, True, True, 10, '', cpnUnavailable, cnsUnavailable, 10);
+    ExerciseDirectMove(True, False, False, 0, 'Anton', cpnUnavailable, cnsNotFound, 10);
+    ExerciseDirectMove(True, False, False, 0, 'Missing', cpnUnavailable, cnsNotFound, 10);
+    ExerciseDirectMove(True, True, False, 0, 'Anton', cpnUnavailable, cnsFound, 20);
+    ExerciseDirectMove(True, False, True, 0, 'Anton', cpnUnavailable, cnsUnavailable, 10);
+    FreeAndNil(OtherModule);
+    OtherSource := nil;
+    FreeAndNil(Callback);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    AssertEquals(Ord(cpnUnavailable), Ord(SearchWithPreInvalidation(0, False)));
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    Source.DataSet.Close;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+    Source.DataSet.Open;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    Module.CloseDataAccess;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Module.Free;
+    Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    Source := Module.OpenConfiguredPersonSelection;
+    Probe.Free;
+    Probe := TDelayedImageProbe.Create(Module, Source);
+    Probe.Capture;
+    FreeAndNil(Module);
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+  finally
+    Callback.Free;
+    Probe.Free;
+    OtherModule.Free;
+    Module.Free;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      Count := 0;
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+        until FindNext(Entry) <> 0;
+      finally
+        FindClose(Entry);
+      end;
+      AssertEquals(2, Count);
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      RemoveDir(Directory);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredMainSelectionShowsEmptyTable;
+var
+  Id: TGUID;
+  Directory, PersonFile, MarriageFile: string;
+  PersonBefore, MarriageBefore, After: TMemoryStream;
+  DataModule: TGenealogyDataModule;
+  MainForm: TForm1;
+  Details: TMemo;
+  Entry: TSearchRec;
+  Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-empty-selection-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  PersonFile := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  MarriageFile := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  WriteSyntheticPreviewTable(PersonFile, '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(MarriageFile);
+  PersonBefore := TMemoryStream.Create;
+  MarriageBefore := TMemoryStream.Create;
+  After := TMemoryStream.Create;
+  try
+    PersonBefore.LoadFromFile(PersonFile);
+    MarriageBefore.LoadFromFile(MarriageFile);
+    DataModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    try
+      MainForm := TForm1.Create(nil);
+      try
+        MainForm.PersonSelectionFrame.BindReadOnlySelection(
+          DataModule.OpenConfiguredPersonSelection);
+        MainForm.PersonDetailsFrame.BindReadOnlySelection(
+          DataModule.OpenConfiguredPersonSelection);
+        Details := MainForm.PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+        AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
+        AssertTrue(MainForm.PersonSelectionFrame.DBGrid1.DataSource.DataSet.IsEmpty);
+        AssertTrue(MainForm.PersonSelectionFrame.DBGrid1.ReadOnly);
+      finally
+        MainForm.Free;
+      end;
+    finally
+      DataModule.Free;
+    end;
+    After.LoadFromFile(PersonFile);
+    AssertEquals(PersonBefore.Size, After.Size);
+    AssertTrue(CompareMem(PersonBefore.Memory, After.Memory, PersonBefore.Size));
+    After.Clear;
+    After.LoadFromFile(MarriageFile);
+    AssertEquals(MarriageBefore.Size, After.Size);
+    AssertTrue(CompareMem(MarriageBefore.Memory, After.Memory, MarriageBefore.Size));
+    Count := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals(2, Count);
+  finally
+    PersonBefore.Free;
+    MarriageBefore.Free;
+    After.Free;
+    DeleteFile(PersonFile);
+    DeleteFile(MarriageFile);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PersonSelectionLoadsFromReadOnlyDataModule;
+var
+  Id: TGUID;
+  Directory, Path: string;
+  DataModule: TGenealogyDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+  Before, After, MarriageBefore, SourceBefore: TMemoryStream;
+  FileNames: array[0..2] of string;
+  Entry: TSearchRec;
+  Count: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-datamodule-selection-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Path := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  FileNames[0] := Path;
+  FileNames[1] := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  FileNames[2] := IncludeTrailingPathDelimiter(Directory) + 'sour2.DB';
+  WriteSyntheticMarriageTable(FileNames[1]);
+  WriteSyntheticSourceTable(FileNames[2], $16, 4);
+  Before := TMemoryStream.Create;
+  After := TMemoryStream.Create;
+  MarriageBefore := TMemoryStream.Create;
+  SourceBefore := TMemoryStream.Create;
+  try
+    WriteSyntheticPreviewTable(Path);
+    Before.LoadFromFile(Path);
+    MarriageBefore.LoadFromFile(FileNames[1]);
+    SourceBefore.LoadFromFile(FileNames[2]);
+    DataModule := TGenealogyDataModule.Create(nil);
+    try
+      DataModule.InitializeReadOnlyPersonSelection(Directory);
+      AssertTrue(DataModule.PreviewPersonQuery.Active);
+      AssertTrue(DataModule.PreviewPersonQuery.ReadOnly);
+      AssertNotNull(DataModule.PreviewPersonQuery.FindField('Name'));
+      AssertTrue(DataModule.PreviewMarriageQuery.Active);
+      AssertTrue(DataModule.PreviewMarriageQuery.ReadOnly);
+      AssertTrue(DataModule.PreviewSourceQuery.Active);
+      AssertTrue(DataModule.PreviewSourceQuery.ReadOnly);
+      ReadSearchSnapshotFromDataModule(DataModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals(10, People[0].Number);
+      AssertEquals('Alpha', People[0].Surname);
+      AssertEquals('Anna', People[0].GivenNames);
+      AssertEquals('1980', People[0].BirthYear);
+      AssertTrue(PartnershipsAvailable);
+      AssertTrue(SourceMetadataAvailable);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals(20, People[0].Partnerships[0].PartnerNumber);
+      AssertEquals('Ehe', People[0].Partnerships[0].Kind);
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      AssertEquals('Quelle A', People[0].Partnerships[0].MarriageSource);
+      AssertEquals(2, People[0].Partnerships[0].MarriageSourceMatchCount);
+      AssertEquals('EARLY',
+        People[0].Partnerships[0].MarriageSourceAbbreviation);
+    finally
+      DataModule.Free;
+    end;
+    Count := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals(3, Count);
+    for Count := Low(FileNames) to High(FileNames) do
+    begin
+      After.Clear;
+      After.LoadFromFile(FileNames[Count]);
+      case Count of
+        0:
+          begin
+            AssertEquals(Before.Size, After.Size);
+            AssertTrue(CompareMem(Before.Memory, After.Memory, Before.Size));
+          end;
+        1:
+          begin
+            AssertEquals(MarriageBefore.Size, After.Size);
+            AssertTrue(CompareMem(MarriageBefore.Memory, After.Memory,
+              MarriageBefore.Size));
+          end;
+        2:
+          begin
+            AssertEquals(SourceBefore.Size, After.Size);
+            AssertTrue(CompareMem(SourceBefore.Memory, After.Memory,
+              SourceBefore.Size));
+          end;
+      end;
+    end;
+  finally
+    SourceBefore.Free;
+    MarriageBefore.Free;
+    After.Free;
+    Before.Free;
+    DeleteFile(Path);
+    DeleteFile(FileNames[1]);
+    DeleteFile(FileNames[2]);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewInitializationCharacterizesBetweenQueryReplacement;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directories: array[0..1] of string;
+  Before: array[0..1, 0..2] of TMemoryStream;
+  After: TMemoryStream;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule, Baseline: TGenealogyDataModule;
+  Candidate: TPreviewInstrumentedDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  I, J, Scenario: Integer;
+  TargetFile, ReplacementFile, OriginalFile, LockPath, Outcome: string;
+  OriginalMoved, ReplacementMoved: Boolean;
+
+  procedure CheckInventoryAndBytes(const Directory: string; Index: Integer);
+  var
+    EntryIndex: Integer;
+  begin
+    Inventory.Clear;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files or locks in synthetic directory.', 3,
+      Inventory.Count);
+    for EntryIndex := 0 to 2 do
+    begin
+      AssertTrue('Missing synthetic file ' + Names[EntryIndex],
+        Inventory.IndexOf(Names[EntryIndex]) >= 0);
+      After.Clear;
+      After.LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+        Names[EntryIndex]);
+      AssertEquals('Synthetic file size changed.',
+        Before[Index, EntryIndex].Size, After.Size);
+      AssertTrue('Synthetic file bytes changed.',
+        CompareMem(Before[Index, EntryIndex].Memory, After.Memory, After.Size));
+    end;
+  end;
+
+  procedure CheckSnapshot(Module: TGenealogyDataModule;
+    const Surname, Year: string);
+  begin
+    ReadSearchSnapshotFromDataModule(Module, People,
+      PartnershipsAvailable, SourceMetadataAvailable);
+    AssertEquals(1, Length(People));
+    AssertEquals(Surname, People[0].Surname);
+    AssertTrue(PartnershipsAvailable);
+    AssertTrue(SourceMetadataAvailable);
+    AssertEquals(1, Length(People[0].Partnerships));
+    AssertEquals(Year, People[0].Partnerships[0].Year);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directories[0] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-preview-a-' + GUIDToString(Id);
+  Directories[1] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-preview-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directories[0]));
+  AssertTrue(CreateDir(Directories[1]));
+  TargetFile := IncludeTrailingPathDelimiter(Directories[0]) + 'MRG.DB';
+  ReplacementFile := IncludeTrailingPathDelimiter(Directories[1]) + 'MRG.DB';
+  OriginalFile := IncludeTrailingPathDelimiter(Directories[0]) + 'original.db';
+  LockPath := TargetFile + '.dbparadox.lock';
+  OriginalMoved := False;
+  ReplacementMoved := False;
+  for I := 0 to 1 do
+    for J := 0 to 2 do
+      Before[I, J] := nil;
+  After := nil;
+  Inventory := nil;
+  Session := nil;
+  Baseline := nil;
+  Candidate := nil;
+  try
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[0]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[1]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Beta');
+    WriteSyntheticMarriageTable(TargetFile, '1950');
+    WriteSyntheticMarriageTable(ReplacementFile, '1965');
+    for I := 0 to 1 do
+    begin
+      WriteSyntheticSourceTable(IncludeTrailingPathDelimiter(Directories[I]) +
+        'sour2.DB', $16, 4);
+      for J := 0 to 2 do
+      begin
+        Before[I, J] := TMemoryStream.Create;
+        Before[I, J].LoadFromFile(IncludeTrailingPathDelimiter(Directories[I]) +
+          Names[J]);
+      end;
+    end;
+    After := TMemoryStream.Create;
+    Inventory := TStringList.Create;
+    for I := 0 to 1 do
+    begin
+      CheckInventoryAndBytes(Directories[I], I);
+      Baseline := TGenealogyDataModule.CreateNew(nil);
+      try
+        Baseline.InitializeReadOnlyPersonSelection(Directories[I]);
+        if I = 0 then CheckSnapshot(Baseline, 'Alpha', '1950')
+        else CheckSnapshot(Baseline, 'Beta', '1965');
+      finally
+        FreeAndNil(Baseline);
+      end;
+    end;
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directories[0]);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    for Scenario := 0 to 3 do
+    begin
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      if Scenario = 3 then Candidate.Mode := 4
+      else Candidate.Mode := Scenario;
+      Candidate.TargetFile := TargetFile;
+      Candidate.ReplacementFile := ReplacementFile;
+      Candidate.OriginalFile := OriginalFile;
+      Outcome := 'opened';
+      try
+        Candidate.InitializeReadOnlyPersonSelection(Directories[0]);
+      except
+        on E: EPreviewSyntheticRefusal do Outcome := 'refused';
+        on E: EPreviewSyntheticFailure do Outcome := 'injected-failure';
+      end;
+      OriginalMoved := Candidate.OriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
+      AssertEquals('The person-open seam must run exactly once.', 1,
+        Candidate.CallbackCount);
+      AssertTrue('The seam must run after person open and before marriage open.',
+        Candidate.SawBoundary);
+      if Scenario = 0 then
+      begin
+        AssertEquals('opened', Outcome);
+        CheckSnapshot(Candidate, 'Alpha', '1950');
+      end
+      else if Scenario in [1, 3] then
+      begin
+        if Scenario = 3 then
+        begin
+          AssertTrue('The writer lock must be held during the moves.',
+            Candidate.LockHeldDuringMoves);
+          AssertTrue('The writer lock must be released before marriage open.',
+            Candidate.LockReleased and (Candidate.WriterLock = nil));
+          AssertTrue('The synthetic lock artifact must exist.',
+            FileExists(LockPath));
+          After.Clear;
+          After.LoadFromFile(LockPath);
+          AssertEquals('The released lock file must be empty.', 0, After.Size);
+        end;
+        if Outcome = 'opened' then
+        begin
+          AssertTrue(Candidate.OriginalMoved and Candidate.ReplacementMoved);
+          CheckSnapshot(Candidate, 'Alpha', '1965');
+        end
+        else
+        begin
+          AssertEquals('refused', Outcome);
+          AssertFalse(Candidate.PreviewPersonQuery.Active);
+          AssertTrue(Candidate.PreviewPersonQuery.SQLConnection = nil);
+          AssertTrue(Candidate.PreviewPersonQuery.SQLTransaction = nil);
+        end;
+      end
+      else
+      begin
+        AssertEquals('injected-failure', Outcome);
+        AssertTrue(Candidate.PreviewPersonQuery = nil);
+        AssertTrue(Candidate.PreviewMarriageQuery = nil);
+      end;
+      AssertTrue('The old session must remain active.',
+        Session.ActiveDataModule = OldModule);
+      CheckSnapshot(OldModule, 'Alpha', '1950');
+      WriteLn(StdErr, 'Preview between-query replacement: scenario=', Scenario,
+        ' outcome=', Outcome, ' original_moved=', OriginalMoved,
+        ' replacement_moved=', ReplacementMoved,
+        ' attempt_error=', Candidate.AttemptError);
+      FreeAndNil(Candidate);
+      if ReplacementMoved then
+      begin
+        AssertTrue('Could not restore synthetic replacement.',
+          RenameFile(TargetFile, ReplacementFile));
+        ReplacementMoved := False;
+      end;
+      if OriginalMoved then
+      begin
+        AssertTrue('Could not restore synthetic original.',
+          RenameFile(OriginalFile, TargetFile));
+        OriginalMoved := False;
+      end;
+      if Scenario = 3 then
+        AssertTrue('Could not remove synthetic lock artifact.',
+          DeleteFile(LockPath));
+      for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+    end;
+    FreeAndNil(Session);
+    for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+  finally
+    if Candidate <> nil then
+    begin
+      OriginalMoved := Candidate.OriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
+    end;
+    Candidate.Free;
+    Baseline.Free;
+    Session.Free;
+    if ReplacementMoved and not RenameFile(TargetFile, ReplacementFile) then
+      raise Exception.Create('Could not restore synthetic replacement.');
+    if OriginalMoved and not RenameFile(OriginalFile, TargetFile) then
+      raise Exception.Create('Could not restore synthetic original.');
+    if FileExists(LockPath) and not DeleteFile(LockPath) then
+      raise Exception.Create('Could not remove synthetic lock artifact.');
+    Inventory.Free;
+    After.Free;
+    for I := 0 to 1 do
+      for J := 0 to 2 do Before[I, J].Free;
+    if FileExists(OriginalFile) and not DeleteFile(OriginalFile) then
+      raise Exception.Create('Could not remove retained synthetic table.');
+    for I := 0 to 1 do
+    begin
+      for J := 0 to 2 do
+        if FileExists(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) and
+          not DeleteFile(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) then
+          raise Exception.Create('Could not remove synthetic preview file.');
+      if not RemoveDir(Directories[I]) then
+        raise Exception.Create('Could not remove synthetic preview directory.');
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewInitializationRejectsLockBetweenQueryOpens;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directories: array[0..1] of string;
+  Before: array[0..1, 0..2] of TMemoryStream;
+  After: TMemoryStream;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule, RetryModule: TGenealogyDataModule;
+  Candidate: TPreviewInstrumentedDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable, Rejected: Boolean;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  I, J: Integer;
+  LockPath: string;
+
+  procedure CheckInventoryAndBytes(const Directory: string; Index: Integer);
+  var
+    EntryIndex: Integer;
+  begin
+    Inventory.Clear;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files or locks in synthetic directory.', 3,
+      Inventory.Count);
+    for EntryIndex := 0 to 2 do
+    begin
+      AssertTrue('Missing synthetic file ' + Names[EntryIndex],
+        Inventory.IndexOf(Names[EntryIndex]) >= 0);
+      After.Clear;
+      After.LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+        Names[EntryIndex]);
+      AssertEquals('Synthetic file size changed.',
+        Before[Index, EntryIndex].Size, After.Size);
+      AssertTrue('Synthetic file bytes changed.',
+        CompareMem(Before[Index, EntryIndex].Memory, After.Memory, After.Size));
+    end;
+  end;
+
+  procedure CheckSnapshot(Module: TGenealogyDataModule;
+    const Surname, Year: string);
+  begin
+    ReadSearchSnapshotFromDataModule(Module, People,
+      PartnershipsAvailable, SourceMetadataAvailable);
+    AssertEquals(1, Length(People));
+    AssertEquals(Surname, People[0].Surname);
+    AssertTrue(PartnershipsAvailable);
+    AssertTrue(SourceMetadataAvailable);
+    AssertEquals(1, Length(People[0].Partnerships));
+    AssertEquals(Year, People[0].Partnerships[0].Year);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directories[0] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-lock-a-' + GUIDToString(Id);
+  Directories[1] := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-lock-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directories[0]));
+  AssertTrue(CreateDir(Directories[1]));
+  LockPath := IncludeTrailingPathDelimiter(Directories[1]) +
+    'MRG.DB.dbparadox.lock';
+  for I := 0 to 1 do
+    for J := 0 to 2 do Before[I, J] := nil;
+  After := nil;
+  Inventory := nil;
+  Session := nil;
+  Candidate := nil;
+  RetryModule := nil;
+  try
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[0]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticPreviewTable(IncludeTrailingPathDelimiter(Directories[1]) +
+      'AWD.DB', '1980', '', '', 'DBWINUS0', 'Beta');
+    WriteSyntheticMarriageTable(IncludeTrailingPathDelimiter(Directories[0]) +
+      'MRG.DB', '1950');
+    WriteSyntheticMarriageTable(IncludeTrailingPathDelimiter(Directories[1]) +
+      'MRG.DB', '1965');
+    for I := 0 to 1 do
+    begin
+      WriteSyntheticSourceTable(IncludeTrailingPathDelimiter(Directories[I]) +
+        'sour2.DB', $16, 4);
+      for J := 0 to 2 do
+      begin
+        Before[I, J] := TMemoryStream.Create;
+        Before[I, J].LoadFromFile(IncludeTrailingPathDelimiter(Directories[I]) +
+          Names[J]);
+      end;
+    end;
+    After := TMemoryStream.Create;
+    Inventory := TStringList.Create;
+    for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directories[0]);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    RetryModule := TGenealogyDataModule.CreateNew(nil);
+    RetryModule.InitializeReadOnlyPersonSelection(Directories[1]);
+    CheckSnapshot(RetryModule, 'Beta', '1965');
+    FreeAndNil(RetryModule);
+
+    Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+    Candidate.Armed := True;
+    Candidate.Mode := 3;
+    Candidate.TargetFile := IncludeTrailingPathDelimiter(Directories[1]) +
+      'MRG.DB';
+    Rejected := False;
+    try
+      Candidate.InitializeReadOnlyPersonSelection(Directories[1]);
+    except
+      on EDBParadoxFamilyLockError do Rejected := True;
+    end;
+    AssertEquals(1, Candidate.CallbackCount);
+    AssertTrue('The lock must be acquired between the query opens.',
+      Candidate.SawBoundary);
+    AssertTrue('The writer lock must be held.', (Candidate.WriterLock <> nil)
+      and Candidate.WriterLock.Locked);
+    AssertTrue('Preview initialization must reject the writer lock.', Rejected);
+    AssertTrue('The opened person query must be closed on failure.',
+      Candidate.PreviewPersonQuery <> nil);
+    AssertFalse(Candidate.PreviewPersonQuery.Active);
+    AssertTrue(Candidate.PreviewPersonQuery.SQLConnection = nil);
+    AssertTrue(Candidate.PreviewPersonQuery.SQLTransaction = nil);
+    AssertTrue(Candidate.PreviewMarriageQuery = nil);
+    AssertTrue('The old session must remain active.',
+      Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    AssertTrue('The synthetic lock artifact must exist.', FileExists(LockPath));
+
+    FreeAndNil(Candidate.WriterLock);
+    After.Clear;
+    After.LoadFromFile(LockPath);
+    AssertEquals('The released lock file must be empty.', 0, After.Size);
+    RetryModule := TGenealogyDataModule.CreateNew(nil);
+    RetryModule.InitializeReadOnlyPersonSelection(Directories[1]);
+    CheckSnapshot(RetryModule, 'Beta', '1965');
+    FreeAndNil(RetryModule);
+    AssertTrue('The released lock artifact must remain empty.',
+      FileExists(LockPath));
+    After.Clear;
+    After.LoadFromFile(LockPath);
+    AssertEquals(0, After.Size);
+    AssertTrue(DeleteFile(LockPath));
+    FreeAndNil(Candidate);
+    FreeAndNil(Session);
+    for I := 0 to 1 do CheckInventoryAndBytes(Directories[I], I);
+  finally
+    Candidate.Free;
+    RetryModule.Free;
+    Session.Free;
+    Inventory.Free;
+    After.Free;
+    for I := 0 to 1 do
+      for J := 0 to 2 do Before[I, J].Free;
+    if FileExists(LockPath) and not DeleteFile(LockPath) then
+      raise Exception.Create('Could not remove synthetic lock artifact.');
+    for I := 0 to 1 do
+    begin
+      for J := 0 to 2 do
+        if FileExists(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) and
+          not DeleteFile(IncludeTrailingPathDelimiter(Directories[I]) + Names[J]) then
+          raise Exception.Create('Could not remove synthetic preview file.');
+      if not RemoveDir(Directories[I]) then
+        raise Exception.Create('Could not remove synthetic preview directory.');
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewExistingReadLocksCharacterizeLease;
+const
+  Names: array[0..2] of string = ('AWD.DB', 'MRG.DB', 'sour2.DB');
+var
+  Id: TGUID;
+  Directory, Paths, ReplacementPath, SavedTablePath, Outcome: string;
+  Before: array[0..2] of TMemoryStream;
+  Locks: array[0..2] of TDBParadoxFamilyLock;
+  Writer: TDBParadoxFamilyLock;
+  Candidate: TPreviewInstrumentedDataModule;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule: TGenealogyDataModule;
+  After, ReplacementBefore: TMemoryStream;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable, Refused, OptionalMoved,
+    LockMoved, TableMoved, ReplacementMoved: Boolean;
+  I: Integer;
+
+  function TablePath(Index: Integer): string;
+  begin
+    Result := IncludeTrailingPathDelimiter(Directory) + Names[Index];
+  end;
+
+  procedure ReleaseLocks;
+  var
+    Index: Integer;
+  begin
+    for Index := High(Locks) downto Low(Locks) do
+      FreeAndNil(Locks[Index]);
+  end;
+
+  procedure AcquireExistingLocks;
+  var
+    Index: Integer;
+  begin
+    try
+      for Index := Low(Locks) to High(Locks) do
+      begin
+        Locks[Index] := TDBParadoxFamilyLock.Create(TablePath(Index), True);
+        if not Locks[Index].Locked then
+          raise EPreviewSyntheticRefusal.Create('Synthetic lock file is absent.');
+      end;
+    except
+      ReleaseLocks;
+      raise;
+    end;
+  end;
+
+  procedure AssertWriterCanLock(Index: Integer);
+  begin
+    Writer := TDBParadoxFamilyLock.Create(TablePath(Index));
+    try
+      AssertTrue(Writer.Locked);
+    finally
+      FreeAndNil(Writer);
+    end;
+  end;
+
+  procedure AssertWriterIsBlocked(Index: Integer);
+  begin
+    Refused := False;
+    try
+      Writer := TDBParadoxFamilyLock.Create(TablePath(Index));
+    except
+      on EDBParadoxFamilyLockError do Refused := True;
+    end;
+    FreeAndNil(Writer);
+    AssertTrue('The held synthetic read lock must exclude the writer.', Refused);
+  end;
+
+  procedure CreateEmptyLockFile(Index: Integer);
+  var
+    Stream: TFileStream;
+  begin
+    Stream := TFileStream.Create(TablePath(Index) + '.dbparadox.lock', fmCreate);
+    Stream.Free;
+  end;
+
+  procedure RestoreMovedLock;
+  var
+    LockPath, SavedPath: string;
+  begin
+    if not LockMoved then Exit;
+    LockPath := TablePath(1) + '.dbparadox.lock';
+    SavedPath := LockPath + '.saved';
+    if FileExists(LockPath) and not DeleteFile(LockPath) then
+      raise Exception.Create('Could not remove synthetic replacement lock.');
+    if not RenameFile(SavedPath, LockPath) then
+      raise Exception.Create('Could not restore synthetic original lock.');
+    LockMoved := False;
+  end;
+
+  procedure RestoreMovedTables;
+  begin
+    if ReplacementMoved then
+    begin
+      if not RenameFile(TablePath(1), ReplacementPath) then
+        raise Exception.Create('Could not restore synthetic replacement table.');
+      ReplacementMoved := False;
+    end;
+    if TableMoved then
+    begin
+      if not RenameFile(SavedTablePath, TablePath(1)) then
+        raise Exception.Create('Could not restore synthetic original table.');
+      TableMoved := False;
+    end;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-read-lease-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  ReplacementPath := IncludeTrailingPathDelimiter(Directory) + 'replacement.db';
+  SavedTablePath := IncludeTrailingPathDelimiter(Directory) + 'original.db';
+  for I := 0 to 2 do
+  begin
+    Before[I] := nil;
+    Locks[I] := nil;
+  end;
+  Candidate := nil;
+  Session := nil;
+  Writer := nil;
+  Inventory := nil;
+  After := nil;
+  ReplacementBefore := nil;
+  OptionalMoved := False;
+  LockMoved := False;
+  TableMoved := False;
+  ReplacementMoved := False;
+  try
+    WriteSyntheticPreviewTable(TablePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticMarriageTable(TablePath(1), '1950');
+    WriteSyntheticMarriageTable(ReplacementPath, '1965');
+    WriteSyntheticSourceTable(TablePath(2), $16, 4);
+    ReplacementBefore := TMemoryStream.Create;
+    ReplacementBefore.LoadFromFile(ReplacementPath);
+    for I := 0 to 2 do
+    begin
+      Before[I] := TMemoryStream.Create;
+      Before[I].LoadFromFile(TablePath(I));
+      CreateEmptyLockFile(I);
+    end;
+    AssertTrue(DeleteFile(TablePath(1) + '.dbparadox.lock'));
+    Refused := False;
+    try
+      AcquireExistingLocks;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('A missing lock file must not count as a lease.', Refused);
+    AssertFalse(FileExists(TablePath(1) + '.dbparadox.lock'));
+    AssertWriterCanLock(0);
+    CreateEmptyLockFile(1);
+
+    Writer := TDBParadoxFamilyLock.Create(TablePath(1));
+    Refused := False;
+    try
+      AcquireExistingLocks;
+    except
+      on EDBParadoxFamilyLockError do Refused := True;
+    end;
+    AssertTrue('A held writer lock must refuse lease acquisition.', Refused);
+    FreeAndNil(Writer);
+    AssertWriterCanLock(0);
+
+    AcquireExistingLocks;
+    try
+      for I := 0 to 2 do AssertWriterIsBlocked(I);
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 5;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.InitializeReadOnlyPersonSelection(Directory);
+      AssertEquals(1, Candidate.CallbackCount);
+      AssertTrue(Candidate.SawBoundary);
+      AssertTrue('The writer must be excluded between the query opens.',
+        Candidate.WriterRejected);
+      ReadSearchSnapshotFromDataModule(Candidate, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertTrue(PartnershipsAvailable);
+      AssertTrue(SourceMetadataAvailable);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      FreeAndNil(Candidate);
+    finally
+      ReleaseLocks;
+    end;
+    for I := 0 to 2 do AssertWriterCanLock(I);
+
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directory);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    After := TMemoryStream.Create;
+    AcquireExistingLocks;
+    try
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 6;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.OriginalFile := TablePath(1) + '.dbparadox.lock.saved';
+      Candidate.InitializeReadOnlyPersonSelection(Directory);
+      LockMoved := Candidate.OriginalMoved;
+      AssertEquals(1, Candidate.CallbackCount);
+      AssertTrue(Candidate.SawBoundary);
+      AssertTrue('The original read lock must remain held.', Locks[1].Locked);
+      AssertTrue('The writer attempt must have exactly one outcome.',
+        Candidate.WriterAcquired xor Candidate.WriterRejected);
+      if LockMoved then
+      begin
+        AssertTrue(FileExists(Candidate.OriginalFile));
+        After.LoadFromFile(Candidate.OriginalFile);
+        AssertEquals(0, After.Size);
+        if Candidate.WriterAcquired then
+        begin
+          AssertTrue(FileExists(TablePath(1) + '.dbparadox.lock'));
+          After.Clear;
+          After.LoadFromFile(TablePath(1) + '.dbparadox.lock');
+          AssertEquals(0, After.Size);
+        end;
+      end
+      else
+        AssertTrue('The original lock must exclude the writer when not moved.',
+          Candidate.WriterRejected);
+      ReadSearchSnapshotFromDataModule(Candidate, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertTrue(PartnershipsAvailable and SourceMetadataAvailable);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      AssertTrue(Session.ActiveDataModule = OldModule);
+      ReadSearchSnapshotFromDataModule(OldModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      WriteLn(StdErr, 'Preview held lock pathname: moved=', LockMoved,
+        ' writer_acquired=', Candidate.WriterAcquired,
+        ' writer_rejected=', Candidate.WriterRejected,
+        ' attempt_error=', Candidate.AttemptError);
+    finally
+      if Candidate <> nil then LockMoved := Candidate.OriginalMoved;
+      FreeAndNil(Candidate);
+      ReleaseLocks;
+      RestoreMovedLock;
+    end;
+
+    AcquireExistingLocks;
+    try
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 7;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.OriginalFile := TablePath(1) + '.dbparadox.lock.saved';
+      Candidate.SavedTableFile := SavedTablePath;
+      Candidate.ReplacementFile := ReplacementPath;
+      Outcome := 'opened';
+      try
+        Candidate.InitializeReadOnlyPersonSelection(Directory);
+      except
+        on EPreviewSyntheticRefusal do Outcome := 'refused-table-move';
+      end;
+      LockMoved := Candidate.OriginalMoved;
+      TableMoved := Candidate.TableOriginalMoved;
+      ReplacementMoved := Candidate.ReplacementMoved;
+      AssertEquals(1, Candidate.CallbackCount);
+      AssertTrue(Candidate.SawBoundary);
+      AssertTrue('The original read lock must remain held.', Locks[1].Locked);
+      AssertTrue('The writer attempt must have exactly one outcome.',
+        Candidate.WriterAcquired xor Candidate.WriterRejected);
+      if Candidate.WriterAcquired then
+        AssertTrue('The new writer lock must be released before marriage open.',
+          Candidate.LockReleased);
+      if LockMoved then
+      begin
+        AssertTrue(FileExists(Candidate.OriginalFile));
+        After.Clear;
+        After.LoadFromFile(Candidate.OriginalFile);
+        AssertEquals(0, After.Size);
+        if Candidate.WriterAcquired then
+        begin
+          AssertTrue(FileExists(TablePath(1) + '.dbparadox.lock'));
+          After.Clear;
+          After.LoadFromFile(TablePath(1) + '.dbparadox.lock');
+          AssertEquals(0, After.Size);
+        end;
+      end;
+      if not LockMoved then
+      begin
+        AssertTrue(Candidate.WriterRejected);
+        AssertFalse(TableMoved or ReplacementMoved);
+      end;
+      if TableMoved then
+        AssertTrue('Table moves must occur under the new writer lock.',
+          LockMoved and Candidate.WriterAcquired and
+          Candidate.LockHeldDuringMoves);
+      if ReplacementMoved then
+        AssertTrue(TableMoved);
+      if Outcome = 'opened' then
+      begin
+        ReadSearchSnapshotFromDataModule(Candidate, People,
+          PartnershipsAvailable, SourceMetadataAvailable);
+        AssertEquals(1, Length(People));
+        AssertEquals('Alpha', People[0].Surname);
+        AssertTrue(PartnershipsAvailable and SourceMetadataAvailable);
+        AssertEquals(1, Length(People[0].Partnerships));
+        if ReplacementMoved then
+          AssertEquals('1965', People[0].Partnerships[0].Year)
+        else
+          AssertEquals('1950', People[0].Partnerships[0].Year);
+      end
+      else
+      begin
+        AssertEquals('refused-table-move', Outcome);
+        AssertFalse(Candidate.PreviewPersonQuery.Active);
+        AssertTrue(Candidate.PreviewPersonQuery.SQLConnection = nil);
+        AssertTrue(Candidate.PreviewPersonQuery.SQLTransaction = nil);
+      end;
+      AssertTrue(Session.ActiveDataModule = OldModule);
+      ReadSearchSnapshotFromDataModule(OldModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertEquals(1, Length(People[0].Partnerships));
+      AssertEquals('1950', People[0].Partnerships[0].Year);
+      WriteLn(StdErr, 'Preview replaced lock and table: outcome=', Outcome,
+        ' lock_moved=', LockMoved, ' writer_acquired=', Candidate.WriterAcquired,
+        ' table_moved=', TableMoved, ' replacement_moved=', ReplacementMoved,
+        ' attempt_error=', Candidate.AttemptError);
+    finally
+      if Candidate <> nil then
+      begin
+        LockMoved := Candidate.OriginalMoved;
+        TableMoved := Candidate.TableOriginalMoved;
+        ReplacementMoved := Candidate.ReplacementMoved;
+      end;
+      FreeAndNil(Candidate);
+      ReleaseLocks;
+      RestoreMovedTables;
+      RestoreMovedLock;
+    end;
+    FreeAndNil(Session);
+    for I := 0 to 2 do AssertWriterCanLock(I);
+
+    OptionalMoved := RenameFile(TablePath(2), TablePath(2) + '.saved');
+    AssertTrue('Could not set up the missing optional source.', OptionalMoved);
+    AcquireExistingLocks;
+    try
+      AssertWriterIsBlocked(2);
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 5;
+      Candidate.TargetFile := TablePath(1);
+      Candidate.InitializeReadOnlyPersonSelection(Directory);
+      AssertTrue(Candidate.SawBoundary and Candidate.WriterRejected);
+      ReadSearchSnapshotFromDataModule(Candidate, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Alpha', People[0].Surname);
+      AssertTrue(PartnershipsAvailable);
+      AssertFalse(SourceMetadataAvailable);
+      FreeAndNil(Candidate);
+    finally
+      ReleaseLocks;
+    end;
+    AssertTrue('Could not restore the synthetic optional source.',
+      RenameFile(TablePath(2) + '.saved', TablePath(2)));
+    OptionalMoved := False;
+    for I := 0 to 2 do AssertWriterCanLock(I);
+
+    Inventory := TStringList.Create;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files in synthetic directory.', 7, Inventory.Count);
+    AssertTrue(Inventory.IndexOf('replacement.db') >= 0);
+    After.Clear;
+    After.LoadFromFile(ReplacementPath);
+    AssertEquals(ReplacementBefore.Size, After.Size);
+    AssertTrue(CompareMem(ReplacementBefore.Memory, After.Memory, After.Size));
+    for I := 0 to 2 do
+    begin
+      AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
+      AssertTrue(Inventory.IndexOf(Names[I] + '.dbparadox.lock') >= 0);
+      After.Clear;
+      After.LoadFromFile(TablePath(I));
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, After.Size));
+      After.Clear;
+      After.LoadFromFile(TablePath(I) + '.dbparadox.lock');
+      AssertEquals('The synthetic lock file must remain empty.', 0, After.Size);
+    end;
+  finally
+    if Candidate <> nil then
+      if Candidate.Mode in [6, 7] then
+      begin
+        LockMoved := Candidate.OriginalMoved;
+        TableMoved := Candidate.TableOriginalMoved;
+        ReplacementMoved := Candidate.ReplacementMoved;
+      end;
+    Candidate.Free;
+    Session.Free;
+    Writer.Free;
+    ReleaseLocks;
+    RestoreMovedTables;
+    RestoreMovedLock;
+    if OptionalMoved and
+      not RenameFile(TablePath(2) + '.saved', TablePath(2)) then
+      raise Exception.Create('Could not restore the synthetic optional source.');
+    Inventory.Free;
+    After.Free;
+    ReplacementBefore.Free;
+    for I := 0 to 2 do Before[I].Free;
+    for I := 0 to 2 do
+    begin
+      Paths := TablePath(I) + '.dbparadox.lock';
+      if FileExists(Paths) and not DeleteFile(Paths) then
+        raise Exception.Create('Could not remove synthetic lock file.');
+      Paths := TablePath(I);
+      if FileExists(Paths) and not DeleteFile(Paths) then
+        raise Exception.Create('Could not remove synthetic preview file.');
+    end;
+    if FileExists(ReplacementPath) and not DeleteFile(ReplacementPath) then
+      raise Exception.Create('Could not remove synthetic replacement table.');
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove synthetic preview directory.');
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.
+  PreviewCanObserveBetweenCooperativeFamilyUpdates;
+const
+  ProbeVariable = 'AHNWIN52_SYNTHETIC_TENANT_PROBE';
+  OutcomeVariable = 'AHNWIN52_SYNTHETIC_TENANT_OUTCOME';
+  DirectoryPrefix = 'ahnwin-family-sequence-';
+  Names: array[0..4] of string =
+    ('AWD.DB', 'MRG.DB', 'sour2.DB', 'new-person.db', 'new-marriage.db');
+var
+  Id: TGUID;
+  Directory, Path, TenantAnchor, PendingMarker, Expected, ResultPath,
+    DirectoryName: string;
+  Authorization, PublicationData: RawByteString;
+  Before: array[0..4] of TMemoryStream;
+  Readers: array[0..2] of TDBParadoxFamilyLock;
+  OriginalMoved, ReplacementMoved: array[0..1] of Boolean;
+  Writer, TenantWriter, TenantReader: TDBParadoxFamilyLock;
+  Candidate: TPreviewInstrumentedDataModule;
+  Session: TGenealogyTenantSession;
+  Prepared, OldModule, FinalModule: TGenealogyDataModule;
+  After, AlternativeBefore: TMemoryStream;
+  Inventory, RecordLines, VariantLines: TStringList;
+  Entry: TSearchRec;
+  ProbeProcess: TProcess;
+  Stream, PublicationStream: TFileStream;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable, FirstDone, SecondDone,
+    Refused, Failed, Interrupted, InterruptionAttempted, ChildRestored: Boolean;
+  I, MoveError: Integer;
+
+  function FilePath(Index: Integer): string;
+  begin
+    Result := IncludeTrailingPathDelimiter(Directory) + Names[Index];
+  end;
+
+  function SavedPath(Index: Integer): string;
+  begin
+    Result := FilePath(Index) + '.saved';
+  end;
+
+  procedure ReleaseReaders;
+  var
+    Index: Integer;
+  begin
+    for Index := High(Readers) downto Low(Readers) do
+      FreeAndNil(Readers[Index]);
+  end;
+
+  function ReplaceUnderFamilyLock(Index: Integer): Boolean;
+  begin
+    Result := False;
+    Writer := TDBParadoxFamilyLock.Create(FilePath(Index));
+    try
+      AssertTrue(Writer.Locked);
+      OriginalMoved[Index] := RenameFile(FilePath(Index), SavedPath(Index));
+      if not OriginalMoved[Index] then
+      begin
+        MoveError := GetLastOSError;
+        Exit;
+      end;
+      ReplacementMoved[Index] := RenameFile(FilePath(Index + 3), FilePath(Index));
+      if not ReplacementMoved[Index] then
+      begin
+        MoveError := GetLastOSError;
+        Exit;
+      end;
+      Result := True;
+    finally
+      FreeAndNil(Writer);
+    end;
+  end;
+
+  procedure RestoreTables(InjectFailure: Boolean = False);
+  var
+    Index: Integer;
+  begin
+    for Index := 1 downto 0 do
+    begin
+      if ReplacementMoved[Index] then
+      begin
+        if not RenameFile(FilePath(Index), FilePath(Index + 3)) then
+        begin
+          WriteLn(StdErr, 'Synthetic replacement restore refused: error=',
+            GetLastOSError);
+          raise Exception.Create('Could not restore synthetic replacement.');
+        end;
+        ReplacementMoved[Index] := False;
+        if InjectFailure and (Index = 0) then
+          raise EPreviewSyntheticFailure.Create('Synthetic partial restore failure.');
+      end;
+      if OriginalMoved[Index] then
+      begin
+        if not RenameFile(SavedPath(Index), FilePath(Index)) then
+        begin
+          WriteLn(StdErr, 'Synthetic original restore refused: error=',
+            GetLastOSError);
+          raise Exception.Create('Could not restore synthetic original.');
+        end;
+        OriginalMoved[Index] := False;
+      end;
+    end;
+  end;
+
+  procedure CheckSnapshot(Module: TGenealogyDataModule;
+    const Surname, MarriageYear: string);
+  begin
+    ReadSearchSnapshotFromDataModule(Module, People,
+      PartnershipsAvailable, SourceMetadataAvailable);
+    AssertEquals(1, Length(People));
+    AssertEquals(Surname, People[0].Surname);
+    AssertTrue(PartnershipsAvailable and SourceMetadataAvailable);
+    AssertEquals(1, Length(People[0].Partnerships));
+    AssertEquals(MarriageYear, People[0].Partnerships[0].Year);
+  end;
+
+  function AcquireTenantReader: TDBParadoxFamilyLock;
+  begin
+    Result := TDBParadoxFamilyLock.Create(TenantAnchor, True);
+    if not Result.Locked then
+    begin
+      FreeAndNil(Result);
+      raise EPreviewSyntheticRefusal.Create('Synthetic tenant anchor is absent.');
+    end;
+  end;
+
+  function AcquireCleanTenantReader: TDBParadoxFamilyLock;
+  begin
+    Result := AcquireTenantReader;
+    if FileExists(PendingMarker) then
+    begin
+      FreeAndNil(Result);
+      raise EPreviewSyntheticRefusal.Create('Synthetic operation is incomplete.');
+    end;
+  end;
+
+  procedure VerifyRestoredTables(WithRecord: Boolean = False);
+  var
+    Index: Integer;
+    Restored: TMemoryStream;
+    Found: TStringList;
+    Item: TSearchRec;
+  begin
+    Restored := TMemoryStream.Create;
+    Found := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      if WithRecord then
+      begin
+        AssertEquals('The restored fixture must contain only expected files.',
+          11, Found.Count);
+        AssertTrue(Found.IndexOf('tenant-operation.record') >= 0);
+      end
+      else
+        AssertEquals('The restored fixture must contain only expected files.',
+          10, Found.Count);
+      AssertTrue(Found.IndexOf('tenant-operation.pending') >= 0);
+      AssertTrue(Found.IndexOf('tenant-operation.dbparadox.lock') >= 0);
+      for Index := 0 to 4 do
+      begin
+        AssertTrue(Found.IndexOf(Names[Index]) >= 0);
+        if Index <= 2 then
+          AssertTrue(Found.IndexOf(Names[Index] + '.dbparadox.lock') >= 0);
+        Restored.Clear;
+        Restored.LoadFromFile(FilePath(Index));
+        AssertEquals(Before[Index].Size, Restored.Size);
+        AssertTrue(CompareMem(Before[Index].Memory, Restored.Memory,
+          Restored.Size));
+      end;
+    finally
+      Found.Free;
+      Restored.Free;
+    end;
+  end;
+
+  procedure CheckFixtureFile(const APath: string; AExpected: TMemoryStream);
+  var
+    Actual: TMemoryStream;
+  begin
+    Actual := TMemoryStream.Create;
+    try
+      Actual.LoadFromFile(APath);
+      AssertEquals(AExpected.Size, Actual.Size);
+      AssertTrue(CompareMem(AExpected.Memory, Actual.Memory, Actual.Size));
+    finally
+      Actual.Free;
+    end;
+  end;
+
+  function RecordLine(const Role, RecordName, APath: string): string;
+  var
+    Data: TFileStream;
+    Size: Int64;
+  begin
+    Data := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
+    try
+      Size := Data.Size;
+    finally
+      Data.Free;
+    end;
+    Result := Role + '=' + RecordName + '|' + IntToStr(Size) + '|' +
+      MD5Print(MD5File(APath));
+  end;
+
+  function SyntheticRecordIsValid: Boolean;
+  var
+    Found, Lines: TStringList;
+    Item: TSearchRec;
+    Index: Integer;
+  begin
+    Result := False;
+    Found := TStringList.Create;
+    Lines := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      if (Found.Count <> 11) or (Found.IndexOf(Names[0]) >= 0) or
+        (Found.IndexOf('AWD.DB.saved') < 0) or
+        (Found.IndexOf('tenant-operation.pending') < 0) or
+        (Found.IndexOf('tenant-operation.record') < 0) or
+        (Found.IndexOf('tenant-operation.dbparadox.lock') < 0) then Exit;
+      for Index := 1 to 4 do
+        if Found.IndexOf(Names[Index]) < 0 then Exit;
+      for Index := 0 to 2 do
+        if Found.IndexOf(Names[Index] + '.dbparadox.lock') < 0 then Exit;
+      Lines.LoadFromFile(TenantAnchor + '.record');
+      if Lines.Count <> 7 then Exit;
+      if (Lines[0] <> 'AW52-SYNTHETIC-OP-1') or
+        (Lines[1] <> 'operation=' + GUIDToString(Id)) then Exit;
+      if Lines[2] <> RecordLine('original', 'AWD.DB.saved', SavedPath(0)) then Exit;
+      if Lines[3] <> RecordLine('replacement', Names[3], FilePath(3)) then Exit;
+      if Lines[4] <> RecordLine('marriage', Names[1], FilePath(1)) then Exit;
+      if Lines[5] <> RecordLine('source', Names[2], FilePath(2)) then Exit;
+      if Lines[6] <> RecordLine('spare-marriage', Names[4], FilePath(4)) then Exit;
+      Result := True;
+    finally
+      Lines.Free;
+      Found.Free;
+    end;
+  end;
+
+  procedure BuildSyntheticRecord(Lines: TStrings);
+  begin
+    Lines.Add('AW52-SYNTHETIC-OP-1');
+    Lines.Add('operation=' + GUIDToString(Id));
+    Lines.Add(RecordLine('original', 'AWD.DB.saved', FilePath(0)));
+    Lines.Add(RecordLine('replacement', Names[3], FilePath(3)));
+    Lines.Add(RecordLine('marriage', Names[1], FilePath(1)));
+    Lines.Add(RecordLine('source', Names[2], FilePath(2)));
+    Lines.Add(RecordLine('spare-marriage', Names[4], FilePath(4)));
+  end;
+
+  function PublishedRecordIsValid(AfterFirstChange: Boolean;
+    WriterAuthorized: Boolean = True; RestoreAuthorized: Boolean = False): Boolean;
+  var
+    Found, Lines: TStringList;
+    Item: TSearchRec;
+    Index: Integer;
+    OriginalPath, ReplacementPath: string;
+  begin
+    Result := False;
+    Found := TStringList.Create;
+    Lines := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      if AfterFirstChange then
+      begin
+        if (Found.IndexOf(Names[3]) >= 0) or
+          (Found.IndexOf('AWD.DB.saved') < 0) then Exit;
+        if RestoreAuthorized then
+        begin
+          if (Found.Count <> 12) or
+            (Found.IndexOf('restore-authorized') < 0) then Exit;
+        end
+        else if (Found.Count <> 11) or
+          (Found.IndexOf('restore-authorized') >= 0) then Exit;
+        OriginalPath := SavedPath(0);
+        ReplacementPath := FilePath(0);
+      end
+      else
+      begin
+        if (Found.IndexOf(Names[3]) < 0) or
+          (Found.IndexOf('AWD.DB.saved') >= 0) then Exit;
+        if WriterAuthorized then
+        begin
+          if (Found.Count <> 12) or
+            (Found.IndexOf('writer-authorized') < 0) then Exit;
+        end
+        else if (Found.Count <> 11) or
+          (Found.IndexOf('writer-authorized') >= 0) then Exit;
+        OriginalPath := FilePath(0);
+        ReplacementPath := FilePath(3);
+      end;
+      if (Found.IndexOf(Names[0]) < 0) or
+        (Found.IndexOf('tenant-operation.pending') < 0) or
+        (Found.IndexOf('tenant-operation.record') < 0) or
+        (Found.IndexOf('tenant-operation.dbparadox.lock') < 0) then Exit;
+      for Index := 1 to 2 do
+        if Found.IndexOf(Names[Index]) < 0 then Exit;
+      if Found.IndexOf(Names[4]) < 0 then Exit;
+      for Index := 0 to 2 do
+        if Found.IndexOf(Names[Index] + '.dbparadox.lock') < 0 then Exit;
+      Lines.LoadFromFile(TenantAnchor + '.record');
+      if Lines.Count <> 7 then Exit;
+      if (Lines[0] <> 'AW52-SYNTHETIC-OP-1') or
+        (Lines[1] <> 'operation=' + GUIDToString(Id)) then Exit;
+      if Lines[2] <> RecordLine('original', 'AWD.DB.saved', OriginalPath) then Exit;
+      if Lines[3] <> RecordLine('replacement', Names[3], ReplacementPath) then Exit;
+      if Lines[4] <> RecordLine('marriage', Names[1], FilePath(1)) then Exit;
+      if Lines[5] <> RecordLine('source', Names[2], FilePath(2)) then Exit;
+      if Lines[6] <> RecordLine('spare-marriage', Names[4], FilePath(4)) then Exit;
+      Result := True;
+    finally
+      Lines.Free;
+      Found.Free;
+    end;
+  end;
+
+  procedure SaveSyntheticRecord(Lines: TStrings);
+  begin
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        Lines.SaveToFile(TenantAnchor + '.record');
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+  end;
+
+  procedure RemoveSyntheticRecord;
+  begin
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        AssertTrue(DeleteFile(TenantAnchor + '.record'));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+  end;
+
+  procedure ToggleFixtureByte(const APath: string);
+  var
+    Data: TFileStream;
+    Value: Byte;
+  begin
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        Data := TFileStream.Create(APath, fmOpenReadWrite or fmShareExclusive);
+        try
+          AssertTrue(Data.Size > 0);
+          Data.Position := Data.Size - 1;
+          Data.ReadBuffer(Value, 1);
+          Value := Value xor 1;
+          Data.Position := Data.Size - 1;
+          Data.WriteBuffer(Value, 1);
+        finally
+          Data.Free;
+        end;
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+  end;
+
+  procedure InspectPartialInventory(WithAlternative: Boolean);
+  var
+    Found: TStringList;
+    Item: TSearchRec;
+    Index: Integer;
+    Shape, ExpectedShape: string;
+    HasCore: Boolean;
+    Rejected: Boolean;
+  begin
+    Found := TStringList.Create;
+    try
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            Found.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      HasCore := (Found.IndexOf('tenant-operation.pending') >= 0) and
+        (Found.IndexOf('tenant-operation.dbparadox.lock') >= 0) and
+        (Found.IndexOf('AWD.DB.saved') >= 0) and (Found.IndexOf(Names[0]) < 0);
+      for Index := 1 to 4 do
+        HasCore := HasCore and (Found.IndexOf(Names[Index]) >= 0);
+      for Index := 0 to 2 do
+        HasCore := HasCore and
+          (Found.IndexOf(Names[Index] + '.dbparadox.lock') >= 0);
+      Shape := 'unrecognized';
+      if HasCore and (Found.Count = 10) then
+        Shape := 'partial-layout'
+      else if HasCore and (Found.Count = 11) and
+        (Found.IndexOf('alternative.db') >= 0) then
+        Shape := 'ambiguous-extra';
+      if WithAlternative then ExpectedShape := 'ambiguous-extra'
+      else ExpectedShape := 'partial-layout';
+      AssertEquals(ExpectedShape, Shape);
+      Rejected := False;
+      try
+        if FileExists(PendingMarker) then
+          raise EPreviewSyntheticRefusal.Create(
+            'Synthetic inventory has no verified recovery record.');
+      except
+        on EPreviewSyntheticRefusal do Rejected := True;
+      end;
+      AssertTrue('The inventory alone must not authorize recovery.', Rejected);
+    finally
+      Found.Free;
+    end;
+  end;
+
+  procedure AssertTenantWriterCanLock;
+  var
+    Probe: TDBParadoxFamilyLock;
+  begin
+    Probe := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(Probe.Locked);
+    finally
+      Probe.Free;
+    end;
+  end;
+
+  procedure AssertTenantWriterIsBlocked;
+  var
+    Probe: TDBParadoxFamilyLock;
+    Blocked: Boolean;
+  begin
+    Probe := nil;
+    Blocked := False;
+    try
+      try
+        Probe := TDBParadoxFamilyLock.Create(TenantAnchor);
+      except
+        on EDBParadoxFamilyLockError do Blocked := True;
+      end;
+    finally
+      Probe.Free;
+    end;
+    AssertTrue('The tenant reader must exclude the tenant writer.', Blocked);
+  end;
+
+  procedure RunChild(const Outcome: string);
+  var
+    EnvironmentIndex: Integer;
+    AuthPath: string;
+    AuthStream: TFileStream;
+    AuthCreated: Boolean;
+    Token: RawByteString;
+  begin
+    ResultPath := IncludeTrailingPathDelimiter(Directory) + Outcome + '.done';
+    AssertFalse(FileExists(ResultPath));
+    AuthCreated := False;
+    AuthPath := IncludeTrailingPathDelimiter(Directory) + 'restore-authorized';
+    try
+      if (Outcome = 'restore-invalid') or (Outcome = 'restore-attempt') then
+      begin
+        AssertFalse(FileExists(AuthPath));
+        Token := RawByteString(GUIDToString(Id));
+        AuthStream := TFileStream.Create(AuthPath, fmCreate);
+        AuthCreated := True;
+        try
+          AuthStream.WriteBuffer(Token[1], Length(Token));
+        finally
+          AuthStream.Free;
+        end;
+      end;
+      ProbeProcess := TProcess.Create(nil);
+      try
+        ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+        ProbeProcess.Parameters.Add(
+          '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewCanObserveBetweenCooperativeFamilyUpdates');
+        ProbeProcess.Parameters.Add('--format=plain');
+        for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+          ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+        ProbeProcess.Environment.Values[ProbeVariable] := Directory;
+        ProbeProcess.Environment.Values[OutcomeVariable] := Outcome;
+        ProbeProcess.Options := [poWaitOnExit];
+        ProbeProcess.Execute;
+        AssertEquals('The separate tenant-anchor probe failed.', 0,
+          ProbeProcess.ExitStatus);
+        AssertTrue('The selected child test must confirm its result.',
+          FileExists(ResultPath));
+        AssertTrue(DeleteFile(ResultPath));
+      finally
+        FreeAndNil(ProbeProcess);
+      end;
+    finally
+      if AuthCreated and FileExists(AuthPath) and not DeleteFile(AuthPath) then
+        raise Exception.Create('Could not remove synthetic restore authorization.');
+    end;
+  end;
+
+  procedure CheckRejectedRestore;
+  var
+    BeforeNames, AfterNames: TStringList;
+    Copies: array of TMemoryStream;
+    Item: TSearchRec;
+    Index: Integer;
+
+    procedure ReadNames(NamesFound: TStringList);
+    begin
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+        Item) = 0 then
+      try
+        repeat
+          if (Item.Name <> '.') and (Item.Name <> '..') then
+            NamesFound.Add(Item.Name);
+        until FindNext(Item) <> 0;
+      finally
+        FindClose(Item);
+      end;
+      NamesFound.Sort;
+    end;
+
+  begin
+    Copies := nil;
+    BeforeNames := TStringList.Create;
+    AfterNames := TStringList.Create;
+    try
+      ToggleFixtureByte(SavedPath(0));
+      try
+        ReadNames(BeforeNames);
+        AssertEquals(11, BeforeNames.Count);
+        SetLength(Copies, BeforeNames.Count);
+        for Index := 0 to BeforeNames.Count - 1 do
+        begin
+          Copies[Index] := TMemoryStream.Create;
+          Copies[Index].LoadFromFile(IncludeTrailingPathDelimiter(Directory) +
+            BeforeNames[Index]);
+        end;
+        RunChild('restore-invalid');
+        ReadNames(AfterNames);
+        AssertEquals(BeforeNames.Text, AfterNames.Text);
+        for Index := 0 to BeforeNames.Count - 1 do
+          CheckFixtureFile(IncludeTrailingPathDelimiter(Directory) +
+            BeforeNames[Index], Copies[Index]);
+      finally
+        ToggleFixtureByte(SavedPath(0));
+      end;
+    finally
+      for Index := 0 to High(Copies) do Copies[Index].Free;
+      AfterNames.Free;
+      BeforeNames.Free;
+    end;
+  end;
+
+  function RunInterruptedWriter(const WriterMode: string;
+    ExpectPreflightRefusal: Boolean = False): Boolean;
+  var
+    EnvironmentIndex, Status: Integer;
+  begin
+    AssertFalse(FileExists(IncludeTrailingPathDelimiter(Directory) +
+      'writer-interrupted.done'));
+    AssertFalse(FileExists(IncludeTrailingPathDelimiter(Directory) +
+      'writer-refused.done'));
+    Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
+    AssertFalse(FileExists(Path));
+    Authorization := RawByteString(GUIDToString(Id));
+    Stream := TFileStream.Create(Path, fmCreate);
+    try
+      Stream.WriteBuffer(Authorization[1], Length(Authorization));
+    finally
+      Stream.Free;
+    end;
+    ProbeProcess := TProcess.Create(nil);
+    try
+      ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+      ProbeProcess.Parameters.Add(
+        '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewCanObserveBetweenCooperativeFamilyUpdates');
+      ProbeProcess.Parameters.Add('--format=plain');
+      for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+        ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+      ProbeProcess.Environment.Values[ProbeVariable] := Directory;
+      ProbeProcess.Environment.Values[OutcomeVariable] := WriterMode;
+      ProbeProcess.Options := [poWaitOnExit];
+      InterruptionAttempted := True;
+      ProbeProcess.Execute;
+      Status := ProbeProcess.ExitStatus;
+    finally
+      FreeAndNil(ProbeProcess);
+      if FileExists(Path) and not DeleteFile(Path) then
+        raise Exception.Create('Could not remove synthetic writer authorization.');
+    end;
+    OriginalMoved[0] := FileExists(SavedPath(0));
+    ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
+      not FileExists(FilePath(3));
+    if (WriterMode = 'writer-publish-partial') or
+      (WriterMode = 'writer-publish-complete') then
+    begin
+      AssertEquals('The writer must exit during synthetic publication.', 74, Status);
+      AssertFalse(OriginalMoved[0] or ReplacementMoved[0]);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) +
+        'writer-publication.done';
+      AssertTrue(FileExists(ResultPath));
+      AssertTrue(DeleteFile(ResultPath));
+      Result := True;
+      Exit;
+    end;
+    Result := FileExists(IncludeTrailingPathDelimiter(Directory) +
+      'writer-interrupted.done');
+    if Result then
+    begin
+      AssertFalse('Incomplete publication must be refused before mutation.',
+        ExpectPreflightRefusal);
+      AssertEquals('The writer must exit abruptly at the boundary.', 73, Status);
+      AssertTrue(OriginalMoved[0] and ReplacementMoved[0]);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) +
+        'writer-interrupted.done';
+    end
+    else
+    begin
+      AssertEquals('The refused writer probe must exit normally.', 0, Status);
+      if ExpectPreflightRefusal then
+        ResultPath := IncludeTrailingPathDelimiter(Directory) +
+          'writer-record-refused.done'
+      else
+        ResultPath := IncludeTrailingPathDelimiter(Directory) + 'writer-refused.done';
+      AssertTrue('The writer must report the OS refusal.', FileExists(ResultPath));
+    end;
+    AssertTrue(DeleteFile(ResultPath));
+  end;
+
+  procedure VerifyPublicationRefusalAndCleanup;
+  begin
+    AssertFalse(OriginalMoved[0] or ReplacementMoved[0]);
+    AssertTrue(FileExists(PendingMarker));
+    Refused := False;
+    try
+      TenantReader := AcquireCleanTenantReader;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('The marker must block readers after refusal.', Refused);
+    AssertTrue(TenantReader = nil);
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    if FileExists(TenantAnchor + '.record') then RemoveSyntheticRecord;
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(TenantWriter.Locked and Writer.Locked);
+        VerifyRestoredTables;
+        AssertTrue(DeleteFile(PendingMarker));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+    InterruptionAttempted := False;
+  end;
+
+  procedure CheckRefusedPublication;
+  begin
+    AssertFalse('Incomplete publication must not start a family change.',
+      RunInterruptedWriter('writer-record', True));
+    VerifyPublicationRefusalAndCleanup;
+  end;
+
+begin
+  Directory := GetEnvironmentVariable(ProbeVariable);
+  if Directory <> '' then
+  begin
+    Expected := GetEnvironmentVariable(OutcomeVariable);
+    AssertTrue((Expected = 'reader-blocked') or
+      (Expected = 'reader-available') or (Expected = 'reader-failure') or
+      (Expected = 'writer-blocked') or (Expected = 'writer-available') or
+      (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
+      (Expected = 'writer-record') or (Expected = 'writer-publish-partial') or
+      (Expected = 'writer-publish-complete') or (Expected = 'writer-publish-change') or
+      (Expected = 'reader-pending') or
+      (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
+      (Expected = 'record-valid') or (Expected = 'record-invalid') or
+      (Expected = 'published-valid') or (Expected = 'published-invalid') or
+      (Expected = 'publication-partial') or (Expected = 'publication-complete') or
+      (Expected = 'restore-invalid') or (Expected = 'restore-attempt'));
+    Directory := ExpandFileName(Directory);
+    DirectoryName := ExtractFileName(Directory);
+    AssertTrue(SameText(ExtractFileDir(Directory),
+      ExcludeTrailingPathDelimiter(ExpandFileName(GetTempDir(False)))));
+    AssertEquals(DirectoryPrefix, Copy(DirectoryName, 1, Length(DirectoryPrefix)));
+    Id := StringToGUID(Copy(DirectoryName, Length(DirectoryPrefix) + 1, MaxInt));
+    AssertEquals(DirectoryPrefix + GUIDToString(Id), DirectoryName);
+    TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
+    PendingMarker := TenantAnchor + '.pending';
+    AssertTrue(FileExists(TenantAnchor + '.dbparadox.lock'));
+    if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') or
+      (Expected = 'record-valid') or (Expected = 'record-invalid') then
+    begin
+      AssertTrue(FileExists(FilePath(1)));
+      AssertTrue(FileExists(FilePath(2)));
+    end
+    else
+      for I := 0 to 2 do AssertTrue(FileExists(FilePath(I)));
+    TenantReader := nil;
+    TenantWriter := nil;
+    Candidate := nil;
+    ProbeProcess := nil;
+    Writer := nil;
+    if (Expected = 'restore-invalid') or (Expected = 'restore-attempt') then
+    begin
+      Path := IncludeTrailingPathDelimiter(Directory) + 'restore-authorized';
+      AssertTrue(FileExists(Path));
+      Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+      try
+        AssertEquals(Length(GUIDToString(Id)), Stream.Size);
+        SetLength(Authorization, Stream.Size);
+        Stream.ReadBuffer(Authorization[1], Length(Authorization));
+        AssertEquals(GUIDToString(Id), string(Authorization));
+      finally
+        Stream.Free;
+      end;
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          Refused := not PublishedRecordIsValid(True, True, True);
+          AssertEquals(Expected = 'restore-invalid', Refused);
+          if not Refused then
+          begin
+            if not RenameFile(FilePath(0), FilePath(3)) then
+              WriteLn(StdErr, 'Separate synthetic replacement move refused: error=',
+                GetLastOSError)
+            else if not RenameFile(SavedPath(0), FilePath(0)) then
+              WriteLn(StdErr, 'Separate synthetic original move refused: error=',
+                GetLastOSError);
+          end;
+          AssertTrue(FileExists(PendingMarker));
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
+    if (Expected = 'record-valid') or (Expected = 'record-invalid') or
+      (Expected = 'published-valid') or (Expected = 'published-invalid') or
+      (Expected = 'publication-partial') or (Expected = 'publication-complete') then
+    begin
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          if (Expected = 'publication-partial') or
+            (Expected = 'publication-complete') then
+          begin
+            AssertEquals(Expected = 'publication-complete',
+              PublishedRecordIsValid(False, False));
+            AssertTrue(FileExists(PendingMarker));
+            AssertTrue(FileExists(TenantAnchor + '.record'));
+            if Expected = 'publication-partial' then
+            begin
+              RecordLines := TStringList.Create;
+              try
+                RecordLines.LoadFromFile(TenantAnchor + '.record');
+                AssertTrue((RecordLines.Count >= 2) and (RecordLines.Count < 7));
+                AssertEquals('AW52-SYNTHETIC-OP-1', RecordLines[0]);
+                AssertEquals('operation=' + GUIDToString(Id), RecordLines[1]);
+              finally
+                RecordLines.Free;
+              end;
+            end;
+          end
+          else if (Expected = 'published-valid') or (Expected = 'published-invalid') then
+            AssertEquals(Expected = 'published-valid', PublishedRecordIsValid(True))
+          else
+            AssertEquals(Expected = 'record-valid', SyntheticRecordIsValid);
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
+    if (Expected = 'inspect-partial') or (Expected = 'inspect-ambiguous') then
+    begin
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          InspectPartialInventory(Expected = 'inspect-ambiguous');
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
+    if (Expected = 'writer-interrupted') or (Expected = 'writer-marked') or
+      (Expected = 'writer-record') or (Expected = 'writer-publish-partial') or
+      (Expected = 'writer-publish-complete') or (Expected = 'writer-publish-change') then
+    begin
+      Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
+      AssertTrue(FileExists(Path));
+      Stream := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+      try
+        AssertEquals(Length(GUIDToString(Id)), Stream.Size);
+        SetLength(Authorization, Stream.Size);
+        Stream.ReadBuffer(Authorization[1], Length(Authorization));
+        AssertEquals(GUIDToString(Id), string(Authorization));
+      finally
+        Stream.Free;
+      end;
+      AssertTrue(FileExists(FilePath(3)));
+      AssertFalse(FileExists(SavedPath(0)));
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        if (Expected = 'writer-marked') or (Expected = 'writer-record') or
+          (Expected = 'writer-publish-partial') or
+          (Expected = 'writer-publish-complete') or
+          (Expected = 'writer-publish-change') then
+        begin
+          AssertFalse(FileExists(PendingMarker));
+          Stream := TFileStream.Create(PendingMarker, fmCreate);
+          Stream.Free;
+        end;
+        if (Expected = 'writer-publish-partial') or
+          (Expected = 'writer-publish-complete') or
+          (Expected = 'writer-publish-change') then
+        begin
+          Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+          AssertTrue(Writer.Locked);
+          AssertFalse(FileExists(TenantAnchor + '.record'));
+          RecordLines := TStringList.Create;
+          BuildSyntheticRecord(RecordLines);
+          PublicationData := RawByteString(RecordLines.Text);
+          AssertTrue(Length(PublicationData) > 2);
+          PublicationStream := TFileStream.Create(TenantAnchor + '.record', fmCreate);
+          if Expected = 'writer-publish-partial' then
+            PublicationStream.WriteBuffer(PublicationData[1], Length(PublicationData) div 2)
+          else
+          begin
+            PublicationStream.WriteBuffer(PublicationData[1], Length(PublicationData));
+            PublicationStream.Free;
+          end;
+          if Expected <> 'writer-publish-change' then
+          begin
+            ResultPath := IncludeTrailingPathDelimiter(Directory) +
+              'writer-publication.done';
+            AssertFalse(FileExists(ResultPath));
+            Stream := TFileStream.Create(ResultPath, fmCreate);
+            Stream.Free;
+            Halt(74);
+          end;
+          AssertTrue('The writer must validate its record before changing a table.',
+            PublishedRecordIsValid(False));
+          FreeAndNil(Writer);
+          FreeAndNil(RecordLines);
+        end;
+        if Expected = 'writer-record' then
+        begin
+          Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+          try
+            AssertTrue(Writer.Locked);
+            Refused := not PublishedRecordIsValid(False);
+          finally
+            FreeAndNil(Writer);
+          end;
+          if Refused then
+          begin
+            ResultPath := IncludeTrailingPathDelimiter(Directory) +
+              'writer-record-refused.done';
+            AssertFalse(FileExists(ResultPath));
+            Stream := TFileStream.Create(ResultPath, fmCreate);
+            Stream.Free;
+            Exit;
+          end;
+        end;
+        if ReplaceUnderFamilyLock(0) then
+        begin
+          RunChild('reader-blocked');
+          AssertTrue(TenantWriter.Locked);
+          ResultPath := IncludeTrailingPathDelimiter(Directory) +
+            'writer-interrupted.done';
+          AssertFalse(FileExists(ResultPath));
+          Stream := TFileStream.Create(ResultPath, fmCreate);
+          Stream.Free;
+          Halt(73);
+        end;
+        WriteLn(StdErr, 'Interrupted writer synthetic move refused: error=',
+          MoveError);
+        ResultPath := IncludeTrailingPathDelimiter(Directory) +
+          'writer-refused.done';
+        AssertFalse(FileExists(ResultPath));
+        Stream := TFileStream.Create(ResultPath, fmCreate);
+        Stream.Free;
+      finally
+        TenantWriter.Free;
+      end;
+      Exit;
+    end;
+    if Expected = 'reader-pending' then
+    begin
+      Refused := False;
+      try
+        TenantReader := AcquireCleanTenantReader;
+      except
+        on EPreviewSyntheticRefusal do Refused := True;
+      end;
+      AssertTrue('The marker must block the separate reader.', Refused);
+      AssertTrue(TenantReader = nil);
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      AssertFalse(FileExists(ResultPath));
+      Stream := TFileStream.Create(ResultPath, fmCreate);
+      Stream.Free;
+      Exit;
+    end;
+    Refused := False;
+    try
+      try
+        if Copy(Expected, 1, 6) = 'reader' then
+          TenantReader := AcquireTenantReader
+        else
+          TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      except
+        on EDBParadoxFamilyLockError do Refused := True;
+      end;
+      if (Expected = 'reader-blocked') or (Expected = 'writer-blocked') then
+        AssertTrue('The child must be refused while the parent holds the lock.',
+          Refused)
+      else
+      begin
+        AssertFalse('The child must acquire the released lock.', Refused);
+        if Expected = 'writer-available' then
+          AssertTrue((TenantWriter <> nil) and TenantWriter.Locked)
+        else
+        begin
+          AssertTrue((TenantReader <> nil) and TenantReader.Locked);
+          Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+          if Expected = 'reader-failure' then
+          begin
+            Candidate.Armed := True;
+            Candidate.Mode := 2;
+            Failed := False;
+            try
+              Candidate.InitializeReadOnlyPersonSelection(Directory);
+            except
+              on EPreviewSyntheticFailure do Failed := True;
+            end;
+            AssertTrue('The child preview failure must be reached.', Failed);
+          end
+          else
+          begin
+            Candidate.InitializeReadOnlyPersonSelection(Directory);
+            CheckSnapshot(Candidate, 'Beta', '1965');
+          end;
+        end;
+      end;
+    finally
+      Candidate.Free;
+      TenantReader.Free;
+      TenantWriter.Free;
+    end;
+    ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+    AssertFalse(FileExists(ResultPath));
+    Stream := TFileStream.Create(ResultPath, fmCreate);
+    Stream.Free;
+    Exit;
+  end;
+
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    DirectoryPrefix + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  TenantAnchor := IncludeTrailingPathDelimiter(Directory) + 'tenant-operation';
+  PendingMarker := TenantAnchor + '.pending';
+  for I := 0 to 4 do Before[I] := nil;
+  for I := 0 to 2 do Readers[I] := nil;
+  for I := 0 to 1 do
+  begin
+    OriginalMoved[I] := False;
+    ReplacementMoved[I] := False;
+  end;
+  Writer := nil;
+  TenantWriter := nil;
+  TenantReader := nil;
+  Candidate := nil;
+  Session := nil;
+  FinalModule := nil;
+  After := nil;
+  AlternativeBefore := nil;
+  Inventory := nil;
+  RecordLines := nil;
+  VariantLines := nil;
+  ProbeProcess := nil;
+  FirstDone := False;
+  SecondDone := False;
+  MoveError := 0;
+  InterruptionAttempted := False;
+  try
+    WriteSyntheticPreviewTable(FilePath(0), '1980', '', '', 'DBWINUS0', 'Alpha');
+    WriteSyntheticMarriageTable(FilePath(1), '1950');
+    WriteSyntheticSourceTable(FilePath(2), $16, 4);
+    WriteSyntheticPreviewTable(FilePath(3), '1980', '', '', 'DBWINUS0', 'Beta');
+    WriteSyntheticMarriageTable(FilePath(4), '1965');
+    for I := 0 to 4 do
+    begin
+      Before[I] := TMemoryStream.Create;
+      Before[I].LoadFromFile(FilePath(I));
+    end;
+    for I := 0 to 2 do
+    begin
+      Writer := TDBParadoxFamilyLock.Create(FilePath(I));
+      FreeAndNil(Writer);
+    end;
+    Session := TGenealogyTenantSession.Create;
+    Prepared := Session.PrepareReadOnlyTenant(Directory);
+    OldModule := Prepared;
+    Session.ActivatePreparedTenant(Prepared);
+    AssertTrue(Prepared = nil);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    FirstDone := ReplaceUnderFamilyLock(0);
+    if FirstDone then
+    begin
+      try
+        for I := 0 to 2 do
+        begin
+          Readers[I] := TDBParadoxFamilyLock.Create(FilePath(I), True);
+          AssertTrue(Readers[I].Locked);
+        end;
+        Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+        Candidate.Armed := True;
+        Candidate.Mode := 5;
+        Candidate.TargetFile := FilePath(1);
+        Candidate.InitializeReadOnlyPersonSelection(Directory);
+        AssertEquals(1, Candidate.CallbackCount);
+        AssertTrue(Candidate.SawBoundary);
+        AssertTrue('The second family writer is excluded during the read.',
+          Candidate.WriterRejected);
+        CheckSnapshot(Candidate, 'Beta', '1950');
+        AssertTrue(Session.ActiveDataModule = OldModule);
+        CheckSnapshot(OldModule, 'Alpha', '1950');
+      finally
+        FreeAndNil(Candidate);
+        ReleaseReaders;
+      end;
+      SecondDone := ReplaceUnderFamilyLock(1);
+      if SecondDone then
+      begin
+        FinalModule := TGenealogyDataModule.CreateNew(nil);
+        FinalModule.InitializeReadOnlyPersonSelection(Directory);
+        CheckSnapshot(FinalModule, 'Beta', '1965');
+        FreeAndNil(FinalModule);
+      end;
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview between cooperative family updates: first=',
+      FirstDone, ' second=', SecondDone, ' attempt_error=', MoveError);
+    RestoreTables;
+
+    Refused := False;
+    try
+      TenantReader := AcquireTenantReader;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('A missing tenant anchor must fail closed.', Refused);
+    AssertFalse(FileExists(TenantAnchor + '.dbparadox.lock'));
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    with TFileStream.Create(TenantAnchor + '.dbparadox.lock', fmCreate) do Free;
+    Failed := False;
+    TenantReader := AcquireTenantReader;
+    try
+      AssertTenantWriterIsBlocked;
+      Candidate := TPreviewInstrumentedDataModule.CreateNew(nil);
+      Candidate.Armed := True;
+      Candidate.Mode := 2;
+      try
+        Candidate.InitializeReadOnlyPersonSelection(Directory);
+      except
+        on EPreviewSyntheticFailure do Failed := True;
+      end;
+      AssertTrue('The injected preview failure must be reached.', Failed);
+    finally
+      FreeAndNil(Candidate);
+      FreeAndNil(TenantReader);
+    end;
+    AssertTenantWriterCanLock;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    FirstDone := False;
+    SecondDone := False;
+    MoveError := 0;
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(TenantWriter.Locked);
+      FirstDone := ReplaceUnderFamilyLock(0);
+      if FirstDone then
+      begin
+        Refused := False;
+        try
+          TenantReader := AcquireTenantReader;
+        except
+          on EDBParadoxFamilyLockError do Refused := True;
+        end;
+        AssertTrue('A reader between family updates must be refused.', Refused);
+        AssertTrue(TenantReader = nil);
+        RunChild('reader-blocked');
+        AssertTrue(TenantWriter.Locked);
+        AssertTrue(Session.ActiveDataModule = OldModule);
+        CheckSnapshot(OldModule, 'Alpha', '1950');
+        SecondDone := ReplaceUnderFamilyLock(1);
+      end;
+    finally
+      FreeAndNil(TenantReader);
+      FreeAndNil(TenantWriter);
+    end;
+    if FirstDone and SecondDone then
+    begin
+      RunChild('reader-available');
+      RunChild('reader-failure');
+      AssertTenantWriterCanLock;
+      TenantReader := AcquireTenantReader;
+      try
+        AssertTenantWriterIsBlocked;
+        RunChild('writer-blocked');
+        AssertTrue(TenantReader.Locked);
+        FinalModule := TGenealogyDataModule.CreateNew(nil);
+        FinalModule.InitializeReadOnlyPersonSelection(Directory);
+        CheckSnapshot(FinalModule, 'Beta', '1965');
+      finally
+        FreeAndNil(FinalModule);
+        FreeAndNil(TenantReader);
+      end;
+      AssertTenantWriterCanLock;
+      RunChild('writer-available');
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview tenant operation lease: first=', FirstDone,
+      ' second=', SecondDone, ' attempt_error=', MoveError);
+    RestoreTables;
+
+    Interrupted := RunInterruptedWriter('writer-interrupted');
+    if Interrupted then
+    begin
+      TenantReader := AcquireTenantReader;
+      try
+        FinalModule := TGenealogyDataModule.CreateNew(nil);
+        FinalModule.InitializeReadOnlyPersonSelection(Directory);
+        CheckSnapshot(FinalModule, 'Beta', '1950');
+      finally
+        FreeAndNil(FinalModule);
+        FreeAndNil(TenantReader);
+      end;
+      AssertTenantWriterCanLock;
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview interrupted tenant writer: interrupted=',
+      Interrupted);
+    RestoreTables;
+    InterruptionAttempted := False;
+
+    RecordLines := TStringList.Create;
+    BuildSyntheticRecord(RecordLines);
+    AssertTrue(RunInterruptedWriter('writer-publish-partial'));
+    RunChild('publication-partial');
+    RunChild('reader-pending');
+    VerifyPublicationRefusalAndCleanup;
+    AssertTrue(RunInterruptedWriter('writer-publish-complete'));
+    RunChild('publication-complete');
+    RunChild('reader-pending');
+    VerifyPublicationRefusalAndCleanup;
+    Interrupted := RunInterruptedWriter('writer-publish-change');
+    AssertTrue(FileExists(PendingMarker));
+    AssertTrue(FileExists(TenantAnchor + '.record'));
+    if Interrupted then
+    begin
+      RunChild('published-valid');
+      RunChild('reader-pending');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(0), Before[3]);
+      CheckRejectedRestore;
+      RunChild('published-valid');
+      After := TMemoryStream.Create;
+      After.LoadFromFile(TenantAnchor + '.record');
+      RunChild('restore-attempt');
+      OriginalMoved[0] := FileExists(SavedPath(0));
+      ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
+        not FileExists(FilePath(3));
+      ChildRestored := not OriginalMoved[0] and FileExists(FilePath(0)) and
+        FileExists(FilePath(3));
+      AssertTrue('The separate restore must leave a recognized fixture.',
+        ChildRestored or OriginalMoved[0]);
+      if ChildRestored then RunChild('reader-pending');
+      WriteLn(StdErr, 'Separate synthetic restore: restored=', ChildRestored);
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(TenantWriter.Locked);
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(Writer.Locked);
+        RestoreTables;
+        VerifyRestoredTables(True);
+        if Assigned(After) then CheckFixtureFile(TenantAnchor + '.record', After);
+        AssertTrue(DeleteFile(TenantAnchor + '.record'));
+        AssertTrue(DeleteFile(PendingMarker));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+    WriteLn(StdErr, 'Writer-published record after first family change: interrupted=',
+      Interrupted);
+    FreeAndNil(After);
+    InterruptionAttempted := False;
+    CheckRefusedPublication;
+    VariantLines := TStringList.Create;
+    VariantLines.Assign(RecordLines);
+    VariantLines.Delete(6);
+    SaveSyntheticRecord(VariantLines);
+    CheckRefusedPublication;
+    SaveSyntheticRecord(RecordLines);
+    Interrupted := RunInterruptedWriter('writer-record');
+    AssertTrue('The incomplete-operation marker must remain.', FileExists(PendingMarker));
+    if Interrupted then
+    begin
+      RunChild('published-valid');
+      RemoveSyntheticRecord;
+      RunChild('published-invalid');
+      SaveSyntheticRecord(VariantLines);
+      RunChild('published-invalid');
+      SaveSyntheticRecord(RecordLines);
+      ToggleFixtureByte(SavedPath(0));
+      try
+        RunChild('published-invalid');
+      finally
+        ToggleFixtureByte(SavedPath(0));
+      end;
+      ToggleFixtureByte(FilePath(0));
+      try
+        RunChild('published-invalid');
+      finally
+        ToggleFixtureByte(FilePath(0));
+      end;
+      RunChild('published-valid');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(0), Before[3]);
+    end;
+    RemoveSyntheticRecord;
+    Refused := False;
+    try
+      TenantReader := AcquireCleanTenantReader;
+      FinalModule := TGenealogyDataModule.CreateNew(nil);
+      FinalModule.InitializeReadOnlyPersonSelection(Directory);
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('A marked operation must be refused before preview open.', Refused);
+    AssertTrue((TenantReader = nil) and (FinalModule = nil));
+    AssertTenantWriterCanLock;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+
+    Failed := False;
+    try
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        raise EPreviewSyntheticFailure.Create('Synthetic recovery failure.');
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+    except
+      on EPreviewSyntheticFailure do Failed := True;
+    end;
+    AssertTrue('The synthetic recovery failure must be reached.', Failed);
+    AssertTrue('A failed recovery must leave the marker.', FileExists(PendingMarker));
+    Refused := False;
+    try
+      TenantReader := AcquireCleanTenantReader;
+    except
+      on EPreviewSyntheticRefusal do Refused := True;
+    end;
+    AssertTrue('The reader must remain blocked after recovery failure.', Refused);
+    AssertTrue(TenantReader = nil);
+    AssertTenantWriterCanLock;
+
+    if Interrupted then
+    begin
+      Failed := False;
+      try
+        TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+        try
+          AssertTrue(TenantWriter.Locked);
+          Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+          try
+            AssertTrue(Writer.Locked);
+            RestoreTables(True);
+          finally
+            FreeAndNil(Writer);
+          end;
+        finally
+          FreeAndNil(TenantWriter);
+        end;
+      except
+        on EPreviewSyntheticFailure do Failed := True;
+      end;
+      AssertTrue('The partial restore failure must be reached.', Failed);
+      AssertTrue(OriginalMoved[0]);
+      AssertFalse(ReplacementMoved[0]);
+      AssertFalse(FileExists(FilePath(0)));
+      AssertTrue(FileExists(SavedPath(0)));
+      AssertTrue(FileExists(FilePath(3)));
+      AssertTrue(FileExists(PendingMarker));
+
+      RunChild('record-invalid');
+      SaveSyntheticRecord(RecordLines);
+      RunChild('record-valid');
+      VariantLines.Assign(RecordLines);
+      VariantLines.Delete(6);
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      VariantLines.Assign(RecordLines);
+      VariantLines[3] := VariantLines[2];
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      VariantLines.Assign(RecordLines);
+      VariantLines[1] := 'operation={00000000-0000-0000-0000-000000000000}';
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      VariantLines.Assign(RecordLines);
+      VariantLines[2] := VariantLines[2] + '0';
+      SaveSyntheticRecord(VariantLines);
+      RunChild('record-invalid');
+      SaveSyntheticRecord(RecordLines);
+      ToggleFixtureByte(FilePath(3));
+      try
+        RunChild('record-invalid');
+      finally
+        ToggleFixtureByte(FilePath(3));
+      end;
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+      RunChild('record-valid');
+      RemoveSyntheticRecord;
+      AssertTrue(FileExists(PendingMarker));
+      Refused := False;
+      try
+        TenantReader := AcquireCleanTenantReader;
+      except
+        on EPreviewSyntheticRefusal do Refused := True;
+      end;
+      AssertTrue('A partial restore must remain blocked.', Refused);
+      AssertTrue(TenantReader = nil);
+      AssertTrue(Session.ActiveDataModule = OldModule);
+      CheckSnapshot(OldModule, 'Alpha', '1950');
+      AssertTenantWriterCanLock;
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+      RunChild('inspect-partial');
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+
+      Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
+      AssertFalse(FileExists(Path));
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        AssertTrue(TenantWriter.Locked);
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(Writer.Locked);
+          WriteSyntheticPreviewTable(Path, '1980', '', '', 'DBWINUS0', 'Gamma');
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      AlternativeBefore := TMemoryStream.Create;
+      AlternativeBefore.LoadFromFile(Path);
+      RunChild('inspect-ambiguous');
+      SaveSyntheticRecord(RecordLines);
+      RunChild('record-invalid');
+      RemoveSyntheticRecord;
+      CheckFixtureFile(SavedPath(0), Before[0]);
+      CheckFixtureFile(FilePath(3), Before[3]);
+      CheckFixtureFile(Path, AlternativeBefore);
+      TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+      try
+        Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+        try
+          AssertTrue(TenantWriter.Locked and Writer.Locked);
+          AssertTrue(DeleteFile(Path));
+        finally
+          FreeAndNil(Writer);
+        end;
+      finally
+        FreeAndNil(TenantWriter);
+      end;
+      AssertTrue(FileExists(PendingMarker));
+    end;
+
+    TenantWriter := TDBParadoxFamilyLock.Create(TenantAnchor);
+    try
+      AssertTrue(TenantWriter.Locked);
+      Writer := TDBParadoxFamilyLock.Create(FilePath(0));
+      try
+        AssertTrue(Writer.Locked);
+        RestoreTables;
+        VerifyRestoredTables;
+        AssertTrue('Only verified restored files permit marker removal.',
+          DeleteFile(PendingMarker));
+      finally
+        FreeAndNil(Writer);
+      end;
+    finally
+      FreeAndNil(TenantWriter);
+    end;
+    InterruptionAttempted := False;
+    TenantReader := AcquireCleanTenantReader;
+    try
+      FinalModule := TGenealogyDataModule.CreateNew(nil);
+      FinalModule.InitializeReadOnlyPersonSelection(Directory);
+      CheckSnapshot(FinalModule, 'Alpha', '1950');
+    finally
+      FreeAndNil(FinalModule);
+      FreeAndNil(TenantReader);
+    end;
+    AssertTrue(Session.ActiveDataModule = OldModule);
+    CheckSnapshot(OldModule, 'Alpha', '1950');
+    WriteLn(StdErr, 'Preview incomplete operation marker: interrupted=',
+      Interrupted, ' partial_restore_tested=', Interrupted);
+    FreeAndNil(Session);
+
+    After := TMemoryStream.Create;
+    Inventory := TStringList.Create;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals('Unexpected files in synthetic directory.', 9, Inventory.Count);
+    AssertTrue(Inventory.IndexOf('tenant-operation.dbparadox.lock') >= 0);
+    After.LoadFromFile(TenantAnchor + '.dbparadox.lock');
+    AssertEquals(0, After.Size);
+    for I := 0 to 4 do
+    begin
+      AssertTrue(Inventory.IndexOf(Names[I]) >= 0);
+      After.Clear;
+      After.LoadFromFile(FilePath(I));
+      AssertEquals(Before[I].Size, After.Size);
+      AssertTrue(CompareMem(Before[I].Memory, After.Memory, After.Size));
+      if I <= 2 then
+      begin
+        AssertTrue(Inventory.IndexOf(Names[I] + '.dbparadox.lock') >= 0);
+        After.Clear;
+        After.LoadFromFile(FilePath(I) + '.dbparadox.lock');
+        AssertEquals(0, After.Size);
+      end;
+    end;
+  finally
+    Candidate.Free;
+    FinalModule.Free;
+    Session.Free;
+    Writer.Free;
+    TenantReader.Free;
+    TenantWriter.Free;
+    ProbeProcess.Free;
+    ReleaseReaders;
+    if InterruptionAttempted then
+    begin
+      OriginalMoved[0] := FileExists(SavedPath(0));
+      ReplacementMoved[0] := OriginalMoved[0] and FileExists(FilePath(0)) and
+        not FileExists(FilePath(3));
+    end;
+    RestoreTables;
+    Inventory.Free;
+    After.Free;
+    AlternativeBefore.Free;
+    RecordLines.Free;
+    VariantLines.Free;
+    for I := 0 to 4 do Before[I].Free;
+    Path := IncludeTrailingPathDelimiter(Directory) + 'writer-authorized';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic writer authorization.');
+    Path := IncludeTrailingPathDelimiter(Directory) + 'restore-authorized';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic restore authorization.');
+    if FileExists(PendingMarker) and not DeleteFile(PendingMarker) then
+      raise Exception.Create('Could not remove synthetic incomplete marker.');
+    Path := TenantAnchor + '.record';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic operation record.');
+    Path := IncludeTrailingPathDelimiter(Directory) + 'alternative.db';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic alternative table.');
+    for I := 0 to 19 do
+    begin
+      case I of
+        0: Expected := 'reader-blocked';
+        1: Expected := 'reader-available';
+        2: Expected := 'reader-failure';
+        3: Expected := 'writer-blocked';
+        4: Expected := 'writer-available';
+        5: Expected := 'writer-interrupted';
+        6: Expected := 'writer-refused';
+        7: Expected := 'inspect-partial';
+        8: Expected := 'inspect-ambiguous';
+        9: Expected := 'record-valid';
+        10: Expected := 'record-invalid';
+        11: Expected := 'writer-record-refused';
+        12: Expected := 'published-valid';
+        13: Expected := 'published-invalid';
+        14: Expected := 'writer-publication';
+        15: Expected := 'publication-partial';
+        16: Expected := 'publication-complete';
+        17: Expected := 'reader-pending';
+        18: Expected := 'restore-invalid';
+        19: Expected := 'restore-attempt';
+      end;
+      ResultPath := IncludeTrailingPathDelimiter(Directory) + Expected + '.done';
+      if FileExists(ResultPath) and not DeleteFile(ResultPath) then
+        raise Exception.Create('Could not remove synthetic tenant probe result.');
+    end;
+    Path := TenantAnchor + '.dbparadox.lock';
+    if FileExists(Path) and not DeleteFile(Path) then
+      raise Exception.Create('Could not remove synthetic tenant anchor.');
+    for I := 0 to 4 do
+    begin
+      if I <= 2 then
+      begin
+        Path := FilePath(I) + '.dbparadox.lock';
+        if FileExists(Path) and not DeleteFile(Path) then
+          raise Exception.Create('Could not remove synthetic lock file.');
+      end;
+      Path := FilePath(I);
+      if FileExists(Path) and not DeleteFile(Path) then
+        raise Exception.Create('Could not remove synthetic table file.');
+    end;
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove synthetic directory.');
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PreviewReadLockExcludesSeparateWriter;
+const
+  ProbeVariable = 'AHNWIN52_SYNTHETIC_LOCK_PROBE';
+  OutcomeVariable = 'AHNWIN52_SYNTHETIC_LOCK_OUTCOME';
+  DirectoryPrefix = 'ahnwin-lock-process-';
+  TableName = 'probe.db';
+  FixtureText: RawByteString = 'synthetic lock fixture';
+var
+  Id: TGUID;
+  Directory, TablePath, Expected, DirectoryName, ResultPath: string;
+  Reader, Writer: TDBParadoxFamilyLock;
+  Stream: TFileStream;
+  ProbeProcess: TProcess;
+  Refused: Boolean;
+  I: Integer;
+  Buffer: RawByteString;
+  Inventory: TStringList;
+  Entry: TSearchRec;
+
+  procedure RunWriterProbe(const AExpected: string);
+  var
+    EnvironmentIndex: Integer;
+  begin
+    ResultPath := IncludeTrailingPathDelimiter(Directory) +
+      'writer-' + AExpected + '.done';
+    AssertFalse(FileExists(ResultPath));
+    ProbeProcess := TProcess.Create(nil);
+    try
+      ProbeProcess.Executable := ExpandFileName(ParamStr(0));
+      ProbeProcess.Parameters.Add(
+        '--suite=TTestAHW52ReadOnlyPersonSearch.PreviewReadLockExcludesSeparateWriter');
+      ProbeProcess.Parameters.Add('--format=plain');
+      for EnvironmentIndex := 1 to GetEnvironmentVariableCount do
+        ProbeProcess.Environment.Add(GetEnvironmentString(EnvironmentIndex));
+      ProbeProcess.Environment.Values[ProbeVariable] := TablePath;
+      ProbeProcess.Environment.Values[OutcomeVariable] := AExpected;
+      ProbeProcess.Options := [poWaitOnExit];
+      ProbeProcess.Execute;
+      AssertEquals('The separate writer probe failed.', 0,
+        ProbeProcess.ExitStatus);
+      AssertTrue('The selected child test must run and confirm its result.',
+        FileExists(ResultPath));
+      AssertTrue(DeleteFile(ResultPath));
+    finally
+      FreeAndNil(ProbeProcess);
+    end;
+  end;
+
+begin
+  TablePath := GetEnvironmentVariable(ProbeVariable);
+  if TablePath <> '' then
+  begin
+    Expected := GetEnvironmentVariable(OutcomeVariable);
+    Directory := ExtractFileDir(ExpandFileName(TablePath));
+    DirectoryName := ExtractFileName(Directory);
+    AssertTrue((Expected = 'blocked') or (Expected = 'available'));
+    AssertEquals(TableName, ExtractFileName(TablePath));
+    AssertTrue(SameText(ExtractFileDir(Directory),
+      ExcludeTrailingPathDelimiter(ExpandFileName(GetTempDir(False)))));
+    AssertEquals(DirectoryPrefix, Copy(DirectoryName, 1, Length(DirectoryPrefix)));
+    Id := StringToGUID(Copy(DirectoryName, Length(DirectoryPrefix) + 1, MaxInt));
+    AssertEquals(DirectoryPrefix + GUIDToString(Id), DirectoryName);
+    AssertTrue(FileExists(TablePath));
+    AssertTrue(FileExists(TablePath + '.dbparadox.lock'));
+    Writer := nil;
+    Refused := False;
+    try
+      try
+        Writer := TDBParadoxFamilyLock.Create(TablePath);
+      except
+        on EDBParadoxFamilyLockError do Refused := True;
+      end;
+      if Expected = 'blocked' then
+        AssertTrue('The other process must be excluded.', Refused)
+      else
+        AssertTrue('The other process must acquire the released lock.',
+          not Refused and (Writer <> nil) and Writer.Locked);
+    finally
+      Writer.Free;
+    end;
+    ResultPath := IncludeTrailingPathDelimiter(Directory) +
+      'writer-' + Expected + '.done';
+    Stream := TFileStream.Create(ResultPath, fmCreate);
+    Stream.Free;
+    Exit;
+  end;
+
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    DirectoryPrefix + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  TablePath := IncludeTrailingPathDelimiter(Directory) + TableName;
+  Reader := nil;
+  Writer := nil;
+  ProbeProcess := nil;
+  Inventory := nil;
+  try
+    Stream := TFileStream.Create(TablePath, fmCreate);
+    try
+      Stream.WriteBuffer(FixtureText[1], Length(FixtureText));
+    finally
+      Stream.Free;
+    end;
+    Writer := TDBParadoxFamilyLock.Create(TablePath);
+    FreeAndNil(Writer);
+    Reader := TDBParadoxFamilyLock.Create(TablePath, True);
+    AssertTrue(Reader.Locked);
+    RunWriterProbe('blocked');
+    AssertTrue('The parent read lock must still be held.', Reader.Locked);
+    FreeAndNil(Reader);
+    RunWriterProbe('available');
+
+    Stream := TFileStream.Create(TablePath, fmOpenRead or fmShareDenyNone);
+    try
+      AssertEquals(Length(FixtureText), Stream.Size);
+      SetLength(Buffer, Stream.Size);
+      if Length(Buffer) <> 0 then Stream.ReadBuffer(Buffer[1], Length(Buffer));
+      AssertEquals(string(FixtureText), string(Buffer));
+    finally
+      Stream.Free;
+    end;
+    Stream := TFileStream.Create(TablePath + '.dbparadox.lock',
+      fmOpenRead or fmShareDenyNone);
+    try
+      AssertEquals('The lock file must remain empty.', 0, Stream.Size);
+    finally
+      Stream.Free;
+    end;
+    Inventory := TStringList.Create;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Entry) = 0 then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Inventory.Add(Entry.Name);
+      until FindNext(Entry) <> 0;
+    finally
+      FindClose(Entry);
+    end;
+    AssertEquals(2, Inventory.Count);
+    AssertTrue(Inventory.IndexOf(TableName) >= 0);
+    AssertTrue(Inventory.IndexOf(TableName + '.dbparadox.lock') >= 0);
+  finally
+    ProbeProcess.Free;
+    Reader.Free;
+    Writer.Free;
+    Inventory.Free;
+    for I := 0 to 1 do
+    begin
+      if I = 0 then Expected := 'blocked' else Expected := 'available';
+      ResultPath := IncludeTrailingPathDelimiter(Directory) +
+        'writer-' + Expected + '.done';
+      if FileExists(ResultPath) and not DeleteFile(ResultPath) then
+        raise Exception.Create('Could not remove synthetic writer result.');
+    end;
+    if FileExists(TablePath + '.dbparadox.lock') and
+      not DeleteFile(TablePath + '.dbparadox.lock') then
+      raise Exception.Create('Could not remove synthetic lock file.');
+    if FileExists(TablePath) and not DeleteFile(TablePath) then
+      raise Exception.Create('Could not remove synthetic probe file.');
+    if not RemoveDir(Directory) then
+      raise Exception.Create('Could not remove synthetic probe directory.');
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.PersonSelectionUsesProviderCodePageMapping;
+var
+  Id: TGUID;
+  Directory, Path: string;
+  Surname: RawByteString;
+  DataModule: TGenealogyDataModule;
+  People: TSearchPeople;
+  PartnershipsAvailable, SourceMetadataAvailable: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-datamodule-codepage-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Path := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  try
+    Surname := 'M' + #129 + 'ller';
+    WriteSyntheticPreviewTable(Path, '1980', '', '', 'intl850', Surname);
+    DataModule := TGenealogyDataModule.Create(nil);
+    try
+      DataModule.InitializeReadOnlyPersonSelection(Directory);
+      ReadSearchSnapshotFromDataModule(DataModule, People,
+        PartnershipsAvailable, SourceMetadataAvailable);
+      AssertEquals(1, Length(People));
+      AssertEquals('Müller', People[0].Surname);
+    finally
+      DataModule.Free;
+    end;
+    AssertFalse(FileExists(Path + '.dbparadox.lock'));
+    AssertFalse(FileExists(Path + '.dbparadox-journal'));
+  finally
+    DeleteFile(Path);
+    RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.SessionRejectsActiveModuleAsCandidate;
+var
+  Id: TGUID;
+  DirectoryA, DirectoryB, PathA, PathB: string;
+  Session: TGenealogyTenantSession;
+  Candidate, Active, Alias: TGenealogyDataModule;
+  Observer: TRemovalObserver;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  DirectoryA := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-session-a-' + GUIDToString(Id);
+  DirectoryB := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-session-b-' + GUIDToString(Id);
+  AssertTrue(CreateDir(DirectoryA));
+  try
+    AssertTrue(CreateDir(DirectoryB));
+    try
+      PathA := IncludeTrailingPathDelimiter(DirectoryA) + 'AWD.DB';
+      PathB := IncludeTrailingPathDelimiter(DirectoryB) + 'AWD.DB';
+      try
+        WriteSyntheticPreviewTable(PathA);
+        WriteSyntheticPreviewTable(PathB, '1980', '', '', 'DBWINUS0', 'Beta');
+        Session := TGenealogyTenantSession.Create;
+        Observer := TRemovalObserver.Create(nil);
+        try
+          Candidate := Session.PrepareReadOnlyTenant(DirectoryA);
+          Session.ActivatePreparedTenant(Candidate);
+          AssertNull(Candidate);
+          Active := Session.ActiveDataModule;
+          Active.FreeNotification(Observer);
+          Alias := Active;
+          Rejected := False;
+          try
+            Session.ActivatePreparedTenant(Alias);
+          except
+            on E: EArgumentException do
+              Rejected := True;
+          end;
+          AssertTrue('The active module must not be reactivated.', Rejected);
+          AssertTrue(Alias = Active);
+          AssertTrue(Session.ActiveDataModule = Active);
+          AssertFalse(Observer.Removed);
+          AssertTrue(Active.PreviewPersonQuery.Active);
+          AssertEquals('Alpha', Active.PreviewPersonQuery.FieldByName('Name').AsString);
+
+          Candidate := Session.PrepareReadOnlyTenant(DirectoryB);
+          try
+            Session.ActivatePreparedTenant(Candidate);
+            AssertNull(Candidate);
+          finally
+            Candidate.Free;
+          end;
+          AssertTrue('The replaced module must be released.', Observer.Removed);
+          AssertEquals('Beta', Session.ActiveDataModule.PreviewPersonQuery.
+            FieldByName('Name').AsString);
+        finally
+          Session.Free;
+          Observer.Free;
+        end;
+      finally
+        DeleteFile(PathA);
+        DeleteFile(PathB);
+      end;
+    finally
+      RemoveDir(DirectoryB);
+    end;
+  finally
+    RemoveDir(DirectoryA);
+  end;
 end;
 
 initialization

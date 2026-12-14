@@ -10,7 +10,7 @@ procedure RunAhnWin52;
 implementation
 
 uses
-  Classes, SysUtils, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
+  Classes, SysUtils, DB, LazUTF8, Forms, frmAhnenWinMain, GenealogyDataModule,
   GenealogyDataModuleAccess, AboutForm, frm_Splash, Dialogs,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, AHW52CredentialSetupDialog,
   AHW52CredentialStore
@@ -42,6 +42,7 @@ procedure RunAhnWin52;
 var
   DataDirectory, StartupError: string;
   TenantOpenFailed: Boolean;
+  SelectionSource: TDataSource;
 begin
   Application.Scaled := True;
   RequireDerivedFormResource := True;
@@ -89,9 +90,9 @@ begin
   try
     frmSplash.Show;
     frmSplash.Update;
-    Application.CreateForm(TGenealogyDataModule, DataModule2);
     try
-      DataModule2.InitializeDataAccess(DataDirectory);
+      DataModule2 := TGenealogyDataModule.PrepareConfiguredTenant(
+        Application, DataDirectory);
     except
       on E: EFOpenError do
       begin
@@ -121,6 +122,31 @@ begin
       CreateGenealogyDataModuleAdapter(DataModule2);
     GenealogyDataModuleAccess.TemporaryDataModule :=
       CreateTemporaryDataModuleAdapter(DataModule2);
+    Form1.PersonDetailsFrame.BindReadOnlySelection(nil);
+    Form1.PersonEditFrame.BindReadOnlyChildren(nil, nil);
+    Form1.PersonTextFrame.BindReadOnlySelection(nil, nil);
+    Form1.AddressFrame.BindReadOnlySelection(nil, nil);
+    Form1.PicturesFrame.EnableReadOnlyPlaceholder;
+    Form1.SiblingsFrame.BindReadOnlySelection(nil, nil);
+    Form1.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+    Form1.gridanp;
+    try
+      SelectionSource := DataModule2.OpenConfiguredPersonSelection;
+      Form1.PersonSelectionFrame.BindReadOnlySelection(SelectionSource);
+      Form1.PersonDetailsFrame.BindReadOnlySelection(SelectionSource);
+      Form1.PersonEditFrame.BindReadOnlyChildren(SelectionSource, DataModule2);
+      Form1.PersonTextFrame.BindReadOnlySelection(SelectionSource, DataModule2);
+      Form1.AddressFrame.BindReadOnlySelection(SelectionSource, DataModule2);
+      Form1.PersonSelectionFrame.BindPersonNumberSearch(DataModule2);
+      Form1.PersonDetailsFrame.BindParentNavigation(DataModule2);
+      Form1.SiblingsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
+      Form1.RelationshipsFrame.BindReadOnlySelection(SelectionSource, DataModule2);
+      Form1.PersonSelectionFrame.IndicateReadOnlyDetailsConnected;
+    except
+      on E: Exception do
+        MessageDlg('Die Personenauswahl konnte nicht geladen werden: ' +
+          E.Message, mtWarning, [mbOK], 0);
+    end;
     Application.Run;
   finally
     GenealogyDataModuleAccess.TemporaryDataModule := nil;

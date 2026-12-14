@@ -15,7 +15,7 @@ object Form8: TForm8
   Position = poMainFormCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblAHNENWIN51: TLabel
     Left = 83
     Top = 30
     Width = 168
@@ -28,7 +28,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblDrHeribertReitmeier: TLabel
     Left = 37
     Top = 131
     Width = 124
@@ -41,7 +41,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblPerlacherStr122e: TLabel
     Left = 37
     Top = 155
     Width = 115
@@ -54,7 +54,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblD81539M252nchen: TLabel
     Left = 37
     Top = 179
     Width = 105
@@ -67,7 +67,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblEmailReitmeierHeriberttonlin: TLabel
     Left = 37
     Top = 227
     Width = 219
@@ -80,7 +80,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object Image2: TImage
+  object imgGalerie: TImage
     Left = 36
     Top = 25
     Width = 32
@@ -114,7 +114,7 @@ object Form8: TForm8
       00000000}
     Stretch = True
   end
-  object Label2: TLabel
+  object lblWert2: TLabel
     Left = 37
     Top = 107
     Width = 74
@@ -127,7 +127,7 @@ object Form8: TForm8
     Font.Style = []
     ParentFont = False
   end
-  object Image1: TImage
+  object imgPersonenbild: TImage
     Left = 288
     Top = 32
     Width = 177
@@ -988,7 +988,7 @@ object Form8: TForm8
       FD2AFACBFBCFF2FEB5E59F687FDFD2FD0FEE6B22BF8DABFFD9}
     Stretch = True
   end
-  object Timer1: TTimer
+  object tmrWert1: TTimer
     Interval = 5000
     Left = 192
     Top = 110

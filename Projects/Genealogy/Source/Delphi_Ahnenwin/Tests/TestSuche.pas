@@ -1,27 +1,16 @@
 unit TestSuche;
 
-{ W3-Fortsetzung 2026-12-10: DUnit-Gates fuer den versteckten Such-Tab.
-
-  Reine Frame- und ViewModel-Faelle: echtes Frame-DFM, keine BDE, keine
-  Produktivdaten. Das Frame-DFM enthaelt bewusst keine DataSource-Bindung;
-  die injiziert der Host (Tests/TestSucheHost.pas im Golden-Rumpf). }
-
 interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, Grids, DBGrids,
-  AHNSuche, AHNSucheVM, AHNSucheSignale;
+  DB, DBTables, AHNSuche, AHNSucheVM, AHNSucheAktionen;
 
 type
   TSucheTests = class(TTestCase)
   private
     FFrame: TSucheFrame;
-    FRufAnzahl: Integer;
-    FRufSender: TObject;
-    FAktionRufe: Integer;
-    FAktion: TSucheAktion;
-    procedure GridDoppelklick(Sender: TObject);
-    procedure AktionMelder(Sender: TObject; AAktion: TSucheAktion);
+    procedure PruefeTitel(AArt: TSucheTitelArt; const AErwartet: AnsiString);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -29,24 +18,25 @@ type
     procedure TestFrameDfmUndControls;
     procedure TestSpaltenUndOptionen;
     procedure TestTitelTexte;
-    procedure TestSetzeTitel;
-    procedure TestGridDblClickCallback;
-    procedure TestViewModelMeldetAktion;
-    procedure TestViewAbonniertViewModel;
+    procedure TestTitelDirektAmFrame;
+    procedure TestLokaleDatenbindung;
+    procedure TestSuchtrefferFokussieren;
+    procedure TestDoppelklickAktion;
+    procedure TestDoppelklickOhneAktion;
   end;
 
 implementation
 
-procedure TSucheTests.GridDoppelklick(Sender: TObject);
-begin
-  Inc(FRufAnzahl);
-  FRufSender := Sender;
-end;
+type
+  TSucheAktionenProbe = class(TInterfacedObject, ISucheAktionen)
+  public
+    Anzahl: Integer;
+    procedure SuchtrefferAuswaehlen;
+  end;
 
-procedure TSucheTests.AktionMelder(Sender: TObject; AAktion: TSucheAktion);
+procedure TSucheAktionenProbe.SuchtrefferAuswaehlen;
 begin
-  Inc(FAktionRufe);
-  FAktion := AAktion;
+  Inc(Anzahl);
 end;
 
 procedure TSucheTests.SetUp;
@@ -54,8 +44,6 @@ begin
   inherited SetUp;
   Application.Initialize;
   FFrame := TSucheFrame.Create(nil);
-  FRufAnzahl := 0;
-  FRufSender := nil;
 end;
 
 procedure TSucheTests.TearDown;
@@ -67,97 +55,122 @@ end;
 
 procedure TSucheTests.TestFrameDfmUndControls;
 begin
-  Check(FFrame.ComponentCount = 2, 'Genau zwei Controls im Frame-DFM');
-  Check(FFrame.FindComponent('DBGrid2') is TDBGrid, 'DBGrid2 ist ein TDBGrid');
-  Check(FFrame.FindComponent('Label27') is TLabel, 'Label27 ist ein TLabel');
-  Check(FFrame.DBGrid2.Width = 716, 'Grid-Breite unveraendert');
-  Check(FFrame.DBGrid2.Height = 433, 'Grid-Hoehe unveraendert');
-  Check(FFrame.DBGrid2.TabOrder = 0, 'TabOrder unveraendert');
-  Check(Pos('Auswahl durch Doppelclick', FFrame.DBGrid2.Hint) = 1,
-    'Hinweistext unveraendert');
-  Check(Assigned(FFrame.DBGrid2.OnDblClick), 'GridDblClick ist im Frame verdrahtet');
-  Check(TMethod(FFrame.DBGrid2.OnDblClick).Data = FFrame,
-    'GridDblClick gehoert zum Frame, nicht zum Host');
-  Check(FFrame.DBGrid2.DataSource = nil,
-    'Keine DataSource im Frame (Host injiziert sie)');
+  CheckEquals(3, FFrame.ComponentCount, 'Grid, Titel und lokale DataSource');
+  CheckNull(FFrame.FindComponent('DBGrid2'), 'Alter Grid-Name entfernt');
+  CheckNull(FFrame.FindComponent('Label27'), 'Alter Titel-Name entfernt');
+  Check(FFrame.FindComponent('grdSuchtreffer') is TDBGrid);
+  Check(FFrame.FindComponent('lblSuchTitel') is TLabel);
+  Check(FFrame.FindComponent('dscSuche') is TDataSource);
+  CheckEquals(716, FFrame.grdSuchtreffer.Width);
+  CheckEquals(433, FFrame.grdSuchtreffer.Height);
+  CheckEquals(0, FFrame.grdSuchtreffer.TabOrder);
+  Check(Pos('Auswahl durch Doppelclick', FFrame.grdSuchtreffer.Hint) = 1);
+  Check(Assigned(FFrame.grdSuchtreffer.OnDblClick));
+  Check(TMethod(FFrame.grdSuchtreffer.OnDblClick).Data = FFrame);
 end;
 
 procedure TSucheTests.TestSpaltenUndOptionen;
 begin
-  Check(FFrame.DBGrid2.Columns.Count = 9, 'Neun Spalten wie im Original');
-  Check(FFrame.DBGrid2.Columns[0].FieldName = 'Nummer', 'ERSTE Spalte Nummer');
-  Check(FFrame.DBGrid2.Columns[0].Width = 54, 'Breite der Nummernspalte');
-  Check(FFrame.DBGrid2.Columns[3].Title.Caption = '*', 'Gebjahr-Titel *');
-  Check(FFrame.DBGrid2.Columns[5].Title.Caption = '~', 'Taufjahr-Titel ~');
-  Check(FFrame.DBGrid2.Columns[7].Title.Caption = '+', 'Stjahr-Titel +');
-  Check(dgRowSelect in FFrame.DBGrid2.Options, 'dgRowSelect unveraendert');
-  Check(dgConfirmDelete in FFrame.DBGrid2.Options, 'dgConfirmDelete unveraendert');
+  CheckEquals(9, FFrame.grdSuchtreffer.Columns.Count);
+  CheckEquals('Nummer', FFrame.grdSuchtreffer.Columns[0].FieldName);
+  CheckEquals(54, FFrame.grdSuchtreffer.Columns[0].Width);
+  CheckEquals('*', FFrame.grdSuchtreffer.Columns[3].Title.Caption);
+  CheckEquals('~', FFrame.grdSuchtreffer.Columns[5].Title.Caption);
+  CheckEquals('+', FFrame.grdSuchtreffer.Columns[7].Title.Caption);
+  Check(dgRowSelect in FFrame.grdSuchtreffer.Options);
+  Check(dgConfirmDelete in FFrame.grdSuchtreffer.Options);
 end;
 
 procedure TSucheTests.TestTitelTexte;
 begin
-  CheckEquals('namgeb', TSucheViewModel.IndexName, 'Indexname des Suchgrids');
+  CheckEquals('namgeb', TSucheViewModel.IndexName);
+  CheckEquals('namgeb', SUCHE_INDEX_NAME);
   CheckEquals('Ist CARE Joe blutsverwandt mit:',
-    TSucheViewModel.TitelVerwandt('CARE', 'Joe'), 'Verwandtschafts-Titel');
+    TSucheViewModel.TitelVerwandt('CARE', 'Joe'));
   CheckEquals('Verbindung von CARE Joe',
-    TSucheViewModel.TitelVerbindung('CARE', 'Joe'), 'Verbindungs-Titel');
+    TSucheViewModel.TitelVerbindung('CARE', 'Joe'));
   CheckEquals('Kind von CARE Joe u. MAYER Susanne',
-    TSucheViewModel.TitelKind('CARE', 'Joe', 'MAYER', 'Susanne', True),
-    'Kind-Titel mit zweitem Elternteil');
+    TSucheViewModel.TitelKind('CARE', 'Joe', 'MAYER', 'Susanne', True));
   CheckEquals('Kind von CARE Joe',
-    TSucheViewModel.TitelKind('CARE', 'Joe', '', '', False),
-    'Kind-Titel ohne zweites Elternteil');
-  CheckEquals('Vater von CARE Joe',
-    TSucheViewModel.TitelVater('CARE', 'Joe'), 'Vater-Titel');
-  CheckEquals('Mutter von CARE Joe',
-    TSucheViewModel.TitelMutter('CARE', 'Joe'), 'Mutter-Titel');
+    TSucheViewModel.TitelKind('CARE', 'Joe', '', '', False));
+  CheckEquals('Vater von CARE Joe', TSucheViewModel.TitelVater('CARE', 'Joe'));
+  CheckEquals('Mutter von CARE Joe', TSucheViewModel.TitelMutter('CARE', 'Joe'));
+  CheckEquals('Verbindung von CARE Joe', TSucheViewModel.TitelAus(
+    staVerbindung, 'CARE', 'Joe', '', '', False));
+  CheckEquals('', TSucheViewModel.TitelAus(TSucheTitelArt(255),
+    'CARE', 'Joe', '', '', False), 'Unbekannte Titelart bleibt leer');
 end;
 
-procedure TSucheTests.TestSetzeTitel;
+procedure TSucheTests.PruefeTitel(AArt: TSucheTitelArt;
+  const AErwartet: AnsiString);
 begin
-  FFrame.SetzeTitel('Verbindung von CARE Joe');
-  CheckEquals('Verbindung von CARE Joe', FFrame.Label27.Caption,
-    'Titel steht im Label des Frames');
+  FFrame.SetzeTitel(AArt, 'CARE', 'Joe', 'MAYER', 'Susanne', True);
+  CheckEquals(AErwartet, FFrame.lblSuchTitel.Caption);
 end;
 
-procedure TSucheTests.TestGridDblClickCallback;
+procedure TSucheTests.TestTitelDirektAmFrame;
 begin
-  FFrame.OnGridDblClick := GridDoppelklick;
-  FFrame.DBGrid2.OnDblClick(FFrame);
-  Check(FRufAnzahl = 1, 'Ein Doppelklick meldet genau einmal');
-  Check(FRufSender = FFrame, 'Sender ist das Grid bzw. der Frame');
-  FFrame.OnGridDblClick := nil;
-  FFrame.DBGrid2.OnDblClick(FFrame);
-  Check(FRufAnzahl = 1, 'Ohne Host-Callback bleibt es still');
+  PruefeTitel(staVerwandt, 'Ist CARE Joe blutsverwandt mit:');
+  PruefeTitel(staVerbindung, 'Verbindung von CARE Joe');
+  PruefeTitel(staKind, 'Kind von CARE Joe u. MAYER Susanne');
+  PruefeTitel(staVater, 'Vater von CARE Joe');
+  PruefeTitel(staMutter, 'Mutter von CARE Joe');
 end;
 
-procedure TSucheTests.TestViewModelMeldetAktion;
+procedure TSucheTests.TestLokaleDatenbindung;
 var
-  vm: TSucheViewModel;
+  ds: TTable;
 begin
-  vm := TSucheViewModel.Create(0);
+  Check(FFrame.dscSuche.Owner = FFrame);
+  Check(FFrame.grdSuchtreffer.DataSource = FFrame.dscSuche);
+  CheckNull(FFrame.dscSuche.DataSet, 'Im DFM noch kein Dataset injiziert');
+  FFrame.BindeDaten(nil);
+  CheckNull(FFrame.dscSuche.DataSet);
+  ds := TTable.Create(nil);
   try
-    FAktionRufe := 0;
-    vm.OnAktion := AktionMelder;
-    vm.ZustandGeaendert(nil, szGridFokus);
-    Check(FAktionRufe = 1, 'Eine Zustandsaenderung meldet genau eine Aktion');
-    Check(FAktion = saGridFokusieren, 'Die Aktion ist der Grid-Fokus');
+    FFrame.BindeDaten(ds);
+    Check(FFrame.dscSuche.DataSet = ds,
+      'Das Frame bindet das injizierte Dataset an die lokale Quelle');
   finally
-    vm.Free;
+    ds.Free;
   end;
 end;
 
-procedure TSucheTests.TestViewAbonniertViewModel;
+procedure TSucheTests.TestSuchtrefferFokussieren;
 var
-  vm: TSucheViewModel;
+  host: TForm;
 begin
-  vm := TSucheViewModel.Create(0);
-  { Der Frame besitzt das ViewModel und gibt es in Destroy frei. }
-  FFrame.VerbindeViewModel(vm);
-  Check(FFrame.VM = vm, 'Der View kennt sein ViewModel');
-  Check(TMethod(vm.OnAktion).Data = FFrame,
-    'Die Aktionsmeldung gehoert zum View, nicht zum ViewModel');
-  Check(TMethod(vm.OnAktion).Code <> nil, 'Aktion ist verdrahtet');
+  host := TForm.Create(nil);
+  try
+    FFrame.Parent := host;
+    host.Show;
+    FFrame.FokussiereSuchtreffer;
+    Check(host.ActiveControl = FFrame.grdSuchtreffer,
+      'Der Frame setzt den Fokus auf sein Suchgrid');
+  finally
+    FFrame.Parent := nil;
+    host.Free;
+  end;
+end;
+
+procedure TSucheTests.TestDoppelklickAktion;
+var
+  probe: TSucheAktionenProbe;
+  aktionen: ISucheAktionen;
+begin
+  probe := TSucheAktionenProbe.Create;
+  aktionen := probe;
+  FFrame.SetzeSuchAktionen(aktionen);
+  FFrame.grdSuchtreffer.OnDblClick(FFrame.grdSuchtreffer);
+  FFrame.SetzeSuchAktionen(nil);
+  FFrame.grdSuchtreffer.OnDblClick(FFrame.grdSuchtreffer);
+  CheckEquals(1, probe.Anzahl, 'Ein Klick ruft die fachliche Aktion genau einmal');
+end;
+
+procedure TSucheTests.TestDoppelklickOhneAktion;
+begin
+  { Kein Interface gesetzt: der DFM-Handler muss gefahrlos zurueckkehren. }
+  FFrame.grdSuchtreffer.OnDblClick(FFrame.grdSuchtreffer);
 end;
 
 initialization

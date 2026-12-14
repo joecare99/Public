@@ -419,6 +419,7 @@ begin
 end;
 
 procedure ValidateIndexDefinitions(const AFields: TDBParadoxRecordFields;
+  APrimaryKeyFieldIndex: SizeInt;
   const AIndexes: TDBParadoxSecondaryFamilyIndexes);
 var
   Index, FieldIndex, OtherFieldIndex, KeyLength, HeaderFieldCount,
@@ -453,6 +454,12 @@ begin
       (HeaderKeyFieldCount <> KeyFieldCount) then
       raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
         'Index template %s has a different key-field count.',
+        [AIndexes[Index].DataExtension]);
+    if (Int64($78) + Int64(KeyFieldCount) * 2 > Length(DataTemplate)) or
+      (Int64($78) + Int64(KeyFieldCount) * 2 >
+        ReadUInt16LE(DataTemplate, 2)) then
+      raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
+        'Index template %s has truncated key descriptors.',
         [AIndexes[Index].DataExtension]);
     if (DataTemplate[4] = 5) <> SameText(AIndexes[Index].DataExtension, '.X02') or
       ((DataTemplate[4] = 5) and (AIndexes[Index].IndexTemplate[4] <> 4)) or
@@ -514,6 +521,14 @@ begin
           [AIndexes[Index].DataExtension, FieldIndex]);
       Inc(FieldOffset, 2);
     end;
+    if (DataTemplate[4] = 8) and (DataTemplate[$55] = 1) then
+      for FieldIndex := 0 to KeyFieldCount - 1 do
+        if (AIndexes[Index].KeyFieldIndexes[FieldIndex] =
+          APrimaryKeyFieldIndex) and
+          (AFields[AIndexes[Index].KeyFieldIndexes[FieldIndex]].TypeCode = $01) then
+          raise EDBParadoxSecondaryFamilyValidationError.CreateFmt(
+            'Index %s cannot safely case-fold an alpha primary-key field.',
+            [AIndexes[Index].DataExtension]);
   end;
 end;
 
@@ -641,7 +656,7 @@ begin
   if Length(ASecondaryFiles) <> Length(AIndexes) then
     raise EDBParadoxSecondaryFamilyValidationError.Create(
       'Secondary-family output storage has an invalid size.');
-  ValidateIndexDefinitions(AFields, AIndexes);
+  ValidateIndexDefinitions(AFields, APrimaryKeyFieldIndex, AIndexes);
   MemoWriter := TDBParadoxMemoWriter.Create(AMemoFile,
     ReadEncryption(ADatabaseTemplate));
   try

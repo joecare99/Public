@@ -1,51 +1,55 @@
 unit AHNText;
 
-{-------------------------------------------------------------------------------
-  W3 continuation (2026-12-10): frame for the "Text" tab (TabSheet6).
-
-  The frame owns Label21 and DBMemo1 and the local view behaviour: setting
-  the caption and reporting a memo exit to the host.  It has no hidden access
-  to global Form1 and does not touch DataModule2.  The host injects the data
-  source/field explicitly and keeps the save path ("speich1") as well as the
-  address-compatible DBMemo1 alias and DBMemo1Exit wrapper.  The caption
-  formatting lives in AHNTextVM.
--------------------------------------------------------------------------------}
-
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, DBCtrls, Controls, Forms;
+  Classes, StdCtrls, DB, DBCtrls, Controls, Forms, AHNTextAktionen;
 
 type
-  TTextMemoExitEvent = procedure(Sender: TObject) of object;
-
   TTextFrame = class(TFrame)
   private
-    FOnMemoExit: TTextMemoExitEvent;
+    FAktionen: ITextAktionen;
   published
-    DBMemo1: TDBMemo;  //408 (original component address)
-    Label21: TLabel;   //420 (original component address)
-    procedure MemoExit(Sender: TObject);
+    dscKommentar: TDataSource;
+    dbmKommentar: TDBMemo; //408 (original component offset)
+    lblTextTitel: TLabel;  //420 (original component offset)
+    procedure dbmKommentarExit(Sender: TObject);
   public
-    procedure SetzeTitel(const ATitel: AnsiString);
-    property OnMemoExit: TTextMemoExitEvent read FOnMemoExit write FOnMemoExit;
+    procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeTextAktionen(const AAktionen: ITextAktionen);
+    procedure ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+      AStjahr, ABegjahr: AnsiString);
   end;
 
 implementation
 
+uses
+  AHNTextVM;
+
 {$R ..\Forms\Text.dfm}
 
-procedure TTextFrame.SetzeTitel(const ATitel: AnsiString);
+procedure TTextFrame.BindeDaten(ADataSet: TDataSet);
 begin
-  Label21.Caption := ATitel;
+  dscKommentar.DataSet := ADataSet;
 end;
 
-procedure TTextFrame.MemoExit(Sender: TObject);
+procedure TTextFrame.SetzeTextAktionen(const AAktionen: ITextAktionen);
 begin
-  { The original binding was OnExit = DBMemo1Exit (006180D0).  The frame
-    owns the event; the host supplies the save action through the callback. }
-  if Assigned(FOnMemoExit) then
-    FOnMemoExit(Self);
+  FAktionen := AAktionen;
+end;
+
+procedure TTextFrame.ZeigeTitel(const AName, AVorname, AGebjahr, ATaufjahr,
+  AStjahr, ABegjahr: AnsiString);
+begin
+  lblTextTitel.Caption := TTextViewModel.Titel(AName, AVorname, AGebjahr,
+    ATaufjahr, AStjahr, ABegjahr);
+end;
+
+procedure TTextFrame.dbmKommentarExit(Sender: TObject);
+begin
+  { Original DBMemo1Exit (006180D0); der Host braucht keinen VCL-Sender. }
+  if Assigned(FAktionen) then
+    FAktionen.KommentarVerlassen;
 end;
 
 end.

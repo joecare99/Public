@@ -1,52 +1,40 @@
 unit TestAdresse;
 
-{ W3-Fortsetzung 2026-12-10: DUnit-Gates fuer den Adress-Tab.
-
-  Reine Frame- und ViewModel-Faelle: echtes Frame-DFM, keine BDE, keine
-  Produktivdaten. DataSource/DataField werden vom Host injiziert
-  (Tests/TestAdresseHost.pas im Golden-Rumpf). }
-
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, DBCtrls,
-  AHNAdresse, AHNAdresseVM;
+  TestFramework, Classes, Forms, StdCtrls, ExtCtrls, DBCtrls, AHNAdresse,
+  AHNAdresseVM, AHNAdresseAktionen;
 
 type
   TAdresseTests = class(TTestCase)
   private
     FFrame: TAdresseFrame;
-    FRufAnzahl: Integer;
-    FRufSender: TObject;
-    procedure OrtVerlassen(Sender: TObject);
-    procedure PruefeLeereBindung(AEdit: TDBEdit; const AName: string);
+    procedure PruefeBindung(AEdit: TDBEdit; const AFeld: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
   published
     procedure TestFrameDfmUndControls;
     procedure TestCaptionsUndTabOrder;
-    procedure TestKeineBdeBindungImFrame;
+    procedure TestLokaleDatenbindung;
     procedure TestTitel;
-    procedure TestSetzeTitel;
-    procedure TestComboExitCallback;
+    procedure TestZeigeTitel;
+    procedure TestOrtExit;
   end;
 
 implementation
 
-procedure TAdresseTests.OrtVerlassen(Sender: TObject);
-begin
-  Inc(FRufAnzahl);
-  FRufSender := Sender;
-end;
+type
+  TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
+  public
+    Anzahl: Integer;
+    procedure AdressortVerlassen;
+  end;
 
-procedure TAdresseTests.PruefeLeereBindung(AEdit: TDBEdit; const AName: string);
+procedure TAdresseAktionenProbe.AdressortVerlassen;
 begin
-  Check(Assigned(AEdit), AName + ' vorhanden');
-  if not Assigned(AEdit) then
-    Exit;
-  Check(AEdit.DataSource = nil, AName + ': keine DataSource im Frame');
-  Check(AEdit.DataField = '', AName + ': kein DataField im Frame');
+  Inc(Anzahl);
 end;
 
 procedure TAdresseTests.SetUp;
@@ -54,81 +42,105 @@ begin
   inherited SetUp;
   Application.Initialize;
   FFrame := TAdresseFrame.Create(nil);
-  FRufAnzahl := 0;
-  FRufSender := nil;
 end;
 
 procedure TAdresseTests.TearDown;
 begin
   FFrame.Free;
-  FFrame := nil;
   inherited TearDown;
 end;
 
 procedure TAdresseTests.TestFrameDfmUndControls;
+const
+  AlteNamen: array[0..29] of string = (
+    'Label78', 'Panel2', 'Label73', 'Label74', 'Label75', 'Label76', 'Label77',
+    'DBEdit64', 'DBEdit65', 'DBEdit66', 'DBEdit68', 'Shape9', 'Label82',
+    'Label83', 'Label84', 'DBEdit1', 'DBEdit11', 'DBEdit15', 'Shape10',
+    'Shape11', 'Label86', 'Label87', 'Label85', 'Label88', 'Label89',
+    'Label90', 'Label91', 'Label92', 'Label93', 'ComboBox26');
+  NeueNamen: array[0..29] of string = (
+    'lblAdresseTitel', 'panAdresse', 'lblAnschrift1', 'lblAnschrift2',
+    'lblPostleitzahl', 'lblOrt', 'lblAdresszusatz', 'dbeAnschrift1',
+    'dbeAnschrift2', 'dbePostleitzahl', 'dbeAdresszusatz', 'shpAdressrahmen',
+    'lblTelefon', 'lblEmail', 'lblWebAdresse', 'dbeTelefon', 'dbeEmail',
+    'dbeWebAdresse', 'shpKontaktTrennlinie', 'shpKontaktRahmen',
+    'lblBeispielEmail', 'lblBeispielWebAdresse', 'lblBeispielTelefon',
+    'lblBeispielAnschrift1', 'lblBeispielAnschrift2', 'lblBeispielPostleitzahl',
+    'lblBeispielOrt', 'lblBeispielAdresszusatz', 'lblBeispiele', 'cmbAdressort');
+var
+  i: Integer;
 begin
-  Check(FFrame.ComponentCount = 30, '30 Controls im Frame-DFM');
-  Check(FFrame.FindComponent('Panel2') is TPanel, 'Panel2 ist ein TPanel');
-  Check(FFrame.FindComponent('Label78') is TLabel, 'Label78 ist ein TLabel');
-  Check(FFrame.FindComponent('DBEdit64') is TDBEdit, 'DBEdit64 ist ein TDBEdit');
-  Check(FFrame.FindComponent('DBEdit1') is TDBEdit, 'DBEdit1 ist ein TDBEdit');
-  Check(FFrame.FindComponent('ComboBox26') is TComboBox, 'ComboBox26 ist ein TComboBox');
-  Check(FFrame.Panel2.HelpContext = 103, 'HelpContext des Panels unveraendert');
-  Check(FFrame.ComboBox26.Style = csSimple, 'Ort-Kombo bleibt csSimple');
-  Check(Assigned(FFrame.ComboBox26.OnExit), 'OrtExit ist im Frame verdrahtet');
-  Check(TMethod(FFrame.ComboBox26.OnExit).Data = FFrame,
-    'OrtExit gehoert zum Frame, nicht zum Host');
+  CheckEquals(31, FFrame.ComponentCount, '30 Controls und eine DataSource');
+  for i := Low(AlteNamen) to High(AlteNamen) do
+  begin
+    CheckNull(FFrame.FindComponent(AlteNamen[i]), AlteNamen[i]);
+    CheckNotNull(FFrame.FindComponent(NeueNamen[i]), NeueNamen[i]);
+  end;
+  CheckEquals(103, FFrame.panAdresse.HelpContext);
+  Check(FFrame.cmbAdressort.Style = csSimple);
+  Check(Assigned(FFrame.cmbAdressort.OnExit));
+  Check(TMethod(FFrame.cmbAdressort.OnExit).Data = FFrame);
 end;
 
 procedure TAdresseTests.TestCaptionsUndTabOrder;
 begin
-  CheckEquals('Anschrift 1', FFrame.Label73.Caption, 'Label73-Caption');
-  CheckEquals('PLZ', FFrame.Label75.Caption, 'Label75-Caption');
-  CheckEquals('Web-Adresse', FFrame.Label84.Caption, 'Label84-Caption');
-  CheckEquals('08190-123456', FFrame.Label85.Caption, 'Label85-Caption');
-  CheckEquals('Beispiele:', FFrame.Label93.Caption, 'Label93-Caption');
-  CheckEquals(0, FFrame.DBEdit64.TabOrder, 'TabOrder Adr1');
-  CheckEquals(4, FFrame.DBEdit68.TabOrder, 'TabOrder Zusatz');
-  CheckEquals(3, FFrame.ComboBox26.TabOrder, 'TabOrder Ort');
-  CheckEquals(629, FFrame.Panel2.Width, 'Panelbreite unveraendert');
-  CheckEquals(369, FFrame.Panel2.Height, 'Panelhoehe unveraendert');
+  CheckEquals('Anschrift 1', FFrame.lblAnschrift1.Caption);
+  CheckEquals('PLZ', FFrame.lblPostleitzahl.Caption);
+  CheckEquals('Web-Adresse', FFrame.lblWebAdresse.Caption);
+  CheckEquals('08190-123456', FFrame.lblBeispielTelefon.Caption);
+  CheckEquals('Beispiele:', FFrame.lblBeispiele.Caption);
+  CheckEquals(0, FFrame.dbeAnschrift1.TabOrder);
+  CheckEquals(4, FFrame.dbeAdresszusatz.TabOrder);
+  CheckEquals(3, FFrame.cmbAdressort.TabOrder);
+  CheckEquals(629, FFrame.panAdresse.Width);
+  CheckEquals(369, FFrame.panAdresse.Height);
 end;
 
-procedure TAdresseTests.TestKeineBdeBindungImFrame;
+procedure TAdresseTests.PruefeBindung(AEdit: TDBEdit; const AFeld: string);
 begin
-  PruefeLeereBindung(FFrame.DBEdit64, 'DBEdit64');
-  PruefeLeereBindung(FFrame.DBEdit65, 'DBEdit65');
-  PruefeLeereBindung(FFrame.DBEdit66, 'DBEdit66');
-  PruefeLeereBindung(FFrame.DBEdit68, 'DBEdit68');
-  PruefeLeereBindung(FFrame.DBEdit1, 'DBEdit1');
-  PruefeLeereBindung(FFrame.DBEdit11, 'DBEdit11');
-  PruefeLeereBindung(FFrame.DBEdit15, 'DBEdit15');
+  Check(AEdit.DataSource = FFrame.dscAdresse, AEdit.Name);
+  CheckEquals(AFeld, AEdit.DataField, AEdit.Name);
+end;
+
+procedure TAdresseTests.TestLokaleDatenbindung;
+begin
+  Check(FFrame.dscAdresse.Owner = FFrame);
+  CheckNull(FFrame.dscAdresse.DataSet, 'Kein externes Dataset im DFM');
+  PruefeBindung(FFrame.dbeAnschrift1, 'Adr1');
+  PruefeBindung(FFrame.dbeAnschrift2, 'Adr2');
+  PruefeBindung(FFrame.dbePostleitzahl, 'PLZ');
+  PruefeBindung(FFrame.dbeAdresszusatz, 'Adrzus');
+  PruefeBindung(FFrame.dbeTelefon, 'Tel');
+  PruefeBindung(FFrame.dbeEmail, 'Ema');
+  PruefeBindung(FFrame.dbeWebAdresse, 'Ur');
 end;
 
 procedure TAdresseTests.TestTitel;
 begin
-  CheckEquals('Adresse von: CARE Joe',
-    TAdresseViewModel.Titel('care', 'Joe'), 'UpperCase und doppelter Leerraum');
-  CheckEquals('Adresse von: CARE ',
-    TAdresseViewModel.Titel('care', ''), 'Leerer Vorname laesst das Leerzeichen stehen');
+  CheckEquals('Adresse von: CARE Joe', TAdresseViewModel.Titel('care', 'Joe'));
+  CheckEquals('Adresse von: CARE ', TAdresseViewModel.Titel('care', ''));
 end;
 
-procedure TAdresseTests.TestSetzeTitel;
+procedure TAdresseTests.TestZeigeTitel;
 begin
-  FFrame.SetzeTitel('Adresse von: CARE Joe');
-  CheckEquals('Adresse von: CARE Joe', FFrame.Label78.Caption,
-    'Titel steht im Label des Frames');
+  FFrame.ZeigeTitel('care', 'Joe');
+  CheckEquals('Adresse von: CARE Joe', FFrame.lblAdresseTitel.Caption);
 end;
 
-procedure TAdresseTests.TestComboExitCallback;
+procedure TAdresseTests.TestOrtExit;
+var
+  probe: TAdresseAktionenProbe;
+  aktionen: IAdresseAktionen;
 begin
-  FFrame.OnOrtExit := OrtVerlassen;
-  FFrame.ComboBox26.OnExit(FFrame.ComboBox26);
-  Check(FRufAnzahl = 1, 'Ein Exit meldet genau einmal');
-  Check(FRufSender = FFrame.ComboBox26, 'Sender ist die Ort-Kombo');
-  FFrame.OnOrtExit := nil;
-  FFrame.OrtExit(nil);
-  Check(FRufAnzahl = 1, 'Ohne Host-Callback bleibt es still');
+  FFrame.cmbAdressort.OnExit(FFrame.cmbAdressort);
+  probe := TAdresseAktionenProbe.Create;
+  aktionen := probe;
+  FFrame.SetzeAdresseAktionen(aktionen);
+  FFrame.cmbAdressort.OnExit(FFrame.cmbAdressort);
+  CheckEquals(1, probe.Anzahl, 'Genau ein fachlicher Aufruf');
+  FFrame.SetzeAdresseAktionen(nil);
+  FFrame.cmbAdressort.OnExit(FFrame.cmbAdressort);
+  CheckEquals(1, probe.Anzahl, 'Nach Trennung kein weiterer Aufruf');
 end;
 
 initialization

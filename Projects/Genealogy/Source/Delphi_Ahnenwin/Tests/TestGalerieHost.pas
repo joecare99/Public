@@ -49,7 +49,8 @@ implementation
 
 uses
   SysUtils, Classes, Forms, Controls, JPEG,
-  AHNDatenmodul, AHNHauptfenster, AHNBilderGalerie, GoldenKontext;
+  AHNDatenmodul, AHNHauptfenster, AHNBilderGalerie, AHNBilderGalerieSignale,
+  AHNBilderGalerieVM, GoldenKontext;
 
 function RotAnteil(AColor: TColor): Byte;
 begin
@@ -73,7 +74,7 @@ end;
 
 function TBilderGalerieHostTests.AktuelleNummer: Integer;
 begin
-  Result := DataModule2.Table1Nummer.AsInteger;
+  Result := DataModule2.tblPersonenNummer.AsInteger;
   if Result <= 0 then
     Result := 1;
 end;
@@ -229,7 +230,7 @@ begin
   FNummer := AktuelleNummer;
   LoescheTestBilder;
   { Echte Host-Verdrahtung; TabSheet9Show ist guardiert und idempotent. }
-  Form1.TabSheet9Show(nil);
+  Form1.tabBilderShow(nil);
 end;
 
 procedure TBilderGalerieHostTests.TearDown;
@@ -251,9 +252,9 @@ begin
   mockIntf := mockObj;
   SetDialogDienst(mockIntf);
   try
-    Form1.BilderGalerie.ZeigeBilder(TempDatenPfad, FNummer, 'CARE', 'Joe');
-    Form1.Image2Click(Form1.BilderGalerie.FindComponent('Image2'));
-    Form1.Image2Click(Form1.BilderGalerie.FindComponent('Image3'));
+    Form1.MeldeGalerieKontext(TempDatenPfad, FNummer, 'CARE', 'Joe');
+    Form1.Image2Click(Form1.BilderGalerie.FindComponent('imgGalerie'));
+    Form1.Image2Click(Form1.BilderGalerie.FindComponent('imgWert3'));
     AProtokoll := mockObj.ProtokollText;
     CheckEquals(1, mockObj.ProtokollAnzahl,
       'genau eine echte Host-Bestaetigungsfrage');
@@ -267,11 +268,30 @@ begin
 end;
 
 procedure TBilderGalerieHostTests.TestHostVerdrahtetBeideGaleriesCallbacks;
+var
+  frageHandler: TBilderGalerieFrageEreignis;
+  anzeigeHandler: TBilderGalerieAnzeigeEreignis;
 begin
-  Check(Assigned(Form1.BilderGalerie.OnTauschFragen),
-    'Host bindet GalerieTauschBestaetigen');
-  Check(Assigned(Form1.BilderGalerie.OnTauschAbgeschlossen),
-    'Host bindet GalerieTauschAbgeschlossen');
+  { Schritt 7: der Host bindet keine 1:1-Callbacks mehr direkt auf den View;
+    die VM-Aktionslisten tragen die echten Host-Handler. }
+  Check(Assigned(Form1.BilderGalerie.VM), 'Frame besitzt das VM aus FormCreate');
+  frageHandler := Form1.GalerieTauschBestaetigen;
+  anzeigeHandler := Form1.GalerieTauschAbgeschlossen;
+  Check(Form1.BilderGalerie.VM.AktionFrage.Enthaelt(frageHandler),
+    'Host abonniert die Rueckfrage des VMs');
+  Check(Form1.BilderGalerie.VM.AktionAnzeige.Enthaelt(anzeigeHandler),
+    'Host abonniert die Image1-Aktion des VMs');
+  Check(TMethod(frageHandler).Data = Form1,
+    'Abonnent gehoert dem Host, nicht dem Frame');
+  Check(Form1.GalerieKontextEreignisse.Enthaelt(
+    Form1.BilderGalerie.VM.KontextEingetroffen),
+    'VM abonniert die Host-Kontextliste');
+  Check(Form1.GalerieVerlassenEreignisse.Enthaelt(
+    Form1.BilderGalerie.VM.VerlassenEingetroffen),
+    'VM abonniert die Host-Verlassenliste');
+  Check(Form1.BilderGalerie.KlickEreignisse.Enthaelt(
+    Form1.BilderGalerie.VM.KlickEingetroffen),
+    'VM abonniert die Klickliste des Views');
 end;
 
 procedure TBilderGalerieHostTests.TestJaTauschtDateienUndSetztImage1;
@@ -291,11 +311,11 @@ begin
     'zweites Bild steht danach in der ersten Datei');
   CheckTrue(DateiIstRotDominant(BildDatei('b')),
     'erstes Bild steht danach in der zweiten Datei');
-  CheckTrue(BildIstRotDominant(Form1.Image1),
+  CheckTrue(BildIstRotDominant(Form1.BearbeitenFrame.imgPersonenbild),
     'Host laedt die zweite Datei in Image1; nach dem Tausch ist sie rot');
-  CheckEquals('', Form1.BilderGalerie.Label98.Caption,
+  CheckEquals('', Form1.BilderGalerie.lblWert98.Caption,
     'Host lasst die Frame-Auswahl nach dem Tausch zuruecksetzen');
-  CheckEquals('', Form1.BilderGalerie.Label94.Caption,
+  CheckEquals('', Form1.BilderGalerie.lblWert94.Caption,
     'Host lasst die Frame-Auswahl nach dem Tausch zuruecksetzen');
 end;
 
@@ -307,7 +327,7 @@ begin
   ErzeugeJpeg('b', clBlue);
   vorherA := DateiBytes(BildDatei('a'));
   vorherB := DateiBytes(BildDatei('b'));
-  signatur := BildSignatur(Form1.Image1);
+  signatur := BildSignatur(Form1.BearbeitenFrame.imgPersonenbild);
 
   HostKlick(daNein, protokoll);
 
@@ -316,9 +336,9 @@ begin
     'erste Datei bleibt bytegleich');
   CheckEquals(vorherB, DateiBytes(BildDatei('b')),
     'zweite Datei bleibt bytegleich');
-  CheckEquals(signatur, BildSignatur(Form1.Image1),
+  CheckEquals(signatur, BildSignatur(Form1.BearbeitenFrame.imgPersonenbild),
     'Image1 bleibt unveraendert');
-  CheckEquals('', Form1.BilderGalerie.Label98.Caption,
+  CheckEquals('', Form1.BilderGalerie.lblWert98.Caption,
     'Auswahl wird zurueckgesetzt');
 end;
 
@@ -330,7 +350,7 @@ begin
   ErzeugeJpeg('b', clBlue);
   vorherA := DateiBytes(BildDatei('a'));
   vorherB := DateiBytes(BildDatei('b'));
-  signatur := BildSignatur(Form1.Image1);
+  signatur := BildSignatur(Form1.BearbeitenFrame.imgPersonenbild);
 
   HostKlick(daAbbrechen, protokoll);
 
@@ -339,9 +359,9 @@ begin
     'erste Datei bleibt bytegleich');
   CheckEquals(vorherB, DateiBytes(BildDatei('b')),
     'zweite Datei bleibt bytegleich');
-  CheckEquals(signatur, BildSignatur(Form1.Image1),
+  CheckEquals(signatur, BildSignatur(Form1.BearbeitenFrame.imgPersonenbild),
     'Image1 bleibt unveraendert');
-  CheckEquals('', Form1.BilderGalerie.Label94.Caption,
+  CheckEquals('', Form1.BilderGalerie.lblWert94.Caption,
     'Auswahl wird zurueckgesetzt');
 end;
 

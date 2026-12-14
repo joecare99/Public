@@ -1,0 +1,248 @@
+unit TestPersonenlisteDruck;
+
+interface
+
+implementation
+
+uses SysUtils, TestFramework, AHNPersonenlisteVertrag,
+  AHNPersonenlisteDruckDienst;
+
+type
+  TPersonenlistenDatenProbe = class(TInterfacedObject, IPersonenlistenDaten)
+  public
+    Ablauf: string;
+    Anzahl: Integer;
+    BerichtZeilen: Integer;
+    RaiseBeimScan: Boolean;
+    function PersonenAnzahl: Integer;
+    function BereiteScanVor: Integer;
+    procedure Scanne(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen;
+      const AFortschritt: IPersonenlistenFortschritt;
+      out ARasterZeilen: TPersonenlistenRaster);
+    procedure SchliesseScan(APersonenNummer: Integer);
+    function BerichtZeilenAnzahl: Integer;
+    procedure OeffneBerichtsdaten;
+  end;
+
+  TPersonenlistenAnsichtProbe = class(TInterfacedObject, IPersonenlistenAnsicht)
+  public
+    Ablauf: string;
+    VorbereitenOK: Boolean;
+    Optionen: TPersonenlistenOptionen;
+    Filter: string;
+    Raster: TPersonenlistenRaster;
+    procedure Fortschritt(ANummer: Integer);
+    function BereiteVor(APersonenlistenArt: TPersonenlistenArt;
+      out AOptionen: TPersonenlistenOptionen;
+      out ADuplikatFilter: string): Boolean;
+    procedure BereiteFortschrittVor(APersonenlistenArt: TPersonenlistenArt);
+    procedure SchliesseFortschritt;
+    procedure ZeigeKeineDaten;
+    procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
+    procedure ZeigeKeineTreffer;
+    procedure BereiteBerichtVor(APersonenlistenArt: TPersonenlistenArt;
+      AOptionen: TPersonenlistenOptionen; const ADuplikatFilter: string);
+  end;
+
+  TPersonenlistenDruckTests = class(TTestCase)
+  private
+    FDatenObjekt: TPersonenlistenDatenProbe;
+    FDaten: IPersonenlistenDaten;
+    FAnsichtObjekt: TPersonenlistenAnsichtProbe;
+    FAnsicht: IPersonenlistenAnsicht;
+    FDienst: TPersonenlisteDruckDienst;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure EinzelpersonenWerdenAnRasterUebergeben;
+    procedure MehrfachtrefferBereitenBerichtVor;
+    procedure AbbruchVerhindertDenScan;
+    procedure ScanfehlerSchliesstFortschrittUndStelltDatenZurueck;
+    procedure KeineTrefferOeffnenKeinenBericht;
+    procedure KeinePersonenStartenKeinenScan;
+  end;
+
+function TPersonenlistenDatenProbe.PersonenAnzahl: Integer;
+begin
+  Ablauf := Ablauf + 'Anzahl;';
+  Result := Anzahl;
+end;
+
+function TPersonenlistenDatenProbe.BereiteScanVor: Integer;
+begin
+  Ablauf := Ablauf + 'Vorbereiten;';
+  Result := 4711;
+end;
+
+procedure TPersonenlistenDatenProbe.Scanne(
+  APersonenlistenArt: TPersonenlistenArt;
+  AOptionen: TPersonenlistenOptionen;
+  const AFortschritt: IPersonenlistenFortschritt;
+  out ARasterZeilen: TPersonenlistenRaster);
+begin
+  Ablauf := Ablauf + 'Scannen;';
+  if RaiseBeimScan then
+    raise Exception.Create('Scanfehler');
+  SetLength(ARasterZeilen, 1);
+  ARasterZeilen[0].Name := 'Name Beispiel';
+  ARasterZeilen[0].Nummer := '12';
+end;
+
+procedure TPersonenlistenDatenProbe.SchliesseScan(APersonenNummer: Integer);
+begin
+  if APersonenNummer <> 4711 then
+    raise Exception.Create('Unerwartete Personennummer beim Scanabschluss.');
+  Ablauf := Ablauf + 'Schliessen;';
+end;
+
+function TPersonenlistenDatenProbe.BerichtZeilenAnzahl: Integer;
+begin
+  Ablauf := Ablauf + 'Berichtzeilen;';
+  Result := BerichtZeilen;
+end;
+
+procedure TPersonenlistenDatenProbe.OeffneBerichtsdaten;
+begin
+  Ablauf := Ablauf + 'Oeffnen;';
+end;
+
+procedure TPersonenlistenAnsichtProbe.Fortschritt(ANummer: Integer);
+begin
+end;
+
+function TPersonenlistenAnsichtProbe.BereiteVor(
+  APersonenlistenArt: TPersonenlistenArt;
+  out AOptionen: TPersonenlistenOptionen;
+  out ADuplikatFilter: string): Boolean;
+begin
+  Ablauf := Ablauf + 'Ansicht;';
+  AOptionen := Optionen;
+  ADuplikatFilter := Filter;
+  Result := VorbereitenOK;
+end;
+
+procedure TPersonenlistenAnsichtProbe.BereiteFortschrittVor(
+  APersonenlistenArt: TPersonenlistenArt);
+begin
+  Ablauf := Ablauf + 'Fortschritt;';
+end;
+
+procedure TPersonenlistenAnsichtProbe.SchliesseFortschritt;
+begin
+  Ablauf := Ablauf + 'FortschrittEnde;';
+end;
+
+procedure TPersonenlistenAnsichtProbe.ZeigeKeineDaten;
+begin
+  Ablauf := Ablauf + 'KeineDaten;';
+end;
+
+procedure TPersonenlistenAnsichtProbe.ZeigeEinzelpersonen(
+  const ARasterZeilen: TPersonenlistenRaster);
+begin
+  Raster := ARasterZeilen;
+  Ablauf := Ablauf + 'Raster;';
+end;
+
+procedure TPersonenlistenAnsichtProbe.ZeigeKeineTreffer;
+begin
+  Ablauf := Ablauf + 'KeineTreffer;';
+end;
+
+procedure TPersonenlistenAnsichtProbe.BereiteBerichtVor(
+  APersonenlistenArt: TPersonenlistenArt;
+  AOptionen: TPersonenlistenOptionen; const ADuplikatFilter: string);
+begin
+  if AOptionen <> Optionen then
+    raise Exception.Create('Die Personenlisten-Optionen wurden nicht erhalten.');
+  if ADuplikatFilter <> Filter then
+    raise Exception.Create('Der Duplikatfilter wurde nicht erhalten.');
+  Ablauf := Ablauf + 'Bericht;';
+end;
+
+procedure TPersonenlistenDruckTests.SetUp;
+begin
+  inherited SetUp;
+  FDatenObjekt := TPersonenlistenDatenProbe.Create;
+  FDaten := FDatenObjekt;
+  FAnsichtObjekt := TPersonenlistenAnsichtProbe.Create;
+  FAnsicht := FAnsichtObjekt;
+  FDatenObjekt.Anzahl := 10;
+  FDatenObjekt.BerichtZeilen := 2;
+  FAnsichtObjekt.VorbereitenOK := True;
+  FAnsichtObjekt.Optionen := [ploGeburtsjahr, ploBeruf];
+  FAnsichtObjekt.Filter := ', Geb.Jahr, Beruf';
+  FDienst := TPersonenlisteDruckDienst.Create(FDaten, FAnsicht);
+end;
+
+procedure TPersonenlistenDruckTests.TearDown;
+begin
+  FDienst.Free;
+  FAnsicht := nil;
+  FDaten := nil;
+  FAnsichtObjekt := nil;
+  FDatenObjekt := nil;
+  inherited TearDown;
+end;
+
+procedure TPersonenlistenDruckTests.EinzelpersonenWerdenAnRasterUebergeben;
+begin
+  Check(FDienst.Ausfuehren(plaEinzelpersonen) = pldeEinzelpersonenAngezeigt);
+  CheckEquals('Name Beispiel', FAnsichtObjekt.Raster[0].Name);
+  CheckEquals('12', FAnsichtObjekt.Raster[0].Nummer);
+  Check(Pos('Raster;', FAnsichtObjekt.Ablauf) > 0);
+  Check(Pos('Scannen;', FDatenObjekt.Ablauf) > 0);
+  Check(Pos('Schliessen;', FDatenObjekt.Ablauf) > 0);
+end;
+
+procedure TPersonenlistenDruckTests.MehrfachtrefferBereitenBerichtVor;
+begin
+  Check(FDienst.Ausfuehren(plaMehrfachEintraege) = pldeBerichtVorbereitet);
+  Check(Pos('Bericht;', FAnsichtObjekt.Ablauf) > 0);
+  Check(Pos('Berichtzeilen;Oeffnen;', FDatenObjekt.Ablauf) > 0);
+end;
+
+procedure TPersonenlistenDruckTests.AbbruchVerhindertDenScan;
+begin
+  FAnsichtObjekt.VorbereitenOK := False;
+  Check(FDienst.Ausfuehren(plaMehrfachEintraege) = pldeKeineTreffer);
+  CheckEquals('Ansicht;', FAnsichtObjekt.Ablauf);
+  CheckEquals('', FDatenObjekt.Ablauf);
+end;
+
+procedure TPersonenlistenDruckTests.ScanfehlerSchliesstFortschrittUndStelltDatenZurueck;
+begin
+  FDatenObjekt.RaiseBeimScan := True;
+  try
+    FDienst.Ausfuehren(plaEinzelpersonen);
+    Fail('Der Scanfehler muss weitergereicht werden.');
+  except
+    on E: Exception do
+      if E.Message <> 'Scanfehler' then
+        raise;
+  end;
+  Check(Pos('FortschrittEnde;', FAnsichtObjekt.Ablauf) > 0);
+  Check(Pos('Schliessen;', FDatenObjekt.Ablauf) > 0);
+end;
+
+procedure TPersonenlistenDruckTests.KeineTrefferOeffnenKeinenBericht;
+begin
+  FDatenObjekt.BerichtZeilen := 0;
+  Check(FDienst.Ausfuehren(plaMehrfachEintraege) = pldeKeineTreffer);
+  Check(Pos('KeineTreffer;', FAnsichtObjekt.Ablauf) > 0);
+  Check(Pos('Oeffnen;', FDatenObjekt.Ablauf) = 0);
+end;
+
+procedure TPersonenlistenDruckTests.KeinePersonenStartenKeinenScan;
+begin
+  FDatenObjekt.Anzahl := 1;
+  Check(FDienst.Ausfuehren(plaMehrfachEintraege) = pldeKeineDaten);
+  CheckEquals('Anzahl;', FDatenObjekt.Ablauf);
+  Check(Pos('KeineDaten;', FAnsichtObjekt.Ablauf) > 0);
+end;
+
+initialization
+  RegisterTest(TPersonenlistenDruckTests.Suite);
+end.

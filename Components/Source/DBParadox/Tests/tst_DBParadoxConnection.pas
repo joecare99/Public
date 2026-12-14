@@ -21,7 +21,7 @@ type
     function BuildSQLQueryFixture: TBytes;
     function BuildUnsupportedFieldFixture: TBytes;
     function BuildNumberDateFixture: TBytes;
-    function WriteDMLFixture: string;
+    function WriteDMLFixture(AutoIncrementPrimaryKey: Boolean = False): string;
     function WriteMemoFixture(Encryption: Cardinal): string;
     procedure ExerciseMemoDML(Encryption: Cardinal);
     function WriteInternalReaderFixture(const Data: TBytes;
@@ -60,7 +60,7 @@ type
     procedure SQLQueryReadsSyntheticTable;
     procedure SQLQueryReadsBDELongValueEncodings;
     procedure SQLQueryReadsAndFiltersAutoIncrementFields;
-    procedure DMLRejectsAutoIncrementTables;
+    procedure DMLWritesAutoIncrementPrimaryKeyAndKeepsCounter;
     procedure SQLQueryReadsNumberAndDateFields;
     procedure SQLQueryReadsSecondaryIndexFixture;
     procedure SQLQueryRejectsDeletedSlotsUntilSupported;
@@ -519,7 +519,8 @@ begin
   end;
 end;
 
-function TTestDBParadoxConnection.WriteDMLFixture: string;
+function TTestDBParadoxConnection.WriteDMLFixture(
+  AutoIncrementPrimaryKey: Boolean): string;
 var
   Directory, FileName, BdeTemplateDirectory: string;
   DatabaseTemplate, PrimaryTemplate: TBytes;
@@ -538,7 +539,7 @@ begin
 
   BdeTemplateDirectory := GetEnvironmentVariable(
     'DBPARADOX_SQLDB_PRIMARY_BDE_TEMPLATE_DIR');
-  if BdeTemplateDirectory <> '' then
+  if (BdeTemplateDirectory <> '') and not AutoIncrementPrimaryKey then
   begin
     DatabaseTemplate := ReadTestBytesFile(
       IncludeTrailingPathDelimiter(BdeTemplateDirectory) + 'Writable.DB');
@@ -582,6 +583,16 @@ begin
   SetLength(Fields, 2);
   Fields[0].Name := 'ID';
   Fields[0].TypeCode := $04;
+  if AutoIncrementPrimaryKey then
+  begin
+    Fields[0].TypeCode := $16;
+    DatabaseTemplate[$78] := $16;
+    PrimaryTemplate[$58] := $16;
+    DatabaseTemplate[$49] := 10;
+    DatabaseTemplate[$4A] := 0;
+    DatabaseTemplate[$4B] := 0;
+    DatabaseTemplate[$4C] := 0;
+  end;
   Fields[0].Length := 4;
   Fields[1].Name := 'Tag';
   Fields[1].TypeCode := $01;
@@ -2302,19 +2313,17 @@ begin
   end;
 end;
 
-procedure TTestDBParadoxConnection.DMLRejectsAutoIncrementTables;
+procedure TTestDBParadoxConnection.
+  DMLWritesAutoIncrementPrimaryKeyAndKeepsCounter;
 var
   TableFileName: string;
-  Data, AfterData: TBytes;
+  Data, IndexData, AfterData: TBytes;
   Connection: TDBParadoxConnection;
   Transaction: TSQLTransaction;
   Query: TSQLQuery;
   Rejected: Boolean;
 begin
-  TableFileName := WriteDMLFixture;
-  Data := ReadTestBytesFile(TableFileName);
-  Data[$7A] := $16;
-  WriteTestBytesFile(TableFileName, Data);
+  TableFileName := WriteDMLFixture(True);
   Connection := TDBParadoxConnection.Create(nil);
   Transaction := TSQLTransaction.Create(nil);
   Query := TSQLQuery.Create(nil);
@@ -2325,23 +2334,151 @@ begin
     Transaction.Options := [stoExplicitStart];
     Query.SQLConnection := Connection;
     Query.SQLTransaction := Transaction;
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Writable (Tag) VALUES (:NewTag)';
+    Query.ParamByName('NewTag').AsString := 'C';
+    Query.ExecSQL;
+    CheckTrue(Query.RowsAffected = 1, 'INSERT should affect one row.');
+    Query.SQL.Text := 'SELECT ID FROM Writable WHERE Tag = :Tag';
+    Query.ParamByName('Tag').AsString := 'C';
+    Query.Open;
+    CheckTrue(not Query.EOF,
+      'The inserted row should be queryable before commit.');
+    CheckEquals(11, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Query.SQL.Text := 'SELECT Tag FROM Writable WHERE ID = :TargetID';
+    Query.ParamByName('TargetID').AsInteger := 11;
+    Query.Open;
+    CheckTrue(not Query.EOF,
+      'An autoincrement primary key should be usable in a predicate.');
+    Query.Close;
+    Query.SQL.Text := 'UPDATE Writable SET Tag = :NewTag WHERE ID = :TargetID';
+    Query.ParamByName('NewTag').AsString := 'C2';
+    Query.ParamByName('TargetID').AsInteger := 11;
+    Query.ExecSQL;
+    CheckTrue(Query.RowsAffected = 1, 'UPDATE should affect one row.');
+    Query.SQL.Text := 'SELECT Tag FROM Writable WHERE ID = :TargetID';
+    Query.ParamByName('TargetID').AsInteger := 11;
+    Query.Open;
+    CheckTrue(not Query.EOF,
+      'A non-autoincrement field should remain updateable.');
+    CheckEquals('C2', Query.FieldByName('Tag').AsString);
+    Query.Close;
+    Transaction.Commit;
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'DELETE FROM Writable WHERE ID = :TargetID';
+    Query.ParamByName('TargetID').AsInteger := 11;
+    Query.ExecSQL;
+    CheckTrue(Query.RowsAffected = 1, 'DELETE should affect one row.');
+    Transaction.Commit;
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Writable (Tag) VALUES (:NewTag)';
+    Query.ParamByName('NewTag').AsString := 'D';
+    Query.ExecSQL;
+    Query.SQL.Text := 'SELECT ID FROM Writable WHERE Tag = :Tag';
+    Query.ParamByName('Tag').AsString := 'D';
+    Query.Open;
+    CheckTrue(not Query.EOF,
+      'The second inserted row should be queryable before commit.');
+    CheckEquals(12, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Transaction.Commit;
+
+    Connection.Connected := False;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'SELECT ID, Tag FROM Writable';
+    Query.Open;
+    CheckEquals(1, Query.FieldByName('ID').AsInteger);
+    Query.Next;
+    CheckEquals(2, Query.FieldByName('ID').AsInteger);
+    Query.Next;
+    CheckEquals(12, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Transaction.Commit;
+    Data := ReadTestBytesFile(TableFileName);
+    IndexData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(12, ReadDBParadoxAutoIncrementCounter(Data));
+
     Transaction.StartTransaction;
     Query.SQL.Text :=
       'INSERT INTO Writable (ID, Tag) VALUES (:TargetID, :NewTag)';
-    Query.ParamByName('NewTag').AsInteger := 3;
+    Query.ParamByName('NewTag').AsString := 'Manual';
+    Query.ParamByName('TargetID').AsInteger := 99;
+    Rejected := False;
+    try
+      Query.ExecSQL;
+    except
+      on E: Exception do Rejected := True;
+    end;
+    CheckTrue(Rejected,
+      'An INSERT must not set an autoincrement value manually.');
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    AfterData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(IndexData), Length(AfterData));
+    CheckTrue(CompareMem(@IndexData[0], @AfterData[0], Length(IndexData)));
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE Writable SET ID = :NewID WHERE ID = :TargetID';
+    Query.ParamByName('NewID').AsInteger := 99;
     Query.ParamByName('TargetID').AsInteger := 1;
     Rejected := False;
     try
       Query.ExecSQL;
     except
-      on E: EDBParadoxProviderError do
-        Rejected := True;
+      on E: Exception do Rejected := True;
     end;
-    CheckTrue(Rejected, 'Autoincrement table writes must remain blocked.');
+    CheckTrue(Rejected, 'An UPDATE must not change an autoincrement value.');
     Transaction.Rollback;
     AfterData := ReadTestBytesFile(TableFileName);
     CheckEquals(Length(Data), Length(AfterData));
     CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    AfterData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(IndexData), Length(AfterData));
+    CheckTrue(CompareMem(@IndexData[0], @AfterData[0], Length(IndexData)));
+
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Writable (Tag) VALUES (:NewTag)';
+    Query.ParamByName('NewTag').AsString := 'E';
+    Query.ExecSQL;
+    Query.SQL.Text := 'SELECT ID FROM Writable WHERE Tag = :Tag';
+    Query.ParamByName('Tag').AsString := 'E';
+    Query.Open;
+    CheckEquals(13, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Query.SQL.Text := 'DELETE FROM Writable WHERE ID = :TargetID';
+    Query.ParamByName('TargetID').AsInteger := 13;
+    Query.ExecSQL;
+    CheckEquals(1, Query.RowsAffected);
+    Transaction.Commit;
+    Data := ReadTestBytesFile(TableFileName);
+    CheckEquals(13, ReadDBParadoxAutoIncrementCounter(Data),
+      'A generated then deleted key must advance the committed counter');
+
+    Connection.Connected := False;
+    Connection.Connected := True;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'INSERT INTO Writable (Tag) VALUES (:NewTag)';
+    Query.ParamByName('NewTag').AsString := 'F';
+    Query.ExecSQL;
+    Query.SQL.Text := 'SELECT ID FROM Writable WHERE Tag = :Tag';
+    Query.ParamByName('Tag').AsString := 'F';
+    Query.Open;
+    CheckEquals(14, Query.FieldByName('ID').AsInteger);
+    Query.Close;
+    Transaction.Rollback;
+    AfterData := ReadTestBytesFile(TableFileName);
+    CheckEquals(Length(Data), Length(AfterData));
+    CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    AfterData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(IndexData), Length(AfterData));
+    CheckTrue(CompareMem(@IndexData[0], @AfterData[0], Length(IndexData)));
   finally
     Query.Free;
     Transaction.Free;
