@@ -490,8 +490,10 @@ writes on disposable fixtures.
     reads the new value and can reapply the update with commit or rollback.
     A second commit between the first snapshot precheck and publisher lock
     is rejected by the locked expected-member check; retry conflicts until
-    rollback, preserving the second commit. Next: characterize a competing
-    staged commit while the first publisher holds the family lock.
+    rollback, preserving the second commit. A competing staged commit while
+    the first publisher holds the lock is refused, and after the first
+    publication its retry conflicts until rollback. Next: inject a handled
+    first-publication failure before replacement and test both transactions.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

@@ -1,5 +1,14 @@
 # Testing and Evidence Policy
 
+AW52-0042's test-only stage-builder wrapper attempts a second, already staged
+SQLDB commit while the first publisher holds the family lock. It is refused;
+the first publication succeeds, and the second retry conflicts until rollback.
+Both index modes, reopened rows and indexes, complete family bytes, locks and
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. The no-memo, same-process experiment
+does not establish recovery or production-write safety.
+
 AW52-0042's test-only publisher override commits a second SQLDB update after
 the first snapshot precheck but before the family lock. The publisher rejects
 the stale family under lock; retry and read conflict until explicit rollback,
