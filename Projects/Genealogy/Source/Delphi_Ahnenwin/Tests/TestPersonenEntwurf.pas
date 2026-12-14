@@ -1,0 +1,294 @@
+unit TestPersonenEntwurf;
+
+interface
+
+uses
+  SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM;
+
+implementation
+
+type
+  TPersonenEntwurfAktionenProbe = class(TInterfacedObject,
+    IPersonenEntwurfAktionen)
+  public
+    Bezug: TPersonenBezug;
+    Bestataetigungen: Integer;
+    BestataetigteNummer: Integer;
+    CheckAuftrag: Boolean;
+    AuftragName: string;
+    function PersonenBezugErmitteln: TPersonenBezug;
+    function PersonenEntwurfBestaetigen(
+      AAuftrag: TNeuePersonAuftrag): Integer;
+  end;
+
+type
+  TPersonenEntwurfTests = class(TTestCase)
+  private
+    FVM: TPersonenEntwurfViewModel;
+    FAktionen: IPersonenEntwurfAktionen;
+    FProbe: TPersonenEntwurfAktionenProbe;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestEntwurfIstEigenstaendigesMemoryDataset;
+    procedure TestAlleBeziehungenSetzenGeschlecht;
+    procedure TestKindBehaeltAktuellePersonAlsElternteil;
+    procedure TestGeschwisterUebernimmtBeideEltern;
+    procedure TestAbbrechenVerwirftDenEntwurf;
+    procedure TestBestaetigungErzeugtNurEinenAuftrag;
+    procedure TestLeererEntwurfKannNichtBestaetigtWerden;
+    procedure TestKindOhneGeschlechtDerBezugspersonWirdAbgewiesen;
+    procedure TestBeziehungsplanVaterUndMutter;
+    procedure TestBeziehungsplanPartnerIstGegenseitig;
+    procedure TestBeziehungsplanKindUndGeschwister;
+    procedure TestExpliziteBestaetigungLaeuftUeberFachvertrag;
+  end;
+
+function TPersonenEntwurfAktionenProbe.PersonenBezugErmitteln: TPersonenBezug;
+begin
+  Result := Bezug;
+end;
+
+function TPersonenEntwurfAktionenProbe.PersonenEntwurfBestaetigen(
+  AAuftrag: TNeuePersonAuftrag): Integer;
+begin
+  Inc(Bestataetigungen);
+  CheckAuftrag := AAuftrag <> nil;
+  if AAuftrag <> nil then
+    AuftragName := AAuftrag.Feldwert('Name');
+  Result := 77;
+  BestataetigteNummer := Result;
+end;
+
+procedure TPersonenEntwurfTests.SetUp;
+begin
+  inherited SetUp;
+  FVM := TPersonenEntwurfViewModel.Create(nil);
+  FProbe := TPersonenEntwurfAktionenProbe.Create;
+  FAktionen := FProbe;
+end;
+
+procedure TPersonenEntwurfTests.TearDown;
+begin
+  FVM.Free;
+  FVM := nil;
+  FAktionen := nil;
+  FProbe := nil;
+  inherited TearDown;
+end;
+
+procedure TPersonenEntwurfTests.TestEntwurfIstEigenstaendigesMemoryDataset;
+begin
+  Check(FVM.Dataset is TClientDataSet);
+  Check(FVM.Dataset.Active);
+  Check(FVM.Dataset.FindField('Name') <> nil);
+  Check(FVM.Dataset.FindField('Vater') <> nil);
+  Check(FVM.Dataset.FindField('Mutter') <> nil);
+  CheckEquals(0, FVM.Dataset.RecordCount);
+  CheckEquals(Ord(pesInaktiv), Ord(FVM.Status));
+end;
+
+procedure TPersonenEntwurfTests.TestAlleBeziehungenSetzenGeschlecht;
+begin
+  CheckEquals('m', TPersonenEntwurfViewModel.GeschlechtFuer(npbVater));
+  CheckEquals('w', TPersonenEntwurfViewModel.GeschlechtFuer(npbMutter));
+  CheckEquals('m', TPersonenEntwurfViewModel.GeschlechtFuer(npbPartnerMann));
+  CheckEquals('w', TPersonenEntwurfViewModel.GeschlechtFuer(npbPartnerFrau));
+  CheckEquals('', TPersonenEntwurfViewModel.GeschlechtFuer(npbKind));
+  CheckEquals('m', TPersonenEntwurfViewModel.GeschlechtFuer(npbBruder));
+  CheckEquals('w', TPersonenEntwurfViewModel.GeschlechtFuer(npbSchwester));
+end;
+
+procedure TPersonenEntwurfTests.TestKindBehaeltAktuellePersonAlsElternteil;
+begin
+  FVM.BeginneEntwurf(42, npbKind, 'W', 10, 11);
+  CheckEquals(0, FVM.Dataset.FieldByName('Vater').AsInteger);
+  CheckEquals(42, FVM.Dataset.FieldByName('Mutter').AsInteger);
+  CheckEquals('', FVM.Dataset.FieldByName('Geschlecht').AsString,
+    'Das Geschlecht des Kindes ist eine eigene Eingabe');
+end;
+
+procedure TPersonenEntwurfTests.TestGeschwisterUebernimmtBeideEltern;
+begin
+  FVM.BeginneEntwurf(42, npbBruder, 'm', 10, 11);
+  CheckEquals(10, FVM.Dataset.FieldByName('Vater').AsInteger);
+  CheckEquals(11, FVM.Dataset.FieldByName('Mutter').AsInteger);
+  CheckEquals('m', FVM.Dataset.FieldByName('Geschlecht').AsString);
+end;
+
+procedure TPersonenEntwurfTests.TestAbbrechenVerwirftDenEntwurf;
+begin
+  FVM.BeginneEntwurf(42, npbVater, 'w', 10, 11);
+  FVM.Dataset.FieldByName('Name').AsString := 'Beispiel';
+  FVM.VerwerfeEntwurf;
+  CheckEquals(0, FVM.Dataset.RecordCount);
+  CheckEquals(Ord(pesInaktiv), Ord(FVM.Status));
+  CheckEquals(0, FVM.AktuellePersonNummer);
+end;
+
+procedure TPersonenEntwurfTests.TestBestaetigungErzeugtNurEinenAuftrag;
+var
+  auftrag: TNeuePersonAuftrag;
+begin
+  FVM.BeginneEntwurf(42, npbPartnerFrau, 'm', 10, 11);
+  FVM.Dataset.FieldByName('Name').AsString := 'Muster';
+  FVM.Dataset.FieldByName('Vornamen').AsString := 'Ada';
+  FVM.Dataset.FieldByName('Beruf').AsString := 'Lehrerin';
+  auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    CheckEquals(42, auftrag.AktuellePersonNummer);
+    CheckEquals(Ord(npbPartnerFrau), Ord(auftrag.Beziehung));
+    CheckEquals('Muster', auftrag.Feldwert('Name'));
+    CheckEquals('Ada', auftrag.Feldwert('Vornamen'));
+    CheckEquals('w', auftrag.Feldwert('Geschlecht'));
+    CheckEquals('Lehrerin', auftrag.Feldwert('Beruf'));
+    CheckEquals(1, FVM.Dataset.RecordCount,
+      'Das Erzeugen des Auftrags persistiert den Entwurf nicht');
+    CheckEquals(Ord(pesErfassung), Ord(FVM.Status),
+      'Erst der spaetere Host-Commit schliesst den Entwurf');
+  finally
+    auftrag.Free;
+  end;
+end;
+
+procedure TPersonenEntwurfTests.TestLeererEntwurfKannNichtBestaetigtWerden;
+var
+  auftrag: TNeuePersonAuftrag;
+begin
+  FVM.BeginneEntwurf(42, npbSchwester, 'w', 10, 11);
+  auftrag := nil;
+  try
+    auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+    Fail('Leerer Namensentwurf wurde unerwartet bestaetigt');
+  except
+    on E: Exception do
+      Check(Pos('Name', E.Message) > 0);
+  end;
+  auftrag.Free;
+  CheckEquals(1, FVM.Dataset.RecordCount,
+    'Der nicht bestaetigte Entwurf bleibt bis zur expliziten Abbruchaktion erhalten');
+  CheckEquals(Ord(pesErfassung), Ord(FVM.Status));
+end;
+
+procedure TPersonenEntwurfTests.TestKindOhneGeschlechtDerBezugspersonWirdAbgewiesen;
+begin
+  try
+  FVM.BeginneEntwurf(42, npbKind, '', 0, 0);
+    Fail('Kindentwurf ohne bekanntes Bezugsperson-Geschlecht wurde akzeptiert');
+  except
+    on E: Exception do
+      Check(Pos('Geschlecht', E.Message) > 0);
+  end;
+  CheckEquals(0, FVM.Dataset.RecordCount);
+  CheckEquals(Ord(pesInaktiv), Ord(FVM.Status));
+end;
+
+procedure TPersonenEntwurfTests.TestBeziehungsplanVaterUndMutter;
+var
+  auftrag: TNeuePersonAuftrag;
+  plan: TPersonenAenderungen;
+begin
+  FVM.BeginneEntwurf(42, npbVater, 'w', 10, 11);
+  FVM.Dataset.FieldByName('Name').AsString := 'Vater';
+  auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    plan := auftrag.ErzeugeBeziehungsPlan(77);
+    CheckEquals(1, Length(plan));
+    CheckEquals(Ord(paaElternverweis), Ord(plan[0].Art));
+    CheckEquals(42, plan[0].PersonNummer);
+    CheckEquals(Ord(pefVater), Ord(plan[0].Elternfeld));
+    CheckEquals(77, plan[0].Wert);
+  finally
+    auftrag.Free;
+  end;
+
+  FVM.BeginneEntwurf(42, npbMutter, 'm', 10, 11);
+  FVM.Dataset.FieldByName('Name').AsString := 'Mutter';
+  auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    plan := auftrag.ErzeugeBeziehungsPlan(78);
+    CheckEquals(Ord(pefMutter), Ord(plan[0].Elternfeld));
+    CheckEquals(78, plan[0].Wert);
+  finally
+    auftrag.Free;
+  end;
+end;
+
+procedure TPersonenEntwurfTests.TestBeziehungsplanPartnerIstGegenseitig;
+var
+  auftrag: TNeuePersonAuftrag;
+  plan: TPersonenAenderungen;
+begin
+  FVM.BeginneEntwurf(42, npbPartnerFrau, 'm', 10, 11);
+  FVM.Dataset.FieldByName('Vornamen').AsString := 'Partner';
+  auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    plan := auftrag.ErzeugeBeziehungsPlan(77);
+    CheckEquals(2, Length(plan));
+    CheckEquals(Ord(paaPartnerverbindung), Ord(plan[0].Art));
+    CheckEquals(42, plan[0].PersonNummer);
+    CheckEquals(77, plan[0].PartnerNummer);
+    CheckEquals(77, plan[1].PersonNummer);
+    CheckEquals(42, plan[1].PartnerNummer);
+  finally
+    auftrag.Free;
+  end;
+end;
+
+procedure TPersonenEntwurfTests.TestBeziehungsplanKindUndGeschwister;
+var
+  auftrag: TNeuePersonAuftrag;
+  plan: TPersonenAenderungen;
+begin
+  FVM.BeginneEntwurf(42, npbKind, 'M', 10, 11);
+  FVM.Dataset.FieldByName('Name').AsString := 'Kind';
+  auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    plan := auftrag.ErzeugeBeziehungsPlan(77);
+    CheckEquals(1, Length(plan));
+    CheckEquals(77, plan[0].PersonNummer);
+    CheckEquals(Ord(pefVater), Ord(plan[0].Elternfeld));
+    CheckEquals(42, plan[0].Wert);
+  finally
+    auftrag.Free;
+  end;
+
+  FVM.BeginneEntwurf(42, npbSchwester, 'W', 10, 11);
+  FVM.Dataset.FieldByName('Name').AsString := 'Schwester';
+  auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    plan := auftrag.ErzeugeBeziehungsPlan(78);
+    CheckEquals(2, Length(plan));
+    CheckEquals(Ord(pefVater), Ord(plan[0].Elternfeld));
+    CheckEquals(10, plan[0].Wert);
+    CheckEquals(Ord(pefMutter), Ord(plan[1].Elternfeld));
+    CheckEquals(11, plan[1].Wert);
+  finally
+    auftrag.Free;
+  end;
+end;
+
+procedure TPersonenEntwurfTests.TestExpliziteBestaetigungLaeuftUeberFachvertrag;
+begin
+  FProbe.Bezug.Nummer := 42;
+  FProbe.Bezug.Geschlecht := 'M';
+  FProbe.Bezug.VaterNummer := 10;
+  FProbe.Bezug.MutterNummer := 11;
+  FVM.SetzeAktionen(FAktionen);
+  Check(FVM.BeginneEntwurfAusAktuellemBezug(npbVater));
+  FVM.Dataset.FieldByName('Name').AsString := 'Probe';
+  CheckEquals(77, FVM.Bestaetigen);
+  CheckEquals(1, FProbe.Bestataetigungen);
+  Check(FProbe.CheckAuftrag);
+  CheckEquals('Probe', FProbe.AuftragName);
+  CheckEquals(77, FProbe.BestataetigteNummer);
+  CheckEquals(0, FVM.Dataset.RecordCount,
+    'Nach erfolgreichem Host-Commit ist der fluechtige Entwurf geschlossen');
+  CheckEquals(Ord(pesInaktiv), Ord(FVM.Status));
+end;
+
+initialization
+  RegisterTest(TPersonenEntwurfTests.Suite);
+
+end.

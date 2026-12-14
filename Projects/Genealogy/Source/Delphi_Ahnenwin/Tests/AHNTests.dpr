@@ -13,6 +13,14 @@ program AHNTests;
 uses
   SysUtils, Forms, TestFramework,
   TestHelpers in 'TestHelpers.pas',
+  TestDatum in 'TestDatum.pas',
+  TestWochentag in 'TestWochentag.pas',
+  TestZahl25 in 'TestZahl25.pas',
+  TestEheVM in 'TestEheVM.pas',
+  TestEheFrame in 'TestEheFrame.pas',
+  TestPersonenEntwurf in 'TestPersonenEntwurf.pas',
+  TestAuswahl in 'TestAuswahl.pas',
+  TestAuswahlVM in 'TestAuswahlVM.pas',
   TestViewModel in 'TestViewModel.pas',
   TestAnzeige in 'TestAnzeige.pas',
   TestBild in 'TestBild.pas',
@@ -29,7 +37,16 @@ uses
   TestKomponentenNamen in 'TestKomponentenNamen.pas',
   TestKalender in 'TestKalender.pas',
   TestFamilienblatt in 'TestFamilienblatt.pas',
+  TestListenvorschau in 'TestListenvorschau.pas',
+  TestGlobaleSucheDruck in 'TestGlobaleSucheDruck.pas',
+  TestQuellenlisteDruck in 'TestQuellenlisteDruck.pas',
+  TestOrtslisteDruck in 'TestOrtslisteDruck.pas',
+  TestPersonenlisteDruck in 'TestPersonenlisteDruck.pas',
+  TestFamilienblattDruck in 'TestFamilienblattDruck.pas',
+  TestSpitzbasisDruck in 'TestSpitzbasisDruck.pas',
+  TestGeschachtelteNachfahren in 'TestGeschachtelteNachfahren.pas',
   TestSmoke in 'TestSmoke.pas',
+  AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
   TextTestRunner;
 
 begin

@@ -20,7 +20,7 @@ object Form33: TForm33
   OnKeyPress = FormKeyPress
   PixelsPerInch = 96
   TextHeight = 13
-  object Label2: TLabel
+  object lblAbk252rzung: TLabel
     Left = 24
     Top = 86
     Width = 62
@@ -33,7 +33,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label1: TLabel
+  object lblNeuerOrtsName: TLabel
     Left = 24
     Top = 59
     Width = 101
@@ -46,7 +46,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblGemeinde: TLabel
     Left = 24
     Top = 140
     Width = 59
@@ -59,7 +59,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblLandkreis: TLabel
     Left = 24
     Top = 167
     Width = 56
@@ -72,7 +72,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblBundesLand: TLabel
     Left = 24
     Top = 221
     Width = 93
@@ -85,7 +85,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label6: TLabel
+  object lblLandinternat: TLabel
     Left = 24
     Top = 248
     Width = 96
@@ -98,7 +98,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblPfarreiKirchspiel: TLabel
     Left = 24
     Top = 275
     Width = 98
@@ -111,7 +111,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label8: TLabel
+  object lblL228ngengrad: TLabel
     Left = 24
     Top = 358
     Width = 67
@@ -124,7 +124,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label9: TLabel
+  object lblBreitengrad: TLabel
     Left = 24
     Top = 382
     Width = 66
@@ -137,7 +137,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label10: TLabel
+  object lblRegBezirk: TLabel
     Left = 25
     Top = 194
     Width = 68
@@ -150,7 +150,7 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Label11: TLabel
+  object lblPLZ: TLabel
     Left = 24
     Top = 113
     Width = 23
@@ -163,13 +163,13 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = -23
     Top = 476
     Width = 433
     Height = 1
   end
-  object Label12: TLabel
+  object lblWert12: TLabel
     Left = 24
     Top = 14
     Width = 4
@@ -181,19 +181,19 @@ object Form33: TForm33
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Shape2: TShape
+  object shpWert2: TShape
     Left = 0
     Top = 42
     Width = 410
     Height = 1
   end
-  object Shape3: TShape
+  object shpWert3: TShape
     Left = -23
     Top = 437
     Width = 434
     Height = 1
   end
-  object Label13: TLabel
+  object lblGOV: TLabel
     Left = 24
     Top = 304
     Width = 29
@@ -206,20 +206,20 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object Shape4: TShape
+  object shpWert4: TShape
     Left = -24
     Top = 416
     Width = 434
     Height = 1
   end
-  object Label14: TLabel
+  object lblTabellezuTerrbzwLandsHilfeda: TLabel
     Left = 24
     Top = 420
     Width = 194
     Height = 13
     Caption = '* Tabelle zu Terr.bzw. Land:  s. Hilfedatei'
   end
-  object Label15: TLabel
+  object lblMaidenhead: TLabel
     Left = 24
     Top = 331
     Width = 70
@@ -232,13 +232,13 @@ object Form33: TForm33
     Font.Style = []
     ParentFont = False
   end
-  object DBEdit2: TDBEdit
+  object dbeAbk: TDBEdit
     Left = 144
     Top = 83
     Width = 241
     Height = 24
     DataField = 'Abk'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -247,13 +247,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 1
   end
-  object DBEdit3: TDBEdit
+  object dbeGde: TDBEdit
     Left = 144
     Top = 137
     Width = 241
     Height = 24
     DataField = 'Gde'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -262,13 +262,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 3
   end
-  object DBEdit4: TDBEdit
+  object dbeLkr: TDBEdit
     Left = 144
     Top = 164
     Width = 241
     Height = 24
     DataField = 'Lkr'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -277,13 +277,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 4
   end
-  object DBEdit5: TDBEdit
+  object dbeBland: TDBEdit
     Left = 144
     Top = 218
     Width = 241
     Height = 24
     DataField = 'Bland'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -292,13 +292,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 6
   end
-  object DBEdit6: TDBEdit
+  object dbeLand: TDBEdit
     Left = 144
     Top = 245
     Width = 241
     Height = 24
     DataField = 'Land'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -307,13 +307,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 7
   end
-  object DBEdit7: TDBEdit
+  object dbePfr: TDBEdit
     Left = 144
     Top = 272
     Width = 241
     Height = 24
     DataField = 'Pfr'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -322,13 +322,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 8
   end
-  object DBEdit8: TDBEdit
+  object dbeLg: TDBEdit
     Left = 144
     Top = 355
     Width = 241
     Height = 24
     DataField = 'Lg'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -337,13 +337,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 11
   end
-  object DBEdit9: TDBEdit
+  object dbeBg: TDBEdit
     Left = 144
     Top = 379
     Width = 241
     Height = 24
     DataField = 'Bg'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -352,13 +352,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 12
   end
-  object DBEdit10: TDBEdit
+  object dbeRegBez: TDBEdit
     Left = 144
     Top = 191
     Width = 241
     Height = 24
     DataField = 'RegBez'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -367,13 +367,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 5
   end
-  object DBEdit11: TDBEdit
+  object dbePLZ: TDBEdit
     Left = 144
     Top = 110
     Width = 241
     Height = 24
     DataField = 'PLZ'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -382,7 +382,7 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 2
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 248
     Top = 490
     Width = 75
@@ -396,7 +396,7 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 14
     TabStop = False
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -416,13 +416,13 @@ object Form33: TForm33
       0000}
     NumGlyphs = 2
   end
-  object Panel1: TPanel
+  object panWert1: TPanel
     Left = 0
     Top = 438
     Width = 410
     Height = 38
     TabOrder = 13
-    object RadioButton1: TRadioButton
+    object radWert1: TRadioButton
       Left = 13
       Top = 10
       Width = 196
@@ -438,7 +438,7 @@ object Form33: TForm33
       TabOrder = 0
       TabStop = True
     end
-    object RadioButton2: TRadioButton
+    object radAlleVorkommen228ndern: TRadioButton
       Left = 237
       Top = 10
       Width = 156
@@ -453,7 +453,7 @@ object Form33: TForm33
       TabOrder = 1
     end
   end
-  object BitBtn2: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 88
     Top = 491
     Width = 84
@@ -467,7 +467,7 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 15
     TabStop = False
-    OnClick = BitBtn2Click
+    OnClick = bbtAbbruchClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -487,7 +487,7 @@ object Form33: TForm33
       0000}
     NumGlyphs = 2
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 144
     Top = 56
     Width = 241
@@ -500,13 +500,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 0
   end
-  object DBEdit1: TDBEdit
+  object dbeGov: TDBEdit
     Left = 144
     Top = 300
     Width = 169
     Height = 24
     DataField = 'Gov'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13
@@ -515,13 +515,13 @@ object Form33: TForm33
     ParentFont = False
     TabOrder = 9
   end
-  object DBEdit12: TDBEdit
+  object dbeMaid: TDBEdit
     Left = 144
     Top = 328
     Width = 169
     Height = 24
     DataField = 'Maid'
-    DataSource = DataModule2.DataSource13
+    DataSource = DataModule2.dscOrte
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -13

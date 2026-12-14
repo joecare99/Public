@@ -55,7 +55,12 @@ implementation
 
 function TBilderGalerieTests.BildSlot(ANummer: Integer): TImage;
 begin
-  Result := FFrame.FindComponent('Image' + IntToStr(ANummer)) as TImage;
+  { Image2 ist der Auswahl-Slot und heisst jetzt imgGalerie, die uebrigen
+    Slots(imgWert3..imgWert26) tragen ihre Nummer im Namen. }
+  if ANummer = 2 then
+    Result := FFrame.FindComponent('imgGalerie') as TImage
+  else
+    Result := FFrame.FindComponent('imgWert' + IntToStr(ANummer)) as TImage;
 end;
 
 function TBilderGalerieTests.TauschFragen(Sender: TObject;
@@ -232,12 +237,12 @@ begin
     CheckTrue(bild.Stretch, 'Stretch Image' + IntToStr(i));
     Check(Assigned(bild.OnClick), 'OnClick Image' + IntToStr(i));
   end;
-  Check(Assigned(FFrame.FindComponent('Label72')), 'Personenname vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label94')), 'Auswahl 2 vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label95')), 'Auswahlstatus vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label96')), 'Erster Pfad vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label97')), 'Zweiter Pfad vorhanden');
-  Check(Assigned(FFrame.FindComponent('Label98')), 'Erste Auswahl vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert72')), 'Personenname vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert94')), 'Auswahl 2 vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert95')), 'Auswahlstatus vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert96')), 'Erster Pfad vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert97')), 'Zweiter Pfad vorhanden');
+  Check(Assigned(FFrame.FindComponent('lblWert98')), 'Erste Auswahl vorhanden');
 end;
 
 procedure TBilderGalerieTests.TestHostVerdrahtetBeideTauschCallbacks;
@@ -286,7 +291,7 @@ begin
   CheckTrue(BildSlot(26).Visible, 'Image26 bleibt beim Eintritt sichtbar');
   CheckEquals(FBilder + 'b7y.jpg', BildSlot(26).Hint);
   CheckTrue(BildSlot(26).Picture.Graphic is TJPEGImage);
-  CheckEquals('CARE Joe', FFrame.Label72.Caption);
+  CheckEquals('CARE Joe', FFrame.lblWert72.Caption);
   CheckTrue(BildSlot(2).Picture.Graphic is TJPEGImage);
 end;
 
@@ -294,15 +299,15 @@ procedure TBilderGalerieTests.TestLeerePersonSetztSichtbarenZustandZurueck;
 begin
   ErzeugeJpeg('b7a.jpg', clRed);
   FFrame.ZeigeBilder(FTemp, 7, 'CARE', 'Joe');
-  FFrame.Label95.Caption := 'Auswahl bleibt';
+  FFrame.lblWert95.Caption := 'Auswahl bleibt';
   FFrame.ZeigeBilder(FTemp, 8, 'UTE', 'Comp');
 
   CheckFalse(BildSlot(2).Visible, 'kein Bild fuer Person 8');
-  CheckEquals('', FFrame.Label98.Caption, 'erste Auswahl wird geloescht');
-  CheckEquals('', FFrame.Label94.Caption, 'zweite Auswahl wird geloescht');
-  CheckEquals('Auswahl bleibt', FFrame.Label95.Caption,
+  CheckEquals('', FFrame.lblWert98.Caption, 'erste Auswahl wird geloescht');
+  CheckEquals('', FFrame.lblWert94.Caption, 'zweite Auswahl wird geloescht');
+  CheckEquals('Auswahl bleibt', FFrame.lblWert95.Caption,
     'Label95 wird vom Original beim Eintritt nicht zurueckgesetzt');
-  CheckEquals('UTE Comp', FFrame.Label72.Caption);
+  CheckEquals('UTE Comp', FFrame.lblWert72.Caption);
 end;
 
 procedure TBilderGalerieTests.TestVerlassenLeertHistorischNurSlots2Bis25;
@@ -324,16 +329,16 @@ begin
   BildSlot(26).Hint := FBilder + 'b7z.jpg';
   BildSlot(2).OnClick(BildSlot(2));
   CheckEquals(0, FFrageAnzahl, 'erster Klick loest keine Tauschfrage aus');
-  CheckEquals('ausgew' + #228 + 'hlt:', FFrame.Label95.Caption);
-  CheckEquals('Bild 1', FFrame.Label98.Caption);
-  CheckEquals(FBilder + 'b7a.jpg*2', FFrame.Label96.Caption);
-  CheckEquals('', FFrame.Label94.Caption);
+  CheckEquals('ausgew' + #228 + 'hlt:', FFrame.lblWert95.Caption);
+  CheckEquals('Bild 1', FFrame.lblWert98.Caption);
+  CheckEquals(FBilder + 'b7a.jpg*2', FFrame.lblWert96.Caption);
+  CheckEquals('', FFrame.lblWert94.Caption);
 
   BildSlot(26).OnClick(BildSlot(26));
   CheckEquals(1, FFrageAnzahl, 'zweiter Klick fragt einmal nach');
   CheckEquals('Bild 1 und Bild 25 vertauschen ?', FFrageText);
-  CheckEquals('', FFrame.Label98.Caption, 'abgelehnte Auswahl wird verworfen');
-  CheckEquals('', FFrame.Label94.Caption, 'abgelehnte Auswahl wird verworfen');
+  CheckEquals('', FFrame.lblWert98.Caption, 'abgelehnte Auswahl wird verworfen');
+  CheckEquals('', FFrame.lblWert94.Caption, 'abgelehnte Auswahl wird verworfen');
 end;
 
 procedure TBilderGalerieTests.TestBilderBisYWerdenGeladen;
@@ -364,8 +369,8 @@ begin
   CheckEquals(vorherA, DateiBytes(FBilder + 'b7a.jpg'), 'Datei a bleibt bytegleich');
   CheckEquals(vorherB, DateiBytes(FBilder + 'b7b.jpg'), 'Datei b bleibt bytegleich');
   CheckEquals(0, FAktualisierungAnzahl, 'bei Nein kein Refresh-Callback');
-  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach Nein zurueckgesetzt');
-  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach Nein zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert98.Caption, 'Auswahl nach Nein zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert94.Caption, 'Auswahl nach Nein zurueckgesetzt');
 end;
 
 procedure TBilderGalerieTests.TestTauschBestaetigungSchreibtBeideDateienUndMeldetRefresh;
@@ -394,8 +399,8 @@ begin
   CheckTrue(RotDominant(dateiB), 'erstes Bild wird in zweite Datei geschrieben');
   CheckTrue(BildSlot(2).Visible and BildSlot(3).Visible,
     'Galerie wird nach dem Tausch neu geladen');
-  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach Tausch zurueckgesetzt');
-  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach Tausch zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert98.Caption, 'Auswahl nach Tausch zurueckgesetzt');
+  CheckEquals('', FFrame.lblWert94.Caption, 'Auswahl nach Tausch zurueckgesetzt');
 end;
 
 procedure TBilderGalerieTests.TestDerselbeBildslotWirdAlsZweiterKlickGewertet;
@@ -404,9 +409,9 @@ begin
   BildSlot(2).OnClick(BildSlot(2));
   BildSlot(2).OnClick(BildSlot(2));
   CheckEquals(1, FFrageAnzahl, 'Original wertet denselben Slot als zweite Auswahl');
-  CheckEquals('', FFrame.Label98.Caption,
+  CheckEquals('', FFrame.lblWert98.Caption,
     'gleicher Slot wird erneut als zweiter Klick gewertet und Auswahl geloescht');
-  CheckEquals('', FFrame.Label94.Caption);
+  CheckEquals('', FFrame.lblWert94.Caption);
 end;
 
 procedure TBilderGalerieTests.TestZweiteAuswahlOhneHandlerWirdZurueckgesetzt;
@@ -417,8 +422,8 @@ begin
   BildSlot(3).Hint := FBilder + 'b7b.jpg';
   BildSlot(2).OnClick(BildSlot(2));
   BildSlot(3).OnClick(BildSlot(3));
-  CheckEquals('', FFrame.Label98.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
-  CheckEquals('', FFrame.Label94.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
+  CheckEquals('', FFrame.lblWert98.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
+  CheckEquals('', FFrame.lblWert94.Caption, 'kein Handler laesst keine halbe Auswahl stehen');
 end;
 
 initialization

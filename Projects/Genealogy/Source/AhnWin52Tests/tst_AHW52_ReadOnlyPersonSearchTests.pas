@@ -46,8 +46,16 @@ type
     procedure PreviewFailedGuardRetainsPreviousTenant;
     procedure PersonSelectionLoadsFromReadOnlyDataModule;
     procedure ConfiguredMainSelectionUsesItsDataModule;
+    procedure ConfiguredDelayedImageResultTracksSelectionLifetime;
     procedure ConfiguredMainSelectionShowsEmptyTable;
     procedure ConfiguredPersonNumberSearchPreservesSelection;
+    procedure ConfiguredParentNavigationPreservesSelection;
+    procedure ConfiguredSiblingListPreservesSelection;
+    procedure ConfiguredPartnershipListPreservesSelection;
+    procedure ConfiguredChildrenListPreservesSelection;
+    procedure ConfiguredPersonContextFormatsFieldStates;
+    procedure ConfiguredPersonTextTracksSelection;
+    procedure ConfiguredPersonAddressTracksSelection;
     procedure PreviewInitializationCharacterizesBetweenQueryReplacement;
     procedure PreviewInitializationRejectsLockBetweenQueryOpens;
     procedure PreviewExistingReadLocksCharacterizeLease;
@@ -60,14 +68,48 @@ type
 implementation
 
 uses
-  Classes, SysUtils, Process, MD5, DB, BufDataset, SQLDB, Forms, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
-  AHW52SiblingsFrame, DBParadoxFamilyLock,
+  Classes, SysUtils, Types, Process, MD5, DB, BufDataset, SQLDB, Forms, Controls, Menus, StdCtrls, ComCtrls, ExtCtrls, LCLType, Grids,
+  AHW52PersonSelectionFrame, AHW52PersonEditFrame, AHW52SiblingsFrame, DBParadoxFamilyLock,
+  DBParadoxMemo,
   IndexedLookupContract,
   PersonSearchLookupRequest,
   ReadOnlyPersonSearch, ReadOnlyPersonSearchForm, GenealogyDataModule,
   frmAhnenWinMain;
 
 type
+  TDelayedImageLink = class(TDataLink)
+  public
+    OnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+  end;
+
+  TDelayedImageProbe = class(TComponent)
+  private
+    FModule: TGenealogyDataModule;
+    FLink: TDelayedImageLink;
+    FGeneration, FCapturedGeneration: QWord;
+    FCapturedResult: string;
+    FRequestsBlocked: Boolean;
+    FUseDepth: Boolean;
+    FRequestDepth: Integer;
+    procedure Changed(Sender: TObject);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    NaiveResult, GuardedResult: string;
+    constructor Create(AModule: TGenealogyDataModule; ASource: TDataSource);
+    destructor Destroy; override;
+    procedure Capture;
+    function TryCapture(const AResult: string): Boolean;
+    procedure Dispatch;
+    function NaiveAccepts: Boolean;
+    function GenerationAccepts: Boolean;
+    function WrappedSearch(Number: LongInt; BlockRequests,
+      FailBeforeSearch: Boolean): TConfiguredPersonNumberResult;
+  end;
+
   TRemovalObserver = class(TComponent)
   public
     Removed: Boolean;
@@ -78,9 +120,43 @@ type
   EPreviewSyntheticRefusal = class(Exception);
   EPreviewSyntheticFailure = class(Exception);
 
+  TDelayedSearchCallback = class
+    Probe: TDelayedImageProbe;
+    Armed, Fired, RaiseOnDelivery: Boolean;
+    ControlsWereDisabled, GenerationUnchanged, AcceptedDuringScan: Boolean;
+    CaptureDuringScan, CapturedNewDuringScan: Boolean;
+    InvokeNested, FailNested, NestedFailed: Boolean;
+    GateBeforeNested, GateAfterNested: Boolean;
+    ControlsDisabledAfterNested: Boolean;
+    NestedNumber, NumberAfterNested: LongInt;
+    NestedResult: TConfiguredPersonNumberResult;
+    NestedNameSearch: Boolean;
+    NestedNameResult: TConfiguredPersonNameResult;
+    OtherModule: TGenealogyDataModule;
+    OtherSource: TDataSource;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
   TFailOnceOnScroll = class
     Armed, Fired: Boolean;
     procedure AfterScroll(DataSet: TDataSet);
+  end;
+
+  TDirectSearchScroll = class
+    Armed, Fired, MoveToFirst, RaiseAfterMove: Boolean;
+    ControlsWereDisabled, AtEndAfterMove: Boolean;
+    NumberAfterMove: LongInt;
+    procedure AfterScroll(DataSet: TDataSet);
+  end;
+
+  TParentDisplayFailModule = class(TGenealogyDataModule)
+  public
+    Armed, Fired: Boolean;
+    SkipQueries: Integer;
+    procedure QueryOpened(DataSet: TDataSet);
+  protected
+    procedure Notification(AComponent: TComponent;
+      Operation: TOperation); override;
   end;
 
   TPreviewInstrumentedDataModule = class(TGenealogyDataModule)
@@ -120,6 +196,150 @@ type
     procedure Search(const AName, AGivenNames: string);
   end;
 
+procedure TDelayedImageLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(OnChange) then OnChange(Self);
+end;
+
+procedure TDelayedImageLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(OnChange) then OnChange(Self);
+end;
+
+constructor TDelayedImageProbe.Create(AModule: TGenealogyDataModule;
+  ASource: TDataSource);
+begin
+  inherited Create(nil);
+  FModule := AModule;
+  FModule.FreeNotification(Self);
+  FLink := TDelayedImageLink.Create;
+  FLink.OnChange := @Changed;
+  FLink.DataSource := ASource;
+end;
+
+destructor TDelayedImageProbe.Destroy;
+begin
+  if FModule <> nil then FModule.RemoveFreeNotification(Self);
+  FLink.OnChange := nil;
+  FLink.Free;
+  inherited Destroy;
+end;
+
+procedure TDelayedImageProbe.Changed(Sender: TObject);
+begin
+  Inc(FGeneration);
+end;
+
+procedure TDelayedImageProbe.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FModule) then
+  begin
+    FModule := nil;
+    Inc(FGeneration);
+  end;
+end;
+
+procedure TDelayedImageProbe.Capture;
+begin
+  FCapturedGeneration := FGeneration;
+  FCapturedResult := 'synthetic image for A';
+  NaiveResult := '';
+  GuardedResult := '';
+end;
+
+function TDelayedImageProbe.TryCapture(const AResult: string): Boolean;
+begin
+  Result := not FRequestsBlocked and (FRequestDepth = 0);
+  if not Result then Exit;
+  Capture;
+  FCapturedResult := AResult;
+end;
+
+procedure TDelayedImageProbe.Dispatch;
+begin
+  if NaiveAccepts then NaiveResult := FCapturedResult;
+  if GenerationAccepts then GuardedResult := FCapturedResult;
+end;
+
+function TDelayedImageProbe.NaiveAccepts: Boolean;
+begin
+  Result := (FModule <> nil) and
+    FModule.IsConfiguredPersonSelection(FLink.DataSource);
+end;
+
+function TDelayedImageProbe.GenerationAccepts: Boolean;
+begin
+  Result := NaiveAccepts and (FGeneration = FCapturedGeneration);
+end;
+
+function TDelayedImageProbe.WrappedSearch(Number: LongInt; BlockRequests,
+  FailBeforeSearch: Boolean): TConfiguredPersonNumberResult;
+begin
+  Inc(FGeneration);
+  if BlockRequests then
+    if FUseDepth then Inc(FRequestDepth)
+    else FRequestsBlocked := True;
+  try
+    if FailBeforeSearch then
+      raise EPreviewSyntheticFailure.Create('Synthetic nested wrapper failure.');
+    Result := FModule.SelectConfiguredPersonNumber(FLink.DataSource, Number);
+  finally
+    if BlockRequests then
+      if FUseDepth then Dec(FRequestDepth)
+      else FRequestsBlocked := False;
+  end;
+end;
+
+procedure TDelayedSearchCallback.AfterScroll(DataSet: TDataSet);
+begin
+  if not Armed or DataSet.EOF or
+     (DataSet.FieldByName('Nummer').AsInteger <> 20) then Exit;
+  Armed := False;
+  Fired := True;
+  ControlsWereDisabled := DataSet.ControlsDisabled;
+  if CaptureDuringScan then
+  begin
+    if InvokeNested then
+    begin
+      GateBeforeNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+      NestedFailed := False;
+      try
+        if NestedNameSearch and (OtherModule <> nil) then
+          NestedNameResult := OtherModule.SelectConfiguredPersonName(
+            OtherSource, 'Al', 'Anna', False)
+        else if NestedNameSearch then
+          NestedNameResult := Probe.FModule.SelectConfiguredPersonName(
+            Probe.FLink.DataSource, 'Al', 'Anna', False)
+        else if OtherModule <> nil then
+          NestedResult := OtherModule.SelectConfiguredPersonNumber(
+            OtherSource, NestedNumber)
+        else
+          NestedResult := Probe.WrappedSearch(NestedNumber, True, FailNested);
+      except
+        on E: EPreviewSyntheticFailure do NestedFailed := True;
+      end;
+      GateAfterNested := Probe.FRequestsBlocked or (Probe.FRequestDepth > 0);
+      ControlsDisabledAfterNested := DataSet.ControlsDisabled;
+      NumberAfterNested := DataSet.FieldByName('Nummer').AsInteger;
+    end;
+    CapturedNewDuringScan := Probe.TryCapture('synthetic image for B');
+    if CapturedNewDuringScan then Probe.Dispatch;
+    AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for B';
+    if RaiseOnDelivery then
+      raise EPreviewSyntheticFailure.Create('Synthetic delayed-result failure.');
+    Exit;
+  end;
+  GenerationUnchanged := Probe.FGeneration = Probe.FCapturedGeneration;
+  Probe.Dispatch;
+  AcceptedDuringScan := Probe.GuardedResult = 'synthetic image for A';
+  if RaiseOnDelivery then
+    raise EPreviewSyntheticFailure.Create('Synthetic delayed-result failure.');
+end;
+
 procedure TPreviewInstrumentedDataModule.Notification(AComponent: TComponent;
   Operation: TOperation);
 begin
@@ -136,6 +356,40 @@ begin
     Fired := True;
     raise EPreviewSyntheticFailure.Create('Synthetic scroll failure.');
   end;
+end;
+
+procedure TDirectSearchScroll.AfterScroll(DataSet: TDataSet);
+begin
+  if not Armed or DataSet.EOF or
+     (DataSet.FieldByName('Nummer').AsInteger <> 20) then Exit;
+  Armed := False;
+  Fired := True;
+  ControlsWereDisabled := DataSet.ControlsDisabled;
+  if MoveToFirst then DataSet.First else DataSet.Next;
+  AtEndAfterMove := DataSet.EOF;
+  if not AtEndAfterMove then
+    NumberAfterMove := DataSet.FieldByName('Nummer').AsInteger;
+  if RaiseAfterMove then
+    raise EPreviewSyntheticFailure.Create('Synthetic direct cursor failure.');
+end;
+
+procedure TParentDisplayFailModule.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if Armed and (Operation = opInsert) and (AComponent is TSQLQuery) then
+    TSQLQuery(AComponent).AfterOpen := @QueryOpened;
+end;
+
+procedure TParentDisplayFailModule.QueryOpened(DataSet: TDataSet);
+begin
+  if SkipQueries > 0 then
+  begin
+    Dec(SkipQueries);
+    Exit;
+  end;
+  Fired := True;
+  raise EPreviewSyntheticFailure.Create('Synthetic parent lookup failure.');
 end;
 
 destructor TPreviewInstrumentedDataModule.Destroy;
@@ -310,6 +564,149 @@ begin
   end;
 end;
 
+procedure WriteSyntheticAddressTable(const FileName: string; const Address: RawByteString);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 168;
+  FieldCount = 10;
+  FieldNames: array[0..9] of string =
+    ('Nummer', 'Name', 'Vornamen', 'Adr1', 'Adr2', 'PLZ', 'Ort', 'Adrzus', 'Tel', 'Ema');
+  Widths: array[0..9] of Byte = (4, 20, 20, 20, 20, 20, 20, 20, 4, 20);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset, P: Integer;
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 2;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I in [0, 8] then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('intl850', Data[Offset], 7);
+  Data[HeaderSize + 4] := RecordSize;
+  for I := 0 to 1 do
+  begin
+    P := HeaderSize + 6 + I * RecordSize;
+    Data[P] := $80;
+    Data[P + 3] := (I + 1) * 10;
+    Move('Alpha', Data[P + 4], 5);
+    Move('Anna', Data[P + 24], 4);
+  end;
+  P := HeaderSize + 6;
+  Move(Address[1], Data[P + 44], Length(Address));
+  Move('12345', Data[P + 84], 5);
+  Move('K'#$94'ln', Data[P + 104], 4);
+  Move('test@example.invalid', Data[P + 148], 20);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticPersonMemoTable(const FileName: string; FieldType: Byte);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 76;
+  FieldCount = 4;
+  FieldNames: array[0..3] of string = ('Nummer', 'Name', 'Vornamen', 'Kommentar');
+  Widths: array[0..3] of Byte = (4, 20, 20, 32);
+  LongText: RawByteString =
+    'Known synthetic sidecar text long enough to exceed the inline memo capacity. '#$BD;
+  ShortText: RawByteString = 'Kurz '#$82;
+var
+  Data, Payload, FieldData, MemoImage: TBytes;
+  Writer: TDBParadoxMemoWriter;
+  Stream: TFileStream;
+  I, Offset, P: Integer;
+
+  procedure PutMemo(Row: Integer; const Text: RawByteString);
+  begin
+    SetLength(Payload, Length(Text));
+    if Length(Text) > 0 then Move(Text[1], Payload[0], Length(Text));
+    FieldData := Writer.EncodeBinary(Payload, Widths[3], 'Kommentar');
+    Move(FieldData[0], Data[HeaderSize + 6 + Row * RecordSize + 44],
+      Length(FieldData));
+  end;
+
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 3;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I = 0 then Data[$78 + I * 2] := $04
+    else if I = 3 then Data[$78 + I * 2] := FieldType
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Data[HeaderSize + 4] := RecordSize * 2;
+  for I := 0 to 2 do
+  begin
+    P := HeaderSize + 6 + I * RecordSize;
+    Data[P] := $80;
+    Data[P + 3] := (I + 1) * 10;
+    Move('Alpha', Data[P + 4], 5);
+    Move('Anna', Data[P + 24], 4);
+  end;
+  Writer := TDBParadoxMemoWriter.Create(NewDBParadoxMemoImage(0), 0);
+  try
+    PutMemo(0, LongText);
+    PutMemo(1, ShortText);
+    MemoImage := Writer.CopyMemoFile;
+  finally
+    Writer.Free;
+  end;
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+  Stream := TFileStream.Create(ChangeFileExt(FileName, '.MB'), fmCreate);
+  try
+    Stream.WriteBuffer(MemoImage[0], Length(MemoImage));
+  finally
+    Stream.Free;
+  end;
+end;
+
 procedure WriteSyntheticMarriageTable(const FileName: string;
   const Year: RawByteString = '1950');
 const
@@ -378,6 +775,99 @@ begin
   Move(Year[1], Data[Offset], 4);
   Inc(Offset, 4);
   Move('01', Data[Offset], 2);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticPartnershipTable(const FileName: string;
+  MissingOptional: Boolean = False; InvalidOwner: Boolean = False);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 36;
+  FieldCount = 5;
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 4);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  Names: array[0..FieldCount - 1] of string;
+  I, Offset: Integer;
+
+  procedure PutNumber(P: Integer; N: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(N) xor $80000000;
+    Data[P] := Byte(U shr 24);
+    Data[P + 1] := Byte(U shr 16);
+    Data[P + 2] := Byte(U shr 8);
+    Data[P + 3] := Byte(U);
+  end;
+
+  procedure PutRow(Row, Owner, Partner: Integer; const Kind, Year: string);
+  var
+    P: Integer;
+  begin
+    P := HeaderSize + 6 + Row * RecordSize;
+    PutNumber(P, Row + 1);
+    if InvalidOwner then Move('10  ', Data[P + 4], 4)
+    else PutNumber(P + 4, Owner);
+    PutNumber(P + 8, Partner);
+    if Kind <> '' then Move(Kind[1], Data[P + 12], Length(Kind));
+    if Year <> '' then Move(Year[1], Data[P + 32], Length(Year));
+  end;
+
+begin
+  Names[0] := 'Numr';
+  Names[1] := 'Nummer';
+  Names[2] := 'Epnum';
+  Names[3] := 'Verbind';
+  Names[4] := 'Hjahr';
+  if MissingOptional then
+  begin
+    Names[2] := 'Xpart';
+    Names[3] := 'Xkind';
+    Names[4] := 'Xyear';
+  end;
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  Data[6] := 8;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if I < 3 then Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  if InvalidOwner then Data[$78 + 2] := $01;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    Move(Names[I][1], Data[Offset], Length(Names[I]));
+    Inc(Offset, Length(Names[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  Move('DBWINUS0', Data[Offset], 8);
+  Data[HeaderSize + 4] := Byte((RecordSize * 7) and $FF);
+  Data[HeaderSize + 5] := Byte((RecordSize * 7) shr 8);
+  PutRow(0, 10, 20, 'Ehe', '1950');
+  PutRow(1, 10, 50, 'Verbindung', '');
+  PutRow(2, 10, 70, '', '1980');
+  PutRow(3, 10, 99, '', '');
+  PutRow(4, 10, 0, '', '');
+  PutRow(5, 10, -1, '', '');
+  PutRow(6, 10, 10, '', '');
+  PutRow(7, 40, 10, 'Ehe', '1950');
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -484,7 +974,8 @@ begin
 end;
 
 procedure WriteSyntheticSwitchTable(const FileName, Surname, ChildName,
-  FatherName: string; SecondNumber: Integer = 20);
+  FatherName: string; SecondNumber: Integer = 20;
+  const SortOrder: RawByteString = 'DBWINUS0');
 const
   HeaderSize = $800;
   BlockSize = $800;
@@ -542,10 +1033,137 @@ begin
     Inc(Offset, Length(FieldNames[Index]) + 1);
   end;
   Inc(Offset, FieldCount * SizeOf(Word));
-  Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  Move(SortOrder[1], Data[Offset], Length(SortOrder));
   Data[HeaderSize + 4] := RecordSize;
   WriteRow(0, 10, 20, ChildName);
   WriteRow(1, SecondNumber, 0, FatherName);
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticParentTable(const FileName: string;
+  DuplicateParent: Boolean = False; InvalidField: Boolean = False;
+  AccentMother: Boolean = False; SiblingCase: Boolean = False;
+  AmbiguousSiblingCase: Boolean = False; MissingFather: Boolean = False);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  FieldCount = 5;
+  RecordSize = 52;
+  FieldNames: array[0..FieldCount - 1] of string =
+    ('Nummer', 'Vater', 'Mutter', 'Name', 'Vornamen');
+  Widths: array[0..FieldCount - 1] of Byte = (4, 4, 4, 20, 20);
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I, Offset: Integer;
+
+  procedure PutNumber(P: Integer; N: LongInt);
+  var
+    U: LongWord;
+  begin
+    U := LongWord(N) xor $80000000;
+    Data[P] := Byte(U shr 24);
+    Data[P + 1] := Byte(U shr 16);
+    Data[P + 2] := Byte(U shr 8);
+    Data[P + 3] := Byte(U);
+  end;
+
+  procedure PutRow(Row, Number, Father, Mother: LongInt; const Given: string);
+  var
+    P: Integer;
+  begin
+    P := HeaderSize + 6 + Row * RecordSize;
+    PutNumber(P, Number);
+    if InvalidField then
+    begin
+      Data[P + 4] := Ord('2');
+      Data[P + 5] := Ord('0');
+    end
+    else if Father <> Low(LongInt) then PutNumber(P + 4, Father);
+    PutNumber(P + 8, Mother);
+    Move('Alpha', Data[P + 12], 5);
+    Move(Given[1], Data[P + 32], Length(Given));
+  end;
+
+begin
+  SetLength(Data, HeaderSize + BlockSize);
+  Data[0] := RecordSize;
+  Data[3] := HeaderSize shr 8;
+  Data[5] := 2;
+  if SiblingCase then Data[6] := 8
+  else if AmbiguousSiblingCase then Data[6] := 6
+  else Data[6] := 3;
+  Data[$0C] := 1;
+  Data[$0E] := 1;
+  Data[$10] := 1;
+  Data[$21] := FieldCount;
+  Data[$39] := $0C;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if (I < 3) and not (InvalidField and (I = 1)) then
+      Data[$78 + I * 2] := $04
+    else Data[$78 + I * 2] := $01;
+    Data[$79 + I * 2] := Widths[I];
+  end;
+  Offset := $78 + FieldCount * 6 + 4 + 261;
+  for I := 0 to FieldCount - 1 do
+  begin
+    if MissingFather and (I = 1) then Move('Other', Data[Offset], 5)
+    else Move(FieldNames[I][1], Data[Offset], Length(FieldNames[I]));
+    Inc(Offset, Length(FieldNames[I]) + 1);
+  end;
+  Inc(Offset, FieldCount * SizeOf(Word));
+  if AccentMother or SiblingCase then
+    Move('intl850', Data[Offset], Length('intl850'))
+  else
+    Move('DBWINUS0', Data[Offset], Length('DBWINUS0'));
+  if SiblingCase then
+  begin
+    Data[HeaderSize + 4] := Byte((RecordSize * 7) and $FF);
+    Data[HeaderSize + 5] := Byte((RecordSize * 7) shr 8);
+  end
+  else if AmbiguousSiblingCase then
+  begin
+    Data[HeaderSize + 4] := Byte((RecordSize * 5) and $FF);
+    Data[HeaderSize + 5] := Byte((RecordSize * 5) shr 8);
+  end
+  else Data[HeaderSize + 4] := RecordSize * 2;
+  PutRow(0, 10, 20, 30, 'Anna');
+  if SiblingCase then
+  begin
+    PutRow(1, 20, 0, 0, 'Vater');
+    PutRow(2, 30, 0, 0, 'Mutter');
+    PutRow(3, 40, 20, 30, 'Beide');
+    PutRow(4, 50, 20, -1, 'Vaterkind');
+    Data[HeaderSize + 6 + 4 * RecordSize + 33] := $84;
+    PutRow(5, 60, 60, 30, 'Mutterkind');
+    PutRow(6, 70, 20, 30, 'Doppelt');
+    PutRow(7, 70, 0, 0, 'Anders');
+  end
+  else if AmbiguousSiblingCase then
+  begin
+    PutRow(1, 20, 0, 0, 'Vater');
+    PutRow(2, 20, 0, 0, 'Doppelt');
+    PutRow(3, 30, 0, 0, 'Mutter');
+    PutRow(4, 40, 0, 30, 'Mutterkind');
+    PutRow(5, 50, 20, 30, 'Beide');
+  end
+  else if DuplicateParent then
+  begin
+    PutRow(1, 20, Low(LongInt), 0, 'Anton');
+    PutRow(2, 20, 0, 0, 'Berta');
+  end
+  else
+  begin
+    PutRow(1, 20, 0, 40, 'Anton');
+    PutRow(2, 30, -1, 30, 'Berta');
+    if AccentMother then Data[HeaderSize + 6 + 2 * RecordSize + 33] := $82;
+  end;
   Stream := TFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Data[0], Length(Data));
@@ -2324,7 +2942,7 @@ var
   Sources: array[0..2] of TDataSource;
   OriginalDataSet: TDataSet;
   Observer: TFailOnceOnScroll;
-  Details: TMemo;
+  Details, PersonContext: TMemo;
   Entry: TSearchRec;
   I, Count: Integer;
   Key: Word;
@@ -2343,6 +2961,122 @@ var
       FindComponent('FindPersonNumberButton') as TButton).Click;
   end;
 
+  procedure SearchName(Index: Integer; const Surname, GivenNames: string;
+    Next: Boolean = False);
+  var
+    Frame: TAHW52PersonSelectionFrame;
+  begin
+    Frame := MainForms[Index].PersonSelectionFrame;
+    (Frame.FindComponent('PersonSurnameEdit') as TEdit).Text := Surname;
+    (Frame.FindComponent('PersonGivenNamesEdit') as TEdit).Text := GivenNames;
+    if Next then
+      (Frame.FindComponent('FindNextPersonNameButton') as TButton).Click
+    else
+      (Frame.FindComponent('FindPersonNameButton') as TButton).Click;
+  end;
+
+  function NameStatus(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonSelectionFrame.
+      FindComponent('PersonNameStatus') as TLabel).Caption;
+  end;
+
+  procedure CheckSearchLayout;
+  var
+    NumberLabel, StatusLabel, SurnameLabel, GivenLabel, NameStatusLabel: TLabel;
+    NumberEdit, SurnameEdit, GivenEdit: TEdit;
+    FindButton, FindNameButton, NextNameButton: TButton;
+    Frame: TAHW52PersonSelectionFrame;
+  begin
+    Frame := MainForms[0].PersonSelectionFrame;
+    NumberLabel := Frame.FindComponent('PersonNumberLabel') as TLabel;
+    NumberEdit := Frame.FindComponent('PersonNumberEdit') as TEdit;
+    FindButton := Frame.FindComponent('FindPersonNumberButton') as TButton;
+    StatusLabel := Frame.FindComponent('PersonNumberStatus') as TLabel;
+    AssertTrue('The number label and edit must not overlap.',
+      NumberLabel.Left + NumberLabel.Width <= NumberEdit.Left);
+    AssertTrue('The number edit and button must not overlap.',
+      NumberEdit.Left + NumberEdit.Width <= FindButton.Left);
+    Frame.DBGrid1.Canvas.Font.Assign(FindButton.Font);
+    AssertTrue('The search button must fit its caption.',
+      FindButton.Width >= Frame.DBGrid1.Canvas.TextWidth('Suchen') + 8);
+    AssertTrue('The status must be below the search controls.',
+      StatusLabel.Top >= FindButton.Top + FindButton.Height);
+    AssertTrue('The grid must be below the status.',
+      Frame.DBGrid1.Top >= StatusLabel.Top + StatusLabel.Height);
+    SurnameLabel := Frame.FindComponent('PersonSurnameLabel') as TLabel;
+    SurnameEdit := Frame.FindComponent('PersonSurnameEdit') as TEdit;
+    GivenLabel := Frame.FindComponent('PersonGivenNamesLabel') as TLabel;
+    GivenEdit := Frame.FindComponent('PersonGivenNamesEdit') as TEdit;
+    FindNameButton := Frame.FindComponent('FindPersonNameButton') as TButton;
+    NextNameButton := Frame.FindComponent('FindNextPersonNameButton') as TButton;
+    NameStatusLabel := Frame.FindComponent('PersonNameStatus') as TLabel;
+    AssertTrue(StatusLabel.Top + StatusLabel.Height <= SurnameEdit.Top);
+    AssertTrue(SurnameLabel.Left + SurnameLabel.Width <= SurnameEdit.Left);
+    AssertTrue(SurnameEdit.Left + SurnameEdit.Width <= GivenLabel.Left);
+    AssertTrue(GivenLabel.Left + GivenLabel.Width <= GivenEdit.Left);
+    AssertTrue(GivenEdit.Left + GivenEdit.Width <= FindNameButton.Left);
+    AssertTrue(FindNameButton.Left + FindNameButton.Width <= NextNameButton.Left);
+    AssertTrue(NextNameButton.Left + NextNameButton.Width <= Frame.ClientWidth);
+    AssertTrue(NextNameButton.Top + NextNameButton.Height <= NameStatusLabel.Top);
+    AssertTrue(NameStatusLabel.Top + NameStatusLabel.Height <= Frame.DBGrid1.Top);
+  end;
+
+  procedure CheckResizedSelection;
+  var
+    Frame: TAHW52PersonSelectionFrame;
+    GridWidth, GridHeight, FontHeight, SelectedNumber: Integer;
+  begin
+    Frame := MainForms[0].PersonSelectionFrame;
+    MainForms[0].OnActivate := nil;
+    MainForms[0].TabSheet2.OnExit := nil;
+    MainForms[0].Show;
+    Application.ProcessMessages;
+    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet1;
+    Application.ProcessMessages;
+    AssertTrue('The selection frame must fit the visible tab.',
+      Frame.Width <= MainForms[0].TabSheet1.ClientWidth);
+    AssertTrue('The tab must fit the page control.',
+      MainForms[0].TabSheet1.ClientWidth <= MainForms[0].PageControl1.ClientWidth);
+    AssertTrue('The shown grid must fit the selection frame horizontally.',
+      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+    AssertTrue('The shown grid must fit the selection frame vertically.',
+      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+    Frame.Align := alNone;
+    Frame.SetBounds(0, 0, 1100, 800);
+    Frame.Realign;
+    Application.ProcessMessages;
+    GridWidth := Frame.DBGrid1.Width;
+    GridHeight := Frame.DBGrid1.Height;
+    FontHeight := Frame.DBGrid1.Font.Height;
+    SelectedNumber := Sources[0].DataSet.FieldByName('Nummer').AsInteger;
+    Frame.SetBounds(0, 0, 800, 600);
+    Frame.Realign;
+    Application.ProcessMessages;
+    AssertEquals('The grid follows the narrower selection frame.',
+      GridWidth - 300, Frame.DBGrid1.Width);
+    AssertEquals('The grid follows the shorter selection frame.',
+      GridHeight - 200, Frame.DBGrid1.Height);
+    AssertTrue('The grid remains within the narrower selection frame.',
+      Frame.DBGrid1.Left + Frame.DBGrid1.Width <= Frame.ClientWidth);
+    AssertTrue('The grid remains within the shorter selection frame.',
+      Frame.DBGrid1.Top + Frame.DBGrid1.Height <= Frame.ClientHeight);
+    AssertEquals('Resizing the selection frame does not shrink the grid font.',
+      FontHeight, Frame.DBGrid1.Font.Height);
+    AssertEquals('Resizing does not change the selected person.',
+      SelectedNumber, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    CheckSearchLayout;
+    Frame.SetBounds(0, 0, 1100, 800);
+    Frame.Realign;
+    Application.ProcessMessages;
+    AssertEquals('The grid grows back when the frame widens.',
+      GridWidth, Frame.DBGrid1.Width);
+    AssertEquals('The grid grows back when the frame becomes taller.',
+      GridHeight, Frame.DBGrid1.Height);
+    Frame.Align := alClient;
+    MainForms[0].Hide;
+  end;
+
 begin
   AssertEquals(0, CreateGUID(Id));
   Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
@@ -2358,7 +3092,8 @@ begin
     MainForms[I] := nil;
   end;
   WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
-  WriteSyntheticSwitchTable(Files[2], 'Beta', 'Berta', 'Bernd', 10);
+  WriteSyntheticSwitchTable(Files[2], 'M' + #$81 + 'ller', 'Berta', 'Bernd',
+    10, 'intl850');
   WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
   for I := 0 to 2 do WriteSyntheticMarriageTable(Files[I * 2 + 1]);
   After := TMemoryStream.Create;
@@ -2378,20 +3113,94 @@ begin
       MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
       MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
       MainForms[I].PersonSelectionFrame.BindPersonNumberSearch(Modules[I]);
+      if I = 0 then
+        MainForms[I].PersonEditFrame.BindReadOnlyChildren(Sources[I], Modules[I]);
     end;
     Details := MainForms[0].PersonDetailsFrame.
       FindComponent('ReadOnlyPersonDetails') as TMemo;
+    PersonContext := MainForms[0].PersonEditFrame.
+      FindComponent('ReadOnlyPersonContext') as TMemo;
     AssertEquals('', (MainForms[0].PersonSelectionFrame.
       FindComponent('PersonNumberEdit') as TEdit).Text);
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonSurnameEdit') as TEdit).Text);
+    AssertEquals('', (MainForms[0].PersonSelectionFrame.
+      FindComponent('PersonGivenNamesEdit') as TEdit).Text);
     AssertEquals('', Status(0));
+    CheckSearchLayout;
+    MainForms[0].PersonSelectionFrame.SelectionTabShow(nil);
+    with MainForms[0].PersonSelectionFrame.DBGrid1 do
+    begin
+      AssertTrue('The birth year column must fit four digits.',
+        Columns[3].Width >= Canvas.TextWidth('0000') + 16);
+      AssertTrue('The number column must fit a full positive integer.',
+        Columns[0].Width >= Canvas.TextWidth('2147483647') + 16);
+    end;
     AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
     Search(0, ' 0020 ');
     AssertEquals('Person ausgewählt.', Status(0));
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    AssertTrue(Pos('Nummer: 20', PersonContext.Text) > 0);
+    CheckResizedSelection;
+
+    SearchName(0, '  aLP ', ' aN ');
+    AssertEquals('Passende Person ausgewählt.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', PersonContext.Text) > 0);
+    SearchName(0, 'alp', 'an', True);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
+    SearchName(0, 'alp', 'an', True);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, '', 'ANT');
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, 'alpha', '');
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, 'absent', '');
+    AssertEquals('Kein passender Name gefunden.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(0, ' ', ' ');
+    AssertEquals('Bitte einen gültigen Namen eingeben.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cnsInvalid), Ord(Modules[0].SelectConfiguredPersonName(
+      Sources[0], #$FF, '', False)));
+    Sources[0].AutoEdit := True;
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    SearchName(1, 'MÜL', 'ber');
+    AssertEquals('Passende Person ausgewählt.', NameStatus(1));
+    AssertEquals('Berta', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    SearchName(1, 'mül', 'ber', True);
+    AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    SearchName(2, 'x', '');
+    AssertEquals('Kein passender Name gefunden.', NameStatus(2));
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Fired := False;
+    Observer.Armed := True;
+    SearchName(0, 'alpha', 'ant');
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Namenssuche fehlgeschlagen.', NameStatus(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Vornamen: Anna', Details.Text) > 0);
+    (MainForms[0].PersonSelectionFrame.FindComponent('PersonGivenNamesEdit') as TEdit).
+      Text := 'ant';
+    Key := VK_RETURN;
+    with MainForms[0].PersonSelectionFrame.FindComponent('PersonGivenNamesEdit') as TEdit do
+      OnKeyDown(Self, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals('Anton', Sources[0].DataSet.FieldByName('Vornamen').AsString);
 
     Search(0, '999');
     AssertEquals('Personennummer nicht gefunden.', Status(0));
+    CheckSearchLayout;
     AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
     AssertTrue(Pos('Vornamen: Anton', Details.Text) > 0);
     for I := 0 to 5 do
@@ -2410,6 +3219,7 @@ begin
     end;
 
     Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Fired := False;
     Observer.Armed := True;
     Search(0, '10');
     Sources[0].DataSet.AfterScroll := nil;
@@ -2444,15 +3254,21 @@ begin
 
     OriginalDataSet := Sources[0].DataSet;
     Sources[0].DataSet := Sources[1].DataSet;
+    SearchName(0, 'mül', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
     Search(0, '10');
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertEquals('Bernd', Sources[0].DataSet.FieldByName('Vornamen').AsString);
     Sources[0].DataSet := OriginalDataSet;
     Modules[0].CloseDataAccess;
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
     Search(0, '10');
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertTrue(Pos('Keine Person ausgewählt.', Details.Text) > 0);
     FreeAndNil(Modules[0]);
+    SearchName(0, 'alpha', '');
+    AssertEquals('Personenauswahl ist nicht verfügbar.', NameStatus(0));
     Search(0, '10');
     AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
     AssertEquals('Bernd', Sources[1].DataSet.FieldByName('Vornamen').AsString);
@@ -2492,6 +3308,1688 @@ begin
       Observer.Free;
       for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
       for I := 0 to 2 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredChildrenListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Edit: TFileStream;
+  Grid: TStringGrid;
+  Entry: TSearchRec;
+  Details, Context, OtherContext: TMemo;
+  Observer: TFailOnceOnScroll;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
+  FatherField, MotherField: TConfiguredChildFieldStatus;
+  Children: TConfiguredChildren;
+  ChildStatus: TConfiguredChildrenStatus;
+  Ambiguous: Boolean;
+  I, Count, ComponentsBefore: Integer;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-children-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  Edit := TFileStream.Create(Files[0], fmOpenReadWrite);
+  try
+    Edit.Position := $800 + 6 + 3 * 52 + 8;
+    Edit.WriteByte($80);
+    Edit.WriteByte(0);
+    Edit.WriteByte(0);
+    Edit.WriteByte(20);
+  finally
+    Edit.Free;
+  end;
+  WriteSyntheticParentTable(Files[2], False, True, False, True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticPreviewTable(Files[6], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[8], False, False, False, True, False, True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonEditFrame.BindReadOnlyChildren(Sources[I], Modules[I]);
+      if I = 0 then
+      begin
+        Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+        Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+        Forms[I].RelationshipsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      end;
+    end;
+    Grid := Forms[0].PersonEditFrame.StringGrid2;
+    Context := Forms[0].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    OtherContext := Forms[1].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo;
+    AssertNotNull(Context);
+    AssertTrue(Context.ReadOnly);
+    AssertTrue(Pos('Nummer: 10', Context.Text) > 0);
+    AssertTrue(Pos('Name: Alpha', Context.Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
+    AssertTrue(Pos('Keine Person ausgewählt.',
+      (Forms[3].PersonEditFrame.FindComponent('ReadOnlyPersonContext') as TMemo).Text) > 0);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Kinder (unvollständig): 0', Forms[0].PersonEditFrame.Label7.Caption) > 0);
+    AssertFalse(goEditing in Grid.Options);
+    AssertFalse(goRowMoving in Grid.Options);
+    AssertFalse(Assigned(Grid.PopupMenu));
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Nummer: 20', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', OtherContext.Text) > 0);
+    AssertEquals(4, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
+    AssertEquals('Vater', Grid.Cells[2, 1]);
+    AssertEquals('40', Grid.Cells[0, 2]);
+    AssertEquals('Vater und Mutter', Grid.Cells[2, 2]);
+    AssertEquals('50', Grid.Cells[0, 3]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 3]);
+    AssertTrue(Pos('Mehrdeutige ausgelassen', Forms[0].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    ChildStatus := Modules[0].GetConfiguredChildren(Sources[0], FatherField,
+      MotherField, Children, Ambiguous);
+    AssertEquals(Ord(ccsAvailable), Ord(ChildStatus));
+    AssertEquals(Ord(ccfAvailable), Ord(FatherField));
+    AssertEquals(Ord(ccfAvailable), Ord(MotherField));
+    AssertTrue(Ambiguous);
+    AssertEquals(3, Length(Children));
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet2;
+    Application.ProcessMessages;
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate a row.', 20,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 3) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Refresh invalidates the pending click.', 20,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Context.Text) > 0);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '10';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Cell text is not the navigation identity.', 40,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 40', Context.Text) > 0);
+    AssertEquals(0, Pos('Nummer: 10', Context.Text));
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 50)));
+    AssertTrue(Pos('Vornamen: Väterkind', Context.Text) > 0);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 40)));
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    AssertEquals('10', Forms[0].SiblingsFrame.StringGrid4.Cells[0, 1]);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt',
+      (Forms[0].RelationshipsFrame.FindComponent('ReadOnlyPartnershipStatus') as TLabel).Caption) > 0);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    Grid.Row := 1;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, [ssShift]);
+    AssertEquals(VK_RETURN, Key);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Kindernavigation fehlgeschlagen.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 10';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Kindperson nicht gefunden.', Forms[0].PersonEditFrame.Label7.Caption);
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+      AssertEquals('70', Grid.Cells[0, 4]);
+      Grid.Row := 4;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Forms[0].PersonEditFrame.Label7.Caption);
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[3].PersonEditFrame.StringGrid2.OnKeyDown(
+      Forms[3].PersonEditFrame.StringGrid2, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[3].DataSet.IsEmpty);
+    AssertEquals('Keine Kinderzeile ausgewählt.', Forms[3].PersonEditFrame.Label7.Caption);
+    Forms[3].PersonEditFrame.TabSheet2Enter(nil);
+    Forms[0].Hide;
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 30)));
+    AssertEquals(3, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Mutter', Grid.Cells[2, 1]);
+    AssertEquals('60', Grid.Cells[0, 2]);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 60)));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Last;
+    AssertEquals('Kinder: Personennummer mehrdeutig.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(Ord(cpnFound), Ord(Modules[1].SelectConfiguredPersonNumber(Sources[1], 30)));
+    AssertTrue(Pos('Vater ungültig', Forms[1].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals('10', Forms[1].PersonEditFrame.StringGrid2.Cells[0, 1]);
+    AssertEquals('Mutter', Forms[1].PersonEditFrame.StringGrid2.Cells[2, 1]);
+    AssertTrue(Pos('Vater fehlt', Forms[2].PersonEditFrame.Label7.Caption) > 0);
+    AssertTrue(Pos('Mutter fehlt', Forms[2].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals('Kinder: Keine Person ausgewählt.', Forms[3].PersonEditFrame.Label7.Caption);
+    AssertEquals(Ord(cpnFound), Ord(Modules[4].SelectConfiguredPersonNumber(Sources[4], 30)));
+    AssertTrue(Pos('Vater fehlt', Forms[4].PersonEditFrame.Label7.Caption) > 0);
+    AssertEquals('10', Forms[4].PersonEditFrame.StringGrid2.Cells[0, 1]);
+    AssertEquals('Mutter', Forms[4].PersonEditFrame.StringGrid2.Cells[2, 1]);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertEquals('10', Grid.Cells[0, 1]);
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Fired := False;
+    FailureModule.Armed := True;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Kinderanzeige fehlgeschlagen.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    AssertEquals(Ord(cpnFound), Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    Sources[0].AutoEdit := True;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].PersonEditFrame.TabSheet2Enter(nil);
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('Personenauswahl nicht verfügbar.', Context.Text);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(30, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Nummer: 20', Context.Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Context.Text);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[0].PersonEditFrame.Label7.Caption);
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Kinder: Personenauswahl nicht verfügbar.', Forms[1].PersonEditFrame.Label7.Caption);
+    AssertEquals('', Forms[1].PersonEditFrame.StringGrid2.Cells[0, 1]);
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      Observer.Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonAddressTracksSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Dirs: array[0..2] of string;
+  Files: array[0..5] of string;
+  Before: array[0..5] of TMemoryStream;
+  Modules: array[0..2] of TGenealogyDataModule;
+  Forms: array[0..2] of TForm1;
+  Sources: array[0..2] of TDataSource;
+  Views: array[0..2] of TMemo;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  I, Count: Integer;
+  Rejected: Boolean;
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-address-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 2 do
+  begin
+    Dirs[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Dirs[I]));
+    Files[I * 2] := IncludeTrailingPathDelimiter(Dirs[I]) + 'AWD.DB';
+    Files[I * 2 + 1] := IncludeTrailingPathDelimiter(Dirs[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticAddressTable(Files[0], 'Adresse A');
+  WriteSyntheticAddressTable(Files[2], 'Adresse B');
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticMarriageTable(Files[3]);
+  WriteSyntheticMarriageTable(Files[5]);
+  After := TMemoryStream.Create;
+  for I := 0 to 5 do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 2 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Dirs[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].AddressFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Views[I] := Forms[I].AddressFrame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+      AssertNotNull(Views[I]);
+    end;
+    AssertTrue(Pos('Anschrift 1: Adresse A', Views[0].Text) > 0);
+    AssertTrue(Pos('Ort: Köln', Views[0].Text) > 0);
+    AssertTrue(Pos('PLZ: 12345', Views[0].Text) > 0);
+    AssertTrue(Pos('Telefon: (Feldtyp nicht unterstützt)', Views[0].Text) > 0);
+    AssertTrue(Pos('Web-Adresse: (Feld nicht verfügbar)', Views[0].Text) > 0);
+    AssertTrue(Pos('Email: test@example.invalid', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) > 0);
+    AssertTrue(Pos('Keine Person ausgewählt', Views[2].Text) > 0);
+    Rejected := False;
+    try
+      Forms[0].AddressFrame.BindReadOnlySelection(Sources[1], Modules[0]);
+    except
+      on E: EInvalidOperation do Rejected := True;
+    end;
+    AssertTrue(Rejected);
+    AssertTrue(Pos('Adresse A', Views[0].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Anschrift 1: (nicht eingetragen)', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse A', Views[0].Text) = 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 10)));
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertTrue(Pos('nicht verfügbar', Views[0].Text) > 0);
+    AssertTrue(Pos('Adresse A', Views[0].Text) = 0);
+    Sources[0].DataSet := OriginalData;
+    AssertTrue(Pos('Adresse A', Views[0].Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertTrue(Pos('nicht verfügbar', Views[0].Text) > 0);
+    Modules[1].CloseDataAccess;
+    AssertTrue(Pos('nicht verfügbar', Views[1].Text) > 0);
+    AssertTrue(Pos('Adresse B', Views[1].Text) = 0);
+  finally
+    for I := 0 to 2 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := 0 to 5 do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 2 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Dirs[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := 0 to 5 do Before[I].Free;
+      After.Free;
+      for I := 0 to 5 do DeleteFile(Files[I]);
+      for I := 0 to 2 do RemoveDir(Dirs[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonTextTracksSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..12] of string;
+  Before: array[0..12] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  Memos: array[0..4] of TMemo;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  Edit: TFileStream;
+  Rejected: Boolean;
+  I, Count: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].PersonTextFrame.FindComponent(
+      'ReadOnlyPersonTextStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-text-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  for I := 0 to 2 do
+  begin
+    Files[I * 3] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[I * 3 + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.MB';
+    Files[I * 3 + 2] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    if I = 2 then WriteSyntheticPersonMemoTable(Files[I * 3], $0D)
+    else WriteSyntheticPersonMemoTable(Files[I * 3], $0C);
+    WriteSyntheticMarriageTable(Files[I * 3 + 2]);
+  end;
+  Files[9] := IncludeTrailingPathDelimiter(Directories[3]) + 'AWD.DB';
+  Files[10] := IncludeTrailingPathDelimiter(Directories[3]) + 'MRG.DB';
+  Files[11] := IncludeTrailingPathDelimiter(Directories[4]) + 'AWD.DB';
+  Files[12] := IncludeTrailingPathDelimiter(Directories[4]) + 'MRG.DB';
+  WriteSyntheticPreviewTable(Files[9]);
+  WriteSyntheticMarriageTable(Files[10]);
+  WriteSyntheticPreviewTable(Files[11], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticMarriageTable(Files[12]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonTextFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Memos[I] := Forms[I].PersonTextFrame.FindComponent('ReadOnlyPersonText') as TMemo;
+      AssertNotNull(Memos[I]);
+      AssertTrue(Memos[I].ReadOnly);
+    end;
+    AssertEquals('Personentext (nur Lesen)', Status(0));
+    AssertTrue(Pos('Known synthetic sidecar text', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[1].Text) > 0);
+    AssertEquals('Der Feldtyp von Kommentar wird nicht unterstützt.', Status(2));
+    AssertEquals('', Memos[2].Text);
+    AssertEquals('Das Feld Kommentar ist nicht verfügbar.', Status(3));
+    AssertEquals('Keine Person ausgewählt.', Status(4));
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 20)));
+    AssertTrue(Pos('Kurz é', Memos[0].Text) > 0);
+    AssertTrue(Pos('¢', Memos[1].Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 30)));
+    AssertEquals('Kein Personentext eingetragen.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 10)));
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personentext nicht verfügbar.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    Sources[0].DataSet := OriginalData;
+    AssertTrue(Pos('¢', Memos[0].Text) > 0);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personentext nicht verfügbar.', Status(0));
+    AssertEquals('', Memos[0].Text);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Personentext nicht verfügbar.', Status(1));
+    AssertEquals('', Memos[1].Text);
+    Edit := TFileStream.Create(Files[4], fmOpenReadWrite);
+    try
+      Edit.Position := 4096;
+      Edit.WriteByte($FF);
+    finally
+      Edit.Free;
+    end;
+    try
+      Modules[1].InitializeDataAccess(Directories[1]);
+      Rejected := False;
+      try
+        Modules[1].OpenConfiguredPersonSelection;
+      except
+        on E: EDBParadoxMemoUnsupported do Rejected := True;
+      end;
+      AssertTrue('A damaged synthetic memo must reject the selection.', Rejected);
+      AssertEquals('Personentext nicht verfügbar.', Status(1));
+      AssertEquals('', Memos[1].Text);
+    finally
+      Modules[1].CloseDataAccess;
+      Before[4].SaveToFile(Files[4]);
+    end;
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        if I < 3 then AssertEquals(3, Count) else AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPersonContextFormatsFieldStates;
+var
+  Data: TBufDataset;
+  Text: string;
+begin
+  Data := TBufDataset.Create(nil);
+  try
+    Data.FieldDefs.Add('Nummer', ftInteger);
+    TFieldDef.Create(Data.FieldDefs, 'Name', ftString, 20, False, 2, 1252);
+    Data.CreateDataset;
+    AssertTrue(Pos('Keine Person ausgewählt.', FormatReadOnlyPersonContext(Data)) > 0);
+    Data.Append;
+    Data.FieldByName('Nummer').AsInteger := 7;
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Nummer: 7', Text) > 0);
+    AssertTrue(Pos('Name: (nicht eingetragen)', Text) > 0);
+    AssertTrue(Pos('Vornamen: (Feld nicht verfügbar)', Text) > 0);
+    Data.Edit;
+    Data.FieldByName('Name').AsString := 'Müller';
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Name: (Zeichenkodierung nicht unterstützt)', Text) > 0);
+    Data.Close;
+    AssertTrue(Pos('Keine Person ausgewählt.', FormatReadOnlyPersonContext(Data)) > 0);
+  finally
+    Data.Free;
+  end;
+  Data := TBufDataset.Create(nil);
+  try
+    Data.FieldDefs.Add('Nummer', ftString, 10);
+    Data.FieldDefs.Add('Name', ftInteger);
+    Data.FieldDefs.Add('Vornamen', ftString, 20);
+    Data.CreateDataset;
+    Data.Append;
+    Data.FieldByName('Nummer').AsString := '7';
+    Data.FieldByName('Name').AsInteger := 42;
+    Data.FieldByName('Vornamen').AsString := 'Anna';
+    Data.Post;
+    Text := FormatReadOnlyPersonContext(Data);
+    AssertTrue(Pos('Nummer: (Feldtyp nicht unterstützt)', Text) > 0);
+    AssertTrue(Pos('Name: (Feldtyp nicht unterstützt)', Text) > 0);
+    AssertTrue(Pos('Vornamen: Anna', Text) > 0);
+  finally
+    Data.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredPartnershipListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..3] of string;
+  Files: array[0..7] of string;
+  Before: array[0..7] of TMemoryStream;
+  Modules: array[0..3] of TGenealogyDataModule;
+  Forms: array[0..3] of TForm1;
+  Sources: array[0..3] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Grid: TStringGrid;
+  Heading, StatusLabel: TLabel;
+  Details: TMemo;
+  Entry: TSearchRec;
+  Observer: TFailOnceOnScroll;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
+  I, Count, ComponentsBefore: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-partnerships-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 3 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  WriteSyntheticParentTable(Files[2], False, False, False, True);
+  WriteSyntheticPreviewTable(Files[4], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[6], False, False, False, True);
+  WriteSyntheticPartnershipTable(Files[1]);
+  WriteSyntheticPartnershipTable(Files[3], True);
+  WriteSyntheticPartnershipTable(Files[5]);
+  WriteSyntheticPartnershipTable(Files[7], False, True);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 3 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Forms[I].RelationshipsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+    end;
+    Grid := Forms[0].RelationshipsFrame.StringGrid3;
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(8, Grid.RowCount);
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Vater', Grid.Cells[1, 1]);
+    AssertEquals('Ehe', Grid.Cells[2, 1]);
+    AssertEquals('1950', Grid.Cells[3, 1]);
+    AssertEquals('verfügbar', Grid.Cells[4, 1]);
+    AssertEquals('50', Grid.Cells[0, 2]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 2]);
+    AssertEquals('', Grid.Cells[3, 2]);
+    AssertEquals('70', Grid.Cells[0, 3]);
+    AssertEquals('', Grid.Cells[1, 3]);
+    AssertEquals('mehrdeutig', Grid.Cells[4, 3]);
+    AssertEquals('99', Grid.Cells[0, 4]);
+    AssertEquals('nicht gefunden', Grid.Cells[4, 4]);
+    AssertEquals('nicht eingetragen', Grid.Cells[4, 5]);
+    AssertEquals('ungültiger Verweis', Grid.Cells[4, 6]);
+    AssertEquals('ungültiger Verweis', Grid.Cells[4, 7]);
+    AssertFalse(goEditing in Grid.Options);
+    AssertFalse(Assigned(Grid.OnClick));
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
+    AssertFalse(Forms[0].RelationshipsFrame.DBEdit35.Visible);
+    AssertFalse(Forms[0].RelationshipsFrame.DBEdit35.Enabled);
+    AssertFalse(Forms[0].RelationshipsFrame.DBComboBox1.Visible);
+    AssertFalse(Forms[0].RelationshipsFrame.ComboBox20.Enabled);
+    AssertEquals('Feld fehlt', Forms[1].RelationshipsFrame.StringGrid3.Cells[4, 1]);
+    AssertEquals('(Feld fehlt)', Forms[1].RelationshipsFrame.StringGrid3.Cells[2, 1]);
+    AssertEquals('(Feld fehlt)', Forms[1].RelationshipsFrame.StringGrid3.Cells[3, 1]);
+    AssertEquals('Keine Person ausgewählt.', Status(2));
+    AssertEquals('Partnerschaftsfeld Nummer fehlt oder ist ungültig.', Status(3));
+
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet4;
+    Application.ProcessMessages;
+    Heading := Forms[0].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipHeading') as TLabel;
+    StatusLabel := Forms[0].RelationshipsFrame.FindComponent(
+      'ReadOnlyPartnershipStatus') as TLabel;
+    AssertTrue(Grid.Width > 0);
+    AssertTrue(Grid.Height > 0);
+    AssertTrue(Heading.Visible and (Heading.Height > 0));
+    AssertTrue(StatusLabel.Visible and (StatusLabel.Height > 0));
+    AssertTrue(Heading.Top + Heading.Height <= StatusLabel.Top);
+    AssertTrue(StatusLabel.Top + StatusLabel.Height <= Grid.Top);
+    AssertTrue(Grid.ColWidths[0] > 0);
+    AssertTrue(Grid.ColWidths[1] > Grid.ColWidths[0]);
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate a row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 7) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Refresh invalidates the pending click.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt', Status(0)) > 0);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.First;
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '20';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('Cell text is not the navigation identity.', 50,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 50', Details.Text) > 0);
+    AssertEquals('10', Forms[0].SiblingsFrame.StringGrid4.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    for I := 3 to 7 do
+    begin
+      Grid.Row := I;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Partner nicht eindeutig verfügbar.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    end;
+    Grid.Row := 1;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, [ssShift]);
+    AssertEquals(VK_RETURN, Key);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Partnernavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 20';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Partnerperson nicht gefunden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+      AssertEquals('verfügbar', Grid.Cells[4, 3]);
+      Grid.Row := 3;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[2].RelationshipsFrame.StringGrid3.OnKeyDown(
+      Forms[2].RelationshipsFrame.StringGrid3, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[2].DataSet.IsEmpty);
+    Forms[0].Hide;
+
+    Sources[0].DataSet.Next;
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 20', Details.Text) > 0);
+    AssertTrue(Pos('Keine Partnerschaften ermittelt', Status(0)) > 0);
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 40)));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Anna', Grid.Cells[1, 1]);
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    Sources[0].DataSet.First;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Fired := False;
+    FailureModule.SkipQueries := 1;
+    FailureModule.Armed := True;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Partnerschaftsanzeige fehlgeschlagen.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    AssertEquals('20', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Last;
+    AssertEquals('Personennummer nicht eindeutig verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    Sources[0].AutoEdit := True;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].RelationshipsFrame.TabSheet4Enter(nil);
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('20', Grid.Cells[0, 1]);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(1));
+    AssertEquals('', Forms[1].RelationshipsFrame.StringGrid3.Cells[0, 1]);
+  finally
+    for I := 0 to 3 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 3 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      Observer.Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 3 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredSiblingListPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  Forms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  FailureModule: TParentDisplayFailModule;
+  Observer: TFailOnceOnScroll;
+  OriginalData: TDataSet;
+  After: TMemoryStream;
+  Entry: TSearchRec;
+  Grid: TStringGrid;
+  Details: TMemo;
+  Key: Word;
+  R: TRect;
+  Col, Row: Integer;
+  SavedFile, ReplacementFile: string;
+  Replacement: TFileStream;
+  OriginalMoved, ReplacementMoved, ReplacementRestored, OriginalRestored: Boolean;
+  I, Count, ComponentsBefore: Integer;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (Forms[Index].SiblingsFrame.FindComponent(
+      'ReadOnlySiblingStatus') as TLabel).Caption;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-siblings-configured-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Forms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0], False, False, False, True);
+  WriteSyntheticParentTable(Files[2], False, False, False, False, True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticParentTable(Files[6], False, True);
+  WriteSyntheticPreviewTable(Files[8], '', '', '', 'DBWINUS0', '', '', True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      Forms[I] := TForm1.Create(nil);
+      Forms[I].SiblingsFrame.BindReadOnlySelection(Sources[I], Modules[I]);
+      Forms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+    end;
+    Grid := Forms[0].SiblingsFrame.StringGrid4;
+    Details := Forms[0].PersonDetailsFrame.FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(4, Grid.RowCount);
+    AssertEquals('40', Grid.Cells[0, 1]);
+    AssertEquals('Alpha Beide', Grid.Cells[1, 1]);
+    AssertEquals('Vater und Mutter', Grid.Cells[2, 1]);
+    AssertEquals('50', Grid.Cells[0, 2]);
+    AssertEquals('Alpha Väterkind', Grid.Cells[1, 2]);
+    AssertEquals('Vater', Grid.Cells[2, 2]);
+    AssertEquals('60', Grid.Cells[0, 3]);
+    AssertEquals('Mutter', Grid.Cells[2, 3]);
+    AssertTrue(Pos('Mehrdeutige Personen ausgelassen', Status(0)) > 0);
+    AssertFalse(goEditing in Grid.Options);
+    AssertTrue(Assigned(Grid.OnDblClick));
+    AssertTrue(Assigned(Grid.OnMouseDown));
+    AssertTrue(Assigned(Grid.OnKeyDown));
+    AssertTrue(Grid.TabStop);
+    AssertTrue(Pos('Vater: mehrdeutig', Status(1)) > 0);
+    AssertTrue(Pos('Mutter: verfügbar', Status(1)) > 0);
+    AssertEquals(3, Forms[1].SiblingsFrame.StringGrid4.RowCount);
+    AssertEquals('40', Forms[1].SiblingsFrame.StringGrid4.Cells[0, 1]);
+    AssertEquals('Mutter', Forms[1].SiblingsFrame.StringGrid4.Cells[2, 1]);
+    AssertEquals('50', Forms[1].SiblingsFrame.StringGrid4.Cells[0, 2]);
+    AssertEquals('Mutter', Forms[1].SiblingsFrame.StringGrid4.Cells[2, 2]);
+    AssertTrue(Pos('Vater: Feld fehlt', Status(2)) > 0);
+    AssertTrue(Pos('Mutter: Feld fehlt', Status(2)) > 0);
+    AssertTrue(Pos('Vater: ungültiger Verweis', Status(3)) > 0);
+    AssertTrue(Pos('Mutter: verfügbar', Status(3)) > 0);
+    Sources[3].DataSet.Next;
+    AssertTrue(Pos('Mutter: nicht gefunden', Status(3)) > 0);
+    AssertEquals('Keine Person ausgewählt.', Status(4));
+    Forms[0].OnActivate := nil;
+    Forms[0].TabSheet2.OnExit := nil;
+    Forms[0].Show;
+    Forms[0].PageControl1.ActivePage := Forms[0].TabSheet5;
+    Application.ProcessMessages;
+    AssertTrue(Grid.Width > 0);
+    AssertTrue(Grid.Height > 0);
+    AssertTrue('Sibling title must be visible.',
+      Forms[0].SiblingsFrame.Label26.Visible);
+    AssertTrue('Sibling title must have height.',
+      Forms[0].SiblingsFrame.Label26.Height > 0);
+    AssertTrue('Sibling status must have height.',
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Height > 0);
+    AssertTrue('Sibling title must precede its status.',
+      Forms[0].SiblingsFrame.Label26.Top + Forms[0].SiblingsFrame.Label26.Height <=
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Top);
+    AssertTrue('Sibling title must precede the grid.',
+      Forms[0].SiblingsFrame.Label26.Top + Forms[0].SiblingsFrame.Label26.Height <= Grid.Top);
+    AssertTrue('Sibling status must precede the grid.',
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Top +
+      (Forms[0].SiblingsFrame.FindComponent('ReadOnlySiblingStatus') as TLabel).Height <= Grid.Top);
+    AssertTrue(Grid.ColWidths[0] > 0);
+    AssertTrue(Grid.ColWidths[1] > Grid.ColWidths[0]);
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Grid.Row := 1;
+    R := Grid.CellRect(0, 0);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Header must not activate the selected row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Grid.MouseToCell(2, Grid.ClientHeight - 2, Col, Row);
+    AssertTrue('The test point must be outside the populated rows.',
+      (Col < 0) or (Row < 1) or (Row > 3) or
+      not PtInRect(Grid.CellRect(Col, Row), Point(2, Grid.ClientHeight - 2)));
+    Grid.OnMouseDown(Grid, mbLeft, [], 2, Grid.ClientHeight - 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals('Empty space must not activate the selected row.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+    Grid.OnDblClick(Grid);
+    AssertEquals('A refresh must invalidate a pending click.', 10,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    R := Grid.CellRect(0, 1);
+    Grid.OnMouseDown(Grid, mbLeft, [], (R.Left + R.Right) div 2,
+      (R.Top + R.Bottom) div 2);
+    Grid.OnDblClick(Grid);
+    AssertEquals(40, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 40', Details.Text) > 0);
+    AssertEquals('10', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet.First;
+    Grid.Row := 2;
+    Grid.Cells[0, 2] := '60';
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(0, Key);
+    AssertEquals('The displayed cell is not the navigation identity.', 50,
+      Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 50', Details.Text) > 0);
+    Sources[0].DataSet.First;
+    Grid.Row := 1;
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Geschwisternavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    Sources[0].DataSet.DisableControls;
+    try
+      Sources[0].DataSet.Filter := 'Nummer <> 40';
+      Sources[0].DataSet.Filtered := True;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Geschwisterperson nicht gefunden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Sources[0].DataSet.Filtered := False;
+      Sources[0].DataSet.Filter := '';
+      Sources[0].DataSet.EnableControls;
+    end;
+    SavedFile := IncludeTrailingPathDelimiter(Root) + 'saved.db';
+    ReplacementFile := IncludeTrailingPathDelimiter(Root) + 'replacement.db';
+    Before[0].SaveToFile(ReplacementFile);
+    Replacement := TFileStream.Create(ReplacementFile, fmOpenReadWrite);
+    try
+      Replacement.Position := $800 + 6 + 7 * 52;
+      Replacement.WriteByte($80);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(0);
+      Replacement.WriteByte(80);
+    finally
+      Replacement.Free;
+    end;
+    OriginalMoved := False;
+    ReplacementMoved := False;
+    try
+      OriginalMoved := RenameFile(Files[0], SavedFile);
+      AssertTrue('Move synthetic selection table aside.', OriginalMoved);
+      ReplacementMoved := RenameFile(ReplacementFile, Files[0]);
+      AssertTrue('Install synthetic lookup table.', ReplacementMoved);
+      Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+      AssertEquals('70', Grid.Cells[0, 4]);
+      Grid.Row := 4;
+      Key := VK_RETURN;
+      Grid.OnKeyDown(Grid, Key, []);
+      AssertEquals('Personennummer ist mehrfach vorhanden.', Status(0));
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Pos('Nummer: 10', Details.Text) > 0);
+    finally
+      ReplacementRestored := not ReplacementMoved;
+      if ReplacementMoved then
+        ReplacementRestored := RenameFile(Files[0], ReplacementFile);
+      OriginalRestored := not OriginalMoved;
+      if OriginalMoved then
+        OriginalRestored := RenameFile(SavedFile, Files[0]);
+      if ReplacementRestored and FileExists(ReplacementFile) then
+        AssertTrue('Remove synthetic replacement.', DeleteFile(ReplacementFile));
+      AssertTrue('Remove synthetic lookup table.', ReplacementRestored);
+      AssertTrue('Restore synthetic selection table.', OriginalRestored);
+    end;
+    Forms[0].SiblingsFrame.TabSheet5Enter(nil);
+    Grid.Row := 1;
+    Sources[0].AutoEdit := True;
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].AutoEdit := False;
+    Key := VK_RETURN;
+    Forms[4].SiblingsFrame.StringGrid4.OnKeyDown(
+      Forms[4].SiblingsFrame.StringGrid4, Key, []);
+    AssertEquals(0, Key);
+    AssertTrue(Sources[4].DataSet.IsEmpty);
+    Forms[0].Hide;
+
+    ComponentsBefore := FailureModule.ComponentCount;
+    FailureModule.Armed := True;
+    Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[0], Modules[0]);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentsBefore, FailureModule.ComponentCount);
+    AssertEquals('Geschwisteranzeige fehlgeschlagen.', Status(0));
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[0], Modules[0]);
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Sources[0].DataSet.Next;
+    AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(2, Grid.RowCount);
+    AssertEquals('', Grid.Cells[0, 1]);
+    AssertTrue(Pos('Keine Geschwister ermittelt', Status(0)) > 0);
+    Sources[0].DataSet.First;
+    AssertEquals('40', Grid.Cells[0, 1]);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 50)));
+    AssertTrue(Pos('Mutter: ungültiger Verweis', Status(0)) > 0);
+    AssertEquals(Ord(cpnFound),
+      Ord(Modules[0].SelectConfiguredPersonNumber(Sources[0], 60)));
+    AssertTrue(Pos('Vater: ungültiger Verweis', Status(0)) > 0);
+    Sources[0].DataSet.Last;
+    AssertEquals('Personennummer nicht eindeutig verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].DataSet.First;
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := True;
+    Forms[0].SiblingsFrame.TabSheet5Enter(Forms[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Sources[0].AutoEdit := False;
+    Forms[0].SiblingsFrame.TabSheet5Enter(Forms[0]);
+    AssertEquals('40', Grid.Cells[0, 1]);
+
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    Sources[0].DataSet := OriginalData;
+    AssertEquals('40', Grid.Cells[0, 1]);
+    Forms[0].SiblingsFrame.BindReadOnlySelection(Sources[1], Modules[0]);
+    FreeAndNil(Modules[0]);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertEquals('', Grid.Cells[0, 1]);
+    Key := VK_RETURN;
+    Grid.OnKeyDown(Grid, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(0));
+    AssertTrue(Sources[1].DataSet.Active);
+    Modules[1].CloseDataAccess;
+    Key := VK_RETURN;
+    Forms[1].SiblingsFrame.StringGrid4.OnKeyDown(
+      Forms[1].SiblingsFrame.StringGrid4, Key, []);
+    AssertEquals('Personenauswahl nicht verfügbar.', Status(1));
+  finally
+    for I := 0 to 4 do
+    begin
+      Forms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
+      RemoveDir(Root);
+    end;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredParentNavigationPreservesSelection;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..4] of string;
+  Files: array[0..9] of string;
+  Before: array[0..9] of TMemoryStream;
+  Modules: array[0..4] of TGenealogyDataModule;
+  MainForms: array[0..4] of TForm1;
+  Sources: array[0..4] of TDataSource;
+  After: TMemoryStream;
+  Observer: TFailOnceOnScroll;
+  FailureModule: TParentDisplayFailModule;
+  OriginalData: TDataSet;
+  Entry: TSearchRec;
+  I, Count, ComponentCountBefore: Integer;
+
+  procedure Navigate(Index: Integer; Father: Boolean);
+  var
+    ButtonName: string;
+  begin
+    if Father then ButtonName := 'SelectFatherButton'
+    else ButtonName := 'SelectMotherButton';
+    (MainForms[Index].PersonDetailsFrame.FindComponent(ButtonName) as TButton).Click;
+  end;
+
+  procedure CheckLayout;
+  var
+    Navigation: TPanel;
+    FatherButton, MotherButton: TButton;
+    StatusLabel: TLabel;
+    Memo: TMemo;
+  begin
+    MainForms[0].OnActivate := nil;
+    MainForms[0].TabSheet2.OnExit := nil;
+    MainForms[0].Show;
+    MainForms[0].PageControl1.ActivePage := MainForms[0].TabSheet3;
+    Application.ProcessMessages;
+    MainForms[0].PersonDetailsFrame.Realign;
+    Navigation := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyParentNavigation') as TPanel;
+    AssertEquals('', Navigation.Caption);
+    FatherButton := MainForms[0].PersonDetailsFrame.
+      FindComponent('SelectFatherButton') as TButton;
+    MotherButton := MainForms[0].PersonDetailsFrame.
+      FindComponent('SelectMotherButton') as TButton;
+    StatusLabel := MainForms[0].PersonDetailsFrame.
+      FindComponent('ParentNavigationStatus') as TLabel;
+    Memo := MainForms[0].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo;
+    AssertTrue('Parent buttons overlap.',
+      FatherButton.Left + FatherButton.Width <= MotherButton.Left);
+    AssertTrue('Status overlaps parent buttons.',
+      MotherButton.Top + MotherButton.Height <= StatusLabel.Top);
+    AssertTrue('Status exceeds navigation panel.',
+      StatusLabel.Top + StatusLabel.Height <= Navigation.ClientHeight);
+    AssertTrue(Format('Navigation panel overlaps details: panel=%d+%d memo=%d frame=%d.',
+      [Navigation.Top, Navigation.Height, Memo.Top,
+       MainForms[0].PersonDetailsFrame.ClientHeight]),
+      Navigation.Top + Navigation.Height <= Memo.Top);
+    MainForms[0].Hide;
+  end;
+
+  function Status(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonDetailsFrame.
+      FindComponent('ParentNavigationStatus') as TLabel).Caption;
+  end;
+
+  function Number(Index: Integer): Integer;
+  begin
+    Result := Sources[Index].DataSet.FieldByName('Nummer').AsInteger;
+  end;
+
+  function Details(Index: Integer): string;
+  begin
+    Result := (MainForms[Index].PersonDetailsFrame.
+      FindComponent('ReadOnlyPersonDetails') as TMemo).Text;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-parent-navigation-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  for I := 0 to 4 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[2 * I] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[2 * I + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    MainForms[I] := nil;
+  end;
+  WriteSyntheticParentTable(Files[0]);
+  WriteSyntheticParentTable(Files[2], True);
+  WriteSyntheticPreviewTable(Files[4]);
+  WriteSyntheticPreviewTable(Files[6], '', '', '', 'DBWINUS0', '', '', True);
+  WriteSyntheticParentTable(Files[8], False, True, True);
+  for I := 0 to 4 do WriteSyntheticMarriageTable(Files[2 * I + 1]);
+  After := TMemoryStream.Create;
+  Observer := TFailOnceOnScroll.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  try
+    Application.Initialize;
+    for I := 0 to 4 do
+    begin
+      if I = 0 then
+      begin
+        FailureModule := TParentDisplayFailModule.Create(nil);
+        Modules[I] := FailureModule;
+        FailureModule.InitializeDataAccess(Directories[I]);
+      end
+      else
+        Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directories[I]);
+      MainForms[I] := TForm1.Create(nil);
+      Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      MainForms[I].PersonSelectionFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindReadOnlySelection(Sources[I]);
+      MainForms[I].PersonDetailsFrame.BindParentNavigation(Modules[I]);
+    end;
+    CheckLayout;
+    AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha Berta', Details(0)) > 0);
+    AssertEquals(10, Number(0));
+    ComponentCountBefore := FailureModule.ComponentCount;
+    FailureModule.Armed := True;
+    MainForms[0].PersonDetailsFrame.BindParentNavigation(Modules[0]);
+    FailureModule.Armed := False;
+    AssertTrue(FailureModule.Fired);
+    AssertEquals(ComponentCountBefore, FailureModule.ComponentCount);
+    AssertTrue(Pos('Vater: (Anzeige fehlgeschlagen)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: (Anzeige fehlgeschlagen)', Details(0)) > 0);
+    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    AssertEquals(10, Number(0));
+    MainForms[0].PersonDetailsFrame.BindParentNavigation(Modules[0]);
+    AssertTrue(Pos('Vater: 20 Alpha Anton', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Elternteil ausgewählt.', Status(0));
+    AssertEquals(20, Number(0));
+    AssertTrue(Pos('Vornamen: Anton', Details(0)) > 0);
+    AssertTrue(Pos('Vater: (nicht eingetragen)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: 40 (Person nicht gefunden)', Details(0)) > 0);
+    AssertEquals(10, Number(1));
+    Navigate(0, True);
+    AssertEquals('Kein Elternteil eingetragen.', Status(0));
+    AssertEquals(20, Number(0));
+    Navigate(0, False);
+    AssertEquals('Elternteil nicht gefunden.', Status(0));
+    AssertEquals(20, Number(0));
+    Sources[0].DataSet.First;
+    Navigate(0, False);
+    AssertEquals('Elternteil ausgewählt.', Status(0));
+    AssertEquals(30, Number(0));
+    AssertTrue(Pos('Vornamen: Berta', Details(0)) > 0);
+    AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(0)) > 0);
+    AssertTrue(Pos('Mutter: (ungültiger Verweis)', Details(0)) > 0);
+    AssertEquals(0, Pos('Alpha Anton', Details(0)));
+    Navigate(0, True);
+    AssertEquals('Elternverweis ist ungültig.', Status(0));
+    AssertEquals(30, Number(0));
+    Navigate(0, False);
+    AssertEquals('Elternverweis ist ungültig.', Status(0));
+    AssertEquals(30, Number(0));
+
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
+    AssertTrue(Pos('Vater: (Personenauswahl nicht verfügbar)', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals(30, Number(0));
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[0]);
+
+    Navigate(1, True);
+    AssertEquals('Elternnummer ist mehrfach vorhanden.', Status(1));
+    AssertEquals(10, Number(1));
+    AssertTrue(Pos('Vornamen: Anna', Details(1)) > 0);
+    AssertTrue(Pos('Vater: 20 (Nummer mehrfach vorhanden)', Details(1)) > 0);
+    AssertTrue(Pos('Mutter: 30 (Person nicht gefunden)', Details(1)) > 0);
+    Sources[1].DataSet.Next;
+    AssertTrue(Pos('Vater: (nicht eingetragen)', Details(1)) > 0);
+    Navigate(1, True);
+    AssertEquals('Kein Elternteil eingetragen.', Status(1));
+    AssertEquals('Anton', Sources[1].DataSet.FieldByName('Vornamen').AsString);
+    Navigate(2, True);
+    AssertEquals('Elternfeld ist nicht verfügbar.', Status(2));
+    AssertEquals(10, Number(2));
+    AssertTrue(Pos('Vater: (Feld nicht verfügbar)', Details(2)) > 0);
+    AssertTrue(Pos('Mutter: (Feld nicht verfügbar)', Details(2)) > 0);
+    Navigate(3, True);
+    AssertEquals('Keine Person ausgewählt.', Status(3));
+    AssertTrue(Sources[3].DataSet.IsEmpty);
+    Navigate(4, True);
+    AssertEquals('Elternverweis ist ungültig.', Status(4));
+    AssertEquals(10, Number(4));
+    AssertTrue(Pos('Vater: (ungültiger Verweis)', Details(4)) > 0);
+    AssertTrue(Pos('Mutter: 30 Alpha Bérta', Details(4)) > 0);
+
+    Sources[0].DataSet.First;
+    Sources[0].DataSet.AfterScroll := @Observer.AfterScroll;
+    Observer.Armed := True;
+    Navigate(0, True);
+    Sources[0].DataSet.AfterScroll := nil;
+    AssertTrue(Observer.Fired);
+    AssertEquals('Elternnavigation fehlgeschlagen.', Status(0));
+    AssertEquals(10, Number(0));
+    AssertTrue(Pos('Vornamen: Anna', Details(0)) > 0);
+
+    Sources[0].AutoEdit := True;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertEquals(10, Number(0));
+    Sources[0].AutoEdit := False;
+    OriginalData := Sources[0].DataSet;
+    Sources[0].DataSet := Sources[1].DataSet;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    Sources[0].DataSet := OriginalData;
+    AssertEquals(10, Number(0));
+    Modules[0].CloseDataAccess;
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    AssertTrue(Pos('Keine Person ausgewählt.', Details(0)) > 0);
+    MainForms[0].PersonDetailsFrame.BindReadOnlySelection(Sources[1]);
+    FreeAndNil(Modules[0]);
+    AssertTrue(Pos('Vater: (Personenauswahl nicht verfügbar)', Details(0)) > 0);
+    Navigate(0, True);
+    AssertEquals('Personenauswahl ist nicht verfügbar.', Status(0));
+    FreeAndNil(MainForms[1]);
+    AssertTrue(Sources[1].DataSet.Active);
+  finally
+    for I := 0 to 4 do
+    begin
+      MainForms[I].Free;
+      Modules[I].Free;
+    end;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      for I := 0 to 4 do
+      begin
+        Count := 0;
+        if FindFirst(IncludeTrailingPathDelimiter(Directories[I]) + '*',
+          faAnyFile, Entry) = 0 then
+        try
+          repeat
+            if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+          until FindNext(Entry) <> 0;
+        finally
+          FindClose(Entry);
+        end;
+        AssertEquals(2, Count);
+      end;
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      Observer.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      for I := 0 to 4 do RemoveDir(Directories[I]);
       RemoveDir(Root);
     end;
   end;
@@ -2732,6 +5230,588 @@ begin
   finally
     for I := Low(Before) to High(Before) do Before[I].Free;
     After.Free;
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredDelayedImageResultTracksSelectionLifetime;
+var
+  Id: TGUID;
+  Directory: string;
+  Files: array[0..1] of string;
+  Before: array[0..1] of TMemoryStream;
+  After: TMemoryStream;
+  Module, OtherModule: TGenealogyDataModule;
+  Source, OtherSource: TDataSource;
+  OriginalData: TDataSet;
+  Probe: TDelayedImageProbe;
+  Callback: TDelayedSearchCallback;
+  Entry: TSearchRec;
+  I, Count: Integer;
+
+  function SearchWithPreInvalidation(Number: LongInt;
+    BlockRequests: Boolean): TConfiguredPersonNumberResult;
+  begin
+    Result := Probe.WrappedSearch(Number, BlockRequests, False);
+  end;
+
+  procedure ExerciseSearch(Number: LongInt; RaiseOnDelivery, PreInvalidate: Boolean;
+    Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.RaiseOnDelivery := RaiseOnDelivery;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if PreInvalidate then
+          Actual := SearchWithPreInvalidation(Number, False)
+        else
+          Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        AssertFalse(RaiseOnDelivery);
+        AssertEquals(Ord(Expected), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertEquals(RaiseOnDelivery, Failed);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertEquals(not PreInvalidate, Callback.GenerationUnchanged);
+    AssertEquals(not PreInvalidate, Callback.AcceptedDuringScan);
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+  end;
+
+  procedure ExerciseNewRequest(Number: LongInt;
+    RaiseOnDelivery, UseWrapper, BlockRequests: Boolean;
+    Expected: TConfiguredPersonNumberResult; ExpectedNumber: LongInt);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.RaiseOnDelivery := RaiseOnDelivery;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if UseWrapper then
+          Actual := SearchWithPreInvalidation(Number, BlockRequests)
+        else
+          Actual := Module.SelectConfiguredPersonNumber(Source, Number);
+        AssertFalse(RaiseOnDelivery);
+        AssertEquals(Ord(Expected), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertEquals(RaiseOnDelivery, Failed);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertEquals(not BlockRequests, Callback.CapturedNewDuringScan);
+    AssertEquals(not BlockRequests, Callback.AcceptedDuringScan);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(ExpectedNumber, Source.DataSet.FieldByName('Nummer').AsInteger);
+    if Callback.CapturedNewDuringScan then
+    begin
+      Probe.GuardedResult := '';
+      Probe.Dispatch;
+      AssertEquals('', Probe.GuardedResult);
+    end;
+    AssertTrue(Probe.TryCapture('synthetic image after search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after search', Probe.GuardedResult);
+  end;
+
+  procedure ExerciseNestedRequest(UseDepth, InnerFails, OuterFails: Boolean);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Probe.FUseDepth := UseDepth;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.InvokeNested := True;
+    Callback.FailNested := InnerFails;
+    Callback.NestedNumber := 0;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := SearchWithPreInvalidation(999, True);
+        AssertFalse(OuterFails);
+        AssertEquals(Ord(cpnNotFound), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.GateBeforeNested);
+    AssertEquals(InnerFails, Callback.NestedFailed);
+    if not InnerFails then
+      AssertEquals(Ord(cpnUnavailable), Ord(Callback.NestedResult));
+    AssertEquals(UseDepth, Callback.GateAfterNested);
+    AssertEquals(not UseDepth, Callback.CapturedNewDuringScan);
+    AssertEquals(not UseDepth, Callback.AcceptedDuringScan);
+    AssertEquals(OuterFails, Failed);
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(0, Probe.FRequestDepth);
+    AssertTrue(Probe.TryCapture('synthetic image after nested search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after nested search', Probe.GuardedResult);
+    Callback.InvokeNested := False;
+    Probe.FUseDepth := False;
+  end;
+
+  procedure ExerciseNestedValidSearch(OuterNumber, InnerNumber: LongInt;
+    ExpectedOuter, ExpectedInner: TConfiguredPersonNumberResult;
+    ExpectedInnerPerson, ExpectedFinalPerson: LongInt; OuterFails: Boolean;
+    Independent: TGenealogyDataModule);
+  var
+    Actual: TConfiguredPersonNumberResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Probe.Capture;
+    Probe.FUseDepth := True;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.CapturedNewDuringScan := False;
+    Callback.AcceptedDuringScan := False;
+    Callback.InvokeNested := True;
+    Callback.NestedNumber := InnerNumber;
+    Callback.FailNested := False;
+    Callback.RaiseOnDelivery := OuterFails;
+    Callback.OtherModule := Independent;
+    Callback.OtherSource := OtherSource;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        Actual := SearchWithPreInvalidation(OuterNumber, True);
+        AssertFalse(OuterFails);
+        AssertEquals(Ord(ExpectedOuter), Ord(Actual));
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.ControlsDisabledAfterNested);
+    AssertTrue(Callback.GateBeforeNested);
+    AssertTrue(Callback.GateAfterNested);
+    AssertFalse(Callback.NestedFailed);
+    AssertEquals(Ord(ExpectedInner), Ord(Callback.NestedResult));
+    AssertEquals(ExpectedInnerPerson, Callback.NumberAfterNested);
+    AssertFalse(Callback.CapturedNewDuringScan);
+    AssertFalse(Callback.AcceptedDuringScan);
+    AssertEquals(OuterFails, Failed);
+    AssertEquals(ExpectedFinalPerson, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    AssertFalse(Probe.FRequestsBlocked);
+    AssertEquals(0, Probe.FRequestDepth);
+    AssertTrue(Probe.TryCapture('synthetic image after valid nested search'));
+    Probe.Dispatch;
+    AssertEquals('synthetic image after valid nested search', Probe.GuardedResult);
+    Callback.InvokeNested := False;
+    Callback.OtherModule := nil;
+    Callback.OtherSource := nil;
+    Probe.FUseDepth := False;
+  end;
+
+  procedure ExerciseMixedSearch(OuterIsNumber, InnerIsName, Independent,
+    OuterFails: Boolean);
+  var
+    NumberResult: TConfiguredPersonNumberResult;
+    NameResult: TConfiguredPersonNameResult;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    if Independent then
+    begin
+      OtherSource.DataSet.First;
+      OtherSource.DataSet.Next;
+      Callback.OtherModule := OtherModule;
+      Callback.OtherSource := OtherSource;
+    end
+    else
+    begin
+      Callback.OtherModule := nil;
+      Callback.OtherSource := nil;
+    end;
+    Probe.Capture;
+    Callback.Armed := True;
+    Callback.Fired := False;
+    Callback.CaptureDuringScan := True;
+    Callback.InvokeNested := True;
+    Callback.NestedNameSearch := InnerIsName;
+    Callback.NestedNumber := 10;
+    Callback.FailNested := False;
+    Callback.RaiseOnDelivery := OuterFails;
+    Failed := False;
+    Source.DataSet.AfterScroll := @Callback.AfterScroll;
+    try
+      try
+        if OuterIsNumber then
+        begin
+          NumberResult := Module.SelectConfiguredPersonNumber(Source, 10);
+          AssertFalse(OuterFails);
+          AssertEquals(Ord(cpnFound), Ord(NumberResult));
+        end
+        else
+        begin
+          NameResult := Module.SelectConfiguredPersonName(Source, 'Al', 'Anton', False);
+          AssertFalse(OuterFails);
+          AssertEquals(Ord(cnsFound), Ord(NameResult));
+        end;
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+    finally
+      Source.DataSet.AfterScroll := nil;
+    end;
+    AssertTrue(Callback.Fired);
+    AssertTrue(Callback.ControlsWereDisabled);
+    AssertTrue(Callback.ControlsDisabledAfterNested);
+    AssertFalse(Callback.NestedFailed);
+    if InnerIsName then
+    begin
+      if Independent then
+        AssertEquals(Ord(cnsFound), Ord(Callback.NestedNameResult))
+      else
+        AssertEquals(Ord(cnsUnavailable), Ord(Callback.NestedNameResult));
+    end
+    else
+    begin
+      if Independent then
+        AssertEquals(Ord(cpnFound), Ord(Callback.NestedResult))
+      else
+        AssertEquals(Ord(cpnUnavailable), Ord(Callback.NestedResult));
+    end;
+    if Independent then
+    begin
+      AssertEquals(20, Callback.NumberAfterNested);
+      AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    end
+    else
+      AssertEquals(20, Callback.NumberAfterNested);
+    AssertEquals(OuterFails, Failed);
+    if OuterFails or OuterIsNumber then
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger)
+    else
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    AssertFalse(Source.DataSet.ControlsDisabled);
+    Callback.InvokeNested := False;
+    Callback.NestedNameSearch := False;
+    Callback.OtherModule := nil;
+    Callback.OtherSource := nil;
+  end;
+
+  procedure ExerciseDirectMove(IsName, MoveToFirst, RaiseAfterMove: Boolean;
+    Number: LongInt; const GivenName: string;
+    ExpectedNumberResult: TConfiguredPersonNumberResult;
+    ExpectedNameResult: TConfiguredPersonNameResult; ExpectedPerson: LongInt);
+  var
+    Direct: TDirectSearchScroll;
+    Failed: Boolean;
+  begin
+    Source.DataSet.First;
+    Direct := TDirectSearchScroll.Create;
+    try
+      Direct.Armed := True;
+      Direct.MoveToFirst := MoveToFirst;
+      Direct.RaiseAfterMove := RaiseAfterMove;
+      Failed := False;
+      Source.DataSet.AfterScroll := @Direct.AfterScroll;
+      try
+        try
+          if IsName then
+            AssertEquals(Ord(ExpectedNameResult),
+              Ord(Module.SelectConfiguredPersonName(Source, 'Al', GivenName, False)))
+          else
+            AssertEquals(Ord(ExpectedNumberResult),
+              Ord(Module.SelectConfiguredPersonNumber(Source, Number)));
+          AssertFalse(RaiseAfterMove);
+        except
+          on E: EPreviewSyntheticFailure do Failed := True;
+        end;
+      finally
+        Source.DataSet.AfterScroll := nil;
+      end;
+      AssertTrue(Direct.Fired);
+      AssertTrue(Direct.ControlsWereDisabled);
+      AssertEquals(not MoveToFirst, Direct.AtEndAfterMove);
+      if MoveToFirst then AssertEquals(10, Direct.NumberAfterMove);
+      AssertEquals(RaiseAfterMove, Failed);
+      AssertFalse(Source.DataSet.ControlsDisabled);
+      AssertEquals(ExpectedPerson, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(Ord(cpnFound),
+        Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+      AssertEquals(Ord(cnsFound),
+        Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Anna', False)));
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      Direct.Free;
+    end;
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Directory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-image-lifetime-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Directory));
+  Files[0] := IncludeTrailingPathDelimiter(Directory) + 'AWD.DB';
+  Files[1] := IncludeTrailingPathDelimiter(Directory) + 'MRG.DB';
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  After := TMemoryStream.Create;
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  Module := nil;
+  OtherModule := nil;
+  OtherSource := nil;
+  Probe := nil;
+  Callback := nil;
+  try
+    Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    Source := Module.OpenConfiguredPersonSelection;
+    Probe := TDelayedImageProbe.Create(Module, Source);
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Capture;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.GuardedResult);
+
+    Probe.Capture;
+    Source.DataSet.Next;
+    AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.Next;
+    Source.DataSet.First;
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.DisableControls;
+    try
+      Source.DataSet.Next;
+      AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Probe.FGeneration = Probe.FCapturedGeneration);
+      Probe.Dispatch;
+      AssertEquals('synthetic image for A', Probe.GuardedResult);
+    finally
+      Source.DataSet.EnableControls;
+    end;
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    Source.DataSet.DisableControls;
+    try
+      Source.DataSet.Next;
+      Source.DataSet.First;
+      AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+      AssertTrue(Probe.FGeneration = Probe.FCapturedGeneration);
+      Probe.Dispatch;
+      AssertEquals('synthetic image for A', Probe.GuardedResult);
+    finally
+      Source.DataSet.EnableControls;
+    end;
+    Probe.NaiveResult := '';
+    Probe.GuardedResult := '';
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    OriginalData := Source.DataSet;
+    Source.DataSet := nil;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+    Source.DataSet := OriginalData;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Callback := TDelayedSearchCallback.Create;
+    Callback.Probe := Probe;
+    ExerciseSearch(20, False, False, cpnFound, 20);
+    ExerciseSearch(999, False, False, cpnNotFound, 10);
+    ExerciseSearch(20, True, False, cpnUnavailable, 10);
+    ExerciseSearch(20, False, True, cpnFound, 20);
+    ExerciseSearch(999, False, True, cpnNotFound, 10);
+    ExerciseSearch(20, True, True, cpnUnavailable, 10);
+    ExerciseNewRequest(999, False, False, False, cpnNotFound, 10);
+    ExerciseNewRequest(20, False, True, False, cpnFound, 20);
+    ExerciseNewRequest(999, False, True, False, cpnNotFound, 10);
+    ExerciseNewRequest(20, True, True, False, cpnUnavailable, 10);
+    ExerciseNewRequest(20, False, True, True, cpnFound, 20);
+    ExerciseNewRequest(999, False, True, True, cpnNotFound, 10);
+    ExerciseNewRequest(20, True, True, True, cpnUnavailable, 10);
+    ExerciseNestedRequest(False, False, False);
+    ExerciseNestedRequest(True, False, False);
+    ExerciseNestedRequest(True, True, False);
+    ExerciseNestedRequest(True, True, True);
+    Source.DataSet.First;
+    AssertEquals(Ord(cpnFound),
+      Ord(Module.SelectConfiguredPersonNumber(Source, 10)));
+    ExerciseNestedValidSearch(10, 10, cpnFound, cpnUnavailable, 20, 10, False, nil);
+    ExerciseNestedValidSearch(20, 10, cpnFound, cpnUnavailable, 20, 20, False, nil);
+    ExerciseNestedValidSearch(999, 999, cpnNotFound, cpnUnavailable, 20, 10, False, nil);
+    ExerciseNestedValidSearch(10, 10, cpnUnavailable, cpnUnavailable, 20, 10, True, nil);
+    AssertEquals(Ord(cpnFound), Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+    AssertEquals(20, Source.DataSet.FieldByName('Nummer').AsInteger);
+
+    OtherModule := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    OtherSource := OtherModule.OpenConfiguredPersonSelection;
+    AssertEquals(Ord(cpnFound),
+      Ord(OtherModule.SelectConfiguredPersonNumber(OtherSource, 20)));
+    ExerciseNestedValidSearch(10, 10, cpnFound, cpnFound, 20, 10, False, OtherModule);
+    AssertEquals(10, OtherSource.DataSet.FieldByName('Nummer').AsInteger);
+    ExerciseMixedSearch(True, True, False, False);
+    ExerciseMixedSearch(False, False, False, False);
+    ExerciseMixedSearch(False, True, False, False);
+    ExerciseMixedSearch(True, True, False, True);
+    ExerciseMixedSearch(False, False, False, True);
+    ExerciseMixedSearch(False, True, False, True);
+    AssertEquals(Ord(cpnFound), Ord(Module.SelectConfiguredPersonNumber(Source, 20)));
+    AssertEquals(Ord(cnsInvalid),
+      Ord(Module.SelectConfiguredPersonName(Source, '', '', False)));
+    AssertEquals(Ord(cnsNotFound),
+      Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Missing', False)));
+    AssertEquals(Ord(cnsFound),
+      Ord(Module.SelectConfiguredPersonName(Source, 'Al', 'Anna', False)));
+    ExerciseMixedSearch(True, True, True, False);
+    ExerciseMixedSearch(False, False, True, False);
+    ExerciseMixedSearch(False, True, True, False);
+    ExerciseDirectMove(False, True, False, 10, '', cpnAmbiguous, cnsUnavailable, 10);
+    ExerciseDirectMove(False, True, False, 20, '', cpnFound, cnsUnavailable, 20);
+    ExerciseDirectMove(False, True, False, 999, '', cpnNotFound, cnsUnavailable, 10);
+    ExerciseDirectMove(False, False, False, 20, '', cpnNotFound, cnsUnavailable, 10);
+    ExerciseDirectMove(False, True, True, 10, '', cpnUnavailable, cnsUnavailable, 10);
+    ExerciseDirectMove(True, False, False, 0, 'Anton', cpnUnavailable, cnsNotFound, 10);
+    ExerciseDirectMove(True, False, False, 0, 'Missing', cpnUnavailable, cnsNotFound, 10);
+    ExerciseDirectMove(True, True, False, 0, 'Anton', cpnUnavailable, cnsFound, 20);
+    ExerciseDirectMove(True, False, True, 0, 'Anton', cpnUnavailable, cnsUnavailable, 10);
+    FreeAndNil(OtherModule);
+    OtherSource := nil;
+    FreeAndNil(Callback);
+
+    Source.DataSet.First;
+    Probe.Capture;
+    AssertEquals(Ord(cpnUnavailable), Ord(SearchWithPreInvalidation(0, False)));
+    AssertEquals(10, Source.DataSet.FieldByName('Nummer').AsInteger);
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    Source.DataSet.Close;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+    Source.DataSet.Open;
+    Probe.Dispatch;
+    AssertEquals('synthetic image for A', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Probe.Capture;
+    Module.CloseDataAccess;
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+
+    Module.Free;
+    Module := TGenealogyDataModule.PrepareConfiguredTenant(nil, Directory);
+    Source := Module.OpenConfiguredPersonSelection;
+    Probe.Free;
+    Probe := TDelayedImageProbe.Create(Module, Source);
+    Probe.Capture;
+    FreeAndNil(Module);
+    Probe.Dispatch;
+    AssertEquals('', Probe.NaiveResult);
+    AssertEquals('', Probe.GuardedResult);
+  finally
+    Callback.Free;
+    Probe.Free;
+    OtherModule.Free;
+    Module.Free;
+    try
+      for I := Low(Files) to High(Files) do
+      begin
+        After.Clear;
+        After.LoadFromFile(Files[I]);
+        AssertEquals(Before[I].Size, After.Size);
+        AssertTrue(CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+      end;
+      Count := 0;
+      if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile, Entry) = 0 then
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then Inc(Count);
+        until FindNext(Entry) <> 0;
+      finally
+        FindClose(Entry);
+      end;
+      AssertEquals(2, Count);
+    finally
+      for I := Low(Before) to High(Before) do Before[I].Free;
+      After.Free;
+      for I := Low(Files) to High(Files) do DeleteFile(Files[I]);
+      RemoveDir(Directory);
+    end;
   end;
 end;
 

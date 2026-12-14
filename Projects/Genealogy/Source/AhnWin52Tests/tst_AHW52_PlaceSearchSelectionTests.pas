@@ -47,11 +47,18 @@ type
     FTable1: TDataSet;
     FTable18: TDataSet;
     FTable13: TDataSet;
-    procedure BeginTransaction;
-    procedure CommitTransaction;
-    procedure RollbackTransaction;
-    procedure AppendMarriageRecord(const PersonNumber, PartnerNumber: Integer;
+    procedure WriteMarriagePair(const PersonNumber, PartnerNumber: Integer;
       const Details: TMarriageDetails);
+    procedure RenameVorname(const OldValue, NewValue: string);
+    procedure MergeVorname(const OldValue, NewValue: string);
+    procedure RenameNachname(const OldValue, NewValue: string);
+    procedure MergeNachname(const OldValue, NewValue: string);
+    procedure RenameOrt(const OldValue, NewValue: string);
+    procedure MergeOrt(const OldValue, NewValue: string);
+    procedure RenameQuelle(const OldValue, NewValue: string);
+    procedure MergeQuelle(const OldValue, NewValue: string);
+    procedure RenameBeruf(const OldValue, NewValue: string);
+    procedure MergeBeruf(const OldValue, NewValue: string);
     function GetTable1: TDataSet;
     function GetTable3: TDataSet;
     function GetTable1Nummer: TField;
@@ -76,6 +83,27 @@ type
     constructor Create(ATable1, ATable18: TDataSet;
       ATable13: TDataSet = nil);
   end;
+
+procedure TFakePlaceSearchDataModule.RenameVorname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.MergeVorname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.RenameNachname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.MergeNachname(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.RenameOrt(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.MergeOrt(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.RenameQuelle(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.MergeQuelle(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.RenameBeruf(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
+procedure TFakePlaceSearchDataModule.MergeBeruf(const OldValue, NewValue: string);
+begin raise EDataModuleWriteUnavailable.Create('Synthetic list writes unavailable.'); end;
 
 procedure TPlaceSearchDataSet.LoadBlobIntoBuffer(FieldDef: TFieldDef;
   ABlobBuf: PBufBlobField);
@@ -141,25 +169,7 @@ begin
   FTable13 := ATable13;
 end;
 
-procedure TFakePlaceSearchDataModule.BeginTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The place-search fixture does not provide transactions.');
-end;
-
-procedure TFakePlaceSearchDataModule.CommitTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The place-search fixture does not provide transactions.');
-end;
-
-procedure TFakePlaceSearchDataModule.RollbackTransaction;
-begin
-  raise EDataModuleTransactionUnavailable.Create(
-    'The place-search fixture does not provide transactions.');
-end;
-
-procedure TFakePlaceSearchDataModule.AppendMarriageRecord(
+procedure TFakePlaceSearchDataModule.WriteMarriagePair(
   const PersonNumber, PartnerNumber: Integer; const Details: TMarriageDetails);
 begin
   raise EDataModuleWriteUnavailable.Create(

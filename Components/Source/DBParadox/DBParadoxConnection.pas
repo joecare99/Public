@@ -274,16 +274,24 @@ end;
 
 function SnapshotRowsAsValues(const AMemoData: TBytes;
   const AFields: TDBParadoxFileFields;
-  const ARows: TDBParadoxFileRows; AlphaCodePage, MemoCodePage: Word): TDBParadoxTableRows;
+  const ARows: TDBParadoxFileRows; PrimaryKeyFieldIndex: SizeInt;
+  AlphaCodePage, MemoCodePage: Word): TDBParadoxTableRows;
 var
-  RowIndex, FieldIndex: SizeInt;
+  RowIndex, FieldIndex, AutoIncrementFieldIndex: SizeInt;
   Value: TDBParadoxValue;
   RecordField: TDBParadoxRecordField;
   Encoded: TBytes;
 begin
+  AutoIncrementFieldIndex := -1;
   for FieldIndex := 0 to High(AFields) do
     if AFields[FieldIndex].FieldType = pxfAutoIncrement then
-      RaiseUnsupported('writes to tables with autoincrement fields')
+    begin
+      if AutoIncrementFieldIndex >= 0 then
+        RaiseUnsupported('tables with multiple autoincrement fields');
+      AutoIncrementFieldIndex := FieldIndex;
+      if FieldIndex <> PrimaryKeyFieldIndex then
+        RaiseUnsupported('tables with a non-primary autoincrement field');
+    end
     else if AFields[FieldIndex].FieldType in [$09, $17] then
       RaiseUnsupported('writes to tables with unverified logical or BCD fields');
   SetLength(Result, Length(ARows));
@@ -380,7 +388,8 @@ begin
     end
     else
     begin
-      RowValue.FieldType := pxfLong;
+      RowValue.FieldType :=
+        AFields[APrimaryKeyFieldIndex].FieldType;
       RowValue.IsNull := ARows[RowIndex][APrimaryKeyFieldIndex] = '';
       RowValue.IntegerValue := 0;
       RowValue.DoubleValue := 0;
@@ -857,7 +866,8 @@ var
   SnapshotRows: TDBParadoxFileRows;
   RecordFields: TDBParadoxRecordFields;
   RecordValues: TDBParadoxTableRows;
-  MemoData: TBytes;
+  DatabaseTemplate, MemoData: TBytes;
+  InitialAutoIncrementValue: Cardinal;
   HadSnapshot: Boolean;
 begin
   ParadoxCursor := RequireCursor(Cursor);
@@ -915,8 +925,10 @@ begin
             SnapshotFields := TransactionHandle.Snapshot.CopyFields;
             SnapshotRows := TransactionHandle.Snapshot.CopyRows;
             RecordFields := SnapshotFieldsAsRecordFields(SnapshotFields);
+            DatabaseTemplate :=
+              TransactionHandle.Snapshot.CopyDatabaseTemplate;
             TransactionHandle.Encryption := ReadDBParadoxEncryption(
-              TransactionHandle.Snapshot.CopyDatabaseTemplate);
+              DatabaseTemplate);
             TransactionHandle.AlphaCodePage :=
               SortOrderCodePage(TransactionHandle.Snapshot.SortOrder);
             TransactionHandle.MemoCodePage := FMemoReadCodePage;
@@ -925,11 +937,15 @@ begin
               TransactionHandle.Snapshot.CopyMemoFile,
               TransactionHandle.Encryption);
             RecordValues := SnapshotRowsAsValues(MemoData, SnapshotFields,
-              SnapshotRows, TransactionHandle.AlphaCodePage,
+              SnapshotRows, TransactionHandle.Snapshot.PrimaryKeyFieldIndex,
+              TransactionHandle.AlphaCodePage,
               TransactionHandle.MemoCodePage);
+            InitialAutoIncrementValue :=
+              ReadDBParadoxAutoIncrementCounter(DatabaseTemplate);
             TransactionHandle.StagedTable := TDBParadoxStagedTable.Create(
               TableFileName, RecordFields,
-              TransactionHandle.Snapshot.PrimaryKeyFieldIndex, RecordValues);
+              TransactionHandle.Snapshot.PrimaryKeyFieldIndex, RecordValues,
+              InitialAutoIncrementValue);
           end
           else if not SameText(TransactionHandle.Snapshot.TableFileName,
             TableFileName) then

@@ -10,37 +10,186 @@ uses
 type
   TTestAHW52MainFormResize = class(TTestCase)
   published
-    procedure TestResizeStoresCurrentHeightAfterScaling;
+    procedure TestStartupAndRepeatedResizePreserveUsableFont;
+    procedure TestShowResetsBaselineAfterInitialDpiScaling;
+    procedure TestSeparateFormsKeepSeparateResizeBaselines;
+    procedure TestReentrantResizeProcessesLatestHeightOnce;
     procedure TestGridColumnWidthsFollowRecoveredRatios;
+    procedure TestReadOnlyPartnershipColumnsFitViewport;
+    procedure TestSmallWorkAreaKeepsContentAndFont;
+    procedure TestPositionOnlyFitKeepsNormalLayout;
+    procedure TestInvalidWorkAreaRetainsMenuAndLayout;
+    procedure TestDestroyBeforeQueuedFit;
+    procedure TestMenuSurvivesHideAndShow;
+    {$IFDEF LCLGTK2}
+    procedure TestDeferredMenuMayBeDestroyed;
+    {$ENDIF}
   end;
 
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Classes, Types, Forms, Controls, ExtCtrls, Menus, LCLIntf, SysUtils,
+  frmAhnenWinMain;
 
-procedure TTestAHW52MainFormResize.TestResizeStoresCurrentHeightAfterScaling;
+type
+  TReentrantResizeForm = class(TForm1)
+  public
+    Armed: Boolean;
+    ScaleCalls: Integer;
+    procedure ScaleControls(Multiplier, Divider: Integer); override;
+  end;
+
+  TSmallScreenForm = class(TForm1)
+  public
+    ShowFontHeight: Integer;
+    procedure RecordShow(Sender: TObject);
+  protected
+    function ScreenFitWorkArea: TRect; override;
+  end;
+
+  TOffsetScreenForm = class(TForm1)
+  protected
+    function ScreenFitWorkArea: TRect; override;
+  end;
+
+  TInvalidScreenForm = class(TForm1)
+  public
+    WorkAreaRead: Boolean;
+  protected
+    function ScreenFitWorkArea: TRect; override;
+  end;
+
+function TInvalidScreenForm.ScreenFitWorkArea: TRect;
+begin
+  WorkAreaRead := True;
+  Result := Rect(0, 0, 0, 0);
+end;
+
+function TOffsetScreenForm.ScreenFitWorkArea: TRect;
+begin
+  Result := Rect(50, 70, 3000, 3000);
+end;
+
+function TSmallScreenForm.ScreenFitWorkArea: TRect;
+begin
+  Result := Rect(0, 0, 800, 600);
+end;
+
+procedure TSmallScreenForm.RecordShow(Sender: TObject);
+begin
+  FormShow(Sender);
+  ShowFontHeight := PageControl1.Font.Height;
+end;
+
+procedure TReentrantResizeForm.ScaleControls(Multiplier, Divider: Integer);
+begin
+  if Armed then
+  begin
+    Inc(ScaleCalls);
+    if ScaleCalls = 1 then
+    begin
+      Height := Height + 10;
+      FormResize(nil);
+    end;
+  end;
+  inherited ScaleControls(Multiplier, Divider);
+end;
+
+procedure TTestAHW52MainFormResize.TestStartupAndRepeatedResizePreserveUsableFont;
 var
   mainForm: TForm1;
-  previousGlobalForm: TForm1;
-  previousHeight: LongInt;
+  originalHeight: Integer;
 begin
   Application.Initialize;
-  previousGlobalForm := Form1;
-  previousHeight := GlobalVar_02535BA4;
   mainForm := TForm1.Create(nil);
   try
-    mainForm.Height := 500;
-    Form1 := mainForm;
-    GlobalVar_02535BA4 := 400;
-
+    AssertTrue('The initial tab font must not collapse to one pixel.',
+      Abs(mainForm.PageControl1.Font.Height) > 1);
     mainForm.FormResize(nil);
-
-    AssertEquals('Resize stores the current global form height.', 500,
-      GlobalVar_02535BA4);
+    originalHeight := mainForm.Height;
+    mainForm.PageControl1.Font.Height := -20;
+    mainForm.FormResize(nil);
+    AssertEquals('An unchanged height must not scale again.', -20,
+      mainForm.PageControl1.Font.Height);
+    mainForm.Height := originalHeight * 2;
+    mainForm.FormResize(nil);
+    AssertEquals('Doubling the height scales the font once.', 40,
+      Abs(mainForm.PageControl1.Font.Height));
+    mainForm.FormResize(nil);
+    AssertEquals('A repeated notification does not scale again.', 40,
+      Abs(mainForm.PageControl1.Font.Height));
+    mainForm.Height := originalHeight;
+    mainForm.FormResize(nil);
+    AssertEquals('Returning to the original height restores the font.', 20,
+      Abs(mainForm.PageControl1.Font.Height));
   finally
-    Form1 := previousGlobalForm;
-    GlobalVar_02535BA4 := previousHeight;
+    mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestShowResetsBaselineAfterInitialDpiScaling;
+var
+  mainForm: TForm1;
+begin
+  Application.Initialize;
+  mainForm := TForm1.Create(nil);
+  try
+    mainForm.FormResize(nil);
+    mainForm.OnResize := nil;
+    mainForm.Height := mainForm.Height * 2;
+    mainForm.PageControl1.Font.Height := -24;
+    mainForm.FormShow(nil);
+    mainForm.FormResize(nil);
+    AssertEquals('Showing the DPI-scaled form must not scale it twice.',
+      -24, mainForm.PageControl1.Font.Height);
+  finally
+    mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestSeparateFormsKeepSeparateResizeBaselines;
+var
+  firstForm, secondForm: TForm1;
+begin
+  Application.Initialize;
+  firstForm := TForm1.Create(nil);
+  try
+    firstForm.FormResize(nil);
+    firstForm.PageControl1.Font.Height := -20;
+    secondForm := TForm1.Create(nil);
+    try
+      secondForm.FormResize(nil);
+      secondForm.Height := secondForm.Height * 2;
+      secondForm.FormResize(nil);
+      firstForm.FormResize(nil);
+      AssertEquals('Another form must not alter this form''s resize baseline.',
+        -20, firstForm.PageControl1.Font.Height);
+    finally
+      secondForm.Free;
+    end;
+  finally
+    firstForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestReentrantResizeProcessesLatestHeightOnce;
+var
+  mainForm: TReentrantResizeForm;
+begin
+  Application.Initialize;
+  mainForm := TReentrantResizeForm.Create(nil);
+  try
+    mainForm.FormResize(nil);
+    mainForm.Armed := True;
+    mainForm.Height := mainForm.Height * 2;
+    mainForm.FormResize(nil);
+    AssertEquals('Both distinct heights must be processed exactly once.',
+      2, mainForm.ScaleCalls);
+    mainForm.FormResize(nil);
+    AssertEquals('The last height must be retained after reentrancy.',
+      2, mainForm.ScaleCalls);
+  finally
     mainForm.Free;
   end;
 end;
@@ -116,6 +265,218 @@ begin
     mainForm.Free;
   end;
 end;
+
+procedure TTestAHW52MainFormResize.TestReadOnlyPartnershipColumnsFitViewport;
+var
+  MainForm: TForm1;
+  Viewport: TScrollBox;
+  I, Total: Integer;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    MainForm.RelationshipsFrame.BindReadOnlySelection(nil, nil);
+    Viewport := TScrollBox(MainForm.FindComponent('ScreenFitViewport'));
+    AssertNotNull('Screen viewport exists.', Viewport);
+    Viewport.Align := alNone;
+    Viewport.Width := 800;
+    MainForm.RelationshipsFrame.StringGrid3.Align := alNone;
+    MainForm.RelationshipsFrame.StringGrid3.Width := 1500;
+    MainForm.gridanp;
+    Total := 0;
+    for I := 0 to 4 do
+      Inc(Total, MainForm.RelationshipsFrame.StringGrid3.ColWidths[I]);
+    AssertTrue('All partnership columns fit within the viewport.',
+      Total <= Viewport.ClientWidth - 16);
+    AssertTrue('The status column remains usable.',
+      MainForm.RelationshipsFrame.StringGrid3.ColWidths[4] > 100);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestSmallWorkAreaKeepsContentAndFont;
+var
+  MainForm: TSmallScreenForm;
+  Viewport: TScrollBox;
+  NativeBounds: TRect;
+  I, PageWidth, PageHeight: Integer;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    MainForm.OnShow := @MainForm.RecordShow;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if (GetWindowRect(MainForm.Handle, NativeBounds) <> 0) and
+        (NativeBounds.Right - NativeBounds.Left <= 800) and
+        (NativeBounds.Bottom - NativeBounds.Top <= 600) then Break;
+      Sleep(20);
+    end;
+    AssertTrue('The native window bounds are available.',
+      GetWindowRect(MainForm.Handle, NativeBounds) <> 0);
+    AssertTrue('The native window fits the work area horizontally.',
+      NativeBounds.Right - NativeBounds.Left <= 800);
+    AssertTrue('The native window fits the work area vertically.',
+      NativeBounds.Bottom - NativeBounds.Top <= 600);
+    AssertTrue('The window is inside the work area.',
+      (MainForm.Left >= 0) and (MainForm.Top >= 0) and
+      (MainForm.Left + NativeBounds.Right - NativeBounds.Left <= 800) and
+      (MainForm.Top + NativeBounds.Bottom - NativeBounds.Top <= 600));
+    Viewport := MainForm.FindComponent('ScreenFitViewport') as TScrollBox;
+    AssertNotNull(Viewport);
+    AssertTrue('The tab content is wider than the fitted viewport.',
+      MainForm.PageControl1.Width > Viewport.ClientWidth);
+    AssertTrue('The tab content is taller than the fitted viewport.',
+      MainForm.PageControl1.Height > Viewport.ClientHeight);
+    AssertEquals('Fitting the window must not shrink tab text.',
+      MainForm.ShowFontHeight, MainForm.PageControl1.Font.Height);
+    AssertTrue('The originally active tab remains selected.',
+      MainForm.PageControl1.ActivePage = MainForm.TabSheet2);
+    Viewport.HorzScrollBar.Position := 50;
+    Viewport.VertScrollBar.Position := 50;
+    AssertTrue('The oversized content can be scrolled horizontally.',
+      Viewport.HorzScrollBar.Position > 0);
+    AssertTrue('The oversized content can be scrolled vertically.',
+      Viewport.VertScrollBar.Position > 0);
+    PageWidth := MainForm.PageControl1.Width;
+    PageHeight := MainForm.PageControl1.Height;
+    MainForm.Height := MainForm.Height - 80;
+    Application.ProcessMessages;
+    AssertEquals('A later resize must not shrink tab text.',
+      MainForm.ShowFontHeight, MainForm.PageControl1.Font.Height);
+    AssertEquals('A later resize keeps the content width.', PageWidth,
+      MainForm.PageControl1.Width);
+    AssertEquals('A later resize keeps the content height.', PageHeight,
+      MainForm.PageControl1.Height);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestPositionOnlyFitKeepsNormalLayout;
+var
+  MainForm: TOffsetScreenForm;
+  I, FontHeight: Integer;
+begin
+  Application.Initialize;
+  MainForm := TOffsetScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    MainForm.Position := poDesigned;
+    MainForm.SetBounds(0, 0, MainForm.Width, MainForm.Height);
+    FontHeight := MainForm.PageControl1.Font.Height;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if (MainForm.Left >= 50) and (MainForm.Top >= 70) then Break;
+      Sleep(20);
+    end;
+    AssertTrue('A fitting window is moved inside the work area.',
+      (MainForm.Left >= 50) and (MainForm.Top >= 70));
+    AssertEquals('Position-only fitting keeps the normal tab layout.',
+      Ord(alClient), Ord(MainForm.PageControl1.Align));
+    AssertEquals('Position-only fitting does not resize the font.',
+      FontHeight, MainForm.PageControl1.Font.Height);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestInvalidWorkAreaRetainsMenuAndLayout;
+var
+  MainForm: TInvalidScreenForm;
+  OriginalMenu: TMainMenu;
+  I: Integer;
+begin
+  Application.Initialize;
+  MainForm := TInvalidScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    OriginalMenu := MainForm.Menu;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if (MainForm.Menu = OriginalMenu) and MainForm.WorkAreaRead then Break;
+      Sleep(20);
+    end;
+    AssertTrue('The menu is restored even with an invalid work area.',
+      MainForm.Menu = OriginalMenu);
+    AssertTrue('The invalid work area was checked.', MainForm.WorkAreaRead);
+    AssertEquals('An invalid work area leaves the normal layout intact.',
+      Ord(alClient), Ord(MainForm.PageControl1.Align));
+  finally
+    MainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52MainFormResize.TestDestroyBeforeQueuedFit;
+var
+  MainForm: TSmallScreenForm;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  MainForm.OnActivate := nil;
+  MainForm.Show;
+  MainForm.Free;
+  Application.ProcessMessages;
+end;
+
+procedure TTestAHW52MainFormResize.TestMenuSurvivesHideAndShow;
+var
+  MainForm: TSmallScreenForm;
+  OriginalMenu: TMainMenu;
+  I: Integer;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    OriginalMenu := MainForm.Menu;
+    AssertNotNull(OriginalMenu);
+    MainForm.Show;
+    MainForm.Hide;
+    MainForm.Show;
+    for I := 1 to 100 do
+    begin
+      Application.ProcessMessages;
+      if MainForm.Menu = OriginalMenu then Break;
+      Sleep(20);
+    end;
+    AssertTrue('The same main menu is restored after hiding and showing.',
+      MainForm.Menu = OriginalMenu);
+    AssertTrue('Restored menu entries remain available.',
+      MainForm.Menu.Items.Count > 0);
+  finally
+    MainForm.Free;
+  end;
+end;
+
+{$IFDEF LCLGTK2}
+procedure TTestAHW52MainFormResize.TestDeferredMenuMayBeDestroyed;
+var
+  MainForm: TSmallScreenForm;
+begin
+  Application.Initialize;
+  MainForm := TSmallScreenForm.Create(nil);
+  try
+    MainForm.OnActivate := nil;
+    MainForm.FormShow(nil);
+    AssertTrue('The menu is temporarily detached.', MainForm.Menu = nil);
+    FreeAndNil(MainForm.MainMenu1);
+    MainForm.Show;
+    Application.ProcessMessages;
+    AssertTrue('A destroyed deferred menu is not restored.', MainForm.Menu = nil);
+  finally
+    MainForm.Free;
+  end;
+end;
+{$ENDIF}
 
 initialization
   RegisterTest(TTestAHW52MainFormResize);

@@ -6,7 +6,7 @@ interface
 
 uses
   fpcunit, testregistry, GenealogyDataModule, GenealogyDataModuleAccess,
-  MarriagePairTransactionContract, SQLite3Conn, SQLDB;
+  SQLite3Conn, SQLDB;
 
 type
   TTestAHW52MarriagePairDataModuleAdapter = class(TTestCase)
@@ -14,27 +14,161 @@ type
     FConnection: TSQLite3Connection;
     FDataModule: TGenealogyDataModule;
     FDataModuleInterface: IGenealogyDataModule;
-    FPairTransaction: IMarriagePairTransaction;
     FSetupQuery: TSQLQuery;
     FTransaction: TSQLTransaction;
     function CountPersistedRows: Integer;
     procedure CreateTableSchema;
+    procedure CallListOperation(const OperationIndex: Integer;
+      const OldValue, NewValue: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
   published
     procedure TestCommitsTwoReciprocalRowsWithAllDetails;
     procedure TestSecondInsertFailureRollsBackFirstRow;
+    procedure TestRejectsActiveTransactionWithoutEndingIt;
+    procedure TestRejectsOpenTableWithoutEndingTransaction;
     procedure TestRejectsNonBrowseTableState;
-    procedure TestRejectsInactiveTable;
+    procedure TestRejectsSelfPairBeforeStartingTransaction;
     procedure TestRejectsMissingRequiredField;
     procedure TestRejectsReadOnlyTableWithoutEndingTransaction;
+    procedure TestListOperationsRefuseWithoutChangingData;
+    procedure TestListOperationsRejectBlankValues;
+    procedure TestMergeRejectsSameValue;
+    procedure TestRenameSameValuePassesArgumentValidation;
   end;
 
 implementation
 
 uses
-  Cmp_SQLTable, DB, Forms, MarriagePairDataModuleAdapter, SysUtils, Variants;
+  Cmp_SQLTable, DB, Forms, SysUtils, Variants;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  CallListOperation(const OperationIndex: Integer;
+  const OldValue, NewValue: string);
+begin
+  case OperationIndex of
+    0: FDataModuleInterface.RenameVorname(OldValue, NewValue);
+    1: FDataModuleInterface.MergeVorname(OldValue, NewValue);
+    2: FDataModuleInterface.RenameNachname(OldValue, NewValue);
+    3: FDataModuleInterface.MergeNachname(OldValue, NewValue);
+    4: FDataModuleInterface.RenameOrt(OldValue, NewValue);
+    5: FDataModuleInterface.MergeOrt(OldValue, NewValue);
+    6: FDataModuleInterface.RenameQuelle(OldValue, NewValue);
+    7: FDataModuleInterface.MergeQuelle(OldValue, NewValue);
+    8: FDataModuleInterface.RenameBeruf(OldValue, NewValue);
+    9: FDataModuleInterface.MergeBeruf(OldValue, NewValue);
+  else
+    Fail('Unknown list operation index.');
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestListOperationsRefuseWithoutChangingData;
+var
+  I: Integer;
+  Refused: Boolean;
+begin
+  for I := 0 to 9 do
+  begin
+    Refused := False;
+    try
+      CallListOperation(I, 'old', 'new');
+    except
+      on E: EDataModuleWriteUnavailable do
+        Refused := True;
+    end;
+    AssertTrue('List operation must be unavailable: ' + IntToStr(I), Refused);
+    AssertFalse('Refusal must not start a transaction', FTransaction.Active);
+  end;
+  AssertEquals(0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestListOperationsRejectBlankValues;
+var
+  I, EmptyCase: Integer;
+  Rejected: Boolean;
+  EmptyValue: string;
+begin
+  for I := 0 to 9 do
+    for EmptyCase := 0 to 1 do
+    begin
+      if EmptyCase = 0 then
+        EmptyValue := ''
+      else
+        EmptyValue := '   ';
+      Rejected := False;
+      try
+        CallListOperation(I, EmptyValue, 'new');
+      except
+        on E: EDataModuleWriteRequestInvalid do
+          Rejected := True;
+      end;
+      AssertTrue('Blank old value must be rejected: ' + IntToStr(I), Rejected);
+
+      Rejected := False;
+      try
+        CallListOperation(I, 'old', EmptyValue);
+      except
+        on E: EDataModuleWriteRequestInvalid do
+          Rejected := True;
+      end;
+      AssertTrue('Blank new value must be rejected: ' + IntToStr(I), Rejected);
+    end;
+  AssertFalse('Invalid requests must not start a transaction',
+    FTransaction.Active);
+  AssertEquals(0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestMergeRejectsSameValue;
+var
+  I: Integer;
+  Rejected: Boolean;
+begin
+  for I := 1 to 9 do
+    if Odd(I) then
+    begin
+      Rejected := False;
+      try
+        CallListOperation(I, 'same', 'same');
+      except
+        on E: EDataModuleWriteRequestInvalid do
+          Rejected := True;
+      end;
+      AssertTrue('Merge to itself must be rejected: ' + IntToStr(I), Rejected);
+    end;
+  AssertFalse('Invalid requests must not start a transaction',
+    FTransaction.Active);
+  AssertEquals(0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestRenameSameValuePassesArgumentValidation;
+var
+  I: Integer;
+  Unavailable: Boolean;
+begin
+  for I := 0 to 8 do
+    if not Odd(I) then
+    begin
+      Unavailable := False;
+      try
+        CallListOperation(I, 'same', 'same');
+      except
+        on E: EDataModuleWriteUnavailable do
+          Unavailable := True;
+        on E: EDataModuleWriteRequestInvalid do
+          Fail('Same-value rename must not be rejected as invalid.');
+      end;
+      AssertTrue('Valid same-value rename still needs supported lookup: ' +
+        IntToStr(I), Unavailable);
+    end;
+  AssertFalse('Same-value rename must not start a transaction',
+    FTransaction.Active);
+  AssertEquals(0, CountPersistedRows);
+end;
 
 function CreateTestDetails: TMarriageDetails;
 begin
@@ -110,11 +244,13 @@ begin
     FDataModule.Table5.Database := FConnection;
     FDataModule.Table5.Transaction := FTransaction;
     FDataModule.Table5.TableName := 'marriages';
+    FDataModule.Table5.ReadOnly := False;
     FDataModule.Table5.Open;
+    FDataModule.Table5.Close;
+    if FTransaction.Active then
+      FTransaction.Rollback;
 
     FDataModuleInterface := CreateGenealogyDataModuleAdapter(FDataModule);
-    FPairTransaction := CreateMarriagePairDataModuleAdapter(
-      FDataModuleInterface);
   except
     TearDown;
     raise;
@@ -123,7 +259,6 @@ end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.TearDown;
 begin
-  FPairTransaction := nil;
   FDataModuleInterface := nil;
   if Assigned(FDataModule) then
   begin
@@ -170,6 +305,8 @@ begin
     'Schort varchar(40), Hqu varchar(150), Saqu varchar(150), ' +
     'Schqu varchar(150), Indj varchar(4), Indm varchar(2))';
   Query.ExecSQL;
+  Query.SQL.Text := 'create table unrelated_work (value integer not null)';
+  Query.ExecSQL;
   TSQLTransaction(FTransaction).Commit;
 end;
 
@@ -202,7 +339,7 @@ begin
     FTransaction.StartTransaction;
   Rejected := False;
   try
-    FPairTransaction.BeginTransaction;
+    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on E: EDataModuleWriteUnavailable do
       Rejected := True;
@@ -219,10 +356,10 @@ var
   Details: TMarriageDetails;
 begin
   Details := CreateTestDetails;
-  WriteMarriagePairAtomically(
-    IMarriagePairTransaction(FPairTransaction),
-    CreateMarriagePairRequest(101, 202, Details));
+  FDataModuleInterface.WriteMarriagePair(101, 202, Details);
 
+  AssertFalse('The operation leaves Table5 closed after committing.',
+    FDataModule.Table5.Active);
   AssertEquals(2, CountPersistedRows);
   DataSet := TGenealogyDataModule(FDataModule).Table5;
   DataSet.Close;
@@ -246,15 +383,11 @@ begin
     'select raise(abort, ''synthetic second-row failure''); end';
   Query.ExecSQL;
   TSQLTransaction(FTransaction).Commit;
-  TSQLTable(TGenealogyDataModule(FDataModule).Table5).Open;
-
   RaisedFailure := False;
   try
-    WriteMarriagePairAtomically(
-      IMarriagePairTransaction(FPairTransaction),
-      CreateMarriagePairRequest(101, 202, CreateTestDetails));
+    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
   except
-    on E: EMarriagePairRollbackFailure do
+    on E: EDataModuleTransactionRollbackFailure do
       raise Exception.CreateFmt(
         'SQLDB rollback unexpectedly failed after trigger error: %s',
         [E.Message]);
@@ -269,10 +402,68 @@ begin
   end;
   AssertTrue('The trigger must fail the second SQLDB row insertion.',
     RaisedFailure);
-  AssertFalse('The pair coordinator should finish with no active transaction.',
+  AssertFalse('The DataModule should finish with no active transaction.',
     TSQLTransaction(FTransaction).Active);
+  AssertFalse('The failed operation must close its Table5 dataset.',
+    FDataModule.Table5.Active);
   AssertEquals('The first post must be rolled back with the failed second row.',
     0, CountPersistedRows);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestRejectsActiveTransactionWithoutEndingIt;
+var
+  Query: TSQLQuery;
+  Rejected: Boolean;
+begin
+  Query := TSQLQuery(FSetupQuery);
+  Query.SQL.Text := 'insert into unrelated_work (value) values (7)';
+  Query.ExecSQL;
+  AssertTrue('The unrelated write must be in an active transaction.',
+    FTransaction.Active);
+
+  Rejected := False;
+  try
+    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+  except
+    on EDataModuleTransactionUnavailable do
+      Rejected := True;
+  end;
+  AssertTrue('The DataModule must refuse an already-active transaction.',
+    Rejected);
+  AssertTrue('Refusal must preserve the unrelated active transaction.',
+    FTransaction.Active);
+
+  Query.SQL.Text := 'select count(*) as row_count from unrelated_work';
+  Query.Open;
+  AssertEquals('The unrelated pending write remains visible in its transaction.',
+    1, Query.FieldByName('row_count').AsInteger);
+  Query.Close;
+  FTransaction.Rollback;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestRejectsOpenTableWithoutEndingTransaction;
+var
+  Rejected: Boolean;
+begin
+  FDataModule.Table5.Open;
+  AssertTrue('Opening Table5 activates its SQLDB transaction.',
+    FTransaction.Active);
+  Rejected := False;
+  try
+    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+  except
+    on EDataModuleTransactionUnavailable do
+      Rejected := True;
+  end;
+  AssertTrue('The DataModule must not commandeer the dataset transaction.',
+    Rejected);
+  AssertTrue('Refusal must preserve the transaction.', FTransaction.Active);
+  AssertTrue('Refusal must preserve the open dataset.',
+    FDataModule.Table5.Active);
+  FDataModule.Table5.Close;
+  FTransaction.Rollback;
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
@@ -282,11 +473,11 @@ var
   DataSet: TSQLTable;
 begin
   DataSet := TSQLTable(TGenealogyDataModule(FDataModule).Table5);
+  DataSet.Open;
   DataSet.Edit;
   RaisedExpectedError := False;
   try
-    IMarriagePairTransaction(FPairTransaction).AppendMarriageRecord(
-      101, 202, CreateTestDetails);
+    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDataModuleWriteState do
       RaisedExpectedError := True;
@@ -296,34 +487,30 @@ begin
   DataSet.Cancel;
 end;
 
-procedure TTestAHW52MarriagePairDataModuleAdapter.TestRejectsInactiveTable;
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestRejectsSelfPairBeforeStartingTransaction;
 var
   RaisedExpectedError: Boolean;
-  DataSet: TSQLTable;
 begin
-  DataSet := TSQLTable(TGenealogyDataModule(FDataModule).Table5);
-  DataSet.Close;
   RaisedExpectedError := False;
   try
-    IMarriagePairTransaction(FPairTransaction).AppendMarriageRecord(
-      101, 202, CreateTestDetails);
+    FDataModuleInterface.WriteMarriagePair(101, 101, CreateTestDetails);
   except
-    on EDataModuleWriteUnavailable do
+    on EDataModuleWriteRequestInvalid do
       RaisedExpectedError := True;
   end;
-  AssertTrue('Writes must reject an inactive Table5 dataset.',
+  AssertTrue('The DataModule must reject a self-pair before starting.',
     RaisedExpectedError);
+  AssertFalse('Invalid requests must not start a transaction.',
+    FTransaction.Active);
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
   TestRejectsMissingRequiredField;
 var
   RaisedExpectedError: Boolean;
-  DataSet: TSQLTable;
   Query: TSQLQuery;
 begin
-  DataSet := TSQLTable(TGenealogyDataModule(FDataModule).Table5);
-  DataSet.Close;
   Query := TSQLQuery(FSetupQuery);
   Query.SQL.Text := 'drop table marriages';
   Query.ExecSQL;
@@ -334,13 +521,15 @@ begin
 
   RaisedExpectedError := False;
   try
-    DataSet.Open;
+    FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
   except
     on EDatabaseError do
       RaisedExpectedError := True;
   end;
-  AssertTrue('An incomplete Table5 schema must fail explicitly on open.',
+  AssertTrue('An incomplete Table5 schema must reject the pair operation.',
     RaisedExpectedError);
+  AssertFalse('The operation must roll back its own failed transaction.',
+    FTransaction.Active);
   AssertEquals(0, CountPersistedRows);
 end;
 

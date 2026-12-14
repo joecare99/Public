@@ -16,11 +16,13 @@ type
     FTableName: string;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
+    FLastAutoIncrementValue: Int64;
     FOriginalRows: TDBParadoxTableRows;
     FRows: TDBParadoxTableRows;
     FState: TDBParadoxStagedTableState;
     procedure RequireActive;
-    procedure ValidateRow(const AValues: TDBParadoxRecordValues);
+    procedure ValidateRow(const AValues: TDBParadoxRecordValues;
+      AllowAutoIncrementValue: Boolean = False);
     procedure ValidateKey(const AKey: TBytes);
     function EncodeKey(const AValues: TDBParadoxRecordValues): TBytes;
     function FindRowByKey(const AKey: TBytes): SizeInt;
@@ -29,7 +31,8 @@ type
   public
     constructor Create(const ATableName: string;
       const AFields: TDBParadoxRecordFields;
-      APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows);
+      APrimaryKeyFieldIndex: SizeInt; const ARows: TDBParadoxTableRows;
+      AInitialAutoIncrementValue: Cardinal = 0);
     function Insert(const AValues: TDBParadoxRecordValues): Integer;
     function UpdateByPrimaryKey(const AKey: TBytes;
       const AValues: TDBParadoxRecordValues): Integer;
@@ -81,9 +84,10 @@ end;
 
 constructor TDBParadoxStagedTable.Create(const ATableName: string;
   const AFields: TDBParadoxRecordFields; APrimaryKeyFieldIndex: SizeInt;
-  const ARows: TDBParadoxTableRows);
+  const ARows: TDBParadoxTableRows; AInitialAutoIncrementValue: Cardinal);
 var
-  FieldIndex, RowIndex: SizeInt;
+  FieldIndex, RowIndex, AutoIncrementFieldIndex: SizeInt;
+  ExistingAutoIncrementValue: Int64;
 begin
   inherited Create;
   if Trim(ATableName) = '' then
@@ -111,9 +115,41 @@ begin
     raise EDBParadoxStagedTableError.Create(
       'The primary key must be Alpha, Long or autoincrement.');
 
+  AutoIncrementFieldIndex := -1;
+  for FieldIndex := 0 to High(FFields) do
+    if FFields[FieldIndex].TypeCode = ParadoxAutoIncrement then
+    begin
+      if AutoIncrementFieldIndex >= 0 then
+        raise EDBParadoxStagedTableError.Create(
+          'Only one autoincrement field per table can be staged.');
+      AutoIncrementFieldIndex := FieldIndex;
+    end;
+  if (AutoIncrementFieldIndex >= 0) and
+    (AutoIncrementFieldIndex <> FPrimaryKeyFieldIndex) then
+    raise EDBParadoxStagedTableError.Create(
+      'Only an autoincrement primary key can be staged.');
+  FLastAutoIncrementValue := AInitialAutoIncrementValue;
+  if (AutoIncrementFieldIndex >= 0) and
+    (FLastAutoIncrementValue > High(LongInt)) then
+    raise EDBParadoxStagedTableError.Create(
+      'The autoincrement counter exceeds the supported range.');
+
   FOriginalRows := CopyRows(ARows);
   for RowIndex := 0 to High(FOriginalRows) do
-    ValidateRow(FOriginalRows[RowIndex]);
+  begin
+    ValidateRow(FOriginalRows[RowIndex], AutoIncrementFieldIndex >= 0);
+    if AutoIncrementFieldIndex >= 0 then
+    begin
+      ExistingAutoIncrementValue :=
+        StrToInt64Def(Trim(FOriginalRows[RowIndex][AutoIncrementFieldIndex]), -1);
+      if (ExistingAutoIncrementValue <= 0) or
+        (ExistingAutoIncrementValue > High(LongInt)) then
+        raise EDBParadoxStagedTableError.Create(
+          'An existing autoincrement key is outside the supported range.');
+      if ExistingAutoIncrementValue > FLastAutoIncrementValue then
+        FLastAutoIncrementValue := ExistingAutoIncrementValue;
+    end;
+  end;
   ValidateUniqueKeys(FOriginalRows);
   FRows := CopyRows(FOriginalRows);
   FState := dpstActive;
@@ -127,7 +163,7 @@ begin
 end;
 
 procedure TDBParadoxStagedTable.ValidateRow(
-  const AValues: TDBParadoxRecordValues);
+  const AValues: TDBParadoxRecordValues; AllowAutoIncrementValue: Boolean);
 var
   FieldIndex, CharIndex: SizeInt;
   ScalarValues: TDBParadoxRecordValues;
@@ -180,7 +216,8 @@ begin
     (AValues[FPrimaryKeyFieldIndex] = '') then
     raise EDBParadoxStagedTableError.Create(
       'The primary key cannot be NULL or empty.');
-  if (FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement) and
+  if not AllowAutoIncrementValue and
+    (FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement) and
     (Trim(AValues[FPrimaryKeyFieldIndex]) <> '') and
     (Trim(AValues[FPrimaryKeyFieldIndex]) <> '0') then
     raise EDBParadoxStagedTableError.Create(
@@ -227,6 +264,7 @@ begin
     for Index := 0 to 3 do
       Result[Index] := Byte(StrToInt64Def(AValues[FPrimaryKeyFieldIndex], 0) shr
         ((3 - Index) * 8));
+    Result[0] := Result[0] or $80;
     Exit;
   end;
   Result := EncodeDBParadoxRecord([FFields[FPrimaryKeyFieldIndex]],
@@ -277,20 +315,25 @@ var
   NewRowIndex, FieldIndex: SizeInt;
   NewValues: TDBParadoxRecordValues;
   HighestValue: Int64;
+  HasGeneratedAutoIncrementValue: Boolean;
 begin
   RequireActive;
   NewValues := Copy(AValues, 0, Length(AValues));
+  HasGeneratedAutoIncrementValue := False;
   if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
   begin
-    HighestValue := 0;
+    ValidateRow(NewValues);
+    HighestValue := FLastAutoIncrementValue;
     for FieldIndex := 0 to High(FRows) do
       if StrToInt64Def(FRows[FieldIndex][FPrimaryKeyFieldIndex], 0) > HighestValue then
         HighestValue := StrToInt64Def(FRows[FieldIndex][FPrimaryKeyFieldIndex], 0);
-    if HighestValue = High(LongInt) then
+    if HighestValue >= High(LongInt) then
       raise EDBParadoxStagedTableError.Create('Autoincrement range exhausted.');
-    NewValues[FPrimaryKeyFieldIndex] := UnicodeString(IntToStr(HighestValue + 1));
+    Inc(HighestValue);
+    NewValues[FPrimaryKeyFieldIndex] := UnicodeString(IntToStr(HighestValue));
+    HasGeneratedAutoIncrementValue := True;
   end;
-  ValidateRow(NewValues);
+  ValidateRow(NewValues, HasGeneratedAutoIncrementValue);
   Key := EncodeKey(NewValues);
   if FindRowByKey(Key) >= 0 then
     raise EDBParadoxStagedTableError.Create(
@@ -298,6 +341,8 @@ begin
   NewRowIndex := Length(FRows);
   SetLength(FRows, NewRowIndex + 1);
   FRows[NewRowIndex] := NewValues;
+  if HasGeneratedAutoIncrementValue then
+    FLastAutoIncrementValue := HighestValue;
   Result := 1;
 end;
 
@@ -310,14 +355,21 @@ var
 begin
   RequireActive;
   ValidateKey(AKey);
-  ValidateRow(AValues);
+  ValidateRow(AValues,
+    FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement);
   RowIndex := FindRowByKey(AKey);
   if RowIndex < 0 then
     Exit(0);
+  if (FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement) and
+    (AValues[FPrimaryKeyFieldIndex] <>
+      FRows[RowIndex][FPrimaryKeyFieldIndex]) then
+    raise EDBParadoxStagedTableError.Create(
+      'Updating the autoincrement primary key is not supported.');
   NewValues := Copy(AValues, 0, Length(AValues));
   if FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement then
     NewValues[FPrimaryKeyFieldIndex] := FRows[RowIndex][FPrimaryKeyFieldIndex];
-  ValidateRow(NewValues);
+  ValidateRow(NewValues,
+    FFields[FPrimaryKeyFieldIndex].TypeCode = ParadoxAutoIncrement);
 
   NewKey := EncodeKey(NewValues);
   if (FFields[FPrimaryKeyFieldIndex].TypeCode <> ParadoxAutoIncrement) and

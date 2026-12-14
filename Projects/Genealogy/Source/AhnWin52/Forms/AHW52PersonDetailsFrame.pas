@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Forms, StdCtrls, ExtCtrls, DBCtrls, DB,
-  GenealogyDataModuleAccess;
+  GenealogyDataModuleAccess, GenealogyDataModule;
 
 type
   TPersonDetailsDataLink = class(TDataLink)
@@ -122,10 +122,18 @@ type
   private
     FReadOnlyDetails: TMemo;
     FDetailsLink: TPersonDetailsDataLink;
+    FParentModule: TGenealogyDataModule;
+    FParentStatus: TLabel;
     procedure UpdateReadOnlyDetails(Sender: TObject);
+    procedure SelectFather(Sender: TObject);
+    procedure SelectMother(Sender: TObject);
+    procedure SelectParent(AParent: TConfiguredParentKind);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     destructor Destroy; override;
     procedure BindReadOnlySelection(ASource: TDataSource);
+    procedure BindParentNavigation(AModule: TGenealogyDataModule);
   end;
 
 implementation
@@ -146,8 +154,20 @@ end;
 
 destructor TAHW52PersonDetailsFrame.Destroy;
 begin
+  if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
   FreeAndNil(FDetailsLink);
   inherited Destroy;
+end;
+
+procedure TAHW52PersonDetailsFrame.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FParentModule) then
+  begin
+    FParentModule := nil;
+    if not (csDestroying in ComponentState) then UpdateReadOnlyDetails(Self);
+  end;
 end;
 
 procedure TAHW52PersonDetailsFrame.BindReadOnlySelection(ASource: TDataSource);
@@ -165,6 +185,7 @@ begin
     FReadOnlyDetails := TMemo.Create(Self);
     FReadOnlyDetails.Name := 'ReadOnlyPersonDetails';
     FReadOnlyDetails.Parent := Self;
+    FReadOnlyDetails.Font.Assign(Screen.MenuFont);
     FReadOnlyDetails.Align := alClient;
     FReadOnlyDetails.BorderSpacing.Around := 12;
     FReadOnlyDetails.ReadOnly := True;
@@ -175,6 +196,98 @@ begin
   end;
   FDetailsLink.DataSource := ASource;
   UpdateReadOnlyDetails(Self);
+end;
+
+procedure TAHW52PersonDetailsFrame.BindParentNavigation(AModule: TGenealogyDataModule);
+var
+  Panel: TPanel;
+  FatherButton, MotherButton: TButton;
+  RowHeight: Integer;
+begin
+  if (AModule = nil) or (FDetailsLink = nil) or (FDetailsLink.DataSource = nil) then
+    raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
+  if FParentModule <> nil then FParentModule.RemoveFreeNotification(Self);
+  FParentModule := AModule;
+  FParentModule.FreeNotification(Self);
+  if FParentStatus <> nil then
+  begin
+    UpdateReadOnlyDetails(Self);
+    Exit;
+  end;
+  Panel := TPanel.Create(Self);
+  Panel.Name := 'ReadOnlyParentNavigation';
+  Panel.Caption := '';
+  Panel.Parent := Self;
+  Panel.BevelOuter := bvNone;
+  Panel.Align := alTop;
+  FatherButton := TButton.Create(Self);
+  FatherButton.Name := 'SelectFatherButton';
+  FatherButton.Parent := Panel;
+  FatherButton.Font.Assign(Screen.MenuFont);
+  FatherButton.AutoSize := True;
+  FatherButton.Caption := 'Zum Vater';
+  FatherButton.SetBounds(12, 8, FatherButton.Width, FatherButton.Height);
+  FatherButton.OnClick := @SelectFather;
+  MotherButton := TButton.Create(Self);
+  MotherButton.Name := 'SelectMotherButton';
+  MotherButton.Parent := Panel;
+  MotherButton.Font.Assign(Screen.MenuFont);
+  MotherButton.AutoSize := True;
+  MotherButton.Caption := 'Zur Mutter';
+  MotherButton.Left := FatherButton.Left + FatherButton.Width + 8;
+  MotherButton.Top := FatherButton.Top;
+  MotherButton.AnchorToNeighbour(akLeft, 8, FatherButton);
+  MotherButton.OnClick := @SelectMother;
+  RowHeight := FatherButton.Height;
+  if MotherButton.Height > RowHeight then RowHeight := MotherButton.Height;
+  FParentStatus := TLabel.Create(Self);
+  FParentStatus.Name := 'ParentNavigationStatus';
+  FParentStatus.Parent := Panel;
+  FParentStatus.Font.Assign(Screen.MenuFont);
+  FParentStatus.Caption := '';
+  FParentStatus.AutoSize := False;
+  FParentStatus.SetBounds(12, FatherButton.Top + RowHeight + 4,
+    Panel.ClientWidth - 24, RowHeight);
+  FParentStatus.Anchors := [akLeft, akTop, akRight];
+  Panel.Height := FParentStatus.Top + FParentStatus.Height + 4;
+  Realign;
+  UpdateReadOnlyDetails(Self);
+end;
+
+procedure TAHW52PersonDetailsFrame.SelectParent(AParent: TConfiguredParentKind);
+var
+  ResultCode: TConfiguredParentResult;
+begin
+  if (FParentModule = nil) or (FDetailsLink = nil) then
+  begin
+    FParentStatus.Caption := 'Personenauswahl ist nicht verfügbar.';
+    Exit;
+  end;
+  try
+    ResultCode := FParentModule.SelectConfiguredParent(FDetailsLink.DataSource, AParent);
+    case ResultCode of
+      cprFound: FParentStatus.Caption := 'Elternteil ausgewählt.';
+      cprNoPerson: FParentStatus.Caption := 'Keine Person ausgewählt.';
+      cprFieldMissing: FParentStatus.Caption := 'Elternfeld ist nicht verfügbar.';
+      cprNotEntered: FParentStatus.Caption := 'Kein Elternteil eingetragen.';
+      cprInvalid: FParentStatus.Caption := 'Elternverweis ist ungültig.';
+      cprNotFound: FParentStatus.Caption := 'Elternteil nicht gefunden.';
+      cprAmbiguous: FParentStatus.Caption := 'Elternnummer ist mehrfach vorhanden.';
+      cprUnavailable: FParentStatus.Caption := 'Personenauswahl ist nicht verfügbar.';
+    end;
+  except
+    FParentStatus.Caption := 'Elternnavigation fehlgeschlagen.';
+  end;
+end;
+
+procedure TAHW52PersonDetailsFrame.SelectFather(Sender: TObject);
+begin
+  SelectParent(cpFather);
+end;
+
+procedure TAHW52PersonDetailsFrame.SelectMother(Sender: TObject);
+begin
+  SelectParent(cpMother);
 end;
 
 procedure TAHW52PersonDetailsFrame.UpdateReadOnlyDetails(Sender: TObject);
@@ -192,10 +305,36 @@ const
 var
   Data: TDataSet;
   Field: TField;
-  Value: string;
+  Value, FatherText, MotherText: string;
+  Father, Mother: TConfiguredParentInfo;
   I, J: Integer;
+
+  function ParentText(const ParentInfo: TConfiguredParentInfo): string;
+  var
+    Surname, GivenNames: string;
+  begin
+    case ParentInfo.Status of
+      cprFound:
+        begin
+          Surname := ParentInfo.Surname;
+          GivenNames := ParentInfo.GivenNames;
+          if Surname = '' then Surname := '(Name nicht eingetragen)';
+          if GivenNames = '' then GivenNames := '(Vornamen nicht eingetragen)';
+          Result := IntToStr(ParentInfo.Number) + ' ' + Surname + ' ' + GivenNames;
+        end;
+      cprNoPerson: Result := '(keine Person ausgewählt)';
+      cprFieldMissing: Result := '(Feld nicht verfügbar)';
+      cprNotEntered: Result := '(nicht eingetragen)';
+      cprInvalid: Result := '(ungültiger Verweis)';
+      cprNotFound: Result := IntToStr(ParentInfo.Number) + ' (Person nicht gefunden)';
+      cprAmbiguous: Result := IntToStr(ParentInfo.Number) + ' (Nummer mehrfach vorhanden)';
+      else Result := '(Personenauswahl nicht verfügbar)';
+    end;
+  end;
+
 begin
   if FReadOnlyDetails = nil then Exit;
+  if FParentStatus <> nil then FParentStatus.Caption := '';
   FReadOnlyDetails.Lines.BeginUpdate;
   try
     FReadOnlyDetails.Clear;
@@ -213,6 +352,21 @@ begin
         Exit;
       end;
       FReadOnlyDetails.Lines.Add('Personendetails (nur Lesen)');
+      if FParentStatus <> nil then
+      begin
+        FatherText := '(Personenauswahl nicht verfügbar)';
+        MotherText := FatherText;
+        if FParentModule <> nil then
+          try
+            FParentModule.GetConfiguredParentDetails(FDetailsLink.DataSource,
+              Father, Mother);
+            FatherText := ParentText(Father);
+            MotherText := ParentText(Mother);
+          except
+            FatherText := '(Anzeige fehlgeschlagen)';
+            MotherText := FatherText;
+          end;
+      end;
       for I := Low(Names) to High(Names) do
       begin
         Field := Data.FindField(Names[I]);
@@ -232,6 +386,11 @@ begin
               end;
         end;
         FReadOnlyDetails.Lines.Add(Captions[I] + ': ' + Value);
+        if (I = 2) and (FParentStatus <> nil) then
+        begin
+          FReadOnlyDetails.Lines.Add('Vater: ' + FatherText);
+          FReadOnlyDetails.Lines.Add('Mutter: ' + MotherText);
+        end;
       end;
     except
       FReadOnlyDetails.Clear;

@@ -3,7 +3,7 @@ object AHW52PersonDetailsFrame: TAHW52PersonDetailsFrame
   Height = 1259
   Top = 0
   Width = 1877
-  DesignTimePPI = 168
+  DesignTimePPI = 128
   ClientHeight = 1259
   ClientWidth = 1877
   Font.CharSet = ANSI_CHARSET

@@ -1,5 +1,961 @@
 # Testing and Evidence Policy
 
+AW52-0042's test-only stage-builder wrapper attempts a second, already staged
+SQLDB commit while the first publisher holds the family lock. It is refused;
+the first publication succeeds, and the second retry conflicts until rollback.
+Both index modes, reopened rows and indexes, complete family bytes, locks and
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. The no-memo, same-process experiment
+does not establish recovery or production-write safety.
+
+AW52-0042's test-only publisher override commits a second SQLDB update after
+the first snapshot precheck but before the family lock. The publisher rejects
+the stale family under lock; retry and read conflict until explicit rollback,
+which preserves the other commit. Both index modes, reopened rows and indexes,
+family bytes, locks and complete inventories are checked. Windows/Linux FPC
+3.2.2 `-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix
+skips each. The external test revision is outside the project commit. No
+concurrent-process, recovery or production-write guarantee is implied.
+
+AW52-0042's disposable two-connection SQLDB test starts a new transaction on
+the same family after a snapshot conflict and rollback. It reads the other
+writer's committed value and reapplies the previous update; commit preserves
+both values, while rollback preserves the other writer's family bytes.
+Both index modes, reopened rows and indexes, bytes, locks and complete
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. No automatic merge, concurrent-process,
+recovery or production-write guarantee is implied.
+
+AW52-0042 uses two sequential SQLDB connections on one disposable family.
+After the second commits, the first connection refuses commit, retry, read
+and update of its changed snapshot; its transaction stays active and
+rollback preserves the second commit. A new transaction can update another
+family. Both index modes, reopened rows and indexes, bytes, locks and complete
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. No concurrent-process, recovery or
+production-write guarantee is implied.
+
+AW52-0042's disposable SQLDB test holds the staged family's cooperative lock
+in the same process. Commit raises `EDBParadoxFamilyLockError` and retains
+the active transaction, staged value and single-family guard. After lock
+release, retry or rollback succeeds and another supported family can be
+updated in a new transaction. Both index modes, reopened rows and indexes,
+bytes, locks and complete inventories are checked. Windows/Linux FPC 3.2.2
+`-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix skips
+each. The external test revision is outside the project commit. No
+concurrent-process, crash-recovery or production-write guarantee is implied.
+
+AW52-0042 uses two supported disposable families to test the single-family
+boundary across transaction completion. After refusal of the second family,
+it can be updated in a new transaction on the same connection after either
+commit or rollback; all four commit/rollback combinations are checked in
+both index modes. Reopened values, rows, index entries, family bytes and the
+complete inventory are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+revision is outside the project commit. No multi-table atomicity or
+production-write guarantee is implied.
+
+AW52-0042's disposable two-family SQLDB test stages an update, catches the
+single-family refusal, then inserts into the staged family with generated
+ID 4. Rollback preserves prior family bytes and counter 3; commit publishes
+both changes and counter 4. Both index modes, committed rows and index entries,
+reopened values, family bytes and inventories are checked. Windows/Linux FPC
+3.2.2 `-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix
+skips each. The external test revision is outside the project commit. No
+multi-table atomicity or production-write guarantee is implied.
+
+AW52-0042's disposable two-family SQLDB test stages an update, catches the
+single-family refusal, then deletes another row in the staged family.
+Rollback retains both prior values and family bytes; commit publishes the
+update and deletion. Both index modes, committed rows and index entries,
+reopened values, family bytes and full inventories are checked. Windows/Linux
+FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix
+skips each. The external test revision is outside the project commit. No
+multi-table atomicity or production-write guarantee is implied.
+
+AW52-0042's disposable two-family SQLDB test now performs another valid
+update on the staged family after the single-family refusal. Explicit commit
+publishes both updates; rollback discards both. Both index modes, committed
+rows and index entries, reopened values, family bytes and full inventories
+are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips each. The external test revision is
+outside the project commit. No multi-table atomicity or production-write
+guarantee is implied.
+
+AW52-0042's disposable two-family SQLDB test confirms that after a CP850
+pre-staging refusal and a successful write to the other family, another
+write to the first is rejected by the single-family guard. The transaction
+remains active and staged work survives commit or is discarded by rollback.
+Both index modes, rows, index entries, bytes and inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test revision is outside the
+project commit. No multi-table atomicity or production-write guarantee.
+
+AW52-0042's disposable indexed SQLDB families allow a valid second write
+after a caught parameter refusal; explicit commit publishes the valid writes
+and rollback discards them. After CP850 pre-staging refusal, a write to a
+separate supported synthetic family also succeeds in the same transaction;
+only that family is staged. Rows, index entries, bytes and complete inventories
+are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips per platform. The external test revision
+is outside the project commit. This is not a multi-table transaction or
+production recovery guarantee. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's disposable indexed SQLDB families characterize caught errors:
+after a non-ASCII parameter refusal, explicitly committing publishes earlier
+staged ASCII work; rollback discards it. A CP850 lossless-rebuild refusal
+before staging permits a read and preserves family bytes on commit/rollback.
+Both `DBWINUS0` modes pass on Windows/Linux: 27 focused publisher cases,
+two optional BDE crash-matrix skips per platform, direct-source FPC 3.2.2
+`-B -Cr`. The external test revision is outside the project commit; this is
+not a general transaction or production recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's disposable families place U+00E4 outside an ASCII secondary
+key. In both `DBWINUS0` case modes, an ASCII update commits with CP1252;
+CP850 is refused by the table-wide lossless-rebuild check before index
+folding. Complete rows, index entries, rollback, file bytes and inventories
+are checked. Windows/Linux direct-source FPC 3.2.2 `-B -Cr` publisher suite:
+27 cases, two optional BDE crash-matrix skips per platform. The external test
+revision is outside the project commit; this is not general collation or
+production write/recovery evidence. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's disposable 200-row mixed-key families contain existing U+00E4
+near the end of the second table block. An ASCII SQLDB update commits with
+CP1252 and is refused as not losslessly rebuildable with CP850. Both
+case-sensitive index fixtures check every table row and XG key, synthetic
+block hints, primary and YG boundaries, rollback and complete inventories.
+FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases on each of
+Windows/Linux with two optional BDE crash-matrix skips. The external test
+revision is outside the project commit; numeric references are unique, so
+these tests do not establish non-ASCII collation. No real tenant, indexed
+lookup or production write/recovery guarantee is involved. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's disposable single-block, case-sensitive index fixtures retain
+U+00E4 as CP1252 `$E4` or CP850 `$84`. An ASCII SQLDB update commits and
+reopens for CP1252; CP850 is refused as not losslessly rebuildable.
+Explicit table/index bytes, rollback and complete inventories are checked.
+Windows/Linux direct-source FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips per platform. The external test revision
+is outside the project commit. No general encoding, indexed-lookup or
+production write/recovery guarantee follows. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's disposable `ANSIINTL`/CP1252 table with a `DBWINUS0` index
+rejects U+00E4 SQLDB update and insert parameters before index folding in
+both case modes. An ASCII control commits; rollback of earlier staged ASCII
+work preserves all four files, rows and full inventory. Windows/Linux
+direct-source FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips per platform. The external test revision is outside
+the project commit; this is not non-ASCII write support, a real-format
+oracle, indexed lookup or a production recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's shared-prefix synthetic SQLDB test checks all 200 full XG keys
+and synthetic block hints after update/delete/insert and commit/reopen, in
+both `DBWINUS0` case modes. It checks all table records, `.PX` entries and
+three YG boundaries; rollback preserves the four files and full inventory.
+Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases
+per platform with two optional BDE crash-matrix skips. The external test
+revision is outside the project commit. This ASCII-only round trip is not a
+real-format oracle, indexed-lookup test or production write/recovery
+guarantee. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's synthetic SQLDB multiblock test preserves the provider's
+lossless-rebuild refusal for a trailing-space family and checks unchanged
+bytes. A separate family without trailing spaces passes SQLDB update/delete/
+insert, generated ID 201, commit/reopen and rollback of ID 202 on both
+platforms. Explicit checks cover all 200 records, two primary entries,
+three XG boundaries and YG references/counts, and full inventories. The
+FPC 3.2.2 `-B -Cr` focused publisher suite passed 27 cases per platform
+with two optional BDE crash-matrix skips. The external test revision is
+outside the project commit. No real tenant, indexed lookup, product build,
+full suite or production write/recovery guarantee is involved. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's synthetic mixed-key publisher test injects handled failures
+after replacing the first and last members in both `DBWINUS0` case modes.
+The four original files, old reopened row and full inventory match after
+compensation; a subsequent publication and reopen succeeds. Direct-source
+FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases per platform,
+with two optional BDE crash-matrix skips. The external test revision is
+outside the project commit. No real tenant, SQLDB DML, product build or full
+suite was involved in that replacement-failure slice; these are not crash-durability or
+production write/recovery guarantees. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's external publisher test now publishes a disposable 200-row
+mixed-key, four-member family in both `DBWINUS0` case modes. A test-only
+corruption of its staged YG reference is refused by the actual validator;
+all four original files and the complete inventory are verified before a
+successful retry. The reopened published files match the checked stage and
+all table rows match explicit bytes; the empty lock is checked and cleaned.
+Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites passed 27 cases
+per platform with two optional BDE crash-matrix skips. The external test
+revision is outside the project commit. No real tenant, SQLDB DML, product
+build or full suite was involved; this is not an independent real-format,
+crash-durability or production write/recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+In the preceding AW52-0042 slice, the external family-stage test built and validated all four
+synthetic `.DB`/`.PX`/`.XG0`/`.YG0` members in both `DBWINUS0` case modes.
+All 200 table records, their 144/56 block assignment and both complete
+primary-index entries are checked against explicit bytes. Four separately
+corrupted members are refused with expected diagnostics, remain unmodified
+by validation and pass after restoration; the staging directory is emptied
+and removed. Direct-source FPC 3.2.2 `-B -Cr` focused publisher suites
+passed 27 cases per platform with two optional BDE crash-matrix skips.
+Other cases published synthetic families; that slice did not. The external test
+revision is outside the project commit. No real tenant, SQLDB DML, product
+build or full suite was involved; this is not an independent real-format
+oracle or production write/recovery guarantee. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+In the preceding AW52-0042 slice, the external family-stage builder staged mixed-key XG/YG
+output for 200 synthetic rows in both `DBWINUS0` case modes. Explicit full
+boundary keys and three references/counts match 82/82/36-entry blocks;
+case-insensitive non-ASCII input is refused before staging. The disposable
+directory is emptied and removed. Direct-source FPC 3.2.2 `-B -Cr` focused
+publisher suites passed 27 tests per platform with two optional BDE crash
+matrix skips. Other suite cases exercise synthetic publication; this new case
+does not. The changed external test file is outside the project commit and
+its component directory has no visible Git repository. No real tenant, SQLDB
+DML, product build or full suite was involved; this is not a real-format
+oracle or a write/recovery guarantee. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's external secondary-builder suite now checks a synthetic mixed-key
+tree with 114 XG blocks, two YG leaves and a two-entry root in both `DBWINUS0`
+case modes. Independent explicit byte expectations cover each XG boundary,
+each leaf entry and both parent entries; 14 malformed trees are refused with
+the expected diagnosis. Direct-source FPC 3.2.2 `-B -Cr` focused suites passed
+25 tests without skips per platform. The user reports a manual commit of
+three DBParadox files; its contents were not independently verified, and the
+external test file is not included in this project's commit. No real tenant,
+production code change, SQLDB DML, publication, product build or full suite
+was involved. Actual multilevel behavior, `intl`, lookup and write safety
+remain unproven. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's external secondary-builder suite now checks independently specified
+full mixed numeric/Alpha/autoincrement key boundaries for 200 synthetic
+records across three XG blocks and three YG leaf entries in one YG block.
+Both `DBWINUS0` case modes pass; six independently damaged YG variants are
+rejected for the expected reasons. Direct-source FPC 3.2.2 `-B -Cr` focused
+suites passed 23 tests with no skips per platform. The changed external test
+file is not in a Git repository and cannot be committed with the project.
+No real tenant, production code change, SQLDB DML, publication, product build
+or full suite was involved. Real multiblock and multilevel behavior, `intl`,
+lookup and write safety remain unproven. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's bounded marriage probe found one XG block and one single-level
+YG entry in each of 15 pairs on three authorized copies. Each YG reference,
+declared count and complete first key matched its XG block on Windows and
+Linux; none matched the last key. Three focused synthetic cases passed on
+each platform with `-B -Cr`, covering mismatches, unsupported/truncated
+layouts and encrypted synthetic blocks. The authoritative test project built
+on both platforms; its registered cases ran on Windows, while Linux used the
+direct console runner after private-Xvfb setup failed. Inventories and all
+120 hashes were unchanged. Windows deny-write/delete read handles were held,
+but provider leases and exclusion of uncooperative WSL writers were not
+established; a running legacy process's open files were not checked. No
+product build or full application suite was run. Real multiblock behavior,
+collation, lookup and write safety remain unproven. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's external DBParadox tests now exercise synthetic mixed numeric,
+Alpha and autoincrement keys through the low-level builder and family-stage
+builder. Explicit whole-key XG/YG byte expectations cover empty, padded,
+lowercase and non-ASCII values; case-insensitive non-ASCII and `intl` are
+refused. These are single-record `DBWINUS0` controls, not `intl` evidence,
+SQLDB DML or publication. Direct-source FPC `-B -Cr` full suites passed
+173 cases with five optional fixture skips per platform. The tests are in
+the authoritative external component, which is not part of this project's
+Git commit. No real tenant, product build or application suite was used.
+See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's extended marriage probe compared `MRG.XG1`, `XG2` and `XG4`
+on the three authorized copies. Each of 120 entries uniquely matched a
+row by `Numr`; all 520 numeric and Alpha components matched the complete
+table bytes. The 400 Alpha comparisons were ASCII-eligible; none exercised
+non-ASCII. Windows/Linux direct-source `-B -Cr` probes agreed, and all 120
+copy hashes and full inventories were unchanged. Synthetic tests cover mixed
+widths, refusal without partial output, ambiguous/missing/repeated keys and
+invalid XG headers. The test project built using registered provider packages;
+the DataModule suite passed 26 Windows cases without skips and 28 Linux cases
+with one unprivileged-permission skip under private root-mapped Xvfb. No
+product build, full suite or tenant write was used. This does not establish
+`intl` collation, role provenance, ordering, YG fidelity or write safety.
+See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's read-only `MarriageIndexRoleProbe` matched all 80 `MRG.XG0` and
+`XG3` entries in three authorized copies uniquely to rows by the `Numr`
+primary bytes. Each numeric first component matched its corresponding complete
+four-byte table field. Direct-source range-checked Windows/Linux runs agreed;
+truncated and invalid-descriptor synthetic headers were refused on both.
+All 120 copy hashes and complete inventories were unchanged. The existing
+comparison helper tests were not rerun. No product build, application suite
+or tenant write was used. The probe holds no provider lease and is limited
+to verified copies without concurrent writers; it proves neither role
+provenance nor ordering, YG fidelity or write safety. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's read-only `SourceIndexRoleProbe` matched all 28 entries in three
+authorized `sour2.XG0` copies uniquely to table rows by the four `N` primary
+bytes, without using block hints. The 25 ASCII-eligible title components
+match the corresponding full 80-byte table fields after ASCII uppercasing;
+three non-ASCII cases are excluded. It checks a specific `ANSIINTL` layout,
+not general collation, logical role, index order or YG fidelity. All 120
+copy hashes and three complete inventories were unchanged.
+
+The direct-source, range-checked probe produced identical aggregates on
+Windows and WSL/Linux. The AhnWin52 test project rebuilt with registered
+provider packages; the DataModule suite passed 26 Windows cases without
+skips and 28 Linux cases with one unprivileged-permission skip in the
+private root-mapped Xvfb namespace. Synthetic cases exercise ambiguity,
+duplicate hits, missing keys, ASCII/non-ASCII and bad widths. No real tenant
+write, product build or application full suite was used. The probe must run
+only against verified copies without concurrent writers because it does not
+hold a provider lease. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's DataModule test suite includes an in-memory, test-only role
+prototype with explicit ordered field, width and logical/primary role.
+Independently specified synthetic byte arrays cover empty, padded,
+space-suffixed and case-variant values, reversed order and multiple logical
+fields. Missing, duplicate, inconsistent and unsupported role information,
+types, widths, collation and non-ASCII bytes are refused with no partial key.
+Its evidence flag is asserted, not validated, and the synthetic fold mode
+does not establish Paradox semantics or enable publication.
+
+The authoritative AhnWin52 test project rebuilt on Windows and WSL/Linux
+using isolated outputs and registered provider packages. The DataModule
+suite passed 25 cases without skips on Windows and 27 on Linux with one
+unprivileged-permission skip in the private root-mapped Xvfb namespace.
+No provider-source rebuild, real tenant, product build or application full
+suite was used. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's synthetic repeated-alpha-component fixture compares all 40 key
+bytes for empty, `Bonn` and `Bonn ` values. The `DBWINUS0` case-insensitive
+low-level builder folds both components; a separately specified hypothetical
+folded-index/original-primary key differs for the latter two. A
+case-sensitive control preserves both; repeated mappings and ambiguous
+case-insensitive table-field names are refused. This synthetic contract is
+not a real-format oracle. A truncated-XG-descriptor test reproduced an
+`ERangeError` on Windows with `-Cr` before the external family-validator fix;
+the fix checks buffer and declared-header bounds before indexing.
+
+Direct-source provider full suites passed 171 cases with five optional
+fixture skips on each platform: Windows with `-Cr`, WSL/Linux without it.
+Linux range-checked publisher and secondary-builder suites additionally
+passed 26 and 20 cases, with two publisher fixture skips. No real tenant,
+product build or application full suite was used. Provider changes and tests
+are external to the project commit; see [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's external DBParadox secondary-family guard rejects case-insensitive
+type-8 indexes containing an alpha primary field before building family
+content. A synthetic regression covers first and last key positions and a
+case-sensitive control; it failed on Windows before the guard. Existing
+numeric-primary cases remain green. Direct authoritative-source FPC builds
+and provider full suites passed on Windows and WSL/Linux: 169 cases, zero
+errors/failures and five optional fixture skips per platform (three reader
+fixtures and two BDE publisher/recovery fixtures). The publisher may already
+create a lock/stage, copy before-images or perform pending recovery; direct
+low-level index-builder calls are not guarded. No real tenant, product build
+or application full suite was used. External provider changes are not in the
+project commit. See [AW52-0042](Tickets/AW52-0042.md).
+
+AW52-0042's three authorized disposable LOC families have an `ascii`
+`Ort_` index whose case-insensitive option contrasts with the tested
+case-sensitive SQL comparison. Only headers were inspected; all 120 files
+and complete inventories matched their manifest before and after. The
+actual DataModule adapter now explicitly refuses place rename and merge
+while this key comparison is unverified. Synthetic indexless LOC tests
+confirm the refusal preserves the open cursor, active transaction, all four
+fixture files and inventory. Windows/WSL Linux product and test projects
+built with isolated outputs; initialization passed 23/25 cases and adapter
+tests 12 on each platform, without skips. No indexed lookup, full suite,
+production write or complete index semantics are established. See
+[AW52-0042](Tickets/AW52-0042.md).
+
+The follow-up synthetic XG/YG test checks that the provider rejects the
+`ascii` label and, with a `DBWINUS0` control, rejects repeated mapped `Ort`
+fields and non-ASCII case folding. It also checks empty, case-distinct and
+space-suffixed control keys. Windows/Linux test builds and DataModule suites
+passed 24/26 cases without skips; a separate probe compiled directly against
+the authoritative DBParadox sources passed on both platforms. The control
+does not establish `ascii` lookup semantics. No real tenant, product build or
+full suite was used; see [AW52-0042](Tickets/AW52-0042.md).
+
+The physical-key follow-up compared 42 entries on three hash-verified
+disposable copies on Windows/Linux: each second XG0 component exactly matched
+one table primary field, and each first component matched an ASCII-folded
+version of the second. The block hint agreed with the reader's row block in
+only 7/20, 5/11 and 5/11 cases when decoded as the current writer's Paradox
+short; its semantics are unresolved. Inventories and all 120 hashes were
+unchanged. The synthetic `DBWINUS0` control folds both components, unlike
+the observed sample. DataModule suites passed 24/26 cases and a source-built
+provider probe passed on both platforms. No product build, full suite,
+complete collation oracle or write enablement; see
+[AW52-0042](Tickets/AW52-0042.md).
+
+## Place-key lookup characterization
+
+The DataModule's DBParadox connection queried synthetic indexless `LOC.db`
+fixtures with a separate SQLDB query while `Table13` and its transaction
+remained active. Exact ASCII duplicate/case counts passed, and the query
+refused a non-ASCII parameter or a non-ASCII value in the compared column.
+The test verifies a later ASCII query after parameter refusal, the existing
+dataset position/transaction, all four file bytes and the full inventory.
+Windows/WSL Linux test projects built; the DataModule suite passed 23/25
+cases respectively with no skips. This does not establish `ort_` index
+equivalence, production rename/merge, or a DBParadox write contract.
+
+## Current DBParadox autoincrement DML evidence
+
+The bounded SQLDB DML path supports one four-byte autoincrement primary key:
+inserts omit the generated field, predicates may use it, and updates cannot
+change it. The table-header counter seeds the staged value and remains
+monotonic across deletion. Synthetic tests cover insert/update/delete,
+commit/reopen, explicit-key rejection and unchanged database/index bytes after
+rejected writes. This does not enable application writes, support
+multiple/non-primary autoincrement fields, or prove multi-table transactions
+or tenant recovery.
+
+The full DBParadox suite reports **168 tests, 0 errors, 0 failures, 5 ignored**
+on Windows and WSL/Linux. The Linux rerun explicitly configured the conformance
+file because the isolated test executable is outside the source-tree search
+path:
+
+```sh
+DBPARADOX_CONFORMANCE_VECTOR_FILE=/mnt/c/Projekte/Delphi/Components/Source/DBParadox/Tests/Conformance/vectors.txt \
+  /tmp/dbparadox-lazbuild/bin/DBParadoxTests --all --format=plain --progress
+```
+
+The five ignored cases require optional BDE reader fixtures, a secondary-index
+fixture, or BDE publisher crash templates. The tested Linux run used synthetic
+component fixtures and did not touch tenant data.
+
+AW52-0040's one-shot synthetic callback directly moves the selection cursor
+while a guarded search is scanning. `First` can cause unique number 10 to
+be reported ambiguous; `Next` to EOF can cause existing number 20 or name
+Anton to be missed. Other tested hits/misses, injected exceptions, restored
+selection and subsequent searches behaved as documented in the ticket.
+The two fixture files and full inventory stayed unchanged. Authoritative
+Windows and WSL/Linux GTK2 test projects rebuilt; one extended test passed
+on each without skips, Linux on authenticated private Xvfb. This is an
+injected synchronous callback, not evidence of an actual product callback.
+No product build, full suite, real tenant or image, asynchronous dispatch or
+configured switch was involved; no new product protection is implied.
+
+AW52-0040 now uses a shared per-module guard for configured name and number
+searches. A Windows red test reproduced a unique number falsely reported
+ambiguous when an injected inner name search moved the shared cursor. After
+the fix, synthetic mixed and nested name calls are refused on the same
+module, while a second module remains usable. Callback errors unwind the
+guard; ordinary invalid, missing and successful name searches remain covered.
+The two fixture files and complete inventory stayed unchanged. Authoritative
+Windows and WSL/Linux GTK2 product and test projects built; the selection
+suite passed 52 cases per platform with three skips (two absent optional BDE
+fixtures, plus the Unix-only C-locale case on Windows or non-C locale on
+Linux). Linux used authenticated private Xvfb. No full suite, real tenant or
+image, asynchronous callback or configured switch was involved. Direct
+dataset access, module destruction, other callbacks and threads are not
+protected by this guard.
+
+AW52-0040 now rejects reentrant configured number searches per data module,
+returning `cpnUnavailable` before touching the query. A Windows red test
+reproduced the previous false ambiguity; after the fix the nested search is
+refused, the outer unique hit succeeds, errors release the guard, and a
+second module using the same synthetic directory remains usable. The two
+fixture files and complete inventory stayed unchanged. The authoritative
+Windows and WSL/Linux GTK2 product and test projects built; the selection
+suite passed 52 cases per platform with three skips (two absent optional BDE
+fixtures, plus the Unix-only C-locale case on Windows or non-C locale on
+Linux). Linux used authenticated private Xvfb. This is not a general
+reentrancy, lifetime or thread-safety guarantee; at that stage name search
+was outside the guard, as was other direct dataset access.
+No real tenant or image, asynchronous callback or full suite was involved.
+
+AW52-0040's one-shot synthetic `AfterScroll` invokes a real nested configured
+number search on the outer search's query. A normal search finds the unique
+synthetic 10, but outer 10 / inner 10 reports ambiguous on both platforms
+because the inner scan moves the cursor back over the already counted row.
+Outer 20 / inner 10 finds 20; nested misses return not-found and preserve 10;
+an exception after the inner hit restores 10. The test-only depth gate remains
+held during the nested call and unwinds, without preventing this cursor
+interference. Both fixture files and the complete inventory stay unchanged.
+Windows/Linux GTK2 test projects built; the one extended test passed on each
+without skips, Linux on authenticated private Xvfb. The callback was
+injected, not an observed production callback; no real tenant or image,
+asynchronous dispatch, product build or full suite was involved.
+
+AW52-0040's injected scan callback invokes an inner test-wrapped search with
+zero while an outer search holds its test gate. On both platforms the inner
+call returns unavailable but clears the boolean gate early, allowing a new B
+request. A test-only depth counter retains the outer block until completion;
+it also unwinds when an exception is injected before the inner call and when
+the outer callback later throws. The outer miss/error restores A, a fresh
+post-operation request succeeds, and both files and the complete synthetic
+inventory stay unchanged. Windows/Linux GTK2 test projects built; the one
+extended test passed on each with no skips, Linux on authenticated private
+Xvfb. The inner number is invalid and does not scan; no general nested-query,
+queue, concurrency or product-gate guarantee follows. No real tenant or
+image, product build or full suite was involved.
+
+AW52-0040's synthetic callback captures and dispatches a new B image request
+during the actual configured number scan after test-only pre-invalidation.
+Without an acquisition gate the result is accepted during hit, miss and
+injected exception scans, including a direct unwrapped miss; redispatch after
+the scan is rejected. A test-only boolean gate refuses these captures and
+allows a fresh request after every outcome. The miss and exception restore A;
+the hit selects B. The two-file fixture and complete inventory stayed
+unchanged. The authoritative Windows/Linux GTK2 test projects built; the one
+extended test passed on each without skips, Linux on authenticated private
+Xvfb. The injected synchronous callback and test helper are not a product
+queue, cancellation or nested/concurrent gating contract. No real tenant or
+image, product build or full suite was involved.
+
+AW52-0040's test wrapper invalidates its synthetic result generation before
+the actual configured number search. During an injected `AfterScroll`,
+the old result is rejected for a hit, miss and callback exception; direct
+searches still accept it at that point. A zero-number call also invalidates
+without changing the selected person. Fixture bytes and complete two-file
+inventory remained unchanged. The authoritative Windows and Linux GTK2 test
+projects built; the extended test passed once per platform without skips,
+Linux on authenticated private Xvfb. No actual asynchronous dispatch, real
+tenant or image, product build or full suite was involved. The test wrapper
+does not govern other calls or new requests and is not a product gate.
+
+AW52-0040's test-only `AfterScroll` callback delivers an old synthetic image
+result while the actual configured number search scans person B under
+`DisableControls`. The observer's generation has not changed and accepts
+the result for a hit, a miss and an injected callback exception on both
+platforms; after the scan it rejects the old result. The hit selects B while
+the other paths restore A. The complete two-file fixture and inventory
+remained unchanged. The authoritative Windows/Linux GTK2 test projects
+built and the extended single test passed on each without skips; Linux used
+private authenticated Xvfb. The reentrant callback is injected, not evidence
+of an actual asynchronous event or queue pump. No real tenant or image,
+product build or full suite was involved; product image loading stays blocked.
+
+AW52-0040's synthetic delayed-result test now dispatches during
+`DisableControls`: after A-to-B or A-to-B-to-A, neither transition changes
+the test observer's generation before `EnableControls`, so the old result
+is accepted. After enabling controls the generation rejects it. A temporary
+nil dataset followed by restoring the same query is detected by that
+observer but not by source identity alone after restoration. The synthetic
+fixture's two files and complete inventory remained unchanged. The
+authoritative Windows and WSL/Linux GTK2 test projects built; the one
+extended test passed without skips on each, Linux on private authenticated
+Xvfb. Dispatch was synchronous and injected; no actual asynchronous
+operation, real tenant or image, product build or full suite was involved.
+These observations do not make a product cancellation or session gate.
+
+AW52-0040's deterministic delayed-result test uses the actual configured
+synthetic data-module selection and a test-only data-link observer. Identity
+alone accepts the old A result after A-to-B, A-to-B-to-A and query close/reopen;
+an observed-event generation rejects it. Both reject after query closure,
+data-access closure or module destruction; the unchanged control accepts.
+Fixture bytes and the complete two-file inventory remained unchanged. This is
+not an asynchronous callback, complete notification contract or product
+generation gate. The authoritative test projects built on Windows and
+WSL/Linux GTK2; the selection suite passed 52 cases with three skips per
+platform (two optional fixtures and the platform/locale-specific C-locale
+case). Linux used authenticated private Xvfb. No real tenant or image,
+product build or full suite was involved; image loading remains blocked.
+
+AW52-0040's artificial JPEG end-marker probe truncates a generated 32x32
+image at three scan boundaries, appends `FF D9` and compares all pixels with
+the intact same-decoder reference. On both platforms the three variants
+passed a last-two-byte marker check and decoded, but differed in 1,024,
+1,024 and 288 of 1,024 pixels; the matching truncated controls without the
+marker had the same counts, and the intact control had none. This is
+synthetic evidence against that naive marker check, not a JPEG validator or
+independent fidelity oracle. The test project built on both systems; the
+picture suite ran nine cases with one Linux-only skip on Windows, none on
+Linux. Three new isolated children reported the test-only 512 MiB Windows
+job-commit or Linux `RLIMIT_AS` limit after initialization; the parent
+watchdog remained active. Linux used private Xvfb/tmpfs with DAC override
+capabilities dropped. No real image or tenant, product build or full suite
+was involved; product image loading stays blocked.
+
+AW52-0040's isolated synthetic JPEG comparison decodes a 32x32 reference and
+compares all 1,024 RGBA pixels with a fresh decode of each candidate. On both
+Windows and Linux, the intact stream matched; truncation immediately after
+the scan header or after one scan byte changed all 1,024 pixels, and a
+mid-scan cut changed 288. Removing one or both final EOI bytes changed none
+in this one fixture. Every candidate was reported decoded. This is a
+same-decoder comparison, not an independent image-fidelity oracle or proof
+that other truncations are safe. The test project built on both systems;
+picture suite: nine cases including six comparison children, one Linux-only
+skip on Windows and none on Linux. Linux used private Xvfb/tmpfs with DAC
+override capabilities dropped; children reported their existing test-only
+512 MiB job-commit/`RLIMIT_AS` limits and the parent watchdog remained active.
+No real image or tenant, product build or full suite was used; product image
+loading remains blocked.
+
+AW52-0040's isolated synthetic JPEG children decoded both an intact 4x3
+image and a stream truncated after its valid scan header on Windows/Linux;
+pixel fidelity was not tested. A 512x512 header was rejected before decoding
+by arbitrary test limits. An owned-child watchdog was exercised. Windows
+configured and queried a 512 MiB per-process job commit limit (about 7.4 MB
+observed peak, no allocation-denial probe); Linux used a 512 MiB `RLIMIT_AS`
+and verified `ENOMEM` for a 512 MiB `PROT_NONE` mapping, with peak RSS around
+32,272–32,568 kB. Limits start after test-application initialization; these
+different memory metrics do not prove a parser bound or hostile-input safety.
+The test project built on both systems: picture suite nine cases, one
+Linux-only skip on Windows, none on Linux. Linux used private Xvfb/tmpfs
+with DAC override capabilities dropped. No real tenant, product build or
+full suite was used; product image loading remains disabled.
+
+AW52-0040's synthetic alias tests show that the test-only prototype opens a
+hardlink to a file outside the disposable tenant and follows a symbolic
+link in a root's parent path, while refusing a final-component symlink and
+missing components. Windows and Linux test projects built; the picture suite
+ran eight cases with one Linux-only permission skip on Windows and no skips
+on Linux. On private Linux tmpfs/Xvfb, the test process dropped DAC override
+and read-search capabilities; mode 000 on its own disposable directory
+produced `EACCES`. Windows ACL denial was not tested. Fixture bytes and
+inventories were verified after restoration. No real tenant, product build
+or full suite was involved; this is not a general containment or alias policy.
+The suite used `--suite=TTestAHW52PicturesFrame --format=plainnotiming`.
+
+AW52-0040's test-only image-boundary prototype uses relative handles and
+rejects tested final-component links, missing and multipart names. File
+replacement yielded different old/new handle contents on Windows and Linux;
+directory replacement was refused on Windows (error 5) and succeeded on
+private Linux tmpfs, retaining the old directory handle. Synthetic file
+bytes and complete inventories were verified after restoration. A generated
+4x3 JPEG decodes; a 512x512 header, truncated data and an over-4096-byte
+stream are refused before decode by arbitrary test limits. Header parsing is
+itself unbounded by those dimension checks and no memory use was measured.
+The authoritative test project built on both systems; the picture suite passed
+five cases on each with no skips, using private Xvfb on Linux. No real tenant,
+real-world JPEG, product build or full suite was involved. That slice did not
+cover hardlinks, parent-path links, permissions, other reparse points,
+aliasing or session lifetime; it does not enable product image loading.
+The test binary was run with
+`--suite=TTestAHW52PicturesFrame --format=plainnotiming`; builds used the
+authoritative `FPC\AhnWin52Tests.lpi`, isolated outputs and the existing Linux
+Lazarus profile described below.
+
+AW52-0040's configured image placeholder clears and hides all 25 legacy
+slots and reports that images are unavailable; it does not open image files.
+Windows/Linux product and test builds passed. Picture, address and text
+frame suites passed 2/2/3 tests on each platform; resize passed 11/12,
+without skips. Synthetic in-memory first/last bitmaps exercise clearing,
+idempotence and the existing inert tab/click handlers. Private GTK2/Openbox
+96/144-DPI screenshots show the status; XTest selected the tab, and the
+synthetic tenant fixture without picture files retained its inventory and
+hashes. No actual JPEG decoding, real tenant, Windows-native input or full
+suite was tested; builds used locally untracked legacy form resources.
+
+AW52-0040's configured address host reads eight address fields from the
+validated selection and hides the legacy panel. Synthetic tests exercise
+selection changes, CP850 city text, empty/missing fields, an unsupported
+field type, empty selection, invalid binding, source/module loss and six
+unchanged fixture files with their three directory inventories. They do not
+inject an active field-read exception or a non-UTF-8 field. Windows/Linux
+product and test builds passed; selection: 51 cases with three fixture/locale
+skips per platform; address frame: two; text frame: three; resize: 11/12;
+data module: 22/24 with one Linux root-namespace permission skip. Private
+GTK2/Openbox screenshots at 96/144 DPI show the eight synthetic values.
+Screenshot cleanup hung after capture and was stopped, so its separate
+temporary fixture was not compared after the run. No real tenant,
+Windows-native input or full suite was tested; locally untracked legacy form
+resources were used for the builds.
+
+AW52-0040's configured Text tab reads `Kommentar` through the existing
+data-module selection and suppresses the legacy memo/save path. Synthetic
+inline and sidecar memos cover CP850 characters, selection changes, missing,
+empty and unsupported field types, independent modules, source rebinding,
+module destruction and explicit close. A deliberately damaged synthetic
+sidecar causes selection opening to fail after the previous view was cleared;
+it does not inject a field-access error into an active view. All 13 synthetic
+files and their five directory inventories are compared after restoration.
+The legacy and read-only callback paths and focused-control transition are
+tested separately. CP850 remains a transitional assumption; real memo
+fidelity, exact line endings, in-place rebinding, arbitrary callbacks and
+cross-query snapshots are not established.
+
+Windows and WSL/Linux product and test builds passed. Focused selection:
+50 cases, three skips each (two optional BDE fixtures and a platform/locale
+case); Text frame: three; Edit frame: 20; resize: 11/12; data-module
+initialization: 22/24 with one Linux root-namespace permission skip. Private
+GTK2/Openbox 96/144-DPI screenshots show the status and 120-line synthetic
+text, with XTest Ctrl+End reaching the last line; fixture inventories and
+hashes were unchanged. No Windows-native input, real tenant or full suite
+was tested. Builds used locally untracked legacy form resources.
+
+AW52-0040's configured Bearbeiten read-only host hides and disables the
+other legacy controls and guards the identified save, refresh, search-reset,
+grid and tab callbacks and frame show methods. Tests enter this mode with a
+legacy checkbox active and check the controls, direct callback invocations,
+active/inactive-tab focus and unchanged legacy behavior. Existing synthetic
+selection tests cover navigation, empty data, independent modules,
+source/module loss and unchanged ten-file inventories. Windows/Linux
+product/test builds passed; selection had 49 cases with three skips each
+(two unset optional BDE fixtures and the Unix-only/non-C locale case);
+edit frame 20 each; resize 11/12; Details three each; relationships and
+siblings one each; data-module initialization 22/24 with one Linux
+root-namespace permission skip. Other Linux frame suites passed. Locally
+untracked legacy form resources were used. Private GTK2/Openbox screenshots
+at 96/144 DPI show the context and children; XTest double-click and Enter at
+96 DPI navigated both ways using an intentionally cyclic synthetic fixture.
+Fixture hashes were unchanged. Direct external control changes, arbitrary
+queued/already-running callbacks and other tabs are not comprehensively
+gated. No physical or Windows-native input, real tenant or full suite was
+tested; this is not a general write or switch guarantee.
+
+AW52-0040's read-only Bearbeiten person context uses the existing configured
+selection, with a data-module source/dataset identity check. Synthetic
+tests cover number/name search and child navigation, CP850 text, empty data,
+missing/empty/unsupported field types and encodings, independent modules,
+source rebinding and module destruction. Ten synthetic table files and
+directory inventories remained unchanged. Windows and WSL/Linux GTK2
+product/test builds passed; selection had 49 cases with three skips each
+(two unset optional BDE fixtures and the Unix-only/non-C locale case);
+edit frame 19 each; resize 11/12; Details three each; relationships and
+siblings one each; data-module initialization 22/24 with one Linux
+root-namespace permission skip. Other Linux frame suites passed. Locally
+untracked legacy form resources were used. GTK2/Openbox screenshots at
+96/144 DPI show the context; at 96 DPI XTest double-click and Enter updated
+it in both directions using an intentionally cyclic synthetic fixture.
+Fixture inventories and hashes were unchanged. No physical input, Windows
+native input, real tenant or full suite was tested; remaining legacy controls
+do not establish a safe editing workflow.
+
+AW52-0040's child-navigation integration test exercises double-click and
+Enter handlers, header/empty and refresh-stale clicks, changed grid text,
+modified Enter, empty selection, filtered and duplicate targets, a scroll
+failure, source/module loss, independent modules and synchronized views.
+All ten synthetic table files and inventories were checked after restoring a
+temporary replacement. Windows and WSL/Linux GTK2 product/test builds passed.
+Selection passed 48 cases with three skips each (two optional BDE fixtures
+and the Unix-only/non-C locale case); edit frame 19 each; resize 11/12;
+Details three each; relationships and siblings one each; data-module
+initialization 22/24 with one Linux root-namespace permission skip. Other
+Linux frame suites passed. Locally untracked legacy resources were used.
+Private GTK2/Openbox screenshots at 96/144 DPI show the children grid; at
+96 DPI XTest double-click and Enter changed its rows in both directions
+using a deliberately cyclic synthetic fixture. Fixture hashes and inventory
+were unchanged. This is not physical or Windows native input. The separate
+queries are not a common filesystem snapshot. No real tenant or full suite
+was tested.
+
+AW52-0040's configured children grid uses a separate read-only data-module
+query and preserves the person selection. Five synthetic families exercise
+both parent fields, CP850 names, missing/invalid field types, self and
+negative references, duplicate child/current numbers, empty data, selection
+changes, query failure, source/module loss, separate modules and unchanged
+ten table files and inventories. The existing popup and legacy double-click
+were disabled in that list-only slice; other legacy edit controls are unchanged.
+
+Windows and WSL/Linux GTK2 product/test builds passed. Selection passed
+48 cases with three skips each (two unset optional BDE fixtures and the
+Unix-only/non-C locale case); edit frame 19 each; resize 11/12; relationships
+and siblings frames one each; data-module initialization 22/24 with one
+Linux root-namespace permission skip. Other Linux frame suites passed.
+Private GTK2/Openbox screenshots at 96/144 DPI show three synthetic children;
+fixture inventory and hashes were unchanged. No real tenant, Windows product
+screenshot, child activation or full suite was tested; locally untracked
+legacy form resources were used. The query runs on the UI thread and is not
+a common filesystem snapshot with the selected person.
+
+AW52-0040's partner-navigation integration test exercises mouse and keyboard
+handlers with synthetic families, including header/empty and refresh-stale
+clicks, changed grid text, invalid and ambiguous rows, missing or duplicate
+lookup targets, an injected scroll failure, source/module loss, empty data,
+independent modules and Details/sibling/list synchronization. Eight table
+files and their inventories were checked after restoring the temporary
+replacement. Private GTK2/Openbox screenshots at 96/144 DPI show the list;
+at 96 DPI XTest double-click and Enter selected a partner and returned to the
+original person. Fixture hashes and inventory were unchanged. This is not
+physical input, Windows native input, a real tenant or a full suite; the
+queries remain synchronous and do not form a common filesystem snapshot.
+
+The Windows and WSL/Linux GTK2 product/test projects built. Selection
+passed 47 cases with three skips each (two unset optional BDE fixtures and
+the Unix-only/non-C locale case), resize 11/12, Details frame three,
+relationships/siblings frames one each, and data-module initialization
+22/24 with one Linux root-namespace permission skip. Other Linux frame suites
+passed. Locally untracked legacy form resources were used.
+
+AW52-0040's configured partnership list uses separate read-only person and
+MRG queries while preserving the selection cursor. Synthetic tests cover
+multiple relationships, CP850 partner names, missing fields, invalid, missing
+and duplicate references, duplicate current persons, empty data, selection
+changes, source/module loss, query failure, independent modules and eight
+unchanged table files and inventories. The viewport-column regression and
+private GTK2/Openbox screenshots at 96/144 DPI cover the readable layout;
+both screenshots show two resolved partners and one ambiguous partner.
+The screenshot fixture's inventory and hashes were unchanged. There was no
+native partner-navigation, Windows product screenshot, real tenant or full
+suite test. Query scans run on the UI thread and do not form a common
+filesystem snapshot.
+
+Windows and WSL/Linux GTK2 product/test builds passed. The selection suite
+reported 47 cases and three skips per platform: two unset optional BDE
+fixtures and the Unix-only/non-C locale case. Resize passed 11/12,
+selection/details frames three each, relationships/siblings frames one each,
+and data-module initialization 22/24 with one Linux root-namespace permission
+skip. Other Linux frame suites passed. Locally untracked legacy form resources
+were used.
+
+AW52-0040's configured sibling-navigation test invokes mouse and keyboard
+handlers against five synthetic tenants. It checks valid activation,
+header/empty space, refresh-invalidated clicks, modified grid text, an empty
+list, a filtered-out target, a duplicate target across two disposable file
+views, source and module loss, an injected scroll exception, Details/list
+synchronization and an independent module. It checks the original ten table
+files and their directory inventories after restoration. Product and test
+projects built on Windows and WSL/Linux GTK2. Selection: 46 cases, three
+skips per platform (two unset optional BDE fixtures and a locale-specific
+case); resize: 10/11; selection/details frames: 3 each; sibling frame: 1;
+data-module initialization: 22/24 with one Linux root-namespace permission
+skip. Other Linux frame suites passed. Private GTK2/Openbox screenshots at
+96/144 DPI show readable sibling rows; at 96 DPI XTest double-click and
+Enter changed the displayed rows as expected. The screenshot fixture's
+inventory and hashes remained unchanged. This is not physical input, a
+Windows native-input test, a real tenant or a full suite; locally untracked
+legacy form resources were used. The lookup and list scan run on the UI
+thread and do not form a common snapshot.
+
+AW52-0040's configured sibling list uses a separate read-only data-module
+query, preserving the selection cursor. Five synthetic tenants test shared
+father, mother and both, CP850 names, missing/invalid fields, negative/self
+and missing/duplicate parents, duplicate sibling and current numbers, empty
+data, source rebinding, module destruction, query failure, query cleanup and
+unchanged bytes and inventories. The Windows and WSL/Linux GTK2 product/test
+builds passed. Selection reported 46 cases and three skips per platform:
+two unset optional BDE fixtures and a locale-specific case. Resize passed
+10/11, selection/details frames 3 each, sibling frame 1 each and data-module
+initialization 22/24 with one Linux root-namespace permission skip. The
+other Linux frame suites passed. Private GTK2/Openbox screenshots at 96/144
+DPI show three synthetic rows and the now-visible title/status; window
+geometry and fixture hashes/inventory remained unchanged. A pre-fix GTK
+regression showed zero-height labels, and one 144-DPI display startup needed
+a fresh retry. Screenshots do not test physical input or row activation. No
+real tenant, Windows product screenshot or full suite was tested; locally
+untracked legacy form resources were used. The query and number-count map
+run on the UI thread and do not establish a cross-query snapshot.
+
+AW52-0040's parent-identity display uses a separate read-only data-module
+query without moving the selection cursor. The five-fixture integration test
+checks both parents, a CP850-accented name, null/zero, absent and invalid
+fields, negative/self and missing/duplicate references, source rebinding,
+module destruction, query-open failure, temporary-query cleanup and unchanged
+file bytes and inventories. Both parent values are cleared on query failure.
+Windows and WSL/Linux GTK2 product/test builds passed. The selection suite
+reported 45 cases with three skips per platform (two unset optional BDE
+fixtures and a locale-specific case); resize passed 10/11, selection and
+details frames 3 each and data-module initialization 22/24 with one Linux
+root-namespace permission skip. The other Linux frame suites passed.
+Private GTK2/Openbox screenshots at 96/144 DPI show readable parent lines
+and stable geometry with unchanged synthetic-fixture hashes and inventory;
+the screenshot fixture has no parent fields, so it does not demonstrate
+resolved names. No real tenant, native navigation, Windows product screenshot
+or full suite was tested; locally untracked legacy form resources were used.
+The separate query is linear on the UI thread and may see a different file
+view after external changes; it is not a cross-query snapshot.
+
+AW52-0040's read-only parent-navigation integration test uses five synthetic
+tenant fixtures and exercises father/mother navigation, null/zero, missing
+field, invalid field type, negative and self references, missing and duplicate
+target numbers, an empty table, source rebinding/loss, independent modules,
+injected scan failure, Details synchronization and the visible layout. It
+compares the ten fixture files and directory inventories after use. Parent
+navigation uses the existing unique-number scan and is not an edit or switch.
+Windows and WSL/Linux product/test builds passed. The selection suite reported
+45 cases with three skips per platform (two unset optional fixtures and a
+locale-specific case). Resize passed 10 Windows/11 Linux, selection and
+details frames 3 each, and data-module initialization 22 Windows/24 Linux
+with one Linux root-namespace permission skip. Other Linux frame suites also
+passed. Private GTK2/Openbox product screenshots at 96/144 DPI show the
+parent buttons and Details; geometry was stable and the synthetic fixture's
+inventory and hashes unchanged. The screenshots do not exercise native
+parent navigation. No real tenant, Windows product screenshot or full suite
+was tested; builds used locally untracked legacy form resources.
+
+AW52-0040's configured selection supports read-only surname/given-name
+prefixes and cyclic next-match navigation. The synthetic selection test covers
+empty initial edits, combined and individual prefixes, UTF-8 lowercase and a
+decoded CP850 umlaut, multiple matches, wrap, invalid input, empty datasets,
+no match, source loss/rebinding, a scroll exception and Details synchronization.
+It compares all six fixture files and their directory inventories after use.
+Search is a linear UI-thread scan in query order, not a collation guarantee.
+Windows and WSL/Linux product/test builds passed. The selection suite reported
+44 cases with three skips per platform (two unset optional fixtures and a
+locale-specific case). Resize passed 10 Windows/11 Linux, selection and
+details frames 3 each, and data-module initialization 22 Windows/24 Linux
+with one Linux root-namespace permission skip. Other Linux frame suites also
+passed. Private GTK2/Openbox screenshots at 96/144 DPI show readable, initially
+empty inputs and the synthetic selection; four-second geometry samples were
+stable and fixture hashes/inventory unchanged. This was not a native input
+search, Windows product screenshot, real tenant or full-suite run. Locally
+untracked legacy form resources were used in the builds.
+
+AW52-0040's GTK2 menu-realization fix passed Windows and WSL/Linux product
+and test builds. Focused resize tests passed 10 on Windows and 11 on GTK2,
+including invalid work areas and the GTK2/Openbox run. Nine frame suites,
+44 selection cases (three skips per platform), and 22 Windows / 24 Linux data-module cases
+(one Linux permission skip) passed. Private GTK2/Openbox product captures
+with synthetic data at 96/144 DPI on 1600×1200 and 2400×1600 displays
+showed an open menu, selection and Details; scrolling was checked on the
+small 144-DPI display. Fixture hashes and inventory were unchanged.
+
+To check idle native geometry on an already started, settled test window on
+a **private** X11 display, run
+`bash AhnWin52Tests/gtk2-main-geometry-smoke.sh <window-id>` with `xev` and
+`timeout` available. The four-second event check
+failed against the previous product (1510 configure events) and passed for
+all four tested display/DPI combinations (zero events); the small-display
+check was repeated after opening and dismissing the menu. Do not interact with
+the window during the measurement. Other window managers, mixed-DPI moves,
+the full suite and a Windows product screenshot were not tested.
+
+AW52-0040's startup screen fit was built for Windows and WSL/Linux with
+isolated outputs. Eight resize cases passed on Windows and GTK2 with private
+Openbox; the prior focused run also covered nine frame suites, 44 selection
+cases (three skips per platform) and 22 Windows / 24 Linux data-module cases
+(one Linux permission skip in a root-mapped namespace). Windows exercised a
+simulated work area, not a product screenshot or actual small display.
+
+Private GTK2/Openbox screenshots at 96/144 DPI used a synthetic tenant and
+1600×1200 and 2400×1600 displays. At 144 DPI and 1600×1200, the decorated
+outer bounds were exactly 1600×1200; XTest scrolled horizontally and
+vertically, returned to the tabs and opened the selected person's Details.
+Fixture inventories and hashes were unchanged. Other window managers,
+mixed-DPI moves, real tenants and the full suite remain untested. At larger
+display sizes native client height repeatedly alternated at both DPI values;
+an isolated build of previous commit `379f518f` reproduced this pre-existing
+GTK/Openbox behavior. The subsequent bounded correction is described above.
+
+The AW52-0040 read-only selection grid now follows its visible frame on
+shrink and regrow without changing the selected person or grid font in a
+synthetic integration test. Windows and WSL/Linux product/test builds and
+the 44-case selection suite passed; three cases were skipped per platform.
+Five resize and three selection/details frame cases passed on each platform;
+Linux also ran the other frame suites and 24 data-module cases with one
+root-namespace permission skip. Product screenshots used synthetic data on
+Windows at 144 DPI and private GTK2 at 96/144 DPI, with unchanged fixture
+inventories and hashes. At that earlier checkpoint the GTK2 144-DPI product
+window exceeded the 1600×1200 display. The frame test did not cover
+main-window resizing; see the later startup-fit evidence above.
+
+AW52-0040's DPI correction was built with the authoritative Windows and
+WSL/Linux product and test projects. Focused suites pass: five resize cases,
+all nine frame suites, 44 selection cases (three skips per platform), and
+22 Windows / 24 Linux data-module cases (one Linux permission skip). Linux
+used authenticated private Xvfb and a root-mapped namespace. Windows at
+144 DPI and isolated Linux GTK2 at 96/144 DPI were visually checked with
+synthetic data; fixture inventories and hashes were unchanged. The captures
+show Auswahl, Bearbeiten and Details only; the remaining frames were not
+visually inspected. At that checkpoint, a 1600×1200 GTK2 display at 144 DPI
+was smaller than the uncapped window. See the later startup-fit evidence above
+and AW52-0040 for the discarded cap experiment and remaining limitations.
+
 AW52-0040's configured Auswahl now searches exact positive decimal person
 numbers through its existing read-only data-module query. Synthetic tests
 cover unique and current matches, miss, duplicate, invalid/oversized input,
@@ -1177,7 +2133,17 @@ evidence, not full platform conformance.
 On both platforms, projected autoincrement fields were also read from copies
 of `occ.db`, `lfbh.db` and `ahntab.DB` in two dummy tenants. The six copied
 tables and their originals retained their hashes, with no created sidecars.
-Writes to tables containing autoincrement fields remain disabled.
+The configured application remains read-only. Later component tests cover
+bounded synthetic writes with one four-byte autoincrement primary key; this
+does not establish support for those copied tables or application writes.
+
+AW52-0041's DataModule-owned synthetic SQLite marriage-operation suite passed
+eight tests on Windows and WSL/Linux, without skips. It verifies pair success,
+second-row rollback and safe refusal of an ambient transaction. This is not
+DBParadox marriage-write, real-tenant or full-suite evidence; the operation
+is not exposed in the UI. The product and test projects rebuilt on both
+platforms; focused dependent DataModule suites also passed, with one Linux
+permission-dependent skip.
 
 Set `TDBParadoxConnection.ReadOnlyAccess` for non-mutating reads; SQLDB's
 `ReadOnly` flag alone does not prevent the default writable provider from

@@ -18,14 +18,14 @@ object Form18: TForm18
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Label5: TLabel
+  object lblOrtSucheinallenOrtsfeldern: TLabel
     Left = 8
     Top = 288
     Width = 150
     Height = 13
     Caption = 'Ort (Suche in allen Ortsfeldern): '
   end
-  object SpeedButton1: TSpeedButton
+  object sbtSuchen: TSpeedButton
     Left = 555
     Top = 5
     Width = 75
@@ -49,9 +49,9 @@ object Form18: TForm18
       333A333333333333333338330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtSuchenClick
   end
-  object Memo1: TMemo
+  object memKommentar: TMemo
     Left = 176
     Top = 174
     Width = 185
@@ -60,13 +60,13 @@ object Form18: TForm18
       'Memo1')
     TabOrder = 0
   end
-  object Panel1: TPanel
+  object panUndoder: TPanel
     Left = -1
     Top = -1
     Width = 551
     Height = 277
     TabOrder = 1
-    object Label1: TLabel
+    object lblUndoder: TLabel
       Left = 11
       Top = 11
       Width = 54
@@ -79,7 +79,7 @@ object Form18: TForm18
       Font.Style = []
       ParentFont = False
     end
-    object Label2: TLabel
+    object lblWert: TLabel
       Left = 339
       Top = 11
       Width = 28
@@ -92,7 +92,7 @@ object Form18: TForm18
       Font.Style = []
       ParentFont = False
     end
-    object Label3: TLabel
+    object lblBedingung: TLabel
       Left = 257
       Top = 11
       Width = 61
@@ -105,7 +105,7 @@ object Form18: TForm18
       Font.Style = []
       ParentFont = False
     end
-    object Label4: TLabel
+    object lblFeld: TLabel
       Left = 87
       Top = 11
       Width = 25
@@ -118,13 +118,13 @@ object Form18: TForm18
       Font.Style = []
       ParentFont = False
     end
-    object Shape1: TShape
+    object shpWert1: TShape
       Left = 11
       Top = 35
       Width = 504
       Height = 1
     end
-    object SpeedButton2: TSpeedButton
+    object sbtWert2: TSpeedButton
       Left = 521
       Top = 49
       Width = 22
@@ -146,9 +146,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton2Click
+      OnClick = sbtWert2Click
     end
-    object SpeedButton3: TSpeedButton
+    object sbtWert3: TSpeedButton
       Left = 521
       Top = 73
       Width = 22
@@ -170,9 +170,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton3Click
+      OnClick = sbtWert3Click
     end
-    object SpeedButton4: TSpeedButton
+    object sbtWert4: TSpeedButton
       Left = 521
       Top = 97
       Width = 22
@@ -194,9 +194,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton4Click
+      OnClick = sbtWert4Click
     end
-    object SpeedButton5: TSpeedButton
+    object sbtWert5: TSpeedButton
       Left = 521
       Top = 121
       Width = 22
@@ -218,9 +218,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton5Click
+      OnClick = sbtWert5Click
     end
-    object SpeedButton6: TSpeedButton
+    object sbtWert6: TSpeedButton
       Left = 521
       Top = 145
       Width = 22
@@ -242,9 +242,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton6Click
+      OnClick = sbtWert6Click
     end
-    object SpeedButton7: TSpeedButton
+    object sbtWert7: TSpeedButton
       Left = 521
       Top = 169
       Width = 22
@@ -266,9 +266,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton7Click
+      OnClick = sbtWert7Click
     end
-    object SpeedButton8: TSpeedButton
+    object sbtWert8: TSpeedButton
       Left = 521
       Top = 193
       Width = 22
@@ -290,9 +290,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton8Click
+      OnClick = sbtWert8Click
     end
-    object SpeedButton9: TSpeedButton
+    object sbtWert9: TSpeedButton
       Left = 521
       Top = 217
       Width = 22
@@ -314,9 +314,9 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton9Click
+      OnClick = sbtWert9Click
     end
-    object SpeedButton10: TSpeedButton
+    object sbtWert10: TSpeedButton
       Left = 521
       Top = 241
       Width = 22
@@ -338,17 +338,17 @@ object Form18: TForm18
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton10Click
+      OnClick = sbtWert10Click
     end
   end
-  object ComboBox1: TComboBox
+  object cmbWert1: TComboBox
     Left = 87
     Top = 47
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 2
-    OnExit = ComboBox1Exit
+    OnExit = cmbWert1Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -398,7 +398,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox2: TComboBox
+  object cmbWert2: TComboBox
     Left = 257
     Top = 47
     Width = 51
@@ -417,21 +417,21 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 339
     Top = 47
     Width = 160
     Height = 21
     TabOrder = 4
   end
-  object ComboBox3: TComboBox
+  object cmbWert3: TComboBox
     Left = 87
     Top = 71
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 5
-    OnExit = ComboBox3Exit
+    OnExit = cmbWert3Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -481,7 +481,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox4: TComboBox
+  object cmbWert4: TComboBox
     Left = 257
     Top = 71
     Width = 51
@@ -498,21 +498,21 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit2: TEdit
+  object edtVorname: TEdit
     Left = 339
     Top = 71
     Width = 160
     Height = 21
     TabOrder = 7
   end
-  object ComboBox5: TComboBox
+  object cmbWert5: TComboBox
     Left = 87
     Top = 95
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 8
-    OnExit = ComboBox5Exit
+    OnExit = cmbWert5Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -562,7 +562,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox6: TComboBox
+  object cmbWert6: TComboBox
     Left = 257
     Top = 95
     Width = 51
@@ -579,21 +579,21 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit3: TEdit
+  object edtWert3: TEdit
     Left = 339
     Top = 95
     Width = 160
     Height = 21
     TabOrder = 10
   end
-  object ComboBox7: TComboBox
+  object cmbWert7: TComboBox
     Left = 87
     Top = 119
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 11
-    OnExit = ComboBox7Exit
+    OnExit = cmbWert7Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -643,7 +643,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox8: TComboBox
+  object cmbWert8: TComboBox
     Left = 257
     Top = 119
     Width = 51
@@ -660,21 +660,21 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit4: TEdit
+  object edtWert4: TEdit
     Left = 339
     Top = 119
     Width = 160
     Height = 21
     TabOrder = 13
   end
-  object ComboBox9: TComboBox
+  object cmbWert9: TComboBox
     Left = 87
     Top = 143
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 14
-    OnExit = ComboBox9Exit
+    OnExit = cmbWert9Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -724,7 +724,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox10: TComboBox
+  object cmbWert10: TComboBox
     Left = 257
     Top = 143
     Width = 51
@@ -741,21 +741,21 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit5: TEdit
+  object edtWert5: TEdit
     Left = 339
     Top = 143
     Width = 160
     Height = 21
     TabOrder = 16
   end
-  object ComboBox11: TComboBox
+  object cmbWert11: TComboBox
     Left = 87
     Top = 167
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 17
-    OnExit = ComboBox11Exit
+    OnExit = cmbWert11Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -805,7 +805,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox12: TComboBox
+  object cmbWert12: TComboBox
     Left = 257
     Top = 167
     Width = 51
@@ -822,21 +822,21 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit6: TEdit
+  object edtWert6: TEdit
     Left = 339
     Top = 167
     Width = 160
     Height = 21
     TabOrder = 19
   end
-  object ComboBox13: TComboBox
+  object cmbWert13: TComboBox
     Left = 87
     Top = 191
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 20
-    OnExit = ComboBox13Exit
+    OnExit = cmbWert13Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -886,7 +886,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox14: TComboBox
+  object cmbWert14: TComboBox
     Left = 257
     Top = 191
     Width = 51
@@ -903,14 +903,14 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit7: TEdit
+  object edtWert7: TEdit
     Left = 339
     Top = 191
     Width = 160
     Height = 21
     TabOrder = 22
   end
-  object ComboBox15: TComboBox
+  object cmbWert15: TComboBox
     Left = 10
     Top = 71
     Width = 51
@@ -923,7 +923,7 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox16: TComboBox
+  object cmbWert16: TComboBox
     Left = 10
     Top = 95
     Width = 51
@@ -936,7 +936,7 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox17: TComboBox
+  object cmbWert17: TComboBox
     Left = 10
     Top = 119
     Width = 51
@@ -949,7 +949,7 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox18: TComboBox
+  object cmbWert18: TComboBox
     Left = 10
     Top = 143
     Width = 51
@@ -962,7 +962,7 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox19: TComboBox
+  object cmbWert19: TComboBox
     Left = 10
     Top = 167
     Width = 51
@@ -975,7 +975,7 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox20: TComboBox
+  object cmbWert20: TComboBox
     Left = 10
     Top = 191
     Width = 51
@@ -988,14 +988,14 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object Edit8: TEdit
+  object edtWert8: TEdit
     Left = 339
     Top = 215
     Width = 160
     Height = 21
     TabOrder = 25
   end
-  object ComboBox21: TComboBox
+  object cmbWert21: TComboBox
     Left = 257
     Top = 215
     Width = 51
@@ -1012,14 +1012,14 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object ComboBox22: TComboBox
+  object cmbWert22: TComboBox
     Left = 87
     Top = 215
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 23
-    OnExit = ComboBox22Exit
+    OnExit = cmbWert22Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -1069,7 +1069,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox23: TComboBox
+  object cmbWert23: TComboBox
     Left = 10
     Top = 215
     Width = 51
@@ -1082,7 +1082,7 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox24: TComboBox
+  object cmbWert24: TComboBox
     Left = 10
     Top = 239
     Width = 51
@@ -1095,14 +1095,14 @@ object Form18: TForm18
       'oder'
       'nicht')
   end
-  object ComboBox25: TComboBox
+  object cmbWert25: TComboBox
     Left = 87
     Top = 239
     Width = 143
     Height = 21
     ItemHeight = 13
     TabOrder = 28
-    OnExit = ComboBox25Exit
+    OnExit = cmbWert25Exit
     Items.Strings = (
       'Name'
       'and.Namensschreibw.'
@@ -1152,7 +1152,7 @@ object Form18: TForm18
       'Datensatz-Nr.'
       'Partner-Name')
   end
-  object ComboBox26: TComboBox
+  object cmbWert26: TComboBox
     Left = 257
     Top = 239
     Width = 51
@@ -1169,14 +1169,14 @@ object Form18: TForm18
       '<>'
       'in')
   end
-  object Edit9: TEdit
+  object edtWert9: TEdit
     Left = 339
     Top = 239
     Width = 160
     Height = 21
     TabOrder = 30
   end
-  object Button5: TButton
+  object btnAllel246schen: TButton
     Left = 555
     Top = 40
     Width = 75
@@ -1184,9 +1184,9 @@ object Form18: TForm18
     Caption = 'alle &l'#246'schen'
     TabOrder = 37
     TabStop = False
-    OnClick = Button5Click
+    OnClick = btnAllel246schenClick
   end
-  object Button7: TButton
+  object btnSpeichern: TButton
     Left = 555
     Top = 73
     Width = 75
@@ -1195,9 +1195,9 @@ object Form18: TForm18
     Enabled = False
     TabOrder = 38
     TabStop = False
-    OnClick = Button7Click
+    OnClick = btnSpeichernClick
   end
-  object Edit23: TEdit
+  object edtWert23: TEdit
     Left = 161
     Top = 286
     Width = 192
@@ -1207,7 +1207,7 @@ object Form18: TForm18
     MaxLength = 40
     TabOrder = 39
   end
-  object BitBtn2: TBitBtn
+  object bbtEnde: TBitBtn
     Left = 555
     Top = 251
     Width = 75
@@ -1215,7 +1215,7 @@ object Form18: TForm18
     Caption = '&Ende'
     TabOrder = 40
     TabStop = False
-    OnClick = BitBtn2Click
+    OnClick = bbtEndeClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -1235,7 +1235,7 @@ object Form18: TForm18
       0000}
     NumGlyphs = 2
   end
-  object Button1: TButton
+  object btnGedcomschr: TButton
     Left = 556
     Top = 108
     Width = 75
@@ -1243,13 +1243,13 @@ object Form18: TForm18
     Caption = 'Gedcom schr.'
     TabOrder = 41
     TabStop = False
-    OnClick = Button1Click
+    OnClick = btnGedcomschrClick
   end
-  object Query1: TQuery
+  object qryWert1: TQuery
     Left = 560
     Top = 72
   end
-  object SaveDialog1: TSaveDialog
+  object dlgWert1: TSaveDialog
     Filter = 'Textdateien (*.txt)|*.txt'
     Left = 600
     Top = 72

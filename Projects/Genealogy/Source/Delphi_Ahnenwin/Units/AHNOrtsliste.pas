@@ -56,12 +56,12 @@ begin
   if lstOrte.ItemIndex + 1 > 0 then
     gListBoxItemIndex := lstOrte.ItemIndex;
   lstOrte.Clear;
-  DataModule2.Table13.IndexName := 'ort_';
-  DataModule2.Table13.First;
-  while not DataModule2.Table13.Eof do
+  DataModule2.tblOrte.IndexName := 'ort_';
+  DataModule2.tblOrte.First;
+  while not DataModule2.tblOrte.Eof do
   begin
-    lstOrte.Items.Add(DataModule2.Table13Ort.AsString);
-    DataModule2.Table13.Next;
+    lstOrte.Items.Add(DataModule2.tblOrteOrt.AsString);
+    DataModule2.tblOrte.Next;
   end;
   lstOrte.ItemIndex := gListBoxItemIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }
@@ -87,13 +87,13 @@ begin
   begin
     gListBoxText := lstOrte.Items[lstOrte.ItemIndex];
     if Trim(gListBoxText) <> '' then
-      DataModule2.Table13.FindKey([gListBoxText]);
+      DataModule2.tblOrte.FindKey([gListBoxText]);
     if Trim(gListBoxText) = '' then
     begin
       ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
       Exit;
     end;
-    Form33.Label12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
+    Form33.lblWert12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
     Form33.Show;
   end;
 end;
@@ -118,13 +118,13 @@ begin
     places and the dialog for the place is shown. }
   gListBoxText := lstOrte.Items[lstOrte.ItemIndex];
   if Trim(gListBoxText) <> '' then
-    DataModule2.Table13.FindKey([gListBoxText]);
+    DataModule2.tblOrte.FindKey([gListBoxText]);
   if Trim(gListBoxText) = '' then
   begin
     ShowMessage('Der leere Eintrag kann nicht ge' + #228 + 'ndert werden.');
     Exit;
   end;
-  Form33.Label12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
+  Form33.lblWert12.Caption := 'Aktueller Orts-Name: ' + gListBoxText;
   Form33.Show;
 end;
 

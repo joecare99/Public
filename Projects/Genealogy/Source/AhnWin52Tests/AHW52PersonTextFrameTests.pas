@@ -1,6 +1,7 @@
 unit AHW52PersonTextFrameTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
@@ -15,12 +16,13 @@ type
   published
     procedure TestMainFormStreamsPersonTextFrameAndPreservesBindings;
     procedure TestMemoExitRequestsSharedSave;
+    procedure TestReadOnlyHostSuppressesLegacySave;
   end;
 
 implementation
 
 uses
-  Forms, frmAhnenWinMain;
+  Forms, StdCtrls, frmAhnenWinMain;
 
 procedure TTestAHW52PersonTextFrame.RecordSaveRequest(Sender: TObject);
 begin
@@ -86,6 +88,47 @@ begin
       FSaveSender = personTextFrame.DBMemo1);
   finally
     personTextFrame.Free;
+  end;
+end;
+
+procedure TTestAHW52PersonTextFrame.TestReadOnlyHostSuppressesLegacySave;
+var
+  MainForm: TForm1;
+  Frame: TAHW52PersonTextFrame;
+  Memo: TMemo;
+  Status: TLabel;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    Frame := MainForm.PersonTextFrame;
+    Frame.OnSaveRequested := @RecordSaveRequest;
+    MainForm.OnActivate := nil;
+    MainForm.Show;
+    MainForm.PageControl1.ActivePage := MainForm.TabSheet6;
+    Application.ProcessMessages;
+    MainForm.ActiveControl := Frame.DBMemo1;
+    AssertTrue(MainForm.ActiveControl = Frame.DBMemo1);
+    FSaveSender := nil;
+    Frame.BindReadOnlySelection(nil, nil);
+    Memo := Frame.FindComponent('ReadOnlyPersonText') as TMemo;
+    AssertNotNull(Memo);
+    AssertTrue(Memo.ReadOnly);
+    AssertTrue(Memo.Visible);
+    AssertFalse(Frame.DBMemo1.Visible);
+    AssertFalse(Frame.DBMemo1.Enabled);
+    AssertFalse(Frame.Label21.Visible);
+    Status := Frame.FindComponent('ReadOnlyPersonTextStatus') as TLabel;
+    AssertEquals('Personentext nicht verfügbar.', Status.Caption);
+    AssertTrue('The full status must fit in its top panel.',
+      Status.Top + Status.Height <= Status.Parent.Height);
+    AssertTrue('The text memo must not cover the status panel.',
+      Memo.Top >= Status.Parent.Top + Status.Parent.Height);
+    Frame.DBMemo1Exit(Frame.DBMemo1);
+    AssertTrue(FSaveSender = nil);
+    MainForm.Hide;
+  finally
+    MainForm.Free;
   end;
 end;
 
