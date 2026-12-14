@@ -60,13 +60,67 @@ uses
   DBParadoxPrimaryFamilyAdapter, DBParadoxRecordEncoder,
   DBParadoxTableFileBuilder, DBParadoxFileReader,
   DBParadoxSecondaryFamilyAdapter, DBParadoxSecondaryIndexBuilder,
-  DBParadoxFamilySnapshot;
+  DBParadoxSecondaryIndexValidator,
+  DBParadoxFamilySnapshot, DBParadoxDMLExecutor;
 
 const
   EightFileMembers: array[0..7] of string = (
     '.DB', '.PX', '.XG0', '.YG0', '.XG1', '.YG1', '.X02', '.Y02');
 
 type
+  TTestBoundaryConnection = class(TDBParadoxConnection)
+  protected
+    procedure PublishFamily(const ATableFileName: string;
+      const ABuilder: IDBParadoxFamilyStageBuilder;
+      const AValidator: IDBParadoxFamilyValidator;
+      const AExpectedMembers: TDBParadoxExpectedFamilyMembers); override;
+  public
+    BeforePublish: TNotifyEvent;
+    BoundaryCount: Integer;
+  end;
+
+  TTestBoundaryWriter = class
+  public
+    Directory: string;
+    Called, Committed: Boolean;
+    CommittedFiles: array[0..3] of TBytes;
+    procedure CommitAtBoundary(Sender: TObject);
+  end;
+
+  TTestLockedStageBuilder = class(TInterfacedObject, IDBParadoxFamilyStageBuilder)
+  private
+    FDelegate: IDBParadoxFamilyStageBuilder;
+    FOnLocked: TNotifyEvent;
+  public
+    constructor Create(const ADelegate: IDBParadoxFamilyStageBuilder;
+      AOnLocked: TNotifyEvent);
+    procedure BeginBuild(const AStageDirectory, ATableBaseName: string;
+      const AMembers: TDBParadoxFamilyMembers);
+    procedure BuildMember(const AStageDirectory, ATableBaseName, AMember: string);
+    procedure EndBuild;
+    procedure AbortBuild;
+  end;
+
+  TTestLockedConnection = class(TDBParadoxConnection)
+  protected
+    procedure PublishFamily(const ATableFileName: string;
+      const ABuilder: IDBParadoxFamilyStageBuilder;
+      const AValidator: IDBParadoxFamilyValidator;
+      const AExpectedMembers: TDBParadoxExpectedFamilyMembers); override;
+  public
+    OnLocked: TNotifyEvent;
+  end;
+
+  TTestCompetingCommit = class
+  public
+    Directory: string;
+    Transaction: TSQLTransaction;
+    Called, Succeeded, ActiveAfter: Boolean;
+    LockError: string;
+    BeforeAttempt, AfterAttempt: array[0..3] of TBytes;
+    procedure Attempt(Sender: TObject);
+  end;
+
   TTestStageBuilder = class(TInterfacedObject, IDBParadoxFamilyStageBuilder)
   private
     FTableFileName: string;
@@ -84,6 +138,18 @@ type
 
   TTestValidator = class(TInterfacedObject, IDBParadoxFamilyValidator)
   public
+    procedure Validate(const AStageDirectory, ATableBaseName: string;
+      const AMembers: TDBParadoxFamilyMembers);
+  end;
+
+  TCorruptStageValidator = class(TInterfacedObject, IDBParadoxFamilyValidator)
+  private
+    FDelegate: IDBParadoxFamilyValidator;
+    FSourceDirectory: string;
+  public
+    Called: Boolean;
+    constructor Create(const ADelegate: IDBParadoxFamilyValidator;
+      const ASourceDirectory: string);
     procedure Validate(const AStageDirectory, ATableBaseName: string;
       const AMembers: TDBParadoxFamilyMembers);
   end;
@@ -442,6 +508,155 @@ begin
   finally
     Stream.Free;
   end;
+end;
+
+procedure TTestBoundaryConnection.PublishFamily(const ATableFileName: string;
+  const ABuilder: IDBParadoxFamilyStageBuilder;
+  const AValidator: IDBParadoxFamilyValidator;
+  const AExpectedMembers: TDBParadoxExpectedFamilyMembers);
+var
+  Hook: TNotifyEvent;
+begin
+  Hook := BeforePublish;
+  BeforePublish := nil;
+  if Assigned(Hook) then
+  begin
+    Inc(BoundaryCount);
+    Hook(Self);
+  end;
+  inherited PublishFamily(ATableFileName, ABuilder, AValidator, AExpectedMembers);
+end;
+
+procedure TTestBoundaryWriter.CommitAtBoundary(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  Connection: TDBParadoxConnection;
+  Transaction: TSQLTransaction;
+  Query: TSQLQuery;
+  I: Integer;
+begin
+  Called := True;
+  Connection := TDBParadoxConnection.Create(nil);
+  Transaction := TSQLTransaction.Create(nil);
+  Query := TSQLQuery.Create(nil);
+  try
+    Connection.DatabaseName := Directory;
+    Connection.Transaction := Transaction;
+    Transaction.Database := Connection;
+    Transaction.Options := [stoExplicitStart];
+    Query.SQLConnection := Connection;
+    Query.SQLTransaction := Transaction;
+    Transaction.StartTransaction;
+    Query.SQL.Text := 'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+    Query.ParamByName('s').AsString := 'h';
+    Query.ParamByName('id').AsInteger := 3;
+    Query.ExecSQL;
+    if Query.RowsAffected <> 1 then
+      raise Exception.Create('Synthetic boundary update did not affect one row.');
+    Transaction.Commit;
+    Committed := True;
+    Connection.Connected := False;
+    for I := 0 to 3 do
+      CommittedFiles[I] := LoadTestFileBytes(
+        IncludeTrailingPathDelimiter(Directory) + 'FirstSupported' + Ext[I]);
+  finally
+    Query.Free;
+    if Transaction.Active then Transaction.Rollback;
+    Transaction.Free;
+    Connection.Free;
+  end;
+end;
+
+constructor TTestLockedStageBuilder.Create(
+  const ADelegate: IDBParadoxFamilyStageBuilder; AOnLocked: TNotifyEvent);
+begin
+  inherited Create;
+  FDelegate := ADelegate;
+  FOnLocked := AOnLocked;
+end;
+
+procedure TTestLockedStageBuilder.BeginBuild(const AStageDirectory,
+  ATableBaseName: string; const AMembers: TDBParadoxFamilyMembers);
+begin
+  if Assigned(FOnLocked) then FOnLocked(Self);
+  FDelegate.BeginBuild(AStageDirectory, ATableBaseName, AMembers);
+end;
+
+procedure TTestLockedStageBuilder.BuildMember(const AStageDirectory,
+  ATableBaseName, AMember: string);
+begin
+  FDelegate.BuildMember(AStageDirectory, ATableBaseName, AMember);
+end;
+
+procedure TTestLockedStageBuilder.EndBuild;
+begin
+  FDelegate.EndBuild;
+end;
+
+procedure TTestLockedStageBuilder.AbortBuild;
+begin
+  FDelegate.AbortBuild;
+end;
+
+procedure TTestLockedConnection.PublishFamily(const ATableFileName: string;
+  const ABuilder: IDBParadoxFamilyStageBuilder;
+  const AValidator: IDBParadoxFamilyValidator;
+  const AExpectedMembers: TDBParadoxExpectedFamilyMembers);
+var
+  Wrapped: IDBParadoxFamilyStageBuilder;
+begin
+  Wrapped := TTestLockedStageBuilder.Create(ABuilder, OnLocked);
+  inherited PublishFamily(ATableFileName, Wrapped, AValidator, AExpectedMembers);
+end;
+
+procedure TTestCompetingCommit.Attempt(Sender: TObject);
+const
+  Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+var
+  I: Integer;
+begin
+  if Called then raise Exception.Create('Competing commit callback ran twice.');
+  Called := True;
+  for I := 0 to 3 do
+    BeforeAttempt[I] := LoadTestFileBytes(
+      IncludeTrailingPathDelimiter(Directory) + 'FirstSupported' + Ext[I]);
+  try
+    Transaction.Commit;
+    Succeeded := True;
+  except
+    on E: EDBParadoxFamilyLockError do LockError := E.Message;
+  end;
+  ActiveAfter := Transaction.Active;
+  for I := 0 to 3 do
+    AfterAttempt[I] := LoadTestFileBytes(
+      IncludeTrailingPathDelimiter(Directory) + 'FirstSupported' + Ext[I]);
+end;
+
+constructor TCorruptStageValidator.Create(
+  const ADelegate: IDBParadoxFamilyValidator; const ASourceDirectory: string);
+begin
+  inherited Create;
+  FDelegate := ADelegate;
+  FSourceDirectory := ExpandFileName(ASourceDirectory);
+end;
+
+procedure TCorruptStageValidator.Validate(const AStageDirectory,
+  ATableBaseName: string; const AMembers: TDBParadoxFamilyMembers);
+var
+  Name: string;
+  Data: TBytes;
+begin
+  if ExpandFileName(AStageDirectory) = FSourceDirectory then
+    raise Exception.Create('Refusing to corrupt the source family.');
+  Name := IncludeTrailingPathDelimiter(AStageDirectory) + ATableBaseName + '.YG0';
+  Data := LoadTestFileBytes(Name);
+  if Length(Data) <= $806 + 20 + 15 then
+    raise Exception.Create('Synthetic YG stage is too short.');
+  Data[$806 + 20 + 15] := Data[$806 + 20 + 15] xor 1;
+  WriteBytesFile(Name, Data);
+  Called := True;
+  FDelegate.Validate(AStageDirectory, ATableBaseName, AMembers);
 end;
 
 procedure CopyTestFile(const ASource, ADestination: string);
@@ -1733,13 +1948,2826 @@ procedure TTestDBParadoxFamilyPublisher.
   SecondaryAdapterCharacterizesMixedNumericAlphaKeys;
 var
   Directory, DataName, IndexName: string;
-  DatabaseTemplate, PrimaryTemplate, Xg, Yg, Actual, Expected: TBytes;
+  DatabaseTemplate, PrimaryTemplate, Xg, Yg, Actual, Expected,
+    MultiXg, MultiYg, PrimaryBytes, Corrupt: TBytes;
+  Original: array[0..3] of TBytes;
+  MemberNames: array[0..3] of string;
   Fields: TDBParadoxRecordFields;
   Rows: TDBParadoxTableRows;
+  ActualFields: TDBParadoxFileFields;
+  ActualRows: TDBParadoxFileRows;
   Indexes: TDBParadoxSecondaryFamilyIndexes;
   Builder: IDBParadoxFamilyStageBuilder;
-  NamesOffset, SortOffset, Mode, Sample, I: SizeInt;
+  Validator: IDBParadoxFamilyValidator;
+  NamesOffset, SortOffset, Mode, Sample, I, Block, Count,
+    FirstValue, LastValue, Offset, CaseIndex, MemberIndex: SizeInt;
+  RecordSize: Integer;
+  Diagnostic: string;
   Refused: Boolean;
+
+  procedure ExercisePublication;
+  const
+    Extensions: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+  var
+    SeedRows: TDBParadoxTableRows;
+    SeedFiles: array[0..3] of TBytes;
+    CorruptValidatorObject: TCorruptStageValidator;
+    CorruptValidator, SeedValidator: IDBParadoxFamilyValidator;
+    FaultObject: TTestFaultInjector;
+    Fault: IDBParadoxPublicationFaultInjector;
+    EntryNames, ExpectedNames: TStringList;
+    Search: TSearchRec;
+    Status, J, FaultCase, FaultIndex: Integer;
+    LockName, MessageText: string;
+
+    procedure CheckInventory(ExpectLock: Boolean);
+    var
+      K: Integer;
+    begin
+      EntryNames := TStringList.Create;
+      ExpectedNames := TStringList.Create;
+      try
+        EntryNames.Sorted := True;
+        ExpectedNames.Sorted := True;
+        for K := 0 to 3 do
+          ExpectedNames.Add('Synthetic' + Extensions[K]);
+        if ExpectLock then
+          ExpectedNames.Add('Synthetic.DB.dbparadox.lock');
+        Status := FindFirst(IncludeTrailingPathDelimiter(Directory) + '*',
+          faAnyFile, Search);
+        if Status = 0 then
+        try
+          repeat
+            if (Search.Name <> '.') and (Search.Name <> '..') then
+              EntryNames.Add(Search.Name);
+          until FindNext(Search) <> 0;
+        finally
+          FindClose(Search);
+        end;
+        CheckEquals(ExpectedNames.Text, EntryNames.Text);
+        if ExpectLock then
+          CheckEquals(0, Length(LoadTestFileBytes(LockName)));
+      finally
+        ExpectedNames.Free;
+        EntryNames.Free;
+      end;
+    end;
+
+    procedure ExerciseSQLDB;
+    var
+      Connection: TDBParadoxConnection;
+      Transaction: TSQLTransaction;
+      Query: TSQLQuery;
+      Snapshot: TDBParadoxFamilySnapshot;
+      BeforeRefusal, Committed: array[0..3] of TBytes;
+      CleanRows: TDBParadoxTableRows;
+      CleanBuilder: IDBParadoxFamilyStageBuilder;
+      CleanValidator: IDBParadoxFamilyValidator;
+      TableRows: TDBParadoxFileRows;
+      TableFields: TDBParadoxFileFields;
+      DbBytes, PxBytes, XgBytes, YgBytes, Key, RecordBytes, Bytes: TBytes;
+      K, N, BlockIndex, BlockCount, FirstID, LastID, DataOffset,
+        EntryOffset, Size: Integer;
+      FirstChar, SecondChar, SuffixChar: Byte;
+      RefusalMessage: string;
+
+      function BoundaryKey(AID: Integer): TBytes;
+      var
+        A, B, S: Byte;
+      begin
+        A := Ord('a'); B := Ord('b'); S := Ord('x');
+        if AID = 83 then
+        begin
+          A := Ord('c'); B := Ord('d');
+        end
+        else if AID = 201 then
+        begin
+          A := Ord('z'); B := Ord('z'); S := Ord('y');
+        end;
+        if Mode = 1 then
+        begin
+          Dec(A, 32); Dec(B, 32); Dec(S, 32);
+        end;
+        Result := [$80,0,0,Byte(AID), A,B,0,0, S,0,
+          $80,0,0,Byte(AID)];
+      end;
+
+
+    begin
+      Connection := TDBParadoxConnection.Create(nil);
+      Transaction := TSQLTransaction.Create(nil);
+      Query := TSQLQuery.Create(nil);
+      try
+        Connection.DatabaseName := Directory;
+        Connection.Transaction := Transaction;
+        Transaction.Database := Connection;
+        Transaction.Options := [stoExplicitStart];
+        Query.SQLConnection := Connection;
+        Query.SQLTransaction := Transaction;
+        for K := 0 to 3 do
+          BeforeRefusal[K] := LoadTestFileBytes(MemberNames[K]);
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+        Query.ParamByName('g').AsString := 'cd';
+        Query.ParamByName('id').AsInteger := 83;
+        RefusalMessage := '';
+        try
+          Query.ExecSQL;
+        except
+          on E: EDBParadoxUnsupportedFeature do RefusalMessage := E.Message;
+        end;
+        CheckTrue(Pos('field values that cannot be rebuilt losslessly',
+          RefusalMessage) > 0, RefusalMessage);
+        Transaction.Rollback;
+        Connection.Connected := False;
+        CheckInventory(True);
+        for K := 0 to 3 do
+        begin
+          Bytes := LoadTestFileBytes(MemberNames[K]);
+          CheckEquals(Length(BeforeRefusal[K]), Length(Bytes));
+          CheckTrue(CompareMem(@BeforeRefusal[K][0], @Bytes[0], Length(Bytes)));
+        end;
+
+        SetLength(CleanRows, 200);
+        for K := 0 to 199 do
+          CleanRows[K] := [UnicodeString(IntToStr(200 - K)),
+            UnicodeString(IntToStr(200 - K)), 'ab', 'x'];
+        CleanBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, CleanRows, Indexes);
+        CleanValidator := TDBParadoxSecondaryFamilyValidator.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, CleanRows, Indexes);
+        TDBParadoxFamilyPublisher.Publish(MemberNames[0], CleanBuilder,
+          CleanValidator);
+        CleanValidator := nil;
+        CleanBuilder := nil;
+        CheckInventory(True);
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+        Query.ParamByName('g').AsString := 'cd';
+        Query.ParamByName('id').AsInteger := 83;
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'DELETE FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 1;
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'INSERT INTO Synthetic (Reference, GroupKey, Suffix) ' +
+          'VALUES (:ref, :g, :s)';
+        Query.ParamByName('ref').AsInteger := 201;
+        Query.ParamByName('g').AsString := 'zz';
+        Query.ParamByName('s').AsString := 'y';
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'SELECT ID FROM Synthetic WHERE Reference = :ref';
+        Query.ParamByName('ref').AsInteger := 201;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals(201, Query.FieldByName('ID').AsInteger);
+        Query.Next;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Transaction.Commit;
+        Connection.Connected := False;
+
+        CheckInventory(True);
+        for K := 0 to 3 do
+          Committed[K] := LoadTestFileBytes(MemberNames[K]);
+        DbBytes := Committed[0]; PxBytes := Committed[1];
+        XgBytes := Committed[2]; YgBytes := Committed[3];
+        CheckEquals(201, ReadDBParadoxAutoIncrementCounter(DbBytes));
+        ReadDBParadoxTable(MemberNames[0], TableFields, TableRows, Size);
+        CheckEquals(14, Size);
+        CheckEquals(200, Length(TableRows));
+        for K := 0 to 199 do
+        begin
+          N := K + 2;
+          FirstChar := Ord('a'); SecondChar := Ord('b'); SuffixChar := Ord('x');
+          if N = 83 then
+          begin
+            FirstChar := Ord('c'); SecondChar := Ord('d');
+          end
+          else if N = 201 then
+          begin
+            FirstChar := Ord('z'); SecondChar := Ord('z'); SuffixChar := Ord('y');
+          end;
+          RecordBytes := [$80,0,0,Byte(N), $80,0,0,Byte(N),
+            FirstChar,SecondChar,0,0, SuffixChar,0];
+          CheckEquals(14, Length(TableRows[K].Data));
+          CheckTrue(CompareMem(@RecordBytes[0], @TableRows[K].Data[0], 14));
+          CheckEquals((K div 144) + 1, TableRows[K].BlockNumber);
+        end;
+        CheckEquals($1000, Length(PxBytes));
+        RecordBytes := [$80,0,0,2, $80,1, $80,144, $80,0,
+          $80,0,0,146, $80,2, $80,56, $80,0];
+        CheckTrue(CompareMem(@RecordBytes[0], @PxBytes[$806], Length(RecordBytes)));
+        CheckEquals($2000, Length(XgBytes));
+        CheckEquals($1000, Length(YgBytes));
+        CheckEquals(3, Integer(XgBytes[$0C]));
+        CheckEquals(3, Integer(YgBytes[6]));
+        CheckEquals(1, Integer(YgBytes[$20]));
+        for BlockIndex := 0 to 2 do
+        begin
+          BlockCount := 82;
+          if BlockIndex = 2 then BlockCount := 36;
+          FirstID := BlockIndex * 82 + 2;
+          LastID := FirstID + BlockCount - 1;
+          DataOffset := $800 + BlockIndex * $800;
+          CheckEquals((BlockCount - 1) * 16,
+            Integer(XgBytes[DataOffset + 4]) +
+            (Integer(XgBytes[DataOffset + 5]) shl 8));
+          Key := BoundaryKey(FirstID);
+          CheckTrue(CompareMem(@Key[0], @XgBytes[DataOffset + 6], 14));
+          EntryOffset := $806 + BlockIndex * 20;
+          CheckTrue(CompareMem(@Key[0], @YgBytes[EntryOffset], 14));
+          Key := BoundaryKey(LastID);
+          CheckTrue(CompareMem(@Key[0],
+            @XgBytes[DataOffset + 6 + (BlockCount - 1) * 16], 14));
+          CheckEquals($80, Integer(YgBytes[EntryOffset + 14]));
+          CheckEquals(BlockIndex + 1, Integer(YgBytes[EntryOffset + 15]));
+          CheckEquals($80, Integer(YgBytes[EntryOffset + 16]));
+          CheckEquals(BlockCount, Integer(YgBytes[EntryOffset + 17]));
+          CheckEquals($80, Integer(YgBytes[EntryOffset + 18]));
+          CheckEquals(0, Integer(YgBytes[EntryOffset + 19]));
+        end;
+        Snapshot := TDBParadoxFamilySnapshot.Capture(MemberNames[0]);
+        try
+          CheckEquals(4, Snapshot.MemberCount);
+          CheckTrue(Snapshot.MatchesCurrentFiles);
+        finally
+          Snapshot.Free;
+        end;
+        Connection.Connected := True;
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'SELECT ID, GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 83;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals('cd', Query.FieldByName('GroupKey').AsString);
+        Query.Next;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Query.ParamByName('id').AsInteger := 201;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals('zz', Query.FieldByName('GroupKey').AsString);
+        CheckEquals('y', Query.FieldByName('Suffix').AsString);
+        Query.Next;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Query.ParamByName('id').AsInteger := 1;
+        Query.Open;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+        Query.ParamByName('g').AsString := 'no';
+        Query.ParamByName('id').AsInteger := 84;
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'INSERT INTO Synthetic (Reference, GroupKey, Suffix) ' +
+          'VALUES (:ref, :g, :s)';
+        Query.ParamByName('ref').AsInteger := 202;
+        Query.ParamByName('g').AsString := 'qq';
+        Query.ParamByName('s').AsString := 'z';
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'SELECT ID FROM Synthetic WHERE Reference = :ref';
+        Query.ParamByName('ref').AsInteger := 202;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals(202, Query.FieldByName('ID').AsInteger);
+        Query.Close;
+        Transaction.Rollback;
+        Connection.Connected := False;
+        Connection.Connected := True;
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 84;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals('ab', Query.FieldByName('GroupKey').AsString);
+        Query.Next;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Query.ParamByName('id').AsInteger := 202;
+        Query.Open;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Transaction.Rollback;
+        Connection.Connected := False;
+        CheckInventory(True);
+        for K := 0 to 3 do
+        begin
+          Bytes := LoadTestFileBytes(MemberNames[K]);
+          CheckEquals(Length(Committed[K]), Length(Bytes));
+          CheckTrue(CompareMem(@Committed[K][0], @Bytes[0], Length(Bytes)));
+        end;
+      finally
+        Query.Free;
+        Transaction.Free;
+        Connection.Free;
+      end;
+    end;
+
+    procedure ExerciseSharedPrefix;
+    var
+      Connection: TDBParadoxConnection;
+      Transaction: TSQLTransaction;
+      Query: TSQLQuery;
+      PrefixRows: TDBParadoxTableRows;
+      PrefixBuilder: IDBParadoxFamilyStageBuilder;
+      PrefixValidator: IDBParadoxFamilyValidator;
+      Saved: array[0..3] of TBytes;
+      IDs: array[0..199] of Integer;
+      IDCount, K, N, BlockIndex, BlockCount, Offset, EntryOffset,
+        TableSize: Integer;
+      DbFields: TDBParadoxFileFields;
+      DbRows: TDBParadoxFileRows;
+      PxBytes, XgBytes, YgBytes, RecordBytes, Key, Bytes: TBytes;
+
+      function GroupForID(AID: Integer; AfterUpdate: Boolean): AnsiString;
+      begin
+        if AfterUpdate and (AID = 1) then Exit('AB');
+        case AID mod 4 of
+          0: Result := 'AB';
+          1: Result := 'ab';
+          2: Result := 'Ab';
+        else
+          Result := 'aB';
+        end;
+      end;
+
+      function SuffixForID(AID: Integer): AnsiString;
+      begin
+        if AID = 201 then Exit('y');
+        if (AID mod 8) in [1, 2, 3, 4] then Result := 'x'
+        else Result := 'y';
+      end;
+
+      procedure AddID(AID: Integer);
+      begin
+        CheckTrue(IDCount < Length(IDs));
+        IDs[IDCount] := AID;
+        Inc(IDCount);
+      end;
+
+      procedure AddSequence(First, Last: Integer);
+      var
+        Value: Integer;
+      begin
+        Value := First;
+        while Value <= Last do
+        begin
+          AddID(Value);
+          Inc(Value, 8);
+        end;
+      end;
+
+      function ExpectedKey(AID: Integer): TBytes;
+      var
+        G, S: AnsiString;
+      begin
+        G := GroupForID(AID, True);
+        S := SuffixForID(AID);
+        if Mode = 1 then
+        begin
+          G := UpperCase(G);
+          S := UpperCase(S);
+        end;
+        Result := [$80,0,0,7, Ord(G[1]),Ord(G[2]),0,0, Ord(S[1]),0,
+          $80,0,0,Byte(AID)];
+      end;
+
+      procedure ExerciseNonAsciiSQLDB;
+      var
+        Connection: TDBParadoxConnection;
+        Transaction: TSQLTransaction;
+        Query: TSQLQuery;
+        TestRows: TDBParadoxTableRows;
+        TestBuilder: IDBParadoxFamilyStageBuilder;
+        TestValidator: IDBParadoxFamilyValidator;
+        Saved: array[0..3] of TBytes;
+        Bytes: TBytes;
+        TableFields: TDBParadoxFileFields;
+        TableRows: TDBParadoxFileRows;
+        Size, PrimaryCount, K, Attempt: Integer;
+        NameOffset: SizeInt;
+        TableSort, ErrorText: string;
+      begin
+        NameOffset := $78 + 4 * 6 + 4 + 261;
+        Inc(NameOffset, Length('ID') + 1 + Length('Reference') + 1 +
+          Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word));
+        WriteAscii(DatabaseTemplate, NameOffset, 'ANSIINTL');
+        TestRows := [['1', '1', 'ab', 'x'], ['2', '2', 'cd', 'y'],
+          ['3', '3', 'ef', 'x']];
+        TestBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, Indexes);
+        TestValidator := TDBParadoxSecondaryFamilyValidator.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, Indexes);
+        TDBParadoxFamilyPublisher.Publish(MemberNames[0], TestBuilder, TestValidator);
+        TestBuilder := nil;
+        TestValidator := nil;
+        CheckInventory(True);
+        ReadDBParadoxTable(MemberNames[0], TableFields, TableRows, Size,
+          PrimaryCount, TableSort);
+        CheckEquals('ANSIINTL', TableSort);
+
+        Connection := TDBParadoxConnection.Create(nil);
+        Transaction := TSQLTransaction.Create(nil);
+        Query := TSQLQuery.Create(nil);
+        try
+          Connection.DatabaseName := Directory;
+          Connection.Transaction := Transaction;
+          Transaction.Database := Connection;
+          Transaction.Options := [stoExplicitStart];
+          Query.SQLConnection := Connection;
+          Query.SQLTransaction := Transaction;
+          Transaction.StartTransaction;
+          Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+          Query.ParamByName('g').AsString := 'ok';
+          Query.ParamByName('id').AsInteger := 2;
+          Query.ExecSQL;
+          CheckEquals(1, Query.RowsAffected);
+          Transaction.Commit;
+          Connection.Connected := False;
+          CheckInventory(True);
+          for K := 0 to 3 do
+            Saved[K] := LoadTestFileBytes(MemberNames[K]);
+          for Attempt := 0 to 1 do
+          begin
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+            Query.ParamByName('g').AsString := 'zz';
+            Query.ParamByName('id').AsInteger := 3;
+            Query.ExecSQL;
+            CheckEquals(1, Query.RowsAffected);
+            if Attempt = 0 then
+            begin
+              Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 1;
+            end
+            else
+            begin
+              Query.SQL.Text := 'INSERT INTO Synthetic (Reference, GroupKey, Suffix) ' +
+                'VALUES (:ref, :g, :s)';
+              Query.ParamByName('ref').AsInteger := 4;
+              Query.ParamByName('s').AsString := 'x';
+            end;
+            Query.ParamByName('g').AsUnicodeString := WideChar($00E4);
+            ErrorText := '';
+            try
+              Query.ExecSQL;
+            except
+              on E: EDBParadoxDMLValidationError do ErrorText := E.Message;
+            end;
+            CheckTrue(Pos('not verified for the table code page', ErrorText) > 0,
+              ErrorText);
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckInventory(True);
+            for K := 0 to 3 do
+            begin
+              Bytes := LoadTestFileBytes(MemberNames[K]);
+              CheckEquals(Length(Saved[K]), Length(Bytes));
+              CheckTrue(CompareMem(@Saved[K][0], @Bytes[0], Length(Bytes)));
+            end;
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+            for K := 1 to 4 do
+            begin
+              Query.ParamByName('id').AsInteger := K;
+              Query.Open;
+              if K = 4 then CheckTrue(Query.EOF)
+              else
+              begin
+                CheckFalse(Query.EOF);
+                case K of
+                  1: CheckEquals('ab', Query.FieldByName('GroupKey').AsString);
+                  2: CheckEquals('ok', Query.FieldByName('GroupKey').AsString);
+                  3: CheckEquals('ef', Query.FieldByName('GroupKey').AsString);
+                end;
+                Query.Next;
+                CheckTrue(Query.EOF);
+              end;
+              Query.Close;
+            end;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckInventory(True);
+            for K := 0 to 3 do
+            begin
+              Bytes := LoadTestFileBytes(MemberNames[K]);
+              CheckEquals(Length(Saved[K]), Length(Bytes));
+              CheckTrue(CompareMem(@Saved[K][0], @Bytes[0], Length(Bytes)));
+            end;
+          end;
+        finally
+          Query.Free;
+          Transaction.Free;
+          Connection.Free;
+          NameOffset := $78 + 4 * 6 + 4 + 261 +
+            Length('ID') + 1 + Length('Reference') + 1 +
+            Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+          FillChar(DatabaseTemplate[NameOffset], Length('ANSIINTL') + 1, 0);
+        end;
+      end;
+
+      procedure ExerciseExistingNonAsciiSQLDB;
+      var
+        Connection: TDBParadoxConnection;
+        Transaction: TSQLTransaction;
+        Query: TSQLQuery;
+        TestRows: TDBParadoxTableRows;
+        TestBuilder: IDBParadoxFamilyStageBuilder;
+        TestValidator: IDBParadoxFamilyValidator;
+        Saved: array[0..3] of TBytes;
+        Bytes, Key, ExpectedRow: TBytes;
+        TableFields: TDBParadoxFileFields;
+        TableRows: TDBParadoxFileRows;
+        EncodingCase, K, Size, PrimaryCount: Integer;
+        NameOffset: SizeInt;
+        TableSort, ErrorText, ExpectedSort: string;
+        RawByte: Byte;
+      begin
+        for EncodingCase := 0 to 1 do
+        begin
+          NameOffset := $78 + 4 * 6 + 4 + 261 +
+            Length('ID') + 1 + Length('Reference') + 1 +
+            Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+          if EncodingCase = 0 then ExpectedSort := 'ANSIINTL'
+          else ExpectedSort := 'intl850';
+          WriteAscii(DatabaseTemplate, NameOffset, AnsiString(ExpectedSort));
+          TestRows := [['1', '1', WideChar($00E4), 'x'],
+            ['2', '2', 'cd', 'y'], ['3', '3', 'ef', 'x']];
+          if EncodingCase = 0 then RawByte := $E4
+          else
+          begin
+            RawByte := $84;
+            // The builder encodes CP1252; U+201E supplies CP850's $84 byte.
+            TestRows[0][2] := WideChar($201E);
+          end;
+          TestBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+            DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, Indexes);
+          TestValidator := TDBParadoxSecondaryFamilyValidator.Create(
+            DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, Indexes);
+          TDBParadoxFamilyPublisher.Publish(MemberNames[0], TestBuilder,
+            TestValidator);
+          TestBuilder := nil;
+          TestValidator := nil;
+          CheckInventory(True);
+          for K := 0 to 3 do
+            Saved[K] := LoadTestFileBytes(MemberNames[K]);
+          ReadDBParadoxTable(MemberNames[0], TableFields, TableRows, Size,
+            PrimaryCount, TableSort);
+          CheckEquals(ExpectedSort, TableSort);
+          CheckEquals(3, Length(TableRows));
+          ExpectedRow := [$80,0,0,1, $80,0,0,1, RawByte,0,0,0, Ord('x'),0];
+          CheckEquals(14, Length(TableRows[0].Data));
+          CheckTrue(CompareMem(@ExpectedRow[0], @TableRows[0].Data[0], 14));
+          Bytes := LoadTestFileBytes(MemberNames[2]);
+          CheckEquals($1000, Length(Bytes));
+          Key := [$80,0,0,1, RawByte,0,0,0, Ord('x'),0, $80,0,0,1];
+          CheckTrue(CompareMem(@Key[0], @Bytes[$806], Length(Key)));
+
+          Connection := TDBParadoxConnection.Create(nil);
+          Transaction := TSQLTransaction.Create(nil);
+          Query := TSQLQuery.Create(nil);
+          try
+            Connection.DatabaseName := Directory;
+            Connection.Transaction := Transaction;
+            Transaction.Database := Connection;
+            Transaction.Options := [stoExplicitStart];
+            Query.SQLConnection := Connection;
+            Query.SQLTransaction := Transaction;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 1;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+            Query.Next;
+            CheckTrue(Query.EOF);
+            Query.Close;
+            Transaction.Rollback;
+            Connection.Connected := False;
+
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+            Query.ParamByName('s').AsString := 'z';
+            Query.ParamByName('id').AsInteger := 2;
+            ErrorText := '';
+            try
+              Query.ExecSQL;
+            except
+              on E: EDBParadoxUnsupportedFeature do ErrorText := E.Message;
+            end;
+            if EncodingCase = 1 then
+            begin
+              CheckTrue(Pos('field values that cannot be rebuilt losslessly',
+                ErrorText) > 0, ErrorText);
+              Transaction.Rollback;
+            end
+            else
+            begin
+              CheckEquals('', ErrorText);
+              CheckEquals(1, Query.RowsAffected);
+              Transaction.Commit;
+            end;
+            Connection.Connected := False;
+            CheckInventory(True);
+            if EncodingCase = 1 then
+              for K := 0 to 3 do
+              begin
+                Bytes := LoadTestFileBytes(MemberNames[K]);
+                CheckEquals(Length(Saved[K]), Length(Bytes));
+                CheckTrue(CompareMem(@Saved[K][0], @Bytes[0], Length(Bytes)));
+              end
+            else
+            begin
+              ReadDBParadoxTable(MemberNames[0], TableFields, TableRows, Size,
+                PrimaryCount, TableSort);
+              CheckEquals('ANSIINTL', TableSort);
+              CheckEquals(3, Length(TableRows));
+              for K := 0 to 2 do
+                CheckEquals(14, Length(TableRows[K].Data));
+              ExpectedRow := [$80,0,0,1, $80,0,0,1, $E4,0,0,0, Ord('x'),0];
+              CheckTrue(CompareMem(@ExpectedRow[0], @TableRows[0].Data[0], 14));
+              ExpectedRow := [$80,0,0,2, $80,0,0,2,
+                Ord('c'),Ord('d'),0,0, Ord('z'),0];
+              CheckTrue(CompareMem(@ExpectedRow[0], @TableRows[1].Data[0], 14));
+              ExpectedRow := [$80,0,0,3, $80,0,0,3,
+                Ord('e'),Ord('f'),0,0, Ord('x'),0];
+              CheckTrue(CompareMem(@ExpectedRow[0], @TableRows[2].Data[0], 14));
+              Bytes := LoadTestFileBytes(MemberNames[1]);
+              CheckEquals($1000, Length(Bytes));
+              Key := [$80,0,0,1, $80,1, $80,3, $80,0];
+              CheckTrue(CompareMem(@Key[0], @Bytes[$806], Length(Key)));
+              Bytes := LoadTestFileBytes(MemberNames[2]);
+              CheckEquals($1000, Length(Bytes));
+              Key := [$80,0,0,1, $E4,0,0,0, Ord('x'),0, $80,0,0,1, $80,1,
+                $80,0,0,2, Ord('c'),Ord('d'),0,0, Ord('z'),0, $80,0,0,2, $80,1,
+                $80,0,0,3, Ord('e'),Ord('f'),0,0, Ord('x'),0, $80,0,0,3, $80,1];
+              CheckTrue(CompareMem(@Key[0], @Bytes[$806], Length(Key)));
+              Bytes := LoadTestFileBytes(MemberNames[3]);
+              CheckEquals($1000, Length(Bytes));
+              Key := [$80,0,0,1, $E4,0,0,0, Ord('x'),0, $80,0,0,1,
+                $80,1, $80,3, $80,0];
+              CheckTrue(CompareMem(@Key[0], @Bytes[$806], Length(Key)));
+              for K := 0 to 3 do
+                Saved[K] := LoadTestFileBytes(MemberNames[K]);
+            end;
+
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT ID, GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 1;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+            Query.Close;
+            Query.ParamByName('id').AsInteger := 2;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            if EncodingCase = 0 then
+              CheckEquals('z', Query.FieldByName('Suffix').AsString)
+            else
+              CheckEquals('y', Query.FieldByName('Suffix').AsString);
+            Query.Close;
+            if EncodingCase = 0 then
+            begin
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'q';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+            end;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckInventory(True);
+            for K := 0 to 3 do
+            begin
+              Bytes := LoadTestFileBytes(MemberNames[K]);
+              CheckEquals(Length(Saved[K]), Length(Bytes));
+              CheckTrue(CompareMem(@Saved[K][0], @Bytes[0], Length(Bytes)));
+            end;
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT Suffix FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 2;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            if EncodingCase = 0 then
+              CheckEquals('z', Query.FieldByName('Suffix').AsString)
+            else
+              CheckEquals('y', Query.FieldByName('Suffix').AsString);
+            Query.Close;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckInventory(True);
+            for K := 0 to 3 do
+            begin
+              Bytes := LoadTestFileBytes(MemberNames[K]);
+              CheckEquals(Length(Saved[K]), Length(Bytes));
+              CheckTrue(CompareMem(@Saved[K][0], @Bytes[0], Length(Bytes)));
+            end;
+          finally
+            Query.Free;
+            Transaction.Free;
+            Connection.Free;
+            TestValidator := nil;
+            NameOffset := $78 + 4 * 6 + 4 + 261 +
+              Length('ID') + 1 + Length('Reference') + 1 +
+              Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+            FillChar(DatabaseTemplate[NameOffset], Length('ANSIINTL') + 1, 0);
+          end;
+        end;
+      end;
+
+      procedure ExerciseExistingNonAsciiMultiblock;
+      var
+        Connection: TDBParadoxConnection;
+        Transaction: TSQLTransaction;
+        Query: TSQLQuery;
+        TestRows: TDBParadoxTableRows;
+        TestBuilder: IDBParadoxFamilyStageBuilder;
+        TestValidator: IDBParadoxFamilyValidator;
+        Saved: array[0..3] of TBytes;
+        Bytes: TBytes;
+        EncodingCase, K: Integer;
+        NameOffset: SizeInt;
+        ErrorText, ExpectedSort: string;
+        RawByte: Byte;
+
+        procedure CheckFamily(Updated: Boolean);
+        var
+          TableFields: TDBParadoxFileFields;
+          TableRows: TDBParadoxFileRows;
+          Px, Xg, Yg, Key, Row: TBytes;
+          Size, PrimaryCount, N, BlockIndex, BlockCount, Offset, Entry: Integer;
+          G1, G2, S: Byte;
+          SortOrder: string;
+
+          procedure KeyParts(ID: Integer);
+          begin
+            G1 := Ord('a'); G2 := Ord('b'); S := Ord('x');
+            if ID = 199 then
+            begin
+              G1 := RawByte;
+              G2 := 0;
+            end;
+            if Updated and (ID = 1) then S := Ord('z');
+          end;
+
+          function MakeKey(ID: Integer): TBytes;
+          begin
+            KeyParts(ID);
+            Result := [$80,0,0,Byte(ID), G1,G2,0,0, S,0,
+              $80,0,0,Byte(ID)];
+          end;
+
+        begin
+          CheckInventory(True);
+          ReadDBParadoxTable(MemberNames[0], TableFields, TableRows, Size,
+            PrimaryCount, SortOrder);
+          CheckEquals(ExpectedSort, SortOrder);
+          CheckEquals(14, Size);
+          CheckEquals(200, Length(TableRows));
+          for N := 1 to 200 do
+          begin
+            KeyParts(N);
+            Row := [$80,0,0,Byte(N), $80,0,0,Byte(N), G1,G2,0,0, S,0];
+            CheckEquals(14, Length(TableRows[N - 1].Data));
+            CheckTrue(CompareMem(@Row[0], @TableRows[N - 1].Data[0], 14));
+            CheckEquals(((N - 1) div 144) + 1, TableRows[N - 1].BlockNumber);
+          end;
+          Px := LoadTestFileBytes(MemberNames[1]);
+          CheckEquals($1000, Length(Px));
+          Key := [$80,0,0,1, $80,1, $80,144, $80,0,
+            $80,0,0,145, $80,2, $80,56, $80,0];
+          CheckTrue(CompareMem(@Key[0], @Px[$806], Length(Key)));
+          Xg := LoadTestFileBytes(MemberNames[2]);
+          Yg := LoadTestFileBytes(MemberNames[3]);
+          CheckEquals($2000, Length(Xg));
+          CheckEquals($1000, Length(Yg));
+          CheckEquals(3, Integer(Xg[$0C]));
+          CheckEquals(3, Integer(Yg[6]));
+          CheckEquals(1, Integer(Yg[$20]));
+          for BlockIndex := 0 to 2 do
+          begin
+            BlockCount := 82;
+            if BlockIndex = 2 then BlockCount := 36;
+            Offset := $800 + BlockIndex * $800;
+            CheckEquals((BlockCount - 1) * 16,
+              Integer(Xg[Offset + 4]) + (Integer(Xg[Offset + 5]) shl 8));
+            for N := 0 to BlockCount - 1 do
+            begin
+              Entry := BlockIndex * 82 + N + 1;
+              Key := MakeKey(Entry);
+              CheckTrue(CompareMem(@Key[0], @Xg[Offset + 6 + N * 16], 14));
+              CheckEquals($80, Integer(Xg[Offset + 20 + N * 16]));
+              CheckEquals(((Entry - 1) div 144) + 1,
+                Integer(Xg[Offset + 21 + N * 16]));
+            end;
+            Key := MakeKey(BlockIndex * 82 + 1);
+            Offset := $806 + BlockIndex * 20;
+            CheckTrue(CompareMem(@Key[0], @Yg[Offset], 14));
+            CheckEquals($80, Integer(Yg[Offset + 14]));
+            CheckEquals(BlockIndex + 1, Integer(Yg[Offset + 15]));
+            CheckEquals($80, Integer(Yg[Offset + 16]));
+            CheckEquals(BlockCount, Integer(Yg[Offset + 17]));
+            CheckEquals($80, Integer(Yg[Offset + 18]));
+            CheckEquals(0, Integer(Yg[Offset + 19]));
+          end;
+        end;
+
+        procedure CheckSaved;
+        var
+          J: Integer;
+        begin
+          CheckInventory(True);
+          for J := 0 to 3 do
+          begin
+            Bytes := LoadTestFileBytes(MemberNames[J]);
+            CheckEquals(Length(Saved[J]), Length(Bytes));
+            CheckTrue(CompareMem(@Saved[J][0], @Bytes[0], Length(Bytes)));
+          end;
+        end;
+
+      begin
+        for EncodingCase := 0 to 1 do
+        begin
+          NameOffset := $78 + 4 * 6 + 4 + 261 +
+            Length('ID') + 1 + Length('Reference') + 1 +
+            Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+          if EncodingCase = 0 then
+          begin
+            ExpectedSort := 'ANSIINTL';
+            RawByte := $E4;
+          end
+          else
+          begin
+            ExpectedSort := 'intl850';
+            RawByte := $84;
+          end;
+          WriteAscii(DatabaseTemplate, NameOffset, AnsiString(ExpectedSort));
+          SetLength(TestRows, 200);
+          for K := 0 to 199 do
+            TestRows[K] := [UnicodeString(IntToStr(200 - K)),
+              UnicodeString(IntToStr(200 - K)), 'ab', 'x'];
+          if EncodingCase = 0 then TestRows[1][2] := WideChar($00E4)
+          else TestRows[1][2] := WideChar($201E);
+          TestBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+            DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, Indexes);
+          TestValidator := TDBParadoxSecondaryFamilyValidator.Create(
+            DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, Indexes);
+          TDBParadoxFamilyPublisher.Publish(MemberNames[0], TestBuilder, TestValidator);
+          TestBuilder := nil;
+          TestValidator := nil;
+          CheckFamily(False);
+          for K := 0 to 3 do
+            Saved[K] := LoadTestFileBytes(MemberNames[K]);
+          Connection := TDBParadoxConnection.Create(nil);
+          Transaction := TSQLTransaction.Create(nil);
+          Query := TSQLQuery.Create(nil);
+          try
+            Connection.DatabaseName := Directory;
+            Connection.Transaction := Transaction;
+            Transaction.Database := Connection;
+            Transaction.Options := [stoExplicitStart];
+            Query.SQLConnection := Connection;
+            Query.SQLTransaction := Transaction;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 199;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+            Query.Next;
+            CheckTrue(Query.EOF);
+            Query.Close;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckSaved;
+
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+            Query.ParamByName('s').AsString := 'z';
+            Query.ParamByName('id').AsInteger := 1;
+            ErrorText := '';
+            try
+              Query.ExecSQL;
+            except
+              on E: EDBParadoxUnsupportedFeature do ErrorText := E.Message;
+            end;
+            if EncodingCase = 1 then
+            begin
+              CheckTrue(Pos('field values that cannot be rebuilt losslessly',
+                ErrorText) > 0, ErrorText);
+              Transaction.Rollback;
+            end
+            else
+            begin
+              CheckEquals('', ErrorText);
+              CheckEquals(1, Query.RowsAffected);
+              Transaction.Commit;
+            end;
+            Connection.Connected := False;
+            if EncodingCase = 1 then CheckSaved;
+            CheckFamily(EncodingCase = 0);
+            for K := 0 to 3 do
+              Saved[K] := LoadTestFileBytes(MemberNames[K]);
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT ID, GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 199;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+            Query.Close;
+            Query.ParamByName('id').AsInteger := 1;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            if EncodingCase = 0 then
+              CheckEquals('z', Query.FieldByName('Suffix').AsString)
+            else
+              CheckEquals('x', Query.FieldByName('Suffix').AsString);
+            Query.Close;
+            if EncodingCase = 0 then
+            begin
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'q';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+            end;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckSaved;
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT Suffix FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 2;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckEquals('x', Query.FieldByName('Suffix').AsString);
+            Query.Close;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckSaved;
+          finally
+            Query.Free;
+            Transaction.Free;
+            Connection.Free;
+            TestValidator := nil;
+            NameOffset := $78 + 4 * 6 + 4 + 261 +
+              Length('ID') + 1 + Length('Reference') + 1 +
+              Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+            FillChar(DatabaseTemplate[NameOffset], Length('ANSIINTL') + 1, 0);
+          end;
+        end;
+      end;
+
+      procedure ExerciseNonIndexedNonAscii;
+      var
+        Connection: TDBParadoxConnection;
+        Transaction: TSQLTransaction;
+        Query: TSQLQuery;
+        TestRows: TDBParadoxTableRows;
+        TestIndexes: TDBParadoxSecondaryFamilyIndexes;
+        TestBuilder: IDBParadoxFamilyStageBuilder;
+        TestValidator: IDBParadoxFamilyValidator;
+        DataTemplate, TreeTemplate, Bytes: TBytes;
+        Saved: array[0..3] of TBytes;
+        NameOffset: SizeInt;
+        EncodingCase, K: Integer;
+        ExpectedSort, ErrorText: string;
+        RawByte: Byte;
+
+        procedure CheckFamily(Updated: Boolean);
+        var
+          TableFields: TDBParadoxFileFields;
+          TableRows: TDBParadoxFileRows;
+          Px, XgBytes, YgBytes, Expected: TBytes;
+          Size, PrimaryCount, N: Integer;
+          SortOrder: string;
+          S, IndexSuffix: Byte;
+        begin
+          CheckInventory(True);
+          ReadDBParadoxTable(MemberNames[0], TableFields, TableRows, Size,
+            PrimaryCount, SortOrder);
+          CheckEquals(ExpectedSort, SortOrder);
+          CheckEquals(14, Size);
+          CheckEquals(3, Length(TableRows));
+          for N := 1 to 3 do
+          begin
+            S := Ord('x');
+            if Updated and (N = 1) then S := Ord('w');
+            if N = 2 then
+            begin
+              S := Ord('y');
+              if Updated then S := Ord('z');
+            end;
+            if N = 1 then
+              Expected := [$80,0,0,1, $80,0,0,1, RawByte,0,0,0, S,0]
+            else
+              Expected := [$80,0,0,Byte(N), $80,0,0,Byte(N),
+                Ord('a'),Ord('b'),0,0, S,0];
+            CheckEquals(14, Length(TableRows[N - 1].Data));
+            CheckTrue(CompareMem(@Expected[0], @TableRows[N - 1].Data[0], 14));
+          end;
+          Px := LoadTestFileBytes(MemberNames[1]);
+          XgBytes := LoadTestFileBytes(MemberNames[2]);
+          YgBytes := LoadTestFileBytes(MemberNames[3]);
+          CheckEquals($1000, Length(Px));
+          CheckEquals($1000, Length(XgBytes));
+          CheckEquals($1000, Length(YgBytes));
+          Expected := [$80,0,0,1, $80,1, $80,3, $80,0];
+          CheckTrue(CompareMem(@Expected[0], @Px[$806], Length(Expected)));
+          for N := 1 to 3 do
+          begin
+            IndexSuffix := Ord('x');
+            if Updated and (N = 1) then IndexSuffix := Ord('w');
+            if N = 2 then
+            begin
+              IndexSuffix := Ord('y');
+              if Updated then IndexSuffix := Ord('z');
+            end;
+            if Mode = 1 then Dec(IndexSuffix, 32);
+            Expected := [$80,0,0,Byte(N), IndexSuffix,0,
+              $80,0,0,Byte(N), $80,1];
+            CheckTrue(CompareMem(@Expected[0],
+              @XgBytes[$806 + (N - 1) * 12], Length(Expected)));
+          end;
+          IndexSuffix := Ord('x');
+          if Updated then IndexSuffix := Ord('w');
+          if Mode = 1 then Dec(IndexSuffix, 32);
+          Expected := [$80,0,0,1, IndexSuffix,0, $80,0,0,1,
+            $80,1, $80,3, $80,0];
+          CheckTrue(CompareMem(@Expected[0], @YgBytes[$806], Length(Expected)));
+        end;
+
+        procedure CheckSaved;
+        var
+          J: Integer;
+        begin
+          CheckInventory(True);
+          for J := 0 to 3 do
+          begin
+            Bytes := LoadTestFileBytes(MemberNames[J]);
+            CheckEquals(Length(Saved[J]), Length(Bytes));
+            CheckTrue(CompareMem(@Saved[J][0], @Bytes[0], Length(Bytes)));
+          end;
+        end;
+
+        procedure RejectNonAsciiParameter;
+        var
+          MessageText: string;
+        begin
+          Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+          Query.ParamByName('g').AsUnicodeString := WideChar($00E4);
+          Query.ParamByName('id').AsInteger := 3;
+          MessageText := '';
+          try
+            Query.ExecSQL;
+          except
+            on E: EDBParadoxDMLValidationError do MessageText := E.Message;
+          end;
+          CheckTrue(Pos('not verified for the table code page', MessageText) > 0,
+            MessageText);
+          CheckTrue(Transaction.Active);
+        end;
+
+        procedure ExerciseSecondFamily;
+        const
+          Ext: array[0..3] of string = ('.DB', '.PX', '.XG0', '.YG0');
+        var
+          OtherRows: TDBParadoxTableRows;
+          LocalBuilder: IDBParadoxFamilyStageBuilder;
+          LocalValidator: IDBParadoxFamilyValidator;
+          OtherName, MessageText: string;
+          OtherSaved: array[0..3] of TBytes;
+          A, J, N, Status: Integer;
+          EntryNames, ExpectedNames: TStringList;
+          Search: TSearchRec;
+          TableFields: TDBParadoxFileFields;
+          TableRows: TDBParadoxFileRows;
+          Size, PrimaryCount: Integer;
+          SortOrder: string;
+          Expected, Data: TBytes;
+          IndexSuffix: Byte;
+
+          procedure CheckBoth;
+          var
+            M: Integer;
+          begin
+            EntryNames := TStringList.Create;
+            ExpectedNames := TStringList.Create;
+            try
+              EntryNames.Sorted := True;
+              ExpectedNames.Sorted := True;
+              for M := 0 to 3 do
+              begin
+                ExpectedNames.Add('Synthetic' + Ext[M]);
+                ExpectedNames.Add('Other' + Ext[M]);
+              end;
+              ExpectedNames.Add('Synthetic.DB.dbparadox.lock');
+              ExpectedNames.Add('Other.DB.dbparadox.lock');
+              Status := FindFirst(IncludeTrailingPathDelimiter(Directory) + '*',
+                faAnyFile, Search);
+              if Status = 0 then
+              try
+                repeat
+                  if (Search.Name <> '.') and (Search.Name <> '..') then
+                    EntryNames.Add(Search.Name);
+                until FindNext(Search) <> 0;
+              finally
+                FindClose(Search);
+              end;
+              CheckEquals(ExpectedNames.Text, EntryNames.Text);
+              CheckEquals(0, Length(LoadTestFileBytes(
+                MemberNames[0] + '.dbparadox.lock')));
+              CheckEquals(0, Length(LoadTestFileBytes(
+                OtherName + '.dbparadox.lock')));
+              for M := 0 to 3 do
+              begin
+                Data := LoadTestFileBytes(MemberNames[M]);
+                CheckEquals(Length(Saved[M]), Length(Data));
+                CheckTrue(CompareMem(@Saved[M][0], @Data[0], Length(Data)));
+              end;
+            finally
+              ExpectedNames.Free;
+              EntryNames.Free;
+            end;
+          end;
+
+          procedure ExerciseNewTransactionFamily;
+          const
+            Names: array[0..1] of string = ('FirstSupported', 'NextSupported');
+          var
+            Before, After: array[0..1, 0..3] of TBytes;
+            Builder: IDBParadoxFamilyStageBuilder;
+            Validator: IDBParadoxFamilyValidator;
+            HeldLock: TDBParadoxFamilyLock;
+            FirstCommit, NextCommit, F, M, FindStatus: Integer;
+            BasePath, ErrorText, ExpectedSuffix: string;
+            Actual, Key: TBytes;
+            LocalFields: TDBParadoxFileFields;
+            LocalRows: TDBParadoxFileRows;
+            RecordSize, KeyCount: Integer;
+            OrderName: string;
+            SuffixByte: Byte;
+            FoundNames, WantedNames: TStringList;
+            Found: TSearchRec;
+
+            procedure CheckFamily(Family: Integer; const Suffixes: string);
+            var
+              Row: Integer;
+            begin
+              BasePath := IncludeTrailingPathDelimiter(Directory) + Names[Family];
+              ReadDBParadoxTable(BasePath + '.DB', LocalFields, LocalRows,
+                RecordSize, KeyCount, OrderName);
+              CheckEquals(14, RecordSize);
+              CheckEquals(3, Length(LocalRows));
+              for Row := 1 to 3 do
+              begin
+                SuffixByte := Ord(Suffixes[Row]);
+                Key := [$80,0,0,Byte(Row), $80,0,0,Byte(Row),
+                  Ord('a'),Ord('b'),0,0, SuffixByte,0];
+                CheckEquals(14, Length(LocalRows[Row-1].Data));
+                CheckTrue(CompareMem(@Key[0], @LocalRows[Row-1].Data[0], 14));
+              end;
+              Actual := LoadTestFileBytes(BasePath + '.PX');
+              CheckEquals($1000, Length(Actual));
+              Key := [$80,0,0,1, $80,1, $80,3, $80,0];
+              CheckTrue(CompareMem(@Key[0], @Actual[$806], Length(Key)));
+              Actual := LoadTestFileBytes(BasePath + '.XG0');
+              CheckEquals($1000, Length(Actual));
+              for Row := 1 to 3 do
+              begin
+                SuffixByte := Ord(Suffixes[Row]);
+                if Mode = 1 then Dec(SuffixByte, 32);
+                Key := [$80,0,0,Byte(Row), SuffixByte,0,
+                  $80,0,0,Byte(Row), $80,1];
+                CheckTrue(CompareMem(@Key[0],
+                  @Actual[$806 + (Row-1)*12], Length(Key)));
+              end;
+              Actual := LoadTestFileBytes(BasePath + '.YG0');
+              CheckEquals($1000, Length(Actual));
+              SuffixByte := Ord(Suffixes[1]);
+              if Mode = 1 then Dec(SuffixByte, 32);
+              Key := [$80,0,0,1, SuffixByte,0, $80,0,0,1,
+                $80,1, $80,3, $80,0];
+              CheckTrue(CompareMem(@Key[0], @Actual[$806], Length(Key)));
+            end;
+
+            procedure CheckAllNames(NextLockExists: Boolean);
+            var
+              F, M: Integer;
+            begin
+              FoundNames := TStringList.Create;
+              WantedNames := TStringList.Create;
+              try
+                FoundNames.Sorted := True;
+                WantedNames.Sorted := True;
+                for M := 0 to 3 do
+                begin
+                  WantedNames.Add('Synthetic' + Ext[M]);
+                  WantedNames.Add('Other' + Ext[M]);
+                  for F := 0 to 1 do WantedNames.Add(Names[F] + Ext[M]);
+                end;
+                WantedNames.Add('Synthetic.DB.dbparadox.lock');
+                WantedNames.Add('Other.DB.dbparadox.lock');
+                WantedNames.Add(Names[0] + '.DB.dbparadox.lock');
+                if NextLockExists then WantedNames.Add(Names[1] + '.DB.dbparadox.lock');
+                FindStatus := FindFirst(IncludeTrailingPathDelimiter(Directory) + '*',
+                  faAnyFile, Found);
+                if FindStatus = 0 then
+                try
+                  repeat
+                    if (Found.Name <> '.') and (Found.Name <> '..') then
+                      FoundNames.Add(Found.Name);
+                  until FindNext(Found) <> 0;
+                finally
+                  FindClose(Found);
+                end;
+                CheckEquals(WantedNames.Text, FoundNames.Text);
+              finally
+                WantedNames.Free;
+                FoundNames.Free;
+              end;
+            end;
+
+            procedure ExerciseChangedSnapshot;
+            var
+              Writer: TDBParadoxConnection;
+              WriterTransaction: TSQLTransaction;
+              WriterQuery: TSQLQuery;
+              Changed, FinalBytes: array[0..1, 0..3] of TBytes;
+              Reapplied: array[0..3] of TBytes;
+              Attempt, Family, Member: Integer;
+              ConflictText, Middle, FirstValue: string;
+              Current: TBytes;
+            begin
+              Writer := nil;
+              WriterTransaction := nil;
+              WriterQuery := nil;
+              try
+                Connection.Connected := True;
+                Transaction.StartTransaction;
+                Query.SQL.Text := 'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                Query.ParamByName('s').AsString := 'd';
+                Query.ParamByName('id').AsInteger := 1;
+                Query.ExecSQL;
+                CheckEquals(1, Query.RowsAffected);
+                Writer := TDBParadoxConnection.Create(nil);
+                WriterTransaction := TSQLTransaction.Create(nil);
+                WriterQuery := TSQLQuery.Create(nil);
+                Writer.DatabaseName := Directory;
+                Writer.Transaction := WriterTransaction;
+                WriterTransaction.Database := Writer;
+                WriterTransaction.Options := [stoExplicitStart];
+                WriterQuery.SQLConnection := Writer;
+                WriterQuery.SQLTransaction := WriterTransaction;
+                WriterTransaction.StartTransaction;
+                WriterQuery.SQL.Text :=
+                  'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                WriterQuery.ParamByName('s').AsString := 'c';
+                WriterQuery.ParamByName('id').AsInteger := 3;
+                WriterQuery.ExecSQL;
+                CheckEquals(1, WriterQuery.RowsAffected);
+                WriterTransaction.Commit;
+                Writer.Connected := False;
+                for Family := 0 to 1 do
+                  for Member := 0 to 3 do
+                    Changed[Family,Member] := LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[Family] + Ext[Member]);
+                for Attempt := 1 to 2 do
+                begin
+                  ConflictText := '';
+                  try
+                    Transaction.Commit;
+                  except
+                    on E: EDBParadoxProviderError do ConflictText := E.Message;
+                  end;
+                  CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                    ConflictText) > 0, ConflictText);
+                  CheckTrue(Transaction.Active);
+                  CheckAllNames(True);
+                  for Family := 0 to 1 do
+                    for Member := 0 to 3 do
+                    begin
+                      Current := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                        Names[Family] + Ext[Member]);
+                      CheckEquals(Length(Changed[Family,Member]), Length(Current));
+                      CheckTrue(CompareMem(@Changed[Family,Member][0],
+                        @Current[0], Length(Current)));
+                    end;
+                end;
+                Query.SQL.Text := 'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                Query.ParamByName('id').AsInteger := 1;
+                ConflictText := '';
+                try
+                  Query.Open;
+                except
+                  on E: EDBParadoxProviderError do ConflictText := E.Message;
+                end;
+                CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                  ConflictText) > 0, ConflictText);
+                CheckTrue(Transaction.Active);
+                Query.SQL.Text := 'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                Query.ParamByName('s').AsString := 'f';
+                Query.ParamByName('id').AsInteger := 1;
+                ConflictText := '';
+                try
+                  Query.ExecSQL;
+                except
+                  on E: EDBParadoxProviderError do ConflictText := E.Message;
+                end;
+                CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                  ConflictText) > 0, ConflictText);
+                CheckTrue(Transaction.Active);
+                Query.SQL.Text := 'UPDATE NextSupported SET Suffix = :s WHERE ID = :id';
+                Query.ParamByName('s').AsString := 'g';
+                Query.ParamByName('id').AsInteger := 1;
+                ConflictText := '';
+                try
+                  Query.ExecSQL;
+                except
+                  on E: EDBParadoxUnsupportedFeature do ConflictText := E.Message;
+                end;
+                CheckTrue(Pos('write transaction can modify only one table',
+                  ConflictText) > 0, ConflictText);
+                CheckTrue(Transaction.Active);
+                Transaction.Rollback;
+                CheckFalse(Transaction.Active);
+                for Family := 0 to 1 do
+                  for Member := 0 to 3 do
+                  begin
+                    Current := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      Names[Family] + Ext[Member]);
+                    CheckEquals(Length(Changed[Family,Member]), Length(Current));
+                    CheckTrue(CompareMem(@Changed[Family,Member][0],
+                      @Current[0], Length(Current)));
+                  end;
+                CheckTrue(Connection.Connected);
+                Transaction.StartTransaction;
+                Query.SQL.Text := 'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                Query.ParamByName('id').AsInteger := 3;
+                Query.Open;
+                CheckFalse(Query.EOF);
+                CheckEquals('c', Query.FieldByName('Suffix').AsString);
+                Query.Close;
+                Query.SQL.Text := 'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                Query.ParamByName('s').AsString := 'd';
+                Query.ParamByName('id').AsInteger := 1;
+                Query.ExecSQL;
+                CheckEquals(1, Query.RowsAffected);
+                Query.SQL.Text := 'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                Query.ParamByName('id').AsInteger := 1;
+                Query.Open;
+                CheckFalse(Query.EOF);
+                CheckEquals('d', Query.FieldByName('Suffix').AsString);
+                Query.Close;
+                Query.ParamByName('id').AsInteger := 3;
+                Query.Open;
+                CheckFalse(Query.EOF);
+                CheckEquals('c', Query.FieldByName('Suffix').AsString);
+                Query.Close;
+                if FirstCommit = 0 then Transaction.Rollback else Transaction.Commit;
+                CheckFalse(Transaction.Active);
+                for Member := 0 to 3 do
+                begin
+                  Reapplied[Member] := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + Names[0] + Ext[Member]);
+                  if FirstCommit = 0 then
+                  begin
+                    CheckEquals(Length(Changed[0,Member]), Length(Reapplied[Member]));
+                    CheckTrue(CompareMem(@Changed[0,Member][0], @Reapplied[Member][0],
+                      Length(Reapplied[Member])));
+                  end;
+                end;
+                CheckTrue(Connection.Connected);
+                Transaction.StartTransaction;
+                Query.SQL.Text := 'UPDATE NextSupported SET Suffix = :s WHERE ID = :id';
+                Query.ParamByName('s').AsString := 'e';
+                Query.ParamByName('id').AsInteger := 1;
+                Query.ExecSQL;
+                CheckEquals(1, Query.RowsAffected);
+                if NextCommit = 0 then Transaction.Rollback else Transaction.Commit;
+                Connection.Connected := False;
+                for Family := 0 to 1 do
+                  for Member := 0 to 3 do
+                    FinalBytes[Family,Member] := LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[Family] + Ext[Member]);
+                Connection.Connected := True;
+                Transaction.StartTransaction;
+                Query.SQL.Text := 'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                Query.ParamByName('id').AsInteger := 1;
+                Query.Open;
+                CheckFalse(Query.EOF);
+                if FirstCommit = 0 then CheckEquals('x', Query.FieldByName('Suffix').AsString)
+                else CheckEquals('d', Query.FieldByName('Suffix').AsString);
+                Query.Close;
+                Query.ParamByName('id').AsInteger := 3;
+                Query.Open;
+                CheckFalse(Query.EOF);
+                CheckEquals('c', Query.FieldByName('Suffix').AsString);
+                Query.Close;
+                Query.SQL.Text := 'SELECT Suffix FROM NextSupported WHERE ID = :id';
+                Query.ParamByName('id').AsInteger := 1;
+                Query.Open;
+                CheckFalse(Query.EOF);
+                if NextCommit = 0 then CheckEquals('x', Query.FieldByName('Suffix').AsString)
+                else CheckEquals('e', Query.FieldByName('Suffix').AsString);
+                Query.Close;
+                Transaction.Rollback;
+                Connection.Connected := False;
+                Middle := 'y';
+                FirstValue := 'x';
+                if FirstCommit = 1 then Middle := 'a';
+                if FirstCommit = 1 then FirstValue := 'd';
+                CheckFamily(0, FirstValue + Middle + 'c');
+                Middle := 'y';
+                FirstValue := 'x';
+                if NextCommit = 1 then
+                begin
+                  Middle := 'b';
+                  FirstValue := 'e';
+                end;
+                CheckFamily(1, FirstValue + Middle + 'x');
+                for Family := 0 to 1 do
+                  for Member := 0 to 3 do
+                  begin
+                    Current := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      Names[Family] + Ext[Member]);
+                    CheckEquals(Length(FinalBytes[Family,Member]), Length(Current));
+                    CheckTrue(CompareMem(@FinalBytes[Family,Member][0],
+                      @Current[0], Length(Current)));
+                    if Family = 0 then
+                    begin
+                      CheckEquals(Length(Reapplied[Member]), Length(Current));
+                      CheckTrue(CompareMem(@Reapplied[Member][0],
+                        @Current[0], Length(Current)));
+                    end
+                    else if NextCommit = 0 then
+                    begin
+                      CheckEquals(Length(Changed[Family,Member]), Length(Current));
+                      CheckTrue(CompareMem(@Changed[Family,Member][0],
+                        @Current[0], Length(Current)));
+                    end;
+                  end;
+                for Member := 0 to 3 do
+                begin
+                  Current := LoadTestFileBytes(MemberNames[Member]);
+                  CheckEquals(Length(Saved[Member]), Length(Current));
+                  CheckTrue(CompareMem(@Saved[Member][0], @Current[0], Length(Current)));
+                  Current := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                    'Other' + Ext[Member]);
+                  CheckEquals(Length(OtherSaved[Member]), Length(Current));
+                  CheckTrue(CompareMem(@OtherSaved[Member][0], @Current[0], Length(Current)));
+                end;
+                for Family := 0 to 1 do
+                  CheckEquals(0, Length(LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + Names[Family] +
+                    '.DB.dbparadox.lock')));
+                CheckEquals(0, Length(LoadTestFileBytes(MemberNames[0] + '.dbparadox.lock')));
+                CheckEquals(0, Length(LoadTestFileBytes(OtherName + '.dbparadox.lock')));
+                CheckAllNames(True);
+              finally
+                WriterQuery.Free;
+                if Assigned(WriterTransaction) and WriterTransaction.Active then
+                  WriterTransaction.Rollback;
+                WriterTransaction.Free;
+                Writer.Free;
+              end;
+            end;
+
+            procedure ExercisePublishBoundary;
+            var
+              Boundary: TTestBoundaryConnection;
+              BoundaryTransaction: TSQLTransaction;
+              BoundaryQuery: TSQLQuery;
+              BoundaryWriter: TTestBoundaryWriter;
+              NextBefore: array[0..3] of TBytes;
+              Item: Integer;
+              ErrorMessage, Middle, FirstValue: string;
+              Bytes: TBytes;
+
+              procedure CheckBoundaryImages;
+              var
+                I: Integer;
+              begin
+                CheckAllNames(True);
+                for I := 0 to 3 do
+                begin
+                  Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                    Names[0] + Ext[I]);
+                  CheckEquals(Length(BoundaryWriter.CommittedFiles[I]), Length(Bytes));
+                  CheckTrue(CompareMem(@BoundaryWriter.CommittedFiles[I][0],
+                    @Bytes[0], Length(Bytes)));
+                  Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                    Names[1] + Ext[I]);
+                  CheckEquals(Length(NextBefore[I]), Length(Bytes));
+                  CheckTrue(CompareMem(@NextBefore[I][0], @Bytes[0], Length(Bytes)));
+                  Bytes := LoadTestFileBytes(MemberNames[I]);
+                  CheckEquals(Length(Saved[I]), Length(Bytes));
+                  CheckTrue(CompareMem(@Saved[I][0], @Bytes[0], Length(Bytes)));
+                  Bytes := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                    'Other' + Ext[I]);
+                  CheckEquals(Length(OtherSaved[I]), Length(Bytes));
+                  CheckTrue(CompareMem(@OtherSaved[I][0], @Bytes[0], Length(Bytes)));
+                end;
+              end;
+
+            begin
+              Boundary := nil;
+              BoundaryTransaction := nil;
+              BoundaryQuery := nil;
+              BoundaryWriter := nil;
+              try
+                for Item := 0 to 3 do
+                  NextBefore[Item] := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + Names[1] + Ext[Item]);
+                Boundary := TTestBoundaryConnection.Create(nil);
+                BoundaryTransaction := TSQLTransaction.Create(nil);
+                BoundaryQuery := TSQLQuery.Create(nil);
+                BoundaryWriter := TTestBoundaryWriter.Create;
+                BoundaryWriter.Directory := Directory;
+                Boundary.DatabaseName := Directory;
+                Boundary.Transaction := BoundaryTransaction;
+                BoundaryTransaction.Database := Boundary;
+                BoundaryTransaction.Options := [stoExplicitStart];
+                BoundaryQuery.SQLConnection := Boundary;
+                BoundaryQuery.SQLTransaction := BoundaryTransaction;
+                BoundaryTransaction.StartTransaction;
+                BoundaryQuery.SQL.Text :=
+                  'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                BoundaryQuery.ParamByName('s').AsString := 'i';
+                BoundaryQuery.ParamByName('id').AsInteger := 1;
+                BoundaryQuery.ExecSQL;
+                CheckEquals(1, BoundaryQuery.RowsAffected);
+                Boundary.BeforePublish := @BoundaryWriter.CommitAtBoundary;
+                ErrorMessage := '';
+                try
+                  BoundaryTransaction.Commit;
+                except
+                  on E: EDBParadoxPublicationError do ErrorMessage := E.Message;
+                end;
+                CheckTrue(BoundaryWriter.Called);
+                CheckTrue(BoundaryWriter.Committed);
+                CheckEquals(1, Boundary.BoundaryCount);
+                CheckTrue(Pos('differs from the transaction snapshot',
+                  ErrorMessage) > 0, ErrorMessage);
+                CheckTrue(BoundaryTransaction.Active);
+                CheckBoundaryImages;
+                ErrorMessage := '';
+                try
+                  BoundaryTransaction.Commit;
+                except
+                  on E: EDBParadoxProviderError do ErrorMessage := E.Message;
+                end;
+                CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                  ErrorMessage) > 0, ErrorMessage);
+                CheckEquals(1, Boundary.BoundaryCount);
+                CheckTrue(BoundaryTransaction.Active);
+                CheckBoundaryImages;
+                BoundaryQuery.SQL.Text :=
+                  'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                BoundaryQuery.ParamByName('id').AsInteger := 1;
+                ErrorMessage := '';
+                try
+                  BoundaryQuery.Open;
+                except
+                  on E: EDBParadoxProviderError do ErrorMessage := E.Message;
+                end;
+                CheckTrue(Pos('table family changed after the DBParadox transaction snapshot',
+                  ErrorMessage) > 0, ErrorMessage);
+                CheckTrue(BoundaryTransaction.Active);
+                BoundaryTransaction.Rollback;
+                CheckFalse(BoundaryTransaction.Active);
+                CheckBoundaryImages;
+                Boundary.Connected := False;
+                Boundary.Connected := True;
+                BoundaryTransaction.StartTransaction;
+                BoundaryQuery.SQL.Text :=
+                  'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                BoundaryQuery.ParamByName('id').AsInteger := 1;
+                BoundaryQuery.Open;
+                CheckFalse(BoundaryQuery.EOF);
+                if FirstCommit = 0 then
+                  CheckEquals('x', BoundaryQuery.FieldByName('Suffix').AsString)
+                else CheckEquals('d', BoundaryQuery.FieldByName('Suffix').AsString);
+                BoundaryQuery.Close;
+                BoundaryQuery.ParamByName('id').AsInteger := 3;
+                BoundaryQuery.Open;
+                CheckFalse(BoundaryQuery.EOF);
+                CheckEquals('h', BoundaryQuery.FieldByName('Suffix').AsString);
+                BoundaryQuery.Close;
+                BoundaryTransaction.Rollback;
+                Boundary.Connected := False;
+                Middle := 'y';
+                FirstValue := 'x';
+                if FirstCommit = 1 then
+                begin
+                  Middle := 'a';
+                  FirstValue := 'd';
+                end;
+                CheckFamily(0, FirstValue + Middle + 'h');
+                Middle := 'y';
+                FirstValue := 'x';
+                if NextCommit = 1 then
+                begin
+                  Middle := 'b';
+                  FirstValue := 'e';
+                end;
+                CheckFamily(1, FirstValue + Middle + 'x');
+                CheckBoundaryImages;
+                for Item := 0 to 1 do
+                  CheckEquals(0, Length(LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + Names[Item] +
+                    '.DB.dbparadox.lock')));
+                CheckEquals(0, Length(LoadTestFileBytes(MemberNames[0] + '.dbparadox.lock')));
+                CheckEquals(0, Length(LoadTestFileBytes(OtherName + '.dbparadox.lock')));
+              finally
+                if Assigned(Boundary) then Boundary.BeforePublish := nil;
+                BoundaryQuery.Free;
+                if Assigned(BoundaryTransaction) and BoundaryTransaction.Active then
+                  BoundaryTransaction.Rollback;
+                BoundaryTransaction.Free;
+                Boundary.Free;
+                BoundaryWriter.Free;
+              end;
+            end;
+
+          begin
+            for FirstCommit := 0 to 1 do
+              for NextCommit := 0 to 1 do
+              begin
+                HeldLock := nil;
+                try
+                  for F := 0 to 1 do
+                  begin
+                    Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+                      DatabaseTemplate, PrimaryTemplate, Fields, 0, OtherRows,
+                      TestIndexes);
+                    Builder.BeginBuild(Directory, Names[F],
+                      ['.DB', '.PX', '.XG0', '.YG0']);
+                    for M := 0 to 3 do
+                      Builder.BuildMember(Directory, Names[F], Ext[M]);
+                    Builder.EndBuild;
+                    Builder.AbortBuild;
+                    Builder := nil;
+                    Validator := TDBParadoxSecondaryFamilyValidator.Create(
+                      DatabaseTemplate, PrimaryTemplate, Fields, 0, OtherRows,
+                      TestIndexes);
+                    Validator.Validate(Directory, Names[F],
+                      ['.DB', '.PX', '.XG0', '.YG0']);
+                    Validator := nil;
+                    for M := 0 to 3 do
+                      Before[F,M] := LoadTestFileBytes(
+                        IncludeTrailingPathDelimiter(Directory) + Names[F] + Ext[M]);
+                  end;
+                  Connection.Connected := True;
+                  Transaction.StartTransaction;
+                  Query.SQL.Text := 'UPDATE FirstSupported SET Suffix = :s WHERE ID = :id';
+                  Query.ParamByName('s').AsString := 'a';
+                  Query.ParamByName('id').AsInteger := 2;
+                  Query.ExecSQL;
+                  CheckEquals(1, Query.RowsAffected);
+                  Query.SQL.Text := 'UPDATE NextSupported SET Suffix = :s WHERE ID = :id';
+                  Query.ParamByName('s').AsString := 'b';
+                  Query.ParamByName('id').AsInteger := 2;
+                  ErrorText := '';
+                  try
+                    Query.ExecSQL;
+                  except
+                    on E: EDBParadoxUnsupportedFeature do ErrorText := E.Message;
+                  end;
+                  CheckTrue(Pos('write transaction can modify only one table',
+                    ErrorText) > 0, ErrorText);
+                  CheckTrue(Transaction.Active);
+                  HeldLock := TDBParadoxFamilyLock.Create(
+                    IncludeTrailingPathDelimiter(Directory) + Names[0] + '.DB');
+                  ErrorText := '';
+                  try
+                    Transaction.Commit;
+                  except
+                    on E: EDBParadoxFamilyLockError do ErrorText := E.Message;
+                  end;
+                  CheckTrue(Pos('DBParadox family lock', ErrorText) > 0, ErrorText);
+                  CheckTrue(Transaction.Active);
+                  CheckAllNames(False);
+                  for F := 0 to 1 do
+                    for M := 0 to 3 do
+                    begin
+                      Actual := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                        Names[F] + Ext[M]);
+                      CheckEquals(Length(Before[F,M]), Length(Actual));
+                      CheckTrue(CompareMem(@Before[F,M][0], @Actual[0], Length(Actual)));
+                    end;
+                  Query.SQL.Text := 'UPDATE NextSupported SET Suffix = :s WHERE ID = :id';
+                  Query.ParamByName('s').AsString := 'b';
+                  Query.ParamByName('id').AsInteger := 2;
+                  ErrorText := '';
+                  try
+                    Query.ExecSQL;
+                  except
+                    on E: EDBParadoxUnsupportedFeature do ErrorText := E.Message;
+                  end;
+                  CheckTrue(Pos('write transaction can modify only one table',
+                    ErrorText) > 0, ErrorText);
+                  CheckTrue(Transaction.Active);
+                  FreeAndNil(HeldLock);
+                  Query.SQL.Text := 'SELECT Suffix FROM FirstSupported WHERE ID = :id';
+                  Query.ParamByName('id').AsInteger := 2;
+                  Query.Open;
+                  CheckFalse(Query.EOF);
+                  CheckEquals('a', Query.FieldByName('Suffix').AsString);
+                  Query.Close;
+                  if FirstCommit = 0 then Transaction.Rollback else Transaction.Commit;
+                  CheckFalse(Transaction.Active);
+                  CheckTrue(Connection.Connected);
+                  for M := 0 to 3 do
+                  begin
+                    Actual := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      Names[1] + Ext[M]);
+                    CheckEquals(Length(Before[1,M]), Length(Actual));
+                    CheckTrue(CompareMem(@Before[1,M][0], @Actual[0], Length(Actual)));
+                  end;
+                  Transaction.StartTransaction;
+                  Query.SQL.Text := 'UPDATE NextSupported SET Suffix = :s WHERE ID = :id';
+                  Query.ParamByName('s').AsString := 'b';
+                  Query.ParamByName('id').AsInteger := 2;
+                  Query.ExecSQL;
+                  CheckEquals(1, Query.RowsAffected);
+                  Query.SQL.Text := 'SELECT Suffix FROM NextSupported WHERE ID = :id';
+                  Query.ParamByName('id').AsInteger := 2;
+                  Query.Open;
+                  CheckFalse(Query.EOF);
+                  CheckEquals('b', Query.FieldByName('Suffix').AsString);
+                  Query.Close;
+                  if NextCommit = 0 then Transaction.Rollback else Transaction.Commit;
+                  CheckFalse(Transaction.Active);
+                  CheckTrue(Connection.Connected);
+                  Transaction.StartTransaction;
+                  for F := 0 to 1 do
+                  begin
+                    Query.SQL.Text := 'SELECT Suffix FROM ' + Names[F] + ' WHERE ID = :id';
+                    Query.ParamByName('id').AsInteger := 2;
+                    Query.Open;
+                    CheckFalse(Query.EOF);
+                    ExpectedSuffix := 'y';
+                    if (F = 0) and (FirstCommit = 1) then ExpectedSuffix := 'a';
+                    if (F = 1) and (NextCommit = 1) then ExpectedSuffix := 'b';
+                    CheckEquals(ExpectedSuffix, Query.FieldByName('Suffix').AsString);
+                    Query.Close;
+                  end;
+                  Transaction.Rollback;
+                  Connection.Connected := False;
+                  for F := 0 to 1 do
+                    for M := 0 to 3 do
+                      After[F,M] := LoadTestFileBytes(
+                        IncludeTrailingPathDelimiter(Directory) + Names[F] + Ext[M]);
+                  Connection.Connected := True;
+                  Transaction.StartTransaction;
+                  for F := 0 to 1 do
+                  begin
+                    Query.SQL.Text := 'SELECT Suffix FROM ' + Names[F] + ' WHERE ID = :id';
+                    Query.ParamByName('id').AsInteger := 2;
+                    Query.Open;
+                    CheckFalse(Query.EOF);
+                    ExpectedSuffix := 'y';
+                    if (F = 0) and (FirstCommit = 1) then ExpectedSuffix := 'a';
+                    if (F = 1) and (NextCommit = 1) then ExpectedSuffix := 'b';
+                    CheckEquals(ExpectedSuffix, Query.FieldByName('Suffix').AsString);
+                    Query.Close;
+                  end;
+                  Transaction.Rollback;
+                  Connection.Connected := False;
+                  for F := 0 to 1 do
+                  begin
+                    ExpectedSuffix := 'y';
+                    if (F = 0) and (FirstCommit = 1) then ExpectedSuffix := 'a';
+                    if (F = 1) and (NextCommit = 1) then ExpectedSuffix := 'b';
+                    CheckFamily(F, 'x' + ExpectedSuffix + 'x');
+                    for M := 0 to 3 do
+                    begin
+                      Actual := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                        Names[F] + Ext[M]);
+                      CheckEquals(Length(After[F,M]), Length(Actual));
+                      CheckTrue(CompareMem(@After[F,M][0], @Actual[0], Length(Actual)));
+                    end;
+                    if ((F = 0) and (FirstCommit = 0)) or
+                      ((F = 1) and (NextCommit = 0)) then
+                      for M := 0 to 3 do
+                      begin
+                        Actual := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                          Names[F] + Ext[M]);
+                        CheckEquals(Length(Before[F,M]), Length(Actual));
+                        CheckTrue(CompareMem(@Before[F,M][0], @Actual[0], Length(Actual)));
+                      end;
+                    CheckEquals(0, Length(LoadTestFileBytes(
+                      IncludeTrailingPathDelimiter(Directory) + Names[F] +
+                      '.DB.dbparadox.lock')));
+                  end;
+                  for M := 0 to 3 do
+                  begin
+                    Actual := LoadTestFileBytes(MemberNames[M]);
+                    CheckEquals(Length(Saved[M]), Length(Actual));
+                    CheckTrue(CompareMem(@Saved[M][0], @Actual[0], Length(Actual)));
+                    Actual := LoadTestFileBytes(IncludeTrailingPathDelimiter(Directory) +
+                      'Other' + Ext[M]);
+                    CheckEquals(Length(OtherSaved[M]), Length(Actual));
+                    CheckTrue(CompareMem(@OtherSaved[M][0], @Actual[0], Length(Actual)));
+                  end;
+                  CheckEquals(0, Length(LoadTestFileBytes(MemberNames[0] + '.dbparadox.lock')));
+                  CheckEquals(0, Length(LoadTestFileBytes(OtherName + '.dbparadox.lock')));
+                  CheckAllNames(True);
+                  ExerciseChangedSnapshot;
+                  ExercisePublishBoundary;
+                finally
+                  HeldLock.Free;
+                  Validator := nil;
+                  if Assigned(Builder) then Builder.AbortBuild;
+                  Builder := nil;
+                  if Transaction.Active then Transaction.Rollback;
+                  Connection.Connected := False;
+                  for F := 0 to 1 do
+                  begin
+                    for M := 0 to 3 do
+                    begin
+                      BasePath := IncludeTrailingPathDelimiter(Directory) + Names[F] + Ext[M];
+                      if FileExists(BasePath) and not DeleteFile(BasePath) then
+                        raise Exception.Create('Cannot remove synthetic family member.');
+                    end;
+                    BasePath := IncludeTrailingPathDelimiter(Directory) + Names[F] +
+                      '.DB.dbparadox.lock';
+                    if FileExists(BasePath) and not DeleteFile(BasePath) then
+                      raise Exception.Create('Cannot remove synthetic family lock.');
+                  end;
+                end;
+                CheckBoth;
+              end;
+          end;
+
+        begin
+          OtherName := IncludeTrailingPathDelimiter(Directory) + 'Other.DB';
+          OtherRows := [['1', '1', 'ab', 'x'], ['2', '2', 'ab', 'y'],
+            ['3', '3', 'ab', 'x']];
+          try
+            LocalBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+              DatabaseTemplate, PrimaryTemplate, Fields, 0, OtherRows, TestIndexes);
+            LocalBuilder.BeginBuild(Directory, 'Other', ['.DB', '.PX', '.XG0', '.YG0']);
+            for J := 0 to 3 do LocalBuilder.BuildMember(Directory, 'Other', Ext[J]);
+            LocalBuilder.EndBuild;
+            LocalBuilder.AbortBuild;
+            LocalBuilder := nil;
+            LocalValidator := TDBParadoxSecondaryFamilyValidator.Create(
+              DatabaseTemplate, PrimaryTemplate, Fields, 0, OtherRows, TestIndexes);
+            LocalValidator.Validate(Directory, 'Other', ['.DB', '.PX', '.XG0', '.YG0']);
+            LocalValidator := nil;
+            for A := 0 to 1 do
+            begin
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'z';
+              Query.ParamByName('id').AsInteger := 2;
+              MessageText := '';
+              try
+                Query.ExecSQL;
+              except
+                on E: EDBParadoxUnsupportedFeature do MessageText := E.Message;
+              end;
+              CheckTrue(Pos('field values that cannot be rebuilt losslessly',
+                MessageText) > 0, MessageText);
+              CheckTrue(Transaction.Active);
+              Query.SQL.Text := 'UPDATE Other SET Suffix = :s WHERE ID = :id';
+              if A = 0 then Query.ParamByName('s').AsString := 'z'
+              else Query.ParamByName('s').AsString := 'q';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'n';
+              Query.ParamByName('id').AsInteger := 1;
+              MessageText := '';
+              try
+                Query.ExecSQL;
+              except
+                on E: EDBParadoxUnsupportedFeature do MessageText := E.Message;
+              end;
+              CheckTrue(Pos('write transaction can modify only one table',
+                MessageText) > 0, MessageText);
+              CheckTrue(Transaction.Active);
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              if A = 0 then CheckEquals('z', Query.FieldByName('Suffix').AsString)
+              else CheckEquals('q', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.SQL.Text := 'UPDATE Other SET Suffix = :s WHERE ID = :id';
+              if A = 0 then Query.ParamByName('s').AsString := 'w'
+              else Query.ParamByName('s').AsString := 'r';
+              Query.ParamByName('id').AsInteger := 3;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 3;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              if A = 0 then CheckEquals('w', Query.FieldByName('Suffix').AsString)
+              else CheckEquals('r', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              if A = 0 then Transaction.Commit else Transaction.Rollback;
+              Connection.Connected := False;
+              CheckBoth;
+              if A = 0 then
+              begin
+                ReadDBParadoxTable(OtherName, TableFields, TableRows, Size,
+                  PrimaryCount, SortOrder);
+                CheckEquals('intl850', SortOrder);
+                CheckEquals(3, Length(TableRows));
+                for J := 1 to 3 do
+                begin
+                  if J = 2 then
+                    Expected := [$80,0,0,2, $80,0,0,2,
+                      Ord('a'),Ord('b'),0,0, Ord('z'),0]
+                  else if J = 3 then
+                    Expected := [$80,0,0,3, $80,0,0,3,
+                      Ord('a'),Ord('b'),0,0, Ord('w'),0]
+                  else
+                    Expected := [$80,0,0,Byte(J), $80,0,0,Byte(J),
+                      Ord('a'),Ord('b'),0,0, Ord('x'),0];
+                  CheckEquals(14, Length(TableRows[J-1].Data));
+                  CheckTrue(CompareMem(@Expected[0], @TableRows[J-1].Data[0], 14));
+                end;
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.PX'));
+                CheckEquals($1000, Length(Data));
+                Expected := [$80,0,0,1, $80,1, $80,3, $80,0];
+                CheckTrue(CompareMem(@Expected[0], @Data[$806], Length(Expected)));
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.XG0'));
+                CheckEquals($1000, Length(Data));
+                for J := 1 to 3 do
+                begin
+                  IndexSuffix := Ord('x');
+                  if J = 2 then IndexSuffix := Ord('z');
+                  if J = 3 then IndexSuffix := Ord('w');
+                  if Mode = 1 then Dec(IndexSuffix, 32);
+                  Expected := [$80,0,0,Byte(J), IndexSuffix,0,
+                    $80,0,0,Byte(J), $80,1];
+                  CheckTrue(CompareMem(@Expected[0],
+                    @Data[$806 + (J-1)*12], Length(Expected)));
+                end;
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.YG0'));
+                CheckEquals($1000, Length(Data));
+                IndexSuffix := Ord('x');
+                if Mode = 1 then IndexSuffix := Ord('X');
+                Expected := [$80,0,0,1, IndexSuffix,0, $80,0,0,1,
+                  $80,1, $80,3, $80,0];
+                CheckTrue(CompareMem(@Expected[0], @Data[$806], Length(Expected)));
+                for J := 0 to 3 do
+                  OtherSaved[J] := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+              end
+              else
+                for J := 0 to 3 do
+                begin
+                  Data := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+                  CheckEquals(Length(OtherSaved[J]), Length(Data));
+                  CheckTrue(CompareMem(@OtherSaved[J][0], @Data[0], Length(Data)));
+                end;
+              Connection.Connected := True;
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals('z', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.ParamByName('id').AsInteger := 3;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals('w', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Transaction.Rollback;
+              Connection.Connected := False;
+              CheckBoth;
+              for J := 0 to 3 do
+              begin
+                Data := LoadTestFileBytes(
+                  IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+                CheckEquals(Length(OtherSaved[J]), Length(Data));
+                CheckTrue(CompareMem(@OtherSaved[J][0], @Data[0], Length(Data)));
+              end;
+            end;
+            for A := 0 to 1 do
+            begin
+              Connection.Connected := True;
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'UPDATE Other SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'q';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'n';
+              Query.ParamByName('id').AsInteger := 1;
+              MessageText := '';
+              try
+                Query.ExecSQL;
+              except
+                on E: EDBParadoxUnsupportedFeature do MessageText := E.Message;
+              end;
+              CheckTrue(Pos('write transaction can modify only one table',
+                MessageText) > 0, MessageText);
+              CheckTrue(Transaction.Active);
+              Query.SQL.Text := 'DELETE FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 3;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals('q', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.ParamByName('id').AsInteger := 3;
+              Query.Open;
+              CheckTrue(Query.EOF);
+              Query.Close;
+              if A = 0 then Transaction.Rollback else Transaction.Commit;
+              Connection.Connected := False;
+              CheckBoth;
+              if A = 0 then
+                for J := 0 to 3 do
+                begin
+                  Data := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+                  CheckEquals(Length(OtherSaved[J]), Length(Data));
+                  CheckTrue(CompareMem(@OtherSaved[J][0], @Data[0], Length(Data)));
+                end
+              else
+              begin
+                ReadDBParadoxTable(OtherName, TableFields, TableRows, Size,
+                  PrimaryCount, SortOrder);
+                CheckEquals(2, Length(TableRows));
+                for J := 1 to 2 do
+                begin
+                  IndexSuffix := Ord('x');
+                  if J = 2 then IndexSuffix := Ord('q');
+                  Expected := [$80,0,0,Byte(J), $80,0,0,Byte(J),
+                    Ord('a'),Ord('b'),0,0, IndexSuffix,0];
+                  CheckEquals(14, Length(TableRows[J-1].Data));
+                  CheckTrue(CompareMem(@Expected[0], @TableRows[J-1].Data[0], 14));
+                end;
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.PX'));
+                CheckEquals($1000, Length(Data));
+                Expected := [$80,0,0,1, $80,1, $80,2, $80,0];
+                CheckTrue(CompareMem(@Expected[0], @Data[$806], Length(Expected)));
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.XG0'));
+                CheckEquals($1000, Length(Data));
+                for J := 1 to 2 do
+                begin
+                  IndexSuffix := Ord('x');
+                  if J = 2 then IndexSuffix := Ord('q');
+                  if Mode = 1 then Dec(IndexSuffix, 32);
+                  Expected := [$80,0,0,Byte(J), IndexSuffix,0,
+                    $80,0,0,Byte(J), $80,1];
+                  CheckTrue(CompareMem(@Expected[0],
+                    @Data[$806 + (J-1)*12], Length(Expected)));
+                end;
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.YG0'));
+                CheckEquals($1000, Length(Data));
+                IndexSuffix := Ord('x');
+                if Mode = 1 then IndexSuffix := Ord('X');
+                Expected := [$80,0,0,1, IndexSuffix,0, $80,0,0,1,
+                  $80,1, $80,2, $80,0];
+                CheckTrue(CompareMem(@Expected[0], @Data[$806], Length(Expected)));
+                for J := 0 to 3 do
+                  OtherSaved[J] := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+              end;
+              Connection.Connected := True;
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              if A = 0 then CheckEquals('z', Query.FieldByName('Suffix').AsString)
+              else CheckEquals('q', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.ParamByName('id').AsInteger := 3;
+              Query.Open;
+              if A = 0 then
+              begin
+                CheckFalse(Query.EOF);
+                CheckEquals('w', Query.FieldByName('Suffix').AsString);
+              end
+              else CheckTrue(Query.EOF);
+              Query.Close;
+              Transaction.Rollback;
+              Connection.Connected := False;
+              CheckBoth;
+              for J := 0 to 3 do
+              begin
+                Data := LoadTestFileBytes(
+                  IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+                CheckEquals(Length(OtherSaved[J]), Length(Data));
+                CheckTrue(CompareMem(@OtherSaved[J][0], @Data[0], Length(Data)));
+              end;
+            end;
+            CheckEquals(3, ReadDBParadoxAutoIncrementCounter(OtherSaved[0]));
+            for A := 0 to 1 do
+            begin
+              Connection.Connected := True;
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'UPDATE Other SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'p';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'n';
+              Query.ParamByName('id').AsInteger := 1;
+              MessageText := '';
+              try
+                Query.ExecSQL;
+              except
+                on E: EDBParadoxUnsupportedFeature do MessageText := E.Message;
+              end;
+              CheckTrue(Pos('write transaction can modify only one table',
+                MessageText) > 0, MessageText);
+              CheckTrue(Transaction.Active);
+              Query.SQL.Text := 'INSERT INTO Other (Reference, GroupKey, Suffix) ' +
+                'VALUES (:ref, :g, :s)';
+              Query.ParamByName('ref').AsInteger := 4;
+              Query.ParamByName('g').AsString := 'ab';
+              Query.ParamByName('s').AsString := 'm';
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Query.SQL.Text := 'SELECT ID, Suffix FROM Other WHERE Reference = :ref';
+              Query.ParamByName('ref').AsInteger := 4;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals(4, Query.FieldByName('ID').AsInteger);
+              CheckEquals('m', Query.FieldByName('Suffix').AsString);
+              Query.Next;
+              CheckTrue(Query.EOF);
+              Query.Close;
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals('p', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              if A = 0 then Transaction.Rollback else Transaction.Commit;
+              Connection.Connected := False;
+              CheckBoth;
+              if A = 0 then
+                for J := 0 to 3 do
+                begin
+                  Data := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+                  CheckEquals(Length(OtherSaved[J]), Length(Data));
+                  CheckTrue(CompareMem(@OtherSaved[J][0], @Data[0], Length(Data)));
+                end
+              else
+              begin
+                Data := LoadTestFileBytes(OtherName);
+                CheckEquals(4, ReadDBParadoxAutoIncrementCounter(Data));
+                ReadDBParadoxTable(OtherName, TableFields, TableRows, Size,
+                  PrimaryCount, SortOrder);
+                CheckEquals(3, Length(TableRows));
+                for J := 1 to 3 do
+                begin
+                  N := J;
+                  IndexSuffix := Ord('x');
+                  if J = 2 then IndexSuffix := Ord('p');
+                  if J = 3 then
+                  begin
+                    N := 4;
+                    IndexSuffix := Ord('m');
+                  end;
+                  Expected := [$80,0,0,Byte(N), $80,0,0,Byte(N),
+                    Ord('a'),Ord('b'),0,0, IndexSuffix,0];
+                  CheckEquals(14, Length(TableRows[J-1].Data));
+                  CheckTrue(CompareMem(@Expected[0], @TableRows[J-1].Data[0], 14));
+                end;
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.PX'));
+                CheckEquals($1000, Length(Data));
+                Expected := [$80,0,0,1, $80,1, $80,3, $80,0];
+                CheckTrue(CompareMem(@Expected[0], @Data[$806], Length(Expected)));
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.XG0'));
+                CheckEquals($1000, Length(Data));
+                for J := 1 to 3 do
+                begin
+                  N := J;
+                  IndexSuffix := Ord('x');
+                  if J = 2 then IndexSuffix := Ord('p');
+                  if J = 3 then
+                  begin
+                    N := 4;
+                    IndexSuffix := Ord('m');
+                  end;
+                  if Mode = 1 then Dec(IndexSuffix, 32);
+                  Expected := [$80,0,0,Byte(N), IndexSuffix,0,
+                    $80,0,0,Byte(N), $80,1];
+                  CheckTrue(CompareMem(@Expected[0],
+                    @Data[$806 + (J-1)*12], Length(Expected)));
+                end;
+                Data := LoadTestFileBytes(ChangeFileExt(OtherName, '.YG0'));
+                CheckEquals($1000, Length(Data));
+                IndexSuffix := Ord('x');
+                if Mode = 1 then IndexSuffix := Ord('X');
+                Expected := [$80,0,0,1, IndexSuffix,0, $80,0,0,1,
+                  $80,1, $80,3, $80,0];
+                CheckTrue(CompareMem(@Expected[0], @Data[$806], Length(Expected)));
+                for J := 0 to 3 do
+                  OtherSaved[J] := LoadTestFileBytes(
+                    IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+              end;
+              Connection.Connected := True;
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'SELECT Suffix FROM Other WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              if A = 0 then CheckEquals('q', Query.FieldByName('Suffix').AsString)
+              else CheckEquals('p', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.ParamByName('id').AsInteger := 4;
+              Query.Open;
+              if A = 0 then CheckTrue(Query.EOF)
+              else
+              begin
+                CheckFalse(Query.EOF);
+                CheckEquals('m', Query.FieldByName('Suffix').AsString);
+              end;
+              Query.Close;
+              Transaction.Rollback;
+              Connection.Connected := False;
+              CheckBoth;
+              for J := 0 to 3 do
+              begin
+                Data := LoadTestFileBytes(
+                  IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J]);
+                CheckEquals(Length(OtherSaved[J]), Length(Data));
+                CheckTrue(CompareMem(@OtherSaved[J][0], @Data[0], Length(Data)));
+              end;
+            end;
+            ExerciseNewTransactionFamily;
+          finally
+            LocalValidator := nil;
+            if Assigned(LocalBuilder) then LocalBuilder.AbortBuild;
+            LocalBuilder := nil;
+            if Transaction.Active then Transaction.Rollback;
+            Connection.Connected := False;
+            for J := 0 to 3 do
+              if FileExists(IncludeTrailingPathDelimiter(Directory) + 'Other' + Ext[J])
+                and not DeleteFile(IncludeTrailingPathDelimiter(Directory) +
+                  'Other' + Ext[J]) then
+                raise Exception.Create('Cannot remove synthetic Other member.');
+            if FileExists(OtherName + '.dbparadox.lock') and
+              not DeleteFile(OtherName + '.dbparadox.lock') then
+              raise Exception.Create('Cannot remove synthetic Other lock.');
+          end;
+          CheckSaved;
+        end;
+
+      begin
+        DataTemplate := Copy(Xg, 0, Length(Xg));
+        WriteUInt16LE(DataTemplate, 0, 12);
+        WriteUInt16LE(DataTemplate, $21, 4);
+        WriteUInt16LE(DataTemplate, $23, 3);
+        FillChar(DataTemplate[$78], Length(DataTemplate) - $78, 0);
+        DataTemplate[$78] := $04; DataTemplate[$79] := 4;
+        DataTemplate[$7A] := $01; DataTemplate[$7B] := 2;
+        DataTemplate[$7C] := $16; DataTemplate[$7D] := 4;
+        DataTemplate[$7E] := $03; DataTemplate[$7F] := 2;
+        NameOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261;
+        WriteAscii(DataTemplate, NameOffset, 'Reference');
+        WriteAscii(DataTemplate, NameOffset, 'Suffix');
+        WriteAscii(DataTemplate, NameOffset, 'ID');
+        WriteAscii(DataTemplate, NameOffset, 'Blk Num');
+        Inc(NameOffset, 4 * SizeOf(Word));
+        WriteAscii(DataTemplate, NameOffset, 'DBWINUS0');
+        WriteAscii(DataTemplate, NameOffset, 'NonIndexed');
+        TreeTemplate := Copy(Yg, 0, Length(Yg));
+        WriteUInt16LE(TreeTemplate, 0, 16);
+        WriteUInt16LE(TreeTemplate, $21, 3);
+        WriteUInt16LE(TreeTemplate, $23, 3);
+        FillChar(TreeTemplate[$58], Length(TreeTemplate) - $58, 0);
+        TreeTemplate[$58] := $04; TreeTemplate[$59] := 4;
+        TreeTemplate[$5A] := $01; TreeTemplate[$5B] := 2;
+        TreeTemplate[$5C] := $16; TreeTemplate[$5D] := 4;
+        SetLength(TestIndexes, 1);
+        TestIndexes[0].DataExtension := '.XG0';
+        TestIndexes[0].IndexExtension := '.YG0';
+        TestIndexes[0].DataTemplate := DataTemplate;
+        TestIndexes[0].IndexTemplate := TreeTemplate;
+        TestIndexes[0].KeyFieldIndexes := [1, 3, 0];
+
+        for EncodingCase := 0 to 1 do
+        begin
+          NameOffset := $78 + 4 * 6 + 4 + 261 +
+            Length('ID') + 1 + Length('Reference') + 1 +
+            Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+          if EncodingCase = 0 then
+          begin
+            ExpectedSort := 'ANSIINTL'; RawByte := $E4;
+          end
+          else
+          begin
+            ExpectedSort := 'intl850'; RawByte := $84;
+          end;
+          WriteAscii(DatabaseTemplate, NameOffset, AnsiString(ExpectedSort));
+          TestRows := [['1', '1', WideChar($00E4), 'x'],
+            ['2', '2', 'ab', 'y'], ['3', '3', 'ab', 'x']];
+          if EncodingCase = 1 then TestRows[0][2] := WideChar($201E);
+          TestBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+            DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, TestIndexes);
+          TestValidator := TDBParadoxSecondaryFamilyValidator.Create(
+            DatabaseTemplate, PrimaryTemplate, Fields, 0, TestRows, TestIndexes);
+          TDBParadoxFamilyPublisher.Publish(MemberNames[0], TestBuilder, TestValidator);
+          TestBuilder := nil;
+          TestValidator := nil;
+          CheckFamily(False);
+          for K := 0 to 3 do Saved[K] := LoadTestFileBytes(MemberNames[K]);
+          Connection := TDBParadoxConnection.Create(nil);
+          Transaction := TSQLTransaction.Create(nil);
+          Query := TSQLQuery.Create(nil);
+          try
+            Connection.DatabaseName := Directory;
+            Connection.Transaction := Transaction;
+            Transaction.Database := Connection;
+            Transaction.Options := [stoExplicitStart];
+            Query.SQLConnection := Connection;
+            Query.SQLTransaction := Transaction;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 1;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+            Query.Close;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckSaved;
+
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+            Query.ParamByName('s').AsString := 'z';
+            Query.ParamByName('id').AsInteger := 2;
+            ErrorText := '';
+            try
+              Query.ExecSQL;
+            except
+              on E: EDBParadoxUnsupportedFeature do ErrorText := E.Message;
+            end;
+            if EncodingCase = 1 then
+            begin
+              CheckTrue(Pos('field values that cannot be rebuilt losslessly',
+                ErrorText) > 0, ErrorText);
+              CheckTrue(Transaction.Active);
+              Query.SQL.Text := 'SELECT GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 1;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString =
+                WideChar($00E4));
+              Query.Close;
+              Transaction.Commit;
+              Connection.Connected := False;
+              CheckSaved;
+              Transaction.StartTransaction;
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'z';
+              Query.ParamByName('id').AsInteger := 2;
+              ErrorText := '';
+              try
+                Query.ExecSQL;
+              except
+                on E: EDBParadoxUnsupportedFeature do ErrorText := E.Message;
+              end;
+              CheckTrue(Pos('field values that cannot be rebuilt losslessly',
+                ErrorText) > 0, ErrorText);
+              Transaction.Rollback;
+            end
+            else
+            begin
+              CheckEquals('', ErrorText);
+              CheckEquals(1, Query.RowsAffected);
+              RejectNonAsciiParameter;
+              Query.SQL.Text := 'SELECT GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 2;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals('z', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'w';
+              Query.ParamByName('id').AsInteger := 1;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              Transaction.Commit;
+            end;
+            Connection.Connected := False;
+            if EncodingCase = 1 then CheckSaved;
+            CheckFamily(EncodingCase = 0);
+            for K := 0 to 3 do Saved[K] := LoadTestFileBytes(MemberNames[K]);
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 1;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckTrue(Query.FieldByName('GroupKey').AsUnicodeString = WideChar($00E4));
+            Query.Close;
+            Query.ParamByName('id').AsInteger := 2;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            if EncodingCase = 0 then
+              CheckEquals('z', Query.FieldByName('Suffix').AsString)
+            else
+              CheckEquals('y', Query.FieldByName('Suffix').AsString);
+            Query.Close;
+            if EncodingCase = 0 then
+            begin
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'q';
+              Query.ParamByName('id').AsInteger := 3;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+              RejectNonAsciiParameter;
+              Query.SQL.Text := 'SELECT GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+              Query.ParamByName('id').AsInteger := 3;
+              Query.Open;
+              CheckFalse(Query.EOF);
+              CheckEquals('ab', Query.FieldByName('GroupKey').AsString);
+              CheckEquals('q', Query.FieldByName('Suffix').AsString);
+              Query.Close;
+              Query.SQL.Text := 'UPDATE Synthetic SET Suffix = :s WHERE ID = :id';
+              Query.ParamByName('s').AsString := 'n';
+              Query.ParamByName('id').AsInteger := 1;
+              Query.ExecSQL;
+              CheckEquals(1, Query.RowsAffected);
+            end;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckSaved;
+            Connection.Connected := True;
+            Transaction.StartTransaction;
+            Query.SQL.Text := 'SELECT Suffix FROM Synthetic WHERE ID = :id';
+            Query.ParamByName('id').AsInteger := 3;
+            Query.Open;
+            CheckFalse(Query.EOF);
+            CheckEquals('x', Query.FieldByName('Suffix').AsString);
+            Query.Close;
+            Transaction.Rollback;
+            Connection.Connected := False;
+            CheckSaved;
+            if EncodingCase = 1 then ExerciseSecondFamily;
+          finally
+            Query.Free;
+            Transaction.Free;
+            Connection.Free;
+            TestValidator := nil;
+            NameOffset := $78 + 4 * 6 + 4 + 261 +
+              Length('ID') + 1 + Length('Reference') + 1 +
+              Length('GroupKey') + 1 + Length('Suffix') + 1 + 4 * SizeOf(Word);
+            FillChar(DatabaseTemplate[NameOffset], Length('ANSIINTL') + 1, 0);
+          end;
+        end;
+      end;
+
+    begin
+      SetLength(PrefixRows, 200);
+      for K := 0 to 199 do
+      begin
+        N := 200 - K;
+        PrefixRows[K] := [UnicodeString(IntToStr(N)), '7',
+          UnicodeString(GroupForID(N, False)), UnicodeString(SuffixForID(N))];
+      end;
+      PrefixBuilder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, PrefixRows, Indexes);
+      PrefixValidator := TDBParadoxSecondaryFamilyValidator.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, PrefixRows, Indexes);
+      TDBParadoxFamilyPublisher.Publish(MemberNames[0], PrefixBuilder,
+        PrefixValidator);
+      PrefixBuilder := nil;
+      PrefixValidator := nil;
+      CheckInventory(True);
+
+      Connection := TDBParadoxConnection.Create(nil);
+      Transaction := TSQLTransaction.Create(nil);
+      Query := TSQLQuery.Create(nil);
+      try
+        Connection.DatabaseName := Directory;
+        Connection.Transaction := Transaction;
+        Transaction.Database := Connection;
+        Transaction.Options := [stoExplicitStart];
+        Query.SQLConnection := Connection;
+        Query.SQLTransaction := Transaction;
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+        Query.ParamByName('g').AsString := 'AB';
+        Query.ParamByName('id').AsInteger := 1;
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'DELETE FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 2;
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'INSERT INTO Synthetic (Reference, GroupKey, Suffix) ' +
+          'VALUES (:ref, :g, :s)';
+        Query.ParamByName('ref').AsInteger := 7;
+        Query.ParamByName('g').AsString := 'ab';
+        Query.ParamByName('s').AsString := 'y';
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'SELECT ID FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 201;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals(201, Query.FieldByName('ID').AsInteger);
+        Query.Next;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Transaction.Commit;
+        Connection.Connected := False;
+        CheckInventory(True);
+        for K := 0 to 3 do
+          Saved[K] := LoadTestFileBytes(MemberNames[K]);
+        CheckEquals(201, ReadDBParadoxAutoIncrementCounter(Saved[0]));
+        ReadDBParadoxTable(MemberNames[0], DbFields, DbRows, TableSize);
+        CheckEquals(14, TableSize);
+        CheckEquals(200, Length(DbRows));
+        for K := 0 to 199 do
+        begin
+          if K = 0 then N := 1 else N := K + 2;
+          RecordBytes := [$80,0,0,Byte(N), $80,0,0,7,
+            Ord(GroupForID(N, True)[1]),Ord(GroupForID(N, True)[2]),0,0,
+            Ord(SuffixForID(N)[1]),0];
+          CheckEquals(14, Length(DbRows[K].Data));
+          CheckTrue(CompareMem(@RecordBytes[0], @DbRows[K].Data[0], 14));
+          CheckEquals((K div 144) + 1, DbRows[K].BlockNumber);
+        end;
+        PxBytes := Saved[1]; XgBytes := Saved[2]; YgBytes := Saved[3];
+        CheckEquals($1000, Length(PxBytes));
+        RecordBytes := [$80,0,0,1, $80,1, $80,144, $80,0,
+          $80,0,0,146, $80,2, $80,56, $80,0];
+        CheckTrue(CompareMem(@RecordBytes[0], @PxBytes[$806], Length(RecordBytes)));
+        CheckEquals($2000, Length(XgBytes));
+        CheckEquals($1000, Length(YgBytes));
+        CheckEquals(3, Integer(XgBytes[$0C]));
+        CheckEquals(3, Integer(YgBytes[6]));
+        CheckEquals(1, Integer(YgBytes[$20]));
+
+        IDCount := 0;
+        if Mode = 0 then
+        begin
+          AddID(1); AddSequence(4, 196); AddSequence(8, 200);
+          AddSequence(10, 194); AddSequence(6, 198);
+          AddSequence(3, 195); AddSequence(7, 199);
+          AddSequence(9, 197); AddSequence(5, 197); AddID(201);
+        end
+        else
+        begin
+          for K := 1 to 200 do
+            if (K <> 2) and ((K mod 8) in [1, 2, 3, 4]) then AddID(K);
+          for K := 1 to 200 do
+            if (K mod 8) in [0, 5, 6, 7] then AddID(K);
+          AddID(201);
+        end;
+        CheckEquals(200, IDCount);
+        for BlockIndex := 0 to 2 do
+        begin
+          BlockCount := 82;
+          if BlockIndex = 2 then BlockCount := 36;
+          Offset := $800 + BlockIndex * $800;
+          CheckEquals((BlockCount - 1) * 16,
+            Integer(XgBytes[Offset + 4]) + (Integer(XgBytes[Offset + 5]) shl 8));
+          for K := 0 to BlockCount - 1 do
+          begin
+            N := IDs[BlockIndex * 82 + K];
+            Key := ExpectedKey(N);
+            EntryOffset := Offset + 6 + K * 16;
+            CheckTrue(CompareMem(@Key[0], @XgBytes[EntryOffset], 14));
+            CheckEquals($80, Integer(XgBytes[EntryOffset + 14]));
+            if N <= 145 then
+              CheckEquals(1, Integer(XgBytes[EntryOffset + 15]))
+            else
+              CheckEquals(2, Integer(XgBytes[EntryOffset + 15]));
+          end;
+          Key := ExpectedKey(IDs[BlockIndex * 82]);
+          EntryOffset := $806 + BlockIndex * 20;
+          CheckTrue(CompareMem(@Key[0], @YgBytes[EntryOffset], 14));
+          CheckEquals($80, Integer(YgBytes[EntryOffset + 14]));
+          CheckEquals(BlockIndex + 1, Integer(YgBytes[EntryOffset + 15]));
+          CheckEquals($80, Integer(YgBytes[EntryOffset + 16]));
+          CheckEquals(BlockCount, Integer(YgBytes[EntryOffset + 17]));
+          CheckEquals($80, Integer(YgBytes[EntryOffset + 18]));
+          CheckEquals(0, Integer(YgBytes[EntryOffset + 19]));
+        end;
+        Connection.Connected := True;
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'SELECT ID, GroupKey, Suffix FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 1;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals('AB', Query.FieldByName('GroupKey').AsString);
+        Query.Close;
+        Query.ParamByName('id').AsInteger := 2;
+        Query.Open;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Query.ParamByName('id').AsInteger := 201;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals('ab', Query.FieldByName('GroupKey').AsString);
+        CheckEquals('y', Query.FieldByName('Suffix').AsString);
+        Query.Close;
+        Query.SQL.Text := 'UPDATE Synthetic SET GroupKey = :g WHERE ID = :id';
+        Query.ParamByName('g').AsString := 'Ab';
+        Query.ParamByName('id').AsInteger := 3;
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'INSERT INTO Synthetic (Reference, GroupKey, Suffix) ' +
+          'VALUES (:ref, :g, :s)';
+        Query.ParamByName('ref').AsInteger := 7;
+        Query.ParamByName('g').AsString := 'ab';
+        Query.ParamByName('s').AsString := 'x';
+        Query.ExecSQL;
+        CheckEquals(1, Query.RowsAffected);
+        Query.SQL.Text := 'SELECT ID FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 202;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals(202, Query.FieldByName('ID').AsInteger);
+        Query.Close;
+        Transaction.Rollback;
+        Connection.Connected := False;
+        Connection.Connected := True;
+        Transaction.StartTransaction;
+        Query.SQL.Text := 'SELECT ID, GroupKey FROM Synthetic WHERE ID = :id';
+        Query.ParamByName('id').AsInteger := 3;
+        Query.Open;
+        CheckFalse(Query.EOF);
+        CheckEquals('aB', Query.FieldByName('GroupKey').AsString);
+        Query.Next;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Query.ParamByName('id').AsInteger := 202;
+        Query.Open;
+        CheckTrue(Query.EOF);
+        Query.Close;
+        Transaction.Rollback;
+        Connection.Connected := False;
+        CheckInventory(True);
+        for K := 0 to 3 do
+        begin
+          Bytes := LoadTestFileBytes(MemberNames[K]);
+          CheckEquals(Length(Saved[K]), Length(Bytes));
+          CheckTrue(CompareMem(@Saved[K][0], @Bytes[0], Length(Bytes)));
+        end;
+      finally
+        Query.Free;
+        Transaction.Free;
+        Connection.Free;
+      end;
+      ExerciseNonAsciiSQLDB;
+      if Mode = 0 then
+      begin
+        ExerciseExistingNonAsciiSQLDB;
+        ExerciseExistingNonAsciiMultiblock;
+      end;
+      ExerciseNonIndexedNonAscii;
+    end;
+
+  begin
+    LockName := MemberNames[0] + '.dbparadox.lock';
+    SeedRows := [['1', '1', 'old', 'o']];
+    try
+      Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, SeedRows, Indexes);
+      Builder.BeginBuild(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+      for J := 0 to 3 do
+        Builder.BuildMember(Directory, 'Synthetic', Extensions[J]);
+      Builder.EndBuild;
+      Builder.AbortBuild;
+      Builder := nil;
+      SeedValidator := TDBParadoxSecondaryFamilyValidator.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, SeedRows, Indexes);
+      SeedValidator.Validate(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+      for J := 0 to 3 do
+      begin
+        SeedFiles[J] := LoadTestFileBytes(MemberNames[J]);
+        CheckTrue((Length(SeedFiles[J]) <> Length(Original[J])) or
+          not CompareMem(@SeedFiles[J][0], @Original[J][0], Length(SeedFiles[J])),
+          'Old and new family members must differ.');
+      end;
+      CheckInventory(False);
+
+      Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+      Validator := TDBParadoxSecondaryFamilyValidator.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+      CorruptValidatorObject := TCorruptStageValidator.Create(Validator, Directory);
+      CorruptValidator := CorruptValidatorObject;
+      MessageText := '';
+      try
+        TDBParadoxFamilyPublisher.Publish(MemberNames[0], Builder,
+          CorruptValidator);
+      except
+        on E: EDBParadoxSecondaryIndexValidationError do
+          MessageText := E.Message;
+      end;
+      CheckTrue(CorruptValidatorObject.Called);
+      CheckTrue(Pos('incorrect boundary key or record count', MessageText) > 0,
+        MessageText);
+      CorruptValidator := nil;
+      CheckInventory(True);
+      for J := 0 to 3 do
+      begin
+        Actual := LoadTestFileBytes(MemberNames[J]);
+        CheckEquals(Length(SeedFiles[J]), Length(Actual));
+        CheckTrue(CompareMem(@SeedFiles[J][0], @Actual[0], Length(Actual)));
+      end;
+
+      for FaultCase := 0 to 1 do
+      begin
+        if FaultCase = 0 then FaultIndex := 0 else FaultIndex := 3;
+        FaultObject := TTestFaultInjector.Create(dpeAfterReplacement, FaultIndex);
+        Fault := FaultObject;
+        MessageText := '';
+        try
+          TDBParadoxFamilyPublisher.Publish(MemberNames[0], Builder,
+            Validator, Fault);
+        except
+          on E: EDBParadoxUncertainPublicationError do raise;
+          on E: EDBParadoxPublicationError do MessageText := E.Message;
+        end;
+        CheckTrue(FaultObject.FFiredFirst, 'Replacement fault was not reached.');
+        CheckTrue(Pos(Format('member %d.', [FaultIndex]), MessageText) > 0,
+          MessageText);
+        CheckTrue(Pos('all replaced members were restored', MessageText) > 0,
+          MessageText);
+        Fault := nil;
+        CheckInventory(True);
+        SeedValidator.Validate(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+        for J := 0 to 3 do
+        begin
+          Actual := LoadTestFileBytes(MemberNames[J]);
+          CheckEquals(Length(SeedFiles[J]), Length(Actual));
+          CheckTrue(CompareMem(@SeedFiles[J][0], @Actual[0], Length(Actual)));
+        end;
+        ReadDBParadoxTable(MemberNames[0], ActualFields, ActualRows, RecordSize);
+        Expected := [$80,0,0,1, $80,0,0,1, Ord('o'),Ord('l'),Ord('d'),0,
+          Ord('o'),0];
+        CheckEquals(14, RecordSize);
+        CheckEquals(1, Length(ActualRows));
+        CheckEquals(14, Length(ActualRows[0].Data));
+        CheckTrue(CompareMem(@Expected[0], @ActualRows[0].Data[0], 14));
+      end;
+
+      TDBParadoxFamilyPublisher.Publish(MemberNames[0], Builder, Validator);
+      CheckInventory(True);
+      Validator.Validate(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+      for J := 0 to 3 do
+      begin
+        Actual := LoadTestFileBytes(MemberNames[J]);
+        CheckEquals(Length(Original[J]), Length(Actual));
+        CheckTrue(CompareMem(@Original[J][0], @Actual[0], Length(Actual)));
+      end;
+      ReadDBParadoxTable(MemberNames[0], ActualFields, ActualRows, RecordSize);
+      CheckEquals(200, Length(ActualRows));
+      CheckEquals(14, RecordSize);
+      for J := 0 to 199 do
+      begin
+        Expected := [$80,0,0,Byte(J + 1), $80,0,0,Byte(J + 1),
+          Ord('a'),Ord('b'),$20,0, Ord('x'),0];
+        CheckEquals(14, Length(ActualRows[J].Data));
+        CheckTrue(CompareMem(@Expected[0], @ActualRows[J].Data[0], 14));
+      end;
+      ExerciseSQLDB;
+      ExerciseSharedPrefix;
+    finally
+      CorruptValidator := nil;
+      SeedValidator := nil;
+      Fault := nil;
+      Validator := nil;
+      Builder := nil;
+      for J := 0 to 3 do
+        if FileExists(MemberNames[J]) and not DeleteFile(MemberNames[J]) then
+          raise Exception.CreateFmt('Cannot remove synthetic %s.', [MemberNames[J]]);
+      if FileExists(LockName) and not DeleteFile(LockName) then
+        raise Exception.Create('Cannot remove synthetic lock.');
+    end;
+  end;
+
 begin
   DatabaseTemplate := MakeSecondaryDatabaseTemplate;
   WriteUInt16LE(DatabaseTemplate, 0, 14);
@@ -1799,6 +4827,10 @@ begin
   Directory := NewScratchDirectory;
   DataName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.XG0';
   IndexName := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.YG0';
+  MemberNames[0] := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB';
+  MemberNames[1] := IncludeTrailingPathDelimiter(Directory) + 'Synthetic.PX';
+  MemberNames[2] := DataName;
+  MemberNames[3] := IndexName;
   try
     for Mode := 0 to 1 do
     begin
@@ -1857,6 +4889,169 @@ begin
             raise Exception.Create('Cannot remove synthetic XG.');
           if FileExists(IndexName) and not DeleteFile(IndexName) then
             raise Exception.Create('Cannot remove synthetic YG.');
+        end;
+      end;
+      SetLength(Rows, 200);
+      for I := 0 to High(Rows) do
+        Rows[I] := [UnicodeString(IntToStr(200 - I)),
+          UnicodeString(IntToStr(200 - I)), 'ab ', 'x'];
+      Indexes[0].DataTemplate := Xg;
+      Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+        DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+      try
+        Builder.BeginBuild(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+        Builder.BuildMember(Directory, 'Synthetic', '.XG0');
+        Builder.BuildMember(Directory, 'Synthetic', '.YG0');
+        MultiXg := LoadTestFileBytes(DataName);
+        MultiYg := LoadTestFileBytes(IndexName);
+        CheckEquals($800 + 3 * $800, Length(MultiXg));
+        CheckEquals(3, Integer(MultiXg[$0C]));
+        CheckEquals($1000, Length(MultiYg));
+        CheckEquals(1, Integer(MultiYg[$20]));
+        CheckEquals(3, Integer(MultiYg[6]));
+        for Block := 0 to 2 do
+        begin
+          Count := 82;
+          if Block = 2 then Count := 36;
+          FirstValue := Block * 82 + 1;
+          LastValue := FirstValue + Count - 1;
+          Offset := $800 + Block * $800;
+          CheckEquals((Count - 1) * 16,
+            Integer(MultiXg[Offset + 4]) + (Integer(MultiXg[Offset + 5]) shl 8));
+          for I := 0 to 1 do
+          begin
+            if I = 0 then Sample := FirstValue else Sample := LastValue;
+            if Mode = 0 then
+              Expected := [$80,0,0,Byte(Sample), Ord('a'),Ord('b'),$20,0,
+                Ord('x'),0, $80,0,0,Byte(Sample)]
+            else
+              Expected := [$80,0,0,Byte(Sample), Ord('A'),Ord('B'),$20,0,
+                Ord('X'),0, $80,0,0,Byte(Sample)];
+            if I = 0 then
+            begin
+              CheckTrue(CompareMem(@Expected[0], @MultiXg[Offset + 6], 14));
+              CheckTrue(CompareMem(@Expected[0],
+                @MultiYg[$806 + Block * 20], 14));
+            end
+            else
+              CheckTrue(CompareMem(@Expected[0],
+                @MultiXg[Offset + 6 + (Count - 1) * 16], 14));
+          end;
+          Offset := $806 + Block * 20;
+          CheckEquals($80, Integer(MultiYg[Offset + 14]));
+          CheckEquals(Block + 1, Integer(MultiYg[Offset + 15]));
+          CheckEquals($80, Integer(MultiYg[Offset + 16]));
+          CheckEquals(Count, Integer(MultiYg[Offset + 17]));
+          CheckEquals($80, Integer(MultiYg[Offset + 18]));
+          CheckEquals(0, Integer(MultiYg[Offset + 19]));
+        end;
+        CheckFalse(FileExists(IncludeTrailingPathDelimiter(Directory) + 'Synthetic.DB'));
+        CheckFalse(FileExists(IncludeTrailingPathDelimiter(Directory) + 'Synthetic.PX'));
+        Builder.BuildMember(Directory, 'Synthetic', '.DB');
+        Builder.BuildMember(Directory, 'Synthetic', '.PX');
+        Builder.EndBuild;
+        ReadDBParadoxTable(MemberNames[0], ActualFields, ActualRows, RecordSize);
+        CheckEquals(14, RecordSize);
+        CheckEquals(4, Length(ActualFields));
+        CheckEquals(200, Length(ActualRows));
+        for I := 0 to 199 do
+        begin
+          Expected := [$80,0,0,Byte(I + 1), $80,0,0,Byte(I + 1),
+            Ord('a'),Ord('b'),$20,0, Ord('x'),0];
+          CheckEquals(14, Length(ActualRows[I].Data));
+          CheckTrue(CompareMem(@Expected[0], @ActualRows[I].Data[0], 14));
+          CheckEquals((I div 144) + 1, ActualRows[I].BlockNumber);
+        end;
+        PrimaryBytes := LoadTestFileBytes(MemberNames[1]);
+        CheckEquals($1000, Length(PrimaryBytes));
+        CheckEquals(2, Integer(PrimaryBytes[6]));
+        CheckEquals(1, Integer(PrimaryBytes[$20]));
+        Expected := [$80,0,0,1, $80,1, $80,144, $80,0,
+          $80,0,0,145, $80,2, $80,56, $80,0];
+        CheckTrue(CompareMem(@Expected[0], @PrimaryBytes[$806], Length(Expected)));
+        Validator := TDBParadoxSecondaryFamilyValidator.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+        Validator.Validate(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+        for MemberIndex := 0 to 3 do
+          Original[MemberIndex] := LoadTestFileBytes(MemberNames[MemberIndex]);
+        for CaseIndex := 0 to 3 do
+        begin
+          Corrupt := Copy(Original[CaseIndex], 0, Length(Original[CaseIndex]));
+          case CaseIndex of
+            0: Offset := $806 + 8;
+            1: Offset := $806 + 10 + 3;
+            2: Offset := $800 + 2 * $800 + 6 + 35 * 16 + 13;
+          else
+            Offset := $806 + 20 + 15;
+          end;
+          Corrupt[Offset] := Corrupt[Offset] xor 1;
+          WriteBytesFile(MemberNames[CaseIndex], Corrupt);
+          Diagnostic := '';
+          try
+            Validator.Validate(Directory, 'Synthetic',
+              ['.DB', '.PX', '.XG0', '.YG0']);
+          except
+            on E: EDBParadoxSecondaryFamilyValidationError do
+              Diagnostic := E.Message;
+            on E: EDBParadoxSecondaryIndexValidationError do
+              Diagnostic := E.Message;
+          end;
+          case CaseIndex of
+            0: CheckTrue(Pos('staged .DB differs', Diagnostic) > 0, Diagnostic);
+            1: CheckTrue(Pos('staged .PX differs', Diagnostic) > 0, Diagnostic);
+            2: CheckTrue(Pos('Staged member .XG0 differs', Diagnostic) > 0,
+              Diagnostic);
+            3: CheckTrue(Pos('incorrect boundary key or record count', Diagnostic) > 0,
+              Diagnostic);
+          end;
+          for MemberIndex := 0 to 3 do
+          begin
+            Actual := LoadTestFileBytes(MemberNames[MemberIndex]);
+            if MemberIndex = CaseIndex then
+            begin
+              CheckEquals(Length(Corrupt), Length(Actual));
+              CheckTrue(CompareMem(@Corrupt[0], @Actual[0], Length(Actual)));
+            end
+            else
+            begin
+              CheckEquals(Length(Original[MemberIndex]), Length(Actual));
+              CheckTrue(CompareMem(@Original[MemberIndex][0], @Actual[0],
+                Length(Actual)));
+            end;
+          end;
+          WriteBytesFile(MemberNames[CaseIndex], Original[CaseIndex]);
+          Validator.Validate(Directory, 'Synthetic',
+            ['.DB', '.PX', '.XG0', '.YG0']);
+        end;
+      finally
+        Validator := nil;
+        Builder.AbortBuild;
+        Builder := nil;
+        for MemberIndex := 0 to 3 do
+          if FileExists(MemberNames[MemberIndex]) and
+            not DeleteFile(MemberNames[MemberIndex]) then
+            raise Exception.CreateFmt('Cannot remove synthetic %s.',
+              [MemberNames[MemberIndex]]);
+      end;
+      ExercisePublication;
+      if Mode = 1 then
+      begin
+        Rows[199][2] := WideChar($00E4);
+        Builder := TDBParadoxSecondaryFamilyStageBuilder.Create(
+          DatabaseTemplate, PrimaryTemplate, Fields, 0, Rows, Indexes);
+        try
+          Refused := False;
+          try
+            Builder.BeginBuild(Directory, 'Synthetic', ['.DB', '.PX', '.XG0', '.YG0']);
+          except
+            on E: EDBParadoxUnsupportedSecondaryIndexFeature do Refused := True;
+          end;
+          CheckTrue(Refused, 'Multiblock non-ASCII case folding must be refused.');
+          CheckFalse(FileExists(DataName));
+          CheckFalse(FileExists(IndexName));
+        finally
+          Builder.AbortBuild;
+          Builder := nil;
         end;
       end;
       NamesOffset := SortOffset;
