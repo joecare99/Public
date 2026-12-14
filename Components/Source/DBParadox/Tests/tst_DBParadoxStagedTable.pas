@@ -21,6 +21,7 @@ type
     procedure RollbackRestoresOriginalRows;
     procedure FailedWritesDoNotChangeStagedRows;
     procedure AutoIncrementPrimaryKeysAreGeneratedAndNotReused;
+    procedure AutoIncrementCounterRespectsSupportedRange;
     procedure RejectsExplicitAutoIncrementPrimaryKeys;
     procedure RejectsDuplicateInitialKeysAndUnsupportedFields;
   end;
@@ -219,6 +220,48 @@ begin
     Rows := Table.Rows;
     CheckEquals(3, Length(Rows));
     CheckEquals('12', Rows[2][0]);
+  finally
+    Table.Free;
+  end;
+end;
+
+procedure TTestDBParadoxStagedTable.AutoIncrementCounterRespectsSupportedRange;
+var
+  AutoFields: TDBParadoxRecordFields;
+  Table: TDBParadoxStagedTable;
+begin
+  AutoFields := Fields;
+  AutoFields[0].TypeCode := $16;
+  Table := TDBParadoxStagedTable.Create(
+    'SyntheticAuto.DB', AutoFields, 0, ExistingRows, High(LongInt) - 1);
+  try
+    CheckEquals(1, Table.Insert(['', 'Last']));
+    CheckTrue(Table.Rows[2][0] = '2147483647',
+      'The last supported key should be generated.');
+    CheckEquals(Int64(High(LongInt)), Int64(Table.LastAutoIncrementValue));
+    try
+      Table.Insert(['', 'Overflow']);
+      Fail('Exhausted autoincrement must be rejected.');
+    except
+      on E: EDBParadoxStagedTableError do ;
+    end;
+    CheckEquals(3, Table.RowCount);
+    CheckEquals(Int64(High(LongInt)), Int64(Table.LastAutoIncrementValue));
+  finally
+    Table.Free;
+  end;
+  try
+    Table := TDBParadoxStagedTable.Create(
+      'SyntheticAuto.DB', AutoFields, 0, ExistingRows, Cardinal(High(LongInt)) + 1);
+    Table.Free;
+    Fail('An out-of-range autoincrement counter must be rejected.');
+  except
+    on E: EDBParadoxStagedTableError do ;
+  end;
+  Table := TDBParadoxStagedTable.Create(
+    'Synthetic.DB', Fields, 0, ExistingRows, High(Cardinal));
+  try
+    CheckEquals(Int64(High(Cardinal)), Int64(Table.LastAutoIncrementValue));
   finally
     Table.Free;
   end;
