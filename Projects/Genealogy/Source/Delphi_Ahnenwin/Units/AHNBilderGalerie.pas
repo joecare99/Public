@@ -28,37 +28,37 @@ type
     FKlickListe: TBilderGalerieKlickListe;
     function BildSlot(ANummer: Integer): TImage;
   published
-    Image2: TImage;
-    Image3: TImage;
-    Image4: TImage;
-    Image5: TImage;
-    Image6: TImage;
-    Image7: TImage;
-    Image8: TImage;
-    Image9: TImage;
-    Image10: TImage;
-    Image11: TImage;
-    Image12: TImage;
-    Image13: TImage;
-    Image14: TImage;
-    Image15: TImage;
-    Image16: TImage;
-    Image17: TImage;
-    Image18: TImage;
-    Image19: TImage;
-    Image20: TImage;
-    Image21: TImage;
-    Image22: TImage;
-    Image23: TImage;
-    Image24: TImage;
-    Image25: TImage;
-    Image26: TImage;
-    Label94: TLabel;
-    Label95: TLabel;
-    Label96: TLabel;
-    Label97: TLabel;
-    Label98: TLabel;
-    Label72: TLabel;
+    imgGalerie: TImage;
+    imgWert3: TImage;
+    imgWert4: TImage;
+    imgWert5: TImage;
+    imgWert6: TImage;
+    imgWert7: TImage;
+    imgWert8: TImage;
+    imgWert9: TImage;
+    imgWert10: TImage;
+    imgWert11: TImage;
+    imgWert12: TImage;
+    imgWert13: TImage;
+    imgWert14: TImage;
+    imgWert15: TImage;
+    imgWert16: TImage;
+    imgWert17: TImage;
+    imgWert18: TImage;
+    imgWert19: TImage;
+    imgWert20: TImage;
+    imgWert21: TImage;
+    imgWert22: TImage;
+    imgWert23: TImage;
+    imgWert24: TImage;
+    imgWert25: TImage;
+    imgWert26: TImage;
+    lblWert94: TLabel;
+    lblWert95: TLabel;
+    lblWert96: TLabel;
+    lblWert97: TLabel;
+    lblWert98: TLabel;
+    lblWert72: TLabel;
     procedure BildAngeklickt(Sender: TObject);
   public
     constructor Create(AOwner: TComponent); override;
@@ -138,31 +138,31 @@ end;
 function TBilderGalerieFrame.BildSlot(ANummer: Integer): TImage;
 begin
   case ANummer of
-    2: Result := Image2;
-    3: Result := Image3;
-    4: Result := Image4;
-    5: Result := Image5;
-    6: Result := Image6;
-    7: Result := Image7;
-    8: Result := Image8;
-    9: Result := Image9;
-    10: Result := Image10;
-    11: Result := Image11;
-    12: Result := Image12;
-    13: Result := Image13;
-    14: Result := Image14;
-    15: Result := Image15;
-    16: Result := Image16;
-    17: Result := Image17;
-    18: Result := Image18;
-    19: Result := Image19;
-    20: Result := Image20;
-    21: Result := Image21;
-    22: Result := Image22;
-    23: Result := Image23;
-    24: Result := Image24;
-    25: Result := Image25;
-    26: Result := Image26;
+    2: Result := imgGalerie;
+    3: Result := imgWert3;
+    4: Result := imgWert4;
+    5: Result := imgWert5;
+    6: Result := imgWert6;
+    7: Result := imgWert7;
+    8: Result := imgWert8;
+    9: Result := imgWert9;
+    10: Result := imgWert10;
+    11: Result := imgWert11;
+    12: Result := imgWert12;
+    13: Result := imgWert13;
+    14: Result := imgWert14;
+    15: Result := imgWert15;
+    16: Result := imgWert16;
+    17: Result := imgWert17;
+    18: Result := imgWert18;
+    19: Result := imgWert19;
+    20: Result := imgWert20;
+    21: Result := imgWert21;
+    22: Result := imgWert22;
+    23: Result := imgWert23;
+    24: Result := imgWert24;
+    25: Result := imgWert25;
+    26: Result := imgWert26;
   else
     Result := nil;
   end;
@@ -184,7 +184,7 @@ end;
 procedure TBilderGalerieFrame.ViewTextAusfuehren(Sender: TObject;
   const AText: AnsiString);
 begin
-  Label72.Caption := AText;
+  lblWert72.Caption := AText;
 end;
 
 procedure TBilderGalerieFrame.ViewBilderAusfuehren(Sender: TObject;
@@ -197,7 +197,7 @@ begin
     untouched; the files delivered by the VM are then loaded and shown. }
   for slot := 2 to 25 do
     BildSlot(slot).Visible := False;
-  Image22.Visible := False;
+  imgWert22.Visible := False;
   for i := 0 to High(ABilder) do
   begin
     bild := BildSlot(ABilder[i].Slot);
@@ -223,15 +223,15 @@ procedure TBilderGalerieFrame.ViewAuswahlAusfuehren(Sender: TObject;
   const AAuswahl: TBilderGalerieAuswahl);
 begin
   if gl94 in AAuswahl.Felder then
-    Label94.Caption := AAuswahl.Label94;
+    lblWert94.Caption := AAuswahl.Label94;
   if gl95 in AAuswahl.Felder then
-    Label95.Caption := AAuswahl.Label95;
+    lblWert95.Caption := AAuswahl.Label95;
   if gl96 in AAuswahl.Felder then
-    Label96.Caption := AAuswahl.Label96;
+    lblWert96.Caption := AAuswahl.Label96;
   if gl97 in AAuswahl.Felder then
-    Label97.Caption := AAuswahl.Label97;
+    lblWert97.Caption := AAuswahl.Label97;
   if gl98 in AAuswahl.Felder then
-    Label98.Caption := AAuswahl.Label98;
+    lblWert98.Caption := AAuswahl.Label98;
 end;
 
 procedure TBilderGalerieFrame.ViewTauschAusfuehren(Sender: TObject;
@@ -256,9 +256,15 @@ begin
   if not (Sender is TImage) then
     Exit;
   bild := TImage(Sender);
-  if Copy(bild.Name, 1, 5) <> 'Image' then
+  { O3: die Slots hiessen frueher Image2..Image26; nach der Umbenennung
+    traegt der Auswahl-Slot 'imgGalerie' und die uebrigen 'imgWertN'. Die
+    Slotnummer wird weiterhin aus dem Namen abgeleitet. }
+  if bild.Name = 'imgGalerie' then
+    nummer := 2
+  else if Copy(bild.Name, 1, 7) = 'imgWert' then
+    nummer := StrToIntDef(Copy(bild.Name, 8, MaxInt), 0)
+  else
     Exit;
-  nummer := StrToIntDef(Copy(bild.Name, 6, MaxInt), 0);
   if (nummer < 2) or (nummer > 26) then
     Exit;
   { Der Sender der Meldung bleibt wie im alten Host-Callback der Frame. }

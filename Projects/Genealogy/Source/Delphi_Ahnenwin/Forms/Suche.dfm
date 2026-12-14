@@ -4,7 +4,9 @@ object SucheFrame: TSucheFrame
   Width = 792
   Height = 500
   TabOrder = 0
-  object Label27: TLabel
+  object dscSuche: TDataSource
+  end
+  object lblSuchTitel: TLabel
     Left = 34
     Top = 15
     Width = 3
@@ -12,7 +14,8 @@ object SucheFrame: TSucheFrame
     Color = clSilver
     ParentColor = False
   end
-  object DBGrid2: TDBGrid
+  object grdSuchtreffer: TDBGrid
+    DataSource = dscSuche
     Left = 31
     Top = 48
     Width = 716
@@ -33,7 +36,7 @@ object SucheFrame: TSucheFrame
     TitleFont.Height = -13
     TitleFont.Name = 'Arial'
     TitleFont.Style = []
-    OnDblClick = GridDblClick
+    OnDblClick = grdSuchtrefferDblClick
     Columns = <
       item
         Expanded = False

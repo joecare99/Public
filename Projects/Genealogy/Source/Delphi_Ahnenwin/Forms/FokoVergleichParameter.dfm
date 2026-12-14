@@ -16,7 +16,7 @@ object Form35: TForm35
   Position = poScreenCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblName: TLabel
     Left = 99
     Top = 16
     Width = 34
@@ -29,7 +29,7 @@ object Form35: TForm35
     Font.Style = []
     ParentFont = False
   end
-  object Label2: TLabel
+  object lblVornamen: TLabel
     Left = 99
     Top = 40
     Width = 58
@@ -42,19 +42,19 @@ object Form35: TForm35
     Font.Style = []
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 0
     Top = 393
     Width = 256
     Height = 1
   end
-  object Shape2: TShape
+  object shpWert2: TShape
     Left = 0
     Top = 433
     Width = 256
     Height = 1
   end
-  object BitBtn1: TBitBtn
+  object bbtWert1: TBitBtn
     Left = 64
     Top = 16
     Width = 17
@@ -80,7 +80,7 @@ object Form35: TForm35
       0000}
     NumGlyphs = 2
   end
-  object BitBtn2: TBitBtn
+  object bbtWert2: TBitBtn
     Left = 64
     Top = 40
     Width = 17
@@ -106,14 +106,14 @@ object Form35: TForm35
       0000}
     NumGlyphs = 2
   end
-  object BitBtn3: TBitBtn
+  object bbtOK: TBitBtn
     Left = 23
     Top = 443
     Width = 75
     Height = 25
     Caption = 'OK'
     TabOrder = 2
-    OnClick = BitBtn3Click
+    OnClick = bbtOKClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -133,14 +133,14 @@ object Form35: TForm35
       0000}
     NumGlyphs = 2
   end
-  object BitBtn4: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 152
     Top = 443
     Width = 75
     Height = 25
     Caption = 'Abbruch'
     TabOrder = 3
-    OnClick = BitBtn4Click
+    OnClick = bbtAbbruchClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -160,7 +160,7 @@ object Form35: TForm35
       0000}
     NumGlyphs = 2
   end
-  object CheckBox1: TCheckBox
+  object chkGeburtsjahr: TCheckBox
     Left = 80
     Top = 135
     Width = 97
@@ -174,7 +174,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 4
   end
-  object CheckBox2: TCheckBox
+  object chkGeburtsort: TCheckBox
     Left = 80
     Top = 167
     Width = 97
@@ -188,7 +188,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 5
   end
-  object CheckBox3: TCheckBox
+  object chkTaufjahr: TCheckBox
     Left = 80
     Top = 199
     Width = 97
@@ -202,7 +202,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 6
   end
-  object CheckBox4: TCheckBox
+  object chkTaufort: TCheckBox
     Left = 80
     Top = 231
     Width = 97
@@ -216,7 +216,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 7
   end
-  object CheckBox5: TCheckBox
+  object chkSterbejahr: TCheckBox
     Left = 80
     Top = 263
     Width = 97
@@ -230,7 +230,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 8
   end
-  object CheckBox6: TCheckBox
+  object chkSterbeort: TCheckBox
     Left = 80
     Top = 295
     Width = 97
@@ -244,7 +244,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 9
   end
-  object CheckBox7: TCheckBox
+  object chkBestattungsjahr: TCheckBox
     Left = 80
     Top = 327
     Width = 121
@@ -258,7 +258,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 10
   end
-  object CheckBox8: TCheckBox
+  object chkBestattungsort: TCheckBox
     Left = 80
     Top = 359
     Width = 113
@@ -272,7 +272,7 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 11
   end
-  object CheckBox9: TCheckBox
+  object chkBeruf: TCheckBox
     Left = 80
     Top = 103
     Width = 97
@@ -286,25 +286,25 @@ object Form35: TForm35
     ParentFont = False
     TabOrder = 12
   end
-  object RadioButton1: TRadioButton
+  object radAllemarkieren: TRadioButton
     Left = 8
     Top = 406
     Width = 113
     Height = 17
     Caption = 'alle markieren'
     TabOrder = 13
-    OnClick = RadioButton1Click
+    OnClick = radAllemarkierenClick
   end
-  object RadioButton2: TRadioButton
+  object radMarkierungenl246schen: TRadioButton
     Left = 112
     Top = 406
     Width = 126
     Height = 17
     Caption = 'Markierungen l'#246'schen'
     TabOrder = 14
-    OnClick = RadioButton2Click
+    OnClick = radMarkierungenl246schenClick
   end
-  object CheckBox10: TCheckBox
+  object chkID: TCheckBox
     Left = 80
     Top = 71
     Width = 97

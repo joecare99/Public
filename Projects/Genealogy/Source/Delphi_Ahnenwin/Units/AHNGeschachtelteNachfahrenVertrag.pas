@@ -1,0 +1,33 @@
+unit AHNGeschachtelteNachfahrenVertrag;
+
+interface
+
+type
+  IGeschachtelteNachfahrenDaten = interface
+    ['{E3E9AE91-7CC8-4203-9B08-3D994D487C3D}']
+    function PersonenAnzahl: Integer;
+    function StartNummer: Integer;
+    function StartGeschlecht: string;
+    function Jahresfilter: Integer;
+    procedure BereiteJahresfilterVor(AJahr: Integer);
+    procedure ErzeugeListe(AStartNummer: Integer; const AGeschlecht: string;
+      out ATitel, AUntertitel: string);
+    procedure OeffneBerichtsdaten;
+  end;
+
+  IGeschachtelteNachfahrenAnsicht = interface
+    ['{BDB8C42A-5D0A-40ED-8C74-2F742E66158D}']
+    procedure BereiteListenKontextVor;
+    procedure SpeicherePerson;
+    procedure ZeigeKeineDaten;
+    procedure PruefePersonenregister;
+    function HatAusgewaehltePerson: Boolean;
+    procedure ZeigeLeereAuswahl;
+    procedure ZeigeJahresfilter;
+    procedure BereiteBerichtVor(const ATitel, AUntertitel: string);
+    procedure FinalisiereBericht(const AUntertitel: string);
+  end;
+
+implementation
+
+end.

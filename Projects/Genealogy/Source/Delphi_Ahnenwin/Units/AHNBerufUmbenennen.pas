@@ -68,7 +68,7 @@ begin
     that the person list can be positioned on it again at the end. The
     listing reads it through the field Table1Nummer (offset $534) and
     keeps it in edi. }
-  PersonNr := DataModule2.Table1Nummer.AsInteger;
+  PersonNr := DataModule2.tblPersonenNummer.AsInteger;
 
   { The old occupation is taken from the global string gStrListIndex36, the
     new one from the edit field. }
@@ -79,49 +79,49 @@ begin
     is removed and the new one is added if it does not exist yet. An empty
     new occupation is not added - the listing trims the text and skips the
     append when the result is empty. }
-  DataModule2.Table35.Open;
-  DataModule2.Table35.IndexName := 'ber';
-  if DataModule2.Table35.FindKey([OldJob]) then
-    DataModule2.Table35.Delete;
-  if not DataModule2.Table35.FindKey([NewJob]) then
+  DataModule2.tblBerufe.Open;
+  DataModule2.tblBerufe.IndexName := 'ber';
+  if DataModule2.tblBerufe.FindKey([OldJob]) then
+    DataModule2.tblBerufe.Delete;
+  if not DataModule2.tblBerufe.FindKey([NewJob]) then
   begin
     if Trim(NewJob) <> '' then
     begin
-      DataModule2.Table35.Append;
-      DataModule2.Table35Occ.AsString := NewJob;
-      DataModule2.Table35.Post;
+      DataModule2.tblBerufe.Append;
+      DataModule2.tblBerufeOcc.AsString := NewJob;
+      DataModule2.tblBerufe.Post;
     end;
   end;
 
   { All persons with the old occupation are renamed as well. }
   if edtNeuerBeruf.Text <> OldJob then
   begin
-    DataModule2.Table1.Open;
-    DataModule2.Table1.DisableControls;
-    DataModule2.Table1.First;
-    while not DataModule2.Table1.Eof do
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblPersonen.DisableControls;
+    DataModule2.tblPersonen.First;
+    while not DataModule2.tblPersonen.Eof do
     begin
-      if DataModule2.Table1Beruf.AsString = OldJob then
+      if DataModule2.tblPersonenBeruf.AsString = OldJob then
       begin
-        DataModule2.Table1.Edit;
-        DataModule2.Table1Beruf.AsString := edtNeuerBeruf.Text;
-        DataModule2.Table1.Post;
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenBeruf.AsString := edtNeuerBeruf.Text;
+        DataModule2.tblPersonen.Post;
       end;
-      DataModule2.Table1.Next;
+      DataModule2.tblPersonen.Next;
     end;
     { The person list is positioned on the person that was displayed
       before the rename - the listing looks the number up with FindKey. }
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.FindKey([PersonNr]);
-    DataModule2.Table1.EnableControls;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([PersonNr]);
+    DataModule2.tblPersonen.EnableControls;
   end;
 
   { All tables that show occupations are refreshed. }
-  DataModule2.Table3.Refresh;
-  DataModule2.Table6.Refresh;
-  DataModule2.Table7.Refresh;
-  DataModule2.Table8.Refresh;
-  DataModule2.Table9.Refresh;
+  DataModule2.tblPersonen2.Refresh;
+  DataModule2.tblPersonen3.Refresh;
+  DataModule2.tblPersonen4.Refresh;
+  DataModule2.tblPersonen5.Refresh;
+  DataModule2.tblPersonen6.Refresh;
 
   Close;
   Form1.anzeigen;

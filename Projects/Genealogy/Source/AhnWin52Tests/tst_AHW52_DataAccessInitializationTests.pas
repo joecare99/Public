@@ -32,6 +32,10 @@ type
     procedure DataModuleReadsAnsiIntlText;
     procedure DataModuleReadsPersistentAutoIncrementField;
     procedure DataModuleReadsAsciiLocTextUsingSortOrder;
+    procedure CharacterizePlaceLookupComparisonAndDatasetState;
+    procedure CharacterizePlaceIndexWriterConstraints;
+    procedure PrototypeExplicitPlaceIndexRoles;
+    procedure CompareIndexRolesWithoutBlockHints;
     procedure DataModuleReadsCP850MemoAndPreservesBlobBytes;
     procedure DataModuleReadsProtectedMemoFromSidecarWithoutMutation;
     procedure ReadOnlyMarriageWriteDoesNotTouchTransactions;
@@ -49,11 +53,15 @@ uses
   {$ENDIF}
   Classes, SysUtils, DB, SQLDB, cmp_SQLTable, DBParadoxConnection,
   DBParadoxBlockCipher, DBParadoxMemo, DBParadoxFileReader, GenealogyDataModule,
+  DBParadoxSecondaryIndexBuilder, DBParadoxSecondaryFamilyAdapter,
+  DBParadoxRecordEncoder, AHW52IndexRoleComparison,
   GenealogyDataModuleAccess, Unit18ExportWorkflow,
   Unit18GlobalDataSetExportSource, Unit18DataSetExportSource,
   Unit18SaveDialogWorkflow, Unit18SaveWorkflow;
 
 type
+  ETestPlaceRoleContract = class(Exception);
+
   TFailingDataSetClose = class
     Calls: Integer;
     procedure BeforeClose(DataSet: TDataSet);
@@ -358,6 +366,41 @@ begin
     SetLength(Result, Stream.Size);
     if Length(Result) > 0 then
       Stream.ReadBuffer(Result[0], Length(Result));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure WriteSyntheticLocValues(const FileName: string;
+  const Values: array of RawByteString);
+const
+  HeaderSize = $800;
+  BlockSize = $800;
+  RecordSize = 470;
+var
+  Data: TBytes;
+  Stream: TFileStream;
+  I: Integer;
+begin
+  if (Length(Values) < 1) or
+    (Length(Values) * RecordSize > BlockSize - 6) then
+    raise Exception.Create('Invalid synthetic place row count.');
+  WriteSyntheticLocTable(FileName);
+  Data := ReadBytes(FileName);
+  FillChar(Data[HeaderSize], BlockSize, 0);
+  WriteUInt16LE(Data, 6, Length(Values));
+  WriteUInt16LE(Data, HeaderSize + 4, (Length(Values) - 1) * RecordSize);
+  for I := 0 to High(Values) do
+  begin
+    if Length(Values[I]) > 40 then
+      raise Exception.Create('Synthetic place value is too long.');
+    if Length(Values[I]) > 0 then
+      Move(Values[I][1], Data[HeaderSize + 6 + I * RecordSize],
+        Length(Values[I]));
+  end;
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    Stream.WriteBuffer(Data[0], Length(Data));
   finally
     Stream.Free;
   end;
@@ -712,12 +755,13 @@ var
   Transaction: TSQLTransaction;
   DataDirectory: string;
   Rejected: Boolean;
+  Details: TMarriageDetails;
 
   procedure ExpectRejected;
   begin
     Rejected := False;
     try
-      Adapter.BeginTransaction;
+      Adapter.WriteMarriagePair(1, 2, Details);
     except
       on E: EDataModuleWriteUnavailable do
         Rejected := True;
@@ -732,6 +776,7 @@ begin
   try
     DataModule.InitializeDataAccess(DataDirectory);
     Adapter := CreateGenealogyDataModuleAdapter(DataModule);
+    Details := Default(TMarriageDetails);
     Transaction := TSQLTransaction(DataModule.Table5.Transaction);
     AssertFalse(Transaction.Active);
     ExpectRejected;
@@ -796,6 +841,586 @@ begin
     DataModule.Free;
     RemoveDataDirectoryFixture(DataDirectory);
   end;
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CharacterizePlaceIndexWriterConstraints;
+var
+  Xg, Yg, DataTemplate, IndexTemplate: TBytes;
+  Fields: TDBParadoxSecondaryIndexFields;
+  TableFields: TDBParadoxRecordFields;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  FamilyIndex: TDBParadoxSecondaryFamilyIndex;
+  Offset, SortOffset, I, J: Integer;
+  Rejected: Boolean;
+
+  procedure PutName(const Value: AnsiString);
+  begin
+    if Length(Value) > 0 then
+      Move(Value[1], Xg[Offset], Length(Value));
+    Inc(Offset, Length(Value) + 1);
+  end;
+
+  procedure SetRecord(Index: Integer; const Value: AnsiString;
+    BlockNumber: Integer);
+  var
+    K: Integer;
+  begin
+    SetLength(Records[Index].Key, 80);
+    for K := 1 to Length(Value) do
+    begin
+      Records[Index].Key[K - 1] := Ord(Value[K]);
+      Records[Index].Key[40 + K - 1] := Ord(Value[K]);
+    end;
+    Records[Index].DataBlockNumber := BlockNumber;
+  end;
+
+begin
+  SetLength(Xg, $800);
+  SetLength(Yg, $800);
+  WriteUInt16LE(Xg, 0, 82);
+  WriteUInt16LE(Xg, 2, $800);
+  Xg[4] := 8;
+  Xg[5] := 2;
+  WriteUInt16LE(Xg, $21, 3);
+  WriteUInt16LE(Xg, $23, 2);
+  Xg[$39] := $0B;
+  Xg[$55] := 1;
+  Xg[$78] := 1; Xg[$79] := 40;
+  Xg[$7A] := 1; Xg[$7B] := 40;
+  Xg[$7C] := 3; Xg[$7D] := 2;
+  Offset := $78 + 3 * 2 + 4 + 3 * 4 + 79;
+  PutName('Ort');
+  PutName('Ort');
+  PutName('Blk Num');
+  Inc(Offset, 3 * 2);
+  SortOffset := Offset;
+  PutName('ascii');
+  PutName('Ort_');
+  WriteUInt16LE(Yg, 0, 86);
+  WriteUInt16LE(Yg, 2, $800);
+  Yg[4] := 7;
+  Yg[5] := 2;
+  WriteUInt16LE(Yg, $21, 2);
+  Yg[$58] := 1; Yg[$59] := 40;
+  Yg[$5A] := 1; Yg[$5B] := 40;
+
+  SetLength(Records, 4);
+  SetRecord(0, 'Bonn', 1);
+  SetRecord(1, 'bonn', 2);
+  SetRecord(2, 'Bonn ', 3);
+  SetRecord(3, '', 4);
+  Rejected := False;
+  try
+    BuildDBParadoxSecondaryIndexFiles(Xg, Yg, 1, Records);
+  except
+    on E: EDBParadoxUnsupportedSecondaryIndexFeature do
+      Rejected := Pos('ascii', E.Message) > 0;
+  end;
+  AssertTrue('The writer must refuse the ascii sort order', Rejected);
+
+  FillChar(Xg[SortOffset], 32, 0);
+  Offset := SortOffset;
+  PutName('DBWINUS0');
+  PutName('Ort_');
+  Built := BuildDBParadoxSecondaryIndexFiles(Xg, Yg, 1, Records);
+  Offset := $800 + 6;
+  AssertEquals('Empty key sorts first', 4, Built.DataFile[Offset + 81]);
+  for I := 1 to 3 do
+  begin
+    Inc(Offset, 82);
+    AssertEquals('Stable block order', I, Built.DataFile[Offset + 81]);
+    for J := 0 to 39 do
+      AssertEquals('Both physical components are folded equally',
+        Built.DataFile[Offset + J], Built.DataFile[Offset + 40 + J]);
+    AssertEquals(Ord('B'), Built.DataFile[Offset]);
+    AssertEquals(Ord('O'), Built.DataFile[Offset + 1]);
+    AssertEquals(Ord('N'), Built.DataFile[Offset + 2]);
+    AssertEquals(Ord('N'), Built.DataFile[Offset + 3]);
+  end;
+  AssertEquals('A trailing space remains distinct', Ord(' '),
+    Built.DataFile[Offset + 4]);
+  AssertTrue('Case variants have equal composite keys',
+    CompareMem(@Built.DataFile[$800 + 6 + 82],
+      @Built.DataFile[$800 + 6 + 2 * 82], 80));
+  AssertFalse('The control folds rather than preserving the primary key',
+    CompareMem(@Built.DataFile[$800 + 6 + 82 + 40],
+      @Records[0].Key[40], 40));
+  AssertFalse('A second case variant also loses its primary spelling',
+    CompareMem(@Built.DataFile[$800 + 6 + 2 * 82 + 40],
+      @Records[1].Key[40], 40));
+  DiscoverDBParadoxSecondaryIndexTemplates(Built.DataFile, Built.IndexFile,
+    DataTemplate, IndexTemplate, Fields);
+  AssertEquals(2, Length(Fields));
+  AssertEquals('Ort', Fields[0].Name);
+  AssertEquals('Ort', Fields[1].Name);
+  SetLength(TableFields, 1);
+  TableFields[0].Name := 'Ort';
+  TableFields[0].TypeCode := 1;
+  TableFields[0].Length := 40;
+  Rejected := False;
+  try
+    DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
+      '.XG0', '.YG0', TableFields, 1, 4, 0, FamilyIndex);
+  except
+    on E: EDBParadoxSecondaryFamilyValidationError do
+      Rejected := Pos('repeats table field', E.Message) > 0;
+  end;
+  AssertTrue('The family adapter must refuse a repeated physical field',
+    Rejected);
+
+  Records[0].Key[0] := $94;
+  Rejected := False;
+  try
+    BuildDBParadoxSecondaryIndexFiles(Xg, Yg, 1, Records);
+  except
+    on E: EDBParadoxUnsupportedSecondaryIndexFeature do
+      Rejected := Pos('Non-ASCII', E.Message) > 0;
+  end;
+  AssertTrue('The control writer must refuse non-ASCII case folding',
+    Rejected);
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CompareIndexRolesWithoutBlockHints;
+var
+  Rows: TIndexRoleRows;
+  Entries: TIndexRoleEntries;
+  Counts: TIndexRoleCounts;
+  Components: TIndexRoleComponents;
+  Key, Primary: TBytes;
+  Refused: Boolean;
+begin
+  SetLength(Rows, 5);
+  Rows[0].PrimaryBytes := [1]; Rows[0].LogicalBytes := [$41,$62,0,$20];
+  Rows[1].PrimaryBytes := [2]; Rows[1].LogicalBytes := [$E4,0,0,0];
+  Rows[2].PrimaryBytes := [3]; Rows[2].LogicalBytes := [$41,0,0,0];
+  Rows[3].PrimaryBytes := [3]; Rows[3].LogicalBytes := [$42,0,0,0];
+  Rows[4].PrimaryBytes := [4]; Rows[4].LogicalBytes := [$63,$61,$74,$20];
+  SetLength(Entries, 6);
+  Entries[0].PrimaryBytes := [1]; Entries[0].LogicalBytes := [$41,$42,0,$20];
+  Entries[1].PrimaryBytes := [1]; Entries[1].LogicalBytes := [$41,$62,0,$20];
+  Entries[2].PrimaryBytes := [2]; Entries[2].LogicalBytes := [$E4,0,0,0];
+  Entries[3].PrimaryBytes := [3]; Entries[3].LogicalBytes := [$41,0,0,0];
+  Entries[4].PrimaryBytes := [9]; Entries[4].LogicalBytes := [0,0,0,0];
+  Entries[5].PrimaryBytes := [4]; Entries[5].LogicalBytes := [$44,$4F,$47,$20];
+  CompareIndexRoleEntries(Rows, Entries, 1, 4, Counts);
+  AssertEquals(6, Counts.Entries);
+  AssertEquals(1, Counts.Unmatched);
+  AssertEquals(1, Counts.Ambiguous);
+  AssertEquals(4, Counts.UniqueMatches);
+  AssertEquals(1, Counts.DuplicateMatches);
+  AssertEquals(3, Counts.SeenRows);
+  AssertEquals(2, Counts.LogicalExact);
+  AssertEquals(3, Counts.AsciiEligible);
+  AssertEquals(1, Counts.AsciiFoldEqual);
+  AssertEquals(1, Counts.NonAscii);
+
+  SetLength(Entries[5].LogicalBytes, 3);
+  Refused := False;
+  try
+    CompareIndexRoleEntries(Rows, Entries, 1, 4, Counts);
+  except
+    on E: EIndexRoleComparison do Refused := True;
+  end;
+  AssertTrue('Invalid widths are refused', Refused);
+  AssertEquals('No partial counts on refusal', 0, Counts.Entries);
+
+  Key := [$80,$00,$00,$07, Ord('a'),$E4,0,$20, Ord('x'),0,
+    $80,$00,$00,$09];
+  SplitCompositeIndexKey(Key, [4,4,2], 4, Components, Primary);
+  AssertEquals(3, Length(Components));
+  AssertTrue(CompareMem(@Components[0][0], @Key[0], 4));
+  AssertTrue(CompareMem(@Components[1][0], @Key[4], 4));
+  AssertTrue(CompareMem(@Components[2][0], @Key[8], 2));
+  AssertTrue(CompareMem(@Primary[0], @Key[10], 4));
+  Refused := False;
+  try
+    SplitCompositeIndexKey(Key, [4,4,1], 4, Components, Primary);
+  except
+    on E: EIndexRoleComparison do Refused := True;
+  end;
+  AssertTrue('Incomplete component widths are refused', Refused);
+  AssertEquals(0, Length(Components));
+  AssertEquals(0, Length(Primary));
+  Refused := False;
+  try
+    SplitCompositeIndexKey(Key, [4,0,6], 4, Components, Primary);
+  except
+    on E: EIndexRoleComparison do Refused := True;
+  end;
+  AssertTrue('Zero-width components are refused', Refused);
+  AssertEquals(0, Length(Components));
+  AssertEquals(0, Length(Primary));
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  PrototypeExplicitPlaceIndexRoles;
+type
+  TRole = (roleUnknown, roleLogical, rolePrimary);
+  TTestCollation = (collationUnknown, collationTestAsciiFold);
+  TField = record
+    TypeCode: Byte;
+    Data: TBytes;
+  end;
+  TFields = array of TField;
+  TComponent = record
+    FieldIndex: Integer;
+    Width: Integer;
+    Role: TRole;
+    HasEvidence: Boolean;
+  end;
+  TComponents = array of TComponent;
+var
+  Fields: TFields;
+  Components: TComponents;
+  Key: TBytes;
+  Collation: TTestCollation;
+  PrimaryField: Integer;
+
+  procedure BuildTestKey(const Source: TFields; const Parts: TComponents;
+    Primary: Integer; Mode: TTestCollation; out Output: TBytes);
+  var
+    I, J, K, Total, PrimaryCount, LogicalCount, Offset: Integer;
+    B: Byte;
+  begin
+    Output := nil;
+    if (Mode <> collationTestAsciiFold) or (Primary < 0) or
+      (Primary >= Length(Source)) or (Length(Parts) < 2) or
+      (Length(Parts) > 8) then
+      raise ETestPlaceRoleContract.Create('Unsupported test layout.');
+    Total := 0;
+    PrimaryCount := 0;
+    LogicalCount := 0;
+    for I := 0 to High(Parts) do
+    begin
+      if not Parts[I].HasEvidence then
+        raise ETestPlaceRoleContract.Create('Missing role evidence.');
+      if (Parts[I].FieldIndex < 0) or
+        (Parts[I].FieldIndex >= Length(Source)) then
+        raise ETestPlaceRoleContract.Create('Invalid field.');
+      if (Parts[I].Width < 1) or (Parts[I].Width > 255) or
+        (Length(Source[Parts[I].FieldIndex].Data) <> Parts[I].Width) or
+        (Source[Parts[I].FieldIndex].TypeCode <> 1) then
+        raise ETestPlaceRoleContract.Create('Unsupported field width or type.');
+      case Parts[I].Role of
+        roleLogical: Inc(LogicalCount);
+        rolePrimary:
+          begin
+            if Parts[I].FieldIndex <> Primary then
+              raise ETestPlaceRoleContract.Create('Conflicting primary field.');
+            Inc(PrimaryCount);
+          end;
+        else
+          raise ETestPlaceRoleContract.Create('Unknown role.');
+      end;
+      for J := 0 to I - 1 do
+        if (Parts[J].FieldIndex = Parts[I].FieldIndex) and
+          (Parts[J].Role = Parts[I].Role) then
+          raise ETestPlaceRoleContract.Create('Repeated role and field.');
+      for K := 0 to Parts[I].Width - 1 do
+        if Source[Parts[I].FieldIndex].Data[K] > $7F then
+          raise ETestPlaceRoleContract.Create('Unsupported non-ASCII byte.');
+      Inc(Total, Parts[I].Width);
+    end;
+    if (PrimaryCount <> 1) or (LogicalCount = 0) then
+      raise ETestPlaceRoleContract.Create('Incomplete roles.');
+    SetLength(Output, Total);
+    Offset := 0;
+    for I := 0 to High(Parts) do
+      for K := 0 to Parts[I].Width - 1 do
+      begin
+        B := Source[Parts[I].FieldIndex].Data[K];
+        if (Parts[I].Role = roleLogical) and (B >= Ord('a')) and
+          (B <= Ord('z')) then
+          Dec(B, Ord('a') - Ord('A'));
+        Output[Offset] := B;
+        Inc(Offset);
+      end;
+  end;
+
+  procedure SetSource(const Value: array of Byte);
+  var
+    I: Integer;
+  begin
+    SetLength(Fields[0].Data, Length(Value));
+    for I := 0 to High(Value) do
+      Fields[0].Data[I] := Value[I];
+  end;
+
+  procedure CheckKey(const Expected: array of Byte);
+  var
+    I: Integer;
+  begin
+    BuildTestKey(Fields, Components, PrimaryField, Collation, Key);
+    AssertEquals('Complete key width', Length(Expected), Length(Key));
+    for I := 0 to High(Expected) do
+      AssertEquals('Physical byte ' + IntToStr(I), Expected[I], Key[I]);
+  end;
+
+  procedure ExpectRefusal(const Reason: string);
+  var
+    Refused: Boolean;
+  begin
+    Refused := False;
+    Key := [$FF, $FF];
+    try
+      BuildTestKey(Fields, Components, PrimaryField, Collation, Key);
+    except
+      on E: ETestPlaceRoleContract do Refused := True;
+    end;
+    AssertTrue(Reason, Refused);
+    AssertEquals('No partial key after ' + Reason, 0, Length(Key));
+  end;
+
+  procedure ResetLayout;
+  begin
+    SetLength(Fields, 1);
+    Fields[0].TypeCode := 1;
+    SetSource([Ord('B'), Ord('o'), Ord('n'), Ord('n'), 0, 0]);
+    SetLength(Components, 2);
+    Components[0].FieldIndex := 0;
+    Components[0].Width := 6;
+    Components[0].Role := roleLogical;
+    Components[0].HasEvidence := True;
+    Components[1] := Components[0];
+    Components[1].Role := rolePrimary;
+    PrimaryField := 0;
+    Collation := collationTestAsciiFold;
+  end;
+
+begin
+  ResetLayout;
+  CheckKey([$42,$4F,$4E,$4E,0,0,$42,$6F,$6E,$6E,0,0]);
+  SetSource([$62,$6F,$6E,$6E,0,0]);
+  CheckKey([$42,$4F,$4E,$4E,0,0,$62,$6F,$6E,$6E,0,0]);
+  SetSource([$42,$6F,$6E,$6E,$20,0]);
+  CheckKey([$42,$4F,$4E,$4E,$20,0,$42,$6F,$6E,$6E,$20,0]);
+  SetSource([0,0,0,0,0,0]);
+  CheckKey([0,0,0,0,0,0,0,0,0,0,0,0]);
+  ResetLayout;
+  Components[0].Role := rolePrimary;
+  Components[1].Role := roleLogical;
+  CheckKey([$42,$6F,$6E,$6E,0,0,$42,$4F,$4E,$4E,0,0]);
+  ResetLayout;
+  SetLength(Fields, 2);
+  Fields[1].TypeCode := 1;
+  Fields[1].Data := Copy(Fields[0].Data, 0, 6);
+  Fields[1].Data[0] := Ord('z');
+  SetLength(Components, 3);
+  Components[2] := Components[1];
+  Components[1] := Components[0];
+  Components[1].FieldIndex := 1;
+  CheckKey([$42,$4F,$4E,$4E,0,0,$5A,$4F,$4E,$4E,0,0,
+    $42,$6F,$6E,$6E,0,0]);
+
+  ResetLayout; Components[0].HasEvidence := False;
+  ExpectRefusal('missing evidence');
+  ResetLayout; Components[0].Role := roleUnknown;
+  ExpectRefusal('unknown role');
+  ResetLayout; SetLength(Components, 3); Components[2] := Components[0];
+  ExpectRefusal('duplicate logical component');
+  ResetLayout; SetLength(Components, 1);
+  ExpectRefusal('incomplete component list');
+  ResetLayout; Components[1].Role := roleLogical;
+  ExpectRefusal('missing primary');
+  ResetLayout; SetLength(Components, 3); Components[2] := Components[1];
+  ExpectRefusal('multiple primary components');
+  ResetLayout; Components[0].Role := rolePrimary;
+  ExpectRefusal('multiple primaries without logical component');
+  ResetLayout; PrimaryField := -1;
+  ExpectRefusal('invalid primary field');
+  ResetLayout; Components[0].FieldIndex := 1;
+  ExpectRefusal('invalid source field');
+  ResetLayout; Components[0].Width := 5;
+  ExpectRefusal('inconsistent width');
+  ResetLayout; Components[0].Width := 0;
+  ExpectRefusal('zero width');
+  ResetLayout; Fields[0].TypeCode := 4;
+  ExpectRefusal('unsupported field type');
+  ResetLayout; Collation := collationUnknown;
+  ExpectRefusal('unsupported collation');
+  ResetLayout; Fields[0].Data[1] := $94;
+  ExpectRefusal('non-ASCII logical and primary bytes');
+  ResetLayout;
+  SetLength(Fields, 2);
+  Fields[1].TypeCode := 1;
+  Fields[1].Data := Copy(Fields[0].Data, 0, 6);
+  Components[1].FieldIndex := 1;
+  ExpectRefusal('primary role conflicts with selected field');
+  PrimaryField := 1;
+  Fields[1].Data[1] := $94;
+  ExpectRefusal('non-ASCII primary byte');
+end;
+
+procedure TTestAHW52DataAccessInitialization.
+  CharacterizePlaceLookupComparisonAndDatasetState;
+const
+  Names: array[0..3] of string = ('awd.db', 'MRG.DB', 'ndh.db', 'LOC.db');
+var
+  DataModule: TGenealogyDataModule;
+  Query: TSQLQuery;
+  Transaction: TSQLTransaction;
+  DirectoryName, TableFile: string;
+  BeforeData: array[0..3] of TBytes;
+  AfterData: TBytes;
+  Inventory: TStringList;
+  Search: TSearchRec;
+  Rejected: Boolean;
+
+  function MatchCount(const Value: string): Integer;
+  begin
+    Query.Close;
+    Query.Params.ParamByName('place').AsString := Value;
+    Query.Open;
+    Result := 0;
+    while not Query.EOF do
+    begin
+      Inc(Result);
+      Query.Next;
+    end;
+    Query.Close;
+  end;
+
+  procedure CheckPreservedState;
+  begin
+    AssertTrue('The existing place dataset must remain open',
+      DataModule.Table13.Active);
+    AssertEquals('bonn', DataModule.Table13Ort.AsString);
+    AssertTrue('The existing SQLDB transaction must remain active',
+      Transaction.Active);
+  end;
+
+  procedure RunCase(WithNonAscii: Boolean);
+  var
+    I: Integer;
+    Adapter: IGenealogyDataModule;
+  begin
+    DirectoryName := CreateDataDirectoryFixture('TenantOne');
+    DataModule := nil;
+    Query := nil;
+    Inventory := TStringList.Create;
+    try
+      TableFile := IncludeTrailingPathDelimiter(DirectoryName) + 'LOC.db';
+      if WithNonAscii then
+        WriteSyntheticLocValues(TableFile, ['Bonn', 'bonn', 'K'#$94'ln'])
+      else
+        WriteSyntheticLocValues(TableFile, ['Bonn', 'bonn', 'Bonn']);
+      for I := Low(Names) to High(Names) do
+        BeforeData[I] := ReadBytes(IncludeTrailingPathDelimiter(DirectoryName) +
+          Names[I]);
+      DataModule := TGenealogyDataModule.Create(nil);
+      DataModule.InitializeDataAccess(DirectoryName);
+      DataModule.Table13.Open;
+      DataModule.Table13.Next;
+      Transaction := TSQLTransaction(DataModule.Table13.Transaction);
+      CheckPreservedState;
+      Query := TSQLQuery.Create(nil);
+      Query.SQLConnection := TSQLConnection(DataModule.Table13.Database);
+      Query.SQLTransaction := Transaction;
+      Query.ReadOnly := True;
+      Query.SQL.Text := 'SELECT Ort FROM LOC.db WHERE Ort = :place';
+
+      if WithNonAscii then
+      begin
+        Rejected := False;
+        try
+          MatchCount('Bonn');
+        except
+          on E: EDBParadoxUnsupportedFeature do
+            Rejected := True;
+        end;
+        AssertTrue('A non-ASCII row must refuse the comparison', Rejected);
+        CheckPreservedState;
+      end
+      else
+      begin
+        AssertEquals('Exact duplicates', 2, MatchCount('Bonn'));
+        CheckPreservedState;
+        AssertEquals('Different case', 1, MatchCount('bonn'));
+        CheckPreservedState;
+        AssertEquals('No exact match', 0, MatchCount('BONN'));
+        CheckPreservedState;
+        Rejected := False;
+        try
+          MatchCount(string(UTF8Encode(
+            UnicodeString('K') + WideChar($00F6) + 'ln')));
+        except
+          on E: EDBParadoxUnsupportedFeature do
+            Rejected := True;
+        end;
+        AssertTrue('A non-ASCII parameter must refuse the comparison', Rejected);
+        CheckPreservedState;
+        AssertEquals('ASCII lookup still works after refusal', 2,
+          MatchCount('Bonn'));
+        CheckPreservedState;
+      end;
+      FreeAndNil(Query);
+      Adapter := CreateGenealogyDataModuleAdapter(DataModule);
+      try
+        Rejected := False;
+        try
+          Adapter.RenameOrt('Bonn', 'Bonn');
+        except
+          on E: EDataModuleWriteUnavailable do
+          begin
+            Rejected := Pos('ort_', E.Message) > 0;
+          end;
+        end;
+        AssertTrue('Rename must explain the unavailable place key', Rejected);
+        CheckPreservedState;
+        Rejected := False;
+        try
+          Adapter.MergeOrt('Bonn', 'bonn');
+        except
+          on E: EDataModuleWriteUnavailable do
+          begin
+            Rejected := Pos('ort_', E.Message) > 0;
+          end;
+        end;
+        AssertTrue('Merge must explain the unavailable place key', Rejected);
+        CheckPreservedState;
+      finally
+        Adapter := nil;
+      end;
+      DataModule.CloseDataAccess;
+      for I := Low(Names) to High(Names) do
+      begin
+        AfterData := ReadBytes(IncludeTrailingPathDelimiter(DirectoryName) +
+          Names[I]);
+        AssertEquals('File size: ' + Names[I], Length(BeforeData[I]),
+          Length(AfterData));
+        if Length(AfterData) > 0 then
+          AssertTrue('File bytes: ' + Names[I],
+            CompareMem(@BeforeData[I][0], @AfterData[0], Length(AfterData)));
+      end;
+      if FindFirst(IncludeTrailingPathDelimiter(DirectoryName) + '*',
+        faAnyFile, Search) = 0 then
+      try
+        repeat
+          if (Search.Name <> '.') and (Search.Name <> '..') then
+            Inventory.Add(Search.Name);
+        until FindNext(Search) <> 0;
+      finally
+        FindClose(Search);
+      end;
+      AssertEquals('Fixture inventory count', Length(Names), Inventory.Count);
+      for I := Low(Names) to High(Names) do
+        AssertTrue('Missing fixture entry: ' + Names[I],
+          Inventory.IndexOf(Names[I]) >= 0);
+    finally
+      Query.Free;
+      DataModule.Free;
+      Inventory.Free;
+      RemoveDataDirectoryFixture(DirectoryName);
+    end;
+  end;
+
+begin
+  Application.Initialize;
+  RunCase(False);
+  RunCase(True);
 end;
 
 procedure TTestAHW52DataAccessInitialization.

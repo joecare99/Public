@@ -1,0 +1,127 @@
+unit AHNBearbeiten;
+
+  { Oberflaeche des Tabs "Bearbeiten". Die gemeinsame DataSource wird vom
+  Hauptformular injiziert; die bestehenden VCL-Handler bleiben am Host. }
+
+interface
+
+uses
+  Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, FileCtrl,
+  DB, DBCtrls, DBGrids, ComCtrls;
+
+type
+  TBearbeitenFrame = class(TFrame)
+  published
+    dscBearbeitenPerson: TDataSource;
+    lblName: TLabel; //358
+    lblVornamen: TLabel; //35C
+    lblNr: TLabel; //36C
+    lblWert6: TLabel; //378
+    lblWert7: TLabel; //37C
+    shpWert2: TShape; //380
+    lblID: TLabel; //384
+    shpWert3: TShape; //39C
+    lblVater: TLabel; //3A0
+    lblMutter: TLabel; //3A4
+    lblGeb: TLabel; //3B8
+    lblGet: TLabel; //3CC
+    lblGest: TLabel; //3DC
+    lblBest: TLabel; //3EC
+    lblWert18: TLabel; //400
+    lblWert19: TLabel; //404
+    lblWert20: TLabel; //41C
+    lblWert22: TLabel; //44C
+    lblWert23: TLabel; //450
+    lblWert24: TLabel; //454
+    lblWert25: TLabel; //458
+    lblBekenntnis: TLabel; //490
+    imgPersonenbild: TImage; //6B8
+    lblBeruf: TLabel; //360
+    lblHofname: TLabel; //390
+    lblGeschlecht: TLabel; //3B4
+    lblWert79: TLabel; //778
+    dbtNummer: TDBText; //7B4
+    lblAdoptv: TLabel; //7DC
+    lblWert81: TLabel; //7E8
+    edtWert7: TEdit; //8E8
+    FileListBox2: TFileListBox; //848
+    FileListBox1: TFileListBox; //6FC
+    memKommentar: TMemo; //40C
+    dbnPersonen: TDBNavigator; //354
+    dbeVornamen: TDBEdit; //364
+    dbeBeruf: TDBEdit; //368
+    grdVerbindungen: TStringGrid; //370
+    grdKinder: TStringGrid; //374
+    dbeIDNR: TDBEdit; //388
+    dbeHausname: TDBEdit; //394
+    edtName: TEdit; //3A8
+    edtVorname: TEdit; //3AC
+    dbeGeschlecht: TDBEdit; //3B0
+    dbeGebtag: TDBEdit; //3BC
+    dbeGebmonat: TDBEdit; //3C0
+    dbeGebjahr: TDBEdit; //3C4
+    dbeTauftag: TDBEdit; //3D0
+    dbeTaufmonat: TDBEdit; //3D4
+    dbeTaufjahr: TDBEdit; //3D8
+    dbeSttag: TDBEdit; //3E0
+    dbeStmonat: TDBEdit; //3E4
+    dbeStjahr: TDBEdit; //3E8
+    dbeBegtag: TDBEdit; //3F0
+    dbeBegmonat: TDBEdit; //3F4
+    dbeBegjahr: TDBEdit; //3F8
+    dbeAlter: TDBEdit; //448
+    dbcLebt: TDBCheckBox; //62C
+    updWert1: TUpDown; //6C0
+    dbeNummer: TDBEdit; //790
+    dbcReligion: TDBComboBox; //7D0
+    dbgPersonen: TDBGrid; //7E0
+    dbcKistat: TDBComboBox; //7D4
+    cmbWert4: TComboBox; //858
+    cmbWert6: TComboBox; //85C
+    cmbWert7: TComboBox; //860
+    cmbWert8: TComboBox; //864
+    cmbWert9: TComboBox; //868
+    grdListe: TStringGrid; //674
+    edtWert3: TEdit; //8E4
+    edtWert11: TEdit; //8EC
+    edtWert12: TEdit; //8F0
+    edtWert16: TEdit; //8F4
+    btnWert1: TButton; //9C8
+  public
+    procedure BindePersonenDaten(ADataSet: TDataSet);
+  end;
+
+implementation
+
+{$R ..\Forms\Bearbeiten.dfm}
+
+procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);
+begin
+  dscBearbeitenPerson.DataSet := ADataSet;
+  dbtNummer.DataSource := dscBearbeitenPerson;
+  dbnPersonen.DataSource := dscBearbeitenPerson;
+  dbeVornamen.DataSource := dscBearbeitenPerson;
+  dbeBeruf.DataSource := dscBearbeitenPerson;
+  dbeIDNR.DataSource := dscBearbeitenPerson;
+  dbeHausname.DataSource := dscBearbeitenPerson;
+  dbeGeschlecht.DataSource := dscBearbeitenPerson;
+  dbeGebtag.DataSource := dscBearbeitenPerson;
+  dbeGebmonat.DataSource := dscBearbeitenPerson;
+  dbeGebjahr.DataSource := dscBearbeitenPerson;
+  dbeTauftag.DataSource := dscBearbeitenPerson;
+  dbeTaufmonat.DataSource := dscBearbeitenPerson;
+  dbeTaufjahr.DataSource := dscBearbeitenPerson;
+  dbeSttag.DataSource := dscBearbeitenPerson;
+  dbeStmonat.DataSource := dscBearbeitenPerson;
+  dbeStjahr.DataSource := dscBearbeitenPerson;
+  dbeBegtag.DataSource := dscBearbeitenPerson;
+  dbeBegmonat.DataSource := dscBearbeitenPerson;
+  dbeBegjahr.DataSource := dscBearbeitenPerson;
+  dbeAlter.DataSource := dscBearbeitenPerson;
+  dbcLebt.DataSource := dscBearbeitenPerson;
+  dbeNummer.DataSource := dscBearbeitenPerson;
+  dbcReligion.DataSource := dscBearbeitenPerson;
+  dbcKistat.DataSource := dscBearbeitenPerson;
+end;
+
+end.

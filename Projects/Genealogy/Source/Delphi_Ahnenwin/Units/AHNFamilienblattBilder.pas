@@ -19,25 +19,25 @@ uses
 type
   TForm32 = class(TForm)
   published
-    Image1: TImage; //2F0
-    Image2: TImage; //2F4
-    Image3: TImage; //2F8
-    Image4: TImage; //2FC
-    Image5: TImage; //300
-    Image6: TImage; //304
-    Image7: TImage; //308
-    Image8: TImage; //30C
-    Image9: TImage; //310
-    Image10: TImage; //314
-    Image11: TImage; //318
-    Image12: TImage; //31C
-    Image13: TImage; //320
-    Image14: TImage; //324
-    Image15: TImage; //328
-    Label1: TLabel; //32C
-    Label2: TLabel; //330
-    Label3: TLabel; //334
-    procedure Image1DblClick(Sender: TObject); //0055985C
+    imgPersonenbild: TImage; //2F0
+    imgGalerie: TImage; //2F4
+    imgWert3: TImage; //2F8
+    imgWert4: TImage; //2FC
+    imgWert5: TImage; //300
+    imgWert6: TImage; //304
+    imgWert7: TImage; //308
+    imgWert8: TImage; //30C
+    imgWert9: TImage; //310
+    imgWert10: TImage; //314
+    imgWert11: TImage; //318
+    imgWert12: TImage; //31C
+    imgWert13: TImage; //320
+    imgWert14: TImage; //324
+    imgWert15: TImage; //328
+    lblProband: TLabel; //32C
+    lblVerbindung1: TLabel; //330
+    lblVerbindung2: TLabel; //334
+    procedure imgPersonenbildDblClick(Sender: TObject); //0055985C
     procedure FormShow(Sender: TObject); //00558D50
   end;
 
@@ -54,83 +54,83 @@ implementation
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm32.Image1DblClick(Sender: TObject);
+procedure TForm32.imgPersonenbildDblClick(Sender: TObject);
 var
   CopyLen: Integer;
 begin
   CopyLen := 0;
 
-  if Sender = Image1 then
+  if Sender = imgPersonenbild then
   begin
     gBildPfad := gFeldText0;
     CopyLen := 1;
   end
-  else if Sender = Image2 then
+  else if Sender = imgGalerie then
   begin
     gBildPfad := gFeldText2;
     CopyLen := 1;
   end
-  else if Sender = Image3 then
+  else if Sender = imgWert3 then
   begin
     gBildPfad := gFeldText1;
     CopyLen := 1;
   end
-  else if Sender = Image4 then
+  else if Sender = imgWert4 then
   begin
     gBildPfad := gFeldText3;
     CopyLen := 1;
   end
-  else if Sender = Image5 then
+  else if Sender = imgWert5 then
   begin
     gBildPfad := gFeldText4;
     CopyLen := 1;
   end
-  else if Sender = Image6 then
+  else if Sender = imgWert6 then
   begin
     gBildPfad := gFeldText5;
     CopyLen := 8;
   end
-  else if Sender = Image7 then
+  else if Sender = imgWert7 then
   begin
     gBildPfad := gFeldText6;
     CopyLen := 8;
   end
-  else if Sender = Image8 then
+  else if Sender = imgWert8 then
   begin
     gBildPfad := gFeldText7;
     CopyLen := 8;
   end
-  else if Sender = Image9 then
+  else if Sender = imgWert9 then
   begin
     gBildPfad := gFeldText8;
     CopyLen := 8;
   end
-  else if Sender = Image10 then
+  else if Sender = imgWert10 then
   begin
     gBildPfad := gFeldText9;
     CopyLen := 8;
   end
-  else if Sender = Image11 then
+  else if Sender = imgWert11 then
   begin
     gBildPfad := gFeldText10;
     CopyLen := 15;
   end
-  else if Sender = Image12 then
+  else if Sender = imgWert12 then
   begin
     gBildPfad := gFeldText11;
     CopyLen := 15;
   end
-  else if Sender = Image13 then
+  else if Sender = imgWert13 then
   begin
     gBildPfad := gFeldText12;
     CopyLen := 15;
   end
-  else if Sender = Image14 then
+  else if Sender = imgWert14 then
   begin
     gBildPfad := gFeldText13;
     CopyLen := 15;
   end
-  else if Sender = Image15 then
+  else if Sender = imgWert15 then
   begin
     gBildPfad := gFeldText14;
     CopyLen := 15;
@@ -154,51 +154,51 @@ var
   Ratio: Double;
 begin
   { Labels ausblenden }
-  Label1.Visible := False;
-  Label2.Visible := False;
-  Label3.Visible := False;
+  lblProband.Visible := False;
+  lblVerbindung1.Visible := False;
+  lblVerbindung2.Visible := False;
 
   { Bilder leeren }
-  Image1.Picture := nil;
-  Image2.Picture := nil;
-  Image3.Picture := nil;
-  Image4.Picture := nil;
-  Image5.Picture := nil;
-  Image6.Picture := nil;
-  Image7.Picture := nil;
-  Image8.Picture := nil;
-  Image9.Picture := nil;
-  Image10.Picture := nil;
-  Image11.Picture := nil;
-  Image12.Picture := nil;
-  Image13.Picture := nil;
-  Image14.Picture := nil;
-  Image15.Picture := nil;
+  imgPersonenbild.Picture := nil;
+  imgGalerie.Picture := nil;
+  imgWert3.Picture := nil;
+  imgWert4.Picture := nil;
+  imgWert5.Picture := nil;
+  imgWert6.Picture := nil;
+  imgWert7.Picture := nil;
+  imgWert8.Picture := nil;
+  imgWert9.Picture := nil;
+  imgWert10.Picture := nil;
+  imgWert11.Picture := nil;
+  imgWert12.Picture := nil;
+  imgWert13.Picture := nil;
+  imgWert14.Picture := nil;
+  imgWert15.Picture := nil;
 
-  Imgs[1] := Image1;
-  Imgs[2] := Image2;
-  Imgs[3] := Image3;
-  Imgs[4] := Image4;
-  Imgs[5] := Image5;
-  Imgs[6] := Image6;
-  Imgs[7] := Image7;
-  Imgs[8] := Image8;
-  Imgs[9] := Image9;
-  Imgs[10] := Image10;
-  Imgs[11] := Image11;
-  Imgs[12] := Image12;
-  Imgs[13] := Image13;
-  Imgs[14] := Image14;
-  Imgs[15] := Image15;
+  Imgs[1] := imgPersonenbild;
+  Imgs[2] := imgGalerie;
+  Imgs[3] := imgWert3;
+  Imgs[4] := imgWert4;
+  Imgs[5] := imgWert5;
+  Imgs[6] := imgWert6;
+  Imgs[7] := imgWert7;
+  Imgs[8] := imgWert8;
+  Imgs[9] := imgWert9;
+  Imgs[10] := imgWert10;
+  Imgs[11] := imgWert11;
+  Imgs[12] := imgWert12;
+  Imgs[13] := imgWert13;
+  Imgs[14] := imgWert14;
+  Imgs[15] := imgWert15;
 
   { Bildverzeichnis }
   sPath := gDatenPfad + 'Bilder/';
 
   { Tabelle öffnen }
-  DataModule2.Table14.IndexName := 'namgeb';
-  DataModule2.Table14.Open;
-  DataModule2.Table14.IndexName := 'num';
-  DataModule2.Table14.First;
+  DataModule2.tblAusgabeZeilen.IndexName := 'namgeb';
+  DataModule2.tblAusgabeZeilen.Open;
+  DataModule2.tblAusgabeZeilen.IndexName := 'num';
+  DataModule2.tblAusgabeZeilen.First;
 
   { Für jeden Bildsatz (61-65) }
   for i := 61 to 65 do
@@ -238,9 +238,9 @@ begin
     if Pattern > 0 then
     begin
       case Pattern of
-        1: Label1.Visible := True;
-        2: Label2.Visible := True;
-        3: Label3.Visible := True;
+        1: lblProband.Visible := True;
+        2: lblVerbindung1.Visible := True;
+        3: lblVerbindung2.Visible := True;
       end;
 
       { Bildindex: 1-5, 6-10 oder 11-15 je nach Muster }

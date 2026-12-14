@@ -1,0 +1,237 @@
+unit TestEheHost;
+
+{ Host-Gate des Ehe-Tabs (W3-Zielarchitektur + Fehlerkorrektur) im
+  AHNGoldenTests-Rumpf. TForm1 und DataModule2 stammen aus ihren echten
+  DFMs auf der frischen M12-Temp-Kopie. Geprueft werden der DFM-Einbau
+  des Frames, die lokale dscEhe, die unveraenderten Tab-Bindings
+  und vor allem die Reparatur: Host-Zeilen erreichen ueber das VM das
+  Partner-Gitter. BDE-Schreibproben nutzen nur die Wegwerfkopie. }
+
+interface
+
+uses
+  TestFramework, SysUtils, Classes, Forms, Controls, AHNEhe, AHNEheSignale;
+
+type
+  TEheHostTests = class(TTestCase)
+  published
+    procedure TestFrameDfmUndDatenbindung;
+    procedure TestTabBindingsUnveraendert;
+    procedure TestTitelKette;
+    procedure TestZeilenKetteRepariertGitter;
+    procedure TestAktionKetteZumHost;
+    procedure TestFeldExitVertragZumLegacyDispatcher;
+    procedure TestPartnerAuswahlAmBdeDatensatz;
+    procedure TestBearbeitenSpeichernUndVerwerfen;
+  end;
+
+implementation
+
+uses
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB;
+
+procedure TEheHostTests.TestFrameDfmUndDatenbindung;
+var
+  frame: TEheFrame;
+begin
+  Check(Form1.FindComponent('EheFrame') is TEheFrame,
+    'Hauptformular hostet TEheFrame');
+  frame := Form1.FindComponent('EheFrame') as TEheFrame;
+  Check(Form1.EheFrame.grdPartner = frame.grdPartner,
+    'StringGrid3-Alias zeigt auf das Frame-Gitter');
+  Check(Form1.EheFrame.lblWert67 = frame.lblWert67, 'Label67-Alias zeigt auf das Frame');
+  Check(frame.dbeHtag.DataSource = frame.dscEhe, 'Frame besitzt die DataSource');
+  Check(frame.dscEhe.DataSet = DataModule2.tblEhen, 'Originales BDE-DataSet');
+  Check(DataModule2.tblEhen.MasterSource = DataModule2.dscPersonen,
+    'Person bleibt Master der Verbindungen');
+  CheckEquals('Htag', frame.dbeHtag.DataField, 'DataField Htag');
+  CheckEquals('Verbind', frame.dbcVerbind.DataField, 'DataField Verbind');
+  Check(Assigned(frame.VM), 'Das ViewModel ist verdrahtet');
+end;
+
+procedure TEheHostTests.TestTabBindingsUnveraendert;
+var
+  enterEvent, exitEvent, showEvent: TNotifyEvent;
+begin
+  CheckEquals('Ehen u.a.', Form1.tabEhenua.Caption);
+  enterEvent := Form1.tabEhenuaEnter;
+  exitEvent := Form1.tabEhenuaExit;
+  showEvent := Form1.tabEhenuaShow;
+  Check(TMethod(Form1.tabEhenua.OnEnter).Code = TMethod(enterEvent).Code,
+    'TabSheet4Enter bleibt der echte OnEnter-Handler');
+  Check(TMethod(Form1.tabEhenua.OnExit).Code = TMethod(exitEvent).Code,
+    'TabSheet4Exit bleibt der echte OnExit-Handler');
+  Check(TMethod(Form1.tabEhenua.OnShow).Code = TMethod(showEvent).Code,
+    'TabSheet4Show bleibt der echte OnShow-Handler');
+end;
+
+procedure TEheHostTests.TestTitelKette;
+var
+  frame: TEheFrame;
+begin
+  frame := Form1.FindComponent('EheFrame') as TEheFrame;
+  Form1.EheTitelEreignisse.Melden(Form1, 'Mustermann', 'Max');
+  CheckEquals('Verbindung(en) von : Mustermann Max', frame.lblWert67.Caption);
+end;
+
+procedure TEheHostTests.TestZeilenKetteRepariertGitter;
+var
+  frame: TEheFrame;
+  zeilen: TEheZeilen;
+begin
+  frame := Form1.FindComponent('EheFrame') as TEheFrame;
+  SetLength(zeilen, 2);
+  zeilen[0].Spalte[0] := '';
+  zeilen[0].Spalte[1] := '     12';
+  zeilen[0].Spalte[2] := 'Meier Hans';
+  zeilen[0].Spalte[3] := 'J';
+  zeilen[0].Spalte[4] := '';
+  zeilen[0].Spalte[5] := 'oo';
+  zeilen[1].Spalte[1] := '     13';
+  zeilen[1].Spalte[2] := 'Schulz Anna';
+  zeilen[1].Spalte[5] := 'ooK1980';
+
+  { Der vorher fehlende Block: Host -> VM -> View. }
+  Form1.EheZeilenEreignisse.Melden(Form1, zeilen);
+
+  CheckEquals(2, frame.grdPartner.RowCount);
+  CheckEquals('     12', frame.grdPartner.Cells[0, 0],
+    'Ehepartner-Nummer steht jetzt in Spalte 0');
+  CheckEquals('Meier Hans', frame.grdPartner.Cells[1, 0]);
+  CheckEquals('oo', frame.grdPartner.Cells[4, 0]);
+  CheckEquals('     13', frame.grdPartner.Cells[0, 1]);
+  CheckEquals('Schulz Anna', frame.grdPartner.Cells[1, 1]);
+end;
+
+procedure TEheHostTests.TestAktionKetteZumHost;
+var
+  frame: TEheFrame;
+  aktionen: IEheAktionen;
+begin
+  frame := Form1.FindComponent('EheFrame') as TEheFrame;
+  Check(Assigned(frame.VM), 'VM vorhanden');
+  Check(Form1.GetInterface(IEheAktionen, aktionen),
+    'Host implementiert den fachlichen Vertrag');
+  Check(Assigned(aktionen), 'Interface-Referenz ist gesetzt');
+  Check(DataModule2.tblEhen.Active, 'Legacy-Dataset bleibt aktiv');
+  frame.HjahrExit(frame.dbeHjahr);
+  frame.SajahrExit(frame.dbeSajahr);
+  frame.SchjahrExit(frame.dbeSchjahr);
+  frame.VerbindExit(frame.dbcVerbind);
+  frame.HeiratsortExit(frame.cmbWert20);
+  frame.StandesamtortExit(frame.cmbWert21);
+  frame.ScheidungsortExit(frame.cmbWert22);
+  frame.HeiratsquelleExit(frame.cmbWert23);
+  frame.StandesamtsquelleExit(frame.cmbWert24);
+  frame.ScheidungsquelleExit(frame.cmbWert25);
+  Check(Form1.EheTitelEreignisse.Anzahl > 0,
+    'Host-Titelliste hat mindestens den VM-Abonnenten');
+  Check(Form1.EheZeilenEreignisse.Anzahl > 0,
+    'Host-Zeilenliste hat mindestens den VM-Abonnenten');
+end;
+
+procedure TEheHostTests.TestFeldExitVertragZumLegacyDispatcher;
+var
+  frame: TEheFrame;
+  aktionen: IEheAktionen;
+begin
+  frame := Form1.EheFrame;
+  Check(Form1.GetInterface(IEheAktionen, aktionen),
+    'Host implementiert den Fachvertrag');
+  if not Assigned(aktionen) then
+    Exit;
+  aktionen.EheFeldVerlassen(eaHjahrExit);
+  aktionen.EheFeldVerlassen(eaSajahrExit);
+  aktionen.EheFeldVerlassen(eaSchjahrExit);
+  aktionen.EheFeldVerlassen(eaVerbindExit);
+  aktionen.EheFeldVerlassen(eaHeiratsortExit);
+  aktionen.EheFeldVerlassen(eaStandesamtortExit);
+  aktionen.EheFeldVerlassen(eaScheidungsortExit);
+  aktionen.EheFeldVerlassen(eaHeiratsquelleExit);
+  aktionen.EheFeldVerlassen(eaStandesamtsquelleExit);
+  aktionen.EheFeldVerlassen(eaScheidungsquelleExit);
+  Check(DataModule2.tblEhen.Active,
+    'Fachvertrag fuehrt ueber die Legacy-Handler ohne Dataset-Wechsel');
+  Check(Assigned(frame), 'Frame bleibt fuer den gesamten Aufruf aktiv');
+end;
+
+procedure TEheHostTests.TestPartnerAuswahlAmBdeDatensatz;
+var
+  frame: TEheFrame;
+  vorher: Integer;
+begin
+  frame := Form1.EheFrame;
+  vorher := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []), 'Person 1 in M12');
+    frame.grdPartner.Row := 0;
+    frame.grdPartner.Cells[0, 0] := '   ';
+    frame.cmbWert20.Text := 'Unveraendert';
+    frame.grdPartner.OnClick(frame.grdPartner);
+    CheckEquals('Unveraendert', frame.cmbWert20.Text, 'keine Auswahl');
+    frame.grdPartner.Cells[0, 0] := '-1';
+    frame.grdPartner.OnClick(frame.grdPartner);
+    CheckEquals('Unveraendert', frame.cmbWert20.Text, 'Partner nicht gefunden');
+    frame.grdPartner.Cells[0, 0] := '     2';
+    frame.grdPartner.OnClick(frame.grdPartner);
+    CheckEquals(1, DataModule2.tblEhenNummer.AsInteger);
+    CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
+    CheckEquals(DataModule2.tblEhenHort.AsString, frame.cmbWert20.Text);
+    CheckEquals(DataModule2.tblEhenHqu.AsString, frame.cmbWert23.Text);
+    Check(DataModule2.tblPersonen.Locate('Nummer', 2, []), 'Person 2 in M12');
+    frame.grdPartner.Cells[0, 0] := '     1';
+    Form1.StringGrid3Click(Form1); { Legacy-Einstieg beim Tab-Wechsel }
+    CheckEquals(2, DataModule2.tblEhenNummer.AsInteger);
+    CheckEquals(1, DataModule2.tblEhenEpnum.AsInteger);
+    CheckEquals(DataModule2.tblEhenHjahr.AsString, frame.dbeHjahr.Text);
+  finally
+    DataModule2.tblPersonen.Locate('Nummer', vorher, []);
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TEheHostTests.TestBearbeitenSpeichernUndVerwerfen;
+var
+  frame: TEheFrame;
+  feld: TField;
+  vorher: Integer;
+  original: Variant;
+  probe: string;
+begin
+  frame := Form1.EheFrame;
+  vorher := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []), 'Person 1 in M12');
+    Form1.VerbindungAuswaehlen(2);
+    CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
+    feld := frame.dbeTrauz.Field;
+    Check(feld = DataModule2.tblEhenTrauz, 'gebundenes BDE-Feld');
+    original := feld.Value;
+    probe := 'Ehe-Test';
+    try
+      frame.dscEhe.Edit;
+      feld.AsString := probe;
+      CheckEquals(probe, frame.dbeTrauz.Text, 'Edit sichtbar im Control');
+      frame.dscEhe.DataSet.Cancel;
+      CheckEquals(feld.AsString, frame.dbeTrauz.Text, 'Cancel synchronisiert');
+      Check(frame.dbeTrauz.Text <> probe, 'Aenderung verworfen');
+      frame.dscEhe.Edit;
+      feld.AsString := probe;
+      frame.dscEhe.DataSet.Post;
+      Form1.VerbindungAuswaehlen(2);
+      CheckEquals(probe, frame.dbeTrauz.Text, 'Post bleibt nach erneuter Auswahl');
+    finally
+      DataModule2.tblEhen.Cancel;
+      DataModule2.tblEhen.Edit;
+      feld.Value := original;
+      DataModule2.tblEhen.Post;
+    end;
+  finally
+    DataModule2.tblPersonen.Locate('Nummer', vorher, []);
+    Form1.anzeigen;
+  end;
+end;
+
+initialization
+  RegisterTest(TEheHostTests.Suite);
+end.

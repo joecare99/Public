@@ -2476,6 +2476,9 @@ begin
     AfterData := ReadTestBytesFile(TableFileName);
     CheckEquals(Length(Data), Length(AfterData));
     CheckTrue(CompareMem(@Data[0], @AfterData[0], Length(Data)));
+    AfterData := ReadTestBytesFile(ChangeFileExt(TableFileName, '.PX'));
+    CheckEquals(Length(IndexData), Length(AfterData));
+    CheckTrue(CompareMem(@IndexData[0], @AfterData[0], Length(IndexData)));
   finally
     Query.Free;
     Transaction.Free;

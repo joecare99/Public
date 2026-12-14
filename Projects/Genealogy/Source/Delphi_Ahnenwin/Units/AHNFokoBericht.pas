@@ -18,38 +18,38 @@ uses
 type
   TForm23 = class(TForm)
   published
-    QuickRep1: TQuickRep; //2F0
-    QRBand1: TQRBand; //2F4
-    QRLabel1: TQRLabel; //2F8
-    QRLabel2: TQRLabel; //2FC
-    QRShape1: TQRShape; //300
-    QRShape3: TQRShape; //304
-    QRBand3: TQRBand; //308
-    QRDBText3: TQRDBText; //30C
+    qrpWert1: TQuickRep; //2F0
+    qrbWert1: TQRBand; //2F4
+    qrlWert1: TQRLabel; //2F8
+    qrlWert2: TQRLabel; //2FC
+    qrsWert1: TQRShape; //300
+    qrsWert3: TQRShape; //304
+    qrbWert3: TQRBand; //308
+    qrtWert3: TQRDBText; //30C
     QRImage1: TQRImage; //310
     QRImage2: TQRImage; //314
-    QRDBText4: TQRDBText; //318
-    QRDBText5: TQRDBText; //31C
-    QRDBText6: TQRDBText; //320
-    QRDBText7: TQRDBText; //324
-    QRDBText8: TQRDBText; //328
-    QRDBText9: TQRDBText; //32C
+    qrtWert4: TQRDBText; //318
+    qrtWert5: TQRDBText; //31C
+    qrtWert6: TQRDBText; //320
+    qrtWert7: TQRDBText; //324
+    qrtWert8: TQRDBText; //328
+    qrtWert9: TQRDBText; //32C
     QRImage3: TQRImage; //330
-    QRDBText1: TQRDBText; //334
-    QRDBText2: TQRDBText; //338
-    QRBand4: TQRBand; //33C
+    qrtWert1: TQRDBText; //334
+    qrtWert2: TQRDBText; //338
+    qrbWert4: TQRBand; //33C
     QRSysData1: TQRSysData; //340
     QRSysData2: TQRSysData; //344
-    QRShape2: TQRShape; //348
-    QRLabel3: TQRLabel; //34C
-    QRLabel4: TQRLabel; //350
-    QRLabel5: TQRLabel; //354
-    QRLabel6: TQRLabel; //358
-    QRLabel7: TQRLabel; //35C
-    QRLabel8: TQRLabel; //360
-    QRLabel9: TQRLabel; //364
-    QRLabel10: TQRLabel; //368
-    QRLabel11: TQRLabel; //36C
+    qrsWert2: TQRShape; //348
+    qrlWert3: TQRLabel; //34C
+    qrlWert4: TQRLabel; //350
+    qrlWert5: TQRLabel; //354
+    qrlWert6: TQRLabel; //358
+    qrlWert7: TQRLabel; //35C
+    qrlWert8: TQRLabel; //360
+    qrlWert9: TQRLabel; //364
+    qrlWert10: TQRLabel; //368
+    qrlWert11: TQRLabel; //36C
   end;
 
 var

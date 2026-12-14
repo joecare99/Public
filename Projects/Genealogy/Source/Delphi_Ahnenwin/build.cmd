@@ -22,13 +22,14 @@ if not exist "%DCC%" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 REM -U search path: project units, forms, compat units, build output, Delphi RTL
-set "U=%ROOT%Units;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
+set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
 
 if /I "%1"=="-clean" (
   echo [build] cleaning...
   if exist "%OUT%\*" del /q "%OUT%\*"
   del /q "%ROOT%*.dcu" 2>nul
   del /q "%ROOT%Units\*.dcu" 2>nul
+  del /q "%ROOT%ViewModels\*.dcu" 2>nul
   del /q "%ROOT%Forms\*.dcu" 2>nul
   del /q "%ROOT%Compat\QuickReport\*.dcu" 2>nul
   del /q "%ROOT%Compat\WPPDF\*.dcu" 2>nul
@@ -88,16 +89,16 @@ if /I "%1"=="-unit" (
   if /I "%2"=="GeschwisterVerdrahtung" set "UNITNAME=AHNGeschwisterVerdrahtung"
   if /I "%2"=="Text" set "UNITNAME=AHNText"
   if /I "%2"=="TextVM" set "UNITNAME=AHNTextVM"
-  if /I "%2"=="TextSignale" set "UNITNAME=AHNTextSignale"
-  if /I "%2"=="TextVerdrahtung" set "UNITNAME=AHNTextVerdrahtung"
+  if /I "%2"=="TextAktionen" set "UNITNAME=AHNTextAktionen"
   if /I "%2"=="Suche" set "UNITNAME=AHNSuche"
   if /I "%2"=="SucheVM" set "UNITNAME=AHNSucheVM"
+  if /I "%2"=="SucheAktionen" set "UNITNAME=AHNSucheAktionen"
   if /I "%2"=="EreignisListe" set "UNITNAME=AHNEreignisListe"
-  if /I "%2"=="SucheSignale" set "UNITNAME=AHNSucheSignale"
-  if /I "%2"=="SucheVerdrahtung" set "UNITNAME=AHNSucheVerdrahtung"
   if /I "%2"=="Adresse" set "UNITNAME=AHNAdresse"
   if /I "%2"=="AdresseVM" set "UNITNAME=AHNAdresseVM"
+  if /I "%2"=="AdresseAktionen" set "UNITNAME=AHNAdresseAktionen"
   set "UNITFILE=%ROOT%Units\!UNITNAME!.pas"
+  if exist "%ROOT%ViewModels\!UNITNAME!.pas" set "UNITFILE=%ROOT%ViewModels\!UNITNAME!.pas"
   if not exist "!UNITFILE!" (
     echo [build] FATAL: !UNITFILE! not found
     exit /b 1
@@ -111,7 +112,7 @@ if /I "%1"=="-unit" (
 )
 
 echo [build] removing the cached units (a stale DCU hides errors) ...
-del /q "%ROOT%build\*.dcu" "%ROOT%Units\*.dcu" 2>nul
+del /q "%ROOT%build\*.dcu" "%ROOT%Units\*.dcu" "%ROOT%ViewModels\*.dcu" 2>nul
 
 echo [build] compiling AHNStart ...
 pushd "%OUT%"
@@ -125,7 +126,7 @@ popd
 
 echo [build] compiling the application units ...
 pushd "%OUT%"
-for %%U in (AHNKonfiguration AHNHauptfenster AHNDatenmodul AHNImportExport AHNKindEinfuegen AHNBericht5 AHNGregorianischerKalender AHNRevolutionskalender AHNSplash AHNUeber AHNBrowserOstern AHNFamiliengrafik AHNGrafikoptionen AHNVerwandtschaftsgrafik AHNOrtsliste AHNZentralerBericht AHNDruckvorschau AHNFamilienblattParameter AHNGlobaleSuche AHNListenParameter AHNFokoErstellen AHNFokoBearbeiten AHNTinyTafelParameter AHNFokoBericht AHNOFBParameter AHNBericht25 AHNGedcomSchreiben AHNGedcomParameter AHNNamensliste AHNQuellenliste AHNQuelleBearbeiten AHNFokoFeldauswahl AHNFamilienblattBilder AHNOrtBearbeiten AHNNamenUmbenennen AHNFokoVergleichParameter AHNBerufsliste AHNBerufUmbenennen AHNFokoAbkuerzungen AHNHofnamenliste AHNHofnamenUmbenennen) do (
+for %%U in (AHNKonfiguration AHNHauptfenster AHNDatenmodul AHNImportExport AHNKindEinfuegen AHNBericht5 AHNGregorianischerKalender AHNRevolutionskalender AHNSplash AHNUeber AHNBrowserOstern AHNFamiliengrafik AHNGrafikoptionen AHNVerwandtschaftsgrafik AHNOrtsliste AHNZentralerBericht AHNDruckvorschau AHNFamilienblattParameter AHNFamilienblattDruckDienst AHNFamilienblattDruckKomposition AHNSpitzbasisVertrag AHNSpitzbasisDruckDienst AHNSpitzbasisDruckKomposition AHNGeschachtelteNachfahrenVertrag AHNGeschachtelteNachfahrenDienst AHNGeschachtelteNachfahrenKomposition AHNGlobaleSuche AHNListenParameter AHNFokoErstellen AHNFokoBearbeiten AHNTinyTafelParameter AHNFokoBericht AHNOFBParameter AHNBericht25 AHNGedcomSchreiben AHNGedcomParameter AHNNamensliste AHNQuellenliste AHNQuelleBearbeiten AHNFokoFeldauswahl AHNFamilienblattBilder AHNOrtBearbeiten AHNNamenUmbenennen AHNFokoVergleichParameter AHNBerufsliste AHNBerufUmbenennen AHNFokoAbkuerzungen AHNHofnamenliste AHNHofnamenUmbenennen) do (
   "%DCC%" -B -Q -N0"%OUT%" -U"%U%" "%ROOT%Units\%%U.pas"
   if errorlevel 1 (
     echo [build] FAILED compiling %%U.pas

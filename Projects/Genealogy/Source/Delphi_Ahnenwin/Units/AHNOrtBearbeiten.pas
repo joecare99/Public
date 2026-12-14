@@ -18,47 +18,47 @@ uses
 type
   TForm33 = class(TForm)
   published
-    DBEdit2: TDBEdit; //2F0
-    DBEdit3: TDBEdit; //2F4
-    DBEdit4: TDBEdit; //2F8
-    DBEdit5: TDBEdit; //2FC
-    DBEdit6: TDBEdit; //300
-    DBEdit7: TDBEdit; //304
-    Label2: TLabel; //308
-    Label1: TLabel; //30C
-    Label3: TLabel; //310
-    Label4: TLabel; //314
-    Label5: TLabel; //318
-    Label6: TLabel; //31C
-    Label7: TLabel; //320
-    DBEdit8: TDBEdit; //324
-    DBEdit9: TDBEdit; //328
-    Label8: TLabel; //32C
-    Label9: TLabel; //330
-    Label10: TLabel; //334
-    DBEdit10: TDBEdit; //338
-    Label11: TLabel; //33C
-    DBEdit11: TDBEdit; //340
-    Shape1: TShape; //344
-    BitBtn1: TBitBtn; //348
-    Label12: TLabel; //34C
-    Shape2: TShape; //350
-    Shape3: TShape; //354
-    Panel1: TPanel; //358
-    RadioButton1: TRadioButton; //35C
-    RadioButton2: TRadioButton; //360
-    BitBtn2: TBitBtn; //364
-    Edit1: TEdit; //368
-    Label13: TLabel; //36C
-    DBEdit1: TDBEdit; //370
-    Shape4: TShape; //374
-    Label14: TLabel; //378
-    DBEdit12: TDBEdit; //37C
-    Label15: TLabel; //380
+    dbeAbk: TDBEdit; //2F0
+    dbeGde: TDBEdit; //2F4
+    dbeLkr: TDBEdit; //2F8
+    dbeBland: TDBEdit; //2FC
+    dbeLand: TDBEdit; //300
+    dbePfr: TDBEdit; //304
+    lblAbk252rzung: TLabel; //308
+    lblNeuerOrtsName: TLabel; //30C
+    lblGemeinde: TLabel; //310
+    lblLandkreis: TLabel; //314
+    lblBundesLand: TLabel; //318
+    lblLandinternat: TLabel; //31C
+    lblPfarreiKirchspiel: TLabel; //320
+    dbeLg: TDBEdit; //324
+    dbeBg: TDBEdit; //328
+    lblL228ngengrad: TLabel; //32C
+    lblBreitengrad: TLabel; //330
+    lblRegBezirk: TLabel; //334
+    dbeRegBez: TDBEdit; //338
+    lblPLZ: TLabel; //33C
+    dbePLZ: TDBEdit; //340
+    shpWert1: TShape; //344
+    bbtFertig: TBitBtn; //348
+    lblWert12: TLabel; //34C
+    shpWert2: TShape; //350
+    shpWert3: TShape; //354
+    panWert1: TPanel; //358
+    radWert1: TRadioButton; //35C
+    radAlleVorkommen228ndern: TRadioButton; //360
+    bbtAbbruch: TBitBtn; //364
+    edtName: TEdit; //368
+    lblGOV: TLabel; //36C
+    dbeGov: TDBEdit; //370
+    shpWert4: TShape; //374
+    lblTabellezuTerrbzwLandsHilfeda: TLabel; //378
+    dbeMaid: TDBEdit; //37C
+    lblMaidenhead: TLabel; //380
     procedure FormActivate(Sender: TObject); //0053B630
     procedure FormKeyPress(Sender: TObject; var Key: Char); //0053B6A4
-    procedure BitBtn1Click(Sender: TObject); //0053A598
-    procedure BitBtn2Click(Sender: TObject); //0053B5F8
+    procedure bbtFertigClick(Sender: TObject); //0053A598
+    procedure bbtAbbruchClick(Sender: TObject); //0053B5F8
   end;
 
 var
@@ -77,7 +77,7 @@ implementation
 procedure TForm33.FormActivate(Sender: TObject);
 begin
   { The place that was marked in the list of the places is shown. }
-  Edit1.Text := Form14.lstOrte.Items[Form14.lstOrte.ItemIndex];
+  edtName.Text := Form14.lstOrte.Items[Form14.lstOrte.ItemIndex];
 end;
 
 procedure TForm33.FormKeyPress(Sender: TObject; var Key: Char);
@@ -90,7 +90,7 @@ begin
   end;
 end;
 
-procedure TForm33.BitBtn1Click(Sender: TObject);
+procedure TForm33.bbtFertigClick(Sender: TObject);
 var
   sAlt: AnsiString;                  //[ebp-4]   Edit1.Text (alter Ortsname)
   sNeu: AnsiString;                  //[ebp-8]   TrimRight(Copy(Label12, Pos(':')+2, 50))
@@ -119,142 +119,142 @@ begin
     //0053A5C5-0053A61D: sAlt := Edit1.Text; sLabel := Label12.Caption;
     //sParsed := Copy(sLabel, Pos(':',sLabel)+2, 50) (ecx=32 hex = 50);
     //sNeu := TrimRight(sParsed).
-    sAlt := Edit1.Text;                                    //0053A5C5
-    sLabel := Label12.Caption;                             //0053A5DA
+    sAlt := edtName.Text;                                    //0053A5C5
+    sLabel := lblWert12.Caption;                             //0053A5DA
     sParsed := Copy(sLabel, Pos(':', sLabel) + 2, 50);     //0053A5E8-0053A60D
     sNeu := TrimRight(sParsed);                            //0053A612-0053A61D
     //0053A61D-0053A716: die 12 Orts-Felder von Table13 in lokale Slots
     //merken (jeweils GetAsString, vtbl+60).
-    plz := DataModule2.Table13PLZ.AsString;                //A48 -> [ebp-10]
-    land := DataModule2.Table13Land.AsString;              //A4C -> [ebp-14]
-    regbez := DataModule2.Table13RegBez.AsString;          //A50 -> [ebp-18]
-    gov := DataModule2.Table13Gov.AsString;                //A54 -> [ebp-1C]
-    bland := DataModule2.Table13Bland.AsString;            //A58 -> [ebp-20]
-    gde := DataModule2.Table13Gde.AsString;                //A5C -> [ebp-24]
-    pfr := DataModule2.Table13Pfr.AsString;                //A60 -> [ebp-28]
-    lkr := DataModule2.Table13Lkr.AsString;                //A64 -> [ebp-2C]
-    abk := DataModule2.Table13Abk.AsString;                //A68 -> [ebp-30]
-    lg := DataModule2.Table13Lg.AsString;                  //A6C -> [ebp-34]
-    bg := DataModule2.Table13Bg.AsString;                  //A70 -> [ebp-38]
-    maid := DataModule2.Table13Maid.AsString;              //A74 -> [ebp-3C]
+    plz := DataModule2.tblOrtePLZ.AsString;                //A48 -> [ebp-10]
+    land := DataModule2.tblOrteLand.AsString;              //A4C -> [ebp-14]
+    regbez := DataModule2.tblOrteRegBez.AsString;          //A50 -> [ebp-18]
+    gov := DataModule2.tblOrteGov.AsString;                //A54 -> [ebp-1C]
+    bland := DataModule2.tblOrteBland.AsString;            //A58 -> [ebp-20]
+    gde := DataModule2.tblOrteGde.AsString;                //A5C -> [ebp-24]
+    pfr := DataModule2.tblOrtePfr.AsString;                //A60 -> [ebp-28]
+    lkr := DataModule2.tblOrteLkr.AsString;                //A64 -> [ebp-2C]
+    abk := DataModule2.tblOrteAbk.AsString;                //A68 -> [ebp-30]
+    lg := DataModule2.tblOrteLg.AsString;                  //A6C -> [ebp-34]
+    bg := DataModule2.tblOrteBg.AsString;                  //A70 -> [ebp-38]
+    maid := DataModule2.tblOrteMaid.AsString;              //A74 -> [ebp-3C]
     //0053A719-0053A72B: IndexName 'ort_' (53B5F0).
-    DataModule2.Table13.IndexName := 'ort_';               //0053A726
+    DataModule2.tblOrte.IndexName := 'ort_';               //0053A726
     //0053A730-0053A75E: FindKey([Trim(sAlt)]) mit Variant-Temp
     //[ebp-50] (Typbyte 0B); bei je 0053AAC6 -> Append-Zweig.
-    if DataModule2.Table13.FindKey([Trim(sAlt)]) then
+    if DataModule2.tblOrte.FindKey([Trim(sAlt)]) then
     begin
       //0053A764-0053A771: Edit.
-      DataModule2.Table13.Edit;                            //0053A771
+      DataModule2.tblOrte.Edit;                            //0053A771
       //0053A776-0053AAAC: nur LEERE Felder (Trim(AsString) = '')
       //werden aus den gemerkten Werten aufgefuellt; alle uebrigen
       //bleiben unberuehrt. Reihenfolge A48..A74.
-      if Trim(DataModule2.Table13PLZ.AsString) = '' then
-        DataModule2.Table13PLZ.AsString := plz;             //0053A79C
-      if Trim(DataModule2.Table13Land.AsString) = '' then
-        DataModule2.Table13Land.AsString := land;           //0053A7DA
-      if Trim(DataModule2.Table13RegBez.AsString) = '' then
-        DataModule2.Table13RegBez.AsString := regbez;       //0053A818
-      if Trim(DataModule2.Table13Gov.AsString) = '' then
-        DataModule2.Table13Gov.AsString := gov;             //0053A856
-      if Trim(DataModule2.Table13Bland.AsString) = '' then
-        DataModule2.Table13Bland.AsString := bland;         //0053A894
-      if Trim(DataModule2.Table13Gde.AsString) = '' then
-        DataModule2.Table13Gde.AsString := gde;             //0053A8D8
-      if Trim(DataModule2.Table13Pfr.AsString) = '' then
-        DataModule2.Table13Pfr.AsString := pfr;             //0053A922
-      if Trim(DataModule2.Table13Lkr.AsString) = '' then
-        DataModule2.Table13Lkr.AsString := lkr;             //0053A96C
-      if Trim(DataModule2.Table13Abk.AsString) = '' then
-        DataModule2.Table13Abk.AsString := abk;             //0053A9B6
-      if Trim(DataModule2.Table13Lg.AsString) = '' then
-        DataModule2.Table13Lg.AsString := lg;               //0053AA00
-      if Trim(DataModule2.Table13Bg.AsString) = '' then
-        DataModule2.Table13Bg.AsString := bg;               //0053AA4A
-      if Trim(DataModule2.Table13Maid.AsString) = '' then
-        DataModule2.Table13Maid.AsString := maid;           //0053AA94
-      DataModule2.Table13.Post;                            //0053AAAC (vtbl+248)
+      if Trim(DataModule2.tblOrtePLZ.AsString) = '' then
+        DataModule2.tblOrtePLZ.AsString := plz;             //0053A79C
+      if Trim(DataModule2.tblOrteLand.AsString) = '' then
+        DataModule2.tblOrteLand.AsString := land;           //0053A7DA
+      if Trim(DataModule2.tblOrteRegBez.AsString) = '' then
+        DataModule2.tblOrteRegBez.AsString := regbez;       //0053A818
+      if Trim(DataModule2.tblOrteGov.AsString) = '' then
+        DataModule2.tblOrteGov.AsString := gov;             //0053A856
+      if Trim(DataModule2.tblOrteBland.AsString) = '' then
+        DataModule2.tblOrteBland.AsString := bland;         //0053A894
+      if Trim(DataModule2.tblOrteGde.AsString) = '' then
+        DataModule2.tblOrteGde.AsString := gde;             //0053A8D8
+      if Trim(DataModule2.tblOrtePfr.AsString) = '' then
+        DataModule2.tblOrtePfr.AsString := pfr;             //0053A922
+      if Trim(DataModule2.tblOrteLkr.AsString) = '' then
+        DataModule2.tblOrteLkr.AsString := lkr;             //0053A96C
+      if Trim(DataModule2.tblOrteAbk.AsString) = '' then
+        DataModule2.tblOrteAbk.AsString := abk;             //0053A9B6
+      if Trim(DataModule2.tblOrteLg.AsString) = '' then
+        DataModule2.tblOrteLg.AsString := lg;               //0053AA00
+      if Trim(DataModule2.tblOrteBg.AsString) = '' then
+        DataModule2.tblOrteBg.AsString := bg;               //0053AA4A
+      if Trim(DataModule2.tblOrteMaid.AsString) = '' then
+        DataModule2.tblOrteMaid.AsString := maid;           //0053AA94
+      DataModule2.tblOrte.Post;                            //0053AAAC (vtbl+248)
     end
     else
     begin
       //0053AAC6-0053AC1F: kein Treffer -> Table13.Append, Ort :=
       //sAlt (ROH, nicht getrimmt), danach alle 12 gemerkten Felder
       //ungeprueft zurueckschreiben, Post.
-      DataModule2.Table13.Append;                          //0053AAD3
-      DataModule2.Table13Ort.AsString := sAlt;             //0053AAEA (A44)
-      DataModule2.Table13PLZ.AsString := plz;              //0053AB02
-      DataModule2.Table13Land.AsString := land;            //0053AB1A
-      DataModule2.Table13RegBez.AsString := regbez;        //0053AB32
-      DataModule2.Table13Gov.AsString := gov;              //0053AB4A
-      DataModule2.Table13Bland.AsString := bland;          //0053AB62
-      DataModule2.Table13Gde.AsString := gde;              //0053AB7A
-      DataModule2.Table13Pfr.AsString := pfr;              //0053AB92
-      DataModule2.Table13Lkr.AsString := lkr;              //0053ABAA
-      DataModule2.Table13Abk.AsString := abk;              //0053ABC2
-      DataModule2.Table13Lg.AsString := lg;                //0053ABDA
-      DataModule2.Table13Bg.AsString := bg;                //0053ABF2
-      DataModule2.Table13Maid.AsString := maid;            //0053AC0A
-      DataModule2.Table13.Post;                            //0053AC1F
+      DataModule2.tblOrte.Append;                          //0053AAD3
+      DataModule2.tblOrteOrt.AsString := sAlt;             //0053AAEA (A44)
+      DataModule2.tblOrtePLZ.AsString := plz;              //0053AB02
+      DataModule2.tblOrteLand.AsString := land;            //0053AB1A
+      DataModule2.tblOrteRegBez.AsString := regbez;        //0053AB32
+      DataModule2.tblOrteGov.AsString := gov;              //0053AB4A
+      DataModule2.tblOrteBland.AsString := bland;          //0053AB62
+      DataModule2.tblOrteGde.AsString := gde;              //0053AB7A
+      DataModule2.tblOrtePfr.AsString := pfr;              //0053AB92
+      DataModule2.tblOrteLkr.AsString := lkr;              //0053ABAA
+      DataModule2.tblOrteAbk.AsString := abk;              //0053ABC2
+      DataModule2.tblOrteLg.AsString := lg;                //0053ABDA
+      DataModule2.tblOrteBg.AsString := bg;                //0053ABF2
+      DataModule2.tblOrteMaid.AsString := maid;            //0053AC0A
+      DataModule2.tblOrte.Post;                            //0053AC1F
     end;
     //0053AC25-0053B049: RadioButton1 (+35C, vtbl+C4 GetChecked):
     //alle Vorkommen des NEUEN Namens in Table1 (4 Ort-Felder) und
     //Table5 (3 Ort-Felder, Schleife) auf den ALTEN Namen zuruecksetzen.
-    if RadioButton1.Checked then
+    if radWert1.Checked then
     begin
       //0053AC3B-0053AE35: Table1 [5C], die vier Felder
       //560/570/588/59C - je Trim(Field) = Trim(sNeu) -> Edit/Set/Post.
-      if Trim(DataModule2.Table1Gebort.AsString) = Trim(sNeu) then //0053AC64-0053AC85
+      if Trim(DataModule2.tblPersonenGebort.AsString) = Trim(sNeu) then //0053AC64-0053AC85
       begin
-        DataModule2.Table1.Edit;                           //0053AC91
-        DataModule2.Table1Gebort.AsString := sAlt;         //0053ACA8
-        DataModule2.Table1.Post;                           //0053ACBA
+        DataModule2.tblPersonen.Edit;                           //0053AC91
+        DataModule2.tblPersonenGebort.AsString := sAlt;         //0053ACA8
+        DataModule2.tblPersonen.Post;                           //0053ACBA
       end;
-      if Trim(DataModule2.Table1Taufort.AsString) = Trim(sNeu) then //0053ACC0-0053AD0A
+      if Trim(DataModule2.tblPersonenTaufort.AsString) = Trim(sNeu) then //0053ACC0-0053AD0A
       begin
-        DataModule2.Table1.Edit;                           //0053AD16
-        DataModule2.Table1Taufort.AsString := sAlt;        //0053AD2D
-        DataModule2.Table1.Post;                           //0053AD3F
+        DataModule2.tblPersonen.Edit;                           //0053AD16
+        DataModule2.tblPersonenTaufort.AsString := sAlt;        //0053AD2D
+        DataModule2.tblPersonen.Post;                           //0053AD3F
       end;
-      if Trim(DataModule2.Table1Stort.AsString) = Trim(sNeu) then //0053AD45-0053AD8F
+      if Trim(DataModule2.tblPersonenStort.AsString) = Trim(sNeu) then //0053AD45-0053AD8F
       begin
-        DataModule2.Table1.Edit;                           //0053AD9B
-        DataModule2.Table1Stort.AsString := sAlt;          //0053ADB2
-        DataModule2.Table1.Post;                           //0053ADC4
+        DataModule2.tblPersonen.Edit;                           //0053AD9B
+        DataModule2.tblPersonenStort.AsString := sAlt;          //0053ADB2
+        DataModule2.tblPersonen.Post;                           //0053ADC4
       end;
-      if Trim(DataModule2.Table1Begort.AsString) = Trim(sNeu) then //0053ADCA-0053AE14
+      if Trim(DataModule2.tblPersonenBegort.AsString) = Trim(sNeu) then //0053ADCA-0053AE14
       begin
-        DataModule2.Table1.Edit;                           //0053AE20
-        DataModule2.Table1Begort.AsString := sAlt;         //0053AE37
-        DataModule2.Table1.Post;                           //0053AE49
+        DataModule2.tblPersonen.Edit;                           //0053AE20
+        DataModule2.tblPersonenBegort.AsString := sAlt;         //0053AE37
+        DataModule2.tblPersonen.Post;                           //0053AE49
       end;
       //0053AE4F-0053B02F: Table5 [80].First, Schleife ueber alle
       //Saetze; doppelter EOF-Test (0053B02F/0053B043). Die drei
       //Felder 438/424/450 werden nacheinander geprueft.
-      DataModule2.Table5.First;                            //0053AE56
-      while not DataModule2.Table5.EOF do
+      DataModule2.tblEhen.First;                            //0053AE56
+      while not DataModule2.tblEhen.EOF do
       begin
-        if Trim(DataModule2.Table5Saort.AsString) = Trim(sNeu) then //0053AE7E-0053AEB0
+        if Trim(DataModule2.tblEhenSaort.AsString) = Trim(sNeu) then //0053AE7E-0053AEB0
         begin
-          DataModule2.Table5.Edit;                         //0053AEBF
-          DataModule2.Table5Saort.AsString := sAlt;        //0053AED6
-          DataModule2.Table5.Post;                         //0053AEEB
+          DataModule2.tblEhen.Edit;                         //0053AEBF
+          DataModule2.tblEhenSaort.AsString := sAlt;        //0053AED6
+          DataModule2.tblEhen.Post;                         //0053AEEB
         end;
-        if Trim(DataModule2.Table5Hort.AsString) = Trim(sNeu) then //0053AEF1-0053AF3B
+        if Trim(DataModule2.tblEhenHort.AsString) = Trim(sNeu) then //0053AEF1-0053AF3B
         begin
-          DataModule2.Table5.Edit;                         //0053AF4A
-          DataModule2.Table5Hort.AsString := sAlt;         //0053AF61
-          DataModule2.Table5.Post;                         //0053AF76
+          DataModule2.tblEhen.Edit;                         //0053AF4A
+          DataModule2.tblEhenHort.AsString := sAlt;         //0053AF61
+          DataModule2.tblEhen.Post;                         //0053AF76
         end;
-        if Trim(DataModule2.Table5Schort.AsString) = Trim(sNeu) then //0053AF7C-0053AFC6
+        if Trim(DataModule2.tblEhenSchort.AsString) = Trim(sNeu) then //0053AF7C-0053AFC6
         begin
-          DataModule2.Table5.Edit;                         //0053AFD5
-          DataModule2.Table5Schort.AsString := sAlt;       //0053AFEC
-          DataModule2.Table5.Post;                         //0053B001
+          DataModule2.tblEhen.Edit;                         //0053AFD5
+          DataModule2.tblEhenSchort.AsString := sAlt;       //0053AFEC
+          DataModule2.tblEhen.Post;                         //0053B001
         end;
-        DataModule2.Table5.Next;                           //0053B007
+        DataModule2.tblEhen.Next;                           //0053B007
       end;
     end;
     //0053B049-0053B059: RadioButton2 (+360, vtbl+C4 GetChecked).
-    if RadioButton2.Checked then
+    if radAlleVorkommen228ndern.Checked then
     begin
       //0053B05F-0053B06A: INNERER Exception-Frame (push 53B54D,
       //Handler 53B54D -> @HandleFinally, Resume-Push 53B554). Der
@@ -267,69 +267,69 @@ begin
         //(FindKey auf Table13 + Delete); sonst bleibt er stehen.
         if Trim(sNeu) <> Trim(sAlt) then
         begin
-          if DataModule2.Table13.FindKey([Trim(sNeu)]) then
-            DataModule2.Table13.Delete;                     //0053B0BC
+          if DataModule2.tblOrte.FindKey([Trim(sNeu)]) then
+            DataModule2.tblOrte.Delete;                     //0053B0BC
         end;
         //0053B0C1-0053B0D3: Nummer des jetzt aktuellen Table1-Satzes
         //merken (vtbl+58 AsInteger auf [534]).
-        oldNr := DataModule2.Table1Nummer.AsInteger;
+        oldNr := DataModule2.tblPersonenNummer.AsInteger;
         //0053B0D6-0053B0E5: Table1.First und aeussere Schleife (der
         //EOF-Test steht doppelt: 0053B51A/0053B52B).
-        DataModule2.Table1.First;                            //0053B0DC
-        while not DataModule2.Table1.EOF do
+        DataModule2.tblPersonen.First;                            //0053B0DC
+        while not DataModule2.tblPersonen.EOF do
         begin
           //0053B0EA-0053B2FE: die vier Table1-Ortfelder - bei
           //Uebereinstimmung mit dem neuen Namen Edit/Set/Post.
-          if Trim(DataModule2.Table1Gebort.AsString) = Trim(sNeu) then
+          if Trim(DataModule2.tblPersonenGebort.AsString) = Trim(sNeu) then
           begin
-            DataModule2.Table1.Edit;                         //0053B140
-            DataModule2.Table1Gebort.AsString := sAlt;       //0053B157
-            DataModule2.Table1.Post;                         //0053B169
+            DataModule2.tblPersonen.Edit;                         //0053B140
+            DataModule2.tblPersonenGebort.AsString := sAlt;       //0053B157
+            DataModule2.tblPersonen.Post;                         //0053B169
           end;
-          if Trim(DataModule2.Table1Taufort.AsString) = Trim(sNeu) then
+          if Trim(DataModule2.tblPersonenTaufort.AsString) = Trim(sNeu) then
           begin
-            DataModule2.Table1.Edit;                         //0053B1C5
-            DataModule2.Table1Taufort.AsString := sAlt;      //0053B1DC
-            DataModule2.Table1.Post;                         //0053B1EE
+            DataModule2.tblPersonen.Edit;                         //0053B1C5
+            DataModule2.tblPersonenTaufort.AsString := sAlt;      //0053B1DC
+            DataModule2.tblPersonen.Post;                         //0053B1EE
           end;
-          if Trim(DataModule2.Table1Stort.AsString) = Trim(sNeu) then
+          if Trim(DataModule2.tblPersonenStort.AsString) = Trim(sNeu) then
           begin
-            DataModule2.Table1.Edit;                         //0053B24A
-            DataModule2.Table1Stort.AsString := sAlt;        //0053B261
-            DataModule2.Table1.Post;                         //0053B273
+            DataModule2.tblPersonen.Edit;                         //0053B24A
+            DataModule2.tblPersonenStort.AsString := sAlt;        //0053B261
+            DataModule2.tblPersonen.Post;                         //0053B273
           end;
-          if Trim(DataModule2.Table1Begort.AsString) = Trim(sNeu) then
+          if Trim(DataModule2.tblPersonenBegort.AsString) = Trim(sNeu) then
           begin
-            DataModule2.Table1.Edit;                         //0053B2CF
-            DataModule2.Table1Begort.AsString := sAlt;       //0053B2E6
-            DataModule2.Table1.Post;                         //0053B2F8
+            DataModule2.tblPersonen.Edit;                         //0053B2CF
+            DataModule2.tblPersonenBegort.AsString := sAlt;       //0053B2E6
+            DataModule2.tblPersonen.Post;                         //0053B2F8
           end;
           //0053B2FE-0053B4DE: innere Table5-Schleife (ebenfalls
           //doppelter EOF-Test 0053B4DE/0053B4F2), drei Ortfelder.
-          DataModule2.Table5.First;                           //0053B30B
-          while not DataModule2.Table5.EOF do
+          DataModule2.tblEhen.First;                           //0053B30B
+          while not DataModule2.tblEhen.EOF do
           begin
-            if Trim(DataModule2.Table5Saort.AsString) = Trim(sNeu) then
+            if Trim(DataModule2.tblEhenSaort.AsString) = Trim(sNeu) then
             begin
-              DataModule2.Table5.Edit;                       //0053B36E
-              DataModule2.Table5Saort.AsString := sAlt;      //0053B385
-              DataModule2.Table5.Post;                       //0053B39A
+              DataModule2.tblEhen.Edit;                       //0053B36E
+              DataModule2.tblEhenSaort.AsString := sAlt;      //0053B385
+              DataModule2.tblEhen.Post;                       //0053B39A
             end;
-            if Trim(DataModule2.Table5Hort.AsString) = Trim(sNeu) then
+            if Trim(DataModule2.tblEhenHort.AsString) = Trim(sNeu) then
             begin
-              DataModule2.Table5.Edit;                       //0053B3F9
-              DataModule2.Table5Hort.AsString := sAlt;       //0053B410
-              DataModule2.Table5.Post;                       //0053B425
+              DataModule2.tblEhen.Edit;                       //0053B3F9
+              DataModule2.tblEhenHort.AsString := sAlt;       //0053B410
+              DataModule2.tblEhen.Post;                       //0053B425
             end;
-            if Trim(DataModule2.Table5Schort.AsString) = Trim(sNeu) then
+            if Trim(DataModule2.tblEhenSchort.AsString) = Trim(sNeu) then
             begin
-              DataModule2.Table5.Edit;                       //0053B484
-              DataModule2.Table5Schort.AsString := sAlt;     //0053B49B
-              DataModule2.Table5.Post;                       //0053B4B0
+              DataModule2.tblEhen.Edit;                       //0053B484
+              DataModule2.tblEhenSchort.AsString := sAlt;     //0053B49B
+              DataModule2.tblEhen.Post;                       //0053B4B0
             end;
-            DataModule2.Table5.Next;                         //0053B4C3
+            DataModule2.tblEhen.Next;                         //0053B4C3
           end;
-          DataModule2.Table1.Next;                           //0053B4F8
+          DataModule2.tblPersonen.Next;                           //0053B4F8
         end;
       finally
         //0053B53E-0053B54C: der Finally-Koerper des inneren Frames
@@ -340,7 +340,7 @@ begin
       //FindKey(Table13, [oldNr]) mit Variant-Temp [ebp-50]; das
       //Original setzt dabei das Typbyte auf 0 (varEmpty) statt 3 -
       //Quirk ohne sichtbare Wirkung, hier als Integer-FindKey.
-      DataModule2.Table13.FindKey([oldNr]);                  //0053B56D
+      DataModule2.tblOrte.FindKey([oldNr]);                  //0053B56D
     end;
     //0053B572-0053B588: Abschluss - Form33 schliesst sich (Original
     //ruft Close ueber die globale Form33-Instanz [0061EFAC]) und
@@ -355,9 +355,9 @@ begin
   end;
 end;
 
-procedure TForm33.BitBtn2Click(Sender: TObject);
+procedure TForm33.bbtAbbruchClick(Sender: TObject);
 begin
-  Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
   Close;
   Form38.Close;
 end;

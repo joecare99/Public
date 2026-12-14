@@ -18,15 +18,15 @@ uses
 type
   TForm8 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Label3: TLabel; //2F4
-    Label4: TLabel; //2F8
-    Label5: TLabel; //2FC
-    Label7: TLabel; //300
-    Image2: TImage; //304
-    Label2: TLabel; //308
-    Timer1: TTimer; //30C
-    Image1: TImage; //310
+    lblAHNENWIN51: TLabel; //2F0
+    lblDrHeribertReitmeier: TLabel; //2F4
+    lblPerlacherStr122e: TLabel; //2F8
+    lblD81539M252nchen: TLabel; //2FC
+    lblEmailReitmeierHeriberttonlin: TLabel; //300
+    imgGalerie: TImage; //304
+    lblWert2: TLabel; //308
+    tmrWert1: TTimer; //30C
+    imgPersonenbild: TImage; //310
   end;
 
 var

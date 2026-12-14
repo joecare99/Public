@@ -29,19 +29,19 @@ uses
 type
   TForm9 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Image1: TImage; //2F4
-    Label2: TLabel; //2F8
-    Label3: TLabel; //2FC
-    Label4: TLabel; //300
-    Label5: TLabel; //304
-    Label7: TLabel; //308
-    Image2: TImage; //30C
-    Label9: TLabel; //310
-    Label10: TLabel; //314
-    Shape1: TShape; //318
-    Label8: TLabel; //31C
-    Timer1: TTimer; //320
+    lblAHNENWIN51: TLabel; //2F0
+    imgPersonenbild: TImage; //2F4
+    lblWert2: TLabel; //2F8
+    lblDrHeribertReitmeier: TLabel; //2FC
+    lblPerlacherStr122e: TLabel; //300
+    lblD81539M252nchen: TLabel; //304
+    lblEmailReitmeierHeriberttonlin: TLabel; //308
+    imgGalerie: TImage; //30C
+    lblWert9: TLabel; //310
+    lblWert10: TLabel; //314
+    shpWert1: TShape; //318
+    lblAusgabev03112000: TLabel; //31C
+    tmrWert1: TTimer; //320
     procedure FormActivate(Sender: TObject); //005C6C60
     procedure FormShow(Sender: TObject); //005C6D74
     procedure FormCreate(Sender: TObject); //005C6D80
@@ -49,7 +49,7 @@ type
     procedure FormClick(Sender: TObject); //005C6C1C
     procedure FormMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X: Integer; Y: Integer); //005C6C28
-    procedure Timer1Timer(Sender: TObject); //005C6C3C
+    procedure tmrWert1Timer(Sender: TObject); //005C6C3C
   end;
 
 var
@@ -80,7 +80,7 @@ begin
 end;
 
 // 005C6C3C
-procedure TForm9.Timer1Timer(Sender: TObject);
+procedure TForm9.tmrWert1Timer(Sender: TObject);
 begin
   { The timer closes the dialog again - it is the fallback for the case
     that the user does not react to the mouse click. }
@@ -102,21 +102,21 @@ begin
   { The copyright line. The string of the original binary starts with the
     byte $A9, which is the copyright sign in the code page 1252 that the
     program uses. }
-  Label2.Caption := '#169 1998-2014';
+  lblWert2.Caption := '#169 1998-2014';
 
   { The date of the output and the date of the last change are taken from
     the two global doubles at $02536924 and $0253691C. A value of 0 means
     that the file in question was not found - the program then shows no
     date at all, instead of the date of the epoch. }
   if gObjWert12 > 0 then
-    Label8.Caption := '(Ausgabe vom ' + DateToStr(gObjWert12) + ')'
+    lblAusgabev03112000.Caption := '(Ausgabe vom ' + DateToStr(gObjWert12) + ')'
   else
-    Label8.Caption := '(Ausgabe vom )';
+    lblAusgabev03112000.Caption := '(Ausgabe vom )';
 
   if gObjWert1 > 0 then
-    Label9.Caption := 'Letzte Bearbeitung am ' + DateToStr(gObjWert1)
+    lblWert9.Caption := 'Letzte Bearbeitung am ' + DateToStr(gObjWert1)
   else
-    Label9.Caption := 'Letzte Bearbeitung am ';
+    lblWert9.Caption := 'Letzte Bearbeitung am ';
 end;
 
 // 005C6D74

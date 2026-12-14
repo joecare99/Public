@@ -20,13 +20,13 @@ object Form6: TForm6
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 25
     Top = 28
     Width = 550
     Height = 1
   end
-  object SpeedButton1: TSpeedButton
+  object sbtWert1: TSpeedButton
     Left = 27
     Top = 3
     Width = 23
@@ -45,9 +45,9 @@ object Form6: TForm6
       33333337F3F37F3733333330F08F0F0333333337F7337F7333333330FFFF0033
       33333337FFFF7733333333300000033333333337777773333333}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtWert1Click
   end
-  object StringGrid1: TStringGrid
+  object grdVerbindungen: TStringGrid
     Left = 24
     Top = 50
     Width = 551
@@ -69,7 +69,7 @@ object Form6: TForm6
     ScrollBars = ssNone
     TabOrder = 0
   end
-  object StringGrid2: TStringGrid
+  object grdKinder: TStringGrid
     Left = 24
     Top = 182
     Width = 551
@@ -91,7 +91,7 @@ object Form6: TForm6
     ScrollBars = ssNone
     TabOrder = 1
   end
-  object StringGrid3: TStringGrid
+  object grdPartner: TStringGrid
     Left = 24
     Top = 314
     Width = 551
@@ -113,7 +113,7 @@ object Form6: TForm6
     ScrollBars = ssNone
     TabOrder = 2
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 291
     Top = 2
     Width = 37
@@ -126,10 +126,10 @@ object Form6: TForm6
     Font.Style = []
     ParentFont = False
     TabOrder = 3
-    OnChange = Edit1Change
-    OnKeyDown = Edit1KeyDown
+    OnChange = edtNameChange
+    OnKeyDown = edtNameKeyDown
   end
-  object Button1: TButton
+  object btnWert1: TButton
     Left = 337
     Top = 2
     Width = 20
@@ -143,9 +143,9 @@ object Form6: TForm6
     ParentFont = False
     TabOrder = 4
     TabStop = False
-    OnClick = Button1Click
+    OnClick = btnWert1Click
   end
-  object Button2: TButton
+  object btnWert2: TButton
     Left = 263
     Top = 2
     Width = 20
@@ -159,9 +159,9 @@ object Form6: TForm6
     ParentFont = False
     TabOrder = 5
     TabStop = False
-    OnClick = Button2Click
+    OnClick = btnWert2Click
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 512
     Top = 2
     Width = 63
@@ -177,7 +177,7 @@ object Form6: TForm6
     ParentFont = False
     TabOrder = 6
     TabStop = False
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -197,7 +197,7 @@ object Form6: TForm6
       0000}
     NumGlyphs = 2
   end
-  object Edit2: TEdit
+  object edtVorname: TEdit
     Left = 102
     Top = 31
     Width = 58
@@ -217,7 +217,7 @@ object Form6: TForm6
     TabOrder = 7
     Text = '    Januar'
   end
-  object Edit3: TEdit
+  object edtWert3: TEdit
     Left = 230
     Top = 31
     Width = 58
@@ -237,7 +237,7 @@ object Form6: TForm6
     TabOrder = 8
     Text = '   Februar'
   end
-  object Edit4: TEdit
+  object edtWert4: TEdit
     Left = 342
     Top = 31
     Width = 58
@@ -257,7 +257,7 @@ object Form6: TForm6
     TabOrder = 9
     Text = '      M'#228'rz'
   end
-  object Edit5: TEdit
+  object edtWert5: TEdit
     Left = 476
     Top = 31
     Width = 58
@@ -277,7 +277,7 @@ object Form6: TForm6
     TabOrder = 10
     Text = '     April'
   end
-  object Edit6: TEdit
+  object edtWert6: TEdit
     Left = 102
     Top = 162
     Width = 58
@@ -297,7 +297,7 @@ object Form6: TForm6
     TabOrder = 11
     Text = '       Mai  '
   end
-  object Edit7: TEdit
+  object edtWert7: TEdit
     Left = 231
     Top = 162
     Width = 58
@@ -317,7 +317,7 @@ object Form6: TForm6
     TabOrder = 12
     Text = '      Juni'
   end
-  object Edit8: TEdit
+  object edtWert8: TEdit
     Left = 350
     Top = 162
     Width = 58
@@ -337,7 +337,7 @@ object Form6: TForm6
     TabOrder = 13
     Text = '      Juli'
   end
-  object Edit9: TEdit
+  object edtWert9: TEdit
     Left = 476
     Top = 162
     Width = 58
@@ -357,7 +357,7 @@ object Form6: TForm6
     TabOrder = 14
     Text = '   August'
   end
-  object Edit10: TEdit
+  object edtWert10: TEdit
     Left = 102
     Top = 294
     Width = 58
@@ -377,7 +377,7 @@ object Form6: TForm6
     TabOrder = 15
     Text = 'September'
   end
-  object Edit11: TEdit
+  object edtWert11: TEdit
     Left = 231
     Top = 294
     Width = 58
@@ -397,7 +397,7 @@ object Form6: TForm6
     TabOrder = 16
     Text = '  Oktober'
   end
-  object Edit12: TEdit
+  object edtWert12: TEdit
     Left = 353
     Top = 294
     Width = 58
@@ -417,7 +417,7 @@ object Form6: TForm6
     TabOrder = 17
     Text = 'November'
   end
-  object Edit13: TEdit
+  object edtWert13: TEdit
     Left = 476
     Top = 294
     Width = 58

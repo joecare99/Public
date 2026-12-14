@@ -15,7 +15,7 @@ object Form31: TForm31
   Position = poScreenCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 120
     Top = 262
     Width = 84
@@ -30,7 +30,7 @@ object Form31: TForm31
     TabOrder = 0
     Kind = bkOK
   end
-  object BitBtn2: TBitBtn
+  object bbtWert2: TBitBtn
     Left = 224
     Top = 262
     Width = 94
@@ -44,13 +44,13 @@ object Form31: TForm31
     TabOrder = 1
     Kind = bkAbort
   end
-  object Panel1: TPanel
+  object panQuellen: TPanel
     Left = 0
     Top = 0
     Width = 235
     Height = 249
     TabOrder = 2
-    object CheckBox2: TCheckBox
+    object chkQuellen: TCheckBox
       Left = 24
       Top = 53
       Width = 97
@@ -64,7 +64,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox1: TCheckBox
+    object chkIDs: TCheckBox
       Left = 24
       Top = 21
       Width = 97
@@ -78,7 +78,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox3: TCheckBox
+    object chkTexte: TCheckBox
       Left = 24
       Top = 85
       Width = 97
@@ -92,7 +92,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 2
     end
-    object CheckBox4: TCheckBox
+    object chkBeruf: TCheckBox
       Left = 24
       Top = 117
       Width = 97
@@ -106,7 +106,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 3
     end
-    object CheckBox5: TCheckBox
+    object chkBekenntnis: TCheckBox
       Left = 24
       Top = 181
       Width = 97
@@ -120,7 +120,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 4
     end
-    object CheckBox6: TCheckBox
+    object chkTodesursachen: TCheckBox
       Left = 24
       Top = 213
       Width = 111
@@ -134,7 +134,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 5
     end
-    object CheckBox12: TCheckBox
+    object chkHausname: TCheckBox
       Left = 24
       Top = 149
       Width = 97
@@ -148,7 +148,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 6
     end
-    object CheckBox13: TCheckBox
+    object chkTaufpaten: TCheckBox
       Left = 123
       Top = 21
       Width = 97
@@ -162,7 +162,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 7
     end
-    object CheckBox14: TCheckBox
+    object chkTrauzeugen: TCheckBox
       Left = 123
       Top = 53
       Width = 97
@@ -176,7 +176,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 8
     end
-    object CheckBox15: TCheckBox
+    object chkLebensorte: TCheckBox
       Left = 123
       Top = 85
       Width = 97
@@ -190,7 +190,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 9
     end
-    object CheckBox16: TCheckBox
+    object chkB252rgerorte: TCheckBox
       Left = 123
       Top = 117
       Width = 97
@@ -205,13 +205,13 @@ object Form31: TForm31
       TabOrder = 10
     end
   end
-  object Panel2: TPanel
+  object panAlphabetischeListe: TPanel
     Left = 236
     Top = 0
     Width = 191
     Height = 127
     TabOrder = 3
-    object CheckBox7: TCheckBox
+    object chkAlphabetischeListe: TCheckBox
       Left = 22
       Top = 24
       Width = 162
@@ -225,7 +225,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox8: TCheckBox
+    object chkAhnenschwundber252cks: TCheckBox
       Left = 22
       Top = 56
       Width = 161
@@ -239,7 +239,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox11: TCheckBox
+    object chkNichtehelNachkommen: TCheckBox
       Left = 22
       Top = 88
       Width = 163
@@ -254,13 +254,13 @@ object Form31: TForm31
       TabOrder = 2
     end
   end
-  object Panel3: TPanel
+  object panAllemarkieren: TPanel
     Left = 236
     Top = 128
     Width = 191
     Height = 121
     TabOrder = 4
-    object CheckBox9: TCheckBox
+    object chkAllemarkieren: TCheckBox
       Left = 24
       Top = 21
       Width = 152
@@ -274,7 +274,7 @@ object Form31: TForm31
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox10: TCheckBox
+    object chkAllel246schen: TCheckBox
       Left = 24
       Top = 53
       Width = 152

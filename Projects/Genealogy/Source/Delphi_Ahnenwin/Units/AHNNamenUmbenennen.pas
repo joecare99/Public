@@ -83,15 +83,15 @@ begin
 
   { The name list (NM.db) is maintained under the index "nam_": the old
     entry is removed and the new one is added if it does not exist yet. }
-  DataModule2.Table12.Open;
-  DataModule2.Table12.IndexName := 'nam_';
-  if DataModule2.Table12.FindKey([OldName]) then
-    DataModule2.Table12.Delete;
-  if not DataModule2.Table12.FindKey([NewName]) then
+  DataModule2.tblNachnamen.Open;
+  DataModule2.tblNachnamen.IndexName := 'nam_';
+  if DataModule2.tblNachnamen.FindKey([OldName]) then
+    DataModule2.tblNachnamen.Delete;
+  if not DataModule2.tblNachnamen.FindKey([NewName]) then
   begin
-    DataModule2.Table12.Append;
-    DataModule2.Table12Name.AsString := NewName;
-    DataModule2.Table12.Post;
+    DataModule2.tblNachnamen.Append;
+    DataModule2.tblNachnamenName.AsString := NewName;
+    DataModule2.tblNachnamen.Post;
   end;
 
   { The person that is currently shown in the main form is renamed when it
@@ -99,35 +99,35 @@ begin
     record of Table1 - the record is the one the main form displays. }
   if edtNeuerName.Text <> OldName then
   begin
-    if DataModule2.Table1Name.AsString = OldName then
+    if DataModule2.tblPersonenName.AsString = OldName then
     begin
-      DataModule2.Table1.Edit;
-      DataModule2.Table1Name.AsString := edtNeuerName.Text;
-      DataModule2.Table1.Post;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.AsString := edtNeuerName.Text;
+      DataModule2.tblPersonen.Post;
     end;
   end;
 
   { All persons with the same name are renamed as well. The index "namgeb"
     of Table17 contains the name together with the year of birth, so that
     the persons with the same name are found in one pass. }
-  DataModule2.Table17.Open;
-  DataModule2.Table17.IndexName := 'namgeb';
-  DataModule2.Table17.First;
-  while DataModule2.Table17.FindKey([OldName]) do
+  DataModule2.tblPersonen7.Open;
+  DataModule2.tblPersonen7.IndexName := 'namgeb';
+  DataModule2.tblPersonen7.First;
+  while DataModule2.tblPersonen7.FindKey([OldName]) do
   begin
-    DataModule2.Table17.Edit;
-    DataModule2.Table17Name.AsString := NewName;
-    DataModule2.Table17.Post;
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Name.AsString := NewName;
+    DataModule2.tblPersonen7.Post;
   end;
-  DataModule2.Table17.IndexName := '';
+  DataModule2.tblPersonen7.IndexName := '';
 
   { All tables that show names are refreshed. }
-  DataModule2.Table1.Refresh;
-  DataModule2.Table3.Refresh;
-  DataModule2.Table6.Refresh;
-  DataModule2.Table7.Refresh;
-  DataModule2.Table8.Refresh;
-  DataModule2.Table9.Refresh;
+  DataModule2.tblPersonen.Refresh;
+  DataModule2.tblPersonen2.Refresh;
+  DataModule2.tblPersonen3.Refresh;
+  DataModule2.tblPersonen4.Refresh;
+  DataModule2.tblPersonen5.Refresh;
+  DataModule2.tblPersonen6.Refresh;
 
   Close;
   Form1.anzeigen;

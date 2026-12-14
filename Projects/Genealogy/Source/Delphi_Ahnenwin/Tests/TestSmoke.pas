@@ -27,7 +27,7 @@ begin
   dm := TDataModule2.Create(nil);
   try
     Check(Assigned(dm), 'DataModule2 erzeugt');
-    Check(dm.Table1.TableName <> '', 'Table1.TableName ist gesetzt');
+    Check(dm.tblPersonen.TableName <> '', 'Table1.TableName ist gesetzt');
     Check(dm.ComponentCount > 0, 'DataModule2 hat Komponenten');
   finally
     dm.Free;

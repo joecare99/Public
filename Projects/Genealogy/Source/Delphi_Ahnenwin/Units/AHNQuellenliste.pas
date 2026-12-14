@@ -79,7 +79,7 @@ begin
   { The source that was clicked is taken over; the dialog for the source
     is shown. }
   gListBoxAuswahl := lstQuellen.Items[lstQuellen.ItemIndex];
-  Form30.Label3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
+  Form30.lblWert3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
   Form30.Show;
 end;
 
@@ -90,12 +90,12 @@ begin
   if lstQuellen.ItemIndex + 1 > 0 then
     gListBoxIndex := lstQuellen.ItemIndex;
   lstQuellen.Clear;
-  DataModule2.Table38.IndexName := 'tit';
-  DataModule2.Table38.First;
-  while not DataModule2.Table38.Eof do
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+  DataModule2.tblGedcomQuellenTitel.First;
+  while not DataModule2.tblGedcomQuellenTitel.Eof do
   begin
-    lstQuellen.Items.Add(DataModule2.Table38Titel.AsString);
-    DataModule2.Table38.Next;
+    lstQuellen.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    DataModule2.tblGedcomQuellenTitel.Next;
   end;
   lstQuellen.ItemIndex := gListBoxIndex;
   { The original uses SetActiveControl, which is private in Delphi 9. }

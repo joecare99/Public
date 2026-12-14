@@ -35,9 +35,9 @@ begin
     F := Form1;
     Log('TForm1 erzeugt, Komponenten: ' + IntToStr(F.ComponentCount));
     Log('Caption   = ' + F.Caption);
-    Log('DataModule: Table1 = ' + DataModule2.Table1.TableName +
-        '  Active = ' + BoolToStr(DataModule2.Table1.Active, True) +
-        '  RecCount = ' + IntToStr(DataModule2.Table1.RecordCount));
+    Log('DataModule: Table1 = ' + DataModule2.tblPersonen.TableName +
+        '  Active = ' + BoolToStr(DataModule2.tblPersonen.Active, True) +
+        '  RecCount = ' + IntToStr(DataModule2.tblPersonen.RecordCount));
     Log('vor Free');
     F.Free;
     Log('nach Free');

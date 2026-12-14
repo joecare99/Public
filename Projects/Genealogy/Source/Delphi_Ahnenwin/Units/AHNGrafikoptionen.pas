@@ -37,28 +37,28 @@ uses
 type
   TForm12 = class(TForm)
   published
-    CheckBox1: TCheckBox; //2F0
-    CheckBox2: TCheckBox; //2F4
-    CheckBox3: TCheckBox; //2F8
-    CheckBox4: TCheckBox; //2FC
-    CheckBox5: TCheckBox; //300
-    CheckBox6: TCheckBox; //304
-    CheckBox7: TCheckBox; //308
-    CheckBox8: TCheckBox; //30C
-    Label1: TLabel; //310
-    Label2: TLabel; //314
-    Panel1: TPanel; //318
-    RadioButton1: TRadioButton; //31C
-    RadioButton2: TRadioButton; //320
+    chkBilder: TCheckBox; //2F0
+    chkKekul233Nr: TCheckBox; //2F4
+    chkDatensatzNr: TCheckBox; //2F8
+    chkID: TCheckBox; //2FC
+    chkBeruf: TCheckBox; //300
+    chkHofname: TCheckBox; //304
+    chkBekenntnis: TCheckBox; //308
+    chkLeereBoxenzeichnen: TCheckBox; //30C
+    lblAnzahlGenerationen: TLabel; //310
+    lblBeginnmitKekNr: TLabel; //314
+    panAllemarkieren: TPanel; //318
+    radAllemarkieren: TRadioButton; //31C
+    radMarkierungenl246schen: TRadioButton; //320
     SpinEdit1: TSpinEdit; //324
     SpinEdit2: TSpinEdit; //328
-    SpeedButton1: TSpeedButton; //32C
-    SpeedButton2: TSpeedButton; //330
-    procedure SpeedButton2Click(Sender: TObject); //005627F8
-    procedure SpeedButton1Click(Sender: TObject); //00562814
-    procedure RadioButton2Click(Sender: TObject); //00562770
+    sbtFertig: TSpeedButton; //32C
+    sbtAbbruch: TSpeedButton; //330
+    procedure sbtAbbruchClick(Sender: TObject); //005627F8
+    procedure sbtFertigClick(Sender: TObject); //00562814
+    procedure radMarkierungenl246schenClick(Sender: TObject); //00562770
     procedure FormShow(Sender: TObject); //005625DC
-    procedure RadioButton1Click(Sender: TObject); //005626E8
+    procedure radAllemarkierenClick(Sender: TObject); //005626E8
   end;
 
 var
@@ -86,17 +86,17 @@ begin
 
   { The "leere Boxen zeichnen" option and the "Kekul" option with its two
     labels are shown by default. }
-  CheckBox1.Visible := True;
-  CheckBox8.Visible := False;
-  CheckBox2.Visible := True;
-  Label2.Visible := True;
+  chkBilder.Visible := True;
+  chkLeereBoxenzeichnen.Visible := False;
+  chkKekul233Nr.Visible := True;
+  lblBeginnmitKekNr.Visible := True;
   SpinEdit2.Visible := True;
 
   { For a descendant chart the Kekul option does not apply and is hidden. }
   if Pos('Nachgr', gModus) > 0 then
   begin
-    CheckBox2.Visible := False;
-    Label2.Visible := False;
+    chkKekul233Nr.Visible := False;
+    lblBeginnmitKekNr.Visible := False;
     SpinEdit2.Visible := False;
   end;
 
@@ -108,35 +108,35 @@ begin
 end;
 
 // 005626E8
-procedure TForm12.RadioButton1Click(Sender: TObject);
+procedure TForm12.radAllemarkierenClick(Sender: TObject);
 begin
   { "alle markieren" - all eight option check boxes are marked. }
-  CheckBox1.Checked := True;
-  CheckBox2.Checked := True;
-  CheckBox3.Checked := True;
-  CheckBox4.Checked := True;
-  CheckBox5.Checked := True;
-  CheckBox6.Checked := True;
-  CheckBox7.Checked := True;
-  CheckBox8.Checked := True;
+  chkBilder.Checked := True;
+  chkKekul233Nr.Checked := True;
+  chkDatensatzNr.Checked := True;
+  chkID.Checked := True;
+  chkBeruf.Checked := True;
+  chkHofname.Checked := True;
+  chkBekenntnis.Checked := True;
+  chkLeereBoxenzeichnen.Checked := True;
 end;
 
 // 00562770
-procedure TForm12.RadioButton2Click(Sender: TObject);
+procedure TForm12.radMarkierungenl246schenClick(Sender: TObject);
 begin
   { "Markierungen loeschen" - all eight option check boxes are cleared. }
-  CheckBox1.Checked := False;
-  CheckBox2.Checked := False;
-  CheckBox3.Checked := False;
-  CheckBox4.Checked := False;
-  CheckBox5.Checked := False;
-  CheckBox6.Checked := False;
-  CheckBox7.Checked := False;
-  CheckBox8.Checked := False;
+  chkBilder.Checked := False;
+  chkKekul233Nr.Checked := False;
+  chkDatensatzNr.Checked := False;
+  chkID.Checked := False;
+  chkBeruf.Checked := False;
+  chkHofname.Checked := False;
+  chkBekenntnis.Checked := False;
+  chkLeereBoxenzeichnen.Checked := False;
 end;
 
 // 005627F8
-procedure TForm12.SpeedButton2Click(Sender: TObject);
+procedure TForm12.sbtAbbruchClick(Sender: TObject);
 begin
   { "Abbruch" - the global flag gIntWert121 is set, which tells the
     caller that the chart was not to be drawn. }
@@ -145,17 +145,17 @@ begin
 end;
 
 // 00562814
-procedure TForm12.SpeedButton1Click(Sender: TObject);
+procedure TForm12.sbtFertigClick(Sender: TObject);
 begin
   { The eight option flags are taken over from the check boxes. }
-  if CheckBox1.Checked then gSuchZaehler := 1;
-  if CheckBox2.Checked then gIntWert12 := 1;
-  if CheckBox3.Checked then gIntWert122 := 1;
-  if CheckBox4.Checked then gIntWert123 := 1;
-  if CheckBox5.Checked then gIntWert124 := 1;
-  if CheckBox6.Checked then gIntWert125 := 1;
-  if CheckBox7.Checked then gIntWert126 := 1;
-  if CheckBox8.Checked then gIntWert127 := 1;
+  if chkBilder.Checked then gSuchZaehler := 1;
+  if chkKekul233Nr.Checked then gIntWert12 := 1;
+  if chkDatensatzNr.Checked then gIntWert122 := 1;
+  if chkID.Checked then gIntWert123 := 1;
+  if chkBeruf.Checked then gIntWert124 := 1;
+  if chkHofname.Checked then gIntWert125 := 1;
+  if chkBekenntnis.Checked then gIntWert126 := 1;
+  if chkLeereBoxenzeichnen.Checked then gIntWert127 := 1;
   if gIntWert121 <> 0 then
   begin
     ModalResult := 2;
