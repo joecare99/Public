@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's test-only wrapper refuses a competing SQLDB commit while the
+publisher holds its family lock, then injects a handled failure after the
+first staged `.DB` is written. The staged file and directory are removed;
+live family bytes remain unchanged and both transactions stay active. Retry
+and rollback are checked after the second transaction commits or rolls back,
+with both index modes, reopened rows and indexes, four family images, locks
+and full inventories. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher
+cases, two optional BDE crash-matrix skips each. The external test is outside
+the project commit. No crash-recovery or production-write guarantee is implied.
+
 AW52-0042's test-only wrapper refuses a competing SQLDB commit under the family
 lock, then injects a handled failure before stage building. The lock is
 released, both transactions remain active and the family is unchanged. The
