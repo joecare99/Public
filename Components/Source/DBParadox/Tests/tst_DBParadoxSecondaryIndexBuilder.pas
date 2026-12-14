@@ -22,6 +22,9 @@ type
     function SingleFieldKey(const Group: AnsiString; ID: Cardinal): TBytes;
     function MakeRecord(const AKey: TBytes;
       DataBlockNumber: Integer): TDBParadoxSecondaryRecord;
+    procedure BuildMixedMultiBlockFixture(CaseInsensitive: Boolean;
+      out DataTemplate, IndexTemplate: TBytes;
+      out Built: TDBParadoxBuiltSecondaryIndex; RecordCount: Integer = 200);
   published
     procedure BuildsStableCaseInsensitiveCompositeIndex;
     procedure PreservesCaseOnCaseSensitiveIndex;
@@ -34,6 +37,12 @@ type
     procedure DiscoversTemplatesAndFieldNamesFromPopulatedIndexes;
     procedure RejectsMismatchedDiscoveredIndexMetadata;
     procedure MapsDiscoveredXgAndClassicIndexesToTableFields;
+    procedure CharacterizesRepeatedAlphaKeyRoles;
+    procedure CharacterizesMixedNumericAlphaPrimaryKeys;
+    procedure ChecksMixedMultiBlockBoundaries;
+    procedure RejectsDamagedMixedMultiBlockTree;
+    procedure ChecksMixedMultiLevelTree;
+    procedure RejectsDamagedMixedMultiLevelTree;
     procedure RebuildsClassicX02Y02Templates;
     procedure RejectsMismatchedSecondaryFileTypes;
     procedure RejectsNonIncrementalTypeThreeFourPair;
@@ -205,6 +214,365 @@ function TTestDBParadoxSecondaryIndexBuilder.MakeRecord(
 begin
   Result.Key := Copy(AKey, 0, Length(AKey));
   Result.DataBlockNumber := DataBlockNumber;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.BuildMixedMultiBlockFixture(
+  CaseInsensitive: Boolean; out DataTemplate, IndexTemplate: TBytes;
+  out Built: TDBParadoxBuiltSecondaryIndex; RecordCount: Integer);
+var
+  NamesOffset: SizeInt;
+  Index, Value: Integer;
+  Records: TDBParadoxSecondaryRecords;
+begin
+  DataTemplate := EmptyXgTemplate(CaseInsensitive);
+  WriteUInt16LE(DataTemplate, 0, 14);
+  WriteUInt16LE(DataTemplate, $21, 4);
+  WriteUInt16LE(DataTemplate, $23, 3);
+  DataTemplate[$78] := $04; DataTemplate[$79] := 4;
+  DataTemplate[$7A] := $01; DataTemplate[$7B] := 4;
+  DataTemplate[$7C] := $16; DataTemplate[$7D] := 4;
+  DataTemplate[$7E] := $03; DataTemplate[$7F] := 2;
+  NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261;
+  FillChar(DataTemplate[$80], Length(DataTemplate) - $80, 0);
+  WriteAscii(DataTemplate, NamesOffset, 'Reference');
+  WriteAscii(DataTemplate, NamesOffset, 'Text');
+  WriteAscii(DataTemplate, NamesOffset, 'ID');
+  WriteAscii(DataTemplate, NamesOffset, 'Blk Num');
+  Inc(NamesOffset, 4 * SizeOf(Word));
+  WriteAscii(DataTemplate, NamesOffset, 'DBWINUS0');
+  WriteAscii(DataTemplate, NamesOffset, 'Mixed');
+  IndexTemplate := EmptyYgTemplate;
+  WriteUInt16LE(IndexTemplate, 0, 18);
+  WriteUInt16LE(IndexTemplate, $21, 3);
+  IndexTemplate[$58] := $04; IndexTemplate[$59] := 4;
+  IndexTemplate[$5A] := $01; IndexTemplate[$5B] := 4;
+  IndexTemplate[$5C] := $16; IndexTemplate[$5D] := 4;
+  SetLength(Records, RecordCount);
+  for Index := 0 to High(Records) do
+  begin
+    Value := RecordCount - 1 - Index;
+    Records[Index].Key := [$80,0,Byte(Value shr 8),Byte(Value and $FF),
+      Ord('a'),Ord('b'),$20,0, $80,0,Byte((Value + 256) shr 8),
+      Byte(Value and $FF)];
+    Records[Index].DataBlockNumber := 1;
+  end;
+  Built := BuildDBParadoxSecondaryIndexFiles(
+    DataTemplate, IndexTemplate, 1, Records);
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.ChecksMixedMultiLevelTree;
+const
+  TotalRecords = 10623;
+  XgBlocks = 114;
+  PerXgBlock = 94;
+  EntriesPerLeaf = 57;
+var
+  DataTemplate, IndexTemplate, Expected: TBytes;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Mode, Block, DataOffset, LeafOffset, EntryOffset, RootOffset,
+    FirstValue, LastValue, Count, Leaf, I: Integer;
+
+  procedure CheckKey(const Actual: TBytes; Offset, Value: Integer);
+  begin
+    Expected := [$80,0,Byte(Value shr 8),Byte(Value and $FF),
+      Ord('a'),Ord('b'),$20,0, $80,0,Byte((Value + 256) shr 8),
+      Byte(Value and $FF)];
+    if Mode = 1 then
+    begin
+      Expected[4] := Ord('A');
+      Expected[5] := Ord('B');
+    end;
+    CheckTrue(CompareMem(@Expected[0], @Actual[Offset], 12),
+      'The entire mixed tree boundary must match its expected bytes.');
+  end;
+
+  procedure CheckEntry(Offset, Value, Reference, DeclaredCount: Integer);
+  begin
+    CheckKey(Built.IndexFile, Offset, Value);
+    CheckEquals($80 or (Reference shr 8), Integer(Built.IndexFile[Offset + 12]));
+    CheckEquals(Reference and $FF, Integer(Built.IndexFile[Offset + 13]));
+    CheckEquals($80 or (DeclaredCount shr 8),
+      Integer(Built.IndexFile[Offset + 14]));
+    CheckEquals(DeclaredCount and $FF, Integer(Built.IndexFile[Offset + 15]));
+    CheckEquals($80, Integer(Built.IndexFile[Offset + 16]));
+    CheckEquals(0, Integer(Built.IndexFile[Offset + 17]));
+  end;
+
+begin
+  for Mode := 0 to 1 do
+  begin
+    BuildMixedMultiBlockFixture(Mode = 1, DataTemplate, IndexTemplate,
+      Built, TotalRecords);
+    CheckEquals($800 + XgBlocks * $800, Length(Built.DataFile));
+    CheckEquals(XgBlocks, Integer(Built.DataFile[$0C]));
+    CheckEquals(0, Integer(Built.DataFile[$0D]));
+    CheckEquals($800 + 3 * $800, Length(Built.IndexFile));
+    CheckEquals(3, Integer(Built.IndexFile[$0C]));
+    CheckEquals(0, Integer(Built.IndexFile[$0D]));
+    CheckEquals(3, Integer(Built.IndexFile[$1E]));
+    CheckEquals(0, Integer(Built.IndexFile[$1F]));
+    CheckEquals(2, Integer(Built.IndexFile[$20]));
+    CheckEquals(116, Integer(Built.IndexFile[6]));
+    for I := 7 to 9 do CheckEquals(0, Integer(Built.IndexFile[I]));
+    for Block := 0 to XgBlocks - 1 do
+    begin
+      FirstValue := Block * PerXgBlock;
+      Count := PerXgBlock;
+      if Block = XgBlocks - 1 then Count := 1;
+      LastValue := FirstValue + Count - 1;
+      DataOffset := $800 + Block * $800;
+      CheckEquals((Count - 1) * 14,
+        Integer(Built.DataFile[DataOffset + 4]) +
+        (Integer(Built.DataFile[DataOffset + 5]) shl 8));
+      CheckKey(Built.DataFile, DataOffset + 6, FirstValue);
+      CheckKey(Built.DataFile, DataOffset + 6 + (Count - 1) * 14, LastValue);
+      Leaf := Block div EntriesPerLeaf;
+      I := Block mod EntriesPerLeaf;
+      LeafOffset := $800 + Leaf * $800;
+      EntryOffset := LeafOffset + 6 + I * 18;
+      CheckEntry(EntryOffset, FirstValue, Block + 1, Count);
+    end;
+    for Leaf := 0 to 1 do
+    begin
+      LeafOffset := $800 + Leaf * $800;
+      CheckEquals(Leaf + 2, Integer(Built.IndexFile[LeafOffset]));
+      CheckEquals(Leaf, Integer(Built.IndexFile[LeafOffset + 2]));
+      CheckEquals((EntriesPerLeaf - 1) * 18,
+        Integer(Built.IndexFile[LeafOffset + 4]) +
+        (Integer(Built.IndexFile[LeafOffset + 5]) shl 8));
+    end;
+    RootOffset := $800 + 2 * $800;
+    CheckEquals(0, Integer(Built.IndexFile[RootOffset]));
+    CheckEquals(2, Integer(Built.IndexFile[RootOffset + 2]));
+    CheckEquals(18, Integer(Built.IndexFile[RootOffset + 4]) +
+      (Integer(Built.IndexFile[RootOffset + 5]) shl 8));
+    CheckEntry(RootOffset + 6, 0, 1, 5358);
+    CheckEntry(RootOffset + 24, 5358, 2, 5265);
+    ValidateDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate,
+      Built.DataFile, Built.IndexFile, 1, 1);
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.RejectsDamagedMixedMultiLevelTree;
+const
+  TotalRecords = 10623;
+  Leaf1 = $800 + 6;
+  Leaf2 = $1000 + 6;
+  Root1 = $1800 + 6;
+  Root2 = Root1 + 18;
+var
+  DataTemplate, IndexTemplate, DataFile, IndexFile: TBytes;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Mode, Damage: Integer;
+  ExpectedMessage: string;
+  Rejected: Boolean;
+
+  procedure SetShort(Offset, Value: Integer);
+  begin
+    IndexFile[Offset] := $80 or Byte(Value shr 8);
+    IndexFile[Offset + 1] := Byte(Value and $FF);
+  end;
+
+begin
+  for Mode := 0 to 1 do
+  begin
+    BuildMixedMultiBlockFixture(Mode = 1, DataTemplate, IndexTemplate,
+      Built, TotalRecords);
+    for Damage := 0 to 13 do
+    begin
+      DataFile := Copy(Built.DataFile, 0, Length(Built.DataFile));
+      IndexFile := Copy(Built.IndexFile, 0, Length(Built.IndexFile));
+      case Damage of
+        0: begin
+          SetShort(Root2 + 12, 1);
+          ExpectedMessage := 'more than once';
+        end;
+        1: begin
+          WriteUInt16LE(IndexFile, $1800 + 4, 0);
+          WriteUInt32LE(IndexFile, 6, 115);
+          ExpectedMessage := 'unreachable from the root';
+        end;
+        2: begin
+          SetShort(Root2 + 12, 4);
+          ExpectedMessage := 'nonexistent block';
+        end;
+        3: begin
+          IndexFile[Root2 + 11] := IndexFile[Root2 + 11] xor 1;
+          ExpectedMessage := 'incorrect boundary key';
+        end;
+        4: begin
+          SetShort(Root2 + 14, 5266);
+          ExpectedMessage := 'incorrect boundary key or record count';
+        end;
+        5: begin
+          SetShort(Leaf2 + 12, 1);
+          ExpectedMessage := 'more than once';
+        end;
+        6: begin
+          IndexFile[Leaf2 + 11] := IndexFile[Leaf2 + 11] xor 1;
+          ExpectedMessage := 'incorrect boundary key';
+        end;
+        7: begin
+          SetShort(Leaf2 + 14, 95);
+          ExpectedMessage := 'incorrect boundary key or record count';
+        end;
+        8: begin
+          WriteUInt16LE(IndexFile, $800 + 4, 55 * 18);
+          WriteUInt32LE(IndexFile, 6, 115);
+          SetShort(Root1 + 14, 5264);
+          ExpectedMessage := 'does not reference XG block 57';
+        end;
+        9: begin
+          SetLength(IndexFile, Length(IndexFile) - 1);
+          ExpectedMessage := 'file length';
+        end;
+        10: begin
+          SetShort(Root2 + 12, 3);
+          ExpectedMessage := 'contains a cycle';
+        end;
+        11: begin
+          SetShort(Leaf2 + 12, 0);
+          ExpectedMessage := 'must be positive';
+        end;
+        12: begin
+          SetShort(Leaf2 + 12, 115);
+          ExpectedMessage := 'nonexistent XG block';
+        end;
+        13: begin
+          SetLength(DataFile, Length(DataFile) - 1);
+          ExpectedMessage := 'file length';
+        end;
+      end;
+      Rejected := False;
+      try
+        ValidateDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate,
+          DataFile, IndexFile, 1, 1);
+      except
+        on E: EDBParadoxSecondaryIndexValidationError do
+        begin
+          Rejected := True;
+          CheckTrue(Pos(ExpectedMessage, E.Message) > 0,
+            'Unexpected refusal: ' + E.Message);
+        end;
+      end;
+      CheckTrue(Rejected, 'The damaged multilevel tree must be refused.');
+    end;
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.ChecksMixedMultiBlockBoundaries;
+const
+  Counts: array[0..2] of Integer = (94, 94, 12);
+  First: array[0..2] of Byte = (0, 94, 188);
+  Last: array[0..2] of Byte = (93, 187, 199);
+var
+  DataTemplate, IndexTemplate, Expected: TBytes;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Mode, Block, DataOffset, YgOffset: Integer;
+
+  procedure CheckKey(const Actual: TBytes; Offset: Integer; Number: Byte);
+  begin
+    if Mode = 0 then
+      Expected := [$80,0,0,Number, Ord('a'),Ord('b'),$20,0, $80,0,1,Number]
+    else
+      Expected := [$80,0,0,Number, Ord('A'),Ord('B'),$20,0, $80,0,1,Number];
+    CheckTrue(CompareMem(@Expected[0], @Actual[Offset], 12),
+      'The entire mixed boundary key must match the independent expectation.');
+  end;
+
+begin
+  for Mode := 0 to 1 do
+  begin
+    BuildMixedMultiBlockFixture(Mode = 1, DataTemplate, IndexTemplate, Built);
+    CheckEquals($800 + 3 * $800, Length(Built.DataFile));
+    CheckEquals(3, Integer(Built.DataFile[$0C]));
+    CheckEquals($1000, Length(Built.IndexFile));
+    CheckEquals(1, Integer(Built.IndexFile[$0C]));
+    CheckEquals(1, Integer(Built.IndexFile[$20]));
+    CheckEquals(3, Integer(Built.IndexFile[6]));
+    for Block := 0 to 2 do
+    begin
+      DataOffset := $800 + Block * $800;
+      YgOffset := $800 + 6 + Block * 18;
+      CheckEquals((Counts[Block] - 1) * 14,
+        Integer(Built.DataFile[DataOffset + 4]) +
+        (Integer(Built.DataFile[DataOffset + 5]) shl 8));
+      CheckKey(Built.DataFile, DataOffset + 6, First[Block]);
+      CheckKey(Built.DataFile, DataOffset + 6 + (Counts[Block] - 1) * 14,
+        Last[Block]);
+      CheckKey(Built.IndexFile, YgOffset, First[Block]);
+      CheckEquals($80, Integer(Built.IndexFile[YgOffset + 12]));
+      CheckEquals(Block + 1, Integer(Built.IndexFile[YgOffset + 13]));
+      CheckEquals($80, Integer(Built.IndexFile[YgOffset + 14]));
+      CheckEquals(Counts[Block], Integer(Built.IndexFile[YgOffset + 15]));
+      CheckEquals($80, Integer(Built.IndexFile[YgOffset + 16]));
+      CheckEquals(0, Integer(Built.IndexFile[YgOffset + 17]));
+    end;
+    ValidateDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate,
+      Built.DataFile, Built.IndexFile, 1, 1);
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.RejectsDamagedMixedMultiBlockTree;
+var
+  DataTemplate, IndexTemplate, DataFile, IndexFile: TBytes;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Mode, Damage: Integer;
+  ExpectedMessage: string;
+  Rejected: Boolean;
+const
+  Entry1 = $800 + 6;
+  Entry2 = Entry1 + 18;
+begin
+  for Mode := 0 to 1 do
+  begin
+    BuildMixedMultiBlockFixture(Mode = 1, DataTemplate, IndexTemplate, Built);
+    for Damage := 0 to 5 do
+    begin
+      DataFile := Copy(Built.DataFile, 0, Length(Built.DataFile));
+      IndexFile := Copy(Built.IndexFile, 0, Length(Built.IndexFile));
+      case Damage of
+        0: begin
+          IndexFile[Entry2 + 13] := 1;
+          ExpectedMessage := 'more than once';
+        end;
+        1: begin
+          WriteUInt16LE(IndexFile, $800 + 4, 18);
+          WriteUInt32LE(IndexFile, 6, 2);
+          ExpectedMessage := 'does not reference XG block 3';
+        end;
+        2: begin
+          IndexFile[Entry2 + 11] := IndexFile[Entry2 + 11] xor 1;
+          ExpectedMessage := 'incorrect boundary key';
+        end;
+        3: begin
+          Inc(IndexFile[Entry2 + 15]);
+          ExpectedMessage := 'incorrect boundary key or record count';
+        end;
+        4: begin
+          SetLength(IndexFile, Length(IndexFile) - 1);
+          ExpectedMessage := 'file length';
+        end;
+        5: begin
+          IndexFile[Entry2 + 13] := 0;
+          ExpectedMessage := 'must be positive';
+        end;
+      end;
+      Rejected := False;
+      try
+        ValidateDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate,
+          DataFile, IndexFile, 1, 1);
+      except
+        on E: EDBParadoxSecondaryIndexValidationError do
+        begin
+          Rejected := True;
+          CheckTrue(Pos(ExpectedMessage, E.Message) > 0,
+            'Unexpected refusal: ' + E.Message);
+        end;
+      end;
+      CheckTrue(Rejected, 'The damaged multiblock tree must be refused.');
+    end;
+  end;
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.
@@ -657,6 +1025,201 @@ begin
   CheckEquals(2, Length(Discovered.KeyFieldIndexes));
   CheckEquals(1, Discovered.KeyFieldIndexes[0]);
   CheckEquals(3, Discovered.KeyFieldIndexes[1]);
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  CharacterizesMixedNumericAlphaPrimaryKeys;
+var
+  DataTemplate, IndexTemplate, Expected, Original: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  NamesOffset, I, Mode, Sample: SizeInt;
+  Rejected: Boolean;
+begin
+  DataTemplate := EmptyXgTemplate(False);
+  WriteUInt16LE(DataTemplate, 0, 14);
+  DataTemplate[$78] := $04; DataTemplate[$79] := 4;
+  DataTemplate[$7A] := $01; DataTemplate[$7B] := 4;
+  DataTemplate[$7C] := $16; DataTemplate[$7D] := 4;
+  DataTemplate[$7E] := $03; DataTemplate[$7F] := 2;
+  WriteUInt16LE(DataTemplate, $21, 4);
+  WriteUInt16LE(DataTemplate, $23, 3);
+  NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261;
+  FillChar(DataTemplate[$80], Length(DataTemplate) - $80, 0);
+  WriteAscii(DataTemplate, NamesOffset, 'Reference');
+  WriteAscii(DataTemplate, NamesOffset, 'Text');
+  WriteAscii(DataTemplate, NamesOffset, 'ID');
+  WriteAscii(DataTemplate, NamesOffset, 'Blk Num');
+  Inc(NamesOffset, 4 * SizeOf(Word));
+  WriteAscii(DataTemplate, NamesOffset, 'DBWINUS0');
+  WriteAscii(DataTemplate, NamesOffset, 'Mixed');
+  IndexTemplate := EmptyYgTemplate;
+  WriteUInt16LE(IndexTemplate, 0, 18);
+  WriteUInt16LE(IndexTemplate, $21, 3);
+  IndexTemplate[$58] := $04; IndexTemplate[$59] := 4;
+  IndexTemplate[$5A] := $01; IndexTemplate[$5B] := 4;
+  IndexTemplate[$5C] := $16; IndexTemplate[$5D] := 4;
+  SetLength(Records, 1);
+  for Mode := 0 to 1 do
+  begin
+    DataTemplate[$55] := Mode;
+    for Sample := 0 to 2 do
+    begin
+      case Sample of
+        0: Records[0].Key := [$80,$61,$E4,$01, 0,0,0,0, $80,$61,$E4,$02];
+        1: Records[0].Key := [$80,$61,$E4,$01, Ord('a'),Ord('b'),$20,0,
+          $80,$61,$E4,$02];
+      else
+        Records[0].Key := [$80,$61,$E4,$01, $E4,0,0,0, $80,$61,$E4,$02];
+      end;
+      Records[0].DataBlockNumber := 1;
+      if (Mode = 1) and (Sample = 2) then
+      begin
+        Rejected := False;
+        try
+          BuildDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate, 1, Records);
+        except
+          on E: EDBParadoxUnsupportedSecondaryIndexFeature do Rejected := True;
+        end;
+        CheckTrue(Rejected, 'Non-ASCII case folding must be refused.');
+        Continue;
+      end;
+      case Sample of
+        0: Expected := [$80,$61,$E4,$01, 0,0,0,0, $80,$61,$E4,$02];
+        1: if Mode = 0 then
+            Expected := [$80,$61,$E4,$01, Ord('a'),Ord('b'),$20,0,
+              $80,$61,$E4,$02]
+          else
+            Expected := [$80,$61,$E4,$01, Ord('A'),Ord('B'),$20,0,
+              $80,$61,$E4,$02];
+      else
+        Expected := [$80,$61,$E4,$01, $E4,0,0,0, $80,$61,$E4,$02];
+      end;
+      Original := Copy(Records[0].Key, 0, 12);
+      Built := BuildDBParadoxSecondaryIndexFiles(
+        DataTemplate, IndexTemplate, 1, Records);
+      for I := 0 to 11 do
+      begin
+        CheckEquals(Integer(Expected[I]), Integer(Built.DataFile[$806 + I]));
+        CheckEquals(Integer(Expected[I]), Integer(Built.IndexFile[$806 + I]));
+        CheckEquals(Integer(Original[I]), Integer(Records[0].Key[I]));
+      end;
+    end;
+    NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261 +
+      Length('Reference') + 1 + Length('Text') + 1 + Length('ID') + 1 +
+      Length('Blk Num') + 1 + 4 * SizeOf(Word);
+    FillChar(DataTemplate[NamesOffset], Length(DataTemplate) - NamesOffset, 0);
+    WriteAscii(DataTemplate, NamesOffset, 'intl');
+    WriteAscii(DataTemplate, NamesOffset, 'Mixed');
+    Rejected := False;
+    try
+      BuildDBParadoxSecondaryIndexFiles(DataTemplate, IndexTemplate, 1, Records);
+    except
+      on E: EDBParadoxUnsupportedSecondaryIndexFeature do
+        Rejected := Pos('intl', E.Message) > 0;
+    end;
+    CheckTrue(Rejected, 'The intl template must be refused in both modes.');
+    NamesOffset := $78 + 4 * 2 + 4 + 4 * 4 + 261 +
+      Length('Reference') + 1 + Length('Text') + 1 + Length('ID') + 1 +
+      Length('Blk Num') + 1 + 4 * SizeOf(Word);
+    FillChar(DataTemplate[NamesOffset], Length(DataTemplate) - NamesOffset, 0);
+    WriteAscii(DataTemplate, NamesOffset, 'DBWINUS0');
+    WriteAscii(DataTemplate, NamesOffset, 'Mixed');
+  end;
+end;
+
+procedure TTestDBParadoxSecondaryIndexBuilder.
+  CharacterizesRepeatedAlphaKeyRoles;
+const
+  Values: array[0..2] of AnsiString = ('', 'Bonn', 'Bonn ');
+  FoldedValues: array[0..2] of AnsiString = ('', 'BONN', 'BONN ');
+var
+  DataTemplate, IndexTemplate, ExpectedFolded, ExpectedRoles: TBytes;
+  Records: TDBParadoxSecondaryRecords;
+  Built: TDBParadoxBuiltSecondaryIndex;
+  Fields: TDBParadoxRecordFields;
+  Discovered: TDBParadoxSecondaryFamilyIndex;
+  NamesOffset, Index, ByteIndex: SizeInt;
+  Rejected: Boolean;
+begin
+  DataTemplate := EmptyXgTemplate(True);
+  WriteUInt16LE(DataTemplate, 0, 42);
+  DataTemplate[$7B] := 20;
+  NamesOffset := $78 + 3 * 2 + 4 + 3 * 4 + 261;
+  FillChar(DataTemplate[NamesOffset], Length(DataTemplate) - NamesOffset, 0);
+  WriteAscii(DataTemplate, NamesOffset, 'Ort');
+  WriteAscii(DataTemplate, NamesOffset, 'Ort');
+  WriteAscii(DataTemplate, NamesOffset, 'Blk Num');
+  Inc(NamesOffset, 3 * SizeOf(Word));
+  WriteAscii(DataTemplate, NamesOffset, 'DBWINUS0');
+  WriteAscii(DataTemplate, NamesOffset, 'Ort_');
+  IndexTemplate := EmptyYgTemplate;
+  WriteUInt16LE(IndexTemplate, 0, 46);
+  IndexTemplate[$5B] := 20;
+  SetLength(Records, 1);
+  SetLength(ExpectedFolded, 40);
+  SetLength(ExpectedRoles, 40);
+  for Index := Low(Values) to High(Values) do
+  begin
+    SetLength(Records[0].Key, 40);
+    FillChar(Records[0].Key[0], 40, 0);
+    FillChar(ExpectedFolded[0], 40, 0);
+    FillChar(ExpectedRoles[0], 40, 0);
+    if Length(Values[Index]) > 0 then
+    begin
+      Move(Values[Index][1], Records[0].Key[0], Length(Values[Index]));
+      Move(Values[Index][1], Records[0].Key[20], Length(Values[Index]));
+      Move(FoldedValues[Index][1], ExpectedFolded[0], Length(FoldedValues[Index]));
+      Move(FoldedValues[Index][1], ExpectedFolded[20], Length(FoldedValues[Index]));
+      Move(FoldedValues[Index][1], ExpectedRoles[0], Length(FoldedValues[Index]));
+      Move(Values[Index][1], ExpectedRoles[20], Length(Values[Index]));
+    end;
+    Records[0].DataBlockNumber := 1;
+    Built := BuildDBParadoxSecondaryIndexFiles(
+      DataTemplate, IndexTemplate, 1, Records);
+    for ByteIndex := 0 to 39 do
+      CheckEquals(Integer(ExpectedFolded[ByteIndex]),
+        Integer(Built.DataFile[$806 + ByteIndex]));
+    if Index > 0 then
+      CheckTrue(CompareMem(@ExpectedFolded[0], @ExpectedRoles[0], 40) = False,
+        'The hypothetical primary component must retain its original case.');
+  end;
+
+  SetLength(Fields, 1);
+  Fields[0].Name := 'Ort';
+  Fields[0].TypeCode := $01;
+  Fields[0].Length := 20;
+  Rejected := False;
+  try
+    DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
+      '.XG0', '.YG0', Fields, 1, 1, 0, Discovered);
+  except
+    on E: EDBParadoxSecondaryFamilyValidationError do
+      Rejected := Pos('repeats', LowerCase(E.Message)) > 0;
+  end;
+  CheckTrue(Rejected, 'Repeated mappings must remain rejected.');
+  CheckEquals(0, Length(Discovered.KeyFieldIndexes));
+
+  SetLength(Fields, 2);
+  Fields[1] := Fields[0];
+  Fields[1].Name := 'ORT';
+  Rejected := False;
+  try
+    DiscoverDBParadoxSecondaryFamilyIndex(Built.DataFile, Built.IndexFile,
+      '.XG0', '.YG0', Fields, 1, 1, 0, Discovered);
+  except
+    on E: EDBParadoxSecondaryFamilyValidationError do
+      Rejected := Pos('ambiguous', LowerCase(E.Message)) > 0;
+  end;
+  CheckTrue(Rejected, 'Ambiguous table fields must remain rejected.');
+  CheckEquals(0, Length(Discovered.KeyFieldIndexes));
+
+  DataTemplate[$55] := 0;
+  Built := BuildDBParadoxSecondaryIndexFiles(
+    DataTemplate, IndexTemplate, 1, Records);
+  for ByteIndex := 0 to 39 do
+    CheckEquals(Integer(Records[0].Key[ByteIndex]),
+      Integer(Built.DataFile[$806 + ByteIndex]));
 end;
 
 procedure TTestDBParadoxSecondaryIndexBuilder.

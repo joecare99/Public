@@ -15,7 +15,8 @@ uses
   DBParadoxPrimaryKeyDiscovery, DBParadoxFamilyJournal, 
   DBParadoxFamilySnapshot, DBParadoxFamilyLock, DBParadoxFamilyPublisher, 
   DBParadoxPrimaryFamilyAdapter, DBParadoxSecondaryFamilyAdapter, 
-  DBParadoxSecondaryIndexValidator, DBParadoxBlockCipher, LazarusPackageIntf;
+  DBParadoxSecondaryIndexValidator, DBParadoxBlockCipher, DBParadoxComparator, 
+  LazarusPackageIntf;
 
 implementation
 
