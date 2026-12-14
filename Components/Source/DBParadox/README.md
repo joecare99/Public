@@ -41,6 +41,28 @@ Binärdaten verwendet; diese Werte werden als SQL-`NULL` zurückgelesen.
   eine Tabellenfamilie pro Transaktion, unterstützter einspaltiger Primärschlüssel,
   keine Memo-/Blob-Indexschlüssel, kein Commit einer vollständig leeren Tabelle.
 
+## Autoincrement-Primärschlüssel
+
+SQLDB-DML unterstützt einen vier Byte breiten Autoincrement-Primärschlüssel.
+`INSERT` muss das Feld auslassen; der Provider erzeugt den Wert. Andere
+Felder können bearbeitet und Zeilen über den Schlüssel geändert oder gelöscht
+werden. Ein expliziter Schlüssel beim Einfügen oder Ändern wird abgewiesen.
+Mehrere oder nicht zum Primärschlüssel gehörende Autoincrement-Felder sind
+nicht unterstützt.
+
+Der Headerzähler wird beim Commit auch dann fortgeschrieben, wenn eine in
+derselben Transaktion erzeugte Zeile vor dem Commit gelöscht wurde. Rollback
+veröffentlicht den Zähler nicht. Der synthetische SQLDB-Test prüft diese Fälle
+mit `.DB` und `.PX` sowie nach erneutem Verbindungsaufbau. Windows und
+WSL/Linux: je 168 Tests, keine Fehler oder Fehlschläge, fünf optionale
+Fixture-Skips. Dies belegt weder Sekundärindex-Kombinationen mit
+Autoincrement noch die Eignung realer Mandanten für Schreibzugriffe.
+
+Nächster Schritt: den tatsächlich verwendeten SQLDB-Dataset-Editierpfad
+(`Insert`/`Post`/`ApplyUpdates`) mit einem synthetischen
+Autoincrement-Primärschlüssel und Commit/Reopen untersuchen, insbesondere die
+Verfügbarkeit des erzeugten Schlüssels und Fehler-/Rollback-Verhalten.
+
 ## Experimenteller intl850-Vergleicher
 
 `DBParadoxIntl850Experimental` stellt einen separat registrierbaren
