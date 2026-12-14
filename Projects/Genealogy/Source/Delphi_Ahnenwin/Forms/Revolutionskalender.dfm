@@ -18,7 +18,7 @@ object Form7: TForm7
   OnKeyDown = FormKeyDown
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblDatumdesRevolutionskalenders: TLabel
     Left = 104
     Top = 8
     Width = 183
@@ -31,7 +31,7 @@ object Form7: TForm7
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label2: TLabel
+  object lblTag: TLabel
     Left = 23
     Top = 47
     Width = 19
@@ -44,7 +44,7 @@ object Form7: TForm7
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblMonat: TLabel
     Left = 105
     Top = 48
     Width = 34
@@ -57,7 +57,7 @@ object Form7: TForm7
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblJahr: TLabel
     Left = 275
     Top = 48
     Width = 24
@@ -70,7 +70,7 @@ object Form7: TForm7
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblDatumdesGregorianischenKalen: TLabel
     Left = 88
     Top = 96
     Width = 213
@@ -83,13 +83,13 @@ object Form7: TForm7
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 0
     Top = 173
     Width = 385
     Height = 1
   end
-  object ComboBox1: TComboBox
+  object cmbWert1: TComboBox
     Left = 52
     Top = 44
     Width = 42
@@ -102,7 +102,7 @@ object Form7: TForm7
     ItemHeight = 14
     ParentFont = False
     TabOrder = 0
-    OnChange = ComboBox1Change
+    OnChange = cmbWert1Change
     Items.Strings = (
       ' 1'
       ' 2'
@@ -141,7 +141,7 @@ object Form7: TForm7
       'jc 5'
       'jrev')
   end
-  object ComboBox2: TComboBox
+  object cmbWert2: TComboBox
     Left = 148
     Top = 44
     Width = 113
@@ -154,7 +154,7 @@ object Form7: TForm7
     ItemHeight = 14
     ParentFont = False
     TabOrder = 1
-    OnChange = ComboBox2Change
+    OnChange = cmbWert2Change
     Items.Strings = (
       'Vend'#233'miaire'
       'Brumaire'
@@ -169,7 +169,7 @@ object Form7: TForm7
       'Thermidor'
       'Fructidor')
   end
-  object ComboBox3: TComboBox
+  object cmbWert3: TComboBox
     Left = 308
     Top = 44
     Width = 44
@@ -182,7 +182,7 @@ object Form7: TForm7
     ItemHeight = 14
     ParentFont = False
     TabOrder = 2
-    OnChange = ComboBox3Change
+    OnChange = cmbWert3Change
     Items.Strings = (
       ' I'
       ' II'
@@ -199,7 +199,7 @@ object Form7: TForm7
       ' XIII'
       ' XIV')
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 171
     Top = 133
     Width = 71
@@ -216,7 +216,7 @@ object Form7: TForm7
     ReadOnly = True
     TabOrder = 3
   end
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 166
     Top = 184
     Width = 81
@@ -231,7 +231,7 @@ object Form7: TForm7
     ModalResult = 1
     ParentFont = False
     TabOrder = 4
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000

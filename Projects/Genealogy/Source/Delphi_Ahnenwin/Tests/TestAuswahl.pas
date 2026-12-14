@@ -130,12 +130,12 @@ begin
   Check(FFrame.FindComponent('edtNameOderNummer') is TEdit);
   Check(FFrame.FindComponent('edtVornamen') is TEdit);
   Check(FFrame.FindComponent('btnSuchen') is TButton);
-  Check(FFrame.FindComponent('DBGrid1') is TDBGrid);
+  Check(FFrame.FindComponent('dbgPersonen') is TDBGrid);
   Check(FFrame.FindComponent('dscAuswahl') is TDataSource);
   Check(Assigned(FFrame.btnSuchen.OnClick));
-  Check(Assigned(FFrame.DBGrid1.OnDblClick));
-  Check(FFrame.DBGrid1.DataSource = FFrame.dscAuswahl);
-  CheckEquals(9, FFrame.DBGrid1.Columns.Count);
+  Check(Assigned(FFrame.dbgPersonen.OnDblClick));
+  Check(FFrame.dbgPersonen.DataSource = FFrame.dscAuswahl);
+  CheckEquals(9, FFrame.dbgPersonen.Columns.Count);
 end;
 
 procedure TAuswahlTests.TestOriginalCaptions;
@@ -148,14 +148,14 @@ end;
 
 procedure TAuswahlTests.TestGridSpaltenUndPosition;
 begin
-  CheckEquals(44, FFrame.DBGrid1.Top);
-  CheckEquals(446, FFrame.DBGrid1.Height);
-  CheckEquals(740, FFrame.DBGrid1.Width);
-  CheckEquals(9, FFrame.DBGrid1.Columns.Count);
-  CheckEquals('Nummer', FFrame.DBGrid1.Columns[0].FieldName);
-  CheckEquals('*', FFrame.DBGrid1.Columns[3].Title.Caption);
-  CheckEquals('~', FFrame.DBGrid1.Columns[5].Title.Caption);
-  CheckEquals('+', FFrame.DBGrid1.Columns[7].Title.Caption);
+  CheckEquals(44, FFrame.dbgPersonen.Top);
+  CheckEquals(446, FFrame.dbgPersonen.Height);
+  CheckEquals(740, FFrame.dbgPersonen.Width);
+  CheckEquals(9, FFrame.dbgPersonen.Columns.Count);
+  CheckEquals('Nummer', FFrame.dbgPersonen.Columns[0].FieldName);
+  CheckEquals('*', FFrame.dbgPersonen.Columns[3].Title.Caption);
+  CheckEquals('~', FFrame.dbgPersonen.Columns[5].Title.Caption);
+  CheckEquals('+', FFrame.dbgPersonen.Columns[7].Title.Caption);
 end;
 
 procedure TAuswahlTests.TestSuchauftragZumInterface;
@@ -199,15 +199,15 @@ begin
     dataset.CreateDataSet;
     dataset.AppendRecord([42]);
     FFrame.BindeDaten(dataset);
-    FFrame.GridDblClick(FFrame.DBGrid1);
+    FFrame.GridDblClick(FFrame.dbgPersonen);
     CheckEquals(1, FNummerRufe, 'Doppelklick ruft den Fachvertrag');
     CheckEquals(42, FNummer, 'Doppelklick uebergibt die Grid-Nummer');
     key := Ord('C');
-    FFrame.GridKeyDown(FFrame.DBGrid1, key, []);
+    FFrame.GridKeyDown(FFrame.dbgPersonen, key, []);
     CheckEquals(1, FBuchstabenRufe, 'Buchstabennavigation ruft den Fachvertrag');
     CheckEquals(Ord('C'), FBuchstabe);
     key := 13;
-    FFrame.GridKeyDown(FFrame.DBGrid1, key, []);
+    FFrame.GridKeyDown(FFrame.dbgPersonen, key, []);
     CheckEquals(2, FNummerRufe, 'Enter uebernimmt dieselbe Grid-Nummer');
   finally
     FFrame.BindeDaten(nil);

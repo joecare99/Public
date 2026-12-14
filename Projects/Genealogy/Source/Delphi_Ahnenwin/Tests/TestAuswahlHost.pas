@@ -39,10 +39,10 @@ begin
   Check(Form1.FindComponent('AuswahlFrame') is TAuswahlFrame,
     'Hauptformular hostet TAuswahlFrame');
   frame := Form1.FindComponent('AuswahlFrame') as TAuswahlFrame;
-  Check(Form1.DBGrid1 = frame.DBGrid1, 'DBGrid1-Alias zeigt auf das Frame-Grid');
-  Check(frame.dscAuswahl.DataSet = DataModule2.Table9,
+  Check(Form1.AuswahlFrame.dbgPersonen = frame.dbgPersonen, 'DBGrid1-Alias zeigt auf das Frame-Grid');
+  Check(frame.dscAuswahl.DataSet = DataModule2.tblPersonen6,
     'Lokale Quelle bindet an das einmal uebernommene Table9');
-  Check(frame.DBGrid1.DataSource = frame.dscAuswahl,
+  Check(frame.dbgPersonen.DataSource = frame.dscAuswahl,
     'Grid bindet an lokale Quelle statt DataSource9');
   CheckEquals(40, frame.panFilter.Height, 'Filter-Panel ist 40 px hoch');
   CheckEquals('', frame.panFilter.Caption, 'Panel-Caption bleibt leer');
@@ -54,15 +54,15 @@ var
   erwartet, tatsaechlich: TNotifyEvent;
   mousedown: TAuswahlMouseDownEvent;
 begin
-  erwartet := Form1.TabSheet1Show;
-  tatsaechlich := Form1.TabSheet1.OnShow;
+  erwartet := Form1.tabAuswahlShow;
+  tatsaechlich := Form1.tabAuswahl.OnShow;
   Check(TMethod(tatsaechlich).Code = TMethod(erwartet).Code,
     'TabSheet1Show ist der echte OnShow-Handler');
   Check(TMethod(tatsaechlich).Data = Form1, 'OnShow gehoert zur Form1-Instanz');
-  mousedown := Form1.TabSheet1MouseDown;
-  Check(TMethod(Form1.TabSheet1.OnMouseDown).Code = TMethod(mousedown).Code,
+  mousedown := Form1.tabAuswahlMouseDown;
+  Check(TMethod(Form1.tabAuswahl.OnMouseDown).Code = TMethod(mousedown).Code,
     'TabSheet1MouseDown ist der echte OnMouseDown-Handler');
-  Check(Form1.TabSheet1.Caption = 'Auswahl', 'Erster Tab heisst weiter Auswahl');
+  Check(Form1.tabAuswahl.Caption = 'Auswahl', 'Erster Tab heisst weiter Auswahl');
 end;
 
 procedure TAuswahlHostTests.TestFachvertragZumHost;
@@ -74,15 +74,15 @@ begin
     'Form1 implementiert IAuswahlAktionen');
   if not Assigned(aktionen) then
     Exit;
-  Check(DataModule2.Table9.Active, 'Table9 ist geoeffnet');
+  Check(DataModule2.tblPersonen6.Active, 'Table9 ist geoeffnet');
   auftrag.Art := asaNummer;
   auftrag.Nummer := 1;
   auftrag.Name := '';
   auftrag.Vorname := '';
   auftrag.SetzeNummer := False;
   aktionen.PersonSuchen(auftrag);
-  Check(DataModule2.Table9.Active, 'FindKey hat die Tabelle nicht geschlossen');
-  CheckEquals(1, DataModule2.Table9Nummer.AsInteger,
+  Check(DataModule2.tblPersonen6.Active, 'FindKey hat die Tabelle nicht geschlossen');
+  CheckEquals(1, DataModule2.tblPersonen6Nummer.AsInteger,
     'FindKey positioniert auf Person 1');
 end;
 
@@ -101,23 +101,23 @@ procedure TAuswahlHostTests.TestSuchauftragErreichtTabelle9;
 var
   auftrag: TAuswahlSuchauftrag;
 begin
-  Check(DataModule2.Table9.Active, 'Table9 ist geoeffnet');
+  Check(DataModule2.tblPersonen6.Active, 'Table9 ist geoeffnet');
   auftrag.Art := asaNummer;
   auftrag.Nummer := 1;
   auftrag.Name := '';
   auftrag.Vorname := '';
   auftrag.SetzeNummer := False;
   Form1.AuswahlPersonSuchen(nil, auftrag);
-  Check(DataModule2.Table9.Active, 'FindKey hat die Tabelle nicht geschlossen');
+  Check(DataModule2.tblPersonen6.Active, 'FindKey hat die Tabelle nicht geschlossen');
   auftrag.Art := asaName;
   auftrag.Nummer := 0;
   auftrag.Name := 'CARE';
   auftrag.Vorname := 'JOE';
   Form1.AuswahlPersonSuchen(nil, auftrag);
-  Check(DataModule2.Table9.Active, 'FindNearest hat die Tabelle nicht geschlossen');
-  CheckEquals(AUSWAHL_INDEX_NAME, DataModule2.Table9.IndexName,
+  Check(DataModule2.tblPersonen6.Active, 'FindNearest hat die Tabelle nicht geschlossen');
+  CheckEquals(AUSWAHL_INDEX_NAME, DataModule2.tblPersonen6.IndexName,
     'FindNearest behaelt den Auswahlindex');
-  Check(SameText(DataModule2.Table9Name.AsString, 'CARE'),
+  Check(SameText(DataModule2.tblPersonen6Name.AsString, 'CARE'),
     'FindNearest positioniert auf dem angeforderten Namen');
 end;
 

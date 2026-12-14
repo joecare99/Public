@@ -31,31 +31,31 @@ uses
 type
   TForm31 = class(TForm)
   published
-    BitBtn1: TBitBtn; //2F0
-    BitBtn2: TBitBtn; //2F4
-    Panel1: TPanel; //2F8
-    CheckBox2: TCheckBox; //2FC
-    CheckBox1: TCheckBox; //300
-    CheckBox3: TCheckBox; //304
-    CheckBox4: TCheckBox; //308
-    CheckBox5: TCheckBox; //30C
-    CheckBox6: TCheckBox; //310
-    CheckBox12: TCheckBox; //314
-    CheckBox13: TCheckBox; //318
-    CheckBox14: TCheckBox; //31C
-    CheckBox15: TCheckBox; //320
-    CheckBox16: TCheckBox; //324
-    Panel2: TPanel; //328
-    CheckBox7: TCheckBox; //32C
-    CheckBox8: TCheckBox; //330
-    CheckBox11: TCheckBox; //334
-    Panel3: TPanel; //338
-    CheckBox9: TCheckBox; //33C
-    CheckBox10: TCheckBox; //340
-    procedure BitBtn1Click(Sender: TObject); //005630F0
-    procedure BitBtn2Click(Sender: TObject); //005630FC
-    procedure CheckBox9Click(Sender: TObject); //00562F00
-    procedure CheckBox10Click(Sender: TObject); //00562FF8
+    bbtFertig: TBitBtn; //2F0
+    bbtWert2: TBitBtn; //2F4
+    panQuellen: TPanel; //2F8
+    chkQuellen: TCheckBox; //2FC
+    chkIDs: TCheckBox; //300
+    chkTexte: TCheckBox; //304
+    chkBeruf: TCheckBox; //308
+    chkBekenntnis: TCheckBox; //30C
+    chkTodesursachen: TCheckBox; //310
+    chkHausname: TCheckBox; //314
+    chkTaufpaten: TCheckBox; //318
+    chkTrauzeugen: TCheckBox; //31C
+    chkLebensorte: TCheckBox; //320
+    chkB252rgerorte: TCheckBox; //324
+    panAlphabetischeListe: TPanel; //328
+    chkAlphabetischeListe: TCheckBox; //32C
+    chkAhnenschwundber252cks: TCheckBox; //330
+    chkNichtehelNachkommen: TCheckBox; //334
+    panAllemarkieren: TPanel; //338
+    chkAllemarkieren: TCheckBox; //33C
+    chkAllel246schen: TCheckBox; //340
+    procedure bbtFertigClick(Sender: TObject); //005630F0
+    procedure bbtWert2Click(Sender: TObject); //005630FC
+    procedure chkAllemarkierenClick(Sender: TObject); //00562F00
+    procedure chkAllel246schenClick(Sender: TObject); //00562FF8
   end;
 
 var
@@ -66,51 +66,51 @@ implementation
 {$R ..\Forms\FokoFeldauswahl.DFM}
 
 // 00562F00
-procedure TForm31.CheckBox9Click(Sender: TObject);
+procedure TForm31.chkAllemarkierenClick(Sender: TObject);
 begin
   { "alle markieren" - all the field check boxes are marked. The check box
     itself is not part of the list, the listing touches fifteen boxes. }
-  CheckBox1.Checked := True;
-  CheckBox2.Checked := True;
-  CheckBox3.Checked := True;
-  CheckBox4.Checked := True;
-  CheckBox5.Checked := True;
-  CheckBox6.Checked := True;
-  CheckBox7.Checked := True;
-  CheckBox8.Checked := True;
-  CheckBox11.Checked := True;
-  CheckBox12.Checked := True;
-  CheckBox13.Checked := True;
-  CheckBox14.Checked := True;
-  CheckBox15.Checked := True;
-  CheckBox16.Checked := True;
-  CheckBox10.Checked := True;
+  chkIDs.Checked := True;
+  chkQuellen.Checked := True;
+  chkTexte.Checked := True;
+  chkBeruf.Checked := True;
+  chkBekenntnis.Checked := True;
+  chkTodesursachen.Checked := True;
+  chkAlphabetischeListe.Checked := True;
+  chkAhnenschwundber252cks.Checked := True;
+  chkNichtehelNachkommen.Checked := True;
+  chkHausname.Checked := True;
+  chkTaufpaten.Checked := True;
+  chkTrauzeugen.Checked := True;
+  chkLebensorte.Checked := True;
+  chkB252rgerorte.Checked := True;
+  chkAllel246schen.Checked := True;
 end;
 
 // 00562FF8
-procedure TForm31.CheckBox10Click(Sender: TObject);
+procedure TForm31.chkAllel246schenClick(Sender: TObject);
 begin
   { "alle loeschen" - all the field check boxes are cleared. As above, the
     check box itself is not part of the list. }
-  CheckBox1.Checked := False;
-  CheckBox2.Checked := False;
-  CheckBox3.Checked := False;
-  CheckBox4.Checked := False;
-  CheckBox5.Checked := False;
-  CheckBox6.Checked := False;
-  CheckBox7.Checked := False;
-  CheckBox8.Checked := False;
-  CheckBox9.Checked := False;
-  CheckBox11.Checked := False;
-  CheckBox12.Checked := False;
-  CheckBox13.Checked := False;
-  CheckBox14.Checked := False;
-  CheckBox15.Checked := False;
-  CheckBox16.Checked := False;
+  chkIDs.Checked := False;
+  chkQuellen.Checked := False;
+  chkTexte.Checked := False;
+  chkBeruf.Checked := False;
+  chkBekenntnis.Checked := False;
+  chkTodesursachen.Checked := False;
+  chkAlphabetischeListe.Checked := False;
+  chkAhnenschwundber252cks.Checked := False;
+  chkAllemarkieren.Checked := False;
+  chkNichtehelNachkommen.Checked := False;
+  chkHausname.Checked := False;
+  chkTaufpaten.Checked := False;
+  chkTrauzeugen.Checked := False;
+  chkLebensorte.Checked := False;
+  chkB252rgerorte.Checked := False;
 end;
 
 // 005630F0
-procedure TForm31.BitBtn1Click(Sender: TObject);
+procedure TForm31.bbtFertigClick(Sender: TObject);
 begin
   { "Fertig" - the dialog is hidden, the selection is read by the caller
     when the form is shown again. }
@@ -118,7 +118,7 @@ begin
 end;
 
 // 005630FC
-procedure TForm31.BitBtn2Click(Sender: TObject);
+procedure TForm31.bbtWert2Click(Sender: TObject);
 begin
   { The second button closes the dialog. }
   Close;

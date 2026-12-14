@@ -177,3 +177,238 @@ Quellen der Inventarisierung: `AHNWIN51.dpr`, Unit-Kopfkommentare, DFM-Captions,
 - Werkzeuge: `tools/unit-map.ps1` enthält jetzt 1 und 2 (inkl. `DataModule2` als historischer IDR-DFM-Name). `tools/crossref.ps1` benutzt `Get-UnitName` statt `Units\UnitN.pas` — ein Probelauf in eine temporäre Datei ergab wieder 659 Methoden (656 `done`, 3 `sub_…`-Lokalfunktionen als `open`; die historische `docs/CrossReference.md` mit 659/659 wurde nicht überschrieben). `tools/checkempty.py`, `tools/fill_keypress.py` und `tools/patch-dfm.ps1` zeigen auf `AHNHauptfenster.pas` bzw. `Hauptfenster.dfm`; `tools/formtest.cmd` und `tools/comp.ps1` wurden kommentarseitig nachgezogen. `tools/get-listing.ps1`, `tools/sig.ps1`, `fixsig.py` und die IDR-Quellen bleiben historisch bei `UnitN`.
 - Prüfung: `py -3 tools/checkevents.py` → 0 auffällige Bindungen; `checkimpl.py` → 0 Abweichungen; `fixsig.py --dry` → 0; `checkempty.py` → 18 als leer markiert (wie zuvor); `patch-dfm.ps1` → `already patched`, DFM-Hash unverändert; `build.cmd` → `[build] SUCCESS`; `tests.cmd` → `OK: 42 tests`; `tools/streamcheck.cmd` → 40 Prüfungen, 0 Fehler, u. a. `OK TDataModule2 (700 components, 39 datasets)` und `OK TForm1 (Form1, 439 components)`; `comp.ps1 2F0 -Unit 1` → `MainMenu1 : TMainMenu`; `gen-unit.ps1 -Num 1` → `AHNHauptfenster (IDR Unit1)`; `build.cmd -unit 1` → erfolgreich.
 - Historische Beobachtung: ein früher `tools/formtest.cmd`-Lauf mit isolierter Datenkopie brach nach `nach DataModule` ohne `FEHLER:`-Meldung ab; ein späterer Lauf erreichte `nach Free` (439 Komponenten, `AWD.DB` aktiv). Der Abbruch ist nicht reproduziert und kein bestätigter Rename-Fehler.
+
+## O3-Abschluss: Komponentennamen (2026-12-14)
+
+Zusaetzlich zu den 18 bereits umbenannten Formularen wurden alle uebrigen Anwendungsforms mechanisch nach `Architecture.md` benannt: 837 Komponenten in 28 Forms (`Auswahl`, `Bearbeiten`, `BilderGalerie`, `Details`, `Ehe`, `Geschwister`, `Ueber`, 19 Dialoge/Parameter, `Hauptfenster`, `Datenmodul`). Die neun ungenutzten QR/WPPDF/Login/Password-Ressourcen sind ausgenommen. Klassen-, Instanz- und DFM-Wurzelobjekte, Offset-Kommentare, Captions und die Legacy-Aliase im Host bleiben erhalten; Handler-Namen folgen dem Elementnamen. `Tests/TestKomponentenNamen.pas` enthaelt den neuen Gate `TestKeineKryptischenKomponentennamen`; `tests.cmd`: 280 Unit-Tests + 48 Golden, 0 Fehler; Build SUCCESS, StreamCheck 49/49, statische Checks 0/0.
+
+## W3o: Fachliche Namen der 38 BDE-Tabellen (2026-12-14)
+
+Quelle: `Forms/Datenmodul.dfm` (`TableName`, `IndexName`, Felder) und die in den Docs belegten Rollen. Gleiche physische Dateien behalten die Entitaet mit Instanz-Suffix. DataSources sind 1:1 zugeordnet (`dscWertN` → `dsc<Entitaet>`), Feldkomponenten folgen dem Tabellennamen (`Table1Nummer` → `tblPersonenNummer`).
+
+| Nr | TableName | Alter Name | Neuer Name | Rolle/Beleg |
+|---|---|---|---|---|
+| 1 | AWD.DB | tblWert1 | tblPersonen | AWD.DB - Hauptpersonen (Nummer/Vater/Mutter/Name) |
+| 2 | lc.db | tblWert2 | tblOrtAbkuerzungen | lc.db - Ort, Index 'lo' |
+| 3 | AWD.DB | tblWert3 | tblPersonen2 | AWD.DB - 2. Personeninstanz |
+| 4 | NUMRES.DB | tblWert4 | tblNummernReserve | NUMRES.DB - Feld 'Num' |
+| 5 | MRG.DB | tblWert5 | tblEhen | MRG.DB - Ehen, Index 'num' |
+| 6 | AWD.DB | tblWert6 | tblPersonen3 | AWD.DB - 3. Personeninstanz |
+| 7 | AWD.DB | tblWert7 | tblPersonen4 | AWD.DB - 4. Personeninstanz |
+| 8 | AWD.DB | tblWert8 | tblPersonen5 | AWD.DB - 5. Personeninstanz |
+| 9 | AWD.DB | tblWert9 | tblPersonen6 | AWD.DB - 6. Personeninstanz (Kinder/Text) |
+| 10 | MRG.DB | tblWert10 | tblEhen2 | MRG.DB - 2. Eheninstanz (Eltern) |
+| 11 | chnt.db | tblWert11 | tblNamenstage | chnt.db - FELD001..003/Nr |
+| 12 | NM.db | tblWert12 | tblNachnamen | NM.db - Feld 'Name' |
+| 13 | LOC.db | tblWert13 | tblOrte | LOC.db - Ort/PLZ/Land/RegBez/... |
+| 14 | OUTP.db | tblWert14 | tblAusgabeZeilen | OUTP.db - Nr/Zeile/Nm/Nm2/Nm3 |
+| 15 | MRG.DB | tblWert15 | tblEhen3 | MRG.DB - 3. Eheninstanz (Bericht) |
+| 16 | over.db | tblWert16 | tblWeiterePersonen | over.db - Kinder/weitere Personen |
+| 17 | awd.db | tblWert17 | tblPersonen7 | awd.db - 7. Personeninstanz (Listen/Text) |
+| 18 | MRG.DB | tblWert18 | tblEhen4 | MRG.DB - 4. Eheninstanz (Ausgabe) |
+| 19 | FKMG.db | tblWert19 | tblFokoAbkuerzungen | FKMG.db - TX/ABK |
+| 20 | FOKO.DBF | tblWert20 | tblFokoMitglieder | FOKO.DBF - GV/MNR/NAME/... |
+| 21 | FKHF.DB | tblWert21 | tblFokoHofdaten | FKHF.DB - Name/Ort/Zeit/N/Bekenn |
+| 22 | nol.db | tblWert22 | tblNummernZusaetze | nol.db - No/Zus |
+| 23 |  | tblWert23 | tblImportQuelle | dynamisch - dBase-Import kibu.dbf/ahnen.dbf |
+| 24 | VORF.DB | tblWert24 | tblVorfahren | VORF.DB - Pp/Lfdn/Nummer/Kek/Gen |
+| 25 | gedh.db | tblWert25 | tblGedcomHeader | gedh.db - Z/N/A |
+| 26 | repso.db | tblWert26 | tblGedcomRepos | repso.db - Z/Nr/Inh/Inh2/Alt |
+| 27 | alfls.db | tblWert27 | tblAlphabetListe | alfls.db - Dsn/Kn/Namvorn/Geb/Sterb/Kmt |
+| 28 | ng2h | tblWert28 | tblGedcomNg2h1 | ng2h - N/Nr/Bn/Ep/Elt/... (1) |
+| 29 | sour | tblWert29 | tblGedcomQuellen | sour - Feld 'Quelle' |
+| 30 | ng2h | tblWert30 | tblGedcomNg2h2 | ng2h - N/Nr/Bn/Ep/Elt/... (2) |
+| 31 | adp | tblWert31 | tblAdoptionen | adp - Nummer/Av/Am (separater Adoptionseintrag) |
+| 32 | ftab | tblWert32 | tblPaare | ftab - Paar-Tabelle N/Fv/Fm/Fk/Fn/... |
+| 33 | gede.db | tblWert33 | tblGedcomEreignisse | gede.db - Typ/Inh |
+| 34 | LOC2.db | tblWert34 | tblOrteFoko | LOC2.db - Orte mit FOKO_ID |
+| 35 | occ.db | tblWert35 | tblBerufe | occ.db - NN/Occ |
+| 36 | lfbh.db | tblWert36 | tblLfbh | lfbh.db - Nr/Nm/Prob/Eh/Ix/Nam/Aus |
+| 37 | ndh.db | tblWert37 | tblHofnamen | ndh.db - Feld 'Hofname' |
+| 38 | sour2 | tblWert38 | tblGedcomQuellenTitel | sour2 - N/Titel/Abk/Ereig/... (Index 'tit') |
+
+Damit sind `tblWertN`, `dscWertN` und die `TableN…`-Feldkomponenten verschwunden. `TableName`, `IndexName`, `FieldName`, Captions, Hints und Adress-/Offset-Kommentare bleiben unveraendert. Gate: `TestFachlicheTabellennamen` in `Tests/TestKomponentenNamen.pas`.
+
+## W3o-Rest: Entfernte Legacy-Aliase im Host (2026-12-14)
+
+Alle 140 Alias-Felder von `TForm1` sind entfernt. Sie waren keine DFM-Komponenten,
+sondern wurden in den `Verdrahte*Frame`-Routinen auf Frame-Controls gesetzt. Jeder
+Zugriff (auch `Form1.<Alias>` in weiteren Units/Tests) zeigt jetzt direkt auf das
+Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
+`//… [Alias X → Frame.Y]` im Host. 1 579 Ersetzungen in 28 Dateien; Gate
+`TestKeineLegacyAliase` in `Tests/TestKomponentenNamen.pas`.
+
+### AdresseFrame (2 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `ComboBox26` | `AdresseFrame.cmbAdressort` |
+| `DBEdit1` | `AdresseFrame.dbeTelefon` |
+
+### AuswahlFrame (1 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `DBGrid1` | `AuswahlFrame.dbgPersonen` |
+
+### BearbeitenFrame (60 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `Button1` | `BearbeitenFrame.btnWert1` |
+| `ComboBox4` | `BearbeitenFrame.cmbWert4` |
+| `ComboBox6` | `BearbeitenFrame.cmbWert6` |
+| `ComboBox7` | `BearbeitenFrame.cmbWert7` |
+| `ComboBox8` | `BearbeitenFrame.cmbWert8` |
+| `ComboBox9` | `BearbeitenFrame.cmbWert9` |
+| `DBCheckBox1` | `BearbeitenFrame.dbcLebt` |
+| `DBComboBox3` | `BearbeitenFrame.dbcKistat` |
+| `DBEdit10` | `BearbeitenFrame.dbeGebjahr` |
+| `DBEdit12` | `BearbeitenFrame.dbeTauftag` |
+| `DBEdit13` | `BearbeitenFrame.dbeTaufmonat` |
+| `DBEdit14` | `BearbeitenFrame.dbeTaufjahr` |
+| `DBEdit16` | `BearbeitenFrame.dbeSttag` |
+| `DBEdit17` | `BearbeitenFrame.dbeStmonat` |
+| `DBEdit18` | `BearbeitenFrame.dbeStjahr` |
+| `DBEdit2` | `BearbeitenFrame.dbeVornamen` |
+| `DBEdit20` | `BearbeitenFrame.dbeBegtag` |
+| `DBEdit21` | `BearbeitenFrame.dbeBegmonat` |
+| `DBEdit22` | `BearbeitenFrame.dbeBegjahr` |
+| `DBEdit3` | `BearbeitenFrame.dbeBeruf` |
+| `DBEdit5` | `BearbeitenFrame.dbeIDNR` |
+| `DBEdit69` | `BearbeitenFrame.dbeNummer` |
+| `DBEdit7` | `BearbeitenFrame.dbeGeschlecht` |
+| `DBEdit8` | `BearbeitenFrame.dbeGebtag` |
+| `DBEdit9` | `BearbeitenFrame.dbeGebmonat` |
+| `DBGrid3` | `BearbeitenFrame.dbgPersonen` |
+| `DBNavigator1` | `BearbeitenFrame.dbnPersonen` |
+| `DBText1` | `BearbeitenFrame.dbtNummer` |
+| `Edit1` | `BearbeitenFrame.edtName` |
+| `Edit11` | `BearbeitenFrame.edtWert11` |
+| `Edit12` | `BearbeitenFrame.edtWert12` |
+| `Edit16` | `BearbeitenFrame.edtWert16` |
+| `Edit2` | `BearbeitenFrame.edtVorname` |
+| `Edit3` | `BearbeitenFrame.edtWert3` |
+| `Edit7` | `BearbeitenFrame.edtWert7` |
+| `FileListBox1` | `BearbeitenFrame.FileListBox1` |
+| `FileListBox2` | `BearbeitenFrame.FileListBox2` |
+| `Image1` | `BearbeitenFrame.imgPersonenbild` |
+| `Label10` | `BearbeitenFrame.lblHofname` |
+| `Label11` | `BearbeitenFrame.lblVater` |
+| `Label12` | `BearbeitenFrame.lblMutter` |
+| `Label18` | `BearbeitenFrame.lblWert18` |
+| `Label19` | `BearbeitenFrame.lblWert19` |
+| `Label20` | `BearbeitenFrame.lblWert20` |
+| `Label22` | `BearbeitenFrame.lblWert22` |
+| `Label23` | `BearbeitenFrame.lblWert23` |
+| `Label24` | `BearbeitenFrame.lblWert24` |
+| `Label25` | `BearbeitenFrame.lblWert25` |
+| `Label3` | `BearbeitenFrame.lblBeruf` |
+| `Label5` | `BearbeitenFrame.lblNr` |
+| `Label6` | `BearbeitenFrame.lblWert6` |
+| `Label7` | `BearbeitenFrame.lblWert7` |
+| `Label79` | `BearbeitenFrame.lblWert79` |
+| `Label8` | `BearbeitenFrame.lblID` |
+| `Label81` | `BearbeitenFrame.lblWert81` |
+| `Memo1` | `BearbeitenFrame.memKommentar` |
+| `StringGrid1` | `BearbeitenFrame.grdVerbindungen` |
+| `StringGrid2` | `BearbeitenFrame.grdKinder` |
+| `StringGrid5` | `BearbeitenFrame.grdListe` |
+| `UpDown1` | `BearbeitenFrame.updWert1` |
+
+### DetailsFrame (52 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `ComboBox1` | `DetailsFrame.cmbWert1` |
+| `ComboBox10` | `DetailsFrame.cmbWert10` |
+| `ComboBox11` | `DetailsFrame.cmbWert11` |
+| `ComboBox12` | `DetailsFrame.cmbWert12` |
+| `ComboBox13` | `DetailsFrame.cmbWert13` |
+| `ComboBox14` | `DetailsFrame.cmbWert14` |
+| `ComboBox15` | `DetailsFrame.cmbWert15` |
+| `ComboBox16` | `DetailsFrame.cmbWert16` |
+| `ComboBox17` | `DetailsFrame.cmbWert17` |
+| `ComboBox18` | `DetailsFrame.cmbWert18` |
+| `ComboBox19` | `DetailsFrame.cmbWert19` |
+| `ComboBox2` | `DetailsFrame.cmbWert2` |
+| `ComboBox3` | `DetailsFrame.cmbWert3` |
+| `ComboBox5` | `DetailsFrame.cmbWert5` |
+| `DBComboBox7` | `DetailsFrame.dbcReligion` |
+| `DBEdit19` | `DetailsFrame.dbeRufname` |
+| `DBEdit32` | `DetailsFrame.dbeBeruf` |
+| `DBEdit33` | `DetailsFrame.dbeVornamen` |
+| `DBEdit40` | `DetailsFrame.dbeGeschlecht` |
+| `DBEdit42` | `DetailsFrame.dbeGebtag` |
+| `DBEdit43` | `DetailsFrame.dbeGebmonat` |
+| `DBEdit44` | `DetailsFrame.dbeGebjahr` |
+| `DBEdit47` | `DetailsFrame.dbeTaufjahr` |
+| `DBEdit48` | `DetailsFrame.dbeTaufmonat` |
+| `DBEdit49` | `DetailsFrame.dbeTauftag` |
+| `DBEdit50` | `DetailsFrame.dbeSttag` |
+| `DBEdit51` | `DetailsFrame.dbeStmonat` |
+| `DBEdit52` | `DetailsFrame.dbeStjahr` |
+| `DBEdit55` | `DetailsFrame.dbeBegjahr` |
+| `DBEdit56` | `DetailsFrame.dbeBegmonat` |
+| `DBEdit57` | `DetailsFrame.dbeBegtag` |
+| `DBText2` | `DetailsFrame.dbtNummer` |
+| `Edit10` | `DetailsFrame.edtWert10` |
+| `Edit13` | `DetailsFrame.edtWert13` |
+| `Edit14` | `DetailsFrame.edtWert14` |
+| `Edit15` | `DetailsFrame.edtWert15` |
+| `Edit30` | `DetailsFrame.edtWert30` |
+| `Edit31` | `DetailsFrame.edtWert31` |
+| `Edit4` | `DetailsFrame.edtWert4` |
+| `Edit5` | `DetailsFrame.edtWert5` |
+| `Edit6` | `DetailsFrame.edtWert6` |
+| `Edit8` | `DetailsFrame.edtWert8` |
+| `Edit9` | `DetailsFrame.edtWert9` |
+| `Label35` | `DetailsFrame.lblKindvon` |
+| `Label44` | `DetailsFrame.lblHeirat` |
+| `Label45` | `DetailsFrame.lblKirchlich` |
+| `Label46` | `DetailsFrame.lblTrauzeugen` |
+| `Label47` | `DetailsFrame.lblStandesamt` |
+| `Label48` | `DetailsFrame.lblScheidTrenn` |
+| `Label49` | `DetailsFrame.lblTrauzeugen2` |
+| `Label64` | `DetailsFrame.lblArtderVerbindung` |
+| `Panel1` | `DetailsFrame.panWert1` |
+
+### EheFrame (23 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `ComboBox20` | `EheFrame.cmbWert20` |
+| `ComboBox21` | `EheFrame.cmbWert21` |
+| `ComboBox22` | `EheFrame.cmbWert22` |
+| `ComboBox23` | `EheFrame.cmbWert23` |
+| `ComboBox24` | `EheFrame.cmbWert24` |
+| `ComboBox25` | `EheFrame.cmbWert25` |
+| `DBComboBox1` | `EheFrame.dbcVerbind` |
+| `DBEdit35` | `EheFrame.dbeHtag` |
+| `DBEdit36` | `EheFrame.dbeHmonat` |
+| `DBEdit37` | `EheFrame.dbeHjahr` |
+| `DBEdit38` | `EheFrame.dbeTrauz` |
+| `DBEdit39` | `EheFrame.dbeSatag` |
+| `DBEdit41` | `EheFrame.dbeSamonat` |
+| `DBEdit45` | `EheFrame.dbeSajahr` |
+| `DBEdit46` | `EheFrame.dbeSatrauz` |
+| `DBEdit61` | `EheFrame.dbeSchtag` |
+| `DBEdit62` | `EheFrame.dbeSchmonat` |
+| `DBEdit63` | `EheFrame.dbeSchjahr` |
+| `Label67` | `EheFrame.lblWert67` |
+| `Label69` | `EheFrame.lblWert69` |
+| `Label70` | `EheFrame.lblWert70` |
+| `Label71` | `EheFrame.lblWert71` |
+| `StringGrid3` | `EheFrame.grdPartner` |
+
+### SucheFrame (1 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `DBGrid2` | `SucheFrame.grdSuchtreffer` |
+
+### TextFrame (1 Aliase)
+
+| Alias (alt) | Frame-Control (jetziges Ziel) |
+|---|---|
+| `DBMemo1` | `TextFrame.dbmKommentar` |

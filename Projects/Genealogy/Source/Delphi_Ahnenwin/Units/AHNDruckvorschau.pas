@@ -18,12 +18,12 @@ uses
 type
   TForm16 = class(TForm)
   published
-    Shape1: TShape; //2F0
+    shpWert1: TShape; //2F0
     QRPreview1: TQRPreview; //2F4
-    PrintDialog1: TPrintDialog; //2F8
-    SaveDialog1: TSaveDialog; //2FC
-    OpenDialog1: TOpenDialog; //300
-    MainMenu1: TMainMenu; //304
+    dlgWert1: TPrintDialog; //2F8
+    dlgWert12: TSaveDialog; //2FC
+    dlgWert13: TOpenDialog; //300
+    mnuDatei: TMainMenu; //304
     Datei1: TMenuItem; //308
     N2: TMenuItem; //30C
     Beenden1: TMenuItem; //310
@@ -39,54 +39,54 @@ type
     hoch1: TMenuItem; //338
     quer1: TMenuItem; //33C
     FontDialog1: TFontDialog; //340
-    Panel2: TPanel; //344
-    SpeedButton2: TSpeedButton; //348
-    SpeedButton3: TSpeedButton; //34C
-    SpeedButton6: TSpeedButton; //350
-    SpeedButton1: TSpeedButton; //354
-    Button9: TButton; //358
-    Label5: TLabel; //35C
-    Button5: TButton; //360
-    SpeedButton7: TSpeedButton; //364
-    Label1: TLabel; //368
-    ComboBox1: TComboBox; //36C
+    panWert2: TPanel; //344
+    sbtWert2: TSpeedButton; //348
+    sbtWert3: TSpeedButton; //34C
+    sbtWert6: TSpeedButton; //350
+    sbtWert1: TSpeedButton; //354
+    btnA: TButton; //358
+    lblSchriftart: TLabel; //35C
+    btnA3: TButton; //360
+    sbtXML: TSpeedButton; //364
+    lblAnzeige: TLabel; //368
+    cmbWert1: TComboBox; //36C
     SpinEdit1: TSpinEdit; //370
-    Bevel2: TBevel; //374
-    Bevel1: TBevel; //378
-    Button1: TButton; //37C
-    Button2: TButton; //380
-    Button3: TButton; //384
-    Button4: TButton; //388
-    Label2: TLabel; //38C
+    bvlWert2: TBevel; //374
+    bvlWert1: TBevel; //378
+    btnWert1: TButton; //37C
+    btnWert2: TButton; //380
+    btnWert3: TButton; //384
+    btnWert4: TButton; //388
+    lblWert2: TLabel; //38C
     WPPDFPrinter1: TWPPDFPrinter; //390
-    SpeedButton4: TSpeedButton; //394
+    sbtPDF: TSpeedButton; //394
     WPPDFProperties1: TWPPDFProperties; //398
-    procedure Button9Click(Sender: TObject); //0055D7D0
+    procedure btnAClick(Sender: TObject); //0055D7D0
     procedure bildneu; //0055D790
-    procedure Button5Click(Sender: TObject); //0055DA68
+    procedure btnA3Click(Sender: TObject); //0055DA68
     procedure Speichernunter1Click; //0055BDB0
-    procedure SpeedButton1Click(Sender: TObject); //0055D394
-    procedure Button1Click(Sender: TObject); //0055D774
+    procedure sbtWert1Click(Sender: TObject); //0055D394
+    procedure btnWert1Click(Sender: TObject); //0055D774
     procedure Quickreport1NeedData; //0055E2C0
-    procedure SpeedButton4Click(Sender: TObject); //0055E2E8
+    procedure sbtPDFClick(Sender: TObject); //0055E2E8
     procedure FormCreate(Sender: TObject); //0055E544
     procedure FormClose(sender:tobject;var action:tcloseaction); //0055DC1C
-    procedure SpeedButton6Click(Sender: TObject); //0055DCC4
+    procedure sbtWert6Click(Sender: TObject); //0055DCC4
     procedure Beenden1Click(Sender: TObject); //0055E2AC
-    procedure SpeedButton3Click(Sender: TObject); //0055D38C
+    procedure sbtWert3Click(Sender: TObject); //0055D38C
     procedure showpagenumber; //0055B940
-    procedure Button3Click(Sender: TObject); //0055BC10
-    procedure Button4Click(Sender: TObject); //0055BC38
+    procedure btnWert3Click(Sender: TObject); //0055BC10
+    procedure btnWert4Click(Sender: TObject); //0055BC38
     procedure FormShow(Sender: TObject); //0055BA2C
     procedure showprev(APage: Integer); //0055B9F0
     procedure QRPreview1PageAvailable(Sender: TObject; Page: Integer); //0055BB34
     procedure FormKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState); //0055BB20
     procedure Drucken1Click; //0055BD30
-    procedure SpeedButton2Click(Sender: TObject); //0055BDA8
-    procedure ComboBox1Click(Sender: TObject); //0055BC58
+    procedure sbtWert2Click(Sender: TObject); //0055BDA8
+    procedure cmbWert1Click(Sender: TObject); //0055BC58
     procedure SpinEdit1Change(Sender: TObject); //0055BCE0
-    procedure Button2Click(Sender: TObject); //0055BD0C
+    procedure btnWert2Click(Sender: TObject); //0055BD0C
   public
     Zaehler: Integer; //39C - Zaehler von Quickreport1NeedData
     procedure ZeigeListenwerkzeuge;
@@ -107,32 +107,32 @@ uses
 
 procedure TForm16.ZeigeListenwerkzeuge;
 begin
-  SpeedButton3.Visible := True;
-  SpeedButton6.Visible := False;
+  sbtWert3.Visible := True;
+  sbtWert6.Visible := False;
 end;
 
 procedure TForm16.SetzeVorschaustandard;
 begin
-  Button5.Visible := True;
-  Button9.Visible := True;
+  btnA3.Visible := True;
+  btnA.Visible := True;
 end;
 
 procedure TForm16.BereiteGlobaleSucheVorschauVor;
 begin
-  Label5.Visible := False;
-  Button9.Visible := False;
-  Button5.Visible := False;
-  SpeedButton6.Enabled := False;
-  SpeedButton1.Enabled := True;
+  lblSchriftart.Visible := False;
+  btnA.Visible := False;
+  btnA3.Visible := False;
+  sbtWert6.Enabled := False;
+  sbtWert1.Enabled := True;
 end;
 
 procedure TForm16.BereiteFamilienblattVorschauVor;
 begin
-  Label5.Visible := True;
-  Button9.Visible := True;
-  Button5.Visible := True;
-  SpeedButton3.Visible := True;
-  SpeedButton6.Visible := False;
+  lblSchriftart.Visible := True;
+  btnA.Visible := True;
+  btnA3.Visible := True;
+  sbtWert3.Visible := True;
+  sbtWert6.Visible := False;
 end;
 
 { The method bodies of this unit are reconstructed from the IDR
@@ -140,7 +140,7 @@ end;
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm16.Button9Click(Sender: TObject);
+procedure TForm16.btnAClick(Sender: TObject);
 var
   band: Integer;
 begin
@@ -148,23 +148,23 @@ begin
     Bandhoehen der Uebersicht in Form15 passend skalieren. }
   if FontDialog1.Execute then
   begin
-    Form15.QRBand4.Height := 6 + Round(FontDialog1.Font.Size *
+    Form15.qrbWert4.Height := 6 + Round(FontDialog1.Font.Size *
       FontDialog1.Font.PixelsPerInch / 72);
-    band := Round(Form15.QRBand1.Height / 2) and $FF;
-    Form15.QRBand3.Top := band;
-    Form15.QRBand1.Height := 3 + band;
-    Form15.QRBand3.Top := Form15.QRBand1.Height - 3;
-    Form15.QRMemo1.Font := FontDialog1.Font;
-    Form15.QRLabel1.Font := FontDialog1.Font;
-    Form15.QRLabel2.Font := FontDialog1.Font;
-    Form15.QRShape1.Font := FontDialog1.Font;
-    Form15.QRLabel1.Font.Size := 8;
-    Form15.QRLabel1.Font.Style := [];
-    Form15.QRLabel2.Font.Style := [];
-    Form15.QRShape1.Font := FontDialog1.Font;
-    Form15.QRDBText1.Font := FontDialog1.Font;
-    Form15.QRDBText2.Font := FontDialog1.Font;
-    Form15.QRDBText3.Font := FontDialog1.Font;
+    band := Round(Form15.qrbWert1.Height / 2) and $FF;
+    Form15.qrbWert3.Top := band;
+    Form15.qrbWert1.Height := 3 + band;
+    Form15.qrbWert3.Top := Form15.qrbWert1.Height - 3;
+    Form15.qrmWert1.Font := FontDialog1.Font;
+    Form15.qrlWert1.Font := FontDialog1.Font;
+    Form15.qrlWert2.Font := FontDialog1.Font;
+    Form15.qrsWert1.Font := FontDialog1.Font;
+    Form15.qrlWert1.Font.Size := 8;
+    Form15.qrlWert1.Font.Style := [];
+    Form15.qrlWert2.Font.Style := [];
+    Form15.qrsWert1.Font := FontDialog1.Font;
+    Form15.qrtWert1.Font := FontDialog1.Font;
+    Form15.qrtWert2.Font := FontDialog1.Font;
+    Form15.qrtWert3.Font := FontDialog1.Font;
     Form15.QRSysData1.Font := FontDialog1.Font;
     Form15.QRSysData1.Font.Size := 8;
     Form15.QRSysData2.Font := FontDialog1.Font;
@@ -181,36 +181,36 @@ begin
     - die Vorschau ist im Kompatibilitaetsschicht nicht implementiert. }
 end;
 
-procedure TForm16.Button5Click(Sender: TObject);
+procedure TForm16.btnA3Click(Sender: TObject);
 begin
   { (0055DA68) Umschalten der Papiergroesse fuer die Uebersichtsseiten:
     A 3 mit 4 Spalten gegen A 4 mit 3 Spalten - und Uebersicht neu
     aufbauen. }
-  if Button5.Caption = 'A 3' then
+  if btnA3.Caption = 'A 3' then
   begin
-    Form15.QuickRep1.Page.PaperSize := TQRPaperSize(8);
-    if Form15.QuickRep1.Page.Columns = 3 then
-      Form15.QuickRep1.Page.Columns := 4
+    Form15.qrpWert1.Page.PaperSize := TQRPaperSize(8);
+    if Form15.qrpWert1.Page.Columns = 3 then
+      Form15.qrpWert1.Page.Columns := 4
     else
     begin
-      if Form15.QuickRep1.Page.Columns = 2 then
-        Form15.QuickRep1.Page.Columns := 3;
+      if Form15.qrpWert1.Page.Columns = 2 then
+        Form15.qrpWert1.Page.Columns := 3;
     end;
-    Button5.Caption := 'A 4';
+    btnA3.Caption := 'A 4';
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }
   end;
-  if Button5.Caption = 'A 4' then
+  if btnA3.Caption = 'A 4' then
   begin
-    Form15.QuickRep1.Page.PaperSize := TQRPaperSize(9);
-    if Form15.QuickRep1.Page.Columns = 4 then
-      Form15.QuickRep1.Page.Columns := 3
+    Form15.qrpWert1.Page.PaperSize := TQRPaperSize(9);
+    if Form15.qrpWert1.Page.Columns = 4 then
+      Form15.qrpWert1.Page.Columns := 3
     else
     begin
-      if Form15.QuickRep1.Page.Columns = 3 then
-        Form15.QuickRep1.Page.Columns := 2;
+      if Form15.qrpWert1.Page.Columns = 3 then
+        Form15.qrpWert1.Page.Columns := 2;
     end;
-    Button5.Caption := 'A 3';
+    btnA3.Caption := 'A 3';
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }
   end;
@@ -244,24 +244,24 @@ begin
     //0055BDD8-0055BE13: s := ''; tab := #9; Filter und DefaultExt setzen.
     s := '';
     tab := #9;                                             //0055BDE0
-    SaveDialog1.Filter := 'Text-Dateien (*.txt)|*.txt';     //0055BDF6
-    SaveDialog1.DefaultExt := 'txt';                        //0055BE09
-    if SaveDialog1.Execute then                             //0055BE13-0055BE20 (je -> 0055CEFB)
+    dlgWert12.Filter := 'Text-Dateien (*.txt)|*.txt';     //0055BDF6
+    dlgWert12.DefaultExt := 'txt';                        //0055BE09
+    if dlgWert12.Execute then                             //0055BE13-0055BE20 (je -> 0055CEFB)
     begin
       //0055BE26-0055BE4F: leeren Dateinamen ausschliessen (Trim, jbe -> Ende).
-      if Trim(SaveDialog1.FileName) <> '' then
+      if Trim(dlgWert12.FileName) <> '' then
       begin
         //0055BE55-0055BE87: bei 'htm' im Dateinamen s := '<p>' (55CFCC, LStrLAsg).
-        if Pos('htm', SaveDialog1.FileName) > 0 then
+        if Pos('htm', dlgWert12.FileName) > 0 then
           s := '<p>';
         //0055BE87-0055BEB4: AssignFile + Rewrite + @_IOTest.
-        AssignFile(F, SaveDialog1.FileName);               //0055BEA4
+        AssignFile(F, dlgWert12.FileName);               //0055BEA4
         Rewrite(F);                                        //0055BEAF
         //0055BEB9: [ebp-4] := '' (compilergeneriertes Leeren eines Temp-Slots).
         //0055BEC1-0055BF56: der 'htm'-Test wird EIN ZWEITES MAL ausgefuehrt
         //(Quirk: s wird erneut auf '<p>' gesetzt), dann vier Kopfzeilen
         //via Write0Bool + WriteLn + _IOTest.
-        if Pos('htm', SaveDialog1.FileName) > 0 then       //0055BEDD
+        if Pos('htm', dlgWert12.FileName) > 0 then       //0055BEDD
         begin
           Writeln(F, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">'); //0055BEF3
           Writeln(F, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->'); //0055BF0D
@@ -299,7 +299,7 @@ begin
           //Form15.QRLabel3 ([gForm15Zeiger]+2F8, GetCaption).
           if gModus = 'Vorf' then
           begin
-            cap := Form15.QRLabel3.Caption;                 //0055C13B
+            cap := Form15.qrlWert3.Caption;                 //0055C13B
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C1AF
@@ -313,11 +313,11 @@ begin
               //0055C262..C2A1 / C2BB..C2FA / C317..C356: dreimal
               //"wenn htm -> <br>"; der mittlere Trennstrich ist hier der
               //nackte Literal (ohne s).
-              if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C287
+              if Pos('htm', dlgWert12.FileName) > 0 then Writeln(F, '<br>'); //0055C287
               Writeln(F, DASHES);                           //0055C2A1
-              if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C2E0
+              if Pos('htm', dlgWert12.FileName) > 0 then Writeln(F, '<br>'); //0055C2E0
               Writeln(F, gUntertitel);                    //0055C2FA
-              if Pos('htm', SaveDialog1.FileName) > 0 then Writeln(F, '<br>'); //0055C33C
+              if Pos('htm', dlgWert12.FileName) > 0 then Writeln(F, '<br>'); //0055C33C
               Writeln(F, DASHES + s);                       //0055C356 (Cat3)
             end;
           end;
@@ -332,7 +332,7 @@ begin
           //0055C429-0055C55B: 'OFB' - wie 'Vorf' zwei Caption-Varianten.
           if gModus = 'OFB' then
           begin
-            cap := Form15.QRLabel3.Caption;                 //0055C43B
+            cap := Form15.qrlWert3.Caption;                 //0055C43B
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C4B1
@@ -390,7 +390,7 @@ begin
           //0055C7C1-0055C976: 'Nach' - wieder zwei Caption-Varianten.
           if gModus = 'Nach' then
           begin
-            cap := Form15.QRLabel3.Caption;                 //0055C7D3
+            cap := Form15.qrlWert3.Caption;                 //0055C7D3
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C847
@@ -424,36 +424,36 @@ begin
             //0055CA4C-0055CAA8: Caption von Form15.QRLabel3 [2F8]
             //entscheidet ueber Namens-/Ortsregister (Table22) oder
             //Personenliste (Table14).
-            cap := Form15.QRLabel3.Caption;                 //0055CA4C
+            cap := Form15.qrlWert3.Caption;                 //0055CA4C
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               //0055CAA8-0055CB6A: Table22 [1B4] open/first; der
               //EOF-Test steht doppelt (Schleifenkopf 0055CB6A und
               //Rueckweg 0055CB7E) - wie in Unit18/Unit19 uebernommen.
-              DataModule2.Table22.Open;                     //0055CAA8
-              DataModule2.Table22.First;                    //0055CABA
-              while not DataModule2.Table22.EOF do
+              DataModule2.tblNummernZusaetze.Open;                     //0055CAA8
+              DataModule2.tblNummernZusaetze.First;                    //0055CABA
+              while not DataModule2.tblNummernZusaetze.EOF do
               begin
                 //0055CAD1-0055CB39: @LStrCatN(4) in Push-Reihenfolge
                 //= No (1BC) + #9 ([ebp-0C]) + Zus (1C0) + s ([ebp-8]).
-                Writeln(F, DataModule2.Table22No.AsString + tab +
-                           DataModule2.Table22Zus.AsString + s);
-                DataModule2.Table22.Next;                   //0055CB3E
+                Writeln(F, DataModule2.tblNummernZusaetzeNo.AsString + tab +
+                           DataModule2.tblNummernZusaetzeZus.AsString + s);
+                DataModule2.tblNummernZusaetze.Next;                   //0055CB3E
               end;
             end
             else
             begin
               //0055CB89-0055CC45: Table14 [0E0] open/first, mit
               //demselben doppelten EOF-Test (0055CC45/0055CC59).
-              DataModule2.Table14.Open;                     //0055CB89
-              DataModule2.Table14.First;                    //0055CB9B
-              while not DataModule2.Table14.EOF do
+              DataModule2.tblAusgabeZeilen.Open;                     //0055CB89
+              DataModule2.tblAusgabeZeilen.First;                    //0055CB9B
+              while not DataModule2.tblAusgabeZeilen.EOF do
               begin
                 //0055CBB2-0055CC14: CatN(4) = Zeile (1E8) + #9 +
                 //Nm (1EC) + s.
-                Writeln(F, DataModule2.Table14Zeile.AsString + tab +
-                           DataModule2.Table14Nm.AsString + s);
-                DataModule2.Table14.Next;                   //0055CC19
+                Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString + tab +
+                           DataModule2.tblAusgabeZeilenNm.AsString + s);
+                DataModule2.tblAusgabeZeilen.Next;                   //0055CC19
               end;
             end;
           end
@@ -466,14 +466,14 @@ begin
             begin
               //0055CC92-0055CD25: Table27 [1F8] open/first; der
               //EOF-Test steht wieder doppelt (0055CCB6/0055CD39).
-              DataModule2.Table27.Open;                     //0055CC92
-              DataModule2.Table27.First;                    //0055CCA4
-              while not DataModule2.Table27.EOF do
+              DataModule2.tblAlphabetListe.Open;                     //0055CC92
+              DataModule2.tblAlphabetListe.First;                    //0055CCA4
+              while not DataModule2.tblAlphabetListe.EOF do
               begin
                 //0055CCB8-0055CCEF: @LStrCat haengt s ([ebp-8]) an
                 //Namvorn (20C) an - nur zwei Operanden, kein Tab.
-                Writeln(F, DataModule2.Table27Namvorn.AsString + s);
-                DataModule2.Table27.Next;                   //0055CCF9
+                Writeln(F, DataModule2.tblAlphabetListeNamvorn.AsString + s);
+                DataModule2.tblAlphabetListe.Next;                   //0055CCF9
               end;
             end
             else
@@ -482,13 +482,13 @@ begin
               //Table14 [0E0]; ACHTUNG: hier ist die Reihenfolge der
               //CatN(4)-Pushes Nm + #9 + Zeile + s - im Gegensatz zum
               //Nach/Vorf/OFB-Zweig oben (Zeile + #9 + Nm + s).
-              DataModule2.Table14.Open;                     //0055CD44
-              DataModule2.Table14.First;                    //0055CD56
-              while not DataModule2.Table14.EOF do
+              DataModule2.tblAusgabeZeilen.Open;                     //0055CD44
+              DataModule2.tblAusgabeZeilen.First;                    //0055CD56
+              while not DataModule2.tblAusgabeZeilen.EOF do
               begin
-                Writeln(F, DataModule2.Table14Nm.AsString + tab +
-                           DataModule2.Table14Zeile.AsString + s); //0055CD6D-0055CDCB
-                DataModule2.Table14.Next;                   //0055CDDA
+                Writeln(F, DataModule2.tblAusgabeZeilenNm.AsString + tab +
+                           DataModule2.tblAusgabeZeilenZeile.AsString + s); //0055CD6D-0055CDCB
+                DataModule2.tblAusgabeZeilen.Next;                   //0055CDDA
               end;
             end;
           end;
@@ -496,7 +496,7 @@ begin
           Writeln(F, DASHES + s);                           //0055CE1C (Cat3)
           Writeln(F, 'AHNENWIN 5.1 / ' + DateToStr(Now));   //0055CE4A-0055CE8D
           //0055CE92-0055CEEB: dritter 'htm'-Test, dann HTML-Schluss.
-          if Pos('htm', SaveDialog1.FileName) > 0 then
+          if Pos('htm', dlgWert12.FileName) > 0 then
           begin
             Writeln(F, '</BODY>');                          //0055CEB7
             Writeln(F, '</HTML>');                          //0055CED1
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-procedure TForm16.SpeedButton1Click(Sender: TObject);
+procedure TForm16.sbtWert1Click(Sender: TObject);
 begin
   { (0055D394) Schliessen der Vorschau: Bei der Namensregister- oder
     Ortsregister-Ausgabe wird nachgefragt, ob fehlende Registerteile
@@ -563,7 +563,7 @@ begin
   end;
 end;
 
-procedure TForm16.Button1Click(Sender: TObject);
+procedure TForm16.btnWert1Click(Sender: TObject);
 begin
   { (0055D774) "Seite 1" - the first page is shown. }
   QRPreview1.PageNumber := 1;
@@ -584,7 +584,7 @@ begin
   AErgebnis := False;
 end;
 
-procedure TForm16.SpeedButton4Click(Sender: TObject);
+procedure TForm16.sbtPDFClick(Sender: TObject);
 var
   s_pdf: AnsiString;
 begin
@@ -626,12 +626,12 @@ begin
   if (gModus <> 'Vorf') and (gModus <> 'Nach') and
      (gModus <> 'OFB') then
     gModus := '';
-  Form15.QRLabel3.Caption := '';
+  Form15.qrlWert3.Caption := '';
   if gJahresFilter > 1 then
-    Form1.DBText1.Color := $FFFF;
+    Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;
 end;
 
-procedure TForm16.SpeedButton6Click(Sender: TObject);
+procedure TForm16.sbtWert6Click(Sender: TObject);
 var
   F: TextFile;
 begin
@@ -650,15 +650,15 @@ begin
     begin
       //0055DCFD-0055DD22: Dialog konfigurieren - FilterIndex 2, Endung
       //"htm", Options ofOverwritePrompt (Rodata-Konstante 2 @0055E0FC).
-      SaveDialog1.FilterIndex := 2;
-      SaveDialog1.DefaultExt := 'htm';
-      SaveDialog1.Options := [ofOverwritePrompt];
-      if SaveDialog1.Execute then //0055DD25-DD2E (je 55E09D)
+      dlgWert12.FilterIndex := 2;
+      dlgWert12.DefaultExt := 'htm';
+      dlgWert12.Options := [ofOverwritePrompt];
+      if dlgWert12.Execute then //0055DD25-DD2E (je 55E09D)
       begin
         //0055DD34-0055DD5D: leeren Dateinamen ausschliessen (jbe 55E09D).
-        if Trim(SaveDialog1.FileName) <> '' then
+        if Trim(dlgWert12.FileName) <> '' then
         begin
-          AssignFile(F, SaveDialog1.FileName);     //0055DD63-DD80
+          AssignFile(F, dlgWert12.FileName);     //0055DD63-DD80
           Rewrite(F);                              //0055DD85-DD90
           Writeln(F, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">'); //0055DD95-DDAA
           Writeln(F, '<link rel="stylesheet" href="ofb.css" type="text/css">'); //0055DDAF-DDC4
@@ -668,27 +668,27 @@ begin
           gNamensZeile := '              ';
           Writeln(F, '<BODY>');                    //0055DE0C-DE21
           Writeln(F, '<B>' + gStrWert16 + '</B><HR>'); //0055DE26-DE5D (@LStrCatN 3)
-          DataModule2.Table14.Open;                //0055DE62-DE6F
-          DataModule2.Table14.First;               //0055DE74-DE81
+          DataModule2.tblAusgabeZeilen.Open;                //0055DE62-DE6F
+          DataModule2.tblAusgabeZeilen.First;               //0055DE74-DE81
           Writeln(F, '<OL>');                      //0055DE86-DE9B
           //0055DEA0: Schleifenkopf - der FEOF-Test steht doppelt (der
           //Rueckweg prueft @0055DFAD und springt bei EOF nach 55DFDD in
           //die Folge, die Bedingung @0055DFC3 springt bei nicht-EOF in
           //den Koerper 55DEA5); identisch zur Table16-Schleife in Unit18.
-          while not DataModule2.Table14.EOF do
+          while not DataModule2.tblAusgabeZeilen.EOF do
           begin
             //0055DEA5-0055DED5: Ortsnamen-Teil nur bei nicht leerem
             //Table14Nm (jbe 55DEF1), sonst ohne "<li>"-Start.
-            if Trim(DataModule2.Table14Nm.AsString) <> '' then
+            if Trim(DataModule2.tblAusgabeZeilenNm.AsString) <> '' then
               Writeln(F, '<p></p><li>');           //0055DED7-DEEC
             //0055DEF1-0055DF21: Personenzeile mit "<br>"-Umbruch, wenn
             //Table14Zeile Text enthaelt; der else-Zweig @0055DF68
             //schreibt dieselbe Zeile ohne Anhaengsel.
-            if Trim(DataModule2.Table14Zeile.AsString) <> '' then
-              Writeln(F, DataModule2.Table14Zeile.AsString + '<br>') //0055DF23-DF66
+            if Trim(DataModule2.tblAusgabeZeilenZeile.AsString) <> '' then
+              Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString + '<br>') //0055DF23-DF66
             else
-              Writeln(F, DataModule2.Table14Zeile.AsString);         //0055DF68-DF96
-            DataModule2.Table14.Next;               //0055DF9B-DFA8
+              Writeln(F, DataModule2.tblAusgabeZeilenZeile.AsString);         //0055DF68-DF96
+            DataModule2.tblAusgabeZeilen.Next;               //0055DF9B-DFA8
           end;
           Writeln(F, '</li></OL>');                 //0055DFDD-DFF2
           Writeln(F, '<HR>');                       //0055DFF7-E00C
@@ -715,10 +715,10 @@ procedure TForm16.Beenden1Click(Sender: TObject);
 begin
   { (0055E2AC) Der Menpunkt lst den Klick auf die Abbrechen-Taste
     (SpeedButton1) aus. }
-  SpeedButton1Click(nil);
+  sbtWert1Click(nil);
 end;
 
-procedure TForm16.SpeedButton3Click(Sender: TObject);
+procedure TForm16.sbtWert3Click(Sender: TObject);
 begin
   { (0055D38C) The save button calls the same method as the menu entry. }
   Speichernunter1Click;
@@ -728,10 +728,10 @@ procedure TForm16.showpagenumber;
 begin
   { (0055B940) The label under the preview shows the page number and
     the total number of pages. }
-  Label2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(gSeitenZahl);
+  lblWert2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(gSeitenZahl);
 end;
 
-procedure TForm16.Button3Click(Sender: TObject);
+procedure TForm16.btnWert3Click(Sender: TObject);
 begin
   { (0055BC10) "Vor" - the next page is shown. }
   if QRPreview1.PageNumber < gSeitenZahl then
@@ -739,7 +739,7 @@ begin
   showpagenumber;
 end;
 
-procedure TForm16.Button4Click(Sender: TObject);
+procedure TForm16.btnWert4Click(Sender: TObject);
 begin
   { (0055BC38) "Letzte Seite" - the last page is shown. }
   QRPreview1.PageNumber := gSeitenZahl;
@@ -752,17 +752,17 @@ begin
     Tabellen (14, 16 und 22) werden geoeffnet und die Vorschau auf
     100 % mit dem Icon "Seitenbreite" initialisiert. }
   Form16.Scaled := True;
-  DataModule2.Table14.Open;
-  DataModule2.Table16.Open;
-  DataModule2.Table22.Open;
+  DataModule2.tblAusgabeZeilen.Open;
+  DataModule2.tblWeiterePersonen.Open;
+  DataModule2.tblNummernZusaetze.Open;
   QRPreview1.Zoom := 100;
-  ComboBox1.ItemIndex := 0;
+  cmbWert1.ItemIndex := 0;
   SpinEdit1.Value := 91;
-  ComboBox1.Text := 'Seitenbreite';
+  cmbWert1.Text := 'Seitenbreite';
   QRPreview1.PageNumber := 1;
   showpagenumber;
-  Form15.QuickRep1.Page.PaperSize := TQRPaperSize(9);
-  Button5.Caption := 'A 3';
+  Form15.qrpWert1.Page.PaperSize := TQRPaperSize(9);
+  btnA3.Caption := 'A 3';
 end;
 
 procedure TForm16.showprev(APage: Integer);
@@ -771,7 +771,7 @@ begin
     Seitenkopf von Form15 wird auf 17 Pixel Hoehe verkleinert, die
     Seitenzuordnung wird ueber QRPreview1PageAvailable bekanntgegeben
     und die Seite in die Vorschau geladen. }
-  Form15.QRBand1.Height := 17;
+  Form15.qrbWert1.Height := 17;
   QRPreview1PageAvailable(nil, APage);
   QRPreview1.PageNumber := APage;
 end;
@@ -782,10 +782,10 @@ begin
     The total number is remembered, the page is set to one, the label
     is updated, and the print dialog gets the range. }
   QRPreview1.PageNumber := 1;
-  Label2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(Page);
+  lblWert2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(Page);
   gSeitenZahl := Page;
-  PrintDialog1.MaxPage := Page;
-  PrintDialog1.ToPage  := Page;
+  dlgWert1.MaxPage := Page;
+  dlgWert1.ToPage  := Page;
 end;
 
 procedure TForm16.FormKeyDown(Sender: TObject; var Key: Word;
@@ -802,10 +802,10 @@ begin
     eingestellt und angezeigt. Wird er besttigt, wird der Seiten-
     bereich in den Druckerbereich von Form15 uebernommen und Form15
     druckt. }
-  PrintDialog1.MinPage := 1;
-  PrintDialog1.FromPage := 1;
-  PrintDialog1.MaxPage := gSeitenZahl;
-  if PrintDialog1.Execute then
+  dlgWert1.MinPage := 1;
+  dlgWert1.FromPage := 1;
+  dlgWert1.MaxPage := gSeitenZahl;
+  if dlgWert1.Execute then
   begin
     { Form15.QuickRep1.PageRangeFrom := PrintDialog1.FromPage;
       Form15.QuickRep1.PageRangeTo := PrintDialog1.ToPage;
@@ -814,13 +814,13 @@ begin
   end;
 end;
 
-procedure TForm16.SpeedButton2Click(Sender: TObject);
+procedure TForm16.sbtWert2Click(Sender: TObject);
 begin
   { (0055BDA8) The print button calls the same method as the menu entry. }
   Drucken1Click;
 end;
 
-procedure TForm16.ComboBox1Click(Sender: TObject);
+procedure TForm16.cmbWert1Click(Sender: TObject);
 begin
   { 0055BC58: Auswahl der Zoomstufe aus der ComboBox:
       0 = 64 %    (Zoom + SpinEdit)
@@ -828,7 +828,7 @@ begin
       2 = Seite  (FitToPage)
       >= 3 = ohne Wirkung
     Die SpinEdit wird jeweils auf den aktuellen Zoomwert zurueckgesetzt. }
-  case ComboBox1.ItemIndex of
+  case cmbWert1.ItemIndex of
     0: begin
       QRPreview1.Zoom := 64;
       SpinEdit1.Value := 64;
@@ -848,10 +848,10 @@ procedure TForm16.SpinEdit1Change(Sender: TObject);
 begin
   { (0055BCE0) The zoom factor is read from the spin edit. }
   QRPreview1.Zoom := SpinEdit1.Value;
-  ComboBox1.Text := '';
+  cmbWert1.Text := '';
 end;
 
-procedure TForm16.Button2Click(Sender: TObject);
+procedure TForm16.btnWert2Click(Sender: TObject);
 begin
   { (0055BD0C) "Zurck" - the previous page is shown. }
   if QRPreview1.PageNumber > 1 then

@@ -6,26 +6,26 @@ object EheFrame: TEheFrame
   TabOrder = 0
   object dscEhe: TDataSource
   end
-  object Shape8: TShape
+  object shpWert8: TShape
     Left = 41
     Top = 237
     Width = 712
     Height = 268
     Brush.Style = bsClear
   end
-  object Shape6: TShape
+  object shpWert6: TShape
     Left = 53
     Top = 336
     Width = 685
     Height = 1
   end
-  object Shape7: TShape
+  object shpWert7: TShape
     Left = 53
     Top = 436
     Width = 686
     Height = 1
   end
-  object Label62: TLabel
+  object lblArtderVerbindung: TLabel
     Left = 532
     Top = 20
     Width = 106
@@ -38,7 +38,7 @@ object EheFrame: TEheFrame
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label36: TLabel
+  object lblKirche: TLabel
     Left = 52
     Top = 250
     Width = 40
@@ -51,7 +51,7 @@ object EheFrame: TEheFrame
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label37: TLabel
+  object lblHeirat: TLabel
     Left = 144
     Top = 250
     Width = 36
@@ -64,7 +64,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label38: TLabel
+  object lblTrauzeugen: TLabel
     Left = 144
     Top = 282
     Width = 65
@@ -77,7 +77,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label54: TLabel
+  object lblQuelle: TLabel
     Left = 144
     Top = 308
     Width = 36
@@ -90,7 +90,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label51: TLabel
+  object lblStandesamt: TLabel
     Left = 52
     Top = 351
     Width = 72
@@ -103,7 +103,7 @@ object EheFrame: TEheFrame
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label55: TLabel
+  object lblHeirat2: TLabel
     Left = 144
     Top = 351
     Width = 36
@@ -116,7 +116,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label56: TLabel
+  object lblTrauzeugen2: TLabel
     Left = 144
     Top = 381
     Width = 65
@@ -129,7 +129,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label61: TLabel
+  object lblQuelle2: TLabel
     Left = 144
     Top = 407
     Width = 36
@@ -142,7 +142,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label65: TLabel
+  object lblScheidungTrennung: TLabel
     Left = 52
     Top = 450
     Width = 124
@@ -155,7 +155,7 @@ object EheFrame: TEheFrame
     Font.Style = [fsBold]
     ParentFont = False
   end
-  object Label66: TLabel
+  object lblQuelle3: TLabel
     Left = 148
     Top = 476
     Width = 36
@@ -168,7 +168,7 @@ object EheFrame: TEheFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label67: TLabel
+  object lblWert67: TLabel
     Left = 44
     Top = 13
     Width = 3
@@ -176,7 +176,7 @@ object EheFrame: TEheFrame
     Color = clSilver
     ParentColor = False
   end
-  object Label69: TLabel
+  object lblWert69: TLabel
     Left = 201
     Top = 250
     Width = 45
@@ -187,7 +187,7 @@ object EheFrame: TEheFrame
     Transparent = True
     Visible = False
   end
-  object Label71: TLabel
+  object lblWert71: TLabel
     Left = 202
     Top = 450
     Width = 45
@@ -198,7 +198,7 @@ object EheFrame: TEheFrame
     Transparent = True
     Visible = False
   end
-  object Label70: TLabel
+  object lblWert70: TLabel
     Left = 201
     Top = 351
     Width = 45
@@ -237,7 +237,7 @@ object EheFrame: TEheFrame
       60
       63)
   end
-  object DBEdit35: TDBEdit
+  object dbeHtag: TDBEdit
     Left = 226
     Top = 247
     Width = 24
@@ -252,7 +252,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 0
   end
-  object DBEdit36: TDBEdit
+  object dbeHmonat: TDBEdit
     Left = 254
     Top = 247
     Width = 24
@@ -267,7 +267,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 1
   end
-  object DBEdit37: TDBEdit
+  object dbeHjahr: TDBEdit
     Left = 282
     Top = 247
     Width = 46
@@ -283,7 +283,7 @@ object EheFrame: TEheFrame
     TabOrder = 2
     OnExit = HjahrExit
   end
-  object DBEdit38: TDBEdit
+  object dbeTrauz: TDBEdit
     Left = 226
     Top = 277
     Width = 509
@@ -298,7 +298,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 4
   end
-  object DBEdit39: TDBEdit
+  object dbeSatag: TDBEdit
     Left = 226
     Top = 348
     Width = 24
@@ -313,7 +313,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 6
   end
-  object DBEdit41: TDBEdit
+  object dbeSamonat: TDBEdit
     Left = 254
     Top = 348
     Width = 24
@@ -328,7 +328,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 7
   end
-  object DBEdit45: TDBEdit
+  object dbeSajahr: TDBEdit
     Left = 282
     Top = 348
     Width = 46
@@ -344,7 +344,7 @@ object EheFrame: TEheFrame
     TabOrder = 8
     OnExit = SajahrExit
   end
-  object DBEdit46: TDBEdit
+  object dbeSatrauz: TDBEdit
     Left = 226
     Top = 378
     Width = 509
@@ -359,7 +359,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 10
   end
-  object DBComboBox1: TDBComboBox
+  object dbcVerbind: TDBComboBox
     Left = 533
     Top = 43
     Width = 181
@@ -377,7 +377,7 @@ object EheFrame: TEheFrame
     TabStop = False
     OnExit = VerbindExit
   end
-  object DBEdit61: TDBEdit
+  object dbeSchtag: TDBEdit
     Left = 226
     Top = 447
     Width = 24
@@ -392,7 +392,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 12
   end
-  object DBEdit62: TDBEdit
+  object dbeSchmonat: TDBEdit
     Left = 254
     Top = 447
     Width = 24
@@ -407,7 +407,7 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 13
   end
-  object DBEdit63: TDBEdit
+  object dbeSchjahr: TDBEdit
     Left = 282
     Top = 447
     Width = 46
@@ -423,7 +423,7 @@ object EheFrame: TEheFrame
     TabOrder = 14
     OnExit = SchjahrExit
   end
-  object ComboBox20: TComboBox
+  object cmbWert20: TComboBox
     Left = 336
     Top = 247
     Width = 260
@@ -439,7 +439,7 @@ object EheFrame: TEheFrame
     TabOrder = 3
     OnExit = HeiratsortExit
   end
-  object ComboBox21: TComboBox
+  object cmbWert21: TComboBox
     Left = 336
     Top = 348
     Width = 260
@@ -455,7 +455,7 @@ object EheFrame: TEheFrame
     TabOrder = 9
     OnExit = StandesamtortExit
   end
-  object ComboBox22: TComboBox
+  object cmbWert22: TComboBox
     Left = 336
     Top = 447
     Width = 260
@@ -471,7 +471,7 @@ object EheFrame: TEheFrame
     TabOrder = 15
     OnExit = ScheidungsortExit
   end
-  object ComboBox23: TComboBox
+  object cmbWert23: TComboBox
     Left = 226
     Top = 306
     Width = 509
@@ -489,7 +489,7 @@ object EheFrame: TEheFrame
     TabOrder = 5
     OnExit = HeiratsquelleExit
   end
-  object ComboBox24: TComboBox
+  object cmbWert24: TComboBox
     Left = 226
     Top = 407
     Width = 509
@@ -507,7 +507,7 @@ object EheFrame: TEheFrame
     TabOrder = 11
     OnExit = StandesamtsquelleExit
   end
-  object ComboBox25: TComboBox
+  object cmbWert25: TComboBox
     Left = 226
     Top = 475
     Width = 509

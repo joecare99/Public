@@ -28,8 +28,8 @@ type
     FVM: TGeschwisterViewModel;
     FGeschwisterAktionen: IGeschwisterAktionen;
   published
-    Label26: TLabel;      //474 (original component address)
-    StringGrid4: TStringGrid;  //478 (original component address)
+    lblWert26: TLabel;      //474 (original component address)
+    grdGeschwister: TStringGrid;  //478 (original component address)
     pmnGeschwister: TPopupMenu;
     mniBruderHinzufuegen: TMenuItem;
     mniSchwesterHinzufuegen: TMenuItem;
@@ -119,16 +119,16 @@ end;
 procedure TGeschwisterFrame.SetzeSpaltenbreiten;
 begin
   { Original FormCreate: the five widths are derived from the grid width. }
-  StringGrid4.ColWidths[0] := Round(StringGrid4.Width * 1.3 / 10);
-  StringGrid4.ColWidths[1] := Round(StringGrid4.Width * 4.5 / 10);
-  StringGrid4.ColWidths[2] := Round(StringGrid4.Width * 1.2 / 10);
-  StringGrid4.ColWidths[3] := Round(StringGrid4.Width * 1.2 / 10);
-  StringGrid4.ColWidths[4] := Round(StringGrid4.Width * 1.5 / 10);
+  grdGeschwister.ColWidths[0] := Round(grdGeschwister.Width * 1.3 / 10);
+  grdGeschwister.ColWidths[1] := Round(grdGeschwister.Width * 4.5 / 10);
+  grdGeschwister.ColWidths[2] := Round(grdGeschwister.Width * 1.2 / 10);
+  grdGeschwister.ColWidths[3] := Round(grdGeschwister.Width * 1.2 / 10);
+  grdGeschwister.ColWidths[4] := Round(grdGeschwister.Width * 1.5 / 10);
 end;
 
 procedure TGeschwisterFrame.SetzeZeilenhoehe(AHoehe: Integer);
 begin
-  StringGrid4.DefaultRowHeight := AHoehe;
+  grdGeschwister.DefaultRowHeight := AHoehe;
 end;
 
 procedure TGeschwisterFrame.SkaliereSpalten(AFaktor: Double);
@@ -136,14 +136,14 @@ var
   i: Integer;
 begin
   for i := 0 to 4 do
-    StringGrid4.ColWidths[i] := Round(StringGrid4.ColWidths[i] * AFaktor);
+    grdGeschwister.ColWidths[i] := Round(grdGeschwister.ColWidths[i] * AFaktor);
 end;
 
 procedure TGeschwisterFrame.SetzeTitel(const ATitel: AnsiString;
   AKontextBreite: Integer);
 begin
-  Label26.Caption := ATitel;
-  Label26.Left := Round((AKontextBreite - Label26.Width) / 2.0);
+  lblWert26.Caption := ATitel;
+  lblWert26.Left := Round((AKontextBreite - lblWert26.Width) / 2.0);
 end;
 
 procedure TGeschwisterFrame.Leere;
@@ -151,43 +151,43 @@ var
   i, zeile: Integer;
 begin
   { Original TabSheet5Enter: clear the existing cells, then RowCount := 0. }
-  i := StringGrid4.RowCount - 1;
+  i := grdGeschwister.RowCount - 1;
   if i >= 0 then
   begin
     Inc(i);
     zeile := 0;
     repeat
-      StringGrid4.Cells[0, zeile] := '';
-      StringGrid4.Cells[1, zeile] := '';
-      StringGrid4.Cells[2, zeile] := '';
-      StringGrid4.Cells[3, zeile] := '';
-      StringGrid4.Cells[4, zeile] := '';
+      grdGeschwister.Cells[0, zeile] := '';
+      grdGeschwister.Cells[1, zeile] := '';
+      grdGeschwister.Cells[2, zeile] := '';
+      grdGeschwister.Cells[3, zeile] := '';
+      grdGeschwister.Cells[4, zeile] := '';
       Inc(zeile);
       Dec(i);
     until i = 0;
   end;
-  StringGrid4.RowCount := 0;
+  grdGeschwister.RowCount := 0;
 end;
 
 procedure TGeschwisterFrame.SetzeZeilenAnzahl(AN: Integer);
 begin
-  StringGrid4.RowCount := AN;
+  grdGeschwister.RowCount := AN;
 end;
 
 procedure TGeschwisterFrame.SetzeZeile(AZeile: Integer;
   const AZeilenDaten: TGeschwisterZeile; const AKennung: AnsiString);
 begin
   { AZeile is the original 1-based 'zeile' counter; the grid is 0-based. }
-  StringGrid4.Cells[0, AZeile - 1] := AZeilenDaten.Nummer;
-  StringGrid4.Cells[1, AZeile - 1] := AZeilenDaten.Name;
-  StringGrid4.Cells[2, AZeile - 1] := AZeilenDaten.Geburt;
-  StringGrid4.Cells[3, AZeile - 1] := AZeilenDaten.Sterben;
-  StringGrid4.Cells[4, AZeile - 1] := AKennung;
+  grdGeschwister.Cells[0, AZeile - 1] := AZeilenDaten.Nummer;
+  grdGeschwister.Cells[1, AZeile - 1] := AZeilenDaten.Name;
+  grdGeschwister.Cells[2, AZeile - 1] := AZeilenDaten.Geburt;
+  grdGeschwister.Cells[3, AZeile - 1] := AZeilenDaten.Sterben;
+  grdGeschwister.Cells[4, AZeile - 1] := AKennung;
 end;
 
 function TGeschwisterFrame.ZeilenAnzahl: Integer;
 begin
-  Result := StringGrid4.RowCount;
+  Result := grdGeschwister.RowCount;
 end;
 
 procedure TGeschwisterFrame.GeschwisterDoppelklick(Sender: TObject);
@@ -199,7 +199,7 @@ begin
     senderless host contract gets an Integer, not a grid payload. }
   if FGeschwisterAktionen = nil then
     Exit;
-  zelle := StringGrid4.Cells[0, StringGrid4.Row];
+  zelle := grdGeschwister.Cells[0, grdGeschwister.Row];
   if TGeschwisterViewModel.IstNummerZelle(zelle) then
     FGeschwisterAktionen.GeschwisterAuswaehlen(StrToInt(zelle));
 end;
@@ -257,8 +257,8 @@ begin
   { Original: pro Zeile zuerst SetzeZeilenAnzahl(zeile), dann SetzeZeile.
     Auf dem Rueckweg stellt der View die Zeilenzahl selbst sicher - das
     Gitter waechst monoton und steht am Ende exakt so wie im Original. }
-  if StringGrid4.RowCount < AZeile then
-    StringGrid4.RowCount := AZeile;
+  if grdGeschwister.RowCount < AZeile then
+    grdGeschwister.RowCount := AZeile;
   SetzeZeile(AZeile, AZeilenDaten, AKennung);
 end;
 

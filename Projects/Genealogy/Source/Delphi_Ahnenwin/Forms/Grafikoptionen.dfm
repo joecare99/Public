@@ -16,21 +16,21 @@ object Form12: TForm12
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblAnzahlGenerationen: TLabel
     Left = 16
     Top = 28
     Width = 105
     Height = 13
     Caption = 'Anzahl Generationen: '
   end
-  object Label2: TLabel
+  object lblBeginnmitKekNr: TLabel
     Left = 16
     Top = 60
     Width = 91
     Height = 13
     Caption = 'Beginn mit Kek.Nr.:'
   end
-  object SpeedButton1: TSpeedButton
+  object sbtFertig: TSpeedButton
     Left = 40
     Top = 415
     Width = 75
@@ -54,9 +54,9 @@ object Form12: TForm12
       333A333333333333333338330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton1Click
+    OnClick = sbtFertigClick
   end
-  object SpeedButton2: TSpeedButton
+  object sbtAbbruch: TSpeedButton
     Left = 163
     Top = 415
     Width = 77
@@ -80,9 +80,9 @@ object Form12: TForm12
       3333333333333333333888330000333333333333333333333333333333333333
       0000}
     NumGlyphs = 2
-    OnClick = SpeedButton2Click
+    OnClick = sbtAbbruchClick
   end
-  object CheckBox1: TCheckBox
+  object chkBilder: TCheckBox
     Left = 96
     Top = 100
     Width = 97
@@ -90,7 +90,7 @@ object Form12: TForm12
     Caption = 'Bilder'
     TabOrder = 0
   end
-  object CheckBox2: TCheckBox
+  object chkKekul233Nr: TCheckBox
     Left = 96
     Top = 132
     Width = 97
@@ -98,7 +98,7 @@ object Form12: TForm12
     Caption = 'Kekul'#233'-Nr.'
     TabOrder = 1
   end
-  object CheckBox3: TCheckBox
+  object chkDatensatzNr: TCheckBox
     Left = 96
     Top = 164
     Width = 97
@@ -106,7 +106,7 @@ object Form12: TForm12
     Caption = 'Datensatz-Nr.'
     TabOrder = 2
   end
-  object CheckBox4: TCheckBox
+  object chkID: TCheckBox
     Left = 96
     Top = 196
     Width = 97
@@ -114,7 +114,7 @@ object Form12: TForm12
     Caption = 'ID'
     TabOrder = 3
   end
-  object CheckBox5: TCheckBox
+  object chkBeruf: TCheckBox
     Left = 96
     Top = 228
     Width = 97
@@ -122,7 +122,7 @@ object Form12: TForm12
     Caption = 'Beruf'
     TabOrder = 4
   end
-  object CheckBox6: TCheckBox
+  object chkHofname: TCheckBox
     Left = 96
     Top = 260
     Width = 97
@@ -130,7 +130,7 @@ object Form12: TForm12
     Caption = 'Hofname'
     TabOrder = 5
   end
-  object CheckBox7: TCheckBox
+  object chkBekenntnis: TCheckBox
     Left = 96
     Top = 292
     Width = 97
@@ -138,30 +138,30 @@ object Form12: TForm12
     Caption = 'Bekenntnis'
     TabOrder = 6
   end
-  object Panel1: TPanel
+  object panAllemarkieren: TPanel
     Left = 0
     Top = 360
     Width = 278
     Height = 41
     BorderStyle = bsSingle
     TabOrder = 7
-    object RadioButton1: TRadioButton
+    object radAllemarkieren: TRadioButton
       Left = 21
       Top = 11
       Width = 89
       Height = 17
       Caption = 'alle markieren'
       TabOrder = 0
-      OnClick = RadioButton1Click
+      OnClick = radAllemarkierenClick
     end
-    object RadioButton2: TRadioButton
+    object radMarkierungenl246schen: TRadioButton
       Left = 125
       Top = 11
       Width = 129
       Height = 17
       Caption = 'Markierungen l'#246'schen'
       TabOrder = 1
-      OnClick = RadioButton2Click
+      OnClick = radMarkierungenl246schenClick
     end
   end
   object SpinEdit1: TSpinEdit
@@ -184,7 +184,7 @@ object Form12: TForm12
     TabOrder = 9
     Value = 1
   end
-  object CheckBox8: TCheckBox
+  object chkLeereBoxenzeichnen: TCheckBox
     Left = 96
     Top = 324
     Width = 137

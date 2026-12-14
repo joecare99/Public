@@ -30,7 +30,7 @@ type
     edtNameOderNummer: TEdit;
     edtVornamen: TEdit;
     btnSuchen: TButton;
-    DBGrid1: TDBGrid; //424 (adresskompatibler Alias des Original-Grids)
+    dbgPersonen: TDBGrid; //424 (adresskompatibler Alias des Original-Grids)
     procedure btnSuchenClick(Sender: TObject);
     procedure edtNameOderNummerExit(Sender: TObject);
     procedure edtVornamenExit(Sender: TObject);
@@ -66,7 +66,7 @@ begin
   edtVornamen.Text := '';
   if edtNameOderNummer.CanFocus then
     edtNameOderNummer.SetFocus;
-  DBGrid1.Refresh;
+  dbgPersonen.Refresh;
 end;
 
 procedure TAuswahlFrame.MeldeSuche(AQuelle: TAuswahlSuchQuelle);
@@ -78,9 +78,9 @@ begin
   begriff.Vorname := edtVornamen.Text;
   if Assigned(FAktionen) then
     FAktionen.PersonSuchen(TAuswahlViewModel.SuchauftragAus(begriff));
-  DBGrid1.Refresh;
-  if DBGrid1.CanFocus then
-    DBGrid1.SetFocus;
+  dbgPersonen.Refresh;
+  if dbgPersonen.CanFocus then
+    dbgPersonen.SetFocus;
 end;
 
 procedure TAuswahlFrame.btnSuchenClick(Sender: TObject);
@@ -136,7 +136,7 @@ end;
 procedure TAuswahlFrame.GridDblClick(Sender: TObject);
 begin
   if Assigned(FAktionen) then
-    FAktionen.PersonOeffnen(DBGrid1.Fields[0].AsInteger);
+    FAktionen.PersonOeffnen(dbgPersonen.Fields[0].AsInteger);
 end;
 
 procedure TAuswahlFrame.GridKeyDown(Sender: TObject; var Key: Word;
@@ -145,7 +145,7 @@ begin
   if (Pos(Chr(Key), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') > 0) and Assigned(FAktionen) then
     FAktionen.BuchstabeSuchen(Key);
   if (Key = 13) and Assigned(FAktionen) then
-    FAktionen.PersonOeffnen(DBGrid1.Fields[0].AsInteger);
+    FAktionen.PersonOeffnen(dbgPersonen.Fields[0].AsInteger);
   if (Key = 27) and Assigned(FAktionen) then
     FAktionen.Schliessen;
 end;

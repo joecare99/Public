@@ -93,10 +93,10 @@ end;
 procedure TSpitzbasisAnsichtPort.Fortschritt(AAktuell, AGesamt: Integer);
 begin
   if AGesamt > 0 then
-    Form1.Label18.Caption := IntToStr(Round(AAktuell / AGesamt * 100)) + ' %'
+    Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(Round(AAktuell / AGesamt * 100)) + ' %'
   else
-    Form1.Label18.Caption := '0 %';
-  Form1.Label18.Refresh;
+    Form1.BearbeitenFrame.lblWert18.Caption := '0 %';
+  Form1.BearbeitenFrame.lblWert18.Refresh;
 end;
 
 procedure TSpitzbasisAnsichtPort.SpeicherePerson;
@@ -121,8 +121,8 @@ end;
 
 function TSpitzbasisAnsichtPort.ErmittleProbandenVorfahren: Boolean;
 begin
-  Form1.vorf_erm2(StrToInt(Form1.DBText1.Field.AsString),
-    Form1.DBText1.Field.AsString, gIntWert121);
+  Form1.vorf_erm2(StrToInt(Form1.BearbeitenFrame.dbtNummer.Field.AsString),
+    Form1.BearbeitenFrame.dbtNummer.Field.AsString, gIntWert121);
   Result := gIntWert121 <> 1;
   gIntWert121 := 0;
 end;
@@ -130,8 +130,8 @@ end;
 procedure TSpitzbasisAnsichtPort.BereiteListenKontextVor(
   AArt: TSpitzbasisArt);
 begin
-  if Form1.PageControl1.PageCount <> 2 then
-    Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  if Form1.pagWert1.PageCount <> 2 then
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
   gUntertitel := '';
   case AArt of
     sbaAlleSpitzenAhnen:
@@ -143,8 +143,8 @@ begin
     sbaProbandenSpitzenAhnen:
       begin
         gStrWert1 := 'Spitzen-Ahnen von ' +
-          AHNHelpers.UmlautObercase(DataModule2.Table1Name.AsString) + ' ' +
-          DataModule2.Table1Vornamen.AsString;
+          AHNHelpers.UmlautObercase(DataModule2.tblPersonenName.AsString) + ' ' +
+          DataModule2.tblPersonenVornamen.AsString;
         FAktuellesLabel := 'Spitzenahnen erm.';
       end;
   else
@@ -154,64 +154,64 @@ begin
       gModus := 'basa';
     end;
   end;
-  Form1.Label19.Caption := FAktuellesLabel;
+  Form1.BearbeitenFrame.lblWert19.Caption := FAktuellesLabel;
 end;
 
 procedure TSpitzbasisAnsichtPort.BereiteFortschrittVor(AArt: TSpitzbasisArt);
 begin
   gIntWert130 := 1;
   Form1.lab18ein;
-  Form1.Label18.Caption := '0 %';
-  Form1.Label18.Refresh;
+  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';
+  Form1.BearbeitenFrame.lblWert18.Refresh;
 end;
 
 procedure TSpitzbasisAnsichtPort.SchliesseFortschritt;
 begin
-  Form1.Label18.Visible := False;
-  Form1.Label19.Visible := False;
+  Form1.BearbeitenFrame.lblWert18.Visible := False;
+  Form1.BearbeitenFrame.lblWert19.Visible := False;
   gIntWert130 := 0;
 end;
 
 procedure TSpitzbasisAnsichtPort.ZeigeJahresfilter;
 begin
   if gJahresFilter > 1 then
-    Form1.DBText1.Color := $00FFFF;
+    Form1.BearbeitenFrame.dbtNummer.Color := $00FFFF;
 end;
 
 procedure TSpitzbasisAnsichtPort.BereiteBerichtVor(AArt: TSpitzbasisArt);
 begin
   Form16.ZeigeListenwerkzeuge;
   Form1.QRDefault;
-  Form15.QRMemo1.Lines.Clear;
-  Form15.QuickRep1.DataSet := DataModule2.Table27;
-  Form15.QRDBText1.DataSet := DataModule2.Table27;
-  Form15.QRDBText2.DataSet := DataModule2.Table27;
-  Form15.QRDBText1.DataField := 'namvorn';
-  Form15.QRDBText2.DataField := 'kn';
-  Form15.QRDBText1.Alignment := taLeftJustify;
-  Form15.QRDBText2.Alignment := taRightJustify;
-  Form15.QRDBText1.AutoSize := True;
-  Form15.QRDBText1.Font.Size := 8;
-  Form15.QRDBText2.Font.Size := 8;
-  Form15.QRDBText1.Left := 55;
-  Form15.QRDBText1.Width := 700;
-  Form15.QRDBText2.Left := 10;
-  Form15.QRDBText2.Width := 40;
-  Form15.QRLabel1.Caption := gStrWert1;
-  Form15.QRBand1.Height := 32;
+  Form15.qrmWert1.Lines.Clear;
+  Form15.qrpWert1.DataSet := DataModule2.tblAlphabetListe;
+  Form15.qrtWert1.DataSet := DataModule2.tblAlphabetListe;
+  Form15.qrtWert2.DataSet := DataModule2.tblAlphabetListe;
+  Form15.qrtWert1.DataField := 'namvorn';
+  Form15.qrtWert2.DataField := 'kn';
+  Form15.qrtWert1.Alignment := taLeftJustify;
+  Form15.qrtWert2.Alignment := taRightJustify;
+  Form15.qrtWert1.AutoSize := True;
+  Form15.qrtWert1.Font.Size := 8;
+  Form15.qrtWert2.Font.Size := 8;
+  Form15.qrtWert1.Left := 55;
+  Form15.qrtWert1.Width := 700;
+  Form15.qrtWert2.Left := 10;
+  Form15.qrtWert2.Width := 40;
+  Form15.qrlWert1.Caption := gStrWert1;
+  Form15.qrbWert1.Height := 32;
   if AArt = sbaBasisAhnen then
-    Form15.QRLabel3.Caption := 'Basis-Ahnen'
+    Form15.qrlWert3.Caption := 'Basis-Ahnen'
   else
-    Form15.QRLabel3.Caption := 'Spitzen-Ahnen';
+    Form15.qrlWert3.Caption := 'Spitzen-Ahnen';
   if gUntertitel <> '' then
-    Form15.QRLabel2.Caption := gUntertitel;
-  Form15.QuickRep1.Page.Columns := 1;
+    Form15.qrlWert2.Caption := gUntertitel;
+  Form15.qrpWert1.Page.Columns := 1;
 end;
 
 procedure TSpitzbasisAnsichtPort.FinalisiereBericht;
 begin
-  Form15.QRDBText1.Font.Size := 10;
-  Form15.QRDBText2.Font.Size := 10;
+  Form15.qrtWert1.Font.Size := 10;
+  Form15.qrtWert2.Font.Size := 10;
 end;
 
 procedure SpitzbasisDruckbefehlAusfuehren(AArt: TSpitzbasisArt);

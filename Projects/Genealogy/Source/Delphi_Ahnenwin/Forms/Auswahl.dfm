@@ -70,7 +70,7 @@ object AuswahlFrame: TAuswahlFrame
       OnClick = btnSuchenClick
     end
   end
-  object DBGrid1: TDBGrid
+  object dbgPersonen: TDBGrid
     Left = 28
     Top = 44
     Width = 740

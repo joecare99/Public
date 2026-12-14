@@ -76,12 +76,12 @@ end;
 
 procedure TGeschachtelteNachfahrenDatenPort.OeffneBerichtsdaten;
 begin
-  DataModule2.Table14.Open;
+  DataModule2.tblAusgabeZeilen.Open;
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.BereiteListenKontextVor;
 begin
-  Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
   Form1.aus1.Click;
   gModus := 'Schacht';
 end;
@@ -98,13 +98,13 @@ end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.PruefePersonenregister;
 begin
-  if Form1.PageControl1.PageCount <> 2 then
-    Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  if Form1.pagWert1.PageCount <> 2 then
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
 end;
 
 function TGeschachtelteNachfahrenAnsichtPort.HatAusgewaehltePerson: Boolean;
 begin
-  Result := Form1.StringGrid2.Cells[1, 0] <> '';
+  Result := Form1.BearbeitenFrame.grdKinder.Cells[1, 0] <> '';
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.ZeigeLeereAuswahl;
@@ -114,7 +114,7 @@ end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.ZeigeJahresfilter;
 begin
-  Form1.DBText1.Color := $FFFF;
+  Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.BereiteBerichtVor(
@@ -124,16 +124,16 @@ begin
   Form1.QRDefault;
   gStrWert1 := ATitel;
   gUntertitel := AUntertitel;
-  Form15.BereiteGeschachtelteNachfahrenVor(DataModule2.Table14,
+  Form15.BereiteGeschachtelteNachfahrenVor(DataModule2.tblAusgabeZeilen,
     ATitel, AUntertitel);
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.FinalisiereBericht(
   const AUntertitel: string);
 begin
-  Form15.QuickRep1.Page.Columns := 1;
+  Form15.qrpWert1.Page.Columns := 1;
   if AUntertitel <> '' then
-    Form15.QRLabel2.Caption := AUntertitel;
+    Form15.qrlWert2.Caption := AUntertitel;
 end;
 
 procedure GeschachtelteNachfahrenBefehlAusfuehren;

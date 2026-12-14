@@ -77,11 +77,11 @@ begin
   CheckEquals(38, FFrame.ComponentCount, '37 Controls und eine DataSource');
   Check(FFrame.FindComponent('grdPartner') = FFrame.grdPartner);
   CheckNull(FFrame.FindComponent('StringGrid3'));
-  CheckNotNull(FFrame.Label67, 'Verbindungs-Label');
-  CheckNotNull(FFrame.DBEdit35, 'DBEdits');
-  CheckNotNull(FFrame.DBComboBox1, 'Verbindungs-Kombo');
-  CheckNotNull(FFrame.ComboBox20, 'Ort-Kombo');
-  CheckNotNull(FFrame.ComboBox23, 'Quellen-Kombo');
+  CheckNotNull(FFrame.lblWert67, 'Verbindungs-Label');
+  CheckNotNull(FFrame.dbeHtag, 'DBEdits');
+  CheckNotNull(FFrame.dbcVerbind, 'Verbindungs-Kombo');
+  CheckNotNull(FFrame.cmbWert20, 'Ort-Kombo');
+  CheckNotNull(FFrame.cmbWert23, 'Quellen-Kombo');
 end;
 
 procedure TEheFrameTests.PruefeDBEdit(AEdit: TDBEdit; const AFeld: string);
@@ -94,42 +94,42 @@ procedure TEheFrameTests.TestLokaleDfmDatenbindungen;
 begin
   Check(FFrame.dscEhe.Owner = FFrame);
   CheckNull(FFrame.dscEhe.DataSet, 'DFM ohne externes DataSet');
-  PruefeDBEdit(FFrame.DBEdit35, 'Htag');
-  PruefeDBEdit(FFrame.DBEdit36, 'Hmonat');
-  PruefeDBEdit(FFrame.DBEdit37, 'Hjahr');
-  PruefeDBEdit(FFrame.DBEdit38, 'Trauz');
-  PruefeDBEdit(FFrame.DBEdit39, 'Satag');
-  PruefeDBEdit(FFrame.DBEdit41, 'Samonat');
-  PruefeDBEdit(FFrame.DBEdit45, 'Sajahr');
-  PruefeDBEdit(FFrame.DBEdit46, 'Satrauz');
-  PruefeDBEdit(FFrame.DBEdit61, 'Schtag');
-  PruefeDBEdit(FFrame.DBEdit62, 'Schmonat');
-  PruefeDBEdit(FFrame.DBEdit63, 'Schjahr');
-  Check(FFrame.DBComboBox1.DataSource = FFrame.dscEhe);
-  CheckEquals('Verbind', FFrame.DBComboBox1.DataField);
+  PruefeDBEdit(FFrame.dbeHtag, 'Htag');
+  PruefeDBEdit(FFrame.dbeHmonat, 'Hmonat');
+  PruefeDBEdit(FFrame.dbeHjahr, 'Hjahr');
+  PruefeDBEdit(FFrame.dbeTrauz, 'Trauz');
+  PruefeDBEdit(FFrame.dbeSatag, 'Satag');
+  PruefeDBEdit(FFrame.dbeSamonat, 'Samonat');
+  PruefeDBEdit(FFrame.dbeSajahr, 'Sajahr');
+  PruefeDBEdit(FFrame.dbeSatrauz, 'Satrauz');
+  PruefeDBEdit(FFrame.dbeSchtag, 'Schtag');
+  PruefeDBEdit(FFrame.dbeSchmonat, 'Schmonat');
+  PruefeDBEdit(FFrame.dbeSchjahr, 'Schjahr');
+  Check(FFrame.dbcVerbind.DataSource = FFrame.dscEhe);
+  CheckEquals('Verbind', FFrame.dbcVerbind.DataField);
 end;
 
 procedure TEheFrameTests.TestVerbindungsEintraege;
 begin
-  CheckEquals(4, FFrame.DBComboBox1.Items.Count);
-  CheckEquals('Eheschliessung', FFrame.DBComboBox1.Items[0]);
-  CheckEquals('andere Beziehung', FFrame.DBComboBox1.Items[3]);
+  CheckEquals(4, FFrame.dbcVerbind.Items.Count);
+  CheckEquals('Eheschliessung', FFrame.dbcVerbind.Items[0]);
+  CheckEquals('andere Beziehung', FFrame.dbcVerbind.Items[3]);
 end;
 
 procedure TEheFrameTests.TestOriginalCaptions;
 begin
-  CheckEquals('Art der Verbindung', FFrame.Label62.Caption);
-  CheckEquals('Kirche:', FFrame.Label36.Caption);
-  CheckEquals('Standesamt:', FFrame.Label51.Caption);
-  CheckEquals('Scheidung (Trennung)', FFrame.Label65.Caption);
-  CheckEquals('Trauzeugen', FFrame.Label38.Caption);
-  CheckEquals('Quelle', FFrame.Label54.Caption);
+  CheckEquals('Art der Verbindung', FFrame.lblArtderVerbindung.Caption);
+  CheckEquals('Kirche:', FFrame.lblKirche.Caption);
+  CheckEquals('Standesamt:', FFrame.lblStandesamt.Caption);
+  CheckEquals('Scheidung (Trennung)', FFrame.lblScheidungTrennung.Caption);
+  CheckEquals('Trauzeugen', FFrame.lblTrauzeugen.Caption);
+  CheckEquals('Quelle', FFrame.lblQuelle.Caption);
 end;
 
 procedure TEheFrameTests.TestSetzeTitel;
 begin
   FFrame.SetzeTitel('Verbindung(en) von : Mustermann Max');
-  CheckEquals('Verbindung(en) von : Mustermann Max', FFrame.Label67.Caption);
+  CheckEquals('Verbindung(en) von : Mustermann Max', FFrame.lblWert67.Caption);
 end;
 
 procedure TEheFrameTests.TestSetzeZeilen;
@@ -174,16 +174,16 @@ begin
   probe := TEheAktionenProbe.Create;
   aktionen := probe;
   FFrame.SetzeEheAktionen(aktionen);
-  FFrame.HjahrExit(FFrame.DBEdit37);
-  FFrame.SajahrExit(FFrame.DBEdit45);
-  FFrame.SchjahrExit(FFrame.DBEdit63);
-  FFrame.VerbindExit(FFrame.DBComboBox1);
-  FFrame.HeiratsortExit(FFrame.ComboBox20);
-  FFrame.StandesamtortExit(FFrame.ComboBox21);
-  FFrame.ScheidungsortExit(FFrame.ComboBox22);
-  FFrame.HeiratsquelleExit(FFrame.ComboBox23);
-  FFrame.StandesamtsquelleExit(FFrame.ComboBox24);
-  FFrame.ScheidungsquelleExit(FFrame.ComboBox25);
+  FFrame.HjahrExit(FFrame.dbeHjahr);
+  FFrame.SajahrExit(FFrame.dbeSajahr);
+  FFrame.SchjahrExit(FFrame.dbeSchjahr);
+  FFrame.VerbindExit(FFrame.dbcVerbind);
+  FFrame.HeiratsortExit(FFrame.cmbWert20);
+  FFrame.StandesamtortExit(FFrame.cmbWert21);
+  FFrame.ScheidungsortExit(FFrame.cmbWert22);
+  FFrame.HeiratsquelleExit(FFrame.cmbWert23);
+  FFrame.StandesamtsquelleExit(FFrame.cmbWert24);
+  FFrame.ScheidungsquelleExit(FFrame.cmbWert25);
   CheckEquals(1, probe.FeldAktionen[eaHjahrExit]);
   CheckEquals(1, probe.FeldAktionen[eaSajahrExit]);
   CheckEquals(1, probe.FeldAktionen[eaSchjahrExit]);
@@ -230,7 +230,7 @@ begin
   try
     Check(FFrame.VM = vm, 'Frame besitzt das VM');
     vm.AktionTexte.Melden(Self, 'Verbindung(en) von : Meyer Anna');
-    CheckEquals('Verbindung(en) von : Meyer Anna', FFrame.Label67.Caption);
+    CheckEquals('Verbindung(en) von : Meyer Anna', FFrame.lblWert67.Caption);
     vm.AktionZeilen.Melden(Self, nil);
   finally
     { Der Frame besitzt das VM - nicht zusaetzlich vm.Free aufrufen. }

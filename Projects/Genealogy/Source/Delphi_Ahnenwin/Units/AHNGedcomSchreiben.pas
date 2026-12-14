@@ -56,7 +56,7 @@ var
 begin
   //00550450: "Nachfahren-Datenbank (Gedcom)" anstossen.
   gStrTextWert26 := 'nachged';
-  text1 := Trim(Form1.StringGrid2.Cells[0, 1]);
+  text1 := Trim(Form1.BearbeitenFrame.grdKinder.Cells[0, 1]);
   if text1 = '' then
   begin
     ShowMessage('Keine Nachfahren gefunden.');
@@ -88,8 +88,8 @@ var
 
 begin
   //0054FC40: Nachfahren-Ausgabe in Gedcom via Table24 sammeln.
-  nummer := DataModule2.Table1Nummer.AsInteger;
-  DataModule2.Table1.IndexName := '';
+  nummer := DataModule2.tblPersonenNummer.AsInteger;
+  DataModule2.tblPersonen.IndexName := '';
   eingabeText := '1';
   gIntWert262 := 0;
   if not InputQuery('Nachfahren - Gedcom', 'Wieviele Generationen ? ', eingabeText) then
@@ -105,21 +105,21 @@ begin
   if gJahresFilter > 1 then
   begin
     text1 := jahrFilterText(gJahresFilter);
-    DataModule2.Table1.Filter := text1;
-    DataModule2.Table1.Filtered := True;
-    DataModule2.Table9.Filter := text1;
-    DataModule2.Table9.Filtered := True;
-    Form1.DBText1.Color := clYellow;
+    DataModule2.tblPersonen.Filter := text1;
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.tblPersonen6.Filter := text1;
+    DataModule2.tblPersonen6.Filtered := True;
+    Form1.BearbeitenFrame.dbtNummer.Color := clYellow;
   end;
-  DataModule2.Table1.FindKey([nummer]);
+  DataModule2.tblPersonen.FindKey([nummer]);
   generation := 1;
   zaehler := 1;
-  DataModule2.Table24.Open;
-  DataModule2.Table24.Close;
-  DataModule2.Table24.EmptyTable;
-  DataModule2.Table24.IndexName := 'laufNummer';
-  DataModule2.Table24.Open;
-  frontierListe := Code(DataModule2.Table1Nummer.AsInteger) + '*';
+  DataModule2.tblVorfahren.Open;
+  DataModule2.tblVorfahren.Close;
+  DataModule2.tblVorfahren.EmptyTable;
+  DataModule2.tblVorfahren.IndexName := 'laufNummer';
+  DataModule2.tblVorfahren.Open;
+  frontierListe := Code(DataModule2.tblPersonenNummer.AsInteger) + '*';
   naechsteListe := '';
   erledigteListe := '';
   stufennr := StrToInt(eingabeText);
@@ -133,55 +133,55 @@ begin
         for i := 1 to anzahl do
         begin
           schluessel := StrToInt(Copy(frontierListe, (i - 1) * 7 + 1, 6));
-          DataModule2.Table1.FindKey([schluessel]);
-          text1 := Code(DataModule2.Table1Nummer.AsInteger) + '*';
+          DataModule2.tblPersonen.FindKey([schluessel]);
+          text1 := Code(DataModule2.tblPersonenNummer.AsInteger) + '*';
           if Pos(text1, erledigteListe) = 0 then
           begin
             zaehler := zaehler + 1;
-            erledigteListe := erledigteListe + Code(DataModule2.Table1Nummer.AsInteger) + '*';
-            if DataModule2.Table5.RecordCount > 0 then
+            erledigteListe := erledigteListe + Code(DataModule2.tblPersonenNummer.AsInteger) + '*';
+            if DataModule2.tblEhen.RecordCount > 0 then
             begin
-              DataModule2.Table5.First;
-              while not DataModule2.Table5.EOF do
+              DataModule2.tblEhen.First;
+              while not DataModule2.tblEhen.EOF do
               begin
-                text1 := Code(DataModule2.Table5Epnum.AsInteger) + '*';
+                text1 := Code(DataModule2.tblEhenEpnum.AsInteger) + '*';
                 if Pos(text1, erledigteListe) = 0 then
                 begin
                   zaehler := zaehler + 1;
                   erledigteListe := erledigteListe +
-                    Code(DataModule2.Table5Epnum.AsInteger) + '*';
-                  text2 := UpperCase(DataModule2.Table1Geschlecht.AsString);
+                    Code(DataModule2.tblEhenEpnum.AsInteger) + '*';
+                  text2 := UpperCase(DataModule2.tblPersonenGeschlecht.AsString);
                   if text2 = 'M' then
                   begin
-                    DataModule2.Table9.IndexName := 'vat';
-                    schluessel := DataModule2.Table1Nummer.AsInteger;
-                    if DataModule2.Table9.FindKey([schluessel]) then
+                    DataModule2.tblPersonen6.IndexName := 'vat';
+                    schluessel := DataModule2.tblPersonenNummer.AsInteger;
+                    if DataModule2.tblPersonen6.FindKey([schluessel]) then
                     begin
                       repeat
                         naechsteListe := naechsteListe +
-                          Code(DataModule2.Table9Nummer.AsInteger) + '*';
-                        DataModule2.Table9.Next;
-                      until DataModule2.Table9.EOF or
-                        (DataModule2.Table9Vater.AsInteger <> schluessel);
+                          Code(DataModule2.tblPersonen6Nummer.AsInteger) + '*';
+                        DataModule2.tblPersonen6.Next;
+                      until DataModule2.tblPersonen6.EOF or
+                        (DataModule2.tblPersonen6Vater.AsInteger <> schluessel);
                     end;
                   end;
-                  text2 := UpperCase(DataModule2.Table1Geschlecht.AsString);
+                  text2 := UpperCase(DataModule2.tblPersonenGeschlecht.AsString);
                   if text2 = 'W' then
                   begin
-                    DataModule2.Table9.IndexName := 'mut';
-                    schluessel := DataModule2.Table1Nummer.AsInteger;
-                    if DataModule2.Table9.FindKey([schluessel]) then
+                    DataModule2.tblPersonen6.IndexName := 'mut';
+                    schluessel := DataModule2.tblPersonenNummer.AsInteger;
+                    if DataModule2.tblPersonen6.FindKey([schluessel]) then
                     begin
                       repeat
                         naechsteListe := naechsteListe +
-                          Code(DataModule2.Table9Nummer.AsInteger) + '*';
-                        DataModule2.Table9.Next;
-                      until DataModule2.Table9.EOF or
-                        (DataModule2.Table9Mutter.AsInteger <> schluessel);
+                          Code(DataModule2.tblPersonen6Nummer.AsInteger) + '*';
+                        DataModule2.tblPersonen6.Next;
+                      until DataModule2.tblPersonen6.EOF or
+                        (DataModule2.tblPersonen6Mutter.AsInteger <> schluessel);
                     end;
                   end;
                 end;
-                DataModule2.Table5.Next;
+                DataModule2.tblEhen.Next;
               end;
             end;
           end;
@@ -202,15 +202,15 @@ begin
     for i := 1 to anzahl do
     begin
       laufNummer := laufNummer + 1;
-      DataModule2.Table24.Append;
-      DataModule2.Table24Lfdn.AsInteger := laufNummer;
-      DataModule2.Table24Pp.AsInteger := laufNummer;
-      DataModule2.Table24Nummer.AsInteger :=
+      DataModule2.tblVorfahren.Append;
+      DataModule2.tblVorfahrenLfdn.AsInteger := laufNummer;
+      DataModule2.tblVorfahrenPp.AsInteger := laufNummer;
+      DataModule2.tblVorfahrenNummer.AsInteger :=
         StrToInt(Copy(erledigteListe, (i - 1) * 7 + 1, 6));
-      DataModule2.Table24.Post;
+      DataModule2.tblVorfahren.Post;
     end;
   end;
-  DataModule2.Table1.FindKey([nummer]);
+  DataModule2.tblPersonen.FindKey([nummer]);
   ShowMessage(IntToStr(generation - 1) + ' Generation(en) / ' +
     IntToStr(zaehler - 1) + ' Person(en) gefunden.');
 end;
@@ -229,9 +229,9 @@ var
   flag: Integer;
 begin
   //0054FA08: "Vorfahren-Datenbank (Gedcom)" anstossen.
-  text1 := Trim(Form1.Edit1.Text);
+  text1 := Trim(Form1.BearbeitenFrame.edtName.Text);
   if text1 = '' then
-    text1 := Trim(Form1.Edit2.Text);
+    text1 := Trim(Form1.BearbeitenFrame.edtVorname.Text);
   if text1 = '' then
   begin
     ShowMessage('Keine Vorfahren gefunden.');
@@ -242,8 +242,8 @@ begin
     gIntWert128 := 1;
     gStrTextWert26 := 'vorged';
     flag := 0;
-    Form1.vorf_erm2(StrToInt(Form1.DBText1.Field.AsString),
-      Form1.DBEdit7.Field.AsString, flag);
+    Form1.vorf_erm2(StrToInt(Form1.BearbeitenFrame.dbtNummer.Field.AsString),
+      Form1.BearbeitenFrame.dbeGeschlecht.Field.AsString, flag);
     if gIntWert128 = 0 then
     begin
       Form26.Close;
@@ -251,10 +251,10 @@ begin
     else
     begin
       gIntWert26 := 0;
-      Form1.SaveDialog1.FileName := '';
-      Form1.SaveDialog1.FilterIndex := 1;
-      Form1.SaveDialog1.DefaultExt := 'ged';
-      if Form1.SaveDialog1.Execute then
+      Form1.dlgWert1.FileName := '';
+      Form1.dlgWert1.FilterIndex := 1;
+      Form1.dlgWert1.DefaultExt := 'ged';
+      if Form1.dlgWert1.Execute then
       begin
         Form1.Refresh;
         Screen.Cursor := crHourGlass;
@@ -284,11 +284,11 @@ procedure TForm26.los;
 begin
   //0054F8B4: Speicher-Namen erfragen und dann die Gedcom-Ausgabe starten.
   gIntWert26 := 0;
-  Form1.SaveDialog1.DefaultExt := 'ged';
-  Form1.SaveDialog1.Filter := 'Gedcom-Dateien (*.ged)|*.ged';
-  Form1.SaveDialog1.Options := [ofOverwritePrompt];
-  Form1.SaveDialog1.FilterIndex := 1;
-  if Form1.SaveDialog1.Execute then
+  Form1.dlgWert1.DefaultExt := 'ged';
+  Form1.dlgWert1.Filter := 'Gedcom-Dateien (*.ged)|*.ged';
+  Form1.dlgWert1.Options := [ofOverwritePrompt];
+  Form1.dlgWert1.FilterIndex := 1;
+  if Form1.dlgWert1.Execute then
   begin
     Form1.Refresh;
     Screen.Cursor := crHourGlass;

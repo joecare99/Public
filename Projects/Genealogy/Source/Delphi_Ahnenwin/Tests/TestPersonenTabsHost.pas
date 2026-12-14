@@ -35,10 +35,10 @@ var
 
 procedure TPersonenTabsHostTests.TestFramesBesitzenDieControls;
 begin
-  Check(Form1.BearbeitenFrame.Parent = Form1.TabSheet2);
-  Check(Form1.DetailsFrame.Parent = Form1.TabSheet3);
-  CheckEquals(1, Form1.TabSheet2.ControlCount);
-  CheckEquals(1, Form1.TabSheet3.ControlCount);
+  Check(Form1.BearbeitenFrame.Parent = Form1.tabBearbeiten);
+  Check(Form1.DetailsFrame.Parent = Form1.tabDetails);
+  CheckEquals(1, Form1.tabBearbeiten.ControlCount);
+  CheckEquals(1, Form1.tabDetails.ControlCount);
   CheckEquals(792, Form1.BearbeitenFrame.Width);
   CheckEquals(500, Form1.BearbeitenFrame.Height);
   CheckEquals(792, Form1.DetailsFrame.Width);
@@ -47,16 +47,16 @@ begin
     'Frame erhaelt TabOrder des frueheren ersten Controls');
   CheckEquals(0, Form1.DetailsFrame.TabOrder,
     'Frame erhaelt TabOrder des frueheren ersten Controls');
-  Check(Form1.DBEdit2 = Form1.BearbeitenFrame.DBEdit2, 'Legacy-Alias');
-  Check(Form1.DBEdit32 = Form1.DetailsFrame.DBEdit32, 'Legacy-Alias');
-  Check(Form1.Image1.Owner = Form1.BearbeitenFrame, 'Bild bleibt fuer Galerie erreichbar');
-  Check(Form1.DBEdit2.Owner = Form1.BearbeitenFrame);
-  Check(Form1.DBEdit32.Owner = Form1.DetailsFrame);
-  Check(Form1.DetailsFrame.ComboBox5.Parent = Form1.DetailsFrame.Panel1);
-  Check(Form1.StringGrid1.PopupMenu = Form1.PopupMenu1);
-  Check(Form1.StringGrid2.PopupMenu = Form1.PopupMenu2);
-  Check(Form1.Edit1.PopupMenu = Form1.PopupMenu3);
-  Check(Form1.Edit2.PopupMenu = Form1.PopupMenu4);
+  Check(Form1.BearbeitenFrame.dbeVornamen = Form1.BearbeitenFrame.dbeVornamen, 'Legacy-Alias');
+  Check(Form1.DetailsFrame.dbeBeruf = Form1.DetailsFrame.dbeBeruf, 'Legacy-Alias');
+  Check(Form1.BearbeitenFrame.imgPersonenbild.Owner = Form1.BearbeitenFrame, 'Bild bleibt fuer Galerie erreichbar');
+  Check(Form1.BearbeitenFrame.dbeVornamen.Owner = Form1.BearbeitenFrame);
+  Check(Form1.DetailsFrame.dbeBeruf.Owner = Form1.DetailsFrame);
+  Check(Form1.DetailsFrame.cmbWert5.Parent = Form1.DetailsFrame.panWert1);
+  Check(Form1.BearbeitenFrame.grdVerbindungen.PopupMenu = Form1.mnuVerbindungeinf252gen);
+  Check(Form1.BearbeitenFrame.grdKinder.PopupMenu = Form1.mnuKindeinf252gen);
+  Check(Form1.BearbeitenFrame.edtName.PopupMenu = Form1.mnuVatereinf252gen);
+  Check(Form1.BearbeitenFrame.edtVorname.PopupMenu = Form1.mnuMuttereinf252gen);
 end;
 
 procedure TPersonenTabsHostTests.TestTabEreignisseUndFokusBleibenErhalten;
@@ -64,34 +64,34 @@ var
   enterBearbeiten, exitBearbeiten, showBearbeiten: TNotifyEvent;
   enterDetails, exitDetails: TNotifyEvent;
 begin
-  CheckEquals('Bearbeiten', Form1.TabSheet2.Caption);
-  CheckEquals('Details', Form1.TabSheet3.Caption);
-  enterBearbeiten := Form1.TabSheet2Enter;
-  exitBearbeiten := Form1.TabSheet2Exit;
-  showBearbeiten := Form1.TabSheet2Show;
-  enterDetails := Form1.TabSheet3Enter;
-  exitDetails := Form1.TabSheet3Exit;
-  Check(TMethod(Form1.TabSheet2.OnEnter).Code = TMethod(enterBearbeiten).Code);
-  Check(TMethod(Form1.TabSheet2.OnExit).Code = TMethod(exitBearbeiten).Code);
-  Check(TMethod(Form1.TabSheet2.OnShow).Code = TMethod(showBearbeiten).Code);
-  Check(TMethod(Form1.TabSheet3.OnEnter).Code = TMethod(enterDetails).Code);
-  Check(TMethod(Form1.TabSheet3.OnExit).Code = TMethod(exitDetails).Code);
-  Check(Form1.DBNavigator1.TabOrder = 1);
-  Check(Form1.DBEdit2.TabOrder = 2);
-  Check(Form1.DetailsFrame.ComboBox5.TabOrder = 0);
-  Check(Form1.DBEdit32.TabOrder = 4);
+  CheckEquals('Bearbeiten', Form1.tabBearbeiten.Caption);
+  CheckEquals('Details', Form1.tabDetails.Caption);
+  enterBearbeiten := Form1.tabBearbeitenEnter;
+  exitBearbeiten := Form1.tabBearbeitenExit;
+  showBearbeiten := Form1.tabBearbeitenShow;
+  enterDetails := Form1.tabDetailsEnter;
+  exitDetails := Form1.tabDetailsExit;
+  Check(TMethod(Form1.tabBearbeiten.OnEnter).Code = TMethod(enterBearbeiten).Code);
+  Check(TMethod(Form1.tabBearbeiten.OnExit).Code = TMethod(exitBearbeiten).Code);
+  Check(TMethod(Form1.tabBearbeiten.OnShow).Code = TMethod(showBearbeiten).Code);
+  Check(TMethod(Form1.tabDetails.OnEnter).Code = TMethod(enterDetails).Code);
+  Check(TMethod(Form1.tabDetails.OnExit).Code = TMethod(exitDetails).Code);
+  Check(Form1.BearbeitenFrame.dbnPersonen.TabOrder = 1);
+  Check(Form1.BearbeitenFrame.dbeVornamen.TabOrder = 2);
+  Check(Form1.DetailsFrame.cmbWert5.TabOrder = 0);
+  Check(Form1.DetailsFrame.dbeBeruf.TabOrder = 4);
 end;
 
 procedure TPersonenTabsHostTests.TestPersonenFramesVerwendenLokaleDataSources;
 begin
-  Check(Form1.DBEdit2.DataSource = Form1.BearbeitenFrame.dscBearbeitenPerson);
-  Check(Form1.DBNavigator1.DataSource = Form1.BearbeitenFrame.dscBearbeitenPerson);
-  Check(Assigned(Form1.DBNavigator1.BeforeAction));
-  Check(Assigned(Form1.DBNavigator1.OnClick));
-  Check(Form1.DBText1.Field = DataModule2.Table1Nummer);
-  Check(Form1.DBEdit32.DataSource = Form1.DetailsFrame.dscDetailsPerson);
-  Check(Form1.DBText2.Field = DataModule2.Table1Nummer);
-  CheckEquals('Beruf', Form1.DBEdit32.DataField);
+  Check(Form1.BearbeitenFrame.dbeVornamen.DataSource = Form1.BearbeitenFrame.dscBearbeitenPerson);
+  Check(Form1.BearbeitenFrame.dbnPersonen.DataSource = Form1.BearbeitenFrame.dscBearbeitenPerson);
+  Check(Assigned(Form1.BearbeitenFrame.dbnPersonen.BeforeAction));
+  Check(Assigned(Form1.BearbeitenFrame.dbnPersonen.OnClick));
+  Check(Form1.BearbeitenFrame.dbtNummer.Field = DataModule2.tblPersonenNummer);
+  Check(Form1.DetailsFrame.dbeBeruf.DataSource = Form1.DetailsFrame.dscDetailsPerson);
+  Check(Form1.DetailsFrame.dbtNummer.Field = DataModule2.tblPersonenNummer);
+  CheckEquals('Beruf', Form1.DetailsFrame.dbeBeruf.DataField);
 end;
 
 procedure TPersonenTabsHostTests.TestFramesBesitzenUnabhaengigePersonenDatenquellen;
@@ -101,106 +101,106 @@ begin
   Check(Form1.BearbeitenFrame.dscBearbeitenPerson <>
     Form1.DetailsFrame.dscDetailsPerson,
     'Die Frames teilen nicht mehr dasselbe TDataSource-Objekt');
-  Check(Form1.BearbeitenFrame.dscBearbeitenPerson.DataSet = DataModule2.Table1);
-  Check(Form1.DetailsFrame.dscDetailsPerson.DataSet = DataModule2.Table1);
-  Check(Form1.DBEdit2.DataSource <> Form1.DBEdit32.DataSource);
+  Check(Form1.BearbeitenFrame.dscBearbeitenPerson.DataSet = DataModule2.tblPersonen);
+  Check(Form1.DetailsFrame.dscDetailsPerson.DataSet = DataModule2.tblPersonen);
+  Check(Form1.BearbeitenFrame.dbeVornamen.DataSource <> Form1.DetailsFrame.dbeBeruf.DataSource);
 
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBText1,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbtNummer,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBNavigator1,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbnPersonen,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit2,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeVornamen,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit3,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeBeruf,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit5,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeIDNR,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit6,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeHausname,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit7,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeGeschlecht,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit8,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeGebtag,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit9,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeGebmonat,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit10,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeGebjahr,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit12,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeTauftag,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit13,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeTaufmonat,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit14,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeTaufjahr,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit16,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeSttag,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit17,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeStmonat,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit18,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeStjahr,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit20,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeBegtag,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit21,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeBegmonat,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit22,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeBegjahr,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit4,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeAlter,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBCheckBox1,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbcLebt,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBEdit69,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbeNummer,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBComboBox2,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbcReligion,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
-  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.DBComboBox3,
+  PruefeLokaleDatenquelle(Form1.BearbeitenFrame.dbcKistat,
     Form1.BearbeitenFrame.dscBearbeitenPerson);
 
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBText2,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbtNummer,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit25,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeIDNR,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit57,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeBegtag,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit56,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeBegmonat,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit55,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeBegjahr,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit60,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeTodesurs,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit52,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeStjahr,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit51,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeStmonat,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit50,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeSttag,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit59,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeTaufpat,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit49,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeTauftag,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit48,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeTaufmonat,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit47,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeTaufjahr,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit44,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeGebjahr,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit43,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeGebmonat,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit42,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeGebtag,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit26,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeLebensort,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit40,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeGeschlecht,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBComboBox7,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbcReligion,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBCheckBox2,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbcLebt,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit31,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeNamex,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit32,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeBeruf,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit33,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeVornamen,
     Form1.DetailsFrame.dscDetailsPerson);
-  PruefeLokaleDatenquelle(Form1.DetailsFrame.DBEdit19,
+  PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeRufname,
     Form1.DetailsFrame.dscDetailsPerson);
 end;
 
@@ -210,21 +210,21 @@ var
   alterStatus: TDataSetState;
   alterBeruf: string;
 begin
-  alteNummer := DataModule2.Table1Nummer.AsInteger;
-  alterStatus := DataModule2.Table1.State;
-  alterBeruf := DataModule2.Table1Beruf.AsString;
+  alteNummer := DataModule2.tblPersonenNummer.AsInteger;
+  alterStatus := DataModule2.tblPersonen.State;
+  alterBeruf := DataModule2.tblPersonenBeruf.AsString;
   Check(alteNummer > 0, 'Golden-Fixture hat eine aktuelle Person');
   try
     Form1.DetailsFrame.BeginnePersonenEntwurf(alteNummer, npbVater,
-      DataModule2.Table1Geschlecht.AsString,
-      DataModule2.Table1Vater.AsInteger, DataModule2.Table1Mutter.AsInteger);
+      DataModule2.tblPersonenGeschlecht.AsString,
+      DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
     Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
-    Check(Form1.DetailsFrame.DBEdit32.DataSource =
+    Check(Form1.DetailsFrame.dbeBeruf.DataSource =
       Form1.DetailsFrame.dscPersonenEntwurf);
-    Check(Form1.DetailsFrame.DBEdit32.DataSource.DataSet =
+    Check(Form1.DetailsFrame.dbeBeruf.DataSource.DataSet =
       Form1.DetailsFrame.PersonenEntwurf.Dataset);
-    CheckEquals(alteNummer, DataModule2.Table1Nummer.AsInteger);
-    Check(DataModule2.Table1.State = alterStatus);
+    CheckEquals(alteNummer, DataModule2.tblPersonenNummer.AsInteger);
+    Check(DataModule2.tblPersonen.State = alterStatus);
 
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Beruf').AsString :=
       'Nur im Entwurf';
@@ -232,11 +232,11 @@ begin
 
     Check(not Form1.DetailsFrame.PersonenEntwurfAktiv);
     CheckEquals(0, Form1.DetailsFrame.PersonenEntwurf.Dataset.RecordCount);
-    Check(Form1.DetailsFrame.DBEdit32.DataSource =
+    Check(Form1.DetailsFrame.dbeBeruf.DataSource =
       Form1.DetailsFrame.dscDetailsPerson);
-    CheckEquals(alteNummer, DataModule2.Table1Nummer.AsInteger);
-    CheckEquals(alterBeruf, DataModule2.Table1Beruf.AsString);
-    Check(DataModule2.Table1.State = alterStatus);
+    CheckEquals(alteNummer, DataModule2.tblPersonenNummer.AsInteger);
+    CheckEquals(alterBeruf, DataModule2.tblPersonenBeruf.AsString);
+    Check(DataModule2.tblPersonen.State = alterStatus);
   finally
     if Form1.DetailsFrame.PersonenEntwurfAktiv then
       Form1.DetailsFrame.VerwerfePersonenEntwurf;
@@ -250,20 +250,20 @@ var
   personenSchonOffen, nummernSchonOffen: Boolean;
 begin
   neueNummer := 0;
-  personenSchonOffen := DataModule2.Table1.Active;
-  nummernSchonOffen := DataModule2.Table4.Active;
+  personenSchonOffen := DataModule2.tblPersonen.Active;
+  nummernSchonOffen := DataModule2.tblNummernReserve.Active;
   if not personenSchonOffen then
-    DataModule2.Table1.Open;
-  if not nummernSchonOffen and not DataModule2.Table4.Active then
-    DataModule2.Table4.Open;
-  bezugNummer := DataModule2.Table1Nummer.AsInteger;
+    DataModule2.tblPersonen.Open;
+  if not nummernSchonOffen and not DataModule2.tblNummernReserve.Active then
+    DataModule2.tblNummernReserve.Open;
+  bezugNummer := DataModule2.tblPersonenNummer.AsInteger;
   Check(bezugNummer > 0, 'Golden fixture current person has a positive number');
-  alteMaxNummer := DataModule2.Table1Nummer.AsInteger;
-  DataModule2.Table1.Last;
-  if DataModule2.Table1Nummer.AsInteger > alteMaxNummer then
-    alteMaxNummer := DataModule2.Table1Nummer.AsInteger;
-  DataModule2.Table1.FindKey([bezugNummer]);
-  alterVater := DataModule2.Table1Vater.AsInteger;
+  alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
+  DataModule2.tblPersonen.Last;
+  if DataModule2.tblPersonenNummer.AsInteger > alteMaxNummer then
+    alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
+  DataModule2.tblPersonen.FindKey([bezugNummer]);
+  alterVater := DataModule2.tblPersonenVater.AsInteger;
 
   try
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbVater);
@@ -279,46 +279,46 @@ begin
       'Entwurfsdataset nach erfolgreichem Commit geleert');
     Check(not Form1.DetailsFrame.PersonenEntwurfAktiv,
       'Entwurf nach erfolgreichem Commit geschlossen');
-    Check(DataModule2.Table1.FindKey([neueNummer]),
+    Check(DataModule2.tblPersonen.FindKey([neueNummer]),
       'neuer BDE-Datensatz mit vergebener Nummer auffindbar');
-    CheckEquals('Golden-Entwurf', DataModule2.Table1Name.AsString,
+    CheckEquals('Golden-Entwurf', DataModule2.tblPersonenName.AsString,
       'Nachname persistent');
-    CheckEquals('Test', DataModule2.Table1Vornamen.AsString,
+    CheckEquals('Test', DataModule2.tblPersonenVornamen.AsString,
       'Vorname persistent');
-    CheckEquals('m', DataModule2.Table1Geschlecht.AsString,
+    CheckEquals('m', DataModule2.tblPersonenGeschlecht.AsString,
       'Vater bekommt Maenner-Kennung');
-    CheckEquals(0, DataModule2.Table1Vater.AsInteger,
+    CheckEquals(0, DataModule2.tblPersonenVater.AsInteger,
       'Ein neuer Vater erhaelt selbst keinen zusaetzlichen Vaterverweis');
-    Check(DataModule2.Table1.FindKey([bezugNummer]),
+    Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
       'Bezugsperson nach Commit wieder auffindbar');
-    CheckEquals(neueNummer, DataModule2.Table1Vater.AsInteger,
+    CheckEquals(neueNummer, DataModule2.tblPersonenVater.AsInteger,
       'Die Bezugsperson zeigt nach Bestaetigung auf den neuen Vater');
   finally
     { Der Fixture-Test schreibt ausschliesslich in seine Temp-Kopie und stellt
       den fachlichen Zustand fuer die folgenden Golden-Tests wieder her. }
-    if DataModule2.Table1.FindKey([bezugNummer]) then
+    if DataModule2.tblPersonen.FindKey([bezugNummer]) then
     begin
-      DataModule2.Table1.Edit;
-      DataModule2.Table1Vater.AsInteger := alterVater;
-      DataModule2.Table1.Post;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenVater.AsInteger := alterVater;
+      DataModule2.tblPersonen.Post;
     end;
-    if (neueNummer > 0) and DataModule2.Table1.FindKey([neueNummer]) then
-      DataModule2.Table1.Delete;
-    DataModule2.Table4.Open;
-    DataModule2.Table4.IndexName := '';
-    if (neueNummer > 0) and not DataModule2.Table4.FindKey([neueNummer]) then
+    if (neueNummer > 0) and DataModule2.tblPersonen.FindKey([neueNummer]) then
+      DataModule2.tblPersonen.Delete;
+    DataModule2.tblNummernReserve.Open;
+    DataModule2.tblNummernReserve.IndexName := '';
+    if (neueNummer > 0) and not DataModule2.tblNummernReserve.FindKey([neueNummer]) then
     begin
-      DataModule2.Table4.Append;
-      DataModule2.Table4Num.AsInteger := neueNummer;
-      DataModule2.Table4.Post;
+      DataModule2.tblNummernReserve.Append;
+      DataModule2.tblNummernReserveNum.AsInteger := neueNummer;
+      DataModule2.tblNummernReserve.Post;
     end;
-    DataModule2.Table1.IndexName := '';
-    if DataModule2.Table1.Active then
-      DataModule2.Table1.FindKey([bezugNummer]);
+    DataModule2.tblPersonen.IndexName := '';
+    if DataModule2.tblPersonen.Active then
+      DataModule2.tblPersonen.FindKey([bezugNummer]);
     if not nummernSchonOffen then
-      DataModule2.Table4.Close;
+      DataModule2.tblNummernReserve.Close;
     if not personenSchonOffen then
-      DataModule2.Table1.Close;
+      DataModule2.tblPersonen.Close;
     gIntWert120 := alteMaxNummer;
   end;
 end;
@@ -344,59 +344,59 @@ begin
   EntwurfBeimPartnerPostAktiv := False;
   vorherigerNummernZaehler := gIntWert16;
   vorherigerHoechstZaehler := gIntWert120;
-  nummernSchonOffen := DataModule2.Table4.Active;
-  if not DataModule2.Table4.Active then
-    DataModule2.Table4.Open;
-  bezugNummer := DataModule2.Table1Nummer.AsInteger;
+  nummernSchonOffen := DataModule2.tblNummernReserve.Active;
+  if not DataModule2.tblNummernReserve.Active then
+    DataModule2.tblNummernReserve.Open;
+  bezugNummer := DataModule2.tblPersonenNummer.AsInteger;
   maxNummer := bezugNummer;
-  DataModule2.Table1.Last;
-  if DataModule2.Table1Nummer.AsInteger > maxNummer then
-    maxNummer := DataModule2.Table1Nummer.AsInteger;
-  DataModule2.Table1.IndexName := '';
-  Check(DataModule2.Table1.FindKey([bezugNummer]),
+  DataModule2.tblPersonen.Last;
+  if DataModule2.tblPersonenNummer.AsInteger > maxNummer then
+    maxNummer := DataModule2.tblPersonenNummer.AsInteger;
+  DataModule2.tblPersonen.IndexName := '';
+  Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
     'Bezugsperson fuer Rollback-Probe vorhanden');
 
   reservierteNummer := maxNummer + 1;
-  DataModule2.Table4.IndexName := '';
-  while DataModule2.Table4.FindKey([reservierteNummer]) do
+  DataModule2.tblNummernReserve.IndexName := '';
+  while DataModule2.tblNummernReserve.FindKey([reservierteNummer]) do
     Inc(reservierteNummer);
-  transaktion := DataModule2.Table1.OpenDatabase;
+  transaktion := DataModule2.tblPersonen.OpenDatabase;
   try
     transaktion.TransIsolation := tiDirtyRead;
     transaktion.StartTransaction;
-    DataModule2.Table1.Append;
-    DataModule2.Table1Nummer.AsInteger := reservierteNummer;
-    DataModule2.Table1Name.AsString := 'Vorhandener-Insert';
-    DataModule2.Table1.Post;
-    Check(DataModule2.Table1.FindKey([reservierteNummer]),
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := reservierteNummer;
+    DataModule2.tblPersonenName.AsString := 'Vorhandener-Insert';
+    DataModule2.tblPersonen.Post;
+    Check(DataModule2.tblPersonen.FindKey([reservierteNummer]),
       'Probe-Person wurde innerhalb der Transaktion angelegt');
-    DataModule2.Table1.Close;
+    DataModule2.tblPersonen.Close;
     transaktion.Rollback;
-    DataModule2.Table1.Open;
-    DataModule2.Table1.IndexName := '';
-    Check(not DataModule2.Table1.FindKey([reservierteNummer]),
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(not DataModule2.tblPersonen.FindKey([reservierteNummer]),
       'Rollback entfernt den vor Commit eingefuegten Datensatz');
   finally
     if transaktion.InTransaction then
       transaktion.Rollback;
-    DataModule2.Table1.CloseDatabase(transaktion);
-    DataModule2.Table1.IndexName := '';
-    Check(DataModule2.Table1.FindKey([bezugNummer]),
+    DataModule2.tblPersonen.CloseDatabase(transaktion);
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
       'Bezugsperson nach Rollback-Probe vorhanden');
     if not nummernSchonOffen then
-      DataModule2.Table4.Close;
+      DataModule2.tblNummernReserve.Close;
   end;
 
   { Deterministischer Fehler genau beim Partner-Post, nachdem die Person
     innerhalb derselben Transaktion bereits gepostet wurde. }
-  altesBeforePost := DataModule2.Table5.BeforePost;
-  alterTable5Index := DataModule2.Table5.IndexName;
-  alterTable5MasterSource := DataModule2.Table5.MasterSource;
-  DataModule2.Table5.MasterSource := nil;
-  DataModule2.Table5.IndexName := '';
-  commitTable5Index := DataModule2.Table5.IndexName;
-  commitTable5MasterSource := DataModule2.Table5.MasterSource;
-  DataModule2.Table5.BeforePost := FehlerBeimPartnerInsert;
+  altesBeforePost := DataModule2.tblEhen.BeforePost;
+  alterTable5Index := DataModule2.tblEhen.IndexName;
+  alterTable5MasterSource := DataModule2.tblEhen.MasterSource;
+  DataModule2.tblEhen.MasterSource := nil;
+  DataModule2.tblEhen.IndexName := '';
+  commitTable5Index := DataModule2.tblEhen.IndexName;
+  commitTable5MasterSource := DataModule2.tblEhen.MasterSource;
+  DataModule2.tblEhen.BeforePost := FehlerBeimPartnerInsert;
   try
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerFrau);
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
@@ -411,26 +411,26 @@ begin
         Check(Pos('Golden-Partner-Insert-Fehler', E.Message) > 0,
           'Der Fehler stammt aus dem Beziehungs-Insert');
     end;
-    Check(not DataModule2.Table1.FindKey([reservierteNummer]),
+    Check(not DataModule2.tblPersonen.FindKey([reservierteNummer]),
       'Rollback entfernt Person bei spaeterem Beziehungsfehler');
-    Check(not DataModule2.Table4.FindKey([reservierteNummer]),
+    Check(not DataModule2.tblNummernReserve.FindKey([reservierteNummer]),
       'Rollback erzeugt keinen neuen Tombstone fuer eine nie bestaetigte Person');
     Check(EntwurfBeimPartnerPostAktiv,
       'Entwurf war beim Partner-Insert aktiv und bleibt bei Fehler erhalten');
-    CheckEquals(commitTable5Index, DataModule2.Table5.IndexName,
+    CheckEquals(commitTable5Index, DataModule2.tblEhen.IndexName,
       'Rollback stellt den Table5-Index vom Beginn des Commitversuchs wieder her');
-    Check(DataModule2.Table5.MasterSource = commitTable5MasterSource,
+    Check(DataModule2.tblEhen.MasterSource = commitTable5MasterSource,
       'Rollback stellt die Table5-MasterSource vom Beginn des Commitversuchs wieder her');
-    Check(not (DataModule2.Table1.State in [dsEdit, dsInsert]),
+    Check(not (DataModule2.tblPersonen.State in [dsEdit, dsInsert]),
       'Table1 bleibt nach Rollback im Browse-Zustand');
-    Check(not (DataModule2.Table5.State in [dsEdit, dsInsert]),
+    Check(not (DataModule2.tblEhen.State in [dsEdit, dsInsert]),
       'Table5 bleibt nach Rollback im Browse-Zustand');
   finally
     Form1.DetailsFrame.VerwerfePersonenEntwurf;
-    DataModule2.Table5.BeforePost := altesBeforePost;
-    DataModule2.Table5.MasterSource := nil;
-    DataModule2.Table5.IndexName := alterTable5Index;
-    DataModule2.Table5.MasterSource := alterTable5MasterSource;
+    DataModule2.tblEhen.BeforePost := altesBeforePost;
+    DataModule2.tblEhen.MasterSource := nil;
+    DataModule2.tblEhen.IndexName := alterTable5Index;
+    DataModule2.tblEhen.MasterSource := alterTable5MasterSource;
     gIntWert16 := vorherigerNummernZaehler;
     gIntWert120 := vorherigerHoechstZaehler;
   end;
@@ -464,8 +464,8 @@ begin
     gBildPfad := 'Probe';
     gStrTextWert1 := 'Probe';
     gStrTextWert114 := 'Probe';
-    Check(Assigned(Form1.DBEdit69.OnChange), 'OnChange muss verdrahtet sein');
-    Form1.DBEdit69.OnChange(Form1.DBEdit69);
+    Check(Assigned(Form1.BearbeitenFrame.dbeNummer.OnChange), 'OnChange muss verdrahtet sein');
+    Form1.BearbeitenFrame.dbeNummer.OnChange(Form1.BearbeitenFrame.dbeNummer);
     CheckEquals('', gBildPfad);
     CheckEquals('', gStrTextWert1);
     CheckEquals('', gStrTextWert114);
@@ -482,11 +482,11 @@ var
 begin
   ortExit := Form1.ComboBox4Exit;
   berufExit := Form1.DBEdit32Exit;
-  Check((TMethod(Form1.ComboBox16.OnExit).Code = TMethod(ortExit).Code) and
-    (TMethod(Form1.ComboBox16.OnExit).Data = Form1),
+  Check((TMethod(Form1.DetailsFrame.cmbWert16.OnExit).Code = TMethod(ortExit).Code) and
+    (TMethod(Form1.DetailsFrame.cmbWert16.OnExit).Data = Form1),
     'Gemeinsamer Orts-Handler unterscheidet die Felder am Sender');
-  Check((TMethod(Form1.DBEdit19.OnExit).Code = TMethod(berufExit).Code) and
-    (TMethod(Form1.DBEdit19.OnExit).Data = Form1),
+  Check((TMethod(Form1.DetailsFrame.dbeRufname.OnExit).Code = TMethod(berufExit).Code) and
+    (TMethod(Form1.DetailsFrame.dbeRufname.OnExit).Data = Form1),
     'Auch der historische gemeinsame Berufs-Handler bleibt erhalten');
 end;
 

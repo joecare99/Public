@@ -50,14 +50,14 @@ procedure TOrtslistenDruckPort.BereiteOrtsabfrageVor(AArt: TOrtslistenArt;
 begin
   if AArt in [olaOrteFuerName, olaOrteFuerAllePersonen] then
   begin
-    Form1.PageControl1.ActivePage := Form1.TabSheet2;
-    APersonNummer := DataModule2.Table1Nummer.AsInteger;
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    APersonNummer := DataModule2.tblPersonenNummer.AsInteger;
     Form1.aus1Click(nil);
     Form1.speich1;
     if AArt = olaOrteFuerAllePersonen then
       AName := '';
     if AArt = olaOrteFuerName then
-      AName := Form1.ComboBox4.Text;
+      AName := Form1.BearbeitenFrame.cmbWert4.Text;
   end
   else
   begin
@@ -69,7 +69,7 @@ begin
     begin
       AName := 'Namensliste f' + #252 + 'r den Ort';
       Form1.speich1;
-      Form1.PageControl1.ActivePage := Form1.TabSheet2;
+      Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
       Form1.aus1Click(nil);
     end;
     APersonNummer := 0;
@@ -81,7 +81,7 @@ procedure TOrtslistenDruckPort.BereiteAllePersonenMenuebefehlVor(
 begin
   if AArt in [olaOrteFuerAllePersonen, olaNamenFuerAllePersonen] then
   begin
-    Form1.PageControl1.ActivePage := Form1.TabSheet2;
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
     Form1.aus1Click(nil);
   end;
 end;
@@ -119,7 +119,7 @@ end;
 procedure TOrtslistenDruckPort.StelleBezugspersonWiederHer(
   APersonNummer: Integer);
 begin
-  DataModule2.Table1.FindKey([APersonNummer]);
+  DataModule2.tblPersonen.FindKey([APersonNummer]);
 end;
 
 function TOrtslistenDruckPort.FrageOrt(const ATitel: string;
@@ -131,8 +131,8 @@ end;
 procedure TOrtslistenDruckPort.AktualisiereHostNachAbfrage;
 begin
   Form1.Refresh;
-  if Form1.PageControl1.PageCount <> 2 then
-    Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  if Form1.pagWert1.PageCount <> 2 then
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
 end;
 
 procedure TOrtslistenDruckPort.SetzeDruckkontext(AModus: TOrtslistenModus;
@@ -178,7 +178,7 @@ end;
 function TOrtslistenDruckPort.NamenslistenSpalten: Integer;
 begin
   Result := 3;
-  if Form16.Button5.Caption = 'A 4' then
+  if Form16.btnA3.Caption = 'A 4' then
     Result := 4;
 end;
 

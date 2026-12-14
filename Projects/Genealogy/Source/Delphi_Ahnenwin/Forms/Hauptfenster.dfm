@@ -12,7 +12,7 @@ object Form1: TForm1
   Font.Name = 'MS Sans Serif'
   Font.Style = []
   KeyPreview = True
-  Menu = MainMenu1
+  Menu = mnuDatei
   OldCreateOrder = False
   Position = poScreenCenter
   OnActivate = FormActivate
@@ -23,13 +23,13 @@ object Form1: TForm1
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 0
     Top = 3
     Width = 791
     Height = 1
   end
-  object Label9: TLabel
+  object lblBeruf: TLabel
     Left = 11
     Top = 184
     Width = 29
@@ -42,7 +42,7 @@ object Form1: TForm1
     Font.Style = []
     ParentFont = False
   end
-  object Label14: TLabel
+  object lblGeb: TLabel
     Left = 12
     Top = 275
     Width = 24
@@ -55,7 +55,7 @@ object Form1: TForm1
     Font.Style = []
     ParentFont = False
   end
-  object SpeedButton1: TSpeedButton
+  object sbtWert1: TSpeedButton
     Left = 648
     Top = 2
     Width = 23
@@ -75,12 +75,12 @@ object Form1: TForm1
       93337FFFF7737777733300000033333333337777773333333333}
     NumGlyphs = 2
   end
-  object PageControl1: TPageControl
+  object pagWert1: TPageControl
     Left = 0
     Top = 0
     Width = 792
     Height = 546
-    ActivePage = TabSheet2
+    ActivePage = tabBearbeiten
     Align = alClient
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -91,12 +91,12 @@ object Form1: TForm1
     TabIndex = 1
     TabOrder = 0
     TabStop = False
-    OnExit = PageControl1Exit
-    object TabSheet1: TTabSheet
+    OnExit = pagWert1Exit
+    object tabAuswahl: TTabSheet
       Caption = 'Auswahl'
-      OnExit = TabSheet1Exit
-      OnMouseDown = TabSheet1MouseDown
-      OnShow = TabSheet1Show
+      OnExit = tabAuswahlExit
+      OnMouseDown = tabAuswahlMouseDown
+      OnShow = tabAuswahlShow
       object AuswahlFrame: TAuswahlFrame
         Left = 0
         Top = 0
@@ -105,12 +105,12 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet2: TTabSheet
+    object tabBearbeiten: TTabSheet
       Caption = 'Bearbeiten'
       ImageIndex = 1
-      OnEnter = TabSheet2Enter
-      OnExit = TabSheet2Exit
-      OnShow = TabSheet2Show
+      OnEnter = tabBearbeitenEnter
+      OnExit = tabBearbeitenExit
+      OnShow = tabBearbeitenShow
       object BearbeitenFrame: TBearbeitenFrame
         Left = 0
         Top = 0
@@ -119,11 +119,11 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet3: TTabSheet
+    object tabDetails: TTabSheet
       Caption = 'Details'
       ImageIndex = 2
-      OnEnter = TabSheet3Enter
-      OnExit = TabSheet3Exit
+      OnEnter = tabDetailsEnter
+      OnExit = tabDetailsExit
       object DetailsFrame: TDetailsFrame
         Left = 0
         Top = 0
@@ -132,12 +132,12 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet4: TTabSheet
+    object tabEhenua: TTabSheet
       Caption = 'Ehen u.a.'
       ImageIndex = 3
-      OnEnter = TabSheet4Enter
-      OnExit = TabSheet4Exit
-      OnShow = TabSheet4Show
+      OnEnter = tabEhenuaEnter
+      OnExit = tabEhenuaExit
+      OnShow = tabEhenuaShow
       object EheFrame: TEheFrame
         Left = 0
         Top = 0
@@ -146,10 +146,10 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet5: TTabSheet
+    object tabGeschwister: TTabSheet
       Caption = 'Geschwister'
       ImageIndex = 4
-      OnEnter = TabSheet5Enter
+      OnEnter = tabGeschwisterEnter
       object GeschwisterFrame: TGeschwisterFrame
         Left = 0
         Top = 0
@@ -158,10 +158,10 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet6: TTabSheet
+    object tabText: TTabSheet
       Caption = 'Text'
       ImageIndex = 5
-      OnEnter = TabSheet6Enter
+      OnEnter = tabTextEnter
       object TextFrame: TTextFrame
         Left = 0
         Top = 0
@@ -170,13 +170,13 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet7: TTabSheet
+    object tabWert7: TTabSheet
       ImageIndex = 6
       ParentShowHint = False
       ShowHint = True
       TabVisible = False
-      OnEnter = TabSheet7Enter
-      OnMouseDown = TabSheet7MouseDown
+      OnEnter = tabWert7Enter
+      OnMouseDown = tabWert7MouseDown
       object SucheFrame: TSucheFrame
         Left = 0
         Top = 0
@@ -185,10 +185,10 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet8: TTabSheet
+    object tabAdresse: TTabSheet
       Caption = 'Adresse'
       ImageIndex = 7
-      OnEnter = TabSheet8Enter
+      OnEnter = tabAdresseEnter
       object AdresseFrame: TAdresseFrame
         Left = 0
         Top = 0
@@ -197,11 +197,11 @@ object Form1: TForm1
         TabOrder = 0
       end
     end
-    object TabSheet9: TTabSheet
+    object tabBilder: TTabSheet
       Caption = 'Bilder'
       ImageIndex = 8
-      OnExit = TabSheet9Exit
-      OnShow = TabSheet9Show
+      OnExit = tabBilderExit
+      OnShow = tabBilderShow
       object BilderGalerie: TBilderGalerieFrame
         Left = 0
         Top = 0
@@ -211,7 +211,7 @@ object Form1: TForm1
       end
     end
   end
-  object MainMenu1: TMainMenu
+  object mnuDatei: TMainMenu
     Left = 712
     Top = 220
     object Datei1: TMenuItem
@@ -751,14 +751,14 @@ object Form1: TForm1
       end
     end
   end
-  object SaveDialog1: TSaveDialog
+  object dlgWert1: TSaveDialog
     Filter = 
       'Gedcom-Dateien (*.ged)|*.ged|Textdateien (*.txt)|*.txt|Sicherung' +
       's-Dateien (*.hej)|*.hej'
     Left = 560
     Top = 221
   end
-  object OpenDialog1: TOpenDialog
+  object dlgWert12: TOpenDialog
     Filter = 
       'AHNEN-Dateien|ahnen.dbf|OSB-Dateien|kibu.dbf|Gedcom-Dateien|*.ge' +
       'd|Text-Dateien|*.txt|Sicherungs-Datei|*.hej|Bilder '#252'bernehmen|*.' +
@@ -766,8 +766,8 @@ object Form1: TForm1
     Left = 592
     Top = 221
   end
-  object PopupMenu1: TPopupMenu
-    OnPopup = PopupMenu1Popup
+  object mnuVerbindungeinf252gen: TPopupMenu
+    OnPopup = mnuVerbindungeinf252genPopup
     Left = 672
     Top = 187
     object Verbindungeinfgen1: TMenuItem
@@ -779,8 +779,8 @@ object Form1: TForm1
       OnClick = Verbindunglschen1Click
     end
   end
-  object PopupMenu2: TPopupMenu
-    OnPopup = PopupMenu2Popup
+  object mnuKindeinf252gen: TPopupMenu
+    OnPopup = mnuKindeinf252genPopup
     Left = 704
     Top = 187
     object Kindereinfgen1: TMenuItem
@@ -794,8 +794,8 @@ object Form1: TForm1
       OnClick = Kinderentfernen1Click
     end
   end
-  object PopupMenu3: TPopupMenu
-    OnPopup = PopupMenu3Popup
+  object mnuVatereinf252gen: TPopupMenu
+    OnPopup = mnuVatereinf252genPopup
     Left = 640
     Top = 220
     object Vatereinfgen1: TMenuItem
@@ -807,8 +807,8 @@ object Form1: TForm1
       OnClick = Vaterentfernen1Click
     end
   end
-  object PopupMenu4: TPopupMenu
-    OnPopup = PopupMenu4Popup
+  object mnuMuttereinf252gen: TPopupMenu
+    OnPopup = mnuMuttereinf252genPopup
     Left = 672
     Top = 220
     object Muttereinfgen1: TMenuItem
@@ -820,7 +820,7 @@ object Form1: TForm1
       OnClick = Mutterentfernen1Click
     end
   end
-  object PrintDialog1: TPrintDialog
+  object dlgWert13: TPrintDialog
     Left = 608
     Top = 184
   end
@@ -828,16 +828,16 @@ object Form1: TForm1
     Left = 520
     Top = 216
   end
-  object Query1: TQuery
-    DataSource = DataModule2.DataSource1
+  object qryWert1: TQuery
+    DataSource = DataModule2.dscPersonen
     Left = 544
     Top = 184
   end
-  object DataSource1: TDataSource
+  object dscPersonen: TDataSource
     Left = 512
     Top = 184
   end
-  object DataSource2: TDataSource
+  object dscOrtAbkuerzungen: TDataSource
     DataSet = lfbh2
     Left = 673
     Top = 156
@@ -954,7 +954,7 @@ object Form1: TForm1
       Size = 4
     end
   end
-  object DataSource4: TDataSource
+  object dscNummernReserve: TDataSource
     DataSet = Repso2
     Left = 593
     Top = 156

@@ -185,6 +185,23 @@ Zum Abschluss folgten am 2026-12-08 die sechs kleinen Dialoge:
 
 Am 2026-12-08 wurden zusaetzlich alle komponentenbezogenen Eventnamen der 18 O3-Formulare nach dem Elementnamen umbenannt: DFM-Bindungen, published-Deklarationen, Implementationen und der direkte Aufruf Form20.BitBtn1Click -> Form20.bbtFertigClick in AHNHauptfenster.pas. Historische Adress-/Offset-Kommentare mit den Altnamen bleiben bewusst erhalten. Der neue Gate-Fall TestEventnamenFolgenElementnamen prueft alle 18 DFMs zeilenweise; checkevents.py bleibt 0/0.
 
+**O3-Abschluss (2026-12-14):** Alle uebrigen Anwendungsforms tragen sprechende Namen (837 Komponenten in 28 Forms). Die Regeln gelten unveraendert: Typpraefix + Caption/DataField, bei fehlender Semantik `WertN`, komponentenbezogene Handler = Elementname + EventSuffix. Die neun ungenutzten QR/WPPDF/Login/Password-Ressourcen sind ausgenommen. Fremdqualifizierte Zugriffe wurden instanz- und klassenbezogen mitgezogen (`Form9.`, `TForm9.`, `Form27.`, `DataModule2.`), `FindComponent`-Strings angepasst und die Legacy-Aliase des Hosts sind am selben Tag im W3o-Rest vollstaendig entfernt. Zwei Stellen leiten die Slotnummer weiter aus dem Control-Namen ab (`TBilderGalerieFrame.BildAngeklickt`, Test-Helper `BildSlot`) und wurden auf `imgGalerie`/`imgWertN` umgestellt. Der Gate `TestKeineKryptischenKomponentennamen` prueft alle Anwendungs-DFMs; `TestEventnamenFolgenElementnamen` bleibt auf die 18 Pilotformulare begrenzt, weil mehrere Controls legitimately denselben Handler teilen. `tests.cmd`: 280 Unit-Tests + 48 Golden, 0 Fehler; StreamCheck 49/49; statische Checks 0/0.
+
+**W3o (2026-12-14):** Die 38 BDE-Tabellen und ihre 38 DataSources im Datenmodul tragen fachliche Entitaetsnamen (`tblPersonen`, `tblEhen`, `tblOrte`, `tblVorfahren`, `tblAdoptionen`, `tblPaare`, `tblGedcomQuellen`, `tblBerufe`, `tblHofnamen`, …). Gleiche physische Dateien behalten die Entitaet und unterscheiden sich durch ein Instanz-Suffix (`tblPersonen2`..`tblPersonen7`, `tblEhen2`..`tblEhen4`). Die 623 Feldkomponenten folgen dem Tabellennamen (`Table1Nummer` → `tblPersonenNummer`). `TableName`, `IndexName` und `FieldName` sind Datenmodell und bleiben unveraendert; nur die Delphi-Bezeichner wurden mechanisch ersetzt. Der Gate `TestFachlicheTabellennamen` in `Tests/TestKomponentenNamen.pas` schreibt dies fest.
+
+**W3o-Rest (2026-12-14):** Danach sind auch die 140 Legacy-Control-Aliase im
+Host entfernt. Die Alias-Felder waren keine DFM-Komponenten, sondern wurden in
+den `Verdrahte*Frame`-Routinen auf Frame-Controls gesetzt; alle Verwendungen
+(inklusive `Form1.<Alias>` in zwölf weiteren Units und sechs Tests) zeigen jetzt
+direkt auf das Frame, z. B. `Form1.StringGrid5` → `Form1.BearbeitenFrame.grdListe`,
+`Form1.DBEdit1` → `Form1.AdresseFrame.dbeTelefon`, `Form1.StringGrid3` →
+`Form1.EheFrame.grdPartner`. Die Offset-Kommentare der ehemaligen Deklarationen
+bleiben als `//… [Alias X → Frame.Y]` im Host. Handler-Namen (`DBEdit1Exit`,
+`StringGrid3Click` …) und historische Kommentarzitate bleiben unveraendert.
+Der Gate `TestKeineLegacyAliase` in `Tests/TestKomponentenNamen.pas` verlangt,
+dass weder Deklarationen/Zuweisungen noch `Form1.<Alias>`-Zugriffe im Code
+auftauchen; `tests.cmd`: **282 Unit-Tests + 48 Golden, 0 Fehler**.
+
 ## 3. MVVM-inspirierte Aufgabentrennung
 
 Das ist eine Rollenverteilung, kein MVVM-Framework. VCL-Events und bestehende
@@ -334,8 +351,9 @@ mit dem Leerzeichen auch bei leerem Vornamen). Der Host bindet die vorhandene
 `DataField`-Werte in `VerdrahteAdresseFrame`; die BDE-Pfade
 `TabSheet7Enter`, `DBGrid2DblClick` und `ComboBox4Exit` bleiben als
 adresskompatible Wrapper. `DBGrid2` (//488), `DBEdit1` (//7FC) und
-`ComboBox26` (//8AC) bleiben als Aliase im Host, weil sie aus weiteren
-Units bzw. Host-Handlern angesprochen werden. `Tests/TestSuche.pas` (fünf),
+`ComboBox26` (//8AC) waren bis zum W3o-Rest Aliase im Host; die Zugriffe aus
+weiteren Units und Host-Handlern laufen jetzt direkt über `SucheFrame.grdSuchtreffer`,
+`AdresseFrame.dbeTelefon` und `AdresseFrame.cmbAdressort`. `Tests/TestSuche.pas` (fünf),
 `Tests/TestAdresse.pas` (sechs), `Tests/TestSucheHost.pas` (drei) und
 `Tests/TestAdresseHost.pas` (drei) sichern DFM, Datenbindung, Titelregeln
 und Wrapper-Verdrahtung. Der echte `TabSheet7Enter` wird im Golden-Rumpf
@@ -439,8 +457,9 @@ Titel `Adresse von: <UPPERCASE-Name> <Vorname>` und meldet ihn über
 zurück über `TAdresseFrame.OrtExitEreignisse` →
 `TAdresseViewModel.AktionOrtExits` → `Form1.ComboBox4Exit`, mit der
 Ort-Kombo als Sender. Die DataSource1/DataField-Injektion bleibt wie
-bisher ausdrücklich beim Host (querverweisende Aliase `DBEdit1`,
-`ComboBox26`). Nur `AHNAdresseVerdrahtung.pas` kennt alle drei Seiten.
+bisher ausdrücklich beim Host; die querverweisenden Aliase `DBEdit1` und
+`ComboBox26` sind im W3o-Rest durch direkte `AdresseFrame`-Zugriffe ersetzt.
+Nur `AHNAdresseVerdrahtung.pas` kennt alle drei Seiten.
 `TAdresseFrame.Destroy` bestellt sich von der Titel-Aktionsliste ab,
 das ViewModel von beiden fremden Listen; `TForm1.Destroy` gibt
 `FAdresseTitel` nach `inherited Destroy` frei. Drei neue Fälle in
@@ -734,8 +753,8 @@ und `Form3` sind davon nicht betroffen.
 Das Host-Gate prüft zusätzlich die Tab-Ereignisse, Originalmaße 792×500,
 Tab-Order, Popupmenüs, beide unabhängigen lokalen DataSources und die
 `DBEdit69.OnChange`-Rücksetzung; StreamCheck streamt die beiden
-Frame-Ressourcen separat. Ein eigenes ViewModel und der Abbau der
-Legacy-Control-Aliase sind Folgearbeiten. Die erkannte Ansichtsaufteilung ist
+Frame-Ressourcen separat. Ein eigenes ViewModel ist Folgearbeit; die Legacy-Control-Aliase sind im
+W3o-Rest entfernt. Die erkannte Ansichtsaufteilung ist
 Normalansicht mit Bild, Sprung-/Ergebnisliste und Adoptiveltern-Auswahl
 (`Query1`/`DBGrid3`); die Query-DataSource ist nicht die Personen-DataSource.
 

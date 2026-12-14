@@ -84,7 +84,7 @@ begin
   Result := True;
   AOptionen := [];
   ADuplikatFilter := '';
-  Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
   Form1.aus1Click(nil);
   Form1.speich1;
 
@@ -131,24 +131,24 @@ procedure TPersonenlistenAnsichtPort.BereiteFortschrittVor(
   APersonenlistenArt: TPersonenlistenArt);
 begin
   if APersonenlistenArt = plaEinzelpersonen then
-    Form1.Label19.Caption := 'Einzelpers.ermitt. '
+    Form1.BearbeitenFrame.lblWert19.Caption := 'Einzelpers.ermitt. '
   else
-    Form1.Label19.Caption := 'Mehrfach-Eintr.ermitt. ';
+    Form1.BearbeitenFrame.lblWert19.Caption := 'Mehrfach-Eintr.ermitt. ';
   Form1.lab18ein;
-  Form1.StringGrid5.RowCount := 1;
-  Form1.StringGrid5.Cells[1, 0] := 'Einzelpersonen';
+  Form1.BearbeitenFrame.grdListe.RowCount := 1;
+  Form1.BearbeitenFrame.grdListe.Cells[1, 0] := 'Einzelpersonen';
 end;
 
 procedure TPersonenlistenAnsichtPort.Fortschritt(ANummer: Integer);
 begin
-  Form1.Label18.Caption := IntToStr(ANummer);
-  Form1.Label18.Refresh;
+  Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(ANummer);
+  Form1.BearbeitenFrame.lblWert18.Refresh;
 end;
 
 procedure TPersonenlistenAnsichtPort.SchliesseFortschritt;
 begin
-  Form1.Label18.Visible := False;
-  Form1.Label19.Visible := False;
+  Form1.BearbeitenFrame.lblWert18.Visible := False;
+  Form1.BearbeitenFrame.lblWert19.Visible := False;
 end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeKeineDaten;
@@ -161,13 +161,13 @@ procedure TPersonenlistenAnsichtPort.ZeigeEinzelpersonen(
 var
   i: Integer;
 begin
-  Form1.StringGrid5.RowCount := Length(ARasterZeilen) + 1;
+  Form1.BearbeitenFrame.grdListe.RowCount := Length(ARasterZeilen) + 1;
   for i := 0 to High(ARasterZeilen) do
   begin
-    Form1.StringGrid5.Cells[0, i + 1] := ARasterZeilen[i].Name;
-    Form1.StringGrid5.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
+    Form1.BearbeitenFrame.grdListe.Cells[0, i + 1] := ARasterZeilen[i].Name;
+    Form1.BearbeitenFrame.grdListe.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
   end;
-  Form1.StringGrid5.Visible := True;
+  Form1.BearbeitenFrame.grdListe.Visible := True;
 end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeKeineTreffer;
@@ -181,23 +181,23 @@ procedure TPersonenlistenAnsichtPort.BereiteBerichtVor(
 var
   titel, untertitel: string;
 begin
-  Form16.SpeedButton3.Visible := True;
-  Form16.SpeedButton6.Visible := False;
-  Form1.Label19.Caption := 'Mehrfach-Eintr.ermitt. ';
+  Form16.sbtWert3.Visible := True;
+  Form16.sbtWert6.Visible := False;
+  Form1.BearbeitenFrame.lblWert19.Caption := 'Mehrfach-Eintr.ermitt. ';
   Form1.QRDefault;
   titel := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
   untertitel := '(Name, Vorname' + ADuplikatFilter + ' gleich.)';
-  Form15.RichteListenberichtEin(DataModule2.Table14, titel, untertitel);
-  Form15.QuickRep1.Page.Columns := 1;
-  Form15.QRLabel2.Caption := untertitel;
-  Form15.QRDBText1.Font.Name := 'Arial';
-  Form15.QRDBText2.Font.Name := 'Arial';
-  Form15.QRDBText1.Font.Size := 10;
-  Form15.QRDBText2.DataSet := nil;
-  Form15.QRDBText1.Left := 10;
-  Form15.QRDBText1.Width := 258;
-  Form15.QRDBText2.Left := 0;
-  Form15.QRDBText2.Width := 0;
+  Form15.RichteListenberichtEin(DataModule2.tblAusgabeZeilen, titel, untertitel);
+  Form15.qrpWert1.Page.Columns := 1;
+  Form15.qrlWert2.Caption := untertitel;
+  Form15.qrtWert1.Font.Name := 'Arial';
+  Form15.qrtWert2.Font.Name := 'Arial';
+  Form15.qrtWert1.Font.Size := 10;
+  Form15.qrtWert2.DataSet := nil;
+  Form15.qrtWert1.Left := 10;
+  Form15.qrtWert1.Width := 258;
+  Form15.qrtWert2.Left := 0;
+  Form15.qrtWert2.Width := 0;
 end;
 
 procedure PersonenlisteDruckbefehlAusfuehren(

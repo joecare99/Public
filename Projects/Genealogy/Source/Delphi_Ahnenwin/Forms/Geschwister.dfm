@@ -4,7 +4,7 @@ object GeschwisterFrame: TGeschwisterFrame
   Width = 792
   Height = 500
   TabOrder = 0
-  object Label26: TLabel
+  object lblWert26: TLabel
     Left = 200
     Top = 27
     Width = 3
@@ -12,7 +12,7 @@ object GeschwisterFrame: TGeschwisterFrame
     Color = clSilver
     ParentColor = False
   end
-  object StringGrid4: TStringGrid
+  object grdGeschwister: TStringGrid
     Left = 195
     Top = 79
     Width = 398

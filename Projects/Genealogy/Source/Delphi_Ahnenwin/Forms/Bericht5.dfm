@@ -16,7 +16,7 @@ object Form5: TForm5
   Scaled = False
   PixelsPerInch = 96
   TextHeight = 13
-  object QuickRep1: TQuickRep
+  object qrpWert1: TQuickRep
     Left = 0
     Top = 0
     Width = 794
@@ -61,7 +61,7 @@ object Form5: TForm5
     SnapToGrid = True
     Units = MM
     Zoom = 100
-    object QRBand1: TQRBand
+    object qrbWert1: TQRBand
       Left = 76
       Top = 57
       Width = 681
@@ -79,7 +79,7 @@ object Form5: TForm5
         145.520833333333
         1801.8125)
       BandType = rbPageHeader
-      object QRLabel1: TQRLabel
+      object qrlWert1: TQRLabel
         Left = 5
         Top = 8
         Width = 63
@@ -110,7 +110,7 @@ object Form5: TForm5
         WordWrap = True
         FontSize = 10
       end
-      object QRLabel2: TQRLabel
+      object qrlWert2: TQRLabel
         Left = 5
         Top = 31
         Width = 63
@@ -141,7 +141,7 @@ object Form5: TForm5
         WordWrap = True
         FontSize = 10
       end
-      object QRShape1: TQRShape
+      object qrsWert1: TQRShape
         Left = 1
         Top = 28
         Width = 679
@@ -158,7 +158,7 @@ object Form5: TForm5
           1796.52083333333)
         Shape = qrsHorLine
       end
-      object QRShape3: TQRShape
+      object qrsWert3: TQRShape
         Left = 1
         Top = 51
         Width = 679
@@ -176,7 +176,7 @@ object Form5: TForm5
         Shape = qrsHorLine
       end
     end
-    object QRBand3: TQRBand
+    object qrbWert3: TQRBand
       Left = 76
       Top = 112
       Width = 681
@@ -194,7 +194,7 @@ object Form5: TForm5
         50.2708333333333
         1801.8125)
       BandType = rbDetail
-      object QRDBText3: TQRDBText
+      object qrtWert3: TQRDBText
         Left = 118
         Top = 0
         Width = 27
@@ -220,7 +220,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRMemo1: TQRMemo
+      object qrmWert1: TQRMemo
         Left = 112
         Top = 0
         Width = 63
@@ -280,7 +280,7 @@ object Form5: TForm5
         Center = True
         Stretch = True
       end
-      object QRDBText4: TQRDBText
+      object qrtWert4: TQRDBText
         Left = 150
         Top = 0
         Width = 70
@@ -306,7 +306,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText5: TQRDBText
+      object qrtWert5: TQRDBText
         Left = 182
         Top = 0
         Width = 70
@@ -332,7 +332,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText6: TQRDBText
+      object qrtWert6: TQRDBText
         Left = 216
         Top = 0
         Width = 70
@@ -358,7 +358,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText7: TQRDBText
+      object qrtWert7: TQRDBText
         Left = 248
         Top = 0
         Width = 70
@@ -384,7 +384,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText8: TQRDBText
+      object qrtWert8: TQRDBText
         Left = 280
         Top = 0
         Width = 70
@@ -410,7 +410,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText9: TQRDBText
+      object qrtWert9: TQRDBText
         Left = 312
         Top = 0
         Width = 70
@@ -436,7 +436,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText10: TQRDBText
+      object qrtWert10: TQRDBText
         Left = 344
         Top = 0
         Width = 77
@@ -462,7 +462,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText11: TQRDBText
+      object qrtWert11: TQRDBText
         Left = 376
         Top = 0
         Width = 77
@@ -488,7 +488,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText12: TQRDBText
+      object qrtWert12: TQRDBText
         Left = 408
         Top = 0
         Width = 77
@@ -514,7 +514,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText13: TQRDBText
+      object qrtWert13: TQRDBText
         Left = 440
         Top = 0
         Width = 78
@@ -540,7 +540,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText14: TQRDBText
+      object qrtWert14: TQRDBText
         Left = 472
         Top = 0
         Width = 77
@@ -566,7 +566,7 @@ object Form5: TForm5
         WordWrap = False
         FontSize = 10
       end
-      object QRDBText15: TQRDBText
+      object qrtWert15: TQRDBText
         Left = 504
         Top = 0
         Width = 77
@@ -610,7 +610,7 @@ object Form5: TForm5
         Center = True
         Stretch = True
       end
-      object QRDBText1: TQRDBText
+      object qrtWert1: TQRDBText
         Left = 80
         Top = 0
         Width = 70
@@ -635,7 +635,7 @@ object Form5: TForm5
         WordWrap = True
         FontSize = 10
       end
-      object QRDBText2: TQRDBText
+      object qrtWert2: TQRDBText
         Left = 8
         Top = 0
         Width = 67
@@ -661,7 +661,7 @@ object Form5: TForm5
         FontSize = 10
       end
     end
-    object QRBand4: TQRBand
+    object qrbWert4: TQRBand
       Left = 76
       Top = 131
       Width = 681
@@ -740,7 +740,7 @@ object Form5: TForm5
         Transparent = False
         FontSize = 8
       end
-      object QRShape2: TQRShape
+      object qrsWert2: TQRShape
         Left = 1
         Top = 0
         Width = 678
@@ -757,7 +757,7 @@ object Form5: TForm5
           1793.875)
         Shape = qrsHorLine
       end
-      object QRLabel3: TQRLabel
+      object qrlWert3: TQRLabel
         Left = 338
         Top = 5
         Width = 4

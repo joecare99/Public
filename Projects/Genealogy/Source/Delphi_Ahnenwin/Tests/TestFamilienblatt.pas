@@ -48,13 +48,13 @@ begin
     addr3 := False;
     for i := 0 to lines.Count - 1 do
     begin
-      if Pos('ucase(DataModule2.Table1Name.AsString, nameText)', lines[i]) > 0 then
+      if Pos('ucase(DataModule2.tblPersonenName.AsString, nameText)', lines[i]) > 0 then
         ucaseAzwei := True;
-      if Pos('DataModule2.Table1Vornamen.AsString + '' '' + zusatzText + ''</B><HR>''', lines[i]) > 0 then
+      if Pos('DataModule2.tblPersonenVornamen.AsString + '' '' + zusatzText + ''</B><HR>''', lines[i]) > 0 then
         doppeltesLeerzeichen := True;
-      if Pos('Form17.CheckBox3.Checked', lines[i]) > 0 then
+      if Pos('Form17.chkTexte.Checked', lines[i]) > 0 then
         cb3 := True;
-      if Pos('Form17.CheckBox4.Checked', lines[i]) > 0 then
+      if Pos('Form17.chkTaufpaten.Checked', lines[i]) > 0 then
         cb4 := True;
       if Pos('005F5A94', lines[i]) > 0 then addr1 := True;
       if Pos('005F60AF', lines[i]) > 0 then addr2 := True;

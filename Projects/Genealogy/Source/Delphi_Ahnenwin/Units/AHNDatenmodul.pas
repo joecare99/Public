@@ -44,706 +44,706 @@ type
     procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
   published
-    DataSource1: TDataSource; //58
-    Table1: TTable; //5C
-    Table2: TTable; //60
-    DataSource2: TDataSource; //64
-    DataSource3: TDataSource; //68
-    Table3: TTable; //6C
-    DataSource4: TDataSource; //70
-    Table4: TTable; //74
-    Table4Num: TIntegerField; //78
-    DataSource5: TDataSource; //7C
-    Table5: TTable; //80
-    DataSource6: TDataSource; //84
-    Table6: TTable; //88
-    DataSource7: TDataSource; //8C
-    Table7: TTable; //90
-    DataSource8: TDataSource; //94
-    Table8: TTable; //98
-    Table9: TTable; //9C
-    DataSource9: TDataSource; //A0
-    Table10: TTable; //A4
-    DataSource10: TDataSource; //A8
-    Query1: TQuery; //AC
-    Table11: TTable; //B0
-    DataSource11: TDataSource; //B4
-    Table11FELD001: TStringField; //B8
-    Table11FELD002: TStringField; //BC
-    Table11FELD003: TStringField; //C0
-    Table11Nr: TIntegerField; //C4
-    Table12: TTable; //C8
-    Table13: TTable; //CC
-    DataSource12: TDataSource; //D0
-    DataSource13: TDataSource; //D4
-    Table2Ort: TStringField; //D8
-    DataSource14: TDataSource; //DC
-    Table14: TTable; //E0
-    DataSource15: TDataSource; //E4
-    Table15: TTable; //E8
-    Table16: TTable; //EC
-    DataSource16: TDataSource; //F0
-    Table16Nn: TAutoIncField; //F4
-    Table16Nummer: TIntegerField; //F8
-    Table16Name: TStringField; //FC
-    Table16Gebtag: TStringField; //100
-    Table16Gebmonat: TStringField; //104
-    Table16Gebjahr: TStringField; //108
-    Table16Gebort: TStringField; //10C
-    Table16Sttag: TStringField; //110
-    Table16Stmonat: TStringField; //114
-    Table16Stjahr: TStringField; //118
-    Table16Stort: TStringField; //11C
-    Table16Htag: TStringField; //120
-    Table16Hmonat: TStringField; //124
-    Table16Hjahr: TStringField; //128
-    Table16Hort: TStringField; //12C
-    Table16Hname: TStringField; //130
-    Table16Geschlecht: TStringField; //134
-    DataSource17: TDataSource; //138
-    Table17: TTable; //13C
-    Table18: TTable; //140
-    DataSource18: TDataSource; //144
-    Table19: TTable; //148
-    DataSource19: TDataSource; //14C
-    Table19TX: TStringField; //150
-    Table19ABK: TStringField; //154
-    Table20: TTable; //158
-    DataSource20: TDataSource; //15C
-    Table20GV: TStringField; //160
-    Table20MNR: TStringField; //164
-    Table20NAME: TStringField; //168
-    Table20BEKENN: TStringField; //16C
-    Table20STAAT: TStringField; //170
-    Table20PLZ_KZ: TStringField; //174
-    Table20ORT: TStringField; //178
-    Table20TER: TStringField; //17C
-    Table20MK: TStringField; //180
-    Table20VON: TStringField; //184
-    Table20BIS: TStringField; //188
-    Table20ZTRL: TStringField; //18C
-    Table20KORRDAT: TStringField; //190
-    Table20STD: TStringField; //194
-    Table21: TTable; //198
-    DataSource21: TDataSource; //19C
-    Table21Name: TStringField; //1A0
-    Table21Ort: TStringField; //1A4
-    Table21Zeit: TStringField; //1A8
-    Table21N: TAutoIncField; //1AC
-    Table21Bekenn: TStringField; //1B0
-    Table22: TTable; //1B4
-    DataSource22: TDataSource; //1B8
-    Table22No: TStringField; //1BC
-    Table22Zus: TMemoField; //1C0
-    Table23: TTable; //1C4
-    DataSource23: TDataSource; //1C8
-    DataSource24: TDataSource; //1CC
-    Table24: TTable; //1D0
-    DataSource25: TDataSource; //1D4
-    DataSource26: TDataSource; //1D8
-    Table25: TTable; //1DC
-    Table26: TTable; //1E0
-    Table14Nr: TAutoIncField; //1E4
-    Table14Zeile: TMemoField; //1E8
-    Table14Nm: TStringField; //1EC
-    Table14Nm2: TStringField; //1F0
-    Table14Nm3: TStringField; //1F4
-    Table27: TTable; //1F8
-    DataSource27: TDataSource; //1FC
-    Table27Nr: TAutoIncField; //200
-    Table27Dsn: TIntegerField; //204
-    Table27Kn: TStringField; //208
-    Table27Namvorn: TStringField; //20C
-    Table27Geb: TStringField; //210
-    Table27Sterb: TStringField; //214
-    Table27Kmt: TStringField; //218
-    Table28: TTable; //21C
-    DataSource28: TDataSource; //220
-    Table24Pp: TIntegerField; //224
-    Table24Lfdn: TIntegerField; //228
-    Table24Nummer: TIntegerField; //22C
-    Table24Kek: TFloatField; //230
-    Table24Gen: TIntegerField; //234
-    Table24Kekr: TFloatField; //238
-    Table24Geschlecht: TStringField; //23C
-    Table24Hd: TStringField; //240
-    Table12Name: TStringField; //244
-    Table29: TTable; //248
-    DataSource29: TDataSource; //24C
-    Table28N: TAutoIncField; //250
-    Table28Nr: TIntegerField; //254
-    Table28Bn: TIntegerField; //258
-    Table28Ep: TIntegerField; //25C
-    Table28Elt: TIntegerField; //260
-    Table28Absz: TIntegerField; //264
-    Table28Ord: TIntegerField; //268
-    Table28K: TStringField; //26C
-    Table28E: TIntegerField; //270
-    Table30: TTable; //274
-    DataSource30: TDataSource; //278
-    Table30N: TAutoIncField; //27C
-    Table30Nr: TIntegerField; //280
-    Table30Bn: TIntegerField; //284
-    Table30Ep: TIntegerField; //288
-    Table30Elt: TIntegerField; //28C
-    Table30Absz: TIntegerField; //290
-    Table30Ord: TIntegerField; //294
-    Table30K: TStringField; //298
-    Table30E: TIntegerField; //29C
-    Table28Lf: TIntegerField; //2A0
-    Table31: TTable; //2A4
-    DataSource31: TDataSource; //2A8
-    Table31Nummer: TIntegerField; //2AC
-    Table31Av: TIntegerField; //2B0
-    Table31Am: TIntegerField; //2B4
-    Table32: TTable; //2B8
-    DataSource32: TDataSource; //2BC
-    Table32N: TAutoIncField; //2C0
-    Table32Fv: TStringField; //2C4
-    Table32Fm: TStringField; //2C8
-    Table32Fk: TStringField; //2CC
-    Table32Fn: TStringField; //2D0
-    Table32H: TStringField; //2D4
-    Table32Ho: TStringField; //2D8
-    Table32S: TStringField; //2DC
-    Table32So: TStringField; //2E0
-    Table32Sch: TStringField; //2E4
-    Table32Scho: TStringField; //2E8
-    Table32Vb: TStringField; //2EC
-    Table32Indj: TStringField; //2F0
-    Table32Indm: TStringField; //2F4
-    Table32Hq: TStringField; //2F8
-    Table32Sq: TStringField; //2FC
-    Table32Schq: TStringField; //300
-    Table25Z: TAutoIncField; //304
-    Table25N: TIntegerField; //308
-    Table25A: TIntegerField; //30C
-    Table32Htz: TStringField; //310
-    Table32Stz: TStringField; //314
-    DataSource33: TDataSource; //318
-    Table33: TTable; //31C
-    Table33Typ: TStringField; //320
-    Table33Inh: TMemoField; //324
-    Table26Z: TAutoIncField; //328
-    Table26Nr: TIntegerField; //32C
-    Table26Inh: TStringField; //330
-    Table26Inh2: TMemoField; //334
-    Table26Alt: TStringField; //338
-    Table34: TTable; //33C
-    DataSource34: TDataSource; //340
-    Table34Ort: TStringField; //344
-    Table34PLZ: TStringField; //348
-    Table34Land: TStringField; //34C
-    Table34RegBez: TStringField; //350
-    Table34FOKO_ID: TStringField; //354
-    Table34Bland: TStringField; //358
-    Table34Gde: TStringField; //35C
-    Table34Pfr: TStringField; //360
-    Table34Lkr: TStringField; //364
-    Table34Abk: TStringField; //368
-    Table34Lg: TStringField; //36C
-    Table34Bg: TStringField; //370
-    Table34Maid: TStringField; //374
-    Table29Quelle: TStringField; //378
-    DataSource35: TDataSource; //37C
-    Table35: TTable; //380
-    Table35NN: TAutoIncField; //384
-    Table35Occ: TStringField; //388
-    DataSource36: TDataSource; //38C
-    Table36: TTable; //390
-    Table36Nr: TAutoIncField; //394
-    Table36Nm: TIntegerField; //398
-    Table36Prob: TStringField; //39C
-    Table36Eh: TStringField; //3A0
-    Table36Ix: TStringField; //3A4
-    Table36Nam: TStringField; //3A8
-    Table36Aus: TIntegerField; //3AC
-    Table10Numr: TAutoIncField; //3B0
-    Table10Nummer: TIntegerField; //3B4
-    Table10Epnum: TIntegerField; //3B8
-    Table10Htag: TStringField; //3BC
-    Table10Hmonat: TStringField; //3C0
-    Table10Hjahr: TStringField; //3C4
-    Table10Hort: TStringField; //3C8
-    Table10Trauz: TStringField; //3CC
-    Table10Satag: TStringField; //3D0
-    Table10Samonat: TStringField; //3D4
-    Table10Sajahr: TStringField; //3D8
-    Table10Saort: TStringField; //3DC
-    Table10Satrauz: TStringField; //3E0
-    Table10Verbind: TStringField; //3E4
-    Table10Schtag: TStringField; //3E8
-    Table10Schmonat: TStringField; //3EC
-    Table10Schjahr: TStringField; //3F0
-    Table10Schort: TStringField; //3F4
-    Table10Hqu: TStringField; //3F8
-    Table10Saqu: TStringField; //3FC
-    Table10Schqu: TStringField; //400
-    Table10Indj: TStringField; //404
-    Table10Indm: TStringField; //408
-    Table5Numr: TAutoIncField; //40C
-    Table5Nummer: TIntegerField; //410
-    Table5Epnum: TIntegerField; //414
-    Table5Htag: TStringField; //418
-    Table5Hmonat: TStringField; //41C
-    Table5Hjahr: TStringField; //420
-    Table5Hort: TStringField; //424
-    Table5Trauz: TStringField; //428
-    Table5Satag: TStringField; //42C
-    Table5Samonat: TStringField; //430
-    Table5Sajahr: TStringField; //434
-    Table5Saort: TStringField; //438
-    Table5Satrauz: TStringField; //43C
-    Table5Verbind: TStringField; //440
-    Table5Schtag: TStringField; //444
-    Table5Schmonat: TStringField; //448
-    Table5Schjahr: TStringField; //44C
-    Table5Schort: TStringField; //450
-    Table5Hqu: TStringField; //454
-    Table5Saqu: TStringField; //458
-    Table5Schqu: TStringField; //45C
-    Table5Indj: TStringField; //460
-    Table5Indm: TStringField; //464
-    Table15Numr: TAutoIncField; //468
-    Table15Nummer: TIntegerField; //46C
-    Table15Epnum: TIntegerField; //470
-    Table15Htag: TStringField; //474
-    Table15Hmonat: TStringField; //478
-    Table15Hjahr: TStringField; //47C
-    Table15Hort: TStringField; //480
-    Table15Trauz: TStringField; //484
-    Table15Satag: TStringField; //488
-    Table15Samonat: TStringField; //48C
-    Table15Sajahr: TStringField; //490
-    Table15Saort: TStringField; //494
-    Table15Satrauz: TStringField; //498
-    Table15Verbind: TStringField; //49C
-    Table15Schtag: TStringField; //4A0
-    Table15Schmonat: TStringField; //4A4
-    Table15Schjahr: TStringField; //4A8
-    Table15Schort: TStringField; //4AC
-    Table15Hqu: TStringField; //4B0
-    Table15Saqu: TStringField; //4B4
-    Table15Schqu: TStringField; //4B8
-    Table15Indj: TStringField; //4BC
-    Table15Indm: TStringField; //4C0
-    Table18Numr: TAutoIncField; //4C4
-    Table18Nummer: TIntegerField; //4C8
-    Table18Epnum: TIntegerField; //4CC
-    Table18Htag: TStringField; //4D0
-    Table18Hmonat: TStringField; //4D4
-    Table18Hjahr: TStringField; //4D8
-    Table18Hort: TStringField; //4DC
-    Table18Trauz: TStringField; //4E0
-    Table18Satag: TStringField; //4E4
-    Table18Samonat: TStringField; //4E8
-    Table18Sajahr: TStringField; //4EC
-    Table18Saort: TStringField; //4F0
-    Table18Satrauz: TStringField; //4F4
-    Table18Verbind: TStringField; //4F8
-    Table18Schtag: TStringField; //4FC
-    Table18Schmonat: TStringField; //500
-    Table18Schjahr: TStringField; //504
-    Table18Schort: TStringField; //508
-    Table18Hqu: TStringField; //50C
-    Table18Saqu: TStringField; //510
-    Table18Schqu: TStringField; //514
-    Table18Indj: TStringField; //518
-    Table18Indm: TStringField; //51C
-    Table37: TTable; //520
-    DataSource37: TDataSource; //524
-    Table37Hofname: TStringField; //528
-    DataSource38: TDataSource; //52C
-    Table38: TTable; //530
-    Table1Nummer: TIntegerField; //534
-    Table1Vater: TIntegerField; //538
-    Table1Mutter: TIntegerField; //53C
-    Table1Name: TStringField; //540
-    Table1Vornamen: TStringField; //544
-    Table1Geschlecht: TStringField; //548
-    Table1Religion: TStringField; //54C
-    Table1Beruf: TStringField; //550
-    Table1Gebtag: TStringField; //554
-    Table1Gebmonat: TStringField; //558
-    Table1Gebjahr: TStringField; //55C
-    Table1Gebort: TStringField; //560
-    Table1Tauftag: TStringField; //564
-    Table1Taufmonat: TStringField; //568
-    Table1Taufjahr: TStringField; //56C
-    Table1Taufort: TStringField; //570
-    Table1Taufpat: TStringField; //574
-    Table1Lebensort: TStringField; //578
-    Table1Sttag: TStringField; //57C
-    Table1Stmonat: TStringField; //580
-    Table1Stjahr: TStringField; //584
-    Table1Stort: TStringField; //588
-    Table1Todesurs: TStringField; //58C
-    Table1Begtag: TStringField; //590
-    Table1Begmonat: TStringField; //594
-    Table1Begjahr: TStringField; //598
-    Table1Begort: TStringField; //59C
-    Table1Quelleg: TStringField; //5A0
-    Table1Quellet: TStringField; //5A4
-    Table1Quelles: TStringField; //5A8
-    Table1Quelleb: TStringField; //5AC
-    Table1Kommentar: TMemoField; //5B0
-    Table1Lebt: TStringField; //5B4
-    Table1Bild: TGraphicField; //5B8
-    Table1Namex: TStringField; //5BC
-    Table1IDNR: TStringField; //5C0
-    Table1Kistat: TStringField; //5C4
-    Table1Hausname: TStringField; //5C8
-    Table1Adr1: TStringField; //5CC
-    Table1Adr2: TStringField; //5D0
-    Table1PLZ: TStringField; //5D4
-    Table1Ort: TStringField; //5D8
-    Table1Adrzus: TStringField; //5DC
-    Table1Indj: TStringField; //5E0
-    Table1Indm: TStringField; //5E4
-    Table1Indt: TStringField; //5E8
-    Table1Alter: TStringField; //5EC
-    Table1Tel: TStringField; //5F0
-    Table1Ema: TStringField; //5F4
-    Table1Ur: TStringField; //5F8
-    Table1Quelle: TStringField; //5FC
-    Table1Rufname: TStringField; //600
-    Table3Nummer: TIntegerField; //604
-    Table3Vater: TIntegerField; //608
-    Table3Mutter: TIntegerField; //60C
-    Table3Name: TStringField; //610
-    Table3Vornamen: TStringField; //614
-    Table3Geschlecht: TStringField; //618
-    Table3Religion: TStringField; //61C
-    Table3Beruf: TStringField; //620
-    Table3Gebtag: TStringField; //624
-    Table3Gebmonat: TStringField; //628
-    Table3Gebjahr: TStringField; //62C
-    Table3Gebort: TStringField; //630
-    Table3Tauftag: TStringField; //634
-    Table3Taufmonat: TStringField; //638
-    Table3Taufjahr: TStringField; //63C
-    Table3Taufort: TStringField; //640
-    Table3Taufpat: TStringField; //644
-    Table3Lebensort: TStringField; //648
-    Table3Sttag: TStringField; //64C
-    Table3Stmonat: TStringField; //650
-    Table3Stjahr: TStringField; //654
-    Table3Stort: TStringField; //658
-    Table3Todesurs: TStringField; //65C
-    Table3Begtag: TStringField; //660
-    Table3Begmonat: TStringField; //664
-    Table3Begjahr: TStringField; //668
-    Table3Begort: TStringField; //66C
-    Table3Quelleg: TStringField; //670
-    Table3Quellet: TStringField; //674
-    Table3Quelles: TStringField; //678
-    Table3Quelleb: TStringField; //67C
-    Table3Kommentar: TMemoField; //680
-    Table3Lebt: TStringField; //684
-    Table3Bild: TGraphicField; //688
-    Table3Namex: TStringField; //68C
-    Table3IDNR: TStringField; //690
-    Table3Kistat: TStringField; //694
-    Table3Hausname: TStringField; //698
-    Table3Adr1: TStringField; //69C
-    Table3Adr2: TStringField; //6A0
-    Table3PLZ: TStringField; //6A4
-    Table3Ort: TStringField; //6A8
-    Table3Adrzus: TStringField; //6AC
-    Table3Indj: TStringField; //6B0
-    Table3Indm: TStringField; //6B4
-    Table3Indt: TStringField; //6B8
-    Table3Alter: TStringField; //6BC
-    Table3Tel: TStringField; //6C0
-    Table3Ema: TStringField; //6C4
-    Table3Ur: TStringField; //6C8
-    Table3Quelle: TStringField; //6CC
-    Table3Rufname: TStringField; //6D0
-    Table6Nummer: TIntegerField; //6D4
-    Table6Vater: TIntegerField; //6D8
-    Table6Mutter: TIntegerField; //6DC
-    Table6Name: TStringField; //6E0
-    Table6Vornamen: TStringField; //6E4
-    Table6Geschlecht: TStringField; //6E8
-    Table6Religion: TStringField; //6EC
-    Table6Beruf: TStringField; //6F0
-    Table6Gebtag: TStringField; //6F4
-    Table6Gebmonat: TStringField; //6F8
-    Table6Gebjahr: TStringField; //6FC
-    Table6Gebort: TStringField; //700
-    Table6Tauftag: TStringField; //704
-    Table6Taufmonat: TStringField; //708
-    Table6Taufjahr: TStringField; //70C
-    Table6Taufort: TStringField; //710
-    Table6Taufpat: TStringField; //714
-    Table6Lebensort: TStringField; //718
-    Table6Sttag: TStringField; //71C
-    Table6Stmonat: TStringField; //720
-    Table6Stjahr: TStringField; //724
-    Table6Stort: TStringField; //728
-    Table6Todesurs: TStringField; //72C
-    Table6Begtag: TStringField; //730
-    Table6Begmonat: TStringField; //734
-    Table6Begjahr: TStringField; //738
-    Table6Begort: TStringField; //73C
-    Table6Quelleg: TStringField; //740
-    Table6Quellet: TStringField; //744
-    Table6Quelles: TStringField; //748
-    Table6Quelleb: TStringField; //74C
-    Table6Kommentar: TMemoField; //750
-    Table6Lebt: TStringField; //754
-    Table6Bild: TGraphicField; //758
-    Table6Namex: TStringField; //75C
-    Table6IDNR: TStringField; //760
-    Table6Kistat: TStringField; //764
-    Table6Hausname: TStringField; //768
-    Table6Adr1: TStringField; //76C
-    Table6Adr2: TStringField; //770
-    Table6PLZ: TStringField; //774
-    Table6Ort: TStringField; //778
-    Table6Adrzus: TStringField; //77C
-    Table6Indj: TStringField; //780
-    Table6Indm: TStringField; //784
-    Table6Indt: TStringField; //788
-    Table6Alter: TStringField; //78C
-    Table6Tel: TStringField; //790
-    Table6Ema: TStringField; //794
-    Table6Ur: TStringField; //798
-    Table6Quelle: TStringField; //79C
-    Table6Rufname: TStringField; //7A0
-    Table8Nummer: TIntegerField; //7A4
-    Table8Vater: TIntegerField; //7A8
-    Table8Mutter: TIntegerField; //7AC
-    Table8Name: TStringField; //7B0
-    Table8Vornamen: TStringField; //7B4
-    Table8Geschlecht: TStringField; //7B8
-    Table8Religion: TStringField; //7BC
-    Table8Beruf: TStringField; //7C0
-    Table8Gebtag: TStringField; //7C4
-    Table8Gebmonat: TStringField; //7C8
-    Table8Gebjahr: TStringField; //7CC
-    Table8Gebort: TStringField; //7D0
-    Table8Tauftag: TStringField; //7D4
-    Table8Taufmonat: TStringField; //7D8
-    Table8Taufjahr: TStringField; //7DC
-    Table8Taufort: TStringField; //7E0
-    Table8Taufpat: TStringField; //7E4
-    Table8Lebensort: TStringField; //7E8
-    Table8Sttag: TStringField; //7EC
-    Table8Stmonat: TStringField; //7F0
-    Table8Stjahr: TStringField; //7F4
-    Table8Stort: TStringField; //7F8
-    Table8Todesurs: TStringField; //7FC
-    Table8Begtag: TStringField; //800
-    Table8Begmonat: TStringField; //804
-    Table8Begjahr: TStringField; //808
-    Table8Begort: TStringField; //80C
-    Table8Quelleg: TStringField; //810
-    Table8Quellet: TStringField; //814
-    Table8Quelles: TStringField; //818
-    Table8Quelleb: TStringField; //81C
-    Table8Kommentar: TMemoField; //820
-    Table8Lebt: TStringField; //824
-    Table8Bild: TGraphicField; //828
-    Table8Namex: TStringField; //82C
-    Table8IDNR: TStringField; //830
-    Table8Kistat: TStringField; //834
-    Table8Hausname: TStringField; //838
-    Table8Adr1: TStringField; //83C
-    Table8Adr2: TStringField; //840
-    Table8PLZ: TStringField; //844
-    Table8Ort: TStringField; //848
-    Table8Adrzus: TStringField; //84C
-    Table8Indj: TStringField; //850
-    Table8Indm: TStringField; //854
-    Table8Indt: TStringField; //858
-    Table8Alter: TStringField; //85C
-    Table8Tel: TStringField; //860
-    Table8Ema: TStringField; //864
-    Table8Ur: TStringField; //868
-    Table8Quelle: TStringField; //86C
-    Table8Rufname: TStringField; //870
-    Table9Nummer: TIntegerField; //874
-    Table9Vater: TIntegerField; //878
-    Table9Mutter: TIntegerField; //87C
-    Table9Name: TStringField; //880
-    Table9Vornamen: TStringField; //884
-    Table9Geschlecht: TStringField; //888
-    Table9Religion: TStringField; //88C
-    Table9Beruf: TStringField; //890
-    Table9Gebtag: TStringField; //894
-    Table9Gebmonat: TStringField; //898
-    Table9Gebjahr: TStringField; //89C
-    Table9Gebort: TStringField; //8A0
-    Table9Tauftag: TStringField; //8A4
-    Table9Taufmonat: TStringField; //8A8
-    Table9Taufjahr: TStringField; //8AC
-    Table9Taufort: TStringField; //8B0
-    Table9Taufpat: TStringField; //8B4
-    Table9Lebensort: TStringField; //8B8
-    Table9Sttag: TStringField; //8BC
-    Table9Stmonat: TStringField; //8C0
-    Table9Stjahr: TStringField; //8C4
-    Table9Stort: TStringField; //8C8
-    Table9Todesurs: TStringField; //8CC
-    Table9Begtag: TStringField; //8D0
-    Table9Begmonat: TStringField; //8D4
-    Table9Begjahr: TStringField; //8D8
-    Table9Begort: TStringField; //8DC
-    Table9Quelleg: TStringField; //8E0
-    Table9Quellet: TStringField; //8E4
-    Table9Quelles: TStringField; //8E8
-    Table9Quelleb: TStringField; //8EC
-    Table9Kommentar: TMemoField; //8F0
-    Table9Lebt: TStringField; //8F4
-    Table9Bild: TGraphicField; //8F8
-    Table9Namex: TStringField; //8FC
-    Table9IDNR: TStringField; //900
-    Table9Kistat: TStringField; //904
-    Table9Hausname: TStringField; //908
-    Table9Adr1: TStringField; //90C
-    Table9Adr2: TStringField; //910
-    Table9PLZ: TStringField; //914
-    Table9Ort: TStringField; //918
-    Table9Adrzus: TStringField; //91C
-    Table9Indj: TStringField; //920
-    Table9Indm: TStringField; //924
-    Table9Indt: TStringField; //928
-    Table9Alter: TStringField; //92C
-    Table9Tel: TStringField; //930
-    Table9Ema: TStringField; //934
-    Table9Ur: TStringField; //938
-    Table9Quelle: TStringField; //93C
-    Table9Rufname: TStringField; //940
-    Table17Nummer: TIntegerField; //944
-    Table17Vater: TIntegerField; //948
-    Table17Mutter: TIntegerField; //94C
-    Table17Name: TStringField; //950
-    Table17Vornamen: TStringField; //954
-    Table17Geschlecht: TStringField; //958
-    Table17Religion: TStringField; //95C
-    Table17Beruf: TStringField; //960
-    Table17Gebtag: TStringField; //964
-    Table17Gebmonat: TStringField; //968
-    Table17Gebjahr: TStringField; //96C
-    Table17Gebort: TStringField; //970
-    Table17Tauftag: TStringField; //974
-    Table17Taufmonat: TStringField; //978
-    Table17Taufjahr: TStringField; //97C
-    Table17Taufort: TStringField; //980
-    Table17Taufpat: TStringField; //984
-    Table17Lebensort: TStringField; //988
-    Table17Sttag: TStringField; //98C
-    Table17Stmonat: TStringField; //990
-    Table17Stjahr: TStringField; //994
-    Table17Stort: TStringField; //998
-    Table17Todesurs: TStringField; //99C
-    Table17Begtag: TStringField; //9A0
-    Table17Begmonat: TStringField; //9A4
-    Table17Begjahr: TStringField; //9A8
-    Table17Begort: TStringField; //9AC
-    Table17Quelleg: TStringField; //9B0
-    Table17Quellet: TStringField; //9B4
-    Table17Quelles: TStringField; //9B8
-    Table17Quelleb: TStringField; //9BC
-    Table17Kommentar: TMemoField; //9C0
-    Table17Lebt: TStringField; //9C4
-    Table17Bild: TGraphicField; //9C8
-    Table17Namex: TStringField; //9CC
-    Table17IDNR: TStringField; //9D0
-    Table17Kistat: TStringField; //9D4
-    Table17Hausname: TStringField; //9D8
-    Table17Adr1: TStringField; //9DC
-    Table17Adr2: TStringField; //9E0
-    Table17PLZ: TStringField; //9E4
-    Table17Ort: TStringField; //9E8
-    Table17Adrzus: TStringField; //9EC
-    Table17Indj: TStringField; //9F0
-    Table17Indm: TStringField; //9F4
-    Table17Indt: TStringField; //9F8
-    Table17Alter: TStringField; //9FC
-    Table17Tel: TStringField; //A00
-    Table17Ema: TStringField; //A04
-    Table17Ur: TStringField; //A08
-    Table17Quelle: TStringField; //A0C
-    Table17Rufname: TStringField; //A10
-    Table38N: TAutoIncField; //A14
-    Table38Titel: TStringField; //A18
-    Table38Abk: TStringField; //A1C
-    Table38Ereig: TStringField; //A20
-    Table38Von: TStringField; //A24
-    Table38Bis: TStringField; //A28
-    Table38Standort: TStringField; //A2C
-    Table38Publ: TMemoField; //A30
-    Table38Rep: TStringField; //A34
-    Table38Bem: TMemoField; //A38
-    Table38Bestand: TStringField; //A3C
-    Table38Med: TStringField; //A40
-    Table13Ort: TStringField; //A44
-    Table13PLZ: TStringField; //A48
-    Table13Land: TStringField; //A4C
-    Table13RegBez: TStringField; //A50
-    Table13Gov: TStringField; //A54
-    Table13Bland: TStringField; //A58
-    Table13Gde: TStringField; //A5C
-    Table13Pfr: TStringField; //A60
-    Table13Lkr: TStringField; //A64
-    Table13Abk: TStringField; //A68
-    Table13Lg: TStringField; //A6C
-    Table13Bg: TStringField; //A70
-    Table13Maid: TStringField; //A74
-    Table7Nummer: TIntegerField; //A78
-    Table7Vater: TIntegerField; //A7C
-    Table7Mutter: TIntegerField; //A80
-    Table7Name: TStringField; //A84
-    Table7Vornamen: TStringField; //A88
-    Table7Geschlecht: TStringField; //A8C
-    Table7Religion: TStringField; //A90
-    Table7Beruf: TStringField; //A94
-    Table7Gebtag: TStringField; //A98
-    Table7Gebmonat: TStringField; //A9C
-    Table7Gebjahr: TStringField; //AA0
-    Table7Gebort: TStringField; //AA4
-    Table7Tauftag: TStringField; //AA8
-    Table7Taufmonat: TStringField; //AAC
-    Table7Taufjahr: TStringField; //AB0
-    Table7Taufort: TStringField; //AB4
-    Table7Taufpat: TStringField; //AB8
-    Table7Lebensort: TStringField; //ABC
-    Table7Sttag: TStringField; //AC0
-    Table7Stmonat: TStringField; //AC4
-    Table7Stjahr: TStringField; //AC8
-    Table7Stort: TStringField; //ACC
-    Table7Todesurs: TStringField; //AD0
-    Table7Begtag: TStringField; //AD4
-    Table7Begmonat: TStringField; //AD8
-    Table7Begjahr: TStringField; //ADC
-    Table7Begort: TStringField; //AE0
-    Table7Quelleg: TStringField; //AE4
-    Table7Quellet: TStringField; //AE8
-    Table7Quelles: TStringField; //AEC
-    Table7Quelleb: TStringField; //AF0
-    Table7Kommentar: TMemoField; //AF4
-    Table7Lebt: TStringField; //AF8
-    Table7Bild: TGraphicField; //AFC
-    Table7Namex: TStringField; //B00
-    Table7IDNR: TStringField; //B04
-    Table7Kistat: TStringField; //B08
-    Table7Hausname: TStringField; //B0C
-    Table7Adr1: TStringField; //B10
-    Table7Adr2: TStringField; //B14
-    Table7PLZ: TStringField; //B18
-    Table7Ort: TStringField; //B1C
-    Table7Adrzus: TStringField; //B20
-    Table7Indj: TStringField; //B24
-    Table7Indm: TStringField; //B28
-    Table7Indt: TStringField; //B2C
-    Table7Alter: TStringField; //B30
-    Table7Tel: TStringField; //B34
-    Table7Ema: TStringField; //B38
-    Table7Ur: TStringField; //B3C
-    Table7Quelle: TStringField; //B40
-    Table7Rufname: TStringField; //B44
+    dscPersonen: TDataSource; //58
+    tblPersonen: TTable; //5C
+    tblOrtAbkuerzungen: TTable; //60
+    dscOrtAbkuerzungen: TDataSource; //64
+    dscPersonen2: TDataSource; //68
+    tblPersonen2: TTable; //6C
+    dscNummernReserve: TDataSource; //70
+    tblNummernReserve: TTable; //74
+    tblNummernReserveNum: TIntegerField; //78
+    dscEhen: TDataSource; //7C
+    tblEhen: TTable; //80
+    dscPersonen3: TDataSource; //84
+    tblPersonen3: TTable; //88
+    dscPersonen4: TDataSource; //8C
+    tblPersonen4: TTable; //90
+    dscPersonen5: TDataSource; //94
+    tblPersonen5: TTable; //98
+    tblPersonen6: TTable; //9C
+    dscPersonen6: TDataSource; //A0
+    tblEhen2: TTable; //A4
+    dscEhen2: TDataSource; //A8
+    qryWert1: TQuery; //AC
+    tblNamenstage: TTable; //B0
+    dscNamenstage: TDataSource; //B4
+    tblNamenstageFELD001: TStringField; //B8
+    tblNamenstageFELD002: TStringField; //BC
+    tblNamenstageFELD003: TStringField; //C0
+    tblNamenstageNr: TIntegerField; //C4
+    tblNachnamen: TTable; //C8
+    tblOrte: TTable; //CC
+    dscNachnamen: TDataSource; //D0
+    dscOrte: TDataSource; //D4
+    tblOrtAbkuerzungenOrt: TStringField; //D8
+    dscAusgabeZeilen: TDataSource; //DC
+    tblAusgabeZeilen: TTable; //E0
+    dscEhen3: TDataSource; //E4
+    tblEhen3: TTable; //E8
+    tblWeiterePersonen: TTable; //EC
+    dscWeiterePersonen: TDataSource; //F0
+    tblWeiterePersonenNn: TAutoIncField; //F4
+    tblWeiterePersonenNummer: TIntegerField; //F8
+    tblWeiterePersonenName: TStringField; //FC
+    tblWeiterePersonenGebtag: TStringField; //100
+    tblWeiterePersonenGebmonat: TStringField; //104
+    tblWeiterePersonenGebjahr: TStringField; //108
+    tblWeiterePersonenGebort: TStringField; //10C
+    tblWeiterePersonenSttag: TStringField; //110
+    tblWeiterePersonenStmonat: TStringField; //114
+    tblWeiterePersonenStjahr: TStringField; //118
+    tblWeiterePersonenStort: TStringField; //11C
+    tblWeiterePersonenHtag: TStringField; //120
+    tblWeiterePersonenHmonat: TStringField; //124
+    tblWeiterePersonenHjahr: TStringField; //128
+    tblWeiterePersonenHort: TStringField; //12C
+    tblWeiterePersonenHname: TStringField; //130
+    tblWeiterePersonenGeschlecht: TStringField; //134
+    dscPersonen7: TDataSource; //138
+    tblPersonen7: TTable; //13C
+    tblEhen4: TTable; //140
+    dscEhen4: TDataSource; //144
+    tblFokoAbkuerzungen: TTable; //148
+    dscFokoAbkuerzungen: TDataSource; //14C
+    tblFokoAbkuerzungenTX: TStringField; //150
+    tblFokoAbkuerzungenABK: TStringField; //154
+    tblFokoMitglieder: TTable; //158
+    dscFokoMitglieder: TDataSource; //15C
+    tblFokoMitgliederGV: TStringField; //160
+    tblFokoMitgliederMNR: TStringField; //164
+    tblFokoMitgliederNAME: TStringField; //168
+    tblFokoMitgliederBEKENN: TStringField; //16C
+    tblFokoMitgliederSTAAT: TStringField; //170
+    tblFokoMitgliederPLZ_KZ: TStringField; //174
+    tblFokoMitgliederORT: TStringField; //178
+    tblFokoMitgliederTER: TStringField; //17C
+    tblFokoMitgliederMK: TStringField; //180
+    tblFokoMitgliederVON: TStringField; //184
+    tblFokoMitgliederBIS: TStringField; //188
+    tblFokoMitgliederZTRL: TStringField; //18C
+    tblFokoMitgliederKORRDAT: TStringField; //190
+    tblFokoMitgliederSTD: TStringField; //194
+    tblFokoHofdaten: TTable; //198
+    dscFokoHofdaten: TDataSource; //19C
+    tblFokoHofdatenName: TStringField; //1A0
+    tblFokoHofdatenOrt: TStringField; //1A4
+    tblFokoHofdatenZeit: TStringField; //1A8
+    tblFokoHofdatenN: TAutoIncField; //1AC
+    tblFokoHofdatenBekenn: TStringField; //1B0
+    tblNummernZusaetze: TTable; //1B4
+    dscNummernZusaetze: TDataSource; //1B8
+    tblNummernZusaetzeNo: TStringField; //1BC
+    tblNummernZusaetzeZus: TMemoField; //1C0
+    tblImportQuelle: TTable; //1C4
+    dscImportQuelle: TDataSource; //1C8
+    dscVorfahren: TDataSource; //1CC
+    tblVorfahren: TTable; //1D0
+    dscGedcomHeader: TDataSource; //1D4
+    dscGedcomRepos: TDataSource; //1D8
+    tblGedcomHeader: TTable; //1DC
+    tblGedcomRepos: TTable; //1E0
+    tblAusgabeZeilenNr: TAutoIncField; //1E4
+    tblAusgabeZeilenZeile: TMemoField; //1E8
+    tblAusgabeZeilenNm: TStringField; //1EC
+    tblAusgabeZeilenNm2: TStringField; //1F0
+    tblAusgabeZeilenNm3: TStringField; //1F4
+    tblAlphabetListe: TTable; //1F8
+    dscAlphabetListe: TDataSource; //1FC
+    tblAlphabetListeNr: TAutoIncField; //200
+    tblAlphabetListeDsn: TIntegerField; //204
+    tblAlphabetListeKn: TStringField; //208
+    tblAlphabetListeNamvorn: TStringField; //20C
+    tblAlphabetListeGeb: TStringField; //210
+    tblAlphabetListeSterb: TStringField; //214
+    tblAlphabetListeKmt: TStringField; //218
+    tblGedcomNg2h1: TTable; //21C
+    dscGedcomNg2h1: TDataSource; //220
+    tblVorfahrenPp: TIntegerField; //224
+    tblVorfahrenLfdn: TIntegerField; //228
+    tblVorfahrenNummer: TIntegerField; //22C
+    tblVorfahrenKek: TFloatField; //230
+    tblVorfahrenGen: TIntegerField; //234
+    tblVorfahrenKekr: TFloatField; //238
+    tblVorfahrenGeschlecht: TStringField; //23C
+    tblVorfahrenHd: TStringField; //240
+    tblNachnamenName: TStringField; //244
+    tblGedcomQuellen: TTable; //248
+    dscGedcomQuellen: TDataSource; //24C
+    tblGedcomNg2h1N: TAutoIncField; //250
+    tblGedcomNg2h1Nr: TIntegerField; //254
+    tblGedcomNg2h1Bn: TIntegerField; //258
+    tblGedcomNg2h1Ep: TIntegerField; //25C
+    tblGedcomNg2h1Elt: TIntegerField; //260
+    tblGedcomNg2h1Absz: TIntegerField; //264
+    tblGedcomNg2h1Ord: TIntegerField; //268
+    tblGedcomNg2h1K: TStringField; //26C
+    tblGedcomNg2h1E: TIntegerField; //270
+    tblGedcomNg2h2: TTable; //274
+    dscGedcomNg2h2: TDataSource; //278
+    tblGedcomNg2h2N: TAutoIncField; //27C
+    tblGedcomNg2h2Nr: TIntegerField; //280
+    tblGedcomNg2h2Bn: TIntegerField; //284
+    tblGedcomNg2h2Ep: TIntegerField; //288
+    tblGedcomNg2h2Elt: TIntegerField; //28C
+    tblGedcomNg2h2Absz: TIntegerField; //290
+    tblGedcomNg2h2Ord: TIntegerField; //294
+    tblGedcomNg2h2K: TStringField; //298
+    tblGedcomNg2h2E: TIntegerField; //29C
+    tblGedcomNg2h1Lf: TIntegerField; //2A0
+    tblAdoptionen: TTable; //2A4
+    dscAdoptionen: TDataSource; //2A8
+    tblAdoptionenNummer: TIntegerField; //2AC
+    tblAdoptionenAv: TIntegerField; //2B0
+    tblAdoptionenAm: TIntegerField; //2B4
+    tblPaare: TTable; //2B8
+    dscPaare: TDataSource; //2BC
+    tblPaareN: TAutoIncField; //2C0
+    tblPaareFv: TStringField; //2C4
+    tblPaareFm: TStringField; //2C8
+    tblPaareFk: TStringField; //2CC
+    tblPaareFn: TStringField; //2D0
+    tblPaareH: TStringField; //2D4
+    tblPaareHo: TStringField; //2D8
+    tblPaareS: TStringField; //2DC
+    tblPaareSo: TStringField; //2E0
+    tblPaareSch: TStringField; //2E4
+    tblPaareScho: TStringField; //2E8
+    tblPaareVb: TStringField; //2EC
+    tblPaareIndj: TStringField; //2F0
+    tblPaareIndm: TStringField; //2F4
+    tblPaareHq: TStringField; //2F8
+    tblPaareSq: TStringField; //2FC
+    tblPaareSchq: TStringField; //300
+    tblGedcomHeaderZ: TAutoIncField; //304
+    tblGedcomHeaderN: TIntegerField; //308
+    tblGedcomHeaderA: TIntegerField; //30C
+    tblPaareHtz: TStringField; //310
+    tblPaareStz: TStringField; //314
+    dscGedcomEreignisse: TDataSource; //318
+    tblGedcomEreignisse: TTable; //31C
+    tblGedcomEreignisseTyp: TStringField; //320
+    tblGedcomEreignisseInh: TMemoField; //324
+    tblGedcomReposZ: TAutoIncField; //328
+    tblGedcomReposNr: TIntegerField; //32C
+    tblGedcomReposInh: TStringField; //330
+    tblGedcomReposInh2: TMemoField; //334
+    tblGedcomReposAlt: TStringField; //338
+    tblOrteFoko: TTable; //33C
+    dscOrteFoko: TDataSource; //340
+    tblOrteFokoOrt: TStringField; //344
+    tblOrteFokoPLZ: TStringField; //348
+    tblOrteFokoLand: TStringField; //34C
+    tblOrteFokoRegBez: TStringField; //350
+    tblOrteFokoFOKO_ID: TStringField; //354
+    tblOrteFokoBland: TStringField; //358
+    tblOrteFokoGde: TStringField; //35C
+    tblOrteFokoPfr: TStringField; //360
+    tblOrteFokoLkr: TStringField; //364
+    tblOrteFokoAbk: TStringField; //368
+    tblOrteFokoLg: TStringField; //36C
+    tblOrteFokoBg: TStringField; //370
+    tblOrteFokoMaid: TStringField; //374
+    tblGedcomQuellenQuelle: TStringField; //378
+    dscBerufe: TDataSource; //37C
+    tblBerufe: TTable; //380
+    tblBerufeNN: TAutoIncField; //384
+    tblBerufeOcc: TStringField; //388
+    dscLfbh: TDataSource; //38C
+    tblLfbh: TTable; //390
+    tblLfbhNr: TAutoIncField; //394
+    tblLfbhNm: TIntegerField; //398
+    tblLfbhProb: TStringField; //39C
+    tblLfbhEh: TStringField; //3A0
+    tblLfbhIx: TStringField; //3A4
+    tblLfbhNam: TStringField; //3A8
+    tblLfbhAus: TIntegerField; //3AC
+    tblEhen2Numr: TAutoIncField; //3B0
+    tblEhen2Nummer: TIntegerField; //3B4
+    tblEhen2Epnum: TIntegerField; //3B8
+    tblEhen2Htag: TStringField; //3BC
+    tblEhen2Hmonat: TStringField; //3C0
+    tblEhen2Hjahr: TStringField; //3C4
+    tblEhen2Hort: TStringField; //3C8
+    tblEhen2Trauz: TStringField; //3CC
+    tblEhen2Satag: TStringField; //3D0
+    tblEhen2Samonat: TStringField; //3D4
+    tblEhen2Sajahr: TStringField; //3D8
+    tblEhen2Saort: TStringField; //3DC
+    tblEhen2Satrauz: TStringField; //3E0
+    tblEhen2Verbind: TStringField; //3E4
+    tblEhen2Schtag: TStringField; //3E8
+    tblEhen2Schmonat: TStringField; //3EC
+    tblEhen2Schjahr: TStringField; //3F0
+    tblEhen2Schort: TStringField; //3F4
+    tblEhen2Hqu: TStringField; //3F8
+    tblEhen2Saqu: TStringField; //3FC
+    tblEhen2Schqu: TStringField; //400
+    tblEhen2Indj: TStringField; //404
+    tblEhen2Indm: TStringField; //408
+    tblEhenNumr: TAutoIncField; //40C
+    tblEhenNummer: TIntegerField; //410
+    tblEhenEpnum: TIntegerField; //414
+    tblEhenHtag: TStringField; //418
+    tblEhenHmonat: TStringField; //41C
+    tblEhenHjahr: TStringField; //420
+    tblEhenHort: TStringField; //424
+    tblEhenTrauz: TStringField; //428
+    tblEhenSatag: TStringField; //42C
+    tblEhenSamonat: TStringField; //430
+    tblEhenSajahr: TStringField; //434
+    tblEhenSaort: TStringField; //438
+    tblEhenSatrauz: TStringField; //43C
+    tblEhenVerbind: TStringField; //440
+    tblEhenSchtag: TStringField; //444
+    tblEhenSchmonat: TStringField; //448
+    tblEhenSchjahr: TStringField; //44C
+    tblEhenSchort: TStringField; //450
+    tblEhenHqu: TStringField; //454
+    tblEhenSaqu: TStringField; //458
+    tblEhenSchqu: TStringField; //45C
+    tblEhenIndj: TStringField; //460
+    tblEhenIndm: TStringField; //464
+    tblEhen3Numr: TAutoIncField; //468
+    tblEhen3Nummer: TIntegerField; //46C
+    tblEhen3Epnum: TIntegerField; //470
+    tblEhen3Htag: TStringField; //474
+    tblEhen3Hmonat: TStringField; //478
+    tblEhen3Hjahr: TStringField; //47C
+    tblEhen3Hort: TStringField; //480
+    tblEhen3Trauz: TStringField; //484
+    tblEhen3Satag: TStringField; //488
+    tblEhen3Samonat: TStringField; //48C
+    tblEhen3Sajahr: TStringField; //490
+    tblEhen3Saort: TStringField; //494
+    tblEhen3Satrauz: TStringField; //498
+    tblEhen3Verbind: TStringField; //49C
+    tblEhen3Schtag: TStringField; //4A0
+    tblEhen3Schmonat: TStringField; //4A4
+    tblEhen3Schjahr: TStringField; //4A8
+    tblEhen3Schort: TStringField; //4AC
+    tblEhen3Hqu: TStringField; //4B0
+    tblEhen3Saqu: TStringField; //4B4
+    tblEhen3Schqu: TStringField; //4B8
+    tblEhen3Indj: TStringField; //4BC
+    tblEhen3Indm: TStringField; //4C0
+    tblEhen4Numr: TAutoIncField; //4C4
+    tblEhen4Nummer: TIntegerField; //4C8
+    tblEhen4Epnum: TIntegerField; //4CC
+    tblEhen4Htag: TStringField; //4D0
+    tblEhen4Hmonat: TStringField; //4D4
+    tblEhen4Hjahr: TStringField; //4D8
+    tblEhen4Hort: TStringField; //4DC
+    tblEhen4Trauz: TStringField; //4E0
+    tblEhen4Satag: TStringField; //4E4
+    tblEhen4Samonat: TStringField; //4E8
+    tblEhen4Sajahr: TStringField; //4EC
+    tblEhen4Saort: TStringField; //4F0
+    tblEhen4Satrauz: TStringField; //4F4
+    tblEhen4Verbind: TStringField; //4F8
+    tblEhen4Schtag: TStringField; //4FC
+    tblEhen4Schmonat: TStringField; //500
+    tblEhen4Schjahr: TStringField; //504
+    tblEhen4Schort: TStringField; //508
+    tblEhen4Hqu: TStringField; //50C
+    tblEhen4Saqu: TStringField; //510
+    tblEhen4Schqu: TStringField; //514
+    tblEhen4Indj: TStringField; //518
+    tblEhen4Indm: TStringField; //51C
+    tblHofnamen: TTable; //520
+    dscHofnamen: TDataSource; //524
+    tblHofnamenHofname: TStringField; //528
+    dscGedcomQuellenTitel: TDataSource; //52C
+    tblGedcomQuellenTitel: TTable; //530
+    tblPersonenNummer: TIntegerField; //534
+    tblPersonenVater: TIntegerField; //538
+    tblPersonenMutter: TIntegerField; //53C
+    tblPersonenName: TStringField; //540
+    tblPersonenVornamen: TStringField; //544
+    tblPersonenGeschlecht: TStringField; //548
+    tblPersonenReligion: TStringField; //54C
+    tblPersonenBeruf: TStringField; //550
+    tblPersonenGebtag: TStringField; //554
+    tblPersonenGebmonat: TStringField; //558
+    tblPersonenGebjahr: TStringField; //55C
+    tblPersonenGebort: TStringField; //560
+    tblPersonenTauftag: TStringField; //564
+    tblPersonenTaufmonat: TStringField; //568
+    tblPersonenTaufjahr: TStringField; //56C
+    tblPersonenTaufort: TStringField; //570
+    tblPersonenTaufpat: TStringField; //574
+    tblPersonenLebensort: TStringField; //578
+    tblPersonenSttag: TStringField; //57C
+    tblPersonenStmonat: TStringField; //580
+    tblPersonenStjahr: TStringField; //584
+    tblPersonenStort: TStringField; //588
+    tblPersonenTodesurs: TStringField; //58C
+    tblPersonenBegtag: TStringField; //590
+    tblPersonenBegmonat: TStringField; //594
+    tblPersonenBegjahr: TStringField; //598
+    tblPersonenBegort: TStringField; //59C
+    tblPersonenQuelleg: TStringField; //5A0
+    tblPersonenQuellet: TStringField; //5A4
+    tblPersonenQuelles: TStringField; //5A8
+    tblPersonenQuelleb: TStringField; //5AC
+    tblPersonenKommentar: TMemoField; //5B0
+    tblPersonenLebt: TStringField; //5B4
+    tblPersonenBild: TGraphicField; //5B8
+    tblPersonenNamex: TStringField; //5BC
+    tblPersonenIDNR: TStringField; //5C0
+    tblPersonenKistat: TStringField; //5C4
+    tblPersonenHausname: TStringField; //5C8
+    tblPersonenAdr1: TStringField; //5CC
+    tblPersonenAdr2: TStringField; //5D0
+    tblPersonenPLZ: TStringField; //5D4
+    tblPersonenOrt: TStringField; //5D8
+    tblPersonenAdrzus: TStringField; //5DC
+    tblPersonenIndj: TStringField; //5E0
+    tblPersonenIndm: TStringField; //5E4
+    tblPersonenIndt: TStringField; //5E8
+    tblPersonenAlter: TStringField; //5EC
+    tblPersonenTel: TStringField; //5F0
+    tblPersonenEma: TStringField; //5F4
+    tblPersonenUr: TStringField; //5F8
+    tblPersonenQuelle: TStringField; //5FC
+    tblPersonenRufname: TStringField; //600
+    tblPersonen2Nummer: TIntegerField; //604
+    tblPersonen2Vater: TIntegerField; //608
+    tblPersonen2Mutter: TIntegerField; //60C
+    tblPersonen2Name: TStringField; //610
+    tblPersonen2Vornamen: TStringField; //614
+    tblPersonen2Geschlecht: TStringField; //618
+    tblPersonen2Religion: TStringField; //61C
+    tblPersonen2Beruf: TStringField; //620
+    tblPersonen2Gebtag: TStringField; //624
+    tblPersonen2Gebmonat: TStringField; //628
+    tblPersonen2Gebjahr: TStringField; //62C
+    tblPersonen2Gebort: TStringField; //630
+    tblPersonen2Tauftag: TStringField; //634
+    tblPersonen2Taufmonat: TStringField; //638
+    tblPersonen2Taufjahr: TStringField; //63C
+    tblPersonen2Taufort: TStringField; //640
+    tblPersonen2Taufpat: TStringField; //644
+    tblPersonen2Lebensort: TStringField; //648
+    tblPersonen2Sttag: TStringField; //64C
+    tblPersonen2Stmonat: TStringField; //650
+    tblPersonen2Stjahr: TStringField; //654
+    tblPersonen2Stort: TStringField; //658
+    tblPersonen2Todesurs: TStringField; //65C
+    tblPersonen2Begtag: TStringField; //660
+    tblPersonen2Begmonat: TStringField; //664
+    tblPersonen2Begjahr: TStringField; //668
+    tblPersonen2Begort: TStringField; //66C
+    tblPersonen2Quelleg: TStringField; //670
+    tblPersonen2Quellet: TStringField; //674
+    tblPersonen2Quelles: TStringField; //678
+    tblPersonen2Quelleb: TStringField; //67C
+    tblPersonen2Kommentar: TMemoField; //680
+    tblPersonen2Lebt: TStringField; //684
+    tblPersonen2Bild: TGraphicField; //688
+    tblPersonen2Namex: TStringField; //68C
+    tblPersonen2IDNR: TStringField; //690
+    tblPersonen2Kistat: TStringField; //694
+    tblPersonen2Hausname: TStringField; //698
+    tblPersonen2Adr1: TStringField; //69C
+    tblPersonen2Adr2: TStringField; //6A0
+    tblPersonen2PLZ: TStringField; //6A4
+    tblPersonen2Ort: TStringField; //6A8
+    tblPersonen2Adrzus: TStringField; //6AC
+    tblPersonen2Indj: TStringField; //6B0
+    tblPersonen2Indm: TStringField; //6B4
+    tblPersonen2Indt: TStringField; //6B8
+    tblPersonen2Alter: TStringField; //6BC
+    tblPersonen2Tel: TStringField; //6C0
+    tblPersonen2Ema: TStringField; //6C4
+    tblPersonen2Ur: TStringField; //6C8
+    tblPersonen2Quelle: TStringField; //6CC
+    tblPersonen2Rufname: TStringField; //6D0
+    tblPersonen3Nummer: TIntegerField; //6D4
+    tblPersonen3Vater: TIntegerField; //6D8
+    tblPersonen3Mutter: TIntegerField; //6DC
+    tblPersonen3Name: TStringField; //6E0
+    tblPersonen3Vornamen: TStringField; //6E4
+    tblPersonen3Geschlecht: TStringField; //6E8
+    tblPersonen3Religion: TStringField; //6EC
+    tblPersonen3Beruf: TStringField; //6F0
+    tblPersonen3Gebtag: TStringField; //6F4
+    tblPersonen3Gebmonat: TStringField; //6F8
+    tblPersonen3Gebjahr: TStringField; //6FC
+    tblPersonen3Gebort: TStringField; //700
+    tblPersonen3Tauftag: TStringField; //704
+    tblPersonen3Taufmonat: TStringField; //708
+    tblPersonen3Taufjahr: TStringField; //70C
+    tblPersonen3Taufort: TStringField; //710
+    tblPersonen3Taufpat: TStringField; //714
+    tblPersonen3Lebensort: TStringField; //718
+    tblPersonen3Sttag: TStringField; //71C
+    tblPersonen3Stmonat: TStringField; //720
+    tblPersonen3Stjahr: TStringField; //724
+    tblPersonen3Stort: TStringField; //728
+    tblPersonen3Todesurs: TStringField; //72C
+    tblPersonen3Begtag: TStringField; //730
+    tblPersonen3Begmonat: TStringField; //734
+    tblPersonen3Begjahr: TStringField; //738
+    tblPersonen3Begort: TStringField; //73C
+    tblPersonen3Quelleg: TStringField; //740
+    tblPersonen3Quellet: TStringField; //744
+    tblPersonen3Quelles: TStringField; //748
+    tblPersonen3Quelleb: TStringField; //74C
+    tblPersonen3Kommentar: TMemoField; //750
+    tblPersonen3Lebt: TStringField; //754
+    tblPersonen3Bild: TGraphicField; //758
+    tblPersonen3Namex: TStringField; //75C
+    tblPersonen3IDNR: TStringField; //760
+    tblPersonen3Kistat: TStringField; //764
+    tblPersonen3Hausname: TStringField; //768
+    tblPersonen3Adr1: TStringField; //76C
+    tblPersonen3Adr2: TStringField; //770
+    tblPersonen3PLZ: TStringField; //774
+    tblPersonen3Ort: TStringField; //778
+    tblPersonen3Adrzus: TStringField; //77C
+    tblPersonen3Indj: TStringField; //780
+    tblPersonen3Indm: TStringField; //784
+    tblPersonen3Indt: TStringField; //788
+    tblPersonen3Alter: TStringField; //78C
+    tblPersonen3Tel: TStringField; //790
+    tblPersonen3Ema: TStringField; //794
+    tblPersonen3Ur: TStringField; //798
+    tblPersonen3Quelle: TStringField; //79C
+    tblPersonen3Rufname: TStringField; //7A0
+    tblPersonen5Nummer: TIntegerField; //7A4
+    tblPersonen5Vater: TIntegerField; //7A8
+    tblPersonen5Mutter: TIntegerField; //7AC
+    tblPersonen5Name: TStringField; //7B0
+    tblPersonen5Vornamen: TStringField; //7B4
+    tblPersonen5Geschlecht: TStringField; //7B8
+    tblPersonen5Religion: TStringField; //7BC
+    tblPersonen5Beruf: TStringField; //7C0
+    tblPersonen5Gebtag: TStringField; //7C4
+    tblPersonen5Gebmonat: TStringField; //7C8
+    tblPersonen5Gebjahr: TStringField; //7CC
+    tblPersonen5Gebort: TStringField; //7D0
+    tblPersonen5Tauftag: TStringField; //7D4
+    tblPersonen5Taufmonat: TStringField; //7D8
+    tblPersonen5Taufjahr: TStringField; //7DC
+    tblPersonen5Taufort: TStringField; //7E0
+    tblPersonen5Taufpat: TStringField; //7E4
+    tblPersonen5Lebensort: TStringField; //7E8
+    tblPersonen5Sttag: TStringField; //7EC
+    tblPersonen5Stmonat: TStringField; //7F0
+    tblPersonen5Stjahr: TStringField; //7F4
+    tblPersonen5Stort: TStringField; //7F8
+    tblPersonen5Todesurs: TStringField; //7FC
+    tblPersonen5Begtag: TStringField; //800
+    tblPersonen5Begmonat: TStringField; //804
+    tblPersonen5Begjahr: TStringField; //808
+    tblPersonen5Begort: TStringField; //80C
+    tblPersonen5Quelleg: TStringField; //810
+    tblPersonen5Quellet: TStringField; //814
+    tblPersonen5Quelles: TStringField; //818
+    tblPersonen5Quelleb: TStringField; //81C
+    tblPersonen5Kommentar: TMemoField; //820
+    tblPersonen5Lebt: TStringField; //824
+    tblPersonen5Bild: TGraphicField; //828
+    tblPersonen5Namex: TStringField; //82C
+    tblPersonen5IDNR: TStringField; //830
+    tblPersonen5Kistat: TStringField; //834
+    tblPersonen5Hausname: TStringField; //838
+    tblPersonen5Adr1: TStringField; //83C
+    tblPersonen5Adr2: TStringField; //840
+    tblPersonen5PLZ: TStringField; //844
+    tblPersonen5Ort: TStringField; //848
+    tblPersonen5Adrzus: TStringField; //84C
+    tblPersonen5Indj: TStringField; //850
+    tblPersonen5Indm: TStringField; //854
+    tblPersonen5Indt: TStringField; //858
+    tblPersonen5Alter: TStringField; //85C
+    tblPersonen5Tel: TStringField; //860
+    tblPersonen5Ema: TStringField; //864
+    tblPersonen5Ur: TStringField; //868
+    tblPersonen5Quelle: TStringField; //86C
+    tblPersonen5Rufname: TStringField; //870
+    tblPersonen6Nummer: TIntegerField; //874
+    tblPersonen6Vater: TIntegerField; //878
+    tblPersonen6Mutter: TIntegerField; //87C
+    tblPersonen6Name: TStringField; //880
+    tblPersonen6Vornamen: TStringField; //884
+    tblPersonen6Geschlecht: TStringField; //888
+    tblPersonen6Religion: TStringField; //88C
+    tblPersonen6Beruf: TStringField; //890
+    tblPersonen6Gebtag: TStringField; //894
+    tblPersonen6Gebmonat: TStringField; //898
+    tblPersonen6Gebjahr: TStringField; //89C
+    tblPersonen6Gebort: TStringField; //8A0
+    tblPersonen6Tauftag: TStringField; //8A4
+    tblPersonen6Taufmonat: TStringField; //8A8
+    tblPersonen6Taufjahr: TStringField; //8AC
+    tblPersonen6Taufort: TStringField; //8B0
+    tblPersonen6Taufpat: TStringField; //8B4
+    tblPersonen6Lebensort: TStringField; //8B8
+    tblPersonen6Sttag: TStringField; //8BC
+    tblPersonen6Stmonat: TStringField; //8C0
+    tblPersonen6Stjahr: TStringField; //8C4
+    tblPersonen6Stort: TStringField; //8C8
+    tblPersonen6Todesurs: TStringField; //8CC
+    tblPersonen6Begtag: TStringField; //8D0
+    tblPersonen6Begmonat: TStringField; //8D4
+    tblPersonen6Begjahr: TStringField; //8D8
+    tblPersonen6Begort: TStringField; //8DC
+    tblPersonen6Quelleg: TStringField; //8E0
+    tblPersonen6Quellet: TStringField; //8E4
+    tblPersonen6Quelles: TStringField; //8E8
+    tblPersonen6Quelleb: TStringField; //8EC
+    tblPersonen6Kommentar: TMemoField; //8F0
+    tblPersonen6Lebt: TStringField; //8F4
+    tblPersonen6Bild: TGraphicField; //8F8
+    tblPersonen6Namex: TStringField; //8FC
+    tblPersonen6IDNR: TStringField; //900
+    tblPersonen6Kistat: TStringField; //904
+    tblPersonen6Hausname: TStringField; //908
+    tblPersonen6Adr1: TStringField; //90C
+    tblPersonen6Adr2: TStringField; //910
+    tblPersonen6PLZ: TStringField; //914
+    tblPersonen6Ort: TStringField; //918
+    tblPersonen6Adrzus: TStringField; //91C
+    tblPersonen6Indj: TStringField; //920
+    tblPersonen6Indm: TStringField; //924
+    tblPersonen6Indt: TStringField; //928
+    tblPersonen6Alter: TStringField; //92C
+    tblPersonen6Tel: TStringField; //930
+    tblPersonen6Ema: TStringField; //934
+    tblPersonen6Ur: TStringField; //938
+    tblPersonen6Quelle: TStringField; //93C
+    tblPersonen6Rufname: TStringField; //940
+    tblPersonen7Nummer: TIntegerField; //944
+    tblPersonen7Vater: TIntegerField; //948
+    tblPersonen7Mutter: TIntegerField; //94C
+    tblPersonen7Name: TStringField; //950
+    tblPersonen7Vornamen: TStringField; //954
+    tblPersonen7Geschlecht: TStringField; //958
+    tblPersonen7Religion: TStringField; //95C
+    tblPersonen7Beruf: TStringField; //960
+    tblPersonen7Gebtag: TStringField; //964
+    tblPersonen7Gebmonat: TStringField; //968
+    tblPersonen7Gebjahr: TStringField; //96C
+    tblPersonen7Gebort: TStringField; //970
+    tblPersonen7Tauftag: TStringField; //974
+    tblPersonen7Taufmonat: TStringField; //978
+    tblPersonen7Taufjahr: TStringField; //97C
+    tblPersonen7Taufort: TStringField; //980
+    tblPersonen7Taufpat: TStringField; //984
+    tblPersonen7Lebensort: TStringField; //988
+    tblPersonen7Sttag: TStringField; //98C
+    tblPersonen7Stmonat: TStringField; //990
+    tblPersonen7Stjahr: TStringField; //994
+    tblPersonen7Stort: TStringField; //998
+    tblPersonen7Todesurs: TStringField; //99C
+    tblPersonen7Begtag: TStringField; //9A0
+    tblPersonen7Begmonat: TStringField; //9A4
+    tblPersonen7Begjahr: TStringField; //9A8
+    tblPersonen7Begort: TStringField; //9AC
+    tblPersonen7Quelleg: TStringField; //9B0
+    tblPersonen7Quellet: TStringField; //9B4
+    tblPersonen7Quelles: TStringField; //9B8
+    tblPersonen7Quelleb: TStringField; //9BC
+    tblPersonen7Kommentar: TMemoField; //9C0
+    tblPersonen7Lebt: TStringField; //9C4
+    tblPersonen7Bild: TGraphicField; //9C8
+    tblPersonen7Namex: TStringField; //9CC
+    tblPersonen7IDNR: TStringField; //9D0
+    tblPersonen7Kistat: TStringField; //9D4
+    tblPersonen7Hausname: TStringField; //9D8
+    tblPersonen7Adr1: TStringField; //9DC
+    tblPersonen7Adr2: TStringField; //9E0
+    tblPersonen7PLZ: TStringField; //9E4
+    tblPersonen7Ort: TStringField; //9E8
+    tblPersonen7Adrzus: TStringField; //9EC
+    tblPersonen7Indj: TStringField; //9F0
+    tblPersonen7Indm: TStringField; //9F4
+    tblPersonen7Indt: TStringField; //9F8
+    tblPersonen7Alter: TStringField; //9FC
+    tblPersonen7Tel: TStringField; //A00
+    tblPersonen7Ema: TStringField; //A04
+    tblPersonen7Ur: TStringField; //A08
+    tblPersonen7Quelle: TStringField; //A0C
+    tblPersonen7Rufname: TStringField; //A10
+    tblGedcomQuellenTitelN: TAutoIncField; //A14
+    tblGedcomQuellenTitelTitel: TStringField; //A18
+    tblGedcomQuellenTitelAbk: TStringField; //A1C
+    tblGedcomQuellenTitelEreig: TStringField; //A20
+    tblGedcomQuellenTitelVon: TStringField; //A24
+    tblGedcomQuellenTitelBis: TStringField; //A28
+    tblGedcomQuellenTitelStandort: TStringField; //A2C
+    tblGedcomQuellenTitelPubl: TMemoField; //A30
+    tblGedcomQuellenTitelRep: TStringField; //A34
+    tblGedcomQuellenTitelBem: TMemoField; //A38
+    tblGedcomQuellenTitelBestand: TStringField; //A3C
+    tblGedcomQuellenTitelMed: TStringField; //A40
+    tblOrteOrt: TStringField; //A44
+    tblOrtePLZ: TStringField; //A48
+    tblOrteLand: TStringField; //A4C
+    tblOrteRegBez: TStringField; //A50
+    tblOrteGov: TStringField; //A54
+    tblOrteBland: TStringField; //A58
+    tblOrteGde: TStringField; //A5C
+    tblOrtePfr: TStringField; //A60
+    tblOrteLkr: TStringField; //A64
+    tblOrteAbk: TStringField; //A68
+    tblOrteLg: TStringField; //A6C
+    tblOrteBg: TStringField; //A70
+    tblOrteMaid: TStringField; //A74
+    tblPersonen4Nummer: TIntegerField; //A78
+    tblPersonen4Vater: TIntegerField; //A7C
+    tblPersonen4Mutter: TIntegerField; //A80
+    tblPersonen4Name: TStringField; //A84
+    tblPersonen4Vornamen: TStringField; //A88
+    tblPersonen4Geschlecht: TStringField; //A8C
+    tblPersonen4Religion: TStringField; //A90
+    tblPersonen4Beruf: TStringField; //A94
+    tblPersonen4Gebtag: TStringField; //A98
+    tblPersonen4Gebmonat: TStringField; //A9C
+    tblPersonen4Gebjahr: TStringField; //AA0
+    tblPersonen4Gebort: TStringField; //AA4
+    tblPersonen4Tauftag: TStringField; //AA8
+    tblPersonen4Taufmonat: TStringField; //AAC
+    tblPersonen4Taufjahr: TStringField; //AB0
+    tblPersonen4Taufort: TStringField; //AB4
+    tblPersonen4Taufpat: TStringField; //AB8
+    tblPersonen4Lebensort: TStringField; //ABC
+    tblPersonen4Sttag: TStringField; //AC0
+    tblPersonen4Stmonat: TStringField; //AC4
+    tblPersonen4Stjahr: TStringField; //AC8
+    tblPersonen4Stort: TStringField; //ACC
+    tblPersonen4Todesurs: TStringField; //AD0
+    tblPersonen4Begtag: TStringField; //AD4
+    tblPersonen4Begmonat: TStringField; //AD8
+    tblPersonen4Begjahr: TStringField; //ADC
+    tblPersonen4Begort: TStringField; //AE0
+    tblPersonen4Quelleg: TStringField; //AE4
+    tblPersonen4Quellet: TStringField; //AE8
+    tblPersonen4Quelles: TStringField; //AEC
+    tblPersonen4Quelleb: TStringField; //AF0
+    tblPersonen4Kommentar: TMemoField; //AF4
+    tblPersonen4Lebt: TStringField; //AF8
+    tblPersonen4Bild: TGraphicField; //AFC
+    tblPersonen4Namex: TStringField; //B00
+    tblPersonen4IDNR: TStringField; //B04
+    tblPersonen4Kistat: TStringField; //B08
+    tblPersonen4Hausname: TStringField; //B0C
+    tblPersonen4Adr1: TStringField; //B10
+    tblPersonen4Adr2: TStringField; //B14
+    tblPersonen4PLZ: TStringField; //B18
+    tblPersonen4Ort: TStringField; //B1C
+    tblPersonen4Adrzus: TStringField; //B20
+    tblPersonen4Indj: TStringField; //B24
+    tblPersonen4Indm: TStringField; //B28
+    tblPersonen4Indt: TStringField; //B2C
+    tblPersonen4Alter: TStringField; //B30
+    tblPersonen4Tel: TStringField; //B34
+    tblPersonen4Ema: TStringField; //B38
+    tblPersonen4Ur: TStringField; //B3C
+    tblPersonen4Quelle: TStringField; //B40
+    tblPersonen4Rufname: TStringField; //B44
   public
     function ListenberichtDatenZurBindung: TDataSet;
     procedure OeffneListenberichtDaten;
@@ -794,99 +794,99 @@ uses AHNGlobals;
 
 function TDataModule2.ListenberichtDatenZurBindung: TDataSet;
 begin
-  Table14.Close;
-  Result := Table14;
+  tblAusgabeZeilen.Close;
+  Result := tblAusgabeZeilen;
 end;
 
 procedure TDataModule2.OeffneListenberichtDaten;
 begin
-  Table14.Open;
+  tblAusgabeZeilen.Open;
 end;
 
 function TDataModule2.GlobaleSuchergebnisseAnzahl: Integer;
 begin
-  Result := Table16.RecordCount;
+  Result := tblWeiterePersonen.RecordCount;
 end;
 
 function TDataModule2.GlobaleSuchergebnisseDaten: TDataSet;
 begin
-  Result := Table16;
+  Result := tblWeiterePersonen;
 end;
 
 procedure TDataModule2.OeffneGlobaleSuchergebnisse;
 begin
-  Table16.Open;
+  tblWeiterePersonen.Open;
 end;
 
 function TDataModule2.ErzeugeQuellenliste: Boolean;
 begin
-  Table38.Open;
-  Table38.IndexName := 'tit';
-  Table38.First;
-  Result := Table38.RecordCount <> 0;
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.First;
+  Result := tblGedcomQuellenTitel.RecordCount <> 0;
   if not Result then
     Exit;
 
-  Table14.Open;
-  Table14.Close;
-  Table14.EmptyTable;
-  Table14.Open;
-  Table14.Append;
-  Table14Zeile.AsString := ' ';
-  Table14.Post;
+  tblAusgabeZeilen.Open;
+  tblAusgabeZeilen.Close;
+  tblAusgabeZeilen.EmptyTable;
+  tblAusgabeZeilen.Open;
+  tblAusgabeZeilen.Append;
+  tblAusgabeZeilenZeile.AsString := ' ';
+  tblAusgabeZeilen.Post;
   repeat
-    Table14.Append;
-    Table14Zeile.AsString := Table38Titel.AsString;
-    Table14.Post;
-    Table38.Next;
-  until Table38.Eof;
+    tblAusgabeZeilen.Append;
+    tblAusgabeZeilenZeile.AsString := tblGedcomQuellenTitelTitel.AsString;
+    tblAusgabeZeilen.Post;
+    tblGedcomQuellenTitel.Next;
+  until tblGedcomQuellenTitel.Eof;
 end;
 
 function TDataModule2.OrtslistenPersonenAnzahl: Integer;
 begin
-  Result := Table1.RecordCount;
+  Result := tblPersonen.RecordCount;
 end;
 
 function TDataModule2.FamilienblattPersonenAnzahl: Integer;
 begin
-  Result := Table1.RecordCount;
+  Result := tblPersonen.RecordCount;
 end;
 
 function TDataModule2.SpitzbasisPersonenAnzahl: Integer;
 begin
-  Result := Table1.RecordCount;
+  Result := tblPersonen.RecordCount;
 end;
 
 function TDataModule2.SpitzbasisProbandHatEltern: Boolean;
 begin
-  Table12.Open;
-  Result := (Table1Vater.AsInteger <> 0) or (Table1Mutter.AsInteger <> 0);
+  tblNachnamen.Open;
+  Result := (tblPersonenVater.AsInteger <> 0) or (tblPersonenMutter.AsInteger <> 0);
 end;
 
 function TDataModule2.GeschachtelteNachfahrenPersonenAnzahl: Integer;
 begin
-  Result := Table1.RecordCount;
+  Result := tblPersonen.RecordCount;
 end;
 
 function TDataModule2.GeschachtelteNachfahrenStartNummer: Integer;
 begin
-  Result := Table1Nummer.AsInteger;
+  Result := tblPersonenNummer.AsInteger;
 end;
 
 function TDataModule2.GeschachtelteNachfahrenStartGeschlecht: string;
 begin
-  Result := UpperCase(Table1Geschlecht.AsString);
+  Result := UpperCase(tblPersonenGeschlecht.AsString);
 end;
 
 procedure TDataModule2.BereiteGeschachtelteNachfahrenJahresfilterVor(
   AJahr: Integer);
 begin
-  Table1.Filter := jahrFilterText(AJahr);
-  Table1.Filtered := True;
-  Table9.Filter := jahrFilterText(AJahr);
-  Table9.Filtered := True;
-  Table17.Filter := jahrFilterText(AJahr);
-  Table17.Filtered := True;
+  tblPersonen.Filter := jahrFilterText(AJahr);
+  tblPersonen.Filtered := True;
+  tblPersonen6.Filter := jahrFilterText(AJahr);
+  tblPersonen6.Filtered := True;
+  tblPersonen7.Filter := jahrFilterText(AJahr);
+  tblPersonen7.Filtered := True;
 end;
 
 procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
@@ -898,30 +898,30 @@ var
   function Partnerliste(ANummer: Integer): string;
   begin
     Result := '';
-    Table18.IndexName := 'num';
-    Table18.FindKey([ANummer]);
-    while not Table18.Eof do
+    tblEhen4.IndexName := 'num';
+    tblEhen4.FindKey([ANummer]);
+    while not tblEhen4.Eof do
     begin
-      if Table18Nummer.AsInteger <> ANummer then
+      if tblEhen4Nummer.AsInteger <> ANummer then
         Break;
-      if Table18Epnum.AsInteger > 0 then
+      if tblEhen4Epnum.AsInteger > 0 then
       begin
-        if (Table18Sajahr.AsString <> '') or (Table18Saort.AsString <> '') then
-          Result := Result + AHNHelpers.Zahl6(Table18Epnum.AsInteger) +
-            Format('%2s', [Table18Satag.AsString]) + '.' +
-            Format('%2s', [Table18Samonat.AsString]) + '.' +
-            Format('%4s', [Table18Sajahr.AsString])
+        if (tblEhen4Sajahr.AsString <> '') or (tblEhen4Saort.AsString <> '') then
+          Result := Result + AHNHelpers.Zahl6(tblEhen4Epnum.AsInteger) +
+            Format('%2s', [tblEhen4Satag.AsString]) + '.' +
+            Format('%2s', [tblEhen4Samonat.AsString]) + '.' +
+            Format('%4s', [tblEhen4Sajahr.AsString])
         else
-          Result := Result + AHNHelpers.Zahl6(Table18Epnum.AsInteger) +
-            Format('%2s', [Table18Htag.AsString]) + '.' +
-            Format('%2s', [Table18Hmonat.AsString]) + '.' +
-            Format('%4s', [Table18Hjahr.AsString]);
-        if Pos('Ehes', Table18Verbind.AsString) > 0 then
+          Result := Result + AHNHelpers.Zahl6(tblEhen4Epnum.AsInteger) +
+            Format('%2s', [tblEhen4Htag.AsString]) + '.' +
+            Format('%2s', [tblEhen4Hmonat.AsString]) + '.' +
+            Format('%4s', [tblEhen4Hjahr.AsString]);
+        if Pos('Ehes', tblEhen4Verbind.AsString) > 0 then
           Result := Result + 'E'
         else
           Result := Result + ' ';
       end;
-      Table18.Next;
+      tblEhen4.Next;
     end;
   end;
 
@@ -947,34 +947,34 @@ var
   var
     s, d: string;
   begin
-    Table38.Open;
-    Table38.IndexName := 'tit';
-    Table38.First;
+    tblGedcomQuellenTitel.Open;
+    tblGedcomQuellenTitel.IndexName := 'tit';
+    tblGedcomQuellenTitel.First;
     s := '';
-    if (Table17Gebjahr.AsString <> '') or (Table17Gebort.AsString <> '') then
+    if (tblPersonen7Gebjahr.AsString <> '') or (tblPersonen7Gebort.AsString <> '') then
     begin
-      d := AHNHelpers.DatumNormalisiertUnit1(Table17Gebtag.AsString + '.' +
-        Table17Gebmonat.AsString + '.' + Table17Gebjahr.AsString);
+      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Gebtag.AsString + '.' +
+        tblPersonen7Gebmonat.AsString + '.' + tblPersonen7Gebjahr.AsString);
       s := s + ' * ' + d;
     end
-    else if (Table17Taufjahr.AsString <> '') or
-            (Table17Taufort.AsString <> '') then
+    else if (tblPersonen7Taufjahr.AsString <> '') or
+            (tblPersonen7Taufort.AsString <> '') then
     begin
-      d := AHNHelpers.DatumNormalisiertUnit1(Table17Tauftag.AsString + '.' +
-        Table17Taufmonat.AsString + '.' + Table17Taufjahr.AsString);
+      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Tauftag.AsString + '.' +
+        tblPersonen7Taufmonat.AsString + '.' + tblPersonen7Taufjahr.AsString);
       s := s + ' ~ ' + d;
     end;
-    if (Table17Stjahr.AsString <> '') or (Table17Stort.AsString <> '') then
+    if (tblPersonen7Stjahr.AsString <> '') or (tblPersonen7Stort.AsString <> '') then
     begin
-      d := AHNHelpers.DatumNormalisiertUnit1(Table17Sttag.AsString + '.' +
-        Table17Stmonat.AsString + '.' + Table17Stjahr.AsString);
+      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Sttag.AsString + '.' +
+        tblPersonen7Stmonat.AsString + '.' + tblPersonen7Stjahr.AsString);
       s := s + d;
     end
-    else if (Table17Begjahr.AsString <> '') or
-            (Table17Begort.AsString <> '') then
+    else if (tblPersonen7Begjahr.AsString <> '') or
+            (tblPersonen7Begort.AsString <> '') then
     begin
-      d := AHNHelpers.DatumNormalisiertUnit1(Table17Begtag.AsString + '.' +
-        Table17Begmonat.AsString + '.' + Table17Begjahr.AsString);
+      d := AHNHelpers.DatumNormalisiertUnit1(tblPersonen7Begtag.AsString + '.' +
+        tblPersonen7Begmonat.AsString + '.' + tblPersonen7Begjahr.AsString);
       s := s + d;
     end;
     Result := s;
@@ -982,13 +982,13 @@ var
 
   procedure SchreibeAktuellePerson(const AEinschub: string);
   begin
-    textName := AHNHelpers.UmlautObercase(Table17Name.AsString);
+    textName := AHNHelpers.UmlautObercase(tblPersonen7Name.AsString);
     datum := Personendatum;
-    zeilenText := AEinschub + textName + ' ' + Table17Vornamen.AsString +
+    zeilenText := AEinschub + textName + ' ' + tblPersonen7Vornamen.AsString +
       ' ' + datum;
-    Table14.Append;
-    Table14Zeile.AsString := zeilenText;
-    Table14.Post;
+    tblAusgabeZeilen.Append;
+    tblAusgabeZeilenZeile.AsString := zeilenText;
+    tblAusgabeZeilen.Post;
   end;
 
   procedure ZeileAktuellePerson(const AEinschub: string);
@@ -1001,22 +1001,22 @@ var
   var
     eheMarke, datumFeld: string;
   begin
-    Table17.IndexName := '';
-    if Table17.FindKey([ANummer]) then
+    tblPersonen7.IndexName := '';
+    if tblPersonen7.FindKey([ANummer]) then
     begin
       eheMarke := PartnerMarke(AKette, AIndex);
       datumFeld := Datumsteil(AKette, AIndex);
-      textName := AHNHelpers.UmlautObercase(Table17Name.AsString);
+      textName := AHNHelpers.UmlautObercase(tblPersonen7Name.AsString);
       datum := Personendatum;
       if AEinschub = '' then
         zeilenText := eheMarke + datumFeld + ' : ' + textName + ' ' +
-          Table17Vornamen.AsString + ' ' + datum
+          tblPersonen7Vornamen.AsString + ' ' + datum
       else
         zeilenText := AEinschub + eheMarke + ' ' + datumFeld + ' : ' +
-          textName + ' ' + Table17Vornamen.AsString + ' ' + datum;
-      Table14.Append;
-      Table14Zeile.AsString := zeilenText;
-      Table14.Post;
+          textName + ' ' + tblPersonen7Vornamen.AsString + ' ' + datum;
+      tblAusgabeZeilen.Append;
+      tblAusgabeZeilenZeile.AsString := zeilenText;
+      tblAusgabeZeilen.Post;
     end;
   end;
 
@@ -1026,32 +1026,32 @@ var
     feldFehlend := 'Mutter';
     if UpperCase(AGeschlecht) = 'M' then
     begin
-      Table17.IndexName := 'vat';
+      tblPersonen7.IndexName := 'vat';
       feldElternteil := 'Vater';
       feldFehlend := 'Mutter';
     end
     else if UpperCase(AGeschlecht) = 'W' then
     begin
-      Table17.IndexName := 'mut';
+      tblPersonen7.IndexName := 'mut';
       feldElternteil := 'Mutter';
       feldFehlend := 'Vater';
     end;
     if (UpperCase(AGeschlecht) <> 'M') and
        (UpperCase(AGeschlecht) <> 'W') then
-      Table17.IndexName := '';
+      tblPersonen7.IndexName := '';
   end;
 
   procedure SetzeTable9KinderIndex(const APartnerGeschlecht: string);
   begin
     if UpperCase(APartnerGeschlecht) = 'M' then
     begin
-      Table9.IndexName := 'mut';
+      tblPersonen6.IndexName := 'mut';
       feldElternteil := 'Mutter';
       feldFehlend := 'Vater';
     end
     else if UpperCase(APartnerGeschlecht) = 'W' then
     begin
-      Table9.IndexName := 'vat';
+      tblPersonen6.IndexName := 'vat';
       feldElternteil := 'Vater';
       feldFehlend := 'Mutter';
     end;
@@ -1081,20 +1081,20 @@ var
   var
     personGeschlecht: string;
   begin
-    if not Table17.FindKey([ANummer]) then
+    if not tblPersonen7.FindKey([ANummer]) then
       Exit;
-    personGeschlecht := UpperCase(Table17Geschlecht.AsString);
+    personGeschlecht := UpperCase(tblPersonen7Geschlecht.AsString);
     SetzeTable17KinderIndex(personGeschlecht);
-    if Table17.FindKey([ANummer]) then
-      while Table17.FieldByName(feldElternteil).AsInteger = ANummer do
+    if tblPersonen7.FindKey([ANummer]) then
+      while tblPersonen7.FieldByName(feldElternteil).AsInteger = ANummer do
       begin
-        if Table17.FieldByName(feldFehlend).AsInteger = 0 then
+        if tblPersonen7.FieldByName(feldFehlend).AsInteger = 0 then
           ZeileAktuellePerson(Einrueckung(AEbene));
-        Table17.Next;
-        if Table17.Eof then
+        tblPersonen7.Next;
+        if tblPersonen7.Eof then
           Break;
       end;
-    Table17.IndexName := '';
+    tblPersonen7.IndexName := '';
   end;
 
   procedure VerarbeitePaar(ANummer, APartnerNummer, AEbene: Integer);
@@ -1106,27 +1106,27 @@ var
   begin
     if AEbene >= 3 then
       Exit;
-    if not Table17.FindKey([APartnerNummer]) then
+    if not tblPersonen7.FindKey([APartnerNummer]) then
       Exit;
-    partnerGeschlecht := UpperCase(Table17Geschlecht.AsString);
+    partnerGeschlecht := UpperCase(tblPersonen7Geschlecht.AsString);
     SetzeTable9KinderIndex(partnerGeschlecht);
     kinder := TStringList.Create;
     try
-      if Table9.FindKey([ANummer]) then
-        while Table9.FieldByName(feldElternteil).AsInteger = ANummer do
+      if tblPersonen6.FindKey([ANummer]) then
+        while tblPersonen6.FieldByName(feldElternteil).AsInteger = ANummer do
         begin
-          if Table9.FieldByName(feldFehlend).AsInteger = APartnerNummer then
-            kinder.Add(IntToStr(Table9Nummer.AsInteger));
-          Table9.Next;
-          if Table9.Eof then
+          if tblPersonen6.FieldByName(feldFehlend).AsInteger = APartnerNummer then
+            kinder.Add(IntToStr(tblPersonen6Nummer.AsInteger));
+          tblPersonen6.Next;
+          if tblPersonen6.Eof then
             Break;
         end;
 
       for i := 0 to kinder.Count - 1 do
       begin
         kindNummer := StrToInt(kinder[i]);
-        Table17.IndexName := '';
-        if not Table17.FindKey([kindNummer]) then
+        tblPersonen7.IndexName := '';
+        if not tblPersonen7.FindKey([kindNummer]) then
           Continue;
         ZeileAktuellePerson(Einrueckung(AEbene + 1));
         FuegeEinelternKinderHinzu(kindNummer, AEbene + 2);
@@ -1164,64 +1164,64 @@ var
   end;
 
 begin
-  Table1.FindKey([AStartNummer]);
-  Table14.Open;
-  Table14.Close;
-  Table14.EmptyTable;
-  Table14.Open;
-  Table17.Open;
-  Table18.Open;
+  tblPersonen.FindKey([AStartNummer]);
+  tblAusgabeZeilen.Open;
+  tblAusgabeZeilen.Close;
+  tblAusgabeZeilen.EmptyTable;
+  tblAusgabeZeilen.Open;
+  tblPersonen7.Open;
+  tblEhen4.Open;
 
-  textName := AHNHelpers.UmlautObercase(Table1Name.AsString);
-  untertitel := textName + ' ' + Table1Vornamen.AsString + ', ' +
-    Table1Beruf.AsString + '  ' + Table1Religion.AsString;
+  textName := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
+  untertitel := textName + ' ' + tblPersonenVornamen.AsString + ', ' +
+    tblPersonenBeruf.AsString + '  ' + tblPersonenReligion.AsString;
   datumKette := '';
-  if Table1Gebjahr.AsString <> '' then
+  if tblPersonenGebjahr.AsString <> '' then
   begin
-    datum := AHNHelpers.DatumNormalisiertUnit1(Table1Gebtag.AsString + '.' +
-      Table1Gebmonat.AsString + '.' + Table1Gebjahr.AsString);
+    datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonenGebtag.AsString + '.' +
+      tblPersonenGebmonat.AsString + '.' + tblPersonenGebjahr.AsString);
     datumKette := ' * ' + Trim(datum);
   end
-  else if Table1Taufjahr.AsString <> '' then
+  else if tblPersonenTaufjahr.AsString <> '' then
   begin
-    datum := AHNHelpers.DatumNormalisiertUnit1(Table1Tauftag.AsString + '.' +
-      Table1Taufmonat.AsString + '.' + Table1Taufjahr.AsString);
+    datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonenTauftag.AsString + '.' +
+      tblPersonenTaufmonat.AsString + '.' + tblPersonenTaufjahr.AsString);
     datumKette := ' ~ ' + Trim(datum);
   end;
-  if Table1Stjahr.AsString <> '' then
+  if tblPersonenStjahr.AsString <> '' then
   begin
-    datum := AHNHelpers.DatumNormalisiertUnit1(Table1Sttag.AsString + '.' +
-      Table1Stmonat.AsString + '.' + Table1Stjahr.AsString);
+    datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonenSttag.AsString + '.' +
+      tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
     datumKette := datumKette + ' + ' + Trim(datum);
   end;
-  Table14.Append;
-  Table14Zeile.AsString := untertitel + datumKette;
-  Table14.Post;
-  if Table1Gebjahr.AsString <> '' then
-    untertitel := untertitel + ' (' + Table1Gebjahr.AsString + ' - '
+  tblAusgabeZeilen.Append;
+  tblAusgabeZeilenZeile.AsString := untertitel + datumKette;
+  tblAusgabeZeilen.Post;
+  if tblPersonenGebjahr.AsString <> '' then
+    untertitel := untertitel + ' (' + tblPersonenGebjahr.AsString + ' - '
   else
     untertitel := untertitel + ' ( - ';
-  if Table1Stjahr.AsString <> '' then
-    untertitel := untertitel + Table1Stjahr.AsString + ')'
+  if tblPersonenStjahr.AsString <> '' then
+    untertitel := untertitel + tblPersonenStjahr.AsString + ')'
   else
     untertitel := untertitel + ')';
   ATitel := 'Nachfahren von';
   AUntertitel := untertitel;
 
-  Table18.IndexName := 'num';
-  Table17.IndexName := '';
-  Table9.IndexName := '';
+  tblEhen4.IndexName := 'num';
+  tblPersonen7.IndexName := '';
+  tblPersonen6.IndexName := '';
   SetzeTable17KinderIndex(AGeschlecht);
-  if Table17.FindKey([AStartNummer]) then
-    while Table17.FieldByName(feldElternteil).AsInteger = AStartNummer do
+  if tblPersonen7.FindKey([AStartNummer]) then
+    while tblPersonen7.FieldByName(feldElternteil).AsInteger = AStartNummer do
     begin
-      if Table17.FieldByName(feldFehlend).AsInteger = 0 then
+      if tblPersonen7.FieldByName(feldFehlend).AsInteger = 0 then
         ZeileAktuellePerson(Einrueckung(1));
-      Table17.Next;
-      if Table17.Eof then
+      tblPersonen7.Next;
+      if tblPersonen7.Eof then
         Break;
     end;
-  Table17.IndexName := '';
+  tblPersonen7.IndexName := '';
   VerarbeiteStartpartner(AStartNummer);
 end;
 
@@ -1240,47 +1240,47 @@ begin
     FSpitzbasisTable18Zustand.MarkeGueltig := False;
     FSpitzbasisTable24Zustand.MarkeGueltig := False;
     FSpitzbasisZustandGesichert := True;
-    MerkeSpitzbasisTabellenzustand(Table8, FSpitzbasisTable8Zustand);
-    MerkeSpitzbasisTabellenzustand(Table9, FSpitzbasisTable9Zustand);
-    MerkeSpitzbasisTabellenzustand(Table18, FSpitzbasisTable18Zustand);
-    MerkeSpitzbasisTabellenzustand(Table24, FSpitzbasisTable24Zustand);
+    MerkeSpitzbasisTabellenzustand(tblPersonen5, FSpitzbasisTable8Zustand);
+    MerkeSpitzbasisTabellenzustand(tblPersonen6, FSpitzbasisTable9Zustand);
+    MerkeSpitzbasisTabellenzustand(tblEhen4, FSpitzbasisTable18Zustand);
+    MerkeSpitzbasisTabellenzustand(tblVorfahren, FSpitzbasisTable24Zustand);
     FSpitzbasisZustandGesichert := True;
 
-    Table27.Close;
-    Table27.EmptyTable;
-    Table27.Open;
+    tblAlphabetListe.Close;
+    tblAlphabetListe.EmptyTable;
+    tblAlphabetListe.Open;
 
     if AProbandenAhnen then
     begin
-      Table9.Open;
-      Table9.IndexName := '';
-      Table24.Open;
-      Table24.IndexName := '';
-      Table24.First;
-      AGesamt := Table24.RecordCount;
+      tblPersonen6.Open;
+      tblPersonen6.IndexName := '';
+      tblVorfahren.Open;
+      tblVorfahren.IndexName := '';
+      tblVorfahren.First;
+      AGesamt := tblVorfahren.RecordCount;
     end
     else
     begin
-      Table9.Open;
-      Table9.IndexName := '';
-      Table9.First;
-      AGesamt := Table9.RecordCount;
+      tblPersonen6.Open;
+      tblPersonen6.IndexName := '';
+      tblPersonen6.First;
+      AGesamt := tblPersonen6.RecordCount;
     end;
 
-    Table18.Open;
-    Table8.Open;
-    Table8.IndexName := '';
-    Table18.IndexName := 'num';
+    tblEhen4.Open;
+    tblPersonen5.Open;
+    tblPersonen5.IndexName := '';
+    tblEhen4.IndexName := 'num';
     if AJahresfilter > 1 then
     begin
-      Table8.Filter := jahrFilterText(AJahresfilter);
-      Table8.Filtered := True;
-      Table9.Filter := jahrFilterText(AJahresfilter);
-      Table9.Filtered := True;
+      tblPersonen5.Filter := jahrFilterText(AJahresfilter);
+      tblPersonen5.Filtered := True;
+      tblPersonen6.Filter := jahrFilterText(AJahresfilter);
+      tblPersonen6.Filtered := True;
     end;
     if not AProbandenAhnen then
     begin
-      AGesamt := Table9.RecordCount;
+      AGesamt := tblPersonen6.RecordCount;
     end;
   except
     try
@@ -1302,34 +1302,34 @@ var
 
   procedure HaengeSpitzbasisDatenAn;
   begin
-    if (Table9Gebjahr.AsString <> '') or (Table9Gebort.AsString <> '') then
+    if (tblPersonen6Gebjahr.AsString <> '') or (tblPersonen6Gebort.AsString <> '') then
     begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Gebtag.AsString + '.' +
-        Table9Gebmonat.AsString + '.' + Table9Gebjahr.AsString);
-      Table27Namvorn.AsString := Table27Namvorn.AsString + ' * ' + datum + ' ' +
-        Table9Gebort.AsString;
+      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Gebtag.AsString + '.' +
+        tblPersonen6Gebmonat.AsString + '.' + tblPersonen6Gebjahr.AsString);
+      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' * ' + datum + ' ' +
+        tblPersonen6Gebort.AsString;
     end
-    else if (Table9Taufjahr.AsString <> '') or (Table9Taufort.AsString <> '') then
+    else if (tblPersonen6Taufjahr.AsString <> '') or (tblPersonen6Taufort.AsString <> '') then
     begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Tauftag.AsString + '.' +
-        Table9Taufmonat.AsString + '.' + Table9Taufjahr.AsString);
-      Table27Namvorn.AsString := Table27Namvorn.AsString + ' ~ ' + datum + ' ' +
-        Table9Taufort.AsString;
+      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Tauftag.AsString + '.' +
+        tblPersonen6Taufmonat.AsString + '.' + tblPersonen6Taufjahr.AsString);
+      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' ~ ' + datum + ' ' +
+        tblPersonen6Taufort.AsString;
     end;
 
-    if (Table9Stjahr.AsString <> '') or (Table9Stort.AsString <> '') then
+    if (tblPersonen6Stjahr.AsString <> '') or (tblPersonen6Stort.AsString <> '') then
     begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Sttag.AsString + '.' +
-        Table9Stmonat.AsString + '.' + Table9Stjahr.AsString);
-      Table27Namvorn.AsString := Table27Namvorn.AsString + ' + ' + datum + ' ' +
-        Table9Stort.AsString;
+      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Sttag.AsString + '.' +
+        tblPersonen6Stmonat.AsString + '.' + tblPersonen6Stjahr.AsString);
+      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' + ' + datum + ' ' +
+        tblPersonen6Stort.AsString;
     end
-    else if (Table9Begjahr.AsString <> '') or (Table9Begort.AsString <> '') then
+    else if (tblPersonen6Begjahr.AsString <> '') or (tblPersonen6Begort.AsString <> '') then
     begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(Table9Begtag.AsString + '.' +
-        Table9Begmonat.AsString + '.' + Table9Begjahr.AsString);
-      Table27Namvorn.AsString := Table27Namvorn.AsString + ' # ' + datum + ' ' +
-        Table9Begort.AsString;
+      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Begtag.AsString + '.' +
+        tblPersonen6Begmonat.AsString + '.' + tblPersonen6Begjahr.AsString);
+      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' # ' + datum + ' ' +
+        tblPersonen6Begort.AsString;
     end;
   end;
 
@@ -1337,9 +1337,9 @@ begin
   spitzenAhnen := AArt <> sbaBasisAhnen;
   probandenAhnen := AArt = sbaProbandenSpitzenAhnen;
   if probandenAhnen then
-    datensatz := Table24
+    datensatz := tblVorfahren
   else
-    datensatz := Table9;
+    datensatz := tblPersonen6;
 
   datensatz.First;
   counter := 0;
@@ -1349,54 +1349,54 @@ begin
       AFortschritt.Fortschritt(counter, AGesamt);
 
     if probandenAhnen then
-      Table9.FindKey([Table24Nummer.AsInteger]);
+      tblPersonen6.FindKey([tblVorfahrenNummer.AsInteger]);
 
     if spitzenAhnen then
     begin
-      if (Table9Vater.AsInteger = 0) and (Table9Mutter.AsInteger = 0) and
-         (Trim(Table9Name.AsString) <> '') and (Table9Name.AsString <> 'NN') then
+      if (tblPersonen6Vater.AsInteger = 0) and (tblPersonen6Mutter.AsInteger = 0) and
+         (Trim(tblPersonen6Name.AsString) <> '') and (tblPersonen6Name.AsString <> 'NN') then
       begin
         trenner := '';
-        if Table18.FindKey([Table9Nummer.AsInteger]) then
-          if Pos('Ehes', Table18Verbind.AsString) > 0 then
+        if tblEhen4.FindKey([tblPersonen6Nummer.AsInteger]) then
+          if Pos('Ehes', tblEhen4Verbind.AsString) > 0 then
             trenner := ', oo'
           else
             trenner := ', o-o';
 
-        Table27.Append;
-        Table27Kn.AsString := Format('%6s', [IntToStr(Table9Nummer.AsInteger)]);
+        tblAlphabetListe.Append;
+        tblAlphabetListeKn.AsString := Format('%6s', [IntToStr(tblPersonen6Nummer.AsInteger)]);
         if probandenAhnen then
-          textName := '[' + FloatToStr(Table24Kek.AsFloat) + '] ' +
-            Table9Name.AsString + ' ' + Table9Vornamen.AsString + ' ' + trenner
+          textName := '[' + FloatToStr(tblVorfahrenKek.AsFloat) + '] ' +
+            tblPersonen6Name.AsString + ' ' + tblPersonen6Vornamen.AsString + ' ' + trenner
         else
-          textName := Table9Name.AsString + ' ' + Table9Vornamen.AsString + ' ' + trenner;
-        Table27Namvorn.AsString := textName;
-        Table27Kmt.AsString := Table9Lebensort.AsString;
+          textName := tblPersonen6Name.AsString + ' ' + tblPersonen6Vornamen.AsString + ' ' + trenner;
+        tblAlphabetListeNamvorn.AsString := textName;
+        tblAlphabetListeKmt.AsString := tblPersonen6Lebensort.AsString;
         HaengeSpitzbasisDatenAn;
-        Table27.Post;
+        tblAlphabetListe.Post;
       end;
     end
-    else if (Table9Gebjahr.AsString <> '') and (Table9Stjahr.AsString <> '') and
-      (Table9Name.AsString <> '') then
+    else if (tblPersonen6Gebjahr.AsString <> '') and (tblPersonen6Stjahr.AsString <> '') and
+      (tblPersonen6Name.AsString <> '') then
     begin
-      if (StrToInt(Table9Stjahr.AsString) - StrToInt(Table9Gebjahr.AsString) >= 50) and
-         (not Table18.FindKey([Table9Nummer.AsInteger])) then
+      if (StrToInt(tblPersonen6Stjahr.AsString) - StrToInt(tblPersonen6Gebjahr.AsString) >= 50) and
+         (not tblEhen4.FindKey([tblPersonen6Nummer.AsInteger])) then
       begin
         trenner := '';
-        Table8.IndexName := '';
-        if UpperCase(Table9Geschlecht.AsString) = 'M' then
-          Table8.IndexName := 'vat'
-        else if UpperCase(Table9Geschlecht.AsString) = 'W' then
-          Table8.IndexName := 'mut';
-        if Table8.FindKey([Table9Nummer.AsInteger]) then
+        tblPersonen5.IndexName := '';
+        if UpperCase(tblPersonen6Geschlecht.AsString) = 'M' then
+          tblPersonen5.IndexName := 'vat'
+        else if UpperCase(tblPersonen6Geschlecht.AsString) = 'W' then
+          tblPersonen5.IndexName := 'mut';
+        if tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
           trenner := '(Nachfahren)';
-        Table27.Append;
-        Table27Kn.AsString := Format('%6s', [IntToStr(Table9Nummer.AsInteger)]);
-        Table27Namvorn.AsString := Table9Name.AsString + ' ' +
-          Table9Vornamen.AsString + ' ' + trenner;
-        Table27Kmt.AsString := Table9Lebensort.AsString;
+        tblAlphabetListe.Append;
+        tblAlphabetListeKn.AsString := Format('%6s', [IntToStr(tblPersonen6Nummer.AsInteger)]);
+        tblAlphabetListeNamvorn.AsString := tblPersonen6Name.AsString + ' ' +
+          tblPersonen6Vornamen.AsString + ' ' + trenner;
+        tblAlphabetListeKmt.AsString := tblPersonen6Lebensort.AsString;
         HaengeSpitzbasisDatenAn;
-        Table27.Post;
+        tblAlphabetListe.Post;
       end;
     end;
 
@@ -1414,15 +1414,15 @@ begin
     Exit;
   try
     try
-      StelleSpitzbasisTabellenzustandWiederHer(Table8, FSpitzbasisTable8Zustand);
+      StelleSpitzbasisTabellenzustandWiederHer(tblPersonen5, FSpitzbasisTable8Zustand);
     finally
       try
-        StelleSpitzbasisTabellenzustandWiederHer(Table9, FSpitzbasisTable9Zustand);
+        StelleSpitzbasisTabellenzustandWiederHer(tblPersonen6, FSpitzbasisTable9Zustand);
       finally
         try
-          StelleSpitzbasisTabellenzustandWiederHer(Table18, FSpitzbasisTable18Zustand);
+          StelleSpitzbasisTabellenzustandWiederHer(tblEhen4, FSpitzbasisTable18Zustand);
         finally
-          StelleSpitzbasisTabellenzustandWiederHer(Table24, FSpitzbasisTable24Zustand);
+          StelleSpitzbasisTabellenzustandWiederHer(tblVorfahren, FSpitzbasisTable24Zustand);
         end;
       end;
     end;
@@ -1436,15 +1436,15 @@ begin
   if not FSpitzbasisScanAktiv then
     Exit;
   try
-    if Table27.Active and (Table27.State in [dsEdit, dsInsert]) then
-      Table27.Cancel;
-    if Table27.Active then
-      Table27.Close;
+    if tblAlphabetListe.Active and (tblAlphabetListe.State in [dsEdit, dsInsert]) then
+      tblAlphabetListe.Cancel;
+    if tblAlphabetListe.Active then
+      tblAlphabetListe.Close;
     if not AScanErfolgreich then
     begin
-      Table27.Open;
-      Table27.EmptyTable;
-      Table27.Close;
+      tblAlphabetListe.Open;
+      tblAlphabetListe.EmptyTable;
+      tblAlphabetListe.Close;
     end;
   finally
     if FSpitzbasisZustandGesichert then
@@ -1513,18 +1513,18 @@ end;
 
 procedure TDataModule2.OeffneSpitzbasisBerichtsdaten(AArt: TSpitzbasisArt);
 begin
-  Table27.Open;
+  tblAlphabetListe.Open;
   if AArt = sbaProbandenSpitzenAhnen then
-    Table27.IndexName := 'ds'
+    tblAlphabetListe.IndexName := 'ds'
   else
-    Table27.IndexName := 'Namvg';
+    tblAlphabetListe.IndexName := 'Namvg';
 end;
 
 procedure TDataModule2.BereiteFamilienblattQuellenVor;
 begin
-  Table38.Open;
-  Table38.IndexName := 'tit';
-  Table38.First;
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.First;
 end;
 
 function TDataModule2.SammleOrtsliste(const ANameOderOrt: string;
@@ -1536,84 +1536,84 @@ begin
   liste.Sorted := True;
   liste.Duplicates := dupIgnore;
 
-  Table8.Open;
-  Table8.IndexName := 'namgeb';
-  Table8.First;
-  Table10.Open;
-  Table10.IndexName := 'num';
+  tblPersonen5.Open;
+  tblPersonen5.IndexName := 'namgeb';
+  tblPersonen5.First;
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
 
   if AOrtsliste and AAllePersonen then
   begin
-    Table13.IndexName := 'ort_';
-    Table13.First;
-    while not Table13.EOF do
+    tblOrte.IndexName := 'ort_';
+    tblOrte.First;
+    while not tblOrte.EOF do
     begin
-      liste.Add(Table13Ort.AsString);
-      Table13.Next;
+      liste.Add(tblOrteOrt.AsString);
+      tblOrte.Next;
     end;
   end
   else if AOrtsliste then
   begin
-    Table8.IndexName := 'namgeb';
-    Table8.FindKey([ANameOderOrt]);
+    tblPersonen5.IndexName := 'namgeb';
+    tblPersonen5.FindKey([ANameOderOrt]);
     while True do
     begin
-      if Table8.EOF then
+      if tblPersonen5.EOF then
         Break;
-      liste.Add(Table8Gebort.AsString);
-      liste.Add(Table8Taufort.AsString);
-      liste.Add(Table8Stort.AsString);
-      liste.Add(Table8Begort.AsString);
-      Table10.First;
+      liste.Add(tblPersonen5Gebort.AsString);
+      liste.Add(tblPersonen5Taufort.AsString);
+      liste.Add(tblPersonen5Stort.AsString);
+      liste.Add(tblPersonen5Begort.AsString);
+      tblEhen2.First;
       while True do
       begin
-        if Table10.EOF then
+        if tblEhen2.EOF then
           Break;
-        if Table10Nummer.AsInteger = Table8Nummer.AsInteger then
+        if tblEhen2Nummer.AsInteger = tblPersonen5Nummer.AsInteger then
         begin
-          liste.Add(Table10Hort.AsString);
-          liste.Add(Table10Saort.AsString);
-          liste.Add(Table10Schort.AsString);
+          liste.Add(tblEhen2Hort.AsString);
+          liste.Add(tblEhen2Saort.AsString);
+          liste.Add(tblEhen2Schort.AsString);
         end;
-        Table10.Next;
+        tblEhen2.Next;
       end;
-      Table8.Next;
-      if Table8.EOF then
+      tblPersonen5.Next;
+      if tblPersonen5.EOF then
         Break;
-      if Table8Name.AsString <> ANameOderOrt then
+      if tblPersonen5Name.AsString <> ANameOderOrt then
         Break;
     end;
   end;
 
   if not AOrtsliste then
   begin
-    while not Table8.Eof do
+    while not tblPersonen5.Eof do
     begin
       if AAllePersonen then
       begin
-        if Trim(Table8Name.AsString) <> '' then
-          liste.Add(Table8Name.AsString);
+        if Trim(tblPersonen5Name.AsString) <> '' then
+          liste.Add(tblPersonen5Name.AsString);
       end
-      else if (Table8Gebort.AsString = ANameOderOrt) or
-              (Table8Taufort.AsString = ANameOderOrt) or
-              (Table8Stort.AsString = ANameOderOrt) or
-              (Table8Begort.AsString = ANameOderOrt) or
-              (Pos(Table8Lebensort.AsString, ANameOderOrt) > 0) then
-        liste.Add(Table8Name.AsString);
+      else if (tblPersonen5Gebort.AsString = ANameOderOrt) or
+              (tblPersonen5Taufort.AsString = ANameOderOrt) or
+              (tblPersonen5Stort.AsString = ANameOderOrt) or
+              (tblPersonen5Begort.AsString = ANameOderOrt) or
+              (Pos(tblPersonen5Lebensort.AsString, ANameOderOrt) > 0) then
+        liste.Add(tblPersonen5Name.AsString);
 
-      Table10.First;
+      tblEhen2.First;
       if not AAllePersonen then
-        if Table10.FindKey([Table8Nummer.AsInteger]) then
-          while (not Table10.Eof) and
-                (Table10Nummer.AsInteger = Table8Nummer.AsInteger) do
+        if tblEhen2.FindKey([tblPersonen5Nummer.AsInteger]) then
+          while (not tblEhen2.Eof) and
+                (tblEhen2Nummer.AsInteger = tblPersonen5Nummer.AsInteger) do
           begin
-            if (Table10Hort.AsString = ANameOderOrt) or
-               (Table10Saort.AsString = ANameOderOrt) or
-               (Table10Schort.AsString = ANameOderOrt) then
-              liste.Add(Table8Name.AsString);
-            Table10.Next;
+            if (tblEhen2Hort.AsString = ANameOderOrt) or
+               (tblEhen2Saort.AsString = ANameOderOrt) or
+               (tblEhen2Schort.AsString = ANameOderOrt) then
+              liste.Add(tblPersonen5Name.AsString);
+            tblEhen2.Next;
           end;
-      Table8.Next;
+      tblPersonen5.Next;
     end;
   end;
 
@@ -1626,43 +1626,43 @@ procedure TDataModule2.SchreibeOrtsliste(AOrte: TStrings);
 var
   i: Integer;
 begin
-  Table14.Open;
-  Table14.Close;
-  Table14.EmptyTable;
-  Table14.Open;
+  tblAusgabeZeilen.Open;
+  tblAusgabeZeilen.Close;
+  tblAusgabeZeilen.EmptyTable;
+  tblAusgabeZeilen.Open;
   for i := 0 to AOrte.Count - 1 do
   begin
-    Table14.Append;
-    Table14Zeile.AsString := AOrte[i];
-    Table14.Post;
+    tblAusgabeZeilen.Append;
+    tblAusgabeZeilenZeile.AsString := AOrte[i];
+    tblAusgabeZeilen.Post;
   end;
 end;
 
 function TDataModule2.PersonenlistenAnzahl: Integer;
 begin
-  Result := Table1.RecordCount;
+  Result := tblPersonen.RecordCount;
 end;
 
 function TDataModule2.BerichtZeilenAnzahl: Integer;
 begin
-  Result := Table14.RecordCount;
+  Result := tblAusgabeZeilen.RecordCount;
 end;
 
 function TDataModule2.BereitePersonenlistenScanVor: Integer;
 begin
-  FPersonenlistenAktuelleNummer := Table1Nummer.AsInteger;
+  FPersonenlistenAktuelleNummer := tblPersonenNummer.AsInteger;
   Result := FPersonenlistenAktuelleNummer;
   try
-    Table14.Open;
-    Table14.Close;
-    Table14.EmptyTable;
-    Table14.Open;
-    Table1.IndexName := 'namgeb';
-    Table17.Open;
-    Table17.Refresh;
-    Table1.DisableControls;
+    tblAusgabeZeilen.Open;
+    tblAusgabeZeilen.Close;
+    tblAusgabeZeilen.EmptyTable;
+    tblAusgabeZeilen.Open;
+    tblPersonen.IndexName := 'namgeb';
+    tblPersonen7.Open;
+    tblPersonen7.Refresh;
+    tblPersonen.DisableControls;
     FPersonenlistenTable1ControlsDisabled := True;
-    Table5.DisableControls;
+    tblEhen.DisableControls;
     FPersonenlistenTable5ControlsDisabled := True;
   except
     SchliessePersonenlistenScan(FPersonenlistenAktuelleNummer);
@@ -1715,34 +1715,34 @@ var
     rohDatum, teilDatum: string;
   begin
     Result := '';
-    if (Table17Gebjahr.AsString <> '') or (Table17Gebort.AsString <> '') then
+    if (tblPersonen7Gebjahr.AsString <> '') or (tblPersonen7Gebort.AsString <> '') then
     begin
-      rohDatum := Table17Gebtag.AsString + '.' + Table17Gebmonat.AsString + '.' +
-        Table17Gebjahr.AsString;
+      rohDatum := tblPersonen7Gebtag.AsString + '.' + tblPersonen7Gebmonat.AsString + '.' +
+        tblPersonen7Gebjahr.AsString;
       teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := ' * ' + teilDatum + ' ' + Table17Gebort.AsString;
+      Result := ' * ' + teilDatum + ' ' + tblPersonen7Gebort.AsString;
     end
-    else if (Table17Taufjahr.AsString <> '') or (Table17Taufort.AsString <> '') then
+    else if (tblPersonen7Taufjahr.AsString <> '') or (tblPersonen7Taufort.AsString <> '') then
     begin
-      rohDatum := Table17Tauftag.AsString + '.' + Table17Taufmonat.AsString + '.' +
-        Table17Taufjahr.AsString;
+      rohDatum := tblPersonen7Tauftag.AsString + '.' + tblPersonen7Taufmonat.AsString + '.' +
+        tblPersonen7Taufjahr.AsString;
       teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := ' ~ ' + teilDatum + ' ' + Table17Taufort.AsString;
+      Result := ' ~ ' + teilDatum + ' ' + tblPersonen7Taufort.AsString;
     end;
 
-    if (Table17Stjahr.AsString <> '') or (Table17Stort.AsString <> '') then
+    if (tblPersonen7Stjahr.AsString <> '') or (tblPersonen7Stort.AsString <> '') then
     begin
-      rohDatum := Table17Sttag.AsString + '.' + Table17Stmonat.AsString + '.' +
-        Table17Stjahr.AsString;
+      rohDatum := tblPersonen7Sttag.AsString + '.' + tblPersonen7Stmonat.AsString + '.' +
+        tblPersonen7Stjahr.AsString;
       teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := Result + teilDatum + ' ' + Table17Stort.AsString;
+      Result := Result + teilDatum + ' ' + tblPersonen7Stort.AsString;
     end
-    else if (Table17Begjahr.AsString <> '') or (Table17Begort.AsString <> '') then
+    else if (tblPersonen7Begjahr.AsString <> '') or (tblPersonen7Begort.AsString <> '') then
     begin
-      rohDatum := Table17Begtag.AsString + '.' + Table17Begmonat.AsString + '.' +
-        Table17Begjahr.AsString;
+      rohDatum := tblPersonen7Begtag.AsString + '.' + tblPersonen7Begmonat.AsString + '.' +
+        tblPersonen7Begjahr.AsString;
       teilDatum := AHNHelpers.DatumNormalisiertUnit1(rohDatum);
-      Result := Result + teilDatum + ' ' + Table17Begort.AsString;
+      Result := Result + teilDatum + ' ' + tblPersonen7Begort.AsString;
     end;
   end;
 
@@ -1759,80 +1759,80 @@ begin
   text2 := '';
   text3 := '';
   personenAnzahl := 0;
-  Table1.First;
+  tblPersonen.First;
 
   if APersonenlistenArt = plaEinzelpersonen then
   begin
-    while not Table1.Eof do
+    while not tblPersonen.Eof do
     begin
       FortschrittAktualisieren;
-      Table17.IndexName := '';
-      if UpperCase(Table1Geschlecht.AsString) = 'M' then
-        Table17.IndexName := 'vat'
-      else if UpperCase(Table1Geschlecht.AsString) = 'W' then
-        Table17.IndexName := 'mut';
+      tblPersonen7.IndexName := '';
+      if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then
+        tblPersonen7.IndexName := 'vat'
+      else if UpperCase(tblPersonenGeschlecht.AsString) = 'W' then
+        tblPersonen7.IndexName := 'mut';
 
       { The historic handler re-enabled controls for the relationship check. }
-      Table1.EnableControls;
-      Table5.EnableControls;
+      tblPersonen.EnableControls;
+      tblEhen.EnableControls;
       try
-        if (Table1Vater.AsInteger - 1 < 0) and
-           (Table1Mutter.AsInteger - 1 < 0) and
-           (not Table17.FindKey([Table1Nummer.AsInteger])) and
-           (Table5.RecordCount = 0) then
+        if (tblPersonenVater.AsInteger - 1 < 0) and
+           (tblPersonenMutter.AsInteger - 1 < 0) and
+           (not tblPersonen7.FindKey([tblPersonenNummer.AsInteger])) and
+           (tblEhen.RecordCount = 0) then
         begin
-          Table17.IndexName := '';
-          Table17.FindKey([Table1Nummer.AsInteger]);
-          if Trim(Table17Kistat.AsString) = '' then
-            FuegeRasterzeileHinzu(AHNHelpers.UmlautObercase(Table17Name.AsString) +
-              ' ' + Table17Vornamen.AsString + ', ' + Table17Beruf.AsString +
-              ' ' + DatumUndOrte, IntToStr(Table17Nummer.AsInteger));
+          tblPersonen7.IndexName := '';
+          tblPersonen7.FindKey([tblPersonenNummer.AsInteger]);
+          if Trim(tblPersonen7Kistat.AsString) = '' then
+            FuegeRasterzeileHinzu(AHNHelpers.UmlautObercase(tblPersonen7Name.AsString) +
+              ' ' + tblPersonen7Vornamen.AsString + ', ' + tblPersonen7Beruf.AsString +
+              ' ' + DatumUndOrte, IntToStr(tblPersonen7Nummer.AsInteger));
         end;
       finally
-        Table1.DisableControls;
-        Table5.DisableControls;
+        tblPersonen.DisableControls;
+        tblEhen.DisableControls;
       end;
-      Table1.Next;
+      tblPersonen.Next;
     end;
   end
   else
   begin
-    while not Table1.Eof do
+    while not tblPersonen.Eof do
     begin
       FortschrittAktualisieren;
       try
-        text4 := OptionenText(Table1);
-        if (Trim(Table1Name.AsString) <> '') and
-           (Trim(Table1Name.AsString) <> 'NN') and
-           (Trim(Table1Name.AsString) <> '?') then
+        text4 := OptionenText(tblPersonen);
+        if (Trim(tblPersonenName.AsString) <> '') and
+           (Trim(tblPersonenName.AsString) <> 'NN') and
+           (Trim(tblPersonenName.AsString) <> '?') then
         begin
-          text5 := AHNHelpers.UmlautObercase(Table1Name.AsString);
-          if text5 + ' ' + Table1Vornamen.AsString + text4 = text2 then
+          text5 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
+          if text5 + ' ' + tblPersonenVornamen.AsString + text4 = text2 then
           begin
             if personenAnzahl = 0 then
             begin
-              Table14.Append;
-              Table14Zeile.AsString := '(' + text3 + ') ' + text2;
-              Table14.Post;
+              tblAusgabeZeilen.Append;
+              tblAusgabeZeilenZeile.AsString := '(' + text3 + ') ' + text2;
+              tblAusgabeZeilen.Post;
             end;
-            Table14.Append;
-            text6 := AHNHelpers.UmlautObercase(Table1Name.AsString);
-            Table14Zeile.AsString := '(' + IntToStr(Table1Nummer.AsInteger) +
-              ') ' + text6 + ' ' + Table1Vornamen.AsString + text4;
-            Table14.Post;
+            tblAusgabeZeilen.Append;
+            text6 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
+            tblAusgabeZeilenZeile.AsString := '(' + IntToStr(tblPersonenNummer.AsInteger) +
+              ') ' + text6 + ' ' + tblPersonenVornamen.AsString + text4;
+            tblAusgabeZeilen.Post;
             personenAnzahl := 1;
           end
           else
             personenAnzahl := 0;
         end;
 
-        text5 := AHNHelpers.UmlautObercase(Table1Name.AsString);
-        text2 := text5 + ' ' + Table1Vornamen.AsString + OptionenText(Table1);
-        text3 := IntToStr(Table1Nummer.AsInteger);
+        text5 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
+        text2 := text5 + ' ' + tblPersonenVornamen.AsString + OptionenText(tblPersonen);
+        text3 := IntToStr(tblPersonenNummer.AsInteger);
       except
         { Die Originalschleife ignoriert fehlerhafte Saetze und faehrt fort. }
       end;
-      Table1.Next;
+      tblPersonen.Next;
     end;
   end;
 end;
@@ -1840,18 +1840,18 @@ end;
 procedure TDataModule2.SchliessePersonenlistenScan(APersonenNummer: Integer);
 begin
   try
-    Table1.IndexName := '';
+    tblPersonen.IndexName := '';
     if APersonenNummer > 0 then
-      Table1.FindKey([APersonenNummer]);
+      tblPersonen.FindKey([APersonenNummer]);
   finally
     if FPersonenlistenTable1ControlsDisabled then
     begin
-      Table1.EnableControls;
+      tblPersonen.EnableControls;
       FPersonenlistenTable1ControlsDisabled := False;
     end;
     if FPersonenlistenTable5ControlsDisabled then
     begin
-      Table5.EnableControls;
+      tblEhen.EnableControls;
       FPersonenlistenTable5ControlsDisabled := False;
     end;
   end;
@@ -1860,7 +1860,7 @@ end;
 
 procedure TDataModule2.OeffneBerichtsdaten;
 begin
-  Table14.Open;
+  tblAusgabeZeilen.Open;
 end;
 
 end.

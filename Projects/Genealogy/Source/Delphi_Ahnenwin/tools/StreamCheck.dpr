@@ -114,10 +114,10 @@ begin
     for i := 0 to DataModule2.ComponentCount - 1 do
       if DataModule2.Components[i] is TDataSet then Inc(n);
     WriteLn('  OK   TDataModule2  (', DataModule2.ComponentCount, ' components, ', n, ' datasets)');
-    WriteLn('       Table1  =', DataModule2.Table1.TableName, '  (', DataModule2.Table1.FieldCount, ' fields)');
-    WriteLn('       Table5  =', DataModule2.Table5.TableName);
-    WriteLn('       Table13 =', DataModule2.Table13.TableName);
-    WriteLn('       Table20 =', DataModule2.Table20.TableName);
+    WriteLn('       Table1  =', DataModule2.tblPersonen.TableName, '  (', DataModule2.tblPersonen.FieldCount, ' fields)');
+    WriteLn('       Table5  =', DataModule2.tblEhen.TableName);
+    WriteLn('       Table13 =', DataModule2.tblOrte.TableName);
+    WriteLn('       Table20 =', DataModule2.tblFokoMitglieder.TableName);
   except
     on E: Exception do
     begin
@@ -306,11 +306,11 @@ begin
         raise Exception.Create('TAuswahlFrame: panFilter ist nicht 40 px hoch');
       if TPanel(FindComponent('panFilter')).Caption <> '' then
         raise Exception.Create('TAuswahlFrame: panFilter.Caption ist nicht leer');
-      if not (FindComponent('DBGrid1') is TDBGrid) then
+      if not (FindComponent('dbgPersonen') is TDBGrid) then
         raise Exception.Create('TAuswahlFrame: DBGrid1 ist kein TDBGrid');
       if not (FindComponent('dscAuswahl') is TDataSource) then
         raise Exception.Create('TAuswahlFrame: dscAuswahl ist keine TDataSource');
-      if TDBGrid(FindComponent('DBGrid1')).DataSource <>
+      if TDBGrid(FindComponent('dbgPersonen')).DataSource <>
         TDataSource(FindComponent('dscAuswahl')) then
         raise Exception.Create('TAuswahlFrame: Grid bindet nicht an dscAuswahl');
       if not (FindComponent('edtNameOderNummer') is TEdit) then
@@ -321,7 +321,7 @@ begin
         raise Exception.Create('TAuswahlFrame: btnSuchen ist kein TButton');
       if not Assigned(TButton(FindComponent('btnSuchen')).OnClick) then
         raise Exception.Create('TAuswahlFrame: btnSuchenClick ist nicht verdrahtet');
-      if not Assigned(TDBGrid(FindComponent('DBGrid1')).OnDblClick) then
+      if not Assigned(TDBGrid(FindComponent('dbgPersonen')).OnDblClick) then
         raise Exception.Create('TAuswahlFrame: GridDblClick ist nicht verdrahtet');
       WriteLn('  OK   TAuswahlFrame  (', Name, ', ', ComponentCount,
         ' controls)');
@@ -346,13 +346,13 @@ begin
         raise Exception.Create('TEheFrame: grdPartner ist kein TStringGrid');
       if not Assigned(grdPartner.OnClick) then
         raise Exception.Create('TEheFrame: grdPartnerClick ist nicht verdrahtet');
-      if (dscEhe = nil) or (DBEdit35.DataSource <> dscEhe) then
+      if (dscEhe = nil) or (dbeHtag.DataSource <> dscEhe) then
         raise Exception.Create('TEheFrame: lokale dscEhe-Bindung fehlt');
-      if not (FindComponent('Label67') is TLabel) then
+      if not (FindComponent('lblWert67') is TLabel) then
         raise Exception.Create('TEheFrame: Label67 ist kein TLabel');
-      if not (FindComponent('ComboBox20') is TComboBox) then
+      if not (FindComponent('cmbWert20') is TComboBox) then
         raise Exception.Create('TEheFrame: Ort-Kombo fehlt');
-      if not (FindComponent('ComboBox23') is TComboBox) then
+      if not (FindComponent('cmbWert23') is TComboBox) then
         raise Exception.Create('TEheFrame: Quellen-Kombo fehlt');
       WriteLn('  OK   TEheFrame  (', Name, ', ', ComponentCount,
         ' components)');

@@ -25,43 +25,43 @@ type
   published
     dscEhe: TDataSource;
     { Original-Adressen siehe AHNHauptfenster.pas / Hauptfenster.dfm. }
-    Shape8: TShape;
-    Shape6: TShape;
-    Shape7: TShape;
-    Label62: TLabel;
-    Label36: TLabel;
-    Label37: TLabel;
-    Label38: TLabel;
-    Label54: TLabel;
-    Label51: TLabel;
-    Label55: TLabel;
-    Label56: TLabel;
-    Label61: TLabel;
-    Label65: TLabel;
-    Label66: TLabel;
-    Label67: TLabel;
-    Label69: TLabel;
-    Label71: TLabel;
-    Label70: TLabel;
+    shpWert8: TShape;
+    shpWert6: TShape;
+    shpWert7: TShape;
+    lblArtderVerbindung: TLabel;
+    lblKirche: TLabel;
+    lblHeirat: TLabel;
+    lblTrauzeugen: TLabel;
+    lblQuelle: TLabel;
+    lblStandesamt: TLabel;
+    lblHeirat2: TLabel;
+    lblTrauzeugen2: TLabel;
+    lblQuelle2: TLabel;
+    lblScheidungTrennung: TLabel;
+    lblQuelle3: TLabel;
+    lblWert67: TLabel;
+    lblWert69: TLabel;
+    lblWert71: TLabel;
+    lblWert70: TLabel;
     grdPartner: TStringGrid;
-    DBEdit35: TDBEdit;
-    DBEdit36: TDBEdit;
-    DBEdit37: TDBEdit;
-    DBEdit38: TDBEdit;
-    DBEdit39: TDBEdit;
-    DBEdit41: TDBEdit;
-    DBEdit45: TDBEdit;
-    DBEdit46: TDBEdit;
-    DBComboBox1: TDBComboBox;
-    DBEdit61: TDBEdit;
-    DBEdit62: TDBEdit;
-    DBEdit63: TDBEdit;
-    ComboBox20: TComboBox;
-    ComboBox21: TComboBox;
-    ComboBox22: TComboBox;
-    ComboBox23: TComboBox;
-    ComboBox24: TComboBox;
-    ComboBox25: TComboBox;
+    dbeHtag: TDBEdit;
+    dbeHmonat: TDBEdit;
+    dbeHjahr: TDBEdit;
+    dbeTrauz: TDBEdit;
+    dbeSatag: TDBEdit;
+    dbeSamonat: TDBEdit;
+    dbeSajahr: TDBEdit;
+    dbeSatrauz: TDBEdit;
+    dbcVerbind: TDBComboBox;
+    dbeSchtag: TDBEdit;
+    dbeSchmonat: TDBEdit;
+    dbeSchjahr: TDBEdit;
+    cmbWert20: TComboBox;
+    cmbWert21: TComboBox;
+    cmbWert22: TComboBox;
+    cmbWert23: TComboBox;
+    cmbWert24: TComboBox;
+    cmbWert25: TComboBox;
     procedure grdPartnerClick(Sender: TObject);
     procedure HjahrExit(Sender: TObject);
     procedure SajahrExit(Sender: TObject);
@@ -97,12 +97,12 @@ procedure TEheFrame.SetzeVerbindungsEintraege;
 begin
   { Original-DFM: vier statische Eintraege. Nicht im Frame-DFM gespeichert,
     weil TComboBox.Items ein Handle und damit ein Parent-Fenster braucht. }
-  if DBComboBox1.Items.Count > 0 then
+  if dbcVerbind.Items.Count > 0 then
     Exit;
-  DBComboBox1.Items.Add('Eheschliessung');
-  DBComboBox1.Items.Add('Verlobung');
-  DBComboBox1.Items.Add('Lebensgemeinschaft');
-  DBComboBox1.Items.Add('andere Beziehung');
+  dbcVerbind.Items.Add('Eheschliessung');
+  dbcVerbind.Items.Add('Verlobung');
+  dbcVerbind.Items.Add('Lebensgemeinschaft');
+  dbcVerbind.Items.Add('andere Beziehung');
 end;
 
 destructor TEheFrame.Destroy;
@@ -158,7 +158,7 @@ end;
 
 procedure TEheFrame.SetzeTitel(const ATitel: AnsiString);
 begin
-  Label67.Caption := ATitel;
+  lblWert67.Caption := ATitel;
 end;
 
 procedure TEheFrame.SetzeZeilen(const AZeilen: TEheZeilen);

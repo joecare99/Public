@@ -69,7 +69,7 @@ end;
 
 procedure TFamilienblattDruckAnsichtPort.AktivierePersonenregister;
 begin
-  Form1.PageControl1.ActivePage := Form1.TabSheet2;
+  Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
 end;
 
 procedure TFamilienblattDruckAnsichtPort.SetzeBerichtstitel;
@@ -95,15 +95,15 @@ end;
 
 procedure TFamilienblattDruckAnsichtPort.FinalisiereBerichtlayout;
 begin
-  Form15.FinalisiereFamilienblattLayout(Form1.Memo1.Width);
+  Form15.FinalisiereFamilienblattLayout(Form1.BearbeitenFrame.memKommentar.Width);
 end;
 
 procedure TFamilienblattDruckAnsichtPort.LadeBilder;
 begin
-  if Form17.CheckBox16.Visible then
+  if Form17.chkBilder.Visible then
     Form15.LadeFamilienblattBilder(gDatenPfad,
-      IntToStr(DataModule2.Table1Nummer.AsInteger),
-      Form1.StringGrid1.Cells[1, 0], Form1.StringGrid1.Cells[1, 1],
+      IntToStr(DataModule2.tblPersonenNummer.AsInteger),
+      Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 0], Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 1],
       AnsiChar(gIntWert129));
 end;
 

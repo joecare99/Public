@@ -6,7 +6,7 @@ object BearbeitenFrame: TBearbeitenFrame
   TabOrder = 0
   object dscBearbeitenPerson: TDataSource
   end
-  object Label1: TLabel
+  object lblName: TLabel
     Left = 8
     Top = 70
     Width = 34
@@ -19,7 +19,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label2: TLabel
+  object lblVornamen: TLabel
     Left = 8
     Top = 96
     Width = 56
@@ -32,7 +32,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblNr: TLabel
     Left = 687
     Top = 2
     Width = 15
@@ -45,27 +45,27 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label6: TLabel
+  object lblWert6: TLabel
     Left = 3
     Top = 322
     Width = 38
     Height = 15
     Caption = 'Label6'
   end
-  object Label7: TLabel
+  object lblWert7: TLabel
     Left = 402
     Top = 322
     Width = 38
     Height = 15
     Caption = 'Label7'
   end
-  object Shape2: TShape
+  object shpWert2: TShape
     Left = 1
     Top = 56
     Width = 783
     Height = 1
   end
-  object Label8: TLabel
+  object lblID: TLabel
     Left = 688
     Top = 27
     Width = 12
@@ -78,14 +78,14 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Shape3: TShape
+  object shpWert3: TShape
     Left = 149
     Top = 1
     Width = 372
     Height = 52
     Brush.Color = clBtnFace
   end
-  object Label11: TLabel
+  object lblVater: TLabel
     Left = 156
     Top = 7
     Width = 27
@@ -98,7 +98,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label12: TLabel
+  object lblMutter: TLabel
     Left = 155
     Top = 30
     Width = 33
@@ -111,7 +111,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label13: TLabel
+  object lblGeb: TLabel
     Left = 8
     Top = 212
     Width = 24
@@ -124,7 +124,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label15: TLabel
+  object lblGet: TLabel
     Left = 8
     Top = 240
     Width = 20
@@ -137,7 +137,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label16: TLabel
+  object lblGest: TLabel
     Left = 8
     Top = 266
     Width = 27
@@ -150,7 +150,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label17: TLabel
+  object lblBest: TLabel
     Left = 8
     Top = 293
     Width = 27
@@ -163,7 +163,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label18: TLabel
+  object lblWert18: TLabel
     Left = 597
     Top = 0
     Width = 3
@@ -178,7 +178,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     Visible = False
   end
-  object Label19: TLabel
+  object lblWert19: TLabel
     Left = 559
     Top = 20
     Width = 3
@@ -194,13 +194,13 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object Label20: TLabel
+  object lblWert20: TLabel
     Left = 775
     Top = 62
     Width = 3
     Height = 15
   end
-  object Label22: TLabel
+  object lblWert22: TLabel
     Left = 55
     Top = 212
     Width = 45
@@ -211,7 +211,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object Label23: TLabel
+  object lblWert23: TLabel
     Left = 55
     Top = 240
     Width = 45
@@ -222,7 +222,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object Label24: TLabel
+  object lblWert24: TLabel
     Left = 55
     Top = 267
     Width = 45
@@ -233,7 +233,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object Label25: TLabel
+  object lblWert25: TLabel
     Left = 55
     Top = 293
     Width = 45
@@ -244,7 +244,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object Label28: TLabel
+  object lblBekenntnis: TLabel
     Left = 128
     Top = 180
     Width = 62
@@ -257,14 +257,14 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Image1: TImage
+  object imgPersonenbild: TImage
     Left = 608
     Top = 73
     Width = 145
     Height = 176
     Stretch = True
   end
-  object Label3: TLabel
+  object lblBeruf: TLabel
     Left = 8
     Top = 124
     Width = 29
@@ -277,7 +277,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label10: TLabel
+  object lblHofname: TLabel
     Left = 8
     Top = 151
     Width = 51
@@ -290,7 +290,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblGeschlecht: TLabel
     Left = 8
     Top = 180
     Width = 62
@@ -303,7 +303,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label79: TLabel
+  object lblWert79: TLabel
     Left = 128
     Top = 323
     Width = 45
@@ -317,7 +317,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     Visible = False
   end
-  object DBText1: TDBText
+  object dbtNummer: TDBText
     Left = 706
     Top = 2
     Width = 74
@@ -330,7 +330,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentShowHint = False
     ShowHint = True
   end
-  object Label80: TLabel
+  object lblAdoptv: TLabel
     Left = 348
     Top = 180
     Width = 41
@@ -343,7 +343,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Label81: TLabel
+  object lblWert81: TLabel
     Left = 464
     Top = 58
     Width = 45
@@ -356,7 +356,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object Edit7: TEdit
+  object edtWert7: TEdit
     Left = 200
     Top = 210
     Width = 329
@@ -388,7 +388,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 33
     Visible = False
   end
-  object Memo1: TMemo
+  object memKommentar: TMemo
     Left = 56
     Top = 280
     Width = 617
@@ -405,7 +405,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Visible = False
     WantTabs = True
   end
-  object DBNavigator1: TDBNavigator
+  object dbnPersonen: TDBNavigator
     Left = 12
     Top = 14
     Width = 120
@@ -413,7 +413,7 @@ object BearbeitenFrame: TBearbeitenFrame
     VisibleButtons = [nbFirst, nbPrior, nbNext, nbLast]
     TabOrder = 1
   end
-  object DBEdit2: TDBEdit
+  object dbeVornamen: TDBEdit
     Left = 80
     Top = 91
     Width = 370
@@ -427,7 +427,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 2
   end
-  object DBEdit3: TDBEdit
+  object dbeBeruf: TDBEdit
     Left = 80
     Top = 119
     Width = 370
@@ -441,7 +441,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 3
   end
-  object StringGrid1: TStringGrid
+  object grdVerbindungen: TStringGrid
     Left = -1
     Top = 341
     Width = 398
@@ -472,7 +472,7 @@ object BearbeitenFrame: TBearbeitenFrame
       49
       60)
   end
-  object StringGrid2: TStringGrid
+  object grdKinder: TStringGrid
     Left = 400
     Top = 341
     Width = 384
@@ -502,7 +502,7 @@ object BearbeitenFrame: TBearbeitenFrame
       46
       64)
   end
-  object DBEdit5: TDBEdit
+  object dbeIDNR: TDBEdit
     Left = 706
     Top = 24
     Width = 74
@@ -519,7 +519,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 26
   end
-  object DBEdit6: TDBEdit
+  object dbeHausname: TDBEdit
     Left = 80
     Top = 148
     Width = 370
@@ -533,7 +533,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 4
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 200
     Top = 4
     Width = 318
@@ -554,7 +554,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 27
     Text = 'Edit1'
   end
-  object Edit2: TEdit
+  object edtVorname: TEdit
     Left = 200
     Top = 28
     Width = 317
@@ -575,7 +575,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 28
     Text = 'Edit2'
   end
-  object DBEdit7: TDBEdit
+  object dbeGeschlecht: TDBEdit
     Left = 80
     Top = 178
     Width = 25
@@ -589,7 +589,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 5
   end
-  object DBEdit8: TDBEdit
+  object dbeGebtag: TDBEdit
     Left = 80
     Top = 209
     Width = 25
@@ -603,7 +603,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 7
   end
-  object DBEdit9: TDBEdit
+  object dbeGebmonat: TDBEdit
     Left = 112
     Top = 209
     Width = 25
@@ -617,7 +617,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 8
   end
-  object DBEdit10: TDBEdit
+  object dbeGebjahr: TDBEdit
     Left = 144
     Top = 209
     Width = 45
@@ -631,7 +631,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 9
   end
-  object DBEdit12: TDBEdit
+  object dbeTauftag: TDBEdit
     Left = 80
     Top = 236
     Width = 25
@@ -645,7 +645,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 11
   end
-  object DBEdit13: TDBEdit
+  object dbeTaufmonat: TDBEdit
     Left = 112
     Top = 236
     Width = 25
@@ -659,7 +659,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 12
   end
-  object DBEdit14: TDBEdit
+  object dbeTaufjahr: TDBEdit
     Left = 144
     Top = 236
     Width = 45
@@ -673,7 +673,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 13
   end
-  object DBEdit16: TDBEdit
+  object dbeSttag: TDBEdit
     Left = 80
     Top = 263
     Width = 25
@@ -687,7 +687,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 15
   end
-  object DBEdit17: TDBEdit
+  object dbeStmonat: TDBEdit
     Left = 112
     Top = 263
     Width = 25
@@ -701,7 +701,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 16
   end
-  object DBEdit18: TDBEdit
+  object dbeStjahr: TDBEdit
     Left = 144
     Top = 263
     Width = 45
@@ -715,7 +715,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 17
   end
-  object DBEdit20: TDBEdit
+  object dbeBegtag: TDBEdit
     Left = 80
     Top = 290
     Width = 25
@@ -729,7 +729,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 20
   end
-  object DBEdit21: TDBEdit
+  object dbeBegmonat: TDBEdit
     Left = 112
     Top = 290
     Width = 25
@@ -743,7 +743,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 21
   end
-  object DBEdit22: TDBEdit
+  object dbeBegjahr: TDBEdit
     Left = 144
     Top = 290
     Width = 45
@@ -757,7 +757,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 22
   end
-  object DBEdit4: TDBEdit
+  object dbeAlter: TDBEdit
     Left = 534
     Top = 263
     Width = 107
@@ -771,7 +771,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 19
   end
-  object DBCheckBox1: TDBCheckBox
+  object dbcLebt: TDBCheckBox
     Left = 279
     Top = 176
     Width = 47
@@ -789,7 +789,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ValueChecked = 'j'
     ValueUnchecked = 'n'
   end
-  object UpDown1: TUpDown
+  object updWert1: TUpDown
     Left = 760
     Top = 223
     Width = 17
@@ -799,7 +799,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 32
     Wrap = False
   end
-  object DBEdit69: TDBEdit
+  object dbeNummer: TDBEdit
     Left = 552
     Top = 32
     Width = 121
@@ -808,7 +808,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 34
     Visible = False
   end
-  object DBComboBox2: TDBComboBox
+  object dbcReligion: TDBComboBox
     Left = 201
     Top = 178
     Width = 46
@@ -852,7 +852,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 6
   end
-  object DBGrid3: TDBGrid
+  object dbgPersonen: TDBGrid
     Left = 462
     Top = 75
     Width = 320
@@ -871,7 +871,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TitleFont.Name = 'Arial'
     TitleFont.Style = [fsBold]
   end
-  object DBComboBox3: TDBComboBox
+  object dbcKistat: TDBComboBox
     Left = 394
     Top = 178
     Width = 57
@@ -891,7 +891,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 35
     TabStop = False
   end
-  object ComboBox4: TComboBox
+  object cmbWert4: TComboBox
     Left = 80
     Top = 63
     Width = 370
@@ -901,7 +901,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 0
   end
-  object ComboBox6: TComboBox
+  object cmbWert6: TComboBox
     Left = 200
     Top = 209
     Width = 330
@@ -917,7 +917,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 10
   end
-  object ComboBox7: TComboBox
+  object cmbWert7: TComboBox
     Left = 200
     Top = 236
     Width = 330
@@ -933,7 +933,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 14
   end
-  object ComboBox8: TComboBox
+  object cmbWert8: TComboBox
     Left = 200
     Top = 263
     Width = 330
@@ -949,7 +949,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 18
   end
-  object ComboBox9: TComboBox
+  object cmbWert9: TComboBox
     Left = 200
     Top = 289
     Width = 330
@@ -965,7 +965,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 23
   end
-  object StringGrid5: TStringGrid
+  object grdListe: TStringGrid
     Left = 439
     Top = 74
     Width = 345
@@ -993,14 +993,14 @@ object BearbeitenFrame: TBearbeitenFrame
       55
       55)
   end
-  object Edit3: TEdit
+  object edtWert3: TEdit
     Left = 80
     Top = 63
     Width = 367
     Height = 23
     TabOrder = 38
   end
-  object Edit11: TEdit
+  object edtWert11: TEdit
     Left = 200
     Top = 236
     Width = 329
@@ -1013,7 +1013,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 40
   end
-  object Edit12: TEdit
+  object edtWert12: TEdit
     Left = 200
     Top = 263
     Width = 329
@@ -1026,7 +1026,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 41
   end
-  object Edit16: TEdit
+  object edtWert16: TEdit
     Left = 200
     Top = 289
     Width = 329
@@ -1039,7 +1039,7 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 42
   end
-  object Button1: TButton
+  object btnWert1: TButton
     Left = 592
     Top = 320
     Width = 75

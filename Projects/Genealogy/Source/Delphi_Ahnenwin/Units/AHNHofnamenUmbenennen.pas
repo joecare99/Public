@@ -69,7 +69,7 @@ var
 begin
   { The number of the person that is currently displayed is read first, so
     that the person list can be positioned on it again at the end. }
-  PersonNr := DataModule2.Table1Nummer.AsInteger;
+  PersonNr := DataModule2.tblPersonenNummer.AsInteger;
 
   { The old farm name is taken from the global string gStrListIndex39, the
     new one from the edit field. }
@@ -80,51 +80,51 @@ begin
     is removed and the new one is added if it does not exist yet. An empty
     new name is not added - the listing trims the text and skips the append
     when the result is empty. }
-  DataModule2.Table37.Open;
-  DataModule2.Table37.IndexName := '';
-  if DataModule2.Table37.FindKey([OldName]) then
-    DataModule2.Table37.Delete;
-  if not DataModule2.Table37.FindKey([NewName]) then
+  DataModule2.tblHofnamen.Open;
+  DataModule2.tblHofnamen.IndexName := '';
+  if DataModule2.tblHofnamen.FindKey([OldName]) then
+    DataModule2.tblHofnamen.Delete;
+  if not DataModule2.tblHofnamen.FindKey([NewName]) then
   begin
     if Trim(NewName) <> '' then
     begin
-      DataModule2.Table37.Append;
-      DataModule2.Table37Hofname.AsString := NewName;
-      DataModule2.Table37.Post;
+      DataModule2.tblHofnamen.Append;
+      DataModule2.tblHofnamenHofname.AsString := NewName;
+      DataModule2.tblHofnamen.Post;
     end;
   end;
 
   { All persons with the old farm name are renamed as well. }
   if edtNeuerHofname.Text <> OldName then
   begin
-    DataModule2.Table1.Open;
-    DataModule2.Table1.DisableControls;
-    DataModule2.Table1.First;
-    while not DataModule2.Table1.Eof do
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblPersonen.DisableControls;
+    DataModule2.tblPersonen.First;
+    while not DataModule2.tblPersonen.Eof do
     begin
-      if DataModule2.Table1Hausname.AsString = OldName then
+      if DataModule2.tblPersonenHausname.AsString = OldName then
       begin
-        DataModule2.Table1.Edit;
-        DataModule2.Table1Hausname.AsString := edtNeuerHofname.Text;
-        DataModule2.Table1.Post;
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenHausname.AsString := edtNeuerHofname.Text;
+        DataModule2.tblPersonen.Post;
       end;
-      DataModule2.Table1.Next;
+      DataModule2.tblPersonen.Next;
     end;
     { The person list is positioned on the person that was displayed
       before the rename. }
-    DataModule2.Table1.IndexName := '';
-    DataModule2.Table1.FindKey([PersonNr]);
-    DataModule2.Table1.EnableControls;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([PersonNr]);
+    DataModule2.tblPersonen.EnableControls;
   end;
 
   { All tables that show farm names are refreshed. }
-  DataModule2.Table17.Open;
-  DataModule2.Table17.Refresh;
-  DataModule2.Table3.Refresh;
-  DataModule2.Table6.Refresh;
-  DataModule2.Table7.Refresh;
-  DataModule2.Table8.Refresh;
-  DataModule2.Table9.Refresh;
+  DataModule2.tblPersonen7.Open;
+  DataModule2.tblPersonen7.Refresh;
+  DataModule2.tblPersonen2.Refresh;
+  DataModule2.tblPersonen3.Refresh;
+  DataModule2.tblPersonen4.Refresh;
+  DataModule2.tblPersonen5.Refresh;
+  DataModule2.tblPersonen6.Refresh;
 
   Close;
   Form1.anzeigen;
