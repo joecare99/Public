@@ -32,6 +32,8 @@ function BuildDBParadoxTableFiles(const EmptyDatabaseTemplate,
   AMemoWriter: TDBParadoxMemoWriter): TDBParadoxBuiltFiles; overload;
 function ReadDBParadoxAutoIncrementCounter(
   const DatabaseTemplate: TBytes): Cardinal;
+procedure AdvanceDBParadoxAutoIncrementCounter(var DatabaseTemplate: TBytes;
+  Value: Cardinal);
 
 implementation
 
@@ -109,6 +111,13 @@ begin
   Data[Offset + 1] := Byte(Value shr 8);
   Data[Offset + 2] := Byte(Value shr 16);
   Data[Offset + 3] := Byte(Value shr 24);
+end;
+
+procedure AdvanceDBParadoxAutoIncrementCounter(var DatabaseTemplate: TBytes;
+  Value: Cardinal);
+begin
+  if Value > ReadDBParadoxAutoIncrementCounter(DatabaseTemplate) then
+    WriteUInt32LE(DatabaseTemplate, AutoIncrementOffset, Value);
 end;
 
 procedure WriteInt32LE(var Data: TBytes; Offset: SizeInt; Value: LongInt);

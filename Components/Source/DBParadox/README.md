@@ -41,6 +41,28 @@ Binärdaten verwendet; diese Werte werden als SQL-`NULL` zurückgelesen.
   eine Tabellenfamilie pro Transaktion, unterstützter einspaltiger Primärschlüssel,
   keine Memo-/Blob-Indexschlüssel, kein Commit einer vollständig leeren Tabelle.
 
+## Autoincrement-Primärschlüssel
+
+SQLDB-DML unterstützt einen vier Byte breiten Autoincrement-Primärschlüssel.
+`INSERT` muss das Feld auslassen; der Provider erzeugt den Wert. Andere
+Felder können bearbeitet und Zeilen über den Schlüssel geändert oder gelöscht
+werden. Ein expliziter Schlüssel beim Einfügen oder Ändern wird abgewiesen.
+Mehrere oder nicht zum Primärschlüssel gehörende Autoincrement-Felder sind
+nicht unterstützt.
+
+Der Headerzähler wird beim Commit auch dann fortgeschrieben, wenn eine in
+derselben Transaktion erzeugte Zeile vor dem Commit gelöscht wurde. Rollback
+veröffentlicht den Zähler nicht. Der synthetische SQLDB-Test prüft diese Fälle
+mit `.DB` und `.PX` sowie nach erneutem Verbindungsaufbau. Windows und
+WSL/Linux: je 168 Tests, keine Fehler oder Fehlschläge, fünf optionale
+Fixture-Skips. Dies belegt weder Sekundärindex-Kombinationen mit
+Autoincrement noch die Eignung realer Mandanten für Schreibzugriffe.
+
+Nächster Schritt: den tatsächlich verwendeten SQLDB-Dataset-Editierpfad
+(`Insert`/`Post`/`ApplyUpdates`) mit einem synthetischen
+Autoincrement-Primärschlüssel und Commit/Reopen untersuchen, insbesondere die
+Verfügbarkeit des erzeugten Schlüssels und Fehler-/Rollback-Verhalten.
+
 ## Experimenteller intl850-Vergleicher
 
 `DBParadoxIntl850Experimental` stellt einen separat registrierbaren
@@ -64,6 +86,49 @@ Comparator := Factory.GetComparator('intl850-experimental');
 
 Diese begrenzte Schnittstelle ist kein allgemeiner Paradox-Feld- oder
 Schlüsselencoder und öffnet keine Schreibfreigabe.
+
+## Experimentelle `intl`- und `ANSIINTL`-Vergleicher
+
+`DBParadoxIntlDriversExperimental` stellt separat registrierbare Vergleicher
+`intl-experimental` (CP437) und `ANSIINTL-experimental` (CP1252) bereit. Sie
+werden nicht automatisch registriert und weder zur Indexvalidierung noch beim
+Schreiben verwendet. Der Vergleich verarbeitet die jeweiligen Legacy-Bytes;
+NUL und Eingaben über 255 Bytes lösen `EDBParadoxComparatorError` aus.
+
+Für ungeschützte, synthetische BDE-Indizes stimmten die Implementierungen auf
+Windows und Linux mit je 130.050 Einzelbyte- und 100.000
+Mehrbytevergleichen pro Treiber überein. Das ist begrenzte Evidenz, keine
+vollständige Kollations- oder Indexspezifikation und keine Schreibfreigabe.
+
+```pascal
+Factory.RegisterComparator(TDBParadoxIntlExperimentalComparator.Create);
+Factory.RegisterComparator(TDBParadoxAnsiIntlExperimentalComparator.Create);
+```
+
+## Experimenteller `DBWINUS0`-Vergleicher
+
+`DBParadoxDBWinUS0Experimental` stellt den separat registrierbaren
+`DBWINUS0-experimental`-Vergleicher mit CP1252 bereit. Er ist nicht
+automatisch registriert und wird weder zur Indexvalidierung noch beim
+Schreiben verwendet. Die aus synthetischen BDE-Indizes abgeleitete Regel
+vergleicht Bytes lexikografisch; im case-insensitive Modus werden nur
+ASCII-Kleinbuchstaben auf ihre Großbuchstaben abgebildet. Leere Eingaben sind
+zulässig, NUL und mehr als 255 Bytes werden abgewiesen.
+
+Der Vergleich stimmt auf Windows und Linux mit 130.050 BDE
+Einzelbytevergleichen und 100.000 BDE-Mehrbytevektoren überein. Das belegt
+nicht die vollständige Index- oder Schreibkompatibilität.
+
+Die `ascii`-Indizes hatten in diesen synthetischen Proben dieselben
+Vergleichs- und Kontextmatrizen. Für `ascii` wird dennoch kein allgemeiner
+Vergleicher bereitgestellt: Die BDE-Treiberliste weist `ascii` CP1252/ANSI
+zu, während der bestätigte LOC-Sentinel in der konkreten AhnWin-Tabelle CP437
+benötigt. Diese Abweichung kann table-spezifisch sein; eine einzelne
+Kodierung für alle `ascii`-Tabellen ist nicht belegt.
+
+```pascal
+Factory.RegisterComparator(TDBParadoxDBWinUS0ExperimentalComparator.Create);
+```
 
 ## Tests
 
