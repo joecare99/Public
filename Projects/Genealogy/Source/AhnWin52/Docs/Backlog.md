@@ -497,7 +497,8 @@ writes on disposable fixtures.
     commit makes the first retry conflict, whereas a second rollback permits
     first retry. A handled failure after writing the first staged `.DB` also
     cleans the stage, releases the lock and preserves those retry boundaries.
-    Next: inject failure after writing the last staged member.
+    The same holds after all four members are written, before `EndBuild` and
+    validation. Next: inject failure after successful stage validation.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
