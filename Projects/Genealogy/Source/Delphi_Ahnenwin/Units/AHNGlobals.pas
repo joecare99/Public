@@ -29,7 +29,7 @@ type
     the recon keeps one variable per grid and re-expresses the inner
     offsets arithmetically, exactly as the disassembly does. }
   TChartRow = array[0..101] of Integer; // 408 bytes = $198
-  TChartRows = array[0..9999] of TChartRow;
+  TChartRows = array[0..10000] of TChartRow; // row 0 plus the 10000 original chart rows
 
   { The person mirror built by TForm13.Vorf_erm1/Nach_erm: one record
     per person, $214 = 532 bytes, Count $13880 = 80000. Pinned fields
@@ -218,8 +218,7 @@ var
   gStrTextWert132: AnsiString; //011AE2BC  used by Unit13
   gStrTextWert133: AnsiString; //011AE2C0  used by Unit13
   gIntWert14: Integer; //011AE2C4  used by Unit1, Unit13, Unit3
-  gStrReserve132: AnsiString; //011AE2C8  used by Unit13
-  gIntReserve70: Integer; //011AE2CC  used by Unit13
+  gChartTextSlots: array[0..24] of AnsiString; //011AE2C8, character lines built by TForm13.zerleg
   gIntReserve71: Integer; //011AE300  used by Unit13
   gIntReserve72: Integer; //011AE302  used by Unit13
   gIntReserve73: Integer; //011AE304  used by Unit13
@@ -487,7 +486,7 @@ end;
 
 function ChartSlotAnsi(I: Integer): PAnsiString;
 begin
-  Result := PAnsiString(PChar(@gStrReserve132) + 4 * I);
+  Result := @gChartTextSlots[I];
 end;
 
 function ChartBAnsi(I: Integer): PAnsiString;

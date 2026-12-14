@@ -5,11 +5,21 @@ unit AHW52PersonEditFrame;
 interface
 
 uses
-  Classes, SysUtils, LCLType, Forms, Controls, ComCtrls, ExtCtrls, StdCtrls,
-  Grids, DbCtrls, DBGrids, GenealogyDataModule,
+  Classes, SysUtils, Types, LCLType, Forms, Controls, ComCtrls, ExtCtrls, StdCtrls,
+  Grids, DbCtrls, DBGrids, DB, GenealogyDataModule,
   GenealogyDataModuleAccess;
 
 type
+  TChildrenDataLink = class(TDataLink)
+  private
+    FOnChange: TNotifyEvent;
+  protected
+    procedure ActiveChanged; override;
+    procedure RecordChanged(Field: TField); override;
+  public
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
   TPersonEditTabHostAction = (
     peaTabSheet2Enter);
 
@@ -130,11 +140,31 @@ type
   private
     FOnHostAction: TPersonEditTabHostActionEvent;
     FOnSaveRequested: TNotifyEvent;
+    FChildrenLink: TChildrenDataLink;
+    FChildrenModule: TGenealogyDataModule;
+    FChildrenRows: TConfiguredChildren;
+    FChildrenClickRow: Integer;
+    FSelectingChild: Boolean;
+    FPersonContext: TMemo;
+    function GetReadOnlyChildrenMode: Boolean;
+    procedure ClearChildren;
+    procedure UpdateReadOnlyChildren(Sender: TObject);
+    procedure UpdatePersonContext;
+    procedure SelectChild(ARow: Integer);
+    procedure ChildMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure ChildDblClick(Sender: TObject);
+    procedure ChildKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function GetFatherSearchText: string;
     function GetMotherSearchText: string;
     procedure FocusControl(Target: TWinControl);
     procedure RequirePlaceSearchGrid;
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
+    destructor Destroy; override;
+    procedure BindReadOnlyChildren(ASource: TDataSource;
+      AModule: TGenealogyDataModule);
     procedure FocusPrimaryField;
     procedure ShowSearchGrid;
     procedure ResetPlaceSearchGrid;
@@ -150,7 +180,10 @@ type
       read FOnSaveRequested write FOnSaveRequested;
     property FatherSearchText: string read GetFatherSearchText;
     property MotherSearchText: string read GetMotherSearchText;
+    property ReadOnlyChildrenMode: Boolean read GetReadOnlyChildrenMode;
   end;
+
+function FormatReadOnlyPersonContext(ADataSet: TDataSet): string;
 
 implementation
 
@@ -158,6 +191,304 @@ uses
   AHW52LegacySharedState;
 
 {$R *.lfm}
+
+function FormatReadOnlyPersonContext(ADataSet: TDataSet): string;
+var
+  Lines: TStringList;
+
+  function FieldValue(const Name: string; IsNumber: Boolean): string;
+  var
+    Field: TField;
+    I: Integer;
+  begin
+    Field := ADataSet.FindField(Name);
+    if Field = nil then Exit('(Feld nicht verfügbar)');
+    if IsNumber then
+    begin
+      if not (Field.DataType in [ftSmallint, ftInteger, ftWord, ftAutoInc,
+        ftLargeint]) then Exit('(Feldtyp nicht unterstützt)');
+    end
+    else if not (Field is TStringField) then
+      Exit('(Feldtyp nicht unterstützt)');
+    if Field.IsNull then Exit('(nicht eingetragen)');
+    Result := TrimRight(Field.AsString);
+    if Result = '' then Exit('(nicht eingetragen)');
+    if not IsNumber and (TStringField(Field).CodePage <> CP_UTF8) then
+      for I := 1 to Length(Result) do
+        if Ord(Result[I]) > 127 then
+          Exit('(Zeichenkodierung nicht unterstützt)');
+  end;
+
+begin
+  Lines := TStringList.Create;
+  try
+    Lines.Add('Ausgewählte Person (nur Lesen)');
+    if (ADataSet = nil) or not ADataSet.Active or ADataSet.IsEmpty then
+      Lines.Add('Keine Person ausgewählt.')
+    else
+    begin
+      Lines.Add('Nummer: ' + FieldValue('Nummer', True));
+      Lines.Add('Name: ' + FieldValue('Name', False));
+      Lines.Add('Vornamen: ' + FieldValue('Vornamen', False));
+    end;
+    Result := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TChildrenDataLink.ActiveChanged;
+begin
+  inherited ActiveChanged;
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TChildrenDataLink.RecordChanged(Field: TField);
+begin
+  inherited RecordChanged(Field);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+destructor TAHW52PersonEditFrame.Destroy;
+begin
+  if FChildrenModule <> nil then FChildrenModule.RemoveFreeNotification(Self);
+  FreeAndNil(FChildrenLink);
+  inherited Destroy;
+end;
+
+procedure TAHW52PersonEditFrame.Notification(AComponent: TComponent;
+  Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FChildrenModule) then
+  begin
+    FChildrenModule := nil;
+    if not (csDestroying in ComponentState) then UpdateReadOnlyChildren(Self);
+  end;
+end;
+
+function TAHW52PersonEditFrame.GetReadOnlyChildrenMode: Boolean;
+begin
+  Result := FChildrenLink <> nil;
+end;
+
+procedure TAHW52PersonEditFrame.ClearChildren;
+var
+  Col, Row: Integer;
+begin
+  FChildrenRows := nil;
+  FChildrenClickRow := -1;
+  for Row := 1 to StringGrid2.RowCount - 1 do
+    for Col := 0 to StringGrid2.ColCount - 1 do
+      StringGrid2.Cells[Col, Row] := '';
+  StringGrid2.RowCount := 2;
+end;
+
+procedure TAHW52PersonEditFrame.BindReadOnlyChildren(ASource: TDataSource;
+  AModule: TGenealogyDataModule);
+var
+  I, LineHeight: Integer;
+begin
+  if (ASource <> nil) and
+    ((AModule = nil) or (ASource.DataSet = nil) or
+     not ASource.DataSet.Active or ASource.AutoEdit or ASource.DataSet.CanModify) then
+    raise EInvalidOperation.Create('Lesende Personenauswahl ist nicht verfügbar.');
+  if FChildrenLink = nil then
+  begin
+    FChildrenLink := TChildrenDataLink.Create;
+    FChildrenLink.ReadOnly := True;
+    FChildrenLink.OnChange := @UpdateReadOnlyChildren;
+    for I := 0 to ControlCount - 1 do
+      if (Controls[I] <> StringGrid2) and (Controls[I] <> Label7) then
+      begin
+        Controls[I].Enabled := False;
+        Controls[I].Visible := False;
+      end;
+    LineHeight := Abs(Screen.MenuFont.Height);
+    if LineHeight < 12 then LineHeight := 16;
+    FPersonContext := TMemo.Create(Self);
+    FPersonContext.Name := 'ReadOnlyPersonContext';
+    FPersonContext.Parent := Self;
+    FPersonContext.Font.Assign(Screen.MenuFont);
+    FPersonContext.ReadOnly := True;
+    FPersonContext.ScrollBars := ssAutoVertical;
+    FPersonContext.SetBounds(LineHeight, LineHeight, StringGrid2.Width,
+      LineHeight * 7);
+    FPersonContext.TabOrder := 0;
+    Label7.Font.Assign(Screen.MenuFont);
+    Label7.AutoSize := True;
+    Label7.Left := FPersonContext.Left;
+    Label7.Top := FPersonContext.Top + FPersonContext.Height + LineHeight;
+    StringGrid2.Left := FPersonContext.Left;
+    StringGrid2.Top := Label7.Top + Label7.Height + LineHeight div 2;
+    StringGrid2.TabOrder := 1;
+    StringGrid2.Font.Assign(Screen.MenuFont);
+    StringGrid2.TitleFont.Assign(Screen.MenuFont);
+    StringGrid2.DefaultRowHeight := LineHeight * 3 div 2 + 4;
+    StringGrid2.ColCount := 3;
+    StringGrid2.RowCount := 2;
+    StringGrid2.FixedCols := 0;
+    StringGrid2.FixedRows := 1;
+    StringGrid2.Cells[0, 0] := 'Nr.';
+    StringGrid2.Cells[1, 0] := 'Name';
+    StringGrid2.Cells[2, 0] := 'Elternverweis';
+    StringGrid2.PopupMenu := nil;
+    StringGrid2.ShowHint := False;
+    StringGrid2.TabStop := True;
+    StringGrid2.OnMouseDown := @ChildMouseDown;
+    StringGrid2.OnDblClick := @ChildDblClick;
+    StringGrid2.OnKeyDown := @ChildKeyDown;
+    StringGrid2.Options := StringGrid2.Options - [goEditing, goRowMoving];
+  end;
+  FChildrenLink.DataSource := nil;
+  if FChildrenModule <> nil then FChildrenModule.RemoveFreeNotification(Self);
+  FChildrenModule := AModule;
+  if FChildrenModule <> nil then FChildrenModule.FreeNotification(Self);
+  FChildrenLink.DataSource := ASource;
+  UpdateReadOnlyChildren(Self);
+end;
+
+procedure TAHW52PersonEditFrame.UpdatePersonContext;
+begin
+  if FPersonContext = nil then Exit;
+  FPersonContext.Text := 'Personenauswahl nicht verfügbar.';
+  if (FChildrenModule = nil) or (FChildrenLink = nil) then Exit;
+  try
+    if FChildrenModule.IsConfiguredPersonSelection(FChildrenLink.DataSource) then
+      FPersonContext.Text := FormatReadOnlyPersonContext(FChildrenLink.DataSet);
+  except
+    FPersonContext.Text := 'Personenkontext konnte nicht gelesen werden.';
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.UpdateReadOnlyChildren(Sender: TObject);
+var
+  Status: TConfiguredChildrenStatus;
+  FatherField, MotherField: TConfiguredChildFieldStatus;
+  Children: TConfiguredChildren;
+  Ambiguous: Boolean;
+  I: Integer;
+  Relation: string;
+
+  function FieldWarning(const FieldName: string;
+    FieldStatus: TConfiguredChildFieldStatus): string;
+  begin
+    case FieldStatus of
+      ccfMissing: Result := '; ' + FieldName + ' fehlt';
+      ccfInvalid: Result := '; ' + FieldName + ' ungültig';
+      else Result := '';
+    end;
+  end;
+
+begin
+  if FChildrenLink = nil then Exit;
+  UpdatePersonContext;
+  ClearChildren;
+  Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+  if FChildrenModule = nil then Exit;
+  try
+    Status := FChildrenModule.GetConfiguredChildren(FChildrenLink.DataSource,
+      FatherField, MotherField, Children, Ambiguous);
+    case Status of
+      ccsNoPerson: Label7.Caption := 'Kinder: Keine Person ausgewählt.';
+      ccsInvalidPerson: Label7.Caption := 'Kinder: Ungültige Personennummer.';
+      ccsAmbiguousPerson: Label7.Caption := 'Kinder: Personennummer mehrdeutig.';
+      ccsAvailable:
+        begin
+          Label7.Caption := 'Kinder (unvollständig): ' + IntToStr(Length(Children)) +
+            FieldWarning('Vater', FatherField) + FieldWarning('Mutter', MotherField);
+          if Ambiguous then Label7.Caption := Label7.Caption + '; Mehrdeutige ausgelassen';
+          if Length(Children) > 0 then StringGrid2.RowCount := Length(Children) + 1;
+          for I := 0 to High(Children) do
+          begin
+            StringGrid2.Cells[0, I + 1] := IntToStr(Children[I].Number);
+            StringGrid2.Cells[1, I + 1] := Trim(Children[I].Surname + ' ' +
+              Children[I].GivenNames);
+            if Children[I].AsFather and Children[I].AsMother then
+              Relation := 'Vater und Mutter'
+            else if Children[I].AsFather then Relation := 'Vater'
+            else Relation := 'Mutter';
+            StringGrid2.Cells[2, I + 1] := Relation;
+          end;
+          FChildrenRows := Children;
+        end;
+    end;
+  except
+    ClearChildren;
+    Label7.Caption := 'Kinderanzeige fehlgeschlagen.';
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.SelectChild(ARow: Integer);
+var
+  Number: LongInt;
+  ResultCode: TConfiguredPersonNumberResult;
+begin
+  if FSelectingChild or (FChildrenLink = nil) then Exit;
+  if (FChildrenModule = nil) or (FChildrenLink.DataSource = nil) then
+  begin
+    Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+    Exit;
+  end;
+  if (ARow < 1) or (ARow > Length(FChildrenRows)) then
+  begin
+    Label7.Caption := 'Keine Kinderzeile ausgewählt.';
+    Exit;
+  end;
+  Number := FChildrenRows[ARow - 1].Number;
+  FSelectingChild := True;
+  try
+    try
+      ResultCode := FChildrenModule.SelectConfiguredPersonNumber(
+        FChildrenLink.DataSource, Number);
+      case ResultCode of
+        cpnNotFound: Label7.Caption := 'Kindperson nicht gefunden.';
+        cpnAmbiguous: Label7.Caption := 'Personennummer ist mehrfach vorhanden.';
+        cpnUnavailable: Label7.Caption := 'Kinder: Personenauswahl nicht verfügbar.';
+      end;
+    except
+      Label7.Caption := 'Kindernavigation fehlgeschlagen.';
+    end;
+  finally
+    FSelectingChild := False;
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.ChildMouseDown(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  Col, Row: Integer;
+  Bounds: TRect;
+begin
+  FChildrenClickRow := -1;
+  if (Sender <> StringGrid2) or (Button <> mbLeft) then Exit;
+  StringGrid2.MouseToCell(X, Y, Col, Row);
+  if (Col >= 0) and (Row >= 1) and (Row <= Length(FChildrenRows)) then
+  begin
+    Bounds := StringGrid2.CellRect(Col, Row);
+    if PtInRect(Bounds, Point(X, Y)) then FChildrenClickRow := Row;
+  end;
+end;
+
+procedure TAHW52PersonEditFrame.ChildDblClick(Sender: TObject);
+var
+  Row: Integer;
+begin
+  if (FChildrenLink = nil) or (Sender <> StringGrid2) then Exit;
+  Row := FChildrenClickRow;
+  FChildrenClickRow := -1;
+  if Row = StringGrid2.Row then SelectChild(Row);
+end;
+
+procedure TAHW52PersonEditFrame.ChildKeyDown(Sender: TObject;
+  var Key: Word; Shift: TShiftState);
+begin
+  if (Sender = StringGrid2) and (Key = VK_RETURN) and (Shift = []) then
+  begin
+    Key := 0;
+    SelectChild(StringGrid2.Row);
+  end;
+end;
 
 function TAHW52PersonEditFrame.GetFatherSearchText: string;
 begin
@@ -189,11 +520,16 @@ end;
 
 procedure TAHW52PersonEditFrame.FocusPrimaryField;
 begin
-  FocusControl(DBEdit2);
+  if ReadOnlyChildrenMode then
+  begin
+    if StringGrid2.CanFocus then FocusControl(StringGrid2);
+  end
+  else FocusControl(DBEdit2);
 end;
 
 procedure TAHW52PersonEditFrame.ShowSearchGrid;
 begin
+  if ReadOnlyChildrenMode then Exit;
   StringGrid5.Show;
 end;
 
@@ -232,6 +568,7 @@ end;
 
 procedure TAHW52PersonEditFrame.ShowProgress;
 begin
+  if ReadOnlyChildrenMode then Exit;
   Label18.Show;
   Label18.Caption := '0 %';
   Label18.Refresh;
@@ -250,6 +587,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBNavigator1BeforeAction(Sender: TObject; Button: TDBNavButtonType);
 begin
+  if ReadOnlyChildrenMode then Exit;
   if Assigned(FOnSaveRequested) then
     FOnSaveRequested(Sender);
 end;
@@ -352,6 +690,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBCheckBox1Exit(Sender: TObject);
 begin
+  if ReadOnlyChildrenMode then Exit;
   RequireGenealogyDataModule.Table1.Refresh;
 end;
 
@@ -361,6 +700,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBEdit69Change(Sender: TObject);
 begin
+  if ReadOnlyChildrenMode then Exit;
   ResetPersonEditSearchState;
 end;
 
@@ -370,6 +710,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBGrid3Exit(Sender: TObject);
 begin
+  if ReadOnlyChildrenMode then Exit;
   DBGrid3.Visible := False;
   Label81.Visible := False;
   FocusControl(DBComboBox3);
@@ -377,6 +718,7 @@ end;
 
 procedure TAHW52PersonEditFrame.DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  if ReadOnlyChildrenMode then Exit;
   if Key = VK_ESCAPE then
   begin
     DBComboBox3.Text := '';
@@ -418,8 +760,9 @@ end;
 
 procedure TAHW52PersonEditFrame.TabSheet2Enter(Sender: TObject);
 begin
-  if Assigned(FOnHostAction) then
+  if not ReadOnlyChildrenMode and Assigned(FOnHostAction) then
     FOnHostAction(Sender, peaTabSheet2Enter);
+  if FChildrenLink <> nil then UpdateReadOnlyChildren(Self);
 end;
 
 procedure TAHW52PersonEditFrame.TabSheet2Exit(Sender: TObject);

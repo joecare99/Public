@@ -15,6 +15,7 @@ Delphi_Ahnenwin\
   build.cmd                 dcc32 wrapper (Delphi 9, BDE 5.2)
   Units\                    Unit1 .. Unit40, Unit2 (data module), AHNGlobals
   Forms\                    the original DFM resources
+  ViewModels\               view-model units moved out of Units (starting with AHNTextVM)
   Compat\QuickReport\       QuickReport compatibility layer
   Compat\WPPDF\             WPPDFDelphi compatibility layer
   tools\                    the reconstruction tool chain
@@ -32,7 +33,7 @@ build.cmd -clean             remove the build output
 
 The build uses
 `C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE` and the unit search path
-`Units; Forms; Compat\QuickReport; Compat\WPPDF; build; <Delphi lib>`.
+`Units; ViewModels; Forms; Compat\QuickReport; Compat\WPPDF; build; <Delphi lib>`.
 
 `build.cmd` writes `build\AHNWIN51.ini` after a successful build:
 

@@ -12,14 +12,14 @@ object OKBottomDlg: TOKBottomDlg
   Position = poScreenCenter
   PixelsPerInch = 96
   TextHeight = 13
-  object Bevel2: TBevel
+  object bvlWert2: TBevel
     Left = -2
     Top = 0
     Width = 375
     Height = 401
     Shape = bsFrame
   end
-  object Label1: TLabel
+  object lblName: TLabel
     Left = 40
     Top = 20
     Width = 34
@@ -33,7 +33,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label2: TLabel
+  object lblAnschrift1: TLabel
     Left = 16
     Top = 52
     Width = 64
@@ -47,7 +47,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblAnschrift2: TLabel
     Left = 16
     Top = 76
     Width = 64
@@ -61,7 +61,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblAnschrift3: TLabel
     Left = 16
     Top = 100
     Width = 64
@@ -75,7 +75,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblAnschrift4: TLabel
     Left = 16
     Top = 124
     Width = 64
@@ -89,7 +89,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label6: TLabel
+  object lblAnschrift5: TLabel
     Left = 16
     Top = 148
     Width = 64
@@ -103,7 +103,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblTelinternat: TLabel
     Left = 15
     Top = 180
     Width = 66
@@ -117,7 +117,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label8: TLabel
+  object lblMail1: TLabel
     Left = 45
     Top = 212
     Width = 44
@@ -131,7 +131,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label9: TLabel
+  object lblMail2: TLabel
     Left = 45
     Top = 236
     Width = 44
@@ -145,7 +145,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label10: TLabel
+  object lblMail3: TLabel
     Left = 45
     Top = 260
     Width = 44
@@ -159,7 +159,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label11: TLabel
+  object lblDF220Param: TLabel
     Left = 13
     Top = 292
     Width = 68
@@ -173,7 +173,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label12: TLabel
+  object lblText1: TLabel
     Left = 45
     Top = 324
     Width = 44
@@ -187,7 +187,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label13: TLabel
+  object lblText2: TLabel
     Left = 45
     Top = 348
     Width = 44
@@ -201,7 +201,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object Label14: TLabel
+  object lblText3: TLabel
     Left = 45
     Top = 372
     Width = 44
@@ -215,7 +215,7 @@ object OKBottomDlg: TOKBottomDlg
     Font.Style = []
     ParentFont = False
   end
-  object SpeedButton1: TSpeedButton
+  object sbtFertig: TSpeedButton
     Left = 56
     Top = 416
     Width = 74
@@ -245,9 +245,9 @@ object OKBottomDlg: TOKBottomDlg
       0000}
     NumGlyphs = 2
     ParentFont = False
-    OnClick = SpeedButton1Click
+    OnClick = sbtFertigClick
   end
-  object SpeedButton2: TSpeedButton
+  object sbtAbbruch: TSpeedButton
     Left = 224
     Top = 416
     Width = 89
@@ -277,9 +277,9 @@ object OKBottomDlg: TOKBottomDlg
       0000}
     NumGlyphs = 2
     ParentFont = False
-    OnClick = SpeedButton2Click
+    OnClick = sbtAbbruchClick
   end
-  object Edit1: TEdit
+  object edtName: TEdit
     Left = 88
     Top = 18
     Width = 265
@@ -293,7 +293,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 0
   end
-  object Edit2: TEdit
+  object edtVorname: TEdit
     Left = 88
     Top = 50
     Width = 265
@@ -307,7 +307,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 1
   end
-  object Edit3: TEdit
+  object edtWert3: TEdit
     Left = 88
     Top = 74
     Width = 265
@@ -321,7 +321,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 2
   end
-  object Edit4: TEdit
+  object edtWert4: TEdit
     Left = 88
     Top = 98
     Width = 265
@@ -335,7 +335,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 3
   end
-  object Edit5: TEdit
+  object edtWert5: TEdit
     Left = 88
     Top = 122
     Width = 265
@@ -349,7 +349,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 4
   end
-  object Edit6: TEdit
+  object edtWert6: TEdit
     Left = 88
     Top = 146
     Width = 265
@@ -363,7 +363,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 5
   end
-  object Edit7: TEdit
+  object edtWert7: TEdit
     Left = 88
     Top = 178
     Width = 145
@@ -377,7 +377,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 6
   end
-  object Edit8: TEdit
+  object edtWert8: TEdit
     Left = 88
     Top = 210
     Width = 265
@@ -391,7 +391,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 7
   end
-  object Edit9: TEdit
+  object edtWert9: TEdit
     Left = 88
     Top = 234
     Width = 265
@@ -405,7 +405,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 8
   end
-  object Edit10: TEdit
+  object edtWert10: TEdit
     Left = 88
     Top = 258
     Width = 265
@@ -419,7 +419,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 9
   end
-  object Edit11: TEdit
+  object edtWert11: TEdit
     Left = 88
     Top = 290
     Width = 265
@@ -433,7 +433,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 10
   end
-  object Edit12: TEdit
+  object edtWert12: TEdit
     Left = 88
     Top = 322
     Width = 217
@@ -447,7 +447,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 11
   end
-  object Edit13: TEdit
+  object edtWert13: TEdit
     Left = 88
     Top = 346
     Width = 217
@@ -461,7 +461,7 @@ object OKBottomDlg: TOKBottomDlg
     ParentFont = False
     TabOrder = 12
   end
-  object Edit14: TEdit
+  object edtWert14: TEdit
     Left = 88
     Top = 370
     Width = 217

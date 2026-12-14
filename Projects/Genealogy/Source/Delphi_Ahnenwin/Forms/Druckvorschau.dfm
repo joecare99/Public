@@ -12,7 +12,7 @@ object Form16: TForm16
   Font.Height = -11
   Font.Name = 'MS Sans Serif'
   Font.Style = []
-  Menu = MainMenu1
+  Menu = mnuDatei
   OldCreateOrder = False
   Position = poScreenCenter
   OnClose = FormClose
@@ -20,20 +20,20 @@ object Form16: TForm16
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 0
     Top = 58
     Width = 792
     Height = 1
   end
-  object Panel2: TPanel
+  object panWert2: TPanel
     Left = 0
     Top = 0
     Width = 792
     Height = 58
     Align = alTop
     TabOrder = 1
-    object SpeedButton2: TSpeedButton
+    object sbtWert2: TSpeedButton
       Left = 304
       Top = 2
       Width = 25
@@ -55,9 +55,9 @@ object Form16: TForm16
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton2Click
+      OnClick = sbtWert2Click
     end
-    object SpeedButton3: TSpeedButton
+    object sbtWert3: TSpeedButton
       Left = 334
       Top = 2
       Width = 25
@@ -79,9 +79,9 @@ object Form16: TForm16
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton3Click
+      OnClick = sbtWert3Click
     end
-    object SpeedButton6: TSpeedButton
+    object sbtWert6: TSpeedButton
       Left = 394
       Top = 2
       Width = 25
@@ -103,9 +103,9 @@ object Form16: TForm16
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton6Click
+      OnClick = sbtWert6Click
     end
-    object SpeedButton1: TSpeedButton
+    object sbtWert1: TSpeedButton
       Left = 438
       Top = 2
       Width = 25
@@ -131,16 +131,16 @@ object Form16: TForm16
       NumGlyphs = 2
       ParentShowHint = False
       ShowHint = True
-      OnClick = SpeedButton1Click
+      OnClick = sbtWert1Click
     end
-    object Label5: TLabel
+    object lblSchriftart: TLabel
       Left = 390
       Top = 36
       Width = 45
       Height = 13
       Caption = 'Schriftart:'
     end
-    object SpeedButton7: TSpeedButton
+    object sbtXML: TSpeedButton
       Left = 304
       Top = 30
       Width = 25
@@ -151,7 +151,7 @@ object Form16: TForm16
       ShowHint = True
       Visible = False
     end
-    object Label1: TLabel
+    object lblAnzeige: TLabel
       Left = 13
       Top = 8
       Width = 40
@@ -164,19 +164,19 @@ object Form16: TForm16
       Font.Style = []
       ParentFont = False
     end
-    object Bevel2: TBevel
+    object bvlWert2: TBevel
       Left = 182
       Top = 7
       Width = 107
       Height = 43
     end
-    object Bevel1: TBevel
+    object bvlWert1: TBevel
       Left = 7
       Top = 6
       Width = 170
       Height = 44
     end
-    object Label2: TLabel
+    object lblWert2: TLabel
       Left = 190
       Top = 8
       Width = 32
@@ -189,7 +189,7 @@ object Form16: TForm16
       Font.Style = []
       ParentFont = False
     end
-    object SpeedButton4: TSpeedButton
+    object sbtPDF: TSpeedButton
       Left = 365
       Top = 2
       Width = 25
@@ -201,18 +201,18 @@ object Form16: TForm16
       Font.Name = 'Arial'
       Font.Style = []
       ParentFont = False
-      OnClick = SpeedButton4Click
+      OnClick = sbtPDFClick
     end
-    object Button9: TButton
+    object btnA: TButton
       Left = 438
       Top = 30
       Width = 26
       Height = 25
       Caption = 'A'
       TabOrder = 0
-      OnClick = Button9Click
+      OnClick = btnAClick
     end
-    object Button5: TButton
+    object btnA3: TButton
       Left = 334
       Top = 30
       Width = 25
@@ -220,9 +220,9 @@ object Form16: TForm16
       Caption = 'A 3'
       TabOrder = 1
       Visible = False
-      OnClick = Button5Click
+      OnClick = btnA3Click
     end
-    object ComboBox1: TComboBox
+    object cmbWert1: TComboBox
       Left = 13
       Top = 24
       Width = 85
@@ -235,7 +235,7 @@ object Form16: TForm16
       ItemHeight = 14
       ParentFont = False
       TabOrder = 2
-      OnClick = ComboBox1Click
+      OnClick = cmbWert1Click
       Items.Strings = (
         '100 %'
         'ganze Seite'
@@ -253,41 +253,41 @@ object Form16: TForm16
       Value = 91
       OnChange = SpinEdit1Change
     end
-    object Button1: TButton
+    object btnWert1: TButton
       Left = 189
       Top = 25
       Width = 21
       Height = 20
       Caption = '<<'
       TabOrder = 4
-      OnClick = Button1Click
+      OnClick = btnWert1Click
     end
-    object Button2: TButton
+    object btnWert2: TButton
       Left = 213
       Top = 25
       Width = 21
       Height = 20
       Caption = '<'
       TabOrder = 5
-      OnClick = Button2Click
+      OnClick = btnWert2Click
     end
-    object Button3: TButton
+    object btnWert3: TButton
       Left = 237
       Top = 25
       Width = 21
       Height = 20
       Caption = '>'
       TabOrder = 6
-      OnClick = Button3Click
+      OnClick = btnWert3Click
     end
-    object Button4: TButton
+    object btnWert4: TButton
       Left = 261
       Top = 25
       Width = 21
       Height = 20
       Caption = '>>'
       TabOrder = 7
-      OnClick = Button4Click
+      OnClick = btnWert4Click
     end
   end
   object QRPreview1: TQRPreview
@@ -314,25 +314,25 @@ object Form16: TForm16
     PageNumber = 1
     Zoom = 100
   end
-  object PrintDialog1: TPrintDialog
+  object dlgWert1: TPrintDialog
     MinPage = 1
     Options = [poPageNums, poWarning, poDisablePrintToFile]
     PrintRange = prPageNums
     Left = 32
     Top = 80
   end
-  object SaveDialog1: TSaveDialog
+  object dlgWert12: TSaveDialog
     Filter = 
       'Text-Dateien (*.txt)|*.txt|HTML-Dateien (*.htm)|*.htm|XML-Dateie' +
       'n (*.xml)|*.xml'
     Left = 66
     Top = 80
   end
-  object OpenDialog1: TOpenDialog
+  object dlgWert13: TOpenDialog
     Left = 98
     Top = 82
   end
-  object MainMenu1: TMainMenu
+  object mnuDatei: TMainMenu
     Left = 176
     Top = 80
     object Datei1: TMenuItem

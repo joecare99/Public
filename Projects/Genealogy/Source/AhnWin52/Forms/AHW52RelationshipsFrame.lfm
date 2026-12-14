@@ -3,7 +3,7 @@ object AHW52RelationshipsFrame: TAHW52RelationshipsFrame
   Height = 1255
   Top = 0
   Width = 1877
-  DesignTimePPI = 168
+  DesignTimePPI = 128
   ClientHeight = 1255
   ClientWidth = 1877
   Font.CharSet = ANSI_CHARSET

@@ -1,0 +1,248 @@
+unit AHNEhe;
+
+{-------------------------------------------------------------------------------
+  W3-Zielarchitektur: Frame des 4. Tabs "Ehen u.a." (TabSheet4).
+
+  Der Frame besitzt alle 37 Controls des Tabs und das reine View-Verhalten:
+  Titel und Partnerzeilen anzeigen, Feld-Exits direkt und senderlos an
+  IEheAktionen melden und die Partnerauswahl ebenfalls direkt uebergeben.
+  Der Frame besitzt die DataSource; das vom Host injizierte DataSet bleibt
+  im Datenmodul.
+  Das VM gehoert dem Frame und wird vor der Deaktivierung abbestellt.
+-------------------------------------------------------------------------------}
+
+interface
+
+uses
+  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
+  AHNEheSignale, AHNEheVM;
+
+type
+  TEheFrame = class(TFrame)
+  private
+    FVM: TEheViewModel;
+    FEheAktionen: IEheAktionen;
+  published
+    dscEhe: TDataSource;
+    { Original-Adressen siehe AHNHauptfenster.pas / Hauptfenster.dfm. }
+    shpWert8: TShape;
+    shpWert6: TShape;
+    shpWert7: TShape;
+    lblArtderVerbindung: TLabel;
+    lblKirche: TLabel;
+    lblHeirat: TLabel;
+    lblTrauzeugen: TLabel;
+    lblQuelle: TLabel;
+    lblStandesamt: TLabel;
+    lblHeirat2: TLabel;
+    lblTrauzeugen2: TLabel;
+    lblQuelle2: TLabel;
+    lblScheidungTrennung: TLabel;
+    lblQuelle3: TLabel;
+    lblWert67: TLabel;
+    lblWert69: TLabel;
+    lblWert71: TLabel;
+    lblWert70: TLabel;
+    grdPartner: TStringGrid;
+    dbeHtag: TDBEdit;
+    dbeHmonat: TDBEdit;
+    dbeHjahr: TDBEdit;
+    dbeTrauz: TDBEdit;
+    dbeSatag: TDBEdit;
+    dbeSamonat: TDBEdit;
+    dbeSajahr: TDBEdit;
+    dbeSatrauz: TDBEdit;
+    dbcVerbind: TDBComboBox;
+    dbeSchtag: TDBEdit;
+    dbeSchmonat: TDBEdit;
+    dbeSchjahr: TDBEdit;
+    cmbWert20: TComboBox;
+    cmbWert21: TComboBox;
+    cmbWert22: TComboBox;
+    cmbWert23: TComboBox;
+    cmbWert24: TComboBox;
+    cmbWert25: TComboBox;
+    procedure grdPartnerClick(Sender: TObject);
+    procedure HjahrExit(Sender: TObject);
+    procedure SajahrExit(Sender: TObject);
+    procedure SchjahrExit(Sender: TObject);
+    procedure VerbindExit(Sender: TObject);
+    procedure HeiratsortExit(Sender: TObject);
+    procedure StandesamtortExit(Sender: TObject);
+    procedure ScheidungsortExit(Sender: TObject);
+    procedure HeiratsquelleExit(Sender: TObject);
+    procedure StandesamtsquelleExit(Sender: TObject);
+    procedure ScheidungsquelleExit(Sender: TObject);
+  public
+    destructor Destroy; override;
+    procedure BindeDaten(ADataSet: TDataSet);
+    procedure SetzeEheAktionen(const AAktionen: IEheAktionen);
+    { Der Frame besitzt sein VM; die Verdrahtung uebergibt es. }
+    procedure VerbindeViewModel(AVM: TEheViewModel);
+    procedure ViewTitelAusfuehren(Sender: TObject; const AText: AnsiString);
+    procedure ViewZeilenAusfuehren(Sender: TObject; const AZeilen: TEheZeilen);
+    procedure SetzeTitel(const ATitel: AnsiString);
+    procedure SetzeZeilen(const AZeilen: TEheZeilen);
+    { Die vier statischen Verbindungs-Eintraege brauchen ein Parent-Fenster;
+      der Host ruft das nach dem Einbetten des Frames in TabSheet4. }
+    procedure SetzeVerbindungsEintraege;
+    property VM: TEheViewModel read FVM;
+  end;
+
+implementation
+
+{$R ..\Forms\Ehe.dfm}
+
+procedure TEheFrame.SetzeVerbindungsEintraege;
+begin
+  { Original-DFM: vier statische Eintraege. Nicht im Frame-DFM gespeichert,
+    weil TComboBox.Items ein Handle und damit ein Parent-Fenster braucht. }
+  if dbcVerbind.Items.Count > 0 then
+    Exit;
+  dbcVerbind.Items.Add('Eheschliessung');
+  dbcVerbind.Items.Add('Verlobung');
+  dbcVerbind.Items.Add('Lebensgemeinschaft');
+  dbcVerbind.Items.Add('andere Beziehung');
+end;
+
+destructor TEheFrame.Destroy;
+begin
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abbestellen(ViewTitelAusfuehren);
+    FVM.AktionZeilen.Abbestellen(ViewZeilenAusfuehren);
+    FVM.Free;
+    FVM := nil;
+  end;
+  inherited Destroy;
+end;
+
+procedure TEheFrame.BindeDaten(ADataSet: TDataSet);
+begin
+  dscEhe.DataSet := ADataSet;
+end;
+
+procedure TEheFrame.SetzeEheAktionen(const AAktionen: IEheAktionen);
+begin
+  FEheAktionen := AAktionen;
+end;
+
+procedure TEheFrame.VerbindeViewModel(AVM: TEheViewModel);
+begin
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abbestellen(ViewTitelAusfuehren);
+    FVM.AktionZeilen.Abbestellen(ViewZeilenAusfuehren);
+    FVM.Free;
+    FVM := nil;
+  end;
+  FVM := AVM;
+  if Assigned(FVM) then
+  begin
+    FVM.AktionTexte.Abonnieren(ViewTitelAusfuehren);
+    FVM.AktionZeilen.Abonnieren(ViewZeilenAusfuehren);
+  end;
+end;
+
+procedure TEheFrame.ViewTitelAusfuehren(Sender: TObject;
+  const AText: AnsiString);
+begin
+  SetzeTitel(AText);
+end;
+
+procedure TEheFrame.ViewZeilenAusfuehren(Sender: TObject;
+  const AZeilen: TEheZeilen);
+begin
+  SetzeZeilen(AZeilen);
+end;
+
+procedure TEheFrame.SetzeTitel(const ATitel: AnsiString);
+begin
+  lblWert67.Caption := ATitel;
+end;
+
+procedure TEheFrame.SetzeZeilen(const AZeilen: TEheZeilen);
+var
+  i, j: Integer;
+begin
+  { Original 005D6C68..005D6CB4: erst alle Zellen leeren, dann schreiben. }
+  for j := 0 to grdPartner.ColCount - 1 do
+    for i := 0 to grdPartner.RowCount - 1 do
+      grdPartner.Cells[j, i] := '';
+  if Length(AZeilen) = 0 then
+  begin
+    grdPartner.RowCount := 1;
+    Exit;
+  end;
+  grdPartner.RowCount := Length(AZeilen);
+  for i := 0 to High(AZeilen) do
+    for j := 0 to 4 do
+      grdPartner.Cells[j, i] := AZeilen[i].Spalte[j];
+end;
+
+procedure TEheFrame.grdPartnerClick(Sender: TObject);
+var
+  nummer: string;
+begin
+  if FEheAktionen = nil then
+    Exit;
+  nummer := grdPartner.Cells[0, grdPartner.Row];
+  if Trim(nummer) <> '' then
+    FEheAktionen.VerbindungAuswaehlen(StrToInt(nummer));
+end;
+
+procedure TEheFrame.HjahrExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then
+    FEheAktionen.EheFeldVerlassen(eaHjahrExit);
+end;
+
+procedure TEheFrame.SajahrExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then
+    FEheAktionen.EheFeldVerlassen(eaSajahrExit);
+end;
+
+procedure TEheFrame.SchjahrExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then
+    FEheAktionen.EheFeldVerlassen(eaSchjahrExit);
+end;
+
+procedure TEheFrame.VerbindExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then
+    FEheAktionen.EheFeldVerlassen(eaVerbindExit);
+end;
+
+procedure TEheFrame.HeiratsortExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaHeiratsortExit);
+end;
+
+procedure TEheFrame.StandesamtortExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaStandesamtortExit);
+end;
+
+procedure TEheFrame.ScheidungsortExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaScheidungsortExit);
+end;
+
+procedure TEheFrame.HeiratsquelleExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaHeiratsquelleExit);
+end;
+
+procedure TEheFrame.StandesamtsquelleExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaStandesamtsquelleExit);
+end;
+
+procedure TEheFrame.ScheidungsquelleExit(Sender: TObject);
+begin
+  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaScheidungsquelleExit);
+end;
+
+end.

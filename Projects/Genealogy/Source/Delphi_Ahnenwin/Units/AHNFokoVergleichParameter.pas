@@ -41,30 +41,30 @@ uses
 type
   TForm35 = class(TForm)
   published
-    Label1: TLabel; //2F0
-    Label2: TLabel; //2F4
-    Shape1: TShape; //2F8
-    BitBtn1: TBitBtn; //2FC
-    BitBtn2: TBitBtn; //300
-    BitBtn3: TBitBtn; //304
-    BitBtn4: TBitBtn; //308
-    CheckBox1: TCheckBox; //30C
-    CheckBox2: TCheckBox; //310
-    CheckBox3: TCheckBox; //314
-    CheckBox4: TCheckBox; //318
-    CheckBox5: TCheckBox; //31C
-    CheckBox6: TCheckBox; //320
-    CheckBox7: TCheckBox; //324
-    CheckBox8: TCheckBox; //328
-    CheckBox9: TCheckBox; //32C
-    Shape2: TShape; //330
-    RadioButton1: TRadioButton; //334
-    RadioButton2: TRadioButton; //338
-    CheckBox10: TCheckBox; //33C
-    procedure RadioButton1Click(Sender: TObject); //005CF834
-    procedure RadioButton2Click(Sender: TObject); //005CF8FC
-    procedure BitBtn4Click(Sender: TObject); //005CF590
-    procedure BitBtn3Click(Sender: TObject); //005CF5AC
+    lblName: TLabel; //2F0
+    lblVornamen: TLabel; //2F4
+    shpWert1: TShape; //2F8
+    bbtWert1: TBitBtn; //2FC
+    bbtWert2: TBitBtn; //300
+    bbtOK: TBitBtn; //304
+    bbtAbbruch: TBitBtn; //308
+    chkGeburtsjahr: TCheckBox; //30C
+    chkGeburtsort: TCheckBox; //310
+    chkTaufjahr: TCheckBox; //314
+    chkTaufort: TCheckBox; //318
+    chkSterbejahr: TCheckBox; //31C
+    chkSterbeort: TCheckBox; //320
+    chkBestattungsjahr: TCheckBox; //324
+    chkBestattungsort: TCheckBox; //328
+    chkBeruf: TCheckBox; //32C
+    shpWert2: TShape; //330
+    radAllemarkieren: TRadioButton; //334
+    radMarkierungenl246schen: TRadioButton; //338
+    chkID: TCheckBox; //33C
+    procedure radAllemarkierenClick(Sender: TObject); //005CF834
+    procedure radMarkierungenl246schenClick(Sender: TObject); //005CF8FC
+    procedure bbtAbbruchClick(Sender: TObject); //005CF590
+    procedure bbtOKClick(Sender: TObject); //005CF5AC
   end;
 
 var
@@ -78,7 +78,7 @@ uses
 {$R ..\Forms\FokoVergleichParameter.DFM}
 
 // 005CF590
-procedure TForm35.BitBtn4Click(Sender: TObject);
+procedure TForm35.bbtAbbruchClick(Sender: TObject);
 begin
   { "Abbruch" - the flag that tells the caller that the dialog was
     cancelled is cleared, and the dialog is closed with the cancel result. }
@@ -87,7 +87,7 @@ begin
 end;
 
 // 005CF5AC
-procedure TForm35.BitBtn3Click(Sender: TObject);
+procedure TForm35.bbtOKClick(Sender: TObject);
 begin
   { "OK" - the flag that tells the caller that the dialog was confirmed is
     set, the criterion string is rebuilt from the check boxes, and the
@@ -96,52 +96,52 @@ begin
   gIntWert150 := 1;
   gStrTextWert117 := '';
 
-  if CheckBox10.Checked then
+  if chkID.Checked then
   begin
     gIntWert149 := 1;
     gStrTextWert117 := gStrTextWert117 + ', ID';
   end;
-  if CheckBox9.Checked then
+  if chkBeruf.Checked then
   begin
     gIntWert148 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Beruf';
   end;
-  if CheckBox1.Checked then
+  if chkGeburtsjahr.Checked then
   begin
     gIntWert140 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Geb.Jahr';
   end;
-  if CheckBox2.Checked then
+  if chkGeburtsort.Checked then
   begin
     gIntWert141 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Geb.Ort';
   end;
-  if CheckBox3.Checked then
+  if chkTaufjahr.Checked then
   begin
     gIntWert142 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Taufjahr';
   end;
-  if CheckBox4.Checked then
+  if chkTaufort.Checked then
   begin
     gIntWert143 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Taufort';
   end;
-  if CheckBox5.Checked then
+  if chkSterbejahr.Checked then
   begin
     gIntWert144 := 1;
     gStrTextWert117 := gStrTextWert117 + ', St.Jahr';
   end;
-  if CheckBox6.Checked then
+  if chkSterbeort.Checked then
   begin
     gIntWert145 := 1;
     gStrTextWert117 := gStrTextWert117 + ', St. Ort';
   end;
-  if CheckBox7.Checked then
+  if chkBestattungsjahr.Checked then
   begin
     gIntWert146 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Best.Jahr';
   end;
-  if CheckBox8.Checked then
+  if chkBestattungsort.Checked then
   begin
     gIntWert147 := 1;
     gStrTextWert117 := gStrTextWert117 + ', Best.Ort';
@@ -151,41 +151,41 @@ begin
 end;
 
 // 005CF834
-procedure TForm35.RadioButton1Click(Sender: TObject);
+procedure TForm35.radAllemarkierenClick(Sender: TObject);
 begin
   { "alle markieren" - all ten check boxes are checked, and the two radio
     buttons are reset, because they are only action buttons. }
-  CheckBox1.Checked := True;
-  CheckBox2.Checked := True;
-  CheckBox3.Checked := True;
-  CheckBox4.Checked := True;
-  CheckBox5.Checked := True;
-  CheckBox6.Checked := True;
-  CheckBox7.Checked := True;
-  CheckBox8.Checked := True;
-  CheckBox9.Checked := True;
-  CheckBox10.Checked := True;
-  RadioButton1.Checked := False;
-  RadioButton2.Checked := False;
+  chkGeburtsjahr.Checked := True;
+  chkGeburtsort.Checked := True;
+  chkTaufjahr.Checked := True;
+  chkTaufort.Checked := True;
+  chkSterbejahr.Checked := True;
+  chkSterbeort.Checked := True;
+  chkBestattungsjahr.Checked := True;
+  chkBestattungsort.Checked := True;
+  chkBeruf.Checked := True;
+  chkID.Checked := True;
+  radAllemarkieren.Checked := False;
+  radMarkierungenl246schen.Checked := False;
 end;
 
 // 005CF8FC
-procedure TForm35.RadioButton2Click(Sender: TObject);
+procedure TForm35.radMarkierungenl246schenClick(Sender: TObject);
 begin
   { "Markierungen loeschen" - all ten check boxes are cleared, and the two
     radio buttons are reset. }
-  CheckBox1.Checked := False;
-  CheckBox2.Checked := False;
-  CheckBox3.Checked := False;
-  CheckBox4.Checked := False;
-  CheckBox5.Checked := False;
-  CheckBox6.Checked := False;
-  CheckBox7.Checked := False;
-  CheckBox8.Checked := False;
-  CheckBox9.Checked := False;
-  CheckBox10.Checked := False;
-  RadioButton1.Checked := False;
-  RadioButton2.Checked := False;
+  chkGeburtsjahr.Checked := False;
+  chkGeburtsort.Checked := False;
+  chkTaufjahr.Checked := False;
+  chkTaufort.Checked := False;
+  chkSterbejahr.Checked := False;
+  chkSterbeort.Checked := False;
+  chkBestattungsjahr.Checked := False;
+  chkBestattungsort.Checked := False;
+  chkBeruf.Checked := False;
+  chkID.Checked := False;
+  radAllemarkieren.Checked := False;
+  radMarkierungenl246schen.Checked := False;
 end;
 
 end.

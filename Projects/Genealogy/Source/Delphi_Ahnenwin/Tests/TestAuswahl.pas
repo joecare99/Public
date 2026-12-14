@@ -1,0 +1,243 @@
+unit TestAuswahl;
+
+{ Frame-Gates der bewussten Inline-Auswahl: echtes DFM, lokale DataSource,
+  unveraenderte Captions/Geometrie und senderloser Fachvertrag. }
+
+interface
+
+uses
+  TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls,
+  Grids, DBGrids, DB, DBTables, DBClient, AHNAuswahl, AHNAuswahlAktionen;
+
+type
+  TAuswahlTests = class(TTestCase)
+  private
+    FFrame: TAuswahlFrame;
+    FSuchRufe: Integer;
+    FSuchAuftrag: TAuswahlSuchauftrag;
+    FBuchstabenRufe: Integer;
+    FBuchstabe: Word;
+    FEscapeRufe: Integer;
+    FNummerRufe: Integer;
+    FNummer: Integer;
+    procedure PersonSuchen(const AAuftrag: TAuswahlSuchauftrag);
+    procedure PersonOeffnen(ANummer: Integer);
+    procedure BuchstabeSuchen(AKey: Word);
+    procedure Schliessen;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestFrameDfmUndPanel;
+    procedure TestOriginalCaptions;
+    procedure TestGridSpaltenUndPosition;
+    procedure TestSuchauftragZumInterface;
+    procedure TestEscapeZumInterface;
+    procedure TestGridaktionenZumInterface;
+    procedure TestAktivierungLeertFelder;
+    procedure TestLokaleDatenquelle;
+  end;
+
+implementation
+
+type
+  TAuswahlAktionenProbe = class(TInterfacedObject, IAuswahlAktionen)
+  private
+    FOwner: TAuswahlTests;
+  public
+    constructor Create(AOwner: TAuswahlTests);
+    procedure PersonSuchen(const AAuftrag: TAuswahlSuchauftrag);
+    procedure PersonOeffnen(ANummer: Integer);
+    procedure BuchstabeSuchen(AKey: Word);
+    procedure Schliessen;
+  end;
+
+constructor TAuswahlAktionenProbe.Create(AOwner: TAuswahlTests);
+begin
+  inherited Create;
+  FOwner := AOwner;
+end;
+
+procedure TAuswahlAktionenProbe.PersonSuchen(
+  const AAuftrag: TAuswahlSuchauftrag);
+begin
+  FOwner.PersonSuchen(AAuftrag);
+end;
+
+procedure TAuswahlAktionenProbe.PersonOeffnen(ANummer: Integer);
+begin
+  FOwner.PersonOeffnen(ANummer);
+end;
+
+procedure TAuswahlAktionenProbe.BuchstabeSuchen(AKey: Word);
+begin
+  FOwner.BuchstabeSuchen(AKey);
+end;
+
+procedure TAuswahlAktionenProbe.Schliessen;
+begin
+  FOwner.Schliessen;
+end;
+
+procedure TAuswahlTests.PersonSuchen(
+  const AAuftrag: TAuswahlSuchauftrag);
+begin
+  Inc(FSuchRufe);
+  FSuchAuftrag := AAuftrag;
+end;
+
+procedure TAuswahlTests.PersonOeffnen(ANummer: Integer);
+begin
+  Inc(FNummerRufe);
+  FNummer := ANummer;
+end;
+
+procedure TAuswahlTests.BuchstabeSuchen(AKey: Word);
+begin
+  Inc(FBuchstabenRufe);
+  FBuchstabe := AKey;
+end;
+
+procedure TAuswahlTests.Schliessen;
+begin
+  Inc(FEscapeRufe);
+end;
+
+procedure TAuswahlTests.SetUp;
+begin
+  inherited SetUp;
+  Application.Initialize;
+  FFrame := TAuswahlFrame.Create(nil);
+  FSuchRufe := 0;
+  FBuchstabenRufe := 0;
+  FEscapeRufe := 0;
+  FNummerRufe := 0;
+end;
+
+procedure TAuswahlTests.TearDown;
+begin
+  FFrame.Free;
+  FFrame := nil;
+  inherited TearDown;
+end;
+
+procedure TAuswahlTests.TestFrameDfmUndPanel;
+begin
+  CheckEquals(9, FFrame.ComponentCount, 'Acht Controls und eine lokale Quelle');
+  Check(FFrame.FindComponent('panFilter') is TPanel, 'panFilter ist ein TPanel');
+  CheckEquals(40, FFrame.panFilter.Height, 'Panel ist 40 px hoch');
+  CheckEquals('', FFrame.panFilter.Caption, 'Panel-Caption ist leer');
+  Check(FFrame.FindComponent('edtNameOderNummer') is TEdit);
+  Check(FFrame.FindComponent('edtVornamen') is TEdit);
+  Check(FFrame.FindComponent('btnSuchen') is TButton);
+  Check(FFrame.FindComponent('dbgPersonen') is TDBGrid);
+  Check(FFrame.FindComponent('dscAuswahl') is TDataSource);
+  Check(Assigned(FFrame.btnSuchen.OnClick));
+  Check(Assigned(FFrame.dbgPersonen.OnDblClick));
+  Check(FFrame.dbgPersonen.DataSource = FFrame.dscAuswahl);
+  CheckEquals(9, FFrame.dbgPersonen.Columns.Count);
+end;
+
+procedure TAuswahlTests.TestOriginalCaptions;
+begin
+  CheckEquals('Name  oder', FFrame.lblNameOder.Caption);
+  CheckEquals('Datensatz-Nr.', FFrame.lblDatensatzNr.Caption);
+  CheckEquals('Vornamen', FFrame.lblVornamen.Caption);
+  CheckEquals('suchen', FFrame.btnSuchen.Caption);
+end;
+
+procedure TAuswahlTests.TestGridSpaltenUndPosition;
+begin
+  CheckEquals(44, FFrame.dbgPersonen.Top);
+  CheckEquals(446, FFrame.dbgPersonen.Height);
+  CheckEquals(740, FFrame.dbgPersonen.Width);
+  CheckEquals(9, FFrame.dbgPersonen.Columns.Count);
+  CheckEquals('Nummer', FFrame.dbgPersonen.Columns[0].FieldName);
+  CheckEquals('*', FFrame.dbgPersonen.Columns[3].Title.Caption);
+  CheckEquals('~', FFrame.dbgPersonen.Columns[5].Title.Caption);
+  CheckEquals('+', FFrame.dbgPersonen.Columns[7].Title.Caption);
+end;
+
+procedure TAuswahlTests.TestSuchauftragZumInterface;
+var
+  aktionen: IAuswahlAktionen;
+begin
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
+  FFrame.edtNameOderNummer.Text := '23';
+  FFrame.edtVornamen.Text := 'Joe';
+  FFrame.btnSuchenClick(FFrame);
+  CheckEquals(1, FSuchRufe, 'Ein senderloser Suchauftrag');
+  Check(FSuchAuftrag.Art = asaNummer, 'Zahlenregel bleibt erhalten');
+  CheckEquals(23, FSuchAuftrag.Nummer);
+  Check(not FSuchAuftrag.SetzeNummer);
+end;
+
+procedure TAuswahlTests.TestEscapeZumInterface;
+var
+  aktionen: IAuswahlAktionen;
+  key: Word;
+begin
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
+  key := 27;
+  FFrame.edtNameOderNummerKeyDown(FFrame.edtNameOderNummer, key, []);
+  CheckEquals(1, FEscapeRufe, 'Escape wird senderlos an den Host gemeldet');
+end;
+
+procedure TAuswahlTests.TestGridaktionenZumInterface;
+var
+  aktionen: IAuswahlAktionen;
+  dataset: TClientDataSet;
+  key: Word;
+begin
+  aktionen := TAuswahlAktionenProbe.Create(Self);
+  FFrame.SetzeAuswahlAktionen(aktionen);
+  dataset := TClientDataSet.Create(nil);
+  try
+    dataset.FieldDefs.Add('Nummer', ftInteger, 0, False);
+    dataset.CreateDataSet;
+    dataset.AppendRecord([42]);
+    FFrame.BindeDaten(dataset);
+    FFrame.GridDblClick(FFrame.dbgPersonen);
+    CheckEquals(1, FNummerRufe, 'Doppelklick ruft den Fachvertrag');
+    CheckEquals(42, FNummer, 'Doppelklick uebergibt die Grid-Nummer');
+    key := Ord('C');
+    FFrame.GridKeyDown(FFrame.dbgPersonen, key, []);
+    CheckEquals(1, FBuchstabenRufe, 'Buchstabennavigation ruft den Fachvertrag');
+    CheckEquals(Ord('C'), FBuchstabe);
+    key := 13;
+    FFrame.GridKeyDown(FFrame.dbgPersonen, key, []);
+    CheckEquals(2, FNummerRufe, 'Enter uebernimmt dieselbe Grid-Nummer');
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
+end;
+
+procedure TAuswahlTests.TestAktivierungLeertFelder;
+begin
+  FFrame.edtNameOderNummer.Text := 'Care';
+  FFrame.edtVornamen.Text := 'Joe';
+  FFrame.AuswahlAktivieren;
+  CheckEquals('', FFrame.edtNameOderNummer.Text);
+  CheckEquals('', FFrame.edtVornamen.Text);
+end;
+
+procedure TAuswahlTests.TestLokaleDatenquelle;
+var
+  dataset: TTable;
+begin
+  dataset := TTable.Create(nil);
+  try
+    FFrame.BindeDaten(dataset);
+    Check(FFrame.dscAuswahl.DataSet = dataset);
+  finally
+    FFrame.BindeDaten(nil);
+    dataset.Free;
+  end;
+end;
+
+initialization
+  RegisterTest(TAuswahlTests.Suite);
+end.

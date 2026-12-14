@@ -16,7 +16,7 @@ type
     FTableName: string;
     FFields: TDBParadoxRecordFields;
     FPrimaryKeyFieldIndex: SizeInt;
-    FLastAutoIncrementValue: Cardinal;
+    FLastAutoIncrementValue: Int64;
     FOriginalRows: TDBParadoxTableRows;
     FRows: TDBParadoxTableRows;
     FState: TDBParadoxStagedTableState;

@@ -33,6 +33,8 @@ uses
     present in the decompilation as jpeg.pas). }
   JPEG,
   AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
+  AHNBearbeiten in 'Units\AHNBearbeiten.pas',
+  AHNDetails in 'Units\AHNDetails.pas',
   AHNBilderGalerie in 'Units\AHNBilderGalerie.pas',
   AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
   AHNImportExport  in 'Units\AHNImportExport.pas',

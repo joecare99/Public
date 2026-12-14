@@ -12,14 +12,10 @@ unit AHNGeschwisterSignale;
     ViewModel abonniert sie, baut Satz, Zeile und Kennung
               --> Aktionslisten
     View      abonniert die Aktionen und fuehrt sie selbst aus
-              (Label, Gitter, Spalten, Zeilenhoehe)
+              (Label, Gitter, Spalten, Zeilenhoehe); die Auswahl einer
+              Geschwisterperson geht direkt ueber IGeschwisterAktionen.
 
-  In Gegenrichtung meldet der View den Doppelklick auf seiner eigenen Liste;
-  das ViewModel prueft die Nummernzellen-Regel und reicht echte Nummern an
-  seine Aktionsliste weiter, auf der der Host GeschwisterPersonOeffnen
-  (005E7654, FindKey/Tab2/anzeigen) registriert.
-
-  Die Aufrufe `TGeschwisterViewModel.NummernKette` ستبقىneutralisiert:
+  Die Aufrufe `TGeschwisterViewModel.NummernKette` bleiben neutralisiert:
   die Kette aus 'NNNNNN*'-Stuecken ist reiner Host-Algorithmus und wird hier
   als Funktion gefuehrt (005D3148, genauso wie SUCHE_INDEX_NAME). Der Host
   benutzt diese Funktion direkt und kennt kein ViewModel.
@@ -27,16 +23,25 @@ unit AHNGeschwisterSignale;
   Das Datensatz-Record TGeschwisterZeile steht hier, damit VM und View es
   teilen koennen, ohne einander zu kennen; es ist reiner Wertetyp.
 
-  Payloads bleiben neutral. Abonnenten tragen sich vor ihrer Deaktivierung
-  wieder aus. Alle Listen sind TMulticastEreignis-Ableitungen.
+  Payloads bleiben neutral. VM-Abonnenten tragen sich vor ihrer
+  Deaktivierung wieder aus. Die acht Listen sind TMulticastEreignis-Ableitungen.
 -------------------------------------------------------------------------------}
 
 interface
 
 uses
-  SysUtils, Classes, AHNEreignisListe, AHNHelpers;
+  SysUtils, Classes, AHNEreignisListe, AHNHelpers,
+  AHNPersonenEntwurfVM;
 
 type
+  { Senderloser Vertrag fuer die Auswahl einer Geschwisterperson. }
+  IGeschwisterAktionen = interface(IInterface)
+    ['{808D7613-C606-4729-8579-778D5231BF1A}']
+    procedure GeschwisterAuswaehlen(ANummer: Integer);
+    procedure BruderEntwurfBeginnen;
+    procedure SchwesterEntwurfBeginnen;
+  end;
+
   { Zeile des Geschwister-Gitters. Reiner Wertetyp ohne Zeiger. }
   TGeschwisterZeile = record
     Nummer: AnsiString;
@@ -77,15 +82,6 @@ type
   TGeschwisterZeilenAktionEreignis = procedure(Sender: TObject;
     AZeile: Integer; const AZeilenDaten: TGeschwisterZeile;
     const AKennung: AnsiString) of object;
-
-  { View -> ViewModel: Inhalt der Nummernzelle, Sender ist der Frame (genau
-    wie dem alten Host-Callback). Das VM filtert mit IstNummerZelle. }
-  TGeschwisterDoppelklickEreignis = procedure(Sender: TObject;
-    const AZelle: AnsiString) of object;
-
-  { ViewModel -> Host: oeffne die Person mit dieser Nummer. }
-  TGeschwisterPersonOeffnenEreignis = procedure(Sender: TObject;
-    ANummer: Integer) of object;
 
   { Host -> ViewModel und ViewModel -> View: Gitter-Geometrie. }
   TGeschwisterSkalierenEreignis = procedure(Sender: TObject;
@@ -139,22 +135,6 @@ type
     function Enthaelt(const AHandler: TGeschwisterZeilenAktionEreignis): Boolean; overload;
     procedure Melden(Sender: TObject; AZeile: Integer;
       const AZeilenDaten: TGeschwisterZeile; const AKennung: AnsiString);
-  end;
-
-  TGeschwisterDoppelklickListe = class(TMulticastEreignis)
-  public
-    procedure Abonnieren(const AHandler: TGeschwisterDoppelklickEreignis); overload;
-    procedure Abbestellen(const AHandler: TGeschwisterDoppelklickEreignis); overload;
-    function Enthaelt(const AHandler: TGeschwisterDoppelklickEreignis): Boolean; overload;
-    procedure Melden(Sender: TObject; const AZelle: AnsiString);
-  end;
-
-  TGeschwisterPersonOeffnenListe = class(TMulticastEreignis)
-  public
-    procedure Abonnieren(const AHandler: TGeschwisterPersonOeffnenEreignis); overload;
-    procedure Abbestellen(const AHandler: TGeschwisterPersonOeffnenEreignis); overload;
-    function Enthaelt(const AHandler: TGeschwisterPersonOeffnenEreignis): Boolean; overload;
-    procedure Melden(Sender: TObject; ANummer: Integer);
   end;
 
   TGeschwisterSkalierenListe = class(TMulticastEreignis)
@@ -351,70 +331,6 @@ begin
       TMethod(e).Code := kopie[i].Code;
       TMethod(e).Data := kopie[i].Data;
       e(Sender, AZeile, AZeilenDaten, AKennung);
-    end;
-end;
-
-procedure TGeschwisterDoppelklickListe.Abonnieren(const AHandler: TGeschwisterDoppelklickEreignis);
-begin
-  inherited Abonnieren(TMethod(AHandler).Code, TMethod(AHandler).Data);
-end;
-
-procedure TGeschwisterDoppelklickListe.Abbestellen(const AHandler: TGeschwisterDoppelklickEreignis);
-begin
-  inherited Abbestellen(TMethod(AHandler).Code, TMethod(AHandler).Data);
-end;
-
-function TGeschwisterDoppelklickListe.Enthaelt(const AHandler: TGeschwisterDoppelklickEreignis): Boolean;
-begin
-  Result := inherited Enthaelt(TMethod(AHandler).Code, TMethod(AHandler).Data);
-end;
-
-procedure TGeschwisterDoppelklickListe.Melden(Sender: TObject;
-  const AZelle: AnsiString);
-var
-  kopie: TMethodListe;
-  i: Integer;
-  e: TGeschwisterDoppelklickEreignis;
-begin
-  kopie := HandlerKopie;
-  for i := 0 to High(kopie) do
-    if (kopie[i].Code <> nil) and (kopie[i].Data <> nil) then
-    begin
-      TMethod(e).Code := kopie[i].Code;
-      TMethod(e).Data := kopie[i].Data;
-      e(Sender, AZelle);
-    end;
-end;
-
-procedure TGeschwisterPersonOeffnenListe.Abonnieren(const AHandler: TGeschwisterPersonOeffnenEreignis);
-begin
-  inherited Abonnieren(TMethod(AHandler).Code, TMethod(AHandler).Data);
-end;
-
-procedure TGeschwisterPersonOeffnenListe.Abbestellen(const AHandler: TGeschwisterPersonOeffnenEreignis);
-begin
-  inherited Abbestellen(TMethod(AHandler).Code, TMethod(AHandler).Data);
-end;
-
-function TGeschwisterPersonOeffnenListe.Enthaelt(const AHandler: TGeschwisterPersonOeffnenEreignis): Boolean;
-begin
-  Result := inherited Enthaelt(TMethod(AHandler).Code, TMethod(AHandler).Data);
-end;
-
-procedure TGeschwisterPersonOeffnenListe.Melden(Sender: TObject;
-  ANummer: Integer);
-var
-  kopie: TMethodListe;
-  i: Integer;
-  e: TGeschwisterPersonOeffnenEreignis;
-begin
-  kopie := HandlerKopie;
-  for i := 0 to High(kopie) do
-    if (kopie[i].Code <> nil) and (kopie[i].Data <> nil) then
-    begin
-      TMethod(e).Code := kopie[i].Code;
-      TMethod(e).Data := kopie[i].Data;
-      e(Sender, ANummer);
     end;
 end;
 

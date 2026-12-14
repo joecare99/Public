@@ -4,2834 +4,2834 @@ object DataModule2: TDataModule2
   Top = 107
   Height = 547
   Width = 784
-  object DataSource1: TDataSource
-    DataSet = Table1
+  object dscPersonen: TDataSource
+    DataSet = tblPersonen
     Left = 32
     Top = 16
   end
-  object Table1: TTable
+  object tblPersonen: TTable
     AutoRefresh = True
     FilterOptions = [foCaseInsensitive]
     TableName = 'AWD.DB'
     Left = 64
     Top = 16
-    object Table1Nummer: TIntegerField
+    object tblPersonenNummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table1Vater: TIntegerField
+    object tblPersonenVater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table1Mutter: TIntegerField
+    object tblPersonenMutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table1Name: TStringField
+    object tblPersonenName: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table1Vornamen: TStringField
+    object tblPersonenVornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table1Geschlecht: TStringField
+    object tblPersonenGeschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table1Religion: TStringField
+    object tblPersonenReligion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table1Beruf: TStringField
+    object tblPersonenBeruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table1Gebtag: TStringField
+    object tblPersonenGebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table1Gebmonat: TStringField
+    object tblPersonenGebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table1Gebjahr: TStringField
+    object tblPersonenGebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table1Gebort: TStringField
+    object tblPersonenGebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table1Tauftag: TStringField
+    object tblPersonenTauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table1Taufmonat: TStringField
+    object tblPersonenTaufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table1Taufjahr: TStringField
+    object tblPersonenTaufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table1Taufort: TStringField
+    object tblPersonenTaufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table1Taufpat: TStringField
+    object tblPersonenTaufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table1Lebensort: TStringField
+    object tblPersonenLebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table1Sttag: TStringField
+    object tblPersonenSttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table1Stmonat: TStringField
+    object tblPersonenStmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table1Stjahr: TStringField
+    object tblPersonenStjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table1Stort: TStringField
+    object tblPersonenStort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table1Todesurs: TStringField
+    object tblPersonenTodesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table1Begtag: TStringField
+    object tblPersonenBegtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table1Begmonat: TStringField
+    object tblPersonenBegmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table1Begjahr: TStringField
+    object tblPersonenBegjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table1Begort: TStringField
+    object tblPersonenBegort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table1Quelleg: TStringField
+    object tblPersonenQuelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table1Quellet: TStringField
+    object tblPersonenQuellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table1Quelles: TStringField
+    object tblPersonenQuelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table1Quelleb: TStringField
+    object tblPersonenQuelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table1Kommentar: TMemoField
+    object tblPersonenKommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table1Lebt: TStringField
+    object tblPersonenLebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table1Bild: TGraphicField
+    object tblPersonenBild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table1Namex: TStringField
+    object tblPersonenNamex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table1IDNR: TStringField
+    object tblPersonenIDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table1Kistat: TStringField
+    object tblPersonenKistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table1Hausname: TStringField
+    object tblPersonenHausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table1Adr1: TStringField
+    object tblPersonenAdr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table1Adr2: TStringField
+    object tblPersonenAdr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table1PLZ: TStringField
+    object tblPersonenPLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table1Ort: TStringField
+    object tblPersonenOrt: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table1Adrzus: TStringField
+    object tblPersonenAdrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table1Indj: TStringField
+    object tblPersonenIndj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table1Indm: TStringField
+    object tblPersonenIndm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table1Indt: TStringField
+    object tblPersonenIndt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table1Alter: TStringField
+    object tblPersonenAlter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table1Tel: TStringField
+    object tblPersonenTel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table1Ema: TStringField
+    object tblPersonenEma: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table1Ur: TStringField
+    object tblPersonenUr: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table1Quelle: TStringField
+    object tblPersonenQuelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table1Rufname: TStringField
+    object tblPersonenRufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object Table2: TTable
+  object tblOrtAbkuerzungen: TTable
     IndexName = 'lo'
     TableName = 'lc.db'
     Left = 152
     Top = 16
-    object Table2Ort: TStringField
+    object tblOrtAbkuerzungenOrt: TStringField
       FieldName = 'Ort'
       Size = 40
     end
   end
-  object DataSource2: TDataSource
-    DataSet = Table2
+  object dscOrtAbkuerzungen: TDataSource
+    DataSet = tblOrtAbkuerzungen
     Left = 120
     Top = 16
   end
-  object DataSource3: TDataSource
-    DataSet = Table3
+  object dscPersonen2: TDataSource
+    DataSet = tblPersonen2
     Left = 208
     Top = 16
   end
-  object Table3: TTable
+  object tblPersonen2: TTable
     TableName = 'AWD.DB'
     Left = 240
     Top = 16
-    object Table3Nummer: TIntegerField
+    object tblPersonen2Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table3Vater: TIntegerField
+    object tblPersonen2Vater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table3Mutter: TIntegerField
+    object tblPersonen2Mutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table3Name: TStringField
+    object tblPersonen2Name: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table3Vornamen: TStringField
+    object tblPersonen2Vornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table3Geschlecht: TStringField
+    object tblPersonen2Geschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table3Religion: TStringField
+    object tblPersonen2Religion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table3Beruf: TStringField
+    object tblPersonen2Beruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table3Gebtag: TStringField
+    object tblPersonen2Gebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table3Gebmonat: TStringField
+    object tblPersonen2Gebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table3Gebjahr: TStringField
+    object tblPersonen2Gebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table3Gebort: TStringField
+    object tblPersonen2Gebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table3Tauftag: TStringField
+    object tblPersonen2Tauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table3Taufmonat: TStringField
+    object tblPersonen2Taufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table3Taufjahr: TStringField
+    object tblPersonen2Taufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table3Taufort: TStringField
+    object tblPersonen2Taufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table3Taufpat: TStringField
+    object tblPersonen2Taufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table3Lebensort: TStringField
+    object tblPersonen2Lebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table3Sttag: TStringField
+    object tblPersonen2Sttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table3Stmonat: TStringField
+    object tblPersonen2Stmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table3Stjahr: TStringField
+    object tblPersonen2Stjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table3Stort: TStringField
+    object tblPersonen2Stort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table3Todesurs: TStringField
+    object tblPersonen2Todesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table3Begtag: TStringField
+    object tblPersonen2Begtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table3Begmonat: TStringField
+    object tblPersonen2Begmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table3Begjahr: TStringField
+    object tblPersonen2Begjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table3Begort: TStringField
+    object tblPersonen2Begort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table3Quelleg: TStringField
+    object tblPersonen2Quelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table3Quellet: TStringField
+    object tblPersonen2Quellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table3Quelles: TStringField
+    object tblPersonen2Quelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table3Quelleb: TStringField
+    object tblPersonen2Quelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table3Kommentar: TMemoField
+    object tblPersonen2Kommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table3Lebt: TStringField
+    object tblPersonen2Lebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table3Bild: TGraphicField
+    object tblPersonen2Bild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table3Namex: TStringField
+    object tblPersonen2Namex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table3IDNR: TStringField
+    object tblPersonen2IDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table3Kistat: TStringField
+    object tblPersonen2Kistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table3Hausname: TStringField
+    object tblPersonen2Hausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table3Adr1: TStringField
+    object tblPersonen2Adr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table3Adr2: TStringField
+    object tblPersonen2Adr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table3PLZ: TStringField
+    object tblPersonen2PLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table3Ort: TStringField
+    object tblPersonen2Ort: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table3Adrzus: TStringField
+    object tblPersonen2Adrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table3Indj: TStringField
+    object tblPersonen2Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table3Indm: TStringField
+    object tblPersonen2Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table3Indt: TStringField
+    object tblPersonen2Indt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table3Alter: TStringField
+    object tblPersonen2Alter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table3Tel: TStringField
+    object tblPersonen2Tel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table3Ema: TStringField
+    object tblPersonen2Ema: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table3Ur: TStringField
+    object tblPersonen2Ur: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table3Quelle: TStringField
+    object tblPersonen2Quelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table3Rufname: TStringField
+    object tblPersonen2Rufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object DataSource4: TDataSource
-    DataSet = Table4
+  object dscNummernReserve: TDataSource
+    DataSet = tblNummernReserve
     Left = 304
     Top = 16
   end
-  object Table4: TTable
+  object tblNummernReserve: TTable
     TableName = 'NUMRES.DB'
     Left = 336
     Top = 16
-    object Table4Num: TIntegerField
+    object tblNummernReserveNum: TIntegerField
       FieldName = 'Num'
     end
   end
-  object DataSource5: TDataSource
-    DataSet = Table5
+  object dscEhen: TDataSource
+    DataSet = tblEhen
     Left = 400
     Top = 16
   end
-  object Table5: TTable
+  object tblEhen: TTable
     IndexName = 'num'
     MasterFields = 'Nummer'
-    MasterSource = DataSource1
+    MasterSource = dscPersonen
     TableName = 'MRG.DB'
     Left = 432
     Top = 16
-    object Table5Numr: TAutoIncField
+    object tblEhenNumr: TAutoIncField
       FieldName = 'Numr'
       ReadOnly = True
     end
-    object Table5Nummer: TIntegerField
+    object tblEhenNummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table5Epnum: TIntegerField
+    object tblEhenEpnum: TIntegerField
       FieldName = 'Epnum'
     end
-    object Table5Htag: TStringField
+    object tblEhenHtag: TStringField
       FieldName = 'Htag'
       Size = 2
     end
-    object Table5Hmonat: TStringField
+    object tblEhenHmonat: TStringField
       FieldName = 'Hmonat'
       Size = 2
     end
-    object Table5Hjahr: TStringField
+    object tblEhenHjahr: TStringField
       FieldName = 'Hjahr'
       Size = 4
     end
-    object Table5Hort: TStringField
+    object tblEhenHort: TStringField
       FieldName = 'Hort'
       Size = 40
     end
-    object Table5Trauz: TStringField
+    object tblEhenTrauz: TStringField
       FieldName = 'Trauz'
       Size = 120
     end
-    object Table5Satag: TStringField
+    object tblEhenSatag: TStringField
       FieldName = 'Satag'
       Size = 2
     end
-    object Table5Samonat: TStringField
+    object tblEhenSamonat: TStringField
       FieldName = 'Samonat'
       Size = 2
     end
-    object Table5Sajahr: TStringField
+    object tblEhenSajahr: TStringField
       FieldName = 'Sajahr'
       Size = 4
     end
-    object Table5Saort: TStringField
+    object tblEhenSaort: TStringField
       FieldName = 'Saort'
       Size = 40
     end
-    object Table5Satrauz: TStringField
+    object tblEhenSatrauz: TStringField
       FieldName = 'Satrauz'
       Size = 120
     end
-    object Table5Verbind: TStringField
+    object tblEhenVerbind: TStringField
       FieldName = 'Verbind'
     end
-    object Table5Schtag: TStringField
+    object tblEhenSchtag: TStringField
       FieldName = 'Schtag'
       Size = 2
     end
-    object Table5Schmonat: TStringField
+    object tblEhenSchmonat: TStringField
       FieldName = 'Schmonat'
       Size = 2
     end
-    object Table5Schjahr: TStringField
+    object tblEhenSchjahr: TStringField
       FieldName = 'Schjahr'
       Size = 4
     end
-    object Table5Schort: TStringField
+    object tblEhenSchort: TStringField
       FieldName = 'Schort'
       Size = 40
     end
-    object Table5Hqu: TStringField
+    object tblEhenHqu: TStringField
       FieldName = 'Hqu'
       Size = 150
     end
-    object Table5Saqu: TStringField
+    object tblEhenSaqu: TStringField
       FieldName = 'Saqu'
       Size = 150
     end
-    object Table5Schqu: TStringField
+    object tblEhenSchqu: TStringField
       FieldName = 'Schqu'
       Size = 150
     end
-    object Table5Indj: TStringField
+    object tblEhenIndj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table5Indm: TStringField
+    object tblEhenIndm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
   end
-  object DataSource6: TDataSource
-    DataSet = Table6
+  object dscPersonen3: TDataSource
+    DataSet = tblPersonen3
     Left = 488
     Top = 16
   end
-  object Table6: TTable
+  object tblPersonen3: TTable
     IndexFieldNames = 'Nummer'
     MasterFields = 'Epnum'
-    MasterSource = DataSource5
+    MasterSource = dscEhen
     TableName = 'AWD.DB'
     Left = 528
     Top = 16
-    object Table6Nummer: TIntegerField
+    object tblPersonen3Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table6Vater: TIntegerField
+    object tblPersonen3Vater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table6Mutter: TIntegerField
+    object tblPersonen3Mutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table6Name: TStringField
+    object tblPersonen3Name: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table6Vornamen: TStringField
+    object tblPersonen3Vornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table6Geschlecht: TStringField
+    object tblPersonen3Geschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table6Religion: TStringField
+    object tblPersonen3Religion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table6Beruf: TStringField
+    object tblPersonen3Beruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table6Gebtag: TStringField
+    object tblPersonen3Gebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table6Gebmonat: TStringField
+    object tblPersonen3Gebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table6Gebjahr: TStringField
+    object tblPersonen3Gebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table6Gebort: TStringField
+    object tblPersonen3Gebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table6Tauftag: TStringField
+    object tblPersonen3Tauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table6Taufmonat: TStringField
+    object tblPersonen3Taufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table6Taufjahr: TStringField
+    object tblPersonen3Taufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table6Taufort: TStringField
+    object tblPersonen3Taufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table6Taufpat: TStringField
+    object tblPersonen3Taufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table6Lebensort: TStringField
+    object tblPersonen3Lebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table6Sttag: TStringField
+    object tblPersonen3Sttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table6Stmonat: TStringField
+    object tblPersonen3Stmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table6Stjahr: TStringField
+    object tblPersonen3Stjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table6Stort: TStringField
+    object tblPersonen3Stort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table6Todesurs: TStringField
+    object tblPersonen3Todesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table6Begtag: TStringField
+    object tblPersonen3Begtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table6Begmonat: TStringField
+    object tblPersonen3Begmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table6Begjahr: TStringField
+    object tblPersonen3Begjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table6Begort: TStringField
+    object tblPersonen3Begort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table6Quelleg: TStringField
+    object tblPersonen3Quelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table6Quellet: TStringField
+    object tblPersonen3Quellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table6Quelles: TStringField
+    object tblPersonen3Quelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table6Quelleb: TStringField
+    object tblPersonen3Quelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table6Kommentar: TMemoField
+    object tblPersonen3Kommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table6Lebt: TStringField
+    object tblPersonen3Lebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table6Bild: TGraphicField
+    object tblPersonen3Bild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table6Namex: TStringField
+    object tblPersonen3Namex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table6IDNR: TStringField
+    object tblPersonen3IDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table6Kistat: TStringField
+    object tblPersonen3Kistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table6Hausname: TStringField
+    object tblPersonen3Hausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table6Adr1: TStringField
+    object tblPersonen3Adr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table6Adr2: TStringField
+    object tblPersonen3Adr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table6PLZ: TStringField
+    object tblPersonen3PLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table6Ort: TStringField
+    object tblPersonen3Ort: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table6Adrzus: TStringField
+    object tblPersonen3Adrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table6Indj: TStringField
+    object tblPersonen3Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table6Indm: TStringField
+    object tblPersonen3Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table6Indt: TStringField
+    object tblPersonen3Indt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table6Alter: TStringField
+    object tblPersonen3Alter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table6Tel: TStringField
+    object tblPersonen3Tel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table6Ema: TStringField
+    object tblPersonen3Ema: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table6Ur: TStringField
+    object tblPersonen3Ur: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table6Quelle: TStringField
+    object tblPersonen3Quelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table6Rufname: TStringField
+    object tblPersonen3Rufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object DataSource7: TDataSource
-    DataSet = Table7
+  object dscPersonen4: TDataSource
+    DataSet = tblPersonen4
     Left = 584
     Top = 16
   end
-  object Table7: TTable
+  object tblPersonen4: TTable
     IndexFieldNames = 'Vater'
     MasterFields = 'Nummer'
-    MasterSource = DataSource1
+    MasterSource = dscPersonen
     TableName = 'AWD.DB'
     Left = 616
     Top = 16
-    object Table7Nummer: TIntegerField
+    object tblPersonen4Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table7Vater: TIntegerField
+    object tblPersonen4Vater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table7Mutter: TIntegerField
+    object tblPersonen4Mutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table7Name: TStringField
+    object tblPersonen4Name: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table7Vornamen: TStringField
+    object tblPersonen4Vornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table7Geschlecht: TStringField
+    object tblPersonen4Geschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table7Religion: TStringField
+    object tblPersonen4Religion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table7Beruf: TStringField
+    object tblPersonen4Beruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table7Gebtag: TStringField
+    object tblPersonen4Gebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table7Gebmonat: TStringField
+    object tblPersonen4Gebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table7Gebjahr: TStringField
+    object tblPersonen4Gebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table7Gebort: TStringField
+    object tblPersonen4Gebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table7Tauftag: TStringField
+    object tblPersonen4Tauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table7Taufmonat: TStringField
+    object tblPersonen4Taufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table7Taufjahr: TStringField
+    object tblPersonen4Taufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table7Taufort: TStringField
+    object tblPersonen4Taufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table7Taufpat: TStringField
+    object tblPersonen4Taufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table7Lebensort: TStringField
+    object tblPersonen4Lebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table7Sttag: TStringField
+    object tblPersonen4Sttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table7Stmonat: TStringField
+    object tblPersonen4Stmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table7Stjahr: TStringField
+    object tblPersonen4Stjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table7Stort: TStringField
+    object tblPersonen4Stort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table7Todesurs: TStringField
+    object tblPersonen4Todesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table7Begtag: TStringField
+    object tblPersonen4Begtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table7Begmonat: TStringField
+    object tblPersonen4Begmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table7Begjahr: TStringField
+    object tblPersonen4Begjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table7Begort: TStringField
+    object tblPersonen4Begort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table7Quelleg: TStringField
+    object tblPersonen4Quelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table7Quellet: TStringField
+    object tblPersonen4Quellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table7Quelles: TStringField
+    object tblPersonen4Quelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table7Quelleb: TStringField
+    object tblPersonen4Quelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table7Kommentar: TMemoField
+    object tblPersonen4Kommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table7Lebt: TStringField
+    object tblPersonen4Lebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table7Bild: TGraphicField
+    object tblPersonen4Bild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table7Namex: TStringField
+    object tblPersonen4Namex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table7IDNR: TStringField
+    object tblPersonen4IDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table7Kistat: TStringField
+    object tblPersonen4Kistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table7Hausname: TStringField
+    object tblPersonen4Hausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table7Adr1: TStringField
+    object tblPersonen4Adr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table7Adr2: TStringField
+    object tblPersonen4Adr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table7PLZ: TStringField
+    object tblPersonen4PLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table7Ort: TStringField
+    object tblPersonen4Ort: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table7Adrzus: TStringField
+    object tblPersonen4Adrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table7Indj: TStringField
+    object tblPersonen4Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table7Indm: TStringField
+    object tblPersonen4Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table7Indt: TStringField
+    object tblPersonen4Indt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table7Alter: TStringField
+    object tblPersonen4Alter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table7Tel: TStringField
+    object tblPersonen4Tel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table7Ema: TStringField
+    object tblPersonen4Ema: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table7Ur: TStringField
+    object tblPersonen4Ur: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table7Quelle: TStringField
+    object tblPersonen4Quelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table7Rufname: TStringField
+    object tblPersonen4Rufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object DataSource8: TDataSource
-    DataSet = Table8
+  object dscPersonen5: TDataSource
+    DataSet = tblPersonen5
     Left = 32
     Top = 96
   end
-  object Table8: TTable
+  object tblPersonen5: TTable
     TableName = 'AWD.DB'
     Left = 64
     Top = 96
-    object Table8Nummer: TIntegerField
+    object tblPersonen5Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table8Vater: TIntegerField
+    object tblPersonen5Vater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table8Mutter: TIntegerField
+    object tblPersonen5Mutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table8Name: TStringField
+    object tblPersonen5Name: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table8Vornamen: TStringField
+    object tblPersonen5Vornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table8Geschlecht: TStringField
+    object tblPersonen5Geschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table8Religion: TStringField
+    object tblPersonen5Religion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table8Beruf: TStringField
+    object tblPersonen5Beruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table8Gebtag: TStringField
+    object tblPersonen5Gebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table8Gebmonat: TStringField
+    object tblPersonen5Gebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table8Gebjahr: TStringField
+    object tblPersonen5Gebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table8Gebort: TStringField
+    object tblPersonen5Gebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table8Tauftag: TStringField
+    object tblPersonen5Tauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table8Taufmonat: TStringField
+    object tblPersonen5Taufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table8Taufjahr: TStringField
+    object tblPersonen5Taufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table8Taufort: TStringField
+    object tblPersonen5Taufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table8Taufpat: TStringField
+    object tblPersonen5Taufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table8Lebensort: TStringField
+    object tblPersonen5Lebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table8Sttag: TStringField
+    object tblPersonen5Sttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table8Stmonat: TStringField
+    object tblPersonen5Stmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table8Stjahr: TStringField
+    object tblPersonen5Stjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table8Stort: TStringField
+    object tblPersonen5Stort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table8Todesurs: TStringField
+    object tblPersonen5Todesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table8Begtag: TStringField
+    object tblPersonen5Begtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table8Begmonat: TStringField
+    object tblPersonen5Begmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table8Begjahr: TStringField
+    object tblPersonen5Begjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table8Begort: TStringField
+    object tblPersonen5Begort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table8Quelleg: TStringField
+    object tblPersonen5Quelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table8Quellet: TStringField
+    object tblPersonen5Quellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table8Quelles: TStringField
+    object tblPersonen5Quelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table8Quelleb: TStringField
+    object tblPersonen5Quelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table8Kommentar: TMemoField
+    object tblPersonen5Kommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table8Lebt: TStringField
+    object tblPersonen5Lebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table8Bild: TGraphicField
+    object tblPersonen5Bild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table8Namex: TStringField
+    object tblPersonen5Namex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table8IDNR: TStringField
+    object tblPersonen5IDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table8Kistat: TStringField
+    object tblPersonen5Kistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table8Hausname: TStringField
+    object tblPersonen5Hausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table8Adr1: TStringField
+    object tblPersonen5Adr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table8Adr2: TStringField
+    object tblPersonen5Adr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table8PLZ: TStringField
+    object tblPersonen5PLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table8Ort: TStringField
+    object tblPersonen5Ort: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table8Adrzus: TStringField
+    object tblPersonen5Adrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table8Indj: TStringField
+    object tblPersonen5Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table8Indm: TStringField
+    object tblPersonen5Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table8Indt: TStringField
+    object tblPersonen5Indt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table8Alter: TStringField
+    object tblPersonen5Alter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table8Tel: TStringField
+    object tblPersonen5Tel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table8Ema: TStringField
+    object tblPersonen5Ema: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table8Ur: TStringField
+    object tblPersonen5Ur: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table8Quelle: TStringField
+    object tblPersonen5Quelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table8Rufname: TStringField
+    object tblPersonen5Rufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object Table9: TTable
+  object tblPersonen6: TTable
     AutoRefresh = True
     TableName = 'AWD.DB'
     Left = 160
     Top = 96
-    object Table9Nummer: TIntegerField
+    object tblPersonen6Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table9Vater: TIntegerField
+    object tblPersonen6Vater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table9Mutter: TIntegerField
+    object tblPersonen6Mutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table9Name: TStringField
+    object tblPersonen6Name: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table9Vornamen: TStringField
+    object tblPersonen6Vornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table9Geschlecht: TStringField
+    object tblPersonen6Geschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table9Religion: TStringField
+    object tblPersonen6Religion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table9Beruf: TStringField
+    object tblPersonen6Beruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table9Gebtag: TStringField
+    object tblPersonen6Gebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table9Gebmonat: TStringField
+    object tblPersonen6Gebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table9Gebjahr: TStringField
+    object tblPersonen6Gebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table9Gebort: TStringField
+    object tblPersonen6Gebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table9Tauftag: TStringField
+    object tblPersonen6Tauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table9Taufmonat: TStringField
+    object tblPersonen6Taufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table9Taufjahr: TStringField
+    object tblPersonen6Taufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table9Taufort: TStringField
+    object tblPersonen6Taufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table9Taufpat: TStringField
+    object tblPersonen6Taufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table9Lebensort: TStringField
+    object tblPersonen6Lebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table9Sttag: TStringField
+    object tblPersonen6Sttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table9Stmonat: TStringField
+    object tblPersonen6Stmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table9Stjahr: TStringField
+    object tblPersonen6Stjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table9Stort: TStringField
+    object tblPersonen6Stort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table9Todesurs: TStringField
+    object tblPersonen6Todesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table9Begtag: TStringField
+    object tblPersonen6Begtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table9Begmonat: TStringField
+    object tblPersonen6Begmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table9Begjahr: TStringField
+    object tblPersonen6Begjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table9Begort: TStringField
+    object tblPersonen6Begort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table9Quelleg: TStringField
+    object tblPersonen6Quelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table9Quellet: TStringField
+    object tblPersonen6Quellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table9Quelles: TStringField
+    object tblPersonen6Quelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table9Quelleb: TStringField
+    object tblPersonen6Quelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table9Kommentar: TMemoField
+    object tblPersonen6Kommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table9Lebt: TStringField
+    object tblPersonen6Lebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table9Bild: TGraphicField
+    object tblPersonen6Bild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table9Namex: TStringField
+    object tblPersonen6Namex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table9IDNR: TStringField
+    object tblPersonen6IDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table9Kistat: TStringField
+    object tblPersonen6Kistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table9Hausname: TStringField
+    object tblPersonen6Hausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table9Adr1: TStringField
+    object tblPersonen6Adr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table9Adr2: TStringField
+    object tblPersonen6Adr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table9PLZ: TStringField
+    object tblPersonen6PLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table9Ort: TStringField
+    object tblPersonen6Ort: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table9Adrzus: TStringField
+    object tblPersonen6Adrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table9Indj: TStringField
+    object tblPersonen6Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table9Indm: TStringField
+    object tblPersonen6Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table9Indt: TStringField
+    object tblPersonen6Indt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table9Alter: TStringField
+    object tblPersonen6Alter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table9Tel: TStringField
+    object tblPersonen6Tel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table9Ema: TStringField
+    object tblPersonen6Ema: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table9Ur: TStringField
+    object tblPersonen6Ur: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table9Quelle: TStringField
+    object tblPersonen6Quelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table9Rufname: TStringField
+    object tblPersonen6Rufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object DataSource9: TDataSource
-    DataSet = Table9
+  object dscPersonen6: TDataSource
+    DataSet = tblPersonen6
     Left = 128
     Top = 96
   end
-  object Table10: TTable
+  object tblEhen2: TTable
     TableName = 'MRG.DB'
     Left = 248
     Top = 96
-    object Table10Numr: TAutoIncField
+    object tblEhen2Numr: TAutoIncField
       FieldName = 'Numr'
       ReadOnly = True
     end
-    object Table10Nummer: TIntegerField
+    object tblEhen2Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table10Epnum: TIntegerField
+    object tblEhen2Epnum: TIntegerField
       FieldName = 'Epnum'
     end
-    object Table10Htag: TStringField
+    object tblEhen2Htag: TStringField
       FieldName = 'Htag'
       Size = 2
     end
-    object Table10Hmonat: TStringField
+    object tblEhen2Hmonat: TStringField
       FieldName = 'Hmonat'
       Size = 2
     end
-    object Table10Hjahr: TStringField
+    object tblEhen2Hjahr: TStringField
       FieldName = 'Hjahr'
       Size = 4
     end
-    object Table10Hort: TStringField
+    object tblEhen2Hort: TStringField
       FieldName = 'Hort'
       Size = 40
     end
-    object Table10Trauz: TStringField
+    object tblEhen2Trauz: TStringField
       FieldName = 'Trauz'
       Size = 120
     end
-    object Table10Satag: TStringField
+    object tblEhen2Satag: TStringField
       FieldName = 'Satag'
       Size = 2
     end
-    object Table10Samonat: TStringField
+    object tblEhen2Samonat: TStringField
       FieldName = 'Samonat'
       Size = 2
     end
-    object Table10Sajahr: TStringField
+    object tblEhen2Sajahr: TStringField
       FieldName = 'Sajahr'
       Size = 4
     end
-    object Table10Saort: TStringField
+    object tblEhen2Saort: TStringField
       FieldName = 'Saort'
       Size = 40
     end
-    object Table10Satrauz: TStringField
+    object tblEhen2Satrauz: TStringField
       FieldName = 'Satrauz'
       Size = 120
     end
-    object Table10Verbind: TStringField
+    object tblEhen2Verbind: TStringField
       FieldName = 'Verbind'
     end
-    object Table10Schtag: TStringField
+    object tblEhen2Schtag: TStringField
       FieldName = 'Schtag'
       Size = 2
     end
-    object Table10Schmonat: TStringField
+    object tblEhen2Schmonat: TStringField
       FieldName = 'Schmonat'
       Size = 2
     end
-    object Table10Schjahr: TStringField
+    object tblEhen2Schjahr: TStringField
       FieldName = 'Schjahr'
       Size = 4
     end
-    object Table10Schort: TStringField
+    object tblEhen2Schort: TStringField
       FieldName = 'Schort'
       Size = 40
     end
-    object Table10Hqu: TStringField
+    object tblEhen2Hqu: TStringField
       FieldName = 'Hqu'
       Size = 150
     end
-    object Table10Saqu: TStringField
+    object tblEhen2Saqu: TStringField
       FieldName = 'Saqu'
       Size = 150
     end
-    object Table10Schqu: TStringField
+    object tblEhen2Schqu: TStringField
       FieldName = 'Schqu'
       Size = 150
     end
-    object Table10Indj: TStringField
+    object tblEhen2Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table10Indm: TStringField
+    object tblEhen2Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
   end
-  object DataSource10: TDataSource
-    DataSet = Table10
+  object dscEhen2: TDataSource
+    DataSet = tblEhen2
     Left = 216
     Top = 96
   end
-  object Query1: TQuery
+  object qryWert1: TQuery
     Left = 680
     Top = 96
   end
-  object Table11: TTable
+  object tblNamenstage: TTable
     TableName = 'chnt.db'
     Left = 344
     Top = 96
-    object Table11FELD001: TStringField
+    object tblNamenstageFELD001: TStringField
       FieldName = 'FELD001'
       Size = 25
     end
-    object Table11FELD002: TStringField
+    object tblNamenstageFELD002: TStringField
       FieldName = 'FELD002'
       Size = 2
     end
-    object Table11FELD003: TStringField
+    object tblNamenstageFELD003: TStringField
       FieldName = 'FELD003'
       Size = 2
     end
-    object Table11Nr: TIntegerField
+    object tblNamenstageNr: TIntegerField
       FieldName = 'Nr'
     end
   end
-  object DataSource11: TDataSource
-    DataSet = Table11
+  object dscNamenstage: TDataSource
+    DataSet = tblNamenstage
     Left = 304
     Top = 96
   end
-  object Table12: TTable
+  object tblNachnamen: TTable
     TableName = 'NM.db'
     Left = 440
     Top = 96
-    object Table12Name: TStringField
+    object tblNachnamenName: TStringField
       FieldName = 'Name'
       Size = 50
     end
   end
-  object Table13: TTable
+  object tblOrte: TTable
     TableName = 'LOC.db'
     Left = 536
     Top = 96
-    object Table13Ort: TStringField
+    object tblOrteOrt: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table13PLZ: TStringField
+    object tblOrtePLZ: TStringField
       FieldName = 'PLZ'
       Size = 10
     end
-    object Table13Land: TStringField
+    object tblOrteLand: TStringField
       FieldName = 'Land'
       Size = 50
     end
-    object Table13RegBez: TStringField
+    object tblOrteRegBez: TStringField
       FieldName = 'RegBez'
       Size = 50
     end
-    object Table13Gov: TStringField
+    object tblOrteGov: TStringField
       FieldName = 'Gov'
       Size = 30
     end
-    object Table13Bland: TStringField
+    object tblOrteBland: TStringField
       FieldName = 'Bland'
       Size = 50
     end
-    object Table13Gde: TStringField
+    object tblOrteGde: TStringField
       FieldName = 'Gde'
       Size = 50
     end
-    object Table13Pfr: TStringField
+    object tblOrtePfr: TStringField
       FieldName = 'Pfr'
       Size = 50
     end
-    object Table13Lkr: TStringField
+    object tblOrteLkr: TStringField
       FieldName = 'Lkr'
       Size = 50
     end
-    object Table13Abk: TStringField
+    object tblOrteAbk: TStringField
       FieldName = 'Abk'
     end
-    object Table13Lg: TStringField
+    object tblOrteLg: TStringField
       FieldName = 'Lg'
       Size = 30
     end
-    object Table13Bg: TStringField
+    object tblOrteBg: TStringField
       FieldName = 'Bg'
       Size = 30
     end
-    object Table13Maid: TStringField
+    object tblOrteMaid: TStringField
       FieldName = 'Maid'
       Size = 10
     end
   end
-  object DataSource12: TDataSource
-    DataSet = Table12
+  object dscNachnamen: TDataSource
+    DataSet = tblNachnamen
     Left = 400
     Top = 96
   end
-  object DataSource13: TDataSource
-    DataSet = Table13
+  object dscOrte: TDataSource
+    DataSet = tblOrte
     Left = 496
     Top = 96
   end
-  object DataSource14: TDataSource
-    DataSet = Table14
+  object dscAusgabeZeilen: TDataSource
+    DataSet = tblAusgabeZeilen
     Left = 32
     Top = 160
   end
-  object Table14: TTable
+  object tblAusgabeZeilen: TTable
     TableName = 'OUTP.db'
     Left = 80
     Top = 160
-    object Table14Nr: TAutoIncField
+    object tblAusgabeZeilenNr: TAutoIncField
       FieldName = 'Nr'
       ReadOnly = True
     end
-    object Table14Zeile: TMemoField
+    object tblAusgabeZeilenZeile: TMemoField
       FieldName = 'Zeile'
       BlobType = ftMemo
       Size = 10
     end
-    object Table14Nm: TStringField
+    object tblAusgabeZeilenNm: TStringField
       FieldName = 'Nm'
       Size = 25
     end
-    object Table14Nm2: TStringField
+    object tblAusgabeZeilenNm2: TStringField
       FieldName = 'Nm2'
       Size = 4
     end
-    object Table14Nm3: TStringField
+    object tblAusgabeZeilenNm3: TStringField
       FieldName = 'Nm3'
       Size = 50
     end
   end
-  object DataSource15: TDataSource
-    DataSet = Table15
+  object dscEhen3: TDataSource
+    DataSet = tblEhen3
     Left = 136
     Top = 160
   end
-  object Table15: TTable
+  object tblEhen3: TTable
     TableName = 'MRG.DB'
     Left = 184
     Top = 160
-    object Table15Numr: TAutoIncField
+    object tblEhen3Numr: TAutoIncField
       FieldName = 'Numr'
       ReadOnly = True
     end
-    object Table15Nummer: TIntegerField
+    object tblEhen3Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table15Epnum: TIntegerField
+    object tblEhen3Epnum: TIntegerField
       FieldName = 'Epnum'
     end
-    object Table15Htag: TStringField
+    object tblEhen3Htag: TStringField
       FieldName = 'Htag'
       Size = 2
     end
-    object Table15Hmonat: TStringField
+    object tblEhen3Hmonat: TStringField
       FieldName = 'Hmonat'
       Size = 2
     end
-    object Table15Hjahr: TStringField
+    object tblEhen3Hjahr: TStringField
       FieldName = 'Hjahr'
       Size = 4
     end
-    object Table15Hort: TStringField
+    object tblEhen3Hort: TStringField
       FieldName = 'Hort'
       Size = 40
     end
-    object Table15Trauz: TStringField
+    object tblEhen3Trauz: TStringField
       FieldName = 'Trauz'
       Size = 120
     end
-    object Table15Satag: TStringField
+    object tblEhen3Satag: TStringField
       FieldName = 'Satag'
       Size = 2
     end
-    object Table15Samonat: TStringField
+    object tblEhen3Samonat: TStringField
       FieldName = 'Samonat'
       Size = 2
     end
-    object Table15Sajahr: TStringField
+    object tblEhen3Sajahr: TStringField
       FieldName = 'Sajahr'
       Size = 4
     end
-    object Table15Saort: TStringField
+    object tblEhen3Saort: TStringField
       FieldName = 'Saort'
       Size = 40
     end
-    object Table15Satrauz: TStringField
+    object tblEhen3Satrauz: TStringField
       FieldName = 'Satrauz'
       Size = 120
     end
-    object Table15Verbind: TStringField
+    object tblEhen3Verbind: TStringField
       FieldName = 'Verbind'
     end
-    object Table15Schtag: TStringField
+    object tblEhen3Schtag: TStringField
       FieldName = 'Schtag'
       Size = 2
     end
-    object Table15Schmonat: TStringField
+    object tblEhen3Schmonat: TStringField
       FieldName = 'Schmonat'
       Size = 2
     end
-    object Table15Schjahr: TStringField
+    object tblEhen3Schjahr: TStringField
       FieldName = 'Schjahr'
       Size = 4
     end
-    object Table15Schort: TStringField
+    object tblEhen3Schort: TStringField
       FieldName = 'Schort'
       Size = 40
     end
-    object Table15Hqu: TStringField
+    object tblEhen3Hqu: TStringField
       FieldName = 'Hqu'
       Size = 150
     end
-    object Table15Saqu: TStringField
+    object tblEhen3Saqu: TStringField
       FieldName = 'Saqu'
       Size = 150
     end
-    object Table15Schqu: TStringField
+    object tblEhen3Schqu: TStringField
       FieldName = 'Schqu'
       Size = 150
     end
-    object Table15Indj: TStringField
+    object tblEhen3Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table15Indm: TStringField
+    object tblEhen3Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
   end
-  object Table16: TTable
+  object tblWeiterePersonen: TTable
     TableName = 'over.db'
     Left = 296
     Top = 160
-    object Table16Nn: TAutoIncField
+    object tblWeiterePersonenNn: TAutoIncField
       FieldName = 'Nn'
       ReadOnly = True
     end
-    object Table16Nummer: TIntegerField
+    object tblWeiterePersonenNummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table16Name: TStringField
+    object tblWeiterePersonenName: TStringField
       FieldName = 'Name'
       Size = 60
     end
-    object Table16Gebtag: TStringField
+    object tblWeiterePersonenGebtag: TStringField
       FieldName = 'Gebtag'
       Size = 4
     end
-    object Table16Gebmonat: TStringField
+    object tblWeiterePersonenGebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 3
     end
-    object Table16Gebjahr: TStringField
+    object tblWeiterePersonenGebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table16Gebort: TStringField
+    object tblWeiterePersonenGebort: TStringField
       FieldName = 'Gebort'
       Size = 30
     end
-    object Table16Sttag: TStringField
+    object tblWeiterePersonenSttag: TStringField
       FieldName = 'Sttag'
       Size = 4
     end
-    object Table16Stmonat: TStringField
+    object tblWeiterePersonenStmonat: TStringField
       FieldName = 'Stmonat'
       Size = 3
     end
-    object Table16Stjahr: TStringField
+    object tblWeiterePersonenStjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table16Stort: TStringField
+    object tblWeiterePersonenStort: TStringField
       FieldName = 'Stort'
       Size = 30
     end
-    object Table16Htag: TStringField
+    object tblWeiterePersonenHtag: TStringField
       FieldName = 'Htag'
       Size = 7
     end
-    object Table16Hmonat: TStringField
+    object tblWeiterePersonenHmonat: TStringField
       FieldName = 'Hmonat'
       Size = 3
     end
-    object Table16Hjahr: TStringField
+    object tblWeiterePersonenHjahr: TStringField
       FieldName = 'Hjahr'
       Size = 4
     end
-    object Table16Hort: TStringField
+    object tblWeiterePersonenHort: TStringField
       FieldName = 'Hort'
       Size = 30
     end
-    object Table16Hname: TStringField
+    object tblWeiterePersonenHname: TStringField
       FieldName = 'Hname'
       Size = 60
     end
-    object Table16Geschlecht: TStringField
+    object tblWeiterePersonenGeschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
   end
-  object DataSource16: TDataSource
-    DataSet = Table16
+  object dscWeiterePersonen: TDataSource
+    DataSet = tblWeiterePersonen
     Left = 240
     Top = 160
   end
-  object DataSource17: TDataSource
-    DataSet = Table17
+  object dscPersonen7: TDataSource
+    DataSet = tblPersonen7
     Left = 352
     Top = 160
   end
-  object Table17: TTable
+  object tblPersonen7: TTable
     TableName = 'awd.db'
     Left = 400
     Top = 160
-    object Table17Nummer: TIntegerField
+    object tblPersonen7Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table17Vater: TIntegerField
+    object tblPersonen7Vater: TIntegerField
       FieldName = 'Vater'
     end
-    object Table17Mutter: TIntegerField
+    object tblPersonen7Mutter: TIntegerField
       FieldName = 'Mutter'
     end
-    object Table17Name: TStringField
+    object tblPersonen7Name: TStringField
       FieldName = 'Name'
       Size = 45
     end
-    object Table17Vornamen: TStringField
+    object tblPersonen7Vornamen: TStringField
       FieldName = 'Vornamen'
       Size = 45
     end
-    object Table17Geschlecht: TStringField
+    object tblPersonen7Geschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table17Religion: TStringField
+    object tblPersonen7Religion: TStringField
       FieldName = 'Religion'
       Size = 2
     end
-    object Table17Beruf: TStringField
+    object tblPersonen7Beruf: TStringField
       FieldName = 'Beruf'
       Size = 70
     end
-    object Table17Gebtag: TStringField
+    object tblPersonen7Gebtag: TStringField
       FieldName = 'Gebtag'
       Size = 2
     end
-    object Table17Gebmonat: TStringField
+    object tblPersonen7Gebmonat: TStringField
       FieldName = 'Gebmonat'
       Size = 2
     end
-    object Table17Gebjahr: TStringField
+    object tblPersonen7Gebjahr: TStringField
       FieldName = 'Gebjahr'
       Size = 4
     end
-    object Table17Gebort: TStringField
+    object tblPersonen7Gebort: TStringField
       FieldName = 'Gebort'
       Size = 40
     end
-    object Table17Tauftag: TStringField
+    object tblPersonen7Tauftag: TStringField
       FieldName = 'Tauftag'
       Size = 2
     end
-    object Table17Taufmonat: TStringField
+    object tblPersonen7Taufmonat: TStringField
       FieldName = 'Taufmonat'
       Size = 2
     end
-    object Table17Taufjahr: TStringField
+    object tblPersonen7Taufjahr: TStringField
       FieldName = 'Taufjahr'
       Size = 4
     end
-    object Table17Taufort: TStringField
+    object tblPersonen7Taufort: TStringField
       FieldName = 'Taufort'
       Size = 40
     end
-    object Table17Taufpat: TStringField
+    object tblPersonen7Taufpat: TStringField
       FieldName = 'Taufpat'
       Size = 120
     end
-    object Table17Lebensort: TStringField
+    object tblPersonen7Lebensort: TStringField
       FieldName = 'Lebensort'
       Size = 80
     end
-    object Table17Sttag: TStringField
+    object tblPersonen7Sttag: TStringField
       FieldName = 'Sttag'
       Size = 2
     end
-    object Table17Stmonat: TStringField
+    object tblPersonen7Stmonat: TStringField
       FieldName = 'Stmonat'
       Size = 2
     end
-    object Table17Stjahr: TStringField
+    object tblPersonen7Stjahr: TStringField
       FieldName = 'Stjahr'
       Size = 4
     end
-    object Table17Stort: TStringField
+    object tblPersonen7Stort: TStringField
       FieldName = 'Stort'
       Size = 40
     end
-    object Table17Todesurs: TStringField
+    object tblPersonen7Todesurs: TStringField
       FieldName = 'Todesurs'
       Size = 40
     end
-    object Table17Begtag: TStringField
+    object tblPersonen7Begtag: TStringField
       FieldName = 'Begtag'
       Size = 2
     end
-    object Table17Begmonat: TStringField
+    object tblPersonen7Begmonat: TStringField
       FieldName = 'Begmonat'
       Size = 2
     end
-    object Table17Begjahr: TStringField
+    object tblPersonen7Begjahr: TStringField
       FieldName = 'Begjahr'
       Size = 4
     end
-    object Table17Begort: TStringField
+    object tblPersonen7Begort: TStringField
       FieldName = 'Begort'
       Size = 40
     end
-    object Table17Quelleg: TStringField
+    object tblPersonen7Quelleg: TStringField
       FieldName = 'Quelleg'
       Size = 150
     end
-    object Table17Quellet: TStringField
+    object tblPersonen7Quellet: TStringField
       FieldName = 'Quellet'
       Size = 150
     end
-    object Table17Quelles: TStringField
+    object tblPersonen7Quelles: TStringField
       FieldName = 'Quelles'
       Size = 150
     end
-    object Table17Quelleb: TStringField
+    object tblPersonen7Quelleb: TStringField
       FieldName = 'Quelleb'
       Size = 150
     end
-    object Table17Kommentar: TMemoField
+    object tblPersonen7Kommentar: TMemoField
       FieldName = 'Kommentar'
       BlobType = ftMemo
       Size = 10
     end
-    object Table17Lebt: TStringField
+    object tblPersonen7Lebt: TStringField
       FieldName = 'Lebt'
       Size = 1
     end
-    object Table17Bild: TGraphicField
+    object tblPersonen7Bild: TGraphicField
       FieldName = 'Bild'
       BlobType = ftGraphic
     end
-    object Table17Namex: TStringField
+    object tblPersonen7Namex: TStringField
       FieldName = 'Namex'
       Size = 60
     end
-    object Table17IDNR: TStringField
+    object tblPersonen7IDNR: TStringField
       FieldName = 'IDNR'
       Size = 10
     end
-    object Table17Kistat: TStringField
+    object tblPersonen7Kistat: TStringField
       FieldName = 'Kistat'
       Size = 2
     end
-    object Table17Hausname: TStringField
+    object tblPersonen7Hausname: TStringField
       FieldName = 'Hausname'
       Size = 70
     end
-    object Table17Adr1: TStringField
+    object tblPersonen7Adr1: TStringField
       FieldName = 'Adr1'
       Size = 30
     end
-    object Table17Adr2: TStringField
+    object tblPersonen7Adr2: TStringField
       FieldName = 'Adr2'
       Size = 30
     end
-    object Table17PLZ: TStringField
+    object tblPersonen7PLZ: TStringField
       FieldName = 'PLZ'
       Size = 30
     end
-    object Table17Ort: TStringField
+    object tblPersonen7Ort: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table17Adrzus: TStringField
+    object tblPersonen7Adrzus: TStringField
       FieldName = 'Adrzus'
       Size = 30
     end
-    object Table17Indj: TStringField
+    object tblPersonen7Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table17Indm: TStringField
+    object tblPersonen7Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table17Indt: TStringField
+    object tblPersonen7Indt: TStringField
       FieldName = 'Indt'
       Size = 2
     end
-    object Table17Alter: TStringField
+    object tblPersonen7Alter: TStringField
       FieldName = 'Alter'
       Size = 15
     end
-    object Table17Tel: TStringField
+    object tblPersonen7Tel: TStringField
       FieldName = 'Tel'
       Size = 25
     end
-    object Table17Ema: TStringField
+    object tblPersonen7Ema: TStringField
       FieldName = 'Ema'
       Size = 50
     end
-    object Table17Ur: TStringField
+    object tblPersonen7Ur: TStringField
       FieldName = 'Ur'
       Size = 50
     end
-    object Table17Quelle: TStringField
+    object tblPersonen7Quelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
-    object Table17Rufname: TStringField
+    object tblPersonen7Rufname: TStringField
       FieldName = 'Rufname'
       Size = 40
     end
   end
-  object Table18: TTable
+  object tblEhen4: TTable
     TableName = 'MRG.DB'
     Left = 504
     Top = 160
-    object Table18Numr: TAutoIncField
+    object tblEhen4Numr: TAutoIncField
       FieldName = 'Numr'
       ReadOnly = True
     end
-    object Table18Nummer: TIntegerField
+    object tblEhen4Nummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table18Epnum: TIntegerField
+    object tblEhen4Epnum: TIntegerField
       FieldName = 'Epnum'
     end
-    object Table18Htag: TStringField
+    object tblEhen4Htag: TStringField
       FieldName = 'Htag'
       Size = 2
     end
-    object Table18Hmonat: TStringField
+    object tblEhen4Hmonat: TStringField
       FieldName = 'Hmonat'
       Size = 2
     end
-    object Table18Hjahr: TStringField
+    object tblEhen4Hjahr: TStringField
       FieldName = 'Hjahr'
       Size = 4
     end
-    object Table18Hort: TStringField
+    object tblEhen4Hort: TStringField
       FieldName = 'Hort'
       Size = 40
     end
-    object Table18Trauz: TStringField
+    object tblEhen4Trauz: TStringField
       FieldName = 'Trauz'
       Size = 120
     end
-    object Table18Satag: TStringField
+    object tblEhen4Satag: TStringField
       FieldName = 'Satag'
       Size = 2
     end
-    object Table18Samonat: TStringField
+    object tblEhen4Samonat: TStringField
       FieldName = 'Samonat'
       Size = 2
     end
-    object Table18Sajahr: TStringField
+    object tblEhen4Sajahr: TStringField
       FieldName = 'Sajahr'
       Size = 4
     end
-    object Table18Saort: TStringField
+    object tblEhen4Saort: TStringField
       FieldName = 'Saort'
       Size = 40
     end
-    object Table18Satrauz: TStringField
+    object tblEhen4Satrauz: TStringField
       FieldName = 'Satrauz'
       Size = 120
     end
-    object Table18Verbind: TStringField
+    object tblEhen4Verbind: TStringField
       FieldName = 'Verbind'
     end
-    object Table18Schtag: TStringField
+    object tblEhen4Schtag: TStringField
       FieldName = 'Schtag'
       Size = 2
     end
-    object Table18Schmonat: TStringField
+    object tblEhen4Schmonat: TStringField
       FieldName = 'Schmonat'
       Size = 2
     end
-    object Table18Schjahr: TStringField
+    object tblEhen4Schjahr: TStringField
       FieldName = 'Schjahr'
       Size = 4
     end
-    object Table18Schort: TStringField
+    object tblEhen4Schort: TStringField
       FieldName = 'Schort'
       Size = 40
     end
-    object Table18Hqu: TStringField
+    object tblEhen4Hqu: TStringField
       FieldName = 'Hqu'
       Size = 150
     end
-    object Table18Saqu: TStringField
+    object tblEhen4Saqu: TStringField
       FieldName = 'Saqu'
       Size = 150
     end
-    object Table18Schqu: TStringField
+    object tblEhen4Schqu: TStringField
       FieldName = 'Schqu'
       Size = 150
     end
-    object Table18Indj: TStringField
+    object tblEhen4Indj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table18Indm: TStringField
+    object tblEhen4Indm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
   end
-  object DataSource18: TDataSource
-    DataSet = Table18
+  object dscEhen4: TDataSource
+    DataSet = tblEhen4
     Left = 456
     Top = 160
   end
-  object Table19: TTable
+  object tblFokoAbkuerzungen: TTable
     TableName = 'FKMG.db'
     Left = 616
     Top = 160
-    object Table19TX: TStringField
+    object tblFokoAbkuerzungenTX: TStringField
       FieldName = 'TX'
       Size = 100
     end
-    object Table19ABK: TStringField
+    object tblFokoAbkuerzungenABK: TStringField
       FieldName = 'ABK'
       Size = 3
     end
   end
-  object DataSource19: TDataSource
-    DataSet = Table19
+  object dscFokoAbkuerzungen: TDataSource
+    DataSet = tblFokoAbkuerzungen
     Left = 576
     Top = 160
   end
-  object Table20: TTable
+  object tblFokoMitglieder: TTable
     TableName = 'FOKO.DBF'
     Left = 80
     Top = 224
-    object Table20GV: TStringField
+    object tblFokoMitgliederGV: TStringField
       FieldName = 'GV'
       Size = 3
     end
-    object Table20MNR: TStringField
+    object tblFokoMitgliederMNR: TStringField
       FieldName = 'MNR'
       Size = 4
     end
-    object Table20NAME: TStringField
+    object tblFokoMitgliederNAME: TStringField
       FieldName = 'NAME'
       Size = 32
     end
-    object Table20BEKENN: TStringField
+    object tblFokoMitgliederBEKENN: TStringField
       FieldName = 'BEKENN'
       Size = 2
     end
-    object Table20STAAT: TStringField
+    object tblFokoMitgliederSTAAT: TStringField
       FieldName = 'STAAT'
       Size = 3
     end
-    object Table20PLZ_KZ: TStringField
+    object tblFokoMitgliederPLZ_KZ: TStringField
       FieldName = 'PLZ_KZ'
       Size = 6
     end
-    object Table20ORT: TStringField
+    object tblFokoMitgliederORT: TStringField
       FieldName = 'ORT'
       Size = 24
     end
-    object Table20TER: TStringField
+    object tblFokoMitgliederTER: TStringField
       FieldName = 'TER'
       Size = 3
     end
-    object Table20MK: TStringField
+    object tblFokoMitgliederMK: TStringField
       FieldName = 'MK'
       Size = 2
     end
-    object Table20VON: TStringField
+    object tblFokoMitgliederVON: TStringField
       FieldName = 'VON'
       Size = 4
     end
-    object Table20BIS: TStringField
+    object tblFokoMitgliederBIS: TStringField
       FieldName = 'BIS'
       Size = 4
     end
-    object Table20ZTRL: TStringField
+    object tblFokoMitgliederZTRL: TStringField
       FieldName = 'ZTRL'
       Size = 1
     end
-    object Table20KORRDAT: TStringField
+    object tblFokoMitgliederKORRDAT: TStringField
       FieldName = 'KORRDAT'
       Size = 8
     end
-    object Table20STD: TStringField
+    object tblFokoMitgliederSTD: TStringField
       FieldName = 'STD'
       Size = 1
     end
   end
-  object DataSource20: TDataSource
-    DataSet = Table20
+  object dscFokoMitglieder: TDataSource
+    DataSet = tblFokoMitglieder
     Left = 24
     Top = 224
   end
-  object Table21: TTable
+  object tblFokoHofdaten: TTable
     TableName = 'FKHF.DB'
     Left = 192
     Top = 224
-    object Table21Name: TStringField
+    object tblFokoHofdatenName: TStringField
       FieldName = 'Name'
       Size = 30
     end
-    object Table21Ort: TStringField
+    object tblFokoHofdatenOrt: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table21Zeit: TStringField
+    object tblFokoHofdatenZeit: TStringField
       FieldName = 'Zeit'
       Size = 4
     end
-    object Table21N: TAutoIncField
+    object tblFokoHofdatenN: TAutoIncField
       FieldName = 'N'
       ReadOnly = True
     end
-    object Table21Bekenn: TStringField
+    object tblFokoHofdatenBekenn: TStringField
       FieldName = 'Bekenn'
       Size = 2
     end
   end
-  object DataSource21: TDataSource
-    DataSet = Table21
+  object dscFokoHofdaten: TDataSource
+    DataSet = tblFokoHofdaten
     Left = 136
     Top = 224
   end
-  object Table22: TTable
+  object tblNummernZusaetze: TTable
     TableName = 'nol.db'
     Left = 296
     Top = 224
-    object Table22No: TStringField
+    object tblNummernZusaetzeNo: TStringField
       FieldName = 'No'
       Size = 50
     end
-    object Table22Zus: TMemoField
+    object tblNummernZusaetzeZus: TMemoField
       FieldName = 'Zus'
       BlobType = ftMemo
       Size = 10
     end
   end
-  object DataSource22: TDataSource
-    DataSet = Table22
+  object dscNummernZusaetze: TDataSource
+    DataSet = tblNummernZusaetze
     Left = 248
     Top = 224
   end
-  object Table23: TTable
+  object tblImportQuelle: TTable
     Left = 408
     Top = 224
   end
-  object DataSource23: TDataSource
-    DataSet = Table23
+  object dscImportQuelle: TDataSource
+    DataSet = tblImportQuelle
     Left = 352
     Top = 224
   end
-  object DataSource24: TDataSource
-    DataSet = Table24
+  object dscVorfahren: TDataSource
+    DataSet = tblVorfahren
     Left = 456
     Top = 224
   end
-  object Table24: TTable
+  object tblVorfahren: TTable
     AutoRefresh = True
     TableName = 'VORF.DB'
     Left = 512
     Top = 224
-    object Table24Pp: TIntegerField
+    object tblVorfahrenPp: TIntegerField
       FieldName = 'Pp'
     end
-    object Table24Lfdn: TIntegerField
+    object tblVorfahrenLfdn: TIntegerField
       FieldName = 'Lfdn'
     end
-    object Table24Nummer: TIntegerField
+    object tblVorfahrenNummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table24Kek: TFloatField
+    object tblVorfahrenKek: TFloatField
       FieldName = 'Kek'
     end
-    object Table24Gen: TIntegerField
+    object tblVorfahrenGen: TIntegerField
       FieldName = 'Gen'
     end
-    object Table24Kekr: TFloatField
+    object tblVorfahrenKekr: TFloatField
       FieldName = 'Kekr'
     end
-    object Table24Geschlecht: TStringField
+    object tblVorfahrenGeschlecht: TStringField
       FieldName = 'Geschlecht'
       Size = 1
     end
-    object Table24Hd: TStringField
+    object tblVorfahrenHd: TStringField
       FieldName = 'Hd'
       Size = 100
     end
   end
-  object DataSource25: TDataSource
-    DataSet = Table25
+  object dscGedcomHeader: TDataSource
+    DataSet = tblGedcomHeader
     Left = 568
     Top = 224
   end
-  object DataSource26: TDataSource
-    DataSet = Table26
+  object dscGedcomRepos: TDataSource
+    DataSet = tblGedcomRepos
     Left = 24
     Top = 296
   end
-  object Table25: TTable
+  object tblGedcomHeader: TTable
     TableName = 'gedh.db'
     Left = 616
     Top = 224
-    object Table25Z: TAutoIncField
+    object tblGedcomHeaderZ: TAutoIncField
       FieldName = 'Z'
       ReadOnly = True
     end
-    object Table25N: TIntegerField
+    object tblGedcomHeaderN: TIntegerField
       FieldName = 'N'
     end
-    object Table25A: TIntegerField
+    object tblGedcomHeaderA: TIntegerField
       FieldName = 'A'
     end
   end
-  object Table26: TTable
+  object tblGedcomRepos: TTable
     TableName = 'repso.db'
     Left = 80
     Top = 296
-    object Table26Z: TAutoIncField
+    object tblGedcomReposZ: TAutoIncField
       FieldName = 'Z'
       ReadOnly = True
     end
-    object Table26Nr: TIntegerField
+    object tblGedcomReposNr: TIntegerField
       FieldName = 'Nr'
     end
-    object Table26Inh: TStringField
+    object tblGedcomReposInh: TStringField
       FieldName = 'Inh'
       Size = 255
     end
-    object Table26Inh2: TMemoField
+    object tblGedcomReposInh2: TMemoField
       FieldName = 'Inh2'
       BlobType = ftMemo
       Size = 10
     end
-    object Table26Alt: TStringField
+    object tblGedcomReposAlt: TStringField
       FieldName = 'Alt'
       Size = 30
     end
   end
-  object Table27: TTable
+  object tblAlphabetListe: TTable
     TableName = 'alfls.db'
     Left = 200
     Top = 296
-    object Table27Nr: TAutoIncField
+    object tblAlphabetListeNr: TAutoIncField
       FieldName = 'Nr'
       ReadOnly = True
     end
-    object Table27Dsn: TIntegerField
+    object tblAlphabetListeDsn: TIntegerField
       FieldName = 'Dsn'
     end
-    object Table27Kn: TStringField
+    object tblAlphabetListeKn: TStringField
       FieldName = 'Kn'
     end
-    object Table27Namvorn: TStringField
+    object tblAlphabetListeNamvorn: TStringField
       FieldName = 'Namvorn'
       Size = 125
     end
-    object Table27Geb: TStringField
+    object tblAlphabetListeGeb: TStringField
       FieldName = 'Geb'
       Size = 60
     end
-    object Table27Sterb: TStringField
+    object tblAlphabetListeSterb: TStringField
       FieldName = 'Sterb'
       Size = 60
     end
-    object Table27Kmt: TStringField
+    object tblAlphabetListeKmt: TStringField
       FieldName = 'Kmt'
       Size = 100
     end
   end
-  object DataSource27: TDataSource
-    DataSet = Table27
+  object dscAlphabetListe: TDataSource
+    DataSet = tblAlphabetListe
     Left = 136
     Top = 296
   end
-  object Table28: TTable
+  object tblGedcomNg2h1: TTable
     TableName = 'ng2h'
     Left = 312
     Top = 296
-    object Table28N: TAutoIncField
+    object tblGedcomNg2h1N: TAutoIncField
       FieldName = 'N'
       ReadOnly = True
     end
-    object Table28Nr: TIntegerField
+    object tblGedcomNg2h1Nr: TIntegerField
       FieldName = 'Nr'
     end
-    object Table28Bn: TIntegerField
+    object tblGedcomNg2h1Bn: TIntegerField
       FieldName = 'Bn'
     end
-    object Table28Ep: TIntegerField
+    object tblGedcomNg2h1Ep: TIntegerField
       FieldName = 'Ep'
     end
-    object Table28Elt: TIntegerField
+    object tblGedcomNg2h1Elt: TIntegerField
       FieldName = 'Elt'
     end
-    object Table28Absz: TIntegerField
+    object tblGedcomNg2h1Absz: TIntegerField
       FieldName = 'Absz'
     end
-    object Table28Ord: TIntegerField
+    object tblGedcomNg2h1Ord: TIntegerField
       FieldName = 'Ord'
     end
-    object Table28K: TStringField
+    object tblGedcomNg2h1K: TStringField
       FieldName = 'K'
       Size = 1
     end
-    object Table28E: TIntegerField
+    object tblGedcomNg2h1E: TIntegerField
       FieldName = 'E'
     end
-    object Table28Lf: TIntegerField
+    object tblGedcomNg2h1Lf: TIntegerField
       FieldName = 'Lf'
     end
   end
-  object DataSource28: TDataSource
-    DataSet = Table28
+  object dscGedcomNg2h1: TDataSource
+    DataSet = tblGedcomNg2h1
     Left = 256
     Top = 296
   end
-  object Table29: TTable
+  object tblGedcomQuellen: TTable
     TableName = 'sour'
     Left = 424
     Top = 296
-    object Table29Quelle: TStringField
+    object tblGedcomQuellenQuelle: TStringField
       FieldName = 'Quelle'
       Size = 150
     end
   end
-  object DataSource29: TDataSource
-    DataSet = Table29
+  object dscGedcomQuellen: TDataSource
+    DataSet = tblGedcomQuellen
     Left = 376
     Top = 296
   end
-  object Table30: TTable
+  object tblGedcomNg2h2: TTable
     TableName = 'ng2h'
     Left = 512
     Top = 296
-    object Table30N: TAutoIncField
+    object tblGedcomNg2h2N: TAutoIncField
       FieldName = 'N'
       ReadOnly = True
     end
-    object Table30Nr: TIntegerField
+    object tblGedcomNg2h2Nr: TIntegerField
       FieldName = 'Nr'
     end
-    object Table30Bn: TIntegerField
+    object tblGedcomNg2h2Bn: TIntegerField
       FieldName = 'Bn'
     end
-    object Table30Ep: TIntegerField
+    object tblGedcomNg2h2Ep: TIntegerField
       FieldName = 'Ep'
     end
-    object Table30Elt: TIntegerField
+    object tblGedcomNg2h2Elt: TIntegerField
       FieldName = 'Elt'
     end
-    object Table30Absz: TIntegerField
+    object tblGedcomNg2h2Absz: TIntegerField
       FieldName = 'Absz'
     end
-    object Table30Ord: TIntegerField
+    object tblGedcomNg2h2Ord: TIntegerField
       FieldName = 'Ord'
     end
-    object Table30K: TStringField
+    object tblGedcomNg2h2K: TStringField
       FieldName = 'K'
       Size = 1
     end
-    object Table30E: TIntegerField
+    object tblGedcomNg2h2E: TIntegerField
       FieldName = 'E'
     end
   end
-  object DataSource30: TDataSource
-    DataSet = Table30
+  object dscGedcomNg2h2: TDataSource
+    DataSet = tblGedcomNg2h2
     Left = 472
     Top = 296
   end
-  object Table31: TTable
+  object tblAdoptionen: TTable
     TableName = 'adp'
     Left = 624
     Top = 296
-    object Table31Nummer: TIntegerField
+    object tblAdoptionenNummer: TIntegerField
       FieldName = 'Nummer'
     end
-    object Table31Av: TIntegerField
+    object tblAdoptionenAv: TIntegerField
       FieldName = 'Av'
     end
-    object Table31Am: TIntegerField
+    object tblAdoptionenAm: TIntegerField
       FieldName = 'Am'
     end
   end
-  object DataSource31: TDataSource
-    DataSet = Table31
+  object dscAdoptionen: TDataSource
+    DataSet = tblAdoptionen
     Left = 576
     Top = 296
   end
-  object Table32: TTable
+  object tblPaare: TTable
     TableName = 'ftab'
     Left = 88
     Top = 376
-    object Table32N: TAutoIncField
+    object tblPaareN: TAutoIncField
       FieldName = 'N'
       ReadOnly = True
     end
-    object Table32Fv: TStringField
+    object tblPaareFv: TStringField
       FieldName = 'Fv'
       Size = 6
     end
-    object Table32Fm: TStringField
+    object tblPaareFm: TStringField
       FieldName = 'Fm'
       Size = 6
     end
-    object Table32Fk: TStringField
+    object tblPaareFk: TStringField
       FieldName = 'Fk'
       Size = 150
     end
-    object Table32Fn: TStringField
+    object tblPaareFn: TStringField
       FieldName = 'Fn'
       Size = 15
     end
-    object Table32H: TStringField
+    object tblPaareH: TStringField
       FieldName = 'H'
       Size = 15
     end
-    object Table32Ho: TStringField
+    object tblPaareHo: TStringField
       FieldName = 'Ho'
       Size = 50
     end
-    object Table32S: TStringField
+    object tblPaareS: TStringField
       FieldName = 'S'
       Size = 15
     end
-    object Table32So: TStringField
+    object tblPaareSo: TStringField
       FieldName = 'So'
       Size = 50
     end
-    object Table32Sch: TStringField
+    object tblPaareSch: TStringField
       FieldName = 'Sch'
       Size = 15
     end
-    object Table32Scho: TStringField
+    object tblPaareScho: TStringField
       FieldName = 'Scho'
       Size = 50
     end
-    object Table32Vb: TStringField
+    object tblPaareVb: TStringField
       FieldName = 'Vb'
       Size = 2
     end
-    object Table32Indj: TStringField
+    object tblPaareIndj: TStringField
       FieldName = 'Indj'
       Size = 4
     end
-    object Table32Indm: TStringField
+    object tblPaareIndm: TStringField
       FieldName = 'Indm'
       Size = 2
     end
-    object Table32Hq: TStringField
+    object tblPaareHq: TStringField
       FieldName = 'Hq'
       Size = 150
     end
-    object Table32Sq: TStringField
+    object tblPaareSq: TStringField
       FieldName = 'Sq'
       Size = 150
     end
-    object Table32Schq: TStringField
+    object tblPaareSchq: TStringField
       FieldName = 'Schq'
       Size = 150
     end
-    object Table32Htz: TStringField
+    object tblPaareHtz: TStringField
       FieldName = 'Htz'
       Size = 120
     end
-    object Table32Stz: TStringField
+    object tblPaareStz: TStringField
       FieldName = 'Stz'
       Size = 120
     end
   end
-  object DataSource32: TDataSource
-    DataSet = Table32
+  object dscPaare: TDataSource
+    DataSet = tblPaare
     Left = 40
     Top = 376
   end
-  object DataSource33: TDataSource
-    DataSet = Table33
+  object dscGedcomEreignisse: TDataSource
+    DataSet = tblGedcomEreignisse
     Left = 144
     Top = 376
   end
-  object Table33: TTable
+  object tblGedcomEreignisse: TTable
     TableName = 'gede.db'
     Left = 200
     Top = 376
-    object Table33Typ: TStringField
+    object tblGedcomEreignisseTyp: TStringField
       FieldName = 'Typ'
     end
-    object Table33Inh: TMemoField
+    object tblGedcomEreignisseInh: TMemoField
       FieldName = 'Inh'
       BlobType = ftMemo
       Size = 10
     end
   end
-  object Table34: TTable
+  object tblOrteFoko: TTable
     TableName = 'LOC2.db'
     Left = 368
     Top = 376
-    object Table34Ort: TStringField
+    object tblOrteFokoOrt: TStringField
       FieldName = 'Ort'
       Size = 40
     end
-    object Table34PLZ: TStringField
+    object tblOrteFokoPLZ: TStringField
       FieldName = 'PLZ'
       Size = 10
     end
-    object Table34Land: TStringField
+    object tblOrteFokoLand: TStringField
       FieldName = 'Land'
       Size = 50
     end
-    object Table34RegBez: TStringField
+    object tblOrteFokoRegBez: TStringField
       FieldName = 'RegBez'
       Size = 50
     end
-    object Table34FOKO_ID: TStringField
+    object tblOrteFokoFOKO_ID: TStringField
       FieldName = 'FOKO_ID'
       Size = 30
     end
-    object Table34Bland: TStringField
+    object tblOrteFokoBland: TStringField
       FieldName = 'Bland'
       Size = 50
     end
-    object Table34Gde: TStringField
+    object tblOrteFokoGde: TStringField
       FieldName = 'Gde'
       Size = 50
     end
-    object Table34Pfr: TStringField
+    object tblOrteFokoPfr: TStringField
       FieldName = 'Pfr'
       Size = 50
     end
-    object Table34Lkr: TStringField
+    object tblOrteFokoLkr: TStringField
       FieldName = 'Lkr'
       Size = 50
     end
-    object Table34Abk: TStringField
+    object tblOrteFokoAbk: TStringField
       FieldName = 'Abk'
     end
-    object Table34Lg: TStringField
+    object tblOrteFokoLg: TStringField
       FieldName = 'Lg'
       Size = 30
     end
-    object Table34Bg: TStringField
+    object tblOrteFokoBg: TStringField
       FieldName = 'Bg'
       Size = 30
     end
-    object Table34Maid: TStringField
+    object tblOrteFokoMaid: TStringField
       FieldName = 'Maid'
       Size = 10
     end
   end
-  object DataSource34: TDataSource
-    DataSet = Table34
+  object dscOrteFoko: TDataSource
+    DataSet = tblOrteFoko
     Left = 312
     Top = 376
   end
-  object DataSource35: TDataSource
-    DataSet = Table35
+  object dscBerufe: TDataSource
+    DataSet = tblBerufe
     Left = 448
     Top = 376
   end
-  object Table35: TTable
+  object tblBerufe: TTable
     TableName = 'occ.db'
     Left = 512
     Top = 376
-    object Table35NN: TAutoIncField
+    object tblBerufeNN: TAutoIncField
       FieldName = 'NN'
       ReadOnly = True
     end
-    object Table35Occ: TStringField
+    object tblBerufeOcc: TStringField
       FieldName = 'Occ'
       Size = 70
     end
   end
-  object DataSource36: TDataSource
-    DataSet = Table36
+  object dscLfbh: TDataSource
+    DataSet = tblLfbh
     Left = 584
     Top = 376
   end
-  object Table36: TTable
+  object tblLfbh: TTable
     TableName = 'lfbh.db'
     Left = 632
     Top = 376
-    object Table36Nr: TAutoIncField
+    object tblLfbhNr: TAutoIncField
       FieldName = 'Nr'
       ReadOnly = True
     end
-    object Table36Nm: TIntegerField
+    object tblLfbhNm: TIntegerField
       FieldName = 'Nm'
     end
-    object Table36Prob: TStringField
+    object tblLfbhProb: TStringField
       FieldName = 'Prob'
       Size = 6
     end
-    object Table36Eh: TStringField
+    object tblLfbhEh: TStringField
       FieldName = 'Eh'
       Size = 70
     end
-    object Table36Ix: TStringField
+    object tblLfbhIx: TStringField
       FieldName = 'Ix'
       Size = 50
     end
-    object Table36Nam: TStringField
+    object tblLfbhNam: TStringField
       FieldName = 'Nam'
       Size = 50
     end
-    object Table36Aus: TIntegerField
+    object tblLfbhAus: TIntegerField
       FieldName = 'Aus'
     end
   end
-  object Table37: TTable
+  object tblHofnamen: TTable
     TableName = 'ndh.db'
     Left = 88
     Top = 440
-    object Table37Hofname: TStringField
+    object tblHofnamenHofname: TStringField
       FieldName = 'Hofname'
       Size = 100
     end
   end
-  object DataSource37: TDataSource
-    DataSet = Table37
+  object dscHofnamen: TDataSource
+    DataSet = tblHofnamen
     Left = 40
     Top = 440
   end
-  object DataSource38: TDataSource
-    DataSet = Table38
+  object dscGedcomQuellenTitel: TDataSource
+    DataSet = tblGedcomQuellenTitel
     Left = 168
     Top = 440
   end
-  object Table38: TTable
+  object tblGedcomQuellenTitel: TTable
     TableName = 'sour2'
     Left = 208
     Top = 440
-    object Table38N: TAutoIncField
+    object tblGedcomQuellenTitelN: TAutoIncField
       FieldName = 'N'
       ReadOnly = True
     end
-    object Table38Titel: TStringField
+    object tblGedcomQuellenTitelTitel: TStringField
       FieldName = 'Titel'
       Size = 80
     end
-    object Table38Abk: TStringField
+    object tblGedcomQuellenTitelAbk: TStringField
       FieldName = 'Abk'
       Size = 80
     end
-    object Table38Ereig: TStringField
+    object tblGedcomQuellenTitelEreig: TStringField
       FieldName = 'Ereig'
       Size = 40
     end
-    object Table38Von: TStringField
+    object tblGedcomQuellenTitelVon: TStringField
       FieldName = 'Von'
       Size = 10
     end
-    object Table38Bis: TStringField
+    object tblGedcomQuellenTitelBis: TStringField
       FieldName = 'Bis'
       Size = 10
     end
-    object Table38Standort: TStringField
+    object tblGedcomQuellenTitelStandort: TStringField
       FieldName = 'Standort'
       Size = 40
     end
-    object Table38Publ: TMemoField
+    object tblGedcomQuellenTitelPubl: TMemoField
       FieldName = 'Publ'
       BlobType = ftMemo
       Size = 10
     end
-    object Table38Rep: TStringField
+    object tblGedcomQuellenTitelRep: TStringField
       FieldName = 'Rep'
       Size = 60
     end
-    object Table38Bem: TMemoField
+    object tblGedcomQuellenTitelBem: TMemoField
       FieldName = 'Bem'
       BlobType = ftMemo
       Size = 10
     end
-    object Table38Bestand: TStringField
+    object tblGedcomQuellenTitelBestand: TStringField
       FieldName = 'Bestand'
       Size = 40
     end
-    object Table38Med: TStringField
+    object tblGedcomQuellenTitelMed: TStringField
       FieldName = 'Med'
     end
   end

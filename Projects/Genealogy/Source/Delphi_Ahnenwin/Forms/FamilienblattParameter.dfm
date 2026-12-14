@@ -15,7 +15,7 @@ object Form17: TForm17
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object BitBtn1: TBitBtn
+  object bbtFertig: TBitBtn
     Left = 32
     Top = 445
     Width = 75
@@ -30,7 +30,7 @@ object Form17: TForm17
     ModalResult = 1
     ParentFont = False
     TabOrder = 0
-    OnClick = BitBtn1Click
+    OnClick = bbtFertigClick
     Glyph.Data = {
       DE010000424DDE01000000000000760000002800000024000000120000000100
       0400000000006801000000000000000000001000000000000000000000000000
@@ -50,7 +50,7 @@ object Form17: TForm17
       0000}
     NumGlyphs = 2
   end
-  object BitBtn2: TBitBtn
+  object bbtAbbruch: TBitBtn
     Left = 136
     Top = 445
     Width = 80
@@ -63,23 +63,23 @@ object Form17: TForm17
     Font.Style = []
     ParentFont = False
     TabOrder = 1
-    OnClick = BitBtn2Click
+    OnClick = bbtAbbruchClick
     Kind = bkAbort
   end
-  object Panel1: TPanel
+  object panWert1: TPanel
     Left = 0
     Top = 0
     Width = 243
     Height = 433
     Align = alTop
     TabOrder = 2
-    object Shape1: TShape
+    object shpWert1: TShape
       Left = 2
       Top = 374
       Width = 246
       Height = 1
     end
-    object CheckBox1: TCheckBox
+    object chkIDs: TCheckBox
       Left = 72
       Top = 14
       Width = 97
@@ -93,7 +93,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 0
     end
-    object CheckBox2: TCheckBox
+    object chkQuellen: TCheckBox
       Left = 72
       Top = 62
       Width = 97
@@ -107,7 +107,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 1
     end
-    object CheckBox3: TCheckBox
+    object chkTexte: TCheckBox
       Left = 72
       Top = 86
       Width = 97
@@ -121,7 +121,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 2
     end
-    object CheckBox4: TCheckBox
+    object chkTaufpaten: TCheckBox
       Left = 72
       Top = 204
       Width = 145
@@ -135,7 +135,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 3
     end
-    object CheckBox5: TCheckBox
+    object chkBilderKinder: TCheckBox
       Left = 72
       Top = 348
       Width = 129
@@ -149,7 +149,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 4
     end
-    object CheckBox6: TCheckBox
+    object chkTrauzeugen: TCheckBox
       Left = 72
       Top = 228
       Width = 97
@@ -163,7 +163,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 5
     end
-    object CheckBox7: TCheckBox
+    object chkBekenntnis: TCheckBox
       Left = 72
       Top = 180
       Width = 97
@@ -177,7 +177,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 6
     end
-    object CheckBox8: TCheckBox
+    object chkTodesursachen: TCheckBox
       Left = 72
       Top = 300
       Width = 113
@@ -191,7 +191,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 7
     end
-    object CheckBox11: TCheckBox
+    object chkBeruf: TCheckBox
       Left = 72
       Top = 134
       Width = 97
@@ -205,7 +205,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 8
     end
-    object CheckBox12: TCheckBox
+    object chkEhenKinder: TCheckBox
       Left = 72
       Top = 252
       Width = 97
@@ -219,7 +219,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 9
     end
-    object CheckBox13: TCheckBox
+    object chkHofname: TCheckBox
       Left = 72
       Top = 157
       Width = 97
@@ -233,7 +233,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 10
     end
-    object CheckBox14: TCheckBox
+    object chkAndereSchreibweisen: TCheckBox
       Left = 72
       Top = 108
       Width = 158
@@ -247,7 +247,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 11
     end
-    object CheckBox15: TCheckBox
+    object chkSterbeAlter: TCheckBox
       Left = 72
       Top = 276
       Width = 158
@@ -261,7 +261,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 12
     end
-    object CheckBox16: TCheckBox
+    object chkBilder: TCheckBox
       Left = 72
       Top = 324
       Width = 65
@@ -275,7 +275,7 @@ object Form17: TForm17
       ParentFont = False
       TabOrder = 13
     end
-    object RadioButton1: TRadioButton
+    object radAllemarkieren: TRadioButton
       Left = 71
       Top = 384
       Width = 113
@@ -288,9 +288,9 @@ object Form17: TForm17
       Font.Style = []
       ParentFont = False
       TabOrder = 14
-      OnClick = RadioButton1Click
+      OnClick = radAllemarkierenClick
     end
-    object RadioButton2: TRadioButton
+    object radAllel246schen: TRadioButton
       Left = 71
       Top = 408
       Width = 113
@@ -303,9 +303,9 @@ object Form17: TForm17
       Font.Style = []
       ParentFont = False
       TabOrder = 15
-      OnClick = RadioButton2Click
+      OnClick = radAllel246schenClick
     end
-    object CheckBox9: TCheckBox
+    object chkDatensatzNr: TCheckBox
       Left = 72
       Top = 39
       Width = 97

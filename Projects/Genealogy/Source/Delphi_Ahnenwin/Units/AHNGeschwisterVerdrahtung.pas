@@ -9,11 +9,11 @@ unit AHNGeschwisterVerdrahtung;
 
     Host -> Titel-/Zeilen-/Leer-Meldungen -> VM -> Aktionen -> View
     Host -> Geometrie-Meldungen         -> VM -> Aktionen -> View
-    View -> Doppelklick-Liste           -> VM -> Aktion -> Host
+     View -> senderloser IGeschwisterAktionen-Vertrag -> Host
 
-  Der Host kennt nur seine eigenen Listen und seinen GeschwisterPerson-
-  Oeffnen-Handler. Verheiratet wird in TForm1.FormCreate, nachdem alle
-  Listen entstanden sind.
+  Der Host kennt nur seine eigenen Listen; die Auswahl wird direkt ueber
+  IGeschwisterAktionen angeschlossen. Verheiratet wird in TForm1.FormCreate,
+  nachdem alle Listen entstanden sind.
 -------------------------------------------------------------------------------}
 
 interface
@@ -38,14 +38,11 @@ begin
   vm.AbonniereTitel(AHost.GeschwisterTitelEreignisse);
   vm.AbonniereLeeren(AHost.GeschwisterLeerenEreignisse);
   vm.AbonniereZeilen(AHost.GeschwisterZeilenEreignisse);
-  vm.AbonniereDoppelklick(AFrame.DoppelklickEreignisse);
   vm.AbonniereSkalieren(AHost.GeschwisterSkalierenEreignisse);
   vm.AbonniereZeilenhoehe(AHost.GeschwisterZeilenhoeheEreignisse);
   vm.AbonniereSpaltenbreiten(AHost.GeschwisterSpaltenbreitenEreignisse);
-  { Gegenrichtung: der View meldet den Doppelklick, das VM filtert und gibt
-    die Nummer an seine Aktionsliste weiter, auf der der Host seinen
-    BDE-Handler GeschwisterPersonOeffnen (005E7654) registriert. }
-  vm.AktionPersonOeffnen.Abonnieren(AHost.GeschwisterPersonOeffnen);
+  { Die Auswahlaktion geht direkt an den Host, ohne Sender oder VM-Kette. }
+  AFrame.SetzeGeschwisterAktionen(AHost);
 end;
 
 end.

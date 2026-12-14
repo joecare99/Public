@@ -207,18 +207,18 @@ begin
     //je 557CFF ueberspringt den Kopf, wenn die Box nicht gesetzt ist.
     if chkAlphabetisch.Checked then
     begin
-      DataModule2.Table14.Append;                 //0055754C-00557559
-      DataModule2.Table14Zeile.AsString := ' ';   //0055755E-00557572 (vtbl+0B0)
-      DataModule2.Table14.Post;                   //00557578-00557587 (vtbl+248)
-      DataModule2.Table14.Append;                 //0055758D-0055759A
-      DataModule2.Table14Zeile.AsString := ' ';   //0055759F-005575B3
-      DataModule2.Table14.Post;                   //005575B9-005575C8
-      DataModule2.Table14.Append;                 //005575CE-005575DB
-      DataModule2.Table14Zeile.AsString := 'Alphabetische Liste: '; //005575E0-005575F4
-      DataModule2.Table14.Post;                   //005575FA-00557609
-      DataModule2.Table14.Append;                 //0055760F-0055761C
-      DataModule2.Table14Zeile.AsString := ' ';   //00557621-00557635
-      DataModule2.Table14.Post;                   //0055763B-0055764A
+      DataModule2.tblAusgabeZeilen.Append;                 //0055754C-00557559
+      DataModule2.tblAusgabeZeilenZeile.AsString := ' ';   //0055755E-00557572 (vtbl+0B0)
+      DataModule2.tblAusgabeZeilen.Post;                   //00557578-00557587 (vtbl+248)
+      DataModule2.tblAusgabeZeilen.Append;                 //0055758D-0055759A
+      DataModule2.tblAusgabeZeilenZeile.AsString := ' ';   //0055759F-005575B3
+      DataModule2.tblAusgabeZeilen.Post;                   //005575B9-005575C8
+      DataModule2.tblAusgabeZeilen.Append;                 //005575CE-005575DB
+      DataModule2.tblAusgabeZeilenZeile.AsString := 'Alphabetische Liste: '; //005575E0-005575F4
+      DataModule2.tblAusgabeZeilen.Post;                   //005575FA-00557609
+      DataModule2.tblAusgabeZeilen.Append;                 //0055760F-0055761C
+      DataModule2.tblAusgabeZeilenZeile.AsString := ' ';   //00557621-00557635
+      DataModule2.tblAusgabeZeilen.Post;                   //0055763B-0055764A
     end;
     //00557650-0055765B: innerer Exception-Frame (push ebp / push 557CF8 /
     //push fs:[eax] / mov fs:[eax],esp); Handler 557CF8 -> @HandleFinally,
@@ -253,18 +253,18 @@ begin
         //005576F4-00557715: StrToInt(schluesselBlock) als Variant (varInteger in
         //[ebp-1C]/[ebp-18]) an Table9.FindKey (DataModule2+9C, ecx=0 =
         //ein Schluesselwert). Die 6 Ziffern sind der Tabellenschluessel.
-        DataModule2.Table9.FindKey([StrToInt(schluesselBlock)]);
+        DataModule2.tblPersonen6.FindKey([StrToInt(schluesselBlock)]);
         //0055771A-0055773E: Table9Gebjahr.AsString (vtbl+60) -> [ebp-28],
         //Trim -> [ebp-24], cmp/jbe 00557874. Leeres Gebjahr fuehrt zur
         //Taufdatum-Pruefung (Teil 2c).
-        feldText := Trim(DataModule2.Table9Gebjahr.AsString);
+        feldText := Trim(DataModule2.tblPersonen6Gebjahr.AsString);
         if feldText <> '' then
         begin
           //00557744-00557793: fuenf @LStrCatN-Argumente in push-Reihenfolge
           //= Ergebnisreihenfolge (Präzedenz nachf 00557F70..DC).
-          tagText := DataModule2.Table9Gebtag.AsString;     //[ebp-34]  (+894)
-          monatText := DataModule2.Table9Gebmonat.AsString;   //[ebp-38]  (+898)
-          jahrText := DataModule2.Table9Gebjahr.AsString;    //[ebp-3C]  (+89C)
+          tagText := DataModule2.tblPersonen6Gebtag.AsString;     //[ebp-34]  (+894)
+          monatText := DataModule2.tblPersonen6Gebmonat.AsString;   //[ebp-38]  (+898)
+          jahrText := DataModule2.tblPersonen6Gebjahr.AsString;    //[ebp-3C]  (+89C)
           datumRoh := tagText + '.' + monatText + '.' + jahrText;             //00557796-0055779E
           sub_00550DA0(datumRoh, datumNormalisiert);                     //005577A3-005577AE
           zeilenText := zeilenText + ' * ' + datumNormalisiert;                       //005577AE-005577B9 (@LStrCat3)
@@ -273,9 +273,9 @@ begin
           //[jahr]) schreibt nach [ebp-40], '%2s' nach [ebp-48]/[ebp-50];
           //@LStrCatN(4) setzt sortierSchluessel = #15 + jahr + monat + tag ( ueberschreibt
           //den 9-Zeichen-Platzhalter von 0055769F).
-          jahrFormatiert := Format('%4s', [DataModule2.Table9Gebjahr.AsString]);
-          monatFormatiert := Format('%2s', [DataModule2.Table9Gebmonat.AsString]);
-          tagFormatiert := Format('%2s', [DataModule2.Table9Gebtag.AsString]);
+          jahrFormatiert := Format('%4s', [DataModule2.tblPersonen6Gebjahr.AsString]);
+          monatFormatiert := Format('%2s', [DataModule2.tblPersonen6Gebmonat.AsString]);
+          tagFormatiert := Format('%2s', [DataModule2.tblPersonen6Gebtag.AsString]);
           sortierSchluessel := #15 + jahrFormatiert + monatFormatiert + tagFormatiert;                 //00557862-0055786A
           //0055786F jmp 005579D5 -> direkt zur Sterbedatum-Pruefung.
         end
@@ -283,35 +283,35 @@ begin
         begin
           //00557874-00557898: Table9Taufjahr.AsString (+8AC) -> [ebp-5C],
           //Trim -> [ebp-58], cmp/jbe 005579D5 (leer = kein Taufdatum).
-          feldText := Trim(DataModule2.Table9Taufjahr.AsString);
+          feldText := Trim(DataModule2.tblPersonen6Taufjahr.AsString);
           if feldText <> '' then
           begin
             //0055789E-005578F8: tauftag + '.' + taufmonat + '.' + taufjahr
             //(+8A4/+8A8/+8AC), @LStrCatN(5) -> [ebp-64].
-            tagText := DataModule2.Table9Tauftag.AsString;     //[ebp-68]
-            monatText := DataModule2.Table9Taufmonat.AsString;   //[ebp-6C]
-            jahrText := DataModule2.Table9Taufjahr.AsString;    //[ebp-70]
+            tagText := DataModule2.tblPersonen6Tauftag.AsString;     //[ebp-68]
+            monatText := DataModule2.tblPersonen6Taufmonat.AsString;   //[ebp-6C]
+            jahrText := DataModule2.tblPersonen6Taufjahr.AsString;    //[ebp-70]
             datumRoh := tagText + '.' + monatText + '.' + jahrText;             //005578F3-005578F8
             sub_00550DA0(datumRoh, datumNormalisiert);                     //00557900-0055790B
             zeilenText := zeilenText + ' ~ ' + datumNormalisiert;                       //0055790B-00557913 (557E1C)
             //00557918-005579D0: #15 + %4s(taufjahr) + %2s(taufmonat) +
             //%2s(tauftag); Ergebnis [ebp-74]/[ebp-7C]/[ebp-84].
-            jahrFormatiert := Format('%4s', [DataModule2.Table9Taufjahr.AsString]);
-            monatFormatiert := Format('%2s', [DataModule2.Table9Taufmonat.AsString]);
-            tagFormatiert := Format('%2s', [DataModule2.Table9Tauftag.AsString]);
+            jahrFormatiert := Format('%4s', [DataModule2.tblPersonen6Taufjahr.AsString]);
+            monatFormatiert := Format('%2s', [DataModule2.tblPersonen6Taufmonat.AsString]);
+            tagFormatiert := Format('%2s', [DataModule2.tblPersonen6Tauftag.AsString]);
             sortierSchluessel := #15 + jahrFormatiert + monatFormatiert + tagFormatiert;                 //005579C2-005579D0
           end;
         end;
         //005579D5-00557A05: Table9Stjahr.AsString (+8C4) -> [ebp-90],
         //Trim -> [ebp-8C], cmp/jbe 00557AAB (unabhaengig vom Geb-/Tauf-Zweig).
-        feldText := Trim(DataModule2.Table9Stjahr.AsString);
+        feldText := Trim(DataModule2.tblPersonen6Stjahr.AsString);
         if feldText <> '' then
         begin
           //00557A0B-00557A82: sttag + '.' + stmonat + '.' + stjahr
           //(+8BC/+8C0/+8C4), @LStrCatN(5) -> [ebp-98].
-          tagText := DataModule2.Table9Sttag.AsString;        //[ebp-9C]
-          monatText := DataModule2.Table9Stmonat.AsString;      //[ebp-A0]
-          jahrText := DataModule2.Table9Stjahr.AsString;       //[ebp-A4]
+          tagText := DataModule2.tblPersonen6Sttag.AsString;        //[ebp-9C]
+          monatText := DataModule2.tblPersonen6Stmonat.AsString;      //[ebp-A0]
+          jahrText := DataModule2.tblPersonen6Stjahr.AsString;       //[ebp-A4]
           datumRoh := tagText + '.' + monatText + '.' + jahrText;              //00557A77-00557A82
           sub_00550DA0(datumRoh, datumNormalisiert);                      //00557A87-00557A93
           //00557A98-00557AA6: @LStrCatN(3) mit zeilenText, ' + ', datumNormalisiert (557E28).
@@ -326,16 +326,16 @@ begin
           //(+884), sortierSchluessel ([ebp-0C]), zeilenText ([ebp-8]), '$' (557E44) -> [ebp-0A8],
           //dann TStringList.Add (vtbl+38). Der 'Nach'-Zweig baut exakt
           //dieselbe Zeile (Original-Quirk: beide lesen +880/+884).
-          zeilenListe.Add(DataModule2.Table9Name.AsString + ' ' +
-            DataModule2.Table9Vornamen.AsString + sortierSchluessel + zeilenText + '$');
+          zeilenListe.Add(DataModule2.tblPersonen6Name.AsString + ' ' +
+            DataModule2.tblPersonen6Vornamen.AsString + sortierSchluessel + zeilenText + '$');
         end
         //00557B2A-00557B3B: Vergleich mit 'Nach' (557E50), jne 00557BA7.
         else if gModus = 'Nach' then
         begin
           //00557B3D-00557BA4: [ebp-0B8] = +880, [ebp-0BC] = +884,
           //Ergebnis [ebp-0B4], Add - identisch zum Vorf-Zweig.
-          zeilenListe.Add(DataModule2.Table9Name.AsString + ' ' +
-            DataModule2.Table9Vornamen.AsString + sortierSchluessel + zeilenText + '$');
+          zeilenListe.Add(DataModule2.tblPersonen6Name.AsString + ' ' +
+            DataModule2.tblPersonen6Vornamen.AsString + sortierSchluessel + zeilenText + '$');
         end;
         //00557BA7-00557BA9: inc ebx / dec esi / jne 00557697 (naechster
         //Block). Das '$' steht am ENDE der Zeile; der spaetere
@@ -351,23 +351,23 @@ begin
         //00557BCF-00557BDC: zeilenText := zeilenListe.Strings[blockIndex] (Get vtbl+0C -> [ebp-8]).
         zeilenText := zeilenListe.Strings[blockIndex];
         //00557BDC-00557BE9: Table14.Append (DataModule2+0E0).
-        DataModule2.Table14.Append;
+        DataModule2.tblAusgabeZeilen.Append;
         //00557BEE-00557C05: zweites Get nach [ebp-0C4] fuer Pos('$').
         //00557C05-00557C33: Copy(zeilenListe[blockIndex], Pos('$',zeilenListe[blockIndex])+1, 19) -> [ebp-0C0]
         //(@LStrPos/@LStrCopy, versteckter Ergebniszeiger @[ebp-0C0]).
         //Da das '$' am Ende der Zeile steht (Teil 2d), ist das Ergebnis
         //fuer jede Zeile leer - Original-Quirk, bewusst nicht "korrigiert".
         //00557C38-00557C4D: Table14Nm.AsString := Copy(...) ([eax+1EC], vtbl+0B0).
-        DataModule2.Table14Nm.AsString := Copy(zeilenListe[blockIndex], Pos('$', zeilenListe[blockIndex]) + 1, 19);
+        DataModule2.tblAusgabeZeilenNm.AsString := Copy(zeilenListe[blockIndex], Pos('$', zeilenListe[blockIndex]) + 1, 19);
         //00557C53-00557C6A: Delete(zeilenText, Pos('$',zeilenText), 19) - entfernt das '$'.
         Delete(zeilenText, Pos('$', zeilenText), 19);
         //00557C6F-00557C86: Delete(zeilenText, Pos(#15,zeilenText), 9) - entfernt den
         //9-Zeichen-Datumsschluessel (#15 + J/M/T bzw. Platzhalter).
         Delete(zeilenText, Pos(#15, zeilenText), 9);
         //00557C8B-00557C9D: Table14Zeile.AsString := zeilenText ([eax+1E8], vtbl+0B0).
-        DataModule2.Table14Zeile.AsString := zeilenText;
+        DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
         //00557CA3-00557CB2: Table14.Post (vtbl+248).
-        DataModule2.Table14.Post;
+        DataModule2.tblAusgabeZeilen.Post;
         //00557CB8-00557CBA: inc ebx / dec esi / jne 00557BCF.
       end;
     finally
@@ -461,15 +461,15 @@ begin
   //die Schleife es nie zugewiesen hat (W1036 ist deshalb erwartet).
   try
     Screen.Cursor := crHourGlass;                  //00557EB6-00557EC1 (dx=0FFF5)
-    startNummer := DataModule2.Table1Nummer.AsInteger; //00557EC6-00557ED8 (vtbl+58)
+    startNummer := DataModule2.tblPersonenNummer.AsInteger; //00557EC6-00557ED8 (vtbl+58)
     gListenTitel := cmbListenart.Text + ' von ';      //00557EDA-00557EF8 (@LStrCat3)
     berufpart := '';                               //00557EFD-00557F00 (@LStrClr)
-    if Trim(DataModule2.Table1Beruf.AsString) <> '' then //00557F05-00557F29 (jbe 557F50)
-      berufpart := ', ' + DataModule2.Table1Beruf.AsString; //00557F2B-00557F4B
-    sub_00550BFC(DataModule2.Table1Name.AsString, nm); //00557F50-00557F6B
-    gUntertitel := nm + ' ' + DataModule2.Table1Vornamen.AsString +
-      berufpart + ' (' + DataModule2.Table1Gebjahr.AsString + ' - ' +
-      DataModule2.Table1Stjahr.AsString + ')';      //00557F70-00557FDC (@LStrCatN 9)
+    if Trim(DataModule2.tblPersonenBeruf.AsString) <> '' then //00557F05-00557F29 (jbe 557F50)
+      berufpart := ', ' + DataModule2.tblPersonenBeruf.AsString; //00557F2B-00557F4B
+    sub_00550BFC(DataModule2.tblPersonenName.AsString, nm); //00557F50-00557F6B
+    gUntertitel := nm + ' ' + DataModule2.tblPersonenVornamen.AsString +
+      berufpart + ' (' + DataModule2.tblPersonenGebjahr.AsString + ' - ' +
+      DataModule2.tblPersonenStjahr.AsString + ')';      //00557F70-00557FDC (@LStrCatN 9)
     gPersonenZaehler := 0;                            //00557FE1-00557FE3
     gStrWert19 := '';                           //00557FE8-00557FED
     gEheKetten := '';                           //00557FF2-00557FF7
@@ -488,19 +488,19 @@ begin
     gSortierteKekZeilen.Sorted := True;                  //00558085-0055808C
     gSortierteKekZeilen.Duplicates := dupIgnore;         //00558091-00558096 ([eax+1D])
     generationenAnzahl := StrToInt(edtGenerationen.Text);                   //0055809A-005580B3
-    DataModule2.Table8.Open;                       //005580B5-005580C2
-    DataModule2.Table8.IndexName := '';            //005580C7-005580D6 (xor edx)
-    DataModule2.Table9.Open;                       //005580DB-005580E8
-    DataModule2.Table9.IndexName := '';            //005580ED-005580FC
-    DataModule2.Table15.Open;                      //00558101-0055810E
-    DataModule2.Table15.IndexName := 'num';        //00558113-00558125
-    DataModule2.Table17.Open;                      //0055812A-00558137
-    DataModule2.Table17.IndexName := '';           //0055813C-0055814B
-    DataModule2.Table18.Open;                      //00558150-0055815D
-    DataModule2.Table18.IndexName := 'num';        //00558162-00558174
-    DataModule2.Table14.Close;                     //00558179-00558186
-    DataModule2.Table14.EmptyTable;                //0055818B-00558198
-    DataModule2.Table14.Open;                      //0055819D-005581AA
+    DataModule2.tblPersonen5.Open;                       //005580B5-005580C2
+    DataModule2.tblPersonen5.IndexName := '';            //005580C7-005580D6 (xor edx)
+    DataModule2.tblPersonen6.Open;                       //005580DB-005580E8
+    DataModule2.tblPersonen6.IndexName := '';            //005580ED-005580FC
+    DataModule2.tblEhen3.Open;                      //00558101-0055810E
+    DataModule2.tblEhen3.IndexName := 'num';        //00558113-00558125
+    DataModule2.tblPersonen7.Open;                      //0055812A-00558137
+    DataModule2.tblPersonen7.IndexName := '';           //0055813C-0055814B
+    DataModule2.tblEhen4.Open;                      //00558150-0055815D
+    DataModule2.tblEhen4.IndexName := 'num';        //00558162-00558174
+    DataModule2.tblAusgabeZeilen.Close;                     //00558179-00558186
+    DataModule2.tblAusgabeZeilen.EmptyTable;                //0055818B-00558198
+    DataModule2.tblAusgabeZeilen.Open;                      //0055819D-005581AA
     sub_00550AB8(startNummer, startnummerText);                     //005581AF-005581B4
     gStartNummerText := startnummerText;                           //005581B9-005581C1
     for blockIndex := 1 to generationenAnzahl do                           //005581C6-0055824C (test/jle, inc/dec/jne)
@@ -534,48 +534,48 @@ begin
     //f304 QRShape3, f308 QRBand3, f310 QRMemo1, f358 QRBand4, f350/354
     //QRDBText1/2, f368 QRLabel3); die Form16-Offsets (f34C SpeedButton3,
     //f350 SpeedButton6, f358 Button9, f35C Label5) stehen in Unit16.
-    Form15.QRMemo1.Enabled := True;                 //005582A2-005582AE (vtbl+64)
-    Form15.QRMemo1.Left := 5;                       //005582B1-005582BE
-    Form15.QRMemo1.Width := Form1.DBMemo1.Width;    //005582C3-005582D3 (Form1+408, +48 = Width)
-    Form15.QRMemo1.Font.Size := Form1.Memo1.Font.Size; //005582E0-00558307 (Form1+40C Memo1, +68 Font)
-    Form15.QRMemo1.Lines.Clear;                     //0055830C-0055831C (QRMemo+258, vtbl+44)
-    DataModule2.Table14.Open;                       //0055831F-0055832C
-    DataModule2.Table14.First;                      //00558331-0055833E
-    Form15.QuickRep1.DataSet := DataModule2.Table14; //00558343-00558363 (TQuickRep.SetDataSet)
+    Form15.qrmWert1.Enabled := True;                 //005582A2-005582AE (vtbl+64)
+    Form15.qrmWert1.Left := 5;                       //005582B1-005582BE
+    Form15.qrmWert1.Width := Form1.TextFrame.dbmKommentar.Width;    //005582C3-005582D3 (Form1+408, +48 = Width)
+    Form15.qrmWert1.Font.Size := Form1.BearbeitenFrame.memKommentar.Font.Size; //005582E0-00558307 (Form1+40C Memo1, +68 Font)
+    Form15.qrmWert1.Lines.Clear;                     //0055830C-0055831C (QRMemo+258, vtbl+44)
+    DataModule2.tblAusgabeZeilen.Open;                       //0055831F-0055832C
+    DataModule2.tblAusgabeZeilen.First;                      //00558331-0055833E
+    Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen; //00558343-00558363 (TQuickRep.SetDataSet)
     Form1.QRDefault;                                //0055835D-00558366
-    Form15.QRBand1.Height := $37;                   //00558369-00558376 (55)
-    Form15.QRBand3.Height := $14;                   //0055837B-00558388 (20)
-    Form15.QRBand4.Height := $18;                   //0055838D-0055839A (24)
-    Form15.QRShape1.Enabled := True;                //0055839F-005583AB (vtbl+64)
-    Form15.QRShape3.Enabled := True;                //005583AE-005583BA (vtbl+64)
-    Form15.QRLabel2.Visible := True;                //005583BD-005583C8
-    Form15.QRLabel2.Enabled := True;                //005583CC-005583D8 (vtbl+64)
-    Form15.QRShape3.Visible := True;                //005583DB-005583E6
-    Form15.QRLabel3.Caption := cmbListenart.Text;      //005583EA-0055840B (GetText -> [ebp-54])
-    Form15.QRDBText1.DataSet := DataModule2.Table14; //0055840B-00558420
-    Form15.QRDBText2.DataSet := DataModule2.Table14; //00558425-0055843A
-    Form15.QRDBText1.DataField := 'zeile';          //0055843F-0055844C (Literal 55871C)
-    Form15.QRDBText2.DataField := 'nm';             //00558451-0055845E (Literal 55872C)
-    Form15.QRDBText1.Font.Size := 10;               //00558463-00558473
-    Form15.QRDBText2.Font.Size := 10;               //00558478-00558488
-    Form15.QRDBText1.Alignment := taLeftJustify;    //0055848D-00558499 (vtbl+E0, edx=0)
-    Form15.QRDBText2.Alignment := taLeftJustify;    //0055849F-005584AB (vtbl+E0, edx=0)
-    Form15.QRDBText1.Left := $41;                   //005584B1-005584BE (65)
-    Form15.QRDBText1.Width := $280;                 //005584C3-005584D0 (640)
-    Form15.QRDBText1.Enabled := True;               //005584D5-005584E1 (vtbl+64)
-    Form15.QRDBText2.Enabled := True;               //005584E4-005584F0 (vtbl+64)
-    Form15.QRDBText2.Left := 10;                    //005584F3-00558500
-    Form15.QRDBText2.Width := 50;                   //00558505-00558512
-    Form15.QRMemo1.Lines.Clear;                     //00558517-00558527 (zweites Clear)
-    Form15.QRLabel1.Caption := gListenTitel;       //0055852A-00558538
+    Form15.qrbWert1.Height := $37;                   //00558369-00558376 (55)
+    Form15.qrbWert3.Height := $14;                   //0055837B-00558388 (20)
+    Form15.qrbWert4.Height := $18;                   //0055838D-0055839A (24)
+    Form15.qrsWert1.Enabled := True;                //0055839F-005583AB (vtbl+64)
+    Form15.qrsWert3.Enabled := True;                //005583AE-005583BA (vtbl+64)
+    Form15.qrlWert2.Visible := True;                //005583BD-005583C8
+    Form15.qrlWert2.Enabled := True;                //005583CC-005583D8 (vtbl+64)
+    Form15.qrsWert3.Visible := True;                //005583DB-005583E6
+    Form15.qrlWert3.Caption := cmbListenart.Text;      //005583EA-0055840B (GetText -> [ebp-54])
+    Form15.qrtWert1.DataSet := DataModule2.tblAusgabeZeilen; //0055840B-00558420
+    Form15.qrtWert2.DataSet := DataModule2.tblAusgabeZeilen; //00558425-0055843A
+    Form15.qrtWert1.DataField := 'zeile';          //0055843F-0055844C (Literal 55871C)
+    Form15.qrtWert2.DataField := 'nm';             //00558451-0055845E (Literal 55872C)
+    Form15.qrtWert1.Font.Size := 10;               //00558463-00558473
+    Form15.qrtWert2.Font.Size := 10;               //00558478-00558488
+    Form15.qrtWert1.Alignment := taLeftJustify;    //0055848D-00558499 (vtbl+E0, edx=0)
+    Form15.qrtWert2.Alignment := taLeftJustify;    //0055849F-005584AB (vtbl+E0, edx=0)
+    Form15.qrtWert1.Left := $41;                   //005584B1-005584BE (65)
+    Form15.qrtWert1.Width := $280;                 //005584C3-005584D0 (640)
+    Form15.qrtWert1.Enabled := True;               //005584D5-005584E1 (vtbl+64)
+    Form15.qrtWert2.Enabled := True;               //005584E4-005584F0 (vtbl+64)
+    Form15.qrtWert2.Left := 10;                    //005584F3-00558500
+    Form15.qrtWert2.Width := 50;                   //00558505-00558512
+    Form15.qrmWert1.Lines.Clear;                     //00558517-00558527 (zweites Clear)
+    Form15.qrlWert1.Caption := gListenTitel;       //0055852A-00558538
     if Trim(gUntertitel) <> '' then               //0055853D-00558550 (jbe 558567)
-      Form15.QRLabel2.Caption := gUntertitel;     //00558552-00558562
-    DataModule2.Table14.Open;                       //00558567-00558574
-    Form16.Label5.Visible := True;                  //00558579-00558588
-    Form16.Button9.Visible := True;                 //0055858D-0055859C
-    Form16.SpeedButton3.Visible := True;            //005585A1-005585B0
-    Form16.SpeedButton6.Visible := False;           //005585B5-005585C4 (xor edx)
-    Form15.QuickRep1.Page.Columns := 1;             //005585C9-005585DC (QuickRep+2BC, TQRPage.SetColumns)
+      Form15.qrlWert2.Caption := gUntertitel;     //00558552-00558562
+    DataModule2.tblAusgabeZeilen.Open;                       //00558567-00558574
+    Form16.lblSchriftart.Visible := True;                  //00558579-00558588
+    Form16.btnA.Visible := True;                 //0055858D-0055859C
+    Form16.sbtWert3.Visible := True;            //005585A1-005585B0
+    Form16.sbtWert6.Visible := False;           //005585B5-005585C4 (xor edx)
+    Form15.qrpWert1.Page.Columns := 1;             //005585C9-005585DC (QuickRep+2BC, TQRPage.SetColumns)
     gStrWert192 := cmbListenart.Text;                //005585E1-005585FA (GetText -> [ebp-5C], @LStrAsg)
   finally
     //00558607-00558663: Frame abbauen (xor eax / pop edx / pop ecx /
@@ -691,52 +691,52 @@ begin
     //00551424-0055144F: chkQuellen.GetChecked (ebx+2FC, vtbl+C4), test al;
     //je 005514AF ueberspringt den Qu.-Block. Quelle roh -> [ebp-10],
     //Trim -> [ebp-0C], cmp/jbe4: leer = Block aus.
-    if chkQuellen.Checked and (Trim(DataModule2.Table9Quelle.AsString) <> '') then
+    if chkQuellen.Checked and (Trim(DataModule2.tblPersonen6Quelle.AsString) <> '') then
     begin
       //00551457-005514A9: Table14.Append ([esi+0E0], vtbl+248 Post
       //später). CatN(3): Row := gvar + 'Qu.: ' (551F84) + Quelle;
       //SetAsString auf Table14Zeile ([esi+1E8], vtbl+0B0).
-      DataModule2.Table14.Append;
-      zeilenRest := zeilenText + 'Qu.: ' + DataModule2.Table9Quelle.AsString;
-      DataModule2.Table14Zeile.AsString := zeilenRest;
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Append;
+      zeilenRest := zeilenText + 'Qu.: ' + DataModule2.tblPersonen6Quelle.AsString;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenRest;
+      DataModule2.tblAusgabeZeilen.Post;
     end;
     //005514AF-005515F6: Geburts-Block. Gate: ja 005514F5 (05 je) wenn
     //Trim(Table9Gebjahr.AsString) <> '' ODER Trim(Table9Gebort) <> ''
     //(005514CE/005514EF); leer = Sprung hinter den Block (00551679).
-    feldText := Trim(DataModule2.Table9Gebjahr.AsString);
+    feldText := Trim(DataModule2.tblPersonen6Gebjahr.AsString);
     if feldText = '' then
-      feldText := Trim(DataModule2.Table9Gebort.AsString);
+      feldText := Trim(DataModule2.tblPersonen6Gebort.AsString);
     if feldText <> '' then
     begin
       //005514F5-005515EE: CatN(5): datumRoh := Gebtag (894) + '.' (551FA0) +
       //Gebmonat (898) + '.' + Gebjahr (89C); sub_00550DA0 normalisiert,
       //dann CatN(3): zeilenText := zeilenText + normalisiertes Datum.
-      tagText := DataModule2.Table9Gebtag.AsString;
-      monatText := DataModule2.Table9Gebmonat.AsString;
-      jahrText := DataModule2.Table9Gebjahr.AsString;
+      tagText := DataModule2.tblPersonen6Gebtag.AsString;
+      monatText := DataModule2.tblPersonen6Gebmonat.AsString;
+      jahrText := DataModule2.tblPersonen6Gebjahr.AsString;
       datumRoh := tagText + '.' + monatText + '.' + jahrText;               //00551508-0055154D
       sub_00550DA0(datumRoh, datumNormalisiert);                       //00551553-00551568
       zeilenText := zeilenText + datumNormalisiert;                                 //00551563 (CatN-3)
       //00551570-0055158B: CatN(3): zeilenText := zeilenText + ' ' (551FAC) + Gebort (8A0).
-      ortText := DataModule2.Table9Gebort.AsString;
+      ortText := DataModule2.tblPersonen6Gebort.AsString;
       zeilenText := zeilenText + ' ' + ortText;
       //00551590-005515D0: erneut chkQuellen; wenn Quelleg (8E0) <> '',
       //dann CatN(4): zeilenText := zeilenText + ' [' (551FB8) + Quelleg + ']'.
-      if chkQuellen.Checked and (Trim(DataModule2.Table9Quelleg.AsString) <> '') then
-        zeilenText := zeilenText + ' [' + DataModule2.Table9Quelleg.AsString + ']';
+      if chkQuellen.Checked and (Trim(DataModule2.tblPersonen6Quelleg.AsString) <> '') then
+        zeilenText := zeilenText + ' [' + DataModule2.tblPersonen6Quelleg.AsString + ']';
       //005515F0-005515FD: Table14.Append; 005515FF-00551609:
       //Table14Zeile.SetAsString(zeilenText) (Destination [ebp-8], vtbl+0B0).
-      DataModule2.Table14.Append;
-      DataModule2.Table14Zeile.AsString := zeilenText;
+      DataModule2.tblAusgabeZeilen.Append;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
       //00551610-0055161A: Table14.Post (vtbl+248).
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Post;
     end;
     //00551679-00551761: Tauf-Block. Gate: Trim(Taufjahr 8AC) <> '' oder
     //Trim(Taufort 8B0) <> '' (00551694 ja 005516BF; 005516B9 jbe 00551876).
-    feldText := Trim(DataModule2.Table9Taufjahr.AsString);
+    feldText := Trim(DataModule2.tblPersonen6Taufjahr.AsString);
     if feldText = '' then
-      feldText := Trim(DataModule2.Table9Taufort.AsString);
+      feldText := Trim(DataModule2.tblPersonen6Taufort.AsString);
     if feldText <> '' then
     begin
       //005516BF-0055171E: CatN(5): datumRoh := Tauftag (8A4) + '.' (551FA0) +
@@ -744,9 +744,9 @@ begin
       //Stapel-Aerzte (gNamensZeile, '~ ' 551FDC) duerfen hier NICHT rein;
       //der Compiler balanciert den Stack selbst. Der Compiler hat die
       //Literalen vorher fuer das Ergebnis [ebp-74] gepusht.
-      tagText := DataModule2.Table9Tauftag.AsString;
-      monatText := DataModule2.Table9Taufmonat.AsString;
-      jahrText := DataModule2.Table9Taufjahr.AsString;
+      tagText := DataModule2.tblPersonen6Tauftag.AsString;
+      monatText := DataModule2.tblPersonen6Taufmonat.AsString;
+      jahrText := DataModule2.tblPersonen6Taufjahr.AsString;
       datumRoh := tagText + '.' + monatText + '.' + jahrText;
       sub_00550DA0(datumRoh, datumNormalisiert);                     //00551720-0055172B
       //00551725-00551730: CatN(3) mit ueberbleibenden (nicht balancierten)
@@ -755,124 +755,124 @@ begin
       //nicht an die Geburtszeile angehaengt.)
       zeilenText := gNamensZeile + '~ ' + datumNormalisiert;
       //00551735-0055175E: CatN(3): zeilenText := zeilenText + ' ' (551FAC) + Taufort (8B0).
-      ortText := DataModule2.Table9Taufort.AsString;
+      ortText := DataModule2.tblPersonen6Taufort.AsString;
       zeilenText := zeilenText + ' ' + ortText;
       //00551763-005517D0: wenn chkQuellen und Trim(Quelle-let 8E4) <> '',
       //dann CatN(4): zeilenText := zeilenText + ' [' (551FB8) + Quelle-let + ']'.
-      if chkQuellen.Checked and (Trim(DataModule2.Table9Quellet.AsString) <> '') then
-        zeilenText := zeilenText + ' [' + DataModule2.Table9Quellet.AsString + ']';
+      if chkQuellen.Checked and (Trim(DataModule2.tblPersonen6Quellet.AsString) <> '') then
+        zeilenText := zeilenText + ' [' + DataModule2.tblPersonen6Quellet.AsString + ']';
       //005517D5-0055180F: Table14.Append + Zeile.SetAsString(zeilenText) + Post.
-      DataModule2.Table14.Append;
-      DataModule2.Table14Zeile.AsString := zeilenText;
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Append;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
+      DataModule2.tblAusgabeZeilen.Post;
       //00551805-00551873: wenn Trim(Taufort) <> '': gSortierteKekZeilen.Add(
       //  Taufort + #15 (551FD0) + gStrTextWert193 ) - Orts-Haenge-Gegner.
-      if Trim(DataModule2.Table9Taufort.AsString) <> '' then
-        gSortierteKekZeilen.Add(DataModule2.Table9Taufort.AsString + #15 + gStrTextWert193);
+      if Trim(DataModule2.tblPersonen6Taufort.AsString) <> '' then
+        gSortierteKekZeilen.Add(DataModule2.tblPersonen6Taufort.AsString + #15 + gStrTextWert193);
     end;
     //00551876-0055191A: Taufpatron-Block (chkTaufpaten, +318).
-    if chkTaufpaten.Checked and (Trim(DataModule2.Table9Taufpat.AsString) <> '') then
+    if chkTaufpaten.Checked and (Trim(DataModule2.tblPersonen6Taufpat.AsString) <> '') then
     begin
       //005518B9-0055191A: Table14.Append; CatN(3): zeilenRest := gvar +
       //'TP: ' (551FE8) + Taufpat; SetAsString; Post.
-      DataModule2.Table14.Append;
-      zeilenRest := gNamensZeile + 'TP: ' + DataModule2.Table9Taufpat.AsString;
-      DataModule2.Table14Zeile.AsString := zeilenRest;
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Append;
+      zeilenRest := gNamensZeile + 'TP: ' + DataModule2.tblPersonen6Taufpat.AsString;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenRest;
+      DataModule2.tblAusgabeZeilen.Post;
     end;
     //00551920-00551BA9: Sterbe-Block. Gate: Trim(Stjahr 8C4) <> '' oder
     //Trim(Stort 8C8) <> '' (Sonst jbe 00551BC5 - Ende des Blocks).
-    feldText := Trim(DataModule2.Table9Stjahr.AsString);
+    feldText := Trim(DataModule2.tblPersonen6Stjahr.AsString);
     if feldText = '' then
-      feldText := Trim(DataModule2.Table9Stort.AsString);
+      feldText := Trim(DataModule2.tblPersonen6Stort.AsString);
     if feldText <> '' then
     begin
       //0055197E-005519F4: CatN(5): datumRoh := Sttag (8BC) + '.' (551FA0) +
       //Stmonat (8C0) + '.' + Stjahr (8C4); danach sub_00550DA0 -> [datumNormalisiert]
       //und CatN(3) mit ueberbleibenden Pushes (gvar, '+ ' 551FF8):
       //zeilenText := gNamensZeile + '+ ' + datumNormalisiert. (Quirk: zeilenText wird neu aufgebaut.)
-      tagText := DataModule2.Table9Sttag.AsString;
-      monatText := DataModule2.Table9Stmonat.AsString;
-      jahrText := DataModule2.Table9Stjahr.AsString;
+      tagText := DataModule2.tblPersonen6Sttag.AsString;
+      monatText := DataModule2.tblPersonen6Stmonat.AsString;
+      jahrText := DataModule2.tblPersonen6Stjahr.AsString;
       datumRoh := tagText + '.' + monatText + '.' + jahrText;
       sub_00550DA0(datumRoh, datumNormalisiert);
       zeilenText := gNamensZeile + '+ ' + datumNormalisiert;
       //00551A12-00551A3B: CatN(3): zeilenText := zeilenText + ' ' (551FAC) + Stort (8C8).
-      ortText := DataModule2.Table9Stort.AsString;
+      ortText := DataModule2.tblPersonen6Stort.AsString;
       zeilenText := zeilenText + ' ' + ortText;
       //00551A40-00551AAD: wenn chkTodesursachen (+310) und Trim(Todesurs 8CC) <> '',
       //dann CatN(4): zeilenText := zeilenText + ' (' (552004) + Todesurs + ')' (552010).
-      if chkTodesursachen.Checked and (Trim(DataModule2.Table9Todesurs.AsString) <> '') then
-        zeilenText := zeilenText + ' (' + DataModule2.Table9Todesurs.AsString + ')';
+      if chkTodesursachen.Checked and (Trim(DataModule2.tblPersonen6Todesurs.AsString) <> '') then
+        zeilenText := zeilenText + ' (' + DataModule2.tblPersonen6Todesurs.AsString + ')';
       //00551AB2-00551B1F: wenn chkQuellen und Trim(Quelles 8E8) <> '',
       //dann CatN(4): zeilenText := zeilenText + ' [' + Quelles + ']'.
-      if chkQuellen.Checked and (Trim(DataModule2.Table9Quelles.AsString) <> '') then
-        zeilenText := zeilenText + ' [' + DataModule2.Table9Quelles.AsString + ']';
+      if chkQuellen.Checked and (Trim(DataModule2.tblPersonen6Quelles.AsString) <> '') then
+        zeilenText := zeilenText + ' [' + DataModule2.tblPersonen6Quelles.AsString + ']';
       //00551B24-00551B4E: Table14.Append + Zeile.SetAsString(zeilenText) + Post.
-      DataModule2.Table14.Append;
-      DataModule2.Table14Zeile.AsString := zeilenText;
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Append;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
+      DataModule2.tblAusgabeZeilen.Post;
       //00551B54-00551BC2: wenn Trim(Stort) <> '': gSortierteKekZeilen.Add(
       //  Stort + #15 (551FD0) + gStrTextWert193 ).
-      if Trim(DataModule2.Table9Stort.AsString) <> '' then
-        gSortierteKekZeilen.Add(DataModule2.Table9Stort.AsString + #15 + gStrTextWert193);
+      if Trim(DataModule2.tblPersonen6Stort.AsString) <> '' then
+        gSortierteKekZeilen.Add(DataModule2.tblPersonen6Stort.AsString + #15 + gStrTextWert193);
     end;
     //00551BC5-00551DF5: Beginn-Block. Gate: Trim(Begjahr 8D8) <> '' oder
     //Trim(Begort 8DC) <> '' (jbe 00551DF8 = ueber Table14-Kommentar-Block).
-    feldText := Trim(DataModule2.Table9Begjahr.AsString);
+    feldText := Trim(DataModule2.tblPersonen6Begjahr.AsString);
     if feldText = '' then
-      feldText := Trim(DataModule2.Table9Begort.AsString);
+      feldText := Trim(DataModule2.tblPersonen6Begort.AsString);
     if feldText <> '' then
     begin
       //00551C23-00551C9F: CatN(5): datumRoh := Begtag (8D0) + '.' + Begmonat
       //(8D4) + '.' + Begjahr (8D8); danach sub_00550DA0 -> datumNormalisiert, dann
       //CatN(3) mit uebriggebliebenen Pushes (gvar, '# ' 55201C):
       //zeilenText := gNamensZeile + '# ' + datumNormalisiert. (Neu-Aufbau-Quirk wie beim Sterbe-Block.)
-      tagText := DataModule2.Table9Begtag.AsString;
-      monatText := DataModule2.Table9Begmonat.AsString;
-      jahrText := DataModule2.Table9Begjahr.AsString;
+      tagText := DataModule2.tblPersonen6Begtag.AsString;
+      monatText := DataModule2.tblPersonen6Begmonat.AsString;
+      jahrText := DataModule2.tblPersonen6Begjahr.AsString;
       datumRoh := tagText + '.' + monatText + '.' + jahrText;
       sub_00550DA0(datumRoh, datumNormalisiert);
       zeilenText := gNamensZeile + '# ' + datumNormalisiert;
       //00551CB7-00551CE0: CatN(3): zeilenText := zeilenText + ' ' (551FAC) + Begort (8DC).
-      ortText := DataModule2.Table9Begort.AsString;
+      ortText := DataModule2.tblPersonen6Begort.AsString;
       zeilenText := zeilenText + ' ' + ortText;
       //00551CE5-00551D52: wenn chkQuellen und Trim(Quelle-b 8EC) <> '',
       //dann CatN(4): zeilenText := zeilenText + ' [' + Quelle-b + ']'.
-      if chkQuellen.Checked and (Trim(DataModule2.Table9Quelleb.AsString) <> '') then
-        zeilenText := zeilenText + ' [' + DataModule2.Table9Quelleb.AsString + ']';
+      if chkQuellen.Checked and (Trim(DataModule2.tblPersonen6Quelleb.AsString) <> '') then
+        zeilenText := zeilenText + ' [' + DataModule2.tblPersonen6Quelleb.AsString + ']';
       //00551D57-00551D81: Table14.Append + Zeile.SetAsString(zeilenText) + Post.
-      DataModule2.Table14.Append;
-      DataModule2.Table14Zeile.AsString := zeilenText;
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Append;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
+      DataModule2.tblAusgabeZeilen.Post;
       //00551D87-00551DF5: wenn Trim(Begort) <> '': gSortierteKekZeilen.Add(
       //  Begort + #15 (551FD0) + gStrTextWert193 ).
-      if Trim(DataModule2.Table9Begort.AsString) <> '' then
-        gSortierteKekZeilen.Add(DataModule2.Table9Begort.AsString + #15 + gStrTextWert193);
+      if Trim(DataModule2.tblPersonen6Begort.AsString) <> '' then
+        gSortierteKekZeilen.Add(DataModule2.tblPersonen6Begort.AsString + #15 + gStrTextWert193);
     end;
     //00551DF8-00551E9C: Lebensort-Block (chkLebensorte, +320).
-    if chkLebensorte.Checked and (Trim(DataModule2.Table9Lebensort.AsString) <> '') then
+    if chkLebensorte.Checked and (Trim(DataModule2.tblPersonen6Lebensort.AsString) <> '') then
     begin
       //00551E3B-00551E9C: Table14.Append; CatN(3): zeilenRest := gvar +
       //'lebt(e) in ' (552028) + Lebensort; SetAsString; Post.
-      DataModule2.Table14.Append;
-      zeilenRest := gNamensZeile + 'lebt(e) in ' + DataModule2.Table9Lebensort.AsString;
-      DataModule2.Table14Zeile.AsString := zeilenRest;
-      DataModule2.Table14.Post;
+      DataModule2.tblAusgabeZeilen.Append;
+      zeilenRest := gNamensZeile + 'lebt(e) in ' + DataModule2.tblPersonen6Lebensort.AsString;
+      DataModule2.tblAusgabeZeilenZeile.AsString := zeilenRest;
+      DataModule2.tblAusgabeZeilen.Post;
     end;
     //00551EA2-00551F27: Kommentar-Block (chkTexte, +304) - der einzige
     //Block, der ANR als Gate benutzt: if chkTexte AND Kommentar <> '' AND
     //ANR = 0, dann Append + Zeile := Kommentar (ohne Praefix gvar!) + Post.
-    feldWert := Trim(DataModule2.Table9Kommentar.AsString);
+    feldWert := Trim(DataModule2.tblPersonen6Kommentar.AsString);
     if chkTexte.Checked and (feldWert <> '') and (ANR = 0) then
     begin
-      DataModule2.Table14.Append;
-      DataModule2.Table14Zeile.AsString := DataModule2.Table9Kommentar.AsString; //00551EF4-00551F17
-      DataModule2.Table14.Post;                                                //00551F1D-00551F27
+      DataModule2.tblAusgabeZeilen.Append;
+      DataModule2.tblAusgabeZeilenZeile.AsString := DataModule2.tblPersonen6Kommentar.AsString; //00551EF4-00551F17
+      DataModule2.tblAusgabeZeilen.Post;                                                //00551F1D-00551F27
     end;
     //00551F2D-00551F48: Breite-Abgleich Form1: DBMemo1.Width := Memo1.Width
     //(im Original gelesen via [0061DBD4] = Unit1.Form1-Haengliger).
-    Form1.DBMemo1.Width := Form1.Memo1.Width;
+    Form1.TextFrame.dbmKommentar.Width := Form1.BearbeitenFrame.memKommentar.Width;
   finally
     //00551F4F-00551F79: Epilog - xor eax,eax / restore frames (mov fs:[eax]
     //aus dem alten edx, die gepushten Frame-Dinger revidieren) - der
@@ -888,7 +888,7 @@ begin
   { 005587E0: Beim Aufmachen des Dialogs wird die erste Auswahl in
     der ComboBox uebernommen und Table29 ohne Index eroeffnet. }
   cmbListenart.Text := cmbListenart.Items[0];
-  DataModule2.Table29.IndexName := '';
+  DataModule2.tblGedcomQuellen.IndexName := '';
 end;
 
 procedure TForm19.bbtFertigClick(Sender: TObject);
@@ -917,7 +917,7 @@ begin
     Koerper raeumt nur Strings -> leerer finally. }
   try
     //0055205C-00552069: Table13 (0CC) mit Index 'ort_'.
-    DataModule2.Table13.IndexName := 'ort_';          //00552069
+    DataModule2.tblOrte.IndexName := 'ort_';          //00552069
     satzZaehler := 0;                                      //[ebp-20]
     nummernIndex := 0;                                           //[ebp-24]
     personenNr := 1;                                          //[ebp-0C]
@@ -933,15 +933,15 @@ begin
       begin
         nummerBlock := Copy(gNummernKette, (nummernIndex - 1) * 6 + 1, 6); //005520CC
         personenNr := StrToInt(nummerBlock);                           //005520D4
-        DataModule2.Table9.FindKey([personenNr]);              //005520F3
+        DataModule2.tblPersonen6.FindKey([personenNr]);              //005520F3
         if gJahresFilter > 1 then                      //00552100
         begin
           filterText := jahrFilterText(gJahresFilter);    //00552138
-          DataModule2.Table9.Filter := filterText;        //0055214A
-          DataModule2.Table9.Filtered := True;         //0055215C
-          Form1.DBEdit1.Color := $FFFF;                //00552174 (7B4)
+          DataModule2.tblPersonen6.Filter := filterText;        //0055214A
+          DataModule2.tblPersonen6.Filtered := True;         //0055215C
+          Form1.AdresseFrame.dbeTelefon.Color := $FFFF;                //00552174 (7B4)
         end;
-        DataModule2.Table9.FindKey([personenNr]);              //00552190
+        DataModule2.tblPersonen6.FindKey([personenNr]);              //00552190
         //00552195-005521D3: chkAhnenschwund markiert Person mit '#'
         //im Suchstring gSuchKette.
         if chkAhnenschwund.Checked then                      //005521A5
@@ -952,38 +952,38 @@ begin
             //Trennzeilen in Table14 schreiben.
             if Pos(nummerBlock, gSuchKette) > 0 then
             begin
-              DataModule2.Table14.Append;              //005521E1
-              DataModule2.Table14Zeile.AsString := ' '; //005521F5
-              DataModule2.Table14.Post;                //00552205
+              DataModule2.tblAusgabeZeilen.Append;              //005521E1
+              DataModule2.tblAusgabeZeilenZeile.AsString := ' '; //005521F5
+              DataModule2.tblAusgabeZeilen.Post;                //00552205
             end;
         end;
         //0055220B-0055237F: Namenszeile aufbauen.
-        DataModule2.Table14.Append;                    //00552213
+        DataModule2.tblAusgabeZeilen.Append;                    //00552213
         zusatzText := '';                                 //0055221B
         if chkAndereSchreibweise.Checked and
-           (Trim(DataModule2.Table9Namex.AsString) <> '') then //00552230/[-51]
-          zusatzText := '[' + DataModule2.Table9Namex.AsString + '] '; //00552278
+           (Trim(DataModule2.tblPersonen6Namex.AsString) <> '') then //00552230/[-51]
+          zusatzText := '[' + DataModule2.tblPersonen6Namex.AsString + '] '; //00552278
         if chkGrossbuchstaben.Checked then                     //0055228D
         begin
-          sub_00550BFC(DataModule2.Table9Name.AsString, nameText); //005522A5
+          sub_00550BFC(DataModule2.tblPersonen6Name.AsString, nameText); //005522A5
           zeilenText := nameText + zusatzText + ' ' +
-            DataModule2.Table9Vornamen.AsString;       //005522D0 (@LStrCatN 4)
+            DataModule2.tblPersonen6Vornamen.AsString;       //005522D0 (@LStrCatN 4)
         end
         else
-          zeilenText := DataModule2.Table9Name.AsString + zusatzText + ' ' +
-            DataModule2.Table9Vornamen.AsString;       //0055230D
+          zeilenText := DataModule2.tblPersonen6Name.AsString + zusatzText + ' ' +
+            DataModule2.tblPersonen6Vornamen.AsString;       //0055230D
         //00552312-0055237F: ' s. ' + 6-stellige Nummer
         //aus dem Suchstring gSuchKette anhaengen.
         sub_00550AB8(personenNr, nummer6);
         zeilenText := zeilenText + ' s. ' + Copy(gSuchKette,
           Pos(nummer6, gSuchKette) + 7, 10); //0055236D
-        DataModule2.Table14Zeile.AsString := Trim(zeilenText); //0055237F
-        DataModule2.Table14.Post;
+        DataModule2.tblAusgabeZeilenZeile.AsString := Trim(zeilenText); //0055237F
+        DataModule2.tblAusgabeZeilen.Post;
         //00552385-005523DA: laufende Nummer in Nm (1EC)
         //schreiben und den Suchstring gSuchKette um '#'
         //und die formatierte Nummer ergaenzern.
-        DataModule2.Table14Nm.AsString := gStrTextWert192 + '.' + IntToStr(nummernIndex); //005523AF
-        DataModule2.Table14.Post;                       //005523D4
+        DataModule2.tblAusgabeZeilenNm.AsString := gStrTextWert192 + '.' + IntToStr(nummernIndex); //005523AF
+        DataModule2.tblAusgabeZeilen.Post;                       //005523D4
         satzZaehler := 1;                                    //[ebp-20]
         //005523E1-00552467: Suchstring mit '#' und der
         //10-stelligen Nummer (Format '%10s') erweitern.
@@ -992,226 +992,226 @@ begin
         gAktuellePersonNr := personenNr;                            //00552479
         if satzZaehler = 0 then
         begin
-          DataModule2.Table14.Append;                   //00552486
-          DataModule2.Table14Zeile.AsString := ' ';     //0055249A
-          DataModule2.Table14.Post;                     //005524AA
+          DataModule2.tblAusgabeZeilen.Append;                   //00552486
+          DataModule2.tblAusgabeZeilenZeile.AsString := ' ';     //0055249A
+          DataModule2.tblAusgabeZeilen.Post;                     //005524AA
         end;
         //005524B0-005525DA: Namenszeile (wie oben, aber
         //mit Nm/Zeile der fortlaufenden Nummer).
         zusatzText := '';                                  //005524B3
         if chkAndereSchreibweise.Checked and
-           (Trim(DataModule2.Table9Namex.AsString) <> '') then
-          zusatzText := '[' + DataModule2.Table9Namex.AsString + '] '; //00552522
+           (Trim(DataModule2.tblPersonen6Namex.AsString) <> '') then
+          zusatzText := '[' + DataModule2.tblPersonen6Namex.AsString + '] '; //00552522
         if chkGrossbuchstaben.Checked then
         begin
-          sub_00550BFC(DataModule2.Table9Name.AsString, nameText);
+          sub_00550BFC(DataModule2.tblPersonen6Name.AsString, nameText);
           zeilenText := nameText + ' ' + zusatzText +
-            DataModule2.Table9Vornamen.AsString;        //0055258C
+            DataModule2.tblPersonen6Vornamen.AsString;        //0055258C
         end
         else
-          zeilenText := DataModule2.Table9Name.AsString + ' ' + zusatzText +
-            DataModule2.Table9Vornamen.AsString;
-        DataModule2.Table14Zeile.AsString := Trim(zeilenText);
-        DataModule2.Table14.Post;
+          zeilenText := DataModule2.tblPersonen6Name.AsString + ' ' + zusatzText +
+            DataModule2.tblPersonen6Vornamen.AsString;
+        DataModule2.tblAusgabeZeilenZeile.AsString := Trim(zeilenText);
+        DataModule2.tblAusgabeZeilen.Post;
         //005525DA-005528F7: [ID: ...], [DS: ...], Religion,
         //Beruf und Geburts-/Tauf-/Sterbedaten der Person.
         zeilenText := '';
         if chkTexte.Checked and
-           (Trim(DataModule2.Table9IDNR.AsString) <> '') then
-          zeilenText := zeilenText + ' [ID: ' + DataModule2.Table9IDNR.AsString + ']'; //00552763
+           (Trim(DataModule2.tblPersonen6IDNR.AsString) <> '') then
+          zeilenText := zeilenText + ' [ID: ' + DataModule2.tblPersonen6IDNR.AsString + ']'; //00552763
         if chkBuergerorte.Checked then
           zeilenText := zeilenText + ' [DS: ' + IntToStr(personenNr) + ']';  //005527A8
         if chkBekenntnis.Checked and
-           (Trim(DataModule2.Table9Religion.AsString) <> '') then
-          zeilenText := zeilenText + ', ' + DataModule2.Table9Religion.AsString;
+           (Trim(DataModule2.tblPersonen6Religion.AsString) <> '') then
+          zeilenText := zeilenText + ', ' + DataModule2.tblPersonen6Religion.AsString;
         if chkTodesursachen.Checked and
-           (Trim(DataModule2.Table9Beruf.AsString) <> '') then
-          zeilenText := zeilenText + ', ' + DataModule2.Table9Beruf.AsString;
+           (Trim(DataModule2.tblPersonen6Beruf.AsString) <> '') then
+          zeilenText := zeilenText + ', ' + DataModule2.tblPersonen6Beruf.AsString;
         //00552900-005532FF: Vater/Mutter (Index 'vat'/'mut')
         //und Namgeb (005513EC) fuer Elternzeilen.
-        DataModule2.Table9.IndexName := 'vat';          //0055293F
-        if DataModule2.Table9.FindKey([personenNr]) then
-          Namgeb(DataModule2.Table9Vater.AsInteger);    //005528F7
-        DataModule2.Table9.IndexName := 'mut';          //00552987
-        if DataModule2.Table9.FindKey([personenNr]) then
-          Namgeb(DataModule2.Table9Mutter.AsInteger);   //00552AB2
-        DataModule2.Table9.IndexName := '';
-        DataModule2.Table9.FindKey([personenNr]);
+        DataModule2.tblPersonen6.IndexName := 'vat';          //0055293F
+        if DataModule2.tblPersonen6.FindKey([personenNr]) then
+          Namgeb(DataModule2.tblPersonen6Vater.AsInteger);    //005528F7
+        DataModule2.tblPersonen6.IndexName := 'mut';          //00552987
+        if DataModule2.tblPersonen6.FindKey([personenNr]) then
+          Namgeb(DataModule2.tblPersonen6Mutter.AsInteger);   //00552AB2
+        DataModule2.tblPersonen6.IndexName := '';
+        DataModule2.tblPersonen6.FindKey([personenNr]);
         //005532FF-00554C54: Ehen der Person aus Table15 (46C).
         //Je nach Verbind (49C) werden 'oo (S) ', 'oo ',
         //'oo (K) ' (HK), 'o-o ', 'o|o ' und 'oo : ' als
         //Zeilen in Table14 geschrieben, mit Datum, Ort,
         //Trauzeugen (TZ:) und Quellen in '[...]'.
         gNamensZeile := '';                            //00553406
-        if (Pos('Ehes', DataModule2.Table15Verbind.AsString) > 0) or
+        if (Pos('Ehes', DataModule2.tblEhen3Verbind.AsString) > 0) or
            chkNichtehelich.Checked then                       //00553430/00553442
         begin
-          DataModule2.Table14.Append;                   //00553450
-          DataModule2.Table14Zeile.AsString := ' ';     //00553464
-          DataModule2.Table14.Post;                     //00553474
+          DataModule2.tblAusgabeZeilen.Append;                   //00553450
+          DataModule2.tblAusgabeZeilenZeile.AsString := ' ';     //00553464
+          DataModule2.tblAusgabeZeilen.Post;                     //00553474
           //0055347A-005534AD: Suchstring um '*' und die
           //6-stellige Epnummer erweitern.
-          sub_00550AB8(DataModule2.Table15Epnum.AsInteger, nummer6);
+          sub_00550AB8(DataModule2.tblEhen3Epnum.AsInteger, nummer6);
           gEheKetten := gEheKetten + nummer6 + '*';    //005534AD
-          if (Trim(DataModule2.Table15Sajahr.AsString) <> '') or
-             (Trim(DataModule2.Table15Saort.AsString) <> '') then //0055350E/0055353B
+          if (Trim(DataModule2.tblEhen3Sajahr.AsString) <> '') or
+             (Trim(DataModule2.tblEhen3Saort.AsString) <> '') then //0055350E/0055353B
           begin
-            if Pos('Ehe', DataModule2.Table15Verbind.AsString) > 0 then
+            if Pos('Ehe', DataModule2.tblEhen3Verbind.AsString) > 0 then
             begin
               zusatzText := 'oo (S) ' +
-                datumAusFeldern(DataModule2.Table15Satag.AsString,
-                  DataModule2.Table15Samonat.AsString,
-                  DataModule2.Table15Sajahr.AsString) + ' ' +
-                DataModule2.Table15Saort.AsString;      //005535CC/005535DD
+                datumAusFeldern(DataModule2.tblEhen3Satag.AsString,
+                  DataModule2.tblEhen3Samonat.AsString,
+                  DataModule2.tblEhen3Sajahr.AsString) + ' ' +
+                DataModule2.tblEhen3Saort.AsString;      //005535CC/005535DD
               if chkHofname.Checked and
-                 (Trim(DataModule2.Table15Satrauz.AsString) <> '') then
+                 (Trim(DataModule2.tblEhen3Satrauz.AsString) <> '') then
                 zusatzText := zusatzText + ' [TZ: ' +
-                  DataModule2.Table15Satrauz.AsString + ']'; //0055385F
-              DataModule2.Table14Zeile.AsString := zusatzText;
-              DataModule2.Table14.Post;
+                  DataModule2.tblEhen3Satrauz.AsString + ']'; //0055385F
+              DataModule2.tblAusgabeZeilenZeile.AsString := zusatzText;
+              DataModule2.tblAusgabeZeilen.Post;
             end
             else
             begin
               //005538B3-00553E73: 'oo ' mit Tauf-/Geburtsdaten
               //des Ehepartners und Quellen.
               zusatzText := 'oo ' +
-                datumAusFeldern(DataModule2.Table15Satag.AsString,
-                  DataModule2.Table15Samonat.AsString,
-                  DataModule2.Table15Sajahr.AsString) + ' ' +
-                DataModule2.Table15Saort.AsString;
+                datumAusFeldern(DataModule2.tblEhen3Satag.AsString,
+                  DataModule2.tblEhen3Samonat.AsString,
+                  DataModule2.tblEhen3Sajahr.AsString) + ' ' +
+                DataModule2.tblEhen3Saort.AsString;
               if chkHofname.Checked and
-                 (Trim(DataModule2.Table15Satrauz.AsString) <> '') then
+                 (Trim(DataModule2.tblEhen3Satrauz.AsString) <> '') then
                 zusatzText := zusatzText + ' [TZ: ' +
-                  DataModule2.Table15Satrauz.AsString + ']'; //00553E14
-              DataModule2.Table14Zeile.AsString := zusatzText;
-              DataModule2.Table14.Post;
+                  DataModule2.tblEhen3Satrauz.AsString + ']'; //00553E14
+              DataModule2.tblAusgabeZeilenZeile.AsString := zusatzText;
+              DataModule2.tblAusgabeZeilen.Post;
             end;
           end;
           //00553E73-00554002: HK-Kennung -> 'oo (K) '.
-          if DataModule2.Table15Htag.AsString = 'HK' then //00553BAC
+          if DataModule2.tblEhen3Htag.AsString = 'HK' then //00553BAC
           begin
-            DataModule2.Table14.Append;
-            DataModule2.Table14Zeile.AsString := 'oo (K) ' +
-              datumAusFeldern(DataModule2.Table15Htag.AsString,
-                DataModule2.Table15Hmonat.AsString,
-                DataModule2.Table15Hjahr.AsString) + ' ' +
-              DataModule2.Table15Hort.AsString;          //00553B6A/00553D30
-            DataModule2.Table14.Post;
+            DataModule2.tblAusgabeZeilen.Append;
+            DataModule2.tblAusgabeZeilenZeile.AsString := 'oo (K) ' +
+              datumAusFeldern(DataModule2.tblEhen3Htag.AsString,
+                DataModule2.tblEhen3Hmonat.AsString,
+                DataModule2.tblEhen3Hjahr.AsString) + ' ' +
+              DataModule2.tblEhen3Hort.AsString;          //00553B6A/00553D30
+            DataModule2.tblAusgabeZeilen.Post;
           end
-          else if Trim(DataModule2.Table15Hjahr.AsString) <> '' then
+          else if Trim(DataModule2.tblEhen3Hjahr.AsString) <> '' then
           begin
-            DataModule2.Table14.Append;
-            DataModule2.Table14Zeile.AsString := 'oo ' +
-              DataModule2.Table15Hjahr.AsString + ' ' +
-              DataModule2.Table15Hort.AsString;          //00553BB6
-            DataModule2.Table14.Post;
+            DataModule2.tblAusgabeZeilen.Append;
+            DataModule2.tblAusgabeZeilenZeile.AsString := 'oo ' +
+              DataModule2.tblEhen3Hjahr.AsString + ' ' +
+              DataModule2.tblEhen3Hort.AsString;          //00553BB6
+            DataModule2.tblAusgabeZeilen.Post;
           end;
           //00553F50-00554002: Scheidung 'o-o ' und
           //getrennt 'o|o ' aus Schtag/Schmonat/Schjahr.
-          if Pos('geschieden', DataModule2.Table15Verbind.AsString) > 0 then
+          if Pos('geschieden', DataModule2.tblEhen3Verbind.AsString) > 0 then
           begin
-            DataModule2.Table14.Append;
-            DataModule2.Table14Zeile.AsString := 'o-o ' +
-              datumAusFeldern(DataModule2.Table15Schtag.AsString,
-                DataModule2.Table15Schmonat.AsString,
-                DataModule2.Table15Schjahr.AsString) + ' ' +
-              DataModule2.Table15Schort.AsString;        //00553F42/00553FCA
-            DataModule2.Table14.Post;
+            DataModule2.tblAusgabeZeilen.Append;
+            DataModule2.tblAusgabeZeilenZeile.AsString := 'o-o ' +
+              datumAusFeldern(DataModule2.tblEhen3Schtag.AsString,
+                DataModule2.tblEhen3Schmonat.AsString,
+                DataModule2.tblEhen3Schjahr.AsString) + ' ' +
+              DataModule2.tblEhen3Schort.AsString;        //00553F42/00553FCA
+            DataModule2.tblAusgabeZeilen.Post;
           end;
-          if Pos('getrennt', DataModule2.Table15Verbind.AsString) > 0 then
+          if Pos('getrennt', DataModule2.tblEhen3Verbind.AsString) > 0 then
           begin
-            DataModule2.Table14.Append;
-            DataModule2.Table14Zeile.AsString := 'o|o ' +
-              datumAusFeldern(DataModule2.Table15Schtag.AsString,
-                DataModule2.Table15Schmonat.AsString,
-                DataModule2.Table15Schjahr.AsString) + ' ' +
-              DataModule2.Table15Schort.AsString;        //00556019/00554261
-            DataModule2.Table14.Post;
+            DataModule2.tblAusgabeZeilen.Append;
+            DataModule2.tblAusgabeZeilenZeile.AsString := 'o|o ' +
+              datumAusFeldern(DataModule2.tblEhen3Schtag.AsString,
+                DataModule2.tblEhen3Schmonat.AsString,
+                DataModule2.tblEhen3Schjahr.AsString) + ' ' +
+              DataModule2.tblEhen3Schort.AsString;        //00556019/00554261
+            DataModule2.tblAusgabeZeilen.Post;
           end;
         end;
-        DataModule2.Table9.Next;                        //005532E5
+        DataModule2.tblPersonen6.Next;                        //005532E5
         //00554C22-0055673D: Stammliste (Stamm) - die Vorfahren
         //der Nachkommen werden mit '      '-eingerueckten
         //Ehe-/Geburtszeilen und 'Nichtehelich: ' ergaenzt.
-        DataModule2.Table9.FindKey([personenNr]);                //00554C3E
+        DataModule2.tblPersonen6.FindKey([personenNr]);                //00554C3E
         satzZaehler := 1;                                     //[ebp-20]
         gGenerationsText := '';                             //00554C4F
         //00554C59-00554D29: Ehepartner-Vergleich ueber
         //Vater/Mutter (7A8/7AC) und Table15Nummer (46C).
-        if (UpperCase(DataModule2.Table9Geschlecht.AsString) = 'M') then
+        if (UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M') then
         begin
-          DataModule2.Table9.IndexName := 'vat';        //00554D33
-          if DataModule2.Table9.FindKey([personenNr]) then
-            Namgeb(DataModule2.Table9Vater.AsInteger);  //00554DFC
+          DataModule2.tblPersonen6.IndexName := 'vat';        //00554D33
+          if DataModule2.tblPersonen6.FindKey([personenNr]) then
+            Namgeb(DataModule2.tblPersonen6Vater.AsInteger);  //00554DFC
         end
         else
         begin
-          DataModule2.Table9.IndexName := 'mut';        //00554D29
-          if DataModule2.Table9.FindKey([personenNr]) then
-            Namgeb(DataModule2.Table9Mutter.AsInteger);
+          DataModule2.tblPersonen6.IndexName := 'mut';        //00554D29
+          if DataModule2.tblPersonen6.FindKey([personenNr]) then
+            Namgeb(DataModule2.tblPersonen6Mutter.AsInteger);
         end;
-        DataModule2.Table9.IndexName := '';
-        DataModule2.Table9.FindKey([personenNr]);
+        DataModule2.tblPersonen6.IndexName := '';
+        DataModule2.tblPersonen6.FindKey([personenNr]);
         //00555466-0055553C: 'Stamm'-Index auf Table (0E0)
         //und Table (530) anwenden, danach Namgeb aufrufen.
-        DataModule2.Table14.IndexName := 'Stamm';        //0055549C
-        DataModule2.Table38.Open;                        //0055549C (entspr.)
+        DataModule2.tblAusgabeZeilen.IndexName := 'Stamm';        //0055549C
+        DataModule2.tblGedcomQuellenTitel.Open;                        //0055549C (entspr.)
         Namgeb(personenNr);                                      //00555466
         //005555E3-00555CAB: Ehen im Stamm-Modus mit
         //'oo (S) ', 'oo (K) ', 'oo ', 'o-o ', 'o|o ' und
         //'eingebrueckten' Varianten ('      oo (K) ' etc.).
-        if Pos('Ehes', DataModule2.Table15Verbind.AsString) > 0 then //005559E5
+        if Pos('Ehes', DataModule2.tblEhen3Verbind.AsString) > 0 then //005559E5
         begin
-          DataModule2.Table14.Append;
-          DataModule2.Table14Zeile.AsString := 'oo (S) ' +
-            datumAusFeldern(DataModule2.Table15Satag.AsString,
-              DataModule2.Table15Samonat.AsString,
-              DataModule2.Table15Sajahr.AsString) + ': ' +
-            DataModule2.Table15Saort.AsString;          //00555659/005555E3
-          DataModule2.Table14.Post;
+          DataModule2.tblAusgabeZeilen.Append;
+          DataModule2.tblAusgabeZeilenZeile.AsString := 'oo (S) ' +
+            datumAusFeldern(DataModule2.tblEhen3Satag.AsString,
+              DataModule2.tblEhen3Samonat.AsString,
+              DataModule2.tblEhen3Sajahr.AsString) + ': ' +
+            DataModule2.tblEhen3Saort.AsString;          //00555659/005555E3
+          DataModule2.tblAusgabeZeilen.Post;
         end;
-        if DataModule2.Table15Htag.AsString = 'HK' then //00555B6F
+        if DataModule2.tblEhen3Htag.AsString = 'HK' then //00555B6F
         begin
-          DataModule2.Table14.Append;
-          DataModule2.Table14Zeile.AsString := '      oo (K) ' +
-            DataModule2.Table15Hjahr.AsString + ': ' +
-            DataModule2.Table15Hort.AsString;           //00555AD0
-          DataModule2.Table14.Post;
+          DataModule2.tblAusgabeZeilen.Append;
+          DataModule2.tblAusgabeZeilenZeile.AsString := '      oo (K) ' +
+            DataModule2.tblEhen3Hjahr.AsString + ': ' +
+            DataModule2.tblEhen3Hort.AsString;           //00555AD0
+          DataModule2.tblAusgabeZeilen.Post;
         end;
-        if Pos('ande', DataModule2.Table15Verbind.AsString) > 0 then //00555E30
+        if Pos('ande', DataModule2.tblEhen3Verbind.AsString) > 0 then //00555E30
         begin
-          DataModule2.Table14.Append;
-          DataModule2.Table14Zeile.AsString := 'oo : ' +
-            DataModule2.Table15Hjahr.AsString + ' ' +
-            DataModule2.Table15Hort.AsString;           //00556398
-          DataModule2.Table14.Post;
+          DataModule2.tblAusgabeZeilen.Append;
+          DataModule2.tblAusgabeZeilenZeile.AsString := 'oo : ' +
+            DataModule2.tblEhen3Hjahr.AsString + ' ' +
+            DataModule2.tblEhen3Hort.AsString;           //00556398
+          DataModule2.tblAusgabeZeilen.Post;
         end;
-        if Pos('geschieden', DataModule2.Table15Verbind.AsString) > 0 then
+        if Pos('geschieden', DataModule2.tblEhen3Verbind.AsString) > 0 then
         begin
-          DataModule2.Table14.Append;
-          DataModule2.Table14Zeile.AsString := '      o-o ' +
-            datumAusFeldern(DataModule2.Table15Schtag.AsString,
-              DataModule2.Table15Schmonat.AsString,
-              DataModule2.Table15Schjahr.AsString) + ': ' +
-            DataModule2.Table15Schort.AsString;          //00555F17/00555F40
-          DataModule2.Table14.Post;
+          DataModule2.tblAusgabeZeilen.Append;
+          DataModule2.tblAusgabeZeilenZeile.AsString := '      o-o ' +
+            datumAusFeldern(DataModule2.tblEhen3Schtag.AsString,
+              DataModule2.tblEhen3Schmonat.AsString,
+              DataModule2.tblEhen3Schjahr.AsString) + ': ' +
+            DataModule2.tblEhen3Schort.AsString;          //00555F17/00555F40
+          DataModule2.tblAusgabeZeilen.Post;
         end;
         //00556947-00556FA1: 'Nichtehelich: ' mit Nummern aus
         //Table (98, Index 'num') und 'vat'/'mut'.
-        if Trim(DataModule2.Table9Namex.AsString) <> '' then
+        if Trim(DataModule2.tblPersonen6Namex.AsString) <> '' then
         begin
-          DataModule2.Table14.Append;
-          DataModule2.Table14Zeile.AsString := 'Nichtehelich: ' +
-            DataModule2.Table9Namex.AsString;           //00556947
-          DataModule2.Table14.Post;
+          DataModule2.tblAusgabeZeilen.Append;
+          DataModule2.tblAusgabeZeilenZeile.AsString := 'Nichtehelich: ' +
+            DataModule2.tblPersonen6Namex.AsString;           //00556947
+          DataModule2.tblAusgabeZeilen.Post;
         end;
-        DataModule2.Table9.IndexName := 'num';           //00556A20
-        DataModule2.Table9.FindKey([personenNr]);                //00556A20
-        DataModule2.Table9.IndexName := 'vat';           //00556AB3
-        if DataModule2.Table9.FindKey([personenNr]) then
-          Namgeb(DataModule2.Table9Vater.AsInteger);
-        DataModule2.Table9.IndexName := '';
-        DataModule2.Table9.FindKey([personenNr]);
+        DataModule2.tblPersonen6.IndexName := 'num';           //00556A20
+        DataModule2.tblPersonen6.FindKey([personenNr]);                //00556A20
+        DataModule2.tblPersonen6.IndexName := 'vat';           //00556AB3
+        if DataModule2.tblPersonen6.FindKey([personenNr]) then
+          Namgeb(DataModule2.tblPersonen6Vater.AsInteger);
+        DataModule2.tblPersonen6.IndexName := '';
+        DataModule2.tblPersonen6.FindKey([personenNr]);
         Inc(satzZaehler);
       end;
     end;

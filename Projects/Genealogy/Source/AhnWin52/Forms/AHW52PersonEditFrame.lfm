@@ -5,7 +5,7 @@ object AHW52PersonEditFrame: TAHW52PersonEditFrame
   Width = 1877
   ClientHeight = 1230
   ClientWidth = 1877
-  DesignTimePPI = 168
+  DesignTimePPI = 128
   Font.CharSet = ANSI_CHARSET
   Font.Color = clWindowText
   Font.Height = -16

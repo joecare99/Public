@@ -54,6 +54,9 @@ type
     procedure TestForm38FokoAbkuerzungenNamen;
     procedure TestForm3ImportExportNamen;
     procedure TestEventnamenFolgenElementnamen;
+    procedure TestKeineKryptischenKomponentennamen;
+    procedure TestFachlicheTabellennamen;
+    procedure TestKeineLegacyAliase;
   end;
 
 implementation
@@ -752,6 +755,334 @@ begin
     finally
       d.Free;
     end;
+  end;
+end;
+
+function IstKryptischerName(const AName: string): Boolean;
+const
+  alten: array[0..43] of string = (
+    'Label', 'Edit', 'Memo', 'Button', 'BitBtn', 'SpeedButton', 'CheckBox',
+    'RadioButton', 'ComboBox', 'Panel', 'Shape', 'StringGrid', 'ListBox',
+    'Image', 'Menu', 'PopupMenu', 'Table', 'Query', 'DataSource',
+    'ClientDataSet', 'Timer', 'SaveDialog', 'OpenDialog', 'PrintDialog',
+    'ProgressBar', 'UpDown', 'ScrollBar', 'PaintBox', 'WebBrowser',
+    'TabSheet', 'PageControl', 'RadioGroup', 'Bevel', 'MainMenu', 'MenuItem',
+    'DBEdit', 'DBComboBox', 'DBLookupComboBox', 'DBGrid', 'DBText', 'DBMemo',
+    'DBNavigator', 'DBCheckBox', 'DBRadioGroup');
+var
+  i, p: Integer;
+  rest: string;
+begin
+  Result := False;
+  for i := 0 to High(alten) do
+    if Copy(AName, 1, Length(alten[i])) = alten[i] then
+    begin
+      rest := Copy(AName, Length(alten[i]) + 1, MaxInt);
+      if (rest <> '') and TryStrToInt(rest, p) then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
+end;
+
+procedure TKomponentenNamenTests.TestKeineKryptischenKomponentennamen;
+const
+  fremd: array[0..9] of string = (
+    'QRAboutBox.dfm', 'QRCompEd.dfm', 'QRExprEditorForm.dfm',
+    'QRExpressionBuilder.dfm', 'QREnvironmentEditor.dfm',
+    'QRLabelEditorForm.dfm', 'QRStandardPreview.dfm',
+    'WPPDFPropertyForm.dfm', 'LoginDialog.dfm', 'PasswordDialog.dfm');
+var
+  pfad: string;
+  sr: TSearchRec;
+  d: TStringList;
+  i, j, p: Integer;
+  s, name: string;
+  istFremd: Boolean;
+begin
+  pfad := ExtractFilePath(ParamStr(0)) + '..\Forms\';
+  if FindFirst(pfad + '*.dfm', faAnyFile, sr) <> 0 then
+    Exit;
+  try
+    repeat
+      istFremd := False;
+      for i := 0 to High(fremd) do
+        if SameText(sr.Name, fremd[i]) then
+          istFremd := True;
+      if istFremd then
+        Continue;
+      d := TStringList.Create;
+      try
+        d.LoadFromFile(pfad + sr.Name);
+        for j := 0 to d.Count - 1 do
+        begin
+          s := Trim(d[j]);
+          if Copy(s, 1, 7) <> 'object ' then
+            Continue;
+          p := Pos(':', s);
+          if p <= 7 then
+            Continue;
+          name := Trim(Copy(s, 8, p - 8));
+          Check(False = IstKryptischerName(name),
+            Format('%s Zeile %d: kryptischer Name %s',
+              [sr.Name, j + 1, name]));
+        end;
+      finally
+        d.Free;
+      end;
+    until FindNext(sr) <> 0;
+  finally
+    FindClose(sr);
+  end;
+end;
+
+procedure TKomponentenNamenTests.TestFachlicheTabellennamen;
+const
+  erwartet: array[0..12] of string = (
+    'tblPersonen', 'tblEhen', 'tblOrte', 'tblNachnamen', 'tblNamenstage',
+    'tblAusgabeZeilen', 'tblNummernReserve', 'tblWeiterePersonen',
+    'tblVorfahren', 'tblAdoptionen', 'tblPaare', 'tblGedcomQuellen',
+    'tblBerufe');
+var
+  d, namen: TStringList;
+  s, name, cls: string;
+  i, p, tabellen, quellen, felder: Integer;
+begin
+  d := TStringList.Create;
+  namen := TStringList.Create;
+  try
+    d.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\Forms\Datenmodul.dfm');
+    tabellen := 0;
+    quellen := 0;
+    felder := 0;
+    for i := 0 to d.Count - 1 do
+    begin
+      s := Trim(d[i]);
+      if Copy(s, 1, 7) <> 'object ' then
+        Continue;
+      p := Pos(':', s);
+      if p <= 7 then
+        Continue;
+      name := Trim(Copy(s, 8, p - 8));
+      cls := Trim(Copy(s, p + 1, MaxInt));
+      if cls = 'TTable' then
+      begin
+        Inc(tabellen);
+        namen.Add(name);
+        Check(Copy(name, 1, 3) = 'tbl',
+          Format('TTable %s hat keinen tbl-Praefix', [name]));
+        Check(Pos('Wert', name) = 0,
+          Format('TTable %s trägt noch den Platzhalter "Wert"', [name]));
+      end
+      else if cls = 'TDataSource' then
+      begin
+        Inc(quellen);
+        Check(Copy(name, 1, 3) = 'dsc',
+          Format('TDataSource %s hat keinen dsc-Praefix', [name]));
+        Check(Pos('Wert', name) = 0,
+          Format('TDataSource %s trägt noch den Platzhalter "Wert"', [name]));
+      end
+      else if (Copy(cls, 1, 1) = 'T') and (Pos('Field', cls) > 0) then
+      begin
+        Inc(felder);
+        Check(Copy(name, 1, 3) = 'tbl',
+          Format('Feld %s hat keinen tbl-Praefix', [name]));
+        Check(Pos('Wert', name) = 0,
+          Format('Feld %s trägt noch den Platzhalter "Wert"', [name]));
+      end;
+    end;
+    CheckEquals(38, tabellen, '38 fachlich benannte BDE-Tabellen');
+    CheckEquals(38, quellen, '38 zugehörige DataSources');
+    Check(felder > 0, 'Feldkomponenten wurden mitbenannt');
+    for i := 0 to High(erwartet) do
+      Check(namen.IndexOf(erwartet[i]) >= 0,
+        'Tabelle ' + erwartet[i] + ' fehlt im Datenmodul');
+  finally
+    namen.Free;
+    d.Free;
+  end;
+end;
+
+function CodeText(const AQuell: string): string;
+var
+  i, n: Integer;
+begin
+  Result := AQuell;
+  n := Length(Result);
+  i := 1;
+  while i <= n do
+  begin
+    case Result[i] of
+      '''':
+        begin
+          Result[i] := ' ';
+          Inc(i);
+          while i <= n do
+          begin
+            if Result[i] = '''' then
+            begin
+              Result[i] := ' ';
+              if (i < n) and (Result[i + 1] = '''') then
+              begin
+                Result[i + 1] := ' ';
+                Inc(i, 2);
+                Continue;
+              end;
+              Inc(i);
+              Break;
+            end;
+            Result[i] := ' ';
+            Inc(i);
+          end;
+        end;
+      '/':
+        if (i < n) and (Result[i + 1] = '/') then
+        begin
+          while (i <= n) and (Result[i] <> #10) and (Result[i] <> #13) do
+          begin
+            Result[i] := ' ';
+            Inc(i);
+          end;
+        end
+        else
+          Inc(i);
+      '{':
+        begin
+          while (i <= n) and (Result[i] <> '}') do
+          begin
+            if (Result[i] <> #10) and (Result[i] <> #13) then
+              Result[i] := ' ';
+            Inc(i);
+          end;
+          if i <= n then
+          begin
+            Result[i] := ' ';
+            Inc(i);
+          end;
+        end;
+      '(':
+        if (i < n) and (Result[i + 1] = '*') then
+        begin
+          Result[i] := ' ';
+          Result[i + 1] := ' ';
+          Inc(i, 2);
+          while (i <= n) and
+                not ((Result[i] = '*') and (i < n) and (Result[i + 1] = ')')) do
+          begin
+            if (Result[i] <> #10) and (Result[i] <> #13) then
+              Result[i] := ' ';
+            Inc(i);
+          end;
+          if i <= n then
+          begin
+            Result[i] := ' ';
+            Result[i + 1] := ' ';
+            Inc(i, 2);
+          end;
+        end
+        else
+          Inc(i);
+    else
+      Inc(i);
+    end;
+  end;
+end;
+
+function HatForm1Alias(const ACode, AAlias: string): Boolean;
+var
+  rest, muster: string;
+  p, n: Integer;
+begin
+  Result := False;
+  muster := 'Form1.' + AAlias;
+  rest := ACode;
+  p := Pos(muster, rest);
+  while p > 0 do
+  begin
+    n := p + Length(muster);
+    if (n > Length(rest)) or
+       not (rest[n] in ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Delete(rest, 1, p);
+    p := Pos(muster, rest);
+  end;
+end;
+
+procedure TKomponentenNamenTests.TestKeineLegacyAliase;
+const
+  Aliase: array[0..139] of string = (
+    'Button1', 'ComboBox1', 'ComboBox10', 'ComboBox11', 'ComboBox12', 'ComboBox13',
+    'ComboBox14', 'ComboBox15', 'ComboBox16', 'ComboBox17', 'ComboBox18', 'ComboBox19',
+    'ComboBox2', 'ComboBox20', 'ComboBox21', 'ComboBox22', 'ComboBox23', 'ComboBox24',
+    'ComboBox25', 'ComboBox26', 'ComboBox3', 'ComboBox4', 'ComboBox5', 'ComboBox6',
+    'ComboBox7', 'ComboBox8', 'ComboBox9', 'DBCheckBox1', 'DBComboBox1', 'DBComboBox3',
+    'DBComboBox7', 'DBEdit1', 'DBEdit10', 'DBEdit12', 'DBEdit13', 'DBEdit14',
+    'DBEdit16', 'DBEdit17', 'DBEdit18', 'DBEdit19', 'DBEdit2', 'DBEdit20',
+    'DBEdit21', 'DBEdit22', 'DBEdit3', 'DBEdit32', 'DBEdit33', 'DBEdit35',
+    'DBEdit36', 'DBEdit37', 'DBEdit38', 'DBEdit39', 'DBEdit40', 'DBEdit41',
+    'DBEdit42', 'DBEdit43', 'DBEdit44', 'DBEdit45', 'DBEdit46', 'DBEdit47',
+    'DBEdit48', 'DBEdit49', 'DBEdit5', 'DBEdit50', 'DBEdit51', 'DBEdit52',
+    'DBEdit55', 'DBEdit56', 'DBEdit57', 'DBEdit61', 'DBEdit62', 'DBEdit63',
+    'DBEdit69', 'DBEdit7', 'DBEdit8', 'DBEdit9', 'DBGrid1', 'DBGrid2',
+    'DBGrid3', 'DBMemo1', 'DBNavigator1', 'DBText1', 'DBText2', 'Edit1',
+    'Edit10', 'Edit11', 'Edit12', 'Edit13', 'Edit14', 'Edit15',
+    'Edit16', 'Edit2', 'Edit3', 'Edit30', 'Edit31', 'Edit4',
+    'Edit5', 'Edit6', 'Edit7', 'Edit8', 'Edit9', 'FileListBox1',
+    'FileListBox2', 'Image1', 'Label10', 'Label11', 'Label12', 'Label18',
+    'Label19', 'Label20', 'Label22', 'Label23', 'Label24', 'Label25',
+    'Label3', 'Label35', 'Label44', 'Label45', 'Label46', 'Label47',
+    'Label48', 'Label49', 'Label5', 'Label6', 'Label64', 'Label67',
+    'Label69', 'Label7', 'Label70', 'Label71', 'Label79', 'Label8',
+    'Label81', 'Memo1', 'Panel1', 'StringGrid1', 'StringGrid2', 'StringGrid3',
+    'StringGrid5', 'UpDown1'
+  );
+var
+  daten: TStringList;
+  code, pfad: string;
+  i: Integer;
+  sr: TSearchRec;
+  ordner: array[0..3] of string;
+  o: Integer;
+begin
+  daten := TStringList.Create;
+  try
+    daten.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\Units\AHNHauptfenster.pas');
+    code := CodeText(daten.Text);
+    for i := Low(Aliase) to High(Aliase) do
+    begin
+      Check(Pos(' ' + Aliase[i] + ': T', code) = 0,
+        'Alias-Deklaration ' + Aliase[i] + ' steht noch im Host');
+      Check(Pos(' ' + Aliase[i] + ' := ', code) = 0,
+        'Alias-Zuweisung ' + Aliase[i] + ' steht noch im Host');
+    end;
+
+    ordner[0] := 'Units';
+    ordner[1] := 'ViewModels';
+    ordner[2] := 'Tests';
+    ordner[3] := 'tools';
+    for o := Low(ordner) to High(ordner) do
+    begin
+      pfad := ExtractFilePath(ParamStr(0)) + '..\' + ordner[o] + '\*.pas';
+      if FindFirst(pfad, faAnyFile, sr) <> 0 then
+        Continue;
+      try
+        repeat
+          daten.LoadFromFile(ExtractFilePath(ParamStr(0)) + '..\' + ordner[o] + '\' + sr.Name);
+          code := CodeText(daten.Text);
+          for i := Low(Aliase) to High(Aliase) do
+            Check(not HatForm1Alias(code, Aliase[i]),
+              'Form1.' + Aliase[i] + ' steht noch in ' + sr.Name);
+        until FindNext(sr) <> 0;
+      finally
+        FindClose(sr);
+      end;
+    end;
+  finally
+    daten.Free;
   end;
 end;
 

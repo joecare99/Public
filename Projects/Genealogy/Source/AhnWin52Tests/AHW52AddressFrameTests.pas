@@ -1,6 +1,7 @@
 unit AHW52AddressFrameTests;
 
 {$mode objfpc}{$H+}
+{$codepage utf8}
 
 interface
 
@@ -11,6 +12,7 @@ type
   TTestAHW52AddressFrame = class(TTestCase)
   published
     procedure TestMainFormStreamsAddressFrameAndPreservesBindings;
+    procedure TestReadOnlyHostHidesLegacyInputs;
   end;
 
 implementation
@@ -75,6 +77,35 @@ begin
       mainForm.TabSheet8.OnEnter = @addressFrame.TabSheet8Enter);
   finally
     mainForm.Free;
+  end;
+end;
+
+procedure TTestAHW52AddressFrame.TestReadOnlyHostHidesLegacyInputs;
+var
+  MainForm: TForm1;
+  Frame: TAHW52AddressFrame;
+  View: TMemo;
+begin
+  Application.Initialize;
+  MainForm := TForm1.Create(nil);
+  try
+    Frame := MainForm.AddressFrame;
+    MainForm.OnActivate := nil;
+    MainForm.Show;
+    MainForm.PageControl1.ActivePage := MainForm.TabSheet8;
+    Application.ProcessMessages;
+    MainForm.ActiveControl := Frame.DBEdit64;
+    AssertTrue(MainForm.ActiveControl = Frame.DBEdit64);
+    Frame.BindReadOnlySelection(nil, nil);
+    View := Frame.FindComponent('ReadOnlyPersonAddress') as TMemo;
+    AssertNotNull(View);
+    AssertTrue(View.ReadOnly);
+    AssertFalse(Frame.Panel2.Visible);
+    AssertFalse(Frame.Panel2.Enabled);
+    AssertTrue(Pos('nicht verfügbar', View.Text) > 0);
+    MainForm.Hide;
+  finally
+    MainForm.Free;
   end;
 end;
 

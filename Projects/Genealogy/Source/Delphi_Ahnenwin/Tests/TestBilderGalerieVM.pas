@@ -179,9 +179,9 @@ var
 begin
   ErzeugeJpeg('b7a.jpg', clRed);
   FKontext.Melden(Self, FTemp, 7, 'CARE', 'Joe');
-  CheckEquals('CARE Joe', FFrame.Label72.Caption,
+  CheckEquals('CARE Joe', FFrame.lblWert72.Caption,
     'VM baut den Ueberschriftentext, View setzt Label72');
-  bild := FFrame.FindComponent('Image2') as TImage;
+  bild := FFrame.FindComponent('imgGalerie') as TImage;
   Check(bild.Visible, 'Bild a ist im Slot 2 sichtbar');
   CheckEquals(FBilder + 'b7a.jpg', bild.Hint);
 end;
@@ -196,10 +196,10 @@ begin
   ErzeugeJpeg('b7b.jpg', clBlue);
   FKontext.Melden(Self, FTemp, 7, 'CARE', 'Joe');
   FFrageAntwort := True;
-  bildA := TImage(FFrame.FindComponent('Image2')).Hint;
-  bildB := TImage(FFrame.FindComponent('Image3')).Hint;
-  FFrame.BildAngeklickt(FFrame.FindComponent('Image2'));
-  FFrame.BildAngeklickt(FFrame.FindComponent('Image3'));
+  bildA := TImage(FFrame.FindComponent('imgGalerie')).Hint;
+  bildB := TImage(FFrame.FindComponent('imgWert3')).Hint;
+  FFrame.BildAngeklickt(FFrame.FindComponent('imgGalerie'));
+  FFrame.BildAngeklickt(FFrame.FindComponent('imgWert3'));
   CheckEquals(1, FFrageAnzahl, 'genau eine Ja/Nein-Frage');
   CheckEquals('Bild 1 und Bild 2 vertauschen ?', FFrageText);
   CheckEquals(1, FAnzeigeAnzahl, 'ein Image1-Refresh');
@@ -207,8 +207,8 @@ begin
   Check(FFrame = TObject(FAnzeigeSender), 'Sender bleibt der Frame');
   CheckEquals(bildB, dateiB, 'Dateien unveraendert benannt');
   CheckTrue(FileExists(dateiA) and FileExists(dateiB));
-  CheckEquals('', FFrame.Label98.Caption, 'Auswahl nach dem Tausch leer');
-  CheckEquals('', FFrame.Label94.Caption, 'Auswahl nach dem Tausch leer');
+  CheckEquals('', FFrame.lblWert98.Caption, 'Auswahl nach dem Tausch leer');
+  CheckEquals('', FFrame.lblWert94.Caption, 'Auswahl nach dem Tausch leer');
 end;
 
 procedure TBilderGalerieVMTests.TestViewModelBestelltSichVorDestroyAb;

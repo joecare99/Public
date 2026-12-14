@@ -20,7 +20,7 @@ object Form9: TForm9
   OnShow = FormShow
   PixelsPerInch = 96
   TextHeight = 13
-  object Label1: TLabel
+  object lblAHNENWIN51: TLabel
     Left = 24
     Top = 64
     Width = 146
@@ -33,7 +33,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Image1: TImage
+  object imgPersonenbild: TImage
     Left = 237
     Top = 16
     Width = 177
@@ -2992,7 +2992,7 @@ object Form9: TForm9
       0000}
     Stretch = True
   end
-  object Label2: TLabel
+  object lblWert2: TLabel
     Left = 26
     Top = 121
     Width = 20
@@ -3005,7 +3005,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Label3: TLabel
+  object lblDrHeribertReitmeier: TLabel
     Left = 26
     Top = 149
     Width = 124
@@ -3018,7 +3018,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Label4: TLabel
+  object lblPerlacherStr122e: TLabel
     Left = 26
     Top = 173
     Width = 115
@@ -3031,7 +3031,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Label5: TLabel
+  object lblD81539M252nchen: TLabel
     Left = 26
     Top = 197
     Width = 105
@@ -3044,7 +3044,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Label7: TLabel
+  object lblEmailReitmeierHeriberttonlin: TLabel
     Left = 26
     Top = 245
     Width = 215
@@ -3057,7 +3057,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Image2: TImage
+  object imgGalerie: TImage
     Left = 25
     Top = 15
     Width = 32
@@ -3090,7 +3090,7 @@ object Form9: TForm9
       00000000}
     Stretch = True
   end
-  object Label9: TLabel
+  object lblWert9: TLabel
     Left = 27
     Top = 280
     Width = 38
@@ -3103,7 +3103,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Label10: TLabel
+  object lblWert10: TLabel
     Left = 27
     Top = 304
     Width = 45
@@ -3116,13 +3116,13 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Shape1: TShape
+  object shpWert1: TShape
     Left = 27
     Top = 269
     Width = 387
     Height = 1
   end
-  object Label8: TLabel
+  object lblAusgabev03112000: TLabel
     Left = 25
     Top = 91
     Width = 138
@@ -3135,7 +3135,7 @@ object Form9: TForm9
     Font.Style = []
     ParentFont = False
   end
-  object Timer1: TTimer
+  object tmrWert1: TTimer
     Interval = 5000
     Left = 408
     Top = 256

@@ -67,7 +67,7 @@ begin
     Check(Assigned(Form1.BilderGalerie), 'Galerie-Frame ist in Form1 gestreamt');
     CheckEquals(31, Form1.BilderGalerie.ComponentCount,
       'Frame enthaelt 25 Bildslots und sechs Labels');
-    Check(Form1.BilderGalerie.FindComponent('Image26') <> nil,
+    Check(Form1.BilderGalerie.FindComponent('imgWert26') <> nil,
       'letzter Bildslot wird aus Frame-DFM geladen');
   end;
 end;
