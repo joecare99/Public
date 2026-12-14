@@ -1,5 +1,21 @@
 # Testing and Evidence Policy
 
+AW52-0042's test-only wrapper refuses a competing SQLDB commit under the family
+lock, then injects a handled failure before stage building. The lock is
+released, both transactions remain active and the family is unchanged. The
+second transaction can commit or roll back; the first can retry only while its
+snapshot remains unchanged, or roll back. Both index modes, reopened rows and
+indexes, four family images, locks and full inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test is outside the project commit.
+No concurrent-process, crash-recovery or production-write guarantee is implied.
+
+Before this publisher-test extension, a staged-counter type mismatch and stale
+rollback index comparison were corrected in the external component tree. Its
+full FPC 3.2.2 `-B -Cr` suite then passed on Windows/Linux: 178 cases, five
+optional fixture skips each. Those external changes are not in the project
+commit. No application build or real tenant was tested.
+
 AW52-0042's test-only stage-builder wrapper attempts a second, already staged
 SQLDB commit while the first publisher holds the family lock. It is refused;
 the first publication succeeds, and the second retry conflicts until rollback.
