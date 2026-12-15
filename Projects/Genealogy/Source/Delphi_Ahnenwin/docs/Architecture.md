@@ -93,6 +93,24 @@ calculated maximum path length of 72 characters. Declaration and event
 checks found no discrepancies. The complete live register and descendant-list
 workflows and printing were not tested; QuickReport preview remains unimplemented.
 
+The duplicate-entry report setup in
+`TPersonenlistenAnsichtPort.BereiteBerichtVor` now delegates to
+`TForm15.RichteMehrfacheintraegeBerichtEin`. It retains the common list setup
+followed by the single-column layout, font and field adjustments, including
+the unconditional subtitle assignment and repeated dataset unbinding.
+Preview controls and the later dataset open remain in their prior positions.
+The global report form is now read once rather than for each assignment;
+reentrant form replacement and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks the resulting bindings and layout on a streamed
+form with an inactive synthetic dataset, including empty-subtitle reuse.
+In an isolated source and fixture copy, `tests.cmd` passed 304 DUnit and 49
+golden tests, and `build.cmd` succeeded with Delphi 9. The golden tenant used
+a private temporary directory with a calculated maximum path length of 72
+characters. Declaration and event checks found no discrepancies. The complete
+live duplicate-entry report and printing workflow was not tested; QuickReport
+preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

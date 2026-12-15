@@ -71,6 +71,8 @@ type
       const AUeberschrift, ATitel, AUntertitel: string);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
+    procedure RichteMehrfacheintraegeBerichtEin(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure RichteGlobaleSucheEin(ADataSet: TDataSet);
@@ -351,6 +353,22 @@ begin
   qrbWert1.Height := 30;
   qrsWert3.AutoSize := True;
   { Die QuickReport-Kompatibilitaetsschicht implementiert keine Vorschau. }
+end;
+
+procedure TForm15.RichteMehrfacheintraegeBerichtEin(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  RichteListenberichtEin(ADataSet, ATitel, AUntertitel);
+  qrpWert1.Page.Columns := 1;
+  qrlWert2.Caption := AUntertitel;
+  qrtWert1.Font.Name := 'Arial';
+  qrtWert2.Font.Name := 'Arial';
+  qrtWert1.Font.Size := 10;
+  qrtWert2.DataSet := nil;
+  qrtWert1.Left := 10;
+  qrtWert1.Width := 258;
+  qrtWert2.Left := 0;
+  qrtWert2.Width := 0;
 end;
 
 procedure TForm15.BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;

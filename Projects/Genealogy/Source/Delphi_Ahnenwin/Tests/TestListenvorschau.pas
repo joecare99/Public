@@ -36,6 +36,7 @@ type
     procedure TestNachfahrenlistenMemoVorDatenzugriff;
     procedure TestNachfahrenlistenLayoutUndUntertitel;
     procedure TestListenschriftUndWerkzeuge;
+    procedure TestMehrfacheintraegeBericht;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -453,6 +454,49 @@ begin
     Check(Vorschau.btnA3.Visible);
   finally
     Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestMehrfacheintraegeBericht;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
+    Bericht.qrpWert1.Page.Columns := 3;
+    Bericht.qrtWert1.Font.Name := 'Courier New';
+    Bericht.qrtWert2.Font.Name := 'Courier New';
+    Bericht.qrtWert1.Font.Size := 15;
+    Bericht.qrtWert2.Font.Size := 13;
+    Bericht.qrtWert2.DataSet := FDaten;
+    Bericht.RichteMehrfacheintraegeBerichtEin(FDaten, 'Mehrfacheintraege',
+      '(Name, Vorname, Beruf gleich.)');
+    Check(not FDaten.Active);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    CheckEquals('zeile', Bericht.qrtWert1.DataField);
+    Check(Bericht.qrtWert2.DataSet = nil);
+    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
+    CheckEquals(1, Bericht.qrpWert1.Page.Columns);
+    CheckEquals('Mehrfacheintraege', Bericht.qrlWert1.Caption);
+    CheckEquals('Mehrfacheintraege', Bericht.qrlWert3.Caption);
+    CheckEquals('(Name, Vorname, Beruf gleich.)', Bericht.qrlWert2.Caption);
+    CheckEquals('Arial', Bericht.qrtWert1.Font.Name);
+    CheckEquals('Arial', Bericht.qrtWert2.Font.Name);
+    CheckEquals(10, Bericht.qrtWert1.Font.Size);
+    CheckEquals(13, Bericht.qrtWert2.Font.Size);
+    CheckEquals(10, Bericht.qrtWert1.Left);
+    CheckEquals(258, Bericht.qrtWert1.Width);
+    CheckEquals(0, Bericht.qrtWert2.Left);
+    CheckEquals(0, Bericht.qrtWert2.Width);
+
+    Bericht.RichteMehrfacheintraegeBerichtEin(FDaten, 'Neuer Titel', '');
+    CheckEquals('', Bericht.qrlWert2.Caption);
+    CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
+  finally
+    Bericht.Free;
   end;
 end;
 

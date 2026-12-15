@@ -187,17 +187,8 @@ begin
   Form1.QRDefault;
   titel := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
   untertitel := '(Name, Vorname' + ADuplikatFilter + ' gleich.)';
-  Form15.RichteListenberichtEin(DataModule2.tblAusgabeZeilen, titel, untertitel);
-  Form15.qrpWert1.Page.Columns := 1;
-  Form15.qrlWert2.Caption := untertitel;
-  Form15.qrtWert1.Font.Name := 'Arial';
-  Form15.qrtWert2.Font.Name := 'Arial';
-  Form15.qrtWert1.Font.Size := 10;
-  Form15.qrtWert2.DataSet := nil;
-  Form15.qrtWert1.Left := 10;
-  Form15.qrtWert1.Width := 258;
-  Form15.qrtWert2.Left := 0;
-  Form15.qrtWert2.Width := 0;
+  Form15.RichteMehrfacheintraegeBerichtEin(
+    DataModule2.tblAusgabeZeilen, titel, untertitel);
 end;
 
 procedure PersonenlisteDruckbefehlAusfuehren(
