@@ -59,6 +59,9 @@ type
     procedure BereiteOFBBerichtskopfVor(const ATitel, AUeberschrift: string);
     procedure BindeOFBBerichtsdaten(ADataSet: TDataSet;
       ATextgroessenModus: TOFBTextgroessenModus);
+    procedure BereiteSpitzbasisBerichtVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string; ABasisAhnen: Boolean);
+    procedure FinalisiereSpitzbasisBericht;
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -161,6 +164,41 @@ begin
   qrtWert2.Font.Size := 9;
   PByte(Integer(qrtWert1) + $0E0)^ := 0;
   qrtWert2.Enabled := True;
+end;
+
+procedure TForm15.BereiteSpitzbasisBerichtVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string; ABasisAhnen: Boolean);
+begin
+  qrmWert1.Lines.Clear;
+  qrpWert1.DataSet := ADataSet;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert2.DataSet := ADataSet;
+  qrtWert1.DataField := 'namvorn';
+  qrtWert2.DataField := 'kn';
+  qrtWert1.Alignment := taLeftJustify;
+  qrtWert2.Alignment := taRightJustify;
+  qrtWert1.AutoSize := True;
+  qrtWert1.Font.Size := 8;
+  qrtWert2.Font.Size := 8;
+  qrtWert1.Left := 55;
+  qrtWert1.Width := 700;
+  qrtWert2.Left := 10;
+  qrtWert2.Width := 40;
+  qrlWert1.Caption := ATitel;
+  qrbWert1.Height := 32;
+  if ABasisAhnen then
+    qrlWert3.Caption := 'Basis-Ahnen'
+  else
+    qrlWert3.Caption := 'Spitzen-Ahnen';
+  if AUntertitel <> '' then
+    qrlWert2.Caption := AUntertitel;
+  qrpWert1.Page.Columns := 1;
+end;
+
+procedure TForm15.FinalisiereSpitzbasisBericht;
+begin
+  qrtWert1.Font.Size := 10;
+  qrtWert2.Font.Size := 10;
 end;
 
 procedure TForm15.SetzeBerichtstandard;

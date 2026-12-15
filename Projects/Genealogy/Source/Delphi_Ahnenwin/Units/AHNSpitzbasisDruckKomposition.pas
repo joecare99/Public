@@ -182,36 +182,13 @@ procedure TSpitzbasisAnsichtPort.BereiteBerichtVor(AArt: TSpitzbasisArt);
 begin
   Form16.ZeigeListenwerkzeuge;
   Form1.QRDefault;
-  Form15.qrmWert1.Lines.Clear;
-  Form15.qrpWert1.DataSet := DataModule2.tblAlphabetListe;
-  Form15.qrtWert1.DataSet := DataModule2.tblAlphabetListe;
-  Form15.qrtWert2.DataSet := DataModule2.tblAlphabetListe;
-  Form15.qrtWert1.DataField := 'namvorn';
-  Form15.qrtWert2.DataField := 'kn';
-  Form15.qrtWert1.Alignment := taLeftJustify;
-  Form15.qrtWert2.Alignment := taRightJustify;
-  Form15.qrtWert1.AutoSize := True;
-  Form15.qrtWert1.Font.Size := 8;
-  Form15.qrtWert2.Font.Size := 8;
-  Form15.qrtWert1.Left := 55;
-  Form15.qrtWert1.Width := 700;
-  Form15.qrtWert2.Left := 10;
-  Form15.qrtWert2.Width := 40;
-  Form15.qrlWert1.Caption := gStrWert1;
-  Form15.qrbWert1.Height := 32;
-  if AArt = sbaBasisAhnen then
-    Form15.qrlWert3.Caption := 'Basis-Ahnen'
-  else
-    Form15.qrlWert3.Caption := 'Spitzen-Ahnen';
-  if gUntertitel <> '' then
-    Form15.qrlWert2.Caption := gUntertitel;
-  Form15.qrpWert1.Page.Columns := 1;
+  Form15.BereiteSpitzbasisBerichtVor(DataModule2.tblAlphabetListe,
+    gStrWert1, gUntertitel, AArt = sbaBasisAhnen);
 end;
 
 procedure TSpitzbasisAnsichtPort.FinalisiereBericht;
 begin
-  Form15.qrtWert1.Font.Size := 10;
-  Form15.qrtWert2.Font.Size := 10;
+  Form15.FinalisiereSpitzbasisBericht;
 end;
 
 procedure SpitzbasisDruckbefehlAusfuehren(AArt: TSpitzbasisArt);

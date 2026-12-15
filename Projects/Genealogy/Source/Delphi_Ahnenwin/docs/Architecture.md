@@ -26,6 +26,21 @@ distinction. `TestListenvorschau` checks both modes with synthetic datasets.
 `tests.cmd` passed 297 DUnit and 49 golden tests. These tests do not execute
 the complete OFB workflow or its native title dialog.
 
+The Spitzen-/Basisahnen composition port now delegates report control setup
+and final font sizing to `TForm15.BereiteSpitzbasisBerichtVor` and
+`TForm15.FinalisiereSpitzbasisBericht`. The service still prepares the report
+before opening its data and finalizes it afterwards. An empty subtitle leaves
+the previous caption intact, while whitespace is applied. The arguments are
+evaluated before the form method runs, rather than reading global values at
+each former assignment; reentrant changes and exceptional cases are not
+covered by this refactoring.
+
+`TestSpitzbasisDruck` checks both heading variants, bindings, layout, subtitle
+handling and final font sizes on a streamed form with a synthetic dataset.
+`tests.cmd` passed 298 DUnit and 49 golden tests, and `build.cmd` succeeded
+with Delphi 9. The full live Spitzen-/Basisahnen report and printing workflow
+were not tested; QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
