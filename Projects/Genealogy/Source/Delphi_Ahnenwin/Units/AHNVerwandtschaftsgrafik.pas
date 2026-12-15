@@ -13,7 +13,7 @@ unit AHNVerwandtschaftsgrafik;
 interface
 
 uses
-  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, WPPDFR1, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, Graphics;
+  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, WPPDFR1, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, Graphics, AHNDialogDienst;
 
 type
   TForm13 = class(TForm)
@@ -2382,6 +2382,8 @@ var
   DrawUsedY: Integer;    //005733E3 [ebp-14]
   DrawStep: Integer;     //005733E6 [ebp-18]
   DrawFlag: Boolean;     //005736D8 [ebp-1]
+  pdfPfad: string;       { vom SaveDialog gewaehlter PDF-Zielpfad }
+  pdfDialog: TSaveDialog;
 
   procedure WritePage; //0057316C (verschachtelt), [ebp+8] = sbtPDF-Kontext
   var
@@ -2429,12 +2431,23 @@ begin
     0.63-Faktor (Zoom), bereiten den PDF-Drucker je nach Aufrufmodus
     vor und fertig die Seite(n) in pdfDrucker.Canvas. Danach Zoom
     zuruecksetzen und Form13.Refresh. }
+  { Der PDF-Export fragt jetzt vor dem Zeichnen nach dem Zielpfad. Der
+    Vorschlag entspricht dem bisherigen festen Namen des jeweiligen Modus. }
+  pdfDialog := TSaveDialog.Create(nil);
+  try
+    pdfPfad := PdfZielPfad(DialogDienst, pdfDialog,
+      PdfVorschlagDateiname(gModus));
+  finally
+    pdfDialog.Free;
+  end;
+  if pdfPfad = '' then
+    Exit;
   gIntWert137 := 0;
   ZoomSave := gGrafikSkala;
   if gModus = 'Vorgr1' then                     //00573480-91
   begin
     gGrafikSkala := 0.63;                              //00573493
-    pdfDrucker.Filename := 'VGr1.pdf';               //005734B0
+    pdfDrucker.Filename := pdfPfad;                  //005734B0
     vr1;                                                //005734C8
     PageTotal := (gIntWert137 + 1) *                  //005734CD-F8
       (gIntWert1322 * gIntWert135 + gChartYAbstand +
@@ -2443,7 +2456,7 @@ begin
   else if gModus = 'Vorgr2' then                //00573502-13
   begin
     gGrafikSkala := 0.63;                              //00573515
-    pdfDrucker.Filename := 'VGr2.pdf';               //00573532
+    pdfDrucker.Filename := pdfPfad;                  //00573532
     Vr2;                                                //0057354A
     PageTotal := (gIntWert1322 * gIntWert135 +       //0057354F-78
       gChartYAbstand + gIntWert135 + gIntWert1316) *
@@ -2452,7 +2465,7 @@ begin
   else if gModus = 'Nachgr1' then               //00573580-91
   begin
     gGrafikSkala := 0.63;                              //00573593
-    pdfDrucker.Filename := 'NGr1.pdf';               //005735B0
+    pdfDrucker.Filename := pdfPfad;                  //005735B0
     nr1;                                                //005735C8
     PageTotal := (gIntWert137 + 1) *                  //005735CD-F8
       (gIntWert1322 * gIntWert135 + gChartYAbstand +
@@ -2461,7 +2474,7 @@ begin
   else if gModus = 'Nachgr2' then               //005735FF-10
   begin
     gGrafikSkala := 0.63;                              //00573612
-    pdfDrucker.Filename := 'NGr2.pdf';               //0057362F
+    pdfDrucker.Filename := pdfPfad;                  //0057362F
     nr2;                                                //00573647
     PageTotal := (gIntWert1322 * gIntWert135 +       //0057364C-75
       gChartYAbstand + gIntWert135 + gIntWert1316) *

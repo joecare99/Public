@@ -13,7 +13,7 @@ unit AHNDruckvorschau;
 interface
 
 uses
-  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, Graphics, AHNGlobals;
+  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, Graphics, AHNGlobals, AHNDialogDienst;
 
 type
   TForm16 = class(TForm)
@@ -588,13 +588,24 @@ procedure TForm16.sbtPDFClick(Sender: TObject);
 var
   s_pdf: AnsiString;
   c: TCanvas;
+  pdfDialog: TSaveDialog;
 begin
   { (0055E2E8) Alle bersichtsseiten als PDF-Datei unter dem Namen des
     laufenden Registers ausgeben. Der PDF-Drucker bekommt den Datei-
     namen, die Reportseite wird unsichtbar geschaltet, die Seiten
     werden einzeln gerendert und am Ende wird die Reportseite wieder
     angezeigt und in der Vorschau angezeigt. }
-  s_pdf := gModus + '.pdf';
+  { Wie bei der Grafikausgabe wird das Ziel jetzt im SaveDialog gewaehlt;
+    der Vorschlag bleibt der bisherige Dateiname <Modus>.pdf. }
+  pdfDialog := TSaveDialog.Create(nil);
+  try
+    s_pdf := AnsiString(PdfZielPfad(DialogDienst, pdfDialog,
+      PdfVorschlagDateiname(gModus)));
+  finally
+    pdfDialog.Free;
+  end;
+  if s_pdf = '' then
+    Exit;
   Zaehler := 0;
   { Rekonstruktion: Der QuickReport-Renderpfad der Original-DLL ist nicht
     vorhanden. Stattdessen schreibt die WPPDFR2-Kompatibilitaetsschicht
