@@ -5724,18 +5724,8 @@ begin
     DataModule2.tblAusgabeZeilen.First;                           //0060BB08
     Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen;     //0060BB45 ([eax+2F0])
     QRDefault;                                           //0060BB4F
-    Form15.qrlWert1.Height := 55;                        //0060BB66 ([+2F4])
-    Form15.qrlWert3.Height := 20;                        //0060BB7D ([+308])
-    Form15.qrbWert1.Height := 24;                         //0060BB94 ([+358])
-    Form15.qrtWert1.AutoStretch := True;                //0060BBA8 ([+300])
-    Form15.qrtWert2.AutoStretch := True;                //0060BBBE ([+304])
-    Form15.qrlWert2.Visible := True;                     //0060BBD0 ([+2FC])
-    Form15.qrlWert2.AutoStretch := True;                 //0060BBE6
-    Form15.qrtWert2.Visible := True;                    //0060BBF8 ([+304])
-    Form15.qrlWert3.Caption := DetailsFrame.cmbWert1.Text;           //0060BC24 ([+368])
-    Form15.qrlWert1.Caption := gListenTitel;            //0060BE78 ([+2F8])
-    if Trim(gUntertitel) <> '' then
-      Form15.qrlWert2.Caption := gUntertitel;          //0060BE27 ([+2FC])
+    Form15.RichteVorfahrenlisteEin(
+      DetailsFrame.cmbWert1.Text, gListenTitel, gUntertitel);
     DataModule2.tblAusgabeZeilen.Open;                            //0060BE39
     Form16.btnA3.Visible := True;                      //0060BE4D ([+35C])
     Form16.btnA.Visible := True;                      //0060BE61 ([+358])

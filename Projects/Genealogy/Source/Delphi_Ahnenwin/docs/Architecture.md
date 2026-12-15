@@ -216,6 +216,26 @@ characters. Declaration and event checks found no discrepancies. The test
 does not execute the full live Familienblatt text-report path or printing;
 QuickReport preview remains unimplemented.
 
+The report-layout cluster in `TForm1.Vorlist` now delegates to
+`TForm15.RichteVorfahrenlisteEin`. It retains the original label and band
+heights, visibility and stretching settings, and title assignment order.
+The intermediate heading from the details frame is still assigned and later
+replaced with `Vorfahren` at the original call site. Empty or whitespace-only
+subtitles preserve the previous caption; nonempty subtitles remain untrimmed.
+Dataset binding, `QRDefault`, reopening, preview controls and final report
+settings remain in place. Form and title arguments are resolved before the
+extracted method runs; reentrant changes and exceptional intermediate states
+were not tested.
+
+`TestListenvorschau` checks layout and subtitle reuse on a streamed form with
+an inactive synthetic dataset, including untouched memo content, column
+count, bindings and enabled states. In an isolated source and fixture copy,
+`tests.cmd` passed 309 DUnit and 51 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant directory was at most 72 characters
+and its longest fixture file path at most 83 characters. Declaration and event
+checks found no discrepancies. The complete live ancestor-list workflow and
+printing were not tested; QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

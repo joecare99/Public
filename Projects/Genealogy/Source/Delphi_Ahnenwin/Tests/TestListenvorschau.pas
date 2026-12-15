@@ -35,6 +35,7 @@ type
     procedure TestRegisterlayoutVarianten;
     procedure TestNachfahrenlistenMemoVorDatenzugriff;
     procedure TestNachfahrenlistenLayoutUndUntertitel;
+    procedure TestVorfahrenlistenLayoutUndUntertitel;
     procedure TestListenschriftUndWerkzeuge;
     procedure TestFamilienblattVorschauwerkzeuge;
     procedure TestMehrfacheintraegeBericht;
@@ -421,6 +422,60 @@ begin
     Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '  Inhalt  ');
     CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
     Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '');
+    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestVorfahrenlistenLayoutUndUntertitel;
+var
+  Bericht: TForm15;
+begin
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrpWert1.DataSet := FDaten;
+    Bericht.qrtWert1.DataSet := FDaten;
+    Bericht.qrpWert1.Page.Columns := 3;
+    Bericht.qrmWert1.Lines.Add('Bereits gefuellter Text');
+    Bericht.qrbWert3.Height := 91;
+    Bericht.qrlWert2.Caption := 'Vorher';
+    Bericht.qrlWert2.Visible := False;
+    Bericht.qrlWert2.Enabled := False;
+    Bericht.qrlWert2.AutoStretch := False;
+    Bericht.qrtWert1.Visible := False;
+    Bericht.qrtWert1.AutoStretch := False;
+    Bericht.qrtWert2.Visible := False;
+    Bericht.qrtWert2.Enabled := False;
+    Bericht.qrtWert2.AutoStretch := False;
+
+    Bericht.RichteVorfahrenlisteEin('Zwischentitel', 'Titel', '');
+    CheckEquals(55, Bericht.qrlWert1.Height);
+    CheckEquals(20, Bericht.qrlWert3.Height);
+    CheckEquals(24, Bericht.qrbWert1.Height);
+    Check(Bericht.qrtWert1.AutoStretch and Bericht.qrtWert2.AutoStretch);
+    Check(Bericht.qrlWert2.Visible and Bericht.qrlWert2.AutoStretch);
+    Check(Bericht.qrtWert2.Visible);
+    CheckEquals('Zwischentitel', Bericht.qrlWert3.Caption);
+    CheckEquals('Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
+    Check(not Bericht.qrlWert2.Enabled and not Bericht.qrtWert2.Enabled);
+    Check(not Bericht.qrtWert1.Visible);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    Check(not FDaten.Active);
+    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
+    CheckEquals(91, Bericht.qrbWert3.Height);
+    CheckEquals(1, Bericht.qrmWert1.Lines.Count);
+    CheckEquals('Bereits gefuellter Text', Bericht.qrmWert1.Lines[0]);
+
+    Bericht.RichteVorfahrenlisteEin('Neue Auswahl', 'Neuer Titel', '   ');
+    CheckEquals('Neue Auswahl', Bericht.qrlWert3.Caption);
+    CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
+    Bericht.RichteVorfahrenlisteEin('Auswahl', 'Titel', '  Inhalt  ');
+    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
+    Bericht.RichteVorfahrenlisteEin('Auswahl', 'Titel', '');
     CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
   finally
     Bericht.Free;

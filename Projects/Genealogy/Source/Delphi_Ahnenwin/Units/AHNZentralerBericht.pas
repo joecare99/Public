@@ -69,6 +69,8 @@ type
     procedure BereiteNachfahrenlistenMemoVor(AMemoBreite, ASchriftgroesse: Integer);
     procedure RichteNachfahrenlisteEin(ADataSet: TDataSet;
       const AUeberschrift, ATitel, AUntertitel: string);
+    procedure RichteVorfahrenlisteEin(const AUeberschrift, ATitel,
+      AUntertitel: string);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure RichteMehrfacheintraegeBerichtEin(ADataSet: TDataSet;
@@ -330,6 +332,23 @@ begin
   qrtWert14.Visible := False;
   qrtWert15.Visible := False;
   qrlWert2.Caption := '';
+end;
+
+procedure TForm15.RichteVorfahrenlisteEin(const AUeberschrift, ATitel,
+  AUntertitel: string);
+begin
+  qrlWert1.Height := 55;                            //0060BB66
+  qrlWert3.Height := 20;                            //0060BB7D
+  qrbWert1.Height := 24;                            //0060BB94
+  qrtWert1.AutoStretch := True;                     //0060BBA8
+  qrtWert2.AutoStretch := True;                     //0060BBBE
+  qrlWert2.Visible := True;                         //0060BBD0
+  qrlWert2.AutoStretch := True;                      //0060BBE6
+  qrtWert2.Visible := True;                         //0060BBF8
+  qrlWert3.Caption := AUeberschrift;                //0060BC24
+  qrlWert1.Caption := ATitel;                       //0060BE78
+  if Trim(AUntertitel) <> '' then
+    qrlWert2.Caption := AUntertitel;                //0060BE27
 end;
 
 procedure TForm15.RichteListenberichtEin(ADataSet: TDataSet;
