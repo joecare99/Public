@@ -319,6 +319,24 @@ path at 83 characters. Declaration and event checks found no discrepancies.
 The live ancestor-list workflow and printing were not tested; QuickReport
 preview remains unimplemented.
 
+The Tiny-Tafel preview-control changes now belong to
+`TForm16.VerbergeTinyTafelVorschauwerkzeuge` and
+`TForm16.ZeigeTinyTafelVorschauwerkzeuge`. They retain their original order
+around the report changes: the latter shows only two of the three controls,
+leaving `sbtWert1` hidden. It does not restore prior visibility or introduce
+exception cleanup. The global preview form is resolved once per grouped
+call; reentrant replacement and exceptional intermediate states were not
+tested.
+
+`TestListenvorschau` checks both phases on the streamed form, including the
+hidden control, unchanged enabled states, unrelated controls and reuse. In an
+isolated source and fixture copy, `tests.cmd` passed 316 DUnit and 51 golden
+tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant path,
+including its trailing separator, was bounded at 72 characters and its longest
+fixture path at 83 characters. Declaration and event checks found no
+discrepancies. The live Tiny-Tafel workflow and printing were not tested;
+QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

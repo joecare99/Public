@@ -407,9 +407,7 @@ begin
     Form15.qrpWert1.Page.Columns := 1;                //0054F240
     //0054F245-0054F288: Hilfscontrols ausblenden.
     Form15.qrsWert3.Hide;                              //0054F252
-    Form16.btnA.Hide;                               //0054F264 (+358)
-    Form16.sbtWert1.Hide;                          //0054F276 (+350)
-    Form16.lblSchriftart.Hide;                                //0054F288 (+35C)
+    Form16.VerbergeTinyTafelVorschauwerkzeuge;          //0054F264-0054F288
     //0054F28D-0054F2A8: OnPreview auf Form1.showpreview; die
     //Kompatibilitaetsschicht kennt weder Event noch Preview-Methode.
     { Form15.QuickRep1.OnPreview := Form1.showpreview }
@@ -420,8 +418,7 @@ begin
     //ausgeblendet (Original-Quirk).
     Form15.qrbWert1.Height := 37;                       //0054F2CF
     Form15.qrsWert3.Show;                              //0054F2E1
-    Form16.btnA.Show;                               //0054F2F3
-    Form16.lblSchriftart.Show;                                //0054F305
+    Form16.ZeigeTinyTafelVorschauwerkzeuge;             //0054F2F3-0054F305
   finally
     //0054F30A-0054F440: aeusserer Frame-Abbau (xor eax / 3x pop /
     //mov fs:[eax],edx), Resume-Push 54F43B. Der aeussere

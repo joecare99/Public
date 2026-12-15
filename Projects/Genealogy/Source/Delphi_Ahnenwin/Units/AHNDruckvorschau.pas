@@ -95,6 +95,8 @@ type
     procedure BereiteGlobaleSucheVorschauVor;
     procedure BereiteFamilienblattVorschauVor;
     procedure BereiteVorfahrenlistenVorschauVor;
+    procedure VerbergeTinyTafelVorschauwerkzeuge;
+    procedure ZeigeTinyTafelVorschauwerkzeuge;
   end;
 
 var
@@ -149,6 +151,19 @@ begin
   SetzeVorschaustandard;               //0060BE4D-0060BE61
   btnWert2.Visible := True;            //0060BE75
   btnWert1.Visible := False;           //0060BE89
+end;
+
+procedure TForm16.VerbergeTinyTafelVorschauwerkzeuge;
+begin
+  btnA.Hide;                           //0054F264
+  sbtWert1.Hide;                       //0054F276
+  lblSchriftart.Hide;                  //0054F288
+end;
+
+procedure TForm16.ZeigeTinyTafelVorschauwerkzeuge;
+begin
+  btnA.Show;                           //0054F2F3
+  lblSchriftart.Show;                  //0054F305
 end;
 
 { The method bodies of this unit are reconstructed from the IDR

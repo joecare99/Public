@@ -41,6 +41,7 @@ type
     procedure TestVorfahrenlistenVorschauwerkzeuge;
     procedure TestMehrfacheintraegeBericht;
     procedure TestTinyTafelBericht;
+    procedure TestTinyTafelVorschauwerkzeuge;
     procedure TestFamilienblattTextmemoVorDatenzugriff;
     procedure TestFamilienblattTextbericht;
   end;
@@ -694,6 +695,49 @@ begin
     CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
   finally
     Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestTinyTafelVorschauwerkzeuge;
+var
+  Vorschau: TForm16;
+begin
+  Vorschau := TForm16.Create(nil);
+  try
+    Vorschau.btnA.Visible := True;
+    Vorschau.sbtWert1.Visible := True;
+    Vorschau.lblSchriftart.Visible := True;
+    Vorschau.btnA.Enabled := False;
+    Vorschau.sbtWert1.Enabled := False;
+    Vorschau.lblSchriftart.Enabled := False;
+    Vorschau.btnA3.Visible := False;
+    Vorschau.sbtWert3.Visible := True;
+    Vorschau.lblWert2.Caption := 'Vorher';
+
+    Vorschau.VerbergeTinyTafelVorschauwerkzeuge;
+    Check(not Vorschau.btnA.Visible);
+    Check(not Vorschau.sbtWert1.Visible);
+    Check(not Vorschau.lblSchriftart.Visible);
+    Check(not Vorschau.btnA.Enabled and not Vorschau.sbtWert1.Enabled);
+    Check(not Vorschau.lblSchriftart.Enabled);
+    Check(not Vorschau.btnA3.Visible and Vorschau.sbtWert3.Visible);
+    CheckEquals('Vorher', Vorschau.lblWert2.Caption);
+
+    Vorschau.ZeigeTinyTafelVorschauwerkzeuge;
+    Check(Vorschau.btnA.Visible and Vorschau.lblSchriftart.Visible);
+    Check(not Vorschau.sbtWert1.Visible);
+    Check(not Vorschau.btnA.Enabled and not Vorschau.sbtWert1.Enabled);
+    Check(not Vorschau.lblSchriftart.Enabled);
+    Check(not Vorschau.btnA3.Visible and Vorschau.sbtWert3.Visible);
+
+    Vorschau.sbtWert1.Visible := True;
+    Vorschau.VerbergeTinyTafelVorschauwerkzeuge;
+    Vorschau.ZeigeTinyTafelVorschauwerkzeuge;
+    Check(Vorschau.btnA.Visible and Vorschau.lblSchriftart.Visible);
+    Check(not Vorschau.sbtWert1.Visible);
+    CheckEquals('Vorher', Vorschau.lblWert2.Caption);
+  finally
+    Vorschau.Free;
   end;
 end;
 
