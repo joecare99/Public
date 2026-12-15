@@ -4320,49 +4320,14 @@ begin
     end;                            {00594E7F..E93 Bottom-Check faellt auf 4E95}
   end;                                {00594EB7 jmp->00594EC3}
   Form1.lfbh2.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
-  Form15.qrmWert1.Visible := False;                          {00594ED5..EE4 [310]}
-  Form15.qrmWert1.Enabled := False;                          {00594EE9..EFA +64}
+  Form15.VersteckeOFBBerichtsmemo;
   gStrWert16 := '';                                      {00594EFD..F02 @LStrClr}
   if InputQuery('OFB', 'Überschrift : ', gStrWert16) then {00594F07..F1D je->005952BA}
   begin
-    Form15.qrlWert1.Caption := gStrWert16;               {00594F23..F36 [2F8]}
-    Form15.qrpWert1.Page.Columns := 1;                     {00594F3B..F53 [2F0]+2BC}
-    Form15.qrlWert2.Visible := False;                       {00594F58..F67 [2FC]}
-    Form15.qrlWert2.Enabled := False;                       {00594F6C..F7D +64}
-    Form15.qrsWert3.Visible := False;                       {00594F80..F8F [304]}
-    Form15.qrsWert3.Enabled := False;                       {00594F94..FA5 +64}
-    Form15.qrbWert1.Height := 30;                            {00594FA8..FBA [2F4] edx=1E}
-    Form15.qrlWert3.Caption := '(OFB) ' + gStrWert16;    {00594FBF..FE8 LStrCat3 [368] [5956FC]}
-    Form15.qrtWert4.Visible := False;                      {00594FED..FFC [31C]}
-    Form15.qrtWert5.Visible := False;                      {00595001..5010 [320]}
-    Form15.qrtWert6.Visible := False;                      {00595015..5024 [324]}
-    Form15.qrtWert7.Visible := False;                      {00595029..5038 [328]}
-    Form15.qrtWert8.Visible := False;                      {0059503D..504C [32C]}
-    Form15.qrtWert9.Visible := False;                      {00595051..5060 [330]}
-    Form15.qrtWert10.Visible := False;                     {00595065..5074 [334]}
-    Form15.qrtWert11.Visible := False;                     {00595079..5088 [338]}
-    Form15.qrtWert12.Visible := False;                     {0059508D..509C [33C]}
+    Form15.BereiteOFBBerichtskopfVor(gStrWert16,
+      '(OFB) ' + gStrWert16);
     DataModule2.tblAusgabeZeilen.Open;                               {005950A1..50AE [0E0]}
-    Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen;        {005950B3..50CD [2F0]}
-    Form15.qrtWert1.DataSet := DataModule2.tblAusgabeZeilen;        {005950D2..50EC [350]}
-    Form15.qrtWert1.DataField := 'zeile';                  {005950F1..5103 [59570C]}
-    Form15.qrtWert2.DataSet := DataModule2.tblAusgabeZeilen;        {00595108..5122 [354]}
-    Form15.qrtWert2.DataField := 'nm';                     {00595127..5139 [59571C]}
-    Form15.qrtWert1.Visible := True;                       {0059513E..514D dl=1}
-    Form15.qrtWert2.Visible := True;                       {00595152..5161 dl=1}
-    Form15.qrtWert1.Enabled := True;                       {00595166..5177 +64}
-    Form15.qrtWert2.Enabled := True;                       {0059517A..518B +64}
-    Form15.qrtWert1.Left := 60;                            {0059518E..51A0 edx=3C}
-    Form15.qrtWert1.Width := 610;                          {005951A5..51B7 edx=262}
-    Form15.qrtWert2.Left := 8;                             {005951BC..51CE}
-    Form15.qrtWert2.Width := 40;                           {005951D3..51E5 edx=28}
-    PByte(Integer(Form15.qrtWert1)+$242)^ := 0;            {005951EA..51F7 +242}
-    PByte(Integer(Form15.qrtWert2)+$242)^ := 0;            {005951FE..520B +242}
-    Form15.qrtWert2.AutoStretch := False;                  {00595212..5221 TQRLabel.SetAutoStretch}
-    Form15.qrtWert1.Font.Size := 9;                        {00595226..523B +68}
-    Form15.qrtWert2.Font.Size := 9;                        {00595240..5255 +68}
-    PByte(Integer(Form15.qrtWert1)+$0E0)^ := 0;            {0059525A..526B +0E0}
-    Form15.qrtWert2.Enabled := True;                       {00595271..5282 +0E0 dl=1}
+    Form15.BindeOFBBerichtsdaten(DataModule2.tblAusgabeZeilen);
     { Form15.QuickRep1.OnPreview := showpreview }           {00595288..529E +2AC/+2A8 [ebp-4] 583D38}
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }        {005952A8..52B5}

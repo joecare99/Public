@@ -29,6 +29,7 @@ type
     procedure TestBindefehlerOeffnetDatenNicht;
     procedure TestUebersichtsschriftUndBandhoehen;
     procedure TestFokoDruckBeschriftetBericht;
+    procedure TestOFBBerichtskopfUndDatenbindung;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -179,6 +180,52 @@ begin
   finally
     Form23.Free;
     Form23 := AlterBericht;
+  end;
+end;
+
+procedure TListenvorschauTests.TestOFBBerichtskopfUndDatenbindung;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  FDaten.FieldDefs.Add('nm', ftString, 40);
+  FDaten.CreateDataSet;
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrmWert1.Visible := True;
+    Bericht.qrmWert1.Enabled := True;
+    Bericht.VersteckeOFBBerichtsmemo;
+    Check(not Bericht.qrmWert1.Visible);
+    Check(not Bericht.qrmWert1.Enabled);
+    Bericht.BereiteOFBBerichtskopfVor('Familienbuch', '(OFB) Familienbuch');
+    CheckEquals('Familienbuch', Bericht.qrlWert1.Caption);
+    CheckEquals('(OFB) Familienbuch', Bericht.qrlWert3.Caption);
+    CheckEquals(1, Bericht.qrpWert1.Page.Columns);
+    Check(not Bericht.qrlWert2.Visible);
+    Check(not Bericht.qrlWert2.Enabled);
+    Check(not Bericht.qrsWert3.Visible);
+    Check(not Bericht.qrsWert3.Enabled);
+    CheckEquals(30, Bericht.qrbWert1.Height);
+    Check(not Bericht.qrtWert4.Visible);
+    Check(not Bericht.qrtWert12.Visible);
+
+    Bericht.BindeOFBBerichtsdaten(FDaten);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    CheckEquals('zeile', Bericht.qrtWert1.DataField);
+    Check(Bericht.qrtWert2.DataSet = FDaten);
+    CheckEquals('nm', Bericht.qrtWert2.DataField);
+    Check(Bericht.qrtWert1.Visible and Bericht.qrtWert2.Visible);
+    Check(Bericht.qrtWert1.Enabled and Bericht.qrtWert2.Enabled);
+    CheckEquals(60, Bericht.qrtWert1.Left);
+    CheckEquals(610, Bericht.qrtWert1.Width);
+    CheckEquals(8, Bericht.qrtWert2.Left);
+    CheckEquals(40, Bericht.qrtWert2.Width);
+    Check(not Bericht.qrtWert2.AutoStretch);
+    CheckEquals(9, Bericht.qrtWert1.Font.Size);
+    CheckEquals(9, Bericht.qrtWert2.Font.Size);
+  finally
+    Bericht.Free;
   end;
 end;
 

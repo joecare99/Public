@@ -8,9 +8,17 @@ label setup to `TForm23.SetzeFokoSpaltenbeschriftungen`. Both retain the
 existing assignment order and behavior; the QuickReport preview remains
 unimplemented. `TestListenvorschau` checks the resulting font and band state
 and invokes the FOKO print handler against streamed forms. `tests.cmd` passed
-295 DUnit and 49 golden tests. Further cross-form and data-module field
-clusters remain, including report setup in `AHNImportExport`; this is not a
-complete application-wide refactoring.
+296 DUnit and 49 golden tests; `build.cmd` succeeded. Further cross-form and
+data-module field clusters remain; this is not a complete application-wide
+refactoring.
+
+The OFB setup cluster in `TForm3.ofb2` now delegates the pre-prompt memo hide,
+report-header setup, and dataset binding to `TForm15.VersteckeOFBBerichtsmemo`,
+`TForm15.BereiteOFBBerichtskopfVor`, and
+`TForm15.BindeOFBBerichtsdaten`. The output dataset is still opened between
+header setup and binding, preserving the original ordering. Focused coverage
+verifies the header, visibility, column layout, dataset and field bindings.
+The parallel `TForm3.ofb3` setup remains a separate follow-up.
 
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 

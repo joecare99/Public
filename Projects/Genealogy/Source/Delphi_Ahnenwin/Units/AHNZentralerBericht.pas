@@ -53,6 +53,9 @@ type
   public
     procedure SetzeBerichtstandard;
     procedure SetzeUebersichtsschrift(AFont: TFont);
+    procedure VersteckeOFBBerichtsmemo;
+    procedure BereiteOFBBerichtskopfVor(const ATitel, AUeberschrift: string);
+    procedure BindeOFBBerichtsdaten(ADataSet: TDataSet);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -99,6 +102,58 @@ begin
   QRSysData1.Font.Size := 8;
   QRSysData2.Font := AFont;
   QRSysData2.Font.Size := 8;
+end;
+
+procedure TForm15.BereiteOFBBerichtskopfVor(const ATitel,
+  AUeberschrift: string);
+begin
+  qrlWert1.Caption := ATitel;
+  qrpWert1.Page.Columns := 1;
+  qrlWert2.Visible := False;
+  qrlWert2.Enabled := False;
+  qrsWert3.Visible := False;
+  qrsWert3.Enabled := False;
+  qrbWert1.Height := 30;
+  qrlWert3.Caption := AUeberschrift;
+  qrtWert4.Visible := False;
+  qrtWert5.Visible := False;
+  qrtWert6.Visible := False;
+  qrtWert7.Visible := False;
+  qrtWert8.Visible := False;
+  qrtWert9.Visible := False;
+  qrtWert10.Visible := False;
+  qrtWert11.Visible := False;
+  qrtWert12.Visible := False;
+end;
+
+procedure TForm15.VersteckeOFBBerichtsmemo;
+begin
+  qrmWert1.Visible := False;
+  qrmWert1.Enabled := False;
+end;
+
+procedure TForm15.BindeOFBBerichtsdaten(ADataSet: TDataSet);
+begin
+  qrpWert1.DataSet := ADataSet;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert1.DataField := 'zeile';
+  qrtWert2.DataSet := ADataSet;
+  qrtWert2.DataField := 'nm';
+  qrtWert1.Visible := True;
+  qrtWert2.Visible := True;
+  qrtWert1.Enabled := True;
+  qrtWert2.Enabled := True;
+  qrtWert1.Left := 60;
+  qrtWert1.Width := 610;
+  qrtWert2.Left := 8;
+  qrtWert2.Width := 40;
+  PByte(Integer(qrtWert1) + $242)^ := 0;
+  PByte(Integer(qrtWert2) + $242)^ := 0;
+  qrtWert2.AutoStretch := False;
+  qrtWert1.Font.Size := 9;
+  qrtWert2.Font.Size := 9;
+  PByte(Integer(qrtWert1) + $0E0)^ := 0;
+  qrtWert2.Enabled := True;
 end;
 
 procedure TForm15.SetzeBerichtstandard;
