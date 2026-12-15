@@ -540,10 +540,7 @@ begin
     Form15.RichteNachfahrenlisteEin(DataModule2.tblAusgabeZeilen,
       cmbListenart.Text, gListenTitel, gUntertitel); //00558369-00558562
     DataModule2.tblAusgabeZeilen.Open;                       //00558567-00558574
-    Form16.lblSchriftart.Visible := True;                  //00558579-00558588
-    Form16.btnA.Visible := True;                 //0055858D-0055859C
-    Form16.sbtWert3.Visible := True;            //005585A1-005585B0
-    Form16.sbtWert6.Visible := False;           //005585B5-005585C4 (xor edx)
+    Form16.ZeigeListenschriftUndWerkzeuge;        //00558579-005585C4
     Form15.qrpWert1.Page.Columns := 1;             //005585C9-005585DC (QuickRep+2BC, TQRPage.SetColumns)
     gStrWert192 := cmbListenart.Text;                //005585E1-005585FA (GetText -> [ebp-5C], @LStrAsg)
   finally

@@ -5,7 +5,7 @@ interface
 implementation
 
 uses SysUtils, Classes, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
-  AHNZentralerBericht, AHNFokoBericht, AHNFokoBearbeiten;
+  AHNZentralerBericht, AHNDruckvorschau, AHNFokoBericht, AHNFokoBearbeiten;
 
 type
   TListenvorschauTests = class(TTestCase)
@@ -35,6 +35,7 @@ type
     procedure TestRegisterlayoutVarianten;
     procedure TestNachfahrenlistenMemoVorDatenzugriff;
     procedure TestNachfahrenlistenLayoutUndUntertitel;
+    procedure TestListenschriftUndWerkzeuge;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -418,6 +419,40 @@ begin
     CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
   finally
     Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestListenschriftUndWerkzeuge;
+var
+  Vorschau: TForm16;
+begin
+  Vorschau := TForm16.Create(nil);
+  try
+    Vorschau.lblSchriftart.Visible := False;
+    Vorschau.btnA.Visible := False;
+    Vorschau.sbtWert3.Visible := False;
+    Vorschau.sbtWert6.Visible := True;
+    Vorschau.btnA3.Visible := False;
+    Vorschau.btnA.Enabled := False;
+    Vorschau.sbtWert3.Enabled := False;
+    Vorschau.sbtWert6.Enabled := True;
+    Vorschau.ZeigeListenschriftUndWerkzeuge;
+    Check(Vorschau.lblSchriftart.Visible);
+    Check(Vorschau.btnA.Visible);
+    Check(Vorschau.sbtWert3.Visible);
+    Check(not Vorschau.sbtWert6.Visible);
+    Check(not Vorschau.btnA3.Visible);
+    Check(not Vorschau.btnA.Enabled);
+    Check(not Vorschau.sbtWert3.Enabled);
+    Check(Vorschau.sbtWert6.Enabled);
+
+    Vorschau.btnA3.Visible := True;
+    Vorschau.ZeigeListenschriftUndWerkzeuge;
+    Check(Vorschau.lblSchriftart.Visible and Vorschau.btnA.Visible);
+    Check(Vorschau.sbtWert3.Visible and not Vorschau.sbtWert6.Visible);
+    Check(Vorschau.btnA3.Visible);
+  finally
+    Vorschau.Free;
   end;
 end;
 

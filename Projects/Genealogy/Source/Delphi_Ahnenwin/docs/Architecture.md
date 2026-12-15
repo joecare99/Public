@@ -77,6 +77,22 @@ directory, with a calculated maximum path length of 72 characters. Declaration
 and event checks found no discrepancies. The complete live descendant-list
 and printing workflow was not tested; QuickReport preview remains unimplemented.
 
+The name-register, place-register and descendant-list paths now delegate
+their identical preview-control setup to
+`TForm16.ZeigeListenschriftUndWerkzeuge`. It shows the font label and button,
+then reuses `ZeigeListenwerkzeuge` for the two speed buttons in the original
+order. Other controls, including the paper-size button, are left unchanged.
+The global form is now read once per call rather than once per assignment;
+reentrant form replacement and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks visibility, unchanged enabled states and reuse
+on a streamed preview form. In an isolated source and fixture copy,
+`tests.cmd` passed 303 DUnit and 49 golden tests, and `build.cmd` succeeded
+with Delphi 9. The golden tenant used a private temporary directory with a
+calculated maximum path length of 72 characters. Declaration and event
+checks found no discrepancies. The complete live register and descendant-list
+workflows and printing were not tested; QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

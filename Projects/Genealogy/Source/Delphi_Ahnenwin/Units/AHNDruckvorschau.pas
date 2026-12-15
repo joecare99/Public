@@ -90,6 +90,7 @@ type
   public
     Zaehler: Integer; //39C - Zaehler von Quickreport1NeedData
     procedure ZeigeListenwerkzeuge;
+    procedure ZeigeListenschriftUndWerkzeuge;
     procedure SetzeVorschaustandard;
     procedure BereiteGlobaleSucheVorschauVor;
     procedure BereiteFamilienblattVorschauVor;
@@ -109,6 +110,13 @@ procedure TForm16.ZeigeListenwerkzeuge;
 begin
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
+end;
+
+procedure TForm16.ZeigeListenschriftUndWerkzeuge;
+begin
+  lblSchriftart.Visible := True;
+  btnA.Visible := True;
+  ZeigeListenwerkzeuge;
 end;
 
 procedure TForm16.SetzeVorschaustandard;

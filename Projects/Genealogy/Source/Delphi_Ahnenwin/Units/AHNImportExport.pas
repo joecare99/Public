@@ -11364,10 +11364,7 @@ begin
   Form15.BindeRegisterdaten(DataModule2.tblNummernZusaetze);
   DataModule2.tblNummernZusaetze.Open;
   Form15.RichteRegisterberichtEin(rbaNamen, gStrWert16);
-  Form16.lblSchriftart.Visible := True;
-  Form16.btnA.Visible := True;
-  Form16.sbtWert3.Visible := True;
-  Form16.sbtWert6.Visible := False;
+  Form16.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
   { The original wires its preview hook (offsets 2A8/2AC of QuickRep1) and
     calls TCustomQuickRep.Preview. The reconstruction uses the standard
@@ -11427,10 +11424,7 @@ begin
   Form15.BindeRegisterdaten(DataModule2.tblNummernZusaetze);
   DataModule2.tblNummernZusaetze.Open;
   Form15.RichteRegisterberichtEin(rbaOrte, gStrWert16);
-  Form16.lblSchriftart.Visible := True;
-  Form16.btnA.Visible := True;
-  Form16.sbtWert3.Visible := True;
-  Form16.sbtWert6.Visible := False;
+  Form16.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
   { Form15.QuickRep1.Preview; - die Vorschau ist im Kompatibilitaetsschicht nicht implementiert. }
 end;
