@@ -386,6 +386,22 @@ was bounded at 72 characters and its longest fixture path at 83 characters.
 Declaration and event checks found no discrepancies. Live GEDCOM workflows
 and repaint timing were not tested.
 
+The two OFB report paths now delegate their creation-status setup to
+`TBearbeitenFrame.ZeigeOFBErstellung`. Unlike the GEDCOM description setup,
+it assigns the caption before showing the label, then refreshes it. The
+callers still refresh the main form afterward. The global form and frame are
+resolved once per grouped call; reentrant replacement and exceptional
+intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame with the label initially
+hidden and already visible, repeated use, and preservation of the progress
+value, enabled states and an unrelated caption. In an isolated source and
+fixture copy, `tests.cmd` passed 316 DUnit and 55 golden tests, and `build.cmd`
+succeeded with Delphi 9. The private golden tenant path, including its
+trailing separator, was bounded at 72 characters and its longest fixture path
+at 83 characters. Declaration and event checks found no discrepancies.
+Live OFB workflows, printing and repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

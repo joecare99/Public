@@ -1359,9 +1359,7 @@ begin
     C2 = W-Zweig; C3 = Tabellen-Aufbereitung. }
   krg := DataModule2.tblPersonenNummer.AsInteger;                 {0058506C}
   gStrTextWert39 := '';                                       {00585081}
-  Form1.BearbeitenFrame.lblWert19.Caption := 'OFB erstellen';                   {0058508B [404]}
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                             {005850AF}
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                     {005850BF}
+  Form1.BearbeitenFrame.ZeigeOFBErstellung;                    {0058508B-005850BF}
   Form1.Refresh;                                             {005850CB}
   Screen.Cursor := crHourGlass;                              {005850D4 0FFF5}
   gStrWert162 := TStringList.Create;                       {005850E4}
@@ -2729,9 +2727,7 @@ begin
     Table1/Table18/Table15. Chunk 1 = Prolog (0058CB84..0058CEF8). }
   krg := DataModule2.tblPersonenNummer.AsInteger;                 {0058CBAC..BE [534]+58}
   gStrTextWert39 := '';                                       {0058CBC1..C6 @LStrClr}
-  Form1.BearbeitenFrame.lblWert19.Caption := 'OFB erstellen';                   {0058CBCB..DD [404] 595394}
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                             {0058CBE2..F1 SetVisible dl=1}
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                     {0058CBF6..CC03}
+  Form1.BearbeitenFrame.ZeigeOFBErstellung;                    {0058CBCB..CC03}
   Form1.Refresh;                                             {0058CC08..11}
   Screen.Cursor := crHourGlass;                              {0058CC14..1F 0FFF5}
   gStrWert162 := TStringList.Create;                       {0058CC24..30}

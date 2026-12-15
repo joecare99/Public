@@ -95,6 +95,7 @@ type
     procedure ZeigeFortschritt;
     procedure SetzeFortschrittswert(const AWert: string);
     procedure ZeigeFortschrittsbeschreibung(const ABeschreibung: string);
+    procedure ZeigeOFBErstellung;
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
     procedure VerbergeFortschritt;
@@ -173,6 +174,13 @@ procedure TBearbeitenFrame.ZeigeFortschrittsbeschreibung(
 begin
   lblWert19.Visible := True;
   lblWert19.Caption := ABeschreibung;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeOFBErstellung;
+begin
+  lblWert19.Caption := 'OFB erstellen';
+  lblWert19.Visible := True;
   lblWert19.Refresh;
 end;
 
