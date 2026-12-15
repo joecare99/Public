@@ -21,6 +21,8 @@ type
     Mode: Integer; //24C  vom Original ueber Offset 24C adressiert
     procedure ZeigeKekNummernEingabe;
     procedure BereiteVorfahrenlistenLayoutVor;
+    procedure BereiteVorfahrenlistenAuswahlVor;
+    procedure RichteVorfahrenlistenFuerListenEin;
   published
     bbtFertig: TBitBtn; //2F0
     bbtAbbruch: TBitBtn; //2F4
@@ -148,6 +150,27 @@ begin
   panListenoptionen.Height := 55;                   //00607DF6
   panListenoptionen.Top := 55;                      //00607E0D
   panGenerationen.Height := 73;                     //00607E3B
+  ZeigeKekNummernEingabe;
+end;
+
+procedure TForm19.BereiteVorfahrenlistenAuswahlVor;
+begin
+  Caption := 'Parameter f' + #252 + 'r Vorfahrenlisten'; //00607D8C
+  cmbListenart.Items.Clear;
+  cmbListenart.Items.Add('chronologisch');               //00607DAE
+  cmbListenart.Items.Add('alphabetisch');                //00607DCD
+  chkNichtehelich.Visible := False;                     //00607DDF
+end;
+
+procedure TForm19.RichteVorfahrenlistenFuerListenEin;
+begin
+  BereiteVorfahrenlistenAuswahlVor;
+  chkAndereSchreibweise.Visible := False;
+  panListenoptionen.Hide;
+  panListenoptionen.Height := 85;
+  panListenart.Top := 85;
+  panGenerationen.Top := 134;
+  panGenerationen.Height := 115;
   ZeigeKekNummernEingabe;
 end;
 

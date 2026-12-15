@@ -12,6 +12,8 @@ type
     procedure TestDataModule;
     procedure TestRenamedForm19Components;
     procedure TestVorfahrenDialogLayout;
+    procedure TestVorfahrenListenartVorbereiten;
+    procedure TestVorfahrenListenDialogVorbereiten;
     procedure TestRenamedForm11Components;
     procedure TestRenamedForm13Components;
     procedure TestRenamedForm10Components;
@@ -108,6 +110,90 @@ begin
     CheckEquals('42', f.edtKekNr.Text);
     Check(not f.edtKekNr.Enabled and not f.btnKekMehr.Enabled);
     Check(not f.chkNichtehelich.Visible);
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TSmokeTests.TestVorfahrenListenartVorbereiten;
+var
+  f: TForm19;
+begin
+  f := TForm19.Create(nil);
+  try
+    f.Caption := 'Vorher';
+    f.cmbListenart.Items.Add('Alt');
+    f.chkNichtehelich.Visible := True;
+    f.chkNichtehelich.Checked := True;
+    f.chkAndereSchreibweise.Visible := True;
+    f.panListenoptionen.Height := 91;
+    f.panGenerationen.Height := 102;
+    f.edtKekNr.Text := '42';
+    f.BereiteVorfahrenlistenAuswahlVor;
+    CheckEquals('Parameter f' + #252 + 'r Vorfahrenlisten', f.Caption);
+    CheckEquals(2, f.cmbListenart.Items.Count);
+    CheckEquals('chronologisch', f.cmbListenart.Items[0]);
+    CheckEquals('alphabetisch', f.cmbListenart.Items[1]);
+    Check(not f.chkNichtehelich.Visible);
+    Check(f.chkNichtehelich.Checked);
+    Check(f.chkAndereSchreibweise.Visible);
+    CheckEquals(91, f.panListenoptionen.Height);
+    CheckEquals(102, f.panGenerationen.Height);
+    CheckEquals('42', f.edtKekNr.Text);
+
+    f.cmbListenart.Items.Add('Alt');
+    f.chkNichtehelich.Visible := True;
+    f.BereiteVorfahrenlistenAuswahlVor;
+    CheckEquals(2, f.cmbListenart.Items.Count);
+    CheckEquals('chronologisch', f.cmbListenart.Items[0]);
+    CheckEquals('alphabetisch', f.cmbListenart.Items[1]);
+    Check(not f.chkNichtehelich.Visible);
+    Check(f.chkAndereSchreibweise.Visible);
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TSmokeTests.TestVorfahrenListenDialogVorbereiten;
+var
+  f: TForm19;
+begin
+  f := TForm19.Create(nil);
+  try
+    f.cmbListenart.Items.Add('Alt');
+    f.chkNichtehelich.Visible := True;
+    f.chkAndereSchreibweise.Visible := True;
+    f.chkAndereSchreibweise.Checked := True;
+    f.panListenoptionen.Visible := True;
+    f.panListenoptionen.Top := 27;
+    f.edtKekNr.Text := '42';
+    f.edtKekNr.Visible := False;
+    f.edtKekNr.Enabled := False;
+    f.btnKekWeniger.Visible := False;
+    f.btnKekMehr.Visible := False;
+    f.lblKekNr.Visible := False;
+    f.RichteVorfahrenlistenFuerListenEin;
+    CheckEquals('Parameter f' + #252 + 'r Vorfahrenlisten', f.Caption);
+    CheckEquals(2, f.cmbListenart.Items.Count);
+    CheckEquals('chronologisch', f.cmbListenart.Items[0]);
+    CheckEquals('alphabetisch', f.cmbListenart.Items[1]);
+    Check(not f.chkNichtehelich.Visible);
+    Check(not f.chkAndereSchreibweise.Visible);
+    Check(f.chkAndereSchreibweise.Checked);
+    Check(not f.panListenoptionen.Visible);
+    CheckEquals(27, f.panListenoptionen.Top);
+    CheckEquals(85, f.panListenoptionen.Height);
+    CheckEquals(85, f.panListenart.Top);
+    CheckEquals(134, f.panGenerationen.Top);
+    CheckEquals(115, f.panGenerationen.Height);
+    Check(f.edtKekNr.Visible and f.btnKekWeniger.Visible);
+    Check(f.btnKekMehr.Visible and f.lblKekNr.Visible);
+    CheckEquals(88, f.edtKekNr.Top);
+    CheckEquals(90, f.btnKekWeniger.Top);
+    CheckEquals(90, f.btnKekMehr.Top);
+    CheckEquals(63, f.lblKekNr.Top);
+    CheckEquals('42', f.edtKekNr.Text);
+    Check(not f.edtKekNr.Enabled);
   finally
     f.Free;
   end;

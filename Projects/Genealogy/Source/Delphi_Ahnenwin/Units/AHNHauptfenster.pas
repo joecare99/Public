@@ -2300,18 +2300,7 @@ begin
     end
     else if gModus = 'Vorf' then
     begin
-      Form19.Caption := 'Parameter f' + #252 + 'r Vorfahrenlisten';
-      Form19.cmbListenart.Items.Clear;
-      Form19.cmbListenart.Items.Add('chronologisch');
-      Form19.cmbListenart.Items.Add('alphabetisch');
-      Form19.chkNichtehelich.Visible := False;
-      Form19.chkAndereSchreibweise.Visible := False;
-      Form19.panListenoptionen.Hide;
-      Form19.panListenoptionen.Height := 85;
-      Form19.panListenart.Top := 85;
-      Form19.panGenerationen.Top := 134;
-      Form19.panGenerationen.Height := 115;
-      Form19.ZeigeKekNummernEingabe;
+      Form19.RichteVorfahrenlistenFuerListenEin;
     end
     else
       Form19.panListenoptionen.Hide;
@@ -5102,13 +5091,7 @@ begin
       //00607D70-00607DD0: 'Vorf'-spezifische Beschriftung und
       //ComboBox1-Optionen.
       if gModus = 'Vorf' then
-      begin
-        Form19.Caption := 'Parameter f' + #252 + 'r Vorfahrenlisten'; //00607D8C
-        Form19.cmbListenart.Items.Clear;
-        Form19.cmbListenart.Items.Add('chronologisch');        //00607DAE
-        Form19.cmbListenart.Items.Add('alphabetisch');         //00607DCD
-        Form19.chkNichtehelich.Visible := False;                 //00607DDF
-      end;
+        Form19.BereiteVorfahrenlistenAuswahlVor;           //00607D8C-00607DDF
       Form19.BereiteVorfahrenlistenLayoutVor;             //00607DE4-00607EDF
       //00607EE4-00607F08: ShowModal; Abbruch (ModalResult=2)
       //verlaesst die Prozedur durch den finally-Koerper.

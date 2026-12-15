@@ -252,6 +252,23 @@ was bounded at 71 characters and its longest fixture path at 83 characters.
 Declaration and event checks found no discrepancies. The test does not show
 the modal dialog or execute the complete live list workflow.
 
+The shared ancestor-list caption, choices and non-marital-option visibility
+now belong to `TForm19.BereiteVorfahrenlistenAuswahlVor`.
+`RichteVorfahrenlistenFuerListenEin` adds the original `Listen`-specific
+visibility and panel layout before reusing the Kekule controls setup.
+`Vorlist` applies only the shared selection setup in its original conditional
+branch and retains its separate layout. The global dialog is resolved once
+per grouped call; reentrant replacement and exceptional intermediate states
+were not tested.
+
+`TestSmoke` checks both setups on a streamed form, including choice order,
+repeated preparation, distinct panel settings, checkbox state and unchanged
+input text. In an isolated source and fixture copy, `tests.cmd` passed 312
+DUnit and 51 golden tests, and `build.cmd` succeeded with Delphi 9. The private
+golden tenant path was bounded at 71 characters and its longest fixture path
+at 83 characters. Declaration and event checks found no discrepancies. The
+modal dialog and complete live list workflows were not exercised.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
