@@ -41,6 +41,24 @@ handling and final font sizes on a streamed form with a synthetic dataset.
 with Delphi 9. The full live Spitzen-/Basisahnen report and printing workflow
 were not tested; QuickReport preview remains unimplemented.
 
+The name and place register paths (`TForm3.NList` and `OList`) now share
+`TForm15.BindeRegisterdaten` and `RichteRegisterberichtEin`. The dataset is
+still bound before it is opened; the layout is applied afterwards. Their
+different column widths and the case-sensitive `fahren von` heading rule
+remain distinct. The two-column setting now precedes the preview-control
+visibility changes; reentrant callbacks and intermediate failure states were
+not tested.
+
+`TestListenvorschau` checks the bindings and both register layouts on a
+streamed form with an inactive synthetic dataset, including heading-rule
+and reuse cases. `tests.cmd` passed 300 DUnit and 49 golden tests, and
+`build.cmd` succeeded with Delphi 9. The full register workflows and printing
+were not tested; QuickReport preview remains unimplemented. Static declaration
+and event checks reported zero discrepancies. `streamcheck.cmd` reported
+48 of 49 checks successful: the unchanged `TBearbeitenFrame` has 73 components
+but its check expects 75. Earlier commit `b2acddc9` removed two file-list
+controls without updating that expectation; the report form streamed.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

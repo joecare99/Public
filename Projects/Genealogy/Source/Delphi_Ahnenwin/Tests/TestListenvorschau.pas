@@ -31,6 +31,8 @@ type
     procedure TestFokoDruckBeschriftetBericht;
     procedure TestOFBBerichtskopfUndDatenbindung;
     procedure TestOFBDatenbindungMitFesterTextgroesse;
+    procedure TestRegisterdatenbindungVorDatenoeffnung;
+    procedure TestRegisterlayoutVarianten;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -255,6 +257,83 @@ begin
     CheckEquals('nm', Bericht.qrtWert2.DataField);
     Check(not Bericht.qrtWert2.AutoSize);
     Check(Bericht.qrtWert2.AutoStretch);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestRegisterdatenbindungVorDatenoeffnung;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('no', ftString, 120);
+  FDaten.FieldDefs.Add('zus', ftMemo);
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrbWert1.Height := 91;
+    Bericht.qrlWert3.Caption := 'Vorher';
+    Bericht.BindeRegisterdaten(FDaten);
+    Check(not FDaten.Active);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert2.DataSet = FDaten);
+    CheckEquals('zus', Bericht.qrtWert1.DataField);
+    CheckEquals('no', Bericht.qrtWert2.DataField);
+    CheckEquals(91, Bericht.qrbWert1.Height);
+    CheckEquals('Vorher', Bericht.qrlWert3.Caption);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestRegisterlayoutVarianten;
+var
+  Bericht: TForm15;
+begin
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrlWert1.Caption := 'Unveraenderter Titel';
+    Bericht.qrtWert1.AutoStretch := True;
+    Bericht.qrtWert2.AutoStretch := False;
+    Bericht.qrtWert1.Visible := False;
+    Bericht.qrtWert2.Visible := False;
+    Bericht.RichteRegisterberichtEin(rbaNamen, 'Vorfahren von');
+    CheckEquals('Unveraenderter Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('Namens-Register', Bericht.qrlWert3.Caption);
+    CheckEquals(37, Bericht.qrbWert1.Height);
+    CheckEquals(14, Bericht.qrbWert3.Height);
+    CheckEquals(18, Bericht.qrbWert4.Height);
+    Check(Bericht.qrsWert1.Visible);
+    Check(Bericht.qrsWert3.Visible);
+    Check(Bericht.qrlWert2.Visible);
+    CheckEquals(9, Bericht.qrtWert1.Font.Size);
+    CheckEquals(9, Bericht.qrtWert2.Font.Size);
+    Check(not Bericht.qrtWert1.AutoStretch);
+    Check(Bericht.qrtWert2.AutoStretch);
+    Check(Bericht.qrtWert1.Visible and Bericht.qrtWert2.Visible);
+    CheckEquals(235, Bericht.qrtWert1.Left);
+    CheckEquals(46, Bericht.qrtWert1.Width);
+    CheckEquals(1, Bericht.qrtWert2.Left);
+    CheckEquals(230, Bericht.qrtWert2.Width);
+    CheckEquals(2, Bericht.qrpWert1.Page.Columns);
+
+    Bericht.RichteRegisterberichtEin(rbaOrte, 'Sonstige');
+    CheckEquals('Orts-Register', Bericht.qrlWert3.Caption);
+    CheckEquals(30, Bericht.qrbWert1.Height);
+    Check(not Bericht.qrsWert3.Visible);
+    Check(not Bericht.qrlWert2.Visible);
+    CheckEquals(155, Bericht.qrtWert1.Left);
+    CheckEquals(150, Bericht.qrtWert1.Width);
+    CheckEquals(1, Bericht.qrtWert2.Left);
+    CheckEquals(150, Bericht.qrtWert2.Width);
+
+    Bericht.RichteRegisterberichtEin(rbaNamen, 'VORFAHREN VON');
+    CheckEquals(30, Bericht.qrbWert1.Height);
+    Check(not Bericht.qrlWert2.Visible);
+    Bericht.RichteRegisterberichtEin(rbaOrte, 'Nachfahren von');
+    CheckEquals(37, Bericht.qrbWert1.Height);
+    Check(Bericht.qrsWert3.Visible);
+    Check(Bericht.qrlWert2.Visible);
   finally
     Bericht.Free;
   end;

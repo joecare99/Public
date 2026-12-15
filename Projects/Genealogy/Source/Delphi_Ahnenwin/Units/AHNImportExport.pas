@@ -11361,41 +11361,13 @@ begin
   if Trim(s) = '' then
     DataModule2.tblNummernZusaetze.Delete;
   gStrWert162.Free;
-  Form15.qrpWert1.DataSet := DataModule2.tblNummernZusaetze;
-  Form15.qrtWert1.DataSet := DataModule2.tblNummernZusaetze;
-  Form15.qrtWert2.DataSet := DataModule2.tblNummernZusaetze;
-  Form15.qrtWert1.DataField := 'zus';
-  Form15.qrtWert2.DataField := 'no';
+  Form15.BindeRegisterdaten(DataModule2.tblNummernZusaetze);
   DataModule2.tblNummernZusaetze.Open;
-  Form15.qrbWert1.Height := 37;
-  Form15.qrbWert3.Height := 14;
-  Form15.qrbWert4.Height := 18;
-  Form15.qrsWert1.Visible := True;
-  Form15.qrsWert3.Visible := True;
-  Form15.qrlWert2.Visible := True;
-  Form15.qrlWert3.Caption := 'Namens-Register';
-  if Pos('fahren von', gStrWert16) = 0 then
-  begin
-    Form15.qrlWert2.Visible := False;
-    Form15.qrsWert3.Visible := False;
-    Form15.qrbWert1.Height := 30;
-  end;
-  Form15.qrtWert1.Font.Size := 9;
-  Form15.qrtWert2.Font.Size := 9;
-  Form15.qrtWert1.AutoStretch := False;
-  Form15.qrtWert2.AutoStretch := False;
-  Form15.qrtWert2.AutoStretch := True;
-  Form15.qrtWert1.Visible := True;
-  Form15.qrtWert1.Left := 235;
-  Form15.qrtWert1.Width := 46;
-  Form15.qrtWert2.Visible := True;
-  Form15.qrtWert2.Left := 1;
-  Form15.qrtWert2.Width := 230;
+  Form15.RichteRegisterberichtEin(rbaNamen, gStrWert16);
   Form16.lblSchriftart.Visible := True;
   Form16.btnA.Visible := True;
   Form16.sbtWert3.Visible := True;
   Form16.sbtWert6.Visible := False;
-  Form15.qrpWert1.Page.Columns := 2;
   Screen.Cursor := crDefault;
   { The original wires its preview hook (offsets 2A8/2AC of QuickRep1) and
     calls TCustomQuickRep.Preview. The reconstruction uses the standard
@@ -11452,41 +11424,13 @@ begin
   if Trim(s) = '' then
     DataModule2.tblNummernZusaetze.Delete;
   gStrWert163.Free;
-  Form15.qrpWert1.DataSet := DataModule2.tblNummernZusaetze;
-  Form15.qrtWert1.DataSet := DataModule2.tblNummernZusaetze;
-  Form15.qrtWert2.DataSet := DataModule2.tblNummernZusaetze;
-  Form15.qrtWert1.DataField := 'zus';
-  Form15.qrtWert2.DataField := 'no';
+  Form15.BindeRegisterdaten(DataModule2.tblNummernZusaetze);
   DataModule2.tblNummernZusaetze.Open;
-  Form15.qrbWert1.Height := 37;
-  Form15.qrbWert3.Height := 14;
-  Form15.qrbWert4.Height := 18;
-  Form15.qrsWert1.Visible := True;
-  Form15.qrsWert3.Visible := True;
-  Form15.qrlWert2.Visible := True;
-  Form15.qrlWert3.Caption := 'Orts-Register';
-  if Pos('fahren von', gStrWert16) = 0 then
-  begin
-    Form15.qrlWert2.Visible := False;
-    Form15.qrsWert3.Visible := False;
-    Form15.qrbWert1.Height := 30;
-  end;
-  Form15.qrtWert1.Font.Size := 9;
-  Form15.qrtWert2.Font.Size := 9;
-  Form15.qrtWert1.AutoStretch := False;
-  Form15.qrtWert2.AutoStretch := False;
-  Form15.qrtWert2.AutoStretch := True;
-  Form15.qrtWert1.Visible := True;
-  Form15.qrtWert1.Left := 155;
-  Form15.qrtWert1.Width := 150;
-  Form15.qrtWert2.Visible := True;
-  Form15.qrtWert2.Left := 1;
-  Form15.qrtWert2.Width := 150;
+  Form15.RichteRegisterberichtEin(rbaOrte, gStrWert16);
   Form16.lblSchriftart.Visible := True;
   Form16.btnA.Visible := True;
   Form16.sbtWert3.Visible := True;
   Form16.sbtWert6.Visible := False;
-  Form15.qrpWert1.Page.Columns := 2;
   Screen.Cursor := crDefault;
   { Form15.QuickRep1.Preview; - die Vorschau ist im Kompatibilitaetsschicht nicht implementiert. }
 end;

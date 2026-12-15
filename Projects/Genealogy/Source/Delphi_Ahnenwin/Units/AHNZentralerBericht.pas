@@ -17,6 +17,7 @@ uses
 
 type
   TOFBTextgroessenModus = (otmKeinAutoStretch, otmKeinAutoSize);
+  TRegisterBerichtsart = (rbaNamen, rbaOrte);
 
   TForm15 = class(TForm)
   published
@@ -62,6 +63,9 @@ type
     procedure BereiteSpitzbasisBerichtVor(ADataSet: TDataSet;
       const ATitel, AUntertitel: string; ABasisAhnen: Boolean);
     procedure FinalisiereSpitzbasisBericht;
+    procedure BindeRegisterdaten(ADataSet: TDataSet);
+    procedure RichteRegisterberichtEin(AArt: TRegisterBerichtsart;
+      const ABezug: string);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -199,6 +203,59 @@ procedure TForm15.FinalisiereSpitzbasisBericht;
 begin
   qrtWert1.Font.Size := 10;
   qrtWert2.Font.Size := 10;
+end;
+
+procedure TForm15.BindeRegisterdaten(ADataSet: TDataSet);
+begin
+  qrpWert1.DataSet := ADataSet;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert2.DataSet := ADataSet;
+  qrtWert1.DataField := 'zus';
+  qrtWert2.DataField := 'no';
+end;
+
+procedure TForm15.RichteRegisterberichtEin(AArt: TRegisterBerichtsart;
+  const ABezug: string);
+begin
+  qrbWert1.Height := 37;
+  qrbWert3.Height := 14;
+  qrbWert4.Height := 18;
+  qrsWert1.Visible := True;
+  qrsWert3.Visible := True;
+  qrlWert2.Visible := True;
+  if AArt = rbaNamen then
+    qrlWert3.Caption := 'Namens-Register'
+  else
+    qrlWert3.Caption := 'Orts-Register';
+  if Pos('fahren von', ABezug) = 0 then
+  begin
+    qrlWert2.Visible := False;
+    qrsWert3.Visible := False;
+    qrbWert1.Height := 30;
+  end;
+  qrtWert1.Font.Size := 9;
+  qrtWert2.Font.Size := 9;
+  qrtWert1.AutoStretch := False;
+  qrtWert2.AutoStretch := False;
+  qrtWert2.AutoStretch := True;
+  qrtWert1.Visible := True;
+  if AArt = rbaNamen then
+  begin
+    qrtWert1.Left := 235;
+    qrtWert1.Width := 46;
+  end
+  else
+  begin
+    qrtWert1.Left := 155;
+    qrtWert1.Width := 150;
+  end;
+  qrtWert2.Visible := True;
+  qrtWert2.Left := 1;
+  if AArt = rbaNamen then
+    qrtWert2.Width := 230
+  else
+    qrtWert2.Width := 150;
+  qrpWert1.Page.Columns := 2;
 end;
 
 procedure TForm15.SetzeBerichtstandard;
