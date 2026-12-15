@@ -5673,10 +5673,7 @@ begin
     Form15.RichteVorfahrenlisteEin(
       DetailsFrame.cmbWert1.Text, gListenTitel, gUntertitel);
     DataModule2.tblAusgabeZeilen.Open;                            //0060BE39
-    Form16.btnA3.Visible := True;                      //0060BE4D ([+35C])
-    Form16.btnA.Visible := True;                      //0060BE61 ([+358])
-    Form16.btnWert2.Visible := True;                      //0060BE75 ([+34C])
-    Form16.btnWert1.Visible := False;                     //0060BE89 ([+350])
+    Form16.BereiteVorfahrenlistenVorschauVor;            //0060BE4D-0060BE89
     Form15.qrpWert1.Page.Columns := 1;                  //0060BEA6 ([+2F0]+[+2BC])
     Form15.qrlWert3.Caption := 'Vorfahren';              //0060BEBD ([+368])
     Screen.Cursor := crDefault;                          //0060BECB

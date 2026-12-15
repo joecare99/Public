@@ -302,6 +302,23 @@ its trailing separator, was bounded at 72 characters and its longest fixture
 path at 83 characters. Declaration and event checks found no discrepancies.
 The test does not navigate the browser or execute the live output workflows.
 
+The ancestor-list preview controls now belong to
+`TForm16.BereiteVorfahrenlistenVorschauVor`. It reuses the existing preview
+standard for the first two visibility assignments and retains the following
+two assignments in their original order. Dataset opening still precedes the
+call; the report column and title assignments still follow it. The global
+preview form is resolved once for the grouped call; reentrant replacement
+and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks the streamed preview form's visibility, unchanged
+enabled states, unrelated controls and reuse. In an isolated source and
+fixture copy, `tests.cmd` passed 315 DUnit and 51 golden tests, and `build.cmd`
+succeeded with Delphi 9. The private golden tenant path, including its
+trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+The live ancestor-list workflow and printing were not tested; QuickReport
+preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

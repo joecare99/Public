@@ -38,6 +38,7 @@ type
     procedure TestVorfahrenlistenLayoutUndUntertitel;
     procedure TestListenschriftUndWerkzeuge;
     procedure TestFamilienblattVorschauwerkzeuge;
+    procedure TestVorfahrenlistenVorschauwerkzeuge;
     procedure TestMehrfacheintraegeBericht;
     procedure TestTinyTafelBericht;
     procedure TestFamilienblattTextmemoVorDatenzugriff;
@@ -556,6 +557,47 @@ begin
     Check(not Vorschau.sbtWert6.Visible);
     Check(not Vorschau.btnA3.Enabled);
     Check(Vorschau.sbtWert6.Enabled);
+  finally
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestVorfahrenlistenVorschauwerkzeuge;
+var
+  Vorschau: TForm16;
+begin
+  Vorschau := TForm16.Create(nil);
+  try
+    Vorschau.btnA3.Visible := False;
+    Vorschau.btnA.Visible := False;
+    Vorschau.btnWert2.Visible := False;
+    Vorschau.btnWert1.Visible := True;
+    Vorschau.btnA3.Enabled := False;
+    Vorschau.btnA.Enabled := False;
+    Vorschau.btnWert2.Enabled := False;
+    Vorschau.btnWert1.Enabled := False;
+    Vorschau.lblSchriftart.Visible := False;
+    Vorschau.sbtWert3.Visible := False;
+    Vorschau.sbtWert6.Visible := True;
+    Vorschau.lblWert2.Caption := 'Vorher';
+
+    Vorschau.BereiteVorfahrenlistenVorschauVor;
+    Check(Vorschau.btnA3.Visible and Vorschau.btnA.Visible);
+    Check(Vorschau.btnWert2.Visible and not Vorschau.btnWert1.Visible);
+    Check(not Vorschau.btnA3.Enabled and not Vorschau.btnA.Enabled);
+    Check(not Vorschau.btnWert2.Enabled and not Vorschau.btnWert1.Enabled);
+    Check(not Vorschau.lblSchriftart.Visible);
+    Check(not Vorschau.sbtWert3.Visible and Vorschau.sbtWert6.Visible);
+    CheckEquals('Vorher', Vorschau.lblWert2.Caption);
+
+    Vorschau.btnA3.Visible := False;
+    Vorschau.btnWert2.Visible := False;
+    Vorschau.btnWert1.Visible := True;
+    Vorschau.BereiteVorfahrenlistenVorschauVor;
+    Check(Vorschau.btnA3.Visible and Vorschau.btnA.Visible);
+    Check(Vorschau.btnWert2.Visible and not Vorschau.btnWert1.Visible);
+    Check(not Vorschau.btnWert2.Enabled and not Vorschau.btnWert1.Enabled);
+    Check(not Vorschau.lblSchriftart.Visible);
   finally
     Vorschau.Free;
   end;

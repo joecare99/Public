@@ -94,6 +94,7 @@ type
     procedure SetzeVorschaustandard;
     procedure BereiteGlobaleSucheVorschauVor;
     procedure BereiteFamilienblattVorschauVor;
+    procedure BereiteVorfahrenlistenVorschauVor;
   end;
 
 var
@@ -141,6 +142,13 @@ begin
   btnA3.Visible := True;
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
+end;
+
+procedure TForm16.BereiteVorfahrenlistenVorschauVor;
+begin
+  SetzeVorschaustandard;               //0060BE4D-0060BE61
+  btnWert2.Visible := True;            //0060BE75
+  btnWert1.Visible := False;           //0060BE89
 end;
 
 { The method bodies of this unit are reconstructed from the IDR
