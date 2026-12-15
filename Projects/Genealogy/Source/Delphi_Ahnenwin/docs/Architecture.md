@@ -166,11 +166,12 @@ The Familienblatt text-report layout in `TForm17.bbtFertigClick` now delegates
 to `TForm15.RichteFamilienblattTextberichtEin`. The report dataset is cleared,
 band heights and visibility are set, and both title labels are shown in the
 original order. An empty or whitespace-only subtitle preserves the previous
-caption; a nonempty subtitle is assigned without trimming. Memo preparation
-and copying, output-dataset operations, preview controls and page columns
-remain at their original call sites. Form and title arguments are resolved
-before the extracted method runs rather than at each former assignment;
-reentrant changes and exceptional intermediate states were not tested.
+caption; a nonempty subtitle is assigned without trimming. At that stage, memo
+preparation and copying, output-dataset operations, preview controls and page
+columns remained at their original call sites. Form and title arguments are
+resolved before the extracted method runs rather than at each former
+assignment; reentrant changes and exceptional intermediate states were not
+tested.
 
 `TestListenvorschau` checks layout and subtitle reuse on a streamed form with
 an inactive synthetic dataset, including untouched memo content, column count,
@@ -180,6 +181,24 @@ with Delphi 9. The private golden tenant directory was at most 72 characters
 and its longest fixture file path at most 83 characters. Declaration and event
 checks found no discrepancies. The complete live Familienblatt text-report
 workflow and printing were not tested; QuickReport preview remains unimplemented.
+
+The preceding Familienblatt text-memo preparation now delegates to
+`TForm15.BereiteFamilienblattTextmemoVor`. It shows the memo, sets its left
+position, width and font size, and clears its lines in the original order.
+Unlike descendant-list preparation, it leaves `Enabled` unchanged. The
+`QRDefault` call, dataset opening and row-copy loop remain in place. The
+global form is resolved once, and width and font-size arguments are evaluated
+before the method begins; reentrant changes and exceptional intermediate
+states were not tested.
+
+`TestListenvorschau` checks memo preparation and reuse on a streamed form,
+including unchanged enabled state, report binding, band height and page
+columns. In an isolated source and fixture copy, `tests.cmd` passed 307 DUnit
+and 51 golden tests, and `build.cmd` succeeded with Delphi 9. The private
+golden tenant directory was at most 72 characters and its longest fixture
+file path at most 83 characters. Declaration and event checks found no
+discrepancies. The complete live Familienblatt text-report workflow and
+printing were not tested; QuickReport preview remains unimplemented.
 
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 

@@ -38,6 +38,7 @@ type
     procedure TestListenschriftUndWerkzeuge;
     procedure TestMehrfacheintraegeBericht;
     procedure TestTinyTafelBericht;
+    procedure TestFamilienblattTextmemoVorDatenzugriff;
     procedure TestFamilienblattTextbericht;
   end;
 
@@ -548,6 +549,42 @@ begin
     CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
     Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', '');
     CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFamilienblattTextmemoVorDatenzugriff;
+var
+  Bericht: TForm15;
+begin
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrmWert1.Enabled := False;
+    Bericht.qrmWert1.Visible := False;
+    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
+    Bericht.qrbWert1.Height := 91;
+    Bericht.qrpWert1.Page.Columns := 3;
+    Bericht.qrpWert1.DataSet := FDaten;
+
+    Bericht.BereiteFamilienblattTextmemoVor(220, 11);
+    Check(Bericht.qrmWert1.Visible);
+    Check(not Bericht.qrmWert1.Enabled);
+    CheckEquals(5, Bericht.qrmWert1.Left);
+    CheckEquals(220, Bericht.qrmWert1.Width);
+    CheckEquals(11, Bericht.qrmWert1.Font.Size);
+    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
+    CheckEquals(91, Bericht.qrbWert1.Height);
+    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(not FDaten.Active);
+
+    Bericht.qrmWert1.Lines.Add('Zwischeninhalt');
+    Bericht.BereiteFamilienblattTextmemoVor(300, 14);
+    CheckEquals(300, Bericht.qrmWert1.Width);
+    CheckEquals(14, Bericht.qrmWert1.Font.Size);
+    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
+    Check(not Bericht.qrmWert1.Enabled);
   finally
     Bericht.Free;
   end;

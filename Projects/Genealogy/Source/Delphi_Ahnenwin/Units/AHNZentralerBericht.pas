@@ -81,6 +81,7 @@ type
     procedure SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
     procedure SetzeQuellenlisteSpalten(ASpalten: Integer);
     procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string);
+    procedure BereiteFamilienblattTextmemoVor(AMemoBreite, ASchriftgroesse: Integer);
     procedure RichteFamilienblattTextberichtEin(const ATitel, AUntertitel: string);
     procedure FinalisiereFamilienblattLayout(AMemoBreite: Integer);
     procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
@@ -436,6 +437,16 @@ begin
     qrlWert2.Caption := AUntertitel;
   qrlWert3.Caption := 'Familienblatt';
   qrpWert1.Page.Columns := 1;
+end;
+
+procedure TForm15.BereiteFamilienblattTextmemoVor(AMemoBreite,
+  ASchriftgroesse: Integer);
+begin
+  qrmWert1.Visible := True;                         { 00544796 }
+  qrmWert1.Left := 5;                               { 005447AB }
+  qrmWert1.Width := AMemoBreite;                    { 005447CD }
+  qrmWert1.Font.Size := ASchriftgroesse;            { 005447F9 }
+  qrmWert1.Lines.Clear;                             { 00544813 }
 end;
 
 procedure TForm15.RichteFamilienblattTextberichtEin(const ATitel,

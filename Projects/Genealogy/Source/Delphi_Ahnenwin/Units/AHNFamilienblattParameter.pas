@@ -1350,11 +1350,9 @@ begin
         DataModule2.tblAusgabeZeilen.Append;
         DataModule2.tblAusgabeZeilen.Post;                          { 00544773: TOC+248 }
         Form1.QRDefault;                                   { 00544780 }
-        Form15.qrmWert1.Visible := True;                    { 00544796: SetVisible(dl=1) }
-        Form15.qrmWert1.Left := 5;                          { 005447AB: SetLeft }
-        Form15.qrmWert1.Width := Form1.TextFrame.dbmKommentar.Width;       { 005447CD: SetWidth }
-        Form15.qrmWert1.Font.Size := Form1.BearbeitenFrame.memKommentar.Font.Size; { 005447F9: SetSize }
-        Form15.qrmWert1.Lines.Clear;                        { 00544813: TStrings.Clear }
+        Form15.BereiteFamilienblattTextmemoVor(
+          Form1.TextFrame.dbmKommentar.Width,
+          Form1.BearbeitenFrame.memKommentar.Font.Size);
         { 00544816..44890: Table14-Zeilen in QRMemo1 uebernehmen }
         DataModule2.tblAusgabeZeilen.Open;                          { 0054481E }
         DataModule2.tblAusgabeZeilen.First;                         { 0054482B }
