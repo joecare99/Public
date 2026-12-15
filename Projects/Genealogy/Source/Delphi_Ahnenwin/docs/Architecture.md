@@ -51,6 +51,26 @@ and writing also changes other possible failure and callback ordering.
 Neither loop's exception-state behavior should be treated as generally
 equivalent or as a transaction guarantee.
 
+The OSB (`kibu.dbf`) marriage copy in `TForm3.osbein` now uses the same
+per-marriage EVA shape for its four six-character partner slots. The helper
+reads the selected slot and marriage fields, applies the person-number offset,
+then writes the marriage fields and index-year/month values. Empty slots,
+the existing after-marriage date fallback and swallowed `Post` exceptions
+remain covered. The separate OSB person-field and comment transfer in the
+same procedure is unchanged.
+
+A test-only copy of the original field-by-field marriage mapping is compared
+against the new helper using synthetic datasets and DBF-to-Paradox tables;
+the tests cover all four slots, one empty slot, index fallback, invalid
+partner numbers and `Post` failure. The short-path isolated Windows run passed
+336 DUnit and 59 golden tests and the Delphi 9 application build. The prior
+full golden attempt at a longer temporary path failed because BDE rejected
+`NUMRES.DB` as too long; rerunning the test project under `C:\T` passed. No
+live OSB import was performed. Invalid partner conversion now fails before
+`Append` instead of leaving an inserted target row with its number set, as
+the original did. Other source-read and callback failure ordering is not
+claimed equivalent.
+
 ## Report ownership refactoring
 
 The preview's overview-font handler delegates report font and band changes to

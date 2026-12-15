@@ -39,6 +39,7 @@ uses
   TestKalender in 'TestKalender.pas',
   TestFamilienblatt in 'TestFamilienblatt.pas',
   TestAhnenDOSKopie in 'TestAhnenDOSKopie.pas',
+  TestOSBEhenKopie in 'TestOSBEhenKopie.pas',
   TestListenvorschau in 'TestListenvorschau.pas',
   TestGlobaleSucheDruck in 'TestGlobaleSucheDruck.pas',
   TestQuellenlisteDruck in 'TestQuellenlisteDruck.pas',

@@ -93,7 +93,7 @@ var
 implementation
 
 uses
-  AHNHelpers, AHNAhnenDOSKopie;
+  AHNHelpers, AHNAhnenDOSKopie, AHNOSBKopie;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -8730,42 +8730,8 @@ begin
     except                                                    //005B31D0 jmp @HandleAnyException
     end;                                                      //005B31D5 call @DoneExcept
     for i := 1 to 4 do                                       //005B31DA..3636 i=1..4
-      if Copy(DataModule2.tblImportQuelle.FieldByName('ehen').AsString,
-              (i - 1) * 6 + 1, 5) > '00000' then             //005B31E1..238
-      begin
-        DataModule2.tblEhen.Append;                           //005B323E..4B
-        DataModule2.tblEhenNummer.AsInteger :=
-          DataModule2.tblImportQuelle.FieldByName('num').AsInteger + gIntWert119;
-        DataModule2.tblEhenEpnum.AsInteger :=                 //005B328A..2E8
-          StrToInt(Copy(DataModule2.tblImportQuelle.FieldByName('ehen').AsString,
-                         (i - 1) * 6 + 1, 5)) + gIntWert119;
-        DataModule2.tblEhenHtag.AsString :=                   //005B32EE..34A Cat3 edx='htag'
-          DataModule2.tblImportQuelle.FieldByName('htag' + IntToStr(i)).AsString;
-        DataModule2.tblEhenHmonat.AsString :=                 //005B3350..3AC
-          DataModule2.tblImportQuelle.FieldByName('hmonat' + IntToStr(i)).AsString;
-        DataModule2.tblEhenHjahr.AsString :=                  //005B33B2..40E
-          DataModule2.tblImportQuelle.FieldByName('hjahr' + IntToStr(i)).AsString;
-        DataModule2.tblEhenHort.AsString :=                   //005B3414..470
-          DataModule2.tblImportQuelle.FieldByName('hort' + IntToStr(i)).AsString;
-        DataModule2.tblEhenHqu.AsString := '';                //005B3476..48D
-        DataModule2.tblEhenTrauz.AsString :=                  //005B348D..4E9
-          DataModule2.tblImportQuelle.FieldByName('trauz' + IntToStr(i)).AsString;
-        DataModule2.tblEhenVerbind.AsString := 'Eheschliessung'; //005B34EF..503
-        if DataModule2.tblEhenHjahr.AsString <> '' then       //005B3509..528
-        begin
-          DataModule2.tblEhenIndj.AsString := DataModule2.tblEhenHjahr.AsString;  //005B352A..557
-          DataModule2.tblEhenIndm.AsString := DataModule2.tblEhenHmonat.AsString; //005B355D..58A
-        end
-        else
-        begin
-          DataModule2.tblEhenIndj.AsString := DataModule2.tblEhenSajahr.AsString;  //005B3592..5BF
-          DataModule2.tblEhenIndm.AsString := DataModule2.tblEhenSamonat.AsString; //005B35C5..5F2
-        end;
-        try                                                   //005B35F8 SEH-Rahmen
-          DataModule2.tblEhen.Post;
-        except                                                //005B3625 jmp @HandleAnyException
-        end;                                                  //005B362A call @DoneExcept
-      end;
+      KopiereOSBEhe(DataModule2.tblImportQuelle, DataModule2.tblEhen, i,
+        gIntWert119);
     Inc(zaehler);                                                 //005B363C
     DataModule2.tblImportQuelle.Next;                                 //005B363F
   end;                                                        //005B3651 Eof -> 005B24BD
