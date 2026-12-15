@@ -100,6 +100,7 @@ type
     procedure ZeigeTinyTafelFortschritt;
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
+    procedure ZeigeOSBLeseFortschritt;
     procedure VerbergeFortschritt;
   end;
 
@@ -216,6 +217,11 @@ end;
 procedure TBearbeitenFrame.ZeigeGedcomLesefortschritt;
 begin
   ZeigeBeschriftetenFortschritt('0 %', 'Gedcom einlesen  ');
+end;
+
+procedure TBearbeitenFrame.ZeigeOSBLeseFortschritt;
+begin
+  ZeigeBeschriftetenFortschritt('0 %', 'OSB lesen          ');
 end;
 
 procedure TBearbeitenFrame.VerbergeFortschritt;

@@ -437,6 +437,22 @@ characters and its longest fixture path at 83 characters. Declaration and
 event checks found no discrepancies. The live Tiny-Tafel workflow, printing
 and repaint timing were not tested.
 
+The OSB import's progress setup now delegates to
+`TBearbeitenFrame.ZeigeOSBLeseFortschritt`, reusing the ordered frame setup
+and retaining the description's ten trailing spaces. Loop updates use
+`SetzeFortschrittswert`; the percentage calculation and later `Hide` calls
+remain in the handler, without new error cleanup or a zero-denominator guard.
+The global form and frame are resolved once per grouped call; reentrant
+replacement and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks setup, a progress update and reuse on the
+streamed frame, including unchanged enabled states and an unrelated caption.
+In an isolated source and fixture copy, `tests.cmd` passed 316 DUnit and 58
+golden tests, and `build.cmd` succeeded with Delphi 9. The private golden
+tenant path, including its trailing separator, was bounded at 72 characters
+and its longest fixture path at 83 characters. Declaration and event checks
+found no discrepancies. Live OSB import and repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

@@ -8633,16 +8633,11 @@ begin
   maxNummer := DataModule2.tblImportQuelle.FieldByName('num').AsInteger;  //005B2408..24
   DataModule2.tblImportQuelle.First;                                   //005B2427
   zaehler := 0;                                                    //005B2439
-  Form1.BearbeitenFrame.lblWert18.Visible := True;                               //005B243E
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                              //005B2452
-  Form1.BearbeitenFrame.lblWert18.Refresh;                                       //005B2469
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                               //005B247B
-  Form1.BearbeitenFrame.lblWert19.Caption := 'OSB lesen          ';              //005B248F
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                       //005B24A6
+  Form1.BearbeitenFrame.ZeigeOSBLeseFortschritt;                   //005B243E..24A6
   while not DataModule2.tblImportQuelle.Eof do                         //005B3651 -> 005B24BD
   begin
-    Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(Round(zaehler / maxNummer * 100)) + ' %';
-    Form1.BearbeitenFrame.lblWert18.Refresh;                                     //005B24BD..09
+    Form1.BearbeitenFrame.SetzeFortschrittswert(
+      IntToStr(Round(zaehler / maxNummer * 100)) + ' %');         //005B24BD..2509
     DataModule2.tblPersonen.Append;                                 //005B250E
     DataModule2.tblPersonenNummer.AsInteger :=
       DataModule2.tblImportQuelle.FieldByName('num').AsInteger + gIntWert119;

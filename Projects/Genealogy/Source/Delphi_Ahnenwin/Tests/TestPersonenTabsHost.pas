@@ -34,6 +34,7 @@ type
     procedure TestOFBErstellung;
     procedure TestFOKOStartanzeige;
     procedure TestTinyTafelFortschritt;
+    procedure TestOSBLeseFortschritt;
   end;
 
 implementation
@@ -406,6 +407,56 @@ begin
     CheckEquals('0', Frame.lblWert18.Caption);
     CheckEquals('Tiny-Tafel erstellen', Frame.lblWert19.Caption);
     Check(Frame.lblWert18.Enabled and not Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestOSBLeseFortschritt;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Frame.ZeigeOSBLeseFortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('OSB lesen          ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.SetzeFortschrittswert('42 %');
+    CheckEquals('42 %', Frame.lblWert18.Caption);
+    CheckEquals('OSB lesen          ', Frame.lblWert19.Caption);
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.ZeigeOSBLeseFortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('OSB lesen          ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
     CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
   finally
     Frame.lblWert18.Caption := AlterWert;
