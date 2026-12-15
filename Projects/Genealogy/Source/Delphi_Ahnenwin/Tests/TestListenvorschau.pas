@@ -4,7 +4,8 @@ interface
 
 implementation
 
-uses SysUtils, DB, DBClient, TestFramework, AHNListenvorschauDienst;
+uses SysUtils, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
+  AHNZentralerBericht, AHNFokoBericht, AHNFokoBearbeiten;
 
 type
   TListenvorschauTests = class(TTestCase)
@@ -26,6 +27,8 @@ type
   published
     procedure TestSchliessenBindenOeffnenInLegacyReihenfolge;
     procedure TestBindefehlerOeffnetDatenNicht;
+    procedure TestUebersichtsschriftUndBandhoehen;
+    procedure TestFokoDruckBeschriftetBericht;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -108,6 +111,75 @@ begin
     end;
   end;
   Fail('Der Dienst muss den Bindefehler weitergeben');
+end;
+
+procedure TListenvorschauTests.TestUebersichtsschriftUndBandhoehen;
+var
+  Bericht: TForm15;
+  Schrift: TFont;
+begin
+  Bericht := TForm15.Create(nil);
+  try
+    Schrift := TFont.Create;
+    try
+      Schrift.Name := 'Arial';
+      Schrift.Size := 14;
+      Schrift.Style := [fsBold, fsItalic];
+      Bericht.qrbWert1.Height := 80;
+      Bericht.SetzeUebersichtsschrift(Schrift);
+      CheckEquals(6 + Round(Schrift.Size * Schrift.PixelsPerInch / 72),
+        Bericht.qrbWert4.Height);
+      CheckEquals(43, Bericht.qrbWert1.Height);
+      CheckEquals(40, Bericht.qrbWert3.Top);
+      CheckEquals(Schrift.Name, Bericht.qrmWert1.Font.Name);
+      CheckEquals(Schrift.Size, Bericht.qrmWert1.Font.Size);
+      CheckEquals(8, Bericht.qrlWert1.Font.Size);
+      Check(Bericht.qrlWert1.Font.Style = []);
+      CheckEquals(Schrift.Size, Bericht.qrlWert2.Font.Size);
+      Check(Bericht.qrlWert2.Font.Style = []);
+      Check(Bericht.qrsWert1.Font.Style = Schrift.Style);
+      CheckEquals(Schrift.Size, Bericht.qrtWert1.Font.Size);
+      CheckEquals(Schrift.Size, Bericht.qrtWert2.Font.Size);
+      CheckEquals(Schrift.Size, Bericht.qrtWert3.Font.Size);
+      CheckEquals(8, Bericht.QRSysData1.Font.Size);
+      CheckEquals(8, Bericht.QRSysData2.Font.Size);
+    finally
+      Schrift.Free;
+    end;
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFokoDruckBeschriftetBericht;
+var
+  Bearbeiten: TForm21;
+  AlterBericht: TForm23;
+begin
+  AlterBericht := Form23;
+  Form23 := TForm23.Create(nil);
+  try
+    Bearbeiten := TForm21.Create(nil);
+    try
+      Bearbeiten.sbtDruckenClick(nil);
+      CheckEquals('FOKO-Datei:', Form23.qrlWert1.Caption);
+      CheckEquals('Name', Form23.qrlWert2.Caption);
+      CheckEquals('FOKO-Datei', Form23.qrlWert3.Caption);
+      CheckEquals('Bek.', Form23.qrlWert4.Caption);
+      CheckEquals('Staat', Form23.qrlWert5.Caption);
+      CheckEquals('PLZ', Form23.qrlWert6.Caption);
+      CheckEquals('Ort', Form23.qrlWert7.Caption);
+      CheckEquals('Terr.', Form23.qrlWert8.Caption);
+      CheckEquals('MK', Form23.qrlWert9.Caption);
+      CheckEquals('von', Form23.qrlWert10.Caption);
+      CheckEquals('bis', Form23.qrlWert11.Caption);
+    finally
+      Bearbeiten.Free;
+    end;
+  finally
+    Form23.Free;
+    Form23 := AlterBericht;
+  end;
 end;
 
 initialization

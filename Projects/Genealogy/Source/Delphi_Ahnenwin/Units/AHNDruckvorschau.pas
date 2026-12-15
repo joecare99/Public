@@ -141,34 +141,12 @@ end;
   original method in the AHNENWIN 5.1 binary. }
 
 procedure TForm16.btnAClick(Sender: TObject);
-var
-  band: Integer;
 begin
   { (0055D7D0) Die Schrift fuer den Uebersichtsdruck waehlen und die
     Bandhoehen der Uebersicht in Form15 passend skalieren. }
   if FontDialog1.Execute then
   begin
-    Form15.qrbWert4.Height := 6 + Round(FontDialog1.Font.Size *
-      FontDialog1.Font.PixelsPerInch / 72);
-    band := Round(Form15.qrbWert1.Height / 2) and $FF;
-    Form15.qrbWert3.Top := band;
-    Form15.qrbWert1.Height := 3 + band;
-    Form15.qrbWert3.Top := Form15.qrbWert1.Height - 3;
-    Form15.qrmWert1.Font := FontDialog1.Font;
-    Form15.qrlWert1.Font := FontDialog1.Font;
-    Form15.qrlWert2.Font := FontDialog1.Font;
-    Form15.qrsWert1.Font := FontDialog1.Font;
-    Form15.qrlWert1.Font.Size := 8;
-    Form15.qrlWert1.Font.Style := [];
-    Form15.qrlWert2.Font.Style := [];
-    Form15.qrsWert1.Font := FontDialog1.Font;
-    Form15.qrtWert1.Font := FontDialog1.Font;
-    Form15.qrtWert2.Font := FontDialog1.Font;
-    Form15.qrtWert3.Font := FontDialog1.Font;
-    Form15.QRSysData1.Font := FontDialog1.Font;
-    Form15.QRSysData1.Font.Size := 8;
-    Form15.QRSysData2.Font := FontDialog1.Font;
-    Form15.QRSysData2.Font.Size := 8;
+    Form15.SetzeUebersichtsschrift(FontDialog1.Font);
     bildneu;
   end;
 end;

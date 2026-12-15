@@ -13,7 +13,7 @@ unit AHNZentralerBericht;
 interface
 
 uses
-  SysUtils, Classes, QuickRpt, QRCtrls, Forms, Controls, Grids, DB;
+  SysUtils, Classes, QuickRpt, QRCtrls, Forms, Controls, Grids, DB, Graphics;
 
 type
   TForm15 = class(TForm)
@@ -52,6 +52,7 @@ type
     QRImage4: TQRImage; //36C
   public
     procedure SetzeBerichtstandard;
+    procedure SetzeUebersichtsschrift(AFont: TFont);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -70,9 +71,35 @@ var
 
 implementation
 
-uses Graphics, Printers;
+uses Printers;
 
 {$R ..\Forms\ZentralerBericht.DFM}
+
+procedure TForm15.SetzeUebersichtsschrift(AFont: TFont);
+var
+  band: Integer;
+begin
+  qrbWert4.Height := 6 + Round(AFont.Size * AFont.PixelsPerInch / 72);
+  band := Round(qrbWert1.Height / 2) and $FF;
+  qrbWert3.Top := band;
+  qrbWert1.Height := 3 + band;
+  qrbWert3.Top := qrbWert1.Height - 3;
+  qrmWert1.Font := AFont;
+  qrlWert1.Font := AFont;
+  qrlWert2.Font := AFont;
+  qrsWert1.Font := AFont;
+  qrlWert1.Font.Size := 8;
+  qrlWert1.Font.Style := [];
+  qrlWert2.Font.Style := [];
+  qrsWert1.Font := AFont;
+  qrtWert1.Font := AFont;
+  qrtWert2.Font := AFont;
+  qrtWert3.Font := AFont;
+  QRSysData1.Font := AFont;
+  QRSysData1.Font.Size := 8;
+  QRSysData2.Font := AFont;
+  QRSysData2.Font.Size := 8;
+end;
 
 procedure TForm15.SetzeBerichtstandard;
 begin

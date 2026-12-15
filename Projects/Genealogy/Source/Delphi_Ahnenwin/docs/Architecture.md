@@ -1,5 +1,17 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## Report ownership refactoring
+
+The preview's overview-font handler delegates report font and band changes to
+`TForm15.SetzeUebersichtsschrift`. The FOKO print handler delegates its report
+label setup to `TForm23.SetzeFokoSpaltenbeschriftungen`. Both retain the
+existing assignment order and behavior; the QuickReport preview remains
+unimplemented. `TestListenvorschau` checks the resulting font and band state
+and invokes the FOKO print handler against streamed forms. `tests.cmd` passed
+295 DUnit and 49 golden tests. Further cross-form and data-module field
+clusters remain, including report setup in `AHNImportExport`; this is not a
+complete application-wide refactoring.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
