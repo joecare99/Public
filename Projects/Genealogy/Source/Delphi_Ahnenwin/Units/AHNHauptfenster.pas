@@ -22,6 +22,7 @@ type
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
+    FInitialBearbeitenRedrawTimer: TTimer;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -85,7 +86,10 @@ type
     procedure ZeigeWochentage;
     procedure ZeigePersonenalter;
     procedure FinalisierePersonenanzeige;
+    procedure InitialBearbeitenRedrawTimerTick(Sender: TObject);
   public
+    { Last person shown by anzeigen; used when chart setup manipulates table cursors. }
+    property AngezeigtePersonNummer: Longint read FAnzeigeNummer;
     { Legacy-Zugriffe auf Controls der Personen-Frames (Original-Offsets). }
     //36C [Alias Label5 -> BearbeitenFrame.lblNr]
     //378 [Alias Label6 -> BearbeitenFrame.lblWert6]
@@ -778,7 +782,7 @@ uses
   AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition,
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
-  AHNFokoFeldauswahl;
+    AHNFokoFeldauswahl, AHNFrameGrafik;
 {$R ..\Forms\Hauptfenster.DFM}
 
 { The local function of the original at the address 005D3148. It writes a
@@ -2160,11 +2164,8 @@ begin
 end;
 
 procedure TForm1.GrafikI1Click(Sender: TObject);
-var
-  personNummer: Integer;
 begin
   { The chart of the descendants is shown. }
-  personNummer := DataModule2.tblPersonenNummer.AsInteger;
   speich1;
   pagWert1.ActivePage := tabBearbeiten;
   aus1.Click;
@@ -2191,7 +2192,6 @@ begin
   end
   else
   begin
-    DataModule2.tblPersonen.FindKey([personNummer]);
     anzeigen;
   end;
 end;
@@ -2370,6 +2370,7 @@ begin
   { Der Frame bereitet die Rohdaten synchron fuer sein Label auf. }
   AdresseFrame.ZeigeTitel(DataModule2.tblPersonenName.AsString,
     DataModule2.tblPersonenVornamen.AsString);
+  FrameGrafikBeimAktivieren(AdresseFrame);
 end;
 
 procedure TForm1.Listen2Click(Sender: TObject);
@@ -3969,7 +3970,6 @@ end;
 procedure TForm1.tabEhenuaShow(Sender: TObject);
 begin
   { The method of the original has an empty body. }
-
 end;
 
 procedure TForm1.BerufeVerwaltung1Click(Sender: TObject);
@@ -6867,6 +6867,7 @@ begin
   EheFrame.cmbWert24.Text := '';
   EheFrame.cmbWert25.Text := '';
   StringGrid3Click(Sender);
+  FrameGrafikBeimAktivieren(EheFrame);
 end;
 
 procedure TForm1.beenden1Click(Sender: TObject);
@@ -7032,7 +7033,10 @@ var
 begin
   { Die Geschwister der Person werden gesucht. }
   if DataModule2.tblPersonen.RecordCount <= 1 then
+  begin
+    FrameGrafikBeimAktivieren(GeschwisterFrame);
     Exit;
+  end;
 
   { Schritt 6: der Host meldet nur die Rohdaten. Der Doppelklick-Weg
     (OnPersonOeffnen) ist in der FormCreate verdrahtet, die Originalregel
@@ -7182,6 +7186,7 @@ begin
   DataModule2.tblPersonen.IndexName := '';
   DataModule2.tblPersonen.FindKey([person]);
   anzeigen;
+  FrameGrafikBeimAktivieren(GeschwisterFrame);
 end;
 
 
@@ -8676,6 +8681,24 @@ begin
   BearbeitenFrame.lblWert81.Visible := False;
 
   anzeigen;
+
+  { Beim ersten Anzeigen kann ein synchrones Repaint noch vor dem ersten
+    Fenster-Paint liegen. Ein einmaliger UI-Timer zeichnet nach dem Show-Zyklus. }
+  if not Assigned(FInitialBearbeitenRedrawTimer) then
+  begin
+    FInitialBearbeitenRedrawTimer := TTimer.Create(Self);
+    FInitialBearbeitenRedrawTimer.Enabled := False;
+    FInitialBearbeitenRedrawTimer.Interval := 1;
+    FInitialBearbeitenRedrawTimer.OnTimer := InitialBearbeitenRedrawTimerTick;
+  end;
+  FInitialBearbeitenRedrawTimer.Enabled := True;
+end;
+
+procedure TForm1.InitialBearbeitenRedrawTimerTick(Sender: TObject);
+begin
+  FInitialBearbeitenRedrawTimer.Enabled := False;
+  if pagWert1.ActivePage = tabBearbeiten then
+    FrameGrafikBeimAktivieren(BearbeitenFrame);
 end;
 
 procedure TForm1.schen1Click(Sender: TObject);
@@ -8997,6 +9020,7 @@ begin
     DataModule2.tblPersonenVornamen.AsString, DataModule2.tblPersonenGebjahr.AsString,
     DataModule2.tblPersonenTaufjahr.AsString, DataModule2.tblPersonenStjahr.AsString,
     DataModule2.tblPersonenBegjahr.AsString);
+  FrameGrafikBeimAktivieren(TextFrame);
 end;
 
 procedure TForm1.IDslschen1Click(Sender: TObject);
@@ -11944,8 +11968,8 @@ var
   personNummer: Integer;
 begin
   { The chart of the descendants (the second one) is shown. }
-  speich1;
   personNummer := DataModule2.tblPersonenNummer.AsInteger;
+  speich1;
   pagWert1.ActivePage := tabBearbeiten;
   Form13.btnSymmetrie.Visible := False;
   aus1.Click;
@@ -12316,12 +12340,13 @@ end;
 procedure TForm1.aus1Click(Sender: TObject);
 var
   i: Integer;
+  personNummer: Integer;
 begin
   { The list of the persons is cleared: the filter is removed, the menu
 
     entries of the printing are freed and the person is looked up again. }
 
-  DataModule2.tblPersonenNummer.AsInteger;
+  personNummer := DataModule2.tblPersonenNummer.AsInteger;
 
   pagWert1.ActivePage := tabBearbeiten;
 
@@ -12357,7 +12382,7 @@ begin
 
       mnuDatei.Items[10].Items[i].Free;
 
-  DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenNummer.AsInteger]);
+  DataModule2.tblPersonen.FindKey([personNummer]);
 
 end;
 
@@ -12555,6 +12580,8 @@ begin
   if (DataModule2.tblPersonen.RecordCount > 1) and
      (DataModule2.tblPersonenNummer.AsInteger > 0) then
     elem('aus');
+
+  FrameGrafikBeimAktivieren(DetailsFrame);
 end;
 
 procedure TForm1.Datenschutzaus1Click(Sender: TObject);
@@ -13016,6 +13043,8 @@ begin
     new person is being entered. }
   if gModus <> 'dsneu' then
     anzeigen;
+
+  FrameGrafikBeimAktivieren(BearbeitenFrame);
 end;
 
 procedure TForm1.DBEdit37Exit(Sender: TObject);

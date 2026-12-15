@@ -18,6 +18,7 @@ uses
   TestZahl25 in 'TestZahl25.pas',
   TestEheVM in 'TestEheVM.pas',
   TestEheFrame in 'TestEheFrame.pas',
+  TestFrameGrafik in 'TestFrameGrafik.pas',
   TestPersonenEntwurf in 'TestPersonenEntwurf.pas',
   TestAuswahl in 'TestAuswahl.pas',
   TestAuswahlVM in 'TestAuswahlVM.pas',

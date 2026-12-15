@@ -24,6 +24,10 @@ type
     class function VerdoppelIndex(AZeile, ADword: Integer): Integer; static;
     { Index der Propagations-Zeile. }
     class function PropagationsIndex(AZeile, ADword: Integer): Integer; static;
+    { Name line with control markers around a regular-style faith suffix. }
+    class function NameMitBekenntnis(const AName, ABekenntnis,
+      AVorname: AnsiString): AnsiString; static;
+    class function SichtbarerNameText(const AText: AnsiString): AnsiString; static;
   end;
 
 implementation
@@ -51,6 +55,24 @@ end;
 class function TForm13ViewModel.PropagationsIndex(AZeile, ADword: Integer): Integer;
 begin
   Result := 66 * AZeile + ADword;
+end;
+
+class function TForm13ViewModel.NameMitBekenntnis(const AName,
+  ABekenntnis, AVorname: AnsiString): AnsiString;
+begin
+  Result := AName;
+  if Trim(ABekenntnis) <> '' then
+    Result := Result + ' ' + #1 + '(' + Trim(ABekenntnis) + ')' + #2;
+  if Trim(AVorname) <> '' then
+    Result := Result + ' ' + AVorname;
+end;
+
+class function TForm13ViewModel.SichtbarerNameText(
+  const AText: AnsiString): AnsiString;
+begin
+  Result := StringReplace(AText, #1, '', [rfReplaceAll]);
+  Result := StringReplace(Result, #2, '', [rfReplaceAll]);
+  Result := StringReplace(Result, #160, ' ', [rfReplaceAll]);
 end;
 
 end.

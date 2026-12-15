@@ -12,12 +12,9 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 34
     Height = 15
     Caption = 'Name'
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
     Font.Height = -12
     Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
+	Visible = true
   end
   object lblVornamen: TLabel
     Left = 8
@@ -25,12 +22,8 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 56
     Height = 15
     Caption = 'Vornamen'
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
+    Color = clWindowText
+    ParentColor = False	
   end
   object lblNr: TLabel
     Left = 687
@@ -51,13 +44,18 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 38
     Height = 15
     Caption = 'Label6'
-  end
+     Color = clSilver
+    ParentColor = False
+ end
   object lblWert7: TLabel
     Left = 402
     Top = 322
     Width = 38
     Height = 15
     Caption = 'Label7'
+    Color = clSilver
+    ParentColor = False
+
   end
   object shpWert2: TShape
     Left = 1

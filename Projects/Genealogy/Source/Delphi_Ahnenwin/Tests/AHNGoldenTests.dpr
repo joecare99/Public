@@ -28,6 +28,7 @@ uses
   TestAuswahlHost in 'TestAuswahlHost.pas',
   TestEheHost in 'TestEheHost.pas',
   TestPersonenTabsHost in 'TestPersonenTabsHost.pas',
+  TestGrafikHost in 'TestGrafikHost.pas',
   AHNStart in '..\Units\AHNStart.pas',
   AHNGlobals in '..\Units\AHNGlobals.pas',
   AHNDialogDienst in '..\Units\AHNDialogDienst.pas',
