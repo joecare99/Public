@@ -5678,12 +5678,7 @@ begin
     repeat
       ReadLn(gObjReserve32, zeile);  {005C276F}
     until Pos('@ INDI', zeile) > 0;  {005C278B}
-    Form1.BearbeitenFrame.lblWert18.Visible := True;  {005C279C}
-    Form1.BearbeitenFrame.lblWert18.Caption := '0 %';  {005C27AB}
-    Form1.BearbeitenFrame.lblWert18.Refresh;
-    Form1.BearbeitenFrame.lblWert19.Visible := True;  {005C27CA}
-    Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom einlesen  ';  {005C27D9}
-    Form1.BearbeitenFrame.lblWert19.Refresh;
+    Form1.BearbeitenFrame.ZeigeGedcomLesefortschritt;  {005C279C-005C27F3}
     goto LPhase2;  {005C27F8 -> 005C47E5 -> 005C27FD}
   end;
 
@@ -9925,12 +9920,7 @@ begin
   while (Copy(gStrTextWert36, 1, 1) <> '0') and                  //0059EEF7..EF36
         (Pos('@ INDI', gStrTextWert36) = 0) do                   //0059EF24..EF36
     ReadLn(gObjReserve3, gStrTextWert36);
-  Form1.BearbeitenFrame.lblWert18.Visible := True;                                 //0059EF38..EF47 [400]
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                                //0059EF51..EF5E '0 %'
-  Form1.BearbeitenFrame.lblWert18.Refresh;                                         //0059EF63..EF70
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                                 //0059EF75..EF84 [404]
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom einlesen  ';                  //0059EF89..EF9B (2 Leerzeilen)
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                         //0059EFA0..EFAD
+  Form1.BearbeitenFrame.ZeigeGedcomLesefortschritt;              //0059EF38..EFAD
   rdflag := 0;                                                   //0059EFB2..EFB4 [ebp-28]
   ctx := '';                                                     //0059EFB7..EFBD @LStrClr [ebp-0C0]
   adrz := 1;
@@ -12966,12 +12956,7 @@ begin
   gStrTextWert3 := '';                             //005807A7..07AC
   gStrTextWert311 := '';                             //005807B1..07B6
   gStrTextWert313 := '';                             //005807BB..07C0
-  Form1.BearbeitenFrame.lblWert18.Visible := True;                   //005807C5..07D4
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                  //005807D9..07EB
-  Form1.BearbeitenFrame.lblWert18.Refresh;                           //005807F0..07FD
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                   //00580802..0811
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom einlesen  ';    //00580816..0828
-  Form1.BearbeitenFrame.lblWert19.Refresh;                           //0058082D..083A
+  Form1.BearbeitenFrame.ZeigeGedcomLesefortschritt;                  //005807C5..083A
   {0058083F..1C43: Hauptschleife ueber alle GEDCOM-Zeilen: INDI-Datensaetze anlegen}
   while True do
   begin
@@ -13569,12 +13554,7 @@ begin
   DataModule2.tblPersonen.DisableControls;                 //00597B2C..7B36 [5C]
   DataModule2.tblEhen.DisableControls;                 //00597B3B..7B48 [80]
   indiNummer := gIntWert119;                             //00597B4D..7B54 [ebp-18]
-  Form1.BearbeitenFrame.lblWert18.Visible := True;                      //00597B57..7B66 [400]
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                     //00597B6B..7B7D
-  Form1.BearbeitenFrame.lblWert18.Refresh;                              //00597B82..7B8F
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                      //00597B94..7BA3 [404]
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom einlesen  ';       //00597BA8..7BB5 (2 Leerzeichen)
-  Form1.BearbeitenFrame.lblWert19.Refresh;                              //00597BBF..7BCC
+  Form1.BearbeitenFrame.ZeigeGedcomLesefortschritt;                     //00597B57..7BCC
   //00597BD1 jmp->7C22 (Eintrittssprung zur Schleifenbedingung)
   while Pos('@ INDI', zeile) = 0 do                   //00597C22..7C31 je->7BD3
   begin

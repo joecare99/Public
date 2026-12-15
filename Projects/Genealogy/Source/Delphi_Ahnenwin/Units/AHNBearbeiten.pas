@@ -85,6 +85,9 @@ type
     edtWert12: TEdit; //8F0
     edtWert16: TEdit; //8F4
     btnWert1: TButton; //9C8
+  private
+    procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
+      ABeschreibung: string);
   public
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BereitePersonenlistenRasterVor;
@@ -92,6 +95,7 @@ type
     procedure ZeigeFortschritt;
     procedure SetzeFortschrittswert(const AWert: string);
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
+    procedure ZeigeGedcomLesefortschritt;
     procedure VerbergeFortschritt;
   end;
 
@@ -163,14 +167,25 @@ begin
   lblWert18.Refresh;
 end;
 
-procedure TBearbeitenFrame.ZeigeGedcomSchreibfortschritt(
-  const AAnfangswert: string);
+procedure TBearbeitenFrame.ZeigeBeschriftetenFortschritt(
+  const AAnfangswert, ABeschreibung: string);
 begin
   lblWert18.Visible := True;
   SetzeFortschrittswert(AAnfangswert);
   lblWert19.Visible := True;
-  lblWert19.Caption := 'Gedcom schreiben';
+  lblWert19.Caption := ABeschreibung;
   lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeGedcomSchreibfortschritt(
+  const AAnfangswert: string);
+begin
+  ZeigeBeschriftetenFortschritt(AAnfangswert, 'Gedcom schreiben');
+end;
+
+procedure TBearbeitenFrame.ZeigeGedcomLesefortschritt;
+begin
+  ZeigeBeschriftetenFortschritt('0 %', 'Gedcom einlesen  ');
 end;
 
 procedure TBearbeitenFrame.VerbergeFortschritt;

@@ -352,6 +352,23 @@ its trailing separator, was bounded at 72 characters and its longest fixture
 path at 83 characters. Declaration and event checks found no discrepancies.
 Live GEDCOM workflows and repaint timing were not tested.
 
+The four matching GEDCOM-reading progress initializations now delegate to
+`TBearbeitenFrame.ZeigeGedcomLesefortschritt`. The frame shares the ordered
+visibility, caption and refresh operations with the existing writing setup;
+the reading description retains its two trailing spaces. Surrounding file,
+dialog and dataset operations remain in place. The global form and frame are
+resolved once per grouped call; reentrant replacement and exceptional
+intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame's reading state, unchanged
+enabled states and an unrelated caption, repeated use, and switching between
+reading and writing. In an isolated source and fixture copy, `tests.cmd`
+passed 316 DUnit and 53 golden tests, and `build.cmd` succeeded with Delphi 9.
+The private golden tenant path, including its trailing separator, was bounded
+at 72 characters and its longest fixture path at 83 characters. Declaration
+and event checks found no discrepancies. Live GEDCOM workflows and repaint
+timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
