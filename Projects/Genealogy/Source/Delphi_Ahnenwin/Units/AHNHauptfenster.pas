@@ -2311,14 +2311,7 @@ begin
       Form19.panListenart.Top := 85;
       Form19.panGenerationen.Top := 134;
       Form19.panGenerationen.Height := 115;
-      Form19.edtKekNr.Show;
-      Form19.edtKekNr.Top := 88;
-      Form19.btnKekWeniger.Show;
-      Form19.btnKekWeniger.Top := 90;
-      Form19.btnKekMehr.Show;
-      Form19.btnKekMehr.Top := 90;
-      Form19.lblKekNr.Show;
-      Form19.lblKekNr.Top := 63;
+      Form19.ZeigeKekNummernEingabe;
     end
     else
       Form19.panListenoptionen.Hide;
@@ -5116,20 +5109,7 @@ begin
         Form19.cmbListenart.Items.Add('alphabetisch');         //00607DCD
         Form19.chkNichtehelich.Visible := False;                 //00607DDF
       end;
-      //00607DE4-00607E67: Panel2/Panel3 vermessen.
-      Form19.panListenoptionen.Height := 55;                          //00607DF6
-      Form19.panListenoptionen.Top := 55;                             //00607E0D
-      Form19.panGenerationen.Height := 73;                          //00607E3B
-      //00607E69-00607EAB: Edit2/Button3/Button4 anzeigen.
-      Form19.edtKekNr.Show;                                   //00607E4D
-      Form19.edtKekNr.Top := 88;                              //00607E64
-      Form19.btnKekWeniger.Show;                                 //00607E76
-      Form19.btnKekWeniger.Top := 90;                            //00607E8D
-      Form19.btnKekMehr.Show;                                 //00607E9F
-      Form19.btnKekMehr.Top := 90;                            //00607EB6
-      //00607EBB-00607EE1: Label3 anzeigen.
-      Form19.lblKekNr.Show;                                  //00607EC8
-      Form19.lblKekNr.Top := 63;                             //00607EDF
+      Form19.BereiteVorfahrenlistenLayoutVor;             //00607DE4-00607EDF
       //00607EE4-00607F08: ShowModal; Abbruch (ModalResult=2)
       //verlaesst die Prozedur durch den finally-Koerper.
       Form19.ShowModal;                                    //00607F05 ([edx+0E8])

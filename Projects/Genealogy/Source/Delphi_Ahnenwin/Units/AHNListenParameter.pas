@@ -19,6 +19,8 @@ type
   TForm19 = class(TForm)
   public
     Mode: Integer; //24C  vom Original ueber Offset 24C adressiert
+    procedure ZeigeKekNummernEingabe;
+    procedure BereiteVorfahrenlistenLayoutVor;
   published
     bbtFertig: TBitBtn; //2F0
     bbtAbbruch: TBitBtn; //2F4
@@ -128,6 +130,26 @@ end;
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
+
+procedure TForm19.ZeigeKekNummernEingabe;
+begin
+  edtKekNr.Show;                                    //00607E4D
+  edtKekNr.Top := 88;                               //00607E64
+  btnKekWeniger.Show;                               //00607E76
+  btnKekWeniger.Top := 90;                          //00607E8D
+  btnKekMehr.Show;                                  //00607E9F
+  btnKekMehr.Top := 90;                             //00607EB6
+  lblKekNr.Show;                                    //00607EC8
+  lblKekNr.Top := 63;                               //00607EDF
+end;
+
+procedure TForm19.BereiteVorfahrenlistenLayoutVor;
+begin
+  panListenoptionen.Height := 55;                   //00607DF6
+  panListenoptionen.Top := 55;                      //00607E0D
+  panGenerationen.Height := 73;                     //00607E3B
+  ZeigeKekNummernEingabe;
+end;
 
 procedure TForm19.btnKekMehrClick(Sender: TObject);
 begin

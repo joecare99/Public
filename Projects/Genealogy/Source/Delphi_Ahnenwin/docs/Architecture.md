@@ -236,6 +236,22 @@ and its longest fixture file path at most 83 characters. Declaration and event
 checks found no discrepancies. The complete live ancestor-list workflow and
 printing were not tested; QuickReport preview remains unimplemented.
 
+The ancestor-list parameter setup in `TForm1.Listen` and `TForm1.Vorlist`
+now uses `TForm19.ZeigeKekNummernEingabe` for the shared control visibility
+and positions. `BereiteVorfahrenlistenLayoutVor` applies the three
+`Vorlist`-specific panel assignments first; the different panel dimensions in
+`Listen` remain at their original call site. Assignment order is unchanged.
+The global dialog is resolved once per grouped call; reentrant replacement
+and exceptional intermediate states were not tested.
+
+`TestSmoke` checks the streamed dialog's controls, preserved text and enabled
+states, unrelated controls, distinct panel dimensions and reuse. In an
+isolated source and fixture copy, `tests.cmd` passed 310 DUnit and 51 golden
+tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant path
+was bounded at 71 characters and its longest fixture path at 83 characters.
+Declaration and event checks found no discrepancies. The test does not show
+the modal dialog or execute the complete live list workflow.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
