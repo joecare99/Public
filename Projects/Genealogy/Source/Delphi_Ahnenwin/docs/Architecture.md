@@ -337,6 +337,21 @@ fixture path at 83 characters. Declaration and event checks found no
 discrepancies. The live Tiny-Tafel workflow and printing were not tested;
 QuickReport preview remains unimplemented.
 
+The two GEDCOM-writing progress initializations now belong to
+`TBearbeitenFrame.ZeigeGedcomSchreibfortschritt`. The callers retain their
+distinct initial values (`0 %` and one space), the surrounding dialog and
+dataset operations, and the original visibility, caption and refresh order.
+The global form and frame are resolved once per grouped call; reentrant
+replacement and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks both values, unchanged enabled states and an
+unrelated caption, and repeated use of the streamed frame. In an isolated
+source and fixture copy, `tests.cmd` passed 316 DUnit and 52 golden tests, and
+`build.cmd` succeeded with Delphi 9. The private golden tenant path, including
+its trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+Live GEDCOM workflows and repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

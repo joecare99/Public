@@ -7636,12 +7636,7 @@ begin
     end;
   end;
   Form27.Visible := False;                                   {005B5E39 TCustomForm.SetVisible(False)}
-  Form1.BearbeitenFrame.lblWert18.Visible := True;                             {005B5E4D Form1+400}
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                            {005B5E64 SetText}
-  Form1.BearbeitenFrame.lblWert18.Refresh;                                     {005B5E76}
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                             {005B5E8A Form1+404}
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom schreiben';               {005B5E9C SetText}
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                     {005B5EB3}
+  Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt('0 %'); {005B5E4D-005B5EB3}
   gNumWert3 := DataModule2.tblVorfahren.RecordCount;          {005B5EC2 vtbl+14C}
   DataModule2.tblPersonen.IndexName := '';                        {005B5ED4 +5C SetIndexName('')}
   DataModule2.tblVorfahren.IndexName := '';                       {005B5EE3 +1D0 SetIndexName('')}
@@ -11614,12 +11609,7 @@ begin
     end;
   end;
   Form27.Visible := False;                                 //005A8894..889D SetVisible(0)
-  Form1.BearbeitenFrame.lblWert18.Visible := True;                        //005A88A2..88B1 SetVisible(1)
-  Form1.BearbeitenFrame.lblWert18.Caption := ' ';                         //005A88B6..88C8 SetText
-  Form1.BearbeitenFrame.lblWert18.Refresh;                                //005A88CD..88DA
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                        //005A88DF..88EE
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom schreiben';          //005A88F3..8905
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                //005A890A..8917
+  Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt(' '); //005A88A2-005A8917
   anzahl := DataModule2.tblPersonen.RecordCount;                //005A891C..8929 vtbl+14C [ebp-10]
   nummerRettung := DataModule2.tblPersonenNummer.AsInteger;            //005A892C..8939 vtbl+58 [ebp-20]
   DataModule2.tblPersonen.IndexName := '';                   //005A893C..8943 xor edx
