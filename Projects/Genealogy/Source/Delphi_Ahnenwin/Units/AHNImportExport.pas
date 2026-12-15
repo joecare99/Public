@@ -93,23 +93,11 @@ var
 implementation
 
 uses
-  AHNHelpers;
+  AHNHelpers, AHNAhnenDOSKopie;
 
 {$R ..\Forms\ImportExport.DFM}
 
 { Local helpers of the original, unit level (not members of TForm3). }
-
-procedure sub_005AFB14(AIn: AnsiString; var AResult: AnsiString);
-begin
-  { Converts the text from the OEM (DOS) character set to ANSI, only when
-    nonempty. The conversion happens in place via OemToCharA. }
-  AResult := '';
-  if Trim(AIn) <> '' then
-  begin
-    if OemToCharA(PChar(AIn), PChar(AIn)) then
-      AResult := AIn;
-  end;
-end;
 
 procedure sub_00576EB0(AValue: Integer; var AResult: AnsiString);
 var
@@ -8797,7 +8785,7 @@ end;
 procedure TForm3.ahndosein;
 var
   i, zaehler, maxNummer: Integer;
-  s, text2: AnsiString;
+  s: AnsiString;
   local: TTable;
 begin
   { Imports the AHNEN-DOS export ahnen.dbf (directory taken from
@@ -8806,8 +8794,8 @@ begin
     (TableType ttParadox, 43 field defs, primary index on 'n', working
     index 'ein'), afterwards every record is transferred to Table1; up to
     3 marriages, read from positions 13/18/23 of the 'code' key, go into
-    Table5 ('00000' = no marriage). 19 string copies run through
-    sub_005AFB14, the record numbers are offset by gIntWert119 (the last
+    Table5 ('00000' = no marriage). 19 string copies use the original
+    DOS-to-ANSI conversion, the record numbers are offset by gIntWert119 (the last
     existing Table1.Nummer), afterwards gIntWert120 is refreshed.
     Label18 shows the progress in %, Label19 the text "AHNEN DOS lesen".
     SEH-Rahmen/Prolog-Teardown (@LStrArrayClr 0x64/0x35/3, @LStrClr,
@@ -8886,96 +8874,11 @@ begin
   DataModule2.tblImportQuelle.TableName := 'ahnen.dbf';                //005B0007..19
   DataModule2.tblImportQuelle.Open;                                    //005B001E..2B
   DataModule2.tblImportQuelle.First;                                   //005B0030..3D
-  { 005B0047..5B0B6F: Schleife ueber ahnen.dbf - 42 Feldkopien von
-    Table23 in die Hilfstabelle, 19 davon mit sub_005AFB14. }
+  { 005B0047..5B0B6F: 42 Felder je Datensatz von Table23 in die
+    Hilfstabelle, davon 19 mit DOS-zu-ANSI-Umwandlung. }
   while not DataModule2.tblImportQuelle.Eof do                         //005B0042..B6F
   begin
-    local.Append;                                              //005B0047..4A
-    local.FieldByName('num').AsInteger :=
-      DataModule2.tblImportQuelle.FieldByName('num').AsInteger;        //005B004F..7C
-    local.FieldByName('code').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('code').AsString;        //005B0082..B5
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('name').AsString, text2); //005B00BB..E0
-    local.FieldByName('name').AsString := text2;                   //005B00E5..F9
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('vornamen').AsString, text2); //005B00FF..124
-    local.FieldByName('vornamen').AsString := text2;               //005B0129..3D
-    local.FieldByName('geschlecht').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('geschlecht').AsString;  //005B0143..76
-    local.FieldByName('religion').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('religion').AsString;    //005B017C..AF
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('beruf').AsString, text2); //005B01B5..DA
-    local.FieldByName('beruf').AsString := text2;                  //005B01DF..F3
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('lebensorte').AsString, text2); //005B01F9..21E
-    local.FieldByName('lebensorte').AsString := text2;             //005B0223..37
-    local.FieldByName('gebtag').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebtag').AsString;      //005B023D..70
-    local.FieldByName('gebmonat').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebmonat').AsString;    //005B0276..A9
-    local.FieldByName('gebjahr').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebjahr').AsString;     //005B02AF..E2
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('gebort').AsString, text2); //005B02E8..30D
-    local.FieldByName('gebort').AsString := text2;                 //005B0312..26
-    local.FieldByName('tauftag').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('tauftag').AsString;     //005B032C..5F
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('taufort').AsString, text2); //005B0365..38A
-    local.FieldByName('taufort').AsString := text2;                //005B038F..A3
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('taufpat').AsString, text2); //005B03A9..3CE
-    local.FieldByName('taufpat').AsString := text2;                //005B03D3..E7
-    local.FieldByName('htag1').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('htag1').AsString;       //005B03ED..420
-    local.FieldByName('hmonat1').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('hmonat1').AsString;     //005B0426..59
-    local.FieldByName('hjahr1').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('hjahr1').AsString;      //005B045F..98
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('hort1').AsString, text2); //005B049E..4CC
-    local.FieldByName('hort1').AsString := text2;                  //005B04D1..E8
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('trauz1').AsString, text2); //005B04EE..51C
-    local.FieldByName('trauz1').AsString := text2;                 //005B0521..38
-    local.FieldByName('htag2').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('htag2').AsString;       //005B053E..77
-    local.FieldByName('hmonat2').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('hmonat2').AsString;     //005B057D..B6
-    local.FieldByName('hjahr2').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('hjahr2').AsString;      //005B05BC..F5
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('hort2').AsString, text2); //005B05FB..629
-    local.FieldByName('hort2').AsString := text2;                  //005B062E..45
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('trauz2').AsString, text2); //005B064B..679
-    local.FieldByName('trauz2').AsString := text2;                 //005B067E..95
-    local.FieldByName('htag3').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('htag3').AsString;       //005B069B..D4
-    local.FieldByName('hmonat3').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('hmonat3').AsString;     //005B06DA..713
-    local.FieldByName('hjahr3').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('hjahr3').AsString;      //005B0719..52
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('hort3').AsString, text2); //005B0758..786
-    local.FieldByName('hort3').AsString := text2;                  //005B078B..A2
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('trauz3').AsString, text2); //005B07A8..7D6
-    local.FieldByName('trauz3').AsString := text2;                 //005B07DB..F2
-    local.FieldByName('sttag').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('sttag').AsString;       //005B07F8..831
-    local.FieldByName('stmonat').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('stmonat').AsString;     //005B0837..70
-    local.FieldByName('stjahr').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('stjahr').AsString;      //005B0876..AF
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('stort').AsString, text2); //005B08B5..8E3
-    local.FieldByName('stort').AsString := text2;                  //005B08E8..FF
-    local.FieldByName('stalter').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('stalter').AsString;     //005B0905..3E
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('todesurs').AsString, text2); //005B0944..972
-    local.FieldByName('todesurs').AsString := text2;               //005B0977..8E
-    local.FieldByName('begrtag').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('begrtag').AsString;     //005B0994..CD
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('begrort').AsString, text2); //005B09D3..A01
-    local.FieldByName('begrort').AsString := text2;                //005B0A06..1D
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('quelle').AsString, text2); //005B0A23..A51
-    local.FieldByName('quelle').AsString := text2;                 //005B0A56..6D
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('sonstiges').AsString, text2); //005B0A73..AA1
-    local.FieldByName('sonstiges').AsString := text2;              //005B0AA6..BD
-    sub_005AFB14(DataModule2.tblImportQuelle.FieldByName('kommentar').AsString, text2); //005B0AC3..AF1
-    local.FieldByName('kommentar').AsString := text2;              //005B0AF6..0B0D
-    local.FieldByName('tx').AsString :=
-      DataModule2.tblImportQuelle.FieldByName('tx').AsString;          //005B0B13..4C
-    local.Post;                                                //005B0B52..57
+    KopiereAhnenDOSDatensatz(DataModule2.tblImportQuelle, local);
     DataModule2.tblImportQuelle.Next;                                  //005B0B5D..6A
   end;
   if DataModule2.tblPersonen.RecordCount > 0 then                   //005B0B89..9D

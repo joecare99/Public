@@ -38,6 +38,7 @@ uses
   TestKomponentenNamen in 'TestKomponentenNamen.pas',
   TestKalender in 'TestKalender.pas',
   TestFamilienblatt in 'TestFamilienblatt.pas',
+  TestAhnenDOSKopie in 'TestAhnenDOSKopie.pas',
   TestListenvorschau in 'TestListenvorschau.pas',
   TestGlobaleSucheDruck in 'TestGlobaleSucheDruck.pas',
   TestQuellenlisteDruck in 'TestQuellenlisteDruck.pas',

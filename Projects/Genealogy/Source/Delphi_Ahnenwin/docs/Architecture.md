@@ -1,5 +1,39 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## AHNEN-DOS record copy
+
+The DBF-to-`ahntab` copy in `TForm3.ahndosein` now reads one
+`TAhnenDOSDatensatz`, converts its 19 OEM text fields and writes the record
+as a block. The other 22 text fields and the integer number retain their
+original mapping. The caller still advances the source and controls the
+surrounding tables and progress. Only one record is buffered; this is
+synchronous Delphi/Windows code, not an asynchronous pipeline or a
+Lazarus/DBParadox implementation.
+
+The original loop was extracted unchanged into a private comparison build,
+apart from replacing its dataset references with parameters. Its 325 DUnit
+tests included all 42 fields, null/whitespace, a `BeforePost` failure and a
+synthetic DBF-to-Paradox copy with reopen. The final implementation passed
+326 DUnit and 59 golden tests and a Delphi 9 `build.cmd` rebuild in an
+isolated source and fixture copy. The additional test exercises the three
+phases without an open source. The BDE test uses synthetic tables; it is not
+a live AHNEN-DOS import. Expected OEM text is calculated using the same
+Windows conversion API, not an independent codepage oracle. All 163 fixture
+files and their worktree counterparts retained their SHA-256 hashes. The
+declaration and event checks each reported zero discrepancies.
+
+The failure state is intentionally not identical in all cases. With the
+input field `tx` missing, the old loop has already appended the target and
+set its number, leaving it in `dsInsert`; the new read phase fails before
+`Append`, leaving the target in `dsBrowse`. The `BeforePost` test leaves
+both versions in `dsInsert` with the checked fields populated. Reading,
+conversion and assignments now occur in separate blocks, so other failures
+and reentrant dataset callbacks can observe different order or intermediate
+state. The conversion makes its input string unique before calling the
+in-place Windows API; mutation of another reference to that string is not
+preserved. Full error/callback equivalence, threads and live import behavior
+have not been established.
+
 ## Report ownership refactoring
 
 The preview's overview-font handler delegates report font and band changes to
