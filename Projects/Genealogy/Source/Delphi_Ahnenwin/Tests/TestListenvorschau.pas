@@ -36,6 +36,7 @@ type
     procedure TestNachfahrenlistenMemoVorDatenzugriff;
     procedure TestNachfahrenlistenLayoutUndUntertitel;
     procedure TestListenschriftUndWerkzeuge;
+    procedure TestFamilienblattVorschauwerkzeuge;
     procedure TestMehrfacheintraegeBericht;
     procedure TestTinyTafelBericht;
     procedure TestFamilienblattTextmemoVorDatenzugriff;
@@ -455,6 +456,51 @@ begin
     Check(Vorschau.lblSchriftart.Visible and Vorschau.btnA.Visible);
     Check(Vorschau.sbtWert3.Visible and not Vorschau.sbtWert6.Visible);
     Check(Vorschau.btnA3.Visible);
+  finally
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFamilienblattVorschauwerkzeuge;
+var
+  Vorschau: TForm16;
+begin
+  Vorschau := TForm16.Create(nil);
+  try
+    Vorschau.lblSchriftart.Visible := False;
+    Vorschau.btnA.Visible := False;
+    Vorschau.btnA3.Visible := False;
+    Vorschau.sbtWert3.Visible := False;
+    Vorschau.sbtWert6.Visible := True;
+    Vorschau.lblSchriftart.Enabled := False;
+    Vorschau.btnA.Enabled := False;
+    Vorschau.btnA3.Enabled := False;
+    Vorschau.sbtWert3.Enabled := False;
+    Vorschau.sbtWert6.Enabled := True;
+    Vorschau.sbtWert1.Visible := False;
+    Vorschau.sbtWert1.Enabled := False;
+
+    Vorschau.BereiteFamilienblattVorschauVor;
+    Check(Vorschau.lblSchriftart.Visible);
+    Check(Vorschau.btnA.Visible);
+    Check(Vorschau.btnA3.Visible);
+    Check(Vorschau.sbtWert3.Visible);
+    Check(not Vorschau.sbtWert6.Visible);
+    Check(not Vorschau.lblSchriftart.Enabled);
+    Check(not Vorschau.btnA.Enabled);
+    Check(not Vorschau.btnA3.Enabled);
+    Check(not Vorschau.sbtWert3.Enabled);
+    Check(Vorschau.sbtWert6.Enabled);
+    Check(not Vorschau.sbtWert1.Visible);
+    Check(not Vorschau.sbtWert1.Enabled);
+
+    Vorschau.btnA3.Visible := False;
+    Vorschau.sbtWert6.Visible := True;
+    Vorschau.BereiteFamilienblattVorschauVor;
+    Check(Vorschau.btnA3.Visible);
+    Check(not Vorschau.sbtWert6.Visible);
+    Check(not Vorschau.btnA3.Enabled);
+    Check(Vorschau.sbtWert6.Enabled);
   finally
     Vorschau.Free;
   end;

@@ -1366,11 +1366,7 @@ begin
         DataModule2.tblAusgabeZeilen.TableName := 'outp.db';        { 005448AC: TTable.SetTableName }
         Form15.RichteFamilienblattTextberichtEin(gStrWert1, gUntertitel);
         DataModule2.tblAusgabeZeilen.Open;                          { 005449D5 }
-        Form16.lblSchriftart.Visible := True;                     { 005449E9: SetVisible(dl=1) }
-        Form16.btnA.Visible := True;                    { 005449FD: SetVisible(dl=1) }
-        Form16.btnA3.Visible := True;                    { 00544A11: SetVisible(dl=1) }
-        Form16.sbtWert3.Visible := True;               { 00544A25: SetVisible(dl=1) }
-        Form16.sbtWert6.Visible := False;              { 00544A39: SetVisible(dl=0) }
+        Form16.BereiteFamilienblattVorschauVor;           { 005449E9..00544A39 }
         Form15.qrpWert1.Page.Columns := 1;                { 00544A56: TQRPage.SetColumns }
         Form16.Show;                                       { 00544A62: TCustomForm.Show }
 end;  { TForm17.BitBtn1Click - Ende (kein Epilogue uebernommen) }

@@ -200,6 +200,22 @@ file path at most 83 characters. Declaration and event checks found no
 discrepancies. The complete live Familienblatt text-report workflow and
 printing were not tested; QuickReport preview remains unimplemented.
 
+The Familienblatt text-report path now reuses the existing
+`TForm16.BereiteFamilienblattVorschauVor` for its five preview-control
+visibility changes, in their original order. Output-dataset opening still
+precedes them; the report column assignment and preview-form `Show` still
+follow. The global preview form is now resolved once for the grouped call;
+reentrant form replacement and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks the existing method on a streamed preview form,
+including visibility, unchanged enabled states and reuse. In an isolated
+source and fixture copy, `tests.cmd` passed 308 DUnit and 51 golden tests,
+and `build.cmd` succeeded with Delphi 9. The private golden tenant directory
+was at most 72 characters and its longest fixture file path at most 83
+characters. Declaration and event checks found no discrepancies. The test
+does not execute the full live Familienblatt text-report path or printing;
+QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
