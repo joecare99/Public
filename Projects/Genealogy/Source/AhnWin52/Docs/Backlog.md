@@ -501,7 +501,9 @@ writes on disposable fixtures.
     validation. After successful delegate validation, a handled test exception
     has the same cleanup and retry boundaries. A fault after the locked
     snapshot recheck also releases the lock and retains those boundaries.
-    Next: characterize failure after journal preparation.
+    After journal preparation, a handled fault removes the synthetic journal
+    and stage with the same retry boundaries. Next: test failure after the
+    first live replacement and characterize compensation.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
