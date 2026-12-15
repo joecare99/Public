@@ -1,5 +1,15 @@
 # Testing and Evidence Policy
 
+AW52-0042's test-only validator wrapper raises a handled exception after the
+real validator accepts a complete synthetic stage, following refusal of a
+competing SQLDB commit under the family lock. Cleanup removes the stage,
+leaves live family bytes unchanged and releases the lock. Both transactions
+remain active; retry and rollback, both index modes, reopened rows and
+indexes, four family images, locks and full inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test is outside the project commit.
+No crash-recovery or production-write guarantee is implied.
+
 AW52-0042's test-only wrapper refuses a competing SQLDB commit under the
 family lock, then injects a handled failure after all four synthetic stage
 members have been written, before `EndBuild` and validation. All four files

@@ -498,7 +498,9 @@ writes on disposable fixtures.
     first retry. A handled failure after writing the first staged `.DB` also
     cleans the stage, releases the lock and preserves those retry boundaries.
     The same holds after all four members are written, before `EndBuild` and
-    validation. Next: inject failure after successful stage validation.
+    validation. After successful delegate validation, a handled test exception
+    has the same cleanup and retry boundaries. Next: inject failure after the
+    locked snapshot recheck and before journal preparation.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
