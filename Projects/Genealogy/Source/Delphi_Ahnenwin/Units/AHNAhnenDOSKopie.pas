@@ -18,12 +18,22 @@ type
     Texte: array[TAhnenDOSFeld] of AnsiString;
   end;
 
+  TAhnenDOSEhe = record
+    Nummer, PartnerNummer: Integer;
+    PartnerCode, Tag, Monat, Jahr, Ort, Trauzeuge: AnsiString;
+  end;
+
 procedure LeseAhnenDOSDatensatz(AQuelle: TDataSet;
   out ADatensatz: TAhnenDOSDatensatz);
 procedure VerarbeiteAhnenDOSDatensatz(var ADatensatz: TAhnenDOSDatensatz);
 procedure SchreibeAhnenDOSDatensatz(AZiel: TDataSet;
   const ADatensatz: TAhnenDOSDatensatz);
 procedure KopiereAhnenDOSDatensatz(AQuelle, AZiel: TDataSet);
+function LeseAhnenDOSEhe(AQuelle: TDataSet; AIndex: Integer;
+  out AEhe: TAhnenDOSEhe): Boolean;
+procedure VerarbeiteAhnenDOSEhe(var AEhe: TAhnenDOSEhe; AOffset: Integer);
+procedure SchreibeAhnenDOSEhe(AZiel: TDataSet; const AEhe: TAhnenDOSEhe);
+procedure KopiereAhnenDOSEhe(AQuelle, AZiel: TDataSet; AIndex, AOffset: Integer);
 
 implementation
 
@@ -94,6 +104,59 @@ begin
   LeseAhnenDOSDatensatz(AQuelle, Datensatz);
   VerarbeiteAhnenDOSDatensatz(Datensatz);
   SchreibeAhnenDOSDatensatz(AZiel, Datensatz);
+end;
+
+function LeseAhnenDOSEhe(AQuelle: TDataSet; AIndex: Integer;
+  out AEhe: TAhnenDOSEhe): Boolean;
+var
+  Suffix: string;
+begin
+  AEhe.PartnerCode := Copy(AQuelle.FieldByName('code').AsString,
+    (AIndex - 1) * 5 + 13, 4);
+  Result := AEhe.PartnerCode > '00000';
+  if not Result then Exit;
+  Suffix := IntToStr(AIndex);
+  AEhe.Nummer := AQuelle.FieldByName('num').AsInteger;
+  AEhe.Tag := AQuelle.FieldByName('htag' + Suffix).AsString;
+  AEhe.Monat := AQuelle.FieldByName('hmonat' + Suffix).AsString;
+  AEhe.Jahr := AQuelle.FieldByName('hjahr' + Suffix).AsString;
+  AEhe.Ort := AQuelle.FieldByName('hort' + Suffix).AsString;
+  AEhe.Trauzeuge := AQuelle.FieldByName('trauz' + Suffix).AsString;
+end;
+
+procedure VerarbeiteAhnenDOSEhe(var AEhe: TAhnenDOSEhe; AOffset: Integer);
+begin
+  AEhe.Nummer := AEhe.Nummer + AOffset;
+  AEhe.PartnerNummer := StrToInt(Trim(AEhe.PartnerCode)) + AOffset;
+end;
+
+procedure SchreibeAhnenDOSEhe(AZiel: TDataSet; const AEhe: TAhnenDOSEhe);
+begin
+  AZiel.Append;
+  AZiel.FieldByName('Nummer').AsInteger := AEhe.Nummer;
+  AZiel.FieldByName('Epnum').AsInteger := AEhe.PartnerNummer;
+  AZiel.FieldByName('Htag').AsString := AEhe.Tag;
+  AZiel.FieldByName('Hmonat').AsString := AEhe.Monat;
+  AZiel.FieldByName('Hjahr').AsString := AEhe.Jahr;
+  AZiel.FieldByName('Hort').AsString := AEhe.Ort;
+  AZiel.FieldByName('Hqu').AsString := '';
+  AZiel.FieldByName('Trauz').AsString := AEhe.Trauzeuge;
+  AZiel.FieldByName('Verbind').AsString := 'Eheschliessung';
+  try
+    AZiel.Post;
+  except
+  end;
+end;
+
+procedure KopiereAhnenDOSEhe(AQuelle, AZiel: TDataSet; AIndex, AOffset: Integer);
+var
+  Ehe: TAhnenDOSEhe;
+begin
+  if LeseAhnenDOSEhe(AQuelle, AIndex, Ehe) then
+  begin
+    VerarbeiteAhnenDOSEhe(Ehe, AOffset);
+    SchreibeAhnenDOSEhe(AZiel, Ehe);
+  end;
 end;
 
 end.

@@ -30,6 +30,7 @@ type
     procedure ErstelleDaten(ADataSet: TClientDataSet);
     procedure FehlerBeimPost(Sender: TDataSet);
     function ErwarteterText(const AText: AnsiString; AIndex: Integer): AnsiString;
+    function ErstelleEheZiel: TClientDataSet;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -40,6 +41,10 @@ type
     procedure TestFehlendesEingabefeld;
     procedure TestEinzelnerDatensatzOhneDatenquelle;
     procedure TestBdeDBFNachParadox;
+    procedure TestEheDatensaetze;
+    procedure TestEhePostfehler;
+    procedure TestEheUngueltigePartnernummer;
+    procedure TestEhePhasenOhneDatenquelle;
   end;
 
 procedure TAhnenDOSKopieTests.ErstelleDaten(ADataSet: TClientDataSet);
@@ -241,7 +246,7 @@ end;
 
 procedure TAhnenDOSKopieTests.TestBdeDBFNachParadox;
 var
-  Quelle, Ziel: TTable;
+  Quelle, Ziel, Ehe: TTable;
   TempPuffer: array[0..MAX_PATH] of Char;
   Verzeichnis, Text: AnsiString;
   Erwartet: array[0..40] of AnsiString;
@@ -253,6 +258,7 @@ begin
   Check(CreateDir(Verzeichnis), 'Eindeutiges Testverzeichnis erstellen');
   Quelle := TTable.Create(nil);
   Ziel := TTable.Create(nil);
+  Ehe := TTable.Create(nil);
   try
     Quelle.DatabaseName := Verzeichnis;
     Quelle.TableName := 'ahnen.dbf';
@@ -260,6 +266,18 @@ begin
     Ziel.DatabaseName := Verzeichnis;
     Ziel.TableName := 'ahntest.db';
     Ziel.TableType := ttParadox;
+    Ehe.DatabaseName := Verzeichnis;
+    Ehe.TableName := 'ehetest.db';
+    Ehe.TableType := ttParadox;
+    Ehe.FieldDefs.Add('Nummer', ftInteger);
+    Ehe.FieldDefs.Add('Epnum', ftInteger);
+    Ehe.FieldDefs.Add('Htag', ftString, 2);
+    Ehe.FieldDefs.Add('Hmonat', ftString, 2);
+    Ehe.FieldDefs.Add('Hjahr', ftString, 4);
+    Ehe.FieldDefs.Add('Hort', ftString, 40);
+    Ehe.FieldDefs.Add('Hqu', ftString, 40);
+    Ehe.FieldDefs.Add('Trauz', ftString, 55);
+    Ehe.FieldDefs.Add('Verbind', ftString, 30);
     Quelle.FieldDefs.Add('num', ftInteger);
     Ziel.FieldDefs.Add('num', ftInteger);
     for i := Low(Feldnamen) to High(Feldnamen) do
@@ -275,8 +293,10 @@ begin
       end;
     Quelle.CreateTable;
     Ziel.CreateTable;
+    Ehe.CreateTable;
     Quelle.Open;
     Ziel.Open;
+    Ehe.Open;
     Quelle.Append;
     Quelle.FieldByName('num').AsInteger := 42;
     for i := Low(Feldnamen) to High(Feldnamen) do
@@ -290,6 +310,7 @@ begin
       end;
       Quelle.FieldByName(Feldnamen[i]).AsString := Text;
     end;
+    Quelle.FieldByName('code').AsString := '0000000000000002 0000 0007 ';
     Quelle.Post;
     Quelle.First;
     for i := Low(Feldnamen) to High(Feldnamen) do
@@ -303,16 +324,187 @@ begin
     for i := Low(Feldnamen) to High(Feldnamen) do
       CheckEquals(Erwartet[i], Ziel.FieldByName(Feldnamen[i]).AsString,
         Feldnamen[i]);
+    for i := 1 to 3 do
+      KopiereAhnenDOSEhe(Ziel, Ehe, i, 100);
+    Ehe.Close;
+    Ehe.Open;
+    CheckEquals(2, Ehe.RecordCount);
+    Ehe.First;
+    for i := 1 to 3 do
+      if i <> 2 then
+      begin
+        CheckEquals(142, Ehe.FieldByName('Nummer').AsInteger);
+        if i = 1 then
+          CheckEquals(102, Ehe.FieldByName('Epnum').AsInteger)
+        else
+          CheckEquals(107, Ehe.FieldByName('Epnum').AsInteger);
+        CheckEquals(Ziel.FieldByName('htag' + IntToStr(i)).AsString,
+          Ehe.FieldByName('Htag').AsString);
+        CheckEquals(Ziel.FieldByName('hmonat' + IntToStr(i)).AsString,
+          Ehe.FieldByName('Hmonat').AsString);
+        CheckEquals(Ziel.FieldByName('hjahr' + IntToStr(i)).AsString,
+          Ehe.FieldByName('Hjahr').AsString);
+        CheckEquals(Ziel.FieldByName('hort' + IntToStr(i)).AsString,
+          Ehe.FieldByName('Hort').AsString);
+        CheckEquals('', Ehe.FieldByName('Hqu').AsString);
+        CheckEquals(Ziel.FieldByName('trauz' + IntToStr(i)).AsString,
+          Ehe.FieldByName('Trauz').AsString);
+        CheckEquals('Eheschliessung', Ehe.FieldByName('Verbind').AsString);
+        Ehe.Next;
+      end;
   finally
+    Ehe.Close;
     Ziel.Close;
     Quelle.Close;
+    if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ehetest.db') then
+      Ehe.DeleteTable;
     if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahntest.db') then
       Ziel.DeleteTable;
     if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahnen.dbf') then
       Quelle.DeleteTable;
     Ziel.Free;
     Quelle.Free;
+    Ehe.Free;
     Check(RemoveDir(Verzeichnis), 'Testverzeichnis entfernen');
+  end;
+end;
+
+function TAhnenDOSKopieTests.ErstelleEheZiel: TClientDataSet;
+begin
+  Result := TClientDataSet.Create(nil);
+  Result.FieldDefs.Add('Nummer', ftInteger);
+  Result.FieldDefs.Add('Epnum', ftInteger);
+  Result.FieldDefs.Add('Htag', ftString, 10);
+  Result.FieldDefs.Add('Hmonat', ftString, 10);
+  Result.FieldDefs.Add('Hjahr', ftString, 10);
+  Result.FieldDefs.Add('Hort', ftString, 40);
+  Result.FieldDefs.Add('Hqu', ftString, 40);
+  Result.FieldDefs.Add('Trauz', ftString, 55);
+  Result.FieldDefs.Add('Verbind', ftString, 30);
+  Result.CreateDataSet;
+end;
+
+procedure TAhnenDOSKopieTests.TestEheDatensaetze;
+var
+  Ziel: TClientDataSet;
+  i: Integer;
+begin
+  Ziel := ErstelleEheZiel;
+  try
+    FQuelle.Append;
+    FQuelle.FieldByName('num').AsInteger := 12;
+    FQuelle.FieldByName('code').AsString := '0000000000000002 0000 0007 ';
+    for i := 1 to 3 do
+    begin
+      FQuelle.FieldByName('htag' + IntToStr(i)).AsString := IntToStr(i);
+      FQuelle.FieldByName('hmonat' + IntToStr(i)).AsString := '0' + IntToStr(i);
+      FQuelle.FieldByName('hjahr' + IntToStr(i)).AsString := '190' + IntToStr(i);
+      FQuelle.FieldByName('hort' + IntToStr(i)).AsString := 'Ort ' + IntToStr(i);
+      FQuelle.FieldByName('trauz' + IntToStr(i)).AsString := 'Zeuge ' + IntToStr(i);
+    end;
+    FQuelle.Post;
+    FQuelle.First;
+    for i := 1 to 3 do
+      KopiereAhnenDOSEhe(FQuelle, Ziel, i, 100);
+    CheckEquals(2, Ziel.RecordCount);
+    CheckEquals(1, FQuelle.RecNo);
+    Ziel.First;
+    CheckEquals(112, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals(102, Ziel.FieldByName('Epnum').AsInteger);
+    CheckEquals('1', Ziel.FieldByName('Htag').AsString);
+    CheckEquals('01', Ziel.FieldByName('Hmonat').AsString);
+    CheckEquals('1901', Ziel.FieldByName('Hjahr').AsString);
+    CheckEquals('Ort 1', Ziel.FieldByName('Hort').AsString);
+    CheckEquals('', Ziel.FieldByName('Hqu').AsString);
+    CheckEquals('Zeuge 1', Ziel.FieldByName('Trauz').AsString);
+    CheckEquals('Eheschliessung', Ziel.FieldByName('Verbind').AsString);
+    Ziel.Next;
+    CheckEquals(112, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals(107, Ziel.FieldByName('Epnum').AsInteger);
+    CheckEquals('3', Ziel.FieldByName('Htag').AsString);
+    CheckEquals('03', Ziel.FieldByName('Hmonat').AsString);
+    CheckEquals('1903', Ziel.FieldByName('Hjahr').AsString);
+    CheckEquals('Ort 3', Ziel.FieldByName('Hort').AsString);
+    CheckEquals('', Ziel.FieldByName('Hqu').AsString);
+    CheckEquals('Zeuge 3', Ziel.FieldByName('Trauz').AsString);
+    CheckEquals('Eheschliessung', Ziel.FieldByName('Verbind').AsString);
+  finally
+    Ziel.Free;
+  end;
+end;
+
+procedure TAhnenDOSKopieTests.TestEhePostfehler;
+var
+  Ziel: TClientDataSet;
+begin
+  Ziel := ErstelleEheZiel;
+  try
+    FQuelle.Append;
+    FQuelle.FieldByName('num').AsInteger := 12;
+    FQuelle.FieldByName('code').AsString := '0000000000000002';
+    FQuelle.FieldByName('trauz1').AsString := 'Zeuge';
+    FQuelle.Post;
+    FQuelle.First;
+    Ziel.BeforePost := FehlerBeimPost;
+    KopiereAhnenDOSEhe(FQuelle, Ziel, 1, 100);
+    Check(Ziel.State = dsInsert);
+    CheckEquals(112, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals(102, Ziel.FieldByName('Epnum').AsInteger);
+    CheckEquals('Zeuge', Ziel.FieldByName('Trauz').AsString);
+    CheckEquals('Eheschliessung', Ziel.FieldByName('Verbind').AsString);
+    Ziel.BeforePost := nil;
+    Ziel.Cancel;
+  finally
+    Ziel.Free;
+  end;
+end;
+
+procedure TAhnenDOSKopieTests.TestEheUngueltigePartnernummer;
+var
+  Ziel: TClientDataSet;
+begin
+  Ziel := ErstelleEheZiel;
+  try
+    FQuelle.Append;
+    FQuelle.FieldByName('num').AsInteger := 12;
+    FQuelle.FieldByName('code').AsString := '000000000000ABCD';
+    FQuelle.Post;
+    FQuelle.First;
+    try
+      KopiereAhnenDOSEhe(FQuelle, Ziel, 1, 100);
+      Fail('Eine ungueltige Partnernummer muss gemeldet werden');
+    except
+      on E: EConvertError do ;
+    end;
+    Check(Ziel.State = dsBrowse);
+    CheckEquals(0, Ziel.RecordCount);
+  finally
+    Ziel.Free;
+  end;
+end;
+
+procedure TAhnenDOSKopieTests.TestEhePhasenOhneDatenquelle;
+var
+  Ziel: TClientDataSet;
+  Ehe: TAhnenDOSEhe;
+begin
+  Ziel := ErstelleEheZiel;
+  try
+    FQuelle.Append;
+    FQuelle.FieldByName('num').AsInteger := 12;
+    FQuelle.FieldByName('code').AsString := '0000000000000002';
+    FQuelle.FieldByName('hort1').AsString := 'Ort';
+    FQuelle.Post;
+    FQuelle.First;
+    Check(LeseAhnenDOSEhe(FQuelle, 1, Ehe));
+    FQuelle.Close;
+    VerarbeiteAhnenDOSEhe(Ehe, 100);
+    SchreibeAhnenDOSEhe(Ziel, Ehe);
+    CheckEquals(112, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals(102, Ziel.FieldByName('Epnum').AsInteger);
+    CheckEquals('Ort', Ziel.FieldByName('Hort').AsString);
+  finally
+    Ziel.Free;
   end;
 end;
 

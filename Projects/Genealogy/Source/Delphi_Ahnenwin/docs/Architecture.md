@@ -34,6 +34,23 @@ in-place Windows API; mutation of another reference to that string is not
 preserved. Full error/callback equivalence, threads and live import behavior
 have not been established.
 
+The following AHNEN-DOS marriage loop likewise reads, transforms and writes
+one `TAhnenDOSEhe` at a time. The three slots, number offset, empty slot,
+field mapping and swallowed `Post` exception retain their tested results.
+The output uses the target dataset's named fields instead of direct references
+to the data module's persistent fields. A private extraction of the old
+loop passed 329 DUnit tests, including the synthetic DBF-to-Paradox-to-marriage
+chain with reopen; the final version passed 330 DUnit and 59 golden tests and
+the Delphi 9 build. The additional test executes the phases after closing the
+source. This is not a full live import.
+
+An invalid partner number is a documented difference: the old loop has
+already appended and set `Nummer` when conversion fails, whereas the new
+version fails before appending. Reading all marriage fields before conversion
+and writing also changes other possible failure and callback ordering.
+Neither loop's exception-state behavior should be treated as generally
+equivalent or as a transaction guarantee.
+
 ## Report ownership refactoring
 
 The preview's overview-font handler delegates report font and band changes to

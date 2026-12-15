@@ -9014,31 +9014,7 @@ begin
     except
     end;
     for i := 1 to 3 do                                         //005B1A28..1D55
-      if Copy(local.FieldByName('code').AsString, (i - 1) * 5 + 13, 4) > '00000' then
-      begin
-        DataModule2.tblEhen.Append;                             //005B1A81..1A8E
-        DataModule2.tblEhenNummer.AsInteger :=
-          local.FieldByName('num').AsInteger + gIntWert119;  //005B1A93..ABD
-        DataModule2.tblEhenEpnum.AsInteger :=
-          StrToInt(Trim(Copy(local.FieldByName('code').AsString,
-            (i - 1) * 5 + 13, 4))) + gIntWert119;           //005B1AC3..B28
-        DataModule2.tblEhenHtag.AsString :=
-          local.FieldByName('htag' + IntToStr(i)).AsString;    //005B1B2E..B80
-        DataModule2.tblEhenHmonat.AsString :=
-          local.FieldByName('hmonat' + IntToStr(i)).AsString;  //005B1B86..BD8
-        DataModule2.tblEhenHjahr.AsString :=
-          local.FieldByName('hjahr' + IntToStr(i)).AsString;   //005B1BDE..C30
-        DataModule2.tblEhenHort.AsString :=
-          local.FieldByName('hort' + IntToStr(i)).AsString;    //005B1C36..C88
-        DataModule2.tblEhenHqu.AsString := '';                  //005B1C8E..C9F
-        DataModule2.tblEhenTrauz.AsString :=
-          local.FieldByName('trauz' + IntToStr(i)).AsString;   //005B1CA5..CF7
-        DataModule2.tblEhenVerbind.AsString := 'Eheschliessung'; //005B1CFD..D11
-        try
-          DataModule2.tblEhen.Post;                             //005B1D17..D49
-        except
-        end;
-      end;
+      KopiereAhnenDOSEhe(local, DataModule2.tblEhen, i, gIntWert119);
     Inc(zaehler);                                                  //005B1D5B
     local.Next;                                                //005B1D5E..D61
   end;
