@@ -16,6 +16,8 @@ uses
   SysUtils, Classes, QuickRpt, QRCtrls, Forms, Controls, Grids, DB, Graphics;
 
 type
+  TOFBTextgroessenModus = (otmKeinAutoStretch, otmKeinAutoSize);
+
   TForm15 = class(TForm)
   published
     qrpWert1: TQuickRep; //2F0
@@ -55,7 +57,8 @@ type
     procedure SetzeUebersichtsschrift(AFont: TFont);
     procedure VersteckeOFBBerichtsmemo;
     procedure BereiteOFBBerichtskopfVor(const ATitel, AUeberschrift: string);
-    procedure BindeOFBBerichtsdaten(ADataSet: TDataSet);
+    procedure BindeOFBBerichtsdaten(ADataSet: TDataSet;
+      ATextgroessenModus: TOFBTextgroessenModus);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -132,7 +135,8 @@ begin
   qrmWert1.Enabled := False;
 end;
 
-procedure TForm15.BindeOFBBerichtsdaten(ADataSet: TDataSet);
+procedure TForm15.BindeOFBBerichtsdaten(ADataSet: TDataSet;
+  ATextgroessenModus: TOFBTextgroessenModus);
 begin
   qrpWert1.DataSet := ADataSet;
   qrtWert1.DataSet := ADataSet;
@@ -149,7 +153,10 @@ begin
   qrtWert2.Width := 40;
   PByte(Integer(qrtWert1) + $242)^ := 0;
   PByte(Integer(qrtWert2) + $242)^ := 0;
-  qrtWert2.AutoStretch := False;
+  case ATextgroessenModus of
+    otmKeinAutoStretch: qrtWert2.AutoStretch := False;
+    otmKeinAutoSize: qrtWert2.AutoSize := False;
+  end;
   qrtWert1.Font.Size := 9;
   qrtWert2.Font.Size := 9;
   PByte(Integer(qrtWert1) + $0E0)^ := 0;

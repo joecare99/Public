@@ -2684,47 +2684,12 @@ begin
      end;
    end;
    Form1.lfbh2.EmptyDataSet;                                 {0058C31A..22 [8B8]}
-   Form15.qrmWert1.Visible := False;                          {0058C32E..36 [310]}
-   Form15.qrmWert1.Enabled := False;                          {0058C342..4C +64}
-InputQuery('OFB', 'Überschrift : ', gStrWert16);         {0058C34F..68 var-Result, Boolesch-Rückwert verworfen}
-   Form15.qrlWert1.Caption := gStrWert16;                 {0058C374..80 [2F8]}
-   Form15.qrpWert1.Page.Columns := 1;                       {0058C38C..9D}
-   Form15.qrlWert2.Visible := False;                         {0058C3A9..B1 [2FC]}
-   Form15.qrlWert2.Enabled := False;                         {0058C3BD..C5 +64}
-   Form15.qrsWert3.Visible := False;                         {0058C3D1..D9 [304]}
-   Form15.qrsWert3.Enabled := False;                         {0058C3E5..EF +64}
-   Form15.qrbWert1.Height := 30;                              {0058C3F9..04 [2F4]}
-   Form15.qrlWert3.Caption := 'OFB';                         {0058C410..1B [368]}
-   Form15.qrtWert4.Visible := False;                        {0058C427..2F [31C]}
-   Form15.qrtWert5.Visible := False;                        {0058C43B..43 [320]}
-   Form15.qrtWert6.Visible := False;                        {0058C44F..57 [324]}
-   Form15.qrtWert7.Visible := False;                        {0058C463..6B [328]}
-   Form15.qrtWert8.Visible := False;                        {0058C47B..7F [32C]}
-   Form15.qrtWert9.Visible := False;                        {0058C48B..93 [330]}
-   Form15.qrtWert10.Visible := False;                       {0058C49F..A7 [334]}
-   Form15.qrtWert11.Visible := False;                       {0058C4B3..BB [338]}
-   Form15.qrtWert12.Visible := False;                       {0058C4C7..CF [33C]}
-   DataModule2.tblAusgabeZeilen.Open;                                 {0058C4D4..E1}
-   Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen;         {0058C4ED..03}
-   Form15.qrtWert1.DataSet := DataModule2.tblAusgabeZeilen;         {0058C50A..1F}
-   Form15.qrtWert1.DataField := 'zeile';                    {0058C52B..36}
-   Form15.qrtWert2.DataSet := DataModule2.tblAusgabeZeilen;         {0058C542..55}
-   Form15.qrtWert2.DataField := 'nm';                       {0058C55A..6C}
-   Form15.qrtWert1.Visible := True;                         {0058C571..80}
-   Form15.qrtWert2.Visible := True;                         {0058C585..94}
-   Form15.qrtWert1.Enabled := True;                         {0058C599..AA +64}
-   Form15.qrtWert2.Enabled := True;                         {0058C5AD..BE +64}
-   Form15.qrtWert1.Left := 60;                              {0058C5C8..D3}
-   Form15.qrtWert1.Width := 610;                            {0058C5DF..EA}
-   Form15.qrtWert2.Left := 8;                               {0058C5F4..01}
-   Form15.qrtWert2.Width := 40;                             {0058C60B..18}
-   PByte(Integer(Form15.qrtWert1)+$242)^ := 0;              {0058C622..2A +242}
-   PByte(Integer(Form15.qrtWert2)+$242)^ := 0;              {0058C636..3E +242}
-   Form15.qrtWert2.AutoSize := False;                       {0058C64C..54}
-   Form15.qrtWert1.Font.Size := 9;                          {0058C660..6E +68}
-   Form15.qrtWert2.Font.Size := 9;                          {0058C67A..88 +68}
-   PByte(Integer(Form15.qrtWert1)+$0E0)^ := 0;              {0058C694..9E +0E0}
-   Form15.qrtWert2.Enabled := True;                         {0058C6AB..B5}
+   Form15.VersteckeOFBBerichtsmemo;                          {0058C32E..4C}
+   InputQuery('OFB', 'Überschrift : ', gStrWert16);          {0058C34F..68 var-Result, Boolesch-Rückwert verworfen}
+   Form15.BereiteOFBBerichtskopfVor(gStrWert16, 'OFB');      {0058C374..CF}
+   DataModule2.tblAusgabeZeilen.Open;                         {0058C4D4..E1}
+   Form15.BindeOFBBerichtsdaten(DataModule2.tblAusgabeZeilen,
+     otmKeinAutoSize);                                       {0058C4ED..C6B5}
     { Form15.QuickRep1.OnPreview := showpreview }             {0058C6C2..CB +2AC/+2A8 [ebp-4]}
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }          {0058C6E2..E8}
@@ -4307,7 +4272,8 @@ begin
     Form15.BereiteOFBBerichtskopfVor(gStrWert16,
       '(OFB) ' + gStrWert16);
     DataModule2.tblAusgabeZeilen.Open;                               {005950A1..50AE [0E0]}
-    Form15.BindeOFBBerichtsdaten(DataModule2.tblAusgabeZeilen);
+    Form15.BindeOFBBerichtsdaten(DataModule2.tblAusgabeZeilen,
+      otmKeinAutoStretch);
     { Form15.QuickRep1.OnPreview := showpreview }           {00595288..529E +2AC/+2A8 [ebp-4] 583D38}
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }        {005952A8..52B5}

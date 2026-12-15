@@ -30,6 +30,7 @@ type
     procedure TestUebersichtsschriftUndBandhoehen;
     procedure TestFokoDruckBeschriftetBericht;
     procedure TestOFBBerichtskopfUndDatenbindung;
+    procedure TestOFBDatenbindungMitFesterTextgroesse;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -209,7 +210,9 @@ begin
     Check(not Bericht.qrtWert4.Visible);
     Check(not Bericht.qrtWert12.Visible);
 
-    Bericht.BindeOFBBerichtsdaten(FDaten);
+    Bericht.qrtWert2.AutoSize := True;
+    Bericht.qrtWert2.AutoStretch := True;
+    Bericht.BindeOFBBerichtsdaten(FDaten, otmKeinAutoStretch);
     Check(Bericht.qrpWert1.DataSet = FDaten);
     Check(Bericht.qrtWert1.DataSet = FDaten);
     CheckEquals('zeile', Bericht.qrtWert1.DataField);
@@ -222,8 +225,36 @@ begin
     CheckEquals(8, Bericht.qrtWert2.Left);
     CheckEquals(40, Bericht.qrtWert2.Width);
     Check(not Bericht.qrtWert2.AutoStretch);
+    Check(Bericht.qrtWert2.AutoSize);
     CheckEquals(9, Bericht.qrtWert1.Font.Size);
     CheckEquals(9, Bericht.qrtWert2.Font.Size);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestOFBDatenbindungMitFesterTextgroesse;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  FDaten.FieldDefs.Add('nm', ftString, 40);
+  FDaten.CreateDataSet;
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.BereiteOFBBerichtskopfVor('Familienbuch', 'OFB');
+    Bericht.qrtWert2.AutoSize := True;
+    Bericht.qrtWert2.AutoStretch := True;
+    Bericht.BindeOFBBerichtsdaten(FDaten, otmKeinAutoSize);
+    CheckEquals('Familienbuch', Bericht.qrlWert1.Caption);
+    CheckEquals('OFB', Bericht.qrlWert3.Caption);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    CheckEquals('zeile', Bericht.qrtWert1.DataField);
+    Check(Bericht.qrtWert2.DataSet = FDaten);
+    CheckEquals('nm', Bericht.qrtWert2.DataField);
+    Check(not Bericht.qrtWert2.AutoSize);
+    Check(Bericht.qrtWert2.AutoStretch);
   finally
     Bericht.Free;
   end;

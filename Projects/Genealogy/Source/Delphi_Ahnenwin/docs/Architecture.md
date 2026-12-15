@@ -7,10 +7,9 @@ The preview's overview-font handler delegates report font and band changes to
 label setup to `TForm23.SetzeFokoSpaltenbeschriftungen`. Both retain the
 existing assignment order and behavior; the QuickReport preview remains
 unimplemented. `TestListenvorschau` checks the resulting font and band state
-and invokes the FOKO print handler against streamed forms. `tests.cmd` passed
-296 DUnit and 49 golden tests; `build.cmd` succeeded. Further cross-form and
-data-module field clusters remain; this is not a complete application-wide
-refactoring.
+and invokes the FOKO print handler against streamed forms. Further cross-form
+and data-module field clusters remain; this is not a complete
+application-wide refactoring.
 
 The OFB setup cluster in `TForm3.ofb2` now delegates the pre-prompt memo hide,
 report-header setup, and dataset binding to `TForm15.VersteckeOFBBerichtsmemo`,
@@ -18,7 +17,14 @@ report-header setup, and dataset binding to `TForm15.VersteckeOFBBerichtsmemo`,
 `TForm15.BindeOFBBerichtsdaten`. The output dataset is still opened between
 header setup and binding, preserving the original ordering. Focused coverage
 verifies the header, visibility, column layout, dataset and field bindings.
-The parallel `TForm3.ofb3` setup remains a separate follow-up.
+
+The corresponding `TForm3.ofb3` cluster uses the same report-owned methods.
+The pre-dialog memo change, ignored dialog result, fixed `OFB` caption, and
+dataset-open ordering remain unchanged. `ofb3` disables `AutoSize`, whereas
+`ofb2` disables `AutoStretch`; the explicit text-sizing mode preserves this
+distinction. `TestListenvorschau` checks both modes with synthetic datasets.
+`tests.cmd` passed 297 DUnit and 49 golden tests. These tests do not execute
+the complete OFB workflow or its native title dialog.
 
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
