@@ -95,10 +95,7 @@ begin
     //005CC6C3-005CC726: Table1.First und Fortschritts-UI.
     DataModule2.tblPersonen.First;                          //005CC6C8
     Form1.lab18ein;                                    //005CC6D4
-    Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                    //005CC6EB (5CD698)
-    Form1.BearbeitenFrame.lblWert18.Refresh;                             //005CC6F0
-    Form1.BearbeitenFrame.lblWert19.Caption := 'FOKO erstellen       ';  //005CC714 (5CD6A4)
-    Form1.BearbeitenFrame.lblWert19.Refresh;                             //005CC726
+    Form1.BearbeitenFrame.SetzeFOKOStartanzeige;          //005CC6EB-005CC726
     //005CC72B-005CC740: total := Table1.RecordCount (vtbl+14C), i := 0,
     //Sprung zum Schleifenkopf 005CCFA3 (doppelter EOF-Test).
     total := DataModule2.tblPersonen.RecordCount;           //005CC738
@@ -109,8 +106,7 @@ begin
       //fdivp/fmul 100:Single/@ROUND) -> IntToStr + ' %' (5CD6C8)
       //-> Label18.Caption + Refresh.
       prozentText := IntToStr(Round(i / total * 100)) + ' %';  //005CC745-005CC76A
-      Form1.BearbeitenFrame.lblWert18.Caption := prozentText;                    //005CC77F
-      Form1.BearbeitenFrame.lblWert18.Refresh;                           //005CC791
+      Form1.BearbeitenFrame.SetzeFortschrittswert(prozentText); //005CC77F-005CC791
       //005CC796-005CC8D1: Geburtsort-Zeile. Gate: Name (540) getrimmt
       //nicht leer UND <> 'NN' (5CD6D4), Gebort (560) und Gebjahr (55C)
       //getrimmt nicht leer; Append in Table21 und Name/Religion/Ort/

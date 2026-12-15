@@ -96,6 +96,7 @@ type
     procedure SetzeFortschrittswert(const AWert: string);
     procedure ZeigeFortschrittsbeschreibung(const ABeschreibung: string);
     procedure ZeigeOFBErstellung;
+    procedure SetzeFOKOStartanzeige;
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
     procedure VerbergeFortschritt;
@@ -181,6 +182,13 @@ procedure TBearbeitenFrame.ZeigeOFBErstellung;
 begin
   lblWert19.Caption := 'OFB erstellen';
   lblWert19.Visible := True;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.SetzeFOKOStartanzeige;
+begin
+  SetzeFortschrittswert('0 %');
+  lblWert19.Caption := 'FOKO erstellen       ';
   lblWert19.Refresh;
 end;
 

@@ -402,6 +402,23 @@ trailing separator, was bounded at 72 characters and its longest fixture path
 at 83 characters. Declaration and event checks found no discrepancies.
 Live OFB workflows, printing and repaint timing were not tested.
 
+The FOKO creation handler now delegates its initial progress captions to
+`TBearbeitenFrame.SetzeFOKOStartanzeige` and its loop updates to the existing
+`SetzeFortschrittswert`. The initial description retains seven trailing
+spaces and neither method changes visibility. `Form1.lab18ein`, the progress
+calculation and the later hide operations remain in place. The global form
+and frame are resolved once per grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame while hidden and after
+`lab18ein`, a progress update, repeated setup, unchanged enabled states and
+an unrelated caption. In an isolated source and fixture copy, `tests.cmd`
+passed 316 DUnit and 56 golden tests, and `build.cmd` succeeded with Delphi 9.
+The private golden tenant path, including its trailing separator, was bounded
+at 72 characters and its longest fixture path at 83 characters. Declaration
+and event checks found no discrepancies. The live FOKO creation workflow and
+repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
