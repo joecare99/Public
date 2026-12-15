@@ -30,6 +30,7 @@ type
     procedure TestFortschrittsanzeige;
     procedure TestGedcomSchreibfortschritt;
     procedure TestGedcomLesefortschritt;
+    procedure TestFortschrittsbeschreibung;
   end;
 
 implementation
@@ -190,6 +191,58 @@ begin
     CheckEquals('0 %', Frame.lblWert18.Caption);
     CheckEquals('Gedcom einlesen  ', Frame.lblWert19.Caption);
     Check(Frame.lblWert18.Enabled and not Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestFortschrittsbeschreibung;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := '73 %';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert19.Enabled := False;
+
+    Frame.ZeigeFortschrittsbeschreibung('Gedcom vorbereiten');
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('Gedcom vorbereiten', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert19.Enabled);
+    CheckEquals('73 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert18.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.ZeigeFortschrittsbeschreibung('Gedcom prüfen ... ');
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('Gedcom prüfen ... ', Frame.lblWert19.Caption);
+    Frame.ZeigeFortschrittsbeschreibung('');
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert19.Enabled);
+    CheckEquals('73 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert18.Enabled);
     CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
   finally
     Frame.lblWert18.Caption := AlterWert;

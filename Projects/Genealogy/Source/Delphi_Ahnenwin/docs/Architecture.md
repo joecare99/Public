@@ -369,6 +369,23 @@ at 72 characters and its longest fixture path at 83 characters. Declaration
 and event checks found no discrepancies. Live GEDCOM workflows and repaint
 timing were not tested.
 
+Three GEDCOM preparation paths and one checking path now delegate their
+description-label setup to `TBearbeitenFrame.ZeigeFortschrittsbeschreibung`.
+The original captions, including the checking caption's trailing space, and
+the visibility, caption and refresh order remain unchanged. The existing
+GEDCOM reading and writing setup reuses the same method. The global form and
+frame are resolved once per grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks both descriptions, an empty description, reuse,
+and preservation of the progress value's caption, visibility and enabled
+state, as well as an unrelated caption. In an isolated source and fixture copy,
+`tests.cmd` passed 316 DUnit and 54 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant path, including its trailing separator,
+was bounded at 72 characters and its longest fixture path at 83 characters.
+Declaration and event checks found no discrepancies. Live GEDCOM workflows
+and repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

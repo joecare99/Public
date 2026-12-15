@@ -94,6 +94,7 @@ type
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
     procedure ZeigeFortschritt;
     procedure SetzeFortschrittswert(const AWert: string);
+    procedure ZeigeFortschrittsbeschreibung(const ABeschreibung: string);
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
     procedure VerbergeFortschritt;
@@ -167,14 +168,20 @@ begin
   lblWert18.Refresh;
 end;
 
+procedure TBearbeitenFrame.ZeigeFortschrittsbeschreibung(
+  const ABeschreibung: string);
+begin
+  lblWert19.Visible := True;
+  lblWert19.Caption := ABeschreibung;
+  lblWert19.Refresh;
+end;
+
 procedure TBearbeitenFrame.ZeigeBeschriftetenFortschritt(
   const AAnfangswert, ABeschreibung: string);
 begin
   lblWert18.Visible := True;
   SetzeFortschrittswert(AAnfangswert);
-  lblWert19.Visible := True;
-  lblWert19.Caption := ABeschreibung;
-  lblWert19.Refresh;
+  ZeigeFortschrittsbeschreibung(ABeschreibung);
 end;
 
 procedure TBearbeitenFrame.ZeigeGedcomSchreibfortschritt(

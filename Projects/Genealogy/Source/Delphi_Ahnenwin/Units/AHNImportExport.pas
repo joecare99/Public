@@ -5134,9 +5134,7 @@ begin
   DataModule2.tblNummernReserve.Close;
   DataModule2.tblNummernReserve.EmptyTable;
   DataModule2.tblNummernReserve.Open;
-  Form1.BearbeitenFrame.lblWert19.Visible := True;
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom vorbereiten';
-  Form1.BearbeitenFrame.lblWert19.Refresh;
+  Form1.BearbeitenFrame.ZeigeFortschrittsbeschreibung('Gedcom vorbereiten');
   AssignFile(gObjReserve32, dlgOeffnen.FileName);
   DataModule2.tblGedcomQuellenTitel.Open;
   DataModule2.tblOrte.Open;
@@ -9658,9 +9656,7 @@ begin
   rdflag := 0;                                              //0059D503 [ebp-28]
   ReadLn(gObjReserve3, gStrTextWert36);                     //0059D506
   gStrTextWert36 := Trim(gStrTextWert36);                     //0059D524..D534 [ebp-0E0]
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                            //0059D544 [404]
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom prüfen ... ';            //0059D558..D565
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                    //0059D56F
+  Form1.BearbeitenFrame.ZeigeFortschrittsbeschreibung('Gedcom prüfen ... '); //0059D544..D56F
   famz := 0;                                                //0059D583 [ebp-30]
   { Aelterer Haupt-Lauf: Zeilen bis '0 TRLR' auswerten }
   while Copy(ucase(Trim(gStrTextWert36)), 1, 6) <> '0 TRLR' do   //0059EE26..EE7A jne->0059D58B
@@ -12672,9 +12668,7 @@ begin
     Screen.Cursor := crDefault;
     exit;
   end;
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                   //0057EEF9..EF08 [404]
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom vorbereiten';   //0057EF0D..EF1F [404]
-  Form1.BearbeitenFrame.lblWert19.Refresh;                           //0057EF24..EF31
+  Form1.BearbeitenFrame.ZeigeFortschrittsbeschreibung('Gedcom vorbereiten'); //0057EEF9..EF31
   AssignFile(gObjReserve32, dlgOeffnen.FileName); //0057EF36..EF4C @Assign
   Reset(gObjReserve32);                            //0057EF51..EF5B @ResetText+@IOTest
   DataModule2.tblPersonen.Open;                         //0057EF60..EF65 [5C]
@@ -13381,9 +13375,7 @@ begin
     ReadLn(f, zeile);                                 //00596BD4..6BED
     zeile := Trim(zeile);                             //00596BF2..6C09
   end;
-  Form1.BearbeitenFrame.lblWert19.Visible := True;                      //00596C34..6C43 [404]
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Gedcom vorbereiten';      //00596C48..6C5A
-  Form1.BearbeitenFrame.lblWert19.Refresh;                              //00596C5F..6C6C
+  Form1.BearbeitenFrame.ZeigeFortschrittsbeschreibung('Gedcom vorbereiten'); //00596C34..6C6C
   zeile := '';                                        //00596C71..6C74 @LStrClr
   Reset(f);                                           //00596C79..6C84 @ResetText+@IOTest
   //00596C89 jmp->6CA9 (Eintrittssprung zur Bedingung)
