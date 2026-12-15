@@ -13,7 +13,7 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, FileCtrl, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM;
+  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM;
 
 type
   TForm1 = class(TForm, IEheAktionen, ITextAktionen, IAdresseAktionen,
@@ -111,8 +111,6 @@ type
     //7B4 [Alias DBText1 -> BearbeitenFrame.dbtNummer]
     //7E8 [Alias Label81 -> BearbeitenFrame.lblWert81]
     //8E8 [Alias Edit7 -> BearbeitenFrame.edtWert7]
-    //848 [Alias FileListBox2 -> BearbeitenFrame.FileListBox2]
-    //6FC [Alias FileListBox1 -> BearbeitenFrame.FileListBox1]
     //40C [Alias Memo1 -> BearbeitenFrame.memKommentar]
     //354 [Alias DBNavigator1 -> BearbeitenFrame.dbnPersonen]
     //364 [Alias DBEdit2 -> BearbeitenFrame.dbeVornamen]
@@ -1852,7 +1850,7 @@ end;
 procedure TForm1.vorf_erm2(ANummer: Integer; AText: AnsiString; var AFlag: Integer);
 var
   i, a, b, c, h, hmax: Integer; {zählvariablen: 0060131F, -18, -0C, -1C, -10, -14}
-  d, kk, oo: Double;            {Kekulé-Zahlen: 006012D9, -42, -50}
+  d, oo: Double;            {Kekulé-Zahlen: 006012D9, -42, -50}
   lit: AnsiString;              {bearbeitete Nummernliste: 00600FE9}
   ganstr: AnsiString;           {Zwischenergebnis der gültigen Anfragen: 00601217}
   s0, s1, s2, s3, s4: AnsiString; {Titel- und Datumsbausteine}
@@ -2251,7 +2249,6 @@ procedure TForm1.Listen;
 var
   nach: AnsiString;
   trim1: AnsiString;
-  vn: AnsiString;
   trim2: AnsiString;
   f: TForm19;
 begin
@@ -2827,21 +2824,29 @@ begin
   //0060F052-0060F11B: Table9 oeffnen und die Vater-/Mutter-Nummern
   //der beiden Eltern nachschlagen (878/87C).
   DataModule2.tblPersonen6.Open;                        //0060F05A
+  vatersVater := 0;
+  vatersMutter := 0;
+  muttersVater := 0;
+  muttersMutter := 0;
   if vaterNummer > 0 then                             //0060F063
   begin
     DataModule2.tblPersonen6.IndexName := '';           //0060F06F
     DataModule2.tblPersonen6.First;                     //0060F07C
-    DataModule2.tblPersonen6.FindKey([vaterNummer]);        //0060F098
-    vatersVater := DataModule2.tblPersonen6Vater.AsInteger;  //0060F0A7
-    vatersMutter := DataModule2.tblPersonen6Mutter.AsInteger;//0060F0B7
+    if DataModule2.tblPersonen6.FindKey([vaterNummer]) then //0060F098
+    begin
+      vatersVater := DataModule2.tblPersonen6Vater.AsInteger;
+      vatersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
+    end;
   end;
   if mutterNummer > 0 then                            //0060F0C1
   begin
     DataModule2.tblPersonen6.IndexName := '';           //0060F0CD
     DataModule2.tblPersonen6.First;                     //0060F0DA
-    DataModule2.tblPersonen6.FindKey([mutterNummer]);       //0060F0F6
-    muttersVater := DataModule2.tblPersonen6Vater.AsInteger;  //0060F105
-    muttersMutter := DataModule2.tblPersonen6Mutter.AsInteger;//0060F115
+    if DataModule2.tblPersonen6.FindKey([mutterNummer]) then //0060F0F6
+    begin
+      muttersVater := DataModule2.tblPersonen6Vater.AsInteger;
+      muttersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
+    end;
   end;
   //0060F11B-0060F267: Index 'vat' ueber vatersVater - die Eltern des
   //Vaters der Startperson. Die Nummern der Maenner kommen mit '*'
@@ -3737,7 +3742,6 @@ end;
 procedure TForm1.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   f: TextFile;
-  s: AnsiString;
   i: Integer;
 begin
   //0060C3A8: Rechtsklick - Suchergebnisse der StringGrid5 in Textdatei
@@ -3993,8 +3997,6 @@ end;
 
 
 procedure TForm1.GebDatumTaufdatum1Click(Sender: TObject);
-var
-  s: AnsiString;
 begin
   //006180D8: Tauforte "Arzbach" bzw. "Wackersberg" in "Bad Toelz"
   //umschreiben (Tisch der ganzen Datenbank).
@@ -4503,24 +4505,32 @@ begin
   BearbeitenFrame.grdListe.RowCount := 2;                      //00611945
   //0061194A-00611952: Table9 oeffnen.
   DataModule2.tblPersonen6.Open;
+  vatersVater := 0;
+  vatersMutter := 0;
+  muttersVater := 0;
+  muttersMutter := 0;
   //00611957-006119B2: Vater-Nummer in Table9 nachschlagen und
   //dessen eigene Eltern (878/87C) merken.
   if vaterNummer > 0 then
   begin
     DataModule2.tblPersonen6.IndexName := '';           //00611967
     DataModule2.tblPersonen6.First;                     //00611974
-    DataModule2.tblPersonen6.FindKey([vaterNummer]);        //00611990
-    vatersVater := DataModule2.tblPersonen6Vater.AsInteger;  //006119A2
-    vatersMutter := DataModule2.tblPersonen6Mutter.AsInteger;//006119B2
+    if DataModule2.tblPersonen6.FindKey([vaterNummer]) then //00611990
+    begin
+      vatersVater := DataModule2.tblPersonen6Vater.AsInteger;
+      vatersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
+    end;
   end;
   //006119B5-00611A10: dasselbe fuer die Mutter-Nummer -> [ebp-30]/[-34].
   if mutterNummer > 0 then
   begin
     DataModule2.tblPersonen6.IndexName := '';           //006119C5
     DataModule2.tblPersonen6.First;                     //006119D2
-    DataModule2.tblPersonen6.FindKey([mutterNummer]);       //006119EE
-    muttersVater := DataModule2.tblPersonen6Vater.AsInteger;  //00611A00
-    muttersMutter := DataModule2.tblPersonen6Mutter.AsInteger;//00611A10
+    if DataModule2.tblPersonen6.FindKey([mutterNummer]) then //006119EE
+    begin
+      muttersVater := DataModule2.tblPersonen6Vater.AsInteger;
+      muttersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
+    end;
   end;
   //00611A13-00611B5F: Index 'vat' - alle Saetze suchen, deren
   //Vater vatersVater ist. Die Nummern der Maenner kommen mit '*' an
@@ -5066,7 +5076,7 @@ var
   listenArt: Integer;                          //[ebp-38] ComboBox1.ItemIndex
   nummerKette, doppelKette, nummerText, meldungText, eingabeText: AnsiString; //[ebp-58]/[-50]/[-94]/[-A4]/[-78]
   datumText, zeilenText, textPuffer, letzteQuelle: AnsiString; //Datums-/Zeilenpuffer
-  leerMarke, aktuelleNummer, doppelNummer, doppelZeilenNr: Integer; //[ebp-20]/[ebp-24]/[-28]/[-2C]
+   aktuelleNummer, doppelNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
   sonderFall: Boolean;                            //[ebp-59]
 begin
   { (00607C78..0060BFF3) Vorfahrenlisten: baut ueber Table24 (1D0)
@@ -5140,7 +5150,6 @@ begin
       //00607F89-00607FA8: Laufzaehler und Startnummer.
       aktuelleGeneration := 1;                                     //edi
       nummerKette := '';                                        //[ebp-50] (zweiter Puffer)
-      potenzGrenze := DataModule2.tblPersonenNummer.AsInteger;     //00607FA8 [ebp-0C]
       //00607FAB-00607FCE: Edit2 (368) als Start-Koeffizient.
       eingabeText := Form19.edtKekNr.Text;                          //00607FBB [ebp-70]
       potenzBasis := StrToInt(eingabeText);                          //00607FC8 (ebx)
@@ -5181,6 +5190,7 @@ begin
       Inc(aktuelleGeneration);                                     //00608167 (edi=2)
       vaterAnzahl := 0;                                       //[ebp-34]
       mutterAnzahl := 0;                                      //[ebp-3C]
+      generationenAnzahl := 0; { Startperson, noch keine Vorfahrengeneration. }
       //006081AA-0060862B: Breitensuche ueber die in Table24
       //abgelegten Ahnen. Jeder Datensatz trägt einen Kek-
       //Koeffizienten; beim Uebergang auf die Eltern wird er
@@ -5202,7 +5212,8 @@ begin
         potenzWert := Exp(potenzGrenze * Ln(2));                          //Power(2, potenzGrenze)                      //00608272
         if not (Round(potenzBasis / kekKoeffizient) > potenzWert) then        //0060829D (ja -> 006082A7)
         begin
-          Dec(generationenAnzahl);                                      //0060829F
+          if generationenAnzahl > 0 then
+            Dec(generationenAnzahl);                                    //0060829F
           Break;                                           //->00608630
         end;
         //006082A7-006083D9: Vater (Table17Vater, 948) vorhanden?
@@ -5287,7 +5298,6 @@ begin
       Screen.Cursor := crHourGlass;                         //0060877D
       laufZaehler := 1;                                            //esi
       //[ebp-20] := 0, Table38 (530) mit Index 'tit' oeffnen.
-      mutterAnzahl := 0;                                       //[ebp-20]
       DataModule2.tblGedcomQuellenTitel.Open;                             //00608799
       DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';               //006087B0
       DataModule2.tblGedcomQuellenTitel.First;                            //006087C2
@@ -5300,6 +5310,7 @@ begin
       //Zeilen, [ebp-20]/[ebp-24] sind Zwischenspeicher.
       while not DataModule2.tblVorfahren.Eof do             //0060B68D
       begin
+        doppelZeilenNr := 0; { Nur Treffer im aktuellen Satz sind Doppelungen. }
         nummerText := '';                                    //[ebp-2C] Zeilennummer
         //006087E7-006088E6: CheckBox8 - Doppelsuche. Ist die
         //Person im Verarbeitungsstring [ebp-50] bereits enthalten,
@@ -5387,15 +5398,13 @@ begin
         //und Generationsueberschriften in Table14 (0E0) erzeugen.
         if listenArt <> 1 then                           //00608F7A
         begin
-          //00608F80-00608FA8: bei geradem Kek|[ebp-20]=1 eine
-          //Leerzeile in Table14Zeile (1E8) schreiben.
-          if (Round(DataModule2.tblVorfahrenKek.AsFloat) mod 2 = 0) or (leerMarke = 1) then //00608FA3
+          //00608F80-00608FA8: bei geradem Kek eine Leerzeile schreiben.
+          if Round(DataModule2.tblVorfahrenKek.AsFloat) mod 2 = 0 then
           begin
             DataModule2.tblAusgabeZeilen.Append;                  //00608FB7
             DataModule2.tblAusgabeZeilenZeile.AsString := ' ';    //00608FD0
             DataModule2.tblAusgabeZeilen.Post;                    //00608FE5
           end;
-          leerMarke := 0;                                 //00608FED
           aktuelleNummer := DataModule2.tblPersonen7Nummer.AsInteger; //00609002 [ebp-24]
           //00609055-0060915A: Generationsueberschrift nur wenn
           //Round(ebx/Kek) > Power(2, laufZaehler); mit der zweiten
@@ -5414,7 +5423,7 @@ begin
           //(140) lesen und als 'ooS ' bzw. 'oo '-Zeilen in
           //Table14Zeile ergaenzen. CheckBox14/15 steuern die
           //Trauzeugen- und Quellenangaben.
-          if (aktuelleNummer > 0) and (leerMarke <> 1) then    //00609165/0060916F
+          if aktuelleNummer > 0 then                       //00609165/0060916F
           begin
             DataModule2.tblEhen4.FindKey([DataModule2.tblPersonen7Nummer.AsInteger]); //006091A0
             if DataModule2.tblEhen4.FindKey([DataModule2.tblPersonen7Nummer.AsInteger]) then
@@ -6025,47 +6034,56 @@ end;
 
 procedure TForm1.bernehmen1Click(Sender: TObject);
 var
-  pbasis, sbasis: AnsiString;
-  apfad, bjpg, astro, sbtmp: AnsiString;
+  ZielOrdner, QuellOrdner, QuellDatei, ZielDatei, Basis, Endung: string;
+  Dateien: TStringList;
   img: TImage;
   jpg: TJPEGImage;
-  i, n, p: Integer;
+  i: Integer;
 begin
   //0060785C: Bilder eines Verzeichnisses (ueber OpenDialog) uebernehmen
   //und nach Bilder\ kopieren; BMP-Dateien zusaetzlich nach JPEG
   //konvertieren.
-  pbasis := gDatenPfad + 'Bilder\';
+  ZielOrdner := TBildService.BildOrdner(gDatenPfad);
   dlgWert12.FilterIndex := 6;
   if not dlgWert12.Execute then
     Exit;
-  BearbeitenFrame.FileListBox1.ApplyFilePath(ExtractFileDir(dlgWert12.FileName));
-  n := BearbeitenFrame.FileListBox1.Items.Count;
-  for i := 0 to n - 1 do
-  begin
-    sbtmp := UpperCase(Copy(ExtractFileExt(BearbeitenFrame.FileListBox1.Items[i]), 2, 3));
-    if sbtmp = 'BMP' then
+  QuellOrdner := ExtractFilePath(dlgWert12.FileName);
+  Dateien := TStringList.Create;
+  try
+    TBildService.ListeDateien(QuellOrdner, '*.*', Dateien);
+    for i := 0 to Dateien.Count - 1 do
     begin
-      sbasis := Copy(BearbeitenFrame.FileListBox1.Items[i], 1, Pos('.', BearbeitenFrame.FileListBox1.Items[i]) - 1);
-      apfad := pbasis + sbasis + 'b' + 'a.bmp';
-      CopyFile(PChar(apfad), PChar(BearbeitenFrame.FileListBox1.Items[i]), False);
-      img := TImage.Create(Self);
-      img.Picture.LoadFromFile(pbasis + sbasis + 'b' + 'a.bmp');
-      jpg := TJPEGImage.Create;
-      jpg.CompressionQuality := 50;
-      jpg.Assign(img.Picture.Graphic);
-      bjpg := pbasis + sbasis + 'b' + 'a.jpg';
-      jpg.SaveToFile(bjpg);
-      DeleteFile(PAnsiChar(AnsiString(pbasis + sbasis + 'b' + 'a.bmp')));
-      jpg.Free;
-      img.Free;
+      QuellDatei := QuellOrdner + Dateien[i];
+      Basis := ChangeFileExt(Dateien[i], '');
+      Endung := ExtractFileExt(Dateien[i]);
+      if SameText(Endung, '.bmp') then
+      begin
+        img := TImage.Create(nil);
+        try
+          img.Picture.LoadFromFile(QuellDatei);
+          jpg := TJPEGImage.Create;
+          try
+            jpg.CompressionQuality := 50;
+            jpg.Assign(img.Picture.Graphic);
+            jpg.SaveToFile(ZielOrdner + Basis + 'ba.jpg');
+          finally
+            jpg.Free;
+          end;
+        finally
+          img.Free;
+        end;
+      end
+      else if SameText(Endung, '.jpg') then
+      begin
+        ZielDatei := ZielOrdner + Basis + '.jpg';
+        if not SameText(QuellDatei, ZielDatei) then
+          if not CopyFile(PChar(QuellDatei), PChar(ZielDatei), False) then
+            RaiseLastOSError;
+      end;
     end;
-    if UpperCase(Copy(ExtractFileExt(BearbeitenFrame.FileListBox1.Items[i]), 2, 3)) = 'JPG' then
-    begin
-      sbasis := Copy(BearbeitenFrame.FileListBox1.Items[i], 1, Pos('.', BearbeitenFrame.FileListBox1.Items[i]) - 1);
-      CopyFile(PChar(pbasis + sbasis + '.jpg'), PChar(BearbeitenFrame.FileListBox1.Items[i]), False);
-    end;
+  finally
+    Dateien.Free;
   end;
-  { B3.4: all picture names above are absolute; no CWD change needed. }
   anzeigen;
 end;
 
@@ -6684,8 +6702,6 @@ end;
 procedure TForm1.Kindereinfgen1Click(Sender: TObject);
 var
   geschlecht: string;
-  personNummer: Integer;
-  partnerNummer: Integer;
 begin
   { A new child is created. The dialog of the program asks whether the
     child is the child of the person alone or of the person and of the
@@ -6703,12 +6719,8 @@ begin
     Exit;
   end;
 
-  personNummer := DataModule2.tblPersonenNummer.AsInteger;
-
   Form4.Caption := 'Kind einf' + #252 + 'gen';
   Form4.ShowModal;
-
-  partnerNummer := 0;
 
   { The child is the child of the person and of the marked person. }
   if Form4.radNeu.Checked then
@@ -7366,8 +7378,6 @@ begin
 end;
 
 procedure TForm1.eltanz;
-var
-  s1, s2, s3: string;
 begin
   { The parents of the person are shown: the father in Edit1, the mother
     in Edit2. The number of the person is written in front of the name,
@@ -7506,13 +7516,13 @@ begin
       //Handler 005DC239 -> @HandleAnyException, Resume 005DC26E.
       while True do
       begin
+        // Den Satz sichern, bevor Fortschritt oder Datumspruefung fehlschlagen koennen.
+        curNr := DataModule2.tblPersonenNummer.AsInteger;
         try
           //005D9A48-005D9A93: Fortschritt in Prozent auf Label18.
           Inc(doneCnt);
           BearbeitenFrame.lblWert18.Caption := IntToStr(Round(doneCnt / total * 100)) + ' %'; //005D9A83
           BearbeitenFrame.lblWert18.Refresh;                              //005D9A93
-          //005D9A98-005D9AAA: Nummer der aktuellen Person merken.
-          curNr := DataModule2.tblPersonenNummer.AsInteger;  //005D9AAA ([ebp-18])
           //005D9AAD-005D9D28: Trennzeichen in den Namensfeldern.
           //@LStrPos(needle, haystack): Posicher > 0 -> Fehlerzeile.
           if Pos('/', DataModule2.tblPersonenName.AsString) > 0 then
@@ -8517,6 +8527,7 @@ end;
 procedure TForm1.FormClose(sender:tobject;var action:tcloseaction);
 var
   i: Integer;
+  Dateien: TStringList;
 begin
   { The page with the data of the person is shown again, so that the data
     are not lost when the program is closed. }
@@ -8525,14 +8536,15 @@ begin
 
   speich1;
 
-  { The temporary files of the program are removed. B3.4: the list box is
-    bound explicitly to the data directory; without the old CWD switch it
-    would otherwise enumerate (and delete) matching files in the directory
-    from which the program was started. }
-  BearbeitenFrame.FileListBox2.Directory := gDatenPfad;
-  BearbeitenFrame.FileListBox2.Mask := '_q*.*';
-  for i := 0 to BearbeitenFrame.FileListBox2.Count - 1 do
-    SysUtils.DeleteFile(gDatenPfad + BearbeitenFrame.FileListBox2.Items[i]);
+  { Nur temporaere Dateien im Datenordner entfernen. }
+  Dateien := TStringList.Create;
+  try
+    TBildService.ListeDateien(gDatenPfad, '_q*.*', Dateien);
+    for i := 0 to Dateien.Count - 1 do
+      SysUtils.DeleteFile(gDatenPfad + Dateien[i]);
+  finally
+    Dateien.Free;
+  end;
 
   if MessageDlg('AHNENWIN 5.1 beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
@@ -10038,7 +10050,6 @@ begin
   alterTable5MasterSource := DataModule2.tblEhen.MasterSource;
 
   { Beziehung vor dem ersten BDE-Schreibschritt vollstaendig validieren. }
-  reservierteNummer := gIntWert16;
   alterNaechsteZaehler := gIntWert16;
   alterHoechstZaehler := gIntWert120;
   DataModule2.tblNummernReserve.Open;
@@ -10046,18 +10057,18 @@ begin
   DataModule2.tblNummernReserve.First;
   { Wiederverwendung einer Nummer aus der geloeschten-Personen-Reserve hat
     Vorrang vor der monotonen naechsten Nummer. }
-  reservierteNummer := gIntWert16;
   while not DataModule2.tblNummernReserve.Eof do
   begin
     if DataModule2.tblNummernReserveNum.AsInteger > 0 then
-    begin
-      reservierteNummer := DataModule2.tblNummernReserveNum.AsInteger;
       Break;
-    end;
     DataModule2.tblNummernReserve.Next;
   end;
-  if DataModule2.tblNummernReserve.Eof and (reservierteNummer <= gIntWert120) then
-    reservierteNummer := gIntWert120 + 1;
+  if not DataModule2.tblNummernReserve.Eof then
+    reservierteNummer := DataModule2.tblNummernReserveNum.AsInteger
+  else if alterNaechsteZaehler > alterHoechstZaehler then
+    reservierteNummer := alterNaechsteZaehler
+  else
+    reservierteNummer := alterHoechstZaehler + 1;
   DataModule2.tblPersonen.IndexName := '';
   while DataModule2.tblPersonen.FindKey([reservierteNummer]) do
     Inc(reservierteNummer);
@@ -10263,7 +10274,6 @@ procedure TForm1.ChristlicheNamenstage1Click(Sender: TObject);
 var
   HTMLDatei: TextFile;
   txt: AnsiString;
-  url: AnsiString;
   anzahl: Integer;
   drittelA: Integer;
   drittelB: Integer;
@@ -11492,7 +11502,6 @@ begin
     //existiert (Referenz: nicht der Fall).
     if Trim(BearbeitenFrame.grdKinder.Cells[1, 0]) <> '' then
     begin
-      hatKindUeberschrift := False;
       for gridZeile := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
         if Trim(BearbeitenFrame.grdKinder.Cells[5, gridZeile]) = '' then
         begin
@@ -11829,25 +11838,33 @@ end;
 
 procedure TForm1.bild_entf;
 var
-  bildPfad, t, dateiName, textPuffer: AnsiString;
-  i, zaehler: Integer;
+  bildPfad, quellOrdner, t, dateiName, textPuffer: AnsiString;
+  i: Integer;
+  Dateien: TStringList;
   fname: TSHFOStruct;
 begin
   //005FC794: Alle Bilddateien des Ordners Bilder in einen neu anzulegenden
   //Unterordner verschieben.
-  BearbeitenFrame.FileListBox1.Clear;
   { B3.3: the picture archive lives in the data directory. The original
     used the directory of the program file; a read-only installation must
     not receive the moved pictures. }
   bildPfad := gDatenPfad;
-  t := bildPfad + 'bilder\';
-  BearbeitenFrame.FileListBox1.ApplyFilePath(t);
-  BearbeitenFrame.FileListBox1.Update;
-  if BearbeitenFrame.FileListBox1.Items.Count < 3 then
-  begin
-    if gModus = 'BiLoe' then
-      ShowMessage('Keine Bilder vorhanden.');
-    Exit;
+  quellOrdner := TBildService.BildOrdner(bildPfad);
+  Dateien := TStringList.Create;
+  try
+    TBildService.ListeDateien(quellOrdner, '*.*', Dateien);
+    if Dateien.Count < 3 then
+    begin
+      if gModus = 'BiLoe' then
+        ShowMessage('Keine Bilder vorhanden.');
+      Exit;
+    end;
+    textPuffer := '';
+    for i := 0 to Dateien.Count - 1 do
+      textPuffer := textPuffer + quellOrdner + Dateien[i] + #0;
+    textPuffer := textPuffer + #0;
+  finally
+    Dateien.Free;
   end;
   dateiName := InputBox('', 'Ordner-Name', 'Neuer Ordner f' + #252 + 'r bisherige Bilder');
   while DirectoryExists(bildPfad + dateiName + '\') do
@@ -11859,20 +11876,9 @@ begin
   if Trim(dateiName) = '' then
     Exit;
   t := bildPfad + dateiName + '\';
-  zaehler := BearbeitenFrame.FileListBox1.Items.Count;
-  if zaehler - 1 <= 0 then
-  begin
-    anzeigen;
-    Exit;
-  end;
   MkDir(PChar(t));
-  textPuffer := '';
-  for i := 0 to zaehler - 1 do
-  begin
-    if Pos('[.', BearbeitenFrame.FileListBox1.Items[i]) = 0 then
-      textPuffer := textPuffer + BearbeitenFrame.FileListBox1.Items[i] + #0;
-  end;
-  textPuffer := textPuffer + #0;
+  t := t + #0;
+  FillChar(fname, SizeOf(fname), 0);
   with fname do
   begin
     hwnd := Handle;
@@ -12926,7 +12932,6 @@ var
   szelle1: AnsiString;
   szelle2: AnsiString;
   cat1: AnsiString;
-  cat2: AnsiString;
   cur: Integer;
   row: Integer;
   txt: AnsiString;

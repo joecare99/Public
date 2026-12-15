@@ -1053,7 +1053,7 @@ type
       KeepImage : Boolean = False): Integer;
     Function AddFromFile(Const AFileName : String; KeepImage : Boolean = False): Integer;
     Property Images[AIndex : Integer] : TPDFImageItem Read GetI; default;
-    Property Owner: TPDFDocument read FOwner;
+    Property PDFDocument: TPDFDocument read FOwner;
   end;
 
   TXMPStream = class(TPDFDocumentObject)
@@ -1700,9 +1700,8 @@ begin
 end;
 
 procedure TPDFFont.GenerateSubsetFont;
-var
-  f: TFontSubsetter;
   {$ifdef gdebug}
+var
   fs: TFileStream;
   {$endif}
 begin
@@ -1748,10 +1747,6 @@ begin
 end;
 
 procedure TPDFFont.AddTextToMappingList(const AText: UnicodeString);
-var
-  i: integer;
-  c: Word; // Unicode codepoint
-  gid: Word;
 begin
   { Delphi-Port: kein Text-Mapping }
 
@@ -2826,6 +2821,8 @@ begin
       begin
         Result := Paper.H;
       end;
+  else
+    raise EPDF.Create('Invalid PDF unit of measure');
   end;
 end;
 
@@ -3182,7 +3179,9 @@ Var
   Size : TPoint;
 
 begin
-  if (poUseRawJPEG in Owner.Options) and Handler.InheritsFrom(TFPReaderJPEG) then
+  if not Assigned(Handler) then
+    raise EPDF.Create(rsErrNoImageReader);
+  if (poUseRawJPEG in PDFDocument.Options) and Handler.InheritsFrom(TFPReaderJPEG) then
   begin
     JPEG := TFPReaderJPEG.Create;
     try
@@ -3191,12 +3190,11 @@ begin
     finally
       JPEG.Free;
     end;
+    Exit;
   end else
   begin
     IP:=AddImageItem;
     I:=TFPMemoryImage.Create(0,0);
-    if not Assigned(Handler) then
-      raise EPDF.Create(rsErrNoImageReader);
     Reader := Handler.Create;
     try
       I.LoadFromStream(AStream, Reader);
@@ -3208,7 +3206,7 @@ begin
       IP.OwnsImage := True
     else
       begin
-      IP.CreateStreamedData(Owner.ImageStreamOptions);
+      IP.CreateStreamedData(PDFDocument.ImageStreamOptions);
       IP.DetachImage; // not through property, that would clear the image
       i.Free;
       end;
@@ -3636,7 +3634,6 @@ var
   lFontName: string;
 begin
   lFontName := Document.Fonts[Font.FontIndex].Name;
-  Result := 0;
   if (lFontName = 'Courier') or (lFontName = 'Courier-Bold') or
      (lFontName = 'Courier-Oblique') or (lFontName = 'Courier-BoldOblique') then
     Result := FONT_TIMES_COURIER_CAPHEIGHT
@@ -4403,9 +4400,9 @@ begin
           end;
         end;
       end; { for i... }
-    end; { if FElement.Count... }
     if (NumImg = -1) and (NumFnt = -1) then
       WriteString('>>', AStream);
+  end;
 end; { if/else }
 
 
@@ -4773,9 +4770,8 @@ end;
 procedure TPDFDocument.WriteObject(const AObject: integer; const AStream: TStream);
 var
   M : TMemoryStream;
-  MCompressed: TMemoryStream;
+  Output: TMemoryStream;
   X : TPDFXRef;
-  d: integer;
 begin
   TPDFObject.WriteString(IntToStr(AObject)+' 0 obj'+CRLF, AStream);
   X:=GlobalXRefs[AObject];
@@ -4787,39 +4783,28 @@ begin
     CurrentWidth := '';
 
     M := TMemoryStream.Create;
-    X.FStream.Write(M);
-    d := M.Size;
+    Output := M;
+    try
+      X.FStream.Write(M);
+      if (poCompressText in Options) and not X.FStream.CompressionProhibited then
+      begin
+        Output := TMemoryStream.Create;
+        CompressStream(M, Output);
+        X.Dict.AddName('Filter', 'FlateDecode');
+      end;
+      X.Dict.AddInteger('Length', Output.Size);
+      X.Dict.Write(AStream);
 
-    if (poCompressText in Options) and not X.FStream.CompressionProhibited then
-    begin
-      MCompressed := TMemoryStream.Create;
-      CompressStream(M, MCompressed);
-      X.Dict.AddName('Filter', 'FlateDecode');
-      //X.Dict.AddInteger('Length1', MCompressed.Size); //Missing 'endstream' or incorrect stream length|stream Length incorrect
-      d :=  MCompressed.Size;
+      CurrentColor := '';
+      CurrentWidth := '';
+      TPDFObject.WriteString(CRLF+'stream'+CRLF, AStream);
+      Output.Position := 0;
+      Output.SaveToStream(AStream);
+    finally
+      if Output <> M then
+        Output.Free;
+      M.Free;
     end;
-    X.Dict.AddInteger('Length', d);
-
-    X.Dict.Write(AStream);
-
-    // write stream in contents dictionary
-    CurrentColor:='';
-    CurrentWidth:='';
-    TPDFObject.WriteString(CRLF+'stream'+CRLF, AStream);
-    if (poCompressText in Options) and not X.FStream.CompressionProhibited  then
-    begin
-      MCompressed.Position := 0;
-      MCompressed.SaveToStream(AStream);
-      MCompressed.Free;
-    end
-    else
-    begin
-      M.Position := 0;
-      m.SaveToStream(AStream);
-//      X.FStream.Write(AStream);
-    end;
-
-    M.Free;
     TPDFObject.WriteString(CRLF, AStream);
     TPDFObject.WriteString('endstream', AStream);
   end;
@@ -5216,7 +5201,6 @@ var
   lFName: string;
   s: string;
 begin
-  Result := False;
   if ExtractFilePath(AFont.FontFile) <> '' then
     // assume AFont.FontFile is the full path to the TTF file
     lFName := AFont.FontFile
@@ -5739,13 +5723,16 @@ var
   ADict: TPDFDictionary;
   Arr : TPDFArray;
   S : TPDFSection;
+  UseOutline: Boolean;
 
 begin
   Result:=0;
-  TreeRoot:=0;
+  ParentOutline := 0;
+  OutlineRoot := 0;
+  UseOutline := (Sections.Count > 1) and (poOutline in Options);
   if (Sections.Count>1) then
     begin
-    If (poOutline in Options) then
+    if UseOutline then
       begin
       OutlineRoot:=CreateOutlines;
       // add outline reference to catalog dictionary
@@ -5768,7 +5755,7 @@ begin
   for J:=0 to Sections.Count-1 do
     begin
     S:=Sections[J];
-    if (poOutline in options) then
+    if UseOutline then
       begin
       ParentOutline:=CreateOutlineEntry(OutlineRoot,j+1,-1,S.Title);
       PrevSect:=CreateSectionOutline(J,OutlineRoot,ParentOutLine,NextSect,PrevSect);
@@ -5789,7 +5776,7 @@ begin
         end;
       PageNum:=CreateContentsEntry(k); // pagenum = object number in the pdf file
       CreatePageStream(S.Pages[k],PageNum);
-      if (Sections.Count>1) and (poOutline in Options) then
+      if UseOutline then
         begin
         PageOutLine:=CreateOutlineEntry(ParentOutline,j+1,k+1,S.Title);
         CreateSectionPageOutLine(S,PageOutLine,K,NewPage,ParentOutLine,NextOutLine,PrevOutLine);
@@ -6029,7 +6016,6 @@ end;
 function TPDFDocument.AddFont(AName: String): Integer;
 var
   F: TPDFFont;
-  i: integer;
 begin
   { reuse existing font definition if it exists }
   Result:=Fonts.FindFont(AName);
@@ -6043,7 +6029,6 @@ end;
 function TPDFDocument.AddFont(AFontFile: String; AName: String): Integer;
 var
   F: TPDFFont;
-  i: integer;
   lFName: string;
 begin
   { reuse existing font definition if it exists }

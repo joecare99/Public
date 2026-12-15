@@ -549,17 +549,10 @@ begin
 end;
 
 procedure TForm16.Quickreport1NeedData;
-var
-  AErgebnis: Boolean;
 begin
-  { (0055E2C0) Detail-Treiber der bersichtsseiten: der Zaehler wird
-    weitergezaehlt und mit der Seitenanzahl verglichen;
-    das Ergebnis-Flag (var-Parameter in NeedData-Mechanik) liefert
-    das Vergleichsergebnis. }
+  { (0055E2C0) Seitenzaehler; die Kompatibilitaetsschicht bietet hier
+    keinen QuickReport-NeedData-Rueckgabewert. }
   Inc(Zaehler);
-  { AErgebnis := Zaehler <= Form15.QuickRep1.?QRPrinter.?PageCount;
-    - der Seitenzaehler ist im Kompatibilitaetsschicht nicht gegeben. }
-  AErgebnis := False;
 end;
 
 procedure TForm16.sbtPDFClick(Sender: TObject);

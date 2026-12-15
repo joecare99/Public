@@ -35,6 +35,7 @@ type
     procedure TestFreierBuchstabeOhneDateien;
     procedure TestArchivName;
     procedure TestLoescheBild;
+    procedure TestListeDateienOhneVerzeichniswechsel;
     procedure TestBildArtVorrangJpg;
     procedure TestBildArtNurBmp;
     procedure TestVmBildVorhanden;
@@ -182,6 +183,32 @@ begin
   Check(TBildService.LoescheBild(FOrdner + 'b7a.jpg'));
   CheckFalse(FileExists(FOrdner + 'b7a.jpg'));
   CheckFalse(TBildService.LoescheBild(FOrdner + 'b7a.jpg'));
+end;
+
+procedure TBildTests.TestListeDateienOhneVerzeichniswechsel;
+var
+  Daten: TStringList;
+  Arbeitspfad, Unterordner: string;
+begin
+  Arbeitspfad := GetCurrentDir;
+  Unterordner := FOrdner + '_qOrdner';
+  ErzeugeDatei('_q2.txt');
+  ErzeugeDatei('_q1.txt');
+  ErzeugeDatei('b7a.jpg');
+  Check(CreateDir(Unterordner));
+  Daten := TStringList.Create;
+  try
+    TBildService.ListeDateien(FOrdner, '_q*.*', Daten);
+    CheckEquals(Arbeitspfad, GetCurrentDir);
+    CheckEquals(2, Daten.Count);
+    CheckEquals('_q1.txt', Daten[0]);
+    CheckEquals('_q2.txt', Daten[1]);
+    TBildService.ListeDateien(FOrdner, '*.bmp', Daten);
+    CheckEquals(0, Daten.Count);
+  finally
+    Daten.Free;
+    RemoveDir(Unterordner);
+  end;
 end;
 
 procedure TBildTests.TestBildArtVorrangJpg;

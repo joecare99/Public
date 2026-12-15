@@ -337,7 +337,7 @@ procedure TForm17.bbtFertigClick(Sender: TObject);
 var
   s1, s2, s3, s4, t, u: AnsiString;  { Sammelpuffer, Temp; s3/s4 neu [ebp-x aj] }
   geschH: AnsiString;                 { Geschlecht Hauptperson [ebp-0C] }
-  n, nrMain, nrPartner, nrEhe, nrLP15, r, k, chI, cm, nAdop: Integer; { Loop-Zaehler/FindKeys }
+  n, nrMain, nrPartner, r, k, chI, cm, nAdop: Integer; { Loop-Zaehler/FindKeys }
   kidFlg: Integer;                      { Kind-Fundflag [ebp-2C] }
   row, nrSave: Integer;                 { Kinderschleifen-Index [edi],
                                           gespeicherte Table3-Nummer [ebp-34] }

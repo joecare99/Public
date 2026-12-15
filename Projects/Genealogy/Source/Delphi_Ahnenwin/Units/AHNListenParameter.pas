@@ -224,6 +224,7 @@ begin
     //push fs:[eax] / mov fs:[eax],esp); Handler 557CF8 -> @HandleFinally,
     //Resume 557CFD -> 00557CCD. Der Quelltext-try wird beim Abbau
     //00557CC0..00557CF7 dokumentiert (KONVENTION).
+    zeilenListe := nil; { Falls Create fehlschlaegt, bleibt Free sicher. }
     try
       zeilenListe := TStringList.Create;                        //0055765E-0055766A (dl=1)
       kettenLaenge := Length(gStrWert19);                    //0055766D-00557677 (@LStrLen -> [ebp-10])
@@ -406,9 +407,7 @@ begin
     //jmp 557D4E, Resume 557D7B, Epilog 00557D7B-00557D81
     //(pop edi/esi/ebx, mov esp,ebp, pop ebp, ret). Der innere
     //Exception-Frame @00557650 (Handler 557CF8, Resume 557CFD) wurde
-    //oben als try/finally mit try/except um zeilenListe.Free nachgebildet; die
-    //W1036 fuer zeilenListe ist erwartungskonform, weil die Original-Prolog-
-    //Nullschleife [ebp-4] (= zeilenListe) auf 0 setzt, bevor Create laeuft.
+    //oben als try/finally mit try/except um zeilenListe.Free nachgebildet.
   end;
 end;
 
@@ -454,11 +453,8 @@ begin
   //fs:[eax],esp); Handler 558664 -> jmp @HandleFinally, Resume 55866B.
   //Das Original hatte hier keinen Quelltext-try; der Finally-Koerper
   //@0055860C raeumt nur die verwalteten Lokale (siehe finally unten).
-  //Die Nullschleife fuellt auch gen mit 0 (Original: [ebp-8]; im
-  //eigenen Build liegt gen auf [ebp-14] und gehoert mit zur Fuellung
-  //19 Slots [ebp-4]..[ebp-4C], im Build unter 00586390 geprueft) -
-  //ShowMessage liest gen nach der Schleife bedingungslos, auch wenn
-  //die Schleife es nie zugewiesen hat (W1036 ist deshalb erwartet).
+  //Ohne Schleifendurchlauf wurden keine Generationen aufbereitet.
+  gen := 0;
   try
     Screen.Cursor := crHourGlass;                  //00557EB6-00557EC1 (dx=0FFF5)
     startNummer := DataModule2.tblPersonenNummer.AsInteger; //00557EC6-00557ED8 (vtbl+58)
@@ -907,7 +903,7 @@ end;
 
 procedure TForm19.Nachliste;
 var
-  nummernIndex, personenAnzahl, personenNr, satzZaehler: Integer;             //[ebp-4]/[-34]/[-14]/[-24]
+  nummernIndex, personenAnzahl, personenNr: Integer;             //[ebp-4]/[-34]/[-14]/[-24]
   nameText, zusatzText, nummerBlock, zeilenText, filterText, nummer6: AnsiString; //[-28]/[-30]/[-58]/[-4C]
 begin
   { (00552034..005571D4) Nachfahrenliste: verarbeitet die in
@@ -918,14 +914,10 @@ begin
   try
     //0055205C-00552069: Table13 (0CC) mit Index 'ort_'.
     DataModule2.tblOrte.IndexName := 'ort_';          //00552069
-    satzZaehler := 0;                                      //[ebp-20]
-    nummernIndex := 0;                                           //[ebp-24]
-    personenNr := 1;                                          //[ebp-0C]
     //0055207F-005520A5: Anzahl der Nummern aus der Kette.
     personenAnzahl := Round(Length(gNummernKette) / 6);       //00552095
     if personenAnzahl > 0 then
     begin
-      nummernIndex := 1;                                         //005520A5
       Inc(gPersonenZaehler);                             //005520AC
       //005520B2-00552179: Nummer der nummernIndex-ten Person lesen,
       //FindKey in Table9 (9C), Jahresfilter wie ueblich.
@@ -984,18 +976,11 @@ begin
         //und die formatierte Nummer ergaenzern.
         DataModule2.tblAusgabeZeilenNm.AsString := gStrTextWert192 + '.' + IntToStr(nummernIndex); //005523AF
         DataModule2.tblAusgabeZeilen.Post;                       //005523D4
-        satzZaehler := 1;                                    //[ebp-20]
         //005523E1-00552467: Suchstring mit '#' und der
         //10-stelligen Nummer (Format '%10s') erweitern.
         sub_00550AB8(personenNr, nummer6);
         gSuchKette := gSuchKette + nummer6 + '#';
         gAktuellePersonNr := personenNr;                            //00552479
-        if satzZaehler = 0 then
-        begin
-          DataModule2.tblAusgabeZeilen.Append;                   //00552486
-          DataModule2.tblAusgabeZeilenZeile.AsString := ' ';     //0055249A
-          DataModule2.tblAusgabeZeilen.Post;                     //005524AA
-        end;
         //005524B0-005525DA: Namenszeile (wie oben, aber
         //mit Nm/Zeile der fortlaufenden Nummer).
         zusatzText := '';                                  //005524B3
@@ -1134,7 +1119,6 @@ begin
         //der Nachkommen werden mit '      '-eingerueckten
         //Ehe-/Geburtszeilen und 'Nichtehelich: ' ergaenzt.
         DataModule2.tblPersonen6.FindKey([personenNr]);                //00554C3E
-        satzZaehler := 1;                                     //[ebp-20]
         gGenerationsText := '';                             //00554C4F
         //00554C59-00554D29: Ehepartner-Vergleich ueber
         //Vater/Mutter (7A8/7AC) und Table15Nummer (46C).
@@ -1212,7 +1196,6 @@ begin
           Namgeb(DataModule2.tblPersonen6Vater.AsInteger);
         DataModule2.tblPersonen6.IndexName := '';
         DataModule2.tblPersonen6.FindKey([personenNr]);
-        Inc(satzZaehler);
       end;
     end;
   finally

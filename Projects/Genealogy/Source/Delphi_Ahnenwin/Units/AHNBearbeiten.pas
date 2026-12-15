@@ -6,7 +6,7 @@ unit AHNBearbeiten;
 interface
 
 uses
-  Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, FileCtrl,
+  Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids,
   DB, DBCtrls, DBGrids, ComCtrls;
 
 type
@@ -44,8 +44,6 @@ type
     lblAdoptv: TLabel; //7DC
     lblWert81: TLabel; //7E8
     edtWert7: TEdit; //8E8
-    FileListBox2: TFileListBox; //848
-    FileListBox1: TFileListBox; //6FC
     memKommentar: TMemo; //40C
     dbnPersonen: TDBNavigator; //354
     dbeVornamen: TDBEdit; //364

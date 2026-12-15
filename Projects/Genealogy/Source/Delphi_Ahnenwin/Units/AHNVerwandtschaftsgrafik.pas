@@ -272,7 +272,7 @@ end;
 
 procedure sub_00568B04(AValue: Integer);
 var
-  generationenAnzahl, durchlaeufe, generation, zeilenIndex, zielSpalte, nachbarWert, differenz: Integer;
+  generationenAnzahl, durchlaeufe, generation, zeilenIndex, zielSpalte, differenz: Integer;
 begin
   { 00568B04: same normalizer as sub_0056897C, one dword lower in the
     cell (offsets -198/-184/bare) like sub_00568E3C vs 968C9C. }
@@ -1382,14 +1382,13 @@ begin
         end;
       end;
     end;
-    Inc(schiebIndex);                                         //0056861E
     Dec(quellIndex);                                         //0056861F
   end;
 end;
 
 procedure TForm13.schieb_vm;
 var
-  anzahlDurchlaeufe, schiebIndex, zeilenIndex, zeilenBasis, zellWert, zielIndex: Integer;
+  anzahlDurchlaeufe, schiebIndex, zeilenIndex, zellWert, zielIndex: Integer;
 begin
   { 0056862C: like schieb_vm1, but the outer count is 011AE328-1 and
     the row dword[0] ([zeilenBasis-0C]) is shifted instead of dword[1]. }
@@ -1429,7 +1428,6 @@ begin
         end;
       end;
     end;
-    Inc(schiebIndex);                                         //005686E1
     Dec(anzahlDurchlaeufe);                                         //005686E2
   end;
 end;
@@ -1765,7 +1763,6 @@ procedure TForm13.Nach_erm;
 var
   startNr, zeilenIndex, zaehler, blockIndex, personenNummer, personIndex, startIndex: Integer;
   spaltenWert, colx, ardy, rowMark: Integer;
-  marke: Integer;
   chain, nextChain, markers: AnsiString;
   textHilf, textHilf2: AnsiString;
   kindNummerText: AnsiString;
@@ -1945,11 +1942,9 @@ begin
               sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf2); //0056AEF6-F0C
               markers := markers + textHilf2 + '*';                      //0056AEF9-24
             end;
-            marke := -1;  //0056AF29-39: v150 GetBookmark = or eax,-1;ret
             DataModule2.tblPersonen7.IndexName := '';                       //0056AF3C-46
             DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]); //0056AF4B-6C
             // 0056AF7E: v1A0 GotoBookmark = bare ret (no-op)
-            marke := -1;  //0056AF84-94: v150 again
             if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then //0056AF97-C6
             begin
               DataModule2.tblPersonen7.IndexName := 'vat';                  //0056AFD9
@@ -2115,7 +2110,6 @@ begin
             Inc(personIndex);                                               //0056B7DF
             sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056B7E2-F5
             chain := chain + textHilf;                                   //0056B7FA-03
-            marke := -1;  //0056B808-18: v150 GetBookmark
             DataModule2.tblPersonen7.IndexName := '';                     //0056B81B-25
             DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]); //0056B82A-B49
             SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                       //0056B850-53
@@ -2162,7 +2156,6 @@ begin
             if colx > gIntWert136 then                             //0056BAE8-96
               gIntWert136 := colx;                                 //0056BAF3
             // 0056BB03: v1A0 GotoBookmark(marke) = no-op
-            marke := -1;  //0056BB0E-1E: v150 GetBookmark
             if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then //0056BB21-50
             begin
               DataModule2.tblPersonen7.IndexName := 'vat';                 //0056BB5B
@@ -2701,7 +2694,6 @@ begin
   else if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then //0057258C-D5
     s := s + ' ~ ' + DataModule2.tblPersonenTaufjahr.AsString; //005725AD-D0
   s := s + ' [DS: ' + IntToStr(curNum) + ']';          //005725D5-F8
-  eli := curNum;                                       //005725FD (esi copy)
   // [ebp-10] AnsiString is cleared, never read: omitted.
   if gIntWert14 = 0 then                            //00572608-0F
     Exit;
@@ -3204,7 +3196,6 @@ begin
   gIntWert1321 := 0;                               //0056761A-1C
   maxBreite := Round(AVal1 * gNumWert132);            //00567624-34 [ebp-1C]
   slotIndex := 0;                                       //00567639 [ebp-10]
-  textRest := 0;                                       //0056763E [ebp-14]
   for i := 0 to memNotizen.Lines.Count - 1 do            //0056764F-70 [ebp-0C]
   begin
     line := memNotizen.Lines[i];                         //00567677-8E [ebp-8]
@@ -3671,7 +3662,6 @@ end;
 procedure TForm13.vr1;
 var
   i, row, zwischenWert, textX, textY: Integer;
-  byteFlag: Byte;
   fScale: Extended;
   tmp: AnsiString;
 begin
@@ -3731,7 +3721,6 @@ begin
       ChartAAnsi(102 * row + 18 + i)^ := '';        //00570F98-F8
     end;
     textX := gChartRasterA[row][3];                 //00570FB1-F5 [ebp-14]
-    byteFlag := 0;                                  //00570FBF [ebp-10]
     DataModule2.tblPersonen7.FindKey([textX]);           //00570FC3-D5
     memein(gChartRasterA[row - 1][3]);              //00570FDA-E4
     zerleg(gIntWert1311, gIntWert135,            //00570FE9-FFE
@@ -3836,7 +3825,7 @@ begin
     ChartBShort(row, 193)^ := ChartAShort(row, 193)^;               //005712DF-EF (@PStrNCpy cl=$28)
     gChartRasterB[row][14] := gChartRasterA[row][14];               //005712F4-FB
     gChartRasterB[row][15] := gChartRasterA[row][15];               //00571302-:09
-    gChartRasterB[row][16] := (gChartRasterB[row][16] and $FFFF0000) or (gChartRasterA[row][16] and $0000FFFF); //00571310-18 (word copy)
+    gChartRasterB[row][16] := (gChartRasterB[row][16] and Longint($FFFF0000)) or (gChartRasterA[row][16] and $0000FFFF); //00571310-18 (word copy)
     ChartBShort(row, 152)^ := ChartAShort(row, 152)^;               //00571320-:30 (@PStrNCpy cl=$28)
     gChartRasterB[row][10] := gChartRasterA[row][10];               //00571335-3C
     gChartRasterB[row][11] := gChartRasterA[row][11];               //00571343-4A
@@ -4081,7 +4070,7 @@ begin
     ChartBShort(row, 193)^ := ChartAShort(row, 193)^;               //005696F9-709 (@PStrNCpy cl=$28)
     gChartRasterB[row][14] := gChartRasterA[row][14];               //0056970E-15
     gChartRasterB[row][15] := gChartRasterA[row][15];               //0056971C-23
-    gChartRasterB[row][16] := (gChartRasterB[row][16] and $FFFF0000) or (gChartRasterA[row][16] and $0000FFFF); //0056972A-32 (word copy)
+    gChartRasterB[row][16] := (gChartRasterB[row][16] and Longint($FFFF0000)) or (gChartRasterA[row][16] and $0000FFFF); //0056972A-32 (word copy)
     ChartBShort(row, 152)^ := ChartAShort(row, 152)^;               //0056973A-74A (@PStrNCpy cl=$28)
     gChartRasterB[row][10] := gChartRasterA[row][10];               //0056974F-56
     gChartRasterB[row][11] := gChartRasterA[row][11];               //0056975D-64
@@ -4294,7 +4283,6 @@ end;
 procedure TForm13.Vr2;
 var
   i, row, zwischenWert, textX, textY: Integer;
-  byteFlag: Byte;
   fScale: Extended;
   tmp: AnsiString;
 begin
@@ -4355,7 +4343,6 @@ begin
       ChartAAnsi(102 * row + 18 + i)^ := '';        //005692C8-D3
     end;
     textX := gChartRasterA[row][3];                 //005692E1-EC
-    byteFlag := 0;                                  //005692EF
     DataModule2.tblPersonen7.FindKey([textX]);           //005692F3-305
     memein(gChartRasterA[row - 1][3]);              //0056930A-14
     zerleg(gIntWert1311, gIntWert135,            //00569319-2E
@@ -4447,6 +4434,7 @@ begin
   gStrTextWert13[GenIdx] := s1 + s2 + s3;                             //0056487E-90 @LStrCatN 3
   DataModule2.tblPersonen.DisableControls;                                //00564895-9A
   { Ehepartner des Starters: Table10-Cursor, Nummer = StartNum. }
+  P2 := 0; { Kein Partnerknoten, solange keine Ehe gefunden wurde. }
   if DataModule2.tblEhen2.FindKey([StartNum]) then                    //0056489F-B6
     while DataModule2.tblEhen2Nummer.AsInteger = StartNum do          //00564FBA-CA (+3B4)
     begin
@@ -4616,6 +4604,7 @@ begin
       end;
       Inc(NodeI); Inc(Col); Inc(Buf);                                      //0056541F-23
       { Ehepartner des geparsten (IndexName '')-Personen. }
+      P2 := 0;
       if DataModule2.tblEhen2.FindKey([NumCh]) then                         //00565426-69
         while DataModule2.tblEhen2Nummer.AsInteger = NumCh do               //00565C72-B2
         begin

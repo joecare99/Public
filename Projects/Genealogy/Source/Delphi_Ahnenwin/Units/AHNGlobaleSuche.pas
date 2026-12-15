@@ -118,7 +118,7 @@ implementation
 
 uses
   AHNGlobals, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster, AHNZentralerBericht, QuickRpt, QRCtrls,
-  StrUtils;
+  StrUtils, Windows;
 
 procedure sub_00545A0C(AIn: AnsiString; var AOut: AnsiString);
 var
@@ -352,7 +352,6 @@ procedure TForm18.speichern;
 var
   F: TextFile;
   line, s, fn, dat: AnsiString;
-  i: Integer;
 begin
   //0055F08: Tabelle16 in eine TAB-getrennte Datei zur Perfektion ausgeben.
   dlgWert1.FilterIndex := 1;
@@ -455,7 +454,7 @@ end;
 
 procedure TForm18.sbtSuchenClick(Sender: TObject);
 var
-  s, t: AnsiString;
+  s: AnsiString;
 begin
   //0054C2BC: Suchkriterien der 9 Gruppen in gSuchKriterien zusammenfassen.
   //Trennzeichen: #167 (Paragraph-Zeichen) zwischen den Gruppen, '%'

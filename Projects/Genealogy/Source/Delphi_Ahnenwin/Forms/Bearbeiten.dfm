@@ -367,25 +367,6 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 39
   end
-  object FileListBox2: TFileListBox
-    Left = 536
-    Top = 8
-    Width = 145
-    Height = 97
-    ItemHeight = 15
-    Mask = '_q*.*'
-    TabOrder = 37
-    Visible = False
-  end
-  object FileListBox1: TFileListBox
-    Left = 424
-    Top = 176
-    Width = 145
-    Height = 17
-    ItemHeight = 15
-    TabOrder = 33
-    Visible = False
-  end
   object memKommentar: TMemo
     Left = 56
     Top = 280

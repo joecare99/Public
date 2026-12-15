@@ -1330,8 +1330,8 @@ var
   gueltig: Boolean;                 {00585203 [ebp-4A]}
   agu: Boolean;                     {00585A1C [ebp-49]}
   i: Integer;                       {0058528C [ebp-50] ListBox-Durchlaufzähler}
+  notizIndex: Integer;
   num: Integer;                     {00585642/00585B93 [ebp-0B0] FindKey-Schlüssel}
-  leere: Boolean;                   {0058563C/00585B99 [ebp-0AC]}
   eheIndex: Integer;                     {0058566B ebx - innerer Table18-Durchlauf}
   s, u: AnsiString;                 {diverse Zwischenwerte}
   bl: Boolean;                      {00585B50/bl-Register - Ort-Treffer-Kette W-Zweig}
@@ -1429,7 +1429,6 @@ begin
             DataModule2.tblPersonenTauftag.AsString;              {005855E7 [564]}
       end;
       num := DataModule2.tblPersonenNummer.AsInteger;             {0058562A..40 [ebp-0B0]}
-      leere := False;                                        {00585642 [ebp-0AC]}
       if DataModule2.tblEhen4.FindKey([num]) then             {00585649..63}
       begin
         eheIndex := 1;                                            {0058566B ebx}
@@ -1478,7 +1477,6 @@ begin
       if not bl then                                                {00585B79..7B}
       begin
         num := DataModule2.tblPersonenNummer.AsInteger;                  {00585B81..B4 [ebp-0B0]}
-        leere := False;                                             {00585B99 [ebp-0AC]}
         if DataModule2.tblEhen4.FindKey([num]) then                  {00585BA0..BBB}
         begin
           repeat                                                    {00585BC2 jmp 00585CD3 Kante}
@@ -1501,7 +1499,6 @@ begin
       begin
         sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u);        {00585D59..72 [ebp-48]}
         num := DataModule2.tblPersonenNummer.AsInteger;                  {00585D73..85 [ebp-0B0]}
-        leere := False;                                             {00585D8B [ebp-0AC]}
         if DataModule2.tblEhen4.FindKey([num]) then                  {00585D92..DAC}
         begin
           eheIndex := 1;                                                 {00585DB4}
@@ -1566,12 +1563,10 @@ begin
         begin
           DataModule2.tblPersonen.IndexName := 'mut';                    {005863A7..B6}
           num := StrToInt(u);                                        {005863BB..C3 [ebp-0B0]}
-          leere := False;                                            {005863C9 [ebp-0AC]}
           if DataModule2.tblPersonen.FindKey([num]) then                  {005863D0..E9 'mut'-Suche}
           begin
             DataModule2.tblPersonen.IndexName := '';                      {005863EF..FB}
             num := StrToInt(u);                                       {00586400..08}
-            leere := False;                                           {0058640E [ebp-0AC]}
             DataModule2.tblPersonen.FindKey([num]);                        {00586415..27 Positionierung}
             Form1.lfbh2.Append;                                       {0058642C..39}
             Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString;  {0058643E..6B [91C]/[540]}
@@ -1596,7 +1591,6 @@ begin
           end;
           DataModule2.tblPersonen.IndexName := '';                         {0058664C..58}
           num := StrToInt(u);                                          {0058665D..65}
-          leere := False;                                              {0058666B [ebp-0AC]}
           DataModule2.tblPersonen.FindKey([num]);                           {00586672..84}
         end;
       end;
@@ -1615,7 +1609,6 @@ begin
     u := Form1.lfbh2Prob.AsString;                            {00586718..2A [ebp-48] [910]+60}
     leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));              {0058673A..42 vtbl+150}
     num := StrToInt(u);                                        {00586745..4D [ebp-0B0]}
-    leere := False;                                            {00586753 [ebp-0AC]}
     DataModule2.tblPersonen.FindKey([num]);                         {0058675A..73 ohne Pruefung des Ergebnisses}
     if DataModule2.tblPersonenVater.AsInteger > 0 then              {00586771..85}
     begin
@@ -1628,7 +1621,6 @@ begin
         begin
           DataModule2.tblPersonen.IndexName := 'mut';               {0058684A..59}
           num := StrToInt(u);                                   {0058685E..66 [ebp-0B0]}
-          leere := False;                                       {0058686C [ebp-0AC]}
           if not DataModule2.tblPersonen.FindKey([num]) then         {00586873..A88C jne 0058691E}
             if not DataModule2.tblEhen4.FindKey([num]) then      {00586892..BC3 [140] jne}
             begin
@@ -1642,7 +1634,6 @@ begin
     end;
     DataModule2.tblPersonen.IndexName := '';                        {0058691E..2A}
     num := StrToInt(u);                                         {0058692F..37}
-    leere := False;                                             {0058693D [ebp-0AC]}
     DataModule2.tblPersonen.FindKey([num]);                          {0058694A..56}
     if DataModule2.tblPersonenMutter.AsInteger > 0 then              {0058695B..6F [53C]}
     begin
@@ -1654,7 +1645,6 @@ begin
       begin
         DataModule2.tblPersonen.IndexName := 'vat';                 {00586A34..43}
         num := StrToInt(u);                                     {00586A48..50}
-        leere := False;                                         {00586A56 [ebp-0AC]}
         if not DataModule2.tblPersonen.FindKey([num]) then           {00586A5D..A76 jne 00586B08}
           if not DataModule2.tblEhen4.FindKey([num]) then        {00586A7C..AAD [140] jne}
           begin
@@ -1719,7 +1709,6 @@ begin
     end;
     kcount := 0;                                             {00586DF5..FA [ebp-18]}
     num := StrToInt(Form1.lfbh2Prob.AsString);               {00586DFA..E18}
-    leere := False;                                          {00586E23 [ebp-0AC]}
     DataModule2.tblPersonen.FindKey([num]);                       {00586E2A..3C}
     perNr := DataModule2.tblPersonenNummer.AsInteger;             {00586E41..53 esi [534]+58}
     if DataModule2.tblPersonenName.AsString <> s then             {00586E55..7B [540]+60 LStrCmp je->F86}
@@ -1889,7 +1878,6 @@ begin
             patn := 0;                                             {00587D15 [ebp-10]}
             erst := 0;                                             {00587D18..1A [ebp-1C]}
             num := DataModule2.tblPersonenNummer.AsInteger;             {00587D1D..2F [534]+58 -> ebp-0B0}
-            leere := False;                                        {00587D35 [ebp-0AC]}
             DataModule2.tblEhen4.FindKey([num]);                    {00587D3C..51 [140] -> 0058B8E6 Eof-Check}
             while not DataModule2.tblEhen4.Eof do                   {00587D56 jmp 0058B8E6: Tail-Kante}
             begin
@@ -1979,7 +1967,6 @@ begin
                   berichtZeile := berichtZeile + #13#10 + #13#10 + '- o-o : ';                  {005884A5..BF CatN ebp-38 edx=4}
               end; {temp-C3h}
               num := DataModule2.tblEhen4Epnum.AsInteger;             {005884C4..D6 [4CC]+58 -> ebp-0B0}
-              leere := False;                                        {005884DC [ebp-0AC]}
               DataModule2.tblPersonen.FindKey([num]);                     {005884E3..F5 [5C]}
               berichtZeile := berichtZeile + ucase(DataModule2.tblPersonenName.AsString) +  {005884FA..5A CatN ebp-38 edx=4}
                 ' ' + DataModule2.tblPersonenVornamen.AsString;
@@ -1996,12 +1983,10 @@ begin
                     DataModule2.tblPersonen7.Open;                          {00588734..41 [13C]}
                     DataModule2.tblPersonen7.IndexName := '';               {00588746..55 edx=0}
                     num := DataModule2.tblPersonenVater.AsInteger;          {0058875A..69 [538]+58}
-                    leere := False;                                    {00588772 [ebp-0AC]}
                     DataModule2.tblPersonen7.FindKey([num]);                {00588779..8E findkey}
                     berichtZeile := berichtZeile + ' <' + DataModule2.tblPersonen7Name.AsString + ' ' +   {00588793..E9 CatN ebp-38 edx=6}
                            DataModule2.tblPersonen7Vornamen.AsString + '/';
                     num := DataModule2.tblPersonenMutter.AsInteger;         {005887EE..FD [53C]+58}
-                    leere := False;                                    {00588806 [ebp-0AC]}
                     DataModule2.tblPersonen7.FindKey([num]);                {0058880D..22}
                     berichtZeile := berichtZeile + DataModule2.tblPersonen7Name.AsString + ' ' +          {00588827..78 CatN ebp-38 edx=5}
                            DataModule2.tblPersonen7Vornamen.AsString + '>';
@@ -2146,15 +2131,14 @@ begin
                   Form1.BearbeitenFrame.memKommentar.Clear;                                    {005893C8..DD}
                   Form1.BearbeitenFrame.memKommentar.Lines.Add(DataModule2.tblPersonenKommentar.AsString); {005893DD..FF}
                   if Form1.BearbeitenFrame.memKommentar.Lines.Count > 0 then                   {0058941A..1D}
-                    for i := Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 downto 0 do     {00589420 gNumWert3:=0}
-                      berichtZeile := berichtZeile + #13#10 + Trim(Form1.BearbeitenFrame.memKommentar.Lines[i]); {0058942D..86 Loop}
+                     for notizIndex := Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 downto 0 do
+                       berichtZeile := berichtZeile + #13#10 + Trim(Form1.BearbeitenFrame.memKommentar.Lines[notizIndex]);
                 end;
               end;
               { 00589488 Table1.FindKey + Geschlecht-Weiche }
               DataModule2.tblPersonen.IndexName := '';                     {00589488..99}
               DataModule2.tblPersonen.First;                               {00589499..A3}
               perNr := DataModule2.tblPersonenNummer.AsInteger;             {005894A8 esi}
-              leere := False;                                          {005894AE}
               DataModule2.tblPersonen.FindKey([perNr]);                    {005894B5..C7}
               if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) <> 'M' then begin {005894CC..05 jne->0058A691 M-Exit; W-Zweig ab 0058A701}
                 { nicht 'M': ueberspringt den M-Zweig, faellt zum M-Exit 0058A691 }
@@ -2842,7 +2826,6 @@ begin
         noch := True;                                               { CFAF-Loop-Control }
         while noch do
         begin
-          noch := False;
           if DataModule2.tblEhen3.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then  {0058CFAF..FE8 [0E8] 'num'}
             Break;                                                  { found -> 0058CFF0 }
           DataModule2.tblPersonen.Next;                                  {0058CF3F}
@@ -2856,7 +2839,6 @@ begin
               DataModule2.tblPersonen.Next;                              {0058CF67}
               if DataModule2.tblPersonen.Eof then
               begin
-                noch := True;                                       { CF67-Eof -> CFAF (letzte Zeile) }
                 Break;
               end;
             until Pos(DataModule2.tblPersonenGeschlecht.AsString, 'MmxX') <> 0;  {0058CF89 = CF67-Condition}
@@ -3001,7 +2983,6 @@ begin
         noch := True;
         while noch do
         begin
-          noch := False;
           if DataModule2.tblEhen3.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then  {0058DB6E..A9 [0E8] 'num'}
             Break;                                                  { -> DBAF }
           DataModule2.tblPersonen.Next;                                  {0058DAF8}
@@ -3015,7 +2996,6 @@ begin
               DataModule2.tblPersonen.Next;                              {0058DB20}
               if DataModule2.tblPersonen.Eof then
               begin
-                noch := True;                                       { DB20-Eof -> DB6E }
                 Break;
               end;
             until Pos(DataModule2.tblPersonenGeschlecht.AsString, 'WwxX') <> 0;  {0058DB42}
@@ -4373,7 +4353,7 @@ end;
 
 procedure TForm3.oabk(AIn: AnsiString; var AErgebnis: AnsiString);
 var
-  s, u: AnsiString;
+  u: AnsiString;
 begin
   { Looks up the abbreviation of a place in Table13 (index "ort_") and
     appends it (or the place itself when no abbreviation exists) together
@@ -4399,7 +4379,7 @@ end;
 procedure TForm3.illki(ALine: AnsiString; ANr: Integer;
   var AErgebnis: AnsiString);
 var
-  i, nummer, k, lfbMarke, leseMarke: Integer;
+  i, nummer, k, lfbMarke: Integer;
   text1, text2: AnsiString;
 begin
   { 00584350: Builds a "Lebenslinien"-like catalog entry for the person
@@ -4449,7 +4429,6 @@ begin
     end;
     lfbMarke := 0;
     gStrWert3 := Form1.lfbh2.IndexName;
-    leseMarke := Form1.lfbh2.RecNo; //005845E0 vtbl+150 = GetRecNo -> [ebp-18]
     Form1.lfbh2.IndexName := 'Pro';
     Form1.lfbh2.First;
     sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, text2);
@@ -5050,7 +5029,7 @@ var
   namIdx: Integer;
   tt: AnsiString;
   gIntWert15: Integer;
-  skipHeder, srcmode: Integer;
+  srcmode: Integer;
   Dtag1, Dmonat1, Djahr1: AnsiString;
   srcKey, showtext, srcstr: AnsiString;
   srcRec: AnsiString;
@@ -5067,9 +5046,10 @@ begin
     Phase I z?hlt/registriert @INDI- und @F-Objekte und importiert die
     Stammerfassungs-Objekte (0 @S/0 @P/0 @N), Phase II schreibt die Personen,
     Phase III die Familien. }
-  gIntWert15 := 0;
-  skipHeder := 0;
+  
   startnr := DataModule2.tblPersonenNummer.AsInteger;  {//534 [edx+58]}
+  nummer := 0; { Neue Datenbank: die erste importierte Person erhaelt Nummer 1. }
+  namIdx := 0;
   DataModule2.tblPersonen.Open;  {//[5C]}
   gObjTextWert3 := TTable.Create(Self);  {005BFC05: AOwner=Self in ecx=[ebp-4], dl=1}
   { B3.3: the original creates the temporary "fsc" table beside the EXE
@@ -5112,7 +5092,7 @@ begin
     Form1.Repso2.EnableControls;
     DataModule2.tblPersonen.IndexName := '';
     DataModule2.tblPersonen.First;
-    if lastnr > 0 then
+    if startnr > 0 then
       DataModule2.tblPersonen.FindKey([startnr]);
     Screen.Cursor := crDefault;
     gObjTextWert3.Close;
@@ -5167,7 +5147,6 @@ begin
         Datensatz wiederfinden. }
       DataModule2.tblPersonen.IndexName := '';
       DataModule2.tblPersonen.Last;
-      lastnr := DataModule2.tblPersonenNummer.AsInteger;
       nummer := DataModule2.tblPersonenNummer.AsInteger;
       gIntWert120 := nummer;
       DataModule2.tblPersonen.FindKey([startnr]);
@@ -6272,6 +6251,9 @@ begin
   DataModule2.tblEhen.MasterSource := nil;  {005C4B0F [80]}
   DataModule2.tblEhen.IndexName := 'num';  {005C4B21: Table5 bleibt Ehe-Zieltabelle}
   famIdx := 0;  {005C4B28 [-34]}
+  husn := 0;
+  wifn := 0;
+  relN := 1;
   married := 1;  {005C4B2B [-30]}
   childCount := 0;  {005C4B34 [-20]}
   while not Eof(gObjReserve32) do  {005C52BB/52CC loop}
@@ -7787,9 +7769,9 @@ begin
       begin
         blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                       {005B674F vtbl+150 = GetRecNo [530]}
         WriteLn(gObjReserve3, '1 SOUR @S' + IntToStr(blockMarke) + '@');  {005B6740..6790 CatN3}
+        sub_00576EB0(blockMarke, u);
+        st3 := st3 + u + '*';
       end;
-      sub_00576EB0(blockMarke, u);                                     {005B67A2 vtbl+150 (erneut) + 00576EB0 6-stellig}
-      st3 := st3 + u + '*';                                     {005B6795..67C6 CatN3 [ebp-28] SourRef-Accu}
     end;
     st5 := Trim(DataModule2.tblPersonenGebjahr.AsString);            {005B67D9..67F6 +55C}
     if (st5 <> '') or (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then  {005B6817..6823 +560}
@@ -8185,7 +8167,6 @@ begin
     begin
       u := Copy(gStrSortierListe3[familienIndex], 13, Length(gStrSortierListe3[familienIndex]) - 18);  {005B8DE4..8E2A LStrCopy edx=0D=13, ecx=sub 12=0x12=18}
       childCount := Round(Length(u) / 7);                         {005B8E2F..8E51 fild/fdiv 7:Single/ROUND [ebp-34]}
-      childIdx := 1;                                              {005B8E5C [ebp-0C] personNr-Slot wird recycelt}
       for childIdx := 1 to childCount do                          {005B8E63..8F3D incl. dec/jne}
         WriteLn(gObjReserve3, '1 CHIL @I' +                      {005B8E63..8EE8 CatN3}
           IntToStr(StrToInt(Copy(gStrSortierListe3[familienIndex], 7 * (childIdx - 1) + 14, 6))) + '@');  {005B8E81..8E9D dec/shl3/sub/add 0C=12/add 2 -> 7*(n-1)+14}
@@ -9991,6 +9972,11 @@ begin
   Form1.BearbeitenFrame.lblWert19.Refresh;                                         //0059EFA0..EFAD
   rdflag := 0;                                                   //0059EFB2..EFB4 [ebp-28]
   ctx := '';                                                     //0059EFB7..EFBD @LStrClr [ebp-0C0]
+  adrz := 1;
+  mansnr := 0;
+  wifesnr := 0;
+  kid := 0;
+  husbfound := 0;
 
   while Copy(ucase(Trim(gStrTextWert36)), 1, 6) <> '0 TRLR' do   //005A571D..5771 jne->0059EFC7
   begin
@@ -11543,8 +11529,6 @@ procedure TForm3.gedaus;
 var
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
-  tbl: TTable;                  {005A7CB0 [edi] Tabelle der Form26-Radiogruppe (uninitialisiert, wenn nur Radio2)}
-  sektion: AnsiString;          {005A7CA1 [ebp-18] toter Merker 'nummer'/'nn' (4x geschrieben, nie gelesen)}
   dead1: AnsiString;            {005A7EF9 [ebp-2C] toter String (einziges Vorkommen := '')}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
   dead3: AnsiString;            {005A8E4C [ebp-34] toter String (einziges Vorkommen := '')}
@@ -11577,26 +11561,12 @@ begin
   //005A7C6F..C79 DataModule2.Table1Nummer.AsInteger - Ergebnis ungenutzt
   Form1.Invalidate;                                  //005A7C7C..C85 TControl.Invalidate vtbl+7C
   if Form26.radVorfahren.Checked then                //005A7C88..C9F Checked vtbl+0C4
-  begin
-    sektion := 'nummer';                             //005A7CA1 [ebp-18]
-    tbl := DataModule2.tblVorfahren;                      //005A7CAE..CB0 [1D0]
-    tbl.IndexName := 'dsn';                          //005A7CB6..CBD
-  end;
-  if Form26.radNachfahren.Checked then                //005A7CC2..CD9
-    sektion := 'nummer';                             //005A7CDB [ebp-18] tbl bleibt unveraendert
+    DataModule2.tblVorfahren.IndexName := 'dsn';
   if Form26.radAllePersonen.Checked then                //005A7CE8..CFF
-  begin
-    sektion := 'nummer';                             //005A7D01 [ebp-18]
-    tbl := DataModule2.tblPersonen;                       //005A7D0E..D10 [5C]
-    tbl.IndexName := '';                             //005A7D13..D17 xor edx = ''
-  end;
+    DataModule2.tblPersonen.IndexName := '';
   Form26.Hide;                                       //005A7D1C..D23 TCustomForm.Hide
   Form26.ModalResult := 2;                           //005A7D28..D2F [24C] FModalResult
   Form1.Refresh;                                     //005A7D39..D40 TControl.Refresh
-  if gModus = 'Over' then                     //005A7D45..D56
-    sektion := 'nn';                                 //005A7D58 [ebp-18]
-  if tbl = DataModule2.tblEhen then                   //005A7D65..D6D je->005AE7B3
-    Exit;                                            //   Epilog (Abbruch ohne Export)
   fname := Form1.dlgWert1.FileName;               //005A7D73..D86 GetFileName +3FC
   System.Assign(f, fname);                           //005A7D8B..D93 @Assign auf [ebp-20C]
   Form1.dlgWert1.DefaultExt := 'ged';             //005A7D98..DAD [74]
@@ -12849,6 +12819,8 @@ begin
   Screen.Cursor := crHourGlass;                    //0057F084..F08F 0FFF5
   gIntWert311 := 0;                              //0057F094..F096
   gIntWert312 := 0;                              //0057F09B..F09D
+  indnr := 0;
+  idnr := 0;
   zeile := '';                                     //0057F0A2..F0A5 @LStrClr
   Reset(gObjReserve32);                            //0057F0AA..F0B4 @ResetText+@IOTest
   //0057F0B9 jmp->F0EF (Eintrittssprung zur Bedingung)
@@ -13495,6 +13467,7 @@ begin
   verarbeiteteAnzahl := 0;                                       //00596A29 [ebp-30]
   datenAnzahl := 0;                                        //00596A2E [ebp-2C]
   indiNummer := gIntWert119;                             //00596A31..6A38 [ebp-18]
+  ursprungsNummer := 0;
   if gIntWert119 = 0 then                           //00596A3B..6A43 jne->6ABA
   begin
     DataModule2.tblPersonen.Close;                         //00596A45..6A4F [5C]
@@ -13718,6 +13691,10 @@ begin
       zeile := Utf8ToAnsi(zeile);                     //00597C17..7C1D
   end;
   {00597C33..C892: Hauptschleife - Ruecksprung auf den Kettenanfang}
+  aktuelleNummer := 0;
+  adressZeilenZaehler := 0;
+  mansnr := 0;
+  wifesnr := 0;
   while True do
   begin
     if Pos('@ INDI', zeile) > 0 then               //00597C33..7C42 jle->7D40
