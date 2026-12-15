@@ -6,9 +6,9 @@ unit TestPersonenTabsHost;
 interface
 
 uses
-  SysUtils, Classes, Controls, DB, DBTables, DBCtrls, TestFramework, AHNHauptfenster,
+  SysUtils, Classes, Controls, Grids, DB, DBTables, DBCtrls, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
-  AHNPersonenEntwurfVM;
+  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -26,12 +26,98 @@ type
     procedure TestPersonenentwurfCommitFehlerRaeumtRollbackAuf;
     procedure TestBearbeitenBildwechselMeldetAenderung;
     procedure TestDetailsVerwendetBestehendeFeldHandler;
+    procedure TestEinzelpersonenRaster;
   end;
 
 implementation
 
 var
   EntwurfBeimPartnerPostAktiv: Boolean;
+
+procedure TPersonenTabsHostTests.TestEinzelpersonenRaster;
+type
+  TZellzustand = record
+    Text: string;
+    Objekt: TObject;
+  end;
+var
+  Frame: TBearbeitenFrame;
+  Raster: TStringGrid;
+  Alt: array of array of TZellzustand;
+  Zeilenhoehen: array of Integer;
+  Auswahl: TGridRect;
+  Sichtbar: Boolean;
+  ObereZeile, LinkeSpalte, Zeile, Spalte: Integer;
+  Zeilen: TPersonenlistenRaster;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Raster := Frame.grdListe;
+  Sichtbar := Raster.Visible;
+  Auswahl := Raster.Selection;
+  ObereZeile := Raster.TopRow;
+  LinkeSpalte := Raster.LeftCol;
+  SetLength(Alt, Raster.RowCount, Raster.ColCount);
+  SetLength(Zeilenhoehen, Raster.RowCount);
+  for Zeile := 0 to Raster.RowCount - 1 do
+  begin
+    Zeilenhoehen[Zeile] := Raster.RowHeights[Zeile];
+    for Spalte := 0 to Raster.ColCount - 1 do
+    begin
+      Alt[Zeile, Spalte].Text := Raster.Cells[Spalte, Zeile];
+      Alt[Zeile, Spalte].Objekt := Raster.Objects[Spalte, Zeile];
+    end;
+  end;
+  try
+    Raster.RowCount := 4;
+    Raster.Cells[0, 0] := 'Bestehender Kopf';
+    Raster.Cells[2, 0] := 'Unveraendert';
+    Raster.Visible := False;
+    Frame.BereitePersonenlistenRasterVor;
+    CheckEquals(1, Raster.RowCount);
+    CheckEquals('Bestehender Kopf', Raster.Cells[0, 0]);
+    CheckEquals('Einzelpersonen', Raster.Cells[1, 0]);
+    CheckEquals('Unveraendert', Raster.Cells[2, 0]);
+    Check(not Raster.Visible);
+
+    SetLength(Zeilen, 2);
+    Zeilen[0].Name := 'Erste Person';
+    Zeilen[0].Nummer := '12';
+    Zeilen[1].Name := 'Zweite Person';
+    Zeilen[1].Nummer := '34';
+    Frame.ZeigeEinzelpersonen(Zeilen);
+    CheckEquals(3, Raster.RowCount);
+    CheckEquals('Einzelpersonen', Raster.Cells[1, 0]);
+    CheckEquals('Unveraendert', Raster.Cells[2, 0]);
+    CheckEquals('Erste Person', Raster.Cells[0, 1]);
+    CheckEquals('12', Raster.Cells[1, 1]);
+    CheckEquals('Zweite Person', Raster.Cells[0, 2]);
+    CheckEquals('34', Raster.Cells[1, 2]);
+    Check(Raster.Visible);
+
+    Raster.Cells[1, 0] := 'Vorhandener Kopf';
+    Raster.Visible := False;
+    SetLength(Zeilen, 0);
+    Frame.ZeigeEinzelpersonen(Zeilen);
+    CheckEquals(1, Raster.RowCount);
+    CheckEquals('Vorhandener Kopf', Raster.Cells[1, 0]);
+    Check(Raster.Visible);
+  finally
+    Raster.RowCount := Length(Alt);
+    for Zeile := 0 to High(Alt) do
+    begin
+      Raster.RowHeights[Zeile] := Zeilenhoehen[Zeile];
+      for Spalte := 0 to High(Alt[Zeile]) do
+      begin
+        Raster.Cells[Spalte, Zeile] := Alt[Zeile, Spalte].Text;
+        Raster.Objects[Spalte, Zeile] := Alt[Zeile, Spalte].Objekt;
+      end;
+    end;
+    Raster.Selection := Auswahl;
+    Raster.TopRow := ObereZeile;
+    Raster.LeftCol := LinkeSpalte;
+    Raster.Visible := Sichtbar;
+  end;
+end;
 
 procedure TPersonenTabsHostTests.TestFramesBesitzenDieControls;
 begin

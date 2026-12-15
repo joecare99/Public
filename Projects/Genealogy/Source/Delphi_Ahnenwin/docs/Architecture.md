@@ -111,6 +111,21 @@ characters. Declaration and event checks found no discrepancies. The complete
 live duplicate-entry report and printing workflow was not tested; QuickReport
 preview remains unimplemented.
 
+The person-list composition now delegates grid preparation and individual
+person rows to `TBearbeitenFrame.BereitePersonenlistenRasterVor` and
+`ZeigeEinzelpersonen`. Preparation still applies to both list modes, while
+individual rows retain their name and number columns and become visible even
+when empty. The scan and progress sequence is unchanged. The frame is now
+resolved once per method call rather than for each grid assignment; reentrant
+replacement and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame's header, populated and empty
+rows, and visibility, restoring the prior grid state afterwards. In an
+isolated source and fixture copy, `tests.cmd` passed 304 DUnit and 50 golden
+tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant
+directory was at most 72 characters; its longest fixture file path was at
+most 83 characters. The complete live person-list workflow was not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

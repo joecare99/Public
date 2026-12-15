@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids,
-  DB, DBCtrls, DBGrids, ComCtrls;
+  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag;
 
 type
   TBearbeitenFrame = class(TFrame)
@@ -87,6 +87,8 @@ type
     btnWert1: TButton; //9C8
   public
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure BereitePersonenlistenRasterVor;
+    procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
   end;
 
 implementation
@@ -120,6 +122,26 @@ begin
   dbeNummer.DataSource := dscBearbeitenPerson;
   dbcReligion.DataSource := dscBearbeitenPerson;
   dbcKistat.DataSource := dscBearbeitenPerson;
+end;
+
+procedure TBearbeitenFrame.BereitePersonenlistenRasterVor;
+begin
+  grdListe.RowCount := 1;
+  grdListe.Cells[1, 0] := 'Einzelpersonen';
+end;
+
+procedure TBearbeitenFrame.ZeigeEinzelpersonen(
+  const ARasterZeilen: TPersonenlistenRaster);
+var
+  i: Integer;
+begin
+  grdListe.RowCount := Length(ARasterZeilen) + 1;
+  for i := 0 to High(ARasterZeilen) do
+  begin
+    grdListe.Cells[0, i + 1] := ARasterZeilen[i].Name;
+    grdListe.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
+  end;
+  grdListe.Visible := True;
 end;
 
 end.

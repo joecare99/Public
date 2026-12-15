@@ -135,8 +135,7 @@ begin
   else
     Form1.BearbeitenFrame.lblWert19.Caption := 'Mehrfach-Eintr.ermitt. ';
   Form1.lab18ein;
-  Form1.BearbeitenFrame.grdListe.RowCount := 1;
-  Form1.BearbeitenFrame.grdListe.Cells[1, 0] := 'Einzelpersonen';
+  Form1.BearbeitenFrame.BereitePersonenlistenRasterVor;
 end;
 
 procedure TPersonenlistenAnsichtPort.Fortschritt(ANummer: Integer);
@@ -158,16 +157,8 @@ end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeEinzelpersonen(
   const ARasterZeilen: TPersonenlistenRaster);
-var
-  i: Integer;
 begin
-  Form1.BearbeitenFrame.grdListe.RowCount := Length(ARasterZeilen) + 1;
-  for i := 0 to High(ARasterZeilen) do
-  begin
-    Form1.BearbeitenFrame.grdListe.Cells[0, i + 1] := ARasterZeilen[i].Name;
-    Form1.BearbeitenFrame.grdListe.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
-  end;
-  Form1.BearbeitenFrame.grdListe.Visible := True;
+  Form1.BearbeitenFrame.ZeigeEinzelpersonen(ARasterZeilen);
 end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeKeineTreffer;
