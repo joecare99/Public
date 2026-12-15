@@ -22,7 +22,7 @@ if not exist "%DCC%" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 REM -U search path: project units, forms, compat units, build output, Delphi RTL
-set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
+set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUT%;%LIB%"
 
 if /I "%1"=="-clean" (
   echo [build] cleaning...

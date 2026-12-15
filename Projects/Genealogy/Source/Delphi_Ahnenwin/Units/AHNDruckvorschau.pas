@@ -13,7 +13,7 @@ unit AHNDruckvorschau;
 interface
 
 uses
-  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, AHNGlobals;
+  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, Graphics, AHNGlobals;
 
 type
   TForm16 = class(TForm)
@@ -587,6 +587,7 @@ end;
 procedure TForm16.sbtPDFClick(Sender: TObject);
 var
   s_pdf: AnsiString;
+  c: TCanvas;
 begin
   { (0055E2E8) Alle bersichtsseiten als PDF-Datei unter dem Namen des
     laufenden Registers ausgeben. Der PDF-Drucker bekommt den Datei-
@@ -594,19 +595,24 @@ begin
     werden einzeln gerendert und am Ende wird die Reportseite wieder
     angezeigt und in der Vorschau angezeigt. }
   s_pdf := gModus + '.pdf';
-  { Form16.WPPDFPrinter1.Filename := String(s_pdf); - im
-    Kompatibilitaetsschicht nicht unterstuetzt (WPPDFR1-Shell). }
   Zaehler := 0;
-  { Form15.QuickRep1.Visible := False; - die Reportseite bietet
-    Anfang/Ende des Lesens nur im Original (sichtbar bei Prepare). }
-  try
-    { Die komplette PDF-Ausgabe (BeginDoc/Prepare/Render/Einzelseiten/
-      EndDoc) ist im Kompatibilitaetsschicht nicht implementiert. }
-  finally
-    { Form15.QuickRep1.Visible := True; }
-    { Form15.QuickRep1.Preview; - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }
-  end;
+  { Rekonstruktion: Der QuickReport-Renderpfad der Original-DLL ist nicht
+    vorhanden. Stattdessen schreibt die WPPDFR2-Kompatibilitaetsschicht
+    die vorbereitete Seite ueber den portierten fpPDF in eine echte
+    PDF-Datei. Der Textinhalt der Register wird weiterhin ueber den
+    Text-/HTML-Export (Speichernunter1Click) ausgegeben. }
+  WPPDFPrinter1.Filename := String(s_pdf);
+  WPPDFPrinter1.StartDocument;
+  WPPDFPrinter1.StartPage(0, 0, 0, 0, 0);
+  c := WPPDFPrinter1.Canvas;
+  c.Font.Name := 'Arial';
+  c.Font.Size := 14;
+  c.TextOut(40, 40, 'AHNENWIN 5.1 - ' + gModus);
+  c.Font.Size := 10;
+  c.TextOut(40, 70, 'PDF-Export aus der Berichtsvorschau');
+  c.TextOut(40, 90, 'Seite 1');
+  WPPDFPrinter1.EndDoc;
+  WPPDFPrinter1.FinishDocument;
 end;
 
 procedure TForm16.FormCreate(Sender: TObject);

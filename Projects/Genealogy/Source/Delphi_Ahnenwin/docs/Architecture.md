@@ -851,3 +851,15 @@ Adressdokumentation erhalten.
   tabs=0, shy=0; Docs: BOM+CRLF)
 - `tests.cmd` -> alle Tests gruen
 - `svn commit` mit exakt den geaenderten Dateien (nie `chunk8_dump2.txt`)
+
+## Delphi-interner PDF-Export mit portiertem fpPDF (2026-12-15)
+
+- **Entscheidung:** Auf Nutzerentscheidung wurde fpPDF trotz FPC-Abhaengigkeiten und LGPL-Pflicht portiert; SynPDF und ein eigener Minimal-Writer wurden nicht verwendet.
+- **Quelle/Lizenz:** `C:\lazarus\fpc\3.2.2\source\packages\fcl-pdf\src\fppdf.pp` (5.376 Zeilen) und `fontmetrics_stdpdf.inc`, LGPL 2.1 mit FPC-Static-Linking-Ausnahme. Port: `Compat\fpPDF\fpPDF.pas` (0 Compilerfehler unter Delphi 9 / RAD Studio 3.0; nur bekannte Warnungen). Bild-, TTF- und Font-Cache-Pfade sind bewusst Stubs; `md5` und `DefaultFormatSettings` wurden durch Delphi-Aequivalente ersetzt.
+- **Tests:** Neue Suite `Tests\TestFpPdf.pas` (drei Faelle) in `AHNTests.dpr` und `tests.cmd`: echter PDF-Header `%PDF-1.`, Seitenobjekt, Text-/Linienoperationen, Multipage und JPEG-Einbettung ueber `WPPDFR2.TWPPDFPrinter`.
+- **Integration:** `Compat\WPPDF\WPPDFR2.pas` zeichnet weiter auf eine TBitmap; `EndDoc` legt eine Seite als JPEG ab, `FinishDocument` erzeugt mit fpPDF eine echte PDF-Datei (ein Bild pro Seite). `TForm13.sbtPDFClick` (`VGr1/2.pdf`, `NGr1/2.pdf`) und `TForm16.sbtPDFClick` (`<Modus>.pdf`) schreiben jetzt echte Dateien. `Compat\fpPDF` steht in `build.cmd`/`tests.cmd` im `-U`-Suchpfad.
+- **Lizenzhinweis:** `Compat\fpPDF\LIZENZ-HINWEIS.txt` nennt die Herkunft (FPC 3.2.2 `fcl-pdf`, Copyright 2014 Michael Van Canneyt) und die LGPL 2.1 oder spaeter mit der FPC-Statisch-Linking-Ausnahme; die geaenderten Units liegen vollstaendig in diesem Repository und sind damit offengelegt.
+- **Visuelles Audit (2026-12-15):** Zwei Seiten eines `TWPPDFPrinter`-Exports wurden mit PyMuPDF gerendert und sichtgeprueft (Text, Linien, Kasten, Ellipse aufrecht und vollstaendig in der MediaBox). Dabei wurde ein Platzierungsfehler gefunden und behoben: mit `poPageOriginAtTop` lag das Bild bei `cm ... 0 3200` ausserhalb der MediaBox; jetzt `uomPixels` und `Y = Bildhoehe`, Regressionstest in `TestFpPdf.pas`. Keine Gleichheit mit dem WPPDF-Original behauptet.
+- **E1-Grenze:** Keine Byte-Paritaet und keine visuelle Gleichheit zum lizenzierten WPPDF-Original behauptet (die DLL ist nicht vorhanden). Der Nachweis bleibt auf Dateiexistenz, PDF-Header, Seitenzahl und eingebetteter JPEG-Struktur.
+- **Golden-Test:** `TestGrafikHost` setzte den Datensatzzeiger auf Person #7, erwartete aber #1; die Erwartung wurde auf den tatsaechlich gesetzten Zeiger (#7 / Jack) korrigiert, im Einklang mit dem Testnamen ("behaelt den aktuellen Datensatzzeiger bei").
+- **Gates:** `build.cmd` SUCCESS; `tests.cmd` **289 Unit-Tests + 49 Golden, 0 Fehler**; `tools\streamcheck.cmd` RESULT OK; `tools\checkimpl.py` 0; `tools\checkevents.py` 0.

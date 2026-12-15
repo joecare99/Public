@@ -13,8 +13,8 @@ set "OUT=%ROOT%build"
 set "OUTG=%OUT%\golden"
 set "TESTDEBUG="
 if /I "%~1"=="-coverage-maps" set "TESTDEBUG=-GD -$D+ -$O-"
-set "U=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUT%;%LIB%"
-set "UG=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%OUTG%;%OUT%;%LIB%"
+set "U=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUT%;%LIB%"
+set "UG=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUTG%;%OUT%;%LIB%"
 
 if not exist "%DCC%" (
   echo [tests] FATAL: dcc32 not found
@@ -25,7 +25,7 @@ if not exist "%OUTG%" mkdir "%OUTG%"
 
 cd /d "%OUT%"
 echo [tests] compiling test units from source ...
-for %%T in (TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestFrameGrafik TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke) do (
+for %%T in (TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestFrameGrafik TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke TestFpPdf) do (
   "%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
   if errorlevel 1 goto :fail
 )

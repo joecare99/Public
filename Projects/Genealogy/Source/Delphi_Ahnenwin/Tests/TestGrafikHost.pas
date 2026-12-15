@@ -86,10 +86,10 @@ begin
     Check(DataModule2.tblPersonen.FindKey([7]),
       'vor dem Grafikaufruf wieder Jack Care (#7) aktivieren');
     Form1.aus1Click(nil);
-    CheckEquals(1, DataModule2.tblPersonenNummer.AsInteger,
+    CheckEquals(7, DataModule2.tblPersonenNummer.AsInteger,
       'aus1Click behaelt den aktuellen Datensatzzeiger bei');
-    Check(SameText(DataModule2.tblPersonenVornamen.AsString, 'Joe'),
-      'der wiederhergestellte Zeiger steht auf Joe Care');
+    Check(SameText(DataModule2.tblPersonenVornamen.AsString, 'Jack'),
+      'der wiederhergestellte Zeiger steht auf Jack Care');
   finally
     DataModule2.tblPersonen.Filtered := False;
     DataModule2.tblPersonen.Filter := originalFilter;

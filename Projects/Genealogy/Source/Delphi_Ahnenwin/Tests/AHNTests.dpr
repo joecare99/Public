@@ -47,6 +47,7 @@ uses
   TestSpitzbasisDruck in 'TestSpitzbasisDruck.pas',
   TestGeschachtelteNachfahren in 'TestGeschachtelteNachfahren.pas',
   TestSmoke in 'TestSmoke.pas',
+  TestFpPdf in 'TestFpPdf.pas',
   AHNPersonenEntwurfVM in '..\ViewModels\AHNPersonenEntwurfVM.pas',
   TextTestRunner;
 
