@@ -18,6 +18,7 @@ type
     procedure TestRenamedForm11Components;
     procedure TestRenamedForm13Components;
     procedure TestRenamedForm10Components;
+    procedure TestBrowserAnsichtenVorbereiten;
   end;
 
 implementation
@@ -289,6 +290,67 @@ begin
     Check(Assigned(f.FindComponent('btnSymmetrie')), 'btnSymmetrie vorhanden');
     Check(Assigned(f.FindComponent('pntGrafik')), 'pntGrafik vorhanden');
     Check(Assigned(f.FindComponent('memNotizen')), 'memNotizen vorhanden');
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TSmokeTests.TestBrowserAnsichtenVorbereiten;
+var
+  f: TForm10;
+begin
+  Application.Initialize;
+  f := TForm10.Create(nil);
+  try
+    f.Caption := 'Vorher';
+    f.edtURL.Text := '42';
+    f.edtURL.Visible := True;
+    f.btnVor.Visible := True;
+    f.btnZurueck.Visible := True;
+    f.sbtZurueck.Visible := False;
+    f.sbtVor.Visible := False;
+    f.sbtAlle.Visible := True;
+    f.edtURL.Enabled := False;
+    f.btnVor.Enabled := False;
+    f.btnZurueck.Enabled := False;
+    f.sbtZurueck.Enabled := False;
+    f.sbtVor.Enabled := False;
+    f.sbtAlle.Enabled := False;
+    f.sbtDrucken.Visible := True;
+    f.Width := 760;
+    f.Height := 540;
+
+    f.BereiteFamilienblattHTMLVor;
+    CheckEquals('Vorher', f.Caption);
+    Check(not f.edtURL.Visible and not f.btnVor.Visible);
+    Check(not f.btnZurueck.Visible and not f.sbtAlle.Visible);
+    Check(f.sbtZurueck.Visible and f.sbtVor.Visible);
+    CheckEquals('42', f.edtURL.Text);
+    Check(not f.edtURL.Enabled and not f.btnVor.Enabled);
+    Check(not f.btnZurueck.Enabled and not f.sbtZurueck.Enabled);
+    Check(not f.sbtVor.Enabled and not f.sbtAlle.Enabled);
+    Check(f.sbtDrucken.Visible);
+    CheckEquals(760, f.Width);
+    CheckEquals(540, f.Height);
+
+    f.BereiteNamenstageVor;
+    CheckEquals('Christliche Namenstage', f.Caption);
+    Check(not f.edtURL.Visible and not f.btnVor.Visible);
+    Check(not f.btnZurueck.Visible and not f.sbtAlle.Visible);
+    Check(not f.sbtZurueck.Visible and not f.sbtVor.Visible);
+    CheckEquals('42', f.edtURL.Text);
+    Check(not f.edtURL.Enabled and not f.btnVor.Enabled);
+    Check(not f.btnZurueck.Enabled and not f.sbtZurueck.Enabled);
+    Check(not f.sbtVor.Enabled and not f.sbtAlle.Enabled);
+    Check(f.sbtDrucken.Visible);
+    CheckEquals(760, f.Width);
+    CheckEquals(540, f.Height);
+
+    f.BereiteFamilienblattHTMLVor;
+    CheckEquals('Christliche Namenstage', f.Caption);
+    Check(f.sbtZurueck.Visible and f.sbtVor.Visible);
+    Check(not f.edtURL.Visible and not f.btnVor.Visible);
+    Check(not f.btnZurueck.Visible and not f.sbtAlle.Visible);
   finally
     f.Free;
   end;

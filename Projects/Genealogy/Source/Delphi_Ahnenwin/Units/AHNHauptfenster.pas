@@ -10272,13 +10272,7 @@ begin
   finally
     CloseFile(HTMLDatei);
   end;
-  Form10.Caption := 'Christliche Namenstage';
-  Form10.edtURL.Visible := False;
-  Form10.btnZurueck.Visible := False;
-  Form10.btnVor.Visible := False;
-  Form10.sbtZurueck.Visible := False;
-  Form10.sbtVor.Visible := False;
-  Form10.sbtAlle.Visible := False;
+  Form10.BereiteNamenstageVor;
   Browser(gDatenPfad + 'chnt.xml');
 end;
 
@@ -11034,12 +11028,7 @@ begin
     DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';          //005F5529
     DataModule2.tblGedcomQuellenTitel.First;                       //005F5536
     //005F553B-005F55B1: Form10-Schaltflaechen umschalten.
-    Form10.edtURL.Visible := False;                   //005F554A (31C)
-    Form10.btnVor.Visible := False;                 //005F555E (324)
-    Form10.btnZurueck.Visible := False;                 //005F5572 (320)
-    Form10.sbtZurueck.Visible := True;             //005F5586 (308)
-    Form10.sbtVor.Visible := True;             //005F559A (30C)
-    Form10.sbtAlle.Visible := False;            //005F55AE (318)
+    Form10.BereiteFamilienblattHTMLVor;            //005F554A-005F55AE
     //005F55B3-005F55D5: Nummernpfad um die Startnummer ergaenzern.
     textPuffer := zahl6(DataModule2.tblPersonenNummer.AsInteger); //005F55C3 ([ebp-58])
     gStrTextWert114 := textPuffer + '*';                     //005F55D5 (@LStrCat3)

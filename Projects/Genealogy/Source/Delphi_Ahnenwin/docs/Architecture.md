@@ -286,6 +286,22 @@ separator, was bounded at 72 characters and its longest fixture path at 83
 characters. Declaration and event checks found no discrepancies. The modal
 dialog and complete live descendant-list workflow were not exercised.
 
+The browser-control setup for the Christian name-day and HTML family-sheet
+paths now belongs to `TForm10.BereiteNamenstageVor` and
+`TForm10.BereiteFamilienblattHTMLVor`. The methods retain their differing
+visibility values and assignment orders; the family-sheet method leaves the
+caption unchanged. File generation and browser navigation remain in the
+original callers. The global form is resolved once per grouped call;
+reentrant replacement and exceptional intermediate states were not tested.
+
+`TestSmoke` checks the streamed browser form's two states and reuse, including
+preserved text, enabled states, caption and dimensions. In an isolated source
+and fixture copy, `tests.cmd` passed 314 DUnit and 51 golden tests, and
+`build.cmd` succeeded with Delphi 9. The private golden tenant path, including
+its trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+The test does not navigate the browser or execute the live output workflows.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
