@@ -4,7 +4,7 @@ interface
 
 implementation
 
-uses SysUtils, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
+uses SysUtils, Classes, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
   AHNZentralerBericht, AHNFokoBericht, AHNFokoBearbeiten;
 
 type
@@ -33,6 +33,8 @@ type
     procedure TestOFBDatenbindungMitFesterTextgroesse;
     procedure TestRegisterdatenbindungVorDatenoeffnung;
     procedure TestRegisterlayoutVarianten;
+    procedure TestNachfahrenlistenMemoVorDatenzugriff;
+    procedure TestNachfahrenlistenLayoutUndUntertitel;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -334,6 +336,86 @@ begin
     CheckEquals(37, Bericht.qrbWert1.Height);
     Check(Bericht.qrsWert3.Visible);
     Check(Bericht.qrlWert2.Visible);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestNachfahrenlistenMemoVorDatenzugriff;
+var
+  Bericht: TForm15;
+begin
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrmWert1.Enabled := False;
+    Bericht.qrmWert1.Visible := False;
+    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
+    Bericht.qrbWert1.Height := 91;
+    Bericht.BereiteNachfahrenlistenMemoVor(220, 11);
+    Check(Bericht.qrmWert1.Enabled);
+    Check(not Bericht.qrmWert1.Visible);
+    CheckEquals(5, Bericht.qrmWert1.Left);
+    CheckEquals(220, Bericht.qrmWert1.Width);
+    CheckEquals(11, Bericht.qrmWert1.Font.Size);
+    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
+    CheckEquals(91, Bericht.qrbWert1.Height);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestNachfahrenlistenLayoutUndUntertitel;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  FDaten.FieldDefs.Add('nm', ftString, 40);
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrmWert1.Lines.Add('Zwischeninhalt');
+    Bericht.qrpWert1.Page.Columns := 3;
+    Bericht.qrlWert2.Caption := 'Vorher';
+    Bericht.qrlWert2.Visible := False;
+    Bericht.qrlWert2.Enabled := False;
+    Bericht.qrsWert1.Enabled := False;
+    Bericht.qrsWert3.Enabled := False;
+    Bericht.qrsWert3.Visible := False;
+    Bericht.qrtWert1.Alignment := taRightJustify;
+    Bericht.qrtWert2.Alignment := taRightJustify;
+    Bericht.qrtWert1.Enabled := False;
+    Bericht.qrtWert2.Enabled := False;
+    Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '   ');
+    Check(not FDaten.Active);
+    Check(Bericht.qrpWert1.DataSet = nil);
+    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
+    CheckEquals(55, Bericht.qrbWert1.Height);
+    CheckEquals(20, Bericht.qrbWert3.Height);
+    CheckEquals(24, Bericht.qrbWert4.Height);
+    Check(Bericht.qrsWert1.Enabled and Bericht.qrsWert3.Enabled);
+    Check(Bericht.qrsWert3.Visible);
+    Check(Bericht.qrlWert2.Enabled and Bericht.qrlWert2.Visible);
+    CheckEquals('Nachfahren', Bericht.qrlWert3.Caption);
+    CheckEquals('Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert2.DataSet = FDaten);
+    CheckEquals('zeile', Bericht.qrtWert1.DataField);
+    CheckEquals('nm', Bericht.qrtWert2.DataField);
+    CheckEquals(10, Bericht.qrtWert1.Font.Size);
+    CheckEquals(10, Bericht.qrtWert2.Font.Size);
+    Check(Bericht.qrtWert1.Alignment = taLeftJustify);
+    Check(Bericht.qrtWert2.Alignment = taLeftJustify);
+    Check(Bericht.qrtWert1.Enabled and Bericht.qrtWert2.Enabled);
+    CheckEquals(65, Bericht.qrtWert1.Left);
+    CheckEquals(640, Bericht.qrtWert1.Width);
+    CheckEquals(10, Bericht.qrtWert2.Left);
+    CheckEquals(50, Bericht.qrtWert2.Width);
+    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
+
+    Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '  Inhalt  ');
+    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
+    Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '');
+    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
   finally
     Bericht.Free;
   end;

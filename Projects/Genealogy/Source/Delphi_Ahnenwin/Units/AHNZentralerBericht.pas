@@ -66,6 +66,9 @@ type
     procedure BindeRegisterdaten(ADataSet: TDataSet);
     procedure RichteRegisterberichtEin(AArt: TRegisterBerichtsart;
       const ABezug: string);
+    procedure BereiteNachfahrenlistenMemoVor(AMemoBreite, ASchriftgroesse: Integer);
+    procedure RichteNachfahrenlisteEin(ADataSet: TDataSet;
+      const AUeberschrift, ATitel, AUntertitel: string);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -256,6 +259,48 @@ begin
   else
     qrtWert2.Width := 150;
   qrpWert1.Page.Columns := 2;
+end;
+
+procedure TForm15.BereiteNachfahrenlistenMemoVor(AMemoBreite,
+  ASchriftgroesse: Integer);
+begin
+  qrmWert1.Enabled := True;
+  qrmWert1.Left := 5;
+  qrmWert1.Width := AMemoBreite;
+  qrmWert1.Font.Size := ASchriftgroesse;
+  qrmWert1.Lines.Clear;
+end;
+
+procedure TForm15.RichteNachfahrenlisteEin(ADataSet: TDataSet;
+  const AUeberschrift, ATitel, AUntertitel: string);
+begin
+  qrbWert1.Height := $37;
+  qrbWert3.Height := $14;
+  qrbWert4.Height := $18;
+  qrsWert1.Enabled := True;
+  qrsWert3.Enabled := True;
+  qrlWert2.Visible := True;
+  qrlWert2.Enabled := True;
+  qrsWert3.Visible := True;
+  qrlWert3.Caption := AUeberschrift;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert2.DataSet := ADataSet;
+  qrtWert1.DataField := 'zeile';
+  qrtWert2.DataField := 'nm';
+  qrtWert1.Font.Size := 10;
+  qrtWert2.Font.Size := 10;
+  qrtWert1.Alignment := taLeftJustify;
+  qrtWert2.Alignment := taLeftJustify;
+  qrtWert1.Left := $41;
+  qrtWert1.Width := $280;
+  qrtWert1.Enabled := True;
+  qrtWert2.Enabled := True;
+  qrtWert2.Left := 10;
+  qrtWert2.Width := 50;
+  qrmWert1.Lines.Clear;
+  qrlWert1.Caption := ATitel;
+  if Trim(AUntertitel) <> '' then
+    qrlWert2.Caption := AUntertitel;
 end;
 
 procedure TForm15.SetzeBerichtstandard;

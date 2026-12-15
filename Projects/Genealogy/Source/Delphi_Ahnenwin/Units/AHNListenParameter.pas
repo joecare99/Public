@@ -530,42 +530,15 @@ begin
     //f304 QRShape3, f308 QRBand3, f310 QRMemo1, f358 QRBand4, f350/354
     //QRDBText1/2, f368 QRLabel3); die Form16-Offsets (f34C SpeedButton3,
     //f350 SpeedButton6, f358 Button9, f35C Label5) stehen in Unit16.
-    Form15.qrmWert1.Enabled := True;                 //005582A2-005582AE (vtbl+64)
-    Form15.qrmWert1.Left := 5;                       //005582B1-005582BE
-    Form15.qrmWert1.Width := Form1.TextFrame.dbmKommentar.Width;    //005582C3-005582D3 (Form1+408, +48 = Width)
-    Form15.qrmWert1.Font.Size := Form1.BearbeitenFrame.memKommentar.Font.Size; //005582E0-00558307 (Form1+40C Memo1, +68 Font)
-    Form15.qrmWert1.Lines.Clear;                     //0055830C-0055831C (QRMemo+258, vtbl+44)
+    Form15.BereiteNachfahrenlistenMemoVor(
+      Form1.TextFrame.dbmKommentar.Width,
+      Form1.BearbeitenFrame.memKommentar.Font.Size); //005582A2-0055831C
     DataModule2.tblAusgabeZeilen.Open;                       //0055831F-0055832C
     DataModule2.tblAusgabeZeilen.First;                      //00558331-0055833E
     Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen; //00558343-00558363 (TQuickRep.SetDataSet)
     Form1.QRDefault;                                //0055835D-00558366
-    Form15.qrbWert1.Height := $37;                   //00558369-00558376 (55)
-    Form15.qrbWert3.Height := $14;                   //0055837B-00558388 (20)
-    Form15.qrbWert4.Height := $18;                   //0055838D-0055839A (24)
-    Form15.qrsWert1.Enabled := True;                //0055839F-005583AB (vtbl+64)
-    Form15.qrsWert3.Enabled := True;                //005583AE-005583BA (vtbl+64)
-    Form15.qrlWert2.Visible := True;                //005583BD-005583C8
-    Form15.qrlWert2.Enabled := True;                //005583CC-005583D8 (vtbl+64)
-    Form15.qrsWert3.Visible := True;                //005583DB-005583E6
-    Form15.qrlWert3.Caption := cmbListenart.Text;      //005583EA-0055840B (GetText -> [ebp-54])
-    Form15.qrtWert1.DataSet := DataModule2.tblAusgabeZeilen; //0055840B-00558420
-    Form15.qrtWert2.DataSet := DataModule2.tblAusgabeZeilen; //00558425-0055843A
-    Form15.qrtWert1.DataField := 'zeile';          //0055843F-0055844C (Literal 55871C)
-    Form15.qrtWert2.DataField := 'nm';             //00558451-0055845E (Literal 55872C)
-    Form15.qrtWert1.Font.Size := 10;               //00558463-00558473
-    Form15.qrtWert2.Font.Size := 10;               //00558478-00558488
-    Form15.qrtWert1.Alignment := taLeftJustify;    //0055848D-00558499 (vtbl+E0, edx=0)
-    Form15.qrtWert2.Alignment := taLeftJustify;    //0055849F-005584AB (vtbl+E0, edx=0)
-    Form15.qrtWert1.Left := $41;                   //005584B1-005584BE (65)
-    Form15.qrtWert1.Width := $280;                 //005584C3-005584D0 (640)
-    Form15.qrtWert1.Enabled := True;               //005584D5-005584E1 (vtbl+64)
-    Form15.qrtWert2.Enabled := True;               //005584E4-005584F0 (vtbl+64)
-    Form15.qrtWert2.Left := 10;                    //005584F3-00558500
-    Form15.qrtWert2.Width := 50;                   //00558505-00558512
-    Form15.qrmWert1.Lines.Clear;                     //00558517-00558527 (zweites Clear)
-    Form15.qrlWert1.Caption := gListenTitel;       //0055852A-00558538
-    if Trim(gUntertitel) <> '' then               //0055853D-00558550 (jbe 558567)
-      Form15.qrlWert2.Caption := gUntertitel;     //00558552-00558562
+    Form15.RichteNachfahrenlisteEin(DataModule2.tblAusgabeZeilen,
+      cmbListenart.Text, gListenTitel, gUntertitel); //00558369-00558562
     DataModule2.tblAusgabeZeilen.Open;                       //00558567-00558574
     Form16.lblSchriftart.Visible := True;                  //00558579-00558588
     Form16.btnA.Visible := True;                 //0055858D-0055859C

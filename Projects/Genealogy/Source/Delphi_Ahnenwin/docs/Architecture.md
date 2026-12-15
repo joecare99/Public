@@ -59,6 +59,24 @@ and event checks reported zero discrepancies. `streamcheck.cmd` reported
 but its check expects 75. Earlier commit `b2acddc9` removed two file-list
 controls without updating that expectation; the report form streamed.
 
+The descendant-list setup in `TForm19.nachf` delegates memo preparation and
+report layout to `TForm15.BereiteNachfahrenlistenMemoVor` and
+`RichteNachfahrenlisteEin`. Dataset opening, positioning, report-dataset
+assignment, `QRDefault`, the later open, preview controls and page columns
+remain at their original call sites. Both memo clears are retained. Empty or
+whitespace-only subtitles preserve the existing caption; a nonempty subtitle
+is assigned without trimming. Arguments are evaluated before each extracted
+method runs instead of at the former individual assignments; reentrant changes
+and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks memo preparation, layout, bindings and subtitle
+handling on streamed forms with an inactive synthetic dataset. In an isolated
+source and fixture copy, `tests.cmd` passed 302 DUnit and 49 golden tests, and
+`build.cmd` succeeded with Delphi 9. The golden tenant used a private temporary
+directory, with a calculated maximum path length of 72 characters. Declaration
+and event checks found no discrepancies. The complete live descendant-list
+and printing workflow was not tested; QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
