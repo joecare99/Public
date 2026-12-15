@@ -84,6 +84,7 @@ type
     procedure SetzeQuellenlisteSpalten(ASpalten: Integer);
     procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string);
     procedure BereiteFamilienblattTextmemoVor(AMemoBreite, ASchriftgroesse: Integer);
+    procedure FuegeFamilienblattTextzeilenHinzu(AZeilen: TStrings);
     procedure RichteFamilienblattTextberichtEin(const ATitel, AUntertitel: string);
     procedure FinalisiereFamilienblattLayout(AMemoBreite: Integer);
     procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
@@ -466,6 +467,14 @@ begin
   qrmWert1.Width := AMemoBreite;                    { 005447CD }
   qrmWert1.Font.Size := ASchriftgroesse;            { 005447F9 }
   qrmWert1.Lines.Clear;                             { 00544813 }
+end;
+
+procedure TForm15.FuegeFamilienblattTextzeilenHinzu(AZeilen: TStrings);
+var
+  i: Integer;
+begin
+  for i := 0 to AZeilen.Count - 1 do
+    qrmWert1.Lines.Add(AZeilen[i]);
 end;
 
 procedure TForm15.RichteFamilienblattTextberichtEin(const ATitel,

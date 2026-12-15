@@ -5,7 +5,8 @@ interface
 implementation
 
 uses SysUtils, Classes, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
-  AHNZentralerBericht, AHNDruckvorschau, AHNFokoBericht, AHNFokoBearbeiten;
+  AHNZentralerBericht, AHNDruckvorschau, AHNFokoBericht, AHNFokoBearbeiten,
+  AHNFamilienblattParameter;
 
 type
   TListenvorschauTests = class(TTestCase)
@@ -13,6 +14,8 @@ type
     FAblauf: string;
     FDaten: TClientDataSet;
     FBindungFehlschlaegt: Boolean;
+    FAusgabeVorEnde: Boolean;
+    FAusgabeAenderungen: Integer;
     function DatenZurBindung: TDataSet;
     procedure Werkzeuge;
     procedure BerichtStandard;
@@ -21,6 +24,9 @@ type
       const ATitel, AUntertitel: string);
     procedure DatenOeffnen;
     procedure Vorbereiten;
+    procedure FehlerBeiZweiterZeile(Sender: TDataSet);
+    procedure BeobachteTextausgabe(Sender: TObject);
+    procedure FehlerBeiZweiterTextausgabe(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -43,6 +49,10 @@ type
     procedure TestTinyTafelBericht;
     procedure TestTinyTafelVorschauwerkzeuge;
     procedure TestFamilienblattTextmemoVorDatenzugriff;
+    procedure TestFamilienblattTextzeilen;
+    procedure TestFamilienblattTextzeilenLesefehler;
+    procedure TestFamilienblattTextzeilenAusgabefehler;
+    procedure TestFamilienblattAusgabeNachEinlesen;
     procedure TestFamilienblattTextbericht;
   end;
 
@@ -774,6 +784,177 @@ begin
     Check(not Bericht.qrmWert1.Enabled);
   finally
     Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.FehlerBeiZweiterZeile(Sender: TDataSet);
+begin
+  if Sender.RecNo = 2 then
+    raise Exception.Create('Lesefehler');
+end;
+
+procedure TListenvorschauTests.BeobachteTextausgabe(Sender: TObject);
+begin
+  Inc(FAusgabeAenderungen);
+  if not FDaten.EOF then
+    FAusgabeVorEnde := True;
+end;
+
+procedure TListenvorschauTests.FehlerBeiZweiterTextausgabe(Sender: TObject);
+begin
+  Inc(FAusgabeAenderungen);
+  if FAusgabeAenderungen = 2 then
+    raise Exception.Create('Ausgabefehler');
+end;
+
+procedure TListenvorschauTests.TestFamilienblattTextzeilen;
+var
+  Parameter: TForm17;
+  Bericht: TForm15;
+  Feld: TField;
+begin
+  FDaten.FieldDefs.Add('zeile', ftMemo);
+  FDaten.CreateDataSet;
+  Feld := FDaten.FieldByName('zeile');
+  Parameter := TForm17.Create(nil);
+  try
+    Bericht := TForm15.Create(nil);
+    try
+      Bericht.qrmWert1.Lines.Add('Vorhanden');
+      Parameter.UebertrageFamilienblattTextzeilen(FDaten, Feld, Bericht);
+      Check(FDaten.EOF);
+      CheckEquals(1, Bericht.qrmWert1.Lines.Count);
+
+      FDaten.Append;
+      Feld.AsString := '  Alpha  ';
+      FDaten.Post;
+      FDaten.Append;
+      Feld.Clear;
+      FDaten.Post;
+      FDaten.Append;
+      Feld.AsString := 'Eins' + #13#10 + 'Zwei';
+      FDaten.Post;
+      FDaten.Last;
+      Parameter.UebertrageFamilienblattTextzeilen(FDaten, Feld, Bericht);
+      Check(FDaten.EOF);
+      CheckEquals(4, Bericht.qrmWert1.Lines.Count);
+      CheckEquals('Vorhanden', Bericht.qrmWert1.Lines[0]);
+      CheckEquals('  Alpha  ', Bericht.qrmWert1.Lines[1]);
+      CheckEquals('', Bericht.qrmWert1.Lines[2]);
+      CheckEquals('Eins' + #13#10 + 'Zwei', Bericht.qrmWert1.Lines[3]);
+    finally
+      Bericht.Free;
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFamilienblattTextzeilenLesefehler;
+var
+  Parameter: TForm17;
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 40);
+  FDaten.CreateDataSet;
+  FDaten.AppendRecord(['Erste']);
+  FDaten.AppendRecord(['Zweite']);
+  FDaten.First;
+  Parameter := TForm17.Create(nil);
+  try
+    Bericht := TForm15.Create(nil);
+    try
+      Bericht.qrmWert1.Lines.Add('Vorhanden');
+      FDaten.AfterScroll := FehlerBeiZweiterZeile;
+      try
+        Parameter.UebertrageFamilienblattTextzeilen(FDaten,
+          FDaten.FieldByName('zeile'), Bericht);
+        Fail('Der Lesefehler muss weitergegeben werden');
+      except
+        on E: Exception do
+          CheckEquals('Lesefehler', E.Message);
+      end;
+      CheckEquals(2, FDaten.RecNo);
+      CheckEquals(2, Bericht.qrmWert1.Lines.Count);
+      CheckEquals('Vorhanden', Bericht.qrmWert1.Lines[0]);
+      CheckEquals('Erste', Bericht.qrmWert1.Lines[1]);
+    finally
+      FDaten.AfterScroll := nil;
+      Bericht.Free;
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFamilienblattAusgabeNachEinlesen;
+var
+  Parameter: TForm17;
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 40);
+  FDaten.CreateDataSet;
+  FDaten.AppendRecord(['Erste']);
+  FDaten.AppendRecord(['Zweite']);
+  FAusgabeVorEnde := False;
+  FAusgabeAenderungen := 0;
+  Parameter := TForm17.Create(nil);
+  try
+    Bericht := TForm15.Create(nil);
+    try
+      Bericht.qrmWert1.Lines.OnChange := BeobachteTextausgabe;
+      Parameter.UebertrageFamilienblattTextzeilen(FDaten,
+        FDaten.FieldByName('zeile'), Bericht);
+      Check(not FAusgabeVorEnde, 'Ausgabe erst nach dem Einlesen');
+      CheckEquals(2, FAusgabeAenderungen);
+      CheckEquals('Erste', Bericht.qrmWert1.Lines[0]);
+      CheckEquals('Zweite', Bericht.qrmWert1.Lines[1]);
+    finally
+      Bericht.qrmWert1.Lines.OnChange := nil;
+      Bericht.Free;
+    end;
+  finally
+    Parameter.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFamilienblattTextzeilenAusgabefehler;
+var
+  Parameter: TForm17;
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 40);
+  FDaten.CreateDataSet;
+  FDaten.AppendRecord(['Erste']);
+  FDaten.AppendRecord(['Zweite']);
+  FDaten.AppendRecord(['Dritte']);
+  FAusgabeAenderungen := 0;
+  Parameter := TForm17.Create(nil);
+  try
+    Bericht := TForm15.Create(nil);
+    try
+      Bericht.qrmWert1.Lines.Add('Vorhanden');
+      Bericht.qrmWert1.Lines.OnChange := FehlerBeiZweiterTextausgabe;
+      try
+        Parameter.UebertrageFamilienblattTextzeilen(FDaten,
+          FDaten.FieldByName('zeile'), Bericht);
+        Fail('Der Ausgabefehler muss weitergegeben werden');
+      except
+        on E: Exception do
+          CheckEquals('Ausgabefehler', E.Message);
+      end;
+      CheckEquals(2, FAusgabeAenderungen);
+      CheckEquals(3, Bericht.qrmWert1.Lines.Count);
+      CheckEquals('Vorhanden', Bericht.qrmWert1.Lines[0]);
+      CheckEquals('Erste', Bericht.qrmWert1.Lines[1]);
+      CheckEquals('Zweite', Bericht.qrmWert1.Lines[2]);
+      Check(FDaten.EOF, 'Die Quelle wurde vor der Ausgabe vollstaendig gelesen');
+    finally
+      Bericht.qrmWert1.Lines.OnChange := nil;
+      Bericht.Free;
+    end;
+  finally
+    Parameter.Free;
   end;
 end;
 

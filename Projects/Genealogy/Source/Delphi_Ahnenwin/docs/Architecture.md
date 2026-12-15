@@ -472,6 +472,25 @@ trailing separator, was bounded at 72 characters and its longest fixture
 path at 83 characters. Declaration and event checks found no discrepancies.
 Live AHNEN-DOS import and repaint timing were not tested.
 
+The Familienblatt text-report transfer now reads the complete output dataset
+into a temporary list before the report form appends the lines. There is no
+text transformation. Existing text, empty and null values, whitespace,
+embedded line breaks, row order and the read-error prefix were checked
+against the extracted original loop with synthetic datasets. A separate
+output-error comparison preserved the exception and displayed prefix, but
+exposed an intentional timing difference: the old source cursor remained on
+the second row, while the buffered version had already reached EOF. Reentrant
+callbacks can therefore observe different cursor and memo states; global form
+and field references are captured once, and the complete text also consumes
+additional memory. No general callback or exceptional-state equivalence is
+claimed.
+
+The original-loop comparison passed 319 DUnit tests; after the change,
+`tests.cmd` passed 320 DUnit and 59 golden tests. `build.cmd` succeeded with
+Delphi 9, and declaration and event checks found no discrepancies. The
+comparison uses synthetic `TClientDataSet` rows and the streamed report form;
+it does not execute the full live Familienblatt workflow or printing.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

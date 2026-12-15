@@ -48,6 +48,9 @@ type
     procedure bbtAbbruchClick(Sender: TObject); //005405A0
     procedure gebstvn(AIn: AnsiString; AFlag: Integer); //0053D358, AFlag (ECX): alle 4 Aufrufe übergeben 0, im Body nie gelesen (toter Parameter)
     procedure gebst(AIn: AnsiString); //0053E878
+  public
+    procedure UebertrageFamilienblattTextzeilen(AQuelle: TDataSet;
+      AFeld: TField; ABericht: TForm15);
   end;
 
 var
@@ -56,6 +59,31 @@ var
 implementation
 
 {$R ..\Forms\FamilienblattParameter.DFM}
+
+procedure TForm17.UebertrageFamilienblattTextzeilen(AQuelle: TDataSet;
+  AFeld: TField; ABericht: TForm15);
+var
+  Zeilen: TStringList;
+begin
+  Zeilen := TStringList.Create;
+  try
+    try
+      AQuelle.First;
+      while not AQuelle.EOF do
+      begin
+        Zeilen.Add(AFeld.AsString);
+        AQuelle.Next;
+      end;
+    except
+      { Preserve the prefix already copied by the original loop on read errors. }
+      ABericht.FuegeFamilienblattTextzeilenHinzu(Zeilen);
+      raise;
+    end;
+    ABericht.FuegeFamilienblattTextzeilenHinzu(Zeilen);
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 
 { The method bodies of this unit are reconstructed from the IDR
@@ -1355,13 +1383,8 @@ begin
           Form1.BearbeitenFrame.memKommentar.Font.Size);
         { 00544816..44890: Table14-Zeilen in QRMemo1 uebernehmen }
         DataModule2.tblAusgabeZeilen.Open;                          { 0054481E }
-        DataModule2.tblAusgabeZeilen.First;                         { 0054482B }
-        while not DataModule2.tblAusgabeZeilen.EOF do
-        begin
-          Form15.qrmWert1.Lines.Add(
-            DataModule2.tblAusgabeZeilenZeile.AsString);           { 0054483A..44860 }
-          DataModule2.tblAusgabeZeilen.Next;                        { 0054486B }
-        end;                                               { 00544878..44890: eof-Check }
+        UebertrageFamilienblattTextzeilen(DataModule2.tblAusgabeZeilen,
+          DataModule2.tblAusgabeZeilenZeile, Form15);
         DataModule2.tblAusgabeZeilen.Close;                         { 0054489A }
         DataModule2.tblAusgabeZeilen.TableName := 'outp.db';        { 005448AC: TTable.SetTableName }
         Form15.RichteFamilienblattTextberichtEin(gStrWert1, gUntertitel);
