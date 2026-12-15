@@ -1,5 +1,16 @@
 # Testing and Evidence Policy
 
+AW52-0042 injects a handled fault after the first synthetic live replacement,
+following refusal of a competing SQLDB commit. At the checkpoint the test
+compares the mixed live/staged images, observes the prepared journal and held
+lock; compensation restores the original family bytes and cleans journal and
+stage. Both transactions remain active; retry and rollback, both index
+modes, reopened rows and indexes, four family images, locks and full
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+is outside the project commit. No crash-recovery or production-write guarantee
+is implied.
+
 AW52-0042 injects a handled fault at `dpeJournalPrepared` after a competing
 SQLDB commit is refused. The synthetic journal state and manifest metadata,
 unchanged live bytes and held lock are observed at the checkpoint; cleanup

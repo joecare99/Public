@@ -502,8 +502,9 @@ writes on disposable fixtures.
     has the same cleanup and retry boundaries. A fault after the locked
     snapshot recheck also releases the lock and retains those boundaries.
     After journal preparation, a handled fault removes the synthetic journal
-    and stage with the same retry boundaries. Next: test failure after the
-    first live replacement and characterize compensation.
+    and stage with the same retry boundaries. After the first live replacement,
+    a handled fault compensates to the original bytes with the same retry
+    boundaries. Next: characterize failure after the final live replacement.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
