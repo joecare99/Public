@@ -9672,11 +9672,7 @@ end;
 procedure TForm1.lab18ein;
 begin
   { The two labels that show the progress are shown. }
-  BearbeitenFrame.lblWert18.Show;
-  BearbeitenFrame.lblWert18.Caption := '0';
-  BearbeitenFrame.lblWert18.Refresh;
-  BearbeitenFrame.lblWert19.Show;
-  BearbeitenFrame.lblWert19.Refresh;
+  BearbeitenFrame.ZeigeFortschritt;
 end;
 
 procedure TForm1.datsich;

@@ -27,12 +27,75 @@ type
     procedure TestBearbeitenBildwechselMeldetAenderung;
     procedure TestDetailsVerwendetBestehendeFeldHandler;
     procedure TestEinzelpersonenRaster;
+    procedure TestFortschrittsanzeige;
   end;
 
 implementation
 
 var
   EntwurfBeimPartnerPostAktiv: Boolean;
+
+procedure TPersonenTabsHostTests.TestFortschrittsanzeige;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Personen ermitteln ';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Form1.lab18ein;
+    Check(Frame.lblWert18.Visible);
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled);
+    Check(Frame.lblWert19.Enabled);
+
+    Frame.SetzeFortschrittswert('42');
+    CheckEquals('42', Frame.lblWert18.Caption);
+    Frame.SetzeFortschrittswert('67 %');
+    CheckEquals('67 %', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+    Check(Frame.lblWert18.Visible);
+    Check(Frame.lblWert19.Visible);
+
+    Frame.VerbergeFortschritt;
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert19.Visible);
+    CheckEquals('67 %', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+    Frame.SetzeFortschrittswert('0 %');
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert19.Visible);
+
+    Form1.lab18ein;
+    Check(Frame.lblWert18.Visible);
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
 
 procedure TPersonenTabsHostTests.TestEinzelpersonenRaster;
 type

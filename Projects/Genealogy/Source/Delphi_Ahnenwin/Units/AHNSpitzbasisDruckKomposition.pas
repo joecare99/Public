@@ -93,10 +93,10 @@ end;
 procedure TSpitzbasisAnsichtPort.Fortschritt(AAktuell, AGesamt: Integer);
 begin
   if AGesamt > 0 then
-    Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(Round(AAktuell / AGesamt * 100)) + ' %'
+    Form1.BearbeitenFrame.SetzeFortschrittswert(
+      IntToStr(Round(AAktuell / AGesamt * 100)) + ' %')
   else
-    Form1.BearbeitenFrame.lblWert18.Caption := '0 %';
-  Form1.BearbeitenFrame.lblWert18.Refresh;
+    Form1.BearbeitenFrame.SetzeFortschrittswert('0 %');
 end;
 
 procedure TSpitzbasisAnsichtPort.SpeicherePerson;
@@ -161,14 +161,12 @@ procedure TSpitzbasisAnsichtPort.BereiteFortschrittVor(AArt: TSpitzbasisArt);
 begin
   gIntWert130 := 1;
   Form1.lab18ein;
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';
-  Form1.BearbeitenFrame.lblWert18.Refresh;
+  Form1.BearbeitenFrame.SetzeFortschrittswert('0 %');
 end;
 
 procedure TSpitzbasisAnsichtPort.SchliesseFortschritt;
 begin
-  Form1.BearbeitenFrame.lblWert18.Visible := False;
-  Form1.BearbeitenFrame.lblWert19.Visible := False;
+  Form1.BearbeitenFrame.VerbergeFortschritt;
   gIntWert130 := 0;
 end;
 

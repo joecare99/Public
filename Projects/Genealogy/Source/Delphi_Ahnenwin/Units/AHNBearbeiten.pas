@@ -89,6 +89,9 @@ type
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BereitePersonenlistenRasterVor;
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
+    procedure ZeigeFortschritt;
+    procedure SetzeFortschrittswert(const AWert: string);
+    procedure VerbergeFortschritt;
   end;
 
 implementation
@@ -142,6 +145,27 @@ begin
     grdListe.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
   end;
   grdListe.Visible := True;
+end;
+
+procedure TBearbeitenFrame.ZeigeFortschritt;
+begin
+  lblWert18.Show;
+  lblWert18.Caption := '0';
+  lblWert18.Refresh;
+  lblWert19.Show;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.SetzeFortschrittswert(const AWert: string);
+begin
+  lblWert18.Caption := AWert;
+  lblWert18.Refresh;
+end;
+
+procedure TBearbeitenFrame.VerbergeFortschritt;
+begin
+  lblWert18.Visible := False;
+  lblWert19.Visible := False;
 end;
 
 end.

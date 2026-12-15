@@ -140,14 +140,12 @@ end;
 
 procedure TPersonenlistenAnsichtPort.Fortschritt(ANummer: Integer);
 begin
-  Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(ANummer);
-  Form1.BearbeitenFrame.lblWert18.Refresh;
+  Form1.BearbeitenFrame.SetzeFortschrittswert(IntToStr(ANummer));
 end;
 
 procedure TPersonenlistenAnsichtPort.SchliesseFortschritt;
 begin
-  Form1.BearbeitenFrame.lblWert18.Visible := False;
-  Form1.BearbeitenFrame.lblWert19.Visible := False;
+  Form1.BearbeitenFrame.VerbergeFortschritt;
 end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeKeineDaten;

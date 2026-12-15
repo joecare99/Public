@@ -126,6 +126,24 @@ tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant
 directory was at most 72 characters; its longest fixture file path was at
 most 83 characters. The complete live person-list workflow was not tested.
 
+The progress-label cluster now belongs to `TBearbeitenFrame`: `ZeigeFortschritt`
+retains the original show, zero, refresh and description-label order;
+`SetzeFortschrittswert` sets and refreshes the value; and
+`VerbergeFortschritt` hides the two labels in their original order.
+`TForm1.lab18ein` remains the existing entry point. The person-list and
+Spitzen-/Basisahnen ports use the frame methods without changing their value
+formatting or scan lifecycle. The frame is resolved once per grouped call and
+value arguments are evaluated before the method body; reentrant replacement
+and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the existing entry point, value and description,
+visibility, enabled states and reuse on the streamed frame, restoring its
+previous label state. In an isolated source and fixture copy, `tests.cmd`
+passed 304 DUnit and 51 golden tests, and `build.cmd` succeeded with Delphi 9.
+The private golden tenant directory was at most 72 characters and its longest
+fixture file path at most 83 characters. Declaration and event checks found no
+discrepancies. Live scan workflows and on-screen repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
