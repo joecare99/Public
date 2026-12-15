@@ -2282,26 +2282,9 @@ begin
   try
     Form19.panListenoptionen.Hide;
     if gModus = 'Nach' then
-    begin
-      Form19.Caption := 'Parameter f' + #252 + 'r Nachfahrenlisten';
-      Form19.cmbListenart.Items.Clear;
-      Form19.cmbListenart.Items.Add('Nachfahrenliste');
-      Form19.cmbListenart.Items.Add('Stammliste');
-      Form19.chkNichtehelich.Show;
-      Form19.chkAndereSchreibweise.Show;
-      Form19.panListenoptionen.Height := 127;
-      Form19.panListenart.Top := 127;
-      Form19.panGenerationen.Top := 176;
-      Form19.panGenerationen.Height := 73;
-      Form19.edtKekNr.Visible := False;
-      Form19.btnKekWeniger.Visible := False;
-      Form19.btnKekMehr.Visible := False;
-      Form19.lblKekNr.Visible := False;
-    end
+      Form19.RichteNachfahrenlistenFuerListenEin
     else if gModus = 'Vorf' then
-    begin
-      Form19.RichteVorfahrenlistenFuerListenEin;
-    end
+      Form19.RichteVorfahrenlistenFuerListenEin
     else
       Form19.panListenoptionen.Hide;
     Form19.ShowModal;

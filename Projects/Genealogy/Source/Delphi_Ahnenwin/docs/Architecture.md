@@ -269,6 +269,23 @@ golden tenant path was bounded at 71 characters and its longest fixture path
 at 83 characters. Declaration and event checks found no discrepancies. The
 modal dialog and complete live list workflows were not exercised.
 
+The descendant-list setup in `TForm1.Listen` now delegates to
+`TForm19.RichteNachfahrenlistenFuerListenEin`, preserving the caption,
+choices, checkbox visibility, panel dimensions and Kekule-control hiding in
+their original order. The initial options-panel hide and the surrounding
+mode selection and modal-dialog handling remain at the call site. The global
+dialog is resolved once for the grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestSmoke` checks the streamed dialog after switching from the ancestor
+setup, including repeat preparation, preserved text, checked and enabled
+states, and unrelated controls. In an isolated source and fixture copy,
+`tests.cmd` passed 313 DUnit and 51 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant path, including its trailing
+separator, was bounded at 72 characters and its longest fixture path at 83
+characters. Declaration and event checks found no discrepancies. The modal
+dialog and complete live descendant-list workflow were not exercised.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

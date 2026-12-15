@@ -14,6 +14,7 @@ type
     procedure TestVorfahrenDialogLayout;
     procedure TestVorfahrenListenartVorbereiten;
     procedure TestVorfahrenListenDialogVorbereiten;
+    procedure TestNachfahrenListenDialogVorbereiten;
     procedure TestRenamedForm11Components;
     procedure TestRenamedForm13Components;
     procedure TestRenamedForm10Components;
@@ -194,6 +195,66 @@ begin
     CheckEquals(63, f.lblKekNr.Top);
     CheckEquals('42', f.edtKekNr.Text);
     Check(not f.edtKekNr.Enabled);
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TSmokeTests.TestNachfahrenListenDialogVorbereiten;
+var
+  f: TForm19;
+begin
+  f := TForm19.Create(nil);
+  try
+    f.RichteVorfahrenlistenFuerListenEin;
+    f.panListenoptionen.Visible := True;
+    f.panListenoptionen.Top := 27;
+    f.chkNichtehelich.Checked := True;
+    f.chkAndereSchreibweise.Checked := True;
+    f.chkAndereSchreibweise.Enabled := False;
+    f.chkQuellen.Checked := True;
+    f.edtGenerationen.Text := '8';
+    f.edtKekNr.Text := '42';
+    f.edtKekNr.Enabled := False;
+    f.btnKekWeniger.Enabled := False;
+    f.btnKekMehr.Enabled := False;
+    f.lblKekNr.Enabled := False;
+
+    f.RichteNachfahrenlistenFuerListenEin;
+    CheckEquals('Parameter f' + #252 + 'r Nachfahrenlisten', f.Caption);
+    CheckEquals(2, f.cmbListenart.Items.Count);
+    CheckEquals('Nachfahrenliste', f.cmbListenart.Items[0]);
+    CheckEquals('Stammliste', f.cmbListenart.Items[1]);
+    Check(f.chkNichtehelich.Visible and f.chkAndereSchreibweise.Visible);
+    Check(f.chkNichtehelich.Checked and f.chkAndereSchreibweise.Checked);
+    Check(not f.chkAndereSchreibweise.Enabled);
+    Check(f.panListenoptionen.Visible);
+    CheckEquals(27, f.panListenoptionen.Top);
+    CheckEquals(127, f.panListenoptionen.Height);
+    CheckEquals(127, f.panListenart.Top);
+    CheckEquals(176, f.panGenerationen.Top);
+    CheckEquals(73, f.panGenerationen.Height);
+    Check(not f.edtKekNr.Visible and not f.btnKekWeniger.Visible);
+    Check(not f.btnKekMehr.Visible and not f.lblKekNr.Visible);
+    Check(not f.edtKekNr.Enabled and not f.btnKekWeniger.Enabled);
+    Check(not f.btnKekMehr.Enabled and not f.lblKekNr.Enabled);
+    CheckEquals(88, f.edtKekNr.Top);
+    CheckEquals(90, f.btnKekWeniger.Top);
+    CheckEquals(90, f.btnKekMehr.Top);
+    CheckEquals(63, f.lblKekNr.Top);
+    CheckEquals('42', f.edtKekNr.Text);
+    CheckEquals('8', f.edtGenerationen.Text);
+    Check(f.chkQuellen.Checked);
+
+    f.RichteVorfahrenlistenFuerListenEin;
+    f.cmbListenart.Items.Add('Alt');
+    f.RichteNachfahrenlistenFuerListenEin;
+    CheckEquals(2, f.cmbListenart.Items.Count);
+    CheckEquals('Nachfahrenliste', f.cmbListenart.Items[0]);
+    CheckEquals('Stammliste', f.cmbListenart.Items[1]);
+    Check(f.chkNichtehelich.Visible and f.chkAndereSchreibweise.Visible);
+    Check(not f.edtKekNr.Visible and not f.btnKekMehr.Visible);
+    CheckEquals('42', f.edtKekNr.Text);
   finally
     f.Free;
   end;

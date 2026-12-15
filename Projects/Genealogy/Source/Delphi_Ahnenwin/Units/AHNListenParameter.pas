@@ -23,6 +23,7 @@ type
     procedure BereiteVorfahrenlistenLayoutVor;
     procedure BereiteVorfahrenlistenAuswahlVor;
     procedure RichteVorfahrenlistenFuerListenEin;
+    procedure RichteNachfahrenlistenFuerListenEin;
   published
     bbtFertig: TBitBtn; //2F0
     bbtAbbruch: TBitBtn; //2F4
@@ -172,6 +173,24 @@ begin
   panGenerationen.Top := 134;
   panGenerationen.Height := 115;
   ZeigeKekNummernEingabe;
+end;
+
+procedure TForm19.RichteNachfahrenlistenFuerListenEin;
+begin
+  Caption := 'Parameter f' + #252 + 'r Nachfahrenlisten';
+  cmbListenart.Items.Clear;
+  cmbListenart.Items.Add('Nachfahrenliste');
+  cmbListenart.Items.Add('Stammliste');
+  chkNichtehelich.Show;
+  chkAndereSchreibweise.Show;
+  panListenoptionen.Height := 127;
+  panListenart.Top := 127;
+  panGenerationen.Top := 176;
+  panGenerationen.Height := 73;
+  edtKekNr.Visible := False;
+  btnKekWeniger.Visible := False;
+  btnKekMehr.Visible := False;
+  lblKekNr.Visible := False;
 end;
 
 procedure TForm19.btnKekMehrClick(Sender: TObject);
