@@ -73,6 +73,8 @@ type
       const ATitel, AUntertitel: string);
     procedure RichteMehrfacheintraegeBerichtEin(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
+    procedure BereiteTinyTafelBerichtVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure RichteGlobaleSucheEin(ADataSet: TDataSet);
@@ -369,6 +371,28 @@ begin
   qrtWert1.Width := 258;
   qrtWert2.Left := 0;
   qrtWert2.Width := 0;
+end;
+
+procedure TForm15.BereiteTinyTafelBerichtVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  qrpWert1.DataSet := ADataSet;                     //0054F09B
+  qrtWert1.DataSet := ADataSet;                     //0054F0B4
+  PByte(Integer(qrtWert1) + $0E0)^ := 0;           //0054F0CC
+  qrmWert1.Lines.Clear;                             //0054F0F8
+  qrtWert1.DataField := 'zeile';                    //0054F10D
+  qrtWert1.Font.Size := 10;                         //0054F127
+  qrtWert2.DataSet := nil;                          //0054F13B
+  qrtWert1.Left := 10;                              //0054F152
+  qrtWert1.Width := 258;                            //0054F169
+  qrtWert1.Enabled := True;                        //0054F17F
+  qrtWert2.Left := 0;                               //0054F191
+  qrtWert2.Width := 0;                              //0054F1A5
+  qrlWert1.Caption := ATitel;                       //0054F1BF
+  qrlWert3.Caption := 'Tiny-Tafel';                 //0054F1D6
+  qrbWert1.Height := 20;                            //0054F1ED
+  if AUntertitel <> '' then                         //0054F1FA
+    qrlWert2.Caption := AUntertitel;                //0054F211
 end;
 
 procedure TForm15.BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;

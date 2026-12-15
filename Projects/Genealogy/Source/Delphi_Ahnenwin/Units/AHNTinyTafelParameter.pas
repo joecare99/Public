@@ -401,23 +401,8 @@ begin
     //0054F08E-0054F1A5: Form15 auf die fertige Tabelle 14 umstellen -
     //dieselbe Konfiguration wie in Unit1/Unit3 (nur hier ohne
     //QRDBText2.DataField-Zuweisung).
-    Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen;    //0054F09B
-    Form15.qrtWert1.DataSet := DataModule2.tblAusgabeZeilen;    //0054F0B4
-    PByte(Integer(Form15.qrtWert1)+$0E0)^ := 0;        //0054F0CC (vtbl+0E0, edx=0)
-    Form15.qrmWert1.Lines.Clear;                        //0054F0F8 ([310]+258, vtbl+44)
-    Form15.qrtWert1.DataField := 'zeile';             //0054F10D (54F54C)
-    Form15.qrtWert1.Font.Size := 10;                  //0054F127
-    Form15.qrtWert2.DataSet := nil;                   //0054F13B
-    Form15.qrtWert1.Left := 10;                       //0054F152
-    Form15.qrtWert1.Width := 258;                     //0054F169 (mov edx,258)
-    Form15.qrtWert1.Enabled := True;                  //0054F17F (vtbl+64, dl=1)
-    Form15.qrtWert2.Left := 0;                        //0054F191
-    Form15.qrtWert2.Width := 0;                       //0054F1A5
-    Form15.qrlWert1.Caption := gStrWert1;          //0054F1BF
-    Form15.qrlWert3.Caption := 'Tiny-Tafel';           //0054F1D6 (54F55C)
-    Form15.qrbWert1.Height := 20;                       //0054F1ED (mov edx,20)
-    if gUntertitel <> '' then                        //0054F1FA
-      Form15.qrlWert2.Caption := gUntertitel;        //0054F211
+    Form15.BereiteTinyTafelBerichtVor(DataModule2.tblAusgabeZeilen,
+      gStrWert1, gUntertitel);
     DataModule2.tblAusgabeZeilen.Open;                          //0054F223
     Form15.qrpWert1.Page.Columns := 1;                //0054F240
     //0054F245-0054F288: Hilfscontrols ausblenden.

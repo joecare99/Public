@@ -37,6 +37,7 @@ type
     procedure TestNachfahrenlistenLayoutUndUntertitel;
     procedure TestListenschriftUndWerkzeuge;
     procedure TestMehrfacheintraegeBericht;
+    procedure TestTinyTafelBericht;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -495,6 +496,57 @@ begin
     Bericht.RichteMehrfacheintraegeBerichtEin(FDaten, 'Neuer Titel', '');
     CheckEquals('', Bericht.qrlWert2.Caption);
     CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestTinyTafelBericht;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
+    Bericht.qrpWert1.Page.Columns := 3;
+    Bericht.qrsWert3.Visible := True;
+    Bericht.qrlWert2.Caption := 'Vorher';
+    Bericht.qrtWert1.Enabled := False;
+    Bericht.qrtWert1.Font.Size := 15;
+    Bericht.qrtWert2.Font.Size := 13;
+    Bericht.qrtWert2.DataSet := FDaten;
+    Bericht.qrtWert2.DataField := 'beibehalten';
+
+    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', '');
+    Check(not FDaten.Active);
+    Check(Bericht.qrpWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    CheckEquals('zeile', Bericht.qrtWert1.DataField);
+    Check(Bericht.qrtWert2.DataSet = nil);
+    CheckEquals('beibehalten', Bericht.qrtWert2.DataField);
+    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
+    CheckEquals(10, Bericht.qrtWert1.Font.Size);
+    CheckEquals(13, Bericht.qrtWert2.Font.Size);
+    CheckEquals(10, Bericht.qrtWert1.Left);
+    CheckEquals(258, Bericht.qrtWert1.Width);
+    Check(Bericht.qrtWert1.Enabled);
+    CheckEquals(0, Bericht.qrtWert2.Left);
+    CheckEquals(0, Bericht.qrtWert2.Width);
+    CheckEquals('Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('Tiny-Tafel', Bericht.qrlWert3.Caption);
+    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
+    CheckEquals(20, Bericht.qrbWert1.Height);
+    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
+    Check(Bericht.qrsWert3.Visible);
+
+    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Neuer Titel', '   ');
+    CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('   ', Bericht.qrlWert2.Caption);
+    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', 'Auswahl');
+    CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
+    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', '');
+    CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
   finally
     Bericht.Free;
   end;

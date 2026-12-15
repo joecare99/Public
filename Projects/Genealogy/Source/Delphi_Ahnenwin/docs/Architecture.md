@@ -144,6 +144,24 @@ The private golden tenant directory was at most 72 characters and its longest
 fixture file path at most 83 characters. Declaration and event checks found no
 discrepancies. Live scan workflows and on-screen repaint timing were not tested.
 
+The Tiny-Tafel report setup in `TOKBottomDlg.sbtFertigClick` now delegates to
+`TForm15.BereiteTinyTafelBerichtVor`. The existing assignment order, low-level
+byte write, unmodified second data-field name and non-trimmed subtitle rule
+remain intact. Dataset opening, column count and preview-control changes stay
+at their original call sites. Form, dataset and title arguments are now
+resolved before the extracted method runs; reentrant changes and exceptional
+intermediate states were not tested. The meaning of the existing byte write
+was not independently verified.
+
+`TestListenvorschau` checks bindings and layout with an inactive synthetic
+dataset, including empty and whitespace-only subtitles and unchanged later
+preview settings. In an isolated source and fixture copy, `tests.cmd` passed
+305 DUnit and 51 golden tests, and `build.cmd` succeeded with Delphi 9. The
+private golden tenant directory was at most 72 characters and its longest
+fixture file path at most 83 characters. Declaration and event checks found no
+discrepancies. The full Tiny-Tafel workflow and printing were not tested;
+QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
