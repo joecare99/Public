@@ -97,6 +97,7 @@ type
     procedure ZeigeFortschrittsbeschreibung(const ABeschreibung: string);
     procedure ZeigeOFBErstellung;
     procedure SetzeFOKOStartanzeige;
+    procedure SetzeAhnenDOSStartanzeige;
     procedure ZeigeTinyTafelFortschritt;
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
@@ -191,6 +192,14 @@ procedure TBearbeitenFrame.SetzeFOKOStartanzeige;
 begin
   SetzeFortschrittswert('0 %');
   lblWert19.Caption := 'FOKO erstellen       ';
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.SetzeAhnenDOSStartanzeige;
+begin
+  lblWert18.Caption := '0 %';
+  lblWert19.Refresh;
+  lblWert19.Caption := 'AHNEN DOS lesen         ';
   lblWert19.Refresh;
 end;
 

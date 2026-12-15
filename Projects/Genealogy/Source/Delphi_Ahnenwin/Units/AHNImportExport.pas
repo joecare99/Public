@@ -8987,10 +8987,7 @@ begin
   local.First;                                                 //005B0BD9..DC
   maxNummer := local.RecordCount;                                 //005B0BE1..EC
   zaehler := 0;                                                    //005B0BEF..F1
-  Form1.BearbeitenFrame.lblWert18.Caption := '0 %';                              //005B0BF4..C06
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                       //005B0C0B..C18
-  Form1.BearbeitenFrame.lblWert19.Caption := 'AHNEN DOS lesen         ';         //005B0C1D..C2F
-  Form1.BearbeitenFrame.lblWert19.Refresh;                                       //005B0C34..C41
+  Form1.BearbeitenFrame.SetzeAhnenDOSStartanzeige;              //005B0BF4..C41
   Form1.lab18ein;                                              //005B0C46..4D
   { 005B0C57..5B1D70: Schleife ueber die Hilfstabelle - eine Person nach
     Table1, Indizes aus Geb- oder Taufdatum, Kommentar aus dem Memo-
@@ -8998,8 +8995,8 @@ begin
     Table5. }
   while not local.Eof do                                       //005B0C52..D66
   begin
-    Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(Round(zaehler / maxNummer * 100)) + ' %';
-    Form1.BearbeitenFrame.lblWert18.Refresh;                                     //005B0C57..CAC
+    Form1.BearbeitenFrame.SetzeFortschrittswert(
+      IntToStr(Round(zaehler / maxNummer * 100)) + ' %');        //005B0C57..CAC
     DataModule2.tblPersonen.Append;                                 //005B0CB1..BB
     DataModule2.tblPersonenNummer.AsInteger :=
       local.FieldByName('num').AsInteger + gIntWert119;      //005B0CC0..CEA

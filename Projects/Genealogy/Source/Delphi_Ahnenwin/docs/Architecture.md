@@ -453,6 +453,25 @@ tenant path, including its trailing separator, was bounded at 72 characters
 and its longest fixture path at 83 characters. Declaration and event checks
 found no discrepancies. Live OSB import and repaint timing were not tested.
 
+The AHNEN-DOS import now delegates its initial progress captions to
+`TBearbeitenFrame.SetzeAhnenDOSStartanzeige` and loop updates to
+`SetzeFortschrittswert`. The setup retains both refreshes of the description,
+including the one before its caption changes, and its nine trailing spaces.
+It does not change visibility. The subsequent `Form1.lab18ein` still changes
+the initial `0 %` to `0`; the calculation and later hide calls remain in the
+handler. No zero-denominator guard or exception cleanup was added. The global
+form and frame are resolved once per grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame while hidden, the subsequent
+`lab18ein` reset, a progress update and repeated setup, including unchanged
+enabled states and an unrelated caption. In an isolated source and fixture
+copy, `tests.cmd` passed 316 DUnit and 59 golden tests, and `build.cmd`
+succeeded with Delphi 9. The private golden tenant path, including its
+trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+Live AHNEN-DOS import and repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
