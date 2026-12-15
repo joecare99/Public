@@ -162,6 +162,25 @@ fixture file path at most 83 characters. Declaration and event checks found no
 discrepancies. The full Tiny-Tafel workflow and printing were not tested;
 QuickReport preview remains unimplemented.
 
+The Familienblatt text-report layout in `TForm17.bbtFertigClick` now delegates
+to `TForm15.RichteFamilienblattTextberichtEin`. The report dataset is cleared,
+band heights and visibility are set, and both title labels are shown in the
+original order. An empty or whitespace-only subtitle preserves the previous
+caption; a nonempty subtitle is assigned without trimming. Memo preparation
+and copying, output-dataset operations, preview controls and page columns
+remain at their original call sites. Form and title arguments are resolved
+before the extracted method runs rather than at each former assignment;
+reentrant changes and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks layout and subtitle reuse on a streamed form with
+an inactive synthetic dataset, including untouched memo content, column count,
+text bindings and enabled states. In an isolated source and fixture copy,
+`tests.cmd` passed 306 DUnit and 51 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant directory was at most 72 characters
+and its longest fixture file path at most 83 characters. Declaration and event
+checks found no discrepancies. The complete live Familienblatt text-report
+workflow and printing were not tested; QuickReport preview remains unimplemented.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

@@ -81,6 +81,7 @@ type
     procedure SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
     procedure SetzeQuellenlisteSpalten(ASpalten: Integer);
     procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string);
+    procedure RichteFamilienblattTextberichtEin(const ATitel, AUntertitel: string);
     procedure FinalisiereFamilienblattLayout(AMemoBreite: Integer);
     procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
       AKind: string; ASuffix: Char);
@@ -435,6 +436,24 @@ begin
     qrlWert2.Caption := AUntertitel;
   qrlWert3.Caption := 'Familienblatt';
   qrpWert1.Page.Columns := 1;
+end;
+
+procedure TForm15.RichteFamilienblattTextberichtEin(const ATitel,
+  AUntertitel: string);
+begin
+  qrpWert1.DataSet := nil;                         { 005448C0 }
+  qrbWert1.Height := 55;                           { 005448D7 }
+  qrbWert3.Height := 20;                           { 005448EE }
+  qrbWert4.Height := 24;                           { 00544905 }
+  qrsWert1.Visible := True;                        { 0054491B }
+  qrsWert3.Visible := True;                        { 0054492F }
+  qrtWert1.Visible := False;                       { 00544943 }
+  qrtWert2.Visible := False;                       { 00544957 }
+  qrlWert1.Caption := ATitel;                      { 0054496F }
+  qrlWert1.Show;                                   { 00544981 }
+  qrlWert2.Show;                                   { 00544993 }
+  if Trim(AUntertitel) <> '' then                  { 0054499E..449B1 }
+    qrlWert2.Caption := AUntertitel;               { 005449C8 }
 end;
 
 procedure TForm15.FinalisiereFamilienblattLayout(AMemoBreite: Integer);

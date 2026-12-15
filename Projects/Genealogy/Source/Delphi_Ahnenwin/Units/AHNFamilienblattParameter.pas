@@ -1366,20 +1366,7 @@ begin
         end;                                               { 00544878..44890: eof-Check }
         DataModule2.tblAusgabeZeilen.Close;                         { 0054489A }
         DataModule2.tblAusgabeZeilen.TableName := 'outp.db';        { 005448AC: TTable.SetTableName }
-        Form15.qrpWert1.DataSet := nil;                   { 005448C0: TQuickRep.SetDataSet }
-        Form15.qrbWert1.Height := 55;                       { 005448D7: SetHeight(37h) }
-        Form15.qrbWert3.Height := 20;                       { 005448EE: SetHeight(14h) }
-        Form15.qrbWert4.Height := 24;                       { 00544905: SetHeight(18h) }
-        Form15.qrsWert1.Visible := True;                   { 0054491B: SetVisible(dl=1) }
-        Form15.qrsWert3.Visible := True;                   { 0054492F: SetVisible(dl=1) }
-        Form15.qrtWert1.Visible := False;                 { 00544943: SetVisible(dl=0) }
-        Form15.qrtWert2.Visible := False;                 { 00544957: SetVisible(dl=0) }
-        Form15.qrlWert1.Caption := gStrWert1;          { 0054496F: TQRLabel.SetCaption }
-        Form15.qrlWert1.Show;                              { 00544981: TControl.Show }
-        Form15.qrlWert2.Show;                              { 00544993: TControl.Show }
-        t := Trim(gUntertitel);                          { 0054499E: Trim }
-        if t<>'' then                                       { 005449B1: jbe 449CD }
-          Form15.qrlWert2.Caption := gUntertitel;        { 005449C8: SetCaption (ungetrimmt, Quirk) }
+        Form15.RichteFamilienblattTextberichtEin(gStrWert1, gUntertitel);
         DataModule2.tblAusgabeZeilen.Open;                          { 005449D5 }
         Form16.lblSchriftart.Visible := True;                     { 005449E9: SetVisible(dl=1) }
         Form16.btnA.Visible := True;                    { 005449FD: SetVisible(dl=1) }

@@ -38,6 +38,7 @@ type
     procedure TestListenschriftUndWerkzeuge;
     procedure TestMehrfacheintraegeBericht;
     procedure TestTinyTafelBericht;
+    procedure TestFamilienblattTextbericht;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -547,6 +548,60 @@ begin
     CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
     Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', '');
     CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
+  finally
+    Bericht.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestFamilienblattTextbericht;
+var
+  Bericht: TForm15;
+begin
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  Bericht := TForm15.Create(nil);
+  try
+    Bericht.qrpWert1.DataSet := FDaten;
+    Bericht.qrtWert1.DataSet := FDaten;
+    Bericht.qrtWert2.DataSet := FDaten;
+    Bericht.qrpWert1.Page.Columns := 3;
+    Bericht.qrmWert1.Lines.Add('Bereits gefuellter Text');
+    Bericht.qrsWert1.Enabled := False;
+    Bericht.qrsWert3.Enabled := False;
+    Bericht.qrsWert1.Visible := False;
+    Bericht.qrsWert3.Visible := False;
+    Bericht.qrtWert1.Visible := True;
+    Bericht.qrtWert2.Visible := True;
+    Bericht.qrlWert1.Visible := False;
+    Bericht.qrlWert2.Visible := False;
+    Bericht.qrlWert2.Enabled := False;
+    Bericht.qrlWert2.Caption := 'Vorher';
+
+    Bericht.RichteFamilienblattTextberichtEin('Familienblatt', '');
+    Check(not FDaten.Active);
+    Check(Bericht.qrpWert1.DataSet = nil);
+    Check(Bericht.qrtWert1.DataSet = FDaten);
+    Check(Bericht.qrtWert2.DataSet = FDaten);
+    CheckEquals(55, Bericht.qrbWert1.Height);
+    CheckEquals(20, Bericht.qrbWert3.Height);
+    CheckEquals(24, Bericht.qrbWert4.Height);
+    Check(Bericht.qrsWert1.Visible and Bericht.qrsWert3.Visible);
+    Check(not Bericht.qrsWert1.Enabled and not Bericht.qrsWert3.Enabled);
+    Check(not Bericht.qrtWert1.Visible and not Bericht.qrtWert2.Visible);
+    CheckEquals('Familienblatt', Bericht.qrlWert1.Caption);
+    Check(Bericht.qrlWert1.Visible and Bericht.qrlWert2.Visible);
+    Check(not Bericht.qrlWert2.Enabled);
+    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
+    CheckEquals(1, Bericht.qrmWert1.Lines.Count);
+    CheckEquals('Bereits gefuellter Text', Bericht.qrmWert1.Lines[0]);
+    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
+
+    Bericht.RichteFamilienblattTextberichtEin('Titel', '   ');
+    CheckEquals('Titel', Bericht.qrlWert1.Caption);
+    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
+    Bericht.RichteFamilienblattTextberichtEin('Titel', '  Inhalt  ');
+    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
+    Bericht.RichteFamilienblattTextberichtEin('Titel', '');
+    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
   finally
     Bericht.Free;
   end;
