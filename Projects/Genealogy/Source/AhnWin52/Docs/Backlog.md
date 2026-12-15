@@ -499,8 +499,9 @@ writes on disposable fixtures.
     cleans the stage, releases the lock and preserves those retry boundaries.
     The same holds after all four members are written, before `EndBuild` and
     validation. After successful delegate validation, a handled test exception
-    has the same cleanup and retry boundaries. Next: inject failure after the
-    locked snapshot recheck and before journal preparation.
+    has the same cleanup and retry boundaries. A fault after the locked
+    snapshot recheck also releases the lock and retains those boundaries.
+    Next: characterize failure after journal preparation.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

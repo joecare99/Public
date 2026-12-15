@@ -1,5 +1,16 @@
 # Testing and Evidence Policy
 
+AW52-0042 uses the existing publisher fault-injector through a test-only
+SQLDB connection override. After a competing commit is refused, a handled
+failure at `dpeSnapshotRechecked` occurs after stage validation and the
+locked live-family recheck, before journal preparation or replacement. The
+test observes lock contention at the checkpoint, then verifies stage cleanup,
+unchanged live bytes, lock release, active transactions, retry and rollback,
+both index modes, reopened rows and indexes, four family images and complete
+inventories. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips each. The external test is outside the
+project commit. No crash-recovery or production-write guarantee is implied.
+
 AW52-0042's test-only validator wrapper raises a handled exception after the
 real validator accepts a complete synthetic stage, following refusal of a
 competing SQLDB commit under the family lock. Cleanup removes the stage,
