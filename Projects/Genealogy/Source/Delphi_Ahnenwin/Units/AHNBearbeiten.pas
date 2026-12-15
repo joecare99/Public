@@ -97,6 +97,7 @@ type
     procedure ZeigeFortschrittsbeschreibung(const ABeschreibung: string);
     procedure ZeigeOFBErstellung;
     procedure SetzeFOKOStartanzeige;
+    procedure ZeigeTinyTafelFortschritt;
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
     procedure VerbergeFortschritt;
@@ -190,6 +191,12 @@ begin
   SetzeFortschrittswert('0 %');
   lblWert19.Caption := 'FOKO erstellen       ';
   lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeTinyTafelFortschritt;
+begin
+  lblWert19.Caption := 'Tiny-Tafel erstellen';
+  ZeigeFortschritt;
 end;
 
 procedure TBearbeitenFrame.ZeigeBeschriftetenFortschritt(

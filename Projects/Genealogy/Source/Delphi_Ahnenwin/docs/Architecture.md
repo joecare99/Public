@@ -419,6 +419,24 @@ at 72 characters and its longest fixture path at 83 characters. Declaration
 and event checks found no discrepancies. The live FOKO creation workflow and
 repaint timing were not tested.
 
+Tiny-Tafel progress now delegates its setup to
+`TBearbeitenFrame.ZeigeTinyTafelFortschritt`, sets the description before
+reusing `ZeigeFortschritt` (previously reached through `Form1.lab18ein`), and
+uses the existing frame methods for updates and hiding. The `div 2`
+calculation and dataset operations remain in the handler; hiding has not been
+moved into exception cleanup. The global form and frame are resolved once per
+grouped call; reentrant replacement and exceptional intermediate states were
+not tested.
+
+`TestPersonenTabsHost` checks setup, a progress update, hiding and reuse on
+the streamed frame, including unchanged enabled states and an unrelated
+caption. In an isolated source and fixture copy, `tests.cmd` passed 316 DUnit
+and 57 golden tests, and `build.cmd` succeeded with Delphi 9. The private
+golden tenant path, including its trailing separator, was bounded at 72
+characters and its longest fixture path at 83 characters. Declaration and
+event checks found no discrepancies. The live Tiny-Tafel workflow, printing
+and repaint timing were not tested.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind

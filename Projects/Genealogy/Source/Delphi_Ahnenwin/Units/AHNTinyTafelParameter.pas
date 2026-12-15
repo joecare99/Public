@@ -201,8 +201,7 @@ begin
       DataModule2.tblAusgabeZeilenZeile.AsString := 'F AHNENWIN 5.1'; //0054E675 (54F49C)
       DataModule2.tblAusgabeZeilen.Post;                        //0054E68A
       //0054E690-0054E697: Form1.Label19 (+404) mit 'Tiny-Tafel erstellen'.
-      Form1.BearbeitenFrame.lblWert19.Caption := 'Tiny-Tafel erstellen';  //0054E6A2 (54F4B4)
-      Form1.lab18ein;                                  //0054E6AE
+      Form1.BearbeitenFrame.ZeigeTinyTafelFortschritt;   //0054E6A2-0054E6AE
       //0054E6B3-0054E6C5: Table9.IndexName := 'namgeb' (54F4D4).
       DataModule2.tblPersonen6.IndexName := 'namgeb';        //0054E6C5
       //0054E6CA-0054EFAB: drei Durchlaeufe (durchlaufZaehler = 1..3). Der erste
@@ -226,8 +225,8 @@ begin
           begin
             //0054E766-0054E793: Fortschrittsanzeige (esi div 2).
             Inc(fortschrittIndex);                                  //0054E766
-            Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(fortschrittIndex div 2); //0054E77B (+400)
-            Form1.BearbeitenFrame.lblWert18.Refresh;                     //0054E7A0
+            Form1.BearbeitenFrame.SetzeFortschrittswert(
+              IntToStr(fortschrittIndex div 2));                    //0054E77B-0054E7A0
             personenNummer := DataModule2.tblPersonen6Nummer.AsInteger;  //0054E7B7 -> EBX (874)
             aktuellerName := DataModule2.tblPersonen6Name.AsString;   //0054E7B9 -> [ebp-8]
             //0054E7D4-0054E8D3: bei Namenswechsel wird die abgeschlossene
@@ -381,8 +380,7 @@ begin
       until durchlaufZaehler = 3;                                    //0054EFAB
       //0054EFB1-0054EFE0: Fortschritts-Labels ausblenden und
       //Tabellen zurueckschalten.
-      Form1.BearbeitenFrame.lblWert18.Visible := False;                    //0054EFC0
-      Form1.BearbeitenFrame.lblWert19.Visible := False;                    //0054EFD4
+      Form1.BearbeitenFrame.VerbergeFortschritt;         //0054EFC0-0054EFD4
       Form1.tabenab;                                     //0054EFE0
     finally
       //0054EFF2-0054F006: der innere Finally-Koerper setzt nur den
