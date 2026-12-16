@@ -494,26 +494,44 @@ var
             Form13.vr1;
             for i := 4 to 7 do
             begin
-              CheckEquals(5, gChartRasterA[i][0],
-                'Grosselternplatz in der richtigen Generation');
               if (variante and (1 shl (i - 4))) <> 0 then
                 CheckEquals(personen[i - 1], gChartRasterA[i][3],
                   'Bekannter Elternteil am richtigen Platz')
               else
                 CheckEquals(0, gChartRasterA[i][3],
                   'Unbekannter Elternteil bleibt leer');
-              Check(gChartRasterA[i][1] > 0,
-                'Fehlender Elternteil behaelt seinen Leerplatz');
-              if i > 4 then
-                Check(gChartRasterA[i][1] > gChartRasterA[i-1][1],
-                  'Elternplaetze behalten ihre Reihenfolge');
+              if (variante and (3 shl (((i - 4) div 2) * 2))) = 0 then
+              begin
+                if Odd(i) then
+                  CheckEquals(0, gChartRasterA[i][1],
+                    'Bei zwei fehlenden Eltern nur ein Leerplatz')
+                else
+                  Check(gChartRasterA[i][1] > 0,
+                    'Gemeinsamer Leerplatz fuer beide fehlenden Eltern');
+              end
+              else
+              begin
+                CheckEquals(5, gChartRasterA[i][0],
+                  'Elternplatz in der richtigen Generation');
+                Check(gChartRasterA[i][1] > 0, 'Elternplatz vorhanden');
+                if Odd(i) then
+                  CheckEquals(gChartRasterA[i-1][1] + 1, gChartRasterA[i][1],
+                    'Elternplaetze ohne Teilbaum stehen direkt nebeneinander');
+              end;
             end;
+            if (variante and 3) = 0 then
+              CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[6][1],
+                'Ein Leerplatz fuer das fehlende Elternpaar')
+            else
+              CheckEquals(gChartRasterA[5][1] + 1, gChartRasterA[6][1],
+                'Benachbarte Familienzweige benoetigen keinen Zusatzplatz');
             bild.Canvas.Brush.Style := bsSolid;
             bild.Canvas.Brush.Color := clWhite;
             bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
             Form13.vz1(bild.Canvas);
             for i := 4 to 7 do
-              if gChartRasterA[i][3] = 0 then
+              if (gChartRasterA[i][3] = 0) and
+                 (gChartRasterA[i][1] > 0) then
               begin
                 xRoot := Round((gChartRasterB[i][0] +
                   gIntWert1311 div 2) * gNumWert132);
@@ -523,7 +541,7 @@ var
                 CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[xRoot, yLinie]),
                   'Leerplatz zeichnet keine erfundene Person');
               end
-              else
+              else if gChartRasterA[i][3] > 0 then
               begin
                 xRoot := Round((gChartRasterB[i][0] -
                   gChartXAbstand / 4) * gNumWert132);
@@ -573,8 +591,8 @@ var
           CheckEquals(4, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
           CheckEquals(4, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
           Check(gChartRasterA[2][1] > 0, 'Vaterplatz vorhanden');
-          Check(gChartRasterA[3][1] > gChartRasterA[2][1],
-            'Mutterplatz folgt auf Vaterplatz');
+          CheckEquals(gChartRasterA[2][1] + 1, gChartRasterA[3][1],
+            'Genau ein Platz fuer den fehlenden Elternteil');
         end;
       finally
         for elternIndex := 0 to 2 do
@@ -614,10 +632,67 @@ var
       end;
       Check(gChartRasterA[9][1] > gChartRasterA[8][1],
         'Ur-Grossvater und fehlende Ur-Grossmutter haben eigene Plaetze');
-      CheckEquals(gChartRasterA[4][1], gChartRasterA[2][1],
-        'Vater bleibt bei seinem ersten Elternplatz');
-      CheckEquals(gChartRasterA[6][1], gChartRasterA[3][1],
-        'Mutter bleibt bei ihrem ersten Elternplatz');
+      CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
+        'Ur-Grosselternteilbaum erzeugt keinen zusaetzlichen Leerraum');
+      CheckEquals(gChartRasterA[5][1], gChartRasterA[2][1],
+        'Vater folgt der letzten Elternposition wie die Nachfahrengrafik');
+      CheckEquals(gChartRasterA[7][1], gChartRasterA[3][1],
+        'Mutter folgt der letzten Elternposition wie die Nachfahrengrafik');
+      try
+        Check(DataModule2.tblPersonen.FindKey([personen[1]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := 0;
+        DataModule2.tblPersonenMutter.AsInteger := personen[4];
+        DataModule2.tblPersonen.Post;
+        Check(DataModule2.tblPersonen.FindKey([personen[4]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := personen[7];
+        DataModule2.tblPersonenMutter.AsInteger := personen[6];
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen7.Refresh;
+        Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+        spitzAutomation.FTimer.Enabled := True;
+        try
+          Form13.Vorf_erm;
+        finally
+          spitzAutomation.FTimer.Enabled := False;
+        end;
+        Form13.vr1;
+        CheckEquals(0, gChartRasterA[4][3], 'Grossvater fehlt');
+        CheckEquals(personen[4], gChartRasterA[5][3], 'Grossmutter mit Eltern');
+        CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
+          'Auch neben einem tiefen Teilbaum nur ein fehlender Elternplatz');
+        Check(DataModule2.tblPersonen.FindKey([personen[1]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := personen[4];
+        DataModule2.tblPersonenMutter.AsInteger := 0;
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen7.Refresh;
+        Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+        spitzAutomation.FTimer.Enabled := True;
+        try
+          Form13.Vorf_erm;
+        finally
+          spitzAutomation.FTimer.Enabled := False;
+        end;
+        Form13.vr1;
+        CheckEquals(personen[4], gChartRasterA[4][3], 'Grossvater mit Eltern');
+        CheckEquals(0, gChartRasterA[5][3], 'Grossmutter fehlt');
+        CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
+          'Auch nach einem tiefen Teilbaum nur ein fehlender Elternplatz');
+      finally
+        Check(DataModule2.tblPersonen.FindKey([personen[1]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := personen[3];
+        DataModule2.tblPersonenMutter.AsInteger := personen[4];
+        DataModule2.tblPersonen.Post;
+        Check(DataModule2.tblPersonen.FindKey([personen[4]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := 0;
+        DataModule2.tblPersonenMutter.AsInteger := 0;
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen7.Refresh;
+      end;
     finally
       bild.Free;
       gObjTextWert13 := altCanvas;
