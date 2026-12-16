@@ -155,6 +155,27 @@ Tabellenfamilien der Wegwerfkopie werden wiederhergestellt.
 **67 Golden-Tests** bestanden; kein realer Mandant oder visueller
 Originalvergleich wurde geprüft.
 
+**Nachfahren-Grafiken, Partnerschaften:** Die Grafik ordnet vorhandene
+Eltern anhand ihrer Nummern den passenden dargestellten Personen zu; ein
+fehlender Partner erzeugt keine Ersatzperson. In beiden Richtungen werden
+Partner- und Kinderverbindungen gezeichnet. Die Kennung `V...` über einer
+Partnerbox und den zugehörigen Kinderboxen bezeichnet dieselbe Verbindung;
+sie ist keine dauerhafte Personen- oder Ehenummer. Einzelne bekannte Eltern
+bleiben ohne erfundene Partnerzuordnung. Da sich Linien bei mehreren
+Partnerschaften kreuzen können, ist die Kennung für die eindeutige
+Zuordnung wichtig.
+
+Der Golden-Test verwendet eine Wegwerfkopie mit zwei Partnerschaften,
+Kindern und Enkeln, einem fehlenden Partner und einem nicht dargestellten
+Elternteil. Er prüft beide Ausrichtungen, sichtbare Kinderlinien bei zwei
+Zoomstufen, erneute Aufbereitung und das unveränderte vollständige
+Dateiinventar nach Wiederherstellung. Ein synthetischer Bitmapvergleich wurde
+visuell geprüft; der konkrete Mandant des Nutzers, PDF und Druck wurden für
+diese Änderung nicht geprüft. Isolierter Delphi-Produktbuild und
+**68 Golden- sowie 400 DUnit-Tests** bestanden. Ein paralleler Testlauf
+meldete BDE-Initialisierungsfehler; der anschließende getrennte DUnit-Lauf
+bestand.
+
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
 | A1 | Im Projektordner `build.cmd` ausführen. | Alle Projektquellen werden mit Delphi 9 neu gebaut; der Lauf endet mit `[build] SUCCESS`. Das belegt Kompilierbarkeit, nicht Laufzeitgleichheit. | **Lauf 2026-12-06 nach Galerieinteraktions-Fix: SUCCESS.** Compilerwarnungen bleiben separat zu bewerten. |

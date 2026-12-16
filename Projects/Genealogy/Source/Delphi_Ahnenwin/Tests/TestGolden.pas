@@ -22,6 +22,7 @@ type
     procedure TestNamensUndOrtslistenOeffnenVorschau;
     procedure TestUnbekannterOrtLiefertKeineNamen;
     procedure TestVorfahrenlisteMitElternUndGrossvater;
+    procedure TestNachfahrengrafikenMitZweiPartnerschaften;
   end;
 
 implementation
@@ -157,15 +158,18 @@ begin
 end;
 
 procedure SichereListenArbeitsfamilien(const AQuellpfad, AZielpfad: string;
-  ANamen: TStrings);
+  ANamen: TStrings; ANurGrafik: Boolean = False);
 const
-  Basen: array[0..3] of string = ('VORF', 'OUTP', 'alfls', 'AWD');
+  Basen: array[0..4] of string = ('VORF', 'OUTP', 'alfls', 'AWD', 'MRG');
 var
   i: Integer;
   suche: TSearchRec;
   quellname, zielname: string;
 begin
   for i := Low(Basen) to High(Basen) do
+  begin
+    if ANurGrafik and (i < 3) then Continue;
+    if not ANurGrafik and (i = 4) then Continue;
     if FindFirst(IncludeTrailingPathDelimiter(AQuellpfad) + '*',
       faAnyFile, suche) = 0 then
     try
@@ -182,18 +186,22 @@ begin
     finally
       FindClose(suche);
     end;
+  end;
 end;
 
 procedure StelleListenArbeitsfamilienWiederHer(const AQuellpfad,
-  AZielpfad: string; ANamen: TStrings);
+  AZielpfad: string; ANamen: TStrings; ANurGrafik: Boolean = False);
 const
-  Basen: array[0..3] of string = ('VORF', 'OUTP', 'alfls', 'AWD');
+  Basen: array[0..4] of string = ('VORF', 'OUTP', 'alfls', 'AWD', 'MRG');
 var
   i, j: Integer;
   suche: TSearchRec;
   name, quellname, zielname: string;
 begin
   for i := Low(Basen) to High(Basen) do
+  begin
+    if ANurGrafik and (i < 3) then Continue;
+    if not ANurGrafik and (i = 4) then Continue;
     if FindFirst(IncludeTrailingPathDelimiter(AQuellpfad) + '*',
       faAnyFile, suche) = 0 then
     try
@@ -206,6 +214,7 @@ begin
     finally
       FindClose(suche);
     end;
+  end;
 
   for j := 0 to ANamen.Count - 1 do
   begin
@@ -817,6 +826,227 @@ begin
     if DirectoryExists(backupPfad) then
       RemoveDir(backupPfad);
     arbeitsnamen.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestNachfahrengrafikenMitZweiPartnerschaften;
+const
+  Basis = 910000;
+var
+  automation: TSpitzDialogAutomation;
+  bild: TBitmap;
+  i, variante, zoom, altPerson, altBilder, altJahr, altGeneration, x, y,
+    hoehe: Integer;
+  personZeile: array[1..9] of Integer;
+  altModus, altPersonenIndex, altHauptIndex, altEhenIndex: string;
+  altSkala: Extended;
+  altCanvas: TCanvas;
+  arbeitsnamen, manifestVorherGrafik, manifestNachGrafik: TStringList;
+  backupPfad, unterschied: string;
+  tabellen: array of TTable;
+  tabellenAktiv: array of Boolean;
+  anzahl, j: Integer;
+  gesichert, personen7WarOffen, ehen4WarOffen: Boolean;
+begin
+  Check(SetupFehler = '', 'Golden-Setup');
+  altPerson := DataModule2.tblPersonenNummer.AsInteger;
+  altModus := gModus;
+  altBilder := gSuchZaehler;
+  altJahr := gJahresFilter;
+  altGeneration := Form12.SpinEdit1.Value;
+  altSkala := gGrafikSkala;
+  altCanvas := gObjTextWert13;
+  altPersonenIndex := DataModule2.tblPersonen7.IndexName;
+  altHauptIndex := DataModule2.tblPersonen.IndexName;
+  altEhenIndex := DataModule2.tblEhen4.IndexName;
+  personen7WarOffen := DataModule2.tblPersonen7.Active;
+  ehen4WarOffen := DataModule2.tblEhen4.Active;
+  gesichert := False;
+  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_Nachfahren_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(backupPfad), 'frischer Sicherungspfad');
+  if not ForceDirectories(backupPfad) then
+    Fail('Sicherungspfad konnte nicht erstellt werden');
+  arbeitsnamen := TStringList.Create;
+  manifestVorherGrafik := OrdnerManifest(TempDatenPfad);
+  automation := TSpitzDialogAutomation.Create(nil);
+  bild := TBitmap.Create;
+  try
+    SichereListenArbeitsfamilien(TempDatenPfad, backupPfad, arbeitsnamen, True);
+    gesichert := True;
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(not DataModule2.tblPersonen7.FindKey([999998]));
+    Check(not DataModule2.tblPersonen7.FindKey([999999]));
+    DataModule2.tblEhen4.Open;
+    DataModule2.tblEhen4.IndexName := 'num';
+    Check(not DataModule2.tblEhen4.FindKey([Basis + 1]));
+    Check(not DataModule2.tblEhen4.FindKey([Basis + 4]));
+    for i := 1 to 9 do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + i]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
+      DataModule2.tblPersonen7Name.AsString := 'GrafikTest' + IntToStr(i);
+      if (i = 1) or (i = 8) then
+        DataModule2.tblPersonen7Geschlecht.AsString := 'M'
+      else
+        DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+      if (i >= 4) and (i <= 6) then
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 1;
+      if i = 4 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 2;
+      if i = 5 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+      if i = 6 then DataModule2.tblPersonen7Mutter.AsInteger := 999999;
+      if i = 7 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 4;
+      if i = 7 then DataModule2.tblPersonen7Vater.AsInteger := Basis + 8;
+      if i = 9 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 4;
+      DataModule2.tblPersonen7.Post;
+    end;
+    for i := 2 to 4 do
+    begin
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 1;
+      if i = 4 then
+        DataModule2.tblEhen4Epnum.AsInteger := 999998
+      else
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + i;
+      DataModule2.tblEhen4.Post;
+    end;
+    DataModule2.tblEhen4.Append;
+    DataModule2.tblEhen4Nummer.AsInteger := Basis + 4;
+    DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
+    DataModule2.tblEhen4.Post;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form12.SpinEdit1.Value := 3;
+    gGrafikSkala := 1;
+    gSuchZaehler := 0;
+    gJahresFilter := 0;
+    bild.Width := 1800;
+    bild.Height := 1200;
+    for variante := 1 to 2 do
+    begin
+      gModus := 'Nachgr' + IntToStr(variante);
+      automation.FTimer.Enabled := True;
+      try
+        Form13.Nach_erm;
+      finally
+        automation.FTimer.Enabled := False;
+      end;
+      FillChar(personZeile, SizeOf(personZeile), 0);
+      for i := 1 to gIntWert1315 - 1 do
+        if (gChartRasterA[i][3] > Basis) and
+           (gChartRasterA[i][3] <= Basis + 9) then
+          personZeile[gChartRasterA[i][3] - Basis] := i;
+      CheckEquals(10, gIntWert1315,
+        'Fehlender Partner darf keine erfundene Person erzeugen');
+      for i := 1 to 9 do
+        Check(personZeile[i] > 0, 'Person in Grafik ' + IntToStr(i));
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[2]][10],
+        'Erste Partnerin gehoert zur Startperson');
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[3]][10],
+        'Zweite Partnerin gehoert zur Startperson');
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[4]][7]);
+      CheckEquals(personZeile[2], gChartRasterA[personZeile[4]][8]);
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[5]][7]);
+      CheckEquals(personZeile[3], gChartRasterA[personZeile[5]][8]);
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[6]][7]);
+      CheckEquals(0, gChartRasterA[personZeile[6]][8],
+        'Unbekannter Elternteil bleibt unbekannt');
+      CheckEquals(personZeile[4], gChartRasterA[personZeile[7]][8],
+        'Enkel bleibt mit seiner Mutter verbunden');
+      CheckEquals(personZeile[8], gChartRasterA[personZeile[7]][7],
+        'Enkel gehoert zum richtigen Partner der Tochter');
+      CheckEquals(personZeile[4], gChartRasterA[personZeile[8]][10]);
+      CheckEquals(0, gChartRasterA[personZeile[9]][7]);
+      for zoom := 0 to 1 do
+      begin
+        if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
+        gObjTextWert13 := Form13.pntGrafik.Canvas;
+        if variante = 1 then Form13.nr1 else Form13.nr2;
+        bild.Canvas.Brush.Style := bsSolid;
+        bild.Canvas.Brush.Color := clWhite;
+        bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+        if variante = 1 then Form13.nz1(bild.Canvas) else Form13.nz2(bild.Canvas);
+        hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
+        for i := 4 to 9 do
+        begin
+          if i = 8 then Continue;
+          if variante = 1 then
+          begin
+            x := Round((gChartRasterB[personZeile[i]][0] -
+              gChartXAbstand div 4) * gNumWert132);
+            y := Round((gChartRasterB[personZeile[i]][1] +
+              hoehe div 2) * gNumWert132);
+          end
+          else
+          begin
+            x := Round((gChartRasterB[personZeile[i]][0] +
+              gIntWert1311 div 2) * gNumWert132);
+            y := Round((gChartRasterB[personZeile[i]][1] -
+              gChartYAbstand div 4) * gNumWert132);
+          end;
+          CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
+            'Sichtbare Verbindung zum Kind ' + IntToStr(i));
+        end;
+        CheckEquals(personZeile[3], gChartRasterB[personZeile[5]][8],
+          'Elternzuordnung bleibt beim Neuzeichnen erhalten');
+      end;
+      if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
+        bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+          'nachfahren-test-' + IntToStr(variante) + '.bmp');
+    end;
+  finally
+    automation.FTimer.Enabled := False;
+    if gesichert then
+    begin
+      anzahl := 0;
+      for i := 0 to DataModule2.ComponentCount - 1 do
+        if (DataModule2.Components[i] is TTable) and
+           (SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName), 'AWD.DB') or
+            SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName), 'MRG.DB')) then
+        begin
+          SetLength(tabellen, anzahl + 1);
+          SetLength(tabellenAktiv, anzahl + 1);
+          tabellen[anzahl] := TTable(DataModule2.Components[i]);
+          tabellenAktiv[anzahl] := tabellen[anzahl].Active;
+          tabellen[anzahl].Close;
+          Inc(anzahl);
+        end;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad,
+        arbeitsnamen, True);
+      for j := 0 to anzahl - 1 do
+        if tabellenAktiv[j] then tabellen[j].Open;
+    end;
+    DataModule2.tblPersonen7.IndexName := altPersonenIndex;
+    DataModule2.tblEhen4.IndexName := altEhenIndex;
+    if not personen7WarOffen then DataModule2.tblPersonen7.Close;
+    if not ehen4WarOffen then DataModule2.tblEhen4.Close;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([altPerson]);
+    DataModule2.tblPersonen.IndexName := altHauptIndex;
+    gModus := altModus;
+    gSuchZaehler := altBilder;
+    gJahresFilter := altJahr;
+    gGrafikSkala := altSkala;
+    gObjTextWert13 := altCanvas;
+    Form12.SpinEdit1.Value := altGeneration;
+    bild.Free;
+    automation.Free;
+    manifestNachGrafik := OrdnerManifest(TempDatenPfad);
+    try
+      Check(ManifestGleich(manifestVorherGrafik, manifestNachGrafik, unterschied),
+        'Grafiktest hinterlaesst die Kopie bytegleich: ' + unterschied);
+    finally
+      manifestNachGrafik.Free;
+      manifestVorherGrafik.Free;
+      for i := 0 to arbeitsnamen.Count - 1 do
+        DeleteFile(PChar(IncludeTrailingPathDelimiter(backupPfad) + arbeitsnamen[i]));
+      RemoveDir(backupPfad);
+      arbeitsnamen.Free;
+    end;
   end;
 end;
 
