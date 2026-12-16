@@ -69,6 +69,14 @@ backend, not a report engine. Do not claim fpReport integration until it is
 actually implemented and tested. Migrate each report workflow with its
 preview, printing, export and layout behavior verified before integration.
 
+The longer-term direction is an output-neutral document model with separate
+output drivers, introduced incrementally rather than as an immediate rewrite.
+PDF output must eventually support internal links to positions within the
+document, including forward references; this is needed for an OSB. Such links
+are distinct from external URLs and PDF outline entries. The Delphi fpPDF
+port currently exposes external URI links, not an internal-link API; the
+requirement is not yet implemented or verified.
+
 The authoritative `FPC\AHNWIN52.lpi` no longer includes the QuickReport
 compatibility search path. Isolated full Windows and Linux builds succeeded
 without compiling the QuickReport compatibility units or `QRPrgres`; this is
@@ -91,6 +99,12 @@ these operations and presents the active identity;
 it must not open Paradox tables independently. Data may be projected into
 view models or snapshots, provided their source is the data module's access
 boundary. [AW52-0040](Tickets/AW52-0040.md) tracks the missing integration.
+The tenant is the single source of truth: views display tenant data or
+derived projections, but must not be used as the data source for reports or
+other internal processing. Views supply explicit user input, such as edits,
+selections and report options. Derived data must follow the active tenant and
+its changes rather than treating displayed values as authoritative. This is
+a target rule, not a claim that legacy views already comply.
 Switching is a controlled lifecycle:
 
 1. Validate the candidate tenant without discarding the active one.

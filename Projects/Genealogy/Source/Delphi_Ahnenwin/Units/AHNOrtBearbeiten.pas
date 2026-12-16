@@ -96,7 +96,6 @@ var
   sNeu: AnsiString;                  //[ebp-8]   TrimRight(Copy(Label12, Pos(':')+2, 50))
   sParsed: AnsiString;               //[ebp-40]  Copy-Ergebnis vor TrimRight
   sLabel: AnsiString;                //[ebp-44]  Label12.Caption
-  sTrim: AnsiString;                 //[ebp-48/54/58/...] Trim-Temps
   plz, land, regbez, gov, bland, gde, pfr, lkr, abk, lg, bg, maid: AnsiString;
                                      //[ebp-10]..[ebp-3C] die 12 gemerkten
                                      //Table13-Felder (A48..A74)

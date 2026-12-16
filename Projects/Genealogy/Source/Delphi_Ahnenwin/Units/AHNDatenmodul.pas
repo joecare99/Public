@@ -761,7 +761,8 @@ type
     function GeschachtelteNachfahrenStartGeschlecht: string;
     procedure BereiteGeschachtelteNachfahrenJahresfilterVor(AJahr: Integer);
     procedure ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
-      const AGeschlecht: string; out ATitel, AUntertitel: string);
+      const AGeschlecht: string; AZeilen: TStrings;
+      out ATitel, AUntertitel: string);
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
     procedure ScanneSpitzbasis(AArt: TSpitzbasisArt;
@@ -881,8 +882,6 @@ end;
 procedure TDataModule2.BereiteGeschachtelteNachfahrenJahresfilterVor(
   AJahr: Integer);
 begin
-  tblPersonen.Filter := jahrFilterText(AJahr);
-  tblPersonen.Filtered := True;
   tblPersonen6.Filter := jahrFilterText(AJahr);
   tblPersonen6.Filtered := True;
   tblPersonen7.Filter := jahrFilterText(AJahr);
@@ -890,7 +889,8 @@ begin
 end;
 
 procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
-  const AGeschlecht: string; out ATitel, AUntertitel: string);
+  const AGeschlecht: string; AZeilen: TStrings;
+  out ATitel, AUntertitel: string);
 var
   feldElternteil, feldFehlend: string;
   datumKette, datum, textName, zeilenText, untertitel: string;
@@ -899,7 +899,7 @@ var
   begin
     Result := '';
     tblEhen4.IndexName := 'num';
-    tblEhen4.FindKey([ANummer]);
+    if not tblEhen4.FindKey([ANummer]) then Exit;
     while not tblEhen4.Eof do
     begin
       if tblEhen4Nummer.AsInteger <> ANummer then
@@ -947,9 +947,6 @@ var
   var
     s, d: string;
   begin
-    tblGedcomQuellenTitel.Open;
-    tblGedcomQuellenTitel.IndexName := 'tit';
-    tblGedcomQuellenTitel.First;
     s := '';
     if (tblPersonen7Gebjahr.AsString <> '') or (tblPersonen7Gebort.AsString <> '') then
     begin
@@ -986,9 +983,7 @@ var
     datum := Personendatum;
     zeilenText := AEinschub + textName + ' ' + tblPersonen7Vornamen.AsString +
       ' ' + datum;
-    tblAusgabeZeilen.Append;
-    tblAusgabeZeilenZeile.AsString := zeilenText;
-    tblAusgabeZeilen.Post;
+    AZeilen.Add(zeilenText);
   end;
 
   procedure ZeileAktuellePerson(const AEinschub: string);
@@ -1014,9 +1009,7 @@ var
       else
         zeilenText := AEinschub + eheMarke + ' ' + datumFeld + ' : ' +
           textName + ' ' + tblPersonen7Vornamen.AsString + ' ' + datum;
-      tblAusgabeZeilen.Append;
-      tblAusgabeZeilenZeile.AsString := zeilenText;
-      tblAusgabeZeilen.Post;
+      AZeilen.Add(zeilenText);
     end;
   end;
 
@@ -1164,11 +1157,10 @@ var
   end;
 
 begin
-  tblPersonen.FindKey([AStartNummer]);
-  tblAusgabeZeilen.Open;
-  tblAusgabeZeilen.Close;
-  tblAusgabeZeilen.EmptyTable;
-  tblAusgabeZeilen.Open;
+  if not tblPersonen.FindKey([AStartNummer]) then
+    raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+  AZeilen.Clear;
+  tblPersonen6.Open;
   tblPersonen7.Open;
   tblEhen4.Open;
 
@@ -1194,9 +1186,7 @@ begin
       tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
     datumKette := datumKette + ' + ' + Trim(datum);
   end;
-  tblAusgabeZeilen.Append;
-  tblAusgabeZeilenZeile.AsString := untertitel + datumKette;
-  tblAusgabeZeilen.Post;
+  AZeilen.Add(untertitel + datumKette);
   if tblPersonenGebjahr.AsString <> '' then
     untertitel := untertitel + ' (' + tblPersonenGebjahr.AsString + ' - '
   else
@@ -1296,7 +1286,7 @@ procedure TDataModule2.ScanneSpitzbasis(AArt: TSpitzbasisArt;
   AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
 var
   datensatz: TDataSet;
-  counter: Integer;
+  counter, geburtsJahr, sterbeJahr: Integer;
   trenner, datum, textName: string;
   spitzenAhnen, probandenAhnen: Boolean;
 
@@ -1376,10 +1366,11 @@ begin
         tblAlphabetListe.Post;
       end;
     end
-    else if (tblPersonen6Gebjahr.AsString <> '') and (tblPersonen6Stjahr.AsString <> '') and
-      (tblPersonen6Name.AsString <> '') then
+    else if (tblPersonen6Name.AsString <> '') and
+      TryStrToInt(Trim(tblPersonen6Gebjahr.AsString), geburtsJahr) and
+      TryStrToInt(Trim(tblPersonen6Stjahr.AsString), sterbeJahr) then
     begin
-      if (StrToInt(tblPersonen6Stjahr.AsString) - StrToInt(tblPersonen6Gebjahr.AsString) >= 50) and
+      if (sterbeJahr - geburtsJahr >= 50) and
          (not tblEhen4.FindKey([tblPersonen6Nummer.AsInteger])) then
       begin
         trenner := '';
@@ -1388,7 +1379,8 @@ begin
           tblPersonen5.IndexName := 'vat'
         else if UpperCase(tblPersonen6Geschlecht.AsString) = 'W' then
           tblPersonen5.IndexName := 'mut';
-        if tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
+        if (tblPersonen5.IndexName <> '') and
+          tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
           trenner := '(Nachfahren)';
         tblAlphabetListe.Append;
         tblAlphabetListeKn.AsString := Format('%6s', [IntToStr(tblPersonen6Nummer.AsInteger)]);
@@ -1598,7 +1590,8 @@ begin
               (tblPersonen5Taufort.AsString = ANameOderOrt) or
               (tblPersonen5Stort.AsString = ANameOderOrt) or
               (tblPersonen5Begort.AsString = ANameOderOrt) or
-              (Pos(tblPersonen5Lebensort.AsString, ANameOderOrt) > 0) then
+              ((Trim(ANameOderOrt) <> '') and
+               (Pos(ANameOderOrt, tblPersonen5Lebensort.AsString) > 0)) then
         liste.Add(tblPersonen5Name.AsString);
 
       tblEhen2.First;
@@ -1703,7 +1696,7 @@ var
       Result := Result + ' ' + APerson.FieldByName('IDNR').AsString;
   end;
 
-  procedure FuegeRasterzeileHinzu(const AName, ANummer: string);
+  procedure FuegeRasterzeileHinzu(const AName: string; ANummer: Integer);
   begin
     SetLength(ARasterZeilen, Length(ARasterZeilen) + 1);
     ARasterZeilen[High(ARasterZeilen)].Name := AName;
@@ -1786,7 +1779,7 @@ begin
           if Trim(tblPersonen7Kistat.AsString) = '' then
             FuegeRasterzeileHinzu(AHNHelpers.UmlautObercase(tblPersonen7Name.AsString) +
               ' ' + tblPersonen7Vornamen.AsString + ', ' + tblPersonen7Beruf.AsString +
-              ' ' + DatumUndOrte, IntToStr(tblPersonen7Nummer.AsInteger));
+              ' ' + DatumUndOrte, tblPersonen7Nummer.AsInteger);
         end;
       finally
         tblPersonen.DisableControls;

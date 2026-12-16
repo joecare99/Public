@@ -1,5 +1,831 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## AHNEN-DOS record copy
+
+The DBF-to-`ahntab` copy in `TForm3.ahndosein` now reads one
+`TAhnenDOSDatensatz`, converts its 19 OEM text fields and writes the record
+as a block. The other 22 text fields and the integer number retain their
+original mapping. The caller still advances the source and controls the
+surrounding tables and progress. Only one record is buffered; this is
+synchronous Delphi/Windows code, not an asynchronous pipeline or a
+Lazarus/DBParadox implementation.
+
+The original loop was extracted unchanged into a private comparison build,
+apart from replacing its dataset references with parameters. Its 325 DUnit
+tests included all 42 fields, null/whitespace, a `BeforePost` failure and a
+synthetic DBF-to-Paradox copy with reopen. The final implementation passed
+326 DUnit and 59 golden tests and a Delphi 9 `build.cmd` rebuild in an
+isolated source and fixture copy. The additional test exercises the three
+phases without an open source. The BDE test uses synthetic tables; it is not
+a live AHNEN-DOS import. Expected OEM text is calculated using the same
+Windows conversion API, not an independent codepage oracle. All 163 fixture
+files and their worktree counterparts retained their SHA-256 hashes. The
+declaration and event checks each reported zero discrepancies.
+
+The failure state is intentionally not identical in all cases. With the
+input field `tx` missing, the old loop has already appended the target and
+set its number, leaving it in `dsInsert`; the new read phase fails before
+`Append`, leaving the target in `dsBrowse`. The `BeforePost` test leaves
+both versions in `dsInsert` with the checked fields populated. Reading,
+conversion and assignments now occur in separate blocks, so other failures
+and reentrant dataset callbacks can observe different order or intermediate
+state. The conversion makes its input string unique before calling the
+in-place Windows API; mutation of another reference to that string is not
+preserved. Full error/callback equivalence, threads and live import behavior
+have not been established.
+
+The following AHNEN-DOS marriage loop likewise reads, transforms and writes
+one `TAhnenDOSEhe` at a time. The three slots, number offset, empty slot,
+field mapping and swallowed `Post` exception retain their tested results.
+The output uses the target dataset's named fields instead of direct references
+to the data module's persistent fields. A private extraction of the old
+loop passed 329 DUnit tests, including the synthetic DBF-to-Paradox-to-marriage
+chain with reopen; the final version passed 330 DUnit and 59 golden tests and
+the Delphi 9 build. The additional test executes the phases after closing the
+source. This is not a full live import.
+
+An invalid partner number is a documented difference: the old loop has
+already appended and set `Nummer` when conversion fails, whereas the new
+version fails before appending. Reading all marriage fields before conversion
+and writing also changes other possible failure and callback ordering.
+Neither loop's exception-state behavior should be treated as generally
+equivalent or as a transaction guarantee.
+
+The AHNEN-DOS person transfer from the temporary source table to
+`tblPersonen` now also uses per-record EVA: `KopiereAhnenDOSPerson` reads
+one source person, derives parent references, date/index fields and cleaned
+comment lines in a `TAhnenDOSPerson`, then writes that person. The existing
+comment popup still displays the cleaned memo before the appended
+`Bemerk.:` and `Qu.:` text. Only the current person and its comment are held;
+the tenant is not buffered. The field-by-field implementation was retained
+in the tests as the comparison oracle. Synthetic tests compare mapped target
+fields and popup text, and cover parent-number conversion, `Post` failure and
+the phase behavior without an open source. `tests.cmd` passed 347 DUnit and
+59 golden tests; `build.cmd` rebuilt the Delphi 9 application. No live
+AHNEN-DOS import was performed.
+
+The invalid-parent conversion deliberately still happens after `Append` and
+number assignment, and the `Post` exception remains swallowed, matching the
+observed prior target state. Reading and processing all source values before
+the target write can nevertheless change other exception and callback
+ordering; this is not full error-state equivalence, transactionality or
+support for asynchronous pipelining.
+
+The OSB (`kibu.dbf`) marriage copy in `TForm3.osbein` now uses the same
+per-marriage EVA shape for its four six-character partner slots. The helper
+reads the selected slot and marriage fields, applies the person-number offset,
+then writes the marriage fields and index-year/month values. Empty slots,
+the existing after-marriage date fallback and swallowed `Post` exceptions
+remain covered. The separate OSB person-field and comment transfer in the
+same procedure now uses a per-person EVA helper.
+
+A test-only copy of the original field-by-field marriage mapping is compared
+against the new helper using synthetic datasets and DBF-to-Paradox tables;
+the tests cover all four slots, one empty slot, index fallback, invalid
+partner numbers and `Post` failure. The short-path isolated Windows run passed
+336 DUnit and 59 golden tests and the Delphi 9 application build. The prior
+full golden attempt at a longer temporary path failed because BDE rejected
+`NUMRES.DB` as too long; rerunning the test project under `C:\T` passed. No
+live OSB import was performed. Invalid partner conversion now fails before
+`Append` instead of leaving an inserted target row with its number set, as
+the original did. Other source-read and callback failure ordering is not
+claimed equivalent.
+
+The `kibu.dbf` person loop now reads the source fields into one
+`TOSBPersonQuelle`, processes offset, gender, date components, index date and
+comment-line cleanup into one `TOSBPersonDatensatz`, then writes that person
+and reuses the memo display's `Lines` list. The offset is not a tenant-sized
+buffer: only the current person and their comment are held. `TForm3.ucase`
+and the helper share the same German-umlaut-aware uppercase routine.
+
+The test-only original field mapping and the new helper are compared across
+all mapped fields using in-memory datasets and a synthetic DBF-to-Paradox
+family. Cases cover multiple persons, parent offsets and zero references,
+female gender conversion, German umlaut uppercase, baptism-date fallback,
+comment `#$EC` trimming and source/bemerkung text, invalid parent conversion,
+and swallowed `Post`
+failure. The invalid parent still leaves an appended target with its number,
+matching the original; other failures while reading all input fields now
+occur before `Append`, so arbitrary exception/callback ordering is not claimed
+equivalent. On this run `tests.cmd` passed 342 DUnit and 59 golden tests, and
+`build.cmd` built the Delphi 9 application. No live OSB import was performed.
+
+The GEDCOM Phase-III marriage-family flush in `sub_005BC604` now transfers one
+`TAhnenGedcomEhe` record per family. It captures the family numbers, relation
+and event/source text, processes date components, places, witnesses and
+source references, then writes both reciprocal `tblEhen` rows. Conditional
+event fields remain untouched when their GEDCOM values are absent; source
+fields are still written only to the first reciprocal row, with the existing
+duplicate-source check. The previous field-by-field implementation remains
+in the tests as an oracle. Synthetic Paradox tests compare every mapped field
+and cover a complete reciprocal pair, missing fields and duplicate sources.
+
+The first `tests.cmd` run exposed that the runner compiles test units from an
+explicit list; adding the GEDCOM unit to that list fixed the missing-DCU
+failure. The final Windows run passed 349 DUnit and 59 golden tests, and
+`build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import was run.
+Processing and parsing now finish before the first target append/edit, unlike
+the old interleaved parse-and-write sequence. Parse, source-resolution and
+other callback failures can therefore leave a different dataset state or
+occur in a different order; complete exception-state equivalence,
+transactionality and asynchronous pipelining are not established.
+
+The later GEDCOM Phase-III family close in `gedein` also now packages one
+family's accumulated snapshots into `TAhnenGedcomPhase3Familie` before
+writing. Both the next-level-0 boundary and the `TRLR` tail call the same
+writer, which emits the reciprocal `tblEhen` rows, appends the family
+comment to each spouse when present, and derives `Indj`/`Indm` from the
+church or civil year as before. Empty event values continue to overwrite
+their destination fields. The test-only field-by-field oracle and the new
+writer are compared across all 22 marriage fields and both spouse comments;
+coverage includes reciprocal keys, civil-date index fallback and an
+incomplete family.
+
+The Phase-III writer retains the old swallowed person-`Post` exception and
+the marriage-table post behavior. The parser currently initializes
+`famkom` to empty and does not populate it, so its comment append remains
+inactive in the existing flow. Packing the family before any target writes
+changes possible dataset-event and failure ordering; this is not full
+callback/error-state equivalence or a transaction. The synthetic test run
+passed 351 DUnit and 59 golden tests, and `build.cmd` rebuilt the Delphi 9
+application. No live GEDCOM import was performed.
+
+The Phase-I GEDCOM `@REPO` and `@NOTE` branches in `gedein` now collect one
+`TAhnenGedcomTextDatensatz` before appending it through the shared writer.
+Repository identifiers retain the legacy closing `@`; repository
+continuations retain their trimmed, 100-character slice and CRLF prefix.
+Notes retain the inline text in both fields and append continuation slices
+only to `Inh2`, without adding separators. UTF conversion and `rdflag` remain
+at the original reads. Synthetic Paradox tests compare the old field mapping
+with the record writer for multiline repository data and note continuations.
+
+The initial Windows run passed 353 DUnit and 59 golden tests, and
+`build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import was run.
+Unlike the former interleaved sequence, target `Append` now occurs after the
+continuation loop, so read/conversion failure and dataset-event timing can
+leave different state; full exception-state equivalence and transactionality
+are not claimed.
+
+The `0 @ INDI` start in `gedein` now packages the external GEDCOM number,
+internal person number and initial person defaults into one
+`TAhnenGedcomPersonStart`. Its writer emits the `tblGedcomHeader` mapping and
+prepares the initial `tblPersonen` row as one per-person transfer. The legacy
+`StrToInt` still runs after header `Append`, and the person `Post` remains in
+the caller's swallowed-exception block. Synthetic old/new Paradox tests
+compare all mapped fields and check invalid-number insert state and a failed
+person `Post`. `tests.cmd` passed 356 DUnit and 59 golden tests;
+`build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import was run.
+Record assembly precedes the first target mutation; only failures during that
+assembly (for example allocation failure) can occur earlier than before.
+
+The Phase-I extended-location branch (`0 @ _LOC`) now reads each place into
+one `TAhnenGedcomErweiterterOrt`, including presence flags for the six
+optional fields. The original tag checks and positional slices remain; absent
+tags leave existing values unchanged, while found records still update and
+missing records are appended. UTF conversion and `rdflag` remain at their
+existing reads. Synthetic old/new Paradox tests cover all fields on insert
+and a partial update that preserves unspecified values.
+
+The target `FindKey`/`Edit`/`Append` now follows the bounded continuation
+read, rather than preceding it. A read or conversion failure therefore no
+longer leaves a target row in edit/insert state; callback and failure-state
+ordering is not fully equivalent. `tests.cmd` passed 358 DUnit and 59 golden
+tests, and `build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import
+was run.
+
+The Phase-I `0 @S` source-title transfer in `gedein_5` now buffers one
+`TAhnenGedcomQuellentitelDatensatz` and publishes it at the next level-0
+boundary or the Phase-I tail. The legacy `tit` index, title lookup, exact tag
+matching and slices, date-range handling, and `NOTE`/`CONC`/`CONT`/`AUTH`
+memo concatenation remain unchanged. Missing tags preserve existing fields;
+an existing title with no recognized child tags is not posted, while a new
+title is still created. Synthetic old/new Paradox tests cover every mapped
+field, a new title with no extra tags, partial updates, and single-post/no-post
+behavior. `tests.cmd` passed 362 DUnit and 59 golden tests; `build.cmd`
+rebuilt the Delphi 9 application. No live GEDCOM import was run.
+
+The previous code could append or post the title table once per recognized
+line; publication now occurs once after the complete source record. A read,
+conversion or later dataset callback failure can therefore leave different
+intermediate state or ordering. This does not claim complete exception-state
+equivalence, transactionality, live-import safety or asynchronous pipelining.
+
+The Phase-I `0 @P` transfer in `gedein_5` now buffers one
+`TAhnenGedcomReferenzortDatensatz` and writes it at the next level-0 boundary
+or Phase-I tail. The existing `Repso2` place-name resolution and `ort_` lookup
+remain in the parser; exact tag matching and slices for abbreviation,
+coordinates, administrative fields, postal-code variants, Maidenhead and
+government fields are retained. Missing child tags preserve existing values,
+and a new place is still created even when no recognized optional tags occur.
+Synthetic old/new Paradox tests cover all mapped fields, postal-tag precedence,
+partial updates and an empty-detail new place, including exactly one post for
+an updated/created place and no post for an unchanged existing place.
+`tests.cmd` passed 373 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application. No live GEDCOM import was run.
+
+The old path could post once for each recognized child tag; it now publishes
+once per place record. The active-record guard also prevents the global `PL`
+mode from applying place tags outside the current `0 @P` block. Mapping-table
+updates still occur before the place write, so read, callback and error
+ordering is not fully equivalent. This is not a transaction, live-import
+safety or asynchronous-pipelining guarantee.
+
+The Phase-I `0 @N` note-object path now buffers one note's identifier,
+number, old identifier and contiguous `1 CONT` text, then publishes at the
+next level-0 boundary or Phase-I tail. New notes are still created without
+continuations; existing notes without continuations are not posted. The exact
+legacy CRLF prefix and `Copy` offset are preserved. Synthetic old/new
+`TClientDataSet` tests cover new and existing notes, multiple continuations,
+field retention, and one-post/no-post behavior. `tests.cmd` passed 373 DUnit
+and 59 golden tests; `build.cmd` rebuilt the Delphi 9 application. No live
+GEDCOM import was run.
+
+The separate `1 NOTE @N` and `2 NOTE @N` reference registrations remain
+unchanged. A pending note is flushed before note, source or place-reference
+lookups that use the shared `Repso2` index. A later `1 CONT` after such a
+flush still follows the legacy cursor-based write path, as does the existing
+global `0note` mode outside a pending note buffer. Writes now occur later than
+the original per-line posts, so intermediate callback/error state is not
+equivalent; this is not transactionality, live-import safety or asynchronous
+pipelining.
+
+The active Phase-II `0 @ INDI` start in `gedein_5` now packages the initial
+person number, zeroed parent numbers and `Lebt='n'` in one
+`TAhnenGedcomPhase2PersonStart`. Its writer retains the legacy singleton
+`Edit` versus `Append` choice and intentionally leaves the dataset in its
+original edit/insert state for subsequent GEDCOM tags. Synthetic Paradox tests
+compare new-row, singleton-edit and append-after-existing states and values.
+`tests.cmd` passed 373 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application. No live GEDCOM import was run.
+
+This only moves the initial values into a per-person record object. Later
+Phase-II tags still assign fields directly to the active dataset row; this is
+not full person-record buffering or error/callback equivalence.
+
+The active Phase-II person accumulates its email, telephone and web address
+in one `TAhnenGedcomPersonKontakt`. The legacy `2 EMAIL`, `1 EMAIL`,
+`1 EMA`, `1/2 PHON`, `1 URL` and `1 WWW` slices and last-value-wins behavior
+are retained. Presence flags make this a partial update: omitted fields remain
+unchanged, including when the singleton first person is edited. The contact
+record is written before the next `0 @ INDI` initialization or Phase-III
+transition; its buffer is reset for each person. Synthetic Paradox tests
+compare the previous line-by-line mapping and cover tag precedence, telephone
+truncation, omitted values and per-person isolation.
+
+Writing is delayed until the person boundary, so field errors and dataset
+callbacks can occur later and in a different order than before. The helper
+does not post the person row, buffer the whole person or tenant, and does not
+provide transactionality, live-import safety or asynchronous processing.
+No live GEDCOM import was run.
+
+The same active person now accumulates postal fields in
+`TAhnenGedcomPersonAdresse`. The existing `ADR1`, `ADR2`, `ADR3`, `ADR4`,
+`ADR5`, `CITY` and `POST` recognition order and mappings remain, including
+the current `AHNENWIN 4` condition: `ADR3` maps to `PLZ` for that format and
+to `Adrzus` otherwise; `ADR4`/`ADR5` only map to `Ort` for that format.
+`CITY` and `POST` override earlier `Ort` and `PLZ` values, respectively.
+Presence flags preserve omitted target fields. Synthetic Paradox tests compare
+the old line-by-line mapping for both format branches, precedence, partial
+updates and per-person isolation.
+
+The address buffer shares the contact record's person-boundary flush and is
+reset for each `0 @ INDI`. The existing `1 ADDR` global marker remains
+unchanged. Writes are delayed until the boundary; dataset callback/error
+ordering is therefore not equivalent, and no transactionality or live-import
+safety is claimed. No live GEDCOM import was run.
+
+The active Phase-II `1 SOUR @...@` branch still resolves the reference through
+`Repso2` index `ih` at the original point in parsing, then accumulates the
+resolved text in one `TAhnenGedcomPersonQuelle`. Existing substring-based
+duplicate detection, empty-lookup behavior, trimming and `"; "` separator are
+preserved, including the initial value for an edited singleton person. Only
+the person `Quelle` assignment is deferred to the same person boundary;
+`2 SOUR @...@` event-source handling remains in `sour`. Synthetic Paradox
+tests compare the aggregation against the former field-by-field code for
+duplicates, substring matches, empty values, initial values and person
+isolation. They do not independently validate source-reference resolution.
+`tests.cmd` passed 386 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application.
+
+Deferring this field write changes dataset callback/error timing and does not
+provide a transaction or live-import guarantee. No live GEDCOM import was run.
+
+For active Phase-II `2 SOUR @...@` references, the source lookup still happens
+through `Repso2` index `ih` at the parser's original point. The resolved text
+is accumulated separately in the person's birth, baptism, death or burial
+source field, according to the existing `BIRT`/`BAPT`/`DEAT`/`BURI` state.
+Substring duplicate detection, empty-lookup behavior and `"; "` appending are
+preserved. Changed fields are written with the other person buffers at the
+next-person or Phase-III boundary. Synthetic Paradox tests compare the old
+field-by-field behavior, verify all four target mappings, per-event isolation,
+duplicates, substring matches, empty values and per-person reset.
+`tests.cmd` passed 390 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application.
+
+This only covers `2 SOUR` references handled by `sour`; plain-text source
+values and other event/source paths are unchanged. Deferred field writes change
+dataset callback/error timing and do not provide transactionality or
+live-import safety. Source lookup itself is not independently validated; no
+live GEDCOM import was run.
+
+## Report ownership refactoring
+
+The preview's overview-font handler delegates report font and band changes to
+`TForm15.SetzeUebersichtsschrift`. The FOKO print handler delegates its report
+label setup to `TForm23.SetzeFokoSpaltenbeschriftungen`. Both retain the
+existing assignment order and behavior; the QuickReport preview remains
+unimplemented. `TestListenvorschau` checks the resulting font and band state
+and invokes the FOKO print handler against streamed forms. Further cross-form
+and data-module field clusters remain; this is not a complete
+application-wide refactoring.
+
+The OFB setup cluster in `TForm3.ofb2` now delegates the pre-prompt memo hide,
+report-header setup, and dataset binding to `TForm15.VersteckeOFBBerichtsmemo`,
+`TForm15.BereiteOFBBerichtskopfVor`, and
+`TForm15.BindeOFBBerichtsdaten`. The output dataset is still opened between
+header setup and binding, preserving the original ordering. Focused coverage
+verifies the header, visibility, column layout, dataset and field bindings.
+
+The corresponding `TForm3.ofb3` cluster uses the same report-owned methods.
+The pre-dialog memo change, ignored dialog result, fixed `OFB` caption, and
+dataset-open ordering remain unchanged. `ofb3` disables `AutoSize`, whereas
+`ofb2` disables `AutoStretch`; the explicit text-sizing mode preserves this
+distinction. `TestListenvorschau` checks both modes with synthetic datasets.
+`tests.cmd` passed 297 DUnit and 49 golden tests. These tests do not execute
+the complete OFB workflow or its native title dialog.
+
+The Spitzen-/Basisahnen composition port now delegates report control setup
+and final font sizing to `TForm15.BereiteSpitzbasisBerichtVor` and
+`TForm15.FinalisiereSpitzbasisBericht`. The service still prepares the report
+before opening its data and finalizes it afterwards. An empty subtitle leaves
+the previous caption intact, while whitespace is applied. The arguments are
+evaluated before the form method runs, rather than reading global values at
+each former assignment; reentrant changes and exceptional cases are not
+covered by this refactoring.
+
+`TestSpitzbasisDruck` checks both heading variants, bindings, layout, subtitle
+handling and final font sizes on a streamed form with a synthetic dataset.
+`tests.cmd` passed 298 DUnit and 49 golden tests, and `build.cmd` succeeded
+with Delphi 9. The full live Spitzen-/Basisahnen report and printing workflow
+were not tested; QuickReport preview remains unimplemented.
+
+The name and place register paths (`TForm3.NList` and `OList`) now share
+`TForm15.BindeRegisterdaten` and `RichteRegisterberichtEin`. The dataset is
+still bound before it is opened; the layout is applied afterwards. Their
+different column widths and the case-sensitive `fahren von` heading rule
+remain distinct. The two-column setting now precedes the preview-control
+visibility changes; reentrant callbacks and intermediate failure states were
+not tested.
+
+`TestListenvorschau` checks the bindings and both register layouts on a
+streamed form with an inactive synthetic dataset, including heading-rule
+and reuse cases. `tests.cmd` passed 300 DUnit and 49 golden tests, and
+`build.cmd` succeeded with Delphi 9. The full register workflows and printing
+were not tested; QuickReport preview remains unimplemented. Static declaration
+and event checks reported zero discrepancies. `streamcheck.cmd` reported
+48 of 49 checks successful: the unchanged `TBearbeitenFrame` has 73 components
+but its check expects 75. Earlier commit `b2acddc9` removed two file-list
+controls without updating that expectation; the report form streamed.
+
+StreamCheck now uses an explicitly empty isolated directory, runs as a
+console application and streams forms without their production create/destroy
+events. It checks the main form's data-module binding and that datasets remain
+closed at the checks; this is not a production startup test. The actual
+wrapper passed 49 checks in an isolated source copy; an intentionally wrong
+frame count returned exit code 1, and a missing argument returned 2.
+
+The descendant-list setup in `TForm19.nachf` delegates memo preparation and
+report layout to `TForm15.BereiteNachfahrenlistenMemoVor` and
+`RichteNachfahrenlisteEin`. Dataset opening, positioning, report-dataset
+assignment, `QRDefault`, the later open, preview controls and page columns
+remain at their original call sites. Both memo clears are retained. Empty or
+whitespace-only subtitles preserve the existing caption; a nonempty subtitle
+is assigned without trimming. Arguments are evaluated before each extracted
+method runs instead of at the former individual assignments; reentrant changes
+and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks memo preparation, layout, bindings and subtitle
+handling on streamed forms with an inactive synthetic dataset. In an isolated
+source and fixture copy, `tests.cmd` passed 302 DUnit and 49 golden tests, and
+`build.cmd` succeeded with Delphi 9. The golden tenant used a private temporary
+directory, with a calculated maximum path length of 72 characters. Declaration
+and event checks found no discrepancies. The complete live descendant-list
+and printing workflow was not tested; QuickReport preview remains unimplemented.
+
+The name-register, place-register and descendant-list paths now delegate
+their identical preview-control setup to
+`TForm16.ZeigeListenschriftUndWerkzeuge`. It shows the font label and button,
+then reuses `ZeigeListenwerkzeuge` for the two speed buttons in the original
+order. Other controls, including the paper-size button, are left unchanged.
+The global form is now read once per call rather than once per assignment;
+reentrant form replacement and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks visibility, unchanged enabled states and reuse
+on a streamed preview form. In an isolated source and fixture copy,
+`tests.cmd` passed 303 DUnit and 49 golden tests, and `build.cmd` succeeded
+with Delphi 9. The golden tenant used a private temporary directory with a
+calculated maximum path length of 72 characters. Declaration and event
+checks found no discrepancies. The complete live register and descendant-list
+workflows and printing were not tested; QuickReport preview remains unimplemented.
+
+The duplicate-entry report setup in
+`TPersonenlistenAnsichtPort.BereiteBerichtVor` now delegates to
+`TForm15.RichteMehrfacheintraegeBerichtEin`. It retains the common list setup
+followed by the single-column layout, font and field adjustments, including
+the unconditional subtitle assignment and repeated dataset unbinding.
+Preview controls and the later dataset open remain in their prior positions.
+The global report form is now read once rather than for each assignment;
+reentrant form replacement and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks the resulting bindings and layout on a streamed
+form with an inactive synthetic dataset, including empty-subtitle reuse.
+In an isolated source and fixture copy, `tests.cmd` passed 304 DUnit and 49
+golden tests, and `build.cmd` succeeded with Delphi 9. The golden tenant used
+a private temporary directory with a calculated maximum path length of 72
+characters. Declaration and event checks found no discrepancies. The complete
+live duplicate-entry report and printing workflow was not tested; QuickReport
+preview remains unimplemented.
+
+The person-list composition now delegates grid preparation and individual
+person rows to `TBearbeitenFrame.BereitePersonenlistenRasterVor` and
+`ZeigeEinzelpersonen`. Preparation still applies to both list modes, while
+individual rows retain their name and number columns and become visible even
+when empty. The scan and progress sequence is unchanged. The frame is now
+resolved once per method call rather than for each grid assignment; reentrant
+replacement and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame's header, populated and empty
+rows, and visibility, restoring the prior grid state afterwards. In an
+isolated source and fixture copy, `tests.cmd` passed 304 DUnit and 50 golden
+tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant
+directory was at most 72 characters; its longest fixture file path was at
+most 83 characters. The complete live person-list workflow was not tested.
+
+The progress-label cluster now belongs to `TBearbeitenFrame`: `ZeigeFortschritt`
+retains the original show, zero, refresh and description-label order;
+`SetzeFortschrittswert` sets and refreshes the value; and
+`VerbergeFortschritt` hides the two labels in their original order.
+`TForm1.lab18ein` remains the existing entry point. The person-list and
+Spitzen-/Basisahnen ports use the frame methods without changing their value
+formatting or scan lifecycle. The frame is resolved once per grouped call and
+value arguments are evaluated before the method body; reentrant replacement
+and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the existing entry point, value and description,
+visibility, enabled states and reuse on the streamed frame, restoring its
+previous label state. In an isolated source and fixture copy, `tests.cmd`
+passed 304 DUnit and 51 golden tests, and `build.cmd` succeeded with Delphi 9.
+The private golden tenant directory was at most 72 characters and its longest
+fixture file path at most 83 characters. Declaration and event checks found no
+discrepancies. Live scan workflows and on-screen repaint timing were not tested.
+
+The Tiny-Tafel report setup in `TOKBottomDlg.sbtFertigClick` now delegates to
+`TForm15.BereiteTinyTafelBerichtVor`. The existing assignment order, low-level
+byte write, unmodified second data-field name and non-trimmed subtitle rule
+remain intact. Dataset opening, column count and preview-control changes stay
+at their original call sites. Form, dataset and title arguments are now
+resolved before the extracted method runs; reentrant changes and exceptional
+intermediate states were not tested. The meaning of the existing byte write
+was not independently verified.
+
+`TestListenvorschau` checks bindings and layout with an inactive synthetic
+dataset, including empty and whitespace-only subtitles and unchanged later
+preview settings. In an isolated source and fixture copy, `tests.cmd` passed
+305 DUnit and 51 golden tests, and `build.cmd` succeeded with Delphi 9. The
+private golden tenant directory was at most 72 characters and its longest
+fixture file path at most 83 characters. Declaration and event checks found no
+discrepancies. The full Tiny-Tafel workflow and printing were not tested;
+QuickReport preview remains unimplemented.
+
+The Familienblatt text-report layout in `TForm17.bbtFertigClick` now delegates
+to `TForm15.RichteFamilienblattTextberichtEin`. The report dataset is cleared,
+band heights and visibility are set, and both title labels are shown in the
+original order. An empty or whitespace-only subtitle preserves the previous
+caption; a nonempty subtitle is assigned without trimming. At that stage, memo
+preparation and copying, output-dataset operations, preview controls and page
+columns remained at their original call sites. Form and title arguments are
+resolved before the extracted method runs rather than at each former
+assignment; reentrant changes and exceptional intermediate states were not
+tested.
+
+`TestListenvorschau` checks layout and subtitle reuse on a streamed form with
+an inactive synthetic dataset, including untouched memo content, column count,
+text bindings and enabled states. In an isolated source and fixture copy,
+`tests.cmd` passed 306 DUnit and 51 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant directory was at most 72 characters
+and its longest fixture file path at most 83 characters. Declaration and event
+checks found no discrepancies. The complete live Familienblatt text-report
+workflow and printing were not tested; QuickReport preview remains unimplemented.
+
+The preceding Familienblatt text-memo preparation now delegates to
+`TForm15.BereiteFamilienblattTextmemoVor`. It shows the memo, sets its left
+position, width and font size, and clears its lines in the original order.
+Unlike descendant-list preparation, it leaves `Enabled` unchanged. The
+`QRDefault` call, dataset opening and row-copy loop remain in place. The
+global form is resolved once, and width and font-size arguments are evaluated
+before the method begins; reentrant changes and exceptional intermediate
+states were not tested.
+
+`TestListenvorschau` checks memo preparation and reuse on a streamed form,
+including unchanged enabled state, report binding, band height and page
+columns. In an isolated source and fixture copy, `tests.cmd` passed 307 DUnit
+and 51 golden tests, and `build.cmd` succeeded with Delphi 9. The private
+golden tenant directory was at most 72 characters and its longest fixture
+file path at most 83 characters. Declaration and event checks found no
+discrepancies. The complete live Familienblatt text-report workflow and
+printing were not tested; QuickReport preview remains unimplemented.
+
+The Familienblatt text-report path now reuses the existing
+`TForm16.BereiteFamilienblattVorschauVor` for its five preview-control
+visibility changes, in their original order. Output-dataset opening still
+precedes them; the report column assignment and preview-form `Show` still
+follow. The global preview form is now resolved once for the grouped call;
+reentrant form replacement and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks the existing method on a streamed preview form,
+including visibility, unchanged enabled states and reuse. In an isolated
+source and fixture copy, `tests.cmd` passed 308 DUnit and 51 golden tests,
+and `build.cmd` succeeded with Delphi 9. The private golden tenant directory
+was at most 72 characters and its longest fixture file path at most 83
+characters. Declaration and event checks found no discrepancies. The test
+does not execute the full live Familienblatt text-report path or printing;
+QuickReport preview remains unimplemented.
+
+The report-layout cluster in `TForm1.Vorlist` now delegates to
+`TForm15.RichteVorfahrenlisteEin`. It retains the original label and band
+heights, visibility and stretching settings, and title assignment order.
+The intermediate heading from the details frame is still assigned and later
+replaced with `Vorfahren` at the original call site. Empty or whitespace-only
+subtitles preserve the previous caption; nonempty subtitles remain untrimmed.
+Dataset binding, `QRDefault`, reopening, preview controls and final report
+settings remain in place. Form and title arguments are resolved before the
+extracted method runs; reentrant changes and exceptional intermediate states
+were not tested.
+
+`TestListenvorschau` checks layout and subtitle reuse on a streamed form with
+an inactive synthetic dataset, including untouched memo content, column
+count, bindings and enabled states. In an isolated source and fixture copy,
+`tests.cmd` passed 309 DUnit and 51 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant directory was at most 72 characters
+and its longest fixture file path at most 83 characters. Declaration and event
+checks found no discrepancies. The complete live ancestor-list workflow and
+printing were not tested; QuickReport preview remains unimplemented.
+
+The ancestor-list parameter setup in `TForm1.Listen` and `TForm1.Vorlist`
+now uses `TForm19.ZeigeKekNummernEingabe` for the shared control visibility
+and positions. `BereiteVorfahrenlistenLayoutVor` applies the three
+`Vorlist`-specific panel assignments first; the different panel dimensions in
+`Listen` remain at their original call site. Assignment order is unchanged.
+The global dialog is resolved once per grouped call; reentrant replacement
+and exceptional intermediate states were not tested.
+
+`TestSmoke` checks the streamed dialog's controls, preserved text and enabled
+states, unrelated controls, distinct panel dimensions and reuse. In an
+isolated source and fixture copy, `tests.cmd` passed 310 DUnit and 51 golden
+tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant path
+was bounded at 71 characters and its longest fixture path at 83 characters.
+Declaration and event checks found no discrepancies. The test does not show
+the modal dialog or execute the complete live list workflow.
+
+The shared ancestor-list caption, choices and non-marital-option visibility
+now belong to `TForm19.BereiteVorfahrenlistenAuswahlVor`.
+`RichteVorfahrenlistenFuerListenEin` adds the original `Listen`-specific
+visibility and panel layout before reusing the Kekule controls setup.
+`Vorlist` applies only the shared selection setup in its original conditional
+branch and retains its separate layout. The global dialog is resolved once
+per grouped call; reentrant replacement and exceptional intermediate states
+were not tested.
+
+`TestSmoke` checks both setups on a streamed form, including choice order,
+repeated preparation, distinct panel settings, checkbox state and unchanged
+input text. In an isolated source and fixture copy, `tests.cmd` passed 312
+DUnit and 51 golden tests, and `build.cmd` succeeded with Delphi 9. The private
+golden tenant path was bounded at 71 characters and its longest fixture path
+at 83 characters. Declaration and event checks found no discrepancies. The
+modal dialog and complete live list workflows were not exercised.
+
+The descendant-list setup in `TForm1.Listen` now delegates to
+`TForm19.RichteNachfahrenlistenFuerListenEin`, preserving the caption,
+choices, checkbox visibility, panel dimensions and Kekule-control hiding in
+their original order. The initial options-panel hide and the surrounding
+mode selection and modal-dialog handling remain at the call site. The global
+dialog is resolved once for the grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestSmoke` checks the streamed dialog after switching from the ancestor
+setup, including repeat preparation, preserved text, checked and enabled
+states, and unrelated controls. In an isolated source and fixture copy,
+`tests.cmd` passed 313 DUnit and 51 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant path, including its trailing
+separator, was bounded at 72 characters and its longest fixture path at 83
+characters. Declaration and event checks found no discrepancies. The modal
+dialog and complete live descendant-list workflow were not exercised.
+
+The browser-control setup for the Christian name-day and HTML family-sheet
+paths now belongs to `TForm10.BereiteNamenstageVor` and
+`TForm10.BereiteFamilienblattHTMLVor`. The methods retain their differing
+visibility values and assignment orders; the family-sheet method leaves the
+caption unchanged. File generation and browser navigation remain in the
+original callers. The global form is resolved once per grouped call;
+reentrant replacement and exceptional intermediate states were not tested.
+
+`TestSmoke` checks the streamed browser form's two states and reuse, including
+preserved text, enabled states, caption and dimensions. In an isolated source
+and fixture copy, `tests.cmd` passed 314 DUnit and 51 golden tests, and
+`build.cmd` succeeded with Delphi 9. The private golden tenant path, including
+its trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+The test does not navigate the browser or execute the live output workflows.
+
+The ancestor-list preview controls now belong to
+`TForm16.BereiteVorfahrenlistenVorschauVor`. It reuses the existing preview
+standard for the first two visibility assignments and retains the following
+two assignments in their original order. Dataset opening still precedes the
+call; the report column and title assignments still follow it. The global
+preview form is resolved once for the grouped call; reentrant replacement
+and exceptional intermediate states were not tested.
+
+`TestListenvorschau` checks the streamed preview form's visibility, unchanged
+enabled states, unrelated controls and reuse. In an isolated source and
+fixture copy, `tests.cmd` passed 315 DUnit and 51 golden tests, and `build.cmd`
+succeeded with Delphi 9. The private golden tenant path, including its
+trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+The live ancestor-list workflow and printing were not tested; QuickReport
+preview remains unimplemented.
+
+The Tiny-Tafel preview-control changes now belong to
+`TForm16.VerbergeTinyTafelVorschauwerkzeuge` and
+`TForm16.ZeigeTinyTafelVorschauwerkzeuge`. They retain their original order
+around the report changes: the latter shows only two of the three controls,
+leaving `sbtWert1` hidden. It does not restore prior visibility or introduce
+exception cleanup. The global preview form is resolved once per grouped
+call; reentrant replacement and exceptional intermediate states were not
+tested.
+
+`TestListenvorschau` checks both phases on the streamed form, including the
+hidden control, unchanged enabled states, unrelated controls and reuse. In an
+isolated source and fixture copy, `tests.cmd` passed 316 DUnit and 51 golden
+tests, and `build.cmd` succeeded with Delphi 9. The private golden tenant path,
+including its trailing separator, was bounded at 72 characters and its longest
+fixture path at 83 characters. Declaration and event checks found no
+discrepancies. The live Tiny-Tafel workflow and printing were not tested;
+QuickReport preview remains unimplemented.
+
+The two GEDCOM-writing progress initializations now belong to
+`TBearbeitenFrame.ZeigeGedcomSchreibfortschritt`. The callers retain their
+distinct initial values (`0 %` and one space), the surrounding dialog and
+dataset operations, and the original visibility, caption and refresh order.
+The global form and frame are resolved once per grouped call; reentrant
+replacement and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks both values, unchanged enabled states and an
+unrelated caption, and repeated use of the streamed frame. In an isolated
+source and fixture copy, `tests.cmd` passed 316 DUnit and 52 golden tests, and
+`build.cmd` succeeded with Delphi 9. The private golden tenant path, including
+its trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+Live GEDCOM workflows and repaint timing were not tested.
+
+The four matching GEDCOM-reading progress initializations now delegate to
+`TBearbeitenFrame.ZeigeGedcomLesefortschritt`. The frame shares the ordered
+visibility, caption and refresh operations with the existing writing setup;
+the reading description retains its two trailing spaces. Surrounding file,
+dialog and dataset operations remain in place. The global form and frame are
+resolved once per grouped call; reentrant replacement and exceptional
+intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame's reading state, unchanged
+enabled states and an unrelated caption, repeated use, and switching between
+reading and writing. In an isolated source and fixture copy, `tests.cmd`
+passed 316 DUnit and 53 golden tests, and `build.cmd` succeeded with Delphi 9.
+The private golden tenant path, including its trailing separator, was bounded
+at 72 characters and its longest fixture path at 83 characters. Declaration
+and event checks found no discrepancies. Live GEDCOM workflows and repaint
+timing were not tested.
+
+Three GEDCOM preparation paths and one checking path now delegate their
+description-label setup to `TBearbeitenFrame.ZeigeFortschrittsbeschreibung`.
+The original captions, including the checking caption's trailing space, and
+the visibility, caption and refresh order remain unchanged. The existing
+GEDCOM reading and writing setup reuses the same method. The global form and
+frame are resolved once per grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks both descriptions, an empty description, reuse,
+and preservation of the progress value's caption, visibility and enabled
+state, as well as an unrelated caption. In an isolated source and fixture copy,
+`tests.cmd` passed 316 DUnit and 54 golden tests, and `build.cmd` succeeded
+with Delphi 9. The private golden tenant path, including its trailing separator,
+was bounded at 72 characters and its longest fixture path at 83 characters.
+Declaration and event checks found no discrepancies. Live GEDCOM workflows
+and repaint timing were not tested.
+
+The two OFB report paths now delegate their creation-status setup to
+`TBearbeitenFrame.ZeigeOFBErstellung`. Unlike the GEDCOM description setup,
+it assigns the caption before showing the label, then refreshes it. The
+callers still refresh the main form afterward. The global form and frame are
+resolved once per grouped call; reentrant replacement and exceptional
+intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame with the label initially
+hidden and already visible, repeated use, and preservation of the progress
+value, enabled states and an unrelated caption. In an isolated source and
+fixture copy, `tests.cmd` passed 316 DUnit and 55 golden tests, and `build.cmd`
+succeeded with Delphi 9. The private golden tenant path, including its
+trailing separator, was bounded at 72 characters and its longest fixture path
+at 83 characters. Declaration and event checks found no discrepancies.
+Live OFB workflows, printing and repaint timing were not tested.
+
+The FOKO creation handler now delegates its initial progress captions to
+`TBearbeitenFrame.SetzeFOKOStartanzeige` and its loop updates to the existing
+`SetzeFortschrittswert`. The initial description retains seven trailing
+spaces and neither method changes visibility. `Form1.lab18ein`, the progress
+calculation and the later hide operations remain in place. The global form
+and frame are resolved once per grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame while hidden and after
+`lab18ein`, a progress update, repeated setup, unchanged enabled states and
+an unrelated caption. In an isolated source and fixture copy, `tests.cmd`
+passed 316 DUnit and 56 golden tests, and `build.cmd` succeeded with Delphi 9.
+The private golden tenant path, including its trailing separator, was bounded
+at 72 characters and its longest fixture path at 83 characters. Declaration
+and event checks found no discrepancies. The live FOKO creation workflow and
+repaint timing were not tested.
+
+Tiny-Tafel progress now delegates its setup to
+`TBearbeitenFrame.ZeigeTinyTafelFortschritt`, sets the description before
+reusing `ZeigeFortschritt` (previously reached through `Form1.lab18ein`), and
+uses the existing frame methods for updates and hiding. The `div 2`
+calculation and dataset operations remain in the handler; hiding has not been
+moved into exception cleanup. The global form and frame are resolved once per
+grouped call; reentrant replacement and exceptional intermediate states were
+not tested.
+
+`TestPersonenTabsHost` checks setup, a progress update, hiding and reuse on
+the streamed frame, including unchanged enabled states and an unrelated
+caption. In an isolated source and fixture copy, `tests.cmd` passed 316 DUnit
+and 57 golden tests, and `build.cmd` succeeded with Delphi 9. The private
+golden tenant path, including its trailing separator, was bounded at 72
+characters and its longest fixture path at 83 characters. Declaration and
+event checks found no discrepancies. The live Tiny-Tafel workflow, printing
+and repaint timing were not tested.
+
+The OSB import's progress setup now delegates to
+`TBearbeitenFrame.ZeigeOSBLeseFortschritt`, reusing the ordered frame setup
+and retaining the description's ten trailing spaces. Loop updates use
+`SetzeFortschrittswert`; the percentage calculation and later `Hide` calls
+remain in the handler, without new error cleanup or a zero-denominator guard.
+The global form and frame are resolved once per grouped call; reentrant
+replacement and exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks setup, a progress update and reuse on the
+streamed frame, including unchanged enabled states and an unrelated caption.
+In an isolated source and fixture copy, `tests.cmd` passed 316 DUnit and 58
+golden tests, and `build.cmd` succeeded with Delphi 9. The private golden
+tenant path, including its trailing separator, was bounded at 72 characters
+and its longest fixture path at 83 characters. Declaration and event checks
+found no discrepancies. Live OSB import and repaint timing were not tested.
+
+The AHNEN-DOS import now delegates its initial progress captions to
+`TBearbeitenFrame.SetzeAhnenDOSStartanzeige` and loop updates to
+`SetzeFortschrittswert`. The setup retains both refreshes of the description,
+including the one before its caption changes, and its nine trailing spaces.
+It does not change visibility. The subsequent `Form1.lab18ein` still changes
+the initial `0 %` to `0`; the calculation and later hide calls remain in the
+handler. No zero-denominator guard or exception cleanup was added. The global
+form and frame are resolved once per grouped call; reentrant replacement and
+exceptional intermediate states were not tested.
+
+`TestPersonenTabsHost` checks the streamed frame while hidden, the subsequent
+`lab18ein` reset, a progress update and repeated setup, including unchanged
+enabled states and an unrelated caption. In an isolated source and fixture
+copy, `tests.cmd` passed 316 DUnit and 59 golden tests, and `build.cmd`
+succeeded with Delphi 9. The private golden tenant path, including its
+trailing separator, was bounded at 72 characters and its longest fixture
+path at 83 characters. Declaration and event checks found no discrepancies.
+Live AHNEN-DOS import and repaint timing were not tested.
+
+The Familienblatt text-report transfer now reads the complete output dataset
+into a temporary list before the report form appends the lines. There is no
+text transformation. Existing text, empty and null values, whitespace,
+embedded line breaks, row order and the read-error prefix were checked
+against the extracted original loop with synthetic datasets. A separate
+output-error comparison preserved the exception and displayed prefix, but
+exposed an intentional timing difference: the old source cursor remained on
+the second row, while the buffered version had already reached EOF. Reentrant
+callbacks can therefore observe different cursor and memo states; global form
+and field references are captured once, and the complete text also consumes
+additional memory. No general callback or exceptional-state equivalence is
+claimed.
+
+The original-loop comparison passed 319 DUnit tests; after the change,
+`tests.cmd` passed 320 DUnit and 59 golden tests. `build.cmd` succeeded with
+Delphi 9, and declaration and event checks found no discrepancies. The
+comparison uses synthetic `TClientDataSet` rows and the streamed report form;
+it does not execute the full live Familienblatt workflow or printing.
+
 ## MVVM-Fortschritt: Berichtspfade im Hauptfenster
 
 **Berichtsschnitt 1 – Listenvorschau:** `TForm1.druck` und `QRDefault` sind
@@ -851,3 +1677,12 @@ Adressdokumentation erhalten.
   tabs=0, shy=0; Docs: BOM+CRLF)
 - `tests.cmd` -> alle Tests gruen
 - `svn commit` mit exakt den geaenderten Dateien (nie `chunk8_dump2.txt`)
+
+## Delphi fpPDF export: text and vector graphics (2026-12-15)
+
+- **Decision and source:** The Delphi 9-compatible fpPDF port remains the PDF backend; SynPDF and a custom minimal writer are not used. Its source and redistribution terms are documented in `Compat\fpPDF\LIZENZ-HINWEIS.txt`. Font embedding/subsetting and the font-cache paths remain stubs.
+- **Rendering pipeline:** `Compat\WPPDF\WPPDFR2.pas` records each page into an Enhanced Metafile instead of rasterizing the entire page. `Compat\WPPDF\WPPDFVectorRenderer.pas` translates supported EMF records into PDF text and vector drawing operations. Text remains PDF text; lines, rectangles, rounded rectangles and ellipses remain vector graphics. `StretchBlt` and `StretchDIBits` records are extracted as individual JPEG images and embedded separately. The renderer rejects transformed source bitmaps it cannot represent, rather than silently treating them as correctly placed images.
+- **Scope:** This change covers the `TWPPDFPrinter` graphics export used by `TForm13`. It does not claim that every EMF record, font, clipping mode, or raster operation is supported. Text is restricted to the renderer's WinAnsi-compatible path; font embedding is not provided. The separate `TForm16` preview PDF placeholder is not implemented by this change.
+- **Tests:** `Tests\TestFpPdf.pas` verifies PDF output with text, a line, rectangle, ellipse, multiple pages and separately embedded image data. The initial `tests.cmd` run passed **293 DUnit tests and 49 golden tests**; `build.cmd` succeeded.
+- **Visual verification:** The earlier visual audit applied to the previous renderer and does not validate this Enhanced-Metafile pipeline. Re-render and inspect representative output before making visual-fidelity claims. No byte-for-byte or visual parity with the licensed WPPDF original is claimed; its DLL is unavailable.
+- **Existing fpPDF license notice:** `Compat\fpPDF\LIZENZ-HINWEIS.txt` records the FPC 3.2.2 `fcl-pdf` source and LGPL terms. Keep that notice and the ported source together when distributing the application.

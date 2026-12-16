@@ -23,6 +23,12 @@ unit WPPDFR2;
     StartPage          (vmt+4C, called 005731B9 with 5 params)
     EndDoc / FinishDoc (vmt+48=00538C98, vmt+54=00538D00)
 
+  PDF-Backend (Rekonstruktion):
+    Jede Seite wird als Enhanced Metafile aufgezeichnet. WPPDFVectorRenderer
+    schreibt Text und GDI-Grundformen als PDF-Text bzw. Vektoroperationen;
+    StretchDIBits-Bilddaten werden separat als JPEG eingebettet. Eine ganze
+    Seite wird nicht mehr gerastert.
+
   Dependency direction: WPPDFR2 references WPPDFR1, never the other way round.
 -------------------------------------------------------------------------------}
 
@@ -32,10 +38,23 @@ uses
   SysUtils, Graphics, Classes, WPPDFR1;
 
 type
+  { Eine fertige PDF-Seite: JPEG-Daten und die Pixelabmessungen der Bitmap. }
+  TWPPageMetafile = record
+    Data: TMetafile;
+    Width, Height: Integer;
+  end;
+
   TWPPDFPrinter = class(TWPCustomPDFExport)
   private
-    FCanvasBitmap: TBitmap;
+    FCanvasMetafile: TMetafile;
+    FMetafileCanvas: TMetafileCanvas;
+    FPages: array of TWPPageMetafile;
+    FCurrentPageWidth: Integer;
+    FCurrentPageHeight: Integer;
     function GetCanvas: TCanvas;
+    procedure ClearPages;
+    procedure CloseCurrentPage;
+    procedure BeginPageWithSize(AWidth, AHeight: Integer);
   public
     { 005731C4-5731CF (Unit13.WritePage), 005373F4: liefert die Zeichen-
       oberflaeche der laufenden PDF-Seite; Kompatibilitaet: TBitmap. }
@@ -44,35 +63,168 @@ type
       und drei vom Aufrufer gepushte Setups) beginnen. }
     procedure StartPage(AContentHeight, APageHeight: Integer;
       AStack3, AStack4, AStack5: Integer);
+    procedure StartPageSized(AWidth, AHeight: Integer);
+    procedure StartDocument; override;
+    procedure EndDoc; override;
+    procedure FinishDocument; override;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
   end;
 
 implementation
 
+uses
+  Windows, fpPDF, WPPDFVectorRenderer;
+
+const
+  { Die rekonstruierten Grafikroutinen rechnen mit Skalierungen, die ueber
+    eine A4-Seite hinausgehen koennen; die Zeichenflaeche wird daher
+    bewusst grosszuegig dimensioniert. }
+  PDF_CANVAS_WIDTH = 2400;
+  PDF_CANVAS_HEIGHT = 3200;
+
 constructor TWPPDFPrinter.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FCanvasBitmap := TBitmap.Create;
 end;
 
 destructor TWPPDFPrinter.Destroy;
 begin
-  FCanvasBitmap.Free;
+  FreeAndNil(FMetafileCanvas);
+  FreeAndNil(FCanvasMetafile);
+  ClearPages;
   inherited Destroy;
+end;
+
+procedure TWPPDFPrinter.ClearPages;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FPages) do
+    FPages[i].Data.Free;
+  SetLength(FPages, 0);
 end;
 
 function TWPPDFPrinter.GetCanvas: TCanvas;
 begin
-  Result := FCanvasBitmap.Canvas;
+  if not Assigned(FMetafileCanvas) then
+    raise Exception.Create('No PDF page is currently open.');
+  Result := FMetafileCanvas;
+end;
+
+procedure TWPPDFPrinter.StartDocument;
+begin
+  FreeAndNil(FMetafileCanvas);
+  FreeAndNil(FCanvasMetafile);
+  FCurrentPageWidth := 0;
+  FCurrentPageHeight := 0;
+  ClearPages;
 end;
 
 procedure TWPPDFPrinter.StartPage(AContentHeight, APageHeight: Integer;
   AStack3, AStack4, AStack5: Integer);
 begin
-  { Kompatibilitaet: im Original werden hier PDF-Seitengroesse und
-    Renderingmasstab ([vmt+4C] Aufruf in Unit13.WritePage 00573199)
-    gesetzt; die Shell-Klasse rendert nicht. }
+  BeginPageWithSize(PDF_CANVAS_WIDTH, PDF_CANVAS_HEIGHT);
+end;
+
+procedure TWPPDFPrinter.StartPageSized(AWidth, AHeight: Integer);
+begin
+  BeginPageWithSize(AWidth, AHeight);
+end;
+
+procedure TWPPDFPrinter.BeginPageWithSize(AWidth, AHeight: Integer);
+begin
+  if Assigned(FMetafileCanvas) then
+    raise Exception.Create('The previous PDF page has not been closed.');
+  if (AWidth < 1) or (AHeight < 1) or (AWidth > 10000) or (AHeight > 10000) then
+    raise Exception.Create('The PDF page dimensions are invalid.');
+  FCanvasMetafile := TMetafile.Create;
+  try
+    FCanvasMetafile.Width := AWidth;
+    FCanvasMetafile.Height := AHeight;
+    FMetafileCanvas := TMetafileCanvas.Create(FCanvasMetafile, 0);
+    SetMapMode(FMetafileCanvas.Handle, MM_ANISOTROPIC);
+    SetWindowOrgEx(FMetafileCanvas.Handle, 0, 0, nil);
+    SetWindowExtEx(FMetafileCanvas.Handle, AWidth, AHeight, nil);
+    SetViewportOrgEx(FMetafileCanvas.Handle, 0, 0, nil);
+    SetViewportExtEx(FMetafileCanvas.Handle, AWidth, AHeight, nil);
+    FMetafileCanvas.Pen.Color := clBlack;
+    FMetafileCanvas.Brush.Color := clWhite;
+    FCurrentPageWidth := AWidth;
+    FCurrentPageHeight := AHeight;
+  except
+    FreeAndNil(FMetafileCanvas);
+    FreeAndNil(FCanvasMetafile);
+    FCurrentPageWidth := 0;
+    FCurrentPageHeight := 0;
+    raise;
+  end;
+end;
+
+procedure TWPPDFPrinter.CloseCurrentPage;
+var
+  N: Integer;
+begin
+  if not Assigned(FMetafileCanvas) then
+    Exit;
+  FreeAndNil(FMetafileCanvas);
+  N := Length(FPages);
+  SetLength(FPages, N + 1);
+  FPages[N].Data := FCanvasMetafile;
+  FPages[N].Width := FCurrentPageWidth;
+  FPages[N].Height := FCurrentPageHeight;
+  FCanvasMetafile := nil;
+  FCurrentPageWidth := 0;
+  FCurrentPageHeight := 0;
+end;
+
+procedure TWPPDFPrinter.EndDoc;
+begin
+  { 00538C98 (vmt+48): finish the active vector-recorded page. }
+  CloseCurrentPage;
+end;
+
+procedure TWPPDFPrinter.FinishDocument;
+var
+  Doc: TPDFDocument;
+  Section: TPDFSection;
+  Page: TPDFPage;
+  Paper: TPDFPaper;
+  i: Integer;
+  OutName: string;
+begin
+  { 00538D00 (vmt+54): write vector content and embedded source images. }
+  CloseCurrentPage;
+  if Length(FPages) = 0 then
+    Exit;
+  OutName := Filename;
+  if OutName = '' then
+    OutName := 'output.pdf';
+  Doc := TPDFDocument.Create(nil);
+  try
+    Doc.Options := [poPageOriginAtTop, poNoEmbeddedFonts];
+    Doc.StartDocument;
+    Section := Doc.Sections.AddSection;
+    for i := 0 to High(FPages) do
+    begin
+      Page := Doc.Pages.AddPage;
+      Section.AddPage(Page);
+      Paper.W := FPages[i].Width;
+      Paper.H := FPages[i].Height;
+      Paper.Printable.T := 0;
+      Paper.Printable.L := 0;
+      Paper.Printable.R := 0;
+      Paper.Printable.B := 0;
+      Page.Paper := Paper;
+      Page.PaperType := ptCustom;
+      Page.UnitOfMeasure := uomPixels;
+      RenderMetafileToPDF(FPages[i].Data, Doc, Page);
+    end;
+    Doc.SaveToFile(OutName);
+  finally
+    Doc.Free;
+    ClearPages;
+  end;
 end;
 
 end.

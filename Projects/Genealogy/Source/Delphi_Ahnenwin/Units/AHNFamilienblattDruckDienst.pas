@@ -72,9 +72,9 @@ begin
   end;
 
   FAnsicht.BereiteBerichtVor;
-  FAnsicht.BereiteVorschauVor;
   FAnsicht.FinalisiereBerichtlayout;
   FAnsicht.LadeBilder;
+  FAnsicht.BereiteVorschauVor;
   Result := fbdeVorschauVorbereitet;
 end;
 

@@ -13,9 +13,12 @@ unit AHNZentralerBericht;
 interface
 
 uses
-  SysUtils, Classes, QuickRpt, QRCtrls, Forms, Controls, Grids, DB;
+  SysUtils, Classes, QuickRpt, QRCtrls, Forms, Controls, Grids, DB, Graphics;
 
 type
+  TOFBTextgroessenModus = (otmKeinAutoStretch, otmKeinAutoSize);
+  TRegisterBerichtsart = (rbaNamen, rbaOrte);
+
   TForm15 = class(TForm)
   published
     qrpWert1: TQuickRep; //2F0
@@ -52,7 +55,27 @@ type
     QRImage4: TQRImage; //36C
   public
     procedure SetzeBerichtstandard;
+    procedure SetzeUebersichtsschrift(AFont: TFont);
+    procedure VersteckeOFBBerichtsmemo;
+    procedure BereiteOFBBerichtskopfVor(const ATitel, AUeberschrift: string);
+    procedure BindeOFBBerichtsdaten(ADataSet: TDataSet;
+      ATextgroessenModus: TOFBTextgroessenModus);
+    procedure BereiteSpitzbasisBerichtVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string; ABasisAhnen: Boolean);
+    procedure FinalisiereSpitzbasisBericht;
+    procedure BindeRegisterdaten(ADataSet: TDataSet);
+    procedure RichteRegisterberichtEin(AArt: TRegisterBerichtsart;
+      const ABezug: string);
+    procedure BereiteNachfahrenlistenMemoVor(AMemoBreite, ASchriftgroesse: Integer);
+    procedure RichteNachfahrenlisteEin(ADataSet: TDataSet;
+      const AUeberschrift, ATitel, AUntertitel: string);
+    procedure RichteVorfahrenlisteEin(const AUeberschrift, ATitel,
+      AUntertitel: string);
     procedure RichteListenberichtEin(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
+    procedure RichteMehrfacheintraegeBerichtEin(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
+    procedure BereiteTinyTafelBerichtVor(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
     procedure BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
       const ATitel, AUntertitel: string);
@@ -60,9 +83,11 @@ type
     procedure SetzeGlobaleSucheKopf(const ATitel, AUntertitel: string);
     procedure SetzeQuellenlisteSpalten(ASpalten: Integer);
     procedure BereiteFamilienblattVor(const ATitel, AUntertitel: string);
+    procedure BereiteFamilienblattTextmemoVor(AMemoBreite, ASchriftgroesse: Integer);
+    procedure FuegeFamilienblattTextzeilenHinzu(AZeilen: TStrings);
+    procedure RichteFamilienblattTextberichtEin(const ATitel, AUntertitel: string);
     procedure FinalisiereFamilienblattLayout(AMemoBreite: Integer);
-    procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
-      AKind: string; ASuffix: Char);
+    procedure SetzeFamilienblattHauptbild(ABild: TGraphic);
   end;
 
 var
@@ -70,9 +95,221 @@ var
 
 implementation
 
-uses Graphics, Printers;
+uses Printers;
 
 {$R ..\Forms\ZentralerBericht.DFM}
+
+procedure TForm15.SetzeUebersichtsschrift(AFont: TFont);
+var
+  band: Integer;
+begin
+  qrbWert4.Height := 6 + Round(AFont.Size * AFont.PixelsPerInch / 72);
+  band := Round(qrbWert1.Height / 2) and $FF;
+  qrbWert3.Top := band;
+  qrbWert1.Height := 3 + band;
+  qrbWert3.Top := qrbWert1.Height - 3;
+  qrmWert1.Font := AFont;
+  qrlWert1.Font := AFont;
+  qrlWert2.Font := AFont;
+  qrsWert1.Font := AFont;
+  qrlWert1.Font.Size := 8;
+  qrlWert1.Font.Style := [];
+  qrlWert2.Font.Style := [];
+  qrsWert1.Font := AFont;
+  qrtWert1.Font := AFont;
+  qrtWert2.Font := AFont;
+  qrtWert3.Font := AFont;
+  QRSysData1.Font := AFont;
+  QRSysData1.Font.Size := 8;
+  QRSysData2.Font := AFont;
+  QRSysData2.Font.Size := 8;
+end;
+
+procedure TForm15.BereiteOFBBerichtskopfVor(const ATitel,
+  AUeberschrift: string);
+begin
+  qrlWert1.Caption := ATitel;
+  qrpWert1.Page.Columns := 1;
+  qrlWert2.Visible := False;
+  qrlWert2.Enabled := False;
+  qrsWert3.Visible := False;
+  qrsWert3.Enabled := False;
+  qrbWert1.Height := 30;
+  qrlWert3.Caption := AUeberschrift;
+  qrtWert4.Visible := False;
+  qrtWert5.Visible := False;
+  qrtWert6.Visible := False;
+  qrtWert7.Visible := False;
+  qrtWert8.Visible := False;
+  qrtWert9.Visible := False;
+  qrtWert10.Visible := False;
+  qrtWert11.Visible := False;
+  qrtWert12.Visible := False;
+end;
+
+procedure TForm15.VersteckeOFBBerichtsmemo;
+begin
+  qrmWert1.Visible := False;
+  qrmWert1.Enabled := False;
+end;
+
+procedure TForm15.BindeOFBBerichtsdaten(ADataSet: TDataSet;
+  ATextgroessenModus: TOFBTextgroessenModus);
+begin
+  qrpWert1.DataSet := ADataSet;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert1.DataField := 'zeile';
+  qrtWert2.DataSet := ADataSet;
+  qrtWert2.DataField := 'nm';
+  qrtWert1.Visible := True;
+  qrtWert2.Visible := True;
+  qrtWert1.Enabled := True;
+  qrtWert2.Enabled := True;
+  qrtWert1.Left := 60;
+  qrtWert1.Width := 610;
+  qrtWert2.Left := 8;
+  qrtWert2.Width := 40;
+  PByte(Integer(qrtWert1) + $242)^ := 0;
+  PByte(Integer(qrtWert2) + $242)^ := 0;
+  case ATextgroessenModus of
+    otmKeinAutoStretch: qrtWert2.AutoStretch := False;
+    otmKeinAutoSize: qrtWert2.AutoSize := False;
+  end;
+  qrtWert1.Font.Size := 9;
+  qrtWert2.Font.Size := 9;
+  PByte(Integer(qrtWert1) + $0E0)^ := 0;
+  qrtWert2.Enabled := True;
+end;
+
+procedure TForm15.BereiteSpitzbasisBerichtVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string; ABasisAhnen: Boolean);
+begin
+  qrmWert1.Lines.Clear;
+  qrpWert1.DataSet := ADataSet;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert2.DataSet := ADataSet;
+  qrtWert1.DataField := 'namvorn';
+  qrtWert2.DataField := 'kn';
+  qrtWert1.Alignment := taLeftJustify;
+  qrtWert2.Alignment := taRightJustify;
+  qrtWert1.AutoSize := True;
+  qrtWert1.Font.Size := 8;
+  qrtWert2.Font.Size := 8;
+  qrtWert1.Left := 55;
+  qrtWert1.Width := 700;
+  qrtWert2.Left := 10;
+  qrtWert2.Width := 40;
+  qrlWert1.Caption := ATitel;
+  qrbWert1.Height := 32;
+  if ABasisAhnen then
+    qrlWert3.Caption := 'Basis-Ahnen'
+  else
+    qrlWert3.Caption := 'Spitzen-Ahnen';
+  if AUntertitel <> '' then
+    qrlWert2.Caption := AUntertitel;
+  qrpWert1.Page.Columns := 1;
+end;
+
+procedure TForm15.FinalisiereSpitzbasisBericht;
+begin
+  qrtWert1.Font.Size := 10;
+  qrtWert2.Font.Size := 10;
+end;
+
+procedure TForm15.BindeRegisterdaten(ADataSet: TDataSet);
+begin
+  qrpWert1.DataSet := ADataSet;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert2.DataSet := ADataSet;
+  qrtWert1.DataField := 'zus';
+  qrtWert2.DataField := 'no';
+end;
+
+procedure TForm15.RichteRegisterberichtEin(AArt: TRegisterBerichtsart;
+  const ABezug: string);
+begin
+  qrbWert1.Height := 37;
+  qrbWert3.Height := 14;
+  qrbWert4.Height := 18;
+  qrsWert1.Visible := True;
+  qrsWert3.Visible := True;
+  qrlWert2.Visible := True;
+  if AArt = rbaNamen then
+    qrlWert3.Caption := 'Namens-Register'
+  else
+    qrlWert3.Caption := 'Orts-Register';
+  if Pos('fahren von', ABezug) = 0 then
+  begin
+    qrlWert2.Visible := False;
+    qrsWert3.Visible := False;
+    qrbWert1.Height := 30;
+  end;
+  qrtWert1.Font.Size := 9;
+  qrtWert2.Font.Size := 9;
+  qrtWert1.AutoStretch := False;
+  qrtWert2.AutoStretch := False;
+  qrtWert2.AutoStretch := True;
+  qrtWert1.Visible := True;
+  if AArt = rbaNamen then
+  begin
+    qrtWert1.Left := 235;
+    qrtWert1.Width := 46;
+  end
+  else
+  begin
+    qrtWert1.Left := 155;
+    qrtWert1.Width := 150;
+  end;
+  qrtWert2.Visible := True;
+  qrtWert2.Left := 1;
+  if AArt = rbaNamen then
+    qrtWert2.Width := 230
+  else
+    qrtWert2.Width := 150;
+  qrpWert1.Page.Columns := 2;
+end;
+
+procedure TForm15.BereiteNachfahrenlistenMemoVor(AMemoBreite,
+  ASchriftgroesse: Integer);
+begin
+  qrmWert1.Enabled := True;
+  qrmWert1.Left := 5;
+  qrmWert1.Width := AMemoBreite;
+  qrmWert1.Font.Size := ASchriftgroesse;
+  qrmWert1.Lines.Clear;
+end;
+
+procedure TForm15.RichteNachfahrenlisteEin(ADataSet: TDataSet;
+  const AUeberschrift, ATitel, AUntertitel: string);
+begin
+  qrbWert1.Height := $37;
+  qrbWert3.Height := $14;
+  qrbWert4.Height := $18;
+  qrsWert1.Enabled := True;
+  qrsWert3.Enabled := True;
+  qrlWert2.Visible := True;
+  qrlWert2.Enabled := True;
+  qrsWert3.Visible := True;
+  qrlWert3.Caption := AUeberschrift;
+  qrtWert1.DataSet := ADataSet;
+  qrtWert2.DataSet := ADataSet;
+  qrtWert1.DataField := 'zeile';
+  qrtWert2.DataField := 'nm';
+  qrtWert1.Font.Size := 10;
+  qrtWert2.Font.Size := 10;
+  qrtWert1.Alignment := taLeftJustify;
+  qrtWert2.Alignment := taLeftJustify;
+  qrtWert1.Left := $41;
+  qrtWert1.Width := $280;
+  qrtWert1.Enabled := True;
+  qrtWert2.Enabled := True;
+  qrtWert2.Left := 10;
+  qrtWert2.Width := 50;
+  qrmWert1.Lines.Clear;
+  qrlWert1.Caption := ATitel;
+  if Trim(AUntertitel) <> '' then
+    qrlWert2.Caption := AUntertitel;
+end;
 
 procedure TForm15.SetzeBerichtstandard;
 begin
@@ -95,6 +332,23 @@ begin
   qrtWert14.Visible := False;
   qrtWert15.Visible := False;
   qrlWert2.Caption := '';
+end;
+
+procedure TForm15.RichteVorfahrenlisteEin(const AUeberschrift, ATitel,
+  AUntertitel: string);
+begin
+  qrlWert1.Height := 55;                            //0060BB66
+  qrlWert3.Height := 20;                            //0060BB7D
+  qrbWert1.Height := 24;                            //0060BB94
+  qrtWert1.AutoStretch := True;                     //0060BBA8
+  qrtWert2.AutoStretch := True;                     //0060BBBE
+  qrlWert2.Visible := True;                         //0060BBD0
+  qrlWert2.AutoStretch := True;                      //0060BBE6
+  qrtWert2.Visible := True;                         //0060BBF8
+  qrlWert3.Caption := AUeberschrift;                //0060BC24
+  qrlWert1.Caption := ATitel;                       //0060BE78
+  if Trim(AUntertitel) <> '' then
+    qrlWert2.Caption := AUntertitel;                //0060BE27
 end;
 
 procedure TForm15.RichteListenberichtEin(ADataSet: TDataSet;
@@ -122,6 +376,44 @@ begin
   qrbWert1.Height := 30;
   qrsWert3.AutoSize := True;
   { Die QuickReport-Kompatibilitaetsschicht implementiert keine Vorschau. }
+end;
+
+procedure TForm15.RichteMehrfacheintraegeBerichtEin(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  RichteListenberichtEin(ADataSet, ATitel, AUntertitel);
+  qrpWert1.Page.Columns := 1;
+  qrlWert2.Caption := AUntertitel;
+  qrtWert1.Font.Name := 'Arial';
+  qrtWert2.Font.Name := 'Arial';
+  qrtWert1.Font.Size := 10;
+  qrtWert2.DataSet := nil;
+  qrtWert1.Left := 10;
+  qrtWert1.Width := 258;
+  qrtWert2.Left := 0;
+  qrtWert2.Width := 0;
+end;
+
+procedure TForm15.BereiteTinyTafelBerichtVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  qrpWert1.DataSet := ADataSet;                     //0054F09B
+  qrtWert1.DataSet := ADataSet;                     //0054F0B4
+  PByte(Integer(qrtWert1) + $0E0)^ := 0;           //0054F0CC
+  qrmWert1.Lines.Clear;                             //0054F0F8
+  qrtWert1.DataField := 'zeile';                    //0054F10D
+  qrtWert1.Font.Size := 10;                         //0054F127
+  qrtWert2.DataSet := nil;                          //0054F13B
+  qrtWert1.Left := 10;                              //0054F152
+  qrtWert1.Width := 258;                            //0054F169
+  qrtWert1.Enabled := True;                        //0054F17F
+  qrtWert2.Left := 0;                               //0054F191
+  qrtWert2.Width := 0;                              //0054F1A5
+  qrlWert1.Caption := ATitel;                       //0054F1BF
+  qrlWert3.Caption := 'Tiny-Tafel';                 //0054F1D6
+  qrbWert1.Height := 20;                            //0054F1ED
+  if AUntertitel <> '' then                         //0054F1FA
+    qrlWert2.Caption := AUntertitel;                //0054F211
 end;
 
 procedure TForm15.BereiteGeschachtelteNachfahrenVor(ADataSet: TDataSet;
@@ -166,6 +458,42 @@ begin
   qrpWert1.Page.Columns := 1;
 end;
 
+procedure TForm15.BereiteFamilienblattTextmemoVor(AMemoBreite,
+  ASchriftgroesse: Integer);
+begin
+  qrmWert1.Visible := True;                         { 00544796 }
+  qrmWert1.Left := 5;                               { 005447AB }
+  qrmWert1.Width := AMemoBreite;                    { 005447CD }
+  qrmWert1.Font.Size := ASchriftgroesse;            { 005447F9 }
+  qrmWert1.Lines.Clear;                             { 00544813 }
+end;
+
+procedure TForm15.FuegeFamilienblattTextzeilenHinzu(AZeilen: TStrings);
+var
+  i: Integer;
+begin
+  for i := 0 to AZeilen.Count - 1 do
+    qrmWert1.Lines.Add(AZeilen[i]);
+end;
+
+procedure TForm15.RichteFamilienblattTextberichtEin(const ATitel,
+  AUntertitel: string);
+begin
+  qrpWert1.DataSet := nil;                         { 005448C0 }
+  qrbWert1.Height := 55;                           { 005448D7 }
+  qrbWert3.Height := 20;                           { 005448EE }
+  qrbWert4.Height := 24;                           { 00544905 }
+  qrsWert1.Visible := True;                        { 0054491B }
+  qrsWert3.Visible := True;                        { 0054492F }
+  qrtWert1.Visible := False;                       { 00544943 }
+  qrtWert2.Visible := False;                       { 00544957 }
+  qrlWert1.Caption := ATitel;                      { 0054496F }
+  qrlWert1.Show;                                   { 00544981 }
+  qrlWert2.Show;                                   { 00544993 }
+  if Trim(AUntertitel) <> '' then                  { 0054499E..449B1 }
+    qrlWert2.Caption := AUntertitel;               { 005449C8 }
+end;
+
 procedure TForm15.FinalisiereFamilienblattLayout(AMemoBreite: Integer);
 begin
   qrsWert1.Width := qrbWert1.Width - 10;
@@ -179,33 +507,10 @@ begin
   QRImage3.Picture := nil;
 end;
 
-procedure TForm15.LadeFamilienblattBilder(const ADatenPfad, AVater,
-  AMutter, AKind: string; ASuffix: Char);
-var
-  dateiname: string;
+procedure TForm15.SetzeFamilienblattHauptbild(ABild: TGraphic);
 begin
-  dateiname := ADatenPfad + 'bilder\b' + Trim(AVater) + ASuffix + '.jpg';
-  if FileExists(dateiname) then
-  begin
-    QRImage1.Picture.LoadFromFile(dateiname);
-    QRImage1.Left := 673 - QRImage1.Width;
-  end;
-
-  dateiname := ADatenPfad + 'bilder\b' + Trim(AMutter) + ASuffix + '.jpg';
-  if FileExists(dateiname) then
-  begin
-    QRImage2.Picture.LoadFromFile(dateiname);
-    QRImage2.Top := QRImage1.Height * 9;
-    QRImage2.Left := 673 - QRImage2.Width;
-  end;
-
-  dateiname := ADatenPfad + 'bilder\b' + Trim(AKind) + ASuffix + '.jpg';
-  if FileExists(dateiname) then
-  begin
-    QRImage3.Picture.LoadFromFile(dateiname);
-    QRImage3.Top := QRImage2.Height * 2 * 9;
-    QRImage3.Left := 673 - QRImage3.Width;
-  end;
+  QRImage1.Picture.Assign(ABild);
+  QRImage1.Left := 673 - QRImage1.Width;
 end;
 
 procedure TForm15.RichteGlobaleSucheEin(ADataSet: TDataSet);

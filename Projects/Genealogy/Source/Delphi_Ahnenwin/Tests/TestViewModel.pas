@@ -41,6 +41,8 @@ type
     procedure TestFlatIndex;
     procedure TestVerdoppelIndex;
     procedure TestPropagationsIndex;
+    procedure TestBekenntnisFormatUndSchriftmarker;
+    procedure TestNameOhneBekenntnis;
   end;
 
   TForm10ViewModelTests = class(TTestCase)
@@ -157,6 +159,26 @@ end;
 procedure TForm13ViewModelTests.TestPropagationsIndex;
 begin
   CheckEquals(67, TForm13ViewModel.PropagationsIndex(1, 1));
+end;
+
+procedure TForm13ViewModelTests.TestBekenntnisFormatUndSchriftmarker;
+var
+  text: AnsiString;
+begin
+  text := TForm13ViewModel.NameMitBekenntnis('CARE', 'Lutheran', 'Jack');
+  CheckEquals('CARE ' + #1 + '(Lutheran)' + #2 + ' Jack', text,
+    'Bekenntnis hat Abstand/Klammern und eigene Font-Marker');
+  CheckEquals('CARE (Lutheran) Jack',
+    TForm13ViewModel.SichtbarerNameText(text),
+    'Steuerzeichen sind nicht sichtbar');
+end;
+
+procedure TForm13ViewModelTests.TestNameOhneBekenntnis;
+begin
+  CheckEquals('CARE Jack',
+    TForm13ViewModel.NameMitBekenntnis('CARE', '', 'Jack'));
+  CheckEquals('CARE Jack',
+    TForm13ViewModel.SichtbarerNameText('CARE Jack'));
 end;
 
 procedure TForm10ViewModelTests.TestOsterDatumNachMarch;

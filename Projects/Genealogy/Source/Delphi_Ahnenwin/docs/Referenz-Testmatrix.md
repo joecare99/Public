@@ -12,7 +12,287 @@ Diese Matrix bildet die Verhaltensreferenz für die Wartungsarbeiten. Jede neue 
 
 ## Automatisierte Referenzprüfungen
 
+**Ergebnisraster und Personensprung:** Plausibilitäts-, Verwandtschafts-
+und Suchlisten speichern die Personennummer getrennt vom Zelltext in
+`grdListe.Objects`; beim Neuaufbau werden alte Sprungdaten verworfen.
+Zeilen ohne Ziel navigieren nicht. Der Schließknopf gehört zum Raster und
+wird mit ihm ein- und ausgeblendet. Der Golden-Test prüft die tatsächliche
+Plausibilitätsprüfung, Kopfzeile und Schließen sowie Cousinen-, Cousin-,
+Namens-, Berufs- und Hofnamenlisten mit veränderten Anzeigetexten.
+Ein Frame-Test prüft zusätzlich Einzelpersonen. Globale Suche, Partnersuche
+und unverknüpfte Beziehungen sind hier nicht end-to-end geprüft.
+Der Schließknopf wird über Windows-Mausnachrichten an das Raster getestet,
+auch nach Größenänderung; Escape und erneutes Einblenden bleiben erhalten.
+Der frühere untergeordnete `TButton` schlug mit `BM_CLICK` fehl, weil
+`TCustomGrid.WMCommand` die Buttonbenachrichtigung nicht weiterreicht.
+Der neue `TSpeedButton` verwendet den Mauspfad des Rasters. Ein physischer
+Mausklick wurde nicht getestet.
+
 **Abnahmeprinzip:** Jede neue oder geänderte Wartungslogik braucht einen benannten DUnit-Test, der über `tests.cmd` jederzeit frisch kompiliert und ausgeführt wird. Dialoge werden durch strikte Mocks mit expliziten Antworten und Aufrufprotokoll kontrolliert. Wo echter BDE-Zugriff für Paritätsnachweise erforderlich ist, wird ein als Integrationstest markierter DUnit-Fall zusätzlich registriert; er kopiert eine unveränderliche Fixture in einen neuen Temp-Datenbestand, arbeitet ausschließlich dort und vergleicht Datei-Hashes/Goldens. Manuelle GUI- oder Tastensimulation darf unterstützende Diagnose sein, aber nicht das alleinige Gate. Fehlende Fixture/Voraussetzung wird als Fehler oder ausdrücklich begründeter Skip gemeldet und niemals als bestanden gezählt.
+
+**A3, aktueller Aufruf:** `tools\streamcheck.cmd "<leeres isoliertes Testverzeichnis>"`.
+Das Verzeichnis muss bereits existieren und leer sein; keine Mandantendaten
+verwenden. Der Konsolentest streamt Formular-DFMs ohne deren produktive
+`OnCreate`-/`OnDestroy`-Handler, prüft ausgewählte Bindungen und geschlossene
+Datasets und ersetzt keinen Programmstart (A4). Der Wrapper und aktuelle
+Quellstand wurden in einer isolierten Quellkopie mit Delphi 9 gebaut und
+ausgeführt: **49 Prüfungen, 0 Fehler**. Eine absichtlich falsche
+Komponentenzahl ergab Exitcode 1, ein fehlendes Verzeichnisargument Exitcode 2.
+Die älteren A3-Angaben in der Tabelle sind historische Läufe.
+
+**Familienblatt-Druckbreite:** Der gemeinsame Seitenrenderer verwendet die
+gewählte Textschrift ohne die frühere Verkleinerung auf zwei Drittel und
+nutzt die Seitenbreite bis zum rechten Rand. Kopf, Fuß und Hauptbild wurden
+entsprechend vergrößert. Für den Umbruch werden kleine und hochskalierte
+Schriftmetriken mit einer Reserve berücksichtigt, damit lange Wörter beim
+Druck nicht in das Hauptbild ragen.
+
+Der isolierte Delphi-9-Produktbuild und 39 fokussierte DUnit-Fälle bestanden
+(Familienblatt, Listenvorschau und PDF); darunter drei neue Layoutfälle für
+A4/A3, Hoch-/Querformat, simulierte Druckerskalierung und lange Wörter am
+Bild. Die neuen Fälle schlugen vor den jeweiligen Korrekturen fehl.
+Zusätzlich zeichnete eine synthetische GDI-Probe denselben Seitenrenderer auf
+**Microsoft Print to PDF** (A4, 600×600 dpi): Das zweitseitige PDF enthält
+alle 48 Testzeilen und zwei 200-Zeichen-Wörter; Text und Bild überlappen
+nicht, die Kopf- und Fußlinien erreichen mit je etwa 6,4 % Rand die nutzbare
+Breite. PDF-Inhalt und Bildgrenzen wurden unabhängig ausgewertet.
+Die Probe umging den modalen Druckdialog; weder ein physischer Drucker noch
+beliebige Schriften und Druckertreiber wurden geprüft. Vollsuite und
+Golden-Tests wurden für diese Layoutänderung nicht erneut ausgeführt.
+
+**Familienblatt-Druckvorschau, Zwischenstand:** Die Delphi-Vorschau zerlegt
+Memo-Zeilenumbrüche, wiederholt fehlende Ereignisse nicht und zeichnet das
+Hauptbild als Kopie des vor dem Parameterdialog angezeigten JPG oder BMP.
+Schrift, Kopf und Inhaltsbreite waren zunächst an die vorgelegte
+Originalansicht angenähert; der spätere Druckbreiten-Schritt steht oben.
+Vorschau und PDF verwenden denselben Seitenrenderer. Partner- und Kinderbilder werden
+noch nicht ausgegeben, damit sie nicht einer falschen Person zugeordnet werden.
+Die tatsächliche modale GUI-Sequenz und mehrere echte Bildslots wurden nicht
+interaktiv geprüft.
+
+Der isolierte Delphi-9-Produktbuild und 30 fokussierte DUnit-Fälle bestanden;
+darunter sind Zeilenumbrüche, Seitenwechsel, JPG/BMP, A3 und PDF mit Bild.
+Die Golden-Suite bestand mit 64 Fällen
+auf einer frischen BDE-Fixturekopie unter kurzem Temp-Pfad; sie prüft auch
+Ereignisse und Partnerkommentare. Die verwendete M12-Fixture ist lokal
+vorhanden, aber nicht Teil dieses Commits; ihr Pfad kann über
+`AHN_GOLDEN_DIR` angegeben werden.
+Der tatsächliche Drucker und ein vollständiger visueller Vergleich mit dem
+Original wurden nicht geprüft. Die Golden-Prozesse liefen mit Timeout.
+
+**Familienblatt-Eheblock:** Standesamtliche und kirchliche Trauung samt
+Trauzeugen sowie die Zuordnung zur Partnerperson sind auf einer frischen
+synthetisch ergänzten BDE-Fixture geprüft. Auch eine Hochzeit ohne
+standesamtlichen Eintrag sowie Trauungen mit nur Tag oder Monat werden
+ausgegeben. Eine fehlende Partnerperson führt zu einem Fehler mit deren
+Nummer statt zur Übernahme des vorherigen Datensatzes. Beide zusätzlichen
+Fälle schlugen vor ihrer Korrektur fehl. Der isolierte Delphi-Produktbuild
+und die Golden-Suite mit 64 Fällen bestanden.
+
+**Familienblatt-Kinder:** Auf der synthetisch ergänzten BDE-Fixture werden
+Töchter und Söhne für beide Ausgangseltern berücksichtigt. Vor der Korrektur
+fehlte bei männlicher Ausgangsperson eine Tochter, weil die Auswahl das
+Geschlecht des Kindes statt des Ausgangselternteils verwendete.
+
+**Golden-Runner-Fehlerpfad:** Mit `AHN_GOLDEN_FAILURE_PROBE=1` wird ein
+absichtlich fehlschlagender Test zusätzlich registriert. Vor der Korrektur
+meldete der Runner einen Fehlschlag, beendete sich aber nicht innerhalb von
+12 Sekunden. Nach Freigabe von Testresultat, Hauptformular und Datenmodul
+endete derselbe 65-Fälle-Lauf mit Exitcode 1; der normale 64-Fälle-Lauf
+endete mit Exitcode 0. Beide nutzten eine frische Fixturekopie unter kurzem
+Temp-Pfad und einen Watchdog. Das belegt keine allgemeine Freiheit von
+BDE-Hängern.
+
+**Vorfahrenlisten-Menü:** Die frühere Einschätzung einer leeren M12-Ausgabe
+war falsch: Vertauschte Operanden der rekonstruierten Generationsvergleiche
+beendeten Suche und Ausgabe vorzeitig. Außerdem wurde der gemeinsame
+Namensausgabeblock bei alphabetischer Auswahl übersprungen. Die Vergleiche,
+die Ermittlung der tatsächlich erreichten Generation und der alphabetische
+Ausgabepfad sind korrigiert; die Vorschau enthält auch die Kekulé-Nummern.
+Ungültige Parameter und eine fehlende Startperson werden gemeldet.
+
+Der Golden-Test setzt ausschließlich auf einer temporären M12-Kopie
+synthetische Elternverweise für acht Personen über vier Generationen. Er
+prüft den tatsächlichen Menüpfad, Meldungen, Reihenfolge und Inhalt der
+chronologischen Vorschau mit Startnummer 10, die auf zwei Generationen
+begrenzte alphabetische Vorschau mit Startnummer 1, eine Person ohne Eltern
+und ungültige Parameter. Vor der Korrektur blieb die Vorschau aus. Die
+veränderten Tabellenfamilien werden bytegleich wiederhergestellt und das
+Fixture-Manifest geprüft. **67 Golden- und 400 Unit-Tests** bestanden;
+ein isolierter vollständiger `AHNWIN51.dpr`-Neubau gelang mit Delphi 9.
+Der Benutzer-Mandant `Ahnenwin_Muster` wurde nicht geöffnet oder verändert;
+dessen konkrete Vorfahrenzahl und ein visueller Originalvergleich sind
+nicht geprüft.
+
+**Spitzen- und Basisahnen:** Die drei Menüpunkte für alle Spitzenahnen,
+Spitzenahnen des Probanden und Basisahnen öffnen die vorhandene
+Listenvorschau; ein leeres Ergebnis meldet dies. Die Generationsgrenze der
+gemeinsamen Probanden-Vorfahrensuche vergleicht die Zweierpotenzen wieder
+in der richtigen Richtung. Bei Basisahnen werden nur numerische Geburts-
+und Sterbejahre für die 50-Jahre-Regel verwendet; unbekanntes Geschlecht
+erzeugt keinen fingierten Nachfahrenhinweis.
+
+Der Golden-Test benutzt eine isolierte M12-Kopie mit acht synthetisch
+verknüpften Personen über vier Generationen. Er prüft alle drei echten
+Menüwege, ausgewählte Namen und Kekulé-Nummern, die Begrenzung auf zwei
+Generationen, Abbruch, leeres Ergebnis, nichtnumerisches Jahr und
+unbekanntes Geschlecht. Eine PDF-Datei aus der Spitzenahnenvorschau wurde
+erzeugt und ihre Signatur geprüft. Fixture-Manifest und Dateifamilien
+wurden nach dem Lauf wiederhergestellt. **67 Golden- und 400 Unit-Tests**
+bestanden; ein isolierter vollständiger Delphi-9-Produktbuild gelang.
+Kein realer Mandant, physischer Druck oder visueller Originalvergleich
+wurde geprüft.
+
+**Vorfahren-Grafik vertikal:** Vertauschte Zeichenkoordinaten, falsch
+berechnete Rasterindizes und der beim Neuzeichnen verlorene vertikale
+Generationsversatz wurden korrigiert. Die ausgewählte Generationsgrenze
+gilt wieder für beide Vorfahren-Grafiken. Menüs und Fenstertitel heißen
+nun bei Vor- und Nachfahren „Grafik horiz.“ beziehungsweise „Grafik vert.“.
+
+Der Golden-Test verwendet acht synthetisch verknüpfte Personen in einer
+M12-Wegwerfkopie. Er prüft zwei und vier vorhandene Generationen, eine
+höhere Auswahlgrenze, Rasterpositionen, beide Elternverbindungen auf einem
+Bitmap bei drei Skalierungen und zwei Bildabständen sowie die Menütexte.
+Die horizontale Vorfahrengrafik wird auf die Generationsgrenze und ihre
+Spalten geprüft. Die neuen Grenz- und Rasterprüfungen schlugen vor den
+jeweiligen Korrekturen fehl. **67 Golden- und 400 Unit-Tests** bestanden;
+ein isolierter Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck,
+PDF oder visueller Vergleich mit dem Original wurde geprüft.
+
+**Vorfahren-Grafik vertikal, überlappende Eltern:** Die Platzkorrektur für
+einen Vorfahren ohne eigene Eltern wurde durch eine umgekehrte Bedingung
+übersprungen. Der Golden-Test reproduziert dies mit einem fehlenden
+väterlichen und einem vorhandenen mütterlichen Zweig; vor der Korrektur
+lagen die beiden Eltern in derselben Spalte. Er prüft nun alle 16
+Kombinationen der vier Großelternverweise, wiederholte Zeichenaufbereitung
+und die Abstände der tatsächlich gezeichneten Boxen. Die bestehenden
+Verbindungs- und Skalierungsprüfungen bleiben aktiv. Die veränderten
+Tabellenfamilien der Wegwerfkopie werden wiederhergestellt.
+**67 Golden-Tests** bestanden; kein realer Mandant oder visueller
+Originalvergleich wurde geprüft.
+
+**Vorfahren-Grafik horizontal, fehlende Eltern:** Die horizontale Anordnung
+verwendet dieselbe vollständige Gruppen- und Platzierungsberechnung wie die
+vertikale Nachfahrengrafik. Die Modelle werden getrennt vorbereitet; der
+Vorfahrenadapter spiegelt die Reihenfolge und richtet Personen anschließend
+kompakt an ihren Eltern aus. Der Proband steht wie im Original links, seine
+Eltern rechts und der Vater oberhalb der Mutter. Schilder und Text bleiben
+aufrecht. Fehlt ein Elternteil, bleibt genau ein Platz frei;
+fehlen beide, teilen sie sich einen Leerplatz. Unbekannte Zweige werden
+nicht weiter ausgebaut. Die Rasterkopie wird beim Neuaufbau vollständig
+zurückgesetzt, damit bei weniger Generationen keine alten Zeilen zurückkehren.
+
+Der Golden-Test prüft alle 16 Kombinationen der Großelternverweise, fehlenden
+Vater und fehlende Mutter einzeln, keine Eltern, vier Generationen,
+wiederholte Aufbereitung und zwei Zoomstufen. Er kontrolliert Raster,
+Verbindungen und leere Bitmapplätze einschließlich tieferer Teilbäume.
+Die vorige Fassung reservierte für ein vollständig unbekanntes Elternpaar
+zwei Plätze; der angepasste Test schlug vorher fehl. Synthetische Bitmaps
+für fehlenden Vater und fehlende Mutter wurden zuvor visuell geprüft.
+Ein zusätzlicher Test vergleicht ein vollständiges synthetisches Drei-
+Generationen-Raster mit der gespiegelten Nachfahrengrafik und prüft erneutes
+Aufbereiten und horizontales Scrollen. Eine synthetische Konstellation
+entsprechend dem Originalbild prüft Ausrichtung und Verbindungen; ihr Bitmap
+wurde visuell geprüft. **68 Golden- und 400 Unit-Tests** bestanden; ein isolierter
+Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck, PDF oder visueller
+Vergleich mit dem Original wurde geprüft.
+
+**Nachfahrenliste:** Der bisherige rekonstruierte Pfad schrieb nach `Post`
+erneut in `tblAusgabeZeilen` und brach mit einem Dataset-Statusfehler ab.
+Für die Listenart „Nachfahrenliste“ werden nun die Generationen über die
+Vater- und Mutterverweise ermittelt und in der vorhandenen Listenvorschau
+angezeigt. Elternangaben, ausgewählte Personenfelder und Beziehungen werden
+ausgegeben; bei aktiviertem Ahnenschwund verweisen Wiederholungen auf den
+ersten Eintrag. Der Jahresfilter und der vorherige Filterzustand werden
+berücksichtigt. Die Arbeitskette unterstützt wie der bisherige Ansatz nur
+Personennummern von 1 bis 999999.
+
+Der Golden-Test reproduzierte den gemeldeten Fehler vor der Änderung. Auf
+einer temporären M12-Kopie prüft er den tatsächlichen Menüweg mit
+Standardauswahl, drei Generationen, Eltern, eine Ehe und eine weitere
+Beziehung, ausgewählte Felder, Quellen, Trauzeugen, Ahnenschwund,
+Generationsgrenze, Wiederholung, alphabetische Zusatzliste, Jahresfilter
+und ungültige Eingabe. Arbeitsdateien und vollständiges Fixture-Manifest
+wurden wiederhergestellt. **69 Golden- und 400 DUnit-Tests** bestanden;
+ein isolierter Delphi-9-Produktbuild gelang. Die separate Listenart
+„Stammliste“ verwendet weiterhin den fehlerhaften alten Pfad und ist nicht
+repariert. Vollständige Originalparität, reale Mandanten, PDF und Druck
+wurden für die Nachfahrenliste nicht geprüft.
+
+**Abweichung: reine Zwischendaten:** Nach Benutzerentscheidung gehören
+temporäre Tabellen, die ausschließlich Zwischenstände und keine dauerhaften
+Mandantendaten enthalten, nicht zum Mandanten. Ziel ist eine Verarbeitung im
+Speicher; die entsprechenden Paradox-Dateien sollen dabei geschlossen bleiben.
+Diese Vorgabe ist noch nicht für alle Berichte und anderen Arbeitsabläufe
+umgesetzt oder inventarisiert.
+
+Für die Listenart „Nachfahrenliste“ werden Ausgabezeilen und das optionale
+alphabetische Register jetzt in Speicherlisten erstellt. Die Vorschau kopiert
+die Zeilen; Textausgabe, PDF und Druck verwenden die vorbereiteten Listen-
+beziehungsweise Seiteninhalte. `OUTP`, `over` und die Nummern-Zusatztabelle
+werden beim Öffnen dieser Vorschau nicht benötigt. Andere Listenarten,
+insbesondere die noch fehlerhafte Stammliste, bleiben auf ihrem alten Pfad.
+
+Auf einer Wegwerfkopie prüft der Golden-Test wiederholte Vorschauen,
+alphabetische Zusatzliste, ungültige Eingabe und den echten Menüweg. Die
+Öffnungsereignisse der drei genannten Tabellen werden gezählt und bleiben
+bei null; die vorhandenen `OUTP`-Dateien bleiben bytegleich. Die Textzeilen
+werden mit der Vorschau verglichen und ein PDF wird erzeugt. 69 Golden- und
+400 DUnit-Tests bestanden; ein isolierter Delphi-9-Produktbuild gelang.
+Der native Speicherdialog, der PDF-Inhalt, physischer Druck, echte Mandanten
+und vollständige Originalparität wurden nicht geprüft.
+
+**Plausibilitätsprüfung – Geschlecht:** Die rekonstruierte Prüfung hatte
+Suchwert und Zeichenliste bei `Pos` vertauscht und meldete dadurch auch
+gültige Einzelzeichen. Der echte Menühandler wird nun auf einer Wegwerfkopie
+mit `m`, `w`, `x` und deren Großbuchstaben sowie mit ungültigem und leerem
+Wert geprüft. Nur die beiden letzten werden als fehlerhaft gemeldet; ein
+unabhängiger Namensfehler bleibt erkennbar. Der Test schlug vor der Korrektur
+für `m` fehl. 69 Golden- und 400 DUnit-Tests bestanden. Die übrigen
+Plausibilitätsregeln und echte Mandanten wurden nicht umfassend geprüft.
+
+**Nachfahren geschachtelt:** Der rekonstruierte Menüpfad bereitete bisher
+Berichtsdaten vor, zeigte aber keine Vorschau. Er erstellt die Zeilen nun im
+Speicher und öffnet die Listenvorschau; `OUTP` und die anderen beiden
+Vorschau-Arbeitstabellen werden dafür nicht geöffnet. Vorherige Filter und
+Indexnamen der verwendeten Personencursor werden wiederhergestellt. Der
+Jahresfilter verändert nicht mehr die ausgewählte Hauptperson.
+
+Der Golden-Test ruft den echten Menühandler auf einer Wegwerfkopie auf und
+prüft Startperson, Partner, eingerücktes Kind und Enkel, Jahresfilter,
+Filterwiederherstellung, PDF-Erzeugung und unveränderte `OUTP`-Dateien.
+69 Golden- und 400 DUnit-Tests bestanden. Die vorhandene Rekonstruktion
+verarbeitet nur begrenzte Ebenen und deckt nicht nachweislich alle
+Familienkonstellationen des Originals ab. PDF-Inhalt, physischer Druck,
+visueller Originalvergleich und echte Mandanten wurden nicht geprüft.
+
+**Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
+nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
+Ansicht nebeneinander, in der horizontalen untereinander. Die Aufbereitung
+nutzt denselben Raum in verschiedenen Generationen und fügt bei den
+geprüften Mehrpartner-Fällen nur so viel Abstand ein, wie die Trennung der
+Kinderzweige erfordert. Weitere Partnerschaftslinien verlaufen parallel
+hinter dazwischenliegenden Partnerboxen; Kinderzweige beginnen am jeweiligen
+Verbindungssegment. Kinder mit nur einem dargestellten Elternteil erhalten
+einen eigenen Zweig; ein fehlender Partner erzeugt keine Ersatzperson.
+Die frühere V-Kennung entfällt.
+
+Der Golden-Test erweitert eine Wegwerfkopie um zwei Partnerschaften, mehrere
+Kinder und Enkel, einen fehlenden Partner und einen nicht dargestellten
+Elternteil. In beiden Ausrichtungen und zwei Zoomstufen prüft er Gruppierung,
+freie Boxpositionen, parallele Verbindungen hinter statt durch die Boxen,
+getrennte Kinderlinien sowie zwei Fälle mit und ohne nötigen Zusatzabstand.
+Die parallelen Linien bleiben im kompakten Fall auch bei der maximalen
+Bildschirm-Linienbreite drei unterscheidbar.
+Die vorige Anordnung scheiterte zuvor an der Kompaktheitsprüfung.
+Wiederholte Aufbereitung und das vollständige Dateiinventar nach
+Wiederherstellung werden geprüft; synthetische Bitmaps beider Richtungen
+wurden visuell betrachtet.
+Isolierter Delphi-Produktbuild und **68 Golden- sowie 400 DUnit-Tests**
+bestanden. Komplexe Verwandtschaftsnetze und nicht als Paar dargestellte
+Eltern können weiterhin Linienkreuzungen ergeben; allgemeine
+Kreuzungsfreiheit ist nicht belegt. Der konkrete Mandant des Nutzers,
+PDF und Druck wurden für diese Änderung nicht geprüft.
 
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
@@ -183,7 +463,7 @@ Für jeden Funktionsfall dieselben Ausgangsdaten getrennt in Original und Rekons
 | M5 | Für eine Person mit vorhandenen Bildern Bildanzeige und Bildwechsel prüfen; in einer weiteren Wegwerfkopie ein Bild einfügen und wieder entfernen. | Bildauswahl, Skalierung/Seitenverhältnis, Dateiname, Daten- oder Installationspfad und Wirkung des Entfernens vergleichen. Vorhandene Bilddateien sichern. | **Rekonstruktion geprüft 2026‑12‑05 (B4.3-Sonde), kein Originalvergleich.** Frische Wegwerfkopie (178-Datei-Bestand), INI mit Datenordner, Start aus fremdem CWD, `OpenPictureDialog1` durch Stub mit vorgegebenem `NEUESBILD.JPG` ersetzt. Ergebnis: Person 1 → `b1a.jpg` als `TJPEGImage`, Index 97, `UpDown1` sichtbar; Person 2 → kein Bild, Kandidaten `b2y.jpg`/`b2y.bmp`; nach Anlegen von `b1b.jpg` zeigt `btNext` `b1b.jpg`, Index 98; Einfügen erzeugt `b1=.jpg` (historischer Zaehler ab `Chr(61)`), Entfernen archiviert `_1A.JPG`, loescht `b1a.jpg`, und das folgende `anzeigen` findet `b1b.jpg`. `AWD.DB` aendert sich durch das bereits bestehende Schreiben von `Table1Alter` in `anzeigen`, nicht durch die Bildoperationen; alle uebrigen `*.DB` bitgleich. 15 DUnit-Fälle decken Suche, JPG-Vorrang, Reset bei 'z', Zaehler, Archivname und VM-Aufbereitung ab. **E3-Gesamtnachweis weiter offen:** Installations-/CWD-Manifeste unter schreibgeschuetzter Installation und Paarlauf gegen das Original fehlen. |
 | M6 | Einstellungen/Konfiguration öffnen, Fenstertitel harmlos ändern, regulär schließen und erneut starten. Auf frischen Kopien eine gültige 33-Byte-, leere 0-Byte-, kurze 1–32-Byte- und fehlende `par.cfg` testen; je Lauf Datei und Caption vor/nachher sichern. | Lese-/Schreibort, exakte 33-Byte-Legacy-Kodierung und Persistenz prüfen; leere/kurze Datei darf keinen Streamfehler auslösen, fehlende Datei erhält einen gültigen Datensatz. | **Rekonstruktion geprüft 2026‑12‑05 (Code, Regressionstests und GUI-Sonde); Originalvergleich und E3-Gesamtnachweis offen.** `LadeFenstertitel`/`SpeichereFenstertitel` in `AHNKonfiguration.pas` verwenden exakt 33 Bytes mit `string[32]`; fünf DUnit-Fälle für gültige 33-Byte-Datei, leer, kurz, fehlend und gekürztes Schreiben. Build SUCCESS; 78 DUnit-Tests bestanden, 40/40 StreamChecks, statische Checks 0/0. Frisch gebaute EXE erreicht mit leerer `par.cfg` das Hauptfenster `AHNENWIN 5.1` auf der 8-Personen-Wegwerfkopie; SHA-256 von `AWD.DB`, `NUMRES.DB` und `MRG.DB` vor/nach dem Lauf identisch. GUI-Nachtest 2026‑12‑05 (`%Temp%\opencode\m6_probe`): frische Wegwerfkopien, INI mit Datenordner, Start aus fremdem CWD, `M6_MODUS` statt `ParamStr(1)` (sonst wird der Modus als Datenpfad-Argument gelesen). **Vier Startvarianten:** fehlende `par.cfg` → Caption/Title `AHNENWIN 5.1`, Datei mit 33 Bytes neu angelegt; 0-Byte-Datei → kein Streamfehler, Fallback-Titel, Datei bleibt 0 Bytes; 4-Byte-Datei `kurz` → Fallback-Titel, Datei bleibt 4 Bytes; gültiger 33-Byte-Datensatz `Alter Titel` → Caption/Title `Alter Titel`. **Persistenz:** Titel wurde über den echten `Form1.Close`→`FormClose`-Pfad (Schreiben bei Zeile 10283/10284, `fcapt`-InputBox durch vorgegebenen harmlosen Titel ersetzt) mit `M6 Probe Titel` gespeichert; die `par.cfg` hat danach 33 Bytes mit `M6 Probe Titel`, und ein neuer Prozess liest Caption/Title/`gStrWert15` = `M6 Probe Titel`. `AWD.DB` ändert sich nur durch das bereits bekannte Schreiben von `Table1Alter` in `anzeigen`, alle übrigen `*.DB` bitgleich. Kein Originalvergleich (E1), keine Produktivdaten. |
 | M7 | Familienblatt als HTML erzeugen und im Browser öffnen; eine repräsentative Person mit Eltern, Ehe und Kindern verwenden. | Inhalt, Text, Reihenfolge der Familienbeziehungen, Quellen und Bilder sowie referenzierte CSS-/Bildpfade vergleichen. Generierte Datei je Lauf sichern. | **Rekonstruktion geprüft 2026‑12‑05 (M7-Sonde); Originalvergleich und E3-Gesamtnachweis offen.** `%Temp%\opencode\m7_probe`: frische 178‑Datei‑Wegwerfkopie, INI mit Datenordner, Start aus fremdem CWD, **alle 35 Formulare in DPR-Reihenfolge** erzeugt. `Form1.FamblHTML` (005F53E4) wurde ohne Parameter-Dialog direkt für Person 1 (Eltern+Ehe) und Person 3 (Ehe+Kind) gerufen. Ergebnis: `fambl.htm` mit 51 Zeilen/1314 Bytes bzw. 30 Zeilen/698 Bytes; Zeile 2 verweist mit absolutem Pfad auf `daten\style.css`, das dort vorhanden ist (1634 Bytes); das Bild von Person 1 wird als absoluter Pfad `daten\Bilder\b1a.jpg` referenziert; Inhalt enthält `Care Joe (1971 - 2069)`, Vater `CARE Jack`, Mutter `MÜLLER Tanja`, bzw. `Ute Karl`, Ehe `UTE Elsa`, Kind `UTE Comp`. Keine neuen Dateien im fremden CWD, `AWD.DB` nur durch das bekannte `Table1Alter`-Schreiben geändert. **Dabei gefundener und behobener B3.4-Restfehler:** `ChristlicheNamenstage1Click` schrieb `chnt.xml` relativ ins CWD, während `Browser()` aus `gDatenPfad` liest — die frisch erzeugte Datei (8955 Bytes) landete im fremden CWD, im Datenordner blieb die alte Datei (8928 Bytes). Nach der Korrektur auf `gDatenPfad + 'chnt.xml'` liegt die neue Datei im Datenordner, `CHNT-CWD=False`, keine Datei im CWD. Sonden-Artefakt behoben: ohne Nachrichtenschleife stürzte der `TWebBrowser` beim Exit mit `Runtime error 216` ab; mit `Application.ProcessMessages` läuft der Prozess sauber zu `ENDE`. Vorhandene Beispiel-HTMLs bzw. Screenshots aus `ProgramData` bleiben historische Artefakte, kein Originalvergleich. |
-| M8 | Einen repräsentativen Bericht/Druckpfad öffnen und ausführen, falls dies mit der installierten Kompatibilitätsschicht möglich ist. | Erwartete Abweichung beachten: QuickReport-/WPPDF-Kompatibilitätsschichten rendern und drucken nicht wie die Originalbibliotheken; Text-/HTML-Export ist der unterstützte Vergleichspfad. | **Bekannte Einschränkung, kein Gleichheitsnachweis.** QuickReport/WPPDF nicht implementiert; Unterschiede dokumentieren und nicht als bestandenen Drucktest zählen. |
+| M8 | Einen repräsentativen Bericht/Druckpfad öffnen und ausführen, falls dies mit der installierten Kompatibilitätsschicht möglich ist. | Erwartete Abweichung beachten: QuickReport-/WPPDF-Kompatibilitätsschichten rendern und drucken nicht wie die Originalbibliotheken; Text-/HTML-Export ist der unterstützte Vergleichspfad. | **Bekannte Einschränkung, kein Gleichheitsnachweis.** QuickReport nicht implementiert; WPPDFR2 erzeugt seit 2026-12-15 echte PDFs ueber fpPDF, aber ohne Byte-Paritaet zum Original - Unterschiede dokumentieren und nicht als bestandenen Drucktest zaehlen. |
 | M9 | Start mit Daten neben der EXE, Start mit Datenordner aus der INI bzw. als Argument sowie Start bei fehlender `AWD.DB`. | Tatsächlich gewählter Datenpfad, BDE-Netzdatei und aussagekräftige Fehlermeldung mit gesuchtem Pfad prüfen. | **Teilweise ausgeführt 2026-12-03/04.** Rekonstruktion bis zum Hauptfenster und Pfadauflösung/Fehlermeldung automatisiert bestätigt. A9 normaler Pfad und Legacy-Start: 0 Diffs, CWD unverändert. Separater 187-Zeichen-Startnachweis wurde vor B3.4 dokumentiert; die aktuelle App setzt bei >120 Zeichen den CWD im BDE-Fallback gezielt um, die Langpfad-Integration ist für die Rekonstruktion jetzt durch M14 belegt (150 Zeichen, read-only Installation, fremdes CWD, 0 Diffs außerhalb des Datenordners). Der Originalvergleich bleibt offen.
 | M10 | Das dokumentierte, frei erfundene Muster `C:\Projekte\Delphi\Data\GenData\Muster_GEDCOM_UTF-8.ged` über `Form1.GedcomDateieinlesen1Click → Form3.gedein_5` in einer **frischen Wegwerfkopie** importieren. Der Öffnen-Dialog von `Form3.OpenDialog1` wird durch eine Test-Sonde mit vorgegebenem Dateinamen ersetzt; die Rückfrage „Bestehende Daten überschreiben?" wird per Hintergrund-Thread mit **Nein** beantwortet. Vorher/nachher SHA-256 aller `MRG.*`/`AWD.*`-Dateien, `fsc.*`-Abwesenheit und Dateiliste prüfen. | Import kehrt ohne Fehler zurück; `MRG.*` bleibt erhalten, nur die temporäre `fsc`-Tabelle wird entfernt. Wegwerfkopie danach verwerfen. | **Bestanden 2026‑12‑04 (Rekonstruktion).** `RUECKFRAGE=Nein`, `Import zurueck`, `Table1=45` (8 → 45, alle 37 `INDI`), `fsc.DB=False`, `fsc.PX=False`, **keine** Datei-Zuwächse oder -Verluste. `MRG.*` (12 Dateien) bitgenau identisch — kein destruktives `Table5.DeleteTable`; `AWD.*` geändert. **Dabei gefundener und behobener Rekonstruktionsfehler:** der Header-Loop hatte kein `ReadLn` am Anfang und keine Endbedingung → Endlosschleife; Original `005C011C`/`005C0D33` liest am Anfang und prüft am Ende. Nach der Korrektur läuft der Import durch. **Abweichung separat dokumentiert:** Es wurden keine neuen Ehen in `MRG.DB` angelegt (`Table5=6` vor und nach). Die Sonde zeigt `fsc` mit 18 Sätzen, aber `v`/`m` leer, weil `Table1Geschlecht` beim `1 FAMS`-Zweig leer ist; `1 SEX` wird verarbeitet (`srcstr=M/F`). Kein Originalvergleich (E1 blockiert), daher keine Aussage zum Originalverhalten. Keine Produktivdaten. |
 | M11 | Im Kalender „Gregorianischer Kalender“ mindestens ein normales Jahr (z. B. 2026) anzeigen; Anfang und Ende jeder Monatsspalte sowie den 29. Februar eines Schaltjahrs prüfen. | Alle Tageszahlen erscheinen genau einmal unter dem richtigen Wochentag, innerhalb der sieben sichtbaren Grid-Zeilen. | **Rekonstruktion an Original-Screenshot angepasst; GUI-Lauf noch ausstehend.** Das Original zeigt Wochentage in den Zeilen und Wochen horizontal (Spalten), nicht 4 unabhängige Monatsblöcke. Der alte Code transponierte diese Achsen in der Rekonstruktion. `GregorianKalenderPosition` bildet jetzt die Original-Zählerfolge ab; Helper-DUnit enthält Fälle für Monatswechsel, Wochenenden und Schaltjahr. `gridleeren` leert die sichtbaren 28×7 Zellen. |
@@ -240,7 +520,7 @@ Die folgenden Bereiche sind **ungewollte Abweichungen**; Gleichheit mit dem Orig
 
 - `docs/Recon-Notizen.md` dokumentiert die am **2026-12-01** beschlossene Abweichung, Bild-/HTML-Pfade über `gDatenPfad` statt grundsätzlich über den EXE-Ordner zu beziehen. Das ist für getrennte Datenpfade beabsichtigt und muss bei M5/M7 im E3-Zielordner geprüft werden.
 - Die Panel-Caption des Kind-Einfügen-Dialogs (`KindEinfuegen.dfm`, ehemals `Form4.dfm`; Klasse/Instanz weiter `TForm4`/`Form4`) wurde laut Rekonstruktionsnotizen absichtlich gegenüber der Originalressource entfernt, um eine Textüberlagerung zu vermeiden. Bei einem Vergleich als bekannte UI-Abweichung kennzeichnen.
-- Die QuickReport-/WPPDF-Kompatibilitätsschichten liefern keine Original-Druck-/Vorschaufunktion. Keine Gleichheit für Druckausgaben behaupten.
+- Die QuickReport-Kompatibilitätsschicht liefert keine Original-Druck-/Vorschaufunktion; WPPDFR2 schreibt seit 2026-12-15 echte PDF-Dateien ueber fpPDF. Keine Gleichheit fuer Druckausgaben behaupten.
 - Für normale Datenpfade (≤120 Zeichen) wird das Arbeitsverzeichnis beim Start nicht geändert; bei >120 Zeichen setzt der BDE-Fallback in `FormCreate` es weiterhin auf den Datenordner. A9 belegt nur den Normalpfad und den Legacy-Fall; der Langpfad-Fallback ist seit 2026‑12‑06 separat durch M14 für die Rekonstruktion belegt. M9 ist weiterhin keine pauschale Bestätigung vollständiger Pfadtrennung und kein Originalvergleich.
 - **Beabsichtigte Verhaltensänderung (2026‑12‑05, B3.4b/M7, `chnt.xml`):** Altverhalten — `ChristlicheNamenstage1Click` schrieb `chnt.xml` relativ ins Prozess-CWD, `Browser()` öffnete aber `gDatenPfad + 'chnt.xml'`; bei getrenntem Datenordner und fremdem CWD wurde die Anzeige daher nicht aktualisiert. Sollverhalten — identischer Dateiname, aber Pfadbasis `gDatenPfad`; historischer `005FA138`-Adresskommentar bleibt erhalten. Regressionstest — M7-Sonde: nach dem Aufruf liegt die frische 8955-Byte-Datei im Datenordner, `CHNT-CWD=False`, fremdes CWD ohne Dateizuwächse. Kein Originalvergleich (E1); das Originalverhalten ist nur statisch aus dem relativen `Assign` belegt.
 - **B3.4-Wiederherstellung (2026‑12‑06, M13, `ahntab`):** Das Original erzeugte die Hilfstabelle ohne `DatabaseName` und erreichte den Datenordner über den CWD-Wechsel beim Start. Nach dessen Entfernung landete `ahntab` im fremden CWD. Sollverhalten — `local.DatabaseName := gDatenPfad` in `TForm3.ahndosein` (`AHNImportExport.pas`), Dateiname `ahntab`, `TableType`, 43 FieldDefs, Indizes und der `Close`+`Free`-Pfad ohne `DeleteTable` bleiben unverändert. Dies ist keine neue beabsichtigte Verhaltensänderung, sondern die Wiederherstellung des ursprünglich wirksamen Zielordners. Regressionstest — M13-Sonde: `AHTAB.CWD=False`, keine `ahntab*`-Dateien im CWD, Datenordner enthält `ahntab.DB`/`PX`/`XG0`/`YG0`; Benutzerquelle `Table23` bleibt von der Korrektur unberührt. Kein Originalvergleich (E1).
@@ -260,3 +540,29 @@ Abweichung und Einordnung (beabsichtigt / Fehler / unklar):
 Belege (Screenshot, Log, erzeugte Datei, DB-Snapshot):
 Teststatus: Original geprüft | Rekonstruktion geprüft | Abweichung | nicht ausgeführt
 ```
+
+## Delphi-interner PDF-Export mit portiertem fpPDF (2026-12-15)
+
+- **Entscheidung:** Auf Nutzerentscheidung wurde fpPDF trotz FPC-Abhaengigkeiten und LGPL-Pflicht portiert; SynPDF und ein eigener Minimal-Writer wurden nicht verwendet.
+- **Quelle/Lizenz:** `C:\lazarus\fpc\3.2.2\source\packages\fcl-pdf\src\fppdf.pp` (5.376 Zeilen) und `fontmetrics_stdpdf.inc`, LGPL 2.1 mit FPC-Static-Linking-Ausnahme. Port: `Compat\fpPDF\fpPDF.pas` (0 Compilerfehler unter Delphi 9 / RAD Studio 3.0; nur bekannte Warnungen). Bild-, TTF- und Font-Cache-Pfade sind bewusst Stubs; `md5` und `DefaultFormatSettings` wurden durch Delphi-Aequivalente ersetzt.
+- **Tests:** Neue Suite `Tests\TestFpPdf.pas` (drei Faelle) in `AHNTests.dpr` und `tests.cmd`: echter PDF-Header `%PDF-1.`, Seitenobjekt, Text-/Linienoperationen, Multipage und JPEG-Einbettung ueber `WPPDFR2.TWPPDFPrinter`.
+- **Integration:** `Compat\WPPDF\WPPDFR2.pas` zeichnet weiter auf eine TBitmap; `EndDoc` legt eine Seite als JPEG ab, `FinishDocument` erzeugt mit fpPDF eine echte PDF-Datei (ein Bild pro Seite). `TForm13.sbtPDFClick` (`VGr1/2.pdf`, `NGr1/2.pdf`) und `TForm16.sbtPDFClick` (`<Modus>.pdf`) schreiben jetzt echte Dateien. `Compat\fpPDF` steht in `build.cmd`/`tests.cmd` im `-U`-Suchpfad.
+- **Lizenzhinweis:** `Compat\fpPDF\LIZENZ-HINWEIS.txt` nennt die Herkunft (FPC 3.2.2 `fcl-pdf`, Copyright 2014 Michael Van Canneyt) und die LGPL 2.1 oder spaeter mit der FPC-Statisch-Linking-Ausnahme; die geaenderten Units liegen vollstaendig in diesem Repository und sind damit offengelegt.
+- **Visuelles Audit (2026-12-15):** Zwei Seiten eines `TWPPDFPrinter`-Exports wurden mit PyMuPDF gerendert und sichtgeprueft (Text, Linien, Kasten, Ellipse aufrecht und vollstaendig in der MediaBox). Dabei wurde ein Platzierungsfehler gefunden und behoben: mit `poPageOriginAtTop` lag das Bild bei `cm ... 0 3200` ausserhalb der MediaBox; jetzt `uomPixels` und `Y = Bildhoehe`, Regressionstest in `TestFpPdf.pas`. Keine Gleichheit mit dem WPPDF-Original behauptet.
+- **E1-Grenze:** Keine Byte-Paritaet und keine visuelle Gleichheit zum lizenzierten WPPDF-Original behauptet (die DLL ist nicht vorhanden). Der Nachweis bleibt auf Dateiexistenz, PDF-Header, Seitenzahl und eingebetteter JPEG-Struktur.
+- **Golden-Test:** `TestGrafikHost` setzte den Datensatzzeiger auf Person #7, erwartete aber #1; die Erwartung wurde auf den tatsaechlich gesetzten Zeiger (#7 / Jack) korrigiert, im Einklang mit dem Testnamen ("behaelt den aktuellen Datensatzzeiger bei").
+- **Gates:** `build.cmd` SUCCESS; `tests.cmd` **289 Unit-Tests + 49 Golden, 0 Fehler**; `tools\streamcheck.cmd` RESULT OK; `tools\checkimpl.py` 0; `tools\checkevents.py` 0.
+
+## Namens- und Ortslisten: Vorschau
+
+- Die Listen verwenden den Seitenrenderer der Familienblattvorschau mit
+  zwei bzw. drei Spalten und angepasster A3-Spaltenzahl. Leere Listen melden
+  sich; der Wohnortfilter durchsucht den Wohnort statt umgekehrt.
+- Ein isolierter Delphi-9-Build mit der 49-Unit-Sequenz aus `build.cmd`
+  bestand. 46 fokussierte Druck-/Listentests und 66 Golden-Tests bestanden.
+  Letztere riefen beide Menuepunkte "alle Personen" auf einer kurzpfadigen
+  M12-Kopie auf und prueften sichtbare, nichtleere Vorschauen; ein weiterer
+  Fall pruefte einen unbekannten Ortsfilter.
+- Die gefilterten Menuepfade, ein nativer Drucker und visueller Vergleich
+  mit dem Original wurden fuer Listen nicht end-to-end geprueft. Der
+  QuickReport-Ersatz belegt keine vollstaendige Layoutparitaet.

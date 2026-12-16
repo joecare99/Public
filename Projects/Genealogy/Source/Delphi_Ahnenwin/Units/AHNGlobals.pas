@@ -29,7 +29,7 @@ type
     the recon keeps one variable per grid and re-expresses the inner
     offsets arithmetically, exactly as the disassembly does. }
   TChartRow = array[0..101] of Integer; // 408 bytes = $198
-  TChartRows = array[0..10000] of TChartRow; // row 0 plus the 10000 original chart rows
+  TChartRows = array[0..9999] of TChartRow; // 10000 rows (1..10000 in the original code)
 
   { The person mirror built by TForm13.Vorf_erm1/Nach_erm: one record
     per person, $214 = 532 bytes, Count $13880 = 80000. Pinned fields
@@ -218,11 +218,7 @@ var
   gStrTextWert132: AnsiString; //011AE2BC  used by Unit13
   gStrTextWert133: AnsiString; //011AE2C0  used by Unit13
   gIntWert14: Integer; //011AE2C4  used by Unit1, Unit13, Unit3
-  gChartTextSlots: array[0..24] of AnsiString; //011AE2C8, character lines built by TForm13.zerleg
-  gIntReserve71: Integer; //011AE300  used by Unit13
-  gIntReserve72: Integer; //011AE302  used by Unit13
-  gIntReserve73: Integer; //011AE304  used by Unit13
-  gIntReserve74: Integer; //011AE306  used by Unit13
+  gChartTextSlots: array[0..19] of AnsiString; //011AE2C8, 20 character lines built by TForm13.zerleg
   gIntWert135: Integer; //011AE318  used by Unit13
   gIntWert136: Integer; //011AE31C  used by Unit13
   gIntWert137: Integer; //011AE320  used by Unit13
@@ -244,8 +240,7 @@ var
   gIntReserve133: Integer; //011AE368  used by Unit13
   gIntReserve77: Integer; //011AE370  used by Unit13
   gIntReserve78: Integer; //011AE378  used by Unit13
-  gStrReserve133: TStringList; //015924DC  used by Unit13
-  gObjWert133: TChartRows; //015924E4  chart grid C working copy (10000 x $198), Unit13
+  gObjWert133: array[0..1020001] of Integer; // flat chart-C storage; source anchor is element 2 (allows -8/-4 accesses)
   { ancestor-row grid B (base 019764C4): fields so far pinned â€”
     row[r]: dword[0] = label 019764C4, dword[1] (+4) = 019764C8,
     dword[5] (+$14) = 019764D8, dword[7] (+$1C) = 019764E0;

@@ -492,8 +492,19 @@ writes on disposable fixtures.
     is rejected by the locked expected-member check; retry conflicts until
     rollback, preserving the second commit. A competing staged commit while
     the first publisher holds the lock is refused, and after the first
-    publication its retry conflicts until rollback. Next: inject a handled
-    first-publication failure before replacement and test both transactions.
+    publication its retry conflicts until rollback. An injected failure before
+    stage build releases the lock and retains both transactions; a second
+    commit makes the first retry conflict, whereas a second rollback permits
+    first retry. A handled failure after writing the first staged `.DB` also
+    cleans the stage, releases the lock and preserves those retry boundaries.
+    The same holds after all four members are written, before `EndBuild` and
+    validation. After successful delegate validation, a handled test exception
+    has the same cleanup and retry boundaries. A fault after the locked
+    snapshot recheck also releases the lock and retains those boundaries.
+    After journal preparation, a handled fault removes the synthetic journal
+    and stage with the same retry boundaries. After the first live replacement,
+    a handled fault compensates to the original bytes with the same retry
+    boundaries. Next: characterize failure after the final live replacement.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)

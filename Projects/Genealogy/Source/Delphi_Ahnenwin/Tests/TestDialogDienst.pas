@@ -3,7 +3,8 @@ unit TestDialogDienst;
 { W1 DUnit-Gates: Adapter-Parameter/Rueckgaben ohne modalen Dialog,
   strikter Mock mit Antwortreihenfolge und Aufrufprotokoll, sowie die
   drei Sicherungs-Entscheidungsfaelle (Ja+Ziel, Nein, Ja+Abbrechen).
-  Kein BDE, kein Formular, keine Tastensimulation. }
+  Zustaetzlich der PDF-Zielpfad mit Dateinamensvorschlag, PDF-Filter und
+  Abbrechen-Fall. Kein BDE, kein Formular, keine Tastensimulation. }
 
 interface
 
@@ -21,6 +22,28 @@ type
     function ZielProxy(ADialog: TSaveDialog): Boolean; override;
   public
     constructor Create(AFrageErgebnis: Integer; AZielErgebnis: Boolean);
+  end;
+
+  { Zeichnet den Vorschlag zum Zeitpunkt des Execute auf und liefert dann
+    die gewaehlte Zieldatei - ohne modalen Dialog. }
+  TZielProbe = class(TInterfacedObject, IAHNDialogDienst)
+  private
+    FAntwort: TDialogAntwort;
+    FZiel: string;
+    FVorschlag: string;
+    FExt: string;
+    FFilter: string;
+    FOptionen: TOpenOptions;
+  public
+    constructor Create(AAntwort: TDialogAntwort; const AZiel: string);
+    function Frage(const AText: string; ATyp: TMsgDlgType;
+      AButtons: TMsgDlgButtons; ADefault: Integer): TDialogAntwort;
+    function WaehleZiel(ADialog: TSaveDialog; const ADefaultExt,
+      AFilter: string; AOptions: TOpenOptions): TDialogAntwort;
+    property Vorschlag: string read FVorschlag;
+    property Ext: string read FExt;
+    property Filter: string read FFilter;
+    property Optionen: TOpenOptions read FOptionen;
   end;
 
   TDialogDienstTests = class(TTestCase)
@@ -48,6 +71,7 @@ implementation
 const
   ZIELTEXT = 'Sicherungs-Dateien (*.hej)|*.hej';
   ZIELPFAD = 'C:\Test\Ziel.hej';
+  ERWARTETER_PDF_PFAD = 'C:\Test\Vorfahren.pdf';
 
 constructor TAdapterProbe.Create(AFrageErgebnis: Integer;
   AZielErgebnis: Boolean);
@@ -66,6 +90,30 @@ end;
 function TAdapterProbe.ZielProxy(ADialog: TSaveDialog): Boolean;
 begin
   Result := FZielErgebnis;
+end;
+
+constructor TZielProbe.Create(AAntwort: TDialogAntwort; const AZiel: string);
+begin
+  inherited Create;
+  FAntwort := AAntwort;
+  FZiel := AZiel;
+end;
+
+function TZielProbe.Frage(const AText: string; ATyp: TMsgDlgType;
+  AButtons: TMsgDlgButtons; ADefault: Integer): TDialogAntwort;
+begin
+  Result := FAntwort;
+end;
+
+function TZielProbe.WaehleZiel(ADialog: TSaveDialog; const ADefaultExt,
+  AFilter: string; AOptions: TOpenOptions): TDialogAntwort;
+begin
+  FVorschlag := ADialog.FileName;
+  FExt := ADefaultExt;
+  FFilter := AFilter;
+  FOptionen := AOptions;
+  ADialog.FileName := FZiel;
+  Result := FAntwort;
 end;
 
 procedure TDialogDienstTests.SetUp;
@@ -305,6 +353,9 @@ var
   mock: TStriktDialogDienstMock;
   dialog: TSaveDialog;
   e: TSicherungsDialogErgebnis;
+  probe: TZielProbe;
+  dienst: IAHNDialogDienst;
+  pdfZielPfadJa, pdfZielPfadAbbruch: string;
 begin
   mock := TStriktDialogDienstMock.Create([daJa, daJa], [ZIELPFAD]);
   dialog := TSaveDialog.Create(nil);
@@ -314,6 +365,40 @@ begin
     Check(e.Schreiben, 'Schreibaufruf');
     CheckEquals('ZIEL=hej|' + ZIELTEXT + '|[ofHideReadOnly]|Ja|' + ZIELPFAD,
       mock.ProtokollZeile(1), 'Ziel-Parameter unveraendert');
+
+    { PDF-Zielpfad: Vorschlag, Filter und Abbrechen ohne modalen Dialog. }
+    CheckEquals('VGr1.pdf', PdfVorschlagDateiname('Vorgr1'),
+      'Vorschlag Vorfahren-Grafik I');
+    CheckEquals('VGr2.pdf', PdfVorschlagDateiname('Vorgr2'),
+      'Vorschlag Vorfahren-Grafik II');
+    CheckEquals('NGr1.pdf', PdfVorschlagDateiname('Nachgr1'),
+      'Vorschlag Nachfahren-Grafik I');
+    CheckEquals('NGr2.pdf', PdfVorschlagDateiname('Nachgr2'),
+      'Vorschlag Nachfahren-Grafik II');
+    CheckEquals('Vorf.pdf', PdfVorschlagDateiname('Vorf'),
+      'Vorschlag Berichtsmodus');
+
+    probe := TZielProbe.Create(daJa, ERWARTETER_PDF_PFAD);
+    dienst := probe;
+    SetDialogDienst(dienst);
+    try
+      pdfZielPfadJa := PdfZielPfad(DialogDienst, dialog, 'VGr1.pdf');
+      CheckEquals(ERWARTETER_PDF_PFAD, pdfZielPfadJa, 'gewaehlter PDF-Zielpfad');
+      CheckEquals('VGr1.pdf', probe.Vorschlag,
+        'Dateinamensvorschlag vor dem Execute');
+      CheckEquals('pdf', probe.Ext, 'DefaultExt pdf');
+      Check(Pos('*.pdf', probe.Filter) > 0, 'PDF-Filter');
+      Check(ofOverwritePrompt in probe.Optionen, 'Ueberschreib-Abfrage');
+    finally
+      SetDialogDienst(nil);
+    end;
+
+    probe := TZielProbe.Create(daAbbrechen, '');
+    dienst := probe;
+    pdfZielPfadAbbruch := PdfZielPfad(dienst, dialog, 'VGr1.pdf');
+    CheckEquals('', pdfZielPfadAbbruch, 'Abbrechen liefert leeren Pfad');
+    CheckEquals('VGr1.pdf', probe.Vorschlag,
+      'Vorschlag auch bei Abbrechen gesetzt');
   finally
     dialog.Free;
     mock.Free;

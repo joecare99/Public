@@ -21,7 +21,11 @@ uses
 
 type
   TOrtslistenDruckPort = class(TInterfacedObject, IOrtslistenDruckPort)
+  private
+    FZeilen: TStringList;
   public
+    constructor Create;
+    destructor Destroy; override;
     procedure BereiteAllePersonenMenuebefehlVor(AArt: TOrtslistenArt);
     procedure BereiteOrtsabfrageVor(AArt: TOrtslistenArt;
       var AName: string; out APersonNummer: Integer);
@@ -44,6 +48,18 @@ type
     procedure ZeigeKeineNamenMeldung(const AOrt: string);
     procedure SetzeStandardCursor;
   end;
+
+constructor TOrtslistenDruckPort.Create;
+begin
+  inherited Create;
+  FZeilen := TStringList.Create;
+end;
+
+destructor TOrtslistenDruckPort.Destroy;
+begin
+  FZeilen.Free;
+  inherited Destroy;
+end;
 
 procedure TOrtslistenDruckPort.BereiteOrtsabfrageVor(AArt: TOrtslistenArt;
   var AName: string; out APersonNummer: Integer);
@@ -168,6 +184,7 @@ end;
 procedure TOrtslistenDruckPort.SchreibeBerichtsdaten(AZeilen: TStrings);
 begin
   DataModule2.SchreibeOrtsliste(AZeilen);
+  FZeilen.Assign(AZeilen);
 end;
 
 procedure TOrtslistenDruckPort.SetzeBerichtsspalten(ASpalten: Integer);
@@ -185,6 +202,7 @@ end;
 procedure TOrtslistenDruckPort.BereiteVorschauVor(const ATitel: string);
 begin
   ListenberichtVorbereiten(ATitel, '');
+  Form16.BereiteListenVorschauVor(ATitel, FZeilen);
 end;
 
 procedure TOrtslistenDruckPort.OeffneListenberichtDaten;
@@ -208,6 +226,7 @@ var
   port: IOrtslistenDruckPort;
   dienst: TOrtslistenDruckDienst;
   viewModel: TOrtslistenDruckViewModel;
+  ergebnis: TOrtslistenDruckErgebnis;
 begin
   port := TOrtslistenDruckPort.Create;
   dienst := nil;
@@ -215,7 +234,9 @@ begin
   try
     dienst := TOrtslistenDruckDienst.Create(port);
     viewModel := TOrtslistenDruckViewModel.Create(dienst);
-    viewModel.Druckbefehl(AArt, AAusgewaehlterName);
+    ergebnis := viewModel.Druckbefehl(AArt, AAusgewaehlterName);
+    if ergebnis = oldeVorschauVorbereitet then
+      Form16.Show;
   finally
     viewModel.Free;
     dienst.Free;

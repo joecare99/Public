@@ -48,18 +48,7 @@ implementation
 
 procedure TForm21.sbtDruckenClick(Sender: TObject);
 begin
-  { Die QuickReport-Labels beschriften }
-  Form23.qrlWert1.Caption := 'FOKO-Datei:';
-  Form23.qrlWert2.Caption := 'Name';
-  Form23.qrlWert4.Caption := 'Bek.';
-  Form23.qrlWert5.Caption := 'Staat';
-  Form23.qrlWert6.Caption := 'PLZ';
-  Form23.qrlWert7.Caption := 'Ort';
-  Form23.qrlWert8.Caption := 'Terr.';
-  Form23.qrlWert9.Caption := 'MK';
-  Form23.qrlWert10.Caption := 'von';
-  Form23.qrlWert11.Caption := 'bis';
-  Form23.qrlWert3.Caption := 'FOKO-Datei';
+  Form23.SetzeFokoSpaltenbeschriftungen;
   { Die Vorschau wird von der QuickReport-Kompatibilitaetsschicht nicht unterstützt. }
   { Form23.QuickRep1.Preview; }
 end;

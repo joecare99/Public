@@ -42,6 +42,13 @@ function SicherungsDialogAblauf(const ADienst: IAHNDialogDienst;
   ADialog: TSaveDialog; const ADefaultExt, AFilter: string;
   AOptions: TOpenOptions): TSicherungsDialogErgebnis;
 
+{ PDF-Export: Dateinamensvorschlag aus dem Grafik-/Berichtsmodus und der
+  reine Zielpfad-Ablauf. Der Vorschlag wird vor dem Execute in den
+  SaveDialog geschrieben; bei Abbrechen bleibt der Pfad leer. }
+function PdfVorschlagDateiname(const AModus: string): string;
+function PdfZielPfad(const ADienst: IAHNDialogDienst; ADialog: TSaveDialog;
+  const AVorschlag: string): string;
+
 function DialogDienst: IAHNDialogDienst;
 procedure SetDialogDienst(const ADienst: IAHNDialogDienst);
 
@@ -235,6 +242,35 @@ begin
   Result.Schreiben := (Result.AntwortZiel = daJa) and
     (Trim(Result.ZielDatei) > '.hej');
   Result.Anzeigen := Result.AntwortZiel = daJa;
+end;
+
+function PdfVorschlagDateiname(const AModus: string): string;
+begin
+  { Die vier Grafik-Modi behalten ihre historischen Dateinamen; alle
+    Berichtsmodi der Druckvorschau nutzen <Modus>.pdf. }
+  if AModus = 'Vorgr1' then
+    Result := 'VGr1.pdf'
+  else if AModus = 'Vorgr2' then
+    Result := 'VGr2.pdf'
+  else if AModus = 'Nachgr1' then
+    Result := 'NGr1.pdf'
+  else if AModus = 'Nachgr2' then
+    Result := 'NGr2.pdf'
+  else
+    Result := AModus + '.pdf';
+end;
+
+function PdfZielPfad(const ADienst: IAHNDialogDienst; ADialog: TSaveDialog;
+  const AVorschlag: string): string;
+begin
+  Result := '';
+  { Der Vorschlag muss vor WaehleZiel gesetzt werden: die VCL zeigt ihn
+    als Anfangsdateinamen, der strikte Mock ersetzt ihn durch die Wahl. }
+  ADialog.FileName := AVorschlag;
+  if ADienst.WaehleZiel(ADialog, 'pdf',
+    'PDF-Dateien (*.pdf)|*.pdf', [ofOverwritePrompt]) <> daJa then
+    Exit;
+  Result := Trim(ADialog.FileName);
 end;
 
 function DialogDienst: IAHNDialogDienst;

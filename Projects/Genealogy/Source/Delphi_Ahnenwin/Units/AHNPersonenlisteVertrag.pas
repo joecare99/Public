@@ -8,7 +8,8 @@ type
   TPersonenlistenArt = (plaEinzelpersonen, plaMehrfachEintraege);
 
   TPersonenlistenRasterZeile = record
-    Name, Nummer: string;
+    Name: string;
+    Nummer: Integer;
   end;
   TPersonenlistenRaster = array of TPersonenlistenRasterZeile;
 

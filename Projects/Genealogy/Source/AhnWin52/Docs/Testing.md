@@ -1,5 +1,84 @@
 # Testing and Evidence Policy
 
+AW52-0042 injects a handled fault after the first synthetic live replacement,
+following refusal of a competing SQLDB commit. At the checkpoint the test
+compares the mixed live/staged images, observes the prepared journal and held
+lock; compensation restores the original family bytes and cleans journal and
+stage. Both transactions remain active; retry and rollback, both index
+modes, reopened rows and indexes, four family images, locks and full
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+is outside the project commit. No crash-recovery or production-write guarantee
+is implied.
+
+AW52-0042 injects a handled fault at `dpeJournalPrepared` after a competing
+SQLDB commit is refused. The synthetic journal state and manifest metadata,
+unchanged live bytes and held lock are observed at the checkpoint; cleanup
+removes journal and stage. Both transactions remain active; retry and rollback,
+both index modes, reopened rows and indexes, four family images, locks and full
+inventories are checked. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused
+publisher cases, two optional BDE crash-matrix skips each. The external test
+is outside the project commit. No crash-recovery or production-write guarantee
+is implied.
+
+AW52-0042 uses the existing publisher fault-injector through a test-only
+SQLDB connection override. After a competing commit is refused, a handled
+failure at `dpeSnapshotRechecked` occurs after stage validation and the
+locked live-family recheck, before journal preparation or replacement. The
+test observes lock contention at the checkpoint, then verifies stage cleanup,
+unchanged live bytes, lock release, active transactions, retry and rollback,
+both index modes, reopened rows and indexes, four family images and complete
+inventories. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases,
+two optional BDE crash-matrix skips each. The external test is outside the
+project commit. No crash-recovery or production-write guarantee is implied.
+
+AW52-0042's test-only validator wrapper raises a handled exception after the
+real validator accepts a complete synthetic stage, following refusal of a
+competing SQLDB commit under the family lock. Cleanup removes the stage,
+leaves live family bytes unchanged and releases the lock. Both transactions
+remain active; retry and rollback, both index modes, reopened rows and
+indexes, four family images, locks and full inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test is outside the project commit.
+No crash-recovery or production-write guarantee is implied.
+
+AW52-0042's test-only wrapper refuses a competing SQLDB commit under the
+family lock, then injects a handled failure after all four synthetic stage
+members have been written, before `EndBuild` and validation. All four files
+are nonempty at the failure point; cleanup removes the stage, leaves live
+family bytes unchanged and releases the lock. Both transactions stay active;
+retry and rollback, both index modes, reopened rows and indexes, four family
+images, locks and full inventories are checked. Windows/Linux FPC 3.2.2
+`-B -Cr`: 27 focused publisher cases, two optional BDE crash-matrix skips
+each. The external test is outside the project commit. No crash-recovery or
+production-write guarantee is implied.
+
+AW52-0042's test-only wrapper refuses a competing SQLDB commit while the
+publisher holds its family lock, then injects a handled failure after the
+first staged `.DB` is written. The staged file and directory are removed;
+live family bytes remain unchanged and both transactions stay active. Retry
+and rollback are checked after the second transaction commits or rolls back,
+with both index modes, reopened rows and indexes, four family images, locks
+and full inventories. Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher
+cases, two optional BDE crash-matrix skips each. The external test is outside
+the project commit. No crash-recovery or production-write guarantee is implied.
+
+AW52-0042's test-only wrapper refuses a competing SQLDB commit under the family
+lock, then injects a handled failure before stage building. The lock is
+released, both transactions remain active and the family is unchanged. The
+second transaction can commit or roll back; the first can retry only while its
+snapshot remains unchanged, or roll back. Both index modes, reopened rows and
+indexes, four family images, locks and full inventories are checked.
+Windows/Linux FPC 3.2.2 `-B -Cr`: 27 focused publisher cases, two optional
+BDE crash-matrix skips each. The external test is outside the project commit.
+No concurrent-process, crash-recovery or production-write guarantee is implied.
+
+Before this publisher-test extension, a staged-counter type mismatch and stale
+rollback index comparison were corrected in the external component tree. Its
+full FPC 3.2.2 `-B -Cr` suite then passed on Windows/Linux: 178 cases, five
+optional fixture skips each. Those external changes are not in the project
+commit. No application build or real tenant was tested.
+
 AW52-0042's test-only stage-builder wrapper attempts a second, already staged
 SQLDB commit while the first publisher holds the family lock. It is refused;
 the first publication succeeds, and the second retry conflicts until rollback.

@@ -40,6 +40,9 @@ uses
 
 type
   TForm10 = class(TForm)
+  public
+    procedure BereiteNamenstageVor;
+    procedure BereiteFamilienblattHTMLVor;
   published
     wbBrowser: TWebBrowser; //2F0
     panSteuerung: TPanel; //2F4
@@ -79,6 +82,27 @@ uses
   AHNGlobals, AHNHelpers, AHNViewModel, AHNBrowserOsternVM, AHNHauptfenster, AHNFamilienblattBilder;
 
 {$R ..\Forms\BrowserOstern.DFM}
+
+procedure TForm10.BereiteNamenstageVor;
+begin
+  Caption := 'Christliche Namenstage';
+  edtURL.Visible := False;
+  btnZurueck.Visible := False;
+  btnVor.Visible := False;
+  sbtZurueck.Visible := False;
+  sbtVor.Visible := False;
+  sbtAlle.Visible := False;
+end;
+
+procedure TForm10.BereiteFamilienblattHTMLVor;
+begin
+  edtURL.Visible := False;                          //005F554A (31C)
+  btnVor.Visible := False;                          //005F555E (324)
+  btnZurueck.Visible := False;                      //005F5572 (320)
+  sbtZurueck.Visible := True;                       //005F5586 (308)
+  sbtVor.Visible := True;                           //005F559A (30C)
+  sbtAlle.Visible := False;                         //005F55AE (318)
+end;
 
 // 0055A124
 procedure TForm10.BitBtn1Click(Sender: TObject);

@@ -87,7 +87,7 @@ begin
     raise Exception.Create('Scanfehler');
   SetLength(ARasterZeilen, 1);
   ARasterZeilen[0].Name := 'Name Beispiel';
-  ARasterZeilen[0].Nummer := '12';
+  ARasterZeilen[0].Nummer := 12;
 end;
 
 procedure TPersonenlistenDatenProbe.SchliesseScan(APersonenNummer: Integer);
@@ -191,7 +191,7 @@ procedure TPersonenlistenDruckTests.EinzelpersonenWerdenAnRasterUebergeben;
 begin
   Check(FDienst.Ausfuehren(plaEinzelpersonen) = pldeEinzelpersonenAngezeigt);
   CheckEquals('Name Beispiel', FAnsichtObjekt.Raster[0].Name);
-  CheckEquals('12', FAnsichtObjekt.Raster[0].Nummer);
+  CheckEquals(12, FAnsichtObjekt.Raster[0].Nummer);
   Check(Pos('Raster;', FAnsichtObjekt.Ablauf) > 0);
   Check(Pos('Scannen;', FDatenObjekt.Ablauf) > 0);
   Check(Pos('Schliessen;', FDatenObjekt.Ablauf) > 0);

@@ -4,7 +4,7 @@ interface
 
 implementation
 
-uses SysUtils, TestFramework, AHNGeschachtelteNachfahrenVertrag,
+uses SysUtils, Classes, TestFramework, AHNGeschachtelteNachfahrenVertrag,
   AHNGeschachtelteNachfahrenDienst;
 
 type
@@ -21,8 +21,7 @@ type
     function Jahresfilter: Integer;
     procedure BereiteJahresfilterVor(AJahr: Integer);
     procedure ErzeugeListe(AStartNummer: Integer; const AGeschlecht: string;
-      out ATitel, AUntertitel: string);
-    procedure OeffneBerichtsdaten;
+      AZeilen: TStrings; out ATitel, AUntertitel: string);
   end;
 
   TGeschachtelteAnsichtProbe = class(TInterfacedObject,
@@ -37,7 +36,8 @@ type
     function HatAusgewaehltePerson: Boolean;
     procedure ZeigeLeereAuswahl;
     procedure ZeigeJahresfilter;
-    procedure BereiteBerichtVor(const ATitel, AUntertitel: string);
+    procedure BereiteBerichtVor(const ATitel, AUntertitel: string;
+      AZeilen: TStrings);
     procedure FinalisiereBericht(const AUntertitel: string);
   end;
 
@@ -88,16 +88,12 @@ begin
 end;
 
 procedure TGeschachtelteDatenProbe.ErzeugeListe(AStartNummer: Integer;
-  const AGeschlecht: string; out ATitel, AUntertitel: string);
+  const AGeschlecht: string; AZeilen: TStrings; out ATitel, AUntertitel: string);
 begin
   Ablauf := Ablauf + 'Liste;';
+  AZeilen.Add('Testzeile');
   ATitel := 'Nachfahren von';
   AUntertitel := 'Testperson';
-end;
-
-procedure TGeschachtelteDatenProbe.OeffneBerichtsdaten;
-begin
-  Ablauf := Ablauf + 'DatenOeffnen;';
 end;
 
 procedure TGeschachtelteAnsichtProbe.BereiteListenKontextVor;
@@ -137,8 +133,10 @@ begin
 end;
 
 procedure TGeschachtelteAnsichtProbe.BereiteBerichtVor(const ATitel,
-  AUntertitel: string);
+  AUntertitel: string; AZeilen: TStrings);
 begin
+  if (AZeilen.Count <> 1) or (AZeilen[0] <> 'Testzeile') then
+    raise Exception.Create('Berichtszeilen fehlen');
   Ablauf := Ablauf + 'Bericht;';
 end;
 
@@ -175,7 +173,7 @@ end;
 procedure TGeschachtelteNachfahrenTests.ErfolgsfallVerarbeitetFilterListeUndBerichtInReihenfolge;
 begin
   Check(FDienst.Ausfuehren = gndeBerichtVorbereitet);
-  CheckEquals('Anzahl;Geschlecht;Nummer;Filterwert;FilterSetzen;Liste;DatenOeffnen;',
+  CheckEquals('Anzahl;Geschlecht;Nummer;Filterwert;FilterSetzen;Liste;',
     FDatenObjekt.Ablauf);
   CheckEquals('Kontext;Speichern;Register;Auswahl;FilterAnzeige;Bericht;Finalisieren;',
     FAnsichtObjekt.Ablauf);
@@ -202,7 +200,7 @@ procedure TGeschachtelteNachfahrenTests.OhneJahresfilterWirdFilterSchrittUebersp
 begin
   FDatenObjekt.Filter := 1;
   Check(FDienst.Ausfuehren = gndeBerichtVorbereitet);
-  CheckEquals('Anzahl;Geschlecht;Nummer;Filterwert;Liste;DatenOeffnen;',
+  CheckEquals('Anzahl;Geschlecht;Nummer;Filterwert;Liste;',
     FDatenObjekt.Ablauf);
   CheckEquals('Kontext;Speichern;Register;Auswahl;Bericht;Finalisieren;',
     FAnsichtObjekt.Ablauf);
