@@ -226,6 +226,21 @@ werden mit der Vorschau verglichen und ein PDF wird erzeugt. 69 Golden- und
 Der native Speicherdialog, der PDF-Inhalt, physischer Druck, echte Mandanten
 und vollständige Originalparität wurden nicht geprüft.
 
+**Nachfahren geschachtelt:** Der rekonstruierte Menüpfad bereitete bisher
+Berichtsdaten vor, zeigte aber keine Vorschau. Er erstellt die Zeilen nun im
+Speicher und öffnet die Listenvorschau; `OUTP` und die anderen beiden
+Vorschau-Arbeitstabellen werden dafür nicht geöffnet. Vorherige Filter und
+Indexnamen der verwendeten Personencursor werden wiederhergestellt. Der
+Jahresfilter verändert nicht mehr die ausgewählte Hauptperson.
+
+Der Golden-Test ruft den echten Menühandler auf einer Wegwerfkopie auf und
+prüft Startperson, Partner, eingerücktes Kind und Enkel, Jahresfilter,
+Filterwiederherstellung, PDF-Erzeugung und unveränderte `OUTP`-Dateien.
+69 Golden- und 400 DUnit-Tests bestanden. Die vorhandene Rekonstruktion
+verarbeitet nur begrenzte Ebenen und deckt nicht nachweislich alle
+Familienkonstellationen des Originals ab. PDF-Inhalt, physischer Druck,
+visueller Originalvergleich und echte Mandanten wurden nicht geprüft.
+
 **Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
 nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
 Ansicht nebeneinander, in der horizontalen untereinander. Die Aufbereitung

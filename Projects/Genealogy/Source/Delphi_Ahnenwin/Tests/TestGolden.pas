@@ -257,7 +257,8 @@ const
   Basis = 930000;
 var
   i, j, anzahl, altePerson, alterFilter: Integer;
-  alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter: string;
+  alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter,
+    alterPersonenfilter7: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -269,7 +270,7 @@ var
   alteNamen, alteOrte: TStringList;
   tabellen: array of TTable;
   aktiv: array of Boolean;
-  gesichert, vorherGefiltert: Boolean;
+  gesichert, vorherGefiltert, vorherGefiltert7: Boolean;
 begin
   Check(SetupFehler = '', 'Golden-Setup');
   pfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
@@ -294,6 +295,8 @@ begin
   altAusgabeIndex := DataModule2.tblAusgabeZeilen.IndexName;
   alterPersonenfilter := DataModule2.tblPersonen6.Filter;
   vorherGefiltert := DataModule2.tblPersonen6.Filtered;
+  alterPersonenfilter7 := DataModule2.tblPersonen7.Filter;
+  vorherGefiltert7 := DataModule2.tblPersonen7.Filtered;
   gesichert := False;
   Form19 := nil;
   try
@@ -308,7 +311,7 @@ begin
       DataModule2.tblPersonen7.Append;
       DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
       DataModule2.tblPersonen7Name.AsString := 'NachTest' + IntToStr(i);
-      if i = 3 then
+      if (i = 3) or (i = 6) then
         DataModule2.tblPersonen7Geschlecht.AsString := 'W'
       else
         DataModule2.tblPersonen7Geschlecht.AsString := 'M';
@@ -333,6 +336,7 @@ begin
         DataModule2.tblPersonen7Gebjahr.AsString := '1895';
       if (i = 4) or (i = 7) then
         DataModule2.tblPersonen7Gebjahr.AsString := '1910';
+      if i = 6 then DataModule2.tblPersonen7Gebjahr.AsString := '1880';
       DataModule2.tblPersonen7Taufjahr.AsString :=
         DataModule2.tblPersonen7Gebjahr.AsString;
       DataModule2.tblPersonen7.Post;
@@ -532,6 +536,60 @@ begin
     Check(Form16.Visible, 'Echter Menueweg oeffnet die Vorschau');
     Check(Pos('NachTest4', Form16.ListenZeilen.Text) > 0,
       'Echter Menueweg enthaelt einen Enkel');
+    Form16.Close;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 6;
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblEhen4.IndexName := 'num';
+    DataModule2.tblEhen4.Append;
+    DataModule2.tblEhen4Nummer.AsInteger := Basis + 2;
+    DataModule2.tblEhen4Epnum.AsInteger := Basis + 3;
+    DataModule2.tblEhen4Verbind.AsString := 'Ehes';
+    DataModule2.tblEhen4.Post;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form1.anzeigen;
+    Form1.geschachtelt1Click(nil);
+    Check(Form16.Visible, 'Geschachtelte Nachfahren oeffnen die Vorschau');
+    Check(Pos('NACHTEST1', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt die Startperson');
+    Check(Pos('NACHTEST6', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt den Partner');
+    Check(Pos('NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt ein Kind');
+    Check(Pos('NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt ein Enkelkind');
+    Check(Pos('- -     NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Kind ist auf der ersten Ebene eingerueckt');
+    Check(Pos('- - -       NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Enkel ist auf der zweiten Ebene eingerueckt');
+    Check(Pos('NACHTEST5', UpperCase(Form16.ListenZeilen.Text)) = 0,
+      'Geschachtelte Vorschau enthaelt keine fremde Person');
+    Form16.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf');
+    Check(FileExists(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf'),
+      'PDF der geschachtelten Vorschau');
+    DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf'));
+    Form16.Close;
+    DataModule2.tblPersonen6.Filter := 'Nummer > 0';
+    DataModule2.tblPersonen6.Filtered := True;
+    DataModule2.tblPersonen7.Filter := 'Nummer > 0';
+    DataModule2.tblPersonen7.Filtered := True;
+    gJahresFilter := 1900;
+    Form1.geschachtelt1Click(nil);
+    Check(Form16.Visible, 'Geschachtelte Vorschau mit Jahresfilter');
+    Check(Pos('NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Kind vor dem Jahresfilter bleibt enthalten');
+    Check(Pos('NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) = 0,
+      'Enkel nach dem Jahresfilter wird ausgelassen');
+    Check(DataModule2.tblPersonen6.Filtered and
+      (DataModule2.tblPersonen6.Filter = 'Nummer > 0') and
+      DataModule2.tblPersonen7.Filtered and
+      (DataModule2.tblPersonen7.Filter = 'Nummer > 0'),
+      'Vorherige Filter der Hilfscursor werden wiederhergestellt');
     Check(not DataModule2.tblAusgabeZeilen.Active,
       'OUTP bleibt geschlossen');
     Check(not DataModule2.tblWeiterePersonen.Active and
@@ -557,6 +615,9 @@ begin
     DataModule2.tblPersonen6.Filtered := False;
     DataModule2.tblPersonen6.Filter := alterPersonenfilter;
     DataModule2.tblPersonen6.Filtered := vorherGefiltert;
+    DataModule2.tblPersonen7.Filtered := False;
+    DataModule2.tblPersonen7.Filter := alterPersonenfilter7;
+    DataModule2.tblPersonen7.Filtered := vorherGefiltert7;
     if gesichert then
     begin
       DataModule2.tblAusgabeZeilen.Close;

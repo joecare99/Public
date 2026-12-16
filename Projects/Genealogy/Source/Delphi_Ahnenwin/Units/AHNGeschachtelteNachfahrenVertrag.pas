@@ -2,6 +2,8 @@ unit AHNGeschachtelteNachfahrenVertrag;
 
 interface
 
+uses Classes;
+
 type
   IGeschachtelteNachfahrenDaten = interface
     ['{E3E9AE91-7CC8-4203-9B08-3D994D487C3D}']
@@ -11,8 +13,7 @@ type
     function Jahresfilter: Integer;
     procedure BereiteJahresfilterVor(AJahr: Integer);
     procedure ErzeugeListe(AStartNummer: Integer; const AGeschlecht: string;
-      out ATitel, AUntertitel: string);
-    procedure OeffneBerichtsdaten;
+      AZeilen: TStrings; out ATitel, AUntertitel: string);
   end;
 
   IGeschachtelteNachfahrenAnsicht = interface
@@ -24,7 +25,8 @@ type
     function HatAusgewaehltePerson: Boolean;
     procedure ZeigeLeereAuswahl;
     procedure ZeigeJahresfilter;
-    procedure BereiteBerichtVor(const ATitel, AUntertitel: string);
+    procedure BereiteBerichtVor(const ATitel, AUntertitel: string;
+      AZeilen: TStrings);
     procedure FinalisiereBericht(const AUntertitel: string);
   end;
 

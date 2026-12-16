@@ -761,7 +761,8 @@ type
     function GeschachtelteNachfahrenStartGeschlecht: string;
     procedure BereiteGeschachtelteNachfahrenJahresfilterVor(AJahr: Integer);
     procedure ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
-      const AGeschlecht: string; out ATitel, AUntertitel: string);
+      const AGeschlecht: string; AZeilen: TStrings;
+      out ATitel, AUntertitel: string);
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
     procedure ScanneSpitzbasis(AArt: TSpitzbasisArt;
@@ -881,8 +882,6 @@ end;
 procedure TDataModule2.BereiteGeschachtelteNachfahrenJahresfilterVor(
   AJahr: Integer);
 begin
-  tblPersonen.Filter := jahrFilterText(AJahr);
-  tblPersonen.Filtered := True;
   tblPersonen6.Filter := jahrFilterText(AJahr);
   tblPersonen6.Filtered := True;
   tblPersonen7.Filter := jahrFilterText(AJahr);
@@ -890,7 +889,8 @@ begin
 end;
 
 procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
-  const AGeschlecht: string; out ATitel, AUntertitel: string);
+  const AGeschlecht: string; AZeilen: TStrings;
+  out ATitel, AUntertitel: string);
 var
   feldElternteil, feldFehlend: string;
   datumKette, datum, textName, zeilenText, untertitel: string;
@@ -899,7 +899,7 @@ var
   begin
     Result := '';
     tblEhen4.IndexName := 'num';
-    tblEhen4.FindKey([ANummer]);
+    if not tblEhen4.FindKey([ANummer]) then Exit;
     while not tblEhen4.Eof do
     begin
       if tblEhen4Nummer.AsInteger <> ANummer then
@@ -947,9 +947,6 @@ var
   var
     s, d: string;
   begin
-    tblGedcomQuellenTitel.Open;
-    tblGedcomQuellenTitel.IndexName := 'tit';
-    tblGedcomQuellenTitel.First;
     s := '';
     if (tblPersonen7Gebjahr.AsString <> '') or (tblPersonen7Gebort.AsString <> '') then
     begin
@@ -986,9 +983,7 @@ var
     datum := Personendatum;
     zeilenText := AEinschub + textName + ' ' + tblPersonen7Vornamen.AsString +
       ' ' + datum;
-    tblAusgabeZeilen.Append;
-    tblAusgabeZeilenZeile.AsString := zeilenText;
-    tblAusgabeZeilen.Post;
+    AZeilen.Add(zeilenText);
   end;
 
   procedure ZeileAktuellePerson(const AEinschub: string);
@@ -1014,9 +1009,7 @@ var
       else
         zeilenText := AEinschub + eheMarke + ' ' + datumFeld + ' : ' +
           textName + ' ' + tblPersonen7Vornamen.AsString + ' ' + datum;
-      tblAusgabeZeilen.Append;
-      tblAusgabeZeilenZeile.AsString := zeilenText;
-      tblAusgabeZeilen.Post;
+      AZeilen.Add(zeilenText);
     end;
   end;
 
@@ -1164,11 +1157,10 @@ var
   end;
 
 begin
-  tblPersonen.FindKey([AStartNummer]);
-  tblAusgabeZeilen.Open;
-  tblAusgabeZeilen.Close;
-  tblAusgabeZeilen.EmptyTable;
-  tblAusgabeZeilen.Open;
+  if not tblPersonen.FindKey([AStartNummer]) then
+    raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+  AZeilen.Clear;
+  tblPersonen6.Open;
   tblPersonen7.Open;
   tblEhen4.Open;
 
@@ -1194,9 +1186,7 @@ begin
       tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
     datumKette := datumKette + ' + ' + Trim(datum);
   end;
-  tblAusgabeZeilen.Append;
-  tblAusgabeZeilenZeile.AsString := untertitel + datumKette;
-  tblAusgabeZeilen.Post;
+  AZeilen.Add(untertitel + datumKette);
   if tblPersonenGebjahr.AsString <> '' then
     untertitel := untertitel + ' (' + tblPersonenGebjahr.AsString + ' - '
   else
