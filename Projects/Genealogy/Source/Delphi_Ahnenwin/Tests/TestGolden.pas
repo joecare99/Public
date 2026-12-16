@@ -256,8 +256,36 @@ var
     alteGeneration, alterBeginn, altBilder, altKek, altDatensatz, altID: Integer;
     altSkala: Extended;
     altCanvas: TCanvas;
-    xRoot, xParent, yLinie, yParent, kind, i, zoom, bildAbstand: Integer;
+    xRoot, xParent, yLinie, yParent, kind, i, zoom, bildAbstand,
+      variante, elternIndex: Integer;
     linieGefunden: Boolean;
+
+    procedure PruefeAbstaende(const AVariante: string);
+    var
+      zeile, andereZeile: Integer;
+    begin
+      for zeile := 1 to 15 do
+        if gChartRasterA[zeile][3] > 0 then
+          for andereZeile := zeile + 1 to 15 do
+            if (gChartRasterA[andereZeile][3] > 0) and
+               (gChartRasterA[zeile][1] = gChartRasterA[andereZeile][1]) then
+              Check(gChartRasterA[zeile][0] <> gChartRasterA[andereZeile][0],
+                AVariante + ': Personen derselben Generation duerfen nicht ueberlappen: ' +
+                IntToStr(zeile) + ', ' + IntToStr(andereZeile));
+    end;
+
+    procedure PruefeGezeichneteAbstaende;
+    var
+      zeile, andereZeile: Integer;
+    begin
+      for zeile := 1 to 15 do
+        if gChartRasterA[zeile][3] > 0 then
+          for andereZeile := zeile + 1 to 15 do
+            if (gChartRasterA[andereZeile][3] > 0) and
+               (gChartRasterB[zeile][1] = gChartRasterB[andereZeile][1]) then
+              Check(Abs(gChartRasterB[zeile][0] - gChartRasterB[andereZeile][0]) >=
+                gIntWert1311, 'Gezeichnete Personenboxen ueberlappen nicht');
+    end;
   begin
     alteGeneration := Form12.SpinEdit1.Value;
     alterBeginn := Form12.SpinEdit2.Value;
@@ -313,6 +341,7 @@ var
         'Vater wird unter seinem ersten Elternteil angeordnet');
       CheckEquals(gChartRasterA[6][0], gChartRasterA[3][0],
         'Mutter wird unter ihrem ersten Elternteil angeordnet');
+      PruefeAbstaende('Beide Zweige');
 
       bild.Width := 2000;
       bild.Height := 1200;
@@ -352,6 +381,53 @@ var
           end;
           Check(linieGefunden, 'Mindestens eine horizontale Verbindung pruefbar');
         end;
+      end;
+      try
+        for variante := 0 to 15 do
+        begin
+          for elternIndex := 1 to 2 do
+          begin
+            Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+            DataModule2.tblPersonen.Edit;
+            if (variante and (1 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1]
+            else
+              DataModule2.tblPersonenVater.AsInteger := 0;
+            if (variante and (2 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2]
+            else
+              DataModule2.tblPersonenMutter.AsInteger := 0;
+            DataModule2.tblPersonen.Post;
+          end;
+          DataModule2.tblPersonen7.Refresh;
+          Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+          gObjTextWert13 := Form13.pntGrafik.Canvas;
+          spitzAutomation.FTimer.Enabled := True;
+          try
+            Form13.Vorf_erm;
+          finally
+            spitzAutomation.FTimer.Enabled := False;
+          end;
+          Form13.Vr2;
+          PruefeAbstaende('Familienvariante ' + IntToStr(variante));
+          Form13.Vr2;
+          PruefeAbstaende('Neuzeichnen Variante ' + IntToStr(variante));
+          bild.Canvas.Brush.Style := bsSolid;
+          bild.Canvas.Brush.Color := clWhite;
+          bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+          Form13.vz2(bild.Canvas);
+          PruefeGezeichneteAbstaende;
+        end;
+      finally
+        for elternIndex := 1 to 2 do
+        begin
+          Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+          DataModule2.tblPersonen.Edit;
+          DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1];
+          DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2];
+          DataModule2.tblPersonen.Post;
+        end;
+        DataModule2.tblPersonen7.Refresh;
       end;
       gModus := 'Vorgr1';
       Form12.SpinEdit1.Value := 2;

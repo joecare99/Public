@@ -143,6 +143,18 @@ jeweiligen Korrekturen fehl. **67 Golden- und 400 Unit-Tests** bestanden;
 ein isolierter Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck,
 PDF oder visueller Vergleich mit dem Original wurde geprüft.
 
+**Vorfahren-Grafik vertikal, überlappende Eltern:** Die Platzkorrektur für
+einen Vorfahren ohne eigene Eltern wurde durch eine umgekehrte Bedingung
+übersprungen. Der Golden-Test reproduziert dies mit einem fehlenden
+väterlichen und einem vorhandenen mütterlichen Zweig; vor der Korrektur
+lagen die beiden Eltern in derselben Spalte. Er prüft nun alle 16
+Kombinationen der vier Großelternverweise, wiederholte Zeichenaufbereitung
+und die Abstände der tatsächlich gezeichneten Boxen. Die bestehenden
+Verbindungs- und Skalierungsprüfungen bleiben aktiv. Die veränderten
+Tabellenfamilien der Wegwerfkopie werden wiederhergestellt.
+**67 Golden-Tests** bestanden; kein realer Mandant oder visueller
+Originalvergleich wurde geprüft.
+
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
 | A1 | Im Projektordner `build.cmd` ausführen. | Alle Projektquellen werden mit Delphi 9 neu gebaut; der Lauf endet mit `[build] SUCCESS`. Das belegt Kompilierbarkeit, nicht Laufzeitgleichheit. | **Lauf 2026-12-06 nach Galerieinteraktions-Fix: SUCCESS.** Compilerwarnungen bleiben separat zu bewerten. |

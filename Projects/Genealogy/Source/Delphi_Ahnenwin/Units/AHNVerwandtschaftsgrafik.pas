@@ -443,8 +443,8 @@ begin
         if ChartAFlat(102 * zeilenIndex) > 0 then       //00568E97-9F
         begin
           if (ChartAFlat(102 * zeilenIndex + 102) > 0) and        //00568EA5-AC
-             (ChartAFlat(204 * zeilenIndex) <> 0) and             //00568EAE-BD
-             (ChartAFlat(204 * zeilenIndex + 102) <> 0) then      //00568EBF-CA
+             (ChartAFlat(204 * zeilenIndex) = 0) and              //00568EAE-BD
+             (ChartAFlat(204 * zeilenIndex + 102) = 0) then       //00568EBF-CA
             sub_00568B04(generationenAnzahl);                              //00568ECC-F0
         end;
         wertLinks := ChartAFlat(204 * zeilenIndex);                      //00568ED4-E2
