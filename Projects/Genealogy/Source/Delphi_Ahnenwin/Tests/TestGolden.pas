@@ -836,8 +836,8 @@ var
   automation: TSpitzDialogAutomation;
   bild: TBitmap;
   i, variante, zoom, altPerson, altBilder, altJahr, altGeneration, x, y,
-    hoehe: Integer;
-  personZeile: array[1..9] of Integer;
+    hoehe, querachse: Integer;
+  personZeile: array[1..10] of Integer;
   altModus, altPersonenIndex, altHauptIndex, altEhenIndex: string;
   altSkala: Extended;
   altCanvas: TCanvas;
@@ -882,7 +882,7 @@ begin
     DataModule2.tblEhen4.IndexName := 'num';
     Check(not DataModule2.tblEhen4.FindKey([Basis + 1]));
     Check(not DataModule2.tblEhen4.FindKey([Basis + 4]));
-    for i := 1 to 9 do
+    for i := 1 to 10 do
     begin
       Check(not DataModule2.tblPersonen7.FindKey([Basis + i]));
       DataModule2.tblPersonen7.Append;
@@ -900,6 +900,11 @@ begin
       if i = 7 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 4;
       if i = 7 then DataModule2.tblPersonen7Vater.AsInteger := Basis + 8;
       if i = 9 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 4;
+      if i = 10 then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 1;
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 2;
+      end;
       DataModule2.tblPersonen7.Post;
     end;
     for i := 2 to 4 do
@@ -923,8 +928,8 @@ begin
     gGrafikSkala := 1;
     gSuchZaehler := 0;
     gJahresFilter := 0;
-    bild.Width := 1800;
-    bild.Height := 1200;
+    bild.Width := 3600;
+    bild.Height := 3000;
     for variante := 1 to 2 do
     begin
       gModus := 'Nachgr' + IntToStr(variante);
@@ -937,11 +942,11 @@ begin
       FillChar(personZeile, SizeOf(personZeile), 0);
       for i := 1 to gIntWert1315 - 1 do
         if (gChartRasterA[i][3] > Basis) and
-           (gChartRasterA[i][3] <= Basis + 9) then
+           (gChartRasterA[i][3] <= Basis + 10) then
           personZeile[gChartRasterA[i][3] - Basis] := i;
-      CheckEquals(10, gIntWert1315,
+      CheckEquals(11, gIntWert1315,
         'Fehlender Partner darf keine erfundene Person erzeugen');
-      for i := 1 to 9 do
+      for i := 1 to 10 do
         Check(personZeile[i] > 0, 'Person in Grafik ' + IntToStr(i));
       CheckEquals(personZeile[1], gChartRasterA[personZeile[2]][10],
         'Erste Partnerin gehoert zur Startperson');
@@ -965,12 +970,92 @@ begin
         if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
         gObjTextWert13 := Form13.pntGrafik.Canvas;
         if variante = 1 then Form13.nr1 else Form13.nr2;
+        if variante = 1 then querachse := 1 else querachse := 0;
+        Check(gChartRasterA[personZeile[1]][querachse] <
+          gChartRasterA[personZeile[4]][querachse],
+          'Kinder der ersten Verbindung zwischen den Partnern');
+        Check(gChartRasterA[personZeile[4]][querachse] <
+          gChartRasterA[personZeile[10]][querachse],
+          'Geschwister bleiben in ihrer Verbindungsgruppe');
+        Check(gChartRasterA[personZeile[10]][querachse] <
+          gChartRasterA[personZeile[2]][querachse],
+          'Erste Partnerin begrenzt die erste Verbindungsgruppe');
+        Check(gChartRasterA[personZeile[2]][querachse] <
+          gChartRasterA[personZeile[5]][querachse],
+          'Kind der zweiten Verbindung hinter der ersten Partnerin');
+        Check(gChartRasterA[personZeile[5]][querachse] <
+          gChartRasterA[personZeile[3]][querachse],
+          'Kind der zweiten Verbindung vor der zweiten Partnerin');
+        Check(gChartRasterA[personZeile[6]][querachse] <
+          gChartRasterA[personZeile[1]][querachse],
+          'Kind ohne dargestellte Verbindung steht abseits der Partnergruppen');
+        Check(gChartRasterA[personZeile[9]][querachse] <
+          gChartRasterA[personZeile[4]][querachse],
+          'Einzelner Elternteil in der naechsten Generation');
+        for i := 1 to 10 do
+          for j := i + 1 to 10 do
+            if gChartRasterA[personZeile[i]][5] =
+               gChartRasterA[personZeile[j]][5] then
+              Check(gChartRasterA[personZeile[i]][querachse] <>
+                gChartRasterA[personZeile[j]][querachse],
+                'Keine ueberlappenden Personen derselben Generation');
         bild.Canvas.Brush.Style := bsSolid;
         bild.Canvas.Brush.Color := clWhite;
         bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
         if variante = 1 then Form13.nz1(bild.Canvas) else Form13.nz2(bild.Canvas);
         hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
-        for i := 4 to 9 do
+        for i := 2 to 3 do
+        begin
+          if variante = 1 then
+          begin
+            x := Round((gChartRasterB[personZeile[i]][0] +
+              gIntWert1311 div 2 + 4) * gNumWert132);
+            y := Round(((gChartRasterB[personZeile[i-1]][1] + hoehe +
+              gChartRasterB[personZeile[i]][1]) div 2) * gNumWert132);
+          end
+          else
+          begin
+            x := Round(((gChartRasterB[personZeile[i-1]][0] + gIntWert1311 +
+              gChartRasterB[personZeile[i]][0]) div 2) * gNumWert132);
+            y := Round((gChartRasterB[personZeile[i]][1] +
+              hoehe div 2 + 4) * gNumWert132);
+          end;
+          CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
+            'Kinderzweig beginnt am Segment der Verbindung ' + IntToStr(i));
+        end;
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[2]][0] -
+            gChartXAbstand div 4) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[2]][1] +
+            hoehe div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round((gChartRasterB[personZeile[2]][0] +
+            gIntWert1311 div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[2]][1] -
+            gChartYAbstand div 4) * gNumWert132);
+        end;
+        CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
+          'Zweite Verbindung fuehrt um die erste Partnerin zur Hauptperson');
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[2]][0] +
+            gIntWert1311 div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[2]][1] + hoehe + 4) *
+            gNumWert132);
+        end
+        else
+        begin
+          x := Round((gChartRasterB[personZeile[2]][0] +
+            gIntWert1311 + 4) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[2]][1] +
+            hoehe div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Keine erfundene Verbindung zwischen den Partnerinnen');
+        for i := 4 to 10 do
         begin
           if i = 8 then Continue;
           if variante = 1 then

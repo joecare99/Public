@@ -608,6 +608,160 @@ begin
   until anzahlDurchlaeufe <= 0;
 end;
 
+procedure OrdneNachfahren(Vertikal: Boolean);
+type
+  TLayoutZeile = record
+    ErsterPartner, LetzterPartner, NaechsterPartner: Integer;
+    ErstesKind, LetztesKind, NaechstesKind, Gruppe: Integer;
+    Breite, Gruppenbreite, Beginn: Integer;
+  end;
+var
+  daten: array of TLayoutZeile;
+  anzahl, i, vater, mutter, gruppe, partner, breite, cursor, frei: Integer;
+
+  function Gueltig(AZeile: Integer): Boolean;
+  begin
+    Result := (AZeile > 0) and (AZeile <= anzahl) and
+      (gChartRasterA[AZeile][3] > 0);
+  end;
+
+  procedure SetzePosition(AZeile, APosition: Integer);
+  begin
+    if Vertikal then
+    begin
+      gChartRasterA[AZeile][0] := APosition;
+      gChartRasterA[AZeile][1] := gChartRasterA[AZeile][5];
+    end
+    else
+    begin
+      gChartRasterA[AZeile][0] := gChartRasterA[AZeile][5];
+      gChartRasterA[AZeile][1] := APosition;
+    end;
+  end;
+
+  function Kinderbreite(AGruppe: Integer): Integer;
+  var
+    k: Integer;
+  begin
+    Result := 0;
+    k := daten[AGruppe].ErstesKind;
+    while k > 0 do
+    begin
+      Inc(Result, daten[k].Breite);
+      k := daten[k].NaechstesKind;
+    end;
+    if Result > 0 then Inc(Result);
+  end;
+
+  procedure PlatziereKinder(AGruppe, ABeginn: Integer);
+  var
+    k, position: Integer;
+  begin
+    position := ABeginn + 1;
+    k := daten[AGruppe].ErstesKind;
+    while k > 0 do
+    begin
+      daten[k].Beginn := position;
+      Inc(position, daten[k].Breite);
+      k := daten[k].NaechstesKind;
+    end;
+  end;
+
+begin
+  anzahl := Min(gIntWert1315 - 1, High(gChartRasterA));
+  if anzahl < 1 then Exit;
+  SetLength(daten, anzahl + 1);
+  for i := 1 to anzahl do
+    if gChartRasterA[i][11] > 0 then
+    begin
+      partner := gChartRasterA[i][10];
+      if Gueltig(partner) and
+         (gChartRasterA[partner][5] = gChartRasterA[i][5]) then
+      begin
+        if daten[partner].ErsterPartner = 0 then
+          daten[partner].ErsterPartner := i
+        else
+          daten[daten[partner].LetzterPartner].NaechsterPartner := i;
+        daten[partner].LetzterPartner := i;
+      end;
+    end;
+
+  for i := 1 to anzahl do
+    if gChartRasterA[i][11] = 0 then
+    begin
+      vater := gChartRasterA[i][7];
+      mutter := gChartRasterA[i][8];
+      if not Gueltig(vater) or
+         (gChartRasterA[vater][5] <> gChartRasterA[i][5] - 1) then vater := 0;
+      if not Gueltig(mutter) or
+         (gChartRasterA[mutter][5] <> gChartRasterA[i][5] - 1) then mutter := 0;
+      gruppe := 0;
+      if (vater > 0) and (mutter > 0) then
+      begin
+        if (gChartRasterA[vater][11] > 0) and
+           (gChartRasterA[vater][10] = mutter) then gruppe := vater
+        else if (gChartRasterA[mutter][11] > 0) and
+                (gChartRasterA[mutter][10] = vater) then gruppe := mutter;
+      end;
+      if gruppe = 0 then
+      begin
+        if (vater > 0) and (gChartRasterA[vater][11] = 0) then gruppe := vater
+        else if (mutter > 0) and (gChartRasterA[mutter][11] = 0) then gruppe := mutter
+        else if vater > 0 then gruppe := vater
+        else if mutter > 0 then gruppe := mutter;
+      end;
+      if gruppe > 0 then
+      begin
+        daten[i].Gruppe := gruppe;
+        if daten[gruppe].ErstesKind = 0 then
+          daten[gruppe].ErstesKind := i
+        else
+          daten[daten[gruppe].LetztesKind].NaechstesKind := i;
+        daten[gruppe].LetztesKind := i;
+      end;
+    end;
+
+  { Reserve each child's complete subtree before placing its parents. }
+  for i := anzahl downto 1 do
+    if gChartRasterA[i][11] = 0 then
+    begin
+      breite := 1;
+      partner := daten[i].ErsterPartner;
+      while partner > 0 do
+      begin
+        daten[partner].Gruppenbreite := Max(1, Kinderbreite(partner));
+        Inc(breite, daten[partner].Gruppenbreite);
+        partner := daten[partner].NaechsterPartner;
+      end;
+      daten[i].Gruppenbreite := Kinderbreite(i);
+      Inc(breite, daten[i].Gruppenbreite);
+      daten[i].Breite := breite;
+    end;
+
+  frei := 1;
+  for i := 1 to anzahl do
+    if (gChartRasterA[i][11] = 0) and (daten[i].Gruppe = 0) then
+    begin
+      daten[i].Beginn := frei;
+      Inc(frei, daten[i].Breite);
+    end;
+  for i := 1 to anzahl do
+    if (gChartRasterA[i][11] = 0) and (daten[i].Beginn > 0) then
+    begin
+      PlatziereKinder(i, daten[i].Beginn - 1);
+      cursor := daten[i].Beginn + daten[i].Gruppenbreite;
+      SetzePosition(i, cursor);
+      partner := daten[i].ErsterPartner;
+      while partner > 0 do
+      begin
+        PlatziereKinder(partner, cursor);
+        Inc(cursor, daten[partner].Gruppenbreite);
+        SetzePosition(partner, cursor);
+        partner := daten[partner].NaechsterPartner;
+      end;
+    end;
+end;
+
 procedure TForm13.nr2;
 var
   zeile, kindIndex, startIndex, anzahl, generation, verarbeiteteZeile: Integer;
@@ -847,6 +1001,9 @@ begin
     until anzahl <= 0;
   end;
 
+  OrdneNachfahren(True);
+  gIntWert137 := 0;
+  gIntWert138 := 0;
   { 0056D53A-8A: track the maximal d0 column in gIntWert137 and the
     maximal d1 zeile in gIntWert138. }
   zeile := 1;
@@ -881,58 +1038,104 @@ var
     ACanvas.LineTo(Round(X2 * gNumWert132), Round(Y2 * gNumWert132));
   end;
 
+  function VorherigerPartner(APartner: Integer): Integer;
+  var
+    j, haupt: Integer;
+  begin
+    haupt := gChartRasterB[APartner][10];
+    Result := haupt;
+    for j := haupt + 1 to APartner - 1 do
+      if (gChartRasterB[j][11] > 0) and
+         (gChartRasterB[j][10] = haupt) and
+         (gChartRasterB[j][5] = gChartRasterB[APartner][5]) then
+        Result := j;
+  end;
+
   procedure Paarlinie(AHaupt, APartner: Integer);
   var
-    x1, y1, x2, y2, achse: Integer;
+    x1, y1, x2, y2, achse, mitte, vorher: Integer;
   begin
+    vorher := VorherigerPartner(APartner);
     if Vertikal then
     begin
-      x1 := gChartRasterB[AHaupt][0] + gIntWert1311 div 2;
-      x2 := gChartRasterB[APartner][0] + gIntWert1311 div 2;
-      y1 := gChartRasterB[AHaupt][1] + hoehe;
-      y2 := gChartRasterB[APartner][1] + hoehe;
-      achse := Max(y1, y2) + gChartYAbstand div 4;
-      Linie(x1, y1, x1, achse);
-      Linie(x1, achse, x2, achse);
-      Linie(x2, achse, x2, y2);
+      x2 := gChartRasterB[APartner][0];
+      y2 := gChartRasterB[APartner][1] + hoehe div 2;
+      if vorher = AHaupt then
+        Linie(gChartRasterB[AHaupt][0] + gIntWert1311, y2, x2, y2)
+      else
+      begin
+        { Route back to the main person, not through the previous partner. }
+        x1 := gChartRasterB[AHaupt][0] + gIntWert1311 div 2;
+        y1 := gChartRasterB[AHaupt][1];
+        achse := y1 - gChartYAbstand div 4;
+        mitte := (gChartRasterB[vorher][0] + gIntWert1311 + x2) div 2;
+        Linie(x1, y1, x1, achse);
+        Linie(x1, achse, mitte, achse);
+        Linie(mitte, achse, mitte, y2);
+        Linie(mitte, y2, x2, y2);
+      end;
     end
     else
     begin
-      x1 := gChartRasterB[AHaupt][0] + gIntWert1311;
-      x2 := gChartRasterB[APartner][0] + gIntWert1311;
-      y1 := gChartRasterB[AHaupt][1] + hoehe div 2;
-      y2 := gChartRasterB[APartner][1] + hoehe div 2;
-      achse := Max(x1, x2) + gChartXAbstand div 4;
-      Linie(x1, y1, achse, y1);
-      Linie(achse, y1, achse, y2);
-      Linie(achse, y2, x2, y2);
+      x2 := gChartRasterB[APartner][0] + gIntWert1311 div 2;
+      y2 := gChartRasterB[APartner][1];
+      if vorher = AHaupt then
+        Linie(x2, gChartRasterB[AHaupt][1] + hoehe, x2, y2)
+      else
+      begin
+        x1 := gChartRasterB[AHaupt][0];
+        y1 := gChartRasterB[AHaupt][1] + hoehe div 2;
+        achse := x1 - gChartXAbstand div 4;
+        mitte := (gChartRasterB[vorher][1] + hoehe + y2) div 2;
+        Linie(x1, y1, achse, y1);
+        Linie(achse, y1, achse, mitte);
+        Linie(achse, mitte, x2, mitte);
+        Linie(x2, mitte, x2, y2);
+      end;
     end;
   end;
 
-  procedure Kindlinie(AElter, AKind: Integer; APaar: Boolean);
+  procedure Kindlinie(AElter, AKind, APaar: Integer);
   var
     x1, y1, x2, y2, achse: Integer;
   begin
     if Vertikal then
     begin
-      x1 := gChartRasterB[AElter][0] + gIntWert1311 div 2;
-      y1 := gChartRasterB[AElter][1] + hoehe;
-      if APaar then Inc(y1, gChartYAbstand div 4);
+      if APaar > 0 then
+      begin
+        x1 := (gChartRasterB[VorherigerPartner(APaar)][0] +
+          gIntWert1311 + gChartRasterB[APaar][0]) div 2;
+        y1 := gChartRasterB[APaar][1] + hoehe div 2;
+      end
+      else
+      begin
+        x1 := gChartRasterB[AElter][0] + gIntWert1311 div 2;
+        y1 := gChartRasterB[AElter][1] + hoehe;
+      end;
       x2 := gChartRasterB[AKind][0] + gIntWert1311 div 2;
       y2 := gChartRasterB[AKind][1];
-      achse := (y1 + y2) div 2;
+      achse := (gChartRasterB[AKind][1] -
+        gChartYAbstand div 2);
       Linie(x1, y1, x1, achse);
       Linie(x1, achse, x2, achse);
       Linie(x2, achse, x2, y2);
     end
     else
     begin
-      x1 := gChartRasterB[AElter][0] + gIntWert1311;
-      y1 := gChartRasterB[AElter][1] + hoehe div 2;
-      if APaar then Inc(x1, gChartXAbstand div 4);
+      if APaar > 0 then
+      begin
+        x1 := gChartRasterB[APaar][0] + gIntWert1311 div 2;
+        y1 := (gChartRasterB[VorherigerPartner(APaar)][1] +
+          hoehe + gChartRasterB[APaar][1]) div 2;
+      end
+      else
+      begin
+        x1 := gChartRasterB[AElter][0] + gIntWert1311;
+        y1 := gChartRasterB[AElter][1] + hoehe div 2;
+      end;
       x2 := gChartRasterB[AKind][0];
       y2 := gChartRasterB[AKind][1] + hoehe div 2;
-      achse := (x1 + x2) div 2;
+      achse := gChartRasterB[AKind][0] - gChartXAbstand div 2;
       Linie(x1, y1, achse, y1);
       Linie(achse, y1, achse, y2);
       Linie(achse, y2, x2, y2);
@@ -966,38 +1169,13 @@ begin
         partner := mutter;
     end;
     if partner > 0 then
-      Kindlinie(partner, zeile, True)
+      Kindlinie(0, zeile, partner)
     else
     begin
-      if vater > 0 then Kindlinie(vater, zeile, False);
-      if (mutter > 0) and (mutter <> vater) then Kindlinie(mutter, zeile, False);
+      if vater > 0 then Kindlinie(vater, zeile, 0);
+      if (mutter > 0) and (mutter <> vater) then Kindlinie(mutter, zeile, 0);
     end;
   end;
-end;
-
-function NachfahrenVerbindungsmarke(AZeile: Integer): string;
-var
-  vater, mutter, partner: Integer;
-begin
-  Result := '';
-  partner := 0;
-  if (gChartRasterB[AZeile][11] > 0) and
-     (gChartRasterB[AZeile][10] > 0) then
-    partner := AZeile
-  else
-  begin
-    vater := gChartRasterB[AZeile][7];
-    mutter := gChartRasterB[AZeile][8];
-    if (vater > 0) and (vater < gIntWert1315) and
-       (mutter > 0) and (mutter < gIntWert1315) then
-    begin
-      if (gChartRasterB[vater][11] > 0) and
-         (gChartRasterB[vater][10] = mutter) then partner := vater
-      else if (gChartRasterB[mutter][11] > 0) and
-              (gChartRasterB[mutter][10] = vater) then partner := mutter;
-    end;
-  end;
-  if partner > 0 then Result := 'V' + IntToStr(partner);
 end;
 
 procedure TForm13.nz1(ACanvas: TCanvas); //0056D6B4
@@ -1058,8 +1236,7 @@ begin
   textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056D987-9F
   sub_00563868(textHilf, nameText);                                        //0056D9A5-AB
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056D9BB-D3
-  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText +
-    '  (V = Verbindung)';
+  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
   ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056D9F0-2C
     Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
   gIntWert138 := 0;                                               //0056DA31-33
@@ -1085,9 +1262,6 @@ begin
           else
             schonVerarbeitet := schonVerarbeitet + ' ID: ' + ChartBShort(zeile, 152)^; //0056E07D-AD (@LStrCatN)
         end;
-      textHilf := NachfahrenVerbindungsmarke(zeile);
-      if textHilf <> '' then
-        schonVerarbeitet := Trim(schonVerarbeitet + ' ' + textHilf);
       ACanvas.Font.Size := Round(gGrafikSkala * 9) - 1;            //0056E1F7-11
       ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + 2, //0056E216-F
         Round((gChartRasterB[zeile][1] - gIntWert135) * gNumWert132) + 1,
@@ -1234,8 +1408,7 @@ begin
   textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056EDE3-FB
   sub_00563868(textHilf, nameText);                                        //0056EE01-07
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056EE17-2F
-  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText +
-    '  (V = Verbindung)';
+  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
   ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056EE45-83
     Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
   gIntWert138 := 0;                                               //0056EE8D-8F
@@ -1262,9 +1435,6 @@ begin
           else
             schonVerarbeitet := schonVerarbeitet + ' ID: ' + ChartBShort(zeile, 152)^; //0056F805-30 (@LStrCatN)
         end;
-      textHilf := NachfahrenVerbindungsmarke(zeile);
-      if textHilf <> '' then
-        schonVerarbeitet := Trim(schonVerarbeitet + ' ' + textHilf);
       ACanvas.Font.Size := Round(gGrafikSkala * 9) - 1;            //0056F97F-9F
       ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + 2, //0056F99E-E7
         Round((gChartRasterB[zeile][1] - gIntWert135) * gNumWert132) + 1,
@@ -1774,6 +1944,9 @@ begin
     end;
   end;
 
+  OrdneNachfahren(False);
+  gIntWert137 := 0;
+  gIntWert138 := 0;
   { 0056C9D0-CA22: track the maximal x/d1 column in gIntWert137 and
     gIntWert138. }
   zeile := 1;

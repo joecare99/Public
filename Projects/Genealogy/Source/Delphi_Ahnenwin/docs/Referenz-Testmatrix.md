@@ -155,26 +155,28 @@ Tabellenfamilien der Wegwerfkopie werden wiederhergestellt.
 **67 Golden-Tests** bestanden; kein realer Mandant oder visueller
 Originalvergleich wurde geprüft.
 
-**Nachfahren-Grafiken, Partnerschaften:** Die Grafik ordnet vorhandene
-Eltern anhand ihrer Nummern den passenden dargestellten Personen zu; ein
-fehlender Partner erzeugt keine Ersatzperson. In beiden Richtungen werden
-Partner- und Kinderverbindungen gezeichnet. Die Kennung `V...` über einer
-Partnerbox und den zugehörigen Kinderboxen bezeichnet dieselbe Verbindung;
-sie ist keine dauerhafte Personen- oder Ehenummer. Einzelne bekannte Eltern
-bleiben ohne erfundene Partnerzuordnung. Da sich Linien bei mehreren
-Partnerschaften kreuzen können, ist die Kennung für die eindeutige
-Zuordnung wichtig.
+**Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
+nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
+Ansicht nebeneinander, in der horizontalen untereinander; Kinderzweige
+beginnen am jeweiligen Verbindungssegment. Weitere Verbindungen führen um
+die bereits gezeichneten Partner zur Hauptperson zurück, statt die Partner
+untereinander als Paar darzustellen. Kinder mit nur einem dargestellten
+Elternteil erhalten einen eigenen Zweig; ein fehlender Partner erzeugt keine
+Ersatzperson. Die frühere V-Kennung entfällt.
 
-Der Golden-Test verwendet eine Wegwerfkopie mit zwei Partnerschaften,
-Kindern und Enkeln, einem fehlenden Partner und einem nicht dargestellten
-Elternteil. Er prüft beide Ausrichtungen, sichtbare Kinderlinien bei zwei
-Zoomstufen, erneute Aufbereitung und das unveränderte vollständige
-Dateiinventar nach Wiederherstellung. Ein synthetischer Bitmapvergleich wurde
-visuell geprüft; der konkrete Mandant des Nutzers, PDF und Druck wurden für
-diese Änderung nicht geprüft. Isolierter Delphi-Produktbuild und
-**68 Golden- sowie 400 DUnit-Tests** bestanden. Ein paralleler Testlauf
-meldete BDE-Initialisierungsfehler; der anschließende getrennte DUnit-Lauf
-bestand.
+Der Golden-Test erweitert eine Wegwerfkopie um zwei Partnerschaften, mehrere
+Kinder und Enkel, einen fehlenden Partner und einen nicht dargestellten
+Elternteil. In beiden Ausrichtungen und zwei Zoomstufen prüft er Gruppierung,
+freie Boxpositionen, Verbindungspunkte, den Rückweg zur Hauptperson und das
+Fehlen einer falschen Partner-zu-Partner-Linie. Die alte Anordnung scheiterte
+zuvor an der Gruppierungsprüfung. Wiederholte Aufbereitung und das
+vollständige Dateiinventar nach Wiederherstellung werden geprüft;
+synthetische Bitmaps beider Richtungen wurden visuell betrachtet.
+Isolierter Delphi-Produktbuild und **68 Golden- sowie 400 DUnit-Tests**
+bestanden. Komplexe Verwandtschaftsnetze und nicht als Paar dargestellte
+Eltern können weiterhin Linienkreuzungen ergeben; allgemeine
+Kreuzungsfreiheit ist nicht belegt. Der konkrete Mandant des Nutzers,
+PDF und Druck wurden für diese Änderung nicht geprüft.
 
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
