@@ -2775,6 +2775,7 @@ begin
   mutterKette := '';                                  //0060EFB7
   textPuffer := '';                                     //0060EFBF
   //0060EFC4-0060F040: alle vorhandenen Zeilen und die ersten
+  BearbeitenFrame.VerwerfeListenSprungdaten;
   //fuenf Spalten von StringGrid5 leeren.
   for zeile := 0 to BearbeitenFrame.grdListe.RowCount - 1 do
   begin
@@ -2936,6 +2937,7 @@ begin
   BearbeitenFrame.grdListe.Visible := True;                   //0060F855 (dl=1)
   BearbeitenFrame.grdListe.Cells[0, 0] :=
     IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0060F883
+  BearbeitenFrame.SetzeListenSprungnummer(0, DataModule2.tblPersonen6Nummer.AsInteger);
   BearbeitenFrame.grdListe.Cells[1, 0] := 'Vetter(n) von ' +
     DataModule2.tblPersonen6Name.AsString + ' ' +
     DataModule2.tblPersonen6Vornamen.AsString;         //0060F8CF
@@ -2974,6 +2976,7 @@ begin
       BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //0060FB79
       BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
         IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0060FBA7
+      BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
       BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
         DataModule2.tblPersonen6Name.AsString + ' ' +
         DataModule2.tblPersonen6Vornamen.AsString;          //0060FBEE (@LStrCatN 3)
@@ -3007,6 +3010,7 @@ begin
           BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //0060FE21
           BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
             IntToStr(DataModule2.tblPersonen6Nummer.AsInteger);    //0060FE4F
+          BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
           BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
             DataModule2.tblPersonen6Name.AsString + ' ' +
             DataModule2.tblPersonen6Vornamen.AsString;             //0060FE96
@@ -3049,6 +3053,7 @@ begin
         BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00610174
         BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
           IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //006101A2
+        BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
         BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
           DataModule2.tblPersonen6Name.AsString + ' ' +
           DataModule2.tblPersonen6Vornamen.AsString;        //006101E9
@@ -3272,6 +3277,7 @@ begin
         BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00610EBB
         BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
           IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //00610EE9
+        BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
         BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
           DataModule2.tblPersonen6Name.AsString + ' ' +
           DataModule2.tblPersonen6Vornamen.AsString;       //00610F30
@@ -3351,6 +3357,7 @@ begin
     BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //006114F6
     BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
       IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //00611524
+    BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
     BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
       DataModule2.tblPersonen6Name.AsString + ' ' +
       DataModule2.tblPersonen6Vornamen.AsString;          //0061156B
@@ -4456,6 +4463,7 @@ begin
   vaterKette := '';                                  //006118A4
   mutterKette := '';                                  //006118AC
   textPuffer := '';                                     //006118B4
+  BearbeitenFrame.VerwerfeListenSprungdaten;
   //006118BC-0061193A: alle vorhandenen Zeilen und die ersten
   //fuenf Spalten von StringGrid5 leeren.
   for zeile := 0 to BearbeitenFrame.grdListe.RowCount - 1 do
@@ -4619,6 +4627,7 @@ begin
   //' ' + Vorname (@LStrCatN 4).
   BearbeitenFrame.grdListe.Cells[0, 0] :=
     IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0061217B
+  BearbeitenFrame.SetzeListenSprungnummer(0, DataModule2.tblPersonen6Nummer.AsInteger);
   BearbeitenFrame.grdListe.Cells[1, 0] := 'Base(n) von ' +
     DataModule2.tblPersonen6Name.AsString + ' ' +
     DataModule2.tblPersonen6Vornamen.AsString;          //006121E0
@@ -4657,6 +4666,7 @@ begin
       BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00612471
       BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
         IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0061249F
+      BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
       BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
         DataModule2.tblPersonen6Name.AsString + ' ' +
         DataModule2.tblPersonen6Vornamen.AsString;         //006124FF
@@ -4690,6 +4700,7 @@ begin
           BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //00612719
           BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
             IntToStr(DataModule2.tblPersonen6Nummer.AsInteger);    //00612747
+          BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
           BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
             DataModule2.tblPersonen6Name.AsString + ' ' +
             DataModule2.tblPersonen6Vornamen.AsString;             //006127A7
@@ -4896,6 +4907,7 @@ begin
       BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //006136EB
       BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
         IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //00613719
+      BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
       BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
         DataModule2.tblPersonen6Name.AsString + ' ' +
         DataModule2.tblPersonen6Vornamen.AsString;          //00613779
@@ -4974,6 +4986,7 @@ begin
     BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00613D26
     BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
       IntToStr(DataModule2.tblPersonen6Nummer.AsInteger);  //00613D54
+    BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
     BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
       DataModule2.tblPersonen6Name.AsString + ' ' +
       DataModule2.tblPersonen6Vornamen.AsString;           //00613DB4
@@ -5868,6 +5881,7 @@ begin
   paare := '';
   anzahl := 0;
   personen := '';
+  BearbeitenFrame.VerwerfeListenSprungdaten;
   BearbeitenFrame.grdListe.RowCount := 1;
   BearbeitenFrame.grdListe.Cells[1, 0] := 'nicht verkn' + #252 + 'pfte Beziehungen';
 
@@ -5904,6 +5918,7 @@ begin
             personen := personen + IntToStr(DataModule2.tblPersonenNummer.AsInteger) + '*';
             gitterZeile(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString,
               IntToStr(DataModule2.tblPersonenNummer.AsInteger), anzahl);
+            BearbeitenFrame.SetzeListenSprungnummer(anzahl, DataModule2.tblPersonenNummer.AsInteger);
           end;
 
           { the mother }
@@ -5914,6 +5929,7 @@ begin
             personen := personen + IntToStr(DataModule2.tblPersonenNummer.AsInteger) + '*';
             gitterZeile(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString,
               IntToStr(DataModule2.tblPersonenNummer.AsInteger), anzahl);
+            BearbeitenFrame.SetzeListenSprungnummer(anzahl, DataModule2.tblPersonenNummer.AsInteger);
           end;
         end;
       end;
@@ -7437,6 +7453,13 @@ var
   epNr, childYear, deathYear: Integer;      //[ebp-94] / lokale Jahreswerte
   fatherMonths, motherMonths, childMonths: Integer; //Monate fuer die Monatspruefungen
   sSex, sPartnerSex: AnsiString;            //[ebp-20]/[-CC] ucase(Geschlecht) Startperson/Partner
+
+  procedure Plausibilitaetszeile(ANummer: Integer; const AText: string;
+    var AAnzahl: Integer);
+  begin
+    gitterZeile(IntToStr(ANummer), AText, AAnzahl);
+    BearbeitenFrame.SetzeListenSprungnummer(AAnzahl, ANummer);
+  end;
 begin
   { (005D9778) Datenpruefung: durchlaeuft alle Personen in Table1 und
     schreibt plausibilisierte Auffaelligkeiten in StringGrid5. Der
@@ -7487,6 +7510,7 @@ begin
     try
       //005D99AD-005D9A30: Sanduhr und Kopfzeile 'Plausibilitaet'.
       Screen.Cursor := crHourGlass;                 //005D99C6 (dx=0FFF5)
+      BearbeitenFrame.VerwerfeListenSprungdaten;
       BearbeitenFrame.grdListe.RowCount := 1;                    //005D99D9
       BearbeitenFrame.grdListe.Cells[0, 0] := 'Plausibilit' + #228 + 't'; //005D99F5
       BearbeitenFrame.grdListe.Cells[1, 0] := ' ';                //005D9A11
@@ -7505,40 +7529,40 @@ begin
           //005D9AAD-005D9D28: Trennzeichen in den Namensfeldern.
           //@LStrPos(needle, haystack): Posicher > 0 -> Fehlerzeile.
           if Pos('/', DataModule2.tblPersonenName.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), '/ in Name', errCnt);          //005D9AF8
+            Plausibilitaetszeile(curNr, '/ in Name', errCnt);          //005D9AF8
           if Pos(',', DataModule2.tblPersonenName.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), ', in Name', errCnt);          //005D9B48
+            Plausibilitaetszeile(curNr, ', in Name', errCnt);          //005D9B48
           if Pos('/', DataModule2.tblPersonenVornamen.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), '/ in Vorname', errCnt);       //005D9B98
+            Plausibilitaetszeile(curNr, '/ in Vorname', errCnt);       //005D9B98
           if Pos(',', DataModule2.tblPersonenVornamen.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), ', in Vorname', errCnt);       //005D9BE8
+            Plausibilitaetszeile(curNr, ', in Vorname', errCnt);       //005D9BE8
           if Pos(',', DataModule2.tblPersonenGebort.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), ', in Geburtsort', errCnt);    //005D9C38
+            Plausibilitaetszeile(curNr, ', in Geburtsort', errCnt);    //005D9C38
           if Pos(',', DataModule2.tblPersonenTaufort.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), ', in Taufort', errCnt);       //005D9C88
+            Plausibilitaetszeile(curNr, ', in Taufort', errCnt);       //005D9C88
           if Pos(',', DataModule2.tblPersonenStort.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), ', in Sterbeort', errCnt);     //005D9CD8
+            Plausibilitaetszeile(curNr, ', in Sterbeort', errCnt);     //005D9CD8
           if Pos(',', DataModule2.tblPersonenBegort.AsString) > 0 then
-            gitterZeile(IntToStr(curNr), ', in Bestattungsort', errCnt);//005D9D28
+            Plausibilitaetszeile(curNr, ', in Bestattungsort', errCnt);//005D9D28
           //005D9D2D-005D9D83: Geschlecht muss M, W oder X sein.
           if Pos(UpperCase(DataModule2.tblPersonenGeschlecht.AsString), 'MWX') = 0 then
-            gitterZeile(IntToStr(curNr), 'Geschlecht fehlend oder falsch', errCnt); //005D9D83
+            Plausibilitaetszeile(curNr, 'Geschlecht fehlend oder falsch', errCnt); //005D9D83
           //005D9D88-005D9E2F: Rufname (600) muss im Vornamen (544)
           //enthalten sein - aber nur wenn er nicht leer ist.
           if (Trim(DataModule2.tblPersonenRufname.AsString) <> '') and
              (Pos(Trim(DataModule2.tblPersonenRufname.AsString),
                   DataModule2.tblPersonenVornamen.AsString) = 0) then
-            gitterZeile(IntToStr(curNr), 'Rufname nicht in Vornamen enthalten', errCnt); //005D9E2F
+            Plausibilitaetszeile(curNr, 'Rufname nicht in Vornamen enthalten', errCnt); //005D9E2F
           //005D9E34-005D9F65: Vater-Nummer (538): FindKey in Table17
           //(13C), Selbstverweis und Geschlecht des Vaters ('M').
           if DataModule2.tblPersonenVater.AsInteger > 0 then
           begin
             DataModule2.tblPersonen7.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005D9E82
             if DataModule2.tblPersonenVater.AsInteger = curNr then               //005D9E9C
-              gitterZeile(IntToStr(DataModule2.tblPersonen7Nummer.AsInteger),
+              Plausibilitaetszeile(DataModule2.tblPersonen7Nummer.AsInteger,
                 'Vater identisch mit Kind', errCnt);                       //005D9EC9
             if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) <> 'M' then //005D9F07
-              gitterZeile(IntToStr(curNr),
+              Plausibilitaetszeile(curNr,
                 'Geschlecht des Vaters [ = ' +
                 IntToStr(DataModule2.tblPersonen7Nummer.AsInteger) +
                 '] fehlend oder falsch', errCnt);                          //005D9F65 (@LStrCatN 3)
@@ -7548,10 +7572,10 @@ begin
           begin
             DataModule2.tblPersonen7.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005D9FB8
             if DataModule2.tblPersonenMutter.AsInteger = curNr then               //005D9FD2
-              gitterZeile(IntToStr(DataModule2.tblPersonen7Nummer.AsInteger),
+              Plausibilitaetszeile(DataModule2.tblPersonen7Nummer.AsInteger,
                 'Mutter identisch mit Kind', errCnt);                      //005D9FFF
             if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) <> 'W' then //005DA03D
-              gitterZeile(IntToStr(curNr),
+              Plausibilitaetszeile(curNr,
                 'Geschlecht der Mutter [ = ' +
                 IntToStr(DataModule2.tblPersonen7Nummer.AsInteger) +
                 '] fehlend oder falsch', errCnt);                          //005DA09B
@@ -7574,7 +7598,7 @@ begin
                 DataModule2.tblPersonen.FindKey([epNr]); //005DA177
                 ucase(DataModule2.tblPersonenGeschlecht.AsString, sPartnerSex); //005DA1A3
                 if sPartnerSex = sSex then          //005DA1B6
-                  gitterZeile(IntToStr(curNr), 'Warnung: EP gleichgeschlechtlich', errCnt); //005DA1D4
+                  Plausibilitaetszeile(curNr, 'Warnung: EP gleichgeschlechtlich', errCnt); //005DA1D4
                 DataModule2.tblEhen.Next;            //005DA1E6
                 if DataModule2.tblEhen.Eof then
                   Break;                            //005DA1FF
@@ -7592,7 +7616,7 @@ begin
                (Trim(DataModule2.tblPersonenStort.AsString) <> '') or
                (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') or
                (Trim(DataModule2.tblPersonenBegort.AsString) <> '') then //005DA304
-              gitterZeile(IntToStr(curNr),
+              Plausibilitaetszeile(curNr,
                 'lebt ? ; Sterbe-/Begr.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA331
           end;
           //005DA336-005DA880: direkte Jahresvergleiche. Die Jahre
@@ -7603,32 +7627,32 @@ begin
              (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
              (DataModule2.tblPersonenGebjahr.AsString >
               DataModule2.tblPersonenStjahr.AsString) then
-            gitterZeile(IntToStr(curNr),
+            Plausibilitaetszeile(curNr,
               'Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA3EC
           if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
              (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
              (DataModule2.tblPersonenGebjahr.AsString >
               DataModule2.tblPersonenBegjahr.AsString) then
-            gitterZeile(IntToStr(curNr),
+            Plausibilitaetszeile(curNr,
               'Geburts-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA4A7
           if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
              (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
              (DataModule2.tblPersonenTaufjahr.AsString >
               DataModule2.tblPersonenStjahr.AsString) then
-            gitterZeile(IntToStr(curNr),
+            Plausibilitaetszeile(curNr,
               'Tauf-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA562
           if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
              (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
              (DataModule2.tblPersonenTaufjahr.AsString >
               DataModule2.tblPersonenBegjahr.AsString) then
-            gitterZeile(IntToStr(curNr),
+            Plausibilitaetszeile(curNr,
               'Tauf-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA61D
           //005DA622-005DA6E2: Alterspruefung: Sterbejahr - Geburtsjahr > 110 ($6E).
           if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
              (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
              (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
               StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) > 110) then //005DA6B5
-            gitterZeile(IntToStr(curNr),
+            Plausibilitaetszeile(curNr,
               'Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen (Alter)', errCnt); //005DA6E2
           //005DA6E7-005DA880: exakte Datumspruefung Sterbe-/Bestattung
           //via StrToDate('TT.MM.JJJJ'); ein Parsefehler wird im
@@ -7643,7 +7667,7 @@ begin
                  StrToDate(DataModule2.tblPersonenSttag.AsString + '.' +
                            DataModule2.tblPersonenStmonat.AsString + '.' +
                            DataModule2.tblPersonenStjahr.AsString) < 0 then //005DA853
-                gitterZeile(IntToStr(curNr),
+                Plausibilitaetszeile(curNr,
                   'Sterbe-/Bestattungsdaten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA880
             except
               //005DA88F -> @DoneExcept: Parsefehler ignorieren.
@@ -7670,7 +7694,7 @@ begin
                 DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005DA98A
                 if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                    (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DA9E6
-                  gitterZeile(IntToStr(nr2), 'Kind vor Vater geboren', errCnt); //005DAA04
+                  Plausibilitaetszeile(nr2, 'Kind vor Vater geboren', errCnt); //005DAA04
                 //005DAA09-005DAB98: 'Vater > 9 Monate tot' auf
                 //Basis von Jahr*12+Monat (shl 2; lea [ebx+ebx*2]).
                 if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DAA39
@@ -7684,7 +7708,7 @@ begin
                       childMonths := StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) * 12 +
                                      StrToInt(Trim(DataModule2.tblPersonenGebmonat.AsString)); //005DAB48
                       if childMonths - fatherMonths > 9 then              //005DAB4F
-                        gitterZeile(IntToStr(nr2),
+                        Plausibilitaetszeile(nr2,
                           'Vater bei Geb.d.Kindes > 9 Mon.tot', errCnt);  //005DAB7C
                     except
                       //005DAB8E -> @DoneExcept.
@@ -7698,7 +7722,7 @@ begin
                     DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005DABF5
                     if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                        (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DAC51
-                      gitterZeile(IntToStr(nr2), 'Kind vor Vater geboren', errCnt); //005DAC6F
+                      Plausibilitaetszeile(nr2, 'Kind vor Vater geboren', errCnt); //005DAC6F
                     if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DACA4
                     begin
                       try
@@ -7706,7 +7730,7 @@ begin
                         DataModule2.tblPersonen.FindKey([nr2]);                 //005DACFF
                         if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
                            deathYear - 1 >= 0 then                        //005DAD2A
-                          gitterZeile(IntToStr(nr2),
+                          Plausibilitaetszeile(nr2,
                             'Vater bei Geb.d.Kindes >= 1 J. tot ?', errCnt); //005DAD57
                       except
                         //005DAD69 -> @DoneExcept.
@@ -7723,7 +7747,7 @@ begin
                 DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005DADD0
                 if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                    (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DAE2C
-                  gitterZeile(IntToStr(nr2), 'Kind vor Vater geboren', errCnt); //005DAE4A
+                  Plausibilitaetszeile(nr2, 'Kind vor Vater geboren', errCnt); //005DAE4A
                 if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then     //005DAE7F
                 begin
                   try
@@ -7731,7 +7755,7 @@ begin
                     DataModule2.tblPersonen.FindKey([nr2]);                    //005DAEDA
                     if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
                        deathYear - 1 >= 0 then                            //005DAF05
-                      gitterZeile(IntToStr(nr2),
+                      Plausibilitaetszeile(nr2,
                         'Vater bei Geb.d.Kindes >= 1 J. tot ?', errCnt);  //005DAF32
                   except
                     //005DAF41 -> @DoneExcept.
@@ -7758,7 +7782,7 @@ begin
                 DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005DB063
                 if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                    (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DB0BF
-                  gitterZeile(IntToStr(nr2), 'Kind vor Mutter geboren', errCnt); //005DB0DD
+                  Plausibilitaetszeile(nr2, 'Kind vor Mutter geboren', errCnt); //005DB0DD
                 if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DB112
                 begin
                   if Trim(DataModule2.tblPersonenStmonat.AsString) <> '' then //005DB148
@@ -7770,7 +7794,7 @@ begin
                       childMonths := StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) * 12 +
                                      StrToInt(Trim(DataModule2.tblPersonenGebmonat.AsString)); //005DB221
                       if childMonths - motherMonths > 0 then              //005DB227
-                        gitterZeile(IntToStr(nr2),
+                        Plausibilitaetszeile(nr2,
                           'Mutter bei Geb.d.Kindes tot', errCnt);         //005DB254
                     except
                       //005DB266 -> @DoneExcept.
@@ -7782,7 +7806,7 @@ begin
                     DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005DB2CD
                     if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                        (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DB48A
-                      gitterZeile(IntToStr(nr2), 'Kind vor Mutter geboren', errCnt); //005DB4A8
+                      Plausibilitaetszeile(nr2, 'Kind vor Mutter geboren', errCnt); //005DB4A8
                     if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DB4DD
                     begin
                       try
@@ -7790,7 +7814,7 @@ begin
                         DataModule2.tblPersonen.FindKey([nr2]);                 //005DB538
                         if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
                            deathYear - 1 >= 0 then                        //005DB563
-                          gitterZeile(IntToStr(nr2),
+                          Plausibilitaetszeile(nr2,
                             'Mutter bei Geb.d.Kindes tot ?', errCnt);     //005DB590
                       except
                         //005DB3C7 -> @DoneExcept.
@@ -7805,7 +7829,7 @@ begin
                 DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005DB42E
                 if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                    (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DB48A
-                  gitterZeile(IntToStr(nr2), 'Kind vor Mutter geboren', errCnt); //005DB4A8
+                  Plausibilitaetszeile(nr2, 'Kind vor Mutter geboren', errCnt); //005DB4A8
                 if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then     //005DB4DD
                 begin
                   try
@@ -7813,7 +7837,7 @@ begin
                     DataModule2.tblPersonen.FindKey([nr2]);                    //005DB538
                     if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
                        deathYear - 1 >= 0 then                            //005DB563
-                      gitterZeile(IntToStr(nr2),
+                      Plausibilitaetszeile(nr2,
                         'Mutter bei Geb.d.Kindes tot ?', errCnt);         //005DB590
                   except
                     //005DB59F -> @DoneExcept.
@@ -7833,11 +7857,11 @@ begin
             begin
               //005DB62E-005DB725: Kommas in den Heiratsorten.
               if Pos(',', DataModule2.tblEhen2Hort.AsString) > 0 then
-                gitterZeile(IntToStr(nr2), ', in k.Heiratsort', errCnt); //005DB66D
+                Plausibilitaetszeile(nr2, ', in k.Heiratsort', errCnt); //005DB66D
               if Pos(',', DataModule2.tblEhen2Saort.AsString) > 0 then
-                gitterZeile(IntToStr(nr2), ', in s.Heiratsort', errCnt); //005DB6C9
+                Plausibilitaetszeile(nr2, ', in s.Heiratsort', errCnt); //005DB6C9
               if Pos(',', DataModule2.tblEhen2Schort.AsString) > 0 then
-                gitterZeile(IntToStr(nr2), ', in Scheidungsort', errCnt); //005DB725
+                Plausibilitaetszeile(nr2, ', in Scheidungsort', errCnt); //005DB725
               //005DB72A-005DBAC6: Geburtsjahr (55C) gegen die drei
               //Heiratsjahre (3C4/3D8/3F0). Meldung, wenn
               //Heiratsjahr - Geburtsjahr <= 11 ($0B), also sehr jung
@@ -7846,19 +7870,19 @@ begin
                  (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) <= 11) then //005DB7DF
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Geburts-/k.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DB80C
               if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) <= 11) then //005DB8C6
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Geburts-/st.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DB8F3
               if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) <= 11) then //005DB9AD
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Geburts-/Scheidungs-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DB9DA
               //005DB9DF-005DBC8F: Taufjahr (56C) gegen dieselben
               //drei Heiratsjahre, identische 11-Jahres-Schwelle.
@@ -7866,19 +7890,19 @@ begin
                  (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblPersonenTaufjahr.AsString)) <= 11) then //005DBA91
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Tauf-/k.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBAC1
               if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblPersonenTaufjahr.AsString)) <= 11) then //005DBB78
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Tauf-/st.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBBA8
               if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblPersonenTaufjahr.AsString)) <= 11) then //005DBC5F
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Tauf-/Scheidungs-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBC8F
               //005DBCA1-005DBF3B: Heiratsjahre gegen Sterbejahr
               //(584). jns (005DBD46 u.a.) ueberspringt, d.h. Meldung
@@ -7887,19 +7911,19 @@ begin
                  (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) < 0) then //005DBD46
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'k.Heirats-/Sterbe-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBD73
               if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) < 0) then //005DBE28
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'st.Heirats-/Sterbe-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBE57
               if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) < 0) then //005DBF0C
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Scheidungs-/Sterbe-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBF3B
               //005DBF4D-005DC1E7: Heiratsjahre gegen Bestattungsjahr
               //(598), derselbe Vergleich wie bei Sterbejahr.
@@ -7907,19 +7931,19 @@ begin
                  (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblPersonenBegjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) < 0) then //005DBFF0
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'k.Heirats-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DC01F
               if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblPersonenBegjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) < 0) then //005DC0D4
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'st.Heirats-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DC103
               if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
                  (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
                  (StrToInt(Trim(DataModule2.tblPersonenBegjahr.AsString)) -
                   StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) < 0) then //005DC1B8
-                gitterZeile(IntToStr(nr2),
+                Plausibilitaetszeile(nr2,
                   'Scheidungs-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DC1E7
               DataModule2.tblEhen2.Next;                                   //005DC1F9
             end;
@@ -7928,7 +7952,7 @@ begin
           //005DC23E-005DC26E: jeder StrToInt-Fehler in den
           //Datumspruefungen wird hier abgefangen und als Zeile
           //'Schreibfehler in Datum o.ä.' protokolliert.
-          gitterZeile(IntToStr(DataModule2.tblPersonenNummer.AsInteger),
+          Plausibilitaetszeile(DataModule2.tblPersonenNummer.AsInteger,
             'Schreibfehler in Datum o.' + #228 + '.', errCnt);             //005DC269
         end;
         //005DC273-005DC2CD: Satz wiederherstellen, weiterzaehlen und
@@ -12800,17 +12824,12 @@ end;
 
 procedure TForm1.StringGrid5DblClick(Sender: TObject);
 var
-  s: string;
   n: Integer;
 begin
   { The person that is marked in the list is shown. }
-  s := BearbeitenFrame.grdListe.Cells[0, BearbeitenFrame.grdListe.Row];
-  if Trim(s) <> '' then
-  begin
-    n := StrToInt(BearbeitenFrame.grdListe.Cells[0, BearbeitenFrame.grdListe.Row]);
-    DataModule2.tblPersonen.FindKey([n]);
-    anzeigen;
-  end;
+  if BearbeitenFrame.ListenSprungnummer(BearbeitenFrame.grdListe.Row, n) then
+    if DataModule2.tblPersonen.FindKey([n]) then
+      anzeigen;
 end;
 
 
@@ -12907,6 +12926,7 @@ begin
   pagWert1.ActivePage := tabBearbeiten;
   aus1.Click;
   cur := DataModule2.tblPersonenNummer.AsInteger;
+  BearbeitenFrame.VerwerfeListenSprungdaten;
   for row := 0 to BearbeitenFrame.grdListe.RowCount - 2 do
   begin
     BearbeitenFrame.grdListe.Cells[0, row] := '';
@@ -12958,6 +12978,7 @@ begin
         begin
           BearbeitenFrame.grdListe.RowCount := row + 1;
           BearbeitenFrame.grdListe.Cells[0, row] := IntToStr(DataModule2.tblPersonen7Nummer.AsInteger);
+          BearbeitenFrame.SetzeListenSprungnummer(row, DataModule2.tblPersonen7Nummer.AsInteger);
           BearbeitenFrame.grdListe.Cells[1, row] := DataModule2.tblPersonen7Name.AsString + ' ' +
               DataModule2.tblPersonen7Vornamen.AsString;
           if Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '' then

@@ -1696,7 +1696,7 @@ var
       Result := Result + ' ' + APerson.FieldByName('IDNR').AsString;
   end;
 
-  procedure FuegeRasterzeileHinzu(const AName, ANummer: string);
+  procedure FuegeRasterzeileHinzu(const AName: string; ANummer: Integer);
   begin
     SetLength(ARasterZeilen, Length(ARasterZeilen) + 1);
     ARasterZeilen[High(ARasterZeilen)].Name := AName;
@@ -1779,7 +1779,7 @@ begin
           if Trim(tblPersonen7Kistat.AsString) = '' then
             FuegeRasterzeileHinzu(AHNHelpers.UmlautObercase(tblPersonen7Name.AsString) +
               ' ' + tblPersonen7Vornamen.AsString + ', ' + tblPersonen7Beruf.AsString +
-              ' ' + DatumUndOrte, IntToStr(tblPersonen7Nummer.AsInteger));
+              ' ' + DatumUndOrte, tblPersonen7Nummer.AsInteger);
         end;
       finally
         tblPersonen.DisableControls;

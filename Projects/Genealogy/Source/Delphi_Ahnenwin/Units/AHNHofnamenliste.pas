@@ -93,6 +93,7 @@ begin
   begin
     DataModule2.tblPersonen.DisableControls;
 
+    Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
     anzahl := Form1.BearbeitenFrame.grdListe.RowCount - 1;
     if anzahl >= 0 then
     begin
@@ -123,6 +124,7 @@ begin
         Form1.BearbeitenFrame.grdListe.Visible := True;
         Form1.BearbeitenFrame.grdListe.RowCount := Form1.BearbeitenFrame.grdListe.RowCount + 1;
         Form1.BearbeitenFrame.grdListe.Cells[0, zeile] := IntToStr(DataModule2.tblPersonenNummer.AsInteger);
+        Form1.BearbeitenFrame.SetzeListenSprungnummer(zeile, DataModule2.tblPersonenNummer.AsInteger);
         Form1.BearbeitenFrame.grdListe.Cells[1, zeile] := DataModule2.tblPersonenName.AsString + ' ' +
           DataModule2.tblPersonenVornamen.AsString;
         if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then

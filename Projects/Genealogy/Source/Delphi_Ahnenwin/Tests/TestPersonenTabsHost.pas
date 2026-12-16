@@ -533,7 +533,7 @@ var
   Zeilenhoehen: array of Integer;
   Auswahl: TGridRect;
   Sichtbar: Boolean;
-  ObereZeile, LinkeSpalte, Zeile, Spalte: Integer;
+  ObereZeile, LinkeSpalte, Zeile, Spalte, Ziel: Integer;
   Zeilen: TPersonenlistenRaster;
 begin
   Frame := Form1.BearbeitenFrame;
@@ -567,9 +567,9 @@ begin
 
     SetLength(Zeilen, 2);
     Zeilen[0].Name := 'Erste Person';
-    Zeilen[0].Nummer := '12';
+    Zeilen[0].Nummer := 12;
     Zeilen[1].Name := 'Zweite Person';
-    Zeilen[1].Nummer := '34';
+    Zeilen[1].Nummer := 34;
     Frame.ZeigeEinzelpersonen(Zeilen);
     CheckEquals(3, Raster.RowCount);
     CheckEquals('Einzelpersonen', Raster.Cells[1, 0]);
@@ -578,6 +578,11 @@ begin
     CheckEquals('12', Raster.Cells[1, 1]);
     CheckEquals('Zweite Person', Raster.Cells[0, 2]);
     CheckEquals('34', Raster.Cells[1, 2]);
+    Check(Frame.ListenSprungnummer(1, Ziel));
+    CheckEquals(12, Ziel, 'Sprungnummer unabhaengig vom Namen');
+    Check(Frame.ListenSprungnummer(2, Ziel));
+    CheckEquals(34, Ziel);
+    Check(not Frame.ListenSprungnummer(0, Ziel), 'Kopf ist kein Sprungziel');
     Check(Raster.Visible);
 
     Raster.Cells[1, 0] := 'Vorhandener Kopf';

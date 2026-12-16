@@ -32,7 +32,8 @@ uses
   Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals,
-  AHNGrafikoptionen, AHNVerwandtschaftsgrafik;
+  AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNNamensliste,
+  AHNBerufsliste, AHNHofnamenliste;
 
 type
   TAusgabeTabellenSperre = class
@@ -271,7 +272,7 @@ const
   Basis = 930000;
   Geschlechter: array[1..8] of string = ('m', 'w', 'M', 'W', 'x', 'X', 'z', '');
 var
-  i, j, anzahl, altePerson, alterFilter: Integer;
+  i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter,
     alterPersonenfilter7: string;
   altDialog: TForm19;
@@ -285,8 +286,28 @@ var
   alteNamen, alteOrte: TStringList;
   tabellen: array of TTable;
   aktiv: array of Boolean;
+  schliessen: TButton;
+  namenDialog: TForm28;
+  berufDialog: TForm36;
+  hofDialog: TForm39;
   geschlechtGemeldet: array[1..8] of Boolean;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet: Boolean;
+
+  procedure PruefeSprungzeile(ANummer: Integer; const ABeschreibung: string);
+  var
+    r: Integer;
+  begin
+    r := 1;
+    while (r < Form1.BearbeitenFrame.grdListe.RowCount) and
+      (Form1.BearbeitenFrame.grdListe.Cells[0, r] <> IntToStr(ANummer)) do
+      Inc(r);
+    Check(r < Form1.BearbeitenFrame.grdListe.RowCount, ABeschreibung + ': Zeile');
+    Form1.BearbeitenFrame.grdListe.Cells[0, r] := 'Anzeigetext';
+    Form1.BearbeitenFrame.grdListe.Row := r;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(ANummer, DataModule2.tblPersonenNummer.AsInteger,
+      ABeschreibung + ': gespeichertes Sprungziel');
+  end;
 begin
   Check(SetupFehler = '', 'Golden-Setup');
   pfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
@@ -662,6 +683,131 @@ begin
     Check(geschlechtGemeldet[7], 'Ungueltiges Geschlecht wird gemeldet');
     Check(geschlechtGemeldet[8], 'Fehlendes Geschlecht wird gemeldet');
     Check(namensfehlerGemeldet, 'Andere Plausibilitaetspruefungen bleiben aktiv');
+
+    vorher := DataModule2.tblPersonenNummer.AsInteger;
+    Form1.BearbeitenFrame.grdListe.Row := 0;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(vorher, DataModule2.tblPersonenNummer.AsInteger,
+      'Plausibilitaetskopf navigiert nicht');
+    fehlerZeile := -1;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      if (Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 8)) and
+        (Form1.BearbeitenFrame.grdListe.Cells[1, i] = '/ in Name') then
+        fehlerZeile := i;
+    Check(fehlerZeile > 0, 'Sprungzeile vorhanden');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'anderer Anzeigetext';
+    Form1.BearbeitenFrame.grdListe.Row := fehlerZeile;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 8, DataModule2.tblPersonenNummer.AsInteger,
+      'Sprung verwendet die gespeicherte Nummer, nicht den Anzeigetext');
+    schliessen := nil;
+    for i := 0 to Form1.BearbeitenFrame.grdListe.ControlCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Controls[i] is TButton then
+        schliessen := TButton(Form1.BearbeitenFrame.grdListe.Controls[i]);
+    Check(Assigned(schliessen) and schliessen.Visible,
+      'Schliessknopf wird mit der Liste angezeigt');
+    schliessen.Click;
+    Check(not Form1.BearbeitenFrame.grdListe.Visible,
+      'Schliessknopf verbirgt die Liste');
+    Form1.anzeigen1Click(nil);
+    Check(Form1.BearbeitenFrame.grdListe.Visible and schliessen.Visible,
+      'Liste und Schliessknopf sind erneut anzeigbar');
+    Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := IntToStr(Basis + 7);
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 8, DataModule2.tblPersonenNummer.AsInteger,
+      'Text allein ist nach Verwerfen kein Sprungziel');
+    Form1.BearbeitenFrame.SetzeListenSprungnummer(fehlerZeile, Basis + 7);
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 7, DataModule2.tblPersonenNummer.AsInteger,
+      'Andere Listen navigieren ueber ihr explizites Sprungziel');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'kein Sprung';
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 7, DataModule2.tblPersonenNummer.AsInteger,
+      'Anzeigeaenderung beeinflusst das andere Sprungziel nicht');
+
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 5]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Form1.anzeigen;
+    Form1.Basen1Click(nil);
+    fehlerZeile := -1;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 5) then
+        fehlerZeile := i;
+    Check(fehlerZeile > 0, 'Cousine erscheint in der Verwandtenliste');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'Cousine';
+    Form1.BearbeitenFrame.grdListe.Row := fehlerZeile;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 5, DataModule2.tblPersonenNummer.AsInteger,
+      'Cousinenliste navigiert ueber gespeicherte Personennummer');
+
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Post;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 5]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.Clear;
+    DataModule2.tblPersonen7Vater.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Form1.anzeigen;
+    Form1.Vettern1Click(nil);
+    fehlerZeile := -1;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 5) then
+        fehlerZeile := i;
+    Check(fehlerZeile > 0, 'Cousin erscheint in der Verwandtenliste');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'Cousin';
+    Form1.BearbeitenFrame.grdListe.Row := fehlerZeile;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 5, DataModule2.tblPersonenNummer.AsInteger,
+      'Cousinliste navigiert ueber gespeicherte Personennummer');
+
+    namenDialog := TForm28.Create(nil);
+    try
+      namenDialog.lstNamen.Items.Add('NachTest1');
+      namenDialog.lstNamen.ItemIndex := 0;
+      namenDialog.chkGenau.Checked := True;
+      namenDialog.btnSuchenClick(nil);
+      PruefeSprungzeile(Basis + 1, 'Namensliste');
+    finally
+      namenDialog.Free;
+    end;
+    berufDialog := TForm36.Create(nil);
+    try
+      berufDialog.lstBerufe.Items.Add('Testberuf');
+      berufDialog.lstBerufe.ItemIndex := 0;
+      berufDialog.chkGenau.Checked := True;
+      berufDialog.btnSuchenClick(nil);
+      PruefeSprungzeile(Basis + 1, 'Berufsliste');
+    finally
+      berufDialog.Free;
+    end;
+    hofDialog := TForm39.Create(nil);
+    try
+      hofDialog.lstHofnamen.Items.Add('Testhof');
+      hofDialog.lstHofnamen.ItemIndex := 0;
+      hofDialog.chkGenau.Checked := True;
+      hofDialog.btnSuchenClick(nil);
+      PruefeSprungzeile(Basis + 1, 'Hofnamenliste');
+    finally
+      hofDialog.Free;
+    end;
   finally
     automation.FTimer.Enabled := False;
     menueAutomation.FTimer.Enabled := False;

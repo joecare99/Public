@@ -6,7 +6,7 @@ unit AHNBearbeiten;
 interface
 
 uses
-  Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids,
+  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids,
   DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag;
 
 type
@@ -86,9 +86,15 @@ type
     edtWert16: TEdit; //8F4
     btnWert1: TButton; //9C8
   private
+    FListenSchliessen: TButton;
+    procedure ListenSchliessenClick(Sender: TObject);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
       ABeschreibung: string);
   public
+    constructor Create(AOwner: TComponent); override;
+    procedure VerwerfeListenSprungdaten;
+    procedure SetzeListenSprungnummer(AZeile, ANummer: Integer);
+    function ListenSprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BereitePersonenlistenRasterVor;
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
@@ -108,6 +114,50 @@ type
 implementation
 
 {$R ..\Forms\Bearbeiten.dfm}
+
+constructor TBearbeitenFrame.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FListenSchliessen := TButton.Create(Self);
+  FListenSchliessen.Parent := grdListe;
+  FListenSchliessen.SetBounds(grdListe.ClientWidth - 24, 0, 24, 22);
+  FListenSchliessen.Anchors := [akTop, akRight];
+  FListenSchliessen.Caption := 'X';
+  FListenSchliessen.Hint := 'Liste schliessen';
+  FListenSchliessen.ShowHint := True;
+  FListenSchliessen.TabStop := False;
+  FListenSchliessen.OnClick := ListenSchliessenClick;
+end;
+
+procedure TBearbeitenFrame.ListenSchliessenClick(Sender: TObject);
+begin
+  grdListe.Visible := False;
+end;
+
+procedure TBearbeitenFrame.VerwerfeListenSprungdaten;
+var
+  i: Integer;
+begin
+  for i := 0 to grdListe.RowCount - 1 do
+    grdListe.Objects[0, i] := nil;
+end;
+
+procedure TBearbeitenFrame.SetzeListenSprungnummer(AZeile, ANummer: Integer);
+begin
+  if ANummer <= 0 then ANummer := 0;
+  { Delphi-Win32: Objects speichert hier nur den Zahlenwert, kein besessenes Objekt. }
+  grdListe.Objects[0, AZeile] := TObject(ANummer);
+end;
+
+function TBearbeitenFrame.ListenSprungnummer(AZeile: Integer;
+  out ANummer: Integer): Boolean;
+begin
+  ANummer := 0;
+  Result := False;
+  if (AZeile < 0) or (AZeile >= grdListe.RowCount) then Exit;
+  ANummer := Integer(grdListe.Objects[0, AZeile]);
+  Result := ANummer > 0;
+end;
 
 procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);
 begin
@@ -140,6 +190,7 @@ end;
 
 procedure TBearbeitenFrame.BereitePersonenlistenRasterVor;
 begin
+  VerwerfeListenSprungdaten;
   grdListe.RowCount := 1;
   grdListe.Cells[1, 0] := 'Einzelpersonen';
 end;
@@ -149,11 +200,13 @@ procedure TBearbeitenFrame.ZeigeEinzelpersonen(
 var
   i: Integer;
 begin
+  VerwerfeListenSprungdaten;
   grdListe.RowCount := Length(ARasterZeilen) + 1;
   for i := 0 to High(ARasterZeilen) do
   begin
     grdListe.Cells[0, i + 1] := ARasterZeilen[i].Name;
-    grdListe.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
+    grdListe.Cells[1, i + 1] := IntToStr(ARasterZeilen[i].Nummer);
+    SetzeListenSprungnummer(i + 1, ARasterZeilen[i].Nummer);
   end;
   grdListe.Visible := True;
 end;
