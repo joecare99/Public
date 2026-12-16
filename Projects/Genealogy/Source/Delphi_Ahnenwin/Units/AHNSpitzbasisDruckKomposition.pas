@@ -185,8 +185,36 @@ begin
 end;
 
 procedure TSpitzbasisAnsichtPort.FinalisiereBericht;
+var
+  zeilen: TStringList;
+  nummer, name: string;
 begin
   Form15.FinalisiereSpitzbasisBericht;
+  zeilen := TStringList.Create;
+  try
+    DataModule2.tblAlphabetListe.First;
+    while not DataModule2.tblAlphabetListe.Eof do
+    begin
+      nummer := Trim(DataModule2.tblAlphabetListeKn.AsString);
+      name := Trim(DataModule2.tblAlphabetListeNamvorn.AsString);
+      if name <> '' then
+      begin
+        if nummer <> '' then
+          name := nummer + ' ' + name;
+        zeilen.Add(name);
+      end;
+      DataModule2.tblAlphabetListe.Next;
+    end;
+    if zeilen.Count = 0 then
+    begin
+      ShowMessage('Keine passenden Ahnen gefunden.');
+      Exit;
+    end;
+    Form16.BereiteListenVorschauVor(gStrWert1, zeilen, gUntertitel, 1);
+    Form16.Show;
+  finally
+    zeilen.Free;
+  end;
 end;
 
 procedure SpitzbasisDruckbefehlAusfuehren(AArt: TSpitzbasisArt);

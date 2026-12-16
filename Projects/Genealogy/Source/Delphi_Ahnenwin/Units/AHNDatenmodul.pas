@@ -1296,7 +1296,7 @@ procedure TDataModule2.ScanneSpitzbasis(AArt: TSpitzbasisArt;
   AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
 var
   datensatz: TDataSet;
-  counter: Integer;
+  counter, geburtsJahr, sterbeJahr: Integer;
   trenner, datum, textName: string;
   spitzenAhnen, probandenAhnen: Boolean;
 
@@ -1376,10 +1376,11 @@ begin
         tblAlphabetListe.Post;
       end;
     end
-    else if (tblPersonen6Gebjahr.AsString <> '') and (tblPersonen6Stjahr.AsString <> '') and
-      (tblPersonen6Name.AsString <> '') then
+    else if (tblPersonen6Name.AsString <> '') and
+      TryStrToInt(Trim(tblPersonen6Gebjahr.AsString), geburtsJahr) and
+      TryStrToInt(Trim(tblPersonen6Stjahr.AsString), sterbeJahr) then
     begin
-      if (StrToInt(tblPersonen6Stjahr.AsString) - StrToInt(tblPersonen6Gebjahr.AsString) >= 50) and
+      if (sterbeJahr - geburtsJahr >= 50) and
          (not tblEhen4.FindKey([tblPersonen6Nummer.AsInteger])) then
       begin
         trenner := '';
@@ -1388,7 +1389,8 @@ begin
           tblPersonen5.IndexName := 'vat'
         else if UpperCase(tblPersonen6Geschlecht.AsString) = 'W' then
           tblPersonen5.IndexName := 'mut';
-        if tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
+        if (tblPersonen5.IndexName <> '') and
+          tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
           trenner := '(Nachfahren)';
         tblAlphabetListe.Append;
         tblAlphabetListeKn.AsString := Format('%6s', [IntToStr(tblPersonen6Nummer.AsInteger)]);

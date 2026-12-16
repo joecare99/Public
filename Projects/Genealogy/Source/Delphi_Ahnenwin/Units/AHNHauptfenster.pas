@@ -1998,9 +1998,8 @@ begin
     d := DataModule2.tblVorfahrenKek.AsFloat;           {00601524}
     oo := DataModule2.tblVorfahrenKekr.AsFloat;         {00601535}
     c := c + 1;                                    {00601546}
-    {00601549-00601593: Der Zaehler h steigt um Eins, wenn 2^(h+1)
-      nicht kleiner als die verdoppelte Ahnentafelnummer ist (FPU-Emu).}
-    if not (Trunc(Exp(Ln(2) * (h + 1))) < Trunc(oo * 2.0)) then
+    {00601549-00601593: Neue Generation ab der naechsten Zweierpotenz.}
+    if not (Trunc(oo * 2.0) < Trunc(Exp(Ln(2) * (h + 1)))) then
       h := h + 1;
     if h > i then                                  {00601596}
       Break;                                       {0060159C}

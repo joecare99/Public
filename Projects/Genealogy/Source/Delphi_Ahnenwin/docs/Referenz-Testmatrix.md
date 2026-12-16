@@ -108,6 +108,25 @@ Der Benutzer-Mandant `Ahnenwin_Muster` wurde nicht geöffnet oder verändert;
 dessen konkrete Vorfahrenzahl und ein visueller Originalvergleich sind
 nicht geprüft.
 
+**Spitzen- und Basisahnen:** Die drei Menüpunkte für alle Spitzenahnen,
+Spitzenahnen des Probanden und Basisahnen öffnen die vorhandene
+Listenvorschau; ein leeres Ergebnis meldet dies. Die Generationsgrenze der
+gemeinsamen Probanden-Vorfahrensuche vergleicht die Zweierpotenzen wieder
+in der richtigen Richtung. Bei Basisahnen werden nur numerische Geburts-
+und Sterbejahre für die 50-Jahre-Regel verwendet; unbekanntes Geschlecht
+erzeugt keinen fingierten Nachfahrenhinweis.
+
+Der Golden-Test benutzt eine isolierte M12-Kopie mit acht synthetisch
+verknüpften Personen über vier Generationen. Er prüft alle drei echten
+Menüwege, ausgewählte Namen und Kekulé-Nummern, die Begrenzung auf zwei
+Generationen, Abbruch, leeres Ergebnis, nichtnumerisches Jahr und
+unbekanntes Geschlecht. Eine PDF-Datei aus der Spitzenahnenvorschau wurde
+erzeugt und ihre Signatur geprüft. Fixture-Manifest und Dateifamilien
+wurden nach dem Lauf wiederhergestellt. **67 Golden- und 400 Unit-Tests**
+bestanden; ein isolierter vollständiger Delphi-9-Produktbuild gelang.
+Kein realer Mandant, physischer Druck oder visueller Originalvergleich
+wurde geprüft.
+
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
 | A1 | Im Projektordner `build.cmd` ausführen. | Alle Projektquellen werden mit Delphi 9 neu gebaut; der Lauf endet mit `[build] SUCCESS`. Das belegt Kompilierbarkeit, nicht Laufzeitgleichheit. | **Lauf 2026-12-06 nach Galerieinteraktions-Fix: SUCCESS.** Compilerwarnungen bleiben separat zu bewerten. |

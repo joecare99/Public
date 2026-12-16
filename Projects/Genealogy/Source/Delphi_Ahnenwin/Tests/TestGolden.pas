@@ -27,9 +27,9 @@ type
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, StdCtrls, ExtCtrls, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
-  AHNListenParameter, AHNZentralerBericht, AHNGlobals;
+  AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals;
 
 type
   TAncestorDialogAutomation = class(TComponent)
@@ -46,6 +46,70 @@ type
     property TimerAktiv: Boolean read FParameterErledigt;
     property MeldungenGeschlossen: Integer read FMeldungenGeschlossen;
   end;
+
+  TSpitzDialogAutomation = class(TComponent)
+  private
+    FTimer: TTimer;
+    FEingaben: Integer;
+    FMeldungen: Integer;
+    FMeldung: string;
+    FGenerationen: string;
+    FAbbrechen: Boolean;
+    procedure Timer(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+constructor TSpitzDialogAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FTimer := TTimer.Create(Self);
+  FTimer.Enabled := False;
+  FTimer.Interval := 50;
+  FTimer.OnTimer := Timer;
+  FGenerationen := '4';
+end;
+
+procedure TSpitzDialogAutomation.Timer(Sender: TObject);
+var
+  i, j: Integer;
+  fenster: TCustomForm;
+  meldung: HWND;
+begin
+  meldung := FindWindow('TMessageForm', nil);
+  if meldung <> 0 then
+  begin
+    for i := 0 to Screen.FormCount - 1 do
+      if Screen.Forms[i].Handle = meldung then
+        for j := 0 to Screen.Forms[i].ComponentCount - 1 do
+          if Screen.Forms[i].Components[j] is TLabel then
+            FMeldung := TLabel(Screen.Forms[i].Components[j]).Caption;
+    Inc(FMeldungen);
+    SendMessage(meldung, WM_CLOSE, 0, 0);
+    Exit;
+  end;
+  for i := 0 to Screen.FormCount - 1 do
+  begin
+    fenster := Screen.Forms[i];
+    if fenster.Visible and (fenster.Caption = 'Vorfahren') then
+      for j := 0 to fenster.ComponentCount - 1 do
+        if fenster.Components[j] is TEdit then
+        begin
+          Inc(FEingaben);
+          if FAbbrechen then
+          begin
+            fenster.ModalResult := mrCancel;
+            Exit;
+          end;
+          if FEingaben = 1 then
+            TEdit(fenster.Components[j]).Text := '1'
+          else
+            TEdit(fenster.Components[j]).Text := FGenerationen;
+          fenster.ModalResult := mrOk;
+          Exit;
+        end;
+  end;
+end;
 
 constructor TAncestorDialogAutomation.Create(AOwner: TComponent);
 begin
@@ -169,9 +233,10 @@ end;
 procedure TGoldenTests.TestVorfahrenlisteMitElternUndGrossvater;
 var
   automation: TAncestorDialogAutomation;
+  spitzAutomation: TSpitzDialogAutomation;
   arbeitsnamen, manifestNachher: TStringList;
-  backupPfad, unterschied: string;
-  i, j, altePersonNummer, tabellenAnzahl: Integer;
+  backupPfad, unterschied, pdfPfad: string;
+  i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter: Integer;
   personen: array[0..7] of Integer;
   personenTabellen: array of TTable;
   personenAktiv: array of Boolean;
@@ -180,6 +245,9 @@ var
   personenIndex, ehenIndex, quellenIndex: string;
   alteListenSpalten: Integer;
   alterModus: string;
+  alteVorfahrenOption: Boolean;
+  pdfStream: TFileStream;
+  pdfKopf: array[0..4] of AnsiChar;
 begin
   Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
   if SetupFehler <> '' then
@@ -195,6 +263,8 @@ begin
   alteListenSpalten := 1;
   alterModus := '';
   altePersonNummer := 0;
+  alterJahresfilter := 0;
+  alteVorfahrenOption := False;
   backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
     'AHN_Ancestor_' + IntToStr(GetCurrentProcessId);
   Check(not DirectoryExists(backupPfad), 'frischer Sicherungspfad');
@@ -205,6 +275,7 @@ begin
 
   arbeitsnamen := TStringList.Create;
   automation := TAncestorDialogAutomation.Create(nil);
+  spitzAutomation := TSpitzDialogAutomation.Create(nil);
   try
     SichereListenArbeitsfamilien(FixturePfad, backupPfad, arbeitsnamen);
     sichernErfolgreich := True;
@@ -216,6 +287,8 @@ begin
     quellenIndex := DataModule2.tblGedcomQuellenTitel.IndexName;
     alteListenSpalten := Form15.qrpWert1.Page.Columns;
     alterModus := gModus;
+    alterJahresfilter := gJahresFilter;
+    alteVorfahrenOption := Form26.radVorfahren.Checked;
     zustandGesichert := True;
     altePersonNummer := DataModule2.tblPersonenNummer.AsInteger;
     DataModule2.tblPersonen.First;
@@ -225,6 +298,13 @@ begin
       personen[i] := DataModule2.tblPersonenNummer.AsInteger;
       DataModule2.tblPersonen.Next;
     end;
+    DataModule2.tblEhen4.Open;
+    DataModule2.tblEhen4.IndexName := 'num';
+    basisIndex := -1;
+    for i := 4 to 7 do
+      if (basisIndex < 0) and not DataModule2.tblEhen4.FindKey([personen[i]]) then
+        basisIndex := i;
+    Check(basisIndex >= 0, 'Fixture braucht eine Person ohne Beziehung');
     for i := 0 to 7 do
     begin
       Check(DataModule2.tblPersonen.FindKey([personen[i]]));
@@ -233,6 +313,19 @@ begin
       DataModule2.tblPersonenVornamen.AsString := 'Person';
       DataModule2.tblPersonenVater.AsInteger := 0;
       DataModule2.tblPersonenMutter.AsInteger := 0;
+      DataModule2.tblPersonenGebjahr.Clear;
+      DataModule2.tblPersonenStjahr.Clear;
+      if i = basisIndex then
+      begin
+        DataModule2.tblPersonenGebjahr.AsString := '1900';
+        DataModule2.tblPersonenStjahr.AsString := '1960';
+        DataModule2.tblPersonenGeschlecht.AsString := '?';
+      end;
+      if i = 3 then
+      begin
+        DataModule2.tblPersonenGebjahr.AsString := 'vo19';
+        DataModule2.tblPersonenStjahr.AsString := '1970';
+      end;
       if i = 0 then
       begin
         DataModule2.tblPersonenVater.AsInteger := personen[1];
@@ -351,8 +444,106 @@ begin
       CheckEquals(1, DataModule2.tblVorfahren.RecordCount,
         'Ungueltige Parameter veraendern die Arbeitsliste nicht');
     end;
+
+    gJahresFilter := 0;
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    Form1.allePersonen3Click(nil);
+    Check(Form16.Visible, 'Alle Spitzenahnen muessen die Vorschau oeffnen');
+    CheckEquals(4, Form16.ListenZeilen.Count, 'Vier Spitzenahnen');
+    for i := 4 to 7 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Spitzenahnen enthalten Person ' + IntToStr(i));
+    Check(Pos('AhnenTest0', Form16.ListenZeilen.Text) = 0,
+      'Person mit Eltern ist kein Spitzenahn');
+    pdfPfad := IncludeTrailingPathDelimiter(backupPfad) + 'spitzen.pdf';
+    try
+      Form16.ExportiereFamilienblattPDF(pdfPfad);
+      pdfStream := TFileStream.Create(pdfPfad, fmOpenRead or fmShareDenyNone);
+      try
+        Check(pdfStream.Size > 5, 'PDF-Ausgabe ist nicht leer');
+        pdfStream.ReadBuffer(pdfKopf, SizeOf(pdfKopf));
+        Check((pdfKopf[0] = '%') and (pdfKopf[1] = 'P') and
+          (pdfKopf[2] = 'D') and (pdfKopf[3] = 'F') and
+          (pdfKopf[4] = '-'), 'PDF-Ausgabe besitzt eine PDF-Signatur');
+      finally
+        pdfStream.Free;
+      end;
+    finally
+      if FileExists(pdfPfad) then
+        DeleteFile(PChar(pdfPfad));
+    end;
+    Form16.Close;
+
+    Form1.Basisahnen1Click(nil);
+    Check(Form16.Visible, 'Basisahnen muessen die Vorschau oeffnen');
+    CheckEquals(1, Form16.ListenZeilen.Count, 'Ein synthetischer Basisahn');
+    Check(Pos(IntToStr(personen[basisIndex]) + ' AhnenTest' +
+      IntToStr(basisIndex), Form16.ListenZeilen.Text) > 0,
+      'Basisahn mit ausreichendem Alter und ohne Beziehung');
+    Check(Pos('(Nachfahren)', Form16.ListenZeilen.Text) = 0,
+      'Unbekanntes Geschlecht erfindet keine Nachfahren');
+    Check(Pos('AhnenTest3', Form16.ListenZeilen.Text) = 0,
+      'Nichtnumerisches Geburtsjahr wird nicht als Alter interpretiert');
+    Form16.Close;
+
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    Form26.radVorfahren.Checked := False;
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Proband1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(2, spitzAutomation.FEingaben, 'Beide Vorfahrendialoge');
+    CheckEquals(0, spitzAutomation.FMeldungen, 'Keine unerwartete Meldung');
+    Check(Form16.Visible, 'Spitzenahnen des Probanden brauchen eine Vorschau');
+    CheckEquals(4, Form16.ListenZeilen.Count, 'Vier Probanden-Spitzenahnen');
+    for i := 4 to 7 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Probanden-Spitzenahnen enthalten Person ' + IntToStr(i));
+    Check(Pos('AhnenTest0', Form16.ListenZeilen.Text) = 0,
+      'Proband mit Eltern ist kein Spitzenahn');
+    Check(Pos('[8] AhnenTest7', Form16.ListenZeilen.Text) > 0,
+      'Kekule-Nummer des Urgrossvaters');
+    Form16.Close;
+
+    spitzAutomation.FEingaben := 0;
+    spitzAutomation.FAbbrechen := True;
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Proband1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(1, spitzAutomation.FEingaben, 'Abbruch des ersten Dialogs');
+    Check(not Form16.Visible, 'Abbruch oeffnet keine Vorschau');
+    CheckEquals(8, DataModule2.tblVorfahren.RecordCount,
+      'Abbruch erhaelt die vorherige Vorfahrenliste');
+
+    spitzAutomation.FEingaben := 0;
+    spitzAutomation.FAbbrechen := False;
+    spitzAutomation.FGenerationen := '2';
+    spitzAutomation.FMeldungen := 0;
+    spitzAutomation.FMeldung := '';
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Proband1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(2, spitzAutomation.FEingaben, 'Dialoge fuer zwei Generationen');
+    CheckEquals(3, DataModule2.tblVorfahren.RecordCount,
+      'Generationsgrenze umfasst nur Startperson und Eltern');
+    CheckEquals(1, spitzAutomation.FMeldungen, 'Keine Spitzenahnen im Ausschnitt');
+    CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
+    Check(not Form16.Visible, 'Leerer Ausschnitt oeffnet keine Vorschau');
+
+    Check(DataModule2.tblPersonen.FindKey([personen[basisIndex]]));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGebjahr.Clear;
+    DataModule2.tblPersonen.Post;
+    spitzAutomation.FMeldungen := 0;
+    spitzAutomation.FMeldung := '';
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Basisahnen1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(1, spitzAutomation.FMeldungen, 'Meldung fuer leere Liste');
+    CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
+    Check(not Form16.Visible, 'Leere Liste oeffnet keine Vorschau');
   finally
     automation.FTimer.Enabled := False;
+    spitzAutomation.FTimer.Enabled := False;
     if Form16.Visible then
       Form16.Close;
     if sichernErfolgreich then
@@ -388,6 +579,8 @@ begin
         DataModule2.tblGedcomQuellenTitel.IndexName := quellenIndex;
         Form15.qrpWert1.Page.Columns := alteListenSpalten;
         gModus := alterModus;
+        gJahresFilter := alterJahresfilter;
+        Form26.radVorfahren.Checked := alteVorfahrenOption;
       end;
       if altePersonNummer > 0 then
         DataModule2.tblPersonen.FindKey([altePersonNummer]);
@@ -400,6 +593,7 @@ begin
       end;
     end;
     Form19 := nil;
+    spitzAutomation.Free;
     automation.Free;
     for i := 0 to arbeitsnamen.Count - 1 do
       DeleteFile(PChar(IncludeTrailingPathDelimiter(backupPfad) +
