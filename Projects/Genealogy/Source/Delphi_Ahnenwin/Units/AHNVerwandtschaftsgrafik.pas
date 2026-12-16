@@ -643,7 +643,11 @@ begin
         if (zweitesKind > 0) and ADaten[erstesKind].Platzhalter and
            not ADaten[zweitesKind].Platzhalter then
           ADaten[erstesKind].Beginn := ADaten[zweitesKind].Beginn +
-            ADaten[zweitesKind].Offset - 1;
+            ADaten[zweitesKind].Offset - 1
+        else if (zweitesKind > 0) and ADaten[zweitesKind].Platzhalter and
+                not ADaten[erstesKind].Platzhalter then
+          ADaten[zweitesKind].Beginn := ADaten[erstesKind].Beginn +
+            ADaten[erstesKind].Offset + 1;
       end;
       partner := ADaten[i].ErsterPartner;
       while partner > 0 do
@@ -683,7 +687,8 @@ begin
           ((gChartRasterA[vater][3] > 0) or
            (gChartRasterA[mutter][3] > 0)) then
         begin
-          daten[vater].NaechstesKind := mutter;
+          daten[zeile].ErstesKind := mutter;
+          daten[mutter].NaechstesKind := vater;
           daten[mutter].Aktiv := True;
           daten[mutter].Gruppe := zeile;
           daten[mutter].Platzhalter := gChartRasterA[mutter][3] = 0;
@@ -691,12 +696,29 @@ begin
       end;
     end;
   BerechneFamilienlayout(daten);
+  for zeile := letzteZeile downto 1 do
+  begin
+    vater := zeile * 2;
+    mutter := vater + 1;
+    if (mutter <= letzteZeile) and daten[vater].Aktiv and daten[mutter].Aktiv and
+       (gChartRasterA[vater][3] > 0) and (gChartRasterA[mutter][3] > 0) then
+    begin
+      if (gChartRasterA[vater][7] = 0) and (gChartRasterA[vater][8] = 0) and
+         ((gChartRasterA[mutter][7] > 0) or (gChartRasterA[mutter][8] > 0)) then
+        daten[vater].Position := daten[mutter].Position + 1
+      else if (gChartRasterA[mutter][7] = 0) and (gChartRasterA[mutter][8] = 0) and
+              ((gChartRasterA[vater][7] > 0) or (gChartRasterA[vater][8] > 0)) then
+        daten[mutter].Position := daten[vater].Position - 1;
+    end;
+    if (vater <= letzteZeile) and daten[vater].Aktiv then
+      daten[zeile].Position := daten[vater].Position;
+  end;
   for zeile := 1 to letzteZeile do
   begin
     if daten[zeile].Aktiv and (daten[zeile].Position > 0) then
     begin
-      gChartRasterA[zeile][1] := daten[zeile].Position;
-      gChartRasterA[zeile][0] := gIntWert139 - gChartRasterA[zeile][5] + 3;
+      gChartRasterA[zeile][1] := daten[1].Breite + 1 - daten[zeile].Position;
+      gChartRasterA[zeile][0] := gChartRasterA[zeile][5] + 2;
     end
     else
     begin
@@ -4205,8 +4227,8 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
   -0D7â†’ShortString@193, -100â†’@152, -56â†’@322, -150â†’ptrs@72).
   Differences vs vz2: scroll offsets are zeroed first and only loaded
   when the canvases match; no 'W' drop line and no above-box connector;
-  ancestor lines are orthogonal 3-segment connectors from the box's left
-  edge to the right edge of each parent; the extrema are swapped:
+  ancestor lines are orthogonal 3-segment connectors from the box's right
+  edge to the left edge of each parent; the extrema are swapped:
   gIntWert138 = max (B1-33C+368) div (37C*318+114+318+348) and
   gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
 var
@@ -4272,33 +4294,33 @@ begin
     Round(gNumWert132 * 5) - gIntWert1320, sTitle);
   gIntWert138 := 0;                                               //005714E6-8E
   gIntWert136 := 0;                                               //005714ED-EF
-  { Connect each person to known parents in the preceding column. }
+  { Connect each person to known parents in the following column. }
   row := 1;                                                         //00571570
   while gChartRasterB[row][2] > 0 do begin                          //00571575-96 (jmp 00571575 -> 0057198B)
     child := gChartRasterB[row][7];                                 //005716B4-B4 (imul eax,[edi+esi*8-17C],33)
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //0057157A-95
-      rechteX := gChartRasterB[row][0];
+      rechteX := gChartRasterB[row][0] + gIntWert1311;
       zaehler2 := gIntWert1322 * gIntWert135 + gIntWert135;        //005715A9-BA
       AValue.MoveTo(Round((rechteX) * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057159B-:05
-      AValue.LineTo(Round((rechteX - gChartXAbstand / 2) * gNumWert132),
+      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057160A-82
-      AValue.LineTo(Round((rechteX - gChartXAbstand / 2) * gNumWert132),
+      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //00571687-:07 (child = B[row][7])
-      AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311) * gNumWert132),
+      AValue.LineTo(Round(gChartRasterB[child][0] * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057170C-7D
     end;
     child := gChartRasterB[row][8];                                 //005718BC (imul eax,[edi+esi*8-178],33)
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00571782-9D
-      rechteX := gChartRasterB[row][0];
+      rechteX := gChartRasterB[row][0] + gIntWert1311;
       zaehler2 := gIntWert1322 * gIntWert135 + gIntWert135;        //005717B1-C2
       AValue.MoveTo(Round(rechteX * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //005717A3-0D
-      AValue.LineTo(Round((rechteX - gChartXAbstand / 2) * gNumWert132),
+      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //00571812-8A
-      AValue.LineTo(Round((rechteX - gChartXAbstand / 2) * gNumWert132),
+      AValue.LineTo(Round((rechteX + gChartXAbstand / 2) * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057188F-0F
-      AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311) * gNumWert132),
+      AValue.LineTo(Round(gChartRasterB[child][0] * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[child][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //00571914-85
     end;
     Inc(row);                                                       //0057198A

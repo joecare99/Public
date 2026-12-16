@@ -451,8 +451,10 @@ var
       CheckEquals(2, gIntWert139, 'Horizontale Grafik begrenzt die Generationen');
       CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
       Form13.vr1;
-      CheckEquals(4, gChartRasterA[1][0], 'Proband steht rechts');
-      CheckEquals(3, gChartRasterA[2][0], 'Eltern stehen links vom Probanden');
+      CheckEquals(3, gChartRasterA[1][0], 'Proband steht links');
+      CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen rechts vom Probanden');
+      CheckEquals(gChartRasterA[2][1], gChartRasterA[1][1],
+        'Proband steht auf Hoehe des Vaters');
       try
         Form12.SpinEdit1.Value := 3;
         for variante := 0 to 15 do
@@ -511,7 +513,7 @@ var
               end
               else
               begin
-                CheckEquals(3, gChartRasterA[i][0],
+                CheckEquals(5, gChartRasterA[i][0],
                   'Elternplatz in der richtigen Generation');
                 Check(gChartRasterA[i][1] > 0, 'Elternplatz vorhanden');
                 if Odd(i) then
@@ -525,10 +527,25 @@ var
             else
               CheckEquals(gChartRasterA[5][1] + 1, gChartRasterA[6][1],
                 'Benachbarte Familienzweige benoetigen keinen Zusatzplatz');
+            if variante = 12 then
+            begin
+              CheckEquals(gChartRasterA[2][1], gChartRasterA[1][1],
+                'Proband und Vater stehen wie im Original auf einer Hoehe');
+              CheckEquals(gChartRasterA[2][1] + 1, gChartRasterA[3][1],
+                'Mutter steht eine Zeile unter dem Vater');
+              CheckEquals(gChartRasterA[3][1], gChartRasterA[6][1],
+                'Mutter steht auf Hoehe ihres Vaters');
+              CheckEquals(gChartRasterA[6][1] + 1, gChartRasterA[7][1],
+                'Mutter ihrer Mutter folgt in der naechsten Zeile');
+            end;
             bild.Canvas.Brush.Style := bsSolid;
             bild.Canvas.Brush.Color := clWhite;
             bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
             Form13.vz1(bild.Canvas);
+            if (variante = 12) and (zoom = 1) and
+               (GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1') then
+              bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+                'vorfahren-originalvergleich-test.bmp');
             for i := 4 to 7 do
               if (gChartRasterA[i][3] = 0) and
                  (gChartRasterA[i][1] > 0) then
@@ -543,7 +560,7 @@ var
               end
               else if gChartRasterA[i][3] > 0 then
               begin
-                xRoot := Round((gChartRasterB[i][0] + gIntWert1311 +
+                xRoot := Round((gChartRasterB[i][0] -
                   gChartXAbstand / 4) * gNumWert132);
                 yLinie := Round((gChartRasterB[i][1] +
                   (gIntWert1322 * gIntWert135 + gIntWert135 +
@@ -588,8 +605,8 @@ var
             CheckEquals(0, gChartRasterA[2][2], 'Keine erfundenen Eltern');
             Continue;
           end;
-          CheckEquals(3, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
-          CheckEquals(3, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
+          CheckEquals(4, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
+          CheckEquals(4, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
           Check(gChartRasterA[2][1] > 0, 'Vaterplatz vorhanden');
           CheckEquals(gChartRasterA[2][1] + 1, gChartRasterA[3][1],
             'Genau ein Platz fuer den fehlenden Elternteil');
@@ -634,10 +651,10 @@ var
         'Ur-Grossvater und fehlende Ur-Grossmutter haben eigene Plaetze');
       CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
         'Ur-Grosselternteilbaum erzeugt keinen zusaetzlichen Leerraum');
-      CheckEquals(gChartRasterA[5][1], gChartRasterA[2][1],
-        'Vater folgt der letzten Elternposition wie die Nachfahrengrafik');
-      CheckEquals(gChartRasterA[7][1], gChartRasterA[3][1],
-        'Mutter folgt der letzten Elternposition wie die Nachfahrengrafik');
+      CheckEquals(gChartRasterA[4][1], gChartRasterA[2][1],
+        'Vater folgt der ersten Elternposition');
+      CheckEquals(gChartRasterA[6][1], gChartRasterA[3][1],
+        'Mutter folgt der ersten Elternposition');
       try
         Check(DataModule2.tblPersonen.FindKey([personen[1]]));
         DataModule2.tblPersonen.Edit;
@@ -1511,15 +1528,37 @@ begin
     begin
       CheckEquals(DrehBasis + i, gChartRasterA[i][3],
         'Vorfahre fuer Drehvergleich vorhanden');
-      CheckEquals(6 - drehGeneration[i], gChartRasterA[i][0],
-        'Drehung: oben nach rechts, unten nach links');
-      CheckEquals(drehPosition[i], gChartRasterA[i][1],
-        'Drehung: links nach oben, rechts nach unten');
+      j := 0;
+      case i of
+        1: j := 1;
+        2: j := 3;
+        3: j := 2;
+        4: j := 7;
+        5: j := 6;
+        6: j := 5;
+        7: j := 4;
+      end;
+      CheckEquals(drehGeneration[j] + 2, gChartRasterA[i][0],
+        'Vorfahren stehen rechts der juengeren Generation');
+      CheckEquals(5 - drehPosition[j], gChartRasterA[i][1],
+        'Gespiegelte Reihenfolge behaelt Vater vor Mutter');
     end;
     Form13.vr1;
     for i := 1 to 7 do
-      CheckEquals(drehPosition[i], gChartRasterA[i][1],
-        'Wiederholte Aufbereitung behaelt die gedrehte Position');
+    begin
+      j := 0;
+      case i of
+        1: j := 1;
+        2: j := 3;
+        3: j := 2;
+        4: j := 7;
+        5: j := 6;
+        6: j := 5;
+        7: j := 4;
+      end;
+      CheckEquals(5 - drehPosition[j], gChartRasterA[i][1],
+        'Wiederholte Aufbereitung behaelt die Position');
+    end;
     bild.Canvas.Brush.Style := bsSolid;
     bild.Canvas.Brush.Color := clWhite;
     bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));

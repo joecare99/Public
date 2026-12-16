@@ -157,9 +157,11 @@ Originalvergleich wurde geprüft.
 
 **Vorfahren-Grafik horizontal, fehlende Eltern:** Die horizontale Anordnung
 verwendet dieselbe vollständige Gruppen- und Platzierungsberechnung wie die
-vertikale Nachfahrengrafik. Die Modelle werden getrennt vorbereitet; die
-Generationsachse ist nach rechts gedreht, der Proband steht rechts. Schilder
-und Text bleiben aufrecht. Fehlt ein Elternteil, bleibt genau ein Platz frei;
+vertikale Nachfahrengrafik. Die Modelle werden getrennt vorbereitet; der
+Vorfahrenadapter spiegelt die Reihenfolge und richtet Personen anschließend
+kompakt an ihren Eltern aus. Der Proband steht wie im Original links, seine
+Eltern rechts und der Vater oberhalb der Mutter. Schilder und Text bleiben
+aufrecht. Fehlt ein Elternteil, bleibt genau ein Platz frei;
 fehlen beide, teilen sie sich einen Leerplatz. Unbekannte Zweige werden
 nicht weiter ausgebaut. Die Rasterkopie wird beim Neuaufbau vollständig
 zurückgesetzt, damit bei weniger Generationen keine alten Zeilen zurückkehren.
@@ -172,9 +174,10 @@ Die vorige Fassung reservierte für ein vollständig unbekanntes Elternpaar
 zwei Plätze; der angepasste Test schlug vorher fehl. Synthetische Bitmaps
 für fehlenden Vater und fehlende Mutter wurden zuvor visuell geprüft.
 Ein zusätzlicher Test vergleicht ein vollständiges synthetisches Drei-
-Generationen-Raster direkt mit der gedrehten Nachfahrengrafik, prüft erneutes
-Aufbereiten und horizontales Scrollen. Das neue synthetische Bitmap wurde
-visuell geprüft. **68 Golden- und 400 Unit-Tests** bestanden; ein isolierter
+Generationen-Raster mit der gespiegelten Nachfahrengrafik und prüft erneutes
+Aufbereiten und horizontales Scrollen. Eine synthetische Konstellation
+entsprechend dem Originalbild prüft Ausrichtung und Verbindungen; ihr Bitmap
+wurde visuell geprüft. **68 Golden- und 400 Unit-Tests** bestanden; ein isolierter
 Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck, PDF oder visueller
 Vergleich mit dem Original wurde geprüft.
 
