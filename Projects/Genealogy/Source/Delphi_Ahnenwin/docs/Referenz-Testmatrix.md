@@ -226,6 +226,15 @@ werden mit der Vorschau verglichen und ein PDF wird erzeugt. 69 Golden- und
 Der native Speicherdialog, der PDF-Inhalt, physischer Druck, echte Mandanten
 und vollständige Originalparität wurden nicht geprüft.
 
+**Plausibilitätsprüfung – Geschlecht:** Die rekonstruierte Prüfung hatte
+Suchwert und Zeichenliste bei `Pos` vertauscht und meldete dadurch auch
+gültige Einzelzeichen. Der echte Menühandler wird nun auf einer Wegwerfkopie
+mit `m`, `w`, `x` und deren Großbuchstaben sowie mit ungültigem und leerem
+Wert geprüft. Nur die beiden letzten werden als fehlerhaft gemeldet; ein
+unabhängiger Namensfehler bleibt erkennbar. Der Test schlug vor der Korrektur
+für `m` fehl. 69 Golden- und 400 DUnit-Tests bestanden. Die übrigen
+Plausibilitätsregeln und echte Mandanten wurden nicht umfassend geprüft.
+
 **Nachfahren geschachtelt:** Der rekonstruierte Menüpfad bereitete bisher
 Berichtsdaten vor, zeigte aber keine Vorschau. Er erstellt die Zeilen nun im
 Speicher und öffnet die Listenvorschau; `OUTP` und die anderen beiden

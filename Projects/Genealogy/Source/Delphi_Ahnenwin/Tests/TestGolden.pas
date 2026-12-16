@@ -73,6 +73,20 @@ begin
   Inc(Anzahl);
 end;
 
+function EigenesMeldungsfenster: HWND;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[i].Visible and
+      (Screen.Forms[i].ClassName = 'TMessageForm') then
+    begin
+      Result := Screen.Forms[i].Handle;
+      Exit;
+    end;
+end;
+
 constructor TSpitzDialogAutomation.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -89,7 +103,7 @@ var
   fenster: TCustomForm;
   meldung: HWND;
 begin
-  meldung := FindWindow('TMessageForm', nil);
+  meldung := EigenesMeldungsfenster;
   if meldung <> 0 then
   begin
     for i := 0 to Screen.FormCount - 1 do
@@ -155,7 +169,7 @@ begin
 
   if (Form16 = nil) or not Form16.Visible then
   begin
-    dialogFenster := FindWindow('TMessageForm', nil);
+    dialogFenster := EigenesMeldungsfenster;
     if dialogFenster <> 0 then
     begin
       for i := 0 to Screen.FormCount - 1 do
@@ -255,6 +269,7 @@ end;
 procedure TGoldenTests.TestNachfahrenlisteMitKindern;
 const
   Basis = 930000;
+  Geschlechter: array[1..8] of string = ('m', 'w', 'M', 'W', 'x', 'X', 'z', '');
 var
   i, j, anzahl, altePerson, alterFilter: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter,
@@ -270,7 +285,8 @@ var
   alteNamen, alteOrte: TStringList;
   tabellen: array of TTable;
   aktiv: array of Boolean;
-  gesichert, vorherGefiltert, vorherGefiltert7: Boolean;
+  geschlechtGemeldet: array[1..8] of Boolean;
+  gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet: Boolean;
 begin
   Check(SetupFehler = '', 'Golden-Setup');
   pfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
@@ -532,6 +548,7 @@ begin
     finally
       menueAutomation.FTimer.Enabled := False;
     end;
+    Form19 := nil;
     Check(menueAutomation.FParameterErledigt, 'Echter Parameterdialog bestaetigt');
     Check(Form16.Visible, 'Echter Menueweg oeffnet die Vorschau');
     Check(Pos('NachTest4', Form16.ListenZeilen.Text) > 0,
@@ -602,6 +619,49 @@ begin
         Check(DateienGleich(IncludeTrailingPathDelimiter(pfad) + namen[i],
           IncludeTrailingPathDelimiter(TempDatenPfad) + namen[i], j),
           'OUTP-Datei bleibt unveraendert: ' + namen[i]);
+    Form16.Close;
+    gJahresFilter := 0;
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 1 to 8 do
+    begin
+      Check(DataModule2.tblPersonen7.FindKey([Basis + i]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Geschlecht.AsString := Geschlechter[i];
+      if i = 8 then
+        DataModule2.tblPersonen7Name.AsString := 'Nach/Test8';
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form1.anzeigen;
+    automation.FMeldungen := 0;
+    automation.FTimer.Enabled := True;
+    try
+      Form1.Prfen1Click(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    CheckEquals(1, automation.FMeldungen, 'Plausibilitaetspruefung abgeschlossen');
+    FillChar(geschlechtGemeldet, SizeOf(geschlechtGemeldet), 0);
+    namensfehlerGemeldet := False;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      for j := 1 to 8 do
+        if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + j) then
+        begin
+          if Form1.BearbeitenFrame.grdListe.Cells[1, i] =
+            'Geschlecht fehlend oder falsch' then
+            geschlechtGemeldet[j] := True;
+          if (j = 8) and (Form1.BearbeitenFrame.grdListe.Cells[1, i] =
+            '/ in Name') then
+            namensfehlerGemeldet := True;
+        end;
+    for i := 1 to 6 do
+      Check(not geschlechtGemeldet[i],
+        'Gueltiges Geschlecht darf nicht gemeldet werden: ' + Geschlechter[i]);
+    Check(geschlechtGemeldet[7], 'Ungueltiges Geschlecht wird gemeldet');
+    Check(geschlechtGemeldet[8], 'Fehlendes Geschlecht wird gemeldet');
+    Check(namensfehlerGemeldet, 'Andere Plausibilitaetspruefungen bleiben aktiv');
   finally
     automation.FTimer.Enabled := False;
     menueAutomation.FTimer.Enabled := False;

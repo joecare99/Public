@@ -7520,9 +7520,8 @@ begin
             gitterZeile(IntToStr(curNr), ', in Sterbeort', errCnt);     //005D9CD8
           if Pos(',', DataModule2.tblPersonenBegort.AsString) > 0 then
             gitterZeile(IntToStr(curNr), ', in Bestattungsort', errCnt);//005D9D28
-          //005D9D2D-005D9D83: Geschlecht muss einen der Buchstaben
-          //M/W/X enthalten ('MWX'), sonst Fehlerzeile.
-          if Pos('MWX', UpperCase(DataModule2.tblPersonenGeschlecht.AsString)) = 0 then
+          //005D9D2D-005D9D83: Geschlecht muss M, W oder X sein.
+          if Pos(UpperCase(DataModule2.tblPersonenGeschlecht.AsString), 'MWX') = 0 then
             gitterZeile(IntToStr(curNr), 'Geschlecht fehlend oder falsch', errCnt); //005D9D83
           //005D9D88-005D9E2F: Rufname (600) muss im Vornamen (544)
           //enthalten sein - aber nur wenn er nicht leer ist.
