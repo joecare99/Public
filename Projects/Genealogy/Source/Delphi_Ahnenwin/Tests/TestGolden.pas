@@ -29,12 +29,17 @@ type
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, Graphics, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals,
   AHNGrafikoptionen, AHNVerwandtschaftsgrafik;
 
 type
+  TAusgabeTabellenSperre = class
+    Anzahl: Integer;
+    procedure VorOeffnen(DataSet: TDataSet);
+  end;
+
   TAncestorDialogAutomation = class(TComponent)
   private
     FTimer: TTimer;
@@ -62,6 +67,11 @@ type
   public
     constructor Create(AOwner: TComponent); override;
   end;
+
+procedure TAusgabeTabellenSperre.VorOeffnen(DataSet: TDataSet);
+begin
+  Inc(Anzahl);
+end;
 
 constructor TSpitzDialogAutomation.Create(AOwner: TComponent);
 begin
@@ -251,6 +261,10 @@ var
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
+  ausgabeSperre: TAusgabeTabellenSperre;
+  altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
+  ausgabeText: TextFile;
+  exportText: TStringList;
   namen, manifestVorher, manifestNachher: TStringList;
   alteNamen, alteOrte: TStringList;
   tabellen: array of TTable;
@@ -267,6 +281,10 @@ begin
   automation := TSpitzDialogAutomation.Create(nil);
   menueAutomation := TAncestorDialogAutomation.Create(nil);
   menueAutomation.FTimer.Enabled := False;
+  ausgabeSperre := TAusgabeTabellenSperre.Create;
+  altVorOeffnen := DataModule2.tblAusgabeZeilen.BeforeOpen;
+  altWeitereOeffnen := DataModule2.tblWeiterePersonen.BeforeOpen;
+  altNummernOeffnen := DataModule2.tblNummernZusaetze.BeforeOpen;
   altDialog := Form19;
   alterModus := gModus;
   alterFilter := gJahresFilter;
@@ -343,6 +361,12 @@ begin
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    DataModule2.tblAusgabeZeilen.Close;
+    DataModule2.tblWeiterePersonen.Close;
+    DataModule2.tblNummernZusaetze.Close;
+    DataModule2.tblAusgabeZeilen.BeforeOpen := ausgabeSperre.VorOeffnen;
+    DataModule2.tblWeiterePersonen.BeforeOpen := ausgabeSperre.VorOeffnen;
+    DataModule2.tblNummernZusaetze.BeforeOpen := ausgabeSperre.VorOeffnen;
     Form19 := TForm19.Create(nil);
     Form19.RichteNachfahrenlistenFuerListenEin;
     Form19.cmbListenart.ItemIndex := 0;
@@ -403,6 +427,26 @@ begin
       'Gewaehlt: Trauzeuge');
     Check(Pos('Testhof', Form16.ListenZeilen.Text) > 0,
       'Gewaehlt: Hofname');
+    AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'liste.txt');
+    Rewrite(ausgabeText);
+    try
+      Form16.SchreibeListenZeilen(ausgabeText, '');
+    finally
+      CloseFile(ausgabeText);
+    end;
+    exportText := TStringList.Create;
+    try
+      exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'liste.txt');
+      CheckEquals(Form16.ListenZeilen.Text, exportText.Text,
+        'Textexport nutzt die dargestellten Speicherzeilen');
+    finally
+      exportText.Free;
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'liste.txt'));
+    end;
+    Form16.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf');
+    Check(FileExists(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf'),
+      'PDF-Export mit geschlossenen Arbeitstabellen');
+    DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf'));
     Form16.Close;
 
     Form19.chkNichtehelich.Checked := True;
@@ -488,10 +532,26 @@ begin
     Check(Form16.Visible, 'Echter Menueweg oeffnet die Vorschau');
     Check(Pos('NachTest4', Form16.ListenZeilen.Text) > 0,
       'Echter Menueweg enthaelt einen Enkel');
+    Check(not DataModule2.tblAusgabeZeilen.Active,
+      'OUTP bleibt geschlossen');
+    Check(not DataModule2.tblWeiterePersonen.Active and
+      not DataModule2.tblNummernZusaetze.Active,
+      'Weitere Vorschau-Arbeitstabellen bleiben geschlossen');
+    CheckEquals(0, ausgabeSperre.Anzahl,
+      'Keine Arbeitstabelle wird fuer die Nachfahrenliste geoeffnet');
+    for i := 0 to namen.Count - 1 do
+      if SameText(ChangeFileExt(namen[i], ''), 'OUTP') then
+        Check(DateienGleich(IncludeTrailingPathDelimiter(pfad) + namen[i],
+          IncludeTrailingPathDelimiter(TempDatenPfad) + namen[i], j),
+          'OUTP-Datei bleibt unveraendert: ' + namen[i]);
   finally
     automation.FTimer.Enabled := False;
     menueAutomation.FTimer.Enabled := False;
     if Form16.Visible then Form16.Close;
+    DataModule2.tblAusgabeZeilen.BeforeOpen := altVorOeffnen;
+    DataModule2.tblWeiterePersonen.BeforeOpen := altWeitereOeffnen;
+    DataModule2.tblNummernZusaetze.BeforeOpen := altNummernOeffnen;
+    ausgabeSperre.Free;
     Form19.Free;
     Form19 := altDialog;
     DataModule2.tblPersonen6.Filtered := False;

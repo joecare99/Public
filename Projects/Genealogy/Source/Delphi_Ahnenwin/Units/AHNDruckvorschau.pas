@@ -27,6 +27,7 @@ type
     FListenUntertitel: string;
     FListenSpalten: Integer;
     FListenAktiv: Boolean;
+    FListenOhneArbeitstabellen: Boolean;
     procedure AktualisiereFamilienblattseite;
     procedure ErzeugeFamilienblattseiten;
     function GetFamilienblattSeitenzahl: Integer;
@@ -116,7 +117,9 @@ type
     procedure BereiteGlobaleSucheVorschauVor;
     procedure BereiteFamilienblattVorschauVor;
     procedure BereiteListenVorschauVor(const ATitel: string; AZeilen: TStrings;
-      const AUntertitel: string = ''; ASpalten: Integer = 0);
+      const AUntertitel: string = ''; ASpalten: Integer = 0;
+      AOhneArbeitstabellen: Boolean = False);
+    procedure SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
     procedure ExportiereFamilienblattPDF(const ADateiname: string);
     procedure BereiteVorfahrenlistenVorschauVor;
     procedure VerbergeTinyTafelVorschauwerkzeuge;
@@ -175,9 +178,11 @@ begin
 end;
 
 procedure TForm16.BereiteListenVorschauVor(const ATitel: string;
-  AZeilen: TStrings; const AUntertitel: string; ASpalten: Integer);
+  AZeilen: TStrings; const AUntertitel: string; ASpalten: Integer;
+  AOhneArbeitstabellen: Boolean);
 begin
   FListenZeilen.Assign(AZeilen);
+  FListenOhneArbeitstabellen := AOhneArbeitstabellen;
   FListenTitel := ATitel;
   FListenUntertitel := AUntertitel;
   if ASpalten = 0 then
@@ -192,6 +197,14 @@ begin
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
   ErzeugeFamilienblattseiten;
+end;
+
+procedure TForm16.SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
+var
+  i: Integer;
+begin
+  for i := 0 to FListenZeilen.Count - 1 do
+    Writeln(ADatei, FListenZeilen[i] + AAnhang);
 end;
 
 procedure TForm16.ErzeugeFamilienblattseiten;
@@ -595,7 +608,9 @@ begin
           //0055CA4C, basa/Sppr/Sppo -> 0055CC92, alle anderen ->
           //0055CD44. Die drei Zweige laufen danach gemeinsam in den
           //Fuss (0055CE1C).
-          if (gModus = 'Nach') or (gModus = 'Vorf') or
+          if FListenAktiv and FListenOhneArbeitstabellen then
+            SchreibeListenZeilen(F, s)
+          else if (gModus = 'Nach') or (gModus = 'Vorf') or
              (gModus = 'OFB') then
           begin
             //0055CA4C-0055CAA8: Caption von Form15.QRLabel3 [2F8]
@@ -818,6 +833,7 @@ begin
   FFamilienblattSeiten := nil;
   FFamilienblattAktiv := False;
   FListenAktiv := False;
+  FListenOhneArbeitstabellen := False;
   FListenTitel := '';
   FListenUntertitel := '';
   FListenSpalten := 1;
@@ -854,6 +870,7 @@ begin
   begin
     FFamilienblattAktiv := False;
     FListenAktiv := False;
+    FListenOhneArbeitstabellen := False;
     FListenZeilen.Clear;
     FreeAndNil(FFamilienblattSeiten);
     FFamilienblattScrollBox.Visible := False;
@@ -987,9 +1004,12 @@ begin
     Tabellen (14, 16 und 22) werden geoeffnet und die Vorschau auf
     100 % mit dem Icon "Seitenbreite" initialisiert. }
   Form16.Scaled := True;
-  DataModule2.tblAusgabeZeilen.Open;
-  DataModule2.tblWeiterePersonen.Open;
-  DataModule2.tblNummernZusaetze.Open;
+  if not (FListenAktiv and FListenOhneArbeitstabellen) then
+  begin
+    DataModule2.tblAusgabeZeilen.Open;
+    DataModule2.tblWeiterePersonen.Open;
+    DataModule2.tblNummernZusaetze.Open;
+  end;
   QRPreview1.Zoom := 100;
   cmbWert1.ItemIndex := 0;
   SpinEdit1.Value := 91;

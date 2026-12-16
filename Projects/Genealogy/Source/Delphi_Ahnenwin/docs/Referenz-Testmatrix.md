@@ -203,6 +203,29 @@ ein isolierter Delphi-9-Produktbuild gelang. Die separate Listenart
 repariert. Vollständige Originalparität, reale Mandanten, PDF und Druck
 wurden für die Nachfahrenliste nicht geprüft.
 
+**Abweichung: reine Zwischendaten:** Nach Benutzerentscheidung gehören
+temporäre Tabellen, die ausschließlich Zwischenstände und keine dauerhaften
+Mandantendaten enthalten, nicht zum Mandanten. Ziel ist eine Verarbeitung im
+Speicher; die entsprechenden Paradox-Dateien sollen dabei geschlossen bleiben.
+Diese Vorgabe ist noch nicht für alle Berichte und anderen Arbeitsabläufe
+umgesetzt oder inventarisiert.
+
+Für die Listenart „Nachfahrenliste“ werden Ausgabezeilen und das optionale
+alphabetische Register jetzt in Speicherlisten erstellt. Die Vorschau kopiert
+die Zeilen; Textausgabe, PDF und Druck verwenden die vorbereiteten Listen-
+beziehungsweise Seiteninhalte. `OUTP`, `over` und die Nummern-Zusatztabelle
+werden beim Öffnen dieser Vorschau nicht benötigt. Andere Listenarten,
+insbesondere die noch fehlerhafte Stammliste, bleiben auf ihrem alten Pfad.
+
+Auf einer Wegwerfkopie prüft der Golden-Test wiederholte Vorschauen,
+alphabetische Zusatzliste, ungültige Eingabe und den echten Menüweg. Die
+Öffnungsereignisse der drei genannten Tabellen werden gezählt und bleiben
+bei null; die vorhandenen `OUTP`-Dateien bleiben bytegleich. Die Textzeilen
+werden mit der Vorschau verglichen und ein PDF wird erzeugt. 69 Golden- und
+400 DUnit-Tests bestanden; ein isolierter Delphi-9-Produktbuild gelang.
+Der native Speicherdialog, der PDF-Inhalt, physischer Druck, echte Mandanten
+und vollständige Originalparität wurden nicht geprüft.
+
 **Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
 nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
 Ansicht nebeneinander, in der horizontalen untereinander. Die Aufbereitung
