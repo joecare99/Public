@@ -15,10 +15,13 @@ interface
 uses
   Windows, SysUtils, StrUtils, Classes, Graphics, StdCtrls, Buttons, DBTables, DBCommon, 
 Dialogs, Forms, Controls, Grids, DB, QuickRpt, QRCtrls, AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNZentralerBericht, AHNDruckvorschau, AHNOrtsliste, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, 
-AHNHofnamenliste, AHNGedcomSchreiben, AHNGedcomParameter;
+AHNHofnamenliste, AHNGedcomSchreiben, AHNGedcomParameter,
+AHNGedcomNoteRecordKopie, AHNGedcomPersonEreignisQuelleKopie;
 
 type
   TForm3 = class(TForm)
+  private
+    procedure ZeigeAhnenDOSKommentar(const AText: AnsiString);
   published
     lblNameOder: TLabel; //2F0
     lblDatensatzNr: TLabel; //2F4
@@ -48,7 +51,8 @@ type
     procedure ansl(AIn: AnsiString; var AOut: AnsiString); //005832F8
     function Ziff(AIn: AnsiString): Integer; //0057D410
     function Ziff2(AIn: AnsiString): Integer; //0057D4B4
-    procedure sour(AIn: AnsiString); //005BF434
+    procedure sour(AIn: AnsiString;
+      var AEreignisquellen: TAhnenGedcomPersonEreignisquellen); //005BF434
     procedure gedein_5; //005BFB94
     procedure famn; //0057D560
     procedure Prop(AIn: AnsiString; var AErgebnis: AnsiString); //0057C8B8
@@ -93,7 +97,12 @@ var
 implementation
 
 uses
-  AHNHelpers, AHNAhnenDOSKopie, AHNOSBKopie;
+  AHNHelpers, AHNAhnenDOSKopie, AHNOSBKopie, AHNGedcomEheKopie,
+  AHNGedcomPhase3EheKopie, AHNGedcomTextRecordKopie,
+  AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,
+  AHNGedcomSourceTitleRecordKopie, AHNGedcomPlaceRecordKopie,
+  AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
+  AHNGedcomPersonSourceKopie;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -4652,319 +4661,75 @@ begin
   AOut := s;
 end;
 
-procedure TForm3.sour(AIn: AnsiString);
+procedure TForm3.sour(AIn: AnsiString;
+  var AEreignisquellen: TAhnenGedcomPersonEreignisquellen);
+var
+  Quellenart: TAhnenGedcomPersonQuellenart;
 begin
   { Resolves a "2 SOUR @..." reference of the current event (gStrTextWert314:
-    BIRT/BAPT/DEAT/BURI) to the source text (Repso2) and appends it to the
-    matching person source field. The field already contains the reference
-    is left unchanged; otherwise the text is added with "; " (or set new). }
-  if gStrTextWert314 = 'BIRT' then
-  begin
-    if Pos('2 SOUR @', AIn) = 0 then
-      exit;
-    gStrTextWert312 := '';
-    Form1.Repso2.IndexName := 'ih';
-    if Form1.Repso2.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
-      gStrTextWert312 := Form1.Repso2inh2.AsString;
-    if Pos(gStrTextWert312, DataModule2.tblPersonenQuelleg.AsString) <> 0 then
-      exit;
-    DataModule2.tblPersonen.Edit;
-    if Trim(DataModule2.tblPersonenQuelleg.AsString) = '' then
-      DataModule2.tblPersonenQuelleg.AsString := gStrTextWert312
-    else
-      DataModule2.tblPersonenQuelleg.AsString := Trim(
-        DataModule2.tblPersonenQuelleg.AsString + '; ' + gStrTextWert312);
-  end
-  else if gStrTextWert314 = 'BAPT' then
-  begin
-    if Pos('2 SOUR @', AIn) = 0 then
-      exit;
-    gStrTextWert312 := '';
-    Form1.Repso2.IndexName := 'ih';
-    if Form1.Repso2.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
-      gStrTextWert312 := Form1.Repso2inh2.AsString;
-    if Pos(gStrTextWert312, DataModule2.tblPersonenQuellet.AsString) <> 0 then
-      exit;
-    DataModule2.tblPersonen.Edit;
-    if Trim(DataModule2.tblPersonenQuellet.AsString) = '' then
-      DataModule2.tblPersonenQuellet.AsString := gStrTextWert312
-    else
-      DataModule2.tblPersonenQuellet.AsString := Trim(
-        DataModule2.tblPersonenQuellet.AsString + '; ' + gStrTextWert312);
-  end
-  else if gStrTextWert314 = 'DEAT' then
-  begin
-    if Pos('2 SOUR @', AIn) = 0 then
-      exit;
-    gStrTextWert312 := '';
-    Form1.Repso2.IndexName := 'ih';
-    if Form1.Repso2.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
-      gStrTextWert312 := Form1.Repso2inh2.AsString;
-    if Pos(gStrTextWert312, DataModule2.tblPersonenQuelles.AsString) <> 0 then
-      exit;
-    DataModule2.tblPersonen.Edit;
-    if Trim(DataModule2.tblPersonenQuelles.AsString) = '' then
-      DataModule2.tblPersonenQuelles.AsString := gStrTextWert312
-    else
-      DataModule2.tblPersonenQuelles.AsString := Trim(
-        DataModule2.tblPersonenQuelles.AsString + '; ' + gStrTextWert312);
-  end
-  else if gStrTextWert314 = 'BURI' then
-  begin
-    if Pos('2 SOUR @', AIn) = 0 then
-      exit;
-    gStrTextWert312 := '';
-    Form1.Repso2.IndexName := 'ih';
-    if Form1.Repso2.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
-      gStrTextWert312 := Form1.Repso2inh2.AsString;
-    if Pos(gStrTextWert312, DataModule2.tblPersonenQuelleb.AsString) <> 0 then
-      exit;
-    DataModule2.tblPersonen.Edit;
-    if Trim(DataModule2.tblPersonenQuelleb.AsString) = '' then
-      DataModule2.tblPersonenQuelleb.AsString := gStrTextWert312
-    else
-      DataModule2.tblPersonenQuelleb.AsString := Trim(
-        DataModule2.tblPersonenQuelleb.AsString + '; ' + gStrTextWert312);
-  end;
+    BIRT/BAPT/DEAT/BURI) to the source text (Repso2), then accumulates it
+    in the corresponding per-person event-source field. }
+  if not ErmittleAhnenGedcomPersonQuellenart(
+    gStrTextWert314, Quellenart) then
+    Exit;
+  if Pos('2 SOUR @', AIn) = 0 then
+    Exit;
+
+  gStrTextWert312 := '';
+  Form1.Repso2.IndexName := 'ih';
+  if Form1.Repso2.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
+    gStrTextWert312 := Form1.Repso2inh2.AsString;
+  FuegeAhnenGedcomPersonEreignisquelleHinzu(
+    AEreignisquellen, Quellenart, gStrTextWert312);
 end;
 
 {005BC604 - Phase-III-Flush: schreibt die Daten der aktuellen Familie
   (Husband- und Wife-Nummer, RelN/Married-Flag, Geschieden-Datum/-Ort,
   Ehedaten/-orte/-zeugen und die Quellen) in die Datentabellen.}
+procedure ParseAhnenGedcomEheDatum(const AText: AnsiString;
+  out ATag, AMonat, AJahr: AnsiString);
+begin
+  sub_00577934(AText);
+  ATag := gStrTextWert33;
+  AMonat := gStrTextWert34;
+  AJahr := gStrTextWert35;
+end;
+
+function LoeseAhnenGedcomEheQuelle(
+  const AReferenz: AnsiString): AnsiString;
+begin
+  gStrTextWert312 := '';
+  Form1.Repso2.IndexName := 'ih';
+  if Form1.Repso2.FindKey([AReferenz]) then
+    gStrTextWert312 := Form1.Repso2inh2.AsString;
+  Result := gStrTextWert312;
+end;
+
 procedure sub_005BC604(AHusn, AWifn, ARelN: Integer; AMarried: Integer;
   ADatD, AOrtD, ADat1, AOrt1, AWit1, ADat2, AOrt2, AWit2, AQm1, AQm2,
   AQd: AnsiString); register;
+var
+  Ehe: TAhnenGedcomEhe;
 begin
-  { 005BC604: Ehe-/Familie-Satz (Table5) zu AHusn/AWifn suchen bzw. ergänzen
-    und die im GEDCOM-Import (gedein_5 Phase III) gesammelten Heirats-/
-    2. Heirats-/Scheidungsdaten zuweisen. }
-  if not DataModule2.tblEhen.FindKey([AHusn]) then  {005BC6A0}
-  begin
-    DataModule2.tblEhen.Append;  {005BC6B5 [80]}
-    DataModule2.tblEhenNummer.AsInteger := AHusn;  {005BC6C6 [410]}
-    DataModule2.tblEhenEpnum.AsInteger := AWifn;  {005BC6D9 [414]}
-  end;
-  { TODO C2: 005BD081/005BC6E4 - Edit-Pfad (Verbind 440, Datum/Ort/Zeuge/Quelle-
-    Feldgruppen 418-45C, '2 SOUR'-Kette), Post, Pass-2 (005BD096). }
-  DataModule2.tblEhen.Edit;  {005BC702}
-  if AMarried = 1 then  {005BC70B}
-    DataModule2.tblEhenVerbind.AsString := 'Eheschliessung'  {005BC715 [440]}
-  else if AMarried = 0 then  {005BC724}
-    DataModule2.tblEhenVerbind.AsString := 'andere Beziehung';  {005BC737}
-  if Length(Trim(ADat1)) > 0 then  {005BC74E}
-  begin
-    if Pos(',', ADat1) > 0 then  {005BC763}
-      sub_00577934(Copy(ADat1, 8, Pos(',', ADat1) - 8))  {005BC78B}
-    else
-      sub_00577934(Copy(ADat1, 8, Length(TrimRight(ADat1))));  {005BC7BB}
-    DataModule2.tblEhenHtag.AsString := gStrTextWert33;  {005BC7D0 [418]}
-    DataModule2.tblEhenHmonat.AsString := gStrTextWert34;  {005BC7DF [41C]}
-    DataModule2.tblEhenHjahr.AsString := gStrTextWert35;  {005BC7F1 [420]}
-  end;
-  if Length(Trim(ADat2)) > 0 then  {005BC811}
-  begin
-    if Pos(',', ADat2) > 0 then  {005BC826}
-      sub_00577934(Copy(ADat2, 8, Pos(',', ADat2) - 8))  {005BC84E}
-    else
-      sub_00577934(Copy(ADat2, 8, Length(TrimRight(ADat2))));  {005BC87E}
-    DataModule2.tblEhenSatag.AsString := gStrTextWert33;  {005BC893 [42C]}
-    DataModule2.tblEhenSamonat.AsString := gStrTextWert34;  {005BC8A3 [430]}
-    DataModule2.tblEhenSajahr.AsString := gStrTextWert35;  {005BC8B5 [434]}
-  end;
-  if Length(Trim(ADatD)) > 0 then  {005BC8D4}
-  begin
-    if Pos(',', ADatD) > 0 then  {005BC8E9}
-      sub_00577934(Copy(ADatD, 8, Pos(',', ADatD) - 8))  {005BC911}
-    else
-      sub_00577934(Copy(ADatD, 8, Length(TrimRight(ADatD))));  {005BC93E}
-    DataModule2.tblEhenSchtag.AsString := gStrTextWert33;  {005BC956 [444]}
-    DataModule2.tblEhenSchmonat.AsString := gStrTextWert34;  {005BC967 [448]}
-    DataModule2.tblEhenSchjahr.AsString := gStrTextWert35;  {005BC979 [44C]}
-  end;
-  if Length(Trim(AOrt1)) > 0 then  {005BC997}
-  begin
-    if Pos(',', AOrt1) > 0 then  {005BC9A8}
-      DataModule2.tblEhenHort.AsString :=
-        Copy(AOrt1, 8, Pos(',', AOrt1) - 8)  {005BC9D5 [424]}
-    else
-      DataModule2.tblEhenHort.AsString :=
-        Copy(AOrt1, 8, Length(AOrt1));  {005BCA05 [424]}
-  end;
-  if Length(Trim(AOrt2)) > 0 then  {005BCA1F}
-  begin
-    if Pos(',', AOrt2) > 0 then  {005BCA30}
-      DataModule2.tblEhenSaort.AsString :=
-        Copy(AOrt2, 8, Pos(',', AOrt2) - 8)  {005BCA5D [438]}
-    else
-      DataModule2.tblEhenSaort.AsString :=
-        Copy(AOrt2, 8, Length(AOrt2));  {005BCA8D [438]}
-  end;
-  if Length(Trim(AOrtD)) > 0 then  {005BCAA7}
-  begin
-    if Pos(',', AOrtD) > 0 then  {005BCAB8}
-      DataModule2.tblEhenSchort.AsString :=
-        Copy(AOrtD, 8, Pos(',', AOrtD) - 8)  {005BCAE5 [450]}
-    else
-      DataModule2.tblEhenSchort.AsString :=
-        Copy(AOrtD, 8, Length(AOrtD));  {005BCB15 [450]}
-  end;
-  if Length(Trim(AWit1)) > 0 then  {005BCB2F}
-    DataModule2.tblEhenTrauz.AsString :=
-      Copy(AWit1, 9, Length(AWit1));  {005BCB56 [428]}
-  if Length(Trim(AWit2)) > 0 then  {005BCB6E}
-    DataModule2.tblEhenSatrauz.AsString :=
-      Copy(AWit2, 9, Length(AWit2));  {005BCB95 [43C]}
-  if Pos('2 SOUR @', AQm1) > 0 then  {005BCBAB}
-  begin
-    gStrTextWert312 := '';  {005BCBB4 LStrClr}
-    Form1.Repso2.IndexName := 'ih';  {005BCBC7}
-    if Form1.Repso2.FindKey([Trim(Copy(AQm1, 8, Length(AQm1)))]) then  {005BCC18}
-      gStrTextWert312 := Form1.Repso2inh2.AsString;  {005BCC3A [8D0]}
-    if Pos(gStrTextWert312, DataModule2.tblEhenHqu.AsString) = 0 then  {005BCC57}
-    begin
-      DataModule2.tblEhen.Edit;  {005BCC9E}
-      if Length(Trim(DataModule2.tblEhenHqu.AsString)) > 0
-        then  {005BCC94 jbe-CCFC}
-      begin
-        DataModule2.tblEhenHqu.AsString :=
-          Trim(DataModule2.tblEhenHqu.AsString + '; ' +
-            gStrTextWert312);  {005BCCF1 CatN3 [454]}
-      end
-      else
-      begin
-        DataModule2.tblEhenHqu.AsString :=
-          gStrTextWert312;  {005BCD16}
-      end;
-    end;
-  end;
-  if Pos('2 SOUR @', AQm2) > 0 then  {005BCD2E}
-  begin
-    gStrTextWert312 := '';  {005BCD37}
-    Form1.Repso2.IndexName := 'ih';  {005BCD4A}
-    if Form1.Repso2.FindKey([Trim(Copy(AQm2, 8, Length(AQm2)))]) then  {005BCDA5}
-      gStrTextWert312 := Form1.Repso2inh2.AsString;  {005BCDCB [8D0]}
-    if Pos(gStrTextWert312, DataModule2.tblEhenSaqu.AsString) = 0 then  {005BCDE8}
-    begin
-      DataModule2.tblEhen.Edit;  {005BCE37}
-      if Length(Trim(DataModule2.tblEhenSaqu.AsString)) > 0
-        then  {005BCE2D jbe-CE95}
-      begin
-        DataModule2.tblEhenSaqu.AsString :=
-          Trim(DataModule2.tblEhenSaqu.AsString + '; ' +
-            gStrTextWert312);  {005BCE8A CatN3 [458]}
-      end
-      else
-      begin
-        DataModule2.tblEhenSaqu.AsString :=
-          gStrTextWert312;  {005BCEAF}
-      end;
-    end;
-  end;
-  if Pos('2 SOUR @', AQd) > 0 then  {005BCEC7}
-  begin
-    gStrTextWert312 := '';  {005BCED0}
-    Form1.Repso2.IndexName := 'ih';  {005BCEE3}
-    if Form1.Repso2.FindKey([Trim(Copy(AQd, 8, Length(AQd)))]) then  {005BCF3E}
-      gStrTextWert312 := Form1.Repso2inh2.AsString;  {005BCF64 [8D0]}
-    if Pos(gStrTextWert312, DataModule2.tblEhenSchqu.AsString) = 0 then  {005BCF81}
-    begin
-      DataModule2.tblEhen.Edit;  {005BCFCA}
-      if Length(Trim(DataModule2.tblEhenSchqu.AsString)) > 0
-        then  {005BCFC6 jbe-D02E}
-      begin
-        DataModule2.tblEhenSchqu.AsString :=
-          Trim(DataModule2.tblEhenSchqu.AsString + '; ' +
-            gStrTextWert312);  {005BD024 CatN3 [45C]}
-      end
-      else
-      begin
-        DataModule2.tblEhenSchqu.AsString :=
-          gStrTextWert312;  {005BD049}
-      end;
-    end;
-  end;
-  DataModule2.tblEhen.Post;  {005BD054 vtbl+248}
-  { Pass 2: gleiche Zuweisung auf den Partner-Satz (Nummer = AWifn) - Mirror
-    005BD096: FindKey/Append, Edit im Partner-Satz folgt in C3. }
-  if not DataModule2.tblEhen.FindKey([AWifn]) then  {005BD0AD}
-  begin
-    DataModule2.tblEhen.Append;  {005BD0C2 [80]}
-    DataModule2.tblEhenNummer.AsInteger := AWifn;  {005BD0D4 [410]}
-    DataModule2.tblEhenEpnum.AsInteger := AHusn;  {005BD0E6 [414]}
-  end;
-  { TODO C3: 005BD0F1..005BD65C - Mirror-Edit-Pfad + Epilog. }
-  DataModule2.tblEhen.Edit;  {005BD10E}
-  if AMarried = 1 then  {005BD113}
-    DataModule2.tblEhenVerbind.AsString := 'Eheschliessung'  {005BD119 [440]}
-  else if AMarried = 0 then  {005BD130}
-    DataModule2.tblEhenVerbind.AsString := 'andere Beziehung';  {005BD145}
-  if Length(Trim(ADat1)) > 0 then  {005BD160}
-  begin
-    if Pos(',', ADat1) > 0 then  {005BD175}
-      sub_00577934(Copy(ADat1, 8, Pos(',', ADat1) - 8))  {005BD1A0}
-    else
-      sub_00577934(Copy(ADat1, 8, Length(TrimRight(ADat1))));  {005BD1DC}
-    DataModule2.tblEhenHtag.AsString := gStrTextWert33;  {005BD1F1 [418]}
-    DataModule2.tblEhenHmonat.AsString := gStrTextWert34;  {005BD201 [41C]}
-    DataModule2.tblEhenHjahr.AsString := gStrTextWert35;  {005BD213 [420]}
-  end;
-  if Length(Trim(ADat2)) > 0 then  {005BD23B}
-  begin
-    if Pos(',', ADat2) > 0 then  {005BD250}
-      sub_00577934(Copy(ADat2, 8, Pos(',', ADat2) - 8))  {005BD27B}
-    else
-      sub_00577934(Copy(ADat2, 8, Length(TrimRight(ADat2))));  {005BD2B7}
-    DataModule2.tblEhenSatag.AsString := gStrTextWert33;  {005BD2CC [42C]}
-    DataModule2.tblEhenSamonat.AsString := gStrTextWert34;  {005BD2DC [430]}
-    DataModule2.tblEhenSajahr.AsString := gStrTextWert35;  {005BD2EE [434]}
-  end;
-  if Length(Trim(ADatD)) > 0 then  {005BD316}
-  begin
-    if Pos(',', ADatD) > 0 then  {005BD32B}
-      sub_00577934(Copy(ADatD, 8, Pos(',', ADatD) - 8))  {005BD356}
-    else
-      sub_00577934(Copy(ADatD, 8, Length(TrimRight(ADatD))));  {005BD392}
-    DataModule2.tblEhenSchtag.AsString := gStrTextWert33;  {005BD3A7 [444]}
-    DataModule2.tblEhenSchmonat.AsString := gStrTextWert34;  {005BD3B7 [448]}
-    DataModule2.tblEhenSchjahr.AsString := gStrTextWert35;  {005BD3C9 [44C]}
-  end;
-  if Length(Trim(AOrt1)) > 0 then  {005BD3F1}
-  begin
-    if Pos(',', AOrt1) > 0 then  {005BD406}
-      DataModule2.tblEhenHort.AsString :=
-        Copy(AOrt1, 8, Pos(',', AOrt1) - 8)  {005BD430 [424]}
-    else
-      DataModule2.tblEhenHort.AsString :=
-        Copy(AOrt1, 8, Length(AOrt1));  {005BD461 [424]}
-  end;
-  if Length(Trim(AOrt2)) > 0 then  {005BD48F}
-  begin
-    if Pos(',', AOrt2) > 0 then  {005BD4A4}
-      DataModule2.tblEhenSaort.AsString :=
-        Copy(AOrt2, 8, Pos(',', AOrt2) - 8)  {005BD4D9 [438]}
-    else
-      DataModule2.tblEhenSaort.AsString :=
-        Copy(AOrt2, 8, Length(AOrt2));  {005BD50A [438]}
-  end;
-  if Length(Trim(AOrtD)) > 0 then  {005BD52D}
-  begin
-    if Pos(',', AOrtD) > 0 then  {005BD542}
-      DataModule2.tblEhenSchort.AsString :=
-        Copy(AOrtD, 8, Pos(',', AOrtD) - 8)  {005BD577 [450]}
-    else
-      DataModule2.tblEhenSchort.AsString :=
-        Copy(AOrtD, 8, Length(AOrtD));  {005BD5A8 [450]}
-  end;
-  if Length(Trim(AWit1)) > 0 then  {005BD5CB}
-    DataModule2.tblEhenTrauz.AsString :=
-      Copy(AWit1, 9, Length(AWit1));  {005BD5F5 [428]}
-  if Length(Trim(AWit2)) > 0 then  {005BD616}
-    DataModule2.tblEhenSatrauz.AsString :=
-      Copy(AWit2, 9, Length(AWit2));  {005BD63E [43C]}
-  DataModule2.tblEhen.Post;  {005BD656 vtbl+248}
-  { Pass 2 schreibt die Quell-Felder 454/458/45C NICHT (nur Pass 1).
-    005BD65E/005BD063: Next/Eof-Suchknoten aus der ASM-Kontrollstruktur -
-    im Recon-Fluss (FindKey/Append positioniert bereits) nicht erreichbar. }
+  Ehe.Ehemann := AHusn;
+  Ehe.Ehefrau := AWifn;
+  Ehe.RelN := ARelN;
+  Ehe.Verheiratet := AMarried;
+  Ehe.ScheidungDatum := ADatD;
+  Ehe.ScheidungOrt := AOrtD;
+  Ehe.Datum1 := ADat1;
+  Ehe.Ort1 := AOrt1;
+  Ehe.Zeuge1 := AWit1;
+  Ehe.Datum2 := ADat2;
+  Ehe.Ort2 := AOrt2;
+  Ehe.Zeuge2 := AWit2;
+  Ehe.Quelle1 := AQm1;
+  Ehe.Quelle2 := AQm2;
+  Ehe.ScheidungQuelle := AQd;
+
+  VerarbeiteAhnenGedcomEhe(Ehe, ParseAhnenGedcomEheDatum);
+  SchreibeAhnenGedcomEhepaar(DataModule2.tblEhen, Ehe,
+    LoeseAhnenGedcomEheQuelle);
 end;
 
 procedure TForm3.gedein_5;
@@ -4989,6 +4754,18 @@ var
   m2hnd, m1hnd, m2wit2, m1ort2, m2hnd2: AnsiString;
   ddat, dort, qm1, qm2, qd: AnsiString;
   kv: array[0..1] of TVarRec;
+  QuellentitelAktiv, QuellentitelBereit: Boolean;
+  Quellentitel: TAhnenGedcomQuellentitelDatensatz;
+  ReferenzortAktiv, ReferenzortBereit: Boolean;
+  Referenzort: TAhnenGedcomReferenzortDatensatz;
+  NotizAktiv, NotizBereit: Boolean;
+  Notiz: TAhnenGedcomNotizDatensatz;
+  GedcomPersonStart: TAhnenGedcomPhase2PersonStart;
+  PersonPhase2Aktiv: Boolean;
+  PersonKontakt: TAhnenGedcomPersonKontakt;
+  PersonAdresse: TAhnenGedcomPersonAdresse;
+  PersonQuelle: TAhnenGedcomPersonQuelle;
+  PersonEreignisquellen: TAhnenGedcomPersonEreignisquellen;
 begin
   { $005BFB94: kompletter Import einer GEDCOM-Datei. Legt zun?chst eine
     tempor?re Familiestabelle "fsc" (Nr/Fnr/V/M/K) im EXE-Verzeichnis an und
@@ -5265,7 +5042,34 @@ begin
   begin
     { Phase I (005C0DA0..005C2698): Objekte zählen und
       Stammerfassungs-Objekte (@S/@P/@N) importieren. }
+    QuellentitelAktiv := False;
+    QuellentitelBereit := False;
+    ReferenzortAktiv := False;
+    ReferenzortBereit := False;
+    NotizAktiv := False;
+    NotizBereit := False;
     repeat  {005C26A8: Body 005C0DA0..}
+      if NotizAktiv and (Copy(zeile, 1, 1) = '0') then
+      begin
+        if NotizBereit then
+          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+        NotizAktiv := False;
+        NotizBereit := False;
+      end;
+      if QuellentitelAktiv and (Copy(zeile, 1, 1) = '0') then
+      begin
+        SchreibeAhnenGedcomQuellentitel(
+          DataModule2.tblGedcomQuellenTitel, Quellentitel);
+        QuellentitelAktiv := False;
+        QuellentitelBereit := False;
+      end;
+      if ReferenzortAktiv and (Copy(zeile, 1, 1) = '0') then
+      begin
+        SchreibeAhnenGedcomReferenzort(
+          DataModule2.tblOrte, Referenzort);
+        ReferenzortAktiv := False;
+        ReferenzortBereit := False;
+      end;
       if Pos('@ INDI', zeile) > 0 then
       begin
         { 005C0DA0: @INDI-Einstieg. }
@@ -5305,132 +5109,33 @@ begin
           Form1.Repso2.Post;
           sn1 := Form1.Repso2inh2.AsString;  {005C1021 GetAsString [+60]}
         end;
+        QuellentitelAktiv := True;
+        QuellentitelBereit := False;
       end;
 
-      if gStrTextWert314 = 'SOUR0' then
+      if (gStrTextWert314 = 'SOUR0') and QuellentitelAktiv then
       begin
-        { 005C102E: Datenobjekt-Kopierer (Table38/index tit). }
+        { One bounded source-title record is accumulated before its write. }
         zsa(zeile, r);
         zeile := r;
-        DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';  {005C106F}
-        if not DataModule2.tblGedcomQuellenTitel.FindKey([sn1]) then
+        if not QuellentitelBereit then
         begin
-          DataModule2.tblGedcomQuellenTitel.Append;
-          DataModule2.tblGedcomQuellenTitelTitel.AsString := sn1;  {005C10BD [+0B0] [A18]}
-          DataModule2.tblGedcomQuellenTitel.Post;
+          DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+          BeginneAhnenGedcomQuellentitel(
+            DataModule2.tblGedcomQuellenTitel, sn1, Quellentitel);
+          QuellentitelBereit := True;
         end;
-        if DataModule2.tblGedcomQuellenTitel.FindKey([sn1]) then
-        begin
-          if Pos('1 ABBR', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelAbk.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C113F [A1C]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('2 EVEN', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelEreig.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C11A6 [A20]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('3 DATE', zeile) > 0 then
-          begin
-            if Pos('FROM', zeile) > 0 then
-            begin
-              if Pos('TO', zeile) > 0 then
-              begin
-                DataModule2.tblGedcomQuellenTitel.Edit;
-                DataModule2.tblGedcomQuellenTitelVon.AsString :=
-                  Copy(zeile, 13, Pos('TO', zeile) - 13);  {005C1292 [A24]}
-                DataModule2.tblGedcomQuellenTitel.Post;
-              end
-              else
-              begin
-                DataModule2.tblGedcomQuellenTitel.Edit;
-                DataModule2.tblGedcomQuellenTitelVon.AsString :=
-                  Copy(zeile, 13, Length(zeile));  {005C1237 [A24]}
-                DataModule2.tblGedcomQuellenTitel.Post;
-              end;
-            end;
-            if Pos('TO', zeile) > 0 then
-            begin
-              DataModule2.tblGedcomQuellenTitel.Edit;
-              DataModule2.tblGedcomQuellenTitelBis.AsString :=
-                Copy(zeile, Pos('TO', zeile) + 3, Length(zeile));  {005C1305 [A28]}
-              DataModule2.tblGedcomQuellenTitel.Post;
-            end;
-          end
-          else if Pos('3 PLAC', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelStandort.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C136C [A2C]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('1 PUBL', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelPubl.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C13D3 [A30]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('2 CALN', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelBestand.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C143A [A3C]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('2 NOTE', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelBem.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C14A1 [A38]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('3 CONC', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelBem.AsString :=
-              DataModule2.tblGedcomQuellenTitelBem.AsString +
-              Copy(zeile, 8, Length(zeile));  {005C1522 [A38]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('3 CONT', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelBem.AsString :=
-              DataModule2.tblGedcomQuellenTitelBem.AsString + #13 + #10 +
-              Copy(zeile, 8, Length(zeile));  {005C15BC CatN4 [A38]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('3 MEDI', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;
-            DataModule2.tblGedcomQuellenTitelMed.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C1639 [A40]}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end
-          else if Pos('AUTH', zeile) > 0 then
-          begin
-            DataModule2.tblGedcomQuellenTitel.Edit;  {005C1681}
-            if Trim(DataModule2.tblGedcomQuellenTitelBem.AsString) = '' then
-              DataModule2.tblGedcomQuellenTitelBem.AsString :=
-                Copy(zeile, 8, Length(zeile))  {005C16D1}
-            else
-              DataModule2.tblGedcomQuellenTitelBem.AsString :=
-                DataModule2.tblGedcomQuellenTitelBem.AsString + #13#10 +
-                Copy(zeile, 8, Length(zeile));  {005C172A CatN4}
-            DataModule2.tblGedcomQuellenTitel.Post;
-          end;
-        end;
+        LeseAhnenGedcomQuellentitelzeile(Quellentitel, zeile);
       end;
 
       if Pos('1 SOUR @S', zeile) > 0 then
       begin
         { 005C1775: Quellenreferenz registrieren (Repso2/index ih). }
+        if NotizBereit then
+        begin
+          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          NotizBereit := False;
+        end;
         gStrTextWert314 := 'SOUR1';  {005C1780}
         Form1.Repso2.IndexName := 'ih';  {005C1792}
         if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
@@ -5445,6 +5150,11 @@ begin
       if Pos('2 SOUR @S', zeile) > 0 then
       begin
         { 005C1896. }
+        if NotizBereit then
+        begin
+          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          NotizBereit := False;
+        end;
         gStrTextWert314 := 'SOUR2';
         Form1.Repso2.IndexName := 'ih';
         if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
@@ -5466,6 +5176,11 @@ begin
       end;
       if Pos('3 _LOC @P', zeile) > 0 then  {005C1A10}
       begin
+        if NotizBereit then
+        begin
+          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          NotizBereit := False;
+        end;
         Form1.Repso2.IndexName := 'ih';
         if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
@@ -5501,124 +5216,53 @@ begin
           tt := Form1.Repso2inh2.AsString;  {005C1D11 GetAsString}
         end;
         DataModule2.tblOrte.IndexName := 'ort_';  {005C1D24}
-        if not DataModule2.tblOrte.FindKey([tt]) then
-        begin
-          DataModule2.tblOrte.Append;
-          DataModule2.tblOrteOrt.AsString := tt;  {005C1D6F [A44]}
-          DataModule2.tblOrte.Post;
-        end;
+        ReferenzortAktiv := True;
+        ReferenzortBereit := False;
       end;
 
-      if gStrTextWert314 = 'PL' then  {005C1D95}
+      if (gStrTextWert314 = 'PL') and ReferenzortAktiv then
       begin
         zsa(zeile, r);  {005C1DAA}
         zeile := r;
-        DataModule2.tblOrte.IndexName := 'ort_';  {005C1DC9}
-        if DataModule2.tblOrte.FindKey([tt]) then
+        if not ReferenzortBereit then
         begin
-          if Pos('1 _ABBR', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteAbk.AsString :=
-              Copy(zeile, 9, Length(zeile));  {005C1E47 [A68]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('2 LATI', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteBg.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C1EAE [A70]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('2 LONG', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteLg.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C1F15 [A6C]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _FSTAE', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteBland.AsString :=
-              Copy(zeile, 10, Length(zeile));  {005C1F7C [A58]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _FCTRY', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteLand.AsString :=
-              Copy(zeile, 10, Length(zeile));  {005C1FE3 [A4C]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _FCNTY', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteLkr.AsString :=
-              Copy(zeile, 10, Length(zeile));  {005C204A [A64]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _POST', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrtePLZ.AsString :=
-              Copy(zeile, 9, Length(zeile));  {005C20B1 [A48]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _FPOST', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrtePLZ.AsString :=
-              Copy(zeile, 10, Length(zeile));  {005C2118 [A48]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 POST', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrtePLZ.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C217F [A48]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _MAIDENHEAD', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteMaid.AsString :=
-              Copy(zeile, 15, Length(zeile));  {005C21E6 [A74]}
-            DataModule2.tblOrte.Post;
-          end
-          else if Pos('1 _GOV', zeile) > 0 then
-          begin
-            DataModule2.tblOrte.Edit;
-            DataModule2.tblOrteGov.AsString :=
-              Copy(zeile, 8, Length(zeile));  {005C224A [A54]}
-            DataModule2.tblOrte.Post;
-          end;
+          BeginneAhnenGedcomReferenzort(
+            DataModule2.tblOrte, tt, Referenzort);
+          ReferenzortBereit := True;
         end;
+        LeseAhnenGedcomReferenzortzeile(Referenzort, zeile);
       end;
 
       if Pos('0 @N', zeile) > 0 then  {005C2270}
       begin
         gStrTextWert314 := '0note';
         Form1.Repso2.IndexName := 'ih';  {005C2294}
-        if not Form1.Repso2.FindKey([Trim(Copy(zeile, 4, Length(zeile)))]) then
-        begin
-          Form1.Repso2.Append;
-          Form1.Repso2nr.AsInteger := gIntWert120 + personCount;  {005C2308}
-          Form1.Repso2alt.AsString := gStrWert32;
-          Form1.Repso2inh.AsString := Trim(Copy(zeile, 4, Length(zeile)));
-          Form1.Repso2.Post;
-        end;
+        BeginneAhnenGedcomNotiz(Form1.Repso2,
+          Trim(Copy(zeile, 4, Length(zeile))),
+          gIntWert120 + personCount, gStrWert32, Notiz);
+        NotizAktiv := True;
+        NotizBereit := True;
       end;
       if (Pos('1 CONT ', zeile) > 0) and (gStrTextWert314 = '0note') then  {005C239B}
       begin
-        Form1.Repso2.Edit;
-        Form1.Repso2inh.AsString :=
-          Form1.Repso2inh.AsString + #13#10 +
-          Copy(zeile, 8, Length(zeile));  {005C2410 CatN3 [8CC]}
-        Form1.Repso2.Post;
+        if NotizBereit then
+          LeseAhnenGedcomNotizfortsetzung(Notiz, zeile)
+        else
+        begin
+          Form1.Repso2.Edit;
+          Form1.Repso2inh.AsString :=
+            Form1.Repso2inh.AsString + #13#10 +
+            Copy(zeile, 8, Length(zeile));  {005C2410 CatN3 [8CC]}
+          Form1.Repso2.Post;
+        end;
       end;
       if Pos('1 NOTE @N', zeile) > 0 then  {005C2446}
       begin
+        if NotizBereit then
+        begin
+          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          NotizBereit := False;
+        end;
         Form1.Repso2.IndexName := 'ih';
         if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
@@ -5631,6 +5275,11 @@ begin
       end;
       if Pos('2 NOTE @N', zeile) > 0 then  {005C2558}
       begin
+        if NotizBereit then
+        begin
+          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          NotizBereit := False;
+        end;
         Form1.Repso2.IndexName := 'ih';
         if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
@@ -5644,6 +5293,15 @@ begin
 
       ReadLn(gObjReserve32, zeile);  {005C266A: Loop-Tail}
     until (Pos('0 TRLR', zeile) > 0) or Eof(gObjReserve32);  {005C2686/Form 2699}
+
+    if QuellentitelAktiv then
+      SchreibeAhnenGedcomQuellentitel(
+        DataModule2.tblGedcomQuellenTitel, Quellentitel);
+    if ReferenzortAktiv then
+      SchreibeAhnenGedcomReferenzort(
+        DataModule2.tblOrte, Referenzort);
+    if NotizBereit then
+      SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
 
     { 005C26AE: Phase-I-Abschluss. }
     Form1.BearbeitenFrame.lblWert18.Visible := False;  {005C26AE [400]}
@@ -5661,6 +5319,9 @@ begin
       ReadLn(gObjReserve32, zeile);  {005C276F}
     until Pos('@ INDI', zeile) > 0;  {005C278B}
     Form1.BearbeitenFrame.ZeigeGedcomLesefortschritt;  {005C279C-005C27F3}
+    PersonPhase2Aktiv := False;
+    LeereAhnenGedcomPersonKontakt(PersonKontakt);
+    LeereAhnenGedcomPersonAdresse(PersonAdresse);
     goto LPhase2;  {005C27F8 -> 005C47E5 -> 005C27FD}
   end;
 
@@ -5670,6 +5331,20 @@ begin
   if Pos('@ INDI', zeile) > 0 then
   begin
     { 005C2812: @INDI-Einstieg. }
+    if PersonPhase2Aktiv then
+    begin
+      SchreibeAhnenGedcomPersonKontakt(
+        DataModule2.tblPersonen, PersonKontakt);
+      SchreibeAhnenGedcomPersonAdresse(
+        DataModule2.tblPersonen, PersonAdresse);
+      SchreibeAhnenGedcomPersonQuelle(
+        DataModule2.tblPersonen, PersonQuelle);
+      SchreibeAhnenGedcomPersonEreignisquellen(
+        DataModule2.tblPersonen, PersonEreignisquellen);
+    end;
+    LeereAhnenGedcomPersonKontakt(PersonKontakt);
+    LeereAhnenGedcomPersonAdresse(PersonAdresse);
+    PersonPhase2Aktiv := True;
     inc(nummer);  {[ebp-18]}
     namIdx := 0;  {005C2817 [38]}
     alt84 := '';
@@ -5678,14 +5353,20 @@ begin
       IntToStr(Round(zaeler / (personCount + famCount) * 100)) + ' %';  {005C2830-286A}
     Form1.BearbeitenFrame.lblWert18.Refresh;
     inc(zaeler);  {005C288F [-3C]}
-    if (DataModule2.tblPersonen.RecordCount = 1) and (nummer = 1) then
-      DataModule2.tblPersonen.Edit  {005C28A8}
-    else
-      DataModule2.tblPersonen.Append;  {005C28B4}
-    DataModule2.tblPersonenNummer.AsInteger := nummer;  {005C28C6 [-18]}
-    DataModule2.tblPersonenVater.AsInteger := 0;  {005C28DB}
-    DataModule2.tblPersonenMutter.AsInteger := 0;  {005C28EF}
-    DataModule2.tblPersonenLebt.AsString := 'n';  {005C28FD [5B4]}
+    GedcomPersonStart.Nummer := nummer;
+    GedcomPersonStart.Vater := 0;
+    GedcomPersonStart.Mutter := 0;
+    GedcomPersonStart.Lebt := 'n';
+    BeginneAhnenGedcomPhase2Person(
+      DataModule2.tblPersonen, GedcomPersonStart);
+    BeginneAhnenGedcomPersonQuelle(
+      DataModule2.tblPersonenQuelle.AsString, PersonQuelle);
+    BeginneAhnenGedcomPersonEreignisquellen(
+      DataModule2.tblPersonenQuelleg.AsString,
+      DataModule2.tblPersonenQuellet.AsString,
+      DataModule2.tblPersonenQuelles.AsString,
+      DataModule2.tblPersonenQuelleb.AsString,
+      PersonEreignisquellen);
   end;
   if Pos('1 NAME', zeile) > 0 then
   begin
@@ -6000,38 +5681,38 @@ begin
   end;
   if Pos('2 EMAIL', zeile) > 0 then  {005C4084}
   begin
-    DataModule2.tblPersonenEma.AsString :=
-      Trim(Copy(zeile, 9, Length(zeile)));  {005C40C5 [5F4]}
+    SetzeAhnenGedcomPersonEmail(PersonKontakt,
+      Trim(Copy(zeile, 9, Length(zeile))));  {005C40C5 [5F4]}
     goto LPhase2Tail;
   end;
   if Pos('1 EMAIL', zeile) > 0 then  {005C40DF}
   begin
-    DataModule2.tblPersonenEma.AsString :=
-      Trim(Copy(zeile, 9, Length(zeile)));  {005C4120 [5F4]}
+    SetzeAhnenGedcomPersonEmail(PersonKontakt,
+      Trim(Copy(zeile, 9, Length(zeile))));  {005C4120 [5F4]}
     goto LPhase2Tail;
   end;
   if Pos('1 EMA', zeile) > 0 then  {005C413A}
   begin
-    DataModule2.tblPersonenEma.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C417B [5F4]}
+    SetzeAhnenGedcomPersonEmail(PersonKontakt,
+      Trim(Copy(zeile, 7, Length(zeile))));  {005C417B [5F4]}
     goto LPhase2Tail;
   end;
   if (Pos('2 PHON', zeile) > 0) or (Pos('1 PHON', zeile) > 0) then  {005C4195-41A6}
   begin
-    DataModule2.tblPersonenTel.AsString :=
-      Trim(Copy(zeile, 8, 20));  {005C41E2 [5F0]}
+    SetzeAhnenGedcomPersonTelefon(PersonKontakt,
+      Trim(Copy(zeile, 8, 20)));  {005C41E2 [5F0]}
     goto LPhase2Tail;
   end;
   if Pos('1 URL', zeile) > 0 then  {005C41FC}
   begin
-    DataModule2.tblPersonenUr.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C423D [5F8]}
+    SetzeAhnenGedcomPersonWebadresse(PersonKontakt,
+      Trim(Copy(zeile, 7, Length(zeile))));  {005C423D [5F8]}
     goto LPhase2Tail;
   end;
   if Pos('1 WWW', zeile) > 0 then  {005C4257}
   begin
-    DataModule2.tblPersonenUr.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C4298 [5F8]}
+    SetzeAhnenGedcomPersonWebadresse(PersonKontakt,
+      Trim(Copy(zeile, 7, Length(zeile))));  {005C4298 [5F8]}
     goto LPhase2Tail;
   end;
   if Pos('1 ADDR', zeile) > 0 then  {005C42B2}
@@ -6039,100 +5720,56 @@ begin
     gStrTextWert314 := 'ADDR';  {005C42BE}
     goto LPhase2Tail;
   end;
-  if Pos('ADR1', zeile) > 0 then  {005C42D7}
-  begin
-    DataModule2.tblPersonenAdr1.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C4318 [5CC]}
+  if ErfasseAhnenGedcomPersonAdresszeile(
+    PersonAdresse, zeile, Pos('AHNENWIN 4', ptmp) > 0) then
     goto LPhase2Tail;
-  end;
-  if Pos('ADR2', zeile) > 0 then  {005C4332}
-  begin
-    DataModule2.tblPersonenAdr2.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C4373 [5D0]}
-    goto LPhase2Tail;
-  end;
-  if Pos('ADR3', zeile) > 0 then  {005C438D}
-  begin
-    if Pos('AHNENWIN 4', ptmp) > 0 then  {005C43A5 [-0A0]}
-    begin
-      DataModule2.tblPersonenPLZ.AsString :=
-        Trim(Copy(zeile, 7, Length(zeile)));  {005C43E6 [5D4]}
-    end
-    else
-    begin
-      DataModule2.tblPersonenAdrzus.AsString :=
-        Trim(Copy(zeile, 7, Length(zeile)));  {005C4430 [5DC]}
-    end;
-    goto LPhase2Tail;
-  end;
-  if Pos('ADR4', zeile) > 0 then  {005C444A}
-  begin
-    if Pos('AHNENWIN 4', ptmp) > 0 then  {005C445E}
-    begin
-      DataModule2.tblPersonenOrt.AsString :=
-        Trim(Copy(zeile, 7, Length(zeile)));  {005C44A3 [5D8]}
-    end;
-    goto LPhase2Tail;
-  end;
-  if Pos('ADR5', zeile) > 0 then  {005C44BD}
-  begin
-    if Pos('AHNENWIN 4', ptmp) > 0 then  {005C44D1}
-    begin
-      DataModule2.tblPersonenOrt.AsString :=
-        Trim(Copy(zeile, 7, Length(zeile)));  {005C4516 [5DC]}
-    end;
-    goto LPhase2Tail;
-  end;
-  if Pos('CITY', zeile) > 0 then  {005C4530}
-  begin
-    DataModule2.tblPersonenOrt.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C4571 [5D8]}
-    goto LPhase2Tail;
-  end;
-  if Pos('POST', zeile) > 0 then  {005C458B}
-  begin
-    DataModule2.tblPersonenPLZ.AsString :=
-      Trim(Copy(zeile, 7, Length(zeile)));  {005C45CC [5D4]}
-    goto LPhase2Tail;
-  end;
   if Pos('1 SOUR @', zeile) > 0 then  {005C45E6}
   begin
     gStrTextWert312 := '';  {005C45F0 LStrClr}
     Form1.Repso2.IndexName := 'ih';  {005C4603}
     if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then  {005C465C}
       gStrTextWert312 := Form1.Repso2inh2.AsString;  {005C4684 [8D0]}
-    if Pos(gStrTextWert312,
-      DataModule2.tblPersonenQuelle.AsString) = 0 then  {005C46A7}
-    begin
-      if Length(Trim(DataModule2.tblPersonenQuelle.AsString)) > 0
-        then  {005C46DF jbe-4748}
-      begin
-        DataModule2.tblPersonen.Edit;  {005C46E6}
-        DataModule2.tblPersonenQuelle.AsString :=
-          Trim(DataModule2.tblPersonenQuelle.AsString + '; ' +
-            gStrTextWert312);  {005C4740 CatN3}
-      end
-      else
-      begin
-        DataModule2.tblPersonen.Edit;  {005C474D}
-        DataModule2.tblPersonenQuelle.AsString :=
-          gStrTextWert312;  {005C4762}
-      end;
-    end;
+    FuegeAhnenGedcomPersonQuelleHinzu(PersonQuelle, gStrTextWert312);
     goto LPhase2Tail;
   end;
   if Pos('2 SOUR @', zeile) > 0 then  {005C4779}
   begin
-    sour(zeile);  {005C4781}
+    sour(zeile, PersonEreignisquellen);  {005C4781}
     goto LPhase2Tail;
   end;
 
   LPhase2Tail:
   ReadLn(gObjReserve32, zeile);  {005C478E/005C4793}
   if Pos('0 @F', zeile) > 0 then  {005C47A2}
+  begin
+    if PersonPhase2Aktiv then
+    begin
+      SchreibeAhnenGedcomPersonKontakt(
+        DataModule2.tblPersonen, PersonKontakt);
+      SchreibeAhnenGedcomPersonAdresse(
+        DataModule2.tblPersonen, PersonAdresse);
+      SchreibeAhnenGedcomPersonQuelle(
+        DataModule2.tblPersonen, PersonQuelle);
+      SchreibeAhnenGedcomPersonEreignisquellen(
+        DataModule2.tblPersonen, PersonEreignisquellen);
+    end;
     goto LPhase3;  {005C47B1 -> 005C47FC}
+  end;
   if Eof(gObjReserve32) then  {005C47B3}
+  begin
+    if PersonPhase2Aktiv then
+    begin
+      SchreibeAhnenGedcomPersonKontakt(
+        DataModule2.tblPersonen, PersonKontakt);
+      SchreibeAhnenGedcomPersonAdresse(
+        DataModule2.tblPersonen, PersonAdresse);
+      SchreibeAhnenGedcomPersonQuelle(
+        DataModule2.tblPersonen, PersonQuelle);
+      SchreibeAhnenGedcomPersonEreignisquellen(
+        DataModule2.tblPersonen, PersonEreignisquellen);
+    end;
     goto LPhase3;  {005C47C4 -> 005C47FC}
+  end;
   zsa(zeile, ptmp);  {005C47D2}
   zeile := ptmp;  {005C47E0}
   if not Eof(gObjReserve32) then  {005C47EA}
@@ -6941,27 +6578,8 @@ begin
 end;
 
 function TForm3.ucase(const AAnsiString: AnsiString): AnsiString;
-var
-  i: Integer;
-  c: string;
 begin
-  { The text is written in capitals. The umlauts of the German alphabet
-    are converted as well - UpperCase of Delphi 9 does not do that. Same
-    transformation as TForm1.ucase, applied to a single value. }
-  Result := '';
-  if Length(AAnsiString) > 0 then
-    for i := 1 to Length(AAnsiString) do
-    begin
-      c := Copy(AAnsiString, i, 1);
-      if c = Chr(228) then
-        Result := Result + Chr(196)
-      else if c = Chr(246) then
-        Result := Result + Chr(214)
-      else if c = Chr(252) then
-        Result := Result + Chr(220)
-      else
-        Result := Result + UpperCase(c);
-    end;
+  Result := UCaseOSB(AAnsiString);
 end;
 
 procedure TForm3.showpreview;
@@ -8594,7 +8212,6 @@ end;
 procedure TForm3.osbein;
 var
   i, zaehler, maxNummer: Integer;
-  s, suchText: AnsiString;
 begin
   { Imports the OSB file kibu.dbf (directory taken from OpenDialog1.FileName,
     file name is stripped by 8 characters) into Table1; up to 4 marriages go
@@ -8626,109 +8243,8 @@ begin
   begin
     Form1.BearbeitenFrame.SetzeFortschrittswert(
       IntToStr(Round(zaehler / maxNummer * 100)) + ' %');         //005B24BD..2509
-    DataModule2.tblPersonen.Append;                                 //005B250E
-    DataModule2.tblPersonenNummer.AsInteger :=
-      DataModule2.tblImportQuelle.FieldByName('num').AsInteger + gIntWert119;
-    if DataModule2.tblImportQuelle.FieldByName('vater').AsString > '0' then //005B2557..83
-      DataModule2.tblPersonenVater.AsInteger :=
-        StrToInt(DataModule2.tblImportQuelle.FieldByName('vater').AsString) + gIntWert119;
-    if DataModule2.tblImportQuelle.FieldByName('mutter').AsString > '0' then //005B25CA..F6
-      DataModule2.tblPersonenMutter.AsInteger :=
-        StrToInt(DataModule2.tblImportQuelle.FieldByName('mutter').AsString) + gIntWert119;
-    DataModule2.tblPersonenName.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('name').AsString;        //005B263D..74
-    DataModule2.tblPersonenVornamen.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('vornamen').AsString;    //005B2674..AB
-    DataModule2.tblPersonenBeruf.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('beruf').AsString;       //005B26AB..E2
-    DataModule2.tblPersonenGeschlecht.AsString :=
-      LowerCase(DataModule2.tblImportQuelle.FieldByName('geschlecht').AsString); //005B26E2..24
-    Form1.ucase(DataModule2.tblPersonenGeschlecht.AsString, suchText);    //005B2724..46
-    if suchText = 'F' then                                           //005B274B..58
-      DataModule2.tblPersonenGeschlecht.AsString := 'w';            //005B275A..74
-    DataModule2.tblPersonenReligion.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('religion').AsString;    //005B2774..AB
-    DataModule2.tblPersonenLebensort.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('herkunft').AsString;    //005B27AB..DC
-    DataModule2.tblPersonenGebtag.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebtag').AsString;      //005B27E2..19
-    DataModule2.tblPersonenGebmonat.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebmonat').AsString;    //005B2819..50
-    DataModule2.tblPersonenGebjahr.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebjahr').AsString;     //005B2850..87
-    DataModule2.tblPersonenGebort.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('gebort').AsString;      //005B2887..BE
-    DataModule2.tblPersonenQuelleg.AsString := '';                  //005B28BE..D5
-    DataModule2.tblPersonenTauftag.AsString :=
-      Copy(DataModule2.tblImportQuelle.FieldByName('tauftag').AsString, 1, 2);  //005B28D5..1C
-    DataModule2.tblPersonenTaufmonat.AsString :=
-      Copy(DataModule2.tblImportQuelle.FieldByName('tauftag').AsString, 4, 2);  //005B2922..69
-    DataModule2.tblPersonenTaufjahr.AsString :=
-      Copy(DataModule2.tblImportQuelle.FieldByName('tauftag').AsString, 7, 4);  //005B296F..B6
-    DataModule2.tblPersonenTaufort.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('taufort').AsString;     //005B29BC..ED
-    DataModule2.tblPersonenTaufpat.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('taufpat').AsString;     //005B29F3..2A
-    DataModule2.tblPersonenQuellet.AsString := '';                  //005B2A30..47
-    DataModule2.tblPersonenSttag.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('sttag').AsString;       //005B2A47..7E
-    DataModule2.tblPersonenStmonat.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('stmonat').AsString;     //005B2A84..BB
-    DataModule2.tblPersonenStjahr.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('stjahr').AsString;      //005B2AC1..F8
-    DataModule2.tblPersonenStort.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('stort').AsString;       //005B2AFE..35
-    DataModule2.tblPersonenQuelles.AsString := '';                  //005B2B3B..52
-    DataModule2.tblPersonenTodesurs.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('todesurs').AsString;    //005B2B52..89
-    DataModule2.tblPersonenBegtag.AsString :=
-      Copy(DataModule2.tblImportQuelle.FieldByName('begrtag').AsString, 1, 2);  //005B2B8F..E2
-    DataModule2.tblPersonenBegmonat.AsString :=
-      Copy(DataModule2.tblImportQuelle.FieldByName('begrtag').AsString, 4, 2);  //005B2BE8..3B
-    DataModule2.tblPersonenBegjahr.AsString :=
-      Copy(DataModule2.tblImportQuelle.FieldByName('begrtag').AsString, 7, 4);  //005B2C41..94
-    DataModule2.tblPersonenBegort.AsString :=
-      DataModule2.tblImportQuelle.FieldByName('begrort').AsString;     //005B2C9A..D1
-    DataModule2.tblPersonenQuelleb.AsString := '';                  //005B2CD7..E8
-    Form1.BearbeitenFrame.memKommentar.Clear;                                        //005B2CEE vtbl+0DC
-    Form1.BearbeitenFrame.memKommentar.Lines.Assign(                                 //005B2D03..34 vtbl+8
-      DataModule2.tblImportQuelle.FieldByName('kommentar'));
-    { Strips a trailing #$EC (listing shows the raw byte 0xEC at 005B3944)
-      from every comment line - a leftover of the OSB export format. }
-    for i := 0 to Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 do             //005B2D34..51
-      if Copy(Form1.BearbeitenFrame.memKommentar.Lines[i], Length(Form1.BearbeitenFrame.memKommentar.Lines[i]), 1) = #$EC then
-        Form1.BearbeitenFrame.memKommentar.Lines[i] :=                              //005B2DCE..56 vtbl+20
-          Copy(Form1.BearbeitenFrame.memKommentar.Lines[i], 1, Length(Form1.BearbeitenFrame.memKommentar.Lines[i]) - 1);
-    DataModule2.tblPersonenKommentar.Assign(Form1.BearbeitenFrame.memKommentar.Lines);   //005B2E61..86 vtbl+8
-    if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then //005B2E9E..B6
-      DataModule2.tblPersonenKommentar.AsString :=                //005B2EB8..11 CatN edx=5
-        DataModule2.tblPersonenKommentar.AsString + #13 + #10 + #13 + #10;
-    s := '';                                                  //005B2F11..14
-    if DataModule2.tblImportQuelle.FieldByName('quelle').AsString <> '' then //005B2F19..42
-      s := s + 'Qu.: ' +                                     //005B2F44..86 CatN edx=5
-        DataModule2.tblImportQuelle.FieldByName('quelle').AsString + #13 + #10;
-    if DataModule2.tblImportQuelle.FieldByName('sonstiges').AsString <> '' then //005B2F8B..B4
-      s := s + 'Bemerk.: ' +                                 //005B2FB6..EE CatN edx=3
-        DataModule2.tblImportQuelle.FieldByName('sonstiges').AsString;
-    DataModule2.tblPersonenKommentar.AsString :=                  //005B2FF3..2A
-      DataModule2.tblPersonenKommentar.AsString + s;
-    DataModule2.tblPersonenLebt.AsString := 'n';                  //005B3030..4A
-    if DataModule2.tblPersonenGebjahr.AsString <> '' then         //005B304A..69
-    begin
-      DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenGebjahr.AsString;  //005B306F..9C
-      DataModule2.tblPersonenIndm.AsString := DataModule2.tblPersonenGebmonat.AsString; //005B30A2..CF
-      DataModule2.tblPersonenIndt.AsString := DataModule2.tblPersonenGebtag.AsString;   //005B30D5..102
-    end
-    else
-    begin
-      DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenTaufjahr.AsString;  //005B310D..3A
-      DataModule2.tblPersonenIndm.AsString := DataModule2.tblPersonenTaufmonat.AsString; //005B3140..6D
-      DataModule2.tblPersonenIndt.AsString := DataModule2.tblPersonenTauftag.AsString;   //005B3173..A0
-    end;
-    try                                                       //005B31A6 SEH-Rahmen
-      DataModule2.tblPersonen.Post;
-    except                                                    //005B31D0 jmp @HandleAnyException
-    end;                                                      //005B31D5 call @DoneExcept
+    KopiereOSBPerson(DataModule2.tblImportQuelle, DataModule2.tblPersonen,
+      Form1.BearbeitenFrame.memKommentar.Lines, gIntWert119);
     for i := 1 to 4 do                                       //005B31DA..3636 i=1..4
       KopiereOSBEhe(DataModule2.tblImportQuelle, DataModule2.tblEhen, i,
         gIntWert119);
@@ -8748,10 +8264,14 @@ begin
       @LStrClr [ebp-10] }                                     //005B36E5..3717
 end;
 
+procedure TForm3.ZeigeAhnenDOSKommentar(const AText: AnsiString);
+begin
+  ShowMessage(AText);
+end;
+
 procedure TForm3.ahndosein;
 var
   i, zaehler, maxNummer: Integer;
-  s: AnsiString;
   local: TTable;
 begin
   { Imports the AHNEN-DOS export ahnen.dbf (directory taken from
@@ -8866,119 +8386,9 @@ begin
   begin
     Form1.BearbeitenFrame.SetzeFortschrittswert(
       IntToStr(Round(zaehler / maxNummer * 100)) + ' %');        //005B0C57..CAC
-    DataModule2.tblPersonen.Append;                                 //005B0CB1..BB
-    DataModule2.tblPersonenNummer.AsInteger :=
-      local.FieldByName('num').AsInteger + gIntWert119;      //005B0CC0..CEA
-    if (Copy(local.FieldByName('code').AsString, 5, 4) > '00000') and
-       (Copy(local.FieldByName('code').AsString, 5, 4) <> '') then //005B0CF0..D75
-      DataModule2.tblPersonenVater.AsInteger :=
-        StrToInt(Trim(Copy(local.FieldByName('code').AsString, 5, 4))) +
-        gIntWert119;                                         //005B0D77..DDF
-    if (Copy(local.FieldByName('code').AsString, 9, 4) > '00000') and
-       (Copy(local.FieldByName('code').AsString, 9, 4) <> '') then //005B0DE5..E6A
-      DataModule2.tblPersonenMutter.AsInteger :=
-        StrToInt(Trim(Copy(local.FieldByName('code').AsString, 9, 4))) +
-        gIntWert119;                                         //005B0E6C..ED4
-    DataModule2.tblPersonenName.AsString :=
-      local.FieldByName('name').AsString;                      //005B0EDA..F07
-    DataModule2.tblPersonenVornamen.AsString :=
-      local.FieldByName('vornamen').AsString;                  //005B0F0D..F3A
-    DataModule2.tblPersonenBeruf.AsString :=
-      local.FieldByName('beruf').AsString;                     //005B0F40..F6D
-    DataModule2.tblPersonenGeschlecht.AsString :=
-      LowerCase(local.FieldByName('geschlecht').AsString);     //005B0F73..FB1
-    if ucase(DataModule2.tblPersonenGeschlecht.AsString) = 'F' then //005B0FB7..1009
-      DataModule2.tblPersonenGeschlecht.AsString := 'w';
-    DataModule2.tblPersonenReligion.AsString :=
-      local.FieldByName('religion').AsString;                  //005B100F..103C
-    DataModule2.tblPersonenGebtag.AsString :=
-      local.FieldByName('gebtag').AsString;                    //005B1042..106F
-    DataModule2.tblPersonenGebmonat.AsString :=
-      local.FieldByName('gebmonat').AsString;                  //005B1075..10A2
-    DataModule2.tblPersonenGebjahr.AsString :=
-      local.FieldByName('gebjahr').AsString;                   //005B10A8..10D5
-    DataModule2.tblPersonenGebort.AsString :=
-      local.FieldByName('gebort').AsString;                    //005B10DB..1108
-    DataModule2.tblPersonenQuelleg.AsString := '';                  //005B110E..111F
-    DataModule2.tblPersonenTauftag.AsString :=
-      Copy(local.FieldByName('tauftag').AsString, 1, 2);       //005B1125..116E
-    DataModule2.tblPersonenTaufmonat.AsString :=
-      Copy(local.FieldByName('tauftag').AsString, 4, 2);       //005B1174..11BD
-    DataModule2.tblPersonenTaufjahr.AsString :=
-      Copy(local.FieldByName('tauftag').AsString, 7, 4);       //005B11C3..120C
-    DataModule2.tblPersonenTaufort.AsString :=
-      local.FieldByName('taufort').AsString;                   //005B1212..123F
-    DataModule2.tblPersonenTaufpat.AsString :=
-      local.FieldByName('taufpat').AsString;                   //005B1245..1272
-    DataModule2.tblPersonenQuellet.AsString := '';                  //005B1278..1289
-    DataModule2.tblPersonenSttag.AsString :=
-      local.FieldByName('sttag').AsString;                     //005B128F..12BC
-    DataModule2.tblPersonenStmonat.AsString :=
-      local.FieldByName('stmonat').AsString;                   //005B12C2..12EF
-    DataModule2.tblPersonenStjahr.AsString :=
-      local.FieldByName('stjahr').AsString;                    //005B12F5..1322
-    DataModule2.tblPersonenStort.AsString :=
-      local.FieldByName('stort').AsString;                     //005B1328..1355
-    DataModule2.tblPersonenQuelles.AsString := '';                  //005B135B..136C
-    DataModule2.tblPersonenTodesurs.AsString :=
-      local.FieldByName('todesurs').AsString;                  //005B1372..139F
-    DataModule2.tblPersonenBegtag.AsString :=
-      Copy(local.FieldByName('begrtag').AsString, 1, 2);       //005B13A5..13EE
-    DataModule2.tblPersonenBegmonat.AsString :=
-      Copy(local.FieldByName('begrtag').AsString, 4, 2);       //005B13F4..143D
-    DataModule2.tblPersonenBegjahr.AsString :=
-      Copy(local.FieldByName('begrtag').AsString, 7, 4);       //005B1443..148C
-    DataModule2.tblPersonenBegort.AsString :=
-      local.FieldByName('begrort').AsString;                   //005B1492..14BF
-    DataModule2.tblPersonenQuelleb.AsString := '';                  //005B14C5..14D6
-    Form1.BearbeitenFrame.memKommentar.Clear;                                         //005B14DC..14EB
-    Form1.BearbeitenFrame.memKommentar.Lines.Assign(local.FieldByName('kommentar'));  //005B14F1..1515
-    { 005B1518..5B163F: Abschneiden eines abschliessenden #$EC aus jeder
-      Memo-Zeile (wahrscheinlich Rest des Zeilenumbruchs der DOS-Datei). }
-    for i := 0 to Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 do
-      if Copy(Form1.BearbeitenFrame.memKommentar.Lines[i], Length(Form1.BearbeitenFrame.memKommentar.Lines[i]), 1) = #$EC then
-        Form1.BearbeitenFrame.memKommentar.Lines[i] :=
-          Copy(Form1.BearbeitenFrame.memKommentar.Lines[i], 1, Length(Form1.BearbeitenFrame.memKommentar.Lines[i]) - 1);
-    DataModule2.tblPersonenKommentar.Assign(Form1.BearbeitenFrame.memKommentar.Lines);     //005B1645..1667
-    if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then   //005B166A..16EF
-      DataModule2.tblPersonenKommentar.AsString :=
-        DataModule2.tblPersonenKommentar.AsString + #13#10#13#10;
-    { 005B16F5..5B1745: Debug-Rest des Originals - meldet einen gefuellten
-      Kommentar per ShowMessage, bewusst uebernommen. }
-    if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then
-      ShowMessage(DataModule2.tblPersonenKommentar.AsString);
-    s := '';                                                   //005B174A..74D
-    if local.FieldByName('sonstiges').AsString <> '' then      //005B1752..17AB
-      s := s + 'Bemerk.: ' + local.FieldByName('sonstiges').AsString + #13#10;
-    if local.FieldByName('quelle').AsString <> '' then         //005B17B0..1809
-      s := s + 'Qu.: ' + local.FieldByName('quelle').AsString + #13#10;
-    DataModule2.tblPersonenKommentar.AsString :=
-      DataModule2.tblPersonenKommentar.AsString + s;                //005B180E..1845
-    DataModule2.tblPersonenLebensort.AsString :=
-      local.FieldByName('lebensorte').AsString;                //005B184B..1878
-    DataModule2.tblPersonenLebt.AsString := 'n';                    //005B187E..1892
-    if DataModule2.tblPersonenGebjahr.AsString <> '' then           //005B1898..1956
-    begin
-      DataModule2.tblPersonenIndj.AsString :=
-        DataModule2.tblPersonenGebjahr.AsString;                    //005B18BD..18E8
-      DataModule2.tblPersonenIndm.AsString :=
-        DataModule2.tblPersonenGebmonat.AsString;                   //005B18F0..191D
-      DataModule2.tblPersonenIndt.AsString :=
-        DataModule2.tblPersonenGebtag.AsString;                     //005B1923..1950
-    end
-    else
-    begin
-      DataModule2.tblPersonenIndj.AsString :=
-        DataModule2.tblPersonenTaufjahr.AsString;                   //005B195B..1988
-      DataModule2.tblPersonenIndm.AsString :=
-        DataModule2.tblPersonenTaufmonat.AsString;                  //005B198E..19BB
-      DataModule2.tblPersonenIndt.AsString :=
-        DataModule2.tblPersonenTauftag.AsString;                    //005B19C1..19EE
-    end;
-    try
-      DataModule2.tblPersonen.Post;                                 //005B19F4..1A23
-    except
-    end;
+    KopiereAhnenDOSPerson(local, DataModule2.tblPersonen,
+      Form1.BearbeitenFrame.memKommentar.Lines, gIntWert119,
+      ZeigeAhnenDOSKommentar);
     for i := 1 to 3 do                                         //005B1A28..1D55
       KopiereAhnenDOSEhe(local, DataModule2.tblEhen, i, gIntWert119);
     Inc(zaehler);                                                  //005B1D5B
@@ -9389,6 +8799,9 @@ var
   rdflag: Integer;    {0059D503 [ebp-28] 1 nach jedem ReadLn, 0 vor dem naechsten Abschnitt}
   ctx: AnsiString;    {0059DDDF [ebp-0C0] aktueller Abschnitt ('sour','even','adr',...)}
   hdr: AnsiString;    {0059D8B3 [ebp-0B8] getrimmter Zeilenrest (Kopf-/ID-Daten)}
+  GedcomText: TAhnenGedcomTextDatensatz;
+  GedcomPerson: TAhnenGedcomPersonStart;
+  GedcomOrt: TAhnenGedcomErweiterterOrt;
   fname: AnsiString;  {0059D379 [ebp-0B4] Dateiname aus OpenDialog1}
   klist: AnsiString;  {005A032D [ebp-0BC] '*'-getrennte Nummerenliste}
   huslist: AnsiString;{005A4581 [ebp-0C4] '*'-Liste der HUSB-Kindnummern}
@@ -9419,6 +8832,34 @@ var
   satrauz: AnsiString;    {005A1E84 [ebp-0AC] 'Strz.:'-Text (Table5 43C)}
   saqu: AnsiString;       {005A1EE7 [ebp-0B0] 'Saqu.:'-Text (Table5 458)}
   addrTst: AnsiString;    {005A32F8 [ebp-7C8] ADDR-String-Test (01 relativiert auf adrz)}
+  procedure SchreibePhase3Ehepaar;
+  var
+    Ehe: TAhnenGedcomPhase3Familie;
+  begin
+    Ehe.Ehemann := mansnr;
+    Ehe.Ehefrau := wifesnr;
+    Ehe.Verbindung := verbind;
+    Ehe.ReliTag := reliTag;
+    Ehe.ReliMonat := reliMonat;
+    Ehe.ReliJahr := reliJahr;
+    Ehe.ReliOrt := hort;
+    Ehe.ReliQuelle := hqu;
+    Ehe.ZivilTag := civiTag;
+    Ehe.ZivilMonat := civiMonat;
+    Ehe.ZivilJahr := civiJahr;
+    Ehe.ZivilOrt := saort;
+    Ehe.ZivilQuelle := saqu;
+    Ehe.ZivilZeugen := satrauz;
+    Ehe.ScheidungTag := divTag;
+    Ehe.ScheidungMonat := divMonat;
+    Ehe.ScheidungJahr := divJahr;
+    Ehe.ScheidungOrt := schort;
+    Ehe.ScheidungQuelle := schqu;
+    Ehe.Trauzeugen := trauzTxt;
+    Ehe.Kommentar := famkom;
+    SchreibeAhnenGedcomPhase3Ehepaar(DataModule2.tblEhen,
+      DataModule2.tblPersonen, Ehe);
+  end;
 begin
   { 0059D218: gedein - GEDCOM-Import:
     liest die vom OpenDialog1 gewaehlte Datei zeilenweise ein und baut
@@ -9507,20 +8948,18 @@ begin
         gStrTextWert36 := Copy(gStrTextWert36,                     //0059D665..D6A7
           Pos('@', gStrTextWert36) + 1,
           Length(gStrTextWert36) - Pos('@', gStrTextWert36));
-      DataModule2.tblGedcomHeader.Append;                                //0059D6A7 [1DC]
-      DataModule2.tblGedcomHeaderA.AsInteger :=                          //0059D6B9..D6ED
-        StrToInt(Copy(gStrTextWert36, 1, Pos('@', gStrTextWert36) - 1));
-      DataModule2.tblGedcomHeaderN.AsInteger := indnr;                   //0059D704 [308]
-      DataModule2.tblGedcomHeader.Post;                                  //0059D71C
-      DataModule2.tblPersonen.Append;                                 //0059D731 [5C]
-      DataModule2.tblPersonenNummer.AsInteger := indnr;               //0059D740 [534]
-      DataModule2.tblPersonenVornamen.AsString := 'NN';               //0059D758 [544]
-      DataModule2.tblPersonenQuelle.AsString := '';                   //0059D772 [5FC]
-      DataModule2.tblPersonenQuelleg.AsString := '';                  //0059D789 [5A0]
-      DataModule2.tblPersonenQuellet.AsString := '';                  //0059D7A0 [5A4]
-      DataModule2.tblPersonenQuelles.AsString := '';                  //0059D7B7 [5A8]
-      DataModule2.tblPersonenQuelleb.AsString := '';                  //0059D7CE [5AC]
-      DataModule2.tblPersonenLebt.AsString := 'n';                    //0059D7E5 [5B4]
+      GedcomPerson.GedcomNummer :=
+        Copy(gStrTextWert36, 1, Pos('@', gStrTextWert36) - 1);
+      GedcomPerson.Nummer := indnr;
+      GedcomPerson.Vornamen := 'NN';
+      GedcomPerson.Quelle := '';
+      GedcomPerson.Quelleg := '';
+      GedcomPerson.Quellet := '';
+      GedcomPerson.Quelles := '';
+      GedcomPerson.Quelleb := '';
+      GedcomPerson.Lebt := 'n';
+      SchreibeAhnenGedcomPersonStart(DataModule2.tblGedcomHeader,
+        DataModule2.tblPersonen, GedcomPerson);
       try
         DataModule2.tblPersonen.Post;                                 //0059D80D (SEH-Rahmen 0059D829)
       except
@@ -9533,11 +8972,12 @@ begin
     begin
       hdr := Trim(Copy(gStrTextWert36, 9,                        //0059D891..D8B3 [ebp-0B8]
                        Length(gStrTextWert36)));
-      DataModule2.tblGedcomRepos.Append;                                //0059D8C4 [1E0]
-      Inc(nds);                                                  //0059D8D6 [ebp-44]
-      DataModule2.tblGedcomReposNr.AsInteger := nds;                    //0059D8D9 [32C]
-      DataModule2.tblGedcomReposAlt.AsString :=                         //0059D8F1..D91A [338]
-        Copy(hdr, 1, Pos('@', hdr));
+      Inc(nds);
+      GedcomText.Art := gtdaRepository;
+      GedcomText.Nummer := nds;
+      GedcomText.AlteKennung := Copy(hdr, 1, Pos('@', hdr));
+      GedcomText.Inhalt := '';
+      GedcomText.Volltext := '';
       ReadLn(gObjReserve3, gStrTextWert36);                     //0059D935
       if utfflag = 1 then                                        //0059D953..D957 jne->0059D968
         gStrTextWert36 := Utf8ToAnsi(gStrTextWert36);              //0059D959
@@ -9545,8 +8985,7 @@ begin
       gStrTextWert36 := Trim(gStrTextWert36);                      //0059D96F..D97F
       while Copy(gStrTextWert36, 1, 1) <> '0' do                 //0059DA6F / Ruecklauf 0059D994
       begin
-        DataModule2.tblGedcomReposInh.AsString :=                       //0059D994..DA00 CatN4
-          DataModule2.tblGedcomReposInh.AsString + #13#10 +
+        GedcomText.Inhalt := GedcomText.Inhalt + #13#10 +
           Trim(Copy(gStrTextWert36, 8, 100));
         ReadLn(gObjReserve3, gStrTextWert36);                   //0059DA15
         if utfflag = 1 then                                      //0059DA33..DA37 jne->0059DA48
@@ -9554,36 +8993,34 @@ begin
         rdflag := 1;                                             //0059DA48 [ebp-28]
         gStrTextWert36 := Trim(gStrTextWert36);                    //0059DA4F..DA5F
       end;
-      DataModule2.tblGedcomRepos.Post;                                  //0059DAA0
+      SchreibeAhnenGedcomTextDatensatz(DataModule2.tblGedcomRepos,
+        GedcomText);
     end;
     if Pos('@ NOTE', gStrTextWert36) > 0 then                    //0059DAB5..DAC7 jle->0059DDAF
     begin
       hdr := Trim(Copy(gStrTextWert36, 4,                        //0059DACD..DAEF [ebp-0B8]
                        Length(gStrTextWert36)));
-      DataModule2.tblGedcomRepos.Append;                                //0059DB00
-      Inc(nds);                                                  //0059DB12 [ebp-44]
-      DataModule2.tblGedcomReposNr.AsInteger := nds;                    //0059DB15 [32C]
-      DataModule2.tblGedcomReposAlt.AsString :=                         //0059DB2D..DB57 [338]
-        Copy(hdr, 1, Pos('@', hdr) - 1);
-      DataModule2.tblGedcomReposInh.AsString :=                         //0059DB72..DBB7 [330]
-        Trim(Copy(hdr, Pos('@', hdr) + 6, Length(hdr)));
-      DataModule2.tblGedcomReposInh2.AsString :=                        //0059DBD2..DC17 [334]
-        Trim(Copy(hdr, Pos('@', hdr) + 6, Length(hdr)));
+      Inc(nds);
+      GedcomText.Art := gtdaNotiz;
+      GedcomText.Nummer := nds;
+      GedcomText.AlteKennung := Copy(hdr, 1, Pos('@', hdr) - 1);
+      GedcomText.Inhalt := Trim(Copy(hdr, Pos('@', hdr) + 6, Length(hdr)));
+      GedcomText.Volltext := GedcomText.Inhalt;
       ReadLn(gObjReserve3, gStrTextWert36);                     //0059DC32
       if utfflag = 1 then                                        //0059DC50..DC54 jne->0059DC65
         gStrTextWert36 := Utf8ToAnsi(gStrTextWert36);              //0059DC56
       rdflag := 1;                                               //0059DC65 [ebp-28]
       while Copy(gStrTextWert36, 1, 1) <> '0' do                 //0059DD0F / Ruecklauf 0059DC71
       begin
-        DataModule2.tblGedcomReposInh2.AsString :=                      //0059DC71..DCC0 Cat
-          DataModule2.tblGedcomReposInh2.AsString +
+        GedcomText.Volltext := GedcomText.Volltext +
           Copy(gStrTextWert36, 7, Length(gStrTextWert36));
         ReadLn(gObjReserve3, gStrTextWert36);                   //0059DCD5
         if utfflag = 1 then                                      //0059DCF3..DCF7 jne->0059DD08
           gStrTextWert36 := Utf8ToAnsi(gStrTextWert36);            //0059DCF9
         rdflag := 1;                                             //0059DD08 [ebp-28]
       end;
-      DataModule2.tblGedcomRepos.Post;                                  //0059DD40
+      SchreibeAhnenGedcomTextDatensatz(DataModule2.tblGedcomRepos,
+        GedcomText);
     end;
     if Copy(ucase(Trim(gStrTextWert36)), 1, 6) = '0 TRLR' then    //0059DD55..DDA9 je->0059EE80
       Break;                                                     // (Verlassen des Laufs)
@@ -9697,37 +9134,29 @@ begin
       rdflag := 1;                                               //0059EA97 [ebp-28]
       hdr := Trim(Copy(gStrTextWert36, 8,                        //0059EA9E..EAC0 [ebp-0B8]
                        Length(gStrTextWert36)));
-      if DataModule2.tblOrte.FindKey([hdr]) then                 //0059EAE4 [0CC] je->0059EB16
-        DataModule2.tblOrte.Edit                                 //0059EB02
-      else
-        DataModule2.tblOrte.Append;                              //0059EB16
-      DataModule2.tblOrteOrt.AsString := hdr;                    //0059EB28 [0A44]
+      GedcomOrt.Ort := hdr;
+      GedcomOrt.HatLkr := False;
+      GedcomOrt.HatLand := False;
+      GedcomOrt.HatPLZ := False;
+      GedcomOrt.HatAbk := False;
+      GedcomOrt.HatBland := False;
+      GedcomOrt.HatMaid := False;
+      GedcomOrt.Lkr := '';
+      GedcomOrt.Land := '';
+      GedcomOrt.PLZ := '';
+      GedcomOrt.Abk := '';
+      GedcomOrt.Bland := '';
+      GedcomOrt.Maid := '';
       while Copy(gStrTextWert36, 1, 1) = '1' do                  //0059ED7C..EDA7 je->0059EB48
       begin
-        if Pos('1 _FCNTY', gStrTextWert36) > 0 then              //0059EB48..EB5A jle->0059EB99
-          DataModule2.tblOrteLkr.AsString :=                     //0059EB5C..EB7E [0A64]
-            Copy(gStrTextWert36, 10, Length(gStrTextWert36));
-        if Pos('1 _FCTRY', gStrTextWert36) > 0 then              //0059EB99..EBAB jle->0059EBEA
-          DataModule2.tblOrteLand.AsString :=                    //0059EBAD..EBCF [0A4C]
-            Copy(gStrTextWert36, 10, Length(gStrTextWert36));
-        if Pos('1 POST', gStrTextWert36) > 0 then                //0059EBEA..EC10 jle->0059EC4F
-          DataModule2.tblOrtePLZ.AsString :=                     //0059EC12..EC34 [0A48]
-            Copy(gStrTextWert36, 8, Length(gStrTextWert36));
-        if Pos('1 _ABBR', gStrTextWert36) > 0 then               //0059EC4F..EC61 jle->0059ECA0
-          DataModule2.tblOrteAbk.AsString :=                     //0059EC63..EC85 [0A68]
-            Copy(gStrTextWert36, 9, Length(gStrTextWert36));
-        if Pos('1 _FSTAE', gStrTextWert36) > 0 then              //0059ECA0..ECB2 jle->0059ECF1
-          DataModule2.tblOrteBland.AsString :=                   //0059ECB4..ECD6 [0A58]
-            Copy(gStrTextWert36, 10, Length(gStrTextWert36));
-        if Pos('1 _GOV', gStrTextWert36) > 0 then                //0059ECF1..ED03 jle->0059ED42
-          DataModule2.tblOrteMaid.AsString :=                    //0059ED05..ED27 [0A74]
-            Copy(gStrTextWert36, 17, Length(gStrTextWert36));
+        LeseAhnenGedcomOrtsangabe(GedcomOrt, gStrTextWert36);
         ReadLn(gObjReserve3, gStrTextWert36);                   //0059ED42
         if utfflag = 1 then                                      //0059ED60..ED64 jne->0059ED75
           gStrTextWert36 := Utf8ToAnsi(gStrTextWert36);            //0059ED66
         rdflag := 1;                                             //0059ED75 [ebp-28]
       end;
-      DataModule2.tblOrte.Post;                                  //0059EDAD [0CC]
+      SchreibeAhnenGedcomErweitertenOrt(DataModule2.tblOrte,
+        GedcomOrt);
     end;
     if rdflag = 0 then                                           //0059EDC2..EDC6 jne->0059EE1B
     begin
@@ -10682,118 +10111,7 @@ begin
     begin
       if (mansnr > 0) and (wifesnr > 0) then                       //A38D2/A38DC jle->A3D6B (Ehepaar komplett?)
       begin
-        { Bogen 1 (005A38E2..A3D66): Table5-Zeile Nummer=wifesnr/Epnum=mansnr }
-        DataModule2.tblEhen.Append;                                 //005A38E2
-        DataModule2.tblEhenNummer.AsInteger := wifesnr;             //005A38F4 [410] <- [ebp-24]
-        if mansnr > 0 then                                         //005A390C..A3910 jle->A392C
-          DataModule2.tblEhenEpnum.AsInteger := mansnr              //005A3912 [414] <- [ebp-20]
-        else
-          DataModule2.tblEhenEpnum.AsInteger := 0;                  //005A392C
-        if mansnr > 0 then                                         //005A3943..A3947 jle->A3D08
-        begin
-          DataModule2.tblEhen.Edit;                                 //005A394D [0x80]
-          DataModule2.tblEhenVerbind.AsString := verbind;           //005A395F [440]
-          DataModule2.tblEhenHtag.AsString := reliTag;              //005A397A [418]
-          DataModule2.tblEhenHmonat.AsString := reliMonat;          //005A3992 [41C]
-          DataModule2.tblEhenHjahr.AsString := reliJahr;            //005A39AA [420]
-          DataModule2.tblEhenHort.AsString := hort;                 //005A39C2 [424]
-          DataModule2.tblEhenHqu.AsString := hqu;                   //005A39DA [454]
-          DataModule2.tblEhenSatag.AsString := civiTag;             //005A39F2 [42C]
-          DataModule2.tblEhenSamonat.AsString := civiMonat;         //005A3A0D [430]
-          DataModule2.tblEhenSajahr.AsString := civiJahr;           //005A3A28 [434]
-          DataModule2.tblEhenSaort.AsString := saort;               //005A3A43 [438]
-          DataModule2.tblEhenSaqu.AsString := saqu;                 //005A3A5E [458]
-          DataModule2.tblEhenSatrauz.AsString := satrauz;           //005A3A79 [43C]
-          DataModule2.tblEhenSchtag.AsString := divTag;             //005A3A94 [444]
-          DataModule2.tblEhenSchmonat.AsString := divMonat;         //005A3AAF [448]
-          DataModule2.tblEhenSchjahr.AsString := divJahr;           //005A3ACA [44C]
-          DataModule2.tblEhenSchort.AsString := schort;             //005A3AE5 [450]
-          DataModule2.tblEhenSchqu.AsString := schqu;               //005A3B00 [45C]
-          DataModule2.tblEhenTrauz.AsString := trauzTxt;            //005A3B1B [428]
-          { Level-1-Bogen: Kommentar + Indizes an den WIFE-Personendatensatz }
-          DataModule2.tblPersonen.FindKey([wifesnr]);                   //005A3B33..A3B55 (Ergebnis wird nicht geprueft)
-          DataModule2.tblPersonen.Edit;                                 //005A3B5A [0x5C]
-          if Trim(famkom) <> '' then                               //005A3B69..A3B7E jbe->A3BD6
-            DataModule2.tblPersonenKommentar.AsString :=                //005A3B80..A3BBB catN 4
-              DataModule2.tblPersonenKommentar.AsString + famkom + #13#10;
-          try                                                      //005A3BD6 SEH-Rahmen
-            DataModule2.tblPersonen.Post;                               //005A3BE4
-          except                                                   //005A3C00 jmp @HandleAnyException
-          end;                                                     //005A3C05 call @DoneExcept
-          DataModule2.tblPersonen.Edit;                                 //005A3C0A
-          if DataModule2.tblEhenHjahr.AsString <> '' then           //005A3C19..A3C38 jbe->A3CA2
-          begin
-            DataModule2.tblEhenIndj.AsString :=                     //005A3C3A..A3C67 [460]
-              DataModule2.tblEhenHjahr.AsString;
-            DataModule2.tblEhenIndm.AsString :=                     //005A3C6D..A3C9A [464]
-              DataModule2.tblEhenHmonat.AsString;
-          end
-          else
-          begin
-            DataModule2.tblEhenIndj.AsString :=                     //005A3CA2..A3CCF [460]
-              DataModule2.tblEhenSajahr.AsString;
-            DataModule2.tblEhenIndm.AsString :=                     //005A3CD5..A3D02 [464]
-              DataModule2.tblEhenSamonat.AsString;
-          end;
-        end;
-        { 005A3D08..A3D66: Table5.Post nur bei Zustandsbyte [9D]=2/3, stiller SEH-Abfang }
-        DataModule2.tblEhen.Post;                                   //005A3D42
-        { Bogen 2 (005A3D7F..A41F0): gespiegelt - Nummer=mansnr/Epnum=wifesnr }
-        DataModule2.tblEhen.Append;                                 //005A3D7F
-        DataModule2.tblEhenNummer.AsInteger := mansnr;              //005A3D91 [410] <- [ebp-20]
-        if wifesnr > 0 then                                        //005A3DA9..A3DAD jle->A3DC9
-          DataModule2.tblEhenEpnum.AsInteger := wifesnr             //005A3DAF [414] <- [ebp-24]
-        else
-          DataModule2.tblEhenEpnum.AsInteger := 0;                  //005A3DC9
-        if wifesnr > 0 then                                        //005A3DE0..A3DE4 jle->A41A5
-        begin
-          DataModule2.tblEhen.Edit;                                 //005A3DEA [0x80]
-          DataModule2.tblEhenVerbind.AsString := verbind;           //005A3DFC [440]
-          DataModule2.tblEhenHtag.AsString := reliTag;              //005A3E17 [418]
-          DataModule2.tblEhenHmonat.AsString := reliMonat;          //005A3E2F [41C]
-          DataModule2.tblEhenHjahr.AsString := reliJahr;            //005A3E47 [420]
-          DataModule2.tblEhenHort.AsString := hort;                 //005A3E5F [424]
-          DataModule2.tblEhenHqu.AsString := hqu;                   //005A3E77 [454]
-          DataModule2.tblEhenSatag.AsString := civiTag;             //005A3E8F [42C]
-          DataModule2.tblEhenSamonat.AsString := civiMonat;         //005A3EAA [430]
-          DataModule2.tblEhenSajahr.AsString := civiJahr;           //005A3EC5 [434]
-          DataModule2.tblEhenSaort.AsString := saort;               //005A3EE0 [438]
-          DataModule2.tblEhenSatrauz.AsString := satrauz;           //005A3EFB [43C]
-          DataModule2.tblEhenSaqu.AsString := saqu;                 //005A3F16 [458]
-          DataModule2.tblEhenSchtag.AsString := divTag;             //005A3F31 [444]
-          DataModule2.tblEhenSchmonat.AsString := divMonat;         //005A3F4C [448]
-          DataModule2.tblEhenSchjahr.AsString := divJahr;           //005A3F67 [44C]
-          DataModule2.tblEhenSchort.AsString := schort;             //005A3F82 [450]
-          DataModule2.tblEhenSchqu.AsString := schqu;               //005A3F9D [45C]
-          DataModule2.tblEhenTrauz.AsString := trauzTxt;            //005A3FB8 [428]
-          { Level-1-Bogen: Kommentar + Indizes an den HUSB-Personendatensatz }
-          DataModule2.tblPersonen.FindKey([mansnr]);                    //005A3FD0..A3FE0 (Ergebnis wird nicht geprueft)
-          DataModule2.tblPersonen.Edit;                                 //005A3FF7 [0x5C]
-          if Trim(famkom) <> '' then                               //005A4006..A401B jbe->A4073
-            DataModule2.tblPersonenKommentar.AsString :=                //005A401D..A4058 catN 4
-              DataModule2.tblPersonenKommentar.AsString + famkom + #13#10;
-          try                                                      //005A4073 SEH-Rahmen
-            DataModule2.tblPersonen.Post;                               //005A4081
-          except                                                   //005A409D jmp @HandleAnyException
-          end;                                                     //005A40A2 call @DoneExcept
-          DataModule2.tblPersonen.Edit;                                 //005A40A7
-          if DataModule2.tblEhenHjahr.AsString <> '' then           //005A40B6..A40D5 jbe->A413F
-          begin
-            DataModule2.tblEhenIndj.AsString :=                     //005A40D7..A40EF [460]
-              DataModule2.tblEhenHjahr.AsString;
-            DataModule2.tblEhenIndm.AsString :=                     //005A410A..A4122 [464]
-              DataModule2.tblEhenHmonat.AsString;
-          end
-          else
-          begin
-            DataModule2.tblEhenIndj.AsString :=                     //005A413F..A4157 [460]
-              DataModule2.tblEhenSajahr.AsString;
-            DataModule2.tblEhenIndm.AsString :=                     //005A4172..A418A [464]
-              DataModule2.tblEhenSamonat.AsString;
-          end;
-        end;
-        { 005A41A5..A41F0: Table5.Post nur wenn [9D]-2 < 2 unsigned, d.h. [9D] in 2..3 }
-        DataModule2.tblEhen.Post;                                   //005A41CC
+        SchreibePhase3Ehepaar;
       end;
       { Level-0 schliesst den FAM-Bogen ab: Nummern zuruecksetzen }
       mansnr := 0;                                                 //005A41F5..A41FC
@@ -10988,121 +10306,7 @@ begin
       if Pos('fam', ctx) > 0 then                                  //005A4DD8..A4DEA jle->A5777
       begin
         if (wifesnr > 0) and (mansnr > 0) then                     //005A4DF0/A4DFA jle->A528D
-        begin
-          { Bogen 1 (005A4E04..A5288): Table5-Zeile Nummer=wifesnr/Epnum=mansnr }
-          DataModule2.tblEhen.Append;                               //005A4E04
-          DataModule2.tblEhenNummer.AsInteger := wifesnr;           //005A4E16 [410] <- [ebp-24]
-          if mansnr > 0 then                                       //005A4E2E..A4E32 jle->A4E4E
-            DataModule2.tblEhenEpnum.AsInteger := mansnr            //005A4E34 [414] <- [ebp-20]
-          else
-            DataModule2.tblEhenEpnum.AsInteger := 0;                //005A4E4E
-          if mansnr > 0 then                                       //005A4E65..A4E69 jle->A522A
-          begin
-            DataModule2.tblEhen.Edit;                               //005A4E6F [0x80]
-            DataModule2.tblEhenVerbind.AsString := verbind;         //005A4E81 [440]
-            DataModule2.tblEhenHtag.AsString := reliTag;            //005A4E9C [418]
-            DataModule2.tblEhenHmonat.AsString := reliMonat;        //005A4EB4 [41C]
-            DataModule2.tblEhenHjahr.AsString := reliJahr;          //005A4ECC [420]
-            DataModule2.tblEhenHort.AsString := hort;               //005A4EE4 [424]
-            DataModule2.tblEhenHqu.AsString := hqu;                 //005A4EFC [454]
-            DataModule2.tblEhenSatag.AsString := civiTag;           //005A4F14 [42C]
-            DataModule2.tblEhenSamonat.AsString := civiMonat;       //005A4F2F [430]
-            DataModule2.tblEhenSajahr.AsString := civiJahr;         //005A4F4A [434]
-            DataModule2.tblEhenSaort.AsString := saort;             //005A4F65 [438]
-            DataModule2.tblEhenSaqu.AsString := saqu;               //005A4F80 [458]
-            DataModule2.tblEhenSatrauz.AsString := satrauz;         //005A4F9B [43C]
-            DataModule2.tblEhenSchtag.AsString := divTag;           //005A4FB6 [444]
-            DataModule2.tblEhenSchmonat.AsString := divMonat;       //005A4FD1 [448]
-            DataModule2.tblEhenSchjahr.AsString := divJahr;         //005A4FEC [44C]
-            DataModule2.tblEhenSchort.AsString := schort;           //005A5007 [450]
-            DataModule2.tblEhenSchqu.AsString := schqu;             //005A5022 [45C]
-            DataModule2.tblEhenTrauz.AsString := trauzTxt;          //005A503D [428]
-            DataModule2.tblPersonen.FindKey([wifesnr]);                 //005A5055..A5065 (Ergebnis ungeprueft)
-            DataModule2.tblPersonen.Edit;                               //005A507C [0x5C]
-            if Trim(famkom) <> '' then                             //005A508B..A50A0 jbe->A50F8
-              DataModule2.tblPersonenKommentar.AsString :=              //005A50A2..A50DD catN 4
-                DataModule2.tblPersonenKommentar.AsString + famkom + #13#10;
-            try                                                    //005A50F8 SEH-Rahmen
-              DataModule2.tblPersonen.Post;                             //005A5106
-            except                                                 //005A5122 jmp @HandleAnyException
-            end;                                                   //005A5127 call @DoneExcept
-            DataModule2.tblPersonen.Edit;                               //005A512C
-            if DataModule2.tblEhenHjahr.AsString <> '' then         //005A513B..A515A jbe->A51C4
-            begin
-              DataModule2.tblEhenIndj.AsString :=                   //005A515C..A5174 [460]
-                DataModule2.tblEhenHjahr.AsString;
-              DataModule2.tblEhenIndm.AsString :=                   //005A518F..A51A7 [464]
-                DataModule2.tblEhenHmonat.AsString;
-            end
-            else
-            begin
-              DataModule2.tblEhenIndj.AsString :=                   //005A51C4..A51DC [460]
-                DataModule2.tblEhenSajahr.AsString;
-              DataModule2.tblEhenIndm.AsString :=                   //005A51F7..A520F [464]
-                DataModule2.tblEhenSamonat.AsString;
-            end;
-          end;
-          { 005A522A..A5288: Table5.Post nur bei Zustandsbyte [9D]=2/3 }
-          DataModule2.tblEhen.Post;                                 //005A5264
-        end;
-        if (mansnr > 0) and (wifesnr > 0) then                     //005A528D..A529B jle->A5777
-        begin
-          { Bogen 2 (005A52A1..A571B): gespiegelt - Nummer=mansnr/Epnum=wifesnr }
-          DataModule2.tblEhen.Append;                               //005A52A1
-          DataModule2.tblEhenNummer.AsInteger := mansnr;            //005A52B3 [410] <- [ebp-20]
-          if wifesnr > 0 then                                      //005A52CB..A52CF jle->A52EB
-            DataModule2.tblEhenEpnum.AsInteger := wifesnr           //005A52D1 [414] <- [ebp-24]
-          else
-            DataModule2.tblEhenEpnum.AsInteger := 0;                //005A52EB
-          if wifesnr > 0 then                                      //005A5302..A5306 jle->A56C7
-          begin
-            DataModule2.tblEhen.Edit;                               //005A530C [0x80]
-            DataModule2.tblEhenVerbind.AsString := verbind;         //005A531E [440]
-            DataModule2.tblEhenHtag.AsString := reliTag;            //005A5339 [418]
-            DataModule2.tblEhenHmonat.AsString := reliMonat;        //005A5351 [41C]
-            DataModule2.tblEhenHjahr.AsString := reliJahr;          //005A5369 [420]
-            DataModule2.tblEhenHort.AsString := hort;               //005A5381 [424]
-            DataModule2.tblEhenHqu.AsString := hqu;                 //005A5399 [454]
-            DataModule2.tblEhenSatag.AsString := civiTag;           //005A53B1 [42C]
-            DataModule2.tblEhenSamonat.AsString := civiMonat;       //005A53CC [430]
-            DataModule2.tblEhenSajahr.AsString := civiJahr;         //005A53E7 [434]
-            DataModule2.tblEhenSaort.AsString := saort;             //005A5402 [438]
-            DataModule2.tblEhenSatrauz.AsString := satrauz;         //005A541D [43C]
-            DataModule2.tblEhenSaqu.AsString := saqu;               //005A5438 [458]
-            DataModule2.tblEhenSchtag.AsString := divTag;           //005A5453 [444]
-            DataModule2.tblEhenSchmonat.AsString := divMonat;       //005A546E [448]
-            DataModule2.tblEhenSchjahr.AsString := divJahr;         //005A5489 [44C]
-            DataModule2.tblEhenSchort.AsString := schort;           //005A54A4 [450]
-            DataModule2.tblEhenSchqu.AsString := schqu;             //005A54BF [45C]
-            DataModule2.tblEhenTrauz.AsString := trauzTxt;          //005A54DA [428]
-            DataModule2.tblPersonen.FindKey([mansnr]);                  //005A54F2..A5502 (Ergebnis ungeprueft)
-            DataModule2.tblPersonen.Edit;                               //005A5519 [0x5C]
-            if Trim(famkom) <> '' then                             //005A5528..A553D jbe->A5595
-              DataModule2.tblPersonenKommentar.AsString :=              //005A553F..A557A catN 4
-                DataModule2.tblPersonenKommentar.AsString + famkom + #13#10;
-            try                                                    //005A5595 SEH-Rahmen
-              DataModule2.tblPersonen.Post;                             //005A55A3
-            except                                                 //005A55BF jmp @HandleAnyException
-            end;                                                   //005A55C4 call @DoneExcept
-            DataModule2.tblPersonen.Edit;                               //005A55C9
-            if DataModule2.tblEhenHjahr.AsString <> '' then         //005A55D8..A55F7 jbe->A5661
-            begin
-              DataModule2.tblEhenIndj.AsString :=                   //005A55F9..A5611 [460]
-                DataModule2.tblEhenHjahr.AsString;
-              DataModule2.tblEhenIndm.AsString :=                   //005A562C..A5644 [464]
-                DataModule2.tblEhenHmonat.AsString;
-            end
-            else
-            begin
-              DataModule2.tblEhenIndj.AsString :=                   //005A5661..A5679 [460]
-                DataModule2.tblEhenSajahr.AsString;
-              DataModule2.tblEhenIndm.AsString :=                   //005A5694..A56AC [464]
-                DataModule2.tblEhenSamonat.AsString;
-            end;
-          end;
-          { 005A56C7..A571B: Table5.Post nur wenn [9D] in 2..3 }
-          DataModule2.tblEhen.Post;                                 //005A56F2
-        end;
+          SchreibePhase3Ehepaar;
       end;
     end;
   end; // while-Schluss: Ruecksprung nach 0059EFC7 (Bedingung 005A571D..A5771)

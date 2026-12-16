@@ -2,7 +2,7 @@ unit AHNAhnenDOSKopie;
 
 interface
 
-uses DB;
+uses Classes, DB;
 
 type
   TAhnenDOSFeld = (adCode, adName, adVornamen, adGeschlecht, adReligion,
@@ -23,12 +23,33 @@ type
     PartnerCode, Tag, Monat, Jahr, Ort, Trauzeuge: AnsiString;
   end;
 
+  TAhnenDOSPerson = record
+    Nummer, Offset: Integer;
+    VaterCode, MutterCode: AnsiString;
+    HatVater, HatMutter: Boolean;
+    Name, Vornamen, Beruf, Geschlecht, Religion, Lebensort: AnsiString;
+    Gebtag, Gebmonat, Gebjahr, Gebort, Tauftag, Taufmonat, Taufjahr: AnsiString;
+    Taufort, Taufpat, Sttag, Stmonat, Stjahr, Stort, Todesurs: AnsiString;
+    Begtag, Begmonat, Begjahr, Begort, KommentarZeilen: AnsiString;
+    Quelle, Sonstiges, Lebt, Indj, Indm, Indt: AnsiString;
+  end;
+
+  TOnAhnenDOSPersonKommentar = procedure(const AText: AnsiString) of object;
+
 procedure LeseAhnenDOSDatensatz(AQuelle: TDataSet;
   out ADatensatz: TAhnenDOSDatensatz);
 procedure VerarbeiteAhnenDOSDatensatz(var ADatensatz: TAhnenDOSDatensatz);
 procedure SchreibeAhnenDOSDatensatz(AZiel: TDataSet;
   const ADatensatz: TAhnenDOSDatensatz);
 procedure KopiereAhnenDOSDatensatz(AQuelle, AZiel: TDataSet);
+procedure VerarbeiteAhnenDOSPerson(const AQuelle: TAhnenDOSDatensatz;
+  var APerson: TAhnenDOSPerson; AOffset: Integer);
+procedure SchreibeAhnenDOSPerson(AZiel: TDataSet;
+  const APerson: TAhnenDOSPerson; AKommentar: TStrings;
+  AOnKommentar: TOnAhnenDOSPersonKommentar);
+procedure KopiereAhnenDOSPerson(AQuelle, AZiel: TDataSet;
+  AKommentar: TStrings; AOffset: Integer;
+  AOnKommentar: TOnAhnenDOSPersonKommentar);
 function LeseAhnenDOSEhe(AQuelle: TDataSet; AIndex: Integer;
   out AEhe: TAhnenDOSEhe): Boolean;
 procedure VerarbeiteAhnenDOSEhe(var AEhe: TAhnenDOSEhe; AOffset: Integer);
@@ -37,7 +58,7 @@ procedure KopiereAhnenDOSEhe(AQuelle, AZiel: TDataSet; AIndex, AOffset: Integer)
 
 implementation
 
-uses Windows, SysUtils;
+uses Windows, SysUtils, AHNOSBKopie;
 
 const
   Feldnamen: array[TAhnenDOSFeld] of string = (
@@ -104,6 +125,161 @@ begin
   LeseAhnenDOSDatensatz(AQuelle, Datensatz);
   VerarbeiteAhnenDOSDatensatz(Datensatz);
   SchreibeAhnenDOSDatensatz(AZiel, Datensatz);
+end;
+
+procedure VerarbeiteAhnenDOSPerson(const AQuelle: TAhnenDOSDatensatz;
+  var APerson: TAhnenDOSPerson; AOffset: Integer);
+var
+  Kommentar: TStringList;
+  i: Integer;
+  Text: AnsiString;
+begin
+  APerson.Nummer := AQuelle.Nummer + AOffset;
+  APerson.Offset := AOffset;
+  APerson.VaterCode := Copy(AQuelle.Texte[adCode], 5, 4);
+  APerson.HatVater := (APerson.VaterCode > '00000') and
+    (APerson.VaterCode <> '');
+  APerson.MutterCode := Copy(AQuelle.Texte[adCode], 9, 4);
+  APerson.HatMutter := (APerson.MutterCode > '00000') and
+    (APerson.MutterCode <> '');
+  APerson.Name := AQuelle.Texte[adName];
+  APerson.Vornamen := AQuelle.Texte[adVornamen];
+  APerson.Beruf := AQuelle.Texte[adBeruf];
+  APerson.Geschlecht := LowerCase(AQuelle.Texte[adGeschlecht]);
+  if UCaseOSB(APerson.Geschlecht) = 'F' then
+    APerson.Geschlecht := 'w';
+  APerson.Religion := AQuelle.Texte[adReligion];
+  APerson.Gebtag := AQuelle.Texte[adGebtag];
+  APerson.Gebmonat := AQuelle.Texte[adGebmonat];
+  APerson.Gebjahr := AQuelle.Texte[adGebjahr];
+  APerson.Gebort := AQuelle.Texte[adGebort];
+  APerson.Tauftag := Copy(AQuelle.Texte[adTauftag], 1, 2);
+  APerson.Taufmonat := Copy(AQuelle.Texte[adTauftag], 4, 2);
+  APerson.Taufjahr := Copy(AQuelle.Texte[adTauftag], 7, 4);
+  APerson.Taufort := AQuelle.Texte[adTaufort];
+  APerson.Taufpat := AQuelle.Texte[adTaufpat];
+  APerson.Sttag := AQuelle.Texte[adSttag];
+  APerson.Stmonat := AQuelle.Texte[adStmonat];
+  APerson.Stjahr := AQuelle.Texte[adStjahr];
+  APerson.Stort := AQuelle.Texte[adStort];
+  APerson.Todesurs := AQuelle.Texte[adTodesurs];
+  APerson.Begtag := Copy(AQuelle.Texte[adBegrtag], 1, 2);
+  APerson.Begmonat := Copy(AQuelle.Texte[adBegrtag], 4, 2);
+  APerson.Begjahr := Copy(AQuelle.Texte[adBegrtag], 7, 4);
+  APerson.Begort := AQuelle.Texte[adBegrort];
+  APerson.Lebensort := AQuelle.Texte[adLebensorte];
+  APerson.Lebt := 'n';
+  if APerson.Gebjahr <> '' then
+  begin
+    APerson.Indj := APerson.Gebjahr;
+    APerson.Indm := APerson.Gebmonat;
+    APerson.Indt := APerson.Gebtag;
+  end
+  else
+  begin
+    APerson.Indj := APerson.Taufjahr;
+    APerson.Indm := APerson.Taufmonat;
+    APerson.Indt := APerson.Tauftag;
+  end;
+  APerson.Quelle := AQuelle.Texte[adQuelle];
+  APerson.Sonstiges := AQuelle.Texte[adSonstiges];
+
+  Kommentar := TStringList.Create;
+  try
+    Kommentar.Text := AQuelle.Texte[adKommentar];
+    for i := 0 to Kommentar.Count - 1 do
+      if Copy(Kommentar[i], Length(Kommentar[i]), 1) = #$EC then
+      begin
+        Text := Kommentar[i];
+        Kommentar[i] := Copy(Text, 1, Length(Text) - 1);
+      end;
+    APerson.KommentarZeilen := Kommentar.Text;
+  finally
+    Kommentar.Free;
+  end;
+end;
+
+procedure SchreibeAhnenDOSPerson(AZiel: TDataSet;
+  const APerson: TAhnenDOSPerson; AKommentar: TStrings;
+  AOnKommentar: TOnAhnenDOSPersonKommentar);
+var
+  s: AnsiString;
+begin
+  AZiel.Append;
+  AZiel.FieldByName('Nummer').AsInteger := APerson.Nummer;
+  if APerson.HatVater then
+    AZiel.FieldByName('Vater').AsInteger :=
+      StrToInt(Trim(APerson.VaterCode)) + APerson.Offset;
+  if APerson.HatMutter then
+    AZiel.FieldByName('Mutter').AsInteger :=
+      StrToInt(Trim(APerson.MutterCode)) + APerson.Offset;
+  AZiel.FieldByName('Name').AsString := APerson.Name;
+  AZiel.FieldByName('Vornamen').AsString := APerson.Vornamen;
+  AZiel.FieldByName('Beruf').AsString := APerson.Beruf;
+  AZiel.FieldByName('Geschlecht').AsString := APerson.Geschlecht;
+  AZiel.FieldByName('Religion').AsString := APerson.Religion;
+  AZiel.FieldByName('Gebtag').AsString := APerson.Gebtag;
+  AZiel.FieldByName('Gebmonat').AsString := APerson.Gebmonat;
+  AZiel.FieldByName('Gebjahr').AsString := APerson.Gebjahr;
+  AZiel.FieldByName('Gebort').AsString := APerson.Gebort;
+  AZiel.FieldByName('Quelleg').AsString := '';
+  AZiel.FieldByName('Tauftag').AsString := APerson.Tauftag;
+  AZiel.FieldByName('Taufmonat').AsString := APerson.Taufmonat;
+  AZiel.FieldByName('Taufjahr').AsString := APerson.Taufjahr;
+  AZiel.FieldByName('Taufort').AsString := APerson.Taufort;
+  AZiel.FieldByName('Taufpat').AsString := APerson.Taufpat;
+  AZiel.FieldByName('Quellet').AsString := '';
+  AZiel.FieldByName('Sttag').AsString := APerson.Sttag;
+  AZiel.FieldByName('Stmonat').AsString := APerson.Stmonat;
+  AZiel.FieldByName('Stjahr').AsString := APerson.Stjahr;
+  AZiel.FieldByName('Stort').AsString := APerson.Stort;
+  AZiel.FieldByName('Quelles').AsString := '';
+  AZiel.FieldByName('Todesurs').AsString := APerson.Todesurs;
+  AZiel.FieldByName('Begtag').AsString := APerson.Begtag;
+  AZiel.FieldByName('Begmonat').AsString := APerson.Begmonat;
+  AZiel.FieldByName('Begjahr').AsString := APerson.Begjahr;
+  AZiel.FieldByName('Begort').AsString := APerson.Begort;
+  AZiel.FieldByName('Quelleb').AsString := '';
+
+  AKommentar.Clear;
+  AKommentar.Text := APerson.KommentarZeilen;
+  AZiel.FieldByName('Kommentar').Assign(AKommentar);
+  if Trim(AZiel.FieldByName('Kommentar').AsString) <> '' then
+  begin
+    AZiel.FieldByName('Kommentar').AsString :=
+      AZiel.FieldByName('Kommentar').AsString + #13#10#13#10;
+    if Assigned(AOnKommentar) then
+      AOnKommentar(AZiel.FieldByName('Kommentar').AsString);
+  end;
+  s := '';
+  if APerson.Sonstiges <> '' then
+    s := s + 'Bemerk.: ' + APerson.Sonstiges + #13#10;
+  if APerson.Quelle <> '' then
+    s := s + 'Qu.: ' + APerson.Quelle + #13#10;
+  AZiel.FieldByName('Kommentar').AsString :=
+    AZiel.FieldByName('Kommentar').AsString + s;
+
+  AZiel.FieldByName('Lebensort').AsString := APerson.Lebensort;
+  AZiel.FieldByName('Lebt').AsString := APerson.Lebt;
+  AZiel.FieldByName('Indj').AsString := APerson.Indj;
+  AZiel.FieldByName('Indm').AsString := APerson.Indm;
+  AZiel.FieldByName('Indt').AsString := APerson.Indt;
+  try
+    AZiel.Post;
+  except
+  end;
+end;
+
+procedure KopiereAhnenDOSPerson(AQuelle, AZiel: TDataSet;
+  AKommentar: TStrings; AOffset: Integer;
+  AOnKommentar: TOnAhnenDOSPersonKommentar);
+var
+  Quelle: TAhnenDOSDatensatz;
+  Person: TAhnenDOSPerson;
+begin
+  LeseAhnenDOSDatensatz(AQuelle, Quelle);
+  VerarbeiteAhnenDOSPerson(Quelle, Person, AOffset);
+  SchreibeAhnenDOSPerson(AZiel, Person, AKommentar, AOnKommentar);
 end;
 
 function LeseAhnenDOSEhe(AQuelle: TDataSet; AIndex: Integer;

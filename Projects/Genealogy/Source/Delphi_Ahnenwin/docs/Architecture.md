@@ -51,13 +51,33 @@ and writing also changes other possible failure and callback ordering.
 Neither loop's exception-state behavior should be treated as generally
 equivalent or as a transaction guarantee.
 
+The AHNEN-DOS person transfer from the temporary source table to
+`tblPersonen` now also uses per-record EVA: `KopiereAhnenDOSPerson` reads
+one source person, derives parent references, date/index fields and cleaned
+comment lines in a `TAhnenDOSPerson`, then writes that person. The existing
+comment popup still displays the cleaned memo before the appended
+`Bemerk.:` and `Qu.:` text. Only the current person and its comment are held;
+the tenant is not buffered. The field-by-field implementation was retained
+in the tests as the comparison oracle. Synthetic tests compare mapped target
+fields and popup text, and cover parent-number conversion, `Post` failure and
+the phase behavior without an open source. `tests.cmd` passed 347 DUnit and
+59 golden tests; `build.cmd` rebuilt the Delphi 9 application. No live
+AHNEN-DOS import was performed.
+
+The invalid-parent conversion deliberately still happens after `Append` and
+number assignment, and the `Post` exception remains swallowed, matching the
+observed prior target state. Reading and processing all source values before
+the target write can nevertheless change other exception and callback
+ordering; this is not full error-state equivalence, transactionality or
+support for asynchronous pipelining.
+
 The OSB (`kibu.dbf`) marriage copy in `TForm3.osbein` now uses the same
 per-marriage EVA shape for its four six-character partner slots. The helper
 reads the selected slot and marriage fields, applies the person-number offset,
 then writes the marriage fields and index-year/month values. Empty slots,
 the existing after-marriage date fallback and swallowed `Post` exceptions
 remain covered. The separate OSB person-field and comment transfer in the
-same procedure is unchanged.
+same procedure now uses a per-person EVA helper.
 
 A test-only copy of the original field-by-field marriage mapping is compared
 against the new helper using synthetic datasets and DBF-to-Paradox tables;
@@ -70,6 +90,243 @@ live OSB import was performed. Invalid partner conversion now fails before
 `Append` instead of leaving an inserted target row with its number set, as
 the original did. Other source-read and callback failure ordering is not
 claimed equivalent.
+
+The `kibu.dbf` person loop now reads the source fields into one
+`TOSBPersonQuelle`, processes offset, gender, date components, index date and
+comment-line cleanup into one `TOSBPersonDatensatz`, then writes that person
+and reuses the memo display's `Lines` list. The offset is not a tenant-sized
+buffer: only the current person and their comment are held. `TForm3.ucase`
+and the helper share the same German-umlaut-aware uppercase routine.
+
+The test-only original field mapping and the new helper are compared across
+all mapped fields using in-memory datasets and a synthetic DBF-to-Paradox
+family. Cases cover multiple persons, parent offsets and zero references,
+female gender conversion, German umlaut uppercase, baptism-date fallback,
+comment `#$EC` trimming and source/bemerkung text, invalid parent conversion,
+and swallowed `Post`
+failure. The invalid parent still leaves an appended target with its number,
+matching the original; other failures while reading all input fields now
+occur before `Append`, so arbitrary exception/callback ordering is not claimed
+equivalent. On this run `tests.cmd` passed 342 DUnit and 59 golden tests, and
+`build.cmd` built the Delphi 9 application. No live OSB import was performed.
+
+The GEDCOM Phase-III marriage-family flush in `sub_005BC604` now transfers one
+`TAhnenGedcomEhe` record per family. It captures the family numbers, relation
+and event/source text, processes date components, places, witnesses and
+source references, then writes both reciprocal `tblEhen` rows. Conditional
+event fields remain untouched when their GEDCOM values are absent; source
+fields are still written only to the first reciprocal row, with the existing
+duplicate-source check. The previous field-by-field implementation remains
+in the tests as an oracle. Synthetic Paradox tests compare every mapped field
+and cover a complete reciprocal pair, missing fields and duplicate sources.
+
+The first `tests.cmd` run exposed that the runner compiles test units from an
+explicit list; adding the GEDCOM unit to that list fixed the missing-DCU
+failure. The final Windows run passed 349 DUnit and 59 golden tests, and
+`build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import was run.
+Processing and parsing now finish before the first target append/edit, unlike
+the old interleaved parse-and-write sequence. Parse, source-resolution and
+other callback failures can therefore leave a different dataset state or
+occur in a different order; complete exception-state equivalence,
+transactionality and asynchronous pipelining are not established.
+
+The later GEDCOM Phase-III family close in `gedein` also now packages one
+family's accumulated snapshots into `TAhnenGedcomPhase3Familie` before
+writing. Both the next-level-0 boundary and the `TRLR` tail call the same
+writer, which emits the reciprocal `tblEhen` rows, appends the family
+comment to each spouse when present, and derives `Indj`/`Indm` from the
+church or civil year as before. Empty event values continue to overwrite
+their destination fields. The test-only field-by-field oracle and the new
+writer are compared across all 22 marriage fields and both spouse comments;
+coverage includes reciprocal keys, civil-date index fallback and an
+incomplete family.
+
+The Phase-III writer retains the old swallowed person-`Post` exception and
+the marriage-table post behavior. The parser currently initializes
+`famkom` to empty and does not populate it, so its comment append remains
+inactive in the existing flow. Packing the family before any target writes
+changes possible dataset-event and failure ordering; this is not full
+callback/error-state equivalence or a transaction. The synthetic test run
+passed 351 DUnit and 59 golden tests, and `build.cmd` rebuilt the Delphi 9
+application. No live GEDCOM import was performed.
+
+The Phase-I GEDCOM `@REPO` and `@NOTE` branches in `gedein` now collect one
+`TAhnenGedcomTextDatensatz` before appending it through the shared writer.
+Repository identifiers retain the legacy closing `@`; repository
+continuations retain their trimmed, 100-character slice and CRLF prefix.
+Notes retain the inline text in both fields and append continuation slices
+only to `Inh2`, without adding separators. UTF conversion and `rdflag` remain
+at the original reads. Synthetic Paradox tests compare the old field mapping
+with the record writer for multiline repository data and note continuations.
+
+The initial Windows run passed 353 DUnit and 59 golden tests, and
+`build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import was run.
+Unlike the former interleaved sequence, target `Append` now occurs after the
+continuation loop, so read/conversion failure and dataset-event timing can
+leave different state; full exception-state equivalence and transactionality
+are not claimed.
+
+The `0 @ INDI` start in `gedein` now packages the external GEDCOM number,
+internal person number and initial person defaults into one
+`TAhnenGedcomPersonStart`. Its writer emits the `tblGedcomHeader` mapping and
+prepares the initial `tblPersonen` row as one per-person transfer. The legacy
+`StrToInt` still runs after header `Append`, and the person `Post` remains in
+the caller's swallowed-exception block. Synthetic old/new Paradox tests
+compare all mapped fields and check invalid-number insert state and a failed
+person `Post`. `tests.cmd` passed 356 DUnit and 59 golden tests;
+`build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import was run.
+Record assembly precedes the first target mutation; only failures during that
+assembly (for example allocation failure) can occur earlier than before.
+
+The Phase-I extended-location branch (`0 @ _LOC`) now reads each place into
+one `TAhnenGedcomErweiterterOrt`, including presence flags for the six
+optional fields. The original tag checks and positional slices remain; absent
+tags leave existing values unchanged, while found records still update and
+missing records are appended. UTF conversion and `rdflag` remain at their
+existing reads. Synthetic old/new Paradox tests cover all fields on insert
+and a partial update that preserves unspecified values.
+
+The target `FindKey`/`Edit`/`Append` now follows the bounded continuation
+read, rather than preceding it. A read or conversion failure therefore no
+longer leaves a target row in edit/insert state; callback and failure-state
+ordering is not fully equivalent. `tests.cmd` passed 358 DUnit and 59 golden
+tests, and `build.cmd` rebuilt the Delphi 9 application. No live GEDCOM import
+was run.
+
+The Phase-I `0 @S` source-title transfer in `gedein_5` now buffers one
+`TAhnenGedcomQuellentitelDatensatz` and publishes it at the next level-0
+boundary or the Phase-I tail. The legacy `tit` index, title lookup, exact tag
+matching and slices, date-range handling, and `NOTE`/`CONC`/`CONT`/`AUTH`
+memo concatenation remain unchanged. Missing tags preserve existing fields;
+an existing title with no recognized child tags is not posted, while a new
+title is still created. Synthetic old/new Paradox tests cover every mapped
+field, a new title with no extra tags, partial updates, and single-post/no-post
+behavior. `tests.cmd` passed 362 DUnit and 59 golden tests; `build.cmd`
+rebuilt the Delphi 9 application. No live GEDCOM import was run.
+
+The previous code could append or post the title table once per recognized
+line; publication now occurs once after the complete source record. A read,
+conversion or later dataset callback failure can therefore leave different
+intermediate state or ordering. This does not claim complete exception-state
+equivalence, transactionality, live-import safety or asynchronous pipelining.
+
+The Phase-I `0 @P` transfer in `gedein_5` now buffers one
+`TAhnenGedcomReferenzortDatensatz` and writes it at the next level-0 boundary
+or Phase-I tail. The existing `Repso2` place-name resolution and `ort_` lookup
+remain in the parser; exact tag matching and slices for abbreviation,
+coordinates, administrative fields, postal-code variants, Maidenhead and
+government fields are retained. Missing child tags preserve existing values,
+and a new place is still created even when no recognized optional tags occur.
+Synthetic old/new Paradox tests cover all mapped fields, postal-tag precedence,
+partial updates and an empty-detail new place, including exactly one post for
+an updated/created place and no post for an unchanged existing place.
+`tests.cmd` passed 373 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application. No live GEDCOM import was run.
+
+The old path could post once for each recognized child tag; it now publishes
+once per place record. The active-record guard also prevents the global `PL`
+mode from applying place tags outside the current `0 @P` block. Mapping-table
+updates still occur before the place write, so read, callback and error
+ordering is not fully equivalent. This is not a transaction, live-import
+safety or asynchronous-pipelining guarantee.
+
+The Phase-I `0 @N` note-object path now buffers one note's identifier,
+number, old identifier and contiguous `1 CONT` text, then publishes at the
+next level-0 boundary or Phase-I tail. New notes are still created without
+continuations; existing notes without continuations are not posted. The exact
+legacy CRLF prefix and `Copy` offset are preserved. Synthetic old/new
+`TClientDataSet` tests cover new and existing notes, multiple continuations,
+field retention, and one-post/no-post behavior. `tests.cmd` passed 373 DUnit
+and 59 golden tests; `build.cmd` rebuilt the Delphi 9 application. No live
+GEDCOM import was run.
+
+The separate `1 NOTE @N` and `2 NOTE @N` reference registrations remain
+unchanged. A pending note is flushed before note, source or place-reference
+lookups that use the shared `Repso2` index. A later `1 CONT` after such a
+flush still follows the legacy cursor-based write path, as does the existing
+global `0note` mode outside a pending note buffer. Writes now occur later than
+the original per-line posts, so intermediate callback/error state is not
+equivalent; this is not transactionality, live-import safety or asynchronous
+pipelining.
+
+The active Phase-II `0 @ INDI` start in `gedein_5` now packages the initial
+person number, zeroed parent numbers and `Lebt='n'` in one
+`TAhnenGedcomPhase2PersonStart`. Its writer retains the legacy singleton
+`Edit` versus `Append` choice and intentionally leaves the dataset in its
+original edit/insert state for subsequent GEDCOM tags. Synthetic Paradox tests
+compare new-row, singleton-edit and append-after-existing states and values.
+`tests.cmd` passed 373 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application. No live GEDCOM import was run.
+
+This only moves the initial values into a per-person record object. Later
+Phase-II tags still assign fields directly to the active dataset row; this is
+not full person-record buffering or error/callback equivalence.
+
+The active Phase-II person accumulates its email, telephone and web address
+in one `TAhnenGedcomPersonKontakt`. The legacy `2 EMAIL`, `1 EMAIL`,
+`1 EMA`, `1/2 PHON`, `1 URL` and `1 WWW` slices and last-value-wins behavior
+are retained. Presence flags make this a partial update: omitted fields remain
+unchanged, including when the singleton first person is edited. The contact
+record is written before the next `0 @ INDI` initialization or Phase-III
+transition; its buffer is reset for each person. Synthetic Paradox tests
+compare the previous line-by-line mapping and cover tag precedence, telephone
+truncation, omitted values and per-person isolation.
+
+Writing is delayed until the person boundary, so field errors and dataset
+callbacks can occur later and in a different order than before. The helper
+does not post the person row, buffer the whole person or tenant, and does not
+provide transactionality, live-import safety or asynchronous processing.
+No live GEDCOM import was run.
+
+The same active person now accumulates postal fields in
+`TAhnenGedcomPersonAdresse`. The existing `ADR1`, `ADR2`, `ADR3`, `ADR4`,
+`ADR5`, `CITY` and `POST` recognition order and mappings remain, including
+the current `AHNENWIN 4` condition: `ADR3` maps to `PLZ` for that format and
+to `Adrzus` otherwise; `ADR4`/`ADR5` only map to `Ort` for that format.
+`CITY` and `POST` override earlier `Ort` and `PLZ` values, respectively.
+Presence flags preserve omitted target fields. Synthetic Paradox tests compare
+the old line-by-line mapping for both format branches, precedence, partial
+updates and per-person isolation.
+
+The address buffer shares the contact record's person-boundary flush and is
+reset for each `0 @ INDI`. The existing `1 ADDR` global marker remains
+unchanged. Writes are delayed until the boundary; dataset callback/error
+ordering is therefore not equivalent, and no transactionality or live-import
+safety is claimed. No live GEDCOM import was run.
+
+The active Phase-II `1 SOUR @...@` branch still resolves the reference through
+`Repso2` index `ih` at the original point in parsing, then accumulates the
+resolved text in one `TAhnenGedcomPersonQuelle`. Existing substring-based
+duplicate detection, empty-lookup behavior, trimming and `"; "` separator are
+preserved, including the initial value for an edited singleton person. Only
+the person `Quelle` assignment is deferred to the same person boundary;
+`2 SOUR @...@` event-source handling remains in `sour`. Synthetic Paradox
+tests compare the aggregation against the former field-by-field code for
+duplicates, substring matches, empty values, initial values and person
+isolation. They do not independently validate source-reference resolution.
+`tests.cmd` passed 386 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application.
+
+Deferring this field write changes dataset callback/error timing and does not
+provide a transaction or live-import guarantee. No live GEDCOM import was run.
+
+For active Phase-II `2 SOUR @...@` references, the source lookup still happens
+through `Repso2` index `ih` at the parser's original point. The resolved text
+is accumulated separately in the person's birth, baptism, death or burial
+source field, according to the existing `BIRT`/`BAPT`/`DEAT`/`BURI` state.
+Substring duplicate detection, empty-lookup behavior and `"; "` appending are
+preserved. Changed fields are written with the other person buffers at the
+next-person or Phase-III boundary. Synthetic Paradox tests compare the old
+field-by-field behavior, verify all four target mappings, per-event isolation,
+duplicates, substring matches, empty values and per-person reset.
+`tests.cmd` passed 390 DUnit and 59 golden tests; `build.cmd` rebuilt the
+Delphi 9 application.
+
+This only covers `2 SOUR` references handled by `sour`; plain-text source
+values and other event/source paths are unchanged. Deferred field writes change
+dataset callback/error timing and do not provide transactionality or
+live-import safety. Source lookup itself is not independently validated; no
+live GEDCOM import was run.
 
 ## Report ownership refactoring
 
@@ -129,6 +386,13 @@ and event checks reported zero discrepancies. `streamcheck.cmd` reported
 48 of 49 checks successful: the unchanged `TBearbeitenFrame` has 73 components
 but its check expects 75. Earlier commit `b2acddc9` removed two file-list
 controls without updating that expectation; the report form streamed.
+
+StreamCheck now uses an explicitly empty isolated directory, runs as a
+console application and streams forms without their production create/destroy
+events. It checks the main form's data-module binding and that datasets remain
+closed at the checks; this is not a production startup test. The actual
+wrapper passed 49 checks in an isolated source copy; an intentionally wrong
+frame count returned exit code 1, and a missing argument returned 2.
 
 The descendant-list setup in `TForm19.nachf` delegates memo preparation and
 report layout to `TForm15.BereiteNachfahrenlistenMemoVor` and
