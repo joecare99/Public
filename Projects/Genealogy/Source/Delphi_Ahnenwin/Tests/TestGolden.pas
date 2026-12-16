@@ -29,7 +29,7 @@ type
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals,
   AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNNamensliste,
@@ -272,7 +272,8 @@ const
   Basis = 930000;
   Geschlechter: array[1..8] of string = ('m', 'w', 'M', 'W', 'x', 'X', 'z', '');
 var
-  i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher: Integer;
+  i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher,
+    alteRasterbreite: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter,
     alterPersonenfilter7: string;
   altDialog: TForm19;
@@ -286,7 +287,7 @@ var
   alteNamen, alteOrte: TStringList;
   tabellen: array of TTable;
   aktiv: array of Boolean;
-  schliessen: TButton;
+  schliessen: TSpeedButton;
   namenDialog: TForm28;
   berufDialog: TForm36;
   hofDialog: TForm39;
@@ -702,16 +703,45 @@ begin
       'Sprung verwendet die gespeicherte Nummer, nicht den Anzeigetext');
     schliessen := nil;
     for i := 0 to Form1.BearbeitenFrame.grdListe.ControlCount - 1 do
-      if Form1.BearbeitenFrame.grdListe.Controls[i] is TButton then
-        schliessen := TButton(Form1.BearbeitenFrame.grdListe.Controls[i]);
+      if Form1.BearbeitenFrame.grdListe.Controls[i] is TSpeedButton then
+        schliessen := TSpeedButton(Form1.BearbeitenFrame.grdListe.Controls[i]);
     Check(Assigned(schliessen) and schliessen.Visible,
       'Schliessknopf wird mit der Liste angezeigt');
-    schliessen.Click;
+    SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONDOWN,
+      MK_LBUTTON, MakeLong(schliessen.Left + schliessen.Width div 2,
+        schliessen.Top + schliessen.Height div 2));
+    SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONUP, 0,
+      MakeLong(schliessen.Left + schliessen.Width div 2,
+        schliessen.Top + schliessen.Height div 2));
     Check(not Form1.BearbeitenFrame.grdListe.Visible,
       'Schliessknopf verbirgt die Liste');
     Form1.anzeigen1Click(nil);
     Check(Form1.BearbeitenFrame.grdListe.Visible and schliessen.Visible,
       'Liste und Schliessknopf sind erneut anzeigbar');
+    alteRasterbreite := Form1.BearbeitenFrame.grdListe.Width;
+    try
+      Form1.BearbeitenFrame.grdListe.Width := alteRasterbreite + 40;
+      Check(schliessen.Left + schliessen.Width <=
+        Form1.BearbeitenFrame.grdListe.ClientWidth,
+        'Schliessknopf bleibt im Raster');
+      Check(schliessen.Left + schliessen.Width >=
+        Form1.BearbeitenFrame.grdListe.ClientWidth - 2,
+        'Schliessknopf bleibt rechts verankert');
+      SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONDOWN,
+        MK_LBUTTON, MakeLong(schliessen.Left + schliessen.Width div 2,
+          schliessen.Top + schliessen.Height div 2));
+      SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONUP, 0,
+        MakeLong(schliessen.Left + schliessen.Width div 2,
+          schliessen.Top + schliessen.Height div 2));
+      Check(not Form1.BearbeitenFrame.grdListe.Visible,
+        'Maus schliesst auch nach Groessenaenderung');
+    finally
+      Form1.BearbeitenFrame.grdListe.Width := alteRasterbreite;
+    end;
+    Form1.anzeigen1Click(nil);
+    SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
+    Check(not Form1.BearbeitenFrame.grdListe.Visible, 'Escape schliesst weiterhin');
+    Form1.anzeigen1Click(nil);
     Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
     Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := IntToStr(Basis + 7);
     Form1.StringGrid5DblClick(nil);

@@ -6,7 +6,7 @@ unit AHNBearbeiten;
 interface
 
 uses
-  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids,
+  SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
   DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag;
 
 type
@@ -86,7 +86,7 @@ type
     edtWert16: TEdit; //8F4
     btnWert1: TButton; //9C8
   private
-    FListenSchliessen: TButton;
+    FListenSchliessen: TSpeedButton;
     procedure ListenSchliessenClick(Sender: TObject);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
       ABeschreibung: string);
@@ -118,14 +118,13 @@ implementation
 constructor TBearbeitenFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FListenSchliessen := TButton.Create(Self);
+  FListenSchliessen := TSpeedButton.Create(Self);
   FListenSchliessen.Parent := grdListe;
   FListenSchliessen.SetBounds(grdListe.ClientWidth - 24, 0, 24, 22);
   FListenSchliessen.Anchors := [akTop, akRight];
   FListenSchliessen.Caption := 'X';
   FListenSchliessen.Hint := 'Liste schliessen';
   FListenSchliessen.ShowHint := True;
-  FListenSchliessen.TabStop := False;
   FListenSchliessen.OnClick := ListenSchliessenClick;
 end;
 

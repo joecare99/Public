@@ -21,6 +21,12 @@ Plausibilitätsprüfung, Kopfzeile und Schließen sowie Cousinen-, Cousin-,
 Namens-, Berufs- und Hofnamenlisten mit veränderten Anzeigetexten.
 Ein Frame-Test prüft zusätzlich Einzelpersonen. Globale Suche, Partnersuche
 und unverknüpfte Beziehungen sind hier nicht end-to-end geprüft.
+Der Schließknopf wird über Windows-Mausnachrichten an das Raster getestet,
+auch nach Größenänderung; Escape und erneutes Einblenden bleiben erhalten.
+Der frühere untergeordnete `TButton` schlug mit `BM_CLICK` fehl, weil
+`TCustomGrid.WMCommand` die Buttonbenachrichtigung nicht weiterreicht.
+Der neue `TSpeedButton` verwendet den Mauspfad des Rasters. Ein physischer
+Mausklick wurde nicht getestet.
 
 **Abnahmeprinzip:** Jede neue oder geänderte Wartungslogik braucht einen benannten DUnit-Test, der über `tests.cmd` jederzeit frisch kompiliert und ausgeführt wird. Dialoge werden durch strikte Mocks mit expliziten Antworten und Aufrufprotokoll kontrolliert. Wo echter BDE-Zugriff für Paritätsnachweise erforderlich ist, wird ein als Integrationstest markierter DUnit-Fall zusätzlich registriert; er kopiert eine unveränderliche Fixture in einen neuen Temp-Datenbestand, arbeitet ausschließlich dort und vergleicht Datei-Hashes/Goldens. Manuelle GUI- oder Tastensimulation darf unterstützende Diagnose sein, aber nicht das alleinige Gate. Fehlende Fixture/Voraussetzung wird als Fehler oder ausdrücklich begründeter Skip gemeldet und niemals als bestanden gezählt.
 
