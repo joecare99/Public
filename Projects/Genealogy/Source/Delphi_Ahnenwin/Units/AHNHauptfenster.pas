@@ -5100,11 +5100,19 @@ begin
       nummerKette := '';                                        //[ebp-50] (zweiter Puffer)
       //00607FAB-00607FCE: Edit2 (368) als Start-Koeffizient.
       eingabeText := Form19.edtKekNr.Text;                          //00607FBB [ebp-70]
-      potenzBasis := StrToInt(eingabeText);                          //00607FC8 (ebx)
+      if not TryStrToInt(eingabeText, potenzBasis) or (potenzBasis < 1) then
+      begin
+        ShowMessage('Bitte eine positive Kekule-Nummer eingeben.');
+        Exit;
+      end;
       kekKoeffizient := potenzBasis;                                      //[ebp-74] -> [ebp-48] (fild/fstp)
       //00607FD9-00607FF6: Edit1 (34C) als Potenz-Grenze.
       eingabeText := Form19.edtGenerationen.Text;                          //00607FE9 [ebp-78]
-      potenzGrenze := StrToInt(eingabeText);                        //00607FF6 [ebp-14]
+      if not TryStrToInt(eingabeText, potenzGrenze) or (potenzGrenze < 1) then
+      begin
+        ShowMessage('Bitte eine positive Generationenzahl eingeben.');
+        Exit;
+      end;
       //00607FF9-00608092: temporaere Tabellen leeren und
       //indizes setzen: Table24 (1D0), Table17 (13C),
       //Table18 (140, Index 'num').
@@ -5118,7 +5126,11 @@ begin
       DataModule2.tblEhen4.Open;                            //00608088
       DataModule2.tblEhen4.IndexName := 'num';              //0060809F
       //006080A4-006080C4: Startperson in Table17 suchen.
-      DataModule2.tblPersonen7.FindKey([startNummer]);             //006080C0: Startperson anhand der aktuellen Person suchen.
+      if not DataModule2.tblPersonen7.FindKey([startNummer]) then
+      begin
+        ShowMessage('Die ausgewaehlte Startperson wurde nicht gefunden.');
+        Exit;
+      end;
       //006080C5-00608165: Startzeile in Table24 anlegen:
       //Pp/Lfdn = aktuelleGeneration(1), Nummer = Table17Nummer (944),
       //Kek = Startkoeffizient.
@@ -5131,13 +5143,12 @@ begin
       //00608162-006081AA: nummerKette um die Startnummer ergaenzern
       //und die Laufzaehler initialisieren.
       nummerText := '';                                          //[ebp-84]
-      nummerText := '*' + zahl6(DataModule2.tblPersonen7Nummer.AsInteger) + nummerKette; //006081A5 (@LStrCatN 3)
+      nummerText := zahl6(DataModule2.tblPersonen7Nummer.AsInteger) + '*';
       nummerKette := nummerText;
       laufZaehler := 1;                                           //esi
       Inc(aktuelleGeneration);                                     //00608167 (edi=2)
       vaterAnzahl := 0;                                       //[ebp-34]
       mutterAnzahl := 0;                                      //[ebp-3C]
-      generationenAnzahl := 0; { Startperson, noch keine Vorfahrengeneration. }
       //006081AA-0060862B: Breitensuche ueber die in Table24
       //abgelegten Ahnen. Jeder Datensatz trägt einen Kek-
       //Koeffizienten; beim Uebergang auf die Eltern wird er
@@ -5146,23 +5157,14 @@ begin
       begin
         //006081A5-006081CA: finde den naechsten Satz in Table24.
         if not DataModule2.tblVorfahren.FindKey([laufZaehler]) then     //006081C3
-        begin
-          //006081CC-00608206: kein Satz mehr - Restgeneration
-          //aus ln(2)/ln(ebx/kekKoeffizient) berechnen und Schleife beenden.
-          generationenAnzahl := Round(Int(ln(2) / ln(potenzBasis / kekKoeffizient))) - 1; //00608202
           Break;                                           //->00608630
-        end;
         //0060820B-00608234: Nummer aus Table24, zugehoerigen
         //Satz in Table17 suchen und Kek-Koeffizient verdoppeln.
         DataModule2.tblPersonen7.FindKey([DataModule2.tblVorfahrenNummer.AsInteger]); //00608236
         kekKoeffizient := DataModule2.tblVorfahrenKek.AsFloat * 2;          //0060824D ([60C0B4]=2:Single)
         potenzWert := Exp(potenzGrenze * Ln(2));                          //Power(2, potenzGrenze)                      //00608272
-        if not (Round(potenzBasis / kekKoeffizient) > potenzWert) then        //0060829D (ja -> 006082A7)
-        begin
-          if generationenAnzahl > 0 then
-            Dec(generationenAnzahl);                                    //0060829F
+        if not (potenzWert > Round(kekKoeffizient / potenzBasis)) then        //0060829D (ja -> 006082A7)
           Break;                                           //->00608630
-        end;
         //006082A7-006083D9: Vater (Table17Vater, 948) vorhanden?
         if DataModule2.tblPersonen7Vater.AsInteger > 0 then     //006082BB
         begin
@@ -5183,7 +5185,7 @@ begin
         //006083D9-00608425: Potenzgrenze erneut pruefen;
         //ansonsten Schleife beenden.
         potenzWert := Exp(potenzGrenze * Ln(2));                          //Power(2, potenzGrenze)                      //006083EF
-        if not (Round(potenzBasis / kekKoeffizient) > potenzWert) then        //0060841F (jbe -> 00608630)
+        if not (potenzWert > Round(kekKoeffizient / potenzBasis)) then        //0060841F (jbe -> 00608630)
           Break;
         //00608425-00608431: Koeffizient um 1 erhoehen.
         kekKoeffizient := kekKoeffizient + 1;                                     //0060842E ([60C0B8]=1:Single)
@@ -5204,9 +5206,8 @@ begin
         end;
         //00608564-006085DE: Generationenzahl und Potenz der
         //Mutterzaehlung berechnen.
-        generationenAnzahl := Round(Int(ln(2) / ln(potenzBasis / kekKoeffizient)));    //00608590 (ohne -1)
         potenzWert := Exp(mutterAnzahl * Ln(2));                           //006085AE = Power(2, mutterAnzahl)
-        if Round(potenzBasis / kekKoeffizient) < potenzWert then              //006085DE (jb -> 0060862A)
+        if potenzWert < Round(kekKoeffizient / potenzBasis) then              //006085DE (jb -> 0060862A)
         begin
           Inc(laufZaehler);                                        //0060862A
           Continue;                                         //->006081AA
@@ -5218,8 +5219,22 @@ begin
           Inc(laufZaehler);                                        //0060862A
           Continue;                                         //->006081AA
         end;
-        generationenAnzahl := Round(Int(ln(2) / ln(potenzBasis / kekKoeffizient))) - 1; //0060861C
         Break;                                             //->00608630
+      end;
+      generationenAnzahl := 0;
+      DataModule2.tblVorfahren.First;
+      while not DataModule2.tblVorfahren.Eof do
+      begin
+        i := 0;
+        potenzWert := potenzBasis * 2.0;
+        while DataModule2.tblVorfahrenKek.AsFloat >= potenzWert do
+        begin
+          Inc(i);
+          potenzWert := potenzWert * 2;
+        end;
+        if i > generationenAnzahl then
+          generationenAnzahl := i;
+        DataModule2.tblVorfahren.Next;
       end;
       //00608630-006086E1: Indizes zuruecksetzen und die
       //Zwischentabellen Table14 (0E0) und Table27 (1F8) leeren.
@@ -5354,11 +5369,11 @@ begin
           end;
           aktuelleNummer := DataModule2.tblPersonen7Nummer.AsInteger; //00609002 [ebp-24]
           //00609055-0060915A: Generationsueberschrift nur wenn
-          //Round(ebx/Kek) > Power(2, laufZaehler); mit der zweiten
+          //Power(2, laufZaehler) > Round(Kek/ebx); mit der zweiten
           //Potenzgrenze wird die Schleife frueh beendet.
-          if not (Round(potenzBasis / DataModule2.tblVorfahrenKek.AsFloat) > Exp(laufZaehler * Ln(2))) then //006090AD
+          if not (Exp(laufZaehler * Ln(2)) > Round(DataModule2.tblVorfahrenKek.AsFloat / potenzBasis)) then //006090AD
           begin
-            if not (Round(potenzBasis / DataModule2.tblVorfahrenKek.AsFloat) > Exp(potenzGrenze * Ln(2))) then //00609108
+            if not (Exp(potenzGrenze * Ln(2)) > Round(DataModule2.tblVorfahrenKek.AsFloat / potenzBasis)) then //00609108
               Break;                                     //->0060B693
             DataModule2.tblAusgabeZeilen.Append;                  //0060911B
             roem(laufZaehler, textPuffer);                            //0060912B
@@ -5461,6 +5476,7 @@ begin
               end;
             end;
           end;
+        end;
           //00609E75-0060B5AD: Namenszeile, optionale Merkmale
           //(Religion/Beruf/Hausname/IDNR/DS/Quelle) und die
           //Geburts-, Tauf-, Sterbe-, Bestattungs- und Wohnort-
@@ -5593,7 +5609,6 @@ begin
             DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
             DataModule2.tblAusgabeZeilen.Post;                      //0060B5A2
           end;
-        end;
         //0060B64E-0060B68D: Zeilenzaehler erhoehen und naechster Satz.
         Inc(vaterAnzahl);                                   //[ebp-1C] (Zeilenzaehler)
         DataModule2.tblVorfahren.Next;                        //0060B65E
@@ -5686,7 +5701,11 @@ begin
       DataModule2.tblAusgabeZeilen.First;
       while not DataModule2.tblAusgabeZeilen.Eof do
       begin
-        zeilenVorschau.Add(DataModule2.tblAusgabeZeilenZeile.AsString);
+        zeilenText := DataModule2.tblAusgabeZeilenZeile.AsString;
+        textPuffer := Trim(DataModule2.tblAusgabeZeilenNm.AsString);
+        if (textPuffer <> '') and (textPuffer <> Trim(zeilenText)) then
+          zeilenText := textPuffer + ' ' + zeilenText;
+        zeilenVorschau.Add(zeilenText);
         DataModule2.tblAusgabeZeilen.Next;
       end;
       i := 0;
@@ -5696,6 +5715,7 @@ begin
       if i = zeilenVorschau.Count then
       begin
         Screen.Cursor := crDefault;
+        ShowMessage('Die Vorfahrenliste enthaelt keine ausgebbaren Daten.');
         Exit;
       end;
       Form16.BereiteVorfahrenlistenVorschauVor;

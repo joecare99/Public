@@ -21,13 +21,13 @@ type
     procedure TestBilderGalerieImHauptformular;
     procedure TestNamensUndOrtslistenOeffnenVorschau;
     procedure TestUnbekannterOrtLiefertKeineNamen;
-    procedure TestVorfahrenlisteSchliesstMeldungBeiLeeremErgebnis;
+    procedure TestVorfahrenlisteMitElternUndGrossvater;
   end;
 
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, ExtCtrls, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, StdCtrls, ExtCtrls, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNZentralerBericht, AHNGlobals;
 
@@ -37,6 +37,9 @@ type
     FTimer: TTimer;
     FParameterErledigt: Boolean;
     FMeldungenGeschlossen: Integer;
+    FListenart, FGenerationen: Integer;
+    FStartKek: Integer;
+    FMeldung: string;
     procedure Timer(Sender: TObject);
   public
     constructor Create(AOwner: TComponent); override;
@@ -50,19 +53,22 @@ begin
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 50;
   FTimer.OnTimer := Timer;
+  FGenerationen := 4;
+  FStartKek := 10;
 end;
 
 procedure TAncestorDialogAutomation.Timer(Sender: TObject);
 var
   dialogFenster: HWND;
+  i, j: Integer;
 begin
   if not FParameterErledigt then
   begin
     if (Form19 <> nil) and Form19.Visible then
     begin
-      Form19.cmbListenart.ItemIndex := 0;
-      Form19.edtGenerationen.Text := '2';
-      Form19.edtKekNr.Text := '10';
+      Form19.cmbListenart.ItemIndex := FListenart;
+      Form19.edtGenerationen.Text := IntToStr(FGenerationen);
+      Form19.edtKekNr.Text := IntToStr(FStartKek);
       Form19.bbtFertig.Click;
       FParameterErledigt := True;
     end;
@@ -74,6 +80,11 @@ begin
     dialogFenster := FindWindow('TMessageForm', nil);
     if dialogFenster <> 0 then
     begin
+      for i := 0 to Screen.FormCount - 1 do
+        if Screen.Forms[i].Handle = dialogFenster then
+          for j := 0 to Screen.Forms[i].ComponentCount - 1 do
+            if Screen.Forms[i].Components[j] is TLabel then
+              FMeldung := TLabel(Screen.Forms[i].Components[j]).Caption;
       SendMessage(dialogFenster, WM_CLOSE, 0, 0);
       Inc(FMeldungenGeschlossen);
     end;
@@ -83,7 +94,7 @@ end;
 procedure SichereListenArbeitsfamilien(const AQuellpfad, AZielpfad: string;
   ANamen: TStrings);
 const
-  Basen: array[0..2] of string = ('VORF', 'OUTP', 'alfls');
+  Basen: array[0..3] of string = ('VORF', 'OUTP', 'alfls', 'AWD');
 var
   i: Integer;
   suche: TSearchRec;
@@ -111,7 +122,7 @@ end;
 procedure StelleListenArbeitsfamilienWiederHer(const AQuellpfad,
   AZielpfad: string; ANamen: TStrings);
 const
-  Basen: array[0..2] of string = ('VORF', 'OUTP', 'alfls');
+  Basen: array[0..3] of string = ('VORF', 'OUTP', 'alfls', 'AWD');
 var
   i, j: Integer;
   suche: TSearchRec;
@@ -155,12 +166,15 @@ begin
   end;
 end;
 
-procedure TGoldenTests.TestVorfahrenlisteSchliesstMeldungBeiLeeremErgebnis;
+procedure TGoldenTests.TestVorfahrenlisteMitElternUndGrossvater;
 var
   automation: TAncestorDialogAutomation;
   arbeitsnamen, manifestNachher: TStringList;
   backupPfad, unterschied: string;
-  i, altePersonNummer, testPersonNummer: Integer;
+  i, j, altePersonNummer, tabellenAnzahl: Integer;
+  personen: array[0..7] of Integer;
+  personenTabellen: array of TTable;
+  personenAktiv: array of Boolean;
   sichernErfolgreich, zustandGesichert: Boolean;
   vorfIndex, ausgabeIndex, alphabetIndex: string;
   personenIndex, ehenIndex, quellenIndex: string;
@@ -204,9 +218,41 @@ begin
     alterModus := gModus;
     zustandGesichert := True;
     altePersonNummer := DataModule2.tblPersonenNummer.AsInteger;
-    Check(DataModule2.tblPersonen.FindKey([1]),
-      'Fixture enthaelt die erwartete Startperson 1');
-    testPersonNummer := DataModule2.tblPersonenNummer.AsInteger;
+    DataModule2.tblPersonen.First;
+    for i := 0 to 7 do
+    begin
+      Check(not DataModule2.tblPersonen.Eof, 'Acht Fixture-Personen erforderlich');
+      personen[i] := DataModule2.tblPersonenNummer.AsInteger;
+      DataModule2.tblPersonen.Next;
+    end;
+    for i := 0 to 7 do
+    begin
+      Check(DataModule2.tblPersonen.FindKey([personen[i]]));
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.AsString := 'AhnenTest' + IntToStr(i);
+      DataModule2.tblPersonenVornamen.AsString := 'Person';
+      DataModule2.tblPersonenVater.AsInteger := 0;
+      DataModule2.tblPersonenMutter.AsInteger := 0;
+      if i = 0 then
+      begin
+        DataModule2.tblPersonenVater.AsInteger := personen[1];
+        DataModule2.tblPersonenMutter.AsInteger := personen[2];
+      end;
+      if i = 1 then
+      begin
+        DataModule2.tblPersonenVater.AsInteger := personen[3];
+        DataModule2.tblPersonenMutter.AsInteger := personen[4];
+      end;
+      if i = 2 then
+      begin
+        DataModule2.tblPersonenVater.AsInteger := personen[5];
+        DataModule2.tblPersonenMutter.AsInteger := personen[6];
+      end;
+      if i = 3 then
+        DataModule2.tblPersonenVater.AsInteger := personen[7];
+      DataModule2.tblPersonen.Post;
+    end;
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
 
     automation.FTimer.Enabled := True;
     Form1.Listen2Click(nil);
@@ -215,11 +261,96 @@ begin
     Check(automation.TimerAktiv, 'Parameterdialog wurde bestaetigt');
     Check(automation.MeldungenGeschlossen > 0,
       'Ergebnis-Meldung wurde bestaetigt');
-    Check(not Form16.Visible,
-      'Einpersonenfixture ohne Vorfahren zeigt keine leere Vorschau');
+    CheckEquals('4 Generation(en) / 8 Person(en) gefunden.',
+      automation.FMeldung, 'Meldung mit Eltern, Gross- und Urgrosseltern');
+    Check(Form16.Visible, 'Vorfahrenliste muss die Vorschau oeffnen');
+    CheckEquals(8, DataModule2.tblVorfahren.RecordCount,
+      'Startperson, Eltern, Gross- und Urgrosseltern');
     DataModule2.tblVorfahren.First;
-    CheckEquals(testPersonNummer, DataModule2.tblVorfahrenNummer.AsInteger,
-      'Vorfahrenberechnung startet bei der ausgewaehlten Person');
+    for i := 0 to 7 do
+    begin
+      Check(not DataModule2.tblVorfahren.Eof);
+      CheckEquals(personen[i], DataModule2.tblVorfahrenNummer.AsInteger);
+      DataModule2.tblVorfahren.Next;
+    end;
+    for i := 0 to 7 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Vorschau enthaelt Person ' + IntToStr(i));
+    Check(Pos('10 AhnenTest0', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die gewaehlte Kekule-Startnummer');
+    Check(Pos('40 AhnenTest3', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die Kekule-Nummer des Grossvaters');
+    Check(Pos('80 AhnenTest7', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die Kekule-Nummer des Urgrossvaters');
+    Form16.Close;
+
+    automation.FParameterErledigt := False;
+    automation.FMeldungenGeschlossen := 0;
+    automation.FListenart := 1;
+    automation.FGenerationen := 2;
+    automation.FStartKek := 1;
+    automation.FMeldung := '';
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    automation.FTimer.Enabled := True;
+    Form1.Listen2Click(nil);
+    automation.FTimer.Enabled := False;
+    Check(automation.TimerAktiv, 'Alphabetischer Parameterdialog');
+    Check(automation.MeldungenGeschlossen > 0, 'Alphabetische Ergebnismeldung');
+    CheckEquals('2 Generation(en) / 3 Person(en) gefunden.',
+      automation.FMeldung, 'Meldung mit Eltern');
+    Check(Form16.Visible, 'Alphabetische Vorschau muss sichtbar sein');
+    CheckEquals(3, DataModule2.tblVorfahren.RecordCount,
+      'Zwei Generationen enthalten keinen Grossvater');
+    for i := 0 to 2 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Alphabetische Vorschau enthaelt Person ' + IntToStr(i));
+    Check(Pos('1 AhnenTest0', Form16.ListenZeilen.Text) > 0,
+      'Alphabetische Liste enthaelt die Kekule-Startnummer');
+    Check(Pos('AhnenTest3', Form16.ListenZeilen.Text) = 0,
+      'Grossvater ausserhalb der Generationsgrenze');
+    Form16.Close;
+
+    automation.FParameterErledigt := False;
+    automation.FMeldungenGeschlossen := 0;
+    automation.FListenart := 0;
+    automation.FGenerationen := 3;
+    automation.FMeldung := '';
+    Check(DataModule2.tblPersonen.FindKey([personen[7]]));
+    automation.FTimer.Enabled := True;
+    Form1.Listen2Click(nil);
+    automation.FTimer.Enabled := False;
+    CheckEquals('1 Generation(en) / 1 Person(en) gefunden.',
+      automation.FMeldung, 'Meldung fuer Person ohne Eltern');
+    Check(Form16.Visible, 'Auch die Startperson allein wird angezeigt');
+    CheckEquals(1, DataModule2.tblVorfahren.RecordCount);
+    Check(Pos('AhnenTest7', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die alleinstehende Startperson');
+    Form16.Close;
+
+    for i := 0 to 1 do
+    begin
+      automation.FParameterErledigt := False;
+      automation.FMeldungenGeschlossen := 0;
+      automation.FStartKek := 1;
+      automation.FGenerationen := 3;
+      if i = 0 then
+        automation.FStartKek := 0
+      else
+        automation.FGenerationen := 0;
+      automation.FMeldung := '';
+      automation.FTimer.Enabled := True;
+      Form1.Listen2Click(nil);
+      automation.FTimer.Enabled := False;
+      if i = 0 then
+        CheckEquals('Bitte eine positive Kekule-Nummer eingeben.',
+          automation.FMeldung)
+      else
+        CheckEquals('Bitte eine positive Generationenzahl eingeben.',
+          automation.FMeldung);
+      Check(not Form16.Visible, 'Ungueltige Parameter oeffnen keine Vorschau');
+      CheckEquals(1, DataModule2.tblVorfahren.RecordCount,
+        'Ungueltige Parameter veraendern die Arbeitsliste nicht');
+    end;
   finally
     automation.FTimer.Enabled := False;
     if Form16.Visible then
@@ -229,8 +360,24 @@ begin
       DataModule2.tblVorfahren.Close;
       DataModule2.tblAusgabeZeilen.Close;
       DataModule2.tblAlphabetListe.Close;
+      tabellenAnzahl := 0;
+      for i := 0 to DataModule2.ComponentCount - 1 do
+        if (DataModule2.Components[i] is TTable) and
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+            'AWD.DB') then
+        begin
+          SetLength(personenTabellen, tabellenAnzahl + 1);
+          SetLength(personenAktiv, tabellenAnzahl + 1);
+          personenTabellen[tabellenAnzahl] := TTable(DataModule2.Components[i]);
+          personenAktiv[tabellenAnzahl] := personenTabellen[tabellenAnzahl].Active;
+          personenTabellen[tabellenAnzahl].Close;
+          Inc(tabellenAnzahl);
+        end;
       StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad,
         arbeitsnamen);
+      for j := 0 to tabellenAnzahl - 1 do
+        if personenAktiv[j] then
+          personenTabellen[j].Open;
       if zustandGesichert then
       begin
         DataModule2.tblVorfahren.IndexName := vorfIndex;

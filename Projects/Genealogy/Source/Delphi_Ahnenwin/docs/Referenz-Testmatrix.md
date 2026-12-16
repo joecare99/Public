@@ -87,21 +87,26 @@ endete mit Exitcode 0. Beide nutzten eine frische Fixturekopie unter kurzem
 Temp-Pfad und einen Watchdog. Das belegt keine allgemeine Freiheit von
 BDE-Hängern.
 
-**Vorfahrenlisten-Menü, begrenzter M12-Nachweis:** Die Vorfahrenberechnung
-sucht den Startdatensatz in `Table17` jetzt über die aktuelle Personennummer,
-nicht über die Generationseingabe. Wenn die erzeugte Arbeitsliste keine
-nichtleere Textzeile enthält, wird keine leere Vorschau gerendert. Der
-Golden-Test bedient den Parameterdialog und schließt die anschließende
-VCL-`TMessageForm`-Ergebnismeldung automatisch. Auf der M12-Fixture blieb
-die Ausgabetabelle ohne druckbare Zeile; der Test prüft daher den gewählten
-Startdatensatz, die Meldungsbehandlung und den Fehler-freien Leerpfad, nicht
-eine sichtbare Ahnenliste. Die vorhandenen Listenvorschau-Unit-Tests prüfen
-den Renderer separat. Eine Fixture mit belegten Vorfahrenbeziehungen ist
-erforderlich, bevor der gefüllte Menüpfad als verifiziert gelten kann.
-Die aktuelle Suite bestand mit **400 Unit- und 67 Golden-Tests**. `AHNWIN51.dpr`
-ließ sich isoliert gegen die frisch gebauten Einheiten linken; ein vollständiger
-Clean-Rebuild des Produktprojekts wurde wegen eines kollidierenden/veralteten
-Unit-Stands im bestehenden Build-Pfad nicht bestätigt.
+**Vorfahrenlisten-Menü:** Die frühere Einschätzung einer leeren M12-Ausgabe
+war falsch: Vertauschte Operanden der rekonstruierten Generationsvergleiche
+beendeten Suche und Ausgabe vorzeitig. Außerdem wurde der gemeinsame
+Namensausgabeblock bei alphabetischer Auswahl übersprungen. Die Vergleiche,
+die Ermittlung der tatsächlich erreichten Generation und der alphabetische
+Ausgabepfad sind korrigiert; die Vorschau enthält auch die Kekulé-Nummern.
+Ungültige Parameter und eine fehlende Startperson werden gemeldet.
+
+Der Golden-Test setzt ausschließlich auf einer temporären M12-Kopie
+synthetische Elternverweise für acht Personen über vier Generationen. Er
+prüft den tatsächlichen Menüpfad, Meldungen, Reihenfolge und Inhalt der
+chronologischen Vorschau mit Startnummer 10, die auf zwei Generationen
+begrenzte alphabetische Vorschau mit Startnummer 1, eine Person ohne Eltern
+und ungültige Parameter. Vor der Korrektur blieb die Vorschau aus. Die
+veränderten Tabellenfamilien werden bytegleich wiederhergestellt und das
+Fixture-Manifest geprüft. **67 Golden- und 400 Unit-Tests** bestanden;
+ein isolierter vollständiger `AHNWIN51.dpr`-Neubau gelang mit Delphi 9.
+Der Benutzer-Mandant `Ahnenwin_Muster` wurde nicht geöffnet oder verändert;
+dessen konkrete Vorfahrenzahl und ein visueller Originalvergleich sind
+nicht geprüft.
 
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
