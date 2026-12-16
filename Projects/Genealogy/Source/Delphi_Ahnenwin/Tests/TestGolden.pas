@@ -451,8 +451,8 @@ var
       CheckEquals(2, gIntWert139, 'Horizontale Grafik begrenzt die Generationen');
       CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
       Form13.vr1;
-      CheckEquals(3, gChartRasterA[1][0], 'Horizontale Grafik behaelt ihre Spalten');
-      CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen in der naechsten Spalte');
+      CheckEquals(4, gChartRasterA[1][0], 'Proband steht rechts');
+      CheckEquals(3, gChartRasterA[2][0], 'Eltern stehen links vom Probanden');
       try
         Form12.SpinEdit1.Value := 3;
         for variante := 0 to 15 do
@@ -511,7 +511,7 @@ var
               end
               else
               begin
-                CheckEquals(5, gChartRasterA[i][0],
+                CheckEquals(3, gChartRasterA[i][0],
                   'Elternplatz in der richtigen Generation');
                 Check(gChartRasterA[i][1] > 0, 'Elternplatz vorhanden');
                 if Odd(i) then
@@ -543,7 +543,7 @@ var
               end
               else if gChartRasterA[i][3] > 0 then
               begin
-                xRoot := Round((gChartRasterB[i][0] -
+                xRoot := Round((gChartRasterB[i][0] + gIntWert1311 +
                   gChartXAbstand / 4) * gNumWert132);
                 yLinie := Round((gChartRasterB[i][1] +
                   (gIntWert1322 * gIntWert135 + gIntWert135 +
@@ -588,8 +588,8 @@ var
             CheckEquals(0, gChartRasterA[2][2], 'Keine erfundenen Eltern');
             Continue;
           end;
-          CheckEquals(4, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
-          CheckEquals(4, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
+          CheckEquals(3, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
+          CheckEquals(3, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
           Check(gChartRasterA[2][1] > 0, 'Vaterplatz vorhanden');
           CheckEquals(gChartRasterA[2][1] + 1, gChartRasterA[3][1],
             'Genau ein Platz fuer den fehlenden Elternteil');
@@ -1072,12 +1072,14 @@ end;
 procedure TGoldenTests.TestNachfahrengrafikenMitZweiPartnerschaften;
 const
   Basis = 910000;
+  DrehBasis = 920000;
 var
   automation: TSpitzDialogAutomation;
   bild: TBitmap;
   i, variante, zoom, altPerson, altBilder, altJahr, altGeneration, x, y,
     hoehe, querachse: Integer;
   personZeile: array[1..10] of Integer;
+  drehPosition, drehGeneration: array[1..7] of Integer;
   altModus, altPersonenIndex, altHauptIndex, altEhenIndex: string;
   altSkala: Extended;
   altCanvas: TCanvas;
@@ -1444,6 +1446,97 @@ begin
         bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
           'nachfahren-kompakt-test-' + IntToStr(variante) + '.bmp');
     end;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 1 to 7 do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([DrehBasis + i]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := DrehBasis + i;
+      DataModule2.tblPersonen7Name.AsString := 'DrehTest' + IntToStr(i);
+      DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      if i > 1 then
+        DataModule2.tblPersonen7Vater.AsInteger := DrehBasis + i div 2;
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([DrehBasis + 1]));
+    Form12.SpinEdit1.Value := 3;
+    gModus := 'Nachgr2';
+    gObjTextWert13 := Form13.pntGrafik.Canvas;
+    automation.FTimer.Enabled := True;
+    try
+      Form13.Nach_erm;
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Form13.nr2;
+    FillChar(drehPosition, SizeOf(drehPosition), 0);
+    for i := 1 to gIntWert1315 - 1 do
+      if (gChartRasterA[i][3] > DrehBasis) and
+         (gChartRasterA[i][3] <= DrehBasis + 7) then
+      begin
+        j := gChartRasterA[i][3] - DrehBasis;
+        drehPosition[j] := gChartRasterA[i][0];
+        drehGeneration[j] := gChartRasterA[i][1];
+      end;
+    for i := 1 to 7 do
+      Check(drehPosition[i] > 0, 'Nachfahre fuer Drehvergleich vorhanden');
+
+    for i := 1 to 7 do
+    begin
+      Check(DataModule2.tblPersonen7.FindKey([DrehBasis + i]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vater.AsInteger := 0;
+      DataModule2.tblPersonen7Mutter.AsInteger := 0;
+      if i <= 3 then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := DrehBasis + 2 * i;
+        DataModule2.tblPersonen7Mutter.AsInteger := DrehBasis + 2 * i + 1;
+      end;
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([DrehBasis + 1]));
+    gModus := 'Vorgr1';
+    automation.FTimer.Enabled := True;
+    try
+      Form13.Vorf_erm;
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Form13.vr1;
+    for i := 1 to 7 do
+    begin
+      CheckEquals(DrehBasis + i, gChartRasterA[i][3],
+        'Vorfahre fuer Drehvergleich vorhanden');
+      CheckEquals(6 - drehGeneration[i], gChartRasterA[i][0],
+        'Drehung: oben nach rechts, unten nach links');
+      CheckEquals(drehPosition[i], gChartRasterA[i][1],
+        'Drehung: links nach oben, rechts nach unten');
+    end;
+    Form13.vr1;
+    for i := 1 to 7 do
+      CheckEquals(drehPosition[i], gChartRasterA[i][1],
+        'Wiederholte Aufbereitung behaelt die gedrehte Position');
+    bild.Canvas.Brush.Style := bsSolid;
+    bild.Canvas.Brush.Color := clWhite;
+    bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+    Form13.vz1(bild.Canvas);
+    if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
+      bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+        'vorfahren-drehung-test.bmp');
+    Form13.scrVertikal.Position := 0;
+    Form13.vz1(Form13.pntGrafik.Canvas);
+    j := gChartRasterB[1][0];
+    Form13.scrVertikal.Position := 2 * (gIntWert1311 + gChartXAbstand) + 10;
+    i := Form13.scrVertikal.Position;
+    Check(i > 0, 'Horizontales Scrollen ist verfuegbar');
+    Form13.vz1(Form13.pntGrafik.Canvas);
+    CheckEquals(j - i, gChartRasterB[1][0],
+      'Horizontales Scrollen verschiebt das gesamte Raster gleichmaessig');
+    Form13.scrVertikal.Position := 0;
   finally
     automation.FTimer.Enabled := False;
     if gesichert then

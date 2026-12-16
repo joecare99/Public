@@ -156,8 +156,10 @@ Tabellenfamilien der Wegwerfkopie werden wiederhergestellt.
 Originalvergleich wurde geprüft.
 
 **Vorfahren-Grafik horizontal, fehlende Eltern:** Die horizontale Anordnung
-verwendet dieselbe Gruppen-Platzierung wie die vertikale Nachfahrengrafik,
-mit gedrehter Achse. Fehlt ein Elternteil, bleibt genau ein Platz frei;
+verwendet dieselbe vollständige Gruppen- und Platzierungsberechnung wie die
+vertikale Nachfahrengrafik. Die Modelle werden getrennt vorbereitet; die
+Generationsachse ist nach rechts gedreht, der Proband steht rechts. Schilder
+und Text bleiben aufrecht. Fehlt ein Elternteil, bleibt genau ein Platz frei;
 fehlen beide, teilen sie sich einen Leerplatz. Unbekannte Zweige werden
 nicht weiter ausgebaut. Die Rasterkopie wird beim Neuaufbau vollständig
 zurückgesetzt, damit bei weniger Generationen keine alten Zeilen zurückkehren.
@@ -168,10 +170,13 @@ wiederholte Aufbereitung und zwei Zoomstufen. Er kontrolliert Raster,
 Verbindungen und leere Bitmapplätze einschließlich tieferer Teilbäume.
 Die vorige Fassung reservierte für ein vollständig unbekanntes Elternpaar
 zwei Plätze; der angepasste Test schlug vorher fehl. Synthetische Bitmaps
-für fehlenden Vater und fehlende Mutter wurden visuell geprüft.
-**68 Golden- und 400 Unit-Tests** bestanden;
-ein isolierter Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck,
-PDF oder visueller Vergleich mit dem Original wurde geprüft.
+für fehlenden Vater und fehlende Mutter wurden zuvor visuell geprüft.
+Ein zusätzlicher Test vergleicht ein vollständiges synthetisches Drei-
+Generationen-Raster direkt mit der gedrehten Nachfahrengrafik, prüft erneutes
+Aufbereiten und horizontales Scrollen. Das neue synthetische Bitmap wurde
+visuell geprüft. **68 Golden- und 400 Unit-Tests** bestanden; ein isolierter
+Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck, PDF oder visueller
+Vergleich mit dem Original wurde geprüft.
 
 **Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
 nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
