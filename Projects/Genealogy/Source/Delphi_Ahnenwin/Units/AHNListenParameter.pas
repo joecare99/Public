@@ -80,6 +80,7 @@ type
     procedure FormShow(Sender: TObject); //005587E0
     procedure bbtFertigClick(Sender: TObject); //00558730
     procedure Nachliste; //00552034
+    procedure NachfahrenGeneration;
   end;
 
 var
@@ -499,6 +500,13 @@ var
   startNummer: Integer;          //ESI: Table1Nummer.AsInteger
   generationenAnzahl: Integer;              //EDI: Generationen-Anzahl aus edtGenerationen
   blockIndex: Integer;                //ESI: Schleifenzaehler
+  zeilenVorschau: TStringList;
+  zeilenText, nummerText: string;
+  alterFilter5, alterFilter6: string;
+  gefiltert5, gefiltert6, filterGesichert: Boolean;
+  nachfahrenliste: Boolean;
+  alteNamen, alteOrte, laufNamen, laufOrte: TStringList;
+  zaehlerVorher: Integer;
 begin
   { (00557E8C) Nachfahren-Lauf: die in edtGenerationen eingestellte Anzahl von
     Generationen wird als blockIndex = 1..generationenAnzahl ueber Nachliste abgearbeitet
@@ -518,7 +526,27 @@ begin
   //Das Original hatte hier keinen Quelltext-try; der Finally-Koerper
   //@0055860C raeumt nur die verwalteten Lokale (siehe finally unten).
   //Ohne Schleifendurchlauf wurden keine Generationen aufbereitet.
+  generationenAnzahl := StrToIntDef(edtGenerationen.Text, 0);
+  if generationenAnzahl < 1 then
+  begin
+    ShowMessage('Bitte eine positive Generationenzahl eingeben.');
+    Exit;
+  end;
+  startNummer := DataModule2.tblPersonenNummer.AsInteger;
+  if (startNummer < 1) or (startNummer > 999999) then
+  begin
+    ShowMessage('Die Personennummer liegt ausserhalb des unterstuetzten Bereichs.');
+    Exit;
+  end;
   gen := 0;
+  nachfahrenliste := cmbListenart.ItemIndex = 0;
+  alteNamen := gSortierteNamen;
+  alteOrte := gSortierteKekZeilen;
+  laufNamen := nil;
+  laufOrte := nil;
+  filterGesichert := False;
+  gefiltert5 := False;
+  gefiltert6 := False;
   try
     Screen.Cursor := crHourGlass;                  //00557EB6-00557EC1 (dx=0FFF5)
     startNummer := DataModule2.tblPersonenNummer.AsInteger; //00557EC6-00557ED8 (vtbl+58)
@@ -541,17 +569,33 @@ begin
     gStrTextWert193 := '';                           //00558033-00558038
     gIntWert19 := 0;                            //0055803D-0055803F
     gSuchKette := '';                           //00558044-00558049
-    gSortierteNamen := TStringList.Create;           //0055804E-0055805A
+    laufNamen := TStringList.Create;
+    gSortierteNamen := laufNamen;                    //0055804E-0055805A
     gSortierteNamen.Sorted := True;                  //0055805F-00558066
     gSortierteNamen.Duplicates := dupIgnore;         //0055806B-00558070 ([eax+1D])
-    gSortierteKekZeilen := TStringList.Create;           //00558074-00558080
+    laufOrte := TStringList.Create;
+    gSortierteKekZeilen := laufOrte;                 //00558074-00558080
     gSortierteKekZeilen.Sorted := True;                  //00558085-0055808C
     gSortierteKekZeilen.Duplicates := dupIgnore;         //00558091-00558096 ([eax+1D])
-    generationenAnzahl := StrToInt(edtGenerationen.Text);                   //0055809A-005580B3
     DataModule2.tblPersonen5.Open;                       //005580B5-005580C2
     DataModule2.tblPersonen5.IndexName := '';            //005580C7-005580D6 (xor edx)
     DataModule2.tblPersonen6.Open;                       //005580DB-005580E8
     DataModule2.tblPersonen6.IndexName := '';            //005580ED-005580FC
+    if nachfahrenliste then
+    begin
+      alterFilter5 := DataModule2.tblPersonen5.Filter;
+      alterFilter6 := DataModule2.tblPersonen6.Filter;
+      gefiltert5 := DataModule2.tblPersonen5.Filtered;
+      gefiltert6 := DataModule2.tblPersonen6.Filtered;
+      filterGesichert := True;
+      DataModule2.tblPersonen5.Filtered := False;
+      DataModule2.tblPersonen6.Filtered := False;
+      if gJahresFilter > 1 then
+      begin
+        DataModule2.tblPersonen6.Filter := jahrFilterText(gJahresFilter);
+        DataModule2.tblPersonen6.Filtered := True;
+      end;
+    end;
     DataModule2.tblEhen3.Open;                      //00558101-0055810E
     DataModule2.tblEhen3.IndexName := 'num';        //00558113-00558125
     DataModule2.tblPersonen7.Open;                      //0055812A-00558137
@@ -560,6 +604,7 @@ begin
     DataModule2.tblEhen4.IndexName := 'num';        //00558162-00558174
     DataModule2.tblAusgabeZeilen.Close;                     //00558179-00558186
     DataModule2.tblAusgabeZeilen.EmptyTable;                //0055818B-00558198
+    DataModule2.tblAusgabeZeilen.IndexName := '';
     DataModule2.tblAusgabeZeilen.Open;                      //0055819D-005581AA
     sub_00550AB8(startNummer, startnummerText);                     //005581AF-005581B4
     gStartNummerText := startnummerText;                           //005581B9-005581C1
@@ -579,14 +624,27 @@ begin
         //Wirkung.
         gNummernKette := gStartNummerText;            //00558225-00558230
         gStartNummerText := '';                       //00558235-0055823A
-        Nachliste;                                 //0055823F-00558242
-        gen := blockIndex;                                  //00558247
-      end;
+        zaehlerVorher := gPersonenZaehler;
+        if nachfahrenliste then
+          NachfahrenGeneration
+        else
+          Nachliste;
+        if not nachfahrenliste or
+           (gPersonenZaehler > zaehlerVorher) then
+          gen := blockIndex;
+      end
+      else
+        Break;
     end;
-    alphlist;                                      //0055824E-00558251
+    if not nachfahrenliste or chkAlphabetisch.Checked then
+      alphlist;
     Screen.Cursor := crDefault;                    //00558256-0055825F (edx=0)
+    if nachfahrenliste then
+      zaehlerVorher := gPersonenZaehler
+    else
+      zaehlerVorher := gPersonenZaehler + 1;
     ShowMessage(IntToStr(gen) + ' Generation(en) / ' +
-      IntToStr(gPersonenZaehler + 1) + ' Personen gefunden.'); //00558264-0055829D (@LStrCatN 4)
+      IntToStr(zaehlerVorher) + ' Personen gefunden.');
     //005582A2-00558605: Berichts-Vorbereitung. EBX ist die Form15-Instanz
     //(gForm15Zeiger), Self steht auf [ebp-4]. Die Form15-Komponenten werden
     //ueber die in Unit15 dokumentierten Feld-Offsets adressiert (f2F0
@@ -607,7 +665,47 @@ begin
     Form16.ZeigeListenschriftUndWerkzeuge;        //00558579-005585C4
     Form15.qrpWert1.Page.Columns := 1;             //005585C9-005585DC (QuickRep+2BC, TQRPage.SetColumns)
     gStrWert192 := cmbListenart.Text;                //005585E1-005585FA (GetText -> [ebp-5C], @LStrAsg)
+    zeilenVorschau := TStringList.Create;
+    try
+      DataModule2.tblAusgabeZeilen.First;
+      while not DataModule2.tblAusgabeZeilen.Eof do
+      begin
+        zeilenText := DataModule2.tblAusgabeZeilenZeile.AsString;
+        nummerText := Trim(DataModule2.tblAusgabeZeilenNm.AsString);
+        if (nummerText <> '') and (nummerText <> Trim(zeilenText)) then
+          zeilenText := nummerText + ' ' + zeilenText;
+        zeilenVorschau.Add(zeilenText);
+        DataModule2.tblAusgabeZeilen.Next;
+      end;
+      if zeilenVorschau.Count = 0 then
+        ShowMessage('Die Nachfahrenliste enthaelt keine ausgebbaren Daten.')
+      else
+      begin
+        Form16.BereiteListenVorschauVor(gListenTitel, zeilenVorschau,
+          gUntertitel, 1);
+        Form16.Show;
+      end;
+    finally
+      zeilenVorschau.Free;
+    end;
   finally
+    Screen.Cursor := crDefault;
+    if nachfahrenliste then
+    begin
+      gSortierteNamen := alteNamen;
+      gSortierteKekZeilen := alteOrte;
+      laufNamen.Free;
+      laufOrte.Free;
+    end;
+    if filterGesichert then
+    begin
+      DataModule2.tblPersonen5.Filtered := False;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen5.Filter := alterFilter5;
+      DataModule2.tblPersonen6.Filter := alterFilter6;
+      DataModule2.tblPersonen5.Filtered := gefiltert5;
+      DataModule2.tblPersonen6.Filtered := gefiltert6;
+    end;
     //00558607-00558663: Frame abbauen (xor eax / pop edx / pop ecx /
     //pop ecx / mov fs:[eax],edx), Resume-Adresse push 55866B. Der
     //Finally-Koerper enthaelt ausschliesslich die compilergenerierte
@@ -620,6 +718,196 @@ begin
     //Exception-Pfad 558664 -> @HandleFinally -> jmp 55860C ueber
     //denselben Block; Epilog 0055866B-00558671. Die Slots 54/58/5C
     //belegt erst Teil 2.
+  end;
+end;
+
+procedure TForm19.NachfahrenGeneration;
+var
+  i, personenNr, kindNr, partnerNr, fund, ende: Integer;
+  nummer6, nameText, zeilenText, referenz, partnerText, elternText: AnsiString;
+  kinder: TStringList;
+
+  function PersonenAnzeige(ANummer: Integer): AnsiString;
+  begin
+    Result := '';
+    if ANummer <= 0 then Exit;
+    if DataModule2.tblPersonen7.FindKey([ANummer]) then
+      Result := Trim(DataModule2.tblPersonen7Name.AsString + ' ' +
+        DataModule2.tblPersonen7Vornamen.AsString)
+    else
+      Result := '[Person ' + IntToStr(ANummer) + ' fehlt]';
+  end;
+
+  procedure SchreibeZeile(const AText, ANummer: AnsiString);
+  begin
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := AText;
+    if ANummer <> '' then
+      DataModule2.tblAusgabeZeilenNm.AsString := ANummer;
+    DataModule2.tblAusgabeZeilen.Post;
+  end;
+
+  procedure SammleKinder(const AIndex: string);
+  begin
+    DataModule2.tblPersonen5.IndexName := AIndex;
+    if not DataModule2.tblPersonen5.FindKey([personenNr]) then Exit;
+    while not DataModule2.tblPersonen5.Eof do
+    begin
+      if AIndex = 'vat' then
+      begin
+        if DataModule2.tblPersonen5Vater.AsInteger <> personenNr then Break;
+      end
+      else if DataModule2.tblPersonen5Mutter.AsInteger <> personenNr then
+        Break;
+      kindNr := DataModule2.tblPersonen5Nummer.AsInteger;
+      if (kindNr < 1) or (kindNr > 999999) then
+        raise Exception.Create('Die Personennummer liegt ausserhalb des unterstuetzten Bereichs.');
+      nummer6 := AHNHelpers.Zahl6(kindNr);
+      if kinder.IndexOf(string(nummer6)) < 0 then
+      begin
+        kinder.Add(string(nummer6));
+        gStartNummerText := gStartNummerText + nummer6;
+      end;
+      DataModule2.tblPersonen5.Next;
+    end;
+  end;
+
+begin
+  kinder := TStringList.Create;
+  try
+    DataModule2.tblPersonen6.IndexName := '';
+    for i := 1 to Length(gNummernKette) div 6 do
+    begin
+      personenNr := StrToInt(Copy(gNummernKette, (i - 1) * 6 + 1, 6));
+      if not DataModule2.tblPersonen6.FindKey([personenNr]) then Continue;
+      nummer6 := AHNHelpers.Zahl6(personenNr);
+      referenz := gStrTextWert192 + '.' + IntToStr(i);
+      fund := Pos(nummer6 + '#', gSuchKette);
+      nameText := DataModule2.tblPersonen6Name.AsString;
+      if chkGrossbuchstaben.Checked then
+        sub_00550BFC(nameText, nameText);
+      if chkAndereSchreibweise.Checked and
+         (Trim(DataModule2.tblPersonen6Namex.AsString) <> '') then
+        nameText := nameText + ' [' + DataModule2.tblPersonen6Namex.AsString + ']';
+      nameText := Trim(nameText + ' ' + DataModule2.tblPersonen6Vornamen.AsString);
+      SchreibeZeile(' ', '');
+      Inc(gPersonenZaehler);
+      if chkAhnenschwund.Checked and (fund > 0) then
+      begin
+        ende := fund + 7;
+        while (ende <= Length(gSuchKette)) and (gSuchKette[ende] <> '|') do
+          Inc(ende);
+        SchreibeZeile(nameText + ' s. ' +
+          Copy(gSuchKette, fund + 7, ende - fund - 7), referenz);
+        Continue;
+      end;
+      gSuchKette := gSuchKette + nummer6 + '#' + referenz + '|';
+      gStrWert19 := gStrWert19 + nummer6 + '#';
+      zeilenText := nameText;
+      if chkIDs.Checked and (Trim(DataModule2.tblPersonen6IDNR.AsString) <> '') then
+        zeilenText := zeilenText + ' [ID: ' + DataModule2.tblPersonen6IDNR.AsString + ']';
+      if chkDatensatzNr.Checked then
+        zeilenText := zeilenText + ' [DS: ' + IntToStr(personenNr) + ']';
+      if chkBeruf.Checked and (Trim(DataModule2.tblPersonen6Beruf.AsString) <> '') then
+        zeilenText := zeilenText + ', ' + DataModule2.tblPersonen6Beruf.AsString;
+      if chkBekenntnis.Checked and (Trim(DataModule2.tblPersonen6Religion.AsString) <> '') then
+        zeilenText := zeilenText + ', ' + DataModule2.tblPersonen6Religion.AsString;
+      if chkHofname.Checked and (Trim(DataModule2.tblPersonen6Hausname.AsString) <> '') then
+        zeilenText := zeilenText + ', ' + DataModule2.tblPersonen6Hausname.AsString;
+      SchreibeZeile(zeilenText, referenz);
+      if gIntWert19 > 1 then
+      begin
+        elternText := PersonenAnzeige(DataModule2.tblPersonen6Vater.AsInteger);
+        partnerText := PersonenAnzeige(DataModule2.tblPersonen6Mutter.AsInteger);
+        if (elternText <> '') and (partnerText <> '') then
+          elternText := elternText + ' / ' + partnerText
+        else if elternText = '' then
+          elternText := partnerText;
+        if elternText <> '' then SchreibeZeile('  Eltern: ' + elternText, '');
+      end;
+      gNamensZeile := '  ';
+      gStrTextWert193 := referenz;
+      Namgeb(0);
+
+      if DataModule2.tblEhen3.FindKey([personenNr]) then
+        while not DataModule2.tblEhen3.Eof do
+        begin
+          if DataModule2.tblEhen3Nummer.AsInteger <> personenNr then Break;
+          if (Pos('Ehes', DataModule2.tblEhen3Verbind.AsString) > 0) or
+             chkNichtehelich.Checked then
+          begin
+            partnerNr := DataModule2.tblEhen3Epnum.AsInteger;
+            if Pos('Ehes', DataModule2.tblEhen3Verbind.AsString) > 0 then
+              partnerText := '  oo '
+            else
+              partnerText := '  Partnerschaft: ';
+            partnerText := partnerText + PersonenAnzeige(partnerNr);
+            SchreibeZeile(Trim(partnerText), '');
+            if (Trim(DataModule2.tblEhen3Sajahr.AsString) <> '') or
+               (Trim(DataModule2.tblEhen3Saort.AsString) <> '') then
+            begin
+              partnerText := '  oo (S) ' +
+                datumAusFeldern(DataModule2.tblEhen3Satag.AsString,
+                  DataModule2.tblEhen3Samonat.AsString,
+                  DataModule2.tblEhen3Sajahr.AsString) + ' ' +
+                DataModule2.tblEhen3Saort.AsString;
+              if chkTrauzeugen.Checked and
+                 (Trim(DataModule2.tblEhen3Satrauz.AsString) <> '') then
+                partnerText := partnerText + ' [TZ: ' +
+                  DataModule2.tblEhen3Satrauz.AsString + ']';
+              if chkQuellen.Checked and
+                 (Trim(DataModule2.tblEhen3Saqu.AsString) <> '') then
+                partnerText := partnerText + ' [' +
+                  DataModule2.tblEhen3Saqu.AsString + ']';
+              SchreibeZeile(Trim(partnerText), '');
+            end;
+            if (Trim(DataModule2.tblEhen3Hjahr.AsString) <> '') or
+               (Trim(DataModule2.tblEhen3Hort.AsString) <> '') then
+            begin
+              partnerText := '  oo ' +
+                datumAusFeldern(DataModule2.tblEhen3Htag.AsString,
+                  DataModule2.tblEhen3Hmonat.AsString,
+                  DataModule2.tblEhen3Hjahr.AsString) + ' ' +
+                DataModule2.tblEhen3Hort.AsString;
+              if chkTrauzeugen.Checked and
+                 (Trim(DataModule2.tblEhen3Trauz.AsString) <> '') then
+                partnerText := partnerText + ' [TZ: ' +
+                  DataModule2.tblEhen3Trauz.AsString + ']';
+              if chkQuellen.Checked and
+                 (Trim(DataModule2.tblEhen3Hqu.AsString) <> '') then
+                partnerText := partnerText + ' [' +
+                  DataModule2.tblEhen3Hqu.AsString + ']';
+              SchreibeZeile(Trim(partnerText), '');
+            end;
+            if (Pos('geschieden', DataModule2.tblEhen3Verbind.AsString) > 0) or
+               (Pos('getrennt', DataModule2.tblEhen3Verbind.AsString) > 0) then
+            begin
+              if Pos('geschieden', DataModule2.tblEhen3Verbind.AsString) > 0 then
+                partnerText := '  o-o '
+              else
+                partnerText := '  o|o ';
+              partnerText := partnerText +
+                datumAusFeldern(DataModule2.tblEhen3Schtag.AsString,
+                  DataModule2.tblEhen3Schmonat.AsString,
+                  DataModule2.tblEhen3Schjahr.AsString) + ' ' +
+                DataModule2.tblEhen3Schort.AsString;
+              if chkQuellen.Checked and
+                 (Trim(DataModule2.tblEhen3Schqu.AsString) <> '') then
+                partnerText := partnerText + ' [' +
+                  DataModule2.tblEhen3Schqu.AsString + ']';
+              SchreibeZeile(Trim(partnerText), '');
+            end;
+          end;
+          DataModule2.tblEhen3.Next;
+        end;
+
+      kinder.Clear;
+      SammleKinder('vat');
+      SammleKinder('mut');
+    end;
+  finally
+    kinder.Free;
+    DataModule2.tblPersonen5.IndexName := '';
   end;
 end;
 
@@ -747,7 +1035,7 @@ begin
       jahrText := DataModule2.tblPersonen6Gebjahr.AsString;
       datumRoh := tagText + '.' + monatText + '.' + jahrText;               //00551508-0055154D
       sub_00550DA0(datumRoh, datumNormalisiert);                       //00551553-00551568
-      zeilenText := zeilenText + datumNormalisiert;                                 //00551563 (CatN-3)
+      zeilenText := zeilenText + '* ' + datumNormalisiert;                          //00551563 (CatN-3)
       //00551570-0055158B: CatN(3): zeilenText := zeilenText + ' ' (551FAC) + Gebort (8A0).
       ortText := DataModule2.tblPersonen6Gebort.AsString;
       zeilenText := zeilenText + ' ' + ortText;
@@ -893,12 +1181,15 @@ begin
     //00551EA2-00551F27: Kommentar-Block (chkTexte, +304) - der einzige
     //Block, der ANR als Gate benutzt: if chkTexte AND Kommentar <> '' AND
     //ANR = 0, dann Append + Zeile := Kommentar (ohne Praefix gvar!) + Post.
-    feldWert := Trim(DataModule2.tblPersonen6Kommentar.AsString);
-    if chkTexte.Checked and (feldWert <> '') and (ANR = 0) then
+    if chkTexte.Checked and (ANR = 0) then
     begin
-      DataModule2.tblAusgabeZeilen.Append;
-      DataModule2.tblAusgabeZeilenZeile.AsString := DataModule2.tblPersonen6Kommentar.AsString; //00551EF4-00551F17
-      DataModule2.tblAusgabeZeilen.Post;                                                //00551F1D-00551F27
+      feldWert := Trim(DataModule2.tblPersonen6Kommentar.AsString);
+      if feldWert <> '' then
+      begin
+        DataModule2.tblAusgabeZeilen.Append;
+        DataModule2.tblAusgabeZeilenZeile.AsString := DataModule2.tblPersonen6Kommentar.AsString; //00551EF4-00551F17
+        DataModule2.tblAusgabeZeilen.Post;                                                //00551F1D-00551F27
+      end;
     end;
     //00551F2D-00551F48: Breite-Abgleich Form1: DBMemo1.Width := Memo1.Width
     //(im Original gelesen via [0061DBD4] = Unit1.Form1-Haengliger).
@@ -917,7 +1208,7 @@ procedure TForm19.FormShow(Sender: TObject);
 begin
   { 005587E0: Beim Aufmachen des Dialogs wird die erste Auswahl in
     der ComboBox uebernommen und Table29 ohne Index eroeffnet. }
-  cmbListenart.Text := cmbListenart.Items[0];
+  cmbListenart.ItemIndex := 0;
   DataModule2.tblGedcomQuellen.IndexName := '';
 end;
 

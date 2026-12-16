@@ -181,6 +181,28 @@ wurde visuell geprüft. **68 Golden- und 400 Unit-Tests** bestanden; ein isolier
 Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck, PDF oder visueller
 Vergleich mit dem Original wurde geprüft.
 
+**Nachfahrenliste:** Der bisherige rekonstruierte Pfad schrieb nach `Post`
+erneut in `tblAusgabeZeilen` und brach mit einem Dataset-Statusfehler ab.
+Für die Listenart „Nachfahrenliste“ werden nun die Generationen über die
+Vater- und Mutterverweise ermittelt und in der vorhandenen Listenvorschau
+angezeigt. Elternangaben, ausgewählte Personenfelder und Beziehungen werden
+ausgegeben; bei aktiviertem Ahnenschwund verweisen Wiederholungen auf den
+ersten Eintrag. Der Jahresfilter und der vorherige Filterzustand werden
+berücksichtigt. Die Arbeitskette unterstützt wie der bisherige Ansatz nur
+Personennummern von 1 bis 999999.
+
+Der Golden-Test reproduzierte den gemeldeten Fehler vor der Änderung. Auf
+einer temporären M12-Kopie prüft er den tatsächlichen Menüweg mit
+Standardauswahl, drei Generationen, Eltern, eine Ehe und eine weitere
+Beziehung, ausgewählte Felder, Quellen, Trauzeugen, Ahnenschwund,
+Generationsgrenze, Wiederholung, alphabetische Zusatzliste, Jahresfilter
+und ungültige Eingabe. Arbeitsdateien und vollständiges Fixture-Manifest
+wurden wiederhergestellt. **69 Golden- und 400 DUnit-Tests** bestanden;
+ein isolierter Delphi-9-Produktbuild gelang. Die separate Listenart
+„Stammliste“ verwendet weiterhin den fehlerhaften alten Pfad und ist nicht
+repariert. Vollständige Originalparität, reale Mandanten, PDF und Druck
+wurden für die Nachfahrenliste nicht geprüft.
+
 **Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
 nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
 Ansicht nebeneinander, in der horizontalen untereinander. Die Aufbereitung

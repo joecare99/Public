@@ -23,6 +23,7 @@ type
     procedure TestUnbekannterOrtLiefertKeineNamen;
     procedure TestVorfahrenlisteMitElternUndGrossvater;
     procedure TestNachfahrengrafikenMitZweiPartnerschaften;
+    procedure TestNachfahrenlisteMitKindern;
   end;
 
 implementation
@@ -132,11 +133,12 @@ begin
   begin
     if (Form19 <> nil) and Form19.Visible then
     begin
-      Form19.cmbListenart.ItemIndex := FListenart;
+      if FListenart >= 0 then
+        Form19.cmbListenart.ItemIndex := FListenart;
       Form19.edtGenerationen.Text := IntToStr(FGenerationen);
       Form19.edtKekNr.Text := IntToStr(FStartKek);
-      Form19.bbtFertig.Click;
       FParameterErledigt := True;
+      Form19.bbtFertig.Click;
     end;
     Exit;
   end;
@@ -237,6 +239,306 @@ begin
       'leere Wohnorte duerfen keinen beliebigen Ort treffen');
   finally
     namen.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestNachfahrenlisteMitKindern;
+const
+  Basis = 930000;
+var
+  i, j, anzahl, altePerson, alterFilter: Integer;
+  alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter: string;
+  altDialog: TForm19;
+  automation: TSpitzDialogAutomation;
+  menueAutomation: TAncestorDialogAutomation;
+  namen, manifestVorher, manifestNachher: TStringList;
+  alteNamen, alteOrte: TStringList;
+  tabellen: array of TTable;
+  aktiv: array of Boolean;
+  gesichert, vorherGefiltert: Boolean;
+begin
+  Check(SetupFehler = '', 'Golden-Setup');
+  pfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_NachListe_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(pfad), 'frischer Sicherungspfad');
+  if not ForceDirectories(pfad) then Fail('Sicherungspfad fehlt');
+  namen := TStringList.Create;
+  manifestVorher := OrdnerManifest(TempDatenPfad);
+  automation := TSpitzDialogAutomation.Create(nil);
+  menueAutomation := TAncestorDialogAutomation.Create(nil);
+  menueAutomation.FTimer.Enabled := False;
+  altDialog := Form19;
+  alterModus := gModus;
+  alterFilter := gJahresFilter;
+  alteNamen := gSortierteNamen;
+  alteOrte := gSortierteKekZeilen;
+  altePerson := DataModule2.tblPersonenNummer.AsInteger;
+  altAusgabeIndex := DataModule2.tblAusgabeZeilen.IndexName;
+  alterPersonenfilter := DataModule2.tblPersonen6.Filter;
+  vorherGefiltert := DataModule2.tblPersonen6.Filtered;
+  gesichert := False;
+  Form19 := nil;
+  try
+    SichereListenArbeitsfamilien(TempDatenPfad, pfad, namen);
+    SichereListenArbeitsfamilien(TempDatenPfad, pfad, namen, True);
+    gesichert := True;
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 1 to 8 do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + i]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
+      DataModule2.tblPersonen7Name.AsString := 'NachTest' + IntToStr(i);
+      if i = 3 then
+        DataModule2.tblPersonen7Geschlecht.AsString := 'W'
+      else
+        DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      if (i = 2) or (i = 3) then
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 1;
+      if i = 4 then DataModule2.tblPersonen7Vater.AsInteger := Basis + 2;
+      if i = 7 then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 2;
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+      end;
+      if i = 1 then
+      begin
+        DataModule2.tblPersonen7Gebjahr.AsString := '1890';
+        DataModule2.tblPersonen7Beruf.AsString := 'Testberuf';
+        DataModule2.tblPersonen7IDNR.AsString := 'T-1';
+        DataModule2.tblPersonen7Kommentar.AsString := 'Ein Testkommentar';
+        DataModule2.tblPersonen7Quelle.AsString := 'Personenquelle';
+        DataModule2.tblPersonen7Hausname.AsString := 'Testhof';
+      end;
+      if (i = 2) or (i = 3) then
+        DataModule2.tblPersonen7Gebjahr.AsString := '1895';
+      if (i = 4) or (i = 7) then
+        DataModule2.tblPersonen7Gebjahr.AsString := '1910';
+      DataModule2.tblPersonen7Taufjahr.AsString :=
+        DataModule2.tblPersonen7Gebjahr.AsString;
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblEhen4.Open;
+    DataModule2.tblEhen4.IndexName := 'num';
+    for i := 1 to 2 do
+    begin
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 1;
+      if i = 1 then
+      begin
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + 6;
+        DataModule2.tblEhen4Verbind.AsString := 'Ehes';
+        DataModule2.tblEhen4Hjahr.AsString := '1910';
+        DataModule2.tblEhen4Trauz.AsString := 'Testzeuge';
+        DataModule2.tblEhen4Hqu.AsString := 'Ehequelle';
+      end
+      else
+      begin
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
+        DataModule2.tblEhen4Verbind.AsString := 'andere';
+      end;
+      DataModule2.tblEhen4.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form19 := TForm19.Create(nil);
+    Form19.RichteNachfahrenlistenFuerListenEin;
+    Form19.cmbListenart.ItemIndex := 0;
+    Form19.edtGenerationen.Text := '3';
+    Form19.chkBeruf.Checked := True;
+    Form19.chkIDs.Checked := True;
+    Form19.chkDatensatzNr.Checked := True;
+    Form19.chkTexte.Checked := True;
+    Form19.chkAhnenschwund.Checked := True;
+    Form19.chkQuellen.Checked := True;
+    Form19.chkTrauzeugen.Checked := True;
+    Form19.chkHofname.Checked := True;
+    gModus := 'Nach';
+    gJahresFilter := 0;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Nachfahrenliste oeffnet eine Vorschau');
+    Check((gSortierteNamen = alteNamen) and (gSortierteKekZeilen = alteOrte),
+      'Vorherige Registerlisten bleiben erhalten');
+    CheckEquals('', DataModule2.tblPersonen5.IndexName,
+      'Kinderindex wird zurueckgesetzt');
+    for i := 1 to 4 do
+      Check(Pos('NachTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Vorschau enthaelt Nachfahren ' + IntToStr(i));
+    Check(Pos('NachTest5', Form16.ListenZeilen.Text) = 0,
+      'Nicht verwandte Person fehlt');
+    Check(Pos('NachTest7', Form16.ListenZeilen.Text) > 0,
+      'Kind ueber den Mutterverweis wird gefunden');
+    Check(Pos('Eltern: NachTest2 / NachTest3', Form16.ListenZeilen.Text) > 0,
+      'Eltern des Enkels sind erkennbar');
+    Check(Pos('s. III.', Form16.ListenZeilen.Text) > 0,
+      'Doppelt erreichbare Person verweist auf ihren ersten Eintrag');
+    Check(Pos('NachTest6', Form16.ListenZeilen.Text) > 0,
+      'Ehepartner wird angezeigt');
+    Check(Pos('NachTest8', Form16.ListenZeilen.Text) = 0,
+      'Andere Beziehung bleibt ohne gewaehlte Option verborgen');
+    Check(Pos('1910', Form16.ListenZeilen.Text) > 0,
+      'Ehedatum wird angezeigt');
+    Check(Pos('1890', Form16.ListenZeilen.Text) > 0,
+      'Geburtsjahr wird angezeigt');
+    Check(Pos('Testberuf', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Beruf');
+    Check(Pos('[ID: T-1]', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: ID');
+    Check(Pos('[DS: 930001]', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Datensatznummer');
+    Check(Pos('Ein Testkommentar', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Personentext');
+    Check(Pos('Personenquelle', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Personenquelle');
+    Check(Pos('Ehequelle', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Ehequelle');
+    Check(Pos('Testzeuge', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Trauzeuge');
+    Check(Pos('Testhof', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Hofname');
+    Form16.Close;
+
+    Form19.chkNichtehelich.Checked := True;
+    Form19.edtGenerationen.Text := '2';
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Wiederholung oeffnet eine neue Vorschau');
+    Check(Pos('NachTest8', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: andere Beziehung');
+    Check(Pos('NachTest4', Form16.ListenZeilen.Text) = 0,
+      'Enkel ausserhalb der Generationsgrenze');
+    Check(Pos('NachTest7', Form16.ListenZeilen.Text) = 0,
+      'Weiterer Enkel ausserhalb der Generationsgrenze');
+    Form16.Close;
+
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen6.Filter := 'Nummer > 0';
+    DataModule2.tblPersonen6.Filtered := True;
+    Form19.edtGenerationen.Text := '3';
+    gJahresFilter := 1900;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Jahresfilter oeffnet eine Vorschau');
+    Check(Pos('NachTest2', Form16.ListenZeilen.Text) > 0,
+      'Person vor dem Jahresfilter bleibt enthalten');
+    Check(Pos('NachTest4', Form16.ListenZeilen.Text) = 0,
+      'Person nach dem Jahresfilter wird ausgelassen');
+    Check(DataModule2.tblPersonen6.Filtered and
+      (DataModule2.tblPersonen6.Filter = 'Nummer > 0'),
+      'Vorheriger Filter wird wiederhergestellt');
+    Form16.Close;
+
+    Form19.edtGenerationen.Text := '0';
+    automation.FMeldung := '';
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    CheckEquals('Bitte eine positive Generationenzahl eingeben.',
+      automation.FMeldung);
+    Check(not Form16.Visible, 'Ungueltige Generation oeffnet keine Vorschau');
+
+    gJahresFilter := 0;
+    Form19.edtGenerationen.Text := '2';
+    Form19.chkAlphabetisch.Checked := True;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Alphabetische Zusatzliste oeffnet die Vorschau');
+    Check(Pos('Alphabetische Liste:', Form16.ListenZeilen.Text) > 0,
+      'Alphabetische Zusatzliste wird angehaengt');
+    Form16.Close;
+
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen6.Filter := alterPersonenfilter;
+    DataModule2.tblPersonen6.Filtered := vorherGefiltert;
+    Form19.Free;
+    Form19 := nil;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form1.anzeigen;
+    menueAutomation.FListenart := -1;
+    menueAutomation.FGenerationen := 3;
+    menueAutomation.FTimer.Enabled := True;
+    try
+      Form1.Liste1Click(nil);
+    finally
+      menueAutomation.FTimer.Enabled := False;
+    end;
+    Check(menueAutomation.FParameterErledigt, 'Echter Parameterdialog bestaetigt');
+    Check(Form16.Visible, 'Echter Menueweg oeffnet die Vorschau');
+    Check(Pos('NachTest4', Form16.ListenZeilen.Text) > 0,
+      'Echter Menueweg enthaelt einen Enkel');
+  finally
+    automation.FTimer.Enabled := False;
+    menueAutomation.FTimer.Enabled := False;
+    if Form16.Visible then Form16.Close;
+    Form19.Free;
+    Form19 := altDialog;
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen6.Filter := alterPersonenfilter;
+    DataModule2.tblPersonen6.Filtered := vorherGefiltert;
+    if gesichert then
+    begin
+      DataModule2.tblAusgabeZeilen.Close;
+      anzahl := 0;
+      for i := 0 to DataModule2.ComponentCount - 1 do
+        if (DataModule2.Components[i] is TTable) and
+           (SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+              'AWD.DB') or
+            SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+              'MRG.DB')) then
+        begin
+          SetLength(tabellen, anzahl + 1);
+          SetLength(aktiv, anzahl + 1);
+          tabellen[anzahl] := TTable(DataModule2.Components[i]);
+          aktiv[anzahl] := tabellen[anzahl].Active;
+          tabellen[anzahl].Close;
+          Inc(anzahl);
+        end;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, pfad, namen);
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, pfad, namen, True);
+      for j := 0 to anzahl - 1 do
+        if aktiv[j] then tabellen[j].Open;
+      DataModule2.tblAusgabeZeilen.IndexName := altAusgabeIndex;
+      DataModule2.tblPersonen.IndexName := '';
+      if altePerson > 0 then DataModule2.tblPersonen.FindKey([altePerson]);
+      manifestNachher := OrdnerManifest(TempDatenPfad);
+      try
+        Check(ManifestGleich(manifestVorher, manifestNachher, unterschied),
+          'Nachfahrenliste hinterlaesst Fixture bytegleich: ' + unterschied);
+      finally
+        manifestNachher.Free;
+      end;
+    end;
+    gModus := alterModus;
+    gJahresFilter := alterFilter;
+    automation.Free;
+    menueAutomation.Free;
+    manifestVorher.Free;
+    for i := 0 to namen.Count - 1 do
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + namen[i]));
+    namen.Free;
+    RemoveDir(pfad);
   end;
 end;
 
