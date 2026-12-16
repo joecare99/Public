@@ -20,7 +20,7 @@ type
 
 implementation
 
-uses SysUtils;
+uses SysUtils, Classes;
 
 constructor TGeschachtelteNachfahrenDienst.Create(
   const ADaten: IGeschachtelteNachfahrenDaten;
@@ -40,6 +40,7 @@ var
   geschlecht: string;
   jahresfilter: Integer;
   titel, untertitel: string;
+  zeilen: TStringList;
 begin
   FAnsicht.BereiteListenKontextVor;
   FAnsicht.SpeicherePerson;
@@ -66,10 +67,14 @@ begin
     FDaten.BereiteJahresfilterVor(jahresfilter);
     FAnsicht.ZeigeJahresfilter;
   end;
-  FDaten.ErzeugeListe(startNummer, geschlecht, titel, untertitel);
-  FAnsicht.BereiteBerichtVor(titel, untertitel);
-  FDaten.OeffneBerichtsdaten;
-  FAnsicht.FinalisiereBericht(untertitel);
+  zeilen := TStringList.Create;
+  try
+    FDaten.ErzeugeListe(startNummer, geschlecht, zeilen, titel, untertitel);
+    FAnsicht.BereiteBerichtVor(titel, untertitel, zeilen);
+    FAnsicht.FinalisiereBericht(untertitel);
+  finally
+    zeilen.Free;
+  end;
   Result := gndeBerichtVorbereitet;
 end;
 

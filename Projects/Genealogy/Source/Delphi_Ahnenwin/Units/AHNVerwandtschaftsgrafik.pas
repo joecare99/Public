@@ -13,7 +13,7 @@ unit AHNVerwandtschaftsgrafik;
 interface
 
 uses
-  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, WPPDFR1, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, Graphics;
+  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, WPPDFR1, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, Graphics, AHNDialogDienst;
 
 type
   TForm13 = class(TForm)
@@ -272,7 +272,7 @@ end;
 
 procedure sub_00568B04(AValue: Integer);
 var
-  generationenAnzahl, durchlaeufe, generation, zeilenIndex, zielSpalte, nachbarWert, differenz: Integer;
+  generationenAnzahl, durchlaeufe, generation, zeilenIndex, zielSpalte, differenz: Integer;
 begin
   { 00568B04: same normalizer as sub_0056897C, one dword lower in the
     cell (offsets -198/-184/bare) like sub_00568E3C vs 968C9C. }
@@ -291,40 +291,40 @@ begin
       repeat                                     //00568C6D-78
         if ChartAFlat(102 * zeilenIndex + 5) = generation then  //00568C6E-78
         begin
-          if ChartAFlat(132 * zeilenIndex) > 0 then      //00568B6C-7C
+          if ChartAFlat(204 * zeilenIndex) > 0 then      //00568B6C-7C
           begin
-            if ChartAFlat(132 * zeilenIndex) <
+            if ChartAFlat(204 * zeilenIndex) <
                ChartAFlat(102 * zeilenIndex) then        //00568B7E-8C jge
             begin
               differenz := ChartAFlat(102 * zeilenIndex) -
-                       ChartAFlat(132 * zeilenIndex);    //00568B92-A5
-              SetChartAFlat(132 * zeilenIndex,
+                       ChartAFlat(204 * zeilenIndex);    //00568B92-A5
+              SetChartAFlat(204 * zeilenIndex,
                 ChartAFlat(102 * zeilenIndex));          //00568BAE-BBF
               zielSpalte := 2 * zeilenIndex + 1;                //00568BA9-BAD
-              while ChartAFlat(66 * zielSpalte + 5) = generation + 1 do  //00568BDE-ED
+              while ChartAFlat(102 * zielSpalte + 5) = generation + 1 do  //00568BDE-ED
               begin
-                if ChartAFlat(66 * zielSpalte) > 0 then         //00568BC8-D0
-                  SetChartAFlat(66 * zielSpalte,
-                    ChartAFlat(66 * zielSpalte) + differenz);       //00568BD2-D6
+                if ChartAFlat(102 * zielSpalte) > 0 then         //00568BC8-D0
+                  SetChartAFlat(102 * zielSpalte,
+                    ChartAFlat(102 * zielSpalte) + differenz);       //00568BD2-D6
                 Inc(zielSpalte);                                //00568BDD
               end;
             end;
           end
-          else if ChartAFlat(132 * zeilenIndex + 102) > 0 then   //00568BF1-FC
+          else if ChartAFlat(204 * zeilenIndex + 102) > 0 then   //00568BF1-FC
           begin
             if ChartAFlat(102 * zeilenIndex) >
-               ChartAFlat(132 * zeilenIndex + 102) then          //00568BFE-0F jle
+               ChartAFlat(204 * zeilenIndex + 102) then          //00568BFE-0F jle
             begin
               differenz := ChartAFlat(102 * zeilenIndex) -
-                       ChartAFlat(132 * zeilenIndex + 102);      //00568C11-25
-              SetChartAFlat(132 * zeilenIndex + 102,
+                       ChartAFlat(204 * zeilenIndex + 102);      //00568C11-25
+              SetChartAFlat(204 * zeilenIndex + 102,
                 ChartAFlat(102 * zeilenIndex));                 //00568C29-41
               zielSpalte := 2 * zeilenIndex + 2;                       //00568C29-C2D
-              while ChartAFlat(66 * zielSpalte + 5) = generation + 1 do  //00568C5C-6B
+              while ChartAFlat(102 * zielSpalte + 5) = generation + 1 do  //00568C5C-6B
               begin
-                if ChartAFlat(66 * zielSpalte) > 0 then        //00568C46-4E
-                  SetChartAFlat(66 * zielSpalte,
-                    ChartAFlat(66 * zielSpalte) + differenz);      //00568C50-54
+                if ChartAFlat(102 * zielSpalte) > 0 then        //00568C46-4E
+                  SetChartAFlat(102 * zielSpalte,
+                    ChartAFlat(102 * zielSpalte) + differenz);      //00568C50-54
                 Inc(zielSpalte);                               //00568C5B
               end;
             end;
@@ -342,15 +342,15 @@ begin
   end;
 end;
 
-{ Phase-B note (both walkers below). The addressing is transliterated
-  1:1 into flat dword indexes of grid A via ChartAFlat/SetChartAFlat:
+{ Addressing for the vertical walker below uses flat dword indexes of
+  grid A via ChartAFlat/SetChartAFlat:
   every term [esi + T*8 + K] with esi = 011AE35C = base + $198 becomes
   index 2*T + 102 + (K div 4). With T = $21*ebx = 51*ebx (set by
   "imul eax,ebx,33") the indexes 102*ebx+c address row ebx dword c,
-  and with T = $42*ebx = 102*ebx ("add eax,eax; imul ...,33") the
-  indexes 132*ebx+c address the corresponding fields of the paired
-  "doubling" row; the propagation loops walk T = 33*eax = 51*eax,
-  i.e. index 66*eax+c. The "Power" call idiom is the Pascal-convention
+  and with T = $66*ebx = 102*ebx ("add eax,eax; imul ...,33") the
+  indexes 204*ebx+c address the corresponding fields of the paired
+  "doubling" row; the propagation loops walk T = $33*eax = 51*eax,
+  i.e. index 102*eax+c. The "Power" call idiom is the Pascal-convention
   build of Power(2.0, N) with N = level-1 (first push = 2.0 exponent
   high/low, last = base N), so Round(Power(2.0, lvl-1)) = 2^(lvl-1). }
 
@@ -443,11 +443,11 @@ begin
         if ChartAFlat(102 * zeilenIndex) > 0 then       //00568E97-9F
         begin
           if (ChartAFlat(102 * zeilenIndex + 102) > 0) and        //00568EA5-AC
-             (ChartAFlat(132 * zeilenIndex) <> 0) and             //00568EAE-BD
-             (ChartAFlat(132 * zeilenIndex + 102) <> 0) then      //00568EBF-CA
+             (ChartAFlat(204 * zeilenIndex) = 0) and              //00568EAE-BD
+             (ChartAFlat(204 * zeilenIndex + 102) = 0) then       //00568EBF-CA
             sub_00568B04(generationenAnzahl);                              //00568ECC-F0
         end;
-        wertLinks := ChartAFlat(132 * zeilenIndex);                      //00568ED4-E2
+        wertLinks := ChartAFlat(204 * zeilenIndex);                      //00568ED4-E2
         if wertLinks > 0 then                                    //00568EE2-E4
         begin
           if wertLinks <> ChartAFlat(102 * zeilenIndex) then             //00568EED-F4
@@ -455,30 +455,30 @@ begin
             differenz := wertLinks - ChartAFlat(102 * zeilenIndex);          //00568EFA-0D
             SetChartAFlat(102 * zeilenIndex, wertLinks);                 //00568F11-18
             folgendeZeile := zeilenIndex + 1;                               //00568F1F
-            while ChartAFlat(66 * folgendeZeile + 5) = generation do       //00568F22-44
+            while ChartAFlat(102 * folgendeZeile + 5) = generation do       //00568F22-44
             begin
-              if ChartAFlat(66 * folgendeZeile) > 0 then            //00568F24-2C
-                SetChartAFlat(66 * folgendeZeile,
-                  ChartAFlat(66 * folgendeZeile) + differenz);          //00568F2E-32
+              if ChartAFlat(102 * folgendeZeile) > 0 then            //00568F24-2C
+                SetChartAFlat(102 * folgendeZeile,
+                  ChartAFlat(102 * folgendeZeile) + differenz);          //00568F2E-32
               Inc(folgendeZeile);                                   //00568F39
             end;
           end;
         end
-        else if ChartAFlat(132 * zeilenIndex + 102) > 0 then      //00568F48-4C
+        else if ChartAFlat(204 * zeilenIndex + 102) > 0 then      //00568F48-4C
         begin
           if ChartAFlat(102 * zeilenIndex) <>
-             ChartAFlat(132 * zeilenIndex + 102) then             //00568F4E-5F
+             ChartAFlat(204 * zeilenIndex + 102) then             //00568F4E-5F
           begin
-            differenz := ChartAFlat(132 * zeilenIndex + 102) -
+            differenz := ChartAFlat(204 * zeilenIndex + 102) -
                      ChartAFlat(102 * zeilenIndex);               //00568F61-75
             SetChartAFlat(102 * zeilenIndex,
-              ChartAFlat(132 * zeilenIndex + 102));               //00568F79-83
+              ChartAFlat(204 * zeilenIndex + 102));               //00568F79-83
             folgendeZeile := zeilenIndex + 1;                               //00568F8A
-            while ChartAFlat(66 * folgendeZeile + 5) = generation do       //00568F8D-AF
+            while ChartAFlat(102 * folgendeZeile + 5) = generation do       //00568F8D-AF
             begin
-              if ChartAFlat(66 * folgendeZeile) > 0 then            //00568F8F-97
-                SetChartAFlat(66 * folgendeZeile,
-                  ChartAFlat(66 * folgendeZeile) + differenz);          //00568F99-9D
+              if ChartAFlat(102 * folgendeZeile) > 0 then            //00568F8F-97
+                SetChartAFlat(102 * folgendeZeile,
+                  ChartAFlat(102 * folgendeZeile) + differenz);          //00568F99-9D
               Inc(folgendeZeile);                                   //00568FA4
             end;
           end;
@@ -504,29 +504,275 @@ begin
     grid A row (r+1) dword[0], so the terms are
     [ebx + r*408 - $190] = gridA[r].dword[2] and
     [ebx + r*408 - $184] = gridA[r].dword[5].
-    Passing the maximum to sub_00568C9C. }
+    The maximum level is passed to sub_00568C9C; gIntWert139 is not altered here. }
   best := 0;
   r := 1;
   while gChartRasterA[r][2] > 0 do
   begin
-    if best < gChartRasterA[r][5] then
+    if gChartRasterA[r][5] > best then
       best := gChartRasterA[r][5];
     Inc(r);
   end;
   sub_00568C9C(best);
 end;
 
+type
+  TLayoutZeile = record
+    ErsterPartner, LetzterPartner, NaechsterPartner: Integer;
+    ErstesKind, LetztesKind, NaechstesKind, Gruppe: Integer;
+    Breite, Gruppenbreite, Beginn, Offset, Position: Integer;
+    Aktiv, Partnerzeile, Platzhalter: Boolean;
+  end;
+
+function LayoutKinderbreite(const ADaten: array of TLayoutZeile;
+  AGruppe: Integer): Integer;
+var
+  k: Integer;
+begin
+  Result := 0;
+  k := ADaten[AGruppe].ErstesKind;
+  while k > 0 do
+  begin
+    Inc(Result, ADaten[k].Breite);
+    k := ADaten[k].NaechstesKind;
+  end;
+end;
+
+function LayoutLetzteKindposition(const ADaten: array of TLayoutZeile;
+  AGruppe, ABeginn: Integer): Integer;
+var
+  k, position: Integer;
+begin
+  Result := ABeginn;
+  position := ABeginn;
+  k := ADaten[AGruppe].ErstesKind;
+  while k > 0 do
+  begin
+    Result := Max(Result, position + ADaten[k].Offset);
+    Inc(position, ADaten[k].Breite);
+    k := ADaten[k].NaechstesKind;
+  end;
+end;
+
+procedure LayoutPlatziereKinder(var ADaten: array of TLayoutZeile;
+  AGruppe, ABeginn: Integer);
+var
+  k, position: Integer;
+begin
+  position := ABeginn;
+  k := ADaten[AGruppe].ErstesKind;
+  while k > 0 do
+  begin
+    ADaten[k].Beginn := position;
+    Inc(position, ADaten[k].Breite);
+    k := ADaten[k].NaechstesKind;
+  end;
+end;
+
+procedure LayoutGrundgruppe(var ADaten: array of TLayoutZeile;
+  AGruppe: Integer);
+begin
+  ADaten[AGruppe].Gruppenbreite := LayoutKinderbreite(ADaten, AGruppe);
+  ADaten[AGruppe].Offset := 0;
+  if ADaten[AGruppe].Gruppenbreite > 0 then
+    ADaten[AGruppe].Offset := LayoutLetzteKindposition(ADaten, AGruppe, 0);
+  ADaten[AGruppe].Breite := Max(ADaten[AGruppe].Gruppenbreite,
+    ADaten[AGruppe].Offset + 1);
+end;
+
+procedure BerechneFamilienlayout(var ADaten: array of TLayoutZeile);
+var
+  i, partner, breite, cursor, frei, letzteKindPosition,
+    letzterKindPartner, grenze, vorher, erstesKind, zweitesKind: Integer;
+begin
+  for i := High(ADaten) downto 1 do
+    if ADaten[i].Aktiv and not ADaten[i].Partnerzeile then
+    begin
+      LayoutGrundgruppe(ADaten, i);
+      cursor := ADaten[i].Gruppenbreite;
+      breite := ADaten[i].Offset;
+      grenze := -1;
+      letzterKindPartner := 0;
+      partner := ADaten[i].ErsterPartner;
+      while partner > 0 do
+      begin
+        ADaten[partner].Gruppenbreite := LayoutKinderbreite(ADaten, partner);
+        if ADaten[partner].Gruppenbreite > 0 then
+          letzterKindPartner := partner;
+        partner := ADaten[partner].NaechsterPartner;
+      end;
+      partner := ADaten[i].ErsterPartner;
+      while partner > 0 do
+      begin
+        if (grenze >= 0) and (ADaten[partner].Gruppenbreite > 0) then
+          cursor := Max(cursor, grenze + 1);
+        ADaten[partner].Beginn := cursor;
+        letzteKindPosition := LayoutLetzteKindposition(ADaten, partner, cursor);
+        Inc(cursor, ADaten[partner].Gruppenbreite);
+        vorher := breite;
+        Inc(breite);
+        if (ADaten[partner].Gruppenbreite > 0) and
+           (partner <> letzterKindPartner) then
+          breite := Max(breite, letzteKindPosition);
+        ADaten[partner].Offset := breite;
+        if ADaten[partner].Gruppenbreite > 0 then
+          grenze := Max(grenze, Max(letzteKindPosition, (vorher + breite) div 2));
+        partner := ADaten[partner].NaechsterPartner;
+      end;
+      ADaten[i].Breite := Max(cursor, breite + 1);
+    end;
+
+  frei := 1;
+  for i := 1 to High(ADaten) do
+    if ADaten[i].Aktiv and not ADaten[i].Partnerzeile and
+       (ADaten[i].Gruppe = 0) then
+    begin
+      ADaten[i].Beginn := frei;
+      Inc(frei, ADaten[i].Breite);
+    end;
+  for i := 1 to High(ADaten) do
+    if ADaten[i].Aktiv and not ADaten[i].Partnerzeile and
+       (ADaten[i].Beginn > 0) then
+    begin
+      ADaten[i].Position := ADaten[i].Beginn + ADaten[i].Offset;
+      LayoutPlatziereKinder(ADaten, i, ADaten[i].Beginn);
+      erstesKind := ADaten[i].ErstesKind;
+      if erstesKind > 0 then
+      begin
+        zweitesKind := ADaten[erstesKind].NaechstesKind;
+        if (zweitesKind > 0) and ADaten[erstesKind].Platzhalter and
+           not ADaten[zweitesKind].Platzhalter then
+          ADaten[erstesKind].Beginn := ADaten[zweitesKind].Beginn +
+            ADaten[zweitesKind].Offset - 1
+        else if (zweitesKind > 0) and ADaten[zweitesKind].Platzhalter and
+                not ADaten[erstesKind].Platzhalter then
+          ADaten[zweitesKind].Beginn := ADaten[erstesKind].Beginn +
+            ADaten[erstesKind].Offset + 1;
+      end;
+      partner := ADaten[i].ErsterPartner;
+      while partner > 0 do
+      begin
+        LayoutPlatziereKinder(ADaten, partner,
+          ADaten[i].Beginn + ADaten[partner].Beginn);
+        ADaten[partner].Position := ADaten[i].Beginn + ADaten[partner].Offset;
+        partner := ADaten[partner].NaechsterPartner;
+      end;
+    end;
+end;
+
+procedure OrdneHorizontaleVorfahren;
+var
+  daten: array of TLayoutZeile;
+  letzteZeile, zeile, vater, mutter: Integer;
+begin
+  letzteZeile := 0;
+  while (letzteZeile < 9999) and
+    (gChartRasterA[letzteZeile + 1][2] > 0) do
+    Inc(letzteZeile);
+  if letzteZeile = 0 then Exit;
+  SetLength(daten, letzteZeile + 1);
+  daten[1].Aktiv := True;
+  for zeile := 1 to letzteZeile do
+    if daten[zeile].Aktiv and (gChartRasterA[zeile][3] > 0) then
+    begin
+      vater := zeile * 2;
+      mutter := vater + 1;
+      if vater <= letzteZeile then
+      begin
+        daten[zeile].ErstesKind := vater;
+        daten[vater].Aktiv := True;
+        daten[vater].Gruppe := zeile;
+        daten[vater].Platzhalter := gChartRasterA[vater][3] = 0;
+        if (mutter <= letzteZeile) and
+          ((gChartRasterA[vater][3] > 0) or
+           (gChartRasterA[mutter][3] > 0)) then
+        begin
+          daten[zeile].ErstesKind := mutter;
+          daten[mutter].NaechstesKind := vater;
+          daten[mutter].Aktiv := True;
+          daten[mutter].Gruppe := zeile;
+          daten[mutter].Platzhalter := gChartRasterA[mutter][3] = 0;
+        end;
+      end;
+    end;
+  BerechneFamilienlayout(daten);
+  for zeile := letzteZeile downto 1 do
+  begin
+    vater := zeile * 2;
+    mutter := vater + 1;
+    if (mutter <= letzteZeile) and daten[vater].Aktiv and daten[mutter].Aktiv and
+       (gChartRasterA[vater][3] > 0) and (gChartRasterA[mutter][3] > 0) then
+    begin
+      if (gChartRasterA[vater][7] = 0) and (gChartRasterA[vater][8] = 0) and
+         ((gChartRasterA[mutter][7] > 0) or (gChartRasterA[mutter][8] > 0)) then
+        daten[vater].Position := daten[mutter].Position + 1
+      else if (gChartRasterA[mutter][7] = 0) and (gChartRasterA[mutter][8] = 0) and
+              ((gChartRasterA[vater][7] > 0) or (gChartRasterA[vater][8] > 0)) then
+        daten[mutter].Position := daten[vater].Position - 1;
+    end;
+    if (vater <= letzteZeile) and daten[vater].Aktiv then
+      daten[zeile].Position := daten[vater].Position;
+  end;
+  for zeile := 1 to letzteZeile do
+  begin
+    if daten[zeile].Aktiv and (daten[zeile].Position > 0) then
+    begin
+      gChartRasterA[zeile][1] := daten[1].Breite + 1 - daten[zeile].Position;
+      gChartRasterA[zeile][0] := gChartRasterA[zeile][5] + 2;
+    end
+    else
+    begin
+      gChartRasterA[zeile][0] := 0;
+      gChartRasterA[zeile][1] := 0;
+    end;
+  end;
+end;
+
+procedure TextOutPersonenname(ACanvas: TCanvas; AX, AY: Integer;
+  const AText: AnsiString; ANameStyle: TFontStyles);
+var
+  nameTeil, bekenntnisTeil, vornameTeil, suffix: AnsiString;
+  trennerName, trennerVorname, x: Integer;
+begin
+  trennerName := Pos(#1, AText);
+  trennerVorname := Pos(#2, AText);
+  if (trennerName = 0) or (trennerVorname <= trennerName) then
+  begin
+    ACanvas.TextOut(AX, AY, TForm13ViewModel.SichtbarerNameText(AText));
+    Exit;
+  end;
+
+  nameTeil := Copy(AText, 1, trennerName - 1);
+  bekenntnisTeil := Copy(AText, trennerName + 1,
+    trennerVorname - trennerName - 1);
+  vornameTeil := Copy(AText, trennerVorname + 1, MaxInt);
+  suffix := '';
+  if Pos(' (', nameTeil) > 0 then
+  begin
+    suffix := Copy(nameTeil, Pos(' (', nameTeil) + 1, MaxInt);
+    nameTeil := Copy(nameTeil, 1, Pos(' (', nameTeil) - 1);
+  end;
+
+  ACanvas.Font.Style := ANameStyle;
+  ACanvas.TextOut(AX, AY, nameTeil);
+  x := AX + ACanvas.TextWidth(nameTeil) + 2;
+  ACanvas.Font.Style := [];
+  ACanvas.TextOut(x, AY, suffix + bekenntnisTeil);
+  Inc(x, ACanvas.TextWidth(suffix + bekenntnisTeil) + 2);
+  ACanvas.Font.Style := ANameStyle;
+  ACanvas.TextOut(x, AY, vornameTeil);
+end;
+
 procedure sub_00569010;
 var
   best, r: Integer;
 begin
-  { 00569010: identical scan (see sub_00568FD4); the maximum is
-    passed to sub_00568E3C instead. }
+  { 00569010: identical scan (see sub_00568FD4); pass its maximum to sub_00568E3C. }
   best := 0;
   r := 1;
   while gChartRasterA[r][2] > 0 do
   begin
-    if best < gChartRasterA[r][5] then
+    if gChartRasterA[r][5] > best then
       best := gChartRasterA[r][5];
     Inc(r);
   end;
@@ -574,6 +820,96 @@ begin
   until anzahlDurchlaeufe <= 0;
 end;
 
+procedure OrdneNachfahren(Vertikal: Boolean);
+var
+  daten: array of TLayoutZeile;
+  anzahl, i, vater, mutter, gruppe, partner: Integer;
+
+  function Gueltig(AZeile: Integer): Boolean;
+  begin
+    Result := (AZeile > 0) and (AZeile <= anzahl) and
+      (gChartRasterA[AZeile][3] > 0);
+  end;
+
+  procedure SetzePosition(AZeile, APosition: Integer);
+  begin
+    if Vertikal then
+    begin
+      gChartRasterA[AZeile][0] := APosition;
+      gChartRasterA[AZeile][1] := gChartRasterA[AZeile][5];
+    end
+    else
+    begin
+      gChartRasterA[AZeile][0] := gChartRasterA[AZeile][5];
+      gChartRasterA[AZeile][1] := APosition;
+    end;
+  end;
+
+begin
+  anzahl := Min(gIntWert1315 - 1, High(gChartRasterA));
+  if anzahl < 1 then Exit;
+  SetLength(daten, anzahl + 1);
+  for i := 1 to anzahl do
+  begin
+    daten[i].Aktiv := True;
+    daten[i].Partnerzeile := gChartRasterA[i][11] > 0;
+  end;
+  for i := 1 to anzahl do
+    if gChartRasterA[i][11] > 0 then
+    begin
+      partner := gChartRasterA[i][10];
+      if Gueltig(partner) and
+         (gChartRasterA[partner][5] = gChartRasterA[i][5]) then
+      begin
+        if daten[partner].ErsterPartner = 0 then
+          daten[partner].ErsterPartner := i
+        else
+          daten[daten[partner].LetzterPartner].NaechsterPartner := i;
+        daten[partner].LetzterPartner := i;
+      end;
+    end;
+
+  for i := 1 to anzahl do
+    if gChartRasterA[i][11] = 0 then
+    begin
+      vater := gChartRasterA[i][7];
+      mutter := gChartRasterA[i][8];
+      if not Gueltig(vater) or
+         (gChartRasterA[vater][5] <> gChartRasterA[i][5] - 1) then vater := 0;
+      if not Gueltig(mutter) or
+         (gChartRasterA[mutter][5] <> gChartRasterA[i][5] - 1) then mutter := 0;
+      gruppe := 0;
+      if (vater > 0) and (mutter > 0) then
+      begin
+        if (gChartRasterA[vater][11] > 0) and
+           (gChartRasterA[vater][10] = mutter) then gruppe := vater
+        else if (gChartRasterA[mutter][11] > 0) and
+                (gChartRasterA[mutter][10] = vater) then gruppe := mutter;
+      end;
+      if gruppe = 0 then
+      begin
+        if (vater > 0) and (gChartRasterA[vater][11] = 0) then gruppe := vater
+        else if (mutter > 0) and (gChartRasterA[mutter][11] = 0) then gruppe := mutter
+        else if vater > 0 then gruppe := vater
+        else if mutter > 0 then gruppe := mutter;
+      end;
+      if gruppe > 0 then
+      begin
+        daten[i].Gruppe := gruppe;
+        if daten[gruppe].ErstesKind = 0 then
+          daten[gruppe].ErstesKind := i
+        else
+          daten[daten[gruppe].LetztesKind].NaechstesKind := i;
+        daten[gruppe].LetztesKind := i;
+      end;
+    end;
+
+  BerechneFamilienlayout(daten);
+  for i := 1 to anzahl do
+    if daten[i].Position > 0 then
+      SetzePosition(i, daten[i].Position);
+end;
+
 procedure TForm13.nr2;
 var
   zeile, kindIndex, startIndex, anzahl, generation, verarbeiteteZeile: Integer;
@@ -597,7 +933,7 @@ begin
   gIntWert1313 := Round(gGrafikSkala * 45);                       //0056CB88-67
   gIntWert1314 := 30;                                              //0056CB6C
   gChartXAbstand := Round(gGrafikSkala * 30);                       //0056CB76
-  gChartYAbstand := Round(gGrafikSkala * 30);                       //0056CB8C
+  gChartYAbstand := Round(gGrafikSkala * 75);
   gIntWert1311 := Round(gGrafikSkala * 120) + gIntWert1312;      //0056CB9E-9
   Screen.Cursor := crHourGlass;                                     //0056CBB-E9
   gIntWert1319 := 0;                                               //0056CBCE
@@ -813,6 +1149,9 @@ begin
     until anzahl <= 0;
   end;
 
+  OrdneNachfahren(True);
+  gIntWert137 := 0;
+  gIntWert138 := 0;
   { 0056D53A-8A: track the maximal d0 column in gIntWert137 and the
     maximal d1 zeile in gIntWert138. }
   zeile := 1;
@@ -829,6 +1168,168 @@ begin
   scrVertikal.SmallChange := 10;                                     //0056D5D1
   scrHorizontal.SmallChange := 10;                                     //0056D5E3
   Screen.Cursor := crDefault;                                       //0056D5F2
+end;
+
+procedure ZeichneNachfahrenVerbindungen(ACanvas: TCanvas; Vertikal: Boolean);
+var
+  zeile, vater, mutter, partner, haupt, hoehe: Integer;
+  anzahlPartner, rangPartner, vorgaenger, letzterPartner: array of Integer;
+
+  function Gueltig(AZeile: Integer): Boolean;
+  begin
+    Result := (AZeile > 0) and (AZeile < gIntWert1315) and
+      (gChartRasterB[AZeile][3] > 0);
+  end;
+
+  procedure Linie(X1, Y1, X2, Y2: Integer);
+  begin
+    ACanvas.MoveTo(Round(X1 * gNumWert132), Round(Y1 * gNumWert132));
+    ACanvas.LineTo(Round(X2 * gNumWert132), Round(Y2 * gNumWert132));
+  end;
+
+  function VorherigerPartner(APartner: Integer): Integer;
+  begin
+    Result := vorgaenger[APartner];
+  end;
+
+  function Partnerspur(APartner: Integer): Integer;
+  var
+    haupt, abstand: Integer;
+  begin
+    haupt := gChartRasterB[APartner][10];
+    { Earlier branches leave on the outside of later partnership lines. }
+    if Vertikal then
+    begin
+      abstand := Min((anzahlPartner[haupt] - rangPartner[APartner] - 1) * 4,
+        Max(0, hoehe div 2 - 4));
+      Result := gChartRasterB[APartner][1] + hoehe div 2 + abstand;
+    end
+    else
+    begin
+      abstand := Min((anzahlPartner[haupt] - rangPartner[APartner] - 1) * 4,
+        Max(0, gIntWert1311 div 2 - 4));
+      Result := gChartRasterB[APartner][0] + gIntWert1311 div 2 + abstand;
+    end;
+  end;
+
+  procedure Paarlinie(AHaupt, APartner: Integer);
+  var
+    vorher, aktuell, spur: Integer;
+  begin
+    spur := Partnerspur(APartner);
+    aktuell := APartner;
+    while aktuell <> AHaupt do
+    begin
+      vorher := VorherigerPartner(aktuell);
+      if not Gueltig(vorher) or (vorher >= aktuell) then Break;
+      if Vertikal then
+        Linie(gChartRasterB[vorher][0] + gIntWert1311, spur,
+          gChartRasterB[aktuell][0], spur)
+      else
+        Linie(spur, gChartRasterB[vorher][1] + hoehe,
+          spur, gChartRasterB[aktuell][1]);
+      aktuell := vorher;
+    end;
+  end;
+
+  procedure Kindlinie(AElter, AKind, APaar: Integer);
+  var
+    x1, y1, x2, y2, achse: Integer;
+  begin
+    if Vertikal then
+    begin
+      if APaar > 0 then
+      begin
+        x1 := (gChartRasterB[VorherigerPartner(APaar)][0] +
+          gIntWert1311 + gChartRasterB[APaar][0]) div 2;
+        y1 := Partnerspur(APaar);
+      end
+      else
+      begin
+        x1 := gChartRasterB[AElter][0] + gIntWert1311 div 2;
+        y1 := gChartRasterB[AElter][1] + hoehe;
+      end;
+      x2 := gChartRasterB[AKind][0] + gIntWert1311 div 2;
+      y2 := gChartRasterB[AKind][1];
+      achse := (gChartRasterB[AKind][1] -
+        gChartYAbstand div 2);
+      Linie(x1, y1, x1, achse);
+      Linie(x1, achse, x2, achse);
+      Linie(x2, achse, x2, y2);
+    end
+    else
+    begin
+      if APaar > 0 then
+      begin
+        x1 := Partnerspur(APaar);
+        y1 := (gChartRasterB[VorherigerPartner(APaar)][1] +
+          hoehe + gChartRasterB[APaar][1]) div 2;
+      end
+      else
+      begin
+        x1 := gChartRasterB[AElter][0] + gIntWert1311;
+        y1 := gChartRasterB[AElter][1] + hoehe div 2;
+      end;
+      x2 := gChartRasterB[AKind][0];
+      y2 := gChartRasterB[AKind][1] + hoehe div 2;
+      achse := gChartRasterB[AKind][0] - gChartXAbstand div 2;
+      Linie(x1, y1, achse, y1);
+      Linie(achse, y1, achse, y2);
+      Linie(achse, y2, x2, y2);
+    end;
+  end;
+
+begin
+  hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
+  ACanvas.Pen.Color := clBlack;
+  SetLength(anzahlPartner, gIntWert1315);
+  SetLength(rangPartner, gIntWert1315);
+  SetLength(vorgaenger, gIntWert1315);
+  SetLength(letzterPartner, gIntWert1315);
+  for zeile := 1 to gIntWert1315 - 1 do
+  begin
+    haupt := gChartRasterB[zeile][10];
+    if (gChartRasterB[zeile][11] > 0) and Gueltig(haupt) and
+       (gChartRasterB[haupt][5] = gChartRasterB[zeile][5]) then
+    begin
+      vorgaenger[zeile] := letzterPartner[haupt];
+      if vorgaenger[zeile] = 0 then vorgaenger[zeile] := haupt;
+      rangPartner[zeile] := anzahlPartner[haupt];
+      Inc(anzahlPartner[haupt]);
+      letzterPartner[haupt] := zeile;
+    end;
+  end;
+  for zeile := 1 to gIntWert1315 - 1 do
+  begin
+    haupt := gChartRasterB[zeile][10];
+    if (gChartRasterB[zeile][11] > 0) and Gueltig(haupt) and
+       (gChartRasterB[haupt][5] = gChartRasterB[zeile][5]) then
+      Paarlinie(haupt, zeile);
+  end;
+  for zeile := 1 to gIntWert1315 - 1 do
+  begin
+    vater := gChartRasterB[zeile][7];
+    mutter := gChartRasterB[zeile][8];
+    if not Gueltig(vater) then vater := 0;
+    if not Gueltig(mutter) then mutter := 0;
+    partner := 0;
+    if (vater > 0) and (mutter > 0) then
+    begin
+      if (gChartRasterB[vater][11] > 0) and
+         (gChartRasterB[vater][10] = mutter) then
+        partner := vater
+      else if (gChartRasterB[mutter][11] > 0) and
+              (gChartRasterB[mutter][10] = vater) then
+        partner := mutter;
+    end;
+    if partner > 0 then
+      Kindlinie(0, zeile, partner)
+    else
+    begin
+      if vater > 0 then Kindlinie(vater, zeile, 0);
+      if (mutter > 0) and (mutter <> vater) then Kindlinie(mutter, zeile, 0);
+    end;
+  end;
 end;
 
 procedure TForm13.nz1(ACanvas: TCanvas); //0056D6B4
@@ -889,53 +1390,12 @@ begin
   textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056D987-9F
   sub_00563868(textHilf, nameText);                                        //0056D9A5-AB
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056D9BB-D3
-  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;               //0056D9D9-E9 (@LStrCatN)
+  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
   ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056D9F0-2C
     Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
   gIntWert138 := 0;                                               //0056DA31-33
   gIntWert136 := 0;                                               //0056DA38-3A
-  { Child connectors: elbow to the left from the box edge. }
-  zeile := 1;                                                         //0056DA3F
-  while gChartRasterB[zeile][2] > 0 do begin                          //0056DA44-DF01
-    if gChartRasterB[zeile][1] > 0 then begin                         //0056DA49-51
-      if gChartRasterB[zeile][5] < gIntWert1310 then begin           //0056DA57-64 (father block skipped otherwise)
-        if gChartRasterB[zeile][5] > 1 then                           //0056DA6A-75
-          if gChartRasterB[zeile][7] > 0 then                         //0056DA7B-83
-            if gChartRasterB[gChartRasterB[zeile][7]][1] > gChartRasterB[gChartRasterB[zeile][8]][1] then begin //0056DA89-AAA
-              verschiebung := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316; //0056DAB7-C8
-              ACanvas.MoveTo(Round(gChartRasterB[zeile][0] * gNumWert132),      //0056DAB0-0A
-                Round(gNumWert132 * (gChartRasterB[zeile][1] + verschiebung / 2)));
-              ACanvas.LineTo(Round((gChartRasterB[zeile][0] - gChartXAbstand / 2) * gNumWert132), //0056DB0F-A
-                Round(gNumWert132 * (gChartRasterB[zeile][1] + verschiebung / 2)));
-              ACanvas.LineTo(Round((gChartRasterB[zeile][0] - gChartXAbstand / 2) * gNumWert132), //0056DB7C-EC
-                Round(gNumWert132 * (gChartRasterB[gChartRasterB[zeile][7]][1] + verschiebung / 2)));
-              ACanvas.LineTo(Round((gChartRasterB[zeile][0] - gChartXAbstand - 1) * gNumWert132), //0056DBF1-66
-                Round(gNumWert132 * (gChartRasterB[gChartRasterB[zeile][7]][1] + verschiebung / 2)));
-            end;
-      end;
-      { 0056DC6B: the mother connector runs for every zeile (both d5 skips
-        jump straight here). }
-      if (gChartRasterB[zeile][8] > 0) and                                           //0056DC6B-73
-         (gChartRasterB[gChartRasterB[zeile][8]][1] > gChartRasterB[gChartRasterB[zeile][7]][1]) then begin //0056DC79-9A
-        verschiebung := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316; //0056DCAC-BD
-        ACanvas.MoveTo(Round(gChartRasterB[zeile][0] * gNumWert132),        //0056DCA0-FA
-          Round(gNumWert132 * (gChartRasterB[zeile][1] + verschiebung / 2)));
-        ACanvas.LineTo(Round((gChartRasterB[zeile][0] - gChartXAbstand / 2) * gNumWert132), //0056DCFF-67
-          Round(gNumWert132 * (gChartRasterB[zeile][1] + verschiebung / 2)));
-        ACanvas.LineTo(Round((gChartRasterB[zeile][0] - gChartXAbstand / 2) * gNumWert132), //0056DD6C-=DC
-          Round(gNumWert132 * (gChartRasterB[gChartRasterB[zeile][8]][1] + verschiebung / 2)));
-        ACanvas.LineTo(Round((gChartRasterB[zeile][0] - gChartXAbstand - 1) * gNumWert132), //0056DDE1-56
-          Round(gNumWert132 * (gChartRasterB[gChartRasterB[zeile][8]][1] + verschiebung / 2)));
-      end;
-      if gChartRasterB[zeile][11] > 0 then begin                      //0056DE5B-63 (spouse drop line)
-        ACanvas.MoveTo(Round((gChartRasterB[zeile][0] + gIntWert1311 / 2) * gNumWert132), //0056DE69-A6
-          Round(gChartRasterB[zeile][1] * gNumWert132));
-        ACanvas.LineTo(Round((gChartRasterB[zeile][0] + gIntWert1311 / 2) * gNumWert132), //0056DEAB-FB
-          Round((gChartRasterB[zeile][1] - gChartYAbstand - 1) * gNumWert132));
-      end;
-    end;
-    Inc(zeile);                                                       //0056DF00
-  end;
+  ZeichneNachfahrenVerbindungen(ACanvas, False);
   { Extrema, boxes, person text, 20 names, photo. }
   zeile := 1;                                                         //0056DF12
   while gChartRasterB[zeile][2] > 0 do begin                          //0056DF17-E9AB loop
@@ -956,25 +1416,6 @@ begin
           else
             schonVerarbeitet := schonVerarbeitet + ' ID: ' + ChartBShort(zeile, 152)^; //0056E07D-AD (@LStrCatN)
         end;
-      { 0056E0AD-52: father-zeile suffix block; 0056E155-F2: mother-zeile
-        suffix block always follows (both else-chains fall through to
-        the mother block). }
-      if gChartRasterB[zeile][7] > 0 then begin                       //0056E0AD-B8
-        if gChartRasterB[zeile][8] = 0 then                           //0056E0BA-C2
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][7]][12]) + ')' //0056E0C4-F4
-        else if gChartRasterB[gChartRasterB[zeile][7]][12] > 1 then   //0056E103-16
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][7]][12]) + ')'; //0056E118-52
-      end
-      else if gChartRasterB[gChartRasterB[zeile][7]][12] > 1 then     //0056E103-16 (d7 = 0: zeile 0)
-        schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][7]][12]) + ')';
-      if gChartRasterB[zeile][7] = 0 then begin                       //0056E155-6A
-        if gChartRasterB[zeile][8] > 0 then                           //0056E162-6A
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][8]][12]) + ')' //0056E16C-A6
-        else if gChartRasterB[gChartRasterB[zeile][8]][12] > 1 then   //0056E1A8-F2
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][8]][12]) + ')';
-      end
-      else if gChartRasterB[gChartRasterB[zeile][8]][12] > 1 then     //0056E1A8-F2
-        schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][8]][12]) + ')';
       ACanvas.Font.Size := Round(gGrafikSkala * 9) - 1;            //0056E1F7-11
       ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + 2, //0056E216-F
         Round((gChartRasterB[zeile][1] - gIntWert135) * gNumWert132) + 1,
@@ -1007,11 +1448,18 @@ begin
             ChartBAnsi(102 * zeile + 21)^ := Copy(ChartBAnsi(102 * zeile + 21)^, 1, Length(ChartBAnsi(102 * zeile + 21)^) - 1); //0056E44F-72
             ACanvas.Font.Style := [fsBold];                         //0056E477-83
           end;
-        textX := ACanvas.TextWidth(ChartBAnsi(102 * zeile + 18 + slotIndex)^); //0056E488-A3
+        textHilf := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * zeile + 18 + slotIndex)^);
+        textX := ACanvas.TextWidth(textHilf); //0056E488-A3
         textX := Round((gIntWert1311 * gNumWert132 - textX) / 2); //0056E4A3-C4 (fsubrp)
-        ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + textX, //0056E4C7-25
-          Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
-          ChartBAnsi(102 * zeile + 18 + slotIndex)^);
+        if (slotIndex = 0) and (Pos(#1, ChartBAnsi(102 * zeile + 18)^) > 0) then
+          TextOutPersonenname(ACanvas,
+            Round(gChartRasterB[zeile][0] * gNumWert132) + textX,
+            Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
+            ChartBAnsi(102 * zeile + 18)^, [fsBold])
+        else
+          ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + textX, //0056E4C7-25
+            Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
+            textHilf);
         Inc(slotZeile);                                               //0056E791 ([ebp-10])
         Inc(slotIndex);                                                 //0056E794 ([ebp-0C])
       until slotIndex = 20;                                             //0056E79B-F (cmp $14)
@@ -1046,7 +1494,7 @@ begin
             img.Width := Round(img.Picture.Graphic.Width * ratio);  //0056E83F-6B
           end;
           q1 := Round((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //0056E870-9B (shl 2, fdiv 5)
-          q2 := Round(img.Picture.Graphic.Width / img.Height * ((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5)); //0056E8CD-90
+          q2 := Round(img.Width / img.Height * ((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5)); //0056E8CD-90
           aRect := Rect(Round((gChartRasterB[zeile][0] + 4) * gNumWert132),   //ALeft  0056E957-:6F
             Round((gChartRasterB[zeile][1] + 2) * gNumWert132),              //ATop   0056E93C-56
             Round((gChartRasterB[zeile][0] + q2) * gNumWert132),             //ARight 0056E925-38
@@ -1065,12 +1513,7 @@ begin
 end;
 
 procedure TForm13.nz2(ACanvas: TCanvas); //0056EB10
-{ Draws the "Nachfahren" chart variant 2. Copy/title/names/boxes/photo
-  blocks are byte-identical to nz1; differences: the connector loop
-  draws a horizontal marriage line (d7>0 or d8>0) plus an 'W'-only
-  vertical line (gated by zeile > 1, d5 < 330-1 and d9 > 0), and the
-  extrema loop uses gIntWert138 := max(d5) (plain). EBP aliases:
-  [ebp-8] = ACanvas. }
+{ The relationship paths are shared with nz1 and transposed for this view. }
 var
   zeile, verschiebung, textX, slotZeile, slotIndex: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
   nameText, vornameText, textHilf, schonVerarbeitet: AnsiString;         // [ebp-154..]/[ebp-1C]
@@ -1119,38 +1562,12 @@ begin
   textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056EDE3-FB
   sub_00563868(textHilf, nameText);                                        //0056EE01-07
   vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056EE17-2F
-  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;               //0056EE35-40 (@LStrCatN)
+  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
   ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056EE45-83
     Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
   gIntWert138 := 0;                                               //0056EE8D-8F
   gIntWert136 := 0;                                               //0056EE94-96
-  { Marriage line + 'W' drop line. }
-  zeile := 1;                                                         //0056EE9B
-  while gChartRasterB[zeile][2] > 0 do begin                          //0056EEA0-0DD loop
-    if gChartRasterB[zeile][1] > 0 then begin                         //0056EEA5-AD
-      if gChartRasterB[zeile][5] < gIntWert1310 then begin           //0056EEB3-C0
-        if gChartRasterB[zeile][5] > 1 then                           //0056EEC6-D1
-          if (gChartRasterB[zeile][7] > 0) or (gChartRasterB[zeile][8] > 0) then begin //0056EED7-EF fallthrough either way
-            ACanvas.MoveTo(Round((gChartRasterB[zeile][0] + gIntWert1311 / 2) * gNumWert132), //0056EEF5-EF38
-              Round(gChartRasterB[zeile][1] * gNumWert132));
-            ACanvas.LineTo(Round((gChartRasterB[zeile][0] + gIntWert1311 / 2) * gNumWert132), //0056EF3D-8E
-              Round((gChartRasterB[zeile][1] - gChartYAbstand / 2) * gNumWert132));
-          end;
-      end;
-      { 0056EF93: 'W' drop line, only for rows > 1. }
-      if zeile > 1 then                                               //0056EF93-:96
-        if ChartBShort(zeile, 193)^ = 'W' then                        //0056EF9C-B5 (@AStrCmp)
-          if gChartRasterB[zeile][5] < gIntWert1310 - 1 then         //0056EFBB-:CE (dec edx, cmp)
-            if gChartRasterB[zeile][9] > 0 then begin                 //0056EFD4-DF
-              verschiebung := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316; //0056EFE8-F0A
-              ACanvas.MoveTo(Round((gChartRasterB[zeile][0] + gIntWert1311 / 2) * gNumWert132), //0056EFE5-:04F
-                Round(gNumWert132 * (gChartRasterB[zeile][1] + verschiebung)));
-              ACanvas.LineTo(Round((gChartRasterB[zeile][0] + gIntWert1311 / 2) * gNumWert132), //0056F054-CC
-                Round(gNumWert132 * (gChartRasterB[zeile][1] + verschiebung + gChartYAbstand / 2)));
-            end;
-    end;
-    Inc(zeile);                                                       //0056F0D1
-  end;
+  ZeichneNachfahrenVerbindungen(ACanvas, True);
   { Extrema, boxes, person text, 20 names, photo. }
   zeile := 1;                                                         //0056F0E3
   ACanvas.Pen.Color := 0;                                           //0056F0E8-F0
@@ -1172,24 +1589,6 @@ begin
           else
             schonVerarbeitet := schonVerarbeitet + ' ID: ' + ChartBShort(zeile, 152)^; //0056F805-30 (@LStrCatN)
         end;
-      { 0056F835-52: father-zeile suffix block; 0056F8DD-7A: mother-zeile
-        suffix block always follows. }
-      if gChartRasterB[zeile][7] > 0 then begin                       //0056F835-40
-        if gChartRasterB[zeile][8] = 0 then                           //0056F842-4A
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][7]][12]) + ')' //0056F84C-89
-        else if gChartRasterB[gChartRasterB[zeile][7]][12] > 1 then   //0056F88B-9E
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][7]][12]) + ')'; //0056F8A0-D8
-      end
-      else if gChartRasterB[gChartRasterB[zeile][7]][12] > 1 then     //0056F88B-9E (d7 = 0: zeile 0)
-        schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][7]][12]) + ')';
-      if gChartRasterB[zeile][7] = 0 then begin                       //0056F8DD-E8
-        if gChartRasterB[zeile][8] > 0 then                           //0056F8EA-F2
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][8]][12]) + ')' //0056F8F4-2E
-        else if gChartRasterB[gChartRasterB[zeile][8]][12] > 1 then   //0056F930-40
-          schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][8]][12]) + ')';
-      end
-      else if gChartRasterB[gChartRasterB[zeile][8]][12] > 1 then     //0056F930-40
-        schonVerarbeitet := schonVerarbeitet + ' (' + IntToStr(gChartRasterB[gChartRasterB[zeile][8]][12]) + ')';
       ACanvas.Font.Size := Round(gGrafikSkala * 9) - 1;            //0056F97F-9F
       ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + 2, //0056F99E-E7
         Round((gChartRasterB[zeile][1] - gIntWert135) * gNumWert132) + 1,
@@ -1222,11 +1621,18 @@ begin
             ChartBAnsi(102 * zeile + 21)^ := Copy(ChartBAnsi(102 * zeile + 21)^, 1, Length(ChartBAnsi(102 * zeile + 21)^) - 1); //0056FBD7-FA
             ACanvas.Font.Style := [fsBold];                         //0056FBFF-:0B
           end;
-        textX := ACanvas.TextWidth(ChartBAnsi(102 * zeile + 18 + slotIndex)^); //0056FC10-25
+        textHilf := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * zeile + 18 + slotIndex)^);
+        textX := ACanvas.TextWidth(textHilf); //0056FC10-25
         textX := Round((gIntWert1311 * gNumWert132 - textX) / 2); //0056FC2B-4C (fsubrp)
-        ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + textX, //0056FC4F-AB
-          Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
-          ChartBAnsi(102 * zeile + 18 + slotIndex)^);
+        if (slotIndex = 0) and (Pos(#1, ChartBAnsi(102 * zeile + 18)^) > 0) then
+          TextOutPersonenname(ACanvas,
+            Round(gChartRasterB[zeile][0] * gNumWert132) + textX,
+            Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
+            ChartBAnsi(102 * zeile + 18)^, [fsBold])
+        else
+          ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + textX, //0056FC4F-AB
+            Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
+            textHilf);
         Inc(slotZeile);                                               //0056FF19 ([ebp-10])
         Inc(slotIndex);                                                 //0056FF1C ([ebp-0C])
       until slotIndex = 20;                                             //0056FF23-7 (cmp $14)
@@ -1261,7 +1667,7 @@ begin
             img.Width := Round(img.Picture.Graphic.Width * ratio);  //0056FFC7-F3
           end;
           q1 := Round((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //0056FFF8-23 (shl 2, fdiv 5)
-          q2 := Round(img.Picture.Graphic.Width / img.Height * ((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5)); //00570055-85
+          q2 := Round(img.Width / img.Height * ((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5)); //00570055-85
           aRect := Rect(Round((gChartRasterB[zeile][0] + 4) * gNumWert132),   //ALeft  005700DF-:F7
             Round((gChartRasterB[zeile][1] + 2) * gNumWert132),              //ATop   005700C1-E
             Round((gChartRasterB[zeile][0] + q2) * gNumWert132),             //ARight 005700AD-C0
@@ -1334,14 +1740,13 @@ begin
         end;
       end;
     end;
-    Inc(schiebIndex);                                         //0056861E
     Dec(quellIndex);                                         //0056861F
   end;
 end;
 
 procedure TForm13.schieb_vm;
 var
-  anzahlDurchlaeufe, schiebIndex, zeilenIndex, zeilenBasis, zellWert, zielIndex: Integer;
+  anzahlDurchlaeufe, schiebIndex, zeilenIndex, zellWert, zielIndex: Integer;
 begin
   { 0056862C: like schieb_vm1, but the outer count is 011AE328-1 and
     the row dword[0] ([zeilenBasis-0C]) is shifted instead of dword[1]. }
@@ -1381,7 +1786,6 @@ begin
         end;
       end;
     end;
-    Inc(schiebIndex);                                         //005686E1
     Dec(anzahlDurchlaeufe);                                         //005686E2
   end;
 end;
@@ -1412,7 +1816,7 @@ begin
     width, [esp] = Self. }
   gIntWert1314 := Round(gGrafikSkala * 45);                       //0056C0E7-F8
   gIntWert1313 := 30;                                              //0056C0FD
-  gChartXAbstand := Round(gGrafikSkala * 30);                       //0056C107
+  gChartXAbstand := Round(gGrafikSkala * 90);
   gChartYAbstand := Round(gGrafikSkala * 20);                       //0056C11D
   gIntWert1311 := Round(gGrafikSkala * 120) + gIntWert1312;      //0056C133-4A
   Screen.Cursor := crHourGlass;                                     //0056C14F-5A
@@ -1694,6 +2098,9 @@ begin
     end;
   end;
 
+  OrdneNachfahren(False);
+  gIntWert137 := 0;
+  gIntWert138 := 0;
   { 0056C9D0-CA22: track the maximal x/d1 column in gIntWert137 and
     gIntWert138. }
   zeile := 1;
@@ -1716,10 +2123,134 @@ end;
 procedure TForm13.Nach_erm;
 var
   startNr, zeilenIndex, zaehler, blockIndex, personenNummer, personIndex, startIndex: Integer;
-  spaltenWert, colx, ardy, rowMark: Integer;
-  marke: Integer;
+  spaltenWert, colx, ardy, rowMark, hauptZeile: Integer;
   chain, nextChain, markers: AnsiString;
   textHilf, textHilf2: AnsiString;
+  kindNummerText: AnsiString;
+
+  procedure DirekteKinderHinzufuegen(AParentNummer: Integer;
+    var AChain: AnsiString);
+  var
+    geschlecht, kinderIndex: AnsiString;
+    kindNummer: Integer;
+  begin
+    { The original follows children inside each MRG partner block. Preserve
+      that path, but also collect the direct father/mother foreign-key links:
+      a person can have recorded children without a corresponding MRG row. }
+    DataModule2.tblPersonen7.IndexName := '';
+    if not DataModule2.tblPersonen7.FindKey([AParentNummer]) then
+      Exit;
+    geschlecht := UpperCase(DataModule2.tblPersonen7Geschlecht.AsString);
+    if geschlecht = 'M' then
+      kinderIndex := 'vat'
+    else if geschlecht = 'W' then
+      kinderIndex := 'mut'
+    else
+      Exit;
+
+    DataModule2.tblPersonen7.IndexName := kinderIndex;
+    if not DataModule2.tblPersonen7.FindKey([AParentNummer]) then
+    begin
+      DataModule2.tblPersonen7.IndexName := '';
+      Exit;
+    end;
+    while not DataModule2.tblPersonen7.Eof do
+    begin
+      if (geschlecht = 'M') and
+         (DataModule2.tblPersonen7Vater.AsInteger <> AParentNummer) then
+        Break;
+      if (geschlecht = 'W') and
+         (DataModule2.tblPersonen7Mutter.AsInteger <> AParentNummer) then
+        Break;
+
+      kindNummer := DataModule2.tblPersonen7Nummer.AsInteger;
+      sub_005637C4(kindNummer, kindNummerText);
+      if (kindNummer > 0) and (Pos(kindNummerText, AChain) = 0) then
+        AChain := AChain + kindNummerText;
+      DataModule2.tblPersonen7.Next;
+    end;
+    { Keep the table on the parent before the caller's spouse check and the
+      second BFS phase. The original spouse walk restored this cursor via a
+      VCL virtual that is absent from the recovered DMT, so an additional
+      child scan must restore explicitly as well. }
+    DataModule2.tblPersonen7.IndexName := '';
+    DataModule2.tblPersonen7.FindKey([AParentNummer]);
+  end;
+
+  procedure ElternzeilenAufloesen;
+  var
+    kind, zeile, partner, vater, mutter, vaterZeile, mutterZeile,
+      vaterTreffer, mutterTreffer, paarTreffer, paarVater, paarMutter: Integer;
+  begin
+    for kind := 1 to gIntWert1315 - 1 do
+    begin
+      vater := gChartRasterA[kind][7];
+      mutter := gChartRasterA[kind][8];
+      vaterZeile := 0;
+      mutterZeile := 0;
+      vaterTreffer := 0;
+      mutterTreffer := 0;
+      paarTreffer := 0;
+      paarVater := 0;
+      paarMutter := 0;
+      if (vater > 0) or (mutter > 0) then
+        for zeile := 1 to gIntWert1315 - 1 do
+          if (gChartRasterA[zeile][3] > 0) and
+             (gChartRasterA[zeile][5] = gChartRasterA[kind][5] - 1) then
+          begin
+            if (vater > 0) and (gChartRasterA[zeile][3] = vater) then
+            begin
+              Inc(vaterTreffer);
+              vaterZeile := zeile;
+            end;
+            if (mutter > 0) and (gChartRasterA[zeile][3] = mutter) then
+            begin
+              Inc(mutterTreffer);
+              mutterZeile := zeile;
+            end;
+            partner := gChartRasterA[zeile][10];
+            if (vater > 0) and (mutter > 0) and (vater <> mutter) and
+               (gChartRasterA[zeile][11] > 0) and (partner > 0) and
+               (partner < gIntWert1315) and
+               (gChartRasterA[partner][5] = gChartRasterA[zeile][5]) then
+            begin
+              if (gChartRasterA[partner][3] = vater) and
+                 (gChartRasterA[zeile][3] = mutter) then
+              begin
+                Inc(paarTreffer);
+                paarVater := partner;
+                paarMutter := zeile;
+              end
+              else if (gChartRasterA[partner][3] = mutter) and
+                      (gChartRasterA[zeile][3] = vater) then
+              begin
+                Inc(paarTreffer);
+                paarVater := zeile;
+                paarMutter := partner;
+              end;
+            end;
+          end;
+      if paarTreffer = 1 then
+      begin
+        vaterZeile := paarVater;
+        mutterZeile := paarMutter;
+      end
+      else if paarTreffer > 1 then
+      begin
+        vaterZeile := 0;
+        mutterZeile := 0;
+      end
+      else
+      begin
+        if vaterTreffer <> 1 then vaterZeile := 0;
+        if mutterTreffer <> 1 then mutterZeile := 0;
+      end;
+      gChartRasterA[kind][7] := vaterZeile;
+      gChartRasterA[kind][8] := mutterZeile;
+      ChartAShort(kind, 316)^ := '*';
+      ChartAShort(kind, 318)^ := '*';
+    end;
+  end;
 begin
   { 0056A970: Nachfahren-Ermittlung. Fills chart grid A and the x/y
     column arrays gArrWert13/gArrWert132 per person; the flat
@@ -1735,6 +2266,8 @@ begin
   { 0056A99D-AA12: scale/margin setup }
   Screen.Cursor := crHourGlass;                                     //0056A9A4
   gNumWert132 := 0;                                               //0056A9AD-BF
+  gIntWert1321 := 0;
+  gIntWert1322 := 0;
   gChartXAbstand := Round(gGrafikSkala * 20);                       //0056A9C8-9F
   gChartYAbstand := Round(gGrafikSkala * 30);                       //0056A9DE-EF
   gIntWert1315 := 0;                                               //0056A9F4
@@ -1845,11 +2378,9 @@ begin
               sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf2); //0056AEF6-F0C
               markers := markers + textHilf2 + '*';                      //0056AEF9-24
             end;
-            marke := -1;  //0056AF29-39: v150 GetBookmark = or eax,-1;ret
             DataModule2.tblPersonen7.IndexName := '';                       //0056AF3C-46
             DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]); //0056AF4B-6C
             // 0056AF7E: v1A0 GotoBookmark = bare ret (no-op)
-            marke := -1;  //0056AF84-94: v150 again
             if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then //0056AF97-C6
             begin
               DataModule2.tblPersonen7.IndexName := 'vat';                  //0056AFD9
@@ -1937,6 +2468,8 @@ begin
             DataModule2.tblEhen4.Next;                                  //0056B417-1F
           end;  // while Table18
         end;    // FindKey([personenNummer])
+        if gIntWert1310 < gIntWert132 then
+          DirekteKinderHinzufuegen(personenNummer, nextChain);
         Inc(blockIndex);                                               //0056B44B
         Dec(zaehler);                                                    //0056B44E
       end;
@@ -1965,6 +2498,7 @@ begin
       while zaehler > 0 do                                               //0056BE1E-21
       begin
         personenNummer := StrToInt(Copy(chain, 6 * (blockIndex - 1) + 1, 6));    //0056B519-44
+        hauptZeile := zeilenIndex;
         DataModule2.tblPersonen7.FindKey([personenNummer]);                         //0056B547-63
         SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                           //0056B563-66
         SetChartAFlat(102 * zeilenIndex + 3, DataModule2.tblPersonen7Nummer.AsInteger); //0056B56D-7A
@@ -2013,16 +2547,20 @@ begin
             Inc(personIndex);                                               //0056B7DF
             sub_005637C4(DataModule2.tblEhen4Epnum.AsInteger, textHilf);  //0056B7E2-F5
             chain := chain + textHilf;                                   //0056B7FA-03
-            marke := -1;  //0056B808-18: v150 GetBookmark
             DataModule2.tblPersonen7.IndexName := '';                     //0056B81B-25
-            DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]); //0056B82A-B49
+            if not DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen4Epnum.AsInteger]) then
+            begin
+              DataModule2.tblEhen4.Next;
+              Continue;
+            end;
             SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                       //0056B850-53
             SetChartAFlat(102 * zeilenIndex + 3, DataModule2.tblPersonen7Nummer.AsInteger); //0056B85A-67
             ChartAShort(zeilenIndex, 193)^ := Copy(UpperCase(DataModule2.tblPersonen7Geschlecht.AsString), 1, 40); //0056B86E-87D
             SetChartAFlat(102 * zeilenIndex + 7, 0);                         //0056B8BC-BE
             SetChartAFlat(102 * zeilenIndex + 8, 0);                         //0056B8C5-C7
             ChartAShort(zeilenIndex, 152)^ := Copy(DataModule2.tblPersonen7IDNR.AsString, 1, 40); //0056B8CE-F06
-            SetChartAFlat(102 * zeilenIndex + 10, ChartAFlat(102 * (zeilenIndex - 1) + 3)); //0056B90B-12 (d3 of the partner row zeilenIndex-1)
+            SetChartAFlat(102 * zeilenIndex + 10, hauptZeile);
+            ChartAShort(zeilenIndex, 320)^ := '*';
             SetChartAFlat(102 * zeilenIndex + 11, DataModule2.tblEhen4Nummer.AsInteger); //0056B919-26
             SetChartAFlat(102 * zeilenIndex + 12, personIndex);                     //0056B92D-30
             if gModus = 'Nachgr1' then                        //0056B937-48
@@ -2060,7 +2598,6 @@ begin
             if colx > gIntWert136 then                             //0056BAE8-96
               gIntWert136 := colx;                                 //0056BAF3
             // 0056BB03: v1A0 GotoBookmark(marke) = no-op
-            marke := -1;  //0056BB0E-1E: v150 GetBookmark
             if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then //0056BB21-50
             begin
               DataModule2.tblPersonen7.IndexName := 'vat';                 //0056BB5B
@@ -2116,6 +2653,8 @@ begin
             DataModule2.tblEhen4.Next;                                 //0056BDE7
           end;  // while Table18
         end;    // FindKey([personenNummer])
+        if gIntWert1310 < gIntWert132 then
+          DirekteKinderHinzufuegen(personenNummer, nextChain);
         Inc(blockIndex);                                               //0056BE1B
         Dec(zaehler);                                                    //0056BE1E
       end;
@@ -2126,6 +2665,8 @@ begin
     colx := 1;                                                       //0056BE40
     gIntWert1315 := zeilenIndex;                                            //0056BE47
   end;                                                               //0056BE4D-58
+
+  ElternzeilenAufloesen;
 
   { Phase 3 (0056BE5E-BF24): tail bookkeeping }
   Screen.Cursor := crDefault;                                        //0056BE5E-67
@@ -2278,6 +2819,8 @@ var
   DrawUsedY: Integer;    //005733E3 [ebp-14]
   DrawStep: Integer;     //005733E6 [ebp-18]
   DrawFlag: Boolean;     //005736D8 [ebp-1]
+  pdfPfad: string;       { vom SaveDialog gewaehlter PDF-Zielpfad }
+  pdfDialog: TSaveDialog;
 
   procedure WritePage; //0057316C (verschachtelt), [ebp+8] = sbtPDF-Kontext
   var
@@ -2325,12 +2868,23 @@ begin
     0.63-Faktor (Zoom), bereiten den PDF-Drucker je nach Aufrufmodus
     vor und fertig die Seite(n) in pdfDrucker.Canvas. Danach Zoom
     zuruecksetzen und Form13.Refresh. }
+  { Der PDF-Export fragt jetzt vor dem Zeichnen nach dem Zielpfad. Der
+    Vorschlag entspricht dem bisherigen festen Namen des jeweiligen Modus. }
+  pdfDialog := TSaveDialog.Create(nil);
+  try
+    pdfPfad := PdfZielPfad(DialogDienst, pdfDialog,
+      PdfVorschlagDateiname(gModus));
+  finally
+    pdfDialog.Free;
+  end;
+  if pdfPfad = '' then
+    Exit;
   gIntWert137 := 0;
   ZoomSave := gGrafikSkala;
   if gModus = 'Vorgr1' then                     //00573480-91
   begin
     gGrafikSkala := 0.63;                              //00573493
-    pdfDrucker.Filename := 'VGr1.pdf';               //005734B0
+    pdfDrucker.Filename := pdfPfad;                  //005734B0
     vr1;                                                //005734C8
     PageTotal := (gIntWert137 + 1) *                  //005734CD-F8
       (gIntWert1322 * gIntWert135 + gChartYAbstand +
@@ -2339,7 +2893,7 @@ begin
   else if gModus = 'Vorgr2' then                //00573502-13
   begin
     gGrafikSkala := 0.63;                              //00573515
-    pdfDrucker.Filename := 'VGr2.pdf';               //00573532
+    pdfDrucker.Filename := pdfPfad;                  //00573532
     Vr2;                                                //0057354A
     PageTotal := (gIntWert1322 * gIntWert135 +       //0057354F-78
       gChartYAbstand + gIntWert135 + gIntWert1316) *
@@ -2348,7 +2902,7 @@ begin
   else if gModus = 'Nachgr1' then               //00573580-91
   begin
     gGrafikSkala := 0.63;                              //00573593
-    pdfDrucker.Filename := 'NGr1.pdf';               //005735B0
+    pdfDrucker.Filename := pdfPfad;                  //005735B0
     nr1;                                                //005735C8
     PageTotal := (gIntWert137 + 1) *                  //005735CD-F8
       (gIntWert1322 * gIntWert135 + gChartYAbstand +
@@ -2357,7 +2911,7 @@ begin
   else if gModus = 'Nachgr2' then               //005735FF-10
   begin
     gGrafikSkala := 0.63;                              //00573612
-    pdfDrucker.Filename := 'NGr2.pdf';               //0057362F
+    pdfDrucker.Filename := pdfPfad;                  //0057362F
     nr2;                                                //00573647
     PageTotal := (gIntWert1322 * gIntWert135 +       //0057364C-75
       gChartYAbstand + gIntWert135 + gIntWert1316) *
@@ -2584,7 +3138,6 @@ begin
   else if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then //0057258C-D5
     s := s + ' ~ ' + DataModule2.tblPersonenTaufjahr.AsString; //005725AD-D0
   s := s + ' [DS: ' + IntToStr(curNum) + ']';          //005725D5-F8
-  eli := curNum;                                       //005725FD (esi copy)
   // [ebp-10] AnsiString is cleared, never read: omitted.
   if gIntWert14 = 0 then                            //00572608-0F
     Exit;
@@ -2839,7 +3392,7 @@ end;
 
 procedure TForm13.memein(AValue: Integer);
 var
-  relPrefix, conn: string;
+  conn: ShortString;
   berufText, text1, text2, zeile: AnsiString;
 begin
   { 00566220: fills memNotizen with the current Table17 person'text1 data lines
@@ -2847,21 +3400,15 @@ begin
     spouse whose number equals AValue, walking Table18 by index 'num'.
     EBP aliases as in the listing; field offsets mapped in Unit2. }
   memNotizen.Clear;                                      //0056624C-54
-  relPrefix := '';                                  //0056625E [ebp-10]:ShortStr
-  if gIntWert126 = 1 then                         //0056625E-65
-  begin
-    text1 := DataModule2.tblPersonen7Religion.AsString;      //00566267-74
-    if text1 <> '' then                                 //00566277-7B
-    begin
-      text1 := text1 + ', ';                                //0056627D-9C (Cat3)
-      relPrefix := Copy(text1, 1, 5);                   //005662A6-B7 +PStrNCpy 5
-    end;
-  end;
   berufText := '';                                      //005662CC-D4 [ebp-14]
-  text1 := DataModule2.tblPersonen7Name.AsString +           //005662D4-E7
-       ' ' +                                        //005662ED
-       DataModule2.tblPersonen7Vornamen.AsString +       //005662F2-67
-       relPrefix;                                   //00566268? [ebp-130]
+  if gIntWert126 = 1 then
+    text1 := TForm13ViewModel.NameMitBekenntnis(
+      DataModule2.tblPersonen7Name.AsString,
+      DataModule2.tblPersonen7Religion.AsString,
+      DataModule2.tblPersonen7Vornamen.AsString)
+  else
+    text1 := DataModule2.tblPersonen7Name.AsString + ' ' +
+      DataModule2.tblPersonen7Vornamen.AsString;
   memNotizen.Lines.Add(text1);                               //0056632F-43
   if gIntWert124 = 1 then                         //00566346-4D
   begin
@@ -2938,7 +3485,7 @@ begin
       DataModule2.tblEhen4.IndexName := 'num';       //00566915-22
       DataModule2.tblEhen4.First;                    //0056692F
       if DataModule2.tblEhen4.FindKey([              //00566934-5E
-           DataModule2.tblPersonen7Nummer.AsInteger]) then
+            DataModule2.tblPersonen7Nummer.AsInteger]) then
       begin
         memNotizen.Lines.Add('--------');                //0056696B-7C
         while (not DataModule2.tblEhen4.Eof) and     //00566DEA-99 head/rec
@@ -3093,7 +3640,6 @@ begin
   gIntWert1321 := 0;                               //0056761A-1C
   maxBreite := Round(AVal1 * gNumWert132);            //00567624-34 [ebp-1C]
   slotIndex := 0;                                       //00567639 [ebp-10]
-  textRest := 0;                                       //0056763E [ebp-14]
   for i := 0 to memNotizen.Lines.Count - 1 do            //0056764F-70 [ebp-0C]
   begin
     line := memNotizen.Lines[i];                         //00567677-8E [ebp-8]
@@ -3217,12 +3763,14 @@ begin
   if gSuchZaehler = 1 then                              //00567A71-78
     Inc(gIntWert1311, $A);                              //00567A7A
   pufferZeigerA := PChar(@gChartRasterA) + $1A0;                    //00567A81-86
-  pufferZeigerC := PChar(@gObjWert133[0][2]);                     //00567A8B-8B: C starts at the row marker
+  pufferZeigerC := PChar(@gObjWert133[0]);                        //00567A8B-8B
   pufferZeigerB := PChar(@gChartRasterB) + $1A0;                    //00567A92
-  for temporaerWert := 1 to $2710 do                                 //00567A81-2C
+  for temporaerWert := 0 to 9999 do                               //00567A81-2C
   begin
     PInteger(pufferZeigerA)^ := 0;                                  //00567A99 [ebx]
     PInteger(pufferZeigerC)^ := 0;                                  //00567AA0 [eax]
+    PInteger(pufferZeigerC + 4)^ := 0;
+    PInteger(pufferZeigerC + 8)^ := 0;
     PInteger(pufferZeigerB)^ := 0;                                  //00567AA4 [spaltenIndex]
     PInteger(pufferZeigerA + 4)^ := 0;                              //00567AA8 [ebx+4]
     PInteger(pufferZeigerB + 4)^ := 0;                              //00567AAD [spaltenIndex+4]
@@ -3233,10 +3781,8 @@ begin
     PInteger(pufferZeigerA + $20)^ := 0;                            //00567ACD [ebx+20]
     PInteger(pufferZeigerB + $20)^ := 0;                            //00567AD3 [spaltenIndex+20]
     PInteger(pufferZeigerA - 8)^ := 0;                              //00567AD8 [ebx-8]
-    PInteger(pufferZeigerC - 8)^ := 0;                              //00567ADF [eax-8]
     PInteger(pufferZeigerB - 8)^ := 0;                              //00567AE5 [spaltenIndex-8]
     PInteger(pufferZeigerA - 4)^ := 0;                              //00567AEA [ebx-4]
-    PInteger(pufferZeigerC - 4)^ := 0;                              //00567AF2 [eax-4]
     PInteger(pufferZeigerB - 4)^ := 0;                              //00567AF7 [spaltenIndex-4]
     PInteger(pufferZeigerA + $14)^ := 0;                            //00567AFC [ebx+14]
     PInteger(pufferZeigerB + $14)^ := 0;                            //00567B01 [spaltenIndex+14]
@@ -3264,8 +3810,8 @@ begin
   spaltenIndex := 0;                                              //00567BE9
   gIntWert1315 := 0;                                    //00567BED
   kette28 := '';                                           //00567BF2-F5
-  while (zeilenIndex < High(gChartRasterA)) and
-        (zeilenIndex < Power(2.0, gIntWert132)) do             //005681A0-C9
+  while (zeilenIndex < 10000) and
+        (Power(2.0, gIntWert132) > zeilenIndex) do               //005681A0-C9
   begin
     sv := DataModule2.tblPersonen7IDNR.AsString;              //00567BFF-C2 [9D0]
     if Length(sv) > 28 then SetLength(sv, 28);           //00567C3F PStrNCpy 28
@@ -3290,7 +3836,7 @@ begin
       if Pos(textPuffer, kette28) = 0 then                       //00567D1D-2D
       begin
         sub_005637C4(personenWert, puffer154);                        //00567D44-4A [-154]
-          kette28 := kette28 + puffer154 + '*';                  //00567D4F-62 CatN3
+        kette28 := kette28 + puffer154 + '*';                  //00567D4F-62 CatN3
       end;
       Inc(gIntWert1315);                                //00567D67
       wertVater := DataModule2.tblPersonen7Vater.AsInteger;          //00567D70-7F [948]
@@ -3309,16 +3855,16 @@ begin
       if gModus = 'Vorgr1' then                   //00567E32-43
       begin
         SetChartAFlat(102 * zeilenIndex + 1, spaltenIndex);                //00567E45 [11AE1C8]
-        gObjWert133[zeilenIndex - 1][1] := spaltenIndex;                 //00567E4C [1592348]
+        gObjWert133[102 * (zeilenIndex - 1) + 1] := spaltenIndex; //00567E4C [1592348]
         SetChartAFlat(102 * zeilenIndex, gIntWert1310 + 2);               //00567E53-5B [11AE1C4]
-        gObjWert133[zeilenIndex - 1][0] := gIntWert1310 + 2;            //00567E62 [1592344]
+        gObjWert133[102 * (zeilenIndex - 1)] := gIntWert1310 + 2; //00567E62 [1592344]
       end;
       if gModus = 'Vorgr2' then                    //00567E69-7A
       begin
         SetChartAFlat(102 * zeilenIndex, spaltenIndex);                     //00567E7C [11AE1C4]
-        gObjWert133[zeilenIndex - 1][0] := spaltenIndex;                 //00567E83 [1592344]
+        gObjWert133[102 * (zeilenIndex - 1)] := spaltenIndex;     //00567E83 [1592344]
         SetChartAFlat(102 * zeilenIndex + 1, gIntWert132 - gIntWert1310 + 1);  //00567E8A-96 [11AE1C8]
-        gObjWert133[zeilenIndex - 1][1] := gIntWert132 - gIntWert1310 + 1; //00567E9D [1592348]
+        gObjWert133[102 * (zeilenIndex - 1) + 1] := gIntWert132 - gIntWert1310 + 1; //00567E9D [1592348]
       end;
       berechneterWert := wertVater + summeGeneration;                                   //00567EB6-C1 [-168]
       summeGeneration := wertMutter + berechneterWert;                                   //00567EDA-63 [-10]
@@ -3335,7 +3881,7 @@ begin
     end;
     SetChartAFlat(102 * zeilenIndex + 5, gIntWert1310);           //00567FAA-F6 [11AE1D8]
     SetChartAFlat(102 * zeilenIndex + 2, zeilenIndex);                     //00567FB6 [11AE1CC]
-    gObjWert133[zeilenIndex - 1][2] := zeilenIndex;                      //00567FBD [159234C]
+    gObjWert133[102 * (zeilenIndex - 1) + 2] := zeilenIndex;     //00567FBD [159234C]
     sv := DataModule2.tblPersonen7IDNR.AsString;               //00567FC4-ED
     if Length(sv) > 28 then SetLength(sv, 28);            //00568001 28
     ChartAShort(zeilenIndex, $98)^ := sv;                         //00567FF2
@@ -3404,6 +3950,8 @@ begin
             (ChartAFlat(102 * zeilenIndex + 5) <= gIntWert139) do  //005683BC-CC
       begin
         SetChartAFlat(102 * zeilenIndex + 1, ChartAFlat(102 * zeilenIndex + 1) + gIntWert1310 - gIntWert132);  //00568380-93
+        gObjWert133[102 * (zeilenIndex - 1) + 1] :=
+          ChartAFlat(102 * zeilenIndex + 1);
         if ChartAFlat(102 * zeilenIndex + 1) > gIntWert138 then  //0056839A-AA
           gIntWert138 := ChartAFlat(102 * zeilenIndex + 1);      //005683AC-B6
         Inc(zeilenIndex);                                          //005683BB
@@ -3448,11 +3996,19 @@ begin
   //00570294: Tabellen oeffnen, Skaliermasse setzen und je nach
   //Aufrufmodus (gModus) das Bild vorbereiten.
   gIntWert1325 := 0;
+  gNumWert132 := 1.0;
+  gStrWert13 := 'Arial';
   FGrafikBereit := False;
   btnSymmetrie.Visible := False;
   DataModule2.tblPersonen7.Open;
   DataModule2.tblPersonen7.IndexName := '';
   DataModule2.tblEhen4.Open;
+  { Relationships are built from Table1/Table17 using the current table
+    cursor. Re-select the displayed record after options/filter handling so
+    every chart mode starts from the same person. }
+  if (Form1.AngezeigtePersonNummer > 0) and
+     (Form1.AngezeigtePersonNummer <> DataModule2.tblPersonenNummer.AsInteger) then
+    DataModule2.tblPersonen.FindKey([Form1.AngezeigtePersonNummer]);
   DataModule2.tblPersonenNummer.Value; //05702F3: Feldzugriff ohne Verwertung des Ergebnisses
   gIntWert133 := 0;
   gIntWert134 := 0;
@@ -3552,13 +4108,12 @@ end;
 procedure TForm13.vr1;
 var
   i, row, zwischenWert, textX, textY: Integer;
-  byteFlag: Byte;
   fScale: Extended;
   tmp: AnsiString;
 begin
   { 00570D1C: the "Vorgeneration 1" variant of Vr2 (0056904C). Same
     skeleton - canvas/font metrics, per-row memein/zerleg fill of grid
-    A, 10000-row grid C copy, sub_00568FD4 scan, scrollbar setup - but
+    A, 10000-row grid C copy, horizontal layout, scrollbar setup - but
     the metric constants are swapped/shuffled: gChartXAbstand = 30 and
     gChartYAbstand = 20 (Vr2: 20/30). The bitmap scale gObjTextWert13
     gate and the printer branch (fScale = 0x4001.. mantissa C0 -> 7.0)
@@ -3612,14 +4167,13 @@ begin
       ChartAAnsi(102 * row + 18 + i)^ := '';        //00570F98-F8
     end;
     textX := gChartRasterA[row][3];                 //00570FB1-F5 [ebp-14]
-    byteFlag := 0;                                  //00570FBF [ebp-10]
     DataModule2.tblPersonen7.FindKey([textX]);           //00570FC3-D5
     memein(gChartRasterA[row - 1][3]);              //00570FDA-E4
     zerleg(gIntWert1311, gIntWert135,            //00570FE9-FFE
       gObjTextWert13);
     ChartAAnsi(102 * row + 18)^ :=                  //00571003-10
       ChartSlotAnsi(0)^;
-    for i := 0 to 12 do                             //00571015-4D edi=13
+    for i := 0 to 18 do                             //00571015-4D edi=13
     begin
       tmp := Trim(ChartSlotAnsi(i + 1)^);           //00571024-29 [ebp-18]
       if Length(tmp) > 0 then                       //0057102E-32 (jbe)
@@ -3633,14 +4187,14 @@ begin
        gIntWert135) * 4 / 5);
   for row := 1 to 10000 do                          //00571097-C7
   begin
-    zwischenWert := gObjWert133[row - 1][2];              //005710A8-AA
+    zwischenWert := gObjWert133[102 * (row - 1) + 2];      //005710A8-AA
     SetChartAFlat(102 * row + 2, zwischenWert);             //005710AA-edx? [ebx]
-    zwischenWert := gObjWert133[row - 1][0];              //005710AC-AF [esi-8]
+    zwischenWert := gObjWert133[102 * (row - 1)];         //005710AC-AF [esi-8]
     SetChartAFlat(102 * row, zwischenWert);                 //005710AF-B5
-    zwischenWert := gObjWert133[row - 1][1];              //005710B2-B5 [esi-4]
+    zwischenWert := gObjWert133[102 * (row - 1) + 1];     //005710B2-B5 [esi-4]
     SetChartAFlat(102 * row + 1, zwischenWert);             //005710B5-9C
   end;
-  sub_00568FD4;                                     //005710C9
+  OrdneHorizontaleVorfahren;
   row := 1;                                         //005710CE [ebp-8]
   gIntWert137 := 0;                               //005710D5-D7
   while gChartRasterA[row][2] > 0 do                //005710DC-40C
@@ -3673,8 +4227,8 @@ procedure TForm13.vz1(AValue: TCanvas); //005711D4
   -0D7â†’ShortString@193, -100â†’@152, -56â†’@322, -150â†’ptrs@72).
   Differences vs vz2: scroll offsets are zeroed first and only loaded
   when the canvases match; no 'W' drop line and no above-box connector;
-  child lines are orthogonal 3-segment connectors from the box's right
-  edge (B0+334, [ebp-68]) via B0+334+118/2; the extrema are swapped:
+  ancestor lines are orthogonal 3-segment connectors from the box's right
+  edge to the left edge of each parent; the extrema are swapped:
   gIntWert138 = max (B1-33C+368) div (37C*318+114+318+348) and
   gIntWert136 = plain max of B5. EBP aliases: [ebp-8] = AValue. }
 var
@@ -3695,7 +4249,8 @@ begin
     into AValue using the grid-B copy of grid A. }
   Screen.Cursor := crHourGlass;                                     //0057120E-19
   pntGrafik.Canvas.Brush.Color := $FFFFFF;                          //0057121E-35
-  pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height)); //0057123A-60
+  if AValue = pntGrafik.Canvas then
+    AValue.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height)); //0057123A-60
   gIntWert1319 := 0;                                               //00571265-67
   gIntWert1320 := 0;                                               //0057126C-6E
   if pntGrafik.Canvas = AValue then begin                           //00571273-85
@@ -3704,6 +4259,11 @@ begin
   end;
   { Copy grid A -> grid B (identical to vz2's build loop). }
   row := 1;                                                         //005712AF
+  if AValue <> pntGrafik.Canvas then
+  begin
+    gIntWert1319 := 0;
+    gIntWert1320 := 0;
+  end;
   while gChartRasterA[row][2] > 0 do begin                          //005712B4-:418 (jmp 005712B4 -> 0057140C)
     gChartRasterB[row][2] := gChartRasterA[row][2];                 //005712B9-C3
     gChartRasterB[row][3] := gChartRasterA[row][3];                 //005712C3-CA
@@ -3711,7 +4271,7 @@ begin
     ChartBShort(row, 193)^ := ChartAShort(row, 193)^;               //005712DF-EF (@PStrNCpy cl=$28)
     gChartRasterB[row][14] := gChartRasterA[row][14];               //005712F4-FB
     gChartRasterB[row][15] := gChartRasterA[row][15];               //00571302-:09
-    gChartRasterB[row][16] := (gChartRasterB[row][16] and $FFFF0000) or (gChartRasterA[row][16] and $0000FFFF); //00571310-18 (word copy)
+    gChartRasterB[row][16] := (gChartRasterB[row][16] and Longint($FFFF0000)) or (gChartRasterA[row][16] and $0000FFFF); //00571310-18 (word copy)
     ChartBShort(row, 152)^ := ChartAShort(row, 152)^;               //00571320-:30 (@PStrNCpy cl=$28)
     gChartRasterB[row][10] := gChartRasterA[row][10];               //00571335-3C
     gChartRasterB[row][11] := gChartRasterA[row][11];               //00571343-4A
@@ -3720,7 +4280,7 @@ begin
     gChartRasterB[row][7] := gChartRasterA[row][7];                 //00571370-77
     gChartRasterB[row][8] := gChartRasterA[row][8];                 //0057137E-85
     ChartBShort(row, 322)^ := ChartAShort(row, 322)^;               //0057138C-99 (@PStrNCpy cl=$32=50)
-    gChartRasterB[row][0] := (gChartRasterA[row][0] - 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314 - gIntWert1319; //0057139E-C4
+    gChartRasterB[row][0] := (gChartRasterA[row][0] - 3) * (gIntWert1311 + gChartXAbstand) + gIntWert1314 - gIntWert1319;
     gChartRasterB[row][1] := (gChartRasterA[row][1] - 1) * (gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316 + gChartYAbstand) + gIntWert1313 - gIntWert1320; //005713CB-:04
     Inc(row);                                                       //0057140B
   end;
@@ -3734,29 +4294,12 @@ begin
     Round(gNumWert132 * 5) - gIntWert1320, sTitle);
   gIntWert138 := 0;                                               //005714E6-8E
   gIntWert136 := 0;                                               //005714ED-EF
-  { Minimum of B[row][0] over active rows. }
-  textX := 100000; // $186A0                                        //005714F4
-  row := 1;                                                         //005714F9
-  while gChartRasterB[row][2] > 0 do begin                          //005714FE-29 (jmp 005714FE -> 0057151E)
-    if (gChartRasterB[row][3] > 0) and (textX > gChartRasterB[row][0]) then //00571500-11
-      textX := gChartRasterB[row][0];                               //00571513-16
-    Inc(row);                                                       //0057151D
-  end;
-  { Shift all x coordinates so the leftmost box sits at gIntWert1314. }
-  row := 1;                                                         //0057152B
-  if textX > gIntWert1314 then                                     //00571530-36
-    while gChartRasterB[row][2] > 0 do begin                        //00571538-63 (jmp 0057153 -> 00571563)
-      if gChartRasterB[row][3] > 0 then                             //0057153A-42
-        gChartRasterB[row][0] := gChartRasterB[row][0] - gIntWert1319 - textX + gIntWert1314; //00571544-5B
-      Inc(row);                                                     //00571562
-    end;
-  { Child connector loops: orthogonal 3-line connectors from the right
-    box edge to the B[row][7]/B[row][8] children. }
+  { Connect each person to known parents in the following column. }
   row := 1;                                                         //00571570
   while gChartRasterB[row][2] > 0 do begin                          //00571575-96 (jmp 00571575 -> 0057198B)
     child := gChartRasterB[row][7];                                 //005716B4-B4 (imul eax,[edi+esi*8-17C],33)
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //0057157A-95
-      rechteX := gChartRasterB[row][0] + gIntWert1311;              //005715DF-EC ([ebp-68])
+      rechteX := gChartRasterB[row][0] + gIntWert1311;
       zaehler2 := gIntWert1322 * gIntWert135 + gIntWert135;        //005715A9-BA
       AValue.MoveTo(Round((rechteX) * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //0057159B-:05
@@ -3769,7 +4312,7 @@ begin
     end;
     child := gChartRasterB[row][8];                                 //005718BC (imul eax,[edi+esi*8-178],33)
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00571782-9D
-      rechteX := gChartRasterB[row][0] + gIntWert1311;              //005717E7-F4 ([ebp-68])
+      rechteX := gChartRasterB[row][0] + gIntWert1311;
       zaehler2 := gIntWert1322 * gIntWert135 + gIntWert135;        //005717B1-C2
       AValue.MoveTo(Round(rechteX * gNumWert132),
         Round(gNumWert132 * (gChartRasterB[row][1] + (gIntWert1316 * gNumWert132 + zaehler2) / 2))); //005717A3-0D
@@ -3832,7 +4375,7 @@ begin
           img.Width := q2;                                          //00571CE3-:E8 (TControl.SetWidth)
         end;
         q1 := Round((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //00571CED-:0D (shl 2, fdiv 5, 64-bit)
-        q2 := Round(img.Picture.Graphic.Width / img.Height
+        q2 := Round(img.Width / img.Height
           * (gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //00571D44-77
         aRect := Rect(Round((gChartRasterB[row][0] + 4) * gNumWert132),   //ALeft  00571DD7-FA
           Round((gChartRasterB[row][1] + 2) * gNumWert132),               //ATop   00571DB3-D6
@@ -3868,11 +4411,18 @@ begin
             ChartBAnsi(102 * row + 21)^ := Copy(ChartBAnsi(102 * row + 21)^, 1, Length(ChartBAnsi(102 * row + 21)^) - 1); //00571FEC-18
             AValue.Font.Style := [fsBold];                          //0057201D-29
           end;
-        textWeite := AValue.TextWidth(ChartBAnsi(102 * row + 18 + slotIndex)^); //0057202E-40
+        tmpStr := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * row + 18 + slotIndex)^);
+        textWeite := AValue.TextWidth(tmpStr); //0057202E-40
         textX := Round((gIntWert1311 * gNumWert132 - textWeite) / 2);    //00572043-61 (fsubrp) -> [ebp-14]
-        AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + textX,
-          Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
-          Trim(ChartBAnsi(102 * row + 18 + slotIndex)^));               //00572064-D3
+        if Pos(#1, ChartBAnsi(102 * row + 18 + slotIndex)^) > 0 then
+          TextOutPersonenname(AValue,
+            Round(gChartRasterB[row][0] * gNumWert132) + textX,
+            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
+            ChartBAnsi(102 * row + 18 + slotIndex)^, AValue.Font.Style)
+        else
+          AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + textX,
+            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
+            Trim(tmpStr));                                                //00572064-D3
         Inc(slotZeile);                                               //005720D8
         Inc(slotIndex);                                                 //005720DB
       until slotIndex = 20;                                             //005720E1-E5 (cmp $14)
@@ -3892,7 +4442,7 @@ begin
     end;
     Inc(row);                                                       //00572273
   end;
-  scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314; //00572285-:A9
+  scrVertikal.Max := gIntWert139 * (gIntWert1311 + gChartXAbstand) + gIntWert1314;
   scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //005722AE-:E3
   Screen.Cursor := crDefault;                                       //005722E8-FE
 end;
@@ -3949,7 +4499,7 @@ begin
     ChartBShort(row, 193)^ := ChartAShort(row, 193)^;               //005696F9-709 (@PStrNCpy cl=$28)
     gChartRasterB[row][14] := gChartRasterA[row][14];               //0056970E-15
     gChartRasterB[row][15] := gChartRasterA[row][15];               //0056971C-23
-    gChartRasterB[row][16] := (gChartRasterB[row][16] and $FFFF0000) or (gChartRasterA[row][16] and $0000FFFF); //0056972A-32 (word copy)
+    gChartRasterB[row][16] := (gChartRasterB[row][16] and Longint($FFFF0000)) or (gChartRasterA[row][16] and $0000FFFF); //0056972A-32 (word copy)
     ChartBShort(row, 152)^ := ChartAShort(row, 152)^;               //0056973A-74A (@PStrNCpy cl=$28)
     gChartRasterB[row][10] := gChartRasterA[row][10];               //0056974F-56
     gChartRasterB[row][11] := gChartRasterA[row][11];               //0056975D-64
@@ -4004,11 +4554,10 @@ begin
   while gChartRasterB[row][2] > 0 do begin                          //00569AAC-9F0E (jmp 00569AC -> 00569F03)
     child := gChartRasterB[row][7];                                 //00569B22-25
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00569AB1-CC
-      AValue.MoveTo(Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132),
-        Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132)); //00569AD2-BD
+      AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
+        Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //00569AD2-BD
       AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2) * gNumWert132)
-        + Round(gIntWert1316 * gNumWert132));                    //00569B22-BB
+        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132)); //00569B22-BB
       if pntGrafik.Canvas = AValue then                             //00569BB0-C2
         AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
           Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
@@ -4020,11 +4569,10 @@ begin
     end;
     child := gChartRasterB[row][8];                                 //00569D4A-4D
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00569CD9-CF4
-      AValue.MoveTo(Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132),
-        Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132)); //00569CFA-D45
+      AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
+        Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //00569CFA-D45
       AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2) * gNumWert132)
-        + Round(gIntWert1316 * gNumWert132));                    //00569D4A-DD3
+        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132)); //00569D4A-DD3
       if pntGrafik.Canvas = AValue then                             //00569DD8-EA
         AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
           Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
@@ -4087,7 +4635,7 @@ begin
           img.Width := q2;                                          //0056A23B-:40 (TControl.SetWidth)
         end;
         q1 := Round((gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //0056A245-:6A (shl 2, fdiv 5, 64-bit)
-        q2 := Round(img.Picture.Graphic.Width / img.Height
+        q2 := Round(img.Width / img.Height
           * (gIntWert1322 * gIntWert135 + gIntWert135) * 4 / 5); //0056A29C-A2D5
         aRect := Rect(Round((gChartRasterB[row][0] + 4) * gNumWert132),   //ALeft  0056A335-59
           Round((gChartRasterB[row][1] + 2) * gNumWert132),               //ATop   0056A311-34
@@ -4123,11 +4671,18 @@ begin
             ChartBAnsi(102 * row + 21)^ := Copy(ChartBAnsi(102 * row + 21)^, 1, Length(ChartBAnsi(102 * row + 21)^) - 1); //0056A54A-76
             AValue.Font.Style := [fsBold];                          //0056A57B-87
           end;
-        textWeite := AValue.TextWidth(ChartBAnsi(102 * row + 18 + slotIndex)^); //0056A58C-A1
+        tmpStr := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * row + 18 + slotIndex)^);
+        textWeite := AValue.TextWidth(tmpStr); //0056A58C-A1
         textX := Round((gIntWert1311 * gNumWert132 - textWeite) / 2);    //0056A5A1-BF (fsubrp) -> [ebp-14]
-        AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + textX,
-          Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
-          Trim(ChartBAnsi(102 * row + 18 + slotIndex)^));               //0056A5C2-31
+        if Pos(#1, ChartBAnsi(102 * row + 18 + slotIndex)^) > 0 then
+          TextOutPersonenname(AValue,
+            Round(gChartRasterB[row][0] * gNumWert132) + textX,
+            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
+            ChartBAnsi(102 * row + 18 + slotIndex)^, AValue.Font.Style)
+        else
+          AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + textX,
+            Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
+            Trim(tmpStr));                                                //0056A5C2-31
         Inc(slotZeile);                                               //0056A636
         Inc(slotIndex);                                                 //0056A639
       until slotIndex = 20;                                             //0056A63F-43 (cmp $14)
@@ -4155,7 +4710,6 @@ end;
 procedure TForm13.Vr2;
 var
   i, row, zwischenWert, textX, textY: Integer;
-  byteFlag: Byte;
   fScale: Extended;
   tmp: AnsiString;
 begin
@@ -4216,14 +4770,13 @@ begin
       ChartAAnsi(102 * row + 18 + i)^ := '';        //005692C8-D3
     end;
     textX := gChartRasterA[row][3];                 //005692E1-EC
-    byteFlag := 0;                                  //005692EF
     DataModule2.tblPersonen7.FindKey([textX]);           //005692F3-305
     memein(gChartRasterA[row - 1][3]);              //0056930A-14
     zerleg(gIntWert1311, gIntWert135,            //00569319-2E
       gObjTextWert13);
     ChartAAnsi(102 * row + 18)^ :=                  //00569333-40
       ChartSlotAnsi(0)^;
-    for i := 0 to 18 do                             //00569345-7D
+    for i := 0 to 12 do                             //00569345-7D
     begin
       tmp := Trim(ChartSlotAnsi(i + 1)^);           //00569354-59
       if Length(tmp) > 0 then                       //0056935E-62
@@ -4237,11 +4790,11 @@ begin
        gIntWert135) * 4 / 5);
   for row := 1 to 10000 do                          //005693C7-F7
   begin
-    zwischenWert := gObjWert133[row - 1][2];              //005693D8-DA
+    zwischenWert := gObjWert133[102 * (row - 1) + 2];     //005693D8-DA
     SetChartAFlat(102 * row + 2, zwischenWert);             //005693DA-DC
-    zwischenWert := gObjWert133[row - 1][0];              //005693DC-DF
+    zwischenWert := gObjWert133[102 * (row - 1)];         //005693DC-DF
     SetChartAFlat(102 * row, zwischenWert);                 //005693DF-E2
-    zwischenWert := gObjWert133[row - 1][1];              //005693E2-E5
+    zwischenWert := gObjWert133[102 * (row - 1) + 1];     //005693E2-E5
     SetChartAFlat(102 * row + 1, zwischenWert);             //005693E5-E8
   end;
   sub_00569010;                                     //005693F9
@@ -4308,6 +4861,7 @@ begin
   gStrTextWert13[GenIdx] := s1 + s2 + s3;                             //0056487E-90 @LStrCatN 3
   DataModule2.tblPersonen.DisableControls;                                //00564895-9A
   { Ehepartner des Starters: Table10-Cursor, Nummer = StartNum. }
+  P2 := 0; { Kein Partnerknoten, solange keine Ehe gefunden wurde. }
   if DataModule2.tblEhen2.FindKey([StartNum]) then                    //0056489F-B6
     while DataModule2.tblEhen2Nummer.AsInteger = StartNum do          //00564FBA-CA (+3B4)
     begin
@@ -4477,6 +5031,7 @@ begin
       end;
       Inc(NodeI); Inc(Col); Inc(Buf);                                      //0056541F-23
       { Ehepartner des geparsten (IndexName '')-Personen. }
+      P2 := 0;
       if DataModule2.tblEhen2.FindKey([NumCh]) then                         //00565426-69
         while DataModule2.tblEhen2Nummer.AsInteger = NumCh do               //00565C72-B2
         begin
@@ -4705,36 +5260,10 @@ begin
   end;
 end;
 
-procedure DumpAVStack(const E: Exception);
-var
-  f: TextFile;
-  frame, ret: Pointer;
-  i: Integer;
-begin
-  AssignFile(f, 'C:\Users\Mir\AppData\Local\Temp\opencode\avstack.txt');
-  Rewrite(f);
-  Writeln(f, 'EXC=' + E.ClassName + ' MSG=' + E.Message);
-  Writeln(f, 'ADDR=' + IntToHex(Integer(ExceptAddr), 8));
-  asm
-    mov frame, ebp
-  end;
-  for i := 1 to 30 do
-  begin
-    Writeln(f, 'FP=' + IntToHex(Integer(frame), 8));
-    if Integer(frame) < $10000 then Break;
-    ret := Pointer(PInteger(Integer(frame) + 4)^);
-    Writeln(f, 'RET=' + IntToHex(Integer(ret), 8));
-    frame := Pointer(PInteger(Integer(frame))^);
-    if (frame = nil) or (Integer(frame) < $10000) then Break;
-  end;
-  CloseFile(f);
-end;
-
 procedure TForm13.pntGrafikPaint(Sender:TObject);
 begin
   if not FGrafikBereit then
     Exit;
-  try
   { 00570C14: Retina-Dispatcher; je nach Aufrufmodus (gModus)
     zeichnen und auf pntGrafik ausgeben. }
   if gModus = 'Vorgr1' then             //00570C1A-2B
@@ -4756,13 +5285,6 @@ begin
   begin
     nr2;                                       //00570CBE
     nz2(pntGrafik.Canvas);                     //00570CC3-D1
-  end;
-  except
-    on E: Exception do
-    begin
-      DumpAVStack(E);
-      raise;
-    end;
   end;
 end;
 
@@ -4803,3 +5325,7 @@ end;
 initialization
 finalization
 end.
+
+
+
+

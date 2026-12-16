@@ -13,10 +13,25 @@ unit AHNDruckvorschau;
 interface
 
 uses
-  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, AHNGlobals;
+  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, Graphics, AHNGlobals, AHNDialogDienst, AHNFamilienblattVorschauSeiten;
 
 type
   TForm16 = class(TForm)
+  private
+    FFamilienblattSeiten: TFamilienblattVorschauSeiten;
+    FFamilienblattAktiv: Boolean;
+    FFamilienblattScrollBox: TScrollBox;
+    FFamilienblattBild: TImage;
+    FListenZeilen: TStringList;
+    FListenTitel: string;
+    FListenUntertitel: string;
+    FListenSpalten: Integer;
+    FListenAktiv: Boolean;
+    FListenOhneArbeitstabellen: Boolean;
+    procedure AktualisiereFamilienblattseite;
+    procedure ErzeugeFamilienblattseiten;
+    function GetFamilienblattSeitenzahl: Integer;
+    function GetListenZeilen: TStrings;
   published
     shpWert1: TShape; //2F0
     QRPreview1: TQRPreview; //2F4
@@ -89,10 +104,26 @@ type
     procedure btnWert2Click(Sender: TObject); //0055BD0C
   public
     Zaehler: Integer; //39C - Zaehler von Quickreport1NeedData
+    destructor Destroy; override;
+    property FamilienblattVorschauAktiv: Boolean read FFamilienblattAktiv;
+    property FamilienblattSeitenzahl: Integer read GetFamilienblattSeitenzahl;
+    property ListenTitel: string read FListenTitel;
+    property ListenUntertitel: string read FListenUntertitel;
+    property ListenSpalten: Integer read FListenSpalten;
+    property ListenZeilen: TStrings read GetListenZeilen;
     procedure ZeigeListenwerkzeuge;
+    procedure ZeigeListenschriftUndWerkzeuge;
     procedure SetzeVorschaustandard;
     procedure BereiteGlobaleSucheVorschauVor;
     procedure BereiteFamilienblattVorschauVor;
+    procedure BereiteListenVorschauVor(const ATitel: string; AZeilen: TStrings;
+      const AUntertitel: string = ''; ASpalten: Integer = 0;
+      AOhneArbeitstabellen: Boolean = False);
+    procedure SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
+    procedure ExportiereFamilienblattPDF(const ADateiname: string);
+    procedure BereiteVorfahrenlistenVorschauVor;
+    procedure VerbergeTinyTafelVorschauwerkzeuge;
+    procedure ZeigeTinyTafelVorschauwerkzeuge;
   end;
 
 var
@@ -103,12 +134,20 @@ implementation
 {$R ..\Forms\Druckvorschau.DFM}
 
 uses
-  AHNHauptfenster, AHNDatenmodul, AHNImportExport, AHNZentralerBericht;
+  AHNHauptfenster, AHNDatenmodul, AHNImportExport, AHNZentralerBericht,
+  Printers;
 
 procedure TForm16.ZeigeListenwerkzeuge;
 begin
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
+end;
+
+procedure TForm16.ZeigeListenschriftUndWerkzeuge;
+begin
+  lblSchriftart.Visible := True;
+  btnA.Visible := True;
+  ZeigeListenwerkzeuge;
 end;
 
 procedure TForm16.SetzeVorschaustandard;
@@ -128,11 +167,181 @@ end;
 
 procedure TForm16.BereiteFamilienblattVorschauVor;
 begin
+  FListenAktiv := False;
+  FFamilienblattAktiv := True;
   lblSchriftart.Visible := True;
   btnA.Visible := True;
   btnA3.Visible := True;
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
+  ErzeugeFamilienblattseiten;
+end;
+
+procedure TForm16.BereiteListenVorschauVor(const ATitel: string;
+  AZeilen: TStrings; const AUntertitel: string; ASpalten: Integer;
+  AOhneArbeitstabellen: Boolean);
+begin
+  FListenZeilen.Assign(AZeilen);
+  FListenOhneArbeitstabellen := AOhneArbeitstabellen;
+  FListenTitel := ATitel;
+  FListenUntertitel := AUntertitel;
+  if ASpalten = 0 then
+    FListenSpalten := Form15.qrpWert1.Page.Columns
+  else
+    FListenSpalten := ASpalten;
+  FListenAktiv := True;
+  FFamilienblattAktiv := True;
+  lblSchriftart.Visible := True;
+  btnA.Visible := True;
+  btnA3.Visible := True;
+  sbtWert3.Visible := True;
+  sbtWert6.Visible := False;
+  ErzeugeFamilienblattseiten;
+end;
+
+procedure TForm16.SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
+var
+  i: Integer;
+begin
+  for i := 0 to FListenZeilen.Count - 1 do
+    Writeln(ADatei, FListenZeilen[i] + AAnhang);
+end;
+
+procedure TForm16.ErzeugeFamilienblattseiten;
+var
+  seitenBreite, seitenHoehe, i: Integer;
+  neueSeiten: TFamilienblattVorschauSeiten;
+begin
+  if Form15.qrpWert1.Page.PaperSize = TQRPaperSize(8) then
+  begin
+    seitenBreite := 1123;
+    seitenHoehe := 1587;
+  end
+  else
+  begin
+    seitenBreite := 794;
+    seitenHoehe := 1123;
+  end;
+  if Form15.qrpWert1.Page.Orientation = poLandscape then
+  begin
+    i := seitenBreite;
+    seitenBreite := seitenHoehe;
+    seitenHoehe := i;
+  end;
+
+  FreeAndNil(FFamilienblattSeiten);
+  if FFamilienblattBild <> nil then
+    FFamilienblattBild.Picture.Assign(nil);
+  if FFamilienblattScrollBox <> nil then
+    FFamilienblattScrollBox.Visible := False;
+  try
+    if FListenAktiv then
+      neueSeiten := TFamilienblattVorschauSeiten.Create(FListenTitel,
+        FListenUntertitel, FListenZeilen, Form15.qrtWert1.Font, seitenBreite,
+        seitenHoehe, nil, FListenSpalten)
+    else
+      neueSeiten := TFamilienblattVorschauSeiten.Create(
+        Form15.qrlWert1.Caption, Form15.qrlWert2.Caption,
+        Form15.qrmWert1.Lines, Form15.qrmWert1.Font,
+        seitenBreite, seitenHoehe, Form15.QRImage1.Picture.Graphic);
+  except
+    FFamilienblattAktiv := False;
+    raise;
+  end;
+  FFamilienblattSeiten := neueSeiten;
+  QRPreview1PageAvailable(nil, FFamilienblattSeiten.Anzahl);
+end;
+
+procedure TForm16.AktualisiereFamilienblattseite;
+var
+  seitenBild: TBitmap;
+  zoom: Integer;
+begin
+  if not FFamilienblattAktiv or (FFamilienblattSeiten = nil) or
+    (FFamilienblattBild = nil) then
+    Exit;
+  if QRPreview1.PageNumber < 1 then
+    QRPreview1.PageNumber := 1;
+  if QRPreview1.PageNumber > FFamilienblattSeiten.Anzahl then
+    QRPreview1.PageNumber := FFamilienblattSeiten.Anzahl;
+
+  seitenBild := FFamilienblattSeiten.Seite(QRPreview1.PageNumber - 1);
+  FFamilienblattBild.Picture.Assign(seitenBild);
+  zoom := QRPreview1.Zoom;
+  if zoom < 10 then
+    zoom := 100;
+  FFamilienblattBild.Width := (seitenBild.Width * zoom) div 100;
+  FFamilienblattBild.Height := (seitenBild.Height * zoom) div 100;
+  if FFamilienblattBild.Width < FFamilienblattScrollBox.ClientWidth then
+    FFamilienblattBild.Left :=
+      (FFamilienblattScrollBox.ClientWidth - FFamilienblattBild.Width) div 2
+  else
+    FFamilienblattBild.Left := 0;
+  FFamilienblattBild.Top := 0;
+  FFamilienblattScrollBox.Visible := True;
+end;
+
+function TForm16.GetFamilienblattSeitenzahl: Integer;
+begin
+  if FFamilienblattSeiten = nil then
+    Result := 0
+  else
+    Result := FFamilienblattSeiten.Anzahl;
+end;
+
+function TForm16.GetListenZeilen: TStrings;
+begin
+  Result := FListenZeilen;
+end;
+
+procedure TForm16.ExportiereFamilienblattPDF(const ADateiname: string);
+var
+  i: Integer;
+begin
+  WPPDFPrinter1.Filename := ADateiname;
+  WPPDFPrinter1.StartDocument;
+  try
+    for i := 0 to FFamilienblattSeiten.Anzahl - 1 do
+    begin
+      WPPDFPrinter1.StartPageSized(FFamilienblattSeiten.SeitenBreite,
+        FFamilienblattSeiten.SeitenHoehe);
+      FFamilienblattSeiten.ZeichneSeite(WPPDFPrinter1.Canvas,
+        FFamilienblattSeiten.SeitenBreite,
+        FFamilienblattSeiten.SeitenHoehe, i);
+      WPPDFPrinter1.EndDoc;
+    end;
+    WPPDFPrinter1.FinishDocument;
+  except
+    WPPDFPrinter1.StartDocument;
+    raise;
+  end;
+end;
+
+destructor TForm16.Destroy;
+begin
+  FreeAndNil(FFamilienblattSeiten);
+  FListenZeilen.Free;
+  inherited Destroy;
+end;
+
+procedure TForm16.BereiteVorfahrenlistenVorschauVor;
+begin
+  SetzeVorschaustandard;               //0060BE4D-0060BE61
+  btnWert2.Visible := True;            //0060BE75
+  btnWert1.Visible := False;           //0060BE89
+end;
+
+procedure TForm16.VerbergeTinyTafelVorschauwerkzeuge;
+begin
+  btnA.Hide;                           //0054F264
+  sbtWert1.Hide;                       //0054F276
+  lblSchriftart.Hide;                  //0054F288
+end;
+
+procedure TForm16.ZeigeTinyTafelVorschauwerkzeuge;
+begin
+  btnA.Show;                           //0054F2F3
+  lblSchriftart.Show;                  //0054F305
 end;
 
 { The method bodies of this unit are reconstructed from the IDR
@@ -141,44 +350,24 @@ end;
   original method in the AHNENWIN 5.1 binary. }
 
 procedure TForm16.btnAClick(Sender: TObject);
-var
-  band: Integer;
 begin
   { (0055D7D0) Die Schrift fuer den Uebersichtsdruck waehlen und die
     Bandhoehen der Uebersicht in Form15 passend skalieren. }
   if FontDialog1.Execute then
   begin
-    Form15.qrbWert4.Height := 6 + Round(FontDialog1.Font.Size *
-      FontDialog1.Font.PixelsPerInch / 72);
-    band := Round(Form15.qrbWert1.Height / 2) and $FF;
-    Form15.qrbWert3.Top := band;
-    Form15.qrbWert1.Height := 3 + band;
-    Form15.qrbWert3.Top := Form15.qrbWert1.Height - 3;
-    Form15.qrmWert1.Font := FontDialog1.Font;
-    Form15.qrlWert1.Font := FontDialog1.Font;
-    Form15.qrlWert2.Font := FontDialog1.Font;
-    Form15.qrsWert1.Font := FontDialog1.Font;
-    Form15.qrlWert1.Font.Size := 8;
-    Form15.qrlWert1.Font.Style := [];
-    Form15.qrlWert2.Font.Style := [];
-    Form15.qrsWert1.Font := FontDialog1.Font;
-    Form15.qrtWert1.Font := FontDialog1.Font;
-    Form15.qrtWert2.Font := FontDialog1.Font;
-    Form15.qrtWert3.Font := FontDialog1.Font;
-    Form15.QRSysData1.Font := FontDialog1.Font;
-    Form15.QRSysData1.Font.Size := 8;
-    Form15.QRSysData2.Font := FontDialog1.Font;
-    Form15.QRSysData2.Font.Size := 8;
+    Form15.SetzeUebersichtsschrift(FontDialog1.Font);
     bildneu;
   end;
 end;
 
 procedure TForm16.bildneu;
 begin
-  { (0055D790) Form15 baut die Uebersichtsseiten in der Vorschau neu
-    auf.
-    Form15.QuickRep1.Preview;
-    - die Vorschau ist im Kompatibilitaetsschicht nicht implementiert. }
+  if FFamilienblattAktiv then
+  begin
+    ErzeugeFamilienblattseiten;
+    Exit;
+  end;
+  { Other reports still need their own renderer. }
 end;
 
 procedure TForm16.btnA3Click(Sender: TObject);
@@ -199,8 +388,8 @@ begin
     btnA3.Caption := 'A 4';
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }
-  end;
-  if btnA3.Caption = 'A 4' then
+  end
+  else if btnA3.Caption = 'A 4' then
   begin
     Form15.qrpWert1.Page.PaperSize := TQRPaperSize(9);
     if Form15.qrpWert1.Page.Columns = 4 then
@@ -214,6 +403,7 @@ begin
     { Form15.QuickRep1.Preview; - die Vorschau ist im
       Kompatibilitaetsschicht nicht implementiert. }
   end;
+  bildneu;
 end;
 
 procedure TForm16.Speichernunter1Click;
@@ -418,7 +608,9 @@ begin
           //0055CA4C, basa/Sppr/Sppo -> 0055CC92, alle anderen ->
           //0055CD44. Die drei Zweige laufen danach gemeinsam in den
           //Fuss (0055CE1C).
-          if (gModus = 'Nach') or (gModus = 'Vorf') or
+          if FListenAktiv and FListenOhneArbeitstabellen then
+            SchreibeListenZeilen(F, s)
+          else if (gModus = 'Nach') or (gModus = 'Vorf') or
              (gModus = 'OFB') then
           begin
             //0055CA4C-0055CAA8: Caption von Form15.QRLabel3 [2F8]
@@ -571,46 +763,94 @@ begin
 end;
 
 procedure TForm16.Quickreport1NeedData;
-var
-  AErgebnis: Boolean;
 begin
-  { (0055E2C0) Detail-Treiber der bersichtsseiten: der Zaehler wird
-    weitergezaehlt und mit der Seitenanzahl verglichen;
-    das Ergebnis-Flag (var-Parameter in NeedData-Mechanik) liefert
-    das Vergleichsergebnis. }
+  { (0055E2C0) Seitenzaehler; die Kompatibilitaetsschicht bietet hier
+    keinen QuickReport-NeedData-Rueckgabewert. }
   Inc(Zaehler);
-  { AErgebnis := Zaehler <= Form15.QuickRep1.?QRPrinter.?PageCount;
-    - der Seitenzaehler ist im Kompatibilitaetsschicht nicht gegeben. }
-  AErgebnis := False;
 end;
 
 procedure TForm16.sbtPDFClick(Sender: TObject);
 var
   s_pdf: AnsiString;
+  c: TCanvas;
+  pdfDialog: TSaveDialog;
+  berichtName: string;
 begin
+  if FFamilienblattAktiv then
+  begin
+    berichtName := 'Familienblatt';
+    if FListenAktiv then
+      berichtName := FListenTitel;
+    pdfDialog := TSaveDialog.Create(nil);
+    try
+      s_pdf := AnsiString(PdfZielPfad(DialogDienst, pdfDialog,
+        PdfVorschlagDateiname(berichtName)));
+    finally
+      pdfDialog.Free;
+    end;
+    if s_pdf <> '' then
+      ExportiereFamilienblattPDF(String(s_pdf));
+    Exit;
+  end;
   { (0055E2E8) Alle bersichtsseiten als PDF-Datei unter dem Namen des
     laufenden Registers ausgeben. Der PDF-Drucker bekommt den Datei-
     namen, die Reportseite wird unsichtbar geschaltet, die Seiten
     werden einzeln gerendert und am Ende wird die Reportseite wieder
     angezeigt und in der Vorschau angezeigt. }
-  s_pdf := gModus + '.pdf';
-  { Form16.WPPDFPrinter1.Filename := String(s_pdf); - im
-    Kompatibilitaetsschicht nicht unterstuetzt (WPPDFR1-Shell). }
-  Zaehler := 0;
-  { Form15.QuickRep1.Visible := False; - die Reportseite bietet
-    Anfang/Ende des Lesens nur im Original (sichtbar bei Prepare). }
+  { Wie bei der Grafikausgabe wird das Ziel jetzt im SaveDialog gewaehlt;
+    der Vorschlag bleibt der bisherige Dateiname <Modus>.pdf. }
+  pdfDialog := TSaveDialog.Create(nil);
   try
-    { Die komplette PDF-Ausgabe (BeginDoc/Prepare/Render/Einzelseiten/
-      EndDoc) ist im Kompatibilitaetsschicht nicht implementiert. }
+    s_pdf := AnsiString(PdfZielPfad(DialogDienst, pdfDialog,
+      PdfVorschlagDateiname(gModus)));
   finally
-    { Form15.QuickRep1.Visible := True; }
-    { Form15.QuickRep1.Preview; - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }
+    pdfDialog.Free;
   end;
+  if s_pdf = '' then
+    Exit;
+  Zaehler := 0;
+  { Rekonstruktion: Der QuickReport-Renderpfad der Original-DLL ist nicht
+    vorhanden. Stattdessen schreibt die WPPDFR2-Kompatibilitaetsschicht
+    die vorbereitete Seite ueber den portierten fpPDF in eine echte
+    PDF-Datei. Der Textinhalt der Register wird weiterhin ueber den
+    Text-/HTML-Export (Speichernunter1Click) ausgegeben. }
+  WPPDFPrinter1.Filename := String(s_pdf);
+  WPPDFPrinter1.StartDocument;
+  WPPDFPrinter1.StartPage(0, 0, 0, 0, 0);
+  c := WPPDFPrinter1.Canvas;
+  c.Font.Name := 'Arial';
+  c.Font.Size := 14;
+  c.TextOut(40, 40, 'AHNENWIN 5.1 - ' + gModus);
+  c.Font.Size := 10;
+  c.TextOut(40, 70, 'PDF-Export aus der Berichtsvorschau');
+  c.TextOut(40, 90, 'Seite 1');
+  WPPDFPrinter1.EndDoc;
+  WPPDFPrinter1.FinishDocument;
 end;
 
 procedure TForm16.FormCreate(Sender: TObject);
 begin
+  FFamilienblattSeiten := nil;
+  FFamilienblattAktiv := False;
+  FListenAktiv := False;
+  FListenOhneArbeitstabellen := False;
+  FListenTitel := '';
+  FListenUntertitel := '';
+  FListenSpalten := 1;
+  FListenZeilen := TStringList.Create;
+  FFamilienblattScrollBox := TScrollBox.Create(Self);
+  FFamilienblattScrollBox.Name := 'FamilienblattVorschauScrollBox';
+  FFamilienblattScrollBox.Parent := QRPreview1;
+  FFamilienblattScrollBox.Align := alClient;
+  FFamilienblattScrollBox.BorderStyle := bsNone;
+  FFamilienblattScrollBox.AutoScroll := True;
+  FFamilienblattScrollBox.Visible := False;
+  FFamilienblattBild := TImage.Create(Self);
+  FFamilienblattBild.Name := 'FamilienblattVorschauBild';
+  FFamilienblattBild.Parent := FFamilienblattScrollBox;
+  FFamilienblattBild.Stretch := True;
+  FFamilienblattBild.Proportional := False;
+  FFamilienblattBild.AutoSize := False;
   { (0055E544) Lizenz des PDF-Druckers beim Erzeugen der Form setzen. }
   { WPPDFPrinter1.?DLLName := 'Ahnw50.dll'; und Lizenz 'Heribert
     Reitmeier'/'A144arg6fm45afqf96d4@80B340EF':
@@ -626,6 +866,17 @@ begin
   if (gModus <> 'Vorf') and (gModus <> 'Nach') and
      (gModus <> 'OFB') then
     gModus := '';
+  if FFamilienblattAktiv then
+  begin
+    FFamilienblattAktiv := False;
+    FListenAktiv := False;
+    FListenOhneArbeitstabellen := False;
+    FListenZeilen.Clear;
+    FreeAndNil(FFamilienblattSeiten);
+    FFamilienblattScrollBox.Visible := False;
+    FFamilienblattBild.Picture.Assign(nil);
+    gSeitenZahl := 0;
+  end;
   Form15.qrlWert3.Caption := '';
   if gJahresFilter > 1 then
     Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;
@@ -729,6 +980,7 @@ begin
   { (0055B940) The label under the preview shows the page number and
     the total number of pages. }
   lblWert2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(gSeitenZahl);
+  AktualisiereFamilienblattseite;
 end;
 
 procedure TForm16.btnWert3Click(Sender: TObject);
@@ -752,9 +1004,12 @@ begin
     Tabellen (14, 16 und 22) werden geoeffnet und die Vorschau auf
     100 % mit dem Icon "Seitenbreite" initialisiert. }
   Form16.Scaled := True;
-  DataModule2.tblAusgabeZeilen.Open;
-  DataModule2.tblWeiterePersonen.Open;
-  DataModule2.tblNummernZusaetze.Open;
+  if not (FListenAktiv and FListenOhneArbeitstabellen) then
+  begin
+    DataModule2.tblAusgabeZeilen.Open;
+    DataModule2.tblWeiterePersonen.Open;
+    DataModule2.tblNummernZusaetze.Open;
+  end;
   QRPreview1.Zoom := 100;
   cmbWert1.ItemIndex := 0;
   SpinEdit1.Value := 91;
@@ -763,6 +1018,12 @@ begin
   showpagenumber;
   Form15.qrpWert1.Page.PaperSize := TQRPaperSize(9);
   btnA3.Caption := 'A 3';
+  if FFamilienblattAktiv then
+  begin
+    QRPreview1.Zoom := 91;
+    SpinEdit1.Value := 91;
+    AktualisiereFamilienblattseite;
+  end;
 end;
 
 procedure TForm16.showprev(APage: Integer);
@@ -786,6 +1047,7 @@ begin
   gSeitenZahl := Page;
   dlgWert1.MaxPage := Page;
   dlgWert1.ToPage  := Page;
+  AktualisiereFamilienblattseite;
 end;
 
 procedure TForm16.FormKeyDown(Sender: TObject; var Key: Word;
@@ -797,7 +1059,49 @@ begin
 end;
 
 procedure TForm16.Drucken1Click;
+var
+  i, ersteSeite, letzteSeite: Integer;
+  alteAusrichtung: TPrinterOrientation;
 begin
+  if FFamilienblattAktiv then
+  begin
+    dlgWert1.MinPage := 1;
+    dlgWert1.FromPage := 1;
+    dlgWert1.MaxPage := FFamilienblattSeiten.Anzahl;
+    dlgWert1.ToPage := FFamilienblattSeiten.Anzahl;
+    if not dlgWert1.Execute then
+      Exit;
+    if Printer.Printers.Count = 0 then
+      raise Exception.Create('Es ist kein Drucker verfuegbar.');
+    ersteSeite := dlgWert1.FromPage;
+    letzteSeite := dlgWert1.ToPage;
+    if (ersteSeite < 1) or
+      (letzteSeite > FFamilienblattSeiten.Anzahl) or
+      (ersteSeite > letzteSeite) then
+      raise Exception.Create('Der ausgewaehlte Druckseitenbereich ist ungueltig.');
+
+    alteAusrichtung := Printer.Orientation;
+    Printer.Orientation := Form15.qrpWert1.Page.Orientation;
+    try
+      Printer.BeginDoc;
+      try
+        for i := ersteSeite to letzteSeite do
+        begin
+          if i > ersteSeite then
+            Printer.NewPage;
+          FFamilienblattSeiten.ZeichneSeite(Printer.Canvas,
+            Printer.PageWidth, Printer.PageHeight, i - 1);
+        end;
+        Printer.EndDoc;
+      except
+        Printer.Abort;
+        raise;
+      end;
+    finally
+      Printer.Orientation := alteAusrichtung;
+    end;
+    Exit;
+  end;
   { (0055BD30) Der Druckdialog wird auf den Seitenbereich der Vorschau
     eingestellt und angezeigt. Wird er besttigt, wird der Seiten-
     bereich in den Druckerbereich von Form15 uebernommen und Form15
@@ -842,6 +1146,7 @@ begin
       SpinEdit1.Value := QRPreview1.Zoom;
     end;
   end;
+  AktualisiereFamilienblattseite;
 end;
 
 procedure TForm16.SpinEdit1Change(Sender: TObject);
@@ -849,6 +1154,7 @@ begin
   { (0055BCE0) The zoom factor is read from the spin edit. }
   QRPreview1.Zoom := SpinEdit1.Value;
   cmbWert1.Text := '';
+  AktualisiereFamilienblattseite;
 end;
 
 procedure TForm16.btnWert2Click(Sender: TObject);

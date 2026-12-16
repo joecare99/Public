@@ -1,0 +1,52 @@
+Lizenzhinweis zum Delphi-Port von fpPDF (Stand: 2026-12-15)
+===========================================================
+
+Herkunft
+--------
+fpPDF.pas und fontmetrics_stdpdf.inc in diesem Verzeichnis sind ein
+Delphi-Port (Delphi 9 / RAD Studio 3.0) der Free-Pascal-Units
+
+  C:\lazarus\fpc\3.2.2\source\packages\fcl-pdf\src\fppdf.pp
+  C:\lazarus\fpc\3.2.2\source\packages\fcl-pdf\src\fontmetrics_stdpdf.inc
+
+Original: Copyright (c) 2014 by Michael Van Canneyt; basiert auf Ideen
+des fpGUI-PDF-Generators von Jean-Marc Levecque.
+
+Lizenz
+------
+Lesser GNU General Public License, Version 2.1 oder spaeter
+("(L)GPLv2+"), in der Fassung der Free Pascal Distribution mit der
+nachfolgenden Statisch-Linking-Ausnahme (wortgleich aus COPYING.FPC):
+
+  As a special exception, the copyright holders of this library give you
+  permission to link this library with independent modules to produce an
+  executable, regardless of the license terms of these independent modules,
+  and to copy and distribute the resulting executable under terms of your choice,
+  provided that you also meet, for each linked independent module, the terms
+  and conditions of the license of that module. An independent module is a module
+  which is not derived from or based on this library. If you modify this
+  library, you may extend this exception to your version of the library, but you are
+  not obligated to do so. If you do not wish to do so, delete this exception
+  statement from your version.
+
+Der vollstaendige Lizenztext liegt in der FPC-Distribution unter
+
+  C:\lazarus\fpc\3.2.2\source\rtl\COPYING.txt
+
+und die Ausnahme unter
+
+  C:\lazarus\fpc\3.2.2\source\rtl\COPYING.FPC.
+
+Pflichten bei Aenderungen
+-------------------------
+Dieser Port ist eine Aenderung der Bibliothek. Die geaenderten Units
+muessen offengelegt werden; sie liegen vollstaendig in diesem Repository:
+
+  Compat\fpPDF\fpPDF.pas
+  Compat\fpPDF\fontmetrics_stdpdf.inc
+
+Die vorgenommenen Aenderungen sind in den Projektdokumenten unter docs\
+(siehe Abschnitt "Delphi-interner PDF-Export mit portiertem fpPDF")
+festgehalten. Die Ausnahme erlaubt das Linken mit unabhaengigen Modulen
+(hier: AHNENWIN) unabhaengig von deren Lizenz; die Bedingungen der LGPL 2.1
+bleiben fuer die Bibliothek selbst massgeblich.

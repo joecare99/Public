@@ -48,6 +48,9 @@ type
     procedure bbtAbbruchClick(Sender: TObject); //005405A0
     procedure gebstvn(AIn: AnsiString; AFlag: Integer); //0053D358, AFlag (ECX): alle 4 Aufrufe übergeben 0, im Body nie gelesen (toter Parameter)
     procedure gebst(AIn: AnsiString); //0053E878
+  public
+    procedure UebertrageFamilienblattTextzeilen(AQuelle: TDataSet;
+      AFeld: TField; ABericht: TForm15);
   end;
 
 var
@@ -56,6 +59,31 @@ var
 implementation
 
 {$R ..\Forms\FamilienblattParameter.DFM}
+
+procedure TForm17.UebertrageFamilienblattTextzeilen(AQuelle: TDataSet;
+  AFeld: TField; ABericht: TForm15);
+var
+  Zeilen: TStringList;
+begin
+  Zeilen := TStringList.Create;
+  try
+    try
+      AQuelle.First;
+      while not AQuelle.EOF do
+      begin
+        Zeilen.Add(AFeld.AsString);
+        AQuelle.Next;
+      end;
+    except
+      { Preserve the prefix already copied by the original loop on read errors. }
+      ABericht.FuegeFamilienblattTextzeilenHinzu(Zeilen);
+      raise;
+    end;
+    ABericht.FuegeFamilienblattTextzeilenHinzu(Zeilen);
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 
 { The method bodies of this unit are reconstructed from the IDR
@@ -337,10 +365,12 @@ procedure TForm17.bbtFertigClick(Sender: TObject);
 var
   s1, s2, s3, s4, t, u: AnsiString;  { Sammelpuffer, Temp; s3/s4 neu [ebp-x aj] }
   geschH: AnsiString;                 { Geschlecht Hauptperson [ebp-0C] }
-  n, nrMain, nrPartner, nrEhe, nrLP15, r, k, chI, cm, nAdop: Integer; { Loop-Zaehler/FindKeys }
+  n, nrMain, nrPartner, r, k, chI, cm, nAdop: Integer; { Loop-Zaehler/FindKeys }
   kidFlg: Integer;                      { Kind-Fundflag [ebp-2C] }
   row, nrSave: Integer;                 { Kinderschleifen-Index [edi],
                                           gespeicherte Table3-Nummer [ebp-34] }
+  kommentarZeilen: TStringList;
+  hatEhezeile: Boolean;
 begin
   { 005405EE: Nur wenn gModus = 'Fbml' (Familienblatt im
     Html-Container), wird hier weitergemacht; ansonsten faellt
@@ -458,7 +488,10 @@ begin
   { 00540D2B: Taufe-Zeile, falls Tauftag oder (gehandelt) Taufort
     angegeben ist; das Datum geht durch sub_0053D06C. Die Zeile
     beginnt mit '~ ' und ueberschreibt s2 (Cat3-Quirk). }
+  s2 := '';
   if (DataModule2.tblPersonen2Tauftag.AsString <> '') or
+     (DataModule2.tblPersonen2Taufmonat.AsString <> '') or
+     (DataModule2.tblPersonen2Taufjahr.AsString <> '') or
      (Trim(DataModule2.tblPersonen2Taufort.AsString) <> '') then
   begin
     t := DataModule2.tblPersonen2Tauftag.AsString + '.' + DataModule2.tblPersonen2Taufmonat.AsString +
@@ -474,22 +507,19 @@ begin
   end;
 
   { 00540E3F: Quelle3 (CB2) mit Quelle-B-Stand; s2 += ' [Titel]'. }
-  if chkQuellen.Checked and
+  if (s2 <> '') and chkQuellen.Checked and
      (DataModule2.tblPersonen2Quellet.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblPersonen2Quellet.AsString]) then
     s2 := s2 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
 
   { 00540EEF: Taufe-Zeile (falls aktiviert) nach Table14. }
-  DataModule2.tblAusgabeZeilen.Append;                { 00540EF7: TDataSet.Append }
-  DataModule2.tblAusgabeZeilenZeile.AsString := s2;   { 00540EFE: Zeile (1E8) }
-  DataModule2.tblAusgabeZeilen.Post;                  { 005411?: TDataSet.Post }
-  Inc(gSachZeilenZaehler);                        { TP-Zeile }
-
-  { 00540F1F: St-Zeile (falls aktiviert) nach Table14. }
-  DataModule2.tblAusgabeZeilen.Append;
-  DataModule2.tblAusgabeZeilenZeile.AsString := s2;
-  DataModule2.tblAusgabeZeilen.Post;
-  Inc(gSachZeilenZaehler);
+  if s2 <> '' then
+  begin
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := s2;
+    DataModule2.tblAusgabeZeilen.Post;
+    Inc(gSachZeilenZaehler);
+  end;
 
   { 00540F25: Taufpaten (CB4): neue Zeile "TP: <Taufpat>" (Cat3-
     Ueberschreib-Quirk) und gehaengter Table14-Satz. }
@@ -503,7 +533,10 @@ begin
   end;
 
   { 00540FA F: Sterbezeile (Sterbedatum) mit Ersatzüfung Stort. }
-  if (DataModule2.tblPersonen2Stjahr.AsString <> '') or
+  s2 := '';
+  if (DataModule2.tblPersonen2Sttag.AsString <> '') or
+     (DataModule2.tblPersonen2Stmonat.AsString <> '') or
+     (DataModule2.tblPersonen2Stjahr.AsString <> '') or
      (Trim(DataModule2.tblPersonen2Stort.AsString) <> '') then
   begin
     t := DataModule2.tblPersonen2Sttag.AsString + '.' + DataModule2.tblPersonen2Stmonat.AsString +
@@ -524,20 +557,26 @@ begin
 
   { 00541191: Quelle4 (CB2) mit Quelles (678): Quelle in
     eckige Klammern an s2 haengen. }
-  if chkQuellen.Checked and
+  if (s2 <> '') and chkQuellen.Checked and
      (DataModule2.tblPersonen2Quelles.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblPersonen2Quelles.AsString]) then
     s2 := s2 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
 
   { 00541247: Sterbezeile (falls aktiviert) nach Table14. }
-  DataModule2.tblAusgabeZeilen.Append;
-  DataModule2.tblAusgabeZeilenZeile.AsString := s2;
-  DataModule2.tblAusgabeZeilen.Post;
-  Inc(gSachZeilenZaehler);
+  if s2 <> '' then
+  begin
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := s2;
+    DataModule2.tblAusgabeZeilen.Post;
+    Inc(gSachZeilenZaehler);
+  end;
 
   { 0054127E: Beerdigungszeile mit Ersatzprüfung Begort, dann
     neue Zeile "# <Datum>" (Cat3-Quirk), Beginn an Stort. }
-  if (DataModule2.tblPersonen2Begjahr.AsString <> '') or
+  s2 := '';
+  if (DataModule2.tblPersonen2Begtag.AsString <> '') or
+     (DataModule2.tblPersonen2Begmonat.AsString <> '') or
+     (DataModule2.tblPersonen2Begjahr.AsString <> '') or
      (Trim(DataModule2.tblPersonen2Begort.AsString) <> '') then
   begin
     t := DataModule2.tblPersonen2Begtag.AsString + '.' + DataModule2.tblPersonen2Begmonat.AsString +
@@ -550,16 +589,19 @@ begin
   end;
 
   { 0054139E: Quelle5 (CB2) mit Quelleb (67C): ' [Titel]'. }
-  if chkQuellen.Checked and
+  if (s2 <> '') and chkQuellen.Checked and
      (DataModule2.tblPersonen2Quelleb.AsString <> IntToStr(gIntReserve172)) and
      DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblPersonen2Quelleb.AsString]) then
     s2 := s2 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
 
   { 00541455: Beerdigungszeile (falls aktiviert) nach Table14. }
-  DataModule2.tblAusgabeZeilen.Append;
-  DataModule2.tblAusgabeZeilenZeile.AsString := s2;
-  DataModule2.tblAusgabeZeilen.Post;
-  Inc(gSachZeilenZaehler);                          {apeutic }
+  if s2 <> '' then
+  begin
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := s2;
+    DataModule2.tblAusgabeZeilen.Post;
+    Inc(gSachZeilenZaehler);
+  end;
 
   { 0054148B: lebt(e) in <Lebensort>-Zeile (nur bei Lebensort). }
   if Trim(DataModule2.tblPersonen2Lebensort.AsString) <> '' then
@@ -708,8 +750,10 @@ begin
                 s4 := 'oo'
               else
                 s4 := 'o-o';                  { 00541C5B/41C8C }
-              { kirchliche Trauung (S) mit komprimiertem Datum }
-              if (DataModule2.tblEhen2Sajahr.AsString <> '') or
+              hatEhezeile := False;
+              if (DataModule2.tblEhen2Satag.AsString <> '') or
+                 (DataModule2.tblEhen2Samonat.AsString <> '') or
+                 (DataModule2.tblEhen2Sajahr.AsString <> '') or
                  (Trim(DataModule2.tblEhen2Saort.AsString) <> '') then
               begin
                 u := '';
@@ -717,33 +761,36 @@ begin
                   DataModule2.tblEhen2Samonat.AsString + '.' +
                   DataModule2.tblEhen2Sajahr.AsString, u);
                 s4 := 'oo (S) ' + u;
-              if DataModule2.tblEhen2Saort.AsString <> '' then
-                s4 := s4 + ' ' + DataModule2.tblEhen2Saort.AsString;   { 00541E8D }
-              { Trauz-Quelle: sx-CBBlock  }
-              if chkQuellen.Checked and
-                 (DataModule2.tblEhen2Saqu.AsString <> IntToStr(gIntReserve172)) and
-                 DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblEhen2Saqu.AsString]) then
-                s4 := s4 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
-              DataModule2.tblAusgabeZeilen.Append;
-              DataModule2.tblAusgabeZeilenZeile.AsString := s4;   { Trauz- / O-Zeile }
-              DataModule2.tblAusgabeZeilen.Post;              { kein Zeilenzaehler }
-              { second aa Trauung (CB6): 'TZ: ' + Trauzort }
-              if (Pos('Ehes', DataModule2.tblEhen2Verbind.AsString) > 0) and
-                 chkTrauzeugen.Checked and
-                 (DataModule2.tblEhen2Satrauz.AsString <> '') then
-              begin
+                if DataModule2.tblEhen2Saort.AsString <> '' then
+                  s4 := s4 + ' ' + DataModule2.tblEhen2Saort.AsString;
+                if chkQuellen.Checked and
+                   (DataModule2.tblEhen2Saqu.AsString <> IntToStr(gIntReserve172)) and
+                   DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblEhen2Saqu.AsString]) then
+                  s4 := s4 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
                 DataModule2.tblAusgabeZeilen.Append;
-                DataModule2.tblAusgabeZeilenZeile.AsString := 'TZ: ' +
-                  DataModule2.tblEhen2Satrauz.AsString;
+                DataModule2.tblAusgabeZeilenZeile.AsString := s4;
                 DataModule2.tblAusgabeZeilen.Post;
+                if (Pos('Ehes', DataModule2.tblEhen2Verbind.AsString) > 0) and
+                   chkTrauzeugen.Checked and
+                   (DataModule2.tblEhen2Satrauz.AsString <> '') then
+                begin
+                  DataModule2.tblAusgabeZeilen.Append;
+                  DataModule2.tblAusgabeZeilenZeile.AsString := 'TZ: ' +
+                    DataModule2.tblEhen2Satrauz.AsString;
+                  DataModule2.tblAusgabeZeilen.Post;
+                end;
+                hatEhezeile := True;
               end;
               { Familienzeile H/oo/o-o: Geb.platz der Familie }
-              if (DataModule2.tblEhen2Hjahr.AsString <> '') or
+              if ((DataModule2.tblEhen2Htag.AsString <> '') and
+                  (DataModule2.tblEhen2Htag.AsString <> 'HK')) or
+                 (DataModule2.tblEhen2Hmonat.AsString <> '') or
+                 (DataModule2.tblEhen2Hjahr.AsString <> '') or
                  (Trim(DataModule2.tblEhen2Hort.AsString) <> '') then
               begin
                 if Pos('Ehes', DataModule2.tblEhen2Verbind.AsString) > 0 then
                 begin
-                  if DataModule2.tblEhen2Htag.AsString = 'HK' then
+                  if DataModule2.tblEhen2Htag.AsString <> 'HK' then
                   begin
                     u := '';
                     sub_0053D06C(DataModule2.tblEhen2Htag.AsString + '.' +
@@ -759,31 +806,41 @@ begin
                       DataModule2.tblEhen2Hjahr.AsString, u);
                     s4 := 'oo ' + u;
                   end;
-                  if Pos('ande', DataModule2.tblEhen2Verbind.AsString) > 0 then
-                  begin
-                    u := '';
-                    sub_0053D06C(DataModule2.tblEhen2Htag.AsString + '.' +
-                      DataModule2.tblEhen2Hmonat.AsString + '.' +
-                      DataModule2.tblEhen2Hjahr.AsString, u);
-                    s4 := 'o-o ' + u;
-                  end;
+                end
+                else if Pos('ande', DataModule2.tblEhen2Verbind.AsString) > 0 then
+                begin
+                  u := '';
+                  sub_0053D06C(DataModule2.tblEhen2Htag.AsString + '.' +
+                    DataModule2.tblEhen2Hmonat.AsString + '.' +
+                    DataModule2.tblEhen2Hjahr.AsString, u);
+                  s4 := 'o-o ' + u;
                 end;
                 if DataModule2.tblEhen2Hort.AsString <> '' then
                   s4 := s4 + ' ' + DataModule2.tblEhen2Hort.AsString;
+                if chkQuellen.Checked and
+                   (DataModule2.tblEhen2Hqu.AsString <> IntToStr(gIntReserve172)) and
+                   DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblEhen2Hqu.AsString]) then
+                  s4 := s4 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
+                DataModule2.tblAusgabeZeilen.Append;
+                DataModule2.tblAusgabeZeilenZeile.AsString := s4;
+                DataModule2.tblAusgabeZeilen.Post;
+                if (Pos('Ehes', DataModule2.tblEhen2Verbind.AsString) > 0) and
+                   chkTrauzeugen.Checked and
+                   (DataModule2.tblEhen2Trauz.AsString <> '') then
+                begin
+                  DataModule2.tblAusgabeZeilen.Append;
+                  DataModule2.tblAusgabeZeilenZeile.AsString := 'TZ: ' +
+                    DataModule2.tblEhen2Trauz.AsString;
+                  DataModule2.tblAusgabeZeilen.Post;
+                end;
+                hatEhezeile := True;
               end;
-              { Trauzquelle-Hochzeit (Hqu) noch an s4 }
-              if chkQuellen.Checked and
-                 (DataModule2.tblEhen2Hqu.AsString <> IntToStr(gIntReserve172)) and
-                 DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblEhen2Hqu.AsString]) then
-                s4 := s4 + ' [' + DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
-              if Length(s4) <= 4 then
+              if not hatEhezeile then
               begin
                 DataModule2.tblAusgabeZeilen.Append;
                 DataModule2.tblAusgabeZeilenZeile.AsString := s4;
                 DataModule2.tblAusgabeZeilen.Post;
-              end
-              else { 0054248C: Schutzeintrag der Familie }
-              begin
+              end;
                 if (DataModule2.tblEhen2Schjahr.AsString <> '') or
                    (Trim(DataModule2.tblEhen2Schort.AsString) <> '') then
                 begin
@@ -801,7 +858,6 @@ begin
                   DataModule2.tblAusgabeZeilen.Append;
                   DataModule2.tblAusgabeZeilenZeile.AsString := s4;
                   DataModule2.tblAusgabeZeilen.Post;
-                end;
               end;
             end;
           end;
@@ -814,6 +870,9 @@ begin
         { Partnerzeile geschrieben. }
         DataModule2.tblEhen2.IndexName := '';         { 0054269F }
         DataModule2.tblEhen2.FindKey([nrPartner]);    { 005426AF }
+        if not DataModule2.tblPersonen2.FindKey([nrPartner]) then
+          raise Exception.CreateFmt('Familienblatt: Partnerperson %d wurde nicht gefunden.',
+            [nrPartner]);
         nam2('   ');                                 { 005426C4: TForm17.nam2 }
         gebst('        ');                            { 005426D2: TForm17.gebst }
         if Trim(DataModule2.tblPersonen2Lebensort.AsString) <> '' then
@@ -841,12 +900,18 @@ begin
         if chkTexte.Checked and
            (DataModule2.tblPersonen2Kommentar.AsString <> '') then
         begin
-          for cm := 0 to Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 do
-          begin
-            DataModule2.tblAusgabeZeilen.Append;             { 005428A2 }
-            DataModule2.tblAusgabeZeilenZeile.AsString := '   ' +
-              Form1.BearbeitenFrame.memKommentar.Lines[cm];                { 005428AF: Cat3 (DB0) }
-            DataModule2.tblAusgabeZeilen.Post;               { 005428FE }
+          kommentarZeilen := TStringList.Create;
+          try
+            kommentarZeilen.Text := DataModule2.tblPersonen2Kommentar.AsString;
+            for cm := 0 to kommentarZeilen.Count - 1 do
+            begin
+              DataModule2.tblAusgabeZeilen.Append;
+              DataModule2.tblAusgabeZeilenZeile.AsString := '   ' +
+                kommentarZeilen[cm];
+              DataModule2.tblAusgabeZeilen.Post;
+            end;
+          finally
+            kommentarZeilen.Free;
           end;
         end;
 
@@ -1025,27 +1090,22 @@ begin
             { 00543349: kidFlg := 0 }
             kidFlg := 0;                                   { 0054334C }
             { 0054334C: Grid-Zahl als Table3-Schluessel }
-            if DataModule2.tblPersonen2.FindKey(
-              [StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row])]) then { 0054337E..8F }
+            if not DataModule2.tblPersonen2.FindKey(
+              [StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row])]) then
+              Continue;
+            if (geschH='M') and
+               (DataModule2.tblPersonen2Vater.AsInteger=nrMain) and
+               (DataModule2.tblPersonen2Mutter.AsInteger=nrPartner) then
             begin
-              { 00543395: M-Gate - Geschlecht/Vater/Mutter gegeneinander }
-              if (UpperCase(DataModule2.tblPersonen2Geschlecht.AsString)='M') and
-                 (DataModule2.tblPersonen2Vater.AsInteger=nrMain) and
-                 (DataModule2.tblPersonen2Mutter.AsInteger=nrPartner) then { 005433C9..F5 }
-              begin
-                n := n+1;                                  { 005433F7 }
-                kidFlg := 1;                               { 005433FA }
-                { 00543401: '        '+Format('%2s',[IntToStr(n)])+'. ' (CatN3) }
-                nam2('        '+Format('%2s',
-                  [IntToStr(n)])+'. ');
-                gebstvn('             ',0);                { 0054345F..66 }
-              end;
-            end;
-            { 0054346D: W-Gate (gestartet auch ohne FindKey-Treffer: Quirk,
-              liest dann den veralten Table3-Eintrag) }
-            if (UpperCase(DataModule2.tblPersonen2Geschlecht.AsString)='W') and
+              n := n+1;
+              kidFlg := 1;
+              nam2('        '+Format('%2s',
+                [IntToStr(n)])+'. ');
+              gebstvn('             ',0);
+            end
+            else if (geschH='W') and
                (DataModule2.tblPersonen2Mutter.AsInteger=nrMain) and
-               (DataModule2.tblPersonen2Vater.AsInteger=nrPartner) then { 0054346D..CD }
+               (DataModule2.tblPersonen2Vater.AsInteger=nrPartner) then
             begin
               n := n+1;                                    { 005434D3 }
               kidFlg := 1;                                 { 005434D6 }
@@ -1065,6 +1125,7 @@ begin
             if not chkEhenKinder.Checked then
               Continue;                                    { 0054357F..8F }
             { 00543595: Table15-Index auf 'num' stellen }
+            DataModule2.tblEhen3.Open;
             DataModule2.tblEhen3.IndexName := 'num';        { 00543595..A2 }
             { 005435A7: Zelleninhalt muss > ' ' sein (Quirk: jbe-Zeichenvergleich) }
             if Form1.BearbeitenFrame.grdKinder.Cells[1,row]<=' ' then
@@ -1213,7 +1274,6 @@ begin
         { 00543FE7: while r>0 (Original: unten geprueft, dec r; jne 41BA0) }
         k := k+1;                                              { 00543FE7 }
         r := r-1;                                              { 00543FEA }
-        end;                                                   { end: innere Table10-Schleife }
         end;                                                   { end: while r>0 }
         end;                                                   { end: if r>0 }
         end;                                                   { end: Grid-Gate StringGrid1 }
@@ -1283,6 +1343,7 @@ begin
               { 005442E6: Tauf-/Selbstnachweisfreigabe? sonst ueberspringen }
               if not chkEhenKinder.Checked then
                 Continue;                                    { 005442F6: je 44752 }
+              DataModule2.tblEhen3.Open;
               DataModule2.tblEhen3.IndexName := 'num';        { 005442FC }
               { 00544334: Zelleninhalt muss > ' ' sein (Quirk: jbe-Zeichenvergleich) }
               if Form1.BearbeitenFrame.grdKinder.Cells[1,row]<=' ' then
@@ -1350,44 +1411,18 @@ begin
         DataModule2.tblAusgabeZeilen.Append;
         DataModule2.tblAusgabeZeilen.Post;                          { 00544773: TOC+248 }
         Form1.QRDefault;                                   { 00544780 }
-        Form15.qrmWert1.Visible := True;                    { 00544796: SetVisible(dl=1) }
-        Form15.qrmWert1.Left := 5;                          { 005447AB: SetLeft }
-        Form15.qrmWert1.Width := Form1.TextFrame.dbmKommentar.Width;       { 005447CD: SetWidth }
-        Form15.qrmWert1.Font.Size := Form1.BearbeitenFrame.memKommentar.Font.Size; { 005447F9: SetSize }
-        Form15.qrmWert1.Lines.Clear;                        { 00544813: TStrings.Clear }
+        Form15.BereiteFamilienblattTextmemoVor(
+          Form1.TextFrame.dbmKommentar.Width,
+          Form1.BearbeitenFrame.memKommentar.Font.Size);
         { 00544816..44890: Table14-Zeilen in QRMemo1 uebernehmen }
         DataModule2.tblAusgabeZeilen.Open;                          { 0054481E }
-        DataModule2.tblAusgabeZeilen.First;                         { 0054482B }
-        while not DataModule2.tblAusgabeZeilen.EOF do
-        begin
-          Form15.qrmWert1.Lines.Add(
-            DataModule2.tblAusgabeZeilenZeile.AsString);           { 0054483A..44860 }
-          DataModule2.tblAusgabeZeilen.Next;                        { 0054486B }
-        end;                                               { 00544878..44890: eof-Check }
+        UebertrageFamilienblattTextzeilen(DataModule2.tblAusgabeZeilen,
+          DataModule2.tblAusgabeZeilenZeile, Form15);
         DataModule2.tblAusgabeZeilen.Close;                         { 0054489A }
         DataModule2.tblAusgabeZeilen.TableName := 'outp.db';        { 005448AC: TTable.SetTableName }
-        Form15.qrpWert1.DataSet := nil;                   { 005448C0: TQuickRep.SetDataSet }
-        Form15.qrbWert1.Height := 55;                       { 005448D7: SetHeight(37h) }
-        Form15.qrbWert3.Height := 20;                       { 005448EE: SetHeight(14h) }
-        Form15.qrbWert4.Height := 24;                       { 00544905: SetHeight(18h) }
-        Form15.qrsWert1.Visible := True;                   { 0054491B: SetVisible(dl=1) }
-        Form15.qrsWert3.Visible := True;                   { 0054492F: SetVisible(dl=1) }
-        Form15.qrtWert1.Visible := False;                 { 00544943: SetVisible(dl=0) }
-        Form15.qrtWert2.Visible := False;                 { 00544957: SetVisible(dl=0) }
-        Form15.qrlWert1.Caption := gStrWert1;          { 0054496F: TQRLabel.SetCaption }
-        Form15.qrlWert1.Show;                              { 00544981: TControl.Show }
-        Form15.qrlWert2.Show;                              { 00544993: TControl.Show }
-        t := Trim(gUntertitel);                          { 0054499E: Trim }
-        if t<>'' then                                       { 005449B1: jbe 449CD }
-          Form15.qrlWert2.Caption := gUntertitel;        { 005449C8: SetCaption (ungetrimmt, Quirk) }
+        Form15.RichteFamilienblattTextberichtEin(gStrWert1, gUntertitel);
         DataModule2.tblAusgabeZeilen.Open;                          { 005449D5 }
-        Form16.lblSchriftart.Visible := True;                     { 005449E9: SetVisible(dl=1) }
-        Form16.btnA.Visible := True;                    { 005449FD: SetVisible(dl=1) }
-        Form16.btnA3.Visible := True;                    { 00544A11: SetVisible(dl=1) }
-        Form16.sbtWert3.Visible := True;               { 00544A25: SetVisible(dl=1) }
-        Form16.sbtWert6.Visible := False;              { 00544A39: SetVisible(dl=0) }
         Form15.qrpWert1.Page.Columns := 1;                { 00544A56: TQRPage.SetColumns }
-        Form16.Show;                                       { 00544A62: TCustomForm.Show }
 end;  { TForm17.BitBtn1Click - Ende (kein Epilogue uebernommen) }
 
 

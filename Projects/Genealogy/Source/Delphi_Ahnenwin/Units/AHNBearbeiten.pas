@@ -6,8 +6,8 @@ unit AHNBearbeiten;
 interface
 
 uses
-  Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, FileCtrl,
-  DB, DBCtrls, DBGrids, ComCtrls;
+  SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
+  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag;
 
 type
   TBearbeitenFrame = class(TFrame)
@@ -44,8 +44,6 @@ type
     lblAdoptv: TLabel; //7DC
     lblWert81: TLabel; //7E8
     edtWert7: TEdit; //8E8
-    FileListBox2: TFileListBox; //848
-    FileListBox1: TFileListBox; //6FC
     memKommentar: TMemo; //40C
     dbnPersonen: TDBNavigator; //354
     dbeVornamen: TDBEdit; //364
@@ -87,13 +85,78 @@ type
     edtWert12: TEdit; //8F0
     edtWert16: TEdit; //8F4
     btnWert1: TButton; //9C8
+  private
+    FListenSchliessen: TSpeedButton;
+    procedure ListenSchliessenClick(Sender: TObject);
+    procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
+      ABeschreibung: string);
   public
+    constructor Create(AOwner: TComponent); override;
+    procedure VerwerfeListenSprungdaten;
+    procedure SetzeListenSprungnummer(AZeile, ANummer: Integer);
+    function ListenSprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure BereitePersonenlistenRasterVor;
+    procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
+    procedure ZeigeFortschritt;
+    procedure SetzeFortschrittswert(const AWert: string);
+    procedure ZeigeFortschrittsbeschreibung(const ABeschreibung: string);
+    procedure ZeigeOFBErstellung;
+    procedure SetzeFOKOStartanzeige;
+    procedure SetzeAhnenDOSStartanzeige;
+    procedure ZeigeTinyTafelFortschritt;
+    procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
+    procedure ZeigeGedcomLesefortschritt;
+    procedure ZeigeOSBLeseFortschritt;
+    procedure VerbergeFortschritt;
   end;
 
 implementation
 
 {$R ..\Forms\Bearbeiten.dfm}
+
+constructor TBearbeitenFrame.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FListenSchliessen := TSpeedButton.Create(Self);
+  FListenSchliessen.Parent := grdListe;
+  FListenSchliessen.SetBounds(grdListe.ClientWidth - 24, 0, 24, 22);
+  FListenSchliessen.Anchors := [akTop, akRight];
+  FListenSchliessen.Caption := 'X';
+  FListenSchliessen.Hint := 'Liste schliessen';
+  FListenSchliessen.ShowHint := True;
+  FListenSchliessen.OnClick := ListenSchliessenClick;
+end;
+
+procedure TBearbeitenFrame.ListenSchliessenClick(Sender: TObject);
+begin
+  grdListe.Visible := False;
+end;
+
+procedure TBearbeitenFrame.VerwerfeListenSprungdaten;
+var
+  i: Integer;
+begin
+  for i := 0 to grdListe.RowCount - 1 do
+    grdListe.Objects[0, i] := nil;
+end;
+
+procedure TBearbeitenFrame.SetzeListenSprungnummer(AZeile, ANummer: Integer);
+begin
+  if ANummer <= 0 then ANummer := 0;
+  { Delphi-Win32: Objects speichert hier nur den Zahlenwert, kein besessenes Objekt. }
+  grdListe.Objects[0, AZeile] := TObject(ANummer);
+end;
+
+function TBearbeitenFrame.ListenSprungnummer(AZeile: Integer;
+  out ANummer: Integer): Boolean;
+begin
+  ANummer := 0;
+  Result := False;
+  if (AZeile < 0) or (AZeile >= grdListe.RowCount) then Exit;
+  ANummer := Integer(grdListe.Objects[0, AZeile]);
+  Result := ANummer > 0;
+end;
 
 procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);
 begin
@@ -122,6 +185,110 @@ begin
   dbeNummer.DataSource := dscBearbeitenPerson;
   dbcReligion.DataSource := dscBearbeitenPerson;
   dbcKistat.DataSource := dscBearbeitenPerson;
+end;
+
+procedure TBearbeitenFrame.BereitePersonenlistenRasterVor;
+begin
+  VerwerfeListenSprungdaten;
+  grdListe.RowCount := 1;
+  grdListe.Cells[1, 0] := 'Einzelpersonen';
+end;
+
+procedure TBearbeitenFrame.ZeigeEinzelpersonen(
+  const ARasterZeilen: TPersonenlistenRaster);
+var
+  i: Integer;
+begin
+  VerwerfeListenSprungdaten;
+  grdListe.RowCount := Length(ARasterZeilen) + 1;
+  for i := 0 to High(ARasterZeilen) do
+  begin
+    grdListe.Cells[0, i + 1] := ARasterZeilen[i].Name;
+    grdListe.Cells[1, i + 1] := IntToStr(ARasterZeilen[i].Nummer);
+    SetzeListenSprungnummer(i + 1, ARasterZeilen[i].Nummer);
+  end;
+  grdListe.Visible := True;
+end;
+
+procedure TBearbeitenFrame.ZeigeFortschritt;
+begin
+  lblWert18.Show;
+  lblWert18.Caption := '0';
+  lblWert18.Refresh;
+  lblWert19.Show;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.SetzeFortschrittswert(const AWert: string);
+begin
+  lblWert18.Caption := AWert;
+  lblWert18.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeFortschrittsbeschreibung(
+  const ABeschreibung: string);
+begin
+  lblWert19.Visible := True;
+  lblWert19.Caption := ABeschreibung;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeOFBErstellung;
+begin
+  lblWert19.Caption := 'OFB erstellen';
+  lblWert19.Visible := True;
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.SetzeFOKOStartanzeige;
+begin
+  SetzeFortschrittswert('0 %');
+  lblWert19.Caption := 'FOKO erstellen       ';
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.SetzeAhnenDOSStartanzeige;
+begin
+  lblWert18.Caption := '0 %';
+  lblWert19.Refresh;
+  lblWert19.Caption := 'AHNEN DOS lesen         ';
+  lblWert19.Refresh;
+end;
+
+procedure TBearbeitenFrame.ZeigeTinyTafelFortschritt;
+begin
+  lblWert19.Caption := 'Tiny-Tafel erstellen';
+  ZeigeFortschritt;
+end;
+
+procedure TBearbeitenFrame.ZeigeBeschriftetenFortschritt(
+  const AAnfangswert, ABeschreibung: string);
+begin
+  lblWert18.Visible := True;
+  SetzeFortschrittswert(AAnfangswert);
+  ZeigeFortschrittsbeschreibung(ABeschreibung);
+end;
+
+procedure TBearbeitenFrame.ZeigeGedcomSchreibfortschritt(
+  const AAnfangswert: string);
+begin
+  ZeigeBeschriftetenFortschritt(AAnfangswert, 'Gedcom schreiben');
+end;
+
+procedure TBearbeitenFrame.ZeigeGedcomLesefortschritt;
+begin
+  ZeigeBeschriftetenFortschritt('0 %', 'Gedcom einlesen  ');
+end;
+
+procedure TBearbeitenFrame.ZeigeOSBLeseFortschritt;
+begin
+  ZeigeBeschriftetenFortschritt('0 %', 'OSB lesen          ');
+end;
+
+procedure TBearbeitenFrame.VerbergeFortschritt;
+begin
+  lblWert18.Visible := False;
+  lblWert19.Visible := False;
 end;
 
 end.

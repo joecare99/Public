@@ -7,7 +7,7 @@ procedure GeschachtelteNachfahrenBefehlAusfuehren;
 implementation
 
 uses
-  SysUtils, Forms, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
+  SysUtils, Classes, Forms, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
   AHNZentralerBericht, AHNDruckvorschau,
   AHNGeschachtelteNachfahrenVertrag, AHNGeschachtelteNachfahrenDienst,
   AHNGeschachtelteNachfahrenVM;
@@ -22,8 +22,7 @@ type
     function Jahresfilter: Integer;
     procedure BereiteJahresfilterVor(AJahr: Integer);
     procedure ErzeugeListe(AStartNummer: Integer; const AGeschlecht: string;
-      out ATitel, AUntertitel: string);
-    procedure OeffneBerichtsdaten;
+      AZeilen: TStrings; out ATitel, AUntertitel: string);
   end;
 
   TGeschachtelteNachfahrenAnsichtPort = class(TInterfacedObject,
@@ -36,7 +35,8 @@ type
     function HatAusgewaehltePerson: Boolean;
     procedure ZeigeLeereAuswahl;
     procedure ZeigeJahresfilter;
-    procedure BereiteBerichtVor(const ATitel, AUntertitel: string);
+    procedure BereiteBerichtVor(const ATitel, AUntertitel: string;
+      AZeilen: TStrings);
     procedure FinalisiereBericht(const AUntertitel: string);
   end;
 
@@ -67,16 +67,11 @@ begin
 end;
 
 procedure TGeschachtelteNachfahrenDatenPort.ErzeugeListe(
-  AStartNummer: Integer; const AGeschlecht: string;
+  AStartNummer: Integer; const AGeschlecht: string; AZeilen: TStrings;
   out ATitel, AUntertitel: string);
 begin
   DataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer, AGeschlecht,
-    ATitel, AUntertitel);
-end;
-
-procedure TGeschachtelteNachfahrenDatenPort.OeffneBerichtsdaten;
-begin
-  DataModule2.tblAusgabeZeilen.Open;
+    AZeilen, ATitel, AUntertitel);
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.BereiteListenKontextVor;
@@ -109,7 +104,7 @@ end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.ZeigeLeereAuswahl;
 begin
-  Application.MessageBox('', '', 0);
+  ShowMessage('Bitte zuerst eine Person auswaehlen.');
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.ZeigeJahresfilter;
@@ -118,14 +113,13 @@ begin
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.BereiteBerichtVor(
-  const ATitel, AUntertitel: string);
+  const ATitel, AUntertitel: string; AZeilen: TStrings);
 begin
-  Form16.ZeigeListenwerkzeuge;
+  Form16.ZeigeListenschriftUndWerkzeuge;
   Form1.QRDefault;
   gStrWert1 := ATitel;
   gUntertitel := AUntertitel;
-  Form15.BereiteGeschachtelteNachfahrenVor(DataModule2.tblAusgabeZeilen,
-    ATitel, AUntertitel);
+  Form16.BereiteListenVorschauVor(ATitel, AZeilen, AUntertitel, 1, True);
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.FinalisiereBericht(
@@ -134,6 +128,7 @@ begin
   Form15.qrpWert1.Page.Columns := 1;
   if AUntertitel <> '' then
     Form15.qrlWert2.Caption := AUntertitel;
+  Form16.Show;
 end;
 
 procedure GeschachtelteNachfahrenBefehlAusfuehren;
@@ -142,7 +137,15 @@ var
   ansicht: IGeschachtelteNachfahrenAnsicht;
   dienst: TGeschachtelteNachfahrenDienst;
   viewModel: TGeschachtelteNachfahrenViewModel;
+  filter6, filter7, index6, index7: string;
+  gefiltert6, gefiltert7: Boolean;
 begin
+  filter6 := DataModule2.tblPersonen6.Filter;
+  filter7 := DataModule2.tblPersonen7.Filter;
+  gefiltert6 := DataModule2.tblPersonen6.Filtered;
+  gefiltert7 := DataModule2.tblPersonen7.Filtered;
+  index6 := DataModule2.tblPersonen6.IndexName;
+  index7 := DataModule2.tblPersonen7.IndexName;
   daten := TGeschachtelteNachfahrenDatenPort.Create;
   ansicht := TGeschachtelteNachfahrenAnsichtPort.Create;
   dienst := nil;
@@ -156,6 +159,14 @@ begin
     dienst.Free;
     ansicht := nil;
     daten := nil;
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen7.Filtered := False;
+    DataModule2.tblPersonen6.Filter := filter6;
+    DataModule2.tblPersonen7.Filter := filter7;
+    DataModule2.tblPersonen6.IndexName := index6;
+    DataModule2.tblPersonen7.IndexName := index7;
+    DataModule2.tblPersonen6.Filtered := gefiltert6;
+    DataModule2.tblPersonen7.Filtered := gefiltert7;
   end;
 end;
 

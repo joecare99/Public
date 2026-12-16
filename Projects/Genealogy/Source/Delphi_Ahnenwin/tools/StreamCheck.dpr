@@ -5,15 +5,18 @@ program StreamCheck;
   stream from their DFM resources without raising an exception.
 
   This is the acceptance test for the resource half of the reconstruction:
-  a unit is only "structurally correct" when its DFM round-trips through
-  the VCL streaming mechanism and every published component is reachable.
+  It reads the DFMs with VCL streaming and checks selected components and
+  bindings; it does not exercise the production form lifecycle.
 
-  Run: StreamCheck.exe
-  Exit code 0 = all resources streamed, 1 = at least one failed.
+  Run: StreamCheck.exe <isoliertes Datenverzeichnis>
+  Exit code 0 = all resources streamed, 1 = at least one failed,
+  2 = invalid test directory.
 -------------------------------------------------------------------------------}
 
+{$APPTYPE CONSOLE}
+
 uses
-  SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
+  Windows, SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
   AHNStart in 'Units\AHNStart.pas',
   AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
   AHNBearbeiten in 'Units\AHNBearbeiten.pas',
@@ -76,6 +79,45 @@ uses
 var
   Failures: Integer;
   Checks: Integer;
+  FrameHost: TForm;
+
+function IsEmptyDirectory(const ADirectory: string): Boolean;
+var
+  Search: TSearchRec;
+  Status: Integer;
+begin
+  Result := False;
+  if not DirectoryExists(ADirectory) then
+    Exit;
+  Status := FindFirst(IncludeTrailingPathDelimiter(ADirectory) + '*',
+    faAnyFile, Search);
+  if Status <> 0 then
+    Exit;
+  try
+    while Status = 0 do
+    begin
+      if (Search.Name <> '.') and (Search.Name <> '..') then
+        Exit;
+      Status := FindNext(Search);
+    end;
+    Result := Status = ERROR_NO_MORE_FILES;
+  finally
+    FindClose(Search);
+  end;
+end;
+
+procedure CheckClosedDataSets;
+var
+  I: Integer;
+begin
+  if DataModule2 = nil then
+    raise Exception.Create('DataModule2 is missing');
+  for I := 0 to DataModule2.ComponentCount - 1 do
+    if (DataModule2.Components[I] is TDataSet) and
+       TDataSet(DataModule2.Components[I]).Active then
+      raise Exception.CreateFmt('dataset %s is unexpectedly open',
+        [DataModule2.Components[I].Name]);
+end;
 
 procedure CheckForm(const AClass: TFormClass);
 var
@@ -83,11 +125,25 @@ var
 begin
   Inc(Checks);
   try
-    Application.CreateForm(AClass, F);
+    F := AClass.CreateNew(nil);
     try
+      if not InitInheritedComponent(F, TForm) then
+        raise Exception.CreateFmt('resource not found for %s', [AClass.ClassName]);
+      CheckClosedDataSets;
+      if AClass = TForm1 then
+      begin
+        if not Assigned(F.OnCreate) then
+          raise Exception.Create('TForm1.OnCreate is not bound');
+        if TForm1(F).BearbeitenFrame = nil then
+          raise Exception.Create('TForm1.BearbeitenFrame is missing');
+        if (TForm1(F).qryWert1 = nil) or
+           (TForm1(F).qryWert1.DataSource <> DataModule2.dscPersonen) then
+          raise Exception.Create('TForm1.qryWert1 data source is not bound');
+      end;
       WriteLn('  OK   ', AClass.ClassName, '  (', F.Name, ', ', F.ComponentCount,
               ' components)');
     finally
+      F.OnDestroy := nil;
       F.Free;
     end;
   except
@@ -110,6 +166,7 @@ begin
       stay alive for the whole run: a released data module would leave
       those references dangling. }
     Application.CreateForm(TDataModule2, DataModule2);
+    CheckClosedDataSets;
     n := 0;
     for i := 0 to DataModule2.ComponentCount - 1 do
       if DataModule2.Components[i] is TDataSet then Inc(n);
@@ -156,19 +213,30 @@ begin
 end;
 
 begin
+  if (ParamCount <> 1) or not IsEmptyDirectory(ParamStr(1)) then
+  begin
+    WriteLn('Usage: StreamCheck.exe <empty isolated test directory>');
+    Halt(2);
+  end;
   Failures := 0;
   Checks := 0;
 
-  { The data has to be in the current directory, the way the program
-    expects it. }
-  SetCurrentDir(DatenVerzeichnisSetzen);
+  { Keep BDE work files in the caller's empty test directory. }
+  if not SetCurrentDir(DatenVerzeichnis) then
+  begin
+    WriteLn('Cannot enter test directory: ', DatenVerzeichnis);
+    Halt(2);
+  end;
   { The BDE of Delphi 9 writes its net file into the root of the drive
     when it has no configuration; it belongs next to the data. }
   Session.NetFileDir := DatenVerzeichnis;
 
   Application.Initialize;
-  SplashZeigen;
-
+  { In a console application VCL does not create its usual hidden window.
+    Frames need one while their controls are streamed. }
+  FrameHost := TForm.CreateNew(nil);
+  try
+  Application.Handle := FrameHost.Handle;
   WriteLn('Resource stream check:');
   CheckDataModule;
   Inc(Checks);
@@ -366,7 +434,7 @@ begin
       WriteLn('  FAIL TEheFrame: ', E.ClassName, ' - ', E.Message);
     end;
   end;
-  CheckPersonenFrame(TBearbeitenFrame, 75);
+  CheckPersonenFrame(TBearbeitenFrame, 73);
   CheckPersonenFrame(TDetailsFrame, 87);
   CheckForm(TForm1);
   CheckForm(TForm3);
@@ -410,6 +478,10 @@ begin
 
   WriteLn;
   WriteLn('checks: ', Checks, '  failures: ', Failures);
+  finally
+    Application.Handle := 0;
+    FrameHost.Free;
+  end;
   if Failures > 0 then
   begin
     WriteLn('RESULT: FAILED');

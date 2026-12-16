@@ -201,8 +201,7 @@ begin
       DataModule2.tblAusgabeZeilenZeile.AsString := 'F AHNENWIN 5.1'; //0054E675 (54F49C)
       DataModule2.tblAusgabeZeilen.Post;                        //0054E68A
       //0054E690-0054E697: Form1.Label19 (+404) mit 'Tiny-Tafel erstellen'.
-      Form1.BearbeitenFrame.lblWert19.Caption := 'Tiny-Tafel erstellen';  //0054E6A2 (54F4B4)
-      Form1.lab18ein;                                  //0054E6AE
+      Form1.BearbeitenFrame.ZeigeTinyTafelFortschritt;   //0054E6A2-0054E6AE
       //0054E6B3-0054E6C5: Table9.IndexName := 'namgeb' (54F4D4).
       DataModule2.tblPersonen6.IndexName := 'namgeb';        //0054E6C5
       //0054E6CA-0054EFAB: drei Durchlaeufe (durchlaufZaehler = 1..3). Der erste
@@ -226,8 +225,8 @@ begin
           begin
             //0054E766-0054E793: Fortschrittsanzeige (esi div 2).
             Inc(fortschrittIndex);                                  //0054E766
-            Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(fortschrittIndex div 2); //0054E77B (+400)
-            Form1.BearbeitenFrame.lblWert18.Refresh;                     //0054E7A0
+            Form1.BearbeitenFrame.SetzeFortschrittswert(
+              IntToStr(fortschrittIndex div 2));                    //0054E77B-0054E7A0
             personenNummer := DataModule2.tblPersonen6Nummer.AsInteger;  //0054E7B7 -> EBX (874)
             aktuellerName := DataModule2.tblPersonen6Name.AsString;   //0054E7B9 -> [ebp-8]
             //0054E7D4-0054E8D3: bei Namenswechsel wird die abgeschlossene
@@ -381,8 +380,7 @@ begin
       until durchlaufZaehler = 3;                                    //0054EFAB
       //0054EFB1-0054EFE0: Fortschritts-Labels ausblenden und
       //Tabellen zurueckschalten.
-      Form1.BearbeitenFrame.lblWert18.Visible := False;                    //0054EFC0
-      Form1.BearbeitenFrame.lblWert19.Visible := False;                    //0054EFD4
+      Form1.BearbeitenFrame.VerbergeFortschritt;         //0054EFC0-0054EFD4
       Form1.tabenab;                                     //0054EFE0
     finally
       //0054EFF2-0054F006: der innere Finally-Koerper setzt nur den
@@ -401,30 +399,13 @@ begin
     //0054F08E-0054F1A5: Form15 auf die fertige Tabelle 14 umstellen -
     //dieselbe Konfiguration wie in Unit1/Unit3 (nur hier ohne
     //QRDBText2.DataField-Zuweisung).
-    Form15.qrpWert1.DataSet := DataModule2.tblAusgabeZeilen;    //0054F09B
-    Form15.qrtWert1.DataSet := DataModule2.tblAusgabeZeilen;    //0054F0B4
-    PByte(Integer(Form15.qrtWert1)+$0E0)^ := 0;        //0054F0CC (vtbl+0E0, edx=0)
-    Form15.qrmWert1.Lines.Clear;                        //0054F0F8 ([310]+258, vtbl+44)
-    Form15.qrtWert1.DataField := 'zeile';             //0054F10D (54F54C)
-    Form15.qrtWert1.Font.Size := 10;                  //0054F127
-    Form15.qrtWert2.DataSet := nil;                   //0054F13B
-    Form15.qrtWert1.Left := 10;                       //0054F152
-    Form15.qrtWert1.Width := 258;                     //0054F169 (mov edx,258)
-    Form15.qrtWert1.Enabled := True;                  //0054F17F (vtbl+64, dl=1)
-    Form15.qrtWert2.Left := 0;                        //0054F191
-    Form15.qrtWert2.Width := 0;                       //0054F1A5
-    Form15.qrlWert1.Caption := gStrWert1;          //0054F1BF
-    Form15.qrlWert3.Caption := 'Tiny-Tafel';           //0054F1D6 (54F55C)
-    Form15.qrbWert1.Height := 20;                       //0054F1ED (mov edx,20)
-    if gUntertitel <> '' then                        //0054F1FA
-      Form15.qrlWert2.Caption := gUntertitel;        //0054F211
+    Form15.BereiteTinyTafelBerichtVor(DataModule2.tblAusgabeZeilen,
+      gStrWert1, gUntertitel);
     DataModule2.tblAusgabeZeilen.Open;                          //0054F223
     Form15.qrpWert1.Page.Columns := 1;                //0054F240
     //0054F245-0054F288: Hilfscontrols ausblenden.
     Form15.qrsWert3.Hide;                              //0054F252
-    Form16.btnA.Hide;                               //0054F264 (+358)
-    Form16.sbtWert1.Hide;                          //0054F276 (+350)
-    Form16.lblSchriftart.Hide;                                //0054F288 (+35C)
+    Form16.VerbergeTinyTafelVorschauwerkzeuge;          //0054F264-0054F288
     //0054F28D-0054F2A8: OnPreview auf Form1.showpreview; die
     //Kompatibilitaetsschicht kennt weder Event noch Preview-Methode.
     { Form15.QuickRep1.OnPreview := Form1.showpreview }
@@ -435,8 +416,7 @@ begin
     //ausgeblendet (Original-Quirk).
     Form15.qrbWert1.Height := 37;                       //0054F2CF
     Form15.qrsWert3.Show;                              //0054F2E1
-    Form16.btnA.Show;                               //0054F2F3
-    Form16.lblSchriftart.Show;                                //0054F305
+    Form16.ZeigeTinyTafelVorschauwerkzeuge;             //0054F2F3-0054F305
   finally
     //0054F30A-0054F440: aeusserer Frame-Abbau (xor eax / 3x pop /
     //mov fs:[eax],edx), Resume-Push 54F43B. Der aeussere

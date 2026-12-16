@@ -50,6 +50,8 @@ type
     qrlWert9: TQRLabel; //364
     qrlWert10: TQRLabel; //368
     qrlWert11: TQRLabel; //36C
+  public
+    procedure SetzeFokoSpaltenbeschriftungen;
   end;
 
 var
@@ -59,5 +61,19 @@ implementation
 
 {$R ..\Forms\FokoBericht.DFM}
 
+procedure TForm23.SetzeFokoSpaltenbeschriftungen;
+begin
+  qrlWert1.Caption := 'FOKO-Datei:';
+  qrlWert2.Caption := 'Name';
+  qrlWert4.Caption := 'Bek.';
+  qrlWert5.Caption := 'Staat';
+  qrlWert6.Caption := 'PLZ';
+  qrlWert7.Caption := 'Ort';
+  qrlWert8.Caption := 'Terr.';
+  qrlWert9.Caption := 'MK';
+  qrlWert10.Caption := 'von';
+  qrlWert11.Caption := 'bis';
+  qrlWert3.Caption := 'FOKO-Datei';
+end;
 
 end.

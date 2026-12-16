@@ -25,7 +25,7 @@ unit AHNBildService;
 interface
 
 uses
-  SysUtils, Windows;
+  SysUtils, Windows, Classes;
 
 type
   TBildArt = (baKeine, baJpg, baBmp);
@@ -50,9 +50,35 @@ type
     { Name des archivierten Bildes beim Entfernen. }
     class function ArchivName(const ADateiName: string): string; static;
     class function LoescheBild(const ADatei: string): Boolean; static;
+    { Normale Dateien wie im alten TFileListBox, ohne Verzeichniswechsel. }
+    class procedure ListeDateien(const AOrdner, AMaske: string;
+      ADaten: TStrings); static;
   end;
 
 implementation
+
+class procedure TBildService.ListeDateien(const AOrdner, AMaske: string;
+  ADaten: TStrings);
+var
+  Suche: TSearchRec;
+  Namen: TStringList;
+begin
+  Namen := TStringList.Create;
+  try
+    if SysUtils.FindFirst(IncludeTrailingPathDelimiter(AOrdner) + AMaske, 0, Suche) = 0 then
+      try
+        repeat
+          Namen.Add(Suche.Name);
+        until SysUtils.FindNext(Suche) <> 0;
+      finally
+        SysUtils.FindClose(Suche);
+      end;
+    Namen.Sort;
+    ADaten.Assign(Namen);
+  finally
+    Namen.Free;
+  end;
+end;
 
 class function TBildService.BildOrdner(const ADatenPfad: string): string;
 begin

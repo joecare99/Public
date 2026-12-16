@@ -19,12 +19,2295 @@ type
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestBilderGalerieImHauptformular;
+    procedure TestNamensUndOrtslistenOeffnenVorschau;
+    procedure TestUnbekannterOrtLiefertKeineNamen;
+    procedure TestVorfahrenlisteMitElternUndGrossvater;
+    procedure TestNachfahrengrafikenMitZweiPartnerschaften;
+    procedure TestNachfahrenlisteMitKindern;
   end;
 
 implementation
 
 uses
-  SysUtils, GoldenKontext, AHNHauptfenster, AHNBilderGalerie;
+  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
+  AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
+  AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals,
+  AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNNamensliste,
+  AHNBerufsliste, AHNHofnamenliste;
+
+type
+  TAusgabeTabellenSperre = class
+    Anzahl: Integer;
+    procedure VorOeffnen(DataSet: TDataSet);
+  end;
+
+  TAncestorDialogAutomation = class(TComponent)
+  private
+    FTimer: TTimer;
+    FParameterErledigt: Boolean;
+    FMeldungenGeschlossen: Integer;
+    FListenart, FGenerationen: Integer;
+    FStartKek: Integer;
+    FMeldung: string;
+    procedure Timer(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    property TimerAktiv: Boolean read FParameterErledigt;
+    property MeldungenGeschlossen: Integer read FMeldungenGeschlossen;
+  end;
+
+  TSpitzDialogAutomation = class(TComponent)
+  private
+    FTimer: TTimer;
+    FEingaben: Integer;
+    FMeldungen: Integer;
+    FMeldung: string;
+    FGenerationen: string;
+    FAbbrechen: Boolean;
+    procedure Timer(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+procedure TAusgabeTabellenSperre.VorOeffnen(DataSet: TDataSet);
+begin
+  Inc(Anzahl);
+end;
+
+function EigenesMeldungsfenster: HWND;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[i].Visible and
+      (Screen.Forms[i].ClassName = 'TMessageForm') then
+    begin
+      Result := Screen.Forms[i].Handle;
+      Exit;
+    end;
+end;
+
+constructor TSpitzDialogAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FTimer := TTimer.Create(Self);
+  FTimer.Enabled := False;
+  FTimer.Interval := 50;
+  FTimer.OnTimer := Timer;
+  FGenerationen := '4';
+end;
+
+procedure TSpitzDialogAutomation.Timer(Sender: TObject);
+var
+  i, j: Integer;
+  fenster: TCustomForm;
+  meldung: HWND;
+begin
+  meldung := EigenesMeldungsfenster;
+  if meldung <> 0 then
+  begin
+    for i := 0 to Screen.FormCount - 1 do
+      if Screen.Forms[i].Handle = meldung then
+        for j := 0 to Screen.Forms[i].ComponentCount - 1 do
+          if Screen.Forms[i].Components[j] is TLabel then
+            FMeldung := TLabel(Screen.Forms[i].Components[j]).Caption;
+    Inc(FMeldungen);
+    SendMessage(meldung, WM_CLOSE, 0, 0);
+    Exit;
+  end;
+  for i := 0 to Screen.FormCount - 1 do
+  begin
+    fenster := Screen.Forms[i];
+    if fenster.Visible and (fenster.Caption = 'Vorfahren') then
+      for j := 0 to fenster.ComponentCount - 1 do
+        if fenster.Components[j] is TEdit then
+        begin
+          Inc(FEingaben);
+          if FAbbrechen then
+          begin
+            fenster.ModalResult := mrCancel;
+            Exit;
+          end;
+          if FEingaben = 1 then
+            TEdit(fenster.Components[j]).Text := '1'
+          else
+            TEdit(fenster.Components[j]).Text := FGenerationen;
+          fenster.ModalResult := mrOk;
+          Exit;
+        end;
+  end;
+end;
+
+constructor TAncestorDialogAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 50;
+  FTimer.OnTimer := Timer;
+  FGenerationen := 4;
+  FStartKek := 10;
+end;
+
+procedure TAncestorDialogAutomation.Timer(Sender: TObject);
+var
+  dialogFenster: HWND;
+  i, j: Integer;
+begin
+  if not FParameterErledigt then
+  begin
+    if (Form19 <> nil) and Form19.Visible then
+    begin
+      if FListenart >= 0 then
+        Form19.cmbListenart.ItemIndex := FListenart;
+      Form19.edtGenerationen.Text := IntToStr(FGenerationen);
+      Form19.edtKekNr.Text := IntToStr(FStartKek);
+      FParameterErledigt := True;
+      Form19.bbtFertig.Click;
+    end;
+    Exit;
+  end;
+
+  if (Form16 = nil) or not Form16.Visible then
+  begin
+    dialogFenster := EigenesMeldungsfenster;
+    if dialogFenster <> 0 then
+    begin
+      for i := 0 to Screen.FormCount - 1 do
+        if Screen.Forms[i].Handle = dialogFenster then
+          for j := 0 to Screen.Forms[i].ComponentCount - 1 do
+            if Screen.Forms[i].Components[j] is TLabel then
+              FMeldung := TLabel(Screen.Forms[i].Components[j]).Caption;
+      SendMessage(dialogFenster, WM_CLOSE, 0, 0);
+      Inc(FMeldungenGeschlossen);
+    end;
+  end;
+end;
+
+procedure SichereListenArbeitsfamilien(const AQuellpfad, AZielpfad: string;
+  ANamen: TStrings; ANurGrafik: Boolean = False);
+const
+  Basen: array[0..4] of string = ('VORF', 'OUTP', 'alfls', 'AWD', 'MRG');
+var
+  i: Integer;
+  suche: TSearchRec;
+  quellname, zielname: string;
+begin
+  for i := Low(Basen) to High(Basen) do
+  begin
+    if ANurGrafik and (i < 3) then Continue;
+    if not ANurGrafik and (i = 4) then Continue;
+    if FindFirst(IncludeTrailingPathDelimiter(AQuellpfad) + '*',
+      faAnyFile, suche) = 0 then
+    try
+      repeat
+        if ((suche.Attr and faDirectory) <> 0) or
+           not SameText(ChangeFileExt(suche.Name, ''), Basen[i]) then
+          Continue;
+        quellname := IncludeTrailingPathDelimiter(AQuellpfad) + suche.Name;
+        zielname := IncludeTrailingPathDelimiter(AZielpfad) + suche.Name;
+        if not CopyFile(PChar(quellname), PChar(zielname), False) then
+          raise Exception.Create('Arbeitsdatei konnte nicht gesichert werden.');
+        ANamen.Add(suche.Name);
+      until FindNext(suche) <> 0;
+    finally
+      FindClose(suche);
+    end;
+  end;
+end;
+
+procedure StelleListenArbeitsfamilienWiederHer(const AQuellpfad,
+  AZielpfad: string; ANamen: TStrings; ANurGrafik: Boolean = False);
+const
+  Basen: array[0..4] of string = ('VORF', 'OUTP', 'alfls', 'AWD', 'MRG');
+var
+  i, j: Integer;
+  suche: TSearchRec;
+  name, quellname, zielname: string;
+begin
+  for i := Low(Basen) to High(Basen) do
+  begin
+    if ANurGrafik and (i < 3) then Continue;
+    if not ANurGrafik and (i = 4) then Continue;
+    if FindFirst(IncludeTrailingPathDelimiter(AQuellpfad) + '*',
+      faAnyFile, suche) = 0 then
+    try
+      repeat
+        if ((suche.Attr and faDirectory) = 0) and
+           SameText(ChangeFileExt(suche.Name, ''), Basen[i]) then
+          DeleteFile(PChar(IncludeTrailingPathDelimiter(AQuellpfad) +
+            suche.Name));
+      until FindNext(suche) <> 0;
+    finally
+      FindClose(suche);
+    end;
+  end;
+
+  for j := 0 to ANamen.Count - 1 do
+  begin
+    name := ANamen[j];
+    quellname := IncludeTrailingPathDelimiter(AZielpfad) + name;
+    zielname := IncludeTrailingPathDelimiter(AQuellpfad) + name;
+    if not CopyFile(PChar(quellname), PChar(zielname), False) then
+      raise Exception.Create('Arbeitsdatei konnte nicht wiederhergestellt werden.');
+  end;
+end;
+
+procedure TGoldenTests.TestUnbekannterOrtLiefertKeineNamen;
+var
+  namen: TStringList;
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  namen := DataModule2.SammleOrtsliste('ZZZZ_UNBEKANNTER_TESTORT', False, False);
+  try
+    CheckEquals(0, namen.Count,
+      'leere Wohnorte duerfen keinen beliebigen Ort treffen');
+  finally
+    namen.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestNachfahrenlisteMitKindern;
+const
+  Basis = 930000;
+  Geschlechter: array[1..8] of string = ('m', 'w', 'M', 'W', 'x', 'X', 'z', '');
+var
+  i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher,
+    alteRasterbreite: Integer;
+  alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter,
+    alterPersonenfilter7: string;
+  altDialog: TForm19;
+  automation: TSpitzDialogAutomation;
+  menueAutomation: TAncestorDialogAutomation;
+  ausgabeSperre: TAusgabeTabellenSperre;
+  altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
+  ausgabeText: TextFile;
+  exportText: TStringList;
+  namen, manifestVorher, manifestNachher: TStringList;
+  alteNamen, alteOrte: TStringList;
+  tabellen: array of TTable;
+  aktiv: array of Boolean;
+  schliessen: TSpeedButton;
+  namenDialog: TForm28;
+  berufDialog: TForm36;
+  hofDialog: TForm39;
+  geschlechtGemeldet: array[1..8] of Boolean;
+  gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet: Boolean;
+
+  procedure PruefeSprungzeile(ANummer: Integer; const ABeschreibung: string);
+  var
+    r: Integer;
+  begin
+    r := 1;
+    while (r < Form1.BearbeitenFrame.grdListe.RowCount) and
+      (Form1.BearbeitenFrame.grdListe.Cells[0, r] <> IntToStr(ANummer)) do
+      Inc(r);
+    Check(r < Form1.BearbeitenFrame.grdListe.RowCount, ABeschreibung + ': Zeile');
+    Form1.BearbeitenFrame.grdListe.Cells[0, r] := 'Anzeigetext';
+    Form1.BearbeitenFrame.grdListe.Row := r;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(ANummer, DataModule2.tblPersonenNummer.AsInteger,
+      ABeschreibung + ': gespeichertes Sprungziel');
+  end;
+begin
+  Check(SetupFehler = '', 'Golden-Setup');
+  pfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_NachListe_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(pfad), 'frischer Sicherungspfad');
+  if not ForceDirectories(pfad) then Fail('Sicherungspfad fehlt');
+  namen := TStringList.Create;
+  manifestVorher := OrdnerManifest(TempDatenPfad);
+  automation := TSpitzDialogAutomation.Create(nil);
+  menueAutomation := TAncestorDialogAutomation.Create(nil);
+  menueAutomation.FTimer.Enabled := False;
+  ausgabeSperre := TAusgabeTabellenSperre.Create;
+  altVorOeffnen := DataModule2.tblAusgabeZeilen.BeforeOpen;
+  altWeitereOeffnen := DataModule2.tblWeiterePersonen.BeforeOpen;
+  altNummernOeffnen := DataModule2.tblNummernZusaetze.BeforeOpen;
+  altDialog := Form19;
+  alterModus := gModus;
+  alterFilter := gJahresFilter;
+  alteNamen := gSortierteNamen;
+  alteOrte := gSortierteKekZeilen;
+  altePerson := DataModule2.tblPersonenNummer.AsInteger;
+  altAusgabeIndex := DataModule2.tblAusgabeZeilen.IndexName;
+  alterPersonenfilter := DataModule2.tblPersonen6.Filter;
+  vorherGefiltert := DataModule2.tblPersonen6.Filtered;
+  alterPersonenfilter7 := DataModule2.tblPersonen7.Filter;
+  vorherGefiltert7 := DataModule2.tblPersonen7.Filtered;
+  gesichert := False;
+  Form19 := nil;
+  try
+    SichereListenArbeitsfamilien(TempDatenPfad, pfad, namen);
+    SichereListenArbeitsfamilien(TempDatenPfad, pfad, namen, True);
+    gesichert := True;
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 1 to 8 do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + i]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
+      DataModule2.tblPersonen7Name.AsString := 'NachTest' + IntToStr(i);
+      if (i = 3) or (i = 6) then
+        DataModule2.tblPersonen7Geschlecht.AsString := 'W'
+      else
+        DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      if (i = 2) or (i = 3) then
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 1;
+      if i = 4 then DataModule2.tblPersonen7Vater.AsInteger := Basis + 2;
+      if i = 7 then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 2;
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+      end;
+      if i = 1 then
+      begin
+        DataModule2.tblPersonen7Gebjahr.AsString := '1890';
+        DataModule2.tblPersonen7Beruf.AsString := 'Testberuf';
+        DataModule2.tblPersonen7IDNR.AsString := 'T-1';
+        DataModule2.tblPersonen7Kommentar.AsString := 'Ein Testkommentar';
+        DataModule2.tblPersonen7Quelle.AsString := 'Personenquelle';
+        DataModule2.tblPersonen7Hausname.AsString := 'Testhof';
+      end;
+      if (i = 2) or (i = 3) then
+        DataModule2.tblPersonen7Gebjahr.AsString := '1895';
+      if (i = 4) or (i = 7) then
+        DataModule2.tblPersonen7Gebjahr.AsString := '1910';
+      if i = 6 then DataModule2.tblPersonen7Gebjahr.AsString := '1880';
+      DataModule2.tblPersonen7Taufjahr.AsString :=
+        DataModule2.tblPersonen7Gebjahr.AsString;
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblEhen4.Open;
+    DataModule2.tblEhen4.IndexName := 'num';
+    for i := 1 to 2 do
+    begin
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 1;
+      if i = 1 then
+      begin
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + 6;
+        DataModule2.tblEhen4Verbind.AsString := 'Ehes';
+        DataModule2.tblEhen4Hjahr.AsString := '1910';
+        DataModule2.tblEhen4Trauz.AsString := 'Testzeuge';
+        DataModule2.tblEhen4Hqu.AsString := 'Ehequelle';
+      end
+      else
+      begin
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
+        DataModule2.tblEhen4Verbind.AsString := 'andere';
+      end;
+      DataModule2.tblEhen4.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    DataModule2.tblAusgabeZeilen.Close;
+    DataModule2.tblWeiterePersonen.Close;
+    DataModule2.tblNummernZusaetze.Close;
+    DataModule2.tblAusgabeZeilen.BeforeOpen := ausgabeSperre.VorOeffnen;
+    DataModule2.tblWeiterePersonen.BeforeOpen := ausgabeSperre.VorOeffnen;
+    DataModule2.tblNummernZusaetze.BeforeOpen := ausgabeSperre.VorOeffnen;
+    Form19 := TForm19.Create(nil);
+    Form19.RichteNachfahrenlistenFuerListenEin;
+    Form19.cmbListenart.ItemIndex := 0;
+    Form19.edtGenerationen.Text := '3';
+    Form19.chkBeruf.Checked := True;
+    Form19.chkIDs.Checked := True;
+    Form19.chkDatensatzNr.Checked := True;
+    Form19.chkTexte.Checked := True;
+    Form19.chkAhnenschwund.Checked := True;
+    Form19.chkQuellen.Checked := True;
+    Form19.chkTrauzeugen.Checked := True;
+    Form19.chkHofname.Checked := True;
+    gModus := 'Nach';
+    gJahresFilter := 0;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Nachfahrenliste oeffnet eine Vorschau');
+    Check((gSortierteNamen = alteNamen) and (gSortierteKekZeilen = alteOrte),
+      'Vorherige Registerlisten bleiben erhalten');
+    CheckEquals('', DataModule2.tblPersonen5.IndexName,
+      'Kinderindex wird zurueckgesetzt');
+    for i := 1 to 4 do
+      Check(Pos('NachTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Vorschau enthaelt Nachfahren ' + IntToStr(i));
+    Check(Pos('NachTest5', Form16.ListenZeilen.Text) = 0,
+      'Nicht verwandte Person fehlt');
+    Check(Pos('NachTest7', Form16.ListenZeilen.Text) > 0,
+      'Kind ueber den Mutterverweis wird gefunden');
+    Check(Pos('Eltern: NachTest2 / NachTest3', Form16.ListenZeilen.Text) > 0,
+      'Eltern des Enkels sind erkennbar');
+    Check(Pos('s. III.', Form16.ListenZeilen.Text) > 0,
+      'Doppelt erreichbare Person verweist auf ihren ersten Eintrag');
+    Check(Pos('NachTest6', Form16.ListenZeilen.Text) > 0,
+      'Ehepartner wird angezeigt');
+    Check(Pos('NachTest8', Form16.ListenZeilen.Text) = 0,
+      'Andere Beziehung bleibt ohne gewaehlte Option verborgen');
+    Check(Pos('1910', Form16.ListenZeilen.Text) > 0,
+      'Ehedatum wird angezeigt');
+    Check(Pos('1890', Form16.ListenZeilen.Text) > 0,
+      'Geburtsjahr wird angezeigt');
+    Check(Pos('Testberuf', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Beruf');
+    Check(Pos('[ID: T-1]', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: ID');
+    Check(Pos('[DS: 930001]', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Datensatznummer');
+    Check(Pos('Ein Testkommentar', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Personentext');
+    Check(Pos('Personenquelle', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Personenquelle');
+    Check(Pos('Ehequelle', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Ehequelle');
+    Check(Pos('Testzeuge', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Trauzeuge');
+    Check(Pos('Testhof', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: Hofname');
+    AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'liste.txt');
+    Rewrite(ausgabeText);
+    try
+      Form16.SchreibeListenZeilen(ausgabeText, '');
+    finally
+      CloseFile(ausgabeText);
+    end;
+    exportText := TStringList.Create;
+    try
+      exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'liste.txt');
+      CheckEquals(Form16.ListenZeilen.Text, exportText.Text,
+        'Textexport nutzt die dargestellten Speicherzeilen');
+    finally
+      exportText.Free;
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'liste.txt'));
+    end;
+    Form16.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf');
+    Check(FileExists(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf'),
+      'PDF-Export mit geschlossenen Arbeitstabellen');
+    DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf'));
+    Form16.Close;
+
+    Form19.chkNichtehelich.Checked := True;
+    Form19.edtGenerationen.Text := '2';
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Wiederholung oeffnet eine neue Vorschau');
+    Check(Pos('NachTest8', Form16.ListenZeilen.Text) > 0,
+      'Gewaehlt: andere Beziehung');
+    Check(Pos('NachTest4', Form16.ListenZeilen.Text) = 0,
+      'Enkel ausserhalb der Generationsgrenze');
+    Check(Pos('NachTest7', Form16.ListenZeilen.Text) = 0,
+      'Weiterer Enkel ausserhalb der Generationsgrenze');
+    Form16.Close;
+
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen6.Filter := 'Nummer > 0';
+    DataModule2.tblPersonen6.Filtered := True;
+    Form19.edtGenerationen.Text := '3';
+    gJahresFilter := 1900;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Jahresfilter oeffnet eine Vorschau');
+    Check(Pos('NachTest2', Form16.ListenZeilen.Text) > 0,
+      'Person vor dem Jahresfilter bleibt enthalten');
+    Check(Pos('NachTest4', Form16.ListenZeilen.Text) = 0,
+      'Person nach dem Jahresfilter wird ausgelassen');
+    Check(DataModule2.tblPersonen6.Filtered and
+      (DataModule2.tblPersonen6.Filter = 'Nummer > 0'),
+      'Vorheriger Filter wird wiederhergestellt');
+    Form16.Close;
+
+    Form19.edtGenerationen.Text := '0';
+    automation.FMeldung := '';
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    CheckEquals('Bitte eine positive Generationenzahl eingeben.',
+      automation.FMeldung);
+    Check(not Form16.Visible, 'Ungueltige Generation oeffnet keine Vorschau');
+
+    gJahresFilter := 0;
+    Form19.edtGenerationen.Text := '2';
+    Form19.chkAlphabetisch.Checked := True;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(Form16.Visible, 'Alphabetische Zusatzliste oeffnet die Vorschau');
+    Check(Pos('Alphabetische Liste:', Form16.ListenZeilen.Text) > 0,
+      'Alphabetische Zusatzliste wird angehaengt');
+    Form16.Close;
+
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen6.Filter := alterPersonenfilter;
+    DataModule2.tblPersonen6.Filtered := vorherGefiltert;
+    Form19.Free;
+    Form19 := nil;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form1.anzeigen;
+    menueAutomation.FListenart := -1;
+    menueAutomation.FGenerationen := 3;
+    menueAutomation.FTimer.Enabled := True;
+    try
+      Form1.Liste1Click(nil);
+    finally
+      menueAutomation.FTimer.Enabled := False;
+    end;
+    Form19 := nil;
+    Check(menueAutomation.FParameterErledigt, 'Echter Parameterdialog bestaetigt');
+    Check(Form16.Visible, 'Echter Menueweg oeffnet die Vorschau');
+    Check(Pos('NachTest4', Form16.ListenZeilen.Text) > 0,
+      'Echter Menueweg enthaelt einen Enkel');
+    Form16.Close;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 6;
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblEhen4.IndexName := 'num';
+    DataModule2.tblEhen4.Append;
+    DataModule2.tblEhen4Nummer.AsInteger := Basis + 2;
+    DataModule2.tblEhen4Epnum.AsInteger := Basis + 3;
+    DataModule2.tblEhen4Verbind.AsString := 'Ehes';
+    DataModule2.tblEhen4.Post;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form1.anzeigen;
+    Form1.geschachtelt1Click(nil);
+    Check(Form16.Visible, 'Geschachtelte Nachfahren oeffnen die Vorschau');
+    Check(Pos('NACHTEST1', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt die Startperson');
+    Check(Pos('NACHTEST6', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt den Partner');
+    Check(Pos('NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt ein Kind');
+    Check(Pos('NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Geschachtelte Vorschau enthaelt ein Enkelkind');
+    Check(Pos('- -     NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Kind ist auf der ersten Ebene eingerueckt');
+    Check(Pos('- - -       NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Enkel ist auf der zweiten Ebene eingerueckt');
+    Check(Pos('NACHTEST5', UpperCase(Form16.ListenZeilen.Text)) = 0,
+      'Geschachtelte Vorschau enthaelt keine fremde Person');
+    Form16.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf');
+    Check(FileExists(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf'),
+      'PDF der geschachtelten Vorschau');
+    DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf'));
+    Form16.Close;
+    DataModule2.tblPersonen6.Filter := 'Nummer > 0';
+    DataModule2.tblPersonen6.Filtered := True;
+    DataModule2.tblPersonen7.Filter := 'Nummer > 0';
+    DataModule2.tblPersonen7.Filtered := True;
+    gJahresFilter := 1900;
+    Form1.geschachtelt1Click(nil);
+    Check(Form16.Visible, 'Geschachtelte Vorschau mit Jahresfilter');
+    Check(Pos('NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+      'Kind vor dem Jahresfilter bleibt enthalten');
+    Check(Pos('NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) = 0,
+      'Enkel nach dem Jahresfilter wird ausgelassen');
+    Check(DataModule2.tblPersonen6.Filtered and
+      (DataModule2.tblPersonen6.Filter = 'Nummer > 0') and
+      DataModule2.tblPersonen7.Filtered and
+      (DataModule2.tblPersonen7.Filter = 'Nummer > 0'),
+      'Vorherige Filter der Hilfscursor werden wiederhergestellt');
+    Check(not DataModule2.tblAusgabeZeilen.Active,
+      'OUTP bleibt geschlossen');
+    Check(not DataModule2.tblWeiterePersonen.Active and
+      not DataModule2.tblNummernZusaetze.Active,
+      'Weitere Vorschau-Arbeitstabellen bleiben geschlossen');
+    CheckEquals(0, ausgabeSperre.Anzahl,
+      'Keine Arbeitstabelle wird fuer die Nachfahrenliste geoeffnet');
+    for i := 0 to namen.Count - 1 do
+      if SameText(ChangeFileExt(namen[i], ''), 'OUTP') then
+        Check(DateienGleich(IncludeTrailingPathDelimiter(pfad) + namen[i],
+          IncludeTrailingPathDelimiter(TempDatenPfad) + namen[i], j),
+          'OUTP-Datei bleibt unveraendert: ' + namen[i]);
+    Form16.Close;
+    gJahresFilter := 0;
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 1 to 8 do
+    begin
+      Check(DataModule2.tblPersonen7.FindKey([Basis + i]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Geschlecht.AsString := Geschlechter[i];
+      if i = 8 then
+        DataModule2.tblPersonen7Name.AsString := 'Nach/Test8';
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form1.anzeigen;
+    automation.FMeldungen := 0;
+    automation.FTimer.Enabled := True;
+    try
+      Form1.Prfen1Click(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    CheckEquals(1, automation.FMeldungen, 'Plausibilitaetspruefung abgeschlossen');
+    FillChar(geschlechtGemeldet, SizeOf(geschlechtGemeldet), 0);
+    namensfehlerGemeldet := False;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      for j := 1 to 8 do
+        if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + j) then
+        begin
+          if Form1.BearbeitenFrame.grdListe.Cells[1, i] =
+            'Geschlecht fehlend oder falsch' then
+            geschlechtGemeldet[j] := True;
+          if (j = 8) and (Form1.BearbeitenFrame.grdListe.Cells[1, i] =
+            '/ in Name') then
+            namensfehlerGemeldet := True;
+        end;
+    for i := 1 to 6 do
+      Check(not geschlechtGemeldet[i],
+        'Gueltiges Geschlecht darf nicht gemeldet werden: ' + Geschlechter[i]);
+    Check(geschlechtGemeldet[7], 'Ungueltiges Geschlecht wird gemeldet');
+    Check(geschlechtGemeldet[8], 'Fehlendes Geschlecht wird gemeldet');
+    Check(namensfehlerGemeldet, 'Andere Plausibilitaetspruefungen bleiben aktiv');
+
+    vorher := DataModule2.tblPersonenNummer.AsInteger;
+    Form1.BearbeitenFrame.grdListe.Row := 0;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(vorher, DataModule2.tblPersonenNummer.AsInteger,
+      'Plausibilitaetskopf navigiert nicht');
+    fehlerZeile := -1;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      if (Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 8)) and
+        (Form1.BearbeitenFrame.grdListe.Cells[1, i] = '/ in Name') then
+        fehlerZeile := i;
+    Check(fehlerZeile > 0, 'Sprungzeile vorhanden');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'anderer Anzeigetext';
+    Form1.BearbeitenFrame.grdListe.Row := fehlerZeile;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 8, DataModule2.tblPersonenNummer.AsInteger,
+      'Sprung verwendet die gespeicherte Nummer, nicht den Anzeigetext');
+    schliessen := nil;
+    for i := 0 to Form1.BearbeitenFrame.grdListe.ControlCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Controls[i] is TSpeedButton then
+        schliessen := TSpeedButton(Form1.BearbeitenFrame.grdListe.Controls[i]);
+    Check(Assigned(schliessen) and schliessen.Visible,
+      'Schliessknopf wird mit der Liste angezeigt');
+    SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONDOWN,
+      MK_LBUTTON, MakeLong(schliessen.Left + schliessen.Width div 2,
+        schliessen.Top + schliessen.Height div 2));
+    SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONUP, 0,
+      MakeLong(schliessen.Left + schliessen.Width div 2,
+        schliessen.Top + schliessen.Height div 2));
+    Check(not Form1.BearbeitenFrame.grdListe.Visible,
+      'Schliessknopf verbirgt die Liste');
+    Form1.anzeigen1Click(nil);
+    Check(Form1.BearbeitenFrame.grdListe.Visible and schliessen.Visible,
+      'Liste und Schliessknopf sind erneut anzeigbar');
+    alteRasterbreite := Form1.BearbeitenFrame.grdListe.Width;
+    try
+      Form1.BearbeitenFrame.grdListe.Width := alteRasterbreite + 40;
+      Check(schliessen.Left + schliessen.Width <=
+        Form1.BearbeitenFrame.grdListe.ClientWidth,
+        'Schliessknopf bleibt im Raster');
+      Check(schliessen.Left + schliessen.Width >=
+        Form1.BearbeitenFrame.grdListe.ClientWidth - 2,
+        'Schliessknopf bleibt rechts verankert');
+      SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONDOWN,
+        MK_LBUTTON, MakeLong(schliessen.Left + schliessen.Width div 2,
+          schliessen.Top + schliessen.Height div 2));
+      SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_LBUTTONUP, 0,
+        MakeLong(schliessen.Left + schliessen.Width div 2,
+          schliessen.Top + schliessen.Height div 2));
+      Check(not Form1.BearbeitenFrame.grdListe.Visible,
+        'Maus schliesst auch nach Groessenaenderung');
+    finally
+      Form1.BearbeitenFrame.grdListe.Width := alteRasterbreite;
+    end;
+    Form1.anzeigen1Click(nil);
+    SendMessage(Form1.BearbeitenFrame.grdListe.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
+    Check(not Form1.BearbeitenFrame.grdListe.Visible, 'Escape schliesst weiterhin');
+    Form1.anzeigen1Click(nil);
+    Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := IntToStr(Basis + 7);
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 8, DataModule2.tblPersonenNummer.AsInteger,
+      'Text allein ist nach Verwerfen kein Sprungziel');
+    Form1.BearbeitenFrame.SetzeListenSprungnummer(fehlerZeile, Basis + 7);
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 7, DataModule2.tblPersonenNummer.AsInteger,
+      'Andere Listen navigieren ueber ihr explizites Sprungziel');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'kein Sprung';
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 7, DataModule2.tblPersonenNummer.AsInteger,
+      'Anzeigeaenderung beeinflusst das andere Sprungziel nicht');
+
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 5]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Form1.anzeigen;
+    Form1.Basen1Click(nil);
+    fehlerZeile := -1;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 5) then
+        fehlerZeile := i;
+    Check(fehlerZeile > 0, 'Cousine erscheint in der Verwandtenliste');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'Cousine';
+    Form1.BearbeitenFrame.grdListe.Row := fehlerZeile;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 5, DataModule2.tblPersonenNummer.AsInteger,
+      'Cousinenliste navigiert ueber gespeicherte Personennummer');
+
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Post;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 5]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.Clear;
+    DataModule2.tblPersonen7Vater.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    Form1.anzeigen;
+    Form1.Vettern1Click(nil);
+    fehlerZeile := -1;
+    for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
+      if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 5) then
+        fehlerZeile := i;
+    Check(fehlerZeile > 0, 'Cousin erscheint in der Verwandtenliste');
+    Form1.BearbeitenFrame.grdListe.Cells[0, fehlerZeile] := 'Cousin';
+    Form1.BearbeitenFrame.grdListe.Row := fehlerZeile;
+    Form1.StringGrid5DblClick(nil);
+    CheckEquals(Basis + 5, DataModule2.tblPersonenNummer.AsInteger,
+      'Cousinliste navigiert ueber gespeicherte Personennummer');
+
+    namenDialog := TForm28.Create(nil);
+    try
+      namenDialog.lstNamen.Items.Add('NachTest1');
+      namenDialog.lstNamen.ItemIndex := 0;
+      namenDialog.chkGenau.Checked := True;
+      namenDialog.btnSuchenClick(nil);
+      PruefeSprungzeile(Basis + 1, 'Namensliste');
+    finally
+      namenDialog.Free;
+    end;
+    berufDialog := TForm36.Create(nil);
+    try
+      berufDialog.lstBerufe.Items.Add('Testberuf');
+      berufDialog.lstBerufe.ItemIndex := 0;
+      berufDialog.chkGenau.Checked := True;
+      berufDialog.btnSuchenClick(nil);
+      PruefeSprungzeile(Basis + 1, 'Berufsliste');
+    finally
+      berufDialog.Free;
+    end;
+    hofDialog := TForm39.Create(nil);
+    try
+      hofDialog.lstHofnamen.Items.Add('Testhof');
+      hofDialog.lstHofnamen.ItemIndex := 0;
+      hofDialog.chkGenau.Checked := True;
+      hofDialog.btnSuchenClick(nil);
+      PruefeSprungzeile(Basis + 1, 'Hofnamenliste');
+    finally
+      hofDialog.Free;
+    end;
+  finally
+    automation.FTimer.Enabled := False;
+    menueAutomation.FTimer.Enabled := False;
+    if Form16.Visible then Form16.Close;
+    DataModule2.tblAusgabeZeilen.BeforeOpen := altVorOeffnen;
+    DataModule2.tblWeiterePersonen.BeforeOpen := altWeitereOeffnen;
+    DataModule2.tblNummernZusaetze.BeforeOpen := altNummernOeffnen;
+    ausgabeSperre.Free;
+    Form19.Free;
+    Form19 := altDialog;
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen6.Filter := alterPersonenfilter;
+    DataModule2.tblPersonen6.Filtered := vorherGefiltert;
+    DataModule2.tblPersonen7.Filtered := False;
+    DataModule2.tblPersonen7.Filter := alterPersonenfilter7;
+    DataModule2.tblPersonen7.Filtered := vorherGefiltert7;
+    if gesichert then
+    begin
+      DataModule2.tblAusgabeZeilen.Close;
+      anzahl := 0;
+      for i := 0 to DataModule2.ComponentCount - 1 do
+        if (DataModule2.Components[i] is TTable) and
+           (SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+              'AWD.DB') or
+            SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+              'MRG.DB')) then
+        begin
+          SetLength(tabellen, anzahl + 1);
+          SetLength(aktiv, anzahl + 1);
+          tabellen[anzahl] := TTable(DataModule2.Components[i]);
+          aktiv[anzahl] := tabellen[anzahl].Active;
+          tabellen[anzahl].Close;
+          Inc(anzahl);
+        end;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, pfad, namen);
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, pfad, namen, True);
+      for j := 0 to anzahl - 1 do
+        if aktiv[j] then tabellen[j].Open;
+      DataModule2.tblAusgabeZeilen.IndexName := altAusgabeIndex;
+      DataModule2.tblPersonen.IndexName := '';
+      if altePerson > 0 then DataModule2.tblPersonen.FindKey([altePerson]);
+      manifestNachher := OrdnerManifest(TempDatenPfad);
+      try
+        Check(ManifestGleich(manifestVorher, manifestNachher, unterschied),
+          'Nachfahrenliste hinterlaesst Fixture bytegleich: ' + unterschied);
+      finally
+        manifestNachher.Free;
+      end;
+    end;
+    gModus := alterModus;
+    gJahresFilter := alterFilter;
+    automation.Free;
+    menueAutomation.Free;
+    manifestVorher.Free;
+    for i := 0 to namen.Count - 1 do
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + namen[i]));
+    namen.Free;
+    RemoveDir(pfad);
+  end;
+end;
+
+procedure TGoldenTests.TestVorfahrenlisteMitElternUndGrossvater;
+var
+  automation: TAncestorDialogAutomation;
+  spitzAutomation: TSpitzDialogAutomation;
+  arbeitsnamen, manifestNachher: TStringList;
+  backupPfad, unterschied, pdfPfad: string;
+  i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter: Integer;
+  personen: array[0..7] of Integer;
+  personenTabellen: array of TTable;
+  personenAktiv: array of Boolean;
+  sichernErfolgreich, zustandGesichert: Boolean;
+  vorfIndex, ausgabeIndex, alphabetIndex: string;
+  personenIndex, ehenIndex, quellenIndex: string;
+  alteListenSpalten: Integer;
+  alterModus: string;
+  alteVorfahrenOption: Boolean;
+  pdfStream: TFileStream;
+  pdfKopf: array[0..4] of AnsiChar;
+
+  procedure PruefeVertikaleVorfahrenGrafik;
+  var
+    bild: TBitmap;
+    alteGeneration, alterBeginn, altBilder, altKek, altDatensatz, altID: Integer;
+    altSkala: Extended;
+    altCanvas: TCanvas;
+    xRoot, xParent, yLinie, yParent, kind, i, zoom, bildAbstand,
+      variante, elternIndex: Integer;
+    linieGefunden: Boolean;
+
+    procedure PruefeAbstaende(const AVariante: string);
+    var
+      zeile, andereZeile: Integer;
+    begin
+      for zeile := 1 to 15 do
+        if gChartRasterA[zeile][3] > 0 then
+          for andereZeile := zeile + 1 to 15 do
+            if (gChartRasterA[andereZeile][3] > 0) and
+               (gChartRasterA[zeile][1] = gChartRasterA[andereZeile][1]) then
+              Check(gChartRasterA[zeile][0] <> gChartRasterA[andereZeile][0],
+                AVariante + ': Personen derselben Generation duerfen nicht ueberlappen: ' +
+                IntToStr(zeile) + ', ' + IntToStr(andereZeile));
+    end;
+
+    procedure PruefeGezeichneteAbstaende;
+    var
+      zeile, andereZeile: Integer;
+    begin
+      for zeile := 1 to 15 do
+        if gChartRasterA[zeile][3] > 0 then
+          for andereZeile := zeile + 1 to 15 do
+            if (gChartRasterA[andereZeile][3] > 0) and
+               (gChartRasterB[zeile][1] = gChartRasterB[andereZeile][1]) then
+              Check(Abs(gChartRasterB[zeile][0] - gChartRasterB[andereZeile][0]) >=
+                gIntWert1311, 'Gezeichnete Personenboxen ueberlappen nicht');
+    end;
+  begin
+    alteGeneration := Form12.SpinEdit1.Value;
+    alterBeginn := Form12.SpinEdit2.Value;
+    altBilder := gSuchZaehler;
+    altKek := gIntWert12;
+    altDatensatz := gIntWert122;
+    altID := gIntWert123;
+    altSkala := gGrafikSkala;
+    altCanvas := gObjTextWert13;
+    bild := TBitmap.Create;
+    try
+      gModus := 'Vorgr2';
+      gSuchZaehler := 0;
+      gIntWert12 := 0;
+      gIntWert122 := 0;
+      gIntWert123 := 0;
+      gGrafikSkala := 1;
+      gIntWert1312 := 20;
+      gStrWert13 := 'Arial';
+      CheckEquals('Grafik horiz.', Form1.Grafikalt1.Caption);
+      CheckEquals('Grafik vert.', Form1.Grafik1.Caption);
+      CheckEquals('Grafik horiz.', Form1.GrafikI1.Caption);
+      CheckEquals('Grafik vert.', Form1.Grafikneu1.Caption);
+      Form12.SpinEdit2.Value := 1;
+      Form12.SpinEdit1.Value := 2;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      gObjTextWert13 := Form13.pntGrafik.Canvas;
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      CheckEquals(2, gIntWert139, 'Grafik begrenzt die Generationen');
+      CheckEquals(0, gChartRasterA[4][2], 'Grosseltern ausserhalb der Grenze');
+
+      Form12.SpinEdit1.Value := 8;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      gObjTextWert13 := Form13.pntGrafik.Canvas;
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      CheckEquals(4, gIntWert139, 'Vier vorhandene Generationen');
+      CheckEquals(4, gChartRasterA[1][1], 'Startperson in der vierten Zeile');
+      CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation in der ersten Zeile');
+      Form13.Vr2;
+      CheckEquals(4, gChartRasterA[1][1], 'Zeichenaufbereitung behaelt den vertikalen Offset');
+      CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation bleibt oben');
+      CheckEquals(gChartRasterA[4][0], gChartRasterA[2][0],
+        'Vater wird unter seinem ersten Elternteil angeordnet');
+      CheckEquals(gChartRasterA[6][0], gChartRasterA[3][0],
+        'Mutter wird unter ihrem ersten Elternteil angeordnet');
+      PruefeAbstaende('Beide Zweige');
+
+      bild.Width := 2000;
+      bild.Height := 1200;
+      for bildAbstand := 0 to 1 do
+      begin
+        gIntWert1316 := 9 * bildAbstand;
+        for zoom := 0 to 2 do
+        begin
+          case zoom of
+            0: gNumWert132 := 1;
+            1: gNumWert132 := 0.63;
+            2: gNumWert132 := 1.13;
+          end;
+          bild.Canvas.Brush.Style := bsSolid;
+          bild.Canvas.Brush.Color := clWhite;
+          bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+          Form13.vz2(bild.Canvas);
+          xRoot := Round((gChartRasterB[1][0] + gIntWert1311 / 2) * gNumWert132);
+          yLinie := Round((gChartRasterB[1][1] - gChartYAbstand / 2) * gNumWert132);
+          linieGefunden := False;
+          for i := 7 to 8 do
+          begin
+            kind := gChartRasterB[1][i];
+            Check(kind > 0, 'Elternzeile vorhanden');
+            xParent := Round((gChartRasterB[kind][0] + gIntWert1311 / 2) * gNumWert132);
+            yParent := Round((gChartRasterB[kind][1] + gIntWert1322 * gIntWert135 +
+              gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132);
+            CheckEquals(yLinie, yParent, 'Verbinder liegen auf derselben Hoehe');
+            CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[xParent, yParent - 3]),
+              'Elternverbindung erreicht die Box');
+            if Abs(xParent - xRoot) > 4 then
+            begin
+              linieGefunden := True;
+              CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[(xRoot + xParent) div 2, yLinie]),
+                'Elternverbindung verlaeuft horizontal');
+            end;
+          end;
+          Check(linieGefunden, 'Mindestens eine horizontale Verbindung pruefbar');
+        end;
+      end;
+      try
+        for variante := 0 to 15 do
+        begin
+          for elternIndex := 1 to 2 do
+          begin
+            Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+            DataModule2.tblPersonen.Edit;
+            if (variante and (1 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1]
+            else
+              DataModule2.tblPersonenVater.AsInteger := 0;
+            if (variante and (2 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2]
+            else
+              DataModule2.tblPersonenMutter.AsInteger := 0;
+            DataModule2.tblPersonen.Post;
+          end;
+          DataModule2.tblPersonen7.Refresh;
+          Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+          gObjTextWert13 := Form13.pntGrafik.Canvas;
+          spitzAutomation.FTimer.Enabled := True;
+          try
+            Form13.Vorf_erm;
+          finally
+            spitzAutomation.FTimer.Enabled := False;
+          end;
+          Form13.Vr2;
+          PruefeAbstaende('Familienvariante ' + IntToStr(variante));
+          Form13.Vr2;
+          PruefeAbstaende('Neuzeichnen Variante ' + IntToStr(variante));
+          bild.Canvas.Brush.Style := bsSolid;
+          bild.Canvas.Brush.Color := clWhite;
+          bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+          Form13.vz2(bild.Canvas);
+          PruefeGezeichneteAbstaende;
+        end;
+      finally
+        for elternIndex := 1 to 2 do
+        begin
+          Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+          DataModule2.tblPersonen.Edit;
+          DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1];
+          DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2];
+          DataModule2.tblPersonen.Post;
+        end;
+        DataModule2.tblPersonen7.Refresh;
+      end;
+      gModus := 'Vorgr1';
+      Form12.SpinEdit1.Value := 2;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      gObjTextWert13 := Form13.pntGrafik.Canvas;
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      CheckEquals(2, gIntWert139, 'Horizontale Grafik begrenzt die Generationen');
+      CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
+      Form13.vr1;
+      CheckEquals(3, gChartRasterA[1][0], 'Proband steht links');
+      CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen rechts vom Probanden');
+      CheckEquals(gChartRasterA[2][1], gChartRasterA[1][1],
+        'Proband steht auf Hoehe des Vaters');
+      try
+        Form12.SpinEdit1.Value := 3;
+        for variante := 0 to 15 do
+        begin
+          for elternIndex := 1 to 2 do
+          begin
+            Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+            DataModule2.tblPersonen.Edit;
+            if (variante and (1 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1]
+            else
+              DataModule2.tblPersonenVater.AsInteger := 0;
+            if (variante and (2 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2]
+            else
+              DataModule2.tblPersonenMutter.AsInteger := 0;
+            DataModule2.tblPersonen.Post;
+          end;
+          DataModule2.tblPersonen7.Refresh;
+          Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+          spitzAutomation.FTimer.Enabled := True;
+          try
+            Form13.Vorf_erm;
+          finally
+            spitzAutomation.FTimer.Enabled := False;
+          end;
+          if variante = 0 then
+          begin
+            Form13.vr1;
+            CheckEquals(2, gIntWert139, 'Ohne Grosseltern keine weitere Generation');
+            CheckEquals(0, gChartRasterA[4][2], 'Keine leere Zusatzgeneration');
+            Check(gChartRasterA[3][1] > gChartRasterA[2][1],
+              'Eltern bleiben getrennt');
+            Continue;
+          end;
+          for zoom := 0 to 1 do
+          begin
+            if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
+            Form13.vr1;
+            for i := 4 to 7 do
+            begin
+              if (variante and (1 shl (i - 4))) <> 0 then
+                CheckEquals(personen[i - 1], gChartRasterA[i][3],
+                  'Bekannter Elternteil am richtigen Platz')
+              else
+                CheckEquals(0, gChartRasterA[i][3],
+                  'Unbekannter Elternteil bleibt leer');
+              if (variante and (3 shl (((i - 4) div 2) * 2))) = 0 then
+              begin
+                if Odd(i) then
+                  CheckEquals(0, gChartRasterA[i][1],
+                    'Bei zwei fehlenden Eltern nur ein Leerplatz')
+                else
+                  Check(gChartRasterA[i][1] > 0,
+                    'Gemeinsamer Leerplatz fuer beide fehlenden Eltern');
+              end
+              else
+              begin
+                CheckEquals(5, gChartRasterA[i][0],
+                  'Elternplatz in der richtigen Generation');
+                Check(gChartRasterA[i][1] > 0, 'Elternplatz vorhanden');
+                if Odd(i) then
+                  CheckEquals(gChartRasterA[i-1][1] + 1, gChartRasterA[i][1],
+                    'Elternplaetze ohne Teilbaum stehen direkt nebeneinander');
+              end;
+            end;
+            if (variante and 3) = 0 then
+              CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[6][1],
+                'Ein Leerplatz fuer das fehlende Elternpaar')
+            else
+              CheckEquals(gChartRasterA[5][1] + 1, gChartRasterA[6][1],
+                'Benachbarte Familienzweige benoetigen keinen Zusatzplatz');
+            if variante = 12 then
+            begin
+              CheckEquals(gChartRasterA[2][1], gChartRasterA[1][1],
+                'Proband und Vater stehen wie im Original auf einer Hoehe');
+              CheckEquals(gChartRasterA[2][1] + 1, gChartRasterA[3][1],
+                'Mutter steht eine Zeile unter dem Vater');
+              CheckEquals(gChartRasterA[3][1], gChartRasterA[6][1],
+                'Mutter steht auf Hoehe ihres Vaters');
+              CheckEquals(gChartRasterA[6][1] + 1, gChartRasterA[7][1],
+                'Mutter ihrer Mutter folgt in der naechsten Zeile');
+            end;
+            bild.Canvas.Brush.Style := bsSolid;
+            bild.Canvas.Brush.Color := clWhite;
+            bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+            Form13.vz1(bild.Canvas);
+            if (variante = 12) and (zoom = 1) and
+               (GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1') then
+              bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+                'vorfahren-originalvergleich-test.bmp');
+            for i := 4 to 7 do
+              if (gChartRasterA[i][3] = 0) and
+                 (gChartRasterA[i][1] > 0) then
+              begin
+                xRoot := Round((gChartRasterB[i][0] +
+                  gIntWert1311 div 2) * gNumWert132);
+                yLinie := Round((gChartRasterB[i][1] +
+                  (gIntWert1322 * gIntWert135 + gIntWert135 +
+                   gIntWert1316) div 2) * gNumWert132);
+                CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[xRoot, yLinie]),
+                  'Leerplatz zeichnet keine erfundene Person');
+              end
+              else if gChartRasterA[i][3] > 0 then
+              begin
+                xRoot := Round((gChartRasterB[i][0] -
+                  gChartXAbstand / 4) * gNumWert132);
+                yLinie := Round((gChartRasterB[i][1] +
+                  (gIntWert1322 * gIntWert135 + gIntWert135 +
+                   gIntWert1316) / 2) * gNumWert132);
+                CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[xRoot, yLinie]),
+                  'Verbindung erreicht den bekannten Elternteil');
+              end;
+          end;
+        end;
+        Form12.SpinEdit1.Value := 2;
+        for variante := 0 to 2 do
+        begin
+          Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+          DataModule2.tblPersonen.Edit;
+          if variante = 0 then
+          begin
+            DataModule2.tblPersonenVater.AsInteger := 0;
+            DataModule2.tblPersonenMutter.AsInteger := 0;
+          end
+          else if variante = 1 then
+          begin
+            DataModule2.tblPersonenVater.AsInteger := 0;
+            DataModule2.tblPersonenMutter.AsInteger := personen[2];
+          end
+          else
+          begin
+            DataModule2.tblPersonenVater.AsInteger := personen[1];
+            DataModule2.tblPersonenMutter.AsInteger := 0;
+          end;
+          DataModule2.tblPersonen.Post;
+          DataModule2.tblPersonen7.Refresh;
+          spitzAutomation.FTimer.Enabled := True;
+          try
+            Form13.Vorf_erm;
+          finally
+            spitzAutomation.FTimer.Enabled := False;
+          end;
+          Form13.vr1;
+          if variante = 0 then
+          begin
+            CheckEquals(1, gIntWert139, 'Ohne Eltern keine weitere Generation');
+            CheckEquals(0, gChartRasterA[2][2], 'Keine erfundenen Eltern');
+            Continue;
+          end;
+          CheckEquals(4, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
+          CheckEquals(4, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
+          Check(gChartRasterA[2][1] > 0, 'Vaterplatz vorhanden');
+          CheckEquals(gChartRasterA[2][1] + 1, gChartRasterA[3][1],
+            'Genau ein Platz fuer den fehlenden Elternteil');
+        end;
+      finally
+        for elternIndex := 0 to 2 do
+        begin
+          Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+          DataModule2.tblPersonen.Edit;
+          if elternIndex = 0 then
+          begin
+            DataModule2.tblPersonenVater.AsInteger := personen[1];
+            DataModule2.tblPersonenMutter.AsInteger := personen[2];
+          end
+          else
+          begin
+            DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1];
+            DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2];
+          end;
+          DataModule2.tblPersonen.Post;
+        end;
+        DataModule2.tblPersonen7.Refresh;
+      end;
+      Form12.SpinEdit1.Value := 8;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      Form13.vr1;
+      CheckEquals(4, gIntWert139, 'Horizontale Grafik mit vier Generationen');
+      for i := 4 to 7 do
+      begin
+        Check(gChartRasterA[i][1] > 0, 'Vorfahren bleiben sichtbar');
+        if i > 4 then
+          Check(gChartRasterA[i][1] > gChartRasterA[i-1][1],
+            'Nachbarzweige bleiben geordnet');
+      end;
+      Check(gChartRasterA[9][1] > gChartRasterA[8][1],
+        'Ur-Grossvater und fehlende Ur-Grossmutter haben eigene Plaetze');
+      CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
+        'Ur-Grosselternteilbaum erzeugt keinen zusaetzlichen Leerraum');
+      CheckEquals(gChartRasterA[4][1], gChartRasterA[2][1],
+        'Vater folgt der ersten Elternposition');
+      CheckEquals(gChartRasterA[6][1], gChartRasterA[3][1],
+        'Mutter folgt der ersten Elternposition');
+      try
+        Check(DataModule2.tblPersonen.FindKey([personen[1]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := 0;
+        DataModule2.tblPersonenMutter.AsInteger := personen[4];
+        DataModule2.tblPersonen.Post;
+        Check(DataModule2.tblPersonen.FindKey([personen[4]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := personen[7];
+        DataModule2.tblPersonenMutter.AsInteger := personen[6];
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen7.Refresh;
+        Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+        spitzAutomation.FTimer.Enabled := True;
+        try
+          Form13.Vorf_erm;
+        finally
+          spitzAutomation.FTimer.Enabled := False;
+        end;
+        Form13.vr1;
+        CheckEquals(0, gChartRasterA[4][3], 'Grossvater fehlt');
+        CheckEquals(personen[4], gChartRasterA[5][3], 'Grossmutter mit Eltern');
+        CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
+          'Auch neben einem tiefen Teilbaum nur ein fehlender Elternplatz');
+        Check(DataModule2.tblPersonen.FindKey([personen[1]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := personen[4];
+        DataModule2.tblPersonenMutter.AsInteger := 0;
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen7.Refresh;
+        Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+        spitzAutomation.FTimer.Enabled := True;
+        try
+          Form13.Vorf_erm;
+        finally
+          spitzAutomation.FTimer.Enabled := False;
+        end;
+        Form13.vr1;
+        CheckEquals(personen[4], gChartRasterA[4][3], 'Grossvater mit Eltern');
+        CheckEquals(0, gChartRasterA[5][3], 'Grossmutter fehlt');
+        CheckEquals(gChartRasterA[4][1] + 1, gChartRasterA[5][1],
+          'Auch nach einem tiefen Teilbaum nur ein fehlender Elternplatz');
+      finally
+        Check(DataModule2.tblPersonen.FindKey([personen[1]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := personen[3];
+        DataModule2.tblPersonenMutter.AsInteger := personen[4];
+        DataModule2.tblPersonen.Post;
+        Check(DataModule2.tblPersonen.FindKey([personen[4]]));
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := 0;
+        DataModule2.tblPersonenMutter.AsInteger := 0;
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen7.Refresh;
+      end;
+    finally
+      bild.Free;
+      gObjTextWert13 := altCanvas;
+      gGrafikSkala := altSkala;
+      gSuchZaehler := altBilder;
+      gIntWert12 := altKek;
+      gIntWert122 := altDatensatz;
+      gIntWert123 := altID;
+      Form12.SpinEdit1.Value := alteGeneration;
+      Form12.SpinEdit2.Value := alterBeginn;
+      spitzAutomation.FMeldungen := 0;
+      spitzAutomation.FMeldung := '';
+    end;
+  end;
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  if SetupFehler <> '' then
+    Exit;
+  sichernErfolgreich := False;
+  zustandGesichert := False;
+  vorfIndex := '';
+  ausgabeIndex := '';
+  alphabetIndex := '';
+  personenIndex := '';
+  ehenIndex := '';
+  quellenIndex := '';
+  alteListenSpalten := 1;
+  alterModus := '';
+  altePersonNummer := 0;
+  alterJahresfilter := 0;
+  alteVorfahrenOption := False;
+  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_Ancestor_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(backupPfad), 'frischer Sicherungspfad');
+  if DirectoryExists(backupPfad) then
+    Exit;
+  if not ForceDirectories(backupPfad) then
+    Fail('Sicherungspfad konnte nicht erstellt werden.');
+
+  arbeitsnamen := TStringList.Create;
+  automation := TAncestorDialogAutomation.Create(nil);
+  spitzAutomation := TSpitzDialogAutomation.Create(nil);
+  try
+    SichereListenArbeitsfamilien(FixturePfad, backupPfad, arbeitsnamen);
+    sichernErfolgreich := True;
+    vorfIndex := DataModule2.tblVorfahren.IndexName;
+    ausgabeIndex := DataModule2.tblAusgabeZeilen.IndexName;
+    alphabetIndex := DataModule2.tblAlphabetListe.IndexName;
+    personenIndex := DataModule2.tblPersonen7.IndexName;
+    ehenIndex := DataModule2.tblEhen4.IndexName;
+    quellenIndex := DataModule2.tblGedcomQuellenTitel.IndexName;
+    alteListenSpalten := Form15.qrpWert1.Page.Columns;
+    alterModus := gModus;
+    alterJahresfilter := gJahresFilter;
+    alteVorfahrenOption := Form26.radVorfahren.Checked;
+    zustandGesichert := True;
+    altePersonNummer := DataModule2.tblPersonenNummer.AsInteger;
+    DataModule2.tblPersonen.First;
+    for i := 0 to 7 do
+    begin
+      Check(not DataModule2.tblPersonen.Eof, 'Acht Fixture-Personen erforderlich');
+      personen[i] := DataModule2.tblPersonenNummer.AsInteger;
+      DataModule2.tblPersonen.Next;
+    end;
+    DataModule2.tblEhen4.Open;
+    DataModule2.tblEhen4.IndexName := 'num';
+    basisIndex := -1;
+    for i := 4 to 7 do
+      if (basisIndex < 0) and not DataModule2.tblEhen4.FindKey([personen[i]]) then
+        basisIndex := i;
+    Check(basisIndex >= 0, 'Fixture braucht eine Person ohne Beziehung');
+    for i := 0 to 7 do
+    begin
+      Check(DataModule2.tblPersonen.FindKey([personen[i]]));
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.AsString := 'AhnenTest' + IntToStr(i);
+      DataModule2.tblPersonenVornamen.AsString := 'Person';
+      DataModule2.tblPersonenVater.AsInteger := 0;
+      DataModule2.tblPersonenMutter.AsInteger := 0;
+      DataModule2.tblPersonenGebjahr.Clear;
+      DataModule2.tblPersonenStjahr.Clear;
+      if i = 1 then
+        DataModule2.tblPersonenGeschlecht.AsString := 'M';
+      if i = 2 then
+        DataModule2.tblPersonenGeschlecht.AsString := 'W';
+      if i = basisIndex then
+      begin
+        DataModule2.tblPersonenGebjahr.AsString := '1900';
+        DataModule2.tblPersonenStjahr.AsString := '1960';
+        DataModule2.tblPersonenGeschlecht.AsString := '?';
+      end;
+      if i = 3 then
+      begin
+        DataModule2.tblPersonenGebjahr.AsString := 'vo19';
+        DataModule2.tblPersonenStjahr.AsString := '1970';
+      end;
+      if i = 0 then
+      begin
+        DataModule2.tblPersonenVater.AsInteger := personen[1];
+        DataModule2.tblPersonenMutter.AsInteger := personen[2];
+      end;
+      if i = 1 then
+      begin
+        DataModule2.tblPersonenVater.AsInteger := personen[3];
+        DataModule2.tblPersonenMutter.AsInteger := personen[4];
+      end;
+      if i = 2 then
+      begin
+        DataModule2.tblPersonenVater.AsInteger := personen[5];
+        DataModule2.tblPersonenMutter.AsInteger := personen[6];
+      end;
+      if i = 3 then
+        DataModule2.tblPersonenVater.AsInteger := personen[7];
+      DataModule2.tblPersonen.Post;
+    end;
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    PruefeVertikaleVorfahrenGrafik;
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+
+    automation.FTimer.Enabled := True;
+    Form1.Listen2Click(nil);
+    automation.FTimer.Enabled := False;
+
+    Check(automation.TimerAktiv, 'Parameterdialog wurde bestaetigt');
+    Check(automation.MeldungenGeschlossen > 0,
+      'Ergebnis-Meldung wurde bestaetigt');
+    CheckEquals('4 Generation(en) / 8 Person(en) gefunden.',
+      automation.FMeldung, 'Meldung mit Eltern, Gross- und Urgrosseltern');
+    Check(Form16.Visible, 'Vorfahrenliste muss die Vorschau oeffnen');
+    CheckEquals(8, DataModule2.tblVorfahren.RecordCount,
+      'Startperson, Eltern, Gross- und Urgrosseltern');
+    DataModule2.tblVorfahren.First;
+    for i := 0 to 7 do
+    begin
+      Check(not DataModule2.tblVorfahren.Eof);
+      CheckEquals(personen[i], DataModule2.tblVorfahrenNummer.AsInteger);
+      DataModule2.tblVorfahren.Next;
+    end;
+    for i := 0 to 7 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Vorschau enthaelt Person ' + IntToStr(i));
+    Check(Pos('10 AhnenTest0', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die gewaehlte Kekule-Startnummer');
+    Check(Pos('40 AhnenTest3', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die Kekule-Nummer des Grossvaters');
+    Check(Pos('80 AhnenTest7', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die Kekule-Nummer des Urgrossvaters');
+    Form16.Close;
+
+    automation.FParameterErledigt := False;
+    automation.FMeldungenGeschlossen := 0;
+    automation.FListenart := 1;
+    automation.FGenerationen := 2;
+    automation.FStartKek := 1;
+    automation.FMeldung := '';
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    automation.FTimer.Enabled := True;
+    Form1.Listen2Click(nil);
+    automation.FTimer.Enabled := False;
+    Check(automation.TimerAktiv, 'Alphabetischer Parameterdialog');
+    Check(automation.MeldungenGeschlossen > 0, 'Alphabetische Ergebnismeldung');
+    CheckEquals('2 Generation(en) / 3 Person(en) gefunden.',
+      automation.FMeldung, 'Meldung mit Eltern');
+    Check(Form16.Visible, 'Alphabetische Vorschau muss sichtbar sein');
+    CheckEquals(3, DataModule2.tblVorfahren.RecordCount,
+      'Zwei Generationen enthalten keinen Grossvater');
+    for i := 0 to 2 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Alphabetische Vorschau enthaelt Person ' + IntToStr(i));
+    Check(Pos('1 AhnenTest0', Form16.ListenZeilen.Text) > 0,
+      'Alphabetische Liste enthaelt die Kekule-Startnummer');
+    Check(Pos('AhnenTest3', Form16.ListenZeilen.Text) = 0,
+      'Grossvater ausserhalb der Generationsgrenze');
+    Form16.Close;
+
+    automation.FParameterErledigt := False;
+    automation.FMeldungenGeschlossen := 0;
+    automation.FListenart := 0;
+    automation.FGenerationen := 3;
+    automation.FMeldung := '';
+    Check(DataModule2.tblPersonen.FindKey([personen[7]]));
+    automation.FTimer.Enabled := True;
+    Form1.Listen2Click(nil);
+    automation.FTimer.Enabled := False;
+    CheckEquals('1 Generation(en) / 1 Person(en) gefunden.',
+      automation.FMeldung, 'Meldung fuer Person ohne Eltern');
+    Check(Form16.Visible, 'Auch die Startperson allein wird angezeigt');
+    CheckEquals(1, DataModule2.tblVorfahren.RecordCount);
+    Check(Pos('AhnenTest7', Form16.ListenZeilen.Text) > 0,
+      'Vorschau enthaelt die alleinstehende Startperson');
+    Form16.Close;
+
+    for i := 0 to 1 do
+    begin
+      automation.FParameterErledigt := False;
+      automation.FMeldungenGeschlossen := 0;
+      automation.FStartKek := 1;
+      automation.FGenerationen := 3;
+      if i = 0 then
+        automation.FStartKek := 0
+      else
+        automation.FGenerationen := 0;
+      automation.FMeldung := '';
+      automation.FTimer.Enabled := True;
+      Form1.Listen2Click(nil);
+      automation.FTimer.Enabled := False;
+      if i = 0 then
+        CheckEquals('Bitte eine positive Kekule-Nummer eingeben.',
+          automation.FMeldung)
+      else
+        CheckEquals('Bitte eine positive Generationenzahl eingeben.',
+          automation.FMeldung);
+      Check(not Form16.Visible, 'Ungueltige Parameter oeffnen keine Vorschau');
+      CheckEquals(1, DataModule2.tblVorfahren.RecordCount,
+        'Ungueltige Parameter veraendern die Arbeitsliste nicht');
+    end;
+
+    gJahresFilter := 0;
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    Form1.allePersonen3Click(nil);
+    Check(Form16.Visible, 'Alle Spitzenahnen muessen die Vorschau oeffnen');
+    CheckEquals(4, Form16.ListenZeilen.Count, 'Vier Spitzenahnen');
+    for i := 4 to 7 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Spitzenahnen enthalten Person ' + IntToStr(i));
+    Check(Pos('AhnenTest0', Form16.ListenZeilen.Text) = 0,
+      'Person mit Eltern ist kein Spitzenahn');
+    pdfPfad := IncludeTrailingPathDelimiter(backupPfad) + 'spitzen.pdf';
+    try
+      Form16.ExportiereFamilienblattPDF(pdfPfad);
+      pdfStream := TFileStream.Create(pdfPfad, fmOpenRead or fmShareDenyNone);
+      try
+        Check(pdfStream.Size > 5, 'PDF-Ausgabe ist nicht leer');
+        pdfStream.ReadBuffer(pdfKopf, SizeOf(pdfKopf));
+        Check((pdfKopf[0] = '%') and (pdfKopf[1] = 'P') and
+          (pdfKopf[2] = 'D') and (pdfKopf[3] = 'F') and
+          (pdfKopf[4] = '-'), 'PDF-Ausgabe besitzt eine PDF-Signatur');
+      finally
+        pdfStream.Free;
+      end;
+    finally
+      if FileExists(pdfPfad) then
+        DeleteFile(PChar(pdfPfad));
+    end;
+    Form16.Close;
+
+    Form1.Basisahnen1Click(nil);
+    Check(Form16.Visible, 'Basisahnen muessen die Vorschau oeffnen');
+    CheckEquals(1, Form16.ListenZeilen.Count, 'Ein synthetischer Basisahn');
+    Check(Pos(IntToStr(personen[basisIndex]) + ' AhnenTest' +
+      IntToStr(basisIndex), Form16.ListenZeilen.Text) > 0,
+      'Basisahn mit ausreichendem Alter und ohne Beziehung');
+    Check(Pos('(Nachfahren)', Form16.ListenZeilen.Text) = 0,
+      'Unbekanntes Geschlecht erfindet keine Nachfahren');
+    Check(Pos('AhnenTest3', Form16.ListenZeilen.Text) = 0,
+      'Nichtnumerisches Geburtsjahr wird nicht als Alter interpretiert');
+    Form16.Close;
+
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    Form26.radVorfahren.Checked := False;
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Proband1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(2, spitzAutomation.FEingaben, 'Beide Vorfahrendialoge');
+    CheckEquals(0, spitzAutomation.FMeldungen, 'Keine unerwartete Meldung');
+    Check(Form16.Visible, 'Spitzenahnen des Probanden brauchen eine Vorschau');
+    CheckEquals(4, Form16.ListenZeilen.Count, 'Vier Probanden-Spitzenahnen');
+    for i := 4 to 7 do
+      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+        'Probanden-Spitzenahnen enthalten Person ' + IntToStr(i));
+    Check(Pos('AhnenTest0', Form16.ListenZeilen.Text) = 0,
+      'Proband mit Eltern ist kein Spitzenahn');
+    Check(Pos('[8] AhnenTest7', Form16.ListenZeilen.Text) > 0,
+      'Kekule-Nummer des Urgrossvaters');
+    Form16.Close;
+
+    spitzAutomation.FEingaben := 0;
+    spitzAutomation.FAbbrechen := True;
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Proband1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(1, spitzAutomation.FEingaben, 'Abbruch des ersten Dialogs');
+    Check(not Form16.Visible, 'Abbruch oeffnet keine Vorschau');
+    CheckEquals(8, DataModule2.tblVorfahren.RecordCount,
+      'Abbruch erhaelt die vorherige Vorfahrenliste');
+
+    spitzAutomation.FEingaben := 0;
+    spitzAutomation.FAbbrechen := False;
+    spitzAutomation.FGenerationen := '2';
+    spitzAutomation.FMeldungen := 0;
+    spitzAutomation.FMeldung := '';
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Proband1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(2, spitzAutomation.FEingaben, 'Dialoge fuer zwei Generationen');
+    CheckEquals(3, DataModule2.tblVorfahren.RecordCount,
+      'Generationsgrenze umfasst nur Startperson und Eltern');
+    CheckEquals(1, spitzAutomation.FMeldungen, 'Keine Spitzenahnen im Ausschnitt');
+    CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
+    Check(not Form16.Visible, 'Leerer Ausschnitt oeffnet keine Vorschau');
+
+    Check(DataModule2.tblPersonen.FindKey([personen[basisIndex]]));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGebjahr.Clear;
+    DataModule2.tblPersonen.Post;
+    spitzAutomation.FMeldungen := 0;
+    spitzAutomation.FMeldung := '';
+    spitzAutomation.FTimer.Enabled := True;
+    Form1.Basisahnen1Click(nil);
+    spitzAutomation.FTimer.Enabled := False;
+    CheckEquals(1, spitzAutomation.FMeldungen, 'Meldung fuer leere Liste');
+    CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
+    Check(not Form16.Visible, 'Leere Liste oeffnet keine Vorschau');
+  finally
+    automation.FTimer.Enabled := False;
+    spitzAutomation.FTimer.Enabled := False;
+    if Form16.Visible then
+      Form16.Close;
+    if sichernErfolgreich then
+    begin
+      DataModule2.tblVorfahren.Close;
+      DataModule2.tblAusgabeZeilen.Close;
+      DataModule2.tblAlphabetListe.Close;
+      tabellenAnzahl := 0;
+      for i := 0 to DataModule2.ComponentCount - 1 do
+        if (DataModule2.Components[i] is TTable) and
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+            'AWD.DB') then
+        begin
+          SetLength(personenTabellen, tabellenAnzahl + 1);
+          SetLength(personenAktiv, tabellenAnzahl + 1);
+          personenTabellen[tabellenAnzahl] := TTable(DataModule2.Components[i]);
+          personenAktiv[tabellenAnzahl] := personenTabellen[tabellenAnzahl].Active;
+          personenTabellen[tabellenAnzahl].Close;
+          Inc(tabellenAnzahl);
+        end;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad,
+        arbeitsnamen);
+      for j := 0 to tabellenAnzahl - 1 do
+        if personenAktiv[j] then
+          personenTabellen[j].Open;
+      if zustandGesichert then
+      begin
+        DataModule2.tblVorfahren.IndexName := vorfIndex;
+        DataModule2.tblAusgabeZeilen.IndexName := ausgabeIndex;
+        DataModule2.tblAlphabetListe.IndexName := alphabetIndex;
+        DataModule2.tblPersonen7.IndexName := personenIndex;
+        DataModule2.tblEhen4.IndexName := ehenIndex;
+        DataModule2.tblGedcomQuellenTitel.IndexName := quellenIndex;
+        Form15.qrpWert1.Page.Columns := alteListenSpalten;
+        gModus := alterModus;
+        gJahresFilter := alterJahresfilter;
+        Form26.radVorfahren.Checked := alteVorfahrenOption;
+      end;
+      if altePersonNummer > 0 then
+        DataModule2.tblPersonen.FindKey([altePersonNummer]);
+      manifestNachher := OrdnerManifest(TempDatenPfad);
+      try
+        Check(ManifestGleich(ManifestVorher, manifestNachher, unterschied),
+          'Ahnenlistenlauf hinterlaesst Fixture bytegleich: ' + unterschied);
+      finally
+        manifestNachher.Free;
+      end;
+    end;
+    Form19 := nil;
+    spitzAutomation.Free;
+    automation.Free;
+    for i := 0 to arbeitsnamen.Count - 1 do
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(backupPfad) +
+        arbeitsnamen[i]));
+    if DirectoryExists(backupPfad) then
+      RemoveDir(backupPfad);
+    arbeitsnamen.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestNachfahrengrafikenMitZweiPartnerschaften;
+const
+  Basis = 910000;
+  DrehBasis = 920000;
+var
+  automation: TSpitzDialogAutomation;
+  bild: TBitmap;
+  i, variante, zoom, altPerson, altBilder, altJahr, altGeneration, x, y,
+    hoehe, querachse: Integer;
+  personZeile: array[1..10] of Integer;
+  drehPosition, drehGeneration: array[1..7] of Integer;
+  altModus, altPersonenIndex, altHauptIndex, altEhenIndex: string;
+  altSkala: Extended;
+  altCanvas: TCanvas;
+  arbeitsnamen, manifestVorherGrafik, manifestNachGrafik: TStringList;
+  backupPfad, unterschied: string;
+  tabellen: array of TTable;
+  tabellenAktiv: array of Boolean;
+  anzahl, j: Integer;
+  gesichert, personen7WarOffen, ehen4WarOffen: Boolean;
+begin
+  Check(SetupFehler = '', 'Golden-Setup');
+  altPerson := DataModule2.tblPersonenNummer.AsInteger;
+  altModus := gModus;
+  altBilder := gSuchZaehler;
+  altJahr := gJahresFilter;
+  altGeneration := Form12.SpinEdit1.Value;
+  altSkala := gGrafikSkala;
+  altCanvas := gObjTextWert13;
+  altPersonenIndex := DataModule2.tblPersonen7.IndexName;
+  altHauptIndex := DataModule2.tblPersonen.IndexName;
+  altEhenIndex := DataModule2.tblEhen4.IndexName;
+  personen7WarOffen := DataModule2.tblPersonen7.Active;
+  ehen4WarOffen := DataModule2.tblEhen4.Active;
+  gesichert := False;
+  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_Nachfahren_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(backupPfad), 'frischer Sicherungspfad');
+  if not ForceDirectories(backupPfad) then
+    Fail('Sicherungspfad konnte nicht erstellt werden');
+  arbeitsnamen := TStringList.Create;
+  manifestVorherGrafik := OrdnerManifest(TempDatenPfad);
+  automation := TSpitzDialogAutomation.Create(nil);
+  bild := TBitmap.Create;
+  try
+    SichereListenArbeitsfamilien(TempDatenPfad, backupPfad, arbeitsnamen, True);
+    gesichert := True;
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(not DataModule2.tblPersonen7.FindKey([999998]));
+    Check(not DataModule2.tblPersonen7.FindKey([999999]));
+    DataModule2.tblEhen4.Open;
+    DataModule2.tblEhen4.IndexName := 'num';
+    Check(not DataModule2.tblEhen4.FindKey([Basis + 1]));
+    Check(not DataModule2.tblEhen4.FindKey([Basis + 4]));
+    for i := 1 to 10 do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + i]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
+      DataModule2.tblPersonen7Name.AsString := 'GrafikTest' + IntToStr(i);
+      if (i = 1) or (i = 8) then
+        DataModule2.tblPersonen7Geschlecht.AsString := 'M'
+      else
+        DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+      if (i >= 4) and (i <= 6) then
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 1;
+      if i = 4 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 2;
+      if i = 5 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+      if i = 6 then DataModule2.tblPersonen7Mutter.AsInteger := 999999;
+      if i = 7 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 4;
+      if i = 7 then DataModule2.tblPersonen7Vater.AsInteger := Basis + 8;
+      if i = 9 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 4;
+      if i = 10 then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := Basis + 1;
+        DataModule2.tblPersonen7Mutter.AsInteger := Basis + 2;
+      end;
+      DataModule2.tblPersonen7.Post;
+    end;
+    for i := 2 to 4 do
+    begin
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 1;
+      if i = 4 then
+        DataModule2.tblEhen4Epnum.AsInteger := 999998
+      else
+        DataModule2.tblEhen4Epnum.AsInteger := Basis + i;
+      DataModule2.tblEhen4.Post;
+    end;
+    DataModule2.tblEhen4.Append;
+    DataModule2.tblEhen4Nummer.AsInteger := Basis + 4;
+    DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
+    DataModule2.tblEhen4.Post;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    Form12.SpinEdit1.Value := 3;
+    gGrafikSkala := 1;
+    gSuchZaehler := 0;
+    gJahresFilter := 0;
+    bild.Width := 3600;
+    bild.Height := 3000;
+    for variante := 1 to 2 do
+    begin
+      gModus := 'Nachgr' + IntToStr(variante);
+      automation.FTimer.Enabled := True;
+      try
+        Form13.Nach_erm;
+      finally
+        automation.FTimer.Enabled := False;
+      end;
+      FillChar(personZeile, SizeOf(personZeile), 0);
+      for i := 1 to gIntWert1315 - 1 do
+        if (gChartRasterA[i][3] > Basis) and
+           (gChartRasterA[i][3] <= Basis + 10) then
+          personZeile[gChartRasterA[i][3] - Basis] := i;
+      CheckEquals(11, gIntWert1315,
+        'Fehlender Partner darf keine erfundene Person erzeugen');
+      for i := 1 to 10 do
+        Check(personZeile[i] > 0, 'Person in Grafik ' + IntToStr(i));
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[2]][10],
+        'Erste Partnerin gehoert zur Startperson');
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[3]][10],
+        'Zweite Partnerin gehoert zur Startperson');
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[4]][7]);
+      CheckEquals(personZeile[2], gChartRasterA[personZeile[4]][8]);
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[5]][7]);
+      CheckEquals(personZeile[3], gChartRasterA[personZeile[5]][8]);
+      CheckEquals(personZeile[1], gChartRasterA[personZeile[6]][7]);
+      CheckEquals(0, gChartRasterA[personZeile[6]][8],
+        'Unbekannter Elternteil bleibt unbekannt');
+      CheckEquals(personZeile[4], gChartRasterA[personZeile[7]][8],
+        'Enkel bleibt mit seiner Mutter verbunden');
+      CheckEquals(personZeile[8], gChartRasterA[personZeile[7]][7],
+        'Enkel gehoert zum richtigen Partner der Tochter');
+      CheckEquals(personZeile[4], gChartRasterA[personZeile[8]][10]);
+      CheckEquals(0, gChartRasterA[personZeile[9]][7]);
+      for zoom := 0 to 1 do
+      begin
+        if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
+        gObjTextWert13 := Form13.pntGrafik.Canvas;
+        if variante = 1 then Form13.nr1 else Form13.nr2;
+        if variante = 1 then querachse := 1 else querachse := 0;
+        CheckEquals(gChartRasterA[personZeile[2]][querachse] + 1,
+          gChartRasterA[personZeile[3]][querachse],
+          'Weitere Partnerin direkt neben der ersten');
+        CheckEquals(gChartRasterA[personZeile[4]][querachse] + 1,
+          gChartRasterA[personZeile[8]][querachse],
+          'Einzelne Partnerin benoetigt keinen Platz fuer den Teilbaum');
+        Check(gChartRasterA[personZeile[4]][querachse] <
+          gChartRasterA[personZeile[10]][querachse],
+          'Geschwister bleiben in ihrer Verbindungsgruppe');
+        Check(gChartRasterA[personZeile[10]][querachse] <
+          gChartRasterA[personZeile[5]][querachse],
+          'Kinder verschiedener Verbindungen bleiben gruppiert');
+        Check(gChartRasterA[personZeile[2]][querachse] >=
+          gChartRasterA[personZeile[10]][querachse],
+          'Abstand verhindert die Ueberlagerung der Kinderzweige');
+        Check(gChartRasterA[personZeile[6]][querachse] <
+          gChartRasterA[personZeile[4]][querachse],
+          'Kind ohne dargestellte Verbindung bleibt separat');
+        for i := 1 to 10 do
+        begin
+          Check(gChartRasterA[personZeile[i]][querachse] <= 5,
+            'Kompaktes Layout innerhalb von fuenf Rasterpositionen');
+          for j := i + 1 to 10 do
+            if gChartRasterA[personZeile[i]][5] =
+               gChartRasterA[personZeile[j]][5] then
+              Check(gChartRasterA[personZeile[i]][querachse] <>
+                gChartRasterA[personZeile[j]][querachse],
+                'Keine ueberlappenden Personen derselben Generation');
+        end;
+        bild.Canvas.Brush.Style := bsSolid;
+        bild.Canvas.Brush.Color := clWhite;
+        bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+        bild.Canvas.Pen.Width := 1;
+        if variante = 1 then Form13.nz1(bild.Canvas) else Form13.nz2(bild.Canvas);
+        hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[1]][0] +
+            gIntWert1311 div 2 + 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[1]][1] + hoehe +
+            gChartRasterB[personZeile[2]][1]) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[1]][0] + gIntWert1311 +
+            gChartRasterB[personZeile[2]][0]) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[1]][1] +
+            hoehe div 2 + 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Kinderzweig verbindet die parallelen Ehelinien nicht');
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[10]][0] -
+            gChartXAbstand div 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[10]][1] + hoehe div 2 +
+            (gChartRasterB[personZeile[2]][1] + hoehe +
+             gChartRasterB[personZeile[3]][1]) div 2) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[10]][0] + gIntWert1311 div 2 +
+            (gChartRasterB[personZeile[2]][0] + gIntWert1311 +
+             gChartRasterB[personZeile[3]][0]) div 2) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[10]][1] -
+            gChartYAbstand div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Verschiedene Kindergruppen teilen keine durchgehende Linie');
+        for i := 2 to 3 do
+        begin
+          if variante = 1 then
+          begin
+            x := Round((gChartRasterB[personZeile[i]][0] +
+              gIntWert1311 div 2 + (3 - i) * 4 + 4) * gNumWert132);
+            y := Round(((gChartRasterB[personZeile[i-1]][1] + hoehe +
+              gChartRasterB[personZeile[i]][1]) div 2) * gNumWert132);
+          end
+          else
+          begin
+            x := Round(((gChartRasterB[personZeile[i-1]][0] + gIntWert1311 +
+              gChartRasterB[personZeile[i]][0]) div 2) * gNumWert132);
+            y := Round((gChartRasterB[personZeile[i]][1] +
+              hoehe div 2 + (3 - i) * 4 + 4) * gNumWert132);
+          end;
+          CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
+            'Kinderzweig beginnt am Segment der Verbindung ' + IntToStr(i));
+        end;
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[1]][0] +
+            gIntWert1311 div 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[1]][1] + hoehe +
+            gChartRasterB[personZeile[2]][1]) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[1]][0] + gIntWert1311 +
+            gChartRasterB[personZeile[2]][0]) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[1]][1] +
+            hoehe div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
+          'Zweite Verbindung beginnt an der Hauptperson');
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[2]][0] +
+            gIntWert1311 div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[2]][1] + hoehe - 6) *
+            gNumWert132);
+        end
+        else
+        begin
+          x := Round((gChartRasterB[personZeile[2]][0] +
+            gIntWert1311 - 6) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[2]][1] +
+            hoehe div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Verbindungslinie wird nicht durch die Partnerbox gezeichnet');
+        for i := 4 to 10 do
+        begin
+          if i = 8 then Continue;
+          if variante = 1 then
+          begin
+            x := Round((gChartRasterB[personZeile[i]][0] -
+              gChartXAbstand div 4) * gNumWert132);
+            y := Round((gChartRasterB[personZeile[i]][1] +
+              hoehe div 2) * gNumWert132);
+          end
+          else
+          begin
+            x := Round((gChartRasterB[personZeile[i]][0] +
+              gIntWert1311 div 2) * gNumWert132);
+            y := Round((gChartRasterB[personZeile[i]][1] -
+              gChartYAbstand div 4) * gNumWert132);
+          end;
+          CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
+            'Sichtbare Verbindung zum Kind ' + IntToStr(i));
+        end;
+        CheckEquals(personZeile[3], gChartRasterB[personZeile[5]][8],
+          'Elternzuordnung bleibt beim Neuzeichnen erhalten');
+      end;
+      if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
+        bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+          'nachfahren-test-' + IntToStr(variante) + '.bmp');
+    end;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 10]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    for variante := 1 to 2 do
+    begin
+      gModus := 'Nachgr' + IntToStr(variante);
+      automation.FTimer.Enabled := True;
+      try
+        Form13.Nach_erm;
+      finally
+        automation.FTimer.Enabled := False;
+      end;
+      FillChar(personZeile, SizeOf(personZeile), 0);
+      for i := 1 to gIntWert1315 - 1 do
+        if (gChartRasterA[i][3] > Basis) and
+           (gChartRasterA[i][3] <= Basis + 10) then
+          personZeile[gChartRasterA[i][3] - Basis] := i;
+      for i := 1 to 10 do
+        Check(personZeile[i] > 0, 'Person in kompakter Grafik ' + IntToStr(i));
+      for zoom := 0 to 1 do
+      begin
+        if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
+        gObjTextWert13 := Form13.pntGrafik.Canvas;
+        if variante = 1 then Form13.nr1 else Form13.nr2;
+        if variante = 1 then querachse := 1 else querachse := 0;
+        CheckEquals(gChartRasterA[personZeile[1]][querachse] + 1,
+          gChartRasterA[personZeile[2]][querachse],
+          'Keine zusaetzliche Luecke bei getrennten Zweigen');
+        CheckEquals(gChartRasterA[personZeile[2]][querachse] + 1,
+          gChartRasterA[personZeile[3]][querachse],
+          'Mehrere Partner ohne unnoetige Zwischenraeume');
+        Check(gChartRasterA[personZeile[4]][querachse] <
+          gChartRasterA[personZeile[5]][querachse],
+          'Kind der ersten Verbindung vor der zweiten Kindergruppe');
+        Check(gChartRasterA[personZeile[5]][querachse] <
+          gChartRasterA[personZeile[10]][querachse],
+          'Geschwister der zweiten Verbindung bleiben beieinander');
+        bild.Canvas.Brush.Style := bsSolid;
+        bild.Canvas.Brush.Color := clWhite;
+        bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+        bild.Canvas.Pen.Width := 3;
+        if variante = 1 then Form13.nz1(bild.Canvas) else Form13.nz2(bild.Canvas);
+        hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[4]][0] -
+            gChartXAbstand div 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[4]][1] + hoehe div 2 +
+            (gChartRasterB[personZeile[2]][1] + hoehe +
+             gChartRasterB[personZeile[3]][1]) div 2) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[4]][0] + gIntWert1311 div 2 +
+            (gChartRasterB[personZeile[2]][0] + gIntWert1311 +
+             gChartRasterB[personZeile[3]][0]) div 2) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[4]][1] -
+            gChartYAbstand div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Kompakte Kindergruppen bleiben sichtbar getrennt');
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[1]][0] +
+            gIntWert1311 div 2 + 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[1]][1] + hoehe +
+            gChartRasterB[personZeile[2]][1]) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[1]][0] + gIntWert1311 +
+            gChartRasterB[personZeile[2]][0]) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[1]][1] +
+            hoehe div 2 + 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Auch breite Ehelinien bleiben unterscheidbar');
+      end;
+      if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
+        bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+          'nachfahren-kompakt-test-' + IntToStr(variante) + '.bmp');
+    end;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    for i := 1 to 7 do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([DrehBasis + i]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := DrehBasis + i;
+      DataModule2.tblPersonen7Name.AsString := 'DrehTest' + IntToStr(i);
+      DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      if i > 1 then
+        DataModule2.tblPersonen7Vater.AsInteger := DrehBasis + i div 2;
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([DrehBasis + 1]));
+    Form12.SpinEdit1.Value := 3;
+    gModus := 'Nachgr2';
+    gObjTextWert13 := Form13.pntGrafik.Canvas;
+    automation.FTimer.Enabled := True;
+    try
+      Form13.Nach_erm;
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Form13.nr2;
+    FillChar(drehPosition, SizeOf(drehPosition), 0);
+    for i := 1 to gIntWert1315 - 1 do
+      if (gChartRasterA[i][3] > DrehBasis) and
+         (gChartRasterA[i][3] <= DrehBasis + 7) then
+      begin
+        j := gChartRasterA[i][3] - DrehBasis;
+        drehPosition[j] := gChartRasterA[i][0];
+        drehGeneration[j] := gChartRasterA[i][1];
+      end;
+    for i := 1 to 7 do
+      Check(drehPosition[i] > 0, 'Nachfahre fuer Drehvergleich vorhanden');
+
+    for i := 1 to 7 do
+    begin
+      Check(DataModule2.tblPersonen7.FindKey([DrehBasis + i]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vater.AsInteger := 0;
+      DataModule2.tblPersonen7Mutter.AsInteger := 0;
+      if i <= 3 then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := DrehBasis + 2 * i;
+        DataModule2.tblPersonen7Mutter.AsInteger := DrehBasis + 2 * i + 1;
+      end;
+      DataModule2.tblPersonen7.Post;
+    end;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([DrehBasis + 1]));
+    gModus := 'Vorgr1';
+    automation.FTimer.Enabled := True;
+    try
+      Form13.Vorf_erm;
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Form13.vr1;
+    for i := 1 to 7 do
+    begin
+      CheckEquals(DrehBasis + i, gChartRasterA[i][3],
+        'Vorfahre fuer Drehvergleich vorhanden');
+      j := 0;
+      case i of
+        1: j := 1;
+        2: j := 3;
+        3: j := 2;
+        4: j := 7;
+        5: j := 6;
+        6: j := 5;
+        7: j := 4;
+      end;
+      CheckEquals(drehGeneration[j] + 2, gChartRasterA[i][0],
+        'Vorfahren stehen rechts der juengeren Generation');
+      CheckEquals(5 - drehPosition[j], gChartRasterA[i][1],
+        'Gespiegelte Reihenfolge behaelt Vater vor Mutter');
+    end;
+    Form13.vr1;
+    for i := 1 to 7 do
+    begin
+      j := 0;
+      case i of
+        1: j := 1;
+        2: j := 3;
+        3: j := 2;
+        4: j := 7;
+        5: j := 6;
+        6: j := 5;
+        7: j := 4;
+      end;
+      CheckEquals(5 - drehPosition[j], gChartRasterA[i][1],
+        'Wiederholte Aufbereitung behaelt die Position');
+    end;
+    bild.Canvas.Brush.Style := bsSolid;
+    bild.Canvas.Brush.Color := clWhite;
+    bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+    Form13.vz1(bild.Canvas);
+    if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
+      bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+        'vorfahren-drehung-test.bmp');
+    Form13.scrVertikal.Position := 0;
+    Form13.vz1(Form13.pntGrafik.Canvas);
+    j := gChartRasterB[1][0];
+    Form13.scrVertikal.Position := 2 * (gIntWert1311 + gChartXAbstand) + 10;
+    i := Form13.scrVertikal.Position;
+    Check(i > 0, 'Horizontales Scrollen ist verfuegbar');
+    Form13.vz1(Form13.pntGrafik.Canvas);
+    CheckEquals(j - i, gChartRasterB[1][0],
+      'Horizontales Scrollen verschiebt das gesamte Raster gleichmaessig');
+    Form13.scrVertikal.Position := 0;
+  finally
+    automation.FTimer.Enabled := False;
+    if gesichert then
+    begin
+      anzahl := 0;
+      for i := 0 to DataModule2.ComponentCount - 1 do
+        if (DataModule2.Components[i] is TTable) and
+           (SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName), 'AWD.DB') or
+            SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName), 'MRG.DB')) then
+        begin
+          SetLength(tabellen, anzahl + 1);
+          SetLength(tabellenAktiv, anzahl + 1);
+          tabellen[anzahl] := TTable(DataModule2.Components[i]);
+          tabellenAktiv[anzahl] := tabellen[anzahl].Active;
+          tabellen[anzahl].Close;
+          Inc(anzahl);
+        end;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad,
+        arbeitsnamen, True);
+      for j := 0 to anzahl - 1 do
+        if tabellenAktiv[j] then tabellen[j].Open;
+    end;
+    DataModule2.tblPersonen7.IndexName := altPersonenIndex;
+    DataModule2.tblEhen4.IndexName := altEhenIndex;
+    if not personen7WarOffen then DataModule2.tblPersonen7.Close;
+    if not ehen4WarOffen then DataModule2.tblEhen4.Close;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([altPerson]);
+    DataModule2.tblPersonen.IndexName := altHauptIndex;
+    gModus := altModus;
+    gSuchZaehler := altBilder;
+    gJahresFilter := altJahr;
+    gGrafikSkala := altSkala;
+    gObjTextWert13 := altCanvas;
+    Form12.SpinEdit1.Value := altGeneration;
+    bild.Free;
+    automation.Free;
+    manifestNachGrafik := OrdnerManifest(TempDatenPfad);
+    try
+      Check(ManifestGleich(manifestVorherGrafik, manifestNachGrafik, unterschied),
+        'Grafiktest hinterlaesst die Kopie bytegleich: ' + unterschied);
+    finally
+      manifestNachGrafik.Free;
+      manifestVorherGrafik.Free;
+      for i := 0 to arbeitsnamen.Count - 1 do
+        DeleteFile(PChar(IncludeTrailingPathDelimiter(backupPfad) + arbeitsnamen[i]));
+      RemoveDir(backupPfad);
+      arbeitsnamen.Free;
+    end;
+  end;
+end;
+
+procedure TGoldenTests.TestNamensUndOrtslistenOeffnenVorschau;
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  Form1.allePersonen1Click(nil);
+  try
+    Check(Form16.Visible, 'Namensliste muss die Vorschau oeffnen');
+    Check(Form16.FamilienblattVorschauAktiv);
+    Check(Form16.FamilienblattSeitenzahl > 0);
+  finally
+    Form16.Close;
+  end;
+  Form1.allePersonen2Click(nil);
+  try
+    Check(Form16.Visible, 'Ortsliste muss die Vorschau oeffnen');
+    Check(Form16.FamilienblattVorschauAktiv);
+    Check(Form16.FamilienblattSeitenzahl > 0);
+  finally
+    Form16.Close;
+  end;
+end;
 
 procedure TGoldenTests.TestFixtureVoraussetzungen;
 var

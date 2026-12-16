@@ -135,20 +135,17 @@ begin
   else
     Form1.BearbeitenFrame.lblWert19.Caption := 'Mehrfach-Eintr.ermitt. ';
   Form1.lab18ein;
-  Form1.BearbeitenFrame.grdListe.RowCount := 1;
-  Form1.BearbeitenFrame.grdListe.Cells[1, 0] := 'Einzelpersonen';
+  Form1.BearbeitenFrame.BereitePersonenlistenRasterVor;
 end;
 
 procedure TPersonenlistenAnsichtPort.Fortschritt(ANummer: Integer);
 begin
-  Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(ANummer);
-  Form1.BearbeitenFrame.lblWert18.Refresh;
+  Form1.BearbeitenFrame.SetzeFortschrittswert(IntToStr(ANummer));
 end;
 
 procedure TPersonenlistenAnsichtPort.SchliesseFortschritt;
 begin
-  Form1.BearbeitenFrame.lblWert18.Visible := False;
-  Form1.BearbeitenFrame.lblWert19.Visible := False;
+  Form1.BearbeitenFrame.VerbergeFortschritt;
 end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeKeineDaten;
@@ -158,16 +155,8 @@ end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeEinzelpersonen(
   const ARasterZeilen: TPersonenlistenRaster);
-var
-  i: Integer;
 begin
-  Form1.BearbeitenFrame.grdListe.RowCount := Length(ARasterZeilen) + 1;
-  for i := 0 to High(ARasterZeilen) do
-  begin
-    Form1.BearbeitenFrame.grdListe.Cells[0, i + 1] := ARasterZeilen[i].Name;
-    Form1.BearbeitenFrame.grdListe.Cells[1, i + 1] := ARasterZeilen[i].Nummer;
-  end;
-  Form1.BearbeitenFrame.grdListe.Visible := True;
+  Form1.BearbeitenFrame.ZeigeEinzelpersonen(ARasterZeilen);
 end;
 
 procedure TPersonenlistenAnsichtPort.ZeigeKeineTreffer;
@@ -187,17 +176,8 @@ begin
   Form1.QRDefault;
   titel := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
   untertitel := '(Name, Vorname' + ADuplikatFilter + ' gleich.)';
-  Form15.RichteListenberichtEin(DataModule2.tblAusgabeZeilen, titel, untertitel);
-  Form15.qrpWert1.Page.Columns := 1;
-  Form15.qrlWert2.Caption := untertitel;
-  Form15.qrtWert1.Font.Name := 'Arial';
-  Form15.qrtWert2.Font.Name := 'Arial';
-  Form15.qrtWert1.Font.Size := 10;
-  Form15.qrtWert2.DataSet := nil;
-  Form15.qrtWert1.Left := 10;
-  Form15.qrtWert1.Width := 258;
-  Form15.qrtWert2.Left := 0;
-  Form15.qrtWert2.Width := 0;
+  Form15.RichteMehrfacheintraegeBerichtEin(
+    DataModule2.tblAusgabeZeilen, titel, untertitel);
 end;
 
 procedure PersonenlisteDruckbefehlAusfuehren(

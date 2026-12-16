@@ -7,7 +7,7 @@ procedure FamilienblattDruckbefehlAusfuehren;
 implementation
 
 uses
-  SysUtils, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
+  SysUtils, Dialogs, Graphics, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
   AHNFamilienblattParameter, AHNZentralerBericht, AHNDruckvorschau,
   AHNFamilienblattDruckDienst, AHNFamilienblattDruckVM;
 
@@ -21,7 +21,11 @@ type
 
   TFamilienblattDruckAnsichtPort = class(TInterfacedObject,
     IFamilienblattDruckAnsicht)
+  private
+    FPersonenbild: TPicture;
   public
+    constructor Create;
+    destructor Destroy; override;
     procedure SetzeDruckkontext;
     procedure SpeicherePerson;
     procedure ZeigeKeineDaten;
@@ -33,6 +37,18 @@ type
     procedure FinalisiereBerichtlayout;
     procedure LadeBilder;
   end;
+
+constructor TFamilienblattDruckAnsichtPort.Create;
+begin
+  inherited Create;
+  FPersonenbild := TPicture.Create;
+end;
+
+destructor TFamilienblattDruckAnsichtPort.Destroy;
+begin
+  FPersonenbild.Free;
+  inherited Destroy;
+end;
 
 procedure TFamilienblattDruckDatenPort.BereiteQuellenVor;
 begin
@@ -80,6 +96,7 @@ end;
 
 function TFamilienblattDruckAnsichtPort.ZeigeParameter: Boolean;
 begin
+  FPersonenbild.Assign(Form1.BearbeitenFrame.imgPersonenbild.Picture);
   Result := Form17.ShowModal <> 2;
 end;
 
@@ -91,6 +108,7 @@ end;
 procedure TFamilienblattDruckAnsichtPort.BereiteVorschauVor;
 begin
   Form16.BereiteFamilienblattVorschauVor;
+  Form16.Show;
 end;
 
 procedure TFamilienblattDruckAnsichtPort.FinalisiereBerichtlayout;
@@ -100,11 +118,8 @@ end;
 
 procedure TFamilienblattDruckAnsichtPort.LadeBilder;
 begin
-  if Form17.chkBilder.Visible then
-    Form15.LadeFamilienblattBilder(gDatenPfad,
-      IntToStr(DataModule2.tblPersonenNummer.AsInteger),
-      Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 0], Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 1],
-      AnsiChar(gIntWert129));
+  if Form17.chkBilder.Checked then
+    Form15.SetzeFamilienblattHauptbild(FPersonenbild.Graphic);
 end;
 
 procedure FamilienblattDruckbefehlAusfuehren;

@@ -118,7 +118,7 @@ implementation
 
 uses
   AHNGlobals, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster, AHNZentralerBericht, QuickRpt, QRCtrls,
-  StrUtils;
+  StrUtils, Windows;
 
 procedure sub_00545A0C(AIn: AnsiString; var AOut: AnsiString);
 var
@@ -352,7 +352,6 @@ procedure TForm18.speichern;
 var
   F: TextFile;
   line, s, fn, dat: AnsiString;
-  i: Integer;
 begin
   //0055F08: Tabelle16 in eine TAB-getrennte Datei zur Perfektion ausgeben.
   dlgWert1.FilterIndex := 1;
@@ -455,7 +454,7 @@ end;
 
 procedure TForm18.sbtSuchenClick(Sender: TObject);
 var
-  s, t: AnsiString;
+  s: AnsiString;
 begin
   //0054C2BC: Suchkriterien der 9 Gruppen in gSuchKriterien zusammenfassen.
   //Trennzeichen: #167 (Paragraph-Zeichen) zwischen den Gruppen, '%'
@@ -1340,6 +1339,7 @@ begin
     DataModule2.tblWeiterePersonen.First;                              //@0054AE86-54AE93
     if DataModule2.tblWeiterePersonen.RecordCount > 0 then             //@0054AE98-54AEAF (vtbl+14C, jle 54B4AD)
     begin
+      Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
       //@0054AEB5-54AF59: alte Inhalte leeren. Quirk: die Schleife laeuft
       //einschliesslich RowCount - der Bound wird einmalig aus [grid+24C]
       //(FRowCount) gelesen, der Zaehler esi laeuft von 0 aufwaerts, waehrend
@@ -1376,6 +1376,8 @@ begin
         begin
           Form1.BearbeitenFrame.grdListe.Cells[spalte, zeile] :=
             IntToStr(DataModule2.tblWeiterePersonenNummer.AsInteger);   //@0054B076-54B0AB
+          Form1.BearbeitenFrame.SetzeListenSprungnummer(zeile,
+            DataModule2.tblWeiterePersonenNummer.AsInteger);
           Form1.BearbeitenFrame.grdListe.Cells[spalte + 1, zeile] :=
             DataModule2.tblWeiterePersonenName.AsString;                //@0054B0B0-54B0E1 (vtbl+60)
           //@0054B0E6-54B209: Geburtsjahr mit Kennbuchstabe aus Gebtag.

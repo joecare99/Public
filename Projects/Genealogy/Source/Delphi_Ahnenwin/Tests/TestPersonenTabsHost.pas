@@ -6,9 +6,9 @@ unit TestPersonenTabsHost;
 interface
 
 uses
-  SysUtils, Classes, Controls, DB, DBTables, DBCtrls, TestFramework, AHNHauptfenster,
+  SysUtils, Classes, Controls, Grids, DB, DBTables, DBCtrls, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
-  AHNPersonenEntwurfVM;
+  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -26,12 +26,589 @@ type
     procedure TestPersonenentwurfCommitFehlerRaeumtRollbackAuf;
     procedure TestBearbeitenBildwechselMeldetAenderung;
     procedure TestDetailsVerwendetBestehendeFeldHandler;
+    procedure TestEinzelpersonenRaster;
+    procedure TestFortschrittsanzeige;
+    procedure TestGedcomSchreibfortschritt;
+    procedure TestGedcomLesefortschritt;
+    procedure TestFortschrittsbeschreibung;
+    procedure TestOFBErstellung;
+    procedure TestFOKOStartanzeige;
+    procedure TestTinyTafelFortschritt;
+    procedure TestOSBLeseFortschritt;
+    procedure TestAhnenDOSStartanzeige;
   end;
 
 implementation
 
 var
   EntwurfBeimPartnerPostAktiv: Boolean;
+
+procedure TPersonenTabsHostTests.TestFortschrittsanzeige;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Personen ermitteln ';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Form1.lab18ein;
+    Check(Frame.lblWert18.Visible);
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled);
+    Check(Frame.lblWert19.Enabled);
+
+    Frame.SetzeFortschrittswert('42');
+    CheckEquals('42', Frame.lblWert18.Caption);
+    Frame.SetzeFortschrittswert('67 %');
+    CheckEquals('67 %', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+    Check(Frame.lblWert18.Visible);
+    Check(Frame.lblWert19.Visible);
+
+    Frame.VerbergeFortschritt;
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert19.Visible);
+    CheckEquals('67 %', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+    Frame.SetzeFortschrittswert('0 %');
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert19.Visible);
+
+    Form1.lab18ein;
+    Check(Frame.lblWert18.Visible);
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('Personen ermitteln ', Frame.lblWert19.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestGedcomSchreibfortschritt;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Frame.ZeigeGedcomSchreibfortschritt(' ');
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals(' ', Frame.lblWert18.Caption);
+    CheckEquals('Gedcom schreiben', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.SetzeFortschrittswert('25 %');
+    CheckEquals('25 %', Frame.lblWert18.Caption);
+    Frame.lblWert19.Visible := False;
+    Frame.ZeigeGedcomSchreibfortschritt('0 %');
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('Gedcom schreiben', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestGedcomLesefortschritt;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := True;
+    Frame.lblWert19.Enabled := False;
+
+    Frame.ZeigeGedcomLesefortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('Gedcom einlesen  ', Frame.lblWert19.Caption);
+    Check(Frame.lblWert18.Enabled and not Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.SetzeFortschrittswert('85 %');
+    Frame.VerbergeFortschritt;
+    Frame.ZeigeGedcomLesefortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('Gedcom einlesen  ', Frame.lblWert19.Caption);
+
+    Frame.ZeigeGedcomSchreibfortschritt(' ');
+    CheckEquals(' ', Frame.lblWert18.Caption);
+    CheckEquals('Gedcom schreiben', Frame.lblWert19.Caption);
+    Frame.ZeigeGedcomLesefortschritt;
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('Gedcom einlesen  ', Frame.lblWert19.Caption);
+    Check(Frame.lblWert18.Enabled and not Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestFortschrittsbeschreibung;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := '73 %';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert19.Enabled := False;
+
+    Frame.ZeigeFortschrittsbeschreibung('Gedcom vorbereiten');
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('Gedcom vorbereiten', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert19.Enabled);
+    CheckEquals('73 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert18.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.ZeigeFortschrittsbeschreibung('Gedcom prüfen ... ');
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('Gedcom prüfen ... ', Frame.lblWert19.Caption);
+    Frame.ZeigeFortschrittsbeschreibung('');
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert19.Enabled);
+    CheckEquals('73 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert18.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestOFBErstellung;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := '73 %';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert19.Enabled := False;
+
+    Frame.ZeigeOFBErstellung;
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('OFB erstellen', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert19.Enabled);
+    CheckEquals('73 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert18.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.lblWert19.Caption := 'Zwischenstand';
+    Frame.ZeigeOFBErstellung;
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('OFB erstellen', Frame.lblWert19.Caption);
+    Frame.lblWert19.Visible := False;
+    Frame.ZeigeOFBErstellung;
+    Check(Frame.lblWert19.Visible);
+    CheckEquals('OFB erstellen', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert19.Enabled);
+    CheckEquals('73 %', Frame.lblWert18.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert18.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestFOKOStartanzeige;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Frame.SetzeFOKOStartanzeige;
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('FOKO erstellen       ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Visible);
+    Check(not Frame.lblWert19.Visible);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Form1.lab18ein;
+    Frame.SetzeFOKOStartanzeige;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('FOKO erstellen       ', Frame.lblWert19.Caption);
+    Frame.SetzeFortschrittswert('42 %');
+    CheckEquals('42 %', Frame.lblWert18.Caption);
+    CheckEquals('FOKO erstellen       ', Frame.lblWert19.Caption);
+    Frame.SetzeFOKOStartanzeige;
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('FOKO erstellen       ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestTinyTafelFortschritt;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := True;
+    Frame.lblWert19.Enabled := False;
+
+    Frame.ZeigeTinyTafelFortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('Tiny-Tafel erstellen', Frame.lblWert19.Caption);
+    Check(Frame.lblWert18.Enabled and not Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.SetzeFortschrittswert('4');
+    CheckEquals('4', Frame.lblWert18.Caption);
+    CheckEquals('Tiny-Tafel erstellen', Frame.lblWert19.Caption);
+    Frame.VerbergeFortschritt;
+    Check(not Frame.lblWert18.Visible and not Frame.lblWert19.Visible);
+    CheckEquals('4', Frame.lblWert18.Caption);
+    CheckEquals('Tiny-Tafel erstellen', Frame.lblWert19.Caption);
+
+    Frame.ZeigeTinyTafelFortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('Tiny-Tafel erstellen', Frame.lblWert19.Caption);
+    Check(Frame.lblWert18.Enabled and not Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestOSBLeseFortschritt;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Frame.ZeigeOSBLeseFortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('OSB lesen          ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Frame.SetzeFortschrittswert('42 %');
+    CheckEquals('42 %', Frame.lblWert18.Caption);
+    CheckEquals('OSB lesen          ', Frame.lblWert19.Caption);
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.ZeigeOSBLeseFortschritt;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('OSB lesen          ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestAhnenDOSStartanzeige;
+var
+  Frame: TBearbeitenFrame;
+  AlterWert, AlteBeschreibung, AndereBeschriftung: string;
+  WertSichtbar, BeschreibungSichtbar, WertAktiv, BeschreibungAktiv: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterWert := Frame.lblWert18.Caption;
+  AlteBeschreibung := Frame.lblWert19.Caption;
+  AndereBeschriftung := Frame.lblWert20.Caption;
+  WertSichtbar := Frame.lblWert18.Visible;
+  BeschreibungSichtbar := Frame.lblWert19.Visible;
+  WertAktiv := Frame.lblWert18.Enabled;
+  BeschreibungAktiv := Frame.lblWert19.Enabled;
+  try
+    Frame.lblWert18.Caption := 'Alter Wert';
+    Frame.lblWert19.Caption := 'Alter Text';
+    Frame.lblWert18.Visible := False;
+    Frame.lblWert19.Visible := False;
+    Frame.lblWert18.Enabled := False;
+    Frame.lblWert19.Enabled := True;
+
+    Frame.SetzeAhnenDOSStartanzeige;
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('AHNEN DOS lesen         ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Visible and not Frame.lblWert19.Visible);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+
+    Form1.lab18ein;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0', Frame.lblWert18.Caption);
+    CheckEquals('AHNEN DOS lesen         ', Frame.lblWert19.Caption);
+    Frame.SetzeFortschrittswert('42 %');
+    CheckEquals('42 %', Frame.lblWert18.Caption);
+    Frame.SetzeAhnenDOSStartanzeige;
+    Check(Frame.lblWert18.Visible and Frame.lblWert19.Visible);
+    CheckEquals('0 %', Frame.lblWert18.Caption);
+    CheckEquals('AHNEN DOS lesen         ', Frame.lblWert19.Caption);
+    Check(not Frame.lblWert18.Enabled and Frame.lblWert19.Enabled);
+    CheckEquals(AndereBeschriftung, Frame.lblWert20.Caption);
+  finally
+    Frame.lblWert18.Caption := AlterWert;
+    Frame.lblWert19.Caption := AlteBeschreibung;
+    Frame.lblWert18.Enabled := WertAktiv;
+    Frame.lblWert19.Enabled := BeschreibungAktiv;
+    Frame.lblWert18.Visible := WertSichtbar;
+    Frame.lblWert19.Visible := BeschreibungSichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestEinzelpersonenRaster;
+type
+  TZellzustand = record
+    Text: string;
+    Objekt: TObject;
+  end;
+var
+  Frame: TBearbeitenFrame;
+  Raster: TStringGrid;
+  Alt: array of array of TZellzustand;
+  Zeilenhoehen: array of Integer;
+  Auswahl: TGridRect;
+  Sichtbar: Boolean;
+  ObereZeile, LinkeSpalte, Zeile, Spalte, Ziel: Integer;
+  Zeilen: TPersonenlistenRaster;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Raster := Frame.grdListe;
+  Sichtbar := Raster.Visible;
+  Auswahl := Raster.Selection;
+  ObereZeile := Raster.TopRow;
+  LinkeSpalte := Raster.LeftCol;
+  SetLength(Alt, Raster.RowCount, Raster.ColCount);
+  SetLength(Zeilenhoehen, Raster.RowCount);
+  for Zeile := 0 to Raster.RowCount - 1 do
+  begin
+    Zeilenhoehen[Zeile] := Raster.RowHeights[Zeile];
+    for Spalte := 0 to Raster.ColCount - 1 do
+    begin
+      Alt[Zeile, Spalte].Text := Raster.Cells[Spalte, Zeile];
+      Alt[Zeile, Spalte].Objekt := Raster.Objects[Spalte, Zeile];
+    end;
+  end;
+  try
+    Raster.RowCount := 4;
+    Raster.Cells[0, 0] := 'Bestehender Kopf';
+    Raster.Cells[2, 0] := 'Unveraendert';
+    Raster.Visible := False;
+    Frame.BereitePersonenlistenRasterVor;
+    CheckEquals(1, Raster.RowCount);
+    CheckEquals('Bestehender Kopf', Raster.Cells[0, 0]);
+    CheckEquals('Einzelpersonen', Raster.Cells[1, 0]);
+    CheckEquals('Unveraendert', Raster.Cells[2, 0]);
+    Check(not Raster.Visible);
+
+    SetLength(Zeilen, 2);
+    Zeilen[0].Name := 'Erste Person';
+    Zeilen[0].Nummer := 12;
+    Zeilen[1].Name := 'Zweite Person';
+    Zeilen[1].Nummer := 34;
+    Frame.ZeigeEinzelpersonen(Zeilen);
+    CheckEquals(3, Raster.RowCount);
+    CheckEquals('Einzelpersonen', Raster.Cells[1, 0]);
+    CheckEquals('Unveraendert', Raster.Cells[2, 0]);
+    CheckEquals('Erste Person', Raster.Cells[0, 1]);
+    CheckEquals('12', Raster.Cells[1, 1]);
+    CheckEquals('Zweite Person', Raster.Cells[0, 2]);
+    CheckEquals('34', Raster.Cells[1, 2]);
+    Check(Frame.ListenSprungnummer(1, Ziel));
+    CheckEquals(12, Ziel, 'Sprungnummer unabhaengig vom Namen');
+    Check(Frame.ListenSprungnummer(2, Ziel));
+    CheckEquals(34, Ziel);
+    Check(not Frame.ListenSprungnummer(0, Ziel), 'Kopf ist kein Sprungziel');
+    Check(Raster.Visible);
+
+    Raster.Cells[1, 0] := 'Vorhandener Kopf';
+    Raster.Visible := False;
+    SetLength(Zeilen, 0);
+    Frame.ZeigeEinzelpersonen(Zeilen);
+    CheckEquals(1, Raster.RowCount);
+    CheckEquals('Vorhandener Kopf', Raster.Cells[1, 0]);
+    Check(Raster.Visible);
+  finally
+    Raster.RowCount := Length(Alt);
+    for Zeile := 0 to High(Alt) do
+    begin
+      Raster.RowHeights[Zeile] := Zeilenhoehen[Zeile];
+      for Spalte := 0 to High(Alt[Zeile]) do
+      begin
+        Raster.Cells[Spalte, Zeile] := Alt[Zeile, Spalte].Text;
+        Raster.Objects[Spalte, Zeile] := Alt[Zeile, Spalte].Objekt;
+      end;
+    end;
+    Raster.Selection := Auswahl;
+    Raster.TopRow := ObereZeile;
+    Raster.LeftCol := LinkeSpalte;
+    Raster.Visible := Sichtbar;
+  end;
+end;
 
 procedure TPersonenTabsHostTests.TestFramesBesitzenDieControls;
 begin
