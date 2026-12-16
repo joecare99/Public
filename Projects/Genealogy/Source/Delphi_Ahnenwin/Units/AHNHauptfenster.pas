@@ -7264,6 +7264,7 @@ begin
         BearbeitenFrame.grdKinder.Cells[spalte, zeile] := '';
 
     DataModule2.tblPersonen4.First;
+    BearbeitenFrame.grdKinder.RowCount := anzahl;
     i := 0;
     while (i < anzahl) and not DataModule2.tblPersonen4.Eof do
     begin
@@ -10458,6 +10459,7 @@ begin
     //(324) gesetzt ist. Table18 [140] enthaelt die Ehen.
     if (Pos('. ', APraefix) > 0) and Form17.chkEhenKinder.Checked then
     begin
+      DataModule2.tblEhen4.Open;
       DataModule2.tblEhen4.IndexName := 'num';           //005F3EAB
       DataModule2.tblPersonen7.IndexName := '';              //005F3EBA
       if DataModule2.tblEhen4.FindKey(
@@ -11421,7 +11423,8 @@ begin
     if Trim(BearbeitenFrame.grdKinder.Cells[1, 0]) <> '' then
     begin
       for gridZeile := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
-        if Trim(BearbeitenFrame.grdKinder.Cells[5, gridZeile]) = '' then
+        if (Trim(BearbeitenFrame.grdKinder.Cells[1, gridZeile]) <> '') and
+           (Trim(BearbeitenFrame.grdKinder.Cells[5, gridZeile]) = '') then
         begin
           WriteLn(TextFile(gHtmlDatei), '<BR>');
           WriteLn(TextFile(gHtmlDatei), '---------------------------<BR>');  //005F954E
@@ -11431,7 +11434,8 @@ begin
         end;
       DataModule2.tblPersonen6.IndexName := '';
       for gridZeile := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
-        if Trim(BearbeitenFrame.grdKinder.Cells[5, gridZeile]) = '' then
+        if (Trim(BearbeitenFrame.grdKinder.Cells[1, gridZeile]) <> '') and
+           (Trim(BearbeitenFrame.grdKinder.Cells[5, gridZeile]) = '') then
           if DataModule2.tblPersonen6.FindKey([StrToInt(BearbeitenFrame.grdKinder.Cells[1, gridZeile])]) then
           begin
             if Form17.chkBilderKinder.Checked and FileExists(gStrTextWert16) then

@@ -6,7 +6,7 @@ implementation
 
 uses SysUtils, Classes, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
   AHNZentralerBericht, AHNDruckvorschau, AHNFokoBericht, AHNFokoBearbeiten,
-  AHNFamilienblattParameter;
+  AHNFamilienblattParameter, AHNGlobals;
 
 type
   TListenvorschauTests = class(TTestCase)
@@ -531,9 +531,18 @@ end;
 procedure TListenvorschauTests.TestFamilienblattVorschauwerkzeuge;
 var
   Vorschau: TForm16;
+  Bericht, alterBericht: TForm15;
+  alteSeitenzahl: Integer;
 begin
-  Vorschau := TForm16.Create(nil);
+  Vorschau := nil;
+  Bericht := nil;
+  alterBericht := Form15;
+  alteSeitenzahl := gSeitenZahl;
   try
+    Bericht := TForm15.Create(nil);
+    Form15 := Bericht;
+    Bericht.qrmWert1.Lines.Add('Synthetische Familienblattzeile');
+    Vorschau := TForm16.Create(nil);
     Vorschau.lblSchriftart.Visible := False;
     Vorschau.btnA.Visible := False;
     Vorschau.btnA3.Visible := False;
@@ -570,6 +579,9 @@ begin
     Check(Vorschau.sbtWert6.Enabled);
   finally
     Vorschau.Free;
+    Bericht.Free;
+    Form15 := alterBericht;
+    gSeitenZahl := alteSeitenzahl;
   end;
 end;
 

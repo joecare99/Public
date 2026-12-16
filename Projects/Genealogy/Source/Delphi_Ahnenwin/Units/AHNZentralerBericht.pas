@@ -87,8 +87,7 @@ type
     procedure FuegeFamilienblattTextzeilenHinzu(AZeilen: TStrings);
     procedure RichteFamilienblattTextberichtEin(const ATitel, AUntertitel: string);
     procedure FinalisiereFamilienblattLayout(AMemoBreite: Integer);
-    procedure LadeFamilienblattBilder(const ADatenPfad, AVater, AMutter,
-      AKind: string; ASuffix: Char);
+    procedure SetzeFamilienblattHauptbild(ABild: TGraphic);
   end;
 
 var
@@ -508,33 +507,10 @@ begin
   QRImage3.Picture := nil;
 end;
 
-procedure TForm15.LadeFamilienblattBilder(const ADatenPfad, AVater,
-  AMutter, AKind: string; ASuffix: Char);
-var
-  dateiname: string;
+procedure TForm15.SetzeFamilienblattHauptbild(ABild: TGraphic);
 begin
-  dateiname := ADatenPfad + 'bilder\b' + Trim(AVater) + ASuffix + '.jpg';
-  if FileExists(dateiname) then
-  begin
-    QRImage1.Picture.LoadFromFile(dateiname);
-    QRImage1.Left := 673 - QRImage1.Width;
-  end;
-
-  dateiname := ADatenPfad + 'bilder\b' + Trim(AMutter) + ASuffix + '.jpg';
-  if FileExists(dateiname) then
-  begin
-    QRImage2.Picture.LoadFromFile(dateiname);
-    QRImage2.Top := QRImage1.Height * 9;
-    QRImage2.Left := 673 - QRImage2.Width;
-  end;
-
-  dateiname := ADatenPfad + 'bilder\b' + Trim(AKind) + ASuffix + '.jpg';
-  if FileExists(dateiname) then
-  begin
-    QRImage3.Picture.LoadFromFile(dateiname);
-    QRImage3.Top := QRImage2.Height * 2 * 9;
-    QRImage3.Left := 673 - QRImage3.Width;
-  end;
+  QRImage1.Picture.Assign(ABild);
+  QRImage1.Left := 673 - QRImage1.Width;
 end;
 
 procedure TForm15.RichteGlobaleSucheEin(ADataSet: TDataSet);

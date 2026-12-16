@@ -14,6 +14,49 @@ Diese Matrix bildet die Verhaltensreferenz für die Wartungsarbeiten. Jede neue 
 
 **Abnahmeprinzip:** Jede neue oder geänderte Wartungslogik braucht einen benannten DUnit-Test, der über `tests.cmd` jederzeit frisch kompiliert und ausgeführt wird. Dialoge werden durch strikte Mocks mit expliziten Antworten und Aufrufprotokoll kontrolliert. Wo echter BDE-Zugriff für Paritätsnachweise erforderlich ist, wird ein als Integrationstest markierter DUnit-Fall zusätzlich registriert; er kopiert eine unveränderliche Fixture in einen neuen Temp-Datenbestand, arbeitet ausschließlich dort und vergleicht Datei-Hashes/Goldens. Manuelle GUI- oder Tastensimulation darf unterstützende Diagnose sein, aber nicht das alleinige Gate. Fehlende Fixture/Voraussetzung wird als Fehler oder ausdrücklich begründeter Skip gemeldet und niemals als bestanden gezählt.
 
+**Familienblatt-Druckvorschau, Zwischenstand:** Die Delphi-Vorschau zerlegt
+Memo-Zeilenumbrüche, wiederholt fehlende Ereignisse nicht und zeichnet das
+Hauptbild als Kopie des vor dem Parameterdialog angezeigten JPG oder BMP.
+Schrift, Kopf und
+Inhaltsbreite sind an die vorgelegte Originalansicht angenähert; Vorschau und
+PDF verwenden denselben Seitenrenderer. Partner- und Kinderbilder werden
+noch nicht ausgegeben, damit sie nicht einer falschen Person zugeordnet werden.
+Die tatsächliche modale GUI-Sequenz und mehrere echte Bildslots wurden nicht
+interaktiv geprüft.
+
+Der isolierte Delphi-9-Produktbuild und 30 fokussierte DUnit-Fälle bestanden;
+darunter sind Zeilenumbrüche, Seitenwechsel, JPG/BMP, A3 und PDF mit Bild.
+Die Golden-Suite bestand mit 64 Fällen
+auf einer frischen BDE-Fixturekopie unter kurzem Temp-Pfad; sie prüft auch
+Ereignisse und Partnerkommentare. Die verwendete M12-Fixture ist lokal
+vorhanden, aber nicht Teil dieses Commits; ihr Pfad kann über
+`AHN_GOLDEN_DIR` angegeben werden.
+Der tatsächliche Drucker und ein vollständiger visueller Vergleich mit dem
+Original wurden nicht geprüft. Die Golden-Prozesse liefen mit Timeout.
+
+**Familienblatt-Eheblock:** Standesamtliche und kirchliche Trauung samt
+Trauzeugen sowie die Zuordnung zur Partnerperson sind auf einer frischen
+synthetisch ergänzten BDE-Fixture geprüft. Auch eine Hochzeit ohne
+standesamtlichen Eintrag sowie Trauungen mit nur Tag oder Monat werden
+ausgegeben. Eine fehlende Partnerperson führt zu einem Fehler mit deren
+Nummer statt zur Übernahme des vorherigen Datensatzes. Beide zusätzlichen
+Fälle schlugen vor ihrer Korrektur fehl. Der isolierte Delphi-Produktbuild
+und die Golden-Suite mit 64 Fällen bestanden.
+
+**Familienblatt-Kinder:** Auf der synthetisch ergänzten BDE-Fixture werden
+Töchter und Söhne für beide Ausgangseltern berücksichtigt. Vor der Korrektur
+fehlte bei männlicher Ausgangsperson eine Tochter, weil die Auswahl das
+Geschlecht des Kindes statt des Ausgangselternteils verwendete.
+
+**Golden-Runner-Fehlerpfad:** Mit `AHN_GOLDEN_FAILURE_PROBE=1` wird ein
+absichtlich fehlschlagender Test zusätzlich registriert. Vor der Korrektur
+meldete der Runner einen Fehlschlag, beendete sich aber nicht innerhalb von
+12 Sekunden. Nach Freigabe von Testresultat, Hauptformular und Datenmodul
+endete derselbe 65-Fälle-Lauf mit Exitcode 1; der normale 64-Fälle-Lauf
+endete mit Exitcode 0. Beide nutzten eine frische Fixturekopie unter kurzem
+Temp-Pfad und einen Watchdog. Das belegt keine allgemeine Freiheit von
+BDE-Hängern.
+
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
 | A1 | Im Projektordner `build.cmd` ausführen. | Alle Projektquellen werden mit Delphi 9 neu gebaut; der Lauf endet mit `[build] SUCCESS`. Das belegt Kompilierbarkeit, nicht Laufzeitgleichheit. | **Lauf 2026-12-06 nach Galerieinteraktions-Fix: SUCCESS.** Compilerwarnungen bleiben separat zu bewerten. |

@@ -49,9 +49,12 @@ type
     FCanvasMetafile: TMetafile;
     FMetafileCanvas: TMetafileCanvas;
     FPages: array of TWPPageMetafile;
+    FCurrentPageWidth: Integer;
+    FCurrentPageHeight: Integer;
     function GetCanvas: TCanvas;
     procedure ClearPages;
     procedure CloseCurrentPage;
+    procedure BeginPageWithSize(AWidth, AHeight: Integer);
   public
     { 005731C4-5731CF (Unit13.WritePage), 005373F4: liefert die Zeichen-
       oberflaeche der laufenden PDF-Seite; Kompatibilitaet: TBitmap. }
@@ -60,6 +63,7 @@ type
       und drei vom Aufrufer gepushte Setups) beginnen. }
     procedure StartPage(AContentHeight, APageHeight: Integer;
       AStack3, AStack4, AStack5: Integer);
+    procedure StartPageSized(AWidth, AHeight: Integer);
     procedure StartDocument; override;
     procedure EndDoc; override;
     procedure FinishDocument; override;
@@ -112,27 +116,49 @@ procedure TWPPDFPrinter.StartDocument;
 begin
   FreeAndNil(FMetafileCanvas);
   FreeAndNil(FCanvasMetafile);
+  FCurrentPageWidth := 0;
+  FCurrentPageHeight := 0;
   ClearPages;
 end;
 
 procedure TWPPDFPrinter.StartPage(AContentHeight, APageHeight: Integer;
   AStack3, AStack4, AStack5: Integer);
 begin
+  BeginPageWithSize(PDF_CANVAS_WIDTH, PDF_CANVAS_HEIGHT);
+end;
+
+procedure TWPPDFPrinter.StartPageSized(AWidth, AHeight: Integer);
+begin
+  BeginPageWithSize(AWidth, AHeight);
+end;
+
+procedure TWPPDFPrinter.BeginPageWithSize(AWidth, AHeight: Integer);
+begin
   if Assigned(FMetafileCanvas) then
     raise Exception.Create('The previous PDF page has not been closed.');
+  if (AWidth < 1) or (AHeight < 1) or (AWidth > 10000) or (AHeight > 10000) then
+    raise Exception.Create('The PDF page dimensions are invalid.');
   FCanvasMetafile := TMetafile.Create;
-  FCanvasMetafile.Width := PDF_CANVAS_WIDTH;
-  FCanvasMetafile.Height := PDF_CANVAS_HEIGHT;
-  FMetafileCanvas := TMetafileCanvas.Create(FCanvasMetafile, 0);
-  SetMapMode(FMetafileCanvas.Handle, MM_ANISOTROPIC);
-  SetWindowOrgEx(FMetafileCanvas.Handle, 0, 0, nil);
-  SetWindowExtEx(FMetafileCanvas.Handle, PDF_CANVAS_WIDTH,
-    PDF_CANVAS_HEIGHT, nil);
-  SetViewportOrgEx(FMetafileCanvas.Handle, 0, 0, nil);
-  SetViewportExtEx(FMetafileCanvas.Handle, PDF_CANVAS_WIDTH,
-    PDF_CANVAS_HEIGHT, nil);
-  FMetafileCanvas.Pen.Color := clBlack;
-  FMetafileCanvas.Brush.Color := clWhite;
+  try
+    FCanvasMetafile.Width := AWidth;
+    FCanvasMetafile.Height := AHeight;
+    FMetafileCanvas := TMetafileCanvas.Create(FCanvasMetafile, 0);
+    SetMapMode(FMetafileCanvas.Handle, MM_ANISOTROPIC);
+    SetWindowOrgEx(FMetafileCanvas.Handle, 0, 0, nil);
+    SetWindowExtEx(FMetafileCanvas.Handle, AWidth, AHeight, nil);
+    SetViewportOrgEx(FMetafileCanvas.Handle, 0, 0, nil);
+    SetViewportExtEx(FMetafileCanvas.Handle, AWidth, AHeight, nil);
+    FMetafileCanvas.Pen.Color := clBlack;
+    FMetafileCanvas.Brush.Color := clWhite;
+    FCurrentPageWidth := AWidth;
+    FCurrentPageHeight := AHeight;
+  except
+    FreeAndNil(FMetafileCanvas);
+    FreeAndNil(FCanvasMetafile);
+    FCurrentPageWidth := 0;
+    FCurrentPageHeight := 0;
+    raise;
+  end;
 end;
 
 procedure TWPPDFPrinter.CloseCurrentPage;
@@ -145,9 +171,11 @@ begin
   N := Length(FPages);
   SetLength(FPages, N + 1);
   FPages[N].Data := FCanvasMetafile;
-  FPages[N].Width := PDF_CANVAS_WIDTH;
-  FPages[N].Height := PDF_CANVAS_HEIGHT;
+  FPages[N].Width := FCurrentPageWidth;
+  FPages[N].Height := FCurrentPageHeight;
   FCanvasMetafile := nil;
+  FCurrentPageWidth := 0;
+  FCurrentPageHeight := 0;
 end;
 
 procedure TWPPDFPrinter.EndDoc;

@@ -3,7 +3,7 @@ program AHNGoldenTests;
 {-------------------------------------------------------------------------------
   W2 Golden-Integrationstest (DUnit-Konsolenprogramm, aufgerufen von tests.cmd).
 
-  Der Aufbau l?uft auf einer frischen Temp-Kopie der versionierten Fixture
+  Der Aufbau l?uft auf einer frischen Temp-Kopie der lokalen Fixture
   Tests\Fixtures\M12: echte Startsequenz, echter BDE-Leser, echter
   .hej-Schreiber in TForm1.datsich. Der Dialog wird ?ber die W1-Grenze durch
   "Ja" und ein Ziel au?erhalb des Datenordners ersetzt. Danach werden die
@@ -90,6 +90,17 @@ uses
   AHNFokoAbkuerzungen in '..\Units\AHNFokoAbkuerzungen.pas',
   AHNHofnamenliste in '..\Units\AHNHofnamenliste.pas',
   AHNHofnamenUmbenennen in '..\Units\AHNHofnamenUmbenennen.pas';
+
+type
+  TGoldenFailureProbe = class(TTestCase)
+  published
+    procedure KontrollierterFehler;
+  end;
+
+procedure TGoldenFailureProbe.KontrollierterFehler;
+begin
+  Fail('Kontrollierter Fehler zum Testen des Runner-Fehlerpfads.');
+end;
 
 function FindeFixture: string;
 var
@@ -184,7 +195,8 @@ var
   iniVorhanden: Boolean;
   iniDatei: TIniFile;
   groessenStream: TFileStream;
-  erste: Integer;
+  erste, fehlerAnzahl: Integer;
+  testergebnis: TTestResult;
 
 begin
   iniOriginal := TMemoryStream.Create;
@@ -253,18 +265,24 @@ begin
   end;
 
   WriteLn('AHNENWIN 5.1 - W2 Golden-Integrationstest');
-  RunRegisteredTests(rxbHaltOnFailures);
-  { Die Produktions-App lebt bis zum Prozessende; der Golden-Konsolenrunner
-    raeumt den neu angelegten Frame-/ClientDataSet-Baum explizit vor der
-    RTL-Finalisierung auf. }
-  if Form1 <> nil then
-  begin
-    Form1.Free;
-    Form1 := nil;
+  if GetEnvironmentVariable('AHN_GOLDEN_FAILURE_PROBE') = '1' then
+    RegisterTest(TGoldenFailureProbe.Suite);
+  testergebnis := nil;
+  try
+    testergebnis := RunRegisteredTests(rxbContinue);
+    fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+  finally
+    testergebnis.Free;
+    if Form1 <> nil then
+    begin
+      Form1.Free;
+      Form1 := nil;
+    end;
+    if DataModule2 <> nil then
+    begin
+      DataModule2.Free;
+      DataModule2 := nil;
+    end;
   end;
-  if DataModule2 <> nil then
-  begin
-    DataModule2.Free;
-    DataModule2 := nil;
-  end;
+  ExitCode := fehlerAnzahl;
 end.
