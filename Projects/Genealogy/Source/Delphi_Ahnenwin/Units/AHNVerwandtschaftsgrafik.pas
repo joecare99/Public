@@ -516,6 +516,54 @@ begin
   sub_00568C9C(best);
 end;
 
+procedure OrdneHorizontaleVorfahren;
+var
+  breite: array[0..9999] of Integer;
+  letzteZeile, zeile, vater, mutter, kind: Integer;
+begin
+  letzteZeile := 0;
+  while (letzteZeile < 9999) and
+    (gChartRasterA[letzteZeile + 1][2] > 0) do
+    Inc(letzteZeile);
+  if letzteZeile = 0 then
+    Exit;
+
+  { Reserve one row for each missing parent, but do not expand its ancestry. }
+  for zeile := letzteZeile downto 1 do
+  begin
+    breite[zeile] := 1;
+    vater := zeile * 2;
+    mutter := vater + 1;
+    if (gChartRasterA[zeile][3] > 0) and (vater <= letzteZeile) then
+    begin
+      breite[zeile] := breite[vater];
+      if mutter <= letzteZeile then
+        Inc(breite[zeile], breite[mutter]);
+    end;
+  end;
+
+  gChartRasterA[1][1] := 1;
+  for zeile := 1 to letzteZeile do
+  begin
+    kind := zeile div 2;
+    if zeile > 1 then
+    begin
+      gChartRasterA[zeile][1] := 0;
+      if (gChartRasterA[kind][3] > 0) and
+        (gChartRasterA[kind][1] > 0) then
+      begin
+        gChartRasterA[zeile][1] := gChartRasterA[kind][1];
+        if Odd(zeile) then
+          Inc(gChartRasterA[zeile][1], breite[zeile - 1]);
+      end;
+    end;
+    if gChartRasterA[zeile][1] > 0 then
+      gChartRasterA[zeile][0] := gChartRasterA[zeile][5] + 2
+    else
+      gChartRasterA[zeile][0] := 0;
+  end;
+end;
+
 procedure TextOutPersonenname(ACanvas: TCanvas; AX, AY: Integer;
   const AText: AnsiString; ANameStyle: TFontStyles);
 var
@@ -3658,6 +3706,8 @@ begin
   begin
     PInteger(pufferZeigerA)^ := 0;                                  //00567A99 [ebx]
     PInteger(pufferZeigerC)^ := 0;                                  //00567AA0 [eax]
+    PInteger(pufferZeigerC + 4)^ := 0;
+    PInteger(pufferZeigerC + 8)^ := 0;
     PInteger(pufferZeigerB)^ := 0;                                  //00567AA4 [spaltenIndex]
     PInteger(pufferZeigerA + 4)^ := 0;                              //00567AA8 [ebx+4]
     PInteger(pufferZeigerB + 4)^ := 0;                              //00567AAD [spaltenIndex+4]
@@ -3668,10 +3718,8 @@ begin
     PInteger(pufferZeigerA + $20)^ := 0;                            //00567ACD [ebx+20]
     PInteger(pufferZeigerB + $20)^ := 0;                            //00567AD3 [spaltenIndex+20]
     PInteger(pufferZeigerA - 8)^ := 0;                              //00567AD8 [ebx-8]
-    PInteger(pufferZeigerC - 8)^ := 0;                              //00567ADF [eax-8]
     PInteger(pufferZeigerB - 8)^ := 0;                              //00567AE5 [spaltenIndex-8]
     PInteger(pufferZeigerA - 4)^ := 0;                              //00567AEA [ebx-4]
-    PInteger(pufferZeigerC - 4)^ := 0;                              //00567AF2 [eax-4]
     PInteger(pufferZeigerB - 4)^ := 0;                              //00567AF7 [spaltenIndex-4]
     PInteger(pufferZeigerA + $14)^ := 0;                            //00567AFC [ebx+14]
     PInteger(pufferZeigerB + $14)^ := 0;                            //00567B01 [spaltenIndex+14]
@@ -4002,7 +4050,7 @@ var
 begin
   { 00570D1C: the "Vorgeneration 1" variant of Vr2 (0056904C). Same
     skeleton - canvas/font metrics, per-row memein/zerleg fill of grid
-    A, 10000-row grid C copy, sub_00568FD4 scan, scrollbar setup - but
+    A, 10000-row grid C copy, horizontal layout, scrollbar setup - but
     the metric constants are swapped/shuffled: gChartXAbstand = 30 and
     gChartYAbstand = 20 (Vr2: 20/30). The bitmap scale gObjTextWert13
     gate and the printer branch (fScale = 0x4001.. mantissa C0 -> 7.0)
@@ -4083,7 +4131,7 @@ begin
     zwischenWert := gObjWert133[102 * (row - 1) + 1];     //005710B2-B5 [esi-4]
     SetChartAFlat(102 * row + 1, zwischenWert);             //005710B5-9C
   end;
-  sub_00568FD4;                                     //005710C9
+  OrdneHorizontaleVorfahren;
   row := 1;                                         //005710CE [ebp-8]
   gIntWert137 := 0;                               //005710D5-D7
   while gChartRasterA[row][2] > 0 do                //005710DC-40C

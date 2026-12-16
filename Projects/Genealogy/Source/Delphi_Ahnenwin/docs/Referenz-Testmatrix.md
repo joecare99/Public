@@ -155,6 +155,21 @@ Tabellenfamilien der Wegwerfkopie werden wiederhergestellt.
 **67 Golden-Tests** bestanden; kein realer Mandant oder visueller
 Originalvergleich wurde geprüft.
 
+**Vorfahren-Grafik horizontal, fehlende Eltern:** Die Anordnung reserviert
+für jeden unbekannten Elternteil einer vorhandenen Person einen Leerplatz,
+ohne den unbekannten Zweig weiter auszubauen. Die Rasterkopie wird beim
+Neuaufbau vollständig zurückgesetzt, damit bei weniger Generationen keine
+alten Zeilen zurückkehren.
+
+Der Golden-Test prüft alle 16 Kombinationen der Großelternverweise, fehlenden
+Vater und fehlende Mutter einzeln, keine Eltern, vier Generationen,
+wiederholte Aufbereitung und zwei Zoomstufen. Er kontrolliert Raster,
+Verbindungen und leere Bitmapplätze; die fehlenden Plätze und das veraltete
+Raster schlugen vor den Korrekturen fehl. Synthetische Bitmaps für beide
+Fehlfälle wurden visuell geprüft. **68 Golden- und 400 Unit-Tests** bestanden;
+ein isolierter Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck,
+PDF oder visueller Vergleich mit dem Original wurde geprüft.
+
 **Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
 nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
 Ansicht nebeneinander, in der horizontalen untereinander. Die Aufbereitung

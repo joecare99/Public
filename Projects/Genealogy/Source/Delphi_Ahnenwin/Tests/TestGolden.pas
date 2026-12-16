@@ -453,6 +453,171 @@ var
       Form13.vr1;
       CheckEquals(3, gChartRasterA[1][0], 'Horizontale Grafik behaelt ihre Spalten');
       CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen in der naechsten Spalte');
+      try
+        Form12.SpinEdit1.Value := 3;
+        for variante := 0 to 15 do
+        begin
+          for elternIndex := 1 to 2 do
+          begin
+            Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+            DataModule2.tblPersonen.Edit;
+            if (variante and (1 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1]
+            else
+              DataModule2.tblPersonenVater.AsInteger := 0;
+            if (variante and (2 shl ((elternIndex - 1) * 2))) <> 0 then
+              DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2]
+            else
+              DataModule2.tblPersonenMutter.AsInteger := 0;
+            DataModule2.tblPersonen.Post;
+          end;
+          DataModule2.tblPersonen7.Refresh;
+          Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+          spitzAutomation.FTimer.Enabled := True;
+          try
+            Form13.Vorf_erm;
+          finally
+            spitzAutomation.FTimer.Enabled := False;
+          end;
+          if variante = 0 then
+          begin
+            Form13.vr1;
+            CheckEquals(2, gIntWert139, 'Ohne Grosseltern keine weitere Generation');
+            CheckEquals(0, gChartRasterA[4][2], 'Keine leere Zusatzgeneration');
+            Check(gChartRasterA[3][1] > gChartRasterA[2][1],
+              'Eltern bleiben getrennt');
+            Continue;
+          end;
+          for zoom := 0 to 1 do
+          begin
+            if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
+            Form13.vr1;
+            for i := 4 to 7 do
+            begin
+              CheckEquals(5, gChartRasterA[i][0],
+                'Grosselternplatz in der richtigen Generation');
+              if (variante and (1 shl (i - 4))) <> 0 then
+                CheckEquals(personen[i - 1], gChartRasterA[i][3],
+                  'Bekannter Elternteil am richtigen Platz')
+              else
+                CheckEquals(0, gChartRasterA[i][3],
+                  'Unbekannter Elternteil bleibt leer');
+              Check(gChartRasterA[i][1] > 0,
+                'Fehlender Elternteil behaelt seinen Leerplatz');
+              if i > 4 then
+                Check(gChartRasterA[i][1] > gChartRasterA[i-1][1],
+                  'Elternplaetze behalten ihre Reihenfolge');
+            end;
+            bild.Canvas.Brush.Style := bsSolid;
+            bild.Canvas.Brush.Color := clWhite;
+            bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+            Form13.vz1(bild.Canvas);
+            for i := 4 to 7 do
+              if gChartRasterA[i][3] = 0 then
+              begin
+                xRoot := Round((gChartRasterB[i][0] +
+                  gIntWert1311 div 2) * gNumWert132);
+                yLinie := Round((gChartRasterB[i][1] +
+                  (gIntWert1322 * gIntWert135 + gIntWert135 +
+                   gIntWert1316) div 2) * gNumWert132);
+                CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[xRoot, yLinie]),
+                  'Leerplatz zeichnet keine erfundene Person');
+              end
+              else
+              begin
+                xRoot := Round((gChartRasterB[i][0] -
+                  gChartXAbstand / 4) * gNumWert132);
+                yLinie := Round((gChartRasterB[i][1] +
+                  (gIntWert1322 * gIntWert135 + gIntWert135 +
+                   gIntWert1316) / 2) * gNumWert132);
+                CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[xRoot, yLinie]),
+                  'Verbindung erreicht den bekannten Elternteil');
+              end;
+          end;
+        end;
+        Form12.SpinEdit1.Value := 2;
+        for variante := 0 to 2 do
+        begin
+          Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+          DataModule2.tblPersonen.Edit;
+          if variante = 0 then
+          begin
+            DataModule2.tblPersonenVater.AsInteger := 0;
+            DataModule2.tblPersonenMutter.AsInteger := 0;
+          end
+          else if variante = 1 then
+          begin
+            DataModule2.tblPersonenVater.AsInteger := 0;
+            DataModule2.tblPersonenMutter.AsInteger := personen[2];
+          end
+          else
+          begin
+            DataModule2.tblPersonenVater.AsInteger := personen[1];
+            DataModule2.tblPersonenMutter.AsInteger := 0;
+          end;
+          DataModule2.tblPersonen.Post;
+          DataModule2.tblPersonen7.Refresh;
+          spitzAutomation.FTimer.Enabled := True;
+          try
+            Form13.Vorf_erm;
+          finally
+            spitzAutomation.FTimer.Enabled := False;
+          end;
+          Form13.vr1;
+          if variante = 0 then
+          begin
+            CheckEquals(1, gIntWert139, 'Ohne Eltern keine weitere Generation');
+            CheckEquals(0, gChartRasterA[2][2], 'Keine erfundenen Eltern');
+            Continue;
+          end;
+          CheckEquals(4, gChartRasterA[2][0], 'Elternplatz in der richtigen Spalte');
+          CheckEquals(4, gChartRasterA[3][0], 'Beide Elternplaetze in einer Spalte');
+          Check(gChartRasterA[2][1] > 0, 'Vaterplatz vorhanden');
+          Check(gChartRasterA[3][1] > gChartRasterA[2][1],
+            'Mutterplatz folgt auf Vaterplatz');
+        end;
+      finally
+        for elternIndex := 0 to 2 do
+        begin
+          Check(DataModule2.tblPersonen.FindKey([personen[elternIndex]]));
+          DataModule2.tblPersonen.Edit;
+          if elternIndex = 0 then
+          begin
+            DataModule2.tblPersonenVater.AsInteger := personen[1];
+            DataModule2.tblPersonenMutter.AsInteger := personen[2];
+          end
+          else
+          begin
+            DataModule2.tblPersonenVater.AsInteger := personen[elternIndex * 2 + 1];
+            DataModule2.tblPersonenMutter.AsInteger := personen[elternIndex * 2 + 2];
+          end;
+          DataModule2.tblPersonen.Post;
+        end;
+        DataModule2.tblPersonen7.Refresh;
+      end;
+      Form12.SpinEdit1.Value := 8;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      Form13.vr1;
+      CheckEquals(4, gIntWert139, 'Horizontale Grafik mit vier Generationen');
+      for i := 4 to 7 do
+      begin
+        Check(gChartRasterA[i][1] > 0, 'Vorfahren bleiben sichtbar');
+        if i > 4 then
+          Check(gChartRasterA[i][1] > gChartRasterA[i-1][1],
+            'Nachbarzweige bleiben geordnet');
+      end;
+      Check(gChartRasterA[9][1] > gChartRasterA[8][1],
+        'Ur-Grossvater und fehlende Ur-Grossmutter haben eigene Plaetze');
+      CheckEquals(gChartRasterA[4][1], gChartRasterA[2][1],
+        'Vater bleibt bei seinem ersten Elternplatz');
+      CheckEquals(gChartRasterA[6][1], gChartRasterA[3][1],
+        'Mutter bleibt bei ihrem ersten Elternplatz');
     finally
       bild.Free;
       gObjTextWert13 := altCanvas;
