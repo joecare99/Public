@@ -161,9 +161,9 @@ begin
         Result := oldeKeineNamen;
         Exit;
       end;
-      if (AArt = olaNamenFuerAllePersonen) and (zeilen.Count = 0) then
+      if zeilen.Count = 0 then
       begin
-        FPort.SetzeStandardCursor;
+        FPort.ZeigeKeinePersonenMeldung;
         Result := oldeKeineNamen;
         Exit;
       end;

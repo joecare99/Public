@@ -5042,7 +5042,9 @@ var
   nummerKette, doppelKette, nummerText, meldungText, eingabeText: AnsiString; //[ebp-58]/[-50]/[-94]/[-A4]/[-78]
   datumText, zeilenText, textPuffer, letzteQuelle: AnsiString; //Datums-/Zeilenpuffer
    aktuelleNummer, doppelNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
+  zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
+  i: Integer;
 begin
   { (00607C78..0060BFF3) Vorfahrenlisten: baut ueber Table24 (1D0)
     eine generierte Ahnenliste mit Kekuelé-Koeffizient (Kek) auf,
@@ -5116,8 +5118,7 @@ begin
       DataModule2.tblEhen4.Open;                            //00608088
       DataModule2.tblEhen4.IndexName := 'num';              //0060809F
       //006080A4-006080C4: Startperson in Table17 suchen.
-      DataModule2.tblPersonen7.FindKey([potenzGrenze]);            //006080C0 (urspruenglich [ebp-0C])
-      potenzGrenze := startNummer;                                //[ebp-0C] = startNummer
+      DataModule2.tblPersonen7.FindKey([startNummer]);             //006080C0: Startperson anhand der aktuellen Person suchen.
       //006080C5-00608165: Startzeile in Table24 anlegen:
       //Pp/Lfdn = aktuelleGeneration(1), Nummer = Table17Nummer (944),
       //Kek = Startkoeffizient.
@@ -5680,6 +5681,31 @@ begin
     { Form15.QuickRep1.OnPreview := showpreview und
       Form15.QuickRep1.Preview - die Vorschau ist in der
       Kompatibilitaetsschicht nicht implementiert (0060BEE9/0060BEF5). }
+    zeilenVorschau := TStringList.Create;
+    try
+      DataModule2.tblAusgabeZeilen.First;
+      while not DataModule2.tblAusgabeZeilen.Eof do
+      begin
+        zeilenVorschau.Add(DataModule2.tblAusgabeZeilenZeile.AsString);
+        DataModule2.tblAusgabeZeilen.Next;
+      end;
+      i := 0;
+      while (i < zeilenVorschau.Count) and
+        (Trim(zeilenVorschau[i]) = '') do
+        Inc(i);
+      if i = zeilenVorschau.Count then
+      begin
+        Screen.Cursor := crDefault;
+        Exit;
+      end;
+      Form16.BereiteVorfahrenlistenVorschauVor;
+      Form15.qrpWert1.Page.Columns := 1;
+      Form16.BereiteListenVorschauVor(gListenTitel, zeilenVorschau,
+        gUntertitel, 1);
+      Form16.Show;
+    finally
+      zeilenVorschau.Free;
+    end;
     //0060BEFE-0060BFFF: aeusserer Frame raeumt nur verwaltete
     //Slots (@LStrClr/@LStrArrayClr) - gemaess KONVENTION als
     //leerer finally dokumentiert (Handler 0060BFF3 ->

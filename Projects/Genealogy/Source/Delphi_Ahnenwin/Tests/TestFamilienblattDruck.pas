@@ -85,7 +85,241 @@ type
     procedure FamilienblattPDFEnthaeltVektorseiten;
     procedure FamilienblattBewahrtMemoZeilenumbrueche;
     procedure FamilienblattZeigtUndExportiertBild;
+    procedure FamilienblattNutztDieSeitenbreite;
+    procedure FamilienblattVerwendetDieGewaehlteSchrift;
+    procedure FamilienblattBrichtLangeWoerterVorDemBildUm;
+    procedure OrtsUndNamenslistenNutzenMehrspaltigeVorschau;
   end;
+
+  function AnzahlTintenZeilen(ABitmap: TBitmap; ALinks, AOben, ARechts,
+    AUnten: Integer): Integer; forward;
+
+  procedure TFamilienblattDruckTests.OrtsUndNamenslistenNutzenMehrspaltigeVorschau;
+  var
+    bericht, alterBericht: TForm15;
+    vorschau, alteVorschau: TForm16;
+    zeilen, pdf: TStringList;
+    bild: TImage;
+    dateiname: string;
+    alteSeitenzahl, spalten, i: Integer;
+  begin
+    bericht := nil;
+    vorschau := nil;
+    alterBericht := Form15;
+    alteVorschau := Form16;
+    alteSeitenzahl := gSeitenZahl;
+    dateiname := NeuePdfDatei;
+    zeilen := TStringList.Create;
+    pdf := TStringList.Create;
+    try
+      bericht := TForm15.Create(nil);
+      vorschau := TForm16.Create(nil);
+      Form15 := bericht;
+      Form16 := vorschau;
+      bild := vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
+      for spalten := 2 to 3 do
+      begin
+        zeilen.Clear;
+        for i := 1 to 200 do
+          zeilen.Add('Eintrag ' + IntToStr(i));
+        bericht.qrpWert1.Page.Columns := spalten;
+        vorschau.BereiteListenVorschauVor('Testliste', zeilen);
+        zeilen.Clear;
+        Check(vorschau.FamilienblattSeitenzahl > 1);
+        Check(AnzahlTintenZeilen(bild.Picture.Bitmap,
+          400, 82, 730, 105) > 0, 'die zweite Spalte muss sichtbar sein');
+        vorschau.ExportiereFamilienblattPDF(dateiname);
+        pdf.LoadFromFile(dateiname);
+        CheckEquals(vorschau.FamilienblattSeitenzahl,
+          AnzahlTreffer(pdf.Text, '/MediaBox'));
+        Check(Pos('/Subtype /Image', pdf.Text) = 0);
+        Check(DeleteFile(dateiname));
+        vorschau.btnA3Click(nil);
+        CheckEquals(1123, bild.Picture.Bitmap.Width);
+        Check(vorschau.FamilienblattSeitenzahl > 0);
+        vorschau.btnA3Click(nil);
+      end;
+    finally
+      if FileExists(dateiname) then DeleteFile(dateiname);
+      pdf.Free;
+      zeilen.Free;
+      vorschau.Free;
+      bericht.Free;
+      Form15 := alterBericht;
+      Form16 := alteVorschau;
+      gSeitenZahl := alteSeitenzahl;
+    end;
+  end;
+
+function AnzahlTintenZeilen(ABitmap: TBitmap; ALinks, AOben, ARechts,
+  AUnten: Integer): Integer;
+var
+  x, y: Integer;
+begin
+  Result := 0;
+  for y := AOben to AUnten do
+    for x := ALinks to ARechts do
+      if ColorToRGB(ABitmap.Canvas.Pixels[x, y]) <> ColorToRGB(clWhite) then
+      begin
+        Inc(Result);
+        Break;
+      end;
+end;
+
+procedure TFamilienblattDruckTests.FamilienblattBrichtLangeWoerterVorDemBildUm;
+var
+  zeilen: TStringList;
+  schrift: TFont;
+  seiten: TFamilienblattVorschauSeiten;
+  bild, ziel: TBitmap;
+begin
+  zeilen := TStringList.Create;
+  schrift := TFont.Create;
+  bild := TBitmap.Create;
+  ziel := TBitmap.Create;
+  seiten := nil;
+  try
+    schrift.Name := 'Arial';
+    schrift.Size := 9;
+    bild.Width := 20;
+    bild.Height := 20;
+    bild.Canvas.Brush.Color := clWhite;
+    bild.Canvas.FillRect(Rect(0, 0, 20, 20));
+    bild.Transparent := True;
+    bild.TransparentColor := clWhite;
+    zeilen.Add(StringOfChar('W', 200));
+    seiten := TFamilienblattVorschauSeiten.Create('Test', '', zeilen,
+      schrift, 794, 1123, bild);
+    ziel.Width := 794 * 2;
+    ziel.Height := 1123 * 2;
+    seiten.ZeichneSeite(ziel.Canvas, ziel.Width, ziel.Height, 0);
+    Check(AnzahlTintenZeilen(ziel, 51 * 2, 82 * 2, 500 * 2,
+      220 * 2) > 0, 'der lange Text muss sichtbar sein');
+    CheckEquals(0, AnzahlTintenZeilen(ziel, 602 * 2, 82 * 2,
+      742 * 2, 220 * 2),
+      'auch gross skaliert darf Text nicht in das Bild hineinragen');
+  finally
+    seiten.Free;
+    ziel.Free;
+    bild.Free;
+    schrift.Free;
+    zeilen.Free;
+  end;
+end;
+
+procedure TFamilienblattDruckTests.FamilienblattNutztDieSeitenbreite;
+var
+  zeilen: TStringList;
+  seiten: TFamilienblattVorschauSeiten;
+  ziel: TBitmap;
+  breite, hoehe, i, x, y, links, rechts: Integer;
+  faktor: Double;
+begin
+  zeilen := TStringList.Create;
+  seiten := nil;
+  ziel := TBitmap.Create;
+  try
+    zeilen.Add('Synthetische Familienblattzeile');
+    for i := 0 to 4 do
+    begin
+      case i of
+        0: begin breite := 794; hoehe := 1123; end;
+        1: begin breite := 1123; hoehe := 1587; end;
+        2: begin breite := 1123; hoehe := 794; end;
+        3: begin breite := 1587; hoehe := 1123; end;
+      else
+        begin breite := 794; hoehe := 1123; end;
+      end;
+      seiten := TFamilienblattVorschauSeiten.Create('Test', '', zeilen,
+        nil, breite, hoehe, nil);
+      if i = 4 then
+      begin
+        ziel.Width := breite * 2;
+        ziel.Height := hoehe * 2;
+      end
+      else
+      begin
+        ziel.Width := breite;
+        ziel.Height := hoehe;
+      end;
+      seiten.ZeichneSeite(ziel.Canvas, ziel.Width, ziel.Height, 0);
+      if breite < hoehe then
+        faktor := ziel.Width / 794
+      else
+        faktor := ziel.Height / 794;
+      y := Round(57 * faktor);
+      links := -1;
+      rechts := -1;
+      for x := 0 to ziel.Width - 1 do
+        if ColorToRGB(ziel.Canvas.Pixels[x, y]) = ColorToRGB(clBlack) then
+        begin
+          if links < 0 then links := x;
+          rechts := x;
+        end;
+      Check((links >= ziel.Width * 4 div 100) and
+        (links <= ziel.Width * 9 div 100),
+        'linker Seitenrand im Format ' + IntToStr(i));
+      Check((rechts >= ziel.Width * 90 div 100) and
+        (rechts <= ziel.Width * 96 div 100),
+        'die Kopfzeile muss die nutzbare Breite erreichen, Format ' +
+        IntToStr(i));
+      FreeAndNil(seiten);
+    end;
+  finally
+    ziel.Free;
+    seiten.Free;
+    zeilen.Free;
+  end;
+end;
+
+procedure TFamilienblattDruckTests.FamilienblattVerwendetDieGewaehlteSchrift;
+var
+  zeilen: TStringList;
+  schrift: TFont;
+  seiten: TFamilienblattVorschauSeiten;
+  ziel, referenz: TBitmap;
+  faktor, erwartet, tatsaechlich: Integer;
+begin
+  zeilen := TStringList.Create;
+  schrift := TFont.Create;
+  seiten := nil;
+  ziel := TBitmap.Create;
+  referenz := TBitmap.Create;
+  try
+    schrift.Name := 'Arial';
+    schrift.Size := 12;
+    zeilen.Add('MMMMMMMMMMMM');
+    seiten := TFamilienblattVorschauSeiten.Create('Test', '', zeilen,
+      schrift, 794, 1123, nil);
+    for faktor := 1 to 2 do
+    begin
+      ziel.Width := 794 * faktor;
+      ziel.Height := 1123 * faktor;
+      seiten.ZeichneSeite(ziel.Canvas, ziel.Width, ziel.Height, 0);
+      referenz.Width := 450 * faktor;
+      referenz.Height := 50 * faktor;
+      referenz.Canvas.Brush.Color := clWhite;
+      referenz.Canvas.FillRect(Rect(0, 0, referenz.Width, referenz.Height));
+      referenz.Canvas.Font.Assign(schrift);
+      referenz.Canvas.Font.Height := schrift.Height * faktor;
+      referenz.Canvas.Font.Color := clBlack;
+      referenz.Canvas.TextOut(0, 0, zeilen[0]);
+      erwartet := AnzahlTintenZeilen(referenz, 0, 0,
+        referenz.Width - 1, referenz.Height - 1);
+      tatsaechlich := AnzahlTintenZeilen(ziel, 51 * faktor, 80 * faktor,
+        450 * faktor, 110 * faktor);
+      Check(erwartet > 0);
+      CheckEquals(erwartet, tatsaechlich,
+        'die gewaehlte Schriftgroesse muss auch beim Drucken gelten');
+    end;
+  finally
+    referenz.Free;
+    ziel.Free;
+    seiten.Free;
+    schrift.Free;
+    zeilen.Free;
+  end;
+end;
 
 procedure TFamilienblattDatenProbe.BereiteQuellenVor;
 begin
@@ -413,7 +647,7 @@ begin
     Vorschau.BereiteFamilienblattVorschauVor;
     bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
     Check(bild <> nil);
-    farbe := ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[450, 100]);
+    farbe := ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[700, 115]);
     Check((GetRValue(farbe) > 240) and (GetGValue(farbe) < 20) and
       (GetBValue(farbe) < 20), 'das geladene JPEG muss in der Vorschau erscheinen');
 
@@ -424,7 +658,7 @@ begin
 
     Vorschau.btnA3Click(nil);
     CheckEquals(1123, bild.Picture.Bitmap.Width);
-    farbe := ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[636, 141]);
+    farbe := ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[990, 163]);
     Check((GetRValue(farbe) > 240) and (GetGValue(farbe) < 20) and
       (GetBValue(farbe) < 20), 'das Bild muss auf A3 mitskalieren');
     Vorschau.btnA3Click(nil);
@@ -436,7 +670,7 @@ begin
     bildQuelle.Assign(nil);
     Vorschau.BereiteFamilienblattVorschauVor;
     CheckEquals(ColorToRGB(clRed),
-      ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[450, 100]),
+      ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[700, 115]),
       'auch ein angezeigtes BMP muss im Bericht erscheinen');
 
     Bericht.SetzeFamilienblattHauptbild(nil);
@@ -444,7 +678,7 @@ begin
     Vorschau.BereiteFamilienblattVorschauVor;
     CheckEquals(1, Vorschau.FamilienblattSeitenzahl);
     CheckEquals(ColorToRGB(clWhite),
-      ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[450, 100]),
+      ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[700, 115]),
       'ohne Hauptbild darf kein anderes Bild als Hauptperson erscheinen');
   finally
     jpegBild.Free;

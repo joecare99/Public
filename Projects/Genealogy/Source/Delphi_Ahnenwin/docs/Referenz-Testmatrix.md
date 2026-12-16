@@ -14,12 +14,42 @@ Diese Matrix bildet die Verhaltensreferenz für die Wartungsarbeiten. Jede neue 
 
 **Abnahmeprinzip:** Jede neue oder geänderte Wartungslogik braucht einen benannten DUnit-Test, der über `tests.cmd` jederzeit frisch kompiliert und ausgeführt wird. Dialoge werden durch strikte Mocks mit expliziten Antworten und Aufrufprotokoll kontrolliert. Wo echter BDE-Zugriff für Paritätsnachweise erforderlich ist, wird ein als Integrationstest markierter DUnit-Fall zusätzlich registriert; er kopiert eine unveränderliche Fixture in einen neuen Temp-Datenbestand, arbeitet ausschließlich dort und vergleicht Datei-Hashes/Goldens. Manuelle GUI- oder Tastensimulation darf unterstützende Diagnose sein, aber nicht das alleinige Gate. Fehlende Fixture/Voraussetzung wird als Fehler oder ausdrücklich begründeter Skip gemeldet und niemals als bestanden gezählt.
 
+**A3, aktueller Aufruf:** `tools\streamcheck.cmd "<leeres isoliertes Testverzeichnis>"`.
+Das Verzeichnis muss bereits existieren und leer sein; keine Mandantendaten
+verwenden. Der Konsolentest streamt Formular-DFMs ohne deren produktive
+`OnCreate`-/`OnDestroy`-Handler, prüft ausgewählte Bindungen und geschlossene
+Datasets und ersetzt keinen Programmstart (A4). Der Wrapper und aktuelle
+Quellstand wurden in einer isolierten Quellkopie mit Delphi 9 gebaut und
+ausgeführt: **49 Prüfungen, 0 Fehler**. Eine absichtlich falsche
+Komponentenzahl ergab Exitcode 1, ein fehlendes Verzeichnisargument Exitcode 2.
+Die älteren A3-Angaben in der Tabelle sind historische Läufe.
+
+**Familienblatt-Druckbreite:** Der gemeinsame Seitenrenderer verwendet die
+gewählte Textschrift ohne die frühere Verkleinerung auf zwei Drittel und
+nutzt die Seitenbreite bis zum rechten Rand. Kopf, Fuß und Hauptbild wurden
+entsprechend vergrößert. Für den Umbruch werden kleine und hochskalierte
+Schriftmetriken mit einer Reserve berücksichtigt, damit lange Wörter beim
+Druck nicht in das Hauptbild ragen.
+
+Der isolierte Delphi-9-Produktbuild und 39 fokussierte DUnit-Fälle bestanden
+(Familienblatt, Listenvorschau und PDF); darunter drei neue Layoutfälle für
+A4/A3, Hoch-/Querformat, simulierte Druckerskalierung und lange Wörter am
+Bild. Die neuen Fälle schlugen vor den jeweiligen Korrekturen fehl.
+Zusätzlich zeichnete eine synthetische GDI-Probe denselben Seitenrenderer auf
+**Microsoft Print to PDF** (A4, 600×600 dpi): Das zweitseitige PDF enthält
+alle 48 Testzeilen und zwei 200-Zeichen-Wörter; Text und Bild überlappen
+nicht, die Kopf- und Fußlinien erreichen mit je etwa 6,4 % Rand die nutzbare
+Breite. PDF-Inhalt und Bildgrenzen wurden unabhängig ausgewertet.
+Die Probe umging den modalen Druckdialog; weder ein physischer Drucker noch
+beliebige Schriften und Druckertreiber wurden geprüft. Vollsuite und
+Golden-Tests wurden für diese Layoutänderung nicht erneut ausgeführt.
+
 **Familienblatt-Druckvorschau, Zwischenstand:** Die Delphi-Vorschau zerlegt
 Memo-Zeilenumbrüche, wiederholt fehlende Ereignisse nicht und zeichnet das
 Hauptbild als Kopie des vor dem Parameterdialog angezeigten JPG oder BMP.
-Schrift, Kopf und
-Inhaltsbreite sind an die vorgelegte Originalansicht angenähert; Vorschau und
-PDF verwenden denselben Seitenrenderer. Partner- und Kinderbilder werden
+Schrift, Kopf und Inhaltsbreite waren zunächst an die vorgelegte
+Originalansicht angenähert; der spätere Druckbreiten-Schritt steht oben.
+Vorschau und PDF verwenden denselben Seitenrenderer. Partner- und Kinderbilder werden
 noch nicht ausgegeben, damit sie nicht einer falschen Person zugeordnet werden.
 Die tatsächliche modale GUI-Sequenz und mehrere echte Bildslots wurden nicht
 interaktiv geprüft.
@@ -56,6 +86,22 @@ endete derselbe 65-Fälle-Lauf mit Exitcode 1; der normale 64-Fälle-Lauf
 endete mit Exitcode 0. Beide nutzten eine frische Fixturekopie unter kurzem
 Temp-Pfad und einen Watchdog. Das belegt keine allgemeine Freiheit von
 BDE-Hängern.
+
+**Vorfahrenlisten-Menü, begrenzter M12-Nachweis:** Die Vorfahrenberechnung
+sucht den Startdatensatz in `Table17` jetzt über die aktuelle Personennummer,
+nicht über die Generationseingabe. Wenn die erzeugte Arbeitsliste keine
+nichtleere Textzeile enthält, wird keine leere Vorschau gerendert. Der
+Golden-Test bedient den Parameterdialog und schließt die anschließende
+VCL-`TMessageForm`-Ergebnismeldung automatisch. Auf der M12-Fixture blieb
+die Ausgabetabelle ohne druckbare Zeile; der Test prüft daher den gewählten
+Startdatensatz, die Meldungsbehandlung und den Fehler-freien Leerpfad, nicht
+eine sichtbare Ahnenliste. Die vorhandenen Listenvorschau-Unit-Tests prüfen
+den Renderer separat. Eine Fixture mit belegten Vorfahrenbeziehungen ist
+erforderlich, bevor der gefüllte Menüpfad als verifiziert gelten kann.
+Die aktuelle Suite bestand mit **400 Unit- und 67 Golden-Tests**. `AHNWIN51.dpr`
+ließ sich isoliert gegen die frisch gebauten Einheiten linken; ein vollständiger
+Clean-Rebuild des Produktprojekts wurde wegen eines kollidierenden/veralteten
+Unit-Stands im bestehenden Build-Pfad nicht bestätigt.
 
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
@@ -315,3 +361,17 @@ Teststatus: Original geprüft | Rekonstruktion geprüft | Abweichung | nicht aus
 - **E1-Grenze:** Keine Byte-Paritaet und keine visuelle Gleichheit zum lizenzierten WPPDF-Original behauptet (die DLL ist nicht vorhanden). Der Nachweis bleibt auf Dateiexistenz, PDF-Header, Seitenzahl und eingebetteter JPEG-Struktur.
 - **Golden-Test:** `TestGrafikHost` setzte den Datensatzzeiger auf Person #7, erwartete aber #1; die Erwartung wurde auf den tatsaechlich gesetzten Zeiger (#7 / Jack) korrigiert, im Einklang mit dem Testnamen ("behaelt den aktuellen Datensatzzeiger bei").
 - **Gates:** `build.cmd` SUCCESS; `tests.cmd` **289 Unit-Tests + 49 Golden, 0 Fehler**; `tools\streamcheck.cmd` RESULT OK; `tools\checkimpl.py` 0; `tools\checkevents.py` 0.
+
+## Namens- und Ortslisten: Vorschau
+
+- Die Listen verwenden den Seitenrenderer der Familienblattvorschau mit
+  zwei bzw. drei Spalten und angepasster A3-Spaltenzahl. Leere Listen melden
+  sich; der Wohnortfilter durchsucht den Wohnort statt umgekehrt.
+- Ein isolierter Delphi-9-Build mit der 49-Unit-Sequenz aus `build.cmd`
+  bestand. 46 fokussierte Druck-/Listentests und 66 Golden-Tests bestanden.
+  Letztere riefen beide Menuepunkte "alle Personen" auf einer kurzpfadigen
+  M12-Kopie auf und prueften sichtbare, nichtleere Vorschauen; ein weiterer
+  Fall pruefte einen unbekannten Ortsfilter.
+- Die gefilterten Menuepfade, ein nativer Drucker und visueller Vergleich
+  mit dem Original wurden fuer Listen nicht end-to-end geprueft. Der
+  QuickReport-Ersatz belegt keine vollstaendige Layoutparitaet.

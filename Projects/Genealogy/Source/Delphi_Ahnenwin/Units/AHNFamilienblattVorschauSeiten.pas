@@ -21,16 +21,18 @@ type
     FZeilenHoehe: Integer;
     FZeilenProSeite: Integer;
     FInhaltRechts: Integer;
+    FSpalten: Integer;
     FBild: TBitmap;
     FBildBreite, FBildHoehe: Integer;
     function Zeilenbreite(AZeilenIndex: Integer): Integer;
-    procedure FuegeUmgebrocheneZeileHinzu(ACanvas: TCanvas;
+    procedure FuegeUmgebrocheneZeileHinzu(ACanvas, AHochCanvas: TCanvas;
       const AText: string);
-    procedure FuegeTextHinzu(ACanvas: TCanvas; const AText: string);
+    procedure FuegeTextHinzu(ACanvas, AHochCanvas: TCanvas;
+      const AText: string);
   public
     constructor Create(const ATitel, AUntertitel: string; AZeilen: TStrings;
       ASchrift: TFont; ASeitenBreite, ASeitenHoehe: Integer;
-      ABild: TGraphic);
+      ABild: TGraphic; ASpalten: Integer = 1);
     destructor Destroy; override;
     function Anzahl: Integer;
     function Seite(AIndex: Integer): TBitmap;
@@ -46,21 +48,36 @@ uses SysUtils;
 
 const
   RAND = 51;
-  TEXT_OBEN = 75;
+  TEXT_OBEN = 82;
   FUSS_ABSTAND = 50;
-  BILD_MAX = 94;
+  BILD_MAX = 141;
+  MESS_FAKTOR = 8;
+  UMBRUCH_PROZENT = 98;
+
+{ Kleine Bildschirm- und hochaufgeloeste Druckerschriften runden verschieden. }
+function GemesseneTextbreite(ACanvas, AHochCanvas: TCanvas;
+  const AText: string): Integer;
+var
+  hochBreite: Integer;
+begin
+  Result := ACanvas.TextWidth(AText);
+  hochBreite := (AHochCanvas.TextWidth(AText) + MESS_FAKTOR - 1) div
+    MESS_FAKTOR;
+  if hochBreite > Result then
+    Result := hochBreite;
+end;
 
 function TFamilienblattVorschauSeiten.Zeilenbreite(
   AZeilenIndex: Integer): Integer;
 begin
-  Result := FInhaltRechts - RAND;
+  Result := (FInhaltRechts - RAND - (FSpalten - 1) * 12) div FSpalten;
   if (FBild <> nil) and (AZeilenIndex < FZeilenProSeite) and
      (AZeilenIndex * FZeilenHoehe < FBildHoehe) then
     Result := Result - FBildBreite - 8;
 end;
 
 procedure TFamilienblattVorschauSeiten.FuegeUmgebrocheneZeileHinzu(
-  ACanvas: TCanvas; const AText: string);
+  ACanvas, AHochCanvas: TCanvas; const AText: string);
 var
   restText, einzug, teil: string;
   i, anzahl, trennstelle, textBreite: Integer;
@@ -79,16 +96,18 @@ begin
 
   while restText <> '' do
   begin
-    textBreite := Zeilenbreite(FZeilen.Count) - ACanvas.TextWidth(einzug);
+    textBreite := (Zeilenbreite(FZeilen.Count) * UMBRUCH_PROZENT) div 100 -
+      GemesseneTextbreite(ACanvas, AHochCanvas, einzug);
     if textBreite <= 0 then
     begin
       einzug := '';
-      textBreite := Zeilenbreite(FZeilen.Count);
+      textBreite := (Zeilenbreite(FZeilen.Count) * UMBRUCH_PROZENT) div 100;
     end;
 
     anzahl := Length(restText);
     while (anzahl > 1) and
-      (ACanvas.TextWidth(Copy(restText, 1, anzahl)) > textBreite) do
+      (GemesseneTextbreite(ACanvas, AHochCanvas,
+        Copy(restText, 1, anzahl)) > textBreite) do
       Dec(anzahl);
 
     if anzahl < Length(restText) then
@@ -110,8 +129,8 @@ begin
   end;
 end;
 
-procedure TFamilienblattVorschauSeiten.FuegeTextHinzu(ACanvas: TCanvas;
-  const AText: string);
+procedure TFamilienblattVorschauSeiten.FuegeTextHinzu(ACanvas,
+  AHochCanvas: TCanvas; const AText: string);
 var
   I, Anfang: Integer;
 begin
@@ -121,7 +140,8 @@ begin
   begin
     if (AText[I] = #13) or (AText[I] = #10) then
     begin
-      FuegeUmgebrocheneZeileHinzu(ACanvas, Copy(AText, Anfang, I - Anfang));
+      FuegeUmgebrocheneZeileHinzu(ACanvas, AHochCanvas,
+        Copy(AText, Anfang, I - Anfang));
       if (AText[I] = #13) and (I < Length(AText)) and
          (AText[I + 1] = #10) then
         Inc(I);
@@ -130,14 +150,15 @@ begin
     Inc(I);
   end;
   if (Anfang <= Length(AText)) or (AText = '') then
-    FuegeUmgebrocheneZeileHinzu(ACanvas, Copy(AText, Anfang, MaxInt));
+    FuegeUmgebrocheneZeileHinzu(ACanvas, AHochCanvas,
+      Copy(AText, Anfang, MaxInt));
 end;
 
 constructor TFamilienblattVorschauSeiten.Create(const ATitel,
   AUntertitel: string; AZeilen: TStrings; ASchrift: TFont;
-  ASeitenBreite, ASeitenHoehe: Integer; ABild: TGraphic);
+  ASeitenBreite, ASeitenHoehe: Integer; ABild: TGraphic; ASpalten: Integer);
 var
-  messBitmap, seitenBitmap: TBitmap;
+  messBitmap, hochMessBitmap, seitenBitmap: TBitmap;
   i, seite, seitenAnzahl, fussOben, kurzeSeite: Integer;
   hatText: Boolean;
 begin
@@ -149,6 +170,11 @@ begin
     raise Exception.Create('Das Familienblatt enthaelt keine Textzeilen.');
   if (ASeitenBreite < 400) or (ASeitenHoehe < 500) then
     raise Exception.Create('Die Familienblatt-Seitengroesse ist ungueltig.');
+  if (ASpalten < 1) or (ASpalten > 4) then
+    raise Exception.Create('Die Spaltenzahl ist ungueltig.');
+  if (ASpalten > 1) and (ABild <> nil) and not ABild.Empty then
+    raise Exception.Create('Ein Bild ist nur in einspaltigen Berichten erlaubt.');
+  FSpalten := ASpalten;
 
   FSeitenBreite := ASeitenBreite;
   FSeitenHoehe := ASeitenHoehe;
@@ -157,7 +183,7 @@ begin
     kurzeSeite := ASeitenHoehe;
   FLayoutBreite := Round(ASeitenBreite * 794 / kurzeSeite);
   FLayoutHoehe := Round(ASeitenHoehe * 794 / kurzeSeite);
-  FInhaltRechts := ((FLayoutBreite - 50) * 2) div 3;
+  FInhaltRechts := FLayoutBreite - RAND;
   FTitel := ATitel;
   if Trim(FTitel) = '' then
     FTitel := 'Familienblatt';
@@ -170,6 +196,7 @@ begin
     raise Exception.Create('Das Familienblatt enthaelt keine ausgabefaehigen Textzeilen.');
 
   messBitmap := TBitmap.Create;
+  hochMessBitmap := nil;
   try
     if ASchrift <> nil then
       FSchrift.Assign(ASchrift);
@@ -178,10 +205,10 @@ begin
     if FSchrift.Size <= 0 then
       FSchrift.Size := 10;
     messBitmap.Canvas.Font.Assign(FSchrift);
-    messBitmap.Canvas.Font.Height := (FSchrift.Height * 2) div 3;
-    if messBitmap.Canvas.Font.Height = 0 then
-      messBitmap.Canvas.Font.Height := -1;
     FZeilenHoehe := messBitmap.Canvas.TextHeight('Ag') + 1;
+    hochMessBitmap := TBitmap.Create;
+    hochMessBitmap.Canvas.Font.Assign(FSchrift);
+    hochMessBitmap.Canvas.Font.Height := FSchrift.Height * MESS_FAKTOR;
     fussOben := FLayoutHoehe - FUSS_ABSTAND;
     FZeilenProSeite := (fussOben - TEXT_OBEN) div FZeilenHoehe;
     if FZeilenProSeite < 1 then
@@ -207,12 +234,12 @@ begin
     end;
 
     for i := 0 to AZeilen.Count - 1 do
-      FuegeTextHinzu(messBitmap.Canvas, AZeilen[i]);
+      FuegeTextHinzu(messBitmap.Canvas, hochMessBitmap.Canvas, AZeilen[i]);
 
     if FZeilen.Count = 0 then
       raise Exception.Create('Das Familienblatt enthaelt keine ausgabefaehigen Textzeilen.');
-    seitenAnzahl := (FZeilen.Count + FZeilenProSeite - 1) div
-      FZeilenProSeite;
+    seitenAnzahl := (FZeilen.Count + FZeilenProSeite * FSpalten - 1) div
+      (FZeilenProSeite * FSpalten);
     FSeitenAnzahl := seitenAnzahl;
 
     for seite := 0 to seitenAnzahl - 1 do
@@ -232,6 +259,7 @@ begin
       end;
     end;
   finally
+    hochMessBitmap.Free;
     messBitmap.Free;
   end;
 end;
@@ -269,7 +297,7 @@ procedure TFamilienblattVorschauSeiten.ZeichneSeite(ACanvas: TCanvas;
 var
   faktorX, faktorY, faktor: Double;
   versatzX, versatzY: Integer;
-  textOben, fussOben, i, zeilenIndex: Integer;
+  textOben, fussOben, i, spalte, spaltenBreite, zeilenIndex: Integer;
 begin
   if ACanvas = nil then
     raise Exception.Create('Die Familienblatt-Zeichenflaeche fehlt.');
@@ -290,11 +318,11 @@ begin
   ACanvas.Pen.Color := clWhite;
   ACanvas.Rectangle(0, 0, ABreite, AHoehe);
   ACanvas.Font.Name := 'Arial';
-  ACanvas.Font.Height := -Round(9 * faktor);
+  ACanvas.Font.Height := -Round(12 * faktor);
   ACanvas.Font.Style := [fsBold];
   ACanvas.Font.Color := clBlack;
   ACanvas.TextOut(versatzX + Round(RAND * faktor),
-    versatzY + Round(43 * faktor), FTitel);
+    versatzY + Round(39 * faktor), FTitel);
 
   ACanvas.Pen.Color := clBlack;
   ACanvas.MoveTo(versatzX + Round(RAND * faktor),
@@ -305,30 +333,35 @@ begin
   if Trim(FUntertitel) <> '' then
   begin
     ACanvas.TextOut(versatzX + Round(RAND * faktor),
-      versatzY + Round(60 * faktor), FUntertitel);
+      versatzY + Round(59 * faktor), FUntertitel);
   end;
 
   ACanvas.Pen.Color := clBlack;
   ACanvas.MoveTo(versatzX + Round(RAND * faktor),
-    versatzY + Round(72 * faktor));
+    versatzY + Round(77 * faktor));
   ACanvas.LineTo(versatzX + Round(FInhaltRechts * faktor),
-    versatzY + Round(72 * faktor));
+    versatzY + Round(77 * faktor));
 
   ACanvas.Font.Assign(FSchrift);
-  ACanvas.Font.Height := Round((FSchrift.Height * 2 / 3) * faktor);
+  ACanvas.Font.Height := Round(FSchrift.Height * faktor);
   if ACanvas.Font.Height = 0 then
     ACanvas.Font.Height := -1;
   textOben := versatzY + Round(TEXT_OBEN * faktor);
   fussOben := versatzY + Round((FLayoutHoehe - FUSS_ABSTAND) * faktor);
-  zeilenIndex := AIndex * FZeilenProSeite;
-  for i := 0 to FZeilenProSeite - 1 do
+  zeilenIndex := AIndex * FZeilenProSeite * FSpalten;
+  spaltenBreite := (FInhaltRechts - RAND - (FSpalten - 1) * 12) div FSpalten;
+  for spalte := 0 to FSpalten - 1 do
   begin
-    if zeilenIndex >= FZeilen.Count then
-      Break;
-    ACanvas.TextOut(versatzX + Round(RAND * faktor),
-      textOben + Round((i * FZeilenHoehe) * faktor),
-      FZeilen[zeilenIndex]);
-    Inc(zeilenIndex);
+    for i := 0 to FZeilenProSeite - 1 do
+    begin
+      if zeilenIndex >= FZeilen.Count then
+        Break;
+      ACanvas.TextOut(versatzX + Round((RAND + spalte *
+        (spaltenBreite + 12)) * faktor),
+        textOben + Round((i * FZeilenHoehe) * faktor),
+        FZeilen[zeilenIndex]);
+      Inc(zeilenIndex);
+    end;
   end;
 
   if (FBild <> nil) and (AIndex = 0) then
@@ -343,7 +376,7 @@ begin
   ACanvas.LineTo(versatzX + Round(FInhaltRechts * faktor),
     fussOben - Round(12 * faktor));
   ACanvas.Font.Name := 'Arial';
-  ACanvas.Font.Height := -Round(7 * faktor);
+  ACanvas.Font.Height := -Round(10 * faktor);
   ACanvas.Font.Style := [];
   ACanvas.Font.Color := clGray;
   ACanvas.TextOut(versatzX + Round(RAND * faktor), fussOben,

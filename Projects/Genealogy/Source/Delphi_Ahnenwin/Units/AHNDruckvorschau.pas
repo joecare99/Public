@@ -22,9 +22,15 @@ type
     FFamilienblattAktiv: Boolean;
     FFamilienblattScrollBox: TScrollBox;
     FFamilienblattBild: TImage;
+    FListenZeilen: TStringList;
+    FListenTitel: string;
+    FListenUntertitel: string;
+    FListenSpalten: Integer;
+    FListenAktiv: Boolean;
     procedure AktualisiereFamilienblattseite;
     procedure ErzeugeFamilienblattseiten;
     function GetFamilienblattSeitenzahl: Integer;
+    function GetListenZeilen: TStrings;
   published
     shpWert1: TShape; //2F0
     QRPreview1: TQRPreview; //2F4
@@ -100,11 +106,17 @@ type
     destructor Destroy; override;
     property FamilienblattVorschauAktiv: Boolean read FFamilienblattAktiv;
     property FamilienblattSeitenzahl: Integer read GetFamilienblattSeitenzahl;
+    property ListenTitel: string read FListenTitel;
+    property ListenUntertitel: string read FListenUntertitel;
+    property ListenSpalten: Integer read FListenSpalten;
+    property ListenZeilen: TStrings read GetListenZeilen;
     procedure ZeigeListenwerkzeuge;
     procedure ZeigeListenschriftUndWerkzeuge;
     procedure SetzeVorschaustandard;
     procedure BereiteGlobaleSucheVorschauVor;
     procedure BereiteFamilienblattVorschauVor;
+    procedure BereiteListenVorschauVor(const ATitel: string; AZeilen: TStrings;
+      const AUntertitel: string = ''; ASpalten: Integer = 0);
     procedure ExportiereFamilienblattPDF(const ADateiname: string);
     procedure BereiteVorfahrenlistenVorschauVor;
     procedure VerbergeTinyTafelVorschauwerkzeuge;
@@ -152,6 +164,27 @@ end;
 
 procedure TForm16.BereiteFamilienblattVorschauVor;
 begin
+  FListenAktiv := False;
+  FFamilienblattAktiv := True;
+  lblSchriftart.Visible := True;
+  btnA.Visible := True;
+  btnA3.Visible := True;
+  sbtWert3.Visible := True;
+  sbtWert6.Visible := False;
+  ErzeugeFamilienblattseiten;
+end;
+
+procedure TForm16.BereiteListenVorschauVor(const ATitel: string;
+  AZeilen: TStrings; const AUntertitel: string; ASpalten: Integer);
+begin
+  FListenZeilen.Assign(AZeilen);
+  FListenTitel := ATitel;
+  FListenUntertitel := AUntertitel;
+  if ASpalten = 0 then
+    FListenSpalten := Form15.qrpWert1.Page.Columns
+  else
+    FListenSpalten := ASpalten;
+  FListenAktiv := True;
   FFamilienblattAktiv := True;
   lblSchriftart.Visible := True;
   btnA.Visible := True;
@@ -189,10 +222,15 @@ begin
   if FFamilienblattScrollBox <> nil then
     FFamilienblattScrollBox.Visible := False;
   try
-    neueSeiten := TFamilienblattVorschauSeiten.Create(
-      Form15.qrlWert1.Caption, Form15.qrlWert2.Caption,
-      Form15.qrmWert1.Lines, Form15.qrmWert1.Font,
-      seitenBreite, seitenHoehe, Form15.QRImage1.Picture.Graphic);
+    if FListenAktiv then
+      neueSeiten := TFamilienblattVorschauSeiten.Create(FListenTitel,
+        FListenUntertitel, FListenZeilen, Form15.qrtWert1.Font, seitenBreite,
+        seitenHoehe, nil, FListenSpalten)
+    else
+      neueSeiten := TFamilienblattVorschauSeiten.Create(
+        Form15.qrlWert1.Caption, Form15.qrlWert2.Caption,
+        Form15.qrmWert1.Lines, Form15.qrmWert1.Font,
+        seitenBreite, seitenHoehe, Form15.QRImage1.Picture.Graphic);
   except
     FFamilienblattAktiv := False;
     raise;
@@ -238,6 +276,11 @@ begin
     Result := FFamilienblattSeiten.Anzahl;
 end;
 
+function TForm16.GetListenZeilen: TStrings;
+begin
+  Result := FListenZeilen;
+end;
+
 procedure TForm16.ExportiereFamilienblattPDF(const ADateiname: string);
 var
   i: Integer;
@@ -264,6 +307,7 @@ end;
 destructor TForm16.Destroy;
 begin
   FreeAndNil(FFamilienblattSeiten);
+  FListenZeilen.Free;
   inherited Destroy;
 end;
 
@@ -715,13 +759,17 @@ var
   s_pdf: AnsiString;
   c: TCanvas;
   pdfDialog: TSaveDialog;
+  berichtName: string;
 begin
   if FFamilienblattAktiv then
   begin
+    berichtName := 'Familienblatt';
+    if FListenAktiv then
+      berichtName := FListenTitel;
     pdfDialog := TSaveDialog.Create(nil);
     try
       s_pdf := AnsiString(PdfZielPfad(DialogDienst, pdfDialog,
-        PdfVorschlagDateiname('Familienblatt')));
+        PdfVorschlagDateiname(berichtName)));
     finally
       pdfDialog.Free;
     end;
@@ -769,6 +817,11 @@ procedure TForm16.FormCreate(Sender: TObject);
 begin
   FFamilienblattSeiten := nil;
   FFamilienblattAktiv := False;
+  FListenAktiv := False;
+  FListenTitel := '';
+  FListenUntertitel := '';
+  FListenSpalten := 1;
+  FListenZeilen := TStringList.Create;
   FFamilienblattScrollBox := TScrollBox.Create(Self);
   FFamilienblattScrollBox.Name := 'FamilienblattVorschauScrollBox';
   FFamilienblattScrollBox.Parent := QRPreview1;
@@ -800,6 +853,8 @@ begin
   if FFamilienblattAktiv then
   begin
     FFamilienblattAktiv := False;
+    FListenAktiv := False;
+    FListenZeilen.Clear;
     FreeAndNil(FFamilienblattSeiten);
     FFamilienblattScrollBox.Visible := False;
     FFamilienblattBild.Picture.Assign(nil);

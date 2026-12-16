@@ -45,6 +45,7 @@ type
     procedure TestListenschriftUndWerkzeuge;
     procedure TestFamilienblattVorschauwerkzeuge;
     procedure TestVorfahrenlistenVorschauwerkzeuge;
+    procedure TestVorfahrenlisteVorschauMitTitelUndMehrerenSeiten;
     procedure TestMehrfacheintraegeBericht;
     procedure TestTinyTafelBericht;
     procedure TestTinyTafelVorschauwerkzeuge;
@@ -623,6 +624,44 @@ begin
     Check(not Vorschau.lblSchriftart.Visible);
   finally
     Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestVorfahrenlisteVorschauMitTitelUndMehrerenSeiten;
+var
+  Bericht: TForm15;
+  Vorschau: TForm16;
+  Zeilen: TStringList;
+  alteBericht: TForm15;
+  i: Integer;
+begin
+  alteBericht := Form15;
+  Bericht := TForm15.Create(nil);
+  Vorschau := TForm16.Create(nil);
+  Zeilen := TStringList.Create;
+  try
+    Form15 := Bericht;
+    Bericht.qrpWert1.Page.Columns := 3;
+    for i := 1 to 100 do
+      Zeilen.Add('Person ' + IntToStr(i) + ' * 01.01.1800 Beispielort');
+
+    Vorschau.BereiteListenVorschauVor('Vorfahren von',
+      Zeilen, 'Beispielperson (1800-1870)', 1);
+    Zeilen[0] := 'geaenderte Quelle';
+
+    Check(Vorschau.FamilienblattVorschauAktiv);
+    Check(Vorschau.FamilienblattSeitenzahl > 1);
+    CheckEquals('Vorfahren von', Vorschau.ListenTitel);
+    CheckEquals('Beispielperson (1800-1870)', Vorschau.ListenUntertitel);
+    CheckEquals(1, Vorschau.ListenSpalten);
+    CheckEquals(100, Vorschau.ListenZeilen.Count);
+    CheckEquals('Person 1 * 01.01.1800 Beispielort',
+      Vorschau.ListenZeilen[0]);
+  finally
+    Zeilen.Free;
+    Vorschau.Free;
+    Bericht.Free;
+    Form15 := alteBericht;
   end;
 end;
 

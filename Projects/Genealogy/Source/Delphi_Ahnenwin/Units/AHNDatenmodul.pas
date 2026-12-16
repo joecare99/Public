@@ -1598,7 +1598,8 @@ begin
               (tblPersonen5Taufort.AsString = ANameOderOrt) or
               (tblPersonen5Stort.AsString = ANameOderOrt) or
               (tblPersonen5Begort.AsString = ANameOderOrt) or
-              (Pos(tblPersonen5Lebensort.AsString, ANameOderOrt) > 0) then
+              ((Trim(ANameOderOrt) <> '') and
+               (Pos(ANameOderOrt, tblPersonen5Lebensort.AsString) > 0)) then
         liste.Add(tblPersonen5Name.AsString);
 
       tblEhen2.First;
