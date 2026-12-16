@@ -167,7 +167,7 @@ begin
   begin
     if SpinEdit1.Value < 15 then
     begin
-      Form13.Caption := 'Vorfahren-Grafik I';
+      Form13.Caption := 'Vorfahren-Grafik horiz.';
       Form13.Show;
       ModalResult := 2;
     end
@@ -178,7 +178,7 @@ begin
   begin
     if SpinEdit1.Value < 15 then
     begin
-      Form13.Caption := 'Vorfahren-Grafik II';
+      Form13.Caption := 'Vorfahren-Grafik vert.';
       Form13.Show;
       ModalResult := 2;
     end
@@ -187,7 +187,7 @@ begin
   end
   else if gModus = 'Nachgr1' then
   begin
-    Form13.Caption := 'Nachfahren-Grafik I';
+    Form13.Caption := 'Nachfahren-Grafik horiz.';
     Form13.Show;
     { The listing calls a dynamic method of Form13.btnNachRechts with the
       selector -21. The dynamic method table of a class depends on the
@@ -202,7 +202,7 @@ begin
   end
   else if gModus = 'Nachgr2' then
   begin
-    Form13.Caption := 'Nachfahren-Grafik II';
+    Form13.Caption := 'Nachfahren-Grafik vert.';
     Form13.Show;
     ModalResult := 2;
   end;

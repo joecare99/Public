@@ -2179,7 +2179,7 @@ begin
   gIntWert121 := 0;
   gModus := 'Nachgr1';
   gAktivesFormular := Form14;
-  Form12.Caption := 'Nachfahren-Grafik I';
+  Form12.Caption := 'Nachfahren-Grafik horiz.';
   Form12.ShowModal;
   gStrTextWert12 := '1';
   if (Form12.SpinEdit1.Value - 1 < 0) or (gIntWert121 = 1) then
@@ -2213,7 +2213,7 @@ begin
   gModus := 'Vorgr1';
   gAktivesFormular := Form13;
   gIntWert121 := 0;
-  Form12.Caption := 'Vorfahren-Grafik I';
+  Form12.Caption := 'Vorfahren-Grafik horiz.';
   Form12.ShowModal;
   anzeigen;
 end;
@@ -11931,7 +11931,7 @@ begin
   gModus := 'Vorgr2';
   gAktivesFormular := Form13;
   gIntWert121 := 0;
-  Form12.Caption := 'Vorfahren-Grafik II';
+  Form12.Caption := 'Vorfahren-Grafik vert.';
   Form12.ShowModal;
   anzeigen;
 end;
@@ -11957,7 +11957,7 @@ begin
     Exit;
   end;
   gModus := 'Nachgr2';
-  Form12.Caption := 'Nachfahren-Grafik II';
+  Form12.Caption := 'Nachfahren-Grafik vert.';
   Form12.ShowModal;
   DataModule2.tblPersonen.FindKey([personNummer]);
   anzeigen;

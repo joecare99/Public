@@ -566,12 +566,12 @@ object Form1: TForm1
         Caption = '-'
       end
       object Grafikalt1: TMenuItem
-        Caption = 'Grafik I'
+        Caption = 'Grafik horiz.'
         HelpContext = 54
         OnClick = Grafikalt1Click
       end
       object Grafik1: TMenuItem
-        Caption = 'Grafik II'
+        Caption = 'Grafik vert.'
         HelpContext = 72
         OnClick = Grafik1Click
       end
@@ -595,12 +595,12 @@ object Form1: TForm1
         Caption = '-'
       end
       object GrafikI1: TMenuItem
-        Caption = 'Grafik I'
+        Caption = 'Grafik horiz.'
         HelpContext = 55
         OnClick = GrafikI1Click
       end
       object Grafikneu1: TMenuItem
-        Caption = 'Grafik II'
+        Caption = 'Grafik vert.'
         HelpContext = 73
         OnClick = Grafikneu1Click
       end

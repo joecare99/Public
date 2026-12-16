@@ -127,6 +127,22 @@ bestanden; ein isolierter vollständiger Delphi-9-Produktbuild gelang.
 Kein realer Mandant, physischer Druck oder visueller Originalvergleich
 wurde geprüft.
 
+**Vorfahren-Grafik vertikal:** Vertauschte Zeichenkoordinaten, falsch
+berechnete Rasterindizes und der beim Neuzeichnen verlorene vertikale
+Generationsversatz wurden korrigiert. Die ausgewählte Generationsgrenze
+gilt wieder für beide Vorfahren-Grafiken. Menüs und Fenstertitel heißen
+nun bei Vor- und Nachfahren „Grafik horiz.“ beziehungsweise „Grafik vert.“.
+
+Der Golden-Test verwendet acht synthetisch verknüpfte Personen in einer
+M12-Wegwerfkopie. Er prüft zwei und vier vorhandene Generationen, eine
+höhere Auswahlgrenze, Rasterpositionen, beide Elternverbindungen auf einem
+Bitmap bei drei Skalierungen und zwei Bildabständen sowie die Menütexte.
+Die horizontale Vorfahrengrafik wird auf die Generationsgrenze und ihre
+Spalten geprüft. Die neuen Grenz- und Rasterprüfungen schlugen vor den
+jeweiligen Korrekturen fehl. **67 Golden- und 400 Unit-Tests** bestanden;
+ein isolierter Delphi-9-Produktbuild gelang. Kein realer Mandant, Druck,
+PDF oder visueller Vergleich mit dem Original wurde geprüft.
+
 | ID | Prüffall und Schritte | Erwartung / Aussagekraft | Status und Nachweis |
 |---|---|---|---|
 | A1 | Im Projektordner `build.cmd` ausführen. | Alle Projektquellen werden mit Delphi 9 neu gebaut; der Lauf endet mit `[build] SUCCESS`. Das belegt Kompilierbarkeit, nicht Laufzeitgleichheit. | **Lauf 2026-12-06 nach Galerieinteraktions-Fix: SUCCESS.** Compilerwarnungen bleiben separat zu bewerten. |

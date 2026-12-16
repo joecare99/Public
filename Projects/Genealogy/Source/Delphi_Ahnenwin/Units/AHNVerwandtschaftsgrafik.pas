@@ -291,40 +291,40 @@ begin
       repeat                                     //00568C6D-78
         if ChartAFlat(102 * zeilenIndex + 5) = generation then  //00568C6E-78
         begin
-          if ChartAFlat(132 * zeilenIndex) > 0 then      //00568B6C-7C
+          if ChartAFlat(204 * zeilenIndex) > 0 then      //00568B6C-7C
           begin
-            if ChartAFlat(132 * zeilenIndex) <
+            if ChartAFlat(204 * zeilenIndex) <
                ChartAFlat(102 * zeilenIndex) then        //00568B7E-8C jge
             begin
               differenz := ChartAFlat(102 * zeilenIndex) -
-                       ChartAFlat(132 * zeilenIndex);    //00568B92-A5
-              SetChartAFlat(132 * zeilenIndex,
+                       ChartAFlat(204 * zeilenIndex);    //00568B92-A5
+              SetChartAFlat(204 * zeilenIndex,
                 ChartAFlat(102 * zeilenIndex));          //00568BAE-BBF
               zielSpalte := 2 * zeilenIndex + 1;                //00568BA9-BAD
-              while ChartAFlat(66 * zielSpalte + 5) = generation + 1 do  //00568BDE-ED
+              while ChartAFlat(102 * zielSpalte + 5) = generation + 1 do  //00568BDE-ED
               begin
-                if ChartAFlat(66 * zielSpalte) > 0 then         //00568BC8-D0
-                  SetChartAFlat(66 * zielSpalte,
-                    ChartAFlat(66 * zielSpalte) + differenz);       //00568BD2-D6
+                if ChartAFlat(102 * zielSpalte) > 0 then         //00568BC8-D0
+                  SetChartAFlat(102 * zielSpalte,
+                    ChartAFlat(102 * zielSpalte) + differenz);       //00568BD2-D6
                 Inc(zielSpalte);                                //00568BDD
               end;
             end;
           end
-          else if ChartAFlat(132 * zeilenIndex + 102) > 0 then   //00568BF1-FC
+          else if ChartAFlat(204 * zeilenIndex + 102) > 0 then   //00568BF1-FC
           begin
             if ChartAFlat(102 * zeilenIndex) >
-               ChartAFlat(132 * zeilenIndex + 102) then          //00568BFE-0F jle
+               ChartAFlat(204 * zeilenIndex + 102) then          //00568BFE-0F jle
             begin
               differenz := ChartAFlat(102 * zeilenIndex) -
-                       ChartAFlat(132 * zeilenIndex + 102);      //00568C11-25
-              SetChartAFlat(132 * zeilenIndex + 102,
+                       ChartAFlat(204 * zeilenIndex + 102);      //00568C11-25
+              SetChartAFlat(204 * zeilenIndex + 102,
                 ChartAFlat(102 * zeilenIndex));                 //00568C29-41
               zielSpalte := 2 * zeilenIndex + 2;                       //00568C29-C2D
-              while ChartAFlat(66 * zielSpalte + 5) = generation + 1 do  //00568C5C-6B
+              while ChartAFlat(102 * zielSpalte + 5) = generation + 1 do  //00568C5C-6B
               begin
-                if ChartAFlat(66 * zielSpalte) > 0 then        //00568C46-4E
-                  SetChartAFlat(66 * zielSpalte,
-                    ChartAFlat(66 * zielSpalte) + differenz);      //00568C50-54
+                if ChartAFlat(102 * zielSpalte) > 0 then        //00568C46-4E
+                  SetChartAFlat(102 * zielSpalte,
+                    ChartAFlat(102 * zielSpalte) + differenz);      //00568C50-54
                 Inc(zielSpalte);                               //00568C5B
               end;
             end;
@@ -342,15 +342,15 @@ begin
   end;
 end;
 
-{ Phase-B note (both walkers below). The addressing is transliterated
-  1:1 into flat dword indexes of grid A via ChartAFlat/SetChartAFlat:
+{ Addressing for the vertical walker below uses flat dword indexes of
+  grid A via ChartAFlat/SetChartAFlat:
   every term [esi + T*8 + K] with esi = 011AE35C = base + $198 becomes
   index 2*T + 102 + (K div 4). With T = $21*ebx = 51*ebx (set by
   "imul eax,ebx,33") the indexes 102*ebx+c address row ebx dword c,
-  and with T = $42*ebx = 102*ebx ("add eax,eax; imul ...,33") the
-  indexes 132*ebx+c address the corresponding fields of the paired
-  "doubling" row; the propagation loops walk T = 33*eax = 51*eax,
-  i.e. index 66*eax+c. The "Power" call idiom is the Pascal-convention
+  and with T = $66*ebx = 102*ebx ("add eax,eax; imul ...,33") the
+  indexes 204*ebx+c address the corresponding fields of the paired
+  "doubling" row; the propagation loops walk T = $33*eax = 51*eax,
+  i.e. index 102*eax+c. The "Power" call idiom is the Pascal-convention
   build of Power(2.0, N) with N = level-1 (first push = 2.0 exponent
   high/low, last = base N), so Round(Power(2.0, lvl-1)) = 2^(lvl-1). }
 
@@ -443,11 +443,11 @@ begin
         if ChartAFlat(102 * zeilenIndex) > 0 then       //00568E97-9F
         begin
           if (ChartAFlat(102 * zeilenIndex + 102) > 0) and        //00568EA5-AC
-             (ChartAFlat(132 * zeilenIndex) <> 0) and             //00568EAE-BD
-             (ChartAFlat(132 * zeilenIndex + 102) <> 0) then      //00568EBF-CA
+             (ChartAFlat(204 * zeilenIndex) <> 0) and             //00568EAE-BD
+             (ChartAFlat(204 * zeilenIndex + 102) <> 0) then      //00568EBF-CA
             sub_00568B04(generationenAnzahl);                              //00568ECC-F0
         end;
-        wertLinks := ChartAFlat(132 * zeilenIndex);                      //00568ED4-E2
+        wertLinks := ChartAFlat(204 * zeilenIndex);                      //00568ED4-E2
         if wertLinks > 0 then                                    //00568EE2-E4
         begin
           if wertLinks <> ChartAFlat(102 * zeilenIndex) then             //00568EED-F4
@@ -455,30 +455,30 @@ begin
             differenz := wertLinks - ChartAFlat(102 * zeilenIndex);          //00568EFA-0D
             SetChartAFlat(102 * zeilenIndex, wertLinks);                 //00568F11-18
             folgendeZeile := zeilenIndex + 1;                               //00568F1F
-            while ChartAFlat(66 * folgendeZeile + 5) = generation do       //00568F22-44
+            while ChartAFlat(102 * folgendeZeile + 5) = generation do       //00568F22-44
             begin
-              if ChartAFlat(66 * folgendeZeile) > 0 then            //00568F24-2C
-                SetChartAFlat(66 * folgendeZeile,
-                  ChartAFlat(66 * folgendeZeile) + differenz);          //00568F2E-32
+              if ChartAFlat(102 * folgendeZeile) > 0 then            //00568F24-2C
+                SetChartAFlat(102 * folgendeZeile,
+                  ChartAFlat(102 * folgendeZeile) + differenz);          //00568F2E-32
               Inc(folgendeZeile);                                   //00568F39
             end;
           end;
         end
-        else if ChartAFlat(132 * zeilenIndex + 102) > 0 then      //00568F48-4C
+        else if ChartAFlat(204 * zeilenIndex + 102) > 0 then      //00568F48-4C
         begin
           if ChartAFlat(102 * zeilenIndex) <>
-             ChartAFlat(132 * zeilenIndex + 102) then             //00568F4E-5F
+             ChartAFlat(204 * zeilenIndex + 102) then             //00568F4E-5F
           begin
-            differenz := ChartAFlat(132 * zeilenIndex + 102) -
+            differenz := ChartAFlat(204 * zeilenIndex + 102) -
                      ChartAFlat(102 * zeilenIndex);               //00568F61-75
             SetChartAFlat(102 * zeilenIndex,
-              ChartAFlat(132 * zeilenIndex + 102));               //00568F79-83
+              ChartAFlat(204 * zeilenIndex + 102));               //00568F79-83
             folgendeZeile := zeilenIndex + 1;                               //00568F8A
-            while ChartAFlat(66 * folgendeZeile + 5) = generation do       //00568F8D-AF
+            while ChartAFlat(102 * folgendeZeile + 5) = generation do       //00568F8D-AF
             begin
-              if ChartAFlat(66 * folgendeZeile) > 0 then            //00568F8F-97
-                SetChartAFlat(66 * folgendeZeile,
-                  ChartAFlat(66 * folgendeZeile) + differenz);          //00568F99-9D
+              if ChartAFlat(102 * folgendeZeile) > 0 then            //00568F8F-97
+                SetChartAFlat(102 * folgendeZeile,
+                  ChartAFlat(102 * folgendeZeile) + differenz);          //00568F99-9D
               Inc(folgendeZeile);                                   //00568FA4
             end;
           end;
@@ -3367,7 +3367,7 @@ begin
   gIntWert1315 := 0;                                    //00567BED
   kette28 := '';                                           //00567BF2-F5
   while (zeilenIndex < 10000) and
-        (Power(2.0, gIntWert1310) > zeilenIndex) do              //005681A0-C9
+        (Power(2.0, gIntWert132) > zeilenIndex) do               //005681A0-C9
   begin
     sv := DataModule2.tblPersonen7IDNR.AsString;              //00567BFF-C2 [9D0]
     if Length(sv) > 28 then SetLength(sv, 28);           //00567C3F PStrNCpy 28
@@ -3506,6 +3506,8 @@ begin
             (ChartAFlat(102 * zeilenIndex + 5) <= gIntWert139) do  //005683BC-CC
       begin
         SetChartAFlat(102 * zeilenIndex + 1, ChartAFlat(102 * zeilenIndex + 1) + gIntWert1310 - gIntWert132);  //00568380-93
+        gObjWert133[102 * (zeilenIndex - 1) + 1] :=
+          ChartAFlat(102 * zeilenIndex + 1);
         if ChartAFlat(102 * zeilenIndex + 1) > gIntWert138 then  //0056839A-AA
           gIntWert138 := ChartAFlat(102 * zeilenIndex + 1);      //005683AC-B6
         Inc(zeilenIndex);                                          //005683BB
@@ -4125,11 +4127,10 @@ begin
   while gChartRasterB[row][2] > 0 do begin                          //00569AAC-9F0E (jmp 00569AC -> 00569F03)
     child := gChartRasterB[row][7];                                 //00569B22-25
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00569AB1-CC
-      AValue.MoveTo(Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132),
-        Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132)); //00569AD2-BD
+      AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
+        Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //00569AD2-BD
       AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2) * gNumWert132)
-        + Round(gIntWert1316 * gNumWert132));                    //00569B22-BB
+        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132)); //00569B22-BB
       if pntGrafik.Canvas = AValue then                             //00569BB0-C2
         AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
           Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1
@@ -4141,11 +4142,10 @@ begin
     end;
     child := gChartRasterB[row][8];                                 //00569D4A-4D
     if (gChartRasterB[row][5] < gIntWert139) and (child > 0) then begin //00569CD9-CF4
-      AValue.MoveTo(Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132),
-        Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132)); //00569CFA-D45
+      AValue.MoveTo(Round((gChartRasterB[row][0] + gIntWert1311 / 2) * gNumWert132),
+        Round((gChartRasterB[row][1] - gChartYAbstand / 2) * gNumWert132)); //00569CFA-D45
       AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
-        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2) * gNumWert132)
-        + Round(gIntWert1316 * gNumWert132));                    //00569D4A-DD3
+        Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132)); //00569D4A-DD3
       if pntGrafik.Canvas = AValue then                             //00569DD8-EA
         AValue.LineTo(Round((gChartRasterB[child][0] + gIntWert1311 / 2) * gNumWert132),
           Round((gChartRasterB[child][1] + gIntWert1322 * gIntWert135 + gIntWert135) * gNumWert132 - 1

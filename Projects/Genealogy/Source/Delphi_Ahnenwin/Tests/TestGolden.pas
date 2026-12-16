@@ -27,9 +27,10 @@ type
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls, Graphics, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
-  AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals;
+  AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals,
+  AHNGrafikoptionen, AHNVerwandtschaftsgrafik;
 
 type
   TAncestorDialogAutomation = class(TComponent)
@@ -248,6 +249,139 @@ var
   alteVorfahrenOption: Boolean;
   pdfStream: TFileStream;
   pdfKopf: array[0..4] of AnsiChar;
+
+  procedure PruefeVertikaleVorfahrenGrafik;
+  var
+    bild: TBitmap;
+    alteGeneration, alterBeginn, altBilder, altKek, altDatensatz, altID: Integer;
+    altSkala: Extended;
+    altCanvas: TCanvas;
+    xRoot, xParent, yLinie, yParent, kind, i, zoom, bildAbstand: Integer;
+    linieGefunden: Boolean;
+  begin
+    alteGeneration := Form12.SpinEdit1.Value;
+    alterBeginn := Form12.SpinEdit2.Value;
+    altBilder := gSuchZaehler;
+    altKek := gIntWert12;
+    altDatensatz := gIntWert122;
+    altID := gIntWert123;
+    altSkala := gGrafikSkala;
+    altCanvas := gObjTextWert13;
+    bild := TBitmap.Create;
+    try
+      gModus := 'Vorgr2';
+      gSuchZaehler := 0;
+      gIntWert12 := 0;
+      gIntWert122 := 0;
+      gIntWert123 := 0;
+      gGrafikSkala := 1;
+      gIntWert1312 := 20;
+      gStrWert13 := 'Arial';
+      CheckEquals('Grafik horiz.', Form1.Grafikalt1.Caption);
+      CheckEquals('Grafik vert.', Form1.Grafik1.Caption);
+      CheckEquals('Grafik horiz.', Form1.GrafikI1.Caption);
+      CheckEquals('Grafik vert.', Form1.Grafikneu1.Caption);
+      Form12.SpinEdit2.Value := 1;
+      Form12.SpinEdit1.Value := 2;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      gObjTextWert13 := Form13.pntGrafik.Canvas;
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      CheckEquals(2, gIntWert139, 'Grafik begrenzt die Generationen');
+      CheckEquals(0, gChartRasterA[4][2], 'Grosseltern ausserhalb der Grenze');
+
+      Form12.SpinEdit1.Value := 8;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      gObjTextWert13 := Form13.pntGrafik.Canvas;
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      CheckEquals(4, gIntWert139, 'Vier vorhandene Generationen');
+      CheckEquals(4, gChartRasterA[1][1], 'Startperson in der vierten Zeile');
+      CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation in der ersten Zeile');
+      Form13.Vr2;
+      CheckEquals(4, gChartRasterA[1][1], 'Zeichenaufbereitung behaelt den vertikalen Offset');
+      CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation bleibt oben');
+      CheckEquals(gChartRasterA[4][0], gChartRasterA[2][0],
+        'Vater wird unter seinem ersten Elternteil angeordnet');
+      CheckEquals(gChartRasterA[6][0], gChartRasterA[3][0],
+        'Mutter wird unter ihrem ersten Elternteil angeordnet');
+
+      bild.Width := 2000;
+      bild.Height := 1200;
+      for bildAbstand := 0 to 1 do
+      begin
+        gIntWert1316 := 9 * bildAbstand;
+        for zoom := 0 to 2 do
+        begin
+          case zoom of
+            0: gNumWert132 := 1;
+            1: gNumWert132 := 0.63;
+            2: gNumWert132 := 1.13;
+          end;
+          bild.Canvas.Brush.Style := bsSolid;
+          bild.Canvas.Brush.Color := clWhite;
+          bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+          Form13.vz2(bild.Canvas);
+          xRoot := Round((gChartRasterB[1][0] + gIntWert1311 / 2) * gNumWert132);
+          yLinie := Round((gChartRasterB[1][1] - gChartYAbstand / 2) * gNumWert132);
+          linieGefunden := False;
+          for i := 7 to 8 do
+          begin
+            kind := gChartRasterB[1][i];
+            Check(kind > 0, 'Elternzeile vorhanden');
+            xParent := Round((gChartRasterB[kind][0] + gIntWert1311 / 2) * gNumWert132);
+            yParent := Round((gChartRasterB[kind][1] + gIntWert1322 * gIntWert135 +
+              gIntWert135 + gChartYAbstand / 2 + gIntWert1316) * gNumWert132);
+            CheckEquals(yLinie, yParent, 'Verbinder liegen auf derselben Hoehe');
+            CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[xParent, yParent - 3]),
+              'Elternverbindung erreicht die Box');
+            if Abs(xParent - xRoot) > 4 then
+            begin
+              linieGefunden := True;
+              CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[(xRoot + xParent) div 2, yLinie]),
+                'Elternverbindung verlaeuft horizontal');
+            end;
+          end;
+          Check(linieGefunden, 'Mindestens eine horizontale Verbindung pruefbar');
+        end;
+      end;
+      gModus := 'Vorgr1';
+      Form12.SpinEdit1.Value := 2;
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      gObjTextWert13 := Form13.pntGrafik.Canvas;
+      spitzAutomation.FTimer.Enabled := True;
+      try
+        Form13.Vorf_erm;
+      finally
+        spitzAutomation.FTimer.Enabled := False;
+      end;
+      CheckEquals(2, gIntWert139, 'Horizontale Grafik begrenzt die Generationen');
+      CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
+      Form13.vr1;
+      CheckEquals(3, gChartRasterA[1][0], 'Horizontale Grafik behaelt ihre Spalten');
+      CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen in der naechsten Spalte');
+    finally
+      bild.Free;
+      gObjTextWert13 := altCanvas;
+      gGrafikSkala := altSkala;
+      gSuchZaehler := altBilder;
+      gIntWert12 := altKek;
+      gIntWert122 := altDatensatz;
+      gIntWert123 := altID;
+      Form12.SpinEdit1.Value := alteGeneration;
+      Form12.SpinEdit2.Value := alterBeginn;
+      spitzAutomation.FMeldungen := 0;
+      spitzAutomation.FMeldung := '';
+    end;
+  end;
 begin
   Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
   if SetupFehler <> '' then
@@ -315,6 +449,10 @@ begin
       DataModule2.tblPersonenMutter.AsInteger := 0;
       DataModule2.tblPersonenGebjahr.Clear;
       DataModule2.tblPersonenStjahr.Clear;
+      if i = 1 then
+        DataModule2.tblPersonenGeschlecht.AsString := 'M';
+      if i = 2 then
+        DataModule2.tblPersonenGeschlecht.AsString := 'W';
       if i = basisIndex then
       begin
         DataModule2.tblPersonenGebjahr.AsString := '1900';
@@ -345,6 +483,8 @@ begin
         DataModule2.tblPersonenVater.AsInteger := personen[7];
       DataModule2.tblPersonen.Post;
     end;
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    PruefeVertikaleVorfahrenGrafik;
     Check(DataModule2.tblPersonen.FindKey([personen[0]]));
 
     automation.FTimer.Enabled := True;
