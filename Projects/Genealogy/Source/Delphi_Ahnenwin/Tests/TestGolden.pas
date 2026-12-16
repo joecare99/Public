@@ -971,45 +971,81 @@ begin
         gObjTextWert13 := Form13.pntGrafik.Canvas;
         if variante = 1 then Form13.nr1 else Form13.nr2;
         if variante = 1 then querachse := 1 else querachse := 0;
-        Check(gChartRasterA[personZeile[1]][querachse] <
-          gChartRasterA[personZeile[4]][querachse],
-          'Kinder der ersten Verbindung zwischen den Partnern');
+        CheckEquals(gChartRasterA[personZeile[2]][querachse] + 1,
+          gChartRasterA[personZeile[3]][querachse],
+          'Weitere Partnerin direkt neben der ersten');
+        CheckEquals(gChartRasterA[personZeile[4]][querachse] + 1,
+          gChartRasterA[personZeile[8]][querachse],
+          'Einzelne Partnerin benoetigt keinen Platz fuer den Teilbaum');
         Check(gChartRasterA[personZeile[4]][querachse] <
           gChartRasterA[personZeile[10]][querachse],
           'Geschwister bleiben in ihrer Verbindungsgruppe');
         Check(gChartRasterA[personZeile[10]][querachse] <
-          gChartRasterA[personZeile[2]][querachse],
-          'Erste Partnerin begrenzt die erste Verbindungsgruppe');
-        Check(gChartRasterA[personZeile[2]][querachse] <
           gChartRasterA[personZeile[5]][querachse],
-          'Kind der zweiten Verbindung hinter der ersten Partnerin');
-        Check(gChartRasterA[personZeile[5]][querachse] <
-          gChartRasterA[personZeile[3]][querachse],
-          'Kind der zweiten Verbindung vor der zweiten Partnerin');
+          'Kinder verschiedener Verbindungen bleiben gruppiert');
+        Check(gChartRasterA[personZeile[2]][querachse] >=
+          gChartRasterA[personZeile[10]][querachse],
+          'Abstand verhindert die Ueberlagerung der Kinderzweige');
         Check(gChartRasterA[personZeile[6]][querachse] <
-          gChartRasterA[personZeile[1]][querachse],
-          'Kind ohne dargestellte Verbindung steht abseits der Partnergruppen');
-        Check(gChartRasterA[personZeile[9]][querachse] <
           gChartRasterA[personZeile[4]][querachse],
-          'Einzelner Elternteil in der naechsten Generation');
+          'Kind ohne dargestellte Verbindung bleibt separat');
         for i := 1 to 10 do
+        begin
+          Check(gChartRasterA[personZeile[i]][querachse] <= 5,
+            'Kompaktes Layout innerhalb von fuenf Rasterpositionen');
           for j := i + 1 to 10 do
             if gChartRasterA[personZeile[i]][5] =
                gChartRasterA[personZeile[j]][5] then
               Check(gChartRasterA[personZeile[i]][querachse] <>
                 gChartRasterA[personZeile[j]][querachse],
                 'Keine ueberlappenden Personen derselben Generation');
+        end;
         bild.Canvas.Brush.Style := bsSolid;
         bild.Canvas.Brush.Color := clWhite;
         bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+        bild.Canvas.Pen.Width := 1;
         if variante = 1 then Form13.nz1(bild.Canvas) else Form13.nz2(bild.Canvas);
         hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[1]][0] +
+            gIntWert1311 div 2 + 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[1]][1] + hoehe +
+            gChartRasterB[personZeile[2]][1]) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[1]][0] + gIntWert1311 +
+            gChartRasterB[personZeile[2]][0]) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[1]][1] +
+            hoehe div 2 + 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Kinderzweig verbindet die parallelen Ehelinien nicht');
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[10]][0] -
+            gChartXAbstand div 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[10]][1] + hoehe div 2 +
+            (gChartRasterB[personZeile[2]][1] + hoehe +
+             gChartRasterB[personZeile[3]][1]) div 2) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[10]][0] + gIntWert1311 div 2 +
+            (gChartRasterB[personZeile[2]][0] + gIntWert1311 +
+             gChartRasterB[personZeile[3]][0]) div 2) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[10]][1] -
+            gChartYAbstand div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Verschiedene Kindergruppen teilen keine durchgehende Linie');
         for i := 2 to 3 do
         begin
           if variante = 1 then
           begin
             x := Round((gChartRasterB[personZeile[i]][0] +
-              gIntWert1311 div 2 + 4) * gNumWert132);
+              gIntWert1311 div 2 + (3 - i) * 4 + 4) * gNumWert132);
             y := Round(((gChartRasterB[personZeile[i-1]][1] + hoehe +
               gChartRasterB[personZeile[i]][1]) div 2) * gNumWert132);
           end
@@ -1018,43 +1054,43 @@ begin
             x := Round(((gChartRasterB[personZeile[i-1]][0] + gIntWert1311 +
               gChartRasterB[personZeile[i]][0]) div 2) * gNumWert132);
             y := Round((gChartRasterB[personZeile[i]][1] +
-              hoehe div 2 + 4) * gNumWert132);
+              hoehe div 2 + (3 - i) * 4 + 4) * gNumWert132);
           end;
           CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
             'Kinderzweig beginnt am Segment der Verbindung ' + IntToStr(i));
         end;
         if variante = 1 then
         begin
-          x := Round((gChartRasterB[personZeile[2]][0] -
-            gChartXAbstand div 4) * gNumWert132);
-          y := Round((gChartRasterB[personZeile[2]][1] +
-            hoehe div 2) * gNumWert132);
+          x := Round((gChartRasterB[personZeile[1]][0] +
+            gIntWert1311 div 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[1]][1] + hoehe +
+            gChartRasterB[personZeile[2]][1]) div 2) * gNumWert132);
         end
         else
         begin
-          x := Round((gChartRasterB[personZeile[2]][0] +
-            gIntWert1311 div 2) * gNumWert132);
-          y := Round((gChartRasterB[personZeile[2]][1] -
-            gChartYAbstand div 4) * gNumWert132);
+          x := Round(((gChartRasterB[personZeile[1]][0] + gIntWert1311 +
+            gChartRasterB[personZeile[2]][0]) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[1]][1] +
+            hoehe div 2) * gNumWert132);
         end;
         CheckEquals(Integer(clBlack), Integer(bild.Canvas.Pixels[x, y]),
-          'Zweite Verbindung fuehrt um die erste Partnerin zur Hauptperson');
+          'Zweite Verbindung beginnt an der Hauptperson');
         if variante = 1 then
         begin
           x := Round((gChartRasterB[personZeile[2]][0] +
             gIntWert1311 div 2) * gNumWert132);
-          y := Round((gChartRasterB[personZeile[2]][1] + hoehe + 4) *
+          y := Round((gChartRasterB[personZeile[2]][1] + hoehe - 6) *
             gNumWert132);
         end
         else
         begin
           x := Round((gChartRasterB[personZeile[2]][0] +
-            gIntWert1311 + 4) * gNumWert132);
+            gIntWert1311 - 6) * gNumWert132);
           y := Round((gChartRasterB[personZeile[2]][1] +
             hoehe div 2) * gNumWert132);
         end;
         CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
-          'Keine erfundene Verbindung zwischen den Partnerinnen');
+          'Verbindungslinie wird nicht durch die Partnerbox gezeichnet');
         for i := 4 to 10 do
         begin
           if i = 8 then Continue;
@@ -1081,6 +1117,92 @@ begin
       if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
         bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
           'nachfahren-test-' + IntToStr(variante) + '.bmp');
+    end;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 10]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    for variante := 1 to 2 do
+    begin
+      gModus := 'Nachgr' + IntToStr(variante);
+      automation.FTimer.Enabled := True;
+      try
+        Form13.Nach_erm;
+      finally
+        automation.FTimer.Enabled := False;
+      end;
+      FillChar(personZeile, SizeOf(personZeile), 0);
+      for i := 1 to gIntWert1315 - 1 do
+        if (gChartRasterA[i][3] > Basis) and
+           (gChartRasterA[i][3] <= Basis + 10) then
+          personZeile[gChartRasterA[i][3] - Basis] := i;
+      for i := 1 to 10 do
+        Check(personZeile[i] > 0, 'Person in kompakter Grafik ' + IntToStr(i));
+      for zoom := 0 to 1 do
+      begin
+        if zoom = 0 then gGrafikSkala := 0.8 else gGrafikSkala := 1.3;
+        gObjTextWert13 := Form13.pntGrafik.Canvas;
+        if variante = 1 then Form13.nr1 else Form13.nr2;
+        if variante = 1 then querachse := 1 else querachse := 0;
+        CheckEquals(gChartRasterA[personZeile[1]][querachse] + 1,
+          gChartRasterA[personZeile[2]][querachse],
+          'Keine zusaetzliche Luecke bei getrennten Zweigen');
+        CheckEquals(gChartRasterA[personZeile[2]][querachse] + 1,
+          gChartRasterA[personZeile[3]][querachse],
+          'Mehrere Partner ohne unnoetige Zwischenraeume');
+        Check(gChartRasterA[personZeile[4]][querachse] <
+          gChartRasterA[personZeile[5]][querachse],
+          'Kind der ersten Verbindung vor der zweiten Kindergruppe');
+        Check(gChartRasterA[personZeile[5]][querachse] <
+          gChartRasterA[personZeile[10]][querachse],
+          'Geschwister der zweiten Verbindung bleiben beieinander');
+        bild.Canvas.Brush.Style := bsSolid;
+        bild.Canvas.Brush.Color := clWhite;
+        bild.Canvas.FillRect(Rect(0, 0, bild.Width, bild.Height));
+        bild.Canvas.Pen.Width := 3;
+        if variante = 1 then Form13.nz1(bild.Canvas) else Form13.nz2(bild.Canvas);
+        hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[4]][0] -
+            gChartXAbstand div 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[4]][1] + hoehe div 2 +
+            (gChartRasterB[personZeile[2]][1] + hoehe +
+             gChartRasterB[personZeile[3]][1]) div 2) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[4]][0] + gIntWert1311 div 2 +
+            (gChartRasterB[personZeile[2]][0] + gIntWert1311 +
+             gChartRasterB[personZeile[3]][0]) div 2) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[4]][1] -
+            gChartYAbstand div 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Kompakte Kindergruppen bleiben sichtbar getrennt');
+        if variante = 1 then
+        begin
+          x := Round((gChartRasterB[personZeile[1]][0] +
+            gIntWert1311 div 2 + 2) * gNumWert132);
+          y := Round(((gChartRasterB[personZeile[1]][1] + hoehe +
+            gChartRasterB[personZeile[2]][1]) div 2) * gNumWert132);
+        end
+        else
+        begin
+          x := Round(((gChartRasterB[personZeile[1]][0] + gIntWert1311 +
+            gChartRasterB[personZeile[2]][0]) div 2) * gNumWert132);
+          y := Round((gChartRasterB[personZeile[1]][1] +
+            hoehe div 2 + 2) * gNumWert132);
+        end;
+        CheckEquals(Integer(clWhite), Integer(bild.Canvas.Pixels[x, y]),
+          'Auch breite Ehelinien bleiben unterscheidbar');
+      end;
+      if GetEnvironmentVariable('AHN_GRAFIK_TEST_BILDER') = '1' then
+        bild.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+          'nachfahren-kompakt-test-' + IntToStr(variante) + '.bmp');
     end;
   finally
     automation.FTimer.Enabled := False;

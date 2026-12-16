@@ -613,11 +613,12 @@ type
   TLayoutZeile = record
     ErsterPartner, LetzterPartner, NaechsterPartner: Integer;
     ErstesKind, LetztesKind, NaechstesKind, Gruppe: Integer;
-    Breite, Gruppenbreite, Beginn: Integer;
+    Breite, Gruppenbreite, Beginn, Offset: Integer;
   end;
 var
   daten: array of TLayoutZeile;
-  anzahl, i, vater, mutter, gruppe, partner, breite, cursor, frei: Integer;
+  anzahl, i, vater, mutter, gruppe, partner, breite, cursor, frei,
+    letzteKindPosition, letzterKindPartner, grenze, vorher: Integer;
 
   function Gueltig(AZeile: Integer): Boolean;
   begin
@@ -650,18 +651,32 @@ var
       Inc(Result, daten[k].Breite);
       k := daten[k].NaechstesKind;
     end;
-    if Result > 0 then Inc(Result);
   end;
 
   procedure PlatziereKinder(AGruppe, ABeginn: Integer);
   var
     k, position: Integer;
   begin
-    position := ABeginn + 1;
+    position := ABeginn;
     k := daten[AGruppe].ErstesKind;
     while k > 0 do
     begin
       daten[k].Beginn := position;
+      Inc(position, daten[k].Breite);
+      k := daten[k].NaechstesKind;
+    end;
+  end;
+
+  function BerechneLetzteKindposition(AGruppe, ABeginn: Integer): Integer;
+  var
+    k, position: Integer;
+  begin
+    Result := ABeginn;
+    position := ABeginn;
+    k := daten[AGruppe].ErstesKind;
+    while k > 0 do
+    begin
+      Result := Max(Result, position + daten[k].Offset);
       Inc(position, daten[k].Breite);
       k := daten[k].NaechstesKind;
     end;
@@ -721,21 +736,45 @@ begin
       end;
     end;
 
-  { Reserve each child's complete subtree before placing its parents. }
+  { Reserve child subtrees and separate only groups whose lines would overlap. }
   for i := anzahl downto 1 do
     if gChartRasterA[i][11] = 0 then
     begin
-      breite := 1;
+      daten[i].Gruppenbreite := Kinderbreite(i);
+      cursor := daten[i].Gruppenbreite;
+      breite := 0;
+      if daten[i].Gruppenbreite > 0 then
+        breite := BerechneLetzteKindposition(i, 0);
+      daten[i].Offset := breite;
+      grenze := -1;
+      letzterKindPartner := 0;
       partner := daten[i].ErsterPartner;
       while partner > 0 do
       begin
-        daten[partner].Gruppenbreite := Max(1, Kinderbreite(partner));
-        Inc(breite, daten[partner].Gruppenbreite);
+        daten[partner].Gruppenbreite := Kinderbreite(partner);
+        if daten[partner].Gruppenbreite > 0 then
+          letzterKindPartner := partner;
         partner := daten[partner].NaechsterPartner;
       end;
-      daten[i].Gruppenbreite := Kinderbreite(i);
-      Inc(breite, daten[i].Gruppenbreite);
-      daten[i].Breite := breite;
+      partner := daten[i].ErsterPartner;
+      while partner > 0 do
+      begin
+        if (grenze >= 0) and (daten[partner].Gruppenbreite > 0) then
+          cursor := Max(cursor, grenze + 1);
+        daten[partner].Beginn := cursor;
+        letzteKindPosition := BerechneLetzteKindposition(partner, cursor);
+        Inc(cursor, daten[partner].Gruppenbreite);
+        vorher := breite;
+        Inc(breite);
+        if (daten[partner].Gruppenbreite > 0) and
+           (partner <> letzterKindPartner) then
+          breite := Max(breite, letzteKindPosition);
+        daten[partner].Offset := breite;
+        if daten[partner].Gruppenbreite > 0 then
+          grenze := Max(grenze, Max(letzteKindPosition, (vorher + breite) div 2));
+        partner := daten[partner].NaechsterPartner;
+      end;
+      daten[i].Breite := Max(cursor, breite + 1);
     end;
 
   frei := 1;
@@ -748,15 +787,13 @@ begin
   for i := 1 to anzahl do
     if (gChartRasterA[i][11] = 0) and (daten[i].Beginn > 0) then
     begin
-      PlatziereKinder(i, daten[i].Beginn - 1);
-      cursor := daten[i].Beginn + daten[i].Gruppenbreite;
-      SetzePosition(i, cursor);
+      SetzePosition(i, daten[i].Beginn + daten[i].Offset);
+      PlatziereKinder(i, daten[i].Beginn);
       partner := daten[i].ErsterPartner;
       while partner > 0 do
       begin
-        PlatziereKinder(partner, cursor);
-        Inc(cursor, daten[partner].Gruppenbreite);
-        SetzePosition(partner, cursor);
+        PlatziereKinder(partner, daten[i].Beginn + daten[partner].Beginn);
+        SetzePosition(partner, daten[i].Beginn + daten[partner].Offset);
         partner := daten[partner].NaechsterPartner;
       end;
     end;
@@ -1025,6 +1062,7 @@ end;
 procedure ZeichneNachfahrenVerbindungen(ACanvas: TCanvas; Vertikal: Boolean);
 var
   zeile, vater, mutter, partner, haupt, hoehe: Integer;
+  anzahlPartner, rangPartner, vorgaenger, letzterPartner: array of Integer;
 
   function Gueltig(AZeile: Integer): Boolean;
   begin
@@ -1039,59 +1077,47 @@ var
   end;
 
   function VorherigerPartner(APartner: Integer): Integer;
+  begin
+    Result := vorgaenger[APartner];
+  end;
+
+  function Partnerspur(APartner: Integer): Integer;
   var
-    j, haupt: Integer;
+    haupt, abstand: Integer;
   begin
     haupt := gChartRasterB[APartner][10];
-    Result := haupt;
-    for j := haupt + 1 to APartner - 1 do
-      if (gChartRasterB[j][11] > 0) and
-         (gChartRasterB[j][10] = haupt) and
-         (gChartRasterB[j][5] = gChartRasterB[APartner][5]) then
-        Result := j;
+    { Earlier branches leave on the outside of later partnership lines. }
+    if Vertikal then
+    begin
+      abstand := Min((anzahlPartner[haupt] - rangPartner[APartner] - 1) * 4,
+        Max(0, hoehe div 2 - 4));
+      Result := gChartRasterB[APartner][1] + hoehe div 2 + abstand;
+    end
+    else
+    begin
+      abstand := Min((anzahlPartner[haupt] - rangPartner[APartner] - 1) * 4,
+        Max(0, gIntWert1311 div 2 - 4));
+      Result := gChartRasterB[APartner][0] + gIntWert1311 div 2 + abstand;
+    end;
   end;
 
   procedure Paarlinie(AHaupt, APartner: Integer);
   var
-    x1, y1, x2, y2, achse, mitte, vorher: Integer;
+    vorher, aktuell, spur: Integer;
   begin
-    vorher := VorherigerPartner(APartner);
-    if Vertikal then
+    spur := Partnerspur(APartner);
+    aktuell := APartner;
+    while aktuell <> AHaupt do
     begin
-      x2 := gChartRasterB[APartner][0];
-      y2 := gChartRasterB[APartner][1] + hoehe div 2;
-      if vorher = AHaupt then
-        Linie(gChartRasterB[AHaupt][0] + gIntWert1311, y2, x2, y2)
+      vorher := VorherigerPartner(aktuell);
+      if not Gueltig(vorher) or (vorher >= aktuell) then Break;
+      if Vertikal then
+        Linie(gChartRasterB[vorher][0] + gIntWert1311, spur,
+          gChartRasterB[aktuell][0], spur)
       else
-      begin
-        { Route back to the main person, not through the previous partner. }
-        x1 := gChartRasterB[AHaupt][0] + gIntWert1311 div 2;
-        y1 := gChartRasterB[AHaupt][1];
-        achse := y1 - gChartYAbstand div 4;
-        mitte := (gChartRasterB[vorher][0] + gIntWert1311 + x2) div 2;
-        Linie(x1, y1, x1, achse);
-        Linie(x1, achse, mitte, achse);
-        Linie(mitte, achse, mitte, y2);
-        Linie(mitte, y2, x2, y2);
-      end;
-    end
-    else
-    begin
-      x2 := gChartRasterB[APartner][0] + gIntWert1311 div 2;
-      y2 := gChartRasterB[APartner][1];
-      if vorher = AHaupt then
-        Linie(x2, gChartRasterB[AHaupt][1] + hoehe, x2, y2)
-      else
-      begin
-        x1 := gChartRasterB[AHaupt][0];
-        y1 := gChartRasterB[AHaupt][1] + hoehe div 2;
-        achse := x1 - gChartXAbstand div 4;
-        mitte := (gChartRasterB[vorher][1] + hoehe + y2) div 2;
-        Linie(x1, y1, achse, y1);
-        Linie(achse, y1, achse, mitte);
-        Linie(achse, mitte, x2, mitte);
-        Linie(x2, mitte, x2, y2);
-      end;
+        Linie(spur, gChartRasterB[vorher][1] + hoehe,
+          spur, gChartRasterB[aktuell][1]);
+      aktuell := vorher;
     end;
   end;
 
@@ -1105,7 +1131,7 @@ var
       begin
         x1 := (gChartRasterB[VorherigerPartner(APaar)][0] +
           gIntWert1311 + gChartRasterB[APaar][0]) div 2;
-        y1 := gChartRasterB[APaar][1] + hoehe div 2;
+        y1 := Partnerspur(APaar);
       end
       else
       begin
@@ -1124,7 +1150,7 @@ var
     begin
       if APaar > 0 then
       begin
-        x1 := gChartRasterB[APaar][0] + gIntWert1311 div 2;
+        x1 := Partnerspur(APaar);
         y1 := (gChartRasterB[VorherigerPartner(APaar)][1] +
           hoehe + gChartRasterB[APaar][1]) div 2;
       end
@@ -1145,6 +1171,23 @@ var
 begin
   hoehe := gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316;
   ACanvas.Pen.Color := clBlack;
+  SetLength(anzahlPartner, gIntWert1315);
+  SetLength(rangPartner, gIntWert1315);
+  SetLength(vorgaenger, gIntWert1315);
+  SetLength(letzterPartner, gIntWert1315);
+  for zeile := 1 to gIntWert1315 - 1 do
+  begin
+    haupt := gChartRasterB[zeile][10];
+    if (gChartRasterB[zeile][11] > 0) and Gueltig(haupt) and
+       (gChartRasterB[haupt][5] = gChartRasterB[zeile][5]) then
+    begin
+      vorgaenger[zeile] := letzterPartner[haupt];
+      if vorgaenger[zeile] = 0 then vorgaenger[zeile] := haupt;
+      rangPartner[zeile] := anzahlPartner[haupt];
+      Inc(anzahlPartner[haupt]);
+      letzterPartner[haupt] := zeile;
+    end;
+  end;
   for zeile := 1 to gIntWert1315 - 1 do
   begin
     haupt := gChartRasterB[zeile][10];

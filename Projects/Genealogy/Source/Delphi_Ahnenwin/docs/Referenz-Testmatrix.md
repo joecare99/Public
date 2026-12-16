@@ -157,21 +157,26 @@ Originalvergleich wurde geprüft.
 
 **Nachfahren-Grafiken, Partnerschaften:** Kinder und ihre Teilbäume werden
 nach der aufgelösten Verbindung angeordnet. Partner stehen in der vertikalen
-Ansicht nebeneinander, in der horizontalen untereinander; Kinderzweige
-beginnen am jeweiligen Verbindungssegment. Weitere Verbindungen führen um
-die bereits gezeichneten Partner zur Hauptperson zurück, statt die Partner
-untereinander als Paar darzustellen. Kinder mit nur einem dargestellten
-Elternteil erhalten einen eigenen Zweig; ein fehlender Partner erzeugt keine
-Ersatzperson. Die frühere V-Kennung entfällt.
+Ansicht nebeneinander, in der horizontalen untereinander. Die Aufbereitung
+nutzt denselben Raum in verschiedenen Generationen und fügt bei den
+geprüften Mehrpartner-Fällen nur so viel Abstand ein, wie die Trennung der
+Kinderzweige erfordert. Weitere Partnerschaftslinien verlaufen parallel
+hinter dazwischenliegenden Partnerboxen; Kinderzweige beginnen am jeweiligen
+Verbindungssegment. Kinder mit nur einem dargestellten Elternteil erhalten
+einen eigenen Zweig; ein fehlender Partner erzeugt keine Ersatzperson.
+Die frühere V-Kennung entfällt.
 
 Der Golden-Test erweitert eine Wegwerfkopie um zwei Partnerschaften, mehrere
 Kinder und Enkel, einen fehlenden Partner und einen nicht dargestellten
 Elternteil. In beiden Ausrichtungen und zwei Zoomstufen prüft er Gruppierung,
-freie Boxpositionen, Verbindungspunkte, den Rückweg zur Hauptperson und das
-Fehlen einer falschen Partner-zu-Partner-Linie. Die alte Anordnung scheiterte
-zuvor an der Gruppierungsprüfung. Wiederholte Aufbereitung und das
-vollständige Dateiinventar nach Wiederherstellung werden geprüft;
-synthetische Bitmaps beider Richtungen wurden visuell betrachtet.
+freie Boxpositionen, parallele Verbindungen hinter statt durch die Boxen,
+getrennte Kinderlinien sowie zwei Fälle mit und ohne nötigen Zusatzabstand.
+Die parallelen Linien bleiben im kompakten Fall auch bei der maximalen
+Bildschirm-Linienbreite drei unterscheidbar.
+Die vorige Anordnung scheiterte zuvor an der Kompaktheitsprüfung.
+Wiederholte Aufbereitung und das vollständige Dateiinventar nach
+Wiederherstellung werden geprüft; synthetische Bitmaps beider Richtungen
+wurden visuell betrachtet.
 Isolierter Delphi-Produktbuild und **68 Golden- sowie 400 DUnit-Tests**
 bestanden. Komplexe Verwandtschaftsnetze und nicht als Paar dargestellte
 Eltern können weiterhin Linienkreuzungen ergeben; allgemeine
