@@ -117,7 +117,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster, AHNZentralerBericht, QuickRpt, QRCtrls,
+  AHNGlobals, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster,
   StrUtils, Windows;
 
 procedure sub_00545A0C(AIn: AnsiString; var AOut: AnsiString);
@@ -399,7 +399,7 @@ begin
   //00545CF8: Form18.Mode := 2, Form16 schliessen, dann Form18 schliessen.
   { gForm18Zeiger ist hier Form18; gForm16Zeiger^ ist Form16. }
   Form18.Mode := 2;
-  Form16.Close;
+  DruckvorschauForm.Close;
   Close;
 end;
 
@@ -653,12 +653,9 @@ begin
       crit := '';                                  //@00546F60: [ebp-0C] freigeben
       qryWert1.SQL.Clear;                            //@00546F70
       qryWert1.SQL.Add('*');                         //@00546F84: rodata 54BE24
-      Form15.qrlWert3.Caption := 'Globale Suche';  //@00546FA3 (rodata 54BE30)
-
       //=== ORT-Kriterium @00546FA8-00547285 =======================================
       if Trim(edtWert23.Text) <> '' then              //@00546FCD (jbe -> 54A6FD4)
       begin
-        Form15.qrlWert3.Caption := 'Ort = ' + edtWert23.Text;   //@00546FFF/54BE48
         crit := crit + '((a.lebensort like "%' + edtWert23.Text + '%"))' +
           ' or (a.gebort like "' + edtWert23.Text + '%")' +
           ' or (a.taufort like "' + edtWert23.Text + '%")' +
@@ -1358,13 +1355,12 @@ begin
       zeile := 2;                                            //@0054AF61 (mov ebx,2)
       Form1.BearbeitenFrame.grdListe.RowCount := zeile + 1;               //@0054AF66-54AF76 (lea edx,[ebx+1])
       Form1.BearbeitenFrame.grdListe.Cells[1, 0] := 'Globale Suche';      //@0054AF7B-54AF94
-      //@0054AF99-54B057: Ortsangabe ueberschreibt Titelzelle und Report-Titel.
+      //@0054AF99-54B057: Ortsangabe ueberschreibt die Titelzelle.
       //Getrimmt wird nur fuer die Bedingung, geschrieben wird der ungetrimmte
       //Edit-Text (fuer jede der beiden Zuweisungen frisch konkatiniert).
       if Trim(edtWert23.Text) <> '' then                        //@0054AF99-54AFC5 (jbe 54B43D)
       begin
         Form1.BearbeitenFrame.grdListe.Cells[1, 0] := 'Ort = ' + edtWert23.Text; //@0054AFCB-54B010 (@LStrCat3)
-        Form15.qrlWert3.Caption := 'Ort = ' + edtWert23.Text;   //@0054B015-54B052 (@LStrCat3)
       end;
       //@0054B43D-54B451: Schleifenkopf (FEOF-Test, springt je 54B05C in den
       //Koerper; der Rueckweg testet unter 54B427 ein zweites Mal).

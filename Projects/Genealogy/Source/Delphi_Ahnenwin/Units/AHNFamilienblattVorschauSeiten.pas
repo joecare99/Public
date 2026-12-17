@@ -13,6 +13,7 @@ type
     FSchrift: TFont;
     FTitel: string;
     FUntertitel: string;
+    FKopfzeile: string;
     FSeitenBreite: Integer;
     FSeitenHoehe: Integer;
     FLayoutBreite: Integer;
@@ -32,7 +33,8 @@ type
   public
     constructor Create(const ATitel, AUntertitel: string; AZeilen: TStrings;
       ASchrift: TFont; ASeitenBreite, ASeitenHoehe: Integer;
-      ABild: TGraphic; ASpalten: Integer = 1);
+      ABild: TGraphic; ASpalten: Integer = 1;
+      const AKopfzeile: string = '');
     destructor Destroy; override;
     function Anzahl: Integer;
     function Seite(AIndex: Integer): TBitmap;
@@ -156,7 +158,8 @@ end;
 
 constructor TFamilienblattVorschauSeiten.Create(const ATitel,
   AUntertitel: string; AZeilen: TStrings; ASchrift: TFont;
-  ASeitenBreite, ASeitenHoehe: Integer; ABild: TGraphic; ASpalten: Integer);
+  ASeitenBreite, ASeitenHoehe: Integer; ABild: TGraphic; ASpalten: Integer;
+  const AKopfzeile: string);
 var
   messBitmap, hochMessBitmap, seitenBitmap: TBitmap;
   i, seite, seitenAnzahl, fussOben, kurzeSeite: Integer;
@@ -188,6 +191,7 @@ begin
   if Trim(FTitel) = '' then
     FTitel := 'Familienblatt';
   FUntertitel := AUntertitel;
+  FKopfzeile := AKopfzeile;
   hatText := False;
   for i := 0 to AZeilen.Count - 1 do
     if Trim(AZeilen[i]) <> '' then
@@ -296,7 +300,7 @@ procedure TFamilienblattVorschauSeiten.ZeichneSeite(ACanvas: TCanvas;
   ABreite, AHoehe, AIndex: Integer);
 var
   faktorX, faktorY, faktor: Double;
-  versatzX, versatzY: Integer;
+  versatzX, versatzY, kopfLinks: Integer;
   textOben, fussOben, i, spalte, spaltenBreite, zeilenIndex: Integer;
 begin
   if ACanvas = nil then
@@ -318,6 +322,15 @@ begin
   ACanvas.Pen.Color := clWhite;
   ACanvas.Rectangle(0, 0, ABreite, AHoehe);
   ACanvas.Font.Name := 'Arial';
+  if Trim(FKopfzeile) <> '' then
+  begin
+    ACanvas.Font.Height := -Round(11 * faktor);
+    ACanvas.Font.Style := [];
+    ACanvas.Font.Color := clBlack;
+    kopfLinks := (FLayoutBreite - ACanvas.TextWidth(FKopfzeile)) div 2;
+    ACanvas.TextOut(versatzX + Round(kopfLinks * faktor),
+      versatzY + Round(18 * faktor), FKopfzeile);
+  end;
   ACanvas.Font.Height := -Round(12 * faktor);
   ACanvas.Font.Style := [fsBold];
   ACanvas.Font.Color := clBlack;

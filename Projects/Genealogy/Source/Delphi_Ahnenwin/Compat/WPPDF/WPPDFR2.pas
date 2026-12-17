@@ -42,6 +42,7 @@ type
   TWPPageMetafile = record
     Data: TMetafile;
     Width, Height: Integer;
+    Scale, OffsetX, OffsetY: Double;
   end;
 
   TWPPDFPrinter = class(TWPCustomPDFExport)
@@ -64,6 +65,8 @@ type
     procedure StartPage(AContentHeight, APageHeight: Integer;
       AStack3, AStack4, AStack5: Integer);
     procedure StartPageSized(AWidth, AHeight: Integer);
+    procedure AddMetafilePage(AMetafile: TMetafile; AWidth, AHeight: Integer;
+      AScale, AOffsetX, AOffsetY: Double);
     procedure StartDocument; override;
     procedure EndDoc; override;
     procedure FinishDocument; override;
@@ -173,6 +176,9 @@ begin
   FPages[N].Data := FCanvasMetafile;
   FPages[N].Width := FCurrentPageWidth;
   FPages[N].Height := FCurrentPageHeight;
+  FPages[N].Scale := 1;
+  FPages[N].OffsetX := 0;
+  FPages[N].OffsetY := 0;
   FCanvasMetafile := nil;
   FCurrentPageWidth := 0;
   FCurrentPageHeight := 0;
@@ -184,6 +190,26 @@ begin
   CloseCurrentPage;
 end;
 
+procedure TWPPDFPrinter.AddMetafilePage(AMetafile: TMetafile;
+  AWidth, AHeight: Integer; AScale, AOffsetX, AOffsetY: Double);
+var
+  N: Integer;
+begin
+  if (AMetafile = nil) or AMetafile.Empty or (AWidth < 1) or
+    (AHeight < 1) or (AScale <= 0) then
+    raise Exception.Create('Invalid PDF metafile page.');
+  CloseCurrentPage;
+  N := Length(FPages);
+  SetLength(FPages, N + 1);
+  FPages[N].Data := TMetafile.Create;
+  FPages[N].Data.Assign(AMetafile);
+  FPages[N].Width := AWidth;
+  FPages[N].Height := AHeight;
+  FPages[N].Scale := AScale;
+  FPages[N].OffsetX := AOffsetX;
+  FPages[N].OffsetY := AOffsetY;
+end;
+
 procedure TWPPDFPrinter.FinishDocument;
 var
   Doc: TPDFDocument;
@@ -192,6 +218,7 @@ var
   Paper: TPDFPaper;
   i: Integer;
   OutName: string;
+  NumberFormat: TFormatSettings;
 begin
   { 00538D00 (vmt+54): write vector content and embedded source images. }
   CloseCurrentPage;
@@ -218,7 +245,23 @@ begin
       Page.Paper := Paper;
       Page.PaperType := ptCustom;
       Page.UnitOfMeasure := uomPixels;
+      if (FPages[i].Scale <> 1) or (FPages[i].OffsetX <> 0) or
+        (FPages[i].OffsetY <> 0) then
+      begin
+        GetLocaleFormatSettings(LOCALE_USER_DEFAULT, NumberFormat);
+        NumberFormat.DecimalSeparator := '.';
+        Page.PushGraphicsStack;
+        Page.AddObject(TPDFFreeFormString.Create(Doc,
+          Format('%.8f 0 0 %.8f %.8f %.8f cm',
+            [FPages[i].Scale, FPages[i].Scale,
+             FPages[i].OffsetX,
+             FPages[i].Height * (1 - FPages[i].Scale) -
+               FPages[i].OffsetY], NumberFormat)));
+      end;
       RenderMetafileToPDF(FPages[i].Data, Doc, Page);
+      if (FPages[i].Scale <> 1) or (FPages[i].OffsetX <> 0) or
+        (FPages[i].OffsetY <> 0) then
+        Page.PopGraphicsStack;
     end;
     Doc.SaveToFile(OutName);
   finally

@@ -12,6 +12,148 @@ Diese Matrix bildet die Verhaltensreferenz für die Wartungsarbeiten. Jede neue 
 
 ## Automatisierte Referenzprüfungen
 
+**QuickReport-Archivgrenze:** Ein isolierter Delphi-9-Produktbuild und die
+aktive DUnit-Suite ohne Archiv- oder QuickReport-Suchpfad bestanden (404
+Tests). Die vier Diagnoseprogramme und StreamCheck kompilierten ebenfalls.
+StreamCheck meldete zunächst einen veralteten Erwartungswert für
+`TBearbeitenFrame`: Zusätzlich zu 73 DFM-Komponenten erzeugt der Konstruktor
+einen Schließen-Knopf. Nach Korrektur der Erwartung und Prüfung dieses Knopfs
+bestanden alle 45 StreamChecks. Kein neuer Golden-Lauf oder physischer
+Drucktest.
+
+**Grafik und Seitenausrichtung:** Die Druck- und PDF-Schaltflächen der
+Verwandtschaftsgrafik sowie der Druckknopf der Familiengrafik öffnen die
+gemeinsame Vorschau. Hoch-/Querformat ist unter Optionen wählbar. Grafiken
+werden proportional auf eine A4- oder A3-Seite eingepasst; eine Aufteilung
+großer Bäume auf mehrere Seiten ist nicht implementiert. Die Vorschau behält
+eine Metafile-Kopie, das PDF übernimmt deren Vektoren und eingebettete Bilder.
+Automatisiert geprüft sind die vier Verwandtschaftsgrafikmodi, die
+Familiengrafik, PDF-Texte, ein synthetisches Bitmap, A3/Hochformat und
+Zustandsrücksetzung. Große Bäume, Fotos aus tatsächlichen Personendaten,
+physischer Druck und visueller Originalvergleich bleiben offen.
+
+**FOKO und gemeinsame Druckvorschau:** Der Druckknopf im FOKO-Editor öffnet
+die gemeinsame Vorschau modal. Die neun Spalten werden aus einem Snapshot
+des geöffneten Datasets gezeichnet; auch eine leere Liste erhält eine Seite.
+Ein laufender Edit-/Insert-Zustand wird nicht implizit gespeichert oder
+verworfen. Text-/HTML-Export wird für FOKO nicht angeboten. Die Vorschauklasse
+und ihre globale Instanz heißen jetzt `TDruckvorschauForm` und
+`DruckvorschauForm`; ihre Zeichenfläche ist ein normales `TPanel` statt
+`TQRPreview`. Der damalige Stand verwendete für weitere Berichte noch
+QuickReport; den aktuellen Stand beschreibt der Abschnitt zur Produktablösung.
+
+A4/A3 und Ausrichtung werden am ausgewählten Drucker gesetzt und dessen
+vorherige Einstellungen anschließend wiederhergestellt. Eine abweichende oder
+nicht messbare physische Papiergröße führt vor dem Drucken zu einem Fehler.
+Die PDF-Seitengröße wird von 96-dpi-Layoutpixeln in PDF-Punkte umgerechnet.
+Der isolierte Delphi-9-Produktbuild und **55 fokussierte DUnit-Fälle**
+(Tabellenvorschau, Listen, Familienblatt und PDF) bestanden. Die Golden-Suite
+bestand mit **69 Fällen** auf einer BDE-Wegwerfkopie; die 163 Dateien der
+Quellfixture blieben gemäß Inventar und SHA-256 unverändert. Für BDE mussten
+Programm, Fixture und TEMP unter einem sehr kurzen Pfad direkt unter `C:\`
+liegen; der längere Temp-Pfad hatte zuvor Paradox-Dateinamenfehler verursacht.
+Der zusätzliche DFM-Streamcheck lädt `TDruckvorschauForm` erfolgreich;
+insgesamt meldet er jedoch bei 49 Prüfungen einen davon unabhängigen Fehler:
+`TBearbeitenFrame` hat 74 statt der im Test erwarteten 73 Komponenten.
+
+Eine synthetisch ergänzte Kopie der leeren FOKO-DBF/MDX lieferte zwei Zeilen
+und erhielt die Cursorposition; die Quellfixture blieb unverändert. Die vier
+A4-/A3-Hoch-/Querformat-Kombinationen und die Rücksetzung wurden mit
+Microsoft Print to PDF geprüft. Ein separater GDI-Druck derselben FOKO-Seiten
+lieferte für A4 und A3 jeweils zwei Seiten mit allen 100 synthetischen Namen;
+die PDF-Seitengrößen und der Text wurden unabhängig geprüft. Diese Druckprobe
+umging den modalen Druckdialog. Ein physischer Drucker, Treiberfehler,
+vollständige Testsuite und visuelle Originalparität wurden nicht geprüft.
+
+**Namens- und Ortsregister:** Beide Register öffnen ihre gruppierten Daten
+zweispaltig in der gemeinsamen modalen Listenvorschau statt im bisherigen
+QuickReport-Platzhalter. Der Trenner der erzeugten Registereinträge ist
+`#15`; zuvor wurde fälschlich nach `#1` gesucht. Während des Registers ist
+der Listenmodus getrennt, sodass sein Schließen keine erneute Registerabfrage
+auslöst. Die Golden-Suite bestand mit **70 Fällen** auf einer BDE-Wegwerfkopie.
+Ein neuer Test prüft beide echten Registermethoden, Zusammenfassung,
+zweispaltige Vorschau und Wiederherstellung des vorherigen Modus. Die 163
+Dateien der Ausgangsfixture und ihrer bereitgestellten Kopie waren danach
+hashgleich. Produktbuild bestanden; physischer Druck und Originalvergleich
+der Register nicht geprüft.
+
+**OFB:** Beide vorhandenen OFB-Erzeugungsmethoden bereiten ihre Ausgabe
+für die gemeinsame Listenvorschau auf; der reguläre Menüaufruf verwendet
+`ofb2`, ein direkter Aufrufer von `ofb3` ist derzeit nicht bekannt. Nummer
+und Text werden in Tabellenreihenfolge übernommen; bei leeren Daten erscheint
+ein Hinweis. Der bestehende TXT-/HTML-Export verwendet weiterhin die
+OFB-Arbeitstabelle. Eine bereits sichtbare Vorschau wird vor Beginn der
+OFB-Erzeugung abgewiesen. Isolierter Produktbuild und 32 Listenvorschau-Tests
+bestanden. Die neuen Tests prüfen Snapshot, Cursorposition, lange Ausgabe,
+mehrere Seiten, A3, PDF sowie leere Daten und einen offenen Editierzustand.
+Ein zusätzlicher automatisierter BDE-Probelauf auf einer kurzen
+Wegwerfkopie rief `ofb2` direkt auf, bestätigte den Überschriftendialog
+und prüfte die erzeugten Tabellenzeilen und die sichtbare Vorschau.
+Der vorgeschaltete Menü- und Auswahldialog, die Exportdialoge, Druck
+und visueller Originalvergleich sind für diese Änderung noch nicht geprüft.
+
+Die nicht mehr verwendeten QuickReport-Formulare 5 und 25 werden im
+regulären Produkt nicht mehr erzeugt oder eingebunden. Ihre Quellen und
+Diagnoseprogramme bleiben erhalten; die Ortslisten verwenden unmittelbar
+ihren bestehenden Vorschaugenerator. Produktbuild und 70 Golden-Tests
+bestanden ohne diese Formulare; Quellfixture und bereitgestellte Kopie
+blieben anhand von 163 SHA-256-Hashes unverändert.
+
+**Familienblatt:** Der Parameterdialog sammelt die erzeugten Textzeilen
+jetzt selbst; die Druckkomposition übergibt Text, Schrift und gegebenenfalls
+Personenbild unmittelbar an die gemeinsame Vorschau. Das zentrale
+QuickReport-Memo wird dafür nicht mehr als Zwischenablage verwendet. Der
+Schriftname wird aus der Vorschau übernommen, die Ausgangsgröße weiterhin
+aus dem Kommentar. 44 Vorschau-/Familienblatt-Tests und 72 BDE-Golden-Tests
+bestanden.
+Ein neuer Golden-Test startet den echten Menüweg mit synthetischer Person,
+prüft die Vorschau und den Namen im PDF und stellt sicher, dass das alte
+Berichtsmemo unangetastet bleibt. Ein physischer Druck und visueller
+Originalvergleich wurden nicht durchgeführt.
+
+**Mehrfacheinträge und Ahnenlisten:** Der zuvor nur vorbereitete
+Mehrfacheinträge-Bericht öffnet nun die gemeinsame Vorschau mit einem
+Snapshot der Treffer. Der TXT-Kopf benennt die tatsächlich gewählten
+Vergleichskriterien. Ein Golden-Test bestätigt den echten Menü- und
+Parameterdialogweg mit zwei synthetischen Personen und prüft beide Treffer
+sowie das PDF. Für Spitzen-/Basisahnen und geschachtelte Nachfahren sind
+die nicht mehr benötigten Zugriffe auf den zentralen QuickReport-Bericht
+entfallen. 18 zugehörige Diensttests und 72 Golden-Tests bestanden.
+Der TXT-Speicherdialog und physischer Druck wurden dabei nicht geprüft.
+
+**Quellenliste:** Der echte Menüweg öffnet die gemeinsame Listenvorschau
+mit einem Snapshot der Quellentitel statt den zentralen QuickReport
+vorzubereiten. Eine bereits sichtbare Vorschau wird vor der Erzeugung
+abgewiesen; ohne Quellen bleibt die bisherige Meldung erhalten. Der
+gemeinsame Snapshot-Helfer wird auch für Mehrfacheinträge verwendet und
+erhält Cursorposition und laufende Bearbeitungen.
+Ein Golden-Test ergänzt eine synthetische Quelle in einer BDE-Wegwerfkopie
+und prüft Vorschau, PDF und TXT-Ausgabe; der Speicherdialog ist dabei
+ersetzt, nicht interaktiv geprüft. Isolierter Produktbuild, 45 Vorschau-/
+Familienblatt-Tests, 20 Diensttests und 73 Golden-Tests bestanden. Die
+163 Dateien der Quellfixture und ihrer bereitgestellten Kopie waren vor
+und nach dem Test hashgleich. Ein physischer Druck und visueller
+Originalvergleich wurden nicht durchgeführt.
+
+**QuickReport-Produktablösung:** Orts-, Namens-, Nachfahren- und Stammlisten
+bereiten die gemeinsame Vorschau ohne den zentralen QuickReport-Host vor.
+Die Ortsliste verwendet auf A4 zwei, die Namensliste drei Spalten; auf A3
+passt der jeweilige Generator die Spaltenzahl an. Die Stammliste verwendet
+für TXT den angezeigten Snapshot. Bei ihrer Prüfung wurden fehlerhafte
+Datensatzschreibvorgänge und ein nicht existierender Index korrigiert;
+außerdem werden Kindgenerationen erfasst und Listen-/Filterzustände
+wiederhergestellt.
+
+Das Produkt erzeugt `TForm15` nicht mehr und baut ohne QuickReport-Suchpfad.
+Die Golden-Suite startet ebenfalls ohne diesen Host und ohne QuickReport-
+Suchpfad: 73 Tests bestanden, darunter eine synthetische Stammliste über
+drei Generationen mit PDF, TXT und Jahresfilter. Die isolierte vollständige
+Unit-Suite bestand mit 416 Tests. Historische QuickReport-Quellen und
+Kompatibilitätskomponenten bleiben für bestehende Referenz-/Diagnosetests
+erhalten; sie gehören nicht mehr zum Produkt. Ein physischer Druck und
+ein visueller oder vollständiger fachlicher Originalvergleich der
+Stammliste wurden nicht durchgeführt.
+
 **Ergebnisraster und Personensprung:** Plausibilitäts-, Verwandtschafts-
 und Suchlisten speichern die Personennummer getrennt vom Zelltext in
 `grdListe.Objects`; beim Neuaufbau werden alte Sprungdaten verworfen.
@@ -311,7 +453,7 @@ set DATA=C:\Users\Mir\AppData\Local\Temp\mammouth\ahnwin-reference-20261202
 set DCC=C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE
 set LIB=C:\copy\delphi\RAD Studio\3.0\lib
 cd /d %TOOL%
-%DCC% -B -Q -TWD -N0"%OUT%" -E"%OUT%" -U"%ROOT%\Units;%ROOT%\Forms;%ROOT%\Compat\QuickReport;%ROOT%\Compat\WPPDF;%OUT%;%LIB%" FormTest.dpr
+%DCC% -B -Q -TWD -N0"%OUT%" -E"%OUT%" -U"%ROOT%\Units;%ROOT%\Forms;%ROOT%\Compat\WPPDF;%ROOT%\Compat\fpPDF;%OUT%;%LIB%" FormTest.dpr
 cd /d %DATA%
 "%OUT%\FormTest.exe"
 ```

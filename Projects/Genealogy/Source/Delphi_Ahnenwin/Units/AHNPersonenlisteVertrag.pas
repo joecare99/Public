@@ -13,6 +13,16 @@ type
   end;
   TPersonenlistenRaster = array of TPersonenlistenRasterZeile;
 
+  TPersonenSprungdaten = class
+  private
+    FNummern: array of Integer;
+  public
+    procedure Leeren;
+    procedure Setze(AZeile, ANummer: Integer);
+    function Nummer(AZeile: Integer; out ANummer: Integer): Boolean;
+    function Verschiebe(AVon, ANach: Integer): Boolean;
+  end;
+
   TPersonenlistenOption = (ploGeburtsjahr, ploGeburtsort, ploTaufjahr,
     ploTaufort, ploSterbejahr, ploSterbeort, ploBestattungsjahr,
     ploBestattungsort, ploBeruf, ploIDNR);
@@ -51,5 +61,45 @@ type
   end;
 
 implementation
+
+procedure TPersonenSprungdaten.Leeren;
+begin
+  SetLength(FNummern, 0);
+end;
+
+procedure TPersonenSprungdaten.Setze(AZeile, ANummer: Integer);
+begin
+  if AZeile < 0 then Exit;
+  if AZeile >= Length(FNummern) then
+    SetLength(FNummern, AZeile + 1);
+  if ANummer > 0 then
+    FNummern[AZeile] := ANummer
+  else
+    FNummern[AZeile] := 0;
+end;
+
+function TPersonenSprungdaten.Nummer(AZeile: Integer;
+  out ANummer: Integer): Boolean;
+begin
+  ANummer := 0;
+  if (AZeile >= 0) and (AZeile < Length(FNummern)) then
+    ANummer := FNummern[AZeile];
+  Result := ANummer > 0;
+end;
+
+function TPersonenSprungdaten.Verschiebe(AVon, ANach: Integer): Boolean;
+var
+  i, nummer: Integer;
+begin
+  Result := (AVon >= 0) and (ANach >= 0) and
+    (AVon < Length(FNummern)) and (ANach < Length(FNummern));
+  if not Result then Exit;
+  nummer := FNummern[AVon];
+  if AVon < ANach then
+    for i := AVon to ANach - 1 do FNummern[i] := FNummern[i + 1]
+  else
+    for i := AVon downto ANach + 1 do FNummern[i] := FNummern[i - 1];
+  FNummern[ANach] := nummer;
+end;
 
 end.

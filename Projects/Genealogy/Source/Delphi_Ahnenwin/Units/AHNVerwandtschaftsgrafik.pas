@@ -13,7 +13,7 @@ unit AHNVerwandtschaftsgrafik;
 interface
 
 uses
-  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, WPPDFR1, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, Graphics, AHNDialogDienst;
+  SysUtils, StrUtils, Classes, ExtCtrls, Buttons, Dialogs, StdCtrls, Forms, Controls, Grids, DB, Graphics, AHNDialogDienst;
 
 type
   TForm13 = class(TForm)
@@ -22,7 +22,6 @@ type
     sbtZoomWeniger: TSpeedButton; //2F4
     sbtZoomAlle: TSpeedButton; //2F8
     sbtBoxWeniger: TSpeedButton; //2FC
-    dlgDrucken: TPrintDialog; //300
     lblZoom: TLabel; //304
     btnSymmetrie: TButton; //308
     dlgSchrift: TFontDialog; //30C
@@ -43,9 +42,7 @@ type
     btnLinksGross: TButton; //348
     btnRechtsGross: TButton; //34C
     lblLinienbreite: TLabel; //350
-    pdfDrucker: TWPPDFPrinter; //354
     sbtPDF: TSpeedButton; //358
-    pdfEigenschaften: TWPPDFProperties; //35C
     procedure sub_0056CAD4; //0056CAD4
     procedure nr2; //0056CB30
     procedure nz1(ACanvas: TCanvas); //0056D6B4, ACanvas in EDX
@@ -92,6 +89,7 @@ type
     procedure btnLinksKleinClick(Sender: TObject); //00572404
   private
     FGrafikBereit: Boolean;
+    procedure ZeigeGrafikvorschau;
   end;
 
 var
@@ -100,7 +98,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, Math, Printers, jpeg, Types, AHNHauptfenster;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -2812,131 +2810,8 @@ begin
 end;
 
 procedure TForm13.sbtPDFClick(Sender: TObject);
-var
-  ZoomSave: Extended;  //00573463 [ebp-28]
-  PageTotal: Integer;   //005734FA [ebp-10], Kopie [ebp-1C]
-  PageContent: Integer; //0057333 [ebp-0C, von Sub_00573314]
-  DrawUsedY: Integer;    //005733E3 [ebp-14]
-  DrawStep: Integer;     //005733E6 [ebp-18]
-  DrawFlag: Boolean;     //005736D8 [ebp-1]
-  pdfPfad: string;       { vom SaveDialog gewaehlter PDF-Zielpfad }
-  pdfDialog: TSaveDialog;
-
-  procedure WritePage; //0057316C (verschachtelt), [ebp+8] = sbtPDF-Kontext
-  var
-    canvas: TCanvas;   //00573173 [ebx] -> gObjTextWert13
-  begin
-    if DrawFlag then                                   //00573187-E2
-      pdfDrucker.EndDoc;
-    pdfDrucker.StartPage(PageContent, PageTotal, 0, $64, $64); //0057319D-B9 [vmt+4C]
-    canvas := pdfDrucker.Canvas;                     //005731C4-64 (005373F4)
-    gObjTextWert13 := canvas;                            //005731C9-CE
-    canvas.Font.Name := pntGrafik.Canvas.Font.Name;      //005731CE-FC
-    if gModus = 'Vorgr1' then
-      vz1(canvas)                                       //0057320D-2A
-    else if gModus = 'Vorgr2' then
-      vz2(canvas)                                       //0057322C-55
-    else if gModus = 'Nachgr1' then
-      nz1(canvas)                                       //00573257-80
-    else if gModus = 'Nachgr2' then
-      nz2(canvas);                                      //00573282-B6
-    DrawFlag := True;                                   //005732AB-B2
-  end;
-
-  procedure Sub_00573314; //00573314 (verschachtelt): Inhalts-/Seitenhoehe
-  begin
-    if gModus = 'Vorgr1' then
-      PageContent := (gIntWert1311 + gChartXAbstand) * gIntWert139 +
-        gIntWert1314                                   //0057332A-44
-    else if gModus = 'Vorgr2' then
-      PageContent := (gIntWert137 + 1) * (gIntWert1311 + gChartXAbstand) +
-        gIntWert1314                                   //0057335A-77
-    else if gModus = 'Nachgr1' then
-      PageContent := (gIntWert1311 + gChartXAbstand) * gIntWert139 +
-        gIntWert1314                                   //0057338D-A7
-    else if gModus = 'Nachgr2' then
-      PageContent := (gIntWert1311 + gChartXAbstand) * gIntWert137 +
-        gIntWert1314;                                  //005733BD-D7
-    if (not DrawFlag) or (DrawUsedY + DrawStep > PageTotal) then
-      WritePage;                                        //005733DA-05 (0057316C)
-    //0057340A: [ebp-14] += [ebp-18]; im Original ohne Initialisierung
-    DrawUsedY := DrawUsedY + DrawStep;
-  end;
-
 begin
-  { 00573450: PDF-Ausgabe des Graphen: Alle Masstaebe umrechnen auf
-    0.63-Faktor (Zoom), bereiten den PDF-Drucker je nach Aufrufmodus
-    vor und fertig die Seite(n) in pdfDrucker.Canvas. Danach Zoom
-    zuruecksetzen und Form13.Refresh. }
-  { Der PDF-Export fragt jetzt vor dem Zeichnen nach dem Zielpfad. Der
-    Vorschlag entspricht dem bisherigen festen Namen des jeweiligen Modus. }
-  pdfDialog := TSaveDialog.Create(nil);
-  try
-    pdfPfad := PdfZielPfad(DialogDienst, pdfDialog,
-      PdfVorschlagDateiname(gModus));
-  finally
-    pdfDialog.Free;
-  end;
-  if pdfPfad = '' then
-    Exit;
-  gIntWert137 := 0;
-  ZoomSave := gGrafikSkala;
-  if gModus = 'Vorgr1' then                     //00573480-91
-  begin
-    gGrafikSkala := 0.63;                              //00573493
-    pdfDrucker.Filename := pdfPfad;                  //005734B0
-    vr1;                                                //005734C8
-    PageTotal := (gIntWert137 + 1) *                  //005734CD-F8
-      (gIntWert1322 * gIntWert135 + gChartYAbstand +
-      gIntWert135 + gIntWert1316) + gIntWert1313;
-  end
-  else if gModus = 'Vorgr2' then                //00573502-13
-  begin
-    gGrafikSkala := 0.63;                              //00573515
-    pdfDrucker.Filename := pdfPfad;                  //00573532
-    Vr2;                                                //0057354A
-    PageTotal := (gIntWert1322 * gIntWert135 +       //0057354F-78
-      gChartYAbstand + gIntWert135 + gIntWert1316) *
-      gIntWert132 + gIntWert1313;
-  end
-  else if gModus = 'Nachgr1' then               //00573580-91
-  begin
-    gGrafikSkala := 0.63;                              //00573593
-    pdfDrucker.Filename := pdfPfad;                  //005735B0
-    nr1;                                                //005735C8
-    PageTotal := (gIntWert137 + 1) *                  //005735CD-F8
-      (gIntWert1322 * gIntWert135 + gChartYAbstand +
-      gIntWert135 + gIntWert1316) + gIntWert1313;
-  end
-  else if gModus = 'Nachgr2' then               //005735FF-10
-  begin
-    gGrafikSkala := 0.63;                              //00573612
-    pdfDrucker.Filename := pdfPfad;                  //0057362F
-    nr2;                                                //00573647
-    PageTotal := (gIntWert1322 * gIntWert135 +       //0057364C-75
-      gChartYAbstand + gIntWert135 + gIntWert1316) *
-      gIntWert132 + gIntWert1313;
-  end;
-  pdfDrucker.SetLicenseLibrary('Ahnw50.dll');         //00573678-86 (00537710)
-  WPPDFRegisterLicense('Heribert Reitmeier',            //0057368B-95 (00536D90)
-    'A144arg6fm45afqf96d4@80B340EF');
-  if pdfDrucker.Field70 then                        //0057369A-B2
-    pdfDrucker.Field70 := False;                     //005736AA-AD (00537824)
-  pdfDrucker.CanvasReference := wprefScreen;         //005736BB (byte[+64] := 0)
-  pdfDrucker.StartDocument;                          //005736BF-64 (005379E0, vmt+40)
-  DrawFlag := False;                                    //005736D8
-  DrawUsedY := 0;                                       //00573400? im Original
-  DrawStep := 0;                                        //nicht sichtbar ([ebp-14/-18])
-  try                                                   //005736C4-CF
-    Sub_00573314;                                       //005736DC-E2
-  finally                                               //005736EB-F4
-    if DrawFlag then
-      pdfDrucker.EndDoc;                             //005736F6-A? (00538C98, vmt+48)
-    pdfDrucker.FinishDocument;                       //00573704-F (00538D00, vmt+54)
-    gGrafikSkala := ZoomSave;                           //0057371A-30
-    gObjTextWert13 := pntGrafik.Canvas;                   //00573737-46
-    pntGrafik.Refresh;                                   //0057374B-54
-  end;
+  ZeigeGrafikvorschau;
 end;
 
 procedure TForm13.sam2(AOther: Integer);
@@ -4049,35 +3924,60 @@ end;
 
 procedure TForm13.sbtBoxWenigerClick(Sender: TObject);
 begin
-  { 005704A8: Druckvorbereitung schafft die Aufrufkontexte und
-    Graphik auf dem Drucker drucken. }
-  if not dlgDrucken.Execute then                        //005704B2-C2
-  begin
-    gNumWert132 := 1.0;                                 //0057061E-39
-    gObjTextWert13 := pntGrafik.Canvas;                     //0057063C-48
-    Exit;                                                 //0057064D
-  end;
-  gObjTextWert13 := Printer.Canvas;                        //005704C8-D2
-  try                                                     //005704D7-E2
-    if gModus = 'Vorgr1' then
-      vr1;                                                //005704E5-FD
-    if gModus = 'Vorgr2' then
-      Vr2;                                                //00570502-1A
-    if gModus = 'Nachgr1' then
-      nr1;                                                //0057051F-37
-    if gModus = 'Nachgr2' then
-      nr2;                                                //0057053C-55
-    Printer.BeginDoc;                                     //00570559-E2
-    if gModus = 'Vorgr1' then
-      vz1(Printer.Canvas);                                //00570563-85
-    if gModus = 'Vorgr2' then
-      vz2(Printer.Canvas);                                //0057058A-C2
-    if gModus = 'Nachgr1' then
-      nz1(Printer.Canvas);                                //005705B1-FA
-    if gModus = 'Nachgr2' then
-      nz2(Printer.Canvas);                                //005705D8-FA
-  finally                                                 //00570617-38
-    Printer.EndDoc;                                       //0057060C-16
+  ZeigeGrafikvorschau;
+end;
+
+procedure TForm13.ZeigeGrafikvorschau;
+var
+  Grafik: TMetafile;
+  GrafikCanvas: TMetafileCanvas;
+  AlterCanvas: TCanvas;
+  AlterModus: string;
+begin
+  if DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist bereits geoeffnet.');
+  AlterCanvas := gObjTextWert13;
+  AlterModus := gModus;
+  Grafik := TMetafile.Create;
+  try
+    Grafik.Width := 32760;
+    Grafik.Height := 32760;
+    GrafikCanvas := TMetafileCanvas.Create(Grafik, 0);
+    try
+      gObjTextWert13 := GrafikCanvas;
+      if gModus = 'Vorgr1' then
+      begin
+        vr1;
+        vz1(GrafikCanvas);
+      end
+      else if gModus = 'Vorgr2' then
+      begin
+        Vr2;
+        vz2(GrafikCanvas);
+      end
+      else if gModus = 'Nachgr1' then
+      begin
+        nr1;
+        nz1(GrafikCanvas);
+      end
+      else if gModus = 'Nachgr2' then
+      begin
+        nr2;
+        nz2(GrafikCanvas);
+      end
+      else
+        raise Exception.Create('Unbekannter Grafikmodus.');
+    finally
+      gObjTextWert13 := AlterCanvas;
+      GrafikCanvas.Free;
+    end;
+    DruckvorschauForm.BereiteGrafikVorschauVor(Grafik, Caption);
+    DruckvorschauForm.ShowModal;
+  finally
+    Grafik.Free;
+    gObjTextWert13 := AlterCanvas;
+    gModus := AlterModus;
+    pntGrafik.Invalidate;
   end;
 end;
 

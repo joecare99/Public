@@ -14,9 +14,8 @@ unit AHNGeschwisterVM;
   Der Host meldet die Titel-Rohdaten und jede Zielzeile (ausser fur das
   Gitter wird nichts sichtbar) ueber Abonnentenlisten; das ViewModel baut
   Titel, Kennung und Zeile und meldet sie ueber seine Aktionslisten. Die
-  reine Zellregel IstNummerZelle bleibt hier; der Frame ruft sie auf und
-  meldet eine gueltige Nummer direkt ueber IGeschwisterAktionen. Das ViewModel
-  kennt weder Host noch View - nur die Typen aus AHNGeschwisterSignale.
+  Das ViewModel haelt die Sprungnummern der aufgebauten Zeilen; der View
+  liefert bei einer Auswahl nur den Zeilenindex.
 -------------------------------------------------------------------------------}
 
 interface
@@ -39,6 +38,7 @@ type
     FAktionSkalieren: TGeschwisterSkalierenListe;
     FAktionZeilenhoehe: TGeschwisterZeilenhoeheListe;
     FAktionSpaltenbreiten: TGeschwisterSpaltenbreitenListe;
+    FZeilenNummern: array of Integer;
   public
     constructor Create(AJahr: Integer); override;
     destructor Destroy; override;
@@ -57,6 +57,7 @@ type
     procedure SkalierenEingetroffen(Sender: TObject; AFaktor: Double);
     procedure ZeilenhoeheEingetroffen(Sender: TObject; AHoehe: Integer);
     procedure SpaltenbreitenEingetroffen(Sender: TObject);
+    function Sprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     { Das VM abonniert fremde Listen und bestellt sich in Destroy wieder ab. }
     procedure AbonniereTitel(AQuelle: TGeschwisterTitelListe);
     procedure AbonniereLeeren(AQuelle: TGeschwisterLeerenListe);
@@ -78,7 +79,6 @@ type
       const AAktuell: AnsiString): AnsiString; static;
     class function Zeile(ANummer: Integer; const AName, AVorname,
       AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString): TGeschwisterZeile; static;
-    class function IstNummerZelle(const AZelle: AnsiString): Boolean; static;
   end;
 
 implementation
@@ -185,6 +185,7 @@ end;
 
 procedure TGeschwisterViewModel.LeerenEingetroffen(Sender: TObject);
 begin
+  SetLength(FZeilenNummern, 0);
   FAktionLeeren.Melden(Sender);
 end;
 
@@ -194,15 +195,26 @@ procedure TGeschwisterViewModel.ZeilenEingetroffen(Sender: TObject;
   AMutter, AGeschwVater, AGeschwMutter: Integer; const AAktuell: AnsiString);
 var
   kennText: AnsiString;
+  i, index: Integer;
 begin
-  { Die Originalregel steht im statischen Kennung: bei vater/mutter wird
-    der tagesaktuelle Kennungswert ueberschrieben, bei S bleibt AAktuell
-    stehen. AAktuell braucht der Host daher nicht zwischen den Zeilen
-    weiterzureichen - das Ergebnis ist identisch zum Original. }
+  if (AZeile <= 0) or (ANummer <= 0) then Exit;
+  for i := 0 to Length(FZeilenNummern) - 1 do
+    if FZeilenNummern[i] = ANummer then Exit;
+  index := Length(FZeilenNummern);
+  SetLength(FZeilenNummern, index + 1);
+  FZeilenNummern[index] := ANummer;
   kennText := Kennung(AArt, AMutter, AGeschwVater, AGeschwMutter, AAktuell);
-  FAktionZeilen.Melden(Self, AZeile,
+  FAktionZeilen.Melden(Self, index + 1,
     Zeile(ANummer, AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr),
     kennText);
+end;
+
+function TGeschwisterViewModel.Sprungnummer(AZeile: Integer;
+  out ANummer: Integer): Boolean;
+begin
+  ANummer := 0;
+  Result := (AZeile >= 0) and (AZeile < Length(FZeilenNummern));
+  if Result then ANummer := FZeilenNummern[AZeile];
 end;
 
 procedure TGeschwisterViewModel.SkalierenEingetroffen(Sender: TObject;
@@ -245,14 +257,14 @@ begin
   begin
     if AArt = 'vater' then
     begin
-      if AGeschwisterVater = AMutter then
+      if AGeschwisterMutter = AMutter then
         Result := 'G'
       else
         Result := 'H';
     end;
     if AArt = 'mutter' then
     begin
-      if AGeschwisterMutter = 0 then
+      if AGeschwisterVater = AMutter then
         Result := 'G'
       else
         Result := 'H';
@@ -279,13 +291,6 @@ begin
     Result.Sterben := '# ' + ABegjahr
   else
     Result.Sterben := '';
-end;
-
-class function TGeschwisterViewModel.IstNummerZelle(
-  const AZelle: AnsiString): Boolean;
-begin
-  { Original StringGrid4DblClick: if s > ' ' then ... }
-  Result := AZelle > ' ';
 end;
 
 end.

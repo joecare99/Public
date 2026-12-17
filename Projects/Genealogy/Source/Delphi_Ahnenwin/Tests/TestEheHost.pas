@@ -159,27 +159,35 @@ procedure TEheHostTests.TestPartnerAuswahlAmBdeDatensatz;
 var
   frame: TEheFrame;
   vorher: Integer;
+  zeilen: TEheZeilen;
 begin
   frame := Form1.EheFrame;
   vorher := DataModule2.tblPersonenNummer.AsInteger;
   try
     Check(DataModule2.tblPersonen.Locate('Nummer', 1, []), 'Person 1 in M12');
+    SetLength(zeilen, 1);
+    Form1.EheZeilenEreignisse.Melden(Form1, zeilen);
     frame.grdPartner.Row := 0;
-    frame.grdPartner.Cells[0, 0] := '   ';
+    frame.grdPartner.Cells[0, 0] := '2';
     frame.cmbWert20.Text := 'Unveraendert';
     frame.grdPartner.OnClick(frame.grdPartner);
     CheckEquals('Unveraendert', frame.cmbWert20.Text, 'keine Auswahl');
-    frame.grdPartner.Cells[0, 0] := '-1';
+    zeilen[0].Nummer := -1;
+    Form1.EheZeilenEreignisse.Melden(Form1, zeilen);
     frame.grdPartner.OnClick(frame.grdPartner);
     CheckEquals('Unveraendert', frame.cmbWert20.Text, 'Partner nicht gefunden');
-    frame.grdPartner.Cells[0, 0] := '     2';
+    zeilen[0].Nummer := 2;
+    Form1.EheZeilenEreignisse.Melden(Form1, zeilen);
+    frame.grdPartner.Cells[0, 0] := 'abweichende Anzeige';
     frame.grdPartner.OnClick(frame.grdPartner);
     CheckEquals(1, DataModule2.tblEhenNummer.AsInteger);
     CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
     CheckEquals(DataModule2.tblEhenHort.AsString, frame.cmbWert20.Text);
     CheckEquals(DataModule2.tblEhenHqu.AsString, frame.cmbWert23.Text);
     Check(DataModule2.tblPersonen.Locate('Nummer', 2, []), 'Person 2 in M12');
-    frame.grdPartner.Cells[0, 0] := '     1';
+    zeilen[0].Nummer := 1;
+    Form1.EheZeilenEreignisse.Melden(Form1, zeilen);
+    frame.grdPartner.Cells[0, 0] := 'abweichende Anzeige';
     Form1.StringGrid3Click(Form1); { Legacy-Einstieg beim Tab-Wechsel }
     CheckEquals(2, DataModule2.tblEhenNummer.AsInteger);
     CheckEquals(1, DataModule2.tblEhenEpnum.AsInteger);

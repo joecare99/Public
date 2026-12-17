@@ -9,10 +9,10 @@ procedure SpitzbasisDruckbefehlAusfuehren(AArt: TSpitzbasisArt);
 implementation
 
 uses
-  SysUtils, Classes, Forms, Controls, Dialogs, StdCtrls, Graphics, QRCtrls,
+  SysUtils, Classes, Forms, Controls, Dialogs, StdCtrls, Graphics,
   AHNGlobals, AHNDatenmodul,
-  AHNHelpers, AHNHauptfenster, AHNZentralerBericht, AHNDruckvorschau,
-  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM;
+  AHNHelpers, AHNHauptfenster, AHNDruckvorschau,
+  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM, AHNInterneBerichtOptionen;
 
 type
   TSpitzbasisDatenPort = class(TInterfacedObject, ISpitzbasisDaten)
@@ -178,10 +178,8 @@ end;
 
 procedure TSpitzbasisAnsichtPort.BereiteBerichtVor(AArt: TSpitzbasisArt);
 begin
-  Form16.ZeigeListenwerkzeuge;
-  Form1.QRDefault;
-  Form15.BereiteSpitzbasisBerichtVor(DataModule2.tblAlphabetListe,
-    gStrWert1, gUntertitel, AArt = sbaBasisAhnen);
+  DruckvorschauForm.ZeigeListenwerkzeuge;
+  DruckvorschauForm.SetzeVorschaustandard;
 end;
 
 procedure TSpitzbasisAnsichtPort.FinalisiereBericht;
@@ -189,7 +187,6 @@ var
   zeilen: TStringList;
   nummer, name: string;
 begin
-  Form15.FinalisiereSpitzbasisBericht;
   zeilen := TStringList.Create;
   try
     DataModule2.tblAlphabetListe.First;
@@ -210,8 +207,9 @@ begin
       ShowMessage('Keine passenden Ahnen gefunden.');
       Exit;
     end;
-    Form16.BereiteListenVorschauVor(gStrWert1, zeilen, gUntertitel, 1);
-    Form16.Show;
+    DruckvorschauForm.BereiteListenVorschauVor(gStrWert1, zeilen, gUntertitel, 1);
+    ZeigeInterneBerichtOptionen(DruckvorschauForm, nil);
+    DruckvorschauForm.Show;
   finally
     zeilen.Free;
   end;

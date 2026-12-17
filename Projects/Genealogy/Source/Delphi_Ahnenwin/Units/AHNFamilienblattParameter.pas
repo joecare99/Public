@@ -13,7 +13,7 @@ unit AHNFamilienblattParameter;
 interface
 
 uses
-  SysUtils, Classes, Buttons, ExtCtrls, StdCtrls, Forms, Controls, Grids, DB, AHNDatenmodul, AHNGlobals, AHNHauptfenster, StrUtils, AHNZentralerBericht, AHNDruckvorschau, QuickRpt;
+  SysUtils, Classes, Buttons, ExtCtrls, StdCtrls, Forms, Controls, Grids, DB, AHNDatenmodul, AHNGlobals, AHNHauptfenster, StrUtils, AHNDruckvorschau;
 
 type
   TForm17 = class(TForm)
@@ -48,9 +48,14 @@ type
     procedure bbtAbbruchClick(Sender: TObject); //005405A0
     procedure gebstvn(AIn: AnsiString; AFlag: Integer); //0053D358, AFlag (ECX): alle 4 Aufrufe übergeben 0, im Body nie gelesen (toter Parameter)
     procedure gebst(AIn: AnsiString); //0053E878
+  private
+    FFamilienblattZeilen: TStringList;
   public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure UebertrageFamilienblattTextzeilen(AQuelle: TDataSet;
-      AFeld: TField; ABericht: TForm15);
+      AFeld: TField; AZiel: TStrings);
+    property FamilienblattZeilen: TStringList read FFamilienblattZeilen;
   end;
 
 var
@@ -60,10 +65,23 @@ implementation
 
 {$R ..\Forms\FamilienblattParameter.DFM}
 
+constructor TForm17.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FFamilienblattZeilen := TStringList.Create;
+end;
+
+destructor TForm17.Destroy;
+begin
+  FFamilienblattZeilen.Free;
+  inherited Destroy;
+end;
+
 procedure TForm17.UebertrageFamilienblattTextzeilen(AQuelle: TDataSet;
-  AFeld: TField; ABericht: TForm15);
+  AFeld: TField; AZiel: TStrings);
 var
   Zeilen: TStringList;
+  i: Integer;
 begin
   Zeilen := TStringList.Create;
   try
@@ -76,10 +94,12 @@ begin
       end;
     except
       { Preserve the prefix already copied by the original loop on read errors. }
-      ABericht.FuegeFamilienblattTextzeilenHinzu(Zeilen);
+      for i := 0 to Zeilen.Count - 1 do
+        AZiel.Add(Zeilen[i]);
       raise;
     end;
-    ABericht.FuegeFamilienblattTextzeilenHinzu(Zeilen);
+    for i := 0 to Zeilen.Count - 1 do
+      AZiel.Add(Zeilen[i]);
   finally
     Zeilen.Free;
   end;
@@ -365,7 +385,7 @@ procedure TForm17.bbtFertigClick(Sender: TObject);
 var
   s1, s2, s3, s4, t, u: AnsiString;  { Sammelpuffer, Temp; s3/s4 neu [ebp-x aj] }
   geschH: AnsiString;                 { Geschlecht Hauptperson [ebp-0C] }
-  n, nrMain, nrPartner, r, k, chI, cm, nAdop: Integer; { Loop-Zaehler/FindKeys }
+  n, nrMain, nrPartner, nrKind, r, k, chI, cm, nAdop: Integer; { Loop-Zaehler/FindKeys }
   kidFlg: Integer;                      { Kind-Fundflag [ebp-2C] }
   row, nrSave: Integer;                 { Kinderschleifen-Index [edi],
                                           gespeicherte Table3-Nummer [ebp-34] }
@@ -717,7 +737,7 @@ begin
 
   { 00541B2E: Ehe-Block nur ausgeben, wenn Grid1 already belegt ist. }
   DataModule2.tblAusgabeZeilen.Open;                   { 00541B36 }
-  if Trim(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 0]) <> '' then
+  if Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(0, nrPartner) then
   begin
     r := Form1.BearbeitenFrame.grdVerbindungen.RowCount;          { 00541B80..96 }
     if r > 0 then                             { 00541B8F: jl 00543FF3 }
@@ -725,11 +745,16 @@ begin
       k := 0;                                  { 00541B99: Zeilenindex }
       while r > 0 do
       begin
+        if not Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(k, nrPartner) then
+        begin
+          Inc(k);
+          Dec(r);
+          Continue;
+        end;
         DataModule2.tblAusgabeZeilen.Append;            { 00541BA2 }
         DataModule2.tblAusgabeZeilenZeile.AsString := '---------------------------'; { 00541BB5 }
         DataModule2.tblAusgabeZeilen.Post;              { 00541BCC }
         Inc(gSachZeilenZaehler);                    { 00541BD2 }
-        nrPartner := StrToInt(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, k]);   { 00541BDF..04 }
         DataModule2.tblEhen2.IndexName := 'num';                   { 00541C14 }
         DataModule2.tblEhen2.FindKey([nrMain]);                    { 00541C30 }
         { << innere Table10-Schleife; wurde in diesem Bereich
@@ -1076,7 +1101,7 @@ begin
         { 00543283: Loop-Join -> Kind(er)-Block }
 
         { 00543289: Ober-Gate Kind(er)-Block: nur bei gefuellter Grid-Zelle (1,0) }
-        if Trim(Form1.BearbeitenFrame.grdKinder.Cells[1,0])<>'' then { 005432B4: je 43FE7 }
+        if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(0, nrKind) then
         begin
           DataModule2.tblAusgabeZeilen.Append;                      { 005432C9 }
           DataModule2.tblAusgabeZeilenZeile.AsString := ' ';        { 005432CE..EB }
@@ -1090,8 +1115,8 @@ begin
             { 00543349: kidFlg := 0 }
             kidFlg := 0;                                   { 0054334C }
             { 0054334C: Grid-Zahl als Table3-Schluessel }
-            if not DataModule2.tblPersonen2.FindKey(
-              [StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row])]) then
+            if not Form1.BearbeitenFrame.KinderSprungdaten.Nummer(row, nrKind) or
+              not DataModule2.tblPersonen2.FindKey([nrKind]) then
               Continue;
             if (geschH='M') and
                (DataModule2.tblPersonen2Vater.AsInteger=nrMain) and
@@ -1128,16 +1153,12 @@ begin
             DataModule2.tblEhen3.Open;
             DataModule2.tblEhen3.IndexName := 'num';        { 00543595..A2 }
             { 005435A7: Zelleninhalt muss > ' ' sein (Quirk: jbe-Zeichenvergleich) }
-            if Form1.BearbeitenFrame.grdKinder.Cells[1,row]<=' ' then
-              Continue;                                    { 005435A7..D7 }
             { 005435DD: Table15.Schluessel suchen, sonst ueberspringen }
-            DataModule2.tblEhen3.FindKey(
-              [StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row])]); { 00543605..21 }
+            if not DataModule2.tblEhen3.FindKey([nrKind]) then Continue;
             { 00543629: jmp 43F9B -> umbedingte while-Schleifesiehe unten }
 
             { 00543F9B: while-Schleife, Bedingung zuerst }
-            while StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row]) =
-              DataModule2.tblEhen3Nummer.AsInteger do          { 00543F9B }
+            while nrKind = DataModule2.tblEhen3Nummer.AsInteger do
             begin
               { 0054362E: Datum komplett zuruecksetzen }
               s3 := '';                                       { 0054362E..31 }
@@ -1280,7 +1301,7 @@ begin
 
         { 00543FF3: Nicht-Ehelichen-Abschnitt: nur bei gefuellter Grid2-Zelle (1,0).
           Die restlichen Zeilen laufen aus dem married-loop heraus weiter. }
-        if Trim(Form1.BearbeitenFrame.grdKinder.Cells[1,0])<>'' then { 00544019: je 4475C }
+        if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(0, nrKind) then
         begin
           { 0054403E: 1. RowCount-Check: RowCount<=0 -> Sprung 4413B }
           if Form1.BearbeitenFrame.grdKinder.RowCount>0 then        { 00544045: jl 4413B; signed-Test }
@@ -1314,8 +1335,8 @@ begin
               if TrimRight(Form1.BearbeitenFrame.grdKinder.Cells[5,row])<>'' then
                 Continue;
               { 0054419B: Table3-Eintrag des Kinds: sonst ueberspringen (je 44752) }
-              if not DataModule2.tblPersonen2.FindKey(
-                [StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row])]) then
+              if not Form1.BearbeitenFrame.KinderSprungdaten.Nummer(row, nrKind) or
+                not DataModule2.tblPersonen2.FindKey([nrKind]) then
                 Continue;                                    { 005441DC..441DE }
               n := n+1;                                      { 005441E4: Kind-Zaehler [ebp-30] }
               { 005441EC..4421D: CatN3(544DBC='        ', IntToStr(n), 544EA4='. ') }
@@ -1346,15 +1367,11 @@ begin
               DataModule2.tblEhen3.Open;
               DataModule2.tblEhen3.IndexName := 'num';        { 005442FC }
               { 00544334: Zelleninhalt muss > ' ' sein (Quirk: jbe-Zeichenvergleich) }
-              if Form1.BearbeitenFrame.grdKinder.Cells[1,row]<=' ' then
-                Continue;                                    { 0054433E: jbe 44752 }
               { 00544344: Table15-Schluessel suchen, sonst ueberspringen }
-              if not DataModule2.tblEhen3.FindKey(
-                [StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row])]) then
+              if not DataModule2.tblEhen3.FindKey([nrKind]) then
                 Continue;                                    { 0054438A: je 44752 }
               { 00544710: Schleifenbedingung - Gleichheit Tabelle/Position }
-            while StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1,row]) =
-              DataModule2.tblEhen3Nummer.AsInteger do          { 00544710: je 44395 }
+            while nrKind = DataModule2.tblEhen3Nummer.AsInteger do
 
             begin                                            { 00544395 }
               s3 := '';                                      { 00544398: @LStrClr [ebp-8] }
@@ -1410,19 +1427,14 @@ begin
         { 0054475C: Abschluss-Leerzeile }
         DataModule2.tblAusgabeZeilen.Append;
         DataModule2.tblAusgabeZeilen.Post;                          { 00544773: TOC+248 }
-        Form1.QRDefault;                                   { 00544780 }
-        Form15.BereiteFamilienblattTextmemoVor(
-          Form1.TextFrame.dbmKommentar.Width,
-          Form1.BearbeitenFrame.memKommentar.Font.Size);
-        { 00544816..44890: Table14-Zeilen in QRMemo1 uebernehmen }
+        DruckvorschauForm.SetzeVorschaustandard;
+        FFamilienblattZeilen.Clear;
         DataModule2.tblAusgabeZeilen.Open;                          { 0054481E }
         UebertrageFamilienblattTextzeilen(DataModule2.tblAusgabeZeilen,
-          DataModule2.tblAusgabeZeilenZeile, Form15);
+          DataModule2.tblAusgabeZeilenZeile, FFamilienblattZeilen);
         DataModule2.tblAusgabeZeilen.Close;                         { 0054489A }
         DataModule2.tblAusgabeZeilen.TableName := 'outp.db';        { 005448AC: TTable.SetTableName }
-        Form15.RichteFamilienblattTextberichtEin(gStrWert1, gUntertitel);
         DataModule2.tblAusgabeZeilen.Open;                          { 005449D5 }
-        Form15.qrpWert1.Page.Columns := 1;                { 00544A56: TQRPage.SetColumns }
 end;  { TForm17.BitBtn1Click - Ende (kein Epilogue uebernommen) }
 
 

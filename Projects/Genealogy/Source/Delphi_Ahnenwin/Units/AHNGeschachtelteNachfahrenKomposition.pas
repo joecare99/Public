@@ -8,7 +8,7 @@ implementation
 
 uses
   SysUtils, Classes, Forms, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
-  AHNZentralerBericht, AHNDruckvorschau,
+  AHNDruckvorschau, AHNInterneBerichtOptionen,
   AHNGeschachtelteNachfahrenVertrag, AHNGeschachtelteNachfahrenDienst,
   AHNGeschachtelteNachfahrenVM;
 
@@ -115,20 +115,18 @@ end;
 procedure TGeschachtelteNachfahrenAnsichtPort.BereiteBerichtVor(
   const ATitel, AUntertitel: string; AZeilen: TStrings);
 begin
-  Form16.ZeigeListenschriftUndWerkzeuge;
-  Form1.QRDefault;
+  DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
+  DruckvorschauForm.SetzeVorschaustandard;
   gStrWert1 := ATitel;
   gUntertitel := AUntertitel;
-  Form16.BereiteListenVorschauVor(ATitel, AZeilen, AUntertitel, 1, True);
+  DruckvorschauForm.BereiteListenVorschauVor(ATitel, AZeilen, AUntertitel, 1, True);
+  ZeigeInterneBerichtOptionen(DruckvorschauForm, nil);
 end;
 
 procedure TGeschachtelteNachfahrenAnsichtPort.FinalisiereBericht(
   const AUntertitel: string);
 begin
-  Form15.qrpWert1.Page.Columns := 1;
-  if AUntertitel <> '' then
-    Form15.qrlWert2.Caption := AUntertitel;
-  Form16.Show;
+  DruckvorschauForm.Show;
 end;
 
 procedure GeschachtelteNachfahrenBefehlAusfuehren;

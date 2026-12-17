@@ -309,7 +309,8 @@ begin
     //(FindKey(Table1, [oldNum]) mit Variant-Temp, Typbyte 0 statt
     //varInteger - Quirk ohne sichtbare Wirkung).
     DataModule2.tblPersonen.FindKey([oldNum]);              //005CD60A
-    //005CD60F-005CD617: Table21.First.
+    // EmptyTable leaves the work table closed; First requires it open.
+    DataModule2.tblFokoHofdaten.Open;
     DataModule2.tblFokoHofdaten.First;                         //005CD617
     //005CD61C-005CD625: Form21.ShowModal (vtbl+E8, Präzedenz
     //Unit1.FOKODateieditieren1Click 005FC6C3).

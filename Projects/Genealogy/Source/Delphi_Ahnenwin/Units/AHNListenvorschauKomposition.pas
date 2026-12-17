@@ -8,21 +8,19 @@ procedure ListenberichtStandardWiederherstellen;
 implementation
 
 uses
-  AHNDatenmodul, AHNZentralerBericht, AHNDruckvorschau,
-  AHNListenvorschauVM;
+  AHNDatenmodul, AHNDruckvorschau;
 
 procedure ListenberichtVorbereiten(const ATitel, AUntertitel: string);
 begin
-  AHNListenvorschauVM.ListenberichtVorbereiten(ATitel, AUntertitel,
-    DataModule2.ListenberichtDatenZurBindung, Form16.ZeigeListenwerkzeuge,
-    Form15.SetzeBerichtstandard, Form16.SetzeVorschaustandard,
-    Form15.RichteListenberichtEin, DataModule2.OeffneListenberichtDaten);
+  DataModule2.tblAusgabeZeilen.Close;
+  DruckvorschauForm.ZeigeListenwerkzeuge;
+  DruckvorschauForm.SetzeVorschaustandard;
+  DataModule2.OeffneListenberichtDaten;
 end;
 
 procedure ListenberichtStandardWiederherstellen;
 begin
-  AHNListenvorschauVM.ListenberichtStandardWiederherstellen(
-    Form15.SetzeBerichtstandard, Form16.SetzeVorschaustandard);
+  DruckvorschauForm.SetzeVorschaustandard;
 end;
 
 end.

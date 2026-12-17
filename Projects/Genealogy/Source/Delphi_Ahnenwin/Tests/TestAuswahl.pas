@@ -196,12 +196,14 @@ begin
   dataset := TClientDataSet.Create(nil);
   try
     dataset.FieldDefs.Add('Nummer', ftInteger, 0, False);
+    dataset.FieldDefs.Add('AnderesFeld', ftString, 20, False);
     dataset.CreateDataSet;
-    dataset.AppendRecord([42]);
+    dataset.AppendRecord([42, 'kein Schluessel']);
     FFrame.BindeDaten(dataset);
+    FFrame.dbgPersonen.Columns[0].FieldName := 'AnderesFeld';
     FFrame.GridDblClick(FFrame.dbgPersonen);
     CheckEquals(1, FNummerRufe, 'Doppelklick ruft den Fachvertrag');
-    CheckEquals(42, FNummer, 'Doppelklick uebergibt die Grid-Nummer');
+    CheckEquals(42, FNummer, 'Doppelklick uebergibt die Dataset-Nummer');
     key := Ord('C');
     FFrame.GridKeyDown(FFrame.dbgPersonen, key, []);
     CheckEquals(1, FBuchstabenRufe, 'Buchstabennavigation ruft den Fachvertrag');
@@ -210,6 +212,7 @@ begin
     FFrame.GridKeyDown(FFrame.dbgPersonen, key, []);
     CheckEquals(2, FNummerRufe, 'Enter uebernimmt dieselbe Grid-Nummer');
   finally
+    FFrame.dbgPersonen.Columns[0].FieldName := 'Nummer';
     FFrame.BindeDaten(nil);
     dataset.Free;
   end;

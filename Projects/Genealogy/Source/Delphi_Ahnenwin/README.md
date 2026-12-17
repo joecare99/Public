@@ -16,8 +16,8 @@ Delphi_Ahnenwin\
   Units\                    Unit1 .. Unit40, Unit2 (data module), AHNGlobals
   Forms\                    the original DFM resources
   ViewModels\               view-model units moved out of Units (starting with AHNTextVM)
-  Compat\QuickReport\       QuickReport compatibility layer
   Compat\WPPDF\             WPPDFDelphi compatibility layer
+  Compat\fpPDF\             PDF implementation
   tools\                    the reconstruction tool chain
   docs\                     cross reference and reconstruction evidence
   build\                    compiler output
@@ -27,13 +27,17 @@ Delphi_Ahnenwin\
 
 ```cmd
 build.cmd                    full rebuild
-build.cmd -unit 15           compile one unit
+build.cmd -unit 16           compile one unit
 build.cmd -clean             remove the build output
 ```
 
+The build places `AHNWIN51.exe` in `build` and compiled units in
+`build\units`. Test and stream-check builds use the same unit directory;
+golden-test units are kept separately in `build\golden\units`.
+
 The build uses
 `C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE` and the unit search path
-`Units; ViewModels; Forms; Compat\QuickReport; Compat\WPPDF; build; <Delphi lib>`.
+`Units; ViewModels; Forms; Compat\WPPDF; Compat\fpPDF; build\units; <Delphi lib>`.
 
 `build.cmd` writes `build\AHNWIN51.ini` after a successful build:
 
@@ -252,28 +256,14 @@ components in the streaming order.
 
 ## The compatibility layers
 
-`Compat\QuickReport` and `Compat\WPPDF` replace two third-party libraries
-that are not available in this environment:
+`Compat\WPPDF` supplies the compatibility surface used by the current
+resources; `Compat\fpPDF` supplies PDF output. Print and PDF previews use
+`TDruckvorschauForm`; HTML remains separate.
 
-* **QuickReport 3.x** — `C:\copy\delphi\RAD Studio\3.0\lib` contains
-  `QuickRpt.dcu`, but neither the DCUs nor the sources of `QRCtrls`,
-  `QRExpr` and `QRPrntr` exist, and the IDR decompilation of those units
-  is too damaged to be used as a source (`QRExpr` alone has 191 unresolved
-  method signatures). The compatibility layer therefore reproduces the
-  public surface that the AHNENWIN resources and the reconstructed units
-  actually use. Where the original streams a value in a non-standard way,
-  the mechanism of the original was reproduced: the original QuickReport
-  registers the page values through
-  `Filer.DefineProperty('Values', ReadValues, WriteValues, True)`
-  (`TQRPage.ReadValues` at `$0051572C` in the decompilation), and so does
-  the compatibility layer — Delphi 9 rejects a published array property.
-* **WPPDFDelphi 5.0** — likewise unavailable; the compatibility layer
-  reproduces the type surface that `Forms/Form13.dfm` and
-  `Forms/Form16.dfm` stream.
-
-Neither layer renders or prints anything. Every report that the
-reconstruction actually produces goes through the plain-text / HTML export
-of `Unit16.Speichernunter1Click`.
+The former QuickReport compatibility stubs, report units, forms and snapshots
+of the legacy test units are archived under `old`. This directory is not
+required by the application, active tests or diagnostic builds and need not
+be included in the repository. The stubs were not a rendering implementation.
 
 > `Source\Projects_AhnenWin\Unit16.Speichernunter1Click.pas` already holds a
 > hand-translated version of that export routine. It is part of the source

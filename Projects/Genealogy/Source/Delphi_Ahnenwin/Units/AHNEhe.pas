@@ -182,13 +182,12 @@ end;
 
 procedure TEheFrame.grdPartnerClick(Sender: TObject);
 var
-  nummer: string;
+  nummer: Integer;
 begin
-  if FEheAktionen = nil then
+  if (FEheAktionen = nil) or (FVM = nil) then
     Exit;
-  nummer := grdPartner.Cells[0, grdPartner.Row];
-  if Trim(nummer) <> '' then
-    FEheAktionen.VerbindungAuswaehlen(StrToInt(nummer));
+  if FVM.Sprungnummer(grdPartner.Row, nummer) then
+    FEheAktionen.VerbindungAuswaehlen(nummer);
 end;
 
 procedure TEheFrame.HjahrExit(Sender: TObject);

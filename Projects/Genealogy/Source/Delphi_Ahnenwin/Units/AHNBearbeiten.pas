@@ -87,14 +87,22 @@ type
     btnWert1: TButton; //9C8
   private
     FListenSchliessen: TSpeedButton;
+    FListenSprungdaten: TPersonenSprungdaten;
+    FVerbindungsSprungdaten: TPersonenSprungdaten;
+    FKinderSprungdaten: TPersonenSprungdaten;
+    FElternSprungdaten: TPersonenSprungdaten;
     procedure ListenSchliessenClick(Sender: TObject);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
       ABeschreibung: string);
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure VerwerfeListenSprungdaten;
     procedure SetzeListenSprungnummer(AZeile, ANummer: Integer);
     function ListenSprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
+    property VerbindungsSprungdaten: TPersonenSprungdaten read FVerbindungsSprungdaten;
+    property KinderSprungdaten: TPersonenSprungdaten read FKinderSprungdaten;
+    property ElternSprungdaten: TPersonenSprungdaten read FElternSprungdaten;
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BereitePersonenlistenRasterVor;
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
@@ -118,6 +126,10 @@ implementation
 constructor TBearbeitenFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FListenSprungdaten := TPersonenSprungdaten.Create;
+  FVerbindungsSprungdaten := TPersonenSprungdaten.Create;
+  FKinderSprungdaten := TPersonenSprungdaten.Create;
+  FElternSprungdaten := TPersonenSprungdaten.Create;
   FListenSchliessen := TSpeedButton.Create(Self);
   FListenSchliessen.Parent := grdListe;
   FListenSchliessen.SetBounds(grdListe.ClientWidth - 24, 0, 24, 22);
@@ -128,34 +140,34 @@ begin
   FListenSchliessen.OnClick := ListenSchliessenClick;
 end;
 
+destructor TBearbeitenFrame.Destroy;
+begin
+  FElternSprungdaten.Free;
+  FKinderSprungdaten.Free;
+  FVerbindungsSprungdaten.Free;
+  FListenSprungdaten.Free;
+  inherited Destroy;
+end;
+
 procedure TBearbeitenFrame.ListenSchliessenClick(Sender: TObject);
 begin
   grdListe.Visible := False;
 end;
 
 procedure TBearbeitenFrame.VerwerfeListenSprungdaten;
-var
-  i: Integer;
 begin
-  for i := 0 to grdListe.RowCount - 1 do
-    grdListe.Objects[0, i] := nil;
+  FListenSprungdaten.Leeren;
 end;
 
 procedure TBearbeitenFrame.SetzeListenSprungnummer(AZeile, ANummer: Integer);
 begin
-  if ANummer <= 0 then ANummer := 0;
-  { Delphi-Win32: Objects speichert hier nur den Zahlenwert, kein besessenes Objekt. }
-  grdListe.Objects[0, AZeile] := TObject(ANummer);
+  FListenSprungdaten.Setze(AZeile, ANummer);
 end;
 
 function TBearbeitenFrame.ListenSprungnummer(AZeile: Integer;
   out ANummer: Integer): Boolean;
 begin
-  ANummer := 0;
-  Result := False;
-  if (AZeile < 0) or (AZeile >= grdListe.RowCount) then Exit;
-  ANummer := Integer(grdListe.Objects[0, AZeile]);
-  Result := ANummer > 0;
+  Result := FListenSprungdaten.Nummer(AZeile, ANummer);
 end;
 
 procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);

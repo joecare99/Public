@@ -8,8 +8,9 @@ implementation
 
 uses
   SysUtils, Dialogs, Graphics, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
-  AHNFamilienblattParameter, AHNZentralerBericht, AHNDruckvorschau,
-  AHNFamilienblattDruckDienst, AHNFamilienblattDruckVM;
+  AHNFamilienblattParameter, AHNDruckvorschau,
+  AHNFamilienblattDruckDienst, AHNFamilienblattDruckVM,
+  AHNInterneBerichtOptionen;
 
 type
   TFamilienblattDruckDatenPort = class(TInterfacedObject,
@@ -23,6 +24,7 @@ type
     IFamilienblattDruckAnsicht)
   private
     FPersonenbild: TPicture;
+    FSchrift: TFont;
   public
     constructor Create;
     destructor Destroy; override;
@@ -42,11 +44,13 @@ constructor TFamilienblattDruckAnsichtPort.Create;
 begin
   inherited Create;
   FPersonenbild := TPicture.Create;
+  FSchrift := TFont.Create;
 end;
 
 destructor TFamilienblattDruckAnsichtPort.Destroy;
 begin
   FPersonenbild.Free;
+  FSchrift.Free;
   inherited Destroy;
 end;
 
@@ -102,24 +106,26 @@ end;
 
 procedure TFamilienblattDruckAnsichtPort.BereiteBerichtVor;
 begin
-  Form15.BereiteFamilienblattVor(gStrWert1, gUntertitel);
+  FSchrift.Assign(DruckvorschauForm.VorschauSchrift);
+  FSchrift.Size := Form1.BearbeitenFrame.memKommentar.Font.Size;
 end;
 
 procedure TFamilienblattDruckAnsichtPort.BereiteVorschauVor;
 begin
-  Form16.BereiteFamilienblattVorschauVor;
-  Form16.Show;
+  DruckvorschauForm.BereiteFamilienblattVorschauVor(gStrWert1,
+    gUntertitel, Form17.FamilienblattZeilen, FSchrift, FPersonenbild.Graphic);
+  ZeigeInterneBerichtOptionen(DruckvorschauForm, Form1.Familienblatt2Click);
+  DruckvorschauForm.Show;
 end;
 
 procedure TFamilienblattDruckAnsichtPort.FinalisiereBerichtlayout;
 begin
-  Form15.FinalisiereFamilienblattLayout(Form1.BearbeitenFrame.memKommentar.Width);
 end;
 
 procedure TFamilienblattDruckAnsichtPort.LadeBilder;
 begin
-  if Form17.chkBilder.Checked then
-    Form15.SetzeFamilienblattHauptbild(FPersonenbild.Graphic);
+  if not Form17.chkBilder.Checked then
+    FPersonenbild.Assign(nil);
 end;
 
 procedure FamilienblattDruckbefehlAusfuehren;

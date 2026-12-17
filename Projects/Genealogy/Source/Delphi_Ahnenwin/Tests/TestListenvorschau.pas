@@ -4,9 +4,11 @@ interface
 
 implementation
 
-uses SysUtils, Classes, DB, DBClient, Graphics, TestFramework, AHNListenvorschauDienst,
-  AHNZentralerBericht, AHNDruckvorschau, AHNFokoBericht, AHNFokoBearbeiten,
-  AHNFamilienblattParameter, AHNGlobals;
+uses Windows, SysUtils, Classes, DB, DBClient, Graphics, Controls, ExtCtrls, StdCtrls, Forms,
+  TestFramework, AHNListenvorschauDienst, AHNInterneBerichtOptionen,
+  AHNDruckvorschau, AHNFokoBearbeiten,
+  AHNFamilienblattParameter, AHNGlobals, AHNOrtslisteVorschauAusgabe,
+  AHNTinyTafelVorschau, AHNImportExport, AHNAusgabezeilenVorschau;
 
 type
   TListenvorschauTests = class(TTestCase)
@@ -16,6 +18,15 @@ type
     FBindungFehlschlaegt: Boolean;
     FAusgabeVorEnde: Boolean;
     FAusgabeAenderungen: Integer;
+    FAuswahlAufrufe: Integer;
+    FAktuelleVorschau: TDruckvorschauForm;
+    FAusgabeAufrufe: Integer;
+    FFokoTimer: TTimer;
+    FFokoEditor: TForm21;
+    FFokoPhase: Integer;
+    FFokoVorschauSichtbar: Boolean;
+    FFokoFehler: string;
+    FAlteAusgabe, FNeueAusgabe: TVorschauAusgabeeinstellungen;
     function DatenZurBindung: TDataSet;
     procedure Werkzeuge;
     procedure BerichtStandard;
@@ -27,34 +38,38 @@ type
     procedure FehlerBeiZweiterZeile(Sender: TDataSet);
     procedure BeobachteTextausgabe(Sender: TObject);
     procedure FehlerBeiZweiterTextausgabe(Sender: TObject);
+    procedure ZurAuswahl(Sender: TObject);
+    procedure AusgabeGeaendert(
+      const AAlt, ANeu: TVorschauAusgabeeinstellungen);
+    procedure FokoTimer(Sender: TObject);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
   published
     procedure TestSchliessenBindenOeffnenInLegacyReihenfolge;
     procedure TestBindefehlerOeffnetDatenNicht;
-    procedure TestUebersichtsschriftUndBandhoehen;
-    procedure TestFokoDruckBeschriftetBericht;
-    procedure TestOFBBerichtskopfUndDatenbindung;
-    procedure TestOFBDatenbindungMitFesterTextgroesse;
-    procedure TestRegisterdatenbindungVorDatenoeffnung;
-    procedure TestRegisterlayoutVarianten;
-    procedure TestNachfahrenlistenMemoVorDatenzugriff;
-    procedure TestNachfahrenlistenLayoutUndUntertitel;
-    procedure TestVorfahrenlistenLayoutUndUntertitel;
+    procedure TestFokoDruckOeffnetModaleVorschau;
+    procedure TestDruckerpapierPrueftFormatUndAusrichtung;
+    procedure TestDruckenOhneVorschauMeldetFehler;
+    procedure TestOFBVorschauUebernimmtZeilenUndErhaeltPosition;
+    procedure TestOFBVorschauLeereDatenUndBearbeitungszustand;
     procedure TestListenschriftUndWerkzeuge;
     procedure TestFamilienblattVorschauwerkzeuge;
+    procedure TestGeneratoroptionenUndWechsel;
+    procedure TestAusgabeMeldetAenderungAnGenerator;
+    procedure TestGrafikVorschauUndPDF;
+    procedure TestOrtslistenGeneratorPasstSpaltenAn;
+    procedure TestAusgabeNachSchliessenZurueckgesetzt;
     procedure TestVorfahrenlistenVorschauwerkzeuge;
     procedure TestVorfahrenlisteVorschauMitTitelUndMehrerenSeiten;
-    procedure TestMehrfacheintraegeBericht;
-    procedure TestTinyTafelBericht;
+    procedure TestMehrfacheintraegeVorschauUebernimmtDaten;
+    procedure TestAusgabezeilenVorschauBeiLeerenDaten;
+    procedure TestTinyTafelVorschauAusgabezeilen;
     procedure TestTinyTafelVorschauwerkzeuge;
-    procedure TestFamilienblattTextmemoVorDatenzugriff;
     procedure TestFamilienblattTextzeilen;
     procedure TestFamilienblattTextzeilenLesefehler;
     procedure TestFamilienblattTextzeilenAusgabefehler;
     procedure TestFamilienblattAusgabeNachEinlesen;
-    procedure TestFamilienblattTextbericht;
   end;
 
 procedure TListenvorschauTests.SetUp;
@@ -115,6 +130,365 @@ begin
     DatenOeffnen);
 end;
 
+procedure TListenvorschauTests.ZurAuswahl(Sender: TObject);
+begin
+  Inc(FAuswahlAufrufe);
+  ZeigeInterneBerichtOptionen(FAktuelleVorschau, nil);
+end;
+
+procedure TListenvorschauTests.AusgabeGeaendert(
+  const AAlt, ANeu: TVorschauAusgabeeinstellungen);
+begin
+  Inc(FAusgabeAufrufe);
+  FAlteAusgabe := AAlt;
+  FNeueAusgabe := ANeu;
+end;
+
+procedure TListenvorschauTests.TestGrafikVorschauUndPDF;
+var
+  Vorschau: TDruckvorschauForm;
+  Grafik: TMetafile;
+  Zeichenflaeche: TMetafileCanvas;
+  Bild: TImage;
+  Foto: TBitmap;
+  PDF: TStringList;
+  Pfad: string;
+  Name: array[0..MAX_PATH] of Char;
+  Fehler: Boolean;
+  Aktion: TCloseAction;
+begin
+  Vorschau := TDruckvorschauForm.Create(nil);
+  Grafik := TMetafile.Create;
+  Foto := TBitmap.Create;
+  PDF := TStringList.Create;
+  if GetTempFileName(PChar(GetEnvironmentVariable('TEMP')), 'agv', 0,
+    Name) = 0 then
+    RaiseLastOSError;
+  Pfad := Name;
+  try
+    Grafik.Width := 500;
+    Grafik.Height := 200;
+    Vorschau.sbtWert3.Visible := True;
+    Foto.Width := 20;
+    Foto.Height := 20;
+    Foto.Canvas.Brush.Color := clRed;
+    Foto.Canvas.FillRect(Rect(0, 0, 20, 20));
+    Zeichenflaeche := TMetafileCanvas.Create(Grafik, 0);
+    try
+      Zeichenflaeche.TextOut(20, 20, 'GRAFIKTEST');
+      Zeichenflaeche.MoveTo(20, 50);
+      Zeichenflaeche.LineTo(350, 50);
+      Zeichenflaeche.StretchDraw(Rect(100, 60, 140, 100), Foto);
+    finally
+      Zeichenflaeche.Free;
+    end;
+    Vorschau.BereiteGrafikVorschauVor(Grafik, 'Grafiktest');
+    Grafik.Free;
+    Grafik := nil;
+    CheckEquals(1, Vorschau.FamilienblattSeitenzahl);
+    Bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
+    CheckEquals(1123, Bild.Picture.Bitmap.Width);
+    CheckEquals(794, Bild.Picture.Bitmap.Height);
+    Vorschau.hoch1.Click;
+    CheckEquals(794, Bild.Picture.Bitmap.Width);
+    CheckEquals(1123, Bild.Picture.Bitmap.Height);
+    Vorschau.ExportiereFamilienblattPDF(Pfad);
+    PDF.LoadFromFile(Pfad);
+    Check(Pos('GRAFIKTEST', PDF.Text) > 0, 'Grafiktext im PDF');
+    Check(Pos('/Subtype /Image', PDF.Text) > 0, 'Grafikbild im PDF');
+    Check(Pos('/MediaBox [0 0 596 842]', PDF.Text) > 0,
+      'PDF verwendet das gewaehlte Hochformat');
+    Vorschau.SetzeVorschauPapierformat(True);
+    CheckEquals(1123, Bild.Picture.Bitmap.Width);
+    CheckEquals(1587, Bild.Picture.Bitmap.Height);
+    Vorschau.ExportiereFamilienblattPDF(Pfad);
+    PDF.LoadFromFile(Pfad);
+    Check(Pos('/MediaBox [0 0 842 1190]', PDF.Text) > 0,
+      'Grafik-PDF verwendet A3');
+    Grafik := TMetafile.Create;
+    Fehler := False;
+    try
+      Vorschau.BereiteGrafikVorschauVor(Grafik, 'Leer');
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Leere Grafik wird abgewiesen');
+    Vorschau.ExportiereFamilienblattPDF(Pfad);
+    PDF.LoadFromFile(Pfad);
+    Check(Pos('GRAFIKTEST', PDF.Text) > 0,
+      'Fehlerhafte Grafik laesst bestehende Vorschau unveraendert');
+    Aktion := caHide;
+    Vorschau.FormClose(nil, Aktion);
+    Check(Vorschau.sbtWert3.Visible,
+      'Textwerkzeug wird nach der Grafikvorschau wiederhergestellt');
+  finally
+    if FileExists(Pfad) then DeleteFile(Pfad);
+    PDF.Free;
+    Foto.Free;
+    Grafik.Free;
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestAusgabeMeldetAenderungAnGenerator;
+var
+  Vorschau: TDruckvorschauForm;
+  Zeilen: TStringList;
+  Optionen: TPanel;
+  Bild: TImage;
+begin
+  Vorschau := TDruckvorschauForm.Create(nil);
+  Zeilen := TStringList.Create;
+  try
+    Zeilen.Add('Synthetische Zeile');
+    Vorschau.BereiteListenVorschauVor('Liste', Zeilen, '', 2);
+    Check(Vorschau.Optionen1.Visible and Vorschau.Optionen1.Enabled);
+    Check(Vorschau.Seitenausrichtung1.Visible);
+    Check(Vorschau.hoch1.Checked and not Vorschau.quer1.Checked);
+    Optionen := TPanel.Create(Vorschau);
+    Optionen.Parent := Vorschau.GeneratorOptionenHost;
+    Vorschau.SetzeGeneratorOptionen(Optionen);
+    FAusgabeAufrufe := 0;
+    Vorschau.OnAusgabeeinstellungenGeaendert := AusgabeGeaendert;
+    Bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
+    Vorschau.btnA3Click(nil);
+    CheckEquals(1, FAusgabeAufrufe);
+    Check(not FAlteAusgabe.A3 and FNeueAusgabe.A3);
+    Check(not FNeueAusgabe.Querformat);
+    CheckEquals(2, Vorschau.ListenSpalten);
+    CheckEquals(1123, Bild.Picture.Bitmap.Width);
+    Vorschau.quer1.Click;
+    CheckEquals(2, FAusgabeAufrufe);
+    Check(Vorschau.quer1.Checked and not Vorschau.hoch1.Checked);
+    Check(FAlteAusgabe.A3 and FNeueAusgabe.A3);
+    Check(not FAlteAusgabe.Querformat and FNeueAusgabe.Querformat);
+    CheckEquals(1587, Bild.Picture.Bitmap.Width);
+    Vorschau.EntferneGeneratorOptionen;
+    Vorschau.hoch1.Click;
+    Check(Vorschau.hoch1.Checked and not Vorschau.quer1.Checked);
+    CheckEquals(2, FAusgabeAufrufe);
+  finally
+    Zeilen.Free;
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestOrtslistenGeneratorPasstSpaltenAn;
+var
+  Vorschau: TDruckvorschauForm;
+  Zeilen: TStringList;
+  AusgabeGeaendert: TAusgabeeinstellungenGeaendert;
+begin
+  Vorschau := TDruckvorschauForm.Create(nil);
+  Zeilen := TStringList.Create;
+  try
+    Zeilen.Add('Synthetische Zeile');
+    Vorschau.BereiteListenVorschauVor('Ortsliste', Zeilen, '', 2);
+    KonfiguriereOrtslistenVorschau(Vorschau, 2, AusgabeGeaendert);
+    ZeigeInterneBerichtOptionen(Vorschau, nil, AusgabeGeaendert);
+    Vorschau.btnA3Click(nil);
+    CheckEquals(3, Vorschau.ListenSpalten);
+    Vorschau.btnA3Click(nil);
+    CheckEquals(2, Vorschau.ListenSpalten);
+
+    Vorschau.SetzeListenSpaltenFuerLayout(3);
+    Vorschau.btnA3Click(nil);
+    CheckEquals(4, Vorschau.ListenSpalten);
+    Vorschau.btnA3Click(nil);
+    CheckEquals(3, Vorschau.ListenSpalten);
+  finally
+    Zeilen.Free;
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestAusgabeNachSchliessenZurueckgesetzt;
+var
+  Vorschau: TDruckvorschauForm;
+  Zeilen: TStringList;
+  Bild: TImage;
+  Aktion: TCloseAction;
+  AlterFilter, AlteSeiten: Integer;
+  AlterModus: string;
+begin
+  AlterFilter := gJahresFilter;
+  AlteSeiten := gSeitenZahl;
+  AlterModus := gModus;
+  Vorschau := TDruckvorschauForm.Create(nil);
+  Zeilen := TStringList.Create;
+  try
+    gJahresFilter := 0;
+    Zeilen.Add('Synthetische Zeile');
+    Vorschau.BereiteListenVorschauVor('Liste', Zeilen, '', 3);
+    ZeigeInterneBerichtOptionen(Vorschau, nil);
+    Vorschau.btnA3Click(nil);
+    Vorschau.SetzeVorschauAusrichtung(True);
+    Aktion := caHide;
+    Vorschau.FormClose(nil, Aktion);
+    Vorschau.BereiteListenVorschauVor('Neue Liste', Zeilen, '', 3);
+    Bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
+    CheckEquals(794, Bild.Picture.Bitmap.Width);
+    CheckEquals(1123, Bild.Picture.Bitmap.Height);
+    CheckEquals(3, Vorschau.ListenSpalten);
+    CheckEquals('A 3', Vorschau.btnA3.Caption);
+  finally
+    Zeilen.Free;
+    Vorschau.Free;
+    gJahresFilter := AlterFilter;
+    gSeitenZahl := AlteSeiten;
+    gModus := AlterModus;
+  end;
+end;
+
+procedure TListenvorschauTests.TestGeneratoroptionenUndWechsel;
+const
+  Stringfelder: array[0..13] of string =
+    ('name', 'gebtag', 'gebmonat', 'gebjahr', 'gebort', 'sttag',
+     'stmonat', 'stjahr', 'stort', 'htag', 'hmonat', 'hjahr', 'hort',
+     'hname');
+var
+  Vorschau: TDruckvorschauForm;
+  SuchDaten: TClientDataSet;
+  Zeilen: TStringList;
+  Optionen: TComponent;
+  Auswahl, Format: TButton;
+  EigeneOptionen, FremdeOptionen: TPanel;
+  AlteHoehe, Grenze, AlterZoom, AlteSeiten: Integer;
+  Abgewiesen: Boolean;
+  i: Integer;
+begin
+  Vorschau := TDruckvorschauForm.Create(nil);
+  Zeilen := TStringList.Create;
+  try
+    FAktuelleVorschau := Vorschau;
+    FAuswahlAufrufe := 0;
+    Zeilen.Add('Synthetische Zeile');
+    Vorschau.BereiteListenVorschauVor('Liste', Zeilen, '', 3);
+    AlteHoehe := Vorschau.panWert2.Height;
+    AlterZoom := Vorschau.VorschauZoom;
+    AlteSeiten := Vorschau.FamilienblattSeitenzahl;
+    ZeigeInterneBerichtOptionen(Vorschau, ZurAuswahl);
+    Optionen := Vorschau.FindComponent('InterneBerichtOptionen');
+    Check(Optionen is TPanel);
+    Check(TPanel(Optionen).Parent = Vorschau.GeneratorOptionenHost);
+    Check(Vorschau.GeneratorOptionenHost.Visible);
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    Check(Vorschau.GeneratorOptionenHost.Left >=
+      Vorschau.sbtWert1.Left + Vorschau.sbtWert1.Width);
+    Check(Vorschau.GeneratorOptionenHost.Left +
+      Vorschau.GeneratorOptionenHost.Width <= Vorschau.panWert2.ClientWidth);
+    CheckEquals('Zoom (%)', Vorschau.lblZoom.Caption);
+    Check(Vorschau.lblZoom.Top + Vorschau.lblZoom.Height <= Vorschau.SpinEdit1.Top);
+    CheckEquals(Vorschau.SpinEdit1.Left, Vorschau.lblZoom.Left);
+    Auswahl := Optionen.FindComponent('GeneratorAuswahl') as TButton;
+    Grenze := Vorschau.sbtWert1.Left + Vorschau.sbtWert1.Width + 8 +
+      TPanel(Optionen).Constraints.MinWidth + 4 +
+      Vorschau.panWert2.Width - Vorschau.panWert2.ClientWidth;
+    Vorschau.ClientWidth := Grenze - 1;
+    CheckEquals(AlteHoehe + 36, Vorschau.panWert2.Height);
+    Vorschau.ClientWidth := Grenze;
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    Vorschau.ClientWidth := 600;
+    CheckEquals(AlteHoehe + 36, Vorschau.panWert2.Height);
+    CheckEquals(0, Vorschau.GeneratorOptionenHost.Left);
+    Check(Vorschau.GeneratorOptionenHost.Top >=
+      Vorschau.sbtWert1.Top + Vorschau.sbtWert1.Height);
+    Check(Auswahl.Left + Auswahl.Width <= TPanel(Optionen).ClientWidth);
+    CheckEquals(Vorschau.panWert2.Height, Vorschau.shpWert1.Top);
+    CheckEquals(AlterZoom, Vorschau.VorschauZoom);
+    CheckEquals(AlteSeiten, Vorschau.FamilienblattSeitenzahl);
+    Vorschau.ClientWidth := 900;
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    Check(Vorschau.GeneratorOptionenHost.Left >=
+      Vorschau.sbtWert1.Left + Vorschau.sbtWert1.Width);
+    CheckEquals(Vorschau.panWert2.Height, Vorschau.shpWert1.Top);
+    Check(not Vorschau.btnA.Visible and Vorschau.btnA3.Visible);
+    Check(Vorschau.sbtWert2.Parent = Vorschau.panWert2);
+    Format := Vorschau.btnA3;
+    Check(Format.Parent = Vorschau.panWert2);
+    Check(Auswahl.Visible);
+    Vorschau.SetzeVorschauAusrichtung(True);
+    CheckEquals(3, Vorschau.ListenSpalten);
+    Format.Click;
+    CheckEquals(3, Vorschau.ListenSpalten);
+    CheckEquals('A 4', Vorschau.btnA3.Caption);
+    Format.Click;
+    CheckEquals(3, Vorschau.ListenSpalten);
+    CheckEquals('A 3', Vorschau.btnA3.Caption);
+    Vorschau.SetzeListenSpaltenFuerLayout(2);
+    Format.Click;
+    CheckEquals(2, Vorschau.ListenSpalten);
+    Format.Click;
+    CheckEquals(2, Vorschau.ListenSpalten);
+    Vorschau.SetzeListenSpaltenFuerLayout(1);
+    Format.Click;
+    CheckEquals(1, Vorschau.ListenSpalten);
+    Format.Click;
+    CheckEquals(1, Vorschau.ListenSpalten);
+    Auswahl.Click;
+    CheckEquals(1, FAuswahlAufrufe);
+    Check(not Auswahl.Visible);
+    Check(Optionen = Vorschau.FindComponent('InterneBerichtOptionen'));
+    Vorschau.ClientWidth := 700;
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    ZeigeInterneBerichtOptionen(Vorschau, ZurAuswahl);
+    CheckEquals(AlteHoehe + 36, Vorschau.panWert2.Height);
+    Check(Auswahl.Visible);
+    ZeigeInterneBerichtOptionen(Vorschau, nil);
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    Check(not Auswahl.Visible);
+    SuchDaten := TClientDataSet.Create(nil);
+    try
+      SuchDaten.FieldDefs.Add('nummer', ftInteger);
+      for i := Low(Stringfelder) to High(Stringfelder) do
+        SuchDaten.FieldDefs.Add(Stringfelder[i], ftString, 64);
+      SuchDaten.CreateDataSet;
+      SuchDaten.Append;
+      SuchDaten.FieldByName('nummer').AsInteger := 1;
+      SuchDaten.FieldByName('name').AsString := 'Globaler Treffer';
+      SuchDaten.Post;
+      Vorschau.BereiteGlobaleSucheVorschauVor(SuchDaten, 'Globale Suche',
+        'Nr.       Name geb.am in ...');
+    finally
+      SuchDaten.Free;
+    end;
+    Check(not Vorschau.GeneratorOptionenHost.Visible);
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    Check(not Vorschau.btnA.Visible and Vorschau.btnA3.Visible);
+    Check(Vorschau.FamilienblattVorschauAktiv);
+    Check(Vorschau.FamilienblattSeitenzahl > 0);
+    ZeigeInterneBerichtOptionen(Vorschau, nil);
+    Check(not Auswahl.Visible);
+    EigeneOptionen := TPanel.Create(Vorschau);
+    EigeneOptionen.Parent := Vorschau.GeneratorOptionenHost;
+    Vorschau.SetzeGeneratorOptionen(EigeneOptionen);
+    Check(EigeneOptionen.Visible);
+    Check(not TPanel(Optionen).Visible);
+    FremdeOptionen := TPanel.Create(nil);
+    try
+      FremdeOptionen.Parent := Vorschau.GeneratorOptionenHost;
+      Abgewiesen := False;
+      try
+        Vorschau.SetzeGeneratorOptionen(FremdeOptionen);
+      except
+        on E: Exception do
+          Abgewiesen := True;
+      end;
+      Check(Abgewiesen);
+      Check(EigeneOptionen.Visible);
+    finally
+      FremdeOptionen.Free;
+    end;
+    Vorschau.EntferneGeneratorOptionen;
+    CheckEquals(AlteHoehe, Vorschau.panWert2.Height);
+    Check(not EigeneOptionen.Visible);
+  finally
+    FAktuelleVorschau := nil;
+    Zeilen.Free;
+    Vorschau.Free;
+  end;
+end;
+
 procedure TListenvorschauTests.TestSchliessenBindenOeffnenInLegacyReihenfolge;
 begin
   Vorbereiten;
@@ -139,367 +513,296 @@ begin
   Fail('Der Dienst muss den Bindefehler weitergeben');
 end;
 
-procedure TListenvorschauTests.TestUebersichtsschriftUndBandhoehen;
-var
-  Bericht: TForm15;
-  Schrift: TFont;
+procedure TListenvorschauTests.FokoTimer(Sender: TObject);
 begin
-  Bericht := TForm15.Create(nil);
-  try
-    Schrift := TFont.Create;
+  if FFokoPhase = 0 then
+  begin
+    FFokoPhase := 1;
     try
-      Schrift.Name := 'Arial';
-      Schrift.Size := 14;
-      Schrift.Style := [fsBold, fsItalic];
-      Bericht.qrbWert1.Height := 80;
-      Bericht.SetzeUebersichtsschrift(Schrift);
-      CheckEquals(6 + Round(Schrift.Size * Schrift.PixelsPerInch / 72),
-        Bericht.qrbWert4.Height);
-      CheckEquals(43, Bericht.qrbWert1.Height);
-      CheckEquals(40, Bericht.qrbWert3.Top);
-      CheckEquals(Schrift.Name, Bericht.qrmWert1.Font.Name);
-      CheckEquals(Schrift.Size, Bericht.qrmWert1.Font.Size);
-      CheckEquals(8, Bericht.qrlWert1.Font.Size);
-      Check(Bericht.qrlWert1.Font.Style = []);
-      CheckEquals(Schrift.Size, Bericht.qrlWert2.Font.Size);
-      Check(Bericht.qrlWert2.Font.Style = []);
-      Check(Bericht.qrsWert1.Font.Style = Schrift.Style);
-      CheckEquals(Schrift.Size, Bericht.qrtWert1.Font.Size);
-      CheckEquals(Schrift.Size, Bericht.qrtWert2.Font.Size);
-      CheckEquals(Schrift.Size, Bericht.qrtWert3.Font.Size);
-      CheckEquals(8, Bericht.QRSysData1.Font.Size);
-      CheckEquals(8, Bericht.QRSysData2.Font.Size);
-    finally
-      Schrift.Free;
+      FFokoEditor.sbtDruckenClick(nil);
+    except
+      on E: Exception do FFokoFehler := E.Message;
     end;
-  finally
-    Bericht.Free;
+    FFokoTimer.Enabled := False;
+    FFokoEditor.ModalResult := mrOk;
+  end
+  else
+  begin
+    FFokoTimer.Enabled := False;
+    FFokoVorschauSichtbar := DruckvorschauForm.Visible and
+      DruckvorschauForm.FamilienblattVorschauAktiv and
+      (DruckvorschauForm.FamilienblattSeitenzahl > 0) and
+      not DruckvorschauForm.sbtWert3.Visible and (gModus = 'FOKO') and
+      ((DruckvorschauForm.FindComponent('FamilienblattVorschauBild') as TImage)
+        .Picture.Bitmap.Width = 794) and
+      ((DruckvorschauForm.FindComponent('FamilienblattVorschauBild') as TImage)
+        .Picture.Bitmap.Height = 1123);
+    DruckvorschauForm.Close;
   end;
 end;
 
-procedure TListenvorschauTests.TestFokoDruckBeschriftetBericht;
+procedure TListenvorschauTests.TestFokoDruckOeffnetModaleVorschau;
+const
+  Felder: array[0..8] of string =
+    ('NAME', 'BEKENN', 'STAAT', 'PLZ_KZ', 'ORT', 'TER', 'MK', 'VON', 'BIS');
 var
-  Bearbeiten: TForm21;
-  AlterBericht: TForm23;
+  AlteVorschau: TDruckvorschauForm;
+  Quelle: TDataSource;
+  AlterModus: string;
+  AlterFilter, AlteSeiten, i: Integer;
+  Abgewiesen: Boolean;
 begin
-  AlterBericht := Form23;
-  Form23 := TForm23.Create(nil);
+  for i := 0 to 8 do
+    FDaten.FieldDefs.Add(Felder[i], ftString, 64);
+  FDaten.CreateDataSet;
+  FDaten.AppendRecord(['Alpha', 'ev', 'DE', '12345', 'Koblenz',
+    'ABC', '12', '1700', '1900']);
+  AlteVorschau := DruckvorschauForm;
+  AlterModus := gModus;
+  AlterFilter := gJahresFilter;
+  AlteSeiten := gSeitenZahl;
+  DruckvorschauForm := TDruckvorschauForm.Create(nil);
+  FFokoEditor := TForm21.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  FFokoTimer := TTimer.Create(nil);
   try
-    Bearbeiten := TForm21.Create(nil);
+    Quelle.DataSet := FDaten;
+    FFokoEditor.dbgFoko.DataSource := Quelle;
+    gJahresFilter := 0;
+    gModus := 'vorher';
+    FFokoPhase := 0;
+    FFokoVorschauSichtbar := False;
+    FFokoFehler := '';
+    FFokoTimer.Interval := 50;
+    FFokoTimer.OnTimer := FokoTimer;
+    FFokoTimer.Enabled := True;
+    FFokoEditor.ShowModal;
+    CheckEquals('', FFokoFehler);
+    Check(FFokoVorschauSichtbar,
+      'Die Vorschau muss aus dem modalen FOKO-Editor sichtbar sein');
+    CheckEquals('vorher', gModus);
+    CheckEquals('Alpha', FDaten.FieldByName('NAME').AsString);
+    Check(DruckvorschauForm.sbtWert3.Visible);
+    FDaten.Edit;
+    FDaten.FieldByName('NAME').AsString := 'Unfertig';
+    Abgewiesen := False;
     try
-      Bearbeiten.sbtDruckenClick(nil);
-      CheckEquals('FOKO-Datei:', Form23.qrlWert1.Caption);
-      CheckEquals('Name', Form23.qrlWert2.Caption);
-      CheckEquals('FOKO-Datei', Form23.qrlWert3.Caption);
-      CheckEquals('Bek.', Form23.qrlWert4.Caption);
-      CheckEquals('Staat', Form23.qrlWert5.Caption);
-      CheckEquals('PLZ', Form23.qrlWert6.Caption);
-      CheckEquals('Ort', Form23.qrlWert7.Caption);
-      CheckEquals('Terr.', Form23.qrlWert8.Caption);
-      CheckEquals('MK', Form23.qrlWert9.Caption);
-      CheckEquals('von', Form23.qrlWert10.Caption);
-      CheckEquals('bis', Form23.qrlWert11.Caption);
-    finally
-      Bearbeiten.Free;
+      FFokoEditor.sbtDruckenClick(nil);
+    except
+      on E: Exception do Abgewiesen := True;
     end;
+    Check(Abgewiesen);
+    Check(FDaten.State = dsEdit);
+    CheckEquals('Unfertig', FDaten.FieldByName('NAME').AsString);
+    Check(not DruckvorschauForm.Visible);
+    FDaten.Cancel;
   finally
-    Form23.Free;
-    Form23 := AlterBericht;
+    FFokoTimer.Free;
+    FFokoEditor.Free;
+    Quelle.Free;
+    DruckvorschauForm.Free;
+    DruckvorschauForm := AlteVorschau;
+    gModus := AlterModus;
+    gJahresFilter := AlterFilter;
+    gSeitenZahl := AlteSeiten;
   end;
 end;
 
-procedure TListenvorschauTests.TestOFBBerichtskopfUndDatenbindung;
+procedure TListenvorschauTests.TestDruckenOhneVorschauMeldetFehler;
 var
-  Bericht: TForm15;
+  Vorschau: TDruckvorschauForm;
+  Abgewiesen: Boolean;
 begin
-  FDaten.FieldDefs.Add('zeile', ftString, 120);
-  FDaten.FieldDefs.Add('nm', ftString, 40);
+  Vorschau := TDruckvorschauForm.Create(nil);
+  try
+    Abgewiesen := False;
+    try
+      Vorschau.Drucken1Click;
+    except
+      on E: Exception do
+      begin
+        Abgewiesen := True;
+        CheckEquals('Es ist keine Druckvorschau verfuegbar.', E.Message);
+      end;
+    end;
+    Check(Abgewiesen);
+  finally
+    Vorschau.Free;
+  end;
+end;
+
+procedure TListenvorschauTests.TestDruckerpapierPrueftFormatUndAusrichtung;
+begin
+  Check(TDruckerPapierEinstellung.PapierformatStimmt(4961, 7016, 600, 600,
+    False, False));
+  Check(TDruckerPapierEinstellung.PapierformatStimmt(7016, 4961, 600, 600,
+    False, True));
+  Check(TDruckerPapierEinstellung.PapierformatStimmt(7016, 9921, 600, 600,
+    True, False));
+  Check(TDruckerPapierEinstellung.PapierformatStimmt(9921, 7016, 600, 600,
+    True, True));
+  Check(not TDruckerPapierEinstellung.PapierformatStimmt(4961, 7016,
+    600, 600, True, False));
+  Check(not TDruckerPapierEinstellung.PapierformatStimmt(7016, 4961,
+    600, 600, False, False));
+  Check(not TDruckerPapierEinstellung.PapierformatStimmt(4961, 7016,
+    0, 600, False, False));
+end;
+
+procedure TListenvorschauTests.TestOFBVorschauUebernimmtZeilenUndErhaeltPosition;
+var
+  Vorschau: TDruckvorschauForm;
+  i, AlteSeiten: Integer;
+  TempPfad, TempDatei: array[0..MAX_PATH - 1] of Char;
+  PDF: TStringList;
+begin
+  FDaten.FieldDefs.Add('Nm', ftString, 20);
+  FDaten.FieldDefs.Add('Zeile', ftString, 250);
   FDaten.CreateDataSet;
-  Bericht := TForm15.Create(nil);
+  FDaten.AppendRecord(['', 'FAMILIEN']);
+  FDaten.AppendRecord(['1', 'Erste Person' + #13#10 + 'Weitere Angaben']);
+  for i := 2 to 150 do
+    FDaten.AppendRecord([IntToStr(i), 'Person ' + IntToStr(i)]);
+  FDaten.RecNo := 2;
+  AlteSeiten := gSeitenZahl;
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
-    Bericht.qrmWert1.Visible := True;
-    Bericht.qrmWert1.Enabled := True;
-    Bericht.VersteckeOFBBerichtsmemo;
-    Check(not Bericht.qrmWert1.Visible);
-    Check(not Bericht.qrmWert1.Enabled);
-    Bericht.BereiteOFBBerichtskopfVor('Familienbuch', '(OFB) Familienbuch');
-    CheckEquals('Familienbuch', Bericht.qrlWert1.Caption);
-    CheckEquals('(OFB) Familienbuch', Bericht.qrlWert3.Caption);
-    CheckEquals(1, Bericht.qrpWert1.Page.Columns);
-    Check(not Bericht.qrlWert2.Visible);
-    Check(not Bericht.qrlWert2.Enabled);
-    Check(not Bericht.qrsWert3.Visible);
-    Check(not Bericht.qrsWert3.Enabled);
-    CheckEquals(30, Bericht.qrbWert1.Height);
-    Check(not Bericht.qrtWert4.Visible);
-    Check(not Bericht.qrtWert12.Visible);
-
-    Bericht.qrtWert2.AutoSize := True;
-    Bericht.qrtWert2.AutoStretch := True;
-    Bericht.BindeOFBBerichtsdaten(FDaten, otmKeinAutoStretch);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    CheckEquals('zeile', Bericht.qrtWert1.DataField);
-    Check(Bericht.qrtWert2.DataSet = FDaten);
-    CheckEquals('nm', Bericht.qrtWert2.DataField);
-    Check(Bericht.qrtWert1.Visible and Bericht.qrtWert2.Visible);
-    Check(Bericht.qrtWert1.Enabled and Bericht.qrtWert2.Enabled);
-    CheckEquals(60, Bericht.qrtWert1.Left);
-    CheckEquals(610, Bericht.qrtWert1.Width);
-    CheckEquals(8, Bericht.qrtWert2.Left);
-    CheckEquals(40, Bericht.qrtWert2.Width);
-    Check(not Bericht.qrtWert2.AutoStretch);
-    Check(Bericht.qrtWert2.AutoSize);
-    CheckEquals(9, Bericht.qrtWert1.Font.Size);
-    CheckEquals(9, Bericht.qrtWert2.Font.Size);
+    BereiteOFBVorschauVor(Vorschau, FDaten, 'Auswahl', 'OFB');
+    Check(Vorschau.ListenVorschauAktiv);
+    CheckEquals('OFB', Vorschau.ListenTitel);
+    CheckEquals('Auswahl', Vorschau.ListenUntertitel);
+    CheckEquals(151, Vorschau.ListenZeilen.Count);
+    CheckEquals('FAMILIEN', Vorschau.ListenZeilen[0]);
+    CheckEquals('1  Erste Person' + #13#10 + 'Weitere Angaben',
+      Vorschau.ListenZeilen[1]);
+    CheckEquals('150  Person 150', Vorschau.ListenZeilen[150]);
+    CheckEquals(2, FDaten.RecNo);
+    Check(gSeitenZahl > 1, 'Mehrere Seiten werden erzeugt');
+    Check(Vorschau.sbtWert6.Visible and Vorschau.sbtWert6.Enabled);
+    Vorschau.btnA3Click(nil);
+    CheckEquals(1, Vorschau.ListenSpalten);
+    CheckEquals(1123, (Vorschau.FindComponent(
+      'FamilienblattVorschauBild') as TImage).Picture.Bitmap.Width);
+    CheckEquals('150  Person 150', Vorschau.ListenZeilen[150]);
+    Check(GetTempPath(SizeOf(TempPfad), TempPfad) > 0);
+    Check(GetTempFileName(TempPfad, 'ofb', 0, TempDatei) <> 0);
+    PDF := TStringList.Create;
+    try
+      Vorschau.ExportiereFamilienblattPDF(TempDatei);
+      PDF.LoadFromFile(TempDatei);
+      Check(Pos('/MediaBox [0 0 842 1190]', PDF.Text) > 0);
+      Check(Pos('Person 150', PDF.Text) > 0);
+    finally
+      PDF.Free;
+      DeleteFile(TempDatei);
+    end;
+    FDaten.Edit;
+    FDaten.FieldByName('Zeile').AsString := 'Geaendert';
+    FDaten.Post;
+    CheckEquals('1  Erste Person' + #13#10 + 'Weitere Angaben',
+      Vorschau.ListenZeilen[1]);
   finally
-    Bericht.Free;
+    Vorschau.Free;
+    gSeitenZahl := AlteSeiten;
   end;
 end;
 
-procedure TListenvorschauTests.TestOFBDatenbindungMitFesterTextgroesse;
+procedure TListenvorschauTests.TestOFBVorschauLeereDatenUndBearbeitungszustand;
 var
-  Bericht: TForm15;
+  Vorschau: TDruckvorschauForm;
+  Abgewiesen: Boolean;
+  AlteSeiten: Integer;
 begin
-  FDaten.FieldDefs.Add('zeile', ftString, 120);
-  FDaten.FieldDefs.Add('nm', ftString, 40);
+  FDaten.FieldDefs.Add('Nm', ftString, 20);
+  FDaten.FieldDefs.Add('Zeile', ftString, 250);
   FDaten.CreateDataSet;
-  Bericht := TForm15.Create(nil);
+  AlteSeiten := gSeitenZahl;
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
-    Bericht.BereiteOFBBerichtskopfVor('Familienbuch', 'OFB');
-    Bericht.qrtWert2.AutoSize := True;
-    Bericht.qrtWert2.AutoStretch := True;
-    Bericht.BindeOFBBerichtsdaten(FDaten, otmKeinAutoSize);
-    CheckEquals('Familienbuch', Bericht.qrlWert1.Caption);
-    CheckEquals('OFB', Bericht.qrlWert3.Caption);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    CheckEquals('zeile', Bericht.qrtWert1.DataField);
-    Check(Bericht.qrtWert2.DataSet = FDaten);
-    CheckEquals('nm', Bericht.qrtWert2.DataField);
-    Check(not Bericht.qrtWert2.AutoSize);
-    Check(Bericht.qrtWert2.AutoStretch);
+    BereiteOFBVorschauVor(Vorschau, FDaten, '', 'OFB');
+    CheckEquals('Keine Eintraege.', Vorschau.ListenZeilen[0]);
+    FDaten.Append;
+    FDaten.FieldByName('Zeile').AsString := 'Nicht gespeichert';
+    Abgewiesen := False;
+    try
+      BereiteOFBVorschauVor(Vorschau, FDaten, '', 'OFB');
+    except
+      on E: Exception do
+        Abgewiesen := True;
+    end;
+    Check(Abgewiesen);
+    Check(FDaten.State = dsInsert);
+    CheckEquals('Keine Eintraege.', Vorschau.ListenZeilen[0]);
+    FDaten.Cancel;
   finally
-    Bericht.Free;
+    Vorschau.Free;
+    gSeitenZahl := AlteSeiten;
   end;
 end;
 
-procedure TListenvorschauTests.TestRegisterdatenbindungVorDatenoeffnung;
+procedure TListenvorschauTests.TestMehrfacheintraegeVorschauUebernimmtDaten;
 var
-  Bericht: TForm15;
-begin
-  FDaten.FieldDefs.Add('no', ftString, 120);
-  FDaten.FieldDefs.Add('zus', ftMemo);
-  Bericht := TForm15.Create(nil);
-  try
-    Bericht.qrbWert1.Height := 91;
-    Bericht.qrlWert3.Caption := 'Vorher';
-    Bericht.BindeRegisterdaten(FDaten);
-    Check(not FDaten.Active);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert2.DataSet = FDaten);
-    CheckEquals('zus', Bericht.qrtWert1.DataField);
-    CheckEquals('no', Bericht.qrtWert2.DataField);
-    CheckEquals(91, Bericht.qrbWert1.Height);
-    CheckEquals('Vorher', Bericht.qrlWert3.Caption);
-  finally
-    Bericht.Free;
-  end;
-end;
-
-procedure TListenvorschauTests.TestRegisterlayoutVarianten;
-var
-  Bericht: TForm15;
-begin
-  Bericht := TForm15.Create(nil);
-  try
-    Bericht.qrlWert1.Caption := 'Unveraenderter Titel';
-    Bericht.qrtWert1.AutoStretch := True;
-    Bericht.qrtWert2.AutoStretch := False;
-    Bericht.qrtWert1.Visible := False;
-    Bericht.qrtWert2.Visible := False;
-    Bericht.RichteRegisterberichtEin(rbaNamen, 'Vorfahren von');
-    CheckEquals('Unveraenderter Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('Namens-Register', Bericht.qrlWert3.Caption);
-    CheckEquals(37, Bericht.qrbWert1.Height);
-    CheckEquals(14, Bericht.qrbWert3.Height);
-    CheckEquals(18, Bericht.qrbWert4.Height);
-    Check(Bericht.qrsWert1.Visible);
-    Check(Bericht.qrsWert3.Visible);
-    Check(Bericht.qrlWert2.Visible);
-    CheckEquals(9, Bericht.qrtWert1.Font.Size);
-    CheckEquals(9, Bericht.qrtWert2.Font.Size);
-    Check(not Bericht.qrtWert1.AutoStretch);
-    Check(Bericht.qrtWert2.AutoStretch);
-    Check(Bericht.qrtWert1.Visible and Bericht.qrtWert2.Visible);
-    CheckEquals(235, Bericht.qrtWert1.Left);
-    CheckEquals(46, Bericht.qrtWert1.Width);
-    CheckEquals(1, Bericht.qrtWert2.Left);
-    CheckEquals(230, Bericht.qrtWert2.Width);
-    CheckEquals(2, Bericht.qrpWert1.Page.Columns);
-
-    Bericht.RichteRegisterberichtEin(rbaOrte, 'Sonstige');
-    CheckEquals('Orts-Register', Bericht.qrlWert3.Caption);
-    CheckEquals(30, Bericht.qrbWert1.Height);
-    Check(not Bericht.qrsWert3.Visible);
-    Check(not Bericht.qrlWert2.Visible);
-    CheckEquals(155, Bericht.qrtWert1.Left);
-    CheckEquals(150, Bericht.qrtWert1.Width);
-    CheckEquals(1, Bericht.qrtWert2.Left);
-    CheckEquals(150, Bericht.qrtWert2.Width);
-
-    Bericht.RichteRegisterberichtEin(rbaNamen, 'VORFAHREN VON');
-    CheckEquals(30, Bericht.qrbWert1.Height);
-    Check(not Bericht.qrlWert2.Visible);
-    Bericht.RichteRegisterberichtEin(rbaOrte, 'Nachfahren von');
-    CheckEquals(37, Bericht.qrbWert1.Height);
-    Check(Bericht.qrsWert3.Visible);
-    Check(Bericht.qrlWert2.Visible);
-  finally
-    Bericht.Free;
-  end;
-end;
-
-procedure TListenvorschauTests.TestNachfahrenlistenMemoVorDatenzugriff;
-var
-  Bericht: TForm15;
-begin
-  Bericht := TForm15.Create(nil);
-  try
-    Bericht.qrmWert1.Enabled := False;
-    Bericht.qrmWert1.Visible := False;
-    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
-    Bericht.qrbWert1.Height := 91;
-    Bericht.BereiteNachfahrenlistenMemoVor(220, 11);
-    Check(Bericht.qrmWert1.Enabled);
-    Check(not Bericht.qrmWert1.Visible);
-    CheckEquals(5, Bericht.qrmWert1.Left);
-    CheckEquals(220, Bericht.qrmWert1.Width);
-    CheckEquals(11, Bericht.qrmWert1.Font.Size);
-    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-    CheckEquals(91, Bericht.qrbWert1.Height);
-  finally
-    Bericht.Free;
-  end;
-end;
-
-procedure TListenvorschauTests.TestNachfahrenlistenLayoutUndUntertitel;
-var
-  Bericht: TForm15;
+  Vorschau: TDruckvorschauForm;
+  AlteSeiten: Integer;
+  Abgewiesen: Boolean;
 begin
   FDaten.FieldDefs.Add('zeile', ftString, 120);
-  FDaten.FieldDefs.Add('nm', ftString, 40);
-  Bericht := TForm15.Create(nil);
+  FDaten.CreateDataSet;
+  FDaten.AppendRecord(['(1) MUSTER Person']);
+  FDaten.AppendRecord(['(2) MUSTER Person']);
+  FDaten.Last;
+  AlteSeiten := gSeitenZahl;
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
-    Bericht.qrmWert1.Lines.Add('Zwischeninhalt');
-    Bericht.qrpWert1.Page.Columns := 3;
-    Bericht.qrlWert2.Caption := 'Vorher';
-    Bericht.qrlWert2.Visible := False;
-    Bericht.qrlWert2.Enabled := False;
-    Bericht.qrsWert1.Enabled := False;
-    Bericht.qrsWert3.Enabled := False;
-    Bericht.qrsWert3.Visible := False;
-    Bericht.qrtWert1.Alignment := taRightJustify;
-    Bericht.qrtWert2.Alignment := taRightJustify;
-    Bericht.qrtWert1.Enabled := False;
-    Bericht.qrtWert2.Enabled := False;
-    Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '   ');
-    Check(not FDaten.Active);
-    Check(Bericht.qrpWert1.DataSet = nil);
-    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
-    CheckEquals(55, Bericht.qrbWert1.Height);
-    CheckEquals(20, Bericht.qrbWert3.Height);
-    CheckEquals(24, Bericht.qrbWert4.Height);
-    Check(Bericht.qrsWert1.Enabled and Bericht.qrsWert3.Enabled);
-    Check(Bericht.qrsWert3.Visible);
-    Check(Bericht.qrlWert2.Enabled and Bericht.qrlWert2.Visible);
-    CheckEquals('Nachfahren', Bericht.qrlWert3.Caption);
-    CheckEquals('Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert2.DataSet = FDaten);
-    CheckEquals('zeile', Bericht.qrtWert1.DataField);
-    CheckEquals('nm', Bericht.qrtWert2.DataField);
-    CheckEquals(10, Bericht.qrtWert1.Font.Size);
-    CheckEquals(10, Bericht.qrtWert2.Font.Size);
-    Check(Bericht.qrtWert1.Alignment = taLeftJustify);
-    Check(Bericht.qrtWert2.Alignment = taLeftJustify);
-    Check(Bericht.qrtWert1.Enabled and Bericht.qrtWert2.Enabled);
-    CheckEquals(65, Bericht.qrtWert1.Left);
-    CheckEquals(640, Bericht.qrtWert1.Width);
-    CheckEquals(10, Bericht.qrtWert2.Left);
-    CheckEquals(50, Bericht.qrtWert2.Width);
-    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-
-    Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '  Inhalt  ');
-    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
-    Bericht.RichteNachfahrenlisteEin(FDaten, 'Nachfahren', 'Titel', '');
-    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
+    BereiteAusgabezeilenVorschauVor(Vorschau, FDaten, 'Mehrfacheintraege',
+      'Name, Vorname gleich');
+    CheckEquals(2, FDaten.RecNo);
+    CheckEquals(2, Vorschau.ListenZeilen.Count);
+    CheckEquals('(1) MUSTER Person', Vorschau.ListenZeilen[0]);
+    CheckEquals('(2) MUSTER Person', Vorschau.ListenZeilen[1]);
+    CheckEquals('Name, Vorname gleich', Vorschau.ListenUntertitel);
+    FDaten.Edit;
+    FDaten.FieldByName('zeile').AsString := 'Ungespeichert';
+    Abgewiesen := False;
+    try
+      BereiteAusgabezeilenVorschauVor(Vorschau, FDaten, 'Anderer Titel', '');
+    except
+      on E: Exception do Abgewiesen := True;
+    end;
+    Check(Abgewiesen);
+    Check(FDaten.State = dsEdit);
+    CheckEquals('(2) MUSTER Person', Vorschau.ListenZeilen[1]);
+    FDaten.Cancel;
   finally
-    Bericht.Free;
+    Vorschau.Free;
+    gSeitenZahl := AlteSeiten;
   end;
 end;
 
-procedure TListenvorschauTests.TestVorfahrenlistenLayoutUndUntertitel;
+procedure TListenvorschauTests.TestAusgabezeilenVorschauBeiLeerenDaten;
 var
-  Bericht: TForm15;
+  Vorschau: TDruckvorschauForm;
+  AlteSeiten: Integer;
 begin
-  Bericht := TForm15.Create(nil);
+  FDaten.FieldDefs.Add('zeile', ftString, 120);
+  FDaten.CreateDataSet;
+  AlteSeiten := gSeitenZahl;
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
-    Bericht.qrpWert1.DataSet := FDaten;
-    Bericht.qrtWert1.DataSet := FDaten;
-    Bericht.qrpWert1.Page.Columns := 3;
-    Bericht.qrmWert1.Lines.Add('Bereits gefuellter Text');
-    Bericht.qrbWert3.Height := 91;
-    Bericht.qrlWert2.Caption := 'Vorher';
-    Bericht.qrlWert2.Visible := False;
-    Bericht.qrlWert2.Enabled := False;
-    Bericht.qrlWert2.AutoStretch := False;
-    Bericht.qrtWert1.Visible := False;
-    Bericht.qrtWert1.AutoStretch := False;
-    Bericht.qrtWert2.Visible := False;
-    Bericht.qrtWert2.Enabled := False;
-    Bericht.qrtWert2.AutoStretch := False;
-
-    Bericht.RichteVorfahrenlisteEin('Zwischentitel', 'Titel', '');
-    CheckEquals(55, Bericht.qrlWert1.Height);
-    CheckEquals(20, Bericht.qrlWert3.Height);
-    CheckEquals(24, Bericht.qrbWert1.Height);
-    Check(Bericht.qrtWert1.AutoStretch and Bericht.qrtWert2.AutoStretch);
-    Check(Bericht.qrlWert2.Visible and Bericht.qrlWert2.AutoStretch);
-    Check(Bericht.qrtWert2.Visible);
-    CheckEquals('Zwischentitel', Bericht.qrlWert3.Caption);
-    CheckEquals('Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
-    Check(not Bericht.qrlWert2.Enabled and not Bericht.qrtWert2.Enabled);
-    Check(not Bericht.qrtWert1.Visible);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    Check(not FDaten.Active);
-    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
-    CheckEquals(91, Bericht.qrbWert3.Height);
-    CheckEquals(1, Bericht.qrmWert1.Lines.Count);
-    CheckEquals('Bereits gefuellter Text', Bericht.qrmWert1.Lines[0]);
-
-    Bericht.RichteVorfahrenlisteEin('Neue Auswahl', 'Neuer Titel', '   ');
-    CheckEquals('Neue Auswahl', Bericht.qrlWert3.Caption);
-    CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
-    Bericht.RichteVorfahrenlisteEin('Auswahl', 'Titel', '  Inhalt  ');
-    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
-    Bericht.RichteVorfahrenlisteEin('Auswahl', 'Titel', '');
-    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
+    BereiteAusgabezeilenVorschauVor(Vorschau, FDaten, 'Quellenliste', '');
+    CheckEquals('Keine Eintraege.', Vorschau.ListenZeilen[0]);
+    CheckEquals(1, Vorschau.FamilienblattSeitenzahl);
   finally
-    Bericht.Free;
+    Vorschau.Free;
+    gSeitenZahl := AlteSeiten;
   end;
 end;
 
 procedure TListenvorschauTests.TestListenschriftUndWerkzeuge;
 var
-  Vorschau: TForm16;
+  Vorschau: TDruckvorschauForm;
 begin
-  Vorschau := TForm16.Create(nil);
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
     Vorschau.lblSchriftart.Visible := False;
     Vorschau.btnA.Visible := False;
@@ -531,19 +834,18 @@ end;
 
 procedure TListenvorschauTests.TestFamilienblattVorschauwerkzeuge;
 var
-  Vorschau: TForm16;
-  Bericht, alterBericht: TForm15;
+  Vorschau: TDruckvorschauForm;
+  Zeilen: TStringList;
+  Schrift: TFont;
   alteSeitenzahl: Integer;
 begin
   Vorschau := nil;
-  Bericht := nil;
-  alterBericht := Form15;
+  Zeilen := TStringList.Create;
+  Schrift := TFont.Create;
   alteSeitenzahl := gSeitenZahl;
   try
-    Bericht := TForm15.Create(nil);
-    Form15 := Bericht;
-    Bericht.qrmWert1.Lines.Add('Synthetische Familienblattzeile');
-    Vorschau := TForm16.Create(nil);
+    Zeilen.Add('Synthetische Familienblattzeile');
+    Vorschau := TDruckvorschauForm.Create(nil);
     Vorschau.lblSchriftart.Visible := False;
     Vorschau.btnA.Visible := False;
     Vorschau.btnA3.Visible := False;
@@ -557,7 +859,7 @@ begin
     Vorschau.sbtWert1.Visible := False;
     Vorschau.sbtWert1.Enabled := False;
 
-    Vorschau.BereiteFamilienblattVorschauVor;
+    Vorschau.BereiteFamilienblattVorschauVor('', '', Zeilen, Schrift, nil);
     Check(Vorschau.lblSchriftart.Visible);
     Check(Vorschau.btnA.Visible);
     Check(Vorschau.btnA3.Visible);
@@ -573,24 +875,24 @@ begin
 
     Vorschau.btnA3.Visible := False;
     Vorschau.sbtWert6.Visible := True;
-    Vorschau.BereiteFamilienblattVorschauVor;
+    Vorschau.BereiteFamilienblattVorschauVor('', '', Zeilen, Schrift, nil);
     Check(Vorschau.btnA3.Visible);
     Check(not Vorschau.sbtWert6.Visible);
     Check(not Vorschau.btnA3.Enabled);
     Check(Vorschau.sbtWert6.Enabled);
   finally
     Vorschau.Free;
-    Bericht.Free;
-    Form15 := alterBericht;
+    Schrift.Free;
+    Zeilen.Free;
     gSeitenZahl := alteSeitenzahl;
   end;
 end;
 
 procedure TListenvorschauTests.TestVorfahrenlistenVorschauwerkzeuge;
 var
-  Vorschau: TForm16;
+  Vorschau: TDruckvorschauForm;
 begin
-  Vorschau := TForm16.Create(nil);
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
     Vorschau.btnA3.Visible := False;
     Vorschau.btnA.Visible := False;
@@ -629,30 +931,26 @@ end;
 
 procedure TListenvorschauTests.TestVorfahrenlisteVorschauMitTitelUndMehrerenSeiten;
 var
-  Bericht: TForm15;
-  Vorschau: TForm16;
+  Vorschau: TDruckvorschauForm;
   Zeilen: TStringList;
-  alteBericht: TForm15;
   i: Integer;
 begin
-  alteBericht := Form15;
-  Bericht := TForm15.Create(nil);
-  Vorschau := TForm16.Create(nil);
+  Vorschau := TDruckvorschauForm.Create(nil);
   Zeilen := TStringList.Create;
   try
-    Form15 := Bericht;
-    Bericht.qrpWert1.Page.Columns := 3;
     for i := 1 to 100 do
       Zeilen.Add('Person ' + IntToStr(i) + ' * 01.01.1800 Beispielort');
 
     Vorschau.BereiteListenVorschauVor('Vorfahren von',
-      Zeilen, 'Beispielperson (1800-1870)', 1);
+      Zeilen, 'Beispielperson (1800-1870)', 1, False, 'Vorfahren',
+      'Beispielperson');
     Zeilen[0] := 'geaenderte Quelle';
 
     Check(Vorschau.FamilienblattVorschauAktiv);
     Check(Vorschau.FamilienblattSeitenzahl > 1);
     CheckEquals('Vorfahren von', Vorschau.ListenTitel);
     CheckEquals('Beispielperson (1800-1870)', Vorschau.ListenUntertitel);
+    CheckEquals('Beispielperson', Vorschau.ListenVorschauKopfzeile);
     CheckEquals(1, Vorschau.ListenSpalten);
     CheckEquals(100, Vorschau.ListenZeilen.Count);
     CheckEquals('Person 1 * 01.01.1800 Beispielort',
@@ -660,110 +958,40 @@ begin
   finally
     Zeilen.Free;
     Vorschau.Free;
-    Bericht.Free;
-    Form15 := alteBericht;
   end;
 end;
 
-procedure TListenvorschauTests.TestMehrfacheintraegeBericht;
+procedure TListenvorschauTests.TestTinyTafelVorschauAusgabezeilen;
 var
-  Bericht: TForm15;
+  Vorschau: TDruckvorschauForm;
 begin
   FDaten.FieldDefs.Add('zeile', ftString, 120);
-  Bericht := TForm15.Create(nil);
+  FDaten.CreateDataSet;
+  FDaten.AppendRecord(['A Erste Zeile']);
+  FDaten.AppendRecord(['B Zweite Zeile']);
+  FDaten.Last;
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
-    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
-    Bericht.qrpWert1.Page.Columns := 3;
-    Bericht.qrtWert1.Font.Name := 'Courier New';
-    Bericht.qrtWert2.Font.Name := 'Courier New';
-    Bericht.qrtWert1.Font.Size := 15;
-    Bericht.qrtWert2.Font.Size := 13;
-    Bericht.qrtWert2.DataSet := FDaten;
-    Bericht.RichteMehrfacheintraegeBerichtEin(FDaten, 'Mehrfacheintraege',
-      '(Name, Vorname, Beruf gleich.)');
-    Check(not FDaten.Active);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    CheckEquals('zeile', Bericht.qrtWert1.DataField);
-    Check(Bericht.qrtWert2.DataSet = nil);
-    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-    CheckEquals(1, Bericht.qrpWert1.Page.Columns);
-    CheckEquals('Mehrfacheintraege', Bericht.qrlWert1.Caption);
-    CheckEquals('Mehrfacheintraege', Bericht.qrlWert3.Caption);
-    CheckEquals('(Name, Vorname, Beruf gleich.)', Bericht.qrlWert2.Caption);
-    CheckEquals('Arial', Bericht.qrtWert1.Font.Name);
-    CheckEquals('Arial', Bericht.qrtWert2.Font.Name);
-    CheckEquals(10, Bericht.qrtWert1.Font.Size);
-    CheckEquals(13, Bericht.qrtWert2.Font.Size);
-    CheckEquals(10, Bericht.qrtWert1.Left);
-    CheckEquals(258, Bericht.qrtWert1.Width);
-    CheckEquals(0, Bericht.qrtWert2.Left);
-    CheckEquals(0, Bericht.qrtWert2.Width);
-
-    Bericht.RichteMehrfacheintraegeBerichtEin(FDaten, 'Neuer Titel', '');
-    CheckEquals('', Bericht.qrlWert2.Caption);
-    CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
+    BereiteTinyTafelVorschauVor(Vorschau, FDaten, 'Tiny-Tafel', 'Auswahl');
+    Check(Vorschau.ListenVorschauAktiv);
+    CheckEquals('Tiny-Tafel', Vorschau.ListenTitel);
+    CheckEquals('Auswahl', Vorschau.ListenUntertitel);
+    CheckEquals('Tiny-Tafel', Vorschau.ListenKopf);
+    CheckEquals(1, Vorschau.ListenSpalten);
+    CheckEquals(2, Vorschau.ListenZeilen.Count);
+    CheckEquals('A Erste Zeile', Vorschau.ListenZeilen[0]);
+    CheckEquals('B Zweite Zeile', Vorschau.ListenZeilen[1]);
+    CheckEquals('B Zweite Zeile', FDaten.FieldByName('zeile').AsString);
   finally
-    Bericht.Free;
-  end;
-end;
-
-procedure TListenvorschauTests.TestTinyTafelBericht;
-var
-  Bericht: TForm15;
-begin
-  FDaten.FieldDefs.Add('zeile', ftString, 120);
-  Bericht := TForm15.Create(nil);
-  try
-    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
-    Bericht.qrpWert1.Page.Columns := 3;
-    Bericht.qrsWert3.Visible := True;
-    Bericht.qrlWert2.Caption := 'Vorher';
-    Bericht.qrtWert1.Enabled := False;
-    Bericht.qrtWert1.Font.Size := 15;
-    Bericht.qrtWert2.Font.Size := 13;
-    Bericht.qrtWert2.DataSet := FDaten;
-    Bericht.qrtWert2.DataField := 'beibehalten';
-
-    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', '');
-    Check(not FDaten.Active);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    CheckEquals('zeile', Bericht.qrtWert1.DataField);
-    Check(Bericht.qrtWert2.DataSet = nil);
-    CheckEquals('beibehalten', Bericht.qrtWert2.DataField);
-    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-    CheckEquals(10, Bericht.qrtWert1.Font.Size);
-    CheckEquals(13, Bericht.qrtWert2.Font.Size);
-    CheckEquals(10, Bericht.qrtWert1.Left);
-    CheckEquals(258, Bericht.qrtWert1.Width);
-    Check(Bericht.qrtWert1.Enabled);
-    CheckEquals(0, Bericht.qrtWert2.Left);
-    CheckEquals(0, Bericht.qrtWert2.Width);
-    CheckEquals('Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('Tiny-Tafel', Bericht.qrlWert3.Caption);
-    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
-    CheckEquals(20, Bericht.qrbWert1.Height);
-    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
-    Check(Bericht.qrsWert3.Visible);
-
-    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Neuer Titel', '   ');
-    CheckEquals('Neuer Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('   ', Bericht.qrlWert2.Caption);
-    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', 'Auswahl');
-    CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
-    Bericht.BereiteTinyTafelBerichtVor(FDaten, 'Titel', '');
-    CheckEquals('Auswahl', Bericht.qrlWert2.Caption);
-  finally
-    Bericht.Free;
+    Vorschau.Free;
   end;
 end;
 
 procedure TListenvorschauTests.TestTinyTafelVorschauwerkzeuge;
 var
-  Vorschau: TForm16;
+  Vorschau: TDruckvorschauForm;
 begin
-  Vorschau := TForm16.Create(nil);
+  Vorschau := TDruckvorschauForm.Create(nil);
   try
     Vorschau.btnA.Visible := True;
     Vorschau.sbtWert1.Visible := True;
@@ -802,42 +1030,6 @@ begin
   end;
 end;
 
-procedure TListenvorschauTests.TestFamilienblattTextmemoVorDatenzugriff;
-var
-  Bericht: TForm15;
-begin
-  Bericht := TForm15.Create(nil);
-  try
-    Bericht.qrmWert1.Enabled := False;
-    Bericht.qrmWert1.Visible := False;
-    Bericht.qrmWert1.Lines.Add('Alter Inhalt');
-    Bericht.qrbWert1.Height := 91;
-    Bericht.qrpWert1.Page.Columns := 3;
-    Bericht.qrpWert1.DataSet := FDaten;
-
-    Bericht.BereiteFamilienblattTextmemoVor(220, 11);
-    Check(Bericht.qrmWert1.Visible);
-    Check(not Bericht.qrmWert1.Enabled);
-    CheckEquals(5, Bericht.qrmWert1.Left);
-    CheckEquals(220, Bericht.qrmWert1.Width);
-    CheckEquals(11, Bericht.qrmWert1.Font.Size);
-    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-    CheckEquals(91, Bericht.qrbWert1.Height);
-    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
-    Check(Bericht.qrpWert1.DataSet = FDaten);
-    Check(not FDaten.Active);
-
-    Bericht.qrmWert1.Lines.Add('Zwischeninhalt');
-    Bericht.BereiteFamilienblattTextmemoVor(300, 14);
-    CheckEquals(300, Bericht.qrmWert1.Width);
-    CheckEquals(14, Bericht.qrmWert1.Font.Size);
-    CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-    Check(not Bericht.qrmWert1.Enabled);
-  finally
-    Bericht.Free;
-  end;
-end;
-
 procedure TListenvorschauTests.FehlerBeiZweiterZeile(Sender: TDataSet);
 begin
   if Sender.RecNo = 2 then
@@ -861,7 +1053,7 @@ end;
 procedure TListenvorschauTests.TestFamilienblattTextzeilen;
 var
   Parameter: TForm17;
-  Bericht: TForm15;
+  Bericht: TStringList;
   Feld: TField;
 begin
   FDaten.FieldDefs.Add('zeile', ftMemo);
@@ -869,12 +1061,12 @@ begin
   Feld := FDaten.FieldByName('zeile');
   Parameter := TForm17.Create(nil);
   try
-    Bericht := TForm15.Create(nil);
+    Bericht := TStringList.Create;
     try
-      Bericht.qrmWert1.Lines.Add('Vorhanden');
+      Bericht.Add('Vorhanden');
       Parameter.UebertrageFamilienblattTextzeilen(FDaten, Feld, Bericht);
       Check(FDaten.EOF);
-      CheckEquals(1, Bericht.qrmWert1.Lines.Count);
+      CheckEquals(1, Bericht.Count);
 
       FDaten.Append;
       Feld.AsString := '  Alpha  ';
@@ -888,11 +1080,11 @@ begin
       FDaten.Last;
       Parameter.UebertrageFamilienblattTextzeilen(FDaten, Feld, Bericht);
       Check(FDaten.EOF);
-      CheckEquals(4, Bericht.qrmWert1.Lines.Count);
-      CheckEquals('Vorhanden', Bericht.qrmWert1.Lines[0]);
-      CheckEquals('  Alpha  ', Bericht.qrmWert1.Lines[1]);
-      CheckEquals('', Bericht.qrmWert1.Lines[2]);
-      CheckEquals('Eins' + #13#10 + 'Zwei', Bericht.qrmWert1.Lines[3]);
+      CheckEquals(4, Bericht.Count);
+      CheckEquals('Vorhanden', Bericht[0]);
+      CheckEquals('  Alpha  ', Bericht[1]);
+      CheckEquals('', Bericht[2]);
+      CheckEquals('Eins' + #13#10 + 'Zwei', Bericht[3]);
     finally
       Bericht.Free;
     end;
@@ -904,7 +1096,7 @@ end;
 procedure TListenvorschauTests.TestFamilienblattTextzeilenLesefehler;
 var
   Parameter: TForm17;
-  Bericht: TForm15;
+  Bericht: TStringList;
 begin
   FDaten.FieldDefs.Add('zeile', ftString, 40);
   FDaten.CreateDataSet;
@@ -913,9 +1105,9 @@ begin
   FDaten.First;
   Parameter := TForm17.Create(nil);
   try
-    Bericht := TForm15.Create(nil);
+    Bericht := TStringList.Create;
     try
-      Bericht.qrmWert1.Lines.Add('Vorhanden');
+      Bericht.Add('Vorhanden');
       FDaten.AfterScroll := FehlerBeiZweiterZeile;
       try
         Parameter.UebertrageFamilienblattTextzeilen(FDaten,
@@ -926,9 +1118,9 @@ begin
           CheckEquals('Lesefehler', E.Message);
       end;
       CheckEquals(2, FDaten.RecNo);
-      CheckEquals(2, Bericht.qrmWert1.Lines.Count);
-      CheckEquals('Vorhanden', Bericht.qrmWert1.Lines[0]);
-      CheckEquals('Erste', Bericht.qrmWert1.Lines[1]);
+      CheckEquals(2, Bericht.Count);
+      CheckEquals('Vorhanden', Bericht[0]);
+      CheckEquals('Erste', Bericht[1]);
     finally
       FDaten.AfterScroll := nil;
       Bericht.Free;
@@ -941,7 +1133,7 @@ end;
 procedure TListenvorschauTests.TestFamilienblattAusgabeNachEinlesen;
 var
   Parameter: TForm17;
-  Bericht: TForm15;
+  Bericht: TStringList;
 begin
   FDaten.FieldDefs.Add('zeile', ftString, 40);
   FDaten.CreateDataSet;
@@ -951,17 +1143,17 @@ begin
   FAusgabeAenderungen := 0;
   Parameter := TForm17.Create(nil);
   try
-    Bericht := TForm15.Create(nil);
+    Bericht := TStringList.Create;
     try
-      Bericht.qrmWert1.Lines.OnChange := BeobachteTextausgabe;
+      Bericht.OnChange := BeobachteTextausgabe;
       Parameter.UebertrageFamilienblattTextzeilen(FDaten,
         FDaten.FieldByName('zeile'), Bericht);
       Check(not FAusgabeVorEnde, 'Ausgabe erst nach dem Einlesen');
       CheckEquals(2, FAusgabeAenderungen);
-      CheckEquals('Erste', Bericht.qrmWert1.Lines[0]);
-      CheckEquals('Zweite', Bericht.qrmWert1.Lines[1]);
+      CheckEquals('Erste', Bericht[0]);
+      CheckEquals('Zweite', Bericht[1]);
     finally
-      Bericht.qrmWert1.Lines.OnChange := nil;
+      Bericht.OnChange := nil;
       Bericht.Free;
     end;
   finally
@@ -972,7 +1164,7 @@ end;
 procedure TListenvorschauTests.TestFamilienblattTextzeilenAusgabefehler;
 var
   Parameter: TForm17;
-  Bericht: TForm15;
+  Bericht: TStringList;
 begin
   FDaten.FieldDefs.Add('zeile', ftString, 40);
   FDaten.CreateDataSet;
@@ -982,10 +1174,10 @@ begin
   FAusgabeAenderungen := 0;
   Parameter := TForm17.Create(nil);
   try
-    Bericht := TForm15.Create(nil);
+    Bericht := TStringList.Create;
     try
-      Bericht.qrmWert1.Lines.Add('Vorhanden');
-      Bericht.qrmWert1.Lines.OnChange := FehlerBeiZweiterTextausgabe;
+      Bericht.Add('Vorhanden');
+      Bericht.OnChange := FehlerBeiZweiterTextausgabe;
       try
         Parameter.UebertrageFamilienblattTextzeilen(FDaten,
           FDaten.FieldByName('zeile'), Bericht);
@@ -995,71 +1187,17 @@ begin
           CheckEquals('Ausgabefehler', E.Message);
       end;
       CheckEquals(2, FAusgabeAenderungen);
-      CheckEquals(3, Bericht.qrmWert1.Lines.Count);
-      CheckEquals('Vorhanden', Bericht.qrmWert1.Lines[0]);
-      CheckEquals('Erste', Bericht.qrmWert1.Lines[1]);
-      CheckEquals('Zweite', Bericht.qrmWert1.Lines[2]);
+      CheckEquals(3, Bericht.Count);
+      CheckEquals('Vorhanden', Bericht[0]);
+      CheckEquals('Erste', Bericht[1]);
+      CheckEquals('Zweite', Bericht[2]);
       Check(FDaten.EOF, 'Die Quelle wurde vor der Ausgabe vollstaendig gelesen');
     finally
-      Bericht.qrmWert1.Lines.OnChange := nil;
+      Bericht.OnChange := nil;
       Bericht.Free;
     end;
   finally
     Parameter.Free;
-  end;
-end;
-
-procedure TListenvorschauTests.TestFamilienblattTextbericht;
-var
-  Bericht: TForm15;
-begin
-  FDaten.FieldDefs.Add('zeile', ftString, 120);
-  Bericht := TForm15.Create(nil);
-  try
-    Bericht.qrpWert1.DataSet := FDaten;
-    Bericht.qrtWert1.DataSet := FDaten;
-    Bericht.qrtWert2.DataSet := FDaten;
-    Bericht.qrpWert1.Page.Columns := 3;
-    Bericht.qrmWert1.Lines.Add('Bereits gefuellter Text');
-    Bericht.qrsWert1.Enabled := False;
-    Bericht.qrsWert3.Enabled := False;
-    Bericht.qrsWert1.Visible := False;
-    Bericht.qrsWert3.Visible := False;
-    Bericht.qrtWert1.Visible := True;
-    Bericht.qrtWert2.Visible := True;
-    Bericht.qrlWert1.Visible := False;
-    Bericht.qrlWert2.Visible := False;
-    Bericht.qrlWert2.Enabled := False;
-    Bericht.qrlWert2.Caption := 'Vorher';
-
-    Bericht.RichteFamilienblattTextberichtEin('Familienblatt', '');
-    Check(not FDaten.Active);
-    Check(Bericht.qrpWert1.DataSet = nil);
-    Check(Bericht.qrtWert1.DataSet = FDaten);
-    Check(Bericht.qrtWert2.DataSet = FDaten);
-    CheckEquals(55, Bericht.qrbWert1.Height);
-    CheckEquals(20, Bericht.qrbWert3.Height);
-    CheckEquals(24, Bericht.qrbWert4.Height);
-    Check(Bericht.qrsWert1.Visible and Bericht.qrsWert3.Visible);
-    Check(not Bericht.qrsWert1.Enabled and not Bericht.qrsWert3.Enabled);
-    Check(not Bericht.qrtWert1.Visible and not Bericht.qrtWert2.Visible);
-    CheckEquals('Familienblatt', Bericht.qrlWert1.Caption);
-    Check(Bericht.qrlWert1.Visible and Bericht.qrlWert2.Visible);
-    Check(not Bericht.qrlWert2.Enabled);
-    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
-    CheckEquals(1, Bericht.qrmWert1.Lines.Count);
-    CheckEquals('Bereits gefuellter Text', Bericht.qrmWert1.Lines[0]);
-    CheckEquals(3, Bericht.qrpWert1.Page.Columns);
-
-    Bericht.RichteFamilienblattTextberichtEin('Titel', '   ');
-    CheckEquals('Titel', Bericht.qrlWert1.Caption);
-    CheckEquals('Vorher', Bericht.qrlWert2.Caption);
-    Bericht.RichteFamilienblattTextberichtEin('Titel', '  Inhalt  ');
-    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
-    Bericht.RichteFamilienblattTextberichtEin('Titel', '');
-    CheckEquals('  Inhalt  ', Bericht.qrlWert2.Caption);
-  finally
-    Bericht.Free;
   end;
 end;
 

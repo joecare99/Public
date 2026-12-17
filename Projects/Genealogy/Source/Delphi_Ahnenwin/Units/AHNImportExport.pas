@@ -14,7 +14,7 @@ interface
 
 uses
   Windows, SysUtils, StrUtils, Classes, Graphics, StdCtrls, Buttons, DBTables, DBCommon, 
-Dialogs, Forms, Controls, Grids, DB, QuickRpt, QRCtrls, AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNZentralerBericht, AHNDruckvorschau, AHNOrtsliste, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, 
+Dialogs, Forms, Controls, Grids, DB, AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNOrtsliste, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, 
 AHNHofnamenliste, AHNGedcomSchreiben, AHNGedcomParameter,
 AHNGedcomNoteRecordKopie, AHNGedcomPersonEreignisQuelleKopie;
 
@@ -91,6 +91,9 @@ type
     procedure gedein2; //00596994
   end;
 
+procedure BereiteOFBVorschauVor(AVorschau: TDruckvorschauForm;
+  ADaten: TDataSet; const ATitel, AUeberschrift: string);
+
 var
   Form3: TForm3;
 
@@ -102,11 +105,76 @@ uses
   AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,
   AHNGedcomSourceTitleRecordKopie, AHNGedcomPlaceRecordKopie,
   AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
-  AHNGedcomPersonSourceKopie;
+  AHNGedcomPersonSourceKopie, AHNInterneBerichtOptionen;
 
 {$R ..\Forms\ImportExport.DFM}
 
 { Local helpers of the original, unit level (not members of TForm3). }
+
+procedure BereiteOFBVorschauVor(AVorschau: TDruckvorschauForm;
+  ADaten: TDataSet; const ATitel, AUeberschrift: string);
+var
+  Zeilen: TStringList;
+  Nummer, Text: TField;
+  Bookmark: TBookmark;
+  HatBookmark: Boolean;
+  HatInhalt: Boolean;
+  NummerText: string;
+begin
+  if (AVorschau = nil) or AVorschau.Visible then
+    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
+  if (ADaten = nil) or not ADaten.Active or (ADaten.State <> dsBrowse) then
+    raise Exception.Create('Die OFB-Daten sind nicht lesebereit.');
+  Nummer := ADaten.FindField('Nm');
+  Text := ADaten.FindField('Zeile');
+  if (Nummer = nil) or (Text = nil) then
+    raise Exception.Create('Die OFB-Druckfelder fehlen.');
+  Zeilen := TStringList.Create;
+  try
+    Bookmark := nil;
+    HatBookmark := False;
+    HatInhalt := False;
+    ADaten.DisableControls;
+    try
+      if not ADaten.IsEmpty then
+      begin
+        Bookmark := ADaten.GetBookmark;
+        HatBookmark := True;
+      end;
+      ADaten.First;
+      while not ADaten.Eof do
+      begin
+        NummerText := Trim(Nummer.AsString);
+        if NummerText <> '' then
+          Zeilen.Add(NummerText + '  ' + Text.AsString)
+        else
+          Zeilen.Add(Text.AsString);
+        if Trim(Zeilen[Zeilen.Count - 1]) <> '' then
+          HatInhalt := True;
+        ADaten.Next;
+      end;
+    finally
+      try
+        if HatBookmark and ADaten.BookmarkValid(Bookmark) then
+          ADaten.GotoBookmark(Bookmark);
+      finally
+        if HatBookmark then
+          ADaten.FreeBookmark(Bookmark);
+        ADaten.EnableControls;
+      end;
+    end;
+    if not HatInhalt then
+      Zeilen.Add('Keine Eintraege.');
+    AVorschau.SetzeVorschaustandard;
+    AVorschau.BereiteListenVorschauVor(AUeberschrift, Zeilen, ATitel, 1,
+      False, 'OFB');
+    ZeigeInterneBerichtOptionen(AVorschau, nil);
+    AVorschau.sbtWert6.Enabled := True;
+    AVorschau.sbtWert6.Visible := True;
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure sub_00576EB0(AValue: Integer; var AResult: AnsiString);
 var
@@ -1346,6 +1414,8 @@ var
    RedVar24: AnsiString;             {00588A6C [ebp-4AC] 58C67C-Settings-Flag}
    perNr: Integer;                    {00586E53 esi := Table1Nummer (Kindersuchen suchNadel/ m)}
 begin
+  if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
   { 00585048: OFB-Report "Ortsfamilienbuch": Inhalt von Form24.ListBox3
     (Nachnamenmuster), ListBox4 (Ortsmuster) und ListBox6 (Hausnamenmuster)
     in '*'-abgegrenzte Filterstrings zusammenfassen, dann Table1
@@ -2679,15 +2749,11 @@ begin
      end;
    end;
    Form1.lfbh2.EmptyDataSet;                                 {0058C31A..22 [8B8]}
-   Form15.VersteckeOFBBerichtsmemo;                          {0058C32E..4C}
    InputQuery('OFB', 'Überschrift : ', gStrWert16);          {0058C34F..68 var-Result, Boolesch-Rückwert verworfen}
-   Form15.BereiteOFBBerichtskopfVor(gStrWert16, 'OFB');      {0058C374..CF}
    DataModule2.tblAusgabeZeilen.Open;                         {0058C4D4..E1}
-   Form15.BindeOFBBerichtsdaten(DataModule2.tblAusgabeZeilen,
-     otmKeinAutoSize);                                       {0058C4ED..C6B5}
-    { Form15.QuickRep1.OnPreview := showpreview }             {0058C6C2..CB +2AC/+2A8 [ebp-4]}
-    { Form15.QuickRep1.Preview; - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }          {0058C6E2..E8}
+   BereiteOFBVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
+     gStrWert16, 'OFB');
+   DruckvorschauForm.Show;
 end;
 
 procedure TForm3.ofb2;
@@ -2718,6 +2784,8 @@ var
   partnerNummer: Integer;                                {00590ED2 edi Partner-Nummer}
   k: Integer;                                   {00591C62 [ebp-18] Kommentar-Loop-Zaehler}
 begin
+  if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
   { 0058CB84: OFB-Report ofb2 - zweite Variante des Ortsfamilienbuch-Reports.
     Aehnlich ofb3, aber die Ehen laufen ueber Table15 [0E8] ('num'-Index)
     statt Table18; Setup sammelt Form24-Filterstrings und oeffnet
@@ -4258,18 +4326,13 @@ begin
     end;                            {00594E7F..E93 Bottom-Check faellt auf 4E95}
   end;                                {00594EB7 jmp->00594EC3}
   Form1.lfbh2.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
-  Form15.VersteckeOFBBerichtsmemo;
   gStrWert16 := '';                                      {00594EFD..F02 @LStrClr}
   if InputQuery('OFB', 'Überschrift : ', gStrWert16) then {00594F07..F1D je->005952BA}
   begin
-    Form15.BereiteOFBBerichtskopfVor(gStrWert16,
-      '(OFB) ' + gStrWert16);
     DataModule2.tblAusgabeZeilen.Open;                               {005950A1..50AE [0E0]}
-    Form15.BindeOFBBerichtsdaten(DataModule2.tblAusgabeZeilen,
-      otmKeinAutoStretch);
-    { Form15.QuickRep1.OnPreview := showpreview }           {00595288..529E +2AC/+2A8 [ebp-4] 583D38}
-    { Form15.QuickRep1.Preview; - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }        {005952A8..52B5}
+    BereiteOFBVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
+      gStrWert16, '(OFB) ' + gStrWert16);
+    DruckvorschauForm.Show;
   end;
 end;
 
@@ -6590,9 +6653,9 @@ begin
     shows the Form16. Called by the QuickReport OnPageAvailable of the
     reports. }
   i := gSeitenZahl;
-  Form16.QRPreview1PageAvailable(Form16.QRPreview1, i);
-  Form16.QRPreview1.Update;
-  Form16.Show;
+  DruckvorschauForm.SetzeSeitenanzahl(i);
+  DruckvorschauForm.panVorschau.Update;
+  DruckvorschauForm.Show;
 end;
 
 procedure TForm3.FormCreate(Sender: TObject);
@@ -10325,6 +10388,37 @@ begin
     [ebp-938], jmp @HandleFinally, Epilog pop edi/esi/ebx) - nicht transkribiert. }
 end;
 
+procedure ZeigeRegisterVorschau(const ATitel, ABezug: string);
+var
+  Zeilen: TStringList;
+  AlterModus: string;
+begin
+  if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist bereits geoeffnet.');
+  Zeilen := TStringList.Create;
+  try
+    DataModule2.tblNummernZusaetze.First;
+    while not DataModule2.tblNummernZusaetze.Eof do
+    begin
+      Zeilen.Add(DataModule2.tblNummernZusaetzeNo.AsString + '  ' +
+        DataModule2.tblNummernZusaetzeZus.AsString);
+      DataModule2.tblNummernZusaetze.Next;
+    end;
+    DruckvorschauForm.SetzeVorschaustandard;
+    DruckvorschauForm.BereiteListenVorschauVor(ATitel, Zeilen, ABezug, 2, True);
+    ZeigeInterneBerichtOptionen(DruckvorschauForm, nil);
+    AlterModus := gModus;
+    gModus := 'Register';
+    try
+      DruckvorschauForm.ShowModal;
+    finally
+      gModus := AlterModus;
+    end;
+  finally
+    Zeilen.Free;
+  end;
+end;
+
 procedure TForm3.NList;
 var
   s, alt: AnsiString;
@@ -10332,7 +10426,7 @@ var
 begin
   { Builds the print report "Namens-Register" (Form15): the surname list in
     gStrWert162 (entries "surname<sep>forenames", separated by the
-    character #1) is condensed into Table22 (No = surname, Zus = the list
+    character #15) is condensed into Table22 (No = surname, Zus = the list
     of forenames, combined with ", " when the surname is the same) and
     printed in two columns. }
   Screen.Cursor := crHourGlass;
@@ -10340,7 +10434,6 @@ begin
     gStrWert16 := 'Vorfahren von';
   if gModus = 'Nach' then
     gStrWert16 := 'Nachfahren von';
-  Form15.qrlWert1.Caption := 'Namens-Register zu: ' + gStrWert16;
   DataModule2.tblNummernZusaetze.Open;
   DataModule2.tblNummernZusaetze.Close;
   DataModule2.tblNummernZusaetze.EmptyTable;
@@ -10353,23 +10446,23 @@ begin
     for i := 0 to n do
     begin
       s := gStrWert162[i];
-      if (Trim(Copy(s, 1, Pos(#1, s) - 1)) <> '') and
-         (Copy(s, 1, Pos(#1, s) - 1) <> 'NN') then
+      if (Trim(Copy(s, 1, Pos(#15, s) - 1)) <> '') and
+         (Copy(s, 1, Pos(#15, s) - 1) <> 'NN') then
       begin
-        if Copy(s, 1, Pos(#1, s) - 1) = alt then
+        if Copy(s, 1, Pos(#15, s) - 1) = alt then
           DataModule2.tblNummernZusaetzeZus.AsString := DataModule2.tblNummernZusaetzeZus.AsString +
-            ', ' + Trim(Copy(s, Pos(#1, s) + 1, Length(s)))
+            ', ' + Trim(Copy(s, Pos(#15, s) + 1, Length(s)))
         else
         begin
-          if Trim(Copy(s, Pos(#1, s) + 1, Length(s))) <> '' then
+          if Trim(Copy(s, Pos(#15, s) + 1, Length(s))) <> '' then
           begin
             DataModule2.tblNummernZusaetze.Post;
             DataModule2.tblNummernZusaetze.Append;
-            DataModule2.tblNummernZusaetzeNo.AsString := Copy(s, 1, Pos(#1, s) - 1);
+            DataModule2.tblNummernZusaetzeNo.AsString := Copy(s, 1, Pos(#15, s) - 1);
             DataModule2.tblNummernZusaetzeZus.AsString :=
-              Trim(Copy(s, Pos(#1, s) + 1, Length(s)));
+              Trim(Copy(s, Pos(#15, s) + 1, Length(s)));
           end;
-          alt := Copy(s, 1, Pos(#1, s) - 1);
+          alt := Copy(s, 1, Pos(#15, s) - 1);
         end;
       end;
     end;
@@ -10378,16 +10471,12 @@ begin
   s := DataModule2.tblNummernZusaetzeNo.AsString;
   if Trim(s) = '' then
     DataModule2.tblNummernZusaetze.Delete;
-  gStrWert162.Free;
-  Form15.BindeRegisterdaten(DataModule2.tblNummernZusaetze);
-  DataModule2.tblNummernZusaetze.Open;
-  Form15.RichteRegisterberichtEin(rbaNamen, gStrWert16);
-  Form16.ZeigeListenschriftUndWerkzeuge;
+  if gSortierteNamen = gStrWert162 then
+    gSortierteNamen := nil;
+  FreeAndNil(gStrWert162);
+  DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
-  { The original wires its preview hook (offsets 2A8/2AC of QuickRep1) and
-    calls TCustomQuickRep.Preview. The reconstruction uses the standard
-    preview. }
-  { Form15.QuickRep1.Preview; - die Vorschau ist im Kompatibilitaetsschicht nicht implementiert. }
+  ZeigeRegisterVorschau('Namens-Register', gStrWert16);
 end;
 
 procedure TForm3.OList;
@@ -10404,7 +10493,6 @@ begin
     gStrWert16 := 'Vorfahren von';
   if gModus = 'Nach' then
     gStrWert16 := 'Nachfahren von';
-  Form15.qrlWert1.Caption := 'Orts-Register zu: ' + gStrWert16;
   DataModule2.tblNummernZusaetze.Open;
   DataModule2.tblNummernZusaetze.Close;
   DataModule2.tblNummernZusaetze.EmptyTable;
@@ -10417,19 +10505,19 @@ begin
     for i := 0 to n do
     begin
       s := gStrWert163[i];
-      if Trim(Copy(s, 1, Pos(#1, s) - 1)) <> '' then
+      if Trim(Copy(s, 1, Pos(#15, s) - 1)) <> '' then
       begin
-        if Copy(s, 1, Pos(#1, s) - 1) = alt then
+        if Copy(s, 1, Pos(#15, s) - 1) = alt then
           DataModule2.tblNummernZusaetzeZus.AsString := DataModule2.tblNummernZusaetzeZus.AsString +
-            ', ' + Trim(Copy(s, Pos(#1, s) + 1, Length(s)))
+            ', ' + Trim(Copy(s, Pos(#15, s) + 1, Length(s)))
         else
         begin
           DataModule2.tblNummernZusaetze.Post;
           DataModule2.tblNummernZusaetze.Append;
-          DataModule2.tblNummernZusaetzeNo.AsString := Copy(s, 1, Pos(#1, s) - 1);
+          DataModule2.tblNummernZusaetzeNo.AsString := Copy(s, 1, Pos(#15, s) - 1);
           DataModule2.tblNummernZusaetzeZus.AsString :=
-            Trim(Copy(s, Pos(#1, s) + 1, Length(s)));
-          alt := Copy(s, 1, Pos(#1, s) - 1);
+            Trim(Copy(s, Pos(#15, s) + 1, Length(s)));
+          alt := Copy(s, 1, Pos(#15, s) - 1);
         end;
       end;
     end;
@@ -10438,13 +10526,12 @@ begin
   s := DataModule2.tblNummernZusaetzeNo.AsString;
   if Trim(s) = '' then
     DataModule2.tblNummernZusaetze.Delete;
-  gStrWert163.Free;
-  Form15.BindeRegisterdaten(DataModule2.tblNummernZusaetze);
-  DataModule2.tblNummernZusaetze.Open;
-  Form15.RichteRegisterberichtEin(rbaOrte, gStrWert16);
-  Form16.ZeigeListenschriftUndWerkzeuge;
+  if gSortierteKekZeilen = gStrWert163 then
+    gSortierteKekZeilen := nil;
+  FreeAndNil(gStrWert163);
+  DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
-  { Form15.QuickRep1.Preview; - die Vorschau ist im Kompatibilitaetsschicht nicht implementiert. }
+  ZeigeRegisterVorschau('Orts-Register', gStrWert16);
 end;
 
 procedure TForm3.gedaus;

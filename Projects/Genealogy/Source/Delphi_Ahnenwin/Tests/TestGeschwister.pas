@@ -46,6 +46,7 @@ type
     procedure TestZeilenZellen;
     procedure TestLeerenUndZeilenSetzen;
     procedure TestDoppelklickDirektUndSenderlos;
+    procedure TestSprungdatenBleibenBeimAktualisierenEindeutig;
     procedure TestKontextmenueStartetEntwurfNurBeiVorhandenerAktion;
     procedure TestTitelRohdatenWerdenZurAktion;
     procedure TestTitelAktionErreichtView;
@@ -188,13 +189,13 @@ end;
 
 procedure TGeschwisterTests.TestKennungGUndH;
 begin
-  Check(TGeschwisterViewModel.Kennung('vater', 8, 8, 0, 'x') = 'G',
+  Check(TGeschwisterViewModel.Kennung('vater', 8, 7, 8, 'x') = 'G',
     'Vaterseite: gleiche Mutter = G');
-  Check(TGeschwisterViewModel.Kennung('vater', 8, 7, 0, 'x') = 'H',
+  Check(TGeschwisterViewModel.Kennung('vater', 8, 7, 9, 'x') = 'H',
     'Vaterseite: andere Mutter = H');
-  Check(TGeschwisterViewModel.Kennung('mutter', 7, 0, 0, 'x') = 'G',
-    'Mutterseite: kein Vater = G');
-  Check(TGeschwisterViewModel.Kennung('mutter', 7, 0, 3, 'x') = 'H',
+  Check(TGeschwisterViewModel.Kennung('mutter', 7, 7, 8, 'x') = 'G',
+    'Mutterseite: gleicher Vater = G');
+  Check(TGeschwisterViewModel.Kennung('mutter', 7, 3, 8, 'x') = 'H',
     'Mutterseite: anderer Vater = H');
   Check(TGeschwisterViewModel.Kennung('S', 8, 8, 0, 'bf 021972') =
     'bf 021972', 'S-Kette behaelt den Datumsmarker');
@@ -239,22 +240,43 @@ procedure TGeschwisterTests.TestDoppelklickDirektUndSenderlos;
 var
   probe: TGeschwisterAktionenProbe;
   aktionen: IGeschwisterAktionen;
+  vm: TGeschwisterViewModel;
 begin
   probe := TGeschwisterAktionenProbe.Create;
   aktionen := probe;
   FFrame.SetzeGeschwisterAktionen(aktionen);
-  FFrame.grdGeschwister.RowCount := 1;
-  FFrame.grdGeschwister.Row := 0;
-  FFrame.grdGeschwister.Cells[0, 0] := '     7';
+  vm := TGeschwisterViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  vm.ZeilenEingetroffen(nil, 1, 7, 'Test', '', '', '', '', '',
+    'S', 0, 0, 0, 'S');
+  FFrame.grdGeschwister.Cells[0, 0] := 'nicht die Identitaet';
   FFrame.GeschwisterDoppelklick(nil);
   CheckEquals(1, probe.Anzahl, 'Eine Nummer wird genau einmal gemeldet');
-  CheckEquals(7, probe.Nummer, 'Die Zellnummer wird als Integer uebergeben');
-  FFrame.grdGeschwister.Cells[0, 0] := ' ';
+  CheckEquals(7, probe.Nummer, 'Der Sprung kommt aus den aufgebauten Daten');
+  vm.LeerenEingetroffen(nil);
   FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(1, probe.Anzahl, 'Leerzellen loesen keine Hostaktion aus');
-  FFrame.grdGeschwister.Cells[0, 0] := '';
-  FFrame.GeschwisterDoppelklick(nil);
-  CheckEquals(1, probe.Anzahl, 'Leere Zellen loesen keine Hostaktion aus');
+  CheckEquals(1, probe.Anzahl, 'Nach dem Leeren gibt es keinen Sprung');
+end;
+
+procedure TGeschwisterTests.TestSprungdatenBleibenBeimAktualisierenEindeutig;
+var
+  vm: TGeschwisterViewModel;
+  nummer: Integer;
+begin
+  vm := TGeschwisterViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  vm.ZeilenEingetroffen(nil, 1, 12, 'A', '', '', '', '', '', 'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 2, 12, 'A', '', '', '', '', '', 'S', 0, 0, 0, 'S');
+  vm.ZeilenEingetroffen(nil, 3, 24, 'B', '', '', '', '', '', 'S', 0, 0, 0, 'S');
+  CheckEquals(2, FFrame.ZeilenAnzahl);
+  Check(vm.Sprungnummer(1, nummer));
+  CheckEquals(24, nummer);
+  Check(not vm.Sprungnummer(2, nummer));
+  vm.LeerenEingetroffen(nil);
+  Check(not vm.Sprungnummer(0, nummer));
+  vm.ZeilenEingetroffen(nil, 1, 35, 'C', '', '', '', '', '', 'S', 0, 0, 0, 'S');
+  Check(vm.Sprungnummer(0, nummer));
+  CheckEquals(35, nummer);
 end;
 
 procedure TGeschwisterTests.TestKontextmenueStartetEntwurfNurBeiVorhandenerAktion;
@@ -330,7 +352,7 @@ begin
   FLeerenListe.Abonnieren(vm.LeerenEingetroffen);
   FLeerenListe.Melden(nil);
   Check(FFrame.ZeilenAnzahl <= 1, 'Das Gitter wurde nach der Kette geleert');
-  Check(FFrame.grdGeschwister.Cells[0, 1] = '', 'Alte Zellen sind geleert');
+  Check(FFrame.grdGeschwister.Cells[0, 0] = '', 'Alte Zellen sind geleert');
 end;
 
 procedure TGeschwisterTests.TestZeileEingetroffenBautKennung;
@@ -343,21 +365,21 @@ begin
     vm.AktionZeilen.Abonnieren(ZeilenMelder);
     { 'G': gleiche zweite Elternseite. }
     FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '',
-      'vater', 8, 8, 0, '');
+      'vater', 8, 7, 8, '');
     CheckEquals(1, FRowAnzahl, 'Eine Zeilen-Aktion pro Meldung');
     CheckEquals('G', FRufKennung, 'vater-Zeile: gleiche Mutter = G');
     { 'H': abweichende zweite Seite. }
-    FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '',
-      'vater', 8, 7, 0, '');
+    FZeilenListe.Melden(nil, 2, 8, 'CARE', 'Jack', '', '', '', '',
+      'vater', 8, 7, 9, '');
     CheckEquals('H', FRufKennung, 'vater-Zeile: andere Mutter = H');
-    FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '',
-      'mutter', 7, 0, 0, '');
+    FZeilenListe.Melden(nil, 3, 9, 'CARE', 'Jack', '', '', '', '',
+      'mutter', 7, 7, 8, '');
     CheckEquals('G', FRufKennung, 'mutter-Zeile: kein Vater = G');
-    FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '',
-      'mutter', 7, 0, 3, '');
+    FZeilenListe.Melden(nil, 4, 10, 'CARE', 'Jack', '', '', '', '',
+      'mutter', 7, 3, 8, '');
     CheckEquals('H', FRufKennung, 'mutter-Zeile: anderer Vater = H');
     { 'S': der Datumsmarker bleibt stehen. }
-    FZeilenListe.Melden(nil, 1, 7, 'CARE', 'Jack', '', '', '', '',
+    FZeilenListe.Melden(nil, 5, 11, 'CARE', 'Jack', '', '', '', '',
       'S', 0, 0, 0, 'bf 021972');
     CheckEquals('bf 021972', FRufKennung, 'S-Zeile behaelt den Marker');
     CheckEquals(5, FRowAnzahl, 'Alle fuenf Meldungen kamen an');
@@ -378,6 +400,7 @@ begin
     'Der View steht in der Zeilen-Aktionsliste');
   FZeilenListe.Abonnieren(vm.ZeilenEingetroffen);
   FFrame.Leere;  { Das Wachstum der Zeilenzahl muss einmal gezaehlt werden. }
+  FZeilenListe.Melden(nil, 1, 6, 'FIRST', '', '', '', '', '', 'S', 0, 0, 0, 'S');
   FZeilenListe.Melden(nil, 2, 7, 'CARE', 'Jack', '1950', '', '2020', '',
     'S', 0, 0, 0, 'S');
   CheckEquals(2, FFrame.grdGeschwister.RowCount,

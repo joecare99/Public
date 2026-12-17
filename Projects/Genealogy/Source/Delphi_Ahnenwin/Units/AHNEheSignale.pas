@@ -37,6 +37,7 @@ type
 
   { Eine Rohzeile des Verbindungs-Gitters: Spalten 0..5 von StringGrid1. }
   TEheZeile = record
+    Nummer: Integer;
     Spalte: array[0..5] of AnsiString;
   end;
   TEheZeilen = array of TEheZeile;

@@ -27,6 +27,7 @@ type
     procedure TestBearbeitenBildwechselMeldetAenderung;
     procedure TestDetailsVerwendetBestehendeFeldHandler;
     procedure TestEinzelpersonenRaster;
+    procedure TestFamilienSpruengeVerwendenGebundeneNummern;
     procedure TestFortschrittsanzeige;
     procedure TestGedcomSchreibfortschritt;
     procedure TestGedcomLesefortschritt;
@@ -42,6 +43,47 @@ implementation
 
 var
   EntwurfBeimPartnerPostAktiv: Boolean;
+
+procedure TPersonenTabsHostTests.TestFamilienSpruengeVerwendenGebundeneNummern;
+var
+  vorher: Integer;
+begin
+  vorher := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.anzeigen;
+    Form1.BearbeitenFrame.KinderSprungdaten.Leeren;
+    Form1.BearbeitenFrame.KinderSprungdaten.Setze(0, 2);
+    Form1.BearbeitenFrame.grdKinder.Row := 0;
+    Form1.BearbeitenFrame.grdKinder.Cells[1, 0] := 'falsche Anzeige';
+    Form1.StringGrid2DblClick(nil);
+    CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
+
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.anzeigen;
+    Form1.BearbeitenFrame.VerbindungsSprungdaten.Leeren;
+    Form1.BearbeitenFrame.VerbindungsSprungdaten.Setze(0, 2);
+    Form1.BearbeitenFrame.grdVerbindungen.Row := 0;
+    Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 0] := 'falsche Anzeige';
+    Form1.StringGrid1DblClick(nil);
+    CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
+
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.anzeigen;
+    Form1.BearbeitenFrame.ElternSprungdaten.Leeren;
+    Form1.BearbeitenFrame.ElternSprungdaten.Setze(0, 2);
+    Form1.BearbeitenFrame.edtName.Text := 'falsche Anzeige';
+    Form1.Edit1DblClick(nil);
+    CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
+    Form1.BearbeitenFrame.ElternSprungdaten.Leeren;
+    Form1.BearbeitenFrame.edtVorname.Text := '1';
+    Form1.Edit2DblClick(nil);
+    CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
+  finally
+    DataModule2.tblPersonen.Locate('Nummer', vorher, []);
+    Form1.anzeigen;
+  end;
+end;
 
 procedure TPersonenTabsHostTests.TestFortschrittsanzeige;
 var

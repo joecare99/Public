@@ -5,7 +5,7 @@ REM  Reconstructed from the IDR disassembly in Source\Projects_AhnenWin.
 REM
 REM  Usage:
 REM    build.cmd                 full rebuild (-B) of AHNWIN51.dpr
-REM    build.cmd -unit N         compile only Units\UnitN.pas
+REM    build.cmd -unit N         compile only the selected Units\UnitN.pas
 REM    build.cmd -clean          remove build artefacts (DCUs and EXE)
 REM ============================================================================
 setlocal EnableDelayedExpansion
@@ -14,24 +14,26 @@ set "ROOT=%~dp0"
 set "DCC=C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE"
 set "LIB=C:\copy\delphi\RAD Studio\3.0\lib"
 set "OUT=%ROOT%build"
+set "DCU=%OUT%\units"
 
 if not exist "%DCC%" (
   echo [build] FATAL: dcc32 not found at "%DCC%"
   exit /b 1
 )
 if not exist "%OUT%" mkdir "%OUT%"
+if not exist "%DCU%" mkdir "%DCU%"
 
-REM -U search path: project units, forms, compat units, build output, Delphi RTL
-set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUT%;%LIB%"
+REM -U search path: project units, forms, PDF compatibility, build output, Delphi RTL
+set "U=%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
 
 if /I "%1"=="-clean" (
   echo [build] cleaning...
   if exist "%OUT%\*" del /q "%OUT%\*"
+  del /q "%DCU%\*.dcu" 2>nul
   del /q "%ROOT%*.dcu" 2>nul
   del /q "%ROOT%Units\*.dcu" 2>nul
   del /q "%ROOT%ViewModels\*.dcu" 2>nul
   del /q "%ROOT%Forms\*.dcu" 2>nul
-  del /q "%ROOT%Compat\QuickReport\*.dcu" 2>nul
   del /q "%ROOT%Compat\WPPDF\*.dcu" 2>nul
   echo [build] clean done.
   exit /b 0
@@ -43,15 +45,12 @@ if /I "%1"=="-unit" (
   if "%2"=="1" set "UNITNAME=AHNHauptfenster"
   if "%2"=="2" set "UNITNAME=AHNDatenmodul"
   if "%2"=="3" set "UNITNAME=AHNImportExport"
-  if "%2"=="5" set "UNITNAME=AHNBericht5"
   if "%2"=="10" set "UNITNAME=AHNBrowserOstern"
   if "%2"=="11" set "UNITNAME=AHNFamiliengrafik"
   if "%2"=="13" set "UNITNAME=AHNVerwandtschaftsgrafik"
-  if "%2"=="15" set "UNITNAME=AHNZentralerBericht"
   if "%2"=="16" set "UNITNAME=AHNDruckvorschau"
   if "%2"=="17" set "UNITNAME=AHNFamilienblattParameter"
   if "%2"=="19" set "UNITNAME=AHNListenParameter"
-  if "%2"=="25" set "UNITNAME=AHNBericht25"
   if "%2"=="6" set "UNITNAME=AHNGregorianischerKalender"
   if "%2"=="7" set "UNITNAME=AHNRevolutionskalender"
   if "%2"=="8" set "UNITNAME=AHNSplash"
@@ -62,7 +61,6 @@ if /I "%1"=="-unit" (
   if "%2"=="20" set "UNITNAME=AHNFokoErstellen"
   if "%2"=="21" set "UNITNAME=AHNFokoBearbeiten"
   if "%2"=="22" set "UNITNAME=AHNTinyTafelParameter"
-  if "%2"=="23" set "UNITNAME=AHNFokoBericht"
   if "%2"=="24" set "UNITNAME=AHNOFBParameter"
   if "%2"=="26" set "UNITNAME=AHNGedcomSchreiben"
   if "%2"=="27" set "UNITNAME=AHNGedcomParameter"
@@ -104,19 +102,19 @@ if /I "%1"=="-unit" (
     exit /b 1
   )
   echo [build] compiling !UNITNAME!.pas ...
-  pushd "%OUT%"
-  "%DCC%" -B -Q -N0"%OUT%" -U"%U%" "!UNITFILE!"
-  set "RC=%errorlevel%"
+  pushd "%DCU%"
+  "%DCC%" -B -Q -N0"%DCU%" -U"%U%" "!UNITFILE!"
+  set "RC=!errorlevel!"
   popd
-  exit /b %RC%
+  exit /b !RC!
 )
 
 echo [build] removing the cached units (a stale DCU hides errors) ...
-del /q "%ROOT%build\*.dcu" "%ROOT%Units\*.dcu" "%ROOT%ViewModels\*.dcu" 2>nul
+del /q "%OUT%\*.dcu" "%DCU%\*.dcu" "%ROOT%Units\*.dcu" "%ROOT%ViewModels\*.dcu" 2>nul
 
 echo [build] compiling AHNStart ...
 pushd "%OUT%"
-"%DCC%" -B -Q -N0"%OUT%" -U"%U%" "%ROOT%Units\AHNStart.pas"
+"%DCC%" -B -Q -N0"%DCU%" -U"%U%" "%ROOT%Units\AHNStart.pas"
 if errorlevel 1 (
   echo [build] FAILED compiling AHNStart.pas
   popd
@@ -126,8 +124,8 @@ popd
 
 echo [build] compiling the application units ...
 pushd "%OUT%"
-for %%U in (AHNKonfiguration AHNHauptfenster AHNDatenmodul AHNImportExport AHNKindEinfuegen AHNBericht5 AHNGregorianischerKalender AHNRevolutionskalender AHNSplash AHNUeber AHNBrowserOstern AHNFamiliengrafik AHNGrafikoptionen AHNVerwandtschaftsgrafik AHNOrtsliste AHNZentralerBericht AHNDruckvorschau AHNFamilienblattParameter AHNFamilienblattDruckDienst AHNFamilienblattDruckKomposition AHNSpitzbasisVertrag AHNSpitzbasisDruckDienst AHNSpitzbasisDruckKomposition AHNGeschachtelteNachfahrenVertrag AHNGeschachtelteNachfahrenDienst AHNGeschachtelteNachfahrenKomposition AHNGlobaleSuche AHNListenParameter AHNFokoErstellen AHNFokoBearbeiten AHNTinyTafelParameter AHNFokoBericht AHNOFBParameter AHNBericht25 AHNGedcomSchreiben AHNGedcomParameter AHNNamensliste AHNQuellenliste AHNQuelleBearbeiten AHNFokoFeldauswahl AHNFamilienblattBilder AHNOrtBearbeiten AHNNamenUmbenennen AHNFokoVergleichParameter AHNBerufsliste AHNBerufUmbenennen AHNFokoAbkuerzungen AHNHofnamenliste AHNHofnamenUmbenennen) do (
-  "%DCC%" -B -Q -N0"%OUT%" -U"%U%" "%ROOT%Units\%%U.pas"
+for %%U in (AHNKonfiguration AHNHauptfenster AHNDatenmodul AHNImportExport AHNKindEinfuegen AHNGregorianischerKalender AHNRevolutionskalender AHNSplash AHNUeber AHNBrowserOstern AHNFamiliengrafik AHNGrafikoptionen AHNVerwandtschaftsgrafik AHNOrtsliste AHNDruckvorschau AHNFamilienblattParameter AHNFamilienblattDruckDienst AHNFamilienblattDruckKomposition AHNSpitzbasisVertrag AHNSpitzbasisDruckDienst AHNSpitzbasisDruckKomposition AHNGeschachtelteNachfahrenVertrag AHNGeschachtelteNachfahrenDienst AHNGeschachtelteNachfahrenKomposition AHNGlobaleSuche AHNListenParameter AHNFokoErstellen AHNFokoBearbeiten AHNTinyTafelParameter AHNOFBParameter AHNGedcomSchreiben AHNGedcomParameter AHNNamensliste AHNQuellenliste AHNQuelleBearbeiten AHNFokoFeldauswahl AHNFamilienblattBilder AHNOrtBearbeiten AHNNamenUmbenennen AHNFokoVergleichParameter AHNBerufsliste AHNBerufUmbenennen AHNFokoAbkuerzungen AHNHofnamenliste AHNHofnamenUmbenennen) do (
+  "%DCC%" -B -Q -N0"%DCU%" -U"%U%" "%ROOT%Units\%%U.pas"
   if errorlevel 1 (
     echo [build] FAILED compiling %%U.pas
     popd
@@ -143,7 +141,7 @@ echo [build]   -U path: %U%
 echo.
 
 pushd "%OUT%"
-"%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%AHNWIN51.dpr"
+"%DCC%" -B -Q -N0"%DCU%" -E"%OUT%" -U"%U%" "%ROOT%AHNWIN51.dpr"
 set "RC=%errorlevel%"
 popd
 

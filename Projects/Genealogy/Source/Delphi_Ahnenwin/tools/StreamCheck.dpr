@@ -16,7 +16,7 @@ program StreamCheck;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Forms, Controls, StdCtrls, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
+  Windows, SysUtils, Classes, Forms, Controls, StdCtrls, Buttons, DBCtrls, ExtCtrls, Grids, DBGrids, Graphics, DB, DBTables, DBCommon,
   AHNStart in 'Units\AHNStart.pas',
   AHNHauptfenster  in 'Units\AHNHauptfenster.pas',
   AHNBearbeiten in 'Units\AHNBearbeiten.pas',
@@ -39,7 +39,6 @@ uses
   AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
   AHNImportExport  in 'Units\AHNImportExport.pas',
   AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
-  AHNBericht5  in 'Units\AHNBericht5.pas',
   AHNGregorianischerKalender  in 'Units\AHNGregorianischerKalender.pas',
   AHNRevolutionskalender  in 'Units\AHNRevolutionskalender.pas',
   AHNSplash  in 'Units\AHNSplash.pas',
@@ -49,7 +48,6 @@ uses
   AHNGrafikoptionen in 'Units\AHNGrafikoptionen.pas',
   AHNVerwandtschaftsgrafik in 'Units\AHNVerwandtschaftsgrafik.pas',
   AHNOrtsliste in 'Units\AHNOrtsliste.pas',
-  AHNZentralerBericht in 'Units\AHNZentralerBericht.pas',
   AHNDruckvorschau in 'Units\AHNDruckvorschau.pas',
   AHNFamilienblattParameter in 'Units\AHNFamilienblattParameter.pas',
   AHNGlobaleSuche in 'Units\AHNGlobaleSuche.pas',
@@ -57,9 +55,7 @@ uses
   AHNFokoErstellen in 'Units\AHNFokoErstellen.pas',
   AHNFokoBearbeiten in 'Units\AHNFokoBearbeiten.pas',
   AHNTinyTafelParameter in 'Units\AHNTinyTafelParameter.pas',
-  AHNFokoBericht in 'Units\AHNFokoBericht.pas',
   AHNOFBParameter in 'Units\AHNOFBParameter.pas',
-  AHNBericht25 in 'Units\AHNBericht25.pas',
   AHNGedcomSchreiben in 'Units\AHNGedcomSchreiben.pas',
   AHNGedcomParameter in 'Units\AHNGedcomParameter.pas',
   AHNNamensliste in 'Units\AHNNamensliste.pas',
@@ -190,6 +186,8 @@ type
 procedure CheckPersonenFrame(AClass: TPersonenFrameClass; AComponentCount: Integer);
 var
   Frame: TFrame;
+  I: Integer;
+  ListenSchliessenGefunden: Boolean;
 begin
   Inc(Checks);
   try
@@ -198,6 +196,19 @@ begin
       if Frame.ComponentCount <> AComponentCount then
         raise Exception.CreateFmt('expected %d components, got %d',
           [AComponentCount, Frame.ComponentCount]);
+      if Frame is TBearbeitenFrame then
+      begin
+        ListenSchliessenGefunden := False;
+        for I := 0 to Frame.ComponentCount - 1 do
+          if (Frame.Components[I] is TSpeedButton) and
+             (TSpeedButton(Frame.Components[I]).Parent =
+               TBearbeitenFrame(Frame).grdListe) and
+             (TSpeedButton(Frame.Components[I]).Caption = 'X') and
+             Assigned(TSpeedButton(Frame.Components[I]).OnClick) then
+            ListenSchliessenGefunden := True;
+        if not ListenSchliessenGefunden then
+          raise Exception.Create('TBearbeitenFrame: Listen-Schliessen fehlt');
+      end;
       WriteLn('  OK   ', AClass.ClassName, '  (', Frame.Name, ', ',
         Frame.ComponentCount, ' components)');
     finally
@@ -434,12 +445,11 @@ begin
       WriteLn('  FAIL TEheFrame: ', E.ClassName, ' - ', E.Message);
     end;
   end;
-  CheckPersonenFrame(TBearbeitenFrame, 73);
+  CheckPersonenFrame(TBearbeitenFrame, 74);
   CheckPersonenFrame(TDetailsFrame, 87);
   CheckForm(TForm1);
   CheckForm(TForm3);
   CheckForm(TForm4);
-  CheckForm(TForm5);
   CheckForm(TForm6);
   CheckForm(TForm7);
   CheckForm(TForm8);
@@ -449,17 +459,14 @@ begin
   CheckForm(TForm12);
   CheckForm(TForm13);
   CheckForm(TForm14);
-  CheckForm(TForm15);
-  CheckForm(TForm16);
+  CheckForm(TDruckvorschauForm);
   CheckForm(TForm17);
   CheckForm(TForm18);
   CheckForm(TForm19);
   CheckForm(TForm20);
   CheckForm(TForm21);
   CheckForm(TOKBottomDlg);
-  CheckForm(TForm23);
   CheckForm(TForm24);
-  CheckForm(TForm25);
   CheckForm(TForm26);
   CheckForm(TOKBottomDlg1);
   CheckForm(TForm28);

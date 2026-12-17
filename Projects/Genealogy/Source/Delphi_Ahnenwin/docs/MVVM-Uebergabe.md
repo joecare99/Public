@@ -2,13 +2,18 @@
 
 Arbeitskopie: `C:\Projekte\Lazarus\Public_Genealogy\Projects\Genealogy\Source\Delphi_Ahnenwin` (nicht die frühere Delphi-Arbeitskopie).
 
+Die nachfolgenden Schnitte dokumentieren historische Zwischenstände. Die
+QuickReport-Berichte und ihre Kompatibilitätsschicht sind inzwischen archiviert;
+aktive Druck- und PDF-Ausgaben verwenden `TDruckvorschauForm`. Das Archiv
+ist keine Voraussetzung für Builds oder Tests.
+
 Ziel: `TForm1` ist View. DFM-Handler stoßen Anwendungsfälle an; sie führen deren Schritte nicht selbst aus. ViewModels vermitteln Befehle und Zustand, Anwendungsdienste koordinieren den Ablauf, die Datenschicht besitzt die BDE-Operationen, und jedes Formular konfiguriert seine eigenen Controls. Nach Anwendungsfällen schneiden, nicht pro Tabelle oder Control einen Wrapper erzeugen.
 
 ## Erster Schnitt: Listenvorschau
 
 - `TForm1.druck` und `QRDefault` sind Legacy-Einstiege mit jeweils einem Aufruf an `AHNListenvorschauKomposition`; erst dort werden ViewModel, vorhandene Daten und Formulare verdrahtet.
 - `Units/AHNListenvorschauDienst.pas` hält die bisherige Reihenfolge: `Table14` schließen, Vorschauwerkzeuge setzen, Report- und Vorschau-Standard herstellen, Report binden, dieselbe Tabelle wieder öffnen. Der Dienst kennt weder `Form1` noch die globalen Formularinstanzen oder BDE-Klassen.
-- `Units/AHNZentralerBericht.pas` und `Units/AHNDruckvorschau.pas` konfigurieren ihre eigenen Controls; `Units/AHNDatenmodul.pas` liefert die vorhandene `Table14` und öffnet sie wieder. Kein neues Produktionsdataset.
+- `old/Units/AHNZentralerBericht.pas` und `Units/AHNDruckvorschau.pas` konfigurieren ihre eigenen Controls; `Units/AHNDatenmodul.pas` liefert die vorhandene `Table14` und öffnet sie wieder. Kein neues Produktionsdataset.
 - `ViewModels/AHNListenvorschauVM.pas` erhält die benötigten Schritte als Callback-Ports und hat keine globalen Formular- oder Datenmodulreferenzen. `Form15`/`Form16` werden in der Komposition beim Aufruf verdrahtet, da sie später als `Form1` entstehen.
 - `Tests/TestListenvorschau.pas` prüft Reihenfolge, Weitergabe der Datenquelle und Titel sowie den Abbruch vor dem erneuten Öffnen bei Bindefehler. Die QuickReport-Kompatibilitätsschicht rendert keine Vorschau; kein visueller Drucknachweis.
 

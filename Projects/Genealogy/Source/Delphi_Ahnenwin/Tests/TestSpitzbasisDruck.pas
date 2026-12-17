@@ -5,7 +5,7 @@ interface
 implementation
 
 uses SysUtils, Classes, DB, DBClient, TestFramework, AHNSpitzbasisVertrag,
-  AHNSpitzbasisDruckDienst, AHNZentralerBericht;
+  AHNSpitzbasisDruckDienst;
 
 type
   TSpitzbasisDatenProbe = class(TInterfacedObject, ISpitzbasisDaten)
@@ -62,7 +62,6 @@ type
     procedure FehlendeElternBeendenVorVorfahrenberechnung;
     procedure FehlendeProbandendatenBeendenOhneBericht;
     procedure ScanfehlerRaeumtScanUndFortschrittAuf;
-    procedure BerichtskonfigurationErhaeltVariantenUndFinalisierung;
   end;
 
 function TSpitzbasisDatenProbe.PersonenAnzahl: Integer;
@@ -267,57 +266,6 @@ begin
   Check(Pos('Indizes;ScanSchliessenFehler;', FDatenObjekt.Ablauf) > 0);
   Check(Pos('FortschrittEnde;', FAnsichtObjekt.Ablauf) > 0);
   Check(Pos('Bericht', FAnsichtObjekt.Ablauf) = 0);
-end;
-
-procedure TSpitzbasisDruckTests.BerichtskonfigurationErhaeltVariantenUndFinalisierung;
-var
-  Bericht: TForm15;
-  Daten: TClientDataSet;
-begin
-  Daten := TClientDataSet.Create(nil);
-  try
-    Daten.FieldDefs.Add('namvorn', ftString, 120);
-    Daten.FieldDefs.Add('kn', ftString, 40);
-    Daten.CreateDataSet;
-    Bericht := TForm15.Create(nil);
-    try
-      Bericht.qrmWert1.Lines.Add('Alter Inhalt');
-      Bericht.qrlWert2.Caption := 'Bisheriger Untertitel';
-      Bericht.BereiteSpitzbasisBerichtVor(Daten, 'Spitzenliste', '', False);
-      CheckEquals(0, Bericht.qrmWert1.Lines.Count);
-      Check(Bericht.qrpWert1.DataSet = Daten);
-      Check(Bericht.qrtWert1.DataSet = Daten);
-      Check(Bericht.qrtWert2.DataSet = Daten);
-      CheckEquals('namvorn', Bericht.qrtWert1.DataField);
-      CheckEquals('kn', Bericht.qrtWert2.DataField);
-      Check(Bericht.qrtWert1.Alignment = taLeftJustify);
-      Check(Bericht.qrtWert2.Alignment = taRightJustify);
-      Check(Bericht.qrtWert1.AutoSize);
-      CheckEquals(8, Bericht.qrtWert1.Font.Size);
-      CheckEquals(8, Bericht.qrtWert2.Font.Size);
-      CheckEquals(55, Bericht.qrtWert1.Left);
-      CheckEquals(700, Bericht.qrtWert1.Width);
-      CheckEquals(10, Bericht.qrtWert2.Left);
-      CheckEquals(40, Bericht.qrtWert2.Width);
-      CheckEquals('Spitzenliste', Bericht.qrlWert1.Caption);
-      CheckEquals('Bisheriger Untertitel', Bericht.qrlWert2.Caption);
-      CheckEquals('Spitzen-Ahnen', Bericht.qrlWert3.Caption);
-      CheckEquals(32, Bericht.qrbWert1.Height);
-      CheckEquals(1, Bericht.qrpWert1.Page.Columns);
-
-      Bericht.BereiteSpitzbasisBerichtVor(Daten, 'Basisliste', ' ', True);
-      CheckEquals('Basisliste', Bericht.qrlWert1.Caption);
-      CheckEquals(' ', Bericht.qrlWert2.Caption);
-      CheckEquals('Basis-Ahnen', Bericht.qrlWert3.Caption);
-      Bericht.FinalisiereSpitzbasisBericht;
-      CheckEquals(10, Bericht.qrtWert1.Font.Size);
-      CheckEquals(10, Bericht.qrtWert2.Font.Size);
-    finally
-      Bericht.Free;
-    end;
-  finally
-    Daten.Free;
-  end;
 end;
 
 initialization

@@ -200,6 +200,8 @@ procedure TEheFrameTests.TestPartnerAuswahl;
 var
   probe: TEheAktionenProbe;
   aktionen: IEheAktionen;
+  zeilen: TEheZeilen;
+  vm: TEheViewModel;
 begin
   Check(Assigned(FFrame.grdPartner.OnClick), 'DFM-Klick verdrahtet');
   FFrame.grdPartner.Cells[0, 0] := '  17';
@@ -207,12 +209,18 @@ begin
   probe := TEheAktionenProbe.Create;
   aktionen := probe;
   FFrame.SetzeEheAktionen(aktionen);
-  FFrame.grdPartner.RowCount := 2;
+  vm := TEheViewModel.Create(0);
+  FFrame.VerbindeViewModel(vm);
+  SetLength(zeilen, 2);
+  vm.ZeilenEingetroffen(nil, zeilen);
   FFrame.grdPartner.Row := 1;
-  FFrame.grdPartner.Cells[0, 1] := '   ';
+  FFrame.grdPartner.Cells[0, 1] := '17';
   FFrame.grdPartner.OnClick(FFrame.grdPartner);
-  CheckEquals(0, probe.Anzahl, 'keine Auswahl bei leerer Partnernummer');
-  FFrame.grdPartner.Cells[0, 1] := '  42';
+  CheckEquals(0, probe.Anzahl, 'keine Auswahl ohne gebundene Partnernummer');
+  zeilen[1].Nummer := 42;
+  vm.ZeilenEingetroffen(nil, zeilen);
+  FFrame.grdPartner.Row := 1;
+  FFrame.grdPartner.Cells[0, 1] := 'manipuliert';
   FFrame.grdPartner.OnClick(FFrame.grdPartner);
   CheckEquals(1, probe.Anzahl);
   CheckEquals(42, probe.PartnerNummer, 'Schluessel der ausgewaehlten Zeile');

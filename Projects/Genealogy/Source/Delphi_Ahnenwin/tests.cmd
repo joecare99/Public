@@ -11,10 +11,12 @@ set "DCC=C:\copy\delphi\RAD Studio\3.0\Bin\DCC32.EXE"
 set "LIB=C:\copy\delphi\RAD Studio\3.0\lib"
 set "OUT=%ROOT%build"
 set "OUTG=%OUT%\golden"
+set "DCU=%OUT%\units"
+set "DCUG=%OUTG%\units"
 set "TESTDEBUG="
 if /I "%~1"=="-coverage-maps" set "TESTDEBUG=-GD -$D+ -$O-"
-set "U=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUT%;%LIB%"
-set "UG=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\QuickReport;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%OUTG%;%OUT%;%LIB%"
+set "U=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCU%;%LIB%"
+set "UG=%ROOT%Tests;%ROOT%Units;%ROOT%ViewModels;%ROOT%Forms;%ROOT%Compat\WPPDF;%ROOT%Compat\fpPDF;%DCUG%;%LIB%"
 
 if not exist "%DCC%" (
   echo [tests] FATAL: dcc32 not found
@@ -22,16 +24,18 @@ if not exist "%DCC%" (
 )
 if not exist "%OUT%" mkdir "%OUT%"
 if not exist "%OUTG%" mkdir "%OUTG%"
+if not exist "%DCU%" mkdir "%DCU%"
+if not exist "%DCUG%" mkdir "%DCUG%"
 
 cd /d "%OUT%"
 echo [tests] compiling test units from source ...
 for %%T in (TestHelpers TestDatum TestWochentag TestZahl25 TestEheVM TestEheFrame TestFrameGrafik TestEheHost TestAuswahl TestAuswahlVM TestViewModel TestAnzeige TestBild TestStart TestKonfiguration TestDialogDienst TestSicherung TestBilderGalerie TestBilderGalerieVM TestGeschwister TestText TestSuche TestAdresse TestPersonenEntwurf GoldenKontext TestGolden TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestKomponentenNamen TestKalender TestFamilienblatt TestAhnenDOSKopie TestGedcomEheKopie TestGedcomPhase3EheKopie TestGedcomTextRecordKopie TestGedcomPersonStartKopie TestGedcomPersonContactKopie TestGedcomPersonAddressKopie TestGedcomPersonSourceKopie TestGedcomPersonEreignisQuelleKopie TestGedcomExtendedLocationKopie TestGedcomSourceTitleRecordKopie TestGedcomNoteRecordKopie TestGedcomPlaceRecordKopie TestOSBPersonKopie TestOSBEhenKopie TestListenvorschau TestGlobaleSucheDruck TestQuellenlisteDruck TestOrtslisteDruck TestPersonenlisteDruck TestFamilienblattDruck TestSpitzbasisDruck TestGeschachtelteNachfahren TestSmoke TestFpPdf) do (
-  "%DCC%" -B -Q -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
+  "%DCC%" -B -Q -N0"%DCU%" -E"%OUT%" -U"%U%" "%ROOT%Tests\%%T.pas"
   if errorlevel 1 goto :fail
 )
 
 echo [tests] compiling AHNTests.dpr from source ...
-"%DCC%" -B -Q %TESTDEBUG% -N0"%OUT%" -E"%OUT%" -U"%U%" "%ROOT%Tests\AHNTests.dpr"
+"%DCC%" -B -Q %TESTDEBUG% -N0"%DCU%" -E"%OUT%" -U"%U%" "%ROOT%Tests\AHNTests.dpr"
 if errorlevel 1 goto :fail
 
 echo [tests] running freshly compiled suite ...
@@ -39,8 +43,13 @@ echo [tests] running freshly compiled suite ...
 if errorlevel 1 goto :fail
 
 echo [tests] compiling AHNGoldenTests.dpr from source ...
+cd /d "%ROOT%Units"
+for %%T in (GoldenKontext TestGolden TestGalerieHost TestGeschwisterHost TestTextHost TestSucheHost TestAdresseHost TestAuswahlHost TestEheHost TestPersonenTabsHost TestGrafikHost) do (
+  "%DCC%" -B -Q %TESTDEBUG% -N0"%DCUG%" -E"%OUTG%" -U"%UG%" "%ROOT%Tests\%%T.pas"
+  if errorlevel 1 goto :fail
+)
 cd /d "%ROOT%Tests"
-"%DCC%" -B -Q %TESTDEBUG% -N0"%OUTG%" -E"%OUTG%" -U"%UG%" "AHNGoldenTests.dpr"
+"%DCC%" -Q %TESTDEBUG% -N0"%DCUG%" -E"%OUTG%" -U"%UG%" "AHNGoldenTests.dpr"
 if errorlevel 1 goto :fail
 
 echo [tests] running W2 golden integration test ...

@@ -61,7 +61,8 @@ implementation
 {$R ..\Forms\TinyTafelParameter.DFM}
 
 uses
-  AHNHauptfenster, AHNDatenmodul, AHNZentralerBericht, AHNDruckvorschau, AHNGlobals;
+  AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals,
+  AHNTinyTafelVorschau;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -95,7 +96,7 @@ begin
     'sdx(Name) ' + Jahr:Jahr + '  ' + ucase(Name) + '\Ort/Ort'
     zusammengefasst. Der erste Durchlauf zaehlt die Gruppen ('Z  '),
     die beiden anderen schreiben sie. Zum Schluss 'W ' + Datum und
-    QuickReport-Vorschau (in der Kompatibilitaetsschicht ausgelassen). }
+    interne Tiny-Tafel-Vorschau. }
   //0054E0D7-0054E0F3: mov ecx,25 = 37 -> 75 Slots [ebp-4]..[ebp-12C]
   //Nullschleife, push ecx/ebx/esi, Self nach EBX; SEH-Frame
   //(push 54F431), Handler 54F431 -> @HandleFinally.
@@ -388,7 +389,7 @@ begin
       Screen.Cursor := crDefault;                        //0054EFFB
     end;
     //Resume-Punkt 0054F008 hinter dem inneren Frame: Abschlusszeile
-    //und Vorbereitung der QuickReport-Vorschau.
+    //und Vorbereitung der internen Vorschau.
     DataModule2.tblAusgabeZeilen.Append;                        //0054F015
     //0054F01A-0054F047: 'W ' + FormatDateTime('dd mmm yyyy', Date)
     //(Datum via call Date / fstp qword [esp]).
@@ -396,27 +397,12 @@ begin
       'W ' + FormatDateTime('dd mmm yyyy', Date);      //0054F04C (54F52C/54F540)
     DataModule2.tblAusgabeZeilen.Post;                          //0054F076
     DataModule2.tblAusgabeZeilen.Close;                         //0054F08C
-    //0054F08E-0054F1A5: Form15 auf die fertige Tabelle 14 umstellen -
-    //dieselbe Konfiguration wie in Unit1/Unit3 (nur hier ohne
-    //QRDBText2.DataField-Zuweisung).
-    Form15.BereiteTinyTafelBerichtVor(DataModule2.tblAusgabeZeilen,
-      gStrWert1, gUntertitel);
     DataModule2.tblAusgabeZeilen.Open;                          //0054F223
-    Form15.qrpWert1.Page.Columns := 1;                //0054F240
-    //0054F245-0054F288: Hilfscontrols ausblenden.
-    Form15.qrsWert3.Hide;                              //0054F252
-    Form16.VerbergeTinyTafelVorschauwerkzeuge;          //0054F264-0054F288
-    //0054F28D-0054F2A8: OnPreview auf Form1.showpreview; die
-    //Kompatibilitaetsschicht kennt weder Event noch Preview-Methode.
-    { Form15.QuickRep1.OnPreview := Form1.showpreview }
-    { Form15.QuickRep1.Preview; - die Vorschau ist in der
-      Kompatibilitaetsschicht nicht implementiert. }
-    //0054F2BD-0054F305: nach der Vorschau wird nur ein Teil der
-    //Controls wieder eingeblendet - Form16.SpeedButton1 (+350) bleibt
-    //ausgeblendet (Original-Quirk).
-    Form15.qrbWert1.Height := 37;                       //0054F2CF
-    Form15.qrsWert3.Show;                              //0054F2E1
-    Form16.ZeigeTinyTafelVorschauwerkzeuge;             //0054F2F3-0054F305
+    BereiteTinyTafelVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
+      gStrWert1, gUntertitel);
+    DruckvorschauForm.VerbergeTinyTafelVorschauwerkzeuge;
+    DruckvorschauForm.Show;
+    DruckvorschauForm.ZeigeTinyTafelVorschauwerkzeuge;
   finally
     //0054F30A-0054F440: aeusserer Frame-Abbau (xor eax / 3x pop /
     //mov fs:[eax],edx), Resume-Push 54F43B. Der aeussere

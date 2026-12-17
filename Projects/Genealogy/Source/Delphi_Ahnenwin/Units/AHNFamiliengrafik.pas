@@ -43,7 +43,6 @@ type
     panSteuerung: TPanel; //2F0
     scbGrafik: TScrollBox; //2F4
     pntGrafik: TPaintBox; //2F8
-    dlgDrucken: TPrintDialog; //2FC
     sbtFertig: TSpeedButton; //300
     sbtDrucken: TSpeedButton; //304
     btnJahreVerlaengern: TButton; //308
@@ -53,7 +52,7 @@ type
     procedure btnJahreVerlaengernClick(Sender: TObject); //005CB488
     procedure Fgr(ANummer, AMinimum: Integer; AScale: Double; AFlag, AY, AMax: Integer); //005C7068
     procedure pntGrafikPaint(Sender: TObject); //005CB270
-    procedure zeichnen(ACanvas: TCanvas); //005C95E4
+    procedure zeichnen(ACanvas: TCanvas; ADruck: Boolean = False); //005C95E4
     procedure FormCreate(Sender: TObject); //005CB2A0
   end;
 
@@ -63,7 +62,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNViewModel, AHNFamiliengrafikVM, AHNHauptfenster, AHNDatenmodul;
+  AHNGlobals, AHNHelpers, AHNViewModel, AHNFamiliengrafikVM, AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau;
 
 {$R ..\Forms\Familiengrafik.DFM}
 
@@ -139,19 +138,36 @@ end;
 
 // 005CB428
 procedure TForm11.sbtDruckenClick(Sender: TObject);
+var
+  Grafik: TMetafile;
+  GrafikCanvas: TMetafileCanvas;
+  AlterCanvas: TCanvas;
+  AlterModus: string;
 begin
-  { The print button prints the chart on the printer. The chart is drawn
-    by the same method that draws it on the screen, only with the canvas
-    of the printer instead of the canvas of the paint box. }
-  if dlgDrucken.Execute then
-  begin
-    gObjWert11 := Printer.Canvas;
-    Printer.BeginDoc;
-    zeichnen(gObjWert11);
-    Printer.EndDoc;
+  if DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist bereits geoeffnet.');
+  AlterCanvas := gObjWert11;
+  AlterModus := gModus;
+  Grafik := TMetafile.Create;
+  try
+    Grafik.Width := 32760;
+    Grafik.Height := 32760;
+    GrafikCanvas := TMetafileCanvas.Create(Grafik, 0);
+    try
+      gObjWert11 := GrafikCanvas;
+      zeichnen(GrafikCanvas, True);
+    finally
+      gObjWert11 := AlterCanvas;
+      GrafikCanvas.Free;
+    end;
+    DruckvorschauForm.BereiteGrafikVorschauVor(Grafik, Caption);
+    DruckvorschauForm.ShowModal;
+  finally
+    Grafik.Free;
+    gObjWert11 := AlterCanvas;
+    gModus := AlterModus;
+    pntGrafik.Invalidate;
   end;
-  gObjWert11 := pntGrafik.Canvas;
-  pntGrafik.Refresh;
 end;
 
 // 005CB488
@@ -160,7 +176,7 @@ begin
   { "um 5 Jahre verlangern" - the counter of the displayed generations is
     increased and the chart is drawn again. }
   Inc(gIntWert112);
-  zeichnen(gObjWert11);
+  pntGrafik.Invalidate;
 end;
 
 // 005CB49C
@@ -590,11 +606,12 @@ begin
 end;
 
 // 005C95E4
-procedure TForm11.zeichnen(ACanvas: TCanvas);
+procedure TForm11.zeichnen(ACanvas: TCanvas; ADruck: Boolean);
 var
   scaleX: Double;                    //[ebp-18]/[ebp-14] Double (fmul qword)
   yearEnd, minimum: Integer;         //[ebp-10]/[ebp-0C]
   y, e, aktuellesJahr, spaltenIndex: Integer;       //EDI / [ebp-28] / temporaere Zaehler
+  partnerNummer, kindNummer: Integer;
   titelText, geburtsText, sterbeText: AnsiString; //[ebp-1C]/[ebp-20]/[ebp-24]
   ausgabeText: AnsiString;                  //[ebp-3C]/[ebp-40]/... Temp-Strings
   jahrAchse: Integer;                       //ESI (Jahresachse)
@@ -621,7 +638,7 @@ begin
     gNumWert112 := 0;
     ACanvas.Pen.Width := 1;                            //005C9647
     //005C964C-005C96A3: nur beim Drucken anderer Massstab (200 = 0C8).
-    if Printer.Canvas = ACanvas then
+    if ADruck or (Printer.Canvas = ACanvas) then
     begin
       //Original liest den Single-Slot [25368A0] hier als Integer
       //(add edx,edx) - an dieser Stelle ist er immer 0.
@@ -631,9 +648,12 @@ begin
       gNumWert112 := 40;                             //005C968E (28)
       ACanvas.Pen.Width := 2;                          //005C96A3
     end;
-    //005C96A8-005C96E6: Hintergrund der PaintBox mit bsClear leeren.
-    ACanvas.Brush.Style := bsClear;                    //005C96B0
-    pntGrafik.Canvas.FillRect(Rect(0, 0, Self.Width, Self.Height)); //005C96E1
+    if not ADruck and (ACanvas = pntGrafik.Canvas) then
+    begin
+      ACanvas.Brush.Style := bsSolid;
+      ACanvas.Brush.Color := pntGrafik.Color;
+      ACanvas.FillRect(pntGrafik.ClientRect);
+    end;
     //005C96E6-005C972B: roter Stift, dnnen Strich, Arial 10 fett.
     ACanvas.Pen.Color := $FF0000;                      //005C96F1
     //005C96FC: xor edx,edx -> TPenStyle 0 = psSolid (nicht psClear).
@@ -660,7 +680,7 @@ begin
     ACanvas.Font.Style := [];                          //005C9889 (Byte 00 @5CB208)
     //005C988E-005C98CC: Y-Position der Jahresachse; beim Drucken wird
     //y selbst skaliert, sonst um (gNumWert113 + 2) verschoben.
-    if Printer.Canvas = ACanvas then
+    if ADruck or (Printer.Canvas = ACanvas) then
       y := Round(y * gNumWert11)                    //005C98AE
     else
       y := Round((y + gNumWert113 + 2) * gNumWert11); //005C98CC
@@ -677,7 +697,7 @@ begin
     //005C99BE-005C9B38: Grid 1 - die letzten 4 Zeichen der Spalten 4
     //und 3 erweitern Sterbe-/Geburtsjahr (nur wenn Sr. 3 nicht leer).
     spaltenIndex := 0;
-    while Trim(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]) <> '' do
+    while Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(spaltenIndex, partnerNummer) do
     begin
       if RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[4, spaltenIndex], 4) > sterbeText then
         sterbeText := RightStr(Form1.BearbeitenFrame.grdVerbindungen.Cells[4, spaltenIndex], 4); //005C9A32
@@ -688,7 +708,7 @@ begin
     end;
     //005C9B3E-005C9CC4: Grid 2 (Form1 [374]) - identische Pruefung.
     spaltenIndex := 0;
-    while Trim(Form1.BearbeitenFrame.grdKinder.Cells[1, spaltenIndex]) <> '' do
+    while Form1.BearbeitenFrame.KinderSprungdaten.Nummer(spaltenIndex, kindNummer) do
     begin
       if RightStr(Form1.BearbeitenFrame.grdKinder.Cells[4, spaltenIndex], 4) > sterbeText then
         sterbeText := RightStr(Form1.BearbeitenFrame.grdKinder.Cells[4, spaltenIndex], 4); //005C9BBE
@@ -765,12 +785,12 @@ begin
       //005CA102-005CA1D4: Ehepartner aus Grid 2 - jedes Paar mit
       //leerer Spalte 5 bekommt eine eigene Fgr-Zeile (flag = 1).
       spaltenIndex := 0;
-      while Trim(Form1.BearbeitenFrame.grdKinder.Cells[1, spaltenIndex]) <> '' do
+      while Form1.BearbeitenFrame.KinderSprungdaten.Nummer(spaltenIndex, kindNummer) do
       begin
         if Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, spaltenIndex]) = '' then
         begin
           y := y + Round(gNumWert113 * gNumWert11); //005CA154
-          Fgr(StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1, spaltenIndex]), minimum,
+          Fgr(kindNummer, minimum,
               scaleX, 1, y, yearEnd);                    //005CA196
         end;
         Inc(spaltenIndex);                                        //005CA19B
@@ -778,12 +798,12 @@ begin
       //005CA1DA-005CAE65: Hauptloop ueber Grid 1 - eine Fgr-Zeile
       //pro Person, dann die Ehe-Verbindungen aus Table5.
       spaltenIndex := 0;
-      while Trim(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]) <> '' do
+      while Form1.BearbeitenFrame.VerbindungsSprungdaten.Nummer(spaltenIndex, partnerNummer) do
       begin
         ACanvas.Pen.Color := $FF;                         //005CA1EC
         y := y + Round((gNumWert113 + 10) * gNumWert11); //005CA218
         ACanvas.Font.Style := [fsBold];                  //005CA226
-        Fgr(StrToInt(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]), minimum,
+        Fgr(partnerNummer, minimum,
             scaleX, 0, y, yearEnd);                      //005CA26B
         ACanvas.Font.Style := [];                        //005CA27C
         //005CA281-005CAD40: Table5 [80] von vorn; nur Saetze mit
@@ -793,7 +813,7 @@ begin
         while not DataModule2.tblEhen.EOF do
         begin
           gStrWert11 := '';                           //005CA29D
-          jahrAchse := StrToInt(Form1.BearbeitenFrame.grdVerbindungen.Cells[1, spaltenIndex]); //005CA2CD (ESI)
+          jahrAchse := partnerNummer; //005CA2CD (ESI)
           if DataModule2.tblEhenEpnum.AsInteger = jahrAchse then  //005CA2E3
           begin
             //005CA2E9-005CA803: Sajahr [434] vorhanden -> Linie von
@@ -847,13 +867,13 @@ begin
         //bekommen eine weitere Fgr-Zeile (flag = 0).
         ACanvas.Pen.Color := $FF0000;                      //005CAD67
         jahrAchse := 0;
-        while Trim(Form1.BearbeitenFrame.grdKinder.Cells[1, jahrAchse]) <> '' do
+        while Form1.BearbeitenFrame.KinderSprungdaten.Nummer(jahrAchse, kindNummer) do
         begin
           Form1.roem(spaltenIndex + 1, ausgabeText);                       //005CAE09
           if Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, jahrAchse]) = ausgabeText then
           begin
             y := y + Round(gNumWert113 * gNumWert11); //005CADE1
-            Fgr(StrToInt(Form1.BearbeitenFrame.grdKinder.Cells[1, jahrAchse]),
+            Fgr(kindNummer,
                 minimum, scaleX, 0, y, yearEnd);           //005CAE21
           end;
           Inc(jahrAchse);                                         //005CAE26
@@ -862,7 +882,7 @@ begin
       end;
       //005CAEA4-005CB11E: nur beim Drucken - zusaetzliche Grundlinie,
       //Jahresstriche und ein Rahmen um den gezeichneten Bereich.
-      if Printer.Canvas = ACanvas then
+      if ADruck or (Printer.Canvas = ACanvas) then
       begin
         //Original: shl eax,2 auf den Single-Slot (Integer-Arithmetik).
         y := y + 4 * Trunc(gNumWert113);                 //005CAEBF
@@ -901,7 +921,8 @@ begin
       end;
       //005CB11E-005CB13A: pntGrafik.Height := Round(50*scale) + y
       //(5CB26C = 50:Single) - die Zeichenflaeche waechst mit dem Baum.
-      pntGrafik.Height := Round(50 * gNumWert11) + y;   //005CB131
+      if not ADruck then
+        pntGrafik.Height := Round(50 * gNumWert11) + y;   //005CB131
     end;
   finally
     //005CB141-005CB1A6: Frame abbauen (xor eax / 3x pop /
