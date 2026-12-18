@@ -103,7 +103,7 @@ object Form1: TForm1
         Left = 0
         Top = 0
         Width = 792
-        Height = 510
+        Height = 520
         TabOrder = 0
       end
     end

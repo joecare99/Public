@@ -112,13 +112,23 @@ und Text werden in Tabellenreihenfolge übernommen; bei leeren Daten erscheint
 ein Hinweis. Der bestehende TXT-/HTML-Export verwendet weiterhin die
 OFB-Arbeitstabelle. Eine bereits sichtbare Vorschau wird vor Beginn der
 OFB-Erzeugung abgewiesen. Isolierter Produktbuild und 32 Listenvorschau-Tests
-bestanden. Die neuen Tests prüfen Snapshot, Cursorposition, lange Ausgabe,
-mehrere Seiten, A3, PDF sowie leere Daten und einen offenen Editierzustand.
-Ein zusätzlicher automatisierter BDE-Probelauf auf einer kurzen
-Wegwerfkopie rief `ofb2` direkt auf, bestätigte den Überschriftendialog
-und prüfte die erzeugten Tabellenzeilen und die sichtbare Vorschau.
-Der vorgeschaltete Menü- und Auswahldialog, die Exportdialoge, Druck
-und visueller Originalvergleich sind für diese Änderung noch nicht geprüft.
+bestanden. Die Tests prüfen Snapshot, Cursorposition, lange Ausgabe, mehrere
+Seiten, A3, PDF sowie leere Daten und einen offenen Editierzustand.
+
+Der Golden-Test `TestOFBDruckmenueOeffnetGemeinsameVorschau` durchlaeuft jetzt
+den tatsaechlichen Menuehandler, den OFB-Parametervorgang, die
+Ueberschriftenabfrage und die gemeinsame Vorschau auf der BDE-Wegwerfkopie.
+Er prueft eine ausgewaehlte Person, den Vorschautext, den Abbruchpfad und das
+unveraenderte Dateimanifest. Dabei wurde die invertierte Ergebnispruefung des
+Menuehandlers korrigiert: Der Druckknopf liefert `butt1`, Abbrechen liefert
+`butt8`. Die Exportdialoge, physischer Druck und visueller Originalvergleich
+bleiben ungeprueft. Ein isolierter Abzug des Git-Index bestand den
+Produktbuild sowie 408 Unit- und 97 Golden-Tests, darunter den neuen OFB-Test.
+Im vollstaendigen Arbeitsstand bestanden 409 Unit- und 98 Golden-Tests.
+Die Frame-Geometriepruefung
+erwartet entsprechend der Benutzervorgabe 520 Pixel fuer Bearbeiten und Ehe;
+die getesteten Frame-Fenster besassen keinen vertikalen Scrollbalkenstil.
+Ein visueller Vergleich der Tabs wurde dabei nicht durchgefuehrt.
 
 Die nicht mehr verwendeten QuickReport-Formulare 5 und 25 werden im
 regulären Produkt nicht mehr erzeugt oder eingebunden. Ihre Quellen und

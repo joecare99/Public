@@ -351,8 +351,12 @@ The pre-dialog memo change, ignored dialog result, fixed `OFB` caption, and
 dataset-open ordering remain unchanged. `ofb3` disables `AutoSize`, whereas
 `ofb2` disables `AutoStretch`; the explicit text-sizing mode preserves this
 distinction. `TestListenvorschau` checks both modes with synthetic datasets.
-`tests.cmd` passed 297 DUnit and 49 golden tests. These tests do not execute
-the complete OFB workflow or its native title dialog.
+The Golden integration now drives the actual OFB menu handler, parameter
+selection, title prompt and shared preview on the disposable BDE fixture; it
+also checks cancellation and restores the fixture manifest. The test exposed
+an inverted menu-result check (`butt1` means print, `butt8` means cancel),
+which is corrected. Dialog automation is not physical-user input, and OFB
+export dialogs, printing and visual comparison remain untested.
 
 The Spitzen-/Basisahnen composition port now delegates report control setup
 and final font sizing to `TForm15.BereiteSpitzbasisBerichtVor` and

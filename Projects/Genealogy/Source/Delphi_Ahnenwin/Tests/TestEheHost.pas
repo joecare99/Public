@@ -10,7 +10,7 @@ unit TestEheHost;
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, AHNEhe, AHNEheSignale;
+  TestFramework, Windows, SysUtils, Classes, Forms, Controls, AHNEhe, AHNEheSignale;
 
 type
   TEheHostTests = class(TTestCase)
@@ -37,6 +37,9 @@ begin
   Check(Form1.FindComponent('EheFrame') is TEheFrame,
     'Hauptformular hostet TEheFrame');
   frame := Form1.FindComponent('EheFrame') as TEheFrame;
+  CheckEquals(520, frame.Height, 'Ehe-Frame bietet ausreichend Hoehe');
+  Check((GetWindowLong(frame.Handle, GWL_STYLE) and WS_VSCROLL) = 0,
+    'Ehe-Frame ohne vertikalen Scrollbalken');
   Check(Form1.EheFrame.grdPartner = frame.grdPartner,
     'StringGrid3-Alias zeigt auf das Frame-Gitter');
   Check(Form1.EheFrame.lblWert67 = frame.lblWert67, 'Label67-Alias zeigt auf das Frame');

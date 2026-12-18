@@ -28,17 +28,18 @@ type
     procedure TestFokoErstellenOeffnetBearbeitung;
     procedure TestNachfahrenlisteMitKindern;
     procedure TestRegisterOeffnenGemeinsameVorschau;
+    procedure TestOFBDruckmenueOeffnetGemeinsameVorschau;
   end;
 
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, Controls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
   AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
-  AHNFokoBearbeiten;
+  AHNFokoBearbeiten, AHNOFBParameter;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -56,6 +57,21 @@ type
     Titel, Zeilen, Modus: string;
     Spalten: Integer;
     procedure Schliessen(Sender: TObject);
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+  TOFBMenuAutomation = class(TComponent)
+  private
+    FParameterBearbeitet: Boolean;
+    FTitelBearbeitet: Boolean;
+    FTicks: Integer;
+    procedure Timer(Sender: TObject);
+  public
+    TimerKomponente: TTimer;
+    Abbrechen: Boolean;
+    TimerAufrufe, ParameterDialoge, TitelDialoge: Integer;
+    VorschauGesehen: Boolean;
+    AusgewaehlterName, Titel, Untertitel, Zeilen, Fehler: string;
     constructor Create(AOwner: TComponent); override;
   end;
 
@@ -350,6 +366,89 @@ begin
     Spalten := DruckvorschauForm.ListenSpalten;
     Modus := gModus;
     DruckvorschauForm.Close;
+  end;
+end;
+
+constructor TOFBMenuAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TimerKomponente := TTimer.Create(Self);
+  TimerKomponente.Enabled := False;
+  TimerKomponente.Interval := 50;
+  TimerKomponente.OnTimer := Timer;
+end;
+
+procedure TOFBMenuAutomation.Timer(Sender: TObject);
+var
+  i, j: Integer;
+  fenster: TCustomForm;
+begin
+  Inc(TimerAufrufe);
+  Inc(FTicks);
+  if Form24.Visible and not FParameterBearbeitet then
+  begin
+    FParameterBearbeitet := True;
+    Inc(ParameterDialoge);
+    if Abbrechen then
+    begin
+      Form24.sbtAbbruchClick(nil);
+      TimerKomponente.Enabled := False;
+      Exit;
+    end;
+    if Form24.lstWert1.Items.Count = 0 then
+    begin
+      Fehler := 'Das OFB-Parameterfenster enthaelt keine Namen.';
+      Form24.sbtAbbruchClick(nil);
+      TimerKomponente.Enabled := False;
+      Exit;
+    end;
+    Form24.lstWert1.ItemIndex := 0;
+    AusgewaehlterName := Form24.lstWert1.Items[0];
+    Form24.lstWert1DblClick(nil);
+    Form24.sbtOFBDruckClick(nil);
+    Exit;
+  end;
+
+  if not Abbrechen and not FTitelBearbeitet then
+    for i := 0 to Screen.FormCount - 1 do
+    begin
+      fenster := Screen.Forms[i];
+      if (fenster <> Form24) and fenster.Visible and
+        (fenster.Caption = 'OFB') then
+        for j := 0 to fenster.ComponentCount - 1 do
+          if fenster.Components[j] is TEdit then
+          begin
+            FTitelBearbeitet := True;
+            Inc(TitelDialoge);
+            TEdit(fenster.Components[j]).Text := 'Golden OFB';
+            fenster.ModalResult := mrOk;
+            Exit;
+          end;
+    end;
+
+  if DruckvorschauForm.Visible then
+  begin
+    VorschauGesehen := True;
+    Titel := DruckvorschauForm.ListenTitel;
+    Untertitel := DruckvorschauForm.ListenUntertitel;
+    Zeilen := DruckvorschauForm.ListenZeilen.Text;
+    TimerKomponente.Enabled := False;
+    DruckvorschauForm.Close;
+    Exit;
+  end;
+
+  if FTicks > 200 then
+  begin
+    Fehler := 'Der OFB-Menuepfad erreichte die gemeinsame Vorschau nicht.';
+    if Form24.Visible then
+      Form24.sbtAbbruchClick(nil);
+    for i := 0 to Screen.FormCount - 1 do
+      if Screen.Forms[i].Visible and
+        (Screen.Forms[i].Caption = 'OFB') then
+        Screen.Forms[i].ModalResult := mrCancel;
+    if DruckvorschauForm.Visible then
+      DruckvorschauForm.Close;
+    TimerKomponente.Enabled := False;
   end;
 end;
 
@@ -2774,6 +2873,234 @@ begin
       'Frame enthaelt 25 Bildslots und sechs Labels');
     Check(Form1.BilderGalerie.FindComponent('imgWert26') <> nil,
       'letzter Bildslot wird aus Frame-DFM geladen');
+  end;
+end;
+
+procedure TGoldenTests.TestOFBDruckmenueOeffnetGemeinsameVorschau;
+var
+  automation: TOFBMenuAutomation;
+  abbrechenAutomation: TOFBMenuAutomation;
+  namen: TStringList;
+  tabellen: array of TTable;
+  aktiv: array of Boolean;
+  indexNamen: array of string;
+  manifestVorher, manifestNachher: TStringList;
+  backupPfad, unterschied: string;
+  alteNamen, alteOrte: TStringList;
+  alterModus, alterTitel, alterText24, alterText242, alterText32,
+    alterText33, alterText34, alterText35, alterText36, alterText39,
+    alterButton, alterStatusText: string;
+  alterPerson, alterListenA, alterListenB: Integer;
+  alterSeite: TTabSheet;
+  alterFrameHoehe: Integer;
+  alterCursor: TCursor;
+  alterStatusSichtbar: Boolean;
+  alteOFBWerte: array[0..17] of Integer;
+  gesichert: Boolean;
+  i: Integer;
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  if SetupFehler <> '' then Exit;
+
+  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_OFB_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(backupPfad), 'frischer OFB-Sicherungspfad');
+  if not ForceDirectories(backupPfad) then
+    Fail('OFB-Sicherungspfad konnte nicht erstellt werden');
+
+  namen := TStringList.Create;
+  manifestVorher := OrdnerManifest(TempDatenPfad);
+  alteNamen := gStrWert162;
+  alteOrte := gStrWert163;
+  alterModus := gModus;
+  alterTitel := gStrWert16;
+  alterText24 := gStrTextWert24;
+  alterText242 := gStrTextWert242;
+  alterText32 := gStrTextWert32;
+  alterText33 := gStrTextWert33;
+  alterText34 := gStrTextWert34;
+  alterText35 := gStrTextWert35;
+  alterText36 := gStrTextWert36;
+  alterText39 := gStrTextWert39;
+  alterButton := gStrTextWert113;
+  alterListenA := gListenZaehlerA;
+  alterListenB := gListenZaehlerB;
+  alterPerson := DataModule2.tblPersonenNummer.AsInteger;
+  alterSeite := Form1.pagWert1.ActivePage;
+  alterFrameHoehe := Form1.BearbeitenFrame.Height;
+  alterCursor := Screen.Cursor;
+  alterStatusSichtbar := Form1.BearbeitenFrame.lblWert19.Visible;
+  alterStatusText := Form1.BearbeitenFrame.lblWert19.Caption;
+  alteOFBWerte[0] := gIntWert24;
+  alteOFBWerte[1] := gIntWert242;
+  alteOFBWerte[2] := gIntWert243;
+  alteOFBWerte[3] := gIntWert244;
+  alteOFBWerte[4] := gIntWert245;
+  alteOFBWerte[5] := gIntWert246;
+  alteOFBWerte[6] := gIntWert247;
+  alteOFBWerte[7] := gIntWert248;
+  alteOFBWerte[8] := gIntWert249;
+  alteOFBWerte[9] := gIntWert2410;
+  alteOFBWerte[10] := gIntWert2411;
+  alteOFBWerte[11] := gIntWert2412;
+  alteOFBWerte[12] := gIntWert2413;
+  alteOFBWerte[13] := gIntWert2414;
+  alteOFBWerte[14] := gIntWert2415;
+  alteOFBWerte[15] := gIntWert2416;
+  alteOFBWerte[16] := gIntWert2417;
+  alteOFBWerte[17] := gIntWert2418;
+  gesichert := False;
+  automation := nil;
+  abbrechenAutomation := nil;
+  try
+    SichereListenArbeitsfamilien(TempDatenPfad, backupPfad, namen);
+    SichereListenArbeitsfamilien(TempDatenPfad, backupPfad, namen, True);
+    gesichert := True;
+
+    SetLength(tabellen, 0);
+    SetLength(aktiv, 0);
+    SetLength(indexNamen, 0);
+    for i := 0 to DataModule2.ComponentCount - 1 do
+      if DataModule2.Components[i] is TTable then
+      begin
+        if SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'VORF.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'OUTP.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'ALFLS.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'AWD.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'MRG.DB') then
+        begin
+          SetLength(tabellen, Length(tabellen) + 1);
+          SetLength(aktiv, Length(aktiv) + 1);
+          SetLength(indexNamen, Length(indexNamen) + 1);
+          tabellen[High(tabellen)] := TTable(DataModule2.Components[i]);
+          aktiv[High(aktiv)] := tabellen[High(tabellen)].Active;
+          indexNamen[High(indexNamen)] := tabellen[High(tabellen)].IndexName;
+        end;
+      end;
+
+    automation := TOFBMenuAutomation.Create(nil);
+    automation.TimerKomponente.Enabled := True;
+    Form1.OFBDruck1Click(nil);
+    for i := 1 to 20 do
+    begin
+      Application.ProcessMessages;
+      if not automation.TimerKomponente.Enabled then Break;
+      Sleep(50);
+    end;
+    automation.TimerKomponente.Enabled := False;
+    Check(automation.Fehler = '', automation.Fehler);
+    Check(automation.VorschauGesehen,
+      'OFB-Druckknopf oeffnet die gemeinsame Vorschau (timer=' +
+      IntToStr(automation.TimerAufrufe) + ', parameter=' +
+      IntToStr(automation.ParameterDialoge) + ', titel=' +
+      IntToStr(automation.TitelDialoge) + ')');
+    Check(Pos('Golden OFB', automation.Titel + ' ' + automation.Untertitel) > 0,
+      'Ueberschrift wird an die gemeinsame Vorschau uebergeben');
+    Check(Pos(UpperCase(automation.AusgewaehlterName),
+      UpperCase(automation.Zeilen)) > 0,
+      'Vorschau enthaelt den ausgewaehlten Nachnamen');
+
+    abbrechenAutomation := TOFBMenuAutomation.Create(nil);
+    abbrechenAutomation.Abbrechen := True;
+    abbrechenAutomation.TimerKomponente.Enabled := True;
+    Form1.OFBDruck1Click(nil);
+    Application.ProcessMessages;
+    abbrechenAutomation.TimerKomponente.Enabled := False;
+    Check(not abbrechenAutomation.VorschauGesehen,
+      'Abbrechen oeffnet keine OFB-Vorschau');
+  finally
+    if Assigned(automation) then
+      automation.TimerKomponente.Enabled := False;
+    if Assigned(abbrechenAutomation) then
+      abbrechenAutomation.TimerKomponente.Enabled := False;
+    if DruckvorschauForm.Visible then
+      DruckvorschauForm.Close;
+    if Form24.Visible then
+      Form24.sbtAbbruchClick(nil);
+    if gesichert then
+    begin
+      for i := 0 to High(tabellen) do
+        tabellen[i].Close;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad, namen);
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad, namen,
+        True);
+      for i := 0 to High(tabellen) do
+      begin
+        tabellen[i].IndexName := indexNamen[i];
+        if aktiv[i] then
+          tabellen[i].Open;
+      end;
+      if alterPerson > 0 then
+      begin
+        DataModule2.tblPersonen.IndexName := '';
+        DataModule2.tblPersonen.FindKey([alterPerson]);
+      end;
+      Form1.pagWert1.ActivePage := alterSeite;
+      Form1.anzeigen;
+      Form1.BearbeitenFrame.lblWert19.Caption := alterStatusText;
+      Form1.BearbeitenFrame.lblWert19.Visible := alterStatusSichtbar;
+      Application.ProcessMessages;
+      Form1.BearbeitenFrame.Height := alterFrameHoehe;
+      CheckEquals(alterFrameHoehe, Form1.BearbeitenFrame.Height,
+        'OFB-Menuepfad stellt die Frame-Geometrie wieder her');
+      manifestNachher := OrdnerManifest(TempDatenPfad);
+      try
+        Check(ManifestGleich(manifestVorher, manifestNachher, unterschied),
+          'OFB-Menuepfad hinterlaesst die Fixture bytegleich: ' + unterschied);
+      finally
+        manifestNachher.Free;
+      end;
+    end;
+    if (gStrWert162 <> nil) and (gStrWert162 <> alteNamen) then
+      gStrWert162.Free;
+    if (gStrWert163 <> nil) and (gStrWert163 <> alteOrte) then
+      gStrWert163.Free;
+    gStrWert162 := alteNamen;
+    gStrWert163 := alteOrte;
+    gModus := alterModus;
+    gStrWert16 := alterTitel;
+    gStrTextWert24 := alterText24;
+    gStrTextWert242 := alterText242;
+    gStrTextWert32 := alterText32;
+    gStrTextWert33 := alterText33;
+    gStrTextWert34 := alterText34;
+    gStrTextWert35 := alterText35;
+    gStrTextWert36 := alterText36;
+    gStrTextWert39 := alterText39;
+    gStrTextWert113 := alterButton;
+    gListenZaehlerA := alterListenA;
+    gListenZaehlerB := alterListenB;
+    gIntWert24 := alteOFBWerte[0];
+    gIntWert242 := alteOFBWerte[1];
+    gIntWert243 := alteOFBWerte[2];
+    gIntWert244 := alteOFBWerte[3];
+    gIntWert245 := alteOFBWerte[4];
+    gIntWert246 := alteOFBWerte[5];
+    gIntWert247 := alteOFBWerte[6];
+    gIntWert248 := alteOFBWerte[7];
+    gIntWert249 := alteOFBWerte[8];
+    gIntWert2410 := alteOFBWerte[9];
+    gIntWert2411 := alteOFBWerte[10];
+    gIntWert2412 := alteOFBWerte[11];
+    gIntWert2413 := alteOFBWerte[12];
+    gIntWert2414 := alteOFBWerte[13];
+    gIntWert2415 := alteOFBWerte[14];
+    gIntWert2416 := alteOFBWerte[15];
+    gIntWert2417 := alteOFBWerte[16];
+    gIntWert2418 := alteOFBWerte[17];
+    automation.Free;
+    abbrechenAutomation.Free;
+    manifestVorher.Free;
+    for i := 0 to namen.Count - 1 do
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(backupPfad) + namen[i]));
+    namen.Free;
+    RemoveDir(backupPfad);
+    Screen.Cursor := alterCursor;
   end;
 end;
 

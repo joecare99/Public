@@ -12805,7 +12805,7 @@ begin
   gListenZaehlerA := 0;
   gListenZaehlerB := 0;
   Form24.ShowModal;
-  if gStrTextWert113 = 'butt8' then
+  if gStrTextWert113 = 'butt1' then
     Form3.ofb2;
 end;
 

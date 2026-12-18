@@ -2,7 +2,7 @@ object EheFrame: TEheFrame
   Left = 0
   Top = 0
   Width = 792
-  Height = 500
+  Height = 520
   TabOrder = 0
   object dscEhe: TDataSource
   end

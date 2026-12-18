@@ -2426,9 +2426,11 @@ begin
   CheckEquals(1, Form1.tabBearbeiten.ControlCount);
   CheckEquals(1, Form1.tabDetails.ControlCount);
   CheckEquals(792, Form1.BearbeitenFrame.Width);
-  CheckEquals(500, Form1.BearbeitenFrame.Height);
+  CheckEquals(520, Form1.BearbeitenFrame.Height);
+  Check((GetWindowLong(Form1.BearbeitenFrame.Handle, GWL_STYLE) and
+    WS_VSCROLL) = 0, 'Bearbeiten-Frame ohne vertikalen Scrollbalken');
   CheckEquals(792, Form1.DetailsFrame.Width);
-  CheckEquals(500, Form1.DetailsFrame.Height);
+  CheckEquals(510, Form1.DetailsFrame.Height);
   CheckEquals(0, Form1.BearbeitenFrame.TabOrder,
     'Frame erhaelt TabOrder des frueheren ersten Controls');
   CheckEquals(0, Form1.DetailsFrame.TabOrder,
