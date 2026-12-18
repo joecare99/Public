@@ -43,6 +43,15 @@ type
     FAdoptionWeiter: Boolean;
     FAdoptionAbgebrochen: Boolean;
     FAdoptionFilterSetzen: Boolean;
+    FRegisterFensterProc: TWndMethod;
+    FRegisterHinweis: string;
+    FOrtEingabe: TDBComboBox;
+    FOrtEingabewert: string;
+    FOrtEingabenummer: Integer;
+    FOrtEingabepartner: Integer;
+    FOrtFilterTimer: TTimer;
+    FOrtFilterBox: TDBComboBox;
+    FOrtListeIntern: Boolean;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -61,6 +70,12 @@ type
     procedure ErgaenzeAdoptivkinder;
     procedure ErgaenzeWeitereKinder(const AEhen: array of Integer);
     procedure DBComboBox3Enter(Sender: TObject);
+    procedure OrtsfeldEnter(Sender: TObject);
+    procedure OrtsfeldAenderung(Sender: TObject);
+    procedure OrtsfeldAufklappen(Sender: TObject);
+    procedure OrtsfilterTimer(Sender: TObject);
+    procedure FuelleOrtsvorschlag(ACombo: TDBComboBox; const AFilter: string);
+    function AuswahlPausiertOrtscan: Boolean;
     procedure MeldeEheTitel(const AName, AVorname: AnsiString);
     procedure MeldeEheZeilen(const AZeilen: TEheZeilen);
     procedure VerdrahtePersonenFrames;
@@ -887,27 +902,27 @@ begin
   Form29.lstQuellen.Clear;
   Form36.lstBerufe.Clear;
   Form39.lstHofnamen.Clear;
-  Form1.DetailsFrame.cmbWert1.Clear;
-  Form1.DetailsFrame.cmbWert2.Clear;
-  Form1.DetailsFrame.cmbWert3.Clear;
+  Form1.DetailsFrame.cmbWert1.Items.Clear;
+  Form1.DetailsFrame.cmbWert2.Items.Clear;
+  Form1.DetailsFrame.cmbWert3.Items.Clear;
   Form1.BearbeitenFrame.cmbWert4.Clear;
-  Form1.BearbeitenFrame.cmbWert6.Clear;
-  Form1.BearbeitenFrame.cmbWert7.Clear;
-  Form1.BearbeitenFrame.cmbWert8.Clear;
-  Form1.BearbeitenFrame.cmbWert9.Clear;
+  Form1.BearbeitenFrame.cmbWert6.Items.Clear;
+  Form1.BearbeitenFrame.cmbWert7.Items.Clear;
+  Form1.BearbeitenFrame.cmbWert8.Items.Clear;
+  Form1.BearbeitenFrame.cmbWert9.Items.Clear;
   Form1.DetailsFrame.cmbWert10.Clear;
   Form1.DetailsFrame.cmbWert11.Clear;
   Form1.DetailsFrame.cmbWert12.Clear;
   Form1.DetailsFrame.cmbWert13.Clear;
   Form1.DetailsFrame.cmbWert14.Clear;
   Form1.DetailsFrame.cmbWert15.Clear;
-  Form1.DetailsFrame.cmbWert16.Clear;
-  Form1.DetailsFrame.cmbWert17.Clear;
-  Form1.DetailsFrame.cmbWert18.Clear;
-  Form1.DetailsFrame.cmbWert19.Clear;
-  Form1.EheFrame.cmbWert20.Clear;
-  Form1.EheFrame.cmbWert21.Clear;
-  Form1.EheFrame.cmbWert22.Clear;
+  Form1.DetailsFrame.cmbWert16.Items.Clear;
+  Form1.DetailsFrame.cmbWert17.Items.Clear;
+  Form1.DetailsFrame.cmbWert18.Items.Clear;
+  Form1.DetailsFrame.cmbWert19.Items.Clear;
+  Form1.EheFrame.cmbWert20.Items.Clear;
+  Form1.EheFrame.cmbWert21.Items.Clear;
+  Form1.EheFrame.cmbWert22.Items.Clear;
   Form1.EheFrame.cmbWert23.Clear;
   Form1.EheFrame.cmbWert24.Clear;
   Form1.EheFrame.cmbWert25.Clear;
@@ -1120,29 +1135,6 @@ begin
       end;
 
     DataModule2.tblEhen4.Next;
-  end;
-
-  DataModule2.tblOrte.First;
-
-  //005F2095: alle Ortsnamen in die Ort-Comboboxen uebernehmen - hier
-  //ohne Pruefung auf Leerstring, jedes Feld wird eingetragen.
-  while not DataModule2.tblOrte.Eof do
-  begin
-    DetailsFrame.cmbWert1.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DetailsFrame.cmbWert2.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DetailsFrame.cmbWert3.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    BearbeitenFrame.cmbWert6.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    BearbeitenFrame.cmbWert7.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    BearbeitenFrame.cmbWert8.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    BearbeitenFrame.cmbWert9.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DetailsFrame.cmbWert16.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DetailsFrame.cmbWert17.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DetailsFrame.cmbWert18.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DetailsFrame.cmbWert19.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    EheFrame.cmbWert20.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    EheFrame.cmbWert21.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    EheFrame.cmbWert22.Items.Add(Trim(DataModule2.tblOrteOrt.AsString));
-    DataModule2.tblOrte.Next;
   end;
 
   DataModule2.tblGedcomQuellenTitel.First;
@@ -4292,77 +4284,44 @@ end;
 procedure TForm1.ComboBox20Exit(Sender: TObject);
 var
   val: AnsiString;
+  Feld: TField;
+  Unveraendert: Boolean;
 begin
   //0060D28C: Gemeinsamer Exit-Handler der Tauf-/Hochzeits-/Sterbeort-
   //und Quellenfelder: Wert in die passende Table5-Spalte schreiben und
   //einen noch nicht registrierten Ort nachtragen.
-  val := '';
-  if (Sender = DetailsFrame.cmbWert1) or (Sender = DetailsFrame.cmbWert2) or (Sender = DetailsFrame.cmbWert3) then
+  if Sender is TDBComboBox then
   begin
-    if Sender = DetailsFrame.cmbWert1 then
-      val := DetailsFrame.cmbWert1.Text;
-    if Sender = DetailsFrame.cmbWert2 then
-      val := DetailsFrame.cmbWert2.Text;
-    if Sender = DetailsFrame.cmbWert3 then
-      val := DetailsFrame.cmbWert3.Text;
-  end;
-  if Sender = EheFrame.cmbWert20 then
-  begin
-    val := EheFrame.cmbWert20.Text;
+    OrtsvorschlagVerlassen(Sender);
+    Feld := TDBComboBox(Sender).Field;
+    Unveraendert := (FOrtEingabe <> Sender) or
+      (FOrtEingabenummer <> DataModule2.tblPersonenNummer.AsInteger) or
+      (FOrtEingabepartner <> DataModule2.tblEhenEpnum.AsInteger) or
+      (FOrtEingabewert = TDBComboBox(Sender).Text);
+    FOrtEingabe := nil;
+    if (Feld = nil) or (Feld.DataSet <> DataModule2.tblEhen) then Exit;
+    val := TDBComboBox(Sender).Text;
+    if (Feld.AsString = val) and Unveraendert then Exit;
     DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenHort.AsString := val;
+    Feld.AsString := val;
     DataModule2.tblEhen.Post;
-  end;
-  if Sender = EheFrame.cmbWert21 then
-  begin
-    val := EheFrame.cmbWert21.Text;
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenSaort.AsString := val;
-    DataModule2.tblEhen.Post;
-  end;
-  if Sender = EheFrame.cmbWert22 then
-  begin
-    val := EheFrame.cmbWert22.Text;
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenSchort.AsString := val;
-    DataModule2.tblEhen.Post;
-  end;
-  if Trim(val) <> '' then
-  begin
-    DataModule2.tblOrte.Open;
-    DataModule2.tblOrte.IndexName := 'ort_';
-    DataModule2.tblOrte.First;
-    if (Trim(val) <> '') and not DataModule2.tblOrte.FindKey([val]) then
+    DataModule2.MerkeOrtsvorschlag(val);
+    if Trim(val) <> '' then
     begin
-      DetailsFrame.cmbWert1.Items.Add(val);
-      DetailsFrame.cmbWert2.Items.Add(val);
-      DetailsFrame.cmbWert3.Items.Add(val);
-      BearbeitenFrame.cmbWert6.Items.Add(val);
-      BearbeitenFrame.cmbWert7.Items.Add(val);
-      BearbeitenFrame.cmbWert8.Items.Add(val);
-      BearbeitenFrame.cmbWert9.Items.Add(val);
-      DetailsFrame.cmbWert16.Items.Add(val);
-      DetailsFrame.cmbWert17.Items.Add(val);
-      DetailsFrame.cmbWert18.Items.Add(val);
-      DetailsFrame.cmbWert19.Items.Add(val);
-      EheFrame.cmbWert20.Items.Add(val);
-      EheFrame.cmbWert21.Items.Add(val);
-      EheFrame.cmbWert22.Items.Add(val);
-      AdresseFrame.cmbAdressort.Items.Add(val);
-      DataModule2.tblOrte.Append;
-      DataModule2.tblOrteOrt.AsString := val;
-      DataModule2.tblOrte.Post;
+      DataModule2.tblOrte.Open;
+      DataModule2.tblOrte.IndexName := 'ort_';
+      if not DataModule2.tblOrte.FindKey([val]) then
+      begin
+        DataModule2.tblOrte.Append;
+        DataModule2.tblOrteOrt.AsString := val;
+        DataModule2.tblOrte.Post;
+      end;
     end;
+    Exit;
   end;
   if gIntWert110 = 1 then
   begin
     DataModule2.tblEhen.Edit;
-    if Sender = EheFrame.cmbWert20 then
-      DataModule2.tblEhenHort.AsString := EheFrame.cmbWert20.Text;
-    if Sender = EheFrame.cmbWert21 then
-      DataModule2.tblEhenSaort.AsString := EheFrame.cmbWert21.Text;
-    if Sender = EheFrame.cmbWert22 then
-      DataModule2.tblEhenSchort.AsString := EheFrame.cmbWert22.Text;
     if Sender = EheFrame.cmbWert23 then
       DataModule2.tblEhenHqu.AsString := EheFrame.cmbWert23.Text;
     if Sender = EheFrame.cmbWert24 then
@@ -4480,11 +4439,62 @@ end;
 procedure TForm1.ComboBox4Exit(Sender: TObject);
 var
   name, vorname, ortval: AnsiString;
+  feld: TField;
+  unveraendert: Boolean;
 begin
   //0060C678: Gemeinsamer Exit-Handler der Personen- und Ortsrelationen.
   //Der Text des verlassenen Feldes wird in die passende Table1-Spalte
   //geschrieben, unbekannte Namen/Orte nachgetragen und alle Folgefelder
   //neu synchronisiert.
+  if Sender is TDBComboBox then
+  begin
+    OrtsvorschlagVerlassen(Sender);
+    feld := TDBComboBox(Sender).Field;
+    unveraendert := (FOrtEingabe <> Sender) or
+      (FOrtEingabenummer <> DataModule2.tblPersonenNummer.AsInteger) or
+      (FOrtEingabewert = TDBComboBox(Sender).Text);
+    FOrtEingabe := nil;
+    if (feld = nil) or (feld.DataSet <> DataModule2.tblPersonen) then Exit;
+    if (DataModule2.tblPersonenName.AsString = '') or
+       (DataModule2.tblPersonenVornamen.AsString = '') then Exit;
+    ortval := TDBComboBox(Sender).Text;
+    if (feld.AsString = ortval) and unveraendert then
+      Exit;
+    if DataModule2.tblPersonenNummer.AsInteger = 0 then
+    begin
+      DataModule2.tblPersonen.Edit;
+      if DataModule2.tblNummernReserve.RecordCount > 0 then
+      begin
+        DataModule2.tblNummernReserve.First;
+        DataModule2.tblPersonenNummer.AsInteger :=
+          DataModule2.tblNummernReserveNum.AsInteger;
+        DataModule2.tblNummernReserve.Delete;
+        if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
+          gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
+      end
+      else
+      begin
+        Inc(gIntWert120);
+        DataModule2.tblPersonenNummer.AsInteger := gIntWert120;
+      end;
+    end;
+    DataModule2.tblPersonen.Edit;
+    feld.AsString := ortval;
+    DataModule2.tblPersonen.Post;
+    DataModule2.MerkeOrtsvorschlag(ortval);
+    if Trim(ortval) <> '' then
+    begin
+      DataModule2.tblOrte.Open;
+      DataModule2.tblOrte.IndexName := 'ort_';
+      if not DataModule2.tblOrte.FindKey([ortval]) then
+      begin
+        DataModule2.tblOrte.Append;
+        DataModule2.tblOrteOrt.AsString := ortval;
+        DataModule2.tblOrte.Post;
+      end;
+    end;
+    Exit;
+  end;
   name := '';
   vorname := '';
   if Sender = BearbeitenFrame.cmbWert4 then
@@ -4516,16 +4526,7 @@ begin
   if DataModule2.tblPersonenVornamen.AsString = '' then
     Exit;
   if (DetailsFrame.cmbWert10.Text = DataModule2.tblPersonenName.AsString) and
-     (BearbeitenFrame.cmbWert4.Text = DataModule2.tblPersonenName.AsString) and
-     (BearbeitenFrame.cmbWert6.Text = DataModule2.tblPersonenGebort.AsString) and
-     (BearbeitenFrame.cmbWert7.Text = DataModule2.tblPersonenTaufort.AsString) and
-     (BearbeitenFrame.cmbWert8.Text = DataModule2.tblPersonenStort.AsString) and
-     (BearbeitenFrame.cmbWert9.Text = DataModule2.tblPersonenBegort.AsString) and
-     (DetailsFrame.cmbWert16.Text = DataModule2.tblPersonenGebort.AsString) and
-     (DetailsFrame.cmbWert17.Text = DataModule2.tblPersonenTaufort.AsString) and
-     (DetailsFrame.cmbWert18.Text = DataModule2.tblPersonenStort.AsString) and
-     (DetailsFrame.cmbWert19.Text = DataModule2.tblPersonenBegort.AsString) and
-     (AdresseFrame.cmbAdressort.Text = DataModule2.tblPersonenOrt.AsString) then
+     (BearbeitenFrame.cmbWert4.Text = DataModule2.tblPersonenName.AsString) then
     Exit;
   if DataModule2.tblPersonenNummer.AsInteger = 0 then
   begin
@@ -4546,102 +4547,14 @@ begin
   end
   else
     DataModule2.tblPersonen.Edit;
-  ortval := '';
-  if Sender = BearbeitenFrame.cmbWert6 then
-  begin
-    DataModule2.tblPersonenGebort.AsString := BearbeitenFrame.cmbWert6.Text;
-    ortval := DataModule2.tblPersonenGebort.AsString;
-  end;
-  if Sender = BearbeitenFrame.cmbWert7 then
-  begin
-    DataModule2.tblPersonenTaufort.AsString := BearbeitenFrame.cmbWert7.Text;
-    ortval := DataModule2.tblPersonenTaufort.AsString;
-  end;
-  if Sender = BearbeitenFrame.cmbWert8 then
-  begin
-    DataModule2.tblPersonenStort.AsString := BearbeitenFrame.cmbWert8.Text;
-    ortval := DataModule2.tblPersonenStort.AsString;
-  end;
-  if Sender = BearbeitenFrame.cmbWert9 then
-  begin
-    DataModule2.tblPersonenBegort.AsString := BearbeitenFrame.cmbWert9.Text;
-    ortval := DataModule2.tblPersonenBegort.AsString;
-  end;
   if Sender = BearbeitenFrame.cmbWert4 then
-  begin
     DataModule2.tblPersonenName.AsString := BearbeitenFrame.cmbWert4.Text;
-    ortval := DataModule2.tblPersonenName.AsString;
-  end;
   if Sender = DetailsFrame.cmbWert10 then
-  begin
     DataModule2.tblPersonenName.AsString := DetailsFrame.cmbWert10.Text;
-    ortval := DataModule2.tblPersonenName.AsString;
-  end;
-  if Sender = DetailsFrame.cmbWert16 then
-  begin
-    DataModule2.tblPersonenGebort.AsString := DetailsFrame.cmbWert16.Text;
-    ortval := DataModule2.tblPersonenGebort.AsString;
-  end;
-  if Sender = DetailsFrame.cmbWert17 then
-  begin
-    DataModule2.tblPersonenTaufort.AsString := DetailsFrame.cmbWert17.Text;
-    ortval := DataModule2.tblPersonenTaufort.AsString;
-  end;
-  if Sender = DetailsFrame.cmbWert18 then
-  begin
-    DataModule2.tblPersonenStort.AsString := DetailsFrame.cmbWert18.Text;
-    ortval := DataModule2.tblPersonenStort.AsString;
-  end;
-  if Sender = DetailsFrame.cmbWert19 then
-  begin
-    DataModule2.tblPersonenBegort.AsString := DetailsFrame.cmbWert19.Text;
-    ortval := DataModule2.tblPersonenBegort.AsString;
-  end;
-  if Sender = AdresseFrame.cmbAdressort then
-  begin
-    DataModule2.tblPersonenOrt.AsString := AdresseFrame.cmbAdressort.Text;
-    ortval := DataModule2.tblPersonenOrt.AsString;
-  end;
   DataModule2.tblPersonen.Post;
   { Result fields all sync }
   BearbeitenFrame.cmbWert4.Text := DataModule2.tblPersonenName.AsString;
   DetailsFrame.cmbWert10.Text := DataModule2.tblPersonenName.AsString;
-  BearbeitenFrame.cmbWert6.Text := DataModule2.tblPersonenGebort.AsString;
-  BearbeitenFrame.cmbWert7.Text := DataModule2.tblPersonenTaufort.AsString;
-  BearbeitenFrame.cmbWert8.Text := DataModule2.tblPersonenStort.AsString;
-  BearbeitenFrame.cmbWert9.Text := DataModule2.tblPersonenBegort.AsString;
-  DetailsFrame.cmbWert16.Text := DataModule2.tblPersonenGebort.AsString;
-  DetailsFrame.cmbWert17.Text := DataModule2.tblPersonenTaufort.AsString;
-  DetailsFrame.cmbWert18.Text := DataModule2.tblPersonenStort.AsString;
-  DetailsFrame.cmbWert19.Text := DataModule2.tblPersonenBegort.AsString;
-  AdresseFrame.cmbAdressort.Text := DataModule2.tblPersonenOrt.AsString;
-  { Maintain the table with all place names. }
-  DataModule2.tblOrte.Open;
-  DataModule2.tblOrte.IndexName := 'ort_';
-  if Trim(ortval) <> '' then
-  begin
-    if not DataModule2.tblOrte.FindKey([ortval]) then
-    begin
-      DataModule2.tblOrte.Append;
-      DataModule2.tblOrteOrt.AsString := ortval;
-      DataModule2.tblOrte.Post;
-      BearbeitenFrame.cmbWert6.Items.Add(ortval);
-      BearbeitenFrame.cmbWert7.Items.Add(ortval);
-      BearbeitenFrame.cmbWert8.Items.Add(ortval);
-      BearbeitenFrame.cmbWert9.Items.Add(ortval);
-      DetailsFrame.cmbWert16.Items.Add(ortval);
-      DetailsFrame.cmbWert17.Items.Add(ortval);
-      DetailsFrame.cmbWert18.Items.Add(ortval);
-      DetailsFrame.cmbWert19.Items.Add(ortval);
-      EheFrame.cmbWert20.Items.Add(ortval);
-      EheFrame.cmbWert21.Items.Add(ortval);
-      EheFrame.cmbWert22.Items.Add(ortval);
-      DetailsFrame.cmbWert1.Items.Add(ortval);
-      DetailsFrame.cmbWert2.Items.Add(ortval);
-      DetailsFrame.cmbWert3.Items.Add(ortval);
-      AdresseFrame.cmbAdressort.Items.Add(ortval);
-    end;
-  end;
   { Maintain the table with all name combinations. }
   DataModule2.tblNachnamen.Open;
   DataModule2.tblNachnamen.IndexName := '';
@@ -4659,6 +4572,132 @@ begin
     idle numbers table. }
   if DataModule2.tblNummernReserve.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
     DataModule2.tblNummernReserve.Delete;
+end;
+
+procedure TForm1.OrtsfeldEnter(Sender: TObject);
+begin
+  FOrtEingabe := TDBComboBox(Sender);
+  FOrtEingabewert := FOrtEingabe.Text;
+  FOrtEingabenummer := DataModule2.tblPersonenNummer.AsInteger;
+  FOrtEingabepartner := DataModule2.tblEhenEpnum.AsInteger;
+end;
+
+procedure TForm1.FuelleOrtsvorschlag(ACombo: TDBComboBox;
+  const AFilter: string);
+const
+  Felder: array[0..4] of string = ('Gebort', 'Taufort', 'Stort', 'Begort', 'Ort');
+var
+  Verwendet, Vorschlag: TStringList;
+  Datensatz: TDataSet;
+  Feld: TField;
+  I, Start, Laenge: Integer;
+  Text: string;
+begin
+  Verwendet := TStringList.Create;
+  Vorschlag := TStringList.Create;
+  try
+    Datensatz := nil;
+    if ACombo.Field <> nil then Datensatz := ACombo.Field.DataSet;
+    if (Datensatz = nil) or (Datensatz.FindField('Gebort') = nil) then
+      Datensatz := DataModule2.tblPersonen;
+    if (Datensatz <> nil) and Datensatz.Active then
+      for I := Low(Felder) to High(Felder) do
+      begin
+        Feld := Datensatz.FindField(Felder[I]);
+        if Feld <> nil then Verwendet.Add(Feld.AsString);
+      end;
+    DataModule2.OrtsvorschlagSnapshot(AFilter, Verwendet, Vorschlag);
+    Text := ACombo.Text;
+    Start := ACombo.SelStart;
+    Laenge := ACombo.SelLength;
+    FOrtListeIntern := True;
+    try
+      ACombo.Items.Assign(Vorschlag);
+      if ACombo.Text <> Text then ACombo.Text := Text;
+      ACombo.SelStart := Start;
+      ACombo.SelLength := Laenge;
+    finally
+      FOrtListeIntern := False;
+    end;
+  finally
+    Vorschlag.Free;
+    Verwendet.Free;
+  end;
+end;
+
+procedure TForm1.OrtsfeldAufklappen(Sender: TObject);
+begin
+  if FOrtListeIntern then Exit;
+  if FOrtFilterTimer <> nil then FOrtFilterTimer.Enabled := False;
+  FOrtFilterBox := nil;
+  FuelleOrtsvorschlag(TDBComboBox(Sender), '');
+end;
+
+procedure TForm1.OrtsfeldAenderung(Sender: TObject);
+begin
+  if FOrtListeIntern or not TDBComboBox(Sender).Focused then Exit;
+  if (FOrtEingabe <> Sender) or
+    (FOrtEingabenummer <> DataModule2.tblPersonenNummer.AsInteger) or
+    (FOrtEingabepartner <> DataModule2.tblEhenEpnum.AsInteger) then
+  begin
+    FOrtEingabe := TDBComboBox(Sender);
+    if FOrtEingabe.Field <> nil then
+      FOrtEingabewert := FOrtEingabe.Field.AsString
+    else
+      FOrtEingabewert := FOrtEingabe.Text;
+    FOrtEingabenummer := DataModule2.tblPersonenNummer.AsInteger;
+    FOrtEingabepartner := DataModule2.tblEhenEpnum.AsInteger;
+  end;
+  FOrtFilterBox := TDBComboBox(Sender);
+  FOrtFilterTimer.Enabled := False;
+  FOrtFilterTimer.Enabled := True;
+end;
+
+procedure TForm1.OrtsfilterTimer(Sender: TObject);
+var
+  Combo: TDBComboBox;
+  Text: string;
+  Start, Laenge: Integer;
+begin
+  FOrtFilterTimer.Enabled := False;
+  Combo := FOrtFilterBox;
+  FOrtFilterBox := nil;
+  if (Combo = nil) or not Combo.Focused then Exit;
+  Text := Combo.Text;
+  Start := Combo.SelStart;
+  Laenge := Combo.SelLength;
+  FuelleOrtsvorschlag(Combo, Text);
+  if not Combo.DroppedDown then
+  begin
+    FOrtListeIntern := True;
+    try
+      Combo.DroppedDown := True;
+      if Combo.Text <> Text then Combo.Text := Text;
+      Combo.SelStart := Start;
+      Combo.SelLength := Laenge;
+    finally
+      FOrtListeIntern := False;
+    end;
+  end;
+end;
+
+function TForm1.AuswahlPausiertOrtscan: Boolean;
+begin
+  Result := (pagWert1 <> nil) and (pagWert1.ActivePage = tabAuswahl);
+end;
+
+procedure TForm1.RegistriereOrtsfeld(ACombo: TDBComboBox);
+begin
+  ACombo.AutoComplete := False;
+  ACombo.OnChange := OrtsfeldAenderung;
+  ACombo.OnDropDown := OrtsfeldAufklappen;
+end;
+
+procedure TForm1.OrtsvorschlagVerlassen(Sender: TObject);
+begin
+  if FOrtFilterTimer <> nil then FOrtFilterTimer.Enabled := False;
+  FOrtFilterBox := nil;
+  TDBComboBox(Sender).Items.Clear;
 end;
 
 procedure TForm1.DBEdit32Exit(Sender: TObject);
@@ -4937,6 +4976,10 @@ begin
   BearbeitenFrame.dbcKistat.OnExit := DBComboBox3Exit;
   BearbeitenFrame.cmbWert4.OnDblClick := ComboBox4DblClick;
   BearbeitenFrame.cmbWert4.OnExit := ComboBox4Exit;
+  BearbeitenFrame.cmbWert6.OnEnter := OrtsfeldEnter;
+  BearbeitenFrame.cmbWert7.OnEnter := OrtsfeldEnter;
+  BearbeitenFrame.cmbWert8.OnEnter := OrtsfeldEnter;
+  BearbeitenFrame.cmbWert9.OnEnter := OrtsfeldEnter;
   BearbeitenFrame.cmbWert6.OnExit := ComboBox4Exit;
   BearbeitenFrame.cmbWert7.OnExit := ComboBox4Exit;
   BearbeitenFrame.cmbWert8.OnExit := ComboBox4Exit;
@@ -4961,17 +5004,18 @@ begin
   DetailsFrame.dbeBeruf.OnExit := DBEdit32Exit;
   DetailsFrame.dbeVornamen.OnExit := DBEdit33Exit;
   DetailsFrame.cmbWert1.OnExit := ComboBox20Exit;
-  DetailsFrame.cmbWert1.OnKeyPress := ComboBox1KeyPress;
   DetailsFrame.cmbWert2.OnExit := ComboBox20Exit;
-  DetailsFrame.cmbWert2.OnKeyPress := ComboBox2KeyPress;
   DetailsFrame.cmbWert3.OnExit := ComboBox20Exit;
-  DetailsFrame.cmbWert3.OnKeyPress := ComboBox3KeyPress;
   DetailsFrame.cmbWert10.OnExit := ComboBox4Exit;
   DetailsFrame.cmbWert11.OnExit := ComboBox11Exit;
   DetailsFrame.cmbWert12.OnExit := ComboBox11Exit;
   DetailsFrame.cmbWert13.OnExit := ComboBox11Exit;
   DetailsFrame.cmbWert14.OnExit := ComboBox11Exit;
   DetailsFrame.cmbWert15.OnExit := ComboBox11Exit;
+  DetailsFrame.cmbWert16.OnEnter := OrtsfeldEnter;
+  DetailsFrame.cmbWert17.OnEnter := OrtsfeldEnter;
+  DetailsFrame.cmbWert18.OnEnter := OrtsfeldEnter;
+  DetailsFrame.cmbWert19.OnEnter := OrtsfeldEnter;
   DetailsFrame.cmbWert16.OnExit := ComboBox4Exit;
   DetailsFrame.cmbWert17.OnExit := ComboBox4Exit;
   DetailsFrame.cmbWert18.OnExit := ComboBox4Exit;
@@ -5003,6 +5047,7 @@ procedure TForm1.VerdrahteAdresseFrame;
 begin
   AdresseFrame.SetzeAdresseAktionen(Self);
   AdresseFrame.BindeDaten(DataModule2.tblPersonen);
+  AdresseFrame.cmbAdressort.OnEnter := OrtsfeldEnter;
 end;
 
 procedure TForm1.AdressortVerlassen;
@@ -7505,9 +7550,6 @@ begin
   begin
     if DataModule2.tblEhenEpnum.AsInteger = APartnerNummer then
     begin
-      EheFrame.cmbWert20.Text := DataModule2.tblEhenHort.AsString;
-      EheFrame.cmbWert21.Text := DataModule2.tblEhenSaort.AsString;
-      EheFrame.cmbWert22.Text := DataModule2.tblEhenSchort.AsString;
       EheFrame.cmbWert23.Text := DataModule2.tblEhenHqu.AsString;
       EheFrame.cmbWert24.Text := DataModule2.tblEhenSaqu.AsString;
       EheFrame.cmbWert25.Text := DataModule2.tblEhenSchqu.AsString;
@@ -7602,10 +7644,7 @@ begin
   wt38;
   wt39;
   EheFrame.dbeHtag.SetFocus;
-  EheFrame.cmbWert20.Text := '';
   EheFrame.cmbWert23.Text := '';
-  EheFrame.cmbWert21.Text := '';
-  EheFrame.cmbWert22.Text := '';
   EheFrame.cmbWert24.Text := '';
   EheFrame.cmbWert25.Text := '';
   StringGrid3Click(Sender);
@@ -9033,10 +9072,6 @@ begin
   speich1;
 
   BearbeitenFrame.cmbWert4.Text := '';
-  BearbeitenFrame.cmbWert6.Text := '';
-  BearbeitenFrame.cmbWert7.Text := '';
-  BearbeitenFrame.cmbWert8.Text := '';
-  BearbeitenFrame.cmbWert9.Text := '';
   DetailsFrame.cmbWert11.Text := '';
   DetailsFrame.cmbWert12.Text := '';
   DetailsFrame.cmbWert13.Text := '';
@@ -9394,56 +9429,29 @@ begin
     DataModule2.tblNachnamen.Next;
   end;
 
-  { The places fill the remaining combo boxes - but only when they are not
-    filled already. }
+  { Ortslisten entstehen bei Bedarf; Quellentitel bleiben separate Listen. }
   DataModule2.tblOrte.Open;
-  DataModule2.tblOrte.First;
-  if BearbeitenFrame.cmbWert6.Items.Count < 2 then
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DetailsFrame.cmbWert11.Items.Clear;
+  DetailsFrame.cmbWert12.Items.Clear;
+  DetailsFrame.cmbWert13.Items.Clear;
+  DetailsFrame.cmbWert14.Items.Clear;
+  DetailsFrame.cmbWert15.Items.Clear;
+  EheFrame.cmbWert23.Items.Clear;
+  EheFrame.cmbWert24.Items.Clear;
+  EheFrame.cmbWert25.Items.Clear;
+  DataModule2.tblGedcomQuellenTitel.First;
+  while not DataModule2.tblGedcomQuellenTitel.Eof do
   begin
-    BearbeitenFrame.cmbWert6.Clear;
-    DetailsFrame.cmbWert1.Clear;
-    DetailsFrame.cmbWert2.Clear;
-    DetailsFrame.cmbWert3.Clear;
-    BearbeitenFrame.cmbWert7.Clear;
-    BearbeitenFrame.cmbWert8.Clear;
-    BearbeitenFrame.cmbWert9.Clear;
-    DetailsFrame.cmbWert16.Clear;
-    DetailsFrame.cmbWert17.Clear;
-    DetailsFrame.cmbWert18.Clear;
-    DetailsFrame.cmbWert19.Clear;
-    EheFrame.cmbWert20.Clear;
-    EheFrame.cmbWert21.Clear;
-    EheFrame.cmbWert22.Clear;
-    EheFrame.cmbWert23.Clear;
-    EheFrame.cmbWert24.Clear;
-    EheFrame.cmbWert25.Clear;
-    DataModule2.tblOrte.First;
-    while not DataModule2.tblOrte.Eof do
-    begin
-      BearbeitenFrame.cmbWert6.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert1.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert2.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert3.Items.Add(DataModule2.tblOrteOrt.AsString);
-      BearbeitenFrame.cmbWert7.Items.Add(DataModule2.tblOrteOrt.AsString);
-      BearbeitenFrame.cmbWert8.Items.Add(DataModule2.tblOrteOrt.AsString);
-      BearbeitenFrame.cmbWert9.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert16.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert17.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert18.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert19.Items.Add(DataModule2.tblOrteOrt.AsString);
-      EheFrame.cmbWert20.Items.Add(DataModule2.tblOrteOrt.AsString);
-      EheFrame.cmbWert21.Items.Add(DataModule2.tblOrteOrt.AsString);
-      EheFrame.cmbWert22.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert11.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert12.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert13.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert14.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DetailsFrame.cmbWert15.Items.Add(DataModule2.tblOrteOrt.AsString);
-      EheFrame.cmbWert23.Items.Add(DataModule2.tblOrteOrt.AsString);
-      EheFrame.cmbWert24.Items.Add(DataModule2.tblOrteOrt.AsString);
-      EheFrame.cmbWert25.Items.Add(DataModule2.tblOrteOrt.AsString);
-      DataModule2.tblOrte.Next;
-    end;
+    DetailsFrame.cmbWert11.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    DetailsFrame.cmbWert12.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    DetailsFrame.cmbWert13.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    DetailsFrame.cmbWert14.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    DetailsFrame.cmbWert15.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    EheFrame.cmbWert23.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    EheFrame.cmbWert24.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    EheFrame.cmbWert25.Items.Add(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+    DataModule2.tblGedcomQuellenTitel.Next;
   end;
 
   { The sources of the current person are shown in the combo boxes. }
@@ -9549,6 +9557,30 @@ begin
   LadeVersionsdaten;                     { Einstellungen/UI }
   OeffneTabellen;                        { BDE/Datenanbindung }
   FuelleAuswahllisten;                   { Daten -> UI }
+  FOrtFilterTimer := TTimer.Create(Self);
+  FOrtFilterTimer.Enabled := False;
+  FOrtFilterTimer.Interval := 200;
+  FOrtFilterTimer.OnTimer := OrtsfilterTimer;
+  RegistriereOrtsfeld(BearbeitenFrame.cmbWert6);
+  RegistriereOrtsfeld(BearbeitenFrame.cmbWert7);
+  RegistriereOrtsfeld(BearbeitenFrame.cmbWert8);
+  RegistriereOrtsfeld(BearbeitenFrame.cmbWert9);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert16);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert17);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert18);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert19);
+  RegistriereOrtsfeld(AdresseFrame.cmbAdressort);
+  RegistriereOrtsfeld(EheFrame.cmbWert20);
+  RegistriereOrtsfeld(EheFrame.cmbWert21);
+  RegistriereOrtsfeld(EheFrame.cmbWert22);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert1);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert2);
+  RegistriereOrtsfeld(DetailsFrame.cmbWert3);
+  EheFrame.cmbWert20.OnEnter := OrtsfeldEnter;
+  EheFrame.cmbWert21.OnEnter := OrtsfeldEnter;
+  EheFrame.cmbWert22.OnEnter := OrtsfeldEnter;
+  DataModule2.SetzeOrtPauseAbfrage(Self, AuswahlPausiertOrtscan);
+  DataModule2.StarteOrtsvorschlaege;
   FinalisiereOberflaeche;                { UI }
   LadeEinstellungen;                     { Einstellungen }
   SetzeBearbeitungsmodus;                { Daten }
@@ -9579,6 +9611,7 @@ begin
 
   if MessageDlg('AHNENWIN 5.1 beenden ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
+    DataModule2.StoppeOrtsvorschlaege;
     VerwirfAktivenPersonenEntwurf;
     if Trim(BearbeitenFrame.dbtNummer.Field.AsString) <> '' then
     begin
@@ -9902,17 +9935,12 @@ end;
 procedure TForm1.ZeigePersonenkopf;
 begin
   { The data of the person is shown in the fields of the form. }
-  BearbeitenFrame.cmbWert6.Text := DataModule2.tblPersonenGebort.AsString;
-  BearbeitenFrame.cmbWert7.Text := DataModule2.tblPersonenTaufort.AsString;
-  BearbeitenFrame.cmbWert8.Text := DataModule2.tblPersonenStort.AsString;
-  BearbeitenFrame.cmbWert9.Text := DataModule2.tblPersonenBegort.AsString;
   BearbeitenFrame.cmbWert4.Text := DataModule2.tblPersonenName.AsString;
   DetailsFrame.cmbWert11.Text := DataModule2.tblPersonenQuelle.AsString;
   DetailsFrame.cmbWert12.Text := DataModule2.tblPersonenQuelleg.AsString;
   DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuellet.AsString;
   DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelles.AsString;
   DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelleb.AsString;
-  AdresseFrame.cmbAdressort.Text := DataModule2.tblPersonenOrt.AsString;
 end;
 
 procedure TForm1.ZeigeFamilienbezuege;
@@ -13312,9 +13340,7 @@ begin
   DetailsFrame.edtWert14.Text := '';
   DetailsFrame.edtWert13.Text := '';
   DetailsFrame.cmbWert5.Text := '';
-  DetailsFrame.cmbWert1.Text := '';
-  DetailsFrame.cmbWert2.Text := '';
-  DetailsFrame.cmbWert3.Text := '';
+  DetailsFrame.LeereEheEntwurf;
 end;
 
 procedure TForm1.Vatereinfgen1Click(Sender: TObject);
@@ -13716,10 +13742,6 @@ begin
   DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelles.AsString;
   DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelleb.AsString;
   DetailsFrame.cmbWert10.Text := DataModule2.tblPersonenName.AsString;
-  DetailsFrame.cmbWert16.Text := DataModule2.tblPersonenGebort.AsString;
-  DetailsFrame.cmbWert17.Text := DataModule2.tblPersonenTaufort.AsString;
-  DetailsFrame.cmbWert18.Text := DataModule2.tblPersonenStort.AsString;
-  DetailsFrame.cmbWert19.Text := DataModule2.tblPersonenBegort.AsString;
 
   { The fields of the marriage are only shown when there is more than one
     person in the database. }
@@ -13825,6 +13847,9 @@ begin
         DataModule2.tblOrteOrt.AsString := DetailsFrame.cmbWert3.Text;
         DataModule2.tblOrte.Post;
       end;
+    DataModule2.MerkeOrtsvorschlag(DetailsFrame.cmbWert1.Text);
+    DataModule2.MerkeOrtsvorschlag(DetailsFrame.cmbWert2.Text);
+    DataModule2.MerkeOrtsvorschlag(DetailsFrame.cmbWert3.Text);
 
     { A marriage without a number is not valid and is removed. }
     if DataModule2.tblEhen.RecordCount > 0 then

@@ -8,7 +8,7 @@ unit AHNDetails;
 interface
 
 uses
-  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls,
+  SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
   Dialogs,
   AHNPersonenEntwurfVM, AHNCodeCombo;
 
@@ -16,6 +16,8 @@ type
   TDetailsFrame = class(TFrame)
   private
     FPersonenEntwurf: TPersonenEntwurfViewModel;
+    FEheEntwurf: TClientDataSet;
+    FEheEntwurfQuelle: TDataSource;
     procedure SetzeGebundeneFelder(AQuelle: TDataSource);
   published
     dscDetailsPerson: TDataSource;
@@ -90,19 +92,19 @@ type
     cmbWert5: TComboBox; //598
     dbeBeruf: TDBEdit; //58C
     dbeVornamen: TDBEdit; //590
-    cmbWert1: TComboBox; //7B8
-    cmbWert2: TComboBox; //7BC
-    cmbWert3: TComboBox; //7C0
+    cmbWert1: TDBComboBox; //7B8
+    cmbWert2: TDBComboBox; //7BC
+    cmbWert3: TDBComboBox; //7C0
     cmbWert10: TComboBox; //86C
     cmbWert11: TComboBox; //870
     cmbWert12: TComboBox; //874
     cmbWert13: TComboBox; //878
     cmbWert14: TComboBox; //87C
     cmbWert15: TComboBox; //880
-    cmbWert16: TComboBox; //884
-    cmbWert17: TComboBox; //888
-    cmbWert18: TComboBox; //88C
-    cmbWert19: TComboBox; //890
+    cmbWert16: TDBComboBox; //884
+    cmbWert17: TDBComboBox; //888
+    cmbWert18: TDBComboBox; //88C
+    cmbWert19: TDBComboBox; //890
     dbeRufname: TDBEdit; //9B4
     procedure btnPersonBestaetigenClick(Sender: TObject);
     procedure btnPersonAbbrechenClick(Sender: TObject);
@@ -110,6 +112,7 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure LeereEheEntwurf;
     procedure BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
       ABeziehung: TNeuePersonBeziehung; const AAktuellesGeschlecht: string;
       AVaterNummer, AMutterNummer: Integer);
@@ -135,6 +138,24 @@ begin
   inherited Create(AOwner);
   FPersonenEntwurf := TPersonenEntwurfViewModel.Create(Self);
   dscPersonenEntwurf.DataSet := FPersonenEntwurf.Dataset;
+  FEheEntwurf := TClientDataSet.Create(Self);
+  FEheEntwurf.FieldDefs.Add('Hort', ftString, 40);
+  FEheEntwurf.FieldDefs.Add('Saort', ftString, 40);
+  FEheEntwurf.FieldDefs.Add('Schort', ftString, 40);
+  FEheEntwurf.CreateDataSet;
+  FEheEntwurf.Append;
+  FEheEntwurfQuelle := TDataSource.Create(Self);
+  FEheEntwurfQuelle.DataSet := FEheEntwurf;
+  cmbWert1.DataSource := FEheEntwurfQuelle;
+  cmbWert2.DataSource := FEheEntwurfQuelle;
+  cmbWert3.DataSource := FEheEntwurfQuelle;
+end;
+
+procedure TDetailsFrame.LeereEheEntwurf;
+begin
+  if FEheEntwurf.State in [dsEdit, dsInsert] then FEheEntwurf.Cancel;
+  FEheEntwurf.EmptyDataSet;
+  FEheEntwurf.Append;
 end;
 
 destructor TDetailsFrame.Destroy;
@@ -148,6 +169,7 @@ procedure TDetailsFrame.BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
   ABeziehung: TNeuePersonBeziehung; const AAktuellesGeschlecht: string;
   AVaterNummer, AMutterNummer: Integer);
 begin
+  LeereEheEntwurf;
   FPersonenEntwurf.BeginneEntwurf(AAktuellePersonNummer, ABeziehung,
     AAktuellesGeschlecht, AVaterNummer, AMutterNummer);
   SetzeGebundeneFelder(dscPersonenEntwurf);
@@ -162,6 +184,7 @@ begin
   else
     SetzeGebundeneFelder(nil);
   FPersonenEntwurf.VerwerfeEntwurf;
+  LeereEheEntwurf;
   btnPersonBestaetigen.Visible := False;
   btnPersonAbbrechen.Visible := False;
 end;
@@ -174,6 +197,7 @@ end;
 function TDetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(
   ABeziehung: TNeuePersonBeziehung): Boolean;
 begin
+  LeereEheEntwurf;
   Result := FPersonenEntwurf.BeginneEntwurfAusAktuellemBezug(ABeziehung);
   SetzeGebundeneFelder(dscPersonenEntwurf);
   btnPersonBestaetigen.Visible := True;
@@ -242,6 +266,10 @@ end;
 
 procedure TDetailsFrame.SetzeGebundeneFelder(AQuelle: TDataSource);
 begin
+  cmbWert16.DataSource := AQuelle;
+  cmbWert17.DataSource := AQuelle;
+  cmbWert18.DataSource := AQuelle;
+  cmbWert19.DataSource := AQuelle;
   dbtNummer.DataSource := AQuelle;
   dbeIDNR.DataSource := AQuelle;
   dbeBegtag.DataSource := AQuelle;

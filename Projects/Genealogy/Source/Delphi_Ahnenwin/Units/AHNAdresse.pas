@@ -40,7 +40,7 @@ type
     lblBeispielOrt: TLabel; //828
     lblBeispielAdresszusatz: TLabel; //82C
     lblBeispiele: TLabel; //830
-    cmbAdressort: TComboBox; //8AC (Alias ComboBox26 im Host)
+    cmbAdressort: TDBComboBox; //8AC (Alias ComboBox26 im Host)
     procedure cmbAdressortExit(Sender: TObject);
   public
     procedure BindeDaten(ADataSet: TDataSet);
@@ -58,6 +58,7 @@ uses
 procedure TAdresseFrame.BindeDaten(ADataSet: TDataSet);
 begin
   dscAdresse.DataSet := ADataSet;
+  cmbAdressort.DataSource := dscAdresse;
 end;
 
 procedure TAdresseFrame.SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);

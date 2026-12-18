@@ -20,6 +20,7 @@ uses
   TestEheFrame in 'TestEheFrame.pas',
   TestFrameGrafik in 'TestFrameGrafik.pas',
   TestPersonenEntwurf in 'TestPersonenEntwurf.pas',
+  TestOrtVorschlaege in 'TestOrtVorschlaege.pas',
   TestAuswahl in 'TestAuswahl.pas',
   TestAuswahlVM in 'TestAuswahlVM.pas',
   TestViewModel in 'TestViewModel.pas',

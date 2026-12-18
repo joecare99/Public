@@ -1,5 +1,52 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## Mandantenaufgaben und Ortsvorschläge
+
+Das Datenmodul soll Mandantenöffnung und zugehörige Aufgaben koordinieren;
+Mandantenwechsel und Neuanlage bleiben getrennte spätere Funktionen. Für die
+Ortsvorschläge wird kein Hintergrundthread vorgesehen: Ein Timer im
+Oberflächenthread verarbeitet begrenzte Portionen und gibt dazwischen die
+Nachrichtenschleife frei. Ein einzelner langsamer Datenbankzugriff lässt sich
+dabei nicht durch das Zeitbudget unterbrechen.
+
+Beim Öffnen der Ortsauswahl wird ein Snapshot des aktuellen Zwischenstands
+verwendet, während die Berechnung weiterläuft. Ihre Fortschritte ändern die
+offene Liste nicht von selbst; Eingabe kann eine neue gefilterte Anfrage
+auslösen. Beim Verlassen wird die Vorschlagsliste geleert, nicht der
+eingegebene Wert. Die Berechnung pausiert auf Tab 1 und läuft danach weiter.
+Auswahlzeiger und Zeiger der ausgewählten Person bleiben unverändert.
+
+Der Scan und seine Snapshot-Datenstruktur liegen im Delphi-Datenmodul. Beim
+Öffnen startet das Hauptformular den Scan; auf Tab 1 pausiert er. Personen-,
+Adress-, Ehe- und Quellen-Ortsfelder verwenden Momentaufnahmen beim
+Aufklappen und nach verzögerter Eingabe. Eigene Lese-Cursor bewahren Auswahl
+und ausgewählte Person. Der Scan beginnt mit höchstens 100 Datensätzen und
+passt die Portionsgröße an ein Zeitbudget von 75 ms an; die Pausen zielen
+zusammen mit der Bearbeitungszeit auf etwa zehn Portionen je Sekunde.
+
+`TForm1.FuelleAuswahllisten` lädt nicht mehr alle Orte in die Controls.
+Die separaten Quellenlisten enthalten Quellentitel statt Ortsnamen.
+Häufigkeiten entsprechen dem Scanstand; später gespeicherte neue Orte werden
+ergänzt, aber ihre Häufigkeiten nicht laufend neu berechnet. Die Aufgaben und
+Grenzen für Lazarus stehen in `AhnWin52\Docs\Tickets\AW52-0044.md`.
+
+### Delphi: sichtbare, datenbankgebundene Ortsfelder
+
+Alle genannten Ortsfelder sind aufklappbare `TDBComboBox`-Felder. Personen-,
+Ehe- und Quellenfelder sind an den jeweiligen Datensatz gebunden; die drei
+bedingt sichtbaren Ehefelder in Details verwenden einen eigenen flüchtigen
+Entwurf, nicht die aktuell ausgewählte Ehe. Beim Personenentwurf wechselt die
+Bindung der Personenfelder auf dessen getrennte Datenquelle.
+
+Unit- und BDE-Integrationstests prüfen unter anderem Cursorerhalt, stabile
+Momentaufnahmen, Filterung, freie Eingaben und die Trennung des Eheentwurfs.
+Ein synthetischer Test mit 100.000 unterschiedlichen Ortsnamen benötigte auf
+diesem System 47 ms für eine ungefilterte und 62 ms für eine gefilterte
+Momentaufnahme. Das ist keine Latenzgarantie: Sowohl ein einzelner langsamer
+Datenbankzugriff als auch eine Momentaufnahme über sehr viele unterschiedliche
+Orte können das Zeitbudget überschreiten. Mandantenwechsel und -neuanlage sind
+weiterhin spätere Funktionen.
+
 ## AHNEN-DOS record copy
 
 The DBF-to-`ahntab` copy in `TForm3.ahndosein` now reads one

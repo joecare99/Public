@@ -423,12 +423,12 @@ object EheFrame: TEheFrame
     TabOrder = 14
     OnExit = SchjahrExit
   end
-  object cmbWert20: TComboBox
+  object cmbWert20: TDBComboBox
     Left = 336
     Top = 247
     Width = 260
     Height = 23
-    Style = csSimple
+    DataField = 'Hort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -439,12 +439,12 @@ object EheFrame: TEheFrame
     TabOrder = 3
     OnExit = HeiratsortExit
   end
-  object cmbWert21: TComboBox
+  object cmbWert21: TDBComboBox
     Left = 336
     Top = 348
     Width = 260
     Height = 23
-    Style = csSimple
+    DataField = 'Saort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -455,12 +455,12 @@ object EheFrame: TEheFrame
     TabOrder = 9
     OnExit = StandesamtortExit
   end
-  object cmbWert22: TComboBox
+  object cmbWert22: TDBComboBox
     Left = 336
     Top = 447
     Width = 260
     Height = 23
-    Style = csSimple
+    DataField = 'Schort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12

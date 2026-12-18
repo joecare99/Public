@@ -2783,11 +2783,12 @@ procedure TPersonenTabsHostTests.TestDetailsEntwurfSchaltetBindingsFluechtigUndZ
 var
   alteNummer: Integer;
   alterStatus: TDataSetState;
-  alterBeruf: string;
+  alterBeruf, alterGebort: string;
 begin
   alteNummer := DataModule2.tblPersonenNummer.AsInteger;
   alterStatus := DataModule2.tblPersonen.State;
   alterBeruf := DataModule2.tblPersonenBeruf.AsString;
+  alterGebort := DataModule2.tblPersonenGebort.AsString;
   Check(alteNummer > 0, 'Golden-Fixture hat eine aktuelle Person');
   try
     Form1.DetailsFrame.BeginnePersonenEntwurf(alteNummer, npbVater,
@@ -2803,6 +2804,12 @@ begin
 
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Beruf').AsString :=
       'Nur im Entwurf';
+    Form1.DetailsFrame.cmbWert16.Perform(CM_ENTER, 0, 0);
+    SendMessage(GetWindow(Form1.DetailsFrame.cmbWert16.Handle, GW_CHILD),
+      WM_CHAR, Ord('X'), 0);
+    Form1.DetailsFrame.cmbWert16.Perform(CM_EXIT, 0, 0);
+    CheckEquals('X',
+      Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebort').AsString);
     Form1.DetailsFrame.VerwerfePersonenEntwurf;
 
     Check(not Form1.DetailsFrame.PersonenEntwurfAktiv);
@@ -2811,6 +2818,7 @@ begin
       Form1.DetailsFrame.dscDetailsPerson);
     CheckEquals(alteNummer, DataModule2.tblPersonenNummer.AsInteger);
     CheckEquals(alterBeruf, DataModule2.tblPersonenBeruf.AsString);
+    CheckEquals(alterGebort, DataModule2.tblPersonenGebort.AsString);
     Check(DataModule2.tblPersonen.State = alterStatus);
   finally
     if Form1.DetailsFrame.PersonenEntwurfAktiv then
@@ -2849,6 +2857,12 @@ begin
       'Golden-Entwurf';
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
+    Form1.DetailsFrame.cmbWert16.Perform(CM_ENTER, 0, 0);
+    SendMessage(GetWindow(Form1.DetailsFrame.cmbWert16.Handle, GW_CHILD),
+      WM_CHAR, Ord('X'), 0);
+    Form1.DetailsFrame.cmbWert16.Perform(CM_EXIT, 0, 0);
+    CheckEquals('X',
+      Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebort').AsString);
     TTestReligionCombo(Form1.DetailsFrame.dbcReligion).Eingeben('ev');
     Form1.DetailsFrame.dbcReligion.Perform(CM_EXIT, 0, 0);
     neueNummer := Form1.DetailsFrame.BestaetigePersonenEntwurf;
@@ -2869,6 +2883,8 @@ begin
       'Vater bekommt Maenner-Kennung');
     CheckEquals('ev', DataModule2.tblPersonenReligion.AsString,
       'Religion aus dem Entwurf wird gespeichert');
+    CheckEquals('X', DataModule2.tblPersonenGebort.AsString,
+      'Geburtsort aus dem Entwurf wird gespeichert');
     CheckEquals(0, DataModule2.tblPersonenVater.AsInteger,
       'Ein neuer Vater erhaelt selbst keinen zusaetzlichen Vaterverweis');
     Check(DataModule2.tblPersonen.FindKey([bezugNummer]),

@@ -37,7 +37,7 @@ type
     dbeVon: TDBEdit; //32C
     dbeBis: TDBEdit; //330
     lblStandort: TLabel; //334
-    dbeStandort: TDBEdit; //338
+    dbeStandort: TDBComboBox; //338
     lblWert9: TLabel; //33C
     dbmPubl: TDBMemo; //340
     lblRep: TLabel; //344
@@ -158,6 +158,7 @@ begin
     DataModule2.tblGedcomQuellenTitelMed.AsString := dbeTitel.Text;
 
   DataModule2.tblGedcomQuellenTitel.Post;
+  DataModule2.MerkeOrtsvorschlag(DataModule2.tblGedcomQuellenTitelStandort.AsString);
 
   { Bei Namensänderung: zugehoerige Datensaetze in Tabelle 20 aktualisieren }
   if DataModule2.tblGedcomQuellenTitelTitel.AsString <> gListBoxAuswahl then

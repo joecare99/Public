@@ -379,12 +379,12 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 7
     end
-    object cmbAdressort: TComboBox
+    object cmbAdressort: TDBComboBox
       Left = 104
       Top = 157
       Width = 298
       Height = 24
-      Style = csSimple
+      DataField = 'Ort'
       ItemHeight = 0
       TabOrder = 3
       OnExit = cmbAdressortExit

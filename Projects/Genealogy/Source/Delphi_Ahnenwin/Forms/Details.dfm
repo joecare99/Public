@@ -1032,13 +1032,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 2
   end
-  object cmbWert1: TComboBox
+  object cmbWert1: TDBComboBox
     Left = 224
     Top = 379
     Width = 338
     Height = 23
-    Hint = 'neuer Ort: re.Maustaste; l'#246'schen: ESC'
-    Style = csSimple
+    Hint = 'Ort eingeben oder aus Vorschl'#228'gen ausw'#228'hlen'
+    DataField = 'Hort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1048,16 +1048,15 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     ParentShowHint = False
     ShowHint = True
-    Sorted = True
     TabOrder = 35
   end
-  object cmbWert2: TComboBox
+  object cmbWert2: TDBComboBox
     Left = 224
     Top = 435
     Width = 338
     Height = 23
-    Hint = 'neuer Ort: re.Maustaste; l'#246'schen: ESC'
-    Style = csSimple
+    Hint = 'Ort eingeben oder aus Vorschl'#228'gen ausw'#228'hlen'
+    DataField = 'Saort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1067,16 +1066,15 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     ParentShowHint = False
     ShowHint = True
-    Sorted = True
     TabOrder = 40
   end
-  object cmbWert3: TComboBox
+  object cmbWert3: TDBComboBox
     Left = 224
     Top = 488
     Width = 338
     Height = 23
-    Hint = 'neuer Ort: re.Maustaste; l'#246'schen: ESC'
-    Style = csSimple
+    Hint = 'Ort eingeben oder aus Vorschl'#228'gen ausw'#228'hlen'
+    DataField = 'Schort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1086,7 +1084,6 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     ParentShowHint = False
     ShowHint = True
-    Sorted = True
     TabOrder = 45
   end
   object cmbWert10: TComboBox
@@ -1184,12 +1181,12 @@ object DetailsFrame: TDetailsFrame
     Sorted = True
     TabOrder = 31
   end
-  object cmbWert16: TComboBox
+  object cmbWert16: TDBComboBox
     Left = 144
     Top = 201
     Width = 245
     Height = 23
-    Style = csSimple
+    DataField = 'Gebort'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1197,15 +1194,14 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ItemHeight = 0
     ParentFont = False
-    Sorted = True
     TabOrder = 13
   end
-  object cmbWert17: TComboBox
+  object cmbWert17: TDBComboBox
     Left = 144
     Top = 230
     Width = 245
     Height = 23
-    Style = csSimple
+    DataField = 'Taufort'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1213,15 +1209,14 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ItemHeight = 0
     ParentFont = False
-    Sorted = True
     TabOrder = 18
   end
-  object cmbWert18: TComboBox
+  object cmbWert18: TDBComboBox
     Left = 144
     Top = 286
     Width = 245
     Height = 23
-    Style = csSimple
+    DataField = 'Stort'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1229,15 +1224,14 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ItemHeight = 0
     ParentFont = False
-    Sorted = True
     TabOrder = 24
   end
-  object cmbWert19: TComboBox
+  object cmbWert19: TDBComboBox
     Left = 144
     Top = 342
     Width = 245
     Height = 23
-    Style = csSimple
+    DataField = 'Begort'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1245,7 +1239,6 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ItemHeight = 0
     ParentFont = False
-    Sorted = True
     TabOrder = 30
   end
   object dbeRufname: TDBEdit

@@ -936,12 +936,12 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 0
   end
-  object cmbWert6: TComboBox
+  object cmbWert6: TDBComboBox
     Left = 200
     Top = 209
     Width = 330
     Height = 23
-    Style = csSimple
+    DataField = 'Gebort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -949,15 +949,14 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 10
   end
-  object cmbWert7: TComboBox
+  object cmbWert7: TDBComboBox
     Left = 200
     Top = 236
     Width = 330
     Height = 23
-    Style = csSimple
+    DataField = 'Taufort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -965,15 +964,14 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 14
   end
-  object cmbWert8: TComboBox
+  object cmbWert8: TDBComboBox
     Left = 200
     Top = 263
     Width = 330
     Height = 23
-    Style = csSimple
+    DataField = 'Stort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -981,15 +979,14 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 18
   end
-  object cmbWert9: TComboBox
+  object cmbWert9: TDBComboBox
     Left = 200
     Top = 289
     Width = 330
     Height = 23
-    Style = csSimple
+    DataField = 'Begort'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -997,7 +994,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 23
   end
   object grdListe: TStringGrid

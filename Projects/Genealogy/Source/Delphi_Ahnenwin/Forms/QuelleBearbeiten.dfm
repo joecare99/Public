@@ -508,7 +508,7 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 6
   end
-  object dbeStandort: TDBEdit
+  object dbeStandort: TDBComboBox
     Left = 96
     Top = 201
     Width = 289

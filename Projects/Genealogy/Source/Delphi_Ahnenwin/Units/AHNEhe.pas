@@ -56,9 +56,9 @@ type
     dbeSchtag: TDBEdit;
     dbeSchmonat: TDBEdit;
     dbeSchjahr: TDBEdit;
-    cmbWert20: TComboBox;
-    cmbWert21: TComboBox;
-    cmbWert22: TComboBox;
+    cmbWert20: TDBComboBox;
+    cmbWert21: TDBComboBox;
+    cmbWert22: TDBComboBox;
     cmbWert23: TComboBox;
     cmbWert24: TComboBox;
     cmbWert25: TComboBox;
@@ -120,6 +120,9 @@ end;
 procedure TEheFrame.BindeDaten(ADataSet: TDataSet);
 begin
   dscEhe.DataSet := ADataSet;
+  cmbWert20.DataSource := dscEhe;
+  cmbWert21.DataSource := dscEhe;
+  cmbWert22.DataSource := dscEhe;
 end;
 
 procedure TEheFrame.SetzeEheAktionen(const AAktionen: IEheAktionen);

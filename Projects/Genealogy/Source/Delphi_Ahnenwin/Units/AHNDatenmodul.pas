@@ -13,10 +13,13 @@ unit AHNDatenmodul;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms, Controls, Grids, AHNHelpers,
-   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag;
+  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
+  Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
+  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag;
 
 type
+  TOrtPauseAbfrage = function: Boolean of object;
+
   TSpitzbasisTabellenZustand = record
     WarAktiv: Boolean;
     IndexName: string;
@@ -31,6 +34,17 @@ type
   TDataModule2 = class(TDataModule)
   private
     FPersonenlistenAktuelleNummer: Integer;
+    FOrtIndex: TOrtVorschlaege;
+    FOrtScan: TOrtScan;
+    FOrtTimer: TTimer;
+    FOrtTabellen: array[0..3] of TTable;
+    FOrtPausiert: Boolean;
+    FOrtPauseBesitzer: TComponent;
+    FOrtPauseAbfrage: TOrtPauseAbfrage;
+    FOrtAktiv: Boolean;
+    FOrtFertig: Boolean;
+    FOrtFehler: string;
+    FOrtMenge: Cardinal;
     FPersonenlistenTable1ControlsDisabled: Boolean;
     FPersonenlistenTable5ControlsDisabled: Boolean;
     FSpitzbasisScanAktiv: Boolean;
@@ -39,10 +53,14 @@ type
     FSpitzbasisTable9Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
+    procedure OrtTimerTick(Sender: TObject);
+    procedure SchliesseOrtScan;
     procedure MerkeSpitzbasisTabellenzustand(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
     procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
     qryAdoptiveltern: TQuery;
     dscAdoptiveltern: TDataSource;
@@ -763,6 +781,17 @@ type
     tblPersonen4Quelle: TStringField; //B40
     tblPersonen4Rufname: TStringField; //B44
   public
+    destructor Destroy; override;
+    procedure StarteOrtsvorschlaege;
+    procedure StoppeOrtsvorschlaege;
+    procedure PausiereOrtsvorschlaege(APausieren: Boolean);
+    procedure SetzeOrtPauseAbfrage(ABesitzer: TComponent;
+      AAbfrage: TOrtPauseAbfrage);
+    procedure VerarbeiteOrtsvorschlaege;
+    procedure OrtsvorschlagSnapshot(const AFilter: string;
+      AVerwendeteOrte, AErgebnis: TStrings);
+    procedure MerkeOrtsvorschlag(const AOrt: string);
+    function OrtsvorschlaegeFertig: Boolean;
     function ListenberichtDatenZurBindung: TDataSet;
     procedure OeffneListenberichtDaten;
     function GlobaleSuchergebnisseAnzahl: Integer;
@@ -810,6 +839,165 @@ implementation
 uses AHNGlobals;
 
 {$R ..\Forms\Datenmodul.DFM}
+
+destructor TDataModule2.Destroy;
+begin
+  StoppeOrtsvorschlaege;
+  inherited Destroy;
+end;
+
+procedure TDataModule2.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FOrtPauseBesitzer) then
+  begin
+    FOrtPauseBesitzer := nil;
+    FOrtPauseAbfrage := nil;
+  end;
+end;
+
+procedure TDataModule2.SetzeOrtPauseAbfrage(ABesitzer: TComponent;
+  AAbfrage: TOrtPauseAbfrage);
+begin
+  if FOrtPauseBesitzer <> nil then
+    FOrtPauseBesitzer.RemoveFreeNotification(Self);
+  FOrtPauseBesitzer := ABesitzer;
+  FOrtPauseAbfrage := AAbfrage;
+  if FOrtPauseBesitzer <> nil then FOrtPauseBesitzer.FreeNotification(Self);
+end;
+
+procedure TDataModule2.StoppeOrtsvorschlaege;
+begin
+  if FOrtAktiv then
+    raise Exception.Create('Ortsberechnung ist noch aktiv');
+  if FOrtTimer <> nil then FOrtTimer.Enabled := False;
+  FreeAndNil(FOrtTimer);
+  SchliesseOrtScan;
+  FreeAndNil(FOrtIndex);
+  FOrtFehler := '';
+  FOrtFertig := False;
+  FOrtPausiert := False;
+end;
+
+procedure TDataModule2.SchliesseOrtScan;
+var
+  I: Integer;
+begin
+  FreeAndNil(FOrtScan);
+  for I := Low(FOrtTabellen) to High(FOrtTabellen) do
+    FreeAndNil(FOrtTabellen[I]);
+end;
+
+procedure TDataModule2.StarteOrtsvorschlaege;
+var
+  I: Integer;
+  Quellen: array[0..3] of TTable;
+begin
+  if FOrtAktiv then
+    raise Exception.Create('Ortsberechnung ist noch aktiv');
+  StoppeOrtsvorschlaege;
+  Quellen[0] := tblPersonen6;
+  Quellen[1] := tblEhen4;
+  Quellen[2] := tblGedcomQuellenTitel;
+  Quellen[3] := tblOrte;
+  try
+    FOrtIndex := TOrtVorschlaege.Create;
+    for I := Low(FOrtTabellen) to High(FOrtTabellen) do
+    begin
+      FOrtTabellen[I] := TTable.Create(nil);
+      FOrtTabellen[I].SessionName := Quellen[I].SessionName;
+      FOrtTabellen[I].DatabaseName := Quellen[I].DatabaseName;
+      FOrtTabellen[I].TableName := Quellen[I].TableName;
+      FOrtTabellen[I].ReadOnly := True;
+    end;
+    FOrtScan := TOrtScan.Create(FOrtIndex, FOrtTabellen[0], FOrtTabellen[1],
+      FOrtTabellen[2], FOrtTabellen[3]);
+    FOrtMenge := 100;
+    FOrtTimer := TTimer.Create(nil);
+    FOrtTimer.Enabled := False;
+    FOrtTimer.Interval := 100;
+    FOrtTimer.OnTimer := OrtTimerTick;
+    FOrtTimer.Enabled := True;
+  except
+    StoppeOrtsvorschlaege;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.PausiereOrtsvorschlaege(APausieren: Boolean);
+begin
+  FOrtPausiert := APausieren;
+end;
+
+procedure TDataModule2.OrtTimerTick(Sender: TObject);
+var
+  Anfang, Dauer, Anzahl: Cardinal;
+  NeueMenge: Double;
+begin
+  if FOrtPausiert or FOrtAktiv or (FOrtScan = nil) then Exit;
+  if Assigned(FOrtPauseAbfrage) and FOrtPauseAbfrage then Exit;
+  FOrtAktiv := True;
+  FOrtTimer.Enabled := False;
+  try
+    try
+      Anfang := GetTickCount;
+      Anzahl := FOrtScan.Schritt(FOrtMenge, 75);
+      Dauer := Cardinal(GetTickCount - Anfang);
+      if Anzahl > 0 then
+      begin
+        if Dauer = 0 then NeueMenge := FOrtMenge * 2
+        else NeueMenge := Anzahl * 75.0 / Dauer;
+        if NeueMenge < 1 then NeueMenge := 1;
+        if NeueMenge > 1000 then NeueMenge := 1000;
+        FOrtMenge := Round(NeueMenge);
+      end;
+      if FOrtScan.Fertig then
+      begin
+        SchliesseOrtScan;
+        FOrtFertig := True;
+      end
+      else
+      begin
+        if Dauer < 100 then FOrtTimer.Interval := 100 - Dauer
+        else FOrtTimer.Interval := 1;
+        FOrtTimer.Enabled := True;
+      end;
+    except
+      on E: Exception do
+      begin
+        FOrtFehler := E.Message;
+        SchliesseOrtScan;
+      end;
+    end;
+  finally
+    FOrtAktiv := False;
+  end;
+end;
+
+procedure TDataModule2.VerarbeiteOrtsvorschlaege;
+begin
+  OrtTimerTick(nil);
+end;
+
+procedure TDataModule2.OrtsvorschlagSnapshot(const AFilter: string;
+  AVerwendeteOrte, AErgebnis: TStrings);
+begin
+  if FOrtFehler <> '' then
+    raise Exception.Create('Ortsvorschlaege nicht verfuegbar: ' + FOrtFehler);
+  if FOrtIndex = nil then
+    raise Exception.Create('Ortsvorschlaege wurden nicht gestartet');
+  FOrtIndex.Snapshot(AFilter, AVerwendeteOrte, AErgebnis, 20);
+end;
+
+procedure TDataModule2.MerkeOrtsvorschlag(const AOrt: string);
+begin
+  if FOrtIndex <> nil then FOrtIndex.Merke(AOrt);
+end;
+
+function TDataModule2.OrtsvorschlaegeFertig: Boolean;
+begin
+  Result := FOrtFertig and (FOrtFehler = '');
+end;
 
 function TDataModule2.ListenberichtDatenZurBindung: TDataSet;
 begin
