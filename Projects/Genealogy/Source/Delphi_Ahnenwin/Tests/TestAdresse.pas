@@ -77,7 +77,7 @@ begin
     CheckNotNull(FFrame.FindComponent(NeueNamen[i]), NeueNamen[i]);
   end;
   CheckEquals(103, FFrame.panAdresse.HelpContext);
-  Check(FFrame.cmbAdressort.Style = csSimple);
+  Check(FFrame.cmbAdressort.Style = csDropDown);
   Check(Assigned(FFrame.cmbAdressort.OnExit));
   Check(TMethod(FFrame.cmbAdressort.OnExit).Data = FFrame);
 end;

@@ -393,33 +393,9 @@ object Form1: TForm1
       end
       object mniTrennen: TMenuItem
         Caption = '&Trennen'
-        object mniTrennenVater: TMenuItem
-          Caption = '&Vater'
-        end
-        object mniTrennenMutter: TMenuItem
-          Caption = '&Mutter'
-        end
-        object mniTrennenPartner: TMenuItem
-          Caption = '&Partner'
-        end
-        object mniTrennenKinder: TMenuItem
-          Caption = '&Kinder'
-        end
       end
       object mniGeheZu: TMenuItem
         Caption = '&Gehe zu'
-        object mniGeheVater: TMenuItem
-          Caption = '&Vater'
-        end
-        object mniGeheMutter: TMenuItem
-          Caption = '&Mutter'
-        end
-        object mniGehePartner: TMenuItem
-          Caption = '&Partner'
-        end
-        object mniGeheKinder: TMenuItem
-          Caption = '&Kinder'
-        end
       end
       object N1: TMenuItem
         Caption = '-'

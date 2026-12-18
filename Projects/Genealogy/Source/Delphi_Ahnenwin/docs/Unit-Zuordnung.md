@@ -293,7 +293,7 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `FileListBox1` | `BearbeitenFrame.FileListBox1` |
 | `FileListBox2` | `BearbeitenFrame.FileListBox2` |
 | `Image1` | `BearbeitenFrame.imgPersonenbild` |
-| `Label10` | `BearbeitenFrame.lblHofname` |
+| `Label10` | `BearbeitenFrame.lblProperty` |
 | `Label11` | `BearbeitenFrame.lblVater` |
 | `Label12` | `BearbeitenFrame.lblMutter` |
 | `Label18` | `BearbeitenFrame.lblWert18` |

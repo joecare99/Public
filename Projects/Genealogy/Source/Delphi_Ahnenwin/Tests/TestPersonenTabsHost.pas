@@ -6,7 +6,7 @@ unit TestPersonenTabsHost;
 interface
 
 uses
-  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
+  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst;
 
@@ -29,8 +29,11 @@ type
     procedure FehlerBeimPartnerInsert(Sender: TDataSet);
     procedure FehlerBeimAdoptionPost(Sender: TDataSet);
     procedure FehlerBeimAdoptionOeffnen(Sender: TDataSet);
+    function FamilienEintrag(AMenue: TMenuItem; AArt: TFamilienMenueArt;
+      AZiel: Integer): TFamilienMenueEintrag;
   published
     procedure TestFramesBesitzenDieControls;
+    procedure TestPropertyBeschriftung;
     procedure TestDatenkomponentenLiegenImDatenmodul;
     procedure TestTabEreignisseUndFokusBleibenErhalten;
     procedure TestRegisterTastaturUndWechselEreignisse;
@@ -86,6 +89,23 @@ type
 
 var
   EntwurfBeimPartnerPostAktiv: Boolean;
+
+function TPersonenTabsHostTests.FamilienEintrag(AMenue: TMenuItem;
+  AArt: TFamilienMenueArt; AZiel: Integer): TFamilienMenueEintrag;
+var
+  I: Integer;
+begin
+  Result := nil;
+  for I := 0 to AMenue.Count - 1 do
+    if (AMenue.Items[I] is TFamilienMenueEintrag) and
+       (TFamilienMenueEintrag(AMenue.Items[I]).Art = AArt) and
+       (TFamilienMenueEintrag(AMenue.Items[I]).Ziel = AZiel) then
+    begin
+      Result := TFamilienMenueEintrag(AMenue.Items[I]);
+      Exit;
+    end;
+  Fail('Familienmenue-Eintrag fehlt: ' + IntToStr(AZiel));
+end;
 
 procedure TPersonenTabsHostTests.RegisterWechselPruefen(Sender: TObject;
   var AllowChange: Boolean);
@@ -451,8 +471,8 @@ begin
     Check(not (kbBiologisch in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile)));
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    for I := 0 to Form1.mniGeheKinder.Count - 1 do
-      Check(TFamilienMenueEintrag(Form1.mniGeheKinder.Items[I]).Ziel <> Kind,
+    for I := 0 to Form1.mniGeheZu.Count - 1 do
+      Check(TFamilienMenueEintrag(Form1.mniGeheZu.Items[I]).Ziel <> Kind,
         'Rein adoptives Kind ist nicht im biologischen Menue');
     Check(not (goRowMoving in Form1.BearbeitenFrame.grdKinder.Options));
     gJahresFilter := 1999;
@@ -540,6 +560,8 @@ const
   Kind = 1900000203;
   Partner = 1900000204;
   Mutter = 1900000205;
+  Kind2 = 1900000206;
+  Partner2 = 1900000207;
 var
   Alt, I, Eingefuegt: Integer;
   Fehler: Boolean;
@@ -556,13 +578,14 @@ begin
   DataModule2.tblPersonen7.Open;
   DataModule2.tblPersonen7.IndexName := '';
   try
-    for I := Bezug to Mutter do
+    for I := Bezug to Partner2 do
     begin
       Check(not DataModule2.tblPersonen7.FindKey([I]));
       DataModule2.tblPersonen7.Append;
       DataModule2.tblPersonen7Nummer.AsInteger := I;
       DataModule2.tblPersonen7Name.AsString := 'DirektesFamilienmenue';
       DataModule2.tblPersonen7Geschlecht.AsString := 'm';
+      if I = Kind2 then DataModule2.tblPersonen7Vater.AsInteger := Bezug;
       DataModule2.tblPersonen7.Post;
       Inc(Eingefuegt);
     end;
@@ -635,6 +658,14 @@ begin
     end;
     CheckEquals(2, I, 'Partnerverbindung in beiden Richtungen');
     Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Bezug;
+    Ehen.FieldByName('Epnum').AsInteger := Partner2;
+    Ehen.Post;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Partner2;
+    Ehen.FieldByName('Epnum').AsInteger := Bezug;
+    Ehen.Post;
+    Ehen.Append;
     Ehen.FieldByName('Nummer').AsInteger := Vater;
     Ehen.FieldByName('Epnum').AsInteger := Mutter;
     Ehen.Post;
@@ -659,49 +690,65 @@ begin
     DataModule2.tblPersonen7.Post;
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    CheckEquals(1, Form1.mniGeheVater.Count);
-    CheckEquals(1, Form1.mniGeheMutter.Count);
-    CheckEquals(1, Form1.mniGeheKinder.Count);
-    CheckEquals(1, Form1.mniGehePartner.Count);
-    CheckEquals(Kind, TFamilienMenueEintrag(Form1.mniGeheKinder.Items[0]).Ziel);
-    Form1.mniGeheVater.Items[0].Click;
+    CheckEquals(6, Form1.mniGeheZu.Count);
+    CheckEquals(6, Form1.mniTrennen.Count);
+    Check(GetSubMenu(Form1.Datensatz1.Handle, Form1.mniGeheZu.MenuIndex) =
+      Form1.mniGeheZu.Handle, 'Gehe-zu-Menue ist nativ eingebunden');
+    CheckEquals(6, GetMenuItemCount(Form1.mniGeheZu.Handle));
+    for I := 0 to Form1.mniGeheZu.Count - 1 do
+      Check(GetSubMenu(Form1.mniGeheZu.Handle, I) = 0,
+        'Personen stehen direkt im nativen Menue');
+    CheckEquals(0, Form1.mniGeheZu.Items[0].Count, 'Keine weitere Untermenueebene');
+    CheckEquals(Ord(fmVater), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[0]).Art));
+    CheckEquals(Ord(fmMutter), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[1]).Art));
+    CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[2]).Art));
+    CheckEquals(Ord(fmPartner), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[3]).Art));
+    CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[4]).Art));
+    CheckEquals(Ord(fmKindBiologisch), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[5]).Art));
+    Check(Pos('V: ', Form1.mniGeheZu.Items[0].Caption) = 1);
+    Check(Pos('M: ', Form1.mniGeheZu.Items[1].Caption) = 1);
+    Check(Pos('P: ', Form1.mniGeheZu.Items[2].Caption) = 1);
+    Check(Pos('P: ', FamilienEintrag(Form1.mniGeheZu, fmPartner, Partner2).Caption) = 1);
+    Check(Pos('K: ', FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind).Caption) = 1);
+    Check(Pos('K: ', FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind2).Caption) = 1);
+    FamilienEintrag(Form1.mniGeheZu, fmVater, Vater).Click;
     CheckEquals(Vater, DataModule2.tblPersonenNummer.AsInteger);
     DataModule2.tblPersonen.FindKey([Bezug]);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    Form1.mniGeheKinder.Items[0].Click;
+    FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind).Click;
     CheckEquals(Kind, DataModule2.tblPersonenNummer.AsInteger);
     DataModule2.tblPersonen.FindKey([Bezug]);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    Form1.mniGeheMutter.Items[0].Click;
+    FamilienEintrag(Form1.mniGeheZu, fmMutter, Mutter).Click;
     CheckEquals(Mutter, DataModule2.tblPersonenNummer.AsInteger);
     DataModule2.tblPersonen.FindKey([Bezug]);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    Form1.mniGehePartner.Items[0].Click;
+    FamilienEintrag(Form1.mniGeheZu, fmPartner, Partner).Click;
     CheckEquals(Partner, DataModule2.tblPersonenNummer.AsInteger);
     DataModule2.tblPersonen.FindKey([Bezug]);
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
-    Form1.mniTrennenKinder.Items[0].Click;
+    FamilienEintrag(Form1.mniTrennen, fmKindBiologisch, Kind).Click;
     DataModule2.tblPersonen7.Refresh;
     Check(DataModule2.tblPersonen7.FindKey([Kind]));
     CheckEquals(Bezug, DataModule2.tblPersonen7Vater.AsInteger, 'Abbruch erhaelt Beziehung');
-    Form1.mniTrennenKinder.Items[0].Click;
+    FamilienEintrag(Form1.mniTrennen, fmKindBiologisch, Kind).Click;
     DataModule2.tblPersonen7.Refresh;
     Check(DataModule2.tblPersonen7.FindKey([Kind]));
     CheckEquals(0, DataModule2.tblPersonen7Vater.AsInteger);
     CheckEquals(Vater, DataModule2.tblPersonen7Mutter.AsInteger,
       'Anderer Elternteil bleibt erhalten');
     Form1.Datensatz1Click(nil);
-    Form1.mniTrennenVater.Items[0].Click;
+    FamilienEintrag(Form1.mniTrennen, fmVater, Vater).Click;
     CheckEquals(0, DataModule2.tblPersonenVater.AsInteger);
     Form1.Datensatz1Click(nil);
-    Form1.mniTrennenMutter.Items[0].Click;
+    FamilienEintrag(Form1.mniTrennen, fmMutter, Mutter).Click;
     CheckEquals(0, DataModule2.tblPersonenMutter.AsInteger);
     Form1.Datensatz1Click(nil);
-    Form1.mniTrennenPartner.Items[0].Click;
+    FamilienEintrag(Form1.mniTrennen, fmPartner, Partner).Click;
     Ehen.Refresh;
     Ehen.First;
     I := 0;
@@ -728,6 +775,12 @@ begin
     Check(Fehler, 'Veraltete Beziehung wird nicht erneut getrennt');
     Form1.anzeigen;
     Form1.Datensatz1Click(nil);
+    Check(FamilienEintrag(Form1.mniGeheZu, fmKindBiologisch, Kind2) <> nil);
+    Check(FamilienEintrag(Form1.mniGeheZu, fmPartner, Partner2) <> nil);
+    Form1.TrenneFamilienbeziehung(Bezug, Kind2, fmKindBiologisch);
+    Form1.TrenneFamilienbeziehung(Bezug, Partner2, fmPartner);
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
     Check(not Form1.mniTrennen.Enabled);
     Check(not Form1.mniGeheZu.Enabled);
   finally
@@ -740,6 +793,7 @@ begin
       while not Ehen.Eof do
         if (Ehen.FieldByName('Nummer').AsInteger = Bezug) or
            (Ehen.FieldByName('Nummer').AsInteger = Partner) or
+           (Ehen.FieldByName('Nummer').AsInteger = Partner2) or
            (Ehen.FieldByName('Nummer').AsInteger = Vater) or
            (Ehen.FieldByName('Nummer').AsInteger = Mutter) then
           Ehen.Delete
@@ -869,8 +923,12 @@ begin
     CheckEquals('Bezugsperson 1', Form1.BearbeitenFrame.lblMutter.Caption);
     CheckEquals('Bezugsperson 2', Form1.BearbeitenFrame.lblVater.Caption);
     Form1.Datensatz1Click(nil);
-    CheckEquals('Bezugsperson &1', Form1.mniGeheMutter.Caption);
-    CheckEquals('Bezugsperson &2', Form1.mniTrennenVater.Caption);
+    Check(Pos('Bezugsperson 1: ',
+      FamilienEintrag(Form1.mniGeheZu, fmMutter, Divers).Caption) = 1);
+    Check(Pos('Bezugsperson 2: ',
+      FamilienEintrag(Form1.mniTrennen, fmVater, Zweite).Caption) = 1);
+    CheckEquals(Ord(fmMutter), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[0]).Art));
+    CheckEquals(Ord(fmVater), Ord(TFamilienMenueEintrag(Form1.mniGeheZu.Items[1]).Art));
     Check(Form1.BearbeitenFrame.edtVorname.Top < Form1.BearbeitenFrame.edtName.Top);
     Check(Form1.BearbeitenFrame.lblMutter.Left >= 0);
     Check(Form1.BearbeitenFrame.lblMutter.Left + Form1.BearbeitenFrame.lblMutter.Width <=
@@ -2447,6 +2505,18 @@ begin
   Check(Form1.BearbeitenFrame.edtVorname.PopupMenu = Form1.mnuMuttereinf252gen);
 end;
 
+procedure TPersonenTabsHostTests.TestPropertyBeschriftung;
+begin
+  CheckEquals('lblProperty', Form1.BearbeitenFrame.lblProperty.Name);
+  CheckEquals('Besitz /'#13#10'Hofname:', Form1.BearbeitenFrame.lblProperty.Caption);
+  Check(Form1.BearbeitenFrame.lblProperty.Top >=
+    Form1.BearbeitenFrame.lblBeruf.Top + Form1.BearbeitenFrame.lblBeruf.Height);
+  Check(Form1.BearbeitenFrame.lblProperty.Top + Form1.BearbeitenFrame.lblProperty.Height <=
+    Form1.BearbeitenFrame.lblGeschlecht.Top);
+  Check(Form1.BearbeitenFrame.lblProperty.Left + Form1.BearbeitenFrame.lblProperty.Width <=
+    Form1.BearbeitenFrame.dbeHausname.Left);
+end;
+
 procedure TPersonenTabsHostTests.TestTabEreignisseUndFokusBleibenErhalten;
 var
   enterBearbeiten, exitBearbeiten, showBearbeiten: TNotifyEvent;
@@ -2595,9 +2665,12 @@ var
   Seiten: array[1..8] of TTabSheet;
   I: Integer;
   R: TRect;
+  Info: THintInfo;
 begin
   Check(Form1.pagWert1.ShowHint);
   Check(Assigned(Form1.pagWert1.OnMouseMove));
+  FillChar(Info, SizeOf(Info), 0);
+  Info.HintControl := Form1.pagWert1;
   Seiten[1] := Form1.tabAuswahl;
   Seiten[2] := Form1.tabBearbeiten;
   Seiten[3] := Form1.tabDetails;
@@ -2612,13 +2685,25 @@ begin
       R := Form1.pagWert1.TabRect(Seiten[I].TabIndex);
       Form1.pagWert1.Perform(WM_MOUSEMOVE, 0,
         MakeLParam((R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2));
-      Check(Pos('Alt+' + IntToStr(I) + ':', Form1.pagWert1.Hint) = 1,
+      CheckEquals('', Form1.pagWert1.Hint, 'Reitertext wird nicht vererbt');
+      Info.CursorPos := Point((R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2);
+      Info.HintStr := '';
+      CheckEquals(0, Form1.pagWert1.Perform(CM_HINTSHOW, 0, Longint(@Info)));
+      Check(EqualRect(Info.CursorRect, R), 'Hinweisbereich nur auf dem Reiter');
+      Check(Pos('Alt+' + IntToStr(I) + ':', Info.HintStr) = 1,
         'Hinweis fuer Reiter ' + IntToStr(I));
-      Check(Length(Form1.pagWert1.Hint) > 10, 'Beschreibung vorhanden');
+      Check(Length(Info.HintStr) > 10, 'Beschreibung vorhanden');
     end;
     Form1.pagWert1.Perform(WM_MOUSEMOVE, 0,
       MakeLParam(5, Form1.pagWert1.Height - 5));
-    CheckEquals('', Form1.pagWert1.Hint, 'Keine Reiterhilfe auf freier Flaeche');
+    Info.CursorPos := Point(5, Form1.pagWert1.Height - 5);
+    Info.HintStr := 'Alter Hinweis';
+    CheckEquals(1, Form1.pagWert1.Perform(CM_HINTSHOW, 0, Longint(@Info)),
+      'Keine Reiterhilfe im Seiteninhalt');
+    CheckEquals('', Info.HintStr);
+    Check(Form1.BearbeitenFrame.edtAdoptivVater.ShowHint);
+    Check(Form1.BearbeitenFrame.edtAdoptivVater.Hint <> '',
+      'Eigene Feldhinweise bleiben erhalten');
   finally
     Application.CancelHint;
     Form1.pagWert1.Hint := '';

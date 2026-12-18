@@ -40,11 +40,12 @@ object Form3: TForm3
     Height = 13
     Caption = 'Vornamen'
   end
-  object edtNameOderNummer: TEdit
+  object edtNameOderNummer: TTextHintEdit
     Left = 112
     Top = 29
     Width = 241
     Height = 21
+    TextHint = 'Name oder Nummer eingeben'
     TabOrder = 0
     OnExit = edtNameOderNummerExit
     OnKeyDown = edtNameOderNummerKeyDown
@@ -60,11 +61,12 @@ object Form3: TForm3
     OnClick = bbtSchonGefundenClick
     Kind = bkAbort
   end
-  object edtVornamen: TEdit
+  object edtVornamen: TTextHintEdit
     Left = 112
     Top = 60
     Width = 241
     Height = 21
+    TextHint = 'Vorname (optional)'
     TabOrder = 1
     OnExit = edtVornamenExit
     OnKeyDown = edtVornamenKeyDown

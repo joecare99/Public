@@ -16,7 +16,7 @@ uses
   Windows, SysUtils, StrUtils, Classes, Graphics, StdCtrls, Buttons, DBTables, DBCommon, 
 Dialogs, Forms, Controls, Grids, DB, AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNOrtsliste, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, 
 AHNHofnamenliste, AHNGedcomSchreiben, AHNGedcomParameter,
-AHNGedcomNoteRecordKopie, AHNGedcomPersonEreignisQuelleKopie;
+AHNGedcomNoteRecordKopie, AHNGedcomPersonEreignisQuelleKopie, AHNTextHint;
 
 type
   TForm3 = class(TForm)
@@ -26,9 +26,9 @@ type
     lblNameOder: TLabel; //2F0
     lblDatensatzNr: TLabel; //2F4
     lblVornamen: TLabel; //2F8
-    edtNameOderNummer: TEdit; //2FC
+    edtNameOderNummer: TTextHintEdit; //2FC
     bbtSchonGefunden: TBitBtn; //300
-    edtVornamen: TEdit; //304
+    edtVornamen: TTextHintEdit; //304
     btnSuchen: TButton; //308
     qryAuswahl: TQuery; //30C
     dlgOeffnen: TOpenDialog; //310

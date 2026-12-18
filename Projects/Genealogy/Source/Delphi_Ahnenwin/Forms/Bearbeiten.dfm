@@ -275,12 +275,12 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblHofname: TLabel
+  object lblProperty: TLabel
     Left = 8
-    Top = 151
-    Width = 51
-    Height = 15
-    Caption = 'Hofname'
+    Top = 145
+    Width = 55
+    Height = 30
+    Caption = 'Besitz /'#13#10'Hofname:'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12

@@ -7,12 +7,14 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls,
-  Grids, DBGrids, DB, DBTables, DBClient, AHNAuswahl, AHNAuswahlAktionen;
+  Windows, Graphics, Grids, DBGrids, DB, DBTables, DBClient, AHNAuswahl,
+  AHNAuswahlAktionen, AHNTextHint;
 
 type
   TAuswahlTests = class(TTestCase)
   private
     FFrame: TAuswahlFrame;
+    FHost: TForm;
     FSuchRufe: Integer;
     FSuchAuftrag: TAuswahlSuchauftrag;
     FBuchstabenRufe: Integer;
@@ -24,12 +26,14 @@ type
     procedure PersonOeffnen(ANummer: Integer);
     procedure BuchstabeSuchen(AKey: Word);
     procedure Schliessen;
+    function CueBannerSichtbar(AEdit: TEdit): Boolean;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
   published
     procedure TestFrameDfmUndPanel;
     procedure TestOriginalCaptions;
+    procedure TestEingabehinweiseSindKeineFeldwerte;
     procedure TestGridSpaltenUndPosition;
     procedure TestSuchauftragZumInterface;
     procedure TestEscapeZumInterface;
@@ -107,6 +111,7 @@ procedure TAuswahlTests.SetUp;
 begin
   inherited SetUp;
   Application.Initialize;
+  FHost := nil;
   FFrame := TAuswahlFrame.Create(nil);
   FSuchRufe := 0;
   FBuchstabenRufe := 0;
@@ -118,6 +123,8 @@ procedure TAuswahlTests.TearDown;
 begin
   FFrame.Free;
   FFrame := nil;
+  FHost.Free;
+  FHost := nil;
   inherited TearDown;
 end;
 
@@ -129,6 +136,8 @@ begin
   CheckEquals('', FFrame.panFilter.Caption, 'Panel-Caption ist leer');
   Check(FFrame.FindComponent('edtNameOderNummer') is TEdit);
   Check(FFrame.FindComponent('edtVornamen') is TEdit);
+  Check(FFrame.edtNameOderNummer is TTextHintEdit);
+  Check(FFrame.edtVornamen is TTextHintEdit);
   Check(FFrame.FindComponent('btnSuchen') is TButton);
   Check(FFrame.FindComponent('dbgPersonen') is TDBGrid);
   Check(FFrame.FindComponent('dscAuswahl') is TDataSource);
@@ -144,6 +153,70 @@ begin
   CheckEquals('Datensatz-Nr.', FFrame.lblDatensatzNr.Caption);
   CheckEquals('Vornamen', FFrame.lblVornamen.Caption);
   CheckEquals('suchen', FFrame.btnSuchen.Caption);
+end;
+
+procedure TAuswahlTests.TestEingabehinweiseSindKeineFeldwerte;
+begin
+  CheckEquals('Name oder Nummer eingeben', FFrame.edtNameOderNummer.TextHint,
+    'Suchhinweis ist als Platzhalter konfiguriert');
+  CheckEquals('', FFrame.edtNameOderNummer.Text,
+    'Hinweis wird nicht zum Suchwert');
+
+  CheckEquals('Vorname (optional)', FFrame.edtVornamen.TextHint,
+    'Vorname hat einen optionalen Platzhalter');
+  CheckEquals('', FFrame.edtVornamen.Text,
+    'Hinweis wird nicht zum Vornamenwert');
+
+  FHost := TForm.Create(nil);
+  FHost.Width := 800;
+  FHost.Height := 100;
+  FFrame.Parent := FHost;
+  FFrame.Align := alTop;
+  FHost.Show;
+  FFrame.edtNameOderNummer.SetFocus;
+  UpdateWindow(FFrame.edtNameOderNummer.Handle);
+  Check(CueBannerSichtbar(FFrame.edtNameOderNummer),
+    'Platzhalter wird blass im leeren Suchfeld gezeichnet');
+
+  FFrame.edtNameOderNummer.Text := 'Muster';
+  FFrame.edtNameOderNummer.Invalidate;
+  UpdateWindow(FFrame.edtNameOderNummer.Handle);
+  CheckEquals('Muster', FFrame.edtNameOderNummer.Text,
+    'Eingabe bleibt normaler Feldinhalt');
+  Check(not CueBannerSichtbar(FFrame.edtNameOderNummer),
+    'Platzhalter verschwindet bei Eingabe');
+  FFrame.edtNameOderNummer.Text := '';
+  FFrame.edtNameOderNummer.Invalidate;
+  UpdateWindow(FFrame.edtNameOderNummer.Handle);
+  CheckEquals('', FFrame.edtNameOderNummer.Text,
+    'Leeren laesst das Eingabefeld leer');
+  Check(CueBannerSichtbar(FFrame.edtNameOderNummer),
+    'Platzhalter erscheint nach dem Leeren erneut');
+end;
+
+function TAuswahlTests.CueBannerSichtbar(AEdit: TEdit): Boolean;
+var
+  DC: HDC;
+  X, Y: Integer;
+  R: TRect;
+  CueColor: COLORREF;
+begin
+  Result := False;
+  DC := GetDC(AEdit.Handle);
+  if DC = 0 then Exit;
+  try
+    Windows.GetClientRect(AEdit.Handle, R);
+    CueColor := GetSysColor(COLOR_GRAYTEXT);
+    for Y := 1 to R.Bottom - 2 do
+      for X := 3 to R.Right - 2 do
+        if GetPixel(DC, X, Y) = CueColor then
+        begin
+          Result := True;
+          Exit;
+        end;
+  finally
+    ReleaseDC(AEdit.Handle, DC);
+  end;
 end;
 
 procedure TAuswahlTests.TestGridSpaltenUndPosition;

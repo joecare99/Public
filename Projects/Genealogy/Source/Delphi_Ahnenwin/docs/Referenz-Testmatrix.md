@@ -13,13 +13,15 @@ Diese Matrix bildet die Verhaltensreferenz für die Wartungsarbeiten. Jede neue 
 ## Automatisierte Referenzprüfungen
 
 **Familienaktionen im Datensatzmenü:** „Trennen“ und „Gehe zu“ listen
-biologische Eltern, Partner und biologische Kinder mit Namen und Nummer.
+biologische Eltern, Partner und biologische Kinder direkt mit V/M/P/K,
+Namen und Nummer; bei neutraler Elternanzeige stehen Bezugsperson 1/2.
 Trennen fragt nach und entfernt bei Kindern nur den Verweis auf die aktuelle
 Person; bei Partnern werden nach entsprechendem Hinweis beide Richtungen
 der Paarverbindung entfernt. Adoptivbeziehungen sind nicht Teil der Menüs.
 Drei fokussierte Golden-Fälle auf einer isolierten BDE-Kopie bestanden,
 einschließlich Abbruch, Navigation, Trennung, Erhalt anderer Beziehungen,
-Adoptivfilter und neutraler Elternbezeichnungen. Der Delphi-Produktbuild
+Adoptivfilter, mehreren Partnern und Kindern, nativer Menüstruktur und
+neutraler Elternbezeichnungen. Der Delphi-Produktbuild
 bestand. Keine vollständige Suite oder physische Tastatureingabe geprüft.
 
 **Register per Tastatur:** `Alt+1` bis `Alt+8` wählen die acht sichtbaren
@@ -31,6 +33,30 @@ Windows-Desktop prüfte sichtbare Hinweisfenster, den Suchfeld-Fokuswechsel
 und den Details-Exit mit synthetischem Entwurf. Die simulierten Tastennachrichten
 erzeugten nach der Korrektur kein `WM_SYSCHAR`; physische Tastatureingaben
 wurden nicht getestet.
+
+**Registerhinweise und Eingabefelder:** Der Reitertext wird erst bei
+`CM_HINTSHOW` für einen getroffenen Reiter gesetzt; das PageControl behält
+keinen vererbbaren Hinweistext. Der Hinweisbereich ist auf das Rechteck des
+jeweiligen Reiters begrenzt. Der aktualisierte Golden-Fall prüft alle acht
+Reiter, die Ablehnung im Seiteninhalt und den Erhalt eines eigenen Feld-Hints.
+Delphi-Produktbuild und der fokussierte Golden-Fall auf privatem Desktop
+bestanden; die 163 Fixture-Dateien blieben unverändert. Tatsächlich angezeigte
+Hint-Fenster und Eingabeplatzhalter wurden bei diesem Lauf nicht geprüft.
+
+**Eingabeplatzhalter:** `TTextHintEdit` zeichnet den Hinweistext grau, ohne
+ihn in `Text` oder Suchwerte zu übernehmen. Neben den beiden Personensuch-
+feldern in Auswahl erhalten jetzt auch die Namensfelder des Import/Export-
+Dialogs sowie die freien Kriterienfelder und das Ortsfeld der globalen Suche
+Hinweise. Die globalen Kriterien nutzen bewusst den neutralen Text
+„Suchwert eingeben“, da ihr Datentyp dynamisch gewählt wird. Die gemeinsame
+Komponente registriert ihre DFM-Klasse selbst; `AHNAuswahl` enthält keine
+eigene Registrierung mehr. Der Frame-Test prüft Zeichnung, Ausblenden bei
+Eingabe und erneutes Anzeigen nach dem Leeren. Streaming-Tests prüfen die
+konfigurierten Hinweise und dass sie nicht in `Text` landen. Der aktuelle
+Lauf bestand mit **410 Unit- und 98 Golden-Tests** sowie isoliertem
+Delphi-Produktbuild. Die neu umgerüsteten Dialoge wurden nicht separat
+visuell geprüft; datenbankgebundene Bearbeitungsfelder bleiben außerhalb des
+Umfangs.
 
 Der isolierte Delphi-Produktbuild und alle 45 Streaming-Prüfungen bestanden.
 Auf dem privaten Desktop meldeten die vollständigen Suiten sieben Fehler bei

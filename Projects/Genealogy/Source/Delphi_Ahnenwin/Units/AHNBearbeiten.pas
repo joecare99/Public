@@ -37,7 +37,7 @@ type
     lblBekenntnis: TLabel; //490
     imgPersonenbild: TImage; //6B8
     lblBeruf: TLabel; //360
-    lblHofname: TLabel; //390
+    lblProperty: TLabel; //390
     lblGeschlecht: TLabel; //3B4
     lblWert79: TLabel; //778
     dbtNummer: TDBText; //7B4
@@ -79,10 +79,10 @@ type
     dbgPersonen: TDBGrid; //7E0
     dbcKistat: TAdoptionComboBox; //7D4
     cmbWert4: TComboBox; //858
-    cmbWert6: TComboBox; //85C
-    cmbWert7: TComboBox; //860
-    cmbWert8: TComboBox; //864
-    cmbWert9: TComboBox; //868
+    cmbWert6: TDBComboBox; //85C
+    cmbWert7: TDBComboBox; //860
+    cmbWert8: TDBComboBox; //864
+    cmbWert9: TDBComboBox; //868
     grdListe: TStringGrid; //674
     edtWert3: TEdit; //8E4
     edtWert11: TEdit; //8EC
@@ -181,6 +181,10 @@ end;
 procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);
 begin
   dscBearbeitenPerson.DataSet := ADataSet;
+  cmbWert6.DataSource := dscBearbeitenPerson;
+  cmbWert7.DataSource := dscBearbeitenPerson;
+  cmbWert8.DataSource := dscBearbeitenPerson;
+  cmbWert9.DataSource := dscBearbeitenPerson;
   dbtNummer.DataSource := dscBearbeitenPerson;
   dbnPersonen.DataSource := dscBearbeitenPerson;
   dbeVornamen.DataSource := dscBearbeitenPerson;

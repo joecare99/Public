@@ -134,7 +134,11 @@ type
     procedure FamilienaktionClick(Sender: TObject);
     function RegisterSeite(AZiffer: Word): TTabSheet;
     function RegisterHinweis(ASeite: TTabSheet): string;
+    function RegisterHinweisAn(X, Y: Integer): string;
+    procedure RegisterFensterNachricht(var Nachricht: TMessage);
   public
+    procedure RegistriereOrtsfeld(ACombo: TDBComboBox);
+    procedure OrtsvorschlagVerlassen(Sender: TObject);
     { Last person shown by anzeigen; used when chart setup manipulates table cursors. }
     property AngezeigtePersonNummer: Longint read FAnzeigeNummer;
     procedure VerknuepfeFamilienperson(ANummer: Integer);
@@ -156,7 +160,7 @@ type
     //458 [Alias Label25 -> BearbeitenFrame.lblWert25]
     //6B8 [Alias Image1 -> BearbeitenFrame.imgPersonenbild]
     //360 [Alias Label3 -> BearbeitenFrame.lblBeruf]
-    //390 [Alias Label10 -> BearbeitenFrame.lblHofname]
+    //390 [Alias Label10 -> BearbeitenFrame.lblProperty]
     //778 [Alias Label79 -> BearbeitenFrame.lblWert79]
     //7B4 [Alias DBText1 -> BearbeitenFrame.dbtNummer]
     //7E8 [Alias Label81 -> BearbeitenFrame.lblWert81]
@@ -312,9 +316,7 @@ type
       mniNeuPartner, mniNeuGeschwister: TMenuItem;
     mniVerbinden, mniVerbindenVater, mniVerbindenMutter,
       mniVerbindenKind, mniVerbindenPartner: TMenuItem;
-    mniTrennen, mniTrennenVater, mniTrennenMutter, mniTrennenPartner,
-      mniTrennenKinder, mniGeheZu, mniGeheVater, mniGeheMutter,
-      mniGehePartner, mniGeheKinder: TMenuItem;
+    mniTrennen, mniGeheZu: TMenuItem;
     mniVaterWaehlen, mniMutterWaehlen, mniKindWaehlen,
       mniPartnerWaehlen: TMenuItem;
     N1: TMenuItem; //300
@@ -1524,7 +1526,7 @@ var
   end;
 
   procedure Eintrag(AMenue: TMenuItem; AArt: TFamilienMenueArt;
-    AZiel: Integer; const AName: string; ATrennen: Boolean);
+    AZiel: Integer; const APraefix, AName: string; ATrennen: Boolean);
   var
     E: TFamilienMenueEintrag;
     J: Integer;
@@ -1539,38 +1541,32 @@ var
     E.Ziel := AZiel;
     E.Art := AArt;
     E.Trennen := ATrennen;
-    E.Caption := StringReplace(Trim(AName), '&', '&&', [rfReplaceAll]) +
+    E.Caption := APraefix + ': ' +
+      StringReplace(Trim(AName), '&', '&&', [rfReplaceAll]) +
       ' (' + IntToStr(AZiel) + ')';
     E.OnClick := FamilienaktionClick;
     AMenue.Add(E);
     AMenue.Enabled := True;
   end;
 
-  procedure Paar(ATrennen, AGehe: TMenuItem; AArt: TFamilienMenueArt;
-    AZiel: Integer; const AName: string);
+  procedure Paar(AArt: TFamilienMenueArt; AZiel: Integer;
+    const APraefix, AName: string);
   begin
-    Eintrag(ATrennen, AArt, AZiel, AName, True);
-    Eintrag(AGehe, AArt, AZiel, AName, False);
+    Eintrag(mniTrennen, AArt, AZiel, APraefix, AName, True);
+    Eintrag(mniGeheZu, AArt, AZiel, APraefix, AName, False);
+  end;
+
+  procedure Elternteil(AIndex: Integer; AArt: TFamilienMenueArt;
+    AElternNummer: Integer; const APraefix, AText: string);
+  begin
+    if BearbeitenFrame.ElternSprungdaten.Nummer(AIndex, Nummer) and
+       (Nummer = AElternNummer) then
+      Paar(AArt, Nummer, APraefix,
+        Copy(Trim(AText), Length(IntToStr(Nummer)) + 1, MaxInt));
   end;
 begin
-  Leere(mniTrennenVater); Leere(mniTrennenMutter);
-  Leere(mniTrennenPartner); Leere(mniTrennenKinder);
-  Leere(mniGeheVater); Leere(mniGeheMutter);
-  Leere(mniGehePartner); Leere(mniGeheKinder);
-  if FNeutraleEltern then
-  begin
-    mniTrennenVater.Caption := 'Bezugsperson &2';
-    mniGeheVater.Caption := 'Bezugsperson &2';
-    mniTrennenMutter.Caption := 'Bezugsperson &1';
-    mniGeheMutter.Caption := 'Bezugsperson &1';
-  end
-  else
-  begin
-    mniTrennenVater.Caption := '&Vater';
-    mniGeheVater.Caption := '&Vater';
-    mniTrennenMutter.Caption := '&Mutter';
-    mniGeheMutter.Caption := '&Mutter';
-  end;
+  Leere(mniTrennen);
+  Leere(mniGeheZu);
   HatPerson := (DataModule2 <> nil) and DataModule2.tblPersonen.Active;
   Bezug := 0;
   if HatPerson then
@@ -1581,28 +1577,30 @@ begin
   end;
   if HatPerson then
   begin
-    if BearbeitenFrame.ElternSprungdaten.Nummer(0, Nummer) and
-       (Nummer = DataModule2.tblPersonenVater.AsInteger) then
-      Paar(mniTrennenVater, mniGeheVater, fmVater, Nummer,
-        Copy(Trim(BearbeitenFrame.edtName.Text), Length(IntToStr(Nummer)) + 1, MaxInt));
-    if BearbeitenFrame.ElternSprungdaten.Nummer(1, Nummer) and
-       (Nummer = DataModule2.tblPersonenMutter.AsInteger) then
-      Paar(mniTrennenMutter, mniGeheMutter, fmMutter, Nummer,
-        Copy(Trim(BearbeitenFrame.edtVorname.Text), Length(IntToStr(Nummer)) + 1, MaxInt));
+    if FNeutraleEltern then
+    begin
+      Elternteil(1, fmMutter, DataModule2.tblPersonenMutter.AsInteger,
+        'Bezugsperson 1', BearbeitenFrame.edtVorname.Text);
+      Elternteil(0, fmVater, DataModule2.tblPersonenVater.AsInteger,
+        'Bezugsperson 2', BearbeitenFrame.edtName.Text);
+    end
+    else
+    begin
+      Elternteil(0, fmVater, DataModule2.tblPersonenVater.AsInteger,
+        'V', BearbeitenFrame.edtName.Text);
+      Elternteil(1, fmMutter, DataModule2.tblPersonenMutter.AsInteger,
+        'M', BearbeitenFrame.edtVorname.Text);
+    end;
     for I := 0 to BearbeitenFrame.grdVerbindungen.RowCount - 1 do
       if BearbeitenFrame.VerbindungsSprungdaten.Nummer(I, Nummer) then
-        Paar(mniTrennenPartner, mniGehePartner, fmPartner, Nummer,
+        Paar(fmPartner, Nummer, 'P',
           BearbeitenFrame.grdVerbindungen.Cells[2, I]);
     for I := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
       if (kbBiologisch in BearbeitenFrame.KindBeziehungen.Beziehungen(I)) and
          BearbeitenFrame.KinderSprungdaten.Nummer(I, Nummer) then
-        Paar(mniTrennenKinder, mniGeheKinder, fmKindBiologisch, Nummer,
+        Paar(fmKindBiologisch, Nummer, 'K',
           BearbeitenFrame.grdKinder.Cells[2, I]);
   end;
-  mniTrennen.Enabled := mniTrennenVater.Enabled or mniTrennenMutter.Enabled or
-    mniTrennenPartner.Enabled or mniTrennenKinder.Enabled;
-  mniGeheZu.Enabled := mniGeheVater.Enabled or mniGeheMutter.Enabled or
-    mniGehePartner.Enabled or mniGeheKinder.Enabled;
 end;
 
 procedure TForm1.FamilienaktionClick(Sender: TObject);
@@ -3163,7 +3161,7 @@ begin
   end;
   tabenab;
   ChDir(voldir);
-  BearbeitenFrame.lblHofname.Visible := True;
+  BearbeitenFrame.lblProperty.Visible := True;
   BearbeitenFrame.lblVater.Visible := True;
   DataModule2.tblPersonen.Open;
   DataModule2.tblPersonen.IndexName := '';
@@ -3220,7 +3218,7 @@ begin
   DataModule2.tblPersonen.Last;
   gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
   DataModule2.tblPersonen.First;
-  BearbeitenFrame.lblHofname.Visible := True;
+  BearbeitenFrame.lblProperty.Visible := True;
   BearbeitenFrame.lblVater.Visible := True;
   DataModule2.tblEhen.Close;
   DataModule2.tblEhen.Open;
@@ -9498,6 +9496,8 @@ end;
 
 destructor TForm1.Destroy;
 begin
+  if Assigned(FRegisterFensterProc) and (pagWert1 <> nil) then
+    pagWert1.WindowProc := FRegisterFensterProc;
   { Die eigenen Komponenten zuerst freigeben: alle Frames bestellen ihre
     ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
     hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
@@ -9530,6 +9530,8 @@ begin
     order is identical to the accepted E3 version - no initialization,
     printer check, exception or table-open was moved relative to another.
     Comments: BDE/Datenanbindung, UI and Einstellungen mark the role. }
+  FRegisterFensterProc := pagWert1.WindowProc;
+  pagWert1.WindowProc := RegisterFensterNachricht;
   InitialisiereDatenpfadUndBdeSitzung;   { BDE/Datenanbindung }
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
@@ -10109,6 +10111,38 @@ begin
     Result := 'Alt+8: Bilder der ausgew'#228'hlten Person.';
 end;
 
+function TForm1.RegisterHinweisAn(X, Y: Integer): string;
+var
+  I, Treffer: Integer;
+begin
+  Result := '';
+  Treffer := pagWert1.IndexOfTabAt(X, Y);
+  if Treffer >= 0 then
+    for I := 0 to pagWert1.PageCount - 1 do
+      if pagWert1.Pages[I].TabVisible and
+        (pagWert1.Pages[I].TabIndex = Treffer) then
+      begin
+        Result := RegisterHinweis(pagWert1.Pages[I]);
+        Exit;
+      end;
+end;
+
+procedure TForm1.RegisterFensterNachricht(var Nachricht: TMessage);
+var
+  Info: PHintInfo;
+begin
+  FRegisterFensterProc(Nachricht);
+  if (Nachricht.Msg <> CM_HINTSHOW) or (Nachricht.Result <> 0) then Exit;
+  Info := TCMHintShow(Nachricht).HintInfo;
+  if Info = nil then Exit;
+  Info^.HintStr := RegisterHinweisAn(Info^.CursorPos.X, Info^.CursorPos.Y);
+  if Info^.HintStr = '' then
+    Nachricht.Result := 1
+  else
+    Info^.CursorRect := pagWert1.TabRect(
+      pagWert1.IndexOfTabAt(Info^.CursorPos.X, Info^.CursorPos.Y));
+end;
+
 procedure TForm1.FormShortCut(var Msg: TWMKey; var Handled: Boolean);
 var
   Taste: Word;
@@ -10157,24 +10191,14 @@ end;
 procedure TForm1.pagWert1MouseMove(Sender: TObject; Shift: TShiftState;
   X, Y: Integer);
 var
-  I, Treffer: Integer;
   Hinweis: string;
   Mausnachricht: TMessage;
 begin
-  Hinweis := '';
-  Treffer := pagWert1.IndexOfTabAt(X, Y);
-  if Treffer >= 0 then
-    for I := 0 to pagWert1.PageCount - 1 do
-      if pagWert1.Pages[I].TabVisible and
-        (pagWert1.Pages[I].TabIndex = Treffer) then
-      begin
-        Hinweis := RegisterHinweis(pagWert1.Pages[I]);
-        Break;
-      end;
-  if Hinweis = pagWert1.Hint then
+  Hinweis := RegisterHinweisAn(X, Y);
+  if Hinweis = FRegisterHinweis then
     Exit;
   Application.CancelHint;
-  pagWert1.Hint := Hinweis;
+  FRegisterHinweis := Hinweis;
   if Hinweis <> '' then
   begin
     FillChar(Mausnachricht, SizeOf(Mausnachricht), 0);

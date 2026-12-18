@@ -14,7 +14,7 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DBGrids, DB,
-  AHNAuswahlAktionen, AHNAuswahlVM;
+  Windows, Messages, AHNTextHint, AHNAuswahlAktionen, AHNAuswahlVM;
 
 type
   TAuswahlFrame = class(TFrame)
@@ -28,8 +28,8 @@ type
     lblNameOder: TLabel;
     lblDatensatzNr: TLabel;
     lblVornamen: TLabel;
-    edtNameOderNummer: TEdit;
-    edtVornamen: TEdit;
+    edtNameOderNummer: TTextHintEdit;
+    edtVornamen: TTextHintEdit;
     btnSuchen: TButton;
     dbgPersonen: TDBGrid; //424 (adresskompatibler Alias des Original-Grids)
     procedure btnSuchenClick(Sender: TObject);

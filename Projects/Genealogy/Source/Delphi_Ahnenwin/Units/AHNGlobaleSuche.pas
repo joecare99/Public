@@ -13,7 +13,8 @@ unit AHNGlobaleSuche;
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, Buttons, ExtCtrls, DBTables, DBCommon, Dialogs, Forms, Controls, Grids, DB;
+  SysUtils, Classes, StdCtrls, Buttons, ExtCtrls, DBTables, DBCommon, Dialogs, Forms, Controls, Grids, DB,
+  AHNTextHint;
 
 type
   TForm18 = class(TForm)
@@ -38,42 +39,42 @@ type
     sbtWert10: TSpeedButton; //334
     cmbWert1: TComboBox; //338
     cmbWert2: TComboBox; //33C
-    edtName: TEdit; //340
+    edtName: TTextHintEdit; //340
     cmbWert3: TComboBox; //344
     cmbWert4: TComboBox; //348
-    edtVorname: TEdit; //34C
+    edtVorname: TTextHintEdit; //34C
     cmbWert5: TComboBox; //350
     cmbWert6: TComboBox; //354
-    edtWert3: TEdit; //358
+    edtWert3: TTextHintEdit; //358
     cmbWert7: TComboBox; //35C
     cmbWert8: TComboBox; //360
-    edtWert4: TEdit; //364
+    edtWert4: TTextHintEdit; //364
     cmbWert9: TComboBox; //368
     cmbWert10: TComboBox; //36C
-    edtWert5: TEdit; //370
+    edtWert5: TTextHintEdit; //370
     cmbWert11: TComboBox; //374
     cmbWert12: TComboBox; //378
-    edtWert6: TEdit; //37C
+    edtWert6: TTextHintEdit; //37C
     cmbWert13: TComboBox; //380
     cmbWert14: TComboBox; //384
-    edtWert7: TEdit; //388
+    edtWert7: TTextHintEdit; //388
     cmbWert15: TComboBox; //38C
     cmbWert16: TComboBox; //390
     cmbWert17: TComboBox; //394
     cmbWert18: TComboBox; //398
     cmbWert19: TComboBox; //39C
     cmbWert20: TComboBox; //3A0
-    edtWert8: TEdit; //3A4
+    edtWert8: TTextHintEdit; //3A4
     cmbWert21: TComboBox; //3A8
     cmbWert22: TComboBox; //3AC
     cmbWert23: TComboBox; //3B0
     cmbWert24: TComboBox; //3B4
     cmbWert25: TComboBox; //3B8
     cmbWert26: TComboBox; //3BC
-    edtWert9: TEdit; //3C0
+    edtWert9: TTextHintEdit; //3C0
     btnAllel246schen: TButton; //3C4
     btnSpeichern: TButton; //3C8
-    edtWert23: TEdit; //3CC
+    edtWert23: TTextHintEdit; //3CC
     bbtEnde: TBitBtn; //3D0
     btnGedcomschr: TButton; //3D4
     qryWert1: TQuery; //3D8
