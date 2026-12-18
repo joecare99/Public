@@ -3,10 +3,10 @@ unit AHNCodeCombo;
 interface
 
 uses
-  Windows, Messages, Classes, Controls, StdCtrls, DBCtrls;
+  Windows, Messages, Classes, Controls, StdCtrls, DBCtrls, AHNTextHint;
 
 type
-  TCodeComboBox = class(TDBComboBox)
+  TCodeComboBox = class(TTextHintDBComboBox)
   private
     procedure ZeichneEintrag(Control: TWinControl; Index: Integer;
       Rect: TRect; State: TOwnerDrawState);
@@ -38,6 +38,12 @@ type
 
   TGeschlechtComboBox = class(TCodeComboBox)
   protected
+    function Beschreibung(const AKuerzel: string): string; override;
+  end;
+
+  TDatumTagComboBox = class(TCodeComboBox)
+  protected
+    procedure CreateWnd; override;
     function Beschreibung(const AKuerzel: string): string; override;
   end;
 
@@ -150,6 +156,31 @@ begin
     Result := '';
 end;
 
+function TDatumTagComboBox.Beschreibung(const AKuerzel: string): string;
+begin
+  if SameText(AKuerzel, 'vo') then Result := 'vor'
+  else if SameText(AKuerzel, 'na') then Result := 'nach'
+  else if SameText(AKuerzel, 'ca') or SameText(AKuerzel, 'um') then
+    Result := 'ungef'#228'hr'
+  else if SameText(AKuerzel, 'gs') then Result := 'gesch'#228'tzt'
+  else if SameText(AKuerzel, 'er') then Result := 'errechnet'
+  else Result := '';
+end;
+
+procedure TDatumTagComboBox.CreateWnd;
+begin
+  inherited CreateWnd;
+  if Items.Count = 0 then
+  begin
+    Items.Add('vo');
+    Items.Add('na');
+    Items.Add('ca');
+    Items.Add('um');
+    Items.Add('gs');
+    Items.Add('er');
+  end;
+end;
+
 constructor TCodeComboBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -216,5 +247,6 @@ initialization
   RegisterClass(TReligionComboBox);
   RegisterClass(TAdoptionComboBox);
   RegisterClass(TGeschlechtComboBox);
+  RegisterClass(TDatumTagComboBox);
 
 end.

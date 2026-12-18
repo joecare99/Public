@@ -21,9 +21,15 @@ type
     procedure TestTitel;
     procedure TestZeigeTitel;
     procedure TestOrtExit;
+    procedure TestDatenfelderHabenTextHints;
+    procedure TestTextHintsZeichnenOhneDatenZuAendern;
   end;
 
 implementation
+
+uses
+  Windows, Messages, SysUtils, Graphics, DB, DBClient, AHNTextHint,
+  AHNCodeCombo, AHNEhe;
 
 type
   TAdresseAktionenProbe = class(TInterfacedObject, IAdresseAktionen)
@@ -141,6 +147,142 @@ begin
   FFrame.SetzeAdresseAktionen(nil);
   FFrame.cmbAdressort.OnExit(FFrame.cmbAdressort);
   CheckEquals(1, probe.Anzahl, 'Nach Trennung kein weiterer Aufruf');
+end;
+
+procedure TAdresseTests.TestDatenfelderHabenTextHints;
+var
+  Ehe: TEheFrame;
+
+  procedure PruefeFrame(AFrame: TFrame);
+  var
+    I: Integer;
+    C: TComponent;
+  begin
+    for I := 0 to AFrame.ComponentCount - 1 do
+    begin
+      C := AFrame.Components[I];
+      if (C is TDBEdit) and (C.Name <> 'dbeNummer') then
+      begin
+        Check(C is TTextHintDBEdit, AFrame.Name + '.' + C.Name);
+        Check(TTextHintDBEdit(C).TextHint <> '', C.Name + ': Hinweis fehlt');
+      end
+      else if (C is TDBComboBox) and not (C is TCodeComboBox) then
+      begin
+        Check(C is TTextHintDBComboBox, AFrame.Name + '.' + C.Name);
+        Check(TTextHintDBComboBox(C).TextHint <> '', C.Name + ': Hinweis fehlt');
+      end;
+    end;
+  end;
+
+begin
+  Ehe := TEheFrame.Create(nil);
+  try
+    PruefeFrame(Ehe);
+    PruefeFrame(FFrame);
+    CheckEquals('JJJJ', Ehe.dbeHjahr.TextHint);
+    CheckEquals('Ort eingeben', FFrame.cmbAdressort.TextHint);
+  finally
+    Ehe.Free;
+  end;
+end;
+
+procedure TAdresseTests.TestTextHintsZeichnenOhneDatenZuAendern;
+var
+  Host: TForm;
+  Daten: TClientDataSet;
+  EditFenster: HWND;
+  AktivesFenster, Fokus: HWND;
+
+  function HinweisSichtbar(AHandle: HWND): Boolean;
+  var
+    DC: HDC;
+    R: TRect;
+    X, Y: Integer;
+  begin
+    Result := False;
+    DC := GetDC(AHandle);
+    if DC = 0 then Exit;
+    try
+      Windows.GetClientRect(AHandle, R);
+      for Y := 1 to R.Bottom - 2 do
+        for X := 1 to R.Right - 2 do
+          if GetPixel(DC, X, Y) = GetSysColor(COLOR_GRAYTEXT) then
+          begin
+            Result := True;
+            Exit;
+          end;
+    finally
+      ReleaseDC(AHandle, DC);
+    end;
+  end;
+
+begin
+  AktivesFenster := GetActiveWindow;
+  Fokus := GetFocus;
+  Host := TForm.Create(nil);
+  Daten := TClientDataSet.Create(nil);
+  try
+    Daten.FieldDefs.Add('Adr1', ftString, 80);
+    Daten.FieldDefs.Add('Adr2', ftString, 80);
+    Daten.FieldDefs.Add('PLZ', ftString, 20);
+    Daten.FieldDefs.Add('Ort', ftString, 80);
+    Daten.FieldDefs.Add('Adrzus', ftString, 80);
+    Daten.FieldDefs.Add('Tel', ftString, 80);
+    Daten.FieldDefs.Add('Ema', ftString, 80);
+    Daten.FieldDefs.Add('Ur', ftString, 80);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.Post;
+    FFrame.Parent := Host;
+    FFrame.BindeDaten(Daten);
+    Host.ClientWidth := 800;
+    Host.ClientHeight := 600;
+    Host.Show;
+
+    FFrame.dbeAnschrift1.SetFocus;
+    InvalidateRect(FFrame.dbeAnschrift1.Handle, nil, True);
+    UpdateWindow(FFrame.dbeAnschrift1.Handle);
+    Check(HinweisSichtbar(FFrame.dbeAnschrift1.Handle), 'Leeres DBEdit zeigt Hinweis');
+    Check(Daten.FieldByName('Adr1').IsNull);
+    Check(Daten.State = dsBrowse, 'Zeichnen und Fokus bearbeiten keinen Datensatz');
+
+    SendMessage(FFrame.dbeAnschrift1.Handle, WM_CHAR, Ord('A'), 0);
+    UpdateWindow(FFrame.dbeAnschrift1.Handle);
+    CheckEquals('A', FFrame.dbeAnschrift1.Text);
+    Check(not HinweisSichtbar(FFrame.dbeAnschrift1.Handle), 'Text ersetzt den Hinweis');
+    FFrame.cmbAdressort.SetFocus;
+    CheckEquals('A', Daten.FieldByName('Adr1').AsString);
+
+    EditFenster := GetWindow(FFrame.cmbAdressort.Handle, GW_CHILD);
+    Check(EditFenster <> 0, 'ComboBox besitzt ein Eingabefenster');
+    InvalidateRect(EditFenster, nil, True);
+    UpdateWindow(EditFenster);
+    Check(HinweisSichtbar(EditFenster), 'Leere DBComboBox zeigt Hinweis');
+    Check(Daten.FieldByName('Ort').IsNull);
+    SendMessage(EditFenster, WM_CHAR, Ord('B'), 0);
+    UpdateWindow(EditFenster);
+    CheckEquals('B', FFrame.cmbAdressort.Text);
+    Check(not HinweisSichtbar(EditFenster), 'Ortseingabe ersetzt den Hinweis');
+    FFrame.dbeAnschrift1.SetFocus;
+    CheckEquals('B', Daten.FieldByName('Ort').AsString);
+    Daten.Cancel;
+
+    FFrame.cmbAdressort.SetFocus;
+    EditFenster := GetWindow(FFrame.cmbAdressort.Handle, GW_CHILD);
+    InvalidateRect(EditFenster, nil, True);
+    UpdateWindow(EditFenster);
+    Check(HinweisSichtbar(EditFenster), 'Abbrechen zeigt den Hinweis erneut');
+    Check(Daten.FieldByName('Adr1').IsNull);
+    Check(Daten.FieldByName('Ort').IsNull);
+    Check(Daten.State = dsBrowse);
+  finally
+    FFrame.dscAdresse.DataSet := nil;
+    FFrame.Parent := nil;
+    Host.Free;
+    Daten.Free;
+    if AktivesFenster <> 0 then SetActiveWindow(AktivesFenster);
+    if Fokus <> 0 then Windows.SetFocus(Fokus);
+  end;
 end;
 
 initialization

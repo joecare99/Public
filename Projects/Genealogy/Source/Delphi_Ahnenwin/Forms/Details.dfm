@@ -439,7 +439,7 @@ object DetailsFrame: TDetailsFrame
     TabOrder = 47
     Visible = False
   end
-  object dbeIDNR: TDBEdit
+  object dbeIDNR: TTextHintDBEdit
     Left = 715
     Top = 20
     Width = 68
@@ -448,6 +448,7 @@ object DetailsFrame: TDetailsFrame
     TabStop = False
     AutoSize = False
     DataField = 'IDNR'
+    TextHint = 'ID eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -456,13 +457,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 46
   end
-  object dbeBegtag: TDBEdit
+  object dbeBegtag: TDatumTagComboBox
     Left = 45
     Top = 341
-    Width = 23
+    Width = 45
     Height = 24
-    AutoSize = False
     DataField = 'Begtag'
+    TextHint = 'TT'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -471,13 +472,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 27
   end
-  object dbeBegmonat: TDBEdit
-    Left = 69
+  object dbeBegmonat: TTextHintDBEdit
+    Left = 91
     Top = 341
     Width = 23
     Height = 24
     AutoSize = False
     DataField = 'Begmonat'
+    TextHint = 'MM'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -486,13 +488,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 28
   end
-  object dbeBegjahr: TDBEdit
-    Left = 93
+  object dbeBegjahr: TTextHintDBEdit
+    Left = 115
     Top = 341
     Width = 39
     Height = 24
     AutoSize = False
     DataField = 'Begjahr'
+    TextHint = 'JJJJ'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -501,13 +504,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 29
   end
-  object dbeTodesurs: TDBEdit
+  object dbeTodesurs: TTextHintDBEdit
     Left = 45
     Top = 314
     Width = 344
     Height = 24
     AutoSize = False
     DataField = 'Todesurs'
+    TextHint = 'Todesursache eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -516,13 +520,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 26
   end
-  object dbeStjahr: TDBEdit
-    Left = 93
+  object dbeStjahr: TTextHintDBEdit
+    Left = 115
     Top = 286
     Width = 39
     Height = 24
     AutoSize = False
     DataField = 'Stjahr'
+    TextHint = 'JJJJ'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -531,13 +536,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 23
   end
-  object dbeStmonat: TDBEdit
-    Left = 69
+  object dbeStmonat: TTextHintDBEdit
+    Left = 91
     Top = 286
     Width = 23
     Height = 24
     AutoSize = False
     DataField = 'Stmonat'
+    TextHint = 'MM'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -546,13 +552,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 22
   end
-  object dbeSttag: TDBEdit
+  object dbeSttag: TDatumTagComboBox
     Left = 45
     Top = 286
-    Width = 23
+    Width = 45
     Height = 24
-    AutoSize = False
     DataField = 'Sttag'
+    TextHint = 'TT'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -561,13 +567,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 21
   end
-  object dbeTaufpat: TDBEdit
+  object dbeTaufpat: TTextHintDBEdit
     Left = 45
     Top = 258
     Width = 532
     Height = 24
     AutoSize = False
     DataField = 'Taufpat'
+    TextHint = 'Taufpaten eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -576,13 +583,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 20
   end
-  object dbeTauftag: TDBEdit
+  object dbeTauftag: TDatumTagComboBox
     Left = 45
     Top = 230
-    Width = 23
+    Width = 45
     Height = 24
-    AutoSize = False
     DataField = 'Tauftag'
+    TextHint = 'TT'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -591,13 +598,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 15
   end
-  object dbeTaufmonat: TDBEdit
-    Left = 69
+  object dbeTaufmonat: TTextHintDBEdit
+    Left = 91
     Top = 230
     Width = 23
     Height = 24
     AutoSize = False
     DataField = 'Taufmonat'
+    TextHint = 'MM'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -606,13 +614,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 16
   end
-  object dbeTaufjahr: TDBEdit
-    Left = 93
+  object dbeTaufjahr: TTextHintDBEdit
+    Left = 115
     Top = 230
     Width = 39
     Height = 24
     AutoSize = False
     DataField = 'Taufjahr'
+    TextHint = 'JJJJ'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -621,13 +630,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 17
   end
-  object dbeGebjahr: TDBEdit
-    Left = 93
+  object dbeGebjahr: TTextHintDBEdit
+    Left = 115
     Top = 201
     Width = 39
     Height = 24
     AutoSize = False
     DataField = 'Gebjahr'
+    TextHint = 'JJJJ'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -636,13 +646,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 12
   end
-  object dbeGebmonat: TDBEdit
-    Left = 69
+  object dbeGebmonat: TTextHintDBEdit
+    Left = 91
     Top = 201
     Width = 23
     Height = 24
     AutoSize = False
     DataField = 'Gebmonat'
+    TextHint = 'MM'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -651,13 +662,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 11
   end
-  object dbeGebtag: TDBEdit
+  object dbeGebtag: TDatumTagComboBox
     Left = 45
     Top = 201
-    Width = 23
+    Width = 45
     Height = 24
-    AutoSize = False
     DataField = 'Gebtag'
+    TextHint = 'TT'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -666,13 +677,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 10
   end
-  object dbeLebensort: TDBEdit
+  object dbeLebensort: TTextHintDBEdit
     Left = 70
     Top = 145
     Width = 505
     Height = 24
     AutoSize = False
     DataField = 'Lebensort'
+    TextHint = 'Lebensort eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -763,7 +775,7 @@ object DetailsFrame: TDetailsFrame
     ValueChecked = 'j'
     ValueUnchecked = 'n'
   end
-  object dbeNamex: TDBEdit
+  object dbeNamex: TTextHintDBEdit
     Left = 414
     Top = 60
     Width = 366
@@ -771,6 +783,7 @@ object DetailsFrame: TDetailsFrame
     TabStop = False
     AutoSize = False
     DataField = 'Namex'
+    TextHint = 'Weitere Namensschreibweisen'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -1000,13 +1013,14 @@ object DetailsFrame: TDetailsFrame
         'andere Beziehung')
     end
   end
-  object dbeBeruf: TDBEdit
+  object dbeBeruf: TTextHintDBEdit
     Left = 70
     Top = 117
     Width = 346
     Height = 24
     AutoSize = False
     DataField = 'Beruf'
+    TextHint = 'Beruf eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -1016,13 +1030,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 4
   end
-  object dbeVornamen: TDBEdit
+  object dbeVornamen: TTextHintDBEdit
     Left = 70
     Top = 88
     Width = 316
     Height = 24
     AutoSize = False
     DataField = 'Vornamen'
+    TextHint = 'Vornamen eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -1032,13 +1047,14 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 2
   end
-  object cmbWert1: TDBComboBox
+  object cmbWert1: TTextHintDBComboBox
     Left = 224
     Top = 379
     Width = 338
     Height = 23
     Hint = 'Ort eingeben oder aus Vorschl'#228'gen ausw'#228'hlen'
     DataField = 'Hort'
+    TextHint = 'Kirchlichen Heiratsort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1050,13 +1066,14 @@ object DetailsFrame: TDetailsFrame
     ShowHint = True
     TabOrder = 35
   end
-  object cmbWert2: TDBComboBox
+  object cmbWert2: TTextHintDBComboBox
     Left = 224
     Top = 435
     Width = 338
     Height = 23
     Hint = 'Ort eingeben oder aus Vorschl'#228'gen ausw'#228'hlen'
     DataField = 'Saort'
+    TextHint = 'Standesamtort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1068,13 +1085,14 @@ object DetailsFrame: TDetailsFrame
     ShowHint = True
     TabOrder = 40
   end
-  object cmbWert3: TDBComboBox
+  object cmbWert3: TTextHintDBComboBox
     Left = 224
     Top = 488
     Width = 338
     Height = 23
     Hint = 'Ort eingeben oder aus Vorschl'#228'gen ausw'#228'hlen'
     DataField = 'Schort'
+    TextHint = 'Scheidungsort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1181,12 +1199,13 @@ object DetailsFrame: TDetailsFrame
     Sorted = True
     TabOrder = 31
   end
-  object cmbWert16: TDBComboBox
-    Left = 144
+  object cmbWert16: TTextHintDBComboBox
+    Left = 166
     Top = 201
-    Width = 245
+    Width = 223
     Height = 23
     DataField = 'Gebort'
+    TextHint = 'Geburtsort eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1196,12 +1215,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 13
   end
-  object cmbWert17: TDBComboBox
-    Left = 144
+  object cmbWert17: TTextHintDBComboBox
+    Left = 166
     Top = 230
-    Width = 245
+    Width = 223
     Height = 23
     DataField = 'Taufort'
+    TextHint = 'Taufort eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1211,12 +1231,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 18
   end
-  object cmbWert18: TDBComboBox
-    Left = 144
+  object cmbWert18: TTextHintDBComboBox
+    Left = 166
     Top = 286
-    Width = 245
+    Width = 223
     Height = 23
     DataField = 'Stort'
+    TextHint = 'Sterbeort eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1226,12 +1247,13 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 24
   end
-  object cmbWert19: TDBComboBox
-    Left = 144
+  object cmbWert19: TTextHintDBComboBox
+    Left = 166
     Top = 342
-    Width = 245
+    Width = 223
     Height = 23
     DataField = 'Begort'
+    TextHint = 'Bestattungsort eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -1241,7 +1263,7 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 30
   end
-  object dbeRufname: TDBEdit
+  object dbeRufname: TTextHintDBEdit
     Left = 480
     Top = 88
     Width = 300
@@ -1249,6 +1271,7 @@ object DetailsFrame: TDetailsFrame
     TabStop = False
     AutoSize = False
     DataField = 'Rufname'
+    TextHint = 'Rufname eingeben'
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12

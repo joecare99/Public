@@ -10,7 +10,7 @@ interface
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
   Dialogs,
-  AHNPersonenEntwurfVM, AHNCodeCombo;
+  AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint;
 
 type
   TDetailsFrame = class(TFrame)
@@ -56,26 +56,26 @@ type
     lblQuellen: TLabel; //51C
     lblRufname: TLabel; //9B0
     edtWert32: TEdit; //518
-    dbeIDNR: TDBEdit; //49C
-    dbeBegtag: TDBEdit; //4D0
-    dbeBegmonat: TDBEdit; //4D4
-    dbeBegjahr: TDBEdit; //4D8
-    dbeTodesurs: TDBEdit; //4DC
-    dbeStjahr: TDBEdit; //4E0
-    dbeStmonat: TDBEdit; //4E4
-    dbeSttag: TDBEdit; //4E8
-    dbeTaufpat: TDBEdit; //4EC
-    dbeTauftag: TDBEdit; //4F0
-    dbeTaufmonat: TDBEdit; //4F4
-    dbeTaufjahr: TDBEdit; //4F8
-    dbeGebjahr: TDBEdit; //4FC
-    dbeGebmonat: TDBEdit; //500
-    dbeGebtag: TDBEdit; //504
-    dbeLebensort: TDBEdit; //508
+    dbeIDNR: TTextHintDBEdit; //49C
+    dbeBegtag: TDatumTagComboBox; //4D0
+    dbeBegmonat: TTextHintDBEdit; //4D4
+    dbeBegjahr: TTextHintDBEdit; //4D8
+    dbeTodesurs: TTextHintDBEdit; //4DC
+    dbeStjahr: TTextHintDBEdit; //4E0
+    dbeStmonat: TTextHintDBEdit; //4E4
+    dbeSttag: TDatumTagComboBox; //4E8
+    dbeTaufpat: TTextHintDBEdit; //4EC
+    dbeTauftag: TDatumTagComboBox; //4F0
+    dbeTaufmonat: TTextHintDBEdit; //4F4
+    dbeTaufjahr: TTextHintDBEdit; //4F8
+    dbeGebjahr: TTextHintDBEdit; //4FC
+    dbeGebmonat: TTextHintDBEdit; //500
+    dbeGebtag: TDatumTagComboBox; //504
+    dbeLebensort: TTextHintDBEdit; //508
     dbeGeschlecht: TGeschlechtComboBox; //50C
     dbcReligion: TReligionComboBox; //510
     dbcLebt: TDBCheckBox; //514
-    dbeNamex: TDBEdit; //530
+    dbeNamex: TTextHintDBEdit; //530
     edtWert4: TEdit; //550
     edtWert5: TEdit; //554
     edtWert6: TEdit; //558
@@ -90,22 +90,22 @@ type
     panWert1: TPanel; //584
     lblArtderVerbindung: TLabel; //588
     cmbWert5: TComboBox; //598
-    dbeBeruf: TDBEdit; //58C
-    dbeVornamen: TDBEdit; //590
-    cmbWert1: TDBComboBox; //7B8
-    cmbWert2: TDBComboBox; //7BC
-    cmbWert3: TDBComboBox; //7C0
+    dbeBeruf: TTextHintDBEdit; //58C
+    dbeVornamen: TTextHintDBEdit; //590
+    cmbWert1: TTextHintDBComboBox; //7B8
+    cmbWert2: TTextHintDBComboBox; //7BC
+    cmbWert3: TTextHintDBComboBox; //7C0
     cmbWert10: TComboBox; //86C
     cmbWert11: TComboBox; //870
     cmbWert12: TComboBox; //874
     cmbWert13: TComboBox; //878
     cmbWert14: TComboBox; //87C
     cmbWert15: TComboBox; //880
-    cmbWert16: TDBComboBox; //884
-    cmbWert17: TDBComboBox; //888
-    cmbWert18: TDBComboBox; //88C
-    cmbWert19: TDBComboBox; //890
-    dbeRufname: TDBEdit; //9B4
+    cmbWert16: TTextHintDBComboBox; //884
+    cmbWert17: TTextHintDBComboBox; //888
+    cmbWert18: TTextHintDBComboBox; //88C
+    cmbWert19: TTextHintDBComboBox; //890
+    dbeRufname: TTextHintDBEdit; //9B4
     procedure btnPersonBestaetigenClick(Sender: TObject);
     procedure btnPersonAbbrechenClick(Sender: TObject);
   public

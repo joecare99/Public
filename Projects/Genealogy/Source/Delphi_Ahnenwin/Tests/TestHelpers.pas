@@ -15,6 +15,7 @@ type
     procedure TestGedcomDatumLeererMonat;
     procedure TestGedcomDatumUnbekannterMonat;
     procedure TestGedcomDatumPraefixLeererMonat;
+    procedure TestGedcomDatumGeschaetztUndErrechnet;
     procedure TestGregorianKalenderPosition;
     procedure TestGregorianKalenderSchaltjahr;
     procedure TestJahrFilterText;
@@ -66,6 +67,14 @@ end;
 procedure THelperTests.TestGedcomDatumPraefixLeererMonat;
 begin
   CheckEquals('ABT 1971', AHNHelpers.GedcomDatum('ca 21', '', '1971'));
+end;
+
+procedure THelperTests.TestGedcomDatumGeschaetztUndErrechnet;
+begin
+  CheckEquals('EST 1971', AHNHelpers.GedcomDatum('gs', '', '1971'));
+  CheckEquals('EST MAR 1971', AHNHelpers.GedcomDatum('gs', '03', '1971'));
+  CheckEquals('CAL 1971', AHNHelpers.GedcomDatum('er', '', '1971'));
+  CheckEquals('ABT 1971', AHNHelpers.GedcomDatum('um', '', '1971'));
 end;
 
 procedure THelperTests.TestGregorianKalenderPosition;

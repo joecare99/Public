@@ -8,7 +8,7 @@ interface
 uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
-  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst;
+  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -33,6 +33,8 @@ type
       AZiel: Integer): TFamilienMenueEintrag;
   published
     procedure TestFramesBesitzenDieControls;
+    procedure TestPersonenDatenfelderHabenTextHints;
+    procedure TestDatumTagModifierUndTageszahl;
     procedure TestPropertyBeschriftung;
     procedure TestDatenkomponentenLiegenImDatenmodul;
     procedure TestTabEreignisseUndFokusBleibenErhalten;
@@ -74,6 +76,107 @@ type
   end;
 
 implementation
+
+procedure TPersonenTabsHostTests.TestDatumTagModifierUndTageszahl;
+const
+  Codes: array[0..5] of string = ('vo', 'na', 'ca', 'um', 'gs', 'er');
+var
+  Felder: array[0..10] of TDatumTagComboBox;
+  I, J: Integer;
+  Combo: TDatumTagComboBox;
+  VorigeSeite: TTabSheet;
+  Host: TForm;
+  AlterParent: TWinControl;
+  AktivesFenster, Fokus: HWND;
+begin
+  Felder[0] := Form1.BearbeitenFrame.dbeGebtag;
+  Felder[1] := Form1.BearbeitenFrame.dbeTauftag;
+  Felder[2] := Form1.BearbeitenFrame.dbeSttag;
+  Felder[3] := Form1.BearbeitenFrame.dbeBegtag;
+  Felder[4] := Form1.DetailsFrame.dbeGebtag;
+  Felder[5] := Form1.DetailsFrame.dbeTauftag;
+  Felder[6] := Form1.DetailsFrame.dbeSttag;
+  Felder[7] := Form1.DetailsFrame.dbeBegtag;
+  Felder[8] := Form1.EheFrame.dbeHtag;
+  Felder[9] := Form1.EheFrame.dbeSatag;
+  Felder[10] := Form1.EheFrame.dbeSchtag;
+  for I := Low(Felder) to High(Felder) do
+  begin
+    Check(Felder[I].Style = csDropDown);
+    CheckEquals('TT', Felder[I].TextHint);
+    for J := Low(Codes) to High(Codes) do
+      Check(Felder[I].Items.IndexOf(Codes[J]) >= 0, Felder[I].Name + ': ' + Codes[J]);
+  end;
+  VorigeSeite := Form1.pagWert1.ActivePage;
+  AlterParent := Form1.DetailsFrame.Parent;
+  AktivesFenster := GetActiveWindow;
+  Fokus := GetFocus;
+  Host := TForm.Create(nil);
+  try
+    Form1.pagWert1.ActivePage := Form1.tabDetails;
+    Form1.DetailsFrame.Parent := Host;
+    Host.ClientWidth := 820;
+    Host.ClientHeight := 560;
+    Host.Show;
+    Form1.DetailsFrame.BeginnePersonenEntwurf(
+      DataModule2.tblPersonenNummer.AsInteger, npbVater,
+      DataModule2.tblPersonenGeschlecht.AsString,
+      DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
+    Combo := Form1.DetailsFrame.dbeGebtag;
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, Combo.Items.IndexOf('gs'), 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.DetailsFrame.dbeGebmonat.SetFocus;
+    CheckEquals('gs', Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebtag').AsString);
+    Combo.SetFocus;
+    Combo.SelectAll;
+    SendMessage(GetWindow(Combo.Handle, GW_CHILD), WM_CHAR, Ord('2'), 0);
+    SendMessage(GetWindow(Combo.Handle, GW_CHILD), WM_CHAR, Ord('3'), 0);
+    Form1.DetailsFrame.dbeGebmonat.SetFocus;
+    CheckEquals('23', Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebtag').AsString);
+  finally
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    Form1.DetailsFrame.Parent := AlterParent;
+    Host.Free;
+    if AktivesFenster <> 0 then SetActiveWindow(AktivesFenster);
+    if Fokus <> 0 then Windows.SetFocus(Fokus);
+    Form1.pagWert1.ActivePage := VorigeSeite;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenDatenfelderHabenTextHints;
+
+  procedure PruefeFrame(AFrame: TFrame);
+  var
+    I: Integer;
+    C: TComponent;
+  begin
+    for I := 0 to AFrame.ComponentCount - 1 do
+    begin
+      C := AFrame.Components[I];
+      if (C is TDBEdit) and (C.Name <> 'dbeNummer') then
+      begin
+        Check(C is TTextHintDBEdit, AFrame.Name + '.' + C.Name);
+        Check(TTextHintDBEdit(C).TextHint <> '', C.Name + ': Hinweis fehlt');
+      end
+      else if (C is TDBComboBox) and not (C is TCodeComboBox) then
+      begin
+        Check(C is TTextHintDBComboBox, AFrame.Name + '.' + C.Name);
+        Check(TTextHintDBComboBox(C).TextHint <> '', C.Name + ': Hinweis fehlt');
+      end;
+    end;
+  end;
+
+begin
+  PruefeFrame(Form1.BearbeitenFrame);
+  PruefeFrame(Form1.DetailsFrame);
+  CheckEquals('TT', Form1.BearbeitenFrame.dbeGebtag.TextHint);
+  CheckEquals('MM', Form1.DetailsFrame.dbeGebmonat.TextHint);
+  CheckEquals('Geburtsort eingeben', Form1.DetailsFrame.cmbWert16.TextHint);
+end;
 
 type
   TTestCodeCombo = class(TCodeComboBox)

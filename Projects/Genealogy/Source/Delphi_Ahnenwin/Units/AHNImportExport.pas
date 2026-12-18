@@ -482,7 +482,7 @@ begin
     date parts gStrTextWert33 (day or keyword start), gStrTextWert34
     (month or keyword ending) and gStrTextWert35 (year). The entry can
     begin with the GEDCOM keywords BEF, AFT, ABT, CAL, EST or with the
-    internal two-digit keywords CA, UM, VO, NA, ER, AB, CI. }
+    internal two-digit keywords CA, UM, VO, NA, ER, GS, AB, CI. }
   if (Trim(ADatum) = '.  .') or (Trim(ADatum) = '..') or (Trim(ADatum) = '') then
   begin
     gStrTextWert33 := '';
@@ -543,9 +543,15 @@ begin
   end;
   if (UpperCase(Copy(s, 1, 3)) = 'CAL') or (UpperCase(Copy(s, 1, 3)) = 'EST') then
   begin
-    gStrTextWert33 := 'er';
+    if UpperCase(Copy(s, 1, 3)) = 'EST' then
+      gStrTextWert33 := 'gs'
+    else
+      gStrTextWert33 := 'er';
     if Pos(Copy(s, 7, 1), '1234567890') > 0 then
-      gStrTextWert34 := 'r'
+    begin
+      if gStrTextWert33 = 'er' then gStrTextWert34 := 'r'
+      else gStrTextWert34 := '';
+    end
     else
       sub_00577544(UpperCase(Copy(s, 5, 3)), gStrTextWert34);
     gStrTextWert35 := RightStr(ADatum, 4);

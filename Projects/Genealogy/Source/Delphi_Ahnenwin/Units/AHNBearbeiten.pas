@@ -7,7 +7,7 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
-  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo;
+  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo, AHNTextHint;
 
 type
   TBearbeitenFrame = class(TFrame)
@@ -48,30 +48,30 @@ type
     edtWert7: TEdit; //8E8
     memKommentar: TMemo; //40C
     dbnPersonen: TDBNavigator; //354
-    dbeVornamen: TDBEdit; //364
-    dbeBeruf: TDBEdit; //368
+    dbeVornamen: TTextHintDBEdit; //364
+    dbeBeruf: TTextHintDBEdit; //368
     grdVerbindungen: TStringGrid; //370
     grdKinder: TStringGrid; //374
-    dbeIDNR: TDBEdit; //388
-    dbeHausname: TDBEdit; //394
+    dbeIDNR: TTextHintDBEdit; //388
+    dbeHausname: TTextHintDBEdit; //394
     edtName: TEdit; //3A8
     edtVorname: TEdit; //3AC
     edtAdoptivVater: TEdit;
     edtAdoptivMutter: TEdit;
     dbeGeschlecht: TGeschlechtComboBox; //3B0
-    dbeGebtag: TDBEdit; //3BC
-    dbeGebmonat: TDBEdit; //3C0
-    dbeGebjahr: TDBEdit; //3C4
-    dbeTauftag: TDBEdit; //3D0
-    dbeTaufmonat: TDBEdit; //3D4
-    dbeTaufjahr: TDBEdit; //3D8
-    dbeSttag: TDBEdit; //3E0
-    dbeStmonat: TDBEdit; //3E4
-    dbeStjahr: TDBEdit; //3E8
-    dbeBegtag: TDBEdit; //3F0
-    dbeBegmonat: TDBEdit; //3F4
-    dbeBegjahr: TDBEdit; //3F8
-    dbeAlter: TDBEdit; //448
+    dbeGebtag: TDatumTagComboBox; //3BC
+    dbeGebmonat: TTextHintDBEdit; //3C0
+    dbeGebjahr: TTextHintDBEdit; //3C4
+    dbeTauftag: TDatumTagComboBox; //3D0
+    dbeTaufmonat: TTextHintDBEdit; //3D4
+    dbeTaufjahr: TTextHintDBEdit; //3D8
+    dbeSttag: TDatumTagComboBox; //3E0
+    dbeStmonat: TTextHintDBEdit; //3E4
+    dbeStjahr: TTextHintDBEdit; //3E8
+    dbeBegtag: TDatumTagComboBox; //3F0
+    dbeBegmonat: TTextHintDBEdit; //3F4
+    dbeBegjahr: TTextHintDBEdit; //3F8
+    dbeAlter: TTextHintDBEdit; //448
     dbcLebt: TDBCheckBox; //62C
     updWert1: TUpDown; //6C0
     dbeNummer: TDBEdit; //790
@@ -79,10 +79,10 @@ type
     dbgPersonen: TDBGrid; //7E0
     dbcKistat: TAdoptionComboBox; //7D4
     cmbWert4: TComboBox; //858
-    cmbWert6: TDBComboBox; //85C
-    cmbWert7: TDBComboBox; //860
-    cmbWert8: TDBComboBox; //864
-    cmbWert9: TDBComboBox; //868
+    cmbWert6: TTextHintDBComboBox; //85C
+    cmbWert7: TTextHintDBComboBox; //860
+    cmbWert8: TTextHintDBComboBox; //864
+    cmbWert9: TTextHintDBComboBox; //868
     grdListe: TStringGrid; //674
     edtWert3: TEdit; //8E4
     edtWert11: TEdit; //8EC

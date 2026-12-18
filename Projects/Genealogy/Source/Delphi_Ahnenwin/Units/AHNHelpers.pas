@@ -207,7 +207,7 @@ begin
       Format('%4s', [AJahr]);
 
   Result := '';
-  if Pos('um*UM*ca*CA*VO*vo*na*NA*ER*er', ATag) = 0 then
+  if Pos('um*UM*ca*CA*VO*vo*na*NA*ER*er*GS*gs', ATag) = 0 then
     Result := S;
 
   UpperDate := UpperCase(S);
@@ -245,6 +245,15 @@ begin
         Result := 'AFT ' + MonthName + ' ' + AJahr;
     except
       Result := 'AFT ' + AJahr;
+    end;
+  end
+  else if Pos('GS', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'EST ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'EST ' + AJahr;
     end;
   end
   else if Pos('ER', UpperDate) > 0 then

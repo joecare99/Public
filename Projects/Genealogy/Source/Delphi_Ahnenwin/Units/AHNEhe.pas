@@ -15,7 +15,7 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
-  AHNEheSignale, AHNEheVM;
+  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo;
 
 type
   TEheFrame = class(TFrame)
@@ -44,21 +44,21 @@ type
     lblWert71: TLabel;
     lblWert70: TLabel;
     grdPartner: TStringGrid;
-    dbeHtag: TDBEdit;
-    dbeHmonat: TDBEdit;
-    dbeHjahr: TDBEdit;
-    dbeTrauz: TDBEdit;
-    dbeSatag: TDBEdit;
-    dbeSamonat: TDBEdit;
-    dbeSajahr: TDBEdit;
-    dbeSatrauz: TDBEdit;
-    dbcVerbind: TDBComboBox;
-    dbeSchtag: TDBEdit;
-    dbeSchmonat: TDBEdit;
-    dbeSchjahr: TDBEdit;
-    cmbWert20: TDBComboBox;
-    cmbWert21: TDBComboBox;
-    cmbWert22: TDBComboBox;
+    dbeHtag: TDatumTagComboBox;
+    dbeHmonat: TTextHintDBEdit;
+    dbeHjahr: TTextHintDBEdit;
+    dbeTrauz: TTextHintDBEdit;
+    dbeSatag: TDatumTagComboBox;
+    dbeSamonat: TTextHintDBEdit;
+    dbeSajahr: TTextHintDBEdit;
+    dbeSatrauz: TTextHintDBEdit;
+    dbcVerbind: TTextHintDBComboBox;
+    dbeSchtag: TDatumTagComboBox;
+    dbeSchmonat: TTextHintDBEdit;
+    dbeSchjahr: TTextHintDBEdit;
+    cmbWert20: TTextHintDBComboBox;
+    cmbWert21: TTextHintDBComboBox;
+    cmbWert22: TTextHintDBComboBox;
     cmbWert23: TComboBox;
     cmbWert24: TComboBox;
     cmbWert25: TComboBox;

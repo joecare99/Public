@@ -267,8 +267,9 @@ object AdresseFrame: TAdresseFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object dbeAnschrift1: TDBEdit
+    object dbeAnschrift1: TTextHintDBEdit
       DataField = 'Adr1'
+      TextHint = 'Stra'#223'e und Hausnummer'
       DataSource = dscAdresse
       Left = 104
       Top = 40
@@ -283,8 +284,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 0
     end
-    object dbeAnschrift2: TDBEdit
+    object dbeAnschrift2: TTextHintDBEdit
       DataField = 'Adr2'
+      TextHint = 'Weitere Anschrift'
       DataSource = dscAdresse
       Left = 104
       Top = 80
@@ -299,8 +301,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 1
     end
-    object dbePostleitzahl: TDBEdit
+    object dbePostleitzahl: TTextHintDBEdit
       DataField = 'PLZ'
+      TextHint = 'Postleitzahl eingeben'
       DataSource = dscAdresse
       Left = 104
       Top = 120
@@ -315,8 +318,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 2
     end
-    object dbeAdresszusatz: TDBEdit
+    object dbeAdresszusatz: TTextHintDBEdit
       DataField = 'Adrzus'
+      TextHint = 'Adresszusatz eingeben'
       DataSource = dscAdresse
       Left = 104
       Top = 200
@@ -331,8 +335,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 4
     end
-    object dbeTelefon: TDBEdit
+    object dbeTelefon: TTextHintDBEdit
       DataField = 'Tel'
+      TextHint = 'Telefonnummer eingeben'
       DataSource = dscAdresse
       Left = 104
       Top = 256
@@ -347,8 +352,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 5
     end
-    object dbeEmail: TDBEdit
+    object dbeEmail: TTextHintDBEdit
       DataField = 'Ema'
+      TextHint = 'name@beispiel.de'
       DataSource = dscAdresse
       Left = 104
       Top = 288
@@ -363,8 +369,9 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 6
     end
-    object dbeWebAdresse: TDBEdit
+    object dbeWebAdresse: TTextHintDBEdit
       DataField = 'Ur'
+      TextHint = 'https://beispiel.de'
       DataSource = dscAdresse
       Left = 104
       Top = 320
@@ -379,12 +386,13 @@ object AdresseFrame: TAdresseFrame
       ParentFont = False
       TabOrder = 7
     end
-    object cmbAdressort: TDBComboBox
+    object cmbAdressort: TTextHintDBComboBox
       Left = 104
       Top = 157
       Width = 298
       Height = 24
       DataField = 'Ort'
+      TextHint = 'Ort eingeben'
       ItemHeight = 0
       TabOrder = 3
       OnExit = cmbAdressortExit
