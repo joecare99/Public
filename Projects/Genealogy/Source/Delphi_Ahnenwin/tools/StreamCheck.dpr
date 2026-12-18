@@ -132,9 +132,9 @@ begin
           raise Exception.Create('TForm1.OnCreate is not bound');
         if TForm1(F).BearbeitenFrame = nil then
           raise Exception.Create('TForm1.BearbeitenFrame is missing');
-        if (TForm1(F).qryWert1 = nil) or
-           (TForm1(F).qryWert1.DataSource <> DataModule2.dscPersonen) then
-          raise Exception.Create('TForm1.qryWert1 data source is not bound');
+        if (DataModule2.qryAdoptiveltern = nil) or
+           (DataModule2.qryAdoptiveltern.DataSource <> DataModule2.dscPersonen) then
+          raise Exception.Create('Adoption query data source is not bound');
       end;
       WriteLn('  OK   ', AClass.ClassName, '  (', F.Name, ', ', F.ComponentCount,
               ' components)');
@@ -208,6 +208,12 @@ begin
             ListenSchliessenGefunden := True;
         if not ListenSchliessenGefunden then
           raise Exception.Create('TBearbeitenFrame: Listen-Schliessen fehlt');
+        with TBearbeitenFrame(Frame) do
+          if (pnlAdoptiveltern = nil) or (chkAdoptionZeitfilter = nil) or
+             (dbgPersonen.Parent <> pnlAdoptiveltern) or
+             (chkAdoptionZeitfilter.Parent <> pnlAdoptiveltern) or
+             not chkAdoptionZeitfilter.Checked or pnlAdoptiveltern.Visible then
+            raise Exception.Create('TBearbeitenFrame: Adoptionsfilter ungueltig');
       end;
       WriteLn('  OK   ', AClass.ClassName, '  (', Frame.Name, ', ',
         Frame.ComponentCount, ' components)');
@@ -445,7 +451,7 @@ begin
       WriteLn('  FAIL TEheFrame: ', E.ClassName, ' - ', E.Message);
     end;
   end;
-  CheckPersonenFrame(TBearbeitenFrame, 74);
+  CheckPersonenFrame(TBearbeitenFrame, 78);
   CheckPersonenFrame(TDetailsFrame, 87);
   CheckForm(TForm1);
   CheckForm(TForm3);

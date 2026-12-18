@@ -6,23 +6,54 @@ unit TestPersonenTabsHost;
 interface
 
 uses
-  SysUtils, Classes, Controls, Grids, DB, DBTables, DBCtrls, TestFramework, AHNHauptfenster,
+  Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
-  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag;
+  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
   private
+    FReligionZeichnungen: Integer;
+    FReligionZweiteSpalte: Boolean;
+    FReligionMarkierteSpalte: Boolean;
+    FReligionZeichner: TDrawItemEvent;
+    FRegisterWechselErlaubt: Boolean;
+    FRegisterWechselAnfragen: Integer;
+    FRegisterWechselMeldungen: Integer;
+    procedure RegisterWechselPruefen(Sender: TObject; var AllowChange: Boolean);
+    procedure RegisterWechselMelden(Sender: TObject);
+    procedure ReligionZeichnen(Control: TWinControl; Index: Integer;
+      Rect: TRect; State: TOwnerDrawState);
     procedure PruefeLokaleDatenquelle(AControl: TComponent;
       AQuelle: TDataSource);
     procedure FehlerBeimPartnerInsert(Sender: TDataSet);
+    procedure FehlerBeimAdoptionPost(Sender: TDataSet);
+    procedure FehlerBeimAdoptionOeffnen(Sender: TDataSet);
   published
     procedure TestFramesBesitzenDieControls;
+    procedure TestDatenkomponentenLiegenImDatenmodul;
     procedure TestTabEreignisseUndFokusBleibenErhalten;
+    procedure TestRegisterTastaturUndWechselEreignisse;
+    procedure TestRegisterHinweise;
+    procedure TestRegisterWechselErhaeltPersonenEntwurf;
     procedure TestPersonenFramesVerwendenLokaleDataSources;
     procedure TestFramesBesitzenUnabhaengigePersonenDatenquellen;
     procedure TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
+    procedure TestReligionVerlassenUndBearbeiten;
+    procedure TestReligionImPersonenentwurf;
+    procedure TestReligionFokuswechsel;
+    procedure TestReligionAuswahlliste;
+    procedure TestGeschlechtAuswahllisten;
+    procedure TestGeschlechtImPersonenentwurf;
+    procedure TestAdoptionAuswahl;
+    procedure TestAdoptionKandidatenReihenfolge;
+    procedure TestAdoptionZeitfilter;
+    procedure TestAdoptivFamilienanzeige;
+    procedure TestDirekteFamilienmenues;
+    procedure TestGeschlechtsneutraleBezugspersonen;
+    procedure TestVornamenExitVergibtFehlendeNummer;
     procedure TestPersonenentwurfBestaetigtErzeugtPersonUndBeziehung;
+    procedure TestPersonenentwurfUeberschreibtKeineEltern;
     procedure TestPersonenentwurfCommitFehlerRaeumtRollbackAuf;
     procedure TestBearbeitenBildwechselMeldetAenderung;
     procedure TestDetailsVerwendetBestehendeFeldHandler;
@@ -41,8 +72,1744 @@ type
 
 implementation
 
+type
+  TTestCodeCombo = class(TCodeComboBox)
+  public
+    function Erklaerung(const AWert: string): string;
+  end;
+
+  TTestReligionCombo = class(TDBComboBox)
+  public
+    procedure Eingeben(const AWert: string);
+    function ZeichenDC: HDC;
+  end;
+
 var
   EntwurfBeimPartnerPostAktiv: Boolean;
+
+procedure TPersonenTabsHostTests.RegisterWechselPruefen(Sender: TObject;
+  var AllowChange: Boolean);
+begin
+  Inc(FRegisterWechselAnfragen);
+  AllowChange := FRegisterWechselErlaubt;
+end;
+
+procedure TPersonenTabsHostTests.RegisterWechselMelden(Sender: TObject);
+begin
+  Inc(FRegisterWechselMeldungen);
+end;
+
+function TTestCodeCombo.Erklaerung(const AWert: string): string;
+begin
+  Result := Beschreibung(AWert);
+end;
+
+procedure TTestReligionCombo.Eingeben(const AWert: string);
+var
+  Taste: Char;
+begin
+  if AWert = '' then
+    Taste := #8
+  else
+    Taste := AWert[1];
+  KeyPress(Taste);
+  Text := AWert;
+  Change;
+end;
+
+function TTestReligionCombo.ZeichenDC: HDC;
+begin
+  Result := Canvas.Handle;
+end;
+
+procedure TPersonenTabsHostTests.FehlerBeimAdoptionPost(Sender: TDataSet);
+begin
+  raise Exception.Create('Adoption-Testfehler');
+end;
+
+procedure TPersonenTabsHostTests.FehlerBeimAdoptionOeffnen(Sender: TDataSet);
+begin
+  raise Exception.Create('Adoption-Ladefehler');
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptionKandidatenReihenfolge;
+var
+  Personen, Ehen, Ziel: TClientDataSet;
+
+  procedure Person(ANummer, AVater, AMutter: Integer;
+    const AName, AVorname: string);
+  begin
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := ANummer;
+    Personen.FieldByName('Vater').AsInteger := AVater;
+    Personen.FieldByName('Mutter').AsInteger := AMutter;
+    Personen.FieldByName('Name').AsString := AName;
+    Personen.FieldByName('Vornamen').AsString := AVorname;
+    Personen.Post;
+  end;
+
+  procedure Jahre(ANummer: Integer; const AGebjahr, AStjahr: string);
+  begin
+    Check(Personen.Locate('Nummer', ANummer, []));
+    Personen.Edit;
+    Personen.FieldByName('Gebjahr').AsString := AGebjahr;
+    Personen.FieldByName('Stjahr').AsString := AStjahr;
+    Personen.Post;
+  end;
+
+begin
+  Personen := TClientDataSet.Create(nil);
+  Ehen := TClientDataSet.Create(nil);
+  Ziel := TClientDataSet.Create(nil);
+  try
+    Personen.FieldDefs.Add('Nummer', ftInteger);
+    Personen.FieldDefs.Add('Vater', ftInteger);
+    Personen.FieldDefs.Add('Mutter', ftInteger);
+    Personen.FieldDefs.Add('Name', ftString, 45);
+    Personen.FieldDefs.Add('Vornamen', ftString, 45);
+    Personen.FieldDefs.Add('Gebjahr', ftString, 4);
+    Personen.FieldDefs.Add('Stjahr', ftString, 4);
+    Personen.CreateDataSet;
+    Person(7, 0, 0, 'Andere', 'Ada');
+    Person(1, 3, 2, 'Kind', 'Kim');
+    Person(2, 20, 21, 'Mutter', 'Mia');
+    Person(3, 30, 31, 'Vater', 'Theo');
+    Person(5, 20, 0, 'Tante', 'Tina');
+    Person(6, 0, 0, 'Pate', 'Gina');
+    Person(8, 0, 0, 'Doppelt', 'Eva');
+    Person(9, 0, 0, 'Doppelt', 'Eva');
+    Person(4, 0, 0, 'Partner', 'Peter');
+    Ehen.FieldDefs.Add('Nummer', ftInteger);
+    Ehen.FieldDefs.Add('Epnum', ftInteger);
+    Ehen.CreateDataSet;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := 4;
+    Ehen.FieldByName('Epnum').AsInteger := 2;
+    Ehen.Post;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := 2;
+    Ehen.FieldByName('Epnum').AsInteger := 4;
+    Ehen.Post;
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2,
+      'Gina Pate; Eva Doppelt', True);
+    CheckEquals(8, Ziel.RecordCount);
+    Ziel.First;
+    CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Ehe/Partner', Ziel.FieldByName('Beziehung').AsString);
+    Ziel.Next;
+    CheckEquals(5, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Onkel/Tante', Ziel.FieldByName('Beziehung').AsString);
+    Ziel.Next;
+    CheckEquals(6, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
+    Ziel.Next;
+    CheckEquals(7, Ziel.FieldByName('Nummer').AsInteger);
+    Check(not Ziel.Locate('Nummer', 1, []), 'Die Person selbst ist kein Kandidat');
+    Check(Ziel.Locate('Nummer', 8, []));
+    CheckEquals('', Ziel.FieldByName('Beziehung').AsString, 'Mehrdeutige Paten bleiben unmarkiert');
+    Check(Ziel.Locate('Nummer', 9, []));
+    CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
+    Check(Ziel.Locate('Nummer', 2, []), 'Biologische Eltern bleiben waehlbar');
+    CheckEquals('', Ziel.FieldByName('Beziehung').AsString);
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 0, 0, 'Pate, Gina', True);
+    Check(Ziel.Locate('Nummer', 6, []));
+    CheckEquals('Pate (Name)', Ziel.FieldByName('Beziehung').AsString);
+    Check(Ziel.Locate('Nummer', 4, []));
+    CheckEquals('', Ziel.FieldByName('Beziehung').AsString, 'Ohne Elternverweis keine Partnerzuordnung');
+
+    Jahre(1, '1980', '');
+    Jahre(4, '2011', '');
+    Jahre(5, '', '1979');
+    Jahre(6, '', '1980');
+    Jahre(7, '2010', '');
+    Jahre(8, 'v190', '');
+    Jahre(9, '', 'ca');
+    Jahre(2, '2020', '1900');
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', True);
+    CheckEquals(6, Ziel.RecordCount);
+    Check(not Ziel.Locate('Nummer', 4, []), 'Partner erst nach dem Zeitraum geboren');
+    Check(not Ziel.Locate('Nummer', 5, []), 'Tante vor dem Zeitraum verstorben');
+    Check(Ziel.Locate('Nummer', 6, []), 'Tod im Geburtsjahr bleibt moeglich');
+    Check(Ziel.Locate('Nummer', 7, []), 'Geburt im 30. Lebensjahr bleibt moeglich');
+    Check(Ziel.Locate('Nummer', 8, []), 'Unklares Geburtsjahr bleibt waehlbar');
+    Check(Ziel.Locate('Nummer', 9, []), 'Unklares Sterbejahr bleibt waehlbar');
+    Check(Ziel.Locate('Nummer', 2, []), 'Widerspruechliche Jahre bleiben waehlbar');
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, 'Gina Pate', False);
+    CheckEquals(8, Ziel.RecordCount, 'Ohne Filter sind alle anderen Personen waehlbar');
+    Ziel.First;
+    CheckEquals(4, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Ehe/Partner', Ziel.FieldByName('Beziehung').AsString);
+    Ziel.Next;
+    CheckEquals(5, Ziel.FieldByName('Nummer').AsInteger);
+    CheckEquals('Onkel/Tante', Ziel.FieldByName('Beziehung').AsString);
+    Check(not Ziel.Locate('Nummer', 1, []), 'Selbstzuordnung bleibt ausgeschlossen');
+    Jahre(1, 'v198', '');
+    BaueAdoptionKandidaten(Personen, Ehen, Ziel, 1, 3, 2, '', True);
+    CheckEquals(8, Ziel.RecordCount, 'Unbekanntes Geburtsjahr filtert nicht');
+  finally
+    Ziel.Free;
+    Ehen.Free;
+    Personen.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestGeschlechtImPersonenentwurf;
+var
+  Combo: TTestReligionCombo;
+  Vorher: string;
+begin
+  Vorher := DataModule2.tblPersonenGeschlecht.AsString;
+  Form1.DetailsFrame.BeginnePersonenEntwurf(
+    DataModule2.tblPersonenNummer.AsInteger, npbVater,
+    DataModule2.tblPersonenGeschlecht.AsString,
+    DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
+  try
+    Combo := TTestReligionCombo(Form1.DetailsFrame.dbeGeschlecht);
+    Combo.Perform(CM_ENTER, 0, 0);
+    Combo.Eingeben('d');
+    Combo.Perform(CM_EXIT, 0, 0);
+    CheckEquals('d', Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Geschlecht').AsString);
+    Combo.Perform(CM_ENTER, 0, 0);
+    Combo.Eingeben('');
+    Combo.Perform(CM_EXIT, 0, 0);
+    CheckEquals('', Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Geschlecht').AsString);
+    CheckEquals(Vorher, DataModule2.tblPersonenGeschlecht.AsString);
+  finally
+    Form1.DetailsFrame.VerwerfePersonenEntwurf;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestGeschlechtAuswahllisten;
+var
+  Host: TForm;
+  Frame: TFrame;
+  Combo: TGeschlechtComboBox;
+  Ziel: TReligionComboBox;
+  AlterParent: TWinControl;
+  AlterWert: Variant;
+  I, J: Integer;
+  Werte: array[0..3] of string;
+begin
+  Werte[0] := '';
+  Werte[1] := 'm';
+  Werte[2] := 'w';
+  Werte[3] := 'd';
+  AlterWert := DataModule2.tblPersonenGeschlecht.Value;
+  try
+    for I := 0 to 1 do
+    begin
+      if I = 0 then
+      begin
+        Frame := Form1.DetailsFrame;
+        Combo := Form1.DetailsFrame.dbeGeschlecht;
+        Ziel := Form1.DetailsFrame.dbcReligion;
+      end
+      else
+      begin
+        Frame := Form1.BearbeitenFrame;
+        Combo := Form1.BearbeitenFrame.dbeGeschlecht;
+        Ziel := Form1.BearbeitenFrame.dbcReligion;
+      end;
+      CheckEquals(4, Combo.Items.Count);
+      CheckEquals('unbekannt', TTestCodeCombo(Combo).Erklaerung(''));
+      CheckEquals('m'#228'nnlich', TTestCodeCombo(Combo).Erklaerung('m'));
+      CheckEquals('weiblich', TTestCodeCombo(Combo).Erklaerung('w'));
+      CheckEquals('divers', TTestCodeCombo(Combo).Erklaerung('d'));
+      CheckEquals('', TTestCodeCombo(Combo).Erklaerung('x'));
+      Host := TForm.Create(nil);
+      AlterParent := Frame.Parent;
+      FReligionZeichner := Combo.OnDrawItem;
+      try
+        FReligionZeichnungen := 0;
+        FReligionZweiteSpalte := False;
+        FReligionMarkierteSpalte := False;
+        Combo.OnDrawItem := ReligionZeichnen;
+        Frame.Parent := Host;
+        Host.Width := 900;
+        Host.Height := 650;
+        Host.Show;
+        Combo.SetFocus;
+        SendMessage(Combo.Handle, CB_SETCURSEL, 1, 0);
+        SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+        Application.ProcessMessages;
+        Check(FReligionZeichnungen > 0, 'Geschlecht zeichnet Liste');
+        Check(FReligionZweiteSpalte, 'Geschlecht zweite Spalte');
+        Check(FReligionMarkierteSpalte, 'Geschlecht markierte zweite Spalte');
+        Check(SendMessage(Combo.Handle, CB_GETDROPPEDWIDTH, 0, 0) > Combo.Width,
+          'Geschlecht Listenbreite');
+        SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+        for J := 0 to 3 do
+        begin
+          CheckEquals(Werte[J], Combo.Items[J]);
+          Combo.SetFocus;
+          SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+          SendMessage(Combo.Handle, CB_SETCURSEL, J, 0);
+          Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+          SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+          Ziel.SetFocus;
+          if DataModule2.tblPersonen.State = dsEdit then
+            DataModule2.tblPersonen.Post;
+          DataModule2.tblPersonen.Refresh;
+          CheckEquals(Werte[J], DataModule2.tblPersonenGeschlecht.AsString,
+            Format('Frame %d Eintrag %d Text "%s" Index %d', [I, J, Combo.Text, Combo.ItemIndex]));
+        end;
+        Combo.SetFocus;
+        TTestReligionCombo(Combo).Eingeben('x');
+        Ziel.SetFocus;
+        if DataModule2.tblPersonen.State = dsEdit then
+          DataModule2.tblPersonen.Post;
+        CheckEquals('x', DataModule2.tblPersonenGeschlecht.AsString);
+      finally
+        Host.ActiveControl := nil;
+        Combo.OnDrawItem := FReligionZeichner;
+        Frame.Parent := AlterParent;
+        Host.Free;
+        if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+          DataModule2.tblPersonen.Cancel;
+      end;
+    end;
+  finally
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGeschlecht.Value := AlterWert;
+    DataModule2.tblPersonen.Post;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptivFamilienanzeige;
+const
+  Bio = 1900000101;
+  AdoptivV = 1900000102;
+  AdoptivM = 1900000103;
+  Kind = 1900000104;
+var
+  Alt, I, Zeile, Nr, Eingefuegt, AlterFilter: Integer;
+  AlterPersonenfilter: string;
+  PersonenGefiltert: Boolean;
+begin
+  Alt := DataModule2.tblPersonenNummer.AsInteger;
+  AlterFilter := gJahresFilter;
+  AlterPersonenfilter := DataModule2.tblPersonen4.Filter;
+  PersonenGefiltert := DataModule2.tblPersonen4.Filtered;
+  Eingefuegt := 0;
+  DataModule2.tblPersonen7.Open;
+  DataModule2.tblPersonen7.IndexName := '';
+  DataModule2.tblAdoptionen.Open;
+  DataModule2.tblAdoptionen.IndexName := '';
+  try
+    gJahresFilter := 0;
+    for I := Bio to Kind do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([I]), 'Testnummer frei');
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := I;
+      DataModule2.tblPersonen7Name.AsString := 'Adoptionstest';
+      DataModule2.tblPersonen7Geschlecht.AsString := 'd';
+      if I = AdoptivV then DataModule2.tblPersonen7Geschlecht.AsString := 'm';
+      if I = Kind then
+      begin
+        DataModule2.tblPersonen7Vater.AsInteger := Bio;
+        DataModule2.tblPersonen7Kistat.AsString := 'VM';
+        DataModule2.tblPersonen7Gebjahr.AsString := '2000';
+        DataModule2.tblPersonen7Taufjahr.AsString := '2000';
+      end;
+      DataModule2.tblPersonen7.Post;
+      Inc(Eingefuegt);
+    end;
+    DataModule2.tblAdoptionen.Append;
+    DataModule2.tblAdoptionenNummer.AsInteger := Kind;
+    DataModule2.tblAdoptionenAv.AsInteger := AdoptivV;
+    DataModule2.tblAdoptionenAm.AsInteger := AdoptivM;
+    DataModule2.tblAdoptionen.Post;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+    Form1.eltanz;
+    Check(Form1.BearbeitenFrame.edtAdoptivVater.Visible, 'Adoptivvater sichtbar');
+    Check(Form1.BearbeitenFrame.edtAdoptivMutter.Visible, 'Adoptivmutter sichtbar');
+    Check(Form1.BearbeitenFrame.edtName.Width < 318, 'Biologischer Vater verkleinert');
+    Check(Form1.BearbeitenFrame.edtVorname.Width < 317, 'Biologische Mutter verkleinert');
+    Check(Form1.BearbeitenFrame.ElternSprungdaten.Nummer(2, Nr));
+    CheckEquals(AdoptivV, Nr);
+    Check(Form1.BearbeitenFrame.ElternSprungdaten.Nummer(3, Nr));
+    CheckEquals(AdoptivM, Nr);
+    Form1.BearbeitenFrame.edtAdoptivVater.Text := 'falscher Text';
+    Form1.BearbeitenFrame.edtAdoptivVater.OnDblClick(Form1.BearbeitenFrame.edtAdoptivVater);
+    CheckEquals(AdoptivV, DataModule2.tblPersonenNummer.AsInteger);
+    Check(not Form1.BearbeitenFrame.edtAdoptivVater.Visible);
+    Check(not Form1.BearbeitenFrame.edtAdoptivMutter.Visible);
+    CheckEquals(318, Form1.BearbeitenFrame.edtName.Width);
+    CheckEquals(317, Form1.BearbeitenFrame.edtVorname.Width);
+    Check(not Form1.BearbeitenFrame.ElternSprungdaten.Nummer(2, Nr));
+    Check(not Form1.BearbeitenFrame.ElternSprungdaten.Nummer(3, Nr));
+    Form1.kinderanz;
+    Zeile := -1;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then
+        Zeile := I;
+    Check(Zeile >= 0, 'Adoptivkind sichtbar');
+    Check(kbAdoptiert in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
+    Check(not (kbBiologisch in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile)));
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    for I := 0 to Form1.mniGeheKinder.Count - 1 do
+      Check(TFamilienMenueEintrag(Form1.mniGeheKinder.Items[I]).Ziel <> Kind,
+        'Rein adoptives Kind ist nicht im biologischen Menue');
+    Check(not (goRowMoving in Form1.BearbeitenFrame.grdKinder.Options));
+    gJahresFilter := 1999;
+    Form1.kinderanz;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      Check(not Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) or (Nr <> Kind),
+        'Jahresfilter gilt auch fuer Adoptivkinder');
+    gJahresFilter := 0;
+    DataModule2.tblPersonen4.Filtered := False;
+    Form1.kinderanz;
+    Zeile := -1;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then Zeile := I;
+    Check(Zeile >= 0);
+    Form1.BearbeitenFrame.grdKinder.Row := Zeile;
+    Form1.Kinderentfernen1Click(nil);
+    Check(DataModule2.tblAdoptionen.FindKey([Kind]), 'Entfernen veraendert Adoption nicht');
+    Form1.BearbeitenFrame.grdKinder.Cells[1, Zeile] := 'falscher Text';
+    Form1.StringGrid2DblClick(nil);
+    CheckEquals(Kind, DataModule2.tblPersonenNummer.AsInteger);
+    Form1.BearbeitenFrame.edtAdoptivMutter.OnDblClick(Form1.BearbeitenFrame.edtAdoptivMutter);
+    CheckEquals(AdoptivM, DataModule2.tblPersonenNummer.AsInteger);
+    Zeile := -1;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then Zeile := I;
+    Check(Zeile >= 0, 'Adoptivkind auch bei diversem Adoptivelternteil sichtbar');
+    Check(kbAdoptiert in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
+
+    Check(DataModule2.tblAdoptionen.FindKey([Kind]));
+    DataModule2.tblAdoptionen.Edit;
+    DataModule2.tblAdoptionenAv.AsInteger := Kind + 1;
+    DataModule2.tblAdoptionenAm.Clear;
+    DataModule2.tblAdoptionen.Post;
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+    Form1.eltanz;
+    Check(Form1.BearbeitenFrame.edtAdoptivVater.Visible);
+    Check(not Form1.BearbeitenFrame.ElternSprungdaten.Nummer(2, Nr),
+      'Fehlender Adoptivelternteil ist nicht navigierbar');
+    Check(Pos('?', Form1.BearbeitenFrame.edtAdoptivVater.Text) > 0);
+    Check(not Form1.BearbeitenFrame.edtAdoptivMutter.Visible);
+    CheckEquals(317, Form1.BearbeitenFrame.edtVorname.Width);
+    DataModule2.tblAdoptionen.Edit;
+    DataModule2.tblAdoptionenAv.AsInteger := AdoptivV;
+    DataModule2.tblAdoptionenAm.AsInteger := AdoptivM;
+    DataModule2.tblAdoptionen.Post;
+
+    Check(DataModule2.tblPersonen7.FindKey([Kind]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Vater.AsInteger := AdoptivV;
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen.FindKey([AdoptivV]));
+    DataModule2.tblPersonen4.Refresh;
+    Form1.kinderanz;
+    Zeile := -1;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind) then
+      begin
+        Check(Zeile < 0, 'Doppelte Beziehungen nur eine Zeile');
+        Zeile := I;
+      end;
+    Check(Zeile >= 0);
+    Check(kbBiologisch in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
+    Check(kbAdoptiert in Form1.BearbeitenFrame.KindBeziehungen.Beziehungen(Zeile));
+  finally
+    DataModule2.tblAdoptionen.IndexName := '';
+    if DataModule2.tblAdoptionen.FindKey([Kind]) then DataModule2.tblAdoptionen.Delete;
+    DataModule2.tblPersonen7.IndexName := '';
+    for I := Bio to Bio + Eingefuegt - 1 do
+      if DataModule2.tblPersonen7.FindKey([I]) then DataModule2.tblPersonen7.Delete;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    if Alt > 0 then DataModule2.tblPersonen.FindKey([Alt]);
+    gJahresFilter := AlterFilter;
+    DataModule2.tblPersonen4.Filtered := False;
+    DataModule2.tblPersonen4.Filter := AlterPersonenfilter;
+    DataModule2.tblPersonen4.Filtered := PersonenGefiltert;
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestDirekteFamilienmenues;
+const
+  Bezug = 1900000201;
+  Vater = 1900000202;
+  Kind = 1900000203;
+  Partner = 1900000204;
+  Mutter = 1900000205;
+var
+  Alt, I, Eingefuegt: Integer;
+  Fehler: Boolean;
+  Ehen: TTable;
+  Taste: Word;
+  AlterDienst, MockDienst: IAHNDialogDienst;
+begin
+  Alt := DataModule2.tblPersonenNummer.AsInteger;
+  Eingefuegt := 0;
+  AlterDienst := DialogDienst;
+  MockDienst := TStriktDialogDienstMock.Create([daNein, daJa, daJa, daJa, daJa], []);
+  SetDialogDienst(MockDienst);
+  Ehen := TTable.Create(nil);
+  DataModule2.tblPersonen7.Open;
+  DataModule2.tblPersonen7.IndexName := '';
+  try
+    for I := Bezug to Mutter do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([I]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := I;
+      DataModule2.tblPersonen7Name.AsString := 'DirektesFamilienmenue';
+      DataModule2.tblPersonen7Geschlecht.AsString := 'm';
+      DataModule2.tblPersonen7.Post;
+      Inc(Eingefuegt);
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Bezug]));
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Check(Form1.mniNeuVater.Enabled);
+    Check(not Form1.mniNeuGeschwister.Enabled);
+    Check(Form1.mniVerbindenVater.Enabled);
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenVater);
+    Check(Form1.pagWert1.ActivePage = Form1.tabWert7);
+    DataModule2.tblPersonen6.IndexName := '';
+    Check(DataModule2.tblPersonen6.FindKey([Vater]));
+    Taste := 13;
+    Form1.SucheFrame.grdSuchtreffer.OnKeyDown(Form1.SucheFrame.grdSuchtreffer, Taste, []);
+    CheckEquals(0, Taste);
+    CheckEquals(Bezug, DataModule2.tblPersonenNummer.AsInteger);
+    CheckEquals(Vater, DataModule2.tblPersonenVater.AsInteger);
+    Form1.Datensatz1Click(nil);
+    Check(not Form1.mniNeuVater.Enabled);
+    Check(not Form1.mniVerbindenVater.Enabled);
+    Check(Form1.mniNeuGeschwister.Enabled);
+    Form1.NeueFamilienpersonClick(Form1.mniNeuGeschwister);
+    Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
+    CheckEquals(Ord(npbGeschwister), Ord(Form1.DetailsFrame.PersonenEntwurfBeziehung));
+    CheckEquals(Vater, Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vater').AsInteger);
+    Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenKind);
+    DataModule2.tblPersonen6.IndexName := '';
+    Check(DataModule2.tblPersonen6.FindKey([Kind]));
+    Form1.DBGrid2DblClick(nil);
+    DataModule2.tblPersonen7.Refresh;
+    Check(DataModule2.tblPersonen7.FindKey([Kind]));
+    CheckEquals(Bezug, DataModule2.tblPersonen7Vater.AsInteger);
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenKind);
+    Fehler := False;
+    try
+      Form1.VerknuepfeFamilienperson(Kind);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Belegte Elternstelle darf nicht ueberschrieben werden');
+    Fehler := False;
+    try
+      Form1.VerknuepfeFamilienperson(Vater);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Ein Eltern-Kind-Kreis darf nicht entstehen');
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenPartner);
+    DataModule2.tblPersonen6.IndexName := '';
+    Check(DataModule2.tblPersonen6.FindKey([Partner]));
+    Form1.DBGrid2DblClick(nil);
+    Ehen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    I := 0;
+    Ehen.First;
+    while not Ehen.Eof do
+    begin
+      if ((Ehen.FieldByName('Nummer').AsInteger = Bezug) and
+          (Ehen.FieldByName('Epnum').AsInteger = Partner)) or
+         ((Ehen.FieldByName('Nummer').AsInteger = Partner) and
+          (Ehen.FieldByName('Epnum').AsInteger = Bezug)) then Inc(I);
+      Ehen.Next;
+    end;
+    CheckEquals(2, I, 'Partnerverbindung in beiden Richtungen');
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Vater;
+    Ehen.FieldByName('Epnum').AsInteger := Mutter;
+    Ehen.Post;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Mutter;
+    Ehen.FieldByName('Epnum').AsInteger := Vater;
+    Ehen.Post;
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenMutter);
+    Taste := 27;
+    Form1.SucheFrame.grdSuchtreffer.OnKeyDown(Form1.SucheFrame.grdSuchtreffer, Taste, []);
+    CheckEquals(0, Taste);
+    Check(Form1.pagWert1.ActivePage = Form1.tabBearbeiten);
+    CheckEquals(0, DataModule2.tblPersonenMutter.AsInteger);
+
+    if DataModule2.tblPersonen.State = dsBrowse then DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenMutter.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    DataModule2.tblPersonen7.Refresh;
+    Check(DataModule2.tblPersonen7.FindKey([Kind]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Mutter.AsInteger := Vater;
+    DataModule2.tblPersonen7.Post;
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    CheckEquals(1, Form1.mniGeheVater.Count);
+    CheckEquals(1, Form1.mniGeheMutter.Count);
+    CheckEquals(1, Form1.mniGeheKinder.Count);
+    CheckEquals(1, Form1.mniGehePartner.Count);
+    CheckEquals(Kind, TFamilienMenueEintrag(Form1.mniGeheKinder.Items[0]).Ziel);
+    Form1.mniGeheVater.Items[0].Click;
+    CheckEquals(Vater, DataModule2.tblPersonenNummer.AsInteger);
+    DataModule2.tblPersonen.FindKey([Bezug]);
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Form1.mniGeheKinder.Items[0].Click;
+    CheckEquals(Kind, DataModule2.tblPersonenNummer.AsInteger);
+    DataModule2.tblPersonen.FindKey([Bezug]);
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Form1.mniGeheMutter.Items[0].Click;
+    CheckEquals(Mutter, DataModule2.tblPersonenNummer.AsInteger);
+    DataModule2.tblPersonen.FindKey([Bezug]);
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Form1.mniGehePartner.Items[0].Click;
+    CheckEquals(Partner, DataModule2.tblPersonenNummer.AsInteger);
+    DataModule2.tblPersonen.FindKey([Bezug]);
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Form1.mniTrennenKinder.Items[0].Click;
+    DataModule2.tblPersonen7.Refresh;
+    Check(DataModule2.tblPersonen7.FindKey([Kind]));
+    CheckEquals(Bezug, DataModule2.tblPersonen7Vater.AsInteger, 'Abbruch erhaelt Beziehung');
+    Form1.mniTrennenKinder.Items[0].Click;
+    DataModule2.tblPersonen7.Refresh;
+    Check(DataModule2.tblPersonen7.FindKey([Kind]));
+    CheckEquals(0, DataModule2.tblPersonen7Vater.AsInteger);
+    CheckEquals(Vater, DataModule2.tblPersonen7Mutter.AsInteger,
+      'Anderer Elternteil bleibt erhalten');
+    Form1.Datensatz1Click(nil);
+    Form1.mniTrennenVater.Items[0].Click;
+    CheckEquals(0, DataModule2.tblPersonenVater.AsInteger);
+    Form1.Datensatz1Click(nil);
+    Form1.mniTrennenMutter.Items[0].Click;
+    CheckEquals(0, DataModule2.tblPersonenMutter.AsInteger);
+    Form1.Datensatz1Click(nil);
+    Form1.mniTrennenPartner.Items[0].Click;
+    Ehen.Refresh;
+    Ehen.First;
+    I := 0;
+    while not Ehen.Eof do
+    begin
+      Check(not (((Ehen.FieldByName('Nummer').AsInteger = Bezug) and
+                  (Ehen.FieldByName('Epnum').AsInteger = Partner)) or
+                 ((Ehen.FieldByName('Nummer').AsInteger = Partner) and
+                  (Ehen.FieldByName('Epnum').AsInteger = Bezug))),
+        'Beide Partnerverweise entfernt');
+      if ((Ehen.FieldByName('Nummer').AsInteger = Vater) and
+          (Ehen.FieldByName('Epnum').AsInteger = Mutter)) or
+         ((Ehen.FieldByName('Nummer').AsInteger = Mutter) and
+          (Ehen.FieldByName('Epnum').AsInteger = Vater)) then Inc(I);
+      Ehen.Next;
+    end;
+    CheckEquals(2, I, 'Andere Partnerverbindung bleibt erhalten');
+    Fehler := False;
+    try
+      Form1.TrenneFamilienbeziehung(Bezug, Kind, fmKindBiologisch);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Veraltete Beziehung wird nicht erneut getrennt');
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Check(not Form1.mniTrennen.Enabled);
+    Check(not Form1.mniGeheZu.Enabled);
+  finally
+    SetDialogDienst(AlterDienst);
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    if Ehen.Active then
+    begin
+      Ehen.First;
+      while not Ehen.Eof do
+        if (Ehen.FieldByName('Nummer').AsInteger = Bezug) or
+           (Ehen.FieldByName('Nummer').AsInteger = Partner) or
+           (Ehen.FieldByName('Nummer').AsInteger = Vater) or
+           (Ehen.FieldByName('Nummer').AsInteger = Mutter) then
+          Ehen.Delete
+        else
+          Ehen.Next;
+    end;
+    Ehen.Free;
+    DataModule2.tblPersonen7.IndexName := '';
+    for I := Bezug to Bezug + Eingefuegt - 1 do
+      if DataModule2.tblPersonen7.FindKey([I]) then DataModule2.tblPersonen7.Delete;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    if Alt > 0 then DataModule2.tblPersonen.FindKey([Alt]);
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestGeschlechtsneutraleBezugspersonen;
+const
+  Divers = 1900000301;
+  Zweite = 1900000302;
+  Kind1 = 1900000303;
+  Kind2 = 1900000304;
+  KindVoll = 1900000305;
+  Unbekannt = 1900000306;
+var
+  Alt, I, Nr, Eingefuegt, Zeile, Treffer, NeueNr, Alt16, Alt120, AlterFilter: Integer;
+  Fehler: Boolean;
+  AlterPersonenfilter: string;
+  PersonenGefiltert: Boolean;
+  Reserven: TStringList;
+begin
+  Alt := DataModule2.tblPersonenNummer.AsInteger;
+  Alt16 := gIntWert16;
+  Alt120 := gIntWert120;
+  AlterFilter := gJahresFilter;
+  AlterPersonenfilter := DataModule2.tblPersonen4.Filter;
+  PersonenGefiltert := DataModule2.tblPersonen4.Filtered;
+  NeueNr := 0;
+  Eingefuegt := 0;
+  Reserven := TStringList.Create;
+  DataModule2.tblPersonen7.Open;
+  DataModule2.tblPersonen7.IndexName := '';
+  try
+    DataModule2.tblNummernReserve.Open;
+    DataModule2.tblNummernReserve.IndexName := '';
+    DataModule2.tblNummernReserve.First;
+    while not DataModule2.tblNummernReserve.Eof do
+    begin
+      Reserven.Add(IntToStr(DataModule2.tblNummernReserveNum.AsInteger));
+      DataModule2.tblNummernReserve.Next;
+    end;
+    gJahresFilter := 0;
+    DataModule2.tblPersonen4.Filtered := False;
+    for I := Divers to Unbekannt do
+    begin
+      Check(not DataModule2.tblPersonen7.FindKey([I]));
+      DataModule2.tblPersonen7.Append;
+      DataModule2.tblPersonen7Nummer.AsInteger := I;
+      DataModule2.tblPersonen7Name.AsString := 'Bezugspersonentest';
+      if (I = Divers) or (I = Zweite) then DataModule2.tblPersonen7Geschlecht.AsString := 'd';
+      if I = Kind2 then DataModule2.tblPersonen7Mutter.AsInteger := Zweite;
+      if I = KindVoll then
+      begin
+        DataModule2.tblPersonen7Mutter.AsInteger := Zweite;
+        DataModule2.tblPersonen7Vater.AsInteger := Kind1;
+      end;
+      DataModule2.tblPersonen7.Post;
+      Inc(Eingefuegt);
+    end;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Divers]));
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Check(Form1.mniNeuKind.Enabled);
+    Check(Form1.mniVerbindenKind.Enabled);
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenKind);
+    Form1.VerknuepfeFamilienperson(Kind1);
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenKind);
+    Form1.VerknuepfeFamilienperson(Kind2);
+    Fehler := False;
+    try
+      Form1.VerknuepfeFamilienperson(KindVoll);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Zwei belegte Bezugspersonen werden nicht ueberschrieben');
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    DataModule2.tblPersonen7.Refresh;
+    Check(DataModule2.tblPersonen7.FindKey([Kind1]));
+    CheckEquals(Divers, DataModule2.tblPersonen7Mutter.AsInteger);
+    CheckEquals(0, DataModule2.tblPersonen7Vater.AsInteger);
+    Check(DataModule2.tblPersonen7.FindKey([Kind2]));
+    CheckEquals(Zweite, DataModule2.tblPersonen7Mutter.AsInteger);
+    CheckEquals(Divers, DataModule2.tblPersonen7Vater.AsInteger);
+    Check(DataModule2.tblPersonen.FindKey([Divers]));
+    Form1.anzeigen;
+    Treffer := 0;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and
+         ((Nr = Kind1) or (Nr = Kind2)) then Inc(Treffer);
+    CheckEquals(2, Treffer, 'Kinder aus beiden Bezugspersonen-Feldern sichtbar');
+    Form1.NeueFamilienpersonClick(Form1.mniNeuKind);
+    Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString := 'NeuesBezugskind';
+    NeueNr := Form1.DetailsFrame.BestaetigePersonenEntwurf;
+    Check(NeueNr > 0);
+    DataModule2.tblPersonen7.Refresh;
+    Check(DataModule2.tblPersonen7.FindKey([NeueNr]));
+    CheckEquals(Divers, DataModule2.tblPersonen7Mutter.AsInteger);
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Check(DataModule2.tblPersonen.FindKey([Unbekannt]));
+    Form1.anzeigen;
+    Form1.Datensatz1Click(nil);
+    Check(not Form1.mniNeuKind.Enabled);
+    Check(not Form1.mniVerbindenKind.Enabled);
+    Check(DataModule2.tblPersonen.FindKey([Zweite]));
+    Form1.anzeigen;
+    Form1.FamilienpersonWaehlenClick(Form1.mniVerbindenKind);
+    Form1.VerknuepfeFamilienperson(Kind1);
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Check(DataModule2.tblPersonen.FindKey([Kind1]));
+    Form1.anzeigen;
+    CheckEquals('Bezugsperson 1', Form1.BearbeitenFrame.lblMutter.Caption);
+    CheckEquals('Bezugsperson 2', Form1.BearbeitenFrame.lblVater.Caption);
+    Form1.Datensatz1Click(nil);
+    CheckEquals('Bezugsperson &1', Form1.mniGeheMutter.Caption);
+    CheckEquals('Bezugsperson &2', Form1.mniTrennenVater.Caption);
+    Check(Form1.BearbeitenFrame.edtVorname.Top < Form1.BearbeitenFrame.edtName.Top);
+    Check(Form1.BearbeitenFrame.lblMutter.Left >= 0);
+    Check(Form1.BearbeitenFrame.lblMutter.Left + Form1.BearbeitenFrame.lblMutter.Width <=
+      Form1.BearbeitenFrame.edtVorname.Left);
+    Check(Form1.BearbeitenFrame.ElternSprungdaten.Nummer(0, Nr));
+    CheckEquals(Zweite, Nr);
+    Check(Form1.BearbeitenFrame.ElternSprungdaten.Nummer(1, Nr));
+    CheckEquals(Divers, Nr);
+    Check(DataModule2.tblPersonen.FindKey([Divers]));
+    Form1.anzeigen;
+    CheckEquals('Vater', Form1.BearbeitenFrame.lblVater.Caption);
+    CheckEquals('Mutter', Form1.BearbeitenFrame.lblMutter.Caption);
+    Check(Form1.BearbeitenFrame.edtName.Top < Form1.BearbeitenFrame.edtVorname.Top);
+    Zeile := -1;
+    for I := 0 to Form1.BearbeitenFrame.grdKinder.RowCount - 1 do
+      if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(I, Nr) and (Nr = Kind2) then Zeile := I;
+    Check(Zeile >= 0);
+    Form1.BearbeitenFrame.grdKinder.Row := Zeile;
+    Form1.StringGrid2DblClick(nil);
+    CheckEquals(Kind2, DataModule2.tblPersonenNummer.AsInteger);
+  finally
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    DataModule2.tblPersonen7.IndexName := '';
+    if (NeueNr > 0) and DataModule2.tblPersonen7.FindKey([NeueNr]) then
+      DataModule2.tblPersonen7.Delete;
+    if (NeueNr > 0) and (Reserven.IndexOf(IntToStr(NeueNr)) >= 0) and
+       not DataModule2.tblNummernReserve.FindKey([NeueNr]) then
+    begin
+      DataModule2.tblNummernReserve.Append;
+      DataModule2.tblNummernReserveNum.AsInteger := NeueNr;
+      DataModule2.tblNummernReserve.Post;
+    end;
+    Reserven.Free;
+    for I := Divers to Divers + Eingefuegt - 1 do
+      if DataModule2.tblPersonen7.FindKey([I]) then DataModule2.tblPersonen7.Delete;
+    gIntWert16 := Alt16;
+    gIntWert120 := Alt120;
+    gJahresFilter := AlterFilter;
+    DataModule2.tblPersonen4.Filtered := False;
+    DataModule2.tblPersonen4.Filter := AlterPersonenfilter;
+    DataModule2.tblPersonen4.Filtered := PersonenGefiltert;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    if Alt > 0 then DataModule2.tblPersonen.FindKey([Alt]);
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptionZeitfilter;
+var
+  Host: TForm;
+  Frame: TBearbeitenFrame;
+  AlterParent: TWinControl;
+  Combo: TAdoptionComboBox;
+  Kind, Kandidat, Anfang: Integer;
+  KindGebjahr, KandidatGebjahr, KandidatStjahr, AlteArt: Variant;
+  AlterVater, AlteMutter: Variant;
+  Vorhanden: Boolean;
+  Taste: Word;
+  AltesBeforeOpen: TDataSetNotifyEvent;
+  DC: HDC;
+  AlteSchrift: HGDIOBJ;
+  Textgroesse: TSize;
+begin
+  Kind := DataModule2.tblPersonenNummer.AsInteger;
+  KindGebjahr := DataModule2.tblPersonenGebjahr.Value;
+  AlteArt := DataModule2.tblPersonenKistat.Value;
+  DataModule2.tblPersonen.Next;
+  Check(not DataModule2.tblPersonen.Eof, 'Zweite Person fuer Zeitfiltertest');
+  Kandidat := DataModule2.tblPersonenNummer.AsInteger;
+  Check(Kandidat <> Kind, 'Kandidat und Kind sind verschieden');
+  KandidatGebjahr := DataModule2.tblPersonenGebjahr.Value;
+  KandidatStjahr := DataModule2.tblPersonenStjahr.Value;
+  DataModule2.tblAdoptionen.Open;
+  DataModule2.tblAdoptionen.IndexName := '';
+  Vorhanden := DataModule2.tblAdoptionen.FindKey([Kind]);
+  if Vorhanden then
+  begin
+    AlterVater := DataModule2.tblAdoptionenAv.Value;
+    AlteMutter := DataModule2.tblAdoptionenAm.Value;
+  end;
+  Frame := Form1.BearbeitenFrame;
+  Combo := Frame.dbcKistat;
+  Host := TForm.Create(nil);
+  AlterParent := Frame.Parent;
+  try
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGebjahr.AsString := '2011';
+    DataModule2.tblPersonenStjahr.Clear;
+    DataModule2.tblPersonen.Post;
+    Check(DataModule2.tblPersonen.Locate('Nummer', Kind, []), 'Kind wiederfinden');
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGebjahr.AsString := '1980';
+    DataModule2.tblPersonen.Post;
+    Frame.Parent := Host;
+    Host.Width := 900;
+    Host.Height := 650;
+    Host.Show;
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Frame.pnlAdoptiveltern.Visible, 'Erste Kandidatenliste ist sichtbar');
+    Check(Frame.chkAdoptionZeitfilter.Checked, 'Zeitfilter startet eingeschaltet');
+    DC := GetDC(Frame.chkAdoptionZeitfilter.Handle);
+    Check(DC <> 0, 'Checkbox-Zeichenflaeche');
+    AlteSchrift := SelectObject(DC, Frame.chkAdoptionZeitfilter.Font.Handle);
+    try
+      Check(GetTextExtentPoint32(DC, PChar(Frame.chkAdoptionZeitfilter.Caption),
+        Length(Frame.chkAdoptionZeitfilter.Caption), Textgroesse), 'Checkbox-Text messen');
+    finally
+      SelectObject(DC, AlteSchrift);
+      ReleaseDC(Frame.chkAdoptionZeitfilter.Handle, DC);
+    end;
+    Check(Textgroesse.cx + 20 <= Frame.chkAdoptionZeitfilter.Width,
+      'Filterbeschriftung passt in die Checkbox');
+    Check(not DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Zeitfilter schliesst spaet geborenen Kandidaten aus');
+    Check(not DataModule2.cdsAdoptiveltern.IsEmpty, 'Ein passender Kandidat ist vorhanden');
+    Anfang := DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
+
+    Frame.dbgPersonen.SetFocus;
+    Frame.chkAdoptionZeitfilter.SetFocus;
+    Check(Frame.pnlAdoptiveltern.Visible, 'Fokuswechsel zum Filter bricht nicht ab');
+    SendMessage(Frame.chkAdoptionZeitfilter.Handle, BM_CLICK, 0, 0);
+    Check(not Frame.chkAdoptionZeitfilter.Checked, 'Filter ist ausgeschaltet');
+    Check(Frame.pnlAdoptiveltern.Visible, 'Liste nach Ausschalten sichtbar');
+    CheckEquals(Anfang, DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger,
+      'Bisher markierter Kandidat bleibt ausgewaehlt');
+    Check(DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Kandidat ausserhalb des Zeitraums ist ohne Filter waehlbar');
+    Check(not DataModule2.cdsAdoptiveltern.Locate('Nummer', Kind, []),
+      'Kind bleibt ausgeschlossen');
+    Check(DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Kandidat erneut markieren');
+    Frame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Frame.dbgPersonen);
+    Check(Frame.pnlAdoptiveltern.Visible, 'Zweite Auswahl bleibt offen');
+    Check(not Frame.chkAdoptionZeitfilter.Checked,
+      'Filtereinstellung bleibt fuer die zweite Auswahl erhalten');
+    Check(DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Kandidat in zweiter Liste vorhanden');
+    Frame.chkAdoptionZeitfilter.SetFocus;
+    SendMessage(Frame.chkAdoptionZeitfilter.Handle, BM_CLICK, 0, 0);
+    Check(Frame.chkAdoptionZeitfilter.Checked, 'Filter wieder eingeschaltet');
+    Check(not DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Kandidat nach Einschalten ausgeschlossen');
+    SendMessage(Frame.chkAdoptionZeitfilter.Handle, BM_CLICK, 0, 0);
+    Check(DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Kandidat nach erneutem Ausschalten vorhanden');
+    Taste := VK_ESCAPE;
+    Form1.DBGrid3KeyDown(Frame.chkAdoptionZeitfilter, Taste, []);
+    CheckEquals(0, Taste);
+    Check(not Frame.pnlAdoptiveltern.Visible, 'Escape schliesst Liste');
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    Check(VarToStr(AlteArt) = DataModule2.tblPersonenKistat.AsString,
+      'Escape erhaelt den Status');
+    Check(Vorhanden = DataModule2.tblAdoptionen.FindKey([Kind]),
+      'Escape erhaelt den Adoptionsdatensatz');
+    if Vorhanden then
+    begin
+      Check(VarToStr(AlterVater) = VarToStr(DataModule2.tblAdoptionenAv.Value),
+        'Escape erhaelt den Vater');
+      Check(VarToStr(AlteMutter) = VarToStr(DataModule2.tblAdoptionenAm.Value),
+        'Escape erhaelt die Mutter');
+    end;
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Frame.pnlAdoptiveltern.Visible, 'Neue Liste sichtbar');
+    Check(Frame.chkAdoptionZeitfilter.Checked, 'Neue Auswahl startet gefiltert');
+    AltesBeforeOpen := DataModule2.qryAdoptiveltern.BeforeOpen;
+    try
+      DataModule2.qryAdoptiveltern.BeforeOpen := FehlerBeimAdoptionOeffnen;
+      try
+        Frame.chkAdoptionZeitfilter.OnClick(Frame.chkAdoptionZeitfilter);
+        Fail('Fehler beim Neuladen erwartet');
+      except
+        on E: Exception do
+          Check(Pos('Adoption-Ladefehler', E.Message) > 0, E.Message);
+      end;
+    finally
+      DataModule2.qryAdoptiveltern.BeforeOpen := AltesBeforeOpen;
+    end;
+    Check(not Frame.pnlAdoptiveltern.Visible, 'Ladefehler schliesst die Auswahl');
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    Check(VarToStr(AlteArt) = DataModule2.tblPersonenKistat.AsString,
+      'Ladefehler erhaelt den Status');
+    Check(Vorhanden = DataModule2.tblAdoptionen.FindKey([Kind]),
+      'Ladefehler aendert keine Adoption');
+
+    Host.ActiveControl := nil;
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Frame.pnlAdoptiveltern.Visible, 'Auswahl nach Ladefehler erneut moeglich');
+    Frame.dbgPersonen.SetFocus;
+    Frame.dbcReligion.SetFocus;
+    Check(not Frame.pnlAdoptiveltern.Visible, 'Verlassen bricht die Auswahl ab');
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 1, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Frame.chkAdoptionZeitfilter.Checked, 'Einzelauswahl startet gefiltert');
+    Frame.chkAdoptionZeitfilter.SetFocus;
+    SendMessage(Frame.chkAdoptionZeitfilter.Handle, BM_CLICK, 0, 0);
+    Check(DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
+      'Ungefilterter Kandidat fuer tatsaechliche Zuordnung');
+    Frame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Frame.dbgPersonen);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    CheckEquals('V', DataModule2.tblPersonenKistat.AsString);
+    Check(DataModule2.tblAdoptionen.FindKey([Kind]), 'Adoption wurde gespeichert');
+    CheckEquals(Kandidat, DataModule2.tblAdoptionenAv.AsInteger);
+  finally
+    Host.ActiveControl := nil;
+    Frame.Parent := AlterParent;
+    Host.Free;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    if DataModule2.tblPersonen.Locate('Nummer', Kandidat, []) then
+    begin
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenGebjahr.Value := KandidatGebjahr;
+      DataModule2.tblPersonenStjahr.Value := KandidatStjahr;
+      DataModule2.tblPersonen.Post;
+    end;
+    if DataModule2.tblPersonen.Locate('Nummer', Kind, []) then
+    begin
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenGebjahr.Value := KindGebjahr;
+      DataModule2.tblPersonenKistat.Value := AlteArt;
+      DataModule2.tblPersonen.Post;
+    end;
+    if DataModule2.tblAdoptionen.State in [dsEdit, dsInsert] then
+      DataModule2.tblAdoptionen.Cancel;
+    if DataModule2.tblAdoptionen.FindKey([Kind]) then
+    begin
+      if Vorhanden then
+      begin
+        DataModule2.tblAdoptionen.Edit;
+        DataModule2.tblAdoptionenAv.Value := AlterVater;
+        DataModule2.tblAdoptionenAm.Value := AlteMutter;
+        DataModule2.tblAdoptionen.Post;
+      end
+      else
+        DataModule2.tblAdoptionen.Delete;
+    end;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptionAuswahl;
+var
+  Host: TForm;
+  Frame: TFrame;
+  Combo: TAdoptionComboBox;
+  AlterParent: TWinControl;
+  AlteArt, AltesGeschlecht, AlterVater, AlteMutter: Variant;
+  Person, Vater, Mutter: Integer;
+  Vorhanden: Boolean;
+  AltesBeforePost: TDataSetNotifyEvent;
+  Lesezeichen: TBookmark;
+  Taste: Word;
+  Fenster: HWND;
+begin
+  Person := DataModule2.tblPersonenNummer.AsInteger;
+  Check(Person > 0);
+  AlteArt := DataModule2.tblPersonenKistat.Value;
+  AltesGeschlecht := DataModule2.tblPersonenGeschlecht.Value;
+  DataModule2.tblAdoptionen.Open;
+  DataModule2.tblAdoptionen.IndexName := '';
+  Vorhanden := DataModule2.tblAdoptionen.FindKey([Person]);
+  if Vorhanden then
+  begin
+    AlterVater := DataModule2.tblAdoptionenAv.Value;
+    AlteMutter := DataModule2.tblAdoptionenAm.Value;
+  end;
+  Frame := Form1.BearbeitenFrame;
+  Combo := Form1.BearbeitenFrame.dbcKistat;
+  CheckEquals(4, Combo.Items.Count);
+  CheckEquals('VM', Combo.Items[3]);
+  CheckEquals('Vater', TTestCodeCombo(Combo).Erklaerung('V'));
+  CheckEquals('Mutter', TTestCodeCombo(Combo).Erklaerung('M'));
+  CheckEquals('Vater und Mutter', TTestCodeCombo(Combo).Erklaerung('VM'));
+  Host := TForm.Create(nil);
+  AlterParent := Frame.Parent;
+  FReligionZeichner := Combo.OnDrawItem;
+  try
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenKistat.AsString := 'V';
+    DataModule2.tblPersonenGeschlecht.AsString := 'd';
+    DataModule2.tblPersonen.Post;
+    if DataModule2.tblAdoptionen.FindKey([Person]) then
+      DataModule2.tblAdoptionen.Edit
+    else
+    begin
+      DataModule2.tblAdoptionen.Append;
+      DataModule2.tblAdoptionenNummer.AsInteger := Person;
+    end;
+    DataModule2.tblAdoptionenAv.AsInteger := 901;
+    DataModule2.tblAdoptionenAm.AsInteger := 902;
+    DataModule2.tblAdoptionen.Post;
+    FReligionZeichnungen := 0;
+    FReligionZweiteSpalte := False;
+    FReligionMarkierteSpalte := False;
+    Combo.OnDrawItem := ReligionZeichnen;
+    Frame.Parent := Host;
+    Host.Width := 900;
+    Host.Height := 650;
+    Host.Show;
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    Application.ProcessMessages;
+    Check(FReligionZeichnungen > 0);
+    Check(FReligionZweiteSpalte);
+    Check(FReligionMarkierteSpalte);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(DataModule2.cdsAdoptiveltern.Active);
+    Check(not DataModule2.cdsAdoptiveltern.IsEmpty, 'Adoptivvater fehlt');
+    Check(not DataModule2.cdsAdoptiveltern.Locate('Nummer', Person, []),
+      'Die Person selbst ist ausgeschlossen');
+    DataModule2.cdsAdoptiveltern.First;
+    Vater := DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
+    Check(Form1.BearbeitenFrame.pnlAdoptiveltern.Visible, 'Vaterliste beim ersten Versuch');
+    Fenster := GetWindow(Form1.BearbeitenFrame.cmbWert6.Handle, GW_HWNDPREV);
+    while (Fenster <> 0) and (Fenster <> Form1.BearbeitenFrame.pnlAdoptiveltern.Handle) do
+      Fenster := GetWindow(Fenster, GW_HWNDPREV);
+    Check(Fenster = Form1.BearbeitenFrame.pnlAdoptiveltern.Handle,
+      'Kandidatenliste liegt vor den Ortsfeldern');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    CheckEquals('V', DataModule2.tblPersonenKistat.AsString, 'Status bleibt bis zur zweiten Auswahl unveraendert');
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(901, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(902, DataModule2.tblAdoptionenAm.AsInteger);
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Mutterliste beim ersten Versuch');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Taste := VK_ESCAPE;
+    Form1.DBGrid3KeyDown(Form1.BearbeitenFrame.dbgPersonen, Taste, []);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then
+      DataModule2.tblPersonen.Post;
+    CheckEquals('V', DataModule2.tblPersonenKistat.AsString, 'Abbruch stellt den Status wieder her');
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(901, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(902, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Lesezeichen := DataModule2.tblPersonen.GetBookmark;
+    try
+      DataModule2.tblPersonen.Next;
+      DataModule2.tblPersonen.GotoBookmark(Lesezeichen);
+    finally
+      DataModule2.tblPersonen.FreeBookmark(Lesezeichen);
+    end;
+    CheckEquals('V', DataModule2.tblPersonenKistat.AsString,
+      'Personenwechsel bei fokussierter Auswahl uebernimmt keinen halben Status');
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(901, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(902, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Lesezeichen := DataModule2.tblPersonen.GetBookmark;
+    try
+      DataModule2.tblPersonen.Next;
+      Check(DataModule2.tblPersonenNummer.AsInteger <> Person, 'Zweite Person fuer Wechsel');
+      Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+      DataModule2.tblPersonen.GotoBookmark(Lesezeichen);
+    finally
+      DataModule2.tblPersonen.FreeBookmark(Lesezeichen);
+    end;
+    CheckEquals('V', DataModule2.tblPersonenKistat.AsString, 'Wechsel uebernimmt keinen halben Status');
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(901, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(902, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Vaterliste nach Abbruch');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Check(DataModule2.cdsAdoptiveltern.Active);
+    Check(not DataModule2.cdsAdoptiveltern.IsEmpty, 'Adoptivmutter fehlt');
+    Check(not DataModule2.cdsAdoptiveltern.Locate('Nummer', Person, []));
+    DataModule2.cdsAdoptiveltern.First;
+    Mutter := DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Mutterliste nach Abbruch');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then
+      DataModule2.tblPersonen.Post;
+    CheckEquals('VM', DataModule2.tblPersonenKistat.AsString);
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(Vater, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(Mutter, DataModule2.tblAdoptionenAm.AsInteger);
+
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenKistat.Clear;
+    DataModule2.tblPersonen.Post;
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.BearbeitenFrame.dbcReligion.SetFocus;
+    Check(DataModule2.tblAdoptionen.FindKey([Person]),
+      'Leeren Status unveraendert verlassen loescht keine Eltern');
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 1, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    CheckEquals('V', DataModule2.tblPersonenKistat.AsString);
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(Vater, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(Mutter, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 2, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    CheckEquals('M', DataModule2.tblPersonenKistat.AsString);
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(Vater, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(Mutter, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    CheckEquals('VM', DataModule2.tblPersonenKistat.AsString);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Vaterliste vor Postfehler');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Mutterliste vor Postfehler');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    AltesBeforePost := DataModule2.tblAdoptionen.BeforePost;
+    try
+      DataModule2.tblAdoptionen.BeforePost := FehlerBeimAdoptionPost;
+      try
+        Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+        Fail('Adoptionsfehler erwartet');
+      except
+        on E: Exception do
+          Check(Pos('Adoption-Testfehler', E.Message) > 0);
+      end;
+    finally
+      DataModule2.tblAdoptionen.BeforePost := AltesBeforePost;
+    end;
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then
+      DataModule2.tblPersonen.Post;
+    CheckEquals('VM', DataModule2.tblPersonenKistat.AsString);
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(Vater, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(Mutter, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 3, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Vaterliste vor zweitem Abbruch');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Form1.DBGrid3DblClick(Form1.BearbeitenFrame.dbgPersonen);
+    Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Mutterliste vor zweitem Abbruch');
+    Form1.BearbeitenFrame.dbgPersonen.SetFocus;
+    Taste := VK_ESCAPE;
+    Form1.DBGrid3KeyDown(Form1.BearbeitenFrame.dbgPersonen, Taste, []);
+    Host.ActiveControl := nil;
+    if DataModule2.tblPersonen.State = dsEdit then
+      DataModule2.tblPersonen.Post;
+    CheckEquals('VM', DataModule2.tblPersonenKistat.AsString);
+    Check(DataModule2.tblAdoptionen.FindKey([Person]));
+    CheckEquals(Vater, DataModule2.tblAdoptionenAv.AsInteger);
+    CheckEquals(Mutter, DataModule2.tblAdoptionenAm.AsInteger);
+
+    Combo.SetFocus;
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Combo.Handle, CB_SETCURSEL, 0, 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.BearbeitenFrame.dbcReligion.SetFocus;
+    if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
+    CheckEquals('', DataModule2.tblPersonenKistat.AsString);
+    Check(not DataModule2.tblAdoptionen.FindKey([Person]),
+      'Bewusstes Leeren entfernt die Zuordnung');
+  finally
+    Host.ActiveControl := nil;
+    Combo.OnDrawItem := FReligionZeichner;
+    Frame.Parent := AlterParent;
+    Host.Free;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenKistat.Value := AlteArt;
+    DataModule2.tblPersonenGeschlecht.Value := AltesGeschlecht;
+    DataModule2.tblPersonen.Post;
+    if DataModule2.tblAdoptionen.State in [dsEdit, dsInsert] then
+      DataModule2.tblAdoptionen.Cancel;
+    if DataModule2.tblAdoptionen.FindKey([Person]) then
+    begin
+      if Vorhanden then
+      begin
+        DataModule2.tblAdoptionen.Edit;
+        DataModule2.tblAdoptionenAv.Value := AlterVater;
+        DataModule2.tblAdoptionenAm.Value := AlteMutter;
+        DataModule2.tblAdoptionen.Post;
+      end
+      else
+        DataModule2.tblAdoptionen.Delete;
+    end;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.ReligionZeichnen(Control: TWinControl;
+  Index: Integer; Rect: TRect; State: TOwnerDrawState);
+var
+  DC: HDC;
+  Hintergrund, Pixel: COLORREF;
+  X, Y: Integer;
+begin
+  Inc(FReligionZeichnungen);
+  FReligionZeichner(Control, Index, Rect, State);
+  if ((odSelected in State) and FReligionMarkierteSpalte) or
+     (not (odSelected in State) and FReligionZweiteSpalte) then
+    Exit;
+  DC := TTestReligionCombo(Control).ZeichenDC;
+  Hintergrund := GetPixel(DC, Rect.Left + 1, Rect.Top + 1);
+  for X := Rect.Left + 45 to Rect.Right - 2 do
+    for Y := Rect.Top + 1 to Rect.Bottom - 2 do
+    begin
+      Pixel := GetPixel(DC, X, Y);
+      if (Pixel <> CLR_INVALID) and (Hintergrund <> CLR_INVALID) and
+         (Pixel <> Hintergrund) then
+      begin
+        if odSelected in State then
+          FReligionMarkierteSpalte := True
+        else
+          FReligionZweiteSpalte := True;
+        Exit;
+      end;
+    end;
+end;
+
+procedure TPersonenTabsHostTests.TestReligionAuswahlliste;
+var
+  Host: TForm;
+  Frame: TFrame;
+  Combo: TReligionComboBox;
+  Ziel: TGeschlechtComboBox;
+  AlterParent: TWinControl;
+  AlterExit: TNotifyEvent;
+  AlterWert: Variant;
+  I, J, Index, AlteSchriftHoehe, ErsteBreite: Integer;
+  Stil: LongInt;
+begin
+  CheckEquals('evangelisch', BekenntnisBeschreibung('EV'));
+  CheckEquals('r'#246'misch-katholisch', BekenntnisBeschreibung('rk'));
+  CheckEquals('', BekenntnisBeschreibung('zz'));
+  AlterWert := DataModule2.tblPersonenReligion.Value;
+  try
+    for I := 0 to 1 do
+    begin
+      if I = 0 then
+      begin
+        Frame := Form1.DetailsFrame;
+        Combo := Form1.DetailsFrame.dbcReligion;
+        Ziel := Form1.DetailsFrame.dbeGeschlecht;
+      end
+      else
+      begin
+        Frame := Form1.BearbeitenFrame;
+        Combo := Form1.BearbeitenFrame.dbcReligion;
+        Ziel := Form1.BearbeitenFrame.dbeGeschlecht;
+      end;
+      CheckEquals(28, Combo.Items.Count);
+      for J := 0 to Combo.Items.Count - 1 do
+      begin
+        CheckEquals(2, Length(Combo.Items[J]));
+        Check(BekenntnisBeschreibung(Combo.Items[J]) <> '',
+          'Beschreibung fehlt fuer ' + Combo.Items[J]);
+      end;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenReligion.AsString := 'ev';
+      DataModule2.tblPersonen.Post;
+      Host := TForm.Create(nil);
+      AlterParent := Frame.Parent;
+      AlterExit := Ziel.OnExit;
+      AlteSchriftHoehe := Combo.Font.Height;
+      FReligionZeichner := Combo.OnDrawItem;
+      try
+        FReligionZeichnungen := 0;
+        FReligionZweiteSpalte := False;
+        FReligionMarkierteSpalte := False;
+        Combo.OnDrawItem := ReligionZeichnen;
+        Frame.Parent := Host;
+        Ziel.OnExit := nil;
+        Host.Width := 900;
+        Host.Height := 650;
+        Host.Show;
+        Combo.SetFocus;
+        Check(Combo.Style = csDropDown, 'Manuelle Eingabe bleibt moeglich');
+        Stil := GetWindowLong(Combo.Handle, GWL_STYLE);
+        Check((Stil and CBS_OWNERDRAWFIXED) <> 0);
+        Check((Stil and CBS_HASSTRINGS) <> 0);
+        Check((Stil and CBS_DROPDOWNLIST) = CBS_DROPDOWN);
+        SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+        Application.ProcessMessages;
+        Check(FReligionZeichnungen > 0, 'Aufgeklappte Liste zeichnet Eintraege');
+        Check(FReligionZweiteSpalte, 'Bedeutung wird in der zweiten Spalte gezeichnet');
+        Check(FReligionMarkierteSpalte, 'Bedeutung bleibt auch markiert sichtbar');
+        ErsteBreite := SendMessage(Combo.Handle, CB_GETDROPPEDWIDTH, 0, 0);
+        Check(ErsteBreite > Combo.Width);
+        Index := Combo.Items.IndexOf('rk');
+        Check(Index >= 0);
+        SendMessage(Combo.Handle, CB_SETCURSEL, Index, 0);
+        Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+        SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+        Ziel.SetFocus;
+        CheckEquals('rk', DataModule2.tblPersonenReligion.AsString);
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen.Refresh;
+        CheckEquals('rk', DataModule2.tblPersonenReligion.AsString);
+
+        Combo.SetFocus;
+        TTestReligionCombo(Combo).Eingeben('zz');
+        Ziel.SetFocus;
+        DataModule2.tblPersonen.Post;
+        DataModule2.tblPersonen.Refresh;
+        CheckEquals('zz', DataModule2.tblPersonenReligion.AsString);
+        Combo.Font.Height := -24;
+        Combo.SetFocus;
+        SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+        Check(SendMessage(Combo.Handle, CB_GETDROPPEDWIDTH, 0, 0) > ErsteBreite);
+        Check(SendMessage(Combo.Handle, CB_GETITEMHEIGHT, 0, 0) >= 24);
+        SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+        Ziel.SetFocus;
+        CheckEquals('zz', DataModule2.tblPersonenReligion.AsString);
+      finally
+        Host.ActiveControl := nil;
+        Combo.Font.Height := AlteSchriftHoehe;
+        Combo.OnDrawItem := FReligionZeichner;
+        Ziel.OnExit := AlterExit;
+        Frame.Parent := AlterParent;
+        Host.Free;
+        if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+          DataModule2.tblPersonen.Cancel;
+      end;
+    end;
+  finally
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenReligion.Value := AlterWert;
+    DataModule2.tblPersonen.Post;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestReligionVerlassenUndBearbeiten;
+var
+  Combo: TTestReligionCombo;
+  AlterWert: Variant;
+  I: Integer;
+begin
+  AlterWert := DataModule2.tblPersonenReligion.Value;
+  DataModule2.tblPersonen.Edit;
+  DataModule2.tblPersonenReligion.AsString := 'ev';
+  DataModule2.tblPersonen.Post;
+  try
+    for I := 0 to 1 do
+    begin
+      if I = 0 then
+        Combo := TTestReligionCombo(Form1.DetailsFrame.dbcReligion)
+      else
+        Combo := TTestReligionCombo(Form1.BearbeitenFrame.dbcReligion);
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Vor Betreten Browse');
+      Combo.Perform(CM_ENTER, 0, 0);
+      Combo.Perform(CM_EXIT, 0, 0);
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Unveraendert bleibt Browse');
+      CheckEquals('ev', DataModule2.tblPersonenReligion.AsString);
+
+      Combo.Perform(CM_ENTER, 0, 0);
+      SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 1, 0);
+      SendMessage(Combo.Handle, CB_SHOWDROPDOWN, 0, 0);
+      Combo.Perform(CM_EXIT, 0, 0);
+      CheckEquals('ev', DataModule2.tblPersonenReligion.AsString);
+      if DataModule2.tblPersonen.State = dsEdit then
+        DataModule2.tblPersonen.Cancel;
+
+      Combo.Perform(CM_ENTER, 0, 0);
+      Combo.Eingeben('ka');
+      Combo.Perform(CM_EXIT, 0, 0);
+      Check(DataModule2.tblPersonen.State = dsEdit);
+      CheckEquals('ka', DataModule2.tblPersonenReligion.AsString);
+      DataModule2.tblPersonen.Post;
+      DataModule2.tblPersonen.Refresh;
+      CheckEquals('ka', DataModule2.tblPersonenReligion.AsString);
+
+      Combo.Perform(CM_ENTER, 0, 0);
+      Combo.Eingeben('');
+      Combo.Perform(CM_EXIT, 0, 0);
+      CheckEquals('', DataModule2.tblPersonenReligion.AsString);
+      DataModule2.tblPersonen.Post;
+      DataModule2.tblPersonen.Refresh;
+      CheckEquals('', DataModule2.tblPersonenReligion.AsString);
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenReligion.AsString := 'ev';
+      DataModule2.tblPersonen.Post;
+      CheckEquals('ev', DataModule2.tblPersonenReligion.AsString);
+    end;
+  finally
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenReligion.Value := AlterWert;
+    DataModule2.tblPersonen.Post;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestReligionImPersonenentwurf;
+var
+  Combo: TTestReligionCombo;
+  AlteReligion: string;
+  AlterStatus: TDataSetState;
+  Auftrag: TNeuePersonAuftrag;
+begin
+  AlteReligion := DataModule2.tblPersonenReligion.AsString;
+  AlterStatus := DataModule2.tblPersonen.State;
+  Form1.DetailsFrame.BeginnePersonenEntwurf(
+    DataModule2.tblPersonenNummer.AsInteger, npbVater,
+    DataModule2.tblPersonenGeschlecht.AsString,
+    DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
+  try
+    Combo := TTestReligionCombo(Form1.DetailsFrame.dbcReligion);
+    Combo.Perform(CM_ENTER, 0, 0);
+    Combo.Eingeben('ev');
+    Combo.Perform(CM_EXIT, 0, 0);
+    CheckEquals('ev', Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Religion').AsString);
+    Check(Form1.DetailsFrame.PersonenEntwurf.Dataset.State = dsInsert);
+    SendMessage(Combo.Handle, CB_SETCURSEL, Combo.Items.IndexOf('rk'), 0);
+    Combo.Perform(CN_COMMAND, CBN_SELCHANGE shl 16, 0);
+    Combo.Perform(CM_EXIT, 0, 0);
+    CheckEquals('rk', Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Religion').AsString);
+    Check(DataModule2.tblPersonen.State = AlterStatus);
+    CheckEquals(AlteReligion, DataModule2.tblPersonenReligion.AsString);
+    DataModule2.tblPersonen.Edit;
+    try
+      DataModule2.tblPersonenBeruf.AsString := 'Vorlaeufig';
+      Form1.DBEdit33Exit(Form1.DetailsFrame.dbeVornamen);
+      Check(DataModule2.tblPersonen.State = dsEdit,
+        'Vornamen-Exit des Entwurfs darf die Bezugsperson nicht posten');
+      CheckEquals('Vorlaeufig', DataModule2.tblPersonenBeruf.AsString);
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+    end;
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString := 'Test';
+    Auftrag := Form1.DetailsFrame.ErzeugeBestaetigungsAuftrag;
+    try
+      CheckEquals('rk', Auftrag.Feldwert('Religion'));
+    finally
+      Auftrag.Free;
+    end;
+  finally
+    Form1.DetailsFrame.VerwerfePersonenEntwurf;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestVornamenExitVergibtFehlendeNummer;
+var
+  I, Vorher, AlteMaxNummer, ReserveNummer: Integer;
+  AlterIndex, AlterFilter: string;
+  AltSchen, AltNeu, WarGefiltert: Boolean;
+begin
+  Vorher := DataModule2.tblPersonenNummer.AsInteger;
+  AlteMaxNummer := gIntWert120;
+  AltSchen := Form1.schen1.Enabled;
+  AltNeu := Form1.neu1.Enabled;
+  DataModule2.tblNummernReserve.Open;
+  AlterIndex := DataModule2.tblNummernReserve.IndexName;
+  AlterFilter := DataModule2.tblNummernReserve.Filter;
+  WarGefiltert := DataModule2.tblNummernReserve.Filtered;
+  DataModule2.tblNummernReserve.Filtered := False;
+  DataModule2.tblNummernReserve.IndexName := '';
+  try
+    Check(not DataModule2.tblPersonen.FindKey([0]), 'Nummer 0 muss frei sein');
+    for I := 0 to 1 do
+    begin
+      ReserveNummer := 900000 + I;
+      Check(not DataModule2.tblNummernReserve.FindKey([ReserveNummer]));
+      Check(not DataModule2.tblPersonen.FindKey([ReserveNummer]));
+      DataModule2.tblNummernReserve.Filter := 'Num = ' + IntToStr(ReserveNummer);
+      DataModule2.tblNummernReserve.Filtered := True;
+      DataModule2.tblNummernReserve.Append;
+      DataModule2.tblNummernReserveNum.AsInteger := ReserveNummer;
+      DataModule2.tblNummernReserve.Post;
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := 0;
+      DataModule2.tblPersonenVornamen.AsString := 'Test';
+      DataModule2.tblPersonenGeschlecht.AsString := 'm';
+      DataModule2.tblPersonen.Post;
+      try
+        Check(DataModule2.tblPersonen.State = dsBrowse);
+        if I = 0 then
+          Form1.DBEdit2Exit(Form1.BearbeitenFrame.dbeVornamen)
+        else
+          Form1.DBEdit33Exit(Form1.DetailsFrame.dbeVornamen);
+        CheckEquals(ReserveNummer, DataModule2.tblPersonenNummer.AsInteger);
+        DataModule2.tblPersonen.CheckBrowseMode;
+        Check(DataModule2.tblPersonen.FindKey([ReserveNummer]));
+      finally
+        if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+          DataModule2.tblPersonen.Cancel;
+        if DataModule2.tblPersonen.FindKey([ReserveNummer]) or
+           DataModule2.tblPersonen.FindKey([0]) then
+          DataModule2.tblPersonen.Delete;
+        if DataModule2.tblNummernReserve.FindKey([ReserveNummer]) then
+          DataModule2.tblNummernReserve.Delete;
+        DataModule2.tblNummernReserve.Filtered := False;
+      end;
+    end;
+  finally
+    DataModule2.tblNummernReserve.Filtered := False;
+    DataModule2.tblNummernReserve.Filter := AlterFilter;
+    DataModule2.tblNummernReserve.Filtered := WarGefiltert;
+    DataModule2.tblNummernReserve.IndexName := AlterIndex;
+    DataModule2.tblPersonen.FindKey([Vorher]);
+    gIntWert120 := AlteMaxNummer;
+    Form1.schen1.Enabled := AltSchen;
+    Form1.neu1.Enabled := AltNeu;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestReligionFokuswechsel;
+var
+  Host: TForm;
+  AlterParent: TWinControl;
+  AlterWert: Variant;
+  GeschlechtExit: TNotifyEvent;
+begin
+  AlterWert := DataModule2.tblPersonenReligion.Value;
+  DataModule2.tblPersonen.Edit;
+  DataModule2.tblPersonenReligion.AsString := 'ev';
+  DataModule2.tblPersonen.Post;
+  Host := TForm.Create(nil);
+  AlterParent := Form1.DetailsFrame.Parent;
+  GeschlechtExit := Form1.DetailsFrame.dbeGeschlecht.OnExit;
+  try
+    Host.Width := 900;
+    Host.Height := 650;
+    Form1.DetailsFrame.Parent := Host;
+    Form1.DetailsFrame.dbeGeschlecht.OnExit := nil;
+    Host.Show;
+    Form1.DetailsFrame.dbcReligion.SetFocus;
+    Check(Host.ActiveControl = Form1.DetailsFrame.dbcReligion);
+    SendMessage(Form1.DetailsFrame.dbcReligion.Handle, CB_SHOWDROPDOWN, 1, 0);
+    SendMessage(Form1.DetailsFrame.dbcReligion.Handle, CB_SHOWDROPDOWN, 0, 0);
+    Form1.DetailsFrame.dbeGeschlecht.SetFocus;
+    Check(Host.ActiveControl = Form1.DetailsFrame.dbeGeschlecht);
+    CheckEquals('ev', DataModule2.tblPersonenReligion.AsString);
+  finally
+    Host.ActiveControl := nil;
+    Form1.DetailsFrame.dbeGeschlecht.OnExit := GeschlechtExit;
+    Form1.DetailsFrame.Parent := AlterParent;
+    Host.Free;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenReligion.Value := AlterWert;
+    DataModule2.tblPersonen.Post;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestDatenkomponentenLiegenImDatenmodul;
+begin
+  Check(Form1.FindComponent('shpWert1') = nil);
+  Check(Form1.FindComponent('lblBeruf') = nil);
+  Check(Form1.FindComponent('lblGeb') = nil);
+  Check(Form1.FindComponent('sbtWert1') = nil);
+  Check(Form1.FindComponent('dscOrtAbkuerzungen') = nil);
+  Check(Form1.FindComponent('dscNummernReserve') = nil);
+  Check(Form1.FindComponent('lfbh2') = nil);
+  Check(Form1.FindComponent('Repso2') = nil);
+  Check(Form1.ColorDialog1 <> nil);
+  Check(Form1.dlgWert1 <> nil);
+  Check(Form1.dlgWert12 <> nil);
+  Check(DataModule2.qryAdoptiveltern.Owner = DataModule2);
+  Check(DataModule2.dscAdoptiveltern.Owner = DataModule2);
+  Check(DataModule2.qryAdoptiveltern.DataSource = DataModule2.dscPersonen);
+  Check(DataModule2.tblOFBArbeit.Owner = DataModule2);
+  Check(DataModule2.tblGedcomReferenzen.Owner = DataModule2);
+end;
 
 procedure TPersonenTabsHostTests.TestFamilienSpruengeVerwendenGebundeneNummern;
 var
@@ -701,6 +2468,193 @@ begin
   Check(Form1.DetailsFrame.dbeBeruf.TabOrder = 4);
 end;
 
+procedure TPersonenTabsHostTests.TestRegisterTastaturUndWechselEreignisse;
+var
+  Seiten: array[1..8] of TTabSheet;
+  AlteSeite: TTabSheet;
+  AltChanging: TTabChangingEvent;
+  AltChange: TNotifyEvent;
+  I: Integer;
+  Taste: Word;
+  Nachricht: TWMKey;
+  Behandelt: Boolean;
+  AlterTastaturzustand, TestTastaturzustand: TKeyboardState;
+begin
+  Check(Form1.KeyPreview);
+  Check(Assigned(Form1.OnKeyDown));
+  Check(Assigned(Form1.OnShortCut));
+  Seiten[1] := Form1.tabAuswahl;
+  Seiten[2] := Form1.tabBearbeiten;
+  Seiten[3] := Form1.tabDetails;
+  Seiten[4] := Form1.tabEhenua;
+  Seiten[5] := Form1.tabGeschwister;
+  Seiten[6] := Form1.tabText;
+  Seiten[7] := Form1.tabAdresse;
+  Seiten[8] := Form1.tabBilder;
+  AlteSeite := Form1.pagWert1.ActivePage;
+  AltChanging := Form1.pagWert1.OnChanging;
+  AltChange := Form1.pagWert1.OnChange;
+  try
+    FRegisterWechselErlaubt := True;
+    FRegisterWechselAnfragen := 0;
+    FRegisterWechselMeldungen := 0;
+    Form1.pagWert1.OnChanging := RegisterWechselPruefen;
+    Form1.pagWert1.OnChange := RegisterWechselMelden;
+    for I := 1 to 8 do
+    begin
+      if Form1.pagWert1.ActivePage = Seiten[I] then
+        Form1.pagWert1.ActivePage := Seiten[1 + (I mod 8)];
+      CheckEquals(1, Form1.pagWert1.Perform(
+        CN_SYSKEYDOWN, Ord('0') + I, $20000001));
+      Check(Form1.pagWert1.ActivePage = Seiten[I], 'Alt+' + IntToStr(I));
+    end;
+    CheckEquals(8, FRegisterWechselAnfragen);
+    CheckEquals(8, FRegisterWechselMeldungen);
+    Check(not Form1.tabWert7.TabVisible);
+
+    Form1.pagWert1.ActivePage := Seiten[1];
+    FRegisterWechselErlaubt := False;
+    Form1.pagWert1.Perform(CN_SYSKEYDOWN, Ord('2'), $20000001);
+    Check(Form1.pagWert1.ActivePage = Seiten[1], 'OnChanging verweigert');
+    CheckEquals(9, FRegisterWechselAnfragen);
+    CheckEquals(8, FRegisterWechselMeldungen);
+    FRegisterWechselErlaubt := True;
+
+    Seiten[2].Enabled := False;
+    try
+      Form1.pagWert1.Perform(CN_SYSKEYDOWN, Ord('2'), $20000001);
+      Check(Form1.pagWert1.ActivePage = Seiten[1], 'Deaktivierter Reiter');
+    finally
+      Seiten[2].Enabled := True;
+    end;
+    Seiten[2].TabVisible := False;
+    try
+      Form1.pagWert1.Perform(CN_SYSKEYDOWN, Ord('2'), $20000001);
+      Check(Form1.pagWert1.ActivePage = Seiten[1], 'Verborgener Reiter');
+    finally
+      Seiten[2].TabVisible := True;
+    end;
+    Form1.pagWert1.Enabled := False;
+    try
+      Form1.pagWert1.Perform(CN_SYSKEYDOWN, Ord('2'), $20000001);
+      Check(Form1.pagWert1.ActivePage = Seiten[1], 'Deaktiviertes PageControl');
+    finally
+      Form1.pagWert1.Enabled := True;
+    end;
+    CheckEquals(9, FRegisterWechselAnfragen);
+    CheckEquals(8, FRegisterWechselMeldungen);
+
+    Taste := Ord('2');
+    Form1.OnKeyDown(Form1, Taste, [ssAlt, ssCtrl]);
+    CheckEquals(Ord('2'), Taste, 'AltGr bleibt unbehandelt');
+    Taste := Ord('2');
+    Form1.OnKeyDown(Form1, Taste, [ssAlt, ssShift]);
+    CheckEquals(Ord('2'), Taste, 'Alt+Shift bleibt unbehandelt');
+    Taste := VK_NUMPAD2;
+    Form1.OnKeyDown(Form1, Taste, [ssAlt]);
+    CheckEquals(VK_NUMPAD2, Taste, 'Ziffernblock bleibt unbehandelt');
+    Taste := Ord('0');
+    Form1.OnKeyDown(Form1, Taste, [ssAlt]);
+    CheckEquals(Ord('0'), Taste);
+    Taste := Ord('9');
+    Form1.OnKeyDown(Form1, Taste, [ssAlt]);
+    CheckEquals(Ord('9'), Taste);
+    Check(Form1.pagWert1.ActivePage = Seiten[1]);
+    FillChar(Nachricht, SizeOf(Nachricht), 0);
+    Nachricht.CharCode := Ord('0');
+    Nachricht.KeyData := $20000001;
+    Behandelt := False;
+    Form1.OnShortCut(Nachricht, Behandelt);
+    Check(not Behandelt, 'Alt+0 bleibt fuer andere Aktionen frei');
+    Nachricht.CharCode := VK_NUMPAD2;
+    Form1.OnShortCut(Nachricht, Behandelt);
+    Check(not Behandelt, 'Alt-Ziffernblock bleibt fuer Alt-Codes frei');
+    Check(GetKeyboardState(AlterTastaturzustand));
+    TestTastaturzustand := AlterTastaturzustand;
+    TestTastaturzustand[VK_CONTROL] := $80;
+    Check(SetKeyboardState(TestTastaturzustand));
+    try
+      Nachricht.CharCode := Ord('2');
+      Form1.OnShortCut(Nachricht, Behandelt);
+      Check(not Behandelt, 'AltGr bleibt auch in der Vorverarbeitung frei');
+      Check(Form1.pagWert1.ActivePage = Seiten[1]);
+    finally
+      SetKeyboardState(AlterTastaturzustand);
+    end;
+  finally
+    Form1.pagWert1.OnChanging := AltChanging;
+    Form1.pagWert1.OnChange := AltChange;
+    Form1.pagWert1.ActivePage := AlteSeite;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestRegisterHinweise;
+var
+  Seiten: array[1..8] of TTabSheet;
+  I: Integer;
+  R: TRect;
+begin
+  Check(Form1.pagWert1.ShowHint);
+  Check(Assigned(Form1.pagWert1.OnMouseMove));
+  Seiten[1] := Form1.tabAuswahl;
+  Seiten[2] := Form1.tabBearbeiten;
+  Seiten[3] := Form1.tabDetails;
+  Seiten[4] := Form1.tabEhenua;
+  Seiten[5] := Form1.tabGeschwister;
+  Seiten[6] := Form1.tabText;
+  Seiten[7] := Form1.tabAdresse;
+  Seiten[8] := Form1.tabBilder;
+  try
+    for I := 1 to 8 do
+    begin
+      R := Form1.pagWert1.TabRect(Seiten[I].TabIndex);
+      Form1.pagWert1.Perform(WM_MOUSEMOVE, 0,
+        MakeLParam((R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2));
+      Check(Pos('Alt+' + IntToStr(I) + ':', Form1.pagWert1.Hint) = 1,
+        'Hinweis fuer Reiter ' + IntToStr(I));
+      Check(Length(Form1.pagWert1.Hint) > 10, 'Beschreibung vorhanden');
+    end;
+    Form1.pagWert1.Perform(WM_MOUSEMOVE, 0,
+      MakeLParam(5, Form1.pagWert1.Height - 5));
+    CheckEquals('', Form1.pagWert1.Hint, 'Keine Reiterhilfe auf freier Flaeche');
+  finally
+    Application.CancelHint;
+    Form1.pagWert1.Hint := '';
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestRegisterWechselErhaeltPersonenEntwurf;
+var
+  AlteSeite: TTabSheet;
+  AlteNummer, AlteAnzahl: Integer;
+begin
+  AlteSeite := Form1.pagWert1.ActivePage;
+  AlteNummer := DataModule2.tblPersonenNummer.AsInteger;
+  AlteAnzahl := DataModule2.tblPersonen.RecordCount;
+  try
+    Form1.pagWert1.ActivePage := Form1.tabDetails;
+    Form1.DetailsFrame.BeginnePersonenEntwurf(AlteNummer, npbVater,
+      DataModule2.tblPersonenGeschlecht.AsString,
+      DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Beruf').AsString :=
+      'Nur im Entwurf';
+    Form1.ActiveControl := Form1.DetailsFrame.dbeBeruf;
+    CheckEquals(1, Form1.DetailsFrame.dbeBeruf.Perform(
+      CN_SYSKEYDOWN, Ord('1'), $20000001),
+      'VCL-Tastenvorverarbeitung behandelt das Kuerzel');
+    Check(Form1.pagWert1.ActivePage = Form1.tabAuswahl);
+    Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
+    CheckEquals('Nur im Entwurf',
+      Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Beruf').AsString);
+    CheckEquals(AlteNummer, DataModule2.tblPersonenNummer.AsInteger);
+    CheckEquals(AlteAnzahl, DataModule2.tblPersonen.RecordCount);
+  finally
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    Form1.pagWert1.ActivePage := AlteSeite;
+  end;
+end;
+
 procedure TPersonenTabsHostTests.TestPersonenFramesVerwendenLokaleDataSources;
 begin
   Check(Form1.BearbeitenFrame.dbeVornamen.DataSource = Form1.BearbeitenFrame.dscBearbeitenPerson);
@@ -885,11 +2839,16 @@ begin
   alterVater := DataModule2.tblPersonenVater.AsInteger;
 
   try
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenVater.AsInteger := 0;
+    DataModule2.tblPersonen.Post;
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbVater);
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
       'Golden-Entwurf';
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
+    TTestReligionCombo(Form1.DetailsFrame.dbcReligion).Eingeben('ev');
+    Form1.DetailsFrame.dbcReligion.Perform(CM_EXIT, 0, 0);
     neueNummer := Form1.DetailsFrame.BestaetigePersonenEntwurf;
 
     Check(neueNummer > alteMaxNummer,
@@ -906,6 +2865,8 @@ begin
       'Vorname persistent');
     CheckEquals('m', DataModule2.tblPersonenGeschlecht.AsString,
       'Vater bekommt Maenner-Kennung');
+    CheckEquals('ev', DataModule2.tblPersonenReligion.AsString,
+      'Religion aus dem Entwurf wird gespeichert');
     CheckEquals(0, DataModule2.tblPersonenVater.AsInteger,
       'Ein neuer Vater erhaelt selbst keinen zusaetzlichen Vaterverweis');
     Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
@@ -939,6 +2900,45 @@ begin
     if not personenSchonOffen then
       DataModule2.tblPersonen.Close;
     gIntWert120 := alteMaxNummer;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonenentwurfUeberschreibtKeineEltern;
+var
+  Bezug, AlterVater, BelegterVater: Integer;
+  Fehler: Boolean;
+begin
+  Bezug := DataModule2.tblPersonenNummer.AsInteger;
+  AlterVater := DataModule2.tblPersonenVater.AsInteger;
+  BelegterVater := AlterVater;
+  if BelegterVater <= 0 then BelegterVater := Bezug;
+  try
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenVater.AsInteger := BelegterVater;
+    DataModule2.tblPersonen.Post;
+    Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbVater);
+    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString := 'Konflikttest';
+    Fehler := False;
+    try
+      Form1.DetailsFrame.BestaetigePersonenEntwurf;
+    except
+      on E: Exception do Fehler := Pos('belegt', E.Message) > 0;
+    end;
+    Check(Fehler, 'Belegte Elternstelle wird beim Bestaetigen abgewiesen');
+    Check(DataModule2.tblPersonen.FindKey([Bezug]));
+    CheckEquals(BelegterVater, DataModule2.tblPersonenVater.AsInteger);
+    Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
+  finally
+    if Form1.DetailsFrame.PersonenEntwurfAktiv then
+      Form1.DetailsFrame.VerwerfePersonenEntwurf;
+    DataModule2.tblPersonen.IndexName := '';
+    if DataModule2.tblPersonen.FindKey([Bezug]) then
+    begin
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenVater.AsInteger := AlterVater;
+      DataModule2.tblPersonen.Post;
+    end;
+    Form1.anzeigen;
   end;
 end;
 

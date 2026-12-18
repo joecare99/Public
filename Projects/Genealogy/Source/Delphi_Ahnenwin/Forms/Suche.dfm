@@ -21,8 +21,8 @@ object SucheFrame: TSucheFrame
     Width = 716
     Height = 433
     Hint = 
-      'Auswahl durch Doppelclick auf Name oder <ENTER>;  Schlie'#223'en auch' +
-      ' mit <ESC>'
+      'Auswahl durch Doppelclick auf Name oder <ENTER>; Suche mit <F3>;' +
+      ' Schlie'#223'en mit <ESC>'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -37,6 +37,7 @@ object SucheFrame: TSucheFrame
     TitleFont.Name = 'Arial'
     TitleFont.Style = []
     OnDblClick = grdSuchtrefferDblClick
+    OnKeyDown = grdSuchtrefferKeyDown
     Columns = <
       item
         Expanded = False

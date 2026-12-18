@@ -13,16 +13,36 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM;
+  SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM;
 
 type
+  TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
+  TFamilienMenueArt = (fmVater, fmMutter, fmKindBiologisch, fmPartner);
+  TFamilienMenueEintrag = class(TMenuItem)
+  public
+    Bezug, Ziel: Integer;
+    Art: TFamilienMenueArt;
+    Trennen: Boolean;
+  end;
   TForm1 = class(TForm, IEheAktionen, ITextAktionen, IAdresseAktionen,
     ISucheAktionen, IAuswahlAktionen, IGeschwisterAktionen,
     IPersonenEntwurfAktionen)
   private
     { B4.2: die laufende Fremdschlüssel-Nummer der Personenanzeige. }
     FAnzeigeNummer: Longint;
+    FFamilienVerknuepfung: TFamilienVerknuepfung;
+    FFamilienBezug: Integer;
+    FZusatzKinder: Boolean;
+    FNeutraleEltern: Boolean;
     FInitialBearbeitenRedrawTimer: TTimer;
+    FAdoptionAlt: string;
+    FAdoptionPerson: Integer;
+    FAdoptionArt: string;
+    FAdoptionVater: Integer;
+    FAdoptionSetztText: Boolean;
+    FAdoptionWeiter: Boolean;
+    FAdoptionAbgebrochen: Boolean;
+    FAdoptionFilterSetzen: Boolean;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -33,6 +53,14 @@ type
     FGalerieVerlassen: TBilderGalerieVerlassenListe;{ W3-Zielarchitektur Schritt 7 }
     FEheTitel: TEheTitelListe;                     { W3 Ehe-Tab }
     FEheZeilen: TEheZeilenListe;                   { W3 Ehe-Tab: Partner-Gitter }
+    procedure AdoptionAbbrechen;
+    procedure AdoptivelternAnzeigen(const AArt: string);
+    procedure LadeAdoptiveltern(AuswahlBehalten: Boolean);
+    procedure AdoptionZeitfilterClick(Sender: TObject);
+    procedure AdoptivelternDblClick(Sender: TObject);
+    procedure ErgaenzeAdoptivkinder;
+    procedure ErgaenzeWeitereKinder(const AEhen: array of Integer);
+    procedure DBComboBox3Enter(Sender: TObject);
     procedure MeldeEheTitel(const AName, AVorname: AnsiString);
     procedure MeldeEheZeilen(const AZeilen: TEheZeilen);
     procedure VerdrahtePersonenFrames;
@@ -86,9 +114,17 @@ type
     procedure ZeigePersonenalter;
     procedure FinalisierePersonenanzeige;
     procedure InitialBearbeitenRedrawTimerTick(Sender: TObject);
+    procedure AktualisiereFamilienmenues;
+    procedure BaueFamilienaktionen;
+    procedure FamilienaktionClick(Sender: TObject);
+    function RegisterSeite(AZiffer: Word): TTabSheet;
+    function RegisterHinweis(ASeite: TTabSheet): string;
   public
     { Last person shown by anzeigen; used when chart setup manipulates table cursors. }
     property AngezeigtePersonNummer: Longint read FAnzeigeNummer;
+    procedure VerknuepfeFamilienperson(ANummer: Integer);
+    procedure TrenneFamilienbeziehung(ABezug, AZiel: Integer;
+      AArt: TFamilienMenueArt);
     { Legacy-Zugriffe auf Controls der Personen-Frames (Original-Offsets). }
     //36C [Alias Label5 -> BearbeitenFrame.lblNr]
     //378 [Alias Label6 -> BearbeitenFrame.lblWert6]
@@ -208,6 +244,8 @@ type
     procedure AdressortVerlassen;
     procedure KommentarVerlassen;
     procedure SuchtrefferAuswaehlen;
+    procedure SucheAbbrechen;
+    procedure SuchfilterOeffnen;
     property GeschwisterTitelEreignisse: TGeschwisterTitelListe read FGeschwisterTitel;
     property GeschwisterLeerenEreignisse: TGeschwisterLeerenListe read FGeschwisterLeeren;
     property GeschwisterZeilenEreignisse: TGeschwisterZeilenListe read FGeschwisterZeilen;
@@ -255,9 +293,17 @@ type
     Datei1: TMenuItem; //2F4
     Datensatz1: TMenuItem; //2F8
     neu1: TMenuItem; //2FC
+    mniNeuAllgemein, mniNeuVater, mniNeuMutter, mniNeuKind,
+      mniNeuPartner, mniNeuGeschwister: TMenuItem;
+    mniVerbinden, mniVerbindenVater, mniVerbindenMutter,
+      mniVerbindenKind, mniVerbindenPartner: TMenuItem;
+    mniTrennen, mniTrennenVater, mniTrennenMutter, mniTrennenPartner,
+      mniTrennenKinder, mniGeheZu, mniGeheVater, mniGeheMutter,
+      mniGehePartner, mniGeheKinder: TMenuItem;
+    mniVaterWaehlen, mniMutterWaehlen, mniKindWaehlen,
+      mniPartnerWaehlen: TMenuItem;
     N1: TMenuItem; //300
     schen1: TMenuItem; //304
-    shpWert1: TShape; //308
     Suchen1: TMenuItem; //30C
     DatensatzNr1: TMenuItem; //310
     Datenaustausch1: TMenuItem; //314
@@ -280,9 +326,7 @@ type
     GeschwisterFrame: TGeschwisterFrame;
     tabText: TTabSheet; //350
     TextFrame: TTextFrame;
-    lblBeruf: TLabel; //38C
     Prfen1: TMenuItem; //398
-    lblGeb: TLabel; //3C8
     dlgWert1: TSaveDialog; //3FC
     //408 (adresskompatibler Alias des TextFrame-Memos) [Alias DBMemo1 -> TextFrame.dbmKommentar]
     Datensichern1: TMenuItem; //410
@@ -311,21 +355,7 @@ type
     tabAdresse: TTabSheet; //484
     AdresseFrame: TAdresseFrame;
     //488 (adresskompatibler Alias des Such-Frames) [Alias DBGrid2 -> SucheFrame.grdSuchtreffer]
-    Shape6: TShape; //59C
-    Shape7: TShape; //5A0
     //5A4 [Alias StringGrid3 -> EheFrame.grdPartner]
-    Label62: TLabel; //5A8
-    Label36: TLabel; //5AC
-    Label37: TLabel; //5B0
-    Label38: TLabel; //5B4
-    Label54: TLabel; //5B8
-    Label51: TLabel; //5BC
-    Label55: TLabel; //5C0
-    Label56: TLabel; //5C4
-    Label61: TLabel; //5C8
-    Label65: TLabel; //5CC
-    Shape8: TShape; //5D0
-    Label66: TLabel; //5D4
     //5D8 [Alias Label67 -> EheFrame.lblWert67]
     //5DC [Alias DBEdit35 -> EheFrame.dbeHtag]
     //5E0 [Alias DBEdit36 -> EheFrame.dbeHmonat]
@@ -429,8 +459,6 @@ type
     QuellenListeeditieren1: TMenuItem; //7C4
     N27: TMenuItem; //7C8
     drucken1: TMenuItem; //7CC
-    qryWert1: TQuery; //7D8
-    dscPersonen: TDataSource; //7E4
     //7FC (adresskompatibler Alias des Adress-Frames) [Alias DBEdit1 -> AdresseFrame.dbeTelefon]
     N29: TMenuItem; //834
     DoppelteEintrge1: TMenuItem; //838
@@ -439,7 +467,6 @@ type
     Einzelpersonen1: TMenuItem; //844
     bernehmen1: TMenuItem; //84C
     Neu2: TMenuItem; //850
-    sbtWert1: TSpeedButton; //854
     //894 [Alias ComboBox20 -> EheFrame.cmbWert20]
     //898 [Alias ComboBox21 -> EheFrame.cmbWert21]
     //89C [Alias ComboBox22 -> EheFrame.cmbWert22]
@@ -448,15 +475,6 @@ type
     //8A8 [Alias ComboBox25 -> EheFrame.cmbWert25]
     //8AC (adresskompatibler Alias des Adress-Frames) [Alias ComboBox26 -> AdresseFrame.cmbAdressort]
     BerufeVerwaltung1: TMenuItem; //8B0
-    dscOrtAbkuerzungen: TDataSource; //8B4
-    lfbh2: TClientDataSet; //8B8
-    dscNummernReserve: TDataSource; //8BC
-    Repso2: TClientDataSet; //8C0
-    Repso2z: TAutoIncField; //8C4
-    Repso2nr: TIntegerField; //8C8
-    Repso2inh: TStringField; //8CC
-    Repso2inh2: TMemoField; //8D0
-    Repso2alt: TStringField; //8D4
     N28: TMenuItem; //8D8
     EhenKiordnen1: TMenuItem; //8DC
     PrinterSetupDialog1: TPrinterSetupDialog; //8E0
@@ -464,14 +482,6 @@ type
     Fenstertitelndern1: TMenuItem; //8FC
     Quellenliste1: TMenuItem; //900
     HofnamenVerwaltung1: TMenuItem; //904
-    lfbh2Nr: TAutoIncField; //908
-    lfbh2Nm: TIntegerField; //90C
-    lfbh2Prob: TStringField; //910
-    lfbh2Eh: TStringField; //914
-    lfbh2Ix: TStringField; //918
-    lfbh2Nam: TStringField; //91C
-    lfbh2Aus: TIntegerField; //920
-    lfbh2Hei: TStringField; //924
     Vettern1: TMenuItem; //928
     Basen1: TMenuItem; //92C
     tabBilder: TTabSheet; //930
@@ -493,6 +503,10 @@ type
     procedure FamilienblattHTML1Click(Sender: TObject); //00602D2C
     procedure OrtsDatei1Click(Sender: TObject); //00602E00
     procedure DBEdit69Change(Sender: TObject); //00602C14
+    procedure Datensatz1Click(Sender: TObject);
+    procedure NeueFamilienpersonClick(Sender: TObject);
+    procedure FamilienpersonWaehlenClick(Sender: TObject);
+    procedure tabWert7Exit(Sender: TObject);
     procedure mnuVerbindungeinf252genPopup(Sender: TObject); //00602C34
     procedure gridanp; //005D3EF8
     procedure NamensListeeditieren1Click(Sender: TObject); //00603678
@@ -577,7 +591,6 @@ type
     procedure GalerieTauschAbgeschlossen(Sender: TObject;
       const AAnzeigeDatei: string); //Image1-Refresh (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
     procedure mnuKindeinf252genPopup(Sender: TObject); //00618938
-    procedure DBComboBox7Exit(Sender: TObject); //00618A30
     procedure ComboBox5Exit(Sender: TObject); //006183B8
     procedure Lb_speich(Sender: TObject); //006184B0
     procedure DBEdit9Change(Sender: TObject); //006180C8
@@ -679,7 +692,10 @@ type
     procedure DBNavigator1BeforeAction(Sender: TObject; Button: TNavigateBtn); //005D92A4
     procedure DBGrid1DblClick(Sender: TObject); //005E2C2C
     procedure anzeigen; //005D42BC
+    procedure FormShortCut(var Msg: TWMKey; var Handled: Boolean);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FormKeyPress(Sender: TObject; var Key: Char); //005E28AC
+    procedure pagWert1MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure tabTextEnter(Sender: TObject); //005E28CC
     procedure IDslschen1Click(Sender: TObject); //005E53B4
     procedure DBEdit10Exit(Sender: TObject); //005E5624
@@ -770,7 +786,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, Windows, Messages, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNAdoptionKandidaten, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -1430,19 +1446,555 @@ begin
 
 end;
 
+procedure TForm1.AktualisiereFamilienmenues;
+var
+  HatPerson, VaterFrei, MutterFrei, KindMoeglich, GeschwisterMoeglich: Boolean;
+  Nummer: Integer;
+  Geschlecht: string;
+begin
+  HatPerson := (DataModule2 <> nil) and DataModule2.tblPersonen.Active;
+  if HatPerson then
+    HatPerson := (DataModule2.tblPersonenNummer.AsInteger > 0) and
+      not DetailsFrame.PersonenEntwurfAktiv;
+  VaterFrei := False;
+  MutterFrei := False;
+  KindMoeglich := False;
+  GeschwisterMoeglich := False;
+  if HatPerson then
+  begin
+    VaterFrei := DataModule2.tblPersonenVater.AsInteger <= 0;
+    MutterFrei := DataModule2.tblPersonenMutter.AsInteger <= 0;
+    GeschwisterMoeglich := not VaterFrei or not MutterFrei;
+    Geschlecht := UpperCase(Trim(DataModule2.tblPersonenGeschlecht.AsString));
+    KindMoeglich := (Geschlecht = 'M') or (Geschlecht = 'W') or (Geschlecht = 'D');
+  end;
+  mniNeuAllgemein.Enabled := not DetailsFrame.PersonenEntwurfAktiv;
+  mniNeuVater.Enabled := HatPerson and VaterFrei;
+  mniNeuMutter.Enabled := HatPerson and MutterFrei;
+  mniNeuKind.Enabled := HatPerson and KindMoeglich;
+  mniNeuPartner.Enabled := HatPerson;
+  mniNeuGeschwister.Enabled := HatPerson and GeschwisterMoeglich;
+  mniVerbinden.Enabled := HatPerson;
+  mniVerbindenVater.Enabled := mniNeuVater.Enabled;
+  mniVerbindenMutter.Enabled := mniNeuMutter.Enabled;
+  mniVerbindenKind.Enabled := mniNeuKind.Enabled;
+  mniVerbindenPartner.Enabled := HatPerson;
+  Vatereinfgen1.Enabled := mniNeuVater.Enabled;
+  mniVaterWaehlen.Enabled := mniVerbindenVater.Enabled;
+  Vaterentfernen1.Enabled := HatPerson and not VaterFrei;
+  Muttereinfgen1.Enabled := mniNeuMutter.Enabled;
+  mniMutterWaehlen.Enabled := mniVerbindenMutter.Enabled;
+  Mutterentfernen1.Enabled := HatPerson and not MutterFrei;
+  if FNeutraleEltern then
+  begin
+    Vatereinfgen1.Caption := 'Neue Bezugsperson 2';
+    mniVaterWaehlen.Caption := 'Bezugsperson 2 w' + #228 + 'hlen';
+    Vaterentfernen1.Caption := 'Bezugsperson 2 entfernen';
+    Muttereinfgen1.Caption := 'Neue Bezugsperson 1';
+    mniMutterWaehlen.Caption := 'Bezugsperson 1 w' + #228 + 'hlen';
+    Mutterentfernen1.Caption := 'Bezugsperson 1 entfernen';
+  end
+  else
+  begin
+    Vatereinfgen1.Caption := 'Neuer Vater';
+    mniVaterWaehlen.Caption := 'Vater w' + #228 + 'hlen';
+    Vaterentfernen1.Caption := 'Vater entfernen';
+    Muttereinfgen1.Caption := 'Neue Mutter';
+    mniMutterWaehlen.Caption := 'Mutter w' + #228 + 'hlen';
+    Mutterentfernen1.Caption := 'Mutter entfernen';
+  end;
+  Kindereinfgen1.Enabled := mniNeuKind.Enabled;
+  mniKindWaehlen.Enabled := mniVerbindenKind.Enabled;
+  Kinderentfernen1.Enabled := HatPerson and
+    BearbeitenFrame.KinderSprungdaten.Nummer(BearbeitenFrame.grdKinder.Row, Nummer) and
+    not (kbAdoptiert in BearbeitenFrame.KindBeziehungen.Beziehungen(BearbeitenFrame.grdKinder.Row));
+  Verbindungeinfgen1.Enabled := HatPerson;
+  mniPartnerWaehlen.Enabled := HatPerson;
+  Verbindunglschen1.Enabled := HatPerson and
+    BearbeitenFrame.VerbindungsSprungdaten.Nummer(BearbeitenFrame.grdVerbindungen.Row, Nummer);
+end;
+
+procedure TForm1.Datensatz1Click(Sender: TObject);
+begin
+  AktualisiereFamilienmenues;
+  BaueFamilienaktionen;
+end;
+
+procedure TForm1.BaueFamilienaktionen;
+var
+  I, Nummer, Bezug: Integer;
+  HatPerson: Boolean;
+
+  procedure Leere(AMenue: TMenuItem);
+  begin
+    while AMenue.Count > 0 do AMenue.Items[0].Free;
+    AMenue.Enabled := False;
+  end;
+
+  procedure Eintrag(AMenue: TMenuItem; AArt: TFamilienMenueArt;
+    AZiel: Integer; const AName: string; ATrennen: Boolean);
+  var
+    E: TFamilienMenueEintrag;
+    J: Integer;
+  begin
+    if AZiel <= 0 then Exit;
+    for J := 0 to AMenue.Count - 1 do
+      if (AMenue.Items[J] is TFamilienMenueEintrag) and
+         (TFamilienMenueEintrag(AMenue.Items[J]).Ziel = AZiel) and
+         (TFamilienMenueEintrag(AMenue.Items[J]).Art = AArt) then Exit;
+    E := TFamilienMenueEintrag.Create(AMenue);
+    E.Bezug := Bezug;
+    E.Ziel := AZiel;
+    E.Art := AArt;
+    E.Trennen := ATrennen;
+    E.Caption := StringReplace(Trim(AName), '&', '&&', [rfReplaceAll]) +
+      ' (' + IntToStr(AZiel) + ')';
+    E.OnClick := FamilienaktionClick;
+    AMenue.Add(E);
+    AMenue.Enabled := True;
+  end;
+
+  procedure Paar(ATrennen, AGehe: TMenuItem; AArt: TFamilienMenueArt;
+    AZiel: Integer; const AName: string);
+  begin
+    Eintrag(ATrennen, AArt, AZiel, AName, True);
+    Eintrag(AGehe, AArt, AZiel, AName, False);
+  end;
+begin
+  Leere(mniTrennenVater); Leere(mniTrennenMutter);
+  Leere(mniTrennenPartner); Leere(mniTrennenKinder);
+  Leere(mniGeheVater); Leere(mniGeheMutter);
+  Leere(mniGehePartner); Leere(mniGeheKinder);
+  if FNeutraleEltern then
+  begin
+    mniTrennenVater.Caption := 'Bezugsperson &2';
+    mniGeheVater.Caption := 'Bezugsperson &2';
+    mniTrennenMutter.Caption := 'Bezugsperson &1';
+    mniGeheMutter.Caption := 'Bezugsperson &1';
+  end
+  else
+  begin
+    mniTrennenVater.Caption := '&Vater';
+    mniGeheVater.Caption := '&Vater';
+    mniTrennenMutter.Caption := '&Mutter';
+    mniGeheMutter.Caption := '&Mutter';
+  end;
+  HatPerson := (DataModule2 <> nil) and DataModule2.tblPersonen.Active;
+  Bezug := 0;
+  if HatPerson then
+  begin
+    Bezug := DataModule2.tblPersonenNummer.AsInteger;
+    HatPerson := (Bezug > 0) and (Bezug = FAnzeigeNummer) and
+      not DetailsFrame.PersonenEntwurfAktiv;
+  end;
+  if HatPerson then
+  begin
+    if BearbeitenFrame.ElternSprungdaten.Nummer(0, Nummer) and
+       (Nummer = DataModule2.tblPersonenVater.AsInteger) then
+      Paar(mniTrennenVater, mniGeheVater, fmVater, Nummer,
+        Copy(Trim(BearbeitenFrame.edtName.Text), Length(IntToStr(Nummer)) + 1, MaxInt));
+    if BearbeitenFrame.ElternSprungdaten.Nummer(1, Nummer) and
+       (Nummer = DataModule2.tblPersonenMutter.AsInteger) then
+      Paar(mniTrennenMutter, mniGeheMutter, fmMutter, Nummer,
+        Copy(Trim(BearbeitenFrame.edtVorname.Text), Length(IntToStr(Nummer)) + 1, MaxInt));
+    for I := 0 to BearbeitenFrame.grdVerbindungen.RowCount - 1 do
+      if BearbeitenFrame.VerbindungsSprungdaten.Nummer(I, Nummer) then
+        Paar(mniTrennenPartner, mniGehePartner, fmPartner, Nummer,
+          BearbeitenFrame.grdVerbindungen.Cells[2, I]);
+    for I := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
+      if (kbBiologisch in BearbeitenFrame.KindBeziehungen.Beziehungen(I)) and
+         BearbeitenFrame.KinderSprungdaten.Nummer(I, Nummer) then
+        Paar(mniTrennenKinder, mniGeheKinder, fmKindBiologisch, Nummer,
+          BearbeitenFrame.grdKinder.Cells[2, I]);
+  end;
+  mniTrennen.Enabled := mniTrennenVater.Enabled or mniTrennenMutter.Enabled or
+    mniTrennenPartner.Enabled or mniTrennenKinder.Enabled;
+  mniGeheZu.Enabled := mniGeheVater.Enabled or mniGeheMutter.Enabled or
+    mniGehePartner.Enabled or mniGeheKinder.Enabled;
+end;
+
+procedure TForm1.FamilienaktionClick(Sender: TObject);
+var
+  E: TFamilienMenueEintrag;
+  Hinweis: string;
+  Bezug, Ziel: Integer;
+  Art: TFamilienMenueArt;
+  Trennen: Boolean;
+begin
+  if not (Sender is TFamilienMenueEintrag) then Exit;
+  E := TFamilienMenueEintrag(Sender);
+  Bezug := E.Bezug;
+  Ziel := E.Ziel;
+  Art := E.Art;
+  Trennen := E.Trennen;
+  Hinweis := 'Beziehung zu ' + E.Caption + ' trennen?';
+  if (DataModule2 = nil) or not DataModule2.tblPersonen.Active or
+     DetailsFrame.PersonenEntwurfAktiv or
+     (DataModule2.tblPersonenNummer.AsInteger <> Bezug) or
+     (FAnzeigeNummer <> Bezug) then Exit;
+  if Trennen then
+  begin
+    if not (DataModule2.tblPersonen.State in [dsBrowse, dsEdit]) then
+      raise Exception.Create('Bitte zuerst die Personeneingaben speichern oder verwerfen.');
+    if Art = fmPartner then
+      Hinweis := Hinweis + #13#10 + 'Alle Verbindungen dieses Paars werden entfernt.';
+    if DialogDienst.Frage(Hinweis, mtConfirmation, [mbYes, mbNo], 0) <> daJa then Exit;
+    if (DataModule2 = nil) or not DataModule2.tblPersonen.Active or
+       DetailsFrame.PersonenEntwurfAktiv or (FAnzeigeNummer <> Bezug) or
+       (DataModule2.tblPersonenNummer.AsInteger <> Bezug) or
+       not (DataModule2.tblPersonen.State in [dsBrowse, dsEdit]) then Exit;
+    TrenneFamilienbeziehung(Bezug, Ziel, Art);
+    anzeigen;
+  end
+  else
+    GeschwisterAuswaehlen(Ziel);
+end;
+
+procedure TForm1.TrenneFamilienbeziehung(ABezug, AZiel: Integer;
+  AArt: TFamilienMenueArt);
+var
+  Personen, Ehen: TTable;
+  Datenbank: TDatabase;
+  Kind, Elternteil, Entfernt: Integer;
+  Feld: string;
+begin
+  if (ABezug <= 0) or (AZiel <= 0) or (ABezug = AZiel) or
+     (DataModule2 = nil) or not DataModule2.tblPersonen.Active or
+     not (DataModule2.tblPersonen.State in [dsBrowse, dsEdit]) or
+     (DataModule2.tblPersonenNummer.AsInteger <> ABezug) then
+    raise Exception.Create('Die Familienbeziehung ist nicht mehr aktuell.');
+  if DataModule2.tblPersonen.State = dsEdit then
+    DataModule2.tblPersonen.Post;
+  if DataModule2.tblPersonenNummer.AsInteger <> ABezug then
+    raise Exception.Create('Die Familienbeziehung ist nicht mehr aktuell.');
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  try
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    if not Personen.FindKey([AZiel]) or not Personen.FindKey([ABezug]) then
+      raise Exception.Create('Die Familienperson wurde nicht gefunden.');
+    Datenbank := Personen.OpenDatabase;
+    if Datenbank.InTransaction then
+      raise Exception.Create('Trennen innerhalb einer laufenden Transaktion ist nicht moeglich.');
+    if AArt = fmPartner then
+    begin
+      Ehen.DatabaseName := Personen.DatabaseName;
+      Ehen.TableName := DataModule2.tblEhen.TableName;
+      Ehen.Open;
+    end;
+    Datenbank.TransIsolation := tiDirtyRead;
+    Datenbank.StartTransaction;
+    try
+      if AArt = fmPartner then
+      begin
+        Entfernt := 0;
+        Ehen.First;
+        while not Ehen.Eof do
+          if ((Ehen.FieldByName('Nummer').AsInteger = ABezug) and
+              (Ehen.FieldByName('Epnum').AsInteger = AZiel)) or
+             ((Ehen.FieldByName('Nummer').AsInteger = AZiel) and
+              (Ehen.FieldByName('Epnum').AsInteger = ABezug)) then
+          begin
+            Ehen.Delete;
+            Inc(Entfernt);
+          end
+          else Ehen.Next;
+        if Entfernt = 0 then
+          raise Exception.Create('Die Verbindung besteht nicht mehr.');
+      end
+      else
+      begin
+        if AArt = fmKindBiologisch then
+        begin
+          Kind := AZiel;
+          Elternteil := ABezug;
+          Feld := '';
+        end
+        else
+        begin
+          Kind := ABezug;
+          Elternteil := AZiel;
+          if AArt = fmVater then Feld := 'Vater' else Feld := 'Mutter';
+        end;
+        if not Personen.FindKey([Kind]) then
+          raise Exception.Create('Das Kind wurde nicht gefunden.');
+        if Feld = '' then
+        begin
+          if Personen.FieldByName('Vater').AsInteger = Elternteil then Feld := 'Vater'
+          else if Personen.FieldByName('Mutter').AsInteger = Elternteil then Feld := 'Mutter';
+        end;
+        if (Feld = '') or (Personen.FieldByName(Feld).AsInteger <> Elternteil) then
+          raise Exception.Create('Die Elternbeziehung besteht nicht mehr.');
+        Personen.Edit;
+        Personen.FieldByName(Feld).AsInteger := 0;
+        Personen.Post;
+      end;
+      Datenbank.Commit;
+    except
+      if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+      if Datenbank.InTransaction then Datenbank.Rollback;
+      raise;
+    end;
+  finally
+    if Datenbank <> nil then Personen.CloseDatabase(Datenbank);
+    Ehen.Free;
+    Personen.Free;
+  end;
+  DataModule2.tblPersonen.Refresh;
+  if DataModule2.tblPersonen4.Active then DataModule2.tblPersonen4.Refresh;
+end;
+
+procedure TForm1.NeueFamilienpersonClick(Sender: TObject);
+var
+  Beziehung: TNeuePersonBeziehung;
+begin
+  AktualisiereFamilienmenues;
+  if (Sender = mniNeuVater) or (Sender = Vatereinfgen1) then
+  begin
+    if not mniNeuVater.Enabled then Exit;
+    Beziehung := npbVater;
+  end
+  else if (Sender = mniNeuMutter) or (Sender = Muttereinfgen1) then
+  begin
+    if not mniNeuMutter.Enabled then Exit;
+    Beziehung := npbMutter;
+  end
+  else if (Sender = mniNeuKind) or (Sender = Kindereinfgen1) then
+  begin
+    if not mniNeuKind.Enabled then Exit;
+    Beziehung := npbKind;
+  end
+  else if Sender = mniNeuGeschwister then
+  begin
+    if not mniNeuGeschwister.Enabled then Exit;
+    Beziehung := npbGeschwister;
+  end
+  else if (Sender = mniNeuPartner) or (Sender = Verbindungeinfgen1) then
+  begin
+    if not mniNeuPartner.Enabled then Exit;
+    Beziehung := npbPartner;
+  end
+  else Exit;
+  gIntWert110 := 0;
+  gIntWert111 := 0;
+  pagWert1.ActivePage := tabDetails;
+  DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(Beziehung);
+  if FNeutraleEltern and ((Sender = Vatereinfgen1) or
+     (Sender = Muttereinfgen1)) then
+    DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Geschlecht').Clear;
+end;
+
+procedure TForm1.FamilienpersonWaehlenClick(Sender: TObject);
+var
+  Art: TSucheTitelArt;
+begin
+  AktualisiereFamilienmenues;
+  if (Sender = mniVerbindenVater) or (Sender = mniVaterWaehlen) then
+  begin
+    if not mniVerbindenVater.Enabled then Exit;
+    FFamilienVerknuepfung := fvVater;
+    Art := staVater;
+  end
+  else if (Sender = mniVerbindenMutter) or (Sender = mniMutterWaehlen) then
+  begin
+    if not mniVerbindenMutter.Enabled then Exit;
+    FFamilienVerknuepfung := fvMutter;
+    Art := staMutter;
+  end
+  else if (Sender = mniVerbindenKind) or (Sender = mniKindWaehlen) then
+  begin
+    if not mniVerbindenKind.Enabled then Exit;
+    FFamilienVerknuepfung := fvKind;
+    Art := staKind;
+  end
+  else if (Sender = mniVerbindenPartner) or (Sender = mniPartnerWaehlen) then
+  begin
+    if not mniVerbindenPartner.Enabled then Exit;
+    FFamilienVerknuepfung := fvPartner;
+    Art := staVerbindung;
+  end
+  else Exit;
+  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+    DataModule2.tblPersonen.Post;
+  FFamilienBezug := DataModule2.tblPersonenNummer.AsInteger;
+  gIntWert110 := 0;
+  gIntWert111 := 0;
+  SetzeSuchTitel(Art, DataModule2.tblPersonenName.AsString,
+    DataModule2.tblPersonenVornamen.AsString, '', '', False);
+  pagWert1.ActivePage := tabWert7;
+end;
+
+procedure TForm1.tabWert7Exit(Sender: TObject);
+begin
+  FFamilienVerknuepfung := fvKeine;
+  FFamilienBezug := 0;
+end;
+
+procedure TForm1.VerknuepfeFamilienperson(ANummer: Integer);
+var
+  Personen, Ehen: TTable;
+  Datenbank: TDatabase;
+  Geschlecht, Feld, AnderesFeld: string;
+  Bezug: Integer;
+  function FuehrtZuKreis(AElternteil, AKind: Integer): Boolean;
+  var
+    Offen, Besucht: TList;
+    Aktuell, Vater, Mutter: Integer;
+  begin
+    Result := False;
+    Offen := TList.Create;
+    Besucht := TList.Create;
+    try
+      Offen.Add(Pointer(AElternteil));
+      while Offen.Count > 0 do
+      begin
+        Aktuell := Integer(Offen[Offen.Count - 1]);
+        Offen.Delete(Offen.Count - 1);
+        if Aktuell = AKind then
+        begin
+          Result := True;
+          Exit;
+        end;
+        if (Aktuell <= 0) or (Besucht.IndexOf(Pointer(Aktuell)) >= 0) then Continue;
+        Besucht.Add(Pointer(Aktuell));
+        if Personen.FindKey([Aktuell]) then
+        begin
+          Vater := Personen.FieldByName('Vater').AsInteger;
+          Mutter := Personen.FieldByName('Mutter').AsInteger;
+          if Vater > 0 then Offen.Add(Pointer(Vater));
+          if Mutter > 0 then Offen.Add(Pointer(Mutter));
+        end;
+      end;
+    finally
+      Besucht.Free;
+      Offen.Free;
+    end;
+  end;
+begin
+  Bezug := FFamilienBezug;
+  if (FFamilienVerknuepfung = fvKeine) or (Bezug <= 0) or
+     (ANummer <= 0) or (Bezug = ANummer) then
+    raise Exception.Create('Bitte eine andere vorhandene Person auswaehlen.');
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  try
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    if not Personen.FindKey([Bezug]) then
+      raise Exception.Create('Die Bezugsperson wurde nicht gefunden.');
+    Geschlecht := UpperCase(Trim(Personen.FieldByName('Geschlecht').AsString));
+    if FFamilienVerknuepfung = fvVater then Feld := 'Vater'
+    else if FFamilienVerknuepfung = fvMutter then Feld := 'Mutter'
+    else if Geschlecht = 'M' then Feld := 'Vater'
+    else if Geschlecht = 'W' then Feld := 'Mutter'
+    else Feld := '';
+    if (FFamilienVerknuepfung = fvKind) and
+       (Geschlecht <> 'M') and (Geschlecht <> 'W') and (Geschlecht <> 'D') then
+      raise Exception.Create('Fuer die Beziehung Kind muss das Geschlecht der Bezugsperson bekannt sein.');
+    if not Personen.FindKey([ANummer]) then
+      raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+    if FFamilienVerknuepfung in [fvVater, fvMutter, fvKind] then
+    begin
+      if ((FFamilienVerknuepfung = fvKind) and FuehrtZuKreis(Bezug, ANummer)) or
+         ((FFamilienVerknuepfung <> fvKind) and FuehrtZuKreis(ANummer, Bezug)) then
+        raise Exception.Create('Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.');
+      if not Personen.FindKey([ANummer]) then
+        raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+      if FFamilienVerknuepfung <> fvKind then
+      begin
+        if (Personen.FieldByName('Vater').AsInteger = Bezug) or
+           (Personen.FieldByName('Mutter').AsInteger = Bezug) then
+          raise Exception.Create('Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.');
+        Personen.FindKey([Bezug]);
+      end;
+      Personen.Edit;
+      try
+        if (FFamilienVerknuepfung = fvKind) and (Feld = '') then
+        begin
+          if (Personen.FieldByName('Mutter').AsInteger = Bezug) or
+             (Personen.FieldByName('Vater').AsInteger = Bezug) then
+            raise Exception.Create('Diese Person ist bereits als Bezugsperson eingetragen.');
+          if Personen.FieldByName('Mutter').AsInteger <= 0 then
+            Feld := 'Mutter'
+          else
+            Feld := 'Vater';
+        end;
+        if Personen.FieldByName(Feld).AsInteger > 0 then
+          raise Exception.Create('Die Elternstelle ist bereits belegt und wird nicht ueberschrieben.');
+        if Feld = 'Vater' then AnderesFeld := 'Mutter'
+        else AnderesFeld := 'Vater';
+        if ((FFamilienVerknuepfung = fvKind) and
+            (Personen.FieldByName(AnderesFeld).AsInteger = Bezug)) or
+           ((FFamilienVerknuepfung <> fvKind) and
+            (Personen.FieldByName(AnderesFeld).AsInteger = ANummer)) then
+          raise Exception.Create('Diese Person ist bereits als anderer Elternteil eingetragen.');
+        if FFamilienVerknuepfung = fvKind then
+          Personen.FieldByName(Feld).AsInteger := Bezug
+        else
+          Personen.FieldByName(Feld).AsInteger := ANummer;
+        Personen.Post;
+      except
+        if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+        raise;
+      end;
+    end
+    else if FFamilienVerknuepfung = fvPartner then
+    begin
+      Ehen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+      Ehen.TableName := DataModule2.tblEhen.TableName;
+      Ehen.Open;
+      Ehen.First;
+      while not Ehen.Eof do
+      begin
+        if ((Ehen.FieldByName('Nummer').AsInteger = Bezug) and
+            (Ehen.FieldByName('Epnum').AsInteger = ANummer)) or
+           ((Ehen.FieldByName('Nummer').AsInteger = ANummer) and
+            (Ehen.FieldByName('Epnum').AsInteger = Bezug)) then
+          raise Exception.Create('Die Verbindung besteht bereits.');
+        Ehen.Next;
+      end;
+      Datenbank := Personen.OpenDatabase;
+      if Datenbank.InTransaction then
+        raise Exception.Create('Die Verbindung kann nicht in einer laufenden Transaktion angelegt werden.');
+      Datenbank.TransIsolation := tiDirtyRead;
+      Datenbank.StartTransaction;
+      try
+        Ehen.Append;
+        Ehen.FieldByName('Nummer').AsInteger := Bezug;
+        Ehen.FieldByName('Epnum').AsInteger := ANummer;
+        Ehen.FieldByName('Verbind').AsString := 'Eheschliessung';
+        Ehen.Post;
+        Ehen.Append;
+        Ehen.FieldByName('Nummer').AsInteger := ANummer;
+        Ehen.FieldByName('Epnum').AsInteger := Bezug;
+        Ehen.FieldByName('Verbind').AsString := 'Eheschliessung';
+        Ehen.Post;
+        Datenbank.Commit;
+      except
+        if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+        if Datenbank.InTransaction then Datenbank.Rollback;
+        raise;
+      end;
+    end;
+  finally
+    if Datenbank <> nil then Personen.CloseDatabase(Datenbank);
+    Ehen.Free;
+    Personen.Free;
+  end;
+  DataModule2.tblPersonen.Refresh;
+  DataModule2.tblPersonen.IndexName := '';
+  DataModule2.tblPersonen.FindKey([Bezug]);
+  if DataModule2.tblPersonen4.Active then DataModule2.tblPersonen4.Refresh;
+end;
+
 procedure TForm1.mnuVerbindungeinf252genPopup(Sender: TObject);
 begin
-  { The entries of the menu are only enabled when a person is worked on
-    and a person is marked in the list. }
-  mnuVerbindungeinf252gen.Items[0].Enabled := False;
-  mnuVerbindungeinf252gen.Items[1].Enabled := False;
-  if DataModule2.tblPersonenNummer.AsInteger > 0 then
-  begin
-    mnuVerbindungeinf252gen.Items[0].Enabled := True;
-    mnuVerbindungeinf252gen.Items[1].Enabled := False;
-    if Trim(BearbeitenFrame.grdVerbindungen.Cells[1, 0]) <> '' then
-      mnuVerbindungeinf252gen.Items[1].Enabled := True;
-  end;
+  AktualisiereFamilienmenues;
 end;
 
 procedure TForm1.gridanp;
@@ -1636,12 +2188,9 @@ end;
 
 procedure TForm1.DBGrid3Exit(Sender: TObject);
 begin
-  BearbeitenFrame.dbgPersonen.Visible := False;
-
-  BearbeitenFrame.lblWert81.Visible := False;
-
-  BearbeitenFrame.dbcKistat.SetFocus;
-
+  if FAdoptionWeiter then Exit;
+  if FAdoptionArt <> '' then
+    AdoptionAbbrechen;
 end;
 
 procedure TForm1.DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -1649,10 +2198,9 @@ begin
   //006059E4: 'Esc' nimmt die Auswahl zurueck.
   if Key = VK_ESCAPE then
   begin
-    BearbeitenFrame.dbcKistat.Text := '';
-    BearbeitenFrame.dbgPersonen.Visible := False;
-    BearbeitenFrame.lblWert81.Visible := False;
+    AdoptionAbbrechen;
     BearbeitenFrame.dbcKistat.SetFocus;
+    Key := 0;
   end;
 end;
 
@@ -1684,26 +2232,83 @@ procedure TForm1.DBGrid3DblClick(Sender: TObject);
 var
   nummer: Integer;
 begin
-  //00585814: DBComboBox3-Wahl (V/M) in der Tabelle31 verlinken.
-  if not qryWert1.Active or qryWert1.IsEmpty then Exit;
-  nummer := qryWert1.FieldByName('Nummer').AsInteger;
+  if (FAdoptionArt = '') or
+     (not DataModule2.tblPersonen.Active) or
+     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson) then
+  begin
+    AdoptionAbbrechen;
+    Exit;
+  end;
+  if not DataModule2.cdsAdoptiveltern.Active or DataModule2.cdsAdoptiveltern.IsEmpty then Exit;
+  nummer := DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
   if nummer <= 0 then Exit;
+  if (FAdoptionArt = 'VM') and (FAdoptionVater = 0) then
+  begin
+    FAdoptionVater := nummer;
+    FAdoptionWeiter := True;
+    try
+      try
+        BearbeitenFrame.dbcKistat.SetFocus;
+        AdoptivelternAnzeigen('M');
+      except
+        AdoptionAbbrechen;
+        raise;
+      end;
+    finally
+      FAdoptionWeiter := False;
+    end;
+    Exit;
+  end;
   DataModule2.tblAdoptionen.Open;
   DataModule2.tblAdoptionen.IndexName := '';
-  if DataModule2.tblAdoptionen.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
-    DataModule2.tblAdoptionen.Edit
-  else
-  begin
-    DataModule2.tblAdoptionen.Append;
-    DataModule2.tblAdoptionenNummer.AsInteger := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
+    DataModule2.tblPersonen.Edit;
+    FAdoptionSetztText := True;
+    try
+      DataModule2.tblPersonenKistat.AsString := FAdoptionArt;
+    finally
+      FAdoptionSetztText := False;
+    end;
+    if DataModule2.tblAdoptionen.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
+      DataModule2.tblAdoptionen.Edit
+    else
+    begin
+      DataModule2.tblAdoptionen.Append;
+      DataModule2.tblAdoptionenNummer.AsInteger := DataModule2.tblPersonenNummer.AsInteger;
+    end;
+    if FAdoptionArt = 'V' then
+      DataModule2.tblAdoptionenAv.AsInteger := nummer;
+    if FAdoptionArt = 'M' then
+      DataModule2.tblAdoptionenAm.AsInteger := nummer;
+    if FAdoptionArt = 'VM' then
+    begin
+      DataModule2.tblAdoptionenAv.AsInteger := FAdoptionVater;
+      DataModule2.tblAdoptionenAm.AsInteger := nummer;
+    end;
+    DataModule2.tblAdoptionen.Post;
+  except
+    if DataModule2.tblAdoptionen.State in [dsEdit, dsInsert] then
+      DataModule2.tblAdoptionen.Cancel;
+    if DataModule2.tblPersonen.Active and
+       (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) and
+       (DataModule2.tblPersonen.State in [dsEdit, dsInsert]) then
+    begin
+      FAdoptionSetztText := True;
+      try
+        DataModule2.tblPersonenKistat.AsString := FAdoptionAlt;
+      finally
+        FAdoptionSetztText := False;
+      end;
+    end;
+    AdoptionAbbrechen;
+    raise;
   end;
-  if BearbeitenFrame.dbcKistat.Text = 'V' then
-    DataModule2.tblAdoptionenAv.AsInteger := nummer;
-  if BearbeitenFrame.dbcKistat.Text = 'M' then
-    DataModule2.tblAdoptionenAm.AsInteger := nummer;
-  DataModule2.tblAdoptionen.Post;
-  BearbeitenFrame.dbgPersonen.Visible := False;
-  BearbeitenFrame.lblWert81.Visible := False;
+  FAdoptionAlt := BearbeitenFrame.dbcKistat.Text;
+  FAdoptionArt := '';
+  FAdoptionVater := 0;
+  BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+  eltanz;
   BearbeitenFrame.dbcKistat.SetFocus;
 end;
 
@@ -1784,55 +2389,193 @@ begin
 
 end;
 
-procedure TForm1.DBComboBox3Change(Sender: TObject);
+procedure TForm1.DBComboBox3Enter(Sender: TObject);
 begin
-  //006053EC: V/M-Wahl fuehrt eine SQL-Abfrage aus und zeigt die Treffer
-  //in DBGrid3 an. Der Text der ersten SQL-Zeile ist im Listing
-  //abgeschnitten; die Rekonstruktion setztgroebere Vollansicht um.
-  if Pos(BearbeitenFrame.dbcKistat.Text, 'VM') > 0 then
+  if (FAdoptionArt = '') and DataModule2.tblPersonen.Active then
   begin
-    qryWert1.SQL.Clear;
-    { Da der Original-SQL-Text im IDR-Listing abgeschnitten ist:
-      die Spaltenbeschreibung entsprechend der Spaltenbreiten }
-    qryWert1.SQL.Add('select nummer, name || " " || vornamen || " * " ||');
-    qryWert1.SQL.Add('gebjahr || ", + " || stjahr, name, vornamen, gebjahr');
-    qryWert1.SQL.Add('from awd');
-    if BearbeitenFrame.dbcKistat.Text = 'V' then
-    begin
-      qryWert1.SQL.Add('where geschlecht="m"');
-      BearbeitenFrame.lblWert81.Caption := 'Adoptiv-Vater';
+    FAdoptionAlt := BearbeitenFrame.dbcKistat.Text;
+    FAdoptionPerson := DataModule2.tblPersonenNummer.AsInteger;
+  end;
+end;
+
+procedure TForm1.AdoptionAbbrechen;
+begin
+  BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
+  if (FAdoptionArt <> '') and DataModule2.tblPersonen.Active and
+     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) then
+  begin
+    FAdoptionSetztText := True;
+    try
+      BearbeitenFrame.dbcKistat.Text := FAdoptionAlt;
+      FAdoptionAbgebrochen := True;
+    finally
+      FAdoptionSetztText := False;
     end;
-    if BearbeitenFrame.dbcKistat.Text = 'M' then
-    begin
-      qryWert1.SQL.Add('where geschlecht="w"');
-      BearbeitenFrame.lblWert81.Caption := 'Adoptiv-Mutter';
+  end;
+  FAdoptionArt := '';
+  FAdoptionVater := 0;
+  BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+end;
+
+procedure TForm1.LadeAdoptiveltern(AuswahlBehalten: Boolean);
+var
+  Ehen: TQuery;
+  Auswahl: Integer;
+begin
+  Auswahl := 0;
+  if AuswahlBehalten and DataModule2.cdsAdoptiveltern.Active and
+     not DataModule2.cdsAdoptiveltern.IsEmpty then
+    Auswahl := DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
+  DataModule2.qryAdoptiveltern.Close;
+  DataModule2.qryAdoptiveltern.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+  DataModule2.qryAdoptiveltern.SQL.Clear;
+  DataModule2.qryAdoptiveltern.SQL.Add(
+    'select nummer, vater, mutter, name, vornamen, gebjahr, stjahr from awd');
+  DataModule2.qryAdoptiveltern.SQL.Add('order by name,vornamen,gebjahr,nummer');
+  Ehen := TQuery.Create(nil);
+  try
+    Ehen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Ehen.SQL.Text := 'select nummer, epnum from mrg';
+    DataModule2.qryAdoptiveltern.Open;
+    Ehen.Open;
+    DataModule2.dscAdoptiveltern.DataSet := nil;
+    BaueAdoptionKandidaten(DataModule2.qryAdoptiveltern, Ehen,
+      DataModule2.cdsAdoptiveltern, FAdoptionPerson,
+      DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger,
+      DataModule2.tblPersonenTaufpat.AsString,
+      BearbeitenFrame.chkAdoptionZeitfilter.Checked);
+  finally
+    Ehen.Free;
+    DataModule2.qryAdoptiveltern.Close;
+  end;
+  if Auswahl > 0 then
+    DataModule2.cdsAdoptiveltern.Locate('Nummer', Auswahl, []);
+  DataModule2.dscAdoptiveltern.DataSet := DataModule2.cdsAdoptiveltern;
+end;
+
+procedure TForm1.AdoptionZeitfilterClick(Sender: TObject);
+var
+  AlterCursor: TCursor;
+begin
+  if FAdoptionFilterSetzen or (FAdoptionArt = '') then Exit;
+  if not DataModule2.tblPersonen.Active or
+     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson) then
+  begin
+    AdoptionAbbrechen;
+    Exit;
+  end;
+  AlterCursor := Screen.Cursor;
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      LadeAdoptiveltern(True);
+    except
+      AdoptionAbbrechen;
+      raise;
     end;
-    qryWert1.SQL.Add('order by name,vornamen,gebjahr');
-    dscPersonen.DataSet := qryWert1;
-    qryWert1.Open;
-    BearbeitenFrame.dbgPersonen.DataSource := dscPersonen;
-    BearbeitenFrame.lblWert81.Visible := True;
-    BearbeitenFrame.dbgPersonen.Columns[0].Width := 60;
-    BearbeitenFrame.dbgPersonen.Columns[1].Width := 272;
-    BearbeitenFrame.dbgPersonen.Columns[2].Width := 0;
-    BearbeitenFrame.dbgPersonen.Columns[3].Width := 0;
-    BearbeitenFrame.dbgPersonen.Columns[4].Width := 0;
-    BearbeitenFrame.dbgPersonen.Show;
-    BearbeitenFrame.dbcKistat.SetFocus;
-    DataModule2.tblPersonen.Edit;
+  finally
+    Screen.Cursor := AlterCursor;
+  end;
+end;
+
+procedure TForm1.AdoptivelternAnzeigen(const AArt: string);
+begin
+  LadeAdoptiveltern(False);
+  if AArt = 'V' then
+    BearbeitenFrame.lblWert81.Caption := 'Adoptiv-Vater';
+  if AArt = 'M' then
+    BearbeitenFrame.lblWert81.Caption := 'Adoptiv-Mutter';
+  BearbeitenFrame.dbgPersonen.DataSource := DataModule2.dscAdoptiveltern;
+  BearbeitenFrame.dbgPersonen.Columns.Clear;
+  with BearbeitenFrame.dbgPersonen.Columns.Add do
+  begin
+    FieldName := 'Nummer';
+    Width := 48;
+  end;
+  with BearbeitenFrame.dbgPersonen.Columns.Add do
+  begin
+    FieldName := 'Person';
+    Width := 153;
+  end;
+  with BearbeitenFrame.dbgPersonen.Columns.Add do
+  begin
+    FieldName := 'Beziehung';
+    Width := 95;
+  end;
+  BearbeitenFrame.pnlAdoptiveltern.Show;
+  BearbeitenFrame.pnlAdoptiveltern.BringToFront;
+  BearbeitenFrame.dbcKistat.SetFocus;
+end;
+
+procedure TForm1.DBComboBox3Change(Sender: TObject);
+var
+  Art: string;
+begin
+  if FAdoptionSetztText then Exit;
+  FAdoptionAbgebrochen := False;
+  if (FAdoptionArt <> '') and
+     (not DataModule2.tblPersonen.Active or
+      (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson)) then
+  begin
+    FAdoptionArt := '';
+    FAdoptionVater := 0;
+    BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
+    BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+  end;
+  Art := UpperCase(BearbeitenFrame.dbcKistat.Text);
+  if (Art <> 'V') and (Art <> 'M') and (Art <> 'VM') then
+  begin
+    FAdoptionArt := '';
+    FAdoptionVater := 0;
+    BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
+    BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+    Exit;
+  end;
+  if not BearbeitenFrame.dbcKistat.Focused or
+     not DataModule2.tblPersonen.Active or
+     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson) or
+     (FAdoptionPerson <= 0) then Exit;
+  FAdoptionFilterSetzen := True;
+  try
+    BearbeitenFrame.chkAdoptionZeitfilter.Checked := True;
+  finally
+    FAdoptionFilterSetzen := False;
+  end;
+  FAdoptionArt := Art;
+  FAdoptionVater := 0;
+  BearbeitenFrame.dbcKistat.AuswahlAusstehend := True;
+  try
+    if Art = 'M' then
+      AdoptivelternAnzeigen('M')
+    else
+      AdoptivelternAnzeigen('V');
+  except
+    AdoptionAbbrechen;
+    raise;
   end;
 end;
 
 procedure TForm1.DBComboBox3Exit(Sender: TObject);
 begin
+  if (FAdoptionArt <> '') and DataModule2.tblPersonen.Active and
+     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) and
+     (DataModule2.tblPersonen.State in [dsEdit, dsInsert]) then
+    Exit;
   { The entry of the list is removed when the field is left empty. }
-  if BearbeitenFrame.dbcKistat.Text = '' then
+  if (BearbeitenFrame.dbcKistat.Text = '') and (FAdoptionAlt <> '') and
+     not FAdoptionAbgebrochen and DataModule2.tblPersonen.Active and
+     (FAdoptionPerson > 0) and
+     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) then
   begin
     DataModule2.tblAdoptionen.Open;
     DataModule2.tblAdoptionen.IndexName := '';
     if DataModule2.tblAdoptionen.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
+    begin
       DataModule2.tblAdoptionen.Delete;
+      eltanz;
+    end;
   end;
+  FAdoptionAbgebrochen := False;
 end;
 
 
@@ -2591,26 +3334,18 @@ end;
 
 procedure TForm1.DBEdit40Exit(Sender: TObject);
 begin
-  { The gender of the person must be given. }
-  if DetailsFrame.dbeGeschlecht.Text = '' then
-  begin
-    if DataModule2.tblPersonenNummer.AsInteger > 0 then
-      ShowMessage('Bitte Geschlecht eingeben.');
-  end
-  else if Pos('mMwWxX', DetailsFrame.dbeGeschlecht.Text) = 0 then
+  if (DetailsFrame.dbeGeschlecht.Text <> '') and
+     ((Length(DetailsFrame.dbeGeschlecht.Text) <> 1) or
+      (Pos(UpperCase(DetailsFrame.dbeGeschlecht.Text), 'MWDX') = 0)) then
     ShowMessage('Geschlecht: ' + DetailsFrame.dbeGeschlecht.Text + '  Okay ?');
 end;
 
 
 procedure TForm1.DBEdit7Exit(Sender: TObject);
 begin
-  { The gender of the person must be given. }
-  if BearbeitenFrame.dbeGeschlecht.Text = '' then
-  begin
-    if DataModule2.tblPersonenNummer.AsInteger > 0 then
-      ShowMessage('Bitte Geschlecht eingeben.');
-  end
-  else if Pos('mMwWxX', BearbeitenFrame.dbeGeschlecht.Text) = 0 then
+  if (BearbeitenFrame.dbeGeschlecht.Text <> '') and
+     ((Length(BearbeitenFrame.dbeGeschlecht.Text) <> 1) or
+      (Pos(UpperCase(BearbeitenFrame.dbeGeschlecht.Text), 'MWDX') = 0)) then
     ShowMessage('Geschlecht: ' + BearbeitenFrame.dbeGeschlecht.Text + '  Okay ?');
 end;
 
@@ -4101,6 +4836,20 @@ begin
   DBGrid2DblClick(SucheFrame.grdSuchtreffer);
 end;
 
+procedure TForm1.SucheAbbrechen;
+begin
+  gIntWert110 := 0;
+  gIntWert111 := 0;
+  if gModus = 'Verw' then gModus := '';
+  pagWert1.ActivePage := tabBearbeiten;
+  anzeigen;
+end;
+
+procedure TForm1.SuchfilterOeffnen;
+begin
+  Form3.ShowModal;
+end;
+
 procedure TForm1.MeldeEheTitel(const AName, AVorname: AnsiString);
 begin
   { Der Host meldet nur die Rohdaten; Titelregel und Label liegen im VM/View. }
@@ -4157,6 +4906,8 @@ begin
   BearbeitenFrame.dbeHausname.OnExit := DBEdit6Exit;
   BearbeitenFrame.edtName.OnDblClick := Edit1DblClick;
   BearbeitenFrame.edtVorname.OnDblClick := Edit2DblClick;
+  BearbeitenFrame.edtAdoptivVater.OnDblClick := AdoptivelternDblClick;
+  BearbeitenFrame.edtAdoptivMutter.OnDblClick := AdoptivelternDblClick;
   BearbeitenFrame.dbeGeschlecht.OnExit := DBEdit7Exit;
   BearbeitenFrame.dbeGebtag.OnChange := DBEdit8Change;
   BearbeitenFrame.dbeGebtag.OnExit := DBEdit8Exit;
@@ -4177,9 +4928,12 @@ begin
   BearbeitenFrame.updWert1.OnClick := UpDown1Click;
   BearbeitenFrame.dbeNummer.OnChange := DBEdit69Change;
   BearbeitenFrame.dbgPersonen.OnDblClick := DBGrid3DblClick;
-  BearbeitenFrame.dbgPersonen.OnExit := DBGrid3Exit;
+  BearbeitenFrame.pnlAdoptiveltern.OnExit := DBGrid3Exit;
   BearbeitenFrame.dbgPersonen.OnKeyDown := DBGrid3KeyDown;
+  BearbeitenFrame.chkAdoptionZeitfilter.OnKeyDown := DBGrid3KeyDown;
+  BearbeitenFrame.chkAdoptionZeitfilter.OnClick := AdoptionZeitfilterClick;
   BearbeitenFrame.dbcKistat.OnChange := DBComboBox3Change;
+  BearbeitenFrame.dbcKistat.OnEnter := DBComboBox3Enter;
   BearbeitenFrame.dbcKistat.OnExit := DBComboBox3Exit;
   BearbeitenFrame.cmbWert4.OnDblClick := ComboBox4DblClick;
   BearbeitenFrame.cmbWert4.OnExit := ComboBox4Exit;
@@ -4199,7 +4953,6 @@ begin
   DetailsFrame.dbeTaufjahr.OnExit := DBEdit47Exit;
   DetailsFrame.dbeGebjahr.OnExit := DBEdit44Exit;
   DetailsFrame.dbeGeschlecht.OnExit := DBEdit40Exit;
-  DetailsFrame.dbcReligion.OnExit := DBComboBox7Exit;
   DetailsFrame.edtWert6.OnExit := Edit6Exit;
   DetailsFrame.edtWert10.OnExit := Edit10Exit;
   DetailsFrame.edtWert13.OnExit := Edit13Exit;
@@ -4291,26 +5044,8 @@ end;
 
 procedure TForm1.mnuKindeinf252genPopup(Sender: TObject);
 begin
-  { The entries of the menu are only enabled when a person is worked on
-    and a person is marked in the list of the children. }
-  mnuKindeinf252gen.Items[0].Enabled := False;
-  mnuKindeinf252gen.Items[1].Enabled := False;
-  if DataModule2.tblPersonenNummer.AsInteger > 0 then
-  begin
-    mnuKindeinf252gen.Items[0].Enabled := True;
-    mnuKindeinf252gen.Items[1].Enabled := False;
-    if Trim(BearbeitenFrame.grdKinder.Cells[1, 0]) <> '' then
-      mnuKindeinf252gen.Items[1].Enabled := True;
-  end;
+  AktualisiereFamilienmenues;
 end;
-
-procedure TForm1.DBComboBox7Exit(Sender: TObject);
-begin
-  { The religion is taken over into the record of the person. }
-  if DetailsFrame.dbcReligion.Text <> '' then
-    DataModule2.tblPersonenReligion.AsString := DetailsFrame.dbcReligion.Text;
-end;
-
 
 procedure TForm1.ComboBox5Exit(Sender: TObject);
 var
@@ -6552,6 +7287,19 @@ var
   markiert: Integer;
   geschlecht: string[1];
 begin
+  if FFamilienVerknuepfung <> fvKeine then
+  begin
+    try
+      VerknuepfeFamilienperson(DataModule2.tblPersonen6Nummer.AsInteger);
+      FFamilienVerknuepfung := fvKeine;
+      pagWert1.ActivePage := tabBearbeiten;
+      anzeigen;
+    except
+      on E: Exception do
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+    end;
+    Exit;
+  end;
   { A person that is marked in the list is taken over into a connection
     or into the parents of the person. }
   if gModus = 'Verw' then
@@ -6648,27 +7396,34 @@ end;
 procedure TForm1.Kinderentfernen1Click(Sender: TObject);
 var
   kindNummer: Integer;
+  Personen: TTable;
 begin
   { The child that is marked in the list is not a child of the person
     any more: its father and its mother are set to zero. }
   if not BearbeitenFrame.KinderSprungdaten.Nummer(
     BearbeitenFrame.grdKinder.Row, kindNummer) then Exit;
+  if kbAdoptiert in BearbeitenFrame.KindBeziehungen.Beziehungen(
+    BearbeitenFrame.grdKinder.Row) then Exit;
   if MessageDlg('als Kind entfernen ?' + #10 + #13 +
                 BearbeitenFrame.grdKinder.Cells[2, BearbeitenFrame.grdKinder.Row],
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
-    DataModule2.tblPersonen4.First;
-    while not DataModule2.tblPersonen4.Eof do
-    begin
-      if kindNummer = DataModule2.tblPersonen4Nummer.AsInteger then
+    Personen := TTable.Create(nil);
+    try
+      Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+      Personen.TableName := DataModule2.tblPersonen.TableName;
+      Personen.Open;
+      if Personen.FindKey([kindNummer]) then
       begin
-        DataModule2.tblPersonen4.Edit;
-        DataModule2.tblPersonen4Vater.AsInteger := 0;
-        DataModule2.tblPersonen4Mutter.AsInteger := 0;
-        DataModule2.tblPersonen4.Post;
+        Personen.Edit;
+        Personen.FieldByName('Vater').AsInteger := 0;
+        Personen.FieldByName('Mutter').AsInteger := 0;
+        Personen.Post;
       end;
-      DataModule2.tblPersonen4.Next;
+    finally
+      Personen.Free;
     end;
+    if DataModule2.tblPersonen4.Active then DataModule2.tblPersonen4.Refresh;
   end;
   anzeigen;
 end;
@@ -7211,6 +7966,186 @@ begin
     ShowMessage(m);
 end;
 
+procedure TForm1.ErgaenzeWeitereKinder(const AEhen: array of Integer);
+var
+  Personen: TTable;
+  Person, Nummer, I, Zeile, Andere: Integer;
+  Vorhanden: Boolean;
+  S, Elternfeld: string;
+begin
+  FZusatzKinder := False;
+  Person := DataModule2.tblPersonenNummer.AsInteger;
+  if Person <= 0 then Exit;
+  Personen := TTable.Create(nil);
+  try
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    if DataModule2.tblPersonen4.Filtered then
+    begin
+      Personen.Filter := DataModule2.tblPersonen4.Filter;
+      Personen.Filtered := True;
+    end;
+    Personen.Open;
+    if UpperCase(Trim(DataModule2.tblPersonenGeschlecht.AsString)) = 'M' then
+    begin
+      Personen.IndexName := 'mut';
+      Elternfeld := 'Mutter';
+    end
+    else
+    begin
+      Personen.IndexName := 'vat';
+      Elternfeld := 'Vater';
+    end;
+    if not Personen.FindKey([Person]) then Exit;
+    while not Personen.Eof and (Personen.FieldByName(Elternfeld).AsInteger = Person) do
+    begin
+      Nummer := Personen.FieldByName('Nummer').AsInteger;
+      if (Nummer > 0) and (Nummer <> Person) and
+         ((Personen.FieldByName('Mutter').AsInteger = Person) or
+          (Personen.FieldByName('Vater').AsInteger = Person)) then
+      begin
+        Vorhanden := False;
+        for I := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
+          if BearbeitenFrame.KinderSprungdaten.Nummer(I, Zeile) and
+             (Zeile = Nummer) then
+          begin
+            Vorhanden := True;
+            Break;
+          end;
+        if not Vorhanden then
+        begin
+          if BearbeitenFrame.KinderSprungdaten.Nummer(0, Zeile) then
+          begin
+            Zeile := BearbeitenFrame.grdKinder.RowCount;
+            BearbeitenFrame.grdKinder.RowCount := Zeile + 1;
+          end
+          else Zeile := 0;
+          BearbeitenFrame.KinderSprungdaten.Setze(Zeile, Nummer);
+          BearbeitenFrame.KindBeziehungen.Setze(Zeile, [kbBiologisch]);
+          BearbeitenFrame.grdKinder.Cells[1, Zeile] := Format('%6s', [IntToStr(Nummer)]);
+          BearbeitenFrame.grdKinder.Cells[2, Zeile] :=
+            Personen.FieldByName('Name').AsString + ' ' + Personen.FieldByName('Vornamen').AsString;
+          if Trim(Personen.FieldByName('Gebjahr').AsString) <> '' then
+            BearbeitenFrame.grdKinder.Cells[3, Zeile] := '* ' + Personen.FieldByName('Gebjahr').AsString
+          else if Trim(Personen.FieldByName('Taufjahr').AsString) <> '' then
+            BearbeitenFrame.grdKinder.Cells[3, Zeile] := '~ ' + Personen.FieldByName('Taufjahr').AsString;
+          if Trim(Personen.FieldByName('Stjahr').AsString) <> '' then
+            BearbeitenFrame.grdKinder.Cells[4, Zeile] := '+ ' + Personen.FieldByName('Stjahr').AsString
+          else if Trim(Personen.FieldByName('Begjahr').AsString) <> '' then
+            BearbeitenFrame.grdKinder.Cells[4, Zeile] := '# ' + Personen.FieldByName('Begjahr').AsString;
+          if Personen.FieldByName('Mutter').AsInteger = Person then
+            Andere := Personen.FieldByName('Vater').AsInteger
+          else
+            Andere := Personen.FieldByName('Mutter').AsInteger;
+          for I := 0 to High(AEhen) do
+            if (Andere > 0) and (AEhen[I] = Andere) then
+            begin
+              roem(I + 1, S);
+              BearbeitenFrame.grdKinder.Cells[5, Zeile] := '   ' + S;
+              Break;
+            end;
+          FZusatzKinder := True;
+        end;
+      end;
+      Personen.Next;
+    end;
+  finally
+    Personen.Free;
+  end;
+end;
+
+procedure TForm1.ErgaenzeAdoptivkinder;
+var
+  Adoptiv, Personen: TTable;
+  Nummer, Person, Zeile, I, Vorhanden: Integer;
+  HatAdoptiv: Boolean;
+begin
+  HatAdoptiv := False;
+  Adoptiv := TTable.Create(nil);
+  Personen := TTable.Create(nil);
+  try
+    Adoptiv.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Adoptiv.TableName := DataModule2.tblAdoptionen.TableName;
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    if DataModule2.tblPersonen4.Filtered then
+    begin
+      Personen.Filter := DataModule2.tblPersonen4.Filter;
+      Personen.Filtered := True;
+    end;
+    Adoptiv.Open;
+    Personen.Open;
+    Person := DataModule2.tblPersonenNummer.AsInteger;
+    Adoptiv.First;
+    while not Adoptiv.Eof do
+    begin
+      if (Person > 0) and
+         ((Adoptiv.FieldByName('Av').AsInteger = Person) or
+          (Adoptiv.FieldByName('Am').AsInteger = Person)) then
+      begin
+        Nummer := Adoptiv.FieldByName('Nummer').AsInteger;
+        if (Nummer > 0) and (Nummer <> Person) and Personen.FindKey([Nummer]) then
+        begin
+          Vorhanden := -1;
+          for I := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
+            if BearbeitenFrame.KinderSprungdaten.Nummer(I, Zeile) and
+               (Zeile = Nummer) then
+            begin
+              Vorhanden := I;
+              Break;
+            end;
+          if Vorhanden < 0 then
+          begin
+            if BearbeitenFrame.KinderSprungdaten.Nummer(0, Zeile) then
+            begin
+              Vorhanden := BearbeitenFrame.grdKinder.RowCount;
+              BearbeitenFrame.grdKinder.RowCount := Vorhanden + 1;
+            end
+            else Vorhanden := 0;
+            BearbeitenFrame.KinderSprungdaten.Setze(Vorhanden, Nummer);
+            BearbeitenFrame.grdKinder.Cells[1, Vorhanden] := Format('%6s', [IntToStr(Nummer)]);
+            BearbeitenFrame.grdKinder.Cells[2, Vorhanden] :=
+              Personen.FieldByName('Name').AsString + ' ' + Personen.FieldByName('Vornamen').AsString;
+            if Trim(Personen.FieldByName('Gebjahr').AsString) <> '' then
+              BearbeitenFrame.grdKinder.Cells[3, Vorhanden] := '* ' + Personen.FieldByName('Gebjahr').AsString
+            else if Trim(Personen.FieldByName('Taufjahr').AsString) <> '' then
+              BearbeitenFrame.grdKinder.Cells[3, Vorhanden] := '~ ' + Personen.FieldByName('Taufjahr').AsString;
+            if Trim(Personen.FieldByName('Stjahr').AsString) <> '' then
+              BearbeitenFrame.grdKinder.Cells[4, Vorhanden] := '+ ' + Personen.FieldByName('Stjahr').AsString
+            else if Trim(Personen.FieldByName('Begjahr').AsString) <> '' then
+              BearbeitenFrame.grdKinder.Cells[4, Vorhanden] := '# ' + Personen.FieldByName('Begjahr').AsString;
+          end;
+          BearbeitenFrame.KindBeziehungen.Setze(Vorhanden,
+            BearbeitenFrame.KindBeziehungen.Beziehungen(Vorhanden) + [kbAdoptiert]);
+          BearbeitenFrame.grdKinder.Cells[0, Vorhanden] := 'A';
+          HatAdoptiv := True;
+        end;
+      end;
+      Adoptiv.Next;
+    end;
+    if BearbeitenFrame.KinderSprungdaten.Nummer(0, Nummer) then
+    begin
+      if BearbeitenFrame.grdKinder.RowCount = 1 then
+        BearbeitenFrame.lblWert7.Caption := '1 Kind'
+      else
+        BearbeitenFrame.lblWert7.Caption := IntToStr(BearbeitenFrame.grdKinder.RowCount) + ' Kinder';
+    end;
+    if HatAdoptiv then
+    begin
+      BearbeitenFrame.grdKinder.ColWidths[0] := 16;
+    end
+    else
+      BearbeitenFrame.grdKinder.ColWidths[0] := 9;
+    if HatAdoptiv or FZusatzKinder then
+      BearbeitenFrame.grdKinder.Options := BearbeitenFrame.grdKinder.Options - [goRowMoving]
+    else
+      BearbeitenFrame.grdKinder.Options := BearbeitenFrame.grdKinder.Options + [goRowMoving];
+  finally
+    Personen.Free;
+    Adoptiv.Free;
+  end;
+end;
+
 procedure TForm1.kinderanz;
 var
   anzahl, anzahlEhen, i, j, spalte, zeile: Integer;
@@ -7222,6 +8157,8 @@ begin
     Label7. The number of the marriage of the parents is shown as a Roman
     numeral in the last column. }
   BearbeitenFrame.KinderSprungdaten.Leeren;
+  BearbeitenFrame.KindBeziehungen.Leeren;
+  FZusatzKinder := False;
   anzahl := DataModule2.tblPersonen.RecordCount;
   if anzahl < 2 then
   begin
@@ -7257,7 +8194,7 @@ begin
     geschlecht := UpperCase(DataModule2.tblPersonenGeschlecht.AsString);
     if geschlecht = 'M' then
       DataModule2.tblPersonen4.IndexFieldNames := 'Vater;indj'
-    else if geschlecht = 'W' then
+    else
       DataModule2.tblPersonen4.IndexFieldNames := 'Mutter;indj';
 
     anzahl := DataModule2.tblPersonen4.RecordCount;
@@ -7281,6 +8218,7 @@ begin
     while (i < anzahl) and not DataModule2.tblPersonen4.Eof do
     begin
       BearbeitenFrame.KinderSprungdaten.Setze(i, DataModule2.tblPersonen4Nummer.AsInteger);
+      BearbeitenFrame.KindBeziehungen.Setze(i, [kbBiologisch]);
       BearbeitenFrame.grdKinder.Cells[1, i] := Format('%6s', [IntToStr(DataModule2.tblPersonen4Nummer.AsInteger)]);
       BearbeitenFrame.grdKinder.Cells[2, i] := DataModule2.tblPersonen4Name.AsString + ' ' +
                                DataModule2.tblPersonen4Vornamen.AsString;
@@ -7322,21 +8260,38 @@ begin
       DataModule2.tblPersonen4.Next;
     end;
   end;
+  ErgaenzeWeitereKinder(ehen);
+  ErgaenzeAdoptivkinder;
 end;
 
 procedure TForm1.eltanz;
+var
+  Adoptiv: TTable;
+  Vater, Mutter, Oben, Unten: Integer;
+  ElterGeschlecht: string;
 begin
   { The parents of the person are shown: the father in Edit1, the mother
     in Edit2. The number of the person is written in front of the name,
     right aligned in six characters. }
   BearbeitenFrame.edtName.Text := '';
   BearbeitenFrame.edtVorname.Text := '';
+  BearbeitenFrame.edtAdoptivVater.Text := '';
+  BearbeitenFrame.edtAdoptivMutter.Text := '';
+  BearbeitenFrame.edtAdoptivVater.Visible := False;
+  BearbeitenFrame.edtAdoptivMutter.Visible := False;
+  BearbeitenFrame.edtName.Width := BearbeitenFrame.edtAdoptivVater.Left +
+    BearbeitenFrame.edtAdoptivVater.Width - BearbeitenFrame.edtName.Left;
+  BearbeitenFrame.edtVorname.Width := BearbeitenFrame.edtAdoptivMutter.Left +
+    BearbeitenFrame.edtAdoptivMutter.Width - BearbeitenFrame.edtVorname.Left;
   BearbeitenFrame.ElternSprungdaten.Leeren;
+  FNeutraleEltern := False;
   DataModule2.tblPersonen5.IndexName := '';
 
   { Model liest die Eltern, ViewModel baut die Zeile auf (Nr. rechtsbuendig). }
   if DataModule2.tblPersonen5.FindKey([DataModule2.tblPersonenVater.AsInteger]) then
   begin
+    ElterGeschlecht := UpperCase(Trim(DataModule2.tblPersonen5Geschlecht.AsString));
+    if ElterGeschlecht = 'D' then FNeutraleEltern := True;
     BearbeitenFrame.ElternSprungdaten.Setze(0, DataModule2.tblPersonen5Nummer.AsInteger);
     BearbeitenFrame.edtName.Text := TAnzeigeViewModel.ElternZeile(
       DataModule2.tblPersonen5Nummer.AsInteger, DataModule2.tblPersonen5Name.AsString,
@@ -7345,10 +8300,100 @@ begin
 
   if DataModule2.tblPersonen5.FindKey([DataModule2.tblPersonenMutter.AsInteger]) then
   begin
+    ElterGeschlecht := UpperCase(Trim(DataModule2.tblPersonen5Geschlecht.AsString));
+    if ElterGeschlecht = 'D' then FNeutraleEltern := True;
     BearbeitenFrame.ElternSprungdaten.Setze(1, DataModule2.tblPersonen5Nummer.AsInteger);
     BearbeitenFrame.edtVorname.Text := TAnzeigeViewModel.ElternZeile(
       DataModule2.tblPersonen5Nummer.AsInteger, DataModule2.tblPersonen5Name.AsString,
       DataModule2.tblPersonen5Vornamen.AsString);
+  end;
+  Oben := BearbeitenFrame.edtName.Top;
+  Unten := BearbeitenFrame.edtVorname.Top;
+  if Oben > Unten then
+  begin
+    Oben := BearbeitenFrame.edtVorname.Top;
+    Unten := BearbeitenFrame.edtName.Top;
+  end;
+  if FNeutraleEltern then
+  begin
+    BearbeitenFrame.lblMutter.Caption := 'Bezugsperson 1';
+    BearbeitenFrame.lblVater.Caption := 'Bezugsperson 2';
+    BearbeitenFrame.edtVorname.Top := Oben;
+    BearbeitenFrame.edtName.Top := Unten;
+  end
+  else
+  begin
+    BearbeitenFrame.lblMutter.Caption := 'Mutter';
+    BearbeitenFrame.lblVater.Caption := 'Vater';
+    BearbeitenFrame.edtName.Top := Oben;
+    BearbeitenFrame.edtVorname.Top := Unten;
+  end;
+  BearbeitenFrame.edtAdoptivVater.Top := BearbeitenFrame.edtName.Top;
+  BearbeitenFrame.edtAdoptivMutter.Top := BearbeitenFrame.edtVorname.Top;
+  BearbeitenFrame.lblVater.Top := BearbeitenFrame.edtName.Top + 3;
+  BearbeitenFrame.lblMutter.Top := BearbeitenFrame.edtVorname.Top + 3;
+  BearbeitenFrame.lblVater.Left := BearbeitenFrame.edtName.Left - BearbeitenFrame.lblVater.Width - 8;
+  BearbeitenFrame.lblMutter.Left := BearbeitenFrame.edtVorname.Left - BearbeitenFrame.lblMutter.Width - 8;
+  Adoptiv := TTable.Create(nil);
+  try
+    Adoptiv.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Adoptiv.TableName := DataModule2.tblAdoptionen.TableName;
+    Adoptiv.Open;
+    Vater := 0;
+    Mutter := 0;
+    if Adoptiv.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
+    begin
+      Vater := Adoptiv.FieldByName('Av').AsInteger;
+      Mutter := Adoptiv.FieldByName('Am').AsInteger;
+    end;
+    if Vater > 0 then
+    begin
+      BearbeitenFrame.edtName.Width := BearbeitenFrame.edtAdoptivVater.Left -
+        BearbeitenFrame.edtName.Left - 4;
+      BearbeitenFrame.edtAdoptivVater.Visible := True;
+      if DataModule2.tblPersonen5.FindKey([Vater]) then
+      begin
+        BearbeitenFrame.ElternSprungdaten.Setze(2, Vater);
+        BearbeitenFrame.edtAdoptivVater.Text := 'A: ' + TAnzeigeViewModel.ElternZeile(
+          Vater, DataModule2.tblPersonen5Name.AsString, DataModule2.tblPersonen5Vornamen.AsString);
+      end
+      else
+        BearbeitenFrame.edtAdoptivVater.Text := 'A: ' + IntToStr(Vater) + ' ?';
+      BearbeitenFrame.edtAdoptivVater.Hint := 'Adoptivvater: ' +
+        BearbeitenFrame.edtAdoptivVater.Text;
+    end;
+    if Mutter > 0 then
+    begin
+      BearbeitenFrame.edtVorname.Width := BearbeitenFrame.edtAdoptivMutter.Left -
+        BearbeitenFrame.edtVorname.Left - 4;
+      BearbeitenFrame.edtAdoptivMutter.Visible := True;
+      if DataModule2.tblPersonen5.FindKey([Mutter]) then
+      begin
+        BearbeitenFrame.ElternSprungdaten.Setze(3, Mutter);
+        BearbeitenFrame.edtAdoptivMutter.Text := 'A: ' + TAnzeigeViewModel.ElternZeile(
+          Mutter, DataModule2.tblPersonen5Name.AsString, DataModule2.tblPersonen5Vornamen.AsString);
+      end
+      else
+        BearbeitenFrame.edtAdoptivMutter.Text := 'A: ' + IntToStr(Mutter) + ' ?';
+      BearbeitenFrame.edtAdoptivMutter.Hint := 'Adoptivmutter: ' +
+        BearbeitenFrame.edtAdoptivMutter.Text;
+    end;
+  finally
+    Adoptiv.Free;
+  end;
+end;
+
+procedure TForm1.AdoptivelternDblClick(Sender: TObject);
+var
+  Nummer, Index: Integer;
+begin
+  if Sender = BearbeitenFrame.edtAdoptivVater then Index := 2
+  else if Sender = BearbeitenFrame.edtAdoptivMutter then Index := 3
+  else Exit;
+  if BearbeitenFrame.ElternSprungdaten.Nummer(Index, Nummer) then
+  begin
+    DataModule2.tblPersonen.IndexName := '';
+    if DataModule2.tblPersonen.FindKey([Nummer]) then anzeigen;
   end;
 end;
 
@@ -8018,6 +9063,7 @@ begin
 
   BearbeitenFrame.VerbindungsSprungdaten.Leeren;
   BearbeitenFrame.KinderSprungdaten.Leeren;
+  BearbeitenFrame.KindBeziehungen.Leeren;
   BearbeitenFrame.ElternSprungdaten.Leeren;
   SetLength(leereEheZeilen, 0);
   MeldeEheZeilen(leereEheZeilen);
@@ -8681,8 +9727,7 @@ begin
   DataModule2.tblOrte.Open;
   DataModule2.tblOrte.First;
 
-  BearbeitenFrame.dbgPersonen.Visible := False;
-  BearbeitenFrame.lblWert81.Visible := False;
+  BearbeitenFrame.pnlAdoptiveltern.Visible := False;
 
   anzeigen;
 
@@ -8880,14 +9925,7 @@ begin
   { The pictures of the person are taken from the tables of the places
     and of the titles. }
   DataModule2.tblPersonen4.Open;
-  if DataModule2.tblEhen.RecordCount = 0 then
-    mnuVerbindungeinf252gen.Items[1].Enabled := False
-  else
-    mnuVerbindungeinf252gen.Items[1].Enabled := True;
-  if DataModule2.tblPersonen4.RecordCount = 0 then
-    mnuKindeinf252gen.Items[1].Enabled := False
-  else
-    mnuKindeinf252gen.Items[1].Enabled := True;
+  AktualisiereFamilienmenues;
 
   { A comment of the person is marked with a "T". }
   BearbeitenFrame.lblWert20.Caption := TAnzeigeViewModel.KommentarMarker(
@@ -9005,6 +10043,117 @@ begin
   ZeigeWochentage;
   ZeigePersonenalter;
   FinalisierePersonenanzeige;
+end;
+
+function TForm1.RegisterSeite(AZiffer: Word): TTabSheet;
+begin
+  Result := nil;
+  case AZiffer of
+    Ord('1'): Result := tabAuswahl;
+    Ord('2'): Result := tabBearbeiten;
+    Ord('3'): Result := tabDetails;
+    Ord('4'): Result := tabEhenua;
+    Ord('5'): Result := tabGeschwister;
+    Ord('6'): Result := tabText;
+    Ord('7'): Result := tabAdresse;
+    Ord('8'): Result := tabBilder;
+  end;
+end;
+
+function TForm1.RegisterHinweis(ASeite: TTabSheet): string;
+begin
+  Result := '';
+  if ASeite = tabAuswahl then
+    Result := 'Alt+1: Personen suchen und ausw'#228'hlen.'
+  else if ASeite = tabBearbeiten then
+    Result := 'Alt+2: Person und Familienbeziehungen bearbeiten.'
+  else if ASeite = tabDetails then
+    Result := 'Alt+3: Weitere Angaben zur Person bearbeiten.'
+  else if ASeite = tabEhenua then
+    Result := 'Alt+4: Ehen, Partnerschaften und andere Verbindungen.'
+  else if ASeite = tabGeschwister then
+    Result := 'Alt+5: Geschwister der ausgew'#228'hlten Person.'
+  else if ASeite = tabText then
+    Result := 'Alt+6: Text zur ausgew'#228'hlten Person.'
+  else if ASeite = tabAdresse then
+    Result := 'Alt+7: Adresse und Kontaktdaten der Person.'
+  else if ASeite = tabBilder then
+    Result := 'Alt+8: Bilder der ausgew'#228'hlten Person.';
+end;
+
+procedure TForm1.FormShortCut(var Msg: TWMKey; var Handled: Boolean);
+var
+  Taste: Word;
+begin
+  if Handled or (Msg.CharCode = 0) then
+    Exit;
+  Taste := Msg.CharCode;
+  FormKeyDown(Self, Taste, KeyDataToShiftState(Msg.KeyData));
+  Handled := Taste = 0;
+end;
+
+procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+var
+  Seite, AlteSeite: TTabSheet;
+  AlterFokus: TWinControl;
+  DarfWechseln: Boolean;
+begin
+  if Shift <> [ssAlt] then
+    Exit;
+  Seite := RegisterSeite(Key);
+  if Seite = nil then
+    Exit;
+  Key := 0;
+  if not pagWert1.CanFocus or not Seite.Enabled or not Seite.TabVisible or
+    (Seite.PageControl <> pagWert1) or (pagWert1.ActivePage = Seite) then
+    Exit;
+  DarfWechseln := True;
+  if Assigned(pagWert1.OnChanging) then
+    pagWert1.OnChanging(pagWert1, DarfWechseln);
+  if not DarfWechseln then
+    Exit;
+  AlteSeite := pagWert1.ActivePage;
+  AlterFokus := ActiveControl;
+  pagWert1.ActivePage := Seite;
+  { Die Suchfeld-Exitroutine setzt den Fokus auf das Ergebnisraster. }
+  if (pagWert1.ActivePage = AlteSeite) and (AlteSeite = tabAuswahl) and
+    ((AlterFokus = AuswahlFrame.edtNameOderNummer) or
+     (AlterFokus = AuswahlFrame.edtVornamen)) and
+    (ActiveControl = AuswahlFrame.dbgPersonen) and pagWert1.CanFocus and
+    Seite.Enabled and Seite.TabVisible then
+    pagWert1.ActivePage := Seite;
+  if (pagWert1.ActivePage = Seite) and Assigned(pagWert1.OnChange) then
+    pagWert1.OnChange(pagWert1);
+end;
+
+procedure TForm1.pagWert1MouseMove(Sender: TObject; Shift: TShiftState;
+  X, Y: Integer);
+var
+  I, Treffer: Integer;
+  Hinweis: string;
+  Mausnachricht: TMessage;
+begin
+  Hinweis := '';
+  Treffer := pagWert1.IndexOfTabAt(X, Y);
+  if Treffer >= 0 then
+    for I := 0 to pagWert1.PageCount - 1 do
+      if pagWert1.Pages[I].TabVisible and
+        (pagWert1.Pages[I].TabIndex = Treffer) then
+      begin
+        Hinweis := RegisterHinweis(pagWert1.Pages[I]);
+        Break;
+      end;
+  if Hinweis = pagWert1.Hint then
+    Exit;
+  Application.CancelHint;
+  pagWert1.Hint := Hinweis;
+  if Hinweis <> '' then
+  begin
+    FillChar(Mausnachricht, SizeOf(Mausnachricht), 0);
+    Mausnachricht.Msg := WM_MOUSEMOVE;
+    Mausnachricht.LParam := MakeLParam(X, Y);
+    Application.HintMouseMessage(pagWert1, Mausnachricht);
+  end;
 end;
 
 procedure TForm1.FormKeyPress(Sender: TObject; var Key: Char);
@@ -10156,16 +11305,23 @@ begin
           begin
             if plan[i].PersonNummer = reservierteNummer then
             begin
+              DataModule2.tblPersonen.Edit;
               if plan[i].Elternfeld = pefVater then
                 DataModule2.tblPersonenVater.AsInteger := plan[i].Wert
               else
                 DataModule2.tblPersonenMutter.AsInteger := plan[i].Wert;
+              DataModule2.tblPersonen.Post;
             end
             else
             begin
               if not DataModule2.tblPersonen.FindKey([plan[i].PersonNummer]) then
                 raise Exception.Create('Person fuer Elternverweis nicht gefunden.');
               DataModule2.tblPersonen.Edit;
+              if ((plan[i].Elternfeld = pefVater) and
+                  (DataModule2.tblPersonenVater.AsInteger > 0)) or
+                 ((plan[i].Elternfeld = pefMutter) and
+                  (DataModule2.tblPersonenMutter.AsInteger > 0)) then
+                raise Exception.Create('Die Elternstelle ist bereits belegt und wird nicht ueberschrieben.');
               if plan[i].Elternfeld = pefVater then
                 DataModule2.tblPersonenVater.AsInteger := plan[i].Wert
               else
@@ -10196,14 +11352,14 @@ begin
     if DataModule2.tblPersonen.FindKey([ruecksprungNummer]) then
       anzeigen;
   except
-    if aufrufEigeneTransaktion and datenbank.InTransaction then
-      datenbank.Rollback;
-    gIntWert16 := alterNaechsteZaehler;
-    gIntWert120 := alterHoechstZaehler;
     if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
       DataModule2.tblPersonen.Cancel;
     if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
       DataModule2.tblEhen.Cancel;
+    if aufrufEigeneTransaktion and datenbank.InTransaction then
+      datenbank.Rollback;
+    gIntWert16 := alterNaechsteZaehler;
+    gIntWert120 := alterHoechstZaehler;
     DataModule2.tblEhen.MasterSource := nil;
     DataModule2.tblEhen.IndexName := alterTable5Index;
     DataModule2.tblEhen.MasterSource := alterTable5MasterSource;
@@ -11560,8 +12716,20 @@ var
 begin
   { The order of the children was changed: the new order is written into
     the index fields of the table. }
+  if FZusatzKinder then
+  begin
+    kinderanz;
+    Exit;
+  end;
+  for i := 0 to BearbeitenFrame.grdKinder.RowCount - 1 do
+    if kbAdoptiert in BearbeitenFrame.KindBeziehungen.Beziehungen(i) then
+    begin
+      kinderanz;
+      Exit;
+    end;
   if not BearbeitenFrame.KinderSprungdaten.Verschiebe(FromIndex, ToIndex) then
     Exit;
+  BearbeitenFrame.KindBeziehungen.Verschiebe(FromIndex, ToIndex);
   DataModule2.tblPersonen7.Open;
   DataModule2.tblPersonen7.First;
   DataModule2.tblPersonen7.IndexName := '';
@@ -12080,38 +13248,12 @@ end;
 
 procedure TForm1.mnuVatereinf252genPopup(Sender: TObject);
 begin
-  { The entries of the menu are only enabled when a person is selected and
-    when its name is known. }
-  mnuVatereinf252gen.Items[0].Enabled := False;
-  mnuVatereinf252gen.Items[1].Enabled := False;
-  if DataModule2.tblPersonenNummer.AsInteger > 0 then
-  begin
-    mnuVatereinf252gen.Items[0].Enabled := True;
-    mnuVatereinf252gen.Items[1].Enabled := False;
-    if Trim(BearbeitenFrame.edtName.Text) <> '' then
-    begin
-      mnuVatereinf252gen.Items[0].Enabled := False;
-      mnuVatereinf252gen.Items[1].Enabled := True;
-    end;
-  end;
+  AktualisiereFamilienmenues;
 end;
 
 procedure TForm1.mnuMuttereinf252genPopup(Sender: TObject);
 begin
-  { The entries of the menu are only enabled when a person is selected and
-    when the number of the mother is known. }
-  mnuMuttereinf252gen.Items[0].Enabled := False;
-  mnuMuttereinf252gen.Items[1].Enabled := False;
-  if DataModule2.tblPersonenNummer.AsInteger > 0 then
-  begin
-    mnuMuttereinf252gen.Items[0].Enabled := True;
-    mnuMuttereinf252gen.Items[1].Enabled := False;
-    if Trim(BearbeitenFrame.edtVorname.Text) <> '' then
-    begin
-      mnuMuttereinf252gen.Items[0].Enabled := False;
-      mnuMuttereinf252gen.Items[1].Enabled := True;
-    end;
-  end;
+  AktualisiereFamilienmenues;
 end;
 
 procedure TForm1.elem(art: AnsiString);
@@ -12266,9 +13408,13 @@ begin
 end;
 
 procedure TForm1.Vaterentfernen1Click(Sender: TObject);
+var
+  Bezeichnung: string;
 begin
   { The father of the person is not known any more. }
-  if MessageDlg(Copy(BearbeitenFrame.edtName.Text, 7, 32) + ' als Vater entfernen ?',
+  if FNeutraleEltern then Bezeichnung := 'Bezugsperson 2'
+  else Bezeichnung := 'Vater';
+  if MessageDlg(Copy(BearbeitenFrame.edtName.Text, 7, 32) + ' als ' + Bezeichnung + ' entfernen ?',
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     DataModule2.tblPersonen.Edit;
@@ -12279,9 +13425,13 @@ begin
 end;
 
 procedure TForm1.Mutterentfernen1Click(Sender: TObject);
+var
+  Bezeichnung: string;
 begin
   { The mother of the person is not known any more. }
-  if MessageDlg(Copy(BearbeitenFrame.edtVorname.Text, 7, 32) + ' als Mutter entfernen ?',
+  if FNeutraleEltern then Bezeichnung := 'Bezugsperson 1'
+  else Bezeichnung := 'Mutter';
+  if MessageDlg(Copy(BearbeitenFrame.edtVorname.Text, 7, 32) + ' als ' + Bezeichnung + ' entfernen ?',
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     DataModule2.tblPersonen.Edit;
@@ -12306,6 +13456,7 @@ begin
       begin
         if DataModule2.tblNummernReserveNum.AsInteger > 0 then
         begin
+          DataModule2.tblPersonen.Edit;
           DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
           DataModule2.tblNummernReserve.Delete;
           if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
@@ -12314,6 +13465,7 @@ begin
       end
       else
       begin
+        DataModule2.tblPersonen.Edit;
         DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
         Inc(gIntWert120);
       end;
@@ -12526,6 +13678,8 @@ begin
   { A person that has no number yet gets the number that is written in
     the field. If that number is already taken, the next free number is
     used. }
+  if DetailsFrame.PersonenEntwurfAktiv then
+    Exit;
   if DataModule2.tblPersonenNummer.AsInteger - 1 < 0 then
     if Trim(DetailsFrame.dbeVornamen.Text) <> '' then
     begin
@@ -12533,6 +13687,7 @@ begin
       if DataModule2.tblNummernReserve.RecordCount > 0 then
         if DataModule2.tblNummernReserveNum.AsInteger > 0 then
         begin
+          DataModule2.tblPersonen.Edit;
           DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
           DataModule2.tblNummernReserve.Delete;
           if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
@@ -12540,6 +13695,7 @@ begin
         end
         else
         begin
+          DataModule2.tblPersonen.Edit;
           DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
           Inc(gIntWert120);
         end;

@@ -341,19 +341,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblWert81: TLabel
-    Left = 464
-    Top = 58
-    Width = 45
-    Height = 15
-    Caption = 'Label81'
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-  end
   object edtWert7: TEdit
     Left = 200
     Top = 210
@@ -456,7 +443,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 341
     Width = 384
     Height = 173
-    Hint = 'Einf'#252'gen/entfernen mit rechter Maustaste'
+    Hint = 'A = adoptiert; Entfernen von A und Umsortieren erg'#228'nzter Zeilen gesperrt'
     TabStop = False
     ColCount = 6
     DefaultRowHeight = 20
@@ -554,12 +541,45 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 28
     Text = 'Edit2'
   end
-  object dbeGeschlecht: TDBEdit
+  object edtAdoptivVater: TEdit
+    Left = 360
+    Top = 4
+    Width = 158
+    Height = 20
+    Hint = 'Adoptivvater - Doppelklick zur Person'
+    AutoSize = False
+    ReadOnly = True
+    ParentShowHint = False
+    ShowHint = True
+    TabStop = False
+    Visible = False
+    TabOrder = 40
+  end
+  object edtAdoptivMutter: TEdit
+    Left = 360
+    Top = 28
+    Width = 157
+    Height = 20
+    Hint = 'Adoptivmutter - Doppelklick zur Person'
+    AutoSize = False
+    ReadOnly = True
+    ParentShowHint = False
+    ShowHint = True
+    TabStop = False
+    Visible = False
+    TabOrder = 41
+  end
+  object dbeGeschlecht: TGeschlechtComboBox
     Left = 80
     Top = 178
-    Width = 25
+    Width = 45
     Height = 23
     DataField = 'Geschlecht'
+    Items.Strings = (
+      ''
+      'm'
+      'w'
+      'd')
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -787,7 +807,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 34
     Visible = False
   end
-  object dbcReligion: TDBComboBox
+  object dbcReligion: TReligionComboBox
     Left = 201
     Top = 178
     Width = 46
@@ -831,26 +851,61 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 6
   end
-  object dbgPersonen: TDBGrid
+  object pnlAdoptiveltern: TPanel
     Left = 462
-    Top = 75
+    Top = 56
     Width = 320
-    Height = 208
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -13
-    Font.Name = 'Arial'
-    Font.Style = []
-    Options = [dgEditing, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
-    ParentFont = False
+    Height = 227
+    BevelOuter = bvNone
     TabOrder = 36
-    TitleFont.Charset = ANSI_CHARSET
-    TitleFont.Color = clWindowText
-    TitleFont.Height = -13
-    TitleFont.Name = 'Arial'
-    TitleFont.Style = [fsBold]
+    Visible = False
+    object lblWert81: TLabel
+      Left = 2
+      Top = 2
+      Width = 45
+      Height = 15
+      Caption = 'Label81'
+      Font.Charset = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+    end
+    object chkAdoptionZeitfilter: TCheckBox
+      Left = 112
+      Top = 0
+      Width = 205
+      Height = 19
+      Hint = 'Kandidaten lebten zwischen Geburt und 30. Geburtstag der Person; unklare Daten bleiben sichtbar'
+      Caption = 'Zeitfilter: Person 0-30 Jahre'
+      Checked = True
+      ParentShowHint = False
+      ShowHint = True
+      State = cbChecked
+      TabOrder = 0
+    end
+    object dbgPersonen: TDBGrid
+      Left = 0
+      Top = 19
+      Width = 320
+      Height = 208
+      Font.Charset = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      Options = [dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
+      ParentFont = False
+      TabOrder = 1
+      TitleFont.Charset = ANSI_CHARSET
+      TitleFont.Color = clWindowText
+      TitleFont.Height = -13
+      TitleFont.Name = 'Arial'
+      TitleFont.Style = [fsBold]
+    end
   end
-  object dbcKistat: TDBComboBox
+  object dbcKistat: TAdoptionComboBox
     Left = 394
     Top = 178
     Width = 57
@@ -865,7 +920,8 @@ object BearbeitenFrame: TBearbeitenFrame
     Items.Strings = (
       ''
       'V'
-      'M')
+      'M'
+      'VM')
     ParentFont = False
     TabOrder = 35
     TabStop = False

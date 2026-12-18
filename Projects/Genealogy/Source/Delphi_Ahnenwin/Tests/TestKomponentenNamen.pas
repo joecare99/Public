@@ -893,7 +893,7 @@ begin
       end;
     end;
     CheckEquals(38, tabellen, '38 fachlich benannte BDE-Tabellen');
-    CheckEquals(38, quellen, '38 zugehörige DataSources');
+    CheckEquals(39, quellen, '38 Tabellen- und eine Adoptiveltern-DataSource');
     Check(felder > 0, 'Feldkomponenten wurden mitbenannt');
     for i := 0 to High(erwartet) do
       Check(namen.IndexOf(erwartet[i]) >= 0,

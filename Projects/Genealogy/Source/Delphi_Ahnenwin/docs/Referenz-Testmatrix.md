@@ -12,6 +12,34 @@ Diese Matrix bildet die Verhaltensreferenz für die Wartungsarbeiten. Jede neue 
 
 ## Automatisierte Referenzprüfungen
 
+**Familienaktionen im Datensatzmenü:** „Trennen“ und „Gehe zu“ listen
+biologische Eltern, Partner und biologische Kinder mit Namen und Nummer.
+Trennen fragt nach und entfernt bei Kindern nur den Verweis auf die aktuelle
+Person; bei Partnern werden nach entsprechendem Hinweis beide Richtungen
+der Paarverbindung entfernt. Adoptivbeziehungen sind nicht Teil der Menüs.
+Drei fokussierte Golden-Fälle auf einer isolierten BDE-Kopie bestanden,
+einschließlich Abbruch, Navigation, Trennung, Erhalt anderer Beziehungen,
+Adoptivfilter und neutraler Elternbezeichnungen. Der Delphi-Produktbuild
+bestand. Keine vollständige Suite oder physische Tastatureingabe geprüft.
+
+**Register per Tastatur:** `Alt+1` bis `Alt+8` wählen die acht sichtbaren
+Reiter; `Alt+0`, `Alt+9`, AltGr und der Ziffernblock bleiben frei. Die
+Reiterhinweise nennen Kürzel und Inhalt. Drei BDE-Golden-Fälle prüfen die
+VCL-Vorverarbeitung, gesperrte bzw. verborgene Ziele, Wechselereignisse,
+Hinweis-Zuordnung und Entwurfserhalt. Ein separater Test auf einem privaten
+Windows-Desktop prüfte sichtbare Hinweisfenster, den Suchfeld-Fokuswechsel
+und den Details-Exit mit synthetischem Entwurf. Die simulierten Tastennachrichten
+erzeugten nach der Korrektur kein `WM_SYSCHAR`; physische Tastatureingaben
+wurden nicht getestet.
+
+Der isolierte Delphi-Produktbuild und alle 45 Streaming-Prüfungen bestanden.
+Auf dem privaten Desktop meldeten die vollständigen Suiten sieben Fehler bei
+408 Unit- und sechs bei 96 Golden-Fällen; dieselben Fälle schlugen dort mit
+dem vorherigen Build ebenfalls fehl. Betroffen waren Vorschau-/PDF-Prüfungen.
+Vor der letzten Kürzelkorrektur bestanden beide vollständigen Suiten auf dem
+normalen Desktop. Die drei neuen Golden-Fälle bestanden auch nach der
+Korrektur auf dem privaten Desktop.
+
 **QuickReport-Archivgrenze:** Ein isolierter Delphi-9-Produktbuild und die
 aktive DUnit-Suite ohne Archiv- oder QuickReport-Suchpfad bestanden (404
 Tests). Die vier Diagnoseprogramme und StreamCheck kompilierten ebenfalls.

@@ -10,7 +10,7 @@ interface
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls,
   Dialogs,
-  AHNPersonenEntwurfVM;
+  AHNPersonenEntwurfVM, AHNCodeCombo;
 
 type
   TDetailsFrame = class(TFrame)
@@ -70,8 +70,8 @@ type
     dbeGebmonat: TDBEdit; //500
     dbeGebtag: TDBEdit; //504
     dbeLebensort: TDBEdit; //508
-    dbeGeschlecht: TDBEdit; //50C
-    dbcReligion: TDBComboBox; //510
+    dbeGeschlecht: TGeschlechtComboBox; //50C
+    dbcReligion: TReligionComboBox; //510
     dbcLebt: TDBCheckBox; //514
     dbeNamex: TDBEdit; //530
     edtWert4: TEdit; //550

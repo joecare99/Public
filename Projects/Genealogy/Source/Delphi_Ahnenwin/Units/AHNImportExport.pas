@@ -355,12 +355,12 @@ begin
   else
   if Pos('1 NOTE @', AIn) > 0 then
   begin
-    { The note is looked up in Repso2 with the key from the record and
+    { The note is looked up in tblGedcomReferenzen with the key from the record and
       written from "NOTE" on into the comment field. }
-    Form1.Repso2.IndexName := 'ih';
+    DataModule2.tblGedcomReferenzen.IndexName := 'ih';
     u := Trim(Copy(AIn, 9, 20));
-    Form1.Repso2.FindNearest([u]);
-    s := Form1.Repso2inh.AsString;
+    DataModule2.tblGedcomReferenzen.FindNearest([u]);
+    s := DataModule2.tblGedcomReferenzeninh.AsString;
     v := Trim(Copy(AIn, 9, 20));
     if Pos(v, s) > 0 then
     begin
@@ -939,9 +939,9 @@ begin
     gStrTextWert312 := '';
     if Pos('2 SOUR @', s) > 0 then
     begin
-      Form1.Repso2.IndexName := 'ih';
-      if Form1.Repso2.FindKey([Trim(Copy(s, 8, Length(s)))]) then
-        DataModule2.tblPersonenQuellet.AsString := Form1.Repso2inh2.AsString;
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(s, 8, Length(s)))]) then
+        DataModule2.tblPersonenQuellet.AsString := DataModule2.tblGedcomReferenzeninh2.AsString;
     end;
     if (Pos('2 SOUR', s) > 0) and (Pos('@', s) = 0) then
       DataModule2.tblPersonenQuellet.AsString := Trim(Copy(s, 8, Length(s)));
@@ -1049,9 +1049,9 @@ begin
     gStrTextWert312 := '';
     if Pos('2 SOUR @', s) > 0 then
     begin
-      Form1.Repso2.IndexName := 'ih';
-      if Form1.Repso2.FindKey([Trim(Copy(s, 8, Length(s)))]) then
-        DataModule2.tblPersonenQuelleg.AsString := Form1.Repso2inh2.AsString;
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(s, 8, Length(s)))]) then
+        DataModule2.tblPersonenQuelleg.AsString := DataModule2.tblGedcomReferenzeninh2.AsString;
     end;
     if (Pos('2 SOUR', s) > 0) and (Pos('@', s) = 0) then
       DataModule2.tblPersonenQuelleg.AsString := Trim(Copy(s, 8, Length(s)));
@@ -1227,9 +1227,9 @@ begin
     gStrTextWert312 := '';
     if Pos('2 SOUR @', s) > 0 then
     begin
-      Form1.Repso2.IndexName := 'ih';
-      if Form1.Repso2.FindKey([Trim(Copy(s, 8, Length(s)))]) then
-        DataModule2.tblPersonenQuelleb.AsString := Form1.Repso2inh2.AsString;
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(s, 8, Length(s)))]) then
+        DataModule2.tblPersonenQuelleb.AsString := DataModule2.tblGedcomReferenzeninh2.AsString;
     end;
     if (Pos('2 SOUR', s) > 0) and (Pos('@', s) = 0) then
       DataModule2.tblPersonenQuelleb.AsString := Trim(Copy(s, 8, Length(s)));
@@ -1336,9 +1336,9 @@ begin
     gStrTextWert312 := '';
     if Pos('2 SOUR @', s) > 0 then
     begin
-      Form1.Repso2.IndexName := 'ih';
-      if Form1.Repso2.FindKey([Trim(Copy(s, 8, Length(s)))]) then
-        DataModule2.tblPersonenQuelles.AsString := Form1.Repso2inh2.AsString;
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(s, 8, Length(s)))]) then
+        DataModule2.tblPersonenQuelles.AsString := DataModule2.tblGedcomReferenzeninh2.AsString;
     end;
     if (Pos('2 SOUR', s) > 0) and (Pos('@', s) = 0) then
       DataModule2.tblPersonenQuelles.AsString := Trim(Copy(s, 8, Length(s)));
@@ -1401,7 +1401,7 @@ var
   s, u: AnsiString;                 {diverse Zwischenwerte}
   bl: Boolean;                      {00585B50/bl-Register - Ort-Treffer-Kette W-Zweig}
   dup: Boolean;                     {recon Weiche Ehe-Duplikat 00585E05..C9}
-  leseMarke: TBookmark;                   {00586742 [ebp-24] lfbh2-Lesezeichen}
+  leseMarke: TBookmark;                   {00586742 [ebp-24] tblOFBArbeit-Lesezeichen}
   suchNadel: AnsiString;                    {00586831 [ebp-204] Pos-Nadel 6stellige Mutter-Nr}
   berichtZeile: AnsiString;                   {00586E41 [ebp-38] aufzubauende Berichtzeile (C3)}
   unkMut: AnsiString;                {00586D6A [ebp-40] '*Nr*'-Kette Kinder ohne Mutter}
@@ -1420,8 +1420,8 @@ begin
     (Nachnamenmuster), ListBox4 (Ortsmuster) und ListBox6 (Hausnamenmuster)
     in '*'-abgegrenzte Filterstrings zusammenfassen, dann Table1
     personweise ablaufen (Geschlecht M / W), alle matchenden Treffer in
-    Form1.lfbh2 (ClientDataSet: lfbh2Nr/lfbh2Nm/lfbh2Prob/lfbh2Eh/lfbh2Ix/
-    lfbh2Nam/lfbh2Aus/lfbh2Hei) einsammeln und später vorbereiten.
+    DataModule2.tblOFBArbeit (ClientDataSet: tblOFBArbeitNr/tblOFBArbeitNm/tblOFBArbeitProb/tblOFBArbeitEh/tblOFBArbeitIx/
+    tblOFBArbeitNam/tblOFBArbeitAus/tblOFBArbeitHei) einsammeln und später vorbereiten.
     C1 = Prolog (UI, Cursor, StringListen, Tabellenöffnung) + M-Zweig.
     C2 = W-Zweig; C3 = Tabellen-Aufbereitung. }
   krg := DataModule2.tblPersonenNummer.AsInteger;                 {0058506C}
@@ -1435,10 +1435,10 @@ begin
   gStrWert163 := TStringList.Create;                       {0058510A}
   gStrWert163.Sorted := True;                              {0058511D}
   PByte(Integer(gStrWert163)+$1D)^ := 0;                   {00585127}
-  Form1.lfbh2.Open;                                          {00585130 [8B8]}
-  Form1.lfbh2.EmptyDataSet;                                  {00585142}
-  Form1.lfbh2.Open;                                          {00585154}
-  Form1.lfbh2.DisableControls;                               {00585166}
+  DataModule2.tblOFBArbeit.Open;                                          {00585130 [8B8]}
+  DataModule2.tblOFBArbeit.EmptyDataSet;                                  {00585142}
+  DataModule2.tblOFBArbeit.Open;                                          {00585154}
+  DataModule2.tblOFBArbeit.DisableControls;                               {00585166}
   DataModule2.tblPersonen.Open;                                   {00585178}
   DataModule2.tblPersonen.IndexName := '';                        {0058518D}
   DataModule2.tblPersonen.First;                                  {0058519F}
@@ -1471,24 +1471,24 @@ begin
   begin
     if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then  {005853BE..3E6 [548]}
     begin
-      Form1.lfbh2.Append;                                    {005853F1..03 [8B8]}
-      Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString;  {00585403..28 [91C]/[540]}
+      DataModule2.tblOFBArbeit.Append;                                    {005853F1..03 [8B8]}
+      DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString;  {00585403..28 [91C]/[540]}
       if gIntWert243 = 1 then                              {00585430}
-        Form1.lfbh2Ix.AsString :=                            {00585439..85 [918] Vornamen+GebJahr+TaufJahr}
+        DataModule2.tblOFBArbeitIx.AsString :=                            {00585439..85 [918] Vornamen+GebJahr+TaufJahr}
           DataModule2.tblPersonenVornamen.AsString +              {00585439 [544]}
           DataModule2.tblPersonenGebjahr.AsString +               {00585451 [55C]}
           DataModule2.tblPersonenTaufjahr.AsString;               {00585469 [56C]}
       sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, s);   {005854A6..C0 [534]+58}
-      Form1.lfbh2Prob.AsString := s;                         {005854C2..D2 [910]}
+      DataModule2.tblOFBArbeitProb.AsString := s;                         {005854C2..D2 [910]}
       if gIntWert24 = 1 then                              {005854D8}
       begin
         if Trim(DataModule2.tblPersonenGebjahr.AsString) > '' then  {005854E5..515 [55C]+Trim}
-          Form1.lfbh2Ix.AsString :=                          {0058551B..5A0}
+          DataModule2.tblOFBArbeitIx.AsString :=                          {0058551B..5A0}
             DataModule2.tblPersonenGebjahr.AsString +             {00585521}
             DataModule2.tblPersonenGebmonat.AsString +            {00585546 [558]}
             DataModule2.tblPersonenGebtag.AsString                {00585557 [554]}
         else
-          Form1.lfbh2Ix.AsString :=                          {005855A5..624}
+          DataModule2.tblOFBArbeitIx.AsString :=                          {005855A5..624}
             DataModule2.tblPersonenTaufjahr.AsString +            {005855B8 [56C]}
             DataModule2.tblPersonenTaufmonat.AsString +           {005855CE [568]}
             DataModule2.tblPersonenTauftag.AsString;              {005855E7 [564]}
@@ -1499,16 +1499,16 @@ begin
         eheIndex := 1;                                            {0058566B ebx}
         repeat                                               {00585675..866}
           sub_00576EB0(DataModule2.tblEhen4Epnum.AsInteger, u);  {0058569C..D3 [4CC]+58 + 00576EB0}
-          Form1.lfbh2Eh.AsString := Form1.lfbh2Eh.AsString + u + '*';  {00585675..E2 GetText [914] + Nr + '*'}
+          DataModule2.tblOFBArbeitEh.AsString := DataModule2.tblOFBArbeitEh.AsString + u + '*';  {00585675..E2 GetText [914] + Nr + '*'}
           if (gIntWert242 = 1) and (eheIndex = 1) then          {005856E2..F2}
           begin
             if Trim(DataModule2.tblEhen4Sajahr.AsString) > '' then  {005856F8..728 [4EC]}
-              Form1.lfbh2Ix.AsString :=                      {0058572E..7B3}
+              DataModule2.tblOFBArbeitIx.AsString :=                      {0058572E..7B3}
                 DataModule2.tblEhen4Sajahr.AsString +         {00585734}
                 DataModule2.tblEhen4Samonat.AsString +        {00585752 [4E8]}
                 DataModule2.tblEhen4Satag.AsString            {00585770 [4E4]}
             else
-              Form1.lfbh2Ix.AsString :=                      {005857B8..83D}
+              DataModule2.tblOFBArbeitIx.AsString :=                      {005857B8..83D}
                 DataModule2.tblEhen4Hjahr.AsString +          {005857BE [4D8]}
                 DataModule2.tblEhen4Hmonat.AsString +         {005857DC [4D4]}
                 DataModule2.tblEhen4Htag.AsString;            {005857FA [4D0]}
@@ -1518,8 +1518,8 @@ begin
           (DataModule2.tblEhen4Nummer.AsInteger <>            {00585865..8E [4C8]/[534]}
            DataModule2.tblPersonenNummer.AsInteger);
       end;
-      Form1.lfbh2Eh.AsString := Form1.lfbh2Eh.AsString + '000000*';  {00585894..B7 CatN '000000*'}
-      Form1.lfbh2.Post;                                      {005858DE vtbl+248}
+      DataModule2.tblOFBArbeitEh.AsString := DataModule2.tblOFBArbeitEh.AsString + '000000*';  {00585894..B7 CatN '000000*'}
+      DataModule2.tblOFBArbeit.Post;                                      {005858DE vtbl+248}
     end
     else if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then  {0058594A..983}
     begin
@@ -1568,56 +1568,56 @@ begin
         begin
           eheIndex := 1;                                                 {00585DB4}
           repeat                                                    {00585DB9 jmp 00586374 Kante}
-            Form1.lfbh2.IndexName := 'Pro';                         {00585DBE..D5}
+            DataModule2.tblOFBArbeit.IndexName := 'Pro';                         {00585DBE..D5}
             sub_00576EB0(DataModule2.tblEhen4Epnum.AsInteger, u);    {00585DD5..EB [ebp-13C]}
             dup := True;                                            {00585ECF Append-Vorgabe}
-            if Form1.lfbh2.FindKey([u]) then                        {00585E05..24 +2C4 VType 0B}
+            if DataModule2.tblOFBArbeit.FindKey([u]) then                        {00585E05..24 +2C4 VType 0B}
             begin
               sub_00576EB0(DataModule2.tblEhen4Nummer.AsInteger, s); {00585E2A..42 [ebp-140]}
-              if Form1.lfbh2.FindKey([s]) and                       {00585E47..79 +2C4 je 00586347}
-                 (Pos(u, Form1.lfbh2Eh.AsString) > 0) then          {00585E7F..C8 jne 00586347}
+              if DataModule2.tblOFBArbeit.FindKey([s]) and                       {00585E47..79 +2C4 je 00586347}
+                 (Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0) then          {00585E7F..C8 jne 00586347}
                 dup := False;
             end;                                                    {00585ECF: bei FindKey-Fehlschlag Append}
             if dup then
             begin
-              Form1.lfbh2.Append;                                   {00585ECF..EDC}
-              Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString;  {00585EE1..B0 [91C]/[540]}
+              DataModule2.tblOFBArbeit.Append;                                   {00585ECF..EDC}
+              DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString;  {00585EE1..B0 [91C]/[540]}
               if gIntWert243 = 1 then                              {00585F14..1B}
-                Form1.lfbh2Ix.AsString :=                            {00585F21..A0}
+                DataModule2.tblOFBArbeitIx.AsString :=                            {00585F21..A0}
                   DataModule2.tblPersonenVornamen.AsString +              {00585F21..57 [544]}
                   DataModule2.tblPersonenGebjahr.AsString +               {00585F3F..75 [55C]}
                   DataModule2.tblPersonenTaufjahr.AsString;               {00585F5D..9E [56C]}
               sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, s);   {00585FA6..C0 [ebp-160]/[534]}
-              Form1.lfbh2Prob.AsString := s;                         {00585FC3..E0 [910]}
+              DataModule2.tblOFBArbeitProb.AsString := s;                         {00585FC3..E0 [910]}
               if gIntWert24 = 1 then                              {00585FDE..E5}
               begin
                 if Trim(DataModule2.tblPersonenGebjahr.AsString) > '' then  {00585FEB..5A1B [55C]}
-                  Form1.lfbh2Ix.AsString :=                        {00586021..A6}
+                  DataModule2.tblOFBArbeitIx.AsString :=                        {00586021..A6}
                     DataModule2.tblPersonenGebjahr.AsString +           {00585FF8 [55C]}
                     DataModule2.tblPersonenGebmonat.AsString +          {00586054 [558]}
                     DataModule2.tblPersonenGebtag.AsString              {0058606D [554]}
                 else
-                  Form1.lfbh2Ix.AsString :=                        {005860AB..12A}
+                  DataModule2.tblOFBArbeitIx.AsString :=                        {005860AB..12A}
                     DataModule2.tblPersonenTaufjahr.AsString +          {005860B8 [56C]}
                     DataModule2.tblPersonenTaufmonat.AsString +         {005860DE [568]}
                     DataModule2.tblPersonenTauftag.AsString;            {00586104 [564]}
               end;
               sub_00576EB0(DataModule2.tblEhen4Epnum.AsInteger, s);   {0058614E..66 [ebp-194]/[4CC]}
-              Form1.lfbh2Eh.AsString := Form1.lfbh2Eh.AsString + s + '*';  {00586130..9B CatN}
+              DataModule2.tblOFBArbeitEh.AsString := DataModule2.tblOFBArbeitEh.AsString + s + '*';  {00586130..9B CatN}
               if (gIntWert242 = 1) and (eheIndex = 1) then              {005861A1..B1}
               begin
                 if Trim(DataModule2.tblEhen4Sajahr.AsString) > '' then  {005861B7..E7 [4EC]}
-                  Form1.lfbh2Ix.AsString :=                        {005861ED..77}
+                  DataModule2.tblOFBArbeitIx.AsString :=                        {005861ED..77}
                     DataModule2.tblEhen4Sajahr.AsString +           {00586205 [4EC]}
                     DataModule2.tblEhen4Samonat.AsString +          {00586223 [4E8]}
                     DataModule2.tblEhen4Satag.AsString              {00586241 [4E4]}
                 else
-                  Form1.lfbh2Ix.AsString :=                        {00586277..B7}
+                  DataModule2.tblOFBArbeitIx.AsString :=                        {00586277..B7}
                     DataModule2.tblEhen4Hjahr.AsString +            {005862BA [4D8]}
                     DataModule2.tblEhen4Hmonat.AsString +           {005862E0 [4D4]}
                     DataModule2.tblEhen4Htag.AsString;              {00586301 [4D0]}
               end;
-              Form1.lfbh2.Post;                                     {00586332..41 +248}
+              DataModule2.tblOFBArbeit.Post;                                     {00586332..41 +248}
             end;
             DataModule2.tblEhen4.Next;                               {00586347..54}
           until DataModule2.tblEhen4.Eof or                          {00586359..6D}
@@ -1633,26 +1633,26 @@ begin
             DataModule2.tblPersonen.IndexName := '';                      {005863EF..FB}
             num := StrToInt(u);                                       {00586400..08}
             DataModule2.tblPersonen.FindKey([num]);                        {00586415..27 Positionierung}
-            Form1.lfbh2.Append;                                       {0058642C..39}
-            Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString;  {0058643E..6B [91C]/[540]}
+            DataModule2.tblOFBArbeit.Append;                                       {0058642C..39}
+            DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString;  {0058643E..6B [91C]/[540]}
             if gIntWert243 = 1 then                                 {00586471..78}
-              Form1.lfbh2Ix.AsString := DataModule2.tblPersonenVornamen.AsString;  {0058647A..A7 [544]}
+              DataModule2.tblOFBArbeitIx.AsString := DataModule2.tblPersonenVornamen.AsString;  {0058647A..A7 [544]}
             sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, s);      {005864AD..C9 [ebp-1D0]/[534]}
-            Form1.lfbh2Prob.AsString := s;                            {005864CA..E5 [910]}
+            DataModule2.tblOFBArbeitProb.AsString := s;                            {005864CA..E5 [910]}
             if gIntWert24 = 1 then                                 {005864E5..EC}
             begin
               if Trim(DataModule2.tblPersonenGebjahr.AsString) > '' then   {005864F2..5A22 [55C]}
-                Form1.lfbh2Ix.AsString :=                             {00586528..AD}
+                DataModule2.tblOFBArbeitIx.AsString :=                             {00586528..AD}
                   DataModule2.tblPersonenGebjahr.AsString +                {00586540 [55C]}
                   DataModule2.tblPersonenGebmonat.AsString +               {0058655E [558]}
                   DataModule2.tblPersonenGebtag.AsString                   {0058657C [554]}
               else
-                Form1.lfbh2Ix.AsString :=                             {005865B2..37}
+                DataModule2.tblOFBArbeitIx.AsString :=                             {005865B2..37}
                   DataModule2.tblPersonenTaufjahr.AsString +               {005865CA [56C]}
                   DataModule2.tblPersonenTaufmonat.AsString +              {005865EE [568]}
                   DataModule2.tblPersonenTauftag.AsString;                 {00586606 [564]}
             end;
-            Form1.lfbh2.Post;                                         {00586637..46 +248}
+            DataModule2.tblOFBArbeit.Post;                                         {00586637..46 +248}
           end;
           DataModule2.tblPersonen.IndexName := '';                         {0058664C..58}
           num := StrToInt(u);                                          {0058665D..65}
@@ -1667,32 +1667,32 @@ begin
   { 005866AB..BC: Table1-Eof-Kante der Hauptloop - Rekursion in den Kopf 0058594A }
   DataModule2.tblPersonen.IndexName := '';                        {005866CC..CE}
   DataModule2.tblEhen4.IndexName := 'num';                    {005866DA..E5}
-  Form1.lfbh2.IndexName := 'Pro';                            {005866F1..FC}
-  Form1.lfbh2.First;                                         {0058670E}
-  while not Form1.lfbh2.Eof do                               {00586B59..6D / 00586713 jmp Kante}
+  DataModule2.tblOFBArbeit.IndexName := 'Pro';                            {005866F1..FC}
+  DataModule2.tblOFBArbeit.First;                                         {0058670E}
+  while not DataModule2.tblOFBArbeit.Eof do                               {00586B59..6D / 00586713 jmp Kante}
   begin
-    u := Form1.lfbh2Prob.AsString;                            {00586718..2A [ebp-48] [910]+60}
-    leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));              {0058673A..42 vtbl+150}
+    u := DataModule2.tblOFBArbeitProb.AsString;                            {00586718..2A [ebp-48] [910]+60}
+    leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));              {0058673A..42 vtbl+150}
     num := StrToInt(u);                                        {00586745..4D [ebp-0B0]}
     DataModule2.tblPersonen.FindKey([num]);                         {0058675A..73 ohne Pruefung des Ergebnisses}
     if DataModule2.tblPersonenVater.AsInteger > 0 then              {00586771..85}
     begin
       sub_00576EB0(DataModule2.tblPersonenVater.AsInteger, s);      {0058678B..A3 [ebp-1FC]/[538]}
-      if Form1.lfbh2.FindKey([s]) and                          {005867A8..D8 +2C4 VType 0B}
+      if DataModule2.tblOFBArbeit.FindKey([s]) and                          {005867A8..D8 +2C4 VType 0B}
          (DataModule2.tblPersonenMutter.AsInteger > 0) then         {005867E0..F4 [53C]}
       begin
         sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, suchNadel);   {005867FA..831 [ebp-204]/[53C]}
-        if Pos(suchNadel, Form1.lfbh2Eh.AsString) > 0 then             {00586836..44 jle 0058691E}
+        if Pos(suchNadel, DataModule2.tblOFBArbeitEh.AsString) > 0 then             {00586836..44 jle 0058691E}
         begin
           DataModule2.tblPersonen.IndexName := 'mut';               {0058684A..59}
           num := StrToInt(u);                                   {0058685E..66 [ebp-0B0]}
           if not DataModule2.tblPersonen.FindKey([num]) then         {00586873..A88C jne 0058691E}
             if not DataModule2.tblEhen4.FindKey([num]) then      {00586892..BC3 [140] jne}
             begin
-              Form1.lfbh2.GotoBookmark(leseMarke);                    {005868C5..DD vtbl+1A0}
-              Form1.lfbh2.Edit;                                 {005868DD..F1}
-              Form1.lfbh2Nm.AsInteger := 1;                      {005868EF..08 +0A8 edx=1}
-              Form1.lfbh2.Post;                                 {00586909..18 +248}
+              DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                    {005868C5..DD vtbl+1A0}
+              DataModule2.tblOFBArbeit.Edit;                                 {005868DD..F1}
+              DataModule2.tblOFBArbeitNm.AsInteger := 1;                      {005868EF..08 +0A8 edx=1}
+              DataModule2.tblOFBArbeit.Post;                                 {00586909..18 +248}
             end;
         end;
       end;
@@ -1703,68 +1703,68 @@ begin
     if DataModule2.tblPersonenMutter.AsInteger > 0 then              {0058695B..6F [53C]}
     begin
       sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, s);      {00586975..8D [ebp-208]}
-      if Form1.lfbh2.FindKey([s]) and                          {00586998..C4 +2C4 0B}
+      if DataModule2.tblOFBArbeit.FindKey([s]) and                          {00586998..C4 +2C4 0B}
          (DataModule2.tblPersonenVater.AsInteger > 0) and           {005869CA..DE [538]}
          (Pos(IntToStr(DataModule2.tblPersonenVater.AsInteger),      {005869E4..A2E IntToStr-Nadel}
-              Form1.lfbh2Eh.AsString) > 0) then
+              DataModule2.tblOFBArbeitEh.AsString) > 0) then
       begin
         DataModule2.tblPersonen.IndexName := 'vat';                 {00586A34..43}
         num := StrToInt(u);                                     {00586A48..50}
         if not DataModule2.tblPersonen.FindKey([num]) then           {00586A5D..A76 jne 00586B08}
           if not DataModule2.tblEhen4.FindKey([num]) then        {00586A7C..AAD [140] jne}
           begin
-            Form1.lfbh2.GotoBookmark(leseMarke);                      {00586AAF..C7 vtbl+1A0}
-            Form1.lfbh2.Edit;                                   {00586AC7..DB}
-            Form1.lfbh2Nm.AsInteger := 1;                        {00586AD9..03 +0A8 edx=1}
-            Form1.lfbh2.Post;                                   {00586AF3..B02 +248}
+            DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                      {00586AAF..C7 vtbl+1A0}
+            DataModule2.tblOFBArbeit.Edit;                                   {00586AC7..DB}
+            DataModule2.tblOFBArbeitNm.AsInteger := 1;                        {00586AD9..03 +0A8 edx=1}
+            DataModule2.tblOFBArbeit.Post;                                   {00586AF3..B02 +248}
           end;
       end;
     end;
     DataModule2.tblPersonen.IndexName := '';                        {00586B08..14}
-    Form1.lfbh2.GotoBookmark(leseMarke);                             {00586B19..2B vtbl+1A0 [ebp-24]}
-    Form1.lfbh2.Next;                                          {00586B31..3E}
+    DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                             {00586B19..2B vtbl+1A0 [ebp-24]}
+    DataModule2.tblOFBArbeit.Next;                                          {00586B31..3E}
   end;
-  Form1.lfbh2.IndexName := 'na';                             {00586B73..85}
-  Form1.lfbh2.First;                                         {00586B8A..97}
+  DataModule2.tblOFBArbeit.IndexName := 'na';                             {00586B73..85}
+  DataModule2.tblOFBArbeit.First;                                         {00586B8A..97}
   eheIndex := 0;                                                  {00586B9C}
-  while not Form1.lfbh2.Eof do                               {00586C8B..9F / 00586C75..89 Kanten}
+  while not DataModule2.tblOFBArbeit.Eof do                               {00586C8B..9F / 00586C75..89 Kanten}
   begin
-    if Form1.lfbh2Nm.AsInteger = 1 then                       {00586BA3..B6 [90C]+58}
-      Form1.lfbh2.Delete                                      {00586BB8..CA / 00586BCA Kante}
+    if DataModule2.tblOFBArbeitNm.AsInteger = 1 then                       {00586BA3..B6 [90C]+58}
+      DataModule2.tblOFBArbeit.Delete                                      {00586BB8..CA / 00586BCA Kante}
     else
     begin
       inc(eheIndex);                                                {00586BCF}
-      Form1.lfbh2.Edit;                                        {00586BD0..DD}
-      Form1.lfbh2Nm.AsInteger := eheIndex;                           {00586BE2..F3 +0A8 edx=ebx}
+      DataModule2.tblOFBArbeit.Edit;                                        {00586BD0..DD}
+      DataModule2.tblOFBArbeitNm.AsInteger := eheIndex;                           {00586BE2..F3 +0A8 edx=ebx}
       if not gueltig then                                      {00586BF9..FD jne 00586C4E}
       begin
-        Form1.lfbh2Hei.AsString := Copy(Form1.lfbh2Ix.AsString, 1, 4);  {00586BFF..48 [924]/[918] LStrCopy}
+        DataModule2.tblOFBArbeitHei.AsString := Copy(DataModule2.tblOFBArbeitIx.AsString, 1, 4);  {00586BFF..48 [924]/[918] LStrCopy}
       end;
-      Form1.lfbh2.Post;                                        {00586C4E..5D +248}
-      Form1.lfbh2.Next;                                        {00586C63..70}
+      DataModule2.tblOFBArbeit.Post;                                        {00586C4E..5D +248}
+      DataModule2.tblOFBArbeit.Next;                                        {00586C63..70}
     end;
   end;
-  Form1.lfbh2.IndexName := 'na';                             {00586CA5..B7}
+  DataModule2.tblOFBArbeit.IndexName := 'na';                             {00586CA5..B7}
   if gueltig then                                             {00586CBC..D9}
   begin
-    Form1.lfbh2.IndexName := 'heir';                          {00586CC2..D4}
+    DataModule2.tblOFBArbeit.IndexName := 'heir';                          {00586CC2..D4}
   end;
-  Form1.lfbh2.First;                                         {00586CD9..E6}
+  DataModule2.tblOFBArbeit.First;                                         {00586CD9..E6}
   DataModule2.tblPersonen.IndexName := '';                        {00586CEB..F7}
   DataModule2.tblAusgabeZeilen.Open;                                   {00586CFC..D09 [0E0]}
   DataModule2.tblAusgabeZeilen.Close;                                  {00586D0E..1B}
   DataModule2.tblAusgabeZeilen.EmptyTable;                             {00586D20..2D}
   DataModule2.tblAusgabeZeilen.Open;                                   {00586D32..44}
   eheIndex := 0;                                                  {00586D44}
-  Form1.lfbh2.First;                                         {00586D46..53}
+  DataModule2.tblOFBArbeit.First;                                         {00586D46..53}
   s := ' ';                                                  {00586D58..D60 [ebp-3C]}
   { 00586D65: jmp 0058BFDD }
   { --- C3: Tabellen-Aufbereitung (00586D6A..0058C854) --- }
-  while not Form1.lfbh2.Eof do                             {00586D6A Kopf / 0058BFDD..F1 Eof-Kante}
+  while not DataModule2.tblOFBArbeit.Eof do                             {00586D6A Kopf / 0058BFDD..F1 Eof-Kante}
   begin
     unkMut := '';                                            {00586D6A..6D LStrClr}
     unkVat := '';                                            {00586D72..75 LStrClr}
-    if Trim(Form1.lfbh2Prob.AsString) = '' then              {00586D7A..AA [910]+60 Trim}
+    if Trim(DataModule2.tblOFBArbeitProb.AsString) = '' then              {00586D7A..AA [910]+60 Trim}
       Break;                                                 {0058BFB3 Tabelle durchlaufen -> Epilog}
     if eheIndex > 0 then                                          {00586DB0..B2 test ebx}
     begin
@@ -1773,7 +1773,7 @@ begin
       DataModule2.tblAusgabeZeilen.Post;                              {00586DE0..F2 +248}
     end;
     kcount := 0;                                             {00586DF5..FA [ebp-18]}
-    num := StrToInt(Form1.lfbh2Prob.AsString);               {00586DFA..E18}
+    num := StrToInt(DataModule2.tblOFBArbeitProb.AsString);               {00586DFA..E18}
     DataModule2.tblPersonen.FindKey([num]);                       {00586E2A..3C}
     perNr := DataModule2.tblPersonenNummer.AsInteger;             {00586E41..53 esi [534]+58}
     if DataModule2.tblPersonenName.AsString <> s then             {00586E55..7B [540]+60 LStrCmp je->F86}
@@ -1830,8 +1830,8 @@ begin
       end;
     end;                                                    {0058702B..299 if-Ende jbe->7299}
       if not gueltig then                                         {00587299..9D cmp [ebp-4A]0 jne->72F2 = skip wenn gueltig (FIX: war 'if gueltig')}
-        if Form1.lfbh2Aus.AsInteger > 0 then                {0058729F..B3 [920]+58 test jle->72F2}
-          berichtZeile := berichtZeile + ' [aus ' + IntToStr(Form1.lfbh2Aus.AsInteger) + '] '; {005872B5..ED CatN ebp-38 edx=4}
+        if DataModule2.tblOFBArbeitAus.AsInteger > 0 then                {0058729F..B3 [920]+58 test jle->72F2}
+          berichtZeile := berichtZeile + ' [aus ' + IntToStr(DataModule2.tblOFBArbeitAus.AsInteger) + '] '; {005872B5..ED CatN ebp-38 edx=4}
       if gIntWert2410 = 1 then                             {005872F2..F9 jne->7360}
         if Trim(DataModule2.tblPersonenReligion.AsString) <> '' then  {005872FB..2B [54C] Trim jbe->7360}
           berichtZeile := berichtZeile + ', ' + DataModule2.tblPersonenReligion.AsString;       {0058732D..5B CatN edx=3}
@@ -1933,9 +1933,9 @@ begin
             until i = 0;
           end;
         end;
-      if Trim(Form1.lfbh2Eh.AsString) <> '' then                   {00587C91..C1 [914] Trim jbe->8B920}
+      if Trim(DataModule2.tblOFBArbeitEh.AsString) <> '' then                   {00587C91..C1 [914] Trim jbe->8B920}
       begin
-        i := Length(Form1.lfbh2Eh.AsString) div 7;                 {00587CC7..09 LStrLen fild/fdiv 7 ROUND}
+        i := Length(DataModule2.tblOFBArbeitEh.AsString) div 7;                 {00587CC7..09 LStrLen fild/fdiv 7 ROUND}
         if i > 0 then                                              {00587D01..03 test/jle->8B920}
         begin
           ehn := 1;                                                {00587D0C [ebp-14]}
@@ -1946,7 +1946,7 @@ begin
             DataModule2.tblEhen4.FindKey([num]);                    {00587D3C..51 [140] -> 0058B8E6 Eof-Check}
             while not DataModule2.tblEhen4.Eof do                   {00587D56 jmp 0058B8E6: Tail-Kante}
             begin
-            u := Copy(Form1.lfbh2Eh.AsString, (ehn - 1) * 7 + 1, 6);      {00587D5B..91 LStrCopy [3C0]}
+            u := Copy(DataModule2.tblOFBArbeitEh.AsString, (ehn - 1) * 7 + 1, 6);      {00587D5B..91 LStrCopy [3C0]}
             if StrToInt(u) = DataModule2.tblEhen4Epnum.AsInteger then      {00587D96..B7 [4CC]+58/edi jne->8A701}
             begin
               patn := DataModule2.tblEhen4Epnum.AsInteger;            {00587DBD..CF [4CC]+58 [ebp-10]}
@@ -1954,11 +1954,11 @@ begin
               begin
                 if Trim(DataModule2.tblEhen4Sajahr.AsString) <> '' then      {00587E02..32 [4EC] Trim jbe->7E94}
                 begin
-                  Form1.lfbh2.Edit;                                  {00587E34..41 [8B8]}
+                  DataModule2.tblOFBArbeit.Edit;                                  {00587E34..41 [8B8]}
                   if not gueltig then                                {00587E46..4A [ebp-4A] jne->7E7F}
-                    Form1.lfbh2Hei.AsString :=                      {00587E4C..79 [924] lfbh2Hei <-- [4EC] Sajahr}
+                    DataModule2.tblOFBArbeitHei.AsString :=                      {00587E4C..79 [924] tblOFBArbeitHei <-- [4EC] Sajahr}
                       DataModule2.tblEhen4Sajahr.AsString;
-                  Form1.lfbh2.Post;                                  {00587E7F..8E +248}
+                  DataModule2.tblOFBArbeit.Post;                                  {00587E7F..8E +248}
                 end;
                 if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or      {00587E94..C4 [4EC] ja->7EFC}
                    (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then     {00587EC6..F6 [4F0] jbe->8128}
@@ -2000,11 +2000,11 @@ begin
                     begin
                       if Trim(DataModule2.tblEhen4Hjahr.AsString) <> '' then   {00588247..77 [4D8] Trim jbe->82D9}
                       begin
-                        Form1.lfbh2.Edit;                                     {00588279..86}
+                        DataModule2.tblOFBArbeit.Edit;                                     {00588279..86}
                         if not gueltig then                                   {0058828B..8F jne->82C4}
-                          Form1.lfbh2Hei.AsString :=                         {00588291..BE [924] lfbh2Hei <-- [4D8] Hjahr}
+                          DataModule2.tblOFBArbeitHei.AsString :=                         {00588291..BE [924] tblOFBArbeitHei <-- [4D8] Hjahr}
                             DataModule2.tblEhen4Hjahr.AsString;
-                        Form1.lfbh2.Post;                                     {005882C4..D3 +248}
+                        DataModule2.tblOFBArbeit.Post;                                     {005882C4..D3 +248}
                       end;
                       if Trim(DataModule2.tblEhen4Hort.AsString) <> '' then    {005882D9..09 [4DC] Trim jbe->837C}
                       begin
@@ -2035,13 +2035,13 @@ begin
               DataModule2.tblPersonen.FindKey([num]);                     {005884E3..F5 [5C]}
               berichtZeile := berichtZeile + ucase(DataModule2.tblPersonenName.AsString) +  {005884FA..5A CatN ebp-38 edx=4}
                 ' ' + DataModule2.tblPersonenVornamen.AsString;
-              leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));         {0058855F..74 [8B8]+150}
-              Form1.lfbh2.IndexName := 'Pro';                        {00588577..89 58C8B8}
+              leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));         {0058855F..74 [8B8]+150}
+              DataModule2.tblOFBArbeit.IndexName := 'Pro';                        {00588577..89 58C8B8}
                 num := DataModule2.tblPersonenVater.AsInteger;                {0058858E..A2 [538]+58 test eax jle->8887D}
                 if (num > 0) and (DataModule2.tblPersonenMutter.AsInteger > 0) then {005885A8..BC [53C] test eax jle->8887D}
               begin
                 sub_00576EB0(num, u);                                  {005885C2..DA ebp-490 6-stellig}
-                if Form1.lfbh2.FindKey([u]) then                       {005885F2..11 [8B8]+2C4 vtAnsiString test al je->8887D}
+                if DataModule2.tblOFBArbeit.FindKey([u]) then                       {005885F2..11 [8B8]+2C4 vtAnsiString test al je->8887D}
                 begin
                   if gueltig then                                      {00588617..23 [ebp-4A] jne->88734}
                   begin
@@ -2058,32 +2058,32 @@ begin
                   end
                   else
                   begin
-                    while not Form1.lfbh2.Eof do                       {005886F0..E8 Loop-Top}
+                    while not DataModule2.tblOFBArbeit.Eof do                       {005886F0..E8 Loop-Top}
                     begin
-                      if StrToInt(Form1.lfbh2Prob.AsString) =          {005886F0..0E [910] StrToInt edi}
+                      if StrToInt(DataModule2.tblOFBArbeitProb.AsString) =          {005886F0..0E [910] StrToInt edi}
                          DataModule2.tblPersonenVater.AsInteger then        {00588715..29 [538]+58 je->88626}
                       begin
                         sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, u); {00588645..6D [53C] -> ebp-498}
-                        if Pos(u + '*', Form1.lfbh2Eh.AsString) > 0 then {00588662..80 LStrCat/LStrPos jle->86C4}
+                        if Pos(u + '*', DataModule2.tblOFBArbeitEh.AsString) > 0 then {00588662..80 LStrCat/LStrPos jle->86C4}
                         begin
                           berichtZeile := berichtZeile + ' [aus ' +                     {00588682..BA CatN ebp-38 edx=4}
-                            IntToStr(Form1.lfbh2Nm.AsInteger) + ']';
+                            IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']';
                           Break;                                      {005886BF jmp 0058887D}
                         end;
-                        Form1.lfbh2.Next;                             {005886C4..D1 TDataSet.Next}
+                        DataModule2.tblOFBArbeit.Next;                             {005886C4..D1 TDataSet.Next}
                       end
                       else
                         Break;                                        {0058872F jmp 0058887D}
-                      if Form1.lfbh2.Eof then                         {005886D3..E1 cmp [0A1] jne->8887D}
+                      if DataModule2.tblOFBArbeit.Eof then                         {005886D3..E1 cmp [0A1] jne->8887D}
                         Break;
                     end;
                   end;
                 end;
               end;
-              Form1.lfbh2.IndexName := 'na';                          {0058887D..F 58C8DC}
+              DataModule2.tblOFBArbeit.IndexName := 'na';                          {0058887D..F 58C8DC}
               if gueltig then                                         {00588894..98 je->88B1}
-                Form1.lfbh2.IndexName := 'heir';                      {0058889A..AC 58C8E8}
-              Form1.lfbh2.GotoBookmark(leseMarke);                          {005888B1..C3 vtbl+1A0 leseMarke [ebp-28]}
+                DataModule2.tblOFBArbeit.IndexName := 'heir';                      {0058889A..AC 58C8E8}
+              DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                          {005888B1..C3 vtbl+1A0 leseMarke [ebp-28]}
               if Trim(DataModule2.tblPersonenName.AsString) <> '' then     {005888C9..F9 [540] Trim jbe->8B37}
               begin
                 if gIntWert2414 = 1 then                             {005888FF..06 jne->8AE1?}
@@ -2273,36 +2273,36 @@ begin
                       end;
                       { jmp 00589B9B; }                                     {00589AC5..B9B}
                     end;
-                  { 00589B9B [20]-Marker + lfbh2-Scan-Loop }
+                  { 00589B9B [20]-Marker + tblOFBArbeit-Scan-Loop }
                   kopf := False;                                           {00589B9B..9D xor eax -> [ebp-20]}
-                  gStrWert3 := Form1.lfbh2.IndexName;                  {00589BA0..C3 GetIndexName -> LStrAsg}
-                  leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));           {00589BC8..DD vtbl+150 -> [ebp-24]}
-                  Form1.lfbh2.IndexName := 'Pro';                          {00589BE0..F2}
-                  Form1.lfbh2.First;                                       {00589BF7..C04}
+                  gStrWert3 := DataModule2.tblOFBArbeit.IndexName;                  {00589BA0..C3 GetIndexName -> LStrAsg}
+                  leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));           {00589BC8..DD vtbl+150 -> [ebp-24]}
+                  DataModule2.tblOFBArbeit.IndexName := 'Pro';                          {00589BE0..F2}
+                  DataModule2.tblOFBArbeit.First;                                       {00589BF7..C04}
                   u := '';
                   sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u);     {00589C09..26 [534] vtbl+58}
-                  if Form1.lfbh2.FindKey([u]) then                         {00589C2C..58 vtbl+2C4 je->9C9E}
+                  if DataModule2.tblOFBArbeit.FindKey([u]) then                         {00589C2C..58 vtbl+2C4 je->9C9E}
                   begin
-                    berichtZeile := berichtZeile + ' [' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {00589C5A..92 CatN ebp-38 edx=4}
+                    berichtZeile := berichtZeile + ' [' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {00589C5A..92 CatN ebp-38 edx=4}
                     kopf := True;                                          {00589C97 [ebp-20]:=1}
                   end;
-                  Form1.lfbh2.First;                                       {00589C9E..AB}
+                  DataModule2.tblOFBArbeit.First;                                       {00589C9E..AB}
                   if not gueltig then                                      {00589CB0..B4 jne->9DA1}
                   begin
-                    while not Form1.lfbh2.Eof do begin                    {00589D87 test [8B8+0A1] je->9CBF}
+                    while not DataModule2.tblOFBArbeit.Eof do begin                    {00589D87 test [8B8+0A1] je->9CBF}
                       u := '';
                       sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {00589CBF..F6}
                       u := u + '*';
-                      if Pos(u, Form1.lfbh2Eh.AsString) > 0 then           {00589D0B..19 LStrPos jle->9D5F}
+                      if Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0 then           {00589D0B..19 LStrPos jle->9D5F}
                       begin
-                        berichtZeile := berichtZeile + ' [oo ' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {00589D1B..53 edx=4}
+                        berichtZeile := berichtZeile + ' [oo ' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {00589D1B..53 edx=4}
                         kopf := True;                                      {00589D58}
                       end;
-                      Form1.lfbh2.Next;                                    {00589D5F..6C}
+                      DataModule2.tblOFBArbeit.Next;                                    {00589D5F..6C}
                     end;
                   end;
-                  Form1.lfbh2.IndexName := gStrWert3;                  {00589DA1..B4}
-                  Form1.lfbh2.GotoBookmark(leseMarke);                           {00589DB9..CB vtbl+1A0}
+                  DataModule2.tblOFBArbeit.IndexName := gStrWert3;                  {00589DA1..B4}
+                  DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                           {00589DB9..CB vtbl+1A0}
                   if kopf then                                             {00589DD1..D5 jne->0058A603}
                   begin
                     { 00589DD1..D5 jne->0058A603 (COND): im Recon laeuft es in den Kind-Loop-Tail }
@@ -2462,36 +2462,36 @@ begin
                         gStrWert162.Add(DataModule2.tblPersonenName.AsString + suchNadel); {0058AD70..C3 edx=3}
                       end;
                     end;
-                    { 0058ADC6 [20]-Marker W + lfbh2-Scan-Loop }
+                    { 0058ADC6 [20]-Marker W + tblOFBArbeit-Scan-Loop }
                     kopf := False;                                     {0058ADC6..C9 xor eax}
-                    gStrWert3 := Form1.lfbh2.IndexName;            {0058ADCC..E9}
-                    leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));     {0058AEE0 vtbl+150}
-                    Form1.lfbh2.IndexName := 'Pro';                    {0058AE13..18}
-                    Form1.lfbh2.First;                                 {0058AE2A..2F}
+                    gStrWert3 := DataModule2.tblOFBArbeit.IndexName;            {0058ADCC..E9}
+                    leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));     {0058AEE0 vtbl+150}
+                    DataModule2.tblOFBArbeit.IndexName := 'Pro';                    {0058AE13..18}
+                    DataModule2.tblOFBArbeit.First;                                 {0058AE2A..2F}
                     u := '';
                     sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {0058AE3C..47 [534]}
-                    if Form1.lfbh2.FindKey([u]) then                   {0058AE72..7E je->AEC4}
+                    if DataModule2.tblOFBArbeit.FindKey([u]) then                   {0058AE72..7E je->AEC4}
                     begin
-                      berichtZeile := berichtZeile + ' [' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {0058AE80..B8}
+                      berichtZeile := berichtZeile + ' [' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {0058AE80..B8}
                       kopf := True;                                    {0058AEBD}
                     end;
-                    Form1.lfbh2.First;                                 {0058AEC4..D3}
+                    DataModule2.tblOFBArbeit.First;                                 {0058AEC4..D3}
                     if not gueltig then                                {0058AEDA jne->AFC7}
                     begin
-                      while not Form1.lfbh2.Eof do begin              {0058AFC1 je->AEE5}
+                      while not DataModule2.tblOFBArbeit.Eof do begin              {0058AFC1 je->AEE5}
                         u := '';
                         sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {0058AEE5..1C}
                         u := u + '*';
-                        if Pos(u, Form1.lfbh2Eh.AsString) > 0 then     {0058AF38..3F jle->AF85}
+                        if Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0 then     {0058AF38..3F jle->AF85}
                         begin
-                          berichtZeile := berichtZeile + ' [oo ' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {0058AF41..79}
+                          berichtZeile := berichtZeile + ' [oo ' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {0058AF41..79}
                           kopf := True;                                {0058AF7E}
                         end;
-                        Form1.lfbh2.Next;                              {0058AF85..92}
+                        DataModule2.tblOFBArbeit.Next;                              {0058AF85..92}
                       end;
                     end;
-                    Form1.lfbh2.IndexName := gStrWert3;            {0058AFC7..D4}
-                    Form1.lfbh2.GotoBookmark(leseMarke);                     {0058AFF1}
+                    DataModule2.tblOFBArbeit.IndexName := gStrWert3;            {0058AFC7..D4}
+                    DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {0058AFF1}
                     if kopf then                                       {0058AFFB jne->0058B7EB}
                     begin
                       { Table1.Next / W-Loop-Tail }
@@ -2615,7 +2615,7 @@ begin
           DataModule2.tblPersonen.IndexName := '';                        {0058B938..44 [5C]}
           DataModule2.tblPersonen.First;                                  {0058B949..53}
           DataModule2.tblPersonen.FindKey([perNr]);                       {0058B958..77}
-          if Trim(Form1.lfbh2Eh.AsString) = '000000*' then           {0058B97C..B5 jne->0058BF75}
+          if Trim(DataModule2.tblOFBArbeitEh.AsString) = '000000*' then           {0058B97C..B5 jne->0058BF75}
           begin
             if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then begin {0058B9BB..F4}
               DataModule2.tblPersonen.IndexName := 'vat';                 {0058B9F6..A05}
@@ -2631,16 +2631,16 @@ begin
                   if DataModule2.tblPersonenMutter.AsInteger = 0 then     {0058BAB7..CB jne->BCAC}
                   begin
                     kopf := False;                                   {0058BAD1..D3}
-                    gStrWert3 := Form1.lfbh2.IndexName;          {0058BAD6..F9}
-                    leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));   {0058BAFE..BB0B vtbl+150}
-                    Form1.lfbh2.IndexName := 'Pro';                  {0058BB16..28}
-                    Form1.lfbh2.First;                               {0058BB2D..3A}
+                    gStrWert3 := DataModule2.tblOFBArbeit.IndexName;          {0058BAD6..F9}
+                    leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));   {0058BAFE..BB0B vtbl+150}
+                    DataModule2.tblOFBArbeit.IndexName := 'Pro';                  {0058BB16..28}
+                    DataModule2.tblOFBArbeit.First;                               {0058BB2D..3A}
                     u := '';
                     sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {0058BB3F..57}
-                    if Form1.lfbh2.FindKey([u]) then                 {0058BB6F..8E je->BB97}
+                    if DataModule2.tblOFBArbeit.FindKey([u]) then                 {0058BB6F..8E je->BB97}
                       kopf := True;                                  {0058BB90}
-                    Form1.lfbh2.IndexName := gStrWert3;          {0058BB97..BAA}
-                    Form1.lfbh2.GotoBookmark(leseMarke);                   {0058BBC1}
+                    DataModule2.tblOFBArbeit.IndexName := gStrWert3;          {0058BB97..BAA}
+                    DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                   {0058BBC1}
                     if kopf then                                     {0058BBCB jne->BCAC}
                     begin
                       u := '';
@@ -2672,16 +2672,16 @@ begin
                   if DataModule2.tblPersonenVater.AsInteger = 0 then      {0058BD44..58 jne->BF39}
                   begin
                     kopf := False;                                   {0058BD5E..60}
-                    gStrWert3 := Form1.lfbh2.IndexName;          {0058BD63..86}
-                    leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));   {0058BD8B..BDA0}
-                    Form1.lfbh2.IndexName := 'Pro';                  {0058BDA3..B5}
-                    Form1.lfbh2.First;                               {0058BDBA..C7}
+                    gStrWert3 := DataModule2.tblOFBArbeit.IndexName;          {0058BD63..86}
+                    leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));   {0058BD8B..BDA0}
+                    DataModule2.tblOFBArbeit.IndexName := 'Pro';                  {0058BDA3..B5}
+                    DataModule2.tblOFBArbeit.First;                               {0058BDBA..C7}
                     u := '';
                     sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {0058BDCC..DE}
-                    if Form1.lfbh2.FindKey([u]) then                 {0058BDFC..1B je->BE24}
+                    if DataModule2.tblOFBArbeit.FindKey([u]) then                 {0058BDFC..1B je->BE24}
                       kopf := True;                                  {0058BE1D}
-                    Form1.lfbh2.IndexName := gStrWert3;          {0058BE24..37}
-                    Form1.lfbh2.GotoBookmark(leseMarke);                   {0058BE4E}
+                    DataModule2.tblOFBArbeit.IndexName := gStrWert3;          {0058BE24..37}
+                    DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                   {0058BE4E}
                     if kopf then                                     {0058BE58 jne->BF39}
                     begin
                       u := '';
@@ -2710,12 +2710,12 @@ begin
           DataModule2.tblAusgabeZeilenZeile.AsString := berichtZeile;                  {0058BF75..87 [1E8]+0B0 edx=[ebp-38]}
           DataModule2.tblAusgabeZeilen.Post;                                  {0058BF8D..A2 [0E0]+248}
           DataModule2.tblPersonen.IndexName := '';                        {0058BFA2..AE [5C]}
-          Form1.lfbh2.Next;                                          {0058BFB3..C5}
+          DataModule2.tblOFBArbeit.Next;                                          {0058BFB3..C5}
      end;
    { --- C3q: Epilog (0058BFF7..0058C6ED) --- }
    DataModule2.tblPersonen.EnableControls;                        {0058BFF7..F1}
    DataModule2.tblEhen4.EnableControls;                       {0058C006..13 [140]}
-   Form1.lfbh2.EnableControls;                               {0058C018..25 [8B8]}
+   DataModule2.tblOFBArbeit.EnableControls;                               {0058C018..25 [8B8]}
    DataModule2.tblPersonen.IndexName := '';                       {0058C02A..36 [5C]}
    DataModule2.tblPersonen.FindKey([krg]);                        {0058C03B..61 [ebp-8]=Personnr vom Prolog}
    Screen.Cursor := crDefault;                               {0058C062..6B}
@@ -2748,7 +2748,7 @@ begin
        DataModule2.tblOrte.Next;                              {0058C2C6..CC}
      end;
    end;
-   Form1.lfbh2.EmptyDataSet;                                 {0058C31A..22 [8B8]}
+   DataModule2.tblOFBArbeit.EmptyDataSet;                                 {0058C31A..22 [8B8]}
    InputQuery('OFB', 'Überschrift : ', gStrWert16);          {0058C34F..68 var-Result, Boolesch-Rückwert verworfen}
    DataModule2.tblAusgabeZeilen.Open;                         {0058C4D4..E1}
    BereiteOFBVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
@@ -2774,7 +2774,7 @@ var
   prevName: AnsiString;                         {0058F4CB [ebp-44] Namens-Vergleich}
   textPuffer: AnsiString;                              {0058F4DD [ebp-4C] Body-Temp}
   s50: AnsiString;                              {0058F4E5 [ebp-50] Body-Temp}
-  eli: Integer;                                 {0059257D [ebp-38] Marker-Flag Kind (lfbh2/gesp. Haupt)}
+  eli: Integer;                                 {0059257D [ebp-38] Marker-Flag Kind (tblOFBArbeit/gesp. Haupt)}
   t1Num: Integer;                               {0058F5B4 [ebp-10] Table1-Nummer}
   n1C: Integer;                                 {0058F568 [ebp-1C] Zaehler}
   v: AnsiString;                                {0058FDB5 sub_00576FF8-Ergebnis}
@@ -2801,9 +2801,9 @@ begin
   gStrWert163 := TStringList.Create;                       {0058CC4A..56}
   gStrWert163.Sorted := True;                              {0058CC5B..62}
   PByte(Integer(gStrWert163)+$1D)^ := 0;                   {0058CC67..6C}
-  Form1.lfbh2.Open;                                          {0058CC70..82 [8B8] — 1x Open, kein 2.}
-  Form1.lfbh2.EmptyDataSet;                                  {0058CC89..94}
-  Form1.lfbh2.DisableControls;                               {0058CC9B..A1}
+  DataModule2.tblOFBArbeit.Open;                                          {0058CC70..82 [8B8] — 1x Open, kein 2.}
+  DataModule2.tblOFBArbeit.EmptyDataSet;                                  {0058CC89..94}
+  DataModule2.tblOFBArbeit.DisableControls;                               {0058CC9B..A1}
   DataModule2.tblPersonen.Open;                                   {0058CCAD..B5 [5C]}
   DataModule2.tblPersonen.IndexName := '';                        {0058CCBC..C1 xor edx,edx = nil}
   DataModule2.tblPersonen.First;                                  {0058CCD0..D5}
@@ -2917,36 +2917,36 @@ begin
         ok := agu and bl;                                           {0058D3C3..D3CD}
       if ok then                                                    {0058D3D1 test je->DA23}
       begin
-        Form1.lfbh2.Append;                                         {0058D3D9 [8B8] TDataSet}
-        Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString; {0058D3E0..D41E [91C]:=[540]}
+        DataModule2.tblOFBArbeit.Append;                                         {0058D3D9 [8B8] TDataSet}
+        DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058D3E0..D41E [91C]:=[540]}
         if gIntWert243 = 1 then                                   {0058D41E..D425 jne->D4B0}
-          Form1.lfbh2Ix.AsString :=                                 {0058D42B..D4AF CatN3 [918]}
+          DataModule2.tblOFBArbeitIx.AsString :=                                 {0058D42B..D4AF CatN3 [918]}
             DataModule2.tblPersonenVornamen.AsString +
             DataModule2.tblPersonenGebjahr.AsString +
             DataModule2.tblPersonenTaufjahr.AsString;
         sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, s);         {0058D4B0..D4C8 [534] 6-stellig}
-        Form1.lfbh2Prob.AsString := s;                               {0058D4CD..D4E8 [910]}
+        DataModule2.tblOFBArbeitProb.AsString := s;                               {0058D4CD..D4E8 [910]}
         if gIntWert24 = 1 then                                   {0058D4E8..D4EF jne->D63A}
           if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then    {0058D4F5..D525 jbe->D5B5}
-            Form1.lfbh2Ix.AsString :=                               {0058D52B..D5AA CatN3 Jahr+Mon+Tag}
+            DataModule2.tblOFBArbeitIx.AsString :=                               {0058D52B..D5AA CatN3 Jahr+Mon+Tag}
               DataModule2.tblPersonenGebjahr.AsString +
               DataModule2.tblPersonenGebmonat.AsString +
               DataModule2.tblPersonenGebtag.AsString
           else
-            Form1.lfbh2Ix.AsString :=                               {0058D5B5..D634 CatN3}
+            DataModule2.tblOFBArbeitIx.AsString :=                               {0058D5B5..D634 CatN3}
               DataModule2.tblPersonenTaufjahr.AsString +
               DataModule2.tblPersonenTaufmonat.AsString +
               DataModule2.tblPersonenTauftag.AsString;
         if gIntWert242 = 1 then                                   {0058D63A..D641 jne->D75D}
         begin
-          Form1.lfbh2Hei.AsString := '';                            {0058D647..D658 [924] xor edx}
+          DataModule2.tblOFBArbeitHei.AsString := '';                            {0058D647..D658 [924] xor edx}
           { 0058D65E..D6B5: Copy in [ebp-114] — Original-Totalspeicher (s1 nie gelesen) }
           s1 := Copy(DataModule2.tblPersonenKommentar.AsString,
                      Pos(#$92 + 'N',
                      DataModule2.tblPersonenKommentar.AsString) + 3, 4);
           if Pos(#$92 + 'N',
                  DataModule2.tblPersonenKommentar.AsString) > 0 then     {0058D6BA..D6E4 jle->D75D}
-            Form1.lfbh2Hei.AsString := Copy(                        {0058D6E6..D757}
+            DataModule2.tblOFBArbeitHei.AsString := Copy(                        {0058D6E6..D757}
               DataModule2.tblPersonenKommentar.AsString,
               Pos(#$92 + 'N',
                   DataModule2.tblPersonenKommentar.AsString) + 3, 4);
@@ -2959,17 +2959,17 @@ begin
                 DataModule2.tblPersonenNummer.AsInteger do
           begin
             sub_00576EB0(DataModule2.tblEhen4Epnum.AsInteger, u);    {0058D7A8..D7E3 [4CC]}
-            Form1.lfbh2Eh.AsString :=                               {0058D7E9..D813 CatN3 [914]}
-              Form1.lfbh2Eh.AsString + u + '*';
+            DataModule2.tblOFBArbeitEh.AsString :=                               {0058D7E9..D813 CatN3 [914]}
+              DataModule2.tblOFBArbeitEh.AsString + u + '*';
             if (gIntWert242 = 1) and (eheIndex = 1) then               {0058D819..D829 jne->D974}
             begin
               if Trim(DataModule2.tblEhen4Sajahr.AsString) <> '' then {0058D82F..D85F jbe->D8EF}
-                Form1.lfbh2Ix.AsString :=                           {0058D865..D8E4 CatN3 Jahr+Mon+Tag}
+                DataModule2.tblOFBArbeitIx.AsString :=                           {0058D865..D8E4 CatN3 Jahr+Mon+Tag}
                   DataModule2.tblEhen4Sajahr.AsString +
                   DataModule2.tblEhen4Samonat.AsString +
                   DataModule2.tblEhen4Satag.AsString
               else
-                Form1.lfbh2Ix.AsString :=                           {0058D8EF..D96E CatN3}
+                DataModule2.tblOFBArbeitIx.AsString :=                           {0058D8EF..D96E CatN3}
                   DataModule2.tblEhen4Hjahr.AsString +
                   DataModule2.tblEhen4Hmonat.AsString +
                   DataModule2.tblEhen4Htag.AsString;
@@ -2980,8 +2980,8 @@ begin
             Inc(eheIndex);                                               {0058D99C}
           end;
         end;
-        Form1.lfbh2Eh.AsString := Form1.lfbh2Eh.AsString + '000000*'; {0058D9CB..DA08 5953EC}
-        Form1.lfbh2.Post;                                           {0058DA0E..DA1D vtbl+248}
+        DataModule2.tblOFBArbeitEh.AsString := DataModule2.tblOFBArbeitEh.AsString + '000000*'; {0058D9CB..DA08 5953EC}
+        DataModule2.tblOFBArbeit.Post;                                           {0058DA0E..DA1D vtbl+248}
       end;
     end;
     DataModule2.tblPersonen.Next;                                        {0058DA23..32 Tail}
@@ -3082,50 +3082,50 @@ begin
           while DataModule2.tblEhen4Nummer.AsInteger =              {0058E656..7E je->DFFD / jmp->E974}
                 DataModule2.tblPersonenNummer.AsInteger do
           begin
-            Form1.lfbh2.IndexName := 'Pro';                          {0058E00A..E00F [595418]}
+            DataModule2.tblOFBArbeit.IndexName := 'Pro';                          {0058E00A..E00F [595418]}
             sub_00576EB0(DataModule2.tblEhen4Epnum.AsInteger, u);     {0058E014..E02C [ebp-1BC]}
-            if Form1.lfbh2.FindKey([u]) then                        {0058E031..E063 +2C4 je->E10E}
+            if DataModule2.tblOFBArbeit.FindKey([u]) then                        {0058E031..E063 +2C4 je->E10E}
             begin
               dup := True; { 2. FindKey je->E629: skip }
               sub_00576EB0(DataModule2.tblEhen4Nummer.AsInteger, s); {0058E069..E081 [ebp-1C0]}
-              if Form1.lfbh2.FindKey([s]) then                      {0058E086..E0B8 je->E629}
-                dup := Pos(u, Form1.lfbh2Eh.AsString) > 0;           {0058E0BE..E108 jne->E629}
+              if DataModule2.tblOFBArbeit.FindKey([s]) then                      {0058E086..E0B8 je->E629}
+                dup := Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0;           {0058E0BE..E108 jne->E629}
             end
             else
               dup := False; { 1. FindKey-Fail -> E10E Append }
             if not dup then                                          {0058E10E..}
             begin
-              Form1.lfbh2.Append;                                    {0058E10E..E11F TDataSet.Append}
-              Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString; {0058E120..E14D [91C]:=[540]}
+              DataModule2.tblOFBArbeit.Append;                                    {0058E10E..E11F TDataSet.Append}
+              DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058E120..E14D [91C]:=[540]}
               if gIntWert243 = 1 then                              {0058E153..E15A jne->E1E5}
-                Form1.lfbh2Ix.AsString :=                            {0058E160..E1DF CatN3 [918]}
+                DataModule2.tblOFBArbeitIx.AsString :=                            {0058E160..E1DF CatN3 [918]}
                   DataModule2.tblPersonenVornamen.AsString +
                   DataModule2.tblPersonenGebjahr.AsString +
                   DataModule2.tblPersonenTaufjahr.AsString;
               sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, s);   {0058E1E5..E1FD [534] 6-stellig}
-              Form1.lfbh2Prob.AsString := s;                         {0058E202..E217 [910]}
+              DataModule2.tblOFBArbeitProb.AsString := s;                         {0058E202..E217 [910]}
               if gIntWert24 = 1 then                              {0058E21D..E224 jne->E36F}
                 if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then {0058E22A..E25A jbe->E2EA}
-                  Form1.lfbh2Ix.AsString :=                          {0058E260..E2DF CatN3 Jahr+Mon+Tag}
+                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E260..E2DF CatN3 Jahr+Mon+Tag}
                     DataModule2.tblPersonenGebjahr.AsString +
                     DataModule2.tblPersonenGebmonat.AsString +
                     DataModule2.tblPersonenGebtag.AsString
                 else
-                  Form1.lfbh2Ix.AsString :=                          {0058E2EA..E369 CatN3}
+                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E2EA..E369 CatN3}
                     DataModule2.tblPersonenTaufjahr.AsString +
                     DataModule2.tblPersonenTaufmonat.AsString +
                     DataModule2.tblPersonenTauftag.AsString;
-              Form1.lfbh2Eh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
-                Form1.lfbh2Eh.AsString + u + '*';
+              DataModule2.tblOFBArbeitEh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
+                DataModule2.tblOFBArbeitEh.AsString + u + '*';
               if (gIntWert242 = 1) and (eheIndex = 1) then              {0058E3E0..E3F0 jne->E614}
               begin
                 if Trim(DataModule2.tblEhen4Sajahr.AsString) <> '' then {0058E3F6..E426 jbe->E4B6}
-                  Form1.lfbh2Ix.AsString :=                          {0058E42C..E4AB CatN3}
+                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E42C..E4AB CatN3}
                     DataModule2.tblEhen4Sajahr.AsString +
                     DataModule2.tblEhen4Samonat.AsString +
                     DataModule2.tblEhen4Satag.AsString
                 else if Trim(DataModule2.tblEhen4Hjahr.AsString) <> '' then {0058E4B6..E4E6 jbe->E571}
-                  Form1.lfbh2Ix.AsString :=                          {0058E4EC..E56B CatN3 — anders M: Trim-guard}
+                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E4EC..E56B CatN3 — anders M: Trim-guard}
                     DataModule2.tblEhen4Hjahr.AsString +
                     DataModule2.tblEhen4Hmonat.AsString +
                     DataModule2.tblEhen4Htag.AsString;
@@ -3133,11 +3133,11 @@ begin
               { W-Hei: EIN Pos-Check, kein '' vorab, kein 1. dead-Copy (vs. M) }
               if Pos(#$92 + 'N',                                    {0058E571..E59B jle->E614}
                      DataModule2.tblPersonenKommentar.AsString) > 0 then
-                Form1.lfbh2Hei.AsString := Copy(                     {0058E59D..E60E LStrCopy}
+                DataModule2.tblOFBArbeitHei.AsString := Copy(                     {0058E59D..E60E LStrCopy}
                   DataModule2.tblPersonenKommentar.AsString,
                   Pos(#$92 + 'N',
                       DataModule2.tblPersonenKommentar.AsString) + 3, 4);
-              Form1.lfbh2.Post;                                      {0058E614..E623 +248}
+              DataModule2.tblOFBArbeit.Post;                                      {0058E614..E623 +248}
             end;
             DataModule2.tblEhen4.Next;                               {0058E629..E636}
             if DataModule2.tblEhen4.Eof then                         {0058E648..E64F jne->E974}
@@ -3154,25 +3154,25 @@ begin
           begin
             DataModule2.tblPersonen.IndexName := '';                     {0058E6DA..E6E6 xor edx,edx}
             DataModule2.tblPersonen.FindKey([StrToInt(u48)]);            {0058E6EB..E712 ohne Test}
-            Form1.lfbh2.Append;                                     {0058E717..E724 TDataSet.Append}
-            Form1.lfbh2Nam.AsString := DataModule2.tblPersonenName.AsString; {0058E729..E756 [91C]:=[540]}
+            DataModule2.tblOFBArbeit.Append;                                     {0058E717..E724 TDataSet.Append}
+            DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058E729..E756 [91C]:=[540]}
             if gIntWert243 = 1 then                               {0058E75C..E763 jne->E798}
-              Form1.lfbh2Ix.AsString :=                             {0058E765..E792 — nur Vornamen!}
+              DataModule2.tblOFBArbeitIx.AsString :=                             {0058E765..E792 — nur Vornamen!}
                 DataModule2.tblPersonenVornamen.AsString;                {vs. Cat3 im Haupt-Append}
             sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, s);    {0058E798..E7B0 [534] 6-stellig}
-            Form1.lfbh2Prob.AsString := s;                          {0058E7B5..E7CA [910]}
+            DataModule2.tblOFBArbeitProb.AsString := s;                          {0058E7B5..E7CA [910]}
             if gIntWert24 = 1 then                               {0058E7D0..E7D7 jne->E922}
               if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then {0058E7DD..E80D jbe->E89D}
-                Form1.lfbh2Ix.AsString :=                           {0058E813..E892 CatN3 Jahr+Mon+Tag}
+                DataModule2.tblOFBArbeitIx.AsString :=                           {0058E813..E892 CatN3 Jahr+Mon+Tag}
                   DataModule2.tblPersonenGebjahr.AsString +
                   DataModule2.tblPersonenGebmonat.AsString +
                   DataModule2.tblPersonenGebtag.AsString
               else
-                Form1.lfbh2Ix.AsString :=                           {0058E89D..E91C CatN3}
+                DataModule2.tblOFBArbeitIx.AsString :=                           {0058E89D..E91C CatN3}
                   DataModule2.tblPersonenTaufjahr.AsString +
                   DataModule2.tblPersonenTaufmonat.AsString +
                   DataModule2.tblPersonenTauftag.AsString;
-            Form1.lfbh2.Post;                                       {0058E922..E931 +248}
+            DataModule2.tblOFBArbeit.Post;                                       {0058E922..E931 +248}
           end;
           { 0058E937: zurueckpositionieren — nach Post ODER bei FindKey-Fail }
           DataModule2.tblPersonen.IndexName := '';                       {0058E937..E943 xor edx,edx}
@@ -3184,41 +3184,41 @@ begin
     if DataModule2.tblPersonen.Eof then                                 {0058E98D..94 jne->E9AD}
       Break;
   end;
-  { 0058E9AD: lfbh2-Nachlauf }
+  { 0058E9AD: tblOFBArbeit-Nachlauf }
   DataModule2.tblPersonen.IndexName := '';                              {0058E9AD..E9B9 xor edx,edx}
   DataModule2.tblEhen4.IndexName := 'num';                          {0058E9BE..E9D0 [5953AC]}
-  Form1.lfbh2.IndexName := 'Pro';                                  {0058E9D5..E9E7 [595418]}
-  Form1.lfbh2.First;                                               {0058E9EC..E9F9}
-  while not Form1.lfbh2.Eof do                                     {0058E9FE jmp->EEE0 / EEF4 je->EA03}
+  DataModule2.tblOFBArbeit.IndexName := 'Pro';                                  {0058E9D5..E9E7 [595418]}
+  DataModule2.tblOFBArbeit.First;                                               {0058E9EC..E9F9}
+  while not DataModule2.tblOFBArbeit.Eof do                                     {0058E9FE jmp->EEE0 / EEF4 je->EA03}
   begin
-    u := Form1.lfbh2Prob.AsString;                                 {0058EA03..EA15 [910]+60 [ebp-48]}
-    leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));                 {0058EA18..EA2D vtbl+150}
+    u := DataModule2.tblOFBArbeitProb.AsString;                                 {0058EA03..EA15 [910]+60 [ebp-48]}
+    leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));                 {0058EA18..EA2D vtbl+150}
     DataModule2.tblPersonen.FindKey([StrToInt(u)]);                     {0058EA30..EA57 ohne Test}
     if DataModule2.tblPersonenVater.AsInteger > 0 then                  {0058EA5C..EA70 jle->EC57 [538]}
     begin
       sub_00576EB0(DataModule2.tblPersonenVater.AsInteger, s);          {0058EA76..EA8E 6-stellig}
-      if Form1.lfbh2.FindKey([s]) then                             {0058EA93..EAC5 je->EC57}
+      if DataModule2.tblOFBArbeit.FindKey([s]) then                             {0058EA93..EAC5 je->EC57}
         if DataModule2.tblPersonenMutter.AsInteger > 0 then             {0058EACB..EADF jle->EC57 [53C]}
         begin
           sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, s);     {0058EAE5..EB1C [53C]}
-          if Pos(s, Form1.lfbh2Eh.AsString) > 0 then               {0058EB21..EB2F jle->EC57}
+          if Pos(s, DataModule2.tblOFBArbeitEh.AsString) > 0 then               {0058EB21..EB2F jle->EC57}
           begin
             DataModule2.tblPersonen.IndexName := 'mut';                 {0058EB35..EB44 [595424]}
             if not DataModule2.tblPersonen.FindKey([StrToInt(u)]) then  {0058EB49..EB77 jne->EC57}
               if not DataModule2.tblEhen4.FindKey([StrToInt(u)]) then {0058EB7D..EBAE jne->EC57}
               begin
-                Form1.lfbh2.GotoBookmark(leseMarke);                     {0058EBB4..EBC6 vtbl+1A0}
+                DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {0058EBB4..EBC6 vtbl+1A0}
                 if gIntWert2416 = 0 then                          {0058EBCC..EBD3 jne->EC18}
                 begin
-                  Form1.lfbh2.Edit;                                {0058EBD5..EBE2}
-                  Form1.lfbh2Nm.AsInteger := 1;                    {0058EBE7..EBFB +0A8 edx=1}
-                  Form1.lfbh2.Post;                                {0058EC01..EC10}
+                  DataModule2.tblOFBArbeit.Edit;                                {0058EBD5..EBE2}
+                  DataModule2.tblOFBArbeitNm.AsInteger := 1;                    {0058EBE7..EBFB +0A8 edx=1}
+                  DataModule2.tblOFBArbeit.Post;                                {0058EC01..EC10}
                 end
                 else
                 begin
-                  Form1.lfbh2.Edit;                                {0058EC18..EC25}
-                  Form1.lfbh2Nm.AsInteger := -1;                   {0058EC2A..EC3C or edx,-1}
-                  Form1.lfbh2.Post;                                {0058EC42..EC51}
+                  DataModule2.tblOFBArbeit.Edit;                                {0058EC18..EC25}
+                  DataModule2.tblOFBArbeitNm.AsInteger := -1;                   {0058EC2A..EC3C or edx,-1}
+                  DataModule2.tblOFBArbeit.Post;                                {0058EC42..EC51}
                 end;
               end;
           end;
@@ -3229,141 +3229,141 @@ begin
     if DataModule2.tblPersonenMutter.AsInteger > 0 then                 {0058EC94..ECA8 jle->EE8F [53C]}
     begin
       sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, s);         {0058ECAE..ECC6 6-stellig}
-      if Form1.lfbh2.FindKey([s]) then                             {0058ECCB..ECFD je->EE8F}
+      if DataModule2.tblOFBArbeit.FindKey([s]) then                             {0058ECCB..ECFD je->EE8F}
         if DataModule2.tblPersonenVater.AsInteger > 0 then              {0058ED03..ED17 jle->EE8F [538]}
           if Pos(IntToStr(DataModule2.tblPersonenVater.AsInteger),      {0058ED1D..ED67 IntToStr-Nadel}
-                 Form1.lfbh2Eh.AsString) > 0 then
+                 DataModule2.tblOFBArbeitEh.AsString) > 0 then
           begin
             DataModule2.tblPersonen.IndexName := 'vat';                 {0058ED6D..ED7C [595430]}
             if not DataModule2.tblPersonen.FindKey([StrToInt(u)]) then  {0058ED81..EDAF jne->EE8F}
               if not DataModule2.tblEhen4.FindKey([StrToInt(u)]) then {0058EDB5..EDE6 jne->EE8F}
               begin
-                Form1.lfbh2.GotoBookmark(leseMarke);                     {0058EDEC..EDFE vtbl+1A0}
+                DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {0058EDEC..EDFE vtbl+1A0}
                 if gIntWert2416 = 0 then                          {0058EE04..EE0B jne->EE50}
                 begin
-                  Form1.lfbh2.Edit;                                {0058EE0D..EE1A}
-                  Form1.lfbh2Nm.AsInteger := 1;                    {0058EE1F..EE33 +0A8 edx=1}
-                  Form1.lfbh2.Post;                                {0058EE39..EE48}
+                  DataModule2.tblOFBArbeit.Edit;                                {0058EE0D..EE1A}
+                  DataModule2.tblOFBArbeitNm.AsInteger := 1;                    {0058EE1F..EE33 +0A8 edx=1}
+                  DataModule2.tblOFBArbeit.Post;                                {0058EE39..EE48}
                 end
                 else
                 begin
-                  Form1.lfbh2.Edit;                                {0058EE50..EE5D}
-                  Form1.lfbh2Nm.AsInteger := -1;                   {0058EE62..EE74 or edx,-1}
-                  Form1.lfbh2.Post;                                {0058EE7A..EE89}
+                  DataModule2.tblOFBArbeit.Edit;                                {0058EE50..EE5D}
+                  DataModule2.tblOFBArbeitNm.AsInteger := -1;                   {0058EE62..EE74 or edx,-1}
+                  DataModule2.tblOFBArbeit.Post;                                {0058EE7A..EE89}
                 end;
               end;
           end;
     end;
     DataModule2.tblPersonen.IndexName := '';                            {0058EE8F..EE9B xor edx,edx}
-    Form1.lfbh2.GotoBookmark(leseMarke);                                 {0058EEA0..EEB2 vtbl+1A0}
-    Form1.lfbh2.Next;                                              {0058EEB8..EEC5}
+    DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                                 {0058EEA0..EEB2 vtbl+1A0}
+    DataModule2.tblOFBArbeit.Next;                                              {0058EEB8..EEC5}
   end; { 0058EEE0..EEF4: Eof-Kante }
   { 0058EEFA: Delete-Loop #1 — raeumt gvar!=0-Markierungen (Nm=-1) }
-  Form1.lfbh2.First;                                               {0058EEFA..EF07}
-  while not Form1.lfbh2.Eof do                                     {0058EF0C jmp->EF5F / EF73 je->EF0E}
+  DataModule2.tblOFBArbeit.First;                                               {0058EEFA..EF07}
+  while not DataModule2.tblOFBArbeit.Eof do                                     {0058EF0C jmp->EF5F / EF73 je->EF0E}
   begin
-    if Form1.lfbh2Nm.AsInteger = -1 then                           {0058EF1B..EF21 inc; jne->EF37}
-      Form1.lfbh2.Delete                                           {0058EF23..EF30 jmp->EF5F, kein Next}
-    else if Form1.lfbh2.Eof then                                   {0058EF37..EF3B jne->EF75}
+    if DataModule2.tblOFBArbeitNm.AsInteger = -1 then                           {0058EF1B..EF21 inc; jne->EF37}
+      DataModule2.tblOFBArbeit.Delete                                           {0058EF23..EF30 jmp->EF5F, kein Next}
+    else if DataModule2.tblOFBArbeit.Eof then                                   {0058EF37..EF3B jne->EF75}
       Break                                                        {0058EF75 = na-Loop}
     else
-      Form1.lfbh2.Next;                                            {0058EF4D..EF5A}
+      DataModule2.tblOFBArbeit.Next;                                            {0058EF4D..EF5A}
   end;
   { 0058EF75: 'na'-Nummerierung }
-  Form1.lfbh2.IndexName := 'na';                                   {0058EF75..EF87 [59543C]}
-  Form1.lfbh2.First;                                               {0058EF8C..EF99}
+  DataModule2.tblOFBArbeit.IndexName := 'na';                                   {0058EF75..EF87 [59543C]}
+  DataModule2.tblOFBArbeit.First;                                               {0058EF8C..EF99}
   eheIndex := 0;                                                        {0058EF9E xor esi,esi}
-  while not Form1.lfbh2.Eof do                                     {0058EFA0 jmp->F0C4 / F0D8 je->EFA5}
+  while not DataModule2.tblOFBArbeit.Eof do                                     {0058EFA0 jmp->F0C4 / F0D8 je->EFA5}
   begin
-    if Form1.lfbh2Nm.AsInteger = 1 then                            {0058EFB2..EFB8 dec; jne->F008}
+    if DataModule2.tblOFBArbeitNm.AsInteger = 1 then                            {0058EFB2..EFB8 dec; jne->F008}
     begin
       if not gueltig then                                          {0058EFBA..EFBE jne->F09C}
       begin
-        Form1.lfbh2.Edit;                                          {0058EFC4..EFD1}
-        Form1.lfbh2Nm.AsInteger := -1;                             {0058EFD6..EFE8 or edx,-1}
-        Form1.lfbh2.Post;                                          {0058EFEE..EFFD}
+        DataModule2.tblOFBArbeit.Edit;                                          {0058EFC4..EFD1}
+        DataModule2.tblOFBArbeitNm.AsInteger := -1;                             {0058EFD6..EFE8 or edx,-1}
+        DataModule2.tblOFBArbeit.Post;                                          {0058EFEE..EFFD}
       end;
     end
     else
     begin
       Inc(eheIndex);                                                    {0058F008}
-      Form1.lfbh2.Edit;                                            {0058F009..F016}
-      Form1.lfbh2Nm.AsInteger := eheIndex;                              {0058F01B..F02C edx=esi}
+      DataModule2.tblOFBArbeit.Edit;                                            {0058F009..F016}
+      DataModule2.tblOFBArbeitNm.AsInteger := eheIndex;                              {0058F01B..F02C edx=esi}
       if not gueltig then                                          {0058F032..F036 jne->F087}
-        Form1.lfbh2Hei.AsString := Copy(                           {0058F038..F081 LStrCopy}
-          Form1.lfbh2Ix.AsString, 1, 4);
-      Form1.lfbh2.Post;                                            {0058F087..F096}
+        DataModule2.tblOFBArbeitHei.AsString := Copy(                           {0058F038..F081 LStrCopy}
+          DataModule2.tblOFBArbeitIx.AsString, 1, 4);
+      DataModule2.tblOFBArbeit.Post;                                            {0058F087..F096}
     end;
-    Form1.lfbh2.Next;                                              {0058F09C..F0A9}
+    DataModule2.tblOFBArbeit.Next;                                              {0058F09C..F0A9}
   end;
   { 0058F0DE: Delete-Loop #2 — raeumt na-Loop-Markierungen (Nm=-1) }
-  Form1.lfbh2.First;                                               {0058F0DE..F0EB}
-  while not Form1.lfbh2.Eof do                                     {0058F0F0 jmp->F143 / F157 je->F0F2}
+  DataModule2.tblOFBArbeit.First;                                               {0058F0DE..F0EB}
+  while not DataModule2.tblOFBArbeit.Eof do                                     {0058F0F0 jmp->F143 / F157 je->F0F2}
   begin
-    if Form1.lfbh2Nm.AsInteger = -1 then                           {0058F101..F105 inc; jne->F11B}
-      Form1.lfbh2.Delete                                           {0058F107..F114 jmp->F143, kein Next}
-    else if Form1.lfbh2.Eof then                                   {0058F11B..F11F jne->F159}
+    if DataModule2.tblOFBArbeitNm.AsInteger = -1 then                           {0058F101..F105 inc; jne->F11B}
+      DataModule2.tblOFBArbeit.Delete                                           {0058F107..F114 jmp->F143, kein Next}
+    else if DataModule2.tblOFBArbeit.Eof then                                   {0058F11B..F11F jne->F159}
       Break                                                        {0058F159 = Aus-Loop}
     else
-      Form1.lfbh2.Next;                                            {0058F131..F13E}
+      DataModule2.tblOFBArbeit.Next;                                            {0058F131..F13E}
   end;
-  { 0058F159: Aus-Copy-Loop — Eltern-Nm -> lfbh2Aus [920] }
+  { 0058F159: Aus-Copy-Loop — Eltern-Nm -> tblOFBArbeitAus [920] }
   DataModule2.tblPersonen.IndexName := '';                              {0058F159..F165}
   DataModule2.tblEhen4.IndexName := 'num';                          {0058F16A..F17C [5953AC]}
-  Form1.lfbh2.IndexName := 'Pro';                                  {0058F181..F193 [595418]}
-  Form1.lfbh2.First;                                               {0058F198..F1A5}
-  while not Form1.lfbh2.Eof do                                     {0058F1AA jmp->F3E7 / F3FB je->F1AF}
+  DataModule2.tblOFBArbeit.IndexName := 'Pro';                                  {0058F181..F193 [595418]}
+  DataModule2.tblOFBArbeit.First;                                               {0058F198..F1A5}
+  while not DataModule2.tblOFBArbeit.Eof do                                     {0058F1AA jmp->F3E7 / F3FB je->F1AF}
   begin
-    u := Form1.lfbh2Prob.AsString;                                 {0058F1AF..F1C1 [910]+60 [ebp-48]}
-    leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));                 {0058F1C4..F1D9 vtbl+150}
+    u := DataModule2.tblOFBArbeitProb.AsString;                                 {0058F1AF..F1C1 [910]+60 [ebp-48]}
+    leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));                 {0058F1C4..F1D9 vtbl+150}
     DataModule2.tblPersonen.FindKey([StrToInt(u)]);                     {0058F1DC..F203 ohne Test}
     if DataModule2.tblPersonenVater.AsInteger > 0 then                  {0058F208..F21C jle->F2E8 [538]}
     begin
       sub_00576EB0(DataModule2.tblPersonenVater.AsInteger, s);          {0058F222..F23A 6-stellig}
-      if Form1.lfbh2.FindKey([s]) then                             {0058F23F..F271 je->F3BF = skip}
+      if DataModule2.tblOFBArbeit.FindKey([s]) then                             {0058F23F..F271 je->F3BF = skip}
       begin
-        eheIndex := Form1.lfbh2Nm.AsInteger;                            {0058F277..F289 [90C]+58 -> [ebp-2C]}
-        Form1.lfbh2.GotoBookmark(leseMarke);                             {0058F28C..F29E vtbl+1A0}
-        Form1.lfbh2.Edit;                                          {0058F2A4..F2B1}
-        Form1.lfbh2Aus.AsInteger := eheIndex;                           {0058F2B6..F2C8 [920] := Eltern-Nm}
-        Form1.lfbh2.Post;                                          {0058F2CE..F2DD}
+        eheIndex := DataModule2.tblOFBArbeitNm.AsInteger;                            {0058F277..F289 [90C]+58 -> [ebp-2C]}
+        DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                             {0058F28C..F29E vtbl+1A0}
+        DataModule2.tblOFBArbeit.Edit;                                          {0058F2A4..F2B1}
+        DataModule2.tblOFBArbeitAus.AsInteger := eheIndex;                           {0058F2B6..F2C8 [920] := Eltern-Nm}
+        DataModule2.tblOFBArbeit.Post;                                          {0058F2CE..F2DD}
       end;
     end
     else if DataModule2.tblPersonenMutter.AsInteger > 0 then            {0058F2E8..F2FC jle->F3BF [53C]}
     begin
       sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, s);         {0058F302..F31A 6-stellig}
-      if Form1.lfbh2.FindKey([s]) then                             {0058F31F..F351 je->F3BF = skip}
+      if DataModule2.tblOFBArbeit.FindKey([s]) then                             {0058F31F..F351 je->F3BF = skip}
       begin
-        eheIndex := Form1.lfbh2Nm.AsInteger;                            {0058F353..F365 [90C]+58 -> [ebp-2C]}
-        Form1.lfbh2.GotoBookmark(leseMarke);                             {0058F368..F37A vtbl+1A0}
-        Form1.lfbh2.Edit;                                          {0058F380..F38D}
-        Form1.lfbh2Aus.AsInteger := eheIndex;                           {0058F392..F3A4 [920] := Eltern-Nm}
-        Form1.lfbh2.Post;                                          {0058F3AA..F3B9}
+        eheIndex := DataModule2.tblOFBArbeitNm.AsInteger;                            {0058F353..F365 [90C]+58 -> [ebp-2C]}
+        DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                             {0058F368..F37A vtbl+1A0}
+        DataModule2.tblOFBArbeit.Edit;                                          {0058F380..F38D}
+        DataModule2.tblOFBArbeitAus.AsInteger := eheIndex;                           {0058F392..F3A4 [920] := Eltern-Nm}
+        DataModule2.tblOFBArbeit.Post;                                          {0058F3AA..F3B9}
       end;
     end;
-    Form1.lfbh2.Next;                                              {0058F3BF..F3CC}
+    DataModule2.tblOFBArbeit.Next;                                              {0058F3BF..F3CC}
   end;
   { 0058F401: Output-Setup }
-  Form1.lfbh2.IndexDefs.Update;                                    {0058F401..F413 GetIndexDefs+Update}
-  Form1.lfbh2.IndexName := 'na';                                   {0058F418..F42A [59543C]}
+  DataModule2.tblOFBArbeit.IndexDefs.Update;                                    {0058F401..F413 GetIndexDefs+Update}
+  DataModule2.tblOFBArbeit.IndexName := 'na';                                   {0058F418..F42A [59543C]}
   if gueltig then                                                  {0058F42F..F433 je->F44C}
-    Form1.lfbh2.IndexName := 'heir';                               {0058F435..F447 [595448]}
+    DataModule2.tblOFBArbeit.IndexName := 'heir';                               {0058F435..F447 [595448]}
   DataModule2.tblPersonen.IndexName := '';                              {0058F44C..F458 xor edx,edx}
-  Form1.lfbh2.First;                                               {0058F45D..F46A}
+  DataModule2.tblOFBArbeit.First;                                               {0058F45D..F46A}
   DataModule2.tblAusgabeZeilen.Open;                                        {0058F46F..F47C [0E0]}
   DataModule2.tblAusgabeZeilen.Close;                                       {0058F481..F48E}
   DataModule2.tblAusgabeZeilen.EmptyTable;                                  {0058F493..F4A0}
   DataModule2.tblAusgabeZeilen.Open;                                        {0058F4A5..F4B2}
   eheIndex := 0;                                                        {0058F4B7 xor esi,esi}
-  Form1.lfbh2.First;                                               {0058F4B9..F4C6}
+  DataModule2.tblOFBArbeit.First;                                               {0058F4B9..F4C6}
   prevName := ' ';                                                 {0058F4CB..F4D3 [ebp-44] 595458}
-  while not Form1.lfbh2.Eof do                                     {0058F4D8 jmp->00594B8B / 00594B9F je->F4DD}
+  while not DataModule2.tblOFBArbeit.Eof do                                     {0058F4D8 jmp->00594B8B / 00594B9F je->F4DD}
   begin
     textPuffer := '';                                                     {0058F4DD..F4E4 LStrClr [ebp-4C]}
     s50 := '';                                                     {0058F4E5..F4EC LStrClr [ebp-50]}
-    if Trim(Form1.lfbh2Prob.AsString) = '' then                    {0058F4ED..F51D [910]+60 Trim jbe->00594B63}
+    if Trim(DataModule2.tblOFBArbeitProb.AsString) = '' then                    {0058F4ED..F51D [910]+60 Trim jbe->00594B63}
     begin
-      Form1.lfbh2.Next;                                            {00594B63 = Loop-Bottom}
+      DataModule2.tblOFBArbeit.Next;                                            {00594B63 = Loop-Bottom}
       Continue;
     end;
     if eheIndex > 0 then                                                {0058F523 test esi,esi jle->F568}
@@ -3373,7 +3373,7 @@ begin
       DataModule2.tblAusgabeZeilen.Post;                                    {0058F553..F562 +248}
     end;
     n1C := 0;                                                      {0058F568..F56A [ebp-1C]}
-    DataModule2.tblPersonen.FindKey([StrToInt(Form1.lfbh2Prob.AsString)]); {0058F56D..F5AF [5C] ohne Test}
+    DataModule2.tblPersonen.FindKey([StrToInt(DataModule2.tblOFBArbeitProb.AsString)]); {0058F56D..F5AF [5C] ohne Test}
     t1Num := DataModule2.tblPersonenNummer.AsInteger;                   {0058F5B4..F5C3 [534]+58 -> [ebp-10]}
     if DataModule2.tblPersonenName.AsString <> prevName then            {0058F5C9..F5EF [540]+60 je->F6FA}
     begin
@@ -3436,9 +3436,9 @@ begin
       end;
     end; { 0058F827..FAD6 if Trim(Name) }
     if not gueltig then                                         {0058FAD9..FADF cmp [ebp-60]0 jne->FB30 = skip wenn gueltig}
-      if Form1.lfbh2Aus.AsInteger > 0 then                      {0058FADF..FB0E [920]+58 test jle->FB30}
+      if DataModule2.tblOFBArbeitAus.AsInteger > 0 then                      {0058FADF..FB0E [920]+58 test jle->FB30}
         gStrTextWert36 := gStrTextWert36 + ' [aus ' +             {0058FAF5..FB2B CatN edx=4 ebx}
-          IntToStr(Form1.lfbh2Aus.AsInteger) + '] ';
+          IntToStr(DataModule2.tblOFBArbeitAus.AsInteger) + '] ';
     if gIntWert2410 = 1 then                                   {0058FB30..FB37 jne->FB9C}
       if Trim(DataModule2.tblPersonenReligion.AsString) <> '' then   {0058FB39..FB69 [54C] Trim jbe->FB9C}
         gStrTextWert36 := gStrTextWert36 + ', ' +                 {0058FB6B..FB97 CatN edx=3 ebx}
@@ -3533,9 +3533,9 @@ begin
       if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then  {005903D4..0404 [5B0] Trim jbe->0437}
         gStrTextWert36 := gStrTextWert36 + #13#10 +               {00590406..0432 CatN edx=3 ebx 595518}
           DataModule2.tblPersonenKommentar.AsString;
-    if Trim(Form1.lfbh2Eh.AsString) <> '' then                  {00590437..0467 [914]+60 jbe->005944D1}
+    if Trim(DataModule2.tblOFBArbeitEh.AsString) <> '' then                  {00590437..0467 [914]+60 jbe->005944D1}
     begin
-      i := Round(Length(Form1.lfbh2Eh.AsString) / 7);            {0059046D..04AF LStrLen fdiv 7 @ROUND [ebp-64]}
+      i := Round(Length(DataModule2.tblOFBArbeitEh.AsString) / 7);            {0059046D..04AF LStrLen fdiv 7 @ROUND [ebp-64]}
       if i > 0 then                                              {005904A7..04A9 test jle->005944D1}
       begin
         iEh := 1;                                                {005904B2 [ebp-14]}
@@ -3546,7 +3546,7 @@ begin
           while DataModule2.tblEhen4Nummer.AsInteger =           {00594497..44BF je->005904FC}
                 DataModule2.tblPersonenNummer.AsInteger do
           begin
-            if StrToInt(Copy(Form1.lfbh2Eh.AsString,             {005904FC..0558 LStrCopy+StrToInt vs [4CC]}
+            if StrToInt(Copy(DataModule2.tblOFBArbeitEh.AsString,             {005904FC..0558 LStrCopy+StrToInt vs [4CC]}
               (iEh - 1) * 7 + 1, 6)) =
               DataModule2.tblEhen4Epnum.AsInteger then
             begin                                                {jne->005943D7 = Tail}
@@ -3555,11 +3555,11 @@ begin
               begin
                 if Trim(DataModule2.tblEhen4Sajahr.AsString) <> '' then     {005905A3..05D3 [4EC] jbe->0635}
                 begin
-                  Form1.lfbh2.Edit;                                {005905D5..05E2 [8B8]}
+                  DataModule2.tblOFBArbeit.Edit;                                {005905D5..05E2 [8B8]}
                   if not gueltig then                              {005905E7..05EB [ebp-60] jne->0620}
-                    Form1.lfbh2Hei.AsString :=                     {005905ED..061A [924] <- [4EC] Sajahr}
+                    DataModule2.tblOFBArbeitHei.AsString :=                     {005905ED..061A [924] <- [4EC] Sajahr}
                       DataModule2.tblEhen4Sajahr.AsString;
-                  Form1.lfbh2.Post;                                {00590620..062F +248}
+                  DataModule2.tblOFBArbeit.Post;                                {00590620..062F +248}
                 end;
                 if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or   {00590635..0665 [4EC] ja->069D}
                    (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then  {00590667..0697 [4F0] jbe->08C3}
@@ -3601,11 +3601,11 @@ begin
                   begin
                     if Trim(DataModule2.tblEhen4Hjahr.AsString) <> '' then {005909E0..0A10 [4D8] jbe->0A72}
                     begin
-                      Form1.lfbh2.Edit;                            {00590A12..0A1F [8B8]}
+                      DataModule2.tblOFBArbeit.Edit;                            {00590A12..0A1F [8B8]}
                       if not gueltig then                          {00590A24..0A28 [ebp-60] jne->0A5D}
-                        Form1.lfbh2Hei.AsString :=                 {00590A2A..0A57 [924] <- [4D8] Hjahr}
+                        DataModule2.tblOFBArbeitHei.AsString :=                 {00590A2A..0A57 [924] <- [4D8] Hjahr}
                           DataModule2.tblEhen4Hjahr.AsString;
-                      Form1.lfbh2.Post;                            {00590A5D..0A6C +248}
+                      DataModule2.tblOFBArbeit.Post;                            {00590A5D..0A6C +248}
                     end;
                     if Trim(DataModule2.tblEhen4Hort.AsString) <> '' then {00590A72..0AA2 [4DC] jbe->0B13}
                     begin
@@ -3638,8 +3638,8 @@ begin
               gStrTextWert36 := gStrTextWert36 +                     {00590C8A..0CE8 CatN edx=4 ebx}
                 ucase(DataModule2.tblPersonenName.AsString) + ' ' +      {00590CB0 ucase eax=[ebp-4]}
                 DataModule2.tblPersonenVornamen.AsString;
-              leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));        {00590CED..0D02 vtbl+150 [ebp-3C]}
-              Form1.lfbh2.IndexName := 'Pro';                       {00590D05..0D17 [595418]}
+              leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));        {00590CED..0D02 vtbl+150 [ebp-3C]}
+              DataModule2.tblOFBArbeit.IndexName := 'Pro';                       {00590D05..0D17 [595418]}
               if (DataModule2.tblPersonenVater.AsInteger > 0) and        {00590D1C..0D30 [538] jle->108E}
                  (DataModule2.tblPersonenMutter.AsInteger > 0) then      {00590D36..0D4A [53C] jle->108E}
               begin
@@ -3665,28 +3665,28 @@ begin
                 else
                 begin
                   sub_00576EB0(DataModule2.tblPersonenVater.AsInteger, u); {00590D5A..0D77 [538] -> [ebp-544]}
-                  if Form1.lfbh2.FindKey([u]) then                 {00590D7D..0DA7 [8B8] jne->0E7C else->108E}
+                  if DataModule2.tblOFBArbeit.FindKey([u]) then                 {00590D7D..0DA7 [8B8] jne->0E7C else->108E}
                   begin
-                    while StrToInt(Form1.lfbh2Prob.AsString) =     {00590E7C..0E9C [910] je->0DB4 else->108E}
+                    while StrToInt(DataModule2.tblOFBArbeitProb.AsString) =     {00590E7C..0E9C [910] je->0DB4 else->108E}
                       DataModule2.tblPersonenVater.AsInteger do
                     begin
                       sub_00576EB0(DataModule2.tblPersonenMutter.AsInteger, u); {00590DB4..0DEB [53C] -> [ebp-54C]}
-                      if Pos(u + '*', Form1.lfbh2Eh.AsString) > 0 then {00590DF0..0E0E [914] jle->0E50}
+                      if Pos(u + '*', DataModule2.tblOFBArbeitEh.AsString) > 0 then {00590DF0..0E0E [914] jle->0E50}
                       begin
                         gStrTextWert36 := gStrTextWert36 + ' [aus ' + {00590E10..0E46 CatN edx=4 ebx}
-                          IntToStr(Form1.lfbh2Nm.AsInteger) + '] ';  {00590E29..0E3A [90C]}
+                          IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + '] ';  {00590E29..0E3A [90C]}
                         Break;                                       {00590E4B jmp ->108E}
                       end;
-                      Form1.lfbh2.Next;                              {00590E50..0E5D}
-                      if Form1.lfbh2.Eof then Break;                 {00590E62..0E76 jne->108E}
+                      DataModule2.tblOFBArbeit.Next;                              {00590E50..0E5D}
+                      if DataModule2.tblOFBArbeit.Eof then Break;                 {00590E62..0E76 jne->108E}
                     end;
                   end;
                 end;
               end;
-              Form1.lfbh2.IndexName := 'na';                            {0059108E..10A0 [59543C]}
+              DataModule2.tblOFBArbeit.IndexName := 'na';                            {0059108E..10A0 [59543C]}
               if gueltig then                                           {005910A5..10A9 [ebp-60] je->10C2}
-                Form1.lfbh2.IndexName := 'heir';                        {005910AB..10BD [595448]}
-              Form1.lfbh2.GotoBookmark(leseMarke);                            {005910C2..10D4 vtbl+1A0}
+                DataModule2.tblOFBArbeit.IndexName := 'heir';                        {005910AB..10BD [595448]}
+              DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                            {005910C2..10D4 vtbl+1A0}
               if Trim(DataModule2.tblPersonenName.AsString) <> '' then       {005910DA..110A Trim jbe->138C}
               begin
                 if gIntWert2417 = 1 then                               {00591110..1117 jne->1154}
@@ -3876,33 +3876,33 @@ begin
                         end;
                         {005938AA/25 Arms Ende - jmp 0059397B}
                       end;
-                      {0059397B [38]=0 + lfbh2-Marker/Scan/Restore (W)}
+                      {0059397B [38]=0 + tblOFBArbeit-Marker/Scan/Restore (W)}
                       eli := 0;                                    {0059397D [ebp-38]}
-                      gStrWert3 := Form1.lfbh2.IndexName;      {00593980..A3}
-                      leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark)); {005939A8..BD vtbl+150}
-                      Form1.lfbh2.IndexName := 'Pro';              {005939C0..D2}
-                      Form1.lfbh2.First;                           {005939D7..E4}
+                      gStrWert3 := DataModule2.tblOFBArbeit.IndexName;      {00593980..A3}
+                      leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark)); {005939A8..BD vtbl+150}
+                      DataModule2.tblOFBArbeit.IndexName := 'Pro';              {005939C0..D2}
+                      DataModule2.tblOFBArbeit.First;                           {005939D7..E4}
                       if gueltig then begin                        {005939E9 je->skip}
                         u := '';
                         sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {005939ED..F6}
-                        if Form1.lfbh2.FindKey([u]) then begin    {00593A02 hopp else koerper}
-                          gStrTextWert36 := gStrTextWert36 + ' [' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {00593A44..7A CatN edx=4}
+                        if DataModule2.tblOFBArbeit.FindKey([u]) then begin    {00593A02 hopp else koerper}
+                          gStrTextWert36 := gStrTextWert36 + ' [' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {00593A44..7A CatN edx=4}
                           eli := 1;                               {00593A7F}
                         end;
-                        Form1.lfbh2.First;                         {00593A86..98}
-                        while not Form1.lfbh2.Eof do begin         {00593AA0 je->tail}
+                        DataModule2.tblOFBArbeit.First;                         {00593A86..98}
+                        while not DataModule2.tblOFBArbeit.Eof do begin         {00593AA0 je->tail}
                           u := '';
                           sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {00593ACB..D6}
                           u := u + '*';
-                          if Pos(u, Form1.lfbh2Eh.AsString) > 0 then begin {00593AF0 je->...}
-                            gStrTextWert36 := gStrTextWert36 + ' [oo ' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {00593B50..2F CatN edx=4}
+                          if Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0 then begin {00593AF0 je->...}
+                            gStrTextWert36 := gStrTextWert36 + ' [oo ' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {00593B50..2F CatN edx=4}
                             eli := 1;                             {00593B34}
                           end;
-                          Form1.lfbh2.Next;                         {00593B39..48}
+                          DataModule2.tblOFBArbeit.Next;                         {00593B39..48}
                         end;
                       end;                                        {00593B63..77}
-                      Form1.lfbh2.IndexName := gStrWert3;      {00593B7D..90}
-                      Form1.lfbh2.GotoBookmark(leseMarke);               {00593BA5..B7 vtbl+1A0}
+                      DataModule2.tblOFBArbeit.IndexName := gStrWert3;      {00593B7D..90}
+                      DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);               {00593BA5..B7 vtbl+1A0}
                       if eli = 0 then begin                          {00593BB1..BE jne->0059439A}
                         if gIntWert2410 = 1 then                  {00593BC0..E2 jne->00593C23}
                         begin
@@ -4041,33 +4041,33 @@ begin
                           gStrWert162.Add(DataModule2.tblPersonenName.AsString + '' + v); {00592170..C3 edx=3}
                         end;
                       end;                                      {005922C6 / 005920ED jmp -> 0059257D}
-                      { 0059257Dff [38]=0 + lfbh2-Marker/Scan/Restore + gesp. Haupt (M) }
+                      { 0059257Dff [38]=0 + tblOFBArbeit-Marker/Scan/Restore + gesp. Haupt (M) }
                       eli := 0;                                {0059257F [ebp-38]}
-                      gStrWert3 := Form1.lfbh2.IndexName;   {00592582..A3}
-                      leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark)); {005925AA..BF vtbl+150}
-                      Form1.lfbh2.IndexName := 'Pro';           {005925C2..D4}
-                      Form1.lfbh2.First;                        {005925D9..E6}
+                      gStrWert3 := DataModule2.tblOFBArbeit.IndexName;   {00592582..A3}
+                      leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark)); {005925AA..BF vtbl+150}
+                      DataModule2.tblOFBArbeit.IndexName := 'Pro';           {005925C2..D4}
+                      DataModule2.tblOFBArbeit.First;                        {005925D9..E6}
                       if gueltig then begin                    {005925EB je->skip 0059268B}
                         u := '';
                         sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {005925F8..10}
-                        if Form1.lfbh2.FindKey([u]) then begin {00592607..43 je->skip}
-                          gStrTextWert36 := gStrTextWert36 + ' [' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {00592649..7F CatN edx=4}
+                        if DataModule2.tblOFBArbeit.FindKey([u]) then begin {00592607..43 je->skip}
+                          gStrTextWert36 := gStrTextWert36 + ' [' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {00592649..7F CatN edx=4}
                           eli := 1;                           {00592684 [ebp-38]}
                         end;
-                        Form1.lfbh2.First;                      {0059268B..98}
-                        while not Form1.lfbh2.Eof do begin    {tail 005926A4 je->0059278F; jmp 00592775}
+                        DataModule2.tblOFBArbeit.First;                      {0059268B..98}
+                        while not DataModule2.tblOFBArbeit.Eof do begin    {tail 005926A4 je->0059278F; jmp 00592775}
                           u := '';
                           sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {005926C7..F6}
                           u := u + '*';
-                          if Pos(u, Form1.lfbh2Eh.AsString) > 0 then begin {00592702 jle->0059274D}
-                            gStrTextWert36 := gStrTextWert36 + ' [oo ' + IntToStr(Form1.lfbh2Nm.AsInteger) + ']'; {0059270B..41 CatN edx=4}
+                          if Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0 then begin {00592702 jle->0059274D}
+                            gStrTextWert36 := gStrTextWert36 + ' [oo ' + IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']'; {0059270B..41 CatN edx=4}
                             eli := 1;                          {00592746}
                           end;
-                          Form1.lfbh2.Next;                      {0059274D..5A}
+                          DataModule2.tblOFBArbeit.Next;                      {0059274D..5A}
                         end;
                       end;                                     {E-Bel 0059269D..AA}
-                      Form1.lfbh2.IndexName := gStrWert3;  {0059278F..A2}
-                      Form1.lfbh2.GotoBookmark(leseMarke);           {005927A7..B9 vtbl+1A0}
+                      DataModule2.tblOFBArbeit.IndexName := gStrWert3;  {0059278F..A2}
+                      DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);           {005927A7..B9 vtbl+1A0}
                       if eli = 0 then begin                    {005927BF..C3 jne->00593012}
                         if gIntWert2410 = 1 then              {005927C9..D0 jne->00592835}
                         begin
@@ -4184,12 +4184,12 @@ begin
       Zeile mit dem bisherigen gStrTextWert36 fuellen, je nach Geschlecht
       den 'vat'- bzw. 'mut'-Index waehlen, die Kind(er)-Ehen ohne Mutter
       bzw. Vater anhaengen, dann Post. Endet mit dem While-Bottom
-      (lfbh2.Next -> 00594B75/4B8B -> 0058F4DD bzw. 00594BA5). }
+      (tblOFBArbeit.Next -> 00594B75/4B8B -> 0058F4DD bzw. 00594BA5). }
     DataModule2.tblAusgabeZeilenZeile.AsString := gStrTextWert36;         {005944D1..44E2 [1E8]+0B0 edx=[ebx]}
     DataModule2.tblPersonen.IndexName := '';                         {005944E8..44F4 [5C] xor edx}
     DataModule2.tblPersonen.First;                                   {005944F9..4503}
     DataModule2.tblPersonen.FindKey([t1Num]);                        {00594508..452A [ebp-10] ohne Test}
-    if Trim(Form1.lfbh2Eh.AsString) = '000000*' then            {0059452F..568 [914]+60 jne->00594B26}
+    if Trim(DataModule2.tblOFBArbeitEh.AsString) = '000000*' then            {0059452F..568 [914]+60 jne->00594B26}
     begin
       if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then begin {0059456E..5BD [548]}
         DataModule2.tblPersonen.IndexName := 'vat';                  {005945A9..5B8 [595430]}
@@ -4203,15 +4203,15 @@ begin
           while DataModule2.tblPersonenVater.AsInteger = t1Num do begin {0059487F je->0059466D}
             if DataModule2.tblPersonenMutter.AsInteger = 0 then begin    {0059466D..681 jne->0059485D}
               eli := 0;                                          {00594687..689 [ebp-38]}
-              gStrWert3 := Form1.lfbh2.IndexName;            {0059468C..6AF}
-              leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));     {005946C1..C9 vtbl+150 -> [ebp-34]}
-              Form1.lfbh2.IndexName := 'Pro';                    {005946D9..DE [595418]}
-              Form1.lfbh2.First;                                 {005946E3..F0}
+              gStrWert3 := DataModule2.tblOFBArbeit.IndexName;            {0059468C..6AF}
+              leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));     {005946C1..C9 vtbl+150 -> [ebp-34]}
+              DataModule2.tblOFBArbeit.IndexName := 'Pro';                    {005946D9..DE [595418]}
+              DataModule2.tblOFBArbeit.First;                                 {005946E3..F0}
               sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {005946F5..70E [534]+58}
-              if Form1.lfbh2.FindKey([u]) then                   {00594712..744 je->0059474D}
+              if DataModule2.tblOFBArbeit.FindKey([u]) then                   {00594712..744 je->0059474D}
                 eli := 1;                                        {00594746}
-              Form1.lfbh2.IndexName := gStrWert3;            {0059474D..760}
-              Form1.lfbh2.GotoBookmark(leseMarke);                     {00594765..77D vtbl+1A0}
+              DataModule2.tblOFBArbeit.IndexName := gStrWert3;            {0059474D..760}
+              DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {00594765..77D vtbl+1A0}
               if eli = 1 then                                    {0059477D..781 jne->0059485D}
               begin
                 if Pos('Mutter nicht bekannt: ', gStrTextWert36) = 0 then {00594787..795 jne->00594800}
@@ -4241,15 +4241,15 @@ begin
           while DataModule2.tblPersonenMutter.AsInteger = t1Num do begin {00594B0B je->005948F9}
             if DataModule2.tblPersonenVater.AsInteger = 0 then begin    {005948F9..90D jne->00594AE9}
               eli := 0;                                          {00594913..915 [ebp-38]}
-              gStrWert3 := Form1.lfbh2.IndexName;            {00594918..93B}
-              leseMarke := TBookmark(PChar(Form1.lfbh2.Bookmark));     {00594940..955 vtbl+150 -> [ebp-34]}
-              Form1.lfbh2.IndexName := 'Pro';                    {00594958..96A}
-              Form1.lfbh2.First;                                 {0059496F..97C}
+              gStrWert3 := DataModule2.tblOFBArbeit.IndexName;            {00594918..93B}
+              leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));     {00594940..955 vtbl+150 -> [ebp-34]}
+              DataModule2.tblOFBArbeit.IndexName := 'Pro';                    {00594958..96A}
+              DataModule2.tblOFBArbeit.First;                                 {0059496F..97C}
               sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, u); {00594981..99E}
-              if Form1.lfbh2.FindKey([u]) then                   {0059499E..9D0 je->005949D9}
+              if DataModule2.tblOFBArbeit.FindKey([u]) then                   {0059499E..9D0 je->005949D9}
                 eli := 1;                                        {005949D2}
-              Form1.lfbh2.IndexName := gStrWert3;            {005949D9..9EC}
-              Form1.lfbh2.GotoBookmark(leseMarke);                     {005949F1..A03 vtbl+1A0}
+              DataModule2.tblOFBArbeit.IndexName := gStrWert3;            {005949D9..9EC}
+              DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {005949F1..A03 vtbl+1A0}
               if eli = 1 then                                    {00594A09..A0D jne->00594AE9}
               begin
                 if Pos('Vater nicht bekannt: ', gStrTextWert36) = 0 then {00594A13..A21 jne->00594A8C}
@@ -4277,7 +4277,7 @@ begin
     DataModule2.tblAusgabeZeilenZeile.AsString := gStrTextWert36;         {00594B26..B37 [1E8]+0B0 edx=[ebx]}
     DataModule2.tblAusgabeZeilen.Post;                                    {00594B3D..B4C [0E0]+248}
     DataModule2.tblPersonen.IndexName := '';                          {00594B52..B5E [5C] xor edx}
-    Form1.lfbh2.Next;                                            {00594B63..B70} {00594B75/4B8B = while-Bottom}
+    DataModule2.tblOFBArbeit.Next;                                            {00594B63..B70} {00594B75/4B8B = while-Bottom}
   end;
   { --- Chunk 8: Epilog (00594BA5..00595388) ---
     EnableControls + krg-FindKey + Cursor/Label19 +
@@ -4289,7 +4289,7 @@ begin
     (C3q, Zeile 2744ff) - nicht transkribiert. }
   DataModule2.tblPersonen.EnableControls;                        {00594BA5..BAF [5C]}
   DataModule2.tblEhen4.EnableControls;                       {00594BB4..BC1 [140]}
-  Form1.lfbh2.EnableControls;                               {00594BC6..BD3 [8B8]}
+  DataModule2.tblOFBArbeit.EnableControls;                               {00594BC6..BD3 [8B8]}
   DataModule2.tblPersonen.IndexName := '';                       {00594BD8..BE4 [5C] xor edx}
   DataModule2.tblPersonen.FindKey([krg]);                        {00594BE9..C0B [ebp-8] ohne Result-Test}
   Screen.Cursor := crDefault;                               {00594C10..C19 TScreen xor edx}
@@ -4325,7 +4325,7 @@ begin
       DataModule2.tblOrte.Next;                             {00594E6D..E7A}
     end;                            {00594E7F..E93 Bottom-Check faellt auf 4E95}
   end;                                {00594EB7 jmp->00594EC3}
-  Form1.lfbh2.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
+  DataModule2.tblOFBArbeit.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
   gStrWert16 := '';                                      {00594EFD..F02 @LStrClr}
   if InputQuery('OFB', 'Überschrift : ', gStrWert16) then {00594F07..F1D je->005952BA}
   begin
@@ -4450,18 +4450,18 @@ begin
       end;
     end;
     lfbMarke := 0;
-    gStrWert3 := Form1.lfbh2.IndexName;
-    Form1.lfbh2.IndexName := 'Pro';
-    Form1.lfbh2.First;
+    gStrWert3 := DataModule2.tblOFBArbeit.IndexName;
+    DataModule2.tblOFBArbeit.IndexName := 'Pro';
+    DataModule2.tblOFBArbeit.First;
     sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, text2);
     k := StrToInt(text2);                                        {0058462A}
-    if Form1.lfbh2.FindKey([k]) then
+    if DataModule2.tblOFBArbeit.FindKey([k]) then
     begin
       AErgebnis := AErgebnis + ' [' +
-        IntToStr(Form1.lfbh2Nm.AsInteger) + ']';
+        IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']';
       lfbMarke := 1;
     end;
-    Form1.lfbh2.IndexName := gStrWert3;
+    DataModule2.tblOFBArbeit.IndexName := gStrWert3;
     //v1A0 GotoBookmark - Stub, Original restaurierte das Bookmarkhandle
     if lfbMarke <> 0 then
     begin
@@ -4730,7 +4730,7 @@ var
   Quellenart: TAhnenGedcomPersonQuellenart;
 begin
   { Resolves a "2 SOUR @..." reference of the current event (gStrTextWert314:
-    BIRT/BAPT/DEAT/BURI) to the source text (Repso2), then accumulates it
+    BIRT/BAPT/DEAT/BURI) to the source text (tblGedcomReferenzen), then accumulates it
     in the corresponding per-person event-source field. }
   if not ErmittleAhnenGedcomPersonQuellenart(
     gStrTextWert314, Quellenart) then
@@ -4739,9 +4739,9 @@ begin
     Exit;
 
   gStrTextWert312 := '';
-  Form1.Repso2.IndexName := 'ih';
-  if Form1.Repso2.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
-    gStrTextWert312 := Form1.Repso2inh2.AsString;
+  DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+  if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(AIn, 8, Length(AIn)))]) then
+    gStrTextWert312 := DataModule2.tblGedcomReferenzeninh2.AsString;
   FuegeAhnenGedcomPersonEreignisquelleHinzu(
     AEreignisquellen, Quellenart, gStrTextWert312);
 end;
@@ -4762,9 +4762,9 @@ function LoeseAhnenGedcomEheQuelle(
   const AReferenz: AnsiString): AnsiString;
 begin
   gStrTextWert312 := '';
-  Form1.Repso2.IndexName := 'ih';
-  if Form1.Repso2.FindKey([AReferenz]) then
-    gStrTextWert312 := Form1.Repso2inh2.AsString;
+  DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+  if DataModule2.tblGedcomReferenzen.FindKey([AReferenz]) then
+    gStrTextWert312 := DataModule2.tblGedcomReferenzeninh2.AsString;
   Result := gStrTextWert312;
 end;
 
@@ -4874,12 +4874,12 @@ begin
     { 005C52E1: Abbruch-Epilog (Ohne Datenaustausch). }
     Form1.BearbeitenFrame.lblWert18.Visible := False;
     Form1.BearbeitenFrame.lblWert19.Visible := False;
-    { 005C5302: Form1.Repso2.SetDataSource(DataModule2.DataSource1) - die
+    { 005C5302: DataModule2.tblGedcomReferenzen.SetDataSource(DataModule2.DataSource1) - die
       DataSource-Eigenschaft ist in Delphi 9 schreibgesch??tzt, Recon ??ber
       die DataSet-Eigenschaft der Quelle. }
-    DataModule2.dscPersonen.DataSet := Form1.Repso2;
+    DataModule2.dscPersonen.DataSet := DataModule2.tblGedcomReferenzen;
     DataModule2.tblPersonen.EnableControls;
-    Form1.Repso2.EnableControls;
+    DataModule2.tblGedcomReferenzen.EnableControls;
     DataModule2.tblPersonen.IndexName := '';
     DataModule2.tblPersonen.First;
     if startnr > 0 then
@@ -4951,8 +4951,8 @@ begin
   DataModule2.tblGedcomHeader.EmptyTable;
   DataModule2.tblGedcomHeader.Open;
   DataModule2.tblGedcomHeader.IndexName := 'AA';  {0x5C54EC}
-  Form1.Repso2.Open;
-  Form1.Repso2.EmptyDataSet;  {005C0051}
+  DataModule2.tblGedcomReferenzen.Open;
+  DataModule2.tblGedcomReferenzen.EmptyDataSet;  {005C0051}
   Form1.Refresh;
   DataModule2.tblNummernReserve.Open;
   DataModule2.tblNummernReserve.Close;
@@ -5115,7 +5115,7 @@ begin
       if NotizAktiv and (Copy(zeile, 1, 1) = '0') then
       begin
         if NotizBereit then
-          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
         NotizAktiv := False;
         NotizBereit := False;
       end;
@@ -5140,10 +5140,10 @@ begin
         Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(personCount);
         Form1.BearbeitenFrame.lblWert18.Refresh;
         gStrWert32 := Copy(zeile, Pos('@ INDI', zeile) - 4, 4);  {005C0E05}
-        Form1.Repso2.Append;
-        Form1.Repso2nr.AsInteger := gIntWert120 + personCount;  {005C0E22 [+0A8]}
-        Form1.Repso2alt.AsString := gStrWert32;  {005C0E2A [+0B0]}
-        Form1.Repso2.Post;  {005C0E40}
+        DataModule2.tblGedcomReferenzen.Append;
+        DataModule2.tblGedcomReferenzennr.AsInteger := gIntWert120 + personCount;  {005C0E22 [+0A8]}
+        DataModule2.tblGedcomReferenzenalt.AsString := gStrWert32;  {005C0E2A [+0B0]}
+        DataModule2.tblGedcomReferenzen.Post;  {005C0E40}
       end
       else if Pos('0 @F', zeile) > 0 then
       begin
@@ -5164,13 +5164,13 @@ begin
         zeile := r;
         if gIntWert35 = 1 then  {005C0F65 Utf8ToAnsi}
           zeile := Utf8ToAnsi(zeile);
-        Form1.Repso2.IndexName := 'ih';  {005C0F81}
-        if Form1.Repso2.FindKey([gStrTextWert312]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';  {005C0F81}
+        if DataModule2.tblGedcomReferenzen.FindKey([gStrTextWert312]) then
         begin
-          Form1.Repso2.Edit;
-          Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile)));  {005C1005 [+0B0] [8D0]}
-          Form1.Repso2.Post;
-          sn1 := Form1.Repso2inh2.AsString;  {005C1021 GetAsString [+60]}
+          DataModule2.tblGedcomReferenzen.Edit;
+          DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile)));  {005C1005 [+0B0] [8D0]}
+          DataModule2.tblGedcomReferenzen.Post;
+          sn1 := DataModule2.tblGedcomReferenzeninh2.AsString;  {005C1021 GetAsString [+60]}
         end;
         QuellentitelAktiv := True;
         QuellentitelBereit := False;
@@ -5193,21 +5193,21 @@ begin
 
       if Pos('1 SOUR @S', zeile) > 0 then
       begin
-        { 005C1775: Quellenreferenz registrieren (Repso2/index ih). }
+        { 005C1775: Quellenreferenz registrieren (tblGedcomReferenzen/index ih). }
         if NotizBereit then
         begin
-          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
           NotizBereit := False;
         end;
         gStrTextWert314 := 'SOUR1';  {005C1780}
-        Form1.Repso2.IndexName := 'ih';  {005C1792}
-        if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';  {005C1792}
+        if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
-          Form1.Repso2.Append;
-          Form1.Repso2nr.AsInteger := gIntWert120 + personCount;  {005C1801}
-          Form1.Repso2alt.AsString := gStrWert32;  {005C181B [8D4]}
-          Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 20));  {005C1861 [8CC]}
-          Form1.Repso2.Post;
+          DataModule2.tblGedcomReferenzen.Append;
+          DataModule2.tblGedcomReferenzennr.AsInteger := gIntWert120 + personCount;  {005C1801}
+          DataModule2.tblGedcomReferenzenalt.AsString := gStrWert32;  {005C181B [8D4]}
+          DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 20));  {005C1861 [8CC]}
+          DataModule2.tblGedcomReferenzen.Post;
         end;
       end;
       if Pos('2 SOUR @S', zeile) > 0 then
@@ -5215,18 +5215,18 @@ begin
         { 005C1896. }
         if NotizBereit then
         begin
-          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
           NotizBereit := False;
         end;
         gStrTextWert314 := 'SOUR2';
-        Form1.Repso2.IndexName := 'ih';
-        if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+        if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
-          Form1.Repso2.Append;
-          Form1.Repso2nr.AsInteger := gIntWert120 + personCount;
-          Form1.Repso2alt.AsString := gStrWert32;
-          Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 20));
-          Form1.Repso2.Post;
+          DataModule2.tblGedcomReferenzen.Append;
+          DataModule2.tblGedcomReferenzennr.AsInteger := gIntWert120 + personCount;
+          DataModule2.tblGedcomReferenzenalt.AsString := gStrWert32;
+          DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 20));
+          DataModule2.tblGedcomReferenzen.Post;
         end;
       end;
 
@@ -5241,18 +5241,18 @@ begin
       begin
         if NotizBereit then
         begin
-          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
           NotizBereit := False;
         end;
-        Form1.Repso2.IndexName := 'ih';
-        if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+        if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
-          Form1.Repso2.Append;
-          Form1.Repso2nr.AsInteger := gIntWert120 + personCount;  {005C1A94}
-          Form1.Repso2alt.AsString := gStrWert32;
-          Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 20));
-          Form1.Repso2inh2.AsString := tt;  {005C1B12 [8D0]}
-          Form1.Repso2.Post;
+          DataModule2.tblGedcomReferenzen.Append;
+          DataModule2.tblGedcomReferenzennr.AsInteger := gIntWert120 + personCount;  {005C1A94}
+          DataModule2.tblGedcomReferenzenalt.AsString := gStrWert32;
+          DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 20));
+          DataModule2.tblGedcomReferenzeninh2.AsString := tt;  {005C1B12 [8D0]}
+          DataModule2.tblGedcomReferenzen.Post;
         end;
       end;
       if Pos('0 @P', zeile) > 0 then  {005C1B38}
@@ -5265,18 +5265,18 @@ begin
         ReadLn(gObjReserve32, zeile);  {005C1BD0}
         zsa(zeile, r);
         zeile := r;
-        Form1.Repso2.IndexName := 'ih';  {005C1C0B}
-        if Form1.Repso2.FindKey([gStrTextWert312]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';  {005C1C0B}
+        if DataModule2.tblGedcomReferenzen.FindKey([gStrTextWert312]) then
         begin
-          Form1.Repso2.Edit;
+          DataModule2.tblGedcomReferenzen.Edit;
           if Pos(',', zeile) > 0 then  {005C1C69}
-            Form1.Repso2inh2.AsString :=
+            DataModule2.tblGedcomReferenzeninh2.AsString :=
               Trim(Copy(zeile, 8, Pos(',', zeile) - 8))
           else
-            Form1.Repso2inh2.AsString :=
+            DataModule2.tblGedcomReferenzeninh2.AsString :=
               Trim(Copy(zeile, 8, Length(zeile)));
-          Form1.Repso2.Post;
-          tt := Form1.Repso2inh2.AsString;  {005C1D11 GetAsString}
+          DataModule2.tblGedcomReferenzen.Post;
+          tt := DataModule2.tblGedcomReferenzeninh2.AsString;  {005C1D11 GetAsString}
         end;
         DataModule2.tblOrte.IndexName := 'ort_';  {005C1D24}
         ReferenzortAktiv := True;
@@ -5299,8 +5299,8 @@ begin
       if Pos('0 @N', zeile) > 0 then  {005C2270}
       begin
         gStrTextWert314 := '0note';
-        Form1.Repso2.IndexName := 'ih';  {005C2294}
-        BeginneAhnenGedcomNotiz(Form1.Repso2,
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';  {005C2294}
+        BeginneAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen,
           Trim(Copy(zeile, 4, Length(zeile))),
           gIntWert120 + personCount, gStrWert32, Notiz);
         NotizAktiv := True;
@@ -5312,45 +5312,45 @@ begin
           LeseAhnenGedcomNotizfortsetzung(Notiz, zeile)
         else
         begin
-          Form1.Repso2.Edit;
-          Form1.Repso2inh.AsString :=
-            Form1.Repso2inh.AsString + #13#10 +
+          DataModule2.tblGedcomReferenzen.Edit;
+          DataModule2.tblGedcomReferenzeninh.AsString :=
+            DataModule2.tblGedcomReferenzeninh.AsString + #13#10 +
             Copy(zeile, 8, Length(zeile));  {005C2410 CatN3 [8CC]}
-          Form1.Repso2.Post;
+          DataModule2.tblGedcomReferenzen.Post;
         end;
       end;
       if Pos('1 NOTE @N', zeile) > 0 then  {005C2446}
       begin
         if NotizBereit then
         begin
-          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
           NotizBereit := False;
         end;
-        Form1.Repso2.IndexName := 'ih';
-        if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+        if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
-          Form1.Repso2.Append;
-          Form1.Repso2nr.AsInteger := gIntWert120 + personCount;  {005C24CA}
-          Form1.Repso2alt.AsString := gStrWert32;
-          Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 20));
-          Form1.Repso2.Post;
+          DataModule2.tblGedcomReferenzen.Append;
+          DataModule2.tblGedcomReferenzennr.AsInteger := gIntWert120 + personCount;  {005C24CA}
+          DataModule2.tblGedcomReferenzenalt.AsString := gStrWert32;
+          DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 20));
+          DataModule2.tblGedcomReferenzen.Post;
         end;
       end;
       if Pos('2 NOTE @N', zeile) > 0 then  {005C2558}
       begin
         if NotizBereit then
         begin
-          SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+          SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
           NotizBereit := False;
         end;
-        Form1.Repso2.IndexName := 'ih';
-        if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 20))]) then
+        DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+        if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 20))]) then
         begin
-          Form1.Repso2.Append;
-          Form1.Repso2nr.AsInteger := gIntWert120 + personCount;  {005C25DC}
-          Form1.Repso2alt.AsString := gStrWert32;
-          Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 20));
-          Form1.Repso2.Post;
+          DataModule2.tblGedcomReferenzen.Append;
+          DataModule2.tblGedcomReferenzennr.AsInteger := gIntWert120 + personCount;  {005C25DC}
+          DataModule2.tblGedcomReferenzenalt.AsString := gStrWert32;
+          DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 20));
+          DataModule2.tblGedcomReferenzen.Post;
         end;
       end;
 
@@ -5364,7 +5364,7 @@ begin
       SchreibeAhnenGedcomReferenzort(
         DataModule2.tblOrte, Referenzort);
     if NotizBereit then
-      SchreibeAhnenGedcomNotiz(Form1.Repso2, Notiz);
+      SchreibeAhnenGedcomNotiz(DataModule2.tblGedcomReferenzen, Notiz);
 
     { 005C26AE: Phase-I-Abschluss. }
     Form1.BearbeitenFrame.lblWert18.Visible := False;  {005C26AE [400]}
@@ -5447,11 +5447,11 @@ begin
   begin
     if Pos('@', zeile) > 0 then  {005C29A2}
     begin
-      Form1.Repso2.IndexName := 'alt_';  {005C29AF}
-      if Form1.Repso2.FindKey(
+      DataModule2.tblGedcomReferenzen.IndexName := 'alt_';  {005C29AF}
+      if DataModule2.tblGedcomReferenzen.FindKey(
         [Trim(Copy(zeile, 9, Length(Trim(zeile)) - 9))]) then  {005C29C1}
       begin
-        lastnr := Form1.Repso2nr.AsInteger;  {005C2A33 [+58]}
+        lastnr := DataModule2.tblGedcomReferenzennr.AsInteger;  {005C2A33 [+58]}
         srcKey := 'Diese Person k?nnte identisch sein mit Nr. ' +
           IntToStr(lastnr);  {005C2A4B CatN3}
         sub_005772E4(srcKey);  {005C2A67}
@@ -5789,9 +5789,9 @@ begin
   if Pos('1 SOUR @', zeile) > 0 then  {005C45E6}
   begin
     gStrTextWert312 := '';  {005C45F0 LStrClr}
-    Form1.Repso2.IndexName := 'ih';  {005C4603}
-    if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then  {005C465C}
-      gStrTextWert312 := Form1.Repso2inh2.AsString;  {005C4684 [8D0]}
+    DataModule2.tblGedcomReferenzen.IndexName := 'ih';  {005C4603}
+    if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then  {005C465C}
+      gStrTextWert312 := DataModule2.tblGedcomReferenzeninh2.AsString;  {005C4684 [8D0]}
     FuegeAhnenGedcomPersonQuelleHinzu(PersonQuelle, gStrTextWert312);
     goto LPhase2Tail;
   end;
@@ -5932,30 +5932,30 @@ begin
     if Pos('1 HUSB', zeile) > 0 then  {005C4CAD}
     begin
       husn := 0;  {005C4CB5 [-24]}
-      Form1.Repso2.IndexName := 'alt_';  {005C4CF7}
-      if Form1.Repso2.FindKey([
+      DataModule2.tblGedcomReferenzen.IndexName := 'alt_';  {005C4CF7}
+      if DataModule2.tblGedcomReferenzen.FindKey([
         Copy(zeile, 9, Length(Trim(zeile)) - 9)]) then  {005C4D21}
-        husn := Form1.Repso2nr.AsInteger;  {005C4D3C}
+        husn := DataModule2.tblGedcomReferenzennr.AsInteger;  {005C4D3C}
     end;
     if Pos('1 WIFE', zeile) > 0 then  {005C4D53}
     begin
       if husn > 0 then  {005C4D5D}
       begin
         wifn := 0;  {005C4D65 [-28]}
-        Form1.Repso2.IndexName := 'alt_';  {005C4DA7}
-        if Form1.Repso2.FindKey([
+        DataModule2.tblGedcomReferenzen.IndexName := 'alt_';  {005C4DA7}
+        if DataModule2.tblGedcomReferenzen.FindKey([
           Copy(zeile, 9, Length(Trim(zeile)) - 9)]) then  {005C4DD1}
-          wifn := Form1.Repso2nr.AsInteger;  {005C4DEC}
+          wifn := DataModule2.tblGedcomReferenzennr.AsInteger;  {005C4DEC}
       end;
     end;
     if Pos('1 CHIL', zeile) > 0 then  {005C4E03}
     begin
       Inc(childCount);  {005C4E09 [-20]}
-      Form1.Repso2.IndexName := 'alt_';  {005C4E19}
-      if Form1.Repso2.FindKey([
+      DataModule2.tblGedcomReferenzen.IndexName := 'alt_';  {005C4E19}
+      if DataModule2.tblGedcomReferenzen.FindKey([
         Copy(zeile, 9, Length(Trim(zeile)) - 9)]) then  {005C4E75}
       begin
-        DataModule2.tblPersonen.FindKey([Form1.Repso2nr.AsInteger]);  {005C4EAA}
+        DataModule2.tblPersonen.FindKey([DataModule2.tblGedcomReferenzennr.AsInteger]);  {005C4EAA}
         DataModule2.tblPersonen.Edit;  {005C4EB4}
         if husn > 0 then  {005C4EBD}
           DataModule2.tblPersonenVater.AsInteger := husn;  {005C4ECC}
@@ -6216,13 +6216,13 @@ begin
         end;
         if Pos('SOUR', s) > 0 then
         begin
-          Form1.Repso2.IndexName := 'ih';
-          if Form1.Repso2.FindKey([Trim(Copy(s, 8, Length(s)))]) then
+          DataModule2.tblGedcomReferenzen.IndexName := 'ih';
+          if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(s, 8, Length(s)))]) then
           begin
             if mIdx = 0 then
-              Hqu := Form1.Repso2inh2.AsString
+              Hqu := DataModule2.tblGedcomReferenzeninh2.AsString
             else if mIdx = 1 then
-              Squ := Form1.Repso2inh2.AsString;
+              Squ := DataModule2.tblGedcomReferenzeninh2.AsString;
           end;
         end;
         if Pos('TYPE', s) > 0 then
@@ -7146,7 +7146,7 @@ var
   jahr, monat, tag: AnsiString;
   personNr, proz: Integer;
   uNr: Integer;
-  blockMarke: Integer;             {vtbl+150 = GetRecNo; je Block Table13/Table38/lfbh2.RecNo}
+  blockMarke: Integer;             {vtbl+150 = GetRecNo; je Block Table13/Table38/tblOFBArbeit.RecNo}
   notizIndex: Integer;        {Form1.Memo1-Lines-Loop-Index (Original [esi])}
   notizMerker: Integer;             {NOTES-Merker (erstr. '1 NOTE' / folg. '2 CONT')}
   familienIndex: Integer;            {FAMS/FAM/FAMC-Loop-Index (Original [esi])}
@@ -11759,7 +11759,7 @@ begin
     bis zur ersten '@ INDI'-Zeile ein; die Pre-Pass-Schleife
     (0057F105..0057FEE6) liest bis '0 TRLR' und zaehlt dabei die
     INDI-/FAM-Kopfzeilen in gIntWert311/6868, die INDI-Nummern
-    wandern in das Client-Data-Set Form1.Repso2. Der Kopf-Abschnitt
+    wandern in das Client-Data-Set DataModule2.tblGedcomReferenzen. Der Kopf-Abschnitt
     (0057FEEC..00580703) liest die Datei erneut vom Kopf ein und
     sammelt Datei/FORM/Zeichensatz in gStrTextWert3, setzt dabei
     gStrTextWert310 (CHAR-Kennung) und extflag (_EXTENDED_LOCATIONS).
@@ -11815,8 +11815,8 @@ begin
   DataModule2.tblOrte.EmptyTable;                  //0057F028..F030
   DataModule2.tblOrte.Open;                        //0057F035..F03D
   DataModule2.tblOrte.IndexName := 'ort_';         //0057F042..F04F
-  Form1.Repso2.Open;                               //0057F054..F061 [8C0]
-  Form1.Repso2.EmptyDataSet;                       //0057F066..F073
+  DataModule2.tblGedcomReferenzen.Open;                               //0057F054..F061 [8C0]
+  DataModule2.tblGedcomReferenzen.EmptyDataSet;                       //0057F066..F073
   Form1.Refresh;                                   //0057F078..F07F
   Screen.Cursor := crHourGlass;                    //0057F084..F08F 0FFF5
   gIntWert311 := 0;                              //0057F094..F096
@@ -11841,83 +11841,83 @@ begin
       ctx := '';                                   //0057F120..F123 [ebp-10]
       idnr := StrToInt(Copy(zeile, 5, Pos('@ INDI', zeile) - 5)); //0057F128..F153 [ebp-20]
       inc(indnr);                                  //0057F156 [ebp-24]
-      Form1.Repso2.Append;                         //0057F159..F166 [8C0]
-      Form1.Repso2nr.AsInteger := indnr;           //0057F16B..F17D [8C8]
-      Form1.Repso2alt.AsString := IntToStr(idnr);  //0057F183..F1A0 [8D4]
-      Form1.Repso2.Post;                           //0057F1A6..F1B5
+      DataModule2.tblGedcomReferenzen.Append;                         //0057F159..F166 [8C0]
+      DataModule2.tblGedcomReferenzennr.AsInteger := indnr;           //0057F16B..F17D [8C8]
+      DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr);  //0057F183..F1A0 [8D4]
+      DataModule2.tblGedcomReferenzen.Post;                           //0057F1A6..F1B5
     end;
     if Pos('0 @F', zeile) > 0 then                 //0057F1BB..F1CA jle->F1D2
       inc(gIntWert312);                          //0057F1CC
     if Pos('1 SOUR @S', zeile) > 0 then            //0057F1D2..F1E1 jle->F2E6
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057F1E7..F1F9 [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F1FE..F245 jne->F2E6
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F1E7..F1F9 [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F1FE..F245 jne->F2E6
       begin
-        Form1.Repso2.Append;                       //0057F24B..F258
-        Form1.Repso2nr.AsInteger := indnr;         //0057F25D..F26F [8C8]
-        Form1.Repso2alt.AsString := IntToStr(idnr); //0057F275..F292 [8D4]
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0057F298..F2CB [8CC]
-        Form1.Repso2.Post;                         //0057F2D1..F2E0
+        DataModule2.tblGedcomReferenzen.Append;                       //0057F24B..F258
+        DataModule2.tblGedcomReferenzennr.AsInteger := indnr;         //0057F25D..F26F [8C8]
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr); //0057F275..F292 [8D4]
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0057F298..F2CB [8CC]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057F2D1..F2E0
       end;
     end;
     if Pos('2 SOUR @S', zeile) > 0 then            //0057F2E6..F2F5 jle->F3FA
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057F2FB..F30D [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F312..F359 jne->F3FA
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F2FB..F30D [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F312..F359 jne->F3FA
       begin
-        Form1.Repso2.Append;                       //0057F35F..F36C
-        Form1.Repso2nr.AsInteger := indnr;         //0057F371..F383 [8C8]
-        Form1.Repso2alt.AsString := IntToStr(idnr); //0057F389..F3A6 [8D4]
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0057F3AC..F3DF [8CC]
-        Form1.Repso2.Post;                         //0057F3E5..F3F4
+        DataModule2.tblGedcomReferenzen.Append;                       //0057F35F..F36C
+        DataModule2.tblGedcomReferenzennr.AsInteger := indnr;         //0057F371..F383 [8C8]
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr); //0057F389..F3A6 [8D4]
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0057F3AC..F3DF [8CC]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057F3E5..F3F4
       end;
     end;
     if Pos('1 REPO @R', zeile) > 0 then            //0057F3FA..F409 jle->F50E
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057F40F..F421 [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F426..F46D jne->F50E
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F40F..F421 [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F426..F46D jne->F50E
       begin
-        Form1.Repso2.Append;                       //0057F473..F480
-        Form1.Repso2nr.AsInteger := indnr;         //0057F485..F497 [8C8]
-        Form1.Repso2alt.AsString := IntToStr(idnr); //0057F49D..F4BA [8D4]
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0057F4C0..F4F3 [8CC]
-        Form1.Repso2.Post;                         //0057F4F9..F508
+        DataModule2.tblGedcomReferenzen.Append;                       //0057F473..F480
+        DataModule2.tblGedcomReferenzennr.AsInteger := indnr;         //0057F485..F497 [8C8]
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr); //0057F49D..F4BA [8D4]
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0057F4C0..F4F3 [8CC]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057F4F9..F508
       end;
     end;
     if Pos('3 _LOC @P', zeile) > 0 then            //0057F50E..F51D jle->F63A
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057F523..F535 [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F53A..F587 jne->F63A
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F523..F535 [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F53A..F587 jne->F63A
       begin
-        Form1.Repso2.Append;                       //0057F58D..F59A
-        Form1.Repso2nr.AsInteger := indnr;         //0057F59F..F5B1 [8C8]
-        Form1.Repso2alt.AsString := IntToStr(idnr); //0057F5B7..F5DA [8D4]
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0057F5E0..F61F [8CC]
-        Form1.Repso2.Post;                         //0057F625..F634
+        DataModule2.tblGedcomReferenzen.Append;                       //0057F58D..F59A
+        DataModule2.tblGedcomReferenzennr.AsInteger := indnr;         //0057F59F..F5B1 [8C8]
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr); //0057F5B7..F5DA [8D4]
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0057F5E0..F61F [8CC]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057F625..F634
       end;
     end;
     if Pos('1 NOTE @N', zeile) > 0 then            //0057F63A..F649 jle->F76C
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057F64F..F661 [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F666..F6B9 jne->F76C
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F64F..F661 [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F666..F6B9 jne->F76C
       begin
-        Form1.Repso2.Append;                       //0057F6BF..F6CC
-        Form1.Repso2nr.AsInteger := indnr;         //0057F6D1..F6E3 [8C8]
-        Form1.Repso2alt.AsString := IntToStr(idnr); //0057F6E9..F70C [8D4]
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0057F712..F751 [8CC]
-        Form1.Repso2.Post;                         //0057F757..F766
+        DataModule2.tblGedcomReferenzen.Append;                       //0057F6BF..F6CC
+        DataModule2.tblGedcomReferenzennr.AsInteger := indnr;         //0057F6D1..F6E3 [8C8]
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr); //0057F6E9..F70C [8D4]
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0057F712..F751 [8CC]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057F757..F766
       end;
     end;
     if Pos('2 NOTE @N', zeile) > 0 then            //0057F76C..F77B jle->F89E
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057F781..F793 [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F798..F7EB jne->F89E
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F781..F793 [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0057F798..F7EB jne->F89E
       begin
-        Form1.Repso2.Append;                       //0057F7F1..F7FE
-        Form1.Repso2nr.AsInteger := indnr;         //0057F803..F815 [8C8]
-        Form1.Repso2alt.AsString := IntToStr(idnr); //0057F81B..F83E [8D4]
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0057F844..F883 [8CC]
-        Form1.Repso2.Post;                         //0057F889..F898
+        DataModule2.tblGedcomReferenzen.Append;                       //0057F7F1..F7FE
+        DataModule2.tblGedcomReferenzennr.AsInteger := indnr;         //0057F803..F815 [8C8]
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(idnr); //0057F81B..F83E [8D4]
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0057F844..F883 [8CC]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057F889..F898
       end;
     end;
     if (Pos('0 @N', zeile) > 0) and                //0057F89E..F8AD jle->FA1D
@@ -11928,12 +11928,12 @@ begin
       ReadLn(gObjReserve32, zeile);                //0057F931..F948 @ReadLString+@ReadLn+@IOTest
       zsa(zeile, zst);                             //0057F94D..F958
       zeile := zst;                                //0057F95D..F966
-      Form1.Repso2.IndexName := 'ih';              //0057F96B..F97D [8C0]
-      if Form1.Repso2.FindKey([gStrTextWert312]) then //0057F982..F9AA je->FA1D
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057F96B..F97D [8C0]
+      if DataModule2.tblGedcomReferenzen.FindKey([gStrTextWert312]) then //0057F982..F9AA je->FA1D
       begin
-        Form1.Repso2.Edit;                         //0057F9AC..F9B9
-        Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0057F9BE..FA02 [8D0]
-        Form1.Repso2.Post;                         //0057FA08..FA17
+        DataModule2.tblGedcomReferenzen.Edit;                         //0057F9AC..F9B9
+        DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0057F9BE..FA02 [8D0]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057FA08..FA17
       end;
     end;
     if Pos('0 @S', zeile) > 0 then                 //0057FA1D..FA2C jle->FB9B
@@ -11945,12 +11945,12 @@ begin
       zeile := zst;                                //0057FAC7..FAD0
       if gIntWert35 = 1 then                    //0057FAD5..FADC jne->FAE9
         zeile := Utf8ToAnsi(zeile);                //0057FADE..FAE4
-      Form1.Repso2.IndexName := 'ih';              //0057FAE9..FAFB [8C0]
-      if Form1.Repso2.FindKey([gStrTextWert312]) then //0057FB00..FB28 je->FB9B
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057FAE9..FAFB [8C0]
+      if DataModule2.tblGedcomReferenzen.FindKey([gStrTextWert312]) then //0057FB00..FB28 je->FB9B
       begin
-        Form1.Repso2.Edit;                         //0057FB2A..FB37
-        Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0057FB3C..FB80 [8D0]
-        Form1.Repso2.Post;                         //0057FB86..FB95
+        DataModule2.tblGedcomReferenzen.Edit;                         //0057FB2A..FB37
+        DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0057FB3C..FB80 [8D0]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057FB86..FB95
       end;
     end;
     if Pos('0 @P', zeile) > 0 then                 //0057FB9B..FBAA jle->FD05
@@ -11960,12 +11960,12 @@ begin
       ReadLn(gObjReserve32, zeile);                //0057FC19..FC30 @ReadLString+@ReadLn+@IOTest
       zsa(zeile, zst);                             //0057FC35..FC40
       zeile := zst;                                //0057FC45..FC4E
-      Form1.Repso2.IndexName := 'ih';              //0057FC53..FC65 [8C0]
-      if Form1.Repso2.FindKey([gStrTextWert312]) then //0057FC6A..FC92 je->FD05
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057FC53..FC65 [8C0]
+      if DataModule2.tblGedcomReferenzen.FindKey([gStrTextWert312]) then //0057FC6A..FC92 je->FD05
       begin
-        Form1.Repso2.Edit;                         //0057FC94..FCA1
-        Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0057FCA6..FCEA [8D0]
-        Form1.Repso2.Post;                         //0057FCF0..FCFF
+        DataModule2.tblGedcomReferenzen.Edit;                         //0057FC94..FCA1
+        DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0057FCA6..FCEA [8D0]
+        DataModule2.tblGedcomReferenzen.Post;                         //0057FCF0..FCFF
       end;
     end;
     if Pos('0 @NI', zeile) > 0 then                //0057FD05..FD14 jle->FD8C
@@ -11977,13 +11977,13 @@ begin
     if (Pos('1 CON', zeile) > 0) and               //0057FD8C..FD9B jle->FE9F
        (ctx = 'NI') then                           //0057FDA1..FDAE jne->FE9F
     begin
-      Form1.Repso2.IndexName := 'ih';              //0057FDB4..FDC6 [8C0]
-      if Form1.Repso2.FindKey([gStrTextWert312]) then //0057FDCB..FDF3 je->FE9F
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0057FDB4..FDC6 [8C0]
+      if DataModule2.tblGedcomReferenzen.FindKey([gStrTextWert312]) then //0057FDCB..FDF3 je->FE9F
       begin
-        Form1.Repso2.Edit;                         //0057FDF9..FE06
-        Form1.Repso2inh2.AsString := Form1.Repso2inh2.AsString +
+        DataModule2.tblGedcomReferenzen.Edit;                         //0057FDF9..FE06
+        DataModule2.tblGedcomReferenzeninh2.AsString := DataModule2.tblGedcomReferenzeninh2.AsString +
           Trim(Copy(zeile, 8, Length(zeile))) + #13#10; //0057FE0B..FE84 [8D0]
-        Form1.Repso2.Post;                         //0057FE8A..FE99
+        DataModule2.tblGedcomReferenzen.Post;                         //0057FE8A..FE99
       end;
     end;
     ReadLn(gObjReserve32, zeile);                  //0057FE9F..FEB6 @ReadLString+@ReadLn+@IOTest
@@ -12100,9 +12100,9 @@ begin
     gStrTextWert312 := '';                           //00580978..097D
     if Pos('1 SOUR @', zeile) > 0 then             //00580982..0991 jle->0AF7
     begin
-      Form1.Repso2.IndexName := 'ih';              //00580997..09A9
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //005809AE..0A06 je->0A30
-        gStrTextWert312 := Form1.Repso2inh2.AsString; //00580A08..0A2B
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //00580997..09A9
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //005809AE..0A06 je->0A30
+        gStrTextWert312 := DataModule2.tblGedcomReferenzeninh2.AsString; //00580A08..0A2B
       if Pos(gStrTextWert312, DataModule2.tblPersonenQuelle.AsString) = 0 then //00580A30..0A55 jne->0AF7
       begin
         if Trim(DataModule2.tblPersonenQuelle.AsString) <> '' then //00580A5B..0A86 jbe->0AE1
@@ -12399,9 +12399,9 @@ var
   verarbeiteteAnzahl: Integer;     {00596A29 [ebp-30] verarbeitete Datensaetze INDI+FAM (Fortschritt)}
   datenAnzahl: Integer;      {00596A2E [ebp-2C] Anzahl INDI+FAM-Kopfzeilen aus Pre-Pass (Fortschritt-Nenner)}
   indiNummer: Integer;       {00596A31 [ebp-18] laufende INDI-Nummer (Start gIntWert119)}
-  ursprungsNummer: Integer;        {00596D10 ebx orig. INDI-Nummer der Kopfzeile (Repso2alt)}
+  ursprungsNummer: Integer;        {00596D10 ebx orig. INDI-Nummer der Kopfzeile (tblGedcomReferenzenalt)}
   abschnitt: AnsiString;      {00596CD7 [ebp-38] aktueller Abschnitt ('NI','adop','AD','Rel','chan','R','Ed','N','B','C','S','U','marr')}
-  schluessel: AnsiString;     {00597535 [ebp-3C] Datensatz-Schluessel ('@N...','@S...','@P...') fuer Repso2.FindKey}
+  schluessel: AnsiString;     {00597535 [ebp-3C] Datensatz-Schluessel ('@N...','@S...','@P...') fuer tblGedcomReferenzen.FindKey}
   zusatzText: AnsiString;      {00597584 [ebp-318] Ergebnis-Temp von zsa (Original: je Aufruf eigener Speicher)}
   aktuelleNummer: Integer;       {00597CE7 [ebp-1C] Nummer des aktuellen INDI-Datensatzes (0 ausserhalb)}
   adressZeilenZaehler: Word;           {00597C48 [ebp-12] Zaehler der '3 CONT'-Adresszeilen (je INDI neu 1)}
@@ -12445,7 +12445,7 @@ begin
     zur ersten Zeile mit '0 @' oder 'INDI' weitergelesen und anschli-
     iessend bis zum ersten '@ INDI'-Kopf uebersprungen. Die Pre-Pass-
     Schleife (ab 00596CBF) zaehlt alle INDI-/FAM-Kopfzeilen in datenAnzahl
-    und fuegt die INDI-Nummern in das Client-Data-Set Form1.Repso2
+    und fuegt die INDI-Nummern in das Client-Data-Set DataModule2.tblGedcomReferenzen
     (Index 'ih') ein, der Haupt-Lauf (ab 00597C33) wertet die Daten-
     saetze aus und meldet verarbeiteteAnzahl/datenAnzahl als Fortschritt.
     SEH-Rahmen/Prolog-Teardown (@LStrArrayClr/@LStrClr ab 0059C909) -
@@ -12477,8 +12477,8 @@ begin
   end;
   DataModule2.tblPersonen.Open;                            //00596ABA..6AC4 [5C]
   DataModule2.tblEhen.Open;                            //00596AC9..6AD6 [80]
-  Form1.Repso2.Open;                                  //00596ADB..6AE8 [8C0]
-  Form1.Repso2.EmptyDataSet;                          //00596AED..6AFA
+  DataModule2.tblGedcomReferenzen.Open;                                  //00596ADB..6AE8 [8C0]
+  DataModule2.tblGedcomReferenzen.EmptyDataSet;                          //00596AED..6AFA
   Form1.Refresh;                                      //00596AFF..6B06
   //00596B0B jmp->6C0E (Eintrittssprung zur Schleifenbedingung)
   while (Pos('0 @', zeile) = 0) and                   //00596C1D jne->6C34 (Exit)
@@ -12514,83 +12514,83 @@ begin
       abschnitt := '';                                       //00596CD7..6CDA [ebp-38]
       ursprungsNummer := StrToInt(Copy(zeile, 5, Pos('@ INDI', zeile) - 5)); //00596CDF..6D10 ebx
       inc(indiNummer);                                      //00596D12 [ebp-18]
-      Form1.Repso2.Append;                             //00596D15..6D22 [8C0]
-      Form1.Repso2nr.AsInteger := indiNummer;               //00596D27..6D39 [8C8]
-      Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);      //00596D3F..6D61 [8D4]
-      Form1.Repso2.Post;                               //00596D67..6D76
+      DataModule2.tblGedcomReferenzen.Append;                             //00596D15..6D22 [8C0]
+      DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;               //00596D27..6D39 [8C8]
+      DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);      //00596D3F..6D61 [8D4]
+      DataModule2.tblGedcomReferenzen.Post;                               //00596D67..6D76
     end;
     if Pos('0 @F', zeile) > 0 then                     //00596D7C..6D8B jle->6D90
       inc(datenAnzahl);                                     //00596D8D [ebp-2C]
     if Pos('1 SOUR @S', zeile) > 0 then                //00596D90..6D9F jle->6ECA
     begin
-      Form1.Repso2.IndexName := 'ih';                  //00596DA5..6DB7 [8C0]
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //00596DBC..6E18 jne->6ECA
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                  //00596DA5..6DB7 [8C0]
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //00596DBC..6E18 jne->6ECA
       begin
-        Form1.Repso2.Append;                           //00596E1E..6E2B
-        Form1.Repso2nr.AsInteger := indiNummer;             //00596E30..6E42
-        Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);    //00596E48..6E6A
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //00596E70..6EAF
-        Form1.Repso2.Post;                             //00596EB5..6EC4
+        DataModule2.tblGedcomReferenzen.Append;                           //00596E1E..6E2B
+        DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;             //00596E30..6E42
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);    //00596E48..6E6A
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //00596E70..6EAF
+        DataModule2.tblGedcomReferenzen.Post;                             //00596EB5..6EC4
       end;
     end;
     if Pos('2 SOUR @S', zeile) > 0 then                //00596ECA..6ED9 jle->7004
     begin
-      Form1.Repso2.IndexName := 'ih';                  //00596EDF..6EF1
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //00596EF6..6F52 jne->7004
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                  //00596EDF..6EF1
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //00596EF6..6F52 jne->7004
       begin
-        Form1.Repso2.Append;                           //00596F58..6F65
-        Form1.Repso2nr.AsInteger := indiNummer;             //00596F6A..6F7C
-        Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);    //00596F82..6FA4
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //00596FAA..6FE9
-        Form1.Repso2.Post;                             //00596FEF..6FFE
+        DataModule2.tblGedcomReferenzen.Append;                           //00596F58..6F65
+        DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;             //00596F6A..6F7C
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);    //00596F82..6FA4
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //00596FAA..6FE9
+        DataModule2.tblGedcomReferenzen.Post;                             //00596FEF..6FFE
       end;
     end;
     if Pos('1 REPO @R', zeile) > 0 then                //00597004..7013 jle->713E
     begin
-      Form1.Repso2.IndexName := 'ih';                  //00597019..702B
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //00597030..708C jne->713E
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                  //00597019..702B
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //00597030..708C jne->713E
       begin
-        Form1.Repso2.Append;                           //00597092..709F
-        Form1.Repso2nr.AsInteger := indiNummer;             //005970A4..70B6
-        Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);    //005970BC..70DE
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //005970E4..7123
-        Form1.Repso2.Post;                             //00597129..7138
+        DataModule2.tblGedcomReferenzen.Append;                           //00597092..709F
+        DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;             //005970A4..70B6
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);    //005970BC..70DE
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //005970E4..7123
+        DataModule2.tblGedcomReferenzen.Post;                             //00597129..7138
       end;
     end;
     if Pos('3 _LOC @P', zeile) > 0 then                //0059713E..714D jle->7278
     begin
-      Form1.Repso2.IndexName := 'ih';                  //00597153..7165
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //0059716A..71C6 jne->7278
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                  //00597153..7165
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //0059716A..71C6 jne->7278
       begin
-        Form1.Repso2.Append;                           //005971CC..71D9
-        Form1.Repso2nr.AsInteger := indiNummer;             //005971DE..71F0
-        Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);    //005971F6..7218
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //0059721E..725D
-        Form1.Repso2.Post;                             //00597263..7272
+        DataModule2.tblGedcomReferenzen.Append;                           //005971CC..71D9
+        DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;             //005971DE..71F0
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);    //005971F6..7218
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //0059721E..725D
+        DataModule2.tblGedcomReferenzen.Post;                             //00597263..7272
       end;
     end;
     if Pos('1 NOTE @N', zeile) > 0 then                //00597278..7287 jle->73B2
     begin
-      Form1.Repso2.IndexName := 'ih';                  //0059728D..729F
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //005972A4..7300 jne->73B2
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                  //0059728D..729F
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //005972A4..7300 jne->73B2
       begin
-        Form1.Repso2.Append;                           //00597306..7313
-        Form1.Repso2nr.AsInteger := indiNummer;             //00597318..732A
-        Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);    //00597330..7352
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //00597358..7397
-        Form1.Repso2.Post;                             //0059739D..73AC
+        DataModule2.tblGedcomReferenzen.Append;                           //00597306..7313
+        DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;             //00597318..732A
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);    //00597330..7352
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //00597358..7397
+        DataModule2.tblGedcomReferenzen.Post;                             //0059739D..73AC
       end;
     end;
     if Pos('2 NOTE @N', zeile) > 0 then                //005973B2..73C1 jle->74EC
     begin
-      Form1.Repso2.IndexName := 'ih';                  //005973C7..73D9
-      if not Form1.Repso2.FindKey([Trim(Copy(zeile, 8, 14))]) then //005973DE..743A jne->74EC
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                  //005973C7..73D9
+      if not DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, 14))]) then //005973DE..743A jne->74EC
       begin
-        Form1.Repso2.Append;                           //00597440..744D
-        Form1.Repso2nr.AsInteger := indiNummer;             //00597452..7464
-        Form1.Repso2alt.AsString := IntToStr(ursprungsNummer);    //0059746A..748C
-        Form1.Repso2inh.AsString := Trim(Copy(zeile, 8, 14)); //00597492..74D1
-        Form1.Repso2.Post;                             //005974D7..74E6
+        DataModule2.tblGedcomReferenzen.Append;                           //00597440..744D
+        DataModule2.tblGedcomReferenzennr.AsInteger := indiNummer;             //00597452..7464
+        DataModule2.tblGedcomReferenzenalt.AsString := IntToStr(ursprungsNummer);    //0059746A..748C
+        DataModule2.tblGedcomReferenzeninh.AsString := Trim(Copy(zeile, 8, 14)); //00597492..74D1
+        DataModule2.tblGedcomReferenzen.Post;                             //005974D7..74E6
       end;
     end;
     if (Pos('0 @N', zeile) > 0) and                  //005974EC..74FB jle->765C
@@ -12601,12 +12601,12 @@ begin
       ReadLn(f, zeile);                              //00597566..757F
       zsa(zeile, zusatzText);                               //00597584..7590
       zeile := zusatzText;                                  //00597595..759E
-      Form1.Repso2.IndexName := 'ih';                //005975A3..75B5
-      if Form1.Repso2.FindKey([schluessel]) then           //005975BA..75E9 je->765C
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                //005975A3..75B5
+      if DataModule2.tblGedcomReferenzen.FindKey([schluessel]) then           //005975BA..75E9 je->765C
       begin
-        Form1.Repso2.Edit;                           //005975EB..75F8
-        Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //005975FD..7641 [8D0]
-        Form1.Repso2.Post;                           //00597647..7656
+        DataModule2.tblGedcomReferenzen.Edit;                           //005975EB..75F8
+        DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //005975FD..7641 [8D0]
+        DataModule2.tblGedcomReferenzen.Post;                           //00597647..7656
       end;
     end;
     if Pos('0 @S', zeile) > 0 then                   //0059765C..766B jle->77C9
@@ -12618,12 +12618,12 @@ begin
       zeile := zusatzText;                                  //005976F0..76F9
       if utfflag = 1 then                            //005976FE..7703 jne->7710
         zeile := Utf8ToAnsi(zeile);                  //00597705..770B
-      Form1.Repso2.IndexName := 'ih';                //00597710..7722
-      if Form1.Repso2.FindKey([schluessel]) then           //00597727..7756 je->77C9
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                //00597710..7722
+      if DataModule2.tblGedcomReferenzen.FindKey([schluessel]) then           //00597727..7756 je->77C9
       begin
-        Form1.Repso2.Edit;                           //00597758..7765
-        Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0059776A..77AE [8D0]
-        Form1.Repso2.Post;                           //005977B4..77C3
+        DataModule2.tblGedcomReferenzen.Edit;                           //00597758..7765
+        DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //0059776A..77AE [8D0]
+        DataModule2.tblGedcomReferenzen.Post;                           //005977B4..77C3
       end;
     end;
     if Pos('0 @P', zeile) > 0 then                   //005977C9..77D8 jle->7936
@@ -12635,12 +12635,12 @@ begin
       zeile := zusatzText;                                  //0059785D..7866
       if utfflag = 1 then                            //0059786B..7870 jne->787D
         zeile := Utf8ToAnsi(zeile);                  //00597872..7878
-      Form1.Repso2.IndexName := 'ih';                //0059787D..788F
-      if Form1.Repso2.FindKey([schluessel]) then           //00597894..78C3 je->7936
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                //0059787D..788F
+      if DataModule2.tblGedcomReferenzen.FindKey([schluessel]) then           //00597894..78C3 je->7936
       begin
-        Form1.Repso2.Edit;                           //005978C5..78D2
-        Form1.Repso2inh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //005978D7..791B [8D0]
-        Form1.Repso2.Post;                           //00597921..7930
+        DataModule2.tblGedcomReferenzen.Edit;                           //005978C5..78D2
+        DataModule2.tblGedcomReferenzeninh2.AsString := Trim(Copy(zeile, 8, Length(zeile))); //005978D7..791B [8D0]
+        DataModule2.tblGedcomReferenzen.Post;                           //00597921..7930
       end;
     end;
     if Pos('0 @NI', zeile) > 0 then                   //00597936..7945 jle->79A4
@@ -12652,13 +12652,13 @@ begin
     if (Pos('1 CON', zeile) > 0) and                  //005979A4..79B3 jle->7AC2
        (abschnitt = 'NI') then                              //005979B9..79C6 jne->7AC2
     begin
-      Form1.Repso2.IndexName := 'ih';                 //005979CC..79DE
-      if Form1.Repso2.FindKey([schluessel]) then            //005979E3..7A12 je->7AC2
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';                 //005979CC..79DE
+      if DataModule2.tblGedcomReferenzen.FindKey([schluessel]) then            //005979E3..7A12 je->7AC2
       begin
-        Form1.Repso2.Edit;                            //00597A18..7A25
-        Form1.Repso2inh2.AsString := Form1.Repso2inh2.AsString +
+        DataModule2.tblGedcomReferenzen.Edit;                            //00597A18..7A25
+        DataModule2.tblGedcomReferenzeninh2.AsString := DataModule2.tblGedcomReferenzeninh2.AsString +
           Trim(Copy(zeile, 8, Length(zeile))) + #13#10;   //00597A2A..7AA7 [8D0]
-        Form1.Repso2.Post;                            //00597AAD..7ABC
+        DataModule2.tblGedcomReferenzen.Post;                            //00597AAD..7ABC
       end;
     end;
     ReadLn(f, zeile);                                 //00597AC2..7ADB
@@ -12915,9 +12915,9 @@ begin
     schluessel := '';                                    //00598BF2..8BF5 [ebp-3C]
     if Pos('1 SOUR @', zeile) > 0 then             //00598BFA..8C09 jle->8D9B
     begin
-      Form1.Repso2.IndexName := 'ih';              //00598C0F..8C21
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //00598C26..8C87 je->8C9E
-        schluessel := Form1.Repso2inh2.AsString;         //00598C89..8C9B [8D0]
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //00598C0F..8C21
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //00598C26..8C87 je->8C9E
+        schluessel := DataModule2.tblGedcomReferenzeninh2.AsString;         //00598C89..8C9B [8D0]
       if Pos(schluessel, DataModule2.tblPersonenQuelle.AsString) = 0 then //00598C9E..8CC6 jne->8D9B
       begin
         DataModule2.tblPersonen.Edit;                   //00598CCC..8CD6
@@ -12959,29 +12959,29 @@ begin
        (abschnitt = 'N') then                            //00598F88..8F95 jne->9374
     if Pos('1 NOTE @N', zeile) > 0 then            //00598F9B..8FAA jle->92BB
     begin
-      Form1.Repso2.IndexName := 'ih';              //00598FB0..8FC2
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //00598FC7..9023 je->9374
-      if Trim(Form1.Repso2inh2.AsString) <> '' then //00599029..9059 jbe->9374
-      if Pos('lebt: j', Form1.Repso2inh2.AsString) > 0 then //0059905F..9089 jle->90CB
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //00598FB0..8FC2
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //00598FC7..9023 je->9374
+      if Trim(DataModule2.tblGedcomReferenzeninh2.AsString) <> '' then //00599029..9059 jbe->9374
+      if Pos('lebt: j', DataModule2.tblGedcomReferenzeninh2.AsString) > 0 then //0059905F..9089 jle->90CB
       begin
         DataModule2.tblPersonen.Edit;                   //0059908B..9095
         DataModule2.tblPersonenLebt.AsString := 'j';    //0059909A..90AE [5B4]
         DataModule2.tblPersonen.Post;                   //005990B4..90C0
         //005990C6 jmp->9374
       end
-      else if Pos('Hnm.:', Form1.Repso2inh2.AsString) > 0 then //005990CB..90F5 jle->9181
+      else if Pos('Hnm.:', DataModule2.tblGedcomReferenzeninh2.AsString) > 0 then //005990CB..90F5 jle->9181
       begin
         DataModule2.tblPersonen.Edit;                   //005990FB..9105
         DataModule2.tblPersonenHausname.AsString :=     //0059910A..9164 [5C8]
-          Trim(Copy(Form1.Repso2inh2.AsString, 7, 40));
+          Trim(Copy(DataModule2.tblGedcomReferenzeninh2.AsString, 7, 40));
         DataModule2.tblPersonen.Post;                   //0059916A..9176
         //0059917C jmp->9374
       end
-      else if Pos('Schrw.:', Form1.Repso2inh2.AsString) > 0 then //00599181..91AB jle->9237
+      else if Pos('Schrw.:', DataModule2.tblGedcomReferenzeninh2.AsString) > 0 then //00599181..91AB jle->9237
       begin
         DataModule2.tblPersonen.Edit;                   //005991B1..91BB
         DataModule2.tblPersonenNamex.AsString :=        //005991C0..921A [5BC]
-          Trim(Copy(Form1.Repso2inh2.AsString, 9, 40));
+          Trim(Copy(DataModule2.tblGedcomReferenzeninh2.AsString, 9, 40));
         DataModule2.tblPersonen.Post;                   //00599220..922C
         //00599232 jmp->9374
       end
@@ -12990,7 +12990,7 @@ begin
         DataModule2.tblPersonen.Edit;                   //00599237..9241
         DataModule2.tblPersonenKommentar.AsString :=    //00599246..929E [5B0]
           DataModule2.tblPersonenKommentar.AsString +
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //005992A4..92B0
         //005992B6 jmp->9374
       end
@@ -13018,28 +13018,28 @@ begin
     end;
     if Pos('0 @NI', zeile) > 0 then                //005994AD..94BC jle->95F9
     begin
-      Form1.Repso2.IndexName := 'ih';              //005994C2..94D4
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 3, Pos('O', zeile) - 5))]) then //005994D9..9542 je->95F9
-      if Trim(Form1.Repso2inh2.AsString) <> '' then //00599548..9578 jbe->95F9
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //005994C2..94D4
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 3, Pos('O', zeile) - 5))]) then //005994D9..9542 je->95F9
+      if Trim(DataModule2.tblGedcomReferenzeninh2.AsString) <> '' then //00599548..9578 jbe->95F9
       begin
         DataModule2.tblPersonen.Edit;                   //0059957A..9584
         DataModule2.tblPersonenKommentar.AsString :=    //00599589..95E1 [5B0]
           DataModule2.tblPersonenKommentar.AsString +
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //005995E7..95F3
       end;
     end;
     if (Pos('0 @N', zeile) > 0) and                //005995F9..9608 jle->9755
        (Pos('0 @NI', zeile) = 0) then              //0059960E..961D jne->9755
     begin
-      Form1.Repso2.IndexName := 'ih';              //00599623..9635
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 3, Length(zeile) - 7))]) then //0059963A..969E je->9755
-      if Trim(Form1.Repso2inh2.AsString) <> '' then //005996A4..96D4 jbe->9755
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //00599623..9635
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 3, Length(zeile) - 7))]) then //0059963A..969E je->9755
+      if Trim(DataModule2.tblGedcomReferenzeninh2.AsString) <> '' then //005996A4..96D4 jbe->9755
       begin
         DataModule2.tblPersonen.Edit;                   //005996D6..96E0
         DataModule2.tblPersonenKommentar.AsString :=    //005996E5..973D [5B0]
           DataModule2.tblPersonenKommentar.AsString +
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //00599743..974F
       end;
     end;
@@ -13068,12 +13068,12 @@ begin
     if (Pos('2 SOUR @', zeile) > 0) and            //005998DA..98E9 jle->99D0
        (abschnitt = 'B') then                            //005998EF..98FC jne->99D0
     begin
-      Form1.Repso2.IndexName := 'ih';              //00599902..9914
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //00599919..997A je->99D0
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //00599902..9914
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //00599919..997A je->99D0
       begin
         DataModule2.tblPersonen.Edit;                   //0059997C..9986
         DataModule2.tblPersonenQuelleg.AsString :=      //0059998B..99B8 [5A0]
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //005999BE..99CA
       end;
     end;
@@ -13172,12 +13172,12 @@ begin
     if (Pos('2 SOUR @', zeile) > 0) and            //0059A073..A082 jle->A169
        (abschnitt = 'C') then                            //0059A088..A095 jne->A169
     begin
-      Form1.Repso2.IndexName := 'ih';              //0059A09B..A0AD
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059A0B2..A113 je->A169
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0059A09B..A0AD
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059A0B2..A113 je->A169
       begin
         DataModule2.tblPersonen.Edit;                   //0059A115..A11F
         DataModule2.tblPersonenQuellet.AsString :=      //0059A124..A151 [5A4]
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //0059A157..A163
       end;
     end;
@@ -13232,12 +13232,12 @@ begin
     if (Pos('2 SOUR @', zeile) > 0) and            //0059A4E1..A4F0 jle->A5D7
        (abschnitt = 'S') then                            //0059A4F6..A503 jne->A5D7
     begin
-      Form1.Repso2.IndexName := 'ih';              //0059A509..A51B
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059A520..A581 je->A5D7
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0059A509..A51B
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059A520..A581 je->A5D7
       begin
         DataModule2.tblPersonen.Edit;                   //0059A583..A58D
         DataModule2.tblPersonenQuelles.AsString :=      //0059A592..A5BF [5A8]
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //0059A5C5..A5D1
       end;
     end;
@@ -13284,12 +13284,12 @@ begin
     if (Pos('2 SOUR @', zeile) > 0) and            //0059A8C4..A8D3 jle->A9BA
        (abschnitt = 'U') then                            //0059A8D9..A8E6 jne->A9BA
     begin
-      Form1.Repso2.IndexName := 'ih';              //0059A8EC..A8FE
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059A903..A964 je->A9BA
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0059A8EC..A8FE
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059A903..A964 je->A9BA
       begin
         DataModule2.tblPersonen.Edit;                   //0059A966..A970
         DataModule2.tblPersonenQuelleb.AsString :=      //0059A975..A9A2 [5AC]
-          Form1.Repso2inh2.AsString;
+          DataModule2.tblGedcomReferenzeninh2.AsString;
         DataModule2.tblPersonen.Post;                   //0059A9A8..A9B4
       end;
     end;
@@ -13411,26 +13411,26 @@ begin
     //0059B23C..B2AA Pos(RightStr('000000' + Copy(zeile, 5, Length(zeile) - 9), 6) + '*', famcListe) - Ergebnis verworfen (toter Aufruf)
     if Pos('1 HUSB @', zeile) > 0 then             //0059B2AC..B2BB jle->B341
     begin
-      Form1.Repso2.IndexName := 'alt_';            //0059B2C1..B2D3
+      DataModule2.tblGedcomReferenzen.IndexName := 'alt_';            //0059B2C1..B2D3
       huskey := Copy(zeile, 10, Length(zeile) - 10); //0059B2D8..B2F1 [ebp-40]
       mansnr := 0;                                 //0059B2F6..B2F8
-      if Form1.Repso2.FindKey([huskey]) then       //0059B2FB..B32A je->B341
-        mansnr := Form1.Repso2nr.AsInteger;        //0059B32C..B33E [8C8]
+      if DataModule2.tblGedcomReferenzen.FindKey([huskey]) then       //0059B2FB..B32A je->B341
+        mansnr := DataModule2.tblGedcomReferenzennr.AsInteger;        //0059B32C..B33E [8C8]
     end;
     if Pos('1 WIFE @', zeile) > 0 then             //0059B341..B350 jle->B3D6
     begin
-      Form1.Repso2.IndexName := 'alt_';            //0059B356..B368
+      DataModule2.tblGedcomReferenzen.IndexName := 'alt_';            //0059B356..B368
       wifkey := Copy(zeile, 10, Length(zeile) - 10); //0059B36D..B386 [ebp-44]
       wifesnr := 0;                                //0059B38B..B38D
-      if Form1.Repso2.FindKey([wifkey]) then       //0059B390..B3BF je->B3D6
-        wifesnr := Form1.Repso2nr.AsInteger;       //0059B3C1..B3D3 [8C8]
+      if DataModule2.tblGedcomReferenzen.FindKey([wifkey]) then       //0059B390..B3BF je->B3D6
+        wifesnr := DataModule2.tblGedcomReferenzennr.AsInteger;       //0059B3C1..B3D3 [8C8]
     end;
     if Pos('1 CHIL @', zeile) > 0 then             //0059B3D6..B3E5 jle->B63A
     begin
       chnr := 0;                                   //0059B3EB..B3ED [ebp-28]
-      Form1.Repso2.IndexName := 'alt_';            //0059B3F0..B402
-      if Form1.Repso2.FindKey([Copy(zeile, 10, Length(zeile) - 10)]) then //0059B407..B45A je->B471
-        chnr := Form1.Repso2nr.AsInteger;          //0059B45C..B46E [8C8]
+      DataModule2.tblGedcomReferenzen.IndexName := 'alt_';            //0059B3F0..B402
+      if DataModule2.tblGedcomReferenzen.FindKey([Copy(zeile, 10, Length(zeile) - 10)]) then //0059B407..B45A je->B471
+        chnr := DataModule2.tblGedcomReferenzennr.AsInteger;          //0059B45C..B46E [8C8]
       DataModule2.tblPersonen.IndexName := '';          //0059B471..B47D
       if DataModule2.tblPersonen.FindKey([chnr]) then   //0059B482..B4AB je->B63A
       begin
@@ -13537,20 +13537,20 @@ begin
     if (Pos('2 NOTE @N', zeile) > 0) and           //0059BB7D..BB8C jle->BE6D
        (abschnitt = 'marr') then                         //0059BB92..BB9F jne->BE6D
     begin
-      Form1.Repso2.IndexName := 'ih';              //0059BBA5..BBB7
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059BBC2..BC1D je->BE6D
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0059BBA5..BBB7
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059BBC2..BC1D je->BE6D
       begin
         if mansnr > 0 then                         //0059BC23..BC27 jle->BD48
         begin
           DataModule2.tblPersonen.FindKey([mansnr]);    //0059BC2D..BC4F Positionierung
           DataModule2.tblPersonen.Edit;                 //0059BC54..BC5E
           if Trim(DataModule2.tblPersonenKommentar.AsString) = '' then //0059BC63..BC93 jne->BCCA
-            DataModule2.tblPersonenKommentar.AsString := Form1.Repso2inh2.AsString //0059BC95..BCC2 [5B0]
+            DataModule2.tblPersonenKommentar.AsString := DataModule2.tblGedcomReferenzeninh2.AsString //0059BC95..BCC2 [5B0]
             //0059BCC8 jmp->BD36
           else
             DataModule2.tblPersonenKommentar.AsString := //0059BCCA..BD30 [5B0]
               DataModule2.tblPersonenKommentar.AsString + #13#10 +
-              Form1.Repso2inh2.AsString;
+              DataModule2.tblGedcomReferenzeninh2.AsString;
           DataModule2.tblPersonen.Post;                 //0059BD36..BD42
         end;
         if wifesnr > 0 then                        //0059BD48..BD4C jle->BE6D
@@ -13558,12 +13558,12 @@ begin
           DataModule2.tblPersonen.FindKey([wifesnr]);   //0059BD52..BD74 Positionierung
           DataModule2.tblPersonen.Edit;                 //0059BD79..BD83
           if Trim(DataModule2.tblPersonenKommentar.AsString) = '' then //0059BD88..BDB8 jne->BDEF
-            DataModule2.tblPersonenKommentar.AsString := Form1.Repso2inh2.AsString //0059BDBA..BDE7 [5B0]
+            DataModule2.tblPersonenKommentar.AsString := DataModule2.tblGedcomReferenzeninh2.AsString //0059BDBA..BDE7 [5B0]
             //0059BDED jmp->BE5B
           else
             DataModule2.tblPersonenKommentar.AsString := //0059BDEF..BE55 [5B0]
               DataModule2.tblPersonenKommentar.AsString + #13#10 +
-              Form1.Repso2inh2.AsString;
+              DataModule2.tblGedcomReferenzeninh2.AsString;
           DataModule2.tblPersonen.Post;                 //0059BE5B..BE67
         end;
       end;
@@ -13600,16 +13600,16 @@ begin
     if (Pos('2 SOUR', zeile) > 0) and              //0059C0F7..C106 jle->C247
        (abschnitt = 'marr') then                         //0059C10C..C119 jne->C247
     begin
-      Form1.Repso2.IndexName := 'ih';              //0059C11F..C131
-      if Form1.Repso2.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059C136..C197 je->C247
-        if Trim(Form1.Repso2inh2.AsString) <> '' then //0059C19D..C1CD jbe->C247
+      DataModule2.tblGedcomReferenzen.IndexName := 'ih';              //0059C11F..C131
+      if DataModule2.tblGedcomReferenzen.FindKey([Trim(Copy(zeile, 8, Length(zeile)))]) then //0059C136..C197 je->C247
+        if Trim(DataModule2.tblGedcomReferenzeninh2.AsString) <> '' then //0059C19D..C1CD jbe->C247
         begin
           if eart = 'h' then                       //0059C1CF..C1DF jne->C1F6
-            hqu := Form1.Repso2inh2.AsString;      //0059C1E1..C1F3 [ebp-60]
+            hqu := DataModule2.tblGedcomReferenzeninh2.AsString;      //0059C1E1..C1F3 [ebp-60]
           if eart = 's' then                       //0059C1F6..C206 jne->C21D
-            saqu := Form1.Repso2inh2.AsString;     //0059C208..C21A [ebp-80]
+            saqu := DataModule2.tblGedcomReferenzeninh2.AsString;     //0059C208..C21A [ebp-80]
           if eart = 'd' then                       //0059C21D..C22D jne->C247
-            schqu := Form1.Repso2inh2.AsString;    //0059C22F..C244 [ebp-98]
+            schqu := DataModule2.tblGedcomReferenzeninh2.AsString;    //0059C22F..C244 [ebp-98]
         end;
     end;
     ReadLn(f, zeile);                              //0059C247..C260
@@ -13690,8 +13690,8 @@ begin
     end;
   end;                                             //0059C892 jmp->7C33
   CloseFile(f);                                    //0059C897..C8A2 @Close+@_IOTest
-  Form1.Repso2.Open;                               //0059C8A7..C8B4 [8C0]
-  Form1.Repso2.EmptyDataSet;                       //0059C8B9..C8C6 [8C0]
+  DataModule2.tblGedcomReferenzen.Open;                               //0059C8A7..C8B4 [8C0]
+  DataModule2.tblGedcomReferenzen.EmptyDataSet;                       //0059C8B9..C8C6 [8C0]
   DataModule2.tblPersonen.First;                        //0059C8CB..C8D5 [5C]
   DataModule2.tblPersonen.EnableControls;               //0059C8DA..C8E4 [5C]
   DataModule2.tblEhen.EnableControls;               //0059C8E9..C8F6 [80]

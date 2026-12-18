@@ -681,13 +681,17 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 5
   end
-  object dbeGeschlecht: TDBEdit
+  object dbeGeschlecht: TGeschlechtComboBox
     Left = 86
     Top = 173
-    Width = 21
+    Width = 30
     Height = 21
-    AutoSize = False
     DataField = 'Geschlecht'
+    Items.Strings = (
+      ''
+      'm'
+      'w'
+      'd')
     Font.Charset = DEFAULT_CHARSET
     Font.Color = clBlack
     Font.Height = -12
@@ -696,7 +700,7 @@ object DetailsFrame: TDetailsFrame
     ParentFont = False
     TabOrder = 6
   end
-  object dbcReligion: TDBComboBox
+  object dbcReligion: TReligionComboBox
     Left = 196
     Top = 172
     Width = 45

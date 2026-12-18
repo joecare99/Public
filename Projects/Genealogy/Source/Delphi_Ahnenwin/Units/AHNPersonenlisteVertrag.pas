@@ -13,6 +13,19 @@ type
   end;
   TPersonenlistenRaster = array of TPersonenlistenRasterZeile;
 
+  TKindBeziehung = (kbBiologisch, kbAdoptiert);
+  TKindBeziehungen = set of TKindBeziehung;
+
+  TKindBeziehungsdaten = class
+  private
+    FZeilen: array of TKindBeziehungen;
+  public
+    procedure Leeren;
+    procedure Setze(AZeile: Integer; ABeziehungen: TKindBeziehungen);
+    function Beziehungen(AZeile: Integer): TKindBeziehungen;
+    procedure Verschiebe(AVon, ANach: Integer);
+  end;
+
   TPersonenSprungdaten = class
   private
     FNummern: array of Integer;
@@ -61,6 +74,40 @@ type
   end;
 
 implementation
+
+procedure TKindBeziehungsdaten.Leeren;
+begin
+  SetLength(FZeilen, 0);
+end;
+
+procedure TKindBeziehungsdaten.Setze(AZeile: Integer; ABeziehungen: TKindBeziehungen);
+begin
+  if AZeile < 0 then Exit;
+  if AZeile >= Length(FZeilen) then SetLength(FZeilen, AZeile + 1);
+  FZeilen[AZeile] := ABeziehungen;
+end;
+
+function TKindBeziehungsdaten.Beziehungen(AZeile: Integer): TKindBeziehungen;
+begin
+  Result := [];
+  if (AZeile >= 0) and (AZeile < Length(FZeilen)) then
+    Result := FZeilen[AZeile];
+end;
+
+procedure TKindBeziehungsdaten.Verschiebe(AVon, ANach: Integer);
+var
+  I: Integer;
+  Wert: TKindBeziehungen;
+begin
+  if (AVon < 0) or (ANach < 0) or (AVon >= Length(FZeilen)) or
+     (ANach >= Length(FZeilen)) then Exit;
+  Wert := FZeilen[AVon];
+  if AVon < ANach then
+    for I := AVon to ANach - 1 do FZeilen[I] := FZeilen[I + 1]
+  else
+    for I := AVon downto ANach + 1 do FZeilen[I] := FZeilen[I - 1];
+  FZeilen[ANach] := Wert;
+end;
 
 procedure TPersonenSprungdaten.Leeren;
 begin

@@ -13,7 +13,7 @@ unit AHNDatenmodul;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, Forms, Controls, Grids, AHNHelpers,
+  SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms, Controls, Grids, AHNHelpers,
    AHNPersonenlisteVertrag, AHNSpitzbasisVertrag;
 
 type
@@ -44,6 +44,24 @@ type
     procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
   published
+    qryAdoptiveltern: TQuery;
+    dscAdoptiveltern: TDataSource;
+    cdsAdoptiveltern: TClientDataSet;
+    tblOFBArbeit: TClientDataSet;
+    tblOFBArbeitNr: TAutoIncField;
+    tblOFBArbeitNm: TIntegerField;
+    tblOFBArbeitProb: TStringField;
+    tblOFBArbeitEh: TStringField;
+    tblOFBArbeitIx: TStringField;
+    tblOFBArbeitNam: TStringField;
+    tblOFBArbeitAus: TIntegerField;
+    tblOFBArbeitHei: TStringField;
+    tblGedcomReferenzen: TClientDataSet;
+    tblGedcomReferenzenz: TAutoIncField;
+    tblGedcomReferenzennr: TIntegerField;
+    tblGedcomReferenzeninh: TStringField;
+    tblGedcomReferenzeninh2: TMemoField;
+    tblGedcomReferenzenalt: TStringField;
     dscPersonen: TDataSource; //58
     tblPersonen: TTable; //5C
     tblOrtAbkuerzungen: TTable; //60

@@ -7,7 +7,7 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
-  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag;
+  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo;
 
 type
   TBearbeitenFrame = class(TFrame)
@@ -42,7 +42,9 @@ type
     lblWert79: TLabel; //778
     dbtNummer: TDBText; //7B4
     lblAdoptv: TLabel; //7DC
+    pnlAdoptiveltern: TPanel;
     lblWert81: TLabel; //7E8
+    chkAdoptionZeitfilter: TCheckBox;
     edtWert7: TEdit; //8E8
     memKommentar: TMemo; //40C
     dbnPersonen: TDBNavigator; //354
@@ -54,7 +56,9 @@ type
     dbeHausname: TDBEdit; //394
     edtName: TEdit; //3A8
     edtVorname: TEdit; //3AC
-    dbeGeschlecht: TDBEdit; //3B0
+    edtAdoptivVater: TEdit;
+    edtAdoptivMutter: TEdit;
+    dbeGeschlecht: TGeschlechtComboBox; //3B0
     dbeGebtag: TDBEdit; //3BC
     dbeGebmonat: TDBEdit; //3C0
     dbeGebjahr: TDBEdit; //3C4
@@ -71,9 +75,9 @@ type
     dbcLebt: TDBCheckBox; //62C
     updWert1: TUpDown; //6C0
     dbeNummer: TDBEdit; //790
-    dbcReligion: TDBComboBox; //7D0
+    dbcReligion: TReligionComboBox; //7D0
     dbgPersonen: TDBGrid; //7E0
-    dbcKistat: TDBComboBox; //7D4
+    dbcKistat: TAdoptionComboBox; //7D4
     cmbWert4: TComboBox; //858
     cmbWert6: TComboBox; //85C
     cmbWert7: TComboBox; //860
@@ -90,6 +94,7 @@ type
     FListenSprungdaten: TPersonenSprungdaten;
     FVerbindungsSprungdaten: TPersonenSprungdaten;
     FKinderSprungdaten: TPersonenSprungdaten;
+    FKindBeziehungen: TKindBeziehungsdaten;
     FElternSprungdaten: TPersonenSprungdaten;
     procedure ListenSchliessenClick(Sender: TObject);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
@@ -102,6 +107,7 @@ type
     function ListenSprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     property VerbindungsSprungdaten: TPersonenSprungdaten read FVerbindungsSprungdaten;
     property KinderSprungdaten: TPersonenSprungdaten read FKinderSprungdaten;
+    property KindBeziehungen: TKindBeziehungsdaten read FKindBeziehungen;
     property ElternSprungdaten: TPersonenSprungdaten read FElternSprungdaten;
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure BereitePersonenlistenRasterVor;
@@ -129,6 +135,7 @@ begin
   FListenSprungdaten := TPersonenSprungdaten.Create;
   FVerbindungsSprungdaten := TPersonenSprungdaten.Create;
   FKinderSprungdaten := TPersonenSprungdaten.Create;
+  FKindBeziehungen := TKindBeziehungsdaten.Create;
   FElternSprungdaten := TPersonenSprungdaten.Create;
   FListenSchliessen := TSpeedButton.Create(Self);
   FListenSchliessen.Parent := grdListe;
@@ -143,6 +150,7 @@ end;
 destructor TBearbeitenFrame.Destroy;
 begin
   FElternSprungdaten.Free;
+  FKindBeziehungen.Free;
   FKinderSprungdaten.Free;
   FVerbindungsSprungdaten.Free;
   FListenSprungdaten.Free;
