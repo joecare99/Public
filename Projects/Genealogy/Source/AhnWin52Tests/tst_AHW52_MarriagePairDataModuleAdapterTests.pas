@@ -6,7 +6,7 @@ interface
 
 uses
   fpcunit, testregistry, GenealogyDataModule, GenealogyDataModuleAccess,
-  SQLite3Conn, SQLDB;
+  DBParadoxConnection, SQLite3Conn, SQLDB;
 
 type
   TTestAHW52MarriagePairDataModuleAdapter = class(TTestCase)
@@ -16,8 +16,13 @@ type
     FDataModuleInterface: IGenealogyDataModule;
     FSetupQuery: TSQLQuery;
     FTransaction: TSQLTransaction;
+    FParadoxConnection: TDBParadoxConnection;
+    FParadoxTransaction: TSQLTransaction;
+    FParadoxDirectory: string;
     function CountPersistedRows: Integer;
     procedure CreateTableSchema;
+    procedure PrepareSyntheticParadoxDataModule;
+    procedure CloseSyntheticParadoxDataModule;
     procedure CallListOperation(const OperationIndex: Integer;
       const OldValue, NewValue: string);
   protected
@@ -25,6 +30,8 @@ type
     procedure TearDown; override;
   published
     procedure TestCommitsTwoReciprocalRowsWithAllDetails;
+    procedure TestParadoxOperationPreservesOpenTableAndTransaction;
+    procedure TestParadoxOperationFailurePreservesSourceTransaction;
     procedure TestSecondInsertFailureRollsBackFirstRow;
     procedure TestRejectsActiveTransactionWithoutEndingIt;
     procedure TestRejectsOpenTableWithoutEndingTransaction;
@@ -41,7 +48,119 @@ type
 implementation
 
 uses
-  Cmp_SQLTable, DB, Forms, SysUtils, Variants;
+  Classes, Cmp_SQLTable, DB, DBParadoxRecordEncoder, DBParadoxTableFileBuilder,
+  Forms, SysUtils, Variants;
+
+const
+  MarriageFieldCount = 23;
+  MarriageFieldNames: array[0..MarriageFieldCount - 1] of string =
+    ('Numr', 'Nummer', 'Epnum', 'Htag', 'Hmonat', 'Hjahr', 'Hort', 'Trauz',
+     'Satag', 'Samonat', 'Sajahr', 'Saort', 'Satrauz', 'Verbind', 'Schtag',
+     'Schmonat', 'Schjahr', 'Schort', 'Hqu', 'Saqu', 'Schqu', 'Indj', 'Indm');
+  MarriageFieldTypes: array[0..MarriageFieldCount - 1] of Byte =
+    ($16, $04, $04, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01,
+     $01, $01, $01, $01, $01, $01, $01, $01, $01);
+  MarriageFieldWidths: array[0..MarriageFieldCount - 1] of Byte =
+    (4, 4, 4, 2, 2, 4, 40, 120, 2, 2, 4, 40, 120, 20, 2, 2, 4, 40, 150,
+     150, 150, 4, 2);
+
+function EmptyMarriageDatabaseTemplate: TBytes;
+var
+  I: Integer;
+  RecordSize, TableNameOffset, FieldNamesOffset: SizeInt;
+begin
+  RecordSize := 0;
+  for I := 0 to MarriageFieldCount - 1 do
+    Inc(RecordSize, MarriageFieldWidths[I]);
+  SetLength(Result, $800);
+  FillChar(Result[0], Length(Result), 0);
+  Result[0] := Byte(RecordSize);
+  Result[1] := Byte(RecordSize shr 8);
+  Result[3] := 8;
+  Result[5] := 2;
+  Result[$21] := MarriageFieldCount;
+  Result[$23] := 1;
+  Result[$39] := $0C;
+  TableNameOffset := $78 + MarriageFieldCount * 2 + 4 +
+    MarriageFieldCount * 4;
+  Move('SyntheticMarriage'#0, Result[TableNameOffset],
+    Length('SyntheticMarriage') + 1);
+  FieldNamesOffset := TableNameOffset + 261;
+  for I := 0 to MarriageFieldCount - 1 do
+  begin
+    Result[$78 + I * 2] := MarriageFieldTypes[I];
+    Result[$79 + I * 2] := MarriageFieldWidths[I];
+    Move(MarriageFieldNames[I][1], Result[FieldNamesOffset],
+      Length(MarriageFieldNames[I]));
+    Inc(FieldNamesOffset, Length(MarriageFieldNames[I]) + 1);
+  end;
+end;
+
+function EmptyMarriagePrimaryIndexTemplate: TBytes;
+begin
+  SetLength(Result, $800);
+  FillChar(Result[0], Length(Result), 0);
+  Result[0] := 10;
+  Result[3] := 8;
+  Result[4] := 1;
+  Result[5] := 2;
+  Result[$21] := 1;
+  Result[$58] := $16;
+  Result[$59] := 4;
+end;
+
+function SyntheticMarriageFields: TDBParadoxRecordFields;
+var
+  I: Integer;
+begin
+  SetLength(Result, MarriageFieldCount);
+  for I := 0 to MarriageFieldCount - 1 do
+  begin
+    Result[I].Name := MarriageFieldNames[I];
+    Result[I].TypeCode := MarriageFieldTypes[I];
+    Result[I].Length := MarriageFieldWidths[I];
+  end;
+end;
+
+procedure WriteSyntheticMarriageFile(const FileName: string;
+  const Data: TBytes);
+var
+  Stream: TFileStream;
+begin
+  Stream := TFileStream.Create(FileName, fmCreate);
+  try
+    if Length(Data) > 0 then
+      Stream.WriteBuffer(Data[0], Length(Data));
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure CreateSyntheticMarriageFamily(const DirectoryName: string);
+var
+  Fields: TDBParadoxRecordFields;
+  Rows: TDBParadoxTableRows;
+  Values: TDBParadoxRecordValues;
+  Built: TDBParadoxBuiltFiles;
+  I: Integer;
+begin
+  Fields := SyntheticMarriageFields;
+  SetLength(Values, MarriageFieldCount);
+  for I := 0 to MarriageFieldCount - 1 do
+    Values[I] := '';
+  Values[1] := '303';
+  Values[2] := '404';
+  SetLength(Rows, 1);
+  Rows[0] := Values;
+  Built := BuildDBParadoxTableFiles(EmptyMarriageDatabaseTemplate,
+    EmptyMarriagePrimaryIndexTemplate, Fields, 0, Rows);
+  WriteSyntheticMarriageFile(
+    IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.DB',
+    Built.DatabaseFile);
+  WriteSyntheticMarriageFile(
+    IncludeTrailingPathDelimiter(DirectoryName) + 'MRG.PX',
+    Built.PrimaryIndexFile);
+end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
   CallListOperation(const OperationIndex: Integer;
@@ -259,6 +378,9 @@ end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.TearDown;
 begin
+  if Assigned(FParadoxConnection) or Assigned(FParadoxTransaction) or
+    (FParadoxDirectory <> '') then
+    CloseSyntheticParadoxDataModule;
   FDataModuleInterface := nil;
   if Assigned(FDataModule) then
   begin
@@ -300,7 +422,7 @@ begin
     'Htag varchar(2), Hmonat varchar(2), Hjahr varchar(4), ' +
     'Hort varchar(40), Trauz varchar(120), ' +
     'Satag varchar(2), Samonat varchar(2), Sajahr varchar(4), ' +
-    'Saort varchar(40), Satrauz varchar(120), Verbind varchar(40), ' +
+    'Saort varchar(40), Satrauz varchar(120), Verbind varchar(20), ' +
     'Schtag varchar(2), Schmonat varchar(2), Schjahr varchar(4), ' +
     'Schort varchar(40), Hqu varchar(150), Saqu varchar(150), ' +
     'Schqu varchar(150), Indj varchar(4), Indm varchar(2))';
@@ -308,6 +430,88 @@ begin
   Query.SQL.Text := 'create table unrelated_work (value integer not null)';
   Query.ExecSQL;
   TSQLTransaction(FTransaction).Commit;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  PrepareSyntheticParadoxDataModule;
+begin
+  FDataModuleInterface := nil;
+  FDataModule.Table5.Close;
+  FDataModule.Table5.Transaction := nil;
+  FDataModule.Table5.Database := nil;
+  FDataModule.Free;
+
+  FDataModule := TGenealogyDataModule.Create(nil);
+  FParadoxDirectory := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'AHW52MarriagePair-' + IntToStr(GetTickCount64);
+  if not ForceDirectories(FParadoxDirectory) then
+    raise Exception.CreateFmt('Could not create fixture directory "%s".',
+      [FParadoxDirectory]);
+  CreateSyntheticMarriageFamily(FParadoxDirectory);
+
+  FParadoxConnection := TDBParadoxConnection.Create(nil);
+  FParadoxConnection.DatabaseName := FParadoxDirectory;
+  FParadoxConnection.ReadOnlyAccess := False;
+  FParadoxTransaction := TSQLTransaction.Create(nil);
+  FParadoxTransaction.Options := [stoExplicitStart];
+  FParadoxTransaction.SQLConnection := FParadoxConnection;
+  FParadoxConnection.Transaction := FParadoxTransaction;
+
+  FDataModule.Table5.MasterSource := nil;
+  FDataModule.Table5.MasterFields := '';
+  FDataModule.Table5.Database := FParadoxConnection;
+  FDataModule.Table5.Transaction := FParadoxTransaction;
+  FDataModule.Table5.TableName := 'MRG.DB';
+  FDataModule.Table5.IndexName := '';
+  FDataModule.Table5.IndexFieldNames := '';
+  FDataModule.Table5.ReadOnly := False;
+  FDataModuleInterface := CreateGenealogyDataModuleAdapter(FDataModule);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  CloseSyntheticParadoxDataModule;
+var
+  FileName: string;
+begin
+  FDataModuleInterface := nil;
+  if Assigned(FDataModule) then
+  begin
+    if FDataModule.Table5.Active then
+      FDataModule.Table5.Close;
+    if Assigned(FParadoxTransaction) then
+    begin
+      if FParadoxTransaction.Active then
+        FParadoxTransaction.Rollback;
+      FDataModule.Table5.Transaction := nil;
+    end;
+    FDataModule.Table5.Database := nil;
+    FDataModule.Free;
+    FDataModule := nil;
+  end;
+  if Assigned(FParadoxTransaction) then
+  begin
+    if FParadoxTransaction.Active then
+      FParadoxTransaction.Rollback;
+    FParadoxTransaction.Free;
+    FParadoxTransaction := nil;
+  end;
+  if Assigned(FParadoxConnection) then
+  begin
+    FParadoxConnection.Connected := False;
+    FParadoxConnection.Free;
+    FParadoxConnection := nil;
+  end;
+  if FParadoxDirectory = '' then
+    Exit;
+  FileName := IncludeTrailingPathDelimiter(FParadoxDirectory) + 'MRG.DB';
+  DeleteFile(FileName);
+  FileName := ChangeFileExt(FileName, '.PX');
+  DeleteFile(FileName);
+  FileName := IncludeTrailingPathDelimiter(FParadoxDirectory) +
+    'MRG.DB.dbparadox.lock';
+  DeleteFile(FileName);
+  RemoveDir(FParadoxDirectory);
+  FParadoxDirectory := '';
 end;
 
 function TTestAHW52MarriagePairDataModuleAdapter.CountPersistedRows: Integer;
@@ -368,6 +572,131 @@ begin
   AssertRecordDetails(DataSet, Details, Self);
   AssertTrue(DataSet.Locate('Nummer;Epnum', VarArrayOf([202, 101]), []));
   AssertRecordDetails(DataSet, Details, Self);
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestParadoxOperationPreservesOpenTableAndTransaction;
+var
+  Details: TMarriageDetails;
+  SeenAutoNumbers: array[0..2] of Integer;
+  SeenCount, I: Integer;
+  HasOriginal, HasForward, HasReverse: Boolean;
+begin
+  try
+    PrepareSyntheticParadoxDataModule;
+    Details := CreateTestDetails;
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    FDataModule.Table5.First;
+    AssertEquals(1, FDataModule.Table5.RecordCount);
+    AssertEquals(303, FDataModule.Table5.FieldByName('Nummer').AsInteger);
+
+    FDataModuleInterface.WriteMarriagePair(101, 202, Details);
+
+    AssertTrue('The source transaction remains active.',
+      FParadoxTransaction.Active);
+    AssertTrue('The original Table5 cursor remains open.',
+      FDataModule.Table5.Active);
+    AssertEquals('The original cursor retains its current row.', 303,
+      FDataModule.Table5.FieldByName('Nummer').AsInteger);
+    AssertEquals('The open source query retains its original snapshot.', 1,
+      FDataModule.Table5.RecordCount);
+
+    FDataModule.Table5.Close;
+    FParadoxTransaction.Rollback;
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    AssertEquals('The independent operation published both rows.', 3,
+      FDataModule.Table5.RecordCount);
+
+    HasOriginal := False;
+    HasForward := False;
+    HasReverse := False;
+    SeenCount := 0;
+    FDataModule.Table5.First;
+    while not FDataModule.Table5.EOF do
+    begin
+      AssertTrue('The generated marriage key must be positive.',
+        FDataModule.Table5.FieldByName('Numr').AsInteger > 0);
+      for I := 0 to SeenCount - 1 do
+        AssertTrue('The generated marriage keys must be unique.',
+          SeenAutoNumbers[I] <>
+            FDataModule.Table5.FieldByName('Numr').AsInteger);
+      SeenAutoNumbers[SeenCount] :=
+        FDataModule.Table5.FieldByName('Numr').AsInteger;
+      Inc(SeenCount);
+      if (FDataModule.Table5.FieldByName('Nummer').AsInteger = 303) and
+        (FDataModule.Table5.FieldByName('Epnum').AsInteger = 404) then
+        HasOriginal := True
+      else if (FDataModule.Table5.FieldByName('Nummer').AsInteger = 101) and
+        (FDataModule.Table5.FieldByName('Epnum').AsInteger = 202) then
+      begin
+        HasForward := True;
+        AssertRecordDetails(FDataModule.Table5, Details, Self);
+      end
+      else if (FDataModule.Table5.FieldByName('Nummer').AsInteger = 202) and
+        (FDataModule.Table5.FieldByName('Epnum').AsInteger = 101) then
+      begin
+        HasReverse := True;
+        AssertRecordDetails(FDataModule.Table5, Details, Self);
+      end;
+      FDataModule.Table5.Next;
+    end;
+    AssertEquals(3, SeenCount);
+    AssertTrue(HasOriginal);
+    AssertTrue(HasForward);
+    AssertTrue(HasReverse);
+  finally
+    CloseSyntheticParadoxDataModule;
+  end;
+end;
+
+procedure TTestAHW52MarriagePairDataModuleAdapter.
+  TestParadoxOperationFailurePreservesSourceTransaction;
+var
+  OriginalTableName: string;
+  RaisedFailure: Boolean;
+  FailureMessage: string;
+begin
+  try
+    PrepareSyntheticParadoxDataModule;
+    OriginalTableName := FDataModule.Table5.TableName;
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    FDataModule.Table5.First;
+    AssertEquals(303, FDataModule.Table5.FieldByName('Nummer').AsInteger);
+    FDataModule.Table5.Close;
+    AssertTrue('Closing the source dataset leaves its transaction active.',
+      FParadoxTransaction.Active);
+
+    FDataModule.Table5.TableName := 'MissingMarriage.DB';
+    RaisedFailure := False;
+    try
+      FDataModuleInterface.WriteMarriagePair(101, 202, CreateTestDetails);
+    except
+      on E: Exception do
+      begin
+        RaisedFailure := True;
+        FailureMessage := E.Message;
+      end;
+    end;
+    AssertTrue('The missing operation table must fail after transaction start.',
+      RaisedFailure);
+    AssertTrue('The failure must identify the missing synthetic table.',
+      Pos('MissingMarriage', FailureMessage) > 0);
+    AssertTrue('The caller-owned source transaction remains active.',
+      FParadoxTransaction.Active);
+
+    FDataModule.Table5.TableName := OriginalTableName;
+    FParadoxTransaction.Rollback;
+    FParadoxTransaction.StartTransaction;
+    FDataModule.Table5.Open;
+    AssertEquals('The original family remains readable after failure.', 1,
+      FDataModule.Table5.RecordCount);
+    AssertEquals(303, FDataModule.Table5.FieldByName('Nummer').AsInteger);
+  finally
+    CloseSyntheticParadoxDataModule;
+  end;
 end;
 
 procedure TTestAHW52MarriagePairDataModuleAdapter.
