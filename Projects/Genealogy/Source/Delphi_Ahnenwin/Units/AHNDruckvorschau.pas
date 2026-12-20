@@ -13,28 +13,89 @@ unit AHNDruckvorschau;
 interface
 
 uses
-  Windows, SysUtils, Classes, ExtCtrls, QRPrntr, Dialogs, Menus, Buttons, StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB, QRCtrls, QuickRpt, Graphics, AHNGlobals, AHNDialogDienst, AHNFamilienblattVorschauSeiten;
+  Windows, SysUtils, Classes, ExtCtrls, Dialogs, Menus, Buttons,
+  StdCtrls, Spin, WPPDFR2, WPPDFPRP, Forms, Controls, Grids, DB,
+  Graphics, Printers, AHNGlobals, AHNDialogDienst,
+  AHNFamilienblattVorschauSeiten, AHNGlobaleSucheVorschauSeiten;
 
 type
-  TForm16 = class(TForm)
+  TVorschauAusgabeeinstellungen = record
+    A3: Boolean;
+    Querformat: Boolean;
+  end;
+  TAusgabeeinstellungenGeaendert = procedure(
+    const AAlt, ANeu: TVorschauAusgabeeinstellungen) of object;
+
+  TDruckerPapierEinstellung = class
+  private
+    FDrucker: TPrinter;
+    FModus: THandle;
+    FAlteFelder: DWORD;
+    FAltesPapier: Smallint;
+    FAlteAusrichtung: TPrinterOrientation;
+    FGeaendert: Boolean;
+  public
+    class function PapierformatStimmt(ABreite, AHoehe, ADpiX, ADpiY: Integer;
+      AA3, AQuerformat: Boolean): Boolean;
+    constructor Create(ADrucker: TPrinter; AA3, AQuerformat: Boolean);
+    destructor Destroy; override;
+  end;
+
+  TDruckvorschauForm = class(TForm)
   private
     FFamilienblattSeiten: TFamilienblattVorschauSeiten;
     FFamilienblattAktiv: Boolean;
     FFamilienblattScrollBox: TScrollBox;
     FFamilienblattBild: TImage;
+    FTabellenSeiten: TTabellenVorschauSeiten;
+    FGrafik: TMetafile;
+    FGrafikSeitenbild: TBitmap;
+    FGrafikTitel: string;
+    FGrafikBereich: TRect;
+    FGrafikAlterSpeichernKnopf: Boolean;
+    FFokoAlterSpeichernKnopf: Boolean;
     FListenZeilen: TStringList;
     FListenTitel: string;
     FListenUntertitel: string;
+    FListenKopf: string;
+    FListenVorschauKopfzeile: string;
     FListenSpalten: Integer;
+    FFamilienblattTitel: string;
+    FFamilienblattUntertitel: string;
+    FFamilienblattText: TStringList;
+    FVorschauSchrift: TFont;
+    FFamilienblattHauptbild: TPicture;
     FListenAktiv: Boolean;
     FListenOhneArbeitstabellen: Boolean;
+    FVorschauSeite: Integer;
+    FVorschauZoom: Integer;
+    FVorschauSpalten: Integer;
+    FVorschauA3: Boolean;
+    FVorschauQuerformat: Boolean;
+    FGeneratorOptionenHost: TPanel;
+    FGeneratorOptionenAktiv: Boolean;
+    FGeneratorLayoutAktiv: Boolean;
+    FGeneratorOptionenBreite: Integer;
+    FGeneratorOptionenHoehe: Integer;
+    FAlteWerkzeugHoehe: Integer;
+    FAlteSchriftSichtbar: Boolean;
+    FAlteSchriftTasteSichtbar: Boolean;
+    FAusgabeeinstellungenGeaendert: TAusgabeeinstellungenGeaendert;
+    function Ausgabeeinstellungen: TVorschauAusgabeeinstellungen;
+    procedure AktualisiereGeneratorLayout;
+    procedure SynchronisiereAusrichtungswahl;
+    procedure GeneratorWerkzeugResize(Sender: TObject);
+    procedure MeldeAusgabeeinstellungen(
+      const AAlt: TVorschauAusgabeeinstellungen);
     procedure AktualisiereFamilienblattseite;
     procedure ErzeugeFamilienblattseiten;
+    procedure ZeichneFamilienblattseite(ACanvas: TCanvas; ABreite, AHoehe,
+      AIndex: Integer);
     function GetFamilienblattSeitenzahl: Integer;
     function GetListenZeilen: TStrings;
   published
     shpWert1: TShape; //2F0
-    QRPreview1: TQRPreview; //2F4
+    panVorschau: TPanel;
     dlgWert1: TPrintDialog; //2F8
     dlgWert12: TSaveDialog; //2FC
     dlgWert13: TOpenDialog; //300
@@ -64,6 +125,7 @@ type
     btnA3: TButton; //360
     sbtXML: TSpeedButton; //364
     lblAnzeige: TLabel; //368
+    lblZoom: TLabel;
     cmbWert1: TComboBox; //36C
     SpinEdit1: TSpinEdit; //370
     bvlWert2: TBevel; //374
@@ -94,12 +156,14 @@ type
     procedure btnWert4Click(Sender: TObject); //0055BC38
     procedure FormShow(Sender: TObject); //0055BA2C
     procedure showprev(APage: Integer); //0055B9F0
-    procedure QRPreview1PageAvailable(Sender: TObject; Page: Integer); //0055BB34
+    procedure SetzeSeitenanzahl(Page: Integer);
     procedure FormKeyDown(Sender: TObject; var Key: Word;
       Shift: TShiftState); //0055BB20
     procedure Drucken1Click; //0055BD30
     procedure sbtWert2Click(Sender: TObject); //0055BDA8
     procedure cmbWert1Click(Sender: TObject); //0055BC58
+    procedure hoch1Click(Sender: TObject);
+    procedure quer1Click(Sender: TObject);
     procedure SpinEdit1Change(Sender: TObject); //0055BCE0
     procedure btnWert2Click(Sender: TObject); //0055BD0C
   public
@@ -109,16 +173,39 @@ type
     property FamilienblattSeitenzahl: Integer read GetFamilienblattSeitenzahl;
     property ListenTitel: string read FListenTitel;
     property ListenUntertitel: string read FListenUntertitel;
+    property ListenKopf: string read FListenKopf;
+    property ListenVorschauKopfzeile: string read FListenVorschauKopfzeile;
     property ListenSpalten: Integer read FListenSpalten;
+    property ListenVorschauAktiv: Boolean read FListenAktiv;
     property ListenZeilen: TStrings read GetListenZeilen;
+    property VorschauSchrift: TFont read FVorschauSchrift;
+    property VorschauSeite: Integer read FVorschauSeite write FVorschauSeite;
+    property VorschauZoom: Integer read FVorschauZoom;
+    property GeneratorOptionenHost: TPanel read FGeneratorOptionenHost;
+    property OnAusgabeeinstellungenGeaendert: TAusgabeeinstellungenGeaendert
+      read FAusgabeeinstellungenGeaendert write FAusgabeeinstellungenGeaendert;
+    procedure SetzeGeneratorOptionen(AOptionen: TWinControl);
+    procedure EntferneGeneratorOptionen;
+    procedure SetzeVorschauSpalten(ASpalten: Integer);
+    procedure SetzeListenSpaltenFuerLayout(ASpalten: Integer);
+    procedure SetzeVorschauPapierformat(AA3: Boolean);
+    procedure SetzeVorschauAusrichtung(AQuerformat: Boolean);
+    procedure SetzeVorschauSchrift(ASchrift: TFont);
     procedure ZeigeListenwerkzeuge;
     procedure ZeigeListenschriftUndWerkzeuge;
     procedure SetzeVorschaustandard;
-    procedure BereiteGlobaleSucheVorschauVor;
-    procedure BereiteFamilienblattVorschauVor;
+    procedure BereiteGlobaleSucheVorschauVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
+    procedure BereiteFokoVorschauVor(ADataSet: TDataSet);
+    procedure BereiteGrafikVorschauVor(AGrafik: TMetafile;
+      const ATitel: string);
+    procedure BereiteFamilienblattVorschauVor(const ATitel, AUntertitel: string;
+      AZeilen: TStrings; ASchrift: TFont; ABild: TGraphic);
     procedure BereiteListenVorschauVor(const ATitel: string; AZeilen: TStrings;
       const AUntertitel: string = ''; ASpalten: Integer = 0;
-      AOhneArbeitstabellen: Boolean = False);
+      AOhneArbeitstabellen: Boolean = False;
+      const AListenKopf: string = '';
+      const AVorschauKopfzeile: string = '');
     procedure SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
     procedure ExportiereFamilienblattPDF(const ADateiname: string);
     procedure BereiteVorfahrenlistenVorschauVor;
@@ -127,46 +214,426 @@ type
   end;
 
 var
-  Form16: TForm16;
+  DruckvorschauForm: TDruckvorschauForm;
 
 implementation
 
 {$R ..\Forms\Druckvorschau.DFM}
 
 uses
-  AHNHauptfenster, AHNDatenmodul, AHNImportExport, AHNZentralerBericht,
-  Printers;
+  AHNHauptfenster, AHNDatenmodul, AHNImportExport;
 
-procedure TForm16.ZeigeListenwerkzeuge;
+class function TDruckerPapierEinstellung.PapierformatStimmt(ABreite, AHoehe,
+  ADpiX, ADpiY: Integer; AA3, AQuerformat: Boolean): Boolean;
+var
+  ErwarteteBreite, ErwarteteHoehe, Tausch: Double;
+begin
+  Result := False;
+  if (ABreite <= 0) or (AHoehe <= 0) or (ADpiX <= 0) or (ADpiY <= 0) then
+    Exit;
+  if AA3 then
+  begin
+    ErwarteteBreite := 297;
+    ErwarteteHoehe := 420;
+  end
+  else
+  begin
+    ErwarteteBreite := 210;
+    ErwarteteHoehe := 297;
+  end;
+  if AQuerformat then
+  begin
+    Tausch := ErwarteteBreite;
+    ErwarteteBreite := ErwarteteHoehe;
+    ErwarteteHoehe := Tausch;
+  end;
+  Result := (Abs(ABreite * 25.4 / ADpiX - ErwarteteBreite) <= 3) and
+    (Abs(AHoehe * 25.4 / ADpiY - ErwarteteHoehe) <= 3);
+end;
+
+constructor TDruckerPapierEinstellung.Create(ADrucker: TPrinter;
+  AA3, AQuerformat: Boolean);
+var
+  Geraet, Treiber, Anschluss: array[0..255] of Char;
+  Modus: PDeviceMode;
+  DruckerDC: HDC;
+begin
+  inherited Create;
+  if ADrucker = nil then
+    raise Exception.Create('Es ist kein Drucker verfuegbar.');
+  FDrucker := ADrucker;
+  FAlteAusrichtung := FDrucker.Orientation;
+  FDrucker.GetPrinter(Geraet, Treiber, Anschluss, FModus);
+  if FModus = 0 then
+    raise Exception.Create('Die Drucker-Papiereinstellung ist nicht verfuegbar.');
+  Modus := GlobalLock(FModus);
+  if Modus = nil then
+    RaiseLastOSError;
+  try
+    FAlteFelder := Modus^.dmFields;
+    FAltesPapier := Modus^.dmPaperSize;
+    FGeaendert := True;
+    Modus^.dmFields := (Modus^.dmFields or DM_PAPERSIZE) and
+      not (DM_PAPERLENGTH or DM_PAPERWIDTH or DM_FORMNAME);
+    if AA3 then
+      Modus^.dmPaperSize := DMPAPER_A3
+    else
+      Modus^.dmPaperSize := DMPAPER_A4;
+  finally
+    GlobalUnlock(FModus);
+  end;
+  if AQuerformat then
+    FDrucker.Orientation := poLandscape
+  else
+    FDrucker.Orientation := poPortrait;
+  DruckerDC := FDrucker.Handle;
+  if not PapierformatStimmt(GetDeviceCaps(DruckerDC, PHYSICALWIDTH),
+    GetDeviceCaps(DruckerDC, PHYSICALHEIGHT),
+    GetDeviceCaps(DruckerDC, LOGPIXELSX), GetDeviceCaps(DruckerDC, LOGPIXELSY),
+    AA3, AQuerformat) then
+    raise Exception.Create(
+      'Das gewaehlte Papierformat wird vom Drucker nicht unterstuetzt oder nicht gemeldet.');
+end;
+
+destructor TDruckerPapierEinstellung.Destroy;
+var
+  Modus: PDeviceMode;
+begin
+  if FGeaendert then
+  begin
+    Modus := GlobalLock(FModus);
+    if Modus = nil then
+      RaiseLastOSError;
+    try
+      Modus^.dmFields := FAlteFelder;
+      Modus^.dmPaperSize := FAltesPapier;
+    finally
+      GlobalUnlock(FModus);
+    end;
+    FDrucker.Orientation := FAlteAusrichtung;
+  end;
+  inherited Destroy;
+end;
+
+procedure TDruckvorschauForm.GeneratorWerkzeugResize(Sender: TObject);
+begin
+  AktualisiereGeneratorLayout;
+end;
+
+procedure TDruckvorschauForm.AktualisiereGeneratorLayout;
+var
+  links, breite: Integer;
+begin
+  if not FGeneratorOptionenAktiv or FGeneratorLayoutAktiv then
+    Exit;
+  FGeneratorLayoutAktiv := True;
+  try
+    links := sbtWert1.Left + sbtWert1.Width + 8;
+    if panWert2.ClientWidth >= links + FGeneratorOptionenBreite + 4 then
+    begin
+      panWert2.Height := FAlteWerkzeugHoehe;
+      breite := panWert2.ClientWidth - links - 2;
+      FGeneratorOptionenHost.SetBounds(links,
+        (panWert2.ClientHeight - FGeneratorOptionenHoehe) div 2,
+        breite, FGeneratorOptionenHoehe);
+    end
+    else
+    begin
+      panWert2.Height := FAlteWerkzeugHoehe + FGeneratorOptionenHoehe;
+      FGeneratorOptionenHost.SetBounds(0,
+        panWert2.ClientHeight - FGeneratorOptionenHoehe,
+        panWert2.ClientWidth, FGeneratorOptionenHoehe);
+    end;
+    shpWert1.Top := panWert2.Height;
+  finally
+    FGeneratorLayoutAktiv := False;
+  end;
+end;
+
+procedure TDruckvorschauForm.SynchronisiereAusrichtungswahl;
+begin
+  if FVorschauQuerformat then
+  begin
+    quer1.Checked := True;
+    hoch1.Checked := False;
+  end
+  else
+  begin
+    quer1.Checked := False;
+    hoch1.Checked := True;
+  end;
+end;
+
+procedure TDruckvorschauForm.EntferneGeneratorOptionen;
+var
+  i: Integer;
+begin
+  if not FGeneratorOptionenAktiv then
+    Exit;
+  for i := 0 to FGeneratorOptionenHost.ControlCount - 1 do
+    FGeneratorOptionenHost.Controls[i].Visible := False;
+  FGeneratorOptionenHost.Visible := False;
+  FGeneratorOptionenAktiv := False;
+  panWert2.Height := FAlteWerkzeugHoehe;
+  shpWert1.Top := panWert2.Height;
+  lblSchriftart.Visible := FAlteSchriftSichtbar;
+  btnA.Visible := FAlteSchriftTasteSichtbar;
+  FAusgabeeinstellungenGeaendert := nil;
+end;
+
+procedure TDruckvorschauForm.SetzeGeneratorOptionen(AOptionen: TWinControl);
+begin
+  if (AOptionen = nil) or (AOptionen.Owner <> Self) or
+    (AOptionen.Parent <> FGeneratorOptionenHost) then
+    raise Exception.Create('Ungueltige Generatoroptionen.');
+  EntferneGeneratorOptionen;
+  FAlteWerkzeugHoehe := panWert2.Height;
+  FAlteSchriftSichtbar := lblSchriftart.Visible;
+  FAlteSchriftTasteSichtbar := btnA.Visible;
+  FGeneratorOptionenBreite := AOptionen.Constraints.MinWidth;
+  if FGeneratorOptionenBreite = 0 then
+    FGeneratorOptionenBreite := AOptionen.Width;
+  lblSchriftart.Visible := False;
+  btnA.Visible := False;
+  FGeneratorOptionenAktiv := True;
+  AOptionen.Align := alClient;
+  AOptionen.Visible := True;
+  FGeneratorOptionenHost.Visible := True;
+  AktualisiereGeneratorLayout;
+end;
+
+procedure TDruckvorschauForm.ZeigeListenwerkzeuge;
 begin
   sbtWert3.Visible := True;
   sbtWert6.Visible := False;
 end;
 
-procedure TForm16.ZeigeListenschriftUndWerkzeuge;
+procedure TDruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
 begin
   lblSchriftart.Visible := True;
   btnA.Visible := True;
   ZeigeListenwerkzeuge;
 end;
 
-procedure TForm16.SetzeVorschaustandard;
+procedure TDruckvorschauForm.SetzeVorschaustandard;
 begin
+  FVorschauSpalten := 1;
+  FVorschauA3 := False;
+  FVorschauQuerformat := False;
+  SynchronisiereAusrichtungswahl;
+  btnA3.Caption := 'A 3';
   btnA3.Visible := True;
   btnA.Visible := True;
 end;
 
-procedure TForm16.BereiteGlobaleSucheVorschauVor;
+procedure TDruckvorschauForm.SetzeVorschauSpalten(ASpalten: Integer);
 begin
-  lblSchriftart.Visible := False;
-  btnA.Visible := False;
-  btnA3.Visible := False;
-  sbtWert6.Enabled := False;
-  sbtWert1.Enabled := True;
+  if ASpalten < 1 then
+    raise Exception.Create('Die Vorschau benoetigt mindestens eine Spalte.');
+  FVorschauSpalten := ASpalten;
 end;
 
-procedure TForm16.BereiteFamilienblattVorschauVor;
+procedure TDruckvorschauForm.SetzeListenSpaltenFuerLayout(ASpalten: Integer);
 begin
+  if (ASpalten < 1) or (ASpalten > 4) then
+    raise Exception.Create('Die Spaltenzahl ist ungueltig.');
+  FListenSpalten := ASpalten;
+end;
+
+function TDruckvorschauForm.Ausgabeeinstellungen: TVorschauAusgabeeinstellungen;
+begin
+  Result.A3 := FVorschauA3;
+  Result.Querformat := FVorschauQuerformat;
+end;
+
+procedure TDruckvorschauForm.MeldeAusgabeeinstellungen(
+  const AAlt: TVorschauAusgabeeinstellungen);
+var
+  Neu: TVorschauAusgabeeinstellungen;
+begin
+  if Assigned(FAusgabeeinstellungenGeaendert) then
+  begin
+    Neu := Ausgabeeinstellungen;
+    FAusgabeeinstellungenGeaendert(AAlt, Neu);
+  end;
+end;
+
+procedure TDruckvorschauForm.SetzeVorschauPapierformat(AA3: Boolean);
+var
+  Alt: TVorschauAusgabeeinstellungen;
+begin
+  if FVorschauA3 = AA3 then
+    Exit;
+  Alt := Ausgabeeinstellungen;
+  FVorschauA3 := AA3;
+  MeldeAusgabeeinstellungen(Alt);
+  if FFamilienblattAktiv then
+    bildneu;
+end;
+
+procedure TDruckvorschauForm.SetzeVorschauAusrichtung(AQuerformat: Boolean);
+var
+  Alt: TVorschauAusgabeeinstellungen;
+begin
+  if FVorschauQuerformat = AQuerformat then
+    Exit;
+  Alt := Ausgabeeinstellungen;
+  FVorschauQuerformat := AQuerformat;
+  SynchronisiereAusrichtungswahl;
+  MeldeAusgabeeinstellungen(Alt);
+  if FFamilienblattAktiv then
+    bildneu;
+end;
+
+procedure TDruckvorschauForm.SetzeVorschauSchrift(ASchrift: TFont);
+begin
+  if ASchrift = nil then
+    raise Exception.Create('Die Vorschau benoetigt eine Schrift.');
+  FVorschauSchrift.Assign(ASchrift);
+  if FFamilienblattAktiv then
+    bildneu;
+end;
+
+procedure TDruckvorschauForm.BereiteGlobaleSucheVorschauVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
+begin
+  EntferneGeneratorOptionen;
+  FreeAndNil(FGrafik);
+  FreeAndNil(FGrafikSeitenbild);
+  FreeAndNil(FTabellenSeiten);
+  FreeAndNil(FFamilienblattSeiten);
+  FListenAktiv := False;
+  FListenOhneArbeitstabellen := False;
+  FFamilienblattAktiv := True;
+  FListenTitel := ATitel;
+  FListenUntertitel := AUntertitel;
+  FVorschauA3 := False;
+  FVorschauQuerformat := True;
+  SynchronisiereAusrichtungswahl;
+  btnA3.Caption := 'A 3';
+  lblSchriftart.Visible := False;
+  btnA.Visible := False;
+  btnA3.Visible := True;
+  sbtWert6.Enabled := False;
+  sbtWert1.Enabled := True;
+  sbtWert3.Visible := True;
+  sbtWert6.Visible := False;
+  FVorschauSeite := 1;
+  FTabellenSeiten := TTabellenVorschauSeiten.Create(ADataSet,
+    ATitel, AUntertitel, 1123, 794);
+  ErzeugeFamilienblattseiten;
+end;
+
+procedure TDruckvorschauForm.BereiteFokoVorschauVor(ADataSet: TDataSet);
+var
+  NeueSeiten: TTabellenVorschauSeiten;
+begin
+  NeueSeiten := TTabellenVorschauSeiten.CreateFoko(ADataSet, 794, 1123);
+  try
+    EntferneGeneratorOptionen;
+    if FGrafik <> nil then
+      sbtWert3.Visible := FGrafikAlterSpeichernKnopf;
+    FreeAndNil(FGrafik);
+    FreeAndNil(FGrafikSeitenbild);
+    if (FTabellenSeiten = nil) or not FTabellenSeiten.IstFoko then
+      FFokoAlterSpeichernKnopf := sbtWert3.Visible;
+    FreeAndNil(FTabellenSeiten);
+    FreeAndNil(FFamilienblattSeiten);
+    FTabellenSeiten := NeueSeiten;
+    NeueSeiten := nil;
+  finally
+    NeueSeiten.Free;
+  end;
+  FListenAktiv := False;
+  FListenOhneArbeitstabellen := False;
+  FFamilienblattAktiv := True;
+  FListenTitel := 'FOKO-Datei';
+  FListenUntertitel := '';
+  FVorschauA3 := False;
+  FVorschauQuerformat := False;
+  SynchronisiereAusrichtungswahl;
+  btnA3.Caption := 'A 3';
+  lblSchriftart.Visible := False;
+  btnA.Visible := False;
+  btnA3.Visible := True;
+  sbtWert6.Enabled := False;
+  sbtWert1.Enabled := True;
+  sbtWert3.Visible := False;
+  sbtWert6.Visible := False;
+  FVorschauSeite := 1;
+  ErzeugeFamilienblattseiten;
+end;
+
+procedure TDruckvorschauForm.BereiteGrafikVorschauVor(AGrafik: TMetafile;
+  const ATitel: string);
+var
+  Kopf: TEnhMetaHeader;
+  NeueGrafik: TMetafile;
+begin
+  if (AGrafik = nil) or AGrafik.Empty or (AGrafik.Width <= 0) or
+    (AGrafik.Height <= 0) then
+    raise Exception.Create('Die Grafik ist leer.');
+  FillChar(Kopf, SizeOf(Kopf), 0);
+  if GetEnhMetaFileHeader(AGrafik.Handle, SizeOf(Kopf), @Kopf) = 0 then
+    RaiseLastOSError;
+  if (Kopf.rclBounds.Left < 0) or (Kopf.rclBounds.Top < 0) or
+    (Kopf.rclBounds.Right >= AGrafik.Width) or
+    (Kopf.rclBounds.Bottom >= AGrafik.Height) or
+    (Kopf.rclBounds.Right <= Kopf.rclBounds.Left) or
+    (Kopf.rclBounds.Bottom <= Kopf.rclBounds.Top) then
+    raise Exception.Create('Der Zeichenbereich der Grafik ist ungueltig.');
+  NeueGrafik := TMetafile.Create;
+  try
+    NeueGrafik.Assign(AGrafik);
+    EntferneGeneratorOptionen;
+    if (FTabellenSeiten <> nil) and FTabellenSeiten.IstFoko then
+      sbtWert3.Visible := FFokoAlterSpeichernKnopf
+    else if FGrafik <> nil then
+      sbtWert3.Visible := FGrafikAlterSpeichernKnopf;
+    FGrafikAlterSpeichernKnopf := sbtWert3.Visible;
+    FreeAndNil(FTabellenSeiten);
+    FreeAndNil(FFamilienblattSeiten);
+    FreeAndNil(FGrafik);
+    FreeAndNil(FGrafikSeitenbild);
+    FGrafik := NeueGrafik;
+    NeueGrafik := nil;
+  finally
+    NeueGrafik.Free;
+  end;
+  FGrafikTitel := ATitel;
+  FGrafikBereich := Rect(Kopf.rclBounds.Left, Kopf.rclBounds.Top,
+    Kopf.rclBounds.Right + 1, Kopf.rclBounds.Bottom + 1);
+  FListenAktiv := False;
+  FListenOhneArbeitstabellen := False;
+  FFamilienblattAktiv := True;
+  FVorschauA3 := False;
+  FVorschauQuerformat := FGrafikBereich.Right - FGrafikBereich.Left >
+    FGrafikBereich.Bottom - FGrafikBereich.Top;
+  SynchronisiereAusrichtungswahl;
+  btnA3.Caption := 'A 3';
+  btnA3.Visible := True;
+  lblSchriftart.Visible := False;
+  btnA.Visible := False;
+  sbtWert3.Visible := False;
+  sbtWert6.Visible := False;
+  ErzeugeFamilienblattseiten;
+end;
+
+procedure TDruckvorschauForm.BereiteFamilienblattVorschauVor(const ATitel,
+  AUntertitel: string; AZeilen: TStrings; ASchrift: TFont; ABild: TGraphic);
+begin
+  EntferneGeneratorOptionen;
+  FreeAndNil(FGrafik);
+  FreeAndNil(FGrafikSeitenbild);
+  FreeAndNil(FTabellenSeiten);
+  FreeAndNil(FFamilienblattSeiten);
+  if (AZeilen = nil) or (ASchrift = nil) then
+    raise Exception.Create('Die Familienblatt-Vorschau benoetigt Text und Schrift.');
+  FFamilienblattTitel := ATitel;
+  FFamilienblattUntertitel := AUntertitel;
+  FFamilienblattText.Assign(AZeilen);
+  FVorschauSchrift.Assign(ASchrift);
+  FFamilienblattHauptbild.Assign(ABild);
   FListenAktiv := False;
   FFamilienblattAktiv := True;
   lblSchriftart.Visible := True;
@@ -177,16 +644,27 @@ begin
   ErzeugeFamilienblattseiten;
 end;
 
-procedure TForm16.BereiteListenVorschauVor(const ATitel: string;
+procedure TDruckvorschauForm.BereiteListenVorschauVor(const ATitel: string;
   AZeilen: TStrings; const AUntertitel: string; ASpalten: Integer;
-  AOhneArbeitstabellen: Boolean);
+  AOhneArbeitstabellen: Boolean; const AListenKopf,
+  AVorschauKopfzeile: string);
 begin
+  EntferneGeneratorOptionen;
+  FreeAndNil(FGrafik);
+  FreeAndNil(FGrafikSeitenbild);
+  FreeAndNil(FTabellenSeiten);
+  FreeAndNil(FFamilienblattSeiten);
   FListenZeilen.Assign(AZeilen);
   FListenOhneArbeitstabellen := AOhneArbeitstabellen;
   FListenTitel := ATitel;
   FListenUntertitel := AUntertitel;
+  FListenVorschauKopfzeile := AVorschauKopfzeile;
+  if AListenKopf = '' then
+    FListenKopf := ATitel
+  else
+    FListenKopf := AListenKopf;
   if ASpalten = 0 then
-    FListenSpalten := Form15.qrpWert1.Page.Columns
+    FListenSpalten := FVorschauSpalten
   else
     FListenSpalten := ASpalten;
   FListenAktiv := True;
@@ -199,7 +677,7 @@ begin
   ErzeugeFamilienblattseiten;
 end;
 
-procedure TForm16.SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
+procedure TDruckvorschauForm.SchreibeListenZeilen(var ADatei: TextFile; const AAnhang: string);
 var
   i: Integer;
 begin
@@ -207,12 +685,32 @@ begin
     Writeln(ADatei, FListenZeilen[i] + AAnhang);
 end;
 
-procedure TForm16.ErzeugeFamilienblattseiten;
+procedure TDruckvorschauForm.ErzeugeFamilienblattseiten;
 var
   seitenBreite, seitenHoehe, i: Integer;
   neueSeiten: TFamilienblattVorschauSeiten;
 begin
-  if Form15.qrpWert1.Page.PaperSize = TQRPaperSize(8) then
+  if FTabellenSeiten <> nil then
+  begin
+    seitenBreite := 1123;
+    seitenHoehe := 794;
+    if FVorschauA3 then
+    begin
+      seitenBreite := 1587;
+      seitenHoehe := 1123;
+    end;
+    if not FVorschauQuerformat then
+    begin
+      i := seitenBreite;
+      seitenBreite := seitenHoehe;
+      seitenHoehe := i;
+    end;
+    FTabellenSeiten.SetzeSeitengroesse(seitenBreite, seitenHoehe);
+    SetzeSeitenanzahl(FTabellenSeiten.Anzahl);
+    Exit;
+  end;
+
+  if FVorschauA3 then
   begin
     seitenBreite := 1123;
     seitenHoehe := 1587;
@@ -222,11 +720,25 @@ begin
     seitenBreite := 794;
     seitenHoehe := 1123;
   end;
-  if Form15.qrpWert1.Page.Orientation = poLandscape then
+  if FVorschauQuerformat then
   begin
     i := seitenBreite;
     seitenBreite := seitenHoehe;
     seitenHoehe := i;
+  end;
+
+  if FGrafik <> nil then
+  begin
+    FreeAndNil(FGrafikSeitenbild);
+    FGrafikSeitenbild := TBitmap.Create;
+    FGrafikSeitenbild.Width := seitenBreite;
+    FGrafikSeitenbild.Height := seitenHoehe;
+    FGrafikSeitenbild.Canvas.Brush.Color := clWhite;
+    FGrafikSeitenbild.Canvas.FillRect(Rect(0, 0, seitenBreite, seitenHoehe));
+    ZeichneFamilienblattseite(FGrafikSeitenbild.Canvas, seitenBreite,
+      seitenHoehe, 0);
+    SetzeSeitenanzahl(1);
+    Exit;
   end;
 
   FreeAndNil(FFamilienblattSeiten);
@@ -237,37 +749,43 @@ begin
   try
     if FListenAktiv then
       neueSeiten := TFamilienblattVorschauSeiten.Create(FListenTitel,
-        FListenUntertitel, FListenZeilen, Form15.qrtWert1.Font, seitenBreite,
-        seitenHoehe, nil, FListenSpalten)
+      FListenUntertitel, FListenZeilen, FVorschauSchrift, seitenBreite,
+        seitenHoehe, nil, FListenSpalten, FListenVorschauKopfzeile)
     else
       neueSeiten := TFamilienblattVorschauSeiten.Create(
-        Form15.qrlWert1.Caption, Form15.qrlWert2.Caption,
-        Form15.qrmWert1.Lines, Form15.qrmWert1.Font,
-        seitenBreite, seitenHoehe, Form15.QRImage1.Picture.Graphic);
+        FFamilienblattTitel, FFamilienblattUntertitel,
+      FFamilienblattText, FVorschauSchrift,
+        seitenBreite, seitenHoehe, FFamilienblattHauptbild.Graphic);
   except
     FFamilienblattAktiv := False;
     raise;
   end;
   FFamilienblattSeiten := neueSeiten;
-  QRPreview1PageAvailable(nil, FFamilienblattSeiten.Anzahl);
+  SetzeSeitenanzahl(FFamilienblattSeiten.Anzahl);
 end;
 
-procedure TForm16.AktualisiereFamilienblattseite;
+procedure TDruckvorschauForm.AktualisiereFamilienblattseite;
 var
   seitenBild: TBitmap;
   zoom: Integer;
 begin
-  if not FFamilienblattAktiv or (FFamilienblattSeiten = nil) or
-    (FFamilienblattBild = nil) then
+  if not FFamilienblattAktiv or (FFamilienblattBild = nil) or
+    ((FFamilienblattSeiten = nil) and (FTabellenSeiten = nil) and
+    (FGrafikSeitenbild = nil)) then
     Exit;
-  if QRPreview1.PageNumber < 1 then
-    QRPreview1.PageNumber := 1;
-  if QRPreview1.PageNumber > FFamilienblattSeiten.Anzahl then
-    QRPreview1.PageNumber := FFamilienblattSeiten.Anzahl;
+  if FVorschauSeite < 1 then
+    FVorschauSeite := 1;
+  if FVorschauSeite > GetFamilienblattSeitenzahl then
+    FVorschauSeite := GetFamilienblattSeitenzahl;
 
-  seitenBild := FFamilienblattSeiten.Seite(QRPreview1.PageNumber - 1);
+  if FGrafikSeitenbild <> nil then
+    seitenBild := FGrafikSeitenbild
+  else if FTabellenSeiten <> nil then
+    seitenBild := FTabellenSeiten.Seite(FVorschauSeite - 1)
+  else
+    seitenBild := FFamilienblattSeiten.Seite(FVorschauSeite - 1);
   FFamilienblattBild.Picture.Assign(seitenBild);
-  zoom := QRPreview1.Zoom;
+  zoom := FVorschauZoom;
   if zoom < 10 then
     zoom := 100;
   FFamilienblattBild.Width := (seitenBild.Width * zoom) div 100;
@@ -281,33 +799,105 @@ begin
   FFamilienblattScrollBox.Visible := True;
 end;
 
-function TForm16.GetFamilienblattSeitenzahl: Integer;
+function TDruckvorschauForm.GetFamilienblattSeitenzahl: Integer;
 begin
-  if FFamilienblattSeiten = nil then
+  if FGrafik <> nil then
+    Result := 1
+  else if FTabellenSeiten <> nil then
+    Result := FTabellenSeiten.Anzahl
+  else if FFamilienblattSeiten = nil then
     Result := 0
   else
     Result := FFamilienblattSeiten.Anzahl;
 end;
 
-function TForm16.GetListenZeilen: TStrings;
+procedure TDruckvorschauForm.ZeichneFamilienblattseite(ACanvas: TCanvas; ABreite,
+  AHoehe, AIndex: Integer);
+var
+  RandX, RandY, Breite, Hoehe, X, Y, InhaltBreite, InhaltHoehe: Integer;
+  Faktor: Double;
+begin
+  if FGrafik <> nil then
+  begin
+    if AIndex <> 0 then
+      raise Exception.Create('Ungueltige Grafikseite.');
+    RandX := ABreite div 25;
+    RandY := AHoehe div 25;
+    InhaltBreite := FGrafikBereich.Right - FGrafikBereich.Left;
+    InhaltHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
+    Faktor := (ABreite - 2 * RandX) / InhaltBreite;
+    if (AHoehe - 2 * RandY) / InhaltHoehe < Faktor then
+      Faktor := (AHoehe - 2 * RandY) / InhaltHoehe;
+    Breite := Round(FGrafik.Width * Faktor);
+    Hoehe := Round(FGrafik.Height * Faktor);
+    X := (ABreite - Round(InhaltBreite * Faktor)) div 2 -
+      Round(FGrafikBereich.Left * Faktor);
+    Y := (AHoehe - Round(InhaltHoehe * Faktor)) div 2 -
+      Round(FGrafikBereich.Top * Faktor);
+    ACanvas.StretchDraw(Rect(X, Y, X + Breite, Y + Hoehe), FGrafik);
+  end
+  else if FTabellenSeiten <> nil then
+    FTabellenSeiten.ZeichneSeite(ACanvas, ABreite, AHoehe, AIndex)
+  else
+    FFamilienblattSeiten.ZeichneSeite(ACanvas, ABreite, AHoehe, AIndex);
+end;
+
+function TDruckvorschauForm.GetListenZeilen: TStrings;
 begin
   Result := FListenZeilen;
 end;
 
-procedure TForm16.ExportiereFamilienblattPDF(const ADateiname: string);
+procedure TDruckvorschauForm.ExportiereFamilienblattPDF(const ADateiname: string);
 var
   i: Integer;
+  seitenBreite, seitenHoehe, pdfBreite, pdfHoehe: Integer;
+  GrafikBreite, GrafikHoehe, RandX, RandY: Integer;
+  Faktor, GrafikX, GrafikY: Double;
 begin
   WPPDFPrinter1.Filename := ADateiname;
   WPPDFPrinter1.StartDocument;
   try
-    for i := 0 to FFamilienblattSeiten.Anzahl - 1 do
+    if FGrafik <> nil then
     begin
-      WPPDFPrinter1.StartPageSized(FFamilienblattSeiten.SeitenBreite,
-        FFamilienblattSeiten.SeitenHoehe);
-      FFamilienblattSeiten.ZeichneSeite(WPPDFPrinter1.Canvas,
-        FFamilienblattSeiten.SeitenBreite,
-        FFamilienblattSeiten.SeitenHoehe, i);
+      pdfBreite := Round(FGrafikSeitenbild.Width * 72 / 96);
+      pdfHoehe := Round(FGrafikSeitenbild.Height * 72 / 96);
+      GrafikBreite := FGrafikBereich.Right - FGrafikBereich.Left;
+      GrafikHoehe := FGrafikBereich.Bottom - FGrafikBereich.Top;
+      RandX := pdfBreite div 25;
+      RandY := pdfHoehe div 25;
+      Faktor := (pdfBreite - 2 * RandX) / GrafikBreite;
+      if (pdfHoehe - 2 * RandY) / GrafikHoehe < Faktor then
+        Faktor := (pdfHoehe - 2 * RandY) / GrafikHoehe;
+      GrafikX := (pdfBreite - GrafikBreite * Faktor) / 2 -
+        FGrafikBereich.Left * Faktor;
+      GrafikY := (pdfHoehe - GrafikHoehe * Faktor) / 2 -
+        FGrafikBereich.Top * Faktor;
+      WPPDFPrinter1.AddMetafilePage(FGrafik, pdfBreite, pdfHoehe,
+        Faktor, GrafikX, GrafikY);
+      WPPDFPrinter1.FinishDocument;
+      Exit;
+    end;
+    for i := 0 to GetFamilienblattSeitenzahl - 1 do
+    begin
+      if FGrafikSeitenbild <> nil then
+      begin
+        seitenBreite := FGrafikSeitenbild.Width;
+        seitenHoehe := FGrafikSeitenbild.Height;
+      end
+      else if FTabellenSeiten <> nil then
+      begin
+        seitenBreite := FTabellenSeiten.SeitenBreite;
+        seitenHoehe := FTabellenSeiten.SeitenHoehe;
+      end
+      else
+      begin
+        seitenBreite := FFamilienblattSeiten.SeitenBreite;
+        seitenHoehe := FFamilienblattSeiten.SeitenHoehe;
+      end;
+      pdfBreite := Round(seitenBreite * 72 / 96);
+      pdfHoehe := Round(seitenHoehe * 72 / 96);
+      WPPDFPrinter1.StartPageSized(pdfBreite, pdfHoehe);
+      ZeichneFamilienblattseite(WPPDFPrinter1.Canvas, pdfBreite, pdfHoehe, i);
       WPPDFPrinter1.EndDoc;
     end;
     WPPDFPrinter1.FinishDocument;
@@ -317,28 +907,35 @@ begin
   end;
 end;
 
-destructor TForm16.Destroy;
+destructor TDruckvorschauForm.Destroy;
 begin
+  FreeAndNil(FGrafik);
+  FreeAndNil(FGrafikSeitenbild);
+  FreeAndNil(FTabellenSeiten);
   FreeAndNil(FFamilienblattSeiten);
   FListenZeilen.Free;
+  FFamilienblattText.Free;
+  FVorschauSchrift.Free;
+  FFamilienblattHauptbild.Free;
   inherited Destroy;
 end;
 
-procedure TForm16.BereiteVorfahrenlistenVorschauVor;
+procedure TDruckvorschauForm.BereiteVorfahrenlistenVorschauVor;
 begin
   SetzeVorschaustandard;               //0060BE4D-0060BE61
   btnWert2.Visible := True;            //0060BE75
   btnWert1.Visible := False;           //0060BE89
 end;
 
-procedure TForm16.VerbergeTinyTafelVorschauwerkzeuge;
+procedure TDruckvorschauForm.VerbergeTinyTafelVorschauwerkzeuge;
 begin
+  EntferneGeneratorOptionen;
   btnA.Hide;                           //0054F264
   sbtWert1.Hide;                       //0054F276
   lblSchriftart.Hide;                  //0054F288
 end;
 
-procedure TForm16.ZeigeTinyTafelVorschauwerkzeuge;
+procedure TDruckvorschauForm.ZeigeTinyTafelVorschauwerkzeuge;
 begin
   btnA.Show;                           //0054F2F3
   lblSchriftart.Show;                  //0054F305
@@ -349,18 +946,14 @@ end;
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-procedure TForm16.btnAClick(Sender: TObject);
+procedure TDruckvorschauForm.btnAClick(Sender: TObject);
 begin
-  { (0055D7D0) Die Schrift fuer den Uebersichtsdruck waehlen und die
-    Bandhoehen der Uebersicht in Form15 passend skalieren. }
+  { (0055D7D0) Die Schrift fuer den internen Vorschau-Renderer waehlen. }
   if FontDialog1.Execute then
-  begin
-    Form15.SetzeUebersichtsschrift(FontDialog1.Font);
-    bildneu;
-  end;
+    SetzeVorschauSchrift(FontDialog1.Font);
 end;
 
-procedure TForm16.bildneu;
+procedure TDruckvorschauForm.bildneu;
 begin
   if FFamilienblattAktiv then
   begin
@@ -370,43 +963,22 @@ begin
   { Other reports still need their own renderer. }
 end;
 
-procedure TForm16.btnA3Click(Sender: TObject);
+procedure TDruckvorschauForm.btnA3Click(Sender: TObject);
 begin
-  { (0055DA68) Umschalten der Papiergroesse fuer die Uebersichtsseiten:
-    A 3 mit 4 Spalten gegen A 4 mit 3 Spalten - und Uebersicht neu
-    aufbauen. }
+  { (0055DA68) Papierformat fuer die Ausgabe umschalten. }
   if btnA3.Caption = 'A 3' then
   begin
-    Form15.qrpWert1.Page.PaperSize := TQRPaperSize(8);
-    if Form15.qrpWert1.Page.Columns = 3 then
-      Form15.qrpWert1.Page.Columns := 4
-    else
-    begin
-      if Form15.qrpWert1.Page.Columns = 2 then
-        Form15.qrpWert1.Page.Columns := 3;
-    end;
+    SetzeVorschauPapierformat(True);
     btnA3.Caption := 'A 4';
-    { Form15.QuickRep1.Preview; - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }
   end
   else if btnA3.Caption = 'A 4' then
   begin
-    Form15.qrpWert1.Page.PaperSize := TQRPaperSize(9);
-    if Form15.qrpWert1.Page.Columns = 4 then
-      Form15.qrpWert1.Page.Columns := 3
-    else
-    begin
-      if Form15.qrpWert1.Page.Columns = 3 then
-        Form15.qrpWert1.Page.Columns := 2;
-    end;
+    SetzeVorschauPapierformat(False);
     btnA3.Caption := 'A 3';
-    { Form15.QuickRep1.Preview; - die Vorschau ist im
-      Kompatibilitaetsschicht nicht implementiert. }
   end;
-  bildneu;
 end;
 
-procedure TForm16.Speichernunter1Click;
+procedure TDruckvorschauForm.Speichernunter1Click;
 const
   //84 Zeichen (55D1C8): das Original baut je Kopfzeile ein
   //@LStrCat3(Temp, DASHES, [ebp-8]) - bei htm-Dateien haengt [ebp-8] ein
@@ -418,6 +990,8 @@ var
   tab: AnsiString;           //[ebp-0C]  #9 (55CF84) Spaltentrenner der Datenzeilen
   cap: AnsiString;           //Form15.QRLabel3.Caption (Kopf-Variante)
 begin
+  if (FTabellenSeiten <> nil) and FTabellenSeiten.IstFoko then
+    Exit;
   { (0055BDB0) Bericht als Textdatei sichern: der SaveDialog liefert den
     Zieldateinamen; je nach Modus (gModus) wird ein anderer
     Berichtskopf geschrieben, danach - je nach QRLabel3-Caption - die
@@ -464,7 +1038,7 @@ begin
         if (gModus = 'OLPN') or (gModus = 'OLAP') or
            (gModus = 'NLBO') or (gModus = 'NLAP') or
            (gModus = 'famb') or (gModus = 'OFB') or
-           (gModus = 'Einz') or (gModus = 'Dopp') or
+           (gModus = 'Einz') or (gModus = 'Dopp') or (gModus = 'QL') or
            (gModus = 'basa') or (gModus = 'Sppr') or
            (gModus = 'Sppo') or (gModus = 'Vorf') or
            (gModus = 'Nach') or (gModus = 'Schacht') or
@@ -481,15 +1055,28 @@ begin
           //0055C0B9-0055C129: 'Dopp'.
           if gModus = 'Dopp' then
           begin
-            Writeln(F, 'Doppelte (?) Eintr' + #228 + 'ge');  //0055C0C7
-            Writeln(F, '( = Personen mit gleichen Namen, Vornamen, Geb.-Jahr, Taufjahr und Sterbejahr)'); //0055C0E1
+            if FListenAktiv then
+            begin
+              Writeln(F, FListenTitel);
+              Writeln(F, FListenUntertitel);
+            end
+            else
+            begin
+              Writeln(F, 'Doppelte (?) Eintr' + #228 + 'ge');  //0055C0C7
+              Writeln(F, '( = Personen mit gleichen Namen, Vornamen, Geb.-Jahr, Taufjahr und Sterbejahr)'); //0055C0E1
+            end;
             Writeln(F, DASHES + s);                         //0055C0FB
+          end;
+          if gModus = 'QL' then
+          begin
+            Writeln(F, FListenTitel);
+            Writeln(F, DASHES + s);
           end;
           //0055C129-0055C384: 'Vorf' - zwei Varianten je nach Caption von
           //Form15.QRLabel3 ([gForm15Zeiger]+2F8, GetCaption).
           if gModus = 'Vorf' then
           begin
-            cap := Form15.qrlWert3.Caption;                 //0055C13B
+            cap := FListenKopf;                             //0055C13B
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C1AF
@@ -522,7 +1109,7 @@ begin
           //0055C429-0055C55B: 'OFB' - wie 'Vorf' zwei Caption-Varianten.
           if gModus = 'OFB' then
           begin
-            cap := Form15.qrlWert3.Caption;                 //0055C43B
+            cap := FListenKopf;                             //0055C43B
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C4B1
@@ -580,7 +1167,7 @@ begin
           //0055C7C1-0055C976: 'Nach' - wieder zwei Caption-Varianten.
           if gModus = 'Nach' then
           begin
-            cap := Form15.qrlWert3.Caption;                 //0055C7D3
+            cap := FListenKopf;                             //0055C7D3
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               Writeln(F, cap);                              //0055C847
@@ -616,7 +1203,7 @@ begin
             //0055CA4C-0055CAA8: Caption von Form15.QRLabel3 [2F8]
             //entscheidet ueber Namens-/Ortsregister (Table22) oder
             //Personenliste (Table14).
-            cap := Form15.qrlWert3.Caption;                 //0055CA4C
+            cap := FListenKopf;                             //0055CA4C
             if (Pos('Namens', cap) > 0) or (Pos('Orts', cap) > 0) then
             begin
               //0055CAA8-0055CB6A: Table22 [1B4] open/first; der
@@ -708,13 +1295,13 @@ begin
   end;
 end;
 
-procedure TForm16.sbtWert1Click(Sender: TObject);
+procedure TDruckvorschauForm.sbtWert1Click(Sender: TObject);
 begin
   { (0055D394) Schliessen der Vorschau: Bei der Namensregister- oder
     Ortsregister-Ausgabe wird nachgefragt, ob fehlende Registerteile
     noch erzeugt werden sollen. Gibt es einen Abbruch, werden die
     vorbereiteten Eintragslisten wieder freigegeben. }
-  Form16.Close;
+  DruckvorschauForm.Close;
   if gModus = 'Vorf' then
   begin
     if gListenZaehlerA = 0 then
@@ -727,12 +1314,7 @@ begin
         Form3.NList;
       end
       else
-      begin
-        try
-          TObject(Pointer(gStrWert162)).Free;
-        except
-        end;
-      end;
+        FreeAndNil(gSortierteNamen);
     end;
     if gListenZaehlerB = 0 then
     begin
@@ -745,31 +1327,26 @@ begin
         Form3.OList;
       end
       else
-      begin
-        try
-          TObject(Pointer(gStrWert163)).Free;
-        except
-        end;
-      end;
+        FreeAndNil(gSortierteKekZeilen);
     end;
   end;
 end;
 
-procedure TForm16.btnWert1Click(Sender: TObject);
+procedure TDruckvorschauForm.btnWert1Click(Sender: TObject);
 begin
   { (0055D774) "Seite 1" - the first page is shown. }
-  QRPreview1.PageNumber := 1;
+  FVorschauSeite := 1;
   showpagenumber;
 end;
 
-procedure TForm16.Quickreport1NeedData;
+procedure TDruckvorschauForm.Quickreport1NeedData;
 begin
   { (0055E2C0) Seitenzaehler; die Kompatibilitaetsschicht bietet hier
     keinen QuickReport-NeedData-Rueckgabewert. }
   Inc(Zaehler);
 end;
 
-procedure TForm16.sbtPDFClick(Sender: TObject);
+procedure TDruckvorschauForm.sbtPDFClick(Sender: TObject);
 var
   s_pdf: AnsiString;
   c: TCanvas;
@@ -778,9 +1355,20 @@ var
 begin
   if FFamilienblattAktiv then
   begin
-    berichtName := 'Familienblatt';
-    if FListenAktiv then
+    if FGrafik <> nil then
+      berichtName := FGrafikTitel
+    else if FTabellenSeiten <> nil then
+    begin
+      if FTabellenSeiten.IstFoko then
+        berichtName := 'FOKO-Datei'
+      else
+        berichtName := 'Globale Suche';
+    end
+    else if FListenAktiv then
       berichtName := FListenTitel;
+    if not FListenAktiv and (FTabellenSeiten = nil) and
+      (FGrafik = nil) then
+      berichtName := 'Familienblatt';
     pdfDialog := TSaveDialog.Create(nil);
     try
       s_pdf := AnsiString(PdfZielPfad(DialogDienst, pdfDialog,
@@ -828,19 +1416,41 @@ begin
   WPPDFPrinter1.FinishDocument;
 end;
 
-procedure TForm16.FormCreate(Sender: TObject);
+procedure TDruckvorschauForm.FormCreate(Sender: TObject);
 begin
+  FGeneratorOptionenHost := TPanel.Create(Self);
+  FGeneratorOptionenHost.Name := 'GeneratorOptionenHost';
+  FGeneratorOptionenHost.Parent := panWert2;
+  FGeneratorOptionenHoehe := 36;
+  FGeneratorOptionenHost.Height := FGeneratorOptionenHoehe;
+  FGeneratorOptionenHost.Caption := '';
+  FGeneratorOptionenHost.Visible := False;
+  panWert2.OnResize := GeneratorWerkzeugResize;
+  FVorschauSeite := 1;
+  FVorschauZoom := 100;
   FFamilienblattSeiten := nil;
+  FTabellenSeiten := nil;
   FFamilienblattAktiv := False;
   FListenAktiv := False;
   FListenOhneArbeitstabellen := False;
   FListenTitel := '';
   FListenUntertitel := '';
+  FListenVorschauKopfzeile := '';
+  FListenKopf := '';
   FListenSpalten := 1;
+  FVorschauSpalten := 1;
+  FVorschauA3 := False;
+  FVorschauQuerformat := False;
+  SynchronisiereAusrichtungswahl;
   FListenZeilen := TStringList.Create;
+  FFamilienblattText := TStringList.Create;
+  FVorschauSchrift := TFont.Create;
+  FVorschauSchrift.Name := 'Arial';
+  FVorschauSchrift.Size := 9;
+  FFamilienblattHauptbild := TPicture.Create;
   FFamilienblattScrollBox := TScrollBox.Create(Self);
   FFamilienblattScrollBox.Name := 'FamilienblattVorschauScrollBox';
-  FFamilienblattScrollBox.Parent := QRPreview1;
+  FFamilienblattScrollBox.Parent := panVorschau;
   FFamilienblattScrollBox.Align := alClient;
   FFamilienblattScrollBox.BorderStyle := bsNone;
   FFamilienblattScrollBox.AutoScroll := True;
@@ -857,8 +1467,16 @@ begin
     im Kompatibilitaetsschicht (WPPDFR1-Shell) nicht implementiert. }
 end;
 
-procedure TForm16.FormClose(Sender: TObject; var Action: TCloseAction);
+procedure TDruckvorschauForm.FormClose(Sender: TObject; var Action: TCloseAction);
+var
+  tabelleAktiv: Boolean;
 begin
+  EntferneGeneratorOptionen;
+  tabelleAktiv := FTabellenSeiten <> nil;
+  if tabelleAktiv and FTabellenSeiten.IstFoko then
+    sbtWert3.Visible := FFokoAlterSpeichernKnopf;
+  if FGrafik <> nil then
+    sbtWert3.Visible := FGrafikAlterSpeichernKnopf;
   { (0055DC1C) Navigationsleiste befreien: Nur bei den Registerausgaben
     "Vorf"/"Nach"/"OFB" bleibt der Merkstring erhalten, sonst wird er
     gelst; die berschrift der Vorschau und der Stand der selektierten
@@ -872,17 +1490,29 @@ begin
     FListenAktiv := False;
     FListenOhneArbeitstabellen := False;
     FListenZeilen.Clear;
+    FListenKopf := '';
+    FListenVorschauKopfzeile := '';
+    FFamilienblattText.Clear;
+    FFamilienblattTitel := '';
+    FFamilienblattUntertitel := '';
+    FFamilienblattHauptbild.Assign(nil);
     FreeAndNil(FFamilienblattSeiten);
+    FreeAndNil(FTabellenSeiten);
+    FreeAndNil(FGrafik);
+    FreeAndNil(FGrafikSeitenbild);
     FFamilienblattScrollBox.Visible := False;
     FFamilienblattBild.Picture.Assign(nil);
     gSeitenZahl := 0;
   end;
-  Form15.qrlWert3.Caption := '';
+  FVorschauA3 := False;
+  FVorschauQuerformat := False;
+  SynchronisiereAusrichtungswahl;
+  btnA3.Caption := 'A 3';
   if gJahresFilter > 1 then
     Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;
 end;
 
-procedure TForm16.sbtWert6Click(Sender: TObject);
+procedure TDruckvorschauForm.sbtWert6Click(Sender: TObject);
 var
   F: TextFile;
 begin
@@ -962,95 +1592,97 @@ begin
   end;
 end;
 
-procedure TForm16.Beenden1Click(Sender: TObject);
+procedure TDruckvorschauForm.Beenden1Click(Sender: TObject);
 begin
   { (0055E2AC) Der Menpunkt lst den Klick auf die Abbrechen-Taste
     (SpeedButton1) aus. }
   sbtWert1Click(nil);
 end;
 
-procedure TForm16.sbtWert3Click(Sender: TObject);
+procedure TDruckvorschauForm.sbtWert3Click(Sender: TObject);
 begin
   { (0055D38C) The save button calls the same method as the menu entry. }
   Speichernunter1Click;
 end;
 
-procedure TForm16.showpagenumber;
+procedure TDruckvorschauForm.showpagenumber;
 begin
   { (0055B940) The label under the preview shows the page number and
     the total number of pages. }
-  lblWert2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(gSeitenZahl);
+  lblWert2.Caption := 'Seite ' + IntToStr(FVorschauSeite) + ' von ' + IntToStr(gSeitenZahl);
   AktualisiereFamilienblattseite;
 end;
 
-procedure TForm16.btnWert3Click(Sender: TObject);
+procedure TDruckvorschauForm.btnWert3Click(Sender: TObject);
 begin
   { (0055BC10) "Vor" - the next page is shown. }
-  if QRPreview1.PageNumber < gSeitenZahl then
-    QRPreview1.PageNumber := QRPreview1.PageNumber + 1;
+  if FVorschauSeite < gSeitenZahl then
+    FVorschauSeite := FVorschauSeite + 1;
   showpagenumber;
 end;
 
-procedure TForm16.btnWert4Click(Sender: TObject);
+procedure TDruckvorschauForm.btnWert4Click(Sender: TObject);
 begin
   { (0055BC38) "Letzte Seite" - the last page is shown. }
-  QRPreview1.PageNumber := gSeitenZahl;
+  FVorschauSeite := gSeitenZahl;
   showpagenumber;
 end;
 
-procedure TForm16.FormShow(Sender: TObject);
+procedure TDruckvorschauForm.FormShow(Sender: TObject);
 begin
   { (0055BA2C) Die Form skaliert sich nicht mit, die benoetigten
     Tabellen (14, 16 und 22) werden geoeffnet und die Vorschau auf
     100 % mit dem Icon "Seitenbreite" initialisiert. }
-  Form16.Scaled := True;
-  if not (FListenAktiv and FListenOhneArbeitstabellen) then
+  DruckvorschauForm.Scaled := True;
+  if not ((FListenAktiv and FListenOhneArbeitstabellen) or
+    (FTabellenSeiten <> nil) or (FGrafik <> nil)) then
   begin
     DataModule2.tblAusgabeZeilen.Open;
     DataModule2.tblWeiterePersonen.Open;
     DataModule2.tblNummernZusaetze.Open;
   end;
-  QRPreview1.Zoom := 100;
+  FVorschauZoom := 100;
   cmbWert1.ItemIndex := 0;
   SpinEdit1.Value := 91;
   cmbWert1.Text := 'Seitenbreite';
-  QRPreview1.PageNumber := 1;
+  FVorschauSeite := 1;
   showpagenumber;
-  Form15.qrpWert1.Page.PaperSize := TQRPaperSize(9);
+  FVorschauA3 := False;
+  if FGrafik <> nil then
+    FVorschauQuerformat := FGrafikBereich.Right - FGrafikBereich.Left >
+      FGrafikBereich.Bottom - FGrafikBereich.Top
+  else
+    FVorschauQuerformat := (FTabellenSeiten <> nil) and
+      not FTabellenSeiten.IstFoko;
+  SynchronisiereAusrichtungswahl;
+  btnA3.Caption := 'A 3';
   btnA3.Caption := 'A 3';
   if FFamilienblattAktiv then
   begin
-    QRPreview1.Zoom := 91;
+    FVorschauZoom := 91;
     SpinEdit1.Value := 91;
+    ErzeugeFamilienblattseiten;
     AktualisiereFamilienblattseite;
   end;
 end;
 
-procedure TForm16.showprev(APage: Integer);
+procedure TDruckvorschauForm.showprev(APage: Integer);
 begin
-  { (0055B9F0) Setzt die Vorschau auf die uebergebene Seite: der
-    Seitenkopf von Form15 wird auf 17 Pixel Hoehe verkleinert, die
-    Seitenzuordnung wird ueber QRPreview1PageAvailable bekanntgegeben
-    und die Seite in die Vorschau geladen. }
-  Form15.qrbWert1.Height := 17;
-  QRPreview1PageAvailable(nil, APage);
-  QRPreview1.PageNumber := APage;
+  SetzeSeitenanzahl(APage);
+  FVorschauSeite := APage;
 end;
 
-procedure TForm16.QRPreview1PageAvailable(Sender: TObject; Page: Integer);
+procedure TDruckvorschauForm.SetzeSeitenanzahl(Page: Integer);
 begin
-  { (0055BB34) Called by TQRPreview when the page count is known.
-    The total number is remembered, the page is set to one, the label
-    is updated, and the print dialog gets the range. }
-  QRPreview1.PageNumber := 1;
-  lblWert2.Caption := 'Seite ' + IntToStr(QRPreview1.PageNumber) + ' von ' + IntToStr(Page);
+  FVorschauSeite := 1;
+  lblWert2.Caption := 'Seite ' + IntToStr(FVorschauSeite) + ' von ' + IntToStr(Page);
   gSeitenZahl := Page;
   dlgWert1.MaxPage := Page;
   dlgWert1.ToPage  := Page;
   AktualisiereFamilienblattseite;
 end;
 
-procedure TForm16.FormKeyDown(Sender: TObject; var Key: Word;
+procedure TDruckvorschauForm.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
   { (0055BB20) Escape schliesst die Vorschau. }
@@ -1058,17 +1690,17 @@ begin
     Close;
 end;
 
-procedure TForm16.Drucken1Click;
+procedure TDruckvorschauForm.Drucken1Click;
 var
   i, ersteSeite, letzteSeite: Integer;
-  alteAusrichtung: TPrinterOrientation;
+  Papier: TDruckerPapierEinstellung;
 begin
   if FFamilienblattAktiv then
   begin
     dlgWert1.MinPage := 1;
     dlgWert1.FromPage := 1;
-    dlgWert1.MaxPage := FFamilienblattSeiten.Anzahl;
-    dlgWert1.ToPage := FFamilienblattSeiten.Anzahl;
+    dlgWert1.MaxPage := GetFamilienblattSeitenzahl;
+    dlgWert1.ToPage := GetFamilienblattSeitenzahl;
     if not dlgWert1.Execute then
       Exit;
     if Printer.Printers.Count = 0 then
@@ -1076,12 +1708,12 @@ begin
     ersteSeite := dlgWert1.FromPage;
     letzteSeite := dlgWert1.ToPage;
     if (ersteSeite < 1) or
-      (letzteSeite > FFamilienblattSeiten.Anzahl) or
+      (letzteSeite > GetFamilienblattSeitenzahl) or
       (ersteSeite > letzteSeite) then
       raise Exception.Create('Der ausgewaehlte Druckseitenbereich ist ungueltig.');
 
-    alteAusrichtung := Printer.Orientation;
-    Printer.Orientation := Form15.qrpWert1.Page.Orientation;
+    Papier := TDruckerPapierEinstellung.Create(Printer, FVorschauA3,
+      FVorschauQuerformat);
     try
       Printer.BeginDoc;
       try
@@ -1089,8 +1721,8 @@ begin
         begin
           if i > ersteSeite then
             Printer.NewPage;
-          FFamilienblattSeiten.ZeichneSeite(Printer.Canvas,
-            Printer.PageWidth, Printer.PageHeight, i - 1);
+          ZeichneFamilienblattseite(Printer.Canvas, Printer.PageWidth,
+            Printer.PageHeight, i - 1);
         end;
         Printer.EndDoc;
       except
@@ -1098,33 +1730,20 @@ begin
         raise;
       end;
     finally
-      Printer.Orientation := alteAusrichtung;
+      Papier.Free;
     end;
     Exit;
   end;
-  { (0055BD30) Der Druckdialog wird auf den Seitenbereich der Vorschau
-    eingestellt und angezeigt. Wird er besttigt, wird der Seiten-
-    bereich in den Druckerbereich von Form15 uebernommen und Form15
-    druckt. }
-  dlgWert1.MinPage := 1;
-  dlgWert1.FromPage := 1;
-  dlgWert1.MaxPage := gSeitenZahl;
-  if dlgWert1.Execute then
-  begin
-    { Form15.QuickRep1.PageRangeFrom := PrintDialog1.FromPage;
-      Form15.QuickRep1.PageRangeTo := PrintDialog1.ToPage;
-      Form15.QuickRep1.Print;
-      - Das Drucken ist im Kompatibilitaetsschicht nicht implementiert. }
-  end;
+  raise Exception.Create('Es ist keine Druckvorschau verfuegbar.');
 end;
 
-procedure TForm16.sbtWert2Click(Sender: TObject);
+procedure TDruckvorschauForm.sbtWert2Click(Sender: TObject);
 begin
   { (0055BDA8) The print button calls the same method as the menu entry. }
   Drucken1Click;
 end;
 
-procedure TForm16.cmbWert1Click(Sender: TObject);
+procedure TDruckvorschauForm.cmbWert1Click(Sender: TObject);
 begin
   { 0055BC58: Auswahl der Zoomstufe aus der ComboBox:
       0 = 64 %    (Zoom + SpinEdit)
@@ -1134,34 +1753,44 @@ begin
     Die SpinEdit wird jeweils auf den aktuellen Zoomwert zurueckgesetzt. }
   case cmbWert1.ItemIndex of
     0: begin
-      QRPreview1.Zoom := 64;
+      FVorschauZoom := 64;
       SpinEdit1.Value := 64;
     end;
     1: begin
       { QRPreview1.FitToWindow; } // 0051F640
-      SpinEdit1.Value := QRPreview1.Zoom;
+      SpinEdit1.Value := FVorschauZoom;
     end;
     2: begin
       { QRPreview1.FitToPage; } // 0051F714
-      SpinEdit1.Value := QRPreview1.Zoom;
+      SpinEdit1.Value := FVorschauZoom;
     end;
   end;
   AktualisiereFamilienblattseite;
 end;
 
-procedure TForm16.SpinEdit1Change(Sender: TObject);
+procedure TDruckvorschauForm.hoch1Click(Sender: TObject);
+begin
+  SetzeVorschauAusrichtung(False);
+end;
+
+procedure TDruckvorschauForm.quer1Click(Sender: TObject);
+begin
+  SetzeVorschauAusrichtung(True);
+end;
+
+procedure TDruckvorschauForm.SpinEdit1Change(Sender: TObject);
 begin
   { (0055BCE0) The zoom factor is read from the spin edit. }
-  QRPreview1.Zoom := SpinEdit1.Value;
+  FVorschauZoom := SpinEdit1.Value;
   cmbWert1.Text := '';
   AktualisiereFamilienblattseite;
 end;
 
-procedure TForm16.btnWert2Click(Sender: TObject);
+procedure TDruckvorschauForm.btnWert2Click(Sender: TObject);
 begin
   { (0055BD0C) "Zurck" - the previous page is shown. }
-  if QRPreview1.PageNumber > 1 then
-    QRPreview1.PageNumber := QRPreview1.PageNumber - 1;
+  if FVorschauSeite > 1 then
+    FVorschauSeite := FVorschauSeite - 1;
   showpagenumber;
 end;
 

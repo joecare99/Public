@@ -113,6 +113,12 @@ Provide supported person search, details and related-person navigation with
 legacy data constraints visible.
 
 - [AW52-0008 — Person search and family navigation](Tickets/AW52-0008.md)
+- [AW52-0044 — Provide DataModule-owned place suggestion snapshots](Tickets/AW52-0044.md)
+  - Blocked: the target ownership and snapshot behavior are documented in
+    [Architecture](Architecture.md#tenant-owned-background-work-and-place-suggestions).
+    A UI-thread timer is the chosen scheduler; cursor ownership, bounded
+    work and lifecycle handling remain to be implemented and tested. No tenant
+    writes are in scope.
 
 ### F03.02 — Editing and relationships
 Implement bounded CRUD only after provider/recovery gates and explicit
@@ -393,11 +399,19 @@ writes on disposable fixtures.
     remain unsupported.
     Editing and recovery remain blocked.
 - [AW52-0041 — Map the marriage-edit write capability](Tickets/AW52-0041.md)
-  - In Progress: the consumer API now exposes one DataModule-owned
-    `WriteMarriagePair` action rather than transaction primitives. It safely
-    refuses ambient transactions, but the normal open-dataset lifecycle
-    activates the shared transaction; design that lifecycle before testing
-    actual `MRG.DB` writes. No UI or product write enablement.
+  - Review: `WriteMarriagePair` now uses an independent explicit
+    DataModule-owned transaction and query for DBParadox, preserving an open
+    `Table5` cursor and its separate transaction in a synthetic commit test.
+    Actual copied `Muster.MRG` metadata shows five `intl` secondary indexes;
+    a separate disposable clone's write is refused at XG0 with
+    `EDBParadoxUnsupportedSecondaryIndexFeature`. All 12 clone table/index
+    hashes remained unchanged after rollback; the empty lock artifact was
+    removed with the clone. The authorized copy still matches its 12-member
+    manifest. Windows passes 14 adapter tests; Linux GTK2 projects build, but
+    runtime is blocked by the unavailable display (the `nogui` runner fails
+    setup and is not counted). Actual commit/reopen and post-DML rollback
+    remain unverified. The configured connection remains read-only; no UI
+    enables writes.
 - [AW52-0042 — Define DataModule-owned global-list rename and merge](Tickets/AW52-0042.md)
   - Blocked: `IGenealogyDataModule` declares rename/merge operations for
     given names, surnames, places, sources and occupations. Empty inputs and
@@ -507,6 +521,13 @@ writes on disposable fixtures.
     boundaries. Next: characterize failure after the final live replacement.
     Real multiblock semantics, lookup and writing remain unproven; the
     prototype is not connected to publication.
+- [AW52-0043 — Verify `intl` secondary-index write compatibility](Tickets/AW52-0043.md)
+  - Blocked: actual MRG writes fail closed on `intl`. The record encoder uses
+    CP1252 for alpha writes despite `intl` read decoding as CP437; the XG/YG
+    builder and validator sort composite keys bytewise, and the experimental
+    comparator is not integrated or validated for mixed-field MRG keys.
+    Establish the field encoding and composite comparison contract before any
+    writer integration; no application write gate is opened.
 - [AW52-0030 — Resolve LOC character encoding](Tickets/AW52-0030.md)
   - Review: the independent U+00A2 sentinel is stored as CP437 byte `$9B`
     despite header word 850. The read-only provider maps exact `ascii`

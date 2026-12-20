@@ -3,8 +3,8 @@ unit AHNHelpers;
 {-------------------------------------------------------------------------------
   AHNHelpers - oeffentliche, reine Helfer der Rekonstruktion.
 
-  Die Implementierungen sind 1:1 aus den lokalen Helfern der Originale
-  uebernommen (Adressen in den Kommentaren). Es gibt bewusst TWO
+  Die urspruenglichen Implementierungen stammen aus lokalen Helfern der
+  Originale (Adressen in den Kommentaren). Es gibt bewusst TWO
   Datums-Normalisierer: der von Unit1 (005D31EC) und der von Unit19
   (00550DA0) unterscheiden sich in der Prefix- und Laengen-Pruefung.
   Das Zusammenfuehren wuerde das Verhalten aendern.
@@ -16,7 +16,7 @@ unit AHNHelpers;
 interface
 
 uses
-  SysUtils, StrUtils, DateUtils;
+  SysUtils, Classes, StrUtils, DateUtils;
 
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
@@ -27,6 +27,10 @@ function Zahl25(wert: Extended): string;
 
 { 00582C24: deutsches Datum in ein GEDCOM-Datum umwandeln. }
 function GedcomDatum(const ATag, AMonat, AJahr: AnsiString): AnsiString;
+
+{ False: nicht abbildbar; AOriginalSichern: Original im Kommentar aufbewahren. }
+function GedcomDatumAufteilen(const AWert: string; out ATag, AMonat,
+  AJahr: string; out AOriginalSichern: Boolean): Boolean;
 
 { Position eines Kalendertages in den vier-Monats-StringGrid-Blöcken. }
 procedure GregorianKalenderPosition(Jahr, Monat, Tag: Integer;
@@ -58,78 +62,142 @@ function WochentagName(const ADatum: AnsiString): AnsiString;
 
 implementation
 
+uses AHNWinModel;
+
+function GedcomDatumAufteilen(const AWert: string; out ATag, AMonat,
+  AJahr: string; out AOriginalSichern: Boolean): Boolean;
+const
+  Monate: array[1..12] of string = ('JAN', 'FEB', 'MAR', 'APR', 'MAY',
+    'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC');
+var
+  Teile: TStringList;
+  I, Start, Anzahl, Monat, Tag, Jahr, Trennstelle: Integer;
+  Modifikator, JahrText, TeilTag, TeilMonat, TeilJahr: string;
+  EndTag, EndMonat, EndJahr: string;
+  TeilVerlust: Boolean;
+
+  function NurZiffern(const S: string): Boolean;
+  var
+    K: Integer;
+  begin
+    Result := S <> '';
+    for K := 1 to Length(S) do
+      if not (S[K] in ['0'..'9']) then
+      begin
+        Result := False;
+        Exit;
+      end;
+  end;
+
+  function Teiltext(AStart, AEnde: Integer): string;
+  var
+    K: Integer;
+  begin
+    Result := '';
+    for K := AStart to AEnde do
+    begin
+      if Result <> '' then Result := Result + ' ';
+      Result := Result + Teile[K];
+    end;
+  end;
+begin
+  Result := False;
+  ATag := '';
+  AMonat := '';
+  AJahr := '';
+  AOriginalSichern := False;
+  if Trim(AWert) = '' then
+  begin
+    Result := True;
+    Exit;
+  end;
+  Teile := TStringList.Create;
+  try
+    ExtractStrings([' ', #9], [], PChar(Trim(AWert)), Teile);
+    if Teile.Count = 0 then Exit;
+    if SameText(Teile[0], 'FROM') or SameText(Teile[0], 'BET') then
+    begin
+      Trennstelle := 0;
+      for I := 1 to Teile.Count - 1 do
+        if (SameText(Teile[0], 'FROM') and SameText(Teile[I], 'TO')) or
+          (SameText(Teile[0], 'BET') and SameText(Teile[I], 'AND')) then
+        begin
+          Trennstelle := I;
+          Break;
+        end;
+      if (Trennstelle = 0) and SameText(Teile[0], 'BET') then Exit;
+      if Trennstelle = 0 then Trennstelle := Teile.Count;
+      if Trennstelle <= 1 then Exit;
+      if SameText(Teile[1], 'FROM') or SameText(Teile[1], 'BET') then Exit;
+      if not GedcomDatumAufteilen(Teiltext(1, Trennstelle - 1), TeilTag,
+        TeilMonat, TeilJahr, TeilVerlust) then Exit;
+      if TeilVerlust or ((TeilTag <> '') and
+        (StrToIntDef(TeilTag, 0) = 0)) then Exit;
+      if Trennstelle < Teile.Count then
+      begin
+        if Trennstelle = Teile.Count - 1 then Exit;
+        if SameText(Teile[Trennstelle + 1], 'FROM') or
+          SameText(Teile[Trennstelle + 1], 'BET') then Exit;
+        if not GedcomDatumAufteilen(Teiltext(Trennstelle + 1, Teile.Count - 1),
+          EndTag, EndMonat, EndJahr, TeilVerlust) then Exit;
+        if TeilVerlust or ((EndTag <> '') and
+          (StrToIntDef(EndTag, 0) = 0)) then Exit;
+      end;
+      if SameText(Teile[0], 'FROM') then ATag := 'ab'
+      else ATag := 'na';
+      AMonat := TeilMonat;
+      AJahr := TeilJahr;
+      AOriginalSichern := True;
+      Result := True;
+      Exit;
+    end;
+    Start := 0;
+    Modifikator := '';
+    if SameText(Teile[0], 'BEF') then Modifikator := 'vo'
+    else if SameText(Teile[0], 'AFT') then Modifikator := 'na'
+    else if SameText(Teile[0], 'ABT') then Modifikator := 'um'
+    else if SameText(Teile[0], 'CAL') then Modifikator := 'er'
+    else if SameText(Teile[0], 'EST') then Modifikator := 'gs';
+    if Modifikator <> '' then Inc(Start);
+    Anzahl := Teile.Count - Start;
+    if (Anzahl < 1) or (Anzahl > 3) then Exit;
+    JahrText := Teile[Teile.Count - 1];
+    if (Length(JahrText) > 4) or not NurZiffern(JahrText) then Exit;
+    Jahr := StrToIntDef(JahrText, 0);
+    if Jahr < 1 then Exit;
+    Monat := 0;
+    if Anzahl >= 2 then
+    begin
+      for I := 1 to 12 do
+        if SameText(Teile[Teile.Count - 2], Monate[I]) then Monat := I;
+      if Monat = 0 then Exit;
+    end;
+    Tag := 0;
+    if Anzahl = 3 then
+    begin
+      if (Length(Teile[Start]) > 2) or not NurZiffern(Teile[Start]) then Exit;
+      Tag := StrToIntDef(Teile[Start], 0);
+      if (Tag < 1) or (Tag > DaysInAMonth(Jahr, Monat)) then Exit;
+    end;
+    AJahr := JahrText;
+    if Monat > 0 then AMonat := Format('%.2d', [Monat]);
+    if Modifikator <> '' then
+    begin
+      ATag := Modifikator;
+      AOriginalSichern := Tag > 0;
+    end
+    else if Tag > 0 then ATag := Format('%.2d', [Tag]);
+    Result := True;
+  finally
+    Teile.Free;
+  end;
+end;
+
 function AltersText(gebtag, gebmonat, gebjahr: string;
   stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string;
-var
-  ok, ausTauf: Boolean;
-  sT, sM, sJ: string;
-  dT, dM, dJ: Integer;
 begin
-  Result := '';
-  ausTauf := False;
-  if Trim(gebjahr) = '' then
-  begin
-    gebtag := tauftag;
-    gebmonat := taufmonat;
-    gebjahr := taufjahr;
-    ausTauf := True;
-  end;
-  sT := ''; sM := ''; sJ := '';
-  ok := True;
-  try
-    StrToDate(gebtag + '.' + gebmonat + '.' + gebjahr);
-  except
-    ok := False;
-  end;
-  if ok then
-    try
-      StrToDate(sttag + '.' + stmonat + '.' + stjahr);
-    except
-      ok := False;
-    end;
-  if ok then
-  begin
-    dT := StrToInt(sttag) - StrToInt(gebtag);
-    dM := StrToInt(stmonat) - StrToInt(gebmonat);
-    dJ := StrToInt(stjahr) - StrToInt(gebjahr);
-    if dT < 0 then
-    begin
-      Dec(dM);
-      try
-        dT := DaysInAMonth(StrToInt(gebjahr), StrToInt(gebmonat)) -
-              StrToInt(gebtag) + StrToInt(sttag);
-      except
-      end;
-    end;
-    if dM < 0 then
-    begin
-      Dec(dJ);
-      Inc(dM, 12);
-    end;
-    if dT > 0 then sT := IntToStr(dT) + ' T';
-    if dM > 0 then sM := IntToStr(dM) + ' M ';
-    if dJ > 0 then sJ := IntToStr(dJ) + ' J ';
-    if ausTauf then
-      Result := sJ
-    else
-      Result := sT + sM + sJ;
-  end
-  else
-  begin
-    if Trim(gebjahr) <> '' then
-      if Trim(stjahr) <> '' then
-        try
-          Result := IntToStr(StrToInt(stjahr) - StrToInt(gebjahr)) + ' J';
-        except
-        end;
-    if (Trim(gebtag) <> '') or (Trim(gebmonat) <> '') or
-       (Trim(sttag) <> '') or (Trim(stmonat) <> '') then
-      try
-        { @LStrCatN(3) setzt das Ergebnis NEU - nicht anhaengen. }
-        Result := 'ca. ' + IntToStr(StrToInt(stjahr) - StrToInt(gebjahr)) + ' J';
-      except
-      end;
-  end;
+  Result := TAHNWinModel.PersonenAlter(gebtag, gebmonat, gebjahr,
+    stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag);
 end;
 
 function UmlautObercase(const AText: AnsiString): AnsiString;
@@ -207,11 +275,17 @@ begin
       Format('%4s', [AJahr]);
 
   Result := '';
-  if Pos('um*UM*ca*CA*VO*vo*na*NA*ER*er', ATag) = 0 then
+  if Pos('um*UM*ca*CA*VO*vo*na*NA*ER*er*GS*gs', ATag) = 0 then
     Result := S;
 
   UpperDate := UpperCase(S);
-  if Pos('UM', UpperDate) > 0 then
+  if SameText(Trim(ATag), 'ab') then
+  begin
+    Result := 'FROM ';
+    if MonthName <> '' then Result := Result + MonthName + ' ';
+    Result := Result + AJahr;
+  end
+  else if Pos('UM', UpperDate) > 0 then
   begin
     try
       if StrToInt(AMonat) > 0 then
@@ -245,6 +319,15 @@ begin
         Result := 'AFT ' + MonthName + ' ' + AJahr;
     except
       Result := 'AFT ' + AJahr;
+    end;
+  end
+  else if Pos('GS', UpperDate) > 0 then
+  begin
+    try
+      if StrToInt(AMonat) > 0 then
+        Result := 'EST ' + MonthName + ' ' + AJahr;
+    except
+      Result := 'EST ' + AJahr;
     end;
   end
   else if Pos('ER', UpperDate) > 0 then
@@ -421,26 +504,8 @@ begin
 end;
 
 function WochentagName(const ADatum: AnsiString): AnsiString;
-var
-  d: TDateTime;
 begin
-  Result := '';
-  try
-    d := StrToDate(ADatum);
-  except
-    Exit;
-  end;
-  { DayOfWeek aus DateUtils: 1 = Sonntag .. 7 = Samstag - exakt die
-    Originalabbildung, nur ohne den var-Parameter des Hosts. }
-  case DayOfWeek(d) of
-    1: Result := 'So';
-    2: Result := 'Mo';
-    3: Result := 'Di';
-    4: Result := 'Mi';
-    5: Result := 'Do';
-    6: Result := 'Fr';
-    7: Result := 'Sa';
-  end;
+  Result := TAHNWinModel.WochentagName(ADatum);
 end;
 
 end.

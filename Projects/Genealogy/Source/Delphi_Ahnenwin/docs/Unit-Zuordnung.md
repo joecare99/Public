@@ -10,7 +10,7 @@ Die Original-Nummer, Original-Klasse und globale Instanz bleiben zunächst als I
 | Unit2 | `DataModule2.dfm` → `Datenmodul.dfm` | `TDataModule2` / `DataModule2` | Zentrales BDE-Datenmodul mit Tabellen, Feldern und Datenquellen; vor den Formularen erzeugt | `AHNDatenmodul.pas` / `Datenmodul.dfm` **(B2.5 umgesetzt 2026‑12‑04)** |
 | Unit3 | `Form3.dfm` → `ImportExport.dfm` | `TForm3` / `Form3` | GEDCOM-Import/-Export und Ortsfamilienbuch-Verarbeitung; Startformular | `AHNImportExport.pas` / `ImportExport.dfm` **(B2.4 umgesetzt 2026‑12‑04; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
 | Unit4 | `Form4.dfm` → `KindEinfuegen.dfm` | `TForm4` / `Form4` | Auswahl beim Einfügen eines Kindes/einer Verbindung; Caption `Form4` | `AHNKindEinfuegen.pas` / `KindEinfuegen.dfm` **(B2.2 umgesetzt 2026‑12‑03; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
-| Unit5 | `Form5.dfm` → `Bericht5.dfm` | `TForm5` / `Form5` | QuickReport-Ressource; konkrete fachliche Verwendung noch offen | `AHNBericht5.pas` / `Bericht5.dfm` **(Platzhalter, Rolle offen; B2.4 umgesetzt 2026‑12‑04)** |
+| Unit5 | `Form5.dfm` → `old/Forms/Bericht5.dfm` | `TForm5` / `Form5` | Archivierte QuickReport-Ressource; konkrete fachliche Verwendung noch offen | `old/Units/AHNBericht5.pas` / `old/Forms/Bericht5.dfm` **(Platzhalter, Rolle offen; archiviert)** |
 | Unit6 | `Form6.dfm` → `GregorianischerKalender.dfm` | `TForm6` / `Form6` | Gregorianischer Kalender; bei Bedarf geöffnet | `AHNGregorianischerKalender.pas` / `GregorianischerKalender.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
 | Unit7 | `Form7.dfm` → `Revolutionskalender.dfm` | `TForm7` / `Form7` | Französischer Revolutionskalender; bei Bedarf geöffnet | `AHNRevolutionskalender.pas` / `Revolutionskalender.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
 | Unit8 | `Form8.dfm` → `Splash.dfm` | `TForm8` / `Form8` | Splashscreen; vor der Hauptsequenz erzeugt | `AHNSplash.pas` / `Splash.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
@@ -20,7 +20,7 @@ Die Original-Nummer, Original-Klasse und globale Instanz bleiben zunächst als I
 | Unit12 | `Form12.dfm` → `Grafikoptionen.dfm` | `TForm12` / `Form12` | Optionen für Ahnen-/Nachfahrengrafik; kein DFM-Caption-Eintrag | `AHNGrafikoptionen.pas` / `Grafikoptionen.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
 | Unit13 | `Form13.dfm` → `Verwandtschaftsgrafik.dfm` | `TForm13` / `Form13` | Verwandtschafts-/Ahnen-/Nachfahrengrafik; Startformular | `AHNVerwandtschaftsgrafik.pas` / `Verwandtschaftsgrafik.dfm` **(B2.4 umgesetzt 2026‑12‑04; O3-Eventnamen 2026‑12‑08)** |
 | Unit14 | `Form14.dfm` → `Ortsliste.dfm` | `TForm14` / `Form14` | Ortsliste/-auswahl | `AHNOrtsliste.pas` / `Ortsliste.dfm` **(B2.3 umgesetzt 2026‑12‑04; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
-| Unit15 | `Form15.dfm` → `ZentralerBericht.dfm` | `TForm15` / `Form15` | Zentrale QuickReport-Berichtsvorlage, von mehreren Berichtspfaden konfiguriert | `AHNZentralerBericht.pas` / `ZentralerBericht.dfm` **(B2.4 umgesetzt 2026‑12‑04)** |
+| Unit15 | `Form15.dfm` → `old/Forms/ZentralerBericht.dfm` | `TForm15` / `Form15` | Archivierte QuickReport-Berichtsvorlage; keine aktiven Tests verwenden sie | `old/Units/AHNZentralerBericht.pas` / `old/Forms/ZentralerBericht.dfm` **(archiviert)** |
 | Unit16 | `Form16.dfm` → `Druckvorschau.dfm` | `TForm16` / `Form16` | Berichtsvorschau und Export-/Druckbedienung | `AHNDruckvorschau.pas` / `Druckvorschau.dfm` **(B2.4 umgesetzt 2026‑12‑04)** |
 | Unit17 | `Form17.dfm` → `FamilienblattParameter.dfm` | `TForm17` / `Form17` | Familienblatt-Optionen und Berichtsvorbereitung | `AHNFamilienblattParameter.pas` / `FamilienblattParameter.dfm` **(B2.4 umgesetzt 2026‑12‑04)** |
 | Unit18 | `Form18.dfm` → `GlobaleSuche.dfm` | `TForm18` / `Form18` | Globale Suche und Ergebnisübergabe; bei Bedarf geöffnet | `AHNGlobaleSuche.pas` / `GlobaleSuche.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
@@ -28,9 +28,9 @@ Die Original-Nummer, Original-Klasse und globale Instanz bleiben zunächst als I
 | Unit20 | `Form20.dfm` → `FokoErstellen.dfm` | `TForm20` / `Form20` | FOKO-Datei erstellen | `AHNFokoErstellen.pas` / `FokoErstellen.dfm` **(B2.3 umgesetzt 2026‑12‑04; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
 | Unit21 | `Form21.dfm` → `FokoBearbeiten.dfm` | `TForm21` / `Form21` | FOKO-Datei bearbeiten | `AHNFokoBearbeiten.pas` / `FokoBearbeiten.dfm` **(B2.3 umgesetzt 2026‑12‑04; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
 | Unit22 | `OKBottomDlg.dfm` → `TinyTafelParameter.dfm` | `TOKBottomDlg` / `Form22` | Tiny-Tafel-Parameter; technische Namensabweichung von Unitnummer | `AHNTinyTafelParameter.pas` / `TinyTafelParameter.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
-| Unit23 | `Form23.dfm` → `FokoBericht.dfm` | `TForm23` / `Form23` | QuickReport-Ressource für FOKO-Druck | `AHNFokoBericht.pas` / `FokoBericht.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
+| Unit23 | `Form23.dfm` → `old/Forms/FokoBericht.dfm` | `TForm23` / `Form23` | Archivierte QuickReport-Ressource für FOKO-Druck | `old/Units/AHNFokoBericht.pas` / `old/Forms/FokoBericht.dfm` **(archiviert)** |
 | Unit24 | `Form24.dfm` → `OFBParameter.dfm` | `TForm24` / `Form24` | Ortsfamilienbuch-Auswahl/Parameter | `AHNOFBParameter.pas` / `OFBParameter.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
-| Unit25 | `Form25.dfm` → `Bericht25.dfm` | `TForm25` / `Form25` | QuickReport-Vorlage mit zwei Spalten; konkrete Verwendung offen | `AHNBericht25.pas` / `Bericht25.dfm` **(Platzhalter, Rolle offen; B2.4 umgesetzt 2026‑12‑04)** |
+| Unit25 | `Form25.dfm` → `old/Forms/Bericht25.dfm` | `TForm25` / `Form25` | Archivierte QuickReport-Vorlage mit zwei Spalten; konkrete Verwendung offen | `old/Units/AHNBericht25.pas` / `old/Forms/Bericht25.dfm` **(Platzhalter, Rolle offen; archiviert)** |
 | Unit26 | `Form26.dfm` → `GedcomSchreiben.dfm` | `TForm26` / `Form26` | GEDCOM-Ausgabe auswählen/steuern | `AHNGedcomSchreiben.pas` / `GedcomSchreiben.dfm` **(B2.3 umgesetzt 2026‑12‑04; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
 | Unit27 | `OKBottomDlg1.dfm` → `GedcomParameter.dfm` | `TOKBottomDlg1` / `Form27` | GEDCOM-Datei-Parameter; technische Namensabweichung von Unitnummer | `AHNGedcomParameter.pas` / `GedcomParameter.dfm` **(B2.3 umgesetzt 2026‑12‑04)** |
 | Unit28 | `Form28.dfm` → `Namensliste.dfm` | `TForm28` / `Form28` | Namensliste/-auswahl | `AHNNamensliste.pas` / `Namensliste.dfm` **(B2.3 umgesetzt 2026‑12‑04; O3-Komponentennamen 2026‑12‑08; O3-Eventnamen 2026‑12‑08)** |
@@ -293,16 +293,16 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `FileListBox1` | `BearbeitenFrame.FileListBox1` |
 | `FileListBox2` | `BearbeitenFrame.FileListBox2` |
 | `Image1` | `BearbeitenFrame.imgPersonenbild` |
-| `Label10` | `BearbeitenFrame.lblHofname` |
+| `Label10` | `BearbeitenFrame.lblProperty` |
 | `Label11` | `BearbeitenFrame.lblVater` |
 | `Label12` | `BearbeitenFrame.lblMutter` |
 | `Label18` | `BearbeitenFrame.lblWert18` |
 | `Label19` | `BearbeitenFrame.lblWert19` |
 | `Label20` | `BearbeitenFrame.lblWert20` |
-| `Label22` | `BearbeitenFrame.lblWert22` |
-| `Label23` | `BearbeitenFrame.lblWert23` |
-| `Label24` | `BearbeitenFrame.lblWert24` |
-| `Label25` | `BearbeitenFrame.lblWert25` |
+| `Label22` | `BearbeitenFrame.lblWochentagGeburt` |
+| `Label23` | `BearbeitenFrame.lblWochentagTaufe` |
+| `Label24` | `BearbeitenFrame.lblWochentagTod` |
+| `Label25` | `BearbeitenFrame.lblWochentagBeerdigung` |
 | `Label3` | `BearbeitenFrame.lblBeruf` |
 | `Label5` | `BearbeitenFrame.lblNr` |
 | `Label6` | `BearbeitenFrame.lblWert6` |
@@ -316,7 +316,7 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `StringGrid5` | `BearbeitenFrame.grdListe` |
 | `UpDown1` | `BearbeitenFrame.updWert1` |
 
-### DetailsFrame (52 Aliase)
+### DetailsFrame (56 Aliase)
 
 | Alias (alt) | Frame-Control (jetziges Ziel) |
 |---|---|
@@ -370,6 +370,10 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `Label47` | `DetailsFrame.lblStandesamt` |
 | `Label48` | `DetailsFrame.lblScheidTrenn` |
 | `Label49` | `DetailsFrame.lblTrauzeugen2` |
+| `Label57` | `DetailsFrame.lblWochentagGeburt` |
+| `Label58` | `DetailsFrame.lblWochentagTaufe` |
+| `Label59` | `DetailsFrame.lblWochentagTod` |
+| `Label60` | `DetailsFrame.lblWochentagBeerdigung` |
 | `Label64` | `DetailsFrame.lblArtderVerbindung` |
 | `Panel1` | `DetailsFrame.panWert1` |
 
@@ -396,9 +400,9 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `DBEdit62` | `EheFrame.dbeSchmonat` |
 | `DBEdit63` | `EheFrame.dbeSchjahr` |
 | `Label67` | `EheFrame.lblWert67` |
-| `Label69` | `EheFrame.lblWert69` |
-| `Label70` | `EheFrame.lblWert70` |
-| `Label71` | `EheFrame.lblWert71` |
+| `Label69` | `EheFrame.lblWochentagKirchlich` |
+| `Label70` | `EheFrame.lblWochentagStandesamt` |
+| `Label71` | `EheFrame.lblWochentagTrennung` |
 | `StringGrid3` | `EheFrame.grdPartner` |
 
 ### SucheFrame (1 Aliase)

@@ -8,7 +8,7 @@ implementation
 
 uses
   DB, Dialogs, AHNGlobals, AHNDatenmodul,
-  AHNZentralerBericht, AHNDruckvorschau, AHNGlobaleSucheDruckDienst,
+  AHNDruckvorschau, AHNGlobaleSucheDruckDienst,
   AHNGlobaleSucheDruckVM;
 
 type
@@ -21,10 +21,9 @@ type
       var AWert: string): Boolean;
     procedure MerkeBerichtstitel(const ATitel, AUntertitel: string);
     function Druckdaten: TDataSet;
-    procedure RichteBerichtEin(ADataSet: TDataSet);
     procedure OeffneDruckdaten;
-    procedure SetzeBerichtskopf(const ATitel, AUntertitel: string);
-    procedure BereiteVorschauVor;
+    procedure BereiteVorschauVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
   end;
 
 procedure TGlobaleSucheDruckPort.SetzeDruckmodus;
@@ -53,11 +52,6 @@ begin
   Result := DataModule2.GlobaleSuchergebnisseDaten;
 end;
 
-procedure TGlobaleSucheDruckPort.RichteBerichtEin(ADataSet: TDataSet);
-begin
-  Form15.RichteGlobaleSucheEin(ADataSet);
-end;
-
 procedure TGlobaleSucheDruckPort.OeffneDruckdaten;
 begin
   DataModule2.OeffneGlobaleSuchergebnisse;
@@ -70,15 +64,10 @@ begin
   gUntertitel := AUntertitel;
 end;
 
-procedure TGlobaleSucheDruckPort.SetzeBerichtskopf(const ATitel,
-  AUntertitel: string);
+procedure TGlobaleSucheDruckPort.BereiteVorschauVor(ADataSet: TDataSet;
+  const ATitel, AUntertitel: string);
 begin
-  Form15.SetzeGlobaleSucheKopf(ATitel, AUntertitel);
-end;
-
-procedure TGlobaleSucheDruckPort.BereiteVorschauVor;
-begin
-  Form16.BereiteGlobaleSucheVorschauVor;
+  DruckvorschauForm.BereiteGlobaleSucheVorschauVor(ADataSet, ATitel, AUntertitel);
 end;
 
 procedure GlobaleSucheDruckbefehlAusfuehren;

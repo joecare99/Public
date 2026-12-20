@@ -48,6 +48,7 @@ type
     procedure ConfiguredMainSelectionUsesItsDataModule;
     procedure ConfiguredDelayedImageResultTracksSelectionLifetime;
     procedure ConfiguredMainSelectionShowsEmptyTable;
+    procedure ConfiguredSeparateScanQueryKeepsCursorsIndependent;
     procedure ConfiguredPersonNumberSearchPreservesSelection;
     procedure ConfiguredParentNavigationPreservesSelection;
     procedure ConfiguredSiblingListPreservesSelection;
@@ -147,6 +148,13 @@ type
     ControlsWereDisabled, AtEndAfterMove: Boolean;
     NumberAfterMove: LongInt;
     procedure AfterScroll(DataSet: TDataSet);
+  end;
+
+  TSeparateScanCursorProbe = class
+    SelectionDataSet, ScanDataSet: TDataSet;
+    SelectionMoved, ScanMoved: Boolean;
+    procedure ScanAfterScroll(DataSet: TDataSet);
+    procedure SelectionAfterScroll(DataSet: TDataSet);
   end;
 
   TParentDisplayFailModule = class(TGenealogyDataModule)
@@ -371,6 +379,20 @@ begin
     NumberAfterMove := DataSet.FieldByName('Nummer').AsInteger;
   if RaiseAfterMove then
     raise EPreviewSyntheticFailure.Create('Synthetic direct cursor failure.');
+end;
+
+procedure TSeparateScanCursorProbe.ScanAfterScroll(DataSet: TDataSet);
+begin
+  if SelectionMoved then Exit;
+  SelectionMoved := True;
+  SelectionDataSet.First;
+end;
+
+procedure TSeparateScanCursorProbe.SelectionAfterScroll(DataSet: TDataSet);
+begin
+  if ScanMoved then Exit;
+  ScanMoved := True;
+  ScanDataSet.First;
 end;
 
 procedure TParentDisplayFailModule.Notification(AComponent: TComponent;
@@ -5882,6 +5904,288 @@ begin
     DeleteFile(PersonFile);
     DeleteFile(MarriageFile);
     RemoveDir(Directory);
+  end;
+end;
+
+procedure TTestAHW52ReadOnlyPersonSearch.ConfiguredSeparateScanQueryKeepsCursorsIndependent;
+var
+  Id: TGUID;
+  Root: string;
+  Directories: array[0..1] of string;
+  Files: array[0..3] of string;
+  Before: array[0..3] of TMemoryStream;
+  After: TMemoryStream;
+  InventoryBefore: array[0..1] of TStringList;
+  InventoryAfter: TStringList;
+  Modules: array[0..1] of TGenealogyDataModule;
+  Sources: array[0..1] of TDataSource;
+  ScanQuery: TSQLQuery;
+  Probe: TSeparateScanCursorProbe;
+  Fault, SelectionFault: TFailOnceOnScroll;
+  I, Hits: Integer;
+  Failed: Boolean;
+
+  function ReadInventory(const Directory: string): TStringList;
+  var
+    Search: TSearchRec;
+  begin
+    Result := TStringList.Create;
+    Result.Sorted := True;
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Search) = 0 then
+    try
+      repeat
+        if (Search.Name <> '.') and (Search.Name <> '..') then
+          Result.Add(Search.Name);
+      until FindNext(Search) <> 0;
+    finally
+      FindClose(Search);
+    end;
+  end;
+
+  function OpenScanQuery(Source: TDataSource): TSQLQuery;
+  var
+    SelectionQuery: TSQLQuery;
+  begin
+    if not Assigned(Source) or not (Source.DataSet is TSQLQuery) then
+      raise EInvalidOperation.Create('Expected a configured SQL selection.');
+    SelectionQuery := TSQLQuery(Source.DataSet);
+    Result := TSQLQuery.Create(nil);
+    try
+      Result.SQLConnection := SelectionQuery.SQLConnection;
+      Result.SQLTransaction := SelectionQuery.SQLTransaction;
+      Result.ReadOnly := True;
+      Result.SQL.Assign(SelectionQuery.SQL);
+      Result.Open;
+    except
+      FreeAndNil(Result);
+      raise;
+    end;
+  end;
+
+  function CountMatches(Source: TDataSource; const FieldName,
+    Expected: string): Integer;
+  var
+    Query: TSQLQuery;
+  begin
+    Result := 0;
+    Query := OpenScanQuery(Source);
+    try
+      Query.First;
+      while not Query.EOF do
+      begin
+        if Query.FieldByName(FieldName).AsString = Expected then
+          Inc(Result);
+        Query.Next;
+      end;
+    finally
+      Query.Free;
+    end;
+  end;
+
+  procedure RemoveFixtureDirectory(const Directory: string);
+  var
+    Search: TSearchRec;
+    Path: string;
+  begin
+    if FindFirst(IncludeTrailingPathDelimiter(Directory) + '*', faAnyFile,
+      Search) = 0 then
+    try
+      repeat
+        if (Search.Name <> '.') and (Search.Name <> '..') and
+           ((Search.Attr and faDirectory) = 0) then
+        begin
+          Path := IncludeTrailingPathDelimiter(Directory) + Search.Name;
+          DeleteFile(Path);
+        end;
+      until FindNext(Search) <> 0;
+    finally
+      FindClose(Search);
+    end;
+    RemoveDir(Directory);
+  end;
+
+begin
+  AssertEquals(0, CreateGUID(Id));
+  Root := IncludeTrailingPathDelimiter(GetTempDir(False)) +
+    'ahnwin-separate-scan-' + GUIDToString(Id);
+  AssertTrue(CreateDir(Root));
+  After := TMemoryStream.Create;
+  InventoryAfter := TStringList.Create;
+  Probe := TSeparateScanCursorProbe.Create;
+  Fault := TFailOnceOnScroll.Create;
+  SelectionFault := TFailOnceOnScroll.Create;
+  ScanQuery := nil;
+  for I := 0 to 1 do
+  begin
+    Directories[I] := IncludeTrailingPathDelimiter(Root) + IntToStr(I);
+    AssertTrue(CreateDir(Directories[I]));
+    Files[I * 2] := IncludeTrailingPathDelimiter(Directories[I]) + 'AWD.DB';
+    Files[I * 2 + 1] := IncludeTrailingPathDelimiter(Directories[I]) + 'MRG.DB';
+    Modules[I] := nil;
+    Sources[I] := nil;
+    InventoryBefore[I] := nil;
+  end;
+  WriteSyntheticSwitchTable(Files[0], 'Alpha', 'Anna', 'Anton');
+  WriteSyntheticMarriageTable(Files[1]);
+  WriteSyntheticSwitchTable(Files[2], 'Beta', 'Berta', 'Bernd', 10,
+    'intl850');
+  WriteSyntheticMarriageTable(Files[3]);
+  for I := Low(Before) to High(Before) do
+  begin
+    Before[I] := TMemoryStream.Create;
+    Before[I].LoadFromFile(Files[I]);
+  end;
+  for I := Low(InventoryBefore) to High(InventoryBefore) do
+    InventoryBefore[I] := ReadInventory(Directories[I]);
+
+  try
+    try
+      Application.Initialize;
+      for I := 0 to 1 do
+      begin
+        Modules[I] := TGenealogyDataModule.PrepareConfiguredTenant(nil,
+          Directories[I]);
+        Sources[I] := Modules[I].OpenConfiguredPersonSelection;
+      end;
+
+      Sources[0].DataSet.Next;
+      Sources[1].DataSet.Next;
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+
+      Probe.SelectionDataSet := Sources[0].DataSet;
+      ScanQuery := OpenScanQuery(Sources[0]);
+      AssertTrue(ScanQuery.SQLConnection =
+        TSQLQuery(Sources[0].DataSet).SQLConnection);
+      AssertTrue(ScanQuery.SQLTransaction =
+        TSQLQuery(Sources[0].DataSet).SQLTransaction);
+      ScanQuery.First;
+      ScanQuery.AfterScroll := @Probe.ScanAfterScroll;
+      ScanQuery.Next;
+      AssertTrue('The scan callback directly moves the selection cursor.',
+        Probe.SelectionMoved);
+      AssertEquals(20, ScanQuery.FieldByName('Nummer').AsInteger);
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      Hits := 0;
+      while not ScanQuery.EOF do
+      begin
+        if ScanQuery.FieldByName('Nummer').AsInteger = 20 then Inc(Hits);
+        ScanQuery.Next;
+      end;
+      AssertEquals('The scan remains on its own cursor after callback movement.',
+        1, Hits);
+      AssertEquals(10, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+
+      ScanQuery.AfterScroll := nil;
+      Probe.SelectionDataSet := Sources[0].DataSet;
+      Probe.ScanDataSet := ScanQuery;
+      Probe.ScanMoved := False;
+      ScanQuery.Last;
+      Sources[0].DataSet.First;
+      Sources[0].DataSet.AfterScroll := @Probe.SelectionAfterScroll;
+      Sources[0].DataSet.Next;
+      Sources[0].DataSet.AfterScroll := nil;
+      AssertTrue('The selection callback directly moves the scan cursor.',
+        Probe.ScanMoved);
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(10, ScanQuery.FieldByName('Nummer').AsInteger);
+      ScanQuery.Free;
+      ScanQuery := nil;
+
+      SelectionFault.Armed := True;
+      SelectionFault.Fired := False;
+      Sources[0].DataSet.AfterScroll := @SelectionFault.AfterScroll;
+      Sources[1].DataSet.AfterScroll := @SelectionFault.AfterScroll;
+      AssertEquals('Number hit', 1,
+        CountMatches(Sources[0], 'Nummer', '10'));
+      AssertEquals('Number miss', 0,
+        CountMatches(Sources[0], 'Nummer', '999'));
+      AssertEquals('Name hit', 1,
+        CountMatches(Sources[0], 'Vornamen', 'Anna'));
+      AssertEquals('Name miss', 0,
+        CountMatches(Sources[0], 'Vornamen', 'Absent'));
+      AssertFalse('Normal scans do not scroll the selection cursor.',
+        SelectionFault.Fired);
+      Sources[0].DataSet.AfterScroll := nil;
+      Sources[1].DataSet.AfterScroll := nil;
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+
+      ScanQuery := OpenScanQuery(Sources[0]);
+      ScanQuery.First;
+      Fault.Armed := True;
+      Fault.Fired := False;
+      SelectionFault.Armed := True;
+      SelectionFault.Fired := False;
+      Sources[0].DataSet.AfterScroll := @SelectionFault.AfterScroll;
+      Sources[1].DataSet.AfterScroll := @SelectionFault.AfterScroll;
+      ScanQuery.AfterScroll := @Fault.AfterScroll;
+      Failed := False;
+      try
+        ScanQuery.Next;
+      except
+        on E: EPreviewSyntheticFailure do Failed := True;
+      end;
+      AssertTrue('The independent scan reaches the injected error.',
+        Fault.Fired);
+      AssertTrue('The independent scan reports its injected error.', Failed);
+      AssertFalse('A scan error does not scroll either selection cursor.',
+        SelectionFault.Fired);
+      Sources[0].DataSet.AfterScroll := nil;
+      Sources[1].DataSet.AfterScroll := nil;
+      AssertEquals(20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      ScanQuery.Free;
+      ScanQuery := nil;
+
+      AssertEquals('Duplicate number is counted in the second module.', 2,
+        CountMatches(Sources[1], 'Nummer', '10'));
+      AssertEquals('Name hit in the second module.', 1,
+        CountMatches(Sources[1], 'Vornamen', 'Bernd'));
+      AssertEquals('A scan in the second module does not move the first.',
+        20, Sources[0].DataSet.FieldByName('Nummer').AsInteger);
+      AssertEquals(10, Sources[1].DataSet.FieldByName('Nummer').AsInteger);
+    finally
+      if Assigned(ScanQuery) then
+      begin
+        ScanQuery.AfterScroll := nil;
+        ScanQuery.Free;
+      end;
+      if Assigned(Sources[0]) and Assigned(Sources[0].DataSet) then
+        Sources[0].DataSet.AfterScroll := nil;
+      if Assigned(Sources[1]) and Assigned(Sources[1].DataSet) then
+        Sources[1].DataSet.AfterScroll := nil;
+      for I := 0 to 1 do
+        FreeAndNil(Modules[I]);
+    end;
+
+    for I := Low(Before) to High(Before) do
+    begin
+      After.Clear;
+      After.LoadFromFile(Files[I]);
+      AssertEquals('Synthetic table size is unchanged.', Before[I].Size,
+        After.Size);
+      AssertTrue('Synthetic table bytes are unchanged.',
+        CompareMem(Before[I].Memory, After.Memory, Before[I].Size));
+    end;
+    for I := Low(InventoryBefore) to High(InventoryBefore) do
+    begin
+      InventoryAfter.Free;
+      InventoryAfter := ReadInventory(Directories[I]);
+      AssertEquals('Synthetic tenant inventory is unchanged.',
+        InventoryBefore[I].Text, InventoryAfter.Text);
+    end;
+  finally
+    for I := Low(Before) to High(Before) do Before[I].Free;
+    for I := Low(InventoryBefore) to High(InventoryBefore) do
+      InventoryBefore[I].Free;
+    After.Free;
+    InventoryAfter.Free;
+    Probe.Free;
+    Fault.Free;
+    SelectionFault.Free;
+    for I := 0 to 1 do RemoveFixtureDirectory(Directories[I]);
+    RemoveDir(Root);
   end;
 end;
 

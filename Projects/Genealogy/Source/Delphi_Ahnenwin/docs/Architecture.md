@@ -1,5 +1,94 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## Schrittweise Trennung von Oberfläche, Modell und Datenbank
+
+`AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
+Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in
+`TDataModule2`. Als erster Schritt liegt die bisherige Altersberechnung im
+Modell; das Datenmodul liest und aktualisiert das Personenfeld beim Anzeigen
+und nach den zugehörigen Datumsfeld-Ereignissen. Ebenso liest das Datenmodul
+die Personen- und Ehedaten für die Wochentagsanzeige und übergibt die
+Berechnung an das Modell. Es liefert auch den Personenkopf als Anzeigedaten
+und merkt den aktuellen Datensatz sowie die höchste Personennummer; das
+Hauptfenster aktualisiert nur noch Controls und hält seine Auswahl.
+Bereits begonnene Bearbeitungen werden vor dem Lademodus gespeichert;
+die interne Aktualisierung verändert den Änderungszeitpunkt nicht.
+`AHNHelpers.AltersText` bleibt als kompatibler Aufruf erhalten.
+Die Datums-Exits des Bearbeiten-, Details- und Ehe-Tabs liegen in ihren
+Frames. Wochentagsabfragen laufen ueber injizierte Datenmodul-Methoden;
+Datumsmeldungen zeigt der jeweilige Frame. Im Details-Frame aktualisieren die
+semantisch benannten Labels den Wochentag der Personendaten. Die temporaeren
+Ehe-Datumsfelder pruefen nur ihre Eingabe, statt beim Verlassen den Wochentag
+des aktuellen Ehe-Datensatzes zu aktualisieren. Die Geschlechtspruefung liegt
+in beiden Personenframes lokal. Die Verbindungsart im Details-Frame behaelt
+Fokuswechsel und Normalisierung lokal im Frame; die Ereignisse tragen
+sprechende Namen. Beide Personenframes
+delegieren die Berufsregistrierung ueber einen Callback an das Datenmodul.
+Auch die Vergabe einer reservierten oder neuen Personennummer nach Eingabe
+der Vornamen liegt fuer Bearbeiten- und Details-Frame im Datenmodul. Das
+Bearbeiten-Frame aktualisiert ueber einen Host-Callback die Menuezustaende.
+Auch die Hofnamenregistrierung beim Verlassen des Hausnamenfelds liegt im
+Datenmodul; das Bearbeiten-Frame besitzt den Event und liefert den Feldwert.
+Das Verlassen der Lebensstatus-Checkbox bleibt ein Frame-Event und delegiert
+das anschliessende Aktualisieren der Personentabelle an das Datenmodul.
+Auch der Exit des Adoptiveltern-Panels ist dem Bearbeiten-Frame zugeordnet;
+die laufende Auswahlsitzung wird bei Bedarf ueber einen Host-Callback beendet.
+Die Normalisierung der Verbindungsart im Ehe-Tab wird vom Ehe-Frame aus
+direkt an das Datenmodul delegiert; der bisherige Hauptfenster-Handler ist
+entfallen. Die Speicherung und der Edit-Zustand bleiben unveraendert.
+Der Ehe-Frame behandelt die Orts-Exits; das Datenmodul speichert Eheorte und
+registriert gemeinsame Ortsvorschlaege und Orte. Der gemeinsame Eingabezustand
+liegt im VCL-freien `TOrtEingabeModel`, die Control- und Timersteuerung in
+`TOrtEingabe`; das Hauptfenster verdrahtet diese mit Frames und Datenmodul.
+Andere Handler und Querzugriffe im Hauptfenster sind noch nicht umgestellt.
+
+## Mandantenaufgaben und Ortsvorschläge
+
+Das Datenmodul soll Mandantenöffnung und zugehörige Aufgaben koordinieren;
+Mandantenwechsel und Neuanlage bleiben getrennte spätere Funktionen. Für die
+Ortsvorschläge wird kein Hintergrundthread vorgesehen: Ein Timer im
+Oberflächenthread verarbeitet begrenzte Portionen und gibt dazwischen die
+Nachrichtenschleife frei. Ein einzelner langsamer Datenbankzugriff lässt sich
+dabei nicht durch das Zeitbudget unterbrechen.
+
+Beim Öffnen der Ortsauswahl wird ein Snapshot des aktuellen Zwischenstands
+verwendet, während die Berechnung weiterläuft. Ihre Fortschritte ändern die
+offene Liste nicht von selbst; Eingabe kann eine neue gefilterte Anfrage
+auslösen. Beim Verlassen wird die Vorschlagsliste geleert, nicht der
+eingegebene Wert. Die Berechnung pausiert auf Tab 1 und läuft danach weiter.
+Auswahlzeiger und Zeiger der ausgewählten Person bleiben unverändert.
+
+Der Scan und seine Snapshot-Datenstruktur liegen im Delphi-Datenmodul. Beim
+Öffnen startet das Hauptformular den Scan; auf Tab 1 pausiert er. Personen-,
+Adress-, Ehe- und Quellen-Ortsfelder verwenden Momentaufnahmen beim
+Aufklappen und nach verzögerter Eingabe. Eigene Lese-Cursor bewahren Auswahl
+und ausgewählte Person. Der Scan beginnt mit höchstens 100 Datensätzen und
+passt die Portionsgröße an ein Zeitbudget von 75 ms an; die Pausen zielen
+zusammen mit der Bearbeitungszeit auf etwa zehn Portionen je Sekunde.
+
+`TForm1.FuelleAuswahllisten` lädt nicht mehr alle Orte in die Controls.
+Die separaten Quellenlisten enthalten Quellentitel statt Ortsnamen.
+Häufigkeiten entsprechen dem Scanstand; später gespeicherte neue Orte werden
+ergänzt, aber ihre Häufigkeiten nicht laufend neu berechnet. Die Aufgaben und
+Grenzen für Lazarus stehen in `AhnWin52\Docs\Tickets\AW52-0044.md`.
+
+### Delphi: sichtbare, datenbankgebundene Ortsfelder
+
+Alle genannten Ortsfelder sind aufklappbare `TDBComboBox`-Felder. Personen-,
+Ehe- und Quellenfelder sind an den jeweiligen Datensatz gebunden; die drei
+bedingt sichtbaren Ehefelder in Details verwenden einen eigenen flüchtigen
+Entwurf, nicht die aktuell ausgewählte Ehe. Beim Personenentwurf wechselt die
+Bindung der Personenfelder auf dessen getrennte Datenquelle.
+
+Unit- und BDE-Integrationstests prüfen unter anderem Cursorerhalt, stabile
+Momentaufnahmen, Filterung, freie Eingaben und die Trennung des Eheentwurfs.
+Ein synthetischer Test mit 100.000 unterschiedlichen Ortsnamen benötigte auf
+diesem System 47 ms für eine ungefilterte und 62 ms für eine gefilterte
+Momentaufnahme. Das ist keine Latenzgarantie: Sowohl ein einzelner langsamer
+Datenbankzugriff als auch eine Momentaufnahme über sehr viele unterschiedliche
+Orte können das Zeitbudget überschreiten. Mandantenwechsel und -neuanlage sind
+weiterhin spätere Funktionen.
+
 ## AHNEN-DOS record copy
 
 The DBF-to-`ahntab` copy in `TForm3.ahndosein` now reads one
@@ -351,8 +440,12 @@ The pre-dialog memo change, ignored dialog result, fixed `OFB` caption, and
 dataset-open ordering remain unchanged. `ofb3` disables `AutoSize`, whereas
 `ofb2` disables `AutoStretch`; the explicit text-sizing mode preserves this
 distinction. `TestListenvorschau` checks both modes with synthetic datasets.
-`tests.cmd` passed 297 DUnit and 49 golden tests. These tests do not execute
-the complete OFB workflow or its native title dialog.
+The Golden integration now drives the actual OFB menu handler, parameter
+selection, title prompt and shared preview on the disposable BDE fixture; it
+also checks cancellation and restores the fixture manifest. The test exposed
+an inverted menu-result check (`butt1` means print, `butt8` means cancel),
+which is corrected. Dialog automation is not physical-user input, and OFB
+export dialogs, printing and visual comparison remain untested.
 
 The Spitzen-/Basisahnen composition port now delegates report control setup
 and final font sizing to `TForm15.BereiteSpitzbasisBerichtVor` and
@@ -1440,10 +1533,15 @@ deutsches Datum `Tag.Monat.Jahr` ueber `StrToDate`/`DayOfWeek` auf
 `So`..`Sa` ab und liefert bei nicht lesbarem Datum `''`. Nur der
 `var`-Parameter wurde in ein Funktionsergebnis ueberfuehrt (gleiches Muster
 wie `DatumPruefMeldung`); die Originalabbildung selbst ist unveraendert.
-Die sieben wrappers `wt33`..`wt39` (32 Ruferstellen) rufen jetzt den
-Service; BDE-Leszugriffe, die Jahres-Leerpruefung und die
-`LabelXX.Visible`/`Caption`-Zuweisungen bleiben ausdruecklich im Host —
-keine Fachregel im Code-Behind, kein Host-/View-Bezug im Service. Der
+Die sieben Wrapper `wt33`..`wt39` bleiben fuer bestehende Aufrufe erhalten.
+Die Datums-Exits des Bearbeiten-Tabs liegen im Frame; Wochentagsabfrage,
+Altersaktualisierung und ID-Uebernahme werden als Datenmodul-Methoden
+injiziert. Die Datumsmeldung wird im Frame angezeigt. Die Datums-Exits der
+anderen Tabs verbleiben vorerst im Host. Die Wochentagslabels werden durch Methoden der jeweiligen
+Frames gesetzt und tragen nun semantische Namen (`lblWochentagGeburt`,
+`lblWochentagKirchlich` usw.). So greift das Hauptfenster nicht mehr auf
+Caption oder Sichtbarkeit frameeigener Controls zu. Kein Host-/View-Bezug im
+Service. Der
 Regressionstest `Tests/TestWochentag.pas` (acht Faelle, deutsches Datumsformat
 in `SetUp`/`TearDown`) stand vor der Implementierung und scheiterte
 zunaechst mit `E2003 WochentagName`. `tests.cmd`: **228 Unit-Tests +
@@ -1472,11 +1570,12 @@ plus lokale DataSource)
 ausgelagert. Titel und Zeilen laufen ueber die Host-/VM-Kette: der Host meldet Titel-Rohdaten
 und die Verbindungszeilen auf eigenen Listen, das ViewModel baut den Satz
 `Verbindung(en) von : <Name> <Vorname>` und die Zielzeilen, der View setzt
-`Label67` und das Partner-Gitter selbst; Grid-Klick geht ueber `IEheAktionen`,
-und die sechs Feld-Exits laufen direkt und senderlos ueber
-`IEheAktionen.EheFeldVerlassen` auf die unveraenderten BDE-Handler.
+`Label67` und das Partner-Gitter selbst; Grid-Klick geht ueber `IEheAktionen`.
+Die drei Datums-Exits fuer Heirat, Standesamt und Trennung aktualisieren
+Wochentag und Datumspruefung jetzt im Frame; nur die Datenabfrage ist
+injiziert.
 `AHNEheVerdrahtung.pas` verbindet weiterhin Host, VM und View fuer Titel und
-Partnerzeilen. Die sechs Feld-Exits gehen jetzt direkt und senderlos ueber
+Partnerzeilen. Die uebrigen Feld-Exits gehen direkt und senderlos ueber
 `IEheAktionen.EheFeldVerlassen`; die Ort-/Quellenfelder tragen ihren fachlichen
 Typ statt den bisherigen VCL-Sender weiter. Das ViewModel leitet keine Exit-
 Aktionen mehr weiter. Der Frame besitzt weiter sein VM und bestellt dessen

@@ -527,6 +527,19 @@ injected synchronous callback, not evidence of an actual product callback.
 No product build, full suite, real tenant or image, asynchronous dispatch or
 configured switch was involved; no new product protection is implied.
 
+AW52-0040's test-only scan prototype opens a second read-only `TSQLQuery` on
+the configured selection's connection and transaction. Cross-cursor callbacks
+directly moved either cursor while the other continued independently; number
+and given-name hits/misses, injected scan failure, duplicate numbers and two
+modules were covered. All four synthetic table files and both full tenant
+inventories stayed unchanged. Windows selection suite: 53 tests, zero errors
+or failures, three skips (two absent optional BDE fixtures and the
+Unix-specific C-locale case). Linux GTK2 test project rebuilt, but runtime
+execution was blocked because no private Xvfb was available; it is not
+counted as a pass. No product build or change was made; no search result was
+applied as a UI selection, shared snapshot or concurrency guarantee was tested,
+and no real tenant was used.
+
 AW52-0040 now uses a shared per-module guard for configured name and number
 searches. A Windows red test reproduced a unique number falsely reported
 ambiguous when an injected inner name search moved the shared cursor. After

@@ -13,10 +13,21 @@ unit AHNDatenmodul;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, Forms, Controls, Grids, AHNHelpers,
-   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag;
+  Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
+  Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
+  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel;
 
 type
+  TOrtPauseAbfrage = function: Boolean of object;
+  TPersonenAnzeigeKopf = record
+    Name: string;
+    Quelle: string;
+    QuelleGeburt: string;
+    QuelleTaufe: string;
+    QuelleSterben: string;
+    QuelleBeerdigung: string;
+  end;
+
   TSpitzbasisTabellenZustand = record
     WarAktiv: Boolean;
     IndexName: string;
@@ -31,19 +42,58 @@ type
   TDataModule2 = class(TDataModule)
   private
     FPersonenlistenAktuelleNummer: Integer;
+    FOrtIndex: TOrtVorschlaege;
+    FOrtScan: TOrtScan;
+    FOrtTimer: TTimer;
+    FOrtTabellen: array[0..3] of TTable;
+    FOrtPausiert: Boolean;
+    FOrtPauseBesitzer: TComponent;
+    FOrtPauseAbfrage: TOrtPauseAbfrage;
+    FOrtAktiv: Boolean;
+    FOrtFertig: Boolean;
+    FOrtFehler: string;
+    FOrtMenge: Cardinal;
     FPersonenlistenTable1ControlsDisabled: Boolean;
     FPersonenlistenTable5ControlsDisabled: Boolean;
+    FPersonenLadevorgangTiefe: Integer;
+    FSicherungsWiederherstellungTiefe: Integer;
+    FPersonenBearbeitungSnapshot: string;
+    FPersonen6BearbeitungSnapshot: string;
+    FPersonen7BearbeitungSnapshot: string;
     FSpitzbasisScanAktiv: Boolean;
     FSpitzbasisZustandGesichert: Boolean;
     FSpitzbasisTable8Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable9Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
+    procedure OrtTimerTick(Sender: TObject);
+    procedure SchliesseOrtScan;
     procedure MerkeSpitzbasisTabellenzustand(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
     procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
+    function PersonenSnapshot(DataSet: TDataSet): string;
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
+    qryAdoptiveltern: TQuery;
+    dscAdoptiveltern: TDataSource;
+    cdsAdoptiveltern: TClientDataSet;
+    tblOFBArbeit: TClientDataSet;
+    tblOFBArbeitNr: TAutoIncField;
+    tblOFBArbeitNm: TIntegerField;
+    tblOFBArbeitProb: TStringField;
+    tblOFBArbeitEh: TStringField;
+    tblOFBArbeitIx: TStringField;
+    tblOFBArbeitNam: TStringField;
+    tblOFBArbeitAus: TIntegerField;
+    tblOFBArbeitHei: TStringField;
+    tblGedcomReferenzen: TClientDataSet;
+    tblGedcomReferenzenz: TAutoIncField;
+    tblGedcomReferenzennr: TIntegerField;
+    tblGedcomReferenzeninh: TStringField;
+    tblGedcomReferenzeninh2: TMemoField;
+    tblGedcomReferenzenalt: TStringField;
     dscPersonen: TDataSource; //58
     tblPersonen: TTable; //5C
     tblOrtAbkuerzungen: TTable; //60
@@ -744,7 +794,23 @@ type
     tblPersonen4Ur: TStringField; //B3C
     tblPersonen4Quelle: TStringField; //B40
     tblPersonen4Rufname: TStringField; //B44
+    procedure PersonenBeforeEdit(DataSet: TDataSet);
+    procedure PersonenBeforePost(DataSet: TDataSet);
   public
+    destructor Destroy; override;
+    procedure StarteOrtsvorschlaege;
+    procedure StoppeOrtsvorschlaege;
+    procedure PausiereOrtsvorschlaege(APausieren: Boolean);
+    procedure SetzeOrtPauseAbfrage(ABesitzer: TComponent;
+      AAbfrage: TOrtPauseAbfrage);
+    procedure VerarbeiteOrtsvorschlaege;
+    procedure OrtsvorschlagSnapshot(const AFilter: string;
+      AVerwendeteOrte, AErgebnis: TStrings);
+    procedure MerkeOrtsvorschlag(const AOrt: string);
+    procedure RegistriereOrt(const AOrt: string);
+    procedure SpeichereEheort(AFeld: TField; const AOrt: string;
+      AUnveraendert: Boolean);
+    function OrtsvorschlaegeFertig: Boolean;
     function ListenberichtDatenZurBindung: TDataSet;
     procedure OeffneListenberichtDaten;
     function GlobaleSuchergebnisseAnzahl: Integer;
@@ -782,6 +848,25 @@ type
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
     procedure OeffneBerichtsdaten;
+    procedure AktualisierePersonenalter;
+    procedure PersonenalterFeldVerlassen(Sender: TObject);
+    procedure PersonenLebensstatusFeldVerlassen(Sender: TObject);
+    procedure EheVerbindungsartVerlassen(Sender: TObject);
+    procedure UebernehmePersonenID(const AID: string);
+    procedure RegistriereBeruf(const ABeruf: string);
+    procedure RegistriereHofname(const AHofname: string);
+    procedure PersonenEintragVornamenFeldVerlassen(const AVornamen: string);
+    procedure PersonenVornamenFeldVerlassen(const AVornamen: string;
+      AEntwurfAktiv: Boolean);
+    function PersonenWochentag(ADatum: TAHNPersonenDatum): string;
+    function EheWochentag(ADatum: TAHNEheDatum): string;
+    function MerkePersonenAnzeige(out AHoesteNummer: Integer): Integer;
+    procedure LesePersonenAnzeigeKopf(out AKopf: TPersonenAnzeigeKopf);
+    procedure BeginnePersonenLadevorgang;
+    procedure BeendePersonenLadevorgang;
+    function PersonenLadevorgangAktiv: Boolean;
+    procedure BeginneSicherungsWiederherstellung;
+    procedure BeendeSicherungsWiederherstellung;
   end;
 
 var
@@ -789,9 +874,476 @@ var
 
 implementation
 
-uses AHNGlobals;
+uses AHNGlobals, AHNVirtuelleFelder;
 
 {$R ..\Forms\Datenmodul.DFM}
+
+procedure TDataModule2.EheVerbindungsartVerlassen(Sender: TObject);
+begin
+  if Pos('heschl', tblEhenVerbind.AsString) > 0 then
+  begin
+    tblEhen.Edit;
+    tblEhenVerbind.AsString := 'Eheschliessung';
+    tblEhen.Post;
+  end;
+  if Pos('dere Bez', tblEhenVerbind.AsString) > 0 then
+  begin
+    tblEhen.Edit;
+    tblEhenVerbind.AsString := 'andere Beziehung';
+    tblEhen.Post;
+  end;
+end;
+
+destructor TDataModule2.Destroy;
+begin
+  StoppeOrtsvorschlaege;
+  inherited Destroy;
+end;
+
+procedure TDataModule2.UebernehmePersonenID(const AID: string);
+begin
+  tblPersonen.Edit;
+  tblPersonenIndm.AsString := AID;
+end;
+
+procedure TDataModule2.PersonenalterFeldVerlassen(Sender: TObject);
+begin
+  AktualisierePersonenalter;
+end;
+
+procedure TDataModule2.PersonenLebensstatusFeldVerlassen(Sender: TObject);
+begin
+  tblPersonen.Refresh;
+end;
+
+procedure TDataModule2.AktualisierePersonenalter;
+begin
+  tblPersonen.CheckBrowseMode;
+  BeginnePersonenLadevorgang;
+  try
+    tblPersonen.Edit;
+    tblPersonenAlter.AsString := TAHNWinModel.PersonenAlter(
+      tblPersonenGebtag.AsString, tblPersonenGebmonat.AsString,
+      tblPersonenGebjahr.AsString, tblPersonenStjahr.AsString,
+      tblPersonenStmonat.AsString, tblPersonenSttag.AsString,
+      tblPersonenTaufjahr.AsString, tblPersonenTaufmonat.AsString,
+      tblPersonenTauftag.AsString);
+    tblPersonen.Post;
+  finally
+    BeendePersonenLadevorgang;
+  end;
+end;
+
+procedure TDataModule2.PersonenVornamenFeldVerlassen(
+  const AVornamen: string; AEntwurfAktiv: Boolean);
+begin
+  if AEntwurfAktiv then
+    Exit;
+  if tblPersonenNummer.AsInteger - 1 < 0 then
+    if Trim(AVornamen) <> '' then
+    begin
+      tblNummernReserve.First;
+      if tblNummernReserve.RecordCount > 0 then
+        if tblNummernReserveNum.AsInteger > 0 then
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+          tblNummernReserve.Delete;
+          if tblPersonenNummer.AsInteger > gIntWert120 then
+            gIntWert120 := tblPersonenNummer.AsInteger;
+        end
+        else
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := gIntWert120 + 1;
+          Inc(gIntWert120);
+        end;
+    end;
+  tblPersonen.FindKey([tblPersonenNummer.AsInteger]);
+end;
+
+procedure TDataModule2.PersonenEintragVornamenFeldVerlassen(
+  const AVornamen: string);
+begin
+  if tblPersonenNummer.AsInteger - 1 < 0 then
+    if Trim(AVornamen) <> '' then
+    begin
+      tblNummernReserve.First;
+      if tblNummernReserve.RecordCount > 0 then
+      begin
+        if tblNummernReserveNum.AsInteger > 0 then
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+          tblNummernReserve.Delete;
+          if tblPersonenNummer.AsInteger > gIntWert120 then
+            gIntWert120 := tblPersonenNummer.AsInteger;
+        end;
+      end
+      else
+      begin
+        tblPersonen.Edit;
+        tblPersonenNummer.AsInteger := gIntWert120 + 1;
+        Inc(gIntWert120);
+      end;
+    end;
+  if tblNummernReserve.FindKey([tblPersonenNummer.AsInteger]) then
+    tblNummernReserve.Delete;
+end;
+
+function TDataModule2.PersonenWochentag(
+  ADatum: TAHNPersonenDatum): string;
+begin
+  case ADatum of
+    apdGeburt:
+      Result := TAHNWinModel.WochentagName(tblPersonenGebtag.AsString + '.' +
+        tblPersonenGebmonat.AsString + '.' + tblPersonenGebjahr.AsString);
+    apdTaufe:
+      Result := TAHNWinModel.WochentagName(tblPersonenTauftag.AsString + '.' +
+        tblPersonenTaufmonat.AsString + '.' + tblPersonenTaufjahr.AsString);
+    apdTod:
+      Result := TAHNWinModel.WochentagName(tblPersonenSttag.AsString + '.' +
+        tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
+    apdBeerdigung:
+      Result := TAHNWinModel.WochentagName(tblPersonenBegtag.AsString + '.' +
+        tblPersonenBegmonat.AsString + '.' + tblPersonenBegjahr.AsString);
+  else
+    Result := '';
+  end;
+end;
+
+procedure TDataModule2.RegistriereBeruf(const ABeruf: string);
+begin
+  tblBerufe.IndexName := 'ber';
+  if Trim(ABeruf) = '' then
+    Exit;
+  if not tblBerufe.FindKey([ABeruf]) then
+  begin
+    tblBerufe.Append;
+    tblBerufeOcc.AsString := ABeruf;
+    tblBerufe.Post;
+  end;
+end;
+
+procedure TDataModule2.RegistriereHofname(const AHofname: string);
+begin
+  if Trim(AHofname) = '' then
+    Exit;
+  if not tblHofnamen.FindKey([AHofname]) then
+  begin
+    tblHofnamen.Append;
+    tblHofnamenHofname.AsString := AHofname;
+    tblHofnamen.Post;
+  end;
+end;
+
+function TDataModule2.EheWochentag(ADatum: TAHNEheDatum): string;
+begin
+  case ADatum of
+    aedKirchlich:
+      Result := TAHNWinModel.WochentagName(tblEhenHtag.AsString + '.' +
+        tblEhenHmonat.AsString + '.' + tblEhenHjahr.AsString);
+    aedStandesamt:
+      Result := TAHNWinModel.WochentagName(tblEhenSatag.AsString + '.' +
+        tblEhenSamonat.AsString + '.' + tblEhenSajahr.AsString);
+    aedTrennung:
+      Result := TAHNWinModel.WochentagName(tblEhenSchtag.AsString + '.' +
+        tblEhenSchmonat.AsString + '.' + tblEhenSchjahr.AsString);
+  else
+    Result := '';
+  end;
+end;
+
+function TDataModule2.MerkePersonenAnzeige(
+  out AHoesteNummer: Integer): Integer;
+begin
+  Result := tblPersonenNummer.AsInteger;
+  tblPersonen.IndexName := '';
+  tblPersonen.Last;
+  AHoesteNummer := tblPersonenNummer.AsInteger;
+  gIntWert120 := AHoesteNummer;
+  tblPersonen.First;
+  tblPersonen.FindKey([Result]);
+end;
+
+procedure TDataModule2.LesePersonenAnzeigeKopf(
+  out AKopf: TPersonenAnzeigeKopf);
+begin
+  AKopf.Name := tblPersonenName.AsString;
+  AKopf.Quelle := tblPersonenQuelle.AsString;
+  AKopf.QuelleGeburt := tblPersonenQuelleg.AsString;
+  AKopf.QuelleTaufe := tblPersonenQuellet.AsString;
+  AKopf.QuelleSterben := tblPersonenQuelles.AsString;
+  AKopf.QuelleBeerdigung := tblPersonenQuelleb.AsString;
+end;
+
+procedure TDataModule2.BeginnePersonenLadevorgang;
+begin
+  Inc(FPersonenLadevorgangTiefe);
+end;
+
+procedure TDataModule2.BeendePersonenLadevorgang;
+begin
+  if FPersonenLadevorgangTiefe <= 0 then
+    raise Exception.Create('Der Personen-Lademodus ist nicht aktiv.');
+  Dec(FPersonenLadevorgangTiefe);
+end;
+
+function TDataModule2.PersonenLadevorgangAktiv: Boolean;
+begin
+  Result := FPersonenLadevorgangTiefe > 0;
+end;
+
+procedure TDataModule2.BeginneSicherungsWiederherstellung;
+begin
+  BeginnePersonenLadevorgang;
+  Inc(FSicherungsWiederherstellungTiefe);
+end;
+
+procedure TDataModule2.BeendeSicherungsWiederherstellung;
+begin
+  if FSicherungsWiederherstellungTiefe <= 0 then
+    raise Exception.Create('Die Sicherungswiederherstellung ist nicht aktiv.');
+  Dec(FSicherungsWiederherstellungTiefe);
+  BeendePersonenLadevorgang;
+end;
+
+procedure TDataModule2.PersonenBeforePost(DataSet: TDataSet);
+var
+  Kommentar: TField;
+  Snapshot, Normalisiert: string;
+begin
+  Kommentar := DataSet.FindField('Kommentar');
+  if Kommentar = nil then
+    raise Exception.Create('Das Personenfeld Kommentar fehlt.');
+
+  if DataSet.State = dsInsert then
+  begin
+    Kommentar.AsString := PersonenUIDErgaenzen(Kommentar.AsString);
+    if (FSicherungsWiederherstellungTiefe = 0) and
+      not HatPersonenCHAN(Kommentar.AsString) then
+      Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
+  end
+  else if (DataSet.State = dsEdit) and not PersonenLadevorgangAktiv then
+  begin
+    if DataSet = tblPersonen then Snapshot := FPersonenBearbeitungSnapshot
+    else if DataSet = tblPersonen6 then Snapshot := FPersonen6BearbeitungSnapshot
+    else if DataSet = tblPersonen7 then Snapshot := FPersonen7BearbeitungSnapshot
+    else Snapshot := '';
+    if (Snapshot <> '') and (Snapshot <> PersonenSnapshot(DataSet)) then
+      Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
+  end;
+  Normalisiert := NormalisiereVirtuelleFelder(Kommentar.AsString);
+  if Normalisiert <> Kommentar.AsString then Kommentar.AsString := Normalisiert;
+end;
+
+function TDataModule2.PersonenSnapshot(DataSet: TDataSet): string;
+var
+  I: Integer;
+  Feld: TField;
+  Wert: string;
+begin
+  Result := '';
+  for I := 0 to DataSet.FieldCount - 1 do
+  begin
+    Feld := DataSet.Fields[I];
+    if Feld.DataType = ftGraphic then Continue;
+    if Feld.IsNull then Wert := #0
+    else Wert := #1 + Feld.AsString;
+    Result := Result + IntToStr(Length(Feld.FieldName)) + ':' + Feld.FieldName +
+      IntToStr(Length(Wert)) + ':' + Wert;
+  end;
+end;
+
+procedure TDataModule2.PersonenBeforeEdit(DataSet: TDataSet);
+var
+  Snapshot: string;
+begin
+  Snapshot := PersonenSnapshot(DataSet);
+  if DataSet = tblPersonen then FPersonenBearbeitungSnapshot := Snapshot
+  else if DataSet = tblPersonen6 then FPersonen6BearbeitungSnapshot := Snapshot
+  else if DataSet = tblPersonen7 then FPersonen7BearbeitungSnapshot := Snapshot;
+end;
+
+procedure TDataModule2.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FOrtPauseBesitzer) then
+  begin
+    FOrtPauseBesitzer := nil;
+    FOrtPauseAbfrage := nil;
+  end;
+end;
+
+procedure TDataModule2.SetzeOrtPauseAbfrage(ABesitzer: TComponent;
+  AAbfrage: TOrtPauseAbfrage);
+begin
+  if FOrtPauseBesitzer <> nil then
+    FOrtPauseBesitzer.RemoveFreeNotification(Self);
+  FOrtPauseBesitzer := ABesitzer;
+  FOrtPauseAbfrage := AAbfrage;
+  if FOrtPauseBesitzer <> nil then FOrtPauseBesitzer.FreeNotification(Self);
+end;
+
+procedure TDataModule2.StoppeOrtsvorschlaege;
+begin
+  if FOrtAktiv then
+    raise Exception.Create('Ortsberechnung ist noch aktiv');
+  if FOrtTimer <> nil then FOrtTimer.Enabled := False;
+  FreeAndNil(FOrtTimer);
+  SchliesseOrtScan;
+  FreeAndNil(FOrtIndex);
+  FOrtFehler := '';
+  FOrtFertig := False;
+  FOrtPausiert := False;
+end;
+
+procedure TDataModule2.SchliesseOrtScan;
+var
+  I: Integer;
+begin
+  FreeAndNil(FOrtScan);
+  for I := Low(FOrtTabellen) to High(FOrtTabellen) do
+    FreeAndNil(FOrtTabellen[I]);
+end;
+
+procedure TDataModule2.StarteOrtsvorschlaege;
+var
+  I: Integer;
+  Quellen: array[0..3] of TTable;
+begin
+  if FOrtAktiv then
+    raise Exception.Create('Ortsberechnung ist noch aktiv');
+  StoppeOrtsvorschlaege;
+  Quellen[0] := tblPersonen6;
+  Quellen[1] := tblEhen4;
+  Quellen[2] := tblGedcomQuellenTitel;
+  Quellen[3] := tblOrte;
+  try
+    FOrtIndex := TOrtVorschlaege.Create;
+    for I := Low(FOrtTabellen) to High(FOrtTabellen) do
+    begin
+      FOrtTabellen[I] := TTable.Create(nil);
+      FOrtTabellen[I].SessionName := Quellen[I].SessionName;
+      FOrtTabellen[I].DatabaseName := Quellen[I].DatabaseName;
+      FOrtTabellen[I].TableName := Quellen[I].TableName;
+      FOrtTabellen[I].ReadOnly := True;
+    end;
+    FOrtScan := TOrtScan.Create(FOrtIndex, FOrtTabellen[0], FOrtTabellen[1],
+      FOrtTabellen[2], FOrtTabellen[3]);
+    FOrtMenge := 100;
+    FOrtTimer := TTimer.Create(nil);
+    FOrtTimer.Enabled := False;
+    FOrtTimer.Interval := 100;
+    FOrtTimer.OnTimer := OrtTimerTick;
+    FOrtTimer.Enabled := True;
+  except
+    StoppeOrtsvorschlaege;
+    raise;
+  end;
+end;
+
+procedure TDataModule2.PausiereOrtsvorschlaege(APausieren: Boolean);
+begin
+  FOrtPausiert := APausieren;
+end;
+
+procedure TDataModule2.OrtTimerTick(Sender: TObject);
+var
+  Anfang, Dauer, Anzahl: Cardinal;
+  NeueMenge: Double;
+begin
+  if FOrtPausiert or FOrtAktiv or (FOrtScan = nil) then Exit;
+  if Assigned(FOrtPauseAbfrage) and FOrtPauseAbfrage then Exit;
+  FOrtAktiv := True;
+  FOrtTimer.Enabled := False;
+  try
+    try
+      Anfang := GetTickCount;
+      Anzahl := FOrtScan.Schritt(FOrtMenge, 75);
+      Dauer := Cardinal(GetTickCount - Anfang);
+      if Anzahl > 0 then
+      begin
+        if Dauer = 0 then NeueMenge := FOrtMenge * 2
+        else NeueMenge := Anzahl * 75.0 / Dauer;
+        if NeueMenge < 1 then NeueMenge := 1;
+        if NeueMenge > 1000 then NeueMenge := 1000;
+        FOrtMenge := Round(NeueMenge);
+      end;
+      if FOrtScan.Fertig then
+      begin
+        SchliesseOrtScan;
+        FOrtFertig := True;
+      end
+      else
+      begin
+        if Dauer < 100 then FOrtTimer.Interval := 100 - Dauer
+        else FOrtTimer.Interval := 1;
+        FOrtTimer.Enabled := True;
+      end;
+    except
+      on E: Exception do
+      begin
+        FOrtFehler := E.Message;
+        SchliesseOrtScan;
+      end;
+    end;
+  finally
+    FOrtAktiv := False;
+  end;
+end;
+
+procedure TDataModule2.VerarbeiteOrtsvorschlaege;
+begin
+  OrtTimerTick(nil);
+end;
+
+procedure TDataModule2.OrtsvorschlagSnapshot(const AFilter: string;
+  AVerwendeteOrte, AErgebnis: TStrings);
+begin
+  if FOrtFehler <> '' then
+    raise Exception.Create('Ortsvorschlaege nicht verfuegbar: ' + FOrtFehler);
+  if FOrtIndex = nil then
+    raise Exception.Create('Ortsvorschlaege wurden nicht gestartet');
+  FOrtIndex.Snapshot(AFilter, AVerwendeteOrte, AErgebnis, 20);
+end;
+
+procedure TDataModule2.MerkeOrtsvorschlag(const AOrt: string);
+begin
+  if FOrtIndex <> nil then FOrtIndex.Merke(AOrt);
+end;
+
+procedure TDataModule2.RegistriereOrt(const AOrt: string);
+begin
+  MerkeOrtsvorschlag(AOrt);
+  if Trim(AOrt) <> '' then
+  begin
+    tblOrte.Open;
+    tblOrte.IndexName := 'ort_';
+    if not tblOrte.FindKey([AOrt]) then
+    begin
+      tblOrte.Append;
+      tblOrteOrt.AsString := AOrt;
+      tblOrte.Post;
+    end;
+  end;
+end;
+
+procedure TDataModule2.SpeichereEheort(AFeld: TField; const AOrt: string;
+  AUnveraendert: Boolean);
+begin
+  if (AFeld = nil) or (AFeld.DataSet <> tblEhen) then Exit;
+  if (AFeld.AsString = AOrt) and AUnveraendert then Exit;
+  tblEhen.Edit;
+  AFeld.AsString := AOrt;
+  tblEhen.Post;
+  RegistriereOrt(AOrt);
+end;
+
+function TDataModule2.OrtsvorschlaegeFertig: Boolean;
+begin
+  Result := FOrtFertig and (FOrtFehler = '');
+end;
 
 function TDataModule2.ListenberichtDatenZurBindung: TDataSet;
 begin

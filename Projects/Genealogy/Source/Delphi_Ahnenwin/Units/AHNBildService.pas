@@ -126,7 +126,8 @@ var
   i: Integer;
 begin
   for i := 0 to 25 do
-    if not DateiVorhanden(BildDatei(ADatenPfad, ANummer,
+    if (Pos(Chr(i + 61), '<>:"/\|?*') = 0) and
+      not DateiVorhanden(BildDatei(ADatenPfad, ANummer,
       Chr(i + 61), AEndung)) then
     begin
       Result := i;

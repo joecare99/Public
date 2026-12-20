@@ -13,7 +13,7 @@ unit TestAnzeige;
 interface
 
 uses
-  TestFramework, SysUtils, AHNAnzeigeVM;
+  TestFramework, SysUtils, AHNAnzeigeVM, AHNPersonenlisteVertrag;
 
 type
   TAnzeigeViewModelTests = class(TTestCase)
@@ -40,9 +40,38 @@ type
     procedure TestPersonenAlterGenau;
     procedure TestPersonenAlterAusTaufe;
     procedure TestPersonenAlterLeer;
+    procedure TestSprungdatenUmordnenUndLeeren;
   end;
 
 implementation
+
+procedure TAnzeigeViewModelTests.TestSprungdatenUmordnenUndLeeren;
+var
+  daten: TPersonenSprungdaten;
+  nummer: Integer;
+begin
+  daten := TPersonenSprungdaten.Create;
+  try
+    daten.Setze(0, 12);
+    daten.Setze(1, 0);
+    daten.Setze(2, 34);
+    Check(daten.Verschiebe(0, 2));
+    Check(not daten.Nummer(0, nummer));
+    Check(daten.Nummer(1, nummer));
+    CheckEquals(34, nummer);
+    Check(daten.Nummer(2, nummer));
+    CheckEquals(12, nummer);
+    Check(daten.Verschiebe(2, 0));
+    Check(daten.Nummer(0, nummer));
+    CheckEquals(12, nummer);
+    Check(not daten.Verschiebe(-1, 0));
+    Check(not daten.Nummer(3, nummer));
+    daten.Leeren;
+    Check(not daten.Nummer(0, nummer));
+  finally
+    daten.Free;
+  end;
+end;
 
 procedure TAnzeigeViewModelTests.TestPersonAusgewaehltNull;
 begin

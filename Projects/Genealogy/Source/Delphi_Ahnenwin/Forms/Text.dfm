@@ -6,7 +6,7 @@ object TextFrame: TTextFrame
   TabOrder = 0
   object dscKommentar: TDataSource
   end
-  object dbmKommentar: TDBMemo
+  object dbmKommentar: TPersonenKommentarMemo
     Left = 48
     Top = 40
     Width = 617

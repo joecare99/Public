@@ -545,10 +545,10 @@ begin
   if ARecord^.nSize < SizeOf(TextRecord) then
     raise EPDF.Create('Invalid EMF text record.');
   Move(ARecord^, TextRecord, SizeOf(TextRecord));
-  if (TextRecord.Options and ETO_GLYPH_INDEX) <> 0 then
-    raise EPDF.Create('Glyph-indexed EMF text is not supported.');
   if TextRecord.CharCount = 0 then
     Exit;
+  if (TextRecord.Options and ETO_GLYPH_INDEX) <> 0 then
+    raise EPDF.Create('Glyph-indexed EMF text is not supported.');
   if TextRecord.CharCount > 32767 then
     raise EPDF.Create('EMF text record exceeds the supported length.');
   if (TextRecord.OffsetString < SizeOf(TextRecord)) or

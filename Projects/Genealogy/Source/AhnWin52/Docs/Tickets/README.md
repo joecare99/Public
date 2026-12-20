@@ -74,6 +74,7 @@ or genealogy records in tickets.
 | [AW52-0040](AW52-0040.md) | Route tenant lifecycle and tab data through the data module | P0 | In Progress |
 | [AW52-0041](AW52-0041.md) | Map the marriage-edit write capability | P2 | In Progress |
 | [AW52-0042](AW52-0042.md) | Define DataModule-owned global-list rename and merge | P2 | Blocked |
+| [AW52-0044](AW52-0044.md) | Provide DataModule-owned place suggestion snapshots | P1 | Blocked |
 
 Tickets 0001/0002 remain in Review pending independent acceptance. Tickets
 0020–0023 are bounded evidence slices that do not alter parent safety gates;

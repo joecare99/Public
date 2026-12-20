@@ -23,22 +23,91 @@ type
     procedure TestUnbekannterOrtLiefertKeineNamen;
     procedure TestVorfahrenlisteMitElternUndGrossvater;
     procedure TestNachfahrengrafikenMitZweiPartnerschaften;
+    procedure TestFamiliengrafikOeffnetVorschau;
+    procedure TestFamiliengrafikVerlaengernLoeschtAlteZeichnung;
+    procedure TestFokoErstellenOeffnetBearbeitung;
     procedure TestNachfahrenlisteMitKindern;
+    procedure TestRegisterOeffnenGemeinsameVorschau;
+    procedure TestOFBDruckmenueOeffnetGemeinsameVorschau;
+  end;
+
+  TQuellenverwaltungTests = class(TTestCase)
+  published
+    procedure TestQuellenverwaltungSpeichernAbbrechenUndUmbenennen;
   end;
 
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, Controls, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, DBCtrls, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
-  AHNListenParameter, AHNZentralerBericht, AHNGedcomSchreiben, AHNGlobals,
-  AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNNamensliste,
-  AHNBerufsliste, AHNHofnamenliste;
+  AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
+  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
+  AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
+  AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
+  AHNVirtuelleFelder;
 
 type
+  TQuellenDialogAutomation = class(TComponent)
+  public
+    Timer: TTimer;
+    Gesehen: Boolean;
+    Fehler: string;
+    constructor Create(AOwner: TComponent); override;
+    procedure Fertig(Sender: TObject);
+    procedure FehlerNachPost(DataSet: TDataSet);
+  end;
+
+  TTestSpeicherDialog = class(TSaveDialog)
+    function Execute(ParentWnd: HWND): Boolean; override;
+  end;
+
   TAusgabeTabellenSperre = class
     Anzahl: Integer;
     procedure VorOeffnen(DataSet: TDataSet);
+  end;
+
+  TRegisterAutomation = class(TComponent)
+  public
+    Timer: TTimer;
+    Titel, Zeilen, Modus: string;
+    Spalten: Integer;
+    procedure Schliessen(Sender: TObject);
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+  TOFBMenuAutomation = class(TComponent)
+  private
+    FParameterBearbeitet: Boolean;
+    FTitelBearbeitet: Boolean;
+    FTicks: Integer;
+    procedure Timer(Sender: TObject);
+  public
+    TimerKomponente: TTimer;
+    Abbrechen: Boolean;
+    TimerAufrufe, ParameterDialoge, TitelDialoge: Integer;
+    VorschauGesehen: Boolean;
+    AusgewaehlterName, Wunschname, Titel, Untertitel, Zeilen, Frage, Fehler: string;
+    PersonenfelderPruefen: Boolean;
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+  TGrafikVorschauAutomation = class(TComponent)
+  public
+    Timer: TTimer;
+    Fehler, PDFText: string;
+    Gesehen: Boolean;
+    constructor Create(AOwner: TComponent); override;
+    procedure Exportieren(Sender: TObject);
+  end;
+
+  TFokoAutomation = class(TComponent)
+  public
+    Timer: TTimer;
+    Gesehen, ArbeitstabelleOffen: Boolean;
+    Anzahl: Integer;
+    constructor Create(AOwner: TComponent); override;
+    procedure Schliessen(Sender: TObject);
   end;
 
   TAncestorDialogAutomation = class(TComponent)
@@ -69,9 +138,434 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
+constructor TQuellenDialogAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Timer := TTimer.Create(Self);
+  Timer.Enabled := False;
+  Timer.Interval := 50;
+  Timer.OnTimer := Fertig;
+end;
+
+procedure TQuellenDialogAutomation.Fertig(Sender: TObject);
+begin
+  if not Form30.Visible then Exit;
+  Timer.Enabled := False;
+  Gesehen := True;
+  try
+    Form30.bbtFertig.Click;
+  except
+    on E: Exception do
+    begin
+      Fehler := E.Message;
+      Form30.Close;
+    end;
+  end;
+end;
+
+procedure TQuellenDialogAutomation.FehlerNachPost(DataSet: TDataSet);
+begin
+  raise Exception.Create('Testfehler nach Quellen-Post');
+end;
+
+function TTestSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
+begin
+  Result := True;
+end;
+
+constructor TFokoAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Timer := TTimer.Create(Self);
+  Timer.Enabled := False;
+  Timer.Interval := 50;
+  Timer.OnTimer := Schliessen;
+end;
+
+procedure TFokoAutomation.Schliessen(Sender: TObject);
+begin
+  if not Form21.Visible then Exit;
+  Timer.Enabled := False;
+  Gesehen := True;
+  ArbeitstabelleOffen := DataModule2.tblFokoHofdaten.Active;
+  Anzahl := DataModule2.tblFokoMitglieder.RecordCount;
+  Form21.ModalResult := mrCancel;
+end;
+
 procedure TAusgabeTabellenSperre.VorOeffnen(DataSet: TDataSet);
 begin
   Inc(Anzahl);
+end;
+
+constructor TGrafikVorschauAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Timer := TTimer.Create(Self);
+  Timer.Enabled := False;
+  Timer.Interval := 50;
+  Timer.OnTimer := Exportieren;
+end;
+
+procedure TGrafikVorschauAutomation.Exportieren(Sender: TObject);
+var
+  Pfad: string;
+  Daten: TStringList;
+begin
+  if not DruckvorschauForm.Visible then Exit;
+  Timer.Enabled := False;
+  Gesehen := True;
+  Pfad := IncludeTrailingPathDelimiter(TempDatenPfad) + 'grafik-vorschau-test.pdf';
+  Daten := TStringList.Create;
+  try
+    try
+      DruckvorschauForm.ExportiereFamilienblattPDF(Pfad);
+      Daten.LoadFromFile(Pfad);
+      PDFText := Daten.Text;
+    except
+      on E: Exception do Fehler := E.ClassName + ': ' + E.Message;
+    end;
+  finally
+    Daten.Free;
+    if FileExists(Pfad) then DeleteFile(Pfad);
+    DruckvorschauForm.Close;
+  end;
+end;
+
+function GrafikPDFUeberHandler(APDFTaste: Boolean;
+  AFamilie: Boolean = False): string;
+var
+  Automation: TGrafikVorschauAutomation;
+  AlterModus: string;
+  AlterCanvas: TCanvas;
+begin
+  Automation := TGrafikVorschauAutomation.Create(nil);
+  AlterModus := gModus;
+  if AFamilie then AlterCanvas := gObjWert11
+  else AlterCanvas := gObjTextWert13;
+  try
+    Automation.Timer.Enabled := True;
+    if AFamilie then Form11.sbtDruckenClick(nil)
+    else if APDFTaste then Form13.sbtPDFClick(nil)
+    else Form13.sbtBoxWenigerClick(nil);
+    if not Automation.Gesehen then
+      raise Exception.Create('Grafikvorschau wurde nicht angezeigt.');
+    if Automation.Fehler <> '' then
+      raise Exception.Create(Automation.Fehler);
+    if (gModus <> AlterModus) or
+      (AFamilie and (gObjWert11 <> AlterCanvas)) or
+      (not AFamilie and (gObjTextWert13 <> AlterCanvas)) then
+      raise Exception.Create('Grafikzustand wurde nicht wiederhergestellt.');
+    Result := Automation.PDFText;
+  finally
+    Automation.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestFamiliengrafikOeffnetVorschau;
+var
+  AlteNummer: Integer;
+  AlterIndex, PDFText, Personenname: string;
+begin
+  CheckEquals('', SetupFehler);
+  AlteNummer := DataModule2.tblPersonenNummer.AsInteger;
+  AlterIndex := DataModule2.tblPersonen.IndexName;
+  try
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.First;
+    while not DataModule2.tblPersonen.Eof and
+      (Trim(DataModule2.tblPersonenGebjahr.AsString) = '') do
+      DataModule2.tblPersonen.Next;
+    Check(not DataModule2.tblPersonen.Eof,
+      'Fixture benoetigt eine Person mit Geburtsjahr');
+    Personenname := DataModule2.tblPersonenName.AsString;
+    Form1.anzeigen;
+    PDFText := GrafikPDFUeberHandler(False, True);
+    Check(Pos('Familien-Grafik', PDFText) > 0, 'Grafiktitel im PDF');
+    Check(Pos(Personenname, PDFText) > 0, 'Person in der Familiengrafik');
+  finally
+    DataModule2.tblPersonen.IndexName := '';
+    if AlteNummer > 0 then DataModule2.tblPersonen.FindKey([AlteNummer]);
+    DataModule2.tblPersonen.IndexName := AlterIndex;
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TGoldenTests.TestFamiliengrafikVerlaengernLoeschtAlteZeichnung;
+var
+  AlteNummer, AlterZaehler: Integer;
+  AlterIndex: string;
+  AlterCanvas: TCanvas;
+begin
+  CheckEquals('', SetupFehler);
+  AlteNummer := DataModule2.tblPersonenNummer.AsInteger;
+  AlterIndex := DataModule2.tblPersonen.IndexName;
+  AlterZaehler := gIntWert112;
+  AlterCanvas := gObjWert11;
+  try
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.First;
+    while not DataModule2.tblPersonen.Eof and
+      (Trim(DataModule2.tblPersonenGebjahr.AsString) = '') do
+      DataModule2.tblPersonen.Next;
+    Check(not DataModule2.tblPersonen.Eof);
+    Form1.anzeigen;
+    Form11.Show;
+    Application.ProcessMessages;
+    Form11.pntGrafik.Canvas.Pixels[2, 2] := clLime;
+    CheckEquals(Integer(ColorToRGB(clLime)),
+      Integer(Form11.pntGrafik.Canvas.Pixels[2, 2]), 'Testpixel gesetzt');
+    Form11.btnJahreVerlaengernClick(nil);
+    Application.ProcessMessages;
+    CheckEquals(Integer(ColorToRGB(Form11.pntGrafik.Color)),
+      Integer(Form11.pntGrafik.Canvas.Pixels[2, 2]),
+      'Alte Zeichnung vor dem Neuzeichnen loeschen');
+  finally
+    Form11.Hide;
+    gObjWert11 := AlterCanvas;
+    gIntWert112 := AlterZaehler;
+    DataModule2.tblPersonen.IndexName := '';
+    if AlteNummer > 0 then DataModule2.tblPersonen.FindKey([AlteNummer]);
+    DataModule2.tblPersonen.IndexName := AlterIndex;
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TGoldenTests.TestFokoErstellenOeffnetBearbeitung;
+var
+  Pfad, AlterMitgliederPfad, AlterHofdatenPfad: string;
+  MitgliederOffen, HofdatenOffen: Boolean;
+  Suche: TSearchRec;
+  Automation: TFokoAutomation;
+
+  procedure KopiereFamilie(const Muster: string);
+  begin
+    if FindFirst(FixturePfad + Muster, faAnyFile, Suche) = 0 then
+    try
+      repeat
+        if (Suche.Attr and faDirectory) = 0 then
+          Check(DateiKopieren(FixturePfad + Suche.Name, Pfad + Suche.Name),
+            'FOKO-Testdatei kopieren');
+      until FindNext(Suche) <> 0;
+    finally
+      FindClose(Suche);
+    end;
+  end;
+
+begin
+  CheckEquals('', SetupFehler);
+  Pfad := TempDatenPfad + 'f\';
+  Check(not DirectoryExists(Pfad), 'Testverzeichnis darf nicht existieren');
+  Check(ForceDirectories(Pfad));
+  AlterMitgliederPfad := DataModule2.tblFokoMitglieder.DatabaseName;
+  AlterHofdatenPfad := DataModule2.tblFokoHofdaten.DatabaseName;
+  MitgliederOffen := DataModule2.tblFokoMitglieder.Active;
+  HofdatenOffen := DataModule2.tblFokoHofdaten.Active;
+  Automation := TFokoAutomation.Create(nil);
+  try
+    KopiereFamilie('FOKO.*');
+    KopiereFamilie('FKHF.*');
+    DataModule2.tblFokoMitglieder.Close;
+    DataModule2.tblFokoHofdaten.Close;
+    DataModule2.tblFokoMitglieder.DatabaseName := Pfad;
+    DataModule2.tblFokoHofdaten.DatabaseName := Pfad;
+    Automation.Timer.Enabled := True;
+    Form20.bbtFertigClick(nil);
+    Check(Automation.Gesehen, 'FOKO-Bearbeitung wurde geoeffnet');
+    Check(Automation.ArbeitstabelleOffen, 'Arbeitstabelle bleibt benutzbar');
+    Check(Automation.Anzahl > 0, 'FOKO-Eintraege wurden erstellt');
+  finally
+    Automation.Free;
+    DataModule2.tblFokoMitglieder.Close;
+    DataModule2.tblFokoHofdaten.Close;
+    DataModule2.tblFokoMitglieder.DatabaseName := AlterMitgliederPfad;
+    DataModule2.tblFokoHofdaten.DatabaseName := AlterHofdatenPfad;
+    if MitgliederOffen then DataModule2.tblFokoMitglieder.Open;
+    if HofdatenOffen then DataModule2.tblFokoHofdaten.Open;
+    if FindFirst(Pfad + '*', faAnyFile, Suche) = 0 then
+    try
+      repeat
+        if (Suche.Attr and faDirectory) = 0 then
+          DeleteFile(Pfad + Suche.Name);
+      until FindNext(Suche) <> 0;
+    finally
+      FindClose(Suche);
+    end;
+    RemoveDir(Pfad);
+  end;
+end;
+
+constructor TRegisterAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Timer := TTimer.Create(Self);
+  Timer.Enabled := False;
+  Timer.Interval := 50;
+  Timer.OnTimer := Schliessen;
+end;
+
+procedure TRegisterAutomation.Schliessen(Sender: TObject);
+begin
+  if DruckvorschauForm.Visible then
+  begin
+    Timer.Enabled := False;
+    Titel := DruckvorschauForm.ListenTitel;
+    Zeilen := DruckvorschauForm.ListenZeilen.Text;
+    Spalten := DruckvorschauForm.ListenSpalten;
+    Modus := gModus;
+    DruckvorschauForm.Close;
+  end;
+end;
+
+constructor TOFBMenuAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TimerKomponente := TTimer.Create(Self);
+  TimerKomponente.Enabled := False;
+  TimerKomponente.Interval := 50;
+  TimerKomponente.OnTimer := Timer;
+end;
+
+procedure TOFBMenuAutomation.Timer(Sender: TObject);
+var
+  i, j: Integer;
+  fenster: TCustomForm;
+begin
+  Inc(TimerAufrufe);
+  Inc(FTicks);
+  if Form24.Visible and not FParameterBearbeitet then
+  begin
+    FParameterBearbeitet := True;
+    Inc(ParameterDialoge);
+    if Abbrechen then
+    begin
+      Form24.sbtAbbruchClick(nil);
+      TimerKomponente.Enabled := False;
+      Exit;
+    end;
+    if Form24.lstWert1.Items.Count = 0 then
+    begin
+      Fehler := 'Das OFB-Parameterfenster enthaelt keine Namen.';
+      Form24.sbtAbbruchClick(nil);
+      TimerKomponente.Enabled := False;
+      Exit;
+    end;
+    if Wunschname <> '' then
+      Form24.lstWert1.ItemIndex := Form24.lstWert1.Items.IndexOf(Wunschname)
+    else
+      Form24.lstWert1.ItemIndex := 0;
+    if Form24.lstWert1.ItemIndex < 0 then
+    begin
+      Fehler := 'Der Testname fehlt im OFB-Parameterfenster.';
+      Form24.sbtAbbruchClick(nil);
+      TimerKomponente.Enabled := False;
+      Exit;
+    end;
+    AusgewaehlterName := Form24.lstWert1.Items[Form24.lstWert1.ItemIndex];
+    if PersonenfelderPruefen then
+    begin
+      Form24.chkText.Checked := True;
+      Form24.chkUID.Checked := True;
+      Form24.chkLetzteAenderung.Checked := True;
+      Form24.chkAuchEinzelpersonen.Checked := True;
+    end;
+    Form24.lstWert1DblClick(nil);
+    Form24.sbtOFBDruckClick(nil);
+    Exit;
+  end;
+
+  if not Abbrechen and not FTitelBearbeitet then
+    for i := 0 to Screen.FormCount - 1 do
+    begin
+      fenster := Screen.Forms[i];
+      if (fenster <> Form24) and fenster.Visible and
+        (fenster.Caption = 'OFB') then
+      begin
+        for j := 0 to fenster.ComponentCount - 1 do
+          if (fenster.Components[j] is TLabel) and
+            (Pos('berschrift', TLabel(fenster.Components[j]).Caption) > 0) then
+            Frage := TLabel(fenster.Components[j]).Caption;
+        for j := 0 to fenster.ComponentCount - 1 do
+          if fenster.Components[j] is TEdit then
+          begin
+            FTitelBearbeitet := True;
+            Inc(TitelDialoge);
+            TEdit(fenster.Components[j]).Text := 'Golden OFB';
+            fenster.ModalResult := mrOk;
+            Exit;
+          end;
+      end;
+    end;
+
+  if DruckvorschauForm.Visible then
+  begin
+    VorschauGesehen := True;
+    Titel := DruckvorschauForm.ListenTitel;
+    Untertitel := DruckvorschauForm.ListenUntertitel;
+    Zeilen := DruckvorschauForm.ListenZeilen.Text;
+    TimerKomponente.Enabled := False;
+    DruckvorschauForm.Close;
+    Exit;
+  end;
+
+  if FTicks > 200 then
+  begin
+    Fehler := 'Der OFB-Menuepfad erreichte die gemeinsame Vorschau nicht.';
+    if Form24.Visible then
+      Form24.sbtAbbruchClick(nil);
+    for i := 0 to Screen.FormCount - 1 do
+      if Screen.Forms[i].Visible and
+        (Screen.Forms[i].Caption = 'OFB') then
+        Screen.Forms[i].ModalResult := mrCancel;
+    if DruckvorschauForm.Visible then
+      DruckvorschauForm.Close;
+    TimerKomponente.Enabled := False;
+  end;
+end;
+
+procedure TGoldenTests.TestRegisterOeffnenGemeinsameVorschau;
+var
+  Automation: TRegisterAutomation;
+  AlteNamen, AlteOrte: TStringList;
+  AlterModus, AlterBezug: string;
+begin
+  CheckEquals('', SetupFehler);
+  AlteNamen := gStrWert162;
+  AlteOrte := gStrWert163;
+  AlterModus := gModus;
+  AlterBezug := gStrWert16;
+  Automation := TRegisterAutomation.Create(nil);
+  try
+    gModus := 'Vorf';
+    gStrWert162 := TStringList.Create;
+    gStrWert162.Add('Muster'#15'1');
+    gStrWert162.Add('Muster'#15'2');
+    gStrWert162.Add('NN'#15'3');
+    Automation.Timer.Enabled := True;
+    Form3.NList;
+    CheckEquals('Namens-Register', Automation.Titel);
+    Check(Pos('Muster  1, 2', Automation.Zeilen) > 0);
+    Check(Pos('NN', Automation.Zeilen) = 0);
+    CheckEquals(2, Automation.Spalten);
+    CheckEquals('Register', Automation.Modus);
+    CheckEquals('Vorf', gModus);
+
+    Automation.Titel := '';
+    gStrWert163 := TStringList.Create;
+    gStrWert163.Add('Ort'#15'4');
+    gStrWert163.Add('Ort'#15'5');
+    Automation.Timer.Enabled := True;
+    Form3.OList;
+    CheckEquals('Orts-Register', Automation.Titel);
+    Check(Pos('Ort  4, 5', Automation.Zeilen) > 0);
+    CheckEquals(2, Automation.Spalten);
+    CheckEquals('Vorf', gModus);
+  finally
+    Automation.Free;
+    gStrWert162 := AlteNamen;
+    gStrWert163 := AlteOrte;
+    gModus := AlterModus;
+    gStrWert16 := AlterBezug;
+  end;
 end;
 
 function EigenesMeldungsfenster: HWND;
@@ -168,7 +662,7 @@ begin
     Exit;
   end;
 
-  if (Form16 = nil) or not Form16.Visible then
+  if (DruckvorschauForm = nil) or not DruckvorschauForm.Visible then
   begin
     dialogFenster := EigenesMeldungsfenster;
     if dialogFenster <> 0 then
@@ -283,6 +777,7 @@ var
   altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
+  alterSpeicherDialog, testSpeicherDialog: TSaveDialog;
   namen, manifestVorher, manifestNachher: TStringList;
   alteNamen, alteOrte: TStringList;
   tabellen: array of TTable;
@@ -366,7 +861,10 @@ begin
         DataModule2.tblPersonen7Gebjahr.AsString := '1890';
         DataModule2.tblPersonen7Beruf.AsString := 'Testberuf';
         DataModule2.tblPersonen7IDNR.AsString := 'T-1';
-        DataModule2.tblPersonen7Kommentar.AsString := 'Ein Testkommentar';
+        DataModule2.tblPersonen7Kommentar.AsString :=
+          '!Titel: Listentitel'#13#10'!UID: listen-uid'#13#10 +
+          '!Letzte Aenderung: 2001-02-03 04:05:06'#13#10 +
+          '!GEDCOM SOURCE: listengeheim'#13#10'\!Ein Testkommentar';
         DataModule2.tblPersonen7Quelle.AsString := 'Personenquelle';
         DataModule2.tblPersonen7Hausname.AsString := 'Testhof';
       end;
@@ -417,6 +915,8 @@ begin
     Form19.chkIDs.Checked := True;
     Form19.chkDatensatzNr.Checked := True;
     Form19.chkTexte.Checked := True;
+    Form19.chkUID.Checked := True;
+    Form19.chkLetzteAenderung.Checked := True;
     Form19.chkAhnenschwund.Checked := True;
     Form19.chkQuellen.Checked := True;
     Form19.chkTrauzeugen.Checked := True;
@@ -429,67 +929,73 @@ begin
     finally
       automation.FTimer.Enabled := False;
     end;
-    Check(Form16.Visible, 'Nachfahrenliste oeffnet eine Vorschau');
+    Check(DruckvorschauForm.Visible, 'Nachfahrenliste oeffnet eine Vorschau');
+    Check(Pos('Titel: Listentitel', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('UID: listen-uid', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06',
+      DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('!Ein Testkommentar', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('listengeheim', DruckvorschauForm.ListenZeilen.Text) = 0);
     Check((gSortierteNamen = alteNamen) and (gSortierteKekZeilen = alteOrte),
       'Vorherige Registerlisten bleiben erhalten');
     CheckEquals('', DataModule2.tblPersonen5.IndexName,
       'Kinderindex wird zurueckgesetzt');
     for i := 1 to 4 do
-      Check(Pos('NachTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+      Check(Pos('NachTest' + IntToStr(i), DruckvorschauForm.ListenZeilen.Text) > 0,
         'Vorschau enthaelt Nachfahren ' + IntToStr(i));
-    Check(Pos('NachTest5', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('NachTest5', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Nicht verwandte Person fehlt');
-    Check(Pos('NachTest7', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('NachTest7', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Kind ueber den Mutterverweis wird gefunden');
-    Check(Pos('Eltern: NachTest2 / NachTest3', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Eltern: NachTest2 / NachTest3', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Eltern des Enkels sind erkennbar');
-    Check(Pos('s. III.', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('s. III.', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Doppelt erreichbare Person verweist auf ihren ersten Eintrag');
-    Check(Pos('NachTest6', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('NachTest6', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Ehepartner wird angezeigt');
-    Check(Pos('NachTest8', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('NachTest8', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Andere Beziehung bleibt ohne gewaehlte Option verborgen');
-    Check(Pos('1910', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('1910', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Ehedatum wird angezeigt');
-    Check(Pos('1890', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('1890', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Geburtsjahr wird angezeigt');
-    Check(Pos('Testberuf', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Testberuf', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Beruf');
-    Check(Pos('[ID: T-1]', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('[ID: T-1]', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: ID');
-    Check(Pos('[DS: 930001]', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('[DS: 930001]', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Datensatznummer');
-    Check(Pos('Ein Testkommentar', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Ein Testkommentar', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Personentext');
-    Check(Pos('Personenquelle', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Personenquelle', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Personenquelle');
-    Check(Pos('Ehequelle', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Ehequelle', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Ehequelle');
-    Check(Pos('Testzeuge', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Testzeuge', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Trauzeuge');
-    Check(Pos('Testhof', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('Testhof', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: Hofname');
     AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'liste.txt');
     Rewrite(ausgabeText);
     try
-      Form16.SchreibeListenZeilen(ausgabeText, '');
+      DruckvorschauForm.SchreibeListenZeilen(ausgabeText, '');
     finally
       CloseFile(ausgabeText);
     end;
     exportText := TStringList.Create;
     try
       exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'liste.txt');
-      CheckEquals(Form16.ListenZeilen.Text, exportText.Text,
+      CheckEquals(DruckvorschauForm.ListenZeilen.Text, exportText.Text,
         'Textexport nutzt die dargestellten Speicherzeilen');
     finally
       exportText.Free;
       DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'liste.txt'));
     end;
-    Form16.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf');
+    DruckvorschauForm.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf');
     Check(FileExists(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf'),
       'PDF-Export mit geschlossenen Arbeitstabellen');
     DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'liste.pdf'));
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     Form19.chkNichtehelich.Checked := True;
     Form19.edtGenerationen.Text := '2';
@@ -499,14 +1005,14 @@ begin
     finally
       automation.FTimer.Enabled := False;
     end;
-    Check(Form16.Visible, 'Wiederholung oeffnet eine neue Vorschau');
-    Check(Pos('NachTest8', Form16.ListenZeilen.Text) > 0,
+    Check(DruckvorschauForm.Visible, 'Wiederholung oeffnet eine neue Vorschau');
+    Check(Pos('NachTest8', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Gewaehlt: andere Beziehung');
-    Check(Pos('NachTest4', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('NachTest4', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Enkel ausserhalb der Generationsgrenze');
-    Check(Pos('NachTest7', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('NachTest7', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Weiterer Enkel ausserhalb der Generationsgrenze');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     DataModule2.tblPersonen6.Filtered := False;
     DataModule2.tblPersonen6.Filter := 'Nummer > 0';
@@ -519,15 +1025,15 @@ begin
     finally
       automation.FTimer.Enabled := False;
     end;
-    Check(Form16.Visible, 'Jahresfilter oeffnet eine Vorschau');
-    Check(Pos('NachTest2', Form16.ListenZeilen.Text) > 0,
+    Check(DruckvorschauForm.Visible, 'Jahresfilter oeffnet eine Vorschau');
+    Check(Pos('NachTest2', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Person vor dem Jahresfilter bleibt enthalten');
-    Check(Pos('NachTest4', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('NachTest4', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Person nach dem Jahresfilter wird ausgelassen');
     Check(DataModule2.tblPersonen6.Filtered and
       (DataModule2.tblPersonen6.Filter = 'Nummer > 0'),
       'Vorheriger Filter wird wiederhergestellt');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     Form19.edtGenerationen.Text := '0';
     automation.FMeldung := '';
@@ -539,7 +1045,7 @@ begin
     end;
     CheckEquals('Bitte eine positive Generationenzahl eingeben.',
       automation.FMeldung);
-    Check(not Form16.Visible, 'Ungueltige Generation oeffnet keine Vorschau');
+    Check(not DruckvorschauForm.Visible, 'Ungueltige Generation oeffnet keine Vorschau');
 
     gJahresFilter := 0;
     Form19.edtGenerationen.Text := '2';
@@ -550,10 +1056,89 @@ begin
     finally
       automation.FTimer.Enabled := False;
     end;
-    Check(Form16.Visible, 'Alphabetische Zusatzliste oeffnet die Vorschau');
-    Check(Pos('Alphabetische Liste:', Form16.ListenZeilen.Text) > 0,
+    Check(DruckvorschauForm.Visible, 'Alphabetische Zusatzliste oeffnet die Vorschau');
+    Check(Pos('Alphabetische Liste:', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Alphabetische Zusatzliste wird angehaengt');
-    Form16.Close;
+    DruckvorschauForm.Close;
+
+    DataModule2.tblAusgabeZeilen.BeforeOpen := altVorOeffnen;
+    DataModule2.tblWeiterePersonen.BeforeOpen := altWeitereOeffnen;
+    DataModule2.tblNummernZusaetze.BeforeOpen := altNummernOeffnen;
+    Form19.cmbListenart.ItemIndex := 1;
+    Form19.edtGenerationen.Text := '3';
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(DruckvorschauForm.Visible, 'Stammliste oeffnet eine Vorschau');
+    Check(Pos('NachTest1', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Stammliste enthaelt die Startperson');
+    Check(Pos('NachTest2', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Stammliste enthaelt das Kind');
+    Check(Pos('NachTest7', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Stammliste enthaelt den Enkel');
+    Check(Pos('NachTest5', DruckvorschauForm.ListenZeilen.Text) = 0,
+      'Stammliste enthaelt keine fremde Person');
+    DruckvorschauForm.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'stamm.pdf');
+    exportText := TStringList.Create;
+    try
+      exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'stamm.pdf');
+      Check(Pos('NachTest2', exportText.Text) > 0, 'Kind ist im PDF');
+    finally
+      exportText.Free;
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'stamm.pdf'));
+    end;
+    Check((gSortierteNamen = alteNamen) and (gSortierteKekZeilen = alteOrte),
+      'Stammliste stellt bestehende Registerlisten wieder her');
+    DataModule2.tblAusgabeZeilen.Close;
+    DataModule2.tblAusgabeZeilen.EmptyTable;
+    alterSpeicherDialog := DruckvorschauForm.dlgWert12;
+    testSpeicherDialog := TTestSpeicherDialog.Create(nil);
+    try
+      testSpeicherDialog.FileName := IncludeTrailingPathDelimiter(pfad) + 'stamm.txt';
+      DruckvorschauForm.dlgWert12 := testSpeicherDialog;
+      DruckvorschauForm.Speichernunter1Click;
+      exportText := TStringList.Create;
+      try
+        exportText.LoadFromFile(testSpeicherDialog.FileName);
+        Check(Pos('NachTest2', exportText.Text) > 0,
+          'TXT verwendet den Snapshot statt der geleerten Arbeitstabelle');
+      finally
+        exportText.Free;
+        DeleteFile(PChar(testSpeicherDialog.FileName));
+      end;
+    finally
+      DruckvorschauForm.dlgWert12 := alterSpeicherDialog;
+      testSpeicherDialog.Free;
+    end;
+    DruckvorschauForm.Close;
+    gJahresFilter := 1900;
+    automation.FTimer.Enabled := True;
+    try
+      Form19.bbtFertigClick(nil);
+    finally
+      automation.FTimer.Enabled := False;
+    end;
+    Check(DruckvorschauForm.Visible, 'Stammliste mit Jahresfilter ist sichtbar');
+    Check(Pos('NachTest2', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Person vor dem Jahresfilter bleibt in der Stammliste');
+    Check(Pos('NachTest7', DruckvorschauForm.ListenZeilen.Text) = 0,
+      'Person nach dem Jahresfilter fehlt in der Stammliste');
+    DruckvorschauForm.Close;
+    gJahresFilter := 0;
+    DataModule2.tblAusgabeZeilen.Close;
+    DataModule2.tblWeiterePersonen.Close;
+    DataModule2.tblNummernZusaetze.Close;
+    for i := 0 to namen.Count - 1 do
+      if SameText(ChangeFileExt(namen[i], ''), 'OUTP') then
+        Check(CopyFile(PChar(IncludeTrailingPathDelimiter(pfad) + namen[i]),
+          PChar(IncludeTrailingPathDelimiter(TempDatenPfad) + namen[i]), False),
+          'OUTP-Sicherung wiederherstellen: ' + namen[i]);
+    DataModule2.tblAusgabeZeilen.BeforeOpen := ausgabeSperre.VorOeffnen;
+    DataModule2.tblWeiterePersonen.BeforeOpen := ausgabeSperre.VorOeffnen;
+    DataModule2.tblNummernZusaetze.BeforeOpen := ausgabeSperre.VorOeffnen;
 
     DataModule2.tblPersonen6.Filtered := False;
     DataModule2.tblPersonen6.Filter := alterPersonenfilter;
@@ -572,10 +1157,10 @@ begin
     end;
     Form19 := nil;
     Check(menueAutomation.FParameterErledigt, 'Echter Parameterdialog bestaetigt');
-    Check(Form16.Visible, 'Echter Menueweg oeffnet die Vorschau');
-    Check(Pos('NachTest4', Form16.ListenZeilen.Text) > 0,
+    Check(DruckvorschauForm.Visible, 'Echter Menueweg oeffnet die Vorschau');
+    Check(Pos('NachTest4', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Echter Menueweg enthaelt einen Enkel');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     DataModule2.tblPersonen7.IndexName := '';
     Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
@@ -593,36 +1178,36 @@ begin
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
     Form1.anzeigen;
     Form1.geschachtelt1Click(nil);
-    Check(Form16.Visible, 'Geschachtelte Nachfahren oeffnen die Vorschau');
-    Check(Pos('NACHTEST1', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(DruckvorschauForm.Visible, 'Geschachtelte Nachfahren oeffnen die Vorschau');
+    Check(Pos('NACHTEST1', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Geschachtelte Vorschau enthaelt die Startperson');
-    Check(Pos('NACHTEST6', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(Pos('NACHTEST6', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Geschachtelte Vorschau enthaelt den Partner');
-    Check(Pos('NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(Pos('NACHTEST2', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Geschachtelte Vorschau enthaelt ein Kind');
-    Check(Pos('NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(Pos('NACHTEST7', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Geschachtelte Vorschau enthaelt ein Enkelkind');
-    Check(Pos('- -     NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(Pos('- -     NACHTEST2', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Kind ist auf der ersten Ebene eingerueckt');
-    Check(Pos('- - -       NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(Pos('- - -       NACHTEST7', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Enkel ist auf der zweiten Ebene eingerueckt');
-    Check(Pos('NACHTEST5', UpperCase(Form16.ListenZeilen.Text)) = 0,
+    Check(Pos('NACHTEST5', UpperCase(DruckvorschauForm.ListenZeilen.Text)) = 0,
       'Geschachtelte Vorschau enthaelt keine fremde Person');
-    Form16.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf');
+    DruckvorschauForm.ExportiereFamilienblattPDF(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf');
     Check(FileExists(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf'),
       'PDF der geschachtelten Vorschau');
     DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'geschachtelt.pdf'));
-    Form16.Close;
+    DruckvorschauForm.Close;
     DataModule2.tblPersonen6.Filter := 'Nummer > 0';
     DataModule2.tblPersonen6.Filtered := True;
     DataModule2.tblPersonen7.Filter := 'Nummer > 0';
     DataModule2.tblPersonen7.Filtered := True;
     gJahresFilter := 1900;
     Form1.geschachtelt1Click(nil);
-    Check(Form16.Visible, 'Geschachtelte Vorschau mit Jahresfilter');
-    Check(Pos('NACHTEST2', UpperCase(Form16.ListenZeilen.Text)) > 0,
+    Check(DruckvorschauForm.Visible, 'Geschachtelte Vorschau mit Jahresfilter');
+    Check(Pos('NACHTEST2', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Kind vor dem Jahresfilter bleibt enthalten');
-    Check(Pos('NACHTEST7', UpperCase(Form16.ListenZeilen.Text)) = 0,
+    Check(Pos('NACHTEST7', UpperCase(DruckvorschauForm.ListenZeilen.Text)) = 0,
       'Enkel nach dem Jahresfilter wird ausgelassen');
     Check(DataModule2.tblPersonen6.Filtered and
       (DataModule2.tblPersonen6.Filter = 'Nummer > 0') and
@@ -641,7 +1226,7 @@ begin
         Check(DateienGleich(IncludeTrailingPathDelimiter(pfad) + namen[i],
           IncludeTrailingPathDelimiter(TempDatenPfad) + namen[i], j),
           'OUTP-Datei bleibt unveraendert: ' + namen[i]);
-    Form16.Close;
+    DruckvorschauForm.Close;
     gJahresFilter := 0;
     DataModule2.tblPersonen7.IndexName := '';
     for i := 1 to 8 do
@@ -841,7 +1426,7 @@ begin
   finally
     automation.FTimer.Enabled := False;
     menueAutomation.FTimer.Enabled := False;
-    if Form16.Visible then Form16.Close;
+    if DruckvorschauForm.Visible then DruckvorschauForm.Close;
     DataModule2.tblAusgabeZeilen.BeforeOpen := altVorOeffnen;
     DataModule2.tblWeiterePersonen.BeforeOpen := altWeitereOeffnen;
     DataModule2.tblNummernZusaetze.BeforeOpen := altNummernOeffnen;
@@ -912,7 +1497,6 @@ var
   sichernErfolgreich, zustandGesichert: Boolean;
   vorfIndex, ausgabeIndex, alphabetIndex: string;
   personenIndex, ehenIndex, quellenIndex: string;
-  alteListenSpalten: Integer;
   alterModus: string;
   alteVorfahrenOption: Boolean;
   pdfStream: TFileStream;
@@ -1002,6 +1586,8 @@ var
       CheckEquals(4, gIntWert139, 'Vier vorhandene Generationen');
       CheckEquals(4, gChartRasterA[1][1], 'Startperson in der vierten Zeile');
       CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation in der ersten Zeile');
+      Check(Pos('%PDF-', GrafikPDFUeberHandler(True)) > 0,
+        'Vertikale Vorfahrengrafik als PDF');
       Form13.Vr2;
       CheckEquals(4, gChartRasterA[1][1], 'Zeichenaufbereitung behaelt den vertikalen Offset');
       CheckEquals(1, gChartRasterA[8][1], 'Oberste Generation bleibt oben');
@@ -1109,6 +1695,8 @@ var
       end;
       CheckEquals(2, gIntWert139, 'Horizontale Grafik begrenzt die Generationen');
       CheckEquals(0, gChartRasterA[4][2], 'Horizontale Grafik ohne Grosseltern');
+      Check(Pos('%PDF-', GrafikPDFUeberHandler(False)) > 0,
+        'Horizontale Vorfahrengrafik als PDF');
       Form13.vr1;
       CheckEquals(3, gChartRasterA[1][0], 'Proband steht links');
       CheckEquals(4, gChartRasterA[2][0], 'Eltern stehen rechts vom Probanden');
@@ -1395,7 +1983,6 @@ begin
   personenIndex := '';
   ehenIndex := '';
   quellenIndex := '';
-  alteListenSpalten := 1;
   alterModus := '';
   altePersonNummer := 0;
   alterJahresfilter := 0;
@@ -1420,7 +2007,6 @@ begin
     personenIndex := DataModule2.tblPersonen7.IndexName;
     ehenIndex := DataModule2.tblEhen4.IndexName;
     quellenIndex := DataModule2.tblGedcomQuellenTitel.IndexName;
-    alteListenSpalten := Form15.qrpWert1.Page.Columns;
     alterModus := gModus;
     alterJahresfilter := gJahresFilter;
     alteVorfahrenOption := Form26.radVorfahren.Checked;
@@ -1497,7 +2083,16 @@ begin
       'Ergebnis-Meldung wurde bestaetigt');
     CheckEquals('4 Generation(en) / 8 Person(en) gefunden.',
       automation.FMeldung, 'Meldung mit Eltern, Gross- und Urgrosseltern');
-    Check(Form16.Visible, 'Vorfahrenliste muss die Vorschau oeffnen');
+    Check(DruckvorschauForm.Visible, 'Vorfahrenliste muss die Vorschau oeffnen');
+    Check(DruckvorschauForm.ListenVorschauAktiv,
+      'Die Vorfahrenliste verwendet den internen Listenrenderer');
+    CheckEquals('Vorfahren von', DruckvorschauForm.ListenTitel);
+    CheckEquals(Form1.DetailsFrame.cmbWert1.Text,
+      DruckvorschauForm.ListenVorschauKopfzeile);
+    CheckEquals('Vorfahren', DruckvorschauForm.ListenKopf);
+    CheckEquals(1, DruckvorschauForm.ListenSpalten);
+    Check(DruckvorschauForm.FamilienblattSeitenzahl > 0,
+      'Der Renderer erzeugt mindestens eine Vorschauseite');
     CheckEquals(8, DataModule2.tblVorfahren.RecordCount,
       'Startperson, Eltern, Gross- und Urgrosseltern');
     DataModule2.tblVorfahren.First;
@@ -1508,15 +2103,15 @@ begin
       DataModule2.tblVorfahren.Next;
     end;
     for i := 0 to 7 do
-      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+      Check(Pos('AhnenTest' + IntToStr(i), DruckvorschauForm.ListenZeilen.Text) > 0,
         'Vorschau enthaelt Person ' + IntToStr(i));
-    Check(Pos('10 AhnenTest0', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('10 AhnenTest0', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Vorschau enthaelt die gewaehlte Kekule-Startnummer');
-    Check(Pos('40 AhnenTest3', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('40 AhnenTest3', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Vorschau enthaelt die Kekule-Nummer des Grossvaters');
-    Check(Pos('80 AhnenTest7', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('80 AhnenTest7', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Vorschau enthaelt die Kekule-Nummer des Urgrossvaters');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     automation.FParameterErledigt := False;
     automation.FMeldungenGeschlossen := 0;
@@ -1532,17 +2127,17 @@ begin
     Check(automation.MeldungenGeschlossen > 0, 'Alphabetische Ergebnismeldung');
     CheckEquals('2 Generation(en) / 3 Person(en) gefunden.',
       automation.FMeldung, 'Meldung mit Eltern');
-    Check(Form16.Visible, 'Alphabetische Vorschau muss sichtbar sein');
+    Check(DruckvorschauForm.Visible, 'Alphabetische Vorschau muss sichtbar sein');
     CheckEquals(3, DataModule2.tblVorfahren.RecordCount,
       'Zwei Generationen enthalten keinen Grossvater');
     for i := 0 to 2 do
-      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+      Check(Pos('AhnenTest' + IntToStr(i), DruckvorschauForm.ListenZeilen.Text) > 0,
         'Alphabetische Vorschau enthaelt Person ' + IntToStr(i));
-    Check(Pos('1 AhnenTest0', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('1 AhnenTest0', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Alphabetische Liste enthaelt die Kekule-Startnummer');
-    Check(Pos('AhnenTest3', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('AhnenTest3', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Grossvater ausserhalb der Generationsgrenze');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     automation.FParameterErledigt := False;
     automation.FMeldungenGeschlossen := 0;
@@ -1555,11 +2150,11 @@ begin
     automation.FTimer.Enabled := False;
     CheckEquals('1 Generation(en) / 1 Person(en) gefunden.',
       automation.FMeldung, 'Meldung fuer Person ohne Eltern');
-    Check(Form16.Visible, 'Auch die Startperson allein wird angezeigt');
+    Check(DruckvorschauForm.Visible, 'Auch die Startperson allein wird angezeigt');
     CheckEquals(1, DataModule2.tblVorfahren.RecordCount);
-    Check(Pos('AhnenTest7', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('AhnenTest7', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Vorschau enthaelt die alleinstehende Startperson');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     for i := 0 to 1 do
     begin
@@ -1581,7 +2176,7 @@ begin
       else
         CheckEquals('Bitte eine positive Generationenzahl eingeben.',
           automation.FMeldung);
-      Check(not Form16.Visible, 'Ungueltige Parameter oeffnen keine Vorschau');
+      Check(not DruckvorschauForm.Visible, 'Ungueltige Parameter oeffnen keine Vorschau');
       CheckEquals(1, DataModule2.tblVorfahren.RecordCount,
         'Ungueltige Parameter veraendern die Arbeitsliste nicht');
     end;
@@ -1589,16 +2184,16 @@ begin
     gJahresFilter := 0;
     Check(DataModule2.tblPersonen.FindKey([personen[0]]));
     Form1.allePersonen3Click(nil);
-    Check(Form16.Visible, 'Alle Spitzenahnen muessen die Vorschau oeffnen');
-    CheckEquals(4, Form16.ListenZeilen.Count, 'Vier Spitzenahnen');
+    Check(DruckvorschauForm.Visible, 'Alle Spitzenahnen muessen die Vorschau oeffnen');
+    CheckEquals(4, DruckvorschauForm.ListenZeilen.Count, 'Vier Spitzenahnen');
     for i := 4 to 7 do
-      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+      Check(Pos('AhnenTest' + IntToStr(i), DruckvorschauForm.ListenZeilen.Text) > 0,
         'Spitzenahnen enthalten Person ' + IntToStr(i));
-    Check(Pos('AhnenTest0', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('AhnenTest0', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Person mit Eltern ist kein Spitzenahn');
     pdfPfad := IncludeTrailingPathDelimiter(backupPfad) + 'spitzen.pdf';
     try
-      Form16.ExportiereFamilienblattPDF(pdfPfad);
+      DruckvorschauForm.ExportiereFamilienblattPDF(pdfPfad);
       pdfStream := TFileStream.Create(pdfPfad, fmOpenRead or fmShareDenyNone);
       try
         Check(pdfStream.Size > 5, 'PDF-Ausgabe ist nicht leer');
@@ -1613,19 +2208,19 @@ begin
       if FileExists(pdfPfad) then
         DeleteFile(PChar(pdfPfad));
     end;
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     Form1.Basisahnen1Click(nil);
-    Check(Form16.Visible, 'Basisahnen muessen die Vorschau oeffnen');
-    CheckEquals(1, Form16.ListenZeilen.Count, 'Ein synthetischer Basisahn');
+    Check(DruckvorschauForm.Visible, 'Basisahnen muessen die Vorschau oeffnen');
+    CheckEquals(1, DruckvorschauForm.ListenZeilen.Count, 'Ein synthetischer Basisahn');
     Check(Pos(IntToStr(personen[basisIndex]) + ' AhnenTest' +
-      IntToStr(basisIndex), Form16.ListenZeilen.Text) > 0,
+      IntToStr(basisIndex), DruckvorschauForm.ListenZeilen.Text) > 0,
       'Basisahn mit ausreichendem Alter und ohne Beziehung');
-    Check(Pos('(Nachfahren)', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('(Nachfahren)', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Unbekanntes Geschlecht erfindet keine Nachfahren');
-    Check(Pos('AhnenTest3', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('AhnenTest3', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Nichtnumerisches Geburtsjahr wird nicht als Alter interpretiert');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     Check(DataModule2.tblPersonen.FindKey([personen[0]]));
     Form26.radVorfahren.Checked := False;
@@ -1634,16 +2229,16 @@ begin
     spitzAutomation.FTimer.Enabled := False;
     CheckEquals(2, spitzAutomation.FEingaben, 'Beide Vorfahrendialoge');
     CheckEquals(0, spitzAutomation.FMeldungen, 'Keine unerwartete Meldung');
-    Check(Form16.Visible, 'Spitzenahnen des Probanden brauchen eine Vorschau');
-    CheckEquals(4, Form16.ListenZeilen.Count, 'Vier Probanden-Spitzenahnen');
+    Check(DruckvorschauForm.Visible, 'Spitzenahnen des Probanden brauchen eine Vorschau');
+    CheckEquals(4, DruckvorschauForm.ListenZeilen.Count, 'Vier Probanden-Spitzenahnen');
     for i := 4 to 7 do
-      Check(Pos('AhnenTest' + IntToStr(i), Form16.ListenZeilen.Text) > 0,
+      Check(Pos('AhnenTest' + IntToStr(i), DruckvorschauForm.ListenZeilen.Text) > 0,
         'Probanden-Spitzenahnen enthalten Person ' + IntToStr(i));
-    Check(Pos('AhnenTest0', Form16.ListenZeilen.Text) = 0,
+    Check(Pos('AhnenTest0', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Proband mit Eltern ist kein Spitzenahn');
-    Check(Pos('[8] AhnenTest7', Form16.ListenZeilen.Text) > 0,
+    Check(Pos('[8] AhnenTest7', DruckvorschauForm.ListenZeilen.Text) > 0,
       'Kekule-Nummer des Urgrossvaters');
-    Form16.Close;
+    DruckvorschauForm.Close;
 
     spitzAutomation.FEingaben := 0;
     spitzAutomation.FAbbrechen := True;
@@ -1651,7 +2246,7 @@ begin
     Form1.Proband1Click(nil);
     spitzAutomation.FTimer.Enabled := False;
     CheckEquals(1, spitzAutomation.FEingaben, 'Abbruch des ersten Dialogs');
-    Check(not Form16.Visible, 'Abbruch oeffnet keine Vorschau');
+    Check(not DruckvorschauForm.Visible, 'Abbruch oeffnet keine Vorschau');
     CheckEquals(8, DataModule2.tblVorfahren.RecordCount,
       'Abbruch erhaelt die vorherige Vorfahrenliste');
 
@@ -1668,7 +2263,7 @@ begin
       'Generationsgrenze umfasst nur Startperson und Eltern');
     CheckEquals(1, spitzAutomation.FMeldungen, 'Keine Spitzenahnen im Ausschnitt');
     CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
-    Check(not Form16.Visible, 'Leerer Ausschnitt oeffnet keine Vorschau');
+    Check(not DruckvorschauForm.Visible, 'Leerer Ausschnitt oeffnet keine Vorschau');
 
     Check(DataModule2.tblPersonen.FindKey([personen[basisIndex]]));
     DataModule2.tblPersonen.Edit;
@@ -1681,12 +2276,12 @@ begin
     spitzAutomation.FTimer.Enabled := False;
     CheckEquals(1, spitzAutomation.FMeldungen, 'Meldung fuer leere Liste');
     CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
-    Check(not Form16.Visible, 'Leere Liste oeffnet keine Vorschau');
+    Check(not DruckvorschauForm.Visible, 'Leere Liste oeffnet keine Vorschau');
   finally
     automation.FTimer.Enabled := False;
     spitzAutomation.FTimer.Enabled := False;
-    if Form16.Visible then
-      Form16.Close;
+    if DruckvorschauForm.Visible then
+      DruckvorschauForm.Close;
     if sichernErfolgreich then
     begin
       DataModule2.tblVorfahren.Close;
@@ -1718,7 +2313,6 @@ begin
         DataModule2.tblPersonen7.IndexName := personenIndex;
         DataModule2.tblEhen4.IndexName := ehenIndex;
         DataModule2.tblGedcomQuellenTitel.IndexName := quellenIndex;
-        Form15.qrpWert1.Page.Columns := alteListenSpalten;
         gModus := alterModus;
         gJahresFilter := alterJahresfilter;
         Form26.radVorfahren.Checked := alteVorfahrenOption;
@@ -1760,7 +2354,7 @@ var
   altSkala: Extended;
   altCanvas: TCanvas;
   arbeitsnamen, manifestVorherGrafik, manifestNachGrafik: TStringList;
-  backupPfad, unterschied: string;
+  backupPfad, unterschied, pdfInhalt: string;
   tabellen: array of TTable;
   tabellenAktiv: array of Boolean;
   anzahl, j: Integer;
@@ -1857,6 +2451,10 @@ begin
       finally
         automation.FTimer.Enabled := False;
       end;
+      pdfInhalt := GrafikPDFUeberHandler(variante = 2);
+      Check(Pos('%PDF-', pdfInhalt) > 0, 'Nachfahrengrafik als PDF');
+      Check(Pos('GrafikTest1', pdfInhalt) > 0, 'Startperson im Grafik-PDF');
+      Check(Pos('GrafikTest7', pdfInhalt) > 0, 'Enkel im Grafik-PDF');
       FillChar(personZeile, SizeOf(personZeile), 0);
       for i := 1 to gIntWert1315 - 1 do
         if (gChartRasterA[i][3] > Basis) and
@@ -2293,19 +2891,23 @@ begin
   Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
   Form1.allePersonen1Click(nil);
   try
-    Check(Form16.Visible, 'Namensliste muss die Vorschau oeffnen');
-    Check(Form16.FamilienblattVorschauAktiv);
-    Check(Form16.FamilienblattSeitenzahl > 0);
+    Check(DruckvorschauForm.Visible, 'Namensliste muss die Vorschau oeffnen');
+    Check(DruckvorschauForm.FamilienblattVorschauAktiv);
+    Check(DruckvorschauForm.FamilienblattSeitenzahl > 0);
+    CheckEquals(3, DruckvorschauForm.ListenSpalten,
+      'Namensliste hat drei Spalten auf A4');
   finally
-    Form16.Close;
+    DruckvorschauForm.Close;
   end;
   Form1.allePersonen2Click(nil);
   try
-    Check(Form16.Visible, 'Ortsliste muss die Vorschau oeffnen');
-    Check(Form16.FamilienblattVorschauAktiv);
-    Check(Form16.FamilienblattSeitenzahl > 0);
+    Check(DruckvorschauForm.Visible, 'Ortsliste muss die Vorschau oeffnen');
+    Check(DruckvorschauForm.FamilienblattVorschauAktiv);
+    Check(DruckvorschauForm.FamilienblattSeitenzahl > 0);
+    CheckEquals(2, DruckvorschauForm.ListenSpalten,
+      'Ortsliste hat zwei Spalten auf A4');
   finally
-    Form16.Close;
+    DruckvorschauForm.Close;
   end;
 end;
 
@@ -2355,6 +2957,561 @@ begin
   end;
 end;
 
+procedure TGoldenTests.TestOFBDruckmenueOeffnetGemeinsameVorschau;
+const
+  TestNummer = 930999;
+var
+  automation: TOFBMenuAutomation;
+  abbrechenAutomation: TOFBMenuAutomation;
+  namen: TStringList;
+  tabellen: array of TTable;
+  aktiv: array of Boolean;
+  indexNamen: array of string;
+  manifestVorher, manifestNachher: TStringList;
+  backupPfad, unterschied: string;
+  alteNamen, alteOrte: TStringList;
+  alterModus, alterTitel, alterText24, alterText242, alterText32,
+    alterText33, alterText34, alterText35, alterText36, alterText39,
+    alterButton, alterStatusText: string;
+  alterPerson, alterListenA, alterListenB: Integer;
+  alterSeite: TTabSheet;
+  alterFrameHoehe: Integer;
+  alterCursor: TCursor;
+  alterStatusSichtbar: Boolean;
+  alteOFBWerte: array[0..17] of Integer;
+  gesichert, alteTextOption, alteUIDOption, alteAenderungOption,
+    alteEinzelOption: Boolean;
+  testName: string;
+  i: Integer;
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  if SetupFehler <> '' then Exit;
+
+  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_OFB_' + IntToStr(GetCurrentProcessId);
+  Check(not DirectoryExists(backupPfad), 'frischer OFB-Sicherungspfad');
+  if not ForceDirectories(backupPfad) then
+    Fail('OFB-Sicherungspfad konnte nicht erstellt werden');
+
+  namen := TStringList.Create;
+  manifestVorher := OrdnerManifest(TempDatenPfad);
+  alteNamen := gStrWert162;
+  alteOrte := gStrWert163;
+  alterModus := gModus;
+  alterTitel := gStrWert16;
+  alterText24 := gStrTextWert24;
+  alterText242 := gStrTextWert242;
+  alterText32 := gStrTextWert32;
+  alterText33 := gStrTextWert33;
+  alterText34 := gStrTextWert34;
+  alterText35 := gStrTextWert35;
+  alterText36 := gStrTextWert36;
+  alterText39 := gStrTextWert39;
+  alterButton := gStrTextWert113;
+  alterListenA := gListenZaehlerA;
+  alterListenB := gListenZaehlerB;
+  alterPerson := DataModule2.tblPersonenNummer.AsInteger;
+  alterSeite := Form1.pagWert1.ActivePage;
+  alterFrameHoehe := Form1.BearbeitenFrame.Height;
+  alterCursor := Screen.Cursor;
+  alterStatusSichtbar := Form1.BearbeitenFrame.lblWert19.Visible;
+  alterStatusText := Form1.BearbeitenFrame.lblWert19.Caption;
+  alteTextOption := Form24.chkText.Checked;
+  alteUIDOption := Form24.chkUID.Checked;
+  alteAenderungOption := Form24.chkLetzteAenderung.Checked;
+  alteEinzelOption := Form24.chkAuchEinzelpersonen.Checked;
+  alteOFBWerte[0] := gIntWert24;
+  alteOFBWerte[1] := gIntWert242;
+  alteOFBWerte[2] := gIntWert243;
+  alteOFBWerte[3] := gIntWert244;
+  alteOFBWerte[4] := gIntWert245;
+  alteOFBWerte[5] := gIntWert246;
+  alteOFBWerte[6] := gIntWert247;
+  alteOFBWerte[7] := gIntWert248;
+  alteOFBWerte[8] := gIntWert249;
+  alteOFBWerte[9] := gIntWert2410;
+  alteOFBWerte[10] := gIntWert2411;
+  alteOFBWerte[11] := gIntWert2412;
+  alteOFBWerte[12] := gIntWert2413;
+  alteOFBWerte[13] := gIntWert2414;
+  alteOFBWerte[14] := gIntWert2415;
+  alteOFBWerte[15] := gIntWert2416;
+  alteOFBWerte[16] := gIntWert2417;
+  alteOFBWerte[17] := gIntWert2418;
+  gesichert := False;
+  automation := nil;
+  abbrechenAutomation := nil;
+  try
+    SichereListenArbeitsfamilien(TempDatenPfad, backupPfad, namen);
+    SichereListenArbeitsfamilien(TempDatenPfad, backupPfad, namen, True);
+    gesichert := True;
+
+    SetLength(tabellen, 0);
+    SetLength(aktiv, 0);
+    SetLength(indexNamen, 0);
+    for i := 0 to DataModule2.ComponentCount - 1 do
+      if DataModule2.Components[i] is TTable then
+      begin
+        if SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'VORF.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'OUTP.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'ALFLS.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'AWD.DB') or
+          SameText(ExtractFileName(TTable(DataModule2.Components[i]).TableName),
+          'MRG.DB') then
+        begin
+          SetLength(tabellen, Length(tabellen) + 1);
+          SetLength(aktiv, Length(aktiv) + 1);
+          SetLength(indexNamen, Length(indexNamen) + 1);
+          tabellen[High(tabellen)] := TTable(DataModule2.Components[i]);
+          aktiv[High(aktiv)] := tabellen[High(tabellen)].Active;
+          indexNamen[High(indexNamen)] := tabellen[High(tabellen)].IndexName;
+        end;
+      end;
+
+    DataModule2.tblNachnamen.Open;
+    DataModule2.tblNachnamen.First;
+    testName := DataModule2.tblNachnamenName.AsString;
+    Check(testName <> '', 'Testnachname vorhanden');
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(not DataModule2.tblPersonen7.FindKey([TestNummer]));
+    DataModule2.tblPersonen7.Append;
+    DataModule2.tblPersonen7Nummer.AsInteger := TestNummer;
+    DataModule2.tblPersonen7Name.AsString := testName;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7Kommentar.AsString :=
+      '!Titel: OFBtitel'#13#10'!UID: ofb-uid'#13#10 +
+      '!Letzte Aenderung: 2001-02-03 04:05:06'#13#10 +
+      '!GEDCOM SOURCE: ofbgeheim'#13#10'\!OFBtext';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    automation := TOFBMenuAutomation.Create(nil);
+    automation.Wunschname := testName;
+    automation.PersonenfelderPruefen := True;
+    automation.TimerKomponente.Enabled := True;
+    Form1.OFBDruck1Click(nil);
+    for i := 1 to 20 do
+    begin
+      Application.ProcessMessages;
+      if not automation.TimerKomponente.Enabled then Break;
+      Sleep(50);
+    end;
+    automation.TimerKomponente.Enabled := False;
+    Check(automation.Fehler = '', automation.Fehler);
+    Check(automation.VorschauGesehen,
+      'OFB-Druckknopf oeffnet die gemeinsame Vorschau (timer=' +
+      IntToStr(automation.TimerAufrufe) + ', parameter=' +
+      IntToStr(automation.ParameterDialoge) + ', titel=' +
+      IntToStr(automation.TitelDialoge) + ')');
+    Check(Pos('Golden OFB', automation.Titel + ' ' + automation.Untertitel) > 0,
+      'Ueberschrift wird an die gemeinsame Vorschau uebergeben');
+    CheckEquals(#220'berschrift : ', automation.Frage, 'OFB-Frage mit Umlaut');
+    Check(Pos(UpperCase(automation.AusgewaehlterName),
+      UpperCase(automation.Zeilen)) > 0,
+      'Vorschau enthaelt den ausgewaehlten Nachnamen');
+    Check(Pos('Titel: OFBtitel', automation.Zeilen) > 0);
+    Check(Pos('UID: ofb-uid', automation.Zeilen) > 0);
+    Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06',
+      automation.Zeilen) > 0);
+    Check(Pos('!OFBtext', automation.Zeilen) > 0);
+    Check(Pos('ofbgeheim', automation.Zeilen) = 0);
+
+    abbrechenAutomation := TOFBMenuAutomation.Create(nil);
+    abbrechenAutomation.Abbrechen := True;
+    abbrechenAutomation.TimerKomponente.Enabled := True;
+    Form1.OFBDruck1Click(nil);
+    Application.ProcessMessages;
+    abbrechenAutomation.TimerKomponente.Enabled := False;
+    Check(not abbrechenAutomation.VorschauGesehen,
+      'Abbrechen oeffnet keine OFB-Vorschau');
+  finally
+    Form24.chkText.Checked := alteTextOption;
+    Form24.chkUID.Checked := alteUIDOption;
+    Form24.chkLetzteAenderung.Checked := alteAenderungOption;
+    Form24.chkAuchEinzelpersonen.Checked := alteEinzelOption;
+    if Assigned(automation) then
+      automation.TimerKomponente.Enabled := False;
+    if Assigned(abbrechenAutomation) then
+      abbrechenAutomation.TimerKomponente.Enabled := False;
+    if DruckvorschauForm.Visible then
+      DruckvorschauForm.Close;
+    if Form24.Visible then
+      Form24.sbtAbbruchClick(nil);
+    if gesichert then
+    begin
+      for i := 0 to High(tabellen) do
+        tabellen[i].Close;
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad, namen);
+      StelleListenArbeitsfamilienWiederHer(TempDatenPfad, backupPfad, namen,
+        True);
+      for i := 0 to High(tabellen) do
+      begin
+        tabellen[i].IndexName := indexNamen[i];
+        if aktiv[i] then
+          tabellen[i].Open;
+      end;
+      if alterPerson > 0 then
+      begin
+        DataModule2.tblPersonen.IndexName := '';
+        DataModule2.tblPersonen.FindKey([alterPerson]);
+      end;
+      Form1.pagWert1.ActivePage := alterSeite;
+      Form1.anzeigen;
+      Form1.BearbeitenFrame.lblWert19.Caption := alterStatusText;
+      Form1.BearbeitenFrame.lblWert19.Visible := alterStatusSichtbar;
+      Application.ProcessMessages;
+      Form1.BearbeitenFrame.Height := alterFrameHoehe;
+      CheckEquals(alterFrameHoehe, Form1.BearbeitenFrame.Height,
+        'OFB-Menuepfad stellt die Frame-Geometrie wieder her');
+      manifestNachher := OrdnerManifest(TempDatenPfad);
+      try
+        Check(ManifestGleich(manifestVorher, manifestNachher, unterschied),
+          'OFB-Menuepfad hinterlaesst die Fixture bytegleich: ' + unterschied);
+      finally
+        manifestNachher.Free;
+      end;
+    end;
+    if (gStrWert162 <> nil) and (gStrWert162 <> alteNamen) then
+      gStrWert162.Free;
+    if (gStrWert163 <> nil) and (gStrWert163 <> alteOrte) then
+      gStrWert163.Free;
+    gStrWert162 := alteNamen;
+    gStrWert163 := alteOrte;
+    gModus := alterModus;
+    gStrWert16 := alterTitel;
+    gStrTextWert24 := alterText24;
+    gStrTextWert242 := alterText242;
+    gStrTextWert32 := alterText32;
+    gStrTextWert33 := alterText33;
+    gStrTextWert34 := alterText34;
+    gStrTextWert35 := alterText35;
+    gStrTextWert36 := alterText36;
+    gStrTextWert39 := alterText39;
+    gStrTextWert113 := alterButton;
+    gListenZaehlerA := alterListenA;
+    gListenZaehlerB := alterListenB;
+    gIntWert24 := alteOFBWerte[0];
+    gIntWert242 := alteOFBWerte[1];
+    gIntWert243 := alteOFBWerte[2];
+    gIntWert244 := alteOFBWerte[3];
+    gIntWert245 := alteOFBWerte[4];
+    gIntWert246 := alteOFBWerte[5];
+    gIntWert247 := alteOFBWerte[6];
+    gIntWert248 := alteOFBWerte[7];
+    gIntWert249 := alteOFBWerte[8];
+    gIntWert2410 := alteOFBWerte[9];
+    gIntWert2411 := alteOFBWerte[10];
+    gIntWert2412 := alteOFBWerte[11];
+    gIntWert2413 := alteOFBWerte[12];
+    gIntWert2414 := alteOFBWerte[13];
+    gIntWert2415 := alteOFBWerte[14];
+    gIntWert2416 := alteOFBWerte[15];
+    gIntWert2417 := alteOFBWerte[16];
+    gIntWert2418 := alteOFBWerte[17];
+    automation.Free;
+    abbrechenAutomation.Free;
+    manifestVorher.Free;
+    for i := 0 to namen.Count - 1 do
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(backupPfad) + namen[i]));
+    namen.Free;
+    RemoveDir(backupPfad);
+    Screen.Cursor := alterCursor;
+  end;
+end;
+
+procedure TQuellenverwaltungTests.TestQuellenverwaltungSpeichernAbbrechenUndUmbenennen;
+const
+  Alt = 'ZZ Quellenverwaltung Test Alt';
+  Neu = 'ZZ Quellenverwaltung Test Neu';
+  Andere = 'ZZ Quellenverwaltung Test Andere';
+  NurTitel = 'ZZ Quellenverwaltung Test Nur Titel';
+var
+  Personen, Ehen: TTable;
+  Automation: TQuellenDialogAutomation;
+  AlterAfterPost: TDataSetNotifyEvent;
+  Nummer, EheNummer, AltePerson: Integer;
+  FokoOffen, Fehler: Boolean;
+  FokoIndex, Kommentar, AlterComboText, AlterPersonenIndex: string;
+
+  procedure QuelleAnlegen(const ATitel: string);
+  begin
+    DataModule2.tblGedcomQuellenTitel.Append;
+    DataModule2.tblGedcomQuellenTitelTitel.AsString := ATitel;
+    DataModule2.tblGedcomQuellenTitel.Post;
+  end;
+
+  procedure DialogOeffnen(const ATitel: string);
+  begin
+    gListBoxAuswahl := ATitel;
+    Form30.Show;
+  end;
+
+  procedure Eingeben(AEdit: TDBEdit; const AText: string);
+  var
+    I: Integer;
+  begin
+    AEdit.SetFocus;
+    AEdit.SelectAll;
+    if AText = '' then
+      AEdit.Perform(WM_CHAR, VK_BACK, 0)
+    else
+      for I := 1 to Length(AText) do
+        AEdit.Perform(WM_CHAR, Ord(AText[I]), 0);
+  end;
+
+  procedure QuelleSuchen(const ATitel: string);
+  begin
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(DataModule2.tblGedcomQuellenTitel.FindKey([ATitel]),
+      'Quelle nicht gefunden: ' + ATitel);
+  end;
+
+  procedure QuelleLoeschen(const ATitel: string);
+  begin
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    if DataModule2.tblGedcomQuellenTitel.FindKey([ATitel]) then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+  end;
+
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Automation := TQuellenDialogAutomation.Create(nil);
+  AlterAfterPost := DataModule2.tblGedcomQuellenTitel.AfterPost;
+  Nummer := 900000001;
+  EheNummer := 0;
+  FokoOffen := DataModule2.tblFokoMitglieder.Active;
+  FokoIndex := DataModule2.tblFokoMitglieder.IndexName;
+  AlterComboText := Form1.DetailsFrame.cmbWert11.Text;
+  AltePerson := DataModule2.tblPersonenNummer.AsInteger;
+  AlterPersonenIndex := DataModule2.tblPersonen.IndexName;
+  try
+    DataModule2.tblGedcomQuellenTitel.Open;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Alt]));
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Andere]));
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([NurTitel]));
+    QuelleAnlegen(Alt);
+    DataModule2.tblGedcomQuellenTitel.Edit;
+    DataModule2.tblGedcomQuellenTitelAbk.AsString := 'Test-Abk';
+    DataModule2.tblGedcomQuellenTitelPubl.AsString := 'Test-Anbieter';
+    DataModule2.tblGedcomQuellenTitelBem.AsString := 'Test-Bemerkung';
+    DataModule2.tblGedcomQuellenTitel.Post;
+    QuelleAnlegen(Andere);
+    QuelleAnlegen(NurTitel);
+
+    DialogOeffnen(NurTitel);
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(NurTitel);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelPubl.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelBem.AsString);
+
+    DialogOeffnen(Alt);
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(Alt);
+
+    Form29.Show;
+    Form29.FormActivate(nil);
+    Form29.lstQuellen.ItemIndex := Form29.lstQuellen.Items.IndexOf(Alt);
+    Check(Form29.lstQuellen.ItemIndex >= 0);
+    Automation.Timer.Enabled := True;
+    Form29.lstQuellenDblClick(nil);
+    Check(Automation.Gesehen, 'Quelldialog aus der Liste geöffnet');
+    CheckEquals('', Automation.Fehler);
+    Check(not Form30.Visible, 'Fertig schließt den modalen Quelldialog');
+    Form29.Close;
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeEreig, 'Taufe');
+    Check(DataModule2.tblGedcomQuellenTitel.State = dsEdit, 'Ereignisfeld startet Bearbeitung');
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(Alt);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+    CheckEquals('Taufe', DataModule2.tblGedcomQuellenTitelEreig.AsString);
+    CheckEquals('Test-Anbieter', DataModule2.tblGedcomQuellenTitelPubl.AsString);
+    CheckEquals('Test-Bemerkung', DataModule2.tblGedcomQuellenTitelBem.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelVon.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelBis.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelStandort.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelRep.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelBestand.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelMed.AsString);
+    Check(FokoOffen = DataModule2.tblFokoMitglieder.Active, 'FOKO unverändert');
+    CheckEquals(FokoIndex, DataModule2.tblFokoMitglieder.IndexName);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeAbk, 'Verwerfen');
+    Check(DataModule2.tblGedcomQuellenTitel.State = dsEdit, 'Abkürzung startet Bearbeitung');
+    Form30.bbtAbbruchClick(nil);
+    QuelleSuchen(Alt);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeAbk, 'Fenster schliessen');
+    Form30.Close;
+    QuelleSuchen(Alt);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, '');
+    Fehler := False;
+    try
+      Form30.bbtFertigClick(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Leerer Titel muss abgewiesen werden');
+    Form30.bbtAbbruchClick(nil);
+    QuelleSuchen(Alt);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, Andere);
+    Fehler := False;
+    try
+      Form30.bbtFertigClick(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Doppelter Titel muss abgewiesen werden');
+    Form30.bbtAbbruchClick(nil);
+    QuelleSuchen(Alt);
+    QuelleSuchen(Andere);
+
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    while Personen.FindKey([Nummer]) do Inc(Nummer);
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Nummer;
+    Personen.FieldByName('Name').AsString := 'Quellentest';
+    Personen.FieldByName('Quelle').AsString := Alt;
+    Personen.FieldByName('Quelleg').AsString := Alt;
+    Personen.FieldByName('Quellet').AsString := Andere;
+    Personen.FieldByName('Quelles').AsString := Alt + ' Zusatz';
+    Personen.FieldByName('Quelleb').AsString := Alt;
+    Personen.FieldByName('Kommentar').AsString :=
+      '!GEDCOM UID: unveraendert' + #13#10 + 'Sichtbarer Kommentar';
+    Personen.Post;
+    Ehen.DatabaseName := DataModule2.tblEhen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Nummer;
+    Ehen.FieldByName('Epnum').AsInteger := Nummer + 1;
+    Ehen.FieldByName('Hqu').AsString := Alt;
+    Ehen.FieldByName('Saqu').AsString := Alt;
+    Ehen.FieldByName('Schqu').AsString := Andere;
+    Ehen.Post;
+    EheNummer := Ehen.FieldByName('Numr').AsInteger;
+
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Nummer]), 'Testperson ist aktuelle Person');
+    Check(Pos('Sichtbarer Kommentar', DataModule2.tblPersonenKommentar.AsString) > 0);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, Neu);
+    Check(DataModule2.tblGedcomQuellenTitel.State = dsEdit, 'Titel startet Bearbeitung');
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenName.AsString := 'Ungespeicherte Änderung';
+    Fehler := False;
+    try
+      Form30.bbtFertigClick(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Ungespeicherte Person darf nicht überschrieben werden');
+    Check(DataModule2.tblPersonen.Modified, 'Personenänderung bleibt erhalten');
+    DataModule2.tblPersonen.Cancel;
+
+    DataModule2.tblGedcomQuellenTitel.AfterPost := Automation.FehlerNachPost;
+    try
+      Fehler := False;
+      try
+        Form30.bbtFertigClick(nil);
+      except
+        on E: Exception do Fehler := True;
+      end;
+      Check(Fehler, 'Fehler beim Post muss gemeldet werden');
+    finally
+      DataModule2.tblGedcomQuellenTitel.AfterPost := AlterAfterPost;
+    end;
+    QuelleSuchen(Alt);
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Neu]),
+      'Rollback stellt den ursprünglichen Quellentitel wieder her');
+    Personen.Refresh;
+    Check(Personen.FindKey([Nummer]));
+    CheckEquals(Alt, Personen.FieldByName('Quelle').AsString);
+    Form30.Close;
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, Neu);
+    Form1.DetailsFrame.cmbWert11.Items.Add(Alt);
+    Form1.DetailsFrame.cmbWert11.Text := Alt;
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(Neu);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+    CheckEquals('Taufe', DataModule2.tblGedcomQuellenTitelEreig.AsString);
+    CheckEquals('Test-Anbieter', DataModule2.tblGedcomQuellenTitelPubl.AsString);
+    CheckEquals('Test-Bemerkung', DataModule2.tblGedcomQuellenTitelBem.AsString);
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Alt]), 'Alter Titel entfernt');
+    Personen.Refresh;
+    Check(Personen.FindKey([Nummer]));
+    CheckEquals(Neu, Personen.FieldByName('Quelle').AsString);
+    CheckEquals(Neu, Personen.FieldByName('Quelleg').AsString);
+    CheckEquals(Andere, Personen.FieldByName('Quellet').AsString);
+    CheckEquals(Alt + ' Zusatz', Personen.FieldByName('Quelles').AsString);
+    CheckEquals(Neu, Personen.FieldByName('Quelleb').AsString);
+    CheckEquals(Neu, DataModule2.tblPersonenQuelle.AsString);
+    Check(Pos('Sichtbarer Kommentar', DataModule2.tblPersonenKommentar.AsString) > 0);
+    Kommentar := Personen.FieldByName('Kommentar').AsString;
+    CheckEquals('unveraendert', PersonenUID(Kommentar));
+    Check(HatPersonenCHAN(Kommentar), 'Personenänderung aktualisiert CHAN');
+    Check(Pos('Sichtbarer Kommentar', Kommentar) > 0);
+    Ehen.Refresh;
+    Check(Ehen.FindKey([EheNummer]));
+    CheckEquals(Neu, Ehen.FieldByName('Hqu').AsString);
+    CheckEquals(Neu, Ehen.FieldByName('Saqu').AsString);
+    CheckEquals(Andere, Ehen.FieldByName('Schqu').AsString);
+    CheckEquals(Neu, Form1.DetailsFrame.cmbWert11.Text);
+    Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Alt) < 0);
+    Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Neu) >= 0);
+
+    Form1.listen_akt;
+    QuelleSuchen(NurTitel);
+  finally
+    DataModule2.tblGedcomQuellenTitel.AfterPost := AlterAfterPost;
+    Automation.Timer.Enabled := False;
+    if Form30.Visible then Form30.Close;
+    if Form29.Visible then Form29.Close;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([AltePerson]);
+    DataModule2.tblPersonen.IndexName := AlterPersonenIndex;
+    if Ehen.Active and (EheNummer <> 0) and Ehen.FindKey([EheNummer]) then
+      Ehen.Delete;
+    if Personen.Active and Personen.FindKey([Nummer]) then Personen.Delete;
+    Ehen.Free;
+    Personen.Free;
+    Automation.Free;
+    if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+      DataModule2.tblGedcomQuellenTitel.Cancel;
+    QuelleLoeschen(Alt);
+    QuelleLoeschen(Neu);
+    QuelleLoeschen(Andere);
+    QuelleLoeschen(NurTitel);
+    Form1.DetailsFrame.cmbWert11.Text := AlterComboText;
+  end;
+end;
+
 initialization
   RegisterTest(TGoldenTests.Suite);
+  RegisterTest(TQuellenverwaltungTests.Suite);
 end.

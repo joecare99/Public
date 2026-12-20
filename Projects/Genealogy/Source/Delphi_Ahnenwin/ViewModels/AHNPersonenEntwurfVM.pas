@@ -19,7 +19,9 @@ type
     npbPartnerFrau,
     npbKind,
     npbBruder,
-    npbSchwester);
+    npbSchwester,
+    npbPartner,
+    npbGeschwister);
 
   TNeuePersonAuftrag = class;
 
@@ -143,7 +145,7 @@ begin
         aenderung.PartnerNummer := 0;
         Result[0] := aenderung;
       end;
-    npbPartnerMann, npbPartnerFrau:
+    npbPartnerMann, npbPartnerFrau, npbPartner:
       begin
         SetLength(Result, 2);
         aenderung.Art := paaPartnerverbindung;
@@ -171,7 +173,7 @@ begin
         aenderung.PartnerNummer := 0;
         Result[0] := aenderung;
       end;
-    npbBruder, npbSchwester:
+    npbBruder, npbSchwester, npbGeschwister:
       begin
         SetLength(Result, 0);
         if AktuellerVaterNummer > 0 then
@@ -291,6 +293,7 @@ begin
   FDataset.FieldDefs.Add('Kistat', ftString, 2, False);
   FDataset.FieldDefs.Add('Hausname', ftString, 70, False);
   FDataset.FieldDefs.Add('Rufname', ftString, 40, False);
+  FDataset.FieldDefs.Add('Kommentar', ftMemo, 0, False);
 end;
 
 procedure TPersonenEntwurfViewModel.BeginneEntwurf(
@@ -303,13 +306,13 @@ begin
     raise Exception.Create('Fuer einen Personenentwurf muss eine aktuelle Person ausgewaehlt sein.');
 
   geschlecht := UpperCase(Trim(AAktuellesGeschlecht));
-  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) then
+  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) or
+     (ABeziehung = npbGeschwister) then
     if (AVaterNummer <= 0) and (AMutterNummer <= 0) then
       raise Exception.Create('Ein Geschwisterentwurf braucht mindestens einen bekannten gemeinsamen Elternteil.');
-  if ABeziehung = npbKind then
-    if (geschlecht <> 'M') and (geschlecht <> 'W') then
-      raise Exception.Create('Fuer die Beziehung Kind muss das Geschlecht der aktuellen Person bekannt sein.');
-
+  if (ABeziehung = npbKind) and (geschlecht <> 'M') and
+     (geschlecht <> 'W') and (geschlecht <> 'D') then
+    raise Exception.Create('Fuer die Beziehung Kind muss das Geschlecht der Bezugsperson bekannt sein.');
   VerwerfeEntwurf;
   FAktuellePersonNummer := AAktuellePersonNummer;
   FBeziehung := ABeziehung;
@@ -323,7 +326,8 @@ begin
   { Eine Geschwisterperson uebernimmt die bereits bekannten Eltern.
     Ein neuer Elternteil wird dagegen spaeter als Beziehung zur aktuellen
     Person gespeichert, nicht als Elternteil des neuen Datensatzes. }
-  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) then
+  if (ABeziehung = npbBruder) or (ABeziehung = npbSchwester) or
+     (ABeziehung = npbGeschwister) then
   begin
     FDataset.FieldByName('Vater').AsInteger := AVaterNummer;
     FDataset.FieldByName('Mutter').AsInteger := AMutterNummer;

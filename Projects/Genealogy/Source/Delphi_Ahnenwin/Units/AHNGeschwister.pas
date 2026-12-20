@@ -5,15 +5,13 @@ unit AHNGeschwister;
 
   The frame owns Label26 and StringGrid4 and all local view behaviour:
   setting the caption with its original centring, grid clearing/row output,
-  and the double-click that applies the original cell filter before using
-  IGeschwisterAktionen. It has no hidden access to global Form1 and does not
+  and selection of a row through its view model. It has no hidden access to global Form1 and does not
   read DataModule2; the host
   passes the context explicitly through the lists of AHNGeschwisterSignale.
   The formatted texts and rules live in AHNGeschwisterVM.
 
   Titel, Zeilen, Leerung und die Gitter-Geometrie laufen weiter ueber die
-  Ereigniskette; der Doppelklick geht nach der lokalen Nummernpruefung direkt
-  senderlos ueber IGeschwisterAktionen an den Host.
+  Ereigniskette; der Doppelklick uebernimmt die Nummer aus dem ViewModel.
 -------------------------------------------------------------------------------}
 
 interface
@@ -166,7 +164,7 @@ begin
       Dec(i);
     until i = 0;
   end;
-  grdGeschwister.RowCount := 0;
+  grdGeschwister.RowCount := 1;
 end;
 
 procedure TGeschwisterFrame.SetzeZeilenAnzahl(AN: Integer);
@@ -192,16 +190,12 @@ end;
 
 procedure TGeschwisterFrame.GeschwisterDoppelklick(Sender: TObject);
 var
-  zelle: AnsiString;
+  nummer: Integer;
 begin
-  { Original StringGrid4DblClick (005E7654): only cells greater than a
-    space are converted to a number and opened. Filter locally so the
-    senderless host contract gets an Integer, not a grid payload. }
-  if FGeschwisterAktionen = nil then
+  if (FGeschwisterAktionen = nil) or (FVM = nil) then
     Exit;
-  zelle := grdGeschwister.Cells[0, grdGeschwister.Row];
-  if TGeschwisterViewModel.IstNummerZelle(zelle) then
-    FGeschwisterAktionen.GeschwisterAuswaehlen(StrToInt(zelle));
+  if FVM.Sprungnummer(grdGeschwister.Row, nummer) then
+    FGeschwisterAktionen.GeschwisterAuswaehlen(nummer);
 end;
 
 procedure TGeschwisterFrame.BruderHinzufuegenClick(Sender: TObject);

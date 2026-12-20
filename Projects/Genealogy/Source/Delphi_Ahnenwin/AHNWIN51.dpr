@@ -9,9 +9,9 @@ program AHNWIN51;
   Source\Projects_AhnenWin\.
 
   Structure:
-    Units\                the application units (Unit1 .. Unit40)
-    Forms\                the original DFM resources, unchanged
-    Compat\QuickReport\   QuickReport compatibility stubs
+    Units\                active application units
+    Forms\                active application DFM resources
+    old\Forms\            replaced QuickReport and legacy dialog resources
     Compat\WPPDF\         WPPDFDelphi compatibility stubs
     tools\                StreamCheck (resource verification) and gen-unit
     docs\                 cross reference and reconstruction evidence
@@ -39,7 +39,6 @@ uses
   AHNDatenmodul  in 'Units\AHNDatenmodul.pas',
   AHNImportExport  in 'Units\AHNImportExport.pas',
   AHNKindEinfuegen in 'Units\AHNKindEinfuegen.pas',
-  AHNBericht5  in 'Units\AHNBericht5.pas',
   AHNGregorianischerKalender  in 'Units\AHNGregorianischerKalender.pas',
   AHNRevolutionskalender  in 'Units\AHNRevolutionskalender.pas',
   AHNSplash  in 'Units\AHNSplash.pas',
@@ -49,7 +48,6 @@ uses
   AHNGrafikoptionen in 'Units\AHNGrafikoptionen.pas',
   AHNVerwandtschaftsgrafik in 'Units\AHNVerwandtschaftsgrafik.pas',
   AHNOrtsliste in 'Units\AHNOrtsliste.pas',
-  AHNZentralerBericht in 'Units\AHNZentralerBericht.pas',
   AHNDruckvorschau in 'Units\AHNDruckvorschau.pas',
   AHNFamilienblattParameter in 'Units\AHNFamilienblattParameter.pas',
   AHNGlobaleSuche in 'Units\AHNGlobaleSuche.pas',
@@ -57,9 +55,7 @@ uses
   AHNFokoErstellen in 'Units\AHNFokoErstellen.pas',
   AHNFokoBearbeiten in 'Units\AHNFokoBearbeiten.pas',
   AHNTinyTafelParameter in 'Units\AHNTinyTafelParameter.pas',
-  AHNFokoBericht in 'Units\AHNFokoBericht.pas',
   AHNOFBParameter in 'Units\AHNOFBParameter.pas',
-  AHNBericht25 in 'Units\AHNBericht25.pas',
   AHNGedcomSchreiben in 'Units\AHNGedcomSchreiben.pas',
   AHNGedcomParameter in 'Units\AHNGedcomParameter.pas',
   AHNNamensliste in 'Units\AHNNamensliste.pas',
@@ -111,21 +107,17 @@ begin
   Application.CreateForm(TForm1, Form1);
   Application.CreateForm(TForm3, Form3);
   Application.CreateForm(TForm4, Form4);
-  Application.CreateForm(TForm5, Form5);
   Application.CreateForm(TForm9, Form9);
   Application.CreateForm(TForm10, Form10);
   Application.CreateForm(TForm11, Form11);
   Application.CreateForm(TForm12, Form12);
   Application.CreateForm(TForm13, Form13);
-  Application.CreateForm(TForm15, Form15);
-  Application.CreateForm(TForm16, Form16);
+  Application.CreateForm(TDruckvorschauForm, DruckvorschauForm);
   Application.CreateForm(TForm17, Form17);
   Application.CreateForm(TForm20, Form20);
   Application.CreateForm(TForm21, Form21);
   Application.CreateForm(TOKBottomDlg, Form22);
-  Application.CreateForm(TForm23, Form23);
   Application.CreateForm(TForm24, Form24);
-  Application.CreateForm(TForm25, Form25);
   Application.CreateForm(TForm26, Form26);
   Application.CreateForm(TOKBottomDlg1, Form27);
   Application.CreateForm(TForm31, Form31);

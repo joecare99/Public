@@ -67,6 +67,8 @@ type
     chkMitGebJahr: TCheckBox; //3A8
     chkDatensatzNr: TCheckBox; //3AC
     chkAndSchreibw: TCheckBox; //3B0
+    chkUID: TCheckBox;
+    chkLetzteAenderung: TCheckBox;
     procedure radMarkierungenentfernenClick(Sender: TObject); //0055F5E0
     procedure sbtOFBDruckClick(Sender: TObject); //0055F698
     procedure sbtAbbruchClick(Sender: TObject); //0055F78C
@@ -123,6 +125,8 @@ begin
   chkTaufpaten.Checked := False;
   chkBekenntnis.Checked := False;
   chkAndSchreibw.Checked := False;
+  chkUID.Checked := False;
+  chkLetzteAenderung.Checked := False;
 end;
 
 procedure TForm24.sbtOFBDruckClick(Sender: TObject);
@@ -201,6 +205,8 @@ begin
   chkTaufpaten.Checked := True;
   chkBekenntnis.Checked := True;
   chkAndSchreibw.Checked := True;
+  chkUID.Checked := True;
+  chkLetzteAenderung.Checked := True;
 end;
 
 procedure TForm24.btnWert8Click(Sender: TObject);

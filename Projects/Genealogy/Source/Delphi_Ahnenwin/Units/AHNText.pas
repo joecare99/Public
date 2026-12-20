@@ -3,7 +3,8 @@ unit AHNText;
 interface
 
 uses
-  Classes, StdCtrls, DB, DBCtrls, Controls, Forms, AHNTextAktionen;
+  Classes, StdCtrls, DB, DBCtrls, Controls, Forms, AHNTextAktionen,
+  AHNVirtuelleEditoren;
 
 type
   TTextFrame = class(TFrame)
@@ -11,7 +12,7 @@ type
     FAktionen: ITextAktionen;
   published
     dscKommentar: TDataSource;
-    dbmKommentar: TDBMemo; //408 (original component offset)
+    dbmKommentar: TPersonenKommentarMemo; //408 (original component offset)
     lblTextTitel: TLabel;  //420 (original component offset)
     procedure dbmKommentarExit(Sender: TObject);
   public

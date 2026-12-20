@@ -14,21 +14,22 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DBGrids, DB,
-  AHNAuswahlAktionen, AHNAuswahlVM;
+  Windows, Messages, AHNTextHint, AHNAuswahlAktionen, AHNAuswahlVM;
 
 type
   TAuswahlFrame = class(TFrame)
   private
     FAktionen: IAuswahlAktionen;
     procedure MeldeSuche(AQuelle: TAuswahlSuchQuelle);
+    procedure MeldePersonOeffnen;
   published
     dscAuswahl: TDataSource;
     panFilter: TPanel; //40 px, Align alTop, Caption leer
     lblNameOder: TLabel;
     lblDatensatzNr: TLabel;
     lblVornamen: TLabel;
-    edtNameOderNummer: TEdit;
-    edtVornamen: TEdit;
+    edtNameOderNummer: TTextHintEdit;
+    edtVornamen: TTextHintEdit;
     btnSuchen: TButton;
     dbgPersonen: TDBGrid; //424 (adresskompatibler Alias des Original-Grids)
     procedure btnSuchenClick(Sender: TObject);
@@ -135,8 +136,18 @@ end;
 
 procedure TAuswahlFrame.GridDblClick(Sender: TObject);
 begin
-  if Assigned(FAktionen) then
-    FAktionen.PersonOeffnen(dbgPersonen.Fields[0].AsInteger);
+  MeldePersonOeffnen;
+end;
+
+procedure TAuswahlFrame.MeldePersonOeffnen;
+var
+  feld: TField;
+begin
+  if not Assigned(FAktionen) or not Assigned(dscAuswahl.DataSet) then Exit;
+  if not dscAuswahl.DataSet.Active or dscAuswahl.DataSet.IsEmpty then Exit;
+  feld := dscAuswahl.DataSet.FindField('Nummer');
+  if Assigned(feld) and not feld.IsNull and (feld.AsInteger > 0) then
+    FAktionen.PersonOeffnen(feld.AsInteger);
 end;
 
 procedure TAuswahlFrame.GridKeyDown(Sender: TObject; var Key: Word;
@@ -144,8 +155,8 @@ procedure TAuswahlFrame.GridKeyDown(Sender: TObject; var Key: Word;
 begin
   if (Pos(Chr(Key), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') > 0) and Assigned(FAktionen) then
     FAktionen.BuchstabeSuchen(Key);
-  if (Key = 13) and Assigned(FAktionen) then
-    FAktionen.PersonOeffnen(dbgPersonen.Fields[0].AsInteger);
+  if Key = 13 then
+    MeldePersonOeffnen;
   if (Key = 27) and Assigned(FAktionen) then
     FAktionen.Schliessen;
 end;

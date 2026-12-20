@@ -14,6 +14,7 @@ object Form30: TForm30
   KeyPreview = True
   OldCreateOrder = False
   Position = poScreenCenter
+  OnClose = FormClose
   OnKeyPress = FormKeyPress
   OnShow = FormShow
   PixelsPerInch = 96
@@ -508,7 +509,7 @@ object Form30: TForm30
     ParentFont = False
     TabOrder = 6
   end
-  object dbeStandort: TDBEdit
+  object dbeStandort: TDBComboBox
     Left = 96
     Top = 201
     Width = 289

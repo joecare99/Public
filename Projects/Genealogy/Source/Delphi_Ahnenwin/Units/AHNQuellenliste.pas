@@ -76,11 +76,15 @@ end;
 
 procedure TForm29.lstQuellenDblClick(Sender: TObject);
 begin
+  if (lstQuellen.ItemIndex < 0) or
+    (lstQuellen.ItemIndex >= lstQuellen.Items.Count) then Exit;
   { The source that was clicked is taken over; the dialog for the source
     is shown. }
   gListBoxAuswahl := lstQuellen.Items[lstQuellen.ItemIndex];
   Form30.lblWert3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
-  Form30.Show;
+  Form1.OrtEingabe.RegistriereOrtsfeld(Form30.dbeStandort);
+  Form30.dbeStandort.OnExit := Form1.OrtEingabe.OrtsvorschlagVerlassen;
+  Form30.ShowModal;
 end;
 
 procedure TForm29.FormActivate(Sender: TObject);

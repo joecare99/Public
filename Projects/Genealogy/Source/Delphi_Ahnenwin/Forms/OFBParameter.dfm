@@ -325,6 +325,22 @@ object Form24: TForm24
     Width = 155
     Height = 255
     TabOrder = 11
+    object chkUID: TCheckBox
+      Left = 12
+      Top = 8
+      Width = 135
+      Height = 17
+      Caption = 'UID'
+      TabOrder = 0
+    end
+    object chkLetzteAenderung: TCheckBox
+      Left = 12
+      Top = 32
+      Width = 135
+      Height = 17
+      Caption = 'Letzte '#196'nderung'
+      TabOrder = 1
+    end
     object sbtOFBDruck: TSpeedButton
       Left = 30
       Top = 96

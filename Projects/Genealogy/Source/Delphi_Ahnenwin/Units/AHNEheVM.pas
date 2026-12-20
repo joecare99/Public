@@ -14,7 +14,7 @@ unit AHNEheVM;
 
   Das VM kennt weder Host noch View; es abonniert die neutralen Titel- und
   Zeilenlisten aus AHNEheSignale und meldet fertige Daten an seine
-  View-Aktionslisten. Feld-Exits gehen direkt ueber IEheAktionen.
+  View-Aktionslisten. Quellen-Exits gehen direkt ueber IEheAktionen.
 -------------------------------------------------------------------------------}
 
 interface
@@ -29,6 +29,7 @@ type
     FZeilenQuelle: TEheZeilenListe;
     FAktionText: TEheTextListe;
     FAktionZeilen: TEheZeilenListe;
+    FPartnerNummern: array of Integer;
   public
     constructor Create(AJahr: Integer); override;
     destructor Destroy; override;
@@ -36,6 +37,7 @@ type
     procedure TitelEingetroffen(Sender: TObject;
       const AName, AVorname: AnsiString);
     procedure ZeilenEingetroffen(Sender: TObject; const AZeilen: TEheZeilen);
+    function Sprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     procedure AbonniereTitel(AQuelle: TEheTitelListe);
     procedure AbonniereZeilen(AQuelle: TEheZeilenListe);
     property AktionTexte: TEheTextListe read FAktionText;
@@ -91,8 +93,22 @@ end;
 
 procedure TEheViewModel.ZeilenEingetroffen(Sender: TObject;
   const AZeilen: TEheZeilen);
+var
+  i: Integer;
 begin
+  SetLength(FPartnerNummern, Length(AZeilen));
+  for i := 0 to High(AZeilen) do
+    FPartnerNummern[i] := AZeilen[i].Nummer;
   FAktionZeilen.Melden(Self, Zeilen(AZeilen));
+end;
+
+function TEheViewModel.Sprungnummer(AZeile: Integer;
+  out ANummer: Integer): Boolean;
+begin
+  ANummer := 0;
+  if (AZeile >= 0) and (AZeile < Length(FPartnerNummern)) then
+    ANummer := FPartnerNummern[AZeile];
+  Result := ANummer > 0;
 end;
 
 class function TEheViewModel.Titel(const AName, AVorname: AnsiString): AnsiString;
@@ -109,8 +125,11 @@ begin
     bleiben erhalten - genau der Block, der in der Rekonstruktion fehlte. }
   SetLength(Result, Length(AQuell));
   for i := 0 to High(AQuell) do
+  begin
+    Result[i].Nummer := AQuell[i].Nummer;
     for j := 0 to 4 do
       Result[i].Spalte[j] := AQuell[i].Spalte[j + 1];
+  end;
 end;
 
 end.

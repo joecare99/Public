@@ -23,7 +23,6 @@ uses
   AHNDatenmodul  in '..\Units\AHNDatenmodul.pas',
   AHNImportExport  in '..\Units\AHNImportExport.pas',
   AHNKindEinfuegen in '..\Units\AHNKindEinfuegen.pas',
-  AHNBericht5  in '..\Units\AHNBericht5.pas',
   AHNGregorianischerKalender  in '..\Units\AHNGregorianischerKalender.pas',
   AHNRevolutionskalender  in '..\Units\AHNRevolutionskalender.pas',
   AHNSplash  in '..\Units\AHNSplash.pas',
@@ -33,7 +32,6 @@ uses
   AHNGrafikoptionen in '..\Units\AHNGrafikoptionen.pas',
   AHNVerwandtschaftsgrafik in '..\Units\AHNVerwandtschaftsgrafik.pas',
   AHNOrtsliste in '..\Units\AHNOrtsliste.pas',
-  AHNZentralerBericht in '..\Units\AHNZentralerBericht.pas',
   AHNDruckvorschau in '..\Units\AHNDruckvorschau.pas',
   AHNFamilienblattParameter in '..\Units\AHNFamilienblattParameter.pas',
   AHNGlobaleSuche in '..\Units\AHNGlobaleSuche.pas',
@@ -41,9 +39,7 @@ uses
   AHNFokoErstellen in '..\Units\AHNFokoErstellen.pas',
   AHNFokoBearbeiten in '..\Units\AHNFokoBearbeiten.pas',
   AHNTinyTafelParameter in '..\Units\AHNTinyTafelParameter.pas',
-  AHNFokoBericht in '..\Units\AHNFokoBericht.pas',
   AHNOFBParameter in '..\Units\AHNOFBParameter.pas',
-  AHNBericht25 in '..\Units\AHNBericht25.pas',
   AHNGedcomSchreiben in '..\Units\AHNGedcomSchreiben.pas',
   AHNGedcomParameter in '..\Units\AHNGedcomParameter.pas',
   AHNNamensliste in '..\Units\AHNNamensliste.pas',
@@ -133,7 +129,6 @@ begin
   TryCheck('Form1', TForm1);
   TryCheck('Form3', TForm3);
   TryCheck('Form4', TForm4);
-  TryCheck('Form5', TForm5);
   TryCheck('Form6', TForm6);
   TryCheck('Form7', TForm7);
   TryCheck('Form8', TForm8);
@@ -143,17 +138,14 @@ begin
   TryCheck('Form12', TForm12);
   TryCheck('Form13', TForm13);
   TryCheck('Form14', TForm14);
-  TryCheck('Form15', TForm15);
-  TryCheck('Form16', TForm16);
+  TryCheck('DruckvorschauForm', TDruckvorschauForm);
   TryCheck('Form17', TForm17);
   TryCheck('Form18', TForm18);
   TryCheck('Form19', TForm19);
   TryCheck('Form20', TForm20);
   TryCheck('Form21', TForm21);
   TryCheck('Form22', TOKBottomDlg);
-  TryCheck('Form23', TForm23);
   TryCheck('Form24', TForm24);
-  TryCheck('Form25', TForm25);
   TryCheck('Form26', TForm26);
   TryCheck('Form27', TOKBottomDlg1);
   TryCheck('Form28', TForm28);
