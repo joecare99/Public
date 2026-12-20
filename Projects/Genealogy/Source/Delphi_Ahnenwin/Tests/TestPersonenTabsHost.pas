@@ -7,9 +7,9 @@ interface
 
 uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
-  AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
+  AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
-  AHNVirtuelleFelder;
+  AHNVirtuelleFelder, AHNWinModel;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -38,6 +38,27 @@ type
     procedure TestTitelEditorZeigtNurTitel;
     procedure TestUIDAnzeigeFolgtPersonUndEntwurf;
     procedure TestDatumTagModifierUndTageszahl;
+    procedure TestBearbeitenDatumEreignisse;
+    procedure TestDetailsDatumsereignisseGehoerenDemFrame;
+    procedure TestDetailsVerbindungsartEreignisseGehoerenDemFrame;
+    procedure TestDetailsQuellenfeldereignisseGehoerenDemFrame;
+    procedure TestDetailsEheortExitsGehoerenDemFrame;
+    procedure TestPersonennameOrtExitsGehoerenDenFrames;
+    procedure TestOrtsfelderBetretenGehoertDenFrames;
+    procedure TestNummerAenderungGehoertDemBearbeitenFrame;
+    procedure TestListenTastendruckGehoertDemBearbeitenFrame;
+    procedure TestListenMausereignisGehoertDemBearbeitenFrame;
+    procedure TestListenDoppelklickGehoertDemBearbeitenFrame;
+    procedure TestElternDoppelklicksGehoerenDemBearbeitenFrame;
+    procedure TestFamilienRasterDoppelklicksGehoerenDemBearbeitenFrame;
+    procedure TestAdoptionsEscapeGehoertDemBearbeitenFrame;
+    procedure TestAdoptionsartExitGehoertDemBearbeitenFrame;
+    procedure TestGeschlechtExitGehoertDenFrames;
+    procedure TestLebensstatusExitGehoertDemBearbeitenFrame;
+    procedure TestAdoptionPanelExitGehoertDemBearbeitenFrame;
+    procedure TestBerufExitGehoerenDenFrames;
+    procedure TestHofnameExitGehoertDemBearbeitenFrame;
+    procedure TestHofnameRegistrierungImDatenmodul;
     procedure TestPropertyBeschriftung;
     procedure TestDatenkomponentenLiegenImDatenmodul;
     procedure TestTabEreignisseUndFokusBleibenErhalten;
@@ -79,6 +100,785 @@ type
   end;
 
 implementation
+
+type
+  TDatumTestControl = class(TWinControl)
+  public
+    property OnEnter;
+    property OnExit;
+  end;
+
+  TBerufRegistrierenProbe = class
+    Anzahl: Integer;
+    LetzterBeruf: string;
+    procedure Registriere(const ABeruf: string);
+  end;
+
+  THofnameRegistrierenProbe = class
+    Anzahl: Integer;
+    LetzterHofname: string;
+    procedure Registriere(const AHofname: string);
+  end;
+
+  TFrameExitProbe = class
+    Anzahl: Integer;
+    LetzterSender: TObject;
+    procedure Verlassen(Sender: TObject);
+  end;
+
+  TFrameMouseProbe = class
+    Anzahl: Integer;
+    LetzterSender: TObject;
+    LetzteTaste: TMouseButton;
+    LetzteTasten: TShiftState;
+    LetztesX, LetztesY: Integer;
+    procedure MausTaste(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+  end;
+
+  TDatumAktionenProbe = class
+    Ablauf: string;
+    LetztesDatum: TAHNPersonenDatum;
+    ID: string;
+    function Wochentag(ADatum: TAHNPersonenDatum): string;
+    procedure Alter(Sender: TObject);
+    procedure UebernehmeID(const AID: string);
+  end;
+
+function TDatumAktionenProbe.Wochentag(ADatum: TAHNPersonenDatum): string;
+begin
+  Ablauf := Ablauf + 'W';
+  LetztesDatum := ADatum;
+  Result := 'Mo';
+end;
+
+procedure TBerufRegistrierenProbe.Registriere(const ABeruf: string);
+begin
+  Inc(Anzahl);
+  LetzterBeruf := ABeruf;
+end;
+
+procedure THofnameRegistrierenProbe.Registriere(const AHofname: string);
+begin
+  Inc(Anzahl);
+  LetzterHofname := AHofname;
+end;
+
+procedure TFrameExitProbe.Verlassen(Sender: TObject);
+begin
+  Inc(Anzahl);
+  LetzterSender := Sender;
+end;
+
+procedure TFrameMouseProbe.MausTaste(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  Inc(Anzahl);
+  LetzterSender := Sender;
+  LetzteTaste := Button;
+  LetzteTasten := Shift;
+  LetztesX := X;
+  LetztesY := Y;
+end;
+
+procedure TDatumAktionenProbe.Alter(Sender: TObject);
+begin
+  Ablauf := Ablauf + 'A';
+end;
+
+procedure TDatumAktionenProbe.UebernehmeID(const AID: string);
+begin
+  Ablauf := Ablauf + 'I';
+  ID := AID;
+end;
+
+procedure TPersonenTabsHostTests.TestBearbeitenDatumEreignisse;
+const
+  Erwartet: array[0..11] of string =
+    ('WA', 'WA', 'WA', 'W', 'W', 'WA', 'WA', 'WA', 'WA', 'W', 'W', 'W');
+  Feldnamen: array[0..11] of string =
+    ('Gebtag', 'Gebmonat', 'Gebjahr', 'Tauftag', 'Taufmonat', 'Taufjahr',
+     'Sttag', 'Stmonat', 'Stjahr', 'Begtag', 'Begmonat', 'Begjahr');
+var
+  Frame: TBearbeitenFrame;
+  Daten: TClientDataSet;
+  Quelle, AlteIDQuelle: TDataSource;
+  AlteQuellen: array[0..11] of TDataSource;
+  Probe: TDatumAktionenProbe;
+  Felder: array[0..11] of TWinControl;
+  I: Integer;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  Probe := TDatumAktionenProbe.Create;
+  Felder[0] := Frame.dbeGebtag;
+  Felder[1] := Frame.dbeGebmonat;
+  Felder[2] := Frame.dbeGebjahr;
+  Felder[3] := Frame.dbeTauftag;
+  Felder[4] := Frame.dbeTaufmonat;
+  Felder[5] := Frame.dbeTaufjahr;
+  Felder[6] := Frame.dbeSttag;
+  Felder[7] := Frame.dbeStmonat;
+  Felder[8] := Frame.dbeStjahr;
+  Felder[9] := Frame.dbeBegtag;
+  Felder[10] := Frame.dbeBegmonat;
+  Felder[11] := Frame.dbeBegjahr;
+  for I := Low(Felder) to High(Felder) do
+    if Felder[I] is TDBEdit then
+      AlteQuellen[I] := TDBEdit(Felder[I]).DataSource
+    else
+      AlteQuellen[I] := TDBComboBox(Felder[I]).DataSource;
+  AlteIDQuelle := Frame.dbeIDNR.DataSource;
+  try
+    for I := Low(Feldnamen) to High(Feldnamen) do
+      Daten.FieldDefs.Add(Feldnamen[I], ftString, 10);
+    Daten.FieldDefs.Add('IDNR', ftString, 40);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('IDNR').AsString := 'Person-123';
+    Daten.FieldByName('Gebmonat').AsString := '01';
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    for I := Low(Felder) to High(Felder) do
+      if Felder[I] is TDBEdit then
+        TDBEdit(Felder[I]).DataSource := Quelle
+      else
+        TDBComboBox(Felder[I]).DataSource := Quelle;
+    Frame.dbeIDNR.DataSource := Quelle;
+    Frame.SetzeDatumAktionen(Probe.Wochentag, Probe.Alter, Probe.UebernehmeID);
+    Check(Assigned(Frame.dbeGebmonat.OnExit));
+    Check(TMethod(Frame.dbeGebmonat.OnExit).Data = Frame,
+      'Datumsereignis gehoert dem Frame');
+    Frame.dbeGebmonat.OnExit(Frame.dbeGebmonat);
+    CheckEquals('IWA', Probe.Ablauf, 'ID vor Wochentag und Alter');
+    CheckEquals('Person-123', Probe.ID);
+    Daten.Edit;
+    Daten.FieldByName('Gebmonat').Clear;
+    Daten.Post;
+    for I := Low(Felder) to High(Felder) do
+    begin
+      Probe.Ablauf := '';
+      Check(Assigned(TDatumTestControl(Felder[I]).OnExit), Felder[I].Name);
+      Check(TMethod(TDatumTestControl(Felder[I]).OnExit).Data = Frame,
+        Felder[I].Name);
+      TDatumTestControl(Felder[I]).OnExit(Felder[I]);
+      CheckEquals(Erwartet[I], Probe.Ablauf, Felder[I].Name);
+      CheckEquals(I div 3, Ord(Probe.LetztesDatum), Felder[I].Name);
+    end;
+    CheckEquals('Mo', Frame.lblWochentagGeburt.Caption);
+    CheckEquals('Mo', Frame.lblWochentagTaufe.Caption);
+    CheckEquals('Mo', Frame.lblWochentagTod.Caption);
+    CheckEquals('Mo', Frame.lblWochentagBeerdigung.Caption);
+  finally
+    Frame.SetzeDatumAktionen(DataModule2.PersonenWochentag,
+      DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
+    for I := Low(Felder) to High(Felder) do
+      if Felder[I] is TDBEdit then
+        TDBEdit(Felder[I]).DataSource := AlteQuellen[I]
+      else
+        TDBComboBox(Felder[I]).DataSource := AlteQuellen[I];
+    Frame.dbeIDNR.DataSource := AlteIDQuelle;
+    Quelle.Free;
+    Daten.Free;
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsDatumsereignisseGehoerenDemFrame;
+const
+  Feldnamen: array[0..11] of string =
+    ('Gebtag', 'Gebmonat', 'Gebjahr', 'Tauftag', 'Taufmonat', 'Taufjahr',
+     'Sttag', 'Stmonat', 'Stjahr', 'Begtag', 'Begmonat', 'Begjahr');
+  ErwarteteDaten: array[0..3] of TAHNPersonenDatum =
+    (apdGeburt, apdTaufe, apdTod, apdBeerdigung);
+var
+  Frame: TDetailsFrame;
+  Daten: TClientDataSet;
+  Quelle: TDataSource;
+  Probe: TDatumAktionenProbe;
+  Felder: array[0..11] of TWinControl;
+  JahrFelder: array[0..6] of TWinControl;
+  AlteQuellen: array[0..11] of TDataSource;
+  AlteEheWerte: array[0..8] of string;
+  EheFelder: array[0..8] of TEdit;
+  I: Integer;
+begin
+  Frame := Form1.DetailsFrame;
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  Probe := TDatumAktionenProbe.Create;
+  Felder[0] := Frame.dbeGebtag;
+  Felder[1] := Frame.dbeGebmonat;
+  Felder[2] := Frame.dbeGebjahr;
+  Felder[3] := Frame.dbeTauftag;
+  Felder[4] := Frame.dbeTaufmonat;
+  Felder[5] := Frame.dbeTaufjahr;
+  Felder[6] := Frame.dbeSttag;
+  Felder[7] := Frame.dbeStmonat;
+  Felder[8] := Frame.dbeStjahr;
+  Felder[9] := Frame.dbeBegtag;
+  Felder[10] := Frame.dbeBegmonat;
+  Felder[11] := Frame.dbeBegjahr;
+  JahrFelder[0] := Frame.dbeGebjahr;
+  JahrFelder[1] := Frame.dbeTaufjahr;
+  JahrFelder[2] := Frame.dbeStjahr;
+  JahrFelder[3] := Frame.dbeBegjahr;
+  JahrFelder[4] := Frame.edtWert6;
+  JahrFelder[5] := Frame.edtWert10;
+  JahrFelder[6] := Frame.edtWert13;
+  EheFelder[0] := Frame.edtWert4;
+  EheFelder[1] := Frame.edtWert5;
+  EheFelder[2] := Frame.edtWert6;
+  EheFelder[3] := Frame.edtWert8;
+  EheFelder[4] := Frame.edtWert9;
+  EheFelder[5] := Frame.edtWert10;
+  EheFelder[6] := Frame.edtWert14;
+  EheFelder[7] := Frame.edtWert15;
+  EheFelder[8] := Frame.edtWert13;
+  for I := Low(Felder) to High(Felder) do
+    if Felder[I] is TDBEdit then
+      AlteQuellen[I] := TDBEdit(Felder[I]).DataSource
+    else
+      AlteQuellen[I] := TDBComboBox(Felder[I]).DataSource;
+  for I := Low(EheFelder) to High(EheFelder) do
+  begin
+    AlteEheWerte[I] := EheFelder[I].Text;
+    EheFelder[I].Text := '';
+  end;
+  try
+    for I := Low(Feldnamen) to High(Feldnamen) do
+      Daten.FieldDefs.Add(Feldnamen[I], ftString, 10);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    for I := Low(Felder) to High(Felder) do
+      if Felder[I] is TDBEdit then
+        TDBEdit(Felder[I]).DataSource := Quelle
+      else
+        TDBComboBox(Felder[I]).DataSource := Quelle;
+    Frame.SetzePersonenWochentagAbfrage(Probe.Wochentag);
+    for I := Low(JahrFelder) to High(JahrFelder) do
+    begin
+      Check(Assigned(TDatumTestControl(JahrFelder[I]).OnExit),
+        JahrFelder[I].Name);
+      Check(TMethod(TDatumTestControl(JahrFelder[I]).OnExit).Data = Frame,
+        JahrFelder[I].Name + ' muss dem DetailsFrame gehoeren');
+      TDatumTestControl(JahrFelder[I]).OnExit(JahrFelder[I]);
+      if I <= High(ErwarteteDaten) then
+        CheckEquals(Ord(ErwarteteDaten[I]), Ord(Probe.LetztesDatum),
+          JahrFelder[I].Name);
+    end;
+    CheckEquals('WWWW', Probe.Ablauf,
+      'Personenjahre fragen genau vier Personendaten ab');
+    CheckEquals('Mo', Frame.lblWochentagGeburt.Caption);
+    CheckEquals('Mo', Frame.lblWochentagTaufe.Caption);
+    CheckEquals('Mo', Frame.lblWochentagTod.Caption);
+    CheckEquals('Mo', Frame.lblWochentagBeerdigung.Caption);
+  finally
+    Frame.SetzePersonenWochentagAbfrage(DataModule2.PersonenWochentag);
+    for I := Low(Felder) to High(Felder) do
+      if Felder[I] is TDBEdit then
+        TDBEdit(Felder[I]).DataSource := AlteQuellen[I]
+      else
+        TDBComboBox(Felder[I]).DataSource := AlteQuellen[I];
+    for I := Low(EheFelder) to High(EheFelder) do
+      EheFelder[I].Text := AlteEheWerte[I];
+    Quelle.Free;
+    Daten.Free;
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsVerbindungsartEreignisseGehoerenDemFrame;
+var
+  Frame: TDetailsFrame;
+  Host: TForm;
+  AlterParent: TWinControl;
+  AlterAlign: TAlign;
+  AlterText: string;
+  AlterFrameVisible, AlterDatumsfeldVisible, AlterVerbindungVisible: Boolean;
+begin
+  Frame := Form1.DetailsFrame;
+  Check(Assigned(Frame.cmbWert5.OnChange));
+  Check(TMethod(Frame.cmbWert5.OnChange).Data = Frame,
+    'Verbindungsart-Aenderung gehoert dem DetailsFrame');
+  Check(Assigned(Frame.cmbWert5.OnExit));
+  Check(TMethod(Frame.cmbWert5.OnExit).Data = Frame,
+    'Verbindungsart-Exit gehoert dem DetailsFrame');
+  AlterText := Frame.cmbWert5.Text;
+  try
+    Frame.cmbWert5.Text := 'kirchliche Eheschliessung';
+    Frame.cmbWert5.OnExit(Frame.cmbWert5);
+    CheckEquals('Eheschliessung', Frame.cmbWert5.Text);
+    Frame.cmbWert5.Text := 'eine andere Beziehung';
+    Frame.cmbWert5.OnExit(Frame.cmbWert5);
+    CheckEquals('andere Beziehung', Frame.cmbWert5.Text);
+
+    Host := TForm.Create(nil);
+    AlterParent := Frame.Parent;
+    AlterAlign := Frame.Align;
+    AlterFrameVisible := Frame.Visible;
+    AlterDatumsfeldVisible := Frame.edtWert4.Visible;
+    AlterVerbindungVisible := Frame.panWert1.Visible;
+    try
+      Host.Width := 900;
+      Host.Height := 650;
+      Frame.Parent := Host;
+      Frame.Align := alClient;
+      Frame.Visible := True;
+      Frame.edtWert4.Visible := True;
+      Frame.panWert1.Visible := True;
+      Host.Show;
+      Frame.cmbWert5.OnChange(Frame.cmbWert5);
+      Check(Host.ActiveControl = Frame.edtWert4,
+        'Aenderung der Verbindungsart setzt den Fokus auf das erste Datumsfeld');
+    finally
+      Host.ActiveControl := nil;
+      Frame.Parent := AlterParent;
+      Frame.Align := AlterAlign;
+      Frame.edtWert4.Visible := AlterDatumsfeldVisible;
+      Frame.panWert1.Visible := AlterVerbindungVisible;
+      Frame.Visible := AlterFrameVisible;
+      Host.Free;
+    end;
+  finally
+    Frame.cmbWert5.Text := AlterText;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsQuellenfeldereignisseGehoerenDemFrame;
+var
+  Frame: TDetailsFrame;
+  Probe: TFrameExitProbe;
+  Felder: array[0..4] of TComboBox;
+  I: Integer;
+begin
+  Frame := Form1.DetailsFrame;
+  Probe := TFrameExitProbe.Create;
+  Felder[0] := Frame.cmbWert11;
+  Felder[1] := Frame.cmbWert12;
+  Felder[2] := Frame.cmbWert13;
+  Felder[3] := Frame.cmbWert14;
+  Felder[4] := Frame.cmbWert15;
+  try
+    Frame.SetzeQuellenfeldVerlassen(Probe.Verlassen);
+    for I := Low(Felder) to High(Felder) do
+    begin
+      Check(Assigned(Felder[I].OnExit), Felder[I].Name);
+      Check(TMethod(Felder[I].OnExit).Data = Frame, Felder[I].Name);
+      Felder[I].OnExit(Felder[I]);
+      CheckEquals(I + 1, Probe.Anzahl);
+      Check(Probe.LetzterSender = Felder[I], Felder[I].Name);
+    end;
+  finally
+    Frame.SetzeQuellenfeldVerlassen(Form1.SchreibeQuellenfeld);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestPersonennameOrtExitsGehoerenDenFrames;
+var
+  Bearbeiten: TBearbeitenFrame;
+  Details: TDetailsFrame;
+  Probe: TFrameExitProbe;
+  FelderBearbeiten: array[0..4] of TWinControl;
+  FelderDetails: array[0..4] of TWinControl;
+  I: Integer;
+begin
+  Bearbeiten := Form1.BearbeitenFrame;
+  Details := Form1.DetailsFrame;
+  Probe := TFrameExitProbe.Create;
+  FelderBearbeiten[0] := Bearbeiten.cmbWert4;
+  FelderBearbeiten[1] := Bearbeiten.cmbWert6;
+  FelderBearbeiten[2] := Bearbeiten.cmbWert7;
+  FelderBearbeiten[3] := Bearbeiten.cmbWert8;
+  FelderBearbeiten[4] := Bearbeiten.cmbWert9;
+  FelderDetails[0] := Details.cmbWert10;
+  FelderDetails[1] := Details.cmbWert16;
+  FelderDetails[2] := Details.cmbWert17;
+  FelderDetails[3] := Details.cmbWert18;
+  FelderDetails[4] := Details.cmbWert19;
+  try
+    Bearbeiten.SetzeNameOderOrtVerlassen(Probe.Verlassen);
+    Details.SetzeNameOderOrtVerlassen(Probe.Verlassen);
+    for I := Low(FelderBearbeiten) to High(FelderBearbeiten) do
+    begin
+      Check(Assigned(TDatumTestControl(FelderBearbeiten[I]).OnExit),
+        FelderBearbeiten[I].Name);
+      Check(TMethod(TDatumTestControl(FelderBearbeiten[I]).OnExit).Data = Bearbeiten,
+        FelderBearbeiten[I].Name);
+      TDatumTestControl(FelderBearbeiten[I]).OnExit(FelderBearbeiten[I]);
+      CheckEquals(I + 1, Probe.Anzahl);
+      Check(Probe.LetzterSender = FelderBearbeiten[I]);
+    end;
+    for I := Low(FelderDetails) to High(FelderDetails) do
+    begin
+      Check(Assigned(TDatumTestControl(FelderDetails[I]).OnExit),
+        FelderDetails[I].Name);
+      Check(TMethod(TDatumTestControl(FelderDetails[I]).OnExit).Data = Details,
+        FelderDetails[I].Name);
+      TDatumTestControl(FelderDetails[I]).OnExit(FelderDetails[I]);
+      CheckEquals(I + 6, Probe.Anzahl);
+      Check(Probe.LetzterSender = FelderDetails[I]);
+    end;
+  finally
+    Bearbeiten.SetzeNameOderOrtVerlassen(
+      Form1.AktualisierePersonennameOderOrt);
+    Details.SetzeNameOderOrtVerlassen(
+      Form1.AktualisierePersonennameOderOrt);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestOrtsfelderBetretenGehoertDenFrames;
+var
+  Felder: array[0..11] of TWinControl;
+  Besitzer: array[0..11] of TObject;
+  I: Integer;
+begin
+  Felder[0] := Form1.BearbeitenFrame.cmbWert6;
+  Felder[1] := Form1.BearbeitenFrame.cmbWert7;
+  Felder[2] := Form1.BearbeitenFrame.cmbWert8;
+  Felder[3] := Form1.BearbeitenFrame.cmbWert9;
+  for I := 0 to 3 do
+    Besitzer[I] := Form1.BearbeitenFrame;
+  Felder[4] := Form1.DetailsFrame.cmbWert16;
+  Felder[5] := Form1.DetailsFrame.cmbWert17;
+  Felder[6] := Form1.DetailsFrame.cmbWert18;
+  Felder[7] := Form1.DetailsFrame.cmbWert19;
+  for I := 4 to 7 do
+    Besitzer[I] := Form1.DetailsFrame;
+  Felder[8] := Form1.EheFrame.cmbWert20;
+  Felder[9] := Form1.EheFrame.cmbWert21;
+  Felder[10] := Form1.EheFrame.cmbWert22;
+  for I := 8 to 10 do
+    Besitzer[I] := Form1.EheFrame;
+  Felder[11] := Form1.AdresseFrame.cmbAdressort;
+  Besitzer[11] := Form1.AdresseFrame;
+  for I := Low(Felder) to High(Felder) do
+  begin
+    Check(Assigned(TDatumTestControl(Felder[I]).OnEnter), Felder[I].Name);
+    Check(TMethod(TDatumTestControl(Felder[I]).OnEnter).Data = Besitzer[I],
+      Felder[I].Name + ' OnEnter gehoert dem zugehoerigen Frame');
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestNummerAenderungGehoertDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+  AlterBildPfad, AlterText1, AlterText114: string;
+begin
+  Frame := Form1.BearbeitenFrame;
+  AlterBildPfad := gBildPfad;
+  AlterText1 := gStrTextWert1;
+  AlterText114 := gStrTextWert114;
+  try
+    Check(Assigned(Frame.dbeNummer.OnChange));
+    Check(TMethod(Frame.dbeNummer.OnChange).Data = Frame,
+      'Nummer-Aenderungsereignis gehoert dem BearbeitenFrame');
+    gBildPfad := 'alter Bildpfad';
+    gStrTextWert1 := 'alter Text 1';
+    gStrTextWert114 := 'alter Text 114';
+    Frame.dbeNummer.OnChange(Frame.dbeNummer);
+    CheckEquals('', gBildPfad);
+    CheckEquals('', gStrTextWert1);
+    CheckEquals('', gStrTextWert114);
+  finally
+    gBildPfad := AlterBildPfad;
+    gStrTextWert1 := AlterText1;
+    gStrTextWert114 := AlterText114;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestListenTastendruckGehoertDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+  Key: Word;
+  Sichtbar: Boolean;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Sichtbar := Frame.grdListe.Visible;
+  try
+    Check(Assigned(Frame.grdListe.OnKeyDown));
+    Check(TMethod(Frame.grdListe.OnKeyDown).Data = Frame,
+      'Listen-Tastendruck gehoert dem BearbeitenFrame');
+    Frame.grdListe.Visible := True;
+    Key := 0;
+    Frame.grdListe.OnKeyDown(Frame.grdListe, Key, []);
+    Check(not Frame.grdListe.Visible, 'Tastendruck schliesst weiterhin die Liste');
+  finally
+    Frame.grdListe.Visible := Sichtbar;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestListenMausereignisGehoertDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+  Probe: TFrameMouseProbe;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Probe := TFrameMouseProbe.Create;
+  try
+    Frame.SetzeListenMausaktion(Probe.MausTaste);
+    Check(Assigned(Frame.grdListe.OnMouseDown));
+    Check(TMethod(Frame.grdListe.OnMouseDown).Data = Frame,
+      'Listen-Mausereignis gehoert dem BearbeitenFrame');
+    Frame.grdListe.OnMouseDown(Frame.grdListe, mbRight, [ssShift], 17, 23);
+    CheckEquals(1, Probe.Anzahl);
+    Check(Probe.LetzterSender = Frame.grdListe);
+    Check(Probe.LetzteTaste = mbRight);
+    Check(Probe.LetzteTasten = [ssShift]);
+    CheckEquals(17, Probe.LetztesX);
+    CheckEquals(23, Probe.LetztesY);
+  finally
+    Frame.SetzeListenMausaktion(Form1.StringGrid5MouseDown);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestListenDoppelklickGehoertDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Check(Assigned(Frame.grdListe.OnDblClick));
+  Check(TMethod(Frame.grdListe.OnDblClick).Data = Frame,
+    'Listen-Doppelklick gehoert dem BearbeitenFrame');
+end;
+
+procedure TPersonenTabsHostTests.TestElternDoppelklicksGehoerenDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Check(Assigned(Frame.edtName.OnDblClick));
+  Check(TMethod(Frame.edtName.OnDblClick).Data = Frame,
+    'Nachnamen-Doppelklick gehoert dem BearbeitenFrame');
+  Check(Assigned(Frame.edtVorname.OnDblClick));
+  Check(TMethod(Frame.edtVorname.OnDblClick).Data = Frame,
+    'Vornamen-Doppelklick gehoert dem BearbeitenFrame');
+  Check(Assigned(Frame.edtAdoptivVater.OnDblClick));
+  Check(TMethod(Frame.edtAdoptivVater.OnDblClick).Data = Frame,
+    'Adoptivvater-Doppelklick gehoert dem BearbeitenFrame');
+  Check(Assigned(Frame.edtAdoptivMutter.OnDblClick));
+  Check(TMethod(Frame.edtAdoptivMutter.OnDblClick).Data = Frame,
+    'Adoptivmutter-Doppelklick gehoert dem BearbeitenFrame');
+end;
+
+procedure TPersonenTabsHostTests.TestFamilienRasterDoppelklicksGehoerenDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Check(Assigned(Frame.grdVerbindungen.OnDblClick));
+  Check(TMethod(Frame.grdVerbindungen.OnDblClick).Data = Frame,
+    'Verbindungs-Doppelklick gehoert dem BearbeitenFrame');
+  Check(Assigned(Frame.grdKinder.OnDblClick));
+  Check(TMethod(Frame.grdKinder.OnDblClick).Data = Frame,
+    'Kinder-Doppelklick gehoert dem BearbeitenFrame');
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptionsEscapeGehoertDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Check(Assigned(Frame.dbgPersonen.OnKeyDown));
+  Check(TMethod(Frame.dbgPersonen.OnKeyDown).Data = Frame,
+    'Adoptionslisten-Escape gehoert dem BearbeitenFrame');
+  Check(Assigned(Frame.chkAdoptionZeitfilter.OnKeyDown));
+  Check(TMethod(Frame.chkAdoptionZeitfilter.OnKeyDown).Data = Frame,
+    'Adoptionsfilter-Escape gehoert dem BearbeitenFrame');
+end;
+
+procedure TPersonenTabsHostTests.TestDetailsEheortExitsGehoerenDemFrame;
+var
+  Frame: TDetailsFrame;
+  Probe: TFrameExitProbe;
+  Felder: array[0..2] of TWinControl;
+  I: Integer;
+begin
+  Frame := Form1.DetailsFrame;
+  Probe := TFrameExitProbe.Create;
+  Felder[0] := Frame.cmbWert1;
+  Felder[1] := Frame.cmbWert2;
+  Felder[2] := Frame.cmbWert3;
+  try
+    Frame.SetzeEheortVerlassen(Probe.Verlassen);
+    for I := Low(Felder) to High(Felder) do
+    begin
+      Check(Assigned(TDatumTestControl(Felder[I]).OnExit), Felder[I].Name);
+      Check(TMethod(TDatumTestControl(Felder[I]).OnExit).Data = Frame,
+        Felder[I].Name);
+      TDatumTestControl(Felder[I]).OnExit(Felder[I]);
+      CheckEquals(I + 1, Probe.Anzahl);
+      Check(Probe.LetzterSender = Felder[I]);
+    end;
+  finally
+    Frame.SetzeEheortVerlassen(Form1.EheortVerlassen);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptionsartExitGehoertDemBearbeitenFrame;
+var
+  Frame: TBearbeitenFrame;
+  Probe: TFrameExitProbe;
+begin
+  Frame := Form1.BearbeitenFrame;
+  Probe := TFrameExitProbe.Create;
+  try
+    Frame.SetzeAdoptionsartVerlassen(Probe.Verlassen);
+    Frame.SetzeAdoptionsartGeaendert(Probe.Verlassen);
+    Check(Assigned(Frame.dbcKistat.OnExit));
+    Check(TMethod(Frame.dbcKistat.OnExit).Data = Frame,
+      'Adoptionsart-Exit gehoert dem BearbeitenFrame');
+    Frame.dbcKistat.OnExit(Frame.dbcKistat);
+    CheckEquals(1, Probe.Anzahl);
+    Check(Probe.LetzterSender = Frame.dbcKistat);
+    Check(Assigned(Frame.dbcKistat.OnChange));
+    Check(TMethod(Frame.dbcKistat.OnChange).Data = Frame,
+      'Adoptionsart-Aenderung gehoert dem BearbeitenFrame');
+    Frame.dbcKistat.OnChange(Frame.dbcKistat);
+    CheckEquals(2, Probe.Anzahl);
+    Check(Probe.LetzterSender = Frame.dbcKistat);
+    Check(Assigned(Frame.dbcKistat.OnEnter));
+    Check(TMethod(Frame.dbcKistat.OnEnter).Data = Frame,
+      'Adoptionsart-Einstieg gehoert dem BearbeitenFrame');
+  finally
+    Frame.SetzeAdoptionsartVerlassen(Form1.AdoptionsartFeldVerlassen);
+    Frame.SetzeAdoptionsartGeaendert(Form1.AdoptionsartAuswahlGeaendert);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestGeschlechtExitGehoertDenFrames;
+var
+  Ereignis: TNotifyEvent;
+begin
+  Ereignis := Form1.DetailsFrame.dbeGeschlecht.OnExit;
+  Check(Assigned(Ereignis));
+  Check(TMethod(Ereignis).Data = Form1.DetailsFrame,
+    'Geschlechtspruefung muss dem DetailsFrame gehoeren');
+  Ereignis := Form1.BearbeitenFrame.dbeGeschlecht.OnExit;
+  Check(Assigned(Ereignis));
+  Check(TMethod(Ereignis).Data = Form1.BearbeitenFrame,
+    'Geschlechtspruefung muss dem BearbeitenFrame gehoeren');
+end;
+
+procedure TPersonenTabsHostTests.TestLebensstatusExitGehoertDemBearbeitenFrame;
+var
+  Ereignis: TNotifyEvent;
+begin
+  Ereignis := Form1.BearbeitenFrame.dbcLebt.OnExit;
+  Check(Assigned(Ereignis));
+  Check(TMethod(Ereignis).Data = Form1.BearbeitenFrame,
+    'Lebensstatus-Exit muss dem BearbeitenFrame gehoeren');
+end;
+
+procedure TPersonenTabsHostTests.TestAdoptionPanelExitGehoertDemBearbeitenFrame;
+var
+  Ereignis: TNotifyEvent;
+begin
+  Ereignis := Form1.BearbeitenFrame.pnlAdoptiveltern.OnExit;
+  Check(Assigned(Ereignis));
+  Check(TMethod(Ereignis).Data = Form1.BearbeitenFrame,
+    'Adoptionspanel-Exit muss dem BearbeitenFrame gehoeren');
+end;
+
+procedure TPersonenTabsHostTests.TestBerufExitGehoerenDenFrames;
+var
+  Frame: TDetailsFrame;
+  Bearbeiten: TBearbeitenFrame;
+  Probe: TBerufRegistrierenProbe;
+  ErwarteterBeruf, ErwarteterBearbeitenBeruf: string;
+begin
+  Frame := Form1.DetailsFrame;
+  Bearbeiten := Form1.BearbeitenFrame;
+  Probe := TBerufRegistrierenProbe.Create;
+  try
+    ErwarteterBeruf := Frame.dbeBeruf.Text;
+    ErwarteterBearbeitenBeruf := Bearbeiten.dbeBeruf.Text;
+    Frame.SetzeBerufRegistrieren(Probe.Registriere);
+    Bearbeiten.SetzeBerufRegistrieren(Probe.Registriere);
+    Check(Assigned(Frame.dbeBeruf.OnExit));
+    Check(TMethod(Frame.dbeBeruf.OnExit).Data = Frame,
+      'Berufs-Exit muss dem DetailsFrame gehoeren');
+    Check(TMethod(Frame.dbeRufname.OnExit).Data = Frame,
+      'Historischer Rufname-Exit muss dem DetailsFrame gehoeren');
+    Frame.dbeBeruf.OnExit(Frame.dbeBeruf);
+    CheckEquals(1, Probe.Anzahl);
+    CheckEquals(ErwarteterBeruf, Probe.LetzterBeruf);
+    Frame.dbeRufname.OnExit(Frame.dbeRufname);
+    CheckEquals(2, Probe.Anzahl);
+    CheckEquals(ErwarteterBeruf, Probe.LetzterBeruf);
+    Check(Assigned(Bearbeiten.dbeBeruf.OnExit));
+    Check(TMethod(Bearbeiten.dbeBeruf.OnExit).Data = Bearbeiten,
+      'Berufs-Exit muss dem BearbeitenFrame gehoeren');
+    Bearbeiten.dbeBeruf.OnExit(Bearbeiten.dbeBeruf);
+    CheckEquals(3, Probe.Anzahl);
+    CheckEquals(ErwarteterBearbeitenBeruf, Probe.LetzterBeruf);
+  finally
+    Frame.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
+    Bearbeiten.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestHofnameExitGehoertDemBearbeitenFrame;
+var
+  Bearbeiten: TBearbeitenFrame;
+  Probe: THofnameRegistrierenProbe;
+  ErwarteterHofname: string;
+begin
+  Bearbeiten := Form1.BearbeitenFrame;
+  Probe := THofnameRegistrierenProbe.Create;
+  try
+    ErwarteterHofname := Bearbeiten.dbeHausname.Text;
+    Bearbeiten.SetzeHofnameRegistrieren(Probe.Registriere);
+    Check(Assigned(Bearbeiten.dbeHausname.OnExit));
+    Check(TMethod(Bearbeiten.dbeHausname.OnExit).Data = Bearbeiten,
+      'Hofnamen-Exit muss dem BearbeitenFrame gehoeren');
+    Bearbeiten.dbeHausname.OnExit(Bearbeiten.dbeHausname);
+    CheckEquals(1, Probe.Anzahl);
+    CheckEquals(ErwarteterHofname, Probe.LetzterHofname);
+  finally
+    Bearbeiten.SetzeHofnameRegistrieren(DataModule2.RegistriereHofname);
+    Probe.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestHofnameRegistrierungImDatenmodul;
+var
+  Hofname: string;
+  AlterIndex: string;
+  WarAktiv: Boolean;
+begin
+  Hofname := '__AHN_REGRESSION_HOFNAME_' + IntToStr(GetTickCount);
+  WarAktiv := DataModule2.tblHofnamen.Active;
+  AlterIndex := DataModule2.tblHofnamen.IndexName;
+  if not WarAktiv then
+    DataModule2.tblHofnamen.Open;
+  try
+    DataModule2.tblHofnamen.IndexName := '';
+    if DataModule2.tblHofnamen.FindKey([Hofname]) then
+      DataModule2.tblHofnamen.Delete;
+    DataModule2.RegistriereHofname(Hofname);
+    Check(DataModule2.tblHofnamen.FindKey([Hofname]));
+    CheckEquals(Hofname, DataModule2.tblHofnamenHofname.AsString);
+    DataModule2.RegistriereHofname(Hofname);
+    Check(DataModule2.tblHofnamen.FindKey([Hofname]));
+  finally
+    DataModule2.tblHofnamen.IndexName := '';
+    if DataModule2.tblHofnamen.FindKey([Hofname]) then
+      DataModule2.tblHofnamen.Delete;
+    DataModule2.tblHofnamen.IndexName := AlterIndex;
+    if not WarAktiv then
+      DataModule2.tblHofnamen.Close;
+  end;
+end;
 
 procedure TPersonenTabsHostTests.TestUIDAnzeigeFolgtPersonUndEntwurf;
 var
@@ -679,7 +1479,8 @@ begin
     Form1.Kinderentfernen1Click(nil);
     Check(DataModule2.tblAdoptionen.FindKey([Kind]), 'Entfernen veraendert Adoption nicht');
     Form1.BearbeitenFrame.grdKinder.Cells[1, Zeile] := 'falscher Text';
-    Form1.StringGrid2DblClick(nil);
+    Form1.BearbeitenFrame.grdKinder.OnDblClick(
+      Form1.BearbeitenFrame.grdKinder);
     CheckEquals(Kind, DataModule2.tblPersonenNummer.AsInteger);
     Form1.BearbeitenFrame.edtAdoptivMutter.OnDblClick(Form1.BearbeitenFrame.edtAdoptivMutter);
     CheckEquals(AdoptivM, DataModule2.tblPersonenNummer.AsInteger);
@@ -1271,7 +2072,8 @@ begin
     Check(DataModule2.cdsAdoptiveltern.Locate('Nummer', Kandidat, []),
       'Kandidat nach erneutem Ausschalten vorhanden');
     Taste := VK_ESCAPE;
-    Form1.DBGrid3KeyDown(Frame.chkAdoptionZeitfilter, Taste, []);
+    Frame.chkAdoptionZeitfilter.OnKeyDown(
+      Frame.chkAdoptionZeitfilter, Taste, []);
     CheckEquals(0, Taste);
     Check(not Frame.pnlAdoptiveltern.Visible, 'Escape schliesst Liste');
     if DataModule2.tblPersonen.State = dsEdit then DataModule2.tblPersonen.Post;
@@ -1468,7 +2270,8 @@ begin
     Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Mutterliste beim ersten Versuch');
     Form1.BearbeitenFrame.dbgPersonen.SetFocus;
     Taste := VK_ESCAPE;
-    Form1.DBGrid3KeyDown(Form1.BearbeitenFrame.dbgPersonen, Taste, []);
+    Form1.BearbeitenFrame.dbgPersonen.OnKeyDown(
+      Form1.BearbeitenFrame.dbgPersonen, Taste, []);
     Host.ActiveControl := nil;
     if DataModule2.tblPersonen.State = dsEdit then
       DataModule2.tblPersonen.Post;
@@ -1633,7 +2436,8 @@ begin
     Check(Form1.BearbeitenFrame.dbgPersonen.Visible, 'Mutterliste vor zweitem Abbruch');
     Form1.BearbeitenFrame.dbgPersonen.SetFocus;
     Taste := VK_ESCAPE;
-    Form1.DBGrid3KeyDown(Form1.BearbeitenFrame.dbgPersonen, Taste, []);
+    Form1.BearbeitenFrame.dbgPersonen.OnKeyDown(
+      Form1.BearbeitenFrame.dbgPersonen, Taste, []);
     Host.ActiveControl := nil;
     if DataModule2.tblPersonen.State = dsEdit then
       DataModule2.tblPersonen.Post;
@@ -1912,7 +2716,8 @@ begin
     DataModule2.tblPersonen.Edit;
     try
       DataModule2.tblPersonenBeruf.AsString := 'Vorlaeufig';
-      Form1.DBEdit33Exit(Form1.DetailsFrame.dbeVornamen);
+      Form1.DetailsFrame.dbeVornamen.OnExit(
+        Form1.DetailsFrame.dbeVornamen);
       Check(DataModule2.tblPersonen.State = dsEdit,
         'Vornamen-Exit des Entwurfs darf die Bezugsperson nicht posten');
       CheckEquals('Vorlaeufig', DataModule2.tblPersonenBeruf.AsString);
@@ -1934,32 +2739,57 @@ end;
 
 procedure TPersonenTabsHostTests.TestVornamenExitVergibtFehlendeNummer;
 var
-  I, Vorher, AlteMaxNummer, ReserveNummer: Integer;
+  I, J, Vorher, AlteMaxNummer, ReserveNummer, ErwarteteNummer: Integer;
   AlterIndex, AlterFilter: string;
   AltSchen, AltNeu, WarGefiltert: Boolean;
+  Reserven: TStringList;
 begin
   Vorher := DataModule2.tblPersonenNummer.AsInteger;
   AlteMaxNummer := gIntWert120;
   AltSchen := Form1.schen1.Enabled;
   AltNeu := Form1.neu1.Enabled;
+  Reserven := TStringList.Create;
   DataModule2.tblNummernReserve.Open;
   AlterIndex := DataModule2.tblNummernReserve.IndexName;
   AlterFilter := DataModule2.tblNummernReserve.Filter;
   WarGefiltert := DataModule2.tblNummernReserve.Filtered;
   DataModule2.tblNummernReserve.Filtered := False;
   DataModule2.tblNummernReserve.IndexName := '';
+  DataModule2.tblNummernReserve.First;
+  while not DataModule2.tblNummernReserve.Eof do
+  begin
+    Reserven.Add(IntToStr(DataModule2.tblNummernReserveNum.AsInteger));
+    DataModule2.tblNummernReserve.Next;
+  end;
   try
     Check(not DataModule2.tblPersonen.FindKey([0]), 'Nummer 0 muss frei sein');
-    for I := 0 to 1 do
+    for I := 0 to 2 do
     begin
-      ReserveNummer := 900000 + I;
-      Check(not DataModule2.tblNummernReserve.FindKey([ReserveNummer]));
-      Check(not DataModule2.tblPersonen.FindKey([ReserveNummer]));
-      DataModule2.tblNummernReserve.Filter := 'Num = ' + IntToStr(ReserveNummer);
-      DataModule2.tblNummernReserve.Filtered := True;
-      DataModule2.tblNummernReserve.Append;
-      DataModule2.tblNummernReserveNum.AsInteger := ReserveNummer;
-      DataModule2.tblNummernReserve.Post;
+      if I < 2 then
+      begin
+        ReserveNummer := 900000 + I;
+        Check(not DataModule2.tblNummernReserve.FindKey([ReserveNummer]));
+        Check(not DataModule2.tblPersonen.FindKey([ReserveNummer]));
+        DataModule2.tblNummernReserve.Filter := 'Num = ' + IntToStr(ReserveNummer);
+        DataModule2.tblNummernReserve.Filtered := True;
+        DataModule2.tblNummernReserve.Append;
+        DataModule2.tblNummernReserveNum.AsInteger := ReserveNummer;
+        DataModule2.tblNummernReserve.Post;
+        ErwarteteNummer := ReserveNummer;
+      end
+      else
+      begin
+        gIntWert120 := AlteMaxNummer;
+        ErwarteteNummer := AlteMaxNummer + 1;
+        ReserveNummer := ErwarteteNummer;
+        DataModule2.tblNummernReserve.First;
+        while not DataModule2.tblNummernReserve.Eof do
+          DataModule2.tblNummernReserve.Delete;
+        CheckEquals(0, DataModule2.tblNummernReserve.RecordCount,
+          'Fallback-Test muss ohne reservierte Nummern laufen');
+        Check(not DataModule2.tblNummernReserve.FindKey([ReserveNummer]));
+        Check(not DataModule2.tblPersonen.FindKey([ErwarteteNummer]));
+      end;
       DataModule2.tblPersonen.Append;
       DataModule2.tblPersonenNummer.AsInteger := 0;
       DataModule2.tblPersonenVornamen.AsString := 'Test';
@@ -1968,10 +2798,40 @@ begin
       try
         Check(DataModule2.tblPersonen.State = dsBrowse);
         if I = 0 then
-          Form1.DBEdit2Exit(Form1.BearbeitenFrame.dbeVornamen)
+        begin
+          Form1.schen1.Enabled := False;
+          Form1.neu1.Enabled := False;
+          Check(TMethod(Form1.BearbeitenFrame.dbeVornamen.OnExit).Data =
+            Form1.BearbeitenFrame, 'Vornamen-Exit gehoert dem BearbeitenFrame');
+          Form1.BearbeitenFrame.dbeVornamen.OnExit(
+            Form1.BearbeitenFrame.dbeVornamen);
+          Check(Form1.schen1.Enabled,
+            'Namenseingabe aktiviert das Speichermenue');
+          Check(Form1.neu1.Enabled,
+            'Vornameneingabe aktiviert das Neumenue');
+        end
         else
-          Form1.DBEdit33Exit(Form1.DetailsFrame.dbeVornamen);
-        CheckEquals(ReserveNummer, DataModule2.tblPersonenNummer.AsInteger);
+        begin
+          if I = 1 then
+          begin
+            Check(TMethod(Form1.DetailsFrame.dbeVornamen.OnExit).Data =
+              Form1.DetailsFrame, 'Vornamen-Exit gehoert dem DetailsFrame');
+            Form1.DetailsFrame.dbeVornamen.OnExit(
+              Form1.DetailsFrame.dbeVornamen);
+          end
+          else
+          begin
+            Check(TMethod(Form1.BearbeitenFrame.dbeVornamen.OnExit).Data =
+              Form1.BearbeitenFrame,
+              'Vornamen-Exit gehoert dem BearbeitenFrame');
+            Form1.BearbeitenFrame.dbeVornamen.OnExit(
+              Form1.BearbeitenFrame.dbeVornamen);
+          end;
+        end;
+        CheckEquals(ErwarteteNummer,
+          DataModule2.tblPersonenNummer.AsInteger);
+        if I = 2 then
+          CheckEquals(ErwarteteNummer, gIntWert120);
         DataModule2.tblPersonen.CheckBrowseMode;
         Check(DataModule2.tblPersonen.FindKey([ReserveNummer]));
       finally
@@ -1987,6 +2847,17 @@ begin
     end;
   finally
     DataModule2.tblNummernReserve.Filtered := False;
+    DataModule2.tblNummernReserve.IndexName := '';
+    DataModule2.tblNummernReserve.First;
+    while not DataModule2.tblNummernReserve.Eof do
+      DataModule2.tblNummernReserve.Delete;
+    for J := 0 to Reserven.Count - 1 do
+    begin
+      DataModule2.tblNummernReserve.Append;
+      DataModule2.tblNummernReserveNum.AsInteger :=
+        StrToInt(Reserven[J]);
+      DataModule2.tblNummernReserve.Post;
+    end;
     DataModule2.tblNummernReserve.Filter := AlterFilter;
     DataModule2.tblNummernReserve.Filtered := WarGefiltert;
     DataModule2.tblNummernReserve.IndexName := AlterIndex;
@@ -1994,6 +2865,7 @@ begin
     gIntWert120 := AlteMaxNummer;
     Form1.schen1.Enabled := AltSchen;
     Form1.neu1.Enabled := AltNeu;
+    Reserven.Free;
   end;
 end;
 
@@ -2078,7 +2950,8 @@ begin
     Form1.BearbeitenFrame.VerbindungsSprungdaten.Setze(0, 2);
     Form1.BearbeitenFrame.grdVerbindungen.Row := 0;
     Form1.BearbeitenFrame.grdVerbindungen.Cells[1, 0] := 'falsche Anzeige';
-    Form1.StringGrid1DblClick(nil);
+    Form1.BearbeitenFrame.grdVerbindungen.OnDblClick(
+      Form1.BearbeitenFrame.grdVerbindungen);
     CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
 
     Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
@@ -2086,11 +2959,13 @@ begin
     Form1.BearbeitenFrame.ElternSprungdaten.Leeren;
     Form1.BearbeitenFrame.ElternSprungdaten.Setze(0, 2);
     Form1.BearbeitenFrame.edtName.Text := 'falsche Anzeige';
-    Form1.Edit1DblClick(nil);
+    Form1.BearbeitenFrame.edtName.OnDblClick(
+      Form1.BearbeitenFrame.edtName);
     CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
     Form1.BearbeitenFrame.ElternSprungdaten.Leeren;
     Form1.BearbeitenFrame.edtVorname.Text := '1';
-    Form1.Edit2DblClick(nil);
+    Form1.BearbeitenFrame.edtVorname.OnDblClick(
+      Form1.BearbeitenFrame.edtVorname);
     CheckEquals(2, DataModule2.tblPersonenNummer.AsInteger);
   finally
     DataModule2.tblPersonen.Locate('Nummer', vorher, []);
@@ -3396,17 +4271,9 @@ begin
 end;
 
 procedure TPersonenTabsHostTests.TestDetailsVerwendetBestehendeFeldHandler;
-var
-  ortExit, berufExit: TNotifyEvent;
 begin
-  ortExit := Form1.ComboBox4Exit;
-  berufExit := Form1.DBEdit32Exit;
-  Check((TMethod(Form1.DetailsFrame.cmbWert16.OnExit).Code = TMethod(ortExit).Code) and
-    (TMethod(Form1.DetailsFrame.cmbWert16.OnExit).Data = Form1),
-    'Gemeinsamer Orts-Handler unterscheidet die Felder am Sender');
-  Check((TMethod(Form1.DetailsFrame.dbeRufname.OnExit).Code = TMethod(berufExit).Code) and
-    (TMethod(Form1.DetailsFrame.dbeRufname.OnExit).Data = Form1),
-    'Auch der historische gemeinsame Berufs-Handler bleibt erhalten');
+  Check(TMethod(Form1.DetailsFrame.cmbWert16.OnExit).Data =
+    Form1.DetailsFrame, 'Orts-Exit gehoert dem DetailsFrame');
 end;
 
 initialization

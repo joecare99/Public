@@ -5,6 +5,7 @@ interface
 uses SysUtils, Classes, Contnrs, AHNGedcomBaum;
 
 function IstEreignis(const ATag: string): Boolean;
+function EreignisZielfeld(const ATag: string): string;
 
 type
   TGedcomEreignis = class;
@@ -18,11 +19,21 @@ type
     Anzeige: string;
   end;
 
+  TGedcomOrtsname = class
+  public
+    Wert, Sprache, Typ: string;
+  end;
+
   TGedcomOrt = class
+  private
+    FOrtsnamen: TObjectList;
   public
     Name, Original, Kennung, PLZ, Gov, Breite, Laenge, Maid,
       Kreis, Bundesland, Staat, Regierungsbezirk: string;
     ReferenzFehlt: Boolean;
+    constructor Create;
+    destructor Destroy; override;
+    property Ortsnamen: TObjectList read FOrtsnamen;
   end;
 
   TGedcomEreignis = class
@@ -134,6 +145,18 @@ begin
   inherited Destroy;
 end;
 
+constructor TGedcomOrt.Create;
+begin
+  inherited Create;
+  FOrtsnamen := TObjectList.Create(True);
+end;
+
+destructor TGedcomOrt.Destroy;
+begin
+  FOrtsnamen.Free;
+  inherited Destroy;
+end;
+
 function TextMitFortsetzung(AKnoten: TGedcomKnoten): string;
 var
   I: Integer;
@@ -241,6 +264,27 @@ begin
   end;
 end;
 
+procedure NamensfaktenLesen(AName: TGedcomKnoten; AFakten: TObjectList);
+var
+  I: Integer;
+  K: TGedcomKnoten;
+  Fakt: TGedcomFakt;
+begin
+  for I := 0 to AName.KindAnzahl - 1 do
+  begin
+    K := AName.Kindelemente[I];
+    if not (SameText(K.Tag, 'NPFX') or SameText(K.Tag, 'SPFX') or
+      SameText(K.Tag, 'NSFX')) then Continue;
+    Fakt := TGedcomFakt.Create;
+    Fakt.Knoten := K;
+    Fakt.Tag := 'NAME/' + UpperCase(K.Tag);
+    Fakt.Wert := TextMitFortsetzung(K);
+    Fakt.Unterstruktur := #13#10 + '  NAME: ' + AName.Wert +
+      FaktUnterstruktur(K, 1);
+    AFakten.Add(Fakt);
+  end;
+end;
+
 function IstEreignis(const ATag: string): Boolean;
 begin
   Result := (ATag = 'BIRT') or (ATag = 'CHR') or (ATag = 'BAPM') or
@@ -248,11 +292,26 @@ begin
     (ATag = 'CREM') or (ATag = 'ADOP') or (ATag = 'CONF') or (ATag = 'RESI') or
     (ATag = 'BARM') or (ATag = 'BASM') or (ATag = 'BLES') or
     (ATag = 'CENS') or (ATag = 'CHRA') or (ATag = 'FCOM') or
-    (ATag = 'NATU') or (ATag = 'ORDN') or (ATag = 'PROB') or (ATag = 'WILL') or
+    (ATag = 'NATU') or (ATag = 'NATI') or (ATag = 'ORDN') or
+    (ATag = 'PROB') or (ATag = 'WILL') or
     (ATag = 'EMIG') or (ATag = 'IMMI') or (ATag = 'GRAD') or
     (ATag = 'EDUC') or (ATag = 'OCCU') or (ATag = 'RETI') or
     (ATag = 'ENGA') or (ATag = 'MARR') or (ATag = 'DIV') or
-    (ATag = 'DIVF') or (ATag = 'EVEN') or (ATag = 'FACT');
+    (ATag = 'DIVF') or (ATag = 'EVEN') or (ATag = 'FACT') or
+    (ATag = 'DSCR');
+end;
+
+function EreignisZielfeld(const ATag: string): string;
+begin
+  if SameText(ATag, 'BIRT') then Result := 'GEBURT'
+  else if SameText(ATag, 'BAPM') or SameText(ATag, 'BAP') or
+    SameText(ATag, 'CHR') then Result := 'TAUFE'
+  else if SameText(ATag, 'DEAT') then Result := 'TOD'
+  else if SameText(ATag, 'BURI') or SameText(ATag, 'CREM') then
+    Result := 'BESTATTUNG'
+  else if SameText(ATag, 'RESI') then Result := 'WOHNORT'
+  else if SameText(ATag, 'OCCU') then Result := 'BERUF'
+  else Result := 'TAG:' + UpperCase(ATag);
 end;
 
 constructor TGedcomPerson.Create;
@@ -349,7 +408,7 @@ procedure TGedcomModell.LeseEreignisseUndFakten(AQuelle: TGedcomKnoten;
   AEreignisse, AFakten: TObjectList);
 var
   I: Integer;
-  Kind, Unter: TGedcomKnoten;
+  Kind, Unter, Ziel: TGedcomKnoten;
   Ereignis: TGedcomEreignis;
   Fakt: TGedcomFakt;
 begin
@@ -405,7 +464,8 @@ begin
       if SameText(Kind.Tag, 'UID') or SameText(Kind.Tag, '_UID') or
         SameText(Kind.Tag, 'CHAN') or SameText(Kind.Tag, 'TITL') or
         SameText(Kind.Tag, 'PROP') or SameText(Kind.Tag, 'REFN') or
-        SameText(Kind.Tag, 'RELI') then
+        SameText(Kind.Tag, 'RELI') or SameText(Kind.Tag, 'NCHI') or
+        SameText(Kind.Tag, 'NMR') then
       begin
         Fakt.Wert := TextMitFortsetzung(Kind);
         Fakt.Unterstruktur := FaktUnterstruktur(Kind, 1);
@@ -420,6 +480,27 @@ begin
           if Fakt.AenderungsZeit = '' then
             Fakt.AenderungsZeit := Kind.WertVon('TIME');
         end;
+      end;
+      if SameText(Kind.Tag, 'ASSO') and SameText(AQuelle.Tag, 'INDI') then
+      begin
+        if (Length(Kind.Wert) > 2) and (Kind.Wert[1] = '@') and
+          (Kind.Wert[Length(Kind.Wert)] = '@') then
+        begin
+          Fakt.Wert := '';
+          Ziel := FDokument.Objekt(Kind.Wert);
+          if (Ziel <> nil) and SameText(Ziel.Tag, 'INDI') then
+          begin
+            Unter := Ziel.Kind('NAME');
+            if Unter <> nil then
+            begin
+              Fakt.Wert := Trim(StringReplace(Unter.Wert, '/', '', [rfReplaceAll]));
+              if Fakt.Wert = '' then
+                Fakt.Wert := Trim(Unter.WertVon('GIVN') + ' ' +
+                  Unter.WertVon('SURN'));
+            end;
+          end;
+        end;
+        Fakt.Unterstruktur := FaktUnterstruktur(Kind, 1);
       end;
       AFakten.Add(Fakt);
     end;
@@ -497,9 +578,45 @@ end;
 function TGedcomModell.LeseOrt(AKnoten: TGedcomKnoten): TGedcomOrt;
 var
   Ziel, Map: TGedcomKnoten;
+  BesuchteOrte: TStringList;
   P, I: Integer;
   FormatText, Rest, Teil: string;
   Namen, Werte: TStringList;
+
+  procedure OrtsnamenLesen(AOrt: TGedcomKnoten);
+  var
+    J: Integer;
+    Knoten, Verweis: TGedcomKnoten;
+    Ortsname: TGedcomOrtsname;
+  begin
+    if AOrt = nil then Exit;
+    if (AOrt.Kennung <> '') then
+    begin
+      if BesuchteOrte.IndexOf(AOrt.Kennung) >= 0 then Exit;
+      BesuchteOrte.Add(AOrt.Kennung);
+    end;
+    for J := 0 to AOrt.KindAnzahl - 1 do
+    begin
+      Knoten := AOrt.Kindelemente[J];
+      if SameText(Knoten.Tag, 'NAME') then
+      begin
+        Ortsname := TGedcomOrtsname.Create;
+        Ortsname.Wert := TextMitFortsetzung(Knoten);
+        Ortsname.Sprache := Knoten.WertVon('LANG');
+        Ortsname.Typ := AOrt.WertVon('TYPE');
+        if Ortsname.Wert <> '' then Result.Ortsnamen.Add(Ortsname)
+        else Ortsname.Free;
+      end
+      else if SameText(Knoten.Tag, '_LOC') then
+      begin
+        Verweis := FDokument.Objekt(Knoten.Wert);
+        if (Verweis <> nil) and SameText(Verweis.Tag, '_LOC') then
+          OrtsnamenLesen(Verweis)
+        else
+          Result.ReferenzFehlt := True;
+      end;
+    end;
+  end;
 
   procedure Zerlege(const AText: string; AListe: TStrings);
   var
@@ -520,6 +637,8 @@ var
   end;
 begin
   Result := TGedcomOrt.Create;
+  BesuchteOrte := TStringList.Create;
+  try
   Result.Original := AKnoten.Wert;
   Result.Name := Trim(AKnoten.Wert);
   P := Pos(',', Result.Name);
@@ -556,6 +675,7 @@ begin
   if Result.Kennung <> '' then Ziel := FDokument.Objekt(Result.Kennung);
   if (Ziel <> nil) and SameText(Ziel.Tag, '_LOC') then
   begin
+    OrtsnamenLesen(Ziel);
     if Result.Name = '' then Result.Name := Ziel.WertVon('NAME');
     Result.PLZ := Ziel.WertVon('_POST');
     Result.Gov := Ziel.WertVon('_GOV');
@@ -578,6 +698,9 @@ begin
   begin
     if Map.WertVon('LATI') <> '' then Result.Breite := Map.WertVon('LATI');
     if Map.WertVon('LONG') <> '' then Result.Laenge := Map.WertVon('LONG');
+  end;
+  finally
+    BesuchteOrte.Free;
   end;
 end;
 
@@ -660,6 +783,7 @@ begin
     K := AKnoten.Kindelemente[I];
     if SameText(K.Tag, 'NAME') then
     begin
+      NamensfaktenLesen(K, Person.Fakten);
       if K <> Name then TextfaktenLesen(K, '_RUFNAME', Person.Rufnamen);
       TextfaktenLesen(K, 'NICK', Person.Spitznamen);
     end;

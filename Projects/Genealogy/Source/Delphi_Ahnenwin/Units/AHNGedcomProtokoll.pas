@@ -39,6 +39,24 @@ begin
   Result := Pos('|' + UpperCase(ATag) + '|', '|' + AListe + '|') > 0;
 end;
 
+function IstErstesEreignisZielfeld(AQuelle, AKnoten: TGedcomKnoten): Boolean;
+var
+  I: Integer;
+  K: TGedcomKnoten;
+begin
+  Result := True;
+  for I := 0 to AQuelle.KindAnzahl - 1 do
+  begin
+    K := AQuelle.Kindelemente[I];
+    if K = AKnoten then Exit;
+    if SameText(EreignisZielfeld(K.Tag), EreignisZielfeld(AKnoten.Tag)) then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+end;
+
 constructor TGedcomProtokoll.Create;
 begin
   inherited Create;
@@ -87,7 +105,7 @@ begin
     else if (K.Level = 1) and (ElternTag = 'INDI') then
     begin
       Bekannt := IstEreignis(Tag) or IstEines(Tag,
-        'NAME|SEX|FAMC|FAMS|ALIA|AKA|SOUR|NOTE|ADDR|UID|_UID|CHAN|TITL|PROP|REFN|RELI|_RUFNAME');
+        'NAME|SEX|FAMC|FAMS|ALIA|AKA|SOUR|NOTE|ADDR|UID|_UID|CHAN|TITL|PROP|REFN|RELI|_RUFNAME|ASSO|NCHI|NMR');
       if (Tag = 'ADDR') or (IstEreignis(Tag) and
         not IstEines(Tag, 'BIRT|BAPM|BAP|CHR|DEAT|BURI|CREM|RESI|OCCU|ADOP')) then
         Hinweis(K, 'Angabe wird als Text und nicht vollstaendig in Tabellenfeldern abgelegt.');
@@ -98,18 +116,39 @@ begin
       if (Tag = 'NAME') and (K = AKnoten.Kind('NAME')) and
         (K.WertVon('SURN') = '') and (Pos('/', K.Wert) = 0) then
         Hinweis(K, 'Name ohne SURN oder Schraegstriche wird moeglicherweise nicht uebernommen.');
-      if IstEines(Tag, 'BIRT|BAPM|BAP|CHR|DEAT|BURI|CREM|RESI|OCCU|FAMC') and
-        (K <> AKnoten.Kind(Tag)) then
+      if (Tag = 'FAMC') and (K <> AKnoten.Kind(Tag)) then
+      begin
         Hinweis(K, 'Mehrfache Angabe kann ein zuvor gefuelltes Feld ersetzen.');
+      end
+      else if IstEines(Tag, 'BIRT|BAPM|BAP|CHR|DEAT|BURI|CREM|RESI|OCCU') and
+        not IstErstesEreignisZielfeld(AKnoten, K) then
+      begin
+        Hinweis(K, 'Erste nichtleere Angabe bleibt im Personenfeld; weitere ' +
+          'Ereignisangaben werden im Kommentar erhalten.');
+      end;
       if IstEines(Tag, 'BIRT|BAPM|BAP|CHR|DEAT|BURI|CREM|RESI') and
         (Trim(K.Wert) <> '') and not SameText(Trim(K.Wert), 'Y') then
-        Hinweis(K, 'Der Ereigniswert selbst wird nicht in das Personenfeld uebernommen.');
+        Hinweis(K, 'Der Ereigniswert wird nicht ins Fachfeld, aber in den ' +
+          'sichtbaren Kommentar uebernommen.');
       if IstEines(Tag, 'BIRT|BAPM|BAP|CHR|DEAT|BURI|CREM') and
         SameText(Trim(K.Wert), 'Y') and (K.Kind('DATE') = nil) and
         (K.Kind('PLAC') = nil) then
         Hinweis(K, 'Ereignis ohne Datum oder Ort wird nicht im Personenfeld abgebildet.');
       if (Tag = 'ADOP') and (K.Kind('FAMC') = nil) then
         Hinweis(K, 'Adoptionsereignis ohne Familienverweis wird nicht zugeordnet.');
+      if IstEines(Tag, 'NCHI|NMR') then
+        Hinweis(K, 'Angabe bleibt im sichtbaren Kommentar; kein Personenfeld.');
+      if Tag = 'ASSO' then
+      begin
+        Ziel := FDokument.Objekt(K.Wert);
+        if (Ziel <> nil) and SameText(Ziel.Tag, 'INDI') and
+          (Ziel.Kind('NAME') <> nil) then
+          Hinweis(K, 'Bezugsperson und Beziehungstext werden im sichtbaren ' +
+            'Kommentar erhalten; keine Datenbankbeziehung.')
+        else
+          Hinweis(K, 'Personenverweis nicht aufloesbar oder nicht als Person ' +
+            'darstellbar; siehe Originalzeile im Protokoll.');
+      end;
     end
     else if (K.Level = 1) and (ElternTag = 'FAM') then
     begin
@@ -141,7 +180,7 @@ begin
         Hinweis(K, 'Ereignistyp wird nicht vollstaendig als Fachfeld gespeichert.');
     end
     else if ElternTag = 'NAME' then
-      Bekannt := IstEines(Tag, 'SURN|GIVN|NOTE|SOUR|CONT|CONC') or
+      Bekannt := IstEines(Tag, 'SURN|GIVN|NPFX|SPFX|NSFX|NOTE|SOUR|CONT|CONC') or
         (IstEines(Tag, '_RUFNAME|NICK') and (AKnoten.Level = 1) and
          (AKnoten.Eltern <> nil) and SameText(AKnoten.Eltern.Tag, 'INDI'))
     else if ElternTag = 'PLAC' then
@@ -154,6 +193,10 @@ begin
       Bekannt := IstEines(Tag, 'PAGE|CONT|CONC')
     else if ElternTag = 'FAMC' then
       Bekannt := IstEines(Tag, 'PEDI|ADOP|NOTE|SOUR')
+    else if ElternTag = 'ASSO' then
+      Bekannt := IstEines(Tag, 'RELA|NOTE')
+    else if IstEines(ElternTag, 'NCHI|NMR') then
+      Bekannt := IstEines(Tag, 'NOTE|SOUR|CONT|CONC|DATE|PLAC')
     else if ElternTag = 'CHAN' then
       Bekannt := IstEines(Tag, 'DATE|TIME|CONT|CONC')
     else if ElternTag = 'DATE' then

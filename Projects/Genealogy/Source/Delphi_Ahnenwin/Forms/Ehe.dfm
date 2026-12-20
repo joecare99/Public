@@ -176,7 +176,7 @@ object EheFrame: TEheFrame
     Color = clSilver
     ParentColor = False
   end
-  object lblWert69: TLabel
+  object lblWochentagKirchlich: TLabel
     Left = 201
     Top = 250
     Width = 45
@@ -187,7 +187,7 @@ object EheFrame: TEheFrame
     Transparent = True
     Visible = False
   end
-  object lblWert71: TLabel
+  object lblWochentagTrennung: TLabel
     Left = 202
     Top = 450
     Width = 45
@@ -198,7 +198,7 @@ object EheFrame: TEheFrame
     Transparent = True
     Visible = False
   end
-  object lblWert70: TLabel
+  object lblWochentagStandesamt: TLabel
     Left = 201
     Top = 351
     Width = 45
@@ -450,6 +450,7 @@ object EheFrame: TEheFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 3
+    OnEnter = OrtsfeldBetreten
     OnExit = HeiratsortExit
   end
   object cmbWert21: TTextHintDBComboBox
@@ -467,6 +468,7 @@ object EheFrame: TEheFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 9
+    OnEnter = OrtsfeldBetreten
     OnExit = StandesamtortExit
   end
   object cmbWert22: TTextHintDBComboBox
@@ -484,6 +486,7 @@ object EheFrame: TEheFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 15
+    OnEnter = OrtsfeldBetreten
     OnExit = ScheidungsortExit
   end
   object cmbWert23: TComboBox

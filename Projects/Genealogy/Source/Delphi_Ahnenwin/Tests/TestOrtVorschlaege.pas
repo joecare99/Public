@@ -4,7 +4,7 @@ interface
 
 uses
   Classes, SysUtils, DB, DBClient, TestFramework, AHNOrtVorschlaege,
-  AHNOrtScan;
+  AHNOrtScan, AHNWinModel;
 
 type
   TOrtVorschlaegeTests = class(TTestCase)
@@ -20,9 +20,65 @@ type
     procedure TestSucheNormalisiertOhneOriginalwerteZuAendern;
     procedure TestSnapshotBleibtUnabhaengig;
     procedure TestScanInTeilSchritten;
+    procedure TestEingabemodellBeruecksichtigtKontext;
+    procedure TestEingabemodellVergisstQuellen;
   end;
 
 implementation
+
+procedure TOrtVorschlaegeTests.TestEingabemodellBeruecksichtigtKontext;
+var
+  Modell: TOrtEingabeModel;
+  Quelle, Andere: TObject;
+begin
+  Modell := TOrtEingabeModel.Create;
+  Quelle := TObject.Create;
+  Andere := TObject.Create;
+  try
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Check(Modell.GleicheEingabe(Quelle, 1, 2));
+    Check(not Modell.GleicheEingabe(Quelle, 1, 3));
+    Check(not Modell.Abschliessen(Quelle, 'Berlin', 1, 2, True));
+    Check(Modell.Abschliessen(Quelle, 'Berlin', 1, 2, True),
+      'Abschluss verwirft den alten Eingabezustand');
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Check(Modell.Abschliessen(Quelle, 'Bonn', 1, 2, True));
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Check(Modell.Abschliessen(Andere, 'Berlin', 1, 2, True));
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Check(Modell.Abschliessen(Quelle, 'Berlin', 3, 2, False));
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Check(Modell.Abschliessen(Quelle, 'Berlin', 1, 3, True));
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Check(not Modell.Abschliessen(Quelle, 'Berlin', 1, 3, False),
+      'Personenorte beachten keinen Partnerwechsel');
+  finally
+    Andere.Free;
+    Quelle.Free;
+    Modell.Free;
+  end;
+end;
+
+procedure TOrtVorschlaegeTests.TestEingabemodellVergisstQuellen;
+var
+  Modell: TOrtEingabeModel;
+  Quelle, Andere: TObject;
+begin
+  Modell := TOrtEingabeModel.Create;
+  Quelle := TObject.Create;
+  Andere := TObject.Create;
+  try
+    Modell.Merken(Quelle, 'Bonn', 1, 2);
+    Modell.Vergessen(Andere);
+    Check(Modell.GleicheEingabe(Quelle, 1, 2));
+    Modell.Vergessen(Quelle);
+    Check(not Modell.GleicheEingabe(Quelle, 1, 2));
+  finally
+    Andere.Free;
+    Quelle.Free;
+    Modell.Free;
+  end;
+end;
 
 procedure TOrtVorschlaegeTests.SetUp;
 begin

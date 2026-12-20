@@ -10,7 +10,8 @@ interface
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
   Dialogs,
-  AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint, AHNVirtuelleEditoren;
+  AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint, AHNVirtuelleEditoren,
+  AHNWinModel;
 
 type
   TDetailsFrame = class(TFrame)
@@ -18,7 +19,26 @@ type
     FPersonenEntwurf: TPersonenEntwurfViewModel;
     FEheEntwurf: TClientDataSet;
     FEheEntwurfQuelle: TDataSource;
+    FWochentagAbfrage: TPersonenWochentagAbfrage;
+    FBerufRegistrieren: TBerufRegistrieren;
+    FVornamenVerlassen: TPersonenVornamenVerlassen;
+    FQuellenfeldVerlassen: TNotifyEvent;
+    FNameOderOrtVerlassen: TNotifyEvent;
+    FOrtsfeldBetreten: TNotifyEvent;
+    FEheortVerlassen: TNotifyEvent;
     procedure SetzeGebundeneFelder(AQuelle: TDataSource);
+    procedure PersonenDatumJahrVerlassen(Sender: TObject);
+    procedure EheDatumJahrVerlassen(Sender: TObject);
+    procedure VerbindungsartGeaendert(Sender: TObject);
+    procedure VerbindungsartVerlassen(Sender: TObject);
+    procedure GeschlechtVerlassen(Sender: TObject);
+    procedure BerufVerlassen(Sender: TObject);
+    procedure VornamenVerlassen(Sender: TObject);
+    procedure QuellenfeldVerlassen(Sender: TObject);
+    procedure NameOderOrtVerlassen(Sender: TObject);
+    procedure OrtsfeldBetreten(Sender: TObject);
+    procedure EheEntwurfsortVerlassen(Sender: TObject);
+    procedure PruefeDatum(const ATag, AMonat, AJahr: string);
   published
     dscDetailsPerson: TDataSource;
     dscPersonenEntwurf: TDataSource;
@@ -39,10 +59,10 @@ type
     lblGest: TLabel; //4C4
     lblTU: TLabel; //4C8
     lblBest: TLabel; //4CC
-    lblWert60: TLabel; //520
-    lblWert59: TLabel; //524
-    lblWert58: TLabel; //528
-    lblWert57: TLabel; //52C
+    lblWochentagBeerdigung: TLabel; //520
+    lblWochentagTod: TLabel; //524
+    lblWochentagTaufe: TLabel; //528
+    lblWochentagGeburt: TLabel; //52C
     lblAndereNamensschreibweisen: TLabel; //534
     lblHeirat: TLabel; //538
     lblKirchlich: TLabel; //53C
@@ -115,6 +135,16 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure SetzePersonenWochentagAbfrage(
+      AAbfrage: TPersonenWochentagAbfrage);
+    procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
+    procedure SetzeVornamenVerlassen(
+      AVerlassen: TPersonenVornamenVerlassen);
+    procedure SetzeQuellenfeldVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeNameOderOrtVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+    procedure SetzeEheortVerlassen(AVerlassen: TNotifyEvent);
+    procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
     procedure LeereEheEntwurf;
     procedure BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
       ABeziehung: TNeuePersonBeziehung; const AAktuellesGeschlecht: string;
@@ -134,6 +164,8 @@ type
 
 implementation
 
+uses AHNHelpers;
+
 {$R ..\Forms\Details.dfm}
 
 constructor TDetailsFrame.Create(AOwner: TComponent);
@@ -152,6 +184,36 @@ begin
   cmbWert1.DataSource := FEheEntwurfQuelle;
   cmbWert2.DataSource := FEheEntwurfQuelle;
   cmbWert3.DataSource := FEheEntwurfQuelle;
+  dbeGebjahr.OnExit := PersonenDatumJahrVerlassen;
+  dbeTaufjahr.OnExit := PersonenDatumJahrVerlassen;
+  dbeStjahr.OnExit := PersonenDatumJahrVerlassen;
+  dbeBegjahr.OnExit := PersonenDatumJahrVerlassen;
+  edtWert6.OnExit := EheDatumJahrVerlassen;
+  edtWert10.OnExit := EheDatumJahrVerlassen;
+  edtWert13.OnExit := EheDatumJahrVerlassen;
+  cmbWert5.OnChange := VerbindungsartGeaendert;
+  cmbWert5.OnExit := VerbindungsartVerlassen;
+  dbeGeschlecht.OnExit := GeschlechtVerlassen;
+  dbeBeruf.OnExit := BerufVerlassen;
+  dbeRufname.OnExit := BerufVerlassen;
+  dbeVornamen.OnExit := VornamenVerlassen;
+  cmbWert11.OnExit := QuellenfeldVerlassen;
+  cmbWert12.OnExit := QuellenfeldVerlassen;
+  cmbWert13.OnExit := QuellenfeldVerlassen;
+  cmbWert14.OnExit := QuellenfeldVerlassen;
+  cmbWert15.OnExit := QuellenfeldVerlassen;
+  cmbWert10.OnExit := NameOderOrtVerlassen;
+  cmbWert16.OnExit := NameOderOrtVerlassen;
+  cmbWert17.OnExit := NameOderOrtVerlassen;
+  cmbWert18.OnExit := NameOderOrtVerlassen;
+  cmbWert19.OnExit := NameOderOrtVerlassen;
+  cmbWert16.OnEnter := OrtsfeldBetreten;
+  cmbWert17.OnEnter := OrtsfeldBetreten;
+  cmbWert18.OnEnter := OrtsfeldBetreten;
+  cmbWert19.OnEnter := OrtsfeldBetreten;
+  cmbWert1.OnExit := EheEntwurfsortVerlassen;
+  cmbWert2.OnExit := EheEntwurfsortVerlassen;
+  cmbWert3.OnExit := EheEntwurfsortVerlassen;
 end;
 
 procedure TDetailsFrame.LeereEheEntwurf;
@@ -265,6 +327,179 @@ procedure TDetailsFrame.BindePersonenDaten(ADataSet: TDataSet);
 begin
   dscDetailsPerson.DataSet := ADataSet;
   SetzeGebundeneFelder(dscDetailsPerson);
+end;
+
+procedure TDetailsFrame.SetzePersonenWochentagAbfrage(
+  AAbfrage: TPersonenWochentagAbfrage);
+begin
+  FWochentagAbfrage := AAbfrage;
+end;
+
+procedure TDetailsFrame.AktualisiereWochentag(ADatum: TAHNPersonenDatum);
+var
+  Text: string;
+begin
+  Text := '';
+  if Assigned(FWochentagAbfrage) then
+    Text := FWochentagAbfrage(ADatum);
+  if Text = '' then
+    Text := '---';
+  case ADatum of
+    apdGeburt: lblWochentagGeburt.Caption := Text;
+    apdTaufe: lblWochentagTaufe.Caption := Text;
+    apdTod: lblWochentagTod.Caption := Text;
+    apdBeerdigung: lblWochentagBeerdigung.Caption := Text;
+  end;
+end;
+
+procedure TDetailsFrame.PruefeDatum(const ATag, AMonat, AJahr: string);
+var
+  Meldung: string;
+begin
+  Meldung := DatumPruefMeldung(ATag, AMonat, AJahr);
+  if Meldung <> '' then
+    ShowMessage(Meldung);
+end;
+
+procedure TDetailsFrame.PersonenDatumJahrVerlassen(Sender: TObject);
+var
+  Datum: TAHNPersonenDatum;
+begin
+  if Sender = dbeGebjahr then
+  begin
+    Datum := apdGeburt;
+  end
+  else if Sender = dbeTaufjahr then
+  begin
+    Datum := apdTaufe;
+  end
+  else if Sender = dbeStjahr then
+  begin
+    Datum := apdTod;
+  end
+  else if Sender = dbeBegjahr then
+  begin
+    Datum := apdBeerdigung;
+  end
+  else
+    Exit;
+  AktualisiereWochentag(Datum);
+  if Datum = apdGeburt then
+    PruefeDatum(dbeGebtag.Text, dbeGebmonat.Text, dbeGebjahr.Text)
+  else if Datum = apdTaufe then
+    PruefeDatum(dbeTauftag.Text, dbeTaufmonat.Text, dbeTaufjahr.Text)
+  else if Datum = apdTod then
+    PruefeDatum(dbeSttag.Text, dbeStmonat.Text, dbeStjahr.Text)
+  else
+    PruefeDatum(dbeBegtag.Text, dbeBegmonat.Text, dbeBegjahr.Text);
+end;
+
+procedure TDetailsFrame.EheDatumJahrVerlassen(Sender: TObject);
+begin
+  if Sender = edtWert6 then
+    PruefeDatum(edtWert4.Text, edtWert5.Text, edtWert6.Text)
+  else if Sender = edtWert10 then
+    PruefeDatum(edtWert8.Text, edtWert9.Text, edtWert10.Text)
+  else if Sender = edtWert13 then
+    PruefeDatum(edtWert15.Text, edtWert14.Text, edtWert13.Text);
+end;
+
+procedure TDetailsFrame.VerbindungsartGeaendert(Sender: TObject);
+begin
+  edtWert4.SetFocus;
+end;
+
+procedure TDetailsFrame.VerbindungsartVerlassen(Sender: TObject);
+var
+  s: AnsiString;
+begin
+  s := cmbWert5.Text;
+  if Pos('heschl', s) > 0 then
+    cmbWert5.Text := 'Eheschliessung';
+  s := cmbWert5.Text;
+  if Pos('dere Bez', s) > 0 then
+    cmbWert5.Text := 'andere Beziehung';
+end;
+
+procedure TDetailsFrame.GeschlechtVerlassen(Sender: TObject);
+begin
+  if (dbeGeschlecht.Text <> '') and
+     ((Length(dbeGeschlecht.Text) <> 1) or
+      (Pos(UpperCase(dbeGeschlecht.Text), 'MWDX') = 0)) then
+    ShowMessage('Geschlecht: ' + dbeGeschlecht.Text + '  Okay ?');
+end;
+
+procedure TDetailsFrame.SetzeBerufRegistrieren(
+  ARegistrieren: TBerufRegistrieren);
+begin
+  FBerufRegistrieren := ARegistrieren;
+end;
+
+procedure TDetailsFrame.BerufVerlassen(Sender: TObject);
+begin
+  if not Assigned(FBerufRegistrieren) then
+    raise EInvalidOperation.Create('Berufsregistrierung nicht initialisiert');
+  FBerufRegistrieren(dbeBeruf.Text);
+end;
+
+procedure TDetailsFrame.SetzeVornamenVerlassen(
+  AVerlassen: TPersonenVornamenVerlassen);
+begin
+  FVornamenVerlassen := AVerlassen;
+end;
+
+procedure TDetailsFrame.VornamenVerlassen(Sender: TObject);
+begin
+  if not Assigned(FVornamenVerlassen) then
+    raise EInvalidOperation.Create('Vornamenaktion nicht initialisiert');
+  FVornamenVerlassen(dbeVornamen.Text, PersonenEntwurfAktiv);
+end;
+
+procedure TDetailsFrame.SetzeQuellenfeldVerlassen(AVerlassen: TNotifyEvent);
+begin
+  FQuellenfeldVerlassen := AVerlassen;
+end;
+
+procedure TDetailsFrame.QuellenfeldVerlassen(Sender: TObject);
+begin
+  if not Assigned(FQuellenfeldVerlassen) then
+    raise EInvalidOperation.Create('Quellenfeldaktion nicht initialisiert');
+  FQuellenfeldVerlassen(Sender);
+end;
+
+procedure TDetailsFrame.SetzeNameOderOrtVerlassen(AVerlassen: TNotifyEvent);
+begin
+  FNameOderOrtVerlassen := AVerlassen;
+end;
+
+procedure TDetailsFrame.NameOderOrtVerlassen(Sender: TObject);
+begin
+  if not Assigned(FNameOderOrtVerlassen) then
+    raise EInvalidOperation.Create('Namens-/Ortsaktion nicht initialisiert');
+  FNameOderOrtVerlassen(Sender);
+end;
+
+procedure TDetailsFrame.SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+begin
+  FOrtsfeldBetreten := ABetreten;
+end;
+
+procedure TDetailsFrame.OrtsfeldBetreten(Sender: TObject);
+begin
+  if Assigned(FOrtsfeldBetreten) then
+    FOrtsfeldBetreten(Sender);
+end;
+
+procedure TDetailsFrame.SetzeEheortVerlassen(AVerlassen: TNotifyEvent);
+begin
+  FEheortVerlassen := AVerlassen;
+end;
+
+procedure TDetailsFrame.EheEntwurfsortVerlassen(Sender: TObject);
+begin
+  if not Assigned(FEheortVerlassen) then
+    raise EInvalidOperation.Create('Eheortaktion nicht initialisiert');
+  FEheortVerlassen(Sender);
 end;
 
 procedure TDetailsFrame.SetzeGebundeneFelder(AQuelle: TDataSource);

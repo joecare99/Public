@@ -35,7 +35,7 @@ begin
   { VM -> View: der fertige Titel und die Reparatur-Zeilen des Gitters. }
   vm.AktionTexte.Abonnieren(AFrame.ViewTitelAusfuehren);
   vm.AktionZeilen.Abonnieren(AFrame.ViewZeilenAusfuehren);
-  { Die sechs Feld-Exits gehen direkt senderlos an den Host-Vertrag. }
+  { Die Quellen-Exits gehen direkt senderlos an den Host-Vertrag. }
   AFrame.SetzeEheAktionen(AHost);
 end;
 

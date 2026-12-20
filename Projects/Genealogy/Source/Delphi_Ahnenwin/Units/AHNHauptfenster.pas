@@ -13,7 +13,7 @@ unit AHNHauptfenster;
 interface
 
 uses
-  SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM;
+  SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe;
 
 type
   TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
@@ -45,13 +45,7 @@ type
     FAdoptionFilterSetzen: Boolean;
     FRegisterFensterProc: TWndMethod;
     FRegisterHinweis: string;
-    FOrtEingabe: TDBComboBox;
-    FOrtEingabewert: string;
-    FOrtEingabenummer: Integer;
-    FOrtEingabepartner: Integer;
-    FOrtFilterTimer: TTimer;
-    FOrtFilterBox: TDBComboBox;
-    FOrtListeIntern: Boolean;
+    FOrtEingabe: TOrtEingabe;
     FGeschwisterTitel: TGeschwisterTitelListe;
     FGeschwisterLeeren: TGeschwisterLeerenListe;
     FGeschwisterZeilen: TGeschwisterZeilenListe;
@@ -63,23 +57,24 @@ type
     FEheTitel: TEheTitelListe;                     { W3 Ehe-Tab }
     FEheZeilen: TEheZeilenListe;                   { W3 Ehe-Tab: Partner-Gitter }
     procedure AdoptionAbbrechen;
+    procedure AdoptionsauswahlAbbrechen(Sender: TObject);
+    procedure PruefeAdoptionVorPanelVerlassen(Sender: TObject);
     procedure AdoptivelternAnzeigen(const AArt: string);
     procedure LadeAdoptiveltern(AuswahlBehalten: Boolean);
     procedure AdoptionZeitfilterClick(Sender: TObject);
-    procedure AdoptivelternDblClick(Sender: TObject);
     procedure ErgaenzeAdoptivkinder;
     procedure ErgaenzeWeitereKinder(const AEhen: array of Integer);
-    procedure DBComboBox3Enter(Sender: TObject);
-    procedure OrtsfeldEnter(Sender: TObject);
-    procedure OrtsfeldAenderung(Sender: TObject);
-    procedure OrtsfeldAufklappen(Sender: TObject);
-    procedure OrtsfilterTimer(Sender: TObject);
-    procedure FuelleOrtsvorschlag(ACombo: TDBComboBox; const AFilter: string);
+    procedure AdoptionsartFeldBetreten(Sender: TObject);
     function AuswahlPausiertOrtscan: Boolean;
     procedure MeldeEheTitel(const AName, AVorname: AnsiString);
     procedure MeldeEheZeilen(const AZeilen: TEheZeilen);
     procedure VerdrahtePersonenFrames;
     procedure PersonenNavigatorKlick(Sender: TObject; Button: TNavigateBtn);
+    procedure EinzelpersonenSprungOeffnen(ANummer: Integer);
+    procedure ElternSprungOeffnen(ANummer: Integer);
+    procedure FamilienSprungOeffnen(ANummer: Integer);
+    procedure AktualisierePersonenEintragMenue(AHatName,
+      AHatVornamen: Boolean);
     procedure VerdrahteEheFrame;
     procedure VerdrahteAuswahlFrame;
     procedure MeldeGeschwisterTitel(const AName, AVorname, AGebtag,
@@ -126,7 +121,6 @@ type
     procedure ZeigeFamilienbezuege;
     procedure ZeigePersonenbild;
     procedure ZeigeWochentage;
-    procedure ZeigePersonenalter;
     procedure FinalisierePersonenanzeige;
     procedure InitialBearbeitenRedrawTimerTick(Sender: TObject);
     procedure AktualisiereFamilienmenues;
@@ -137,8 +131,7 @@ type
     function RegisterHinweisAn(X, Y: Integer): string;
     procedure RegisterFensterNachricht(var Nachricht: TMessage);
   public
-    procedure RegistriereOrtsfeld(ACombo: TDBComboBox);
-    procedure OrtsvorschlagVerlassen(Sender: TObject);
+    property OrtEingabe: TOrtEingabe read FOrtEingabe;
     { Last person shown by anzeigen; used when chart setup manipulates table cursors. }
     property AngezeigtePersonNummer: Longint read FAnzeigeNummer;
     procedure VerknuepfeFamilienperson(ANummer: Integer);
@@ -154,10 +147,10 @@ type
     //400 [Alias Label18 -> BearbeitenFrame.lblWert18]
     //404 [Alias Label19 -> BearbeitenFrame.lblWert19]
     //41C [Alias Label20 -> BearbeitenFrame.lblWert20]
-    //44C [Alias Label22 -> BearbeitenFrame.lblWert22]
-    //450 [Alias Label23 -> BearbeitenFrame.lblWert23]
-    //454 [Alias Label24 -> BearbeitenFrame.lblWert24]
-    //458 [Alias Label25 -> BearbeitenFrame.lblWert25]
+    //44C [Alias Label22 -> BearbeitenFrame.lblWochentagGeburt]
+    //450 [Alias Label23 -> BearbeitenFrame.lblWochentagTaufe]
+    //454 [Alias Label24 -> BearbeitenFrame.lblWochentagTod]
+    //458 [Alias Label25 -> BearbeitenFrame.lblWochentagBeerdigung]
     //6B8 [Alias Image1 -> BearbeitenFrame.imgPersonenbild]
     //360 [Alias Label3 -> BearbeitenFrame.lblBeruf]
     //390 [Alias Label10 -> BearbeitenFrame.lblProperty]
@@ -395,9 +388,9 @@ type
     Vaterentfernen1: TMenuItem; //63C
     Muttereinfgen1: TMenuItem; //640
     Mutterentfernen1: TMenuItem; //644
-    //648 [Alias Label69 -> EheFrame.lblWert69]
-    //64C [Alias Label71 -> EheFrame.lblWert71]
-    //650 [Alias Label70 -> EheFrame.lblWert70]
+    //648 [Alias Label69 -> EheFrame.lblWochentagKirchlich]
+    //64C [Alias Label71 -> EheFrame.lblWochentagTrennung]
+    //650 [Alias Label70 -> EheFrame.lblWochentagStandesamt]
     Name1: TMenuItem; //654
     Druckereinstellung1: TMenuItem; //658
     Bildschirmdrucken1: TMenuItem; //65C
@@ -529,7 +522,6 @@ type
       Shift: TShiftState; X, Y: Integer); //006034D8
     procedure Einzelpersonenmarkieren1Click(Sender: TObject); //00605A2C
     procedure DBLookupComboBox4Enter; //00606D80
-    procedure DBGrid3Exit(Sender: TObject); //006059B8
     procedure DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //006059E4
     procedure DBLookupComboBox7Enter; //00606D8C
     procedure DBLookupComboBox8Enter; //00606D90
@@ -541,8 +533,8 @@ type
     procedure DBLookupComboBox19MouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer); //006044C4
     procedure DBLookupComboBox19Click; //006047EC
-    procedure DBComboBox3Change(Sender: TObject); //006053EC
-    procedure DBComboBox3Exit(Sender: TObject); //00605754
+    procedure AdoptionsartAuswahlGeaendert(Sender: TObject); //006053EC
+    procedure AdoptionsartFeldVerlassen(Sender: TObject); //00605754
     procedure drucken1Click(Sender: TObject); //0060482C
     procedure SetzeListenVorschaustandard; //005F0170
     procedure druck(ATitel, AUntertitel: string); //005EFF30
@@ -561,22 +553,11 @@ type
     procedure geschachtelt1Click(Sender: TObject); //005FE844
     procedure AHNENDOSeinlesen1Click(Sender: TObject); //005FDAA4
     procedure OSBeinlesen1Click(Sender: TObject); //005FDD0C
-    procedure Edit13Exit(Sender: TObject); //00602B58
     procedure pagWert1Exit(Sender: TObject); //00602BE0
-    procedure Edit6Exit(Sender: TObject); //00602A48
-    procedure Edit10Exit(Sender: TObject); //00602AD0
     procedure FormActivate(Sender: TObject); //00602BF0
-    procedure DBCheckBox1Exit(Sender: TObject); //00602C04
-    procedure ComboBox5Change(Sender: TObject); //00602BE4
-    procedure DBEdit47Exit(Sender: TObject); //006028B0
-    procedure DBEdit55Exit(Sender: TObject); //006029C0
     procedure aspitz(ASender: TObject); //005E4C30
     procedure pspitz(ASender: TObject); //005E4D60
     procedure basahnen(ASender: TObject); //005E4AB8
-    procedure DBEdit44Exit(Sender: TObject); //00602828
-    procedure DBEdit52Exit(Sender: TObject); //00602938
-    procedure DBEdit40Exit(Sender: TObject); //006025B8
-    procedure DBEdit7Exit(Sender: TObject); //006026F0
     procedure Quellenliste1Click(Sender: TObject); //0060E890
     procedure tabAuswahlShow(Sender: TObject); //0060EAF0
     procedure fcapt; //0060E714
@@ -584,18 +565,14 @@ type
     procedure HofnamenVerwaltung1Click(Sender: TObject); //0060EF00
     procedure Vettern1Click(Sender: TObject); //0060EF34
     procedure Verwandtschaft1Click(Sender: TObject); //0060EC94
-    procedure DBEdit6Exit(Sender: TObject); //0060EDE8
     procedure EhenKiordnen1Click(Sender: TObject); //0060DDA4
-    procedure ComboBox20Exit(Sender: TObject); //0060D28C
-    procedure ComboBox11Exit(Sender: TObject); //0060D780
+    procedure EheortVerlassen(Sender: TObject); //0060D28C
+    procedure SchreibeQuellenfeld(Sender: TObject); //0060D780
     procedure StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer); //0060C3A8
-    procedure ComboBox4Exit(Sender: TObject); //0060C678
-    procedure DBEdit32Exit(Sender: TObject); //0060DC84
+    procedure AktualisierePersonennameOderOrt(Sender: TObject); //0060C678
     procedure tabEhenuaShow(Sender: TObject); //0060DDA0
     procedure BerufeVerwaltung1Click(Sender: TObject); //0060DB58
-    procedure DBEdit3Exit(Sender: TObject); //0060DB68
     procedure GebDatumTaufdatum1Click(Sender: TObject); //006180D8
-    procedure DBComboBox1Exit(Sender: TObject); //00618254
     procedure DBEdit10Change(Sender: TObject); //006180CC
     procedure DBMemo1Exit(Sender: TObject); //006180D0
     procedure GeschwisterPersonOeffnen(Sender: TObject; ANummer: Integer); //005E7654 Kompatibilitaetseinstieg
@@ -604,7 +581,6 @@ type
     procedure GalerieTauschAbgeschlossen(Sender: TObject;
       const AAnzeigeDatei: string); //Image1-Refresh (Schritt 7), publiziert fuer AHNBilderGalerieVerdrahtung
     procedure mnuKindeinf252genPopup(Sender: TObject); //00618938
-    procedure ComboBox5Exit(Sender: TObject); //006183B8
     procedure Lb_speich(Sender: TObject); //006184B0
     procedure DBEdit9Change(Sender: TObject); //006180C8
     procedure Image2Click(Sender: TObject); //00614074
@@ -650,21 +626,11 @@ type
     procedure DBLookupComboBox17KeyPress(Sender: TObject; var Key: Char); //0060763C
     procedure DBLookupComboBox2KeyPress(Sender: TObject; var Key: Char); //006075EC
     procedure DBLookupComboBox3KeyPress(Sender: TObject; var Key: Char); //006075F4
-    procedure DBEdit8Exit(Sender: TObject); //005E5CF0
-    procedure DBEdit13Exit(Sender: TObject); //005E5E28
-    procedure DBEdit22Exit(Sender: TObject); //005E5AC8
-    procedure DBEdit9Exit(Sender: TObject); //005E5B50
-    procedure DBEdit16Exit(Sender: TObject); //005E5F70
-    procedure DBEdit21Exit(Sender: TObject); //005E60A8
-    procedure DBEdit12Exit(Sender: TObject); //005E5E30
-    procedure DBEdit17Exit(Sender: TObject); //005E5E38
-    procedure DBEdit18Exit(Sender: TObject); //005E593C
     procedure wt35; //005D8024
     procedure wt36; //005D813C
     procedure wt33; //005D7DF4
     procedure wt34; //005D7F0C
     procedure wt39; //005D8484
-    procedure DBEdit14Exit(Sender: TObject); //005E57B0
     procedure wt37; //005D8254
     procedure wt38; //005D836C
     procedure Verbindungeinfgen1Click(Sender: TObject); //005E844C
@@ -678,7 +644,6 @@ type
     procedure beenden1Click(Sender: TObject); //005E7844
     procedure tabAuswahlMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer); //005E62D4
     procedure ucase(aansistring:ansistring;var aergebnis:ansistring); //005D7AA8
-    procedure DBEdit20Exit(Sender: TObject); //005E60B0
     procedure Verbindunglschen1Click(Sender: TObject); //005E60B8
     procedure StringGrid4DblClick(Sender: TObject); //005E7654
     procedure DBGrid1KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //005E7728
@@ -711,7 +676,6 @@ type
     procedure pagWert1MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure tabTextEnter(Sender: TObject); //005E28CC
     procedure IDslschen1Click(Sender: TObject); //005E53B4
-    procedure DBEdit10Exit(Sender: TObject); //005E5624
     procedure tabAuswahlExit(Sender: TObject); //005E4FB0
     procedure IDSatznr1Click(Sender: TObject); //005E4FC4
     procedure Datenlschen1Click(Sender: TObject); //005E2064
@@ -765,28 +729,22 @@ type
     procedure Muttereinfgen1Click(Sender: TObject); //005EBEB0
     procedure Vaterentfernen1Click(Sender: TObject); //005EB980
     procedure Mutterentfernen1Click(Sender: TObject); //005EBA6C
-    procedure DBEdit2Exit(Sender: TObject); //005EB534
     procedure aus1Click(Sender: TObject); //005E9B54
     procedure Datenschutzein1Click(Sender: TObject); //005E9D04
     procedure roem(anummer:integer;var aergebnis:ansistring); //005E2CA4
     procedure ID1Click(Sender: TObject); //005E98B0
-    procedure DBEdit33Exit(Sender: TObject); //005EB1C4
     procedure tabDetailsEnter(Sender: TObject); //005EB350
     procedure Datenschutzaus1Click(Sender: TObject); //005EA0B0
     procedure tabDetailsExit(Sender: TObject); //005EA2B8
     procedure anzeigen1Click(Sender: TObject); //005EF6DC
     procedure GregorianischerKalender1Click(Sender: TObject); //005EF700
-    procedure StringGrid5KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //005EF604
     procedure StringGrid5DblClick(Sender: TObject); //005EF620
     procedure Hausname1Click(Sender: TObject); //005EF944
     procedure drucken2Click; //005D3ED0
     procedure FrzRevolutionskalender1Click(Sender: TObject); //005EF778
     procedure zuAHNENWIN1Click(Sender: TObject); //005EF7F0
     procedure Partnersuche1Click(Sender: TObject); //005EED2C
-    procedure DBEdit45Exit(Sender: TObject); //005EC2E4
-    procedure DBEdit63Exit(Sender: TObject); //005EC36C
     procedure tabBearbeitenEnter(Sender: TObject); //005EC208
-    procedure DBEdit37Exit(Sender: TObject); //005EC25C
     procedure Bildschirmdrucken1Click(Sender: TObject); //005EC6C4
     procedure ExcelExport1Click(Sender: TObject); //005EC774
     procedure Name1Click(Sender: TObject); //005EC3F4
@@ -799,7 +757,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNAdoptionKandidaten, AHNVirtuelleFelder, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNWinModel, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNAdoptionKandidaten, AHNVirtuelleFelder, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -858,19 +816,9 @@ end;
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
 
-{ The local function of the original at the address 005D3A70. It computes
-  the age of a person at the day of the wedding. The result is written
-  into the variable "ergebnis", the fourth parameter of the function; the
-  original has no result of its own. The forward declaration is needed
-  because the methods that call it come first in this file. }
-procedure altersberechnung(gebtag, gebmonat, gebjahr: string; var ergebnis: string;
-  stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string); forward;
-
-{ sub_005D7C50 (the original's local "Wochentag") is now the pure service
-  AHNHelpers.WochentagName (address comment there). It maps a German date
-  "day.month.year" to 'So'..'Sa' and returns '' when the date is unreadable.
-  The seven wrappers wt33..wt39 keep the BDE reads and the label handling;
-  no weekday computation remains in the host. }
+{ The birthday-age and weekday calculations live in AHNWinModel. The
+  data module reads the relevant table fields; these legacy wrappers update
+  the corresponding labels only. }
 
 procedure TForm1.listen_akt;
 var
@@ -2178,7 +2126,7 @@ begin
 
 end;
 
-procedure TForm1.DBGrid3Exit(Sender: TObject);
+procedure TForm1.PruefeAdoptionVorPanelVerlassen(Sender: TObject);
 begin
   if FAdoptionWeiter then Exit;
   if FAdoptionArt <> '' then
@@ -2187,13 +2135,7 @@ end;
 
 procedure TForm1.DBGrid3KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  //006059E4: 'Esc' nimmt die Auswahl zurueck.
-  if Key = VK_ESCAPE then
-  begin
-    AdoptionAbbrechen;
-    BearbeitenFrame.dbcKistat.SetFocus;
-    Key := 0;
-  end;
+  BearbeitenFrame.AdoptionsTastendruck(Sender, Key, Shift);
 end;
 
 procedure TForm1.DBLookupComboBox7Enter;
@@ -2381,7 +2323,7 @@ begin
 
 end;
 
-procedure TForm1.DBComboBox3Enter(Sender: TObject);
+procedure TForm1.AdoptionsartFeldBetreten(Sender: TObject);
 begin
   if (FAdoptionArt = '') and DataModule2.tblPersonen.Active then
   begin
@@ -2407,6 +2349,11 @@ begin
   FAdoptionArt := '';
   FAdoptionVater := 0;
   BearbeitenFrame.pnlAdoptiveltern.Visible := False;
+end;
+
+procedure TForm1.AdoptionsauswahlAbbrechen(Sender: TObject);
+begin
+  AdoptionAbbrechen;
 end;
 
 procedure TForm1.LadeAdoptiveltern(AuswahlBehalten: Boolean);
@@ -2499,7 +2446,7 @@ begin
   BearbeitenFrame.dbcKistat.SetFocus;
 end;
 
-procedure TForm1.DBComboBox3Change(Sender: TObject);
+procedure TForm1.AdoptionsartAuswahlGeaendert(Sender: TObject);
 var
   Art: string;
 begin
@@ -2547,7 +2494,7 @@ begin
   end;
 end;
 
-procedure TForm1.DBComboBox3Exit(Sender: TObject);
+procedure TForm1.AdoptionsartFeldVerlassen(Sender: TObject);
 begin
   if (FAdoptionArt <> '') and DataModule2.tblPersonen.Active and
      (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) and
@@ -3229,71 +3176,17 @@ begin
   anzeigen;
 end;
 
-procedure TForm1.Edit13Exit(Sender: TObject);
-begin
-  { The date of the separation was left: the weekday is shown again and the date is checked. }
-  wt39;
-  datcheck(DetailsFrame.edtWert15.Text, DetailsFrame.edtWert14.Text, DetailsFrame.edtWert13.Text);
-end;
-
-
 procedure TForm1.pagWert1Exit(Sender: TObject);
 begin
   { The method of the original has an empty body. }
 
 end;
 
-procedure TForm1.Edit6Exit(Sender: TObject);
-begin
-  { The date of the marriage was left: the weekday is shown again and the date is checked. }
-  wt37;
-  datcheck(DetailsFrame.edtWert4.Text, DetailsFrame.edtWert5.Text, DetailsFrame.edtWert6.Text);
-end;
-
-
-procedure TForm1.Edit10Exit(Sender: TObject);
-begin
-  { The date of the marriage at the registry office was left: the weekday is shown again and the date is checked. }
-  wt38;
-  datcheck(DetailsFrame.edtWert8.Text, DetailsFrame.edtWert9.Text, DetailsFrame.edtWert10.Text);
-end;
-
-
 procedure TForm1.FormActivate(Sender: TObject);
 begin
   { The field for the name of the father gets the input. }
   BearbeitenFrame.dbeVornamen.SetFocus;
 end;
-
-procedure TForm1.DBCheckBox1Exit(Sender: TObject);
-begin
-  DataModule2.tblPersonen.Refresh;
-
-end;
-
-procedure TForm1.ComboBox5Change(Sender: TObject);
-begin
-  { The field for the name gets the input. }
-
-  DetailsFrame.edtWert4.SetFocus;
-
-end;
-
-procedure TForm1.DBEdit47Exit(Sender: TObject);
-begin
-  { The year of the baptism was left: the weekday is shown again and the date is checked. }
-  wt34;
-  datcheck(DetailsFrame.dbeTauftag.Text, DetailsFrame.dbeTaufmonat.Text, DetailsFrame.dbeTaufjahr.Text);
-end;
-
-
-procedure TForm1.DBEdit55Exit(Sender: TObject);
-begin
-  { The year of the burial was left: the weekday is shown again and the date is checked. }
-  wt36;
-  datcheck(DetailsFrame.dbeBegtag.Text, DetailsFrame.dbeBegmonat.Text, DetailsFrame.dbeBegjahr.Text);
-end;
-
 
 procedure TForm1.aspitz(ASender: TObject);
 begin
@@ -3309,40 +3202,6 @@ procedure TForm1.basahnen(ASender: TObject);
 begin
   SpitzbasisDruckbefehlAusfuehren(sbaBasisAhnen);
 end;
-
-procedure TForm1.DBEdit44Exit(Sender: TObject);
-begin
-  { The year of the birth was left: the weekday is shown again and the date is checked. }
-  wt33;
-  datcheck(DetailsFrame.dbeGebtag.Text, DetailsFrame.dbeGebmonat.Text, DetailsFrame.dbeGebjahr.Text);
-end;
-
-
-procedure TForm1.DBEdit52Exit(Sender: TObject);
-begin
-  { The year of the death was left: the weekday is shown again and the date is checked. }
-  wt35;
-  datcheck(DetailsFrame.dbeSttag.Text, DetailsFrame.dbeStmonat.Text, DetailsFrame.dbeStjahr.Text);
-end;
-
-
-procedure TForm1.DBEdit40Exit(Sender: TObject);
-begin
-  if (DetailsFrame.dbeGeschlecht.Text <> '') and
-     ((Length(DetailsFrame.dbeGeschlecht.Text) <> 1) or
-      (Pos(UpperCase(DetailsFrame.dbeGeschlecht.Text), 'MWDX') = 0)) then
-    ShowMessage('Geschlecht: ' + DetailsFrame.dbeGeschlecht.Text + '  Okay ?');
-end;
-
-
-procedure TForm1.DBEdit7Exit(Sender: TObject);
-begin
-  if (BearbeitenFrame.dbeGeschlecht.Text <> '') and
-     ((Length(BearbeitenFrame.dbeGeschlecht.Text) <> 1) or
-      (Pos(UpperCase(BearbeitenFrame.dbeGeschlecht.Text), 'MWDX') = 0)) then
-    ShowMessage('Geschlecht: ' + BearbeitenFrame.dbeGeschlecht.Text + '  Okay ?');
-end;
-
 
 procedure TForm1.Quellenliste1Click(Sender: TObject);
 begin
@@ -4125,19 +3984,6 @@ begin
   Form3.ShowModal;
 end;
 
-procedure TForm1.DBEdit6Exit(Sender: TObject);
-begin
-  { The name of the estate is written into the list of the estates. }
-  if Trim(DataModule2.tblPersonenHausname.AsString) <> '' then
-    if not DataModule2.tblHofnamen.FindKey([DataModule2.tblPersonenHausname.AsString]) then
-    begin
-      DataModule2.tblHofnamen.Append;
-      DataModule2.tblHofnamenHofname.AsString := DataModule2.tblPersonenHausname.AsString;
-      DataModule2.tblHofnamen.Post;
-    end;
-end;
-
-
 procedure TForm1.EhenKiordnen1Click(Sender: TObject);
 var
   anzahl, laufnummer, personennummer, vor: Integer;
@@ -4283,7 +4129,7 @@ begin
   anzeigen;
 end;
 
-procedure TForm1.ComboBox20Exit(Sender: TObject);
+procedure TForm1.EheortVerlassen(Sender: TObject);
 var
   val: AnsiString;
   Feld: TField;
@@ -4294,31 +4140,10 @@ begin
   //einen noch nicht registrierten Ort nachtragen.
   if Sender is TDBComboBox then
   begin
-    OrtsvorschlagVerlassen(Sender);
+    Unveraendert := FOrtEingabe.EheortAbschliessen(Sender);
     Feld := TDBComboBox(Sender).Field;
-    Unveraendert := (FOrtEingabe <> Sender) or
-      (FOrtEingabenummer <> DataModule2.tblPersonenNummer.AsInteger) or
-      (FOrtEingabepartner <> DataModule2.tblEhenEpnum.AsInteger) or
-      (FOrtEingabewert = TDBComboBox(Sender).Text);
-    FOrtEingabe := nil;
-    if (Feld = nil) or (Feld.DataSet <> DataModule2.tblEhen) then Exit;
     val := TDBComboBox(Sender).Text;
-    if (Feld.AsString = val) and Unveraendert then Exit;
-    DataModule2.tblEhen.Edit;
-    Feld.AsString := val;
-    DataModule2.tblEhen.Post;
-    DataModule2.MerkeOrtsvorschlag(val);
-    if Trim(val) <> '' then
-    begin
-      DataModule2.tblOrte.Open;
-      DataModule2.tblOrte.IndexName := 'ort_';
-      if not DataModule2.tblOrte.FindKey([val]) then
-      begin
-        DataModule2.tblOrte.Append;
-        DataModule2.tblOrteOrt.AsString := val;
-        DataModule2.tblOrte.Post;
-      end;
-    end;
+    DataModule2.SpeichereEheort(Feld, val, Unveraendert);
     Exit;
   end;
   if gIntWert110 = 1 then
@@ -4334,7 +4159,7 @@ begin
   end;
 end;
 
-procedure TForm1.ComboBox11Exit(Sender: TObject);
+procedure TForm1.SchreibeQuellenfeld(Sender: TObject);
 var
   val: AnsiString;
 begin
@@ -4438,7 +4263,7 @@ begin
   end;
 end;
 
-procedure TForm1.ComboBox4Exit(Sender: TObject);
+procedure TForm1.AktualisierePersonennameOderOrt(Sender: TObject);
 var
   name, vorname, ortval: AnsiString;
   feld: TField;
@@ -4450,12 +4275,8 @@ begin
   //neu synchronisiert.
   if Sender is TDBComboBox then
   begin
-    OrtsvorschlagVerlassen(Sender);
+    unveraendert := FOrtEingabe.PersonenortAbschliessen(Sender);
     feld := TDBComboBox(Sender).Field;
-    unveraendert := (FOrtEingabe <> Sender) or
-      (FOrtEingabenummer <> DataModule2.tblPersonenNummer.AsInteger) or
-      (FOrtEingabewert = TDBComboBox(Sender).Text);
-    FOrtEingabe := nil;
     if (feld = nil) or (feld.DataSet <> DataModule2.tblPersonen) then Exit;
     if (DataModule2.tblPersonenName.AsString = '') or
        (DataModule2.tblPersonenVornamen.AsString = '') then Exit;
@@ -4483,18 +4304,7 @@ begin
     DataModule2.tblPersonen.Edit;
     feld.AsString := ortval;
     DataModule2.tblPersonen.Post;
-    DataModule2.MerkeOrtsvorschlag(ortval);
-    if Trim(ortval) <> '' then
-    begin
-      DataModule2.tblOrte.Open;
-      DataModule2.tblOrte.IndexName := 'ort_';
-      if not DataModule2.tblOrte.FindKey([ortval]) then
-      begin
-        DataModule2.tblOrte.Append;
-        DataModule2.tblOrteOrt.AsString := ortval;
-        DataModule2.tblOrte.Post;
-      end;
-    end;
+    DataModule2.RegistriereOrt(ortval);
     Exit;
   end;
   name := '';
@@ -4576,145 +4386,10 @@ begin
     DataModule2.tblNummernReserve.Delete;
 end;
 
-procedure TForm1.OrtsfeldEnter(Sender: TObject);
-begin
-  FOrtEingabe := TDBComboBox(Sender);
-  FOrtEingabewert := FOrtEingabe.Text;
-  FOrtEingabenummer := DataModule2.tblPersonenNummer.AsInteger;
-  FOrtEingabepartner := DataModule2.tblEhenEpnum.AsInteger;
-end;
-
-procedure TForm1.FuelleOrtsvorschlag(ACombo: TDBComboBox;
-  const AFilter: string);
-const
-  Felder: array[0..4] of string = ('Gebort', 'Taufort', 'Stort', 'Begort', 'Ort');
-var
-  Verwendet, Vorschlag: TStringList;
-  Datensatz: TDataSet;
-  Feld: TField;
-  I, Start, Laenge: Integer;
-  Text: string;
-begin
-  Verwendet := TStringList.Create;
-  Vorschlag := TStringList.Create;
-  try
-    Datensatz := nil;
-    if ACombo.Field <> nil then Datensatz := ACombo.Field.DataSet;
-    if (Datensatz = nil) or (Datensatz.FindField('Gebort') = nil) then
-      Datensatz := DataModule2.tblPersonen;
-    if (Datensatz <> nil) and Datensatz.Active then
-      for I := Low(Felder) to High(Felder) do
-      begin
-        Feld := Datensatz.FindField(Felder[I]);
-        if Feld <> nil then Verwendet.Add(Feld.AsString);
-      end;
-    DataModule2.OrtsvorschlagSnapshot(AFilter, Verwendet, Vorschlag);
-    Text := ACombo.Text;
-    Start := ACombo.SelStart;
-    Laenge := ACombo.SelLength;
-    FOrtListeIntern := True;
-    try
-      ACombo.Items.Assign(Vorschlag);
-      if ACombo.Text <> Text then ACombo.Text := Text;
-      ACombo.SelStart := Start;
-      ACombo.SelLength := Laenge;
-    finally
-      FOrtListeIntern := False;
-    end;
-  finally
-    Vorschlag.Free;
-    Verwendet.Free;
-  end;
-end;
-
-procedure TForm1.OrtsfeldAufklappen(Sender: TObject);
-begin
-  if FOrtListeIntern then Exit;
-  if FOrtFilterTimer <> nil then FOrtFilterTimer.Enabled := False;
-  FOrtFilterBox := nil;
-  FuelleOrtsvorschlag(TDBComboBox(Sender), '');
-end;
-
-procedure TForm1.OrtsfeldAenderung(Sender: TObject);
-begin
-  if FOrtListeIntern or not TDBComboBox(Sender).Focused then Exit;
-  if (FOrtEingabe <> Sender) or
-    (FOrtEingabenummer <> DataModule2.tblPersonenNummer.AsInteger) or
-    (FOrtEingabepartner <> DataModule2.tblEhenEpnum.AsInteger) then
-  begin
-    FOrtEingabe := TDBComboBox(Sender);
-    if FOrtEingabe.Field <> nil then
-      FOrtEingabewert := FOrtEingabe.Field.AsString
-    else
-      FOrtEingabewert := FOrtEingabe.Text;
-    FOrtEingabenummer := DataModule2.tblPersonenNummer.AsInteger;
-    FOrtEingabepartner := DataModule2.tblEhenEpnum.AsInteger;
-  end;
-  FOrtFilterBox := TDBComboBox(Sender);
-  FOrtFilterTimer.Enabled := False;
-  FOrtFilterTimer.Enabled := True;
-end;
-
-procedure TForm1.OrtsfilterTimer(Sender: TObject);
-var
-  Combo: TDBComboBox;
-  Text: string;
-  Start, Laenge: Integer;
-begin
-  FOrtFilterTimer.Enabled := False;
-  Combo := FOrtFilterBox;
-  FOrtFilterBox := nil;
-  if (Combo = nil) or not Combo.Focused then Exit;
-  Text := Combo.Text;
-  Start := Combo.SelStart;
-  Laenge := Combo.SelLength;
-  FuelleOrtsvorschlag(Combo, Text);
-  if not Combo.DroppedDown then
-  begin
-    FOrtListeIntern := True;
-    try
-      Combo.DroppedDown := True;
-      if Combo.Text <> Text then Combo.Text := Text;
-      Combo.SelStart := Start;
-      Combo.SelLength := Laenge;
-    finally
-      FOrtListeIntern := False;
-    end;
-  end;
-end;
-
 function TForm1.AuswahlPausiertOrtscan: Boolean;
 begin
   Result := (pagWert1 <> nil) and (pagWert1.ActivePage = tabAuswahl);
 end;
-
-procedure TForm1.RegistriereOrtsfeld(ACombo: TDBComboBox);
-begin
-  ACombo.AutoComplete := False;
-  ACombo.OnChange := OrtsfeldAenderung;
-  ACombo.OnDropDown := OrtsfeldAufklappen;
-end;
-
-procedure TForm1.OrtsvorschlagVerlassen(Sender: TObject);
-begin
-  if FOrtFilterTimer <> nil then FOrtFilterTimer.Enabled := False;
-  FOrtFilterBox := nil;
-  TDBComboBox(Sender).Items.Clear;
-end;
-
-procedure TForm1.DBEdit32Exit(Sender: TObject);
-begin
-  { The new entry is written into the list of the occupations. }
-  DataModule2.tblBerufe.IndexName := 'ber';
-  if Trim(DetailsFrame.dbeBeruf.Text) <> '' then
-    if not DataModule2.tblBerufe.FindKey([DetailsFrame.dbeBeruf.Text]) then
-    begin
-      DataModule2.tblBerufe.Append;
-      DataModule2.tblBerufeOcc.AsString := DetailsFrame.dbeBeruf.Text;
-      DataModule2.tblBerufe.Post;
-    end;
-end;
-
 
 procedure TForm1.tabEhenuaShow(Sender: TObject);
 begin
@@ -4726,20 +4401,6 @@ begin
   Form36.ShowModal;
 
 end;
-
-procedure TForm1.DBEdit3Exit(Sender: TObject);
-begin
-  { The new entry is written into the list of the occupations. }
-  DataModule2.tblBerufe.IndexName := 'ber';
-  if Trim(BearbeitenFrame.dbeBeruf.Text) <> '' then
-    if not DataModule2.tblBerufe.FindKey([BearbeitenFrame.dbeBeruf.Text]) then
-    begin
-      DataModule2.tblBerufe.Append;
-      DataModule2.tblBerufeOcc.AsString := BearbeitenFrame.dbeBeruf.Text;
-      DataModule2.tblBerufe.Post;
-    end;
-end;
-
 
 procedure TForm1.GebDatumTaufdatum1Click(Sender: TObject);
 begin
@@ -4762,23 +4423,6 @@ begin
   end;
   DataModule2.tblPersonen.EnableControls;
   Screen.Cursor := crDefault;
-end;
-
-procedure TForm1.DBComboBox1Exit(Sender: TObject);
-begin
-  { The kind of the relation is written into the field of the marriage. }
-  if Pos('heschl', DataModule2.tblEhenVerbind.AsString) > 0 then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenVerbind.AsString := 'Eheschliessung';
-    DataModule2.tblEhen.Post;
-  end;
-  if Pos('dere Bez', DataModule2.tblEhenVerbind.AsString) > 0 then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenVerbind.AsString := 'andere Beziehung';
-    DataModule2.tblEhen.Post;
-  end;
 end;
 
 procedure TForm1.DBEdit10Change(Sender: TObject);
@@ -4911,18 +4555,11 @@ end;
 
 procedure TForm1.EheAktionAusfuehren(Sender: TObject; AAktion: TEheAktion);
 begin
-  { Legacy-Wrapper fuer die sechs Feld-Exits; die BDE-Handler bleiben. }
+  { Legacy-Wrapper fuer verbleibende BDE-Feld-Exits. }
   case AAktion of
-    eaHjahrExit:    DBEdit37Exit(Sender);
-    eaSajahrExit:   DBEdit45Exit(Sender);
-    eaSchjahrExit:  DBEdit63Exit(Sender);
-    eaVerbindExit:  DBComboBox1Exit(Sender);
-    eaOrtExit, eaHeiratsortExit: ComboBox20Exit(EheFrame.cmbWert20);
-    eaStandesamtortExit: ComboBox20Exit(EheFrame.cmbWert21);
-    eaScheidungsortExit: ComboBox20Exit(EheFrame.cmbWert22);
-    eaQuelleExit, eaHeiratsquelleExit: ComboBox11Exit(EheFrame.cmbWert23);
-    eaStandesamtsquelleExit: ComboBox11Exit(EheFrame.cmbWert24);
-    eaScheidungsquelleExit: ComboBox11Exit(EheFrame.cmbWert25);
+    eaQuelleExit, eaHeiratsquelleExit: SchreibeQuellenfeld(EheFrame.cmbWert23);
+    eaStandesamtsquelleExit: SchreibeQuellenfeld(EheFrame.cmbWert24);
+    eaScheidungsquelleExit: SchreibeQuellenfeld(EheFrame.cmbWert25);
   end;
 end;
 
@@ -4937,93 +4574,51 @@ begin
   BearbeitenFrame.edtVorname.PopupMenu := mnuMuttereinf252gen;
   BearbeitenFrame.dbnPersonen.BeforeAction := DBNavigator1BeforeAction;
   BearbeitenFrame.dbnPersonen.OnClick := PersonenNavigatorKlick;
-  BearbeitenFrame.dbeVornamen.OnExit := DBEdit2Exit;
-  BearbeitenFrame.dbeBeruf.OnExit := DBEdit3Exit;
-  BearbeitenFrame.grdVerbindungen.OnDblClick := StringGrid1DblClick;
+  BearbeitenFrame.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
+  BearbeitenFrame.SetzeVornamenVerlassen(
+    DataModule2.PersonenEintragVornamenFeldVerlassen,
+    AktualisierePersonenEintragMenue);
   BearbeitenFrame.grdVerbindungen.OnRowMoved := StringGrid1RowMoved;
-  BearbeitenFrame.grdKinder.OnDblClick := StringGrid2DblClick;
   BearbeitenFrame.grdKinder.OnRowMoved := StringGrid2RowMoved;
   BearbeitenFrame.dbeIDNR.OnMouseDown := DBEdit5MouseDown;
-  BearbeitenFrame.dbeHausname.OnExit := DBEdit6Exit;
-  BearbeitenFrame.edtName.OnDblClick := Edit1DblClick;
-  BearbeitenFrame.edtVorname.OnDblClick := Edit2DblClick;
-  BearbeitenFrame.edtAdoptivVater.OnDblClick := AdoptivelternDblClick;
-  BearbeitenFrame.edtAdoptivMutter.OnDblClick := AdoptivelternDblClick;
-  BearbeitenFrame.dbeGeschlecht.OnExit := DBEdit7Exit;
+  BearbeitenFrame.SetzeHofnameRegistrieren(DataModule2.RegistriereHofname);
   BearbeitenFrame.dbeGebtag.OnChange := DBEdit8Change;
-  BearbeitenFrame.dbeGebtag.OnExit := DBEdit8Exit;
   BearbeitenFrame.dbeGebmonat.OnChange := DBEdit9Change;
-  BearbeitenFrame.dbeGebmonat.OnExit := DBEdit9Exit;
   BearbeitenFrame.dbeGebjahr.OnChange := DBEdit10Change;
-  BearbeitenFrame.dbeGebjahr.OnExit := DBEdit10Exit;
-  BearbeitenFrame.dbeTauftag.OnExit := DBEdit12Exit;
-  BearbeitenFrame.dbeTaufmonat.OnExit := DBEdit13Exit;
-  BearbeitenFrame.dbeTaufjahr.OnExit := DBEdit14Exit;
-  BearbeitenFrame.dbeSttag.OnExit := DBEdit16Exit;
-  BearbeitenFrame.dbeStmonat.OnExit := DBEdit17Exit;
-  BearbeitenFrame.dbeStjahr.OnExit := DBEdit18Exit;
-  BearbeitenFrame.dbeBegtag.OnExit := DBEdit20Exit;
-  BearbeitenFrame.dbeBegmonat.OnExit := DBEdit21Exit;
-  BearbeitenFrame.dbeBegjahr.OnExit := DBEdit22Exit;
-  BearbeitenFrame.dbcLebt.OnExit := DBCheckBox1Exit;
+  BearbeitenFrame.SetzeDatumAktionen(DataModule2.PersonenWochentag,
+    DataModule2.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
+  BearbeitenFrame.SetzeLebensstatusAktualisieren(
+    DataModule2.PersonenLebensstatusFeldVerlassen);
   BearbeitenFrame.updWert1.OnClick := UpDown1Click;
-  BearbeitenFrame.dbeNummer.OnChange := DBEdit69Change;
+  BearbeitenFrame.SetzeNummerAenderung(DBEdit69Change);
+  BearbeitenFrame.SetzeAdoptionsauswahlAbbrechen(AdoptionsauswahlAbbrechen);
   BearbeitenFrame.dbgPersonen.OnDblClick := DBGrid3DblClick;
-  BearbeitenFrame.pnlAdoptiveltern.OnExit := DBGrid3Exit;
-  BearbeitenFrame.dbgPersonen.OnKeyDown := DBGrid3KeyDown;
-  BearbeitenFrame.chkAdoptionZeitfilter.OnKeyDown := DBGrid3KeyDown;
+  BearbeitenFrame.SetzeAdoptionPanelVerlassen(
+    PruefeAdoptionVorPanelVerlassen);
+  BearbeitenFrame.SetzeAdoptionsartVerlassen(AdoptionsartFeldVerlassen);
+  BearbeitenFrame.SetzeAdoptionsartGeaendert(AdoptionsartAuswahlGeaendert);
+  BearbeitenFrame.SetzeAdoptionsartBetreten(AdoptionsartFeldBetreten);
+  BearbeitenFrame.SetzeOrtsfeldBetreten(FOrtEingabe.MerkeOrtseingabe);
+  BearbeitenFrame.SetzeListenMausaktion(StringGrid5MouseDown);
+  BearbeitenFrame.SetzeListenPersonOeffnen(EinzelpersonenSprungOeffnen);
+  BearbeitenFrame.SetzeElternPersonOeffnen(ElternSprungOeffnen);
+  BearbeitenFrame.SetzeFamilienSprungOeffnen(FamilienSprungOeffnen);
+  BearbeitenFrame.SetzeNameOderOrtVerlassen(
+    AktualisierePersonennameOderOrt);
   BearbeitenFrame.chkAdoptionZeitfilter.OnClick := AdoptionZeitfilterClick;
-  BearbeitenFrame.dbcKistat.OnChange := DBComboBox3Change;
-  BearbeitenFrame.dbcKistat.OnEnter := DBComboBox3Enter;
-  BearbeitenFrame.dbcKistat.OnExit := DBComboBox3Exit;
   BearbeitenFrame.cmbWert4.OnDblClick := ComboBox4DblClick;
-  BearbeitenFrame.cmbWert4.OnExit := ComboBox4Exit;
-  BearbeitenFrame.cmbWert6.OnEnter := OrtsfeldEnter;
-  BearbeitenFrame.cmbWert7.OnEnter := OrtsfeldEnter;
-  BearbeitenFrame.cmbWert8.OnEnter := OrtsfeldEnter;
-  BearbeitenFrame.cmbWert9.OnEnter := OrtsfeldEnter;
-  BearbeitenFrame.cmbWert6.OnExit := ComboBox4Exit;
-  BearbeitenFrame.cmbWert7.OnExit := ComboBox4Exit;
-  BearbeitenFrame.cmbWert8.OnExit := ComboBox4Exit;
-  BearbeitenFrame.cmbWert9.OnExit := ComboBox4Exit;
-  BearbeitenFrame.grdListe.OnDblClick := StringGrid5DblClick;
-  BearbeitenFrame.grdListe.OnKeyDown := StringGrid5KeyDown;
-  BearbeitenFrame.grdListe.OnMouseDown := StringGrid5MouseDown;
   BearbeitenFrame.btnWert1.OnClick := Button1Click;
 
   DetailsFrame.SetzePersonenEntwurfAktionen(Self);
 
-  DetailsFrame.dbeBegjahr.OnExit := DBEdit55Exit;
-  DetailsFrame.dbeStjahr.OnExit := DBEdit52Exit;
-  DetailsFrame.dbeTaufjahr.OnExit := DBEdit47Exit;
-  DetailsFrame.dbeGebjahr.OnExit := DBEdit44Exit;
-  DetailsFrame.dbeGeschlecht.OnExit := DBEdit40Exit;
-  DetailsFrame.edtWert6.OnExit := Edit6Exit;
-  DetailsFrame.edtWert10.OnExit := Edit10Exit;
-  DetailsFrame.edtWert13.OnExit := Edit13Exit;
-  DetailsFrame.cmbWert5.OnChange := ComboBox5Change;
-  DetailsFrame.cmbWert5.OnExit := ComboBox5Exit;
-  DetailsFrame.dbeBeruf.OnExit := DBEdit32Exit;
-  DetailsFrame.dbeVornamen.OnExit := DBEdit33Exit;
-  DetailsFrame.cmbWert1.OnExit := ComboBox20Exit;
-  DetailsFrame.cmbWert2.OnExit := ComboBox20Exit;
-  DetailsFrame.cmbWert3.OnExit := ComboBox20Exit;
-  DetailsFrame.cmbWert10.OnExit := ComboBox4Exit;
-  DetailsFrame.cmbWert11.OnExit := ComboBox11Exit;
-  DetailsFrame.cmbWert12.OnExit := ComboBox11Exit;
-  DetailsFrame.cmbWert13.OnExit := ComboBox11Exit;
-  DetailsFrame.cmbWert14.OnExit := ComboBox11Exit;
-  DetailsFrame.cmbWert15.OnExit := ComboBox11Exit;
-  DetailsFrame.cmbWert16.OnEnter := OrtsfeldEnter;
-  DetailsFrame.cmbWert17.OnEnter := OrtsfeldEnter;
-  DetailsFrame.cmbWert18.OnEnter := OrtsfeldEnter;
-  DetailsFrame.cmbWert19.OnEnter := OrtsfeldEnter;
-  DetailsFrame.cmbWert16.OnExit := ComboBox4Exit;
-  DetailsFrame.cmbWert17.OnExit := ComboBox4Exit;
-  DetailsFrame.cmbWert18.OnExit := ComboBox4Exit;
-  DetailsFrame.cmbWert19.OnExit := ComboBox4Exit;
-  DetailsFrame.dbeRufname.OnExit := DBEdit32Exit;
-
+  DetailsFrame.SetzePersonenWochentagAbfrage(DataModule2.PersonenWochentag);
+  DetailsFrame.SetzeBerufRegistrieren(DataModule2.RegistriereBeruf);
+  DetailsFrame.SetzeVornamenVerlassen(DataModule2.PersonenVornamenFeldVerlassen);
+  DetailsFrame.SetzeQuellenfeldVerlassen(SchreibeQuellenfeld);
+  DetailsFrame.SetzeNameOderOrtVerlassen(
+    AktualisierePersonennameOderOrt);
+  DetailsFrame.SetzeOrtsfeldBetreten(FOrtEingabe.MerkeOrtseingabe);
+  DetailsFrame.SetzeEheortVerlassen(EheortVerlassen);
   BearbeitenFrame.BindePersonenDaten(DataModule2.tblPersonen);
   DetailsFrame.BindePersonenDaten(DataModule2.tblPersonen);
 end;
@@ -5034,11 +4629,40 @@ begin
   DBNavigator1Click(Sender);
 end;
 
+procedure TForm1.EinzelpersonenSprungOeffnen(ANummer: Integer);
+begin
+  if DataModule2.tblPersonen.FindKey([ANummer]) then
+    anzeigen;
+end;
+
+procedure TForm1.ElternSprungOeffnen(ANummer: Integer);
+begin
+  DataModule2.tblPersonen.IndexName := '';
+  if DataModule2.tblPersonen.FindKey([ANummer]) then
+    anzeigen;
+end;
+
+procedure TForm1.FamilienSprungOeffnen(ANummer: Integer);
+begin
+  DataModule2.tblPersonen.IndexName := '';
+  if DataModule2.tblPersonen.FindKey([ANummer]) then
+  begin
+    gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;
+    anzeigen;
+  end;
+end;
+
 procedure TForm1.VerdrahteEheFrame;
 begin
   { Adresskompatible Aliase fuer die verbleibenden Legacy-Handler. }
 
   VerdrahteEheSignale(Self, EheFrame);
+  EheFrame.SetzeOrtsfeldBetreten(FOrtEingabe.MerkeOrtseingabe);
+  EheFrame.SetzeEheortAktionen(FOrtEingabe.EheortAbschliessen,
+    DataModule2.SpeichereEheort);
+  EheFrame.SetzeWochentagAbfrage(DataModule2.EheWochentag);
+  EheFrame.SetzeVerbindungsartVerlassen(
+    DataModule2.EheVerbindungsartVerlassen);
   { Der Frame ist jetzt in TabSheet4 eingebettet und hat ein Parent-Fenster. }
   EheFrame.SetzeVerbindungsEintraege;
 
@@ -5048,14 +4672,14 @@ end;
 procedure TForm1.VerdrahteAdresseFrame;
 begin
   AdresseFrame.SetzeAdresseAktionen(Self);
+  AdresseFrame.SetzeOrtsfeldBetreten(FOrtEingabe.MerkeOrtseingabe);
   AdresseFrame.BindeDaten(DataModule2.tblPersonen);
-  AdresseFrame.cmbAdressort.OnEnter := OrtsfeldEnter;
 end;
 
 procedure TForm1.AdressortVerlassen;
 begin
   { Der gemeinsame Legacy-Handler unterscheidet seine Felder per Sender. }
-  ComboBox4Exit(AdresseFrame.cmbAdressort);
+  AktualisierePersonennameOderOrt(AdresseFrame.cmbAdressort);
 end;
 
 procedure TForm1.VerdrahteGeschwisterFrame;
@@ -5092,19 +4716,6 @@ end;
 procedure TForm1.mnuKindeinf252genPopup(Sender: TObject);
 begin
   AktualisiereFamilienmenues;
-end;
-
-procedure TForm1.ComboBox5Exit(Sender: TObject);
-var
-  s: AnsiString;
-begin
-  //006183B8: Relationsart des Textes normalisieren.
-  s := DetailsFrame.cmbWert5.Text;
-  if Pos('heschl', s) > 0 then
-    DetailsFrame.cmbWert5.Text := 'Eheschliessung';
-  s := DetailsFrame.cmbWert5.Text;
-  if Pos('dere Bez', s) > 0 then
-    DetailsFrame.cmbWert5.Text := 'andere Beziehung';
 end;
 
 procedure TForm1.Lb_speich(Sender: TObject);
@@ -6956,328 +6567,40 @@ begin
 end;
 
 
-procedure TForm1.DBEdit8Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The day of the birth was left: the age is calculated again. }
-  wt33;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-end;
-
-
-procedure TForm1.DBEdit13Exit(Sender: TObject);
-begin
-  { the weekday of the baptism is shown again. }
-  wt34;
-end;
-
-
-procedure TForm1.DBEdit22Exit(Sender: TObject);
-begin
-  { The year of the burial was left: the weekday is shown again and
-    the date is checked. }
-  wt36;
-  datcheck(BearbeitenFrame.dbeBegtag.Text, BearbeitenFrame.dbeBegmonat.Text, BearbeitenFrame.dbeBegjahr.Text);
-end;
-
-
-procedure TForm1.DBEdit9Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The month of the birth was left: the age is calculated again. }
-  if Trim(BearbeitenFrame.dbeGebmonat.Text) <> '' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenIndm.AsString := BearbeitenFrame.dbeIDNR.Text;
-  end;
-  wt33;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-end;
-
-
-procedure TForm1.DBEdit16Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The day of the death was left: the age is calculated again. }
-  wt35;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-end;
-
-
-procedure TForm1.DBEdit21Exit(Sender: TObject);
-begin
-  { the weekday of the burial is shown again. }
-  wt36;
-end;
-
-
-procedure TForm1.DBEdit12Exit(Sender: TObject);
-begin
-  { the weekday of the baptism is shown again. }
-  wt34;
-end;
-
-
-procedure TForm1.DBEdit17Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The month of the death was left: the age is calculated again. }
-  wt35;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-end;
-
-
-procedure TForm1.DBEdit18Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The year of the death was left: the age is calculated again and the date is checked. }
-  wt35;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-  datcheck(BearbeitenFrame.dbeSttag.Text, BearbeitenFrame.dbeStmonat.Text, BearbeitenFrame.dbeStjahr.Text);
-end;
-
-
 procedure TForm1.wt35;
-var
-  s: string;
 begin
-  { The name of the weekday of the death is shown in Label24. }
-  s := '';
-  BearbeitenFrame.lblWert24.Visible := False;
-  if DataModule2.tblPersonenStjahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblPersonenSttag.AsString + '.' +
-              DataModule2.tblPersonenStmonat.AsString + '.' +
-              DataModule2.tblPersonenStjahr.AsString);
-    if s <> '' then
-    begin
-      BearbeitenFrame.lblWert24.Caption := s;
-      BearbeitenFrame.lblWert24.Visible := True;
-    end;
-  end;
+  BearbeitenFrame.AktualisiereWochentag(apdTod);
 end;
 
 procedure TForm1.wt36;
-var
-  s: string;
 begin
-  { The name of the weekday of the burial is shown in Label25. }
-  s := '';
-  BearbeitenFrame.lblWert25.Visible := False;
-  if DataModule2.tblPersonenBegjahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblPersonenBegtag.AsString + '.' +
-              DataModule2.tblPersonenBegmonat.AsString + '.' +
-              DataModule2.tblPersonenBegjahr.AsString);
-    if s <> '' then
-    begin
-      BearbeitenFrame.lblWert25.Caption := s;
-      BearbeitenFrame.lblWert25.Visible := True;
-    end;
-  end;
+  BearbeitenFrame.AktualisiereWochentag(apdBeerdigung);
 end;
 
 procedure TForm1.wt33;
-var
-  s: string;
 begin
-  { The name of the weekday of the birth is shown in Label22. }
-  s := '';
-  BearbeitenFrame.lblWert22.Visible := False;
-  if DataModule2.tblPersonenGebjahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblPersonenGebtag.AsString + '.' +
-              DataModule2.tblPersonenGebmonat.AsString + '.' +
-              DataModule2.tblPersonenGebjahr.AsString);
-    if s <> '' then
-    begin
-      BearbeitenFrame.lblWert22.Caption := s;
-      BearbeitenFrame.lblWert22.Visible := True;
-    end;
-  end;
+  BearbeitenFrame.AktualisiereWochentag(apdGeburt);
 end;
 
 procedure TForm1.wt34;
-var
-  s: string;
 begin
-  { The name of the weekday of the baptism is shown in Label23. }
-  s := '';
-  BearbeitenFrame.lblWert23.Visible := False;
-  if DataModule2.tblPersonenTaufjahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblPersonenTauftag.AsString + '.' +
-              DataModule2.tblPersonenTaufmonat.AsString + '.' +
-              DataModule2.tblPersonenTaufjahr.AsString);
-    if s <> '' then
-    begin
-      BearbeitenFrame.lblWert23.Caption := s;
-      BearbeitenFrame.lblWert23.Visible := True;
-    end;
-  end;
+  BearbeitenFrame.AktualisiereWochentag(apdTaufe);
 end;
 
 procedure TForm1.wt37;
-var
-  s: string;
 begin
-  { The name of the weekday of the church wedding is shown in Label69. }
-  s := '';
-  EheFrame.lblWert69.Visible := False;
-  if DataModule2.tblEhenHjahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblEhenHtag.AsString + '.' +
-              DataModule2.tblEhenHmonat.AsString + '.' +
-              DataModule2.tblEhenHjahr.AsString);
-    if s <> '' then
-    begin
-      EheFrame.lblWert69.Caption := s;
-      EheFrame.lblWert69.Visible := True;
-    end;
-  end;
+  EheFrame.AktualisiereWochentag(aedKirchlich);
 end;
 
 procedure TForm1.wt38;
-var
-  s: string;
 begin
-  { The name of the weekday of the wedding at the registry office is shown
-    in Label70. }
-  s := '';
-  EheFrame.lblWert70.Visible := False;
-  if DataModule2.tblEhenSajahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblEhenSatag.AsString + '.' +
-              DataModule2.tblEhenSamonat.AsString + '.' +
-              DataModule2.tblEhenSajahr.AsString);
-    if s <> '' then
-    begin
-      EheFrame.lblWert70.Caption := s;
-      EheFrame.lblWert70.Visible := True;
-    end;
-  end;
+  EheFrame.AktualisiereWochentag(aedStandesamt);
 end;
 
 procedure TForm1.wt39;
-var
-  s: string;
 begin
-  { The name of the weekday of the separation is shown in Label71. }
-  s := '';
-  EheFrame.lblWert71.Visible := False;
-  if DataModule2.tblEhenSchjahr.AsString <> '' then
-  begin
-    s := AHNHelpers.WochentagName(DataModule2.tblEhenSchtag.AsString + '.' +
-              DataModule2.tblEhenSchmonat.AsString + '.' +
-              DataModule2.tblEhenSchjahr.AsString);
-    if s <> '' then
-    begin
-      EheFrame.lblWert71.Caption := s;
-      EheFrame.lblWert71.Visible := True;
-    end;
-  end;
+  EheFrame.AktualisiereWochentag(aedTrennung);
 end;
-
-procedure TForm1.DBEdit14Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The year of the baptism was left: the age is calculated again and the
-    date is checked. }
-  wt34;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-  datcheck(BearbeitenFrame.dbeTauftag.Text, BearbeitenFrame.dbeTaufmonat.Text, BearbeitenFrame.dbeTaufjahr.Text);
-end;
-
 
 procedure TForm1.Verbindungeinfgen1Click(Sender: TObject);
 var
@@ -7694,13 +7017,6 @@ begin
         AErgebnis := AErgebnis + UpperCase(c);
     end;
 end;
-
-procedure TForm1.DBEdit20Exit(Sender: TObject);
-begin
-  { the weekday of the burial is shown again. }
-  wt36;
-end;
-
 
 procedure TForm1.Verbindunglschen1Click(Sender: TObject);
 var
@@ -8425,70 +7741,25 @@ begin
   end;
 end;
 
-procedure TForm1.AdoptivelternDblClick(Sender: TObject);
-var
-  Nummer, Index: Integer;
-begin
-  if Sender = BearbeitenFrame.edtAdoptivVater then Index := 2
-  else if Sender = BearbeitenFrame.edtAdoptivMutter then Index := 3
-  else Exit;
-  if BearbeitenFrame.ElternSprungdaten.Nummer(Index, Nummer) then
-  begin
-    DataModule2.tblPersonen.IndexName := '';
-    if DataModule2.tblPersonen.FindKey([Nummer]) then anzeigen;
-  end;
-end;
-
 procedure TForm1.StringGrid1DblClick(Sender: TObject);
-var
-  nummer: Integer;
 begin
-  if BearbeitenFrame.VerbindungsSprungdaten.Nummer(BearbeitenFrame.grdVerbindungen.Row, nummer) then
-  begin
-    DataModule2.tblPersonen.IndexName := '';
-    if DataModule2.tblPersonen.FindKey([nummer]) then
-    begin
-      gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;
-      anzeigen;
-    end;
-  end;
+  BearbeitenFrame.OeffneVerbindungsSprung(
+    BearbeitenFrame.grdVerbindungen.Row);
 end;
 
 procedure TForm1.StringGrid2DblClick(Sender: TObject);
-var
-  nummer: Integer;
 begin
-  if BearbeitenFrame.KinderSprungdaten.Nummer(BearbeitenFrame.grdKinder.Row, nummer) then
-  begin
-    DataModule2.tblPersonen.IndexName := '';
-    if DataModule2.tblPersonen.FindKey([nummer]) then
-    begin
-      gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;
-      anzeigen;
-    end;
-  end;
+  BearbeitenFrame.OeffneKinderSprung(BearbeitenFrame.grdKinder.Row);
 end;
 
 procedure TForm1.Edit1DblClick(Sender: TObject);
-var
-  nummer: Integer;
 begin
-  if BearbeitenFrame.ElternSprungdaten.Nummer(0, nummer) then
-  begin
-    DataModule2.tblPersonen.IndexName := '';
-    if DataModule2.tblPersonen.FindKey([nummer]) then anzeigen;
-  end;
+  BearbeitenFrame.OeffneElternSprung(0);
 end;
 
 procedure TForm1.Edit2DblClick(Sender: TObject);
-var
-  nummer: Integer;
 begin
-  if BearbeitenFrame.ElternSprungdaten.Nummer(1, nummer) then
-  begin
-    DataModule2.tblPersonen.IndexName := '';
-    if DataModule2.tblPersonen.FindKey([nummer]) then anzeigen;
-  end;
+  BearbeitenFrame.OeffneElternSprung(1);
 end;
 
 procedure TForm1.DatensatzNr1Click(Sender: TObject);
@@ -9091,10 +8362,7 @@ begin
   BearbeitenFrame.dbcLebt.Checked := False;
   BearbeitenFrame.edtName.Text := '';
   BearbeitenFrame.edtVorname.Text := '';
-  BearbeitenFrame.lblWert22.Caption := '';
-  BearbeitenFrame.lblWert23.Caption := '';
-  BearbeitenFrame.lblWert24.Caption := '';
-  BearbeitenFrame.lblWert25.Caption := '';
+  BearbeitenFrame.LeereWochentage;
   BearbeitenFrame.lblWert6.Caption := '';
   BearbeitenFrame.lblWert7.Caption := '';
   BearbeitenFrame.imgPersonenbild.Picture := nil;
@@ -9503,6 +8771,8 @@ begin
     ViewModels von den Aktionslisten ab, und die ViewModels bestellen sich
     hier von den Host-Listen ab. Erst danach duerfen die Listen verschwinden. }
   inherited Destroy;
+  FOrtEingabe.Free;
+  FOrtEingabe := nil;
   FGeschwisterTitel.Free;
   FGeschwisterTitel := nil;
   FGeschwisterLeeren.Free;
@@ -9537,6 +8807,9 @@ begin
   InitialisiereTitelUndHilfe;            { UI }
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
+  FOrtEingabe := TOrtEingabe.Create(DataModule2.tblPersonen,
+    DataModule2.tblPersonenNummer, DataModule2.tblEhenEpnum,
+    DataModule2.OrtsvorschlagSnapshot);
   VerdrahtePersonenFrames;              { UI, lokale Personen-DataSources }
   FGeschwisterTitel := TGeschwisterTitelListe.Create; { W3-Zielarchitektur Schritt 6 }
   FGeschwisterLeeren := TGeschwisterLeerenListe.Create;{ W3-Zielarchitektur Schritt 6 }
@@ -9560,28 +8833,21 @@ begin
   LadeVersionsdaten;                     { Einstellungen/UI }
   OeffneTabellen;                        { BDE/Datenanbindung }
   FuelleAuswahllisten;                   { Daten -> UI }
-  FOrtFilterTimer := TTimer.Create(Self);
-  FOrtFilterTimer.Enabled := False;
-  FOrtFilterTimer.Interval := 200;
-  FOrtFilterTimer.OnTimer := OrtsfilterTimer;
-  RegistriereOrtsfeld(BearbeitenFrame.cmbWert6);
-  RegistriereOrtsfeld(BearbeitenFrame.cmbWert7);
-  RegistriereOrtsfeld(BearbeitenFrame.cmbWert8);
-  RegistriereOrtsfeld(BearbeitenFrame.cmbWert9);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert16);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert17);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert18);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert19);
-  RegistriereOrtsfeld(AdresseFrame.cmbAdressort);
-  RegistriereOrtsfeld(EheFrame.cmbWert20);
-  RegistriereOrtsfeld(EheFrame.cmbWert21);
-  RegistriereOrtsfeld(EheFrame.cmbWert22);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert1);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert2);
-  RegistriereOrtsfeld(DetailsFrame.cmbWert3);
-  EheFrame.cmbWert20.OnEnter := OrtsfeldEnter;
-  EheFrame.cmbWert21.OnEnter := OrtsfeldEnter;
-  EheFrame.cmbWert22.OnEnter := OrtsfeldEnter;
+  FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert6);
+  FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert7);
+  FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert8);
+  FOrtEingabe.RegistriereOrtsfeld(BearbeitenFrame.cmbWert9);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert16);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert17);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert18);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert19);
+  FOrtEingabe.RegistriereOrtsfeld(AdresseFrame.cmbAdressort);
+  FOrtEingabe.RegistriereOrtsfeld(EheFrame.cmbWert20);
+  FOrtEingabe.RegistriereOrtsfeld(EheFrame.cmbWert21);
+  FOrtEingabe.RegistriereOrtsfeld(EheFrame.cmbWert22);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert1);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert2);
+  FOrtEingabe.RegistriereOrtsfeld(DetailsFrame.cmbWert3);
   DataModule2.SetzeOrtPauseAbfrage(Self, AuswahlPausiertOrtscan);
   DataModule2.StarteOrtsvorschlaege;
   FinalisiereOberflaeche;                { UI }
@@ -9902,15 +9168,6 @@ end;
   If the year of birth is not known, the date of baptism is used
   instead. If the dates cannot be read, the difference of the years is
   used and marked with "ca.". }
-procedure altersberechnung(gebtag, gebmonat, gebjahr: string; var ergebnis: string;
-  stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string);
-begin
-  { B4.2: der StringBuffer bleibt an der Originalstelle, die fachliche
-    Berechnung liegt im ViewModel (und dort im Service AHNHelpers). }
-  ergebnis := TAnzeigeViewModel.PersonenAlter(gebtag, gebmonat, gebjahr,
-    stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag);
-end;
-
 procedure TForm1.SetzeAuswahlAktionen;
 begin
   { 005D42EC/005D42FC: neue Person und Familienblatt nur bei Auswahl. }
@@ -9927,23 +9184,21 @@ procedure TForm1.MerkePersonennummer;
 begin
   { The number of the person is kept, the table is put on the last
     record to get the highest number and afterwards back to the person. }
-  FAnzeigeNummer := DataModule2.tblPersonenNummer.AsInteger;
-  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.Last;
-  gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-  DataModule2.tblPersonen.First;
-  DataModule2.tblPersonen.FindKey([FAnzeigeNummer]);
+  FAnzeigeNummer := DataModule2.MerkePersonenAnzeige(gIntWert120);
 end;
 
 procedure TForm1.ZeigePersonenkopf;
+var
+  Kopf: TPersonenAnzeigeKopf;
 begin
   { The data of the person is shown in the fields of the form. }
-  BearbeitenFrame.cmbWert4.Text := DataModule2.tblPersonenName.AsString;
-  DetailsFrame.cmbWert11.Text := DataModule2.tblPersonenQuelle.AsString;
-  DetailsFrame.cmbWert12.Text := DataModule2.tblPersonenQuelleg.AsString;
-  DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuellet.AsString;
-  DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelles.AsString;
-  DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelleb.AsString;
+  DataModule2.LesePersonenAnzeigeKopf(Kopf);
+  BearbeitenFrame.cmbWert4.Text := Kopf.Name;
+  DetailsFrame.cmbWert11.Text := Kopf.Quelle;
+  DetailsFrame.cmbWert12.Text := Kopf.QuelleGeburt;
+  DetailsFrame.cmbWert13.Text := Kopf.QuelleTaufe;
+  DetailsFrame.cmbWert14.Text := Kopf.QuelleSterben;
+  DetailsFrame.cmbWert15.Text := Kopf.QuelleBeerdigung;
 end;
 
 procedure TForm1.ZeigeFamilienbezuege;
@@ -10014,35 +9269,6 @@ begin
   wt36;
 end;
 
-procedure TForm1.ZeigePersonenalter;
-var
-  s: string;
-begin
-  { The age of the person at the wedding is calculated and written into
-    the field of the table. Die Berechnung liegt im ViewModel/Service. }
-  DataModule2.tblPersonen.CheckBrowseMode;
-  DataModule2.BeginnePersonenLadevorgang;
-  try
-    DataModule2.tblPersonen.Edit;
-    s := '';
-    altersberechnung(
-      DataModule2.tblPersonenGebtag.AsString,
-      DataModule2.tblPersonenGebmonat.AsString,
-      DataModule2.tblPersonenGebjahr.AsString,
-      s,
-      DataModule2.tblPersonenStjahr.AsString,
-      DataModule2.tblPersonenStmonat.AsString,
-      DataModule2.tblPersonenSttag.AsString,
-      DataModule2.tblPersonenTaufjahr.AsString,
-      DataModule2.tblPersonenTaufmonat.AsString,
-      DataModule2.tblPersonenTauftag.AsString);
-    DataModule2.tblPersonenAlter.AsString := s;
-    DataModule2.tblPersonen.Post;
-  finally
-    DataModule2.BeendePersonenLadevorgang;
-  end;
-end;
-
 procedure TForm1.FinalisierePersonenanzeige;
 begin
   try
@@ -10079,7 +9305,7 @@ begin
   ZeigeFamilienbezuege;
   ZeigePersonenbild;
   ZeigeWochentage;
-  ZeigePersonenalter;
+  DataModule2.AktualisierePersonenalter;
   FinalisierePersonenanzeige;
 end;
 
@@ -10282,32 +9508,6 @@ begin
     anzeigen;
   end;
 end;
-
-procedure TForm1.DBEdit10Exit(Sender: TObject);
-var
-  s: string;
-begin
-  { The year of the birth was left: the age is calculated again and the
-    date is checked. }
-  wt33;
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
-  datcheck(BearbeitenFrame.dbeGebtag.Text, BearbeitenFrame.dbeGebmonat.Text, BearbeitenFrame.dbeGebjahr.Text);
-end;
-
 
 procedure TForm1.tabAuswahlExit(Sender: TObject);
 begin
@@ -13524,41 +12724,13 @@ begin
   anzeigen;
 end;
 
-procedure TForm1.DBEdit2Exit(Sender: TObject);
+procedure TForm1.AktualisierePersonenEintragMenue(AHatName,
+  AHatVornamen: Boolean);
 begin
-  { The number of a new person is taken from the table of the deleted
-    persons, or the next free number is used. }
-  if (BearbeitenFrame.edtWert3.Text > ' ') or (BearbeitenFrame.dbeVornamen.Text > ' ') then
+  if AHatName then
     schen1.Enabled := True;
-
-  if DataModule2.tblPersonenNummer.AsInteger - 1 < 0 then
-    if Trim(BearbeitenFrame.dbeVornamen.Text) <> '' then
-    begin
-      DataModule2.tblNummernReserve.First;
-      if DataModule2.tblNummernReserve.RecordCount > 0 then
-      begin
-        if DataModule2.tblNummernReserveNum.AsInteger > 0 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
-          DataModule2.tblNummernReserve.Delete;
-          if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
-            gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-        end;
-      end
-      else
-      begin
-        DataModule2.tblPersonen.Edit;
-        DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
-        Inc(gIntWert120);
-      end;
-    end;
-
-  if Trim(BearbeitenFrame.dbeVornamen.Text) <> '' then
+  if AHatVornamen then
     neu1.Enabled := True;
-
-  if DataModule2.tblNummernReserve.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
-    DataModule2.tblNummernReserve.Delete;
 end;
 
 
@@ -13754,36 +12926,6 @@ begin
       DataModule2.tblPersonen.FindKey([nummer]);
     end;
   end;
-end;
-
-procedure TForm1.DBEdit33Exit(Sender: TObject);
-begin
-  { A person that has no number yet gets the number that is written in
-    the field. If that number is already taken, the next free number is
-    used. }
-  if DetailsFrame.PersonenEntwurfAktiv then
-    Exit;
-  if DataModule2.tblPersonenNummer.AsInteger - 1 < 0 then
-    if Trim(DetailsFrame.dbeVornamen.Text) <> '' then
-    begin
-      DataModule2.tblNummernReserve.First;
-      if DataModule2.tblNummernReserve.RecordCount > 0 then
-        if DataModule2.tblNummernReserveNum.AsInteger > 0 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
-          DataModule2.tblNummernReserve.Delete;
-          if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
-            gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-        end
-        else
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
-          Inc(gIntWert120);
-        end;
-    end;
-  DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenNummer.AsInteger]);
 end;
 
 procedure TForm1.tabDetailsEnter(Sender: TObject);
@@ -14048,20 +13190,10 @@ begin
   end;
 end;
 
-procedure TForm1.StringGrid5KeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-begin
-  BearbeitenFrame.grdListe.Visible := False;
-
-end;
-
 procedure TForm1.StringGrid5DblClick(Sender: TObject);
-var
-  n: Integer;
 begin
-  { The person that is marked in the list is shown. }
-  if BearbeitenFrame.ListenSprungnummer(BearbeitenFrame.grdListe.Row, n) then
-    if DataModule2.tblPersonen.FindKey([n]) then
-      anzeigen;
+  { Legacy-kompatibler Einstieg; die Zeile gehoert dem Bearbeiten-Frame. }
+  BearbeitenFrame.OeffneMarkierteEinzelperson;
 end;
 
 
@@ -14245,22 +13377,6 @@ begin
   anzeigen;
 end;
 
-procedure TForm1.DBEdit45Exit(Sender: TObject);
-begin
-  { The year of the marriage at the registry office was left: the weekday is shown again and the date is checked. }
-  wt38;
-  datcheck(EheFrame.dbeSatag.Text, EheFrame.dbeSamonat.Text, EheFrame.dbeSajahr.Text);
-end;
-
-
-procedure TForm1.DBEdit63Exit(Sender: TObject);
-begin
-  { The year of the separation was left: the weekday is shown again and the date is checked. }
-  wt39;
-  datcheck(EheFrame.dbeSchtag.Text, EheFrame.dbeSchmonat.Text, EheFrame.dbeSchjahr.Text);
-end;
-
-
 procedure TForm1.tabBearbeitenEnter(Sender: TObject);
 begin
   { The person is shown again when the page is entered - but not while a
@@ -14270,14 +13386,6 @@ begin
 
   FrameGrafikBeimAktivieren(BearbeitenFrame);
 end;
-
-procedure TForm1.DBEdit37Exit(Sender: TObject);
-begin
-  { The year of the marriage was left: the weekday is shown again and the date is checked. }
-  wt37;
-  datcheck(EheFrame.dbeHtag.Text, EheFrame.dbeHmonat.Text, EheFrame.dbeHjahr.Text);
-end;
-
 
 procedure TForm1.Bildschirmdrucken1Click(Sender: TObject);
 begin

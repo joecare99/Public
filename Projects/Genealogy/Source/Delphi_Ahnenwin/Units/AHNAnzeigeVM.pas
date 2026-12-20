@@ -5,7 +5,7 @@ unit AHNAnzeigeVM;
 
   Die Funktionen dieser Unit bereiten die Sichtdaten der Personenanzeige auf:
   Auswahl der Aktionen, Kommentar-Markierung, Verbindungstexte, Elternzeile,
-  Geburts-/Sterbe-Marker und das Alter bei der Eheschliessung. Sie sind rein,
+  Geburts-/Sterbe-Marker und das Personenalter. Sie sind rein,
   enthalten keine Forms und keine BDE-Zugriffe und sind darum ohne UI per
   DUnit testbar (Tests\TestAnzeige.pas). Seit B4.3 bereitet sie ausserdem
   die Ergebnisse der Bildsuche auf; die Dateiarbeit liegt im Service
@@ -13,15 +13,15 @@ unit AHNAnzeigeVM;
 
   Die View bleibt in AHNHauptfenster.pas: TForm1.anzeigen (005D42BC) und die
   von ihr gerufenen Teilschritte setzen die Ergebnisse in die Controls. Das
-  Model bleibt DataModule2; die fachliche Altersrechnung liegt bereits im
-  Service AHNHelpers (005D3A70). Historische Adressen und Besonderheiten
+  Die fachliche Altersrechnung liegt in AHNWinModel (005D3A70).
+  Historische Adressen und Besonderheiten
   werden nicht veraendert.
 -------------------------------------------------------------------------------}
 
 interface
 
 uses
-  SysUtils, AHNViewModel, AHNHelpers, AHNBildService;
+  SysUtils, AHNViewModel, AHNWinModel, AHNBildService;
 
 type
   TAnzeigeViewModel = class(TViewModelBase)
@@ -42,7 +42,7 @@ type
     { Edit1/Edit2 der Eltern: Nummer sechsstellig rechtsbuendig. }
     class function ElternZeile(ANummer: Integer; const AName,
       AVornamen: AnsiString): AnsiString; static;
-    { 005D3A70: Alter bei der Eheschliessung, delegiert an den Service. }
+    { 005D3A70: Personenalter, delegiert an das Modell. }
     class function PersonenAlter(const AGebtag, AGebmonat, AGebjahr,
       AStjahr, AStmonat, ASttag, ATaufjahr, ATaufmonat,
       ATauftag: AnsiString): AnsiString; static;
@@ -119,7 +119,7 @@ class function TAnzeigeViewModel.PersonenAlter(const AGebtag, AGebmonat,
   AGebjahr, AStjahr, AStmonat, ASttag, ATaufjahr, ATaufmonat,
   ATauftag: AnsiString): AnsiString;
 begin
-  Result := AHNHelpers.AltersText(AGebtag, AGebmonat, AGebjahr,
+  Result := TAHNWinModel.PersonenAlter(AGebtag, AGebmonat, AGebjahr,
     AStjahr, AStmonat, ASttag, ATaufjahr, ATaufmonat, ATauftag);
 end;
 

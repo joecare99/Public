@@ -399,7 +399,7 @@ that decide what the program shows when it starts are done:
 | `TForm1.alleBilderentfernen1Click` | `005FCB20` | all pictures of the person are removed |
 | `TForm1.Druckereinstellung1Click` | `005EC69C` | the dialog for the printer is opened |
 | `TForm1.beenden1Click` | `005E7844` | the data protection is removed and the program is closed |
-| `TForm1.DBGrid3Exit` | `006059B8` | the grid and its label are hidden |
+| former `TForm1.DBGrid3Exit` | `006059B8` | `TBearbeitenFrame.AdoptivelternPanelVerlassen` delegates pending-selection cancellation to the host |
 | `TForm1.Einzelpersonen1Click` | `006073B8` | a single person is marked |
 | `TForm1.FamGrafik1Click` | `005FA868` | the family chart is shown |
 | `TForm1.HofnamenVerwaltung1Click` | `0060EF00` | the list of the names of the estates is edited |
@@ -468,13 +468,15 @@ that decide what the program shows when it starts are done:
 | `TForm1.ID1Click` / `Name1Click` | `005E98B0` / `005EC3F4` | the persons with the given ID / with the given name are filtered |
 | `TForm1.StringGrid4DblClick` | `005E7654` | the person that is marked in the list of the siblings is shown |
 | `TForm1.einfgen1Click` | `005FA898` | a picture is inserted for the person and scaled to the image control |
-| `TForm1.DBEdit2Exit` | `005EB534` | the number of a new person is taken from the table of the deleted persons |
-| `TForm1.DBEdit7Exit` / `DBEdit40Exit` | `006026F0` / `006025B8` | the gender of the person is checked |
+| former `TForm1.DBEdit2Exit` | `005EB534` | `TBearbeitenFrame.VornamenVerlassen` delegates reserved/next-number assignment to `TDataModule2.PersonenEintragVornamenFeldVerlassen` and updates the host menu through a callback |
+| `TDetailsFrame.VornamenVerlassen` | former `DBEdit33Exit` at `005EB1C4` | delegates reservation and assignment of a new person number to `TDataModule2.PersonenVornamenFeldVerlassen` |
+| former `TForm1.DBCheckBox1Exit` | `00602C04` | `TBearbeitenFrame.LebensstatusVerlassen` delegates the person-table refresh to `TDataModule2.PersonenLebensstatusFeldVerlassen` |
+| former `TForm1.DBEdit7Exit` / `TDetailsFrame.GeschlechtVerlassen` | `006026F0` / former `DBEdit40Exit` at `006025B8` | both persons' frames now own their local gender check |
 | `TForm1.DBEdit16Exit` … `DBEdit22Exit` | `005E5F70` … `005E5AC8` | the age is calculated again when a date of the death or of the burial changes |
-| `TForm1.DBEdit37Exit` / `DBEdit44Exit` / `DBEdit47Exit` / `DBEdit52Exit` / `DBEdit55Exit` | `005EC25C` … `006029C0` | the weekday is shown again and the date is checked |
-| `TForm1.Edit6Exit` / `Edit10Exit` / `Edit13Exit` | `00602A48` / `00602AD0` / `00602B58` | the weekday is shown again and the date is checked (the same fields as the `DBEdit` variants) |
-| `TForm1.DBEdit3Exit` / `DBEdit32Exit` | `0060DB68` / `0060DC84` | a new entry is written into the list of the occupations |
-| `TForm1.DBEdit6Exit` | `0060EDE8` | the name of the estate is written into the list of the estates |
+| `TForm1.DBEdit37Exit` / `DBEdit44Exit` / `DBEdit47Exit` / `DBEdit52Exit` / `DBEdit55Exit` | `005EC25C` … `006029C0` | the weekday is shown again and the date is checked; the DetailsFrame year exits now validate locally and update their own weekday labels |
+| `TForm1.Edit6Exit` / `Edit10Exit` / `Edit13Exit` | `00602A48` / `00602AD0` / `00602B58` | the temporary marriage dates are checked; the former unrelated refresh of the current EheFrame weekday was removed |
+| former `TForm1.DBEdit3Exit` / `DBEdit32Exit` | `0060DB68` / `0060DC84` | both occupation fields now use their frame's `BerufVerlassen` and delegate registration to `TDataModule2.RegistriereBeruf` |
+| former `TForm1.DBEdit6Exit` | `0060EDE8` | `TBearbeitenFrame.HofnameVerlassen` delegates estate-name registration to `TDataModule2.RegistriereHofname` |
 | `TForm1.Quellenliste1Click` | `0060E890` | the list of the sources is written into the report table and printed |
 | `TForm1.StringGrid5DblClick` | `005EF620` | the person that is marked in the list is shown |
 | `TForm1.DBComboBox7Exit` | `00618A30` | the religion is taken over into the record of the person |

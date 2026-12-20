@@ -299,10 +299,10 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `Label18` | `BearbeitenFrame.lblWert18` |
 | `Label19` | `BearbeitenFrame.lblWert19` |
 | `Label20` | `BearbeitenFrame.lblWert20` |
-| `Label22` | `BearbeitenFrame.lblWert22` |
-| `Label23` | `BearbeitenFrame.lblWert23` |
-| `Label24` | `BearbeitenFrame.lblWert24` |
-| `Label25` | `BearbeitenFrame.lblWert25` |
+| `Label22` | `BearbeitenFrame.lblWochentagGeburt` |
+| `Label23` | `BearbeitenFrame.lblWochentagTaufe` |
+| `Label24` | `BearbeitenFrame.lblWochentagTod` |
+| `Label25` | `BearbeitenFrame.lblWochentagBeerdigung` |
 | `Label3` | `BearbeitenFrame.lblBeruf` |
 | `Label5` | `BearbeitenFrame.lblNr` |
 | `Label6` | `BearbeitenFrame.lblWert6` |
@@ -316,7 +316,7 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `StringGrid5` | `BearbeitenFrame.grdListe` |
 | `UpDown1` | `BearbeitenFrame.updWert1` |
 
-### DetailsFrame (52 Aliase)
+### DetailsFrame (56 Aliase)
 
 | Alias (alt) | Frame-Control (jetziges Ziel) |
 |---|---|
@@ -370,6 +370,10 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `Label47` | `DetailsFrame.lblStandesamt` |
 | `Label48` | `DetailsFrame.lblScheidTrenn` |
 | `Label49` | `DetailsFrame.lblTrauzeugen2` |
+| `Label57` | `DetailsFrame.lblWochentagGeburt` |
+| `Label58` | `DetailsFrame.lblWochentagTaufe` |
+| `Label59` | `DetailsFrame.lblWochentagTod` |
+| `Label60` | `DetailsFrame.lblWochentagBeerdigung` |
 | `Label64` | `DetailsFrame.lblArtderVerbindung` |
 | `Panel1` | `DetailsFrame.panWert1` |
 
@@ -396,9 +400,9 @@ Frame. Die Offset-Kommentare der ehemaligen Deklarationen stehen als
 | `DBEdit62` | `EheFrame.dbeSchmonat` |
 | `DBEdit63` | `EheFrame.dbeSchjahr` |
 | `Label67` | `EheFrame.lblWert67` |
-| `Label69` | `EheFrame.lblWert69` |
-| `Label70` | `EheFrame.lblWert70` |
-| `Label71` | `EheFrame.lblWert71` |
+| `Label69` | `EheFrame.lblWochentagKirchlich` |
+| `Label70` | `EheFrame.lblWochentagStandesamt` |
+| `Label71` | `EheFrame.lblWochentagTrennung` |
 | `StringGrid3` | `EheFrame.grdPartner` |
 
 ### SucheFrame (1 Aliase)

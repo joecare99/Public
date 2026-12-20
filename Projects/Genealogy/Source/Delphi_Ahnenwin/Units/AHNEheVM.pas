@@ -14,7 +14,7 @@ unit AHNEheVM;
 
   Das VM kennt weder Host noch View; es abonniert die neutralen Titel- und
   Zeilenlisten aus AHNEheSignale und meldet fertige Daten an seine
-  View-Aktionslisten. Feld-Exits gehen direkt ueber IEheAktionen.
+  View-Aktionslisten. Quellen-Exits gehen direkt ueber IEheAktionen.
 -------------------------------------------------------------------------------}
 
 interface

@@ -226,7 +226,7 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblWert60: TLabel
+  object lblWochentagBeerdigung: TLabel
     Left = 390
     Top = 344
     Width = 12
@@ -239,7 +239,7 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblWert59: TLabel
+  object lblWochentagTod: TLabel
     Left = 390
     Top = 289
     Width = 12
@@ -252,7 +252,7 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblWert58: TLabel
+  object lblWochentagTaufe: TLabel
     Left = 390
     Top = 231
     Width = 12
@@ -265,7 +265,7 @@ object DetailsFrame: TDetailsFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblWert57: TLabel
+  object lblWochentagGeburt: TLabel
     Left = 390
     Top = 202
     Width = 12

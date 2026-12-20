@@ -62,6 +62,8 @@ function WochentagName(const ADatum: AnsiString): AnsiString;
 
 implementation
 
+uses AHNWinModel;
+
 function GedcomDatumAufteilen(const AWert: string; out ATag, AMonat,
   AJahr: string; out AOriginalSichern: Boolean): Boolean;
 const
@@ -193,76 +195,9 @@ end;
 
 function AltersText(gebtag, gebmonat, gebjahr: string;
   stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string;
-var
-  ok, ausTauf: Boolean;
-  sT, sM, sJ: string;
-  dT, dM, dJ: Integer;
 begin
-  Result := '';
-  ausTauf := False;
-  if Trim(gebjahr) = '' then
-  begin
-    gebtag := tauftag;
-    gebmonat := taufmonat;
-    gebjahr := taufjahr;
-    ausTauf := True;
-  end;
-  sT := ''; sM := ''; sJ := '';
-  ok := True;
-  try
-    StrToDate(gebtag + '.' + gebmonat + '.' + gebjahr);
-  except
-    ok := False;
-  end;
-  if ok then
-    try
-      StrToDate(sttag + '.' + stmonat + '.' + stjahr);
-    except
-      ok := False;
-    end;
-  if ok then
-  begin
-    dT := StrToInt(sttag) - StrToInt(gebtag);
-    dM := StrToInt(stmonat) - StrToInt(gebmonat);
-    dJ := StrToInt(stjahr) - StrToInt(gebjahr);
-    if dT < 0 then
-    begin
-      Dec(dM);
-      try
-        dT := DaysInAMonth(StrToInt(gebjahr), StrToInt(gebmonat)) -
-              StrToInt(gebtag) + StrToInt(sttag);
-      except
-      end;
-    end;
-    if dM < 0 then
-    begin
-      Dec(dJ);
-      Inc(dM, 12);
-    end;
-    if dT > 0 then sT := IntToStr(dT) + ' T';
-    if dM > 0 then sM := IntToStr(dM) + ' M ';
-    if dJ > 0 then sJ := IntToStr(dJ) + ' J ';
-    if ausTauf then
-      Result := sJ
-    else
-      Result := sT + sM + sJ;
-  end
-  else
-  begin
-    if Trim(gebjahr) <> '' then
-      if Trim(stjahr) <> '' then
-        try
-          Result := IntToStr(StrToInt(stjahr) - StrToInt(gebjahr)) + ' J';
-        except
-        end;
-    if (Trim(gebtag) <> '') or (Trim(gebmonat) <> '') or
-       (Trim(sttag) <> '') or (Trim(stmonat) <> '') then
-      try
-        { @LStrCatN(3) setzt das Ergebnis NEU - nicht anhaengen. }
-        Result := 'ca. ' + IntToStr(StrToInt(stjahr) - StrToInt(gebjahr)) + ' J';
-      except
-      end;
-  end;
+  Result := TAHNWinModel.PersonenAlter(gebtag, gebmonat, gebjahr,
+    stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag);
 end;
 
 function UmlautObercase(const AText: AnsiString): AnsiString;
@@ -569,26 +504,8 @@ begin
 end;
 
 function WochentagName(const ADatum: AnsiString): AnsiString;
-var
-  d: TDateTime;
 begin
-  Result := '';
-  try
-    d := StrToDate(ADatum);
-  except
-    Exit;
-  end;
-  { DayOfWeek aus DateUtils: 1 = Sonntag .. 7 = Samstag - exakt die
-    Originalabbildung, nur ohne den var-Parameter des Hosts. }
-  case DayOfWeek(d) of
-    1: Result := 'So';
-    2: Result := 'Mo';
-    3: Result := 'Di';
-    4: Result := 'Mi';
-    5: Result := 'Do';
-    6: Result := 'Fr';
-    7: Result := 'Sa';
-  end;
+  Result := TAHNWinModel.WochentagName(ADatum);
 end;
 
 end.

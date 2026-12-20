@@ -4,8 +4,9 @@ unit AHNEhe;
   W3-Zielarchitektur: Frame des 4. Tabs "Ehen u.a." (TabSheet4).
 
   Der Frame besitzt alle 37 Controls des Tabs und das reine View-Verhalten:
-  Titel und Partnerzeilen anzeigen, Feld-Exits direkt und senderlos an
-  IEheAktionen melden und die Partnerauswahl ebenfalls direkt uebergeben.
+  Titel und Partnerzeilen anzeigen, Orts-Exits behandeln und Quellen-Exits
+  sowie die Partnerauswahl an IEheAktionen melden. Den Verbindungsart-Exit
+  delegiert der Frame ueber einen Callback.
   Der Frame besitzt die DataSource; das vom Host injizierte DataSet bleibt
   im Datenmodul.
   Das VM gehoert dem Frame und wird vor der Deaktivierung abbestellt.
@@ -15,13 +16,24 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
-  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo;
+  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel;
 
 type
+  TEheWochentagAbfrage = function(ADatum: TAHNEheDatum): string of object;
+  TEheortEingabeAbschliessen = function(Sender: TObject): Boolean of object;
+  TEheortSpeichern = procedure(AFeld: TField; const AOrt: string;
+    AUnveraendert: Boolean) of object;
+
   TEheFrame = class(TFrame)
   private
     FVM: TEheViewModel;
     FEheAktionen: IEheAktionen;
+    FWochentagAbfrage: TEheWochentagAbfrage;
+    FOrtsfeldBetreten: TNotifyEvent;
+    FVerbindungsartVerlassen: TNotifyEvent;
+    FEheortEingabeAbschliessen: TEheortEingabeAbschliessen;
+    FEheortSpeichern: TEheortSpeichern;
+    procedure OrtsfeldVerlassen(ACombo: TDBComboBox);
   published
     dscEhe: TDataSource;
     { Original-Adressen siehe AHNHauptfenster.pas / Hauptfenster.dfm. }
@@ -40,9 +52,9 @@ type
     lblScheidungTrennung: TLabel;
     lblQuelle3: TLabel;
     lblWert67: TLabel;
-    lblWert69: TLabel;
-    lblWert71: TLabel;
-    lblWert70: TLabel;
+    lblWochentagKirchlich: TLabel;
+    lblWochentagTrennung: TLabel;
+    lblWochentagStandesamt: TLabel;
     grdPartner: TStringGrid;
     dbeHtag: TDatumTagComboBox;
     dbeHmonat: TTextHintDBEdit;
@@ -73,16 +85,26 @@ type
     procedure HeiratsquelleExit(Sender: TObject);
     procedure StandesamtsquelleExit(Sender: TObject);
     procedure ScheidungsquelleExit(Sender: TObject);
+    procedure OrtsfeldBetreten(Sender: TObject);
   public
     destructor Destroy; override;
     procedure BindeDaten(ADataSet: TDataSet);
     procedure SetzeEheAktionen(const AAktionen: IEheAktionen);
+    procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+    procedure SetzeEheortAktionen(AAbschliessen: TEheortEingabeAbschliessen;
+      ASpeichern: TEheortSpeichern);
+    procedure SetzeVerbindungsartVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeWochentagAbfrage(AAbfrage: TEheWochentagAbfrage);
     { Der Frame besitzt sein VM; die Verdrahtung uebergibt es. }
     procedure VerbindeViewModel(AVM: TEheViewModel);
     procedure ViewTitelAusfuehren(Sender: TObject; const AText: AnsiString);
     procedure ViewZeilenAusfuehren(Sender: TObject; const AZeilen: TEheZeilen);
     procedure SetzeTitel(const ATitel: AnsiString);
     procedure SetzeZeilen(const AZeilen: TEheZeilen);
+    procedure SetzeKirchlichenWochentag(const AWochentag: string);
+    procedure SetzeStandesamtlichenWochentag(const AWochentag: string);
+    procedure SetzeTrennungswochentag(const AWochentag: string);
+    procedure AktualisiereWochentag(ADatum: TAHNEheDatum);
     { Die vier statischen Verbindungs-Eintraege brauchen ein Parent-Fenster;
       der Host ruft das nach dem Einbetten des Frames in TabSheet4. }
     procedure SetzeVerbindungsEintraege;
@@ -90,6 +112,8 @@ type
   end;
 
 implementation
+
+uses Dialogs, AHNHelpers;
 
 {$R ..\Forms\Ehe.dfm}
 
@@ -130,6 +154,34 @@ begin
   FEheAktionen := AAktionen;
 end;
 
+procedure TEheFrame.SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+begin
+  FOrtsfeldBetreten := ABetreten;
+end;
+
+procedure TEheFrame.SetzeEheortAktionen(
+  AAbschliessen: TEheortEingabeAbschliessen; ASpeichern: TEheortSpeichern);
+begin
+  FEheortEingabeAbschliessen := AAbschliessen;
+  FEheortSpeichern := ASpeichern;
+end;
+
+procedure TEheFrame.SetzeVerbindungsartVerlassen(AVerlassen: TNotifyEvent);
+begin
+  FVerbindungsartVerlassen := AVerlassen;
+end;
+
+procedure TEheFrame.OrtsfeldBetreten(Sender: TObject);
+begin
+  if Assigned(FOrtsfeldBetreten) then
+    FOrtsfeldBetreten(Sender);
+end;
+
+procedure TEheFrame.SetzeWochentagAbfrage(AAbfrage: TEheWochentagAbfrage);
+begin
+  FWochentagAbfrage := AAbfrage;
+end;
+
 procedure TEheFrame.VerbindeViewModel(AVM: TEheViewModel);
 begin
   if Assigned(FVM) then
@@ -164,6 +216,38 @@ begin
   lblWert67.Caption := ATitel;
 end;
 
+procedure TEheFrame.SetzeKirchlichenWochentag(const AWochentag: string);
+begin
+  lblWochentagKirchlich.Caption := AWochentag;
+  lblWochentagKirchlich.Visible := AWochentag <> '';
+end;
+
+procedure TEheFrame.SetzeStandesamtlichenWochentag(const AWochentag: string);
+begin
+  lblWochentagStandesamt.Caption := AWochentag;
+  lblWochentagStandesamt.Visible := AWochentag <> '';
+end;
+
+procedure TEheFrame.SetzeTrennungswochentag(const AWochentag: string);
+begin
+  lblWochentagTrennung.Caption := AWochentag;
+  lblWochentagTrennung.Visible := AWochentag <> '';
+end;
+
+procedure TEheFrame.AktualisiereWochentag(ADatum: TAHNEheDatum);
+var
+  Text: string;
+begin
+  Text := '';
+  if Assigned(FWochentagAbfrage) then
+    Text := FWochentagAbfrage(ADatum);
+  case ADatum of
+    aedKirchlich: SetzeKirchlichenWochentag(Text);
+    aedStandesamt: SetzeStandesamtlichenWochentag(Text);
+    aedTrennung: SetzeTrennungswochentag(Text);
+  end;
+end;
+
 procedure TEheFrame.SetzeZeilen(const AZeilen: TEheZeilen);
 var
   i, j: Integer;
@@ -194,42 +278,66 @@ begin
 end;
 
 procedure TEheFrame.HjahrExit(Sender: TObject);
+var
+  Meldung: string;
 begin
-  if Assigned(FEheAktionen) then
-    FEheAktionen.EheFeldVerlassen(eaHjahrExit);
+  AktualisiereWochentag(aedKirchlich);
+  Meldung := DatumPruefMeldung(dbeHtag.Text, dbeHmonat.Text, dbeHjahr.Text);
+  if Meldung <> '' then
+    ShowMessage(Meldung);
 end;
 
 procedure TEheFrame.SajahrExit(Sender: TObject);
+var
+  Meldung: string;
 begin
-  if Assigned(FEheAktionen) then
-    FEheAktionen.EheFeldVerlassen(eaSajahrExit);
+  AktualisiereWochentag(aedStandesamt);
+  Meldung := DatumPruefMeldung(dbeSatag.Text, dbeSamonat.Text, dbeSajahr.Text);
+  if Meldung <> '' then
+    ShowMessage(Meldung);
 end;
 
 procedure TEheFrame.SchjahrExit(Sender: TObject);
+var
+  Meldung: string;
 begin
-  if Assigned(FEheAktionen) then
-    FEheAktionen.EheFeldVerlassen(eaSchjahrExit);
+  AktualisiereWochentag(aedTrennung);
+  Meldung := DatumPruefMeldung(dbeSchtag.Text, dbeSchmonat.Text, dbeSchjahr.Text);
+  if Meldung <> '' then
+    ShowMessage(Meldung);
 end;
 
 procedure TEheFrame.VerbindExit(Sender: TObject);
 begin
-  if Assigned(FEheAktionen) then
-    FEheAktionen.EheFeldVerlassen(eaVerbindExit);
+  if Assigned(FVerbindungsartVerlassen) then
+    FVerbindungsartVerlassen(Sender);
+end;
+
+procedure TEheFrame.OrtsfeldVerlassen(ACombo: TDBComboBox);
+var
+  Unveraendert: Boolean;
+  Feld: TField;
+begin
+  if not Assigned(FEheortEingabeAbschliessen) or
+    not Assigned(FEheortSpeichern) then Exit;
+  Unveraendert := FEheortEingabeAbschliessen(ACombo);
+  Feld := ACombo.Field;
+  FEheortSpeichern(Feld, ACombo.Text, Unveraendert);
 end;
 
 procedure TEheFrame.HeiratsortExit(Sender: TObject);
 begin
-  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaHeiratsortExit);
+  OrtsfeldVerlassen(cmbWert20);
 end;
 
 procedure TEheFrame.StandesamtortExit(Sender: TObject);
 begin
-  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaStandesamtortExit);
+  OrtsfeldVerlassen(cmbWert21);
 end;
 
 procedure TEheFrame.ScheidungsortExit(Sender: TObject);
 begin
-  if Assigned(FEheAktionen) then FEheAktionen.EheFeldVerlassen(eaScheidungsortExit);
+  OrtsfeldVerlassen(cmbWert22);
 end;
 
 procedure TEheFrame.HeiratsquelleExit(Sender: TObject);

@@ -468,10 +468,27 @@ begin
       'Abschlussmeldung verwendet das korrekte Umlautzeichen');
     Check(DataModule2.tblPersonen.FindKey([Nummer]));
     Form1.anzeigen;
+    CheckEquals(DataModule2.tblPersonenName.AsString,
+      Form1.BearbeitenFrame.cmbWert4.Text,
+      'Personenkopf wird aus dem Datenmodul angezeigt');
     DataModule2.tblPersonen.CheckBrowseMode;
+    CheckEquals('ca. 80 J', DataModule2.tblPersonenAlter.AsString,
+      'Anzeige aktualisiert das berechnete Personenalter');
+    Check(not DataModule2.PersonenLadevorgangAktiv,
+      'Altersaktualisierung beendet den Lademodus');
     Check(Pos('!Letzte Aenderung: 23 JUN 2012 19:30:10',
       DataModule2.tblPersonenKommentar.AsString) > 0,
       'Anzeige darf die importierte Aenderungszeit nicht ersetzen');
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGebtag.AsString := '01';
+    DataModule2.tblPersonenGebmonat.AsString := '01';
+    DataModule2.tblPersonenGebjahr.AsString := '2001';
+    DataModule2.tblPersonen.Post;
+    Form1.BearbeitenFrame.dbeGebtag.OnExit(Form1.BearbeitenFrame.dbeGebtag);
+    CheckEquals('Mo', Form1.BearbeitenFrame.lblWochentagGeburt.Caption,
+      'UI-Wochentag wird aus dem Datenmodul angezeigt');
+    Check(Form1.BearbeitenFrame.lblWochentagGeburt.Visible,
+      'Wochentagslabel wird bei gueltigem Datum eingeblendet');
     DataModule2.tblPersonen.Edit;
     DataModule2.tblPersonenName.AsString := 'WirklichGeaendert';
     Form1.anzeigen;
@@ -763,9 +780,11 @@ var
   Antwort: TDialogAntwort;
   Gedcom: TStringList;
   Vater, Mutter, Kind, AdoptivVater, AdoptivMutter, VorherEhen: Integer;
+  KindNurCHIL: Integer;
   Pfad, Virtuell, Sichtbar: string;
   EhenMaster: TDataSource;
   LocalAppDataAlt: string;
+  Protokoll: TStringList;
 begin
   CheckEquals('', SetupFehler);
   Pfad := TempDatenPfad + 'import-test.ged';
@@ -774,17 +793,26 @@ begin
     Gedcom.Text := '0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
       '1 PLAC'#13#10'2 FORM Ort, Kreis, Bundesland, Staat'#13#10 +
       '0 @I1@ INDI'#13#10'1 NAME Vater /Importtest/'#13#10 +
+      '2 NPFX Baron'#13#10'2 SPFX von'#13#10'2 NSFX Jr.'#13#10 +
       '2 NOTE Namensnotiz'#13#10'2 SOUR @S1@'#13#10'3 PAGE Namen-Seite'#13#10 +
       '1 NAME Vati /Importtest/'#13#10'1 ALIA @I2@'#13#10 +
       '1 AKA ' + StringOfChar('X', 70) + #13#10 +
       '1 ALIA @FEHLENDER_ALIAS@'#13#10 +
       '1 RELI evangelisch'#13#10'1 RELI Andere Religion'#13#10 +
+      '1 ASSO @I2@'#13#10'2 RELA Patin'#13#10'2 NOTE Taufpatin'#13#10 +
+      '1 ASSO @FEHLENDER_ASSO@'#13#10'2 RELA Zeuge'#13#10 +
       '1 FAMS @F1@'#13#10'1 SEX M'#13#10 +
       '1 NOTE !Ausgangstext'#13#10'2 CONT zweite Zeile'#13#10 +
       '1 NOTE @N1@'#13#10'1 NOTE @FEHLT@'#13#10 +
       '2 CONT Fortsetzung erhalten'#13#10 +
       '1 OCCU Schreiner'#13#10'2 NOTE Berufstext'#13#10 +
       '1 OCCU Werkzeugmacher'#13#10 +
+      '1 DSCR Sommersprossen'#13#10'2 DATE 1958'#13#10 +
+      '2 PLAC Berlin'#13#10'2 NOTE Beschreibungshinweis'#13#10 +
+      '1 NATI Kanadier'#13#10'2 DATE 1967'#13#10 +
+      '2 PLAC Ottawa'#13#10'2 NOTE Staatsbuergerschaft'#13#10 +
+      '1 NCHI 3'#13#10'2 NOTE Kinderzahl aus Kirchenbuch'#13#10 +
+      '1 NMR 1'#13#10'2 NOTE Erste Ehe'#13#10 +
       '1 EDUC Lehre'#13#10'2 DATE FROM 1958 TO 1961'#13#10 +
       '2 PLAC Berlin'#13#10'2 NOTE Firma Borsig'#13#10 +
       '2 SOUR @S1@'#13#10'3 PAGE Lehrstelle'#13#10 +
@@ -804,13 +832,16 @@ begin
       '3 _LOC @P1@'#13#10'2 SOUR @S1@'#13#10'3 PAGE Blatt 12'#13#10 +
       '2 SOUR @FEHLENDE_QUELLE@'#13#10'3 PAGE Blatt 13'#13#10 +
       '2 SOUR @LANGQUELLE@'#13#10'3 PAGE Seite lang'#13#10 +
+      '1 BIRT'#13#10'2 DATE 2 FEB 1944'#13#10'2 PLAC ZweiterGeburtsort'#13#10 +
       '1 BAPM'#13#10'2 DATE FROM 3 OCT 1990 TO 2000'#13#10 +
+      '2 PLAC ErsterTaufort'#13#10 +
+      '1 CHR'#13#10'2 DATE 5 MAY 2001'#13#10'2 PLAC ZweiterTaufort'#13#10 +
       '0 @I2@ INDI'#13#10'1 NAME Mutter /Importtest/'#13#10 +
       '1 FAMS @F1@'#13#10'1 SEX F'#13#10 +
       '1 CHAN'#13#10'2 DATE 2 JAN 1999'#13#10 +
       '1 REFN ABCDEFGHIJKLM'#13#10 +
       '1 PROP ' + StringOfChar('L', 75) + #13#10 +
-      '1 DEAT'#13#10'2 DATE INT 24 OCT 1794 (3. Brumaire III)'#13#10 +
+      '1 DEAT verstorben'#13#10'2 DATE INT 24 OCT 1794 (3. Brumaire III)'#13#10 +
       '2 PLAC KonfliktdorfGed, Kreis, Land, Staat'#13#10 +
       '3 _GOV NEU'#13#10 +
       '1 CHR'#13#10'2 RELI evangelisch'#13#10 +
@@ -824,6 +855,8 @@ begin
       '0 @I4@ INDI'#13#10'1 NAME Adoptivvater /Importtest/'#13#10 +
       '1 CHAN'#13#10'2 DATE'#13#10'3 TIME'#13#10 +
       '0 @I5@ INDI'#13#10'1 NAME Adoptivmutter /Importtest/'#13#10 +
+      '0 @I6@ INDI'#13#10'1 NAME KindNurCHIL /Importtest/'#13#10 +
+      '1 SEX U'#13#10 +
       '0 @F1@ FAM'#13#10'1 HUSB @I1@'#13#10'1 WIFE @I2@'#13#10 +
       '1 CHIL @I3@'#13#10 +
       '1 RESI'#13#10'2 DATE FROM 1990 TO 2000'#13#10 +
@@ -846,6 +879,7 @@ begin
       '1 DIV'#13#10'2 DATE BET APR 1900 AND MAR 1901'#13#10 +
       '0 @F2@ FAM'#13#10'1 HUSB @I4@'#13#10'1 WIFE @I2@'#13#10 +
       '0 @F3@ FAM'#13#10'1 HUSB @I4@'#13#10'1 WIFE @I5@'#13#10 +
+      '1 CHIL @I3@'#13#10'1 CHIL @I6@'#13#10 +
       '0 @F4@ FAM'#13#10'1 HUSB @I5@'#13#10'1 WIFE @UNBEKANNT@'#13#10'1 MARR'#13#10 +
       '2 SOUR @S1@'#13#10'3 PAGE Einzelpartner'#13#10 +
       '2 PLAC EinzelortGed'#13#10 +
@@ -853,9 +887,13 @@ begin
       '0 @N1@ NOTE Gemeinsam'#13#10'1 CONC  Text'#13#10'1 CONT  Naechste'#13#10 +
       '0 @S1@ SOUR'#13#10'1 TITL Testquelle Gedcom'#13#10 +
       '0 @LANGQUELLE@ SOUR'#13#10'1 TITL ' + StringOfChar('Q', 90) + #13#10 +
-      '0 @P1@ _LOC'#13#10'1 NAME TestdorfGed'#13#10 +
-      '1 _POST 12345'#13#10'1 _GOV TEST123'#13#10'1 _MAIDENHEAD JO93FH'#13#10 +
+      '0 @P1@ _LOC'#13#10'1 NAME TestdorfGed'#13#10'2 LANG German'#13#10 +
+      '1 NAME Testdorf Englisch'#13#10'2 LANG English'#13#10'1 TYPE 39 Ort'#13#10 +
+      '1 _LOC @P2@'#13#10'1 _POST 12345'#13#10'1 _GOV TEST123'#13#10 +
+      '1 _MAIDENHEAD JO93FH'#13#10 +
       '1 MAP'#13#10'2 LATI N53.320000'#13#10'2 LONG E18.420000'#13#10 +
+      '0 @P2@ _LOC'#13#10'1 NAME TestkreisGed'#13#10'2 LANG German'#13#10 +
+      '1 NAME Sample county'#13#10'2 LANG English'#13#10'1 TYPE 36 Landkreis'#13#10 +
       '0 TRLR'#13#10;
     Gedcom.SaveToFile(Pfad);
   finally
@@ -884,6 +922,7 @@ begin
   Kind := Vater + 2;
   AdoptivVater := Vater + 3;
   AdoptivMutter := Vater + 4;
+  KindNurCHIL := Vater + 5;
   DataModule2.tblEhen.CheckBrowseMode;
   DataModule2.tblEhen.MasterSource := nil;
   VorherEhen := DataModule2.tblEhen.RecordCount;
@@ -920,6 +959,18 @@ begin
   CheckEquals(1, ProtokollStandardNein, 'Editor oeffnet nur nach Zustimmung');
   Check(FileExists(GeoeffneteProtokolldatei),
     'Ja muss die geschriebene Protokolldatei zum Oeffnen uebergeben');
+  Protokoll := TStringList.Create;
+  try
+    Protokoll.LoadFromFile(GeoeffneteProtokolldatei);
+    Check(Pos('Erste nichtleere Angabe bleibt im Personenfeld',
+      Protokoll.Text) > 0, 'Konkurrierende Ereignisse werden protokolliert');
+    Check(Pos('keine Datenbankbeziehung', Protokoll.Text) > 0,
+      'ASSO-Eintrag weist auf die nicht angelegte Datenbankbeziehung hin');
+    Check(Pos('Personenverweis nicht aufloesbar', Protokoll.Text) > 0,
+      'Nicht aufloesbare ASSO-Verweise werden protokolliert');
+  finally
+    Protokoll.Free;
+  end;
   Check(DataModule2.tblEhen.MasterSource = EhenMaster,
     'Ehe-Master muss nach dem Import wiederhergestellt werden');
   Check(DataModule2.tblPersonen.FindKey([Vater]));
@@ -928,12 +979,29 @@ begin
   CheckEquals('ABC123', DataModule2.tblPersonenIDNR.AsString);
   CheckEquals('m', DataModule2.tblPersonenGeschlecht.AsString);
   CheckEquals('Gut Linden', DataModule2.tblPersonenHausname.AsString);
-  CheckEquals('Werkzeugmacher', DataModule2.tblPersonenBeruf.AsString);
+  CheckEquals('Schreiner', DataModule2.tblPersonenBeruf.AsString);
   CheckEquals('Vati Importtest; Mutter Importtest', DataModule2.tblPersonenNamex.AsString);
+  Check(Pos('GEDCOM NAME/NPFX: Baron'#13#10'  NAME: Vater /Importtest/',
+    DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(Pos('GEDCOM NAME/SPFX: von', DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(Pos('GEDCOM NAME/NSFX: Jr.', DataModule2.tblPersonenKommentar.AsString) > 0);
   CheckEquals('ev', DataModule2.tblPersonenReligion.AsString);
   CheckEquals('Testquelle Gedcom', DataModule2.tblPersonenQuelleg.AsString);
   CheckEquals('TestdorfGed', DataModule2.tblPersonenGebort.AsString);
+  CheckEquals('na', DataModule2.tblPersonenGebtag.AsString);
+  CheckEquals('01', DataModule2.tblPersonenGebmonat.AsString);
+  CheckEquals('1943', DataModule2.tblPersonenGebjahr.AsString);
+  Check(Pos('ZweiterGeburtsort',
+    DataModule2.tblPersonenKommentar.AsString) > 0,
+    'Weiterer Geburtsort wird trotz Feldvorrang erhalten');
   Check(Pos('GEDCOM RELI: Andere Religion', DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(Pos('GEDCOM ASSO: Mutter Importtest'#13#10 +
+    '  RELA: Patin'#13#10'  NOTE: Taufpatin', SichtbarerKommentar(
+    DataModule2.tblPersonenKommentar.AsString)) > 0,
+    'ASSO-Person, Beziehung und Notiz bleiben sichtbar');
+  Check(Pos('GEDCOM ASSO:'#13#10'  RELA: Zeuge',
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0,
+    'Nicht aufloesbare ASSO-Referenz wird nicht in den Kommentar kopiert');
   Check(Pos('@FEHLENDER_ALIAS@', DataModule2.tblPersonenKommentar.AsString) = 0);
   Check(Pos('GEDCOM weiterer Name: ' + StringOfChar('X', 70),
     DataModule2.tblPersonenKommentar.AsString) > 0);
@@ -960,6 +1028,16 @@ begin
   Check(Pos('Fortsetzung erhalten', Sichtbar) > 0);
   Check(Pos('Beruf:'#13#10'Schreiner, Berufstext'#13#10'Werkzeugmacher',
     Sichtbar) > 0);
+  Check(Pos('Beschreibung:'#13#10 +
+    '1958 Sommersprossen; Ort: Berlin, Beschreibungshinweis',
+    Sichtbar) > 0, 'DSCR mit Datum, Ort und Notiz bleibt erhalten');
+  Check(Pos('Nationalit'#228't:'#13#10 +
+    '1967 Kanadier; Ort: Ottawa, Staatsbuergerschaft',
+    Sichtbar) > 0, 'NATI mit Datum, Ort und Notiz bleibt erhalten');
+  Check(Pos('GEDCOM NCHI: 3'#13#10'  NOTE: Kinderzahl aus Kirchenbuch',
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0);
+  Check(Pos('GEDCOM NMR: 1'#13#10'  NOTE: Erste Ehe',
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0);
   Check(Pos('Ausbildung:'#13#10 +
     'von 1958 bis 1961 Lehre; Ort: Berlin, Firma Borsig, ' +
     'Quelle: Testquelle Gedcom, Fundstelle: Lehrstelle'#13#10 +
@@ -982,6 +1060,10 @@ begin
   CheckEquals(0, Pos('@', DataModule2.tblPersonenKommentar.AsString),
     'Keine GEDCOM-internen Verweise im Kommentar');
   Check(Pos('NAME: TestdorfGed', DataModule2.tblPersonenKommentar.AsString) = 0);
+  Check(Pos('GEDCOM Ortsnamen:', DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(Pos('Testdorf Englisch', DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(Pos('36 Landkreis / English: Sample county',
+    DataModule2.tblPersonenKommentar.AsString) > 0);
   Check(Pos('!UID: uid-123', DataModule2.tblPersonenKommentar.AsString) > 0);
   Check(Pos('!UID: uid-456', DataModule2.tblPersonenKommentar.AsString) > 0);
   CheckEquals('PrivatortGed', DataModule2.tblPersonenLebensort.AsString,
@@ -1020,8 +1102,20 @@ begin
   CheckEquals('ab', DataModule2.tblPersonenTauftag.AsString);
   CheckEquals('10', DataModule2.tblPersonenTaufmonat.AsString);
   CheckEquals('1990', DataModule2.tblPersonenTaufjahr.AsString);
+  CheckEquals('ErsterTaufort', DataModule2.tblPersonenTaufort.AsString,
+    'Erstes Taufereignis belegt das gemeinsame Zielfeld');
   Check(Pos('Taufe:'#13#10'Datum: FROM 3 OCT 1990 TO 2000',
     DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(Pos('5 MAY 2001', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'Datum des zweiten Tauftags bleibt im Kommentar erhalten');
+  Check(Pos('ZweiterTaufort', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'Ort des zweiten Tauftags bleibt im Kommentar erhalten');
+  CheckEquals('ErsterTaufort', DataModule2.tblPersonenTaufort.AsString,
+    'Erstes Taufereignis belegt das gemeinsame Zielfeld');
+  Check(Pos('5 MAY 2001', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'Datum des zweiten Tauftags bleibt im Kommentar erhalten');
+  Check(Pos('ZweiterTaufort', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'Ort des zweiten Tauftags bleibt im Kommentar erhalten');
   Check(Pos('MARR TYPE CIVIL DATE ABT 12 MAY 1968',
     DataModule2.tblPersonenKommentar.AsString) > 0);
   Check(Pos('DIV DATE BET APR 1900 AND MAR 1901',
@@ -1057,7 +1151,7 @@ begin
   CheckEquals('', DataModule2.tblPersonenSttag.AsString);
   CheckEquals('', DataModule2.tblPersonenStmonat.AsString);
   CheckEquals('', DataModule2.tblPersonenStjahr.AsString);
-  Check(Pos('Tod:'#13#10'Datum: INT 24 OCT 1794 (3. Brumaire III)',
+  Check(Pos('Tod:'#13#10'verstorben; Datum: INT 24 OCT 1794 (3. Brumaire III)',
     DataModule2.tblPersonenKommentar.AsString) > 0);
   Check(Pos('MARR TYPE CIVIL DATE ABT 12 MAY 1968',
     DataModule2.tblPersonenKommentar.AsString) > 0);
@@ -1093,6 +1187,11 @@ begin
   Check(Pos('Familie:', DataModule2.tblPersonenKommentar.AsString) > 0);
   Check(Pos('PAGE Einzelpartner', DataModule2.tblPersonenKommentar.AsString) > 0);
   Check(Pos('MARR PLAC EinzelortGed', DataModule2.tblPersonenKommentar.AsString) > 0);
+  Check(DataModule2.tblPersonen.FindKey([KindNurCHIL]));
+  CheckEquals(AdoptivVater, DataModule2.tblPersonenVater.AsInteger,
+    'CHIL ordnet den Vater ohne FAMC zu');
+  CheckEquals(AdoptivMutter, DataModule2.tblPersonenMutter.AsInteger,
+    'CHIL ordnet die Mutter ohne FAMC zu');
   DataModule2.tblEhen.MasterSource := nil;
   CheckEquals(VorherEhen + 6, DataModule2.tblEhen.RecordCount);
   Check(DataModule2.tblEhen.Locate('Nummer;Epnum', VarArrayOf([Vater, Mutter]), []));
@@ -1185,6 +1284,12 @@ begin
   Check(Pos('NAME: Brosowo', DataModule2.tblPersonenKommentar.AsString) = 0,
     'Keine aufgeloeste Ortshierarchie im Kommentar');
   Check(Pos('PLAC Brosowo, Kulm', Virtuell) > 0, 'Ortsangabe bleibt erhalten');
+  Check(Pos('GEDCOM Ortsnamen:', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'Namen aus referenzierten Ortsdatensaetzen bleiben erhalten');
+  Check(Pos('Brzozowo', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'I1 alternativer Ortsname');
+  Check(Pos('Culm', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'I1 alternativer Landkreisname');
   CheckEquals(0, Pos('@', DataModule2.tblPersonenKommentar.AsString),
     'I1 ohne interne GEDCOM-Verweise');
   Check(Pos('!UID: 0FC74315CB834E209FFA96CBE1F8D09F2C99',
@@ -1238,16 +1343,39 @@ begin
   CheckEquals('1943', DataModule2.tblPersonenStjahr.AsString, 'I12 Jahr');
   Check(Pos('Tod:'#13#10'Datum: AFT 1 JAN 1943',
     DataModule2.tblPersonenKommentar.AsString) > 0, 'I12 Originaldatum');
+  Check(DataModule2.tblPersonen.FindKey([Basis + 13]));
+  Check(Pos('GEDCOM NAME/SPFX: von',
+    DataModule2.tblPersonenKommentar.AsString) > 0, 'I13 Namenspraefix');
   Check(DataModule2.tblPersonen.FindKey([Basis + 17]));
   CheckEquals('Brustkrebs', DataModule2.tblPersonenTodesurs.AsString, 'I17 Todesursache');
+  Check(DataModule2.tblPersonen.FindKey([Basis + 18]));
+  CheckEquals('17', DataModule2.tblPersonenGebtag.AsString, 'I18 erster Geburtstag');
+  CheckEquals('11', DataModule2.tblPersonenGebmonat.AsString, 'I18 Geburtsmonat');
+  CheckEquals('1936', DataModule2.tblPersonenGebjahr.AsString, 'I18 Geburtsjahr');
+  Check(Pos('18 NOV 1936',
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0,
+    'I18 alternative Geburt bleibt im Kommentar');
   Check(DataModule2.tblPersonen.FindKey([Basis + 21]));
   CheckEquals('Freddy', DataModule2.tblPersonenNamex.AsString, 'I21 Spitzname');
   Check(DataModule2.tblPersonen.FindKey([Basis + 22]));
   CheckEquals('Herzversagen', DataModule2.tblPersonenTodesurs.AsString, 'I22 Todesursache');
+  Check(Pos('GEDCOM NAME/NSFX: Junior',
+    DataModule2.tblPersonenKommentar.AsString) > 0, 'I22 Namenssuffix');
+  Check(Pos('GEDCOM ASSO: Max Herbert Mustermann'#13#10'  RELA: Godparent',
+    DataModule2.tblPersonenKommentar.AsString) > 0, 'I22 ASSO-Bezugsperson');
+  Check(Pos('Beschreibung:'#13#10 +
+    '1. M' + #228 + 'rz 1960 blonde Haare, blaue Augen, Gr' + #246 +
+    #223 + 'e 1,85 m; Ort: Sydney',
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0,
+    'I22 Beschreibung mit Datum und Ort');
   Check(DataModule2.tblPersonen.FindKey([Basis + 25]));
   CheckEquals('vo', DataModule2.tblPersonenGebtag.AsString, 'I25 BEF');
   Check(DataModule2.tblPersonen.FindKey([Basis + 26]));
   CheckEquals('um', DataModule2.tblPersonenGebtag.AsString, 'I26 ABT');
+  Check(Pos('GEDCOM NCHI: 5', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'I26 Anzahl Kinder');
+  Check(Pos('GEDCOM NMR: 2', DataModule2.tblPersonenKommentar.AsString) > 0,
+    'I26 Anzahl Ehen');
   Check(DataModule2.tblPersonen.FindKey([Basis + 27]));
   CheckEquals('gs', DataModule2.tblPersonenGebtag.AsString, 'I27 EST');
   Check(DataModule2.tblPersonen.FindKey([Basis + 29]));
@@ -1271,6 +1399,10 @@ begin
   Check(Pos('!Titel: Commander of the Order of the British Empire'#13#10 +
     '!  DATE: 1995', DataModule2.tblPersonenKommentar.AsString) > 0,
     'I32 zweiter Titel');
+  Check(DataModule2.tblPersonen.FindKey([Basis + 33]));
+  Check(Pos('Nationalit'#228't:'#13#10'Kanadier',
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0,
+    'I33 Nationalitaet');
   Check(DataModule2.tblPersonen.FindKey([Basis + 35]));
   CheckEquals('Herbert Mustermann', DataModule2.tblPersonenNamex.AsString,
     'I35 ALIA auf I36');

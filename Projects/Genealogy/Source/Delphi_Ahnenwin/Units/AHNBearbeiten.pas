@@ -1,16 +1,22 @@
 unit AHNBearbeiten;
 
-  { Oberflaeche des Tabs "Bearbeiten". Die gemeinsame DataSource wird vom
-  Hauptformular injiziert; die bestehenden VCL-Handler bleiben am Host. }
+  { Oberflaeche des Tabs "Bearbeiten". Die gemeinsame DataSource und die
+  Datenaktionen werden vom Hauptformular injiziert. }
 
 interface
 
 uses
-  SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
+  Windows, SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
   DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo, AHNTextHint,
-  AHNVirtuelleEditoren;
+  AHNVirtuelleEditoren, AHNWinModel;
 
 type
+  TPersonenIDUebernahme = procedure(const AID: string) of object;
+  TPersonenEintragMenueAktualisieren =
+    procedure(AHatName, AHatVornamen: Boolean) of object;
+  TPersonenlistenMausaktion = TMouseEvent;
+  TPersonenSprungOeffnen = procedure(ANummer: Integer) of object;
+
   TBearbeitenFrame = class(TFrame)
   published
     dscBearbeitenPerson: TDataSource;
@@ -32,10 +38,10 @@ type
     lblWert18: TLabel; //400
     lblWert19: TLabel; //404
     lblWert20: TLabel; //41C
-    lblWert22: TLabel; //44C
-    lblWert23: TLabel; //450
-    lblWert24: TLabel; //454
-    lblWert25: TLabel; //458
+    lblWochentagGeburt: TLabel; //44C
+    lblWochentagTaufe: TLabel; //450
+    lblWochentagTod: TLabel; //454
+    lblWochentagBeerdigung: TLabel; //458
     lblBekenntnis: TLabel; //490
     imgPersonenbild: TImage; //6B8
     lblBeruf: TLabel; //360
@@ -94,13 +100,59 @@ type
     FKinderSprungdaten: TPersonenSprungdaten;
     FKindBeziehungen: TKindBeziehungsdaten;
     FElternSprungdaten: TPersonenSprungdaten;
+    FWochentagAbfrage: TPersonenWochentagAbfrage;
+    FAlterAktualisieren: TNotifyEvent;
+    FIDUebernehmen: TPersonenIDUebernahme;
+    FBerufRegistrieren: TBerufRegistrieren;
+    FHofnameRegistrieren: THofnameRegistrieren;
+    FEintragVornamenVerlassen: TPersonenEintragVornamenVerlassen;
+    FEintragMenueAktualisieren: TPersonenEintragMenueAktualisieren;
+    FLebensstatusAktualisieren: TNotifyEvent;
+    FAdoptionPanelVerlassen: TNotifyEvent;
+    FNameOderOrtVerlassen: TNotifyEvent;
+    FAdoptionsartVerlassen: TNotifyEvent;
+    FAdoptionsartGeaendert: TNotifyEvent;
+    FAdoptionsartBetreten: TNotifyEvent;
+    FOrtsfeldBetreten: TNotifyEvent;
+    FNummerAenderung: TNotifyEvent;
+    FAdoptionsauswahlAbbrechen: TNotifyEvent;
+    FListenMausaktion: TPersonenlistenMausaktion;
+    FListenPersonOeffnen: TPersonenSprungOeffnen;
+    FElternPersonOeffnen: TPersonenSprungOeffnen;
+    FFamilienSprungOeffnen: TPersonenSprungOeffnen;
     procedure ListenSchliessenClick(Sender: TObject);
+    procedure ListenTastendruck(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure ListenMausTasteDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure ListenDoppelklick(Sender: TObject);
+    procedure ElternDoppelklick(Sender: TObject);
+    procedure VerbindungenDoppelklick(Sender: TObject);
+    procedure KinderDoppelklick(Sender: TObject);
+    procedure NummerAenderung(Sender: TObject);
+    procedure DatumVerlassen(Sender: TObject);
+    procedure BerufVerlassen(Sender: TObject);
+    procedure HofnameVerlassen(Sender: TObject);
+    procedure GeschlechtVerlassen(Sender: TObject);
+    procedure LebensstatusVerlassen(Sender: TObject);
+    procedure AdoptivelternPanelVerlassen(Sender: TObject);
+    procedure VornamenVerlassen(Sender: TObject);
+    procedure NameOderOrtVerlassen(Sender: TObject);
+    procedure AdoptionsartVerlassen(Sender: TObject);
+    procedure AdoptionsartGeaendert(Sender: TObject);
+    procedure AdoptionsartBetreten(Sender: TObject);
+    procedure OrtsfeldBetreten(Sender: TObject);
+    procedure PruefeDatum(const ATag, AMonat, AJahr: string);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
       ABeschreibung: string);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure VerwerfeListenSprungdaten;
+    procedure OeffneMarkierteEinzelperson;
+    procedure OeffneElternSprung(AZeile: Integer);
+    procedure OeffneVerbindungsSprung(AZeile: Integer);
+    procedure OeffneKinderSprung(AZeile: Integer);
     procedure SetzeListenSprungnummer(AZeile, ANummer: Integer);
     function ListenSprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     property VerbindungsSprungdaten: TPersonenSprungdaten read FVerbindungsSprungdaten;
@@ -108,6 +160,29 @@ type
     property KindBeziehungen: TKindBeziehungsdaten read FKindBeziehungen;
     property ElternSprungdaten: TPersonenSprungdaten read FElternSprungdaten;
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure SetzeDatumAktionen(AWochentag: TPersonenWochentagAbfrage;
+      AAlter: TNotifyEvent; AID: TPersonenIDUebernahme);
+    procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
+    procedure SetzeHofnameRegistrieren(ARegistrieren: THofnameRegistrieren);
+    procedure SetzeLebensstatusAktualisieren(AAktualisieren: TNotifyEvent);
+    procedure SetzeAdoptionPanelVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeAdoptionsartVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeAdoptionsartGeaendert(AGeaendert: TNotifyEvent);
+    procedure SetzeAdoptionsartBetreten(ABetreten: TNotifyEvent);
+    procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+    procedure SetzeListenMausaktion(AAktion: TPersonenlistenMausaktion);
+    procedure SetzeListenPersonOeffnen(AOeffnen: TPersonenSprungOeffnen);
+    procedure SetzeElternPersonOeffnen(AOeffnen: TPersonenSprungOeffnen);
+    procedure SetzeFamilienSprungOeffnen(AOeffnen: TPersonenSprungOeffnen);
+    procedure SetzeNummerAenderung(AAenderung: TNotifyEvent);
+    procedure SetzeAdoptionsauswahlAbbrechen(AAbbrechen: TNotifyEvent);
+    procedure AdoptionsTastendruck(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
+    procedure SetzeNameOderOrtVerlassen(AVerlassen: TNotifyEvent);
+    procedure SetzeVornamenVerlassen(
+      AVerlassen: TPersonenEintragVornamenVerlassen;
+      AMenueAktualisieren: TPersonenEintragMenueAktualisieren);
+    procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
     procedure BereitePersonenlistenRasterVor;
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
     procedure ZeigeFortschritt;
@@ -120,10 +195,17 @@ type
     procedure ZeigeGedcomSchreibfortschritt(const AAnfangswert: string);
     procedure ZeigeGedcomLesefortschritt;
     procedure ZeigeOSBLeseFortschritt;
+    procedure SetzeGeburtswochentag(const AWochentag: string);
+    procedure SetzeTaufwochentag(const AWochentag: string);
+    procedure SetzeTodeswochentag(const AWochentag: string);
+    procedure SetzeBeerdigungswochentag(const AWochentag: string);
+    procedure LeereWochentage;
     procedure VerbergeFortschritt;
   end;
 
 implementation
+
+uses Dialogs, AHNHelpers;
 
 {$R ..\Forms\Bearbeiten.dfm}
 
@@ -143,6 +225,48 @@ begin
   FListenSchliessen.Hint := 'Liste schliessen';
   FListenSchliessen.ShowHint := True;
   FListenSchliessen.OnClick := ListenSchliessenClick;
+  grdListe.OnKeyDown := ListenTastendruck;
+  grdListe.OnMouseDown := ListenMausTasteDown;
+  grdListe.OnDblClick := ListenDoppelklick;
+  edtName.OnDblClick := ElternDoppelklick;
+  edtVorname.OnDblClick := ElternDoppelklick;
+  edtAdoptivVater.OnDblClick := ElternDoppelklick;
+  edtAdoptivMutter.OnDblClick := ElternDoppelklick;
+  grdVerbindungen.OnDblClick := VerbindungenDoppelklick;
+  grdKinder.OnDblClick := KinderDoppelklick;
+  dbeNummer.OnChange := NummerAenderung;
+  dbgPersonen.OnKeyDown := AdoptionsTastendruck;
+  chkAdoptionZeitfilter.OnKeyDown := AdoptionsTastendruck;
+  dbeGebtag.OnExit := DatumVerlassen;
+  dbeGebmonat.OnExit := DatumVerlassen;
+  dbeGebjahr.OnExit := DatumVerlassen;
+  dbeTauftag.OnExit := DatumVerlassen;
+  dbeTaufmonat.OnExit := DatumVerlassen;
+  dbeTaufjahr.OnExit := DatumVerlassen;
+  dbeSttag.OnExit := DatumVerlassen;
+  dbeStmonat.OnExit := DatumVerlassen;
+  dbeStjahr.OnExit := DatumVerlassen;
+  dbeBegtag.OnExit := DatumVerlassen;
+  dbeBegmonat.OnExit := DatumVerlassen;
+  dbeBegjahr.OnExit := DatumVerlassen;
+  dbeBeruf.OnExit := BerufVerlassen;
+  dbeHausname.OnExit := HofnameVerlassen;
+  dbeGeschlecht.OnExit := GeschlechtVerlassen;
+  dbcLebt.OnExit := LebensstatusVerlassen;
+  pnlAdoptiveltern.OnExit := AdoptivelternPanelVerlassen;
+  dbeVornamen.OnExit := VornamenVerlassen;
+  dbcKistat.OnExit := AdoptionsartVerlassen;
+  dbcKistat.OnChange := AdoptionsartGeaendert;
+  dbcKistat.OnEnter := AdoptionsartBetreten;
+  cmbWert6.OnEnter := OrtsfeldBetreten;
+  cmbWert7.OnEnter := OrtsfeldBetreten;
+  cmbWert8.OnEnter := OrtsfeldBetreten;
+  cmbWert9.OnEnter := OrtsfeldBetreten;
+  cmbWert4.OnExit := NameOderOrtVerlassen;
+  cmbWert6.OnExit := NameOderOrtVerlassen;
+  cmbWert7.OnExit := NameOderOrtVerlassen;
+  cmbWert8.OnExit := NameOderOrtVerlassen;
+  cmbWert9.OnExit := NameOderOrtVerlassen;
 end;
 
 destructor TBearbeitenFrame.Destroy;
@@ -160,9 +284,103 @@ begin
   grdListe.Visible := False;
 end;
 
+procedure TBearbeitenFrame.ListenTastendruck(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  grdListe.Visible := False;
+end;
+
+procedure TBearbeitenFrame.ListenMausTasteDown(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if Assigned(FListenMausaktion) then
+    FListenMausaktion(Sender, Button, Shift, X, Y);
+end;
+
+procedure TBearbeitenFrame.ListenDoppelklick(Sender: TObject);
+begin
+  OeffneMarkierteEinzelperson;
+end;
+
+procedure TBearbeitenFrame.ElternDoppelklick(Sender: TObject);
+begin
+  if Sender = edtName then
+    OeffneElternSprung(0)
+  else if Sender = edtVorname then
+    OeffneElternSprung(1)
+  else if Sender = edtAdoptivVater then
+    OeffneElternSprung(2)
+  else if Sender = edtAdoptivMutter then
+    OeffneElternSprung(3);
+end;
+
+procedure TBearbeitenFrame.VerbindungenDoppelklick(Sender: TObject);
+begin
+  OeffneVerbindungsSprung(grdVerbindungen.Row);
+end;
+
+procedure TBearbeitenFrame.KinderDoppelklick(Sender: TObject);
+begin
+  OeffneKinderSprung(grdKinder.Row);
+end;
+
+procedure TBearbeitenFrame.NummerAenderung(Sender: TObject);
+begin
+  if Assigned(FNummerAenderung) then
+    FNummerAenderung(Sender);
+end;
+
+procedure TBearbeitenFrame.AdoptionsTastendruck(Sender: TObject;
+  var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    if Assigned(FAdoptionsauswahlAbbrechen) then
+      FAdoptionsauswahlAbbrechen(Sender);
+    dbcKistat.SetFocus;
+    Key := 0;
+  end;
+end;
+
 procedure TBearbeitenFrame.VerwerfeListenSprungdaten;
 begin
   FListenSprungdaten.Leeren;
+end;
+
+procedure TBearbeitenFrame.OeffneMarkierteEinzelperson;
+var
+  Nummer: Integer;
+begin
+  if ListenSprungnummer(grdListe.Row, Nummer) and
+     Assigned(FListenPersonOeffnen) then
+    FListenPersonOeffnen(Nummer);
+end;
+
+procedure TBearbeitenFrame.OeffneElternSprung(AZeile: Integer);
+var
+  Nummer: Integer;
+begin
+  if ElternSprungdaten.Nummer(AZeile, Nummer) and
+     Assigned(FElternPersonOeffnen) then
+    FElternPersonOeffnen(Nummer);
+end;
+
+procedure TBearbeitenFrame.OeffneVerbindungsSprung(AZeile: Integer);
+var
+  Nummer: Integer;
+begin
+  if VerbindungsSprungdaten.Nummer(AZeile, Nummer) and
+     Assigned(FFamilienSprungOeffnen) then
+    FFamilienSprungOeffnen(Nummer);
+end;
+
+procedure TBearbeitenFrame.OeffneKinderSprung(AZeile: Integer);
+var
+  Nummer: Integer;
+begin
+  if KinderSprungdaten.Nummer(AZeile, Nummer) and
+     Assigned(FFamilienSprungOeffnen) then
+    FFamilienSprungOeffnen(Nummer);
 end;
 
 procedure TBearbeitenFrame.SetzeListenSprungnummer(AZeile, ANummer: Integer);
@@ -208,6 +426,282 @@ begin
   dbeNummer.DataSource := dscBearbeitenPerson;
   dbcReligion.DataSource := dscBearbeitenPerson;
   dbcKistat.DataSource := dscBearbeitenPerson;
+end;
+
+procedure TBearbeitenFrame.SetzeDatumAktionen(
+  AWochentag: TPersonenWochentagAbfrage; AAlter: TNotifyEvent;
+  AID: TPersonenIDUebernahme);
+begin
+  FWochentagAbfrage := AWochentag;
+  FAlterAktualisieren := AAlter;
+  FIDUebernehmen := AID;
+end;
+
+procedure TBearbeitenFrame.SetzeBerufRegistrieren(
+  ARegistrieren: TBerufRegistrieren);
+begin
+  FBerufRegistrieren := ARegistrieren;
+end;
+
+procedure TBearbeitenFrame.SetzeHofnameRegistrieren(
+  ARegistrieren: THofnameRegistrieren);
+begin
+  FHofnameRegistrieren := ARegistrieren;
+end;
+
+procedure TBearbeitenFrame.HofnameVerlassen(Sender: TObject);
+begin
+  if not Assigned(FHofnameRegistrieren) then
+    raise EInvalidOperation.Create('Hofnamenregistrierung nicht initialisiert');
+  FHofnameRegistrieren(dbeHausname.Text);
+end;
+
+procedure TBearbeitenFrame.GeschlechtVerlassen(Sender: TObject);
+begin
+  if (dbeGeschlecht.Text <> '') and
+     ((Length(dbeGeschlecht.Text) <> 1) or
+      (Pos(UpperCase(dbeGeschlecht.Text), 'MWDX') = 0)) then
+    ShowMessage('Geschlecht: ' + dbeGeschlecht.Text + '  Okay ?');
+end;
+
+procedure TBearbeitenFrame.SetzeLebensstatusAktualisieren(
+  AAktualisieren: TNotifyEvent);
+begin
+  FLebensstatusAktualisieren := AAktualisieren;
+end;
+
+procedure TBearbeitenFrame.LebensstatusVerlassen(Sender: TObject);
+begin
+  if not Assigned(FLebensstatusAktualisieren) then
+    raise EInvalidOperation.Create('Lebensstatusaktion nicht initialisiert');
+  FLebensstatusAktualisieren(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeAdoptionPanelVerlassen(
+  AVerlassen: TNotifyEvent);
+begin
+  FAdoptionPanelVerlassen := AVerlassen;
+end;
+
+procedure TBearbeitenFrame.AdoptivelternPanelVerlassen(Sender: TObject);
+begin
+  if not Assigned(FAdoptionPanelVerlassen) then
+    raise EInvalidOperation.Create('Adoptionsaktion nicht initialisiert');
+  FAdoptionPanelVerlassen(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeNameOderOrtVerlassen(
+  AVerlassen: TNotifyEvent);
+begin
+  FNameOderOrtVerlassen := AVerlassen;
+end;
+
+procedure TBearbeitenFrame.NameOderOrtVerlassen(Sender: TObject);
+begin
+  if not Assigned(FNameOderOrtVerlassen) then
+    raise EInvalidOperation.Create('Namens-/Ortsaktion nicht initialisiert');
+  FNameOderOrtVerlassen(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeAdoptionsartVerlassen(
+  AVerlassen: TNotifyEvent);
+begin
+  FAdoptionsartVerlassen := AVerlassen;
+end;
+
+procedure TBearbeitenFrame.AdoptionsartVerlassen(Sender: TObject);
+begin
+  if not Assigned(FAdoptionsartVerlassen) then
+    raise EInvalidOperation.Create('Adoptionsartaktion nicht initialisiert');
+  FAdoptionsartVerlassen(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeAdoptionsartGeaendert(
+  AGeaendert: TNotifyEvent);
+begin
+  FAdoptionsartGeaendert := AGeaendert;
+end;
+
+procedure TBearbeitenFrame.AdoptionsartGeaendert(Sender: TObject);
+begin
+  if not Assigned(FAdoptionsartGeaendert) then
+    raise EInvalidOperation.Create('Adoptionsart-Aenderung nicht initialisiert');
+  FAdoptionsartGeaendert(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeAdoptionsartBetreten(ABetreten: TNotifyEvent);
+begin
+  FAdoptionsartBetreten := ABetreten;
+end;
+
+procedure TBearbeitenFrame.AdoptionsartBetreten(Sender: TObject);
+begin
+  if not Assigned(FAdoptionsartBetreten) then
+    raise EInvalidOperation.Create('Adoptionsart-Einstieg nicht initialisiert');
+  FAdoptionsartBetreten(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+begin
+  FOrtsfeldBetreten := ABetreten;
+end;
+
+procedure TBearbeitenFrame.SetzeListenMausaktion(
+  AAktion: TPersonenlistenMausaktion);
+begin
+  FListenMausaktion := AAktion;
+end;
+
+procedure TBearbeitenFrame.SetzeListenPersonOeffnen(
+  AOeffnen: TPersonenSprungOeffnen);
+begin
+  FListenPersonOeffnen := AOeffnen;
+end;
+
+procedure TBearbeitenFrame.SetzeElternPersonOeffnen(
+  AOeffnen: TPersonenSprungOeffnen);
+begin
+  FElternPersonOeffnen := AOeffnen;
+end;
+
+procedure TBearbeitenFrame.SetzeFamilienSprungOeffnen(
+  AOeffnen: TPersonenSprungOeffnen);
+begin
+  FFamilienSprungOeffnen := AOeffnen;
+end;
+
+procedure TBearbeitenFrame.SetzeNummerAenderung(AAenderung: TNotifyEvent);
+begin
+  FNummerAenderung := AAenderung;
+end;
+
+procedure TBearbeitenFrame.SetzeAdoptionsauswahlAbbrechen(
+  AAbbrechen: TNotifyEvent);
+begin
+  FAdoptionsauswahlAbbrechen := AAbbrechen;
+end;
+
+procedure TBearbeitenFrame.OrtsfeldBetreten(Sender: TObject);
+begin
+  if Assigned(FOrtsfeldBetreten) then
+    FOrtsfeldBetreten(Sender);
+end;
+
+procedure TBearbeitenFrame.SetzeVornamenVerlassen(
+  AVerlassen: TPersonenEintragVornamenVerlassen;
+  AMenueAktualisieren: TPersonenEintragMenueAktualisieren);
+begin
+  FEintragVornamenVerlassen := AVerlassen;
+  FEintragMenueAktualisieren := AMenueAktualisieren;
+end;
+
+procedure TBearbeitenFrame.VornamenVerlassen(Sender: TObject);
+var
+  HatName, HatVornamen: Boolean;
+begin
+  if not Assigned(FEintragVornamenVerlassen) then
+    raise EInvalidOperation.Create('Vornamenaktion nicht initialisiert');
+  if not Assigned(FEintragMenueAktualisieren) then
+    raise EInvalidOperation.Create('Menueaktion nicht initialisiert');
+  HatName := (edtWert3.Text > ' ') or (dbeVornamen.Text > ' ');
+  HatVornamen := Trim(dbeVornamen.Text) <> '';
+  FEintragVornamenVerlassen(dbeVornamen.Text);
+  FEintragMenueAktualisieren(HatName, HatVornamen);
+end;
+
+procedure TBearbeitenFrame.BerufVerlassen(Sender: TObject);
+begin
+  if not Assigned(FBerufRegistrieren) then
+    raise EInvalidOperation.Create('Berufsregistrierung nicht initialisiert');
+  FBerufRegistrieren(dbeBeruf.Text);
+end;
+
+procedure TBearbeitenFrame.AktualisiereWochentag(ADatum: TAHNPersonenDatum);
+var
+  Text: string;
+begin
+  Text := '';
+  if Assigned(FWochentagAbfrage) then
+    Text := FWochentagAbfrage(ADatum);
+  case ADatum of
+    apdGeburt: SetzeGeburtswochentag(Text);
+    apdTaufe: SetzeTaufwochentag(Text);
+    apdTod: SetzeTodeswochentag(Text);
+    apdBeerdigung: SetzeBeerdigungswochentag(Text);
+  end;
+end;
+
+procedure TBearbeitenFrame.PruefeDatum(const ATag, AMonat, AJahr: string);
+var
+  Meldung: string;
+begin
+  Meldung := DatumPruefMeldung(ATag, AMonat, AJahr);
+  if Meldung <> '' then
+    ShowMessage(Meldung);
+end;
+
+procedure TBearbeitenFrame.DatumVerlassen(Sender: TObject);
+var
+  Datum: TAHNPersonenDatum;
+begin
+  if (Sender = dbeGebtag) or (Sender = dbeGebmonat) or (Sender = dbeGebjahr) then
+    Datum := apdGeburt
+  else if (Sender = dbeTauftag) or (Sender = dbeTaufmonat) or (Sender = dbeTaufjahr) then
+    Datum := apdTaufe
+  else if (Sender = dbeSttag) or (Sender = dbeStmonat) or (Sender = dbeStjahr) then
+    Datum := apdTod
+  else if (Sender = dbeBegtag) or (Sender = dbeBegmonat) or (Sender = dbeBegjahr) then
+    Datum := apdBeerdigung
+  else
+    Exit;
+
+  if (Sender = dbeGebmonat) and (Trim(dbeGebmonat.Text) <> '') and
+    Assigned(FIDUebernehmen) then
+    FIDUebernehmen(dbeIDNR.Text);
+  AktualisiereWochentag(Datum);
+  if ((Datum = apdGeburt) or (Datum = apdTod) or (Sender = dbeTaufjahr))
+    and Assigned(FAlterAktualisieren) then
+    FAlterAktualisieren(Self);
+  if Sender = dbeGebjahr then
+    PruefeDatum(dbeGebtag.Text, dbeGebmonat.Text, dbeGebjahr.Text)
+  else if Sender = dbeTaufjahr then
+    PruefeDatum(dbeTauftag.Text, dbeTaufmonat.Text, dbeTaufjahr.Text)
+  else if Sender = dbeStjahr then
+    PruefeDatum(dbeSttag.Text, dbeStmonat.Text, dbeStjahr.Text)
+  else if Sender = dbeBegjahr then
+    PruefeDatum(dbeBegtag.Text, dbeBegmonat.Text, dbeBegjahr.Text);
+end;
+
+procedure TBearbeitenFrame.SetzeGeburtswochentag(const AWochentag: string);
+begin
+  lblWochentagGeburt.Caption := AWochentag;
+  lblWochentagGeburt.Visible := AWochentag <> '';
+end;
+
+procedure TBearbeitenFrame.SetzeTaufwochentag(const AWochentag: string);
+begin
+  lblWochentagTaufe.Caption := AWochentag;
+  lblWochentagTaufe.Visible := AWochentag <> '';
+end;
+
+procedure TBearbeitenFrame.SetzeTodeswochentag(const AWochentag: string);
+begin
+  lblWochentagTod.Caption := AWochentag;
+  lblWochentagTod.Visible := AWochentag <> '';
+end;
+
+procedure TBearbeitenFrame.SetzeBeerdigungswochentag(const AWochentag: string);
+begin
+  lblWochentagBeerdigung.Caption := AWochentag;
+  lblWochentagBeerdigung.Visible := AWochentag <> '';
+end;
+
+procedure TBearbeitenFrame.LeereWochentage;
+begin
+  SetzeGeburtswochentag('');
+  SetzeTaufwochentag('');
+  SetzeTodeswochentag('');
+  SetzeBeerdigungswochentag('');
 end;
 
 procedure TBearbeitenFrame.BereitePersonenlistenRasterVor;

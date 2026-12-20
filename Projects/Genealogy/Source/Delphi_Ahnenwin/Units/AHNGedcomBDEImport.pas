@@ -95,7 +95,8 @@ procedure PruefeLokaleZeichenkodierung(AModell: TGedcomModell);
   end;
 
   procedure PruefeEreignisse(AListe: TObjectList);
-  var I: Integer; E: TGedcomEreignis; O: TGedcomOrt;
+  var I, J: Integer; E: TGedcomEreignis; O: TGedcomOrt;
+    Ortsname: TGedcomOrtsname;
   begin
     for I := 0 to AListe.Count - 1 do
     begin
@@ -114,6 +115,13 @@ procedure PruefeLokaleZeichenkodierung(AModell: TGedcomModell);
         PruefeText(O.Laenge); PruefeText(O.Maid); PruefeText(O.Kreis);
         PruefeText(O.Bundesland); PruefeText(O.Staat);
         PruefeText(O.Regierungsbezirk);
+        for J := 0 to O.Ortsnamen.Count - 1 do
+        begin
+          Ortsname := TGedcomOrtsname(O.Ortsnamen[J]);
+          PruefeText(Ortsname.Wert);
+          PruefeText(Ortsname.Sprache);
+          PruefeText(Ortsname.Typ);
+        end;
       end;
     end;
   end;
@@ -244,6 +252,7 @@ begin
   else if SameText(ATag, 'CONF') then Result := 'Konfirmation'
   else if SameText(ATag, 'ORDN') then Result := 'Ordination'
   else if SameText(ATag, 'NATU') then Result := 'Einb'#252'rgerung'
+  else if SameText(ATag, 'NATI') then Result := 'Nationalit'#228't'
   else if SameText(ATag, 'BARM') then Result := 'Bar Mizwa'
   else if SameText(ATag, 'BASM') then Result := 'Bat Mizwa'
   else if SameText(ATag, 'BLES') then Result := 'Segnung'
@@ -252,6 +261,7 @@ begin
   else if SameText(ATag, 'FCOM') then Result := 'Erstkommunion'
   else if SameText(ATag, 'PROB') then Result := 'Nachlassverfahren'
   else if SameText(ATag, 'WILL') then Result := 'Testament'
+  else if SameText(ATag, 'DSCR') then Result := 'Beschreibung'
   else if SameText(ATag, 'EMIG') then Result := 'Auswanderung'
   else if SameText(ATag, 'IMMI') then Result := 'Einwanderung'
   else if SameText(ATag, 'GRAD') then Result := 'Abschluss'
@@ -395,8 +405,10 @@ begin
       Tags.Add(UpperCase(E.Tag));
       Abschnitt := '';
       Anzahl := 0;
-      for J := I to AEreignisse.Count - 1 do
-        if SameText(E.Tag, TGedcomEreignis(AEreignisse[J]).Tag) then Inc(Anzahl);
+      for J := 0 to AEreignisse.Count - 1 do
+        if SameText(EreignisZielfeld(E.Tag),
+          EreignisZielfeld(TGedcomEreignis(AEreignisse[J]).Tag)) then
+          Inc(Anzahl);
       for J := I to AEreignisse.Count - 1 do
       begin
         Aktuell := TGedcomEreignis(AEreignisse[J]);
@@ -416,7 +428,9 @@ begin
         end
         else
         begin
-          if (Anzahl > 1) and SameText(Aktuell.Tag, 'OCCU') then
+          if (Trim(Aktuell.Beschreibung) <> '') and
+            not SameText(Trim(Aktuell.Beschreibung), 'Y') and
+            (not SameText(Aktuell.Tag, 'OCCU') or (Anzahl > 1)) then
             KopfErgaenzen(Aktuell.Beschreibung);
           if (Aktuell.Datum <> '') and
             ((Anzahl > 1) or (not EreignisHatDatumsfeld(Aktuell.Tag)) or
@@ -579,6 +593,28 @@ begin
       AErgebnis.Protokoll.Hinweis(AFakt.Knoten, 'Unterstruktur nur im Personenkommentar.');
     end;
   end
+  else if SameText(AFakt.Tag, 'NCHI') or SameText(AFakt.Tag, 'NMR') then
+  begin
+    KommentarErgaenzen(FaktNotiz(AFakt));
+    Inc(AErgebnis.Hinweise);
+    AErgebnis.Protokoll.Hinweis(AFakt.Knoten,
+      'Angabe bleibt im sichtbaren Kommentar; kein entsprechendes Personenfeld.');
+  end
+  else if SameText(AFakt.Tag, 'ASSO') then
+  begin
+    KommentarErgaenzen(FaktNotiz(AFakt));
+    Inc(AErgebnis.Hinweise);
+    AErgebnis.Protokoll.Hinweis(AFakt.Knoten,
+      'Bezugsperson und Beziehungstext bleiben im sichtbaren Kommentar; ' +
+      'es wird keine Datenbankbeziehung angelegt.');
+  end
+  else if SameText(Copy(AFakt.Tag, 1, 5), 'NAME/') then
+  begin
+    KommentarErgaenzen(FaktNotiz(AFakt));
+    Inc(AErgebnis.Hinweise);
+    AErgebnis.Protokoll.Hinweis(AFakt.Knoten,
+      'Namensbestandteil nicht als Fachfeld; mit Namenskontext im sichtbaren Kommentar erhalten.');
+  end
   else
   begin
     Inc(AErgebnis.Hinweise);
@@ -657,6 +693,22 @@ procedure EreignisInPersonSchreiben(const AE: TGedcomEreignis;
   const AKennung, AOrt: string; AErgebnis: TGedcomImportErgebnis);
 var
   Tag, Monat, Jahr: string;
+
+  procedure DatumWennLeer(ATagFeld, AMonatFeld, AJahrFeld: TField);
+  begin
+    if (ATagFeld.AsString <> '') or (AMonatFeld.AsString <> '') or
+      (AJahrFeld.AsString <> '') then Exit;
+    ATagFeld.AsString := Tag;
+    AMonatFeld.AsString := Monat;
+    AJahrFeld.AsString := Jahr;
+  end;
+
+  procedure OrtWennLeer(AOrtFeld: TField);
+  begin
+    if (AOrt <> '') and (AOrtFeld.AsString = '') then
+      AOrtFeld.AsString := AOrt;
+  end;
+
 begin
   if (AE.Tag = 'BIRT') or (AE.Tag = 'BAPM') or (AE.Tag = 'BAP') or
     (AE.Tag = 'CHR') or SameText(AE.Tag, 'DEAT') or (AE.Tag = 'BURI') or
@@ -671,41 +723,38 @@ begin
     end;
   if AE.Tag = 'BIRT' then
   begin
-    DataModule2.tblPersonenGebtag.AsString := Tag;
-    DataModule2.tblPersonenGebmonat.AsString := Monat;
-    DataModule2.tblPersonenGebjahr.AsString := Jahr;
-    if AOrt <> '' then DataModule2.tblPersonenGebort.AsString := AOrt;
+    DatumWennLeer(DataModule2.tblPersonenGebtag,
+      DataModule2.tblPersonenGebmonat, DataModule2.tblPersonenGebjahr);
+    OrtWennLeer(DataModule2.tblPersonenGebort);
   end
   else if (AE.Tag = 'BAPM') or (AE.Tag = 'BAP') or (AE.Tag = 'CHR') then
   begin
-    DataModule2.tblPersonenTauftag.AsString := Tag;
-    DataModule2.tblPersonenTaufmonat.AsString := Monat;
-    DataModule2.tblPersonenTaufjahr.AsString := Jahr;
-    if AOrt <> '' then DataModule2.tblPersonenTaufort.AsString := AOrt;
+    DatumWennLeer(DataModule2.tblPersonenTauftag,
+      DataModule2.tblPersonenTaufmonat, DataModule2.tblPersonenTaufjahr);
+    OrtWennLeer(DataModule2.tblPersonenTaufort);
   end
   else if SameText(AE.Tag, 'DEAT') then
   begin
-    DataModule2.tblPersonenSttag.AsString := Tag;
-    DataModule2.tblPersonenStmonat.AsString := Monat;
-    DataModule2.tblPersonenStjahr.AsString := Jahr;
-    if AOrt <> '' then DataModule2.tblPersonenStort.AsString := AOrt;
+    DatumWennLeer(DataModule2.tblPersonenSttag,
+      DataModule2.tblPersonenStmonat, DataModule2.tblPersonenStjahr);
+    OrtWennLeer(DataModule2.tblPersonenStort);
     TextfaktenInFeld(AE.Todesursachen, DataModule2.tblPersonenTodesurs,
       'Todesursache', AErgebnis);
   end
   else if (AE.Tag = 'BURI') or (AE.Tag = 'CREM') then
   begin
-    DataModule2.tblPersonenBegtag.AsString := Tag;
-    DataModule2.tblPersonenBegmonat.AsString := Monat;
-    DataModule2.tblPersonenBegjahr.AsString := Jahr;
-    if AOrt <> '' then DataModule2.tblPersonenBegort.AsString := AOrt;
+    DatumWennLeer(DataModule2.tblPersonenBegtag,
+      DataModule2.tblPersonenBegmonat, DataModule2.tblPersonenBegjahr);
+    OrtWennLeer(DataModule2.tblPersonenBegort);
   end
   else if AE.Tag = 'RESI' then
   begin
-    if AOrt <> '' then DataModule2.tblPersonenLebensort.AsString := AOrt;
+    OrtWennLeer(DataModule2.tblPersonenLebensort);
   end
   else if AE.Tag = 'OCCU' then
   begin
-    DataModule2.tblPersonenBeruf.AsString := AE.Beschreibung;
+    if DataModule2.tblPersonenBeruf.AsString = '' then
+      DataModule2.tblPersonenBeruf.AsString := AE.Beschreibung;
   end;
 end;
 
@@ -849,7 +898,8 @@ var
   end;
 
   procedure PruefeEreignisse(AListe: TObjectList; AFamilie: Boolean);
-  var N: Integer; Ereignis: TGedcomEreignis; Ort: TGedcomOrt;
+  var N, J: Integer; Ereignis: TGedcomEreignis; Ort: TGedcomOrt;
+    Ortsname: TGedcomOrtsname;
   begin
     for N := 0 to AListe.Count - 1 do
     begin
@@ -878,6 +928,13 @@ var
         PruefeText(OrteTabelle, Ort.Bundesland);
         PruefeText(OrteTabelle, Ort.Staat);
         PruefeText(OrteTabelle, Ort.Regierungsbezirk);
+        for J := 0 to Ort.Ortsnamen.Count - 1 do
+        begin
+          Ortsname := TGedcomOrtsname(Ort.Ortsnamen[J]);
+          PruefeText(PersonenTabelle, Ortsname.Wert);
+          PruefeText(PersonenTabelle, Ortsname.Sprache);
+          PruefeText(PersonenTabelle, Ortsname.Typ);
+        end;
         if AFamilie and (SameText(Ereignis.Tag, 'MARR') or
           SameText(Ereignis.Tag, 'DIV') or SameText(Ereignis.Tag, 'DIVF')) then
           PruefeText(EhenTabelle, Ort.Name);
@@ -1048,12 +1105,35 @@ begin
   end;
 end;
 
+function OrtsnamenKommentar(AOrt: TGedcomOrt): string;
+var
+  I: Integer;
+  Ortsname: TGedcomOrtsname;
+  Einordnung: string;
+begin
+  Result := '';
+  for I := 0 to AOrt.Ortsnamen.Count - 1 do
+  begin
+    Ortsname := TGedcomOrtsname(AOrt.Ortsnamen[I]);
+    Einordnung := Ortsname.Typ;
+    if Ortsname.Sprache <> '' then
+    begin
+      if Einordnung <> '' then Einordnung := Einordnung + ' / ';
+      Einordnung := Einordnung + Ortsname.Sprache;
+    end;
+    if Einordnung <> '' then Einordnung := Einordnung + ': ';
+    if Result = '' then Result := 'GEDCOM Ortsnamen:';
+    Result := Result + #13#10 + '  ' + Einordnung + Ortsname.Wert;
+  end;
+end;
+
 function OrtUebernehmen(AE: TGedcomEreignis; ATabelle: TTable;
   ANotizen, AWeitereNotizen: TStrings; AErgebnis: TGedcomImportErgebnis;
   AZaehlen, AInFeld, AAlsGruppe: Boolean): string;
 var
   O: TGedcomOrt;
   Konflikt, NichtErgaenzt: Boolean;
+  Zusatz: string;
   function KoordinateGleich(const A, B: string): Boolean;
   var
     X, Y: Extended;
@@ -1137,6 +1217,12 @@ begin
     ANotizen.Add('GEDCOM ' + AE.Tag + ' PLAC ' + O.Original);
   if AInFeld and not Konflikt and (O.Original <> O.Name) then
     AWeitereNotizen.Add('GEDCOM ' + AE.Tag + ' PLAC ' + O.Original);
+  if O.Ortsnamen.Count > 0 then
+  begin
+    Zusatz := OrtsnamenKommentar(O);
+    if AWeitereNotizen.IndexOf(Zusatz) < 0 then
+      AWeitereNotizen.Add(Zusatz);
+  end;
   if O.ReferenzFehlt and AZaehlen then
   begin
     Inc(AErgebnis.Hinweise);
@@ -1227,6 +1313,83 @@ var
         Result.Protokoll.Hinweis(TGedcomNotiz(ANotizen[N]).Knoten,
           'Notizverweis nicht aufloesbar.');
       end;
+  end;
+
+  function KindVerweisKnoten(AFamilie: TGedcomFamilie;
+    const AKennung: string): TGedcomKnoten;
+  var
+    N: Integer;
+    Knoten: TGedcomKnoten;
+  begin
+    Result := nil;
+    if AFamilie.Knoten = nil then Exit;
+    for N := 0 to AFamilie.Knoten.KindAnzahl - 1 do
+    begin
+      Knoten := AFamilie.Knoten.Kindelemente[N];
+      if SameText(Knoten.Tag, 'CHIL') and SameText(Knoten.Wert, AKennung) then
+      begin
+        Result := Knoten;
+        Exit;
+      end;
+    end;
+  end;
+
+  procedure CHILVerweisUebernehmen(AFamilie: TGedcomFamilie;
+    const AKennung: string; AVater, AMutter: Integer);
+  var
+    KindPerson: TGedcomPerson;
+    Bezug: TGedcomFamilienbezug;
+    Knoten: TGedcomKnoten;
+    N, KindNummer, BisherigerVater, BisherigeMutter: Integer;
+    Aendern, Widerspruch: Boolean;
+  begin
+    Knoten := KindVerweisKnoten(AFamilie, AKennung);
+    KindPerson := AModell.Person(AKennung);
+    if KindPerson = nil then
+    begin
+      Inc(Result.Hinweise);
+      Result.Protokoll.Hinweis(Knoten,
+        'Kindverweis nicht aufloesbar; Eltern nicht zugeordnet.');
+      Exit;
+    end;
+    for N := 0 to KindPerson.KinderFamilien.Count - 1 do
+    begin
+      Bezug := TGedcomFamilienbezug(KindPerson.KinderFamilien[N]);
+      if SameText(Bezug.Kennung, AFamilie.Kennung) then Exit;
+    end;
+    KindNummer := PersonenNummer(Nummern, AKennung);
+    if (KindNummer <= 0) or not DataModule2.tblPersonen.FindKey([KindNummer]) then
+    begin
+      Inc(Result.Hinweise);
+      Result.Protokoll.Hinweis(Knoten,
+        'Kind nicht importiert; Eltern nicht zugeordnet.');
+      Exit;
+    end;
+    BisherigerVater := DataModule2.tblPersonenVater.AsInteger;
+    BisherigeMutter := DataModule2.tblPersonenMutter.AsInteger;
+    Widerspruch :=
+      ((AVater > 0) and (BisherigerVater > 0) and
+       (AVater <> BisherigerVater)) or
+      ((AMutter > 0) and (BisherigeMutter > 0) and
+       (AMutter <> BisherigeMutter));
+    if Widerspruch then
+    begin
+      Inc(Result.Hinweise);
+      Result.Protokoll.Hinweis(Knoten,
+        'CHIL-Verweis widerspricht der Elternzuordnung; bestehende Eltern bleiben erhalten.');
+      Exit;
+    end;
+    Aendern := ((BisherigerVater = 0) and (AVater > 0)) or
+      ((BisherigeMutter = 0) and (AMutter > 0));
+    if Aendern then
+    begin
+      DataModule2.tblPersonen.Edit;
+      if (BisherigerVater = 0) and (AVater > 0) then
+        DataModule2.tblPersonenVater.AsInteger := AVater;
+      if (BisherigeMutter = 0) and (AMutter > 0) then
+        DataModule2.tblPersonenMutter.AsInteger := AMutter;
+      DataModule2.tblPersonen.Post;
+    end;
   end;
 
   procedure SchreibePartnerschaft(ANummer, APartner: Integer;
@@ -1639,6 +1802,15 @@ begin
             Inc(Result.Adoptionen);
           end;
         end;
+      end;
+
+      for I := 0 to AModell.Familien.Count - 1 do
+      begin
+        F := TGedcomFamilie(AModell.Familien[I]);
+        Mann := PersonenNummer(Nummern, F.Mann);
+        Frau := PersonenNummer(Nummern, F.Frau);
+        for J := 0 to F.Kinder.Count - 1 do
+          CHILVerweisUebernehmen(F, F.Kinder[J], Mann, Frau);
       end;
     finally
       DataModule2.tblEhen.IndexName := AlterEhenIndex;

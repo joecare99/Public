@@ -15,10 +15,18 @@ interface
 uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
-  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag;
+  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel;
 
 type
   TOrtPauseAbfrage = function: Boolean of object;
+  TPersonenAnzeigeKopf = record
+    Name: string;
+    Quelle: string;
+    QuelleGeburt: string;
+    QuelleTaufe: string;
+    QuelleSterben: string;
+    QuelleBeerdigung: string;
+  end;
 
   TSpitzbasisTabellenZustand = record
     WarAktiv: Boolean;
@@ -799,6 +807,9 @@ type
     procedure OrtsvorschlagSnapshot(const AFilter: string;
       AVerwendeteOrte, AErgebnis: TStrings);
     procedure MerkeOrtsvorschlag(const AOrt: string);
+    procedure RegistriereOrt(const AOrt: string);
+    procedure SpeichereEheort(AFeld: TField; const AOrt: string;
+      AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
     function ListenberichtDatenZurBindung: TDataSet;
     procedure OeffneListenberichtDaten;
@@ -837,6 +848,20 @@ type
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
     procedure OeffneBerichtsdaten;
+    procedure AktualisierePersonenalter;
+    procedure PersonenalterFeldVerlassen(Sender: TObject);
+    procedure PersonenLebensstatusFeldVerlassen(Sender: TObject);
+    procedure EheVerbindungsartVerlassen(Sender: TObject);
+    procedure UebernehmePersonenID(const AID: string);
+    procedure RegistriereBeruf(const ABeruf: string);
+    procedure RegistriereHofname(const AHofname: string);
+    procedure PersonenEintragVornamenFeldVerlassen(const AVornamen: string);
+    procedure PersonenVornamenFeldVerlassen(const AVornamen: string;
+      AEntwurfAktiv: Boolean);
+    function PersonenWochentag(ADatum: TAHNPersonenDatum): string;
+    function EheWochentag(ADatum: TAHNEheDatum): string;
+    function MerkePersonenAnzeige(out AHoesteNummer: Integer): Integer;
+    procedure LesePersonenAnzeigeKopf(out AKopf: TPersonenAnzeigeKopf);
     procedure BeginnePersonenLadevorgang;
     procedure BeendePersonenLadevorgang;
     function PersonenLadevorgangAktiv: Boolean;
@@ -853,10 +878,203 @@ uses AHNGlobals, AHNVirtuelleFelder;
 
 {$R ..\Forms\Datenmodul.DFM}
 
+procedure TDataModule2.EheVerbindungsartVerlassen(Sender: TObject);
+begin
+  if Pos('heschl', tblEhenVerbind.AsString) > 0 then
+  begin
+    tblEhen.Edit;
+    tblEhenVerbind.AsString := 'Eheschliessung';
+    tblEhen.Post;
+  end;
+  if Pos('dere Bez', tblEhenVerbind.AsString) > 0 then
+  begin
+    tblEhen.Edit;
+    tblEhenVerbind.AsString := 'andere Beziehung';
+    tblEhen.Post;
+  end;
+end;
+
 destructor TDataModule2.Destroy;
 begin
   StoppeOrtsvorschlaege;
   inherited Destroy;
+end;
+
+procedure TDataModule2.UebernehmePersonenID(const AID: string);
+begin
+  tblPersonen.Edit;
+  tblPersonenIndm.AsString := AID;
+end;
+
+procedure TDataModule2.PersonenalterFeldVerlassen(Sender: TObject);
+begin
+  AktualisierePersonenalter;
+end;
+
+procedure TDataModule2.PersonenLebensstatusFeldVerlassen(Sender: TObject);
+begin
+  tblPersonen.Refresh;
+end;
+
+procedure TDataModule2.AktualisierePersonenalter;
+begin
+  tblPersonen.CheckBrowseMode;
+  BeginnePersonenLadevorgang;
+  try
+    tblPersonen.Edit;
+    tblPersonenAlter.AsString := TAHNWinModel.PersonenAlter(
+      tblPersonenGebtag.AsString, tblPersonenGebmonat.AsString,
+      tblPersonenGebjahr.AsString, tblPersonenStjahr.AsString,
+      tblPersonenStmonat.AsString, tblPersonenSttag.AsString,
+      tblPersonenTaufjahr.AsString, tblPersonenTaufmonat.AsString,
+      tblPersonenTauftag.AsString);
+    tblPersonen.Post;
+  finally
+    BeendePersonenLadevorgang;
+  end;
+end;
+
+procedure TDataModule2.PersonenVornamenFeldVerlassen(
+  const AVornamen: string; AEntwurfAktiv: Boolean);
+begin
+  if AEntwurfAktiv then
+    Exit;
+  if tblPersonenNummer.AsInteger - 1 < 0 then
+    if Trim(AVornamen) <> '' then
+    begin
+      tblNummernReserve.First;
+      if tblNummernReserve.RecordCount > 0 then
+        if tblNummernReserveNum.AsInteger > 0 then
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+          tblNummernReserve.Delete;
+          if tblPersonenNummer.AsInteger > gIntWert120 then
+            gIntWert120 := tblPersonenNummer.AsInteger;
+        end
+        else
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := gIntWert120 + 1;
+          Inc(gIntWert120);
+        end;
+    end;
+  tblPersonen.FindKey([tblPersonenNummer.AsInteger]);
+end;
+
+procedure TDataModule2.PersonenEintragVornamenFeldVerlassen(
+  const AVornamen: string);
+begin
+  if tblPersonenNummer.AsInteger - 1 < 0 then
+    if Trim(AVornamen) <> '' then
+    begin
+      tblNummernReserve.First;
+      if tblNummernReserve.RecordCount > 0 then
+      begin
+        if tblNummernReserveNum.AsInteger > 0 then
+        begin
+          tblPersonen.Edit;
+          tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+          tblNummernReserve.Delete;
+          if tblPersonenNummer.AsInteger > gIntWert120 then
+            gIntWert120 := tblPersonenNummer.AsInteger;
+        end;
+      end
+      else
+      begin
+        tblPersonen.Edit;
+        tblPersonenNummer.AsInteger := gIntWert120 + 1;
+        Inc(gIntWert120);
+      end;
+    end;
+  if tblNummernReserve.FindKey([tblPersonenNummer.AsInteger]) then
+    tblNummernReserve.Delete;
+end;
+
+function TDataModule2.PersonenWochentag(
+  ADatum: TAHNPersonenDatum): string;
+begin
+  case ADatum of
+    apdGeburt:
+      Result := TAHNWinModel.WochentagName(tblPersonenGebtag.AsString + '.' +
+        tblPersonenGebmonat.AsString + '.' + tblPersonenGebjahr.AsString);
+    apdTaufe:
+      Result := TAHNWinModel.WochentagName(tblPersonenTauftag.AsString + '.' +
+        tblPersonenTaufmonat.AsString + '.' + tblPersonenTaufjahr.AsString);
+    apdTod:
+      Result := TAHNWinModel.WochentagName(tblPersonenSttag.AsString + '.' +
+        tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
+    apdBeerdigung:
+      Result := TAHNWinModel.WochentagName(tblPersonenBegtag.AsString + '.' +
+        tblPersonenBegmonat.AsString + '.' + tblPersonenBegjahr.AsString);
+  else
+    Result := '';
+  end;
+end;
+
+procedure TDataModule2.RegistriereBeruf(const ABeruf: string);
+begin
+  tblBerufe.IndexName := 'ber';
+  if Trim(ABeruf) = '' then
+    Exit;
+  if not tblBerufe.FindKey([ABeruf]) then
+  begin
+    tblBerufe.Append;
+    tblBerufeOcc.AsString := ABeruf;
+    tblBerufe.Post;
+  end;
+end;
+
+procedure TDataModule2.RegistriereHofname(const AHofname: string);
+begin
+  if Trim(AHofname) = '' then
+    Exit;
+  if not tblHofnamen.FindKey([AHofname]) then
+  begin
+    tblHofnamen.Append;
+    tblHofnamenHofname.AsString := AHofname;
+    tblHofnamen.Post;
+  end;
+end;
+
+function TDataModule2.EheWochentag(ADatum: TAHNEheDatum): string;
+begin
+  case ADatum of
+    aedKirchlich:
+      Result := TAHNWinModel.WochentagName(tblEhenHtag.AsString + '.' +
+        tblEhenHmonat.AsString + '.' + tblEhenHjahr.AsString);
+    aedStandesamt:
+      Result := TAHNWinModel.WochentagName(tblEhenSatag.AsString + '.' +
+        tblEhenSamonat.AsString + '.' + tblEhenSajahr.AsString);
+    aedTrennung:
+      Result := TAHNWinModel.WochentagName(tblEhenSchtag.AsString + '.' +
+        tblEhenSchmonat.AsString + '.' + tblEhenSchjahr.AsString);
+  else
+    Result := '';
+  end;
+end;
+
+function TDataModule2.MerkePersonenAnzeige(
+  out AHoesteNummer: Integer): Integer;
+begin
+  Result := tblPersonenNummer.AsInteger;
+  tblPersonen.IndexName := '';
+  tblPersonen.Last;
+  AHoesteNummer := tblPersonenNummer.AsInteger;
+  gIntWert120 := AHoesteNummer;
+  tblPersonen.First;
+  tblPersonen.FindKey([Result]);
+end;
+
+procedure TDataModule2.LesePersonenAnzeigeKopf(
+  out AKopf: TPersonenAnzeigeKopf);
+begin
+  AKopf.Name := tblPersonenName.AsString;
+  AKopf.Quelle := tblPersonenQuelle.AsString;
+  AKopf.QuelleGeburt := tblPersonenQuelleg.AsString;
+  AKopf.QuelleTaufe := tblPersonenQuellet.AsString;
+  AKopf.QuelleSterben := tblPersonenQuelles.AsString;
+  AKopf.QuelleBeerdigung := tblPersonenQuelleb.AsString;
 end;
 
 procedure TDataModule2.BeginnePersonenLadevorgang;
@@ -1093,6 +1311,33 @@ end;
 procedure TDataModule2.MerkeOrtsvorschlag(const AOrt: string);
 begin
   if FOrtIndex <> nil then FOrtIndex.Merke(AOrt);
+end;
+
+procedure TDataModule2.RegistriereOrt(const AOrt: string);
+begin
+  MerkeOrtsvorschlag(AOrt);
+  if Trim(AOrt) <> '' then
+  begin
+    tblOrte.Open;
+    tblOrte.IndexName := 'ort_';
+    if not tblOrte.FindKey([AOrt]) then
+    begin
+      tblOrte.Append;
+      tblOrteOrt.AsString := AOrt;
+      tblOrte.Post;
+    end;
+  end;
+end;
+
+procedure TDataModule2.SpeichereEheort(AFeld: TField; const AOrt: string;
+  AUnveraendert: Boolean);
+begin
+  if (AFeld = nil) or (AFeld.DataSet <> tblEhen) then Exit;
+  if (AFeld.AsString = AOrt) and AUnveraendert then Exit;
+  tblEhen.Edit;
+  AFeld.AsString := AOrt;
+  tblEhen.Post;
+  RegistriereOrt(AOrt);
 end;
 
 function TDataModule2.OrtsvorschlaegeFertig: Boolean;

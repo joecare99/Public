@@ -3,12 +3,14 @@ unit AHNAdresse;
 interface
 
 uses
-  Forms, StdCtrls, ExtCtrls, DB, DBCtrls, AHNAdresseAktionen, AHNTextHint;
+  Classes, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, AHNAdresseAktionen,
+  AHNTextHint;
 
 type
   TAdresseFrame = class(TFrame)
   private
     FAktionen: IAdresseAktionen;
+    FOrtsfeldBetreten: TNotifyEvent;
   published
     dscAdresse: TDataSource;
     lblAdresseTitel: TLabel; //768
@@ -42,9 +44,11 @@ type
     lblBeispiele: TLabel; //830
     cmbAdressort: TTextHintDBComboBox; //8AC (Alias ComboBox26 im Host)
     procedure cmbAdressortExit(Sender: TObject);
+    procedure OrtsfeldBetreten(Sender: TObject);
   public
     procedure BindeDaten(ADataSet: TDataSet);
     procedure SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
+    procedure SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
     procedure ZeigeTitel(const AName, AVorname: AnsiString);
   end;
 
@@ -64,6 +68,17 @@ end;
 procedure TAdresseFrame.SetzeAdresseAktionen(const AAktionen: IAdresseAktionen);
 begin
   FAktionen := AAktionen;
+end;
+
+procedure TAdresseFrame.SetzeOrtsfeldBetreten(ABetreten: TNotifyEvent);
+begin
+  FOrtsfeldBetreten := ABetreten;
+end;
+
+procedure TAdresseFrame.OrtsfeldBetreten(Sender: TObject);
+begin
+  if Assigned(FOrtsfeldBetreten) then
+    FOrtsfeldBetreten(Sender);
 end;
 
 procedure TAdresseFrame.ZeigeTitel(const AName, AVorname: AnsiString);

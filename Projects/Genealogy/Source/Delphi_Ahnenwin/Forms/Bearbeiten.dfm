@@ -211,7 +211,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 3
     Height = 15
   end
-  object lblWert22: TLabel
+  object lblWochentagGeburt: TLabel
     Left = 55
     Top = 212
     Width = 45
@@ -222,7 +222,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object lblWert23: TLabel
+  object lblWochentagTaufe: TLabel
     Left = 55
     Top = 240
     Width = 45
@@ -233,7 +233,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object lblWert24: TLabel
+  object lblWochentagTod: TLabel
     Left = 55
     Top = 267
     Width = 45
@@ -244,7 +244,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object lblWert25: TLabel
+  object lblWochentagBeerdigung: TLabel
     Left = 55
     Top = 293
     Width = 45

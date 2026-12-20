@@ -1,5 +1,47 @@
 # AHNENWIN 5.1 - Namens- und Architekturkonvention (ab 2026-11-30)
 
+## Schrittweise Trennung von Oberfläche, Modell und Datenbank
+
+`AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
+Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in
+`TDataModule2`. Als erster Schritt liegt die bisherige Altersberechnung im
+Modell; das Datenmodul liest und aktualisiert das Personenfeld beim Anzeigen
+und nach den zugehörigen Datumsfeld-Ereignissen. Ebenso liest das Datenmodul
+die Personen- und Ehedaten für die Wochentagsanzeige und übergibt die
+Berechnung an das Modell. Es liefert auch den Personenkopf als Anzeigedaten
+und merkt den aktuellen Datensatz sowie die höchste Personennummer; das
+Hauptfenster aktualisiert nur noch Controls und hält seine Auswahl.
+Bereits begonnene Bearbeitungen werden vor dem Lademodus gespeichert;
+die interne Aktualisierung verändert den Änderungszeitpunkt nicht.
+`AHNHelpers.AltersText` bleibt als kompatibler Aufruf erhalten.
+Die Datums-Exits des Bearbeiten-, Details- und Ehe-Tabs liegen in ihren
+Frames. Wochentagsabfragen laufen ueber injizierte Datenmodul-Methoden;
+Datumsmeldungen zeigt der jeweilige Frame. Im Details-Frame aktualisieren die
+semantisch benannten Labels den Wochentag der Personendaten. Die temporaeren
+Ehe-Datumsfelder pruefen nur ihre Eingabe, statt beim Verlassen den Wochentag
+des aktuellen Ehe-Datensatzes zu aktualisieren. Die Geschlechtspruefung liegt
+in beiden Personenframes lokal. Die Verbindungsart im Details-Frame behaelt
+Fokuswechsel und Normalisierung lokal im Frame; die Ereignisse tragen
+sprechende Namen. Beide Personenframes
+delegieren die Berufsregistrierung ueber einen Callback an das Datenmodul.
+Auch die Vergabe einer reservierten oder neuen Personennummer nach Eingabe
+der Vornamen liegt fuer Bearbeiten- und Details-Frame im Datenmodul. Das
+Bearbeiten-Frame aktualisiert ueber einen Host-Callback die Menuezustaende.
+Auch die Hofnamenregistrierung beim Verlassen des Hausnamenfelds liegt im
+Datenmodul; das Bearbeiten-Frame besitzt den Event und liefert den Feldwert.
+Das Verlassen der Lebensstatus-Checkbox bleibt ein Frame-Event und delegiert
+das anschliessende Aktualisieren der Personentabelle an das Datenmodul.
+Auch der Exit des Adoptiveltern-Panels ist dem Bearbeiten-Frame zugeordnet;
+die laufende Auswahlsitzung wird bei Bedarf ueber einen Host-Callback beendet.
+Die Normalisierung der Verbindungsart im Ehe-Tab wird vom Ehe-Frame aus
+direkt an das Datenmodul delegiert; der bisherige Hauptfenster-Handler ist
+entfallen. Die Speicherung und der Edit-Zustand bleiben unveraendert.
+Der Ehe-Frame behandelt die Orts-Exits; das Datenmodul speichert Eheorte und
+registriert gemeinsame Ortsvorschlaege und Orte. Der gemeinsame Eingabezustand
+liegt im VCL-freien `TOrtEingabeModel`, die Control- und Timersteuerung in
+`TOrtEingabe`; das Hauptfenster verdrahtet diese mit Frames und Datenmodul.
+Andere Handler und Querzugriffe im Hauptfenster sind noch nicht umgestellt.
+
 ## Mandantenaufgaben und Ortsvorschläge
 
 Das Datenmodul soll Mandantenöffnung und zugehörige Aufgaben koordinieren;
@@ -1491,10 +1533,15 @@ deutsches Datum `Tag.Monat.Jahr` ueber `StrToDate`/`DayOfWeek` auf
 `So`..`Sa` ab und liefert bei nicht lesbarem Datum `''`. Nur der
 `var`-Parameter wurde in ein Funktionsergebnis ueberfuehrt (gleiches Muster
 wie `DatumPruefMeldung`); die Originalabbildung selbst ist unveraendert.
-Die sieben wrappers `wt33`..`wt39` (32 Ruferstellen) rufen jetzt den
-Service; BDE-Leszugriffe, die Jahres-Leerpruefung und die
-`LabelXX.Visible`/`Caption`-Zuweisungen bleiben ausdruecklich im Host —
-keine Fachregel im Code-Behind, kein Host-/View-Bezug im Service. Der
+Die sieben Wrapper `wt33`..`wt39` bleiben fuer bestehende Aufrufe erhalten.
+Die Datums-Exits des Bearbeiten-Tabs liegen im Frame; Wochentagsabfrage,
+Altersaktualisierung und ID-Uebernahme werden als Datenmodul-Methoden
+injiziert. Die Datumsmeldung wird im Frame angezeigt. Die Datums-Exits der
+anderen Tabs verbleiben vorerst im Host. Die Wochentagslabels werden durch Methoden der jeweiligen
+Frames gesetzt und tragen nun semantische Namen (`lblWochentagGeburt`,
+`lblWochentagKirchlich` usw.). So greift das Hauptfenster nicht mehr auf
+Caption oder Sichtbarkeit frameeigener Controls zu. Kein Host-/View-Bezug im
+Service. Der
 Regressionstest `Tests/TestWochentag.pas` (acht Faelle, deutsches Datumsformat
 in `SetUp`/`TearDown`) stand vor der Implementierung und scheiterte
 zunaechst mit `E2003 WochentagName`. `tests.cmd`: **228 Unit-Tests +
@@ -1523,11 +1570,12 @@ plus lokale DataSource)
 ausgelagert. Titel und Zeilen laufen ueber die Host-/VM-Kette: der Host meldet Titel-Rohdaten
 und die Verbindungszeilen auf eigenen Listen, das ViewModel baut den Satz
 `Verbindung(en) von : <Name> <Vorname>` und die Zielzeilen, der View setzt
-`Label67` und das Partner-Gitter selbst; Grid-Klick geht ueber `IEheAktionen`,
-und die sechs Feld-Exits laufen direkt und senderlos ueber
-`IEheAktionen.EheFeldVerlassen` auf die unveraenderten BDE-Handler.
+`Label67` und das Partner-Gitter selbst; Grid-Klick geht ueber `IEheAktionen`.
+Die drei Datums-Exits fuer Heirat, Standesamt und Trennung aktualisieren
+Wochentag und Datumspruefung jetzt im Frame; nur die Datenabfrage ist
+injiziert.
 `AHNEheVerdrahtung.pas` verbindet weiterhin Host, VM und View fuer Titel und
-Partnerzeilen. Die sechs Feld-Exits gehen jetzt direkt und senderlos ueber
+Partnerzeilen. Die uebrigen Feld-Exits gehen direkt und senderlos ueber
 `IEheAktionen.EheFeldVerlassen`; die Ort-/Quellenfelder tragen ihren fachlichen
 Typ statt den bisherigen VCL-Sender weiter. Das ViewModel leitet keine Exit-
 Aktionen mehr weiter. Der Frame besitzt weiter sein VM und bestellt dessen

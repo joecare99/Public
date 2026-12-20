@@ -395,6 +395,7 @@ object AdresseFrame: TAdresseFrame
       TextHint = 'Ort eingeben'
       ItemHeight = 0
       TabOrder = 3
+      OnEnter = OrtsfeldBetreten
       OnExit = cmbAdressortExit
     end
   end

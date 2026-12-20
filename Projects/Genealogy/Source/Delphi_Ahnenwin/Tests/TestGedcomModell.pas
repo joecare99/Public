@@ -202,6 +202,7 @@ var
   P: TGedcomPerson;
   E: TGedcomEreignis;
   Q: TGedcomQuelle;
+  Ortsname: TGedcomOrtsname;
 begin
   Schreibe(
     '0 HEAD'#13#10'1 PLAC'#13#10'2 FORM Ort, Kreis, Bundesland, Staat'#13#10 +
@@ -214,9 +215,13 @@ begin
     '2 SOUR @FEHLTS@'#13#10'3 PAGE 99'#13#10 +
     '0 @I2@ INDI'#13#10'1 NAME Anderer /Name/'#13#10 +
     '0 @S1@ SOUR'#13#10'1 TITL Kirchenbuch'#13#10'2 CONC  Band 1'#13#10 +
-    '0 @P1@ _LOC'#13#10'1 NAME Testdorf'#13#10'1 _POST 12345'#13#10 +
-    '1 _GOV TEST123'#13#10'1 MAP'#13#10'2 LATI N53.32'#13#10 +
-    '2 LONG E18.42'#13#10'0 TRLR'#13#10);
+    '0 @P1@ _LOC'#13#10'1 NAME Testdorf'#13#10'2 LANG German'#13#10 +
+    '1 NAME Test Village'#13#10'2 LANG English'#13#10'1 TYPE 39 Ort'#13#10 +
+    '1 _POST 12345'#13#10'1 _GOV TEST123'#13#10'1 MAP'#13#10'2 LATI N53.32'#13#10 +
+    '2 LONG E18.42'#13#10'1 _LOC @P2@'#13#10 +
+    '0 @P2@ _LOC'#13#10'1 NAME Testkreis'#13#10'2 LANG German'#13#10 +
+    '1 NAME Sample County'#13#10'2 LANG English'#13#10'1 TYPE 36 Landkreis'#13#10 +
+    '0 TRLR'#13#10);
   D := TGedcomDokument.Create;
   M := nil;
   try
@@ -247,6 +252,15 @@ begin
     CheckEquals('TEST123', E.Ortsdaten.Gov);
     CheckEquals('N53.32', E.Ortsdaten.Breite);
     CheckEquals('E18.42', E.Ortsdaten.Laenge);
+    CheckEquals(4, E.Ortsdaten.Ortsnamen.Count);
+    Ortsname := TGedcomOrtsname(E.Ortsdaten.Ortsnamen[1]);
+    CheckEquals('Test Village', Ortsname.Wert);
+    CheckEquals('English', Ortsname.Sprache);
+    CheckEquals('39 Ort', Ortsname.Typ);
+    Ortsname := TGedcomOrtsname(E.Ortsdaten.Ortsnamen[3]);
+    CheckEquals('Sample County', Ortsname.Wert);
+    CheckEquals('English', Ortsname.Sprache);
+    CheckEquals('36 Landkreis', Ortsname.Typ);
   finally
     M.Free;
     D.Free;

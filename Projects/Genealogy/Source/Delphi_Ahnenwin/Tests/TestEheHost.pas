@@ -21,6 +21,8 @@ type
     procedure TestZeilenKetteRepariertGitter;
     procedure TestAktionKetteZumHost;
     procedure TestFeldExitVertragZumLegacyDispatcher;
+    procedure TestVerbindungsartExitNormalisiertImDatenmodul;
+    procedure TestWochentagsabfrageImFrame;
     procedure TestPartnerAuswahlAmBdeDatensatz;
     procedure TestBearbeitenSpeichernUndVerwerfen;
   end;
@@ -28,7 +30,7 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB;
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel;
 
 procedure TEheHostTests.TestFrameDfmUndDatenbindung;
 var
@@ -143,19 +145,72 @@ begin
     'Host implementiert den Fachvertrag');
   if not Assigned(aktionen) then
     Exit;
-  aktionen.EheFeldVerlassen(eaHjahrExit);
-  aktionen.EheFeldVerlassen(eaSajahrExit);
-  aktionen.EheFeldVerlassen(eaSchjahrExit);
-  aktionen.EheFeldVerlassen(eaVerbindExit);
-  aktionen.EheFeldVerlassen(eaHeiratsortExit);
-  aktionen.EheFeldVerlassen(eaStandesamtortExit);
-  aktionen.EheFeldVerlassen(eaScheidungsortExit);
   aktionen.EheFeldVerlassen(eaHeiratsquelleExit);
   aktionen.EheFeldVerlassen(eaStandesamtsquelleExit);
   aktionen.EheFeldVerlassen(eaScheidungsquelleExit);
   Check(DataModule2.tblEhen.Active,
     'Fachvertrag fuehrt ueber die Legacy-Handler ohne Dataset-Wechsel');
   Check(Assigned(frame), 'Frame bleibt fuer den gesamten Aufruf aktiv');
+end;
+
+procedure TEheHostTests.TestVerbindungsartExitNormalisiertImDatenmodul;
+var
+  frame: TEheFrame;
+  vorher: Integer;
+  original: Variant;
+begin
+  frame := Form1.EheFrame;
+  Check(Assigned(frame.dbcVerbind.OnExit));
+  Check(TMethod(frame.dbcVerbind.OnExit).Data = frame,
+    'Verbindungsart-Exit gehoert dem EheFrame');
+  vorher := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.VerbindungAuswaehlen(2);
+    CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
+    original := DataModule2.tblEhenVerbind.Value;
+    try
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'Eheschl';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      CheckEquals('Eheschliessung', DataModule2.tblEhenVerbind.AsString);
+      Check(DataModule2.tblEhen.State = dsBrowse, 'Normalisierung speichert');
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'andere Bez';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      CheckEquals('andere Beziehung', DataModule2.tblEhenVerbind.AsString);
+      Check(DataModule2.tblEhen.State = dsBrowse, 'Normalisierung speichert');
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.AsString := 'Verlobung';
+      frame.dbcVerbind.OnExit(frame.dbcVerbind);
+      CheckEquals('Verlobung', DataModule2.tblEhenVerbind.AsString);
+      Check(DataModule2.tblEhen.State = dsEdit, 'Unveraenderter Wert bleibt im Edit');
+    finally
+      DataModule2.tblEhen.Cancel;
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenVerbind.Value := original;
+      DataModule2.tblEhen.Post;
+    end;
+  finally
+    DataModule2.tblPersonen.Locate('Nummer', vorher, []);
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TEheHostTests.TestWochentagsabfrageImFrame;
+var
+  frame: TEheFrame;
+begin
+  frame := Form1.EheFrame;
+  frame.AktualisiereWochentag(aedKirchlich);
+  CheckEquals(DataModule2.EheWochentag(aedKirchlich),
+    frame.lblWochentagKirchlich.Caption);
+  frame.AktualisiereWochentag(aedStandesamt);
+  CheckEquals(DataModule2.EheWochentag(aedStandesamt),
+    frame.lblWochentagStandesamt.Caption);
+  frame.AktualisiereWochentag(aedTrennung);
+  CheckEquals(DataModule2.EheWochentag(aedTrennung),
+    frame.lblWochentagTrennung.Caption);
 end;
 
 procedure TEheHostTests.TestPartnerAuswahlAmBdeDatensatz;

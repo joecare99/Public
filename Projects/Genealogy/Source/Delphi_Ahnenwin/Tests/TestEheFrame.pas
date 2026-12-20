@@ -8,7 +8,7 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, Forms, Controls, StdCtrls, ExtCtrls,
-  Grids, DB, DBCtrls, AHNEhe, AHNEheVM, AHNEheSignale;
+  Grids, DB, DBCtrls, AHNEhe, AHNEheVM, AHNEheSignale, AHNWinModel;
 
 type
   TEheFrameTests = class(TTestCase)
@@ -28,6 +28,8 @@ type
     procedure TestSetzeZeilen;
     procedure TestSetzeZeilenLeertAlteZeilen;
     procedure TestAktionMeldungen;
+    procedure TestOrtsExitsGehoerenDemFrame;
+    procedure TestDatumsExitsAktualisierenWochentagImFrame;
     procedure TestPartnerAuswahl;
     procedure TestVerbindeViewModel;
   end;
@@ -35,6 +37,21 @@ type
 implementation
 
 type
+  TEheortProbe = class
+    Anzahl: Integer;
+    LetzteCombo: TObject;
+    LetzterText: string;
+    function Abschliessen(Sender: TObject): Boolean;
+    procedure Speichern(AFeld: TField; const AOrt: string;
+      AUnveraendert: Boolean);
+  end;
+
+  TEheWochentagProbe = class
+    Anzahl: Integer;
+    LetztesDatum: TAHNEheDatum;
+    function Abfragen(ADatum: TAHNEheDatum): string;
+  end;
+
   TEheAktionenProbe = class(TInterfacedObject, IEheAktionen)
   public
     Anzahl, PartnerNummer: Integer;
@@ -42,6 +59,28 @@ type
     procedure VerbindungAuswaehlen(APartnerNummer: Integer);
     procedure EheFeldVerlassen(AAktion: TEheAktion);
   end;
+
+function TEheortProbe.Abschliessen(Sender: TObject): Boolean;
+begin
+  LetzteCombo := Sender;
+  Result := True;
+end;
+
+procedure TEheortProbe.Speichern(AFeld: TField; const AOrt: string;
+  AUnveraendert: Boolean);
+begin
+  Inc(Anzahl);
+  LetzterText := AOrt;
+  if not AUnveraendert then
+    raise Exception.Create('Eingabezustand nicht weitergegeben');
+end;
+
+function TEheWochentagProbe.Abfragen(ADatum: TAHNEheDatum): string;
+begin
+  Inc(Anzahl);
+  LetztesDatum := ADatum;
+  Result := 'Mo';
+end;
 
 procedure TEheAktionenProbe.VerbindungAuswaehlen(APartnerNummer: Integer);
 begin
@@ -187,16 +226,66 @@ begin
   FFrame.HeiratsquelleExit(FFrame.cmbWert23);
   FFrame.StandesamtsquelleExit(FFrame.cmbWert24);
   FFrame.ScheidungsquelleExit(FFrame.cmbWert25);
-  CheckEquals(1, probe.FeldAktionen[eaHjahrExit]);
-  CheckEquals(1, probe.FeldAktionen[eaSajahrExit]);
-  CheckEquals(1, probe.FeldAktionen[eaSchjahrExit]);
-  CheckEquals(1, probe.FeldAktionen[eaVerbindExit]);
-  CheckEquals(1, probe.FeldAktionen[eaHeiratsortExit]);
-  CheckEquals(1, probe.FeldAktionen[eaStandesamtortExit]);
-  CheckEquals(1, probe.FeldAktionen[eaScheidungsortExit]);
   CheckEquals(1, probe.FeldAktionen[eaHeiratsquelleExit]);
   CheckEquals(1, probe.FeldAktionen[eaStandesamtsquelleExit]);
   CheckEquals(1, probe.FeldAktionen[eaScheidungsquelleExit]);
+end;
+
+procedure TEheFrameTests.TestOrtsExitsGehoerenDemFrame;
+var
+  Probe: TEheortProbe;
+  Kombos: array[0..2] of TDBComboBox;
+  I: Integer;
+begin
+  Probe := TEheortProbe.Create;
+  try
+    FFrame.SetzeEheortAktionen(Probe.Abschliessen, Probe.Speichern);
+    Kombos[0] := FFrame.cmbWert20;
+    Kombos[1] := FFrame.cmbWert21;
+    Kombos[2] := FFrame.cmbWert22;
+    for I := 0 to 2 do
+    begin
+      Check(Assigned(Kombos[I].OnExit));
+      Check(TMethod(Kombos[I].OnExit).Data = FFrame);
+      Kombos[I].Text := 'Ort ' + IntToStr(I);
+      Kombos[I].OnExit(Kombos[I]);
+      CheckEquals(I + 1, Probe.Anzahl);
+      Check(Probe.LetzteCombo = Kombos[I]);
+      CheckEquals('Ort ' + IntToStr(I), Probe.LetzterText);
+    end;
+  finally
+    FFrame.SetzeEheortAktionen(nil, nil);
+    Probe.Free;
+  end;
+end;
+
+procedure TEheFrameTests.TestDatumsExitsAktualisierenWochentagImFrame;
+var
+  probe: TEheWochentagProbe;
+begin
+  probe := TEheWochentagProbe.Create;
+  try
+    FFrame.SetzeWochentagAbfrage(probe.Abfragen);
+    Check(Assigned(FFrame.dbeHjahr.OnExit));
+    Check(TMethod(FFrame.dbeHjahr.OnExit).Data = FFrame);
+    FFrame.dbeHjahr.OnExit(FFrame.dbeHjahr);
+    CheckEquals(1, probe.Anzahl);
+    CheckEquals(Ord(aedKirchlich), Ord(probe.LetztesDatum));
+    CheckEquals('Mo', FFrame.lblWochentagKirchlich.Caption);
+    Check(FFrame.lblWochentagKirchlich.Visible);
+
+    FFrame.dbeSajahr.OnExit(FFrame.dbeSajahr);
+    CheckEquals(2, probe.Anzahl);
+    CheckEquals(Ord(aedStandesamt), Ord(probe.LetztesDatum));
+    CheckEquals('Mo', FFrame.lblWochentagStandesamt.Caption);
+
+    FFrame.dbeSchjahr.OnExit(FFrame.dbeSchjahr);
+    CheckEquals(3, probe.Anzahl);
+    CheckEquals(Ord(aedTrennung), Ord(probe.LetztesDatum));
+    CheckEquals('Mo', FFrame.lblWochentagTrennung.Caption);
+  finally
+    probe.Free;
+  end;
 end;
 
 procedure TEheFrameTests.TestPartnerAuswahl;

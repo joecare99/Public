@@ -18,9 +18,11 @@ type
     procedure TestListeAustauschenAendertKeinenDatensatz;
     procedure TestAufklappenNutztStabilenZwischenstand;
     procedure TestEingabeFiltertOhneFeldwertZuVerlieren;
+    procedure TestOrtseingabeLoestControlVerbindungen;
     procedure TestQuellenortIstGebundenUndHatOrtsvorschlaege;
     procedure TestEheentwurfSchreibtNichtInBestehendeEhe;
     procedure TestEheortExitBeachtetAenderungUndAndereFelder;
+    procedure TestEheortSpeichertUndRegistriertOrt;
     procedure TestEntwurfsortLoestKeinenPostBeimNamensExitAus;
   end;
 
@@ -29,7 +31,8 @@ implementation
 uses
   SysUtils, Classes, Windows, Messages, Controls, DBCtrls, ExtCtrls, Forms,
   AHNAdresse, AHNAdresseVM, AHNDatenmodul, AHNHauptfenster, AHNOrtVorschlaege,
-  AHNQuelleBearbeiten, AHNQuellenliste, AHNGlobals, AHNPersonenEntwurfVM;
+  AHNQuelleBearbeiten, AHNQuellenliste, AHNGlobals, AHNPersonenEntwurfVM,
+  AHNOrtEingabe;
 
 type
   EAdressPostingProbe = class(Exception);
@@ -104,6 +107,30 @@ end;
 procedure TAdresseHostTests.StoppePosting(ADataSet: TDataSet);
 begin
   raise EAdressPostingProbe.Create('Adressort vor Post pruefen');
+end;
+
+procedure TAdresseHostTests.TestOrtseingabeLoestControlVerbindungen;
+var
+  Steuerung: TOrtEingabe;
+  Combo: TDBComboBox;
+begin
+  Steuerung := TOrtEingabe.Create(nil, nil, nil, nil);
+  Combo := TDBComboBox.Create(nil);
+  try
+    Steuerung.RegistriereOrtsfeld(Combo);
+    Check(TMethod(Combo.OnChange).Data = Steuerung);
+    Steuerung.Free;
+    Steuerung := nil;
+    Check(not Assigned(Combo.OnChange));
+    Check(not Assigned(Combo.OnDropDown));
+    Steuerung := TOrtEingabe.Create(nil, nil, nil, nil);
+    Steuerung.RegistriereOrtsfeld(Combo);
+    Combo.Free;
+    Combo := nil;
+  finally
+    Combo.Free;
+    Steuerung.Free;
+  end;
 end;
 
 procedure TAdresseHostTests.TestOrtExitErreichtAdressfeld;
@@ -347,10 +374,12 @@ begin
     Check(Vorschlag.Count > 0);
     Suchzeichen := Vorschlag[0][1];
     Timer := nil;
-    for I := 0 to Form1.ComponentCount - 1 do
-      if (Form1.Components[I] is TTimer) and
-         (TTimer(Form1.Components[I]).Interval = 200) then
-        Timer := TTimer(Form1.Components[I]);
+    Check(TMethod(Combo.OnChange).Data = Form1.OrtEingabe,
+      'Filterverhalten liegt ausserhalb des Hauptfensters');
+    for I := 0 to Form1.OrtEingabe.ComponentCount - 1 do
+      if (Form1.OrtEingabe.Components[I] is TTimer) and
+         (TTimer(Form1.OrtEingabe.Components[I]).Interval = 200) then
+        Timer := TTimer(Form1.OrtEingabe.Components[I]);
     Check(Timer <> nil, 'Filter-Timer');
     Form1.AdresseFrame.Parent := Host;
     Host.Show;
@@ -552,6 +581,71 @@ begin
   end;
 end;
 
+procedure TAdresseHostTests.TestEheortSpeichertUndRegistriertOrt;
+const
+  TestOrt = 'ZZ_Eheort_Refactoring';
+var
+  Combo: TDBComboBox;
+  AlterSatz, Anzahl: Integer;
+  AlterOrt: Variant;
+  AlterIndex: string;
+  OrteOffen: Boolean;
+  Vorschlag: TStringList;
+begin
+  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+    DataModule2.tblPersonen.Cancel;
+  if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
+    DataModule2.tblEhen.Cancel;
+  AlterSatz := DataModule2.tblPersonenNummer.AsInteger;
+  OrteOffen := DataModule2.tblOrte.Active;
+  DataModule2.tblOrte.Open;
+  AlterIndex := DataModule2.tblOrte.IndexName;
+  DataModule2.tblOrte.IndexName := 'ort_';
+  Check(not DataModule2.tblOrte.FindKey([TestOrt]), 'Testort muss neu sein');
+  Vorschlag := TStringList.Create;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.VerbindungAuswaehlen(2);
+    CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
+    AlterOrt := DataModule2.tblEhenHort.Value;
+    try
+      DataModule2.SpeichereEheort(nil, TestOrt, False);
+      DataModule2.SpeichereEheort(DataModule2.tblPersonenGebort, TestOrt, False);
+      Check(not DataModule2.tblOrte.FindKey([TestOrt]),
+        'Fremde Felder und nil registrieren keinen Ort');
+      Combo := Form1.EheFrame.cmbWert20;
+      Combo.Perform(CM_ENTER, 0, 0);
+      Combo.Text := TestOrt;
+      Form1.EheFrame.HeiratsortExit(Combo);
+      CheckEquals(TestOrt, DataModule2.tblEhenHort.AsString);
+      Check(DataModule2.tblEhen.State = dsBrowse, 'Eheort ist gespeichert');
+      Check(DataModule2.tblOrte.FindKey([TestOrt]), 'Ort wurde registriert');
+      DataModule2.OrtsvorschlagSnapshot(TestOrt, nil, Vorschlag);
+      Check(Vorschlag.IndexOf(TestOrt) >= 0, 'Ort ist als Vorschlag verfuegbar');
+      Anzahl := DataModule2.tblOrte.RecordCount;
+      DataModule2.RegistriereOrt(TestOrt);
+      DataModule2.RegistriereOrt('   ');
+      CheckEquals(Anzahl, DataModule2.tblOrte.RecordCount,
+        'Bestehende und leere Orte erzeugen keinen weiteren Eintrag');
+    finally
+      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
+        DataModule2.tblEhen.Cancel;
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenHort.Value := AlterOrt;
+      DataModule2.tblEhen.Post;
+    end;
+  finally
+    DataModule2.tblOrte.IndexName := 'ort_';
+    if DataModule2.tblOrte.FindKey([TestOrt]) then DataModule2.tblOrte.Delete;
+    DataModule2.tblOrte.IndexName := AlterIndex;
+    if not OrteOffen then DataModule2.tblOrte.Close;
+    DataModule2.tblPersonen.Locate('Nummer', AlterSatz, []);
+    Form1.anzeigen;
+    DataModule2.StarteOrtsvorschlaege;
+    Vorschlag.Free;
+  end;
+end;
+
 procedure TAdresseHostTests.TestEntwurfsortLoestKeinenPostBeimNamensExitAus;
 var
   Vorher: TDataSetNotifyEvent;
@@ -572,7 +666,7 @@ begin
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebort').AsString :=
       'Nur im Entwurf';
     DataModule2.tblPersonen.BeforePost := StoppePosting;
-    Form1.ComboBox4Exit(Form1.BearbeitenFrame.cmbWert4);
+    Form1.AktualisierePersonennameOderOrt(Form1.BearbeitenFrame.cmbWert4);
     Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
     CheckEquals('Nur im Entwurf',
       Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Gebort').AsString);

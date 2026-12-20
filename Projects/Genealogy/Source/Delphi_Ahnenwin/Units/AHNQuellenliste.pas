@@ -82,8 +82,8 @@ begin
     is shown. }
   gListBoxAuswahl := lstQuellen.Items[lstQuellen.ItemIndex];
   Form30.lblWert3.Caption := 'Aktuelle Quelle: ' + gListBoxAuswahl;
-  Form1.RegistriereOrtsfeld(Form30.dbeStandort);
-  Form30.dbeStandort.OnExit := Form1.OrtsvorschlagVerlassen;
+  Form1.OrtEingabe.RegistriereOrtsfeld(Form30.dbeStandort);
+  Form30.dbeStandort.OnExit := Form1.OrtEingabe.OrtsvorschlagVerlassen;
   Form30.ShowModal;
 end;
 
