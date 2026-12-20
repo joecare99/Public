@@ -90,7 +90,8 @@ end;
 procedure TForm36.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
-  beruf, oben: string;
+  beruf: string;
+  oben: AnsiString;
   gefunden: Boolean;
 begin
   { The persons whose occupation is the same as the marked entry of the

@@ -10,13 +10,14 @@ type
   published
     procedure TestLabelWirdBeiJederAktivierungInvalidiert;
     procedure TestLabelUndShapeEigenschaftenBleibenUnveraendert;
+    procedure TestGrafikrasterNutzenByteOffsets;
   end;
 
 implementation
 
 uses
   Classes, Forms, Controls, StdCtrls, ExtCtrls, Graphics,
-  AHNFrameGrafik;
+  AHNFrameGrafik, AHNGlobals;
 
 type
   TInvalidateTrackingLabel = class(TLabel)
@@ -29,6 +30,37 @@ procedure TInvalidateTrackingLabel.Repaint;
 begin
   Inc(RepaintCount);
   inherited Repaint;
+end;
+
+procedure TFrameGrafikTests.TestGrafikrasterNutzenByteOffsets;
+const
+  Index = 2 * 102 + 3;
+var
+  AltA, AltB, AltPerson: Integer;
+begin
+  AltA := gChartRasterA[2][3];
+  AltB := gChartRasterB[2][3];
+  AltPerson := PInteger(@gPersonenSpiegel[2][0])^;
+  try
+    SetChartAFlat(Index, 12345);
+    SetChartBFlat(Index, 54321);
+    SetAncestorNum(3, 6789);
+    CheckEquals(12345, gChartRasterA[2][3]);
+    CheckEquals(54321, gChartRasterB[2][3]);
+    CheckEquals(12345, ChartAFlat(Index));
+    CheckEquals(54321, ChartBFlat(Index));
+    CheckEquals(6789, PInteger(@gPersonenSpiegel[2][0])^);
+    CheckEquals(6789, AncestorNum(3));
+    Check(Pointer(AncestorRec(3)) = @gPersonenSpiegel[2][0]);
+    Check(Pointer(ChartAAnsi(Index)) = @gChartRasterA[2][3]);
+    Check(Pointer(ChartBAnsi(Index)) = @gChartRasterB[2][3]);
+    Check(Pointer(ChartAShort(2, 12)) = @gChartRasterA[2][3]);
+    Check(Pointer(ChartBShort(2, 12)) = @gChartRasterB[2][3]);
+  finally
+    gChartRasterA[2][3] := AltA;
+    gChartRasterB[2][3] := AltB;
+    PInteger(@gPersonenSpiegel[2][0])^ := AltPerson;
+  end;
 end;
 
 procedure TFrameGrafikTests.TestLabelWirdBeiJederAktivierungInvalidiert;

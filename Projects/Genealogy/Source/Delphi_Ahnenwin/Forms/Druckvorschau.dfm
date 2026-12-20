@@ -425,14 +425,14 @@ object DruckvorschauForm: TDruckvorschauForm
     Modes = [wpExactTextPositioning, wpClipRectSupport, wpArabicAlwaysAsOutline]
     Options = []
     PageMode = pwUseNone
-    ZoomMode = pwZoomDefault
+    ZoomMode = wpZoomDefault
     FontMode = wpUseTrueTypeFonts
     Encryption = []
     Security = wpp40bit
     InMemoryMode = False
     JPEGQuality = wpNoJPEG
     ExtraMessages = []
-    InputfileMode = pwIgnoreInput
+    InputfileMode = wpIgnoreInput
     ConvertJPEGData = False
     DebugMode = False
     Left = 256

@@ -48,6 +48,7 @@ type
   end;
 
 function BekenntnisBeschreibung(const AKuerzel: string): string;
+function BekenntnisKuerzel(const AWert: string): string;
 
 implementation
 
@@ -106,6 +107,20 @@ begin
     end;
 end;
 
+function BekenntnisKuerzel(const AWert: string): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := Low(Bekenntnisse) to High(Bekenntnisse) do
+    if SameText(Trim(AWert), Bekenntnisse[I].Kuerzel) or
+      SameText(Trim(AWert), Bekenntnisse[I].Beschreibung) then
+    begin
+      Result := Bekenntnisse[I].Kuerzel;
+      Exit;
+    end;
+end;
+
 function TReligionComboBox.Beschreibung(const AKuerzel: string): string;
 begin
   Result := BekenntnisBeschreibung(AKuerzel);
@@ -160,6 +175,7 @@ function TDatumTagComboBox.Beschreibung(const AKuerzel: string): string;
 begin
   if SameText(AKuerzel, 'vo') then Result := 'vor'
   else if SameText(AKuerzel, 'na') then Result := 'nach'
+  else if SameText(AKuerzel, 'ab') then Result := 'ab'
   else if SameText(AKuerzel, 'ca') or SameText(AKuerzel, 'um') then
     Result := 'ungef'#228'hr'
   else if SameText(AKuerzel, 'gs') then Result := 'gesch'#228'tzt'
@@ -174,6 +190,7 @@ begin
   begin
     Items.Add('vo');
     Items.Add('na');
+    Items.Add('ab');
     Items.Add('ca');
     Items.Add('um');
     Items.Add('gs');

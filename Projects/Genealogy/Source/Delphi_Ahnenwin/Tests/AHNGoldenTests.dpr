@@ -29,6 +29,7 @@ uses
   TestEheHost in 'TestEheHost.pas',
   TestPersonenTabsHost in 'TestPersonenTabsHost.pas',
   TestGrafikHost in 'TestGrafikHost.pas',
+  TestGedcomImport in 'TestGedcomImport.pas',
   AHNStart in '..\Units\AHNStart.pas',
   AHNGlobals in '..\Units\AHNGlobals.pas',
   AHNDialogDienst in '..\Units\AHNDialogDienst.pas',
@@ -261,8 +262,30 @@ begin
     RegisterTest(TGoldenFailureProbe.Suite);
   testergebnis := nil;
   try
-    testergebnis := RunRegisteredTests(rxbContinue);
-    fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    if GetEnvironmentVariable('AHN_QUELLEN_NUR_TEST') = '1' then
+    begin
+      testergebnis := RunTest(TQuellenverwaltungTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else if GetEnvironmentVariable('AHN_GEDCOM_NUR_MUSTER') = '1' then
+    begin
+      testergebnis := RunTest(TGedcomMusterTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else if GetEnvironmentVariable('AHN_GEDCOM_NUR_KLEIN') = '1' then
+    begin
+      testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else
+    begin
+      testergebnis := RunRegisteredTests(rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+      FreeAndNil(testergebnis);
+      { Der Import veraendert die Wegwerfkopie und laeuft deshalb zuletzt. }
+      testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
+      Inc(fehlerAnzahl, testergebnis.ErrorCount + testergebnis.FailureCount);
+    end;
   finally
     testergebnis.Free;
     if Form1 <> nil then

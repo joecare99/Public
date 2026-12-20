@@ -454,29 +454,29 @@ end;
 
 function ChartAFlat(I: Integer): Integer;
 begin
-  Result := PInteger(PChar(@gChartRasterA) + 4 * I)^;
+  Result := PInteger(PAnsiChar(@gChartRasterA) + 4 * I)^;
 end;
 
 procedure SetChartAFlat(I, AValue: Integer);
 begin
-  PInteger(PChar(@gChartRasterA) + 4 * I)^ := AValue;
+  PInteger(PAnsiChar(@gChartRasterA) + 4 * I)^ := AValue;
 end;
 
 { Grid B equivalents: a term  [T*8 + 19764C4]  translates to the flat
   dword index 2*T of gChartRasterB. }
 function ChartBFlat(I: Integer): Integer;
 begin
-  Result := PInteger(PChar(@gChartRasterB) + 4 * I)^;
+  Result := PInteger(PAnsiChar(@gChartRasterB) + 4 * I)^;
 end;
 
 procedure SetChartBFlat(I, AValue: Integer);
 begin
-  PInteger(PChar(@gChartRasterB) + 4 * I)^ := AValue;
+  PInteger(PAnsiChar(@gChartRasterB) + 4 * I)^ := AValue;
 end;
 
 function ChartAAnsi(I: Integer): PAnsiString;
 begin
-  Result := PAnsiString(PChar(@gChartRasterA) + 4 * I);
+  Result := PAnsiString(PAnsiChar(@gChartRasterA) + 4 * I);
 end;
 
 function ChartSlotAnsi(I: Integer): PAnsiString;
@@ -486,36 +486,36 @@ end;
 
 function ChartBAnsi(I: Integer): PAnsiString;
 begin
-  Result := PAnsiString(PChar(@gChartRasterB) + 4 * I);
+  Result := PAnsiString(PAnsiChar(@gChartRasterB) + 4 * I);
 end;
 
 function ChartAShort(Row, Ofs: Integer): PShortString;
 begin
-  Result := PShortString(PChar(@gChartRasterA) + 408 * Row + Ofs);
+  Result := PShortString(PAnsiChar(@gChartRasterA) + 408 * Row + Ofs);
 end;
 
 function ChartBShort(Row, Ofs: Integer): PShortString;
 begin
-  Result := PShortString(PChar(@gChartRasterB) + 408 * Row + Ofs);
+  Result := PShortString(PAnsiChar(@gChartRasterB) + 408 * Row + Ofs);
 end;
 
 function AncestorNum(Row: Integer): Integer;
 begin
   { Vorf_erm1-Nodes: Nummer (dword +0) der Zeile Row (1..80000); die
     Zeile r hat die Bytebasis 61F30C + $214*(r-1). }
-  Result := PInteger(PChar(@gPersonenSpiegel) + $214 * (Row - 1))^;
+  Result := PInteger(PAnsiChar(@gPersonenSpiegel) + $214 * (Row - 1))^;
 end;
 
 procedure SetAncestorNum(Row, AValue: Integer);
 begin
-  PInteger(PChar(@gPersonenSpiegel) + $214 * (Row - 1))^ := AValue;
+  PInteger(PAnsiChar(@gPersonenSpiegel) + $214 * (Row - 1))^ := AValue;
 end;
 
 function AncestorRec(Row: Integer): PByte;
 begin
   { Vorf_erm1/Nach_erm: TPersonRec-Zeilen der Spiegelbasis
     0061F30C; Zeile r hat die Bytebasis 61F30C + $214*(r-1). }
-  Result := PByte(PChar(@gPersonenSpiegel) + $214 * (Row - 1));
+  Result := PByte(PAnsiChar(@gPersonenSpiegel) + $214 * (Row - 1));
 end;
 
 end.

@@ -82,7 +82,8 @@ end;
 procedure TForm39.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
-  hofname, oben: string;
+  hofname: string;
+  oben: AnsiString;
   gefunden: Boolean;
 begin
   { The persons whose estate is the same as the marked entry of the list

@@ -7,7 +7,8 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
-  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo, AHNTextHint;
+  DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo, AHNTextHint,
+  AHNVirtuelleEditoren;
 
 type
   TBearbeitenFrame = class(TFrame)
@@ -20,6 +21,7 @@ type
     lblWert7: TLabel; //37C
     shpWert2: TShape; //380
     lblID: TLabel; //384
+    lblUID: TPersonenUIDLabel;
     shpWert3: TShape; //39C
     lblVater: TLabel; //3A0
     lblMutter: TLabel; //3A4
@@ -45,7 +47,6 @@ type
     pnlAdoptiveltern: TPanel;
     lblWert81: TLabel; //7E8
     chkAdoptionZeitfilter: TCheckBox;
-    edtWert7: TEdit; //8E8
     memKommentar: TMemo; //40C
     dbnPersonen: TDBNavigator; //354
     dbeVornamen: TTextHintDBEdit; //364
@@ -85,9 +86,6 @@ type
     cmbWert9: TTextHintDBComboBox; //868
     grdListe: TStringGrid; //674
     edtWert3: TEdit; //8E4
-    edtWert11: TEdit; //8EC
-    edtWert12: TEdit; //8F0
-    edtWert16: TEdit; //8F4
     btnWert1: TButton; //9C8
   private
     FListenSchliessen: TSpeedButton;
@@ -181,6 +179,7 @@ end;
 procedure TBearbeitenFrame.BindePersonenDaten(ADataSet: TDataSet);
 begin
   dscBearbeitenPerson.DataSet := ADataSet;
+  lblUID.DataSource := dscBearbeitenPerson;
   cmbWert6.DataSource := dscBearbeitenPerson;
   cmbWert7.DataSource := dscBearbeitenPerson;
   cmbWert8.DataSource := dscBearbeitenPerson;

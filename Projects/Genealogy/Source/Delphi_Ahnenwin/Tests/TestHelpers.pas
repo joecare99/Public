@@ -16,6 +16,9 @@ type
     procedure TestGedcomDatumUnbekannterMonat;
     procedure TestGedcomDatumPraefixLeererMonat;
     procedure TestGedcomDatumGeschaetztUndErrechnet;
+    procedure TestGedcomImportModifikatoren;
+    procedure TestGedcomImportZeitraeume;
+    procedure TestGedcomImportTeilUndUnbekannteDaten;
     procedure TestGregorianKalenderPosition;
     procedure TestGregorianKalenderSchaltjahr;
     procedure TestJahrFilterText;
@@ -75,6 +78,99 @@ begin
   CheckEquals('EST MAR 1971', AHNHelpers.GedcomDatum('gs', '03', '1971'));
   CheckEquals('CAL 1971', AHNHelpers.GedcomDatum('er', '', '1971'));
   CheckEquals('ABT 1971', AHNHelpers.GedcomDatum('um', '', '1971'));
+end;
+
+procedure THelperTests.TestGedcomImportModifikatoren;
+const
+  Quelle: array[0..4] of string = ('BEF', 'AFT', 'ABT', 'CAL', 'EST');
+  Kuerzel: array[0..4] of string = ('vo', 'na', 'um', 'er', 'gs');
+var
+  I: Integer;
+  Tag, Monat, Jahr: string;
+  Verlust: Boolean;
+begin
+  for I := 0 to 4 do
+  begin
+    Check(GedcomDatumAufteilen(Quelle[I] + ' 21 MAR 1971',
+      Tag, Monat, Jahr, Verlust), Quelle[I]);
+    CheckEquals(Kuerzel[I], Tag);
+    CheckEquals('03', Monat);
+    CheckEquals('1971', Jahr);
+    Check(Verlust, Quelle[I] + ': Tag muss als Verlust erkannt werden');
+    CheckEquals(Quelle[I] + ' MAR 1971', string(GedcomDatum(Tag, Monat, Jahr)));
+    Check(GedcomDatumAufteilen(Quelle[I] + ' 1971',
+      Tag, Monat, Jahr, Verlust), Quelle[I]);
+    Check(not Verlust);
+    CheckEquals(Quelle[I] + ' 1971', string(GedcomDatum(Tag, Monat, Jahr)));
+  end;
+end;
+
+procedure THelperTests.TestGedcomImportTeilUndUnbekannteDaten;
+const
+  Ungueltig: array[0..12] of string = ('BET 1900', 'BET 1900 AND',
+    'FROM 1900 TO', 'FROM TO 1901', 'BET ABT 1900 AND 1901',
+    'FROM 1900 TO 31 FEB 1901', 'FROM FROM 1900', 'TO 1965',
+    'INT 24 OCT 1794 (3. Brumaire III)', '@#DJULIAN@ 1 JAN 1700',
+    'ABT 29 FEB 1900', 'ABT', 'ABT 12345');
+var
+  I: Integer;
+  Tag, Monat, Jahr: string;
+  Verlust: Boolean;
+begin
+  Check(GedcomDatumAufteilen('29 FEB 2000', Tag, Monat, Jahr, Verlust));
+  CheckEquals('29', Tag);
+  CheckEquals('02', Monat);
+  CheckEquals('2000', Jahr);
+  Check(not Verlust);
+  Check(GedcomDatumAufteilen('oct 1936', Tag, Monat, Jahr, Verlust));
+  CheckEquals('', Tag);
+  CheckEquals('10', Monat);
+  CheckEquals('1936', Jahr);
+  Check(GedcomDatumAufteilen('900', Tag, Monat, Jahr, Verlust));
+  CheckEquals('', Tag);
+  CheckEquals('', Monat);
+  CheckEquals('900', Jahr);
+  for I := 0 to High(Ungueltig) do
+  begin
+    Check(not GedcomDatumAufteilen(Ungueltig[I], Tag, Monat, Jahr, Verlust),
+      Ungueltig[I]);
+    CheckEquals('', Tag, Ungueltig[I]);
+    CheckEquals('', Monat, Ungueltig[I]);
+    CheckEquals('', Jahr, Ungueltig[I]);
+  end;
+end;
+
+procedure THelperTests.TestGedcomImportZeitraeume;
+var
+  Tag, Monat, Jahr: string;
+  OriginalSichern: Boolean;
+begin
+  Check(GedcomDatumAufteilen('FROM APR 1958 TO MAR 1961',
+    Tag, Monat, Jahr, OriginalSichern));
+  CheckEquals('ab', Tag);
+  CheckEquals('04', Monat);
+  CheckEquals('1958', Jahr);
+  Check(OriginalSichern);
+  CheckEquals('FROM APR 1958', string(GedcomDatum(Tag, Monat, Jahr)));
+  Check(GedcomDatumAufteilen('from 3 oct 1990',
+    Tag, Monat, Jahr, OriginalSichern));
+  CheckEquals('ab', Tag);
+  CheckEquals('10', Monat);
+  CheckEquals('1990', Jahr);
+  Check(OriginalSichern);
+  Check(GedcomDatumAufteilen('FROM 1965', Tag, Monat, Jahr, OriginalSichern));
+  CheckEquals('ab', Tag);
+  CheckEquals('', Monat);
+  CheckEquals('1965', Jahr);
+  Check(OriginalSichern);
+  CheckEquals('FROM 1965', string(GedcomDatum(Tag, Monat, Jahr)));
+  Check(GedcomDatumAufteilen('BET 1 APR 1961 AND MAR 1964',
+    Tag, Monat, Jahr, OriginalSichern));
+  CheckEquals('na', Tag);
+  CheckEquals('04', Monat);
+  CheckEquals('1961', Jahr);
+  Check(OriginalSichern);
+  CheckEquals('AFT APR 1961', string(GedcomDatum(Tag, Monat, Jahr)));
 end;
 
 procedure THelperTests.TestGregorianKalenderPosition;

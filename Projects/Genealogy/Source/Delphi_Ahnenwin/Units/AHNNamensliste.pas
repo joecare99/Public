@@ -107,7 +107,8 @@ end;
 procedure TForm28.btnSuchenClick(Sender: TObject);
 var
   personennummer, zeile, anzahl, i: Integer;
-  name, oben: string;
+  name: string;
+  oben: AnsiString;
   gefunden: Boolean;
 begin
   { The persons whose name is the same as the marked entry of the list are

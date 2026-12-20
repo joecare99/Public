@@ -146,7 +146,7 @@ begin
     else
     begin
       UniqueString(Result);
-      if not OemToCharA(PChar(Result), PChar(Result)) then
+      if not OemToCharA(PAnsiChar(Result), PAnsiChar(Result)) then
         Result := '';
     end;
   end;

@@ -76,6 +76,19 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
+  object lblUID: TPersonenUIDLabel
+    Left = 520
+    Top = 58
+    Width = 260
+    Height = 12
+    Alignment = taRightJustify
+    AutoSize = False
+    Font.Color = clGrayText
+    Font.Height = -9
+    Font.Name = 'Arial'
+    ParentFont = False
+    ShowHint = True
+  end
   object shpWert3: TShape
     Left = 149
     Top = 1
@@ -340,19 +353,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Name = 'Arial'
     Font.Style = []
     ParentFont = False
-  end
-  object edtWert7: TEdit
-    Left = 200
-    Top = 210
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 39
   end
   object memKommentar: TMemo
     Left = 56
@@ -1051,45 +1051,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 367
     Height = 23
     TabOrder = 38
-  end
-  object edtWert11: TEdit
-    Left = 200
-    Top = 236
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 40
-  end
-  object edtWert12: TEdit
-    Left = 200
-    Top = 263
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 41
-  end
-  object edtWert16: TEdit
-    Left = 200
-    Top = 289
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 42
   end
   object btnWert1: TButton
     Left = 592

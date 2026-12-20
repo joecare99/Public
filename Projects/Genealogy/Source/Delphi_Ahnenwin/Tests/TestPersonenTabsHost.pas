@@ -8,7 +8,8 @@ interface
 uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, TestFramework, AHNHauptfenster,
   AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails,
-  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint;
+  AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
+  AHNVirtuelleFelder;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -34,6 +35,8 @@ type
   published
     procedure TestFramesBesitzenDieControls;
     procedure TestPersonenDatenfelderHabenTextHints;
+    procedure TestTitelEditorZeigtNurTitel;
+    procedure TestUIDAnzeigeFolgtPersonUndEntwurf;
     procedure TestDatumTagModifierUndTageszahl;
     procedure TestPropertyBeschriftung;
     procedure TestDatenkomponentenLiegenImDatenmodul;
@@ -77,9 +80,90 @@ type
 
 implementation
 
+procedure TPersonenTabsHostTests.TestUIDAnzeigeFolgtPersonUndEntwurf;
+var
+  Daten: TClientDataSet;
+  Quelle, AltBearbeiten, AltDetails: TDataSource;
+begin
+  Check(Form1.DetailsFrame.lblUID.Parent = Form1.DetailsFrame.dbeIDNR.Parent);
+  Check(Form1.DetailsFrame.dbeIDNR.Top < Form1.DetailsFrame.lblUID.Top);
+  Check(Form1.DetailsFrame.dbeIDNR.Top + Form1.DetailsFrame.dbeIDNR.Height <=
+    Form1.DetailsFrame.lblUID.Top, 'UID darf die ID nicht ueberdecken');
+  Check(Form1.DetailsFrame.lblUID.Top + Form1.DetailsFrame.lblUID.Height <=
+    Form1.DetailsFrame.shpWert5.Top, 'UID gehoert in den Kopfbereich');
+  Check(Form1.DetailsFrame.dbtNummer.Left + Form1.DetailsFrame.dbtNummer.Width <=
+    Form1.DetailsFrame.lblID.Left, 'Nummer und ID duerfen sich nicht ueberdecken');
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  AltBearbeiten := Form1.BearbeitenFrame.lblUID.DataSource;
+  AltDetails := Form1.DetailsFrame.lblUID.DataSource;
+  try
+    Daten.FieldDefs.Add('Kommentar', ftMemo);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Kommentar').AsString := '!GEDCOM _UID: erste';
+    Daten.Post;
+    Daten.Append;
+    Daten.FieldByName('Kommentar').AsString := '!GEDCOM UID: zweite';
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    Form1.BearbeitenFrame.lblUID.DataSource := Quelle;
+    Form1.DetailsFrame.lblUID.DataSource := Quelle;
+    Daten.First;
+    CheckEquals('UID: erste', Form1.BearbeitenFrame.lblUID.Caption);
+    CheckEquals('UID: erste', Form1.DetailsFrame.lblUID.Caption);
+    Daten.Next;
+    CheckEquals('UID: zweite', Form1.BearbeitenFrame.lblUID.Caption);
+    CheckEquals('UID: zweite', Form1.DetailsFrame.lblUID.Hint);
+    Daten.Edit;
+    Daten.FieldByName('Kommentar').AsString := '!GEDCOM UID: neu';
+    CheckEquals('UID: neu', Form1.DetailsFrame.lblUID.Caption);
+    Daten.Cancel;
+    CheckEquals('UID: zweite', Form1.DetailsFrame.lblUID.Caption);
+    Daten.Close;
+    CheckEquals('UID: -', Form1.BearbeitenFrame.lblUID.Caption);
+  finally
+    Form1.BearbeitenFrame.lblUID.DataSource := AltBearbeiten;
+    Form1.DetailsFrame.lblUID.DataSource := AltDetails;
+    Quelle.Free;
+    Daten.Free;
+  end;
+end;
+
+procedure TPersonenTabsHostTests.TestTitelEditorZeigtNurTitel;
+var
+  Quelle: TDataSource;
+  Daten: TClientDataSet;
+  AltQuelle: TDataSource;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  AltQuelle := Form1.DetailsFrame.dbeTitel.DataSource;
+  try
+    Daten.FieldDefs.Add('Kommentar', ftMemo);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Kommentar').AsString :=
+      '!GEDCOM TITL: Dr.'#13#10'!GEDCOM _UID: abc';
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    Form1.DetailsFrame.dbeTitel.DataSource := Quelle;
+    CheckEquals('Dr.', Form1.DetailsFrame.dbeTitel.Text);
+    Daten.Edit;
+    Form1.DetailsFrame.dbeTitel.Text := 'Prof.';
+    Daten.Post;
+    CheckEquals('Prof.', TitelFuerBearbeitung(Daten.FieldByName('Kommentar').AsString));
+    Check(HatPersonenUID(Daten.FieldByName('Kommentar').AsString));
+  finally
+    Form1.DetailsFrame.dbeTitel.DataSource := AltQuelle;
+    Quelle.Free;
+    Daten.Free;
+  end;
+end;
+
 procedure TPersonenTabsHostTests.TestDatumTagModifierUndTageszahl;
 const
-  Codes: array[0..5] of string = ('vo', 'na', 'ca', 'um', 'gs', 'er');
+  Codes: array[0..6] of string = ('vo', 'na', 'ab', 'ca', 'um', 'gs', 'er');
 var
   Felder: array[0..10] of TDatumTagComboBox;
   I, J: Integer;
@@ -176,6 +260,7 @@ begin
   CheckEquals('TT', Form1.BearbeitenFrame.dbeGebtag.TextHint);
   CheckEquals('MM', Form1.DetailsFrame.dbeGebmonat.TextHint);
   CheckEquals('Geburtsort eingeben', Form1.DetailsFrame.cmbWert16.TextHint);
+  CheckEquals(23, Form1.DetailsFrame.dbeTitel.Height);
 end;
 
 type
@@ -2983,6 +3068,9 @@ begin
       DataModule2.tblPersonenGeschlecht.AsString,
       DataModule2.tblPersonenVater.AsInteger, DataModule2.tblPersonenMutter.AsInteger);
     Check(Form1.DetailsFrame.PersonenEntwurfAktiv);
+    Check(Form1.DetailsFrame.lblUID.DataSource =
+      Form1.DetailsFrame.dscPersonenEntwurf);
+    CheckEquals('UID: -', Form1.DetailsFrame.lblUID.Caption);
     Check(Form1.DetailsFrame.dbeBeruf.DataSource =
       Form1.DetailsFrame.dscPersonenEntwurf);
     Check(Form1.DetailsFrame.dbeBeruf.DataSource.DataSet =
@@ -3001,6 +3089,8 @@ begin
     Form1.DetailsFrame.VerwerfePersonenEntwurf;
 
     Check(not Form1.DetailsFrame.PersonenEntwurfAktiv);
+    Check(Form1.DetailsFrame.lblUID.DataSource =
+      Form1.DetailsFrame.dscDetailsPerson);
     CheckEquals(0, Form1.DetailsFrame.PersonenEntwurf.Dataset.RecordCount);
     Check(Form1.DetailsFrame.dbeBeruf.DataSource =
       Form1.DetailsFrame.dscDetailsPerson);
@@ -3063,6 +3153,10 @@ begin
       'Entwurf nach erfolgreichem Commit geschlossen');
     Check(DataModule2.tblPersonen.FindKey([neueNummer]),
       'neuer BDE-Datensatz mit vergebener Nummer auffindbar');
+    Check(HatPersonenUID(DataModule2.tblPersonenKommentar.AsString),
+      'Neue Personen erhalten eine dauerhafte UID');
+    Check(HatPersonenCHAN(DataModule2.tblPersonenKommentar.AsString),
+      'Neue Personen erhalten einen CHAN-Zeitstempel');
     CheckEquals('Golden-Entwurf', DataModule2.tblPersonenName.AsString,
       'Nachname persistent');
     CheckEquals('Test', DataModule2.tblPersonenVornamen.AsString,

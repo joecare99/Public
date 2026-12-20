@@ -25,6 +25,7 @@ type
     procedure TestFamilienblattMenueNutztEigeneZeilen;
     procedure TestMehrfacheintraegeOeffnenVorschau;
     procedure TestQuellenlisteOeffnetVorschau;
+    procedure TestSicherungEnthaeltVerborgenePersonenfelder;
   end;
 
 implementation
@@ -32,7 +33,7 @@ implementation
 uses
   Windows, Classes, SysUtils, Dialogs, StdCtrls, ExtCtrls, AHNDatenmodul, AHNHauptfenster, AHNGlobals,
   AHNBearbeiten, AHNBrowserOstern, AHNFamilienblattParameter, AHNFokoVergleichParameter,
-  AHNDruckvorschau, GoldenKontext;
+  AHNDruckvorschau, AHNSicherung, GoldenKontext;
 
 type
   TTestSpeicherDialog = class(TSaveDialog)
@@ -42,6 +43,75 @@ type
 function TTestSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
 begin
   Result := True;
+end;
+
+procedure TGrafikHostTests.TestSicherungEnthaeltVerborgenePersonenfelder;
+const
+  TestNummer = 2000001040;
+var
+  Pfad, AlterIndex: string;
+  Datei: TStringList;
+  Stream: TFileStream;
+  DateiBytes, ErwarteterName: AnsiString;
+  AlteNummer: Integer;
+  WarOffen, Eingefuegt: Boolean;
+begin
+  CheckEquals('', SetupFehler);
+  Pfad := TempDatenPfad + 'felder-sicherung.hej';
+  Check(not FileExists(Pfad));
+  AlteNummer := DataModule2.tblPersonenNummer.AsInteger;
+  WarOffen := DataModule2.tblPersonen7.Active;
+  AlterIndex := DataModule2.tblPersonen7.IndexName;
+  Eingefuegt := False;
+  Datei := TStringList.Create;
+  try
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(not DataModule2.tblPersonen7.FindKey([TestNummer]));
+    DataModule2.tblPersonen7.Append;
+    DataModule2.tblPersonen7Nummer.AsInteger := TestNummer;
+    DataModule2.tblPersonen7Name.AsString := 'M'#252'ller-Sicherungstest';
+    DataModule2.tblPersonen7Kommentar.AsString :=
+      '!Titel: Sicherungstitel'#13#10'!UID: sicherung-uid'#13#10 +
+      '!Letzte Aenderung: 2001-02-03'#13#10 +
+      '!GEDCOM SOURCE: sicherung-geheim'#13#10'\!Sichtbarer Text';
+    DataModule2.tblPersonen7.Post;
+    Eingefuegt := True;
+    DataModule2.tblPersonen.Refresh;
+    Check(Sicherung.Datensichern(Pfad));
+    Check(FileExists(Pfad));
+    Stream := TFileStream.Create(Pfad, fmOpenRead or fmShareDenyWrite);
+    try
+      SetLength(DateiBytes, Stream.Size);
+      if Stream.Size > 0 then
+        Stream.ReadBuffer(DateiBytes[1], Stream.Size);
+    finally
+      Stream.Free;
+    end;
+    ErwarteterName := AnsiString('M'#252'ller-Sicherungstest');
+    Check(Pos(ErwarteterName, DateiBytes) > 0,
+      'Sicherung enthaelt Namen in der bisherigen lokalen Bytekodierung');
+    Datei.LoadFromFile(Pfad);
+    Check(Pos('!Titel: Sicherungstitel', Datei.Text) > 0);
+    Check(Pos('!UID: sicherung-uid', Datei.Text) > 0);
+    Check(Pos('!Letzte Aenderung: 2001-02-03', Datei.Text) > 0);
+    Check(Pos('!GEDCOM SOURCE: sicherung-geheim', Datei.Text) > 0);
+    Check(Pos('\!Sichtbarer Text', Datei.Text) > 0);
+  finally
+    Datei.Free;
+    if FileExists(Pfad) then DeleteFile(Pfad);
+    DataModule2.tblPersonen.IndexName := '';
+    if AlteNummer > 0 then DataModule2.tblPersonen.FindKey([AlteNummer]);
+    if Eingefuegt then
+    begin
+      DataModule2.tblPersonen7.IndexName := '';
+      if DataModule2.tblPersonen7.FindKey([TestNummer]) then
+        DataModule2.tblPersonen7.Delete;
+    end;
+    DataModule2.tblPersonen7.IndexName := AlterIndex;
+    if not WarOffen then DataModule2.tblPersonen7.Close;
+    DataModule2.tblPersonen.Refresh;
+  end;
 end;
 
 procedure TGrafikHostTests.TestQuellenlisteOeffnetVorschau;
@@ -277,7 +347,8 @@ const
   TestNummer = 2000001000;
 var
   I, alteNummer, treffer: Integer;
-  alterModus, ersteZeile, text: string;
+  alterModus, ersteZeile, text, htmlPfad: string;
+  html: TStringList;
   alteOptionen: array of Boolean;
   eingefuegt, personen7WarOffen: Boolean;
   personen7Index: string;
@@ -288,6 +359,9 @@ begin
   personen7WarOffen := DataModule2.tblPersonen7.Active;
   personen7Index := DataModule2.tblPersonen7.IndexName;
   eingefuegt := False;
+  htmlPfad := TempDatenPfad + 'felder-familienblatt.html';
+  Check(not FileExists(htmlPfad));
+  html := TStringList.Create;
   SetLength(alteOptionen, Form17.ComponentCount);
   for I := 0 to Form17.ComponentCount - 1 do
     if Form17.Components[I] is TCheckBox then
@@ -306,6 +380,10 @@ begin
     DataModule2.tblPersonen7Geschlecht.AsString := 'M';
     DataModule2.tblPersonen7Gebjahr.AsString := '1981';
     DataModule2.tblPersonen7Gebort.AsString := 'Testort';
+    DataModule2.tblPersonen7Kommentar.AsString :=
+      '!Titel: Testtitel'#13#10'!UID: test-uid'#13#10 +
+      '!Letzte Aenderung: 2001-02-03 04:05:06'#13#10 +
+      '!GEDCOM SOURCE: geheim'#13#10'\!Sichtbarer Text';
     DataModule2.tblPersonen7.Post;
     eingefuegt := True;
     DataModule2.tblPersonen.Refresh;
@@ -314,6 +392,39 @@ begin
     Form1.anzeigen;
     DataModule2.BereiteFamilienblattQuellenVor;
     Form17.bbtFertigClick(nil);
+    text := Form17.FamilienblattZeilen.Text;
+    Check(Pos('Titel: Testtitel', text) > 0, 'Titel ohne Textoption');
+    Check(Pos('UID: test-uid', text) = 0, 'UID standardmaessig ausgeblendet');
+    Check(Pos('Letzte ', text) = 0, 'Aenderung standardmaessig ausgeblendet');
+    Check(Pos('geheim', text) = 0, 'Verborgene Daten werden nicht gedruckt');
+    Check(Pos('Sichtbarer Text', text) = 0, 'Textoption ist aus');
+
+    Form17.chkUID.Checked := True;
+    Form17.chkLetzteAenderung.Checked := True;
+    Form17.chkTexte.Checked := True;
+    Form17.bbtFertigClick(nil);
+    text := Form17.FamilienblattZeilen.Text;
+    Check(Pos('Titel: Testtitel', text) > 0);
+    Check(Pos('UID: test-uid', text) > 0);
+    Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06', text) > 0);
+    Check(Pos('!Sichtbarer Text', text) > 0);
+    Check(Pos('geheim', text) = 0);
+    DataModule2.tblPersonen6.Open;
+    DataModule2.tblPersonen6.IndexName := '';
+    Check(DataModule2.tblPersonen6.FindKey([TestNummer]));
+    AssignFile(TextFile(gHtmlDatei), htmlPfad);
+    Rewrite(TextFile(gHtmlDatei));
+    try
+      Form1.famblattx_daten('   ');
+    finally
+      CloseFile(TextFile(gHtmlDatei));
+    end;
+    html.LoadFromFile(htmlPfad);
+    Check(Pos('Titel: Testtitel', html.Text) > 0);
+    Check(Pos('UID: test-uid', html.Text) > 0);
+    Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06', html.Text) > 0);
+    Check(Pos('!Sichtbarer Text', html.Text) > 0);
+    Check(Pos('geheim', html.Text) = 0);
 
     DataModule2.tblAusgabeZeilen.First;
     ersteZeile := DataModule2.tblAusgabeZeilenZeile.AsString;
@@ -339,6 +450,8 @@ begin
     Check(Pos('+ ', text) > 0, 'Sterbemonat ohne Jahr muss ausgegeben werden');
     Check(Pos('# ', text) > 0, 'Beerdigungstag ohne Jahr muss ausgegeben werden');
   finally
+    html.Free;
+    if FileExists(htmlPfad) then DeleteFile(htmlPfad);
     for I := 0 to Form17.ComponentCount - 1 do
       if Form17.Components[I] is TCheckBox then
         TCheckBox(Form17.Components[I]).Checked := alteOptionen[I];
@@ -368,6 +481,7 @@ var
   alteOptionen: array of Boolean;
   alterModus, eheIndex, kindName, partnerName, altesGeschlecht,
     alteHauptGeschlecht, kindBlock, partnerZelle: string;
+  grossName: AnsiString;
   alteMutter, alterVater, alteHauptMutter, alterPartnerKommentar: Variant;
   eheAktiv, kindGeaendert, partnerGeaendert, hauptGeaendert,
     tochterEingefuegt, partnerFehlt: Boolean;
@@ -401,8 +515,8 @@ begin
       'Kind ohne zugeordnete Ehe der Eltern');
     DataModule2.tblPersonen2.IndexName := '';
     Check(DataModule2.tblPersonen2.FindKey([1]));
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, kindName);
-    kindName := kindName + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
+    Form1.ucase(DataModule2.tblPersonen2Name.AsString, grossName);
+    kindName := string(grossName) + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
     DataModule2.BereiteFamilienblattQuellenVor;
     DataModule2.tblEhen3.Close;
 
@@ -414,8 +528,8 @@ begin
     DruckvorschauForm.Hide;
 
     Check(DataModule2.tblPersonen2.FindKey([2]), 'Testpartner vorhanden');
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, partnerName);
-    partnerName := partnerName + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
+    Form1.ucase(DataModule2.tblPersonen2Name.AsString, grossName);
+    partnerName := string(grossName) + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
     DataModule2.tblEhen3.Open;
     DataModule2.tblEhen3.Append;
     DataModule2.tblEhen3Nummer.AsInteger := 1;
@@ -457,7 +571,9 @@ begin
     alterPartnerKommentar := DataModule2.tblPersonen7Kommentar.Value;
     DataModule2.tblPersonen7.Edit;
     DataModule2.tblPersonen7Kommentar.AsString :=
-      'Synthetischer Partnertext eins' + #13#10 + 'Synthetischer Partnertext zwei';
+      '!Titel: Partnertitel'#13#10'!UID: partner-uid'#13#10 +
+      '!GEDCOM SOURCE: partnergeheim'#13#10 +
+      '\!Synthetischer Partnertext eins'#13#10'Synthetischer Partnertext zwei';
     DataModule2.tblPersonen7.Post;
     partnerGeaendert := True;
     Check(DataModule2.tblPersonen7.FindKey([1]));
@@ -489,6 +605,7 @@ begin
     DataModule2.tblPersonen4.Refresh;
     DataModule2.tblPersonen2.Refresh;
     Form17.chkTexte.Checked := True;
+    Form17.chkUID.Checked := True;
     Form17.chkTrauzeugen.Checked := True;
     Form1.anzeigen;
     Check(Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, 0]) <> '',
@@ -505,6 +622,10 @@ begin
       'der Kommentar der Partnerperson wird ausgegeben');
     Check(Pos('Synthetischer Partnertext zwei', Form17.FamilienblattZeilen.Text) > 0,
       'beide Kommentarzeilen bleiben erhalten');
+    Check(Pos('!Synthetischer Partnertext eins', Form17.FamilienblattZeilen.Text) > 0);
+    Check(Pos('Titel: Partnertitel', Form17.FamilienblattZeilen.Text) > 0);
+    Check(Pos('UID: partner-uid', Form17.FamilienblattZeilen.Text) > 0);
+    Check(Pos('partnergeheim', Form17.FamilienblattZeilen.Text) = 0);
     Check(Pos('oo (S) 12.03.1998', Form17.FamilienblattZeilen.Text) > 0,
       'die standesamtliche Trauung wird ausgegeben');
     Check(Pos('oo (K) 14.03.1998', Form17.FamilienblattZeilen.Text) > 0,
@@ -747,6 +868,7 @@ var
   alteSprungnummern: array of Integer;
   alteZellen: array of array of string;
   alterBildpfad, pfad, kindName: string;
+  grossName: AnsiString;
   html: TStringList;
 
   procedure ErzeugeHtml;
@@ -808,8 +930,8 @@ begin
     DataModule2.tblPersonen6.Open;
     DataModule2.tblPersonen6.IndexName := '';
     Check(DataModule2.tblPersonen6.FindKey([1]), 'Testkind vorhanden');
-    Form1.ucase(DataModule2.tblPersonen6Name.AsString, kindName);
-    kindName := kindName + ' ' + DataModule2.tblPersonen6Vornamen.AsString;
+    Form1.ucase(DataModule2.tblPersonen6Name.AsString, grossName);
+    kindName := string(grossName) + ' ' + DataModule2.tblPersonen6Vornamen.AsString;
 
     ErzeugeHtml;
     html.LoadFromFile(pfad);
@@ -846,6 +968,7 @@ procedure TGrafikHostTests.TestFamilienblattKindEheOeffnetGeschlosseneTabelle;
 var
   personNr, partnerNr: Integer;
   partnerName, ausgabePfad, eheIndex, personen6Index, personen7Index: string;
+  grossName: AnsiString;
   eheAktiv, personen6Aktiv, personen7Aktiv, orteAktiv, optionAlt: Boolean;
   html: TStringList;
 
@@ -902,8 +1025,8 @@ begin
     end;
     Check(personNr > 0, 'Fixture benoetigt eine aufloesbare Partnerschaft');
     if personNr = 0 then Exit;
-    Form1.ucase(DataModule2.tblPersonen7Name.AsString, partnerName);
-    partnerName := partnerName + ' ' +
+    Form1.ucase(DataModule2.tblPersonen7Name.AsString, grossName);
+    partnerName := string(grossName) + ' ' +
       DataModule2.tblPersonen7Vornamen.AsString;
     Check(partnerNr > 0);
 

@@ -47,6 +47,11 @@ type
     FOrtMenge: Cardinal;
     FPersonenlistenTable1ControlsDisabled: Boolean;
     FPersonenlistenTable5ControlsDisabled: Boolean;
+    FPersonenLadevorgangTiefe: Integer;
+    FSicherungsWiederherstellungTiefe: Integer;
+    FPersonenBearbeitungSnapshot: string;
+    FPersonen6BearbeitungSnapshot: string;
+    FPersonen7BearbeitungSnapshot: string;
     FSpitzbasisScanAktiv: Boolean;
     FSpitzbasisZustandGesichert: Boolean;
     FSpitzbasisTable8Zustand: TSpitzbasisTabellenZustand;
@@ -59,6 +64,7 @@ type
       var AZustand: TSpitzbasisTabellenZustand);
     procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
+    function PersonenSnapshot(DataSet: TDataSet): string;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -780,6 +786,8 @@ type
     tblPersonen4Ur: TStringField; //B3C
     tblPersonen4Quelle: TStringField; //B40
     tblPersonen4Rufname: TStringField; //B44
+    procedure PersonenBeforeEdit(DataSet: TDataSet);
+    procedure PersonenBeforePost(DataSet: TDataSet);
   public
     destructor Destroy; override;
     procedure StarteOrtsvorschlaege;
@@ -829,6 +837,11 @@ type
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
     procedure OeffneBerichtsdaten;
+    procedure BeginnePersonenLadevorgang;
+    procedure BeendePersonenLadevorgang;
+    function PersonenLadevorgangAktiv: Boolean;
+    procedure BeginneSicherungsWiederherstellung;
+    procedure BeendeSicherungsWiederherstellung;
   end;
 
 var
@@ -836,7 +849,7 @@ var
 
 implementation
 
-uses AHNGlobals;
+uses AHNGlobals, AHNVirtuelleFelder;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -844,6 +857,94 @@ destructor TDataModule2.Destroy;
 begin
   StoppeOrtsvorschlaege;
   inherited Destroy;
+end;
+
+procedure TDataModule2.BeginnePersonenLadevorgang;
+begin
+  Inc(FPersonenLadevorgangTiefe);
+end;
+
+procedure TDataModule2.BeendePersonenLadevorgang;
+begin
+  if FPersonenLadevorgangTiefe <= 0 then
+    raise Exception.Create('Der Personen-Lademodus ist nicht aktiv.');
+  Dec(FPersonenLadevorgangTiefe);
+end;
+
+function TDataModule2.PersonenLadevorgangAktiv: Boolean;
+begin
+  Result := FPersonenLadevorgangTiefe > 0;
+end;
+
+procedure TDataModule2.BeginneSicherungsWiederherstellung;
+begin
+  BeginnePersonenLadevorgang;
+  Inc(FSicherungsWiederherstellungTiefe);
+end;
+
+procedure TDataModule2.BeendeSicherungsWiederherstellung;
+begin
+  if FSicherungsWiederherstellungTiefe <= 0 then
+    raise Exception.Create('Die Sicherungswiederherstellung ist nicht aktiv.');
+  Dec(FSicherungsWiederherstellungTiefe);
+  BeendePersonenLadevorgang;
+end;
+
+procedure TDataModule2.PersonenBeforePost(DataSet: TDataSet);
+var
+  Kommentar: TField;
+  Snapshot, Normalisiert: string;
+begin
+  Kommentar := DataSet.FindField('Kommentar');
+  if Kommentar = nil then
+    raise Exception.Create('Das Personenfeld Kommentar fehlt.');
+
+  if DataSet.State = dsInsert then
+  begin
+    Kommentar.AsString := PersonenUIDErgaenzen(Kommentar.AsString);
+    if (FSicherungsWiederherstellungTiefe = 0) and
+      not HatPersonenCHAN(Kommentar.AsString) then
+      Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
+  end
+  else if (DataSet.State = dsEdit) and not PersonenLadevorgangAktiv then
+  begin
+    if DataSet = tblPersonen then Snapshot := FPersonenBearbeitungSnapshot
+    else if DataSet = tblPersonen6 then Snapshot := FPersonen6BearbeitungSnapshot
+    else if DataSet = tblPersonen7 then Snapshot := FPersonen7BearbeitungSnapshot
+    else Snapshot := '';
+    if (Snapshot <> '') and (Snapshot <> PersonenSnapshot(DataSet)) then
+      Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
+  end;
+  Normalisiert := NormalisiereVirtuelleFelder(Kommentar.AsString);
+  if Normalisiert <> Kommentar.AsString then Kommentar.AsString := Normalisiert;
+end;
+
+function TDataModule2.PersonenSnapshot(DataSet: TDataSet): string;
+var
+  I: Integer;
+  Feld: TField;
+  Wert: string;
+begin
+  Result := '';
+  for I := 0 to DataSet.FieldCount - 1 do
+  begin
+    Feld := DataSet.Fields[I];
+    if Feld.DataType = ftGraphic then Continue;
+    if Feld.IsNull then Wert := #0
+    else Wert := #1 + Feld.AsString;
+    Result := Result + IntToStr(Length(Feld.FieldName)) + ':' + Feld.FieldName +
+      IntToStr(Length(Wert)) + ':' + Wert;
+  end;
+end;
+
+procedure TDataModule2.PersonenBeforeEdit(DataSet: TDataSet);
+var
+  Snapshot: string;
+begin
+  Snapshot := PersonenSnapshot(DataSet);
+  if DataSet = tblPersonen then FPersonenBearbeitungSnapshot := Snapshot
+  else if DataSet = tblPersonen6 then FPersonen6BearbeitungSnapshot := Snapshot
+  else if DataSet = tblPersonen7 then FPersonen7BearbeitungSnapshot := Snapshot;
 end;
 
 procedure TDataModule2.Notification(AComponent: TComponent; Operation: TOperation);

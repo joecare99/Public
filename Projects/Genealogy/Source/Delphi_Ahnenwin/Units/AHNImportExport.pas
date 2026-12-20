@@ -22,6 +22,8 @@ type
   TForm3 = class(TForm)
   private
     procedure ZeigeAhnenDOSKommentar(const AText: AnsiString);
+    procedure ImportiereGedcomZweistufig;
+    procedure gedein_5_legacy;
   published
     lblNameOder: TLabel; //2F0
     lblDatensatzNr: TLabel; //2F4
@@ -96,6 +98,7 @@ procedure BereiteOFBVorschauVor(AVorschau: TDruckvorschauForm;
 
 var
   Form3: TForm3;
+  GedcomProtokollOeffner: function(const ADatei: string): Boolean = nil;
 
 implementation
 
@@ -105,9 +108,34 @@ uses
   AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,
   AHNGedcomSourceTitleRecordKopie, AHNGedcomPlaceRecordKopie,
   AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
-  AHNGedcomPersonSourceKopie, AHNInterneBerichtOptionen;
+  AHNGedcomPersonSourceKopie, AHNGedcomBaum, AHNGedcomModell,
+  AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
+  AHNInterneBerichtOptionen, AHNVirtuelleFelder;
 
 {$R ..\Forms\ImportExport.DFM}
+
+function OFBUeberschrift(var AWert: AnsiString): Boolean;
+var
+  Eingabe: string;
+begin
+  Eingabe := AWert;
+  Result := InputQuery('OFB', #220'berschrift : ', Eingabe);
+  if Result then AWert := Eingabe;
+end;
+
+function OFBPersonenfelder(const AKommentar: string): string;
+var
+  MitUID, MitAenderung: Boolean;
+begin
+  MitUID := False;
+  MitAenderung := False;
+  if Form24 <> nil then
+  begin
+    MitUID := Form24.chkUID.Checked;
+    MitAenderung := Form24.chkLetzteAenderung.Checked;
+  end;
+  Result := PersonenfelderFuerAusgabe(AKommentar, MitUID, MitAenderung);
+end;
 
 { Local helpers of the original, unit level (not members of TForm3). }
 
@@ -1920,13 +1948,16 @@ begin
       if gIntWert244 = 1 then                                    {00587ACD..D4 jne->7B40}
         if Trim(DataModule2.tblPersonenAlter.AsString) <> '' then       {00587AD6..06 [5EC] Trim jbe->7B40}
           berichtZeile := berichtZeile + ' (' + DataModule2.tblPersonenAlter.AsString + ')';     {00587B08..3B CatN ebp-38 edx=4}
+      suchNadel := OFBPersonenfelder(DataModule2.tblPersonenKommentar.AsString);
+      if suchNadel <> '' then berichtZeile := berichtZeile + #13#10 + suchNadel;
       if gIntWert246 = 1 then                                    {00587B40..47 jne->7C91}
-        if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then   {00587B4D..7D [5B0] Trim jbe->7C91}
+        if Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '' then
         begin
           Form1.BearbeitenFrame.memKommentar.Width := Form1.TextFrame.dbmKommentar.Width;                {00587B83..A0 DBMemo1+48 -> Memo1 SetWidth}
           Form1.BearbeitenFrame.memKommentar.Font.Size := Form1.TextFrame.dbmKommentar.Font.Size;        {00587BA5..C9 DBMemo1+68 -> Memo1 FontSize}
           Form1.BearbeitenFrame.memKommentar.Clear;                                       {00587BD1..E0 vtbl+0DC}
-          Form1.BearbeitenFrame.memKommentar.Lines.Assign(DataModule2.tblPersonenKommentar);   {00587BE6..08 [220]+8 / [5B0]}
+          Form1.BearbeitenFrame.memKommentar.Lines.Text :=
+            SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString);
           if Form1.BearbeitenFrame.memKommentar.Lines.Count > 0 then                      {00587C0B..26 [220]+14 dec/test jl->7C91}
           begin
             i := Form1.BearbeitenFrame.memKommentar.Lines.Count;                          {00587C28..29 [ebp-50]}
@@ -2196,11 +2227,14 @@ begin
                 if Trim(DataModule2.tblPersonenAlter.AsString) <> '' then
                   berichtZeile := berichtZeile + ' (' + DataModule2.tblPersonenAlter.AsString + ')'; {0058934D..80}
               end;
+              suchNadel := OFBPersonenfelder(DataModule2.tblPersonenKommentar.AsString);
+              if suchNadel <> '' then berichtZeile := berichtZeile + #13#10 + suchNadel;
               { 00589385 Notiz-Block }
               if gIntWert246 = 1 then begin {00589385..8C}
-                if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then begin
+                if Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '' then begin
                   Form1.BearbeitenFrame.memKommentar.Clear;                                    {005893C8..DD}
-                  Form1.BearbeitenFrame.memKommentar.Lines.Add(DataModule2.tblPersonenKommentar.AsString); {005893DD..FF}
+                  Form1.BearbeitenFrame.memKommentar.Lines.Add(
+                    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString));
                   if Form1.BearbeitenFrame.memKommentar.Lines.Count > 0 then                   {0058941A..1D}
                      for notizIndex := Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 downto 0 do
                        berichtZeile := berichtZeile + #13#10 + Trim(Form1.BearbeitenFrame.memKommentar.Lines[notizIndex]);
@@ -2378,8 +2412,13 @@ begin
                       sub_00576F54(eheIndex, suchNadel);
                       gStrWert163.Add(DataModule2.tblPersonenStort.AsString + '' + suchNadel); {0058A596..B3}
                     end;
+                    suchNadel := OFBPersonenfelder(DataModule2.tblPersonenKommentar.AsString);
+                    if suchNadel <> '' then
+                      berichtZeile := berichtZeile + ' (' +
+                        StringReplace(suchNadel, #13#10, '; ', [rfReplaceAll]) + ')';
                     if gIntWert246 = 1 then begin                        {0058A5B6..BD}
-                      berichtZeile := berichtZeile + ' ' + Trim(DataModule2.tblPersonenKommentar.AsString); {0058A5BF..FE edx=3}
+                      berichtZeile := berichtZeile + ' ' +
+                        Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString));
                     end;
                   end;
                   { 0058A61D Kind-Loop-Tail (T1-Paradox-Fix: 3 Kanten getauscht, s. Recon-Notizen) }
@@ -2755,7 +2794,7 @@ begin
      end;
    end;
    DataModule2.tblOFBArbeit.EmptyDataSet;                                 {0058C31A..22 [8B8]}
-   InputQuery('OFB', 'Überschrift : ', gStrWert16);          {0058C34F..68 var-Result, Boolesch-Rückwert verworfen}
+   OFBUeberschrift(gStrWert16);          {0058C34F..68 var-Result, Boolesch-Rückwert verworfen}
    DataModule2.tblAusgabeZeilen.Open;                         {0058C4D4..E1}
    BereiteOFBVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
      gStrWert16, 'OFB');
@@ -2947,15 +2986,15 @@ begin
         begin
           DataModule2.tblOFBArbeitHei.AsString := '';                            {0058D647..D658 [924] xor edx}
           { 0058D65E..D6B5: Copy in [ebp-114] — Original-Totalspeicher (s1 nie gelesen) }
-          s1 := Copy(DataModule2.tblPersonenKommentar.AsString,
+          s1 := Copy(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString),
                      Pos(#$92 + 'N',
-                     DataModule2.tblPersonenKommentar.AsString) + 3, 4);
+                     SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) + 3, 4);
           if Pos(#$92 + 'N',
-                 DataModule2.tblPersonenKommentar.AsString) > 0 then     {0058D6BA..D6E4 jle->D75D}
+                 SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0 then
             DataModule2.tblOFBArbeitHei.AsString := Copy(                        {0058D6E6..D757}
-              DataModule2.tblPersonenKommentar.AsString,
+              SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString),
               Pos(#$92 + 'N',
-                  DataModule2.tblPersonenKommentar.AsString) + 3, 4);
+                  SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) + 3, 4);
         end;
         if DataModule2.tblEhen4.FindKey(                             {0058D75D..D798 je->D9CB}
            [DataModule2.tblPersonenNummer.AsInteger]) then
@@ -3138,11 +3177,11 @@ begin
               end;
               { W-Hei: EIN Pos-Check, kein '' vorab, kein 1. dead-Copy (vs. M) }
               if Pos(#$92 + 'N',                                    {0058E571..E59B jle->E614}
-                     DataModule2.tblPersonenKommentar.AsString) > 0 then
+                     SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0 then
                 DataModule2.tblOFBArbeitHei.AsString := Copy(                     {0058E59D..E60E LStrCopy}
-                  DataModule2.tblPersonenKommentar.AsString,
+                  SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString),
                   Pos(#$92 + 'N',
-                      DataModule2.tblPersonenKommentar.AsString) + 3, 4);
+                      SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) + 3, 4);
               DataModule2.tblOFBArbeit.Post;                                      {0058E614..E623 +248}
             end;
             DataModule2.tblEhen4.Next;                               {0058E629..E636}
@@ -3535,10 +3574,12 @@ begin
       if Trim(DataModule2.tblPersonenAlter.AsString) <> '' then      {00590363..0393 [5EC] Trim jbe->03CB}
         gStrTextWert36 := gStrTextWert36 + ' (' +                 {00590395..03C6 CatN edx=4 ebx}
           DataModule2.tblPersonenAlter.AsString + ')';
+    v := OFBPersonenfelder(DataModule2.tblPersonenKommentar.AsString);
+    if v <> '' then gStrTextWert36 := gStrTextWert36 + #13#10 + v;
     if gIntWert246 = 1 then                                   {005903CB..03D2 jne->0437}
-      if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then  {005903D4..0404 [5B0] Trim jbe->0437}
+      if Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '' then
         gStrTextWert36 := gStrTextWert36 + #13#10 +               {00590406..0432 CatN edx=3 ebx 595518}
-          DataModule2.tblPersonenKommentar.AsString;
+          SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString);
     if Trim(DataModule2.tblOFBArbeitEh.AsString) <> '' then                  {00590437..0467 [914]+60 jbe->005944D1}
     begin
       i := Round(Length(DataModule2.tblOFBArbeitEh.AsString) / 7);            {0059046D..04AF LStrLen fdiv 7 @ROUND [ebp-64]}
@@ -3813,11 +3854,14 @@ begin
                 if Trim(DataModule2.tblPersonenAlter.AsString) <> '' then      {00591B5C..1B8C [5EC] jbe->1BC4}
                   gStrTextWert36 := gStrTextWert36 + ' (' +                  {00591B8E..1BBF CatN edx=4 ebx}
                     DataModule2.tblPersonenAlter.AsString + ')';
+              v := OFBPersonenfelder(DataModule2.tblPersonenKommentar.AsString);
+              if v <> '' then gStrTextWert36 := gStrTextWert36 + #13#10 + v;
               if gIntWert246 = 1 then                                    {00591BC4..1BCB jne->1CBC}
-                if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then   {00591BD1..1C01 [5B0] jbe->1CBC}
+                if Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '' then
                 begin
                   Form1.BearbeitenFrame.memKommentar.Clear;                                       {00591C07..1C16 [40C] vtbl+0DC}
-                  Form1.BearbeitenFrame.memKommentar.Lines.Add(DataModule2.tblPersonenKommentar.AsString); {00591C1C..1C3E [40C]+220 vtbl+8}
+                  Form1.BearbeitenFrame.memKommentar.Lines.Add(
+                    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString));
                   if Form1.BearbeitenFrame.memKommentar.Lines.Count > 0 then                      {00591C41..1C5C Count-1 jl->1CBC}
                     for k := 0 to Form1.BearbeitenFrame.memKommentar.Lines.Count - 1 do           {00591C5E..1C62 [ebp-18]}
                       gStrTextWert36 := gStrTextWert36 + #13#10 +           {00591C69..1CB7 CatN edx=3 ebx}
@@ -4141,10 +4185,15 @@ begin
                           sub_00576F54(eheIndex, v);                 {00592FB1..CB}
                           gStrWert163.Add(DataModule2.tblPersonenStort.AsString + '' + v); {00592FBE..34}
                         end;
+                        v := OFBPersonenfelder(DataModule2.tblPersonenKommentar.AsString);
+                        if v <> '' then
+                          gStrTextWert36 := gStrTextWert36 + ' (' +
+                            StringReplace(v, #13#10, '; ', [rfReplaceAll]) + ')';
                         if gIntWert246 = 1 then                {00592F98..A5 jne->00593012}
                         begin
-                          if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then {00592FA5..C9 bJ->00593012}
-                            gStrTextWert36 := gStrTextWert36 + ' (' + DataModule2.tblPersonenKommentar.AsString + ')'; {00592FDB..041 CatN ebx edx=4}
+                          if Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '' then
+                            gStrTextWert36 := gStrTextWert36 + ' (' +
+                              SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString) + ')';
                         end;
                       end;                                     {end if eli=0 (M)}
                     end;                                         {end if Mutter=epNummer}
@@ -4333,7 +4382,7 @@ begin
   end;                                {00594EB7 jmp->00594EC3}
   DataModule2.tblOFBArbeit.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
   gStrWert16 := '';                                      {00594EFD..F02 @LStrClr}
-  if InputQuery('OFB', 'Überschrift : ', gStrWert16) then {00594F07..F1D je->005952BA}
+  if OFBUeberschrift(gStrWert16) then {00594F07..F1D je->005952BA}
   begin
     DataModule2.tblAusgabeZeilen.Open;                               {005950A1..50AE [0E0]}
     BereiteOFBVorschauVor(DruckvorschauForm, DataModule2.tblAusgabeZeilen,
@@ -4801,7 +4850,97 @@ begin
     LoeseAhnenGedcomEheQuelle);
 end;
 
+procedure TForm3.ImportiereGedcomZweistufig;
+var
+  Dokument: TGedcomDokument;
+  Modell: TGedcomModell;
+  Ergebnis: TGedcomImportErgebnis;
+  Fehlerprotokoll: TGedcomProtokoll;
+  procedure ProtokollAnzeigen(AProtokoll: TGedcomProtokoll; const AText: string);
+  var Datei: string; Geoeffnet: Boolean;
+  begin
+    Screen.Cursor := crDefault;
+    try
+      Datei := AProtokoll.Speichern(dlgOeffnen.FileName);
+    except
+      on E: Exception do
+      begin
+        ShowMessage(AText + #13#10#13#10 +
+          'Das Importprotokoll konnte nicht gespeichert werden: ' + E.Message);
+        Exit;
+      end;
+    end;
+    if Application.MessageBox(PChar(AText + #13#10#13#10 +
+      'Importprotokoll: ' + Datei + #13#10 +
+      'Protokoll im Standard-Editor ' + #246 + 'ffnen?'),
+      'GEDCOM-Import - Protokoll',
+      MB_YESNO or MB_ICONINFORMATION or MB_DEFBUTTON2) = IDYES then
+    begin
+      if Assigned(GedcomProtokollOeffner) then
+        Geoeffnet := GedcomProtokollOeffner(Datei)
+      else
+        Geoeffnet := ShellExecute(Application.Handle, 'open', PChar(Datei),
+          nil, nil, SW_SHOWNORMAL) > 32;
+      if not Geoeffnet then
+        ShowMessage('Das Importprotokoll konnte nicht ge' + #246 +
+          'ffnet werden. Datei: ' + Datei);
+    end;
+  end;
+begin
+  dlgOeffnen.Filter := 'Gedcom-Dateien (*.ged)|*.ged';
+  if not dlgOeffnen.Execute then Exit;
+  Dokument := TGedcomDokument.Create;
+  Modell := nil;
+  Ergebnis := nil;
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      Dokument.LadeDatei(dlgOeffnen.FileName);
+      Modell := TGedcomModell.Create(Dokument);
+      try
+        Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+      except
+        on E: EBDEZeichenverlust do
+          if Application.MessageBox(PChar(E.Message + #13#10#13#10 +
+            'Beim Fortsetzen koennen diese Zeichen ersetzt werden. ' +
+            'Die Originalzeilen bleiben im Importprotokoll erhalten. ' +
+            'Trotzdem importieren?'), 'GEDCOM-Import',
+            MB_YESNO or MB_ICONWARNING or MB_DEFBUTTON2) = IDYES then
+            Ergebnis := ImportiereGedcomModell(Dokument, Modell, True)
+          else
+            Exit;
+      end;
+      ProtokollAnzeigen(Ergebnis.Protokoll, Ergebnis.Meldung + #13#10 +
+        Format('%d Pr' + #252 + 'fhinweise im Importprotokoll.',
+          [Ergebnis.Protokoll.Eintraege.Count]));
+    except
+      on E: Exception do
+      begin
+        Fehlerprotokoll := TGedcomProtokoll.Create;
+        try
+          Fehlerprotokoll.Abbruch(E.ClassName + ': ' + E.Message);
+          ProtokollAnzeigen(Fehlerprotokoll,
+            'GEDCOM-Import abgebrochen: ' + E.ClassName + ': ' + E.Message +
+            #13#10 + 'Bereits importierte Daten bitte pr' + #252 + 'fen.');
+        finally
+          Fehlerprotokoll.Free;
+        end;
+      end;
+    end;
+  finally
+    Ergebnis.Free;
+    Modell.Free;
+    Dokument.Free;
+    Screen.Cursor := crDefault;
+  end;
+end;
+
 procedure TForm3.gedein_5;
+begin
+  ImportiereGedcomZweistufig;
+end;
+
+procedure TForm3.gedein_5_legacy;
 label
   LHeaderLoop, LPhase1, LPhase1Tail, LPhase2, LPhase2Start, LPhase2Tail,
   LPhase3, LPhase3Tail;
@@ -4835,6 +4974,18 @@ var
   PersonAdresse: TAhnenGedcomPersonAdresse;
   PersonQuelle: TAhnenGedcomPersonQuelle;
   PersonEreignisquellen: TAhnenGedcomPersonEreignisquellen;
+  Familienverweise: array of AnsiString;
+
+  procedure SchreibeFamilienverweise;
+  var
+    I: Integer;
+  begin
+    for I := 0 to Length(Familienverweise) - 1 do
+      sub_005BD88C(Familienverweise[I],
+        DataModule2.tblPersonenNummer.AsInteger);
+    SetLength(Familienverweise, 0);
+  end;
+
 begin
   { $005BFB94: kompletter Import einer GEDCOM-Datei. Legt zun?chst eine
     tempor?re Familiestabelle "fsc" (Nr/Fnr/V/M/K) im EXE-Verzeichnis an und
@@ -5402,6 +5553,7 @@ begin
     { 005C2812: @INDI-Einstieg. }
     if PersonPhase2Aktiv then
     begin
+      SchreibeFamilienverweise;
       SchreibeAhnenGedcomPersonKontakt(
         DataModule2.tblPersonen, PersonKontakt);
       SchreibeAhnenGedcomPersonAdresse(
@@ -5565,18 +5717,11 @@ begin
     sub_005772E4('Quelle zu Name ' + IntToStr(namIdx) + ': ' +
       Copy(zeile, 8, Length(zeile)));  {005C35CE CatN4}
 
-  { TODO C6: 1 SEX-Rest am 005C3640 ff. - Listing-Extrakt L3553..4302 }
   if Pos('1 SEX', zeile) > 0 then  {005C3640}
   begin
     srcstr := Trim(Copy(zeile, 7, Length(zeile)));  {005C3656}
-    if Pos('Mm', srcstr) > 0 then  {005C3675}
-      DataModule2.tblPersonenGeschlecht.AsString := 'm'  {005C368B [548]}
-    else if Pos('FfWw', srcstr) > 0 then  {005C36D2}
-      DataModule2.tblPersonenGeschlecht.AsString := 'w'  {005C36E8}
-    else if Pos('Xx', srcstr) > 0 then  {005C372F}
-      DataModule2.tblPersonenGeschlecht.AsString := 'x'  {005C3745}
-    else if Pos('Uu', srcstr) > 0 then  {005C3789}
-      DataModule2.tblPersonenGeschlecht.AsString := 'x';  {005C379F [548]}
+    DataModule2.tblPersonenGeschlecht.AsString :=
+      GedcomGeschlecht(srcstr, DataModule2.tblPersonenGeschlecht.AsString);
   end;
   if Pos('2 _RUFN', zeile) > 0 then  {005C37BB}
   begin
@@ -5643,7 +5788,8 @@ begin
   end;
   if Pos('1 FAMS', zeile) > 0 then  {005C3AE8}
   begin
-    sub_005BD88C(zeile, DataModule2.tblPersonenNummer.AsInteger);  {005C3AFC}
+    SetLength(Familienverweise, Length(Familienverweise) + 1);
+    Familienverweise[High(Familienverweise)] := zeile;
     goto LPhase2Tail;
   end;
   if Pos('1 FAMC', zeile) > 0 then  {005C3B15}
@@ -5813,6 +5959,7 @@ begin
   begin
     if PersonPhase2Aktiv then
     begin
+      SchreibeFamilienverweise;
       SchreibeAhnenGedcomPersonKontakt(
         DataModule2.tblPersonen, PersonKontakt);
       SchreibeAhnenGedcomPersonAdresse(
@@ -5828,6 +5975,7 @@ begin
   begin
     if PersonPhase2Aktiv then
     begin
+      SchreibeFamilienverweise;
       SchreibeAhnenGedcomPersonKontakt(
         DataModule2.tblPersonen, PersonKontakt);
       SchreibeAhnenGedcomPersonAdresse(

@@ -2,7 +2,7 @@ object Form17: TForm17
   Left = 193
   Top = 115
   Width = 259
-  Height = 519
+  Height = 567
   Caption = 'Parameter f'#252'r Familienblatt'
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -17,7 +17,7 @@ object Form17: TForm17
   TextHeight = 13
   object bbtFertig: TBitBtn
     Left = 32
-    Top = 445
+    Top = 493
     Width = 75
     Height = 24
     Caption = 'Fertig'
@@ -52,7 +52,7 @@ object Form17: TForm17
   end
   object bbtAbbruch: TBitBtn
     Left = 136
-    Top = 445
+    Top = 493
     Width = 80
     Height = 24
     Caption = 'Abbruch'
@@ -70,12 +70,12 @@ object Form17: TForm17
     Left = 0
     Top = 0
     Width = 243
-    Height = 433
+    Height = 481
     Align = alTop
     TabOrder = 2
     object shpWert1: TShape
       Left = 2
-      Top = 374
+      Top = 422
       Width = 246
       Height = 1
     end
@@ -277,7 +277,7 @@ object Form17: TForm17
     end
     object radAllemarkieren: TRadioButton
       Left = 71
-      Top = 384
+      Top = 432
       Width = 113
       Height = 17
       Caption = 'alle markieren'
@@ -292,7 +292,7 @@ object Form17: TForm17
     end
     object radAllel246schen: TRadioButton
       Left = 71
-      Top = 408
+      Top = 456
       Width = 113
       Height = 17
       Caption = 'alle l'#246'schen'
@@ -318,6 +318,22 @@ object Form17: TForm17
       Font.Style = []
       ParentFont = False
       TabOrder = 16
+    end
+    object chkUID: TCheckBox
+      Left = 72
+      Top = 374
+      Width = 158
+      Height = 17
+      Caption = 'UID'
+      TabOrder = 17
+    end
+    object chkLetzteAenderung: TCheckBox
+      Left = 72
+      Top = 398
+      Width = 158
+      Height = 17
+      Caption = 'Letzte '#196'nderung'
+      TabOrder = 18
     end
   end
 end

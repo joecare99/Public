@@ -39,6 +39,8 @@ type
     radAllemarkieren: TRadioButton; //338
     radAllel246schen: TRadioButton; //33C
     chkDatensatzNr: TCheckBox; //340
+    chkUID: TCheckBox;
+    chkLetzteAenderung: TCheckBox;
     procedure radAllemarkierenClick(Sender: TObject); //00545014
     procedure fambeltern(AIn: AnsiString); //0053FD18
     procedure FormShow(Sender: TObject); //00545204
@@ -62,6 +64,8 @@ var
   Form17: TForm17;
 
 implementation
+
+uses AHNVirtuelleFelder;
 
 {$R ..\Forms\FamilienblattParameter.DFM}
 
@@ -129,6 +133,8 @@ begin
   chkAndereSchreibweisen.Checked := True;
   chkSterbeAlter.Checked := True;
   chkBilder.Checked := True;
+  chkUID.Checked := True;
+  chkLetzteAenderung.Checked := True;
 end;
 
 procedure sub_0053D06C(ALine: AnsiString; var AErgebnis: AnsiString);
@@ -319,6 +325,8 @@ begin
   chkAndereSchreibweisen.Checked := False;
   chkSterbeAlter.Checked := False;
   chkBilder.Checked := False;
+  chkUID.Checked := False;
+  chkLetzteAenderung.Checked := False;
 end;
 
 procedure TForm17.nam2(AIn: AnsiString);
@@ -370,6 +378,15 @@ begin
     DataModule2.tblAusgabeZeilenZeile.AsString := s;
     DataModule2.tblAusgabeZeilenNm2.AsString := AIn;
     DataModule2.tblAusgabeZeilen.Post;
+  end;
+  s := PersonenfelderFuerAusgabe(DataModule2.tblPersonen2Kommentar.AsString,
+    chkUID.Checked, chkLetzteAenderung.Checked);
+  if s <> '' then
+  begin
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := AIn + s;
+    DataModule2.tblAusgabeZeilen.Post;
+    Inc(gSachZeilenZaehler);
   end;
 end;
 
@@ -640,13 +657,24 @@ begin
 
   { 0054157D: Kommentar-Rohzeile (CB3): ohne Umbruch, BLOESSELKommentar
     ungekuerzt ausgeben (eigener Table14-Satz). }
+  DataModule2.tblPersonen2.FindKey([nrMain]);
+  s1 := PersonenfelderFuerAusgabe(DataModule2.tblPersonen2Kommentar.AsString,
+    chkUID.Checked, chkLetzteAenderung.Checked);
+  if s1 <> '' then
+  begin
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := s1;
+    DataModule2.tblAusgabeZeilen.Post;
+    Inc(gSachZeilenZaehler);
+  end;
   if chkTexte.Checked then
   begin
     DataModule2.tblPersonen2.FindKey([nrMain]);   { 005415A0: FindKey-Schluessel }
-    if Trim(DataModule2.tblPersonen2Kommentar.AsString) <> '' then
+    if Trim(SichtbarerKommentar(DataModule2.tblPersonen2Kommentar.AsString)) <> '' then
     begin
       DataModule2.tblAusgabeZeilen.Append;             { 005415D9: TDataSet.Append }
-      DataModule2.tblAusgabeZeilenZeile.AsString := DataModule2.tblPersonen2Kommentar.AsString;
+      DataModule2.tblAusgabeZeilenZeile.AsString :=
+        SichtbarerKommentar(DataModule2.tblPersonen2Kommentar.AsString);
       DataModule2.tblAusgabeZeilen.Post;               { TDataSet.Post }
       Inc(gSachZeilenZaehler);
     end;
@@ -923,11 +951,12 @@ begin
         { 0054281B: Kommentar-Zeilen (CB3) der Partnerperson
           Zeile je Memo1.GetLines[i] ausgeben. }
         if chkTexte.Checked and
-           (DataModule2.tblPersonen2Kommentar.AsString <> '') then
+           (SichtbarerKommentar(DataModule2.tblPersonen2Kommentar.AsString) <> '') then
         begin
           kommentarZeilen := TStringList.Create;
           try
-            kommentarZeilen.Text := DataModule2.tblPersonen2Kommentar.AsString;
+            kommentarZeilen.Text :=
+              SichtbarerKommentar(DataModule2.tblPersonen2Kommentar.AsString);
             for cm := 0 to kommentarZeilen.Count - 1 do
             begin
               DataModule2.tblAusgabeZeilen.Append;

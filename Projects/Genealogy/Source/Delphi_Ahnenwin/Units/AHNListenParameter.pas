@@ -64,6 +64,8 @@ type
     chkAndereSchreibweise: TCheckBox; //374
     chkDatensatzNr: TCheckBox; //378
     chkGrossbuchstaben: TCheckBox; //37C
+    chkUID: TCheckBox;
+    chkLetzteAenderung: TCheckBox;
     procedure btnKekMehrClick(Sender: TObject); //005588F4
     procedure voralph; //005574EC
     procedure vorf; //00557E64
@@ -92,7 +94,7 @@ var
 implementation
 
 uses
-  AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals, AHNHelpers, AHNViewModel, AHNListenParameterVM, StrUtils, Dialogs, AHNInterneBerichtOptionen;
+  AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals, AHNHelpers, AHNViewModel, AHNListenParameterVM, StrUtils, Dialogs, AHNInterneBerichtOptionen, AHNVirtuelleFelder;
 
 {$R ..\Forms\ListenParameter.DFM}
 
@@ -950,6 +952,8 @@ begin
   chkLebensorte.Checked := False;
   chkBuergerorte.Checked := False;
   chkGrossbuchstaben.Checked := False;
+  chkUID.Checked := False;
+  chkLetzteAenderung.Checked := False;
 end;
 
 procedure TForm19.btnGenerationWenigerClick(Sender: TObject);
@@ -987,6 +991,8 @@ begin
   chkLebensorte.Checked := True;
   chkBuergerorte.Checked := True;
   chkGrossbuchstaben.Checked := True;
+  chkUID.Checked := True;
+  chkLetzteAenderung.Checked := True;
 end;
 
 procedure TForm19.btnGenerationMehrClick(Sender: TObject);
@@ -1185,12 +1191,15 @@ begin
     //00551EA2-00551F27: Kommentar-Block (chkTexte, +304) - der einzige
     //Block, der ANR als Gate benutzt: if chkTexte AND Kommentar <> '' AND
     //ANR = 0, dann Append + Zeile := Kommentar (ohne Praefix gvar!) + Post.
+    feldWert := PersonenfelderFuerAusgabe(DataModule2.tblPersonen6Kommentar.AsString,
+      chkUID.Checked, chkLetzteAenderung.Checked);
+    if feldWert <> '' then SchreibeAusgabe(feldWert, '');
     if chkTexte.Checked and (ANR = 0) then
     begin
-      feldWert := Trim(DataModule2.tblPersonen6Kommentar.AsString);
-      if feldWert <> '' then
+      feldWert := SichtbarerKommentar(DataModule2.tblPersonen6Kommentar.AsString);
+      if Trim(feldWert) <> '' then
       begin
-        SchreibeAusgabe(DataModule2.tblPersonen6Kommentar.AsString, '');
+        SchreibeAusgabe(feldWert, '');
       end;
     end;
     //00551F2D-00551F48: Breite-Abgleich Form1: DBMemo1.Width := Memo1.Width

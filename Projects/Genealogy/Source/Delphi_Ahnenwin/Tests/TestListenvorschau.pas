@@ -684,7 +684,7 @@ begin
     CheckEquals(1123, (Vorschau.FindComponent(
       'FamilienblattVorschauBild') as TImage).Picture.Bitmap.Width);
     CheckEquals('150  Person 150', Vorschau.ListenZeilen[150]);
-    Check(GetTempPath(SizeOf(TempPfad), TempPfad) > 0);
+    Check(GetTempPath(Length(TempPfad), TempPfad) > 0);
     Check(GetTempFileName(TempPfad, 'ofb', 0, TempDatei) <> 0);
     PDF := TStringList.Create;
     try

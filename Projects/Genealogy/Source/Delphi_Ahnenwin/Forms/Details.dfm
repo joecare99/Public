@@ -45,7 +45,7 @@ object DetailsFrame: TDetailsFrame
     Visible = False
   end
   object lblNr: TLabel
-    Left = 687
+    Left = 558
     Top = 2
     Width = 15
     Height = 15
@@ -59,7 +59,7 @@ object DetailsFrame: TDetailsFrame
   end
   object lblID: TLabel
     Left = 688
-    Top = 22
+    Top = 2
     Width = 12
     Height = 15
     Caption = 'ID'
@@ -69,6 +69,19 @@ object DetailsFrame: TDetailsFrame
     Font.Name = 'Arial'
     Font.Style = []
     ParentFont = False
+  end
+  object lblUID: TPersonenUIDLabel
+    Left = 520
+    Top = 28
+    Width = 260
+    Height = 12
+    Alignment = taRightJustify
+    AutoSize = False
+    Font.Color = clGrayText
+    Font.Height = -9
+    Font.Name = 'Arial'
+    ParentFont = False
+    ShowHint = True
   end
   object lblName: TLabel
     Left = 6
@@ -375,7 +388,7 @@ object DetailsFrame: TDetailsFrame
     Height = 1
   end
   object dbtNummer: TDBText
-    Left = 715
+    Left = 586
     Top = 0
     Width = 68
     Height = 17
@@ -441,7 +454,7 @@ object DetailsFrame: TDetailsFrame
   end
   object dbeIDNR: TTextHintDBEdit
     Left = 715
-    Top = 20
+    Top = 0
     Width = 68
     Height = 23
     HelpContext = 43
@@ -1262,6 +1275,30 @@ object DetailsFrame: TDetailsFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 30
+  end
+  object lblTitel: TLabel
+    Left = 423
+    Top = 121
+    Width = 25
+    Height = 15
+    Caption = 'Titel'
+  end
+  object dbeTitel: TPersonenTitelEdit
+    Left = 465
+    Top = 117
+    Width = 315
+    Height = 24
+    Hint = 'Mehrere Titel mit Semikolon trennen; Semikolon im Titel als \; eingeben'
+    DataField = 'Kommentar'
+    TextHint = 'Titel eingeben'
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = 'Arial'
+    Font.Style = []
+    ParentFont = False
+    ShowHint = True
+    TabOrder = 58
   end
   object dbeRufname: TTextHintDBEdit
     Left = 480

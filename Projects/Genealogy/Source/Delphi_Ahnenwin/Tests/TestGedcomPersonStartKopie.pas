@@ -33,6 +33,7 @@ type
     procedure TestPhase2NeuenPersonensatzBeginnen;
     procedure TestPhase2EinzelnenErstenDatensatzEditieren;
     procedure TestPhase2NachVorhandenemDatensatzAppendieren;
+    procedure TestGeschlechtAusGedcom;
   end;
 
 procedure TGedcomPersonStartKopieTests.ErstelleHeader(ATabelle: TTable;
@@ -328,6 +329,18 @@ begin
   BeginneAhnenGedcomPhase2Person(FNeuPersonen, Datensatz);
   VergleichePhase2PersonStart;
   Check(FAltPersonen.State = dsInsert);
+end;
+
+procedure TGedcomPersonStartKopieTests.TestGeschlechtAusGedcom;
+begin
+  CheckEquals('m', GedcomGeschlecht('M', ''));
+  CheckEquals('m', GedcomGeschlecht(' m ', ''));
+  CheckEquals('w', GedcomGeschlecht('F', ''));
+  CheckEquals('w', GedcomGeschlecht('w', ''));
+  CheckEquals('x', GedcomGeschlecht('U', ''));
+  CheckEquals('x', GedcomGeschlecht('x', ''));
+  CheckEquals('m', GedcomGeschlecht('', 'm'));
+  CheckEquals('w', GedcomGeschlecht('unbekannt', 'w'));
 end;
 
 initialization

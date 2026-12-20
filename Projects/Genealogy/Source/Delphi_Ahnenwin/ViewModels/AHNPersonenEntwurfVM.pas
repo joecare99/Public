@@ -293,6 +293,7 @@ begin
   FDataset.FieldDefs.Add('Kistat', ftString, 2, False);
   FDataset.FieldDefs.Add('Hausname', ftString, 70, False);
   FDataset.FieldDefs.Add('Rufname', ftString, 40, False);
+  FDataset.FieldDefs.Add('Kommentar', ftMemo, 0, False);
 end;
 
 procedure TPersonenEntwurfViewModel.BeginneEntwurf(

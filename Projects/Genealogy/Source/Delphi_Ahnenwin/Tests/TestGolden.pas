@@ -31,17 +31,33 @@ type
     procedure TestOFBDruckmenueOeffnetGemeinsameVorschau;
   end;
 
+  TQuellenverwaltungTests = class(TTestCase)
+  published
+    procedure TestQuellenverwaltungSpeichernAbbrechenUndUmbenennen;
+  end;
+
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, DBCtrls, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
   AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
-  AHNFokoBearbeiten, AHNOFBParameter;
+  AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
+  AHNVirtuelleFelder;
 
 type
+  TQuellenDialogAutomation = class(TComponent)
+  public
+    Timer: TTimer;
+    Gesehen: Boolean;
+    Fehler: string;
+    constructor Create(AOwner: TComponent); override;
+    procedure Fertig(Sender: TObject);
+    procedure FehlerNachPost(DataSet: TDataSet);
+  end;
+
   TTestSpeicherDialog = class(TSaveDialog)
     function Execute(ParentWnd: HWND): Boolean; override;
   end;
@@ -71,7 +87,8 @@ type
     Abbrechen: Boolean;
     TimerAufrufe, ParameterDialoge, TitelDialoge: Integer;
     VorschauGesehen: Boolean;
-    AusgewaehlterName, Titel, Untertitel, Zeilen, Fehler: string;
+    AusgewaehlterName, Wunschname, Titel, Untertitel, Zeilen, Frage, Fehler: string;
+    PersonenfelderPruefen: Boolean;
     constructor Create(AOwner: TComponent); override;
   end;
 
@@ -120,6 +137,36 @@ type
   public
     constructor Create(AOwner: TComponent); override;
   end;
+
+constructor TQuellenDialogAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Timer := TTimer.Create(Self);
+  Timer.Enabled := False;
+  Timer.Interval := 50;
+  Timer.OnTimer := Fertig;
+end;
+
+procedure TQuellenDialogAutomation.Fertig(Sender: TObject);
+begin
+  if not Form30.Visible then Exit;
+  Timer.Enabled := False;
+  Gesehen := True;
+  try
+    Form30.bbtFertig.Click;
+  except
+    on E: Exception do
+    begin
+      Fehler := E.Message;
+      Form30.Close;
+    end;
+  end;
+end;
+
+procedure TQuellenDialogAutomation.FehlerNachPost(DataSet: TDataSet);
+begin
+  raise Exception.Create('Testfehler nach Quellen-Post');
+end;
 
 function TTestSpeicherDialog.Execute(ParentWnd: HWND): Boolean;
 begin
@@ -402,8 +449,25 @@ begin
       TimerKomponente.Enabled := False;
       Exit;
     end;
-    Form24.lstWert1.ItemIndex := 0;
-    AusgewaehlterName := Form24.lstWert1.Items[0];
+    if Wunschname <> '' then
+      Form24.lstWert1.ItemIndex := Form24.lstWert1.Items.IndexOf(Wunschname)
+    else
+      Form24.lstWert1.ItemIndex := 0;
+    if Form24.lstWert1.ItemIndex < 0 then
+    begin
+      Fehler := 'Der Testname fehlt im OFB-Parameterfenster.';
+      Form24.sbtAbbruchClick(nil);
+      TimerKomponente.Enabled := False;
+      Exit;
+    end;
+    AusgewaehlterName := Form24.lstWert1.Items[Form24.lstWert1.ItemIndex];
+    if PersonenfelderPruefen then
+    begin
+      Form24.chkText.Checked := True;
+      Form24.chkUID.Checked := True;
+      Form24.chkLetzteAenderung.Checked := True;
+      Form24.chkAuchEinzelpersonen.Checked := True;
+    end;
     Form24.lstWert1DblClick(nil);
     Form24.sbtOFBDruckClick(nil);
     Exit;
@@ -415,6 +479,11 @@ begin
       fenster := Screen.Forms[i];
       if (fenster <> Form24) and fenster.Visible and
         (fenster.Caption = 'OFB') then
+      begin
+        for j := 0 to fenster.ComponentCount - 1 do
+          if (fenster.Components[j] is TLabel) and
+            (Pos('berschrift', TLabel(fenster.Components[j]).Caption) > 0) then
+            Frage := TLabel(fenster.Components[j]).Caption;
         for j := 0 to fenster.ComponentCount - 1 do
           if fenster.Components[j] is TEdit then
           begin
@@ -424,6 +493,7 @@ begin
             fenster.ModalResult := mrOk;
             Exit;
           end;
+      end;
     end;
 
   if DruckvorschauForm.Visible then
@@ -791,7 +861,10 @@ begin
         DataModule2.tblPersonen7Gebjahr.AsString := '1890';
         DataModule2.tblPersonen7Beruf.AsString := 'Testberuf';
         DataModule2.tblPersonen7IDNR.AsString := 'T-1';
-        DataModule2.tblPersonen7Kommentar.AsString := 'Ein Testkommentar';
+        DataModule2.tblPersonen7Kommentar.AsString :=
+          '!Titel: Listentitel'#13#10'!UID: listen-uid'#13#10 +
+          '!Letzte Aenderung: 2001-02-03 04:05:06'#13#10 +
+          '!GEDCOM SOURCE: listengeheim'#13#10'\!Ein Testkommentar';
         DataModule2.tblPersonen7Quelle.AsString := 'Personenquelle';
         DataModule2.tblPersonen7Hausname.AsString := 'Testhof';
       end;
@@ -842,6 +915,8 @@ begin
     Form19.chkIDs.Checked := True;
     Form19.chkDatensatzNr.Checked := True;
     Form19.chkTexte.Checked := True;
+    Form19.chkUID.Checked := True;
+    Form19.chkLetzteAenderung.Checked := True;
     Form19.chkAhnenschwund.Checked := True;
     Form19.chkQuellen.Checked := True;
     Form19.chkTrauzeugen.Checked := True;
@@ -855,6 +930,12 @@ begin
       automation.FTimer.Enabled := False;
     end;
     Check(DruckvorschauForm.Visible, 'Nachfahrenliste oeffnet eine Vorschau');
+    Check(Pos('Titel: Listentitel', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('UID: listen-uid', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06',
+      DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('!Ein Testkommentar', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('listengeheim', DruckvorschauForm.ListenZeilen.Text) = 0);
     Check((gSortierteNamen = alteNamen) and (gSortierteKekZeilen = alteOrte),
       'Vorherige Registerlisten bleiben erhalten');
     CheckEquals('', DataModule2.tblPersonen5.IndexName,
@@ -2877,6 +2958,8 @@ begin
 end;
 
 procedure TGoldenTests.TestOFBDruckmenueOeffnetGemeinsameVorschau;
+const
+  TestNummer = 930999;
 var
   automation: TOFBMenuAutomation;
   abbrechenAutomation: TOFBMenuAutomation;
@@ -2896,7 +2979,9 @@ var
   alterCursor: TCursor;
   alterStatusSichtbar: Boolean;
   alteOFBWerte: array[0..17] of Integer;
-  gesichert: Boolean;
+  gesichert, alteTextOption, alteUIDOption, alteAenderungOption,
+    alteEinzelOption: Boolean;
+  testName: string;
   i: Integer;
 begin
   Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
@@ -2931,6 +3016,10 @@ begin
   alterCursor := Screen.Cursor;
   alterStatusSichtbar := Form1.BearbeitenFrame.lblWert19.Visible;
   alterStatusText := Form1.BearbeitenFrame.lblWert19.Caption;
+  alteTextOption := Form24.chkText.Checked;
+  alteUIDOption := Form24.chkUID.Checked;
+  alteAenderungOption := Form24.chkLetzteAenderung.Checked;
+  alteEinzelOption := Form24.chkAuchEinzelpersonen.Checked;
   alteOFBWerte[0] := gIntWert24;
   alteOFBWerte[1] := gIntWert242;
   alteOFBWerte[2] := gIntWert243;
@@ -2983,7 +3072,26 @@ begin
         end;
       end;
 
+    DataModule2.tblNachnamen.Open;
+    DataModule2.tblNachnamen.First;
+    testName := DataModule2.tblNachnamenName.AsString;
+    Check(testName <> '', 'Testnachname vorhanden');
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(not DataModule2.tblPersonen7.FindKey([TestNummer]));
+    DataModule2.tblPersonen7.Append;
+    DataModule2.tblPersonen7Nummer.AsInteger := TestNummer;
+    DataModule2.tblPersonen7Name.AsString := testName;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7Kommentar.AsString :=
+      '!Titel: OFBtitel'#13#10'!UID: ofb-uid'#13#10 +
+      '!Letzte Aenderung: 2001-02-03 04:05:06'#13#10 +
+      '!GEDCOM SOURCE: ofbgeheim'#13#10'\!OFBtext';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
     automation := TOFBMenuAutomation.Create(nil);
+    automation.Wunschname := testName;
+    automation.PersonenfelderPruefen := True;
     automation.TimerKomponente.Enabled := True;
     Form1.OFBDruck1Click(nil);
     for i := 1 to 20 do
@@ -3001,9 +3109,16 @@ begin
       IntToStr(automation.TitelDialoge) + ')');
     Check(Pos('Golden OFB', automation.Titel + ' ' + automation.Untertitel) > 0,
       'Ueberschrift wird an die gemeinsame Vorschau uebergeben');
+    CheckEquals(#220'berschrift : ', automation.Frage, 'OFB-Frage mit Umlaut');
     Check(Pos(UpperCase(automation.AusgewaehlterName),
       UpperCase(automation.Zeilen)) > 0,
       'Vorschau enthaelt den ausgewaehlten Nachnamen');
+    Check(Pos('Titel: OFBtitel', automation.Zeilen) > 0);
+    Check(Pos('UID: ofb-uid', automation.Zeilen) > 0);
+    Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06',
+      automation.Zeilen) > 0);
+    Check(Pos('!OFBtext', automation.Zeilen) > 0);
+    Check(Pos('ofbgeheim', automation.Zeilen) = 0);
 
     abbrechenAutomation := TOFBMenuAutomation.Create(nil);
     abbrechenAutomation.Abbrechen := True;
@@ -3014,6 +3129,10 @@ begin
     Check(not abbrechenAutomation.VorschauGesehen,
       'Abbrechen oeffnet keine OFB-Vorschau');
   finally
+    Form24.chkText.Checked := alteTextOption;
+    Form24.chkUID.Checked := alteUIDOption;
+    Form24.chkLetzteAenderung.Checked := alteAenderungOption;
+    Form24.chkAuchEinzelpersonen.Checked := alteEinzelOption;
     if Assigned(automation) then
       automation.TimerKomponente.Enabled := False;
     if Assigned(abbrechenAutomation) then
@@ -3104,6 +3223,295 @@ begin
   end;
 end;
 
+procedure TQuellenverwaltungTests.TestQuellenverwaltungSpeichernAbbrechenUndUmbenennen;
+const
+  Alt = 'ZZ Quellenverwaltung Test Alt';
+  Neu = 'ZZ Quellenverwaltung Test Neu';
+  Andere = 'ZZ Quellenverwaltung Test Andere';
+  NurTitel = 'ZZ Quellenverwaltung Test Nur Titel';
+var
+  Personen, Ehen: TTable;
+  Automation: TQuellenDialogAutomation;
+  AlterAfterPost: TDataSetNotifyEvent;
+  Nummer, EheNummer, AltePerson: Integer;
+  FokoOffen, Fehler: Boolean;
+  FokoIndex, Kommentar, AlterComboText, AlterPersonenIndex: string;
+
+  procedure QuelleAnlegen(const ATitel: string);
+  begin
+    DataModule2.tblGedcomQuellenTitel.Append;
+    DataModule2.tblGedcomQuellenTitelTitel.AsString := ATitel;
+    DataModule2.tblGedcomQuellenTitel.Post;
+  end;
+
+  procedure DialogOeffnen(const ATitel: string);
+  begin
+    gListBoxAuswahl := ATitel;
+    Form30.Show;
+  end;
+
+  procedure Eingeben(AEdit: TDBEdit; const AText: string);
+  var
+    I: Integer;
+  begin
+    AEdit.SetFocus;
+    AEdit.SelectAll;
+    if AText = '' then
+      AEdit.Perform(WM_CHAR, VK_BACK, 0)
+    else
+      for I := 1 to Length(AText) do
+        AEdit.Perform(WM_CHAR, Ord(AText[I]), 0);
+  end;
+
+  procedure QuelleSuchen(const ATitel: string);
+  begin
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(DataModule2.tblGedcomQuellenTitel.FindKey([ATitel]),
+      'Quelle nicht gefunden: ' + ATitel);
+  end;
+
+  procedure QuelleLoeschen(const ATitel: string);
+  begin
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    if DataModule2.tblGedcomQuellenTitel.FindKey([ATitel]) then
+      DataModule2.tblGedcomQuellenTitel.Delete;
+  end;
+
+begin
+  Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Automation := TQuellenDialogAutomation.Create(nil);
+  AlterAfterPost := DataModule2.tblGedcomQuellenTitel.AfterPost;
+  Nummer := 900000001;
+  EheNummer := 0;
+  FokoOffen := DataModule2.tblFokoMitglieder.Active;
+  FokoIndex := DataModule2.tblFokoMitglieder.IndexName;
+  AlterComboText := Form1.DetailsFrame.cmbWert11.Text;
+  AltePerson := DataModule2.tblPersonenNummer.AsInteger;
+  AlterPersonenIndex := DataModule2.tblPersonen.IndexName;
+  try
+    DataModule2.tblGedcomQuellenTitel.Open;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Alt]));
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Andere]));
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([NurTitel]));
+    QuelleAnlegen(Alt);
+    DataModule2.tblGedcomQuellenTitel.Edit;
+    DataModule2.tblGedcomQuellenTitelAbk.AsString := 'Test-Abk';
+    DataModule2.tblGedcomQuellenTitelPubl.AsString := 'Test-Anbieter';
+    DataModule2.tblGedcomQuellenTitelBem.AsString := 'Test-Bemerkung';
+    DataModule2.tblGedcomQuellenTitel.Post;
+    QuelleAnlegen(Andere);
+    QuelleAnlegen(NurTitel);
+
+    DialogOeffnen(NurTitel);
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(NurTitel);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelPubl.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelBem.AsString);
+
+    DialogOeffnen(Alt);
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(Alt);
+
+    Form29.Show;
+    Form29.FormActivate(nil);
+    Form29.lstQuellen.ItemIndex := Form29.lstQuellen.Items.IndexOf(Alt);
+    Check(Form29.lstQuellen.ItemIndex >= 0);
+    Automation.Timer.Enabled := True;
+    Form29.lstQuellenDblClick(nil);
+    Check(Automation.Gesehen, 'Quelldialog aus der Liste geöffnet');
+    CheckEquals('', Automation.Fehler);
+    Check(not Form30.Visible, 'Fertig schließt den modalen Quelldialog');
+    Form29.Close;
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeEreig, 'Taufe');
+    Check(DataModule2.tblGedcomQuellenTitel.State = dsEdit, 'Ereignisfeld startet Bearbeitung');
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(Alt);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+    CheckEquals('Taufe', DataModule2.tblGedcomQuellenTitelEreig.AsString);
+    CheckEquals('Test-Anbieter', DataModule2.tblGedcomQuellenTitelPubl.AsString);
+    CheckEquals('Test-Bemerkung', DataModule2.tblGedcomQuellenTitelBem.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelVon.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelBis.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelStandort.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelRep.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelBestand.AsString);
+    CheckEquals('', DataModule2.tblGedcomQuellenTitelMed.AsString);
+    Check(FokoOffen = DataModule2.tblFokoMitglieder.Active, 'FOKO unverändert');
+    CheckEquals(FokoIndex, DataModule2.tblFokoMitglieder.IndexName);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeAbk, 'Verwerfen');
+    Check(DataModule2.tblGedcomQuellenTitel.State = dsEdit, 'Abkürzung startet Bearbeitung');
+    Form30.bbtAbbruchClick(nil);
+    QuelleSuchen(Alt);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeAbk, 'Fenster schliessen');
+    Form30.Close;
+    QuelleSuchen(Alt);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, '');
+    Fehler := False;
+    try
+      Form30.bbtFertigClick(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Leerer Titel muss abgewiesen werden');
+    Form30.bbtAbbruchClick(nil);
+    QuelleSuchen(Alt);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, Andere);
+    Fehler := False;
+    try
+      Form30.bbtFertigClick(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Doppelter Titel muss abgewiesen werden');
+    Form30.bbtAbbruchClick(nil);
+    QuelleSuchen(Alt);
+    QuelleSuchen(Andere);
+
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    while Personen.FindKey([Nummer]) do Inc(Nummer);
+    Personen.Append;
+    Personen.FieldByName('Nummer').AsInteger := Nummer;
+    Personen.FieldByName('Name').AsString := 'Quellentest';
+    Personen.FieldByName('Quelle').AsString := Alt;
+    Personen.FieldByName('Quelleg').AsString := Alt;
+    Personen.FieldByName('Quellet').AsString := Andere;
+    Personen.FieldByName('Quelles').AsString := Alt + ' Zusatz';
+    Personen.FieldByName('Quelleb').AsString := Alt;
+    Personen.FieldByName('Kommentar').AsString :=
+      '!GEDCOM UID: unveraendert' + #13#10 + 'Sichtbarer Kommentar';
+    Personen.Post;
+    Ehen.DatabaseName := DataModule2.tblEhen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := Nummer;
+    Ehen.FieldByName('Epnum').AsInteger := Nummer + 1;
+    Ehen.FieldByName('Hqu').AsString := Alt;
+    Ehen.FieldByName('Saqu').AsString := Alt;
+    Ehen.FieldByName('Schqu').AsString := Andere;
+    Ehen.Post;
+    EheNummer := Ehen.FieldByName('Numr').AsInteger;
+
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Nummer]), 'Testperson ist aktuelle Person');
+    Check(Pos('Sichtbarer Kommentar', DataModule2.tblPersonenKommentar.AsString) > 0);
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, Neu);
+    Check(DataModule2.tblGedcomQuellenTitel.State = dsEdit, 'Titel startet Bearbeitung');
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenName.AsString := 'Ungespeicherte Änderung';
+    Fehler := False;
+    try
+      Form30.bbtFertigClick(nil);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Ungespeicherte Person darf nicht überschrieben werden');
+    Check(DataModule2.tblPersonen.Modified, 'Personenänderung bleibt erhalten');
+    DataModule2.tblPersonen.Cancel;
+
+    DataModule2.tblGedcomQuellenTitel.AfterPost := Automation.FehlerNachPost;
+    try
+      Fehler := False;
+      try
+        Form30.bbtFertigClick(nil);
+      except
+        on E: Exception do Fehler := True;
+      end;
+      Check(Fehler, 'Fehler beim Post muss gemeldet werden');
+    finally
+      DataModule2.tblGedcomQuellenTitel.AfterPost := AlterAfterPost;
+    end;
+    QuelleSuchen(Alt);
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Neu]),
+      'Rollback stellt den ursprünglichen Quellentitel wieder her');
+    Personen.Refresh;
+    Check(Personen.FindKey([Nummer]));
+    CheckEquals(Alt, Personen.FieldByName('Quelle').AsString);
+    Form30.Close;
+
+    DialogOeffnen(Alt);
+    Eingeben(Form30.dbeTitel, Neu);
+    Form1.DetailsFrame.cmbWert11.Items.Add(Alt);
+    Form1.DetailsFrame.cmbWert11.Text := Alt;
+    Form30.bbtFertigClick(nil);
+    QuelleSuchen(Neu);
+    CheckEquals('Test-Abk', DataModule2.tblGedcomQuellenTitelAbk.AsString);
+    CheckEquals('Taufe', DataModule2.tblGedcomQuellenTitelEreig.AsString);
+    CheckEquals('Test-Anbieter', DataModule2.tblGedcomQuellenTitelPubl.AsString);
+    CheckEquals('Test-Bemerkung', DataModule2.tblGedcomQuellenTitelBem.AsString);
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Alt]), 'Alter Titel entfernt');
+    Personen.Refresh;
+    Check(Personen.FindKey([Nummer]));
+    CheckEquals(Neu, Personen.FieldByName('Quelle').AsString);
+    CheckEquals(Neu, Personen.FieldByName('Quelleg').AsString);
+    CheckEquals(Andere, Personen.FieldByName('Quellet').AsString);
+    CheckEquals(Alt + ' Zusatz', Personen.FieldByName('Quelles').AsString);
+    CheckEquals(Neu, Personen.FieldByName('Quelleb').AsString);
+    CheckEquals(Neu, DataModule2.tblPersonenQuelle.AsString);
+    Check(Pos('Sichtbarer Kommentar', DataModule2.tblPersonenKommentar.AsString) > 0);
+    Kommentar := Personen.FieldByName('Kommentar').AsString;
+    CheckEquals('unveraendert', PersonenUID(Kommentar));
+    Check(HatPersonenCHAN(Kommentar), 'Personenänderung aktualisiert CHAN');
+    Check(Pos('Sichtbarer Kommentar', Kommentar) > 0);
+    Ehen.Refresh;
+    Check(Ehen.FindKey([EheNummer]));
+    CheckEquals(Neu, Ehen.FieldByName('Hqu').AsString);
+    CheckEquals(Neu, Ehen.FieldByName('Saqu').AsString);
+    CheckEquals(Andere, Ehen.FieldByName('Schqu').AsString);
+    CheckEquals(Neu, Form1.DetailsFrame.cmbWert11.Text);
+    Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Alt) < 0);
+    Check(Form1.DetailsFrame.cmbWert11.Items.IndexOf(Neu) >= 0);
+
+    Form1.listen_akt;
+    QuelleSuchen(NurTitel);
+  finally
+    DataModule2.tblGedcomQuellenTitel.AfterPost := AlterAfterPost;
+    Automation.Timer.Enabled := False;
+    if Form30.Visible then Form30.Close;
+    if Form29.Visible then Form29.Close;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([AltePerson]);
+    DataModule2.tblPersonen.IndexName := AlterPersonenIndex;
+    if Ehen.Active and (EheNummer <> 0) and Ehen.FindKey([EheNummer]) then
+      Ehen.Delete;
+    if Personen.Active and Personen.FindKey([Nummer]) then Personen.Delete;
+    Ehen.Free;
+    Personen.Free;
+    Automation.Free;
+    if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+      DataModule2.tblGedcomQuellenTitel.Cancel;
+    QuelleLoeschen(Alt);
+    QuelleLoeschen(Neu);
+    QuelleLoeschen(Andere);
+    QuelleLoeschen(NurTitel);
+    Form1.DetailsFrame.cmbWert11.Text := AlterComboText;
+  end;
+end;
+
 initialization
   RegisterTest(TGoldenTests.Suite);
+  RegisterTest(TQuellenverwaltungTests.Suite);
 end.

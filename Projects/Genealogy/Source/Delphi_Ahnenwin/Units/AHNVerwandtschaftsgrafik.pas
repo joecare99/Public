@@ -3099,22 +3099,22 @@ begin
   StartNum := DataModule2.tblPersonenNummer.AsInteger;        //00563D26-38
   TermFlag := 0;                                         //00563D3B-3D
   ParentCount := 1;                                      //00563D40
-  q := PByte(PChar(@gPersonenSpiegel));                     //00563D4C
+  q := PByte(@gPersonenSpiegel);                            //00563D4C
   t := $13880;                                           //00563D47
   repeat
     PInteger(q)^ := 0;                                   //00563D53
     if t > 1 then                                        //00563D57 Deviation
     begin
-      PInteger(PChar(q) - $10)^ := 0;                    //00563D57
-      PInteger(PChar(q) - 8)^ := 0;                      //00563D5C
+      PInteger(PAnsiChar(q) - $10)^ := 0;                //00563D57
+      PInteger(PAnsiChar(q) - 8)^ := 0;                  //00563D5C
     end;
-    (PChar(q) + $137)^ := #0;                            //00563D5F
-    PInteger(PChar(q) + $C)^ := 0;                       //00563D68
-    PInteger(PChar(q) + 8)^ := 0;                        //00563D6D
-    PInteger(PChar(q) + $10)^ := 0;                      //00563D72
-    PInteger(PChar(q) + $14)^ := 0;                      //00563D77
-    PInteger(PChar(q) + 4)^ := 0;                        //00563D7C
-    (PChar(q) + $189)^ := #0;                            //00563D7F
+    (PAnsiChar(q) + $137)^ := #0;                        //00563D5F
+    PInteger(PAnsiChar(q) + $C)^ := 0;                   //00563D68
+    PInteger(PAnsiChar(q) + 8)^ := 0;                    //00563D6D
+    PInteger(PAnsiChar(q) + $10)^ := 0;                  //00563D72
+    PInteger(PAnsiChar(q) + $14)^ := 0;                  //00563D77
+    PInteger(PAnsiChar(q) + 4)^ := 0;                    //00563D7C
+    (PAnsiChar(q) + $189)^ := #0;                        //00563D7F
     Inc(q, $214);                                        //00563D86
     Dec(t);                                              //00563D8C
   until t = 0;
@@ -3123,7 +3123,7 @@ begin
   DataModule2.tblPersonen.FindKey([StartNum]);                //00563DC8
   DataModule2.tblEhen2.Open;                              //00563DDA
   DataModule2.tblEhen2.IndexName := 'num';                //00563DF1
-  PInteger(PChar(AncestorRec(1)) + 8)^ := 1;             //00563DF6 [61F314]
+  PInteger(PAnsiChar(AncestorRec(1)) + 8)^ := 1;         //00563DF6 [61F314]
   SetAncestorNum(1, DataModule2.tblPersonenNummer.AsInteger); //00563E00-12
   Partner := '';                                         //00563E17
   MaxSlot := -1;                                         //00563E1F
@@ -3142,33 +3142,33 @@ begin
         PInteger(p)^ := n;                               //00563EA3
         sv := Trim(UpperCase(DataModule2.tblPersonenGeschlecht.AsString)); //00563EA5-EF
         if Length(sv) > $28 then SetLength(sv, $28);     //00563F03
-        PShortString(PChar(p) + $137)^ := sv;            //00563EFB
+        PShortString(PAnsiChar(p) + $137)^ := sv;        //00563EFB
         sv := DataModule2.tblPersonenIDNR.AsString;           //00563F08-44
         if Length(sv) > $28 then SetLength(sv, $28);
-        PShortString(PChar(p) + $10E)^ := sv;            //00563F3C
+        PShortString(PAnsiChar(p) + $10E)^ := sv;        //00563F3C
         sv := DataModule2.tblPersonenReligion.AsString;       //00563F49-85
         if Length(sv) > $28 then SetLength(sv, $28);
-        PShortString(PChar(p) + $160)^ := sv;            //00563F7D
-        PInteger(PChar(p) + 8)^ := zeilenIndex;                  //00563F8A
+        PShortString(PAnsiChar(p) + $160)^ := sv;        //00563F7D
+        PInteger(PAnsiChar(p) + 8)^ := zeilenIndex;      //00563F8A
         v := DataModule2.tblPersonenVater.AsInteger;          //00563F8D-F9
         if v > 0 then                                    //00563FA1
-          PInteger(PChar(p) + 4)^ := 1                   //00563FB9
+          PInteger(PAnsiChar(p) + 4)^ := 1               //00563FB9
         else if DataModule2.tblPersonenMutter.AsInteger > 0 then  //00563FB7
-          PInteger(PChar(p) + 4)^ := 1;
+          PInteger(PAnsiChar(p) + 4)^ := 1;
       end
       else
       begin
         PInteger(p)^ := 0;                               //00563FC2-64
-        PInteger(PChar(p) + 8)^ := zeilenIndex;                  //00563FC6
+        PInteger(PAnsiChar(p) + 8)^ := zeilenIndex;      //00563FC6
       end;
       DataModule2.tblEhen2.First;                         //00563FC9-D6
-      if PShortString(PChar(p) + $137)^ = 'W' then       //00563FDB-F0
+      if PShortString(PAnsiChar(p) + $137)^ = 'W' then   //00563FDB-F0
       begin
         if DataModule2.tblEhen2.FindKey([n]) then         //00563FF6-18
         begin
           prevNum := 0;                                  //Deviation, zeilenIndex = 1
           if zeilenIndex > 1 then
-            prevNum := PInteger(PChar(p) - $214)^;       //00564035 [ebx-$214]
+            prevNum := PInteger(PAnsiChar(p) - $214)^;   //00564035 [ebx-$214]
           while (not DataModule2.tblEhen2.Eof) and        //0056439E-9C
                 (DataModule2.tblEhen2Nummer.AsInteger = n) do
           begin
@@ -3218,7 +3218,7 @@ begin
             begin
               sv := Partner;                             //005643E6-F4
               if Length(sv) > $28 then SetLength(sv, $28);
-              PShortString(PChar(p) - $8B)^ := sv;       //005643FF Zeile zeilenIndex-1, +$189
+              PShortString(PAnsiChar(p) - $8B)^ := sv;   //005643FF Zeile zeilenIndex-1, +$189
             end;
         end;
       end;
@@ -3226,7 +3226,7 @@ begin
       for j := 0 to $28 do                               //00564414-7D
         if (zeilenIndex >= Round(Power(2.0, j))) and (j > MaxSlot) then  //00564416-5A
         begin
-          PInteger(PChar(p) + $C)^ := j + 1;             //0056445C
+          PInteger(PAnsiChar(p) + $C)^ := j + 1;         //0056445C
           MaxSlot := j;                                  //00564462
           if ParentCount = 0 then                        //00564465-69
             TermFlag := 1                                //0056446B
@@ -3236,20 +3236,20 @@ begin
       if TermFlag = 1 then Break;                        //0056447F-83
       j := Round(Power(2.0, MaxSlot));                   //00564489-A9
       v := j * SlotShift + (zeilenIndex - Round(Power(2.0, MaxSlot)));   //005644AB-D3
-      PInteger(PChar(p) + $10)^ := v;                    //005644D5
-      PInteger(PChar(p) + $14)^ := zeilenIndex;                  //005644D8
+      PInteger(PAnsiChar(p) + $10)^ := v;                //005644D5
+      PInteger(PAnsiChar(p) + $14)^ := zeilenIndex;      //005644D8
       if n > 0 then                                      //005644F7-FA
       begin
         v := DataModule2.tblPersonenVater.AsInteger;          //005644FC-0E
         if v > 0 then
         begin
-          PInteger(PChar(AncestorRec(2 * zeilenIndex)))^ := v;   //00564524
+          PInteger(AncestorRec(2 * zeilenIndex))^ := v;  //00564524
           Inc(ParentCount);                              //0056452B
         end;
         v := DataModule2.tblPersonenMutter.AsInteger;         //0056452E-42
         if v > 0 then
         begin
-          PInteger(PChar(AncestorRec(2 * zeilenIndex + 1)))^ := v;  //00564556
+          PInteger(AncestorRec(2 * zeilenIndex + 1))^ := v; //00564556
           Inc(ParentCount);                              //0056455D
         end;
       end;
@@ -3611,7 +3611,7 @@ var
   summeGeneration: Extended;         //[ebp-10..8] tbyte-Ebene (Summe Generation)
   wertVorGeneration: Extended;         //[ebp-20..18] tbyte (vor Generation)
   berechneterWert: Extended;      //[ebp-168]
-  pufferZeigerA, pufferZeigerB, pufferZeigerC: PChar;    //00567A86 ebx / 00567A92 spaltenIndex / 00567A8B [ebp-2C]
+  pufferZeigerA, pufferZeigerB, pufferZeigerC: PAnsiChar; //00567A86 ebx / 00567A92 spaltenIndex / 00567A8B [ebp-2C]
   personenNummer: Integer;        //00567B44 ebx
   personenWert, wertVater, wertMutter: Integer;
   zeilenIndex, spaltenIndex, zwischenWert, temporaerWert: Integer;
@@ -3637,9 +3637,9 @@ begin
   Screen.Cursor := crHourGlass;                          //00567A61-6C
   if gSuchZaehler = 1 then                              //00567A71-78
     Inc(gIntWert1311, $A);                              //00567A7A
-  pufferZeigerA := PChar(@gChartRasterA) + $1A0;                    //00567A81-86
-  pufferZeigerC := PChar(@gObjWert133[0]);                        //00567A8B-8B
-  pufferZeigerB := PChar(@gChartRasterB) + $1A0;                    //00567A92
+  pufferZeigerA := PAnsiChar(@gChartRasterA) + $1A0;                //00567A81-86
+  pufferZeigerC := PAnsiChar(@gObjWert133[0]);                     //00567A8B-8B
+  pufferZeigerB := PAnsiChar(@gChartRasterB) + $1A0;                //00567A92
   for temporaerWert := 0 to 9999 do                               //00567A81-2C
   begin
     PInteger(pufferZeigerA)^ := 0;                                  //00567A99 [ebx]
@@ -3762,13 +3762,13 @@ begin
     ChartAShort(zeilenIndex, $98)^ := sv;                         //00567FF2
     berechneterWert := gNumWert13 * Power(2.0, gIntWert1310 - 1);         //00568006-32 [-168]
     personenWert := zeilenIndex mod Round(Power(2.0, gIntWert1310 - 1));             //00568039-71
-    PExtended(PChar(@gChartRasterA) + 408 * zeilenIndex + $38)^ := personenWert + berechneterWert;  //0056807D-8B
+    PExtended(PAnsiChar(@gChartRasterA) + 408 * zeilenIndex + $38)^ := personenWert + berechneterWert;  //0056807D-8B
     geschlechtText := DataModule2.tblPersonen7Geschlecht.AsString;    //00568093-B7 [958]
     if UpperCase(geschlechtText) = 'M' then                      //005680BC-CC
-      PWord(PChar(@gChartRasterA) + 408 * zeilenIndex + $C1)^ := $4D01;  //005680CE
+      PWord(PAnsiChar(@gChartRasterA) + 408 * zeilenIndex + $C1)^ := $4D01;  //005680CE
     geschlechtText := DataModule2.tblPersonen7Geschlecht.AsString;    //005680D8-FC
     if UpperCase(geschlechtText) = 'W' then                      //005680F6-111
-      PWord(PChar(@gChartRasterA) + 408 * zeilenIndex + $C1)^ := $5701;  //00568113
+      PWord(PAnsiChar(@gChartRasterA) + 408 * zeilenIndex + $C1)^ := $5701;  //00568113
     zwischenWert := 1;                                            //0056811D
     repeat
       if Power(2.0, zwischenWert) - 1.0 = zeilenIndex then                //00568122-51

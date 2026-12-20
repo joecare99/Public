@@ -164,7 +164,6 @@ type
     //778 [Alias Label79 -> BearbeitenFrame.lblWert79]
     //7B4 [Alias DBText1 -> BearbeitenFrame.dbtNummer]
     //7E8 [Alias Label81 -> BearbeitenFrame.lblWert81]
-    //8E8 [Alias Edit7 -> BearbeitenFrame.edtWert7]
     //40C [Alias Memo1 -> BearbeitenFrame.memKommentar]
     //354 [Alias DBNavigator1 -> BearbeitenFrame.dbnPersonen]
     //364 [Alias DBEdit2 -> BearbeitenFrame.dbeVornamen]
@@ -199,9 +198,6 @@ type
     //868 [Alias ComboBox9 -> BearbeitenFrame.cmbWert9]
     //674 [Alias StringGrid5 -> BearbeitenFrame.grdListe]
     //8E4 [Alias Edit3 -> BearbeitenFrame.edtWert3]
-    //8EC [Alias Edit11 -> BearbeitenFrame.edtWert11]
-    //8F0 [Alias Edit12 -> BearbeitenFrame.edtWert12]
-    //8F4 [Alias Edit16 -> BearbeitenFrame.edtWert16]
     //9C8 [Alias Button1 -> BearbeitenFrame.btnWert1]
     //494 [Alias Label35 -> DetailsFrame.lblKindvon]
     //538 [Alias Label44 -> DetailsFrame.lblHeirat]
@@ -803,7 +799,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNAdoptionKandidaten, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNAdoptionKandidaten, AHNVirtuelleFelder, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -962,16 +958,18 @@ begin
   DataModule2.tblGedcomQuellenTitel.Open;
   DataModule2.tblGedcomQuellenTitel.First;
 
-  //005F0FCE: Quellendatensaetze, die nur aus Leerfeldern bestehen, loeschen.
+  // Nur vollständig leere Quellendatensätze entfernen; ein Titel allein ist gültig.
   while not DataModule2.tblGedcomQuellenTitel.Eof do
   begin
-    if Trim(DataModule2.tblGedcomQuellenTitelAbk.AsString + DataModule2.tblGedcomQuellenTitelEreig.AsString +
+    if Trim(DataModule2.tblGedcomQuellenTitelTitel.AsString +
+            DataModule2.tblGedcomQuellenTitelAbk.AsString + DataModule2.tblGedcomQuellenTitelEreig.AsString +
             DataModule2.tblGedcomQuellenTitelVon.AsString + DataModule2.tblGedcomQuellenTitelBis.AsString +
             DataModule2.tblGedcomQuellenTitelStandort.AsString + DataModule2.tblGedcomQuellenTitelPubl.AsString +
             DataModule2.tblGedcomQuellenTitelRep.AsString + DataModule2.tblGedcomQuellenTitelBem.AsString +
             DataModule2.tblGedcomQuellenTitelBestand.AsString + DataModule2.tblGedcomQuellenTitelMed.AsString) = '' then
-      DataModule2.tblGedcomQuellenTitel.Delete;
-    DataModule2.tblGedcomQuellenTitel.Next;
+      DataModule2.tblGedcomQuellenTitel.Delete
+    else
+      DataModule2.tblGedcomQuellenTitel.Next;
   end;
 
   DataModule2.tblGedcomQuellenTitel.Open;
@@ -2032,7 +2030,7 @@ end;
 procedure TForm1.DBLookupComboBox4MouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
-  bezeichnung: string;
+  bezeichnung, eingabe: string;
 begin
   { The right mouse button opens an input window in which a new place
     can be entered.  The place is added to the table of the places if it
@@ -2062,7 +2060,10 @@ begin
 
   if Button = mbRight then
   begin
-    if InputQuery(bezeichnung, 'Ortsname: ', gStrTextWert115) then
+    eingabe := gStrTextWert115;
+    if InputQuery(bezeichnung, 'Ortsname: ', eingabe) then
+    begin
+      gStrTextWert115 := eingabe;
       if Trim(gStrTextWert115) <> '' then
       begin
         if not DataModule2.tblOrte.FindKey([gStrTextWert115]) then
@@ -2121,6 +2122,7 @@ begin
           DataModule2.tblPersonen.Post;
         end;
       end;
+    end;
   end;
 end;
 
@@ -2589,7 +2591,7 @@ var
   i, a, b, c, h, hmax: Integer; {zählvariablen: 0060131F, -18, -0C, -1C, -10, -14}
   d, oo: Double;            {Kekulé-Zahlen: 006012D9, -42, -50}
   lit: AnsiString;              {bearbeitete Nummernliste: 00600FE9}
-  ganstr: AnsiString;           {Zwischenergebnis der gültigen Anfragen: 00601217}
+  ganstr, eingabe: string;
   s0, s1, s2, s3, s4: AnsiString; {Titel- und Datumsbausteine}
 begin
   //00600F50: Vorfahren ermitteln: Der Urvater wird in die Arbeits-Tabelle
@@ -2643,13 +2645,15 @@ begin
     {006011A3-006011AF: Eingabe der Kekule-Nummer. Diese ist zugleich das
       Startjahr des Stammbaums - siehe 006012CF. Der Originalcode hat den
       Wert-String in ECX an die Funktion uebergeben}
-    if not InputQuery('Vorfahren', 'Beginn mit Kekulé-Nr.: ', gStrTextWert14) then
+    eingabe := gStrTextWert14;
+    if not InputQuery('Vorfahren', 'Beginn mit Kekulé-Nr.: ', eingabe) then
     begin
       {006011C9-006011D6: Abbruch: Flag, ruecksetzen, Ende.}
       AFlag := 1;
       gIntWert128 := 0;
       Exit;
     end;
+    gStrTextWert14 := eingabe;
     {006011DB-006011EA: Der Vergleich ist lexikographisch gegen '0', jede
       Zeichenkette, die nicht groesser als '0' ist, bricht ab.}
     if gStrTextWert14 <= '0' then
@@ -4108,7 +4112,7 @@ end;
 
 procedure TForm1.Verwandtschaft1Click(Sender: TObject);
 var
-  s: string;
+  s: AnsiString;
 begin
   { The person is looked for in the list of the relations. }
   elem('aus');
@@ -8008,7 +8012,8 @@ var
   Personen: TTable;
   Person, Nummer, I, Zeile, Andere: Integer;
   Vorhanden: Boolean;
-  S, Elternfeld: string;
+  S: AnsiString;
+  Elternfeld: string;
 begin
   FZusatzKinder := False;
   Person := DataModule2.tblPersonenNummer.AsInteger;
@@ -8188,7 +8193,7 @@ var
   anzahl, anzahlEhen, i, j, spalte, zeile: Integer;
   ehen: array of Integer;
   geschlecht: string;
-  s: string;
+  s: AnsiString;
 begin
   { The children of the person are shown in StringGrid2, their number in
     Label7. The number of the marriage of the parents is shown as a Roman
@@ -9304,10 +9309,6 @@ begin
 
   { The five edit fields for the unused import are put behind. }
   BearbeitenFrame.edtWert3.SendToBack;
-  BearbeitenFrame.edtWert7.SendToBack;
-  BearbeitenFrame.edtWert11.SendToBack;
-  BearbeitenFrame.edtWert12.SendToBack;
-  BearbeitenFrame.edtWert16.SendToBack;
 end;
 
 procedure TForm1.LadeVersionsdaten;
@@ -9959,7 +9960,7 @@ begin
 
   { A comment of the person is marked with a "T". }
   BearbeitenFrame.lblWert20.Caption := TAnzeigeViewModel.KommentarMarker(
-    DataModule2.tblPersonenKommentar.AsString);
+    SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString));
 end;
 
 procedure TForm1.ZeigePersonenbild;
@@ -9967,6 +9968,7 @@ var
   faktor: Extended;
   art: TBildArt;
   idx: Integer;
+  bildJpg, bildBmp: string;
 begin
   BearbeitenFrame.imgPersonenbild.Picture.Graphic := nil;
   BearbeitenFrame.updWert1.Visible := False;
@@ -9980,8 +9982,12 @@ begin
     B4.3: Suche und Namensbildung liegen im Service, die Aufbereitung im
     ViewModel; die View setzt nur noch die Controls. }
   idx := gIntWert129;
+  bildJpg := gStrWert12;
+  bildBmp := gStrWert14;
   art := TAnzeigeViewModel.PersonenbildArt(gDatenPfad, FAnzeigeNummer,
-    idx, gStrWert12, gStrWert14);
+    idx, bildJpg, bildBmp);
+  gStrWert12 := bildJpg;
+  gStrWert14 := bildBmp;
   gIntWert129 := idx;
 
   if art = baJpg then begin
@@ -10014,21 +10020,27 @@ var
 begin
   { The age of the person at the wedding is calculated and written into
     the field of the table. Die Berechnung liegt im ViewModel/Service. }
-  DataModule2.tblPersonen.Edit;
-  s := '';
-  altersberechnung(
-    DataModule2.tblPersonenGebtag.AsString,
-    DataModule2.tblPersonenGebmonat.AsString,
-    DataModule2.tblPersonenGebjahr.AsString,
-    s,
-    DataModule2.tblPersonenStjahr.AsString,
-    DataModule2.tblPersonenStmonat.AsString,
-    DataModule2.tblPersonenSttag.AsString,
-    DataModule2.tblPersonenTaufjahr.AsString,
-    DataModule2.tblPersonenTaufmonat.AsString,
-    DataModule2.tblPersonenTauftag.AsString);
-  DataModule2.tblPersonenAlter.AsString := s;
-  DataModule2.tblPersonen.Post;
+  DataModule2.tblPersonen.CheckBrowseMode;
+  DataModule2.BeginnePersonenLadevorgang;
+  try
+    DataModule2.tblPersonen.Edit;
+    s := '';
+    altersberechnung(
+      DataModule2.tblPersonenGebtag.AsString,
+      DataModule2.tblPersonenGebmonat.AsString,
+      DataModule2.tblPersonenGebjahr.AsString,
+      s,
+      DataModule2.tblPersonenStjahr.AsString,
+      DataModule2.tblPersonenStmonat.AsString,
+      DataModule2.tblPersonenSttag.AsString,
+      DataModule2.tblPersonenTaufjahr.AsString,
+      DataModule2.tblPersonenTaufmonat.AsString,
+      DataModule2.tblPersonenTauftag.AsString);
+    DataModule2.tblPersonenAlter.AsString := s;
+    DataModule2.tblPersonen.Post;
+  finally
+    DataModule2.BeendePersonenLadevorgang;
+  end;
 end;
 
 procedure TForm1.FinalisierePersonenanzeige;
@@ -10050,10 +10062,6 @@ begin
   DataModule2.tblBerufe.Open;
 
   BearbeitenFrame.edtWert3.Text := BearbeitenFrame.cmbWert4.Text;
-  BearbeitenFrame.edtWert7.Text := BearbeitenFrame.cmbWert6.Text;
-  BearbeitenFrame.edtWert11.Text := BearbeitenFrame.cmbWert7.Text;
-  BearbeitenFrame.edtWert12.Text := BearbeitenFrame.cmbWert8.Text;
-  BearbeitenFrame.edtWert16.Text := BearbeitenFrame.cmbWert9.Text;
 
   DataModule2.tblPersonen.Edit;
   DataModule2.tblEhen.Edit;
@@ -10532,6 +10540,8 @@ begin
 
     if dlgWert12.Execute then
     begin
+      DataModule2.BeginneSicherungsWiederherstellung;
+      try
       Screen.Cursor := crHourGlass;
       BearbeitenFrame.lblWert18.Caption := '';
       BearbeitenFrame.lblWert18.Refresh;
@@ -10635,6 +10645,8 @@ begin
           zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
           text1 := '';
           text2 := Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+          if (text2 <> '') and (text2[1] = #$10) then
+            Delete(text2, 1, 1);
           while Pos(#$10, text2) > 0 do
           begin
             if Copy(text2, 1, 1) = #$10 then
@@ -10644,7 +10656,9 @@ begin
             text2 := Copy(text2, Pos(#$10, text2) + 1, Length(text2));
           end;
           DataModule2.tblPersonenKommentar.AsString := text1 + text2;
-        end;
+        end
+        else
+          DataModule2.tblPersonenKommentar.Clear;
         zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
 
         DataModule2.tblPersonenLebt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
@@ -10845,6 +10859,9 @@ begin
       Screen.Cursor := crDefault;
       listen_akt;
       BearbeitenFrame.lblWert19.Visible := False;
+      finally
+        DataModule2.BeendeSicherungsWiederherstellung;
+      end;
     end;
   end;
 
@@ -11349,6 +11366,7 @@ begin
     DataModule2.tblPersonenKistat.AsString := AAuftrag.Feldwert('Kistat');
     DataModule2.tblPersonenHausname.AsString := AAuftrag.Feldwert('Hausname');
     DataModule2.tblPersonenRufname.AsString := AAuftrag.Feldwert('Rufname');
+    DataModule2.tblPersonenKommentar.AsString := AAuftrag.Feldwert('Kommentar');
     DataModule2.tblPersonen.Post;
 
     for i := 0 to High(plan) do
@@ -11550,6 +11568,17 @@ begin
 
 end;
 
+function PersonenfelderAlsHTML(const AKommentar: string): string;
+begin
+  Result := PersonenfelderFuerAusgabe(AKommentar, Form17.chkUID.Checked,
+    Form17.chkLetzteAenderung.Checked);
+  if Result = '' then Exit;
+  Result := StringReplace(Result, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+  Result := StringReplace(Result, #13#10, '<BR>', [rfReplaceAll]) + '<BR>';
+end;
+
 procedure TForm1.famblattx_daten(const APraefix: AnsiString);
 var
   einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
@@ -11708,14 +11737,16 @@ begin
     //005F3D8F-005F3E9C: CheckBox3 (308) + Kommentar (8F0) - der
     //Memo-Text wird ueber FieldByName('kommentar') in Memo1
     //kopiert und zeilenweise mit '<BR>' geschrieben.
+    textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonen6Kommentar.AsString);
+    if textPuffer <> '' then WriteLn(TextFile(gHtmlDatei), einrueckung + textPuffer);
     if Form17.chkTexte.Checked and
-       (DataModule2.tblPersonen6Kommentar.AsString <> '') then
+       (SichtbarerKommentar(DataModule2.tblPersonen6Kommentar.AsString) <> '') then
     begin
       BearbeitenFrame.memKommentar.Width := TextFrame.dbmKommentar.Width;                    //005F3D36
       BearbeitenFrame.memKommentar.Font.Size := TextFrame.dbmKommentar.Font.Size;            //005F3DF9
       BearbeitenFrame.memKommentar.Clear;                                     //005F3E06
-      BearbeitenFrame.memKommentar.Lines.Assign(
-        DataModule2.tblPersonen6.FieldByName('kommentar'));  //005F3E2E
+      BearbeitenFrame.memKommentar.Lines.Text :=
+        SichtbarerKommentar(DataModule2.tblPersonen6Kommentar.AsString);
       for kommentarIndex := 0 to BearbeitenFrame.memKommentar.Lines.Count - 1 do         //005F3E45/005F3E9C
         Writeln(TextFile(gHtmlDatei),
           BearbeitenFrame.memKommentar.Lines[kommentarIndex] + '<BR>');                  //005F3E77
@@ -12083,7 +12114,7 @@ end;
 
 procedure TForm1.UpDown1Click(Sender: TObject; AButton: TUDBtnType);
 var
-  z: AnsiChar;
+  z: Char;
   faktor: Extended;
   jpgneu, bmpneu, jpgalt, bmpalt: AnsiString;
 begin
@@ -12472,10 +12503,12 @@ begin
         '<BR>');                                            //005F65E8
     //005F6607/005F661E: Kommentar (5B0) zeilenweise ausgeben, nur
     //bei CheckBox3 (Text(e), Offset 308).
+    textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonenKommentar.AsString);
+    if textPuffer <> '' then WriteLn(TextFile(gHtmlDatei), textPuffer);
     if Form17.chkTexte.Checked and
-       (Trim(DataModule2.tblPersonenKommentar.AsString) <> '') then
+       (Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '') then
     begin
-      textPuffer := DataModule2.tblPersonenKommentar.AsString;
+      textPuffer := SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString);
       while Pos(#10, textPuffer) > 0 do
       begin
         nameText := Copy(textPuffer, 1, Pos(#10, textPuffer) - 1);
@@ -13085,8 +13118,8 @@ begin
   begin
     hwnd := Handle;
     wFunc := 1;
-    pFrom := PChar(textPuffer);
-    pTo := PChar(t);
+    pFrom := PAnsiChar(textPuffer);
+    pTo := PAnsiChar(t);
   end;
   SHFileOperation(fname);
   { B3.4: the source and target names are absolute; no CWD change needed. }
@@ -14113,8 +14146,8 @@ end;
 
 procedure TForm1.Partnersuche1Click(Sender: TObject);
 var
-  szelle1: AnsiString;
-  szelle2: AnsiString;
+  szelle1: string;
+  szelle2: string;
   cat1: AnsiString;
   cur: Integer;
   row: Integer;
@@ -14255,16 +14288,8 @@ begin
   if not PrinterSetupDialog1.Execute then
     Exit;
   BearbeitenFrame.edtWert3.BringToFront;
-  BearbeitenFrame.edtWert7.BringToFront;
-  BearbeitenFrame.edtWert11.BringToFront;
-  BearbeitenFrame.edtWert12.BringToFront;
-  BearbeitenFrame.edtWert16.BringToFront;
   Print;
   BearbeitenFrame.edtWert3.SendToBack;
-  BearbeitenFrame.edtWert7.SendToBack;
-  BearbeitenFrame.edtWert11.SendToBack;
-  BearbeitenFrame.edtWert12.SendToBack;
-  BearbeitenFrame.edtWert16.SendToBack;
   tabBearbeiten.Invalidate;
 end;
 

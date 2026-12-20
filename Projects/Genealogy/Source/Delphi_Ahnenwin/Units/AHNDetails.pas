@@ -10,7 +10,7 @@ interface
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, DB, DBCtrls, DBClient,
   Dialogs,
-  AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint;
+  AHNPersonenEntwurfVM, AHNCodeCombo, AHNTextHint, AHNVirtuelleEditoren;
 
 type
   TDetailsFrame = class(TFrame)
@@ -27,6 +27,7 @@ type
     lblKindvon: TLabel; //494
     lblNr: TLabel; //498
     lblID: TLabel; //4A0
+    lblUID: TPersonenUIDLabel;
     lblName: TLabel; //4A4
     lblVornamen: TLabel; //4A8
     lblBeruf: TLabel; //4AC
@@ -55,6 +56,8 @@ type
     lblBekenntnis: TLabel; //60C
     lblQuellen: TLabel; //51C
     lblRufname: TLabel; //9B0
+    lblTitel: TLabel;
+    dbeTitel: TPersonenTitelEdit;
     edtWert32: TEdit; //518
     dbeIDNR: TTextHintDBEdit; //49C
     dbeBegtag: TDatumTagComboBox; //4D0
@@ -266,6 +269,7 @@ end;
 
 procedure TDetailsFrame.SetzeGebundeneFelder(AQuelle: TDataSource);
 begin
+  lblUID.DataSource := AQuelle;
   cmbWert16.DataSource := AQuelle;
   cmbWert17.DataSource := AQuelle;
   cmbWert18.DataSource := AQuelle;
@@ -294,6 +298,7 @@ begin
   dbeBeruf.DataSource := AQuelle;
   dbeVornamen.DataSource := AQuelle;
   dbeRufname.DataSource := AQuelle;
+  dbeTitel.DataSource := AQuelle;
 end;
 
 end.

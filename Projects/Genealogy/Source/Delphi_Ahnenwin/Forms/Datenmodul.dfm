@@ -13,6 +13,8 @@ object DataModule2: TDataModule2
     AutoRefresh = True
     FilterOptions = [foCaseInsensitive]
     TableName = 'AWD.DB'
+    BeforeEdit = PersonenBeforeEdit
+    BeforePost = PersonenBeforePost
     Left = 64
     Top = 16
     object tblPersonenNummer: TIntegerField
@@ -1225,6 +1227,8 @@ object DataModule2: TDataModule2
   object tblPersonen6: TTable
     AutoRefresh = True
     TableName = 'AWD.DB'
+    BeforeEdit = PersonenBeforeEdit
+    BeforePost = PersonenBeforePost
     Left = 160
     Top = 96
     object tblPersonen6Nummer: TIntegerField
@@ -1856,6 +1860,8 @@ object DataModule2: TDataModule2
   end
   object tblPersonen7: TTable
     TableName = 'awd.db'
+    BeforeEdit = PersonenBeforeEdit
+    BeforePost = PersonenBeforePost
     Left = 400
     Top = 160
     object tblPersonen7Nummer: TIntegerField

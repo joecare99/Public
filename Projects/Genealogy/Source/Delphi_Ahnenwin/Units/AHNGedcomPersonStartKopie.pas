@@ -21,10 +21,25 @@ procedure SchreibeAhnenGedcomPersonStart(AHeader, Personen: TTable;
   const ADatensatz: TAhnenGedcomPersonStart);
 procedure BeginneAhnenGedcomPhase2Person(AQuelle: TTable;
   const ADatensatz: TAhnenGedcomPhase2PersonStart);
+function GedcomGeschlecht(const AWert, ABisher: AnsiString): AnsiString;
 
 implementation
 
 uses SysUtils;
+
+function GedcomGeschlecht(const AWert, ABisher: AnsiString): AnsiString;
+var
+  Wert: AnsiString;
+begin
+  Wert := UpperCase(Trim(AWert));
+  Result := ABisher;
+  if Wert = 'M' then
+    Result := 'm'
+  else if (Wert = 'F') or (Wert = 'W') then
+    Result := 'w'
+  else if (Wert = 'X') or (Wert = 'U') then
+    Result := 'x';
+end;
 
 procedure SchreibeAhnenGedcomPersonStart(AHeader, Personen: TTable;
   const ADatensatz: TAhnenGedcomPersonStart);

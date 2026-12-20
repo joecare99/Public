@@ -34,6 +34,44 @@ uses
 type
   EAdressPostingProbe = class(Exception);
 
+  TQuelleOrtAutomation = class(TComponent)
+  public
+    Timer: TTimer;
+    Gesehen: Boolean;
+    Fehler: string;
+    constructor Create(AOwner: TComponent); override;
+    procedure Pruefen(Sender: TObject);
+  end;
+
+constructor TQuelleOrtAutomation.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Timer := TTimer.Create(Self);
+  Timer.Enabled := False;
+  Timer.Interval := 50;
+  Timer.OnTimer := Pruefen;
+end;
+
+procedure TQuelleOrtAutomation.Pruefen(Sender: TObject);
+begin
+  if not Form30.Visible then Exit;
+  Timer.Enabled := False;
+  Gesehen := True;
+  try
+    if Form30.dbeStandort.Field <> DataModule2.tblGedcomQuellenTitelStandort then
+      raise Exception.Create('Quellenort ist nicht gebunden');
+    if not Assigned(Form30.dbeStandort.OnDropDown) or
+       not Assigned(Form30.dbeStandort.OnExit) then
+      raise Exception.Create('Ortsvorschlaege sind nicht verbunden');
+    Form30.dbeStandort.OnDropDown(Form30.dbeStandort);
+    if Form30.dbeStandort.Text <> DataModule2.tblGedcomQuellenTitelStandort.AsString then
+      raise Exception.Create('Aufklappen veraendert den Quellenort');
+  except
+    on E: Exception do Fehler := E.Message;
+  end;
+  Form30.Close;
+end;
+
 procedure TAdresseHostTests.TestFrameDfmUndDatenbindung;
 var
   frame: TAdresseFrame;
@@ -374,11 +412,13 @@ var
   AlteListe: TStringList;
   AlterIndex: Integer;
   AktivesFenster, Fokus: HWND;
+  Automation: TQuelleOrtAutomation;
 begin
   Vorher := gListBoxAuswahl;
   AktivesFenster := GetActiveWindow;
   Fokus := GetFocus;
   AlteListe := TStringList.Create;
+  Automation := TQuelleOrtAutomation.Create(nil);
   AlteListe.Assign(Form29.lstQuellen.Items);
   AlterIndex := Form29.lstQuellen.ItemIndex;
   try
@@ -389,15 +429,14 @@ begin
     Form29.lstQuellen.Items.Add(DataModule2.tblGedcomQuellenTitel.FieldByName('Titel').AsString);
     Form29.lstQuellen.ItemIndex := 0;
     DataModule2.StarteOrtsvorschlaege;
+    Automation.Timer.Enabled := True;
     Form29.lstQuellenDblClick(nil);
-    Check(Form30.dbeStandort.Field = DataModule2.tblGedcomQuellenTitelStandort);
-    Check(Assigned(Form30.dbeStandort.OnDropDown));
-    Check(Assigned(Form30.dbeStandort.OnExit));
-    Form30.dbeStandort.OnDropDown(Form30.dbeStandort);
-    CheckEquals(DataModule2.tblGedcomQuellenTitelStandort.AsString,
-      Form30.dbeStandort.Text, 'Aufklappen erhaelt den Quellenort');
+    Check(Automation.Gesehen, 'Quelldialog geöffnet');
+    CheckEquals('', Automation.Fehler);
   finally
-    Form30.Hide;
+    Automation.Timer.Enabled := False;
+    if Form30.Visible then Form30.Close;
+    Automation.Free;
     if AktivesFenster <> 0 then SetActiveWindow(AktivesFenster);
     if Fokus <> 0 then Windows.SetFocus(Fokus);
     Form29.lstQuellen.Items.Assign(AlteListe);
