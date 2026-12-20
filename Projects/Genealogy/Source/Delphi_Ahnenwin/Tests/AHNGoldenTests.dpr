@@ -29,6 +29,7 @@ uses
   TestEheHost in 'TestEheHost.pas',
   TestPersonenTabsHost in 'TestPersonenTabsHost.pas',
   TestGrafikHost in 'TestGrafikHost.pas',
+  TestGedcomImport in 'TestGedcomImport.pas',
   AHNStart in '..\Units\AHNStart.pas',
   AHNGlobals in '..\Units\AHNGlobals.pas',
   AHNDialogDienst in '..\Units\AHNDialogDienst.pas',
@@ -54,7 +55,6 @@ uses
   AHNAdresse in '..\Units\AHNAdresse.pas',
   AHNImportExport in '..\Units\AHNImportExport.pas',
   AHNKindEinfuegen in '..\Units\AHNKindEinfuegen.pas',
-  AHNBericht5 in '..\Units\AHNBericht5.pas',
   AHNGregorianischerKalender in '..\Units\AHNGregorianischerKalender.pas',
   AHNRevolutionskalender in '..\Units\AHNRevolutionskalender.pas',
   AHNSplash in '..\Units\AHNSplash.pas',
@@ -64,7 +64,6 @@ uses
   AHNGrafikoptionen in '..\Units\AHNGrafikoptionen.pas',
   AHNVerwandtschaftsgrafik in '..\Units\AHNVerwandtschaftsgrafik.pas',
   AHNOrtsliste in '..\Units\AHNOrtsliste.pas',
-  AHNZentralerBericht in '..\Units\AHNZentralerBericht.pas',
   AHNDruckvorschau in '..\Units\AHNDruckvorschau.pas',
   AHNFamilienblattParameter in '..\Units\AHNFamilienblattParameter.pas',
   AHNGlobaleSuche in '..\Units\AHNGlobaleSuche.pas',
@@ -72,9 +71,7 @@ uses
   AHNFokoErstellen in '..\Units\AHNFokoErstellen.pas',
   AHNFokoBearbeiten in '..\Units\AHNFokoBearbeiten.pas',
   AHNTinyTafelParameter in '..\Units\AHNTinyTafelParameter.pas',
-  AHNFokoBericht in '..\Units\AHNFokoBericht.pas',
   AHNOFBParameter in '..\Units\AHNOFBParameter.pas',
-  AHNBericht25 in '..\Units\AHNBericht25.pas',
   AHNGedcomSchreiben in '..\Units\AHNGedcomSchreiben.pas',
   AHNGedcomParameter in '..\Units\AHNGedcomParameter.pas',
   AHNNamensliste in '..\Units\AHNNamensliste.pas',
@@ -156,21 +153,17 @@ begin
   Application.CreateForm(TForm1, Form1);
   Application.CreateForm(TForm3, Form3);
   Application.CreateForm(TForm4, Form4);
-  Application.CreateForm(TForm5, Form5);
   Application.CreateForm(TForm9, Form9);
   Application.CreateForm(TForm10, Form10);
   Application.CreateForm(TForm11, Form11);
   Application.CreateForm(TForm12, Form12);
   Application.CreateForm(TForm13, Form13);
-  Application.CreateForm(TForm15, Form15);
-  Application.CreateForm(TForm16, Form16);
+  Application.CreateForm(TDruckvorschauForm, DruckvorschauForm);
   Application.CreateForm(TForm17, Form17);
   Application.CreateForm(TForm20, Form20);
   Application.CreateForm(TForm21, Form21);
   Application.CreateForm(TOKBottomDlg, Form22);
-  Application.CreateForm(TForm23, Form23);
   Application.CreateForm(TForm24, Form24);
-  Application.CreateForm(TForm25, Form25);
   Application.CreateForm(TForm26, Form26);
   Application.CreateForm(TOKBottomDlg1, Form27);
   Application.CreateForm(TForm31, Form31);
@@ -269,8 +262,30 @@ begin
     RegisterTest(TGoldenFailureProbe.Suite);
   testergebnis := nil;
   try
-    testergebnis := RunRegisteredTests(rxbContinue);
-    fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    if GetEnvironmentVariable('AHN_QUELLEN_NUR_TEST') = '1' then
+    begin
+      testergebnis := RunTest(TQuellenverwaltungTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else if GetEnvironmentVariable('AHN_GEDCOM_NUR_MUSTER') = '1' then
+    begin
+      testergebnis := RunTest(TGedcomMusterTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else if GetEnvironmentVariable('AHN_GEDCOM_NUR_KLEIN') = '1' then
+    begin
+      testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+    end
+    else
+    begin
+      testergebnis := RunRegisteredTests(rxbContinue);
+      fehlerAnzahl := testergebnis.ErrorCount + testergebnis.FailureCount;
+      FreeAndNil(testergebnis);
+      { Der Import veraendert die Wegwerfkopie und laeuft deshalb zuletzt. }
+      testergebnis := RunTest(TGedcomImportTests.Suite, rxbContinue);
+      Inc(fehlerAnzahl, testergebnis.ErrorCount + testergebnis.FailureCount);
+    end;
   finally
     testergebnis.Free;
     if Form1 <> nil then

@@ -30,7 +30,7 @@ type
     procedure TauschAbgeschlossen(Sender: TObject; const AAnzeigeDatei: string);
     procedure ErzeugeJpeg(const AName: string; AFarbe: TColor);
     function PixelFarbe(const ADatei: string): TColor;
-    function DateiBytes(const ADatei: string): string;
+    function DateiBytes(const ADatei: string): AnsiString;
     function RotDominant(const ADatei: string): Boolean;
     function BlauDominant(const ADatei: string): Boolean;
     procedure LoescheTestOrdner;
@@ -96,7 +96,7 @@ begin
   end;
 end;
 
-function TBilderGalerieTests.DateiBytes(const ADatei: string): string;
+function TBilderGalerieTests.DateiBytes(const ADatei: string): AnsiString;
 var
   stream: TFileStream;
 begin
@@ -354,7 +354,7 @@ end;
 
 procedure TBilderGalerieTests.TestTauschAblehnungLaesstDateienUnveraendert;
 var
-  vorherA, vorherB: string;
+  vorherA, vorherB: AnsiString;
 begin
   ErzeugeJpeg('b7a.jpg', clRed);
   ErzeugeJpeg('b7b.jpg', clBlue);
@@ -366,8 +366,8 @@ begin
   BildSlot(2).OnClick(BildSlot(2));
   BildSlot(3).OnClick(BildSlot(3));
 
-  CheckEquals(vorherA, DateiBytes(FBilder + 'b7a.jpg'), 'Datei a bleibt bytegleich');
-  CheckEquals(vorherB, DateiBytes(FBilder + 'b7b.jpg'), 'Datei b bleibt bytegleich');
+  Check(vorherA = DateiBytes(FBilder + 'b7a.jpg'), 'Datei a bleibt bytegleich');
+  Check(vorherB = DateiBytes(FBilder + 'b7b.jpg'), 'Datei b bleibt bytegleich');
   CheckEquals(0, FAktualisierungAnzahl, 'bei Nein kein Refresh-Callback');
   CheckEquals('', FFrame.lblWert98.Caption, 'Auswahl nach Nein zurueckgesetzt');
   CheckEquals('', FFrame.lblWert94.Caption, 'Auswahl nach Nein zurueckgesetzt');

@@ -8,6 +8,8 @@ type
   ISucheAktionen = interface(IInterface)
     ['{779A0C17-59D6-49D1-B941-5D2EAF35B66B}']
     procedure SuchtrefferAuswaehlen;
+    procedure SucheAbbrechen;
+    procedure SuchfilterOeffnen;
   end;
 
 const

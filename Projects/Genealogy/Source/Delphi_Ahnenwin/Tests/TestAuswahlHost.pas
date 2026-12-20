@@ -10,7 +10,7 @@ unit TestAuswahlHost;
 interface
 
 uses
-  TestFramework, SysUtils, Classes, Forms, Controls, AHNAuswahl,
+  TestFramework, SysUtils, Classes, Forms, Controls, ComCtrls, AHNAuswahl,
   AHNAuswahlAktionen;
 
 type
@@ -24,6 +24,8 @@ type
     procedure TestFachvertragZumHost;
     procedure TestForm3BleibtFuerAndereAufrufer;
     procedure TestSuchauftragErreichtTabelle9;
+    procedure TestOrtScanErhaeltAuswahlUndLiefertSnapshots;
+    procedure TestAuswahlTabPausiertUndSetztOrtScanFort;
   end;
 
 implementation
@@ -119,6 +121,87 @@ begin
     'FindNearest behaelt den Auswahlindex');
   Check(SameText(DataModule2.tblPersonen6Name.AsString, 'CARE'),
     'FindNearest positioniert auf dem angeforderten Namen');
+end;
+
+procedure TAuswahlHostTests.TestOrtScanErhaeltAuswahlUndLiefertSnapshots;
+var
+  Vorschlaege, Verwendet: TStringList;
+  AuswahlNummer, PersonNummer, I: Integer;
+  AuswahlIndex, AuswahlFilter: string;
+  AlteSeite: TTabSheet;
+begin
+  AlteSeite := Form1.pagWert1.ActivePage;
+  Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+  AuswahlNummer := DataModule2.tblPersonen6Nummer.AsInteger;
+  PersonNummer := DataModule2.tblPersonenNummer.AsInteger;
+  AuswahlIndex := DataModule2.tblPersonen6.IndexName;
+  AuswahlFilter := DataModule2.tblPersonen6.Filter;
+  Vorschlaege := TStringList.Create;
+  Verwendet := TStringList.Create;
+  try
+    Verwendet.Add('Testort ausserhalb der Liste');
+    DataModule2.StarteOrtsvorschlaege;
+    DataModule2.PausiereOrtsvorschlaege(True);
+    DataModule2.VerarbeiteOrtsvorschlaege;
+    DataModule2.OrtsvorschlagSnapshot('', Verwendet, Vorschlaege);
+    CheckEquals(1, Vorschlaege.Count);
+    CheckEquals(Verwendet[0], Vorschlaege[0]);
+    Check(not DataModule2.OrtsvorschlaegeFertig);
+
+    DataModule2.PausiereOrtsvorschlaege(False);
+    I := 0;
+    while not DataModule2.OrtsvorschlaegeFertig do
+    begin
+      DataModule2.VerarbeiteOrtsvorschlaege;
+      DataModule2.OrtsvorschlagSnapshot('', nil, Vorschlaege);
+      Inc(I);
+      if I > 1000 then Fail('Ortsberechnung wurde nicht beendet');
+    end;
+    Check(Vorschlaege.Count > 0, 'Fixture liefert Ortsvorschlaege');
+    CheckEquals(AuswahlNummer, DataModule2.tblPersonen6Nummer.AsInteger);
+    CheckEquals(PersonNummer, DataModule2.tblPersonenNummer.AsInteger);
+    CheckEquals(AuswahlIndex, DataModule2.tblPersonen6.IndexName);
+    CheckEquals(AuswahlFilter, DataModule2.tblPersonen6.Filter);
+  finally
+    DataModule2.StoppeOrtsvorschlaege;
+    Form1.pagWert1.ActivePage := AlteSeite;
+    Verwendet.Free;
+    Vorschlaege.Free;
+  end;
+end;
+
+procedure TAuswahlHostTests.TestAuswahlTabPausiertUndSetztOrtScanFort;
+var
+  AlteSeite: TTabSheet;
+  Vorschlaege: TStringList;
+  I: Integer;
+begin
+  AlteSeite := Form1.pagWert1.ActivePage;
+  Vorschlaege := TStringList.Create;
+  try
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    DataModule2.StarteOrtsvorschlaege;
+    Form1.pagWert1.ActivePage := Form1.tabAuswahl;
+    DataModule2.VerarbeiteOrtsvorschlaege;
+    DataModule2.OrtsvorschlagSnapshot('', nil, Vorschlaege);
+    CheckEquals(0, Vorschlaege.Count, 'Auswahl pausiert den Scan');
+    Check(not DataModule2.OrtsvorschlaegeFertig);
+    Form1.pagWert1.ActivePage := Form1.tabBearbeiten;
+    I := 0;
+    while not DataModule2.OrtsvorschlaegeFertig do
+    begin
+      DataModule2.VerarbeiteOrtsvorschlaege;
+      Inc(I);
+      if I > 1000 then Fail('Ortsberechnung nach Tabwechsel pausiert geblieben');
+    end;
+    DataModule2.OrtsvorschlagSnapshot('', nil, Vorschlaege);
+    Check(Vorschlaege.Count > 0, 'Scan wurde nach dem Tabwechsel fortgesetzt');
+  finally
+    Form1.pagWert1.ActivePage := AlteSeite;
+    DataModule2.StoppeOrtsvorschlaege;
+    DataModule2.StarteOrtsvorschlaege;
+    Vorschlaege.Free;
+  end;
 end;
 
 initialization

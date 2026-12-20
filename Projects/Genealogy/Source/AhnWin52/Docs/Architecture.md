@@ -125,6 +125,39 @@ Cancellation and a failed open do not count as a successful switch. Recent
 tenant persistence remains a separate decision; any preference belongs in a
 per-user writable configuration directory, not beside the executable.
 
+### Tenant-owned background work and place suggestions
+
+The DataModule/session boundary also owns the lifetime and tenant identity of
+long-running data tasks. A view requests an immutable result snapshot; it
+does not start its own tenant scan or retain a provider cursor. If a place
+suggestion list is opened while its frequency calculation is still running,
+the DataModule supplies a snapshot of the results available at that moment.
+The calculation continues, and later results are used by a subsequent request
+or refresh rather than changing the list while the user is choosing.
+
+Use a timer on the UI thread to advance work cooperatively in bounded chunks,
+not a worker thread. Return to the message loop between chunks and do not call
+ProcessMessages inside them. A row/time budget limits each chunk but cannot
+preempt a slow individual provider call; responsiveness must be measured.
+The user expects work using the person-selection cursor to pause while the
+first (Auswahl) tab needs it and resume or restart when it is available.
+Other cursor users, dataset events, cursor state and shutdown still require
+coordination; a timer alone does not make them safe.
+
+Every result is scoped to the tenant session that requested it. On a tenant
+change or session shutdown, stop or invalidate outstanding work before
+releasing its data context; late results from an old tenant must be discarded.
+The DataModule publishes snapshots with enough session/revision identity to
+reject stale results. Background progress alone does not change an open
+suggestion list; user typing may request a new filtered snapshot. Clear the
+suggestions on exit without modifying the entered or stored value.
+
+Creating a tenant is a separate future DataModule operation, not a side effect
+of opening one. It must create and validate a staged tenant before activation,
+and remains subject to the write, backup and recovery gates. Neither this
+capability nor asynchronous place suggestions is implemented by this
+architecture note.
+
 ### Provider boundary
 
 Introduce only the narrow repository/session contracts required by verified

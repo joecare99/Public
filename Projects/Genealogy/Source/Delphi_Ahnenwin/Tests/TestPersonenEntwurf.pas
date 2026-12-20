@@ -35,10 +35,11 @@ type
     procedure TestAlleBeziehungenSetzenGeschlecht;
     procedure TestKindBehaeltAktuellePersonAlsElternteil;
     procedure TestGeschwisterUebernimmtBeideEltern;
+    procedure TestGeschlechtsneutraleFamilienentwuerfe;
     procedure TestAbbrechenVerwirftDenEntwurf;
     procedure TestBestaetigungErzeugtNurEinenAuftrag;
     procedure TestLeererEntwurfKannNichtBestaetigtWerden;
-    procedure TestKindOhneGeschlechtDerBezugspersonWirdAbgewiesen;
+    procedure TestKindMitDiverserBezugsperson;
     procedure TestBeziehungsplanVaterUndMutter;
     procedure TestBeziehungsplanPartnerIstGegenseitig;
     procedure TestBeziehungsplanKindUndGeschwister;
@@ -109,6 +110,37 @@ begin
     'Das Geschlecht des Kindes ist eine eigene Eingabe');
 end;
 
+procedure TPersonenEntwurfTests.TestGeschlechtsneutraleFamilienentwuerfe;
+var
+  Auftrag: TNeuePersonAuftrag;
+  Plan: TPersonenAenderungen;
+begin
+  FVM.BeginneEntwurf(42, npbGeschwister, 'd', 10, 11);
+  CheckEquals('', FVM.Dataset.FieldByName('Geschlecht').AsString);
+  CheckEquals(10, FVM.Dataset.FieldByName('Vater').AsInteger);
+  CheckEquals(11, FVM.Dataset.FieldByName('Mutter').AsInteger);
+  FVM.Dataset.FieldByName('Name').AsString := 'Test';
+  Auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    Plan := Auftrag.ErzeugeBeziehungsPlan(77);
+    CheckEquals(2, Length(Plan));
+  finally
+    Auftrag.Free;
+  end;
+  FVM.BeginneEntwurf(42, npbPartner, 'd', 10, 11);
+  CheckEquals('', FVM.Dataset.FieldByName('Geschlecht').AsString);
+  FVM.Dataset.FieldByName('Name').AsString := 'Test';
+  Auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+  try
+    Plan := Auftrag.ErzeugeBeziehungsPlan(78);
+    CheckEquals(2, Length(Plan));
+    CheckEquals(42, Plan[0].PersonNummer);
+    CheckEquals(78, Plan[1].PersonNummer);
+  finally
+    Auftrag.Free;
+  end;
+end;
+
 procedure TPersonenEntwurfTests.TestGeschwisterUebernimmtBeideEltern;
 begin
   FVM.BeginneEntwurf(42, npbBruder, 'm', 10, 11);
@@ -171,17 +203,30 @@ begin
   CheckEquals(Ord(pesErfassung), Ord(FVM.Status));
 end;
 
-procedure TPersonenEntwurfTests.TestKindOhneGeschlechtDerBezugspersonWirdAbgewiesen;
+procedure TPersonenEntwurfTests.TestKindMitDiverserBezugsperson;
+var
+  Auftrag: TNeuePersonAuftrag;
+  Plan: TPersonenAenderungen;
 begin
-  try
-  FVM.BeginneEntwurf(42, npbKind, '', 0, 0);
-    Fail('Kindentwurf ohne bekanntes Bezugsperson-Geschlecht wurde akzeptiert');
-  except
-    on E: Exception do
-      Check(Pos('Geschlecht', E.Message) > 0);
+    FVM.BeginneEntwurf(42, npbKind, 'd', 0, 0);
+    CheckEquals(42, FVM.Dataset.FieldByName('Mutter').AsInteger);
+    CheckEquals(0, FVM.Dataset.FieldByName('Vater').AsInteger);
+    FVM.Dataset.FieldByName('Name').AsString := 'Test';
+    Auftrag := FVM.ErzeugeBestaetigungsAuftrag;
+    try
+      Plan := Auftrag.ErzeugeBeziehungsPlan(77);
+      CheckEquals(1, Length(Plan));
+      CheckEquals(Ord(pefMutter), Ord(Plan[0].Elternfeld));
+      CheckEquals(42, Plan[0].Wert);
+    finally
+      Auftrag.Free;
+      try
+        FVM.BeginneEntwurf(43, npbKind, '', 0, 0);
+        Fail('Kindentwurf fuer unbekanntes Geschlecht wurde akzeptiert');
+      except
+        on E: Exception do Check(Pos('Geschlecht', E.Message) > 0);
+      end;
   end;
-  CheckEquals(0, FVM.Dataset.RecordCount);
-  CheckEquals(Ord(pesInaktiv), Ord(FVM.Status));
 end;
 
 procedure TPersonenEntwurfTests.TestBeziehungsplanVaterUndMutter;

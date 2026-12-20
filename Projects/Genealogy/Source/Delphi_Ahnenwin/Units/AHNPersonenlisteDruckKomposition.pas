@@ -9,9 +9,9 @@ procedure PersonenlisteDruckbefehlAusfuehren(APersonenlistenArt: TPersonenlisten
 implementation
 
 uses
-  SysUtils, Forms, Controls, Dialogs, Graphics, StdCtrls, QRCtrls, AHNGlobals, AHNDatenmodul,
-  AHNHauptfenster, AHNFokoVergleichParameter, AHNZentralerBericht,
-  AHNDruckvorschau, AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM;
+  SysUtils, Forms, Controls, Dialogs, Graphics, StdCtrls, AHNGlobals, AHNDatenmodul,
+  AHNHauptfenster, AHNFokoVergleichParameter, AHNDruckvorschau, AHNAusgabezeilenVorschau,
+  AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM;
 
 type
   TPersonenlistenDatenPort = class(TInterfacedObject, IPersonenlistenDaten)
@@ -28,6 +28,8 @@ type
   end;
 
   TPersonenlistenAnsichtPort = class(TInterfacedObject, IPersonenlistenAnsicht)
+  private
+    FTitel, FUntertitel: string;
   public
     function BereiteVor(APersonenlistenArt: TPersonenlistenArt;
       out AOptionen: TPersonenlistenOptionen;
@@ -167,17 +169,13 @@ end;
 procedure TPersonenlistenAnsichtPort.BereiteBerichtVor(
   APersonenlistenArt: TPersonenlistenArt;
   AOptionen: TPersonenlistenOptionen; const ADuplikatFilter: string);
-var
-  titel, untertitel: string;
 begin
-  Form16.sbtWert3.Visible := True;
-  Form16.sbtWert6.Visible := False;
+  DruckvorschauForm.sbtWert3.Visible := True;
+  DruckvorschauForm.sbtWert6.Visible := False;
   Form1.BearbeitenFrame.lblWert19.Caption := 'Mehrfach-Eintr.ermitt. ';
-  Form1.QRDefault;
-  titel := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
-  untertitel := '(Name, Vorname' + ADuplikatFilter + ' gleich.)';
-  Form15.RichteMehrfacheintraegeBerichtEin(
-    DataModule2.tblAusgabeZeilen, titel, untertitel);
+  DruckvorschauForm.SetzeVorschaustandard;
+  FTitel := 'Doppel-/Mehrfach-Eintr' + #228 + 'ge';
+  FUntertitel := '(Name, Vorname' + ADuplikatFilter + ' gleich.)';
 end;
 
 procedure PersonenlisteDruckbefehlAusfuehren(
@@ -185,17 +183,28 @@ procedure PersonenlisteDruckbefehlAusfuehren(
 var
   daten: IPersonenlistenDaten;
   ansicht: IPersonenlistenAnsicht;
+  ansichtObjekt: TPersonenlistenAnsichtPort;
   dienst: TPersonenlisteDruckDienst;
   viewModel: TPersonenlisteDruckViewModel;
 begin
+  if (APersonenlistenArt = plaMehrfachEintraege) and
+    ((DruckvorschauForm = nil) or DruckvorschauForm.Visible) then
+    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
   daten := TPersonenlistenDatenPort.Create;
-  ansicht := TPersonenlistenAnsichtPort.Create;
+  ansichtObjekt := TPersonenlistenAnsichtPort.Create;
+  ansicht := ansichtObjekt;
   dienst := nil;
   viewModel := nil;
   try
     dienst := TPersonenlisteDruckDienst.Create(daten, ansicht);
     viewModel := TPersonenlisteDruckViewModel.Create(dienst);
-    viewModel.Druckbefehl(APersonenlistenArt);
+    if viewModel.Druckbefehl(APersonenlistenArt) = pldeBerichtVorbereitet then
+    begin
+      BereiteAusgabezeilenVorschauVor(DruckvorschauForm,
+        DataModule2.tblAusgabeZeilen, ansichtObjekt.FTitel,
+        ansichtObjekt.FUntertitel);
+      DruckvorschauForm.Show;
+    end;
   finally
     viewModel.Free;
     dienst.Free;

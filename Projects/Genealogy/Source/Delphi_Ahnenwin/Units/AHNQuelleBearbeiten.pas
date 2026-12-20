@@ -13,7 +13,7 @@ unit AHNQuelleBearbeiten;
 interface
 
 uses
-  SysUtils, Classes, StdCtrls, ExtCtrls, Buttons, DBCtrls, Forms, Controls, Grids, DB, Windows, Messages,
+  SysUtils, Classes, StdCtrls, ExtCtrls, Buttons, DBCtrls, Forms, Controls, Grids, DB, DBTables, Windows, Messages,
   AHNGlobals, AHNDatenmodul;
 
 type
@@ -37,7 +37,7 @@ type
     dbeVon: TDBEdit; //32C
     dbeBis: TDBEdit; //330
     lblStandort: TLabel; //334
-    dbeStandort: TDBEdit; //338
+    dbeStandort: TDBComboBox; //338
     lblWert9: TLabel; //33C
     dbmPubl: TDBMemo; //340
     lblRep: TLabel; //344
@@ -63,6 +63,7 @@ type
     lblBeispiele: TLabel; //394
     procedure FormKeyPress(Sender: TObject; var Key: Char); //00560EA8
     procedure FormShow(Sender: TObject); //00560EC8
+    procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure bbtAbbruchClick(Sender: TObject); //005601E8
     procedure bbtFertigClick(Sender: TObject); //005601F4
   end;
@@ -71,6 +72,9 @@ var
   Form30: TForm30;
 
 implementation
+
+uses
+  AHNVirtuelleFelder, AHNHauptfenster;
 
 {$R ..\Forms\QuelleBearbeiten.DFM}
 
@@ -92,8 +96,10 @@ end;
 
 procedure TForm30.FormShow(Sender: TObject);
 begin
-  { Die gewählte Quelle aus der Liste von Form29 anzeigen. }
-  DataModule2.tblGedcomQuellenTitel.FindKey([gListBoxAuswahl]);
+  DataModule2.tblGedcomQuellenTitel.Open;
+  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+  if not DataModule2.tblGedcomQuellenTitel.FindKey([gListBoxAuswahl]) then
+    raise Exception.Create('Die ausgewählte Quelle wurde nicht gefunden.');
   lblWert15.Caption := 'Matrikel Tegernsee';
   lblWert16.Caption := 'Matr.Tegernsee';
   lblWert17.Caption := 'Taufen - Trauungen - Sterbef' + #228 + 'lle';
@@ -108,81 +114,186 @@ begin
   lblWert26.Caption := 'Buch - Microfiche - Microfilm';
 end;
 
+procedure TForm30.FormClose(Sender: TObject; var Action: TCloseAction);
+begin
+  if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+    DataModule2.tblGedcomQuellenTitel.Cancel;
+end;
+
 procedure TForm30.bbtAbbruchClick(Sender: TObject);
 begin
   Close;
 end;
 
-procedure TForm30.bbtFertigClick(Sender: TObject);
+function Arbeitskopie(AOriginal: TTable; const AIndex: string): TTable;
 begin
-  { Wenn im Bearbeite- oder Einfuegemodus: Datensatz speichern }
+  Result := TTable.Create(nil);
+  try
+    Result.SessionName := AOriginal.SessionName;
+    Result.DatabaseName := AOriginal.DatabaseName;
+    Result.TableName := AOriginal.TableName;
+    Result.IndexName := AIndex;
+    Result.Open;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure QuellenverweiseUmbenennen(ATabelle: TTable;
+  const AFelder: array of string; const AAlt, ANeu: string;
+  APersonen: Boolean);
+var
+  I: Integer;
+  Geaendert: Boolean;
+  Feld: TField;
+begin
+  ATabelle.First;
+  while not ATabelle.Eof do
+  begin
+    Geaendert := False;
+    for I := Low(AFelder) to High(AFelder) do
+    begin
+      Feld := ATabelle.FieldByName(AFelder[I]);
+      if SameText(Trim(Feld.AsString), Trim(AAlt)) then
+      begin
+        if not Geaendert then ATabelle.Edit;
+        Feld.AsString := ANeu;
+        Geaendert := True;
+      end;
+    end;
+    if Geaendert then
+    begin
+      if APersonen then
+      begin
+        Feld := ATabelle.FieldByName('Kommentar');
+        Feld.AsString := PersonenCHANSetzen(Feld.AsString, Now);
+      end;
+      ATabelle.Post;
+    end;
+    ATabelle.Next;
+  end;
+end;
+
+procedure QuellenauswahlUmbenennen(ACombo: TComboBox; const AAlt, ANeu: string);
+var
+  I: Integer;
+  Text: string;
+begin
+  Text := ACombo.Text;
+  for I := ACombo.Items.Count - 1 downto 0 do
+    if SameText(Trim(ACombo.Items[I]), Trim(AAlt)) then
+      ACombo.Items.Delete(I);
+  if ACombo.Items.IndexOf(ANeu) < 0 then ACombo.Items.Add(ANeu);
+  if SameText(Trim(Text), Trim(AAlt)) then Text := ANeu;
+  ACombo.Text := Text;
+end;
+
+procedure TForm30.bbtFertigClick(Sender: TObject);
+var
+  Alt, Neu: string;
+  Quellen, Personen, Ehen: TTable;
+  Datenbank: TDatabase;
+  Isolation: TTransIsolation;
+  Tabellen: array[0..10] of TTable;
+  I: Integer;
+begin
   if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+    DataModule2.tblGedcomQuellenTitel.UpdateRecord;
+  Alt := gListBoxAuswahl;
+  Neu := Trim(DataModule2.tblGedcomQuellenTitelTitel.AsString);
+  if Neu = '' then
+    raise Exception.Create('Bitte geben Sie einen Quellentitel ein.');
+
+  if Neu <> Alt then
+  begin
+    Tabellen[0] := DataModule2.tblPersonen;
+    Tabellen[1] := DataModule2.tblPersonen2;
+    Tabellen[2] := DataModule2.tblPersonen3;
+    Tabellen[3] := DataModule2.tblPersonen4;
+    Tabellen[4] := DataModule2.tblPersonen5;
+    Tabellen[5] := DataModule2.tblPersonen6;
+    Tabellen[6] := DataModule2.tblPersonen7;
+    Tabellen[7] := DataModule2.tblEhen;
+    Tabellen[8] := DataModule2.tblEhen2;
+    Tabellen[9] := DataModule2.tblEhen3;
+    Tabellen[10] := DataModule2.tblEhen4;
+    for I := Low(Tabellen) to High(Tabellen) do
+      if Tabellen[I].Active and (Tabellen[I].State in [dsEdit, dsInsert]) then
+      begin
+        Tabellen[I].UpdateRecord;
+        if (Tabellen[I].State = dsInsert) or Tabellen[I].Modified then
+          raise Exception.Create('Bitte speichern oder verwerfen Sie zuerst die Änderungen an Personen und Familien.');
+      end;
+    for I := Low(Tabellen) to High(Tabellen) do
+      if Tabellen[I].Active and (Tabellen[I].State = dsEdit) then
+        Tabellen[I].Cancel;
+
+    Quellen := nil;
+    Personen := nil;
+    Ehen := nil;
+    Datenbank := nil;
+    try
+      Quellen := Arbeitskopie(DataModule2.tblGedcomQuellenTitel, 'tit');
+      if Quellen.FindKey([Neu]) then
+        while not Quellen.Eof and SameText(Trim(Quellen.FieldByName('Titel').AsString), Neu) do
+        begin
+          if Quellen.FieldByName('N').AsInteger <>
+            DataModule2.tblGedcomQuellenTitelN.AsInteger then
+            raise Exception.Create('Ein Eintrag mit diesem Quellentitel besteht bereits.');
+          Quellen.Next;
+        end;
+      Personen := Arbeitskopie(DataModule2.tblPersonen, '');
+      Ehen := Arbeitskopie(DataModule2.tblEhen, '');
+      Datenbank := DataModule2.tblGedcomQuellenTitel.OpenDatabase;
+      if Datenbank.InTransaction then
+        raise Exception.Create('Die Quelle kann während einer anderen Transaktion nicht umbenannt werden.');
+      Isolation := Datenbank.TransIsolation;
+      Datenbank.TransIsolation := tiDirtyRead;
+      try
+        Datenbank.StartTransaction;
+        try
+          DataModule2.tblGedcomQuellenTitelTitel.AsString := Neu;
+          DataModule2.tblGedcomQuellenTitel.Post;
+          QuellenverweiseUmbenennen(Personen,
+            ['Quelle', 'Quelleg', 'Quellet', 'Quelles', 'Quelleb'], Alt, Neu, True);
+          QuellenverweiseUmbenennen(Ehen, ['Hqu', 'Saqu', 'Schqu'], Alt, Neu, False);
+          Datenbank.Commit;
+        except
+          if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+          if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+          if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
+            DataModule2.tblGedcomQuellenTitel.Cancel;
+          if Datenbank.InTransaction then Datenbank.Rollback;
+          DataModule2.tblGedcomQuellenTitel.Refresh;
+          raise;
+        end;
+      finally
+        Datenbank.TransIsolation := Isolation;
+      end;
+    finally
+      if Datenbank <> nil then DataModule2.tblGedcomQuellenTitel.CloseDatabase(Datenbank);
+      Ehen.Free;
+      Personen.Free;
+      Quellen.Free;
+    end;
+    for I := Low(Tabellen) to High(Tabellen) do
+      if Tabellen[I].Active then Tabellen[I].Refresh;
+    QuellenauswahlUmbenennen(Form1.DetailsFrame.cmbWert11, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.DetailsFrame.cmbWert12, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.DetailsFrame.cmbWert13, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.DetailsFrame.cmbWert14, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.DetailsFrame.cmbWert15, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.EheFrame.cmbWert23, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.EheFrame.cmbWert24, Alt, Neu);
+    QuellenauswahlUmbenennen(Form1.EheFrame.cmbWert25, Alt, Neu);
+    gListBoxAuswahl := Neu;
+  end
+  else if DataModule2.tblGedcomQuellenTitel.State in [dsEdit, dsInsert] then
     DataModule2.tblGedcomQuellenTitel.Post;
 
-  { Quelle suchen oder neu anlegen }
-  DataModule2.tblGedcomQuellenTitel.Open;
-  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
-
-  if DataModule2.tblGedcomQuellenTitel.FindKey([gListBoxAuswahl]) then
-  begin
-    if DataModule2.tblGedcomQuellenTitelTitel.AsString <> dbeTitel.Text then
-      DataModule2.tblGedcomQuellenTitel.Delete;
-    DataModule2.tblGedcomQuellenTitel.Edit;
-  end
-  else
-  begin
-    DataModule2.tblGedcomQuellenTitel.Append;
-    DataModule2.tblGedcomQuellenTitelTitel.AsString := gListBoxAuswahl;
-  end;
-
-  { Leere Textfelder aus DBEdit1 fuellen }
-  if DataModule2.tblGedcomQuellenTitelAbk.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelAbk.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelEreig.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelEreig.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelVon.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelVon.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelBis.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelBis.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelStandort.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelStandort.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelPubl.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelPubl.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelRep.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelRep.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelBem.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelBem.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelBestand.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelBestand.AsString := dbeTitel.Text;
-  if DataModule2.tblGedcomQuellenTitelMed.AsString = '' then
-    DataModule2.tblGedcomQuellenTitelMed.AsString := dbeTitel.Text;
-
-  DataModule2.tblGedcomQuellenTitel.Post;
-
-  { Bei Namensänderung: zugehoerige Datensaetze in Tabelle 20 aktualisieren }
-  if DataModule2.tblGedcomQuellenTitelTitel.AsString <> gListBoxAuswahl then
-  begin
-    DataModule2.tblFokoMitglieder.Open;
-    DataModule2.tblFokoMitglieder.DisableControls;
-    DataModule2.tblFokoMitglieder.First;
-    while not DataModule2.tblFokoMitglieder.Eof do
-    begin
-      DataModule2.tblFokoMitglieder.Next;
-    end;
-    DataModule2.tblFokoMitglieder.EnableControls;
-  end
-  else
-  begin
-    DataModule2.tblFokoMitglieder.Close;
-    DataModule2.tblFokoMitglieder.Open;
-  end;
-
-  DataModule2.tblFokoMitglieder.IndexName := '';
-  DataModule2.tblFokoMitglieder.First;
-  DataModule2.tblFokoMitglieder.FindKey([gListBoxAuswahl]);
-  DataModule2.tblFokoMitglieder.EnableControls;
-
-  Form30.Close;
+  DataModule2.MerkeOrtsvorschlag(DataModule2.tblGedcomQuellenTitelStandort.AsString);
+  Close;
 end;
 
 

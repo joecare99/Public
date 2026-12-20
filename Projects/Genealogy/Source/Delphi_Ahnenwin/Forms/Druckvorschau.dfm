@@ -1,4 +1,4 @@
-object Form16: TForm16
+object DruckvorschauForm: TDruckvorschauForm
   Left = 192
   Top = 114
   BorderIcons = [biSystemMenu, biMaximize]
@@ -164,6 +164,19 @@ object Form16: TForm16
       Font.Style = []
       ParentFont = False
     end
+    object lblZoom: TLabel
+      Left = 111
+      Top = 8
+      Width = 48
+      Height = 14
+      Caption = 'Zoom (%)'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clBlack
+      Font.Height = -11
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+    end
     object bvlWert2: TBevel
       Left = 182
       Top = 7
@@ -290,17 +303,13 @@ object Form16: TForm16
       OnClick = btnWert4Click
     end
   end
-  object QRPreview1: TQRPreview
+  object panVorschau: TPanel
     Left = 0
     Top = 58
     Width = 792
     Height = 487
-    HorzScrollBar.Smooth = True
-    HorzScrollBar.Tracking = True
-    VertScrollBar.Smooth = True
-    VertScrollBar.Tracking = True
     Align = alClient
-    BorderStyle = bsNone
+    BevelOuter = bvNone
     Color = clBtnFace
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -310,9 +319,6 @@ object Form16: TForm16
     ParentColor = False
     ParentFont = False
     TabOrder = 0
-    OnPageAvailable = QRPreview1PageAvailable
-    PageNumber = 1
-    Zoom = 100
   end
   object dlgWert1: TPrintDialog
     MinPage = 1
@@ -354,10 +360,11 @@ object Form16: TForm16
     end
     object Optionen1: TMenuItem
       Caption = 'Optionen'
-      Enabled = False
-      Visible = False
+      Enabled = True
+      Visible = True
       object bersichtsseiten1: TMenuItem
         Caption = #220'bersichtsseiten'
+        Visible = False
         object keine11: TMenuItem
           Caption = 'keine (1)'
         end
@@ -373,11 +380,19 @@ object Form16: TForm16
       end
       object Seitenausrichtung1: TMenuItem
         Caption = 'Seitenausrichtung'
+        Visible = True
         object hoch1: TMenuItem
           Caption = 'hoch'
+          Checked = True
+          RadioItem = True
+          GroupIndex = 1
+          OnClick = hoch1Click
         end
         object quer1: TMenuItem
           Caption = 'quer'
+          RadioItem = True
+          GroupIndex = 1
+          OnClick = quer1Click
         end
       end
     end
@@ -410,14 +425,14 @@ object Form16: TForm16
     Modes = [wpExactTextPositioning, wpClipRectSupport, wpArabicAlwaysAsOutline]
     Options = []
     PageMode = pwUseNone
-    ZoomMode = pwZoomDefault
+    ZoomMode = wpZoomDefault
     FontMode = wpUseTrueTypeFonts
     Encryption = []
     Security = wpp40bit
     InMemoryMode = False
     JPEGQuality = wpNoJPEG
     ExtraMessages = []
-    InputfileMode = pwIgnoreInput
+    InputfileMode = wpIgnoreInput
     ConvertJPEGData = False
     DebugMode = False
     Left = 256

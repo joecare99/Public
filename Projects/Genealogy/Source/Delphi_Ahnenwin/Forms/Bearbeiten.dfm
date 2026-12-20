@@ -2,7 +2,7 @@ object BearbeitenFrame: TBearbeitenFrame
   Left = 0
   Top = 0
   Width = 792
-  Height = 500
+  Height = 520
   TabOrder = 0
   object dscBearbeitenPerson: TDataSource
   end
@@ -75,6 +75,19 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Name = 'Arial'
     Font.Style = []
     ParentFont = False
+  end
+  object lblUID: TPersonenUIDLabel
+    Left = 520
+    Top = 58
+    Width = 260
+    Height = 12
+    Alignment = taRightJustify
+    AutoSize = False
+    Font.Color = clGrayText
+    Font.Height = -9
+    Font.Name = 'Arial'
+    ParentFont = False
+    ShowHint = True
   end
   object shpWert3: TShape
     Left = 149
@@ -198,7 +211,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 3
     Height = 15
   end
-  object lblWert22: TLabel
+  object lblWochentagGeburt: TLabel
     Left = 55
     Top = 212
     Width = 45
@@ -209,7 +222,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object lblWert23: TLabel
+  object lblWochentagTaufe: TLabel
     Left = 55
     Top = 240
     Width = 45
@@ -220,7 +233,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object lblWert24: TLabel
+  object lblWochentagTod: TLabel
     Left = 55
     Top = 267
     Width = 45
@@ -231,7 +244,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Transparent = True
     Visible = False
   end
-  object lblWert25: TLabel
+  object lblWochentagBeerdigung: TLabel
     Left = 55
     Top = 293
     Width = 45
@@ -275,12 +288,12 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblHofname: TLabel
+  object lblProperty: TLabel
     Left = 8
-    Top = 151
-    Width = 51
-    Height = 15
-    Caption = 'Hofname'
+    Top = 145
+    Width = 55
+    Height = 30
+    Caption = 'Besitz /'#13#10'Hofname:'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -341,32 +354,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ParentFont = False
   end
-  object lblWert81: TLabel
-    Left = 464
-    Top = 58
-    Width = 45
-    Height = 15
-    Caption = 'Label81'
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-  end
-  object edtWert7: TEdit
-    Left = 200
-    Top = 210
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 39
-  end
   object memKommentar: TMemo
     Left = 56
     Top = 280
@@ -392,12 +379,13 @@ object BearbeitenFrame: TBearbeitenFrame
     VisibleButtons = [nbFirst, nbPrior, nbNext, nbLast]
     TabOrder = 1
   end
-  object dbeVornamen: TDBEdit
+  object dbeVornamen: TTextHintDBEdit
     Left = 80
     Top = 91
     Width = 370
     Height = 23
     DataField = 'Vornamen'
+    TextHint = 'Vornamen eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -406,12 +394,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 2
   end
-  object dbeBeruf: TDBEdit
+  object dbeBeruf: TTextHintDBEdit
     Left = 80
     Top = 119
     Width = 370
     Height = 23
     DataField = 'Beruf'
+    TextHint = 'Beruf eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -456,7 +445,7 @@ object BearbeitenFrame: TBearbeitenFrame
     Top = 341
     Width = 384
     Height = 173
-    Hint = 'Einf'#252'gen/entfernen mit rechter Maustaste'
+    Hint = 'A = adoptiert; Entfernen von A und Umsortieren erg'#228'nzter Zeilen gesperrt'
     TabStop = False
     ColCount = 6
     DefaultRowHeight = 20
@@ -481,7 +470,7 @@ object BearbeitenFrame: TBearbeitenFrame
       46
       64)
   end
-  object dbeIDNR: TDBEdit
+  object dbeIDNR: TTextHintDBEdit
     Left = 706
     Top = 24
     Width = 74
@@ -490,6 +479,7 @@ object BearbeitenFrame: TBearbeitenFrame
     HelpContext = 4
     TabStop = False
     DataField = 'IDNR'
+    TextHint = 'ID eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -498,12 +488,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 26
   end
-  object dbeHausname: TDBEdit
+  object dbeHausname: TTextHintDBEdit
     Left = 80
     Top = 148
     Width = 370
     Height = 23
     DataField = 'Hausname'
+    TextHint = 'Besitz / Hofname eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -554,12 +545,45 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 28
     Text = 'Edit2'
   end
-  object dbeGeschlecht: TDBEdit
+  object edtAdoptivVater: TEdit
+    Left = 360
+    Top = 4
+    Width = 158
+    Height = 20
+    Hint = 'Adoptivvater - Doppelklick zur Person'
+    AutoSize = False
+    ReadOnly = True
+    ParentShowHint = False
+    ShowHint = True
+    TabStop = False
+    Visible = False
+    TabOrder = 40
+  end
+  object edtAdoptivMutter: TEdit
+    Left = 360
+    Top = 28
+    Width = 157
+    Height = 20
+    Hint = 'Adoptivmutter - Doppelklick zur Person'
+    AutoSize = False
+    ReadOnly = True
+    ParentShowHint = False
+    ShowHint = True
+    TabStop = False
+    Visible = False
+    TabOrder = 41
+  end
+  object dbeGeschlecht: TGeschlechtComboBox
     Left = 80
     Top = 178
-    Width = 25
+    Width = 45
     Height = 23
     DataField = 'Geschlecht'
+    Items.Strings = (
+      ''
+      'm'
+      'w'
+      'd')
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -568,12 +592,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 5
   end
-  object dbeGebtag: TDBEdit
+  object dbeGebtag: TDatumTagComboBox
     Left = 80
     Top = 209
-    Width = 25
+    Width = 45
     Height = 23
     DataField = 'Gebtag'
+    TextHint = 'TT'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -582,12 +607,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 7
   end
-  object dbeGebmonat: TDBEdit
-    Left = 112
+  object dbeGebmonat: TTextHintDBEdit
+    Left = 134
     Top = 209
     Width = 25
     Height = 23
     DataField = 'Gebmonat'
+    TextHint = 'MM'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -596,12 +622,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 8
   end
-  object dbeGebjahr: TDBEdit
-    Left = 144
+  object dbeGebjahr: TTextHintDBEdit
+    Left = 166
     Top = 209
     Width = 45
     Height = 23
     DataField = 'Gebjahr'
+    TextHint = 'JJJJ'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -610,12 +637,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 9
   end
-  object dbeTauftag: TDBEdit
+  object dbeTauftag: TDatumTagComboBox
     Left = 80
     Top = 236
-    Width = 25
+    Width = 45
     Height = 23
     DataField = 'Tauftag'
+    TextHint = 'TT'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -624,12 +652,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 11
   end
-  object dbeTaufmonat: TDBEdit
-    Left = 112
+  object dbeTaufmonat: TTextHintDBEdit
+    Left = 134
     Top = 236
     Width = 25
     Height = 23
     DataField = 'Taufmonat'
+    TextHint = 'MM'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -638,12 +667,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 12
   end
-  object dbeTaufjahr: TDBEdit
-    Left = 144
+  object dbeTaufjahr: TTextHintDBEdit
+    Left = 166
     Top = 236
     Width = 45
     Height = 23
     DataField = 'Taufjahr'
+    TextHint = 'JJJJ'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -652,12 +682,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 13
   end
-  object dbeSttag: TDBEdit
+  object dbeSttag: TDatumTagComboBox
     Left = 80
     Top = 263
-    Width = 25
+    Width = 45
     Height = 23
     DataField = 'Sttag'
+    TextHint = 'TT'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -666,12 +697,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 15
   end
-  object dbeStmonat: TDBEdit
-    Left = 112
+  object dbeStmonat: TTextHintDBEdit
+    Left = 134
     Top = 263
     Width = 25
     Height = 23
     DataField = 'Stmonat'
+    TextHint = 'MM'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -680,12 +712,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 16
   end
-  object dbeStjahr: TDBEdit
-    Left = 144
+  object dbeStjahr: TTextHintDBEdit
+    Left = 166
     Top = 263
     Width = 45
     Height = 23
     DataField = 'Stjahr'
+    TextHint = 'JJJJ'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -694,12 +727,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 17
   end
-  object dbeBegtag: TDBEdit
+  object dbeBegtag: TDatumTagComboBox
     Left = 80
     Top = 290
-    Width = 25
+    Width = 45
     Height = 23
     DataField = 'Begtag'
+    TextHint = 'TT'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -708,12 +742,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 20
   end
-  object dbeBegmonat: TDBEdit
-    Left = 112
+  object dbeBegmonat: TTextHintDBEdit
+    Left = 134
     Top = 290
     Width = 25
     Height = 23
     DataField = 'Begmonat'
+    TextHint = 'MM'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -722,12 +757,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 21
   end
-  object dbeBegjahr: TDBEdit
-    Left = 144
+  object dbeBegjahr: TTextHintDBEdit
+    Left = 166
     Top = 290
     Width = 45
     Height = 23
     DataField = 'Begjahr'
+    TextHint = 'JJJJ'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -736,12 +772,13 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 22
   end
-  object dbeAlter: TDBEdit
+  object dbeAlter: TTextHintDBEdit
     Left = 534
     Top = 263
     Width = 107
     Height = 23
     DataField = 'Alter'
+    TextHint = 'Alter eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -787,7 +824,7 @@ object BearbeitenFrame: TBearbeitenFrame
     TabOrder = 34
     Visible = False
   end
-  object dbcReligion: TDBComboBox
+  object dbcReligion: TReligionComboBox
     Left = 201
     Top = 178
     Width = 46
@@ -831,26 +868,61 @@ object BearbeitenFrame: TBearbeitenFrame
     ParentFont = False
     TabOrder = 6
   end
-  object dbgPersonen: TDBGrid
+  object pnlAdoptiveltern: TPanel
     Left = 462
-    Top = 75
+    Top = 56
     Width = 320
-    Height = 208
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -13
-    Font.Name = 'Arial'
-    Font.Style = []
-    Options = [dgEditing, dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
-    ParentFont = False
+    Height = 227
+    BevelOuter = bvNone
     TabOrder = 36
-    TitleFont.Charset = ANSI_CHARSET
-    TitleFont.Color = clWindowText
-    TitleFont.Height = -13
-    TitleFont.Name = 'Arial'
-    TitleFont.Style = [fsBold]
+    Visible = False
+    object lblWert81: TLabel
+      Left = 2
+      Top = 2
+      Width = 45
+      Height = 15
+      Caption = 'Label81'
+      Font.Charset = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -12
+      Font.Name = 'Arial'
+      Font.Style = []
+      ParentFont = False
+    end
+    object chkAdoptionZeitfilter: TCheckBox
+      Left = 112
+      Top = 0
+      Width = 205
+      Height = 19
+      Hint = 'Kandidaten lebten zwischen Geburt und 30. Geburtstag der Person; unklare Daten bleiben sichtbar'
+      Caption = 'Zeitfilter: Person 0-30 Jahre'
+      Checked = True
+      ParentShowHint = False
+      ShowHint = True
+      State = cbChecked
+      TabOrder = 0
+    end
+    object dbgPersonen: TDBGrid
+      Left = 0
+      Top = 19
+      Width = 320
+      Height = 208
+      Font.Charset = ANSI_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -13
+      Font.Name = 'Arial'
+      Font.Style = []
+      Options = [dgColumnResize, dgColLines, dgRowLines, dgTabs, dgConfirmDelete, dgCancelOnExit]
+      ParentFont = False
+      TabOrder = 1
+      TitleFont.Charset = ANSI_CHARSET
+      TitleFont.Color = clWindowText
+      TitleFont.Height = -13
+      TitleFont.Name = 'Arial'
+      TitleFont.Style = [fsBold]
+    end
   end
-  object dbcKistat: TDBComboBox
+  object dbcKistat: TAdoptionComboBox
     Left = 394
     Top = 178
     Width = 57
@@ -865,7 +937,8 @@ object BearbeitenFrame: TBearbeitenFrame
     Items.Strings = (
       ''
       'V'
-      'M')
+      'M'
+      'VM')
     ParentFont = False
     TabOrder = 35
     TabStop = False
@@ -880,12 +953,13 @@ object BearbeitenFrame: TBearbeitenFrame
     Sorted = True
     TabOrder = 0
   end
-  object cmbWert6: TComboBox
-    Left = 200
+  object cmbWert6: TTextHintDBComboBox
+    Left = 222
     Top = 209
-    Width = 330
+    Width = 308
     Height = 23
-    Style = csSimple
+    DataField = 'Gebort'
+    TextHint = 'Geburtsort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -893,15 +967,15 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 10
   end
-  object cmbWert7: TComboBox
-    Left = 200
+  object cmbWert7: TTextHintDBComboBox
+    Left = 222
     Top = 236
-    Width = 330
+    Width = 308
     Height = 23
-    Style = csSimple
+    DataField = 'Taufort'
+    TextHint = 'Taufort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -909,15 +983,15 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 14
   end
-  object cmbWert8: TComboBox
-    Left = 200
+  object cmbWert8: TTextHintDBComboBox
+    Left = 222
     Top = 263
-    Width = 330
+    Width = 308
     Height = 23
-    Style = csSimple
+    DataField = 'Stort'
+    TextHint = 'Sterbeort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -925,15 +999,15 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 18
   end
-  object cmbWert9: TComboBox
-    Left = 200
+  object cmbWert9: TTextHintDBComboBox
+    Left = 222
     Top = 289
-    Width = 330
+    Width = 308
     Height = 23
-    Style = csSimple
+    DataField = 'Begort'
+    TextHint = 'Bestattungsort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -941,7 +1015,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Font.Style = []
     ItemHeight = 15
     ParentFont = False
-    Sorted = True
     TabOrder = 23
   end
   object grdListe: TStringGrid
@@ -978,45 +1051,6 @@ object BearbeitenFrame: TBearbeitenFrame
     Width = 367
     Height = 23
     TabOrder = 38
-  end
-  object edtWert11: TEdit
-    Left = 200
-    Top = 236
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 40
-  end
-  object edtWert12: TEdit
-    Left = 200
-    Top = 263
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 41
-  end
-  object edtWert16: TEdit
-    Left = 200
-    Top = 289
-    Width = 329
-    Height = 23
-    Font.Charset = ANSI_CHARSET
-    Font.Color = clWindowText
-    Font.Height = -12
-    Font.Name = 'Arial'
-    Font.Style = []
-    ParentFont = False
-    TabOrder = 42
   end
   object btnWert1: TButton
     Left = 592

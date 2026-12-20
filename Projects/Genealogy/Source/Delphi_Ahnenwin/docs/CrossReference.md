@@ -101,9 +101,9 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `Datenschutzein1Click`  @`005E9D04`
   - done `Datenschutzaus1Click`  @`005EA0B0`
   - done `TabSheet3Exit`  @`005EA2B8`
-  - done `DBEdit33Exit`  @`005EB1C4`
+  - done `DBEdit33Exit`  @`005EB1C4` -> `TDetailsFrame.VornamenVerlassen` / `TDataModule2.PersonenVornamenFeldVerlassen`
   - done `TabSheet3Enter`  @`005EB350`
-  - done `DBEdit2Exit`  @`005EB534`
+  - done `DBEdit2Exit`  @`005EB534` -> `TBearbeitenFrame.VornamenVerlassen` / `TDataModule2.PersonenEintragVornamenFeldVerlassen`
   - done `PopupMenu3Popup`  @`005EB760`
   - done `PopupMenu4Popup`  @`005EB870`
   - done `Vaterentfernen1Click`  @`005EB980`
@@ -181,8 +181,8 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `Proband1Click`  @`0060243C`
   - done `allePersonen3Click`  @`006024D0`
   - done `Basisahnen1Click`  @`00602544`
-  - done `DBEdit40Exit`  @`006025B8`
-  - done `DBEdit7Exit`  @`006026F0`
+  - done `DBEdit40Exit`  @`006025B8` -> `TDetailsFrame.GeschlechtVerlassen`
+  - done `DBEdit7Exit`  @`006026F0` -> `TBearbeitenFrame.GeschlechtVerlassen`
   - done `DBEdit44Exit`  @`00602828`
   - done `DBEdit47Exit`  @`006028B0`
   - done `DBEdit52Exit`  @`00602938`
@@ -193,7 +193,7 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `PageControl1Exit`  @`00602BE0`
   - done `ComboBox5Change`  @`00602BE4`
   - done `FormActivate`  @`00602BF0`
-  - done `DBCheckBox1Exit`  @`00602C04`
+  - done `DBCheckBox1Exit`  @`00602C04` -> `TBearbeitenFrame.LebensstatusVerlassen` / `TDataModule2.PersonenLebensstatusFeldVerlassen`
   - done `DBEdit69Change`  @`00602C14`
   - done `PopupMenu1Popup`  @`00602C34`
   - done `FamilienblattHTML1Click`  @`00602D2C`
@@ -214,10 +214,11 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `QuellenListeeditieren1Click`  @`00604810`
   - done `Quellesuchen1Click`  @`00604820`
   - done `drucken1Click`  @`0060482C`
-  - done `DBComboBox3Change`  @`006053EC`
-  - done `DBComboBox3Exit`  @`00605754`
+  - done `DBComboBox3Change`  @`006053EC` -> `TBearbeitenFrame.AdoptionsartGeaendert` / `TForm1.AdoptionsartAuswahlGeaendert`
+  - done `DBComboBox3Enter` -> `TBearbeitenFrame.AdoptionsartBetreten` / `TForm1.AdoptionsartFeldBetreten` (Quelladresse im rekonstruierten Handlerverzeichnis nicht dokumentiert)
+  - done `DBComboBox3Exit`  @`00605754` -> `TBearbeitenFrame.AdoptionsartVerlassen` / `TForm1.AdoptionsartFeldVerlassen`
   - done `DBGrid3DblClick`  @`00605814`
-  - done `DBGrid3Exit`  @`006059B8`
+  - done `DBGrid3Exit`  @`006059B8` -> `TBearbeitenFrame.AdoptivelternPanelVerlassen` / `TForm1.PruefeAdoptionVorPanelVerlassen`
   - done `DBGrid3KeyDown`  @`006059E4`
   - done `Einzelpersonenmarkieren1Click`  @`00605A2C`
   - done `DBLookupComboBox4Enter`  @`00606D80`
@@ -261,12 +262,12 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `bernehmen1Click`  @`0060785C`
   - done `Vorlist`  @`00607C78`
   - done `StringGrid5MouseDown`  @`0060C3A8`
-  - done `ComboBox4Exit`  @`0060C678`
-  - done `ComboBox20Exit`  @`0060D28C`
-  - done `ComboBox11Exit`  @`0060D780`
+  - done `ComboBox4Exit`  @`0060C678` -> `TBearbeitenFrame.NameOderOrtVerlassen` / `TDetailsFrame.NameOderOrtVerlassen` / `TForm1.AktualisierePersonennameOderOrt` (Adressort bleibt ueber `IAdresseAktionen`)
+  - done `ComboBox20Exit`  @`0060D28C` -> `TDetailsFrame.EheEntwurfsortVerlassen` / `TForm1.EheortVerlassen` (Ehe-Tab direkt ueber `IEheAktionen`)
+  - done `ComboBox11Exit`  @`0060D780` -> `TDetailsFrame.QuellenfeldVerlassen` / `TForm1.SchreibeQuellenfeld` (Ehe-Quellen weiter ueber `IEheAktionen`)
   - done `BerufeVerwaltung1Click`  @`0060DB58`
-  - done `DBEdit3Exit`  @`0060DB68`
-  - done `DBEdit32Exit`  @`0060DC84`
+  - done `DBEdit3Exit`  @`0060DB68` -> `TBearbeitenFrame.BerufVerlassen` / `TDataModule2.RegistriereBeruf`
+  - done `DBEdit32Exit`  @`0060DC84` -> `TDetailsFrame.BerufVerlassen` / `TDataModule2.RegistriereBeruf`
   - done `TabSheet4Show`  @`0060DDA0`
   - done `EhenKiordnen1Click`  @`0060DDA4`
   - done `fcapt`  @`0060E714`
@@ -274,7 +275,7 @@ Legend: **done** = the body was reconstructed from the listing,
   - done `Quellenliste1Click`  @`0060E890`
   - done `TabSheet1Show`  @`0060EAF0`
   - done `Verwandtschaft1Click`  @`0060EC94`
-  - done `DBEdit6Exit`  @`0060EDE8`
+  - done `DBEdit6Exit`  @`0060EDE8` -> `TBearbeitenFrame.HofnameVerlassen` / `TDataModule2.RegistriereHofname`
   - done `HofnamenVerwaltung1Click`  @`0060EF00`
   - done `Vettern1Click`  @`0060EF34`
   - done `Basen1Click`  @`0061182C`

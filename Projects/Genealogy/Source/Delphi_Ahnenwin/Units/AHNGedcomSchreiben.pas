@@ -75,7 +75,8 @@ end;
 procedure TForm26.nach_erm;
 var
   nummer, schluessel, generation, zaehler, stufennr, i, anzahl, laufNummer: Integer;
-  frontierListe, naechsteListe, erledigteListe, text1, text2, eingabeText: AnsiString;
+  frontierListe, naechsteListe, erledigteListe, text1, text2: AnsiString;
+  eingabeText: string;
 
   function Code(AValue: Integer): AnsiString;
   var

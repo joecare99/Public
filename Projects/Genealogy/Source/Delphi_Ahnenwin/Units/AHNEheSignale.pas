@@ -10,7 +10,7 @@ unit AHNEheSignale;
     ViewModel baut Titel und die Zeilen fuer das Partner-Gitter
               --> Aktionslisten
     View      setzt Label und Gitter selbst; meldet Partnerauswahl und
-              Feld-Exits direkt ueber IEheAktionen.
+              Quellen-Exits direkt ueber IEheAktionen.
 
   VM-Abonnenten tragen sich vor ihrer Deaktivierung wieder aus; alle Listen sind
   TMulticastEreignis-Ableitungen und benachrichtigen auf einer Handlerkopie.
@@ -22,11 +22,9 @@ uses
   AHNEreignisListe;
 
 type
-  { Senderlose fachliche Feld-Exits. Die Unterscheidung der Ort-/Quellenfelder
+  { Senderlose fachliche Feld-Exits. Die Unterscheidung der Quellenfelder
     ersetzt den bisherigen VCL-Sender im Host-Dispatcher. }
-  TEheAktion = (eaHjahrExit, eaSajahrExit, eaSchjahrExit, eaVerbindExit,
-    eaOrtExit, eaQuelleExit, eaHeiratsortExit, eaStandesamtortExit,
-    eaScheidungsortExit, eaHeiratsquelleExit, eaStandesamtsquelleExit,
+  TEheAktion = (eaQuelleExit, eaHeiratsquelleExit, eaStandesamtsquelleExit,
     eaScheidungsquelleExit);
 
   IEheAktionen = interface(IInterface)
@@ -37,6 +35,7 @@ type
 
   { Eine Rohzeile des Verbindungs-Gitters: Spalten 0..5 von StringGrid1. }
   TEheZeile = record
+    Nummer: Integer;
     Spalte: array[0..5] of AnsiString;
   end;
   TEheZeilen = array of TEheZeile;

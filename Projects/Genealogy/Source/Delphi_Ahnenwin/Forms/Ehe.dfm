@@ -2,7 +2,7 @@ object EheFrame: TEheFrame
   Left = 0
   Top = 0
   Width = 792
-  Height = 500
+  Height = 520
   TabOrder = 0
   object dscEhe: TDataSource
   end
@@ -176,7 +176,7 @@ object EheFrame: TEheFrame
     Color = clSilver
     ParentColor = False
   end
-  object lblWert69: TLabel
+  object lblWochentagKirchlich: TLabel
     Left = 201
     Top = 250
     Width = 45
@@ -187,7 +187,7 @@ object EheFrame: TEheFrame
     Transparent = True
     Visible = False
   end
-  object lblWert71: TLabel
+  object lblWochentagTrennung: TLabel
     Left = 202
     Top = 450
     Width = 45
@@ -198,7 +198,7 @@ object EheFrame: TEheFrame
     Transparent = True
     Visible = False
   end
-  object lblWert70: TLabel
+  object lblWochentagStandesamt: TLabel
     Left = 201
     Top = 351
     Width = 45
@@ -237,12 +237,13 @@ object EheFrame: TEheFrame
       60
       63)
   end
-  object dbeHtag: TDBEdit
+  object dbeHtag: TDatumTagComboBox
     Left = 226
     Top = 247
-    Width = 24
+    Width = 45
     Height = 23
     DataField = 'Htag'
+    TextHint = 'TT'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -252,12 +253,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 0
   end
-  object dbeHmonat: TDBEdit
-    Left = 254
+  object dbeHmonat: TTextHintDBEdit
+    Left = 276
     Top = 247
     Width = 24
     Height = 23
     DataField = 'Hmonat'
+    TextHint = 'MM'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -267,12 +269,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 1
   end
-  object dbeHjahr: TDBEdit
-    Left = 282
+  object dbeHjahr: TTextHintDBEdit
+    Left = 304
     Top = 247
     Width = 46
     Height = 23
     DataField = 'Hjahr'
+    TextHint = 'JJJJ'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -283,12 +286,13 @@ object EheFrame: TEheFrame
     TabOrder = 2
     OnExit = HjahrExit
   end
-  object dbeTrauz: TDBEdit
+  object dbeTrauz: TTextHintDBEdit
     Left = 226
     Top = 277
     Width = 509
     Height = 23
     DataField = 'Trauz'
+    TextHint = 'Trauzeugen eingeben'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -298,12 +302,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 4
   end
-  object dbeSatag: TDBEdit
+  object dbeSatag: TDatumTagComboBox
     Left = 226
     Top = 348
-    Width = 24
+    Width = 45
     Height = 23
     DataField = 'Satag'
+    TextHint = 'TT'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -313,12 +318,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 6
   end
-  object dbeSamonat: TDBEdit
-    Left = 254
+  object dbeSamonat: TTextHintDBEdit
+    Left = 276
     Top = 348
     Width = 24
     Height = 23
     DataField = 'Samonat'
+    TextHint = 'MM'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -328,12 +334,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 7
   end
-  object dbeSajahr: TDBEdit
-    Left = 282
+  object dbeSajahr: TTextHintDBEdit
+    Left = 304
     Top = 348
     Width = 46
     Height = 23
     DataField = 'Sajahr'
+    TextHint = 'JJJJ'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -344,12 +351,13 @@ object EheFrame: TEheFrame
     TabOrder = 8
     OnExit = SajahrExit
   end
-  object dbeSatrauz: TDBEdit
+  object dbeSatrauz: TTextHintDBEdit
     Left = 226
     Top = 378
     Width = 509
     Height = 23
     DataField = 'Satrauz'
+    TextHint = 'Trauzeugen eingeben'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -359,12 +367,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 10
   end
-  object dbcVerbind: TDBComboBox
+  object dbcVerbind: TTextHintDBComboBox
     Left = 533
     Top = 43
     Width = 181
     Height = 23
     DataField = 'Verbind'
+    TextHint = 'Verbindung eingeben oder ausw'#228'hlen'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -377,12 +386,13 @@ object EheFrame: TEheFrame
     TabStop = False
     OnExit = VerbindExit
   end
-  object dbeSchtag: TDBEdit
+  object dbeSchtag: TDatumTagComboBox
     Left = 226
     Top = 447
-    Width = 24
+    Width = 45
     Height = 23
     DataField = 'Schtag'
+    TextHint = 'TT'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -392,12 +402,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 12
   end
-  object dbeSchmonat: TDBEdit
-    Left = 254
+  object dbeSchmonat: TTextHintDBEdit
+    Left = 276
     Top = 447
     Width = 24
     Height = 23
     DataField = 'Schmonat'
+    TextHint = 'MM'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -407,12 +418,13 @@ object EheFrame: TEheFrame
     ParentFont = False
     TabOrder = 13
   end
-  object dbeSchjahr: TDBEdit
-    Left = 282
+  object dbeSchjahr: TTextHintDBEdit
+    Left = 304
     Top = 447
     Width = 46
     Height = 23
     DataField = 'Schjahr'
+    TextHint = 'JJJJ'
     DataSource = dscEhe
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
@@ -423,12 +435,13 @@ object EheFrame: TEheFrame
     TabOrder = 14
     OnExit = SchjahrExit
   end
-  object cmbWert20: TComboBox
-    Left = 336
+  object cmbWert20: TTextHintDBComboBox
+    Left = 358
     Top = 247
-    Width = 260
+    Width = 238
     Height = 23
-    Style = csSimple
+    DataField = 'Hort'
+    TextHint = 'Kirchlichen Heiratsort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -437,14 +450,16 @@ object EheFrame: TEheFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 3
+    OnEnter = OrtsfeldBetreten
     OnExit = HeiratsortExit
   end
-  object cmbWert21: TComboBox
-    Left = 336
+  object cmbWert21: TTextHintDBComboBox
+    Left = 358
     Top = 348
-    Width = 260
+    Width = 238
     Height = 23
-    Style = csSimple
+    DataField = 'Saort'
+    TextHint = 'Standesamtort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -453,14 +468,16 @@ object EheFrame: TEheFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 9
+    OnEnter = OrtsfeldBetreten
     OnExit = StandesamtortExit
   end
-  object cmbWert22: TComboBox
-    Left = 336
+  object cmbWert22: TTextHintDBComboBox
+    Left = 358
     Top = 447
-    Width = 260
+    Width = 238
     Height = 23
-    Style = csSimple
+    DataField = 'Schort'
+    TextHint = 'Scheidungsort eingeben'
     Font.Charset = ANSI_CHARSET
     Font.Color = clWindowText
     Font.Height = -12
@@ -469,6 +486,7 @@ object EheFrame: TEheFrame
     ItemHeight = 0
     ParentFont = False
     TabOrder = 15
+    OnEnter = OrtsfeldBetreten
     OnExit = ScheidungsortExit
   end
   object cmbWert23: TComboBox

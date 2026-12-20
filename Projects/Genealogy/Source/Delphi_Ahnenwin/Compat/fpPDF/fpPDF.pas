@@ -351,12 +351,12 @@ type
 
   TPDFString = class(TPDFAbstractString)
   private
-    FValue: AnsiString;
+    FValue: UTF8String;
   protected
     procedure Write(const AStream: TStream); override;
   public
-    constructor Create(Const ADocument : TPDFDocument; const AValue: AnsiString); overload;
-    property    Value: AnsiString read FValue;
+    constructor Create(Const ADocument : TPDFDocument; const AValue: UTF8String); overload;
+    property    Value: UTF8String read FValue;
   end;
 
   TPDFUTF16String = class(TPDFAbstractString)
@@ -494,7 +494,7 @@ type
   protected
     procedure   Write(const AStream: TStream); override;
   public
-    constructor Create(const ADocument: TPDFDocument; const AX, AY: TPDFFloat; const AText: AnsiString; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean); overload;
+    constructor Create(const ADocument: TPDFDocument; const AX, AY: TPDFFloat; const AText: UTF8String; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean); overload;
     destructor  Destroy; override;
     property    Text: TPDFString read FString;
   end;
@@ -778,7 +778,7 @@ type
   protected
     procedure AdjustMatrix; virtual;
     procedure DoUnitConversion(var APoint: TPDFCoord); virtual;
-    procedure CreateStdFontText(X, Y: TPDFFloat; AText: AnsiString; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean); virtual;
+    procedure CreateStdFontText(X, Y: TPDFFloat; AText: UTF8String; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean); virtual;
     procedure CreateTTFFontText(X, Y: TPDFFloat; AText: UTF8String; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean); virtual;
   Public
     Constructor Create(Const ADocument : TPDFDocument); override;
@@ -1192,7 +1192,7 @@ type
     function CreateAnnotEntry(const APageNum, AnnotNum: integer): integer; virtual;
     function CreateCIDToGIDMap(const AFontNum: integer): integer; virtual;
     procedure CreatePageStream(APage : TPDFPage; PageNum: integer);
-    Function CreateString(Const AValue : String) : TPDFString;
+    Function CreateString(Const AValue : UTF8String) : TPDFString;
     Function CreateUTF16String(Const AValue : UnicodeString; const AFontIndex: integer) : TPDFUTF16String;
     Function CreateUTF8String(Const AValue : UTF8String; const AFontIndex: integer) : TPDFUTF8String;
     Function CreateGlobalXRef: TPDFXRef;
@@ -1214,7 +1214,7 @@ type
     function  IsStandardPDFFont(AFontName: string): boolean;
     // Create objects, owned by this document.
     Function CreateEmbeddedFont(const APage: TPDFPage; AFontIndex, AFontSize : Integer) : TPDFEmbeddedFont;
-    Function CreateStdText(X,Y : TPDFFloat; AText : AnsiString; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean) : TPDFText; overload;
+    Function CreateStdText(X,Y : TPDFFloat; AText : UTF8String; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean) : TPDFText; overload;
     Function CreateUTF8Text(X,Y : TPDFFloat; AText : UTF8String; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean) : TPDFUTF8Text; overload;
     Function CreateUnicodeText(X,Y : TPDFFloat; AText : UnicodeString; const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean) : TPDFUTF16Text; overload;
     Function CreateRectangle(const X,Y,W,H, ALineWidth: TPDFFloat; const AFill, AStroke: Boolean) : TPDFRectangle;
@@ -2298,7 +2298,7 @@ begin
   end;
 end;
 
-procedure TPDFPage.CreateStdFontText(X, Y: TPDFFloat; AText: AnsiString; const AFont: TPDFEmbeddedFont;
+procedure TPDFPage.CreateStdFontText(X, Y: TPDFFloat; AText: UTF8String; const AFont: TPDFEmbeddedFont;
   const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean);
 var
   T: TPDFText;
@@ -3347,7 +3347,7 @@ begin
   WriteString('('+s+')', AStream);
 end;
 
-constructor TPDFString.Create(Const ADocument : TPDFDocument; const AValue: string);
+constructor TPDFString.Create(Const ADocument : TPDFDocument; const AValue: UTF8String);
 begin
   inherited Create(ADocument);
   FValue := AValue;
@@ -3721,7 +3721,7 @@ begin
   WriteString('Q' + CRLF, AStream);
 end;
 
-constructor TPDFText.Create(const ADocument: TPDFDocument; const AX, AY: TPDFFloat; const AText: AnsiString;
+constructor TPDFText.Create(const ADocument: TPDFDocument; const AX, AY: TPDFFloat; const AText: UTF8String;
   const AFont: TPDFEmbeddedFont; const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean);
 begin
   inherited Create(ADocument);
@@ -5913,7 +5913,7 @@ begin
   Result:=TPDFEmbeddedFont.Create(Self, APage, AFontIndex, IntToStr(AFontSize))
 end;
 
-function TPDFDocument.CreateStdText(X, Y: TPDFFloat; AText: AnsiString; const AFont: TPDFEmbeddedFont;
+function TPDFDocument.CreateStdText(X, Y: TPDFFloat; AText: UTF8String; const AFont: TPDFEmbeddedFont;
   const ADegrees: single; const AUnderline: boolean; const AStrikethrough: boolean): TPDFText;
 begin
   Result:=TPDFText.Create(Self, X, Y, AText, AFont, ADegrees, AUnderline, AStrikeThrough);
@@ -5962,7 +5962,7 @@ begin
   Result:=TPDFReference.Create(Self,AValue);
 end;
 
-function TPDFDocument.CreateString(const AValue: String): TPDFString;
+function TPDFDocument.CreateString(const AValue: UTF8String): TPDFString;
 begin
   Result:=TPDFString.Create(Self,AValue);
 end;

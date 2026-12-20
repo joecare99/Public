@@ -15,6 +15,8 @@ type
     grdSuchtreffer: TDBGrid; //488 (original component address)
     lblSuchTitel: TLabel;    //48C (original component address)
     procedure grdSuchtrefferDblClick(Sender: TObject);
+    procedure grdSuchtrefferKeyDown(Sender: TObject; var Key: Word;
+      Shift: TShiftState);
   public
     procedure BindeDaten(ADataSet: TDataSet);
     procedure SetzeSuchAktionen(const AAktionen: ISucheAktionen);
@@ -53,6 +55,17 @@ procedure TSucheFrame.grdSuchtrefferDblClick(Sender: TObject);
 begin
   if Assigned(FAktionen) then
     FAktionen.SuchtrefferAuswaehlen;
+end;
+
+procedure TSucheFrame.grdSuchtrefferKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if FAktionen = nil then Exit;
+  case Key of
+    13: begin Key := 0; FAktionen.SuchtrefferAuswaehlen; end;
+    27: begin Key := 0; FAktionen.SucheAbbrechen; end;
+    114: begin Key := 0; FAktionen.SuchfilterOeffnen; end;
+  end;
 end;
 
 end.

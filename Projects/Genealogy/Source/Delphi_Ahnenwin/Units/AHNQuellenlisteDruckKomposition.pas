@@ -7,8 +7,8 @@ procedure QuellenlisteDruckbefehlAusfuehren;
 implementation
 
 uses
-  Forms, Controls, Dialogs, AHNGlobals, AHNDatenmodul, AHNZentralerBericht,
-  AHNListenvorschauKomposition, AHNQuellenlisteDruckDienst,
+  SysUtils, Forms, Controls, Dialogs, AHNGlobals, AHNDatenmodul,
+  AHNDruckvorschau, AHNAusgabezeilenVorschau, AHNQuellenlisteDruckDienst,
   AHNQuellenlisteDruckVM;
 
 type
@@ -47,8 +47,7 @@ end;
 
 procedure TQuellenlisteDruckPort.BereiteVorschauVor;
 begin
-  Form15.SetzeQuellenlisteSpalten(1);
-  ListenberichtVorbereiten(gStrWert1, gUntertitel);
+  DruckvorschauForm.SetzeVorschaustandard;
 end;
 
 procedure TQuellenlisteDruckPort.OeffneListenberichtDaten;
@@ -67,14 +66,22 @@ var
   dienst: TQuellenlisteDruckDienst;
   viewModel: TQuellenlisteDruckViewModel;
 begin
+  if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
   port := TQuellenlisteDruckPort.Create;
   dienst := nil;
   viewModel := nil;
   try
     dienst := TQuellenlisteDruckDienst.Create(port);
     viewModel := TQuellenlisteDruckViewModel.Create(dienst);
-    viewModel.Druckbefehl;
+    if viewModel.Druckbefehl = qldeVorschauVorbereitet then
+    begin
+      BereiteAusgabezeilenVorschauVor(DruckvorschauForm,
+        DataModule2.tblAusgabeZeilen, gStrWert1, gUntertitel);
+      DruckvorschauForm.Show;
+    end;
   finally
+    Screen.Cursor := crDefault;
     viewModel.Free;
     dienst.Free;
     port := nil;

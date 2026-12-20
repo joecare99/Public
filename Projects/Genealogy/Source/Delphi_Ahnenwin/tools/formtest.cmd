@@ -22,7 +22,7 @@ REM The resource of the form is included relative to the current directory
 REM ("..\Forms\Hauptfenster.DFM"), so the compiler runs in the directory of the
 REM tools.
 pushd "%~dp0"
-"%DCC%" -B -Q -TWD -N0"%OUT%" -E"%OUT%" -U"%ROOT%\Units;%ROOT%\ViewModels;%ROOT%\Forms;%ROOT%\Compat\QuickReport;%ROOT%\Compat\WPPDF;%OUT%;%LIB%" "%~dp0FormTest.dpr"
+"%DCC%" -B -Q -TWD -N0"%OUT%" -E"%OUT%" -U"%ROOT%\Units;%ROOT%\ViewModels;%ROOT%\Forms;%ROOT%\Compat\WPPDF;%OUT%;%LIB%" "%~dp0FormTest.dpr"
 set "RC=%errorlevel%"
 popd
 if not "%RC%"=="0" (

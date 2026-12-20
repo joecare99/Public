@@ -13,7 +13,7 @@ unit TestWochentag;
 interface
 
 uses
-  TestFramework, SysUtils, AHNHelpers;
+  TestFramework, SysUtils, AHNHelpers, AHNWinModel;
 
 type
   TWochentagTests = class(TTestCase)
@@ -25,6 +25,7 @@ type
     procedure TearDown; override;
   published
     procedure TestLeeresDatum;
+    procedure TestModelMontag;
     procedure TestUngueltigerMonat;
     procedure TestUngueltigerTag;
     procedure TestMontag;
@@ -55,6 +56,11 @@ end;
 procedure TWochentagTests.TestLeeresDatum;
 begin
   CheckEquals('', AHNHelpers.WochentagName(''));
+end;
+
+procedure TWochentagTests.TestModelMontag;
+begin
+  CheckEquals('Mo', TAHNWinModel.WochentagName('01.01.2001'));
 end;
 
 procedure TWochentagTests.TestUngueltigerMonat;

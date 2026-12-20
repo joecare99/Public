@@ -17,10 +17,9 @@ type
       var AWert: string): Boolean;
     procedure MerkeBerichtstitel(const ATitel, AUntertitel: string);
     function Druckdaten: TDataSet;
-    procedure RichteBerichtEin(ADataSet: TDataSet);
     procedure OeffneDruckdaten;
-    procedure SetzeBerichtskopf(const ATitel, AUntertitel: string);
-    procedure BereiteVorschauVor;
+    procedure BereiteVorschauVor(ADataSet: TDataSet;
+      const ATitel, AUntertitel: string);
   end;
 
   TGlobaleSucheDruckDienst = class
@@ -66,10 +65,8 @@ begin
 
   FPort.MerkeBerichtstitel(titel, 'Nr.       Name geb.am in ...');
   daten := FPort.Druckdaten;
-  FPort.RichteBerichtEin(daten);
   FPort.OeffneDruckdaten;
-  FPort.SetzeBerichtskopf(titel, 'Nr.       Name geb.am in ...');
-  FPort.BereiteVorschauVor;
+  FPort.BereiteVorschauVor(daten, titel, 'Nr.       Name geb.am in ...');
   Result := gsdeVorschauVorbereitet;
 end;
 

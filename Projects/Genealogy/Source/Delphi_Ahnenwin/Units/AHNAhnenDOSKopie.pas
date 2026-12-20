@@ -98,7 +98,7 @@ begin
       else
       begin
         UniqueString(Text);
-        if OemToCharA(PChar(Text), PChar(Text)) then
+        if OemToCharA(PAnsiChar(Text), PAnsiChar(Text)) then
           ADatensatz.Texte[Feld] := Text
         else
           ADatensatz.Texte[Feld] := '';

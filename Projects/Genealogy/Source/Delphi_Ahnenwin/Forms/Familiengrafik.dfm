@@ -105,8 +105,4 @@ object Form11: TForm11
       OnPaint = pntGrafikPaint
     end
   end
-  object dlgDrucken: TPrintDialog
-    Left = 496
-    Top = 8
-  end
 end

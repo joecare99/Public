@@ -15,14 +15,15 @@ implementation
 
 uses
   Classes, Forms, Controls, Dialogs, AHNGlobals, AHNDatenmodul,
-  AHNZentralerBericht, AHNDruckvorschau, AHNBericht5, AHNHauptfenster,
-  AHNListenvorschauKomposition,
-  AHNOrtslisteDruckVM;
+  AHNDruckvorschau, AHNHauptfenster,
+  AHNListenvorschauKomposition, AHNInterneBerichtOptionen,
+  AHNOrtslisteDruckVM, AHNOrtslisteVorschauAusgabe;
 
 type
   TOrtslistenDruckPort = class(TInterfacedObject, IOrtslistenDruckPort)
   private
     FZeilen: TStringList;
+    FSpalten: Integer;
   public
     constructor Create;
     destructor Destroy; override;
@@ -116,10 +117,6 @@ end;
 procedure TOrtslistenDruckPort.SetzeDruckmodus(AModus: TOrtslistenModus);
 begin
   gModus := LegacyOrtslistenModus(AModus);
-  if AModus = olmOrteAllePersonen then
-    Form5.Caption := 'Ortsliste (alle Personen)'
-  else if AModus = olmNamenAllePersonen then
-    Form5.Caption := 'Namensliste (alle Personen)';
 end;
 
 function TOrtslistenDruckPort.PersonenAnzahl: Integer;
@@ -155,13 +152,6 @@ procedure TOrtslistenDruckPort.SetzeDruckkontext(AModus: TOrtslistenModus;
   const ATitel: string);
 begin
   gStrWert1 := ATitel;
-  if AModus = olmOrteAllePersonen then
-    Form5.Caption := 'Ortsliste (alle Personen)'
-  else if AModus = olmOrteFuerName then
-    Form5.Caption := ATitel
-  else if (AModus = olmNamenAllePersonen) and
-          (ATitel = 'Namensliste (alle Personen) ') then
-    Form5.Caption := 'Namensliste (alle Personen)';
 end;
 
 procedure TOrtslistenDruckPort.SetzeUntertitel(const AUntertitel: string);
@@ -189,20 +179,25 @@ end;
 
 procedure TOrtslistenDruckPort.SetzeBerichtsspalten(ASpalten: Integer);
 begin
-  Form15.SetzeQuellenlisteSpalten(ASpalten);
+  FSpalten := ASpalten;
 end;
 
 function TOrtslistenDruckPort.NamenslistenSpalten: Integer;
 begin
   Result := 3;
-  if Form16.btnA3.Caption = 'A 4' then
+  if DruckvorschauForm.btnA3.Caption = 'A 4' then
     Result := 4;
 end;
 
 procedure TOrtslistenDruckPort.BereiteVorschauVor(const ATitel: string);
+var
+  ausgabeGeaendert: TAusgabeeinstellungenGeaendert;
 begin
   ListenberichtVorbereiten(ATitel, '');
-  Form16.BereiteListenVorschauVor(ATitel, FZeilen);
+  DruckvorschauForm.BereiteListenVorschauVor(ATitel, FZeilen, '', FSpalten);
+  KonfiguriereOrtslistenVorschau(DruckvorschauForm, DruckvorschauForm.ListenSpalten,
+    ausgabeGeaendert);
+  ZeigeInterneBerichtOptionen(DruckvorschauForm, nil, ausgabeGeaendert);
 end;
 
 procedure TOrtslistenDruckPort.OeffneListenberichtDaten;
@@ -236,7 +231,7 @@ begin
     viewModel := TOrtslistenDruckViewModel.Create(dienst);
     ergebnis := viewModel.Druckbefehl(AArt, AAusgewaehlterName);
     if ergebnis = oldeVorschauVorbereitet then
-      Form16.Show;
+      DruckvorschauForm.Show;
   finally
     viewModel.Free;
     dienst.Free;

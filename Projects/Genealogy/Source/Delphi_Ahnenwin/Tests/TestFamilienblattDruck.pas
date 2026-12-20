@@ -6,8 +6,9 @@ implementation
 
 uses
   Windows, SysUtils, Classes, Graphics, JPEG, Forms, Controls, ExtCtrls, StrUtils,
+  Printers,
   TestFramework, AHNFamilienblattDruckDienst, AHNDruckvorschau,
-  AHNZentralerBericht, AHNGlobals, AHNFamilienblattVorschauSeiten;
+  AHNGlobals, AHNFamilienblattVorschauSeiten;
 
 var
   PdfDateiZaehler: Integer;
@@ -96,35 +97,35 @@ type
 
   procedure TFamilienblattDruckTests.OrtsUndNamenslistenNutzenMehrspaltigeVorschau;
   var
-    bericht, alterBericht: TForm15;
-    vorschau, alteVorschau: TForm16;
+    vorschau, alteVorschau: TDruckvorschauForm;
     zeilen, pdf: TStringList;
     bild: TImage;
     dateiname: string;
     alteSeitenzahl, spalten, i: Integer;
   begin
-    bericht := nil;
     vorschau := nil;
-    alterBericht := Form15;
-    alteVorschau := Form16;
+    alteVorschau := DruckvorschauForm;
     alteSeitenzahl := gSeitenZahl;
     dateiname := NeuePdfDatei;
     zeilen := TStringList.Create;
     pdf := TStringList.Create;
     try
-      bericht := TForm15.Create(nil);
-      vorschau := TForm16.Create(nil);
-      Form15 := bericht;
-      Form16 := vorschau;
+      vorschau := TDruckvorschauForm.Create(nil);
+      DruckvorschauForm := vorschau;
       bild := vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
       for spalten := 2 to 3 do
       begin
         zeilen.Clear;
         for i := 1 to 200 do
           zeilen.Add('Eintrag ' + IntToStr(i));
-        bericht.qrpWert1.Page.Columns := spalten;
-        vorschau.BereiteListenVorschauVor('Testliste', zeilen);
+        vorschau.SetzeVorschaustandard;
+        vorschau.SetzeVorschauSpalten(spalten);
+        vorschau.BereiteListenVorschauVor('Testliste', zeilen, '', 0, False,
+          'Synthetischer Kopf');
         zeilen.Clear;
+        CheckEquals('Synthetischer Kopf', vorschau.ListenKopf);
+        CheckEquals('Arial', vorschau.VorschauSchrift.Name);
+        CheckEquals(9, vorschau.VorschauSchrift.Size);
         Check(vorschau.FamilienblattSeitenzahl > 1);
         Check(AnzahlTintenZeilen(bild.Picture.Bitmap,
           400, 82, 730, 105) > 0, 'die zweite Spalte muss sichtbar sein');
@@ -144,9 +145,7 @@ type
       pdf.Free;
       zeilen.Free;
       vorschau.Free;
-      bericht.Free;
-      Form15 := alterBericht;
-      Form16 := alteVorschau;
+      DruckvorschauForm := alteVorschau;
       gSeitenZahl := alteSeitenzahl;
     end;
   end;
@@ -430,47 +429,64 @@ end;
 
 procedure TFamilienblattDruckTests.FamilienblattVorschauRendertUndNavigiertMehrereSeiten;
 var
-  Bericht: TForm15;
-  Vorschau, alteVorschau: TForm16;
-  alterBericht: TForm15;
-  alteSeitenzahl, i: Integer;
+  Vorschau, alteVorschau: TDruckvorschauForm;
+  alteSeitenzahl, seitenanzahl, i: Integer;
   zeilen: TStringList;
   bild: TImage;
+  schrift: TFont;
 begin
-  Bericht := nil;
   Vorschau := nil;
-  alterBericht := Form15;
-  alteVorschau := Form16;
+  alteVorschau := DruckvorschauForm;
   alteSeitenzahl := gSeitenZahl;
   zeilen := TStringList.Create;
+  schrift := TFont.Create;
   try
     for i := 1 to 150 do
       zeilen.Add('Synthetic family-sheet row ' + IntToStr(i) +
         ' with enough text to exercise wrapping and pagination.');
-    Bericht := TForm15.Create(nil);
-    Vorschau := TForm16.Create(nil);
-    Form15 := Bericht;
-    Form16 := Vorschau;
-    Bericht.qrlWert1.Caption := 'Synthetic family sheet';
-    Bericht.qrlWert2.Caption := 'Renderer integration test';
-    Bericht.qrmWert1.Lines.Assign(zeilen);
-
-    Vorschau.BereiteFamilienblattVorschauVor;
+    Vorschau := TDruckvorschauForm.Create(nil);
+    DruckvorschauForm := Vorschau;
+    schrift.Name := 'Arial';
+    schrift.Size := 9;
+    Vorschau.BereiteFamilienblattVorschauVor('Synthetic family sheet',
+      'Renderer integration test', zeilen, schrift, nil);
 
     Check(Vorschau.FamilienblattVorschauAktiv);
     Check(Vorschau.FamilienblattSeitenzahl > 1);
-    CheckEquals(1, Vorschau.QRPreview1.PageNumber);
+    CheckEquals(1, Vorschau.VorschauSeite);
     Check(Pos('Seite 1 von ' +
       IntToStr(Vorschau.FamilienblattSeitenzahl),
       Vorschau.lblWert2.Caption) > 0);
     bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
     Check(bild <> nil);
+    Check(bild.Parent <> nil);
+    Check(bild.Parent.Parent = Vorschau.panVorschau);
+    Check(bild.Parent.Visible);
     Check(bild.Picture.Graphic is TBitmap);
     CheckEquals(794, bild.Picture.Bitmap.Width);
     CheckEquals(1123, bild.Picture.Bitmap.Height);
+    Vorschau.SetzeVorschauAusrichtung(True);
+    seitenanzahl := Vorschau.FamilienblattSeitenzahl;
+    zeilen.Clear;
+    Vorschau.SetzeVorschauAusrichtung(True);
+    CheckEquals(seitenanzahl, Vorschau.FamilienblattSeitenzahl);
+    CheckEquals(1123, bild.Picture.Bitmap.Width);
+    CheckEquals(794, bild.Picture.Bitmap.Height);
+    Vorschau.SetzeVorschauAusrichtung(False);
+    CheckEquals(794, bild.Picture.Bitmap.Width);
+    CheckEquals(1123, bild.Picture.Bitmap.Height);
+    schrift.Name := 'Arial';
+    schrift.Size := 12;
+    Vorschau.SetzeVorschauSchrift(schrift);
+    CheckEquals(12, Vorschau.VorschauSchrift.Size);
+    Vorschau.showprev(1);
+    Vorschau.showpagenumber;
+    CheckEquals(1, Vorschau.VorschauSeite);
+    CheckEquals(794, bild.Width);
 
     Vorschau.SpinEdit1.Value := 70;
     Vorschau.SpinEdit1Change(nil);
+    CheckEquals(70, Vorschau.VorschauZoom);
     CheckEquals((794 * 70) div 100, bild.Width);
     Vorschau.btnA3Click(nil);
     CheckEquals('A 4', Vorschau.btnA3.Caption);
@@ -482,54 +498,53 @@ begin
     CheckEquals(1123, bild.Picture.Bitmap.Height);
 
     Vorschau.btnWert3Click(nil);
-    CheckEquals(2, Vorschau.QRPreview1.PageNumber);
+    CheckEquals(2, Vorschau.VorschauSeite);
     Check(Pos('Seite 2 von ',
       Vorschau.lblWert2.Caption) > 0);
     Vorschau.btnWert4Click(nil);
     CheckEquals(Vorschau.FamilienblattSeitenzahl,
-      Vorschau.QRPreview1.PageNumber);
+      Vorschau.VorschauSeite);
     Vorschau.btnWert2Click(nil);
     CheckEquals(Vorschau.FamilienblattSeitenzahl - 1,
-      Vorschau.QRPreview1.PageNumber);
+      Vorschau.VorschauSeite);
+    Vorschau.btnWert1Click(nil);
+    Vorschau.btnWert2Click(nil);
+    CheckEquals(1, Vorschau.VorschauSeite);
   finally
+    schrift.Free;
     zeilen.Free;
     Vorschau.Free;
-    Bericht.Free;
-    Form15 := alterBericht;
-    Form16 := alteVorschau;
+    DruckvorschauForm := alteVorschau;
     gSeitenZahl := alteSeitenzahl;
   end;
 end;
 
 procedure TFamilienblattDruckTests.FamilienblattPDFEnthaeltVektorseiten;
 var
-  Bericht: TForm15;
-  Vorschau, alteVorschau: TForm16;
-  alterBericht: TForm15;
+  Vorschau, alteVorschau: TDruckvorschauForm;
   alteSeitenzahl, seitenanzahl: Integer;
   zeilen: TStringList;
+  schrift: TFont;
   pdfText, dateiname: string;
   pdfInhalt: TStringList;
   i: Integer;
 begin
-  Bericht := nil;
   Vorschau := nil;
   dateiname := NeuePdfDatei;
-  alterBericht := Form15;
-  alteVorschau := Form16;
+  alteVorschau := DruckvorschauForm;
   alteSeitenzahl := gSeitenZahl;
   zeilen := TStringList.Create;
+  schrift := TFont.Create;
   pdfInhalt := TStringList.Create;
   try
     for i := 1 to 150 do
       zeilen.Add('Synthetic family-sheet PDF row ' + IntToStr(i));
-    Bericht := TForm15.Create(nil);
-    Vorschau := TForm16.Create(nil);
-    Form15 := Bericht;
-    Form16 := Vorschau;
-    Bericht.qrlWert1.Caption := 'Synthetic family sheet PDF';
-    Bericht.qrmWert1.Lines.Assign(zeilen);
-    Vorschau.BereiteFamilienblattVorschauVor;
+    Vorschau := TDruckvorschauForm.Create(nil);
+    DruckvorschauForm := Vorschau;
+    schrift.Name := 'Arial';
+    schrift.Size := 9;
+    Vorschau.BereiteFamilienblattVorschauVor('Synthetic family sheet PDF',
+      '', zeilen, schrift, nil);
     seitenanzahl := Vorschau.FamilienblattSeitenzahl;
     Check(seitenanzahl > 1);
 
@@ -544,11 +559,10 @@ begin
     Check(Pos('/Subtype /Image', pdfText) = 0);
   finally
     zeilen.Free;
+    schrift.Free;
     pdfInhalt.Free;
     Vorschau.Free;
-    Bericht.Free;
-    Form15 := alterBericht;
-    Form16 := alteVorschau;
+    DruckvorschauForm := alteVorschau;
     gSeitenZahl := alteSeitenzahl;
     if FileExists(dateiname) and not DeleteFile(dateiname) then
       raise Exception.Create('Die synthetische PDF-Testdatei konnte nicht entfernt werden.');
@@ -604,21 +618,20 @@ end;
 
 procedure TFamilienblattDruckTests.FamilienblattZeigtUndExportiertBild;
 var
-  Bericht, alterBericht: TForm15;
-  Vorschau, alteVorschau: TForm16;
+  Vorschau, alteVorschau: TDruckvorschauForm;
   bild: TImage;
   bitmap: TBitmap;
   bildQuelle: TPicture;
   jpegBild: TJPEGImage;
+  schrift: TFont;
+  zeilen: TStringList;
   pdf: TStringList;
   dateiname, bildPfad, bildDatei, bmpDatei: string;
   alteSeitenzahl: Integer;
   farbe: TColor;
 begin
-  Bericht := nil;
   Vorschau := nil;
-  alterBericht := Form15;
-  alteVorschau := Form16;
+  alteVorschau := DruckvorschauForm;
   alteSeitenzahl := gSeitenZahl;
   dateiname := NeuePdfDatei;
   bildPfad := ChangeFileExt(NeuePdfDatei, '');
@@ -628,6 +641,8 @@ begin
   bitmap := TBitmap.Create;
   bildQuelle := TPicture.Create;
   jpegBild := TJPEGImage.Create;
+  schrift := TFont.Create;
+  zeilen := TStringList.Create;
   try
     Check(ForceDirectories(ExtractFilePath(bildDatei)));
     bitmap.Width := 20;
@@ -636,15 +651,15 @@ begin
     bitmap.Canvas.FillRect(Rect(0, 0, 20, 20));
     jpegBild.Assign(bitmap);
     jpegBild.SaveToFile(bildDatei);
-    Bericht := TForm15.Create(nil);
-    Vorschau := TForm16.Create(nil);
-    Form15 := Bericht;
-    Form16 := Vorschau;
-    Bericht.qrmWert1.Lines.Add('Eine synthetische Person');
+    Vorschau := TDruckvorschauForm.Create(nil);
+    DruckvorschauForm := Vorschau;
+    schrift.Name := 'Arial';
+    schrift.Size := 9;
+    zeilen.Add('Eine synthetische Person');
     bildQuelle.LoadFromFile(bildDatei);
-    Bericht.SetzeFamilienblattHauptbild(bildQuelle.Graphic);
+    Vorschau.BereiteFamilienblattVorschauVor('', '', zeilen, schrift,
+      bildQuelle.Graphic);
     bildQuelle.Assign(nil);
-    Vorschau.BereiteFamilienblattVorschauVor;
     bild := Vorschau.FindComponent('FamilienblattVorschauBild') as TImage;
     Check(bild <> nil);
     farbe := ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[700, 115]);
@@ -666,29 +681,27 @@ begin
     Check(DeleteFile(bildDatei));
     bitmap.SaveToFile(bmpDatei);
     bildQuelle.LoadFromFile(bmpDatei);
-    Bericht.SetzeFamilienblattHauptbild(bildQuelle.Graphic);
+    Vorschau.BereiteFamilienblattVorschauVor('', '', zeilen, schrift,
+      bildQuelle.Graphic);
     bildQuelle.Assign(nil);
-    Vorschau.BereiteFamilienblattVorschauVor;
     CheckEquals(ColorToRGB(clRed),
       ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[700, 115]),
       'auch ein angezeigtes BMP muss im Bericht erscheinen');
 
-    Bericht.SetzeFamilienblattHauptbild(nil);
-    Bericht.QRImage2.Picture.Bitmap.Assign(bitmap);
-    Vorschau.BereiteFamilienblattVorschauVor;
+    Vorschau.BereiteFamilienblattVorschauVor('', '', zeilen, schrift, nil);
     CheckEquals(1, Vorschau.FamilienblattSeitenzahl);
     CheckEquals(ColorToRGB(clWhite),
       ColorToRGB(bild.Picture.Bitmap.Canvas.Pixels[700, 115]),
       'ohne Hauptbild darf kein anderes Bild als Hauptperson erscheinen');
   finally
     jpegBild.Free;
+    schrift.Free;
+    zeilen.Free;
     bildQuelle.Free;
     bitmap.Free;
     pdf.Free;
     Vorschau.Free;
-    Bericht.Free;
-    Form15 := alterBericht;
-    Form16 := alteVorschau;
+    DruckvorschauForm := alteVorschau;
     gSeitenZahl := alteSeitenzahl;
     if FileExists(dateiname) and not DeleteFile(dateiname) then
       raise Exception.Create('Die synthetische PDF-Testdatei konnte nicht entfernt werden.');

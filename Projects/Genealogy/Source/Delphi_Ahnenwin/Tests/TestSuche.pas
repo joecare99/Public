@@ -23,6 +23,7 @@ type
     procedure TestSuchtrefferFokussieren;
     procedure TestDoppelklickAktion;
     procedure TestDoppelklickOhneAktion;
+    procedure TestTastaturaktionen;
   end;
 
 implementation
@@ -31,12 +32,25 @@ type
   TSucheAktionenProbe = class(TInterfacedObject, ISucheAktionen)
   public
     Anzahl: Integer;
+    Abbrueche, Filter: Integer;
     procedure SuchtrefferAuswaehlen;
+    procedure SucheAbbrechen;
+    procedure SuchfilterOeffnen;
   end;
 
 procedure TSucheAktionenProbe.SuchtrefferAuswaehlen;
 begin
   Inc(Anzahl);
+end;
+
+procedure TSucheAktionenProbe.SucheAbbrechen;
+begin
+  Inc(Abbrueche);
+end;
+
+procedure TSucheAktionenProbe.SuchfilterOeffnen;
+begin
+  Inc(Filter);
 end;
 
 procedure TSucheTests.SetUp;
@@ -171,6 +185,33 @@ procedure TSucheTests.TestDoppelklickOhneAktion;
 begin
   { Kein Interface gesetzt: der DFM-Handler muss gefahrlos zurueckkehren. }
   FFrame.grdSuchtreffer.OnDblClick(FFrame.grdSuchtreffer);
+end;
+
+procedure TSucheTests.TestTastaturaktionen;
+var
+  Probe: TSucheAktionenProbe;
+  Aktionen: ISucheAktionen;
+  Taste: Word;
+begin
+  Probe := TSucheAktionenProbe.Create;
+  Aktionen := Probe;
+  FFrame.SetzeSuchAktionen(Aktionen);
+  Check(Assigned(FFrame.grdSuchtreffer.OnKeyDown));
+  Taste := 13;
+  FFrame.grdSuchtreffer.OnKeyDown(FFrame.grdSuchtreffer, Taste, []);
+  CheckEquals(0, Taste);
+  CheckEquals(1, Probe.Anzahl);
+  Taste := 27;
+  FFrame.grdSuchtreffer.OnKeyDown(FFrame.grdSuchtreffer, Taste, []);
+  CheckEquals(0, Taste);
+  CheckEquals(1, Probe.Abbrueche);
+  Taste := 114;
+  FFrame.grdSuchtreffer.OnKeyDown(FFrame.grdSuchtreffer, Taste, []);
+  CheckEquals(0, Taste);
+  CheckEquals(1, Probe.Filter);
+  Taste := 40;
+  FFrame.grdSuchtreffer.OnKeyDown(FFrame.grdSuchtreffer, Taste, []);
+  CheckEquals(40, Taste);
 end;
 
 initialization

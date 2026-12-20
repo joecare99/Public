@@ -13,7 +13,7 @@ unit AHNFokoBearbeiten;
 interface
 
 uses
-  SysUtils, Classes, DBGrids, StdCtrls, Menus, Buttons, Dialogs, Forms, Controls, Grids, DB, AHNDatenmodul, AHNFokoBericht;
+  SysUtils, Classes, DBGrids, StdCtrls, Menus, Buttons, Dialogs, Forms, Controls, Grids, DB, AHNDatenmodul;
 
 type
   TForm21 = class(TForm)
@@ -40,6 +40,7 @@ implementation
 
 {$R ..\Forms\FokoBearbeiten.DFM}
 
+uses AHNDruckvorschau, AHNGlobals;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -47,10 +48,21 @@ implementation
   original method in the AHNENWIN 5.1 binary. }
 
 procedure TForm21.sbtDruckenClick(Sender: TObject);
+var
+  AlterModus: string;
 begin
-  Form23.SetzeFokoSpaltenbeschriftungen;
-  { Die Vorschau wird von der QuickReport-Kompatibilitaetsschicht nicht unterstützt. }
-  { Form23.QuickRep1.Preview; }
+  if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
+    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
+  if dbgFoko.DataSource = nil then
+    raise Exception.Create('Die FOKO-Datenquelle ist nicht verfuegbar.');
+  DruckvorschauForm.BereiteFokoVorschauVor(dbgFoko.DataSource.DataSet);
+  AlterModus := gModus;
+  gModus := 'FOKO';
+  try
+    DruckvorschauForm.ShowModal;
+  finally
+    gModus := AlterModus;
+  end;
 end;
 
 procedure TForm21.btnTextdateiSpeichernClick(Sender: TObject);
