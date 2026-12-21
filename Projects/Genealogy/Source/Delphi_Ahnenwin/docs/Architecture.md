@@ -45,10 +45,9 @@ Snapshot-Feldschleife benoetigen die dynamische Feldpruefung. Der
 Adoptionsauswahl-ClientDataSet-Zugriff und die uebrigen generischen Leser
 sind noch einzeln auf geeignete gebundene Felder zu pruefen.
 
-Die `Values`-Zugriffe des Personenentwurfs lesen Schluessel einer
-Stringliste, keine Datenbankfelder. Ihre Ablosung durch einen typisierten
-Entwurf erfordert eine gemeinsame Umstellung von Erzeugern und
-Schreibabbildung. Das Datenmodul hat weiterhin zahlreiche Index- und
+Der Personenentwurf wird durch das ViewModel aus der vorhandenen Stringliste
+in `TPersonenEntwurfDaten` ueberfuehrt und typisiert an das Datenmodul
+uebergeben. Das Datenmodul hat weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
 Modelle; auch direkte Tabellenzugriffe ausserhalb des Datenmoduls bestehen
 weiter. Die Abhaengigkeits- und Stringinventur und deren Umstellung sind

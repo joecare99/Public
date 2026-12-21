@@ -9,7 +9,7 @@ unit AHNPersonenEntwurfVM;
 interface
 
 uses
-  SysUtils, Classes, DB, DBClient, AHNWinModel;
+  SysUtils, Classes, DB, DBClient, AHNWinModel, AHNPersonenDaten;
 
 type
   TNeuePersonBeziehung = (
@@ -48,6 +48,7 @@ type
     destructor Destroy; override;
     class procedure PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag); static;
     function Feldwert(const AFeld: string): string;
+    function PersonenDaten: TPersonenEntwurfDaten;
     function ErzeugeBeziehungsPlan(ANeuePersonNummer: Integer):
       TPersonenAenderungen;
     property Werte: TStringList read FWerte;
@@ -109,6 +110,48 @@ end;
 function TNeuePersonAuftrag.Feldwert(const AFeld: string): string;
 begin
   Result := FWerte.Values[AFeld];
+end;
+
+function TNeuePersonAuftrag.PersonenDaten: TPersonenEntwurfDaten;
+begin
+  Result.Vater := StrToIntDef(Feldwert('Vater'), 0);
+  Result.Mutter := StrToIntDef(Feldwert('Mutter'), 0);
+  Result.Name := Feldwert('Name');
+  Result.Vornamen := Feldwert('Vornamen');
+  Result.Geschlecht := Feldwert('Geschlecht');
+  Result.Religion := Feldwert('Religion');
+  Result.Beruf := Feldwert('Beruf');
+  Result.Gebtag := Feldwert('Gebtag');
+  Result.Gebmonat := Feldwert('Gebmonat');
+  Result.Gebjahr := Feldwert('Gebjahr');
+  Result.Gebort := Feldwert('Gebort');
+  Result.Tauftag := Feldwert('Tauftag');
+  Result.Taufmonat := Feldwert('Taufmonat');
+  Result.Taufjahr := Feldwert('Taufjahr');
+  Result.Taufort := Feldwert('Taufort');
+  Result.Taufpat := Feldwert('Taufpat');
+  Result.Lebensort := Feldwert('Lebensort');
+  Result.Sttag := Feldwert('Sttag');
+  Result.Stmonat := Feldwert('Stmonat');
+  Result.Stjahr := Feldwert('Stjahr');
+  Result.Stort := Feldwert('Stort');
+  Result.Todesurs := Feldwert('Todesurs');
+  Result.Begtag := Feldwert('Begtag');
+  Result.Begmonat := Feldwert('Begmonat');
+  Result.Begjahr := Feldwert('Begjahr');
+  Result.Begort := Feldwert('Begort');
+  Result.Quelleg := Feldwert('Quelleg');
+  Result.Quellet := Feldwert('Quellet');
+  Result.Quelles := Feldwert('Quelles');
+  Result.Quelleb := Feldwert('Quelleb');
+  Result.Quelle := Feldwert('Quelle');
+  Result.Lebt := Feldwert('Lebt');
+  Result.Namex := Feldwert('Namex');
+  Result.IDNR := Feldwert('IDNR');
+  Result.Kistat := Feldwert('Kistat');
+  Result.Hausname := Feldwert('Hausname');
+  Result.Rufname := Feldwert('Rufname');
+  Result.Kommentar := Feldwert('Kommentar');
 end;
 
 function TNeuePersonAuftrag.ErzeugeBeziehungsPlan(

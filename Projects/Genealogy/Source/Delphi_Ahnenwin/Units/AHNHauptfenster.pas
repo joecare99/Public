@@ -5362,7 +5362,7 @@ function TForm1.PersonenEntwurfBestaetigen(
 begin
   TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag);
   Result := DataModule2.BestaetigePersonenEntwurf(
-    AAuftrag.AktuellePersonNummer, AAuftrag.Werte,
+    AAuftrag.AktuellePersonNummer, AAuftrag.PersonenDaten,
     AAuftrag.ErzeugeBeziehungsPlan, anzeigen);
 end;
 

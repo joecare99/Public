@@ -3,7 +3,8 @@ unit TestPersonenEntwurf;
 interface
 
 uses
-  SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM, AHNWinModel;
+  SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM, AHNWinModel,
+  AHNPersonenDaten;
 
 implementation
 
@@ -45,7 +46,34 @@ type
     procedure TestBeziehungsplanPartnerIstGegenseitig;
     procedure TestBeziehungsplanKindUndGeschwister;
     procedure TestExpliziteBestaetigungLaeuftUeberFachvertrag;
+    procedure TestEntwurfLiefertTypisiertePersonendaten;
   end;
+
+procedure TPersonenEntwurfTests.TestEntwurfLiefertTypisiertePersonendaten;
+var
+  Auftrag: TNeuePersonAuftrag;
+  Daten: TPersonenEntwurfDaten;
+begin
+  Auftrag := TNeuePersonAuftrag.Create;
+  try
+    Auftrag.Werte.Values['Vater'] := '42';
+    Auftrag.Werte.Values['Mutter'] := 'ungueltig';
+    Auftrag.Werte.Values['Name'] := ' Muster ';
+    Auftrag.Werte.Values['Gebjahr'] := '1900';
+    Auftrag.Werte.Values['Quelleg'] := 'Quelle=1';
+    Auftrag.Werte.Values['Kommentar'] := 'Erste'#13#10'Zweite';
+    Daten := Auftrag.PersonenDaten;
+    CheckEquals(42, Daten.Vater);
+    CheckEquals(0, Daten.Mutter);
+    CheckEquals(' Muster ', Daten.Name);
+    CheckEquals('', Daten.Vornamen);
+    CheckEquals('1900', Daten.Gebjahr);
+    CheckEquals('Quelle=1', Daten.Quelleg);
+    CheckEquals('Erste'#13#10'Zweite', Daten.Kommentar);
+  finally
+    Auftrag.Free;
+  end;
+end;
 
 function TPersonenEntwurfAktionenProbe.PersonenBezugErmitteln: TPersonenBezug;
 begin

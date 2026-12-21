@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportModell, AHNOFBFilterModell;
+  AHNGedcomExportModell, AHNOFBFilterModell, AHNPersonenDaten;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1036,13 +1036,14 @@ type
     procedure SpeichereVerbindungsreihenfolge(
       ASprungdaten: TPersonenSprungdaten; AZeilen: Integer);
     function SpeicherePersonensatz(out AIndexfehler: Integer): Boolean;
-    procedure SchreibePersonenEntwurf(ANummer: Integer; AWerte: TStrings);
+    procedure SchreibePersonenEntwurf(ANummer: Integer;
+      const AWerte: TPersonenEntwurfDaten);
     procedure SchreibePersonenBeziehungsplan(ANeueNummer: Integer;
       const APlan: TPersonenAenderungen);
     function ErmittleFreiePersonennummer(ANaechste, AHoechste: Integer): Integer;
     procedure EntferneReserviertePersonennummer(ANummer: Integer);
     function BestaetigePersonenEntwurf(AktuellePersonNummer: Integer;
-      AWerte: TStrings; AErzeugePlan: TPersonenPlanErzeugen;
+      const AWerte: TPersonenEntwurfDaten; AErzeugePlan: TPersonenPlanErzeugen;
       AWiederhergestellt: TPersonenWiederhergestellt): Integer;
     procedure BereiteListenaktualisierungVor;
     procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
@@ -1682,50 +1683,51 @@ begin
   if tblPersonen4.Active then tblPersonen4.Refresh;
 end;
 
-procedure TDataModule2.SchreibePersonenEntwurf(ANummer: Integer; AWerte: TStrings);
+procedure TDataModule2.SchreibePersonenEntwurf(ANummer: Integer;
+  const AWerte: TPersonenEntwurfDaten);
 begin
     if tblPersonen.State in [dsEdit, dsInsert] then
       tblPersonen.Post;
     tblPersonen.Append;
     tblPersonenNummer.AsInteger := ANummer;
-    tblPersonenVater.AsInteger := StrToIntDef(AWerte.Values['Vater'], 0);
-    tblPersonenMutter.AsInteger := StrToIntDef(AWerte.Values['Mutter'], 0);
-    tblPersonenName.AsString := AWerte.Values['Name'];
-    tblPersonenVornamen.AsString := AWerte.Values['Vornamen'];
-    tblPersonenGeschlecht.AsString := AWerte.Values['Geschlecht'];
-    tblPersonenReligion.AsString := AWerte.Values['Religion'];
-    tblPersonenBeruf.AsString := AWerte.Values['Beruf'];
-    tblPersonenGebtag.AsString := AWerte.Values['Gebtag'];
-    tblPersonenGebmonat.AsString := AWerte.Values['Gebmonat'];
-    tblPersonenGebjahr.AsString := AWerte.Values['Gebjahr'];
-    tblPersonenGebort.AsString := AWerte.Values['Gebort'];
-    tblPersonenTauftag.AsString := AWerte.Values['Tauftag'];
-    tblPersonenTaufmonat.AsString := AWerte.Values['Taufmonat'];
-    tblPersonenTaufjahr.AsString := AWerte.Values['Taufjahr'];
-    tblPersonenTaufort.AsString := AWerte.Values['Taufort'];
-    tblPersonenTaufpat.AsString := AWerte.Values['Taufpat'];
-    tblPersonenLebensort.AsString := AWerte.Values['Lebensort'];
-    tblPersonenSttag.AsString := AWerte.Values['Sttag'];
-    tblPersonenStmonat.AsString := AWerte.Values['Stmonat'];
-    tblPersonenStjahr.AsString := AWerte.Values['Stjahr'];
-    tblPersonenStort.AsString := AWerte.Values['Stort'];
-    tblPersonenTodesurs.AsString := AWerte.Values['Todesurs'];
-    tblPersonenBegtag.AsString := AWerte.Values['Begtag'];
-    tblPersonenBegmonat.AsString := AWerte.Values['Begmonat'];
-    tblPersonenBegjahr.AsString := AWerte.Values['Begjahr'];
-    tblPersonenBegort.AsString := AWerte.Values['Begort'];
-    tblPersonenQuelleg.AsString := AWerte.Values['Quelleg'];
-    tblPersonenQuellet.AsString := AWerte.Values['Quellet'];
-    tblPersonenQuelles.AsString := AWerte.Values['Quelles'];
-    tblPersonenQuelleb.AsString := AWerte.Values['Quelleb'];
-    tblPersonenQuelle.AsString := AWerte.Values['Quelle'];
-    tblPersonenLebt.AsString := AWerte.Values['Lebt'];
-    tblPersonenNamex.AsString := AWerte.Values['Namex'];
-    tblPersonenIDNR.AsString := AWerte.Values['IDNR'];
-    tblPersonenKistat.AsString := AWerte.Values['Kistat'];
-    tblPersonenHausname.AsString := AWerte.Values['Hausname'];
-    tblPersonenRufname.AsString := AWerte.Values['Rufname'];
-    tblPersonenKommentar.AsString := AWerte.Values['Kommentar'];
+    tblPersonenVater.AsInteger := AWerte.Vater;
+    tblPersonenMutter.AsInteger := AWerte.Mutter;
+    tblPersonenName.AsString := AWerte.Name;
+    tblPersonenVornamen.AsString := AWerte.Vornamen;
+    tblPersonenGeschlecht.AsString := AWerte.Geschlecht;
+    tblPersonenReligion.AsString := AWerte.Religion;
+    tblPersonenBeruf.AsString := AWerte.Beruf;
+    tblPersonenGebtag.AsString := AWerte.Gebtag;
+    tblPersonenGebmonat.AsString := AWerte.Gebmonat;
+    tblPersonenGebjahr.AsString := AWerte.Gebjahr;
+    tblPersonenGebort.AsString := AWerte.Gebort;
+    tblPersonenTauftag.AsString := AWerte.Tauftag;
+    tblPersonenTaufmonat.AsString := AWerte.Taufmonat;
+    tblPersonenTaufjahr.AsString := AWerte.Taufjahr;
+    tblPersonenTaufort.AsString := AWerte.Taufort;
+    tblPersonenTaufpat.AsString := AWerte.Taufpat;
+    tblPersonenLebensort.AsString := AWerte.Lebensort;
+    tblPersonenSttag.AsString := AWerte.Sttag;
+    tblPersonenStmonat.AsString := AWerte.Stmonat;
+    tblPersonenStjahr.AsString := AWerte.Stjahr;
+    tblPersonenStort.AsString := AWerte.Stort;
+    tblPersonenTodesurs.AsString := AWerte.Todesurs;
+    tblPersonenBegtag.AsString := AWerte.Begtag;
+    tblPersonenBegmonat.AsString := AWerte.Begmonat;
+    tblPersonenBegjahr.AsString := AWerte.Begjahr;
+    tblPersonenBegort.AsString := AWerte.Begort;
+    tblPersonenQuelleg.AsString := AWerte.Quelleg;
+    tblPersonenQuellet.AsString := AWerte.Quellet;
+    tblPersonenQuelles.AsString := AWerte.Quelles;
+    tblPersonenQuelleb.AsString := AWerte.Quelleb;
+    tblPersonenQuelle.AsString := AWerte.Quelle;
+    tblPersonenLebt.AsString := AWerte.Lebt;
+    tblPersonenNamex.AsString := AWerte.Namex;
+    tblPersonenIDNR.AsString := AWerte.IDNR;
+    tblPersonenKistat.AsString := AWerte.Kistat;
+    tblPersonenHausname.AsString := AWerte.Hausname;
+    tblPersonenRufname.AsString := AWerte.Rufname;
+    tblPersonenKommentar.AsString := AWerte.Kommentar;
     tblPersonen.Post;
 end;
 
@@ -1779,7 +1781,7 @@ begin
 end;
 
 function TDataModule2.BestaetigePersonenEntwurf(AktuellePersonNummer: Integer;
-  AWerte: TStrings; AErzeugePlan: TPersonenPlanErzeugen;
+  const AWerte: TPersonenEntwurfDaten; AErzeugePlan: TPersonenPlanErzeugen;
   AWiederhergestellt: TPersonenWiederhergestellt): Integer;
 var
   datenbank: TDatabase;
