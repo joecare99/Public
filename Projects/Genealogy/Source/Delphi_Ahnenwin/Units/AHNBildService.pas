@@ -53,9 +53,58 @@ type
     { Normale Dateien wie im alten TFileListBox, ohne Verzeichniswechsel. }
     class procedure ListeDateien(const AOrdner, AMaske: string;
       ADaten: TStrings); static;
+    class procedure UebernehmeBilder(const AQuellOrdner, AZielOrdner: string); static;
   end;
 
 implementation
+
+uses Graphics, JPEG;
+
+class procedure TBildService.UebernehmeBilder(const AQuellOrdner, AZielOrdner: string);
+var
+  QuellDatei, ZielDatei, Basis, Endung: string;
+  Dateien: TStringList;
+  Bild: TPicture;
+  Jpg: TJPEGImage;
+  i: Integer;
+begin
+  Dateien := TStringList.Create;
+  try
+    ListeDateien(AQuellOrdner, '*.*', Dateien);
+    for i := 0 to Dateien.Count - 1 do
+    begin
+      QuellDatei := AQuellOrdner + Dateien[i];
+      Basis := ChangeFileExt(Dateien[i], '');
+      Endung := ExtractFileExt(Dateien[i]);
+      if SameText(Endung, '.bmp') then
+      begin
+        Bild := TPicture.Create;
+        try
+          Bild.LoadFromFile(QuellDatei);
+          Jpg := TJPEGImage.Create;
+          try
+            Jpg.CompressionQuality := 50;
+            Jpg.Assign(Bild.Graphic);
+            Jpg.SaveToFile(AZielOrdner + Basis + 'ba.jpg');
+          finally
+            Jpg.Free;
+          end;
+        finally
+          Bild.Free;
+        end;
+      end
+      else if SameText(Endung, '.jpg') then
+      begin
+        ZielDatei := AZielOrdner + Basis + '.jpg';
+        if not SameText(QuellDatei, ZielDatei) then
+          if not CopyFile(PChar(QuellDatei), PChar(ZielDatei), False) then
+            RaiseLastOSError;
+      end;
+    end;
+  finally
+    Dateien.Free;
+  end;
+end;
 
 class procedure TBildService.ListeDateien(const AOrdner, AMaske: string;
   ADaten: TStrings);

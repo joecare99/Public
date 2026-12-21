@@ -122,6 +122,8 @@ Den Bezug fuer Personenentwuerfe liest das Datenmodul; die Validierung des
 Bestaetigungsauftrags liegt beim Entwurfs-ViewModel.
 Die Bildsuche und Auswahl laufen ueber Bildservice und Anzeige-ViewModel;
 der Bearbeiten-Frame leert, laedt und skaliert das Bild fuer seine Controls.
+Die Uebernahme eines Bildverzeichnisses einschliesslich BMP-Konvertierung
+und JPEG-Kopien erledigt der Bildservice; die Dateiauswahl bleibt im Formular.
 Die Aktivierungsregeln der Familienmenues liegen in `TFamilienMenueModel`,
 ihre rollengerechten Beschriftungen im `TFamilienMenueViewModel`; das
 Hauptfenster liest Eingabedaten und uebertraegt die Ergebnisse auf Menues.

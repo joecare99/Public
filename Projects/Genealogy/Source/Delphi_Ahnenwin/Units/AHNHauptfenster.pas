@@ -5328,57 +5328,15 @@ end;
 
 
 procedure TForm1.bernehmen1Click(Sender: TObject);
-var
-  ZielOrdner, QuellOrdner, QuellDatei, ZielDatei, Basis, Endung: string;
-  Dateien: TStringList;
-  img: TImage;
-  jpg: TJPEGImage;
-  i: Integer;
 begin
   //0060785C: Bilder eines Verzeichnisses (ueber OpenDialog) uebernehmen
   //und nach Bilder\ kopieren; BMP-Dateien zusaetzlich nach JPEG
   //konvertieren.
-  ZielOrdner := TBildService.BildOrdner(gDatenPfad);
   dlgWert12.FilterIndex := 6;
   if not dlgWert12.Execute then
     Exit;
-  QuellOrdner := ExtractFilePath(dlgWert12.FileName);
-  Dateien := TStringList.Create;
-  try
-    TBildService.ListeDateien(QuellOrdner, '*.*', Dateien);
-    for i := 0 to Dateien.Count - 1 do
-    begin
-      QuellDatei := QuellOrdner + Dateien[i];
-      Basis := ChangeFileExt(Dateien[i], '');
-      Endung := ExtractFileExt(Dateien[i]);
-      if SameText(Endung, '.bmp') then
-      begin
-        img := TImage.Create(nil);
-        try
-          img.Picture.LoadFromFile(QuellDatei);
-          jpg := TJPEGImage.Create;
-          try
-            jpg.CompressionQuality := 50;
-            jpg.Assign(img.Picture.Graphic);
-            jpg.SaveToFile(ZielOrdner + Basis + 'ba.jpg');
-          finally
-            jpg.Free;
-          end;
-        finally
-          img.Free;
-        end;
-      end
-      else if SameText(Endung, '.jpg') then
-      begin
-        ZielDatei := ZielOrdner + Basis + '.jpg';
-        if not SameText(QuellDatei, ZielDatei) then
-          if not CopyFile(PChar(QuellDatei), PChar(ZielDatei), False) then
-            RaiseLastOSError;
-      end;
-    end;
-  finally
-    Dateien.Free;
-  end;
+  TBildService.UebernehmeBilder(ExtractFilePath(dlgWert12.FileName),
+    TBildService.BildOrdner(gDatenPfad));
   anzeigen;
 end;
 
