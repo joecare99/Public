@@ -128,6 +128,7 @@ Auch die Ausgabe der tabulatorgetrennten Suchergebniszeilen nutzt den Dienst;
 das Formular liest weiterhin die sichtbaren Rasterzellen.
 Die 44 Personenfelder des Excel-Exports werden im Datenmodul geschrieben und
 bei mehreren Ehen mit derselben Feldreihenfolge erneut ausgegeben.
+Auch die Ehesuche, die Partner-Cursor und das Schreiben der Ehefelder liegen dort.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

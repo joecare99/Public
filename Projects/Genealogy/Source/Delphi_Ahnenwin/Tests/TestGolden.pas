@@ -1288,7 +1288,7 @@ var
   i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher,
     alteRasterbreite: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
-    alterPersonenfilter7: string;
+    alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1310,7 +1310,8 @@ var
   berufDialog: TForm36;
   hofDialog: TForm39;
   geschlechtGemeldet: array[1..8] of Boolean;
-  gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet: Boolean;
+  gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
+    excelEhenOffen, excelPersonenOffen: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1452,6 +1453,45 @@ begin
     finally
       exportText.Free;
       DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt'));
+    end;
+    excelEhenOffen := DataModule2.tblEhen2.Active;
+    excelPersonenOffen := DataModule2.tblPersonen6.Active;
+    altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
+    altExcelPersonIndex := DataModule2.tblPersonen6.IndexName;
+    try
+      DataModule2.tblEhen2.Open;
+      DataModule2.tblEhen2.IndexName := 'num';
+      DataModule2.tblEhen2.Refresh;
+      DataModule2.tblPersonen6.Open;
+      DataModule2.tblPersonen6.IndexName := '';
+      DataModule2.tblPersonen6.Refresh;
+      AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-ehen.txt');
+      Rewrite(ausgabeText);
+      try
+        DataModule2.SchreibeExcelPersonenfelder(ausgabeText);
+        DataModule2.SchreibeExcelEhen(ausgabeText);
+        WriteLn(ausgabeText, #9 + ' ');
+      finally
+        CloseFile(ausgabeText);
+      end;
+      exportText := TStringList.Create;
+      try
+        exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'excel-ehen.txt');
+        CheckEquals(2, exportText.Count, 'Eine Excel-Zeile je Ehe');
+        for j := 0 to 1 do
+          Check(Pos(IntToStr(Basis + 1) + #9'0'#9'0'#9'NachTest1'#9,
+            exportText[j]) = 1, 'Jede Ehezeile wiederholt den Personenblock');
+        Check(Pos('NachTest6', exportText.Text) > 0, 'Erster Partner');
+        Check(Pos('NachTest8', exportText.Text) > 0, 'Zweiter Partner');
+      finally
+        exportText.Free;
+        DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'excel-ehen.txt'));
+      end;
+    finally
+      DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
+      DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;
+      if not excelEhenOffen then DataModule2.tblEhen2.Close;
+      if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
     end;
     verwandtenErgebnis := TVerwandtenErgebnis.Create;
     try

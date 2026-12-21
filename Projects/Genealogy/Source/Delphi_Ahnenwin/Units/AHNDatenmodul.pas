@@ -898,6 +898,7 @@ type
     procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
     procedure KorrigiereTauforte(AStart: TNotifyEvent);
     procedure SchreibeExcelPersonenfelder(var ADatei: TextFile);
+    procedure SchreibeExcelEhen(var ADatei: TextFile);
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
       const AWert: string): Boolean;
@@ -4086,6 +4087,66 @@ begin
     qefScheidung: tblEhenSchqu.AsString := AWert;
   end;
   tblEhen.Post;
+end;
+
+procedure TDataModule2.SchreibeExcelEhen(var ADatei: TextFile);
+begin
+  //005ED634-005ED6B8: FindKey in Table10 [0A4] mit der
+  //Personennummer; ohne Treffer direkt zum Zeilenende.
+  if tblEhen2.FindKey([tblPersonenNummer.AsInteger]) then
+  begin
+    if tblEhen2Nummer.AsInteger =
+       tblPersonenNummer.AsInteger then
+    begin
+      //005ED6C3-005EEA24: eine Zeile je Ehe-Eintrag.
+      while True do
+      begin
+        //005ED6C3-005ED6B1: Name des Partners aus
+        //Table9 [9C] (FindKey ueber Epnum [3B8]).
+        if tblEhen2Nummer.AsInteger > 0 then
+        begin
+          Write(ADatei, #9 + tblEhen2Verbind.AsString); Flush(ADatei);
+          if tblEhen2Epnum.AsInteger > 0 then
+          begin
+            tblPersonen6.FindKey(
+              [tblEhen2Epnum.AsInteger]);  //005ED774
+            Write(ADatei, #9 + tblPersonen6Name.AsString + ' ' +
+                      tblPersonen6Vornamen.AsString + ' (' +
+                      IntToStr(tblPersonen6Nummer.AsInteger) +
+                      ')');                          //005ED808 (@LStrCatN 7)
+            Flush(ADatei);
+          end;
+          //005ED817-005EDC10: 14 Felder von Table10.
+          Write(ADatei, #9 + tblEhen2Htag.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Hmonat.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Hjahr.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Hort.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Trauz.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Satag.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Samonat.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Sajahr.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Saort.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Satrauz.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Schtag.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Schmonat.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Schjahr.AsString); Flush(ADatei);
+          Write(ADatei, #9 + tblEhen2Schort.AsString); Flush(ADatei);
+        end;
+        //005EDC15-005EDC69: naechster Ehe-Eintrag; bei
+        //EOF oder wechselnder Nummer Zeilenende.
+        tblEhen2.Next;                    //005EDC22
+        if tblEhen2.EOF then Break;
+        if tblEhen2Nummer.AsInteger <>
+           tblPersonenNummer.AsInteger then Break;
+        //005EDC6F-005EEA24: die 44 Table1-Felder werden
+        //Fuer jeden weiteren Ehe-Eintrag ERNEUT geschrieben
+        //(Original-Quirk - jede Zeile enthaelt den
+        //Personenblock noch einmal).
+        Write(ADatei, #9 + ' '); Writeln(ADatei);              //005EDC7F
+        SchreibeExcelPersonenfelder(ADatei);
+      end;
+    end;
+  end;
 end;
 
 procedure TDataModule2.SchreibeExcelPersonenfelder(var ADatei: TextFile);

@@ -8382,62 +8382,7 @@ begin
                 //@Write0Bool + @Flush + @_IOTest; Tab als Trenner
                 //ausser beim ersten Feld (@LStrCat3 mit 5EECF8=#9).
                 DataModule2.SchreibeExcelPersonenfelder(F);
-                //005ED634-005ED6B8: FindKey in Table10 [0A4] mit der
-                //Personennummer; ohne Treffer direkt zum Zeilenende.
-                if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
-                begin
-                  if DataModule2.tblEhen2Nummer.AsInteger =
-                     DataModule2.tblPersonenNummer.AsInteger then
-                  begin
-                    //005ED6C3-005EEA24: eine Zeile je Ehe-Eintrag.
-                    while True do
-                    begin
-                      //005ED6C3-005ED6B1: Name des Partners aus
-                      //Table9 [9C] (FindKey ueber Epnum [3B8]).
-                      if DataModule2.tblEhen2Nummer.AsInteger > 0 then
-                      begin
-                        Write(F, #9 + DataModule2.tblEhen2Verbind.AsString); Flush(F);
-                        if DataModule2.tblEhen2Epnum.AsInteger > 0 then
-                        begin
-                          DataModule2.tblPersonen6.FindKey(
-                            [DataModule2.tblEhen2Epnum.AsInteger]);  //005ED774
-                          Write(F, #9 + DataModule2.tblPersonen6Name.AsString + ' ' +
-                                    DataModule2.tblPersonen6Vornamen.AsString + ' (' +
-                                    IntToStr(DataModule2.tblPersonen6Nummer.AsInteger) +
-                                    ')');                          //005ED808 (@LStrCatN 7)
-                          Flush(F);
-                        end;
-                        //005ED817-005EDC10: 14 Felder von Table10.
-                        Write(F, #9 + DataModule2.tblEhen2Htag.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Hmonat.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Hjahr.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Hort.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Trauz.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Satag.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Samonat.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Sajahr.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Saort.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Satrauz.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Schtag.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Schmonat.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Schjahr.AsString); Flush(F);
-                        Write(F, #9 + DataModule2.tblEhen2Schort.AsString); Flush(F);
-                      end;
-                      //005EDC15-005EDC69: naechster Ehe-Eintrag; bei
-                      //EOF oder wechselnder Nummer Zeilenende.
-                      DataModule2.tblEhen2.Next;                    //005EDC22
-                      if DataModule2.tblEhen2.EOF then Break;
-                      if DataModule2.tblEhen2Nummer.AsInteger <>
-                         DataModule2.tblPersonenNummer.AsInteger then Break;
-                      //005EDC6F-005EEA24: die 44 Table1-Felder werden
-                      //Fuer jeden weiteren Ehe-Eintrag ERNEUT geschrieben
-                      //(Original-Quirk - jede Zeile enthaelt den
-                      //Personenblock noch einmal).
-                      Write(F, #9 + ' '); Writeln(F);              //005EDC7F
-                      DataModule2.SchreibeExcelPersonenfelder(F);
-                    end;
-                  end;
-                end;
+                DataModule2.SchreibeExcelEhen(F);
                 //005EE93C-005EE951: Zeilenabschluss (#9 + ' ').
                 Writeln(F, #9 + ' ');                            //005EE947
                 //005EE956-005EE977: naechste Person, Zaehler hoch.
