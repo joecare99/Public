@@ -924,6 +924,7 @@ type
       ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
     procedure ErstelleOFBFrauen(const AFilter: TOFBFilter; AMitLedigen,
       ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+    procedure BereiteOFBArbeitsdatenVor(ANurHofnamen, AMitLedigen: Boolean);
     procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
       ANurVornamen: Boolean);
     procedure SetzeOFBEheSortierwert(AWeiblich: Boolean);
@@ -8227,6 +8228,174 @@ begin
   if Result then
     AVerweis := tblOFBArbeitNm.AsInteger;
   tblOFBArbeit.IndexName := AAlterIndex;
+end;
+
+procedure TDataModule2.BereiteOFBArbeitsdatenVor(ANurHofnamen,
+  AMitLedigen: Boolean);
+var
+  leseMarke: TBookmark;
+  eheIndex: Integer;
+  s, u: AnsiString;
+begin
+  { 0058E9AD: tblOFBArbeit-Nachlauf }
+  tblPersonen.IndexName := '';                              {0058E9AD..E9B9 xor edx,edx}
+  tblEhen4.IndexName := 'num';                          {0058E9BE..E9D0 [5953AC]}
+  tblOFBArbeit.IndexName := 'Pro';                                  {0058E9D5..E9E7 [595418]}
+  tblOFBArbeit.First;                                               {0058E9EC..E9F9}
+  while not tblOFBArbeit.Eof do                                     {0058E9FE jmp->EEE0 / EEF4 je->EA03}
+  begin
+    u := tblOFBArbeitProb.AsString;                                 {0058EA03..EA15 [910]+60 [ebp-48]}
+    leseMarke := TBookmark(PChar(tblOFBArbeit.Bookmark));                 {0058EA18..EA2D vtbl+150}
+    tblPersonen.FindKey([StrToInt(u)]);                     {0058EA30..EA57 ohne Test}
+    if tblPersonenVater.AsInteger > 0 then                  {0058EA5C..EA70 jle->EC57 [538]}
+    begin
+      s := Zahl6(tblPersonenVater.AsInteger);          {0058EA76..EA8E 6-stellig}
+      if tblOFBArbeit.FindKey([s]) then                             {0058EA93..EAC5 je->EC57}
+        if tblPersonenMutter.AsInteger > 0 then             {0058EACB..EADF jle->EC57 [53C]}
+        begin
+          s := Zahl6(tblPersonenMutter.AsInteger);     {0058EAE5..EB1C [53C]}
+          if Pos(s, tblOFBArbeitEh.AsString) > 0 then               {0058EB21..EB2F jle->EC57}
+          begin
+            tblPersonen.IndexName := 'mut';                 {0058EB35..EB44 [595424]}
+            if not tblPersonen.FindKey([StrToInt(u)]) then  {0058EB49..EB77 jne->EC57}
+              if not tblEhen4.FindKey([StrToInt(u)]) then {0058EB7D..EBAE jne->EC57}
+              begin
+                tblOFBArbeit.GotoBookmark(leseMarke);                     {0058EBB4..EBC6 vtbl+1A0}
+                if not AMitLedigen then                          {0058EBCC..EBD3 jne->EC18}
+                begin
+                  tblOFBArbeit.Edit;                                {0058EBD5..EBE2}
+                  tblOFBArbeitNm.AsInteger := 1;                    {0058EBE7..EBFB +0A8 edx=1}
+                  tblOFBArbeit.Post;                                {0058EC01..EC10}
+                end
+                else
+                begin
+                  tblOFBArbeit.Edit;                                {0058EC18..EC25}
+                  tblOFBArbeitNm.AsInteger := -1;                   {0058EC2A..EC3C or edx,-1}
+                  tblOFBArbeit.Post;                                {0058EC42..EC51}
+                end;
+              end;
+          end;
+        end;
+    end;
+    tblPersonen.IndexName := '';                            {0058EC57..EC63 xor edx,edx}
+    tblPersonen.FindKey([StrToInt(u)]);                     {0058EC68..EC8F ohne Test}
+    if tblPersonenMutter.AsInteger > 0 then                 {0058EC94..ECA8 jle->EE8F [53C]}
+    begin
+      s := Zahl6(tblPersonenMutter.AsInteger);         {0058ECAE..ECC6 6-stellig}
+      if tblOFBArbeit.FindKey([s]) then                             {0058ECCB..ECFD je->EE8F}
+        if tblPersonenVater.AsInteger > 0 then              {0058ED03..ED17 jle->EE8F [538]}
+          if Pos(IntToStr(tblPersonenVater.AsInteger),      {0058ED1D..ED67 IntToStr-Nadel}
+                 tblOFBArbeitEh.AsString) > 0 then
+          begin
+            tblPersonen.IndexName := 'vat';                 {0058ED6D..ED7C [595430]}
+            if not tblPersonen.FindKey([StrToInt(u)]) then  {0058ED81..EDAF jne->EE8F}
+              if not tblEhen4.FindKey([StrToInt(u)]) then {0058EDB5..EDE6 jne->EE8F}
+              begin
+                tblOFBArbeit.GotoBookmark(leseMarke);                     {0058EDEC..EDFE vtbl+1A0}
+                if not AMitLedigen then                          {0058EE04..EE0B jne->EE50}
+                begin
+                  tblOFBArbeit.Edit;                                {0058EE0D..EE1A}
+                  tblOFBArbeitNm.AsInteger := 1;                    {0058EE1F..EE33 +0A8 edx=1}
+                  tblOFBArbeit.Post;                                {0058EE39..EE48}
+                end
+                else
+                begin
+                  tblOFBArbeit.Edit;                                {0058EE50..EE5D}
+                  tblOFBArbeitNm.AsInteger := -1;                   {0058EE62..EE74 or edx,-1}
+                  tblOFBArbeit.Post;                                {0058EE7A..EE89}
+                end;
+              end;
+          end;
+    end;
+    tblPersonen.IndexName := '';                            {0058EE8F..EE9B xor edx,edx}
+    tblOFBArbeit.GotoBookmark(leseMarke);                                 {0058EEA0..EEB2 vtbl+1A0}
+    tblOFBArbeit.Next;                                              {0058EEB8..EEC5}
+  end; { 0058EEE0..EEF4: Eof-Kante }
+  { 0058EEFA: Delete-Loop #1 — raeumt gvar!=0-Markierungen (Nm=-1) }
+  tblOFBArbeit.First;                                               {0058EEFA..EF07}
+  while not tblOFBArbeit.Eof do                                     {0058EF0C jmp->EF5F / EF73 je->EF0E}
+  begin
+    if tblOFBArbeitNm.AsInteger = -1 then                           {0058EF1B..EF21 inc; jne->EF37}
+      tblOFBArbeit.Delete                                           {0058EF23..EF30 jmp->EF5F, kein Next}
+    else if tblOFBArbeit.Eof then                                   {0058EF37..EF3B jne->EF75}
+      Break                                                        {0058EF75 = na-Loop}
+    else
+      tblOFBArbeit.Next;                                            {0058EF4D..EF5A}
+  end;
+  { 0058EF75: 'na'-Nummerierung }
+  tblOFBArbeit.IndexName := 'na';                                   {0058EF75..EF87 [59543C]}
+  tblOFBArbeit.First;                                               {0058EF8C..EF99}
+  eheIndex := 0;                                                        {0058EF9E xor esi,esi}
+  while not tblOFBArbeit.Eof do                                     {0058EFA0 jmp->F0C4 / F0D8 je->EFA5}
+  begin
+    if tblOFBArbeitNm.AsInteger = 1 then                            {0058EFB2..EFB8 dec; jne->F008}
+    begin
+      if not ANurHofnamen then                                          {0058EFBA..EFBE jne->F09C}
+      begin
+        tblOFBArbeit.Edit;                                          {0058EFC4..EFD1}
+        tblOFBArbeitNm.AsInteger := -1;                             {0058EFD6..EFE8 or edx,-1}
+        tblOFBArbeit.Post;                                          {0058EFEE..EFFD}
+      end;
+    end
+    else
+    begin
+      Inc(eheIndex);                                                    {0058F008}
+      tblOFBArbeit.Edit;                                            {0058F009..F016}
+      tblOFBArbeitNm.AsInteger := eheIndex;                              {0058F01B..F02C edx=esi}
+      if not ANurHofnamen then                                          {0058F032..F036 jne->F087}
+        tblOFBArbeitHei.AsString := Copy(                           {0058F038..F081 LStrCopy}
+          tblOFBArbeitIx.AsString, 1, 4);
+      tblOFBArbeit.Post;                                            {0058F087..F096}
+    end;
+    tblOFBArbeit.Next;                                              {0058F09C..F0A9}
+  end;
+  { 0058F0DE: Delete-Loop #2 — raeumt na-Loop-Markierungen (Nm=-1) }
+  tblOFBArbeit.First;                                               {0058F0DE..F0EB}
+  while not tblOFBArbeit.Eof do                                     {0058F0F0 jmp->F143 / F157 je->F0F2}
+  begin
+    if tblOFBArbeitNm.AsInteger = -1 then                           {0058F101..F105 inc; jne->F11B}
+      tblOFBArbeit.Delete                                           {0058F107..F114 jmp->F143, kein Next}
+    else if tblOFBArbeit.Eof then                                   {0058F11B..F11F jne->F159}
+      Break                                                        {0058F159 = Aus-Loop}
+    else
+      tblOFBArbeit.Next;                                            {0058F131..F13E}
+  end;
+  { 0058F159: Aus-Copy-Loop — Eltern-Nm -> tblOFBArbeitAus [920] }
+  tblPersonen.IndexName := '';                              {0058F159..F165}
+  tblEhen4.IndexName := 'num';                          {0058F16A..F17C [5953AC]}
+  tblOFBArbeit.IndexName := 'Pro';                                  {0058F181..F193 [595418]}
+  tblOFBArbeit.First;                                               {0058F198..F1A5}
+  while not tblOFBArbeit.Eof do                                     {0058F1AA jmp->F3E7 / F3FB je->F1AF}
+  begin
+    u := tblOFBArbeitProb.AsString;                                 {0058F1AF..F1C1 [910]+60 [ebp-48]}
+    leseMarke := TBookmark(PChar(tblOFBArbeit.Bookmark));                 {0058F1C4..F1D9 vtbl+150}
+    tblPersonen.FindKey([StrToInt(u)]);                     {0058F1DC..F203 ohne Test}
+    if tblPersonenVater.AsInteger > 0 then                  {0058F208..F21C jle->F2E8 [538]}
+    begin
+      s := Zahl6(tblPersonenVater.AsInteger);          {0058F222..F23A 6-stellig}
+      if tblOFBArbeit.FindKey([s]) then                             {0058F23F..F271 je->F3BF = skip}
+      begin
+        eheIndex := tblOFBArbeitNm.AsInteger;                            {0058F277..F289 [90C]+58 -> [ebp-2C]}
+        tblOFBArbeit.GotoBookmark(leseMarke);                             {0058F28C..F29E vtbl+1A0}
+        tblOFBArbeit.Edit;                                          {0058F2A4..F2B1}
+        tblOFBArbeitAus.AsInteger := eheIndex;                           {0058F2B6..F2C8 [920] := Eltern-Nm}
+        tblOFBArbeit.Post;                                          {0058F2CE..F2DD}
+      end;
+    end
+    else if tblPersonenMutter.AsInteger > 0 then            {0058F2E8..F2FC jle->F3BF [53C]}
+    begin
+      s := Zahl6(tblPersonenMutter.AsInteger);         {0058F302..F31A 6-stellig}
+      if tblOFBArbeit.FindKey([s]) then                             {0058F31F..F351 je->F3BF = skip}
+      begin
+        eheIndex := tblOFBArbeitNm.AsInteger;                            {0058F353..F365 [90C]+58 -> [ebp-2C]}
+        tblOFBArbeit.GotoBookmark(leseMarke);                             {0058F368..F37A vtbl+1A0}
+        tblOFBArbeit.Edit;                                          {0058F380..F38D}
+        tblOFBArbeitAus.AsInteger := eheIndex;                           {0058F392..F3A4 [920] := Eltern-Nm}
+        tblOFBArbeit.Post;                                          {0058F3AA..F3B9}
+      end;
+    end;
+    tblOFBArbeit.Next;                                              {0058F3BF..F3CC}
+  end;
 end;
 
 procedure TDataModule2.ErstelleOFBFrauen(const AFilter: TOFBFilter;

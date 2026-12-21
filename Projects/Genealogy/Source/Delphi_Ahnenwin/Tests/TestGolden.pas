@@ -328,7 +328,7 @@ var
   FamilienQuellen: TGedcomFamilienQuellen;
   EheAnzahl: Integer;
   OFBFilter: TOFBFilter;
-  EhePosition: Integer;
+  EhePosition, ElternNummer: Integer;
 
   procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
   begin
@@ -813,6 +813,15 @@ begin
     CheckEquals('', TestDaten.tblOFBArbeitEh.AsString);
     Check(TestDaten.tblOFBArbeit.FindKey(['000015']));
     CheckEquals('', TestDaten.tblOFBArbeitEh.AsString);
+    TestDaten.BereiteOFBArbeitsdatenVor(False, True);
+    CheckEquals(3, TestDaten.tblOFBArbeit.RecordCount);
+    TestDaten.tblOFBArbeit.IndexName := 'Pro';
+    CheckFalse(TestDaten.tblOFBArbeit.FindKey(['000013']));
+    Check(TestDaten.tblOFBArbeit.FindKey(['000014']));
+    ElternNummer := TestDaten.tblOFBArbeitNm.AsInteger;
+    Check(ElternNummer > 0);
+    Check(TestDaten.tblOFBArbeit.FindKey(['000015']));
+    CheckEquals(ElternNummer, TestDaten.tblOFBArbeitAus.AsInteger);
   finally
     Fortschritt.Free;
     TestDaten.Free;

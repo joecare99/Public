@@ -2187,6 +2187,9 @@ werden im Arbeitsmodell bestimmt; die unterschiedlichen Rueckfaelle fuer
 Maenner und Frauen sowie das bedingte Leeren der Kennung bleiben bestehen.
 Die geschlechtsspezifischen Durchlaeufe zum Aufbau der OFB-Arbeitstabelle
 liegen im Datenmodul und verwenden explizite Filter- und Sortieroptionen.
+Das Datenmodul markiert, nummeriert und bereinigt anschliessend die
+OFB-Arbeitssaetze und uebertraegt ihre Elternverweise; der bisherige
+Index- und Bookmark-Ablauf bleibt dabei erhalten.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:
