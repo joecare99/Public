@@ -79,7 +79,8 @@ uses
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
-  AHNOFBVorschauDaten, AHNOFBOrte;
+  AHNOFBVorschauDaten, AHNOFBOrte, AHNAdressenExport,
+  AHNImportExportFormatStrings;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -2132,9 +2133,7 @@ var
   f: TextFile;                {005B3B59 [ebp-1D8] Ausgabedatei (Text)}
   satzZaehler: Integer;                {005B3C85 [esi] Datensatz-Zaehler ab 1}
   anzahlAdressen: Integer;                {005B3C8A [edi] geschriebene Adressen}
-  s0C: AnsiString;             {005B3CAB [ebp-0C] Ort aus Table13, sonst ''}
-  s4: AnsiString;              {005B3E0E [ebp-4] Adress-Anrede 'Herrn'/'Frau'}
-  s8: AnsiString;              {005B3E16 [ebp-8] Brief-Anrede 'Herr'/'Frau'}
+  person: TAdressenExportPerson;
 begin
   { 005B3A3C: adrschreib - schreibt die als lebend markierten Personen
     (Table17Lebt='j') als Tab-getrennte Textdatei mit 9 Spalten; der Ort
@@ -2147,7 +2146,7 @@ begin
    Lokalspeicher (tiefster Platz [ebp-250]), ebx := Self}
   {005B3A50..5B3A5E SEH-Rahmen fs:[0] -> Handler 005B40D6}
   Form1.dlgWert1.DefaultExt := 'txt';                            {005B3A5E..5B3A73 [3FC]+74}
-  Form1.dlgWert1.Filter := 'Text-Dateien (*.txt)|*.txt';         {005B3A78..5B3A8D [3FC]+60}
+  Form1.dlgWert1.Filter := IETextDateifilter;         {005B3A78..5B3A8D [3FC]+60}
   if not Form1.dlgWert1.Execute then                             {005B3A92..5B3AA6 vtbl+3C -> 5B408B}
     Exit;
   if Form1.dlgWert1.FileName = '' then                           {005B3AAC..5B3ACB GetFileName -> 5B408B}
@@ -2172,54 +2171,23 @@ begin
   DataModule2.tblPersonen7.IndexName := 'namgeb';                        {005B3C29..5B3C3B}
   Screen.Cursor := crHourGlass;                                     {005B3C40..5B3C4B 0FFF5 = -11}
   DataModule2.tblPersonen7.First;                                        {005B3C50..5B3C5D}
-  Form1.BearbeitenFrame.lblWert19.Caption := 'Adressen schreiben';                    {005B3C62..5B3C74 [404] SetText}
+  Form1.BearbeitenFrame.lblWert19.Caption := IEAdressenSchreiben;                    {005B3C62..5B3C74 [404] SetText}
   Form1.lab18ein;                                                   {005B3C79..5B3C80}
   satzZaehler := 1;                                                         {005B3C85 mov esi,1}
   anzahlAdressen := 0;                                                         {005B3C8A xor edi,edi}
-  WriteLn(f, 'Brf_Anr' + #9 + 'Adr_Anr' + #9 + 'Vorname' + #9 +     {005B3C8C..5B3CA1 WriteLn}
-    'Nachname' + #9 + 'Anschrift1' + #9 + 'Anschrift2' + #9 +
-    'PLZ' + #9 + 'Ort' + #9 + 'Adrzus');
+  WriteLn(f, IEAdressenKopf);
     {005B4184: Die Konstante ist im IDR-Listing nach 'Anschrift2'
      abgeschnitten (...); die letzten 3 Spaltennamen sind aus den 9
      Ausgabespalten abgeleitet - Verifizierung erst mit Original-Binary.}
   while not DataModule2.tblPersonen7.Eof do                              {005B3CA6 jmp -> 5B3FF2;
     5B3FF2..4006 [13C]+0A1=0 -> 5B3CAB}
   begin
-    s0C := '';                                                      {005B3CAB..5B3CAE @LStrClr}
     Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(satzZaehler);                         {005B3CB3..5B3CD3 [400]}
     Form1.BearbeitenFrame.lblWert18.Refresh;                                          {005B3CD8..5B3CE5}
-    if DataModule2.tblPersonen7Lebt.AsString = 'j' then                  {005B3CEA..5B3D12 -> 5B3FDF}
+    if DataModule2.LeseAdressenExportPerson(person) then
     begin
-      if DataModule2.tblOrte.FindKey([                             {005B3D18..5B3D5F [9E8] -> [CC]}
-        DataModule2.tblPersonen7Ort.AsString]) then
-        s0C := DataModule2.tblOrteOrt.AsString;                     {005B3D61..5B3D73 [0A44]}
-      if DataModule2.tblPersonen7Adr1.AsString +                         {005B3D76..5B3DFC CatN edx=5}
-        DataModule2.tblPersonen7Adr2.AsString +
-        DataModule2.tblPersonen7PLZ.AsString + s0C +
-        DataModule2.tblPersonen7Adrzus.AsString <> '' then               {005B3E01..5B3E08 -> 5B3FDF}
-      begin
-        s4 := '';                                                   {005B3E0E..5B3E11}
-        s8 := '';                                                   {005B3E16..5B3E19}
-        if ucase(DataModule2.tblPersonen7Geschlecht.AsString) = 'M' then {005B3E1E..5B3E59}
-        begin
-          s4 := 'Herrn';                                            {005B3E5B..5B3E63}
-          s8 := 'Herr';                                             {005B3E68..5B3E70}
-        end
-        else if ucase(DataModule2.tblPersonen7Geschlecht.AsString) = 'W' then {005B3E77..5B3EB2}
-        begin
-          s4 := 'Frau';                                             {005B3EB4..5B3EBC}
-          s8 := 'Frau';                                             {005B3EC1..5B3EC9}
-        end;
-        WriteLn(f, s8 + #9 + s4 + #9 +                              {005B3ECE..5B3FBE CatN edx=0x11=17}
-          DataModule2.tblPersonen7Vornamen.AsString + #9 +
-          DataModule2.tblPersonen7Name.AsString + #9 +
-          DataModule2.tblPersonen7Adr1.AsString + #9 +
-          DataModule2.tblPersonen7Adr2.AsString + #9 +
-          DataModule2.tblPersonen7PLZ.AsString + #9 +
-          s0C + #9 +
-          DataModule2.tblPersonen7Adrzus.AsString);                      {005B3FC3..5B3FD9 Write+Ln+IOTest}
-        Inc(anzahlAdressen);                                                   {005B3FDE inc edi}
-      end;
+      WriteLn(f, AdressenExportZeile(person));
+      Inc(anzahlAdressen);
     end;
     DataModule2.tblPersonen7.Next;                                       {005B3FDF..5B3FEC}
     Inc(satzZaehler);                                                       {005B3FF1 inc esi}
@@ -2228,8 +2196,8 @@ begin
   Form1.BearbeitenFrame.lblWert18.Hide;                                               {005B401C..5B4029 [400]}
   Form1.BearbeitenFrame.lblWert19.Hide;                                               {005B402E..5B403B [404]}
   Screen.Cursor := crDefault;                                       {005B4040..5B4049 xor edx,edx}
-  ShowMessage(IntToStr(anzahlAdressen) + ' Adresse(n) geschrieben.' +          {005B404E..5B407B CatN edx=4}
-    #13#10 + '(Nur lebende Personen !)');                            {005B4080..5B4086}
+  ShowMessage(IntToStr(anzahlAdressen) + IEAdressenGeschrieben +
+    #13#10 + IEAdressenNurLebende);
   {005B408B..5B40E3 Epilog: SEH-Unload + 4x @LStrArrayClr (13/5/4/3) +
    ret - nicht transkribiert}
 end;

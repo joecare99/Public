@@ -16,7 +16,7 @@ uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
-  AHNFamilienblattHTML;
+  AHNFamilienblattHTML, AHNAdressenExport;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -918,6 +918,7 @@ type
     procedure BereiteFamilienblattQuellenVor;
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
+    function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     function SpitzbasisPersonenAnzahl: Integer;
     function SpitzbasisProbandHatEltern: Boolean;
     function GeschachtelteNachfahrenPersonenAnzahl: Integer;
@@ -7000,6 +7001,26 @@ begin
     tblAlphabetListe.IndexName := 'ds'
   else
     tblAlphabetListe.IndexName := 'Namvg';
+end;
+
+function TDataModule2.LeseAdressenExportPerson(
+  out APerson: TAdressenExportPerson): Boolean;
+begin
+  Result := False;
+  if tblPersonen7Lebt.AsString <> 'j' then Exit;
+  APerson.Ort := '';
+  if tblOrte.FindKey([tblPersonen7Ort.AsString]) then
+    APerson.Ort := tblOrteOrt.AsString;
+  APerson.Adresse1 := tblPersonen7Adr1.AsString;
+  APerson.Adresse2 := tblPersonen7Adr2.AsString;
+  APerson.PLZ := tblPersonen7PLZ.AsString;
+  APerson.Zusatz := tblPersonen7Adrzus.AsString;
+  if APerson.Adresse1 + APerson.Adresse2 + APerson.PLZ +
+    APerson.Ort + APerson.Zusatz = '' then Exit;
+  APerson.Geschlecht := tblPersonen7Geschlecht.AsString;
+  APerson.Vornamen := tblPersonen7Vornamen.AsString;
+  APerson.Name := tblPersonen7Name.AsString;
+  Result := True;
 end;
 
 function TDataModule2.LeseOFBOrt(const AOrt: AnsiString;

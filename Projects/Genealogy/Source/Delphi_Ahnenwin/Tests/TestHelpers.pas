@@ -3,7 +3,8 @@ unit TestHelpers;
 interface
 
 uses
-  TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte;
+  TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
+  AHNAdressenExport;
 
 type
   THelperTests = class(TTestCase)
@@ -29,6 +30,7 @@ type
     procedure TestDatumUnit1Normal;
     procedure TestOFBDatumNormalisieren;
     procedure TestOFBOrtFormatierung;
+    procedure TestAdressenExportZeile;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -37,6 +39,28 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestAdressenExportZeile;
+var
+  Person: TAdressenExportPerson;
+begin
+  Person.Geschlecht := 'm';
+  Person.Vornamen := 'Max';
+  Person.Name := 'Test';
+  Person.Adresse1 := 'Weg 1';
+  Person.Adresse2 := '';
+  Person.PLZ := '12345';
+  Person.Ort := 'Ort';
+  Person.Zusatz := 'Zusatz';
+  CheckEquals('Herr'#9'Herrn'#9'Max'#9'Test'#9'Weg 1'#9#9'12345'#9'Ort'#9'Zusatz',
+    string(AdressenExportZeile(Person)));
+  Person.Geschlecht := 'W';
+  CheckEquals('Frau'#9'Frau'#9'Max'#9'Test'#9'Weg 1'#9#9'12345'#9'Ort'#9'Zusatz',
+    string(AdressenExportZeile(Person)));
+  Person.Geschlecht := 'X';
+  CheckEquals(#9#9'Max'#9'Test'#9'Weg 1'#9#9'12345'#9'Ort'#9'Zusatz',
+    string(AdressenExportZeile(Person)));
+end;
 
 type
   TOFBOrtProbe = class

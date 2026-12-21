@@ -23,6 +23,10 @@ const
   IEOFBDatenNichtLesebereit = 'Die OFB-Daten sind nicht lesebereit.';
   IEOFBDruckfelderFehlen = 'Die OFB-Druckfelder fehlen.';
   IEOFBKeineEintraege = 'Keine Eintraege.';
+  IETextDateifilter = 'Text-Dateien (*.txt)|*.txt';
+  IEAdressenSchreiben = 'Adressen schreiben';
+  IEAdressenGeschrieben = ' Adresse(n) geschrieben.';
+  IEAdressenNurLebende = '(Nur lebende Personen !)';
 
 implementation
 

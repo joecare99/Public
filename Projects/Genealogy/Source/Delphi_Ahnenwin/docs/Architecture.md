@@ -2072,3 +2072,6 @@ wieder her; Vorschaufenster und Darstellungsoptionen bleiben in der UI.
 OFB-Ortsabkuerzungen werden im Datenmodul gelesen und in `AHNOFBOrte`
 formatiert; der verwendete Tabellenindex steht getrennt von UI-Texten in
 `AHNImportExportFormatStrings`.
+Beim Adressenexport liest das Datenmodul die Adresse lebender Personen;
+`AHNAdressenExport` formatiert die tabgetrennten Zeilen. Dialog und
+Fortschritt bleiben im Formular.

@@ -37,6 +37,7 @@ type
     procedure TestTaufortkorrektur;
     procedure TestNamenstageHTML;
     procedure TestDetailsEheorteRegistrieren;
+    procedure TestAdressenExportPerson;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -54,7 +55,7 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
-  AHNExcelExport, AHNFamilienblattHTML;
+  AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -286,6 +287,100 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestAdressenExportPerson;
+const
+  TestNummer = 930998;
+  TestOrt = 'ZPExport930998';
+var
+  Person: TAdressenExportPerson;
+  PersonOffen, OrtOffen, PersonGefiltert, PersonAngelegt, OrtAngelegt: Boolean;
+  PersonIndex, OrtIndex: string;
+  PersonMarke, OrtMarke: TBookmark;
+begin
+  PersonOffen := DataModule2.tblPersonen7.Active;
+  OrtOffen := DataModule2.tblOrte.Active;
+  PersonIndex := DataModule2.tblPersonen7.IndexName;
+  OrtIndex := DataModule2.tblOrte.IndexName;
+  PersonGefiltert := DataModule2.tblPersonen7.Filtered;
+  PersonMarke := nil;
+  OrtMarke := nil;
+  PersonAngelegt := False;
+  OrtAngelegt := False;
+  try
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblOrte.Open;
+    if PersonOffen and not DataModule2.tblPersonen7.IsEmpty then
+      PersonMarke := DataModule2.tblPersonen7.GetBookmark;
+    if OrtOffen and not DataModule2.tblOrte.IsEmpty then
+      OrtMarke := DataModule2.tblOrte.GetBookmark;
+    DataModule2.tblPersonen7.Filtered := False;
+    DataModule2.tblPersonen7.IndexName := '';
+    DataModule2.tblOrte.IndexName := 'ort_';
+    Check(not DataModule2.tblPersonen7.FindKey([TestNummer]));
+    Check(not DataModule2.tblOrte.FindKey([TestOrt]));
+    DataModule2.tblOrte.Append;
+    DataModule2.tblOrteOrt.AsString := TestOrt;
+    DataModule2.tblOrte.Post;
+    OrtAngelegt := True;
+    DataModule2.tblPersonen7.Append;
+    DataModule2.tblPersonen7Nummer.AsInteger := TestNummer;
+    DataModule2.tblPersonen7Name.AsString := 'Test';
+    DataModule2.tblPersonen7Vornamen.AsString := 'Max';
+    DataModule2.tblPersonen7Lebt.AsString := 'j';
+    DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+    DataModule2.tblPersonen7Ort.AsString := TestOrt;
+    DataModule2.tblPersonen7.Post;
+    PersonAngelegt := True;
+    Check(DataModule2.LeseAdressenExportPerson(Person));
+    CheckEquals(TestOrt, string(Person.Ort));
+    CheckEquals('Max', string(Person.Vornamen));
+    CheckEquals('Test', string(Person.Name));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Ort.Clear;
+    DataModule2.tblPersonen7.Post;
+    Check(not DataModule2.LeseAdressenExportPerson(Person));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Adr1.AsString := 'Weg 1';
+    DataModule2.tblPersonen7Lebt.AsString := 'n';
+    DataModule2.tblPersonen7.Post;
+    Check(not DataModule2.LeseAdressenExportPerson(Person));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Lebt.AsString := 'j';
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.LeseAdressenExportPerson(Person));
+    CheckEquals('Weg 1', string(Person.Adresse1));
+    CheckEquals('', string(Person.Ort));
+  finally
+    if DataModule2.tblPersonen7.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen7.Cancel;
+    if DataModule2.tblOrte.State in [dsEdit, dsInsert] then
+      DataModule2.tblOrte.Cancel;
+    DataModule2.tblPersonen7.IndexName := '';
+    if PersonAngelegt and DataModule2.tblPersonen7.FindKey([TestNummer]) then
+      DataModule2.tblPersonen7.Delete;
+    DataModule2.tblOrte.IndexName := 'ort_';
+    if OrtAngelegt and DataModule2.tblOrte.FindKey([TestOrt]) then
+      DataModule2.tblOrte.Delete;
+    DataModule2.tblPersonen7.IndexName := PersonIndex;
+    DataModule2.tblPersonen7.Filtered := PersonGefiltert;
+    DataModule2.tblOrte.IndexName := OrtIndex;
+    if PersonMarke <> nil then
+    begin
+      if DataModule2.tblPersonen7.BookmarkValid(PersonMarke) then
+        DataModule2.tblPersonen7.GotoBookmark(PersonMarke);
+      DataModule2.tblPersonen7.FreeBookmark(PersonMarke);
+    end;
+    if OrtMarke <> nil then
+    begin
+      if DataModule2.tblOrte.BookmarkValid(OrtMarke) then
+        DataModule2.tblOrte.GotoBookmark(OrtMarke);
+      DataModule2.tblOrte.FreeBookmark(OrtMarke);
+    end;
+    if not PersonOffen then DataModule2.tblPersonen7.Close;
+    if not OrtOffen then DataModule2.tblOrte.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestDetailsEheorteRegistrieren;
