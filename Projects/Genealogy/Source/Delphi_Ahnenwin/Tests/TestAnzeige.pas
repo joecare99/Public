@@ -34,6 +34,7 @@ type
     procedure TestKinderzeile;
     procedure TestKindSammlungUndAnzeige;
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
+    procedure TestElterngeschwisterSammlung;
     procedure TestPlausibilitaetsGrunddaten;
     procedure TestPlausibilitaetsLebensdaten;
     procedure TestPlausibilitaetsElternteil;
@@ -75,6 +76,26 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestElterngeschwisterSammlung;
+var
+  Sammlung: TElterngeschwisterModel;
+begin
+  Sammlung := TElterngeschwisterModel.Create;
+  try
+    Sammlung.FuegeHinzu(10, 10, 'M', False);
+    Sammlung.FuegeHinzu(11, 10, 'm', False);
+    Sammlung.FuegeHinzu(11, 10, 'M', False);
+    Sammlung.FuegeHinzu(11, 10, 'M', True);
+    Sammlung.FuegeHinzu(12, 10, 'w', True);
+    Sammlung.FuegeHinzu(12, 10, 'W', True);
+    Sammlung.FuegeHinzu(13, 10, 'X', False);
+    CheckEquals('000011*000011*', Sammlung.Maenner);
+    CheckEquals('000012*', Sammlung.Frauen);
+  finally
+    Sammlung.Free;
+  end;
 end;
 
 procedure TAnzeigeViewModelTests.TestPlausibilitaetsEhe;

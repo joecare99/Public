@@ -89,6 +89,8 @@ das Model bewahrt die historische Deduplizierung, das ViewModel vermittelt
 die Ergebniszeilen an die Ansicht.
 Die Geschwistersuche liest und positioniert ihre Tabellen im Datenmodul;
 das bestehende Geschwister-ViewModel bereitet die gemeldeten Rohzeilen auf.
+Fuer Vettern- und Basenlisten liest das Datenmodul die Geschwister der Eltern;
+das Model sammelt deren Nummern mit der historischen Deduplizierungsregel.
 Die Plausibilitaetspruefung der Personen-Grund- und Lebensdaten verwendet
 neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
 fuer Selbstverweis und Geschlecht von Eltern sowie die Orts- und Jahresregeln

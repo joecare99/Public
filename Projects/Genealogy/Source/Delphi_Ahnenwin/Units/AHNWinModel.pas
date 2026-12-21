@@ -44,6 +44,15 @@ type
   public
     function MerkePerson(ANummer: Integer): Boolean;
   end;
+  TElterngeschwisterModel = class
+  private
+    FMaenner, FFrauen: string;
+  public
+    procedure FuegeHinzu(ANummer, AAusgeschlossen: Integer;
+      const AGeschlecht: string; ADuplikatePruefen: Boolean);
+    property Maenner: string read FMaenner;
+    property Frauen: string read FFrauen;
+  end;
   TPlausibilitaetsGrunddaten = record
     Name, Vornamen, Geburtsort, Taufort, Sterbeort, Bestattungsort,
       Geschlecht, Rufname: string;
@@ -278,7 +287,7 @@ type
 
 implementation
 
-uses SysUtils, DateUtils;
+uses SysUtils, DateUtils, AHNHelpers;
 
 function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;
 begin
@@ -286,6 +295,24 @@ begin
   Result := Pos(IntToStr(ANummer), FPersonen) = 0;
   if Result then
     FPersonen := FPersonen + IntToStr(ANummer) + '*';
+end;
+
+procedure TElterngeschwisterModel.FuegeHinzu(ANummer, AAusgeschlossen: Integer;
+  const AGeschlecht: string; ADuplikatePruefen: Boolean);
+var
+  Schluessel, Geschlecht: string;
+begin
+  if ANummer = AAusgeschlossen then Exit;
+  Geschlecht := UpperCase(AGeschlecht);
+  if (Geschlecht <> 'M') and (Geschlecht <> 'W') then Exit;
+  Schluessel := Zahl6(ANummer) + '*';
+  if Geschlecht = 'M' then
+  begin
+    if not ADuplikatePruefen or (Pos(Schluessel, FMaenner) = 0) then
+      FMaenner := FMaenner + Schluessel;
+  end
+  else if not ADuplikatePruefen or (Pos(Schluessel, FFrauen) = 0) then
+    FFrauen := FFrauen + Schluessel;
 end;
 
 class procedure TPlausibilitaetsModel.PruefeGrunddaten(ANummer: Integer;

@@ -2799,10 +2799,9 @@ end;
 procedure TForm1.Vettern1Click(Sender: TObject);
 var
   startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
-  vatersVater, vatersMutter: Integer;         //[ebp-28]/[-2C] Eltern des Vaters
-  muttersVater, muttersMutter: Integer;         //[ebp-30]/[-34] Eltern der Mutter
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
-  textPuffer, suchSchluessel: AnsiString;           //[ebp-48]/[-88] Temp-Strings
+  suchSchluessel: AnsiString;
+  elterngeschwister: TElterngeschwisterModel;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
   buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
@@ -2824,7 +2823,6 @@ begin
   mutterNummer := DataModule2.tblPersonenMutter.AsInteger; //[ebp-1C]
   vaterKette := '';                                  //0060EFAF
   mutterKette := '';                                  //0060EFB7
-  textPuffer := '';                                     //0060EFBF
   //0060EFC4-0060F040: alle vorhandenen Zeilen und die ersten
   BearbeitenFrame.VerwerfeListenSprungdaten;
   //fuenf Spalten von StringGrid5 leeren.
@@ -2837,146 +2835,13 @@ begin
     BearbeitenFrame.grdListe.Cells[4, zeile] := '';              //0060F037
   end;
   BearbeitenFrame.grdListe.RowCount := 2;                      //0060F04D
-  //0060F052-0060F11B: Table9 oeffnen und die Vater-/Mutter-Nummern
-  //der beiden Eltern nachschlagen (878/87C).
-  DataModule2.tblPersonen6.Open;                        //0060F05A
-  vatersVater := 0;
-  vatersMutter := 0;
-  muttersVater := 0;
-  muttersMutter := 0;
-  if vaterNummer > 0 then                             //0060F063
-  begin
-    DataModule2.tblPersonen6.IndexName := '';           //0060F06F
-    DataModule2.tblPersonen6.First;                     //0060F07C
-    if DataModule2.tblPersonen6.FindKey([vaterNummer]) then //0060F098
-    begin
-      vatersVater := DataModule2.tblPersonen6Vater.AsInteger;
-      vatersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
-    end;
-  end;
-  if mutterNummer > 0 then                            //0060F0C1
-  begin
-    DataModule2.tblPersonen6.IndexName := '';           //0060F0CD
-    DataModule2.tblPersonen6.First;                     //0060F0DA
-    if DataModule2.tblPersonen6.FindKey([mutterNummer]) then //0060F0F6
-    begin
-      muttersVater := DataModule2.tblPersonen6Vater.AsInteger;
-      muttersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
-    end;
-  end;
-  //0060F11B-0060F267: Index 'vat' ueber vatersVater - die Eltern des
-  //Vaters der Startperson. Die Nummern der Maenner kommen mit '*'
-  //an vaterKette, die der Frauen an mutterKette. Die Startperson selbst
-  //(vaterNummer) wird ausgelassen. HIER (wie im ersten Durchlauf von
-  //Basen1Click) OHNE Pos-Duplikatpruefung.
-  DataModule2.tblPersonen6.IndexName := 'vat';         //0060F128
-  DataModule2.tblPersonen6.First;                      //0060F135
-  if (vatersVater > 0) and DataModule2.tblPersonen6.FindKey([vatersVater]) then //0060F15B
-  begin
-    while DataModule2.tblPersonen6Vater.AsInteger = vatersVater do //0060F261
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> vaterNummer then //0060F17D
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //0060F199
-        if textPuffer = 'M' then
-          vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*' //0060F1D5 (@LStrCatN 3)
-        else if textPuffer = 'W' then
-          mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F22E (@LStrCatN 3)
-      end;
-      DataModule2.tblPersonen6.Next;                   //0060F23B
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                   //0060F24F
-    end;
-  end;
-  //0060F267-0060F44C: Index 'mut' ueber vatersMutter - analog ueber
-  //die Mutter der Startperson. Hier prueft das Original vor dem
-  //Anhaengen, ob 'zahl6(Nummer)+*' schon in der Kette steht
-  //(@LStrPos 0060F330/0060F3DC); asymmetrischer Quirk.
-  DataModule2.tblPersonen6.IndexName := 'mut';         //0060F274
-  DataModule2.tblPersonen6.First;                      //0060F281
-  if (vatersMutter > 0) and DataModule2.tblPersonen6.FindKey([vatersMutter]) then //0060F2A7
-  begin
-    while DataModule2.tblPersonen6Mutter.AsInteger = vatersMutter do //0060F436
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> vaterNummer then //0060F2C9
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //0060F2EB
-        if textPuffer = 'M' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F326 (@LStrCat)
-          if Pos(suchSchluessel, vaterKette) = 0 then          //0060F330 (@LStrPos)
-            vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F36B
-        end
-        else if textPuffer = 'W' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F3CE
-          if Pos(suchSchluessel, mutterKette) = 0 then          //0060F3DC
-            mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F413
-        end;
-      end;
-      DataModule2.tblPersonen6.Next;                   //0060F420
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                   //0060F434
-    end;
-  end;
-  //0060F44C-0060F637: Index 'vat' ueber muttersVater - die Eltern des
-  //Vaters der Mutter der Startperson. Nummer = mutterNummer wird
-  //ausgelassen, mit Pos-Duplikatpruefung wie im vorigen Durchlauf.
-  DataModule2.tblPersonen6.IndexName := 'vat';         //0060F459
-  DataModule2.tblPersonen6.First;                      //0060F466
-  if (muttersVater > 0) and DataModule2.tblPersonen6.FindKey([muttersVater]) then //0060F48C
-  begin
-    while DataModule2.tblPersonen6Vater.AsInteger = muttersVater do //0060F621
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> mutterNummer then //0060F4AE
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //0060F4D3
-        if textPuffer = 'M' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F50D
-          if Pos(suchSchluessel, vaterKette) = 0 then          //0060F51B
-            vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F556
-        end
-        else if textPuffer = 'W' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F5B9
-          if Pos(suchSchluessel, mutterKette) = 0 then          //0060F5C7
-            mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F5FE
-        end;
-      end;
-      DataModule2.tblPersonen6.Next;                   //0060F60B
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                   //0060F61F
-    end;
-  end;
-  //0060F637-0060F822: Index 'mut' ueber muttersMutter - dasselbe fuer
-  //die Eltern der Mutter der Startperson.
-  DataModule2.tblPersonen6.IndexName := 'mut';         //0060F644
-  DataModule2.tblPersonen6.First;                      //0060F651
-  if (muttersMutter > 0) and DataModule2.tblPersonen6.FindKey([muttersMutter]) then //0060F677
-  begin
-    while DataModule2.tblPersonen6Mutter.AsInteger = muttersMutter do //0060F80C
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> mutterNummer then //0060F699
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //0060F6BE
-        if textPuffer = 'M' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F6F8
-          if Pos(suchSchluessel, vaterKette) = 0 then          //0060F706
-            vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F741
-        end
-        else if textPuffer = 'W' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F7A4
-          if Pos(suchSchluessel, mutterKette) = 0 then          //0060F7B2
-            mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0060F7E9
-        end;
-      end;
-      DataModule2.tblPersonen6.Next;                   //0060F7F6
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                   //0060F80A
-    end;
+  elterngeschwister := TElterngeschwisterModel.Create;
+  try
+    DataModule2.LeseElterngeschwister(vaterNummer, mutterNummer, elterngeschwister);
+    vaterKette := elterngeschwister.Maenner;
+    mutterKette := elterngeschwister.Frauen;
+  finally
+    elterngeschwister.Free;
   end;
   //0060F822-0060F82C: Index zuruecksetzen und die Startperson
   //([ebp-8]) erneut suchen.
@@ -4282,10 +4147,9 @@ end;
 procedure TForm1.Basen1Click(Sender: TObject);
 var
   startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
-  vatersVater, vatersMutter: Integer;         //[ebp-28]/[-2C] Eltern des Vaters
-  muttersVater, muttersMutter: Integer;         //[ebp-30]/[-34] Eltern der Mutter
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
-  textPuffer, suchSchluessel: AnsiString;           //[ebp-48]/[-88] Temp-Strings
+  suchSchluessel: AnsiString;
+  elterngeschwister: TElterngeschwisterModel;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
   buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
@@ -4307,7 +4171,6 @@ begin
   mutterNummer := DataModule2.tblPersonenMutter.AsInteger;//[ebp-1C]
   vaterKette := '';                                  //006118A4
   mutterKette := '';                                  //006118AC
-  textPuffer := '';                                     //006118B4
   BearbeitenFrame.VerwerfeListenSprungdaten;
   //006118BC-0061193A: alle vorhandenen Zeilen und die ersten
   //fuenf Spalten von StringGrid5 leeren.
@@ -4320,148 +4183,13 @@ begin
     BearbeitenFrame.grdListe.Cells[4, zeile] := '';              //0061192F
   end;
   BearbeitenFrame.grdListe.RowCount := 2;                      //00611945
-  //0061194A-00611952: Table9 oeffnen.
-  DataModule2.tblPersonen6.Open;
-  vatersVater := 0;
-  vatersMutter := 0;
-  muttersVater := 0;
-  muttersMutter := 0;
-  //00611957-006119B2: Vater-Nummer in Table9 nachschlagen und
-  //dessen eigene Eltern (878/87C) merken.
-  if vaterNummer > 0 then
-  begin
-    DataModule2.tblPersonen6.IndexName := '';           //00611967
-    DataModule2.tblPersonen6.First;                     //00611974
-    if DataModule2.tblPersonen6.FindKey([vaterNummer]) then //00611990
-    begin
-      vatersVater := DataModule2.tblPersonen6Vater.AsInteger;
-      vatersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
-    end;
-  end;
-  //006119B5-00611A10: dasselbe fuer die Mutter-Nummer -> [ebp-30]/[-34].
-  if mutterNummer > 0 then
-  begin
-    DataModule2.tblPersonen6.IndexName := '';           //006119C5
-    DataModule2.tblPersonen6.First;                     //006119D2
-    if DataModule2.tblPersonen6.FindKey([mutterNummer]) then //006119EE
-    begin
-      muttersVater := DataModule2.tblPersonen6Vater.AsInteger;
-      muttersMutter := DataModule2.tblPersonen6Mutter.AsInteger;
-    end;
-  end;
-  //00611A13-00611B5F: Index 'vat' - alle Saetze suchen, deren
-  //Vater vatersVater ist. Die Nummern der Maenner kommen mit '*' an
-  //vaterKette (vaterKette = ... + zahl6(Nummer) + '*'), die der Frauen
-  //an mutterKette. Die Startperson selbst (vaterNummer) wird ausgelassen.
-  DataModule2.tblPersonen6.IndexName := 'vat';          //00611A20
-  DataModule2.tblPersonen6.First;                       //00611A2D
-  if (vatersVater > 0) and DataModule2.tblPersonen6.FindKey([vatersVater]) then //00611A53
-  begin
-    while DataModule2.tblPersonen6Vater.AsInteger = vatersVater do //00611B49
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> vaterNummer then //00611A75
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //00611A91
-        if textPuffer = 'M' then
-          vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*' //00611ACD (@LStrCatN 3)
-        else if textPuffer = 'W' then
-          mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611B26 (@LStrCatN 3)
-      end;
-      DataModule2.tblPersonen6.Next;                    //00611B33
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                    //00611B47
-    end;
-  end;
-  //00611B5F-00611D44: Index 'mut' - analog ueber die Mutter der
-  //Startperson. Hier prueft das Original vor dem Anhaengen, ob
-  //'zahl6(Nummer)+*' schon in der jeweiligen Kette steht
-  //(@LStrPos 00611C28/00611CD4); der erste Durchlauf oben tut
-  //das nicht (asymmetrischer Quirk).
-  DataModule2.tblPersonen6.IndexName := 'mut';          //00611B6C
-  DataModule2.tblPersonen6.First;                       //00611B79
-  if (vatersMutter > 0) and DataModule2.tblPersonen6.FindKey([vatersMutter]) then //00611B9F
-  begin
-    while DataModule2.tblPersonen6Mutter.AsInteger = vatersMutter do //00611D2E
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> vaterNummer then //00611BC1
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //00611BE3
-        if textPuffer = 'M' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611C1A (@LStrCat)
-          if Pos(suchSchluessel, vaterKette) = 0 then             //00611C28 (@LStrPos)
-            vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611C63
-        end
-        else if textPuffer = 'W' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611CC6
-          if Pos(suchSchluessel, mutterKette) = 0 then             //00611CD4
-            mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611D0B
-        end;
-      end;
-      DataModule2.tblPersonen6.Next;                    //00611D18
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                    //00611D2C
-    end;
-  end;
-  //00611D44-00611F2F: Index 'vat' ueber muttersVater (=[ebp-30]) -
-  //die Eltern des Vaters der Startperson. Nummer = mutterNummer
-  //wird ausgelassen, alle anderen Eintraege mit Pos-Duplikatpruefung.
-  DataModule2.tblPersonen6.IndexName := 'vat';          //00611D51
-  DataModule2.tblPersonen6.First;                       //00611D5E
-  if (muttersVater > 0) and DataModule2.tblPersonen6.FindKey([muttersVater]) then //00611D84
-  begin
-    while DataModule2.tblPersonen6Vater.AsInteger = muttersVater do //00611F19
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> mutterNummer then //00611DA6
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //00611DCB
-        if textPuffer = 'M' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611E05
-          if Pos(suchSchluessel, vaterKette) = 0 then             //00611E13
-            vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611E4E
-        end
-        else if textPuffer = 'W' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611EB1
-          if Pos(suchSchluessel, mutterKette) = 0 then             //00611EBF
-            mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611EF6
-        end;
-      end;
-      DataModule2.tblPersonen6.Next;                    //00611EF3
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                    //00611F17
-    end;
-  end;
-  //00611F2F-0061211A: Index 'mut' ueber muttersMutter (=[ebp-34]) -
-  //dasselbe fuer die Eltern der Mutter der Startperson.
-  DataModule2.tblPersonen6.IndexName := 'mut';          //00611F3C
-  DataModule2.tblPersonen6.First;                       //00611F49
-  if (muttersMutter > 0) and DataModule2.tblPersonen6.FindKey([muttersMutter]) then //00611F6F
-  begin
-    while DataModule2.tblPersonen6Mutter.AsInteger = muttersMutter do //00612104
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> mutterNummer then //00611F91
-      begin
-        textPuffer := UpperCase(DataModule2.tblPersonen6Geschlecht.AsString); //00611FB6
-        if textPuffer = 'M' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00611FF0
-          if Pos(suchSchluessel, vaterKette) = 0 then             //00611FFE
-            vaterKette := vaterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00612039
-        end
-        else if textPuffer = 'W' then
-        begin
-          suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0061209C
-          if Pos(suchSchluessel, mutterKette) = 0 then             //006120AA
-            mutterKette := mutterKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //006120E1
-        end;
-      end;
-      DataModule2.tblPersonen6.Next;                    //006120EE
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                    //00612102
-    end;
+  elterngeschwister := TElterngeschwisterModel.Create;
+  try
+    DataModule2.LeseElterngeschwister(vaterNummer, mutterNummer, elterngeschwister);
+    vaterKette := elterngeschwister.Maenner;
+    mutterKette := elterngeschwister.Frauen;
+  finally
+    elterngeschwister.Free;
   end;
   //0061211A-00612152: Index zuruecksetzen und die Startperson
   //(ihre Nummer steht noch in [ebp-8]) erneut suchen.

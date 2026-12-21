@@ -916,6 +916,8 @@ type
     function LesePlausibilitaetsElternteil(AVater: Boolean):
       TPlausibilitaetsElternteil;
     function LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
+    procedure LeseElterngeschwister(AVater, AMutter: Integer;
+      ASammlung: TElterngeschwisterModel);
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2205,6 +2207,56 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.LeseElterngeschwister(AVater, AMutter: Integer;
+  ASammlung: TElterngeschwisterModel);
+var
+  VatersVater, VatersMutter, MuttersVater, MuttersMutter: Integer;
+
+  procedure LeseEltern(ANummer: Integer; out AElternVater, AElternMutter: Integer);
+  begin
+    AElternVater := 0;
+    AElternMutter := 0;
+    if ANummer <= 0 then Exit;
+    tblPersonen6.IndexName := '';
+    tblPersonen6.First;
+    if tblPersonen6.FindKey([ANummer]) then
+    begin
+      AElternVater := tblPersonen6Vater.AsInteger;
+      AElternMutter := tblPersonen6Mutter.AsInteger;
+    end;
+  end;
+
+  procedure LeseKinder(AElternteil, AAusgeschlossen: Integer;
+    AVaterIndex, ADuplikatePruefen: Boolean);
+  begin
+    if AVaterIndex then
+      tblPersonen6.IndexName := 'vat'
+    else
+      tblPersonen6.IndexName := 'mut';
+    tblPersonen6.First;
+    if (AElternteil <= 0) or not tblPersonen6.FindKey([AElternteil]) then Exit;
+    while not tblPersonen6.Eof do
+    begin
+      if AVaterIndex then
+      begin
+        if tblPersonen6Vater.AsInteger <> AElternteil then Break;
+      end
+      else if tblPersonen6Mutter.AsInteger <> AElternteil then Break;
+      ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, AAusgeschlossen,
+        tblPersonen6Geschlecht.AsString, ADuplikatePruefen);
+      tblPersonen6.Next;
+    end;
+  end;
+begin
+  tblPersonen6.Open;
+  LeseEltern(AVater, VatersVater, VatersMutter);
+  LeseEltern(AMutter, MuttersVater, MuttersMutter);
+  LeseKinder(VatersVater, AVater, True, False);
+  LeseKinder(VatersMutter, AVater, False, True);
+  LeseKinder(MuttersVater, AMutter, True, True);
+  LeseKinder(MuttersMutter, AMutter, False, True);
 end;
 
 function TDataModule2.LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
