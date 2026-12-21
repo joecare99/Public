@@ -941,6 +941,8 @@ type
     function LeseGedcomExportOrt: TGedcomExportOrt;
     function LeseGedcomVorfahrenLaufnummer: Integer;
     function LeseGedcomExportPaar: TGedcomExportPaar;
+    procedure DurchlaufeGedcomFamilienverweise(
+      AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -1163,7 +1165,8 @@ var
 implementation
 
 uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
-  AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell;
+  AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
+  AHNOSBKopie;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -7213,6 +7216,80 @@ begin
   Result.Vater := tblPaareFv.AsString;
   Result.Mutter := tblPaareFm.AsString;
   Result.Kinder := tblPaareFk.AsString;
+end;
+
+procedure TDataModule2.DurchlaufeGedcomFamilienverweise(
+  AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
+var
+  Nummer, AndererElternteil: AnsiString;
+begin
+  tblEhen.First;
+  if UCaseOSB(tblPersonenGeschlecht.AsString) = 'M' then
+  begin
+    tblPaare.IndexName := 'v';
+    tblPaare.First;
+    Nummer := Zahl6(tblPersonenNummer.AsInteger);
+    if tblPaare.FindKey([Nummer]) then
+      while tblPaareFv.AsString = Nummer do
+      begin
+        AEmpfaenger(False, tblPaareFn.AsString);
+        tblPaare.Next;
+        if tblPaare.Eof then Break;
+      end;
+  end
+  else if UCaseOSB(tblPersonenGeschlecht.AsString) = 'W' then
+  begin
+    tblPaare.IndexName := 'm';
+    tblPaare.First;
+    Nummer := Zahl6(tblPersonenNummer.AsInteger);
+    if tblPaare.FindKey([Nummer]) then
+      while tblPaareFm.AsString = Nummer do
+      begin
+        AEmpfaenger(False, tblPaareFn.AsString);
+        tblPaare.Next;
+        if tblPaare.Eof then Break;
+      end;
+  end;
+  if tblPersonenVater.AsInteger > 0 then
+  begin
+    tblPaare.IndexName := 'v';
+    tblPaare.First;
+    Nummer := Zahl6(tblPersonenVater.AsInteger);
+    if tblPaare.FindKey([Nummer]) then
+    begin
+      AndererElternteil := Zahl6(tblPersonenMutter.AsInteger);
+      while tblPaareFv.AsString = Nummer do
+      begin
+        if tblPaareFm.AsString = AndererElternteil then
+        begin
+          AEmpfaenger(True, tblPaareFn.AsString);
+          Break;
+        end;
+        tblPaare.Next;
+        if tblPaare.Eof then Break;
+      end;
+    end;
+  end;
+  if tblPersonenMutter.AsInteger > 0 then
+  begin
+    tblPaare.IndexName := 'm';
+    tblPaare.First;
+    Nummer := Zahl6(tblPersonenMutter.AsInteger);
+    if tblPaare.FindKey([Nummer]) then
+    begin
+      AndererElternteil := Zahl6(tblPersonenVater.AsInteger);
+      while tblPaareFm.AsString = Nummer do
+      begin
+        if tblPaareFv.AsString = AndererElternteil then
+        begin
+          AEmpfaenger(True, tblPaareFn.AsString);
+          Break;
+        end;
+        tblPaare.Next;
+        if tblPaare.Eof then Break;
+      end;
+    end;
+  end;
 end;
 
 function TDataModule2.HatGedcomPersonKommentar: Boolean;

@@ -26,6 +26,9 @@ type
     Nummer, Vater, Mutter, Kinder: AnsiString;
   end;
 
+  TGedcomFamilienverweisEmpfaenger = procedure(AKind: Boolean;
+    const ANummer: AnsiString) of object;
+
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
 

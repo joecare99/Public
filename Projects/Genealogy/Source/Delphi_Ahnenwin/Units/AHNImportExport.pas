@@ -2758,7 +2758,7 @@ var
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
   dead3: AnsiString;            {005A8E4C [ebp-34] toter String (einziges Vorkommen := '')}
-  st4: AnsiString;
+  FamilienverweisSchreiber: TGedcomFamilienverweisSchreiber;
   zeile: AnsiString;                {005A7FFE [ebp-214] '1 DATE '-Zeile}
   anzahl: Integer;                 {005A891C [ebp-10] Table1.RecordCount}
   nummerRettung: Integer;                 {005A892C [ebp-20] Start-Record (Table1Nummer)}
@@ -3034,87 +3034,11 @@ begin
       SchreibeGedcomKommentar(f, Form1.BearbeitenFrame.memKommentar.Lines,
         notizMerker, anzahl, gIntWert35 = 1, False);
     end;
-    {FAMS/FAMC: Paar-Scan ueber Table32 [2B8] (Familienindex 'v'=[2C4]
-      / 'm'=[2C8], Nummer-Feld Fn [2D0]); edi wird als reiner Scratch
-      behandelt: Vatersnummer inline als Table1Vater [538] utteredert}
-    DataModule2.tblEhen.First;                              //005AB801..80E TDataSet.First
-    if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then //005AB815..B849 jne->B9A5 Upper [ebp-828]
-      {AB83F cmp 'M'; AB844 LStrCmp; AB849 jne->B9A5 }
-    begin
-      DataModule2.tblPaare.IndexName := 'v';                //005AB86E..B87B 'v'=5AFA04
-      DataModule2.tblPaare.First;                           //005AB880..888 TDataSet.First
-      zeile := Zahl6(DataModule2.tblPersonenNummer.AsInteger); //005AB88D..8A5
-      if DataModule2.tblPaare.FindKey([zeile]) then             //005AB8B8..8CF je->ABB29
-      begin
-        {Kette ueber Fv == eigene Nummer -> '1 FAMS @F' mit Fn}
-        while DataModule2.tblPaareFv.AsString = zeile do       //005AB8D5 jmp->B95C (Entry) //005AB95C..B99A je->B8DA //005AB9A0 jmp->BB29
-        begin
-          WriteLn(f, '1 FAMS @F' +                          //005AB8DA..935 CatN3
-            IntToStr(StrToInt(DataModule2.tblPaareFn.AsString)) + '@'); // AB8DF..90E
-          DataModule2.tblPaare.Next;                        //005AB93A..942
-          if DataModule2.tblPaare.Eof then Break;           //005AB947..956 jne->ABB29
-        end;
-      end;
-    end
-    else if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then //005AB9A5..B9D9 jne->BB29 Upper
-      {AB9C9 cmp 'W'; AB9D4 LStrCmp; AB9D9 jne->BB29 }
-    begin
-      DataModule2.tblPaare.IndexName := 'm';                //005AB9FE..BA0B 'm'=5AF7C4
-      DataModule2.tblPaare.First;                           //005ABA10..BA18
-      zeile := Zahl6(DataModule2.tblPersonenNummer.AsInteger); //005ABA1D..ABA3B
-      if DataModule2.tblPaare.FindKey([zeile]) then             //005ABA48..BA5F je->ABB29
-      begin
-        while DataModule2.tblPaareFm.AsString = zeile do       //005ABA65 jmp->BAE5 (Entry) //005ABAE5..BB23 je->BA67
-        begin
-          WriteLn(f, '1 FAMS @F' +                          //005ABA67..AC2 CatN3
-            IntToStr(StrToInt(DataModule2.tblPaareFn.AsString)) + '@'); // ABA72..ABA9E
-          DataModule2.tblPaare.Next;                        //005ABAC7..ACF
-          if DataModule2.tblPaare.Eof then Break;           //005ABAD4..AE3 jne->ABB29
-        end;
-      end;
-    end;
-    {paarweise Achsen pruefen: Vaters-Kette (FAMC) wenn Table1Vater > 0}
-    if DataModule2.tblPersonenVater.AsInteger > 0 then          //005ABB29..BB2B jle->BC77
-    begin
-      DataModule2.tblPaare.IndexName := 'v';                //005ABB31..BB3E
-      DataModule2.tblPaare.First;                           //005ABB43..BB4B
-      zeile := Zahl6(DataModule2.tblPersonenVater.AsInteger); //005ABB50..ABB5D (edi = Cache Table1Vater)
-      if DataModule2.tblPaare.FindKey([zeile]) then             //005ABB70..BB87 je->BDBC //005ABB8D jmp->BC39
-      begin
-        st4 := Zahl6(DataModule2.tblPersonenMutter.AsInteger); //005ABB92 Vorbereitung; [ebp-40] = Cache Table1Mutter (invariabel)
-        while DataModule2.tblPaareFv.AsString = zeile do        //005ABC39..BC6C je->BB92 //005ABC72 jmp->BDBC (Entry 005ABB8D jmp->BC39)
-        begin
-          if DataModule2.tblPaareFm.AsString = st4 then     //005ABB92..BBC6 jne->BC17
-          begin
-            WriteLn(f, '1 FAMC @F' +                       //005ABBC8..BC12 CatN3
-              IntToStr(StrToInt(DataModule2.tblPaareFn.AsString)) + '@');
-            Break;                                          //005ABC12 jmp->BDBC
-          end;
-          DataModule2.tblPaare.Next;                        //005ABC17..BC1F
-          if DataModule2.tblPaare.Eof then Break;           //005ABC24..BC33 jne->BDBC
-        end;
-      end;
-    end;
-    if DataModule2.tblPersonenMutter.AsInteger > 0 then         //005ABC77..BC7B jle->ABDBC
-    begin
-      DataModule2.tblPaare.IndexName := 'm';                //005ABC81..BC8E
-      DataModule2.tblPaare.First;                           //005ABC93..BC9B
-      zeile := Zahl6(DataModule2.tblPersonenMutter.AsInteger); //005ABCA0..BCAE (eax = [ebp-40] Cache Mutter)
-      if DataModule2.tblPaare.FindKey([zeile]) then             //005ABCC1..BCD8 je->BDBC //005ABCDE jmp->BD82 (Entry)
-      begin
-        st4 := Zahl6(DataModule2.tblPersonenVater.AsInteger); //005ABCE3 Vorbereitung; edi = Cache Table1Vater (invariabel)
-        while DataModule2.tblPaareFm.AsString = zeile do        //005ABD82..BDB6 je->BCE3 / BDBC (Fallthrough)
-        begin
-          if DataModule2.tblPaareFv.AsString = st4 then     //005ABCE3..BD16 jne->BD64
-          begin
-            WriteLn(f, '1 FAMC @F' +                       //005ABD18..BD62 CatN3
-              IntToStr(StrToInt(DataModule2.tblPaareFn.AsString)) + '@');
-            Break;                                          //005ABD62 jmp->BDBC
-          end;
-          DataModule2.tblPaare.Next;                        //005ABD64..BD6C
-          if DataModule2.tblPaare.Eof then Break;           //005ABD71..BD80 jne->BDBC
-        end;
-      end;
+    FamilienverweisSchreiber := TGedcomFamilienverweisSchreiber.Create(f);
+    try
+      DataModule2.DurchlaufeGedcomFamilienverweise(FamilienverweisSchreiber.Schreibe);
+    finally
+      FamilienverweisSchreiber.Free;
     end;
     personenZaehler := personenZaehler + 1;                               {005ABDBC inc [ebp-8]: personenZaehler-Slot-
                                                     Wiederverwendung als Schleifenzaehler}

@@ -8,6 +8,14 @@ type
   TGedcomAbsender = record
     Name, Vorname, PLZ, Ort, Telefon, Email: AnsiString;
   end;
+  PGedcomExportDatei = ^TextFile;
+  TGedcomFamilienverweisSchreiber = class
+  private
+    FDatei: PGedcomExportDatei;
+  public
+    constructor Create(var ADatei: TextFile);
+    procedure Schreibe(AKind: Boolean; const ANummer: AnsiString);
+  end;
 
 procedure SchreibeGedcomAbsender(var ADatei: TextFile;
   const AAbsender: TGedcomAbsender; AUtf8: Boolean);
@@ -41,6 +49,21 @@ procedure SchreibeGedcomPaarFamilienkopf(var ADatei: TextFile;
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+constructor TGedcomFamilienverweisSchreiber.Create(var ADatei: TextFile);
+begin
+  inherited Create;
+  FDatei := @ADatei;
+end;
+
+procedure TGedcomFamilienverweisSchreiber.Schreibe(AKind: Boolean;
+  const ANummer: AnsiString);
+begin
+  if AKind then
+    WriteLn(FDatei^, IEGedcomFamilieAlsKind + IntToStr(StrToInt(ANummer)) + '@')
+  else
+    WriteLn(FDatei^, IEGedcomFamilieAlsPartner + IntToStr(StrToInt(ANummer)) + '@');
+end;
 
 procedure SchreibeGedcomVorfahrenFamilienkopf(var ADatei: TextFile;
   const AEintrag: AnsiString);

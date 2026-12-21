@@ -62,7 +62,7 @@ uses
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
   AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
-  AHNOFBLebenslinienVM, AHNGedcomExportModell;
+  AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -374,6 +374,42 @@ var
     CheckEquals(ANummer, string(ExportPaar.Nummer));
   end;
 
+  procedure PruefeFamilienverweise(ANummer: Integer; const AErwartet: string);
+  var
+    DateiPuffer: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Zeilen: TStringList;
+    Schreiber: TGedcomFamilienverweisSchreiber;
+  begin
+    TestDaten.tblPersonen.IndexName := '';
+    Check(TestDaten.tblPersonen.FindKey([ANummer]));
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        Schreiber := TGedcomFamilienverweisSchreiber.Create(Datei);
+        try
+          TestDaten.DurchlaufeGedcomFamilienverweise(Schreiber.Schreibe);
+        finally
+          Schreiber.Free;
+        end;
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen := TStringList.Create;
+      try
+        Zeilen.LoadFromFile(DateiPuffer);
+        CheckEquals(AErwartet, Zeilen.Text);
+      finally
+        Zeilen.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+  end;
+
 begin
   Ordner := NeuerGoldenOrdner(ExtractFilePath(
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'gedcompaar_');
@@ -406,6 +442,11 @@ begin
     PruefePaar('000011', '000012', '000013*000016*', '1');
     PruefePaar('000000', '000014', '000015*000017*', '2');
     PruefePaar('000018', '000000', '000019*', '3');
+    PruefeFamilienverweise(11, '1 FAMS @F1@'#13#10);
+    PruefeFamilienverweise(12, '1 FAMS @F1@'#13#10);
+    PruefeFamilienverweise(13, '1 FAMC @F1@'#13#10'1 FAMC @F1@'#13#10);
+    PruefeFamilienverweise(14, '1 FAMS @F2@'#13#10);
+    PruefeFamilienverweise(15, '1 FAMC @F2@'#13#10);
     CheckEquals('000016*000001#000017*000002#000019*000003#',
       string(AdoptionsVerweise));
     CheckEquals('11*12*13*14*15*', Fortschritt.Nummern);

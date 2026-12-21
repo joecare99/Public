@@ -2143,6 +2143,9 @@ eintraege werden beibehalten.
 Die Familienkoepfe werden ebenfalls dort geschrieben; der Gesamtexport
 uebernimmt die Paarfelder aus einem Datenmodul-Snapshot, waehrend der
 Vorfahrenexport seine kodierten Paarlisten weiter unveraendert verwendet.
+Die Paarindizes fuer Partner- und Elternverweise des Gesamtexports durchlaeuft
+das Datenmodul; ein Schreiber-Callback gibt jeden Treffer unmittelbar aus.
+Reihenfolge und doppelte FAMC-Zeilen bei zwei bekannten Eltern bleiben erhalten.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im
