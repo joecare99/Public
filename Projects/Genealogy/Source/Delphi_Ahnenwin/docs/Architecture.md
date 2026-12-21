@@ -124,6 +124,8 @@ Fachmodel zusammenfuehren; das Anzeige-ViewModel liefert Rasterzeilen und
 Beziehungsmerkmale, das Hauptfenster aktualisiert die Controls.
 Der Textdatei-Export von Namen-, Orts-, Berufs-, Quellen- und Hofnamenlisten
 liegt in `AHNListenText`; Auswahl und Speicherdialog bleiben im Hauptfenster.
+Auch die Ausgabe der tabulatorgetrennten Suchergebniszeilen nutzt den Dienst;
+das Formular liest weiterhin die sichtbaren Rasterzellen.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

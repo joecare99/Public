@@ -105,6 +105,12 @@ begin
       Dateiinhalt);
     SchreibeListenText(Dateiname, 'Leer', nil);
     CheckEquals('Leer'#13#10' '#13#10, Dateiinhalt);
+    Eingabe.Clear;
+    Eingabe.Add('1'#9'Muster'#9'Anna'#9#9'1900');
+    Eingabe.Add(#9#9#9#9);
+    SchreibeSuchergebnisText(Dateiname, Eingabe);
+    CheckEquals('1'#9'Muster'#9'Anna'#9#9'1900'#13#10#9#9#9#9#13#10,
+      Dateiinhalt);
     Fehler := False;
     try
       SchreibeListenText(string(Dateiname) + '\unmoeglich.txt', 'Fehler', Eingabe);

@@ -2774,7 +2774,7 @@ end;
 
 procedure TForm1.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
-  f: TextFile;
+  Zeilen: TStringList;
   i: Integer;
 begin
   //0060C3A8: Rechtsklick - Suchergebnisse der StringGrid5 in Textdatei
@@ -2790,15 +2790,15 @@ begin
       begin
         if Trim(dlgWert1.FileName) <> '' then
         begin
-          AssignFile(f, dlgWert1.FileName);
-          Rewrite(f);
-          if IOResult = 0 then
-          begin
+          Zeilen := TStringList.Create;
+          try
             for i := 0 to BearbeitenFrame.grdListe.RowCount - 1 do
-              WriteLn(f, BearbeitenFrame.grdListe.Cells[0, i] + #9 +
+              Zeilen.Add(BearbeitenFrame.grdListe.Cells[0, i] + #9 +
                 BearbeitenFrame.grdListe.Cells[1, i] + #9 + BearbeitenFrame.grdListe.Cells[2, i] + #9 +
                 BearbeitenFrame.grdListe.Cells[3, i] + #9 + BearbeitenFrame.grdListe.Cells[4, i]);
-            CloseFile(f);
+            SchreibeSuchergebnisText(dlgWert1.FileName, Zeilen);
+          finally
+            Zeilen.Free;
           end;
         end;
       end;
