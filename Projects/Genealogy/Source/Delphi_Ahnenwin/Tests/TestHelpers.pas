@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, Windows, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
-  AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
+  AHNAdressenExport, AHNAdressenVertrag, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
   AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
   AHNOFBFilterModell, AHNOFBArbeitsmodell;
 

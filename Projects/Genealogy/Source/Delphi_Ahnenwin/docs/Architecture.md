@@ -5,6 +5,8 @@
 Die Optionsfelder des Mehrfacheintraege-Scans und der GEDCOM-Personenkommentar
 werden ueber die vorhandenen persistenten Felder derselben Personentabelle
 gelesen; die Auswahl zwischen zwei identischen Kommentarzugriffen ist entfallen.
+Adressdaten und Rueckrufe stehen im unabhaengigen `AHNAdressenVertrag`;
+Datenmodul und Exportformatierer verwenden diesen Vertrag jeweils direkt.
 
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in

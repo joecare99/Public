@@ -16,7 +16,7 @@ uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
-  AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
+  AHNFamilienblattHTML, AHNAdressenVertrag, AHNOFBLebenslinien,
   AHNGedcomExportModell, AHNOFBFilterModell, AHNOFBArbeitsmodell;
 
 type

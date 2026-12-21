@@ -2,13 +2,9 @@ unit AHNAdressenExport;
 
 interface
 
-type
-  TAdressenExportPerson = record
-    Geschlecht, Vornamen, Name, Adresse1, Adresse2, PLZ, Ort, Zusatz: AnsiString;
-  end;
+uses AHNAdressenVertrag;
 
-  TAdressenExportEmpfaenger = procedure(const APerson: TAdressenExportPerson) of object;
-  TAdressenExportFortschritt = procedure(ASatz: Integer) of object;
+type
   PAdressenExportDatei = ^TextFile;
 
   TAdressenExportSchreiber = class
