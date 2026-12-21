@@ -93,6 +93,7 @@ type
   end;
   TPlausibilitaetszeileEmpfaenger = function(ANummer: Integer;
     const AText: string): Integer of object;
+  TPlausibilitaetsFortschritt = procedure(ABearbeitet, AGesamt: Integer) of object;
   TPlausibilitaetsModel = class
   public
     class procedure PruefeGrunddaten(ANummer: Integer;

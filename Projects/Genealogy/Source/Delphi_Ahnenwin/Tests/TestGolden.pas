@@ -84,8 +84,9 @@ type
   end;
   TPlausibilitaetsErgebnis = class
     Meldungen: string;
-    Anzahl: Integer;
+    Anzahl, Bearbeitet, Gesamt: Integer;
     function Melden(ANummer: Integer; const AText: string): Integer;
+    procedure Fortschritt(ABearbeitet, AGesamt: Integer);
   end;
 
   TStartListenWerte = class
@@ -199,6 +200,12 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TPlausibilitaetsErgebnis.Fortschritt(ABearbeitet, AGesamt: Integer);
+begin
+  Bearbeitet := ABearbeitet;
+  Gesamt := AGesamt;
 end;
 
 procedure TStartListenWerte.Hinzufuegen(const AWert: string);
@@ -1948,6 +1955,37 @@ begin
       CheckEquals('', plausErgebnis.Meldungen);
       CheckEquals(Basis + 3, DataModule2.tblPersonenNummer.AsInteger,
         'Fehler vor dem Ruecksprung belaesst den Elterncursor');
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Gebjahr.AsString := 'xxxx';
+      DataModule2.tblPersonen7.Post;
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Name.AsString := 'Nach/Test3';
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen.Refresh;
+      DataModule2.tblPersonen.DisableControls;
+      DataModule2.tblEhen.DisableControls;
+      try
+        DataModule2.BereitePlausibilitaetslaufVor;
+        vorher := DataModule2.tblPersonen.RecordCount;
+        plausErgebnis.Meldungen := '';
+        plausErgebnis.Anzahl := 0;
+        anzahl := 0;
+        DataModule2.PruefeAllePersonen(vorher, anzahl,
+          plausErgebnis.Fortschritt, plausErgebnis.Melden);
+        Check(Pos(IntToStr(Basis + 2) + ':Schreibfehler in Datum o.' +
+          #228 + '.;', plausErgebnis.Meldungen) > 0,
+          'Datumsfehler wird fuer die aktuelle Person gemeldet');
+        Check(Pos(IntToStr(Basis + 3) + ':/ in Name;', plausErgebnis.Meldungen) > 0,
+          'Nach einem Datumsfehler werden weitere Personen geprueft');
+        CheckEquals(vorher, plausErgebnis.Gesamt);
+        CheckEquals(vorher, plausErgebnis.Bearbeitet);
+        Check(DataModule2.tblPersonen.Eof, 'Der Lauf endet nach dem letzten Satz');
+      finally
+        DataModule2.tblPersonen.EnableControls;
+        DataModule2.tblEhen.EnableControls;
+      end;
     finally
       plausErgebnis.Free;
     end;

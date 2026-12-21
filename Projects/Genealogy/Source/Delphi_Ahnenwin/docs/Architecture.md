@@ -105,7 +105,8 @@ neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
 fuer Selbstverweis und Geschlecht von Eltern, den Geschlechtsvergleich der
 Partner, die Lebenszeitvergleiche zwischen Eltern und Kind sowie die Orts-
 und Jahresregeln pro Ehe. Der Datenzugriff behaelt dabei die historischen
-Cursorbewegungen und Fehlergrenzen bei.
+Cursorbewegungen und Fehlergrenzen bei und durchlaeuft die Personen; das
+Hauptfenster zeigt Fortschritt und Ergebniszeilen an.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

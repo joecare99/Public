@@ -58,6 +58,7 @@ type
       const AName, AVornamen: string): Integer;
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
+    procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
     procedure BereiteSicherungsKommentarVor;
     function SicherungsKommentarZeilen: TStrings;
     procedure PruefeAdoptionVorPanelVerlassen(Sender: TObject);
@@ -6167,15 +6168,16 @@ begin
   Result := BearbeitenFrame.FuegePlausibilitaetszeileHinzu(ANummer, AText);
 end;
 
+procedure TForm1.ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
+begin
+  BearbeitenFrame.lblWert18.Caption :=
+    IntToStr(Round(ABearbeitet / AGesamt * 100)) + ' %';
+  BearbeitenFrame.lblWert18.Refresh;
+end;
+
 procedure TForm1.Prfen1Click(Sender: TObject);
 var
-  nr, total, doneCnt, errCnt, curNr, nr2: Integer; //[ebp-8]/[-0C]/[-10]/[-14]/[-18]/[-1C]
-
-  procedure Plausibilitaetszeile(ANummer: Integer; const AText: string;
-    var AAnzahl: Integer);
-  begin
-    AAnzahl := ZeigePlausibilitaetszeile(ANummer, AText);
-  end;
+  nr, total, errCnt: Integer;
 begin
   { (005D9778) Datenpruefung: durchlaeuft alle Personen in Table1 und
     schreibt plausibilisierte Auffaelligkeiten in StringGrid5. Der
@@ -6205,14 +6207,7 @@ begin
     //Tabellen mit ihren Indizes oeffnen.
     errCnt := 0;                                    //005D985D ([ebp-14])
     tabdisab;                                       //005D985D
-    DataModule2.tblEhen2.Open;                       //005D986F
-    DataModule2.tblEhen2.IndexName := 'num';         //005D9886
-    DataModule2.tblPersonen.Open;                        //005D9895
-    DataModule2.tblPersonen.IndexName := '';             //005D98A6
-    DataModule2.tblPersonen.First;                       //005D98B5
-    DataModule2.tblPersonen7.Open;                       //005D98C7
-    DataModule2.tblPersonen7.IndexName := '';            //005D98DB
-    DataModule2.tblPersonen7.First;                      //005D98ED
+    DataModule2.BereitePlausibilitaetslaufVor;
     lab18ein;                                       //005D98F7
     //005D98FC-005D9941: Fortschrittsanzeige zuruecksetzen.
     BearbeitenFrame.lblWert18.Caption := '0 %';                       //005D990C ([Form1+400])
@@ -6220,9 +6215,7 @@ begin
     BearbeitenFrame.lblWert19.Caption := 'Datenpr' + #252 + 'fung            '; //005D9931 ([+404])
     BearbeitenFrame.lblWert19.Refresh;                                //005D9941
     total := DataModule2.tblPersonen.RecordCount;        //005D9958 ([ebp-0C], vtbl+14C)
-    doneCnt := 0;                                   //005D995D ([ebp-10])
-    BearbeitenFrame.lblWert18.Caption := IntToStr(Round(doneCnt / total * 100)) + ' %'; //005D9998
-    BearbeitenFrame.lblWert18.Refresh;                                //005D99A8
+    ZeigePlausibilitaetsfortschritt(0, total);
     try
       //005D99AD-005D9A30: Sanduhr und Kopfzeile 'Plausibilitaet'.
       Screen.Cursor := crHourGlass;                 //005D99C6 (dx=0FFF5)
@@ -6231,71 +6224,8 @@ begin
       BearbeitenFrame.grdListe.Cells[0, 0] := 'Plausibilit' + #228 + 't'; //005D99F5
       BearbeitenFrame.grdListe.Cells[1, 0] := ' ';                //005D9A11
       BearbeitenFrame.grdListe.Cells[1, 1] := ' ';                //005D9A30
-      //005D9A3A-005D9A45: Schleifen-Frame mit except-Klausel
-      //Handler 005DC239 -> @HandleAnyException, Resume 005DC26E.
-      while True do
-      begin
-        // Den Satz sichern, bevor Fortschritt oder Datumspruefung fehlschlagen koennen.
-        curNr := DataModule2.tblPersonenNummer.AsInteger;
-        try
-          //005D9A48-005D9A93: Fortschritt in Prozent auf Label18.
-          Inc(doneCnt);
-          BearbeitenFrame.lblWert18.Caption := IntToStr(Round(doneCnt / total * 100)) + ' %'; //005D9A83
-          BearbeitenFrame.lblWert18.Refresh;                              //005D9A93
-          TPlausibilitaetsModel.PruefeGrunddaten(curNr,
-            DataModule2.LesePlausibilitaetsGrunddaten, errCnt,
-            ZeigePlausibilitaetszeile);
-          TPlausibilitaetsModel.PruefeElternteil(curNr, True,
-            DataModule2.LesePlausibilitaetsElternteil(True), errCnt,
-            ZeigePlausibilitaetszeile);
-          TPlausibilitaetsModel.PruefeElternteil(curNr, False,
-            DataModule2.LesePlausibilitaetsElternteil(False), errCnt,
-            ZeigePlausibilitaetszeile);
-          DataModule2.PruefePlausibilitaetsPartner(curNr, errCnt,
-            ZeigePlausibilitaetszeile);
-          //005DA21C-005DA23E: Table1 wieder auf die Startperson setzen.
-          DataModule2.tblPersonen.FindKey([curNr]);      //005DA23E
-          TPlausibilitaetsModel.PruefeLebensdaten(curNr,
-            DataModule2.LesePlausibilitaetsLebensdaten, errCnt,
-            ZeigePlausibilitaetszeile);
-          //005DA899-005DA8AB: Nummer der Startperson erneut merken;
-          //[ebp-1C] ist die Bezugsnummer aller folgenden Pruefungen.
-          nr2 := DataModule2.tblPersonenNummer.AsInteger;   //005DA8AB
-          DataModule2.PruefeElternLebenszeit(nr2, True, errCnt,
-            ZeigePlausibilitaetszeile);
-          DataModule2.tblPersonen.FindKey([curNr]);
-          nr2 := DataModule2.tblPersonenNummer.AsInteger;
-          DataModule2.PruefeElternLebenszeit(nr2, False, errCnt,
-            ZeigePlausibilitaetszeile);
-          //005DB5A9-005DB611: Table1 auf nr2 zurueck, dann FindKey
-          //in Table10 (0A4) mit der Nummer der Startperson.
-          DataModule2.tblPersonen.FindKey([nr2]);                              //005DB5CB
-          if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then //005DB604
-          begin
-            //005DB616-005DC212: alle Ehen der Startperson durchlaufen.
-            while (not DataModule2.tblEhen2.Eof) and
-                  (DataModule2.tblEhen2Nummer.AsInteger = curNr) do
-            begin
-              TPlausibilitaetsModel.PruefeEhe(nr2,
-                DataModule2.LesePlausibilitaetsEhe, errCnt,
-                ZeigePlausibilitaetszeile);
-              DataModule2.tblEhen2.Next;                                   //005DC1F9
-            end;
-          end;
-        except
-          //005DC23E-005DC26E: jeder StrToInt-Fehler in den
-          //Datumspruefungen wird hier abgefangen und als Zeile
-          //'Schreibfehler in Datum o.ä.' protokolliert.
-          Plausibilitaetszeile(DataModule2.tblPersonenNummer.AsInteger,
-            'Schreibfehler in Datum o.' + #228 + '.', errCnt);             //005DC269
-        end;
-        //005DC273-005DC2CD: Satz wiederherstellen, weiterzaehlen und
-        //die Schleife nur verlassen, wenn Table1 am Ende ist.
-        DataModule2.tblPersonen.FindKey([curNr]);                            //005DC295
-        DataModule2.tblPersonen.Next;                                        //005DC2A4
-        if DataModule2.tblPersonen.Eof then
-          Break;                                                        //005DC2BA
-      end;
+      DataModule2.PruefeAllePersonen(total, errCnt,
+        ZeigePlausibilitaetsfortschritt, ZeigePlausibilitaetszeile);
       //005DC2D3-005DC2F2: Fortschritts-Labels ausblenden.
       BearbeitenFrame.lblWert18.Visible := False;                                         //005DC2E0
       BearbeitenFrame.lblWert19.Visible := False;                                         //005DC2F2

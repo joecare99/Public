@@ -920,6 +920,10 @@ type
       var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure PruefeElternLebenszeit(ANummer: Integer; AVater: Boolean;
       var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+    procedure BereitePlausibilitaetslaufVor;
+    procedure PruefeAllePersonen(AGesamt: Integer; var AAnzahl: Integer;
+      AFortschritt: TPlausibilitaetsFortschritt;
+      AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
@@ -2243,6 +2247,64 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.BereitePlausibilitaetslaufVor;
+begin
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
+  tblPersonen.Open;
+  tblPersonen.IndexName := '';
+  tblPersonen.First;
+  tblPersonen7.Open;
+  tblPersonen7.IndexName := '';
+  tblPersonen7.First;
+end;
+
+procedure TDataModule2.PruefeAllePersonen(AGesamt: Integer; var AAnzahl: Integer;
+  AFortschritt: TPlausibilitaetsFortschritt;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+var
+  Bearbeitet, Aktuell, Bezug: Integer;
+begin
+  Bearbeitet := 0;
+  while True do
+  begin
+    Aktuell := tblPersonenNummer.AsInteger;
+    try
+      Inc(Bearbeitet);
+      AFortschritt(Bearbeitet, AGesamt);
+      TPlausibilitaetsModel.PruefeGrunddaten(Aktuell,
+        LesePlausibilitaetsGrunddaten, AAnzahl, AZeile);
+      TPlausibilitaetsModel.PruefeElternteil(Aktuell, True,
+        LesePlausibilitaetsElternteil(True), AAnzahl, AZeile);
+      TPlausibilitaetsModel.PruefeElternteil(Aktuell, False,
+        LesePlausibilitaetsElternteil(False), AAnzahl, AZeile);
+      PruefePlausibilitaetsPartner(Aktuell, AAnzahl, AZeile);
+      tblPersonen.FindKey([Aktuell]);
+      TPlausibilitaetsModel.PruefeLebensdaten(Aktuell,
+        LesePlausibilitaetsLebensdaten, AAnzahl, AZeile);
+      Bezug := tblPersonenNummer.AsInteger;
+      PruefeElternLebenszeit(Bezug, True, AAnzahl, AZeile);
+      tblPersonen.FindKey([Aktuell]);
+      Bezug := tblPersonenNummer.AsInteger;
+      PruefeElternLebenszeit(Bezug, False, AAnzahl, AZeile);
+      tblPersonen.FindKey([Bezug]);
+      if tblEhen2.FindKey([tblPersonenNummer.AsInteger]) then
+        while (not tblEhen2.Eof) and (tblEhen2Nummer.AsInteger = Aktuell) do
+        begin
+          TPlausibilitaetsModel.PruefeEhe(Bezug,
+            LesePlausibilitaetsEhe, AAnzahl, AZeile);
+          tblEhen2.Next;
+        end;
+    except
+      AAnzahl := AZeile(tblPersonenNummer.AsInteger,
+        'Schreibfehler in Datum o.' + #228 + '.');
+    end;
+    tblPersonen.FindKey([Aktuell]);
+    tblPersonen.Next;
+    if tblPersonen.Eof then Break;
+  end;
 end;
 
 procedure TDataModule2.PruefeElternLebenszeit(ANummer: Integer; AVater: Boolean;
