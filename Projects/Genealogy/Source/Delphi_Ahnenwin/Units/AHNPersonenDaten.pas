@@ -14,6 +14,14 @@ type
     Lebt, Namex, IDNR, Kistat, Hausname, Rufname, Kommentar: string;
   end;
 
+  TPersonenSuchtreffer = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, Stjahr: string;
+  end;
+  TPersonenfeldPruefen = function(const AWert: string): Boolean of object;
+  TPersonenSuchtrefferEmpfaenger =
+    procedure(const ATreffer: TPersonenSuchtreffer) of object;
+
 implementation
 
 end.

@@ -21,6 +21,10 @@ stellt Personendaten und die positionierte Ehefolge bereit und erhaelt fuer
 seine Arbeitstabellenscans eine Filterfunktion.
 Der Registerdienst wertet Eingabezeilen und Trennzeichen aus; das Datenmodul
 stellt nur noch die Schreibschritte fuer die Registertabelle bereit.
+Die Berufsverwaltung liest ihre Liste und Suchtreffer ueber das Datenmodul;
+der Berufsfilter ist separat testbar, und die Trefferansicht erhaelt
+Personendaten statt direkter Feldzugriffe. Der Scan stellt Position und
+Control-Sperre auch bei Fehlern wieder her.
 Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
 das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in

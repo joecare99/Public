@@ -64,7 +64,7 @@ uses
   AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportVertrag, AHNEheDaten,
+  AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings;
@@ -93,6 +93,11 @@ type
     Anzahl: Integer;
     VorEdit: Boolean;
     procedure Melden(AWert: Integer);
+  end;
+
+  TBerufscanFehlerProbe = class
+    function Passt(const AWert: string): Boolean;
+    procedure Empfangen(const ATreffer: TPersonenSuchtreffer);
   end;
   TGedcomFortschrittProbe = class
     Anzahl, LetzteNummer: Integer;
@@ -227,6 +232,16 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
+function TBerufscanFehlerProbe.Passt(const AWert: string): Boolean;
+begin
+  Result := True;
+end;
+
+procedure TBerufscanFehlerProbe.Empfangen(const ATreffer: TPersonenSuchtreffer);
+begin
+  raise Exception.Create('Berufscan-Testfehler');
+end;
+
 procedure TIDFortschritt.Melden(AWert: Integer);
 begin
   Inc(Anzahl);
@@ -333,6 +348,8 @@ var
   EheAnzahl: Integer;
   OFBFilter: TOFBFilter;
   FilterDienst: TOFBFilterDienst;
+  BerufscanProbe: TBerufscanFehlerProbe;
+  BerufscanFehler: Boolean;
   EhePosition, ElternNummer: Integer;
   Raster: TPersonenlistenRaster;
 
@@ -667,6 +684,23 @@ begin
     Person(14, 0, 0, 'W');
     Person(15, 0, 14, 'W');
     Check(TestDaten.tblPersonen.FindKey([11]));
+    BerufscanProbe := TBerufscanFehlerProbe.Create;
+    try
+      BerufscanFehler := False;
+      try
+        TestDaten.ScanneBerufspersonen(BerufscanProbe.Passt,
+          BerufscanProbe.Empfangen);
+      except
+        on E: Exception do BerufscanFehler := E.Message = 'Berufscan-Testfehler';
+      end;
+      Check(BerufscanFehler, 'Fehler des Trefferempfaengers wird weitergegeben');
+      CheckEquals(11, TestDaten.tblPersonenNummer.AsInteger,
+        'Berufscan stellt die Person nach Fehler wieder her');
+      Check(not TestDaten.tblPersonen.ControlsDisabled,
+        'Berufscan gibt die Controls nach Fehler wieder frei');
+    finally
+      BerufscanProbe.Free;
+    end;
     ExportPerson := TestDaten.LeseGedcomExportPerson;
     CheckEquals('Testpate', string(ExportPerson.Taufpaten));
     CheckEquals('Testursache', string(ExportPerson.Todesursache));
@@ -4749,6 +4783,15 @@ begin
       berufDialog.lstBerufe.ItemIndex := 0;
       berufDialog.chkGenau.Checked := True;
       berufDialog.btnSuchenClick(nil);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger,
+        'Berufssuche stellt die aktuelle Person wieder her');
+      Check(not DataModule2.tblPersonen.ControlsDisabled);
+      i := 1;
+      while (i < Form1.BearbeitenFrame.grdListe.RowCount) and
+        (Form1.BearbeitenFrame.grdListe.Cells[0, i] <> IntToStr(Basis + 1)) do
+        Inc(i);
+      Check(i < Form1.BearbeitenFrame.grdListe.RowCount);
+      CheckEquals('* 1890', Form1.BearbeitenFrame.grdListe.Cells[2, i]);
       PruefeSprungzeile(Basis + 1, 'Berufsliste');
     finally
       berufDialog.Free;

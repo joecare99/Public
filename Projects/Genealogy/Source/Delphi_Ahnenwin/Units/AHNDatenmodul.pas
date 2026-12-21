@@ -1083,6 +1083,9 @@ type
     procedure OeffneWeitereStarttabellen;
     procedure OeffneStartNamensliste;
     procedure LeseStartNamensliste(AName: TListenwertEmpfaenger);
+    procedure LeseBerufsliste(AWerte: TStrings);
+    procedure ScanneBerufspersonen(AFilter: TPersonenfeldPruefen;
+      AEmpfaenger: TPersonenSuchtrefferEmpfaenger);
     procedure OeffneStartOrteUndQuellen;
     procedure LeseStartQuellenliste(AQuelle: TListenwertEmpfaenger);
     procedure OeffneStartHofnamen;
@@ -4922,6 +4925,52 @@ begin
   begin
     AName(tblNachnamenName.AsString);
     tblNachnamen.Next;
+  end;
+end;
+
+procedure TDataModule2.LeseBerufsliste(AWerte: TStrings);
+begin
+  tblBerufe.IndexName := DSIndexBeruf;
+  tblBerufe.First;
+  while not tblBerufe.Eof do
+  begin
+    AWerte.Add(tblBerufeOcc.AsString);
+    tblBerufe.Next;
+  end;
+end;
+
+procedure TDataModule2.ScanneBerufspersonen(AFilter: TPersonenfeldPruefen;
+  AEmpfaenger: TPersonenSuchtrefferEmpfaenger);
+var
+  Person: Integer;
+  Treffer: TPersonenSuchtreffer;
+begin
+  Person := tblPersonenNummer.AsInteger;
+  tblPersonen.DisableControls;
+  try
+    tblPersonen.IndexName := DSIndexNameGeburt;
+    tblPersonen.First;
+    while not tblPersonen.Eof do
+    begin
+      if AFilter(tblPersonenBeruf.AsString) then
+      begin
+        Treffer.Nummer := tblPersonenNummer.AsInteger;
+        Treffer.Name := tblPersonenName.AsString;
+        Treffer.Vornamen := tblPersonenVornamen.AsString;
+        Treffer.Gebjahr := tblPersonenGebjahr.AsString;
+        Treffer.Taufjahr := tblPersonenTaufjahr.AsString;
+        Treffer.Stjahr := tblPersonenStjahr.AsString;
+        AEmpfaenger(Treffer);
+      end;
+      tblPersonen.Next;
+    end;
+  finally
+    try
+      tblPersonen.IndexName := '';
+      tblPersonen.FindKey([Person]);
+    finally
+      tblPersonen.EnableControls;
+    end;
   end;
 end;
 

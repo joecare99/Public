@@ -13,10 +13,17 @@ unit AHNBerufsliste;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, Buttons, StdCtrls, Forms, Controls, Grids, DB;
+  SysUtils, Classes, ExtCtrls, Buttons, StdCtrls, Forms, Controls, Grids, DB,
+  AHNPersonenDaten;
 
 type
   TForm36 = class(TForm)
+  private
+    FSuchberuf: string;
+    FSuchzeile: Integer;
+    FGenau: Boolean;
+    function PruefeBeruf(const AWert: string): Boolean;
+    procedure ZeigePerson(const ATreffer: TPersonenSuchtreffer);
   published
     shpTrennlinie: TShape; //2F0
     bbtFertig: TBitBtn; //2F4
@@ -38,7 +45,8 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNBerufUmbenennen, AHNHelpers;
+  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNBerufUmbenennen,
+  AHNBerufsfilter;
 
 {$R ..\Forms\Berufsliste.DFM}
 
@@ -61,13 +69,7 @@ begin
   if lstBerufe.ItemIndex + 1 > 0 then
     gIntListIndex36 := lstBerufe.ItemIndex;
   lstBerufe.Clear;
-  DataModule2.tblBerufe.IndexName := 'ber';
-  DataModule2.tblBerufe.First;
-  while not DataModule2.tblBerufe.Eof do
-  begin
-    lstBerufe.Items.Add(DataModule2.tblBerufeOcc.AsString);
-    DataModule2.tblBerufe.Next;
-  end;
+  DataModule2.LeseBerufsliste(lstBerufe.Items);
   lstBerufe.ItemIndex := gIntListIndex36;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   lstBerufe.SetFocus;
@@ -87,21 +89,38 @@ begin
   ModalResult := mrCancel;
 end;
 
+function TForm36.PruefeBeruf(const AWert: string): Boolean;
+begin
+  Result := BerufPasst(AWert, FSuchberuf, FGenau);
+end;
+
+procedure TForm36.ZeigePerson(const ATreffer: TPersonenSuchtreffer);
+begin
+  Form1.BearbeitenFrame.grdListe.Cells[1, FSuchzeile] := 'Beruf: ' + FSuchberuf;
+  Inc(FSuchzeile);
+  Form1.BearbeitenFrame.grdListe.Visible := True;
+  Form1.BearbeitenFrame.grdListe.RowCount :=
+    Form1.BearbeitenFrame.grdListe.RowCount + 1;
+  Form1.BearbeitenFrame.grdListe.Cells[0, FSuchzeile] := IntToStr(ATreffer.Nummer);
+  Form1.BearbeitenFrame.SetzeListenSprungnummer(FSuchzeile, ATreffer.Nummer);
+  Form1.BearbeitenFrame.grdListe.Cells[1, FSuchzeile] :=
+    ATreffer.Name + ' ' + ATreffer.Vornamen;
+  if Trim(ATreffer.Gebjahr) <> '' then
+    Form1.BearbeitenFrame.grdListe.Cells[2, FSuchzeile] := '* ' + ATreffer.Gebjahr
+  else if Trim(ATreffer.Taufjahr) <> '' then
+    Form1.BearbeitenFrame.grdListe.Cells[2, FSuchzeile] := '~ ' + ATreffer.Taufjahr;
+  if Trim(ATreffer.Stjahr) <> '' then
+    Form1.BearbeitenFrame.grdListe.Cells[3, FSuchzeile] := '+ ' + ATreffer.Stjahr;
+end;
+
 procedure TForm36.btnSuchenClick(Sender: TObject);
 var
-  personennummer, zeile, anzahl, i: Integer;
-  beruf: string;
-  oben: AnsiString;
-  gefunden: Boolean;
+  anzahl, i: Integer;
 begin
-  { The persons whose occupation is the same as the marked entry of the
-    list are collected in the grid of the main form. }
-  personennummer := DataModule2.tblPersonenNummer.AsInteger;
-  beruf := Copy(lstBerufe.Items[lstBerufe.ItemIndex], 1, 32);
-  if beruf <> '' then
+  FSuchberuf := Copy(lstBerufe.Items[lstBerufe.ItemIndex], 1, 32);
+  if FSuchberuf <> '' then
   begin
-    DataModule2.tblPersonen.DisableControls;
-
+    FGenau := chkGenau.Checked;
     Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
     anzahl := Form1.BearbeitenFrame.grdListe.RowCount - 1;
     if anzahl >= 0 then
@@ -117,38 +136,8 @@ begin
     end;
     Form1.BearbeitenFrame.grdListe.RowCount := 1;
 
-    DataModule2.tblPersonen.IndexName := 'namgeb';
-    DataModule2.tblPersonen.First;
-    zeile := 0;
-    while not DataModule2.tblPersonen.Eof do
-    begin
-      oben := UmlautObercase(DataModule2.tblPersonenBeruf.AsString);
-      gefunden := Pos(oben, beruf) > 0;
-      if chkGenau.Checked then
-        gefunden := beruf = DataModule2.tblPersonenBeruf.AsString;
-      if gefunden then
-      begin
-        Form1.BearbeitenFrame.grdListe.Cells[1, zeile] := 'Beruf: ' + beruf;
-        Inc(zeile);
-        Form1.BearbeitenFrame.grdListe.Visible := True;
-        Form1.BearbeitenFrame.grdListe.RowCount := Form1.BearbeitenFrame.grdListe.RowCount + 1;
-        Form1.BearbeitenFrame.grdListe.Cells[0, zeile] := IntToStr(DataModule2.tblPersonenNummer.AsInteger);
-        Form1.BearbeitenFrame.SetzeListenSprungnummer(zeile, DataModule2.tblPersonenNummer.AsInteger);
-        Form1.BearbeitenFrame.grdListe.Cells[1, zeile] := DataModule2.tblPersonenName.AsString + ' ' +
-          DataModule2.tblPersonenVornamen.AsString;
-        if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then
-          Form1.BearbeitenFrame.grdListe.Cells[2, zeile] := '* ' + DataModule2.tblPersonenGebjahr.AsString
-        else if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then
-          Form1.BearbeitenFrame.grdListe.Cells[2, zeile] := '~ ' + DataModule2.tblPersonenTaufjahr.AsString;
-        if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then
-          Form1.BearbeitenFrame.grdListe.Cells[3, zeile] := '+ ' + DataModule2.tblPersonenStjahr.AsString;
-      end;
-      DataModule2.tblPersonen.Next;
-    end;
-
-    DataModule2.tblPersonen.IndexName := '';
-    DataModule2.tblPersonen.FindKey([personennummer]);
-    DataModule2.tblPersonen.EnableControls;
+    FSuchzeile := 0;
+    DataModule2.ScanneBerufspersonen(PruefeBeruf, ZeigePerson);
     Close;
   end;
 end;

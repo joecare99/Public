@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
-  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM;
+  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNBerufsfilter;
 
 type
   TViewModelTests = class(TTestCase)
@@ -28,6 +28,7 @@ type
     procedure TestFamilienaktionenModelUndViewModel;
     procedure TestFamilienVerknuepfungModel;
     procedure TestFamilienKreispruefung;
+    procedure TestBerufsfilter;
   end;
 
   TForm11ViewModelTests = class(TTestCase)
@@ -62,6 +63,17 @@ type
   end;
 
 implementation
+
+procedure TViewModelTests.TestBerufsfilter;
+begin
+  Check(BerufPasst('Meier', 'OBERMEIER', False), 'Teilberuf');
+  Check(not BerufPasst('Obermeier', 'MEIER', False), 'Suchrichtung');
+  Check(not BerufPasst('', 'MEIER', False), 'Leerer Beruf');
+  Check(BerufPasst('Meier', 'Meier', True), 'Exakter Beruf');
+  Check(not BerufPasst('meier', 'Meier', True), 'Exakte Grossschreibung');
+  Check(BerufPasst('m' + #$FC + 'ller', 'M' + #$DC + 'LLER', False),
+    'Umlaut');
+end;
 
 function TViewModelTests.LeseTestEltern(ANummer: Integer;
   out AVater, AMutter: Integer): Boolean;
