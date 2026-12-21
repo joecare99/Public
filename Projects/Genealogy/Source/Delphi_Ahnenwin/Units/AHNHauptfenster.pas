@@ -3623,7 +3623,6 @@ var
   personNummer: Integer;
   partnerNummer: Integer;
   markiert: Integer;
-  geschlecht: string[1];
 begin
   if FFamilienAuswahl.Art <> fvKeine then
   begin
@@ -3671,32 +3670,14 @@ begin
       BearbeitenFrame.grdVerbindungen.Row, partnerNummer);
 
     markiert := DataModule2.tblPersonen6Nummer.AsInteger;
-    DataModule2.tblPersonen6.IndexName := '';
-    DataModule2.tblPersonen6.FindKey([gIntWert18]);
-    geschlecht := Copy(DataModule2.tblPersonen6Geschlecht.AsString, 1, 1);
-    DataModule2.tblPersonen6.FindKey([markiert]);
-    DataModule2.tblPersonen6.Edit;
-    if UpperCase(geschlecht) = 'M' then
-    begin
-      DataModule2.tblPersonen6Vater.AsInteger := personNummer;
-      DataModule2.tblPersonen6Mutter.AsInteger := partnerNummer;
-    end;
-    if UpperCase(geschlecht) = 'W' then
-    begin
-      DataModule2.tblPersonen6Vater.AsInteger := partnerNummer;
-      DataModule2.tblPersonen6Mutter.AsInteger := personNummer;
-    end;
-    DataModule2.tblPersonen6.Post;
+    DataModule2.SetzeSuchtrefferAlsKind(personNummer, partnerNummer,
+      gIntWert18, markiert);
   end;
 
   { The person becomes the father or the mother of the marked person. }
   if gIntWert111 = 1 then
   begin
-    DataModule2.tblPersonen.Edit;
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then
-      DataModule2.tblPersonenVater.AsInteger := DataModule2.tblPersonen6Nummer.AsInteger;
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then
-      DataModule2.tblPersonenMutter.AsInteger := DataModule2.tblPersonen6Nummer.AsInteger;
+    DataModule2.BeginneSuchtrefferAlsEltern;
   end;
 
   Form4.Close;

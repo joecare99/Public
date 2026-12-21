@@ -20,6 +20,7 @@ type
   TAnzeigeViewModelTests = class(TTestCase)
   published
     procedure TestErstesNamenskomma;
+    procedure TestSuchtrefferElternZuordnung;
     procedure TestPersonAusgewaehltNull;
     procedure TestPersonAusgewaehltPositiv;
     procedure TestPersonAusgewaehltNegativ;
@@ -81,6 +82,26 @@ begin
   CheckEquals('Name', TAHNWinModel.ErsetzeErstesNamenskomma('Name'));
   CheckEquals(' A,B', TAHNWinModel.ErsetzeErstesNamenskomma(',A,B'));
   CheckEquals('A ', TAHNWinModel.ErsetzeErstesNamenskomma('A,'));
+end;
+
+procedure TAnzeigeViewModelTests.TestSuchtrefferElternZuordnung;
+var
+  Eltern: TKindElternZuordnung;
+begin
+  Eltern := TAHNWinModel.SuchtrefferKindEltern('male', 10, 20);
+  Check(Eltern.Setzen);
+  CheckEquals(10, Eltern.Vater);
+  CheckEquals(20, Eltern.Mutter);
+  Eltern := TAHNWinModel.SuchtrefferKindEltern('w', 10, 20);
+  Check(Eltern.Setzen);
+  CheckEquals(20, Eltern.Vater);
+  CheckEquals(10, Eltern.Mutter);
+  Eltern := TAHNWinModel.SuchtrefferKindEltern('d', 10, 20);
+  CheckFalse(Eltern.Setzen);
+  CheckEquals('M', TAHNWinModel.SuchtrefferElternfeld('m'));
+  CheckEquals('W', TAHNWinModel.SuchtrefferElternfeld('w'));
+  CheckEquals('', TAHNWinModel.SuchtrefferElternfeld('male'));
+  CheckEquals('', TAHNWinModel.SuchtrefferElternfeld(' M'));
 end;
 
 type

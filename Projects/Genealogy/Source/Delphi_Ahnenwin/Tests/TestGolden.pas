@@ -1568,6 +1568,59 @@ begin
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
       DataModule2.tblEhen.First;
     end;
+    excelPersonenOffen := DataModule2.tblPersonen6.Active;
+    altExcelPersonIndex := DataModule2.tblPersonen6.IndexName;
+    altExcelFilter := DataModule2.tblPersonen6.Filter;
+    excelGefiltert := DataModule2.tblPersonen6.Filtered;
+    try
+      DataModule2.tblPersonen6.Open;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen6.Refresh;
+      DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 1,
+        Basis + 5);
+      CheckEquals(Basis + 1, DataModule2.tblPersonen6Vater.AsInteger);
+      CheckEquals(Basis + 6, DataModule2.tblPersonen6Mutter.AsInteger);
+      DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 3,
+        Basis + 5);
+      CheckEquals(Basis + 6, DataModule2.tblPersonen6Vater.AsInteger);
+      CheckEquals(Basis + 1, DataModule2.tblPersonen6Mutter.AsInteger);
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 5]), 'Kind fuer Geschlechtstest');
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Geschlecht.AsString := 'D';
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen6.Refresh;
+      DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 5,
+        Basis + 5);
+      CheckEquals(Basis + 6, DataModule2.tblPersonen6Vater.AsInteger,
+        'Unbekanntes Geschlecht behaelt Vater');
+      CheckEquals(Basis + 1, DataModule2.tblPersonen6Mutter.AsInteger,
+        'Unbekanntes Geschlecht behaelt Mutter');
+      Check(DataModule2.tblPersonen6.FindKey([Basis + 6]), 'Mutter als Suchtreffer');
+      DataModule2.BeginneSuchtrefferAlsEltern;
+      Check(DataModule2.tblPersonen.State = dsEdit, 'Elternzuordnung bleibt offen');
+      CheckEquals(Basis + 6, DataModule2.tblPersonenMutter.AsInteger);
+      DataModule2.tblPersonen.Cancel;
+      Check(DataModule2.tblPersonen6.FindKey([Basis + 2]), 'Vater als Suchtreffer');
+      DataModule2.BeginneSuchtrefferAlsEltern;
+      CheckEquals(Basis + 2, DataModule2.tblPersonenVater.AsInteger);
+      DataModule2.tblPersonen.Cancel;
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      DataModule2.tblPersonen7.FindKey([Basis + 5]);
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vater.Clear;
+      DataModule2.tblPersonen7Mutter.Clear;
+      DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen6.Filter := altExcelFilter;
+      DataModule2.tblPersonen6.Filtered := excelGefiltert;
+      DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;
+      if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
+      DataModule2.tblPersonen.IndexName := '';
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+    end;
     AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
     Rewrite(ausgabeText);
     try

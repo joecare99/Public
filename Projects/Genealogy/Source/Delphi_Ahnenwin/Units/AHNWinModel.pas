@@ -53,6 +53,10 @@ type
     VaterNummer: Integer;
     MutterNummer: Integer;
   end;
+  TKindElternZuordnung = record
+    Setzen: Boolean;
+    Vater, Mutter: Integer;
+  end;
   TAdoptionsAuswahlZustand = record
     AlterStatus, Art: string;
     Person, Vater: Integer;
@@ -419,6 +423,9 @@ type
   TAHNWinModel = class
   public
     class function ErsetzeErstesNamenskomma(const AText: string): string; static;
+    class function SuchtrefferKindEltern(const AGeschlecht: string;
+      APerson, APartner: Integer): TKindElternZuordnung; static;
+    class function SuchtrefferElternfeld(const AGeschlecht: string): string; static;
     class function PersonenAlter(gebtag, gebmonat, gebjahr: string;
       stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string; static;
     class function WochentagName(const ADatum: AnsiString): AnsiString; static;
@@ -435,6 +442,36 @@ begin
   Result := AText;
   Position := Pos(',', Result);
   if Position > 0 then Result[Position] := ' ';
+end;
+
+class function TAHNWinModel.SuchtrefferKindEltern(const AGeschlecht: string;
+  APerson, APartner: Integer): TKindElternZuordnung;
+var
+  Geschlecht: string;
+begin
+  Result.Setzen := True;
+  Result.Vater := 0;
+  Result.Mutter := 0;
+  Geschlecht := UpperCase(Copy(AGeschlecht, 1, 1));
+  if Geschlecht = 'M' then
+  begin
+    Result.Vater := APerson;
+    Result.Mutter := APartner;
+  end
+  else if Geschlecht = 'W' then
+  begin
+    Result.Vater := APartner;
+    Result.Mutter := APerson;
+  end
+  else
+    Result.Setzen := False;
+end;
+
+class function TAHNWinModel.SuchtrefferElternfeld(
+  const AGeschlecht: string): string;
+begin
+  Result := UpperCase(AGeschlecht);
+  if (Result <> 'M') and (Result <> 'W') then Result := '';
 end;
 
 function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;

@@ -144,6 +144,9 @@ normalisiert leere Quellenfelder vor dem Speichern.
 Das Datenmodul prueft und erzeugt die beidseitige Partnerverbindung aus
 einem Suchtreffer; vorhandene Verbindungen meldet das Hauptfenster. Der
 Suchlauf stoppt am Tabellenende, statt dort endlos weiterzulaufen.
+Die Zuordnung von Suchtreffern zu Kindern und Eltern verwendet die bisherigen
+Geschlechtsregeln im Modell; Tabellenpositionierung und Schreibzugriffe liegen
+im Datenmodul.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

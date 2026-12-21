@@ -831,6 +831,9 @@ type
     procedure SpeichereDirektenOrt(AFeld: TOrtsEingabefeld; const AOrt: string);
     procedure SchliesseBearbeitungMitQuellenAb(var AGemerktePerson: Integer);
     function FuegeSuchtrefferAlsPartnerEin(APerson, APartner: Integer): Boolean;
+    procedure SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
+      AKind: Integer);
+    procedure BeginneSuchtrefferAlsEltern;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3416,6 +3419,37 @@ begin
   tblEhen2Schqu.AsString := '';
   tblEhen2.Post;
   Result := True;
+end;
+
+procedure TDataModule2.SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
+  AKind: Integer);
+var
+  Zuordnung: TKindElternZuordnung;
+begin
+  tblPersonen6.IndexName := '';
+  tblPersonen6.FindKey([ABezug]);
+  Zuordnung := TAHNWinModel.SuchtrefferKindEltern(
+    tblPersonen6Geschlecht.AsString, APerson, APartner);
+  tblPersonen6.FindKey([AKind]);
+  tblPersonen6.Edit;
+  if Zuordnung.Setzen then
+  begin
+    tblPersonen6Vater.AsInteger := Zuordnung.Vater;
+    tblPersonen6Mutter.AsInteger := Zuordnung.Mutter;
+  end;
+  tblPersonen6.Post;
+end;
+
+procedure TDataModule2.BeginneSuchtrefferAlsEltern;
+var
+  Geschlecht: string;
+begin
+  tblPersonen.Edit;
+  Geschlecht := TAHNWinModel.SuchtrefferElternfeld(tblPersonen6Geschlecht.AsString);
+  if Geschlecht = 'M' then
+    tblPersonenVater.AsInteger := tblPersonen6Nummer.AsInteger;
+  if Geschlecht = 'W' then
+    tblPersonenMutter.AsInteger := tblPersonen6Nummer.AsInteger;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);
