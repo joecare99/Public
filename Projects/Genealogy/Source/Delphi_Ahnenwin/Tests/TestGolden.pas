@@ -1321,7 +1321,8 @@ var
     ortsname, namensTestKommentar, altQuellenIndex, altHausFilter6,
     altPartnerIndex6, altPartnerIndex7, altPartnerIndexEhe, altPartnerMasterFeld,
     altPartnerFilter6, altPartnerFilter7, altReserveIndex,
-    altEndeID, altEndeTrauzeuge, altEndeKommentar: string;
+    altEndeID, altEndeTrauzeuge, altEndeKommentar, suchname, suchvorname,
+    altPartnerIndex5, altPartnerFilter5: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1351,7 +1352,8 @@ var
     excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
     nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
-    partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben: Boolean;
+    partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben,
+    partner5Offen, partner5Gefiltert: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1600,6 +1602,28 @@ begin
     CheckEquals(Basis + 2, DataModule2.tblPersonenNummer.AsInteger);
     Check(not DataModule2.FindePerson(Basis + 999, True), 'Unbekannter Personensprung');
     Check(DataModule2.FindePerson(Basis + 1, False), 'Sprung mit bestehendem Index');
+    partner5Offen := DataModule2.tblPersonen5.Active;
+    partner5Gefiltert := DataModule2.tblPersonen5.Filtered;
+    altPartnerIndex5 := DataModule2.tblPersonen5.IndexName;
+    altPartnerFilter5 := DataModule2.tblPersonen5.Filter;
+    try
+      DataModule2.BereiteKindPartnerSucheVor;
+      DataModule2.tblPersonen5.Filtered := False;
+      Check(DataModule2.LeseKindPartnerNamen(Basis + 6, suchname, suchvorname),
+        'Partner fuer Kindersuche gefunden');
+      CheckEquals('NachTest6', suchname);
+      CheckEquals('', suchvorname);
+      Check(not DataModule2.LeseKindPartnerNamen(Basis + 999, suchname, suchvorname),
+        'Unbekannter Partner fuer Kindersuche');
+      DataModule2.LeseAktuellenPersonennamen(suchname, suchvorname);
+      CheckEquals('NachTest1', suchname);
+    finally
+      DataModule2.tblPersonen5.Filtered := False;
+      DataModule2.tblPersonen5.Filter := altPartnerFilter5;
+      DataModule2.tblPersonen5.Filtered := partner5Gefiltert;
+      DataModule2.tblPersonen5.IndexName := altPartnerIndex5;
+      if not partner5Offen then DataModule2.tblPersonen5.Close;
+    end;
     altExcelFilter := DataModule2.tblPersonen.Filter;
     excelGefiltert := DataModule2.tblPersonen.Filtered;
     alterPersonenfilter := DataModule2.tblPersonen6.Filter;

@@ -167,6 +167,8 @@ Beim Starten des Bearbeitungsmodus und beim Programmende verantwortet das
 Datenmodul die BDE-Edit-, Post- und Close-Operationen.
 Personen-, Eltern-, Familien- und Geschwisterspruenge positioniert das
 Datenmodul; Seitenauswahl und Aktualisierung bleiben im Formular.
+Bei der Kindersuche liest das Datenmodul den aktuellen Namen und den
+ausgewaehlten Partner; der Suchdialog bleibt im Formular.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

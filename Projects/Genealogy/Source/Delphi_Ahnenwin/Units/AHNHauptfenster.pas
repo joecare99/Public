@@ -3687,6 +3687,7 @@ end;
 procedure TForm1.Kindereinfgen1Click(Sender: TObject);
 var
   geschlecht: string;
+  name, vorname, partnerName, partnerVorname: string;
   partnerNummer: Integer;
 begin
   { A new child is created. The dialog of the program asks whether the
@@ -3720,19 +3721,19 @@ begin
   if Form4.radAuswahl.Checked then
   begin
     elem('aus');
-    DataModule2.tblPersonen5.Open;
-    DataModule2.tblPersonen5.IndexName := '';
+    DataModule2.BereiteKindPartnerSucheVor;
     if BearbeitenFrame.VerbindungsSprungdaten.Nummer(
       BearbeitenFrame.grdVerbindungen.Row, partnerNummer) and
-      DataModule2.tblPersonen5.FindKey([partnerNummer]) then
+      DataModule2.LeseKindPartnerNamen(partnerNummer, partnerName, partnerVorname) then
     begin
-      SetzeSuchTitel(staKind, DataModule2.tblPersonenName.AsString,
-        DataModule2.tblPersonenVornamen.AsString, DataModule2.tblPersonen5Name.AsString,
-        DataModule2.tblPersonen5Vornamen.AsString, True);
+      DataModule2.LeseAktuellenPersonennamen(name, vorname);
+      SetzeSuchTitel(staKind, name, vorname, partnerName, partnerVorname, True);
     end
     else
-      SetzeSuchTitel(staKind, DataModule2.tblPersonenName.AsString,
-        DataModule2.tblPersonenVornamen.AsString, '', '', False);
+    begin
+      DataModule2.LeseAktuellenPersonennamen(name, vorname);
+      SetzeSuchTitel(staKind, name, vorname, '', '', False);
+    end;
     tabWert7.Show;
     Form3.edtNameOderNummer.Text := '';
     Form3.ShowModal;

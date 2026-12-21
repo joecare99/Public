@@ -854,6 +854,10 @@ type
     function SucheHausnamen(const AName: string): Boolean;
     procedure PositionierePerson(ANummer: Integer);
     function FindePerson(ANummer: Integer; ANummernindex: Boolean): Boolean;
+    procedure BereiteKindPartnerSucheVor;
+    function LeseKindPartnerNamen(ANummer: Integer;
+      out AName, AVorname: string): Boolean;
+    procedure LeseAktuellenPersonennamen(out AName, AVorname: string);
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3705,6 +3709,29 @@ function TDataModule2.FindePerson(ANummer: Integer;
 begin
   if ANummernindex then tblPersonen.IndexName := '';
   Result := tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.BereiteKindPartnerSucheVor;
+begin
+  tblPersonen5.Open;
+  tblPersonen5.IndexName := '';
+end;
+
+function TDataModule2.LeseKindPartnerNamen(ANummer: Integer;
+  out AName, AVorname: string): Boolean;
+begin
+  Result := tblPersonen5.FindKey([ANummer]);
+  if Result then
+  begin
+    AName := tblPersonen5Name.AsString;
+    AVorname := tblPersonen5Vornamen.AsString;
+  end;
+end;
+
+procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
+begin
+  AName := tblPersonenName.AsString;
+  AVorname := tblPersonenVornamen.AsString;
 end;
 
 procedure TDataModule2.SetzeHausnamenfilter(const AName: string);
