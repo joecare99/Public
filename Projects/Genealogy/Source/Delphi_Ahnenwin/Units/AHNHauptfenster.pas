@@ -5769,10 +5769,7 @@ begin
     WriteLn(TextFile(gHtmlDatei), '<BR>');                  //005F6C14 (unbedingt)
     //005F6A07-005F6C98: Vater der Startperson aus Table9 (nicht
     //Table17!) - Referenz: Table1Vater=0, daher wird nichts ausgegeben.
-    DataModule2.tblPersonen6.IndexName := '';                  //005F6A75/005F6A4A
-    DataModule2.tblPersonen6.First;                            //005F6C35
-    if (DataModule2.tblPersonenVater.AsInteger > 0) and
-       DataModule2.tblPersonen6.FindKey([DataModule2.tblPersonenVater.AsInteger]) then //005F6C88
+    if DataModule2.PositioniereFamilienblattStartElternteil(True) then
       famblattx_daten('    Vater : ');                   //005F6C98
     //005F6C9D-005F74E5: Eheschliessungen des Vaters aus
     //Table10 (0A4, Index 'num'); 'oo (S) ', 'oo (K) ', 'oo ',
@@ -5781,9 +5778,7 @@ begin
       SchreibeFamilienblattElternEhe(TextFile(gHtmlDatei), elternEhe,
         Form17.chkQuellen.Checked);
     //005F74C1-005F7534: Mutter der Startperson (Referenz: Table1Mutter=0)
-    DataModule2.tblPersonen6.First;
-    if (DataModule2.tblPersonenMutter.AsInteger > 0) and
-       DataModule2.tblPersonen6.FindKey([DataModule2.tblPersonenMutter.AsInteger]) then
+    if DataModule2.PositioniereFamilienblattStartElternteil(False) then
       famblattx_daten('    Mutter: ');                   //005F7534
     //005F7539-005F94B0: Ehen der Startperson aus Table5 (MRG.DB,
     //MasterFields 'Nummer' an Table1). Pro Ehe: <hr>, Ehezeilen,

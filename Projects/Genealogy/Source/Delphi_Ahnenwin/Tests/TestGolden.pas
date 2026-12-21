@@ -2245,6 +2245,14 @@ begin
       try
         DataModule2.tblPersonen6.Open;
         DataModule2.tblPersonen6.IndexName := '';
+        Check(DataModule2.PositioniereFamilienblattStartElternteil(True));
+        CheckEquals(Basis + 2, DataModule2.tblPersonen6Nummer.AsInteger);
+        Check(DataModule2.PositioniereFamilienblattStartElternteil(False));
+        CheckEquals(Basis + 3, DataModule2.tblPersonen6Nummer.AsInteger);
+        Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+        Check(not DataModule2.PositioniereFamilienblattStartElternteil(True));
+        Check(not DataModule2.PositioniereFamilienblattStartElternteil(False));
+        Check(DataModule2.tblPersonen.FindKey([Basis + 7]));
         Check(DataModule2.tblPersonen6.FindKey([Basis + 2]));
         Check(DataModule2.BeginneFamilienblattVerwandtenEhen);
         Check(DataModule2.LeseFamilienblattVerwandtenEhezeile(
@@ -2255,6 +2263,7 @@ begin
         Check(not DataModule2.LeseFamilienblattVerwandtenEhezeile(
           familienblattEhe, verwandtenPartner), 'Lauf endet bei naechster Person');
       finally
+        DataModule2.tblPersonen.FindKey([Basis + 7]);
         DataModule2.tblPersonen6.IndexName := '';
         if altePerson7 > 0 then DataModule2.tblPersonen6.FindKey([altePerson7]);
         DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;

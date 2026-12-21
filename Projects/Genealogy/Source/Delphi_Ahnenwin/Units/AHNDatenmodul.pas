@@ -872,6 +872,7 @@ type
     procedure LeseAktuellenPersonennamen(out AName, AVorname: string);
     function LeseFamilienblattEhe: TFamilienblattEheDaten;
     function LeseFamilienblattElternEhe(out ADaten: TFamilienblattEheDaten): Boolean;
+    function PositioniereFamilienblattStartElternteil(AVater: Boolean): Boolean;
     function LeseFamilienblattAdoption(ANummer: Integer;
       out ADaten: TFamilienblattAdoptivEltern): Boolean;
     function LeseFamilienblattPersonKopf: TFamilienblattPersonKopf;
@@ -4041,6 +4042,20 @@ begin
     LeseElternteil(tblAdoptionenAv.AsInteger, ADaten.Vater);
     LeseElternteil(tblAdoptionenAm.AsInteger, ADaten.Mutter);
   end;
+end;
+
+function TDataModule2.PositioniereFamilienblattStartElternteil(
+  AVater: Boolean): Boolean;
+var
+  Nummer: Integer;
+begin
+  if AVater then tblPersonen6.IndexName := '';
+  tblPersonen6.First;
+  if AVater then
+    Nummer := tblPersonenVater.AsInteger
+  else
+    Nummer := tblPersonenMutter.AsInteger;
+  Result := (Nummer > 0) and tblPersonen6.FindKey([Nummer]);
 end;
 
 function TDataModule2.LeseFamilienblattElternEhe(

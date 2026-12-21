@@ -209,6 +209,8 @@ Adoptiveltern und adoptierte Kinder von Verwandten werden im Datenmodul
 ermittelt und getrennt als HTML ausgegeben; Zeilenzaehlung bleibt am Aufruf.
 Auch der Verwandtenkommentar wird im Datenmodul gelesen und im HTML-Dienst
 ausgegeben; das Memo bleibt fuer den bisherigen Zeilenumbruch erhalten.
+Das Datenmodul positioniert ausserdem Vater und Mutter der Startperson fuer
+deren anschliessende Darstellung.
 Der HTML-Dienst schreibt zudem den Dokumentrahmen; Dateilebenszyklus und
 Oeffnen der Vorschau verbleiben im Hauptfenster.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
