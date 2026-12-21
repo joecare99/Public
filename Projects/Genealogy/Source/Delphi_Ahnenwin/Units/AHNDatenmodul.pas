@@ -1251,7 +1251,7 @@ begin
   BeginnePersonenLadevorgang;
   try
     tblPersonen.Edit;
-    tblPersonenAlter.AsString := TAHNWinModel.PersonenAlter(
+    tblPersonenAlter.AsString := AHNHelpers.AltersText(
       tblPersonenGebtag.AsString, tblPersonenGebmonat.AsString,
       tblPersonenGebjahr.AsString, tblPersonenStjahr.AsString,
       tblPersonenStmonat.AsString, tblPersonenSttag.AsString,
@@ -1325,16 +1325,16 @@ function TDataModule2.PersonenWochentag(
 begin
   case ADatum of
     apdGeburt:
-      Result := TAHNWinModel.WochentagName(tblPersonenGebtag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblPersonenGebtag.AsString + '.' +
         tblPersonenGebmonat.AsString + '.' + tblPersonenGebjahr.AsString);
     apdTaufe:
-      Result := TAHNWinModel.WochentagName(tblPersonenTauftag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblPersonenTauftag.AsString + '.' +
         tblPersonenTaufmonat.AsString + '.' + tblPersonenTaufjahr.AsString);
     apdTod:
-      Result := TAHNWinModel.WochentagName(tblPersonenSttag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblPersonenSttag.AsString + '.' +
         tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
     apdBeerdigung:
-      Result := TAHNWinModel.WochentagName(tblPersonenBegtag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblPersonenBegtag.AsString + '.' +
         tblPersonenBegmonat.AsString + '.' + tblPersonenBegjahr.AsString);
   else
     Result := '';
@@ -1370,13 +1370,13 @@ function TDataModule2.EheWochentag(ADatum: TAHNEheDatum): string;
 begin
   case ADatum of
     aedKirchlich:
-      Result := TAHNWinModel.WochentagName(tblEhenHtag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblEhenHtag.AsString + '.' +
         tblEhenHmonat.AsString + '.' + tblEhenHjahr.AsString);
     aedStandesamt:
-      Result := TAHNWinModel.WochentagName(tblEhenSatag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblEhenSatag.AsString + '.' +
         tblEhenSamonat.AsString + '.' + tblEhenSajahr.AsString);
     aedTrennung:
-      Result := TAHNWinModel.WochentagName(tblEhenSchtag.AsString + '.' +
+      Result := AHNHelpers.WochentagName(tblEhenSchtag.AsString + '.' +
         tblEhenSchmonat.AsString + '.' + tblEhenSchjahr.AsString);
   else
     Result := '';

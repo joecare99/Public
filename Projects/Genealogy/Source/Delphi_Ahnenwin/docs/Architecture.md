@@ -47,6 +47,9 @@ in der unabhaengigen Basis-Unit `AHNPersonenNummern`. Das Datenmodul benoetigt
 dadurch `AHNGlobals` nicht mehr; der gemeinsame Zustand bleibt vorerst bestehen.
 Der reine Jahresfilter-Helfer liegt in `AHNHelpers` und ist nicht mehr an
 `AHNGlobals` gebunden.
+Die Alters- und Wochentagsberechnungen liegen ebenfalls in den allgemeinen
+Helfern; `AHNWinModel` delegiert dorthin statt umgekehrt. Bestehende
+Modellaufrufe bleiben kompatibel.
 
 ### Offene Datenmodul-Inventur
 
