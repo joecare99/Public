@@ -24,6 +24,7 @@ type
     procedure TestEheortExitBeachtetAenderungUndAndereFelder;
     procedure TestEheortSpeichertUndRegistriertOrt;
     procedure TestPersonenortSpeichertUndRegistriertOrt;
+    procedure TestPersonennameSpeichertUndSynchronisiert;
     procedure TestEntwurfsortLoestKeinenPostBeimNamensExitAus;
   end;
 
@@ -701,6 +702,56 @@ begin
     DataModule2.tblPersonen.Locate('Nummer', AlterSatz, []);
     Form1.anzeigen;
     DataModule2.StarteOrtsvorschlaege;
+  end;
+end;
+
+procedure TAdresseHostTests.TestPersonennameSpeichertUndSynchronisiert;
+const
+  TestName = 'ZZ_Namenstest_Ref';
+var
+  AlterSatz, Index: Integer;
+  AlterName: Variant;
+  AlterIndex: string;
+  NamenOffen: Boolean;
+begin
+  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+    DataModule2.tblPersonen.Cancel;
+  AlterSatz := DataModule2.tblPersonenNummer.AsInteger;
+  NamenOffen := DataModule2.tblNachnamen.Active;
+  DataModule2.tblNachnamen.Open;
+  AlterIndex := DataModule2.tblNachnamen.IndexName;
+  DataModule2.tblNachnamen.IndexName := '';
+  Check(not DataModule2.tblNachnamen.FindKey([TestName]));
+  try
+    Check(DataModule2.tblPersonen.FindKey([1]));
+    AlterName := DataModule2.tblPersonenName.Value;
+    try
+      Check(not DataModule2.tblNummernReserve.FindKey([1]));
+      Form1.BearbeitenFrame.cmbWert4.Text := TestName;
+      Form1.DetailsFrame.cmbWert10.Text := 'Abweichend';
+      Form1.AktualisierePersonennameOderOrt(Form1.BearbeitenFrame.cmbWert4);
+      CheckEquals(TestName, DataModule2.tblPersonenName.AsString);
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Name ist gespeichert');
+      CheckEquals(TestName, Form1.DetailsFrame.cmbWert10.Text);
+      Check(DataModule2.tblNachnamen.FindKey([TestName]), 'Name ist registriert');
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.Value := AlterName;
+      DataModule2.tblPersonen.Post;
+    end;
+  finally
+    DataModule2.tblNachnamen.IndexName := '';
+    if DataModule2.tblNachnamen.FindKey([TestName]) then DataModule2.tblNachnamen.Delete;
+    DataModule2.tblNachnamen.IndexName := AlterIndex;
+    if not NamenOffen then DataModule2.tblNachnamen.Close;
+    Index := Form1.BearbeitenFrame.cmbWert4.Items.IndexOf(TestName);
+    if Index >= 0 then Form1.BearbeitenFrame.cmbWert4.Items.Delete(Index);
+    Index := Form1.DetailsFrame.cmbWert10.Items.IndexOf(TestName);
+    if Index >= 0 then Form1.DetailsFrame.cmbWert10.Items.Delete(Index);
+    DataModule2.tblPersonen.FindKey([AlterSatz]);
+    Form1.anzeigen;
   end;
 end;
 

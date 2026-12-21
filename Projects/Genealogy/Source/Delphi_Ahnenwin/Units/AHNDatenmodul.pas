@@ -944,6 +944,13 @@ type
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean; var AHoechsteNummer: Integer);
+    function BereitePersonennameVor(const AName: string): Boolean;
+    procedure RegistrierePersonenname(const AName: string);
+    function PersonennameVollstaendig: Boolean;
+    function AktuellerPersonenname: string;
+    procedure BeginnePersonennameSpeichern(var AHoechsteNummer: Integer);
+    procedure SpeicherePersonenname(ANameGewaehlt: Boolean; const AName: string);
+    procedure SchliessePersonennameAb(const AName: string);
     function ErzeugeVorfahrenlauf(AStartnummer, ABasis, AGrenze: Integer;
       out AGenerationen, APersonen: Integer): Boolean;
     procedure BereiteVorfahrenausgabeVor;
@@ -2526,6 +2533,72 @@ begin
   tblAlphabetListe.EmptyTable;
   tblAlphabetListe.Open;
   tblVorfahren.First;
+end;
+
+function TDataModule2.BereitePersonennameVor(const AName: string): Boolean;
+begin
+  tblPersonen.Edit;
+  tblPersonenName.AsString := AName;
+  Result := not tblNachnamen.FindKey([AName]);
+end;
+
+procedure TDataModule2.RegistrierePersonenname(const AName: string);
+begin
+  tblNachnamen.Append;
+  tblNachnamenName.AsString := AName;
+  tblNachnamen.Post;
+end;
+
+function TDataModule2.PersonennameVollstaendig: Boolean;
+begin
+  Result := (tblPersonenName.AsString <> '') and
+    (tblPersonenVornamen.AsString <> '');
+end;
+
+function TDataModule2.AktuellerPersonenname: string;
+begin
+  Result := tblPersonenName.AsString;
+end;
+
+procedure TDataModule2.BeginnePersonennameSpeichern(var AHoechsteNummer: Integer);
+begin
+  if tblPersonenNummer.AsInteger = 0 then
+  begin
+    tblPersonen.Edit;
+    if tblNummernReserve.RecordCount > 0 then
+    begin
+      tblNummernReserve.First;
+      tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+      tblNummernReserve.Delete;
+      if tblPersonenNummer.AsInteger > AHoechsteNummer then
+        AHoechsteNummer := tblPersonenNummer.AsInteger;
+    end
+    else
+    begin
+      tblPersonenNummer.AsInteger := AHoechsteNummer + 1;
+      Inc(AHoechsteNummer);
+    end;
+  end
+  else
+    tblPersonen.Edit;
+end;
+
+procedure TDataModule2.SpeicherePersonenname(ANameGewaehlt: Boolean;
+  const AName: string);
+begin
+  if ANameGewaehlt then tblPersonenName.AsString := AName;
+  tblPersonen.Post;
+end;
+
+procedure TDataModule2.SchliessePersonennameAb(const AName: string);
+begin
+  tblNachnamen.Open;
+  tblNachnamen.IndexName := '';
+  tblNachnamen.First;
+  if (Trim(AName) <> '') and not tblNachnamen.FindKey([AName]) then
+    RegistrierePersonenname(AName);
+  if tblNummernReserve.FindKey([tblPersonenNummer.AsInteger]) then
+    tblNummernReserve.Delete;
 end;
 
 procedure TDataModule2.SpeicherePersonenort(AFeld: TField; const AOrt: string;

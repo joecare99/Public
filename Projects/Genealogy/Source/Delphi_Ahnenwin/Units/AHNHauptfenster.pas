@@ -3415,9 +3415,9 @@ end;
 
 procedure TForm1.AktualisierePersonennameOderOrt(Sender: TObject);
 var
-  name, vorname, ortval: AnsiString;
+  name, ortval, gespeicherterName: AnsiString;
   feld: TField;
-  unveraendert: Boolean;
+  unveraendert, nameGewaehlt: Boolean;
 begin
   //0060C678: Gemeinsamer Exit-Handler der Personen- und Ortsrelationen.
   //Der Text des verlassenen Feldes wird in die passende Table1-Spalte
@@ -3432,82 +3432,42 @@ begin
     Exit;
   end;
   name := '';
-  vorname := '';
   if Sender = BearbeitenFrame.cmbWert4 then
-  begin
     name := BearbeitenFrame.cmbWert4.Text;
-    vorname := name;
-  end;
   if Sender = DetailsFrame.cmbWert10 then
-  begin
     name := DetailsFrame.cmbWert10.Text;
-    vorname := name;
-  end;
   if Trim(name) <> '' then
   begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenName.AsString := name;
-    if not DataModule2.tblNachnamen.FindKey([name]) then
+    if DataModule2.BereitePersonennameVor(name) then
     begin
       BearbeitenFrame.cmbWert4.Items.Add(name);
       DetailsFrame.cmbWert10.Items.Add(name);
-      DataModule2.tblNachnamen.Append;
-      DataModule2.tblNachnamenName.AsString := name;
-      DataModule2.tblNachnamen.Post;
+      DataModule2.RegistrierePersonenname(name);
     end;
     schen1.Enabled := True;
   end;
-  if DataModule2.tblPersonenName.AsString = '' then
+  if not DataModule2.PersonennameVollstaendig then Exit;
+  if (DetailsFrame.cmbWert10.Text = DataModule2.AktuellerPersonenname) and
+     (BearbeitenFrame.cmbWert4.Text = DataModule2.AktuellerPersonenname) then
     Exit;
-  if DataModule2.tblPersonenVornamen.AsString = '' then
-    Exit;
-  if (DetailsFrame.cmbWert10.Text = DataModule2.tblPersonenName.AsString) and
-     (BearbeitenFrame.cmbWert4.Text = DataModule2.tblPersonenName.AsString) then
-    Exit;
-  if DataModule2.tblPersonenNummer.AsInteger = 0 then
-  begin
-    DataModule2.tblPersonen.Edit;
-    if DataModule2.tblNummernReserve.RecordCount > 0 then
-    begin
-      DataModule2.tblNummernReserve.First;
-      DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
-      DataModule2.tblNummernReserve.Delete;
-      if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
-        gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-    end
-    else
-    begin
-      DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
-      Inc(gIntWert120);
-    end;
-  end
-  else
-    DataModule2.tblPersonen.Edit;
+  DataModule2.BeginnePersonennameSpeichern(gIntWert120);
+  nameGewaehlt := False;
+  gespeicherterName := '';
   if Sender = BearbeitenFrame.cmbWert4 then
-    DataModule2.tblPersonenName.AsString := BearbeitenFrame.cmbWert4.Text;
-  if Sender = DetailsFrame.cmbWert10 then
-    DataModule2.tblPersonenName.AsString := DetailsFrame.cmbWert10.Text;
-  DataModule2.tblPersonen.Post;
-  { Result fields all sync }
-  BearbeitenFrame.cmbWert4.Text := DataModule2.tblPersonenName.AsString;
-  DetailsFrame.cmbWert10.Text := DataModule2.tblPersonenName.AsString;
-  { Maintain the table with all name combinations. }
-  DataModule2.tblNachnamen.Open;
-  DataModule2.tblNachnamen.IndexName := '';
-  DataModule2.tblNachnamen.First;
-  if Trim(name) <> '' then
   begin
-    if not DataModule2.tblNachnamen.FindKey([name]) then
-    begin
-      DataModule2.tblNachnamen.Append;
-      DataModule2.tblNachnamenName.AsString := name;
-      DataModule2.tblNachnamen.Post;
-    end;
+    nameGewaehlt := True;
+    gespeicherterName := BearbeitenFrame.cmbWert4.Text;
   end;
-  { If the record receives a new number, the number is removed from the
-    idle numbers table. }
-  if DataModule2.tblNummernReserve.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
-    DataModule2.tblNummernReserve.Delete;
+  if Sender = DetailsFrame.cmbWert10 then
+  begin
+    nameGewaehlt := True;
+    gespeicherterName := DetailsFrame.cmbWert10.Text;
+  end;
+  DataModule2.SpeicherePersonenname(nameGewaehlt, gespeicherterName);
+  { Result fields all sync }
+  BearbeitenFrame.cmbWert4.Text := DataModule2.AktuellerPersonenname;
+  DetailsFrame.cmbWert10.Text := DataModule2.AktuellerPersonenname;
+  DataModule2.SchliessePersonennameAb(name);
 end;
 
 function TForm1.AuswahlPausiertOrtscan: Boolean;
