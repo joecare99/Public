@@ -244,6 +244,7 @@ type
   end;
 
   TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
+  TDetailsElternrolleLesen = function: TFamilienVerknuepfung of object;
   TFamilienAuswahlModel = class
   private
     FArt: TFamilienVerknuepfung;

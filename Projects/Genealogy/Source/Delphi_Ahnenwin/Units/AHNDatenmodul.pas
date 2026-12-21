@@ -827,6 +827,9 @@ type
     procedure AktualisiereDetailsIndexdatum;
     procedure SpeichereDetailsEhe(APartner: Integer;
       ALesen: TEheSpiegelwerteLesen);
+    procedure UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
+      ARolleLesen: TDetailsElternrolleLesen);
+    procedure PositioniereNachDetails(ANummer: Integer);
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
@@ -5800,6 +5803,32 @@ begin
     SchreibeEhe(False);
     SchreibeEhe(True);
   end;
+end;
+
+procedure TDataModule2.UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
+  ARolleLesen: TDetailsElternrolleLesen);
+var
+  Rolle: TFamilienVerknuepfung;
+begin
+  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
+  tblPersonen.IndexName := '';
+  tblPersonen.FindKey([AKind]);
+  tblPersonen.Edit;
+  Rolle := ARolleLesen;
+  if Rolle = fvVater then tblPersonenVater.AsInteger := AElternteil;
+  if Rolle = fvMutter then tblPersonenMutter.AsInteger := AElternteil;
+  tblPersonen.Post;
+  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
+  tblPersonen.Refresh;
+  tblPersonen2.Refresh;
+  tblPersonen6.Refresh;
+end;
+
+procedure TDataModule2.PositioniereNachDetails(ANummer: Integer);
+begin
+  if tblPersonen.State in [dsEdit, dsInsert] then tblPersonen.Post;
+  tblPersonen.IndexName := '';
+  tblPersonen.FindKey([ANummer]);
 end;
 
 procedure TDataModule2.AktualisiereDetailsIndexdatum;

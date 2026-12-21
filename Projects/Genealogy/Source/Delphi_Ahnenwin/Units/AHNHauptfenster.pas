@@ -7369,29 +7369,13 @@ begin
   if gIntWert111 = 1 then
   begin
     personNr := DetailsFrame.dbtNummer.Field.AsInteger;
-    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
-      DataModule2.tblPersonen.Post;
-    DataModule2.tblPersonen.IndexName := '';
-    DataModule2.tblPersonen.FindKey([gIntWert18]);
-    DataModule2.tblPersonen.Edit;
-    if Copy(DetailsFrame.lblKindvon.Caption, 1, 3) = 'Vat' then
-      DataModule2.tblPersonenVater.AsInteger := personNr;
-    if Copy(DetailsFrame.lblKindvon.Caption, 1, 3) = 'Mut' then
-      DataModule2.tblPersonenMutter.AsInteger := personNr;
-    DataModule2.tblPersonen.Post;
-    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
-      DataModule2.tblPersonen.Post;
-    DataModule2.tblPersonen.Refresh;
-    DataModule2.tblPersonen2.Refresh;
-    DataModule2.tblPersonen6.Refresh;
+    DataModule2.UebernehmeDetailsElternteil(gIntWert18, personNr,
+      DetailsFrame.LeseElternrolle);
     gIntWert111 := 0;
   end;
 
   { The person that was worked on is looked for again. }
-  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
-    DataModule2.tblPersonen.Post;
-  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.FindKey([gIntWert18]);
+  DataModule2.PositioniereNachDetails(gIntWert18);
   gIntWert18 := 0;
   anzeigen;
 end;

@@ -149,6 +149,7 @@ type
     procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
     procedure LeereEheEntwurf;
     procedure LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
+    function LeseElternrolle: TFamilienVerknuepfung;
     procedure BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
       ABeziehung: TNeuePersonBeziehung; const AAktuellesGeschlecht: string;
       AVaterNummer, AMutterNummer: Integer);
@@ -170,6 +171,15 @@ implementation
 uses AHNHelpers;
 
 {$R ..\Forms\Details.dfm}
+
+function TDetailsFrame.LeseElternrolle: TFamilienVerknuepfung;
+begin
+  Result := fvKeine;
+  if Copy(lblKindvon.Caption, 1, 3) = 'Vat' then
+    Result := fvVater
+  else if Copy(lblKindvon.Caption, 1, 3) = 'Mut' then
+    Result := fvMutter;
+end;
 
 procedure TDetailsFrame.LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
 begin

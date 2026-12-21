@@ -1384,7 +1384,7 @@ var
     altPartnerIndex6, altPartnerIndex7, altPartnerIndexEhe, altPartnerMasterFeld,
     altPartnerFilter6, altPartnerFilter7, altReserveIndex,
     altEndeID, altEndeTrauzeuge, altEndeKommentar, suchname, suchvorname,
-    altPartnerIndex5, altPartnerFilter5: string;
+    altPartnerIndex5, altPartnerFilter5, altRollenText: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1415,7 +1415,7 @@ var
     nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
     partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben,
-    partner5Offen, partner5Gefiltert: Boolean;
+    partner5Offen, partner5Gefiltert, eltern2Offen, eltern6Offen: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1946,6 +1946,49 @@ begin
       DataModule2.tblPersonen7Vater.AsInteger := Basis + 2;
       DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
       DataModule2.tblPersonen7.Post;
+    end;
+    eltern2Offen := DataModule2.tblPersonen2.Active;
+    eltern6Offen := DataModule2.tblPersonen6.Active;
+    altRollenText := Form1.DetailsFrame.lblKindvon.Caption;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 7]));
+    namensTestKommentar := DataModule2.tblPersonenKommentar.AsString;
+    try
+      DataModule2.tblPersonen2.Open;
+      DataModule2.tblPersonen6.Open;
+      Form1.DetailsFrame.lblKindvon.Caption := 'Vater von';
+      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 1,
+        Form1.DetailsFrame.LeseElternrolle);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
+      CheckEquals(Basis + 3, DataModule2.tblPersonenMutter.AsInteger);
+      Form1.DetailsFrame.lblKindvon.Caption := 'Mutter von';
+      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 5,
+        Form1.DetailsFrame.LeseElternrolle);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
+      CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
+      Form1.DetailsFrame.lblKindvon.Caption := 'unbekannt';
+      DataModule2.UebernehmeDetailsElternteil(Basis + 7, Basis + 6,
+        Form1.DetailsFrame.LeseElternrolle);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenVater.AsInteger);
+      CheckEquals(Basis + 5, DataModule2.tblPersonenMutter.AsInteger);
+      DataModule2.PositioniereNachDetails(Basis + 1);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+    finally
+      DataModule2.PositioniereNachDetails(Basis + 7);
+      DataModule2.BeginnePersonenLadevorgang;
+      try
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenVater.AsInteger := Basis + 2;
+        DataModule2.tblPersonenMutter.AsInteger := Basis + 3;
+        DataModule2.tblPersonenKommentar.AsString := namensTestKommentar;
+        DataModule2.tblPersonen.Post;
+      finally
+        DataModule2.BeendePersonenLadevorgang;
+      end;
+      Form1.DetailsFrame.lblKindvon.Caption := altRollenText;
+      if not eltern2Offen then DataModule2.tblPersonen2.Close;
+      if not eltern6Offen then DataModule2.tblPersonen6.Close;
+      DataModule2.PositioniereNachDetails(Basis + 1);
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
