@@ -83,7 +83,7 @@ uses
   AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,
   AHNGedcomSourceTitleRecordKopie, AHNGedcomPlaceRecordKopie,
   AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
-  AHNGedcomPersonSourceKopie, AHNGedcomBaum, AHNGedcomModell,
+  AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNImportExportUIStrings;
 
@@ -3529,8 +3529,7 @@ end;
 
 procedure TForm3.ImportiereGedcomZweistufig;
 var
-  Dokument: TGedcomDokument;
-  Modell: TGedcomModell;
+  Ablauf: TGedcomImportAblauf;
   Ergebnis: TGedcomImportErgebnis;
   Fehlerprotokoll: TGedcomProtokoll;
   procedure ProtokollAnzeigen(AProtokoll: TGedcomProtokoll; const AText: string);
@@ -3565,22 +3564,20 @@ var
 begin
   dlgOeffnen.Filter := IEGedcomDateifilter;
   if not dlgOeffnen.Execute then Exit;
-  Dokument := TGedcomDokument.Create;
-  Modell := nil;
+  Ablauf := TGedcomImportAblauf.Create;
   Ergebnis := nil;
   Screen.Cursor := crHourGlass;
   try
     try
-      Dokument.LadeDatei(dlgOeffnen.FileName);
-      Modell := TGedcomModell.Create(Dokument);
+      Ablauf.LadeDatei(dlgOeffnen.FileName);
       try
-        Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+        Ergebnis := Ablauf.Importieren(False);
       except
         on E: EBDEZeichenverlust do
           if Application.MessageBox(PChar(E.Message + #13#10#13#10 +
             IEGedcomZeichenverlustFrage), IEGedcomImportTitel,
             MB_YESNO or MB_ICONWARNING or MB_DEFBUTTON2) = IDYES then
-            Ergebnis := ImportiereGedcomModell(Dokument, Modell, True)
+            Ergebnis := Ablauf.Importieren(True)
           else
             Exit;
       end;
@@ -3603,8 +3600,7 @@ begin
     end;
   finally
     Ergebnis.Free;
-    Modell.Free;
-    Dokument.Free;
+    Ablauf.Free;
     Screen.Cursor := crDefault;
   end;
 end;
