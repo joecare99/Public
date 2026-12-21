@@ -975,6 +975,8 @@ type
     function BereiteChronologischeVorfahrenzeileVor(ABasis, AGrenze: Integer;
       var AGeneration: Integer; var AText: string; out ANummer: Integer): Boolean;
     procedure HaengeAlphabetischeVorfahrenlisteAn(const AUeberschrift: string);
+    function LeseVorfahrenVorschau(AZeilen: TStrings;
+      AFormat: TVorfahrenVorschauFormat): Boolean;
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2917,6 +2919,22 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+function TDataModule2.LeseVorfahrenVorschau(AZeilen: TStrings;
+  AFormat: TVorfahrenVorschauFormat): Boolean;
+var
+  Zeile: string;
+begin
+  Result := False;
+  tblAusgabeZeilen.First;
+  while not tblAusgabeZeilen.Eof do
+  begin
+    Zeile := AFormat(tblAusgabeZeilenNm.AsString, tblAusgabeZeilenZeile.AsString);
+    AZeilen.Add(Zeile);
+    if Trim(Zeile) <> '' then Result := True;
+    tblAusgabeZeilen.Next;
+  end;
 end;
 
 procedure TDataModule2.HaengeAlphabetischeVorfahrenlisteAn(

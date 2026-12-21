@@ -20,6 +20,7 @@ type
   end;
   TVorfahrenAlphabetFormat = function(const ADaten: TVorfahrenAlphabetDaten):
     TVorfahrenAlphabetZeile;
+  TVorfahrenVorschauFormat = function(const ANummer, AText: string): string;
 
   TPersonenBezug = record
     Nummer: Integer;

@@ -42,6 +42,7 @@ type
     procedure TestVerwandtenzeile;
     procedure TestVorfahrenUntertitel;
     procedure TestVorfahrenAlphabetzeile;
+    procedure TestVorfahrenVorschauzeile;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -134,6 +135,14 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenVorschauzeile;
+begin
+  CheckEquals('12 Muster', AHNAnzeigeVM.VorfahrenVorschauzeile(' 12 ', 'Muster'));
+  CheckEquals(' s.Nr. 12 ', AHNAnzeigeVM.VorfahrenVorschauzeile(
+    's.Nr. 12', ' s.Nr. 12 '));
+  CheckEquals(' ', AHNAnzeigeVM.VorfahrenVorschauzeile('', ' '));
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenGenerationsgrenzen;

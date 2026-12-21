@@ -3367,7 +3367,6 @@ var
   Duplikate: TVorfahrenDuplikateModel;
   zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
-  i: Integer;
 begin
   { (00607C78..0060BFF3) Vorfahrenlisten: baut ueber Table24 (1D0)
     eine generierte Ahnenliste mit Kekuelé-Koeffizient (Kek) auf,
@@ -3775,21 +3774,8 @@ begin
     Screen.Cursor := crDefault;                          //0060BECB
     zeilenVorschau := TStringList.Create;
     try
-      DataModule2.tblAusgabeZeilen.First;
-      while not DataModule2.tblAusgabeZeilen.Eof do
-      begin
-        zeilenText := DataModule2.tblAusgabeZeilenZeile.AsString;
-        textPuffer := Trim(DataModule2.tblAusgabeZeilenNm.AsString);
-        if (textPuffer <> '') and (textPuffer <> Trim(zeilenText)) then
-          zeilenText := textPuffer + ' ' + zeilenText;
-        zeilenVorschau.Add(zeilenText);
-        DataModule2.tblAusgabeZeilen.Next;
-      end;
-      i := 0;
-      while (i < zeilenVorschau.Count) and
-        (Trim(zeilenVorschau[i]) = '') do
-        Inc(i);
-      if i = zeilenVorschau.Count then
+      if not DataModule2.LeseVorfahrenVorschau(zeilenVorschau,
+        AHNAnzeigeVM.VorfahrenVorschauzeile) then
       begin
         Screen.Cursor := crDefault;
         ShowMessage('Die Vorfahrenliste enthaelt keine ausgebbaren Daten.');

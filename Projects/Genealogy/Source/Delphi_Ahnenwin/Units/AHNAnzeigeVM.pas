@@ -86,6 +86,7 @@ type
 
 function VorfahrenAlphabetzeile(const ADaten: TVorfahrenAlphabetDaten):
   TVorfahrenAlphabetZeile;
+function VorfahrenVorschauzeile(const ANummer, AText: string): string;
 
 implementation
 
@@ -281,6 +282,16 @@ begin
     Zeile.Sterbezusatz := Datum;
   end;
   Result := Zeile;
+end;
+
+function VorfahrenVorschauzeile(const ANummer, AText: string): string;
+var
+  Nummer: string;
+begin
+  Result := AText;
+  Nummer := Trim(ANummer);
+  if (Nummer <> '') and (Nummer <> Trim(AText)) then
+    Result := Nummer + ' ' + AText;
 end;
 
 class function TAnzeigeViewModel.VorfahrenUntertitel(const AName, AVornamen: string;

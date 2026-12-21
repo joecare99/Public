@@ -2254,7 +2254,7 @@ var
   spitzLauf: TSpitzVorfahrenlaufModel;
   spitzProbe: TSpitzLaufProbe;
   duplikate: TVorfahrenDuplikateModel;
-  arbeitsnamen, manifestNachher: TStringList;
+  arbeitsnamen, manifestNachher, vorschauTest: TStringList;
   backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet,
     textTest: string;
   i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter,
@@ -3128,6 +3128,27 @@ begin
           Trim(DataModule2.tblAusgabeZeilenNm.AsString));
         DataModule2.tblAlphabetListe.Next;
         DataModule2.tblAusgabeZeilen.Next;
+      end;
+      vorschauTest := TStringList.Create;
+      try
+        Check(DataModule2.LeseVorfahrenVorschau(vorschauTest,
+          AHNAnzeigeVM.VorfahrenVorschauzeile));
+        CheckEquals(DataModule2.tblAusgabeZeilen.RecordCount, vorschauTest.Count);
+        CheckEquals(' ', vorschauTest[anzahlVorher]);
+        CheckEquals('Alphabetische Liste:', vorschauTest[anzahlVorher + 1]);
+        Check(DataModule2.tblAusgabeZeilen.Eof);
+        DataModule2.tblAusgabeZeilen.Close;
+        DataModule2.tblAusgabeZeilen.EmptyTable;
+        DataModule2.tblAusgabeZeilen.Open;
+        DataModule2.tblAusgabeZeilen.Append;
+        DataModule2.tblAusgabeZeilenZeile.AsString := ' ';
+        DataModule2.tblAusgabeZeilen.Post;
+        vorschauTest.Clear;
+        Check(not DataModule2.LeseVorfahrenVorschau(vorschauTest,
+          AHNAnzeigeVM.VorfahrenVorschauzeile));
+        CheckEquals(1, vorschauTest.Count);
+      finally
+        vorschauTest.Free;
       end;
       Check(DataModule2.tblVorfahren.FindKey([7]));
       DataModule2.tblVorfahren.Edit;
