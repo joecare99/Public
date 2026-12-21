@@ -2165,6 +2165,9 @@ mit leerem Titel; im Gesamtexport bleibt die jeweilige Leerpruefung erhalten.
 Auch die Quellen der drei Familienereignisse werden aus Ehe- bzw. Paar-Snapshot
 und dem gemeinsamen Suchdienst ausgegeben; die bisherigen unterschiedlichen
 Leerpruefungen und Ortsabhaengigkeiten bleiben bestehen.
+Die Positionierung auf die zum Vorfahrenpaar gehoerende Ehe erfolgt im
+Datenmodul; der historische Sonderfall einer einzelnen Ehe sowie die
+mitverwendete Anzahl und die Tabellenpositionen bleiben unveraendert.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

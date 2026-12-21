@@ -326,6 +326,7 @@ var
   AdoptionsVerweise: AnsiString;
   ExportPerson: TGedcomExportPerson;
   FamilienQuellen: TGedcomFamilienQuellen;
+  EheAnzahl: Integer;
 
   procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
   begin
@@ -533,6 +534,41 @@ begin
       string(AdoptionsVerweise));
     CheckEquals('11*12*13*14*15*', Fortschritt.Nummern);
     CheckEquals(5, Fortschritt.Gesamt);
+    TestDaten.tblVorfahren.EmptyTable;
+    TestDaten.tblVorfahren.Open;
+    TestDaten.tblVorfahren.Append;
+    TestDaten.tblVorfahrenPp.AsInteger := 11;
+    TestDaten.tblVorfahrenLfdn.AsInteger := 1;
+    TestDaten.tblVorfahrenNummer.AsInteger := 11;
+    TestDaten.tblVorfahren.Post;
+    TestDaten.tblVorfahren.Append;
+    TestDaten.tblVorfahrenPp.AsInteger := 12;
+    TestDaten.tblVorfahrenLfdn.AsInteger := 2;
+    TestDaten.tblVorfahrenNummer.AsInteger := 12;
+    TestDaten.tblVorfahren.Post;
+    TestDaten.tblVorfahren.Append;
+    TestDaten.tblVorfahrenPp.AsInteger := 14;
+    TestDaten.tblVorfahrenLfdn.AsInteger := 3;
+    TestDaten.tblVorfahrenNummer.AsInteger := 14;
+    TestDaten.tblVorfahren.Post;
+    TestDaten.tblVorfahren.IndexName := 'lfn';
+    TestDaten.PositioniereGedcomVorfahrenEhe('000001000002', EheAnzahl);
+    CheckEquals(1, EheAnzahl);
+    CheckEquals(11, TestDaten.tblPersonenNummer.AsInteger);
+    CheckEquals(12, TestDaten.tblEhenEpnum.AsInteger);
+    CheckEquals(11, TestDaten.tblVorfahrenNummer.AsInteger);
+    TestDaten.tblEhen2.Open;
+    Ehe(11, 14);
+    TestDaten.tblEhen2.Close;
+    TestDaten.tblEhen.Refresh;
+    TestDaten.PositioniereGedcomVorfahrenEhe('000001000003', EheAnzahl);
+    CheckEquals(2, EheAnzahl);
+    CheckEquals(14, TestDaten.tblEhenEpnum.AsInteger);
+    CheckEquals(14, TestDaten.tblVorfahrenNummer.AsInteger);
+    TestDaten.PositioniereGedcomVorfahrenEhe('000003000001', EheAnzahl);
+    CheckEquals(0, EheAnzahl);
+    Check(TestDaten.tblEhen.Eof);
+    CheckEquals(14, TestDaten.tblVorfahrenNummer.AsInteger);
   finally
     Fortschritt.Free;
     TestDaten.Free;

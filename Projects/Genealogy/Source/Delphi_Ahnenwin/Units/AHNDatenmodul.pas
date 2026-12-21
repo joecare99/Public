@@ -943,6 +943,8 @@ type
     function LeseGedcomExportPaar: TGedcomExportPaar;
     function LeseGedcomEheQuellen: TGedcomFamilienQuellen;
     function LeseGedcomPaarQuellen: TGedcomFamilienQuellen;
+    procedure PositioniereGedcomVorfahrenEhe(const AEintrag: AnsiString;
+      var AAnzahl: Integer);
     procedure DurchlaufeGedcomFamilienverweise(
       AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
     function LeseGedcomPersonEreignis(
@@ -7239,6 +7241,33 @@ begin
   Result.Kirche := tblEhenHqu.AsString;
   Result.Standesamt := tblEhenSaqu.AsString;
   Result.Scheidung := tblEhenSchqu.AsString;
+end;
+
+procedure TDataModule2.PositioniereGedcomVorfahrenEhe(
+  const AEintrag: AnsiString; var AAnzahl: Integer);
+var
+  Nummer: Integer;
+begin
+  Nummer := StrToInt(Copy(AEintrag, 1, 6));
+  tblVorfahren.FindKey([Nummer]);
+  Nummer := tblVorfahrenNummer.AsInteger;
+  tblPersonen.FindKey([Nummer]);
+  tblEhen.First;
+  AAnzahl := tblEhen.RecordCount;
+  while AAnzahl > 1 do
+  begin
+    if tblEhenNummer.AsInteger = tblVorfahrenNummer.AsInteger then
+    begin
+      Nummer := StrToInt(Copy(AEintrag, 7, 6));
+      tblVorfahren.FindKey([Nummer]);
+      if tblEhenEpnum.AsInteger = tblVorfahrenNummer.AsInteger then
+        Break;
+    end;
+    Nummer := StrToInt(Copy(AEintrag, 1, 6));
+    tblVorfahren.FindKey([Nummer]);
+    tblEhen.Next;
+    if tblEhen.Eof then Break;
+  end;
 end;
 
 function TDataModule2.LeseGedcomPaarQuellen: TGedcomFamilienQuellen;

@@ -2170,28 +2170,8 @@ begin
     u := Copy(gStrSortierListe3[familienIndex], 7, 6);                     {005B8F3D..8F76}
     if (u <> '000000') and (Copy(gStrSortierListe3[familienIndex], 1, 6) <> '000000') then  {005B8F32..8F7B beide je-Endstuecke}
     begin
-      uNr := StrToInt(Copy(gStrSortierListe3[familienIndex], 1, 6));       {005B8FAF..8FBA}
-      DataModule2.tblVorfahren.FindKey([uNr]);                     {005B8FBB..8FD7 [1D0]}
-      uNr := DataModule2.tblVorfahrenNummer.AsInteger;             {005B8FDC..8FE9 [22C]+58}
-      DataModule2.tblPersonen.FindKey([uNr]);                      {005B8FEF..9003 [5C]}
-      {Ehe-Suche: Table5 auf Paar-Nummer (005B9008..9129)}
-      DataModule2.tblEhen.First;                               {005B9008..9010 [80]}
-      notizIndex := DataModule2.tblEhen.RecordCount;             {005B901D vtbl+14C [ebp-30]}
-      while notizIndex > 1 do                                   {005B9025 dec/jle -> 005B914D}
-      begin
-        if DataModule2.tblEhenNummer.AsInteger = DataModule2.tblVorfahrenNummer.AsInteger then  {005B9129..9147 je 9031}
-        begin
-          uNr := StrToInt(Copy(gStrSortierListe3[familienIndex], 7, 6));   {005B9031..9069}
-          DataModule2.tblVorfahren.FindKey([uNr]);                 {005B9077..9087}
-          if DataModule2.tblEhenEpnum.AsInteger = DataModule2.tblVorfahrenNummer.AsInteger then  {005B908C..90AA}
-            break;                                            {gefunden -> 005B914D}
-        end;
-        uNr := StrToInt(Copy(gStrSortierListe3[familienIndex], 1, 6));     {005B90B0..90DE}
-        DataModule2.tblVorfahren.FindKey([uNr]);                   {005B90F6..9106}
-        DataModule2.tblEhen.Next;                              {005B9113}
-        if DataModule2.tblEhen.Eof then                        {005B9118..9127}
-          break;                                              { -> 005B914D }
-      end;
+      DataModule2.PositioniereGedcomVorfahrenEhe(
+        gStrSortierListe3[familienIndex], notizIndex);
       FamilienQuellen := DataModule2.LeseGedcomEheQuellen;
       {Verbind-Kennzeichnung (Table5Verbind [440])}
       if Pos('Ehes', DataModule2.tblEhenVerbind.AsString) > 0 then  {005B914D..9172 LStrPos 'Ehes'}
