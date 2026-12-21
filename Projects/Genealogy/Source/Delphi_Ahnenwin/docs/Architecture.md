@@ -23,6 +23,9 @@ Meldungen der Datenmodul-Exceptions sind nach Benutzerhinweisen und
 technischen Diagnosen in getrennten String-Units zusammengefasst.
 Die zentrale OFB-Ortsverzeichnis-Ueberschrift bewahrt die bisher im
 Ausgabefeld verwendete UTF-8-Bytefolge.
+Haeufige BDE-Indexnamen werden als technische Schemawerte in
+`AHNDatenSchema` gesammelt, statt im Exportformat oder mehrfach im
+Datenmodul zu stehen; ihre Gross- und Kleinschreibung bleibt unveraendert.
 
 ### Offene Datenmodul-Inventur
 

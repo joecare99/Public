@@ -1188,7 +1188,7 @@ var
 implementation
 
 uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils, AHNOFBOrte,
-  AHNOFBArbeitsmodell,
+  AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
   AHNOSBKopie;
@@ -1853,7 +1853,7 @@ begin
     Result := reservierteNummer;
     gIntWert18 := ruecksprungNummer;
     gIntWert16 := reservierteNummer + 1;
-    tblEhen.IndexName := 'num';
+    tblEhen.IndexName := DSIndexNummer;
     tblEhen.MasterSource := dscPersonen;
     tblPersonen.IndexName := '';
     if tblPersonen.FindKey([ruecksprungNummer]) then
@@ -2183,7 +2183,7 @@ begin
       if Trim(zeile) = 'ortv' then
       begin
         tblOrte.Open;
-        tblOrte.IndexName := 'ort_';
+        tblOrte.IndexName := DSIndexOrt;
         ReadLn(ADatei, zeile);
         ReadLn(ADatei, zeile);
         while Trim(zeile) <> 'quellv' do
@@ -2213,7 +2213,7 @@ begin
       if Trim(zeile) = 'quellv' then
       begin
         tblGedcomQuellenTitel.Open;
-        tblGedcomQuellenTitel.IndexName := 'tit';
+        tblGedcomQuellenTitel.IndexName := DSIndexTitel;
         ReadLn(ADatei, zeile);
         while True do
         begin
@@ -2339,7 +2339,7 @@ procedure TDataModule2.SchreibeSicherungsNachtabellen(var ADatei: TextFile;
 begin
       // Eheschliessungen (mrg)
       tblEhen4.Open;
-      tblEhen4.IndexName := 'num';
+      tblEhen4.IndexName := DSIndexNummer;
       tblEhen4.First;
       WriteLn(ADatei, 'mrg');
       while not tblEhen4.Eof do
@@ -2571,7 +2571,7 @@ begin
     tblPersonen6.FindKey([Nummer]);
     if UpperCase(tblPersonen6Geschlecht.AsString) = ZielGeschlecht then
       AEmpfaenger(LeseVerwandtenPerson);
-    tblEhen2.IndexName := 'num';
+    tblEhen2.IndexName := DSIndexNummer;
     if UpperCase(tblPersonen6Geschlecht.AsString) = PartnerGeschlecht then
       PartnerAusgeben;
   end;
@@ -2583,7 +2583,7 @@ begin
     begin
       Nummer := StrToInt(Copy(AFrauen, (I - 1) * 7 + 1, 6));
       tblPersonen6.FindKey([Nummer]);
-      tblEhen2.IndexName := 'num';
+      tblEhen2.IndexName := DSIndexNummer;
       PartnerAusgeben;
     end;
   end;
@@ -2594,7 +2594,7 @@ procedure TDataModule2.LeseVerwandteFuerNichtenNeffen(AStartnummer, AVater,
 var
   Partner, Elternteil: Integer;
 begin
-  tblPersonen6.IndexName := 'vat';
+  tblPersonen6.IndexName := DSIndexVater;
   tblPersonen6.First;
   if AVater > 0 then
   begin
@@ -2608,13 +2608,13 @@ begin
     end;
   end;
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
   if tblEhen2.FindKey([AVater]) then
     while tblEhen2Nummer.AsInteger = AVater do
     begin
       if tblEhen2Epnum.AsInteger <> AMutter then
       begin
-        tblPersonen6.IndexName := 'mut';
+        tblPersonen6.IndexName := DSIndexMutter;
         tblPersonen6.First;
         tblPersonen6.FindKey([tblEhen2Epnum.AsInteger]);
         while tblPersonen6Vater.AsInteger = tblEhen2Epnum.AsInteger do
@@ -2628,7 +2628,7 @@ begin
       tblEhen2.Next;
       if tblEhen2.Eof then Break;
     end;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
   tblEhen2.First;
   if tblEhen2.FindKey([AStartnummer]) then
     while tblEhen2Nummer.AsInteger = AStartnummer do
@@ -2642,7 +2642,7 @@ begin
         if tblPersonen6Vater.AsInteger > 0 then
         begin
           Elternteil := tblPersonen6Vater.AsInteger;
-          tblPersonen6.IndexName := 'vat';
+          tblPersonen6.IndexName := DSIndexVater;
           tblPersonen6.First;
           tblPersonen6.FindKey([Elternteil]);
           while tblPersonen6Vater.AsInteger = Elternteil do
@@ -2661,7 +2661,7 @@ begin
         if tblPersonen6Mutter.AsInteger > 0 then
         begin
           Elternteil := tblPersonen6Mutter.AsInteger;
-          tblPersonen6.IndexName := 'mut';
+          tblPersonen6.IndexName := DSIndexMutter;
           tblPersonen6.First;
           tblPersonen6.FindKey([Elternteil]);
           while (AMaennlicheListe and (tblPersonen6Mutter.AsInteger = Elternteil)) or
@@ -2696,8 +2696,8 @@ begin
     tblPersonen6.FindKey([Nummer]);
     Geschlecht := UpperCase(tblPersonen6Geschlecht.AsString);
     if (Geschlecht <> 'M') and (Geschlecht <> 'W') then Continue;
-    if Geschlecht = 'M' then tblPersonen6.IndexName := 'vat'
-    else tblPersonen6.IndexName := 'mut';
+    if Geschlecht = 'M' then tblPersonen6.IndexName := DSIndexVater
+    else tblPersonen6.IndexName := DSIndexMutter;
     tblPersonen6.First;
     tblPersonen6.FindKey([Nummer]);
     while tblPersonen6Vater.AsInteger = Nummer do
@@ -2718,8 +2718,8 @@ procedure TDataModule2.LeseCousinen(const AVaterKette, AMutterKette,
   var
     I, Anzahl, Nummer: Integer;
   begin
-    if AVater then tblPersonen6.IndexName := 'vat'
-    else tblPersonen6.IndexName := 'mut';
+    if AVater then tblPersonen6.IndexName := DSIndexVater
+    else tblPersonen6.IndexName := DSIndexMutter;
     tblPersonen6.First;
     Anzahl := Round(Length(AKette) / 7);
     for I := 1 to Anzahl do
@@ -2744,7 +2744,7 @@ end;
 procedure TDataModule2.BereitePlausibilitaetslaufVor;
 begin
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
   tblPersonen.Open;
   tblPersonen.IndexName := '';
   tblPersonen.First;
@@ -3117,7 +3117,7 @@ procedure TDataModule2.DurchlaufeVorfahrenausgabe(
   AVerarbeiten: TVorfahrenZeileVerarbeiten);
 begin
   tblGedcomQuellenTitel.Open;
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   tblGedcomQuellenTitel.First;
   while not tblVorfahren.Eof do
   begin
@@ -3411,7 +3411,7 @@ begin
   begin
     Laufnummer := tblVorfahrenPp.AsInteger;
     Person := tblVorfahrenNummer.AsInteger;
-    tblVorfahren.IndexName := 'dsn';
+    tblVorfahren.IndexName := DSIndexDatensatz;
     tblVorfahren.FindKey([Person]);
     Result := Round(tblVorfahrenKek.AsFloat);
     tblVorfahren.IndexName := '';
@@ -3447,7 +3447,7 @@ begin
   tblPersonen7.Open;
   tblPersonen7.IndexName := '';
   tblEhen4.Open;
-  tblEhen4.IndexName := 'num';
+  tblEhen4.IndexName := DSIndexNummer;
   Result := tblPersonen7.FindKey([AStartnummer]);
   if not Result then Exit;
   Modell := TVorfahrenlaufModel.Create(ABasis, AGrenze,
@@ -3617,7 +3617,7 @@ var
 begin
   Result := False;
   Person := tblPersonenNummer.AsInteger;
-  tblEhen.IndexName := 'num';
+  tblEhen.IndexName := DSIndexNummer;
   tblEhen.FindKey([Person]);
   while tblEhenNummer.AsInteger = Person do
   begin
@@ -3654,7 +3654,7 @@ var
   Werte: TEheSpiegelwerte;
 begin
   tblEhen2.IndexName := 'nm';
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   if tblEhen2.FindKey([APartner]) then
     while APartner = tblEhen2Nummer.AsInteger do
     begin
@@ -3895,7 +3895,7 @@ end;
 function TDataModule2.BeginneFamilienblattVerwandtenEhen: Boolean;
 begin
   tblEhen4.Open;
-  tblEhen4.IndexName := 'num';
+  tblEhen4.IndexName := DSIndexNummer;
   tblPersonen7.IndexName := '';
   Result := tblEhen4.FindKey([tblPersonen6Nummer.AsInteger]);
 end;
@@ -4128,7 +4128,7 @@ function TDataModule2.LeseFamilienblattElternEhe(
   out ADaten: TFamilienblattEheDaten): Boolean;
 begin
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
   Result := tblEhen2.FindKey([tblPersonenVater.AsInteger]);
   if Result then Result := tblEhen2Epnum.AsInteger = tblPersonenMutter.AsInteger;
   if not Result then Exit;
@@ -4182,7 +4182,7 @@ begin
   tblEhen3.Open;
   tblEhen3.MasterSource := dscPersonen6;
   tblEhen3.MasterFields := 'nummer';
-  tblEhen3.IndexName := 'num';
+  tblEhen3.IndexName := DSIndexNummer;
   tblEhen3.First;
   tblPersonen7.Open;
   tblPersonen7.IndexName := '';
@@ -4244,11 +4244,11 @@ begin
     while not tblEhen.Eof and
       (tblEhenEpnum.AsInteger = tblPersonenNummer.AsInteger) do
       tblEhen.Delete;
-  tblEhen.IndexName := 'num';
+  tblEhen.IndexName := DSIndexNummer;
   tblEhen.MasterSource := dscPersonen;
   if AGeschlecht = 'M' then
   begin
-    tblPersonen.IndexName := 'vat';
+    tblPersonen.IndexName := DSIndexVater;
     tblPersonen.First;
     if tblPersonen.FindKey([ANummer]) then
       while tblPersonenVater.AsInteger = ANummer do
@@ -4261,7 +4261,7 @@ begin
   end
   else if AGeschlecht = 'W' then
   begin
-    tblPersonen.IndexName := 'mut';
+    tblPersonen.IndexName := DSIndexMutter;
     tblPersonen.First;
     if tblPersonen.FindKey([ANummer]) then
       while tblPersonenMutter.AsInteger = ANummer do
@@ -4512,7 +4512,7 @@ var
 begin
   if tblEhen.RecordCount <= 0 then Exit;
   Geschlecht := tblPersonenGeschlecht.AsString;
-  tblEhen.IndexName := 'num';
+  tblEhen.IndexName := DSIndexNummer;
   tblEhen.First;
   if tblEhen.FindKey([ANummer]) then
     while True do
@@ -4548,9 +4548,9 @@ var
     AVaterIndex, ADuplikatePruefen: Boolean);
   begin
     if AVaterIndex then
-      tblPersonen6.IndexName := 'vat'
+      tblPersonen6.IndexName := DSIndexVater
     else
-      tblPersonen6.IndexName := 'mut';
+      tblPersonen6.IndexName := DSIndexMutter;
     tblPersonen6.First;
     if (AElternteil <= 0) or not tblPersonen6.FindKey([AElternteil]) then Exit;
     while not tblPersonen6.Eof do
@@ -4662,7 +4662,7 @@ begin
   try
   tblNachnamen.Open;
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
 
   { The children of the father: the ones of the mother and the others. }
   if vater > 0 then
@@ -4696,7 +4696,7 @@ begin
   if vater > 0 then
   begin
     tblPersonen5.Open;
-    tblPersonen5.IndexName := 'vat';
+    tblPersonen5.IndexName := DSIndexVater;
     if tblPersonen5.FindKey([vater]) then
       LeseGeschwisterFuerElternteil(person, mutter, vater, 'vater',
         tblPersonen5Vater, zeile, AEmpfaenger);
@@ -4706,7 +4706,7 @@ begin
   if mutter > 0 then
   begin
     tblPersonen5.Open;
-    tblPersonen5.IndexName := 'mut';
+    tblPersonen5.IndexName := DSIndexMutter;
     if tblPersonen5.FindKey([mutter]) then
       LeseGeschwisterFuerElternteil(person, vater, mutter, 'mutter',
         tblPersonen5Mutter, zeile, AEmpfaenger);
@@ -4719,7 +4719,7 @@ begin
     for i := 0 to partnerVater.Count - 1 do
     begin
       tblPersonen5.Open;
-      tblPersonen5.IndexName := 'mut';
+      tblPersonen5.IndexName := DSIndexMutter;
       mutter2 := StrToInt(partnerVater[i]);
       if mutter2 > 0 then
         if tblPersonen5.FindKey([mutter2]) then
@@ -4749,7 +4749,7 @@ begin
     for i := 0 to partnerMutter.Count - 1 do
     begin
       tblPersonen5.Open;
-      tblPersonen5.IndexName := 'vat';
+      tblPersonen5.IndexName := DSIndexVater;
       mutter2 := StrToInt(partnerMutter[i]);
       if mutter2 > 0 then
         if tblPersonen5.FindKey([mutter2]) then
@@ -4794,7 +4794,7 @@ begin
   tblAusgabeZeilen.EmptyTable;
   tblAusgabeZeilen.Open;
   tblEhen4.Open;
-  tblEhen4.IndexName := 'num';
+  tblEhen4.IndexName := DSIndexNummer;
   tblEhen4.First;
 end;
 
@@ -4877,11 +4877,11 @@ begin
   tblEhen.Exclusive := True;
   tblEhen.Exclusive := False;
   tblEhen.Open;
-  tblEhen.IndexName := 'num';
+  tblEhen.IndexName := DSIndexNummer;
   tblPersonen3.Open;
   tblPersonen3.IndexName := '';
   tblPersonen4.Open;
-  tblPersonen4.IndexName := 'vat';
+  tblPersonen4.IndexName := DSIndexVater;
   tblPersonen5.Open;
   tblPersonen5.IndexName := '';
   tblPersonen6.Open;
@@ -5032,7 +5032,7 @@ end;
 procedure TDataModule2.BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);
 begin
   tblGedcomQuellenTitel.Open;
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   tblGedcomQuellenTitel.First;
   if AEhenOeffnen then tblEhen.Open;
 end;
@@ -5093,7 +5093,7 @@ begin
   end;
   tblPersonen.Post;
   tblGedcomQuellenTitel.Open;
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   Titel := Trim(AWert);
   Result := (Titel <> '') and not tblGedcomQuellenTitel.FindKey([Titel]);
 end;
@@ -5154,7 +5154,7 @@ begin
   tblPersonen.IndexName := '';
   tblPersonen.First;
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
   tblPersonen6.Open;
   tblPersonen6.IndexName := '';
   tblOrte.Open;
@@ -5379,7 +5379,7 @@ begin
   end;
 
   tblOrte.Open;
-  tblOrte.IndexName := 'ort_';
+  tblOrte.IndexName := DSIndexOrt;
   tblBerufe.Close;
   tblBerufe.EmptyTable;
   tblBerufe.Open;
@@ -5406,7 +5406,7 @@ begin
   end;
 
   tblGedcomQuellenTitel.Open;
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
 
   //005F110E: fehlende Eintraege aus Table17 in die Nachtabellen
   //uebernehmen (Namen zusaetzlich in die Namens-Comboboxen).
@@ -5779,12 +5779,12 @@ begin
     Personen.Open;
     if UpperCase(Trim(tblPersonenGeschlecht.AsString)) = 'M' then
     begin
-      Personen.IndexName := 'mut';
+      Personen.IndexName := DSIndexMutter;
       Elternfeld := 'Mutter';
     end
     else
     begin
-      Personen.IndexName := 'vat';
+      Personen.IndexName := DSIndexVater;
       Elternfeld := 'Vater';
     end;
     if not Personen.FindKey([Person]) then Exit;
@@ -6135,7 +6135,7 @@ begin
   if Trim(AOrt) <> '' then
   begin
     tblOrte.Open;
-    tblOrte.IndexName := 'ort_';
+    tblOrte.IndexName := DSIndexOrt;
     if not tblOrte.FindKey([AOrt]) then
     begin
       tblOrte.Append;
@@ -6294,7 +6294,7 @@ end;
 function TDataModule2.PositioniereOrtsdatei(const AOrt: string): Boolean;
 begin
   tblOrte.Open;
-  tblOrte.IndexName := 'ort_';
+  tblOrte.IndexName := DSIndexOrt;
   tblOrte.First;
   Result := False;
   if Trim(AOrt) <> '' then Result := tblOrte.FindKey([AOrt]);
@@ -6386,7 +6386,7 @@ end;
 function TDataModule2.ErzeugeQuellenliste: Boolean;
 begin
   tblGedcomQuellenTitel.Open;
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   tblGedcomQuellenTitel.First;
   Result := tblGedcomQuellenTitel.RecordCount <> 0;
   if not Result then
@@ -6462,7 +6462,7 @@ var
   function Partnerliste(ANummer: Integer): string;
   begin
     Result := '';
-    tblEhen4.IndexName := 'num';
+    tblEhen4.IndexName := DSIndexNummer;
     if not tblEhen4.FindKey([ANummer]) then Exit;
     while not tblEhen4.Eof do
     begin
@@ -6582,11 +6582,11 @@ var
     vaterIstElternteil := True;
     if UpperCase(AGeschlecht) = 'M' then
     begin
-      tblPersonen7.IndexName := 'vat';
+      tblPersonen7.IndexName := DSIndexVater;
     end
     else if UpperCase(AGeschlecht) = 'W' then
     begin
-      tblPersonen7.IndexName := 'mut';
+      tblPersonen7.IndexName := DSIndexMutter;
       vaterIstElternteil := False;
     end;
     if (UpperCase(AGeschlecht) <> 'M') and
@@ -6598,12 +6598,12 @@ var
   begin
     if UpperCase(APartnerGeschlecht) = 'M' then
     begin
-      tblPersonen6.IndexName := 'mut';
+      tblPersonen6.IndexName := DSIndexMutter;
       vaterIstElternteil := False;
     end
     else if UpperCase(APartnerGeschlecht) = 'W' then
     begin
-      tblPersonen6.IndexName := 'vat';
+      tblPersonen6.IndexName := DSIndexVater;
       vaterIstElternteil := True;
     end;
   end;
@@ -6780,7 +6780,7 @@ begin
   ATitel := 'Nachfahren von';
   AUntertitel := untertitel;
 
-  tblEhen4.IndexName := 'num';
+  tblEhen4.IndexName := DSIndexNummer;
   tblPersonen7.IndexName := '';
   tblPersonen6.IndexName := '';
   SetzeTable17KinderIndex(AGeschlecht);
@@ -6842,7 +6842,7 @@ begin
     tblEhen4.Open;
     tblPersonen5.Open;
     tblPersonen5.IndexName := '';
-    tblEhen4.IndexName := 'num';
+    tblEhen4.IndexName := DSIndexNummer;
     if AJahresfilter > 1 then
     begin
       tblPersonen5.Filter := jahrFilterText(AJahresfilter);
@@ -6958,9 +6958,9 @@ begin
         trenner := '';
         tblPersonen5.IndexName := '';
         if UpperCase(tblPersonen6Geschlecht.AsString) = 'M' then
-          tblPersonen5.IndexName := 'vat'
+          tblPersonen5.IndexName := DSIndexVater
         else if UpperCase(tblPersonen6Geschlecht.AsString) = 'W' then
-          tblPersonen5.IndexName := 'mut';
+          tblPersonen5.IndexName := DSIndexMutter;
         if (tblPersonen5.IndexName <> '') and
           tblPersonen5.FindKey([tblPersonen6Nummer.AsInteger]) then
           trenner := '(Nachfahren)';
@@ -7097,7 +7097,7 @@ end;
 procedure TDataModule2.OeffneAltImportQuellen;
 begin
   tblGedcomQuellen.Open;
-  tblGedcomQuellen.IndexName := IEAltImportQuellenindex;
+  tblGedcomQuellen.IndexName := DSIndexQuelle;
   tblGedcomQuellen.First;
 end;
 
@@ -7129,7 +7129,7 @@ begin
   tblNummernZusaetze.Close;
   tblNummernZusaetze.EmptyTable;
   tblNummernZusaetze.Open;
-  tblNummernZusaetze.IndexName := IERegisterIndex;
+  tblNummernZusaetze.IndexName := DSIndexRegister;
   Alt := '';
   tblNummernZusaetze.Append;
   for I := 0 to AEintraege.Count - 1 do
@@ -7178,7 +7178,7 @@ end;
 procedure TDataModule2.OeffneAdressenExportPersonen;
 begin
   tblPersonen7.Open;
-  tblPersonen7.IndexName := IEAdressenPersonenIndex;
+  tblPersonen7.IndexName := DSIndexNameGeburt;
 end;
 
 procedure TDataModule2.BereiteGedcomElternBeziehungenVor(
@@ -7187,7 +7187,7 @@ begin
   tblPersonen.IndexName := '';
   tblPersonen.First;
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
   tblEhen2.First;
   while not tblPersonen.Eof do
   begin
@@ -7537,7 +7537,7 @@ begin
   tblPersonen7.Open;                                    //005A63FB..6403
   tblPersonen7.IndexName := '';                         //005A6408..6412
   tblPersonen7.First;                                   //005A6417..641F
-  tblEhen.IndexName := 'num';                       //005A6424..6431
+  tblEhen.IndexName := DSIndexNummer;                       //005A6424..6431
 
   while not tblPersonen.Eof do                          //005A6436 jmp / cond 005A75C2..75CE
   begin
@@ -7614,7 +7614,7 @@ begin
             tblPaareIndm.AsString :=
               tblEhenIndm.AsString;                 //005A6997..69BA [2F4]
             fk := '';                                          //005A69C0..69C3
-            tblPersonen7.IndexName := 'vat';            //005A69C8..69D5
+            tblPersonen7.IndexName := DSIndexVater;            //005A69C8..69D5
             tblPersonen7.First;                         //005A69DA..69E2
             if tblPersonen7.FindKey([tblPersonenNummer.AsInteger]) then //005A69E7..6A0F je->005A6AAC
               while tblPersonen7Vater.AsInteger = tblPersonenNummer.AsInteger do //005A6A15 jmp / cond 005A6A88..6AA6
@@ -7696,7 +7696,7 @@ begin
             tblPaareIndm.AsString :=
               tblEhenIndm.AsString;                 //005A702A..704D [2F4]
             fk := '';                                          //005A7053..7056
-            tblPersonen7.IndexName := 'mut';            //005A705B..7068
+            tblPersonen7.IndexName := DSIndexMutter;            //005A705B..7068
             tblPersonen7.First;                         //005A706D..7075
             if tblPersonen7.FindKey([tblPersonenNummer.AsInteger]) then //005A707A..70A2 je->005A713F
               while tblPersonen7Mutter.AsInteger = tblPersonenNummer.AsInteger do //005A70A8 jmp / cond 005A711B..7139
@@ -7722,7 +7722,7 @@ begin
     {--- 005A71B4 M-Post-Loop (sequenziell, kein else) ---}
     if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then //005A71B4..71E8 jne->005A73AF
     begin
-      tblPersonen7.IndexName := 'vat';                  //005A71EE..71FB
+      tblPersonen7.IndexName := DSIndexVater;                  //005A71EE..71FB
       tblPersonen7.First;                               //005A7200..7208
       if tblPersonen7.FindKey([tblPersonenNummer.AsInteger]) then //005A720D..7235 je->005A72C3
         while tblPersonen7Vater.AsInteger = tblPersonenNummer.AsInteger do //005A723B jmp / cond 005A729F..72BD
@@ -7753,7 +7753,7 @@ begin
     {--- 005A73AF W-Post-Loop (sequenziell, kein else) ---}
     if UpperCase(tblPersonenGeschlecht.AsString) = 'W' then //005A73AF..73E3 jne->005A75AA
     begin
-      tblPersonen7.IndexName := 'mut';                  //005A73E9..73F6
+      tblPersonen7.IndexName := DSIndexMutter;                  //005A73E9..73F6
       tblPersonen7.First;                               //005A73FB..7403
       if tblPersonen7.FindKey([tblPersonenNummer.AsInteger]) then //005A7408..7430 je->005A74BE
         while tblPersonen7Mutter.AsInteger = tblPersonenNummer.AsInteger do //005A7436 jmp / cond 005A749A..74B8
@@ -7973,7 +7973,7 @@ begin
   nummerRettung := tblPersonenNummer.AsInteger;                      {005B42DB..42E8 [534]+58}
   { Table24.RecordCount - toter Aufruf, Ergebnis ungenutzt }
                                                                 {005B42EB..42F5 vtbl+14C}
-  tblVorfahren.IndexName := 'lfn';                         {005B42FB..4308}
+  tblVorfahren.IndexName := DSIndexLaufnummer;                         {005B42FB..4308}
   tblVorfahren.First;                                      {005B430D..4315}
   while not tblVorfahren.Eof do                            {005B513D..514C je->005B431F}
   begin
@@ -7998,19 +7998,19 @@ begin
               u := Zahl6(tblPersonenNummer.AsInteger); {005B44F1..44FF}
               if GedcomPersonGewaehlt(AAuswahl, u) then           {005B4504..4521 jle->005B4570}
               begin
-                tblVorfahren.IndexName := 'dsn';         {005B4523..4530}
+                tblVorfahren.IndexName := DSIndexDatensatz;         {005B4523..4530}
                 tblVorfahren.FindKey([tblPersonenNummer.AsInteger]); {005B4535..4556}
                 s0C := Zahl6(tblVorfahrenLfdn.AsInteger); {005B455B..456B s0C :=}
               end;
               u := Zahl6(tblEhenEpnum.AsInteger); {005B4570..4580}
               if GedcomPersonGewaehlt(AAuswahl, u) then           {005B4585..45A2 jle->005B45FC}
               begin
-                tblVorfahren.IndexName := 'dsn';         {005B45A4..45B1}
+                tblVorfahren.IndexName := DSIndexDatensatz;         {005B45A4..45B1}
                 tblVorfahren.FindKey([tblEhenEpnum.AsInteger]); {005B45B6..45D7}
                 v := Zahl6(tblVorfahrenLfdn.AsInteger); {005B45DC..45EC}
                 s0C := s0C + v;                                 {005B45F1..45F7 @LStrCat}
               end;
-              tblVorfahren.IndexName := 'lfn';           {005B45FC..4609}
+              tblVorfahren.IndexName := DSIndexLaufnummer;           {005B45FC..4609}
               tblVorfahren.FindKey([laufNummer]);               {005B460E..4622}
               tblPersonen4.IndexFieldNames := 'Vater';    {005B4627..4634 SetIndexFieldNames}
               if tblPersonen4.FindKey([tblPersonenNummer.AsInteger]) then {005B4639..4661 je->005B47A9}
@@ -8021,11 +8021,11 @@ begin
                     if tblPersonen4Mutter.AsInteger = tblEhenEpnum.AsInteger then {005B46A4..46C2 jne->005B4767}
                     begin
                       laufNummer := tblVorfahrenLfdn.AsInteger; {005B46C8..46D5}
-                      tblVorfahren.IndexName := 'dsn';   {005B46D7..46E4}
+                      tblVorfahren.IndexName := DSIndexDatensatz;   {005B46D7..46E4}
                       tblVorfahren.FindKey([tblPersonen4Nummer.AsInteger]); {005B46E9..470A}
                       v := Zahl6(tblVorfahrenLfdn.AsInteger); {005B470F..4727}
                       s4 := s4 + '*' + v;                       {005B472C..4737 CatN3}
-                      tblVorfahren.IndexName := 'lfn';   {005B473C..4749}
+                      tblVorfahren.IndexName := DSIndexLaufnummer;   {005B473C..4749}
                       tblVorfahren.FindKey([laufNummer]);       {005B474E..4762}
                     end;
                   tblPersonen4.Next;                      {005B4767..476F}
@@ -8044,7 +8044,7 @@ begin
               u := Zahl6(tblPersonenNummer.AsInteger); {005B4839..4849}
               if GedcomPersonGewaehlt(AAuswahl, u) then           {005B484E..486B jle->005B48BA}
               begin
-                tblVorfahren.IndexName := 'dsn';         {005B486D..487A}
+                tblVorfahren.IndexName := DSIndexDatensatz;         {005B486D..487A}
                 tblVorfahren.FindKey([tblPersonenNummer.AsInteger]); {005B487F..48A0}
                 s0C := Zahl6(tblVorfahrenLfdn.AsInteger); {005B48A5..48B5 s0C :=}
               end;
@@ -8056,7 +8056,7 @@ begin
                 v := Zahl6(tblVorfahrenLfdn.AsInteger); {005B4914..4924}
                 s0C := v + s0C;                                 {005B4929..4932 Cat3 umgekehrt}
               end;
-              tblVorfahren.IndexName := 'lfn';           {005B4937..4944}
+              tblVorfahren.IndexName := DSIndexLaufnummer;           {005B4937..4944}
               tblVorfahren.FindKey([laufNummer]);               {005B4949..495D}
               tblPersonen4.IndexFieldNames := 'Mutter';   {005B4962..496F}
               if tblPersonen4.FindKey([tblPersonenNummer.AsInteger]) then {005B4974..499C je->005B4AE4}
@@ -8067,11 +8067,11 @@ begin
                     if tblPersonen4Vater.AsInteger = tblEhenEpnum.AsInteger then {005B49DF..49FD jne->005B4AA2}
                     begin
                       laufNummer := tblVorfahrenLfdn.AsInteger; {005B4A03..4A10}
-                      tblVorfahren.IndexName := 'dsn';   {005B4A12..4A1F}
+                      tblVorfahren.IndexName := DSIndexDatensatz;   {005B4A12..4A1F}
                       tblVorfahren.FindKey([tblPersonen4Nummer.AsInteger]); {005B4A24..4A45}
                       v := Zahl6(tblVorfahrenLfdn.AsInteger); {005B4A4A..4A62}
                       s4 := s4 + '*' + v;                       {005B4A67..4A72 CatN3}
-                      tblVorfahren.IndexName := 'lfn';   {005B4A77..4A84}
+                      tblVorfahren.IndexName := DSIndexLaufnummer;   {005B4A77..4A84}
                       tblVorfahren.FindKey([laufNummer]);       {005B4A89..4A9D}
                     end;
                   tblPersonen4.Next;                      {005B4AA2..4AAA}
@@ -8104,11 +8104,11 @@ begin
             if GedcomPersonGewaehlt(AAuswahl, u) then               {005B4C40..4C63 jle->005B4D0E}
             begin
               laufNummer := tblVorfahrenLfdn.AsInteger;           {005B4C69..4C76}
-              tblVorfahren.IndexName := 'dsn';             {005B4C78..4C85}
+              tblVorfahren.IndexName := DSIndexDatensatz;             {005B4C78..4C85}
               tblVorfahren.FindKey([tblPersonen4Nummer.AsInteger]); {005B4C8A..4CAB}
               v := Zahl6(tblVorfahrenLfdn.AsInteger); {005B4CB0..4CCB}
               s4 := s4 + '*' + v;                                 {005B4CD0..4CDE CatN3}
-              tblVorfahren.IndexName := 'lfn';             {005B4CE3..4CF0}
+              tblVorfahren.IndexName := DSIndexLaufnummer;             {005B4CE3..4CF0}
               tblVorfahren.FindKey([laufNummer]);                 {005B4CF5..4D09}
             end;
           end;
@@ -8119,13 +8119,13 @@ begin
       begin
         Inc(paarIndex);                                                 {005B4D5A}
         laufNummer := tblVorfahrenLfdn.AsInteger;                 {005B4D5B..4D68}
-        tblVorfahren.IndexName := 'dsn';                   {005B4D6A..4D77}
+        tblVorfahren.IndexName := DSIndexDatensatz;                   {005B4D6A..4D77}
         tblVorfahren.FindKey([tblPersonenNummer.AsInteger]); {005B4D7C..4D9D}
         u := Zahl6(tblVorfahrenLfdn.AsInteger);       {005B4DA2..4DB5}
         v := Zahl6(paarIndex);                                     {005B4DCE..4DD0}
         APaare.Add(u + '000000' + s4 + v);                 {005B4DBA..4DF8 CatN4+Add}
         AKinder.Add(s4 + v);                                {005B4DFB..4E29 Cat3+Add}
-        tblVorfahren.IndexName := 'lfn';                   {005B4E2C..4E39}
+        tblVorfahren.IndexName := DSIndexLaufnummer;                   {005B4E2C..4E39}
         tblVorfahren.FindKey([laufNummer]);                       {005B4E3E..4E52}
       end;
     end
@@ -8141,11 +8141,11 @@ begin
             if GedcomPersonGewaehlt(AAuswahl, u) then               {005B4F08..4F2B jle->005B4FD6}
             begin
               laufNummer := tblVorfahrenLfdn.AsInteger;           {005B4F31..4F3E}
-              tblVorfahren.IndexName := 'dsn';             {005B4F40..4F4D}
+              tblVorfahren.IndexName := DSIndexDatensatz;             {005B4F40..4F4D}
               tblVorfahren.FindKey([tblPersonen4Nummer.AsInteger]); {005B4F52..4F73}
               v := Zahl6(tblVorfahrenLfdn.AsInteger); {005B4F78..4F93}
               s4 := s4 + '*' + v;                                 {005B4F98..4FA6 CatN3}
-              tblVorfahren.IndexName := 'lfn';             {005B4FAB..4FB8}
+              tblVorfahren.IndexName := DSIndexLaufnummer;             {005B4FAB..4FB8}
               tblVorfahren.FindKey([laufNummer]);                 {005B4FBD..4FD1}
             end;
           end;
@@ -8156,20 +8156,20 @@ begin
       begin
         Inc(paarIndex);                                                 {005B5022}
         laufNummer := tblVorfahrenLfdn.AsInteger;                 {005B5023..5030}
-        tblVorfahren.IndexName := 'dsn';                   {005B5032..503F}
+        tblVorfahren.IndexName := DSIndexDatensatz;                   {005B5032..503F}
         tblVorfahren.FindKey([tblPersonenNummer.AsInteger]); {005B5044..5065}
         u := Zahl6(tblVorfahrenLfdn.AsInteger);       {005B506F..5082}
         v := Zahl6(paarIndex);                                     {005B5090..5098}
         APaare.Add('000000' + u + s4 + v);                 {005B506A..50C0 CatN4+Add}
         AKinder.Add(s4 + v);                                {005B50C3..50F1 Cat3+Add}
-        tblVorfahren.IndexName := 'lfn';                   {005B50F4..5101}
+        tblVorfahren.IndexName := DSIndexLaufnummer;                   {005B50F4..5101}
         tblVorfahren.FindKey([laufNummer]);                       {005B5106..511A}
       end;
     end;
     tblVorfahren.Next;                                     {005B511F..5127}
   end;
   {--- 005B5152 Epilog ---}
-  tblVorfahren.IndexName := 'dsn';                         {005B5152..515F}
+  tblVorfahren.IndexName := DSIndexDatensatz;                         {005B5152..515F}
   tblPersonen.FindKey([nummerRettung]);                              {005B5164..5178 [5C] FindKey}
   { SEH-Teardown + @LStrArrayClr [ebp-0D4],2F / [ebp-0C],3 - nicht transkribiert }
 end;
@@ -8251,7 +8251,7 @@ function TDataModule2.LeseOFBVerweis(ANummer: Integer;
   var AAlterIndex: AnsiString; out AVerweis: Integer): Boolean;
 begin
   AAlterIndex := tblOFBArbeit.IndexName;
-  tblOFBArbeit.IndexName := IEOFBPersonenindex;
+  tblOFBArbeit.IndexName := DSIndexArbeitPerson;
   tblOFBArbeit.First;
   Result := tblOFBArbeit.FindKey([StrToInt(Zahl6(ANummer))]);
   if Result then
@@ -8267,7 +8267,7 @@ begin
   if Trim(AOrtsverweise) <> '' then                         {00594C32..C49 Trim jbe->00594EC3}
   begin
     tblOrte.Open;                               {00594C4F..C5C [0CC]}
-    tblOrte.IndexName := IEOFBOrtsindex;                {00594C61..C73 [5956AC]}
+    tblOrte.IndexName := DSIndexOrt;                {00594C61..C73 [5956AC]}
     tblAusgabeZeilen.Append;                             {00594C78..C85 [0E0]}
     tblAusgabeZeilenZeile.AsString := ' ';               {00594C8A..C9E [1E8]+0B0 edx=595458}
     tblAusgabeZeilen.Post;                               {00594CA4..CB3 +248}
@@ -8305,8 +8305,8 @@ var
 begin
   { 0058E9AD: tblOFBArbeit-Nachlauf }
   tblPersonen.IndexName := '';                              {0058E9AD..E9B9 xor edx,edx}
-  tblEhen4.IndexName := 'num';                          {0058E9BE..E9D0 [5953AC]}
-  tblOFBArbeit.IndexName := 'Pro';                                  {0058E9D5..E9E7 [595418]}
+  tblEhen4.IndexName := DSIndexNummer;                          {0058E9BE..E9D0 [5953AC]}
+  tblOFBArbeit.IndexName := DSIndexArbeitPerson;                                  {0058E9D5..E9E7 [595418]}
   tblOFBArbeit.First;                                               {0058E9EC..E9F9}
   while not tblOFBArbeit.Eof do                                     {0058E9FE jmp->EEE0 / EEF4 je->EA03}
   begin
@@ -8322,7 +8322,7 @@ begin
           s := Zahl6(tblPersonenMutter.AsInteger);     {0058EAE5..EB1C [53C]}
           if Pos(s, tblOFBArbeitEh.AsString) > 0 then               {0058EB21..EB2F jle->EC57}
           begin
-            tblPersonen.IndexName := 'mut';                 {0058EB35..EB44 [595424]}
+            tblPersonen.IndexName := DSIndexMutter;                 {0058EB35..EB44 [595424]}
             if not tblPersonen.FindKey([StrToInt(u)]) then  {0058EB49..EB77 jne->EC57}
               if not tblEhen4.FindKey([StrToInt(u)]) then {0058EB7D..EBAE jne->EC57}
               begin
@@ -8353,7 +8353,7 @@ begin
           if Pos(IntToStr(tblPersonenVater.AsInteger),      {0058ED1D..ED67 IntToStr-Nadel}
                  tblOFBArbeitEh.AsString) > 0 then
           begin
-            tblPersonen.IndexName := 'vat';                 {0058ED6D..ED7C [595430]}
+            tblPersonen.IndexName := DSIndexVater;                 {0058ED6D..ED7C [595430]}
             if not tblPersonen.FindKey([StrToInt(u)]) then  {0058ED81..EDAF jne->EE8F}
               if not tblEhen4.FindKey([StrToInt(u)]) then {0058EDB5..EDE6 jne->EE8F}
               begin
@@ -8428,8 +8428,8 @@ begin
   end;
   { 0058F159: Aus-Copy-Loop — Eltern-Nm -> tblOFBArbeitAus [920] }
   tblPersonen.IndexName := '';                              {0058F159..F165}
-  tblEhen4.IndexName := 'num';                          {0058F16A..F17C [5953AC]}
-  tblOFBArbeit.IndexName := 'Pro';                                  {0058F181..F193 [595418]}
+  tblEhen4.IndexName := DSIndexNummer;                          {0058F16A..F17C [5953AC]}
+  tblOFBArbeit.IndexName := DSIndexArbeitPerson;                                  {0058F181..F193 [595418]}
   tblOFBArbeit.First;                                               {0058F198..F1A5}
   while not tblOFBArbeit.Eof do                                     {0058F1AA jmp->F3E7 / F3FB je->F1AF}
   begin
@@ -8514,7 +8514,7 @@ begin
           while tblEhen4Nummer.AsInteger =              {0058E656..7E je->DFFD / jmp->E974}
                 tblPersonenNummer.AsInteger do
           begin
-            tblOFBArbeit.IndexName := 'Pro';                          {0058E00A..E00F [595418]}
+            tblOFBArbeit.IndexName := DSIndexArbeitPerson;                          {0058E00A..E00F [595418]}
             u := Zahl6(tblEhen4Epnum.AsInteger);     {0058E014..E02C [ebp-1BC]}
             if tblOFBArbeit.FindKey([u]) then                        {0058E031..E063 +2C4 je->E10E}
             begin
@@ -8546,7 +8546,7 @@ begin
         begin
           { 0058E689: kein Ehen-Fund (Table18-FindKey fehlgeschlagen) }
           if not AMitLedigen then                                 {0058E689..E690 jne->E6A6}
-            tblPersonen.IndexName := 'mut';                  {0058E692..E6A1 [595424]}
+            tblPersonen.IndexName := DSIndexMutter;                  {0058E692..E6A1 [595424]}
           if tblPersonen.FindKey([StrToInt(u48)]) then       {0058E6A6..E6D4 je->E937}
           begin
             tblPersonen.IndexName := '';                     {0058E6DA..E6E6 xor edx,edx}
@@ -8721,7 +8721,7 @@ end;
 function TDataModule2.LeseOFBOrt(const AOrt: AnsiString;
   out AAbkuerzung: AnsiString; out ADatensatz: Integer): Boolean;
 begin
-  tblOrte.IndexName := IEOFBOrtsindex;
+  tblOrte.IndexName := DSIndexOrt;
   Result := tblOrte.FindKey([AOrt]);
   if Result then
   begin
@@ -8736,7 +8736,7 @@ end;
 procedure TDataModule2.BereiteFamilienblattQuellenVor;
 begin
   tblGedcomQuellenTitel.Open;
-  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
   tblGedcomQuellenTitel.First;
 end;
 
@@ -8750,14 +8750,14 @@ begin
   liste.Duplicates := dupIgnore;
 
   tblPersonen5.Open;
-  tblPersonen5.IndexName := 'namgeb';
+  tblPersonen5.IndexName := DSIndexNameGeburt;
   tblPersonen5.First;
   tblEhen2.Open;
-  tblEhen2.IndexName := 'num';
+  tblEhen2.IndexName := DSIndexNummer;
 
   if AOrtsliste and AAllePersonen then
   begin
-    tblOrte.IndexName := 'ort_';
+    tblOrte.IndexName := DSIndexOrt;
     tblOrte.First;
     while not tblOrte.EOF do
     begin
@@ -8767,7 +8767,7 @@ begin
   end
   else if AOrtsliste then
   begin
-    tblPersonen5.IndexName := 'namgeb';
+    tblPersonen5.IndexName := DSIndexNameGeburt;
     tblPersonen5.FindKey([ANameOderOrt]);
     while True do
     begin
@@ -8871,7 +8871,7 @@ begin
     tblAusgabeZeilen.Close;
     tblAusgabeZeilen.EmptyTable;
     tblAusgabeZeilen.Open;
-    tblPersonen.IndexName := 'namgeb';
+    tblPersonen.IndexName := DSIndexNameGeburt;
     tblPersonen7.Open;
     tblPersonen7.Refresh;
     tblPersonen.DisableControls;
@@ -8982,9 +8982,9 @@ begin
       FortschrittAktualisieren;
       tblPersonen7.IndexName := '';
       if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then
-        tblPersonen7.IndexName := 'vat'
+        tblPersonen7.IndexName := DSIndexVater
       else if UpperCase(tblPersonenGeschlecht.AsString) = 'W' then
-        tblPersonen7.IndexName := 'mut';
+        tblPersonen7.IndexName := DSIndexMutter;
 
       { The historic handler re-enabled controls for the relationship check. }
       tblPersonen.EnableControls;

@@ -3,10 +3,8 @@ unit AHNImportExportFormatStrings;
 interface
 
 const
-  IEOFBOrtsindex = 'ort_';
   IEOFBOrtsabkuerzungen = 'Orts-Abk'#195#188'rzungen: ';
   IEOFBOrtsabkuerzungTrenner = ': ';
-  IEOFBPersonenindex = 'Pro';
   IEOFBGeburtsmarke = ' * ';
   IEOFBTaufmarke = ' ~ ';
   IEOFBSterbemarke = ' + ';
@@ -22,8 +20,6 @@ const
   IEAdressenHerr = 'Herr';
   IEAdressenHerrn = 'Herrn';
   IEAdressenFrau = 'Frau';
-  IEAdressenPersonenIndex = 'namgeb';
-  IERegisterIndex = 'namort';
   IERegisterTrenner = #15;
   IERegisterZusatzTrenner = ', ';
   IERegisterUnbekannt = 'NN';
@@ -33,7 +29,6 @@ const
   IEAhnenDOSDatei = 'ahnen.dbf';
   IEOSBDatei = 'kibu.dbf';
   IEAltImportNummer = 'num';
-  IEAltImportQuellenindex = 'qu';
   IEGedcomAndereBeziehung = 'andere Beziehung';
   IEGedcomKopf = '0 HEAD';
   IEGedcomZeichensatzANSI = '1 CHAR ANSI';
