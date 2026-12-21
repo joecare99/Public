@@ -877,6 +877,7 @@ type
     function LeseFamilienblattLebensdaten: TFamilienblattLebensdaten;
     function LeseFamilienblattPersonZusatz: TFamilienblattPersonZusatz;
     function LeseFamilienblattKommentar: string;
+    function LeseFamilienblattVerwandtenKopf: TFamilienblattVerwandtenKopf;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3751,6 +3752,19 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattVerwandtenKopf: TFamilienblattVerwandtenKopf;
+begin
+  Result.Nummer := tblPersonen6Nummer.AsInteger;
+  Result.Name := tblPersonen6Name.AsString;
+  Result.Vornamen := tblPersonen6Vornamen.AsString;
+  Result.Religion := tblPersonen6Religion.AsString;
+  Result.ID := tblPersonen6IDNR.AsString;
+  Result.Quelle := tblPersonen6Quelle.AsString;
+  Result.Schreibweisen := tblPersonen6Namex.AsString;
+  Result.Beruf := tblPersonen6Beruf.AsString;
+  Result.Hausname := tblPersonen6Hausname.AsString;
 end;
 
 function TDataModule2.LeseFamilienblattPersonZusatz: TFamilienblattPersonZusatz;

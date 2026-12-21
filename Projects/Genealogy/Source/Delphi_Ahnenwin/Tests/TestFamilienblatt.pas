@@ -26,9 +26,63 @@ type
     procedure TestPersonKopfHtmlZeile;
     procedure TestLebensdatenHtmlZeilen;
     procedure TestPersonZusatzUndKommentarHtml;
+    procedure TestVerwandtenKopfHtml;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestVerwandtenKopfHtml;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattVerwandtenKopf;
+  Optionen: TFamilienblattVerwandtenOptionen;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Nummer := 7; Daten.Name := 'Mueller'; Daten.Vornamen := 'Hans';
+    Daten.Religion := 'ev.'; Daten.ID := '42'; Daten.Quelle := 'Quelle';
+    Daten.Schreibweisen := '  Meier  '; Daten.Beruf := 'Bauer'; Daten.Hausname := 'Hof';
+    Optionen.Religion := True; Optionen.ID := True; Optionen.Datensatznummer := True;
+    Optionen.Quellen := True; Optionen.Schreibweisen := True;
+    Optionen.Beruf := True; Optionen.Hausname := True;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenKopf(Datei, '    Vater : ', Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(7, Zeilen.Count);
+    CheckEquals('<DL><DT>', Zeilen[0]);
+    CheckEquals('    Vater : <b>MUELLER Hans (DS 7), ev. (ID: 42)</B><BR>', Zeilen[1]);
+    CheckEquals('</DT><DD>', Zeilen[2]);
+    CheckEquals('Qu.: Quelle<BR>', Zeilen[3]);
+    CheckEquals('Schreibweisen: Meier<BR>', Zeilen[4]);
+    CheckEquals('              Bauer<BR>', Zeilen[5]);
+    CheckEquals('              Hof<BR>', Zeilen[6]);
+    Optionen.Religion := False; Optionen.ID := False; Optionen.Datensatznummer := False;
+    Optionen.Quellen := False; Optionen.Schreibweisen := False;
+    Optionen.Beruf := False; Optionen.Hausname := False;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenKopf(Datei, '', Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(3, Zeilen.Count);
+    CheckEquals('<b>MUELLER Hans</B><BR>', Zeilen[1]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestPersonZusatzUndKommentarHtml;
 const

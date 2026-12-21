@@ -5418,7 +5418,6 @@ end;
 procedure TForm1.famblattx_daten(const APraefix: AnsiString);
 var
   einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
-  infoText: AnsiString;                 //[ebp-0C] = ', Religion (ID: n)'
   quellenText: AnsiString;               //[ebp-14] = ' [Quelle]'
   ursachenText: AnsiString;              //[ebp-8]  = ' (Todesursache)'
   alterText: AnsiString;                //[ebp-18] = ' (Alter)'
@@ -5426,6 +5425,7 @@ var
   kommentarIndex: Integer;                      //[ebp-24] Kommentar-Zeilenloop
   personenNummer: Integer;                 //EDI = Table17Nummer (944)
   zeilenText: AnsiString;                 //[ebp-1C] aufgebaute Ehe-Zeile
+  kopfOptionen: TFamilienblattVerwandtenOptionen;
 begin
   { (005F2F6C) HTML-Datenblock einer Person fuer die Familientafel: der
     uebergebene Text ist die Rollen-Bezeichnung (z.B. '    Vater : '),
@@ -5438,53 +5438,15 @@ begin
   //Handler 5F50E6 -> @HandleFinally.
   try
     einrueckung := '              ';                          //005F2FA8 (14 Spaces)
-    infoText := '';                                        //005F2FAD
-    //005F2FB5-005F2FCC: CheckBox7 (318) + Religion (88C) ->
-    //', <Religion>' an die Namenszeile.
-    if Form17.chkBekenntnis.Checked and
-       (Trim(DataModule2.tblPersonen6Religion.AsString) <> '') then
-      infoText := ', ' + DataModule2.tblPersonen6Religion.AsString; //005F300A
-    //005F300F-005F306B: CheckBox1 (300) + IDNR (900) ->
-    //' (ID: <IDNR>)'.
-    if Form17.chkIDs.Checked and
-       (DataModule2.tblPersonen6IDNR.AsString <> '') then
-      infoText := infoText + ' (ID: ' + DataModule2.tblPersonen6IDNR.AsString + ')'; //005F3066
-    Writeln(TextFile(gHtmlDatei), '<DL><DT>');       //005F307A
-    //005F3084-005F319D: Namenszeile, je nach CheckBox9 (340) mit
-    //oder ohne '(DS <Nummer>)'.
-    textPuffer := UmlautObercase(DataModule2.tblPersonen6Name.AsString);       //005F30C1/005F3151
-    if Form17.chkDatensatzNr.Checked then
-      Writeln(TextFile(gHtmlDatei), APraefix + '<b>' + textPuffer + ' ' +
-        DataModule2.tblPersonen6Vornamen.AsString + ' (DS ' +
-        IntToStr(DataModule2.tblPersonen6Nummer.AsInteger) + ')' +
-        infoText + '</B><BR>')                            //005F3120 (@LStrCatN 10)
-    else
-      Writeln(TextFile(gHtmlDatei), APraefix + '<b>' + textPuffer + ' ' +
-        DataModule2.tblPersonen6Vornamen.AsString + infoText +
-        '</B><BR>');                                   //005F318E (@LStrCatN 7)
-    Writeln(TextFile(gHtmlDatei), '</DT><DD>');               //005F31AC
-    //005F31B6-005F322C: CheckBox2 (304) + Quelle (93C) ->
-    //'Qu.: <Quelle><BR>'.
-    if Form17.chkQuellen.Checked and
-       (Trim(DataModule2.tblPersonen6Quelle.AsString) <> '') then
-      Writeln(TextFile(gHtmlDatei), 'Qu.: ' +
-        DataModule2.tblPersonen6Quelle.AsString + '<BR>');   //005F3222
-    //005F32BD-005F32B8: CheckBox14 (32C) + Namex (8FC) ->
-    //'Schreibweisen: <Namex><BR>'.
-    if Form17.chkAndereSchreibweisen.Checked and
-       (Trim(DataModule2.tblPersonen6Namex.AsString) <> '') then
-      Writeln(TextFile(gHtmlDatei), 'Schreibweisen: ' +
-        Trim(DataModule2.tblPersonen6Namex.AsString) + '<BR>'); //005F32A1
-    //005F32C4-005F3349: CheckBox11 (320) + Beruf (890).
-    if Form17.chkBeruf.Checked and
-       (Trim(DataModule2.tblPersonen6Beruf.AsString) <> '') then
-      Writeln(TextFile(gHtmlDatei), einrueckung +
-        DataModule2.tblPersonen6Beruf.AsString + '<BR>');    //005F332F
-    //005F334E-005F33D5: CheckBox13 (328) + Hausname (908).
-    if Form17.chkHofname.Checked and
-       (Trim(DataModule2.tblPersonen6Hausname.AsString) <> '') then
-      Writeln(TextFile(gHtmlDatei), einrueckung +
-        DataModule2.tblPersonen6Hausname.AsString + '<BR>'); //005F33C0
+    kopfOptionen.Religion := Form17.chkBekenntnis.Checked;
+    kopfOptionen.ID := Form17.chkIDs.Checked;
+    kopfOptionen.Datensatznummer := Form17.chkDatensatzNr.Checked;
+    kopfOptionen.Quellen := Form17.chkQuellen.Checked;
+    kopfOptionen.Schreibweisen := Form17.chkAndereSchreibweisen.Checked;
+    kopfOptionen.Beruf := Form17.chkBeruf.Checked;
+    kopfOptionen.Hausname := Form17.chkHofname.Checked;
+    SchreibeFamilienblattVerwandtenKopf(TextFile(gHtmlDatei), APraefix,
+      DataModule2.LeseFamilienblattVerwandtenKopf, kopfOptionen);
     //005F33DF-005F35B8: Geburt - nur wenn Gebjahr (89C) oder
     //Gebort (8A0) vorhanden; Quelleg (8E0) als ' [...]' wenn
     //CheckBox2 gesetzt; Table13.IndexName := '' vor dem FindKey.

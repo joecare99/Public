@@ -33,6 +33,13 @@ type
   TFamilienblattPersonZusatz = record
     Quelle, Schreibweisen: string;
   end;
+  TFamilienblattVerwandtenKopf = record
+    Nummer: Integer;
+    Name, Vornamen, Religion, ID, Quelle, Schreibweisen, Beruf, Hausname: string;
+  end;
+  TFamilienblattVerwandtenOptionen = record
+    Religion, ID, Datensatznummer, Quellen, Schreibweisen, Beruf, Hausname: Boolean;
+  end;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
@@ -50,10 +57,40 @@ function PersonenfelderAlsHTML(const AKommentar: string;
   AMitUID, AMitAenderung: Boolean): string;
 procedure SchreibeFamilienblattKommentar(var ADatei: TextFile;
   const AKommentar: string; AMitUID, AMitAenderung, AMitText: Boolean);
+procedure SchreibeFamilienblattVerwandtenKopf(var ADatei: TextFile;
+  const APraefix: string; const ADaten: TFamilienblattVerwandtenKopf;
+  const AOptionen: TFamilienblattVerwandtenOptionen);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+procedure SchreibeFamilienblattVerwandtenKopf(var ADatei: TextFile;
+  const APraefix: string; const ADaten: TFamilienblattVerwandtenKopf;
+  const AOptionen: TFamilienblattVerwandtenOptionen);
+var
+  Info, Text: string;
+begin
+  Info := '';
+  if AOptionen.Religion and (Trim(ADaten.Religion) <> '') then
+    Info := ', ' + ADaten.Religion;
+  if AOptionen.ID and (ADaten.ID <> '') then
+    Info := Info + ' (ID: ' + ADaten.ID + ')';
+  WriteLn(ADatei, '<DL><DT>');
+  Text := APraefix + '<b>' + UmlautObercase(ADaten.Name) + ' ' + ADaten.Vornamen;
+  if AOptionen.Datensatznummer then
+    Text := Text + ' (DS ' + IntToStr(ADaten.Nummer) + ')';
+  WriteLn(ADatei, Text + Info + '</B><BR>');
+  WriteLn(ADatei, '</DT><DD>');
+  if AOptionen.Quellen and (Trim(ADaten.Quelle) <> '') then
+    WriteLn(ADatei, 'Qu.: ' + ADaten.Quelle + '<BR>');
+  if AOptionen.Schreibweisen and (Trim(ADaten.Schreibweisen) <> '') then
+    WriteLn(ADatei, 'Schreibweisen: ' + Trim(ADaten.Schreibweisen) + '<BR>');
+  if AOptionen.Beruf and (Trim(ADaten.Beruf) <> '') then
+    WriteLn(ADatei, '              ' + ADaten.Beruf + '<BR>');
+  if AOptionen.Hausname and (Trim(ADaten.Hausname) <> '') then
+    WriteLn(ADatei, '              ' + ADaten.Hausname + '<BR>');
+end;
 
 procedure SchreibeFamilienblattPersonZusatz(var ADatei: TextFile;
   const ADaten: TFamilienblattPersonZusatz; AQuellen, ASchreibweisen: Boolean);

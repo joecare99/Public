@@ -1431,6 +1431,7 @@ var
   familienblattKopf: TFamilienblattPersonKopf;
   familienblattLeben: TFamilienblattLebensdaten;
   familienblattZusatz: TFamilienblattPersonZusatz;
+  verwandtenKopf: TFamilienblattVerwandtenKopf;
   familienblattQuellen: TEheQuellen;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
@@ -1766,6 +1767,13 @@ begin
       CheckEquals(1, DataModule2.tblPersonen.RecordCount);
       CheckEquals(1, DataModule2.tblPersonen6.RecordCount);
       CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+      verwandtenKopf := DataModule2.LeseFamilienblattVerwandtenKopf;
+      CheckEquals(Basis + 1, verwandtenKopf.Nummer);
+      CheckEquals('NachTest1', verwandtenKopf.Name);
+      CheckEquals('T-1', verwandtenKopf.ID);
+      CheckEquals('Personenquelle', verwandtenKopf.Quelle);
+      CheckEquals('Testberuf', verwandtenKopf.Beruf);
+      CheckEquals('Testhof', verwandtenKopf.Hausname);
     finally
       DataModule2.tblPersonen.Filtered := False;
       DataModule2.tblPersonen.Filter := altExcelFilter;

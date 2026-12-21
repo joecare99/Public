@@ -194,6 +194,8 @@ Lebensdaten, Taufpaten und Lebensort der Startperson werden ebenso getrennt
 gelesen und unter Beibehaltung der Ausgabeoptionen als HTML geschrieben.
 Quellen, Schreibweisen und Kommentare werden ebenfalls getrennt gelesen und
 ausgegeben; die Aufbereitung virtueller Felder ist gemeinsam nutzbar.
+Auch die anders formatierte Kopfzeile von Verwandten wird aus Rohdaten der
+Personentabelle im HTML-Dienst erzeugt.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
