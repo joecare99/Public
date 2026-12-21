@@ -971,6 +971,7 @@ type
     procedure VerwirfAdoptionsaenderung;
     function LoescheAdoption(ANummer: Integer): Boolean;
     function LesePersonenbezug: TPersonenBezug;
+    function LeseVorfahrentitelDaten: TVorfahrentitelDaten;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
     procedure SchreibeSicherungsPersonen(var ADatei: TextFile;
@@ -2265,6 +2266,13 @@ begin
           Inc(ALaufnummer);
         end;
       end;
+end;
+
+function TDataModule2.LeseVorfahrentitelDaten: TVorfahrentitelDaten;
+begin
+  Result.Religion := tblPersonenReligion.AsString;
+  Result.Geburtsjahr := tblPersonenGebjahr.AsString;
+  Result.Sterbejahr := tblPersonenStjahr.AsString;
 end;
 
 function TDataModule2.LesePersonenbezug: TPersonenBezug;

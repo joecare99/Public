@@ -62,6 +62,8 @@ type
       const APartner: TPersonenPartnerNummern): TKindAnzeigezeilen; static;
     class function Verwandtenzeile(const APerson: TVerwandtenPerson):
       TVerwandtenRasterzeile; static;
+    class function VorfahrenUntertitel(const AName, AVornamen: string;
+      const ADaten: TVorfahrentitelDaten; AMitReligion: Boolean): string; static;
     { Spalte 3 der Verbindungsliste: Geburts- oder Taufjahr. }
     class function GeburtsMarker(const AGebjahr, ATaufjahr: AnsiString): AnsiString; static;
     { Spalte 4 der Verbindungsliste: Sterbe- oder Beerdigungsjahr. }
@@ -217,6 +219,19 @@ begin
     if kbAdoptiert in Result[I].Beziehungen then
       Result[I].Rasterzeile.Spalte[0] := 'A';
   end;
+end;
+
+class function TAnzeigeViewModel.VorfahrenUntertitel(const AName, AVornamen: string;
+  const ADaten: TVorfahrentitelDaten; AMitReligion: Boolean): string;
+begin
+  Result := 'Vorfahren von' + UmlautObercase(AName) + ' ' + AVornamen;
+  if AMitReligion and (ADaten.Religion <> '') then
+    Result := Result + '; ' + ADaten.Religion;
+  if ADaten.Geburtsjahr <> '' then
+    Result := Result + ', ' + ADaten.Geburtsjahr + ' - '
+  else
+    Result := Result + ' ( - ';
+  Result := Result + ADaten.Sterbejahr + ')';
 end;
 
 class function TAnzeigeViewModel.Verwandtenzeile(

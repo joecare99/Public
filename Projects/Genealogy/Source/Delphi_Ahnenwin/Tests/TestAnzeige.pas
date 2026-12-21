@@ -37,6 +37,7 @@ type
     procedure TestElterngeschwisterSammlung;
     procedure TestVorfahrenlauf;
     procedure TestVerwandtenzeile;
+    procedure TestVorfahrenUntertitel;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -129,6 +130,25 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenUntertitel;
+var
+  Daten: TVorfahrentitelDaten;
+begin
+  Daten.Religion := 'ev.';
+  Daten.Geburtsjahr := '1900';
+  Daten.Sterbejahr := '1980';
+  CheckEquals('Vorfahren vonMUSTER Anna; ev., 1900 - 1980)',
+    TAnzeigeViewModel.VorfahrenUntertitel('Muster', 'Anna', Daten, True));
+  Daten.Geburtsjahr := '';
+  Daten.Sterbejahr := '';
+  CheckEquals('Vorfahren vonMUSTER Anna ( - )',
+    TAnzeigeViewModel.VorfahrenUntertitel('Muster', 'Anna', Daten, False));
+  Daten.Religion := '';
+  Daten.Sterbejahr := '1980';
+  CheckEquals('Vorfahren vonMUSTER Anna ( - 1980)',
+    TAnzeigeViewModel.VorfahrenUntertitel('Muster', 'Anna', Daten, True));
 end;
 
 procedure TAnzeigeViewModelTests.TestVerwandtenzeile;

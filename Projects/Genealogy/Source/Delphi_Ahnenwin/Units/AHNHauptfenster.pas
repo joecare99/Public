@@ -1955,28 +1955,9 @@ begin
   {00600FE9-00600FF6: Die Nummernliste und der Listentitel werden gesetzt.}
   lit := '';                          {00600FE9}
   gStrWert1 := 'Vorfahren von';   {00600FF1}
-  {00601000-00601049: Der Titel ist 'Vorfahren von <Name> <Tabelle>'.
-    ucase wird nicht übersprungen, bei der Reihenfolge der LStrCatN-Parts
-    wird die Pushreihenfolge der Aufrufe geschützt (AE-Quirk des Original-
-    compilers: die Reihenfolge der Registerpunkte muss so bleiben).}
-  s1 := BearbeitenFrame.cmbWert4.Text;               {00601000}
-  s2 := UmlautObercase(s1);                      {00601011}
-  s3 := BearbeitenFrame.dbeVornamen.Field.AsString;       {00601023}
-  gUntertitel := 'Vorfahren von' + s2 + ' ' + s3; {00601039}
-  {0060104E-00601097: Optional wird die Religion aus Tabelle1 angehängt.}
-  if Form31.chkBekenntnis.Checked and (DataModule2.tblPersonenReligion.AsString <> '') then
-    gUntertitel := gUntertitel + '; ' + DataModule2.tblPersonenReligion.AsString; {00601083}
-  {006010B6-00601116: Bei vorhandenem Geburtsjahr wird es an den Titel
-    angehängt;}
-  if DataModule2.tblPersonenGebjahr.AsString <> '' then
-    gUntertitel := gUntertitel + ', ' + DataModule2.tblPersonenGebjahr.AsString + ' - '
-  else
-    gUntertitel := gUntertitel + ' ( - ';
-  {0060111B-00601143: das Staatsjahr schließt die Klammer.}
-  if DataModule2.tblPersonenStjahr.AsString <> '' then
-    gUntertitel := gUntertitel + DataModule2.tblPersonenStjahr.AsString + ')'
-  else
-    gUntertitel := gUntertitel + ')';
+  gUntertitel := TAnzeigeViewModel.VorfahrenUntertitel(
+    BearbeitenFrame.cmbWert4.Text, BearbeitenFrame.dbeVornamen.Field.AsString,
+    DataModule2.LeseVorfahrentitelDaten, Form31.chkBekenntnis.Checked);
   {0060117B: Die Arbeits-Variable fuer die Nummernerfassung ist die
     Vorgabe '1' fuer die Dialogbearbeitung.}
   gStrTextWert14 := '1';               {0060117B-00601185}

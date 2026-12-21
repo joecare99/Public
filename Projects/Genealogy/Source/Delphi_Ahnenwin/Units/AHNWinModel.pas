@@ -5,6 +5,10 @@ interface
 uses Classes, AHNPersonenlisteVertrag;
 
 type
+  TVorfahrentitelDaten = record
+    Religion, Geburtsjahr, Sterbejahr: string;
+  end;
+
   TPersonenBezug = record
     Nummer: Integer;
     Geschlecht: string;

@@ -129,6 +129,9 @@ formatiert die Personenzeilen fuer das Raster.
 Die Ausgabe der Nichten, Neffen und Cousins verwendet dieselbe Aufbereitung;
 Filter und Datensatzsuche erfolgen im Datenmodul.
 Die beiden Menuebefehle teilen sich die UI-Koordination ihrer Rasteransicht.
+Der Vorfahren-Untertitel wird im Anzeige-ViewModel aus den vom Datenmodul
+gelesenen Lebensdaten und den UI-Eingaben aufgebaut; die historische
+Zeichensetzung bleibt erhalten.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
