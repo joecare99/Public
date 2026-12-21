@@ -111,6 +111,8 @@ Das Leeren von Personen- und Ehe-Listenfeldern beim Leerzeichen erfolgt
 ebenfalls im Datenmodul; die Tastenerkennung bleibt im Hauptfenster.
 Quelleneingaben werden dort gespeichert und auf neue Titel geprueft;
 das Formular ergaenzt die Auswahllisten vor dem Eintrag in die Titeltabelle.
+Das Datenmodul speichert Personenorte samt historischer Nummernvergabe und
+Ortsregistrierung; das Formular ermittelt nur das verlassene Eingabefeld.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

@@ -3427,34 +3427,8 @@ begin
   begin
     unveraendert := FOrtEingabe.PersonenortAbschliessen(Sender);
     feld := TDBComboBox(Sender).Field;
-    if (feld = nil) or (feld.DataSet <> DataModule2.tblPersonen) then Exit;
-    if (DataModule2.tblPersonenName.AsString = '') or
-       (DataModule2.tblPersonenVornamen.AsString = '') then Exit;
     ortval := TDBComboBox(Sender).Text;
-    if (feld.AsString = ortval) and unveraendert then
-      Exit;
-    if DataModule2.tblPersonenNummer.AsInteger = 0 then
-    begin
-      DataModule2.tblPersonen.Edit;
-      if DataModule2.tblNummernReserve.RecordCount > 0 then
-      begin
-        DataModule2.tblNummernReserve.First;
-        DataModule2.tblPersonenNummer.AsInteger :=
-          DataModule2.tblNummernReserveNum.AsInteger;
-        DataModule2.tblNummernReserve.Delete;
-        if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
-          gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-      end
-      else
-      begin
-        Inc(gIntWert120);
-        DataModule2.tblPersonenNummer.AsInteger := gIntWert120;
-      end;
-    end;
-    DataModule2.tblPersonen.Edit;
-    feld.AsString := ortval;
-    DataModule2.tblPersonen.Post;
-    DataModule2.RegistriereOrt(ortval);
+    DataModule2.SpeicherePersonenort(feld, ortval, unveraendert, gIntWert120);
     Exit;
   end;
   name := '';

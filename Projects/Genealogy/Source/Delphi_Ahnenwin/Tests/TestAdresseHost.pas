@@ -23,6 +23,7 @@ type
     procedure TestEheentwurfSchreibtNichtInBestehendeEhe;
     procedure TestEheortExitBeachtetAenderungUndAndereFelder;
     procedure TestEheortSpeichertUndRegistriertOrt;
+    procedure TestPersonenortSpeichertUndRegistriertOrt;
     procedure TestEntwurfsortLoestKeinenPostBeimNamensExitAus;
   end;
 
@@ -643,6 +644,63 @@ begin
     Form1.anzeigen;
     DataModule2.StarteOrtsvorschlaege;
     Vorschlag.Free;
+  end;
+end;
+
+procedure TAdresseHostTests.TestPersonenortSpeichertUndRegistriertOrt;
+const
+  TestOrt = 'ZZ_Personenort_Ref';
+var
+  AlterSatz, Hoechste: Integer;
+  AlterOrt: Variant;
+  AlterIndex: string;
+  OrteOffen: Boolean;
+  Vorher: TDataSetNotifyEvent;
+  Combo: TDBComboBox;
+begin
+  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+    DataModule2.tblPersonen.Cancel;
+  AlterSatz := DataModule2.tblPersonenNummer.AsInteger;
+  OrteOffen := DataModule2.tblOrte.Active;
+  DataModule2.tblOrte.Open;
+  AlterIndex := DataModule2.tblOrte.IndexName;
+  DataModule2.tblOrte.IndexName := 'ort_';
+  Check(not DataModule2.tblOrte.FindKey([TestOrt]));
+  Vorher := DataModule2.tblPersonen.BeforePost;
+  Hoechste := gIntWert120;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    AlterOrt := DataModule2.tblPersonenGebort.Value;
+    try
+      DataModule2.tblPersonen.BeforePost := StoppePosting;
+      DataModule2.SpeicherePersonenort(nil, TestOrt, False, Hoechste);
+      DataModule2.SpeicherePersonenort(DataModule2.tblEhenHort, TestOrt, False, Hoechste);
+      DataModule2.SpeicherePersonenort(DataModule2.tblPersonenGebort,
+        DataModule2.tblPersonenGebort.AsString, True, Hoechste);
+      DataModule2.tblPersonen.BeforePost := Vorher;
+      Combo := Form1.BearbeitenFrame.cmbWert6;
+      Combo.Perform(CM_ENTER, 0, 0);
+      Combo.Text := TestOrt;
+      Form1.AktualisierePersonennameOderOrt(Combo);
+      CheckEquals(TestOrt, DataModule2.tblPersonenGebort.AsString);
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Personenort ist gespeichert');
+      Check(DataModule2.tblOrte.FindKey([TestOrt]), 'Ort wurde registriert');
+    finally
+      DataModule2.tblPersonen.BeforePost := Vorher;
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenGebort.Value := AlterOrt;
+      DataModule2.tblPersonen.Post;
+    end;
+  finally
+    DataModule2.tblOrte.IndexName := 'ort_';
+    if DataModule2.tblOrte.FindKey([TestOrt]) then DataModule2.tblOrte.Delete;
+    DataModule2.tblOrte.IndexName := AlterIndex;
+    if not OrteOffen then DataModule2.tblOrte.Close;
+    DataModule2.tblPersonen.Locate('Nummer', AlterSatz, []);
+    Form1.anzeigen;
+    DataModule2.StarteOrtsvorschlaege;
   end;
 end;
 

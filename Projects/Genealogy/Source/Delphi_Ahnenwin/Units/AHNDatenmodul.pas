@@ -942,6 +942,8 @@ type
       ASammlung: TElterngeschwisterModel);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
+    procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
+      AUnveraendert: Boolean; var AHoechsteNummer: Integer);
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
     procedure VerwirfAdoptionsaenderung;
@@ -2435,6 +2437,36 @@ begin
   BereiteAdoptionenVor;
   Result := tblAdoptionen.FindKey([ANummer]);
   if Result then tblAdoptionen.Delete;
+end;
+
+procedure TDataModule2.SpeicherePersonenort(AFeld: TField; const AOrt: string;
+  AUnveraendert: Boolean; var AHoechsteNummer: Integer);
+begin
+  if (AFeld = nil) or (AFeld.DataSet <> tblPersonen) then Exit;
+  if (tblPersonenName.AsString = '') or
+     (tblPersonenVornamen.AsString = '') then Exit;
+  if (AFeld.AsString = AOrt) and AUnveraendert then Exit;
+  if tblPersonenNummer.AsInteger = 0 then
+  begin
+    tblPersonen.Edit;
+    if tblNummernReserve.RecordCount > 0 then
+    begin
+      tblNummernReserve.First;
+      tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+      tblNummernReserve.Delete;
+      if tblPersonenNummer.AsInteger > AHoechsteNummer then
+        AHoechsteNummer := tblPersonenNummer.AsInteger;
+    end
+    else
+    begin
+      Inc(AHoechsteNummer);
+      tblPersonenNummer.AsInteger := AHoechsteNummer;
+    end;
+  end;
+  tblPersonen.Edit;
+  AFeld.AsString := AOrt;
+  tblPersonen.Post;
+  RegistriereOrt(AOrt);
 end;
 
 procedure TDataModule2.VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
