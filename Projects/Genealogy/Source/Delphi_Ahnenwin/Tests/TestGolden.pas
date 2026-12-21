@@ -19,6 +19,7 @@ type
     procedure TestStartAuswahllisten;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
+    procedure TestFrischeTestordnerUndManifest;
     procedure TestBilderGalerieImHauptformular;
     procedure TestNamensUndOrtslistenOeffnenVorschau;
     procedure TestUnbekannterOrtLiefertKeineNamen;
@@ -3688,6 +3689,44 @@ begin
   if Assigned(ManifestVorher) and Assigned(ManifestNachher) then
     Check(ManifestGleich(ManifestVorher, ManifestNachher, unterschied),
       'Datenmanifest unveraendert: ' + unterschied);
+end;
+
+procedure TGoldenTests.TestFrischeTestordnerUndManifest;
+var
+  Praefix, Ordner1, Ordner2, Unterschied: string;
+  Inhalt, Vorher, Nachher: TStringList;
+begin
+  Praefix := ExtractFilePath(ExcludeTrailingPathDelimiter(TempDatenPfad)) +
+    'isolationsprobe_';
+  Ordner1 := NeuerGoldenOrdner(Praefix);
+  Ordner2 := '';
+  Inhalt := TStringList.Create;
+  Vorher := nil;
+  Nachher := nil;
+  try
+    Ordner2 := NeuerGoldenOrdner(Praefix);
+    Check(Ordner1 <> Ordner2, 'Bestehender Testordner wird nicht wiederverwendet');
+    Inhalt.Text := 'erster Inhalt';
+    Inhalt.SaveToFile(Ordner1 + 'OUTP.db');
+    Vorher := OrdnerManifest(Ordner1);
+    Check(RenameFile(Ordner1 + 'OUTP.db', Ordner1 + 'outp.db'));
+    Nachher := OrdnerManifest(Ordner1);
+    Check(ManifestGleich(Vorher, Nachher, Unterschied),
+      'Grossschreibung des Dateinamens aendert den Inhalt nicht');
+    FreeAndNil(Nachher);
+    Inhalt.Text := 'anderer Inhalt';
+    Inhalt.SaveToFile(Ordner1 + 'outp.db');
+    Nachher := OrdnerManifest(Ordner1);
+    Check(not ManifestGleich(Vorher, Nachher, Unterschied),
+      'Geaenderter Dateiinhalt bleibt erkennbar');
+  finally
+    Nachher.Free;
+    Vorher.Free;
+    Inhalt.Free;
+    DeleteFile(PChar(Ordner1 + 'outp.db'));
+    RemoveDir(Ordner1);
+    if Ordner2 <> '' then RemoveDir(Ordner2);
+  end;
 end;
 
 procedure TGoldenTests.TestBilderGalerieImHauptformular;

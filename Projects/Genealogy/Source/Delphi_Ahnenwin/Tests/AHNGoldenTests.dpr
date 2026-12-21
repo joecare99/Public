@@ -203,9 +203,9 @@ begin
       SetupFehler := 'Golden-Datei Test.hej fehlt'
     else
     try
-      tempBasis := IncludeTrailingPathDelimiter(
+      tempBasis := NeuerGoldenOrdner(IncludeTrailingPathDelimiter(
         GetEnvironmentVariable('TEMP')) + 'AHNGolden_' +
-        IntToStr(GetCurrentProcessId) + '\';
+        IntToStr(GetCurrentProcessId) + '_');
       TempDatenPfad := tempBasis + 'daten\';
       cwdPfad := tempBasis + 'cwd\';
       ZielDatei := tempBasis + 'golden.hej';
