@@ -831,6 +831,7 @@ type
       ARolleLesen: TDetailsElternrolleLesen);
     procedure PositioniereNachDetails(ANummer: Integer);
     function EntferneNamenlosenDetailsDatensatz: Boolean;
+    procedure BereiteElternEinfuegenVor;
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
@@ -5823,6 +5824,18 @@ begin
   tblPersonen.Refresh;
   tblPersonen2.Refresh;
   tblPersonen6.Refresh;
+end;
+
+procedure TDataModule2.BereiteElternEinfuegenVor;
+begin
+  if tblPersonen.State in [dsEdit, dsInsert] then
+  begin
+    if tblPersonenNummer.AsInteger > 0 then
+      tblPersonen.Post
+    else
+      tblPersonen.Delete;
+  end;
+  tblNachnamen.Open;
 end;
 
 function TDataModule2.EntferneNamenlosenDetailsDatensatz: Boolean;

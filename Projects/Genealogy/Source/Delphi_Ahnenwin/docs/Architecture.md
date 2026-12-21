@@ -86,6 +86,7 @@ Die historische Elternzuordnung beim Verlassen des Details-Tabs und die
 abschliessende Positionierung erfolgen ebenfalls im Datenmodul; der Frame
 bestimmt die Rolle aus der angezeigten Beschriftung.
 Namenlose Datensaetze entfernt das Datenmodul weiterhin beim Details-Exit.
+Auch die Tabellen-Vorbereitung vor dem Einfuegen eines Elternteils liegt dort.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
 und Fortschrittsanzeige bleiben im Hauptfenster.
 Das Datenmodul laedt die Kandidatendaten fuer die Adoptionsauswahl;

@@ -7002,15 +7002,7 @@ begin
   { A new father is created for the person. }
   if DetailsFrame.PersonenEntwurfAktiv then
     DetailsFrame.VerwerfePersonenEntwurf;
-  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
-  begin
-    if DataModule2.tblPersonenNummer.AsInteger > 0 then
-      DataModule2.tblPersonen.Post
-    else
-      DataModule2.tblPersonen.Delete;
-  end;
-
-  DataModule2.tblNachnamen.Open;
+  DataModule2.BereiteElternEinfuegenVor;
   gIntWert110 := 0;
   gIntWert111 := 1;
   gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;
@@ -7047,15 +7039,7 @@ begin
   { A new mother is created for the person. }
   if DetailsFrame.PersonenEntwurfAktiv then
     DetailsFrame.VerwerfePersonenEntwurf;
-  if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
-  begin
-    if DataModule2.tblPersonenNummer.AsInteger > 0 then
-      DataModule2.tblPersonen.Post
-    else
-      DataModule2.tblPersonen.Delete;
-  end;
-
-  DataModule2.tblNachnamen.Open;
+  DataModule2.BereiteElternEinfuegenVor;
   gIntWert110 := 0;
   gIntWert111 := 1;
   gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;

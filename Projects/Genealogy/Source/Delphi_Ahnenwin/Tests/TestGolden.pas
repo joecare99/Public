@@ -1973,6 +1973,31 @@ begin
         DataModule2.tblPersonen.Delete;
       DataModule2.tblPersonen.FindKey([Basis + 1]);
     end;
+    nachnamenOffen := DataModule2.tblNachnamen.Active;
+    Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+    try
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := Basis + 99;
+      DataModule2.tblPersonenName.AsString := 'Testname';
+      DataModule2.BereiteElternEinfuegenVor;
+      Check(DataModule2.tblNachnamen.Active);
+      Check(DataModule2.tblPersonen.State = dsBrowse);
+      Check(DataModule2.tblPersonen.FindKey([Basis + 99]));
+      CheckEquals('Testname', DataModule2.tblPersonenName.AsString);
+      DataModule2.tblPersonen.Delete;
+      vorher := DataModule2.tblPersonen.RecordCount;
+      DataModule2.tblPersonen.Append;
+      DataModule2.BereiteElternEinfuegenVor;
+      Check(DataModule2.tblPersonen.State = dsBrowse);
+      CheckEquals(vorher, DataModule2.tblPersonen.RecordCount);
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      if DataModule2.tblPersonen.FindKey([Basis + 99]) then
+        DataModule2.tblPersonen.Delete;
+      if not nachnamenOffen then DataModule2.tblNachnamen.Close;
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+    end;
     eltern2Offen := DataModule2.tblPersonen2.Active;
     eltern6Offen := DataModule2.tblPersonen6.Active;
     altRollenText := Form1.DetailsFrame.lblKindvon.Caption;
