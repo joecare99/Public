@@ -149,6 +149,8 @@ Auch das Anhaengen der alphabetischen Zusatzliste erfolgt im Datenmodul;
 das Formular entscheidet anhand der Dialogoption, ob sie gewuenscht ist.
 Die Vorschauzeilen werden ueber das Datenmodul gelesen und im Anzeige-ViewModel
 mit der Nummer kombiniert; das Formular zeigt die Vorschau oder die Leermeldung.
+Die Namenserkennung fuer alphabetische Gruppenkopfe liegt im Model, deren
+Tabellensortierung und Einfuegen der Zeilen im Datenmodul.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

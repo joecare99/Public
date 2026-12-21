@@ -977,6 +977,8 @@ type
     procedure HaengeAlphabetischeVorfahrenlisteAn(const AUeberschrift: string);
     function LeseVorfahrenVorschau(AZeilen: TStrings;
       AFormat: TVorfahrenVorschauFormat): Boolean;
+    procedure OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
+      AFormat: TVorfahrenGruppenFormat);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2919,6 +2921,38 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+procedure TDataModule2.OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
+  AFormat: TVorfahrenGruppenFormat);
+var
+  LetzterName: string;
+begin
+  tblAusgabeZeilen.IndexName := '';
+  if not AAlphabetisch then Exit;
+  tblAusgabeZeilen.IndexName := 'Valf';
+  tblAusgabeZeilen.First;
+  LetzterName := '000000';
+  while not tblAusgabeZeilen.Eof do
+  begin
+    if TVorfahrenAusgabeModel.NeueNamensgruppe(
+      tblAusgabeZeilenNm3.AsString, LetzterName) then
+    begin
+      tblAusgabeZeilen.Append;
+      tblAusgabeZeilenNm3.AsString := LetzterName;
+      tblAusgabeZeilen.Post;
+      tblAusgabeZeilen.Append;
+      tblAusgabeZeilenZeile.AsString := AFormat(LetzterName);
+      tblAusgabeZeilenNm3.AsString := LetzterName;
+      tblAusgabeZeilen.Post;
+      tblAusgabeZeilen.Append;
+      tblAusgabeZeilenZeile.AsString := ' ';
+      tblAusgabeZeilenNm3.AsString := LetzterName;
+      tblAusgabeZeilen.Post;
+    end;
+    tblAusgabeZeilen.Next;
+  end;
+  tblAusgabeZeilen.IndexName := 'Valf';
 end;
 
 function TDataModule2.LeseVorfahrenVorschau(AZeilen: TStrings;

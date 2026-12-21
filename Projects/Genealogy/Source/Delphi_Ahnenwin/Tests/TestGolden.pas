@@ -3147,6 +3147,33 @@ begin
         Check(not DataModule2.LeseVorfahrenVorschau(vorschauTest,
           AHNAnzeigeVM.VorfahrenVorschauzeile));
         CheckEquals(1, vorschauTest.Count);
+        DataModule2.tblAusgabeZeilen.Close;
+        DataModule2.tblAusgabeZeilen.EmptyTable;
+        DataModule2.tblAusgabeZeilen.Open;
+        for i := 1 to 3 do
+        begin
+          DataModule2.tblAusgabeZeilen.Append;
+          if i = 3 then
+            DataModule2.tblAusgabeZeilenNm3.AsString := 'Bauer'
+          else
+            DataModule2.tblAusgabeZeilenNm3.AsString := 'Muster';
+          DataModule2.tblAusgabeZeilenZeile.AsString := 'Person ' + IntToStr(i);
+          DataModule2.tblAusgabeZeilen.Post;
+        end;
+        DataModule2.OrdneVorfahrenausgabe(False, AHNHelpers.UmlautObercase);
+        CheckEquals(3, DataModule2.tblAusgabeZeilen.RecordCount);
+        CheckEquals('', DataModule2.tblAusgabeZeilen.IndexName);
+        DataModule2.OrdneVorfahrenausgabe(True, AHNHelpers.UmlautObercase);
+        CheckEquals(9, DataModule2.tblAusgabeZeilen.RecordCount);
+        CheckEquals('Valf', DataModule2.tblAusgabeZeilen.IndexName);
+        vorschauTest.Clear;
+        Check(DataModule2.LeseVorfahrenVorschau(vorschauTest,
+          AHNAnzeigeVM.VorfahrenVorschauzeile));
+        Check(vorschauTest.IndexOf('BAUER') >= 0);
+        Check(vorschauTest.IndexOf('MUSTER') >= 0);
+        Check(vorschauTest.IndexOf('Person 1') >= 0);
+        Check(vorschauTest.IndexOf('Person 2') >= 0);
+        Check(vorschauTest.IndexOf('Person 3') >= 0);
       finally
         vorschauTest.Free;
       end;

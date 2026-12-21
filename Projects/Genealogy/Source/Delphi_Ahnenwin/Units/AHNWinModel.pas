@@ -21,6 +21,7 @@ type
   TVorfahrenAlphabetFormat = function(const ADaten: TVorfahrenAlphabetDaten):
     TVorfahrenAlphabetZeile;
   TVorfahrenVorschauFormat = function(const ANummer, AText: string): string;
+  TVorfahrenGruppenFormat = function(const AName: AnsiString): AnsiString;
 
   TPersonenBezug = record
     Nummer: Integer;
@@ -122,6 +123,8 @@ type
   public
     class function GenerationsAktion(AKek: Double; ABasis, AGrenze,
       AGeneration: Integer): TVorfahrenGenerationsAktion; static;
+    class function NeueNamensgruppe(const AName: string;
+      var ALetzterName: string): Boolean; static;
   end;
   TSpitzVorfahrenlaufModel = class
   private
@@ -433,6 +436,13 @@ begin
     Result := vgaUeberschrift
   else
     Result := vgaEnde;
+end;
+
+class function TVorfahrenAusgabeModel.NeueNamensgruppe(const AName: string;
+  var ALetzterName: string): Boolean;
+begin
+  Result := AName <> ALetzterName;
+  if Result then ALetzterName := AName;
 end;
 
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;

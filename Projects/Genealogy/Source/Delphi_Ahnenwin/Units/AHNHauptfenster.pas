@@ -3739,34 +3739,7 @@ begin
       DataModule2.HaengeAlphabetischeVorfahrenlisteAn('Alphabetische Liste:');
     //0060B923-0060BB19: alphabetische Gruppierung ueber den
     //'Valf'-Index: fuer jeden neuen Nachnamen eine Kopfzeile.
-    DataModule2.tblAusgabeZeilen.IndexName := '';                 //0060B932
-    if listenArt = 1 then                                //0060B93B
-    begin
-      DataModule2.tblAusgabeZeilen.IndexName := 'Valf';           //0060B953
-      DataModule2.tblAusgabeZeilen.First;                         //0060B965
-      letzteQuelle := '000000';                         //0060B972 ([ebp-54])
-      while not DataModule2.tblAusgabeZeilen.Eof do               //0060BAFC
-      begin
-        if DataModule2.tblAusgabeZeilenNm3.AsString <> letzteQuelle then //0060B9A2
-        begin
-          letzteQuelle := DataModule2.tblAusgabeZeilenNm3.AsString;
-          DataModule2.tblAusgabeZeilen.Append;                    //0060B9CA
-          DataModule2.tblAusgabeZeilenNm3.AsString := letzteQuelle; //0060B9DF
-          DataModule2.tblAusgabeZeilen.Post;                      //0060B9F6
-          DataModule2.tblAusgabeZeilen.Append;                    //0060BA09
-          textPuffer := UmlautObercase(letzteQuelle);                    //0060BA1A
-          DataModule2.tblAusgabeZeilenZeile.AsString := textPuffer;     //0060BA34
-          DataModule2.tblAusgabeZeilenNm3.AsString := letzteQuelle; //0060BA4C
-          DataModule2.tblAusgabeZeilen.Post;                      //0060BA61
-          DataModule2.tblAusgabeZeilen.Append;                    //0060BA68
-          DataModule2.tblAusgabeZeilenZeile.AsString := ' ';      //0060BA8D
-          DataModule2.tblAusgabeZeilenNm3.AsString := letzteQuelle; //0060BAA5
-          DataModule2.tblAusgabeZeilen.Post;                      //0060BABA
-        end;
-        DataModule2.tblAusgabeZeilen.Next;                        //0060BAC0
-      end;
-      DataModule2.tblAusgabeZeilen.IndexName := 'Valf';           //0060BB14
-    end;
+    DataModule2.OrdneVorfahrenausgabe(listenArt = 1, AHNHelpers.UmlautObercase);
     //0060BB19-0060BEFE: interne Vorfahrenlisten-Vorschau vorbereiten.
     DataModule2.tblAusgabeZeilen.First;                           //0060BB08
     DataModule2.tblAusgabeZeilen.Open;                            //0060BE39

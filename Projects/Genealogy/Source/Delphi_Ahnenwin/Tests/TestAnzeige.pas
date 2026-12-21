@@ -38,6 +38,7 @@ type
     procedure TestVorfahrenlauf;
     procedure TestVorfahrenDuplikate;
     procedure TestVorfahrenGenerationsgrenzen;
+    procedure TestVorfahrenNamensgruppen;
     procedure TestSpitzVorfahrenlauf;
     procedure TestVerwandtenzeile;
     procedure TestVorfahrenUntertitel;
@@ -135,6 +136,18 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenNamensgruppen;
+var
+  Letzter: string;
+begin
+  Letzter := '000000';
+  Check(not TVorfahrenAusgabeModel.NeueNamensgruppe('000000', Letzter));
+  Check(TVorfahrenAusgabeModel.NeueNamensgruppe('Muster', Letzter));
+  Check(not TVorfahrenAusgabeModel.NeueNamensgruppe('Muster', Letzter));
+  Check(TVorfahrenAusgabeModel.NeueNamensgruppe('muster', Letzter));
+  CheckEquals('muster', Letzter);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenVorschauzeile;
