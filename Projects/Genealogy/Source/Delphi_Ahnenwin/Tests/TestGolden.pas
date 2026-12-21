@@ -61,7 +61,7 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
-  AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNAdressenVertrag,
+  AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNPersonenlisteVertrag;

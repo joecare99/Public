@@ -757,7 +757,7 @@ uses
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
   AHNPersonenlisteDruckKomposition,
   AHNFamilienblattDruckKomposition, AHNInterneBerichtOptionen,
-  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText, AHNExcelExport, AHNFamilienblattHTML,
+  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText, AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag,
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
     AHNFokoFeldauswahl, AHNFrameGrafik;

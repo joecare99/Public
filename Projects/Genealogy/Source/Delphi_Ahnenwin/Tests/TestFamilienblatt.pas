@@ -14,7 +14,7 @@ unit TestFamilienblatt;
 interface
 
 uses
-  TestFramework, Classes, SysUtils, Windows, AHNFamilienblattHTML;
+  TestFramework, Classes, SysUtils, Windows, AHNFamilienblattHTML, AHNFamilienblattVertrag;
 
 type
   TFamilienblattTests = class(TTestCase)
