@@ -66,6 +66,11 @@ type
     SchTag, SchMonat, SchJahr, SchOrt, SchQuelle: string;
   end;
   TEheSpiegelwerteLesen = procedure(out AWerte: TEheSpiegelwerte) of object;
+  TPartnersucheDaten = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
+  end;
+  TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
   TAdoptionsAuswahlZustand = record
     AlterStatus, Art: string;
     Person, Vater: Integer;
@@ -435,6 +440,10 @@ type
     class function SuchtrefferKindEltern(const AGeschlecht: string;
       APerson, APartner: Integer): TKindElternZuordnung; static;
     class function SuchtrefferElternfeld(const AGeschlecht: string): string; static;
+    class function PasstPartnersucheMann(const ASuche, AName,
+      AGeschlecht: string): Boolean; static;
+    class function PasstPartnersucheVorname(const ASuche, AVorname: string):
+      Boolean; static;
     class function PersonenAlter(gebtag, gebmonat, gebjahr: string;
       stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string; static;
     class function WochentagName(const ADatum: AnsiString): AnsiString; static;
@@ -481,6 +490,19 @@ class function TAHNWinModel.SuchtrefferElternfeld(
 begin
   Result := UpperCase(AGeschlecht);
   if (Result <> 'M') and (Result <> 'W') then Result := '';
+end;
+
+class function TAHNWinModel.PasstPartnersucheMann(const ASuche, AName,
+  AGeschlecht: string): Boolean;
+begin
+  Result := (Pos(UpperCase(ASuche), UpperCase(AName)) > 0) and
+    (AGeschlecht = 'M');
+end;
+
+class function TAHNWinModel.PasstPartnersucheVorname(const ASuche,
+  AVorname: string): Boolean;
+begin
+  Result := Pos(UpperCase(ASuche), UpperCase(AVorname)) > 0;
 end;
 
 function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;

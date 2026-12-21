@@ -57,6 +57,7 @@ type
     function ZeigeBeziehungsPerson(ANummer: Integer;
       const AName, AVornamen: string): Integer;
     procedure ZeigeVerwandte(const APerson: TVerwandtenPerson);
+    procedure ZeigePartnerSuchtreffer(const ADaten: TPartnersucheDaten);
     procedure ZeigeVerwandtschaftsliste(AMaennlich: Boolean);
     procedure BeginneSpitzVorfahrenFortschritt(Sender: TObject);
     procedure BeginneTaufortkorrektur(Sender: TObject);
@@ -7813,13 +7814,14 @@ var
   cat1: AnsiString;
   cur: Integer;
   row: Integer;
-  txt: AnsiString;
+  Bezug: TPersonenBezug;
 begin
   //005EED2C: Partner-Suche. Es wird die Heirats-Tabelle Table15
   // queried; jede getroffene Person landet in StringGrid5.
   pagWert1.ActivePage := tabBearbeiten;
   aus1.Click;
-  cur := DataModule2.tblPersonenNummer.AsInteger;
+  Bezug := DataModule2.LesePersonenbezug;
+  cur := Bezug.Nummer;
   BearbeitenFrame.VerwerfeListenSprungdaten;
   for row := 0 to BearbeitenFrame.grdListe.RowCount - 2 do
   begin
@@ -7833,66 +7835,12 @@ begin
     Exit;
   if not InputQuery('Partner suchen', 'Vorname der Frau', szelle2) then
     Exit;
-  DataModule2.tblPersonen6.Open;
-  DataModule2.tblPersonen6.IndexName := '';
-  DataModule2.tblPersonen6.First;
-  DataModule2.tblEhen3.Open;
-  DataModule2.tblEhen3.MasterSource := DataModule2.dscPersonen6;  // 0A0
-  DataModule2.tblEhen3.MasterFields := 'nummer';
-  DataModule2.tblEhen3.IndexName := 'num';
-  DataModule2.tblEhen3.First;
-  DataModule2.tblPersonen7.Open;
-  DataModule2.tblPersonen7.IndexName := '';
-  DataModule2.tblPersonen7.First;
+  DataModule2.BereitePartnersucheVor;
   Refresh;
   cat1 := '"' + szelle2 + ' ' + szelle1 + '"';
   BearbeitenFrame.grdListe.Cells[1, 0] := cat1;
   BearbeitenFrame.grdListe.RowCount := 2;
-  DataModule2.tblPersonen6.First;
-  row := 2;
-  while not DataModule2.tblPersonen6.EOF do
-  begin
-    if Pos(UpperCase(szelle1), UpperCase(DataModule2.tblPersonen6Name.AsString)) <= 0 then
-    begin
-      DataModule2.tblPersonen6.Next;
-      Continue;
-    end;
-    if DataModule2.tblPersonen6Geschlecht.AsString <> 'M' then
-    begin
-      DataModule2.tblPersonen6.Next;
-      Continue;
-    end;
-    if DataModule2.tblEhen3.RecordCount > 0 then
-    begin
-      DataModule2.tblEhen3.First;
-      while not DataModule2.tblEhen3.EOF do
-      begin
-        DataModule2.tblPersonen7.FindKey([DataModule2.tblEhen3Epnum.AsInteger]);
-        if Pos(UpperCase(szelle2), UpperCase(DataModule2.tblPersonen7Vornamen.AsString)) > 0 then
-        begin
-          BearbeitenFrame.grdListe.RowCount := row + 1;
-          BearbeitenFrame.grdListe.Cells[0, row] := IntToStr(DataModule2.tblPersonen7Nummer.AsInteger);
-          BearbeitenFrame.SetzeListenSprungnummer(row, DataModule2.tblPersonen7Nummer.AsInteger);
-          BearbeitenFrame.grdListe.Cells[1, row] := DataModule2.tblPersonen7Name.AsString + ' ' +
-              DataModule2.tblPersonen7Vornamen.AsString;
-          if Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[2, row] := '* ' + DataModule2.tblPersonen7Gebjahr.AsString
-          else if Trim(DataModule2.tblPersonen7Taufjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[2, row] := '~ ' + DataModule2.tblPersonen7Taufjahr.AsString;
-          if Trim(DataModule2.tblEhen3Sajahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[3, row] := 'ooS ' + DataModule2.tblEhen3Sajahr.AsString
-          else if Pos('Ehes', DataModule2.tblEhen3Verbind.AsString) > 0 then
-            BearbeitenFrame.grdListe.Cells[3, row] := 'ooK ' + DataModule2.tblEhen3Hjahr.AsString
-          else
-            BearbeitenFrame.grdListe.Cells[3, row] := 'o-o ' + DataModule2.tblEhen3Hjahr.AsString;
-          txt := BearbeitenFrame.grdListe.Cells[2, row];
-          Inc(row);
-        end;
-        DataModule2.tblEhen3.Next;
-      end;
-    end;
-    DataModule2.tblPersonen6.Next;
-  end;
+  DataModule2.DurchlaufePartnersuche(szelle1, szelle2, ZeigePartnerSuchtreffer);
   if (Trim(szelle1) <> '') and (Trim(szelle2) <> '') then
   begin
     BearbeitenFrame.grdListe.Show;
@@ -7901,10 +7849,24 @@ begin
   end;
   if Trim(BearbeitenFrame.grdListe.Cells[2, 1]) = '' then
     BearbeitenFrame.grdListe.Cells[2, 1] := 'nichts gefunden';
-  DataModule2.tblEhen3.MasterSource := nil;  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.First;
-  DataModule2.tblPersonen.FindKey([cur]);
+  DataModule2.SchliessePartnersucheAb(cur);
   anzeigen;
+end;
+
+procedure TForm1.ZeigePartnerSuchtreffer(const ADaten: TPartnersucheDaten);
+var
+  Zeile: TVerwandtenRasterzeile;
+  Reihe: Integer;
+begin
+  Zeile := TAnzeigeViewModel.PartnersucheZeile(ADaten);
+  Reihe := BearbeitenFrame.grdListe.RowCount;
+  BearbeitenFrame.grdListe.RowCount := Reihe + 1;
+  BearbeitenFrame.grdListe.Cells[0, Reihe] := Zeile.Spalte[0];
+  BearbeitenFrame.SetzeListenSprungnummer(Reihe, Zeile.Nummer);
+  BearbeitenFrame.grdListe.Cells[1, Reihe] := Zeile.Spalte[1];
+  if Zeile.Spalte[2] <> '' then
+    BearbeitenFrame.grdListe.Cells[2, Reihe] := Zeile.Spalte[2];
+  BearbeitenFrame.grdListe.Cells[3, Reihe] := Zeile.Spalte[3];
 end;
 
 procedure TForm1.tabBearbeitenEnter(Sender: TObject);

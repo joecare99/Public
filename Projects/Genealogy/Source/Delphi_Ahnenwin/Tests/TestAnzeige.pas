@@ -21,6 +21,7 @@ type
   published
     procedure TestErstesNamenskomma;
     procedure TestSuchtrefferElternZuordnung;
+    procedure TestPartnersucheRegelnUndZeilen;
     procedure TestPersonAusgewaehltNull;
     procedure TestPersonAusgewaehltPositiv;
     procedure TestPersonAusgewaehltNegativ;
@@ -102,6 +103,35 @@ begin
   CheckEquals('W', TAHNWinModel.SuchtrefferElternfeld('w'));
   CheckEquals('', TAHNWinModel.SuchtrefferElternfeld('male'));
   CheckEquals('', TAHNWinModel.SuchtrefferElternfeld(' M'));
+end;
+
+procedure TAnzeigeViewModelTests.TestPartnersucheRegelnUndZeilen;
+var
+  Daten: TPartnersucheDaten;
+  Zeile: TVerwandtenRasterzeile;
+begin
+  Check(TAHNWinModel.PasstPartnersucheMann('name', 'EinName', 'M'));
+  CheckFalse(TAHNWinModel.PasstPartnersucheMann('name', 'EinName', 'm'));
+  CheckFalse(TAHNWinModel.PasstPartnersucheMann('fehlt', 'EinName', 'M'));
+  Check(TAHNWinModel.PasstPartnersucheVorname('anna', 'JoAnna'));
+  CheckFalse(TAHNWinModel.PasstPartnersucheVorname('anna', 'Berta'));
+  Daten.Nummer := 12;
+  Daten.Name := 'Name'; Daten.Vornamen := 'Vorname';
+  Daten.Gebjahr := '1900'; Daten.Taufjahr := '1901';
+  Daten.SaJahr := '1920'; Daten.HJahr := '1921'; Daten.Verbindung := 'Ehes';
+  Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
+  CheckEquals('12', Zeile.Spalte[0]);
+  CheckEquals('Name Vorname', Zeile.Spalte[1]);
+  CheckEquals('* 1900', Zeile.Spalte[2]);
+  CheckEquals('ooS 1920', Zeile.Spalte[3]);
+  Daten.Gebjahr := ''; Daten.SaJahr := '';
+  Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
+  CheckEquals('~ 1901', Zeile.Spalte[2]);
+  CheckEquals('ooK 1921', Zeile.Spalte[3]);
+  Daten.Taufjahr := ''; Daten.Verbindung := 'andere';
+  Zeile := TAnzeigeViewModel.PartnersucheZeile(Daten);
+  CheckEquals('', Zeile.Spalte[2]);
+  CheckEquals('o-o 1921', Zeile.Spalte[3]);
 end;
 
 type

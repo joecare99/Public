@@ -119,6 +119,11 @@ type
     Aufrufe: Integer;
     procedure Lesen(out AWerte: TEheSpiegelwerte);
   end;
+  TPartnersucheTest = class
+    Anzahl: Integer;
+    Letzte: TPartnersucheDaten;
+    procedure Empfangen(const ADaten: TPartnersucheDaten);
+  end;
 
   TNamenstageTest = class
     Anzahl: Integer;
@@ -261,6 +266,12 @@ begin
   AWerte.SaTrauzeugen := 'STZ'; AWerte.SaQuelle := 'SQ'; AWerte.SaOrt := 'SO';
   AWerte.SchTag := '5'; AWerte.SchMonat := '6'; AWerte.SchJahr := '1903';
   AWerte.SchOrt := 'TO'; AWerte.SchQuelle := 'TQ';
+end;
+
+procedure TPartnersucheTest.Empfangen(const ADaten: TPartnersucheDaten);
+begin
+  Inc(Anzahl);
+  Letzte := ADaten;
 end;
 
 function TNamenstageTest.Vorbereiten: Integer;
@@ -1307,7 +1318,9 @@ var
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
     alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex,
     altExcelFilter, altExcelHauptIndex, altNachnamenIndex, altOrteIndex,
-    ortsname, namensTestKommentar, altQuellenIndex, altHausFilter6: string;
+    ortsname, namensTestKommentar, altQuellenIndex, altHausFilter6,
+    altPartnerIndex6, altPartnerIndex7, altPartnerIndexEhe, altPartnerMasterFeld,
+    altPartnerFilter6, altPartnerFilter7: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1315,6 +1328,8 @@ var
   sortierFortschritt: TSicherungsKommentarTest;
   excelFortschritt: TSicherungsKommentarTest;
   eheSpiegel: TEheSpiegelTest;
+  partnerProbe: TPartnersucheTest;
+  altPartnerMaster: TDataSource;
   plausErgebnis: TPlausibilitaetsErgebnis;
   verwandtschaftsKette: TVerwandtschaftsKette;
   verwandtenErgebnis: TVerwandtenErgebnis;
@@ -1334,7 +1349,8 @@ var
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
     excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
     nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
-    hausGefiltert6: Boolean;
+    hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
+    partner6Gefiltert, partner7Gefiltert: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1608,6 +1624,74 @@ begin
       DataModule2.tblPersonen6.Filtered := hausGefiltert6;
       if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
       DataModule2.tblPersonen.FindKey([Basis + 1]);
+    end;
+    partner6Offen := DataModule2.tblPersonen6.Active;
+    partner7Offen := DataModule2.tblPersonen7.Active;
+    partnerEheOffen := DataModule2.tblEhen3.Active;
+    partner6Gefiltert := DataModule2.tblPersonen6.Filtered;
+    partner7Gefiltert := DataModule2.tblPersonen7.Filtered;
+    altPartnerFilter6 := DataModule2.tblPersonen6.Filter;
+    altPartnerFilter7 := DataModule2.tblPersonen7.Filter;
+    altPartnerIndex6 := DataModule2.tblPersonen6.IndexName;
+    altPartnerIndex7 := DataModule2.tblPersonen7.IndexName;
+    altPartnerIndexEhe := DataModule2.tblEhen3.IndexName;
+    altPartnerMasterFeld := DataModule2.tblEhen3.MasterFields;
+    altPartnerMaster := DataModule2.tblEhen3.MasterSource;
+    partnerProbe := TPartnersucheTest.Create;
+    nameEingefuegt := False;
+    try
+      DataModule2.tblPersonen6.Open;
+      DataModule2.tblPersonen7.Open;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen7.Filtered := False;
+      DataModule2.tblPersonen7.IndexName := '';
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 6]), 'Partner fuer Suchtest');
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vornamen.AsString := 'Anna';
+      DataModule2.tblPersonen7.Post;
+      nameEingefuegt := True;
+      DataModule2.BereitePartnersucheVor;
+      DataModule2.DurchlaufePartnersuche('nachtest1', 'ann', partnerProbe.Empfangen);
+      CheckEquals(1, partnerProbe.Anzahl, 'Partnersuche findet passenden Vornamen');
+      CheckEquals(Basis + 6, partnerProbe.Letzte.Nummer);
+      CheckEquals('NachTest6', partnerProbe.Letzte.Name);
+      CheckEquals('Anna', partnerProbe.Letzte.Vornamen);
+      CheckEquals('1880', partnerProbe.Letzte.Gebjahr);
+      CheckEquals('Ehes', partnerProbe.Letzte.Verbindung);
+      CheckEquals('1910', partnerProbe.Letzte.HJahr);
+      DataModule2.DurchlaufePartnersuche('nachtest1', 'fehlt', partnerProbe.Empfangen);
+      CheckEquals(1, partnerProbe.Anzahl, 'Unpassender Vorname erzeugt keinen Treffer');
+      DataModule2.SchliessePartnersucheAb(Basis + 1);
+      Check(DataModule2.tblEhen3.MasterSource = nil, 'Partnersuche loest Masterbindung');
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger,
+        'Partnersuche stellt Person wieder her');
+    finally
+      DataModule2.tblEhen3.MasterSource := nil;
+      DataModule2.tblEhen3.MasterFields := altPartnerMasterFeld;
+      DataModule2.tblEhen3.IndexName := altPartnerIndexEhe;
+      DataModule2.tblEhen3.MasterSource := altPartnerMaster;
+      if not partnerEheOffen then DataModule2.tblEhen3.Close;
+      if nameEingefuegt then
+      begin
+        DataModule2.tblPersonen7.IndexName := '';
+        DataModule2.tblPersonen7.FindKey([Basis + 6]);
+        DataModule2.tblPersonen7.Edit;
+        DataModule2.tblPersonen7Vornamen.Clear;
+        DataModule2.tblPersonen7.Post;
+      end;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen6.Filter := altPartnerFilter6;
+      DataModule2.tblPersonen6.Filtered := partner6Gefiltert;
+      DataModule2.tblPersonen6.IndexName := altPartnerIndex6;
+      DataModule2.tblPersonen7.Filtered := False;
+      DataModule2.tblPersonen7.Filter := altPartnerFilter7;
+      DataModule2.tblPersonen7.Filtered := partner7Gefiltert;
+      DataModule2.tblPersonen7.IndexName := altPartnerIndex7;
+      if not partner6Offen then DataModule2.tblPersonen6.Close;
+      if not partner7Offen then DataModule2.tblPersonen7.Close;
+      DataModule2.tblPersonen.IndexName := '';
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+      partnerProbe.Free;
     end;
     try
       DataModule2.EntferneBiologischeEltern(Basis + 999);

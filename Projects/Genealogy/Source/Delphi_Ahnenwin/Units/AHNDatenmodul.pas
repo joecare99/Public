@@ -854,6 +854,10 @@ type
     function SucheHausnamen(const AName: string): Boolean;
     procedure PositionierePerson(ANummer: Integer);
     procedure SetzeHausnamenfilter(const AName: string);
+    procedure BereitePartnersucheVor;
+    procedure DurchlaufePartnersuche(const AName, AVorname: string;
+      AEmpfaenger: TPartnersucheEmpfaenger);
+    procedure SchliessePartnersucheAb(ANummer: Integer);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3695,6 +3699,64 @@ begin
   tblPersonen.Filtered := True;
   tblPersonen6.Filter := 'hausname=' + QuotedStr(AName);
   tblPersonen6.Filtered := True;
+end;
+
+procedure TDataModule2.BereitePartnersucheVor;
+begin
+  tblPersonen6.Open;
+  tblPersonen6.IndexName := '';
+  tblPersonen6.First;
+  tblEhen3.Open;
+  tblEhen3.MasterSource := dscPersonen6;
+  tblEhen3.MasterFields := 'nummer';
+  tblEhen3.IndexName := 'num';
+  tblEhen3.First;
+  tblPersonen7.Open;
+  tblPersonen7.IndexName := '';
+  tblPersonen7.First;
+end;
+
+procedure TDataModule2.DurchlaufePartnersuche(const AName, AVorname: string;
+  AEmpfaenger: TPartnersucheEmpfaenger);
+var
+  Daten: TPartnersucheDaten;
+begin
+  tblPersonen6.First;
+  while not tblPersonen6.Eof do
+  begin
+    if TAHNWinModel.PasstPartnersucheMann(AName, tblPersonen6Name.AsString,
+      tblPersonen6Geschlecht.AsString) and (tblEhen3.RecordCount > 0) then
+    begin
+      tblEhen3.First;
+      while not tblEhen3.Eof do
+      begin
+        tblPersonen7.FindKey([tblEhen3Epnum.AsInteger]);
+        if TAHNWinModel.PasstPartnersucheVorname(AVorname,
+          tblPersonen7Vornamen.AsString) then
+        begin
+          Daten.Nummer := tblPersonen7Nummer.AsInteger;
+          Daten.Name := tblPersonen7Name.AsString;
+          Daten.Vornamen := tblPersonen7Vornamen.AsString;
+          Daten.Gebjahr := tblPersonen7Gebjahr.AsString;
+          Daten.Taufjahr := tblPersonen7Taufjahr.AsString;
+          Daten.SaJahr := tblEhen3Sajahr.AsString;
+          Daten.Verbindung := tblEhen3Verbind.AsString;
+          Daten.HJahr := tblEhen3Hjahr.AsString;
+          AEmpfaenger(Daten);
+        end;
+        tblEhen3.Next;
+      end;
+    end;
+    tblPersonen6.Next;
+  end;
+end;
+
+procedure TDataModule2.SchliessePartnersucheAb(ANummer: Integer);
+begin
+  tblEhen3.MasterSource := nil;
+  tblPersonen.IndexName := '';
+  tblPersonen.First;
+  tblPersonen.FindKey([ANummer]);
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

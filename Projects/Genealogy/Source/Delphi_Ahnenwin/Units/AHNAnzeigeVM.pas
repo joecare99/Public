@@ -67,6 +67,8 @@ type
       AHatZusatz: Boolean): TKindAnzeigezeilen; static;
     class function Verwandtenzeile(const APerson: TVerwandtenPerson):
       TVerwandtenRasterzeile; static;
+    class function PartnersucheZeile(const ADaten: TPartnersucheDaten):
+      TVerwandtenRasterzeile; static;
     class function VorfahrenUntertitel(const AName, AVornamen: string;
       const ADaten: TVorfahrentitelDaten; AMitReligion: Boolean): string; static;
     { Spalte 3 der Verbindungsliste: Geburts- oder Taufjahr. }
@@ -468,6 +470,21 @@ begin
   Result.Spalte[3] := '';
   if Trim(APerson.Sterbejahr) <> '' then
     Result.Spalte[3] := '+ ' + APerson.Sterbejahr;
+end;
+
+class function TAnzeigeViewModel.PartnersucheZeile(
+  const ADaten: TPartnersucheDaten): TVerwandtenRasterzeile;
+begin
+  Result.Nummer := ADaten.Nummer;
+  Result.Spalte[0] := IntToStr(ADaten.Nummer);
+  Result.Spalte[1] := ADaten.Name + ' ' + ADaten.Vornamen;
+  Result.Spalte[2] := GeburtsMarker(ADaten.Gebjahr, ADaten.Taufjahr);
+  if Trim(ADaten.SaJahr) <> '' then
+    Result.Spalte[3] := 'ooS ' + ADaten.SaJahr
+  else if Pos('Ehes', ADaten.Verbindung) > 0 then
+    Result.Spalte[3] := 'ooK ' + ADaten.HJahr
+  else
+    Result.Spalte[3] := 'o-o ' + ADaten.HJahr;
 end;
 
 class function TAnzeigeViewModel.GeburtsMarker(const AGebjahr,
