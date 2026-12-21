@@ -40,6 +40,7 @@ type
     procedure TestSpitzVorfahrenlauf;
     procedure TestVerwandtenzeile;
     procedure TestVorfahrenUntertitel;
+    procedure TestVorfahrenAlphabetzeile;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -132,6 +133,40 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenAlphabetzeile;
+var
+  Daten: TVorfahrenAlphabetDaten;
+  Zeile: TVorfahrenAlphabetZeile;
+begin
+  Daten.Name := 'Muster';
+  Daten.Vornamen := 'Anna';
+  Daten.Gebtag := '1'; Daten.Gebmonat := '2'; Daten.Gebjahr := '1900';
+  Daten.Tauftag := '3'; Daten.Taufmonat := '4'; Daten.Taufjahr := '1901';
+  Daten.Sttag := '5'; Daten.Stmonat := '6'; Daten.Stjahr := '1980';
+  Daten.Begtag := '7'; Daten.Begmonat := '8'; Daten.Begjahr := '1981';
+  Zeile := AHNAnzeigeVM.VorfahrenAlphabetzeile(Daten);
+  CheckEquals('Muster Anna', Zeile.Name);
+  CheckEquals(' * 1.2.1900.', Zeile.Geburtszusatz);
+  CheckEquals(' + 5.6.1980.', Zeile.Sterbezusatz);
+  CheckEquals('1900', Zeile.Geburtsjahr);
+  CheckEquals('1980', Zeile.Sterbejahr);
+  CheckEquals('5.6.1980', Zeile.LetzterDatumstext);
+  Daten.Gebjahr := '';
+  Daten.Stjahr := '';
+  Zeile := AHNAnzeigeVM.VorfahrenAlphabetzeile(Daten);
+  CheckEquals(' ~ 3.4.1901.', Zeile.Geburtszusatz);
+  CheckEquals(' + 7.8.1981.', Zeile.Sterbezusatz);
+  CheckEquals('1901', Zeile.Geburtsjahr);
+  CheckEquals('1981', Zeile.Sterbejahr);
+  Daten.Taufjahr := '';
+  Daten.Begjahr := '';
+  Zeile := AHNAnzeigeVM.VorfahrenAlphabetzeile(Daten);
+  Check(not Zeile.HatGeburt);
+  Check(not Zeile.HatTod);
+  CheckEquals('', Zeile.Geburtszusatz);
+  CheckEquals('', Zeile.Sterbezusatz);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenDuplikate;

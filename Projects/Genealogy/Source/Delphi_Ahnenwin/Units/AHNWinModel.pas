@@ -8,6 +8,18 @@ type
   TVorfahrentitelDaten = record
     Religion, Geburtsjahr, Sterbejahr: string;
   end;
+  TVorfahrenAlphabetDaten = record
+    Name, Vornamen: string;
+    Gebtag, Gebmonat, Gebjahr, Tauftag, Taufmonat, Taufjahr: string;
+    Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
+  end;
+  TVorfahrenAlphabetZeile = record
+    Name, Geburtszusatz, Sterbezusatz, Geburtsjahr, Sterbejahr: string;
+    LetzterDatumstext, LetztesDatum: string;
+    HatGeburt, HatTod: Boolean;
+  end;
+  TVorfahrenAlphabetFormat = function(const ADaten: TVorfahrenAlphabetDaten):
+    TVorfahrenAlphabetZeile;
 
   TPersonenBezug = record
     Nummer: Integer;

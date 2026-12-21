@@ -3475,63 +3475,9 @@ begin
           Form19.chkAhnenschwund.Checked, Duplikate);
         //0060894E-00608F61: Table27-Datensatz (nur wenn
         //CheckBox7 gesetzt oder Listenart=0).
-        if Form19.chkAlphabetisch.Checked or (listenArt <> 1) then //00608965/0060896B
-        begin
-          DataModule2.tblAlphabetListe.Append;                   //0060897E
-          DataModule2.tblAlphabetListeDsn.AsInteger := DataModule2.tblVorfahrenNummer.AsInteger; //006089A6
-          DataModule2.tblAlphabetListeKn.AsString := FloatToStr(DataModule2.tblVorfahrenKek.AsFloat); //006089E5
-          DataModule2.tblAlphabetListeNamvorn.AsString :=
-            DataModule2.tblPersonen7Name.AsString + ' ' + DataModule2.tblPersonen7Vornamen.AsString; //00608A37 (@LStrCatN 3)
-          //00608A68-00608B95: Geburtsjahr vorhanden ->
-          //' * TT.MM.JJJJ.' an Namvorn und Jahr in Geb.
-          if Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '' then //00608A87
-          begin
-            nummerText := DataModule2.tblPersonen7Gebtag.AsString + '.' +
-              DataModule2.tblPersonen7Gebmonat.AsString + '.' +
-              DataModule2.tblPersonen7Gebjahr.AsString;       //00608B21 (@LStrCatN 5)
-            datumNormalisieren(nummerText, datumText);              //00608B32 (005D31EC)
-            DataModule2.tblAlphabetListeNamvorn.AsString := DataModule2.tblAlphabetListeNamvorn.AsString +
-              ' * ' + datumText + '.';                        //00608B48 (@LStrCatN 3)
-            DataModule2.tblAlphabetListeGeb.AsString := DataModule2.tblPersonen7Gebjahr.AsString; //00608B8F
-          end
-          //00608B9A-00608CDC: sonst Taufjahr vorhanden ->
-          //' ~ TT.MM.JJJJ.' an Namvorn und Jahr in Geb.
-          else if Trim(DataModule2.tblPersonen7Taufjahr.AsString) <> '' then //00608BCA
-          begin
-            nummerText := DataModule2.tblPersonen7Tauftag.AsString + '.' +
-              DataModule2.tblPersonen7Taufmonat.AsString + '.' +
-              DataModule2.tblPersonen7Taufjahr.AsString;       //00608C62
-            datumNormalisieren(nummerText, datumText);              //00608C73
-            DataModule2.tblAlphabetListeNamvorn.AsString := DataModule2.tblAlphabetListeNamvorn.AsString +
-              ' ~ ' + datumText + '.';                        //00608C89
-            DataModule2.tblAlphabetListeGeb.AsString := DataModule2.tblPersonen7Taufjahr.AsString; //00608CD6
-          end;
-          //00608CDC-00608E1A: Sterbejahr vorhanden ->
-          //' + TT.MM.JJJJ.' an Namvorn und Jahr in Sterb.
-          if Trim(DataModule2.tblPersonen7Stjahr.AsString) <> '' then //00608D0C
-          begin
-            nummerText := DataModule2.tblPersonen7Sttag.AsString + '.' +
-              DataModule2.tblPersonen7Stmonat.AsString + '.' +
-              DataModule2.tblPersonen7Stjahr.AsString;        //00608DA6
-            datumNormalisieren(nummerText, datumText);              //00608DB7
-            DataModule2.tblAlphabetListeNamvorn.AsString := DataModule2.tblAlphabetListeNamvorn.AsString +
-              ' + ' + datumText + '.';                        //00608DCD
-            DataModule2.tblAlphabetListeSterb.AsString := DataModule2.tblPersonen7Stjahr.AsString; //00608E14
-          end
-          //00608E1F-00608F61: sonst Bestattungsjahr ->
-          //' + TT.MM.JJJJ.' und Jahr in Sterb.
-          else if Trim(DataModule2.tblPersonen7Begjahr.AsString) <> '' then
-          begin
-            nummerText := DataModule2.tblPersonen7Begtag.AsString + '.' +
-              DataModule2.tblPersonen7Begmonat.AsString + '.' +
-              DataModule2.tblPersonen7Begjahr.AsString;
-            datumNormalisieren(nummerText, datumText);
-            DataModule2.tblAlphabetListeNamvorn.AsString := DataModule2.tblAlphabetListeNamvorn.AsString +
-              ' + ' + datumText + '.';
-            DataModule2.tblAlphabetListeSterb.AsString := DataModule2.tblPersonen7Begjahr.AsString;
-          end;
-          DataModule2.tblAlphabetListe.Post;                      //00608F70
-        end;
+        if Form19.chkAlphabetisch.Checked or (listenArt <> 1) then
+          DataModule2.SchreibeVorfahrenAlphabetzeile(
+            AHNAnzeigeVM.VorfahrenAlphabetzeile, nummerText, datumText);
         //00608F76-00608FE5: nur im Modus 'chronologisch' und
         //wenn die ComboBox1 nicht 'alphabetisch' ist. Leerzeilen
         //und Generationsueberschriften in Table14 (0E0) erzeugen.

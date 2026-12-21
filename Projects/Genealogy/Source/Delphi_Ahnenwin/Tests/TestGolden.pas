@@ -51,7 +51,7 @@ uses
   AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
-  AHNVirtuelleFelder, AHNWinModel, AHNNamenstageHTML;
+  AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -2255,7 +2255,7 @@ var
   spitzProbe: TSpitzLaufProbe;
   duplikate: TVorfahrenDuplikateModel;
   arbeitsnamen, manifestNachher: TStringList;
-  backupPfad, unterschied, pdfPfad: string;
+  backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet: string;
   i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter: Integer;
   personen: array[0..7] of Integer;
   personenTabellen: array of TTable;
@@ -3058,6 +3058,36 @@ begin
         CheckEquals(personen[i], DataModule2.tblVorfahrenNummer.AsInteger);
         CheckEquals(i + 1, Round(DataModule2.tblVorfahrenKek.AsFloat));
       end;
+      Check(DataModule2.tblVorfahren.FindKey([4]));
+      Check(DataModule2.tblPersonen7.FindKey([personen[3]]));
+      erwartet := DataModule2.tblPersonen7Sttag.AsString + '.' +
+        DataModule2.tblPersonen7Stmonat.AsString + '.' +
+        DataModule2.tblPersonen7Stjahr.AsString;
+      nummerPuffer := '';
+      datumPuffer := '';
+      DataModule2.SchreibeVorfahrenAlphabetzeile(
+        AHNAnzeigeVM.VorfahrenAlphabetzeile, nummerPuffer, datumPuffer);
+      CheckEquals(personen[3], DataModule2.tblAlphabetListeDsn.AsInteger);
+      CheckEquals('vo19', DataModule2.tblAlphabetListeGeb.AsString);
+      CheckEquals('1970', DataModule2.tblAlphabetListeSterb.AsString);
+      Check(Pos('AhnenTest3 Person', DataModule2.tblAlphabetListeNamvorn.AsString) = 1);
+      CheckEquals(erwartet, nummerPuffer, 'Letzter Datumspuffer bleibt erhalten');
+      CheckEquals(AHNHelpers.DatumNormalisiertUnit1(erwartet), datumPuffer);
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenTaufjahr.Clear;
+      DataModule2.tblPersonenBegjahr.Clear;
+      DataModule2.tblPersonen.Post;
+      DataModule2.tblPersonen7.Refresh;
+      Check(DataModule2.tblVorfahren.FindKey([1]));
+      Check(DataModule2.tblPersonen7.FindKey([personen[0]]));
+      nummerPuffer := 'unveraendert';
+      datumPuffer := 'unveraendert';
+      DataModule2.SchreibeVorfahrenAlphabetzeile(
+        AHNAnzeigeVM.VorfahrenAlphabetzeile, nummerPuffer, datumPuffer);
+      CheckEquals('unveraendert', nummerPuffer);
+      CheckEquals('unveraendert', datumPuffer);
+      Check(DataModule2.tblVorfahren.FindKey([7]));
       DataModule2.tblVorfahren.Edit;
       DataModule2.tblVorfahrenNummer.AsInteger := personen[0];
       DataModule2.tblVorfahren.Post;

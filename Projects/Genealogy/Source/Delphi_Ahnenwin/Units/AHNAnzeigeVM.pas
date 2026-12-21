@@ -84,6 +84,9 @@ type
       var AIndex: Integer; var AJpg, ABmp: string): TBildArt; static;
   end;
 
+function VorfahrenAlphabetzeile(const ADaten: TVorfahrenAlphabetDaten):
+  TVorfahrenAlphabetZeile;
+
 implementation
 
 uses AHNHelpers;
@@ -219,6 +222,65 @@ begin
     if kbAdoptiert in Result[I].Beziehungen then
       Result[I].Rasterzeile.Spalte[0] := 'A';
   end;
+end;
+
+function VorfahrenAlphabetzeile(
+  const ADaten: TVorfahrenAlphabetDaten): TVorfahrenAlphabetZeile;
+var
+  Tag, Monat, Jahr, Zeichen: string;
+  Zeile: TVorfahrenAlphabetZeile;
+
+  function Datum: string;
+  begin
+    Zeile.LetzterDatumstext := Tag + '.' + Monat + '.' + Jahr;
+    Zeile.LetztesDatum := DatumNormalisiertUnit1(Zeile.LetzterDatumstext);
+    Result := Zeichen + Zeile.LetztesDatum + '.';
+  end;
+
+begin
+  Zeile.Name := ADaten.Name + ' ' + ADaten.Vornamen;
+  Zeile.Geburtszusatz := '';
+  Zeile.Sterbezusatz := '';
+  Zeile.Geburtsjahr := '';
+  Zeile.Sterbejahr := '';
+  Zeile.LetzterDatumstext := '';
+  Zeile.LetztesDatum := '';
+  Zeile.HatGeburt := False;
+  Zeile.HatTod := False;
+  if Trim(ADaten.Gebjahr) <> '' then
+  begin
+    Tag := ADaten.Gebtag; Monat := ADaten.Gebmonat; Jahr := ADaten.Gebjahr;
+    Zeichen := ' * ';
+    Zeile.HatGeburt := True;
+  end
+  else if Trim(ADaten.Taufjahr) <> '' then
+  begin
+    Tag := ADaten.Tauftag; Monat := ADaten.Taufmonat; Jahr := ADaten.Taufjahr;
+    Zeichen := ' ~ ';
+    Zeile.HatGeburt := True;
+  end;
+  if Zeile.HatGeburt then
+  begin
+    Zeile.Geburtsjahr := Jahr;
+    Zeile.Geburtszusatz := Datum;
+  end;
+  if Trim(ADaten.Stjahr) <> '' then
+  begin
+    Tag := ADaten.Sttag; Monat := ADaten.Stmonat; Jahr := ADaten.Stjahr;
+    Zeile.HatTod := True;
+  end
+  else if Trim(ADaten.Begjahr) <> '' then
+  begin
+    Tag := ADaten.Begtag; Monat := ADaten.Begmonat; Jahr := ADaten.Begjahr;
+    Zeile.HatTod := True;
+  end;
+  if Zeile.HatTod then
+  begin
+    Zeichen := ' + ';
+    Zeile.Sterbejahr := Jahr;
+    Zeile.Sterbezusatz := Datum;
+  end;
+  Result := Zeile;
 end;
 
 class function TAnzeigeViewModel.VorfahrenUntertitel(const AName, AVornamen: string;

@@ -970,6 +970,8 @@ type
       AStart: TNotifyEvent; AFortschritt: TListenFortschritt): Boolean;
     function BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
       ADuplikate: TVorfahrenDuplikateModel): Integer;
+    procedure SchreibeVorfahrenAlphabetzeile(AFormat: TVorfahrenAlphabetFormat;
+      var ANummerText, ADatumText: string);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2912,6 +2914,51 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+procedure TDataModule2.SchreibeVorfahrenAlphabetzeile(
+  AFormat: TVorfahrenAlphabetFormat; var ANummerText, ADatumText: string);
+var
+  Daten: TVorfahrenAlphabetDaten;
+  Zeile: TVorfahrenAlphabetZeile;
+begin
+  tblAlphabetListe.Append;
+  tblAlphabetListeDsn.AsInteger := tblVorfahrenNummer.AsInteger;
+  tblAlphabetListeKn.AsString := FloatToStr(tblVorfahrenKek.AsFloat);
+  Daten.Name := tblPersonen7Name.AsString;
+  Daten.Vornamen := tblPersonen7Vornamen.AsString;
+  Daten.Gebtag := tblPersonen7Gebtag.AsString;
+  Daten.Gebmonat := tblPersonen7Gebmonat.AsString;
+  Daten.Gebjahr := tblPersonen7Gebjahr.AsString;
+  Daten.Tauftag := tblPersonen7Tauftag.AsString;
+  Daten.Taufmonat := tblPersonen7Taufmonat.AsString;
+  Daten.Taufjahr := tblPersonen7Taufjahr.AsString;
+  Daten.Sttag := tblPersonen7Sttag.AsString;
+  Daten.Stmonat := tblPersonen7Stmonat.AsString;
+  Daten.Stjahr := tblPersonen7Stjahr.AsString;
+  Daten.Begtag := tblPersonen7Begtag.AsString;
+  Daten.Begmonat := tblPersonen7Begmonat.AsString;
+  Daten.Begjahr := tblPersonen7Begjahr.AsString;
+  Zeile := AFormat(Daten);
+  tblAlphabetListeNamvorn.AsString := Zeile.Name;
+  if Zeile.HatGeburt then
+  begin
+    tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString +
+      Zeile.Geburtszusatz;
+    tblAlphabetListeGeb.AsString := Zeile.Geburtsjahr;
+  end;
+  if Zeile.HatTod then
+  begin
+    tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString +
+      Zeile.Sterbezusatz;
+    tblAlphabetListeSterb.AsString := Zeile.Sterbejahr;
+  end;
+  if Zeile.HatGeburt or Zeile.HatTod then
+  begin
+    ANummerText := Zeile.LetzterDatumstext;
+    ADatumText := Zeile.LetztesDatum;
+  end;
+  tblAlphabetListe.Post;
 end;
 
 function TDataModule2.BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;

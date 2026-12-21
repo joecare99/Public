@@ -141,6 +141,8 @@ ueber Callbacks an das Hauptfenster gemeldet.
 Bei der Vorfahrenlistenausgabe fuehrt `TVorfahrenDuplikateModel` die
 Ahnenschwund-Erkennung; die zugehoerige Indexsuche und Wiederherstellung
 der aktuellen Tabellenzeile liegen im Datenmodul.
+Alphabetische Vorfahrenzeilen werden aus Datenrecords im Anzeige-ViewModel
+formatiert; das Datenmodul liest und schreibt die zugehoerigen Tabellen.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
