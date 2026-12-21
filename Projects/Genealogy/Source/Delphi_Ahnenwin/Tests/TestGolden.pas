@@ -40,6 +40,7 @@ type
     procedure TestAdressenExportPerson;
     procedure TestAltImportPositionierung;
     procedure TestOFBPersonenlinie;
+    procedure TestGedcomVorfahrenFamilien;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -290,6 +291,218 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestGedcomVorfahrenFamilien;
+const
+  Vater = 930991;
+  Kind = 930992;
+var
+  PersonenOffen, KinderOffen, EhenOffen, VorfahrenOffen: Boolean;
+  PersonenGefiltert, EhenGefiltert, VorfahrenGefiltert: Boolean;
+  PersonenIndex, KinderIndex, KinderIndexfelder, EhenIndex, VorfahrenIndex: string;
+  PersonenFilter, EhenFilter, VorfahrenFilter: string;
+  AltePaare, AlteKinder: TStringList;
+  AlteAuswahl: AnsiString;
+  VaterAngelegt, KindAngelegt, Vorfahre1Angelegt, Vorfahre2Angelegt: Boolean;
+  PersonenMarke, KinderMarke, EhenMarke, VorfahrenMarke: TBookmark;
+begin
+  PersonenOffen := DataModule2.tblPersonen.Active;
+  KinderOffen := DataModule2.tblPersonen4.Active;
+  EhenOffen := DataModule2.tblEhen.Active;
+  VorfahrenOffen := DataModule2.tblVorfahren.Active;
+  PersonenIndex := DataModule2.tblPersonen.IndexName;
+  KinderIndex := DataModule2.tblPersonen4.IndexName;
+  KinderIndexfelder := DataModule2.tblPersonen4.IndexFieldNames;
+  EhenIndex := DataModule2.tblEhen.IndexName;
+  VorfahrenIndex := DataModule2.tblVorfahren.IndexName;
+  PersonenFilter := DataModule2.tblPersonen.Filter;
+  EhenFilter := DataModule2.tblEhen.Filter;
+  VorfahrenFilter := DataModule2.tblVorfahren.Filter;
+  PersonenGefiltert := DataModule2.tblPersonen.Filtered;
+  EhenGefiltert := DataModule2.tblEhen.Filtered;
+  VorfahrenGefiltert := DataModule2.tblVorfahren.Filtered;
+  AltePaare := gStrSortierListe3;
+  AlteKinder := gStrSortierListe32;
+  AlteAuswahl := gStrTextWert37;
+  VaterAngelegt := False;
+  KindAngelegt := False;
+  Vorfahre1Angelegt := False;
+  Vorfahre2Angelegt := False;
+  PersonenMarke := nil;
+  KinderMarke := nil;
+  EhenMarke := nil;
+  VorfahrenMarke := nil;
+  gStrSortierListe3 := nil;
+  gStrSortierListe32 := nil;
+  try
+    DataModule2.tblPersonen.Open;
+    if PersonenOffen and not DataModule2.tblPersonen.IsEmpty then
+      PersonenMarke := DataModule2.tblPersonen.GetBookmark;
+    if KinderOffen and not DataModule2.tblPersonen4.IsEmpty then
+      KinderMarke := DataModule2.tblPersonen4.GetBookmark;
+    if EhenOffen and not DataModule2.tblEhen.IsEmpty then
+      EhenMarke := DataModule2.tblEhen.GetBookmark;
+    if VorfahrenOffen and not DataModule2.tblVorfahren.IsEmpty then
+      VorfahrenMarke := DataModule2.tblVorfahren.GetBookmark;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(not DataModule2.tblPersonen.FindKey([Vater]));
+    Check(not DataModule2.tblPersonen.FindKey([Kind]));
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Vater;
+    DataModule2.tblPersonenGeschlecht.AsString := 'M';
+    DataModule2.tblPersonen.Post;
+    VaterAngelegt := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Kind;
+    DataModule2.tblPersonenGeschlecht.AsString := 'M';
+    DataModule2.tblPersonenVater.AsInteger := Vater;
+    DataModule2.tblPersonenMutter.AsInteger := 0;
+    DataModule2.tblPersonen.Post;
+    KindAngelegt := True;
+    DataModule2.tblPersonen4.Open;
+    DataModule2.tblPersonen4.Refresh;
+    DataModule2.tblEhen.Open;
+    DataModule2.tblEhen.Filtered := False;
+    DataModule2.tblEhen.Filter := 'Nummer < 0';
+    DataModule2.tblEhen.Filtered := True;
+    DataModule2.tblVorfahren.Open;
+    DataModule2.tblVorfahren.Filtered := False;
+    DataModule2.tblVorfahren.IndexName := 'dsn';
+    Check(not DataModule2.tblVorfahren.FindKey([Vater]));
+    Check(not DataModule2.tblVorfahren.FindKey([Kind]));
+    DataModule2.tblVorfahren.IndexName := '';
+    Check(not DataModule2.tblVorfahren.FindKey([Vater]));
+    Check(not DataModule2.tblVorfahren.FindKey([Kind]));
+    DataModule2.tblVorfahren.Append;
+    DataModule2.tblVorfahrenPp.AsInteger := Vater;
+    DataModule2.tblVorfahrenNummer.AsInteger := Vater;
+    DataModule2.tblVorfahrenLfdn.AsInteger := 930991;
+    DataModule2.tblVorfahren.Post;
+    Vorfahre1Angelegt := True;
+    DataModule2.tblVorfahren.Append;
+    DataModule2.tblVorfahrenPp.AsInteger := Kind;
+    DataModule2.tblVorfahrenNummer.AsInteger := Kind;
+    DataModule2.tblVorfahrenLfdn.AsInteger := 930992;
+    DataModule2.tblVorfahren.Post;
+    Vorfahre2Angelegt := True;
+    DataModule2.tblVorfahren.Filter := 'Nummer >= 930991 and Nummer <= 930992';
+    DataModule2.tblVorfahren.Filtered := True;
+    DataModule2.tblPersonen.FindKey([Vater]);
+    gStrTextWert37 := '930991*930992*';
+    gStrSortierListe3 := TStringList.Create;
+    gStrSortierListe32 := TStringList.Create;
+    DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
+      gStrSortierListe3, gStrSortierListe32);
+    CheckEquals(1, gStrSortierListe3.Count);
+    CheckEquals('930991000000*930992000001', gStrSortierListe3[0]);
+    CheckEquals(1, gStrSortierListe32.Count);
+    CheckEquals('*930992000001', gStrSortierListe32[0]);
+    CheckEquals(Vater, DataModule2.tblPersonenNummer.AsInteger);
+    CheckEquals('dsn', DataModule2.tblVorfahren.IndexName);
+
+    gStrSortierListe3.Free;
+    gStrSortierListe3 := nil;
+    gStrSortierListe32.Free;
+    gStrSortierListe32 := nil;
+    DataModule2.tblPersonen.FindKey([Vater]);
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenGeschlecht.AsString := 'W';
+    DataModule2.tblPersonen.Post;
+    DataModule2.tblPersonen.FindKey([Kind]);
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenVater.AsInteger := 0;
+    DataModule2.tblPersonenMutter.AsInteger := Vater;
+    DataModule2.tblPersonen.Post;
+    DataModule2.tblPersonen.FindKey([Vater]);
+    DataModule2.tblPersonen4.Refresh;
+    gStrSortierListe3 := TStringList.Create;
+    gStrSortierListe32 := TStringList.Create;
+    DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
+      gStrSortierListe3, gStrSortierListe32);
+    CheckEquals(1, gStrSortierListe3.Count);
+    CheckEquals('000000930991*930992000001', gStrSortierListe3[0]);
+    CheckEquals(1, gStrSortierListe32.Count);
+    CheckEquals('*930992000001', gStrSortierListe32[0]);
+    CheckEquals(Vater, DataModule2.tblPersonenNummer.AsInteger);
+    CheckEquals('dsn', DataModule2.tblVorfahren.IndexName);
+
+    gStrSortierListe3.Free;
+    gStrSortierListe3 := nil;
+    gStrSortierListe32.Free;
+    gStrSortierListe32 := nil;
+    gStrTextWert37 := '930991*';
+    gStrSortierListe3 := TStringList.Create;
+    gStrSortierListe32 := TStringList.Create;
+    DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
+      gStrSortierListe3, gStrSortierListe32);
+    CheckEquals(0, gStrSortierListe3.Count);
+    CheckEquals(0, gStrSortierListe32.Count);
+  finally
+    if DataModule2.tblVorfahren.State in [dsEdit, dsInsert] then
+      DataModule2.tblVorfahren.Cancel;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    gStrSortierListe3.Free;
+    gStrSortierListe32.Free;
+    gStrSortierListe3 := AltePaare;
+    gStrSortierListe32 := AlteKinder;
+    gStrTextWert37 := AlteAuswahl;
+    DataModule2.tblVorfahren.Filtered := False;
+    DataModule2.tblVorfahren.IndexName := 'dsn';
+    if Vorfahre1Angelegt and DataModule2.tblVorfahren.FindKey([Vater]) then
+      DataModule2.tblVorfahren.Delete;
+    if Vorfahre2Angelegt and DataModule2.tblVorfahren.FindKey([Kind]) then
+      DataModule2.tblVorfahren.Delete;
+    DataModule2.tblVorfahren.IndexName := VorfahrenIndex;
+    DataModule2.tblVorfahren.Filter := VorfahrenFilter;
+    DataModule2.tblVorfahren.Filtered := VorfahrenGefiltert;
+    DataModule2.tblEhen.Filtered := False;
+    DataModule2.tblEhen.IndexName := EhenIndex;
+    DataModule2.tblEhen.Filter := EhenFilter;
+    DataModule2.tblEhen.Filtered := EhenGefiltert;
+    DataModule2.tblPersonen4.IndexFieldNames := KinderIndexfelder;
+    if KinderIndexfelder = '' then
+      DataModule2.tblPersonen4.IndexName := KinderIndex;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    if KindAngelegt and DataModule2.tblPersonen.FindKey([Kind]) then
+      DataModule2.tblPersonen.Delete;
+    if VaterAngelegt and DataModule2.tblPersonen.FindKey([Vater]) then
+      DataModule2.tblPersonen.Delete;
+    DataModule2.tblPersonen.IndexName := PersonenIndex;
+    DataModule2.tblPersonen.Filter := PersonenFilter;
+    DataModule2.tblPersonen.Filtered := PersonenGefiltert;
+    if PersonenMarke <> nil then
+    begin
+      if DataModule2.tblPersonen.BookmarkValid(PersonenMarke) then
+        DataModule2.tblPersonen.GotoBookmark(PersonenMarke);
+      DataModule2.tblPersonen.FreeBookmark(PersonenMarke);
+    end;
+    if KinderMarke <> nil then
+    begin
+      if DataModule2.tblPersonen4.BookmarkValid(KinderMarke) then
+        DataModule2.tblPersonen4.GotoBookmark(KinderMarke);
+      DataModule2.tblPersonen4.FreeBookmark(KinderMarke);
+    end;
+    if EhenMarke <> nil then
+    begin
+      if DataModule2.tblEhen.BookmarkValid(EhenMarke) then
+        DataModule2.tblEhen.GotoBookmark(EhenMarke);
+      DataModule2.tblEhen.FreeBookmark(EhenMarke);
+    end;
+    if VorfahrenMarke <> nil then
+    begin
+      if DataModule2.tblVorfahren.BookmarkValid(VorfahrenMarke) then
+        DataModule2.tblVorfahren.GotoBookmark(VorfahrenMarke);
+      DataModule2.tblVorfahren.FreeBookmark(VorfahrenMarke);
+    end;
+    if not VorfahrenOffen then DataModule2.tblVorfahren.Close;
+    if not EhenOffen then DataModule2.tblEhen.Close;
+    if not KinderOffen then DataModule2.tblPersonen4.Close;
+    if not PersonenOffen then DataModule2.tblPersonen.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestOFBPersonenlinie;

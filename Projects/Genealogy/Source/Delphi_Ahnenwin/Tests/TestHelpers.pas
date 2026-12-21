@@ -4,7 +4,8 @@ interface
 
 uses
   TestFramework, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
-  AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien;
+  AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
+  AHNGedcomFamilienModell;
 
 type
   THelperTests = class(TTestCase)
@@ -35,6 +36,7 @@ type
     procedure TestRegisterEintrag;
     procedure TestOFBRegisterName;
     procedure TestOFBLebenslinien;
+    procedure TestGedcomFamilienAuswahlUndPaare;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -43,6 +45,22 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomFamilienAuswahlUndPaare;
+var
+  Paare: AnsiString;
+begin
+  Check(GedcomPersonGewaehlt('000001*000002*', '000002'));
+  Check(not GedcomPersonGewaehlt('000001*000002*', '000003'));
+  Check(not GedcomPersonGewaehlt('000001', '000001'));
+  Paare := '';
+  Check(GedcomPaarNeu(Paare, 1, 2));
+  CheckEquals('*000001*000002', string(Paare));
+  Check(not GedcomPaarNeu(Paare, 1, 2));
+  Check(not GedcomPaarNeu(Paare, 2, 1));
+  Check(GedcomPaarNeu(Paare, 1, 3));
+  CheckEquals('*000001*000002*000001*000003', string(Paare));
+end;
 
 type
   TOFBLebensProbe = class

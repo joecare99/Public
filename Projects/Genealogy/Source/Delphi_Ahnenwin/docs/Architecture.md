@@ -2097,6 +2097,13 @@ Listen und Daten-Callbacks; das Datenmodul liefert Personensnapshots und
 Verweise.
 `AHNOFBLebenslinienVM` uebertraegt vorerst die vorhandenen globalen Optionen
 und bindet die Daten-Callbacks; das Formular ruft den Ablauf direkt auf.
+Der Vorfahren-Familienaufbau fuer den GEDCOM-Export durchlaeuft Personen,
+Ehen und Kinder im Datenmodul; Auswahl und Ergebnislisten werden explizit
+uebergeben. `AHNGedcomFamilienModell` enthaelt die historischen Regeln fuer
+Auswahl und Paar-Dubletten, waehrend Reihenfolge, Indexwechsel und
+Rueckpositionierung unveraendert bleiben. BDE-Tests charakterisieren
+alleinerziehende Eltern und nicht ausgewaehlte Kinder; Paarbeziehungen sind
+durch Modelltests abgedeckt.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.
