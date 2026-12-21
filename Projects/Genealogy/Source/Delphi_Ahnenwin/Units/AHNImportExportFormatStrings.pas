@@ -4,7 +4,7 @@ interface
 
 const
   IEOFBOrtsindex = 'ort_';
-  IEOFBOrtsabkuerzungen = 'Orts-Abk'#252'rzungen: ';
+  IEOFBOrtsabkuerzungen = 'Orts-Abk'#195#188'rzungen: ';
   IEOFBOrtsabkuerzungTrenner = ': ';
   IEOFBPersonenindex = 'Pro';
   IEOFBGeburtsmarke = ' * ';

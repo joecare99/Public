@@ -8275,7 +8275,7 @@ begin
     tblAusgabeZeilenZeile.AsString := ' ';               {00594CCB..CDF}
     tblAusgabeZeilen.Post;                               {00594CE5..CF4}
     tblAusgabeZeilen.Append;                             {00594CFA..D07}
-    tblAusgabeZeilenZeile.AsString := 'Orts-Abkürzungen: '; {00594D0C..D20 [5956BC]}
+    tblAusgabeZeilenZeile.AsString := IEOFBOrtsabkuerzungen; {00594D0C..D20 [5956BC]}
     tblAusgabeZeilen.Post;                               {00594D26..D35}
     tblAusgabeZeilen.Append;                             {00594D3B..D48}
     tblAusgabeZeilenZeile.AsString := ' ';               {00594D4D..D61}
