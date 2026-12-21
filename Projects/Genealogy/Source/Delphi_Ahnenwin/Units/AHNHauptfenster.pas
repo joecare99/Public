@@ -3276,6 +3276,7 @@ var
   val: AnsiString;
   Feld: TField;
   Unveraendert: Boolean;
+  Quelle: TQuellenEingabefeld;
 begin
   //0060D28C: Gemeinsamer Exit-Handler der Tauf-/Hochzeits-/Sterbeort-
   //und Quellenfelder: Wert in die passende Table5-Spalte schreiben und
@@ -3290,73 +3291,82 @@ begin
   end;
   if gIntWert110 = 1 then
   begin
-    DataModule2.tblEhen.Edit;
+    DataModule2.BeginneEhequelle;
+    Quelle := qefKeines;
+    val := '';
     if Sender = EheFrame.cmbWert23 then
-      DataModule2.tblEhenHqu.AsString := EheFrame.cmbWert23.Text;
+    begin
+      Quelle := qefHeirat;
+      val := EheFrame.cmbWert23.Text;
+    end;
     if Sender = EheFrame.cmbWert24 then
-      DataModule2.tblEhenSaqu.AsString := EheFrame.cmbWert24.Text;
+    begin
+      Quelle := qefStandesamt;
+      val := EheFrame.cmbWert24.Text;
+    end;
     if Sender = EheFrame.cmbWert25 then
-      DataModule2.tblEhenSchqu.AsString := EheFrame.cmbWert25.Text;
-    DataModule2.tblEhen.Post;
+    begin
+      Quelle := qefScheidung;
+      val := EheFrame.cmbWert25.Text;
+    end;
+    DataModule2.SpeichereEhequelle(Quelle, val);
   end;
 end;
 
 procedure TForm1.SchreibeQuellenfeld(Sender: TObject);
 var
   val: AnsiString;
+  Quelle: TQuellenEingabefeld;
 begin
   //0060D780: Gemeinsamer Exit-Handler der Quellenfelder: Text in die
   //passende Table1-/Table5-Spalte schreiben, unbekannten Titel in der
   //Titeltabelle (Table38) nachtragen.
   val := '';
-  DataModule2.tblPersonen.Edit;
-  DataModule2.tblEhen.Edit;
+  Quelle := qefKeines;
+  DataModule2.BeginneQuellenEingabe;
   if Sender = DetailsFrame.cmbWert11 then
   begin
     val := DetailsFrame.cmbWert11.Text;
-    DataModule2.tblPersonenQuelle.AsString := DetailsFrame.cmbWert11.Text;
+    Quelle := qefPerson;
   end;
   if Sender = DetailsFrame.cmbWert12 then
   begin
     val := DetailsFrame.cmbWert12.Text;
-    DataModule2.tblPersonenQuelleg.AsString := DetailsFrame.cmbWert12.Text;
+    Quelle := qefGeburt;
   end;
   if Sender = DetailsFrame.cmbWert13 then
   begin
     val := DetailsFrame.cmbWert13.Text;
-    DataModule2.tblPersonenQuellet.AsString := DetailsFrame.cmbWert13.Text;
+    Quelle := qefTaufe;
   end;
   if Sender = DetailsFrame.cmbWert14 then
   begin
     val := DetailsFrame.cmbWert14.Text;
-    DataModule2.tblPersonenQuelles.AsString := DetailsFrame.cmbWert14.Text;
+    Quelle := qefTod;
   end;
   if Sender = DetailsFrame.cmbWert15 then
   begin
     val := DetailsFrame.cmbWert15.Text;
-    DataModule2.tblPersonenQuelleb.AsString := DetailsFrame.cmbWert15.Text;
+    Quelle := qefBestattung;
   end;
   if Sender = EheFrame.cmbWert23 then
   begin
     val := EheFrame.cmbWert23.Text;
-    DataModule2.tblEhenHqu.AsString := EheFrame.cmbWert23.Text;
+    Quelle := qefHeirat;
   end;
   if Sender = EheFrame.cmbWert24 then
   begin
     val := EheFrame.cmbWert24.Text;
-    DataModule2.tblEhenSaqu.AsString := EheFrame.cmbWert24.Text;
+    Quelle := qefStandesamt;
   end;
   if Sender = EheFrame.cmbWert25 then
   begin
     val := EheFrame.cmbWert25.Text;
-    DataModule2.tblEhenSchqu.AsString := EheFrame.cmbWert25.Text;
+    Quelle := qefScheidung;
   end;
-  DataModule2.tblPersonen.Post;
-  DataModule2.tblGedcomQuellenTitel.Open;
-  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
-  val := Trim(val);
-  if (val <> '') and not DataModule2.tblGedcomQuellenTitel.FindKey([val]) then
+  if DataModule2.BereiteQuellenEingabeVor(Quelle, val) then
   begin
+    val := Trim(val);
     DetailsFrame.cmbWert11.Items.Add(val);
     DetailsFrame.cmbWert12.Items.Add(val);
     DetailsFrame.cmbWert13.Items.Add(val);
@@ -3365,9 +3375,7 @@ begin
     EheFrame.cmbWert23.Items.Add(val);
     EheFrame.cmbWert24.Items.Add(val);
     EheFrame.cmbWert25.Items.Add(val);
-    DataModule2.tblGedcomQuellenTitel.Append;
-    DataModule2.tblGedcomQuellenTitelTitel.AsString := val;
-    DataModule2.tblGedcomQuellenTitel.Post;
+    DataModule2.RegistriereQuellenEingabe(val);
   end;
 end;
 

@@ -1213,6 +1213,8 @@ var
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
+  quelle: TQuellenEingabefeld;
+  quellenfelder: array[qefPerson..qefScheidung] of TField;
 
   procedure PruefeSprungzeile(ANummer: Integer; const ABeschreibung: string);
   var
@@ -2024,6 +2026,49 @@ begin
     taste := ' ';
     Form1.DBLookupComboBox22KeyPress(nil, taste);
     CheckEquals('', DataModule2.tblPersonenQuelle.AsString);
+    quellenfelder[qefPerson] := DataModule2.tblPersonenQuelle;
+    quellenfelder[qefGeburt] := DataModule2.tblPersonenQuelleg;
+    quellenfelder[qefTaufe] := DataModule2.tblPersonenQuellet;
+    quellenfelder[qefTod] := DataModule2.tblPersonenQuelles;
+    quellenfelder[qefBestattung] := DataModule2.tblPersonenQuelleb;
+    quellenfelder[qefHeirat] := DataModule2.tblEhenHqu;
+    quellenfelder[qefStandesamt] := DataModule2.tblEhenSaqu;
+    quellenfelder[qefScheidung] := DataModule2.tblEhenSchqu;
+    DataModule2.tblGedcomQuellenTitel.Open;
+    DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+    Check(not DataModule2.tblGedcomQuellenTitel.FindKey(['TestQuelle930000']));
+    try
+      for quelle := qefPerson to qefScheidung do
+      begin
+        DataModule2.BeginneQuellenEingabe;
+        Check(DataModule2.BereiteQuellenEingabeVor(quelle, ' TestQuelle930000 '));
+        CheckEquals(' TestQuelle930000', quellenfelder[quelle].AsString);
+      end;
+      DataModule2.RegistriereQuellenEingabe(' TestQuelle930000 ');
+      Form1.DetailsFrame.cmbWert12.Text := ' TestQuelle930000 ';
+      Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
+      CheckEquals(' TestQuelle930000', DataModule2.tblPersonenQuelleg.AsString,
+        'Quellenfeld im Formular schreibt das Geburtsquellenfeld');
+      DataModule2.BeginneQuellenEingabe;
+      CheckFalse(DataModule2.BereiteQuellenEingabeVor(qefKeines,
+        ' TestQuelle930000 '), 'Titel wird nicht doppelt registriert');
+      DataModule2.BeginneQuellenEingabe;
+      CheckFalse(DataModule2.BereiteQuellenEingabeVor(qefKeines, '   '),
+        'Leerer Titel wird nicht registriert');
+      for quelle := qefHeirat to qefScheidung do
+      begin
+        DataModule2.BeginneEhequelle;
+        DataModule2.SpeichereEhequelle(quelle, 'Ehequelle');
+        CheckEquals('Ehequelle', quellenfelder[quelle].AsString);
+        Check(DataModule2.tblEhen.State = dsBrowse, 'Ehequelle ist gespeichert');
+      end;
+    finally
+      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
+        DataModule2.tblEhen.Cancel;
+      DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+      if DataModule2.tblGedcomQuellenTitel.FindKey(['TestQuelle930000']) then
+        DataModule2.tblGedcomQuellenTitel.Delete;
+    end;
   finally
     automation.FTimer.Enabled := False;
     menueAutomation.FTimer.Enabled := False;

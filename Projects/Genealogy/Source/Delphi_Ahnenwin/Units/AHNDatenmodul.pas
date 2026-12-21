@@ -18,6 +18,8 @@ uses
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML;
 
 type
+  TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
+    qefTod, qefBestattung, qefHeirat, qefStandesamt, qefScheidung);
   TListenEingabefeld = (lefBestattungsquelle, lefHeiratsquelle,
     lefTaufquelle, lefSterbequelle, lefQuelle, lefStandesamtsquelle,
     lefScheidungsquelle, lefGeburtsquelle, lefScheidungsort, lefHeiratsort,
@@ -892,6 +894,13 @@ type
       AWiederhergestellt: TPersonenWiederhergestellt): Integer;
     procedure BereiteListenaktualisierungVor;
     procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
+    procedure BeginneQuellenEingabe;
+    function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
+      const AWert: string): Boolean;
+    procedure RegistriereQuellenEingabe(const AWert: string);
+    procedure BeginneEhequelle;
+    procedure SpeichereEhequelle(AFeld: TQuellenEingabefeld;
+      const AWert: string);
     procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
     function BereiteIDAktualisierungVor: Integer;
     procedure AktualisiereIDs(Aktion: TIDNummernAktion;
@@ -3017,6 +3026,57 @@ end;
 procedure TDataModule2.StellePersonNachIDAktualisierungWieder(ANummer: Integer);
 begin
   tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.BeginneQuellenEingabe;
+begin
+  tblPersonen.Edit;
+  tblEhen.Edit;
+end;
+
+function TDataModule2.BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
+  const AWert: string): Boolean;
+var
+  Titel: string;
+begin
+  case AFeld of
+    qefPerson: tblPersonenQuelle.AsString := AWert;
+    qefGeburt: tblPersonenQuelleg.AsString := AWert;
+    qefTaufe: tblPersonenQuellet.AsString := AWert;
+    qefTod: tblPersonenQuelles.AsString := AWert;
+    qefBestattung: tblPersonenQuelleb.AsString := AWert;
+    qefHeirat: tblEhenHqu.AsString := AWert;
+    qefStandesamt: tblEhenSaqu.AsString := AWert;
+    qefScheidung: tblEhenSchqu.AsString := AWert;
+  end;
+  tblPersonen.Post;
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := 'tit';
+  Titel := Trim(AWert);
+  Result := (Titel <> '') and not tblGedcomQuellenTitel.FindKey([Titel]);
+end;
+
+procedure TDataModule2.RegistriereQuellenEingabe(const AWert: string);
+begin
+  tblGedcomQuellenTitel.Append;
+  tblGedcomQuellenTitelTitel.AsString := Trim(AWert);
+  tblGedcomQuellenTitel.Post;
+end;
+
+procedure TDataModule2.BeginneEhequelle;
+begin
+  tblEhen.Edit;
+end;
+
+procedure TDataModule2.SpeichereEhequelle(AFeld: TQuellenEingabefeld;
+  const AWert: string);
+begin
+  case AFeld of
+    qefHeirat: tblEhenHqu.AsString := AWert;
+    qefStandesamt: tblEhenSaqu.AsString := AWert;
+    qefScheidung: tblEhenSchqu.AsString := AWert;
+  end;
+  tblEhen.Post;
 end;
 
 procedure TDataModule2.LeereListenEingabefeld(AFeld: TListenEingabefeld);

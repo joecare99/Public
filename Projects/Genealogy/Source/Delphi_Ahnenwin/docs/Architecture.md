@@ -109,6 +109,8 @@ Cursorbewegungen und Fehlergrenzen bei und durchlaeuft die Personen; das
 Hauptfenster zeigt Fortschritt und Ergebniszeilen an.
 Das Leeren von Personen- und Ehe-Listenfeldern beim Leerzeichen erfolgt
 ebenfalls im Datenmodul; die Tastenerkennung bleibt im Hauptfenster.
+Quelleneingaben werden dort gespeichert und auf neue Titel geprueft;
+das Formular ergaenzt die Auswahllisten vor dem Eintrag in die Titeltabelle.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
