@@ -22,7 +22,8 @@ Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.
 Meldungen der Datenmodul-Exceptions sind nach Benutzerhinweisen und
 technischen Diagnosen in getrennten String-Units zusammengefasst.
 Die zentrale OFB-Ortsverzeichnis-Ueberschrift bewahrt die bisher im
-Ausgabefeld verwendete UTF-8-Bytefolge.
+Ausgabefeld verwendete UTF-8-Bytefolge. Ueberschrift und Zeilenformatierung
+werden dem Datenmodul uebergeben, das nicht mehr vom Ortsformatierer abhaengt.
 Haeufige BDE-Indexnamen werden als technische Schemawerte in
 `AHNDatenSchema` gesammelt, statt im Exportformat oder mehrfach im
 Datenmodul zu stehen; alle nichtleeren direkten `IndexName`-Zuweisungen

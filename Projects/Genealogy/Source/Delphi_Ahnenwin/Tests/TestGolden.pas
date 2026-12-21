@@ -64,7 +64,8 @@ uses
   AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportDienst, AHNOFBFilterModell, AHNPersonenlisteVertrag;
+  AHNGedcomExportDienst, AHNOFBFilterModell, AHNPersonenlisteVertrag,
+  AHNOFBOrte, AHNImportExportFormatStrings;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -832,9 +833,11 @@ begin
     EhePosition := TestDaten.tblOrte.RecNo;
     TestDaten.tblAusgabeZeilen.EmptyTable;
     TestDaten.tblAusgabeZeilen.Open;
-    TestDaten.ErgaenzeOFBOrtsverzeichnis('');
+    TestDaten.ErgaenzeOFBOrtsverzeichnis('', IEOFBOrtsabkuerzungen,
+      OFBOrtsregisterZeile);
     CheckEquals(0, TestDaten.tblAusgabeZeilen.RecordCount);
-    TestDaten.ErgaenzeOFBOrtsverzeichnis(Zahl6(EhePosition) + '*');
+    TestDaten.ErgaenzeOFBOrtsverzeichnis(Zahl6(EhePosition) + '*',
+      IEOFBOrtsabkuerzungen, OFBOrtsregisterZeile);
     CheckEquals(5, TestDaten.tblAusgabeZeilen.RecordCount);
     TestDaten.tblAusgabeZeilen.First;
     TestDaten.tblAusgabeZeilen.Next;

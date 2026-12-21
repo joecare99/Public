@@ -33,6 +33,8 @@ type
   TVorfahrenZeileVerarbeiten = function: Boolean of object;
   TGedcomVorbereitungFortschritt = procedure(ANummer: Integer) of object;
   TGedcomPaarFortschritt = procedure(ANummer, AGesamt: Integer) of object;
+  TOFBOrtszeilenFormatierer = function(const AAbkuerzung,
+    AOrt: AnsiString): AnsiString;
   TPersonenAnzeigeKopf = record
     Name: string;
     Quelle: string;
@@ -926,7 +928,8 @@ type
     procedure ErstelleOFBFrauen(const AFilter: TOFBFilter; AMitLedigen,
       ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
     procedure BereiteOFBArbeitsdatenVor(ANurHofnamen, AMitLedigen: Boolean);
-    procedure ErgaenzeOFBOrtsverzeichnis(const AOrtsverweise: AnsiString);
+    procedure ErgaenzeOFBOrtsverzeichnis(const AOrtsverweise,
+      AUeberschrift: AnsiString; AFormatieren: TOFBOrtszeilenFormatierer);
     procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
       ANurVornamen: Boolean);
     procedure SetzeOFBEheSortierwert(AWeiblich: Boolean);
@@ -1187,7 +1190,7 @@ var
 
 implementation
 
-uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils, AHNOFBOrte,
+uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
   AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
@@ -8259,8 +8262,8 @@ begin
   tblOFBArbeit.IndexName := AAlterIndex;
 end;
 
-procedure TDataModule2.ErgaenzeOFBOrtsverzeichnis(
-  const AOrtsverweise: AnsiString);
+procedure TDataModule2.ErgaenzeOFBOrtsverzeichnis(const AOrtsverweise,
+  AUeberschrift: AnsiString; AFormatieren: TOFBOrtszeilenFormatierer);
 var
   u: AnsiString;
 begin
@@ -8275,7 +8278,7 @@ begin
     tblAusgabeZeilenZeile.AsString := ' ';               {00594CCB..CDF}
     tblAusgabeZeilen.Post;                               {00594CE5..CF4}
     tblAusgabeZeilen.Append;                             {00594CFA..D07}
-    tblAusgabeZeilenZeile.AsString := IEOFBOrtsabkuerzungen; {00594D0C..D20 [5956BC]}
+    tblAusgabeZeilenZeile.AsString := AUeberschrift; {00594D0C..D20 [5956BC]}
     tblAusgabeZeilen.Post;                               {00594D26..D35}
     tblAusgabeZeilen.Append;                             {00594D3B..D48}
     tblAusgabeZeilenZeile.AsString := ' ';               {00594D4D..D61}
@@ -8288,7 +8291,7 @@ begin
       begin
         tblAusgabeZeilen.Append;                         {00594DDA..DE7}
         tblAusgabeZeilenZeile.AsString :=                {00594DEC..E38 CatN edx=3}
-          OFBOrtsregisterZeile(tblOrteAbk.AsString, tblOrteOrt.AsString);                  {[0A44] vtbl+60}
+          AFormatieren(tblOrteAbk.AsString, tblOrteOrt.AsString);                  {[0A44] vtbl+60}
         tblAusgabeZeilen.Post;                           {00594E3D..E67}
       end;
       tblOrte.Next;                             {00594E6D..E7A}

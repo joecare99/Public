@@ -1113,7 +1113,8 @@ begin
   DataModule2.tblPersonen.FindKey([krg]);                        {00594BE9..C0B [ebp-8] ohne Result-Test}
   Screen.Cursor := crDefault;                               {00594C10..C19 TScreen xor edx}
   Form1.BearbeitenFrame.lblWert19.Visible := False;                           {00594C1E..C2D [404]}
-  DataModule2.ErgaenzeOFBOrtsverzeichnis(gStrTextWert39);
+  DataModule2.ErgaenzeOFBOrtsverzeichnis(gStrTextWert39,
+    IEOFBOrtsabkuerzungen, OFBOrtsregisterZeile);
   DataModule2.tblOFBArbeit.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
   gStrWert16 := '';                                      {00594EFD..F02 @LStrClr}
   if OFBUeberschrift(gStrWert16) then {00594F07..F1D je->005952BA}
