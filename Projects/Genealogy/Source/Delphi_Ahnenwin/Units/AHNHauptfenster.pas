@@ -759,35 +759,6 @@ uses
     AHNFokoFeldauswahl, AHNFrameGrafik;
 {$R ..\Forms\Hauptfenster.DFM}
 
-{ The local function of the original at the address 005D3148. It writes a
-  number into six characters; the digits are filled up with zeros on the
-  left. A number with more than six digits is cut off on the left. The
-  original has no name for it, IDR lists it as sub_005D3148. }
-function zahl6(n: Integer): string;
-begin
-  Result := AHNHelpers.Zahl6(n);
-end;
-
-{ The local function of the original at the address 005D31EC. It brings a
-  date into the form that the program uses. The original has no name for
-  it, IDR lists it as sub_005D31EC. }
-procedure datumNormalisieren(const datum: AnsiString; var ergebnis: AnsiString);
-begin
-  ergebnis := AHNHelpers.DatumNormalisiertUnit1(datum);
-end;
-
-{ The local function of the original at the address 005D39D8. It turns a
-  floating point value into its decimal string representation, padded on
-  the left with spaces so that the result is 25 characters wide; longer
-  strings are cut off on the left. The original has no name for it, IDR
-  lists it as sub_005D39D8. The pure core now lives in
-  AHNHelpers.Zahl25; this wrapper keeps the historic call sites intact. }
-function zahl25(wert: Extended): string;
-begin
-  Result := AHNHelpers.Zahl25(wert);
-end;
-
-
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
@@ -6086,9 +6057,9 @@ begin
          (Trim(DataModule2.tblPersonen6Quelleg.AsString) <> '') then
         quellenText := ' [' + DataModule2.tblPersonen6Quelleg.AsString + ']'; //005F3494
       DataModule2.tblOrte.IndexName := '';              //005F34A3
-      datumNormalisieren(DataModule2.tblPersonen6Gebtag.AsString + '.' +
+      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Gebtag.AsString + '.' +
         DataModule2.tblPersonen6Gebmonat.AsString + '.' +
-        DataModule2.tblPersonen6Gebjahr.AsString, datumText);     //005F354C/005F355D
+        DataModule2.tblPersonen6Gebjahr.AsString);     //005F354C/005F355D
       Writeln(TextFile(gHtmlDatei), einrueckung + '* ' + datumText + ' ' +
         DataModule2.tblPersonen6Gebort.AsString + quellenText + '<BR>'); //005F3594
     end;
@@ -6102,9 +6073,9 @@ begin
          (Trim(DataModule2.tblPersonen6Quellet.AsString) <> '') then
         quellenText := ' [' + DataModule2.tblPersonen6Quellet.AsString + ']'; //005F366D
       DataModule2.tblOrte.FindKey([DataModule2.tblPersonen6Taufort.AsString]); //005F36E4
-      datumNormalisieren(DataModule2.tblPersonen6Tauftag.AsString + '.' +
+      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Tauftag.AsString + '.' +
         DataModule2.tblPersonen6Taufmonat.AsString + '.' +
-        DataModule2.tblPersonen6Taufjahr.AsString, datumText);     //005F3751/005F3762
+        DataModule2.tblPersonen6Taufjahr.AsString);     //005F3751/005F3762
       Writeln(TextFile(gHtmlDatei), einrueckung + '~ ' + datumText + ' ' +
         DataModule2.tblPersonen6Taufort.AsString + quellenText + '<BR>'); //005F3793
     end;
@@ -6133,9 +6104,9 @@ begin
          (Trim(DataModule2.tblPersonen6Quelles.AsString) <> '') then
         quellenText := ' [' + DataModule2.tblPersonen6Quelles.AsString + ']'; //005F39F3
       DataModule2.tblOrte.FindKey([DataModule2.tblPersonen6Stort.AsString]); //005F3A2E
-      datumNormalisieren(DataModule2.tblPersonen6Sttag.AsString + '.' +
+      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Sttag.AsString + '.' +
         DataModule2.tblPersonen6Stmonat.AsString + '.' +
-        DataModule2.tblPersonen6Stjahr.AsString, datumText);      //005F3A96/005F3AA6
+        DataModule2.tblPersonen6Stjahr.AsString);      //005F3A96/005F3AA6
       Writeln(TextFile(gHtmlDatei), einrueckung + '+ ' + datumText + ' ' +
         DataModule2.tblPersonen6Stort.AsString + ursachenText + alterText +
         quellenText + '<BR>');                             //005F3AEE (@LStrCatN 9)
@@ -6150,9 +6121,9 @@ begin
          (Trim(DataModule2.tblPersonen6Quelleb.AsString) <> '') then
         quellenText := ' [' + DataModule2.tblPersonen6Quelleb.AsString + ']'; //005F3BC2
       DataModule2.tblOrte.FindKey([DataModule2.tblPersonen6Begort.AsString]); //005F3C39
-      datumNormalisieren(DataModule2.tblPersonen6Begtag.AsString + '.' +
+      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Begtag.AsString + '.' +
         DataModule2.tblPersonen6Begmonat.AsString + '.' +
-        DataModule2.tblPersonen6Begjahr.AsString, datumText);     //005F3CA1/005F3CB1
+        DataModule2.tblPersonen6Begjahr.AsString);     //005F3CA1/005F3CB1
       Writeln(TextFile(gHtmlDatei), einrueckung + '# ' + datumText + ' ' +
         DataModule2.tblPersonen6Begort.AsString + quellenText + '<BR>'); //005F3CF3
     end;
@@ -6198,18 +6169,18 @@ begin
           if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or
              (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then
           begin
-            datumNormalisieren(DataModule2.tblEhen4Satag.AsString + '.' +
+            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblEhen4Satag.AsString + '.' +
               DataModule2.tblEhen4Samonat.AsString + '.' +
-              DataModule2.tblEhen4Sajahr.AsString, datumText);  //005F4009
+              DataModule2.tblEhen4Sajahr.AsString);  //005F4009
             zeilenText := 'oo (S) ' + datumText + ' ' +
                      DataModule2.tblEhen4Saort.AsString + ': '; //005F403F
           end
           else if (Trim(DataModule2.tblEhen4Hjahr.AsString) <> '') or
                   (Trim(DataModule2.tblEhen4Hort.AsString) <> '') then
           begin
-            datumNormalisieren(DataModule2.tblEhen4Htag.AsString + '.' +
+            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblEhen4Htag.AsString + '.' +
               DataModule2.tblEhen4Hmonat.AsString + '.' +
-              DataModule2.tblEhen4Hjahr.AsString, datumText);  //005F4171/005F4227
+              DataModule2.tblEhen4Hjahr.AsString);  //005F4171/005F4227
             if Pos('Ehes', DataModule2.tblEhen4Verbind.AsString) > 0 then
             begin
               if DataModule2.tblEhen4Verbind.AsString = 'HK' then
@@ -6285,18 +6256,18 @@ begin
           if (Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '') or
              (Trim(DataModule2.tblPersonen7Gebort.AsString) <> '') then
           begin
-            datumNormalisieren(DataModule2.tblPersonen7Gebtag.AsString + '.' +
+            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen7Gebtag.AsString + '.' +
               DataModule2.tblPersonen7Gebmonat.AsString + '.' +
-              DataModule2.tblPersonen7Gebjahr.AsString, datumText); //005F483D
+              DataModule2.tblPersonen7Gebjahr.AsString); //005F483D
             zeilenText := zeilenText + ' * ' + datumText + ' ' +
                      DataModule2.tblPersonen7Gebort.AsString;
           end;
           if (Trim(DataModule2.tblPersonen7Taufjahr.AsString) <> '') or
              (Trim(DataModule2.tblPersonen7Taufort.AsString) <> '') then
           begin
-            datumNormalisieren(DataModule2.tblPersonen7Tauftag.AsString + '.' +
+            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen7Tauftag.AsString + '.' +
               DataModule2.tblPersonen7Taufmonat.AsString + '.' +
-              DataModule2.tblPersonen7Taufjahr.AsString, datumText); //005F494F
+              DataModule2.tblPersonen7Taufjahr.AsString); //005F494F
             zeilenText := zeilenText + ' ~ ' + datumText + ' ' +
                      DataModule2.tblPersonen7Taufort.AsString;
           end;
@@ -6305,9 +6276,9 @@ begin
           begin
             DataModule2.tblOrte.FindKey(
               [DataModule2.tblPersonen7Stort.AsString]);       //005F49F7
-            datumNormalisieren(DataModule2.tblPersonen7Sttag.AsString + '.' +
+            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen7Sttag.AsString + '.' +
               DataModule2.tblPersonen7Stmonat.AsString + '.' +
-              DataModule2.tblPersonen7Stjahr.AsString, datumText); //005F4A75
+              DataModule2.tblPersonen7Stjahr.AsString); //005F4A75
             zeilenText := zeilenText + ' + ' + datumText + ' ' +
                      DataModule2.tblPersonen7Stort.AsString;
           end;
@@ -6619,7 +6590,7 @@ begin
     datum := DataModule2.tblEhen2Satag.AsString + '.' +
       DataModule2.tblEhen2Samonat.AsString + '.' +
       DataModule2.tblEhen2Sajahr.AsString;
-    datumNormalisieren(datum, nameText);
+    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
     WriteLn(TextFile(gHtmlDatei), 'oo (S): ' + nameText + ' ' +
       DataModule2.tblEhen2Saort.AsString + quell + '<BR>');
     if Form17.chkTrauzeugen.Checked and
@@ -6632,7 +6603,7 @@ begin
     datum := DataModule2.tblEhen2Schtag.AsString + '.' +
       DataModule2.tblEhen2Schmonat.AsString + '.' +
       DataModule2.tblEhen2Schjahr.AsString;
-    datumNormalisieren(datum, nameText);
+    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
     WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
       DataModule2.tblEhen2Schort.AsString + quell + '<BR>');
   end;
@@ -6661,7 +6632,7 @@ begin
     datum := DataModule2.tblEhenSatag.AsString + '.' +
       DataModule2.tblEhenSamonat.AsString + '.' +
       DataModule2.tblEhenSajahr.AsString;
-    datumNormalisieren(datum, nameText);
+    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
     WriteLn(TextFile(gHtmlDatei), 'oo (S): ' + nameText + ' ' +
       DataModule2.tblEhenSaort.AsString + quell + '<BR>');       //005F7BD5
     if Form17.chkTrauzeugen.Checked and
@@ -6680,7 +6651,7 @@ begin
     datum := DataModule2.tblEhenHtag.AsString + '.' +
       DataModule2.tblEhenHmonat.AsString + '.' +
       DataModule2.tblEhenHjahr.AsString;
-    datumNormalisieren(datum, nameText);
+    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
     if Pos('Ehes', verbind) > 0 then
     begin
       if DataModule2.tblEhenHtag.AsString = 'HK' then
@@ -6709,7 +6680,7 @@ begin
     datum := DataModule2.tblEhenSchtag.AsString + '.' +
       DataModule2.tblEhenSchmonat.AsString + '.' +
       DataModule2.tblEhenSchjahr.AsString;
-    datumNormalisieren(datum, nameText);
+    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
     WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
       DataModule2.tblEhenSchort.AsString + quell + '<BR>');     //005F8242
   end;
@@ -6752,7 +6723,7 @@ begin
     //005F553B-005F55B1: Form10-Schaltflaechen umschalten.
     Form10.BereiteFamilienblattHTMLVor;            //005F554A-005F55AE
     //005F55B3-005F55D5: Nummernpfad um die Startnummer ergaenzern.
-    textPuffer := zahl6(DataModule2.tblPersonenNummer.AsInteger); //005F55C3 ([ebp-58])
+    textPuffer := AHNHelpers.Zahl6(DataModule2.tblPersonenNummer.AsInteger); //005F55C3 ([ebp-58])
     gStrTextWert114 := textPuffer + '*';                     //005F55D5 (@LStrCat3)
     //005F55DA-005F55E6: Registerkarte 2 und Ausgabe-Datei.
     pagWert1.ActivePage := tabBearbeiten;            //005F55E6
@@ -6854,7 +6825,7 @@ begin
       textPuffer := DataModule2.tblPersonenGebtag.AsString + '.' +
         DataModule2.tblPersonenGebmonat.AsString + '.' +
         DataModule2.tblPersonenGebjahr.AsString;              //005F5E96 (@LStrCatN 5)
-      datumNormalisieren(textPuffer, nameText);                   //005F5EA7
+      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);                   //005F5EA7
       WriteLn(TextFile(gHtmlDatei), '* ' + nameText + ' ' + DataModule2.tblPersonenGebort.AsString +
         zusatzText + '<BR>');                               //005F5EE3
     end;
@@ -6870,7 +6841,7 @@ begin
       textPuffer := DataModule2.tblPersonenTauftag.AsString + '.' +
         DataModule2.tblPersonenTaufmonat.AsString + '.' +
         DataModule2.tblPersonenTaufjahr.AsString;
-      datumNormalisieren(textPuffer, nameText);
+      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
       WriteLn(TextFile(gHtmlDatei), '~ ' + nameText + ' ' + DataModule2.tblPersonenTaufort.AsString +
         zusatzText + '<BR>');                               //005F6080
     end;
@@ -6892,7 +6863,7 @@ begin
       textPuffer := DataModule2.tblPersonenSttag.AsString + '.' +
         DataModule2.tblPersonenStmonat.AsString + '.' +
         DataModule2.tblPersonenStjahr.AsString;
-      datumNormalisieren(textPuffer, nameText);
+      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
       { 005F6142/005F61C0: Todesursache (CheckBox8) und Alter
         (CheckBox15) kommen als eigene Klammern VOR der Quelle. }
       tuText := '';
@@ -6918,7 +6889,7 @@ begin
       textPuffer := DataModule2.tblPersonenBegtag.AsString + '.' +
         DataModule2.tblPersonenBegmonat.AsString + '.' +
         DataModule2.tblPersonenBegjahr.AsString;
-      datumNormalisieren(textPuffer, nameText);
+      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
       WriteLn(TextFile(gHtmlDatei), '# ' + nameText + ' ' + DataModule2.tblPersonenBegort.AsString +
         zusatzText + '<BR>');                               //005F655E
     end;
@@ -7012,7 +6983,7 @@ begin
             textPuffer := DataModule2.tblEhen2Htag.AsString + '.' +
               DataModule2.tblEhen2Hmonat.AsString + '.' +
               DataModule2.tblEhen2Hjahr.AsString;
-            datumNormalisieren(textPuffer, nameText);
+            nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
             WriteLn(TextFile(gHtmlDatei), 'oo (S) ' + nameText + ' ' +
               DataModule2.tblEhen2Hort.AsString + zusatzText + '<BR>'); //005F6EAD
           end;
@@ -7031,7 +7002,7 @@ begin
           textPuffer := DataModule2.tblEhen2Schtag.AsString + '.' +
             DataModule2.tblEhen2Schmonat.AsString + '.' +
             DataModule2.tblEhen2Schjahr.AsString;
-          datumNormalisieren(textPuffer, nameText);
+          nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
           WriteLn(TextFile(gHtmlDatei), 'o-o ' + nameText + ' ' +
             DataModule2.tblEhen2Schort.AsString + '<BR>'); //005F72C9
         end;
@@ -7040,7 +7011,7 @@ begin
           textPuffer := DataModule2.tblEhen2Schtag.AsString + '.' +
             DataModule2.tblEhen2Schmonat.AsString + '.' +
             DataModule2.tblEhen2Schjahr.AsString;
-          datumNormalisieren(textPuffer, nameText);
+          nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
           WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
             DataModule2.tblEhen2Schort.AsString + '<BR>'); //005F7453
         end;

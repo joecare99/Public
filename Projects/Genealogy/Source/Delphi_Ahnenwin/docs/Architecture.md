@@ -115,6 +115,8 @@ Das Datenmodul speichert Personenorte samt historischer Nummernvergabe und
 Ortsregistrierung; das Formular ermittelt nur das verlassene Eingabefeld.
 Das Leeren von Geburts-, Tauf-, Sterbe- und Bestattungsort bei Leerzeichen
 nutzt ebenfalls die Feldzuordnung und den Edit/Post-Ablauf des Datenmoduls.
+Lokale Weiterleitungen fuer Datumsnormalisierung und Zahlenformatierung wurden
+entfernt; die verbliebenen Aufrufer nutzen die Funktionen aus `AHNHelpers`.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;
