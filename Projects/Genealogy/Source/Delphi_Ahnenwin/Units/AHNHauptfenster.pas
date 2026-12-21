@@ -754,7 +754,7 @@ uses
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
   AHNPersonenlisteDruckKomposition,
   AHNFamilienblattDruckKomposition, AHNInterneBerichtOptionen,
-  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition,
+  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText,
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
     AHNFokoFeldauswahl, AHNFrameGrafik;
@@ -3187,8 +3187,7 @@ end;
 procedure TForm1.Lb_speich(Sender: TObject);
 var
   art: string;
-  f: TextFile;
-  i: Integer;
+  Eintraege: TStrings;
 begin
   { The list of the form that sent the message is written into a text
     file. }
@@ -3212,29 +3211,13 @@ begin
   dlgWert1.FileName := art + '.txt';
   if dlgWert1.Execute then
   begin
-    AssignFile(f, dlgWert1.FileName);
-    Rewrite(f);
-    if IOResult = 0 then
-    begin
-      WriteLn(f, art);
-      WriteLn(f, ' ');
-      if Form28 = Sender then
-        for i := 0 to Form28.lstNamen.Count - 1 do
-          WriteLn(f, Form28.lstNamen.Items[i]);
-      if Form14 = Sender then
-        for i := 0 to Form14.lstOrte.Count - 1 do
-          WriteLn(f, Form14.lstOrte.Items[i]);
-      if Form36 = Sender then
-        for i := 0 to Form36.lstBerufe.Count - 1 do
-          WriteLn(f, Form36.lstBerufe.Items[i]);
-      if Form29 = Sender then
-        for i := 0 to Form29.lstQuellen.Count - 1 do
-          WriteLn(f, Form29.lstQuellen.Items[i]);
-      if Form39 = Sender then
-        for i := 0 to Form39.lstHofnamen.Count - 1 do
-          WriteLn(f, Form39.lstHofnamen.Items[i]);
-      CloseFile(f);
-    end;
+    Eintraege := nil;
+    if Form28 = Sender then Eintraege := Form28.lstNamen.Items;
+    if Form14 = Sender then Eintraege := Form14.lstOrte.Items;
+    if Form36 = Sender then Eintraege := Form36.lstBerufe.Items;
+    if Form29 = Sender then Eintraege := Form29.lstQuellen.Items;
+    if Form39 = Sender then Eintraege := Form39.lstHofnamen.Items;
+    SchreibeListenText(dlgWert1.FileName, art, Eintraege);
   end;
 end;
 

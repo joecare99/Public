@@ -122,6 +122,8 @@ schaltet den Wartecursor zum bisherigen Zeitpunkt ueber einen Callback ein.
 Die Kinderanzeige laesst biologische, zusaetzliche und adoptierte Kinder im
 Fachmodel zusammenfuehren; das Anzeige-ViewModel liefert Rasterzeilen und
 Beziehungsmerkmale, das Hauptfenster aktualisiert die Controls.
+Der Textdatei-Export von Namen-, Orts-, Berufs-, Quellen- und Hofnamenlisten
+liegt in `AHNListenText`; Auswahl und Speicherdialog bleiben im Hauptfenster.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

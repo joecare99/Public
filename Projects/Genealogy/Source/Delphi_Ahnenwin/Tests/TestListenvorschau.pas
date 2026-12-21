@@ -8,7 +8,8 @@ uses Windows, SysUtils, Classes, DB, DBClient, Graphics, Controls, ExtCtrls, Std
   TestFramework, AHNListenvorschauDienst, AHNInterneBerichtOptionen,
   AHNDruckvorschau, AHNFokoBearbeiten,
   AHNFamilienblattParameter, AHNGlobals, AHNOrtslisteVorschauAusgabe,
-  AHNTinyTafelVorschau, AHNImportExport, AHNAusgabezeilenVorschau;
+  AHNTinyTafelVorschau, AHNImportExport, AHNAusgabezeilenVorschau,
+  AHNListenText;
 
 type
   TListenvorschauTests = class(TTestCase)
@@ -70,7 +71,52 @@ type
     procedure TestFamilienblattTextzeilenLesefehler;
     procedure TestFamilienblattTextzeilenAusgabefehler;
     procedure TestFamilienblattAusgabeNachEinlesen;
+    procedure TestListenTextExport;
   end;
+
+procedure TListenvorschauTests.TestListenTextExport;
+var
+  TempPfad, Dateiname: array[0..MAX_PATH] of Char;
+  Eingabe: TStringList;
+  Fehler: Boolean;
+
+  function Dateiinhalt: AnsiString;
+  var
+    Datei: TFileStream;
+  begin
+    Datei := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyWrite);
+    try
+      SetLength(Result, Datei.Size);
+      if Length(Result) > 0 then Datei.ReadBuffer(Result[1], Length(Result));
+    finally
+      Datei.Free;
+    end;
+  end;
+
+begin
+  Check(GetTempPath(Length(TempPfad), TempPfad) > 0);
+  Check(GetTempFileName(TempPfad, 'alt', 0, Dateiname) <> 0);
+  Eingabe := TStringList.Create;
+  try
+    Eingabe.Add('Eintrag');
+    Eingabe.Add('T' + #$F6 + 'lz');
+    SchreibeListenText(Dateiname, 'Orte', Eingabe);
+    CheckEquals('Orte'#13#10' '#13#10'Eintrag'#13#10'T'#$F6'lz'#13#10,
+      Dateiinhalt);
+    SchreibeListenText(Dateiname, 'Leer', nil);
+    CheckEquals('Leer'#13#10' '#13#10, Dateiinhalt);
+    Fehler := False;
+    try
+      SchreibeListenText(string(Dateiname) + '\unmoeglich.txt', 'Fehler', Eingabe);
+    except
+      on E: EInOutError do Fehler := True;
+    end;
+    Check(Fehler, 'Dateifehler wird weitergegeben');
+  finally
+    Eingabe.Free;
+    DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TListenvorschauTests.SetUp;
 begin
