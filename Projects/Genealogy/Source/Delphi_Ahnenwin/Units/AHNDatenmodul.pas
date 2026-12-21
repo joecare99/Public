@@ -912,6 +912,7 @@ type
       AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
     procedure StellePersonNachGeschwistersucheWieder(ANummer: Integer);
     function LesePlausibilitaetsGrunddaten: TPlausibilitaetsGrunddaten;
+    function LesePlausibilitaetsLebensdaten: TPlausibilitaetsLebensdaten;
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2201,6 +2202,21 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+function TDataModule2.LesePlausibilitaetsLebensdaten: TPlausibilitaetsLebensdaten;
+begin
+  Result.Lebt := tblPersonenLebt.AsString;
+  Result.Geburtsjahr := tblPersonenGebjahr.AsString;
+  Result.Taufjahr := tblPersonenTaufjahr.AsString;
+  Result.Sterbejahr := tblPersonenStjahr.AsString;
+  Result.Sterbemonat := tblPersonenStmonat.AsString;
+  Result.Sterbetag := tblPersonenSttag.AsString;
+  Result.Sterbeort := tblPersonenStort.AsString;
+  Result.Bestattungsjahr := tblPersonenBegjahr.AsString;
+  Result.Bestattungsmonat := tblPersonenBegmonat.AsString;
+  Result.Bestattungstag := tblPersonenBegtag.AsString;
+  Result.Bestattungsort := tblPersonenBegort.AsString;
 end;
 
 procedure TDataModule2.LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,

@@ -6765,70 +6765,9 @@ begin
           end;
           //005DA21C-005DA23E: Table1 wieder auf die Startperson setzen.
           DataModule2.tblPersonen.FindKey([curNr]);      //005DA23E
-          //005DA282-005DA331: 'lebt ?' mit Sterbe-/Begr.-Daten.
-          if UpperCase(DataModule2.tblPersonenLebt.AsString) = 'J' then //005DA27C
-          begin
-            if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
-               (Trim(DataModule2.tblPersonenStort.AsString) <> '') or
-               (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') or
-               (Trim(DataModule2.tblPersonenBegort.AsString) <> '') then //005DA304
-              Plausibilitaetszeile(curNr,
-                'lebt ? ; Sterbe-/Begr.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA331
-          end;
-          //005DA336-005DA880: direkte Jahresvergleiche. Die Jahre
-          //sind 4-stellige Strings; @LStrCmp ist daher numerisch
-          //quivalent. Quirk: @LStrCmp(frueher, spaeter) mit jbe zum
-          //Ueberspringen, d.h. Meldung bei frueher > spaeter.
-          if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-             (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-             (DataModule2.tblPersonenGebjahr.AsString >
-              DataModule2.tblPersonenStjahr.AsString) then
-            Plausibilitaetszeile(curNr,
-              'Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA3EC
-          if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-             (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
-             (DataModule2.tblPersonenGebjahr.AsString >
-              DataModule2.tblPersonenBegjahr.AsString) then
-            Plausibilitaetszeile(curNr,
-              'Geburts-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA4A7
-          if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
-             (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-             (DataModule2.tblPersonenTaufjahr.AsString >
-              DataModule2.tblPersonenStjahr.AsString) then
-            Plausibilitaetszeile(curNr,
-              'Tauf-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA562
-          if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
-             (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
-             (DataModule2.tblPersonenTaufjahr.AsString >
-              DataModule2.tblPersonenBegjahr.AsString) then
-            Plausibilitaetszeile(curNr,
-              'Tauf-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA61D
-          //005DA622-005DA6E2: Alterspruefung: Sterbejahr - Geburtsjahr > 110 ($6E).
-          if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-             (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-             (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
-              StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) > 110) then //005DA6B5
-            Plausibilitaetszeile(curNr,
-              'Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen (Alter)', errCnt); //005DA6E2
-          //005DA6E7-005DA880: exakte Datumspruefung Sterbe-/Bestattung
-          //via StrToDate('TT.MM.JJJJ'); ein Parsefehler wird im
-          //lokalen try/except (005DA733/005DA88F) still verschluckt.
-          if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-             (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') then
-          begin
-            try
-              if StrToDate(DataModule2.tblPersonenBegtag.AsString + '.' +
-                           DataModule2.tblPersonenBegmonat.AsString + '.' +
-                           DataModule2.tblPersonenBegjahr.AsString) -
-                 StrToDate(DataModule2.tblPersonenSttag.AsString + '.' +
-                           DataModule2.tblPersonenStmonat.AsString + '.' +
-                           DataModule2.tblPersonenStjahr.AsString) < 0 then //005DA853
-                Plausibilitaetszeile(curNr,
-                  'Sterbe-/Bestattungsdaten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DA880
-            except
-              //005DA88F -> @DoneExcept: Parsefehler ignorieren.
-            end;
-          end;
+          TPlausibilitaetsModel.PruefeLebensdaten(curNr,
+            DataModule2.LesePlausibilitaetsLebensdaten, errCnt,
+            ZeigePlausibilitaetszeile);
           //005DA899-005DA8AB: Nummer der Startperson erneut merken;
           //[ebp-1C] ist die Bezugsnummer aller folgenden Pruefungen.
           nr2 := DataModule2.tblPersonenNummer.AsInteger;   //005DA8AB

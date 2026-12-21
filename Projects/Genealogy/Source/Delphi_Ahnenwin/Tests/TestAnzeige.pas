@@ -35,6 +35,7 @@ type
     procedure TestKindSammlungUndAnzeige;
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestPlausibilitaetsGrunddaten;
+    procedure TestPlausibilitaetsLebensdaten;
     procedure TestGeburtsMarkerGeburt;
     procedure TestGeburtsMarkerTaufe;
     procedure TestGeburtsMarkerLeer;
@@ -72,6 +73,62 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestPlausibilitaetsLebensdaten;
+var
+  Daten: TPlausibilitaetsLebensdaten;
+  Ergebnis: TPlausibilitaetsTest;
+  Anzahl: Integer;
+  DatumFormat: string;
+  Trenner: Char;
+begin
+  Ergebnis := TPlausibilitaetsTest.Create;
+  DatumFormat := ShortDateFormat;
+  Trenner := DateSeparator;
+  try
+    ShortDateFormat := 'dd.mm.yyyy';
+    DateSeparator := '.';
+    Daten.Lebt := 'j';
+    Daten.Geburtsjahr := '2000';
+    Daten.Taufjahr := '2001';
+    Daten.Sterbejahr := '1900';
+    Daten.Sterbemonat := '01';
+    Daten.Sterbetag := '02';
+    Daten.Bestattungsjahr := '1900';
+    Daten.Bestattungsmonat := '01';
+    Daten.Bestattungstag := '01';
+    Anzahl := 0;
+    TPlausibilitaetsModel.PruefeLebensdaten(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(6, Anzahl);
+    CheckEquals('42:lebt ? ; Sterbe-/Begr.-Daten ' + #252 + 'berpr' + #252 + 'fen;' +
+      '42:Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen;' +
+      '42:Geburts-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen;' +
+      '42:Tauf-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen;' +
+      '42:Tauf-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen;' +
+      '42:Sterbe-/Bestattungsdaten ' + #252 + 'berpr' + #252 + 'fen;',
+      Ergebnis.Meldungen);
+    Daten.Lebt := '';
+    Daten.Geburtsjahr := '1900';
+    Daten.Taufjahr := '';
+    Daten.Sterbejahr := '2010';
+    Daten.Bestattungsjahr := '2010';
+    Daten.Bestattungstag := 'ungueltig';
+    Ergebnis.Meldungen := '';
+    Anzahl := 99;
+    TPlausibilitaetsModel.PruefeLebensdaten(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(99, Anzahl);
+    CheckEquals('', Ergebnis.Meldungen);
+    Daten.Sterbejahr := '2011';
+    Daten.Bestattungsjahr := '';
+    TPlausibilitaetsModel.PruefeLebensdaten(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals('42:Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen (Alter);',
+      Ergebnis.Meldungen);
+  finally
+    ShortDateFormat := DatumFormat;
+    DateSeparator := Trenner;
+    Ergebnis.Free;
+  end;
 end;
 
 procedure TAnzeigeViewModelTests.TestPlausibilitaetsGrunddaten;

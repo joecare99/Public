@@ -48,12 +48,20 @@ type
     Name, Vornamen, Geburtsort, Taufort, Sterbeort, Bestattungsort,
       Geschlecht, Rufname: string;
   end;
+  TPlausibilitaetsLebensdaten = record
+    Lebt, Geburtsjahr, Taufjahr, Sterbejahr, Sterbemonat, Sterbetag,
+      Sterbeort, Bestattungsjahr, Bestattungsmonat, Bestattungstag,
+      Bestattungsort: string;
+  end;
   TPlausibilitaetszeileEmpfaenger = function(ANummer: Integer;
     const AText: string): Integer of object;
   TPlausibilitaetsModel = class
   public
     class procedure PruefeGrunddaten(ANummer: Integer;
       const ADaten: TPlausibilitaetsGrunddaten; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class procedure PruefeLebensdaten(ANummer: Integer;
+      const ADaten: TPlausibilitaetsLebensdaten; var AAnzahl: Integer;
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
@@ -290,6 +298,46 @@ begin
   if (Trim(ADaten.Rufname) <> '') and
      (Pos(Trim(ADaten.Rufname), ADaten.Vornamen) = 0) then
     AAnzahl := AZeile(ANummer, 'Rufname nicht in Vornamen enthalten');
+end;
+
+class procedure TPlausibilitaetsModel.PruefeLebensdaten(ANummer: Integer;
+  const ADaten: TPlausibilitaetsLebensdaten; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if (UpperCase(ADaten.Lebt) = 'J') and
+     ((Trim(ADaten.Sterbejahr) <> '') or (Trim(ADaten.Sterbeort) <> '') or
+      (Trim(ADaten.Bestattungsjahr) <> '') or
+      (Trim(ADaten.Bestattungsort) <> '')) then
+    AAnzahl := AZeile(ANummer,
+      'lebt ? ; Sterbe-/Begr.-Daten ' + #252 + 'berpr' + #252 + 'fen');
+  if (Trim(ADaten.Geburtsjahr) <> '') and (Trim(ADaten.Sterbejahr) <> '') and
+     (ADaten.Geburtsjahr > ADaten.Sterbejahr) then
+    AAnzahl := AZeile(ANummer, 'Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen');
+  if (Trim(ADaten.Geburtsjahr) <> '') and (Trim(ADaten.Bestattungsjahr) <> '') and
+     (ADaten.Geburtsjahr > ADaten.Bestattungsjahr) then
+    AAnzahl := AZeile(ANummer, 'Geburts-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen');
+  if (Trim(ADaten.Taufjahr) <> '') and (Trim(ADaten.Sterbejahr) <> '') and
+     (ADaten.Taufjahr > ADaten.Sterbejahr) then
+    AAnzahl := AZeile(ANummer, 'Tauf-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen');
+  if (Trim(ADaten.Taufjahr) <> '') and (Trim(ADaten.Bestattungsjahr) <> '') and
+     (ADaten.Taufjahr > ADaten.Bestattungsjahr) then
+    AAnzahl := AZeile(ANummer, 'Tauf-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen');
+  if (Trim(ADaten.Geburtsjahr) <> '') and (Trim(ADaten.Sterbejahr) <> '') and
+     (StrToInt(Trim(ADaten.Sterbejahr)) -
+      StrToInt(Trim(ADaten.Geburtsjahr)) > 110) then
+    AAnzahl := AZeile(ANummer, 'Geburts-/Sterbedaten ' + #252 + 'berpr' + #252 + 'fen (Alter)');
+  if (Trim(ADaten.Sterbejahr) <> '') and (Trim(ADaten.Bestattungsjahr) <> '') then
+  begin
+    try
+      if StrToDate(ADaten.Bestattungstag + '.' + ADaten.Bestattungsmonat + '.' +
+          ADaten.Bestattungsjahr) -
+         StrToDate(ADaten.Sterbetag + '.' + ADaten.Sterbemonat + '.' +
+          ADaten.Sterbejahr) < 0 then
+        AAnzahl := AZeile(ANummer,
+          'Sterbe-/Bestattungsdaten ' + #252 + 'berpr' + #252 + 'fen');
+    except
+    end;
+  end;
 end;
 
 procedure TFamilienAuswahlModel.Leeren;
