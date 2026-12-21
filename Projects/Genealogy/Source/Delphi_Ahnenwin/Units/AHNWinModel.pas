@@ -87,6 +87,9 @@ type
     class procedure PruefeEhe(ANummer: Integer;
       const ADaten: TPlausibilitaetsEhe; var AAnzahl: Integer;
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class procedure PruefePartnergeschlecht(ANummer: Integer;
+      const AGeschlecht, APartnergeschlecht: string; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
   TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
@@ -340,6 +343,14 @@ begin
   if (Trim(ADaten.Rufname) <> '') and
      (Pos(Trim(ADaten.Rufname), ADaten.Vornamen) = 0) then
     AAnzahl := AZeile(ANummer, 'Rufname nicht in Vornamen enthalten');
+end;
+
+class procedure TPlausibilitaetsModel.PruefePartnergeschlecht(ANummer: Integer;
+  const AGeschlecht, APartnergeschlecht: string; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if UmlautObercase(AGeschlecht) = UmlautObercase(APartnergeschlecht) then
+    AAnzahl := AZeile(ANummer, 'Warnung: EP gleichgeschlechtlich');
 end;
 
 class procedure TPlausibilitaetsModel.PruefeEhe(ANummer: Integer;

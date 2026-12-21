@@ -1638,8 +1638,21 @@ begin
         DataModule2.tblPersonen7Name.AsString := 'Nach/Test8';
       DataModule2.tblPersonen7.Post;
     end;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+    DataModule2.tblPersonen7.Post;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.FindKey([Basis + 2]));
+    Check(DataModule2.tblEhen.RecordCount > 0, 'Ehe fuer Partnerpruefung sichtbar');
+    Check(DataModule2.tblEhen.FindKey([Basis + 2]), 'Ehe fuer Partnerpruefung auffindbar');
+    CheckEquals(Basis + 3, DataModule2.tblEhenEpnum.AsInteger,
+      'Richtiger Partner fuer Plausibilitaetspruefung');
+    anzahl := 0;
+    DataModule2.PruefePlausibilitaetsPartner(Basis + 2, anzahl,
+      Form1.BearbeitenFrame.FuegePlausibilitaetszeileHinzu);
+    Check(anzahl > 0, 'Partnerpruefung meldet gleiches Geschlecht');
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
     Form1.anzeigen;
     automation.FMeldungen := 0;

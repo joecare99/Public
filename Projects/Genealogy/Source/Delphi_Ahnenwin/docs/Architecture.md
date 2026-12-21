@@ -93,8 +93,12 @@ Fuer Vettern- und Basenlisten liest das Datenmodul die Geschwister der Eltern;
 das Model sammelt deren Nummern mit der historischen Deduplizierungsregel.
 Die Plausibilitaetspruefung der Personen-Grund- und Lebensdaten verwendet
 neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
-fuer Selbstverweis und Geschlecht von Eltern sowie die Orts- und Jahresregeln
-pro Ehe. Weitere Beziehungspruefungen verbleiben vorerst im Hauptfenster.
+fuer Selbstverweis und Geschlecht von Eltern, den Geschlechtsvergleich der
+Partner sowie die Orts- und Jahresregeln pro Ehe. Weitere Beziehungspruefungen
+verbleiben vorerst im Hauptfenster.
+Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
+Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
+Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
 Die .hej-Personen und Nachtabellen werden vom Datenmodul geschrieben; das
 Hauptfenster meldet den Fortschritt und liefert die umbrochenen Kommentarzeilen.
 Auch das Einlesen der .hej-Datensaetze und ihrer Nachtabellen liegt im

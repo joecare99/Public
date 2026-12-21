@@ -39,6 +39,7 @@ type
     procedure TestPlausibilitaetsLebensdaten;
     procedure TestPlausibilitaetsElternteil;
     procedure TestPlausibilitaetsEhe;
+    procedure TestPlausibilitaetsPartnergeschlecht;
     procedure TestGeburtsMarkerGeburt;
     procedure TestGeburtsMarkerTaufe;
     procedure TestGeburtsMarkerLeer;
@@ -95,6 +96,29 @@ begin
     CheckEquals('000012*', Sammlung.Frauen);
   finally
     Sammlung.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestPlausibilitaetsPartnergeschlecht;
+var
+  Ergebnis: TPlausibilitaetsTest;
+  Anzahl: Integer;
+begin
+  Ergebnis := TPlausibilitaetsTest.Create;
+  try
+    Anzahl := 5;
+    TPlausibilitaetsModel.PruefePartnergeschlecht(42, 'm', 'W', Anzahl,
+      Ergebnis.Melden);
+    CheckEquals(5, Anzahl);
+    TPlausibilitaetsModel.PruefePartnergeschlecht(42, 'm', 'M', Anzahl,
+      Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefePartnergeschlecht(42, '', '', Anzahl,
+      Ergebnis.Melden);
+    CheckEquals(2, Anzahl);
+    CheckEquals('42:Warnung: EP gleichgeschlechtlich;' +
+      '42:Warnung: EP gleichgeschlechtlich;', Ergebnis.Meldungen);
+  finally
+    Ergebnis.Free;
   end;
 end;
 

@@ -916,6 +916,8 @@ type
     function LesePlausibilitaetsElternteil(AVater: Boolean):
       TPlausibilitaetsElternteil;
     function LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
+    procedure PruefePlausibilitaetsPartner(ANummer: Integer;
+      var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
     function LesePersonenbezug: TPersonenBezug;
@@ -2207,6 +2209,26 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.PruefePlausibilitaetsPartner(ANummer: Integer;
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+var
+  Geschlecht: string;
+begin
+  if tblEhen.RecordCount <= 0 then Exit;
+  Geschlecht := tblPersonenGeschlecht.AsString;
+  tblEhen.IndexName := 'num';
+  tblEhen.First;
+  if tblEhen.FindKey([ANummer]) then
+    while True do
+    begin
+      tblPersonen.FindKey([tblEhenEpnum.AsInteger]);
+      TPlausibilitaetsModel.PruefePartnergeschlecht(ANummer, Geschlecht,
+        tblPersonenGeschlecht.AsString, AAnzahl, AZeile);
+      tblEhen.Next;
+      if tblEhen.Eof or (tblEhenNummer.AsInteger <> ANummer) then Break;
+    end;
 end;
 
 procedure TDataModule2.LeseElterngeschwister(AVater, AMutter: Integer;

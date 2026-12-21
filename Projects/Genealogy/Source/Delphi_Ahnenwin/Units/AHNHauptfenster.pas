@@ -6359,9 +6359,8 @@ end;
 procedure TForm1.Prfen1Click(Sender: TObject);
 var
   nr, total, doneCnt, errCnt, curNr, nr2: Integer; //[ebp-8]/[-0C]/[-10]/[-14]/[-18]/[-1C]
-  epNr, childYear, deathYear: Integer;      //[ebp-94] / lokale Jahreswerte
+  childYear, deathYear: Integer;      //[ebp-94] / lokale Jahreswerte
   fatherMonths, motherMonths, childMonths: Integer; //Monate fuer die Monatspruefungen
-  sSex, sPartnerSex: AnsiString;            //[ebp-20]/[-CC] ucase(Geschlecht) Startperson/Partner
 
   procedure Plausibilitaetszeile(ANummer: Integer; const AText: string;
     var AAnzahl: Integer);
@@ -6443,33 +6442,8 @@ begin
           TPlausibilitaetsModel.PruefeElternteil(curNr, False,
             DataModule2.LesePlausibilitaetsElternteil(False), errCnt,
             ZeigePlausibilitaetszeile);
-          //005DA0A0-005DA21C: Ehepartner-Pruefung ueber Table5 (80).
-          //Wenn Partner vorhanden sind, wird ucase(Geschlecht) der
-          //Startperson mit dem des Partners verglichen - gleich =
-          //Warnung. Table5 wird ueber Index 'num' und FindKey(curNr)
-          //durchlaufen, danach Table1 auf curNr zurueckgesetzt.
-          if DataModule2.tblEhen.RecordCount > 0 then //005DA0B7
-          begin
-            sSex := UmlautObercase(DataModule2.tblPersonenGeschlecht.AsString); //005DA0E1
-            DataModule2.tblEhen.IndexName := 'num';  //005DA0F8
-            DataModule2.tblEhen.First;               //005DA10A
-            if DataModule2.tblEhen.FindKey([curNr]) then //005DA13B
-            begin
-              while True do
-              begin
-                epNr := DataModule2.tblEhenEpnum.AsInteger; //005DA175
-                DataModule2.tblPersonen.FindKey([epNr]); //005DA177
-                sPartnerSex := UmlautObercase(DataModule2.tblPersonenGeschlecht.AsString); //005DA1A3
-                if sPartnerSex = sSex then          //005DA1B6
-                  Plausibilitaetszeile(curNr, 'Warnung: EP gleichgeschlechtlich', errCnt); //005DA1D4
-                DataModule2.tblEhen.Next;            //005DA1E6
-                if DataModule2.tblEhen.Eof then
-                  Break;                            //005DA1FF
-                if DataModule2.tblEhenNummer.AsInteger <> curNr then //005DA216
-                  Break;
-              end;
-            end;
-          end;
+          DataModule2.PruefePlausibilitaetsPartner(curNr, errCnt,
+            ZeigePlausibilitaetszeile);
           //005DA21C-005DA23E: Table1 wieder auf die Startperson setzen.
           DataModule2.tblPersonen.FindKey([curNr]);      //005DA23E
           TPlausibilitaetsModel.PruefeLebensdaten(curNr,
