@@ -9,7 +9,8 @@ uses
   Windows, SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
   Graphics,
   DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo, AHNTextHint,
-  AHNVirtuelleEditoren, AHNWinModel, AHNErgebnislisteVM, AHNEheSignale;
+  AHNVirtuelleEditoren, AHNWinModel, AHNErgebnislisteVM, AHNEheSignale,
+  AHNPersonenDaten;
 
 type
   TPersonenIDUebernahme = procedure(const AID: string) of object;
@@ -95,6 +96,8 @@ type
     edtWert3: TEdit; //8E4
     btnWert1: TButton; //9C8
   private
+    FSuchlisteTitel: string;
+    FSuchlisteZeile: Integer;
     FListenSchliessen: TSpeedButton;
     FListenSprungdaten: TPersonenSprungdaten;
     FErgebnisliste: TErgebnislisteViewModel;
@@ -209,6 +212,8 @@ type
     procedure InitialisiereRasterdarstellung(AZeilenhoehe: Integer;
       AFaktor: Double);
     procedure BereitePersonenlistenRasterVor;
+    procedure BereiteSuchlisteVor(const ATitel: string);
+    procedure ZeigeSuchlistentreffer(const ATreffer: TPersonenSuchtreffer);
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
     procedure ZeigeFortschritt;
     procedure SetzeFortschrittswert(const AWert: string);
@@ -992,6 +997,42 @@ begin
   VerwerfeListenSprungdaten;
   grdListe.RowCount := 1;
   grdListe.Cells[1, 0] := 'Einzelpersonen';
+end;
+
+procedure TBearbeitenFrame.BereiteSuchlisteVor(const ATitel: string);
+var
+  I, Anzahl: Integer;
+begin
+  FSuchlisteTitel := ATitel;
+  FSuchlisteZeile := 0;
+  VerwerfeListenSprungdaten;
+  Anzahl := grdListe.RowCount;
+  for I := 0 to Anzahl - 1 do
+  begin
+    grdListe.Cells[0, I] := '';
+    grdListe.Cells[1, I] := '';
+    grdListe.Cells[2, I] := '';
+    grdListe.Cells[3, I] := '';
+  end;
+  grdListe.RowCount := 1;
+end;
+
+procedure TBearbeitenFrame.ZeigeSuchlistentreffer(
+  const ATreffer: TPersonenSuchtreffer);
+begin
+  grdListe.Cells[1, FSuchlisteZeile] := FSuchlisteTitel;
+  Inc(FSuchlisteZeile);
+  grdListe.Visible := True;
+  grdListe.RowCount := grdListe.RowCount + 1;
+  grdListe.Cells[0, FSuchlisteZeile] := IntToStr(ATreffer.Nummer);
+  SetzeListenSprungnummer(FSuchlisteZeile, ATreffer.Nummer);
+  grdListe.Cells[1, FSuchlisteZeile] := ATreffer.Name + ' ' + ATreffer.Vornamen;
+  if Trim(ATreffer.Gebjahr) <> '' then
+    grdListe.Cells[2, FSuchlisteZeile] := '* ' + ATreffer.Gebjahr
+  else if Trim(ATreffer.Taufjahr) <> '' then
+    grdListe.Cells[2, FSuchlisteZeile] := '~ ' + ATreffer.Taufjahr;
+  if Trim(ATreffer.Stjahr) <> '' then
+    grdListe.Cells[3, FSuchlisteZeile] := '+ ' + ATreffer.Stjahr;
 end;
 
 procedure TBearbeitenFrame.ZeigeEinzelpersonen(

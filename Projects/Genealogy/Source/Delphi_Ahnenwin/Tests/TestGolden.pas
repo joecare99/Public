@@ -349,6 +349,8 @@ var
   OFBFilter: TOFBFilter;
   FilterDienst: TOFBFilterDienst;
   BerufscanProbe: TBerufscanFehlerProbe;
+  Suchfeld: TPersonenSuchfeld;
+  Listenwerte: TStringList;
   BerufscanFehler: Boolean;
   EhePosition, ElternNummer: Integer;
   Raster: TPersonenlistenRaster;
@@ -686,20 +688,48 @@ begin
     Check(TestDaten.tblPersonen.FindKey([11]));
     BerufscanProbe := TBerufscanFehlerProbe.Create;
     try
-      BerufscanFehler := False;
-      try
-        TestDaten.ScanneBerufspersonen(BerufscanProbe.Passt,
-          BerufscanProbe.Empfangen);
-      except
-        on E: Exception do BerufscanFehler := E.Message = 'Berufscan-Testfehler';
+      for Suchfeld := Low(TPersonenSuchfeld) to High(TPersonenSuchfeld) do
+      begin
+        BerufscanFehler := False;
+        try
+          TestDaten.ScannePersonensuchfeld(Suchfeld, BerufscanProbe.Passt,
+            BerufscanProbe.Empfangen);
+        except
+          on E: Exception do BerufscanFehler := E.Message = 'Berufscan-Testfehler';
+        end;
+        Check(BerufscanFehler, 'Fehler des Trefferempfaengers wird weitergegeben');
+        CheckEquals(11, TestDaten.tblPersonenNummer.AsInteger,
+          'Listenscan stellt die Person nach Fehler wieder her');
+        Check(not TestDaten.tblPersonen.ControlsDisabled,
+          'Listenscan gibt die Controls nach Fehler wieder frei');
       end;
-      Check(BerufscanFehler, 'Fehler des Trefferempfaengers wird weitergegeben');
-      CheckEquals(11, TestDaten.tblPersonenNummer.AsInteger,
-        'Berufscan stellt die Person nach Fehler wieder her');
-      Check(not TestDaten.tblPersonen.ControlsDisabled,
-        'Berufscan gibt die Controls nach Fehler wieder frei');
     finally
       BerufscanProbe.Free;
+    end;
+    TestDaten.tblNachnamen.EmptyTable;
+    TestDaten.tblNachnamen.Open;
+    TestDaten.tblNachnamen.Append;
+    TestDaten.tblNachnamenName.AsString := 'Testname';
+    TestDaten.tblNachnamen.Post;
+    TestDaten.ErgaenzeLeerenNachnamen;
+    TestDaten.ErgaenzeLeerenNachnamen;
+    Listenwerte := TStringList.Create;
+    try
+      TestDaten.LeseNachnamenliste(Listenwerte);
+      CheckEquals(2, Listenwerte.Count, 'Leerer Nachname wird nur einmal ergaenzt');
+      CheckEquals('', Trim(Listenwerte[0]));
+      CheckEquals('Testname', Listenwerte[1]);
+      TestDaten.tblHofnamen.EmptyTable;
+      TestDaten.tblHofnamen.Open;
+      TestDaten.tblHofnamen.Append;
+      TestDaten.tblHofnamenHofname.AsString := 'Testhof';
+      TestDaten.tblHofnamen.Post;
+      Listenwerte.Clear;
+      TestDaten.LeseHofnamenliste(Listenwerte);
+      CheckEquals(1, Listenwerte.Count);
+      CheckEquals('Testhof', Listenwerte[0]);
+    finally
+      Listenwerte.Free;
     end;
     ExportPerson := TestDaten.LeseGedcomExportPerson;
     CheckEquals('Testpate', string(ExportPerson.Taufpaten));
@@ -4772,7 +4802,11 @@ begin
       namenDialog.lstNamen.Items.Add('NachTest1');
       namenDialog.lstNamen.ItemIndex := 0;
       namenDialog.chkGenau.Checked := True;
+      vorher := DataModule2.tblPersonenNummer.AsInteger;
       namenDialog.btnSuchenClick(nil);
+      CheckEquals(vorher, DataModule2.tblPersonenNummer.AsInteger);
+      Check(not DataModule2.tblPersonen.ControlsDisabled);
+      CheckEquals('Name: NachTest1', Form1.BearbeitenFrame.grdListe.Cells[1, 0]);
       PruefeSprungzeile(Basis + 1, 'Namensliste');
     finally
       namenDialog.Free;
@@ -4801,7 +4835,11 @@ begin
       hofDialog.lstHofnamen.Items.Add('Testhof');
       hofDialog.lstHofnamen.ItemIndex := 0;
       hofDialog.chkGenau.Checked := True;
+      vorher := DataModule2.tblPersonenNummer.AsInteger;
       hofDialog.btnSuchenClick(nil);
+      CheckEquals(vorher, DataModule2.tblPersonenNummer.AsInteger);
+      Check(not DataModule2.tblPersonen.ControlsDisabled);
+      CheckEquals('Hofname: Testhof', Form1.BearbeitenFrame.grdListe.Cells[1, 0]);
       PruefeSprungzeile(Basis + 1, 'Hofnamenliste');
     finally
       hofDialog.Free;

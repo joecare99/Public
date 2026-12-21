@@ -1083,8 +1083,12 @@ type
     procedure OeffneWeitereStarttabellen;
     procedure OeffneStartNamensliste;
     procedure LeseStartNamensliste(AName: TListenwertEmpfaenger);
+    procedure LeseNachnamenliste(AWerte: TStrings);
+    procedure ErgaenzeLeerenNachnamen;
     procedure LeseBerufsliste(AWerte: TStrings);
-    procedure ScanneBerufspersonen(AFilter: TPersonenfeldPruefen;
+    procedure LeseHofnamenliste(AWerte: TStrings);
+    procedure ScannePersonensuchfeld(AFeld: TPersonenSuchfeld;
+      AFilter: TPersonenfeldPruefen;
       AEmpfaenger: TPersonenSuchtrefferEmpfaenger);
     procedure OeffneStartOrteUndQuellen;
     procedure LeseStartQuellenliste(AQuelle: TListenwertEmpfaenger);
@@ -4939,20 +4943,61 @@ begin
   end;
 end;
 
-procedure TDataModule2.ScanneBerufspersonen(AFilter: TPersonenfeldPruefen;
+procedure TDataModule2.LeseNachnamenliste(AWerte: TStrings);
+begin
+  tblNachnamen.First;
+  while not tblNachnamen.Eof do
+  begin
+    AWerte.Add(tblNachnamenName.AsString);
+    tblNachnamen.Next;
+  end;
+end;
+
+procedure TDataModule2.ErgaenzeLeerenNachnamen;
+begin
+  tblNachnamen.Last;
+  tblNachnamen.First;
+  if Trim(tblNachnamenName.AsString) <> '' then
+  begin
+    tblNachnamen.Append;
+    tblNachnamenName.AsString := ' ';
+    tblNachnamen.Post;
+  end;
+end;
+
+procedure TDataModule2.LeseHofnamenliste(AWerte: TStrings);
+begin
+  tblHofnamen.IndexName := '';
+  tblHofnamen.First;
+  while not tblHofnamen.Eof do
+  begin
+    AWerte.Add(tblHofnamenHofname.AsString);
+    tblHofnamen.Next;
+  end;
+end;
+
+procedure TDataModule2.ScannePersonensuchfeld(AFeld: TPersonenSuchfeld;
+  AFilter: TPersonenfeldPruefen;
   AEmpfaenger: TPersonenSuchtrefferEmpfaenger);
 var
   Person: Integer;
+  Feld: TField;
   Treffer: TPersonenSuchtreffer;
 begin
   Person := tblPersonenNummer.AsInteger;
+  case AFeld of
+    psfName: Feld := tblPersonenName;
+    psfBeruf: Feld := tblPersonenBeruf;
+  else
+    Feld := tblPersonenHausname;
+  end;
   tblPersonen.DisableControls;
   try
     tblPersonen.IndexName := DSIndexNameGeburt;
     tblPersonen.First;
     while not tblPersonen.Eof do
     begin
-      if AFilter(tblPersonenBeruf.AsString) then
+      if AFilter(Feld.AsString) then
       begin
         Treffer.Nummer := tblPersonenNummer.AsInteger;
         Treffer.Name := tblPersonenName.AsString;

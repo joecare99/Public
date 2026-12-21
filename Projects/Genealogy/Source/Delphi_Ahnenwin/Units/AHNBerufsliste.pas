@@ -13,17 +13,10 @@ unit AHNBerufsliste;
 interface
 
 uses
-  SysUtils, Classes, ExtCtrls, Buttons, StdCtrls, Forms, Controls, Grids, DB,
-  AHNPersonenDaten;
+  SysUtils, Classes, ExtCtrls, Buttons, StdCtrls, Forms, Controls, Grids, DB;
 
 type
   TForm36 = class(TForm)
-  private
-    FSuchberuf: string;
-    FSuchzeile: Integer;
-    FGenau: Boolean;
-    function PruefeBeruf(const AWert: string): Boolean;
-    procedure ZeigePerson(const ATreffer: TPersonenSuchtreffer);
   published
     shpTrennlinie: TShape; //2F0
     bbtFertig: TBitBtn; //2F4
@@ -46,7 +39,7 @@ implementation
 
 uses
   AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNBerufUmbenennen,
-  AHNBerufsfilter;
+  AHNListenfilter, AHNPersonenDaten;
 
 {$R ..\Forms\Berufsliste.DFM}
 
@@ -89,55 +82,22 @@ begin
   ModalResult := mrCancel;
 end;
 
-function TForm36.PruefeBeruf(const AWert: string): Boolean;
-begin
-  Result := BerufPasst(AWert, FSuchberuf, FGenau);
-end;
-
-procedure TForm36.ZeigePerson(const ATreffer: TPersonenSuchtreffer);
-begin
-  Form1.BearbeitenFrame.grdListe.Cells[1, FSuchzeile] := 'Beruf: ' + FSuchberuf;
-  Inc(FSuchzeile);
-  Form1.BearbeitenFrame.grdListe.Visible := True;
-  Form1.BearbeitenFrame.grdListe.RowCount :=
-    Form1.BearbeitenFrame.grdListe.RowCount + 1;
-  Form1.BearbeitenFrame.grdListe.Cells[0, FSuchzeile] := IntToStr(ATreffer.Nummer);
-  Form1.BearbeitenFrame.SetzeListenSprungnummer(FSuchzeile, ATreffer.Nummer);
-  Form1.BearbeitenFrame.grdListe.Cells[1, FSuchzeile] :=
-    ATreffer.Name + ' ' + ATreffer.Vornamen;
-  if Trim(ATreffer.Gebjahr) <> '' then
-    Form1.BearbeitenFrame.grdListe.Cells[2, FSuchzeile] := '* ' + ATreffer.Gebjahr
-  else if Trim(ATreffer.Taufjahr) <> '' then
-    Form1.BearbeitenFrame.grdListe.Cells[2, FSuchzeile] := '~ ' + ATreffer.Taufjahr;
-  if Trim(ATreffer.Stjahr) <> '' then
-    Form1.BearbeitenFrame.grdListe.Cells[3, FSuchzeile] := '+ ' + ATreffer.Stjahr;
-end;
-
 procedure TForm36.btnSuchenClick(Sender: TObject);
 var
-  anzahl, i: Integer;
+  Beruf: string;
+  Filter: TListenfilter;
 begin
-  FSuchberuf := Copy(lstBerufe.Items[lstBerufe.ItemIndex], 1, 32);
-  if FSuchberuf <> '' then
+  Beruf := Copy(lstBerufe.Items[lstBerufe.ItemIndex], 1, 32);
+  if Beruf <> '' then
   begin
-    FGenau := chkGenau.Checked;
-    Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
-    anzahl := Form1.BearbeitenFrame.grdListe.RowCount - 1;
-    if anzahl >= 0 then
-    begin
-      Inc(anzahl);
-      for i := 0 to anzahl - 1 do
-      begin
-        Form1.BearbeitenFrame.grdListe.Cells[0, i] := '';
-        Form1.BearbeitenFrame.grdListe.Cells[1, i] := '';
-        Form1.BearbeitenFrame.grdListe.Cells[2, i] := '';
-        Form1.BearbeitenFrame.grdListe.Cells[3, i] := '';
-      end;
+    Filter := TListenfilter.Create(Beruf, chkGenau.Checked);
+    try
+      Form1.BearbeitenFrame.BereiteSuchlisteVor('Beruf: ' + Beruf);
+      DataModule2.ScannePersonensuchfeld(psfBeruf, Filter.Passt,
+        Form1.BearbeitenFrame.ZeigeSuchlistentreffer);
+    finally
+      Filter.Free;
     end;
-    Form1.BearbeitenFrame.grdListe.RowCount := 1;
-
-    FSuchzeile := 0;
-    DataModule2.ScanneBerufspersonen(PruefeBeruf, ZeigePerson);
     Close;
   end;
 end;

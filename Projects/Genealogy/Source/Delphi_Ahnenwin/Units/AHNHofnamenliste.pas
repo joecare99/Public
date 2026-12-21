@@ -38,7 +38,8 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNHofnamenUmbenennen, AHNHelpers;
+  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNHofnamenUmbenennen,
+  AHNListenfilter, AHNPersonenDaten;
 
 {$R ..\Forms\Hofnamenliste.DFM}
 
@@ -55,13 +56,7 @@ begin
   if lstHofnamen.ItemIndex + 1 > 0 then
     gIntListIndex39 := lstHofnamen.ItemIndex;
   lstHofnamen.Clear;
-  DataModule2.tblHofnamen.IndexName := '';
-  DataModule2.tblHofnamen.First;
-  while not DataModule2.tblHofnamen.Eof do
-  begin
-    lstHofnamen.Items.Add(DataModule2.tblHofnamenHofname.AsString);
-    DataModule2.tblHofnamen.Next;
-  end;
+  DataModule2.LeseHofnamenliste(lstHofnamen.Items);
   lstHofnamen.ItemIndex := gIntListIndex39;
   { The original uses SetActiveControl, which is private in Delphi 9. }
   lstHofnamen.SetFocus;
@@ -81,66 +76,22 @@ end;
 
 procedure TForm39.btnSuchenClick(Sender: TObject);
 var
-  personennummer, zeile, anzahl, i: Integer;
   hofname: string;
-  oben: AnsiString;
-  gefunden: Boolean;
+  Filter: TListenfilter;
 begin
   { The persons whose estate is the same as the marked entry of the list
     are collected in the grid of the main form. }
-  personennummer := DataModule2.tblPersonenNummer.AsInteger;
   hofname := Copy(lstHofnamen.Items[lstHofnamen.ItemIndex], 1, 32);
   if hofname <> '' then
   begin
-    DataModule2.tblPersonen.DisableControls;
-
-    Form1.BearbeitenFrame.VerwerfeListenSprungdaten;
-    anzahl := Form1.BearbeitenFrame.grdListe.RowCount - 1;
-    if anzahl >= 0 then
-    begin
-      Inc(anzahl);
-      for i := 0 to anzahl - 1 do
-      begin
-        Form1.BearbeitenFrame.grdListe.Cells[0, i] := '';
-        Form1.BearbeitenFrame.grdListe.Cells[1, i] := '';
-        Form1.BearbeitenFrame.grdListe.Cells[2, i] := '';
-        Form1.BearbeitenFrame.grdListe.Cells[3, i] := '';
-      end;
+    Filter := TListenfilter.Create(hofname, chkGenau.Checked);
+    try
+      Form1.BearbeitenFrame.BereiteSuchlisteVor('Hofname: ' + hofname);
+      DataModule2.ScannePersonensuchfeld(psfHausname, Filter.Passt,
+        Form1.BearbeitenFrame.ZeigeSuchlistentreffer);
+    finally
+      Filter.Free;
     end;
-    Form1.BearbeitenFrame.grdListe.RowCount := 1;
-
-    DataModule2.tblPersonen.IndexName := 'namgeb';
-    DataModule2.tblPersonen.First;
-    zeile := 0;
-    while not DataModule2.tblPersonen.Eof do
-    begin
-      oben := UmlautObercase(DataModule2.tblPersonenHausname.AsString);
-      gefunden := Pos(oben, hofname) > 0;
-      if chkGenau.Checked then
-        gefunden := hofname = DataModule2.tblPersonenHausname.AsString;
-      if gefunden then
-      begin
-        Form1.BearbeitenFrame.grdListe.Cells[1, zeile] := 'Hofname: ' + hofname;
-        Inc(zeile);
-        Form1.BearbeitenFrame.grdListe.Visible := True;
-        Form1.BearbeitenFrame.grdListe.RowCount := Form1.BearbeitenFrame.grdListe.RowCount + 1;
-        Form1.BearbeitenFrame.grdListe.Cells[0, zeile] := IntToStr(DataModule2.tblPersonenNummer.AsInteger);
-        Form1.BearbeitenFrame.SetzeListenSprungnummer(zeile, DataModule2.tblPersonenNummer.AsInteger);
-        Form1.BearbeitenFrame.grdListe.Cells[1, zeile] := DataModule2.tblPersonenName.AsString + ' ' +
-          DataModule2.tblPersonenVornamen.AsString;
-        if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then
-          Form1.BearbeitenFrame.grdListe.Cells[2, zeile] := '* ' + DataModule2.tblPersonenGebjahr.AsString
-        else if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then
-          Form1.BearbeitenFrame.grdListe.Cells[2, zeile] := '~ ' + DataModule2.tblPersonenTaufjahr.AsString;
-        if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then
-          Form1.BearbeitenFrame.grdListe.Cells[3, zeile] := '+ ' + DataModule2.tblPersonenStjahr.AsString;
-      end;
-      DataModule2.tblPersonen.Next;
-    end;
-
-    DataModule2.tblPersonen.IndexName := '';
-    DataModule2.tblPersonen.FindKey([personennummer]);
-    DataModule2.tblPersonen.EnableControls;
     Close;
   end;
 end;

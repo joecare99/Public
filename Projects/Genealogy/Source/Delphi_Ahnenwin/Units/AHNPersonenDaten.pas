@@ -14,6 +14,7 @@ type
     Lebt, Namex, IDNR, Kistat, Hausname, Rufname, Kommentar: string;
   end;
 
+  TPersonenSuchfeld = (psfName, psfBeruf, psfHausname);
   TPersonenSuchtreffer = record
     Nummer: Integer;
     Name, Vornamen, Gebjahr, Taufjahr, Stjahr: string;

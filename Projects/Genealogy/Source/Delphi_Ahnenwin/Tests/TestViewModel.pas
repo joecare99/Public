@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
-  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNBerufsfilter;
+  AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter;
 
 type
   TViewModelTests = class(TTestCase)
@@ -65,14 +65,35 @@ type
 implementation
 
 procedure TViewModelTests.TestBerufsfilter;
+var
+  Filter: TListenfilter;
 begin
-  Check(BerufPasst('Meier', 'OBERMEIER', False), 'Teilberuf');
-  Check(not BerufPasst('Obermeier', 'MEIER', False), 'Suchrichtung');
-  Check(not BerufPasst('', 'MEIER', False), 'Leerer Beruf');
-  Check(BerufPasst('Meier', 'Meier', True), 'Exakter Beruf');
-  Check(not BerufPasst('meier', 'Meier', True), 'Exakte Grossschreibung');
-  Check(BerufPasst('m' + #$FC + 'ller', 'M' + #$DC + 'LLER', False),
-    'Umlaut');
+  Filter := TListenfilter.Create('OBERMEIER', False);
+  try
+    Check(Filter.Passt('Meier'), 'Teiltreffer');
+    Check(not Filter.Passt(''), 'Leeres Feld');
+  finally
+    Filter.Free;
+  end;
+  Filter := TListenfilter.Create('MEIER', False);
+  try
+    Check(not Filter.Passt('Obermeier'), 'Suchrichtung');
+  finally
+    Filter.Free;
+  end;
+  Filter := TListenfilter.Create('Meier', True);
+  try
+    Check(Filter.Passt('Meier'), 'Exakter Treffer');
+    Check(not Filter.Passt('meier'), 'Exakte Grossschreibung');
+  finally
+    Filter.Free;
+  end;
+  Filter := TListenfilter.Create('M' + #$DC + 'LLER', False);
+  try
+    Check(Filter.Passt('m' + #$FC + 'ller'), 'Umlaut');
+  finally
+    Filter.Free;
+  end;
 end;
 
 function TViewModelTests.LeseTestEltern(ANummer: Integer;
