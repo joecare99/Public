@@ -2405,7 +2405,7 @@ procedure TForm3.gedaus;
 var
   Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
-  FamilienQuellen: TGedcomFamilienQuellen;
+  Paar: TGedcomExportPaar;
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
@@ -2573,89 +2573,9 @@ begin
   DataModule2.tblPaare.First;                               //005ABF0D..BF1A jmp->D2C3 (Chunk8); Folgeblock 005ABF1F //005ABF8C je->BFEE
   while not DataModule2.tblPaare.Eof do                   //005AD2C3..D2D2 je->BF1F (Kopf-Test, First-Entry)
   begin
-    SchreibeGedcomPaarFamilienkopf(f, DataModule2.LeseGedcomExportPaar);
-    FamilienQuellen := DataModule2.LeseGedcomPaarQuellen;
-    if (Trim(DataModule2.tblPaareVb.AsString) = 'E') or    //005AC16C..C1A0 je->C1DC
-       (Trim(DataModule2.tblPaareVb.AsString) = 'A') then  //005AC1A2..C1D6 jne->C7D2
-    begin
-      WriteLn(f, '1 MARR');                               //005AC1DC..C1ED
-      if Trim(DataModule2.tblPaareVb.AsString) = 'E' then  //005AC1F2..C226 jne->C2D2
-        if ((Trim(DataModule2.tblPaareH.AsString) <> '') and //005AC22C..C257 jbe->C28F
-            (Trim(DataModule2.tblPaareH.AsString) <> '.  .')) or //005AC259..C28D jne->C2BC
-           (Trim(DataModule2.tblPaareHo.AsString) <> '') then //005AC28F..C2BA jbe->C2D2
-          WriteLn(f, '2 TYPE RELI');                      //005AC2BC..C2CD
-      if Trim(DataModule2.tblPaareH.AsString) <> '' then   //005AC2D2..C2FD jbe->C33F
-        WriteLn(f, '2 DATE ' + DataModule2.tblPaareH.AsString); //005AC2FF..C33A Cat3
-      if Trim(DataModule2.tblPaareHo.AsString) <> '' then  //005AC33F..C36A jbe->C758
-      begin
-        SchreibeGedcomGefundenenEreignisOrt(DataModule2, f,
-          DataModule2.tblPaareHo.AsString, locList, gIntWert35 = 1);
-        if Trim(DataModule2.tblPaareHtz.AsString) <> '' then //005AC5DA..C605 jbe->C6A7
-        begin
-          if gIntWert35 = 1 then                       //005AC60B..C612 jne->C667
-            WriteLn(f, '2 _WITN ' + AnsiToUtf8(           //005AC614..C660 CatN3
-              DataModule2.tblPaareHtz.AsString))
-          else                                            //005AC665 jmp->C6A7
-            WriteLn(f, '2 _WITN ' +                       //005AC667..C6A2 Cat3
-              DataModule2.tblPaareHtz.AsString);
-        end;
-        if FamilienQuellen.Kirche <> '' then
-          SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
-            FamilienQuellen.Kirche, False, nil);
-      end;
-      if Pos('E', DataModule2.tblPaareVb.AsString) > 0 then //005AC758..C77D jle->C795
-        WriteLn(f, '1 _STAT MARRIED');                    //005AC77F..C790
-      if Pos('A', DataModule2.tblPaareVb.AsString) > 0 then //005AC795..C7BA jle->C7D2
-        WriteLn(f, '1 _STAT NOT MARRIED');                //005AC7BC..C7CD
-    end;
-    if ((Trim(DataModule2.tblPaareS.AsString) <> '') and   //005AC7D2..C7FD jbe->C835
-        (Trim(DataModule2.tblPaareS.AsString) <> '.  .')) or //005AC7FF..C833 jne->C866
-       (Trim(DataModule2.tblPaareSo.AsString) <> '') then   //005AC835..C860 jbe->CD72
-    begin
-      WriteLn(f, '1 MARR');                               //005AC866..C877
-      if (Trim(DataModule2.tblPaareS.AsString) <> '') or   //005AC87C..C8A7 ja->C8D6
-         (Trim(DataModule2.tblPaareSo.AsString) <> '') then //005AC8A9..C8D4 jbe->C8EC
-        WriteLn(f, '2 TYPE CIVIL');                       //005AC8D6..C8E7
-      if Trim(DataModule2.tblPaareS.AsString) <> '' then   //005AC8EC..C917 jbe->C959
-        WriteLn(f, '2 DATE ' + DataModule2.tblPaareS.AsString); //005AC919..C954 Cat3
-      if Trim(DataModule2.tblPaareSo.AsString) <> '' then  //005AC959..C984 jbe->CD72
-      begin
-        SchreibeGedcomGefundenenEreignisOrt(DataModule2, f,
-          DataModule2.tblPaareSo.AsString, locList, gIntWert35 = 1);
-        if Trim(DataModule2.tblPaareStz.AsString) <> '' then //005ACBF4..CC1F jbe->CCC1
-        begin
-          if gIntWert35 = 1 then                       //005ACC25..CC2C jne->CC81
-            WriteLn(f, '2 _WITN ' + AnsiToUtf8(           //005ACC2E..CC7A CatN3
-              DataModule2.tblPaareStz.AsString))
-          else                                            //005ACC7F jmp->CCC1
-            WriteLn(f, '2 _WITN ' +                       //005ACC81..CCBC Cat3
-              DataModule2.tblPaareStz.AsString);
-        end;
-        if FamilienQuellen.Standesamt <> '' then
-          SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
-            FamilienQuellen.Standesamt, False, nil);
-      end;
-    end;
-    if ((Trim(DataModule2.tblPaareSch.AsString) <> '') and //005ACD72..CD9D jbe->CDD5
-        (Trim(DataModule2.tblPaareSch.AsString) <> '.  .')) or //005ACD9F..CDD3 jne->CE06
-       (Trim(DataModule2.tblPaareScho.AsString) <> '') then //005ACDD5..CE00 jbe->D210
-    begin
-      WriteLn(f, '1 DIV');                                //005ACE06..CE17
-      if Trim(DataModule2.tblPaareSch.AsString) <> '' then //005ACE1C..CE47 jbe->CE89
-        WriteLn(f, '2 DATE ' + DataModule2.tblPaareSch.AsString); //005ACE49..CE84 Cat3
-      if Trim(DataModule2.tblPaareScho.AsString) <> '' then //005ACE89..CEB4 jbe->D15F
-      begin
-        SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f,
-          DataModule2.tblPaareScho.AsString, locList, gIntWert35 = 1);
-        if Trim(FamilienQuellen.Scheidung) <> '' then
-          SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
-            FamilienQuellen.Scheidung, False, nil);
-      end;
-    end;
-    if DataModule2.tblPaareVb.AsString = 'A' then          //005AD210..D233 jne->D2A5
-      if (Trim(DataModule2.tblPaareFv.AsString) <> '') and //005AD235..D260 jbe->D2A5
-         (Trim(DataModule2.tblPaareFm.AsString) <> '') then //005AD262..D28D jbe->D2A5
-        WriteLn(f, '2 NOTE not marr');                    //005AD28F..D2A0
+    Paar := DataModule2.LeseGedcomExportPaar;
+    SchreibeGedcomPaarFamilienkopf(f, Paar);
+    SchreibeGedcomPaarEreignisse(DataModule2, f, Paar, locList, gIntWert35 = 1);
     DataModule2.tblPaare.Next;                             //005AD2A5..D2AD
     if DataModule2.tblPaare.Eof then Break;                //005AD2B2..D2C1 jne->D2D8
   end;                                                    // While-Ende: Kopf je->BF1F

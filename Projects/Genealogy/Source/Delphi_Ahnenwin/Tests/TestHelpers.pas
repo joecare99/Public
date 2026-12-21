@@ -51,6 +51,7 @@ type
     procedure TestGedcomPersonEreigniskopf;
     procedure TestGedcomPersonEreignisZusatzfelder;
     procedure TestGedcomVorfahrenFamilienereignis;
+    procedure TestGedcomPaarEreigniskopf;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -59,6 +60,46 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomPaarEreigniskopf;
+var
+  Paar: TGedcomExportPaar;
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Zeilen := TStringList.Create;
+  try
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        Paar.Verbindung := ' E ';
+        Paar.Kirche.Datum := '.  .';
+        Paar.Kirche.Ort := '';
+        Check(SchreibeGedcomPaarEreigniskopf(Datei, Paar, Paar.Kirche, gfeKirche));
+        CheckFalse(SchreibeGedcomPaarEreigniskopf(Datei, Paar, Paar.Kirche, gfeStandesamt));
+        Paar.Kirche.Ort := 'Ort';
+        Check(SchreibeGedcomPaarEreigniskopf(Datei, Paar, Paar.Kirche, gfeKirche));
+        Paar.Verbindung := ' A ';
+        Paar.Vater := '000001';
+        Paar.Mutter := '000002';
+        SchreibeGedcomPaarEheNotiz(Datei, Paar);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('1 MARR'#13#10'2 DATE .  .'#13#10 +
+        '1 MARR'#13#10'2 TYPE RELI'#13#10'2 DATE .  .'#13#10, Zeilen.Text);
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomVorfahrenFamilienereignis;
 var

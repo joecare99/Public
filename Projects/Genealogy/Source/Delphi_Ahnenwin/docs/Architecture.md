@@ -2172,6 +2172,9 @@ Familienereignisse des Vorfahrenexports liest ein Ehe-Snapshot; ein
 GEDCOM-Dienst koordiniert Status, Ereigniskoepfe, Orte, Zeugen, Quellen
 und den Hinweis auf nicht verheiratete Partner. Insbesondere bleiben Zeugen
 und Heiratsquellen an einen Ortswert gebunden, die Scheidungsquelle nicht.
+Auch die Paarereignisse des Gesamtexports werden aus einem Daten-Snapshot im
+GEDCOM-Dienst ausgegeben; dessen abweichende Orts- und Quellenbedingungen
+sowie die besondere Behandlung des Datumsplatzhalters bleiben erhalten.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

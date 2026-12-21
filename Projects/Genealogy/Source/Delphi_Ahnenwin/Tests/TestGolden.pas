@@ -389,6 +389,12 @@ var
     CheckEquals(AMutter, string(ExportPaar.Mutter));
     CheckEquals(AKinder, string(ExportPaar.Kinder));
     CheckEquals(ANummer, string(ExportPaar.Nummer));
+    if ANummer = '1' then
+    begin
+      CheckEquals('Kirchenquelle', string(ExportPaar.Kirche.Quelle));
+      CheckEquals('Standesquelle', string(ExportPaar.Standesamt.Quelle));
+      CheckEquals('Scheidungsquelle', string(ExportPaar.Scheidung.Quelle));
+    end;
   end;
 
   procedure PruefeFamilienverweise(ANummer: Integer; const AErwartet: string);
@@ -548,6 +554,74 @@ var
     end;
   end;
 
+  procedure PruefePaarEreignisse;
+  const
+    TestOrt = 'ZZEheOrt930998';
+    FehlenderOrt = 'ZZEheFehlt930998';
+  var
+    PaarDaten: TGedcomExportPaar;
+    OrtDaten: TGedcomEreignisOrt;
+    DateiPuffer: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Zeilen: TStringList;
+    Ortsliste, Ortsnummer, Quellennummer, FehlenderOrtswert: AnsiString;
+  begin
+    PaarDaten := TestDaten.LeseGedcomExportPaar;
+    PaarDaten.Verbindung := 'A';
+    PaarDaten.Kirche.Datum := '.  .';
+    PaarDaten.Kirche.Ort := FehlenderOrt;
+    PaarDaten.Kirche.Zeugen := 'Zeuge';
+    PaarDaten.Kirche.Quelle := 'Testquelle';
+    PaarDaten.Standesamt.Datum := '';
+    PaarDaten.Standesamt.Ort := TestOrt;
+    PaarDaten.Standesamt.Zeugen := '';
+    PaarDaten.Standesamt.Quelle := 'Testquelle';
+    PaarDaten.Scheidung.Datum := '1902';
+    PaarDaten.Scheidung.Ort := FehlenderOrt;
+    PaarDaten.Scheidung.Quelle := 'Testquelle';
+    Check(TestDaten.tblOrte.FindKey([TestOrt]));
+    Ortsnummer := IntToStr(TestDaten.tblOrte.RecNo);
+    Check(not TestDaten.SucheGedcomEreignisOrt(FehlenderOrt));
+    OrtDaten := TestDaten.LeseGedcomEreignisOrt;
+    FehlenderOrtswert := FehlenderOrt + ',' + OrtDaten.Kreis + ',' +
+      OrtDaten.Bundesland + ',' + OrtDaten.Land;
+    Check(TestDaten.tblOrte.FindKey([TestOrt]));
+    Check(TestDaten.tblGedcomQuellenTitel.FindKey(['Testquelle']));
+    Quellennummer := IntToStr(TestDaten.tblGedcomQuellenTitel.RecNo);
+    Ortsliste := '';
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomPaarEreignisse(TestDaten, Datei, PaarDaten, Ortsliste, False);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen := TStringList.Create;
+      try
+        Zeilen.LoadFromFile(DateiPuffer);
+        CheckEquals('1 MARR'#13#10'2 DATE .  .'#13#10 +
+          '2 _WITN Zeuge'#13#10'2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
+          '1 _STAT NOT MARRIED'#13#10 +
+          '1 MARR'#13#10'2 TYPE CIVIL'#13#10 +
+          '2 PLAC ' + TestOrt + ',,,DE'#13#10 +
+          '3 _LOC @P' + string(Ortsnummer) + '@'#13#10 +
+          '2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
+          '1 DIV'#13#10'2 DATE 1902'#13#10 +
+          '2 PLAC ' + string(FehlenderOrtswert) + #13#10 +
+          '2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
+          '2 NOTE not marr'#13#10, Zeilen.Text);
+        CheckEquals(string(Zahl6(StrToInt(Ortsnummer)) + '*'), string(Ortsliste));
+      finally
+        Zeilen.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+  end;
+
 begin
   Ordner := NeuerGoldenOrdner(ExtractFilePath(
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'gedcompaar_');
@@ -594,10 +668,7 @@ begin
     TestDaten.ErstelleGedcomPaare(AdoptionsVerweise, Fortschritt.Melden);
     CheckEquals(3, TestDaten.tblPaare.RecordCount);
     PruefePaar('000011', '000012', '000013*000016*', '1');
-    FamilienQuellen := TestDaten.LeseGedcomPaarQuellen;
-    CheckEquals('Kirchenquelle', string(FamilienQuellen.Kirche));
-    CheckEquals('Standesquelle', string(FamilienQuellen.Standesamt));
-    CheckEquals('Scheidungsquelle', string(FamilienQuellen.Scheidung));
+    PruefePaarEreignisse;
     PruefePaar('000000', '000014', '000015*000017*', '2');
     PruefePaar('000018', '000000', '000019*', '3');
     PruefeFamilienverweise(11, '1 FAMS @F1@'#13#10);

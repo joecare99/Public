@@ -24,8 +24,12 @@ type
     GOV, Maidenhead, Breite, Laenge: AnsiString;
   end;
 
+  TGedcomPaarEreignis = record
+    Datum, Ort, Zeugen, Quelle: AnsiString;
+  end;
   TGedcomExportPaar = record
-    Nummer, Vater, Mutter, Kinder: AnsiString;
+    Nummer, Vater, Mutter, Kinder, Verbindung: AnsiString;
+    Kirche, Standesamt, Scheidung: TGedcomPaarEreignis;
   end;
 
   TGedcomFamilienQuellen = record

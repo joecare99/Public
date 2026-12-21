@@ -942,7 +942,6 @@ type
     function LeseGedcomVorfahrenLaufnummer: Integer;
     function LeseGedcomExportPaar: TGedcomExportPaar;
     function LeseGedcomEheQuellen: TGedcomFamilienQuellen;
-    function LeseGedcomPaarQuellen: TGedcomFamilienQuellen;
     function LeseGedcomExportEhe: TGedcomExportEhe;
     procedure PositioniereGedcomVorfahrenEhe(const AEintrag: AnsiString;
       var AAnzahl: Integer);
@@ -7235,6 +7234,19 @@ begin
   Result.Vater := tblPaareFv.AsString;
   Result.Mutter := tblPaareFm.AsString;
   Result.Kinder := tblPaareFk.AsString;
+  Result.Verbindung := tblPaareVb.AsString;
+  Result.Kirche.Datum := tblPaareH.AsString;
+  Result.Kirche.Ort := tblPaareHo.AsString;
+  Result.Kirche.Zeugen := tblPaareHtz.AsString;
+  Result.Kirche.Quelle := tblPaareHq.AsString;
+  Result.Standesamt.Datum := tblPaareS.AsString;
+  Result.Standesamt.Ort := tblPaareSo.AsString;
+  Result.Standesamt.Zeugen := tblPaareStz.AsString;
+  Result.Standesamt.Quelle := tblPaareSq.AsString;
+  Result.Scheidung.Datum := tblPaareSch.AsString;
+  Result.Scheidung.Ort := tblPaareScho.AsString;
+  Result.Scheidung.Zeugen := '';
+  Result.Scheidung.Quelle := tblPaareSchq.AsString;
 end;
 
 function TDataModule2.LeseGedcomEheQuellen: TGedcomFamilienQuellen;
@@ -7290,13 +7302,6 @@ begin
     tblEhen.Next;
     if tblEhen.Eof then Break;
   end;
-end;
-
-function TDataModule2.LeseGedcomPaarQuellen: TGedcomFamilienQuellen;
-begin
-  Result.Kirche := tblPaareHq.AsString;
-  Result.Standesamt := tblPaareSq.AsString;
-  Result.Scheidung := tblPaareSchq.AsString;
 end;
 
 function TDataModule2.LeseGedcomPersonEreignis(
