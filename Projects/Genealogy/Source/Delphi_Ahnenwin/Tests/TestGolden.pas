@@ -3318,6 +3318,10 @@ begin
         DataModule2.OrdneVorfahrenausgabe(True, AHNHelpers.UmlautObercase);
         CheckEquals(9, DataModule2.tblAusgabeZeilen.RecordCount);
         CheckEquals('Valf', DataModule2.tblAusgabeZeilen.IndexName);
+        DataModule2.tblAusgabeZeilen.Last;
+        DataModule2.BereiteVorfahrenvorschauVor;
+        Check(DataModule2.tblAusgabeZeilen.Bof,
+          'Vorschauvorbereitung positioniert auf die erste Zeile');
         vorschauTest.Clear;
         Check(DataModule2.LeseVorfahrenVorschau(vorschauTest,
           AHNAnzeigeVM.VorfahrenVorschauzeile));

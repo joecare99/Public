@@ -3313,6 +3313,7 @@ var
   meldungText, eingabeText: AnsiString;
   AusgabeOptionen: TVorfahrenAusgabeOptionen;
   Ausgabe: TVorfahrenAusgabeViewModel;
+  Bezug: TPersonenBezug;
   zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
 begin
@@ -3328,7 +3329,8 @@ begin
     //00607CB0: Registerkarte 2 aktivieren.
     pagWert1.ActivePage := tabBearbeiten;
     //00607CC7: Nummer der Startperson merken.
-    startNummer := DataModule2.tblPersonenNummer.AsInteger;         //[ebp-30]
+    Bezug := DataModule2.LesePersonenbezug;
+    startNummer := Bezug.Nummer;
     //00607CD2-00607D31: Leerlauf-Pruefung nur im Modus 'Vorf'.
     if gModus = 'Vorf' then
     begin
@@ -3438,8 +3440,7 @@ begin
     //'Valf'-Index: fuer jeden neuen Nachnamen eine Kopfzeile.
     DataModule2.OrdneVorfahrenausgabe(listenArt = 1, AHNHelpers.UmlautObercase);
     //0060BB19-0060BEFE: interne Vorfahrenlisten-Vorschau vorbereiten.
-    DataModule2.tblAusgabeZeilen.First;                           //0060BB08
-    DataModule2.tblAusgabeZeilen.Open;                            //0060BE39
+    DataModule2.BereiteVorfahrenvorschauVor;
     DruckvorschauForm.BereiteVorfahrenlistenVorschauVor;            //0060BE4D-0060BE89
     Screen.Cursor := crDefault;                          //0060BECB
     zeilenVorschau := TStringList.Create;

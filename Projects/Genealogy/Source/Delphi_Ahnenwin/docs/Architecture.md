@@ -171,6 +171,8 @@ Personenkopf, Sortierschluessel und Untertitel der Vorfahrenausgabe bereitet
 das Anzeige-ViewModel aus einem Datenrecord und den gewaehlten Optionen auf.
 `TVorfahrenAusgabeViewModel` koordiniert diese Ausgabeschritte und haelt deren
 Laufpuffer; das Datenmodul fuehrt die Tabelleniteration und Quellencursor.
+Auch die Startperson und die Cursorvorbereitung fuer die Vorschau werden ueber
+das Datenmodul bezogen, ohne direkten Tabellenzugriff des Vorfahren-Dialogs.
 Lebensereignisse und ihre Quellenzusatze werden ebenfalls im Anzeige-ViewModel
 formatiert; das Datenmodul liest die Felder und speichert die fertige Zeile.
 Die historischen Datums- und Quellenpuffer sowie die Quellenoption bleiben erhalten.

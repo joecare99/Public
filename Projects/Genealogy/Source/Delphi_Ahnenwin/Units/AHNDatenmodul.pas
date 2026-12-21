@@ -980,6 +980,7 @@ type
     procedure HaengeAlphabetischeVorfahrenlisteAn(const AUeberschrift: string);
     function LeseVorfahrenVorschau(AZeilen: TStrings;
       AFormat: TVorfahrenVorschauFormat): Boolean;
+    procedure BereiteVorfahrenvorschauVor;
     procedure OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
       AFormat: TVorfahrenGruppenFormat);
     function BereiteVorfahreneheVor(ANummer: Integer; AMitQuellen: Boolean;
@@ -3122,6 +3123,12 @@ begin
     tblAusgabeZeilen.Next;
   end;
   tblAusgabeZeilen.IndexName := 'Valf';
+end;
+
+procedure TDataModule2.BereiteVorfahrenvorschauVor;
+begin
+  tblAusgabeZeilen.First;
+  tblAusgabeZeilen.Open;
 end;
 
 function TDataModule2.LeseVorfahrenVorschau(AZeilen: TStrings;
