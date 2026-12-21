@@ -45,10 +45,22 @@ Im Datenmodul verbleiben 48 `FieldByName`-Aufrufe, ein `FindField` und
 fuenf indizierte `Fields`-Zugriffe. Ein grosser Teil betrifft unabhaengig
 erzeugte Personen-, Ehe- oder Adoptionstabellen beziehungsweise generische
 Datensatzleser; persistente Felder einer anderen Tabelleninstanz duerfen
-diese nicht ersetzen. Der optionale Kommentarzugriff und die generische
-Snapshot-Feldschleife benoetigen die dynamische Feldpruefung. Der
-Adoptionsauswahl-ClientDataSet-Zugriff und die uebrigen generischen Leser
-sind noch einzeln auf geeignete gebundene Felder zu pruefen.
+diese nicht ersetzen. Die Familienverknuepfung, das Trennen von Beziehungen,
+das Entfernen biologischer Eltern und die Leseoperationen fuer weitere und
+adoptierte Kinder verwenden solche unabhaengigen temporaeren Tabellen.
+`LeseKindAusDatensatz` liest die jeweils uebergebene Instanz. Der einmalige
+Zugriff auf die Adoptionsauswahl bleibt dynamisch: ihr ClientDataSet wird beim
+Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine
+zwischengespeicherte Feldreferenz waere deshalb nicht stabil.
+
+Der `FindField`-Zugriff prueft ein optionales Kommentarfeld; einer der fuenf
+indizierten Zugriffe gehoert zur generischen Snapshot-Feldschleife. Die vier
+anderen schreiben beim Import feldpositionsabhaengig in Orts- und
+Quellentabellen. Diese vier Zugriffe bewahren vorerst die vorhandene
+Datei-/Feldreihenfolge und muessen bei der Auslagerung des Importablaufs
+gesondert geprueft werden. Die uebrigen generischen und temporaeren
+Tabellenzugriffe sind weiter auf sinnvolle instanzgebundene Feldreferenzen
+zu untersuchen.
 
 Der Personenentwurf wird durch das ViewModel aus der vorhandenen Stringliste
 in `TPersonenEntwurfDaten` ueberfuehrt und typisiert an das Datenmodul
