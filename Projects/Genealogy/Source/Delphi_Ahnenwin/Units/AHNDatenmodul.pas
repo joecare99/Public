@@ -1203,7 +1203,7 @@ implementation
 uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
   AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNImportExportFormatStrings, AHNGedcomFamilienModell,
+  AHNGedcomFamilienModell,
   AHNOSBKopie;
 
 {$R ..\Forms\Datenmodul.DFM}
@@ -1219,7 +1219,7 @@ begin
   if Pos('dere Bez', tblEhenVerbind.AsString) > 0 then
   begin
     tblEhen.Edit;
-    tblEhenVerbind.AsString := 'andere Beziehung';
+    tblEhenVerbind.AsString := DSEheVerbindungAndere;
     tblEhen.Post;
   end;
 end;
@@ -7932,7 +7932,7 @@ begin
         tblEhen2Epnum.AsInteger :=         //005A8AC3..8AD0 [3B8]
           tblPersonenMutter.AsInteger;         //   <- [53C]
         tblEhen2Verbind.AsString :=        //005A8AE2 [3E4]
-          IEGedcomAndereBeziehung;
+          DSEheVerbindungAndere;
         tblEhen2.Post;                     //005A8AF7
         tblEhen2.Append;                   //005A8B07
         tblEhen2Nummer.AsInteger :=        //005A8B14..8B21
@@ -7940,7 +7940,7 @@ begin
         tblEhen2Epnum.AsInteger :=         //005A8B33..8B40
           tblPersonenVater.AsInteger;
         tblEhen2Verbind.AsString :=        //005A8B52
-          IEGedcomAndereBeziehung;
+          DSEheVerbindungAndere;
         tblEhen2.Post;                     //005A8B67
       end;
     end
@@ -7953,7 +7953,7 @@ begin
       tblEhen2Epnum.AsInteger :=           //005A8BA8..8BB5
         tblPersonenMutter.AsInteger;
       tblEhen2Verbind.AsString :=          //005A8BC7
-        IEGedcomAndereBeziehung;
+        DSEheVerbindungAndere;
       tblEhen2.Post;                       //005A8BDC
       tblEhen2.Append;                     //005A8BEC
       tblEhen2Nummer.AsInteger :=          //005A8BF9..8C06
@@ -7961,7 +7961,7 @@ begin
       tblEhen2Epnum.AsInteger :=           //005A8C18..8C25
         tblPersonenVater.AsInteger;
       tblEhen2Verbind.AsString :=          //005A8C37
-        IEGedcomAndereBeziehung;
+        DSEheVerbindungAndere;
       tblEhen2.Post;                       //005A8C4C
     end;
   end;

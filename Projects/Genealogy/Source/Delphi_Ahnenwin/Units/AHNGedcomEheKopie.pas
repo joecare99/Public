@@ -161,7 +161,7 @@ begin
   if AEhe.Verheiratet = 1 then
     AZiel.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung
   else if AEhe.Verheiratet = 0 then
-    AZiel.FieldByName('Verbind').AsString := 'andere Beziehung';
+    AZiel.FieldByName('Verbind').AsString := DSEheVerbindungAndere;
 
   if AEhe.HatDatum1 then
   begin

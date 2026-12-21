@@ -29,7 +29,6 @@ const
   IEAhnenDOSDatei = 'ahnen.dbf';
   IEOSBDatei = 'kibu.dbf';
   IEAltImportNummer = 'num';
-  IEGedcomAndereBeziehung = 'andere Beziehung';
   IEGedcomKopf = '0 HEAD';
   IEGedcomZeichensatzANSI = '1 CHAR ANSI';
   IEGedcomZeichensatzUTF8 = '1 CHAR UTF-8';

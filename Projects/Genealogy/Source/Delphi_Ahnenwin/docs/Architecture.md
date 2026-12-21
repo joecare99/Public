@@ -37,7 +37,8 @@ Datenmodul zu stehen; alle nichtleeren direkten `IndexName`-Zuweisungen
 verwenden dort diese Werte. Ihre Gross- und Kleinschreibung bleibt unveraendert.
 Der gespeicherte Verbindungswert `Eheschliessung` ist als Datenwert
 ebenfalls zentralisiert; gleichlautende Oberflaechen- und Ausgabetexte bleiben
-davon getrennt.
+davon getrennt. Das gilt auch fuer den gespeicherten Wert `andere Beziehung`,
+fuer den das Datenmodul keine Import-/Export-Formatstrings mehr benoetigt.
 Die bisher globalen Personennummern-Zaehler und die Ruecksprungnummer liegen
 in der unabhaengigen Basis-Unit `AHNPersonenNummern`. Das Datenmodul benoetigt
 dadurch `AHNGlobals` nicht mehr; der gemeinsame Zustand bleibt vorerst bestehen.

@@ -4,6 +4,7 @@ interface
 
 const
   DSEheVerbindungEheschliessung = 'Eheschliessung';
+  DSEheVerbindungAndere = 'andere Beziehung';
 
   DSIndexNummer = 'num';
   DSIndexVater = 'vat';
