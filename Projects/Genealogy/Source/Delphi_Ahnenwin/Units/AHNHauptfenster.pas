@@ -5420,7 +5420,6 @@ var
   einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
   textPuffer: AnsiString;
   kommentarIndex: Integer;                      //[ebp-24] Kommentar-Zeilenloop
-  zeilenText: AnsiString;                 //[ebp-1C] aufgebaute Ehe-Zeile
   kopfOptionen: TFamilienblattVerwandtenOptionen;
   lebensOptionen: TFamilienblattLebensOptionen;
 begin
@@ -5473,28 +5472,11 @@ begin
     //Punkt enthaelt ('1. ...' = Generationsebene) und CheckBox12
     //(324) gesetzt ist. Table18 [140] enthaelt die Ehen.
     if (Pos('. ', APraefix) > 0) and Form17.chkEhenKinder.Checked then
-    begin
-      DataModule2.tblEhen4.Open;
-      DataModule2.tblEhen4.IndexName := 'num';           //005F3EAB
-      DataModule2.tblPersonen7.IndexName := '';              //005F3EBA
-      if DataModule2.tblEhen4.FindKey(
-           [DataModule2.tblPersonen6Nummer.AsInteger]) then   //005F3F1B
-      begin
-        while (not DataModule2.tblEhen4.EOF) and
-              (DataModule2.tblEhen4Nummer.AsInteger =
-               DataModule2.tblPersonen6Nummer.AsInteger) do
-        begin
-          zeilenText := FamilienblattVerwandtenEhePraefix(
-            DataModule2.LeseFamilienblattVerwandtenEhe);
-          zeilenText := zeilenText + FamilienblattVerwandtenEhepartner(
-            DataModule2.LeseFamilienblattVerwandtenEhepartner,
-            DataModule2.BereiteFamilienblattOrtVor);
-          Writeln(TextFile(gHtmlDatei), zeilenText + '<BR>'); //005F4ACE
-          DataModule2.tblEhen4.Next;                        //005F4AE0
-          if DataModule2.tblEhen4.EOF then Break;
-        end;
-      end;
-    end;
+      SchreibeFamilienblattVerwandtenEhen(TextFile(gHtmlDatei),
+        DataModule2.BeginneFamilienblattVerwandtenEhen,
+        DataModule2.LeseFamilienblattVerwandtenEhezeile,
+        DataModule2.NaechsteFamilienblattVerwandtenEhe,
+        DataModule2.BereiteFamilienblattOrtVor);
     //005F4B1A-005F5079: Adoptierte Eltern/Kinder aus Table31 [2A4]
     //und der abschliessende </DD></DL>-Tag.
     DataModule2.tblOrte.IndexName := '';                //005F4B24

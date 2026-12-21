@@ -48,6 +48,10 @@ type
     Partner, Vater, Mutter: TFamilienblattAdoptivPerson;
     Leben: TFamilienblattLebensdaten;
   end;
+  TFamilienblattEhenBeginnen = function: Boolean of object;
+  TFamilienblattEheLesen = function(out AEhe: TFamilienblattEheDaten;
+    out APartner: TFamilienblattEhepartner): Boolean of object;
+  TFamilienblattEheWeiter = procedure of object;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
@@ -78,10 +82,31 @@ procedure SchreibeFamilienblattVerwandtenLebensdaten(var ADatei: TextFile;
 function FamilienblattVerwandtenEhePraefix(const ADaten: TFamilienblattEheDaten): string;
 function FamilienblattVerwandtenEhepartner(const ADaten: TFamilienblattEhepartner;
   AOrtVorbereiten: TFamilienblattOrtVorbereiten): string;
+procedure SchreibeFamilienblattVerwandtenEhen(var ADatei: TextFile;
+  ABeginnen: TFamilienblattEhenBeginnen; ALesen: TFamilienblattEheLesen;
+  AWeiter: TFamilienblattEheWeiter; AOrtVorbereiten: TFamilienblattOrtVorbereiten);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+procedure SchreibeFamilienblattVerwandtenEhen(var ADatei: TextFile;
+  ABeginnen: TFamilienblattEhenBeginnen; ALesen: TFamilienblattEheLesen;
+  AWeiter: TFamilienblattEheWeiter; AOrtVorbereiten: TFamilienblattOrtVorbereiten);
+var
+  Ehe: TFamilienblattEheDaten;
+  Partner: TFamilienblattEhepartner;
+  Text: string;
+begin
+  if not ABeginnen then Exit;
+  while ALesen(Ehe, Partner) do
+  begin
+    Text := FamilienblattVerwandtenEhePraefix(Ehe) +
+      FamilienblattVerwandtenEhepartner(Partner, AOrtVorbereiten);
+    WriteLn(ADatei, Text + '<BR>');
+    AWeiter;
+  end;
+end;
 
 function FamilienblattVerwandtenEhepartner(const ADaten: TFamilienblattEhepartner;
   AOrtVorbereiten: TFamilienblattOrtVorbereiten): string;

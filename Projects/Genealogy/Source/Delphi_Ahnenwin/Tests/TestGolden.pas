@@ -2162,6 +2162,11 @@ begin
       CheckEquals('2', familienblattEhe.HMonat);
       CheckEquals('1901', familienblattEhe.HJahr);
       CheckEquals('Ort', familienblattEhe.HOrt);
+      CheckEquals('Quelle', familienblattEhe.HQuelle);
+      CheckEquals('3', familienblattEhe.SchTag);
+      CheckEquals('4', familienblattEhe.SchMonat);
+      CheckEquals('1902', familienblattEhe.SchJahr);
+      CheckEquals('Trennung', familienblattEhe.SchOrt);
       DataModule2.tblEhen4.Edit;
       DataModule2.tblEhen4Epnum.AsInteger := Basis + 7;
       DataModule2.tblEhen4.Post;
@@ -2176,14 +2181,33 @@ begin
       CheckEquals('1910', verwandtenPartner.Leben.Gebjahr);
       CheckEquals(Basis + 7, DataModule2.tblPersonen7Nummer.AsInteger,
         'Partnerposition nach Elternsuche wiederhergestellt');
+      excelPersonenOffen := DataModule2.tblPersonen6.Active;
+      altExcelPersonIndex := DataModule2.tblPersonen6.IndexName;
+      altePerson7 := 0;
+      if excelPersonenOffen and not DataModule2.tblPersonen6.IsEmpty then
+        altePerson7 := DataModule2.tblPersonen6Nummer.AsInteger;
+      try
+        DataModule2.tblPersonen6.Open;
+        DataModule2.tblPersonen6.IndexName := '';
+        Check(DataModule2.tblPersonen6.FindKey([Basis + 2]));
+        Check(DataModule2.BeginneFamilienblattVerwandtenEhen);
+        Check(DataModule2.LeseFamilienblattVerwandtenEhezeile(
+          familienblattEhe, verwandtenPartner));
+        CheckEquals('Ehes geschieden', familienblattEhe.Verbindung);
+        CheckEquals('NachTest7', verwandtenPartner.Partner.Name);
+        DataModule2.NaechsteFamilienblattVerwandtenEhe;
+        Check(not DataModule2.LeseFamilienblattVerwandtenEhezeile(
+          familienblattEhe, verwandtenPartner), 'Lauf endet bei naechster Person');
+      finally
+        DataModule2.tblPersonen6.IndexName := '';
+        if altePerson7 > 0 then DataModule2.tblPersonen6.FindKey([altePerson7]);
+        DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;
+        if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
+      end;
+      Check(FindeTestverbindung(Basis + 2, Basis + 7));
       DataModule2.tblEhen4.Edit;
       DataModule2.tblEhen4Epnum.AsInteger := Basis + 3;
       DataModule2.tblEhen4.Post;
-      CheckEquals('Quelle', familienblattEhe.HQuelle);
-      CheckEquals('3', familienblattEhe.SchTag);
-      CheckEquals('4', familienblattEhe.SchMonat);
-      CheckEquals('1902', familienblattEhe.SchJahr);
-      CheckEquals('Trennung', familienblattEhe.SchOrt);
       Check(FindeTestverbindung(Basis + 2, Basis + 3));
       familienblattEhe := DataModule2.LeseFamilienblattVerwandtenEhe;
       CheckEquals('Ehes geschieden', familienblattEhe.Verbindung);

@@ -883,6 +883,10 @@ type
       const AOrt: string);
     function LeseFamilienblattVerwandtenEhe: TFamilienblattEheDaten;
     function LeseFamilienblattVerwandtenEhepartner: TFamilienblattEhepartner;
+    function BeginneFamilienblattVerwandtenEhen: Boolean;
+    function LeseFamilienblattVerwandtenEhezeile(out AEhe: TFamilienblattEheDaten;
+      out APartner: TFamilienblattEhepartner): Boolean;
+    procedure NaechsteFamilienblattVerwandtenEhe;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3757,6 +3761,32 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.BeginneFamilienblattVerwandtenEhen: Boolean;
+begin
+  tblEhen4.Open;
+  tblEhen4.IndexName := 'num';
+  tblPersonen7.IndexName := '';
+  Result := tblEhen4.FindKey([tblPersonen6Nummer.AsInteger]);
+end;
+
+function TDataModule2.LeseFamilienblattVerwandtenEhezeile(
+  out AEhe: TFamilienblattEheDaten;
+  out APartner: TFamilienblattEhepartner): Boolean;
+begin
+  Result := (not tblEhen4.Eof) and
+    (tblEhen4Nummer.AsInteger = tblPersonen6Nummer.AsInteger);
+  if Result then
+  begin
+    AEhe := LeseFamilienblattVerwandtenEhe;
+    APartner := LeseFamilienblattVerwandtenEhepartner;
+  end;
+end;
+
+procedure TDataModule2.NaechsteFamilienblattVerwandtenEhe;
+begin
+  tblEhen4.Next;
 end;
 
 function TDataModule2.LeseFamilienblattVerwandtenEhepartner: TFamilienblattEhepartner;

@@ -203,6 +203,8 @@ Den Ehezeilen-Praefix fuer Verwandte bereitet der HTML-Dienst aus
 datenmodulseitig gelesenen Ehefeldern auf.
 Partner, deren Eltern und Lebensdaten dieser Ehezeilen werden ebenfalls im
 Datenmodul gelesen und im HTML-Dienst formatiert.
+Der Ehezeilenlauf der Verwandten wird vom HTML-Dienst koordiniert; das
+Datenmodul verwaltet Tabellenpositionen und liefert die jeweilige Zeile.
 Der HTML-Dienst schreibt zudem den Dokumentrahmen; Dateilebenszyklus und
 Oeffnen der Vorschau verbleiben im Hauptfenster.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen

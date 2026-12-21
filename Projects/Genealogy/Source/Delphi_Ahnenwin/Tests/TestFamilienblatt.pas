@@ -31,6 +31,7 @@ type
     procedure TestVerwandtenLebensdatenHtml;
     procedure TestVerwandtenEhePraefix;
     procedure TestVerwandtenEhepartner;
+    procedure TestVerwandtenEhenLauf;
   end;
 
 implementation
@@ -40,11 +41,93 @@ type
     Aktionen: string;
     procedure Vorbereiten(AArt: TFamilienblattOrtAktion; const AOrt: string);
   end;
+  TFamilienblattEhenProbe = class
+    Aktiv: Boolean;
+    Position, LeseAufrufe: Integer;
+    function Beginnen: Boolean;
+    function Lesen(out AEhe: TFamilienblattEheDaten;
+      out APartner: TFamilienblattEhepartner): Boolean;
+    procedure Weiter;
+  end;
+
+function TFamilienblattEhenProbe.Beginnen: Boolean;
+begin
+  Position := 0;
+  Result := Aktiv;
+end;
+
+function TFamilienblattEhenProbe.Lesen(out AEhe: TFamilienblattEheDaten;
+  out APartner: TFamilienblattEhepartner): Boolean;
+begin
+  Inc(LeseAufrufe);
+  Result := Position < 2;
+  if not Result then Exit;
+  AEhe.Verbindung := 'Ehes';
+  APartner.Gefunden := True;
+  APartner.Partner.Name := 'partner' + IntToStr(Position + 1);
+  APartner.Vater.Vorhanden := False;
+  APartner.Mutter.Vorhanden := False;
+end;
+
+procedure TFamilienblattEhenProbe.Weiter;
+begin
+  Inc(Position);
+end;
 
 procedure TFamilienblattOrtProbe.Vorbereiten(AArt: TFamilienblattOrtAktion;
   const AOrt: string);
 begin
   Aktionen := Aktionen + IntToStr(Ord(AArt)) + ':' + AOrt + ';';
+end;
+
+procedure TFamilienblattTests.TestVerwandtenEhenLauf;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Ehen: TFamilienblattEhenProbe;
+  Orte: TFamilienblattOrtProbe;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  Ehen := TFamilienblattEhenProbe.Create;
+  Orte := TFamilienblattOrtProbe.Create;
+  try
+    Ehen.Aktiv := True;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenEhen(Datei, Ehen.Beginnen, Ehen.Lesen,
+        Ehen.Weiter, Orte.Vorbereiten);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(2, Zeilen.Count);
+    CheckEquals('oo : PARTNER1 <BR>', Zeilen[0]);
+    CheckEquals('oo : PARTNER2 <BR>', Zeilen[1]);
+    CheckEquals(2, Ehen.Position);
+    CheckEquals(3, Ehen.LeseAufrufe);
+    Ehen.Aktiv := False;
+    Ehen.LeseAufrufe := 0;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenEhen(Datei, Ehen.Beginnen, Ehen.Lesen,
+        Ehen.Weiter, Orte.Vorbereiten);
+    finally
+      CloseFile(Datei);
+    end;
+    CheckEquals(0, Ehen.LeseAufrufe);
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(0, Zeilen.Count);
+  finally
+    Orte.Free;
+    Ehen.Free;
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
 end;
 
 procedure TFamilienblattTests.TestVerwandtenEhePraefix;
