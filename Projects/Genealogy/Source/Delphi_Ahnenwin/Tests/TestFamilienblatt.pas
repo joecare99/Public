@@ -22,9 +22,65 @@ type
     procedure TestFamilienblattHtmlOriginaltreue;
     procedure TestEheHtmlZeilen;
     procedure TestElternEheHtmlZeilen;
+    procedure TestAdoptivelternHtmlZeile;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestAdoptivelternHtmlZeile;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattAdoptivEltern;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Vater.Vorhanden := True;
+    Daten.Vater.Name := 'Vater';
+    Daten.Vater.Vornamen := 'Hans';
+    Daten.Vater.Beruf := 'Bauer';
+    Daten.Mutter.Vorhanden := True;
+    Daten.Mutter.Name := 'Mutter';
+    Daten.Mutter.Vornamen := 'Anna';
+    Daten.Mutter.Beruf := ' ';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattAdoption(Datei, Daten);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(1, Zeilen.Count);
+    CheckEquals('adoptiert von Vater Hans, Bauer und Mutter Anna<BR>', Zeilen[0]);
+    Daten.Vater.Vorhanden := False;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattAdoption(Datei, Daten);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('adoptiert von Mutter Anna<BR>', Zeilen[0]);
+    Daten.Mutter.Vorhanden := False;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattAdoption(Datei, Daten);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(0, Zeilen.Count);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestElternEheHtmlZeilen;
 var

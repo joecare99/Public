@@ -6020,6 +6020,7 @@ var
   vaterNr, mutterNr, kindNr, kindNr2, gridZeile, gridNummer: Integer;
   hatKindUeberschrift: Boolean;
   elternEhe: TFamilienblattEheDaten;
+  adoptivEltern: TFamilienblattAdoptivEltern;
 begin
   { (005F53E4..005F9A19) Familienblatt als HTML-Datei erzeugen:
     die Startperson und ihre Verwandten werden in eine Textdatei
@@ -6248,38 +6249,8 @@ begin
     //(Av 2B0) und -mutter (Am 2B4) werden in Table17 (13C)
     //aufgesucht und als 'adoptiert von <Name> <Vorname>[, Beruf]'
     //geschrieben.
-    textPuffer := '';                                          //[ebp-20]
-    { 005F6713-005F6794: die beiden Tabellen erst oeffnen und ihre
-      Indizes zuruecksetzen - sonst "Operation bei geschlossener
-      Datenmenge nicht ausfuehrbar". }
-    DataModule2.tblPersonen7.Open;                                  //005F6723
-    DataModule2.tblPersonen7.IndexName := '';                       //005F6732
-    DataModule2.tblPersonen7.FindKey([startNr]);                    //005F6758
-    DataModule2.tblAdoptionen.Open;                                  //005F6785
-    DataModule2.tblAdoptionen.IndexName := '';                       //005F6794
-    if DataModule2.tblAdoptionen.FindKey([startNr]) then       //005F67BA
-    begin
-      if DataModule2.tblAdoptionenAv.AsInteger > 0 then
-      begin
-        DataModule2.tblPersonen7.FindKey([DataModule2.tblAdoptionenAv.AsInteger]); //005F67E8
-        textPuffer := DataModule2.tblPersonen7Name.AsString + ' ' +
-          DataModule2.tblPersonen7Vornamen.AsString;          //005F6834
-        if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-          textPuffer := textPuffer + ', ' + DataModule2.tblPersonen7Beruf.AsString; //005F687E
-      end;
-      if DataModule2.tblAdoptionenAm.AsInteger > 0 then
-      begin
-        DataModule2.tblPersonen7.FindKey([DataModule2.tblAdoptionenAm.AsInteger]); //005F68A4
-        if textPuffer <> '' then
-          textPuffer := textPuffer + ' und ';                        //005F68BF
-        textPuffer := textPuffer + DataModule2.tblPersonen7Name.AsString + ' ' +
-          DataModule2.tblPersonen7Vornamen.AsString;          //005F6906
-        if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-          textPuffer := textPuffer + ', ' + DataModule2.tblPersonen7Beruf.AsString;
-      end;
-      if Trim(textPuffer) <> '' then
-        WriteLn(TextFile(gHtmlDatei), 'adoptiert von ' + textPuffer + '<BR>');    //005F6984
-    end;
+    if DataModule2.LeseFamilienblattAdoption(startNr, adoptivEltern) then
+      SchreibeFamilienblattAdoption(TextFile(gHtmlDatei), adoptivEltern);
     WriteLn(TextFile(gHtmlDatei), '<BR>');                  //005F6C14 (unbedingt)
     //005F6A07-005F6C98: Vater der Startperson aus Table9 (nicht
     //Table17!) - Referenz: Table1Vater=0, daher wird nichts ausgegeben.

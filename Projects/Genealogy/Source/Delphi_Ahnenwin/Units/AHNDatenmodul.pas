@@ -871,6 +871,8 @@ type
     procedure LeseAktuellenPersonennamen(out AName, AVorname: string);
     function LeseFamilienblattEhe: TFamilienblattEheDaten;
     function LeseFamilienblattElternEhe(out ADaten: TFamilienblattEheDaten): Boolean;
+    function LeseFamilienblattAdoption(ANummer: Integer;
+      out ADaten: TFamilienblattAdoptivEltern): Boolean;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3745,6 +3747,33 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattAdoption(ANummer: Integer;
+  out ADaten: TFamilienblattAdoptivEltern): Boolean;
+
+  procedure LeseElternteil(AElternNummer: Integer;
+    out APerson: TFamilienblattAdoptivPerson);
+  begin
+    APerson.Vorhanden := AElternNummer > 0;
+    if not APerson.Vorhanden then Exit;
+    tblPersonen7.FindKey([AElternNummer]);
+    APerson.Name := tblPersonen7Name.AsString;
+    APerson.Vornamen := tblPersonen7Vornamen.AsString;
+    APerson.Beruf := tblPersonen7Beruf.AsString;
+  end;
+begin
+  tblPersonen7.Open;
+  tblPersonen7.IndexName := '';
+  tblPersonen7.FindKey([ANummer]);
+  tblAdoptionen.Open;
+  tblAdoptionen.IndexName := '';
+  Result := tblAdoptionen.FindKey([ANummer]);
+  if Result then
+  begin
+    LeseElternteil(tblAdoptionenAv.AsInteger, ADaten.Vater);
+    LeseElternteil(tblAdoptionenAm.AsInteger, ADaten.Mutter);
+  end;
 end;
 
 function TDataModule2.LeseFamilienblattElternEhe(

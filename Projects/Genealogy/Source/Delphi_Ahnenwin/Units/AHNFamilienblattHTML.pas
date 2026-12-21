@@ -8,15 +8,45 @@ type
     SaTag, SaMonat, SaJahr, SaOrt, SaTrauzeugen, SaQuelle: string;
     SchTag, SchMonat, SchJahr, SchOrt, SchQuelle: string;
   end;
+  TFamilienblattAdoptivPerson = record
+    Vorhanden: Boolean;
+    Name, Vornamen, Beruf: string;
+  end;
+  TFamilienblattAdoptivEltern = record
+    Vater, Mutter: TFamilienblattAdoptivPerson;
+  end;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
 procedure SchreibeFamilienblattElternEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen: Boolean);
+procedure SchreibeFamilienblattAdoption(var ADatei: TextFile;
+  const ADaten: TFamilienblattAdoptivEltern);
 
 implementation
 
 uses SysUtils, AHNHelpers;
+
+procedure SchreibeFamilienblattAdoption(var ADatei: TextFile;
+  const ADaten: TFamilienblattAdoptivEltern);
+var
+  Text: string;
+
+  procedure Ergaenze(const APerson: TFamilienblattAdoptivPerson);
+  begin
+    if not APerson.Vorhanden then Exit;
+    if Text <> '' then Text := Text + ' und ';
+    Text := Text + APerson.Name + ' ' + APerson.Vornamen;
+    if Trim(APerson.Beruf) <> '' then
+      Text := Text + ', ' + APerson.Beruf;
+  end;
+begin
+  Text := '';
+  Ergaenze(ADaten.Vater);
+  Ergaenze(ADaten.Mutter);
+  if Trim(Text) <> '' then
+    WriteLn(ADatei, 'adoptiert von ' + Text + '<BR>');
+end;
 
 procedure SchreibeFamilienblattElternEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen: Boolean);

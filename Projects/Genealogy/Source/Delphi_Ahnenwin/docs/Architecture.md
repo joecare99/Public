@@ -186,6 +186,8 @@ Der nicht aufgerufene fruehere Ehezeilen-Helfer wurde entfernt.
 Die gesondert formatierte Ehe der Eltern wird ebenfalls datenmodulseitig
 gelesen und im HTML-Dienst ausgegeben; die historische Auswahl der ersten
 Ehezeile des Vaters bleibt erhalten.
+Adoptiveltern werden fuer das Familienblatt im Datenmodul gelesen und
+anschliessend durch den HTML-Dienst formatiert.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

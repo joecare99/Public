@@ -1375,7 +1375,7 @@ const
   Basis = 930000;
   Geschlechter: array[1..8] of string = ('m', 'w', 'M', 'W', 'x', 'X', 'z', '');
 var
-  i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher,
+  i, j, anzahl, altePerson, altePerson7, alterFilter, fehlerZeile, vorher,
     alteRasterbreite: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
     alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex,
@@ -1384,7 +1384,8 @@ var
     altPartnerIndex6, altPartnerIndex7, altPartnerIndexEhe, altPartnerMasterFeld,
     altPartnerFilter6, altPartnerFilter7, altReserveIndex,
     altEndeID, altEndeTrauzeuge, altEndeKommentar, suchname, suchvorname,
-    altPartnerIndex5, altPartnerFilter5, altRollenText: string;
+    altPartnerIndex5, altPartnerFilter5, altRollenText, altAdoptionsindex,
+    altPerson7Index: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1415,7 +1416,8 @@ var
     nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
     partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben,
-    partner5Offen, partner5Gefiltert, eltern2Offen, eltern6Offen: Boolean;
+    partner5Offen, partner5Gefiltert, eltern2Offen, eltern6Offen,
+    adoptionOffen, person7Offen: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1425,6 +1427,7 @@ var
   ortsfelder: array[oefGeburt..oefAdresse] of TField;
   vorfahrenEhe: TVorfahrenEheDaten;
   familienblattEhe: TFamilienblattEheDaten;
+  adoptivEltern: TFamilienblattAdoptivEltern;
   familienblattQuellen: TEheQuellen;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
@@ -2040,6 +2043,45 @@ begin
       if not eltern2Offen then DataModule2.tblPersonen2.Close;
       if not eltern6Offen then DataModule2.tblPersonen6.Close;
       DataModule2.PositioniereNachDetails(Basis + 1);
+    end;
+    adoptionOffen := DataModule2.tblAdoptionen.Active;
+    person7Offen := DataModule2.tblPersonen7.Active;
+    altAdoptionsindex := DataModule2.tblAdoptionen.IndexName;
+    altPerson7Index := DataModule2.tblPersonen7.IndexName;
+    altePerson7 := DataModule2.tblPersonen7Nummer.AsInteger;
+    try
+      DataModule2.tblAdoptionen.Open;
+      DataModule2.tblAdoptionen.IndexName := '';
+      Check(not DataModule2.tblAdoptionen.FindKey([Basis + 7]));
+      Check(not DataModule2.LeseFamilienblattAdoption(Basis + 7, adoptivEltern));
+      DataModule2.tblAdoptionen.Append;
+      DataModule2.tblAdoptionenNummer.AsInteger := Basis + 7;
+      DataModule2.tblAdoptionenAv.AsInteger := Basis + 1;
+      DataModule2.tblAdoptionenAm.AsInteger := Basis + 3;
+      DataModule2.tblAdoptionen.Post;
+      Check(DataModule2.LeseFamilienblattAdoption(Basis + 7, adoptivEltern));
+      Check(adoptivEltern.Vater.Vorhanden);
+      CheckEquals('NachTest1', adoptivEltern.Vater.Name);
+      CheckEquals('Testberuf', adoptivEltern.Vater.Beruf);
+      Check(adoptivEltern.Mutter.Vorhanden);
+      CheckEquals('NachTest3', adoptivEltern.Mutter.Name);
+      DataModule2.tblAdoptionen.Edit;
+      DataModule2.tblAdoptionenAv.AsInteger := 0;
+      DataModule2.tblAdoptionen.Post;
+      Check(DataModule2.LeseFamilienblattAdoption(Basis + 7, adoptivEltern));
+      Check(not adoptivEltern.Vater.Vorhanden);
+      Check(adoptivEltern.Mutter.Vorhanden);
+    finally
+      if DataModule2.tblAdoptionen.State in [dsEdit, dsInsert] then
+        DataModule2.tblAdoptionen.Cancel;
+      if DataModule2.tblAdoptionen.FindKey([Basis + 7]) then
+        DataModule2.tblAdoptionen.Delete;
+      DataModule2.tblAdoptionen.IndexName := altAdoptionsindex;
+      if not adoptionOffen then DataModule2.tblAdoptionen.Close;
+      DataModule2.tblPersonen7.IndexName := '';
+      DataModule2.tblPersonen7.FindKey([altePerson7]);
+      DataModule2.tblPersonen7.IndexName := altPerson7Index;
+      if not person7Offen then DataModule2.tblPersonen7.Close;
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
