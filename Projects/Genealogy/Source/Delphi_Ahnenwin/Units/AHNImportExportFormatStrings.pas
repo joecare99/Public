@@ -10,6 +10,10 @@ const
   IEAdressenHerrn = 'Herrn';
   IEAdressenFrau = 'Frau';
   IEAdressenPersonenIndex = 'namgeb';
+  IERegisterIndex = 'namort';
+  IERegisterTrenner = #15;
+  IERegisterZusatzTrenner = ', ';
+  IERegisterUnbekannt = 'NN';
 
 implementation
 

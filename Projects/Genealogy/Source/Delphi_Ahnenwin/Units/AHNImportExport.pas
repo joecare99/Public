@@ -4115,16 +4115,10 @@ var
   AlterModus: string;
 begin
   if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
-    raise Exception.Create('Die Druckvorschau ist bereits geoeffnet.');
+    raise Exception.Create(IERegisterVorschauGeoeffnet);
   Zeilen := TStringList.Create;
   try
-    DataModule2.tblNummernZusaetze.First;
-    while not DataModule2.tblNummernZusaetze.Eof do
-    begin
-      Zeilen.Add(DataModule2.tblNummernZusaetzeNo.AsString + '  ' +
-        DataModule2.tblNummernZusaetzeZus.AsString);
-      DataModule2.tblNummernZusaetze.Next;
-    end;
+    DataModule2.LeseRegisterVorschauZeilen(Zeilen);
     DruckvorschauForm.SetzeVorschaustandard;
     DruckvorschauForm.BereiteListenVorschauVor(ATitel, Zeilen, ABezug, 2, True);
     ZeigeInterneBerichtOptionen(DruckvorschauForm, nil);
@@ -4141,9 +4135,6 @@ begin
 end;
 
 procedure TForm3.NList;
-var
-  s, alt: AnsiString;
-  i, n: Integer;
 begin
   { Builds the print report "Namens-Register" (Form15): the surname list in
     gStrWert162 (entries "surname<sep>forenames", separated by the
@@ -4152,58 +4143,19 @@ begin
     printed in two columns. }
   Screen.Cursor := crHourGlass;
   if gModus = 'Vorf' then
-    gStrWert16 := 'Vorfahren von';
+    gStrWert16 := IEVorfahrenVon;
   if gModus = 'Nach' then
-    gStrWert16 := 'Nachfahren von';
-  DataModule2.tblNummernZusaetze.Open;
-  DataModule2.tblNummernZusaetze.Close;
-  DataModule2.tblNummernZusaetze.EmptyTable;
-  DataModule2.tblNummernZusaetze.Open;
-  DataModule2.tblNummernZusaetze.IndexName := 'namort';
-  alt := '';
-  DataModule2.tblNummernZusaetze.Append;
-  n := gStrWert162.Count - 1;
-  if n >= 0 then
-    for i := 0 to n do
-    begin
-      s := gStrWert162[i];
-      if (Trim(Copy(s, 1, Pos(#15, s) - 1)) <> '') and
-         (Copy(s, 1, Pos(#15, s) - 1) <> 'NN') then
-      begin
-        if Copy(s, 1, Pos(#15, s) - 1) = alt then
-          DataModule2.tblNummernZusaetzeZus.AsString := DataModule2.tblNummernZusaetzeZus.AsString +
-            ', ' + Trim(Copy(s, Pos(#15, s) + 1, Length(s)))
-        else
-        begin
-          if Trim(Copy(s, Pos(#15, s) + 1, Length(s))) <> '' then
-          begin
-            DataModule2.tblNummernZusaetze.Post;
-            DataModule2.tblNummernZusaetze.Append;
-            DataModule2.tblNummernZusaetzeNo.AsString := Copy(s, 1, Pos(#15, s) - 1);
-            DataModule2.tblNummernZusaetzeZus.AsString :=
-              Trim(Copy(s, Pos(#15, s) + 1, Length(s)));
-          end;
-          alt := Copy(s, 1, Pos(#15, s) - 1);
-        end;
-      end;
-    end;
-  DataModule2.tblNummernZusaetze.Post;
-  DataModule2.tblNummernZusaetze.First;
-  s := DataModule2.tblNummernZusaetzeNo.AsString;
-  if Trim(s) = '' then
-    DataModule2.tblNummernZusaetze.Delete;
+    gStrWert16 := IENachfahrenVon;
+  DataModule2.BereiteRegisterVor(gStrWert162, True);
   if gSortierteNamen = gStrWert162 then
     gSortierteNamen := nil;
   FreeAndNil(gStrWert162);
   DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
-  ZeigeRegisterVorschau('Namens-Register', gStrWert16);
+  ZeigeRegisterVorschau(IENamensregisterTitel, gStrWert16);
 end;
 
 procedure TForm3.OList;
-var
-  s, alt: AnsiString;
-  i, n: Integer;
 begin
   { Builds the print report "Orts-Register" (Form15): identical layout to
     NList, but the place list in gStrWert163 (entries
@@ -4211,48 +4163,16 @@ begin
     2 columns. //00595FB4 }
   Screen.Cursor := crHourGlass;
   if gModus = 'Vorf' then
-    gStrWert16 := 'Vorfahren von';
+    gStrWert16 := IEVorfahrenVon;
   if gModus = 'Nach' then
-    gStrWert16 := 'Nachfahren von';
-  DataModule2.tblNummernZusaetze.Open;
-  DataModule2.tblNummernZusaetze.Close;
-  DataModule2.tblNummernZusaetze.EmptyTable;
-  DataModule2.tblNummernZusaetze.Open;
-  DataModule2.tblNummernZusaetze.IndexName := 'namort';
-  alt := '';
-  DataModule2.tblNummernZusaetze.Append;
-  n := gStrWert163.Count - 1;
-  if n >= 0 then
-    for i := 0 to n do
-    begin
-      s := gStrWert163[i];
-      if Trim(Copy(s, 1, Pos(#15, s) - 1)) <> '' then
-      begin
-        if Copy(s, 1, Pos(#15, s) - 1) = alt then
-          DataModule2.tblNummernZusaetzeZus.AsString := DataModule2.tblNummernZusaetzeZus.AsString +
-            ', ' + Trim(Copy(s, Pos(#15, s) + 1, Length(s)))
-        else
-        begin
-          DataModule2.tblNummernZusaetze.Post;
-          DataModule2.tblNummernZusaetze.Append;
-          DataModule2.tblNummernZusaetzeNo.AsString := Copy(s, 1, Pos(#15, s) - 1);
-          DataModule2.tblNummernZusaetzeZus.AsString :=
-            Trim(Copy(s, Pos(#15, s) + 1, Length(s)));
-          alt := Copy(s, 1, Pos(#15, s) - 1);
-        end;
-      end;
-    end;
-  DataModule2.tblNummernZusaetze.Post;
-  DataModule2.tblNummernZusaetze.First;
-  s := DataModule2.tblNummernZusaetzeNo.AsString;
-  if Trim(s) = '' then
-    DataModule2.tblNummernZusaetze.Delete;
+    gStrWert16 := IENachfahrenVon;
+  DataModule2.BereiteRegisterVor(gStrWert163, False);
   if gSortierteKekZeilen = gStrWert163 then
     gSortierteKekZeilen := nil;
   FreeAndNil(gStrWert163);
   DruckvorschauForm.ZeigeListenschriftUndWerkzeuge;
   Screen.Cursor := crDefault;
-  ZeigeRegisterVorschau('Orts-Register', gStrWert16);
+  ZeigeRegisterVorschau(IEOrtsregisterTitel, gStrWert16);
 end;
 
 procedure TForm3.gedaus;

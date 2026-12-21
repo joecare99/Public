@@ -921,6 +921,8 @@ type
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
+    procedure BereiteRegisterVor(AEintraege: TStrings; ANamensregister: Boolean);
+    procedure LeseRegisterVorschauZeilen(AZeilen: TStrings);
     function SpitzbasisPersonenAnzahl: Integer;
     function SpitzbasisProbandHatEltern: Boolean;
     function GeschachtelteNachfahrenPersonenAnzahl: Integer;
@@ -1131,7 +1133,7 @@ var
 implementation
 
 uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
-  AHNImportExportFormatStrings;
+  AHNImportExportFormatStrings, AHNRegisterModell;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -7003,6 +7005,57 @@ begin
     tblAlphabetListe.IndexName := 'ds'
   else
     tblAlphabetListe.IndexName := 'Namvg';
+end;
+
+procedure TDataModule2.BereiteRegisterVor(AEintraege: TStrings;
+  ANamensregister: Boolean);
+var
+  S, Alt, Name, Zusatz: AnsiString;
+  I: Integer;
+  Aktion: TRegisterAktion;
+begin
+  tblNummernZusaetze.Open;
+  tblNummernZusaetze.Close;
+  tblNummernZusaetze.EmptyTable;
+  tblNummernZusaetze.Open;
+  tblNummernZusaetze.IndexName := IERegisterIndex;
+  Alt := '';
+  tblNummernZusaetze.Append;
+  for I := 0 to AEintraege.Count - 1 do
+  begin
+    S := AEintraege[I];
+    Aktion := RegisterEintrag(S, Alt, ANamensregister, Name, Zusatz);
+    case Aktion of
+      raAnhaengen:
+        tblNummernZusaetzeZus.AsString := tblNummernZusaetzeZus.AsString +
+          IERegisterZusatzTrenner + Zusatz;
+      raNeu:
+        begin
+          tblNummernZusaetze.Post;
+          tblNummernZusaetze.Append;
+          tblNummernZusaetzeNo.AsString := Name;
+          tblNummernZusaetzeZus.AsString := Zusatz;
+        end;
+    end;
+    if Aktion in [raNeu, raNurNameMerken] then
+      Alt := Name;
+  end;
+  tblNummernZusaetze.Post;
+  tblNummernZusaetze.First;
+  S := tblNummernZusaetzeNo.AsString;
+  if Trim(S) = '' then
+    tblNummernZusaetze.Delete;
+end;
+
+procedure TDataModule2.LeseRegisterVorschauZeilen(AZeilen: TStrings);
+begin
+  tblNummernZusaetze.First;
+  while not tblNummernZusaetze.Eof do
+  begin
+    AZeilen.Add(tblNummernZusaetzeNo.AsString + '  ' +
+      tblNummernZusaetzeZus.AsString);
+    tblNummernZusaetze.Next;
+  end;
 end;
 
 procedure TDataModule2.SetzeAdressenExportJahresfilter(AJahr: Integer);

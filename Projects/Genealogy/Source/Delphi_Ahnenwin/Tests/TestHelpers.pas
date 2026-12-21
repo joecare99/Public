@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
-  AHNAdressenExport;
+  AHNAdressenExport, AHNRegisterModell;
 
 type
   THelperTests = class(TTestCase)
@@ -31,6 +31,7 @@ type
     procedure TestOFBDatumNormalisieren;
     procedure TestOFBOrtFormatierung;
     procedure TestAdressenExportZeile;
+    procedure TestRegisterEintrag;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -39,6 +40,20 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestRegisterEintrag;
+var
+  Name, Zusatz: AnsiString;
+begin
+  Check(RegisterEintrag('NN'#15'1', '', True, Name, Zusatz) = raIgnorieren);
+  Check(RegisterEintrag('NN'#15'1', '', False, Name, Zusatz) = raNeu);
+  Check(RegisterEintrag('Ohne Trenner', '', False, Name, Zusatz) = raIgnorieren);
+  Check(RegisterEintrag('Name'#15'  ', '', True, Name, Zusatz) = raNurNameMerken);
+  Check(RegisterEintrag('Name'#15' x ', 'Name', True, Name, Zusatz) = raAnhaengen);
+  CheckEquals('Name', string(Name));
+  CheckEquals('x', string(Zusatz));
+  Check(RegisterEintrag('Name'#15, '', False, Name, Zusatz) = raNeu);
+end;
 
 procedure THelperTests.TestAdressenExportZeile;
 var

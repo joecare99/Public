@@ -27,6 +27,11 @@ const
   IEAdressenSchreiben = 'Adressen schreiben';
   IEAdressenGeschrieben = ' Adresse(n) geschrieben.';
   IEAdressenNurLebende = '(Nur lebende Personen !)';
+  IERegisterVorschauGeoeffnet = 'Die Druckvorschau ist bereits geoeffnet.';
+  IENamensregisterTitel = 'Namens-Register';
+  IEOrtsregisterTitel = 'Orts-Register';
+  IEVorfahrenVon = 'Vorfahren von';
+  IENachfahrenVon = 'Nachfahren von';
 
 implementation
 

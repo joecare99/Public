@@ -1244,7 +1244,7 @@ end;
 procedure TGoldenTests.TestRegisterOeffnenGemeinsameVorschau;
 var
   Automation: TRegisterAutomation;
-  AlteNamen, AlteOrte: TStringList;
+  AlteNamen, AlteOrte, Eintraege, Zeilen: TStringList;
   AlterModus, AlterBezug: string;
 begin
   CheckEquals('', SetupFehler);
@@ -1258,11 +1258,13 @@ begin
     gStrWert162 := TStringList.Create;
     gStrWert162.Add('Muster'#15'1');
     gStrWert162.Add('Muster'#15'2');
+    gStrWert162.Add('Muster'#15'  3  ');
     gStrWert162.Add('NN'#15'3');
+    gStrWert162.Add(' '#15'4');
     Automation.Timer.Enabled := True;
     Form3.NList;
     CheckEquals('Namens-Register', Automation.Titel);
-    Check(Pos('Muster  1, 2', Automation.Zeilen) > 0);
+    Check(Pos('Muster  1, 2, 3', Automation.Zeilen) > 0);
     Check(Pos('NN', Automation.Zeilen) = 0);
     CheckEquals(2, Automation.Spalten);
     CheckEquals('Register', Automation.Modus);
@@ -1278,6 +1280,26 @@ begin
     Check(Pos('Ort  4, 5', Automation.Zeilen) > 0);
     CheckEquals(2, Automation.Spalten);
     CheckEquals('Vorf', gModus);
+
+    Eintraege := TStringList.Create;
+    Zeilen := TStringList.Create;
+    try
+      DataModule2.BereiteRegisterVor(Eintraege, True);
+      DataModule2.LeseRegisterVorschauZeilen(Zeilen);
+      CheckEquals(0, Zeilen.Count);
+      Eintraege.Add('Leer'#15);
+      Eintraege.Add('Ohne Trenner');
+      DataModule2.BereiteRegisterVor(Eintraege, True);
+      DataModule2.LeseRegisterVorschauZeilen(Zeilen);
+      CheckEquals(0, Zeilen.Count);
+      DataModule2.BereiteRegisterVor(Eintraege, False);
+      DataModule2.LeseRegisterVorschauZeilen(Zeilen);
+      CheckEquals(1, Zeilen.Count);
+      CheckEquals('Leer  ', Zeilen[0]);
+    finally
+      Zeilen.Free;
+      Eintraege.Free;
+    end;
   finally
     Automation.Free;
     gStrWert162 := AlteNamen;

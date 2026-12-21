@@ -2077,3 +2077,7 @@ Beim Adressenexport liest das Datenmodul die Adresse lebender Personen;
 Fortschritt bleiben im Formular.
 Der optionale Jahresfilter und der Personenindex fuer den Adressenexport
 werden ebenfalls im Datenmodul vorbereitet.
+Namens- und Ortsregister werden im Datenmodul aufgebaut und fuer die
+Vorschau ausgelesen. `AHNRegisterModell` entscheidet ueber das Gruppieren
+und die unterschiedliche Behandlung leerer Namenszusaetze und von `NN`.
+Das Formular steuert weiterhin die Vorschau.
