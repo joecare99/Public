@@ -16,6 +16,8 @@ Adressdaten und Rueckrufe stehen im unabhaengigen `AHNAdressenVertrag`;
 Datenmodul und Exportformatierer verwenden diesen Vertrag jeweils direkt.
 Auch die OFB-Lebenslinien uebergeben Personendaten und Rueckrufe ueber
 `AHNOFBLebensvertrag` statt einer Abhaengigkeit vom Formatierer.
+Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
+das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in
 `AHNFamilienblattVertrag`; das Datenmodul braucht den HTML-Schreiber nicht.
 Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.

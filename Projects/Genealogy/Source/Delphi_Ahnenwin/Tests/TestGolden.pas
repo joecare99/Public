@@ -64,6 +64,7 @@ uses
   AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
+  AHNGedcomExportVertrag,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings;
 

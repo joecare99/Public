@@ -81,7 +81,8 @@ uses
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNOFBLebenslinienVM, AHNAdressenExport,
-  AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
+  AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
+  AHNGedcomExportModell, AHNGedcomExportVertrag,
   AHNGedcomExportDienst;
 
 {$R ..\Forms\ImportExport.DFM}

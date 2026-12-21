@@ -7,6 +7,7 @@ uses
   AHNAdressenExport, AHNAdressenVertrag, AHNRegisterModell, AHNOFBRegister,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
+  AHNGedcomExportVertrag,
   AHNOFBFilterModell, AHNOFBArbeitsmodell;
 
 type

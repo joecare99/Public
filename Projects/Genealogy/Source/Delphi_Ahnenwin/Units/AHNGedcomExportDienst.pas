@@ -2,7 +2,7 @@ unit AHNGedcomExportDienst;
 
 interface
 
-uses AHNDatenmodul, AHNGedcomExportModell;
+uses AHNDatenmodul, AHNGedcomExportVertrag;
 
 type
   PGedcomQuellenliste = ^AnsiString;

@@ -2,7 +2,7 @@ unit AHNGedcomExportSchreiber;
 
 interface
 
-uses Classes, AHNGedcomExportModell;
+uses Classes, AHNGedcomExportVertrag;
 
 type
   TGedcomAbsender = record
@@ -76,7 +76,8 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 
 implementation
 
-uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings,
+  AHNGedcomExportModell;
 
 function SchreibeGedcomPaarEreigniskopf(var ADatei: TextFile;
   const APaar: TGedcomExportPaar; const AEreignis: TGedcomPaarEreignis;
