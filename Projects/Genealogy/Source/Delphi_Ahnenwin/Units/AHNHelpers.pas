@@ -21,6 +21,7 @@ uses
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
 function ZahlRechts6(n: Integer): AnsiString;
+function jahrFilterText(jahr: Integer): AnsiString;
 
 procedure RoemischeZahl(ANummer: Integer; var AErgebnis: AnsiString);
 
@@ -68,6 +69,11 @@ function WochentagName(const ADatum: AnsiString): AnsiString;
 implementation
 
 uses AHNWinModel;
+
+function jahrFilterText(jahr: Integer): AnsiString;
+begin
+  Result := 'gebjahr<=' + IntToStr(jahr) + ' and taufjahr<=' + IntToStr(jahr);
+end;
 
 procedure RoemischeZahl(ANummer: Integer; var AErgebnis: AnsiString);
 const

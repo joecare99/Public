@@ -7,7 +7,7 @@ interface
 
 uses
   Windows, Messages, SysUtils, Variants, Classes, Controls, Forms, Menus, ComCtrls, StdCtrls, Grids, DB, DBTables, DBClient, DBCtrls, Graphics, JPEG, TestFramework, AHNHauptfenster,
-  AHNDatenmodul, AHNGlobals, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
+  AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
   AHNVirtuelleFelder, AHNWinModel, AHNEheSignale;
 

@@ -28,6 +28,11 @@ Haeufige BDE-Indexnamen werden als technische Schemawerte in
 `AHNDatenSchema` gesammelt, statt im Exportformat oder mehrfach im
 Datenmodul zu stehen; alle nichtleeren direkten `IndexName`-Zuweisungen
 verwenden dort diese Werte. Ihre Gross- und Kleinschreibung bleibt unveraendert.
+Die bisher globalen Personennummern-Zaehler und die Ruecksprungnummer liegen
+in der unabhaengigen Basis-Unit `AHNPersonenNummern`. Das Datenmodul benoetigt
+dadurch `AHNGlobals` nicht mehr; der gemeinsame Zustand bleibt vorerst bestehen.
+Der reine Jahresfilter-Helfer liegt in `AHNHelpers` und ist nicht mehr an
+`AHNGlobals` gebunden.
 
 ### Offene Datenmodul-Inventur
 

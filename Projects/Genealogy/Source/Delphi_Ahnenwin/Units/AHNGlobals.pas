@@ -359,8 +359,6 @@ var
   gIntWert117: Integer; //025368C0  used by Unit11
   gIntWert118: Integer; //025368C4  used by Unit11
   gIntWert6: Integer; //025368E8  used by Unit6
-  gIntWert16: Integer; //0253690C  used by Unit1
-  gIntWert18: Integer; //02536910  used by Unit1
   gIntWert110: Integer; //02536914  used by Unit1
   gIntWert111: Integer; //02536918  used by Unit1
   gObjWert1: TDateTime; //0253691C  used by Unit1, Unit9
@@ -371,7 +369,6 @@ var
   gStrReserve12: AnsiString; //02536938  used by Unit1
   gStrWert18: AnsiString; //0253693C  used by Unit1, Unit18
   gIntWert119: Integer; //02536940  used by Unit1, Unit3
-  gIntWert120: Integer; //02536944  used by Unit1, Unit3
   gIntWert121: Integer; //02536948  used by Unit1, Unit12
   gIntWert128: Integer; //0253694C  used by Unit1, Unit26
   gStrReserve14: AnsiString; //02536950  used by Unit1
@@ -441,16 +438,7 @@ function AncestorNum(Row: Integer): Integer;
 procedure SetAncestorNum(Row, AValue: Integer);
 function AncestorRec(Row: Integer): PByte;
 
-{ Refaktor-Helfer: der Jahresfilter wird in vielen Methoden identisch
-  aufgebaut (Table1/Table9/Table17). }
-function jahrFilterText(jahr: Integer): AnsiString;
-
 implementation
-
-function jahrFilterText(jahr: Integer): AnsiString;
-begin
-  Result := 'gebjahr<=' + IntToStr(jahr) + ' and taufjahr<=' + IntToStr(jahr);
-end;
 
 function ChartAFlat(I: Integer): Integer;
 begin

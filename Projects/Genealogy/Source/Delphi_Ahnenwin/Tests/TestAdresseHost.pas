@@ -34,7 +34,7 @@ implementation
 uses
   SysUtils, Classes, Windows, Messages, Controls, DBCtrls, ExtCtrls, Forms,
   AHNAdresse, AHNAdresseVM, AHNDatenmodul, AHNHauptfenster, AHNOrtVorschlaege,
-  AHNQuelleBearbeiten, AHNQuellenliste, AHNGlobals, AHNPersonenEntwurfVM,
+  AHNQuelleBearbeiten, AHNQuellenliste, AHNGlobals, AHNPersonenNummern, AHNPersonenEntwurfVM,
   AHNOrtEingabe;
 
 type

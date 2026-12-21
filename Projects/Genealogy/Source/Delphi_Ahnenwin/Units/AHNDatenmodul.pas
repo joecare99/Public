@@ -1190,7 +1190,7 @@ var
 
 implementation
 
-uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
+uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
   AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,

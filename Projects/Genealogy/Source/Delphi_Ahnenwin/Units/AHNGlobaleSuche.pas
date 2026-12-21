@@ -118,7 +118,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster,
+  AHNGlobals, AHNHelpers, AHNDruckvorschau, AHNDatenmodul, AHNGedcomSchreiben, AHNHauptfenster,
   StrUtils, Windows;
 
 procedure sub_00545A0C(AIn: AnsiString; var AOut: AnsiString);

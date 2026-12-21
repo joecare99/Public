@@ -71,7 +71,7 @@ var
 implementation
 
 uses
-  AHNHelpers, AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten,
+  AHNHelpers, AHNPersonenNummern, AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten,
   AHNOSBKopie, AHNGedcomEheKopie,
   AHNGedcomPhase3EheKopie, AHNGedcomTextRecordKopie,
   AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,

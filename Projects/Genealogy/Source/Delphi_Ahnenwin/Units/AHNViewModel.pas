@@ -11,7 +11,7 @@ unit AHNViewModel;
 interface
 
 uses
-  SysUtils, Classes, AHNGlobals, AHNHelpers;
+  SysUtils, Classes, AHNHelpers;
 
 type
   TViewModelBase = class(TPersistent)

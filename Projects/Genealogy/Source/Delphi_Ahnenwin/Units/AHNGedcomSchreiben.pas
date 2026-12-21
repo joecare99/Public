@@ -40,7 +40,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNGedcomParameter, Dialogs;
+  AHNGlobals, AHNHelpers, AHNHauptfenster, AHNDatenmodul, AHNGedcomParameter, Dialogs;
 
 {$R ..\Forms\GedcomSchreiben.DFM}
 
