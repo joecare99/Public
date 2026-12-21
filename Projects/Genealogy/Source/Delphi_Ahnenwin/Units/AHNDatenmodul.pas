@@ -918,6 +918,8 @@ type
     procedure BereiteFamilienblattQuellenVor;
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
+    function LeseOFBVerweis(ANummer: Integer; var AAlterIndex: AnsiString;
+      out AVerweis: Integer): Boolean;
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
@@ -7140,6 +7142,18 @@ begin
   APerson.Vornamen := tblPersonen7Vornamen.AsString;
   APerson.Name := tblPersonen7Name.AsString;
   Result := True;
+end;
+
+function TDataModule2.LeseOFBVerweis(ANummer: Integer;
+  var AAlterIndex: AnsiString; out AVerweis: Integer): Boolean;
+begin
+  AAlterIndex := tblOFBArbeit.IndexName;
+  tblOFBArbeit.IndexName := IEOFBPersonenindex;
+  tblOFBArbeit.First;
+  Result := tblOFBArbeit.FindKey([StrToInt(Zahl6(ANummer))]);
+  if Result then
+    AVerweis := tblOFBArbeitNm.AsInteger;
+  tblOFBArbeit.IndexName := AAlterIndex;
 end;
 
 function TDataModule2.LeseOFBOrt(const AOrt: AnsiString;

@@ -26,6 +26,8 @@ implementation
 procedure TSmokeTests.TestDataModule;
 var
   dm: TDataModule2;
+  AlterIndex: AnsiString;
+  Verweis: Integer;
 begin
   SetCurrentDir(DatenVerzeichnisSetzen);
   Session.NetFileDir := DatenVerzeichnis;
@@ -46,10 +48,18 @@ begin
     dm.tblOFBArbeit.Append;
     dm.tblOFBArbeitProb.AsString := '42';
     dm.tblOFBArbeitNam.AsString := 'Test';
+    dm.tblOFBArbeitNm.AsInteger := 17;
     dm.tblOFBArbeit.Post;
     dm.tblOFBArbeit.IndexName := 'Pro';
     Check(dm.tblOFBArbeit.FindKey(['42']), 'OFB-Arbeitsdaten sind indizierbar');
     CheckEquals('Test', dm.tblOFBArbeitNam.AsString);
+    dm.tblOFBArbeit.IndexName := 'na';
+    Check(dm.LeseOFBVerweis(1000042, AlterIndex, Verweis));
+    CheckEquals('na', string(AlterIndex));
+    CheckEquals('na', dm.tblOFBArbeit.IndexName);
+    CheckEquals(17, Verweis);
+    Check(not dm.LeseOFBVerweis(41, AlterIndex, Verweis));
+    CheckEquals('na', dm.tblOFBArbeit.IndexName);
     dm.tblGedcomReferenzen.FileName := '';
     dm.tblGedcomReferenzen.CreateDataSet;
     dm.tblGedcomReferenzen.Append;

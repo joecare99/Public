@@ -1731,7 +1731,7 @@ end;
 procedure TForm3.illki(ALine: AnsiString; ANr: Integer;
   var AErgebnis: AnsiString);
 var
-  i, nummer, k, lfbMarke: Integer;
+  i, nummer, k, Verweis: Integer;
   text1, text2: AnsiString;
 begin
   { 00584350: Builds a "Lebenslinien"-like catalog entry for the person
@@ -1779,22 +1779,10 @@ begin
         gStrWert162.Add(DataModule2.tblPersonenName.AsString + text2);
       end;
     end;
-    lfbMarke := 0;
-    gStrWert3 := DataModule2.tblOFBArbeit.IndexName;
-    DataModule2.tblOFBArbeit.IndexName := 'Pro';
-    DataModule2.tblOFBArbeit.First;
-    text2 := Zahl6(DataModule2.tblPersonenNummer.AsInteger);
-    k := StrToInt(text2);                                        {0058462A}
-    if DataModule2.tblOFBArbeit.FindKey([k]) then
+    if DataModule2.LeseOFBVerweis(DataModule2.tblPersonenNummer.AsInteger,
+      gStrWert3, Verweis) then
     begin
-      AErgebnis := AErgebnis + ' [' +
-        IntToStr(DataModule2.tblOFBArbeitNm.AsInteger) + ']';
-      lfbMarke := 1;
-    end;
-    DataModule2.tblOFBArbeit.IndexName := gStrWert3;
-    //v1A0 GotoBookmark - Stub, Original restaurierte das Bookmarkhandle
-    if lfbMarke <> 0 then
-    begin
+      AErgebnis := AErgebnis + ' [' + IntToStr(Verweis) + ']';
       Inc(i);
       Continue;                                              {00584DDA}
     end;
