@@ -1204,7 +1204,7 @@ begin
   if Pos('heschl', tblEhenVerbind.AsString) > 0 then
   begin
     tblEhen.Edit;
-    tblEhenVerbind.AsString := 'Eheschliessung';
+    tblEhenVerbind.AsString := DSEheVerbindungEheschliessung;
     tblEhen.Post;
   end;
   if Pos('dere Bez', tblEhenVerbind.AsString) > 0 then
@@ -1560,12 +1560,12 @@ begin
         Ehen.Append;
         Ehen.FieldByName('Nummer').AsInteger := Bezug;
         Ehen.FieldByName('Epnum').AsInteger := ANummer;
-        Ehen.FieldByName('Verbind').AsString := 'Eheschliessung';
+        Ehen.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung;
         Ehen.Post;
         Ehen.Append;
         Ehen.FieldByName('Nummer').AsInteger := ANummer;
         Ehen.FieldByName('Epnum').AsInteger := Bezug;
-        Ehen.FieldByName('Verbind').AsString := 'Eheschliessung';
+        Ehen.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung;
         Ehen.Post;
         Datenbank.Commit;
       except
@@ -3546,7 +3546,7 @@ begin
   tblEhen2.Append;
   tblEhen2Nummer.AsInteger := APerson;
   tblEhen2Epnum.AsInteger := APartner;
-  tblEhen2Verbind.AsString := 'Eheschliessung';
+  tblEhen2Verbind.AsString := DSEheVerbindungEheschliessung;
   tblEhen2Hqu.AsString := '';
   tblEhen2Saqu.AsString := '';
   tblEhen2Schqu.AsString := '';
@@ -3554,7 +3554,7 @@ begin
   tblEhen2.Append;
   tblEhen2Nummer.AsInteger := APartner;
   tblEhen2Epnum.AsInteger := APerson;
-  tblEhen2Verbind.AsString := 'Eheschliessung';
+  tblEhen2Verbind.AsString := DSEheVerbindungEheschliessung;
   tblEhen2Hqu.AsString := '';
   tblEhen2Saqu.AsString := '';
   tblEhen2Schqu.AsString := '';

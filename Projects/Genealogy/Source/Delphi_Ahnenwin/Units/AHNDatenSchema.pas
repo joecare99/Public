@@ -3,6 +3,8 @@ unit AHNDatenSchema;
 interface
 
 const
+  DSEheVerbindungEheschliessung = 'Eheschliessung';
+
   DSIndexNummer = 'num';
   DSIndexVater = 'vat';
   DSIndexMutter = 'mut';

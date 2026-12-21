@@ -84,6 +84,8 @@ type
 
 implementation
 
+uses AHNDatenSchema;
+
 constructor TNeuePersonAuftrag.Create;
 begin
   inherited Create;
@@ -187,13 +189,13 @@ begin
         aenderung.Art := paaPartnerverbindung;
         aenderung.PersonNummer := AktuellePersonNummer;
         aenderung.PartnerNummer := ANeuePersonNummer;
-        aenderung.Verbindungsart := 'Eheschliessung';
+        aenderung.Verbindungsart := DSEheVerbindungEheschliessung;
         aenderung.Elternfeld := pefVater;
         aenderung.Wert := 0;
         Result[0] := aenderung;
         aenderung.PersonNummer := ANeuePersonNummer;
         aenderung.PartnerNummer := AktuellePersonNummer;
-        aenderung.Verbindungsart := 'Eheschliessung';
+        aenderung.Verbindungsart := DSEheVerbindungEheschliessung;
         Result[1] := aenderung;
       end;
     npbKind:
