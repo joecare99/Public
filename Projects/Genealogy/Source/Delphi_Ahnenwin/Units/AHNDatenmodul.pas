@@ -987,6 +987,8 @@ type
     procedure SchreibeVorfahrenpersonenkopf(const ADaten: TVorfahrenPersonenKopf;
       const AAnzeige: TVorfahrenPersonenAnzeige; ASortierteNamen: TStrings);
     procedure SchreibeVorfahrenDoppelzeile(ANummer: Integer);
+    function LeseVorfahrenLebensdaten: TVorfahrenLebensdaten;
+    procedure SchliesseVorfahrenpersonAb(const AText: string);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2944,6 +2946,36 @@ begin
   Result.ID := tblPersonen7IDNR.AsString;
   Result.Geburtsjahr := tblPersonen7Gebjahr.AsString;
   Result.Sterbejahr := tblPersonen7Stjahr.AsString;
+end;
+
+function TDataModule2.LeseVorfahrenLebensdaten: TVorfahrenLebensdaten;
+begin
+  Result.Gebtag := tblPersonen7Gebtag.AsString;
+  Result.Gebmonat := tblPersonen7Gebmonat.AsString;
+  Result.Gebjahr := tblPersonen7Gebjahr.AsString;
+  Result.Gebort := tblPersonen7Gebort.AsString;
+  Result.Tauftag := tblPersonen7Tauftag.AsString;
+  Result.Taufmonat := tblPersonen7Taufmonat.AsString;
+  Result.Taufjahr := tblPersonen7Taufjahr.AsString;
+  Result.Taufort := tblPersonen7Taufort.AsString;
+  Result.Sttag := tblPersonen7Sttag.AsString;
+  Result.Stmonat := tblPersonen7Stmonat.AsString;
+  Result.Stjahr := tblPersonen7Stjahr.AsString;
+  Result.Stort := tblPersonen7Stort.AsString;
+  Result.Quellet := tblPersonen7Quellet.AsString;
+  Result.Begtag := tblPersonen7Begtag.AsString;
+  Result.Begmonat := tblPersonen7Begmonat.AsString;
+  Result.Begjahr := tblPersonen7Begjahr.AsString;
+  Result.Begort := tblPersonen7Begort.AsString;
+  Result.Quelleb := tblPersonen7Quelleb.AsString;
+  Result.Lebensort := tblPersonen7Lebensort.AsString;
+  Result.Quelleg := tblPersonen7Quelleg.AsString;
+end;
+
+procedure TDataModule2.SchliesseVorfahrenpersonAb(const AText: string);
+begin
+  tblAusgabeZeilenZeile.AsString := AText;
+  tblAusgabeZeilen.Post;
 end;
 
 procedure TDataModule2.SchreibeVorfahrenpersonenkopf(

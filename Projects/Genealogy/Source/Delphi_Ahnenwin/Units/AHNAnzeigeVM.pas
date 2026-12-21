@@ -92,6 +92,9 @@ function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
   var ANummerText, ADatumText: string): string;
 function VorfahrenPersonenkopf(const ADaten: TVorfahrenPersonenKopf;
   const AOptionen: TVorfahrenPersonenOptionen): TVorfahrenPersonenAnzeige;
+function VorfahrenLebenszeilen(const ADaten: TVorfahrenLebensdaten;
+  const AText: string; AMitQuellen: Boolean; var ANummerText,
+  ADatumText: string): string;
 
 implementation
 
@@ -381,6 +384,42 @@ begin
     ADaten.Sterbejahr + ')';
 end;
 
+
+function VorfahrenLebenszeilen(const ADaten: TVorfahrenLebensdaten;
+  const AText: string; AMitQuellen: Boolean; var ANummerText,
+  ADatumText: string): string;
+
+  procedure Ereignis(const AMarker, ATag, AMonat, AJahr, AOrt: string);
+  begin
+    ANummerText := ATag + '.' + AMonat + '.' + AJahr;
+    ADatumText := DatumNormalisiertUnit1(ANummerText);
+    Result := Result + #13#10 + AMarker + ' ' + ADatumText + ' ' + AOrt;
+  end;
+
+begin
+  Result := AText;
+  if (Trim(ADaten.Gebjahr) <> '') or (Trim(ADaten.Gebort) <> '') then
+    Ereignis('*', ADaten.Gebtag, ADaten.Gebmonat, ADaten.Gebjahr, ADaten.Gebort);
+  if (Trim(ADaten.Taufjahr) <> '') or (Trim(ADaten.Taufort) <> '') then
+    Ereignis('~', ADaten.Tauftag, ADaten.Taufmonat, ADaten.Taufjahr, ADaten.Taufort);
+  if (Trim(ADaten.Stjahr) <> '') or (Trim(ADaten.Stort) <> '') then
+  begin
+    Ereignis('+', ADaten.Sttag, ADaten.Stmonat, ADaten.Stjahr, ADaten.Stort);
+    if AMitQuellen then
+      Result := Result + ' [Qu.: ' + ADaten.Quellet + ']';
+  end;
+  if (Trim(ADaten.Begjahr) <> '') or (Trim(ADaten.Begort) <> '') then
+  begin
+    Ereignis('#', ADaten.Begtag, ADaten.Begmonat, ADaten.Begjahr, ADaten.Begort);
+    if AMitQuellen then
+      Result := Result + ' [Qu.: ' + ADaten.Quelleb + ']';
+  end;
+  if Trim(ADaten.Lebensort) <> '' then
+    Result := Result + #13#10 + 'lebt(e) in ' + ADaten.Lebensort +
+      ' [Qu.: ' + ADaten.Quelleg + ']';
+  if Trim(ADaten.Quelleg) <> '' then
+    Result := Result + #13#10 + 'Quelle: ' + ADaten.Quelleg;
+end;
 
 class function TAnzeigeViewModel.VorfahrenUntertitel(const AName, AVornamen: string;
   const ADaten: TVorfahrentitelDaten; AMitReligion: Boolean): string;

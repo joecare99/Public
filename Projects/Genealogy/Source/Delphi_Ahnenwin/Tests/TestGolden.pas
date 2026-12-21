@@ -2303,6 +2303,7 @@ var
   personKopf: TVorfahrenPersonenKopf;
   personOptionen: TVorfahrenPersonenOptionen;
   personAnzeige: TVorfahrenPersonenAnzeige;
+  lebensdaten: TVorfahrenLebensdaten;
   arbeitsnamen, manifestNachher, vorschauTest: TStringList;
   backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet,
     textTest: string;
@@ -3240,7 +3241,13 @@ begin
         CheckEquals('AhnenTest0 Person', DataModule2.tblAusgabeZeilenZeile.AsString);
         CheckEquals('AhnenTest0', DataModule2.tblAusgabeZeilenNm3.AsString);
         CheckEquals(personAnzeige.Sortierzeile, vorschauTest[0]);
-        DataModule2.tblAusgabeZeilen.Post;
+        lebensdaten := DataModule2.LeseVorfahrenLebensdaten;
+        CheckEquals(DataModule2.tblPersonen7Gebjahr.AsString, lebensdaten.Gebjahr);
+        CheckEquals(DataModule2.tblPersonen7Stort.AsString, lebensdaten.Stort);
+        CheckEquals(DataModule2.tblPersonen7Quelleg.AsString, lebensdaten.Quelleg);
+        DataModule2.SchliesseVorfahrenpersonAb('Lebensdaten');
+        Check(DataModule2.tblAusgabeZeilen.State = dsBrowse);
+        CheckEquals('Lebensdaten', DataModule2.tblAusgabeZeilenZeile.AsString);
         DataModule2.SchreibeVorfahrenDoppelzeile(42);
         CheckEquals('s.Nr. 42', DataModule2.tblAusgabeZeilenNm.AsString);
         CheckEquals('s.Nr. 42', DataModule2.tblAusgabeZeilenZeile.AsString);

@@ -30,6 +30,13 @@ type
   TVorfahrenPersonenAnzeige = record
     Kek, Name, Text, Sortierzeile, Untertitel, LetzterTextpuffer: string;
   end;
+  TVorfahrenLebensdaten = record
+    Gebtag, Gebmonat, Gebjahr, Gebort: string;
+    Tauftag, Taufmonat, Taufjahr, Taufort: string;
+    Sttag, Stmonat, Stjahr, Stort, Quellet: string;
+    Begtag, Begmonat, Begjahr, Begort, Quelleb: string;
+    Lebensort, Quelleg: string;
+  end;
   TVorfahrenAlphabetZeile = record
     Name, Geburtszusatz, Sterbezusatz, Geburtsjahr, Sterbejahr: string;
     LetzterDatumstext, LetztesDatum: string;

@@ -46,6 +46,7 @@ type
     procedure TestVorfahrenVorschauzeile;
     procedure TestVorfahrenEhezeile;
     procedure TestVorfahrenPersonenkopf;
+    procedure TestVorfahrenLebenszeilen;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -178,6 +179,36 @@ begin
   Anzeige := AHNAnzeigeVM.VorfahrenPersonenkopf(Daten, Optionen);
   CheckEquals('Muster Anna', Anzeige.Text);
   CheckEquals('10', Anzeige.LetzterTextpuffer);
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenLebenszeilen;
+var
+  Daten: TVorfahrenLebensdaten;
+  Nummer, Datum, Zeile: string;
+begin
+  Nummer := 'alt'; Datum := 'alt';
+  Daten.Lebensort := 'Dorf';
+  Daten.Quelleg := 'G';
+  Zeile := AHNAnzeigeVM.VorfahrenLebenszeilen(Daten, 'Person', False, Nummer, Datum);
+  CheckEquals('Person' + #13#10 + 'lebt(e) in Dorf [Qu.: G]' +
+    #13#10 + 'Quelle: G', Zeile);
+  CheckEquals('alt', Nummer);
+  CheckEquals('alt', Datum);
+  Daten.Gebtag := '1'; Daten.Gebmonat := '2'; Daten.Gebjahr := '1900';
+  Daten.Gebort := 'A';
+  Daten.Taufort := 'B';
+  Daten.Stjahr := '1980'; Daten.Stort := 'C'; Daten.Quellet := 'T';
+  Daten.Begjahr := '1981'; Daten.Begort := 'D'; Daten.Quelleb := 'B';
+  Zeile := AHNAnzeigeVM.VorfahrenLebenszeilen(Daten, 'Person', True, Nummer, Datum);
+  CheckEquals('Person' + #13#10 + '* 1.2.1900 A' + #13#10 + '~  B' +
+    #13#10 + '+ ..1980 C [Qu.: T]' + #13#10 + '# ..1981 D [Qu.: B]' +
+    #13#10 + 'lebt(e) in Dorf [Qu.: G]' + #13#10 + 'Quelle: G', Zeile);
+  CheckEquals('..1981', Nummer);
+  CheckEquals('..1981', Datum);
+  Zeile := AHNAnzeigeVM.VorfahrenLebenszeilen(Daten, '', False, Nummer, Datum);
+  Check(Pos('[Qu.: T]', Zeile) = 0);
+  Check(Pos('[Qu.: B]', Zeile) = 0);
+  Check(Pos('[Qu.: G]', Zeile) > 0);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenEhezeile;

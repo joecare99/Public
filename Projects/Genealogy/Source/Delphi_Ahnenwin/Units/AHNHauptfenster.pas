@@ -3537,69 +3537,10 @@ begin
               letzteQuelle := DataModule2.tblPersonen7Quelleg.AsString;
             end;
             DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
-            //0060A5EF-0060A7FE: Geburtszeile '* TT.MM.JJJJ Ort',
-            //gefolgt von Taufzeile '~ TT.MM.JJJJ Ort' wenn
-            //Taufjahr oder Taufort vorhanden.
-            if (Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '') or
-               (Trim(DataModule2.tblPersonen7Gebort.AsString) <> '') then
-            begin
-              nummerText := DataModule2.tblPersonen7Gebtag.AsString + '.' +
-                DataModule2.tblPersonen7Gebmonat.AsString + '.' +
-                DataModule2.tblPersonen7Gebjahr.AsString;
-              datumNormalisieren(nummerText, datumText);
-              zeilenText := zeilenText + #13 + #10 + '* ' + datumText + ' ' +
-                DataModule2.tblPersonen7Gebort.AsString;
-            end;
-            if (Trim(DataModule2.tblPersonen7Taufjahr.AsString) <> '') or
-               (Trim(DataModule2.tblPersonen7Taufort.AsString) <> '') then
-            begin
-              nummerText := DataModule2.tblPersonen7Tauftag.AsString + '.' +
-                DataModule2.tblPersonen7Taufmonat.AsString + '.' +
-                DataModule2.tblPersonen7Taufjahr.AsString;
-              datumNormalisieren(nummerText, datumText);
-              zeilenText := zeilenText + #13 + #10 + '~ ' + datumText + ' ' +
-                DataModule2.tblPersonen7Taufort.AsString;
-            end;
-            //0060A934-0060B1D5: Sterbezeile '+ TT.MM.JJJJ Ort',
-            //Bestattungszeile '# TT.MM.JJJJ Ort' und
-            //'lebt(e) in ' aus Lebensort (988); Quellen in
-            //'[Qu.: ...]' (0060B12A).
-            if (Trim(DataModule2.tblPersonen7Stjahr.AsString) <> '') or
-               (Trim(DataModule2.tblPersonen7Stort.AsString) <> '') then
-            begin
-              nummerText := DataModule2.tblPersonen7Sttag.AsString + '.' +
-                DataModule2.tblPersonen7Stmonat.AsString + '.' +
-                DataModule2.tblPersonen7Stjahr.AsString;
-              datumNormalisieren(nummerText, datumText);
-              zeilenText := zeilenText + #13 + #10 + '+ ' + datumText + ' ' +
-                DataModule2.tblPersonen7Stort.AsString;
-              if Form19.chkLebensorte.Checked then
-                zeilenText := zeilenText + ' [Qu.: ' +
-                  DataModule2.tblPersonen7Quellet.AsString + ']';
-            end;
-            if (Trim(DataModule2.tblPersonen7Begjahr.AsString) <> '') or
-               (Trim(DataModule2.tblPersonen7Begort.AsString) <> '') then
-            begin
-              nummerText := DataModule2.tblPersonen7Begtag.AsString + '.' +
-                DataModule2.tblPersonen7Begmonat.AsString + '.' +
-                DataModule2.tblPersonen7Begjahr.AsString;
-              datumNormalisieren(nummerText, datumText);
-              zeilenText := zeilenText + #13 + #10 + '# ' + datumText + ' ' +
-                DataModule2.tblPersonen7Begort.AsString;
-              if Form19.chkLebensorte.Checked then
-                zeilenText := zeilenText + ' [Qu.: ' +
-                  DataModule2.tblPersonen7Quelleb.AsString + ']';
-            end;
-            if Trim(DataModule2.tblPersonen7Lebensort.AsString) <> '' then
-              zeilenText := zeilenText + #13 + #10 + 'lebt(e) in ' +
-                DataModule2.tblPersonen7Lebensort.AsString +
-                ' [Qu.: ' + DataModule2.tblPersonen7Quelleg.AsString + ']';
-            //0060B534-0060B5A2: Quellenzeile aus Quelleg (9B0).
-            if Trim(DataModule2.tblPersonen7Quelleg.AsString) <> '' then
-              zeilenText := zeilenText + #13 + #10 + 'Quelle: ' +
-                DataModule2.tblPersonen7Quelleg.AsString;
-            DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
-            DataModule2.tblAusgabeZeilen.Post;                      //0060B5A2
+            zeilenText := AHNAnzeigeVM.VorfahrenLebenszeilen(
+              DataModule2.LeseVorfahrenLebensdaten, zeilenText,
+              Form19.chkLebensorte.Checked, nummerText, datumText);
+            DataModule2.SchliesseVorfahrenpersonAb(zeilenText);
           end;
         //0060B64E-0060B68D: Zeilenzaehler erhoehen und naechster Satz.
         Inc(vaterAnzahl);                                   //[ebp-1C] (Zeilenzaehler)
