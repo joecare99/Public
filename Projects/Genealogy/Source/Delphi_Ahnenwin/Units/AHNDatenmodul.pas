@@ -944,6 +944,9 @@ type
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean; var AHoechsteNummer: Integer);
+    function ErzeugeVorfahrenlauf(AStartnummer, ABasis, AGrenze: Integer;
+      out AGenerationen, APersonen: Integer): Boolean;
+    procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
     procedure VerwirfAdoptionsaenderung;
@@ -2437,6 +2440,92 @@ begin
   BereiteAdoptionenVor;
   Result := tblAdoptionen.FindKey([ANummer]);
   if Result then tblAdoptionen.Delete;
+end;
+
+function TDataModule2.ErzeugeVorfahrenlauf(AStartnummer, ABasis, AGrenze: Integer;
+  out AGenerationen, APersonen: Integer): Boolean;
+var
+  Modell: TVorfahrenlaufModel;
+  Zeile, Lauf, Generation: Integer;
+  Kek: Extended;
+
+  procedure SchreibeVorfahre(ANummer: Integer; AKek: Extended);
+  begin
+    tblVorfahren.Append;
+    tblVorfahrenPp.AsInteger := Zeile;
+    tblVorfahrenLfdn.AsInteger := Zeile;
+    tblVorfahrenNummer.AsInteger := ANummer;
+    tblVorfahrenKek.AsFloat := AKek;
+    tblVorfahren.Post;
+  end;
+begin
+  AGenerationen := 0;
+  APersonen := 0;
+  tblVorfahren.Open;
+  tblVorfahren.Close;
+  tblVorfahren.EmptyTable;
+  tblVorfahren.Open;
+  tblVorfahren.IndexName := '';
+  tblPersonen7.Open;
+  tblPersonen7.IndexName := '';
+  tblEhen4.Open;
+  tblEhen4.IndexName := 'num';
+  Result := tblPersonen7.FindKey([AStartnummer]);
+  if not Result then Exit;
+  Modell := TVorfahrenlaufModel.Create(ABasis, AGrenze,
+    tblPersonen7Nummer.AsInteger);
+  try
+    Zeile := 1;
+    SchreibeVorfahre(tblPersonen7Nummer.AsInteger, ABasis);
+    Lauf := 1;
+    Inc(Zeile);
+    while tblVorfahren.FindKey([Lauf]) do
+    begin
+      tblPersonen7.FindKey([tblVorfahrenNummer.AsInteger]);
+      Kek := tblVorfahrenKek.AsFloat * 2;
+      if not Modell.InnerhalbGrenze(Kek) then Break;
+      if tblPersonen7Vater.AsInteger > 0 then
+      begin
+        SchreibeVorfahre(tblPersonen7Vater.AsInteger, Kek);
+        Modell.MerkeElternteil(tblPersonen7Vater.AsInteger);
+        Inc(Zeile);
+      end;
+      if not Modell.InnerhalbGrenze(Kek) then Break;
+      Kek := Kek + 1;
+      if tblPersonen7Mutter.AsInteger > 0 then
+      begin
+        SchreibeVorfahre(tblPersonen7Mutter.AsInteger, Kek);
+        Modell.MerkeElternteil(tblPersonen7Mutter.AsInteger);
+        Inc(Zeile);
+      end;
+      if not Modell.Weiter(Kek) then Break;
+      Inc(Lauf);
+    end;
+    tblVorfahren.First;
+    while not tblVorfahren.Eof do
+    begin
+      Generation := Modell.Generation(tblVorfahrenKek.AsFloat);
+      if Generation > AGenerationen then AGenerationen := Generation;
+      tblVorfahren.Next;
+    end;
+    APersonen := Modell.PersonenAnzahl;
+  finally
+    Modell.Free;
+  end;
+end;
+
+procedure TDataModule2.BereiteVorfahrenausgabeVor;
+begin
+  tblPersonen7.IndexName := '';
+  tblAusgabeZeilen.Open;
+  tblAusgabeZeilen.Close;
+  tblAusgabeZeilen.EmptyTable;
+  tblAusgabeZeilen.Open;
+  tblAlphabetListe.Open;
+  tblAlphabetListe.Close;
+  tblAlphabetListe.EmptyTable;
+  tblAlphabetListe.Open;
+  tblVorfahren.First;
 end;
 
 procedure TDataModule2.SpeicherePersonenort(AFeld: TField; const AOrt: string;

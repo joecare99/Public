@@ -65,6 +65,18 @@ type
     property Maenner: string read FMaenner;
     property Frauen: string read FFrauen;
   end;
+  TVorfahrenlaufModel = class
+  private
+    FBasis, FGrenze, FElternAnzahl, FZaehler: Integer;
+    FNummern: string;
+  public
+    constructor Create(ABasis, AGrenze, AStartnummer: Integer);
+    procedure MerkeElternteil(ANummer: Integer);
+    function InnerhalbGrenze(AKek: Extended): Boolean;
+    function Weiter(AKek: Extended): Boolean;
+    function Generation(AKek: Extended): Integer;
+    function PersonenAnzahl: Integer;
+  end;
   TFamilienNummerierung = class
   private
     FGruppe, FAnzahl: Integer;
@@ -373,6 +385,59 @@ begin
   Result := AGeburtsjahr;
   if ATaufjahr > AGeburtsjahr then
     Result := ATaufjahr;
+end;
+
+constructor TVorfahrenlaufModel.Create(ABasis, AGrenze, AStartnummer: Integer);
+begin
+  inherited Create;
+  FBasis := ABasis;
+  FGrenze := AGrenze;
+  FNummern := AHNHelpers.Zahl6(AStartnummer) + '*';
+end;
+
+procedure TVorfahrenlaufModel.MerkeElternteil(ANummer: Integer);
+var
+  Nummer: string;
+begin
+  Nummer := AHNHelpers.Zahl6(ANummer) + '*';
+  if Pos(Nummer, FNummern) = 0 then FNummern := FNummern + Nummer;
+  Inc(FElternAnzahl);
+end;
+
+function TVorfahrenlaufModel.InnerhalbGrenze(AKek: Extended): Boolean;
+begin
+  Result := Exp(FGrenze * Ln(2)) > Round(AKek / FBasis);
+end;
+
+function TVorfahrenlaufModel.Weiter(AKek: Extended): Boolean;
+begin
+  Result := True;
+  if Exp(FZaehler * Ln(2)) < Round(AKek / FBasis) then Exit;
+  if FElternAnzahl <> 0 then
+  begin
+    Inc(FZaehler);
+    FElternAnzahl := 0;
+  end
+  else
+    Result := False;
+end;
+
+function TVorfahrenlaufModel.Generation(AKek: Extended): Integer;
+var
+  Grenze: Extended;
+begin
+  Result := 0;
+  Grenze := FBasis * 2.0;
+  while AKek >= Grenze do
+  begin
+    Inc(Result);
+    Grenze := Grenze * 2;
+  end;
+end;
+
+function TVorfahrenlaufModel.PersonenAnzahl: Integer;
+begin
+  Result := Round(Length(FNummern) / 7);
 end;
 
 procedure TElterngeschwisterModel.FuegeHinzu(ANummer, AAusgeschlossen: Integer;

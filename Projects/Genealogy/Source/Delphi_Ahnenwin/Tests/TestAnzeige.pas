@@ -35,6 +35,7 @@ type
     procedure TestKindSammlungUndAnzeige;
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestElterngeschwisterSammlung;
+    procedure TestVorfahrenlauf;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -126,6 +127,29 @@ begin
     CheckEquals('', TFamilienNummerierung.Indexjahr('', ''));
   finally
     Nummerierung.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenlauf;
+var
+  Lauf: TVorfahrenlaufModel;
+begin
+  Lauf := TVorfahrenlaufModel.Create(10, 3, 5);
+  try
+    Check(Lauf.InnerhalbGrenze(40));
+    CheckFalse(Lauf.InnerhalbGrenze(80));
+    CheckEquals(0, Lauf.Generation(19));
+    CheckEquals(1, Lauf.Generation(20));
+    CheckEquals(3, Lauf.Generation(80));
+    Lauf.MerkeElternteil(12);
+    Lauf.MerkeElternteil(12);
+    Lauf.MerkeElternteil(1000012);
+    CheckEquals(2, Lauf.PersonenAnzahl, 'sechsstellige Nummern bleiben dedupliziert');
+    Check(Lauf.Weiter(20));
+    Check(Lauf.Weiter(10));
+    CheckFalse(Lauf.Weiter(10));
+  finally
+    Lauf.Free;
   end;
 end;
 
