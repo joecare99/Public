@@ -165,6 +165,8 @@ Das Loeschen einer Person, ihrer Eheverweise und Elternbezuege sowie die
 Nummernreserve liegen im Datenmodul; die Bestaetigung bleibt im Formular.
 Beim Starten des Bearbeitungsmodus und beim Programmende verantwortet das
 Datenmodul die BDE-Edit-, Post- und Close-Operationen.
+Personen-, Eltern-, Familien- und Geschwisterspruenge positioniert das
+Datenmodul; Seitenauswahl und Aktualisierung bleiben im Formular.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

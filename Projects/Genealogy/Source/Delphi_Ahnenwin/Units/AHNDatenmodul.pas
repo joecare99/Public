@@ -853,6 +853,7 @@ type
     procedure OeffneEhenNachOSImport;
     function SucheHausnamen(const AName: string): Boolean;
     procedure PositionierePerson(ANummer: Integer);
+    function FindePerson(ANummer: Integer; ANummernindex: Boolean): Boolean;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3697,6 +3698,13 @@ end;
 procedure TDataModule2.PositionierePerson(ANummer: Integer);
 begin
   tblPersonen.FindKey([ANummer]);
+end;
+
+function TDataModule2.FindePerson(ANummer: Integer;
+  ANummernindex: Boolean): Boolean;
+begin
+  if ANummernindex then tblPersonen.IndexName := '';
+  Result := tblPersonen.FindKey([ANummer]);
 end;
 
 procedure TDataModule2.SetzeHausnamenfilter(const AName: string);

@@ -1596,6 +1596,10 @@ begin
       'Person nach Namen- und Ortspruefung');
     CheckEquals('NachTest1', DataModule2.tblPersonenName.AsString,
       'Personenname nach Namen- und Ortspruefung');
+    Check(DataModule2.FindePerson(Basis + 2, True), 'Personensprung gefunden');
+    CheckEquals(Basis + 2, DataModule2.tblPersonenNummer.AsInteger);
+    Check(not DataModule2.FindePerson(Basis + 999, True), 'Unbekannter Personensprung');
+    Check(DataModule2.FindePerson(Basis + 1, False), 'Sprung mit bestehendem Index');
     altExcelFilter := DataModule2.tblPersonen.Filter;
     excelGefiltert := DataModule2.tblPersonen.Filtered;
     alterPersonenfilter := DataModule2.tblPersonen6.Filter;

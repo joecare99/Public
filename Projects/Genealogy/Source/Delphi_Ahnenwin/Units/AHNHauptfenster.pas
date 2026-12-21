@@ -2895,23 +2895,24 @@ end;
 
 procedure TForm1.EinzelpersonenSprungOeffnen(ANummer: Integer);
 begin
-  if DataModule2.tblPersonen.FindKey([ANummer]) then
+  if DataModule2.FindePerson(ANummer, False) then
     anzeigen;
 end;
 
 procedure TForm1.ElternSprungOeffnen(ANummer: Integer);
 begin
-  DataModule2.tblPersonen.IndexName := '';
-  if DataModule2.tblPersonen.FindKey([ANummer]) then
+  if DataModule2.FindePerson(ANummer, True) then
     anzeigen;
 end;
 
 procedure TForm1.FamilienSprungOeffnen(ANummer: Integer);
+var
+  Bezug: TPersonenBezug;
 begin
-  DataModule2.tblPersonen.IndexName := '';
-  if DataModule2.tblPersonen.FindKey([ANummer]) then
+  if DataModule2.FindePerson(ANummer, True) then
   begin
-    gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;
+    Bezug := DataModule2.LesePersonenbezug;
+    gIntWert18 := Bezug.Nummer;
     anzeigen;
   end;
 end;
@@ -3841,8 +3842,7 @@ end;
 
 procedure TForm1.GeschwisterAuswaehlen(ANummer: Integer);
 begin
-  DataModule2.tblPersonen.IndexName := '';
-  if DataModule2.tblPersonen.FindKey([ANummer]) then
+  if DataModule2.FindePerson(ANummer, True) then
   begin
     pagWert1.ActivePage := tabBearbeiten;
     anzeigen;
