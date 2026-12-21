@@ -85,7 +85,7 @@ uses
   AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
-  AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNImportExportUIStrings,
+  AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
   AHNOFBVorschauDaten;
 
 {$R ..\Forms\ImportExport.DFM}
@@ -3616,10 +3616,8 @@ begin
   except
     if Trim(edtNameOderNummer.Text) <> '' then
     begin
-      s := LowerCase(Copy(edtNameOderNummer.Text, 2, 30));
-      s := ucase(Copy(edtNameOderNummer.Text, 1, 1)) + s;
-      t := LowerCase(Copy(edtVornamen.Text, 2, 30));
-      t := ucase(Copy(edtVornamen.Text, 1, 1)) + t;
+      s := TAuswahlViewModel.Namensteil(edtNameOderNummer.Text);
+      t := TAuswahlViewModel.Namensteil(edtVornamen.Text);
       DataModule2.SucheAuswahlNamen('geba', s, t);
     end;
   end;

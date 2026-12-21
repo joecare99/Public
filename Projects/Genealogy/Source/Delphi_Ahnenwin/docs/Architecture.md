@@ -2059,6 +2059,7 @@ Dateifilter liegen in `AHNImportExportUIStrings`; die DFM-Texte bleiben
 eine separate Ressource. Texte und Dialogreihenfolge bleiben unveraendert.
 Die Nummern- und Namenssuche des Import-/Export-Auswahldialogs nutzt die
 vorhandenen Suchoperationen des Datenmoduls statt direkter Tabellenzugriffe.
+Die Aufbereitung der Namensbestandteile erfolgt im bestehenden Auswahl-VM.
 `AHNGedcomImportAblauf` besitzt Dokument und Modell und koordiniert das
 Einlesen und den BDE-Import; der Dialog behaelt die Entscheidung bei
 Zeichenverlust und die Anzeige des Protokolls.
