@@ -76,7 +76,7 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 
 implementation
 
-uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings,
+uses SysUtils, StrUtils, AHNHelpers, AHNZeichenHelfer, AHNImportExportFormatStrings,
   AHNGedcomExportModell;
 
 function SchreibeGedcomPaarEreigniskopf(var ADatei: TextFile;

@@ -64,7 +64,7 @@ procedure KopiereAhnenDOSImport(AQuelle, APersonen, AEhen: TDataSet;
 
 implementation
 
-uses Windows, SysUtils, AHNOSBKopie, AHNDatenSchema;
+uses Windows, SysUtils, AHNZeichenHelfer, AHNDatenSchema;
 
 procedure KopiereAhnenDOSQuelle(AQuelle, AZiel: TDataSet);
 begin

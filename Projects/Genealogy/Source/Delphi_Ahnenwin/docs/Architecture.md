@@ -39,6 +39,9 @@ Der gespeicherte Verbindungswert `Eheschliessung` ist als Datenwert
 ebenfalls zentralisiert; gleichlautende Oberflaechen- und Ausgabetexte bleiben
 davon getrennt. Das gilt auch fuer den gespeicherten Wert `andere Beziehung`,
 fuer den das Datenmodul keine Import-/Export-Formatstrings mehr benoetigt.
+Die historisch byteorientierte Grossschreibung `UCaseOSB` liegt in der
+unabhaengigen `AHNZeichenHelfer`-Unit. Das Datenmodul und andere Ausgaben
+muessen dafuer nicht den OSB-Import einbinden.
 Die bisher globalen Personennummern-Zaehler und die Ruecksprungnummer liegen
 in der unabhaengigen Basis-Unit `AHNPersonenNummern`. Das Datenmodul benoetigt
 dadurch `AHNGlobals` nicht mehr; der gemeinsame Zustand bleibt vorerst bestehen.

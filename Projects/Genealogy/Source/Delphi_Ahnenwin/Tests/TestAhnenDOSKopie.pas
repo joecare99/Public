@@ -6,7 +6,8 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten, AHNOSBKopie;
+  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten, AHNOSBKopie,
+  AHNZeichenHelfer;
 
 const
   Feldnamen: array[0..40] of string = (

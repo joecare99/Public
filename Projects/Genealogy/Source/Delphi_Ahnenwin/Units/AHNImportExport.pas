@@ -83,7 +83,7 @@ uses
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNOFBLebenslinienVM, AHNAdressenExport,
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
   AHNGedcomExportModell, AHNGedcomExportVertrag,
-  AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst;
+  AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst, AHNZeichenHelfer;
 
 {$R ..\Forms\ImportExport.DFM}
 

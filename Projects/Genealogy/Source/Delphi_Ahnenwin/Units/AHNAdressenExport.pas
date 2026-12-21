@@ -21,7 +21,7 @@ function AdressenExportZeile(const APerson: TAdressenExportPerson): AnsiString;
 
 implementation
 
-uses AHNOSBKopie, AHNImportExportFormatStrings;
+uses AHNZeichenHelfer, AHNImportExportFormatStrings;
 
 constructor TAdressenExportSchreiber.Create(var ADatei: TextFile);
 begin

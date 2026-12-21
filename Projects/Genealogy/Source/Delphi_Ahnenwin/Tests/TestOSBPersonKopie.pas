@@ -6,7 +6,7 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNOSBKopie, AHNAltImportDaten;
+  AHNOSBKopie, AHNAltImportDaten, AHNZeichenHelfer;
 
 type
   TOSBPersonKopieTests = class(TTestCase)

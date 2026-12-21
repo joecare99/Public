@@ -32,7 +32,6 @@ type
 
   TOSBImportFortschritt = procedure(AZaehler, AMaxNummer: Integer) of object;
 
-function UCaseOSB(const AText: AnsiString): AnsiString;
 function LeseOSBEhe(AQuelle: TDataSet; AIndex: Integer;
   out AEhe: TOSBEheDatensatz): Boolean;
 procedure VerarbeiteOSBEhe(var AEhe: TOSBEheDatensatz; AOffset: Integer);
@@ -51,7 +50,7 @@ procedure KopiereOSBImport(AQuelle, APersonen, AEhen: TDataSet;
 
 implementation
 
-uses SysUtils, AHNDatenSchema;
+uses SysUtils, AHNDatenSchema, AHNZeichenHelfer;
 
 procedure KopiereOSBImport(AQuelle, APersonen, AEhen: TDataSet;
   AKommentar: TStrings; AOffset, AMaxNummer: Integer;
@@ -69,26 +68,6 @@ begin
       KopiereOSBEhe(AQuelle, AEhen, I, AOffset);
     Inc(Zaehler);
     AQuelle.Next;
-  end;
-end;
-
-function UCaseOSB(const AText: AnsiString): AnsiString;
-var
-  i: Integer;
-  c: string;
-begin
-  Result := '';
-  for i := 1 to Length(AText) do
-  begin
-    c := Copy(AText, i, 1);
-    if c = Chr(228) then
-      Result := Result + Chr(196)
-    else if c = Chr(246) then
-      Result := Result + Chr(214)
-    else if c = Chr(252) then
-      Result := Result + Chr(220)
-    else
-      Result := Result + UpperCase(c);
   end;
 end;
 

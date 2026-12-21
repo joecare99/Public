@@ -1203,8 +1203,7 @@ implementation
 uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
   AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNGedcomFamilienModell,
-  AHNOSBKopie;
+  AHNGedcomFamilienModell, AHNZeichenHelfer;
 
 {$R ..\Forms\Datenmodul.DFM}
 
