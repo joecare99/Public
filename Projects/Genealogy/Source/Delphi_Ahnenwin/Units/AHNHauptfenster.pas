@@ -8958,19 +8958,6 @@ type
 function SHFileOperation(var lp: TSHFOStruct): Integer; stdcall;
   external 'shell32.dll' name 'SHFileOperationA';
 
-{ Original-Hilfsfunktion an der Adresse 005FCB74: Eine Dateiadresse und ein
-  bestehender Praefix werden in den zugehoerigen JPEG-Namen umgewandelt. }
-function sub_005FCB74(a, b: AnsiString): AnsiString;
-var
-  name_: AnsiString;
-  i: Integer;
-begin
-  name_ := ExtractFileName(a);
-  for i := 1 to 3 do
-    Delete(name_, 1, 1);
-  Result := b + name_ + 'jpg';
-end;
-
 procedure TForm1.bild_entf;
 var
   bildPfad, quellOrdner, t, dateiName, textPuffer: AnsiString;
@@ -9028,9 +9015,7 @@ end;
 
 procedure TForm1.bmpjpg1Click(Sender: TObject);
 var
-  bildPfad, fdatei, fName: AnsiString;
-  img: TImage;
-  jpg: TJPEGImage;
+  bildPfad, fdatei: AnsiString;
 begin
   //005FCC0C: Eine gewaehlte BMP-Datei nach JPEG konvertieren und im
   //Bilder-Ordner des Datenverzeichnisses ablegen.
@@ -9044,17 +9029,7 @@ begin
   if OpenPictureDialog1.Execute then
     fdatei := UpperCase(OpenPictureDialog1.FileName);
   if ExtractFileExt(fdatei) = '.BMP' then
-  begin
-    img := TImage.Create(Self);
-    img.Picture.LoadFromFile(fdatei);
-    jpg := TJPEGImage.Create;
-    jpg.CompressionQuality := 50;
-    jpg.Assign(img.Picture.Graphic);
-    fName := sub_005FCB74(fdatei, bildPfad);
-    jpg.SaveToFile(fName);
-    jpg.Free;
-    img.Free;
-  end;
+    TBildService.UebernehmeEinzelBmp(fdatei, bildPfad);
 end;
 
 procedure TForm1.inyTafelerstellen1Click(Sender: TObject);

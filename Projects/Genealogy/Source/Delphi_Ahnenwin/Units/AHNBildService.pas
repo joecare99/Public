@@ -31,6 +31,8 @@ type
   TBildArt = (baKeine, baJpg, baBmp);
 
   TBildService = class
+  private
+    class procedure KonvertiereBmp(const AQuelle, AZiel: string); static;
   public
     { gDatenPfad + 'bilder\' - B3.3: Datenpfad statt EXE-Ordner. }
     class function BildOrdner(const ADatenPfad: string): string; static;
@@ -54,18 +56,47 @@ type
     class procedure ListeDateien(const AOrdner, AMaske: string;
       ADaten: TStrings); static;
     class procedure UebernehmeBilder(const AQuellOrdner, AZielOrdner: string); static;
+    class procedure UebernehmeEinzelBmp(const ADatei, AZielOrdner: string); static;
   end;
 
 implementation
 
 uses Graphics, JPEG;
 
+class procedure TBildService.KonvertiereBmp(const AQuelle, AZiel: string);
+var
+  Bild: TPicture;
+  Jpg: TJPEGImage;
+begin
+  Bild := TPicture.Create;
+  try
+    Bild.LoadFromFile(AQuelle);
+    Jpg := TJPEGImage.Create;
+    try
+      Jpg.CompressionQuality := 50;
+      Jpg.Assign(Bild.Graphic);
+      Jpg.SaveToFile(AZiel);
+    finally
+      Jpg.Free;
+    end;
+  finally
+    Bild.Free;
+  end;
+end;
+
+class procedure TBildService.UebernehmeEinzelBmp(const ADatei, AZielOrdner: string);
+var
+  Name: string;
+begin
+  Name := ExtractFileName(ADatei);
+  Delete(Name, 1, 3);
+  KonvertiereBmp(ADatei, AZielOrdner + Name + 'jpg');
+end;
+
 class procedure TBildService.UebernehmeBilder(const AQuellOrdner, AZielOrdner: string);
 var
   QuellDatei, ZielDatei, Basis, Endung: string;
   Dateien: TStringList;
-  Bild: TPicture;
-  Jpg: TJPEGImage;
   i: Integer;
 begin
   Dateien := TStringList.Create;
@@ -77,22 +108,7 @@ begin
       Basis := ChangeFileExt(Dateien[i], '');
       Endung := ExtractFileExt(Dateien[i]);
       if SameText(Endung, '.bmp') then
-      begin
-        Bild := TPicture.Create;
-        try
-          Bild.LoadFromFile(QuellDatei);
-          Jpg := TJPEGImage.Create;
-          try
-            Jpg.CompressionQuality := 50;
-            Jpg.Assign(Bild.Graphic);
-            Jpg.SaveToFile(AZielOrdner + Basis + 'ba.jpg');
-          finally
-            Jpg.Free;
-          end;
-        finally
-          Bild.Free;
-        end;
-      end
+        KonvertiereBmp(QuellDatei, AZielOrdner + Basis + 'ba.jpg')
       else if SameText(Endung, '.jpg') then
       begin
         ZielDatei := AZielOrdner + Basis + '.jpg';

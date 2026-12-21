@@ -38,6 +38,7 @@ type
     procedure TestLoescheBild;
     procedure TestListeDateienOhneVerzeichniswechsel;
     procedure TestBilderUebernehmen;
+    procedure TestEinzelBmpUebernehmen;
     procedure TestBildArtVorrangJpg;
     procedure TestBildArtNurBmp;
     procedure TestVmBildVorhanden;
@@ -246,6 +247,28 @@ begin
     Bitmap.Free;
     SysUtils.DeleteFile(FVerzeichnis + 'fotoba.jpg');
     SysUtils.DeleteFile(FVerzeichnis + 'original.jpg');
+  end;
+end;
+
+procedure TBildTests.TestEinzelBmpUebernehmen;
+var
+  Bitmap: TBitmap;
+  Jpg: TJPEGImage;
+begin
+  Bitmap := TBitmap.Create;
+  Jpg := TJPEGImage.Create;
+  try
+    Bitmap.Width := 4;
+    Bitmap.Height := 3;
+    Bitmap.SaveToFile(FOrdner + 'ABC123.BMP');
+    TBildService.UebernehmeEinzelBmp(UpperCase(FOrdner + 'ABC123.BMP'), FOrdner);
+    Check(FileExists(FOrdner + '123.BMPjpg'), 'historischer Zielname');
+    Jpg.LoadFromFile(FOrdner + '123.BMPjpg');
+    CheckEquals(4, Jpg.Width);
+    CheckEquals(3, Jpg.Height);
+  finally
+    Jpg.Free;
+    Bitmap.Free;
   end;
 end;
 
