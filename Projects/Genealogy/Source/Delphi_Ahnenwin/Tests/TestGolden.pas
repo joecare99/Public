@@ -1290,7 +1290,8 @@ var
     alteRasterbreite: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
     alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex,
-    altExcelFilter, altExcelHauptIndex: string;
+    altExcelFilter, altExcelHauptIndex, altNachnamenIndex, altOrteIndex,
+    ortsname, namensTestKommentar: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1314,7 +1315,8 @@ var
   hofDialog: TForm39;
   geschlechtGemeldet: array[1..8] of Boolean;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
-    excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert: Boolean;
+    excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
+    nachnamenOffen, ortsdateiOffen, nameEingefuegt: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1475,6 +1477,58 @@ begin
       DataModule2.tblPersonen.Refresh;
     end;
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    nachnamenOffen := DataModule2.tblNachnamen.Active;
+    excelEhenOffen := DataModule2.tblEhen.Active;
+    altNachnamenIndex := DataModule2.tblNachnamen.IndexName;
+    nameEingefuegt := False;
+    namensTestKommentar := DataModule2.tblPersonenKommentar.AsString;
+    try
+      DataModule2.BereiteNamenseingabeVor;
+      DataModule2.tblNachnamen.IndexName := '';
+      Check(not DataModule2.tblNachnamen.FindKey(['ZZNachTest930001']),
+        'Testnachname ist neu');
+      DataModule2.SpeichereEingegebenenNachnamen('ZZNachTest930001');
+      nameEingefuegt := True;
+      CheckEquals('ZZNachTest930001', DataModule2.tblPersonenName.AsString);
+      Check(DataModule2.tblNachnamen.FindKey(['ZZNachTest930001']),
+        'Neu eingegebener Nachname ist vorhanden');
+      vorher := DataModule2.tblNachnamen.RecordCount;
+      DataModule2.SpeichereEingegebenenNachnamen('ZZNachTest930001');
+      CheckEquals(vorher, DataModule2.tblNachnamen.RecordCount,
+        'Bekannter Nachname wird nicht doppelt angelegt');
+    finally
+      DataModule2.BeginnePersonenLadevorgang;
+      try
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenName.AsString := 'NachTest1';
+        DataModule2.tblPersonenKommentar.AsString := namensTestKommentar;
+        DataModule2.tblPersonen.Post;
+      finally
+        DataModule2.BeendePersonenLadevorgang;
+      end;
+      if nameEingefuegt and DataModule2.tblNachnamen.FindKey(['ZZNachTest930001']) then
+        DataModule2.tblNachnamen.Delete;
+      DataModule2.tblNachnamen.IndexName := altNachnamenIndex;
+      if not nachnamenOffen then DataModule2.tblNachnamen.Close;
+      if not excelEhenOffen then DataModule2.tblEhen.Close;
+    end;
+    ortsdateiOffen := DataModule2.tblOrte.Active;
+    altOrteIndex := DataModule2.tblOrte.IndexName;
+    try
+      Check(not DataModule2.PositioniereOrtsdatei(''), 'Leerer Ortsname');
+      Check(not DataModule2.tblOrte.IsEmpty, 'Ortsliste fuer Test vorhanden');
+      ortsname := DataModule2.tblOrteOrt.AsString;
+      Check(DataModule2.PositioniereOrtsdatei(ortsname), 'Vorhandener Ort');
+      CheckEquals(ortsname, DataModule2.tblOrteOrt.AsString);
+      Check(not DataModule2.PositioniereOrtsdatei('ZZOrt930001'), 'Unbekannter Ort');
+    finally
+      DataModule2.tblOrte.IndexName := altOrteIndex;
+      if not ortsdateiOffen then DataModule2.tblOrte.Close;
+    end;
+    CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger,
+      'Person nach Namen- und Ortspruefung');
+    CheckEquals('NachTest1', DataModule2.tblPersonenName.AsString,
+      'Personenname nach Namen- und Ortspruefung');
     AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
     Rewrite(ausgabeText);
     try
@@ -1627,12 +1681,16 @@ begin
       automation.FTimer.Enabled := False;
     end;
     Check(DruckvorschauForm.Visible, 'Nachfahrenliste oeffnet eine Vorschau');
-    Check(Pos('Titel: Listentitel', DruckvorschauForm.ListenZeilen.Text) > 0);
-    Check(Pos('UID: listen-uid', DruckvorschauForm.ListenZeilen.Text) > 0);
+    Check(Pos('Titel: Listentitel', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Listentitel');
+    Check(Pos('UID: listen-uid', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Listen-UID');
     Check(Pos('Letzte ' + #196 + 'nderung: 2001-02-03 04:05:06',
-      DruckvorschauForm.ListenZeilen.Text) > 0);
-    Check(Pos('!Ein Testkommentar', DruckvorschauForm.ListenZeilen.Text) > 0);
-    Check(Pos('listengeheim', DruckvorschauForm.ListenZeilen.Text) = 0);
+      DruckvorschauForm.ListenZeilen.Text) > 0, 'Listenaenderungsdatum');
+    Check(Pos('!Ein Testkommentar', DruckvorschauForm.ListenZeilen.Text) > 0,
+      'Listenkommentar');
+    Check(Pos('listengeheim', DruckvorschauForm.ListenZeilen.Text) = 0,
+      'Technische Quellenangabe bleibt verborgen');
     Check((gSortierteNamen = alteNamen) and (gSortierteKekZeilen = alteOrte),
       'Vorherige Registerlisten bleiben erhalten');
     CheckEquals('', DataModule2.tblPersonen5.IndexName,

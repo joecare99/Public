@@ -819,6 +819,9 @@ type
       AVerwendeteOrte, AErgebnis: TStrings);
     procedure MerkeOrtsvorschlag(const AOrt: string);
     procedure RegistriereOrt(const AOrt: string);
+    function PositioniereOrtsdatei(const AOrt: string): Boolean;
+    procedure BereiteNamenseingabeVor;
+    procedure SpeichereEingegebenenNachnamen(const AName: string);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3369,6 +3372,21 @@ begin
   tblNachnamen.Post;
 end;
 
+procedure TDataModule2.BereiteNamenseingabeVor;
+begin
+  tblNachnamen.Open;
+  tblEhen.Open;
+end;
+
+procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);
+begin
+  if not tblNachnamen.FindKey([AName]) then
+    RegistrierePersonenname(AName);
+  tblPersonen.Edit;
+  tblPersonenName.AsString := AName;
+  tblPersonen.Post;
+end;
+
 function TDataModule2.PersonennameVollstaendig: Boolean;
 begin
   Result := (tblPersonenName.AsString <> '') and
@@ -5107,6 +5125,15 @@ begin
       tblOrte.Post;
     end;
   end;
+end;
+
+function TDataModule2.PositioniereOrtsdatei(const AOrt: string): Boolean;
+begin
+  tblOrte.Open;
+  tblOrte.IndexName := 'ort_';
+  tblOrte.First;
+  Result := False;
+  if Trim(AOrt) <> '' then Result := tblOrte.FindKey([AOrt]);
 end;
 
 procedure TDataModule2.SpeichereEheort(AFeld: TField; const AOrt: string;

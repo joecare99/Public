@@ -1059,16 +1059,16 @@ begin
 end;
 
 procedure TForm1.OrtsDatei1Click(Sender: TObject);
+var
+  OrtGefunden: Boolean;
 begin
   { 00602E00: Orts-Abfrage in Form14 bzw. Anzeige des "Aktuellen
     Orts-Namens" in Form33 wenn der globale gStrTextWert116 gesetzt ist
     und in Table13 einen Treffer liefert. }
-  DataModule2.tblOrte.Open;
-  DataModule2.tblOrte.IndexName := 'ort_';
-  DataModule2.tblOrte.First;
+  OrtGefunden := DataModule2.PositioniereOrtsdatei(gStrTextWert116);
   if Trim(gStrTextWert116) <> '' then
   begin
-    if DataModule2.tblOrte.FindKey([gStrTextWert116]) then
+    if OrtGefunden then
     begin
       Form33.lblWert12.Caption := 'Aktueller Orts-Name: ' + gStrTextWert116;
       Form33.Show;
@@ -1517,8 +1517,7 @@ begin
     next control. }
   bezeichnung := '';
   name := '';
-  DataModule2.tblNachnamen.Open;
-  DataModule2.tblEhen.Open;
+  DataModule2.BereiteNamenseingabeVor;
   bezeichnung := 'Neuer Name';
 
   if Button = mbRight then
@@ -1526,16 +1525,7 @@ begin
     if InputQuery(bezeichnung, 'Name: ', name) then
       if Trim(name) <> '' then
       begin
-        if not DataModule2.tblNachnamen.FindKey([name]) then
-        begin
-          DataModule2.tblNachnamen.Append;
-          DataModule2.tblNachnamenName.AsString := name;
-          DataModule2.tblNachnamen.Post;
-        end;
-
-        DataModule2.tblPersonen.Edit;
-        DataModule2.tblPersonenName.AsString := name;
-        DataModule2.tblPersonen.Post;
+        DataModule2.SpeichereEingegebenenNachnamen(name);
 
         { The original uses SetActiveControl, which is private in
           Delphi 9; the focus is set to the same control. }
