@@ -2152,7 +2152,9 @@ Die darauf folgenden, variantenabhaengigen Orts- und Quellenabfragen bleiben
 in ihrer bisherigen Reihenfolge.
 Ortsangaben der vier Personenereignisse koordiniert ein Exportdienst:
 Die zwei historischen Suchvorgaenge bleiben erhalten, ebenso Ausgabe und
-Deduplizierung der Ortsverweise.
+Deduplizierung der Ortsverweise. Derselbe Dienst verarbeitet im
+Vorfahrenexport auch die Orte der drei Familienereignisse; Zeugen und
+Quellen bleiben wie bisher an ihre jeweiligen Bedingungen gebunden.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

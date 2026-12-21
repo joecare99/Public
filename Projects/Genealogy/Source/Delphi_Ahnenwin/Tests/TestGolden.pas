@@ -1228,13 +1228,13 @@ var
       AssignFile(Datei, DateiPuffer);
       Rewrite(Datei);
       try
-        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, TestOrt,
+        SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Datei, TestOrt,
           Ortsliste, False);
-        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, TestOrt,
+        SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Datei, TestOrt,
           Ortsliste, False);
-        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, Unbekannt,
+        SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Datei, Unbekannt,
           Ortsliste, False);
-        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, '',
+        SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Datei, '',
           Ortsliste, False);
       finally
         CloseFile(Datei);
