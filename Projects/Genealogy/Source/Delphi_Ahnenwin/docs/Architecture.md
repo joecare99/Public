@@ -124,6 +124,8 @@ Gleiches gilt fuer Neffen und Nichten, einschliesslich der historischen
 Vaterfeld-Bedingung bei der Suche ueber den Mutterindex.
 Die dafuer benoetigten Verwandtenketten werden ebenfalls im Datenmodul
 ermittelt; Unterschiede zwischen Vettern- und Basensuche bleiben erhalten.
+Tanten, Onkel und deren Partner liest das Datenmodul; das Anzeige-ViewModel
+formatiert die Personenzeilen fuer das Raster.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

@@ -940,6 +940,9 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
+    function LeseVerwandtenPerson: TVerwandtenPerson;
+    procedure LeseTantenUndOnkel(const AMaenner, AFrauen: string;
+      AMaennlicheListe: Boolean; AEmpfaenger: TVerwandtenEmpfaenger);
     procedure LeseCousinen(const AVaterKette, AMutterKette, AGeschlecht: string;
       ASammlung: TVerwandtschaftsKette);
     procedure LeseNichtenNeffen(const AVerwandte: string; AStartnummer: Integer;
@@ -2279,6 +2282,78 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+function TDataModule2.LeseVerwandtenPerson: TVerwandtenPerson;
+begin
+  Result.Nummer := tblPersonen6Nummer.AsInteger;
+  Result.Name := tblPersonen6Name.AsString;
+  Result.Vornamen := tblPersonen6Vornamen.AsString;
+  Result.Gebjahr := tblPersonen6Gebjahr.AsString;
+  Result.Taufjahr := tblPersonen6Taufjahr.AsString;
+  Result.Sterbejahr := tblPersonen6Stjahr.AsString;
+end;
+
+procedure TDataModule2.LeseTantenUndOnkel(const AMaenner, AFrauen: string;
+  AMaennlicheListe: Boolean; AEmpfaenger: TVerwandtenEmpfaenger);
+var
+  I, Anzahl, Nummer: Integer;
+  HauptKette, ZielGeschlecht, PartnerGeschlecht: string;
+  BuchMarke: TBookmark;
+
+  procedure PartnerAusgeben;
+  begin
+    if tblEhen2.FindKey([tblPersonen6Nummer.AsInteger]) then
+    begin
+      BuchMarke := TBookmark(PChar(tblPersonen6.Bookmark));
+      while tblEhen2Nummer.AsInteger = tblPersonen6Nummer.AsInteger do
+      begin
+        tblPersonen6.FindKey([tblEhen2Epnum.AsInteger]);
+        AEmpfaenger(LeseVerwandtenPerson);
+        tblEhen2.Next;
+        if tblEhen2.Eof then Break;
+        tblPersonen6.GotoBookmark(BuchMarke);
+      end;
+    end;
+  end;
+begin
+  if AMaennlicheListe then
+  begin
+    HauptKette := AMaenner;
+    ZielGeschlecht := 'M';
+    PartnerGeschlecht := 'W';
+  end
+  else
+  begin
+    HauptKette := AFrauen;
+    ZielGeschlecht := 'W';
+    PartnerGeschlecht := 'M';
+  end;
+  tblPersonen6.IndexName := '';
+  Anzahl := Round(Length(HauptKette) / 7);
+  for I := 1 to Anzahl do
+  begin
+    if Copy(HauptKette, (I - 1) * 7 + 7, 1) = '#' then Continue;
+    Nummer := StrToInt(Copy(HauptKette, (I - 1) * 7 + 1, 6));
+    tblPersonen6.FindKey([Nummer]);
+    if UpperCase(tblPersonen6Geschlecht.AsString) = ZielGeschlecht then
+      AEmpfaenger(LeseVerwandtenPerson);
+    tblEhen2.IndexName := 'num';
+    if UpperCase(tblPersonen6Geschlecht.AsString) = PartnerGeschlecht then
+      PartnerAusgeben;
+  end;
+  if AMaennlicheListe then
+  begin
+    tblPersonen6.IndexName := '';
+    Anzahl := Round(Length(AFrauen) / 7);
+    for I := 1 to Anzahl do
+    begin
+      Nummer := StrToInt(Copy(AFrauen, (I - 1) * 7 + 1, 6));
+      tblPersonen6.FindKey([Nummer]);
+      tblEhen2.IndexName := 'num';
+      PartnerAusgeben;
+    end;
+  end;
 end;
 
 procedure TDataModule2.LeseVerwandteFuerNichtenNeffen(AStartnummer, AVater,

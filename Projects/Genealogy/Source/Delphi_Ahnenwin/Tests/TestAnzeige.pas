@@ -36,6 +36,7 @@ type
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestElterngeschwisterSammlung;
     procedure TestVorfahrenlauf;
+    procedure TestVerwandtenzeile;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -128,6 +129,30 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVerwandtenzeile;
+var
+  Person: TVerwandtenPerson;
+  Zeile: TVerwandtenRasterzeile;
+begin
+  Person.Nummer := 42;
+  Person.Name := 'Muster';
+  Person.Vornamen := 'Anna';
+  Person.Gebjahr := '';
+  Person.Taufjahr := '1900';
+  Person.Sterbejahr := '1980';
+  Zeile := TAnzeigeViewModel.Verwandtenzeile(Person);
+  CheckEquals(42, Zeile.Nummer);
+  CheckEquals('42', Zeile.Spalte[0]);
+  CheckEquals('Muster Anna', Zeile.Spalte[1]);
+  CheckEquals('~ 1900', Zeile.Spalte[2]);
+  CheckEquals('+ 1980', Zeile.Spalte[3]);
+  Person.Gebjahr := '1899';
+  Person.Sterbejahr := '';
+  Zeile := TAnzeigeViewModel.Verwandtenzeile(Person);
+  CheckEquals('* 1899', Zeile.Spalte[2]);
+  CheckEquals('', Zeile.Spalte[3]);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenlauf;

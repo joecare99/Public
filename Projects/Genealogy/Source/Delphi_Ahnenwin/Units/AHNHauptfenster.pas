@@ -56,6 +56,7 @@ type
     procedure ZeigeListenfortschritt(AWert: Integer);
     function ZeigeBeziehungsPerson(ANummer: Integer;
       const AName, AVornamen: string): Integer;
+    procedure ZeigeVerwandte(const APerson: TVerwandtenPerson);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
     procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
@@ -2724,6 +2725,19 @@ begin
 
 end;
 
+procedure TForm1.ZeigeVerwandte(const APerson: TVerwandtenPerson);
+var
+  Zeile: TVerwandtenRasterzeile;
+  Index, Spalte: Integer;
+begin
+  Zeile := TAnzeigeViewModel.Verwandtenzeile(APerson);
+  Index := BearbeitenFrame.grdListe.RowCount;
+  BearbeitenFrame.grdListe.RowCount := Index + 1;
+  for Spalte := 0 to 3 do
+    BearbeitenFrame.grdListe.Cells[Spalte, Index] := Zeile.Spalte[Spalte];
+  BearbeitenFrame.SetzeListenSprungnummer(Index, Zeile.Nummer);
+end;
+
 procedure TForm1.Vettern1Click(Sender: TObject);
 var
   startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
@@ -2732,7 +2746,6 @@ var
   kette: TVerwandtschaftsKette;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
-  buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
   vetternKette: AnsiString;              //[ebp-50] Vettern-Kette (zahl6+'*')
   nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Neffen-/Cousinen-Ketten
 begin
@@ -2799,124 +2812,7 @@ begin
   //in Spalte 1; ausgabeZeile zeigt auf die naechste freie Zeile.
   BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //0060FA49
   BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Onkel:'; //0060FA65
-  ausgabeZeile := BearbeitenFrame.grdListe.RowCount;                    //0060FA70 (EDI)
-  DataModule2.tblPersonen6.IndexName := '';                //0060FA80
-  //0060FA85-00610065: vaterKette enthaelt 7-Zeichen-Bloecke
-  //(6 Ziffern + Kennzeichen). '#' an Position 7 markiert einen
-  //bereits anderswo erschienenen Eintrag und wird uebersprungen
-  //(0060FADE). Konstante 6117E8 = 7 (Single), @ROUND.
-  kettenZaehler := Round(Length(vaterKette) / 7);            //0060FA9F
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    if Copy(vaterKette, (kettenIndex - 1) * 7 + 7, 1) = '#' then
-      Continue;                                      //0060FAE8 -> 00610059
-    kettenNummer := StrToInt(Copy(vaterKette, (kettenIndex - 1) * 7 + 1, 6)); //0060FB14
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);           //0060FB2D
-    //0060FB32-0060FD5B: maennliche Ketteneintraege werden als
-    //eigene Zeile ausgegeben (der 'Onkel' selbst).
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //0060FB61
-    begin
-      BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //0060FB79
-      BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-        IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0060FBA7
-      BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-      BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-        DataModule2.tblPersonen6Name.AsString + ' ' +
-        DataModule2.tblPersonen6Vornamen.AsString;          //0060FBEE (@LStrCatN 3)
-      if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-          DataModule2.tblPersonen6Gebjahr.AsString           //0060FC76
-      else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-          DataModule2.tblPersonen6Taufjahr.AsString;         //0060FCE7
-      if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-          DataModule2.tblPersonen6Stjahr.AsString;           //0060FD56
-      Inc(ausgabeZeile);                                    //0060FD5B
-    end;
-    //0060FD5C-00610065: weibliche Ketteneintraege liefern ihre
-    //Ehepartner aus Table10 (Index 'num', 0A4) als weitere Zeilen.
-    //Vor dem FindKey auf Table9 wird die Position des Ketteneintrags
-    //gemerkt (vtbl+150) und nach jedem Table10-Satz per vtbl+1A0
-    //wiederhergestellt - sonst verliese die Schleifenbedingung
-    // ihren Bezugswert.
-    DataModule2.tblEhen2.IndexName := 'num';        //0060FD69
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then //0060FD9D
-    begin
-      if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonen6Nummer.AsInteger]) then //0060FDC9
-      begin
-        buchMarke := TBookmark(PChar(DataModule2.tblPersonen6.Bookmark)); //0060FDE5
-        while DataModule2.tblEhen2Nummer.AsInteger =
-              DataModule2.tblPersonen6Nummer.AsInteger do           //00610053
-        begin
-          DataModule2.tblPersonen6.FindKey([DataModule2.tblEhen2Epnum.AsInteger]); //0060FE0F
-          BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //0060FE21
-          BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-            IntToStr(DataModule2.tblPersonen6Nummer.AsInteger);    //0060FE4F
-          BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-          BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-            DataModule2.tblPersonen6Name.AsString + ' ' +
-            DataModule2.tblPersonen6Vornamen.AsString;             //0060FE96
-          if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-              DataModule2.tblPersonen6Gebjahr.AsString              //0060FF1E
-          else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-              DataModule2.tblPersonen6Taufjahr.AsString;            //0060FF8F
-          if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-              DataModule2.tblPersonen6Stjahr.AsString;              //0060FFFE
-          Inc(ausgabeZeile);                                       //00610003
-          DataModule2.tblEhen2.Next;                          //0061000C
-          if DataModule2.tblEhen2.Eof then
-            Break;                                           //00610020
-          DataModule2.tblPersonen6.GotoBookmark(buchMarke);              //0061002F
-        end;
-      end;
-    end;
-  end;
-  //00610065-006103B8: zweiter Kettenlauf ueber mutterKette. Anders als
-  //beim vaterKette-Lauf gibt es hier KEINEN '#'-Test: jede 7-Zeichen-
-  //Blocknummer wird direkt nachgeschlagen. Zu jedem Ketteneintrag
-  //werden die Partner aus Table10 ('num') als Zeilen ausgegeben.
-  DataModule2.tblPersonen6.IndexName := '';             //0061006F
-  kettenZaehler := Round(Length(mutterKette) / 7);         //0061008E
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(mutterKette, (kettenIndex - 1) * 7 + 1, 6)); //006100C5
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);        //006100E4
-    DataModule2.tblEhen2.IndexName := 'num';       //006100F6
-    if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonen6Nummer.AsInteger]) then //0061011C
-    begin
-      buchMarke := TBookmark(PChar(DataModule2.tblPersonen6.Bookmark)); //00610138
-      while DataModule2.tblEhen2Nummer.AsInteger =
-            DataModule2.tblPersonen6Nummer.AsInteger do           //006103A6
-      begin
-        DataModule2.tblPersonen6.FindKey([DataModule2.tblEhen2Epnum.AsInteger]); //00610162
-        BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00610174
-        BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-          IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //006101A2
-        BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-        BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-          DataModule2.tblPersonen6Name.AsString + ' ' +
-          DataModule2.tblPersonen6Vornamen.AsString;        //006101E9
-        if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-          BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-            DataModule2.tblPersonen6Gebjahr.AsString         //00610271
-        else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-          BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-            DataModule2.tblPersonen6Taufjahr.AsString;       //006102E2
-        if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-          BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-            DataModule2.tblPersonen6Stjahr.AsString;         //00610351
-        Inc(ausgabeZeile);                                 //00610356
-        DataModule2.tblEhen2.Next;                    //0061035F
-        if DataModule2.tblEhen2.Eof then
-          Break;                                     //00610373
-        DataModule2.tblPersonen6.GotoBookmark(buchMarke);        //00610382
-      end;
-    end;
-  end;
+  DataModule2.LeseTantenUndOnkel(vaterKette, mutterKette, True, ZeigeVerwandte);
   kette := TVerwandtschaftsKette.Create;
   try
     DataModule2.LeseVerwandteFuerNichtenNeffen(startNummer, vaterNummer,
@@ -3703,7 +3599,6 @@ var
   kette: TVerwandtschaftsKette;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
-  buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
   onkelKette: AnsiString;               //[ebp-50] Onkel-Kette (zahl6+'*')
   nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Nichten-/Cousinen-Ketten
 begin
@@ -3770,81 +3665,7 @@ begin
   //'Tante(n):' in Spalte 1, ausgabeZeile zeigt auf die naechste Zeile.
   BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //00612341
   BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Tante(n):'; //0061235D
-  ausgabeZeile := BearbeitenFrame.grdListe.RowCount;                    //00612368 (EDI)
-  DataModule2.tblPersonen6.IndexName := '';                //00612378
-  //0061237D-00612957: mutterKette enthaelt 7-Zeichen-Bloecke
-  //(6 Ziffern + Kennzeichen). Ein '#' an Position 7 markiert
-  //einen bereits anderswo erschienenen Eintrag und wird
-  //uebersprungen (006123E0).
-  kettenZaehler := Round(Length(mutterKette) / 7);           //00612397 (614024=7)
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    if Copy(mutterKette, (kettenIndex - 1) * 7 + 7, 1) = '#' then
-      Continue;                                     //006123E0 -> 00612951
-    kettenNummer := StrToInt(Copy(mutterKette, (kettenIndex - 1) * 7 + 1, 6)); //0061240C
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //00612425
-    //0061245E-00612653: weibliche Verwandte als eigene Zeile.
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then
-    begin
-      BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00612471
-      BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-        IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0061249F
-      BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-      BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-        DataModule2.tblPersonen6Name.AsString + ' ' +
-        DataModule2.tblPersonen6Vornamen.AsString;         //006124FF
-      if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-          DataModule2.tblPersonen6Gebjahr.AsString          //0061256E
-      else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-          DataModule2.tblPersonen6Taufjahr.AsString;        //006125DF
-      if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-          DataModule2.tblPersonen6Stjahr.AsString;          //0061264E
-      Inc(ausgabeZeile);                                   //00612653
-    end;
-    //00612654-0061295D: ist der Ketteneintrag maennlich, werden
-    //dessen Ehepartner aus Table10 (Index 'num') als weitere Zeilen
-    //ausgegeben. Vor dem FindKey auf Table9 wird die Position des
-    //Onkels gemerkt (vtbl+150) und nach jeder Partnerzeile wieder
-    //hergestellt (vtbl+1A0 GotoBookmark) - sonst verliese die
-    //Schleifenbedingung ihren Bezugswert.
-    DataModule2.tblEhen2.IndexName := 'num';       //00612661
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then
-    begin
-      if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonen6Nummer.AsInteger]) then //006126C1
-      begin
-        buchMarke := TBookmark(PChar(DataModule2.tblPersonen6.Bookmark)); //006126DD
-        while DataModule2.tblEhen2Nummer.AsInteger =
-              DataModule2.tblPersonen6Nummer.AsInteger do           //0061292D
-        begin
-          DataModule2.tblPersonen6.FindKey([DataModule2.tblEhen2Epnum.AsInteger]); //00612707
-          BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //00612719
-          BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-            IntToStr(DataModule2.tblPersonen6Nummer.AsInteger);    //00612747
-          BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-          BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-            DataModule2.tblPersonen6Name.AsString + ' ' +
-            DataModule2.tblPersonen6Vornamen.AsString;             //006127A7
-          if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-              DataModule2.tblPersonen6Gebjahr.AsString              //00612816
-          else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-              DataModule2.tblPersonen6Taufjahr.AsString;            //00612887
-          if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-            BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-              DataModule2.tblPersonen6Stjahr.AsString;              //006128F6
-          Inc(ausgabeZeile);                                       //006128FB
-          DataModule2.tblEhen2.Next;                          //006128FC
-          if DataModule2.tblEhen2.Eof then
-            Break;                                           //00612918
-          DataModule2.tblPersonen6.GotoBookmark(buchMarke);              //00612927
-        end;
-      end;
-    end;
-  end;
+  DataModule2.LeseTantenUndOnkel(vaterKette, mutterKette, False, ZeigeVerwandte);
   kette := TVerwandtschaftsKette.Create;
   try
     DataModule2.LeseVerwandteFuerNichtenNeffen(startNummer, vaterNummer,

@@ -88,6 +88,10 @@ type
     function Melden(ANummer: Integer; const AText: string): Integer;
     procedure Fortschritt(ABearbeitet, AGesamt: Integer);
   end;
+  TVerwandtenErgebnis = class
+    Nummern: string;
+    procedure Hinzufuegen(const APerson: TVerwandtenPerson);
+  end;
 
   TStartListenWerte = class
     Werte: TStringList;
@@ -200,6 +204,11 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TVerwandtenErgebnis.Hinzufuegen(const APerson: TVerwandtenPerson);
+begin
+  Nummern := Nummern + IntToStr(APerson.Nummer) + ';';
 end;
 
 procedure TPlausibilitaetsErgebnis.Fortschritt(ABearbeitet, AGesamt: Integer);
@@ -1197,6 +1206,7 @@ var
   sortierFortschritt: TSicherungsKommentarTest;
   plausErgebnis: TPlausibilitaetsErgebnis;
   verwandtschaftsKette: TVerwandtschaftsKette;
+  verwandtenErgebnis: TVerwandtenErgebnis;
   altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
@@ -1329,6 +1339,15 @@ begin
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    verwandtenErgebnis := TVerwandtenErgebnis.Create;
+    try
+      DataModule2.LeseTantenUndOnkel('', IntToStr(Basis + 1) + '*',
+        False, verwandtenErgebnis.Hinzufuegen);
+      CheckEquals(IntToStr(Basis + 6) + ';' + IntToStr(Basis + 8) + ';',
+        verwandtenErgebnis.Nummern, 'Beide Partner bleiben in der Reihenfolge');
+    finally
+      verwandtenErgebnis.Free;
+    end;
     DataModule2.tblAusgabeZeilen.Close;
     DataModule2.tblWeiterePersonen.Close;
     DataModule2.tblNummernZusaetze.Close;

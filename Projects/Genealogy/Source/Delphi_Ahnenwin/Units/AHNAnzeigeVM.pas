@@ -60,6 +60,8 @@ type
       const AVerbindung: string): TPersonenKindRasterzeile; static;
     class function Kinderzeilen(const AEintraege: TKindEintraege;
       const APartner: TPersonenPartnerNummern): TKindAnzeigezeilen; static;
+    class function Verwandtenzeile(const APerson: TVerwandtenPerson):
+      TVerwandtenRasterzeile; static;
     { Spalte 3 der Verbindungsliste: Geburts- oder Taufjahr. }
     class function GeburtsMarker(const AGebjahr, ATaufjahr: AnsiString): AnsiString; static;
     { Spalte 4 der Verbindungsliste: Sterbe- oder Beerdigungsjahr. }
@@ -215,6 +217,18 @@ begin
     if kbAdoptiert in Result[I].Beziehungen then
       Result[I].Rasterzeile.Spalte[0] := 'A';
   end;
+end;
+
+class function TAnzeigeViewModel.Verwandtenzeile(
+  const APerson: TVerwandtenPerson): TVerwandtenRasterzeile;
+begin
+  Result.Nummer := APerson.Nummer;
+  Result.Spalte[0] := IntToStr(APerson.Nummer);
+  Result.Spalte[1] := APerson.Name + ' ' + APerson.Vornamen;
+  Result.Spalte[2] := GeburtsMarker(APerson.Gebjahr, APerson.Taufjahr);
+  Result.Spalte[3] := '';
+  if Trim(APerson.Sterbejahr) <> '' then
+    Result.Spalte[3] := '+ ' + APerson.Sterbejahr;
 end;
 
 class function TAnzeigeViewModel.GeburtsMarker(const AGebjahr,

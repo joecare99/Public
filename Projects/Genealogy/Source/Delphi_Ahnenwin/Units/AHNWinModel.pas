@@ -72,6 +72,15 @@ type
     procedure FuegeHinzu(ANummer: Integer; ADuplikatePruefen: Boolean);
     property Wert: string read FWert;
   end;
+  TVerwandtenPerson = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, Sterbejahr: string;
+  end;
+  TVerwandtenEmpfaenger = procedure(const APerson: TVerwandtenPerson) of object;
+  TVerwandtenRasterzeile = record
+    Nummer: Integer;
+    Spalte: array[0..3] of string;
+  end;
   TVorfahrenlaufModel = class
   private
     FBasis, FGrenze, FElternAnzahl, FZaehler: Integer;
