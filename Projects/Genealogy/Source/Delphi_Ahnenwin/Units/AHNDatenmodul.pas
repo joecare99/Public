@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportModell, AHNOFBFilterModell, AHNOFBArbeitsmodell;
+  AHNGedcomExportModell, AHNOFBFilterModell;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1188,6 +1188,7 @@ var
 implementation
 
 uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils, AHNOFBOrte,
+  AHNOFBArbeitsmodell,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
   AHNOSBKopie;
@@ -5697,7 +5698,15 @@ begin
   while (I < AAnzahl) and not tblPersonen4.Eof do
   begin
     SetLength(AKinder, I + 1);
-    AKinder[I] := LeseKindAusDatensatz(tblPersonen4);
+    AKinder[I].Nummer := tblPersonen4Nummer.AsInteger;
+    AKinder[I].Vater := tblPersonen4Vater.AsInteger;
+    AKinder[I].Mutter := tblPersonen4Mutter.AsInteger;
+    AKinder[I].Name := tblPersonen4Name.AsString;
+    AKinder[I].Vornamen := tblPersonen4Vornamen.AsString;
+    AKinder[I].Gebjahr := tblPersonen4Gebjahr.AsString;
+    AKinder[I].Taufjahr := tblPersonen4Taufjahr.AsString;
+    AKinder[I].Stjahr := tblPersonen4Stjahr.AsString;
+    AKinder[I].Begjahr := tblPersonen4Begjahr.AsString;
     Inc(I);
     tblPersonen4.Next;
   end;
