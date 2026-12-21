@@ -1168,12 +1168,13 @@ const
 var
   i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher,
     alteRasterbreite: Integer;
-  alterModus, altAusgabeIndex, pfad, unterschied, alterPersonenfilter,
+  alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
     alterPersonenfilter7: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
   ausgabeSperre: TAusgabeTabellenSperre;
+  sortierFortschritt: TSicherungsKommentarTest;
   altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
@@ -1835,6 +1836,51 @@ begin
       PruefeSprungzeile(Basis + 1, 'Hofnamenliste');
     finally
       hofDialog.Free;
+    end;
+
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 8]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Vater.Clear;
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7Gebjahr.AsString := '1999';
+    DataModule2.tblPersonen7Taufjahr.AsString := '2000';
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    sortierFortschritt := TSicherungsKommentarTest.Create;
+    try
+      DataModule2.OrdneEhenUndKinder(sortierFortschritt.Fortschritt);
+      Check(Pos('1;', sortierFortschritt.Fortschritte) = 1, 'Sortierfortschritt beginnt bei 1');
+      CheckEquals(Basis + 4, DataModule2.tblPersonenNummer.AsInteger,
+        'Sortierung stellt die ausgewaehlte Person wieder her');
+      Check(DataModule2.tblEhen.MasterSource = DataModule2.dscPersonen);
+      Check(not DataModule2.tblPersonen.ControlsDisabled);
+      DataModule2.tblPersonen7.Refresh;
+      DataModule2.tblPersonen7.IndexName := '';
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
+      ersteNummer := DataModule2.tblPersonen7Indt.AsString;
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+      zweiteNummer := DataModule2.tblPersonen7Indt.AsString;
+      Check(((ersteNummer = '01') and (zweiteNummer = '02')) or
+        ((ersteNummer = '02') and (zweiteNummer = '01')),
+        'Geschwister werden je Vater durchnummeriert');
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 8]));
+      CheckEquals('2000', DataModule2.tblPersonen7Indj.AsString);
+      CheckEquals('01', DataModule2.tblPersonen7Indt.AsString,
+        'Kind ohne Vater wird nach Mutter nummeriert');
+      DataModule2.tblEhen4.Refresh;
+      DataModule2.tblEhen4.IndexName := 'num';
+      Check(DataModule2.tblEhen4.FindKey([Basis + 1]));
+      ersteNummer := DataModule2.tblEhen4Indm.AsString;
+      DataModule2.tblEhen4.Next;
+      CheckEquals(Basis + 1, DataModule2.tblEhen4Nummer.AsInteger);
+      zweiteNummer := DataModule2.tblEhen4Indm.AsString;
+      Check(((ersteNummer = '01') and (zweiteNummer = '02')) or
+        ((ersteNummer = '02') and (zweiteNummer = '01')),
+        'Ehen werden je Person durchnummeriert');
+    finally
+      sortierFortschritt.Free;
     end;
   finally
     automation.FTimer.Enabled := False;

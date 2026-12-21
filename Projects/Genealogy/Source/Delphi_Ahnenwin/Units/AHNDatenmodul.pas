@@ -920,6 +920,7 @@ type
       var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
+    procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2235,6 +2236,72 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
+var
+  Personennummer, Laufnummer: Integer;
+  Nummerierung: TFamilienNummerierung;
+
+  procedure Fortschritt;
+  begin
+    if Assigned(AFortschritt) then AFortschritt(Laufnummer);
+    Inc(Laufnummer);
+  end;
+
+  procedure SchreibeKind(AGruppe: Integer);
+  begin
+    tblPersonen.Edit;
+    tblPersonenIndj.AsString := TFamilienNummerierung.Indexjahr(
+      tblPersonenGebjahr.AsString, tblPersonenTaufjahr.AsString);
+    tblPersonenIndt.AsString := Nummerierung.NaechsteNummer(AGruppe);
+    tblPersonen.Post;
+  end;
+begin
+  Personennummer := tblPersonenNummer.AsInteger;
+  Laufnummer := 1;
+  Nummerierung := TFamilienNummerierung.Create;
+  try
+    tblEhen.MasterSource := nil;
+    tblEhen.IndexName := 'mh';
+    tblEhen.First;
+    Nummerierung.Beginne(tblEhenNummer.AsInteger);
+    while not tblEhen.Eof do
+    begin
+      Fortschritt;
+      tblEhen.Edit;
+      tblEhenIndm.AsString := Nummerierung.NaechsteNummer(tblEhenNummer.AsInteger);
+      tblEhen.Post;
+      tblEhen.Next;
+    end;
+    tblEhen.MasterSource := dscPersonen;
+    tblPersonen.DisableControls;
+    tblPersonen.IndexName := 'vato';
+    tblPersonen.First;
+    Nummerierung.Beginne(tblPersonenVater.AsInteger);
+    while not tblPersonen.Eof do
+    begin
+      Fortschritt;
+      SchreibeKind(tblPersonenVater.AsInteger);
+      tblPersonen.Next;
+    end;
+    tblPersonen.IndexName := 'muto';
+    tblPersonen.First;
+    Nummerierung.Beginne(tblPersonenMutter.AsInteger);
+    while not tblPersonen.Eof do
+    begin
+      Fortschritt;
+      if tblPersonenVater.AsInteger = 0 then
+        SchreibeKind(tblPersonenMutter.AsInteger);
+      tblPersonen.Next;
+    end;
+    tblPersonen.IndexName := '';
+    tblPersonen.FindKey([Personennummer]);
+    tblEhen.EnableControls;
+    tblPersonen.EnableControls;
+  finally
+    Nummerierung.Free;
+  end;
 end;
 
 procedure TDataModule2.PruefePlausibilitaetsPartner(ANummer: Integer;

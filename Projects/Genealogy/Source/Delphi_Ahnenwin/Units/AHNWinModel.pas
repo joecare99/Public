@@ -53,6 +53,14 @@ type
     property Maenner: string read FMaenner;
     property Frauen: string read FFrauen;
   end;
+  TFamilienNummerierung = class
+  private
+    FGruppe, FAnzahl: Integer;
+  public
+    procedure Beginne(AGruppe: Integer);
+    function NaechsteNummer(AGruppe: Integer): string;
+    class function Indexjahr(const AGeburtsjahr, ATaufjahr: string): string; static;
+  end;
   TPlausibilitaetsGrunddaten = record
     Name, Vornamen, Geburtsort, Taufort, Sterbeort, Bestattungsort,
       Geschlecht, Rufname: string;
@@ -290,7 +298,7 @@ type
 
 implementation
 
-uses SysUtils, DateUtils, AHNHelpers;
+uses SysUtils, DateUtils, StrUtils, AHNHelpers;
 
 function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;
 begin
@@ -298,6 +306,32 @@ begin
   Result := Pos(IntToStr(ANummer), FPersonen) = 0;
   if Result then
     FPersonen := FPersonen + IntToStr(ANummer) + '*';
+end;
+
+procedure TFamilienNummerierung.Beginne(AGruppe: Integer);
+begin
+  FGruppe := AGruppe;
+  FAnzahl := 0;
+end;
+
+function TFamilienNummerierung.NaechsteNummer(AGruppe: Integer): string;
+begin
+  if AGruppe = FGruppe then
+    Inc(FAnzahl)
+  else
+  begin
+    FGruppe := AGruppe;
+    FAnzahl := 1;
+  end;
+  Result := RightStr('00' + IntToStr(FAnzahl), 2);
+end;
+
+class function TFamilienNummerierung.Indexjahr(
+  const AGeburtsjahr, ATaufjahr: string): string;
+begin
+  Result := AGeburtsjahr;
+  if ATaufjahr > AGeburtsjahr then
+    Result := ATaufjahr;
 end;
 
 procedure TElterngeschwisterModel.FuegeHinzu(ANummer, AAusgeschlossen: Integer;

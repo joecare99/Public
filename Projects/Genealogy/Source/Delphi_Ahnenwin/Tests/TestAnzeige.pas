@@ -35,6 +35,7 @@ type
     procedure TestKindSammlungUndAnzeige;
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestElterngeschwisterSammlung;
+    procedure TestFamilienNummerierung;
     procedure TestPlausibilitaetsGrunddaten;
     procedure TestPlausibilitaetsLebensdaten;
     procedure TestPlausibilitaetsElternteil;
@@ -77,6 +78,28 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestFamilienNummerierung;
+var
+  Nummerierung: TFamilienNummerierung;
+  I: Integer;
+begin
+  Nummerierung := TFamilienNummerierung.Create;
+  try
+    Nummerierung.Beginne(12);
+    CheckEquals('01', Nummerierung.NaechsteNummer(12));
+    CheckEquals('02', Nummerierung.NaechsteNummer(12));
+    CheckEquals('01', Nummerierung.NaechsteNummer(13));
+    for I := 2 to 99 do Nummerierung.NaechsteNummer(13);
+    CheckEquals('00', Nummerierung.NaechsteNummer(13));
+    CheckEquals('01', Nummerierung.NaechsteNummer(12));
+    CheckEquals('1902', TFamilienNummerierung.Indexjahr('1900', '1902'));
+    CheckEquals('1902', TFamilienNummerierung.Indexjahr('1902', '1900'));
+    CheckEquals('', TFamilienNummerierung.Indexjahr('', ''));
+  finally
+    Nummerierung.Free;
+  end;
 end;
 
 procedure TAnzeigeViewModelTests.TestElterngeschwisterSammlung;

@@ -3315,8 +3315,6 @@ begin
 end;
 
 procedure TForm1.EhenKiordnen1Click(Sender: TObject);
-var
-  anzahl, laufnummer, personennummer, vor: Integer;
 begin
   { The marriages and the children are sorted by the date of the
     marriage resp. of the birth and are numbered within the family.
@@ -3331,8 +3329,6 @@ begin
     Exit;
 
   Screen.Cursor := crHourGlass;
-  personennummer := DataModule2.tblPersonenNummer.AsInteger;
-  laufnummer := 1;
   BearbeitenFrame.lblWert18.Caption := '';
   BearbeitenFrame.lblWert18.Refresh;
   BearbeitenFrame.lblWert18.Visible := True;
@@ -3340,119 +3336,7 @@ begin
   BearbeitenFrame.lblWert19.Visible := True;
   BearbeitenFrame.lblWert19.Refresh;
 
-  { The table of the marriages is detached from its data source, so
-    that the index can be changed and the records can be read freely.
-    In Delphi 9 the property MasterSource is the data source of the
-    table; the property DataSource itself cannot be written. }
-  DataModule2.tblEhen.MasterSource := nil;
-  DataModule2.tblEhen.IndexName := 'mh';
-  DataModule2.tblEhen.First;
-  vor := DataModule2.tblEhenNummer.AsInteger;
-  anzahl := 0;
-
-  while not DataModule2.tblEhen.Eof do
-  begin
-    BearbeitenFrame.lblWert18.Caption := IntToStr(laufnummer);
-    BearbeitenFrame.lblWert18.Refresh;
-    Inc(laufnummer);
-    if DataModule2.tblEhenNummer.AsInteger = vor then
-    begin
-      Inc(anzahl);
-      DataModule2.tblEhen.Edit;
-      DataModule2.tblEhenIndm.AsString := RightStr('00' + IntToStr(anzahl), 2);
-      DataModule2.tblEhen.Post;
-    end
-    else
-    begin
-      anzahl := 1;
-      vor := DataModule2.tblEhenNummer.AsInteger;
-      DataModule2.tblEhen.Edit;
-      DataModule2.tblEhenIndm.AsString := RightStr('00' + IntToStr(anzahl), 2);
-      DataModule2.tblEhen.Post;
-    end;
-    DataModule2.tblEhen.Next;
-  end;
-
-  { The children are numbered per father. }
-  DataModule2.tblEhen.MasterSource := DataModule2.dscPersonen;
-  DataModule2.tblPersonen.DisableControls;
-  DataModule2.tblPersonen.IndexName := 'vato';
-  DataModule2.tblPersonen.First;
-  vor := DataModule2.tblPersonenVater.AsInteger;
-  anzahl := 0;
-
-  while not DataModule2.tblPersonen.Eof do
-  begin
-    BearbeitenFrame.lblWert18.Caption := IntToStr(laufnummer);
-    BearbeitenFrame.lblWert18.Refresh;
-    Inc(laufnummer);
-    if DataModule2.tblPersonenVater.AsInteger = vor then
-    begin
-      Inc(anzahl);
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenGebjahr.AsString;
-      if DataModule2.tblPersonenTaufjahr.AsString > DataModule2.tblPersonenGebjahr.AsString then
-        DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenTaufjahr.AsString;
-      DataModule2.tblPersonenIndt.AsString := RightStr('00' + IntToStr(anzahl), 2);
-      DataModule2.tblPersonen.Post;
-    end
-    else
-    begin
-      anzahl := 1;
-      vor := DataModule2.tblPersonenVater.AsInteger;
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenGebjahr.AsString;
-      if DataModule2.tblPersonenTaufjahr.AsString > DataModule2.tblPersonenGebjahr.AsString then
-        DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenTaufjahr.AsString;
-      DataModule2.tblPersonenIndt.AsString := RightStr('00' + IntToStr(anzahl), 2);
-      DataModule2.tblPersonen.Post;
-    end;
-    DataModule2.tblPersonen.Next;
-  end;
-
-  { The children without a father are numbered per mother. }
-  DataModule2.tblPersonen.IndexName := 'muto';
-  DataModule2.tblPersonen.First;
-  vor := DataModule2.tblPersonenMutter.AsInteger;
-  anzahl := 0;
-
-  while not DataModule2.tblPersonen.Eof do
-  begin
-    BearbeitenFrame.lblWert18.Caption := IntToStr(laufnummer);
-    BearbeitenFrame.lblWert18.Refresh;
-    Inc(laufnummer);
-    if DataModule2.tblPersonenVater.AsInteger <> 0 then
-    begin
-      { the child already has a father and was counted above }
-    end
-    else if DataModule2.tblPersonenMutter.AsInteger = vor then
-    begin
-      Inc(anzahl);
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenGebjahr.AsString;
-      if DataModule2.tblPersonenTaufjahr.AsString > DataModule2.tblPersonenGebjahr.AsString then
-        DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenTaufjahr.AsString;
-      DataModule2.tblPersonenIndt.AsString := RightStr('00' + IntToStr(anzahl), 2);
-      DataModule2.tblPersonen.Post;
-    end
-    else
-    begin
-      anzahl := 1;
-      vor := DataModule2.tblPersonenMutter.AsInteger;
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenGebjahr.AsString;
-      if DataModule2.tblPersonenTaufjahr.AsString > DataModule2.tblPersonenGebjahr.AsString then
-        DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenTaufjahr.AsString;
-      DataModule2.tblPersonenIndt.AsString := RightStr('00' + IntToStr(anzahl), 2);
-      DataModule2.tblPersonen.Post;
-    end;
-    DataModule2.tblPersonen.Next;
-  end;
-
-  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.FindKey([personennummer]);
-  DataModule2.tblEhen.EnableControls;
-  DataModule2.tblPersonen.EnableControls;
+  DataModule2.OrdneEhenUndKinder(ZeigeListenfortschritt);
   BearbeitenFrame.lblWert18.Visible := False;
   BearbeitenFrame.lblWert19.Visible := False;
   Screen.Cursor := crDefault;
