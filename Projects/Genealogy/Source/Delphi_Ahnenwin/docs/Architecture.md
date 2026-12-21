@@ -19,6 +19,26 @@ Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.
 Meldungen der Datenmodul-Exceptions sind nach Benutzerhinweisen und
 technischen Diagnosen in getrennten String-Units zusammengefasst.
 
+### Offene Datenmodul-Inventur
+
+Im Datenmodul verbleiben 48 `FieldByName`-Aufrufe, ein `FindField` und
+fuenf indizierte `Fields`-Zugriffe. Ein grosser Teil betrifft unabhaengig
+erzeugte Personen-, Ehe- oder Adoptionstabellen beziehungsweise generische
+Datensatzleser; persistente Felder einer anderen Tabelleninstanz duerfen
+diese nicht ersetzen. Der optionale Kommentarzugriff und die generische
+Snapshot-Feldschleife benoetigen die dynamische Feldpruefung. Der
+Adoptionsauswahl-ClientDataSet-Zugriff und die uebrigen generischen Leser
+sind noch einzeln auf geeignete gebundene Felder zu pruefen.
+
+Die `Values`-Zugriffe des Personenentwurfs lesen Schluessel einer
+Stringliste, keine Datenbankfelder. Ihre Ablosung durch einen typisierten
+Entwurf erfordert eine gemeinsame Umstellung von Erzeugern und
+Schreibabbildung. Das Datenmodul hat weiterhin zahlreiche Index- und
+Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
+Modelle; auch direkte Tabellenzugriffe ausserhalb des Datenmoduls bestehen
+weiter. Die Abhaengigkeits- und Stringinventur und deren Umstellung sind
+daher noch nicht abgeschlossen.
+
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in
 `TDataModule2`. Als erster Schritt liegt die bisherige Altersberechnung im
