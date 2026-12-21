@@ -6447,7 +6447,7 @@ procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
   const AGeschlecht: string; AZeilen: TStrings;
   out ATitel, AUntertitel: string);
 var
-  feldElternteil, feldFehlend: string;
+  vaterIstElternteil: Boolean;
   datumKette, datum, textName, zeilenText, untertitel: string;
 
   function Partnerliste(ANummer: Integer): string;
@@ -6570,19 +6570,15 @@ var
 
   procedure SetzeTable17KinderIndex(const AGeschlecht: string);
   begin
-    feldElternteil := 'Vater';
-    feldFehlend := 'Mutter';
+    vaterIstElternteil := True;
     if UpperCase(AGeschlecht) = 'M' then
     begin
       tblPersonen7.IndexName := 'vat';
-      feldElternteil := 'Vater';
-      feldFehlend := 'Mutter';
     end
     else if UpperCase(AGeschlecht) = 'W' then
     begin
       tblPersonen7.IndexName := 'mut';
-      feldElternteil := 'Mutter';
-      feldFehlend := 'Vater';
+      vaterIstElternteil := False;
     end;
     if (UpperCase(AGeschlecht) <> 'M') and
        (UpperCase(AGeschlecht) <> 'W') then
@@ -6594,15 +6590,37 @@ var
     if UpperCase(APartnerGeschlecht) = 'M' then
     begin
       tblPersonen6.IndexName := 'mut';
-      feldElternteil := 'Mutter';
-      feldFehlend := 'Vater';
+      vaterIstElternteil := False;
     end
     else if UpperCase(APartnerGeschlecht) = 'W' then
     begin
       tblPersonen6.IndexName := 'vat';
-      feldElternteil := 'Vater';
-      feldFehlend := 'Mutter';
+      vaterIstElternteil := True;
     end;
+  end;
+
+  function Elternteil7: TIntegerField;
+  begin
+    if vaterIstElternteil then Result := tblPersonen7Vater
+    else Result := tblPersonen7Mutter;
+  end;
+
+  function Fehlend7: TIntegerField;
+  begin
+    if vaterIstElternteil then Result := tblPersonen7Mutter
+    else Result := tblPersonen7Vater;
+  end;
+
+  function Elternteil6: TIntegerField;
+  begin
+    if vaterIstElternteil then Result := tblPersonen6Vater
+    else Result := tblPersonen6Mutter;
+  end;
+
+  function Fehlend6: TIntegerField;
+  begin
+    if vaterIstElternteil then Result := tblPersonen6Mutter
+    else Result := tblPersonen6Vater;
   end;
 
   function Einrueckung(AEbene: Integer): string;
@@ -6634,9 +6652,9 @@ var
     personGeschlecht := UpperCase(tblPersonen7Geschlecht.AsString);
     SetzeTable17KinderIndex(personGeschlecht);
     if tblPersonen7.FindKey([ANummer]) then
-      while tblPersonen7.FieldByName(feldElternteil).AsInteger = ANummer do
+      while Elternteil7.AsInteger = ANummer do
       begin
-        if tblPersonen7.FieldByName(feldFehlend).AsInteger = 0 then
+        if Fehlend7.AsInteger = 0 then
           ZeileAktuellePerson(Einrueckung(AEbene));
         tblPersonen7.Next;
         if tblPersonen7.Eof then
@@ -6661,9 +6679,9 @@ var
     kinder := TStringList.Create;
     try
       if tblPersonen6.FindKey([ANummer]) then
-        while tblPersonen6.FieldByName(feldElternteil).AsInteger = ANummer do
+        while Elternteil6.AsInteger = ANummer do
         begin
-          if tblPersonen6.FieldByName(feldFehlend).AsInteger = APartnerNummer then
+          if Fehlend6.AsInteger = APartnerNummer then
             kinder.Add(IntToStr(tblPersonen6Nummer.AsInteger));
           tblPersonen6.Next;
           if tblPersonen6.Eof then
@@ -6758,9 +6776,9 @@ begin
   tblPersonen6.IndexName := '';
   SetzeTable17KinderIndex(AGeschlecht);
   if tblPersonen7.FindKey([AStartNummer]) then
-    while tblPersonen7.FieldByName(feldElternteil).AsInteger = AStartNummer do
+    while Elternteil7.AsInteger = AStartNummer do
     begin
-      if tblPersonen7.FieldByName(feldFehlend).AsInteger = 0 then
+      if Fehlend7.AsInteger = 0 then
         ZeileAktuellePerson(Einrueckung(1));
       tblPersonen7.Next;
       if tblPersonen7.Eof then

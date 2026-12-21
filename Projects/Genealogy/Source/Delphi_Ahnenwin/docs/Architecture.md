@@ -7,6 +7,8 @@ werden ueber die vorhandenen persistenten Felder derselben Personentabelle
 gelesen; die Auswahl zwischen zwei identischen Kommentarzugriffen ist entfallen.
 Der Geschwisterscan erhaelt das zur Vater- oder Mutterrolle gehoerende
 persistente Feld der benutzten Tabelle statt eines dynamischen Feldnamens.
+Der geschachtelte Nachfahrenscan waehlt die Vater- und Mutterfelder ebenfalls
+typisiert und getrennt fuer die beiden verwendeten Tabelleninstanzen aus.
 Adressdaten und Rueckrufe stehen im unabhaengigen `AHNAdressenVertrag`;
 Datenmodul und Exportformatierer verwenden diesen Vertrag jeweils direkt.
 Auch die OFB-Lebenslinien uebergeben Personendaten und Rueckrufe ueber
