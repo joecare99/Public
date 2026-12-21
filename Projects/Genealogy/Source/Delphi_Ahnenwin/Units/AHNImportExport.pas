@@ -2032,12 +2032,12 @@ procedure TForm3.gedausv;
 var
   Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
+  FamilienQuellen: TGedcomFamilienQuellen;
   krg: Integer;
   u, st1, st3, st4: AnsiString;
   uLoc: AnsiString;         {C6: [ebp-18] Copy-Slot st1 / [ebp-978] Table38N-Extrakt}
   personNr, proz: Integer;
   uNr: Integer;
-  blockMarke: Integer;             {vtbl+150 = GetRecNo; je Block Table13/Table38/tblOFBArbeit.RecNo}
   notizIndex: Integer;        {Form1.Memo1-Lines-Loop-Index (Original [esi])}
   notizMerker: Integer;             {NOTES-Merker (erstr. '1 NOTE' / folg. '2 CONT')}
   familienIndex: Integer;            {FAMS/FAM/FAMC-Loop-Index (Original [esi])}
@@ -2192,6 +2192,7 @@ begin
         if DataModule2.tblEhen.Eof then                        {005B9118..9127}
           break;                                              { -> 005B914D }
       end;
+      FamilienQuellen := DataModule2.LeseGedcomEheQuellen;
       {Verbind-Kennzeichnung (Table5Verbind [440])}
       if Pos('Ehes', DataModule2.tblEhenVerbind.AsString) > 0 then  {005B914D..9172 LStrPos 'Ehes'}
         WriteLn(gObjReserve3, '1 _STAT MARRIED');             {005B9174..9188}
@@ -2221,15 +2222,8 @@ begin
               WriteLn(gObjReserve3, '2 _WITN ' +              {005B960F..964D}
                 DataModule2.tblEhenTrauz.AsString);
           end;
-          u := DataModule2.tblEhenHqu.AsString;                 {005B9652..9662 [454]}
-          if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then             {005B9678..968F [530]}
-          begin
-            blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                  {005B96A4 vtbl+150 = GetRecNo [530]}
-            WriteLn(gObjReserve3, '2 SOUR @S' +               {005B9695..96E5 CatN3}
-              IntToStr(blockMarke) + '@');
-            u := Zahl6(blockMarke);                              {005B96EA..9703}
-            st3 := st3 + u + '*';                              {005B9708..9713 CatN3 [ebp-28] SourRef-Accu}
-          end;
+          SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+            FamilienQuellen.Kirche, False, @st3);
         end;
       end;                                                   {RELI-Block}
       {Trauung - Zivil (Trim(Sajahr)> '..' ODER Trim(Saort)<>'')}
@@ -2256,15 +2250,8 @@ begin
               WriteLn(gObjReserve3, '2 _WITN ' +              {005B9B62..9BA0}
                 DataModule2.tblEhenSatrauz.AsString);
           end;
-          u := DataModule2.tblEhenSaqu.AsString;                {005B9BA5..9BB5 [458]}
-          if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then             {005B9BD1..9BE2}
-          begin
-            blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                  {005B9BF7 vtbl+150 = GetRecNo [530]}
-            WriteLn(gObjReserve3, '2 SOUR @S' +               {005B9BE8..9C38 CatN3}
-              IntToStr(blockMarke) + '@');
-            u := Zahl6(blockMarke);                              {005B9C3D..9C56}
-            st3 := st3 + u + '*';                              {005B9C5B..9C6E}
-          end;
+          SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+            FamilienQuellen.Standesamt, False, @st3);
         end;
       end;                                                   {CIVIL-Block}
       {Scheidung (Trim(Schjahr)> '..' ODER Trim(Schort)<>'')}
@@ -2282,14 +2269,8 @@ begin
           SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
             DataModule2.tblEhenSchort.AsString, st1, gIntWert35 = 1);
         end;
-        u := DataModule2.tblEhenSchqu.AsString;                 {005BA00C..BA01C [45C]}
-        if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then               {005BA032..BA042}
-        begin
-          blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                    {005BA05E vtbl+150 = GetRecNo [530]}
-          WriteLn(gObjReserve3, '2 SOUR @S' + IntToStr(blockMarke) + '@');  {005BA04F..BA09F}
-          u := Zahl6(blockMarke);                                {005BA0A4..BA0BD}
-          st3 := st3 + u + '*';                                {005BA0C2..BA0D5}
-        end;
+        SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+          FamilienQuellen.Scheidung, False, @st3);
       end;
       {not-marr-Hinweis (005BA0DA..005BA1AE)}
       if Pos('and', DataModule2.tblEhenVerbind.AsString) > 0 then  {005BA0E0..BA0F8}
@@ -2533,6 +2514,7 @@ procedure TForm3.gedaus;
 var
   Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
+  FamilienQuellen: TGedcomFamilienQuellen;
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
@@ -2701,6 +2683,7 @@ begin
   while not DataModule2.tblPaare.Eof do                   //005AD2C3..D2D2 je->BF1F (Kopf-Test, First-Entry)
   begin
     SchreibeGedcomPaarFamilienkopf(f, DataModule2.LeseGedcomExportPaar);
+    FamilienQuellen := DataModule2.LeseGedcomPaarQuellen;
     if (Trim(DataModule2.tblPaareVb.AsString) = 'E') or    //005AC16C..C1A0 je->C1DC
        (Trim(DataModule2.tblPaareVb.AsString) = 'A') then  //005AC1A2..C1D6 jne->C7D2
     begin
@@ -2725,11 +2708,9 @@ begin
             WriteLn(f, '2 _WITN ' +                       //005AC667..C6A2 Cat3
               DataModule2.tblPaareHtz.AsString);
         end;
-        if DataModule2.tblPaareHq.AsString <> '' then      //005AC6A7..C6C1 jbe->C758
-          if DataModule2.tblGedcomQuellenTitel.FindKey(                 //005AC6C7..C704 je->C758
-            [DataModule2.tblPaareHq.AsString]) then
-            WriteLn(f, '2 SOUR @S' +                      //005AC706..C753 CatN3
-              IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');
+        if FamilienQuellen.Kirche <> '' then
+          SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+            FamilienQuellen.Kirche, False, nil);
       end;
       if Pos('E', DataModule2.tblPaareVb.AsString) > 0 then //005AC758..C77D jle->C795
         WriteLn(f, '1 _STAT MARRIED');                    //005AC77F..C790
@@ -2759,11 +2740,9 @@ begin
             WriteLn(f, '2 _WITN ' +                       //005ACC81..CCBC Cat3
               DataModule2.tblPaareStz.AsString);
         end;
-        if DataModule2.tblPaareSq.AsString <> '' then      //005ACCC1..CCDB jbe->CD72
-          if DataModule2.tblGedcomQuellenTitel.FindKey(                 //005ACCE1..CD1E je->CD72
-            [DataModule2.tblPaareSq.AsString]) then
-            WriteLn(f, '2 SOUR @S' +                      //005ACD20..CD6D CatN3
-              IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');
+        if FamilienQuellen.Standesamt <> '' then
+          SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+            FamilienQuellen.Standesamt, False, nil);
       end;
     end;
     if ((Trim(DataModule2.tblPaareSch.AsString) <> '') and //005ACD72..CD9D jbe->CDD5
@@ -2777,11 +2756,9 @@ begin
       begin
         SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f,
           DataModule2.tblPaareScho.AsString, locList, gIntWert35 = 1);
-        if Trim(DataModule2.tblPaareSchq.AsString) <> '' then //005AD15F..D179 jbe->D210
-          if DataModule2.tblGedcomQuellenTitel.FindKey(                 //005AD17F..D1BC je->D210
-            [DataModule2.tblPaareSchq.AsString]) then
-            WriteLn(f, '2 SOUR @S' +                      //005AD1BE..D20B CatN3
-              IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');
+        if Trim(FamilienQuellen.Scheidung) <> '' then
+          SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+            FamilienQuellen.Scheidung, False, nil);
       end;
     end;
     if DataModule2.tblPaareVb.AsString = 'A' then          //005AD210..D233 jne->D2A5

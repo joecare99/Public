@@ -941,6 +941,8 @@ type
     function LeseGedcomExportOrt: TGedcomExportOrt;
     function LeseGedcomVorfahrenLaufnummer: Integer;
     function LeseGedcomExportPaar: TGedcomExportPaar;
+    function LeseGedcomEheQuellen: TGedcomFamilienQuellen;
+    function LeseGedcomPaarQuellen: TGedcomFamilienQuellen;
     procedure DurchlaufeGedcomFamilienverweise(
       AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
     function LeseGedcomPersonEreignis(
@@ -7230,6 +7232,20 @@ begin
   Result.Vater := tblPaareFv.AsString;
   Result.Mutter := tblPaareFm.AsString;
   Result.Kinder := tblPaareFk.AsString;
+end;
+
+function TDataModule2.LeseGedcomEheQuellen: TGedcomFamilienQuellen;
+begin
+  Result.Kirche := tblEhenHqu.AsString;
+  Result.Standesamt := tblEhenSaqu.AsString;
+  Result.Scheidung := tblEhenSchqu.AsString;
+end;
+
+function TDataModule2.LeseGedcomPaarQuellen: TGedcomFamilienQuellen;
+begin
+  Result.Kirche := tblPaareHq.AsString;
+  Result.Standesamt := tblPaareSq.AsString;
+  Result.Scheidung := tblPaareSchq.AsString;
 end;
 
 function TDataModule2.LeseGedcomPersonEreignis(

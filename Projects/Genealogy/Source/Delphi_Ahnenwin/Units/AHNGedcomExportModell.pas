@@ -28,6 +28,10 @@ type
     Nummer, Vater, Mutter, Kinder: AnsiString;
   end;
 
+  TGedcomFamilienQuellen = record
+    Kirche, Standesamt, Scheidung: AnsiString;
+  end;
+
   TGedcomFamilienverweisEmpfaenger = procedure(AKind: Boolean;
     const ANummer: AnsiString) of object;
 

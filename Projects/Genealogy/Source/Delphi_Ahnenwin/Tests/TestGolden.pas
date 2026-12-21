@@ -325,6 +325,7 @@ var
   Ordner: string;
   AdoptionsVerweise: AnsiString;
   ExportPerson: TGedcomExportPerson;
+  FamilienQuellen: TGedcomFamilienQuellen;
 
   procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
   begin
@@ -352,6 +353,9 @@ var
     TestDaten.tblEhen2Nummer.AsInteger := APerson;
     TestDaten.tblEhen2Epnum.AsInteger := APartner;
     TestDaten.tblEhen2Verbind.AsString := 'Eheschliessung';
+    TestDaten.tblEhen2Hqu.AsString := 'Kirchenquelle';
+    TestDaten.tblEhen2Saqu.AsString := 'Standesquelle';
+    TestDaten.tblEhen2Schqu.AsString := 'Scheidungsquelle';
     TestDaten.tblEhen2.Post;
   end;
 
@@ -506,9 +510,18 @@ begin
     Adoption(19, 18, 0);
     TestDaten.tblAdoptionen.Close;
     TestDaten.tblEhen.Open;
+    TestDaten.tblEhen.First;
+    FamilienQuellen := TestDaten.LeseGedcomEheQuellen;
+    CheckEquals('Kirchenquelle', string(FamilienQuellen.Kirche));
+    CheckEquals('Standesquelle', string(FamilienQuellen.Standesamt));
+    CheckEquals('Scheidungsquelle', string(FamilienQuellen.Scheidung));
     TestDaten.ErstelleGedcomPaare(AdoptionsVerweise, Fortschritt.Melden);
     CheckEquals(3, TestDaten.tblPaare.RecordCount);
     PruefePaar('000011', '000012', '000013*000016*', '1');
+    FamilienQuellen := TestDaten.LeseGedcomPaarQuellen;
+    CheckEquals('Kirchenquelle', string(FamilienQuellen.Kirche));
+    CheckEquals('Standesquelle', string(FamilienQuellen.Standesamt));
+    CheckEquals('Scheidungsquelle', string(FamilienQuellen.Scheidung));
     PruefePaar('000000', '000014', '000015*000017*', '2');
     PruefePaar('000018', '000000', '000019*', '3');
     PruefeFamilienverweise(11, '1 FAMS @F1@'#13#10);

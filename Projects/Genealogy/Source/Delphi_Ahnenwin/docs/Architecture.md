@@ -2162,6 +2162,9 @@ Personenquellen liest der Personensnapshot; Suche und Referenzausgabe sind
 zwischen Datenmodul und GEDCOM-Dienst aufgeteilt. Die Vorfahrenvariante
 sammelt Satznummern weiterhin auch mehrfach und sucht Ereignisquellen auch
 mit leerem Titel; im Gesamtexport bleibt die jeweilige Leerpruefung erhalten.
+Auch die Quellen der drei Familienereignisse werden aus Ehe- bzw. Paar-Snapshot
+und dem gemeinsamen Suchdienst ausgegeben; die bisherigen unterschiedlichen
+Leerpruefungen und Ortsabhaengigkeiten bleiben bestehen.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:
