@@ -1113,37 +1113,7 @@ begin
   DataModule2.tblPersonen.FindKey([krg]);                        {00594BE9..C0B [ebp-8] ohne Result-Test}
   Screen.Cursor := crDefault;                               {00594C10..C19 TScreen xor edx}
   Form1.BearbeitenFrame.lblWert19.Visible := False;                           {00594C1E..C2D [404]}
-  if Trim(gStrTextWert39) <> '' then                         {00594C32..C49 Trim jbe->00594EC3}
-  begin
-    DataModule2.tblOrte.Open;                               {00594C4F..C5C [0CC]}
-    DataModule2.tblOrte.IndexName := 'ort_';                {00594C61..C73 [5956AC]}
-    DataModule2.tblAusgabeZeilen.Append;                             {00594C78..C85 [0E0]}
-    DataModule2.tblAusgabeZeilenZeile.AsString := ' ';               {00594C8A..C9E [1E8]+0B0 edx=595458}
-    DataModule2.tblAusgabeZeilen.Post;                               {00594CA4..CB3 +248}
-    DataModule2.tblAusgabeZeilen.Append;                             {00594CB9..CC6}
-    DataModule2.tblAusgabeZeilenZeile.AsString := ' ';               {00594CCB..CDF}
-    DataModule2.tblAusgabeZeilen.Post;                               {00594CE5..CF4}
-    DataModule2.tblAusgabeZeilen.Append;                             {00594CFA..D07}
-    DataModule2.tblAusgabeZeilenZeile.AsString := 'Orts-Abkürzungen: '; {00594D0C..D20 [5956BC]}
-    DataModule2.tblAusgabeZeilen.Post;                               {00594D26..D35}
-    DataModule2.tblAusgabeZeilen.Append;                             {00594D3B..D48}
-    DataModule2.tblAusgabeZeilenZeile.AsString := ' ';               {00594D4D..D61}
-    DataModule2.tblAusgabeZeilen.Post;                               {00594D67..D76}
-    DataModule2.tblOrte.First;                              {00594D7C..D89 [0CC]}
-    while not DataModule2.tblOrte.Eof do                    {00594D9C jmp->4E95; cond 4E95..4EA9 je->4DA1}
-    begin
-      u := Zahl6(DataModule2.tblOrte.RecNo);           {00594DA1..DBC vtbl+150 -> [ebp-0B30]}
-      if Pos(u, gStrTextWert39) > 0 then                     {00594DC1..DD4 @LStrPos jle->00594E6D}
-      begin
-        DataModule2.tblAusgabeZeilen.Append;                         {00594DDA..DE7}
-        DataModule2.tblAusgabeZeilenZeile.AsString :=                {00594DEC..E38 CatN edx=3}
-          DataModule2.tblOrteAbk.AsString + ': ' +          {[0A68] vtbl+60 push 595568}
-          DataModule2.tblOrteOrt.AsString;                  {[0A44] vtbl+60}
-        DataModule2.tblAusgabeZeilen.Post;                           {00594E3D..E67}
-      end;
-      DataModule2.tblOrte.Next;                             {00594E6D..E7A}
-    end;                            {00594E7F..E93 Bottom-Check faellt auf 4E95}
-  end;                                {00594EB7 jmp->00594EC3}
+  DataModule2.ErgaenzeOFBOrtsverzeichnis(gStrTextWert39);
   DataModule2.tblOFBArbeit.EmptyDataSet;                                 {00594EC3..ED0 [8B8]}
   gStrWert16 := '';                                      {00594EFD..F02 @LStrClr}
   if OFBUeberschrift(gStrWert16) then {00594F07..F1D je->005952BA}

@@ -822,6 +822,26 @@ begin
     Check(ElternNummer > 0);
     Check(TestDaten.tblOFBArbeit.FindKey(['000015']));
     CheckEquals(ElternNummer, TestDaten.tblOFBArbeitAus.AsInteger);
+    TestDaten.tblOrte.IndexName := 'ort_';
+    Check(TestDaten.tblOrte.FindKey(['ZZEheOrt930998']));
+    TestDaten.tblOrte.Edit;
+    TestDaten.tblOrteAbk.AsString := 'ZZ';
+    TestDaten.tblOrte.Post;
+    EhePosition := TestDaten.tblOrte.RecNo;
+    TestDaten.tblAusgabeZeilen.EmptyTable;
+    TestDaten.tblAusgabeZeilen.Open;
+    TestDaten.ErgaenzeOFBOrtsverzeichnis('');
+    CheckEquals(0, TestDaten.tblAusgabeZeilen.RecordCount);
+    TestDaten.ErgaenzeOFBOrtsverzeichnis(Zahl6(EhePosition) + '*');
+    CheckEquals(5, TestDaten.tblAusgabeZeilen.RecordCount);
+    TestDaten.tblAusgabeZeilen.First;
+    TestDaten.tblAusgabeZeilen.Next;
+    TestDaten.tblAusgabeZeilen.Next;
+    CheckEquals('Orts-Abk' + UTF8Encode(WideChar($00FC)) + 'rzungen:',
+      Trim(TestDaten.tblAusgabeZeilenZeile.AsString));
+    TestDaten.tblAusgabeZeilen.Last;
+    CheckEquals('ZZ: ZZEheOrt930998',
+      Trim(TestDaten.tblAusgabeZeilenZeile.AsString));
   finally
     Fortschritt.Free;
     TestDaten.Free;

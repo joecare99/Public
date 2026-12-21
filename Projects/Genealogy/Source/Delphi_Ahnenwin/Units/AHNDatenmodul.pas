@@ -925,6 +925,7 @@ type
     procedure ErstelleOFBFrauen(const AFilter: TOFBFilter; AMitLedigen,
       ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
     procedure BereiteOFBArbeitsdatenVor(ANurHofnamen, AMitLedigen: Boolean);
+    procedure ErgaenzeOFBOrtsverzeichnis(const AOrtsverweise: AnsiString);
     procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
       ANurVornamen: Boolean);
     procedure SetzeOFBEheSortierwert(AWeiblich: Boolean);
@@ -1185,7 +1186,7 @@ var
 
 implementation
 
-uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
+uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils, AHNOFBOrte,
   AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
   AHNOSBKopie;
 
@@ -8228,6 +8229,43 @@ begin
   if Result then
     AVerweis := tblOFBArbeitNm.AsInteger;
   tblOFBArbeit.IndexName := AAlterIndex;
+end;
+
+procedure TDataModule2.ErgaenzeOFBOrtsverzeichnis(
+  const AOrtsverweise: AnsiString);
+var
+  u: AnsiString;
+begin
+  if Trim(AOrtsverweise) <> '' then                         {00594C32..C49 Trim jbe->00594EC3}
+  begin
+    tblOrte.Open;                               {00594C4F..C5C [0CC]}
+    tblOrte.IndexName := IEOFBOrtsindex;                {00594C61..C73 [5956AC]}
+    tblAusgabeZeilen.Append;                             {00594C78..C85 [0E0]}
+    tblAusgabeZeilenZeile.AsString := ' ';               {00594C8A..C9E [1E8]+0B0 edx=595458}
+    tblAusgabeZeilen.Post;                               {00594CA4..CB3 +248}
+    tblAusgabeZeilen.Append;                             {00594CB9..CC6}
+    tblAusgabeZeilenZeile.AsString := ' ';               {00594CCB..CDF}
+    tblAusgabeZeilen.Post;                               {00594CE5..CF4}
+    tblAusgabeZeilen.Append;                             {00594CFA..D07}
+    tblAusgabeZeilenZeile.AsString := 'Orts-Abkürzungen: '; {00594D0C..D20 [5956BC]}
+    tblAusgabeZeilen.Post;                               {00594D26..D35}
+    tblAusgabeZeilen.Append;                             {00594D3B..D48}
+    tblAusgabeZeilenZeile.AsString := ' ';               {00594D4D..D61}
+    tblAusgabeZeilen.Post;                               {00594D67..D76}
+    tblOrte.First;                              {00594D7C..D89 [0CC]}
+    while not tblOrte.Eof do                    {00594D9C jmp->4E95; cond 4E95..4EA9 je->4DA1}
+    begin
+      u := Zahl6(tblOrte.RecNo);           {00594DA1..DBC vtbl+150 -> [ebp-0B30]}
+      if Pos(u, AOrtsverweise) > 0 then                     {00594DC1..DD4 @LStrPos jle->00594E6D}
+      begin
+        tblAusgabeZeilen.Append;                         {00594DDA..DE7}
+        tblAusgabeZeilenZeile.AsString :=                {00594DEC..E38 CatN edx=3}
+          OFBOrtsregisterZeile(tblOrteAbk.AsString, tblOrteOrt.AsString);                  {[0A44] vtbl+60}
+        tblAusgabeZeilen.Post;                           {00594E3D..E67}
+      end;
+      tblOrte.Next;                             {00594E6D..E7A}
+    end;                            {00594E7F..E93 Bottom-Check faellt auf 4E95}
+  end;                                {00594EB7 jmp->00594EC3}
 end;
 
 procedure TDataModule2.BereiteOFBArbeitsdatenVor(ANurHofnamen,

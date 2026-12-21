@@ -2193,6 +2193,8 @@ Index- und Bookmark-Ablauf bleibt dabei erhalten.
 Die Namensregistereintraege fuer Erwachsene und Kinder entstehen im
 OFB-Registermodell; ihre unterschiedlichen historischen Pruefungen des
 Geburtsjahres bleiben erhalten.
+Das OFB-Ortsverzeichnis wird durch das Datenmodul aus den verwendeten
+Ortsverweisen aufgebaut; die Zeilenformatierung liegt im Ortsmodell.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

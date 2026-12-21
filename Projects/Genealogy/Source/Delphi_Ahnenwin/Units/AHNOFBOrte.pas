@@ -8,10 +8,16 @@ type
 
 procedure ErgaenzeOFBOrt(AOrt: AnsiString; var AText, AErgebnis: AnsiString;
   ALesen: TOFBOrtLesen);
+function OFBOrtsregisterZeile(const AAbkuerzung, AOrt: AnsiString): AnsiString;
 
 implementation
 
-uses SysUtils, AHNHelpers;
+uses SysUtils, AHNHelpers, AHNImportExportFormatStrings;
+
+function OFBOrtsregisterZeile(const AAbkuerzung, AOrt: AnsiString): AnsiString;
+begin
+  Result := AAbkuerzung + IEOFBOrtsabkuerzungTrenner + AOrt;
+end;
 
 procedure ErgaenzeOFBOrt(AOrt: AnsiString; var AText, AErgebnis: AnsiString;
   ALesen: TOFBOrtLesen);
