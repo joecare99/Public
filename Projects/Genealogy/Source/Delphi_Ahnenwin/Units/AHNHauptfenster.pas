@@ -8381,50 +8381,7 @@ begin
                 //005ECA15-005EDC10: 44 Felder von Table1, jedes mit
                 //@Write0Bool + @Flush + @_IOTest; Tab als Trenner
                 //ausser beim ersten Feld (@LStrCat3 mit 5EECF8=#9).
-                Write(F, IntToStr(DataModule2.tblPersonenNummer.AsInteger)); Flush(F);
-                Write(F, #9 + IntToStr(DataModule2.tblPersonenVater.AsInteger)); Flush(F);
-                Write(F, #9 + IntToStr(DataModule2.tblPersonenMutter.AsInteger)); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenName.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenVornamen.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenRufname.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenGeschlecht.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenReligion.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenBeruf.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenGebtag.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenGebmonat.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenGebjahr.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenGebort.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenTauftag.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenTaufmonat.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenTaufjahr.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenTaufort.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenTaufpat.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenLebensort.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenSttag.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenStmonat.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenStjahr.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenStort.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenTodesurs.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenBegtag.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenBegmonat.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenBegjahr.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenBegort.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenQuelle.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenQuelleg.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenQuellet.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenQuelles.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenQuelleb.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenLebt.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenNamex.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenIDNR.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenKistat.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenHausname.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenAdr1.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenAdr2.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenPLZ.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenOrt.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenAdrzus.AsString); Flush(F);
-                Write(F, #9 + DataModule2.tblPersonenAlter.AsString); Flush(F);
+                DataModule2.SchreibeExcelPersonenfelder(F);
                 //005ED634-005ED6B8: FindKey in Table10 [0A4] mit der
                 //Personennummer; ohne Treffer direkt zum Zeilenende.
                 if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
@@ -8477,50 +8434,7 @@ begin
                       //(Original-Quirk - jede Zeile enthaelt den
                       //Personenblock noch einmal).
                       Write(F, #9 + ' '); Writeln(F);              //005EDC7F
-                      Write(F, IntToStr(DataModule2.tblPersonenNummer.AsInteger)); Flush(F);
-                      Write(F, #9 + IntToStr(DataModule2.tblPersonenVater.AsInteger)); Flush(F);
-                      Write(F, #9 + IntToStr(DataModule2.tblPersonenMutter.AsInteger)); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenName.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenVornamen.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenRufname.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenGeschlecht.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenReligion.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenBeruf.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenGebtag.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenGebmonat.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenGebjahr.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenGebort.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenTauftag.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenTaufmonat.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenTaufjahr.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenTaufort.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenTaufpat.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenLebensort.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenSttag.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenStmonat.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenStjahr.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenStort.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenTodesurs.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenBegtag.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenBegmonat.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenBegjahr.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenBegort.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenQuelle.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenQuelleg.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenQuellet.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenQuelles.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenQuelleb.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenLebt.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenNamex.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenIDNR.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenKistat.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenHausname.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenAdr1.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenAdr2.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenPLZ.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenOrt.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenAdrzus.AsString); Flush(F);
-                      Write(F, #9 + DataModule2.tblPersonenAlter.AsString); Flush(F);
+                      DataModule2.SchreibeExcelPersonenfelder(F);
                     end;
                   end;
                 end;

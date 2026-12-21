@@ -1431,6 +1431,28 @@ begin
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
+    Rewrite(ausgabeText);
+    try
+      DataModule2.SchreibeExcelPersonenfelder(ausgabeText);
+    finally
+      CloseFile(ausgabeText);
+    end;
+    exportText := TStringList.Create;
+    try
+      exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
+      CheckEquals(1, exportText.Count);
+      Check(Pos(IntToStr(Basis + 1) + #9'0'#9'0'#9'NachTest1'#9,
+        exportText[0]) = 1, 'Excel-Personenblock beginnt mit Nummer und Eltern');
+      Check(Pos(#9'1890'#9, exportText[0]) > 0, 'Geburtsjahr im Personenblock');
+      anzahl := 0;
+      for j := 1 to Length(exportText[0]) do
+        if exportText[0][j] = #9 then Inc(anzahl);
+      CheckEquals(43, anzahl, '44 Personenfelder');
+    finally
+      exportText.Free;
+      DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt'));
+    end;
     verwandtenErgebnis := TVerwandtenErgebnis.Create;
     try
       DataModule2.LeseTantenUndOnkel('', IntToStr(Basis + 1) + '*',
