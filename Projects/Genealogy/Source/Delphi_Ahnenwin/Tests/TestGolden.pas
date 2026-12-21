@@ -1610,6 +1610,46 @@ begin
       DataModule2.tblPersonen.Refresh;
     end;
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    namensTestKommentar := DataModule2.tblPersonenKommentar.AsString;
+    try
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenGebjahr.AsString := '1890';
+      DataModule2.tblPersonenGebmonat.AsString := '03';
+      DataModule2.tblPersonenGebtag.AsString := '04';
+      DataModule2.tblPersonenTaufjahr.AsString := '1891';
+      DataModule2.tblPersonenTaufmonat.AsString := '05';
+      DataModule2.tblPersonenTauftag.AsString := '06';
+      DataModule2.tblPersonen.Post;
+      DataModule2.AktualisiereDetailsIndexdatum;
+      CheckEquals('1890', DataModule2.tblPersonenIndj.AsString);
+      CheckEquals('03', DataModule2.tblPersonenIndm.AsString);
+      CheckEquals('04', DataModule2.tblPersonenIndt.AsString);
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenGebjahr.Clear;
+      DataModule2.tblPersonen.Post;
+      DataModule2.AktualisiereDetailsIndexdatum;
+      CheckEquals('1891', DataModule2.tblPersonenIndj.AsString);
+      CheckEquals('05', DataModule2.tblPersonenIndm.AsString);
+      CheckEquals('06', DataModule2.tblPersonenIndt.AsString);
+    finally
+      DataModule2.BeginnePersonenLadevorgang;
+      try
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenGebjahr.AsString := '1890';
+        DataModule2.tblPersonenGebmonat.Clear;
+        DataModule2.tblPersonenGebtag.Clear;
+        DataModule2.tblPersonenTaufjahr.AsString := '1890';
+        DataModule2.tblPersonenTaufmonat.Clear;
+        DataModule2.tblPersonenTauftag.Clear;
+        DataModule2.tblPersonenIndj.Clear;
+        DataModule2.tblPersonenIndm.Clear;
+        DataModule2.tblPersonenIndt.Clear;
+        DataModule2.tblPersonenKommentar.AsString := namensTestKommentar;
+        DataModule2.tblPersonen.Post;
+      finally
+        DataModule2.BeendePersonenLadevorgang;
+      end;
+    end;
     nachnamenOffen := DataModule2.tblNachnamen.Active;
     excelEhenOffen := DataModule2.tblEhen.Active;
     altNachnamenIndex := DataModule2.tblNachnamen.IndexName;

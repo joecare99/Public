@@ -824,6 +824,7 @@ type
     procedure RegistriereOrt(const AOrt: string);
     procedure RegistriereDetailsEheorte(const AHeirat, AStandesamt,
       AScheidung: string);
+    procedure AktualisiereDetailsIndexdatum;
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
@@ -5747,6 +5748,32 @@ begin
       end;
   for I := 0 to 2 do
     MerkeOrtsvorschlag(Orte[I]);
+end;
+
+procedure TDataModule2.AktualisiereDetailsIndexdatum;
+begin
+  if Trim(tblPersonenGebjahr.AsString) <> '' then
+  begin
+    try
+      tblPersonen.Edit;
+      tblPersonenIndj.AsString := tblPersonenGebjahr.AsString;
+      tblPersonenIndm.AsString := tblPersonenGebmonat.AsString;
+      tblPersonenIndt.AsString := tblPersonenGebtag.AsString;
+      tblPersonen.Post;
+    except
+    end;
+  end
+  else
+  begin
+    try
+      tblPersonen.Edit;
+      tblPersonenIndj.AsString := tblPersonenTaufjahr.AsString;
+      tblPersonenIndm.AsString := tblPersonenTaufmonat.AsString;
+      tblPersonenIndt.AsString := tblPersonenTauftag.AsString;
+      tblPersonen.Post;
+    except
+    end;
+  end;
 end;
 
 function TDataModule2.PositioniereOrtsdatei(const AOrt: string): Boolean;

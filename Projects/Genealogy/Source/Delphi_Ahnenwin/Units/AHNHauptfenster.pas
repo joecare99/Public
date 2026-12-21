@@ -7407,30 +7407,7 @@ begin
       DataModule2.tblEhen.Post;
     end;
 
-    { The date for the index is taken from the year of the birth, if there
-      is one, otherwise from the year of the baptism. }
-    if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then
-    begin
-      try
-        DataModule2.tblPersonen.Edit;
-        DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenGebjahr.AsString;
-        DataModule2.tblPersonenIndm.AsString := DataModule2.tblPersonenGebmonat.AsString;
-        DataModule2.tblPersonenIndt.AsString := DataModule2.tblPersonenGebtag.AsString;
-        DataModule2.tblPersonen.Post;
-      except
-      end;
-    end
-    else
-    begin
-      try
-        DataModule2.tblPersonen.Edit;
-        DataModule2.tblPersonenIndj.AsString := DataModule2.tblPersonenTaufjahr.AsString;
-        DataModule2.tblPersonenIndm.AsString := DataModule2.tblPersonenTaufmonat.AsString;
-        DataModule2.tblPersonenIndt.AsString := DataModule2.tblPersonenTauftag.AsString;
-        DataModule2.tblPersonen.Post;
-      except
-      end;
-    end;
+    DataModule2.AktualisiereDetailsIndexdatum;
   end;
 
   gIntWert110 := 0;
