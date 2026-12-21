@@ -2048,7 +2048,8 @@ Adressdokumentation erhalten.
 
 ### Import/Export: ersetzter GEDCOM-Import
 
-Der private, nicht aufgerufene `gedein_5_legacy`-Ablauf wurde entfernt.
+Die im Projekt nicht aufgerufenen historischen GEDCOM-Importablaeufe
+`gedein_5_legacy`, `gedein`, `gedein_neu` und `gedein2` wurden entfernt.
 Der angebotene Einstieg `gedein_5` verwendet weiterhin den zweistufigen
 GEDCOM-Import. Gemeinsame historische Hilfsroutinen bleiben bis zur
 gesonderten Pruefung ihrer weiteren Aufrufer erhalten.
