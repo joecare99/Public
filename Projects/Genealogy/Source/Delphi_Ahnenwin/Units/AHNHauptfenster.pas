@@ -60,6 +60,7 @@ type
     procedure ZeigeVerwandtschaftsliste(AMaennlich: Boolean);
     procedure BeginneSpitzVorfahrenFortschritt(Sender: TObject);
     procedure BeginneTaufortkorrektur(Sender: TObject);
+    procedure SetzeVorfahrenUntertitel(const AText: string);
     procedure ZeigeSpitzVorfahrenFortschritt(AWert: Integer);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
@@ -747,7 +748,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
+  AHNGlobals, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
   AHNFamilienMenueVM,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
@@ -3299,19 +3300,19 @@ begin
 
 end;
 
+procedure TForm1.SetzeVorfahrenUntertitel(const AText: string);
+begin
+  gUntertitel := AText;
+end;
+
 procedure TForm1.Vorlist(Sender: TObject);
 var
   startNummer, potenzGrenze, generationenAnzahl, potenzBasis: Integer; //[ebp-30]/[-14]/[-10]/ebx
-  laufZaehler, vaterAnzahl, personenAnzahl: Integer; //edi/esi/[-34]/[-3C]
+  personenAnzahl: Integer;
   listenArt: Integer;                          //[ebp-38] ComboBox1.ItemIndex
-  nummerText, meldungText, eingabeText: AnsiString; //[ebp-58]/[-50]/[-94]/[-A4]/[-78]
-  datumText, zeilenText, textPuffer, letzteQuelle, quellenTitel: AnsiString; //Datums-/Zeilenpuffer
-  aktuelleNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
-  Duplikate: TVorfahrenDuplikateModel;
-  EheDaten: TVorfahrenEheDaten;
-  PersonDaten: TVorfahrenPersonenKopf;
-  PersonOptionen: TVorfahrenPersonenOptionen;
-  PersonAnzeige: TVorfahrenPersonenAnzeige;
+  meldungText, eingabeText: AnsiString;
+  AusgabeOptionen: TVorfahrenAusgabeOptionen;
+  Ausgabe: TVorfahrenAusgabeViewModel;
   zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
 begin
@@ -3395,97 +3396,27 @@ begin
       //Sanduhr fuer die Ausgabe.
       listenArt := Form19.cmbListenart.ItemIndex;              //00608769 ([edx+0C8])
       Screen.Cursor := crHourGlass;                         //0060877D
-      laufZaehler := 1;                                            //esi
-      //[ebp-20] := 0, Table38 (530) mit Index 'tit' oeffnen.
-      DataModule2.tblGedcomQuellenTitel.Open;                             //00608799
-      DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';               //006087B0
-      DataModule2.tblGedcomQuellenTitel.First;                            //006087C2
-      vaterAnzahl := 1;                                        //[ebp-1C] Zeilenzaehler
-      gListenTitel := 'Vorfahren von';                     //006087D8
-      //006087E2-0060B64E: Ausgabe-Schleife ueber alle Saetze in
-      //Table24. Pro Satz wird - je nach CheckBox7/ComboBox1 -
-      //ein Datensatz in Table27 (chronologisch) und/oder eine
-      //Textzeile in Table14 (memo) erzeugt. [ebp-1C] zaehlt die
-      //Zeilen, [ebp-20]/[ebp-24] sind Zwischenspeicher.
-      Duplikate := TVorfahrenDuplikateModel.Create;
+      gListenTitel := 'Vorfahren von';
+      AusgabeOptionen.Basis := potenzBasis;
+      AusgabeOptionen.Grenze := potenzGrenze;
+      AusgabeOptionen.Listenart := listenArt;
+      AusgabeOptionen.Alphabetisch := Form19.chkAlphabetisch.Checked;
+      AusgabeOptionen.Ahnenschwund := Form19.chkAhnenschwund.Checked;
+      AusgabeOptionen.Ehequellen := Form19.chkQuellen.Checked;
+      AusgabeOptionen.Trauzeugen := Form19.chkHofname.Checked;
+      AusgabeOptionen.Lebensquellen := Form19.chkLebensorte.Checked;
+      AusgabeOptionen.Personenoptionen.Grossbuchstaben := Form19.chkGrossbuchstaben.Checked;
+      AusgabeOptionen.Personenoptionen.Religion := Form19.chkDatensatzNr.Checked;
+      AusgabeOptionen.Personenoptionen.Beruf := Form19.chkAndereSchreibweise.Checked;
+      AusgabeOptionen.Personenoptionen.Hausname := Form19.chkTrauzeugen.Checked;
+      AusgabeOptionen.Personenoptionen.ID := Form19.chkBeruf.Checked;
+      AusgabeOptionen.Personenoptionen.Datensatznummer := Form19.chkBuergerorte.Checked;
+      Ausgabe := TVorfahrenAusgabeViewModel.Create(DataModule2, AusgabeOptionen,
+        gSortierteNamen, gSortierteKekZeilen, SetzeVorfahrenUntertitel);
       try
-      while not DataModule2.tblVorfahren.Eof do             //0060B68D
-      begin
-        nummerText := '';                                    //[ebp-2C] Zeilennummer
-        //006087E7-006088E6: CheckBox8 - Doppelsuche. Ist die
-        //Person im Verarbeitungsstring [ebp-50] bereits enthalten,
-        //wird der Kek aus dem 'dsn'-Index gelesen und der Satz
-        //ueber die Pp-Nummer wiederhergestellt; sonst wird die
-        //Nummer in den Verarbeitungsstring aufgenommen.
-        doppelZeilenNr := DataModule2.BereiteVorfahrenzeileVor(
-          Form19.chkAhnenschwund.Checked, Duplikate);
-        //0060894E-00608F61: Table27-Datensatz (nur wenn
-        //CheckBox7 gesetzt oder Listenart=0).
-        if Form19.chkAlphabetisch.Checked or (listenArt <> 1) then
-          DataModule2.SchreibeVorfahrenAlphabetzeile(
-            AHNAnzeigeVM.VorfahrenAlphabetzeile, nummerText, datumText);
-        //00608F76-00608FE5: nur im Modus 'chronologisch' und
-        //wenn die ComboBox1 nicht 'alphabetisch' ist. Leerzeilen
-        //und Generationsueberschriften in Table14 (0E0) erzeugen.
-        if listenArt <> 1 then                           //00608F7A
-        begin
-          if not DataModule2.BereiteChronologischeVorfahrenzeileVor(
-            potenzBasis, potenzGrenze, laufZaehler, textPuffer,
-            aktuelleNummer) then
-            Break;
-          //00609161-00609603: Ehen des Vorfahren aus Table18
-          //(140) lesen und als 'ooS ' bzw. 'oo '-Zeilen in
-          //Table14Zeile ergaenzen. CheckBox14/15 steuern die
-          //Trauzeugen- und Quellenangaben.
-          if DataModule2.BereiteVorfahreneheVor(aktuelleNummer,
-            Form19.chkQuellen.Checked, EheDaten, zeilenText) then
-          begin
-            zeilenText := AHNAnzeigeVM.VorfahrenEhezeile(EheDaten, zeilenText,
-              letzteQuelle, Form19.chkQuellen.Checked, Form19.chkHofname.Checked,
-              nummerText, datumText);
-            DataModule2.SchreibeVorfahrenehe(zeilenText, nummerText,
-              gSortierteKekZeilen);
-          end;
-        end;
-          //00609E75-0060B5AD: Namenszeile, optionale Merkmale
-          //(Religion/Beruf/Hausname/IDNR/DS/Quelle) und die
-          //Geburts-, Tauf-, Sterbe-, Bestattungs- und Wohnort-
-          //zeilen des Vorfahren. [ebp-2C]<>0 bedeutet
-          //Doppeleintrag -> nur 's.Nr.'-Zeile (0060B5AD).
-          if doppelZeilenNr <> 0 then
-            DataModule2.SchreibeVorfahrenDoppelzeile(doppelZeilenNr)
-          else
-          begin
-            PersonDaten := DataModule2.BeginneVorfahrenperson;
-            PersonOptionen.Grossbuchstaben := Form19.chkGrossbuchstaben.Checked;
-            PersonOptionen.Religion := Form19.chkDatensatzNr.Checked;
-            PersonOptionen.Beruf := Form19.chkAndereSchreibweise.Checked;
-            PersonOptionen.Hausname := Form19.chkTrauzeugen.Checked;
-            PersonOptionen.ID := Form19.chkBeruf.Checked;
-            PersonOptionen.Datensatznummer := Form19.chkBuergerorte.Checked;
-            PersonAnzeige := AHNAnzeigeVM.VorfahrenPersonenkopf(PersonDaten, PersonOptionen);
-            DataModule2.SchreibeVorfahrenpersonenkopf(PersonDaten, PersonAnzeige,
-              gSortierteNamen);
-            textPuffer := PersonAnzeige.LetzterTextpuffer;
-            zeilenText := PersonAnzeige.Text;
-            if vaterAnzahl = 1 then
-              gUntertitel := PersonAnzeige.Untertitel;
-            //0060A4EF-0060A5EF: 'Quelle: ' aus Titel (0A18).
-            if Form19.chkLebensorte.Checked and
-               DataModule2.LeseVorfahrenKopfquelle(letzteQuelle, quellenTitel) then
-              zeilenText := zeilenText + #13 + #10 + 'Quelle: ' + quellenTitel;
-            DataModule2.SetzeVorfahrenPersonentext(zeilenText);
-            zeilenText := AHNAnzeigeVM.VorfahrenLebenszeilen(
-              DataModule2.LeseVorfahrenLebensdaten, zeilenText,
-              Form19.chkLebensorte.Checked, nummerText, datumText);
-            DataModule2.SchliesseVorfahrenpersonAb(zeilenText);
-          end;
-        //0060B64E-0060B68D: Zeilenzaehler erhoehen und naechster Satz.
-        Inc(vaterAnzahl);                                   //[ebp-1C] (Zeilenzaehler)
-        DataModule2.tblVorfahren.Next;                        //0060B65E
-      end;
+        Ausgabe.Erzeuge;
       finally
-        Duplikate.Free;
+        Ausgabe.Free;
       end;
       //0060B693-0060B6B4: Sonderfall 'CheckBox7 und nicht
       //alphabetisch' merken und den Dialog mit mrCancel schliessen.

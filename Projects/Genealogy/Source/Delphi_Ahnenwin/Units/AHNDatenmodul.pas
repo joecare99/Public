@@ -26,6 +26,7 @@ type
     lefStandesamtsort, lefNachname, lefGeburtsort, lefTaufort, lefSterbeort,
     lefBestattungsort);
   TOrtPauseAbfrage = function: Boolean of object;
+  TVorfahrenZeileVerarbeiten = function: Boolean of object;
   TPersonenAnzeigeKopf = record
     Name: string;
     Quelle: string;
@@ -989,6 +990,7 @@ type
     procedure SchreibeVorfahrenpersonenkopf(const ADaten: TVorfahrenPersonenKopf;
       const AAnzeige: TVorfahrenPersonenAnzeige; ASortierteNamen: TStrings);
     procedure SchreibeVorfahrenDoppelzeile(ANummer: Integer);
+    procedure DurchlaufeVorfahrenausgabe(AVerarbeiten: TVorfahrenZeileVerarbeiten);
     function LeseVorfahrenKopfquelle(var ALetzteQuelle: string;
       out ATitel: string): Boolean;
     procedure SetzeVorfahrenPersonentext(const AText: string);
@@ -2951,6 +2953,19 @@ begin
   Result.ID := tblPersonen7IDNR.AsString;
   Result.Geburtsjahr := tblPersonen7Gebjahr.AsString;
   Result.Sterbejahr := tblPersonen7Stjahr.AsString;
+end;
+
+procedure TDataModule2.DurchlaufeVorfahrenausgabe(
+  AVerarbeiten: TVorfahrenZeileVerarbeiten);
+begin
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.First;
+  while not tblVorfahren.Eof do
+  begin
+    if not AVerarbeiten then Break;
+    tblVorfahren.Next;
+  end;
 end;
 
 function TDataModule2.LeseVorfahrenKopfquelle(var ALetzteQuelle: string;

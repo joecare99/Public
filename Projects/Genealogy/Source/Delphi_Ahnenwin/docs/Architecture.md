@@ -169,6 +169,8 @@ Anzeige-ViewModel zusammengesetzt; Tabellen- und Quellencursor bleiben im
 Datenmodul, einschliesslich der historischen Quellenauswahl bei Scheidungen.
 Personenkopf, Sortierschluessel und Untertitel der Vorfahrenausgabe bereitet
 das Anzeige-ViewModel aus einem Datenrecord und den gewaehlten Optionen auf.
+`TVorfahrenAusgabeViewModel` koordiniert diese Ausgabeschritte und haelt deren
+Laufpuffer; das Datenmodul fuehrt die Tabelleniteration und Quellencursor.
 Lebensereignisse und ihre Quellenzusatze werden ebenfalls im Anzeige-ViewModel
 formatiert; das Datenmodul liest die Felder und speichert die fertige Zeile.
 Die historischen Datums- und Quellenpuffer sowie die Quellenoption bleiben erhalten.

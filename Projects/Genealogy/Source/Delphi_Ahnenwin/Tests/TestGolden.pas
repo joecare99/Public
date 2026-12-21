@@ -172,6 +172,7 @@ type
     FMeldungenGeschlossen: Integer;
     FListenart, FGenerationen: Integer;
     FStartKek: Integer;
+    FAhnenschwund: Boolean;
     FMeldung: string;
     procedure Timer(Sender: TObject);
   public
@@ -1171,6 +1172,7 @@ begin
     begin
       if FListenart >= 0 then
         Form19.cmbListenart.ItemIndex := FListenart;
+      if FAhnenschwund then Form19.chkAhnenschwund.Checked := True;
       Form19.edtGenerationen.Text := IntToStr(FGenerationen);
       Form19.edtKekNr.Text := IntToStr(FStartKek);
       FParameterErledigt := True;
@@ -3026,6 +3028,36 @@ begin
     Check(Pos('AhnenTest3', DruckvorschauForm.ListenZeilen.Text) = 0,
       'Grossvater ausserhalb der Generationsgrenze');
     DruckvorschauForm.Close;
+
+    Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenMutter.AsInteger := personen[1];
+    DataModule2.tblPersonen.Post;
+    try
+      automation.FParameterErledigt := False;
+      automation.FMeldungenGeschlossen := 0;
+      automation.FListenart := 1;
+      automation.FGenerationen := 2;
+      automation.FStartKek := 1;
+      automation.FAhnenschwund := True;
+      automation.FTimer.Enabled := True;
+      try
+        Form1.Listen2Click(nil);
+      finally
+        automation.FTimer.Enabled := False;
+        automation.FAhnenschwund := False;
+      end;
+      Check(DruckvorschauForm.Visible, 'Vorschau mit Ahnenschwund');
+      Check(Pos('s.Nr. 2', DruckvorschauForm.ListenZeilen.Text) > 0,
+        'Wiederholter Vorfahr verweist auf seine Kekule-Nummer: ' +
+        DruckvorschauForm.ListenZeilen.Text);
+      DruckvorschauForm.Close;
+    finally
+      Check(DataModule2.tblPersonen.FindKey([personen[0]]));
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenMutter.AsInteger := personen[2];
+      DataModule2.tblPersonen.Post;
+    end;
 
     automation.FParameterErledigt := False;
     automation.FMeldungenGeschlossen := 0;
