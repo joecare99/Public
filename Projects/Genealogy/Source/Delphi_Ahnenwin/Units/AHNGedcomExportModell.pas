@@ -7,6 +7,8 @@ type
     Nummer: Integer;
     Vornamen, Name, Namex, Rufname, Hausname: AnsiString;
     Geschlecht, Beruf, Religion, ID, Lebt: AnsiString;
+    Lebensort, Adresse1, Adresse2, Adresszusatz, PLZ, Ort: AnsiString;
+    Telefon, Email, Webseite: AnsiString;
   end;
 
   TGedcomExportQuelle = record

@@ -2134,6 +2134,9 @@ Auch Ortsfelder werden als Snapshot an den GEDCOM-Schreiber uebergeben;
 die unterschiedlichen MAP-/GOV-Zeilen und nicht konvertierten Felder bleiben
 erhalten. Die bisherige, nicht implementierte Ortspositionierung innerhalb
 der Referenzliste wird dabei bewusst nicht veraendert.
+Der Wohnsitzblock verwendet denselben Personensnapshot; unterschiedliche
+Leerzeichen und die abweichende Behandlung einzelner Kontaktfelder ohne
+Wohnort oder erste Adresszeile bleiben je Exportvariante bestehen.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

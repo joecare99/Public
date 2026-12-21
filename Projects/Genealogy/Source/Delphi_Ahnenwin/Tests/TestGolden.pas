@@ -712,6 +712,9 @@ begin
     DataModule2.tblPersonenGeschlecht.AsString := 'M';
     DataModule2.tblPersonenName.AsString := 'Muster';
     DataModule2.tblPersonenVornamen.AsString := 'Max';
+    DataModule2.tblPersonenLebensort.AsString := 'Wohnort';
+    DataModule2.tblPersonenAdr1.AsString := 'Weg 1';
+    DataModule2.tblPersonenEma.AsString := 'test@example.invalid';
     DataModule2.tblPersonenKommentar.AsString := 'Erste'#13#10'Zweite';
     DataModule2.tblPersonen.Post;
     VaterAngelegt := True;
@@ -720,6 +723,9 @@ begin
     CheckEquals('Muster', string(ExportPerson.Name));
     CheckEquals('Max', string(ExportPerson.Vornamen));
     CheckEquals('M', string(ExportPerson.Geschlecht));
+    CheckEquals('Wohnort', string(ExportPerson.Lebensort));
+    CheckEquals('Weg 1', string(ExportPerson.Adresse1));
+    CheckEquals('test@example.invalid', string(ExportPerson.Email));
     Check(DataModule2.HatGedcomPersonKommentar);
     Kommentar := TStringList.Create;
     try

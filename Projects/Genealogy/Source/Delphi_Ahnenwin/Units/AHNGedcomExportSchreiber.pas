@@ -29,10 +29,49 @@ procedure SchreibeGedcomQuelle(var ADatei: TextFile;
   AUtf8, AVorfahren: Boolean);
 procedure SchreibeGedcomOrt(var ADatei: TextFile; ANummer: Integer;
   const AOrt: TGedcomExportOrt; AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomWohnsitz(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomWohnsitz(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
+var
+  HatWohnsitz: Boolean;
+  Text: AnsiString;
+
+  procedure SchreibeFeld(const APraefix, AWert: AnsiString);
+  begin
+    if Trim(AWert) = '' then Exit;
+    if AVorfahren then Text := AWert else Text := Trim(AWert);
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, APraefix + Text);
+  end;
+
+begin
+  HatWohnsitz := (Trim(APerson.Lebensort) <> '') or
+    (Trim(APerson.Adresse1) <> '');
+  if HatWohnsitz then WriteLn(ADatei, IEGedcomWohnsitz);
+  if not (AVorfahren or HatWohnsitz) then Exit;
+  SchreibeFeld(IEGedcomWohnsitzOrt, APerson.Lebensort);
+  if Trim(APerson.Adresse1) <> '' then
+  begin
+    if AVorfahren then
+      WriteLn(ADatei, IEGedcomWohnsitzAdresse + ' ')
+    else
+      WriteLn(ADatei, IEGedcomWohnsitzAdresse);
+    SchreibeFeld(IEGedcomWohnsitzAdresse1, APerson.Adresse1);
+  end;
+  SchreibeFeld(IEGedcomWohnsitzAdresse2, APerson.Adresse2);
+  SchreibeFeld(IEGedcomWohnsitzAdresse3, APerson.Adresszusatz);
+  SchreibeFeld(IEGedcomWohnsitzPLZ, APerson.PLZ);
+  SchreibeFeld(IEGedcomWohnsitzStadt, APerson.Ort);
+  SchreibeFeld(IEGedcomWohnsitzTelefon, APerson.Telefon);
+  SchreibeFeld(IEGedcomWohnsitzEmail, APerson.Email);
+  SchreibeFeld(IEGedcomWohnsitzWebseite, APerson.Webseite);
+end;
 
 procedure SchreibeGedcomOrt(var ADatei: TextFile; ANummer: Integer;
   const AOrt: TGedcomExportOrt; AUtf8, AVorfahren: Boolean);

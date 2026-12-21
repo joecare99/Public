@@ -7159,6 +7159,15 @@ begin
   Result.Religion := tblPersonenReligion.AsString;
   Result.ID := tblPersonenIDNR.AsString;
   Result.Lebt := tblPersonenLebt.AsString;
+  Result.Lebensort := tblPersonenLebensort.AsString;
+  Result.Adresse1 := tblPersonenAdr1.AsString;
+  Result.Adresse2 := tblPersonenAdr2.AsString;
+  Result.Adresszusatz := tblPersonenAdrzus.AsString;
+  Result.PLZ := tblPersonenPLZ.AsString;
+  Result.Ort := tblPersonenOrt.AsString;
+  Result.Telefon := tblPersonenTel.AsString;
+  Result.Email := tblPersonenEma.AsString;
+  Result.Webseite := tblPersonenUr.AsString;
 end;
 
 function TDataModule2.LeseGedcomExportQuelle: TGedcomExportQuelle;

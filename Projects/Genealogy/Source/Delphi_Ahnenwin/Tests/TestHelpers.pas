@@ -45,6 +45,7 @@ type
     procedure TestGedcomQuellenBemerkung;
     procedure TestGedcomQuelle;
     procedure TestGedcomOrt;
+    procedure TestGedcomWohnsitz;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -53,6 +54,70 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomWohnsitz;
+var
+  Person: TGedcomExportPerson;
+
+  function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomWohnsitz(Datei, Person, AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Person.Lebensort := ' M' + #252 + 'nchen ';
+  Person.Adresse1 := ' Weg 1 ';
+  Person.Adresse2 := ' Zusatz ';
+  Person.Adresszusatz := ' Etage ';
+  Person.PLZ := ' 80000 ';
+  Person.Ort := ' Ort ';
+  Person.Telefon := ' Tel ';
+  Person.Email := ' Mail ';
+  Person.Webseite := ' Web ';
+  CheckEquals(string('1 RESI'#13#10'2 PLAC  M'#$C3#$BC'nchen '#13#10 +
+    '2 ADDR '#13#10'3 ADR1  Weg 1 '#13#10'3 ADR2  Zusatz '#13#10 +
+    '3 ADR3  Etage '#13#10'3 POST  80000 '#13#10'3 CITY  Ort '#13#10 +
+    '2 PHON  Tel '#13#10'2 EMAIL  Mail '#13#10'2 WWW  Web '#13#10),
+    string(Ausgabe(True, True)));
+  CheckEquals(string('1 RESI'#13#10'2 PLAC M' + #252 + 'nchen'#13#10 +
+    '2 ADDR'#13#10'3 ADR1 Weg 1'#13#10'3 ADR2 Zusatz'#13#10 +
+    '3 ADR3 Etage'#13#10'3 POST 80000'#13#10'3 CITY Ort'#13#10 +
+    '2 PHON Tel'#13#10'2 EMAIL Mail'#13#10'2 WWW Web'#13#10),
+    string(Ausgabe(False, False)));
+  Person.Lebensort := '';
+  Person.Adresse1 := '';
+  Person.Adresse2 := '';
+  Person.Adresszusatz := '';
+  Person.PLZ := '';
+  Person.Ort := '';
+  Person.Telefon := '';
+  Person.Webseite := '';
+  CheckEquals('2 EMAIL  Mail '#13#10, string(Ausgabe(False, True)));
+  CheckEquals('', string(Ausgabe(False, False)));
+end;
 
 procedure THelperTests.TestGedcomOrt;
 var

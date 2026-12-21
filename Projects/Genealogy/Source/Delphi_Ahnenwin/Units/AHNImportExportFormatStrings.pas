@@ -99,6 +99,17 @@ const
   IEGedcomOrtBreite = '2 LATI ';
   IEGedcomOrtMaidenhead = '1 _MAIDENHEAD ';
   IEGedcomOrtMaidenheadTyp = '2 TYPE MAIDENHEAD';
+  IEGedcomWohnsitz = '1 RESI';
+  IEGedcomWohnsitzOrt = '2 PLAC ';
+  IEGedcomWohnsitzAdresse = '2 ADDR';
+  IEGedcomWohnsitzAdresse1 = '3 ADR1 ';
+  IEGedcomWohnsitzAdresse2 = '3 ADR2 ';
+  IEGedcomWohnsitzAdresse3 = '3 ADR3 ';
+  IEGedcomWohnsitzPLZ = '3 POST ';
+  IEGedcomWohnsitzStadt = '3 CITY ';
+  IEGedcomWohnsitzTelefon = '2 PHON ';
+  IEGedcomWohnsitzEmail = '2 EMAIL ';
+  IEGedcomWohnsitzWebseite = '2 WWW ';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 
