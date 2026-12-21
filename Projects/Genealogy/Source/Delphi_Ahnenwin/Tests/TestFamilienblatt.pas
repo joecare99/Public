@@ -25,9 +25,58 @@ type
     procedure TestAdoptivelternHtmlZeile;
     procedure TestPersonKopfHtmlZeile;
     procedure TestLebensdatenHtmlZeilen;
+    procedure TestPersonZusatzUndKommentarHtml;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestPersonZusatzUndKommentarHtml;
+const
+  Kommentar = '!Titel: A&B<X>'#13#10'!UID: abc'#13#10 +
+    '\!Sichtbar'#13#10'Zweite Zeile';
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattPersonZusatz;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Quelle := 'Quelle';
+    Daten.Schreibweisen := '  Meier  ';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattPersonZusatz(Datei, Daten, True, True);
+      SchreibeFamilienblattKommentar(Datei, Kommentar, True, False, True);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(5, Zeilen.Count);
+    CheckEquals('Qu.: Quelle<BR>', Zeilen[0]);
+    CheckEquals('Schreibweisen: Meier<BR>', Zeilen[1]);
+    CheckEquals('Titel: A&amp;B&lt;X&gt;<BR>UID: abc<BR>', Zeilen[2]);
+    CheckEquals('!Sichtbar<BR>', Zeilen[3]);
+    CheckEquals('Zweite Zeile<BR>', Zeilen[4]);
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattPersonZusatz(Datei, Daten, False, False);
+      SchreibeFamilienblattKommentar(Datei, Kommentar, False, False, False);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(1, Zeilen.Count);
+    CheckEquals('Titel: A&amp;B&lt;X&gt;<BR>', Zeilen[0]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestLebensdatenHtmlZeilen;
 var

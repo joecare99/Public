@@ -5415,17 +5415,6 @@ begin
 
 end;
 
-function PersonenfelderAlsHTML(const AKommentar: string): string;
-begin
-  Result := PersonenfelderFuerAusgabe(AKommentar, Form17.chkUID.Checked,
-    Form17.chkLetzteAenderung.Checked);
-  if Result = '' then Exit;
-  Result := StringReplace(Result, '&', '&amp;', [rfReplaceAll]);
-  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
-  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
-  Result := StringReplace(Result, #13#10, '<BR>', [rfReplaceAll]) + '<BR>';
-end;
-
 procedure TForm1.famblattx_daten(const APraefix: AnsiString);
 var
   einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
@@ -5584,7 +5573,8 @@ begin
     //005F3D8F-005F3E9C: CheckBox3 (308) + Kommentar (8F0) - der
     //Memo-Text wird ueber FieldByName('kommentar') in Memo1
     //kopiert und zeilenweise mit '<BR>' geschrieben.
-    textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonen6Kommentar.AsString);
+    textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonen6Kommentar.AsString,
+      Form17.chkUID.Checked, Form17.chkLetzteAenderung.Checked);
     if textPuffer <> '' then WriteLn(TextFile(gHtmlDatei), einrueckung + textPuffer);
     if Form17.chkTexte.Checked and
        (SichtbarerKommentar(DataModule2.tblPersonen6Kommentar.AsString) <> '') then
@@ -6015,7 +6005,7 @@ end;
 procedure TForm1.FamblHTML;
 var
   startNr: Integer;                            //edi
-  nameText, dateiName, textPuffer, filterText: AnsiString; //[ebp-0C]/[-60]/[-5C]
+  dateiName, textPuffer, filterText: AnsiString; //[ebp-0C]/[-60]/[-5C]
   vaterNr, mutterNr, kindNr, kindNr2, gridZeile, gridNummer: Integer;
   hatKindUeberschrift: Boolean;
   elternEhe: TFamilienblattEheDaten;
@@ -6077,13 +6067,9 @@ begin
     SchreibeFamilienblattPersonKopf(TextFile(gHtmlDatei), startNr,
       DataModule2.LeseFamilienblattPersonKopf, kopfOptionen);
     //005F5AEF-005F5C19: Quelle (5FC) und Schreibweisen (5BC).
-    if Form17.chkQuellen.Checked and
-       (DataModule2.tblPersonenQuelle.AsString <> '') then
-      WriteLn(TextFile(gHtmlDatei), 'Qu.: ' + DataModule2.tblPersonenQuelle.AsString + '<BR>'); //005F5B52
-    if Form17.chkAndereSchreibweisen.Checked and
-       (Trim(DataModule2.tblPersonenNamex.AsString) <> '') then
-      WriteLn(TextFile(gHtmlDatei), 'Schreibweisen: ' +
-        Trim(DataModule2.tblPersonenNamex.AsString) + '<BR>');       //005F5BFA
+    SchreibeFamilienblattPersonZusatz(TextFile(gHtmlDatei),
+      DataModule2.LeseFamilienblattPersonZusatz, Form17.chkQuellen.Checked,
+      Form17.chkAndereSchreibweisen.Checked);
     //005F5C19-005F5C8F: Bildpfad aufbauen
     //(gBildPfad leer -> gStrWert12 als Basis).
     //BEWUSSTE ABWEICHUNG VOM ORIGINAL (dokumentiert in Restplan.md):
@@ -6108,23 +6094,9 @@ begin
       DataModule2.LeseFamilienblattLebensdaten, lebensOptionen);
     //005F6607/005F661E: Kommentar (5B0) zeilenweise ausgeben, nur
     //bei CheckBox3 (Text(e), Offset 308).
-    textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonenKommentar.AsString);
-    if textPuffer <> '' then WriteLn(TextFile(gHtmlDatei), textPuffer);
-    if Form17.chkTexte.Checked and
-       (Trim(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) <> '') then
-    begin
-      textPuffer := SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString);
-      while Pos(#10, textPuffer) > 0 do
-      begin
-        nameText := Copy(textPuffer, 1, Pos(#10, textPuffer) - 1);
-        { Das CR eines CRLF wuerde im Browser keine neue Zeile erzeugen. }
-        if (nameText <> '') and (nameText[Length(nameText)] = #13) then
-          Delete(nameText, Length(nameText), 1);
-        WriteLn(TextFile(gHtmlDatei), nameText + '<BR>');
-        Delete(textPuffer, 1, Pos(#10, textPuffer));
-      end;
-      WriteLn(TextFile(gHtmlDatei), textPuffer + '<BR>');                        //005F66E7
-    end;
+    SchreibeFamilienblattKommentar(TextFile(gHtmlDatei),
+      DataModule2.LeseFamilienblattKommentar, Form17.chkUID.Checked,
+      Form17.chkLetzteAenderung.Checked, Form17.chkTexte.Checked);
     //005F6710-005F69FF: Adoption aus Table31 (2A4). Adoptivvater
     //(Av 2B0) und -mutter (Am 2B4) werden in Table17 (13C)
     //aufgesucht und als 'adoptiert von <Name> <Vorname>[, Beruf]'

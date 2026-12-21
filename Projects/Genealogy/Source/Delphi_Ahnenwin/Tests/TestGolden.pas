@@ -1430,6 +1430,7 @@ var
   adoptivEltern: TFamilienblattAdoptivEltern;
   familienblattKopf: TFamilienblattPersonKopf;
   familienblattLeben: TFamilienblattLebensdaten;
+  familienblattZusatz: TFamilienblattPersonZusatz;
   familienblattQuellen: TEheQuellen;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
@@ -1624,6 +1625,9 @@ begin
     familienblattLeben := DataModule2.LeseFamilienblattLebensdaten;
     CheckEquals('1890', familienblattLeben.Gebjahr);
     CheckEquals('1890', familienblattLeben.Taufjahr);
+    familienblattZusatz := DataModule2.LeseFamilienblattPersonZusatz;
+    CheckEquals('Personenquelle', familienblattZusatz.Quelle);
+    Check(Pos('listen-uid', DataModule2.LeseFamilienblattKommentar) > 0);
     namensTestKommentar := DataModule2.tblPersonenKommentar.AsString;
     try
       DataModule2.tblPersonen.Edit;

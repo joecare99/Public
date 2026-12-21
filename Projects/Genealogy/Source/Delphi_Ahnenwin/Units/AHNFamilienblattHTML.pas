@@ -30,6 +30,9 @@ type
   TFamilienblattLebensOptionen = record
     Quellen, Taufpaten, Todesursachen, SterbeAlter: Boolean;
   end;
+  TFamilienblattPersonZusatz = record
+    Quelle, Schreibweisen: string;
+  end;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
@@ -41,10 +44,58 @@ procedure SchreibeFamilienblattPersonKopf(var ADatei: TextFile; ANummer: Integer
   const ADaten: TFamilienblattPersonKopf; const AOptionen: TFamilienblattKopfOptionen);
 procedure SchreibeFamilienblattLebensdaten(var ADatei: TextFile;
   const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen);
+procedure SchreibeFamilienblattPersonZusatz(var ADatei: TextFile;
+  const ADaten: TFamilienblattPersonZusatz; AQuellen, ASchreibweisen: Boolean);
+function PersonenfelderAlsHTML(const AKommentar: string;
+  AMitUID, AMitAenderung: Boolean): string;
+procedure SchreibeFamilienblattKommentar(var ADatei: TextFile;
+  const AKommentar: string; AMitUID, AMitAenderung, AMitText: Boolean);
 
 implementation
 
-uses SysUtils, AHNHelpers;
+uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+procedure SchreibeFamilienblattPersonZusatz(var ADatei: TextFile;
+  const ADaten: TFamilienblattPersonZusatz; AQuellen, ASchreibweisen: Boolean);
+begin
+  if AQuellen and (ADaten.Quelle <> '') then
+    WriteLn(ADatei, 'Qu.: ' + ADaten.Quelle + '<BR>');
+  if ASchreibweisen and (Trim(ADaten.Schreibweisen) <> '') then
+    WriteLn(ADatei, 'Schreibweisen: ' + Trim(ADaten.Schreibweisen) + '<BR>');
+end;
+
+function PersonenfelderAlsHTML(const AKommentar: string;
+  AMitUID, AMitAenderung: Boolean): string;
+begin
+  Result := PersonenfelderFuerAusgabe(AKommentar, AMitUID, AMitAenderung);
+  if Result = '' then Exit;
+  Result := StringReplace(Result, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+  Result := StringReplace(Result, #13#10, '<BR>', [rfReplaceAll]) + '<BR>';
+end;
+
+procedure SchreibeFamilienblattKommentar(var ADatei: TextFile;
+  const AKommentar: string; AMitUID, AMitAenderung, AMitText: Boolean);
+var
+  Text, Zeile: string;
+begin
+  Text := PersonenfelderAlsHTML(AKommentar, AMitUID, AMitAenderung);
+  if Text <> '' then WriteLn(ADatei, Text);
+  if AMitText and (Trim(SichtbarerKommentar(AKommentar)) <> '') then
+  begin
+    Text := SichtbarerKommentar(AKommentar);
+    while Pos(#10, Text) > 0 do
+    begin
+      Zeile := Copy(Text, 1, Pos(#10, Text) - 1);
+      if (Zeile <> '') and (Zeile[Length(Zeile)] = #13) then
+        Delete(Zeile, Length(Zeile), 1);
+      WriteLn(ADatei, Zeile + '<BR>');
+      Delete(Text, 1, Pos(#10, Text));
+    end;
+    WriteLn(ADatei, Text + '<BR>');
+  end;
+end;
 
 procedure SchreibeFamilienblattLebensdaten(var ADatei: TextFile;
   const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen);
