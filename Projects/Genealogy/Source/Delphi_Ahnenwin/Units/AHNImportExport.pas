@@ -2142,14 +2142,7 @@ begin
         st3 := st3 + u + '*';                                   {005B7051..7082 CatN3}
       end;
     end;
-    if Trim(DataModule2.tblPersonenTaufpat.AsString) <> '' then      {005B7097..70B2 +574}
-    begin
-      if gIntWert35 = 1 then                                 {005B70BF}
-        WriteLn(gObjReserve3, '2 _GODP ' + AnsiToUtf8(DataModule2.tblPersonenTaufpat.AsString))  {005B70F6 CatN3}
-      else
-        WriteLn(gObjReserve3, '2 _GODP ' +                     {005B7136 CatN3}
-          DataModule2.tblPersonenTaufpat.AsString);
-    end;
+    SchreibeGedcomTaufpaten(gObjReserve3, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
@@ -2164,14 +2157,7 @@ begin
         st3 := st3 + u + '*';                                   {005B7582..75B3 CatN3}
       end;
     end;
-    if Trim(DataModule2.tblPersonenTodesurs.AsString) <> '' then     {005B75C0..75E3 +58C}
-    begin
-      if gIntWert35 = 1 then                                 {005B75F0}
-        WriteLn(gObjReserve3, '2 CAUS ' + AnsiToUtf8(DataModule2.tblPersonenTodesurs.AsString))  {005B7622 CatN3}
-      else
-        WriteLn(gObjReserve3, '2 CAUS ' +                      {005B7667 CatN3}
-          DataModule2.tblPersonenTodesurs.AsString);
-    end;
+    SchreibeGedcomTodesursache(gObjReserve3, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
@@ -2751,15 +2737,7 @@ begin
           WriteLn(f, '2 SOUR @S' +                         //005A9ED4..9F0F CatN3
             IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');    //   v150 = GetRecNo
     end;
-    if Trim(DataModule2.tblPersonenTaufpat.AsString) <> '' then //005A9F26..9F51 jbe->9FF3
-    begin
-      if gIntWert35 = 1 then                            //005A9F57..9F5E jne->9FB3
-        WriteLn(f, '2 _GODP ' + AnsiToUtf8(                //005A9F60..9F9A CatN3
-          DataModule2.tblPersonenTaufpat.AsString))
-      else                                                 //005A9FB1 jmp->9FF3 / 9FB3
-        WriteLn(f, '2 _GODP ' +                            //005A9FB3..9FDC CatN3
-          DataModule2.tblPersonenTaufpat.AsString);
-    end;
+    SchreibeGedcomTaufpaten(f, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
@@ -2771,13 +2749,7 @@ begin
           [DataModule2.tblPersonenQuelles.AsString]) then
           WriteLn(f, '2 SOUR @S' +                          //005AA3F1..A443 CatN3
             IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');     //   v150 = GetRecNo
-      if Trim(DataModule2.tblPersonenTodesurs.AsString) <> '' then //005AA443..A46E jbe->A510
-        if gIntWert35 = 1 then                           //005AA474..A47B jne->A4D0
-          WriteLn(f, '2 CAUS ' + AnsiToUtf8(                //005AA47D..A4C9 CatN3
-            DataModule2.tblPersonenTodesurs.AsString))
-        else                                                //005AA4CE jmp->A510 / A4D0
-          WriteLn(f, '2 CAUS ' +                            //005AA4D0..A50B Cat3
-            DataModule2.tblPersonenTodesurs.AsString);
+      SchreibeGedcomTodesursache(f, Person, gIntWert35 = 1);
     end;                                                    // DEAT-Ende vor A510
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then

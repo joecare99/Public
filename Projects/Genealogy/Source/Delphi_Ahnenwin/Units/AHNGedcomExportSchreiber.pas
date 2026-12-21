@@ -47,6 +47,10 @@ procedure SchreibeGedcomPaarFamilienkopf(var ADatei: TextFile;
   const APaar: TGedcomExportPaar);
 function SchreibeGedcomPersonEreigniskopf(var ADatei: TextFile;
   const AEreignis: TGedcomPersonEreignis): Boolean;
+procedure SchreibeGedcomTaufpaten(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8: Boolean);
+procedure SchreibeGedcomTodesursache(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8: Boolean);
 procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
   const AName: AnsiString; const AOrt: TGedcomEreignisOrt; AUtf8: Boolean);
 procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
@@ -55,6 +59,31 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomPersonZusatzfeld(var ADatei: TextFile;
+  const APraefix, AWert: AnsiString; AUtf8: Boolean);
+var
+  Text: AnsiString;
+begin
+  if Trim(AWert) = '' then Exit;
+  Text := AWert;
+  if AUtf8 then Text := AnsiToUtf8(Text);
+  WriteLn(ADatei, APraefix + Text);
+end;
+
+procedure SchreibeGedcomTaufpaten(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8: Boolean);
+begin
+  SchreibeGedcomPersonZusatzfeld(ADatei, IEGedcomTaufpaten,
+    APerson.Taufpaten, AUtf8);
+end;
+
+procedure SchreibeGedcomTodesursache(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8: Boolean);
+begin
+  SchreibeGedcomPersonZusatzfeld(ADatei, IEGedcomTodesursache,
+    APerson.Todesursache, AUtf8);
+end;
 
 procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
   const AName: AnsiString; const AOrt: TGedcomEreignisOrt; AUtf8: Boolean);

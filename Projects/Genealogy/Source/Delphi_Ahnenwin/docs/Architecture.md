@@ -2153,6 +2153,11 @@ in ihrer bisherigen Reihenfolge.
 Ortsangaben der vier Personenereignisse koordiniert ein Exportdienst:
 Die zwei historischen Suchvorgaenge bleiben erhalten, ebenso Ausgabe und
 Deduplizierung der Ortsverweise.
+Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
+GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
+Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:
+Beim Gesamtexport steht sie nur innerhalb eines Sterbeereignisses, beim
+Vorfahrenexport auch ohne dessen Kopf.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

@@ -324,6 +324,7 @@ var
   Fortschritt: TGedcomPaarFortschrittProbe;
   Ordner: string;
   AdoptionsVerweise: AnsiString;
+  ExportPerson: TGedcomExportPerson;
 
   procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
   begin
@@ -332,6 +333,11 @@ var
     TestDaten.tblPersonenVater.AsInteger := AVater;
     TestDaten.tblPersonenMutter.AsInteger := AMutter;
     TestDaten.tblPersonenGeschlecht.AsString := AGeschlecht;
+    if ANummer = 11 then
+    begin
+      TestDaten.tblPersonenTaufpat.AsString := 'Testpate';
+      TestDaten.tblPersonenTodesurs.AsString := 'Testursache';
+    end;
     TestDaten.tblPersonen.Post;
   end;
 
@@ -428,6 +434,10 @@ begin
     Person(13, 11, 12, 'M');
     Person(14, 0, 0, 'W');
     Person(15, 0, 14, 'W');
+    Check(TestDaten.tblPersonen.FindKey([11]));
+    ExportPerson := TestDaten.LeseGedcomExportPerson;
+    CheckEquals('Testpate', string(ExportPerson.Taufpaten));
+    CheckEquals('Testursache', string(ExportPerson.Todesursache));
     TestDaten.tblEhen2.Open;
     Ehe(11, 12);
     Ehe(12, 11);

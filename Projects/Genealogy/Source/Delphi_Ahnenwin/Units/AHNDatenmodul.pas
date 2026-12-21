@@ -7169,6 +7169,8 @@ begin
   Result.Religion := tblPersonenReligion.AsString;
   Result.ID := tblPersonenIDNR.AsString;
   Result.Lebt := tblPersonenLebt.AsString;
+  Result.Taufpaten := tblPersonenTaufpat.AsString;
+  Result.Todesursache := tblPersonenTodesurs.AsString;
   Result.Lebensort := tblPersonenLebensort.AsString;
   Result.Adresse1 := tblPersonenAdr1.AsString;
   Result.Adresse2 := tblPersonenAdr2.AsString;

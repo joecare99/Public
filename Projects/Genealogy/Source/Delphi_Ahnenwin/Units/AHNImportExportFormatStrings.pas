@@ -118,6 +118,8 @@ const
   IEGedcomFamilieMutter = '1 WIFE @I';
   IEGedcomFamilieKind = '1 CHIL @I';
   IEGedcomGeburt = '1 BIRT';
+  IEGedcomTaufpaten = '2 _GODP ';
+  IEGedcomTodesursache = '2 CAUS ';
   IEGedcomTaufe = '1 CHR';
   IEGedcomTod = '1 DEAT';
   IEGedcomBestattung = '1 BURI';

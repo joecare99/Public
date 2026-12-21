@@ -49,6 +49,7 @@ type
     procedure TestGedcomVorfahrenFamilienverweise;
     procedure TestGedcomFamilienkoepfe;
     procedure TestGedcomPersonEreigniskopf;
+    procedure TestGedcomPersonEreignisZusatzfelder;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -57,6 +58,45 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomPersonEreignisZusatzfelder;
+var
+  Person: TGedcomExportPerson;
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Zeilen := TStringList.Create;
+  try
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        Person.Taufpaten := ' M'#$FC'ller ';
+        Person.Todesursache := ' Fieber ';
+        SchreibeGedcomTaufpaten(Datei, Person, False);
+        SchreibeGedcomTodesursache(Datei, Person, False);
+        SchreibeGedcomTaufpaten(Datei, Person, True);
+        Person.Taufpaten := '  ';
+        Person.Todesursache := '';
+        SchreibeGedcomTaufpaten(Datei, Person, False);
+        SchreibeGedcomTodesursache(Datei, Person, True);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('2 _GODP  M'#$FC'ller '#13#10 +
+        '2 CAUS  Fieber '#13#10 +
+        '2 _GODP  M'#$C3#$BC'ller '#13#10, Zeilen.Text);
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomPersonEreigniskopf;
 var
