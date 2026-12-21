@@ -18,6 +18,18 @@ type
     HTag, HMonat, HJahr, HOrt, Trauzeugen: string;
     SchTag, SchMonat, SchJahr, SchOrt, Quellentitel: string;
   end;
+  TVorfahrenPersonenKopf = record
+    Nummer: Integer;
+    Kek: Double;
+    Name, Vornamen, Religion, Beruf, Hausname, ID,
+      Geburtsjahr, Sterbejahr: string;
+  end;
+  TVorfahrenPersonenOptionen = record
+    Grossbuchstaben, Religion, Beruf, Hausname, ID, Datensatznummer: Boolean;
+  end;
+  TVorfahrenPersonenAnzeige = record
+    Kek, Name, Text, Sortierzeile, Untertitel, LetzterTextpuffer: string;
+  end;
   TVorfahrenAlphabetZeile = record
     Name, Geburtszusatz, Sterbezusatz, Geburtsjahr, Sterbejahr: string;
     LetzterDatumstext, LetztesDatum: string;

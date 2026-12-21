@@ -3366,6 +3366,9 @@ var
   aktuelleNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
   Duplikate: TVorfahrenDuplikateModel;
   EheDaten: TVorfahrenEheDaten;
+  PersonDaten: TVorfahrenPersonenKopf;
+  PersonOptionen: TVorfahrenPersonenOptionen;
+  PersonAnzeige: TVorfahrenPersonenAnzeige;
   zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
 begin
@@ -3507,58 +3510,23 @@ begin
           //zeilen des Vorfahren. [ebp-2C]<>0 bedeutet
           //Doppeleintrag -> nur 's.Nr.'-Zeile (0060B5AD).
           if doppelZeilenNr <> 0 then
-          begin
-            DataModule2.tblAusgabeZeilen.Append;                    //0060B5BA
-            DataModule2.tblAusgabeZeilenNm.AsString := 's.Nr. ' + IntToStr(doppelZeilenNr); //0060B62E
-            DataModule2.tblAusgabeZeilenZeile.AsString := 's.Nr. ' + IntToStr(doppelZeilenNr); //[ebp-2C]
-            DataModule2.tblAusgabeZeilen.Post;                      //0060B6? (Epilog)
-          end
+            DataModule2.SchreibeVorfahrenDoppelzeile(doppelZeilenNr)
           else
           begin
-            DataModule2.tblAusgabeZeilen.Append;                    //00609E8C
-            //00609EAA-0060A023: rechtsbuendige Kek-Zahl (12
-            //Stellen) in Nm (1EC) und Namenszeile in Zeile;
-            //CheckBox17 (37C) schaltet auf Grossbuchstaben.
-            textPuffer := Trim(RightStr('            ' + Trim(zahl25(DataModule2.tblVorfahrenKek.AsFloat)), 12)); //0060EFE
-            DataModule2.tblAusgabeZeilenNm.AsString := textPuffer;        //0060F18
-            if Form19.chkGrossbuchstaben.Checked then
-            begin
-              textPuffer := UmlautObercase(DataModule2.tblPersonen7Name.AsString); //0060F62
-              zeilenText := textPuffer + ' ' + DataModule2.tblPersonen7Vornamen.AsString; //0060F9B
-            end
-            else
-              zeilenText := DataModule2.tblPersonen7Name.AsString + ' ' +
-                DataModule2.tblPersonen7Vornamen.AsString;       //0060A009
-            DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;    //0060A023
-            DataModule2.tblAusgabeZeilenNm3.AsString := DataModule2.tblPersonen7Name.AsString; //0060A056
-            //0060A0D7: sortierte Namensliste gSortierteNamen.
-            gSortierteNamen.Add(DataModule2.tblPersonen7Name.AsString + ' ' +
-              DataModule2.tblPersonen7Vornamen.AsString + #15 +
-              zahl25(DataModule2.tblVorfahrenKek.AsFloat));      //0060A0EB
-            //0060A0EE-0060A1A9: Religion (95C) und Beruf (960).
-            if Form19.chkDatensatzNr.Checked and
-               (Trim(DataModule2.tblPersonen7Religion.AsString) <> '') then
-              zeilenText := zeilenText + ', ' + DataModule2.tblPersonen7Religion.AsString;
-            if Form19.chkAndereSchreibweise.Checked and
-               (Trim(DataModule2.tblPersonen7Beruf.AsString) <> '') then
-              zeilenText := zeilenText + ', ' + DataModule2.tblPersonen7Beruf.AsString;
-            //0060A264-0060A317: Hausname (9D8).
-            if Form19.chkTrauzeugen.Checked and
-               (Trim(DataModule2.tblPersonen7Hausname.AsString) <> '') then
-              zeilenText := zeilenText + ', ' + DataModule2.tblPersonen7Hausname.AsString;
-            //0060A31F-0060A3DF: [ID: ...] aus IDNR (9D0).
-            if Form19.chkBeruf.Checked and
-               (Trim(DataModule2.tblPersonen7IDNR.AsString) <> '') then
-              zeilenText := zeilenText + ' [ID: ' + DataModule2.tblPersonen7IDNR.AsString + ']';
-            //0060A3DF-0060A46A: [DS: Nummer].
-            if Form19.chkBuergerorte.Checked then
-              zeilenText := zeilenText + ' [DS: ' +
-                IntToStr(DataModule2.tblPersonen7Nummer.AsInteger) + ']';
-            //0060A46A-0060A4E8: erste Zeile fuer gUntertitel.
+            PersonDaten := DataModule2.BeginneVorfahrenperson;
+            PersonOptionen.Grossbuchstaben := Form19.chkGrossbuchstaben.Checked;
+            PersonOptionen.Religion := Form19.chkDatensatzNr.Checked;
+            PersonOptionen.Beruf := Form19.chkAndereSchreibweise.Checked;
+            PersonOptionen.Hausname := Form19.chkTrauzeugen.Checked;
+            PersonOptionen.ID := Form19.chkBeruf.Checked;
+            PersonOptionen.Datensatznummer := Form19.chkBuergerorte.Checked;
+            PersonAnzeige := AHNAnzeigeVM.VorfahrenPersonenkopf(PersonDaten, PersonOptionen);
+            DataModule2.SchreibeVorfahrenpersonenkopf(PersonDaten, PersonAnzeige,
+              gSortierteNamen);
+            textPuffer := PersonAnzeige.LetzterTextpuffer;
+            zeilenText := PersonAnzeige.Text;
             if vaterAnzahl = 1 then
-              gUntertitel := zeilenText + ' (' +
-                DataModule2.tblPersonen7Gebjahr.AsString + '-' +
-                DataModule2.tblPersonen7Stjahr.AsString + ')';
+              gUntertitel := PersonAnzeige.Untertitel;
             //0060A4EF-0060A5EF: 'Quelle: ' aus Titel (0A18).
             if Form19.chkLebensorte.Checked and
                (Trim(DataModule2.tblPersonen7Quelleg.AsString) <> letzteQuelle) then

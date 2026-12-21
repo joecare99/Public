@@ -154,6 +154,8 @@ Tabellensortierung und Einfuegen der Zeilen im Datenmodul.
 Ehezeilen der chronologischen Vorfahrenliste werden aus Datenrecords im
 Anzeige-ViewModel zusammengesetzt; Tabellen- und Quellencursor bleiben im
 Datenmodul, einschliesslich der historischen Quellenauswahl bei Scheidungen.
+Personenkopf, Sortierschluessel und Untertitel der Vorfahrenausgabe bereitet
+das Anzeige-ViewModel aus einem Datenrecord und den gewaehlten Optionen auf.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

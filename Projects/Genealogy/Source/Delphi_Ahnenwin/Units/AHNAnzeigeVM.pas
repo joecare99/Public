@@ -90,10 +90,12 @@ function VorfahrenVorschauzeile(const ANummer, AText: string): string;
 function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
   const AText, ALetzteQuelle: string; AMitQuellen, AMitTrauzeugen: Boolean;
   var ANummerText, ADatumText: string): string;
+function VorfahrenPersonenkopf(const ADaten: TVorfahrenPersonenKopf;
+  const AOptionen: TVorfahrenPersonenOptionen): TVorfahrenPersonenAnzeige;
 
 implementation
 
-uses AHNHelpers;
+uses AHNHelpers, StrUtils;
 
 constructor TBeziehungsListeViewModel.Create(ADarstellen: TBeziehungsPersonDarstellen);
 begin
@@ -307,6 +309,7 @@ function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
     ADatumText := DatumNormalisiertUnit1(ANummerText);
   end;
 
+
 begin
   Result := AText;
   if Pos('Ehes', ADaten.Verbindung) > 0 then
@@ -346,6 +349,38 @@ begin
     end;
   end;
 end;
+
+function VorfahrenPersonenkopf(const ADaten: TVorfahrenPersonenKopf;
+  const AOptionen: TVorfahrenPersonenOptionen): TVorfahrenPersonenAnzeige;
+var
+  Name: string;
+begin
+  Result.Kek := Trim(RightStr('            ' + Trim(Zahl25(ADaten.Kek)), 12));
+  Result.LetzterTextpuffer := Result.Kek;
+  Name := ADaten.Name;
+  if AOptionen.Grossbuchstaben then
+  begin
+    Name := UmlautObercase(Name);
+    Result.LetzterTextpuffer := Name;
+  end;
+  Result.Name := Name + ' ' + ADaten.Vornamen;
+  Result.Sortierzeile := ADaten.Name + ' ' + ADaten.Vornamen + #15 +
+    Zahl25(ADaten.Kek);
+  Result.Text := Result.Name;
+  if AOptionen.Religion and (Trim(ADaten.Religion) <> '') then
+    Result.Text := Result.Text + ', ' + ADaten.Religion;
+  if AOptionen.Beruf and (Trim(ADaten.Beruf) <> '') then
+    Result.Text := Result.Text + ', ' + ADaten.Beruf;
+  if AOptionen.Hausname and (Trim(ADaten.Hausname) <> '') then
+    Result.Text := Result.Text + ', ' + ADaten.Hausname;
+  if AOptionen.ID and (Trim(ADaten.ID) <> '') then
+    Result.Text := Result.Text + ' [ID: ' + ADaten.ID + ']';
+  if AOptionen.Datensatznummer then
+    Result.Text := Result.Text + ' [DS: ' + IntToStr(ADaten.Nummer) + ']';
+  Result.Untertitel := Result.Text + ' (' + ADaten.Geburtsjahr + '-' +
+    ADaten.Sterbejahr + ')';
+end;
+
 
 class function TAnzeigeViewModel.VorfahrenUntertitel(const AName, AVornamen: string;
   const ADaten: TVorfahrentitelDaten; AMitReligion: Boolean): string;

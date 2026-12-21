@@ -2300,6 +2300,9 @@ var
   spitzLauf: TSpitzVorfahrenlaufModel;
   spitzProbe: TSpitzLaufProbe;
   duplikate: TVorfahrenDuplikateModel;
+  personKopf: TVorfahrenPersonenKopf;
+  personOptionen: TVorfahrenPersonenOptionen;
+  personAnzeige: TVorfahrenPersonenAnzeige;
   arbeitsnamen, manifestNachher, vorschauTest: TStringList;
   backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet,
     textTest: string;
@@ -3220,6 +3223,27 @@ begin
         Check(vorschauTest.IndexOf('Person 1') >= 0);
         Check(vorschauTest.IndexOf('Person 2') >= 0);
         Check(vorschauTest.IndexOf('Person 3') >= 0);
+      finally
+        vorschauTest.Free;
+      end;
+      Check(DataModule2.tblVorfahren.FindKey([1]));
+      Check(DataModule2.tblPersonen7.FindKey([personen[0]]));
+      personKopf := DataModule2.BeginneVorfahrenperson;
+      Check(DataModule2.tblAusgabeZeilen.State = dsInsert);
+      FillChar(personOptionen, SizeOf(personOptionen), 0);
+      personAnzeige := AHNAnzeigeVM.VorfahrenPersonenkopf(personKopf, personOptionen);
+      vorschauTest := TStringList.Create;
+      try
+        DataModule2.SchreibeVorfahrenpersonenkopf(personKopf, personAnzeige,
+          vorschauTest);
+        CheckEquals('1', DataModule2.tblAusgabeZeilenNm.AsString);
+        CheckEquals('AhnenTest0 Person', DataModule2.tblAusgabeZeilenZeile.AsString);
+        CheckEquals('AhnenTest0', DataModule2.tblAusgabeZeilenNm3.AsString);
+        CheckEquals(personAnzeige.Sortierzeile, vorschauTest[0]);
+        DataModule2.tblAusgabeZeilen.Post;
+        DataModule2.SchreibeVorfahrenDoppelzeile(42);
+        CheckEquals('s.Nr. 42', DataModule2.tblAusgabeZeilenNm.AsString);
+        CheckEquals('s.Nr. 42', DataModule2.tblAusgabeZeilenZeile.AsString);
       finally
         vorschauTest.Free;
       end;

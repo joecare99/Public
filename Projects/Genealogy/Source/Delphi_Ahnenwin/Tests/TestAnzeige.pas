@@ -13,7 +13,7 @@ unit TestAnzeige;
 interface
 
 uses
-  TestFramework, SysUtils, AHNAnzeigeVM, AHNPersonenlisteVertrag,
+  TestFramework, SysUtils, AHNAnzeigeVM, AHNHelpers, AHNPersonenlisteVertrag,
   AHNWinModel, AHNEheSignale;
 
 type
@@ -45,6 +45,7 @@ type
     procedure TestVorfahrenAlphabetzeile;
     procedure TestVorfahrenVorschauzeile;
     procedure TestVorfahrenEhezeile;
+    procedure TestVorfahrenPersonenkopf;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -137,6 +138,46 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenPersonenkopf;
+var
+  Daten: TVorfahrenPersonenKopf;
+  Optionen: TVorfahrenPersonenOptionen;
+  Anzeige: TVorfahrenPersonenAnzeige;
+begin
+  Daten.Nummer := 42;
+  Daten.Kek := 10;
+  Daten.Name := 'Muster';
+  Daten.Vornamen := 'Anna';
+  Daten.Religion := 'ev.';
+  Daten.Beruf := 'Lehrerin';
+  Daten.Hausname := 'Hof';
+  Daten.ID := 'A1';
+  Daten.Geburtsjahr := '1900';
+  Daten.Sterbejahr := '1980';
+  Optionen.Grossbuchstaben := True;
+  Optionen.Religion := True;
+  Optionen.Beruf := True;
+  Optionen.Hausname := True;
+  Optionen.ID := True;
+  Optionen.Datensatznummer := True;
+  Anzeige := AHNAnzeigeVM.VorfahrenPersonenkopf(Daten, Optionen);
+  CheckEquals('10', Anzeige.Kek);
+  CheckEquals('MUSTER Anna', Anzeige.Name);
+  CheckEquals('MUSTER', Anzeige.LetzterTextpuffer);
+  CheckEquals('MUSTER Anna, ev., Lehrerin, Hof [ID: A1] [DS: 42]', Anzeige.Text);
+  CheckEquals(Anzeige.Text + ' (1900-1980)', Anzeige.Untertitel);
+  CheckEquals('Muster Anna' + #15 + AHNHelpers.Zahl25(10), Anzeige.Sortierzeile);
+  Optionen.Grossbuchstaben := False;
+  Optionen.Religion := False;
+  Optionen.Beruf := False;
+  Optionen.Hausname := False;
+  Optionen.ID := False;
+  Optionen.Datensatznummer := False;
+  Anzeige := AHNAnzeigeVM.VorfahrenPersonenkopf(Daten, Optionen);
+  CheckEquals('Muster Anna', Anzeige.Text);
+  CheckEquals('10', Anzeige.LetzterTextpuffer);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenEhezeile;

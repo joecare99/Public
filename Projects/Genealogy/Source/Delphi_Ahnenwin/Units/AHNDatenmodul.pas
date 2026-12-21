@@ -983,6 +983,10 @@ type
       out ADaten: TVorfahrenEheDaten; out AText: string): Boolean;
     procedure SchreibeVorfahrenehe(const AText, ANummerText: string;
       ASortierteKekZeilen: TStrings);
+    function BeginneVorfahrenperson: TVorfahrenPersonenKopf;
+    procedure SchreibeVorfahrenpersonenkopf(const ADaten: TVorfahrenPersonenKopf;
+      const AAnzeige: TVorfahrenPersonenAnzeige; ASortierteNamen: TStrings);
+    procedure SchreibeVorfahrenDoppelzeile(ANummer: Integer);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2925,6 +2929,42 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+function TDataModule2.BeginneVorfahrenperson: TVorfahrenPersonenKopf;
+begin
+  tblAusgabeZeilen.Append;
+  Result.Kek := tblVorfahrenKek.AsFloat;
+  Result.Nummer := tblPersonen7Nummer.AsInteger;
+  Result.Name := tblPersonen7Name.AsString;
+  Result.Vornamen := tblPersonen7Vornamen.AsString;
+  Result.Religion := tblPersonen7Religion.AsString;
+  Result.Beruf := tblPersonen7Beruf.AsString;
+  Result.Hausname := tblPersonen7Hausname.AsString;
+  Result.ID := tblPersonen7IDNR.AsString;
+  Result.Geburtsjahr := tblPersonen7Gebjahr.AsString;
+  Result.Sterbejahr := tblPersonen7Stjahr.AsString;
+end;
+
+procedure TDataModule2.SchreibeVorfahrenpersonenkopf(
+  const ADaten: TVorfahrenPersonenKopf; const AAnzeige: TVorfahrenPersonenAnzeige;
+  ASortierteNamen: TStrings);
+begin
+  tblAusgabeZeilenNm.AsString := AAnzeige.Kek;
+  tblAusgabeZeilenZeile.AsString := AAnzeige.Name;
+  tblAusgabeZeilenNm3.AsString := ADaten.Name;
+  ASortierteNamen.Add(AAnzeige.Sortierzeile);
+end;
+
+procedure TDataModule2.SchreibeVorfahrenDoppelzeile(ANummer: Integer);
+var
+  Text: string;
+begin
+  Text := 's.Nr. ' + IntToStr(ANummer);
+  tblAusgabeZeilen.Append;
+  tblAusgabeZeilenNm.AsString := Text;
+  tblAusgabeZeilenZeile.AsString := Text;
+  tblAusgabeZeilen.Post;
 end;
 
 function TDataModule2.BereiteVorfahreneheVor(ANummer: Integer;
