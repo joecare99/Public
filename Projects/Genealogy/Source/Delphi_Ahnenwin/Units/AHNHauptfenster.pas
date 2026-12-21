@@ -5485,45 +5485,8 @@ begin
               (DataModule2.tblEhen4Nummer.AsInteger =
                DataModule2.tblPersonen6Nummer.AsInteger) do
         begin
-          //005F3F2D-005F43A1: Text der Ehe-Zeile aus den
-          //Ehefeldern und dem Partner in Table17.
-          zeilenText := '';
-          if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or
-             (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then
-          begin
-            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblEhen4Satag.AsString + '.' +
-              DataModule2.tblEhen4Samonat.AsString + '.' +
-              DataModule2.tblEhen4Sajahr.AsString);  //005F4009
-            zeilenText := 'oo (S) ' + datumText + ' ' +
-                     DataModule2.tblEhen4Saort.AsString + ': '; //005F403F
-          end
-          else if (Trim(DataModule2.tblEhen4Hjahr.AsString) <> '') or
-                  (Trim(DataModule2.tblEhen4Hort.AsString) <> '') then
-          begin
-            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblEhen4Htag.AsString + '.' +
-              DataModule2.tblEhen4Hmonat.AsString + '.' +
-              DataModule2.tblEhen4Hjahr.AsString);  //005F4171/005F4227
-            if Pos('Ehes', DataModule2.tblEhen4Verbind.AsString) > 0 then
-            begin
-              if DataModule2.tblEhen4Verbind.AsString = 'HK' then
-                zeilenText := 'oo (K) ' + datumText + ' ' +
-                         DataModule2.tblEhen4Hort.AsString + ' '
-              else
-                zeilenText := 'oo ' + datumText + ' ' +
-                         DataModule2.tblEhen4Hort.AsString + ' ';
-            end
-            else
-              zeilenText := 'o-o ' + datumText + ' ' +
-                       DataModule2.tblEhen4Hort.AsString + ': ';
-          end
-          else
-          begin
-            if Pos('Ehes', DataModule2.tblEhen4Verbind.AsString) > 0 then
-              zeilenText := 'oo : '                         //005F434C
-            else
-              zeilenText := 'o-o ' + DataModule2.tblEhen4Hjahr.AsString +
-                       ' ' + DataModule2.tblEhen4Hort.AsString + ': ';
-          end;
+          zeilenText := FamilienblattVerwandtenEhePraefix(
+            DataModule2.LeseFamilienblattVerwandtenEhe);
           //005F43A1-005F448A: Partner aus Table17 [13C] anhand
           //Epnum (4CC) - Name gross, Vorname, Beruf.
           if DataModule2.tblPersonen7.FindKey(

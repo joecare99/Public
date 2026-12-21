@@ -29,6 +29,7 @@ type
     procedure TestVerwandtenKopfHtml;
     procedure TestDokumentRahmenHtml;
     procedure TestVerwandtenLebensdatenHtml;
+    procedure TestVerwandtenEhePraefix;
   end;
 
 implementation
@@ -43,6 +44,27 @@ procedure TFamilienblattOrtProbe.Vorbereiten(AArt: TFamilienblattOrtAktion;
   const AOrt: string);
 begin
   Aktionen := Aktionen + IntToStr(Ord(AArt)) + ':' + AOrt + ';';
+end;
+
+procedure TFamilienblattTests.TestVerwandtenEhePraefix;
+var
+  Daten: TFamilienblattEheDaten;
+begin
+  Daten.Verbindung := 'Eheschliessung';
+  Daten.SaTag := '1'; Daten.SaMonat := '2'; Daten.SaJahr := '1901'; Daten.SaOrt := 'A';
+  Daten.HTag := '3'; Daten.HMonat := '4'; Daten.HJahr := '1902'; Daten.HOrt := 'B';
+  CheckEquals('oo (S) 1.2.1901 A: ', FamilienblattVerwandtenEhePraefix(Daten));
+  Daten.SaJahr := ''; Daten.SaOrt := '';
+  CheckEquals('oo 3.4.1902 B ', FamilienblattVerwandtenEhePraefix(Daten));
+  Daten.Verbindung := 'andere';
+  CheckEquals('o-o 3.4.1902 B: ', FamilienblattVerwandtenEhePraefix(Daten));
+  Daten.HJahr := ''; Daten.HOrt := '';
+  CheckEquals('o-o  : ', FamilienblattVerwandtenEhePraefix(Daten));
+  Daten.Verbindung := 'Ehes';
+  CheckEquals('oo : ', FamilienblattVerwandtenEhePraefix(Daten));
+  Daten.Verbindung := 'HK';
+  Daten.HJahr := '1902';
+  CheckEquals('o-o 3.4.1902 : ', FamilienblattVerwandtenEhePraefix(Daten));
 end;
 
 procedure TFamilienblattTests.TestVerwandtenLebensdatenHtml;

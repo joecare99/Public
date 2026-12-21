@@ -70,10 +70,39 @@ procedure SchreibeFamilienblattDokumentFuss(var ADatei: TextFile;
 procedure SchreibeFamilienblattVerwandtenLebensdaten(var ADatei: TextFile;
   const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen;
   AOrtVorbereiten: TFamilienblattOrtVorbereiten);
+function FamilienblattVerwandtenEhePraefix(const ADaten: TFamilienblattEheDaten): string;
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+function FamilienblattVerwandtenEhePraefix(const ADaten: TFamilienblattEheDaten): string;
+var
+  Datum: string;
+begin
+  if (Trim(ADaten.SaJahr) <> '') or (Trim(ADaten.SaOrt) <> '') then
+  begin
+    Datum := DatumNormalisiertUnit1(ADaten.SaTag + '.' + ADaten.SaMonat + '.' + ADaten.SaJahr);
+    Result := 'oo (S) ' + Datum + ' ' + ADaten.SaOrt + ': ';
+  end
+  else if (Trim(ADaten.HJahr) <> '') or (Trim(ADaten.HOrt) <> '') then
+  begin
+    Datum := DatumNormalisiertUnit1(ADaten.HTag + '.' + ADaten.HMonat + '.' + ADaten.HJahr);
+    if Pos('Ehes', ADaten.Verbindung) > 0 then
+    begin
+      if ADaten.Verbindung = 'HK' then
+        Result := 'oo (K) ' + Datum + ' ' + ADaten.HOrt + ' '
+      else
+        Result := 'oo ' + Datum + ' ' + ADaten.HOrt + ' ';
+    end
+    else
+      Result := 'o-o ' + Datum + ' ' + ADaten.HOrt + ': ';
+  end
+  else if Pos('Ehes', ADaten.Verbindung) > 0 then
+    Result := 'oo : '
+  else
+    Result := 'o-o ' + ADaten.HJahr + ' ' + ADaten.HOrt + ': ';
+end;
 
 procedure SchreibeFamilienblattVerwandtenLebensdaten(var ADatei: TextFile;
   const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen;

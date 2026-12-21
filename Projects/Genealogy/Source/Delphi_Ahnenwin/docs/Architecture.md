@@ -199,6 +199,8 @@ Personentabelle im HTML-Dienst erzeugt.
 Die Lebensdaten der Verwandten werden dort mit ihren eigenen historischen
 Leerwertregeln geschrieben; Ortspositionierungen erfolgen weiterhin an den
 bisherigen Stellen ueber das Datenmodul.
+Den Ehezeilen-Praefix fuer Verwandte bereitet der HTML-Dienst aus
+datenmodulseitig gelesenen Ehefeldern auf.
 Der HTML-Dienst schreibt zudem den Dokumentrahmen; Dateilebenszyklus und
 Oeffnen der Vorschau verbleiben im Hauptfenster.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen

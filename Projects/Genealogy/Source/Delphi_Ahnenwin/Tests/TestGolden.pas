@@ -2166,6 +2166,13 @@ begin
       CheckEquals('4', familienblattEhe.SchMonat);
       CheckEquals('1902', familienblattEhe.SchJahr);
       CheckEquals('Trennung', familienblattEhe.SchOrt);
+      Check(FindeTestverbindung(Basis + 2, Basis + 3));
+      familienblattEhe := DataModule2.LeseFamilienblattVerwandtenEhe;
+      CheckEquals('Ehes geschieden', familienblattEhe.Verbindung);
+      CheckEquals('1', familienblattEhe.HTag);
+      CheckEquals('2', familienblattEhe.HMonat);
+      CheckEquals('1901', familienblattEhe.HJahr);
+      CheckEquals('Ort', familienblattEhe.HOrt);
     finally
       if DataModule2.tblEhen4.State in [dsEdit, dsInsert] then DataModule2.tblEhen4.Cancel;
       if FindeTestverbindung(Basis + 2, Basis + 5) then DataModule2.tblEhen4.Delete;
