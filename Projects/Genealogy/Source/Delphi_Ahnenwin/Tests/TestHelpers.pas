@@ -1139,6 +1139,14 @@ begin
     '1900', True, True, 2)));
   CheckEquals(' Test  *      2', string(OFBRegisterName(' Test', '', '',
     True, True, 2)));
+  CheckEquals('Test Max     2', string(OFBRegisterPerson('Test', 'Max', ' ',
+    True, True, False, 2)));
+  CheckEquals('Test Max     2', string(OFBRegisterPerson('Test', 'Max',
+    #9'1900', True, True, False, 2)));
+  CheckEquals('Test Max * '#9'1900     2', string(OFBRegisterPerson('Test', 'Max',
+    #9'1900', True, True, True, 2)));
+  CheckEquals('Test     2', string(OFBRegisterPerson('Test', 'Max', '1900',
+    False, True, True, 2)));
 end;
 
 procedure THelperTests.TestZahlRechts6;

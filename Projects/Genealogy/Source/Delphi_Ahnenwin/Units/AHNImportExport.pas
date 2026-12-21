@@ -80,7 +80,7 @@ uses
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
-  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinienVM, AHNAdressenExport,
+  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNOFBLebenslinienVM, AHNAdressenExport,
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
   AHNGedcomExportDienst;
 
@@ -291,36 +291,11 @@ begin
       if gIntWert2417 = 1 then                                    {0058F85D..F864 cmp1 jne->F8A1}
         gStrTextWert36 := gStrTextWert36 + ' [DS ' +                 {0058F866..F89C CatN edx=4 ebx}
           IntToStr(DataModule2.tblPersonenNummer.AsInteger) + ']';
-      if gIntWert2414 = 1 then                                    {0058F8A1..F8A8 cmp1 jne->FA83}
-      begin
-        if gIntWert2415 = 1 then                                  {0058F8AE..F8B5 cmp1 jne->FA08}
-        begin
-          if DataModule2.tblPersonenGebjahr.AsString > ' ' then         {0058F8BB..F8E3 [55C] cmp' ' jbe->F98A}
-          begin
-            u := ZahlRechts6(eheIndex);                                  {0058F952..F95A eax=esi}
-            gStrWert162.Add(DataModule2.tblPersonenName.AsString +    {0058F8E9..F982 CatN ebp-2FC edx=7}
-              ' ' + DataModule2.tblPersonenVornamen.AsString + ' * ' +
-              DataModule2.tblPersonenGebjahr.AsString + '' + u);
-          end
-          else
-          begin
-            u := ZahlRechts6(eheIndex);                                  {0058F9D0..F9D8}
-            gStrWert162.Add(DataModule2.tblPersonenName.AsString +    {0058F98A..FA00 CatN ebp-310 edx=5}
-              ' ' + DataModule2.tblPersonenVornamen.AsString + '' + u);
-          end;
-        end
-        else
-        begin
-          u := ZahlRechts6(eheIndex);                                    {0058FA4E..FA56}
-          gStrWert162.Add(DataModule2.tblPersonenName.AsString +      {0058FA08..FA7E CatN ebp-320 edx=5}
-            ' ' + DataModule2.tblPersonenVornamen.AsString + '' + u);
-        end;
-      end
-      else
-      begin
-        u := ZahlRechts6(eheIndex);                                      {0058FAA6..FAAE}
-        gStrWert162.Add(DataModule2.tblPersonenName.AsString + '' + u); {0058FA83..FAD6 CatN ebp-330 edx=3}
-      end;
+      u := ZahlRechts6(eheIndex);
+      gStrWert162.Add(OFBRegisterPerson(
+        DataModule2.tblPersonenName.AsString, DataModule2.tblPersonenVornamen.AsString,
+        DataModule2.tblPersonenGebjahr.AsString, gIntWert2414 = 1,
+        gIntWert2415 = 1, False, eheIndex));
     end; { 0058F827..FAD6 if Trim(Name) }
     if not gueltig then                                         {0058FAD9..FADF cmp [ebp-60]0 jne->FB30 = skip wenn gueltig}
       if DataModule2.tblOFBArbeitAus.AsInteger > 0 then                      {0058FADF..FB0E [920]+58 test jle->FB30}
@@ -581,36 +556,11 @@ begin
                 if gIntWert2417 = 1 then                               {00591110..1117 jne->1154}
                   gStrTextWert36 := gStrTextWert36 + ' [DS ' +            {00591119..114F CatN edx=4 ebx}
                     IntToStr(DataModule2.tblPersonenNummer.AsInteger) + ']';
-                if gIntWert2414 = 1 then                               {00591154..115B jne->1336}
-                begin
-                  if gIntWert2415 = 1 then                             {00591161..1168 jne->12BB}
-                  begin
-                    if DataModule2.tblPersonenGebjahr.AsString > ' ' then    {0059116E..1196 LStrCmp jbe->123D}
-                    begin
-                      u := ZahlRechts6(eheIndex);                             {00591205..1212 eax=esi}
-                      gStrWert162.Add(DataModule2.tblPersonenName.AsString + {0059119C..1235 CatN ebp-578 edx=7}
-                        ' ' + DataModule2.tblPersonenVornamen.AsString + ' * ' +
-                        DataModule2.tblPersonenGebjahr.AsString + '' + u);
-                    end
-                    else
-                    begin
-                      u := ZahlRechts6(eheIndex);                             {00591283..1290}
-                      gStrWert162.Add(DataModule2.tblPersonenName.AsString + {0059123D..12B3 CatN ebp-58C edx=5}
-                        ' ' + DataModule2.tblPersonenVornamen.AsString + '' + u);
-                    end;
-                  end
-                  else
-                  begin
-                    u := ZahlRechts6(eheIndex);                               {00591301..1309}
-                    gStrWert162.Add(DataModule2.tblPersonenName.AsString + {005912BB..1331 CatN ebp-59C edx=5}
-                      ' ' + DataModule2.tblPersonenVornamen.AsString + '' + u);
-                  end;
-                end
-                else
-                begin
-                  u := ZahlRechts6(eheIndex);                                 {00591359..1361}
-                  gStrWert162.Add(DataModule2.tblPersonenName.AsString + '' + u); {00591336..1389 CatN ebp-5AC edx=3}
-                end;
+                u := ZahlRechts6(eheIndex);
+                gStrWert162.Add(OFBRegisterPerson(
+                  DataModule2.tblPersonenName.AsString, DataModule2.tblPersonenVornamen.AsString,
+                  DataModule2.tblPersonenGebjahr.AsString, gIntWert2414 = 1,
+                  gIntWert2415 = 1, False, eheIndex));
               end; { 005910DA..138C if Trim(Name) }
               if gIntWert2410 = 1 then                                 {0059138C..1393 jne->13F8}
                 if Trim(DataModule2.tblPersonenReligion.AsString) <> '' then {00591395..13C5 [54C] jbe->13F8}
@@ -747,25 +697,11 @@ begin
                       if Trim(DataModule2.tblPersonenName.AsString) <> '' then begin {0059333F jbe->0059397B}
                         if gIntWert2417 = 1 then                {005936F2..99 jne->00593743}
                           gStrTextWert36 := gStrTextWert36 + ' [DS ' + IntToStr(DataModule2.tblPersonenNummer.AsInteger) + ']'; {00593708..3E CatN ebx edx=4}
-                        if gIntWert2414 = 1 then                {00593743..4A jne->005938AA}
-                        begin
-                          if gIntWert2415 = 1 then              {00593750..57 jne->005938A4}
-                          begin
-                            if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then begin {0059375D..81 jbe->0059382C}
-                              v := ZahlRechts6(eheIndex);
-                              gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString + ' * ' + DataModule2.tblPersonenGebjahr.AsString + v); {0059378B..27 CatN ebp-980 edx=7}
-                            end else begin
-                              v := ZahlRechts6(eheIndex);
-                              gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString + v); {00593842..A5 CatN edx=5}
-                            end;
-                          end else begin
-                            v := ZahlRechts6(eheIndex);
-                            gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString + v); {00593925..6B CatN edx=5}
-                          end;
-                        end else begin
-                          v := ZahlRechts6(eheIndex);
-                          gStrWert162.Add(DataModule2.tblPersonenName.AsString + '' + v); {00593925..6B}
-                        end;
+                        v := ZahlRechts6(eheIndex);
+                        gStrWert162.Add(OFBRegisterPerson(
+                          DataModule2.tblPersonenName.AsString, DataModule2.tblPersonenVornamen.AsString,
+                          DataModule2.tblPersonenGebjahr.AsString, gIntWert2414 = 1,
+                          gIntWert2415 = 1, True, eheIndex));
                         {005938AA/25 Arms Ende - jmp 0059397B}
                       end;
                       {0059397B [38]=0 + tblOFBArbeit-Marker/Scan/Restore (W)}
@@ -913,25 +849,11 @@ begin
                       if Trim(DataModule2.tblPersonenName.AsString) <> '' then begin {00591F41 jbe->0059257D}
                         if gIntWert2417 = 1 then              {00591F47..4E jne->00591F8B}
                           gStrTextWert36 := gStrTextWert36 + ' [DS ' + IntToStr(DataModule2.tblPersonenNummer.AsInteger) + ']'; {00591F50..86 CatN ebx edx=4}
-                        if gIntWert2414 = 1 then              {00591F8B..92 jne->00592170}
-                        begin
-                          if gIntWert2415 = 1 then            {00591F98..9F jne->005920F2}
-                          begin
-                            if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then begin {00591FA5..CD jbe->00592074}
-                              v := ZahlRechts6(eheIndex);
-                              gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString + ' * ' + DataModule2.tblPersonenGebjahr.AsString + v); {00591FD3..6C CatN ebp-704 edx=7}
-                            end else begin
-                              v := ZahlRechts6(eheIndex);
-                              gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString + v); {00592074..EB edx=5}
-                            end;
-                          end else begin
-                            v := ZahlRechts6(eheIndex);
-                            gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' + DataModule2.tblPersonenVornamen.AsString + v); {005920F2..ED edx=5}
-                          end;
-                        end else begin
-                          v := ZahlRechts6(eheIndex);
-                          gStrWert162.Add(DataModule2.tblPersonenName.AsString + '' + v); {00592170..C3 edx=3}
-                        end;
+                        v := ZahlRechts6(eheIndex);
+                        gStrWert162.Add(OFBRegisterPerson(
+                          DataModule2.tblPersonenName.AsString, DataModule2.tblPersonenVornamen.AsString,
+                          DataModule2.tblPersonenGebjahr.AsString, gIntWert2414 = 1,
+                          gIntWert2415 = 1, True, eheIndex));
                       end;                                      {005922C6 / 005920ED jmp -> 0059257D}
                       { 0059257Dff [38]=0 + tblOFBArbeit-Marker/Scan/Restore + gesp. Haupt (M) }
                       eli := 0;                                {0059257F [ebp-38]}

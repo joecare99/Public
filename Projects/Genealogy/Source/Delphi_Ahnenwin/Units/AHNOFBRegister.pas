@@ -4,6 +4,8 @@ interface
 
 function OFBRegisterName(const AName, AVorname, AGeburtsjahr: AnsiString;
   AMitVorname, AMitJahr: Boolean; APosition: Integer): AnsiString;
+function OFBRegisterPerson(const AName, AVorname, AGeburtsjahr: AnsiString;
+  AMitVorname, AMitJahr, AKind: Boolean; APosition: Integer): AnsiString;
 
 implementation
 
@@ -22,6 +24,19 @@ begin
       Result := Result + IEOFBGeburtsmarke + AGeburtsjahr;
   end;
   Result := Result + ZahlRechts6(APosition);
+end;
+
+function OFBRegisterPerson(const AName, AVorname, AGeburtsjahr: AnsiString;
+  AMitVorname, AMitJahr, AKind: Boolean; APosition: Integer): AnsiString;
+var
+  JahrVorhanden: Boolean;
+begin
+  if AKind then
+    JahrVorhanden := Trim(AGeburtsjahr) <> ''
+  else
+    JahrVorhanden := AGeburtsjahr > ' ';
+  Result := OFBRegisterName(AName, AVorname, AGeburtsjahr, AMitVorname,
+    AMitJahr and JahrVorhanden, APosition);
 end;
 
 end.
