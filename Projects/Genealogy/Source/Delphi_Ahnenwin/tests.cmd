@@ -40,7 +40,7 @@ if errorlevel 1 goto :fail
 
 echo [tests] running freshly compiled suite ...
 "%OUT%\AHNTests.exe"
-if errorlevel 1 goto :fail
+if not "%errorlevel%"=="0" goto :fail
 
 echo [tests] compiling AHNGoldenTests.dpr from source ...
 cd /d "%OUTG%"
@@ -55,7 +55,7 @@ if errorlevel 1 goto :fail
 echo [tests] running W2 golden integration test ...
 cd /d "%OUTG%"
 "%OUTG%\AHNGoldenTests.exe"
-if errorlevel 1 goto :fail
+if not "%errorlevel%"=="0" goto :fail
 
 echo [tests] SUCCESS
 exit /b 0

@@ -307,7 +307,8 @@ meldete der Runner einen Fehlschlag, beendete sich aber nicht innerhalb von
 endete derselbe 65-Fälle-Lauf mit Exitcode 1; der normale 64-Fälle-Lauf
 endete mit Exitcode 0. Beide nutzten eine frische Fixturekopie unter kurzem
 Temp-Pfad und einen Watchdog. Das belegt keine allgemeine Freiheit von
-BDE-Hängern.
+BDE-Hängern. `tests.cmd` behandelt auch negative Prozess-Exitcodes als
+Fehler, etwa nach einem erzwungenen Abbruch.
 
 **Vorfahrenlisten-Menü:** Die frühere Einschätzung einer leeren M12-Ausgabe
 war falsch: Vertauschte Operanden der rekonstruierten Generationsvergleiche
