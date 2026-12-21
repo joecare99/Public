@@ -943,6 +943,8 @@ type
     function LeseVerwandtenPerson: TVerwandtenPerson;
     procedure LeseTantenUndOnkel(const AMaenner, AFrauen: string;
       AMaennlicheListe: Boolean; AEmpfaenger: TVerwandtenEmpfaenger);
+    procedure LeseVerwandteAusKette(const AKette: string; AStartnummer: Integer;
+      AFilter: TVerwandtenFilter; AEmpfaenger: TVerwandtenEmpfaenger);
     procedure LeseCousinen(const AVaterKette, AMutterKette, AGeschlecht: string;
       ASammlung: TVerwandtschaftsKette);
     procedure LeseNichtenNeffen(const AVerwandte: string; AStartnummer: Integer;
@@ -2282,6 +2284,33 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.LeseVerwandteAusKette(const AKette: string;
+  AStartnummer: Integer; AFilter: TVerwandtenFilter;
+  AEmpfaenger: TVerwandtenEmpfaenger);
+var
+  I, Anzahl, Nummer: Integer;
+begin
+  tblPersonen6.IndexName := '';
+  Anzahl := Round(Length(AKette) / 7);
+  for I := 1 to Anzahl do
+  begin
+    Nummer := StrToInt(Copy(AKette, (I - 1) * 7 + 1, 6));
+    tblPersonen6.FindKey([Nummer]);
+    case AFilter of
+      vfNeffen:
+        if (tblPersonen6Mutter.AsInteger <> AStartnummer) and
+           (tblPersonen6Vater.AsInteger <> AStartnummer) and
+           (UpperCase(tblPersonen6Geschlecht.AsString) = 'M') then
+          AEmpfaenger(LeseVerwandtenPerson);
+      vfNichten:
+        if UpperCase(tblPersonen6Geschlecht.AsString) = 'W' then
+          AEmpfaenger(LeseVerwandtenPerson);
+      vfAlle:
+        AEmpfaenger(LeseVerwandtenPerson);
+    end;
+  end;
 end;
 
 function TDataModule2.LeseVerwandtenPerson: TVerwandtenPerson;

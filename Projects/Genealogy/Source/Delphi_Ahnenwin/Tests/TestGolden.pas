@@ -1891,6 +1891,24 @@ begin
       finally
         verwandtschaftsKette.Free;
       end;
+      verwandtenErgebnis := TVerwandtenErgebnis.Create;
+      try
+        DataModule2.LeseVerwandteAusKette(IntToStr(Basis + 5) + '*' +
+          IntToStr(Basis + 8) + '*', Basis + 4, vfNeffen,
+          verwandtenErgebnis.Hinzufuegen);
+        CheckEquals(IntToStr(Basis + 5) + ';', verwandtenErgebnis.Nummern);
+        verwandtenErgebnis.Nummern := '';
+        DataModule2.LeseVerwandteAusKette(IntToStr(Basis + 5) + '*' +
+          IntToStr(Basis + 8) + '*', Basis + 4, vfNichten,
+          verwandtenErgebnis.Hinzufuegen);
+        CheckEquals(IntToStr(Basis + 8) + ';', verwandtenErgebnis.Nummern);
+        verwandtenErgebnis.Nummern := '';
+        DataModule2.LeseVerwandteAusKette(IntToStr(Basis + 5) + '*',
+          Basis + 3, vfNeffen, verwandtenErgebnis.Hinzufuegen);
+        CheckEquals('', verwandtenErgebnis.Nummern, 'Eigene Kinder auslassen');
+      finally
+        verwandtenErgebnis.Free;
+      end;
     finally
       Check(DataModule2.tblPersonen7.FindKey([Basis + 8]));
       DataModule2.tblPersonen7.Edit;

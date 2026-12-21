@@ -2744,8 +2744,7 @@ var
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
   elterngeschwister: TElterngeschwisterModel;
   kette: TVerwandtschaftsKette;
-  zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
-  kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
+  zeile: Integer;
   vetternKette: AnsiString;              //[ebp-50] Vettern-Kette (zahl6+'*')
   nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Neffen-/Cousinen-Ketten
 begin
@@ -2837,38 +2836,8 @@ begin
     BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00610D97
     BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Neffe(n):'; //00610DB3
   end;
-  ausgabeZeile := BearbeitenFrame.grdListe.RowCount;                   //00610DBE (EDI)
-  DataModule2.tblPersonen6.IndexName := '';               //00610DCE
-  kettenZaehler := Round(Length(nichtenKette) / 7);            //00610DED
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(nichtenKette, (kettenIndex - 1) * 7 + 1, 6)); //00610E2A
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //00610E43
-    if (DataModule2.tblPersonen6Mutter.AsInteger <> startNummer) and
-       (DataModule2.tblPersonen6Vater.AsInteger <> startNummer) then //00610E58/00610E6E
-    begin
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //00610EA3
-      begin
-        BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00610EBB
-        BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-          IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //00610EE9
-        BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-        BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-          DataModule2.tblPersonen6Name.AsString + ' ' +
-          DataModule2.tblPersonen6Vornamen.AsString;       //00610F30
-        if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-          BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-            DataModule2.tblPersonen6Gebjahr.AsString        //00610FB8
-        else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-          BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-            DataModule2.tblPersonen6Taufjahr.AsString;      //00611029
-        if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-          BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-            DataModule2.tblPersonen6Stjahr.AsString;        //00611098
-        Inc(ausgabeZeile);                                 //0061109D
-      end;
-    end;
-  end;
+  DataModule2.LeseVerwandteAusKette(nichtenKette, startNummer,
+    vfNeffen, ZeigeVerwandte);
   kette := TVerwandtschaftsKette.Create;
   try
     DataModule2.LeseCousinen(vaterKette, mutterKette, 'M', kette);
@@ -2884,31 +2853,8 @@ begin
     BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00611432
     BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Cousin(s):'; //00611454
   end;
-  ausgabeZeile := BearbeitenFrame.grdListe.RowCount;                   //0061145F (EDI)
-  DataModule2.tblPersonen6.IndexName := '';               //0061146F
-  kettenZaehler := Round(Length(cousinenKette) / 7);           //0061148E
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(cousinenKette, (kettenIndex - 1) * 7 + 1, 6)); //006114CB
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //006114E4
-    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //006114F6
-    BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-      IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //00611524
-    BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-    BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-      DataModule2.tblPersonen6Name.AsString + ' ' +
-      DataModule2.tblPersonen6Vornamen.AsString;          //0061156B
-    if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-      BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-        DataModule2.tblPersonen6Gebjahr.AsString           //006115F3
-    else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-      BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-        DataModule2.tblPersonen6Taufjahr.AsString;         //00611664
-    if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-      BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-        DataModule2.tblPersonen6Stjahr.AsString;           //006116D3
-    Inc(ausgabeZeile);                                    //006116D8
-  end;
+  DataModule2.LeseVerwandteAusKette(cousinenKette, startNummer,
+    vfAlle, ZeigeVerwandte);
   finally
     //006116E5-00611753: aeusserer Frame-Abbau. Der Finally-Koerper
     //006116F2-00611745 raeumt nur verwaltete Slots
@@ -3597,8 +3543,7 @@ var
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
   elterngeschwister: TElterngeschwisterModel;
   kette: TVerwandtschaftsKette;
-  zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
-  kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
+  zeile: Integer;
   onkelKette: AnsiString;               //[ebp-50] Onkel-Kette (zahl6+'*')
   nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Nichten-/Cousinen-Ketten
 begin
@@ -3688,34 +3633,8 @@ begin
     BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //006135F3
     BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Nichte(n):'; //0061360F
   end;
-  ausgabeZeile := BearbeitenFrame.grdListe.RowCount;                    //0061361A
-  DataModule2.tblPersonen6.IndexName := '';                //0061362A
-  kettenZaehler := Round(Length(nichtenKette) / 7);             //00613649
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(nichtenKette, (kettenIndex - 1) * 7 + 1, 6)); //00613686
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);           //0061369F
-    if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then
-    begin
-      BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //006136EB
-      BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-        IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //00613719
-      BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-      BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-        DataModule2.tblPersonen6Name.AsString + ' ' +
-        DataModule2.tblPersonen6Vornamen.AsString;          //00613779
-      if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-          DataModule2.tblPersonen6Gebjahr.AsString           //006137E8
-      else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-          DataModule2.tblPersonen6Taufjahr.AsString;         //00613859
-      if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-        BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-          DataModule2.tblPersonen6Stjahr.AsString;           //006138C8
-      Inc(ausgabeZeile);                                    //006138CD
-    end;
-  end;
+  DataModule2.LeseVerwandteAusKette(nichtenKette, startNummer,
+    vfNichten, ZeigeVerwandte);
   kette := TVerwandtschaftsKette.Create;
   try
     DataModule2.LeseCousinen(vaterKette, mutterKette, 'W', kette);
@@ -3731,31 +3650,8 @@ begin
     BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00613C5C
     BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Cousine(n):'; //00613C84
   end;
-  ausgabeZeile := BearbeitenFrame.grdListe.RowCount;                    //00613C8F
-  DataModule2.tblPersonen6.IndexName := '';                //00613C9F
-  kettenZaehler := Round(Length(cousinenKette) / 7);            //00613CBE
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(cousinenKette, (kettenIndex - 1) * 7 + 1, 6)); //00613CFB
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);           //00613D14
-    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00613D26
-    BearbeitenFrame.grdListe.Cells[0, ausgabeZeile] :=
-      IntToStr(DataModule2.tblPersonen6Nummer.AsInteger);  //00613D54
-    BearbeitenFrame.SetzeListenSprungnummer(ausgabeZeile, DataModule2.tblPersonen6Nummer.AsInteger);
-    BearbeitenFrame.grdListe.Cells[1, ausgabeZeile] :=
-      DataModule2.tblPersonen6Name.AsString + ' ' +
-      DataModule2.tblPersonen6Vornamen.AsString;           //00613DB4
-    if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-      BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '* ' +
-        DataModule2.tblPersonen6Gebjahr.AsString            //00613E23
-    else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-      BearbeitenFrame.grdListe.Cells[2, ausgabeZeile] := '~ ' +
-        DataModule2.tblPersonen6Taufjahr.AsString;          //00613E94
-    if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-      BearbeitenFrame.grdListe.Cells[3, ausgabeZeile] := '+ ' +
-        DataModule2.tblPersonen6Stjahr.AsString;            //00613F03
-    Inc(ausgabeZeile);                                     //00613F08
-  end;
+  DataModule2.LeseVerwandteAusKette(cousinenKette, startNummer,
+    vfAlle, ZeigeVerwandte);
   finally
     //00613F15-00613F88: aeusserer Frame-Abbau. Der
     //Finally-Koerper 00613F22-00613F7A raeumt nur verwaltete

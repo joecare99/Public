@@ -77,6 +77,7 @@ type
     Name, Vornamen, Gebjahr, Taufjahr, Sterbejahr: string;
   end;
   TVerwandtenEmpfaenger = procedure(const APerson: TVerwandtenPerson) of object;
+  TVerwandtenFilter = (vfAlle, vfNeffen, vfNichten);
   TVerwandtenRasterzeile = record
     Nummer: Integer;
     Spalte: array[0..3] of string;

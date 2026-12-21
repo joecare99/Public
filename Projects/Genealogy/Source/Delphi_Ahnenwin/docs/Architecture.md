@@ -126,6 +126,8 @@ Die dafuer benoetigten Verwandtenketten werden ebenfalls im Datenmodul
 ermittelt; Unterschiede zwischen Vettern- und Basensuche bleiben erhalten.
 Tanten, Onkel und deren Partner liest das Datenmodul; das Anzeige-ViewModel
 formatiert die Personenzeilen fuer das Raster.
+Die Ausgabe der Nichten, Neffen und Cousins verwendet dieselbe Aufbereitung;
+Filter und Datensatzsuche erfolgen im Datenmodul.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
