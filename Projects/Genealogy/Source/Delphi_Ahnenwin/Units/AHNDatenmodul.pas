@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
   AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
-  AHNGedcomExportModell, AHNOFBFilterModell;
+  AHNGedcomExportModell, AHNOFBFilterModell, AHNOFBArbeitsmodell;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -920,6 +920,8 @@ type
     function FamilienblattPersonenAnzahl: Integer;
     procedure BereiteFamilienblattQuellenVor;
     function PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
+    procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
+      ANurVornamen: Boolean);
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
     function LeseOFBVerweis(ANummer: Integer; var AAlterIndex: AnsiString;
@@ -8219,6 +8221,30 @@ begin
   if Result then
     AVerweis := tblOFBArbeitNm.AsInteger;
   tblOFBArbeit.IndexName := AAlterIndex;
+end;
+
+procedure TDataModule2.BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
+  ANurVornamen: Boolean);
+var
+  Person: TOFBSortierPerson;
+  Sortierwert: AnsiString;
+begin
+  tblOFBArbeit.Append;
+  tblOFBArbeitNam.AsString := tblPersonenName.AsString;
+  Person.Vornamen := tblPersonenVornamen.AsString;
+  Person.Gebjahr := tblPersonenGebjahr.AsString;
+  Person.Gebmonat := tblPersonenGebmonat.AsString;
+  Person.Gebtag := tblPersonenGebtag.AsString;
+  Person.Taufjahr := tblPersonenTaufjahr.AsString;
+  Person.Taufmonat := tblPersonenTaufmonat.AsString;
+  Person.Tauftag := tblPersonenTauftag.AsString;
+  if OFBPersonSortierwert(Person, ANachVornamen, False, ANurVornamen,
+    Sortierwert) then
+    tblOFBArbeitIx.AsString := Sortierwert;
+  tblOFBArbeitProb.AsString := Zahl6(tblPersonenNummer.AsInteger);
+  if OFBPersonSortierwert(Person, False, ANachGeburt, ANurVornamen,
+    Sortierwert) then
+    tblOFBArbeitIx.AsString := Sortierwert;
 end;
 
 function TDataModule2.PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;

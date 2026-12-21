@@ -341,6 +341,11 @@ var
     begin
       TestDaten.tblPersonenName.AsString := 'Mustermann';
       TestDaten.tblPersonenHausname.AsString := 'Hof';
+      TestDaten.tblPersonenVornamen.AsString := 'Max';
+      TestDaten.tblPersonenGebjahr.AsString := '1900';
+      TestDaten.tblPersonenGebmonat.AsString := '01';
+      TestDaten.tblPersonenGebtag.AsString := '21';
+      TestDaten.tblPersonenTaufjahr.AsString := '1901';
       TestDaten.tblPersonenTaufpat.AsString := 'Testpate';
       TestDaten.tblPersonenTodesurs.AsString := 'Testursache';
       TestDaten.tblPersonenQuelle.AsString := 'Testquelle';
@@ -743,6 +748,23 @@ begin
     CheckEquals(EhePosition, TestDaten.tblEhen4.RecNo);
     OFBFilter.Hofnamen := '*Andere*';
     CheckFalse(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    TestDaten.tblOFBArbeit.FileName := Ordner + 'lfbh2.xml';
+    TestDaten.tblOFBArbeit.Open;
+    TestDaten.tblOFBArbeit.EmptyDataSet;
+    TestDaten.BeginneOFBArbeitsEintrag(True, False, False);
+    CheckEquals('Mustermann', TestDaten.tblOFBArbeitNam.AsString);
+    CheckEquals('000011', TestDaten.tblOFBArbeitProb.AsString);
+    CheckEquals('Max19001901', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.tblOFBArbeit.Cancel;
+    TestDaten.BeginneOFBArbeitsEintrag(True, False, True);
+    CheckEquals('Max', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.tblOFBArbeit.Cancel;
+    TestDaten.BeginneOFBArbeitsEintrag(True, True, False);
+    CheckEquals('19000121', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.tblOFBArbeit.Cancel;
+    TestDaten.BeginneOFBArbeitsEintrag(False, False, False);
+    CheckEquals('', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.tblOFBArbeit.Cancel;
   finally
     Fortschritt.Free;
     TestDaten.Free;

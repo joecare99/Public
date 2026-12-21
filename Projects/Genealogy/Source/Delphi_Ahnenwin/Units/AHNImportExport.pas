@@ -257,26 +257,8 @@ begin
       { 0058CFF0: M-Filterblock }
       if DataModule2.PasstOFBPersonZumFilter(OFBFilter) then
       begin
-        DataModule2.tblOFBArbeit.Append;                                         {0058D3D9 [8B8] TDataSet}
-        DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058D3E0..D41E [91C]:=[540]}
-        if gIntWert243 = 1 then                                   {0058D41E..D425 jne->D4B0}
-          DataModule2.tblOFBArbeitIx.AsString :=                                 {0058D42B..D4AF CatN3 [918]}
-            DataModule2.tblPersonenVornamen.AsString +
-            DataModule2.tblPersonenGebjahr.AsString +
-            DataModule2.tblPersonenTaufjahr.AsString;
-        s := Zahl6(DataModule2.tblPersonenNummer.AsInteger);         {0058D4B0..D4C8 [534] 6-stellig}
-        DataModule2.tblOFBArbeitProb.AsString := s;                               {0058D4CD..D4E8 [910]}
-        if gIntWert24 = 1 then                                   {0058D4E8..D4EF jne->D63A}
-          if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then    {0058D4F5..D525 jbe->D5B5}
-            DataModule2.tblOFBArbeitIx.AsString :=                               {0058D52B..D5AA CatN3 Jahr+Mon+Tag}
-              DataModule2.tblPersonenGebjahr.AsString +
-              DataModule2.tblPersonenGebmonat.AsString +
-              DataModule2.tblPersonenGebtag.AsString
-          else
-            DataModule2.tblOFBArbeitIx.AsString :=                               {0058D5B5..D634 CatN3}
-              DataModule2.tblPersonenTaufjahr.AsString +
-              DataModule2.tblPersonenTaufmonat.AsString +
-              DataModule2.tblPersonenTauftag.AsString;
+        DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
+          gIntWert24 = 1, False);
         if gIntWert242 = 1 then                                   {0058D63A..D641 jne->D75D}
         begin
           DataModule2.tblOFBArbeitHei.AsString := '';                            {0058D647..D658 [924] xor edx}
@@ -391,26 +373,8 @@ begin
               dup := False; { 1. FindKey-Fail -> E10E Append }
             if not dup then                                          {0058E10E..}
             begin
-              DataModule2.tblOFBArbeit.Append;                                    {0058E10E..E11F TDataSet.Append}
-              DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058E120..E14D [91C]:=[540]}
-              if gIntWert243 = 1 then                              {0058E153..E15A jne->E1E5}
-                DataModule2.tblOFBArbeitIx.AsString :=                            {0058E160..E1DF CatN3 [918]}
-                  DataModule2.tblPersonenVornamen.AsString +
-                  DataModule2.tblPersonenGebjahr.AsString +
-                  DataModule2.tblPersonenTaufjahr.AsString;
-              s := Zahl6(DataModule2.tblPersonenNummer.AsInteger);   {0058E1E5..E1FD [534] 6-stellig}
-              DataModule2.tblOFBArbeitProb.AsString := s;                         {0058E202..E217 [910]}
-              if gIntWert24 = 1 then                              {0058E21D..E224 jne->E36F}
-                if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then {0058E22A..E25A jbe->E2EA}
-                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E260..E2DF CatN3 Jahr+Mon+Tag}
-                    DataModule2.tblPersonenGebjahr.AsString +
-                    DataModule2.tblPersonenGebmonat.AsString +
-                    DataModule2.tblPersonenGebtag.AsString
-                else
-                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E2EA..E369 CatN3}
-                    DataModule2.tblPersonenTaufjahr.AsString +
-                    DataModule2.tblPersonenTaufmonat.AsString +
-                    DataModule2.tblPersonenTauftag.AsString;
+              DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
+                gIntWert24 = 1, False);
               DataModule2.tblOFBArbeitEh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
                 DataModule2.tblOFBArbeitEh.AsString + u + '*';
               if (gIntWert242 = 1) and (eheIndex = 1) then              {0058E3E0..E3F0 jne->E614}
@@ -450,24 +414,8 @@ begin
           begin
             DataModule2.tblPersonen.IndexName := '';                     {0058E6DA..E6E6 xor edx,edx}
             DataModule2.tblPersonen.FindKey([StrToInt(u48)]);            {0058E6EB..E712 ohne Test}
-            DataModule2.tblOFBArbeit.Append;                                     {0058E717..E724 TDataSet.Append}
-            DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058E729..E756 [91C]:=[540]}
-            if gIntWert243 = 1 then                               {0058E75C..E763 jne->E798}
-              DataModule2.tblOFBArbeitIx.AsString :=                             {0058E765..E792 — nur Vornamen!}
-                DataModule2.tblPersonenVornamen.AsString;                {vs. Cat3 im Haupt-Append}
-            s := Zahl6(DataModule2.tblPersonenNummer.AsInteger);    {0058E798..E7B0 [534] 6-stellig}
-            DataModule2.tblOFBArbeitProb.AsString := s;                          {0058E7B5..E7CA [910]}
-            if gIntWert24 = 1 then                               {0058E7D0..E7D7 jne->E922}
-              if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then {0058E7DD..E80D jbe->E89D}
-                DataModule2.tblOFBArbeitIx.AsString :=                           {0058E813..E892 CatN3 Jahr+Mon+Tag}
-                  DataModule2.tblPersonenGebjahr.AsString +
-                  DataModule2.tblPersonenGebmonat.AsString +
-                  DataModule2.tblPersonenGebtag.AsString
-              else
-                DataModule2.tblOFBArbeitIx.AsString :=                           {0058E89D..E91C CatN3}
-                  DataModule2.tblPersonenTaufjahr.AsString +
-                  DataModule2.tblPersonenTaufmonat.AsString +
-                  DataModule2.tblPersonenTauftag.AsString;
+            DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
+              gIntWert24 = 1, True);
             DataModule2.tblOFBArbeit.Post;                                       {0058E922..E931 +248}
           end;
           { 0058E937: zurueckpositionieren — nach Post ODER bei FindKey-Fail }

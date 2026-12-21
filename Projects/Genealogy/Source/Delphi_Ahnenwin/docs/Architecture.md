@@ -2179,6 +2179,9 @@ Fuer das OFB liegen Filterlisten und Trefferregeln im Filtermodell. Das
 Datenmodul bewertet die aktuelle Person und durchlaeuft bei Bedarf ihre Ehen;
 die historische Ueberschreibung des Ortstreffers bei mehreren Ehen bleibt
 ebenso erhalten wie die vorrangige Hofnamenfilterung.
+Das Anlegen der OFB-Arbeitszeilen liegt im Datenmodul; das Arbeitsmodell
+berechnet die Sortierschluessel einschliesslich Taufdatum-Rueckfall und
+des abweichenden Vornamensschluessels fuer Frauen ohne Ehe.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

@@ -6,7 +6,7 @@ uses
   TestFramework, Windows, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
   AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
   AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
-  AHNOFBFilterModell;
+  AHNOFBFilterModell, AHNOFBArbeitsmodell;
 
 type
   THelperTests = class(TTestCase)
@@ -54,6 +54,7 @@ type
     procedure TestGedcomVorfahrenFamilienereignis;
     procedure TestGedcomPaarEreigniskopf;
     procedure TestOFBFilter;
+    procedure TestOFBPersonSortierwert;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -62,6 +63,30 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestOFBPersonSortierwert;
+var
+  Person: TOFBSortierPerson;
+  Wert: AnsiString;
+begin
+  Person.Vornamen := 'Max';
+  Person.Gebjahr := '1900';
+  Person.Gebmonat := '01';
+  Person.Gebtag := '21';
+  Person.Taufjahr := '1901';
+  Person.Taufmonat := '02';
+  Person.Tauftag := '03';
+  Check(OFBPersonSortierwert(Person, True, False, False, Wert));
+  CheckEquals('Max19001901', string(Wert));
+  Check(OFBPersonSortierwert(Person, True, False, True, Wert));
+  CheckEquals('Max', string(Wert));
+  Check(OFBPersonSortierwert(Person, True, True, False, Wert));
+  CheckEquals('19000121', string(Wert));
+  Person.Gebjahr := ' ';
+  Check(OFBPersonSortierwert(Person, False, True, False, Wert));
+  CheckEquals('19010203', string(Wert));
+  CheckFalse(OFBPersonSortierwert(Person, False, False, False, Wert));
+end;
 
 procedure THelperTests.TestOFBFilter;
 var
