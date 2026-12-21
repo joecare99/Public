@@ -2129,6 +2129,10 @@ begin
     listenfelder[lefHeiratsort] := DataModule2.tblEhenHort;
     listenfelder[lefStandesamtsort] := DataModule2.tblEhenSaort;
     listenfelder[lefNachname] := DataModule2.tblPersonenName;
+    listenfelder[lefGeburtsort] := DataModule2.tblPersonenGebort;
+    listenfelder[lefTaufort] := DataModule2.tblPersonenTaufort;
+    listenfelder[lefSterbeort] := DataModule2.tblPersonenStort;
+    listenfelder[lefBestattungsort] := DataModule2.tblPersonenBegort;
     for listenfeld := Low(TListenEingabefeld) to High(TListenEingabefeld) do
     begin
       listenfelder[listenfeld].DataSet.Edit;

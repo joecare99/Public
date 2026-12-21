@@ -23,7 +23,8 @@ type
   TListenEingabefeld = (lefBestattungsquelle, lefHeiratsquelle,
     lefTaufquelle, lefSterbequelle, lefQuelle, lefStandesamtsquelle,
     lefScheidungsquelle, lefGeburtsquelle, lefScheidungsort, lefHeiratsort,
-    lefStandesamtsort, lefNachname);
+    lefStandesamtsort, lefNachname, lefGeburtsort, lefTaufort, lefSterbeort,
+    lefBestattungsort);
   TOrtPauseAbfrage = function: Boolean of object;
   TPersonenAnzeigeKopf = record
     Name: string;
@@ -4080,6 +4081,10 @@ begin
     lefHeiratsort: Feld := tblEhenHort;
     lefStandesamtsort: Feld := tblEhenSaort;
     lefNachname: Feld := tblPersonenName;
+    lefGeburtsort: Feld := tblPersonenGebort;
+    lefTaufort: Feld := tblPersonenTaufort;
+    lefSterbeort: Feld := tblPersonenStort;
+    lefBestattungsort: Feld := tblPersonenBegort;
   else
     Exit;
   end;

@@ -3599,49 +3599,29 @@ end;
 
 procedure TForm1.DBLookupComboBox6KeyPress(Sender: TObject; var Key: Char);
 begin
-  { A space in the field ends the entry of the place of the death. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenStort.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefSterbeort);
 end;
 
 
 procedure TForm1.DBLookupComboBox7KeyPress(Sender: TObject; var Key: Char);
 begin
-  { A space in the field ends the entry of the place of the burial. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenBegort.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefBestattungsort);
 end;
 
 
 procedure TForm1.DBLookupComboBox4KeyPress(Sender: TObject; var Key: Char);
 begin
-  { A space in the field ends the entry of the place of the birth. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenGebort.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefGeburtsort);
 end;
 
 
 procedure TForm1.DBLookupComboBox5KeyPress(Sender: TObject; var Key: Char);
 begin
-  { A space in the field ends the entry of the place of the baptism. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenTaufort.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefTaufort);
 end;
 
 

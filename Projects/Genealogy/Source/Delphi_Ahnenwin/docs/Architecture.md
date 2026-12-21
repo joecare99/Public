@@ -113,6 +113,8 @@ Quelleneingaben werden dort gespeichert und auf neue Titel geprueft;
 das Formular ergaenzt die Auswahllisten vor dem Eintrag in die Titeltabelle.
 Das Datenmodul speichert Personenorte samt historischer Nummernvergabe und
 Ortsregistrierung; das Formular ermittelt nur das verlassene Eingabefeld.
+Das Leeren von Geburts-, Tauf-, Sterbe- und Bestattungsort bei Leerzeichen
+nutzt ebenfalls die Feldzuordnung und den Edit/Post-Ablauf des Datenmoduls.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;
