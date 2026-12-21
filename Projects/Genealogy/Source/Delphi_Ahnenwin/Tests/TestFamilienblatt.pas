@@ -21,9 +21,68 @@ type
   published
     procedure TestFamilienblattHtmlOriginaltreue;
     procedure TestEheHtmlZeilen;
+    procedure TestElternEheHtmlZeilen;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestElternEheHtmlZeilen;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattEheDaten;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Verbindung := 'Eheschliessung geschieden getrennt';
+    Daten.HTag := '1'; Daten.HMonat := '2'; Daten.HJahr := '1901';
+    Daten.HOrt := 'Ort'; Daten.HQuelle := 'Quelle';
+    Daten.SchTag := '3'; Daten.SchMonat := '4'; Daten.SchJahr := '1902';
+    Daten.SchOrt := 'Trennung';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattElternEhe(Datei, Daten, True);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(4, Zeilen.Count);
+    CheckEquals('oo (S) 1.2.1901 Ort [Quelle]<BR>', Zeilen[0]);
+    CheckEquals('oo 1901 Ort<BR>', Zeilen[1]);
+    CheckEquals('o-o 3.4.1902 Trennung<BR>', Zeilen[2]);
+    CheckEquals('o|o 3.4.1902 Trennung<BR>', Zeilen[3]);
+    Daten.HTag := 'HK';
+    Daten.HJahr := '';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattElternEhe(Datei, Daten, False);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(3, Zeilen.Count);
+    CheckEquals('oo (K)  Ort<BR>', Zeilen[0]);
+    Daten.Verbindung := 'andere';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattElternEhe(Datei, Daten, True);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(1, Zeilen.Count);
+    CheckEquals('oo <BR>', Zeilen[0]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestEheHtmlZeilen;
 var

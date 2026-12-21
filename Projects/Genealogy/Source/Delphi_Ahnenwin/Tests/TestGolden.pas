@@ -2043,6 +2043,63 @@ begin
     end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
+    DataModule2.PositioniereNachDetails(Basis + 7);
+    try
+      Check(not FindeTestverbindung(Basis + 2, Basis + 5));
+      Check(not FindeTestverbindung(Basis + 2, Basis + 3));
+      Check(not DataModule2.LeseFamilienblattElternEhe(familienblattEhe));
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 2;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 5;
+      DataModule2.tblEhen4Verbind.AsString := 'Ehes geschieden';
+      DataModule2.tblEhen4Htag.AsString := '1';
+      DataModule2.tblEhen4Hmonat.AsString := '2';
+      DataModule2.tblEhen4Hjahr.AsString := '1901';
+      DataModule2.tblEhen4Hort.AsString := 'Ort';
+      DataModule2.tblEhen4Hqu.AsString := 'Quelle';
+      DataModule2.tblEhen4Schtag.AsString := '3';
+      DataModule2.tblEhen4Schmonat.AsString := '4';
+      DataModule2.tblEhen4Schjahr.AsString := '1902';
+      DataModule2.tblEhen4Schort.AsString := 'Trennung';
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblEhen2.Refresh;
+      Check(not DataModule2.LeseFamilienblattElternEhe(familienblattEhe),
+        'Andere Partnerin ergibt keine Eltern-Ehe');
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 2;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 3;
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblEhen2.Refresh;
+      Check(not DataModule2.LeseFamilienblattElternEhe(familienblattEhe),
+        'Nur die erste Ehezeile des Vaters wird ausgewertet');
+      Check(FindeTestverbindung(Basis + 2, Basis + 3));
+      DataModule2.tblEhen4.Delete;
+      Check(FindeTestverbindung(Basis + 2, Basis + 5));
+      DataModule2.tblEhen4.Edit;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 3;
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblEhen2.Refresh;
+      Check(DataModule2.LeseFamilienblattElternEhe(familienblattEhe));
+      CheckEquals('Ehes geschieden', familienblattEhe.Verbindung);
+      CheckEquals('1', familienblattEhe.HTag);
+      CheckEquals('2', familienblattEhe.HMonat);
+      CheckEquals('1901', familienblattEhe.HJahr);
+      CheckEquals('Ort', familienblattEhe.HOrt);
+      CheckEquals('Quelle', familienblattEhe.HQuelle);
+      CheckEquals('3', familienblattEhe.SchTag);
+      CheckEquals('4', familienblattEhe.SchMonat);
+      CheckEquals('1902', familienblattEhe.SchJahr);
+      CheckEquals('Trennung', familienblattEhe.SchOrt);
+    finally
+      if DataModule2.tblEhen4.State in [dsEdit, dsInsert] then DataModule2.tblEhen4.Cancel;
+      if FindeTestverbindung(Basis + 2, Basis + 5) then DataModule2.tblEhen4.Delete;
+      if FindeTestverbindung(Basis + 2, Basis + 3) then DataModule2.tblEhen4.Delete;
+      DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
+      if not excelEhenOffen then DataModule2.tblEhen2.Close;
+      DataModule2.PositioniereNachDetails(Basis + 1);
+    end;
+    excelEhenOffen := DataModule2.tblEhen2.Active;
+    altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
     try
       DataModule2.tblEhen.First;
       Check(not DataModule2.FuegeSuchtrefferAlsPartnerEin(Basis + 1, Basis + 6),

@@ -6019,6 +6019,7 @@ var
   tuText, alterText: AnsiString;             //Todesursache/Alter-Klammern
   vaterNr, mutterNr, kindNr, kindNr2, gridZeile, gridNummer: Integer;
   hatKindUeberschrift: Boolean;
+  elternEhe: TFamilienblattEheDaten;
 begin
   { (005F53E4..005F9A19) Familienblatt als HTML-Datei erzeugen:
     die Startperson und ihre Verwandten werden in eine Textdatei
@@ -6290,59 +6291,9 @@ begin
     //005F6C9D-005F74E5: Eheschliessungen des Vaters aus
     //Table10 (0A4, Index 'num'); 'oo (S) ', 'oo (K) ', 'oo ',
     //'o-o ' und 'o|o ' mit Datum/Ort und Quellen in '[...]'.
-    DataModule2.tblEhen2.Open;                            //005F6C35
-    DataModule2.tblEhen2.IndexName := 'num';              //005F6CAA
-    if DataModule2.tblEhen2.FindKey([DataModule2.tblPersonenVater.AsInteger]) then //005F6CD0
-    begin
-      { Das Original vergleicht hier die Epnummer (3B8) mit der Mutter,
-        nicht die Nummer - sonst wird die Ehe uebersprungen. }
-      if DataModule2.tblEhen2Epnum.AsInteger = DataModule2.tblPersonenMutter.AsInteger then //005F6D00
-      begin
-        if Pos('Ehes', DataModule2.tblEhen2Verbind.AsString) > 0 then //005F6D24
-        begin
-          zusatzText := '';
-          if Form17.chkQuellen.Checked and
-             (Trim(DataModule2.tblEhen2Hqu.AsString) <> '') then
-            zusatzText := ' [' + DataModule2.tblEhen2Hqu.AsString + ']';
-          if Trim(DataModule2.tblEhen2Hjahr.AsString) <> '' then
-          begin
-            textPuffer := DataModule2.tblEhen2Htag.AsString + '.' +
-              DataModule2.tblEhen2Hmonat.AsString + '.' +
-              DataModule2.tblEhen2Hjahr.AsString;
-            nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
-            WriteLn(TextFile(gHtmlDatei), 'oo (S) ' + nameText + ' ' +
-              DataModule2.tblEhen2Hort.AsString + zusatzText + '<BR>'); //005F6EAD
-          end;
-          //HK-Kennung -> 'oo (K) ', sonst 'oo '
-          if DataModule2.tblEhen2Htag.AsString = 'HK' then
-            WriteLn(TextFile(gHtmlDatei), 'oo (K) ' + DataModule2.tblEhen2Hjahr.AsString +
-              ' ' + DataModule2.tblEhen2Hort.AsString + '<BR>')   //005F7086
-          else
-            WriteLn(TextFile(gHtmlDatei), 'oo ' + DataModule2.tblEhen2Hjahr.AsString +
-              ' ' + DataModule2.tblEhen2Hort.AsString + '<BR>');  //005F715C
-        end
-        else
-          WriteLn(TextFile(gHtmlDatei), 'oo <BR>');                         //005F71A? (5F9E60)
-        if Pos('geschieden', DataModule2.tblEhen2Verbind.AsString) > 0 then
-        begin
-          textPuffer := DataModule2.tblEhen2Schtag.AsString + '.' +
-            DataModule2.tblEhen2Schmonat.AsString + '.' +
-            DataModule2.tblEhen2Schjahr.AsString;
-          nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
-          WriteLn(TextFile(gHtmlDatei), 'o-o ' + nameText + ' ' +
-            DataModule2.tblEhen2Schort.AsString + '<BR>'); //005F72C9
-        end;
-        if Pos('getrennt', DataModule2.tblEhen2Verbind.AsString) > 0 then
-        begin
-          textPuffer := DataModule2.tblEhen2Schtag.AsString + '.' +
-            DataModule2.tblEhen2Schmonat.AsString + '.' +
-            DataModule2.tblEhen2Schjahr.AsString;
-          nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
-          WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
-            DataModule2.tblEhen2Schort.AsString + '<BR>'); //005F7453
-        end;
-      end;
-    end;
+    if DataModule2.LeseFamilienblattElternEhe(elternEhe) then
+      SchreibeFamilienblattElternEhe(TextFile(gHtmlDatei), elternEhe,
+        Form17.chkQuellen.Checked);
     //005F74C1-005F7534: Mutter der Startperson (Referenz: Table1Mutter=0)
     DataModule2.tblPersonen6.First;
     if (DataModule2.tblPersonenMutter.AsInteger > 0) and

@@ -870,6 +870,7 @@ type
       out AName, AVorname: string): Boolean;
     procedure LeseAktuellenPersonennamen(out AName, AVorname: string);
     function LeseFamilienblattEhe: TFamilienblattEheDaten;
+    function LeseFamilienblattElternEhe(out ADaten: TFamilienblattEheDaten): Boolean;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3744,6 +3745,26 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattElternEhe(
+  out ADaten: TFamilienblattEheDaten): Boolean;
+begin
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
+  Result := tblEhen2.FindKey([tblPersonenVater.AsInteger]);
+  if Result then Result := tblEhen2Epnum.AsInteger = tblPersonenMutter.AsInteger;
+  if not Result then Exit;
+  ADaten.Verbindung := tblEhen2Verbind.AsString;
+  ADaten.HTag := tblEhen2Htag.AsString;
+  ADaten.HMonat := tblEhen2Hmonat.AsString;
+  ADaten.HJahr := tblEhen2Hjahr.AsString;
+  ADaten.HOrt := tblEhen2Hort.AsString;
+  ADaten.HQuelle := tblEhen2Hqu.AsString;
+  ADaten.SchTag := tblEhen2Schtag.AsString;
+  ADaten.SchMonat := tblEhen2Schmonat.AsString;
+  ADaten.SchJahr := tblEhen2Schjahr.AsString;
+  ADaten.SchOrt := tblEhen2Schort.AsString;
 end;
 
 function TDataModule2.LeseFamilienblattEhe: TFamilienblattEheDaten;

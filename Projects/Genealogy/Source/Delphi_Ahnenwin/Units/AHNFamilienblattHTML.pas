@@ -11,10 +11,49 @@ type
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
+procedure SchreibeFamilienblattElternEhe(var ADatei: TextFile;
+  const ADaten: TFamilienblattEheDaten; AQuellen: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers;
+
+procedure SchreibeFamilienblattElternEhe(var ADatei: TextFile;
+  const ADaten: TFamilienblattEheDaten; AQuellen: Boolean);
+var
+  Datum, Quelle, Text: AnsiString;
+begin
+  if Pos('Ehes', ADaten.Verbindung) > 0 then
+  begin
+    Quelle := '';
+    if AQuellen and (Trim(ADaten.HQuelle) <> '') then
+      Quelle := ' [' + ADaten.HQuelle + ']';
+    if Trim(ADaten.HJahr) <> '' then
+    begin
+      Datum := ADaten.HTag + '.' + ADaten.HMonat + '.' + ADaten.HJahr;
+      Text := DatumNormalisiertUnit1(Datum);
+      WriteLn(ADatei, 'oo (S) ' + Text + ' ' + ADaten.HOrt + Quelle + '<BR>');
+    end;
+    if ADaten.HTag = 'HK' then
+      WriteLn(ADatei, 'oo (K) ' + ADaten.HJahr + ' ' + ADaten.HOrt + '<BR>')
+    else
+      WriteLn(ADatei, 'oo ' + ADaten.HJahr + ' ' + ADaten.HOrt + '<BR>');
+  end
+  else
+    WriteLn(ADatei, 'oo <BR>');
+  if Pos('geschieden', ADaten.Verbindung) > 0 then
+  begin
+    Datum := ADaten.SchTag + '.' + ADaten.SchMonat + '.' + ADaten.SchJahr;
+    Text := DatumNormalisiertUnit1(Datum);
+    WriteLn(ADatei, 'o-o ' + Text + ' ' + ADaten.SchOrt + '<BR>');
+  end;
+  if Pos('getrennt', ADaten.Verbindung) > 0 then
+  begin
+    Datum := ADaten.SchTag + '.' + ADaten.SchMonat + '.' + ADaten.SchJahr;
+    Text := DatumNormalisiertUnit1(Datum);
+    WriteLn(ADatei, 'o|o ' + Text + ' ' + ADaten.SchOrt + '<BR>');
+  end;
+end;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
