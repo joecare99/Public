@@ -98,7 +98,8 @@ meldet Fortschritt; das Model bestimmt Nummerierung und Indexjahr.
 Die beiden Namens-Exitpfade vergeben fehlende Personennummern ueber das
 Datenmodul, einschliesslich der Wiederverwendung reservierter Nummern.
 Adoptionsdatensaetze werden im Datenmodul angelegt, geaendert oder entfernt;
-die Auswahlsteuerung und ihre Rueckmeldung verbleiben in der Oberflaeche.
+der fachliche Auswahlzustand und seine Regeln liegen im Model. UI-Ereignis-
+sperren und Rueckmeldung verbleiben in der Oberflaeche.
 Die Plausibilitaetspruefung der Personen-Grund- und Lebensdaten verwendet
 neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
 fuer Selbstverweis und Geschlecht von Eltern, den Geschlechtsvergleich der

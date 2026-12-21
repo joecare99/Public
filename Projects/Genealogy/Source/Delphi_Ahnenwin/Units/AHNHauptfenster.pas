@@ -32,13 +32,9 @@ type
     FKinderZustand: TKinderBeziehungszustand;
     FFamilienAuswahl: TFamilienAuswahlModel;
     FInitialBearbeitenRedrawTimer: TTimer;
-    FAdoptionAlt: string;
-    FAdoptionPerson: Integer;
-    FAdoptionArt: string;
-    FAdoptionVater: Integer;
+    FAdoptionszustand: TAdoptionsAuswahlZustand;
     FAdoptionSetztText: Boolean;
     FAdoptionWeiter: Boolean;
-    FAdoptionAbgebrochen: Boolean;
     FAdoptionFilterSetzen: Boolean;
     FRegisterFensterProc: TWndMethod;
     FRegisterHinweis: string;
@@ -1586,7 +1582,7 @@ end;
 procedure TForm1.PruefeAdoptionVorPanelVerlassen(Sender: TObject);
 begin
   if FAdoptionWeiter then Exit;
-  if FAdoptionArt <> '' then
+  if FAdoptionszustand.Art <> '' then
     AdoptionAbbrechen;
 end;
 
@@ -1623,9 +1619,9 @@ procedure TForm1.DBGrid3DblClick(Sender: TObject);
 var
   nummer: Integer;
 begin
-  if (FAdoptionArt = '') or
+  if (FAdoptionszustand.Art = '') or
      (not DataModule2.tblPersonen.Active) or
-     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson) then
+     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionszustand.Person) then
   begin
     AdoptionAbbrechen;
     Exit;
@@ -1633,9 +1629,9 @@ begin
   if not DataModule2.cdsAdoptiveltern.Active or DataModule2.cdsAdoptiveltern.IsEmpty then Exit;
   nummer := DataModule2.cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
   if nummer <= 0 then Exit;
-  if (FAdoptionArt = 'VM') and (FAdoptionVater = 0) then
+  if TAdoptionsAuswahlModel.WartetAufVater(FAdoptionszustand) then
   begin
-    FAdoptionVater := nummer;
+    FAdoptionszustand.Vater := nummer;
     FAdoptionWeiter := True;
     try
       try
@@ -1656,20 +1652,20 @@ begin
     DataModule2.tblPersonen.Edit;
     FAdoptionSetztText := True;
     try
-      DataModule2.tblPersonenKistat.AsString := FAdoptionArt;
+      DataModule2.tblPersonenKistat.AsString := FAdoptionszustand.Art;
     finally
       FAdoptionSetztText := False;
     end;
-    DataModule2.SpeichereAdoptiveltern(FAdoptionArt, FAdoptionVater, nummer);
+    DataModule2.SpeichereAdoptiveltern(FAdoptionszustand.Art, FAdoptionszustand.Vater, nummer);
   except
     DataModule2.VerwirfAdoptionsaenderung;
     if DataModule2.tblPersonen.Active and
-       (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) and
+       (DataModule2.tblPersonenNummer.AsInteger = FAdoptionszustand.Person) and
        (DataModule2.tblPersonen.State in [dsEdit, dsInsert]) then
     begin
       FAdoptionSetztText := True;
       try
-        DataModule2.tblPersonenKistat.AsString := FAdoptionAlt;
+        DataModule2.tblPersonenKistat.AsString := FAdoptionszustand.AlterStatus;
       finally
         FAdoptionSetztText := False;
       end;
@@ -1677,9 +1673,8 @@ begin
     AdoptionAbbrechen;
     raise;
   end;
-  FAdoptionAlt := BearbeitenFrame.dbcKistat.Text;
-  FAdoptionArt := '';
-  FAdoptionVater := 0;
+  FAdoptionszustand.AlterStatus := BearbeitenFrame.dbcKistat.Text;
+  TAdoptionsAuswahlModel.BeendeAuswahl(FAdoptionszustand);
   BearbeitenFrame.pnlAdoptiveltern.Visible := False;
   eltanz;
   BearbeitenFrame.dbcKistat.SetFocus;
@@ -1764,29 +1759,28 @@ end;
 
 procedure TForm1.AdoptionsartFeldBetreten(Sender: TObject);
 begin
-  if (FAdoptionArt = '') and DataModule2.tblPersonen.Active then
+  if (FAdoptionszustand.Art = '') and DataModule2.tblPersonen.Active then
   begin
-    FAdoptionAlt := BearbeitenFrame.dbcKistat.Text;
-    FAdoptionPerson := DataModule2.tblPersonenNummer.AsInteger;
+    FAdoptionszustand.AlterStatus := BearbeitenFrame.dbcKistat.Text;
+    FAdoptionszustand.Person := DataModule2.tblPersonenNummer.AsInteger;
   end;
 end;
 
 procedure TForm1.AdoptionAbbrechen;
 begin
   BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
-  if (FAdoptionArt <> '') and DataModule2.tblPersonen.Active and
-     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) then
+  if (FAdoptionszustand.Art <> '') and DataModule2.tblPersonen.Active and
+     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionszustand.Person) then
   begin
     FAdoptionSetztText := True;
     try
-      BearbeitenFrame.dbcKistat.Text := FAdoptionAlt;
-      FAdoptionAbgebrochen := True;
+      BearbeitenFrame.dbcKistat.Text := FAdoptionszustand.AlterStatus;
+      FAdoptionszustand.Abgebrochen := True;
     finally
       FAdoptionSetztText := False;
     end;
   end;
-  FAdoptionArt := '';
-  FAdoptionVater := 0;
+  TAdoptionsAuswahlModel.BeendeAuswahl(FAdoptionszustand);
   BearbeitenFrame.pnlAdoptiveltern.Visible := False;
 end;
 
@@ -1799,9 +1793,9 @@ procedure TForm1.AdoptionZeitfilterClick(Sender: TObject);
 var
   AlterCursor: TCursor;
 begin
-  if FAdoptionFilterSetzen or (FAdoptionArt = '') then Exit;
+  if FAdoptionFilterSetzen or (FAdoptionszustand.Art = '') then Exit;
   if not DataModule2.tblPersonen.Active or
-     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson) then
+     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionszustand.Person) then
   begin
     AdoptionAbbrechen;
     Exit;
@@ -1810,7 +1804,7 @@ begin
   Screen.Cursor := crHourGlass;
   try
     try
-      DataModule2.LadeAdoptiveltern(FAdoptionPerson,
+      DataModule2.LadeAdoptiveltern(FAdoptionszustand.Person,
         BearbeitenFrame.chkAdoptionZeitfilter.Checked, True);
     except
       AdoptionAbbrechen;
@@ -1823,7 +1817,7 @@ end;
 
 procedure TForm1.AdoptivelternAnzeigen(const AArt: string);
 begin
-  DataModule2.LadeAdoptiveltern(FAdoptionPerson,
+  DataModule2.LadeAdoptiveltern(FAdoptionszustand.Person,
     BearbeitenFrame.chkAdoptionZeitfilter.Checked, False);
   if AArt = 'V' then
     BearbeitenFrame.lblWert81.Caption := 'Adoptiv-Vater';
@@ -1856,37 +1850,35 @@ var
   Art: string;
 begin
   if FAdoptionSetztText then Exit;
-  FAdoptionAbgebrochen := False;
-  if (FAdoptionArt <> '') and
+  FAdoptionszustand.Abgebrochen := False;
+  if (FAdoptionszustand.Art <> '') and
      (not DataModule2.tblPersonen.Active or
-      (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson)) then
+      (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionszustand.Person)) then
   begin
-    FAdoptionArt := '';
-    FAdoptionVater := 0;
+    TAdoptionsAuswahlModel.BeendeAuswahl(FAdoptionszustand);
     BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
     BearbeitenFrame.pnlAdoptiveltern.Visible := False;
   end;
   Art := UpperCase(BearbeitenFrame.dbcKistat.Text);
-  if (Art <> 'V') and (Art <> 'M') and (Art <> 'VM') then
+  if not TAdoptionsAuswahlModel.IstArtZulaessig(Art) then
   begin
-    FAdoptionArt := '';
-    FAdoptionVater := 0;
+    TAdoptionsAuswahlModel.BeendeAuswahl(FAdoptionszustand);
     BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
     BearbeitenFrame.pnlAdoptiveltern.Visible := False;
     Exit;
   end;
   if not BearbeitenFrame.dbcKistat.Focused or
      not DataModule2.tblPersonen.Active or
-     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionPerson) or
-     (FAdoptionPerson <= 0) then Exit;
+     (DataModule2.tblPersonenNummer.AsInteger <> FAdoptionszustand.Person) or
+     (FAdoptionszustand.Person <= 0) then Exit;
   FAdoptionFilterSetzen := True;
   try
     BearbeitenFrame.chkAdoptionZeitfilter.Checked := True;
   finally
     FAdoptionFilterSetzen := False;
   end;
-  FAdoptionArt := Art;
-  FAdoptionVater := 0;
+  FAdoptionszustand.Art := Art;
+  FAdoptionszustand.Vater := 0;
   BearbeitenFrame.dbcKistat.AuswahlAusstehend := True;
   try
     if Art = 'M' then
@@ -1901,20 +1893,20 @@ end;
 
 procedure TForm1.AdoptionsartFeldVerlassen(Sender: TObject);
 begin
-  if (FAdoptionArt <> '') and DataModule2.tblPersonen.Active and
-     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) and
+  if (FAdoptionszustand.Art <> '') and DataModule2.tblPersonen.Active and
+     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionszustand.Person) and
      (DataModule2.tblPersonen.State in [dsEdit, dsInsert]) then
     Exit;
   { The entry of the list is removed when the field is left empty. }
-  if (BearbeitenFrame.dbcKistat.Text = '') and (FAdoptionAlt <> '') and
-     not FAdoptionAbgebrochen and DataModule2.tblPersonen.Active and
-     (FAdoptionPerson > 0) and
-     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) then
+  if (BearbeitenFrame.dbcKistat.Text = '') and (FAdoptionszustand.AlterStatus <> '') and
+     not FAdoptionszustand.Abgebrochen and DataModule2.tblPersonen.Active and
+     (FAdoptionszustand.Person > 0) and
+     (DataModule2.tblPersonenNummer.AsInteger = FAdoptionszustand.Person) then
   begin
     if DataModule2.LoescheAdoption(DataModule2.tblPersonenNummer.AsInteger) then
       eltanz;
   end;
-  FAdoptionAbgebrochen := False;
+  FAdoptionszustand.Abgebrochen := False;
 end;
 
 

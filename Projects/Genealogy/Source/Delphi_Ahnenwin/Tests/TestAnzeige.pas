@@ -36,6 +36,7 @@ type
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestElterngeschwisterSammlung;
     procedure TestFamilienNummerierung;
+    procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
     procedure TestPlausibilitaetsLebensdaten;
     procedure TestPlausibilitaetsElternteil;
@@ -78,6 +79,31 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestAdoptionsAuswahlzustand;
+var
+  Zustand: TAdoptionsAuswahlZustand;
+begin
+  Check(TAdoptionsAuswahlModel.IstArtZulaessig('V'));
+  Check(TAdoptionsAuswahlModel.IstArtZulaessig('M'));
+  Check(TAdoptionsAuswahlModel.IstArtZulaessig('VM'));
+  Check(not TAdoptionsAuswahlModel.IstArtZulaessig(''));
+  Check(not TAdoptionsAuswahlModel.IstArtZulaessig('v'));
+  Zustand.Person := 42;
+  Zustand.AlterStatus := 'M';
+  Zustand.Abgebrochen := True;
+  Zustand.Art := 'VM';
+  Zustand.Vater := 0;
+  Check(TAdoptionsAuswahlModel.WartetAufVater(Zustand));
+  Zustand.Vater := 17;
+  Check(not TAdoptionsAuswahlModel.WartetAufVater(Zustand));
+  TAdoptionsAuswahlModel.BeendeAuswahl(Zustand);
+  CheckEquals('', Zustand.Art);
+  CheckEquals(0, Zustand.Vater);
+  CheckEquals(42, Zustand.Person);
+  CheckEquals('M', Zustand.AlterStatus);
+  Check(Zustand.Abgebrochen);
 end;
 
 procedure TAnzeigeViewModelTests.TestFamilienNummerierung;

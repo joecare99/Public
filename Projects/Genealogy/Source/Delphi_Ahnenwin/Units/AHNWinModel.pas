@@ -11,6 +11,18 @@ type
     VaterNummer: Integer;
     MutterNummer: Integer;
   end;
+  TAdoptionsAuswahlZustand = record
+    AlterStatus, Art: string;
+    Person, Vater: Integer;
+    Abgebrochen: Boolean;
+  end;
+  TAdoptionsAuswahlModel = class
+  public
+    class function IstArtZulaessig(const AArt: string): Boolean; static;
+    class function WartetAufVater(const AZustand: TAdoptionsAuswahlZustand):
+      Boolean; static;
+    class procedure BeendeAuswahl(var AZustand: TAdoptionsAuswahlZustand); static;
+  end;
   TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
   TPersonenElternfeld = (pefVater, pefMutter);
   TPersonenAenderung = record
@@ -306,6 +318,24 @@ begin
   Result := Pos(IntToStr(ANummer), FPersonen) = 0;
   if Result then
     FPersonen := FPersonen + IntToStr(ANummer) + '*';
+end;
+
+class function TAdoptionsAuswahlModel.IstArtZulaessig(const AArt: string): Boolean;
+begin
+  Result := (AArt = 'V') or (AArt = 'M') or (AArt = 'VM');
+end;
+
+class function TAdoptionsAuswahlModel.WartetAufVater(
+  const AZustand: TAdoptionsAuswahlZustand): Boolean;
+begin
+  Result := (AZustand.Art = 'VM') and (AZustand.Vater = 0);
+end;
+
+class procedure TAdoptionsAuswahlModel.BeendeAuswahl(
+  var AZustand: TAdoptionsAuswahlZustand);
+begin
+  AZustand.Art := '';
+  AZustand.Vater := 0;
 end;
 
 procedure TFamilienNummerierung.Beginne(AGruppe: Integer);
