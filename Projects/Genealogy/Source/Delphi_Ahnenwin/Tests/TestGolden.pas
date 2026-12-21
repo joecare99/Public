@@ -1832,6 +1832,8 @@ begin
     end;
     Form1.anzeigen;
     Form1.Basen1Click(nil);
+    Check(Pos('Base(n) von ', Form1.BearbeitenFrame.grdListe.Cells[1, 0]) = 1);
+    CheckEquals('Tante(n):', Form1.BearbeitenFrame.grdListe.Cells[1, 2]);
     fehlerZeile := -1;
     for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
       if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 5) then
@@ -1918,6 +1920,8 @@ begin
     end;
     Form1.anzeigen;
     Form1.Vettern1Click(nil);
+    Check(Pos('Vetter(n) von ', Form1.BearbeitenFrame.grdListe.Cells[1, 0]) = 1);
+    CheckEquals('Onkel:', Form1.BearbeitenFrame.grdListe.Cells[1, 2]);
     fehlerZeile := -1;
     for i := 1 to Form1.BearbeitenFrame.grdListe.RowCount - 1 do
       if Form1.BearbeitenFrame.grdListe.Cells[0, i] = IntToStr(Basis + 5) then

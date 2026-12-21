@@ -57,6 +57,7 @@ type
     function ZeigeBeziehungsPerson(ANummer: Integer;
       const AName, AVornamen: string): Integer;
     procedure ZeigeVerwandte(const APerson: TVerwandtenPerson);
+    procedure ZeigeVerwandtschaftsliste(AMaennlich: Boolean);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
     procedure ZeigePlausibilitaetsfortschritt(ABearbeitet, AGesamt: Integer);
@@ -2738,132 +2739,102 @@ begin
   BearbeitenFrame.SetzeListenSprungnummer(Index, Zeile.Nummer);
 end;
 
-procedure TForm1.Vettern1Click(Sender: TObject);
+procedure TForm1.ZeigeVerwandtschaftsliste(AMaennlich: Boolean);
 var
-  startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
-  vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
-  elterngeschwister: TElterngeschwisterModel;
-  kette: TVerwandtschaftsKette;
-  zeile: Integer;
-  vetternKette: AnsiString;              //[ebp-50] Vettern-Kette (zahl6+'*')
-  nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Neffen-/Cousinen-Ketten
+  Bezug: TPersonenBezug;
+  Kopf: TVerwandtenRasterzeile;
+  Elterngeschwister: TElterngeschwisterModel;
+  Kette: TVerwandtschaftsKette;
+  Maenner, Frauen, Verwandte, Nichten, Cousinen: string;
+  Titel, Abschnitt, NichtenTitel, CousinenTitel, Geschlecht: string;
+  Filter: TVerwandtenFilter;
+  Zeile, Spalte: Integer;
 begin
-  { (0060EF34) Vettern-Auswahl: fuellt StringGrid5 mit den Verwandten
-    der drei ausgewaehlten Personen. Der Frame hat 100 verwaltete
-    Slots, Handler 00611746 (unten als leerer finally dokumentiert). }
-  try
-  //0060EF60-0060EF79: Registerkarte und 'aus1'-Menu aktivieren.
+  if AMaennlich then
+  begin
+    Titel := 'Vetter(n) von ';
+    Abschnitt := 'Onkel:';
+    NichtenTitel := 'Neffe(n):';
+    CousinenTitel := 'Cousin(s):';
+    Geschlecht := 'M';
+    Filter := vfNeffen;
+  end
+  else
+  begin
+    Titel := 'Base(n) von ';
+    Abschnitt := 'Tante(n):';
+    NichtenTitel := 'Nichte(n):';
+    CousinenTitel := 'Cousine(n):';
+    Geschlecht := 'W';
+    Filter := vfNichten;
+  end;
   pagWert1.ActivePage := tabBearbeiten;
   aus1.Click;
-  //0060EF7C-0060EFA9: Nummern der Startperson und ihrer beiden
-  //Eltern aus Table1 (534/538/53C) merken.
-  startNummer := DataModule2.tblPersonenNummer.AsInteger;       //[ebp-8]
-  vaterNummer := DataModule2.tblPersonenVater.AsInteger;   //[ebp-14]
-  mutterNummer := DataModule2.tblPersonenMutter.AsInteger; //[ebp-1C]
-  vaterKette := '';                                  //0060EFAF
-  mutterKette := '';                                  //0060EFB7
-  //0060EFC4-0060F040: alle vorhandenen Zeilen und die ersten
+  Bezug := DataModule2.LesePersonenbezug;
   BearbeitenFrame.VerwerfeListenSprungdaten;
-  //fuenf Spalten von StringGrid5 leeren.
-  for zeile := 0 to BearbeitenFrame.grdListe.RowCount - 1 do
+  for Zeile := 0 to BearbeitenFrame.grdListe.RowCount - 1 do
+    for Spalte := 0 to 4 do
+      BearbeitenFrame.grdListe.Cells[Spalte, Zeile] := '';
+  BearbeitenFrame.grdListe.RowCount := 2;
+  Elterngeschwister := TElterngeschwisterModel.Create;
+  try
+    DataModule2.LeseElterngeschwister(Bezug.VaterNummer, Bezug.MutterNummer,
+      Elterngeschwister);
+    Maenner := Elterngeschwister.Maenner;
+    Frauen := Elterngeschwister.Frauen;
+  finally
+    Elterngeschwister.Free;
+  end;
+  DataModule2.PositioniereVerwandtenPerson(Bezug.Nummer);
+  BearbeitenFrame.grdListe.Visible := True;
+  Kopf := TAnzeigeViewModel.Verwandtenzeile(DataModule2.LeseVerwandtenPerson);
+  BearbeitenFrame.grdListe.Cells[0, 0] := Kopf.Spalte[0];
+  BearbeitenFrame.SetzeListenSprungnummer(0, Kopf.Nummer);
+  BearbeitenFrame.grdListe.Cells[1, 0] := Titel + Kopf.Spalte[1];
+  BearbeitenFrame.grdListe.Cells[2, 0] := Kopf.Spalte[2];
+  BearbeitenFrame.grdListe.Cells[3, 0] := Kopf.Spalte[3];
+  BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;
+  BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := Abschnitt;
+  DataModule2.LeseTantenUndOnkel(Maenner, Frauen, AMaennlich, ZeigeVerwandte);
+  Kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseVerwandteFuerNichtenNeffen(Bezug.Nummer, Bezug.VaterNummer,
+      Bezug.MutterNummer, AMaennlich, Kette);
+    Verwandte := Kette.Wert;
+  finally
+    Kette.Free;
+  end;
+  Kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseNichtenNeffen(Verwandte, Bezug.Nummer, AMaennlich, Kette);
+    Nichten := Kette.Wert;
+  finally
+    Kette.Free;
+  end;
+  if Trim(Nichten) <> '' then
   begin
-    BearbeitenFrame.grdListe.Cells[0, zeile] := '';              //0060EFE7
-    BearbeitenFrame.grdListe.Cells[1, zeile] := '';              //0060EFFB
-    BearbeitenFrame.grdListe.Cells[2, zeile] := '';              //0060F00F
-    BearbeitenFrame.grdListe.Cells[3, zeile] := '';              //0060F023
-    BearbeitenFrame.grdListe.Cells[4, zeile] := '';              //0060F037
+    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;
+    BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := NichtenTitel;
   end;
-  BearbeitenFrame.grdListe.RowCount := 2;                      //0060F04D
-  elterngeschwister := TElterngeschwisterModel.Create;
+  DataModule2.LeseVerwandteAusKette(Nichten, Bezug.Nummer, Filter, ZeigeVerwandte);
+  Kette := TVerwandtschaftsKette.Create;
   try
-    DataModule2.LeseElterngeschwister(vaterNummer, mutterNummer, elterngeschwister);
-    vaterKette := elterngeschwister.Maenner;
-    mutterKette := elterngeschwister.Frauen;
+    DataModule2.LeseCousinen(Maenner, Frauen, Geschlecht, Kette);
+    Cousinen := Kette.Wert;
   finally
-    elterngeschwister.Free;
+    Kette.Free;
   end;
-  //0060F822-0060F82C: Index zuruecksetzen und die Startperson
-  //([ebp-8]) erneut suchen.
-  DataModule2.tblPersonen6.IndexName := '';            //0060F82C
-  DataModule2.tblPersonen6.FindKey([startNummer]);              //0060F848
-  //0060F84D-0060F8E8: Kopfzeile 0. Nummer in Spalte 0,
-  //'Vetter(n) von ' + Name + ' ' + Vorname in Spalte 1
-  //(@LStrCatN 4, Pushs chronologisch).
-  BearbeitenFrame.grdListe.Visible := True;                   //0060F855 (dl=1)
-  BearbeitenFrame.grdListe.Cells[0, 0] :=
-    IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0060F883
-  BearbeitenFrame.SetzeListenSprungnummer(0, DataModule2.tblPersonen6Nummer.AsInteger);
-  BearbeitenFrame.grdListe.Cells[1, 0] := 'Vetter(n) von ' +
-    DataModule2.tblPersonen6Name.AsString + ' ' +
-    DataModule2.tblPersonen6Vornamen.AsString;         //0060F8CF
-  //0060F8ED-0060F9CD: Geburtsjahr als '* ', sonst Taufjahr als
-  //'~ ' in Spalte 2; 0060F9CD-0060FA37: Sterbejahr als '+ ' in 3.
-  if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-    BearbeitenFrame.grdListe.Cells[2, 0] := '* ' +
-      DataModule2.tblPersonen6Gebjahr.AsString         //0060F957 (@LStrCat3)
-  else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-    BearbeitenFrame.grdListe.Cells[2, 0] := '~ ' +
-      DataModule2.tblPersonen6Taufjahr.AsString;       //0060F9C8 (@LStrCat3)
-  if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-    BearbeitenFrame.grdListe.Cells[3, 0] := '+ ' +
-      DataModule2.tblPersonen6Stjahr.AsString;         //0060FA37 (@LStrCat3)
-  //0060FA3C-0060FA80: Leerzeile mit der Beschriftung 'Onkel:'
-  //in Spalte 1; ausgabeZeile zeigt auf die naechste freie Zeile.
-  BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //0060FA49
-  BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Onkel:'; //0060FA65
-  DataModule2.LeseTantenUndOnkel(vaterKette, mutterKette, True, ZeigeVerwandte);
-  kette := TVerwandtschaftsKette.Create;
-  try
-    DataModule2.LeseVerwandteFuerNichtenNeffen(startNummer, vaterNummer,
-      mutterNummer, True, kette);
-    vetternKette := kette.Wert;
-  finally
-    kette.Free;
-  end;
-  kette := TVerwandtschaftsKette.Create;
-  try
-    DataModule2.LeseNichtenNeffen(vetternKette, startNummer, True, kette);
-    nichtenKette := kette.Wert;
-  finally
-    kette.Free;
-  end;
-  //00610D69-006110AA: 'Neffe(n):'-Kopf und die maennlichen
-  //Eintraege aus nichtenKette. Vor der Ausgabe werden Saetze mit
-  //Mutter = Startperson (00610E58) oder Vater = Startperson
-  //(00610E6E) ausgelassen.
-  if Trim(nichtenKette) <> '' then                        //00610D84
+  if Trim(Cousinen) <> '' then
   begin
-    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00610D97
-    BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Neffe(n):'; //00610DB3
+    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;
+    BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := CousinenTitel;
   end;
-  DataModule2.LeseVerwandteAusKette(nichtenKette, startNummer,
-    vfNeffen, ZeigeVerwandte);
-  kette := TVerwandtschaftsKette.Create;
-  try
-    DataModule2.LeseCousinen(vaterKette, mutterKette, 'M', kette);
-    cousinenKette := kette.Wert;
-  finally
-    kette.Free;
-  end;
-  //00611402-006116E5: 'Cousin(s):'-Kopf und die Grid-Zeilen aus
-  //cousinenKette (ohne Geschlechtstest - die Kette enthaelt nur
-  //maennliche Eintraege).
-  if Trim(cousinenKette) <> '' then                       //0061141D
-  begin
-    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00611432
-    BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Cousin(s):'; //00611454
-  end;
-  DataModule2.LeseVerwandteAusKette(cousinenKette, startNummer,
-    vfAlle, ZeigeVerwandte);
-  finally
-    //006116E5-00611753: aeusserer Frame-Abbau. Der Finally-Koerper
-    //006116F2-00611745 raeumt nur verwaltete Slots
-    //(@LStrArrayClr([ebp-324],63)/([ebp-190],1C)/([ebp-11C],2E)/
-    //([ebp-58],8), @LStrClr([ebp-194])/([ebp-198])) - ohne
-    //sichtbare Wirkung, daher gemaess KONVENTION leerer finally.
-    //Handler 00611746 -> @HandleFinally, Resume 0061174B ->
-    //006116F2, Epilog 0061174D-00611753.
-  end;
+  DataModule2.LeseVerwandteAusKette(Cousinen, Bezug.Nummer, vfAlle, ZeigeVerwandte);
+end;
+
+procedure TForm1.Vettern1Click(Sender: TObject);
+begin
+  ZeigeVerwandtschaftsliste(True);
 end;
 
 procedure TForm1.Verwandtschaft1Click(Sender: TObject);
@@ -3538,130 +3509,8 @@ begin
 end;
 
 procedure TForm1.Basen1Click(Sender: TObject);
-var
-  startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
-  vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
-  elterngeschwister: TElterngeschwisterModel;
-  kette: TVerwandtschaftsKette;
-  zeile: Integer;
-  onkelKette: AnsiString;               //[ebp-50] Onkel-Kette (zahl6+'*')
-  nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Nichten-/Cousinen-Ketten
 begin
-  { (0061182C) Basen-Auswahl: fuellt StringGrid5 mit den Eltern der
-    drei ausgewaehlten Personen. Der Frame hat 98 verwaltete Slots,
-    Handler 00613F7B (unten als leerer finally dokumentiert). }
-  try
-  //00611858-00611871: Registerkarte und 'aus1'-Menu aktivieren.
-  pagWert1.ActivePage := tabBearbeiten;
-  aus1.Click;
-  //00611874-006118A1: die Nummern der Startperson und ihrer
-  //beiden Eltern aus Table1 (534/538/53C) merken.
-  startNummer := DataModule2.tblPersonenNummer.AsInteger;      //[ebp-8]
-  vaterNummer := DataModule2.tblPersonenVater.AsInteger;  //[ebp-14]
-  mutterNummer := DataModule2.tblPersonenMutter.AsInteger;//[ebp-1C]
-  vaterKette := '';                                  //006118A4
-  mutterKette := '';                                  //006118AC
-  BearbeitenFrame.VerwerfeListenSprungdaten;
-  //006118BC-0061193A: alle vorhandenen Zeilen und die ersten
-  //fuenf Spalten von StringGrid5 leeren.
-  for zeile := 0 to BearbeitenFrame.grdListe.RowCount - 1 do
-  begin
-    BearbeitenFrame.grdListe.Cells[0, zeile] := '';              //006118DF
-    BearbeitenFrame.grdListe.Cells[1, zeile] := '';              //006118F3
-    BearbeitenFrame.grdListe.Cells[2, zeile] := '';              //00611907
-    BearbeitenFrame.grdListe.Cells[3, zeile] := '';              //0061191B
-    BearbeitenFrame.grdListe.Cells[4, zeile] := '';              //0061192F
-  end;
-  BearbeitenFrame.grdListe.RowCount := 2;                      //00611945
-  elterngeschwister := TElterngeschwisterModel.Create;
-  try
-    DataModule2.LeseElterngeschwister(vaterNummer, mutterNummer, elterngeschwister);
-    vaterKette := elterngeschwister.Maenner;
-    mutterKette := elterngeschwister.Frauen;
-  finally
-    elterngeschwister.Free;
-  end;
-  //0061211A-00612152: Index zuruecksetzen und die Startperson
-  //(ihre Nummer steht noch in [ebp-8]) erneut suchen.
-  DataModule2.tblPersonen6.IndexName := '';             //00612124
-  DataModule2.tblPersonen6.FindKey([startNummer]);               //00612140
-  BearbeitenFrame.grdListe.Visible := True;                    //00612147 (dl=1)
-  //00612152-006121E0: Kopfzeile 0: Nummer, 'Base(n) von ' + Name +
-  //' ' + Vorname (@LStrCatN 4).
-  BearbeitenFrame.grdListe.Cells[0, 0] :=
-    IntToStr(DataModule2.tblPersonen6Nummer.AsInteger); //0061217B
-  BearbeitenFrame.SetzeListenSprungnummer(0, DataModule2.tblPersonen6Nummer.AsInteger);
-  BearbeitenFrame.grdListe.Cells[1, 0] := 'Base(n) von ' +
-    DataModule2.tblPersonen6Name.AsString + ' ' +
-    DataModule2.tblPersonen6Vornamen.AsString;          //006121E0
-  //006121E5-006122C0: Geburtsjahr als '* ', sonst Taufjahr als '~ '
-  //in Spalte 2.
-  if Trim(DataModule2.tblPersonen6Gebjahr.AsString) <> '' then
-    BearbeitenFrame.grdListe.Cells[2, 0] := '* ' +
-      DataModule2.tblPersonen6Gebjahr.AsString          //0061224F (@LStrCat3)
-  else if Trim(DataModule2.tblPersonen6Taufjahr.AsString) <> '' then
-    BearbeitenFrame.grdListe.Cells[2, 0] := '~ ' +
-      DataModule2.tblPersonen6Taufjahr.AsString;        //006122C0 (@LStrCat3)
-  //006122C5-0061232F: Sterbejahr als '+ ' in Spalte 3.
-  if Trim(DataModule2.tblPersonen6Stjahr.AsString) <> '' then
-    BearbeitenFrame.grdListe.Cells[3, 0] := '+ ' +
-      DataModule2.tblPersonen6Stjahr.AsString;          //0061232F (@LStrCat3)
-  //00612334-00612378: eine Leerzeile anlegen, Beschriftung
-  //'Tante(n):' in Spalte 1, ausgabeZeile zeigt auf die naechste Zeile.
-  BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //00612341
-  BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Tante(n):'; //0061235D
-  DataModule2.LeseTantenUndOnkel(vaterKette, mutterKette, False, ZeigeVerwandte);
-  kette := TVerwandtschaftsKette.Create;
-  try
-    DataModule2.LeseVerwandteFuerNichtenNeffen(startNummer, vaterNummer,
-      mutterNummer, False, kette);
-    onkelKette := kette.Wert;
-  finally
-    kette.Free;
-  end;
-  kette := TVerwandtschaftsKette.Create;
-  try
-    DataModule2.LeseNichtenNeffen(onkelKette, startNummer, False, kette);
-    nichtenKette := kette.Wert;
-  finally
-    kette.Free;
-  end;
-  //006135C9-006138DA: 'Nichte(n):'-Kopf und weibliche Eintraege
-  //aus nichtenKette - dieselbe Grid-Zeilenstruktur wie bei den Tanten.
-  if Trim(nichtenKette) <> '' then
-  begin
-    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1;  //006135F3
-    BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Nichte(n):'; //0061360F
-  end;
-  DataModule2.LeseVerwandteAusKette(nichtenKette, startNummer,
-    vfNichten, ZeigeVerwandte);
-  kette := TVerwandtschaftsKette.Create;
-  try
-    DataModule2.LeseCousinen(vaterKette, mutterKette, 'W', kette);
-    cousinenKette := kette.Wert;
-  finally
-    kette.Free;
-  end;
-  //00613C32-00613F15: 'Cousine(n):'-Kopf und die Grid-Zeilen
-  //aus cousinenKette (ohne Geschlechtstest - die Kette enthaelt nur
-  //weibliche Eintraege).
-  if Trim(cousinenKette) <> '' then
-  begin
-    BearbeitenFrame.grdListe.RowCount := BearbeitenFrame.grdListe.RowCount + 1; //00613C5C
-    BearbeitenFrame.grdListe.Cells[1, BearbeitenFrame.grdListe.RowCount - 1] := 'Cousine(n):'; //00613C84
-  end;
-  DataModule2.LeseVerwandteAusKette(cousinenKette, startNummer,
-    vfAlle, ZeigeVerwandte);
-  finally
-    //00613F15-00613F88: aeusserer Frame-Abbau. Der
-    //Finally-Koerper 00613F22-00613F7A raeumt nur verwaltete
-    //Slots (@LStrArrayClr([ebp-314],63)/([ebp-188],2)/
-    //([ebp-17C],17)/([ebp-11C],2E)/([ebp-58],8) und
-    //@LStrClr([ebp-180])) - ohne sichtbare Wirkung, daher
-    //gemaess KONVENTION leerer finally. Handler 00613F7B
-    //-> @HandleFinally, Resume 00613F80 -> 00613F22,
-    //Epilog 00613F82-00613F88.
-  end;
+  ZeigeVerwandtschaftsliste(False);
 end;
 
 procedure TForm1.tabBearbeitenShow(Sender: TObject);

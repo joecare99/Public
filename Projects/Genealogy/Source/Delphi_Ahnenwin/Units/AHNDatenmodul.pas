@@ -941,6 +941,7 @@ type
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
     function LeseVerwandtenPerson: TVerwandtenPerson;
+    procedure PositioniereVerwandtenPerson(ANummer: Integer);
     procedure LeseTantenUndOnkel(const AMaenner, AFrauen: string;
       AMaennlicheListe: Boolean; AEmpfaenger: TVerwandtenEmpfaenger);
     procedure LeseVerwandteAusKette(const AKette: string; AStartnummer: Integer;
@@ -2311,6 +2312,12 @@ begin
         AEmpfaenger(LeseVerwandtenPerson);
     end;
   end;
+end;
+
+procedure TDataModule2.PositioniereVerwandtenPerson(ANummer: Integer);
+begin
+  tblPersonen6.IndexName := '';
+  tblPersonen6.FindKey([ANummer]);
 end;
 
 function TDataModule2.LeseVerwandtenPerson: TVerwandtenPerson;
