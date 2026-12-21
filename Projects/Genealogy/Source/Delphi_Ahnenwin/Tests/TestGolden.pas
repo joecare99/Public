@@ -1333,7 +1333,7 @@ var
   geschlechtGemeldet: array[1..8] of Boolean;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
     excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
-    nachnamenOffen, ortsdateiOffen, nameEingefuegt: Boolean;
+    nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1468,6 +1468,23 @@ begin
     end;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
+    reserveOffen := DataModule2.tblNummernReserve.Active;
+    excelEhenOffen := DataModule2.tblEhen.Active;
+    try
+      vorher := -1;
+      DataModule2.PositionierePersonenNachImport(vorher);
+      CheckEquals(Basis + 8, vorher, 'Hoechste importierte Personennummer');
+      Check(DataModule2.tblPersonen.Bof, 'Personenlauf steht wieder am Anfang');
+      DataModule2.OeffneNachDOSImport;
+      Check(DataModule2.tblNummernReserve.Active, 'DOS: Nummernreserve offen');
+      Check(DataModule2.tblEhen.Active, 'DOS: Ehen offen');
+      DataModule2.OeffneEhenNachOSImport;
+      Check(DataModule2.tblEhen.Active, 'OS: Ehen erneut offen');
+    finally
+      if not reserveOffen then DataModule2.tblNummernReserve.Close;
+      if not excelEhenOffen then DataModule2.tblEhen.Close;
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+    end;
     altExcelFilter := DataModule2.tblPersonen.Filter;
     excelGefiltert := DataModule2.tblPersonen.Filtered;
     try

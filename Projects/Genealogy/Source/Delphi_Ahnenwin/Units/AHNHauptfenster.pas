@@ -2110,13 +2110,8 @@ begin
   ChDir(voldir);
   BearbeitenFrame.lblProperty.Visible := True;
   BearbeitenFrame.lblVater.Visible := True;
-  DataModule2.tblPersonen.Open;
-  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.Last;
-  gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-  DataModule2.tblPersonen.First;
-  DataModule2.tblNummernReserve.Open;
-  DataModule2.tblEhen.Open;
+  DataModule2.PositionierePersonenNachImport(gIntWert120);
+  DataModule2.OeffneNachDOSImport;
   anzeigen;
 end;
 
@@ -2160,15 +2155,10 @@ begin
   end;
   ChDir(voldir);
   listen_akt;
-  DataModule2.tblPersonen.Open;
-  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.Last;
-  gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-  DataModule2.tblPersonen.First;
+  DataModule2.PositionierePersonenNachImport(gIntWert120);
   BearbeitenFrame.lblProperty.Visible := True;
   BearbeitenFrame.lblVater.Visible := True;
-  DataModule2.tblEhen.Close;
-  DataModule2.tblEhen.Open;
+  DataModule2.OeffneEhenNachOSImport;
   anzeigen;
 end;
 

@@ -848,6 +848,9 @@ type
     procedure SucheAuswahlNamen(const AIndex, AName, AVorname: string);
     procedure SucheAuswahlBuchstaben(const ABuchstabe: string);
     function PositioniereAuswahlperson(ANummer: Integer): Boolean;
+    procedure PositionierePersonenNachImport(var AHoechsteNummer: Integer);
+    procedure OeffneNachDOSImport;
+    procedure OeffneEhenNachOSImport;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3641,6 +3644,27 @@ begin
     tblPersonen.IndexName := '';
     tblPersonen.FindKey([ANummer]);
   end;
+end;
+
+procedure TDataModule2.PositionierePersonenNachImport(var AHoechsteNummer: Integer);
+begin
+  tblPersonen.Open;
+  tblPersonen.IndexName := '';
+  tblPersonen.Last;
+  AHoechsteNummer := tblPersonenNummer.AsInteger;
+  tblPersonen.First;
+end;
+
+procedure TDataModule2.OeffneNachDOSImport;
+begin
+  tblNummernReserve.Open;
+  tblEhen.Open;
+end;
+
+procedure TDataModule2.OeffneEhenNachOSImport;
+begin
+  tblEhen.Close;
+  tblEhen.Open;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);
