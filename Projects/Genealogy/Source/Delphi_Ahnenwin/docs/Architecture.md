@@ -131,6 +131,8 @@ bei mehreren Ehen mit derselben Feldreihenfolge erneut ausgegeben.
 Auch die Ehesuche, die Partner-Cursor und das Schreiben der Ehefelder liegen dort.
 Der Exportkopf steht im Dienst `AHNExcelExport`; das Datenmodul fuehrt den
 Personenlauf und meldet den Fortschritt an das Hauptfenster.
+Auch die Korrektur von Namenskommas durchlaeuft Personen im Datenmodul;
+das Modell ersetzt jeweils nur das erste Komma pro Feld.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

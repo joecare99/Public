@@ -19,6 +19,7 @@ uses
 type
   TAnzeigeViewModelTests = class(TTestCase)
   published
+    procedure TestErstesNamenskomma;
     procedure TestPersonAusgewaehltNull;
     procedure TestPersonAusgewaehltPositiv;
     procedure TestPersonAusgewaehltNegativ;
@@ -73,6 +74,14 @@ type
   end;
 
 implementation
+
+procedure TAnzeigeViewModelTests.TestErstesNamenskomma;
+begin
+  CheckEquals('', TAHNWinModel.ErsetzeErstesNamenskomma(''));
+  CheckEquals('Name', TAHNWinModel.ErsetzeErstesNamenskomma('Name'));
+  CheckEquals(' A,B', TAHNWinModel.ErsetzeErstesNamenskomma(',A,B'));
+  CheckEquals('A ', TAHNWinModel.ErsetzeErstesNamenskomma('A,'));
+end;
 
 type
   TBeziehungsZeilenTest = class

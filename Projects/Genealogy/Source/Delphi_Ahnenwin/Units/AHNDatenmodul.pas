@@ -900,6 +900,7 @@ type
     procedure SchreibeExcelPersonenfelder(var ADatei: TextFile);
     procedure SchreibeExcelEhen(var ADatei: TextFile);
     procedure BereiteExcelTabellenVor;
+    function ErsetzeNamenskommas: Integer;
     procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt);
     procedure StellePersonNachExcelWieder(ANummer: Integer);
     procedure BeginneQuellenEingabe;
@@ -4090,6 +4091,33 @@ begin
     qefScheidung: tblEhenSchqu.AsString := AWert;
   end;
   tblEhen.Post;
+end;
+
+function TDataModule2.ErsetzeNamenskommas: Integer;
+begin
+  Result := 0;
+  tblPersonen.Open;
+  tblPersonen.First;
+  while not tblPersonen.Eof do
+  begin
+    if Pos(',', tblPersonenName.AsString) > 0 then
+    begin
+      tblPersonen.Edit;
+      tblPersonenName.AsString :=
+        TAHNWinModel.ErsetzeErstesNamenskomma(tblPersonenName.AsString);
+      tblPersonen.Post;
+      Inc(Result);
+    end;
+    if Pos(',', tblPersonenVornamen.AsString) > 0 then
+    begin
+      tblPersonen.Edit;
+      tblPersonenVornamen.AsString :=
+        TAHNWinModel.ErsetzeErstesNamenskomma(tblPersonenVornamen.AsString);
+      tblPersonen.Post;
+      Inc(Result);
+    end;
+    tblPersonen.Next;
+  end;
 end;
 
 procedure TDataModule2.BereiteExcelTabellenVor;

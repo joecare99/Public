@@ -1434,6 +1434,46 @@ begin
     end;
     DataModule2.tblPersonen.Refresh;
     DataModule2.tblPersonen.IndexName := '';
+    altExcelFilter := DataModule2.tblPersonen.Filter;
+    excelGefiltert := DataModule2.tblPersonen.Filtered;
+    try
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 5]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Name.AsString := 'A,B,C';
+      DataModule2.tblPersonen7Vornamen.AsString := ',Vorname';
+      DataModule2.tblPersonen7.Post;
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 8]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vornamen.AsString := 'Ende,';
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen.Refresh;
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen.Filter := 'Nummer >= ' + IntToStr(Basis + 5) +
+        ' AND Nummer <= ' + IntToStr(Basis + 8);
+      DataModule2.tblPersonen.Filtered := True;
+      CheckEquals(3, DataModule2.ErsetzeNamenskommas,
+        'Jedes geaenderte Feld wird einmal gezaehlt');
+      Check(DataModule2.tblPersonen.Eof, 'Namenslauf endet hinter letztem Datensatz');
+      Check(DataModule2.tblPersonen.FindKey([Basis + 5]));
+      CheckEquals('A B,C', DataModule2.tblPersonenName.AsString);
+      CheckEquals(' Vorname', DataModule2.tblPersonenVornamen.AsString);
+      Check(DataModule2.tblPersonen.FindKey([Basis + 8]));
+      CheckEquals('Ende', TrimRight(DataModule2.tblPersonenVornamen.AsString));
+    finally
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen.Filter := altExcelFilter;
+      DataModule2.tblPersonen.Filtered := excelGefiltert;
+      DataModule2.tblPersonen7.FindKey([Basis + 5]);
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Name.AsString := 'NachTest5';
+      DataModule2.tblPersonen7Vornamen.Clear;
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen7.FindKey([Basis + 8]);
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vornamen.Clear;
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen.Refresh;
+    end;
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
     AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
     Rewrite(ausgabeText);

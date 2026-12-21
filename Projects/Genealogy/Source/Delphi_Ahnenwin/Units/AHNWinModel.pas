@@ -418,6 +418,7 @@ type
 
   TAHNWinModel = class
   public
+    class function ErsetzeErstesNamenskomma(const AText: string): string; static;
     class function PersonenAlter(gebtag, gebmonat, gebjahr: string;
       stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag: string): string; static;
     class function WochentagName(const ADatum: AnsiString): AnsiString; static;
@@ -426,6 +427,15 @@ type
 implementation
 
 uses SysUtils, DateUtils, StrUtils, AHNHelpers;
+
+class function TAHNWinModel.ErsetzeErstesNamenskomma(const AText: string): string;
+var
+  Position: Integer;
+begin
+  Result := AText;
+  Position := Pos(',', Result);
+  if Position > 0 then Result[Position] := ' ';
+end;
 
 function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;
 begin

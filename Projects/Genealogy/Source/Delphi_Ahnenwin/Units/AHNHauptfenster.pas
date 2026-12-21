@@ -2207,43 +2207,12 @@ begin
 end;
 
 procedure TForm1.Button1Click(Sender: TObject);
-var
-  count: Integer;
-  posk: Integer;
 begin
   { 005FD6A0: In den Namen und Vornamen wird das erste Komma durch ein
     Leerzeichen ersetzt. Die Anzahl der Vornahmen wird am Ende
     gemeldet. }
-  DataModule2.tblPersonen.Open;
-  DataModule2.tblPersonen.First;
-  count := 0;
-  while not DataModule2.tblPersonen.Eof do
-  begin
-    if Pos(',', DataModule2.tblPersonenName.AsString) > 0 then
-    begin
-      DataModule2.tblPersonen.Edit;
-      posk := Pos(',', DataModule2.tblPersonenName.AsString);
-      DataModule2.tblPersonenName.AsString :=
-        Copy(DataModule2.tblPersonenName.AsString, 1, posk - 1) + ' ' +
-        Copy(DataModule2.tblPersonenName.AsString, posk + 1,
-          Length(DataModule2.tblPersonenName.AsString) - posk);
-      DataModule2.tblPersonen.Post;
-      Inc(count);
-    end;
-    if Pos(',', DataModule2.tblPersonenVornamen.AsString) > 0 then
-    begin
-      DataModule2.tblPersonen.Edit;
-      posk := Pos(',', DataModule2.tblPersonenVornamen.AsString);
-      DataModule2.tblPersonenVornamen.AsString :=
-        Copy(DataModule2.tblPersonenVornamen.AsString, 1, posk - 1) + ' ' +
-        Copy(DataModule2.tblPersonenVornamen.AsString, posk + 1,
-          Length(DataModule2.tblPersonenVornamen.AsString) - posk);
-      DataModule2.tblPersonen.Post;
-      Inc(count);
-    end;
-    DataModule2.tblPersonen.Next;
-  end;
-  ShowMessage(IntToStr(count) + ' Ersetzungen vorgenommen.');
+  ShowMessage(IntToStr(DataModule2.ErsetzeNamenskommas) +
+    ' Ersetzungen vorgenommen.');
 end;
 
 procedure TForm1.geschachtelt1Click(Sender: TObject);
