@@ -31,6 +31,7 @@ const
   IEOSBDatei = 'kibu.dbf';
   IEAltImportNummer = 'num';
   IEAltImportQuellenindex = 'qu';
+  IEGedcomAndereBeziehung = 'andere Beziehung';
 
 implementation
 

@@ -41,6 +41,7 @@ type
     procedure TestAltImportPositionierung;
     procedure TestOFBPersonenlinie;
     procedure TestGedcomVorfahrenFamilien;
+    procedure TestGedcomElternBeziehung;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -85,6 +86,10 @@ type
     Anzahl: Integer;
     VorEdit: Boolean;
     procedure Melden(AWert: Integer);
+  end;
+  TGedcomFortschrittProbe = class
+    Anzahl, LetzteNummer: Integer;
+    procedure Melden(ANummer: Integer);
   end;
   TSpitzLaufProbe = class
     Gestartet: Integer;
@@ -217,6 +222,12 @@ begin
     (AWert = Anzahl);
 end;
 
+procedure TGedcomFortschrittProbe.Melden(ANummer: Integer);
+begin
+  Inc(Anzahl);
+  LetzteNummer := ANummer;
+end;
+
 procedure TSpitzLaufProbe.Start(Sender: TObject);
 begin
   Inc(Gestartet);
@@ -291,6 +302,170 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestGedcomElternBeziehung;
+const
+  Vater = 930971;
+  Mutter = 930972;
+  Andere = 930973;
+  Kind = 930974;
+var
+  PersonenOffen, EhenOffen, PersonenGefiltert, EhenGefiltert: Boolean;
+  PersonenIndex, EhenIndex, PersonenFilter, EhenFilter: string;
+  PersonenMarke, EhenMarke: TBookmark;
+  KindAngelegt, EigeneVerbindungen: Boolean;
+  Fortschritt: TGedcomFortschrittProbe;
+
+  function FindeVerbindung(APerson, APartner: Integer): Boolean;
+  begin
+    Result := False;
+    if DataModule2.tblEhen2.FindKey([APerson]) then
+      while not DataModule2.tblEhen2.Eof and
+        (DataModule2.tblEhen2Nummer.AsInteger = APerson) do
+      begin
+        if DataModule2.tblEhen2Epnum.AsInteger = APartner then
+        begin
+          Result := True;
+          Exit;
+        end;
+        DataModule2.tblEhen2.Next;
+      end;
+  end;
+
+  function AnzahlVerbindungen(APerson, APartner: Integer): Integer;
+  begin
+    Result := 0;
+    if DataModule2.tblEhen2.FindKey([APerson]) then
+      while not DataModule2.tblEhen2.Eof and
+        (DataModule2.tblEhen2Nummer.AsInteger = APerson) do
+      begin
+        if DataModule2.tblEhen2Epnum.AsInteger = APartner then Inc(Result);
+        DataModule2.tblEhen2.Next;
+      end;
+  end;
+
+  procedure EntferneVerbindung(APerson, APartner: Integer);
+  begin
+    while FindeVerbindung(APerson, APartner) do DataModule2.tblEhen2.Delete;
+  end;
+
+begin
+  PersonenOffen := DataModule2.tblPersonen.Active;
+  EhenOffen := DataModule2.tblEhen2.Active;
+  PersonenIndex := DataModule2.tblPersonen.IndexName;
+  EhenIndex := DataModule2.tblEhen2.IndexName;
+  PersonenFilter := DataModule2.tblPersonen.Filter;
+  EhenFilter := DataModule2.tblEhen2.Filter;
+  PersonenGefiltert := DataModule2.tblPersonen.Filtered;
+  EhenGefiltert := DataModule2.tblEhen2.Filtered;
+  PersonenMarke := nil;
+  EhenMarke := nil;
+  KindAngelegt := False;
+  EigeneVerbindungen := False;
+  Fortschritt := TGedcomFortschrittProbe.Create;
+  try
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblEhen2.Open;
+    if PersonenOffen and not DataModule2.tblPersonen.IsEmpty then
+      PersonenMarke := DataModule2.tblPersonen.GetBookmark;
+    if EhenOffen and not DataModule2.tblEhen2.IsEmpty then
+      EhenMarke := DataModule2.tblEhen2.GetBookmark;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblEhen2.Filtered := False;
+    DataModule2.tblEhen2.IndexName := 'num';
+    Check(not DataModule2.tblPersonen.FindKey([Kind]));
+    Check(not FindeVerbindung(Vater, Mutter));
+    Check(not FindeVerbindung(Mutter, Vater));
+    Check(not FindeVerbindung(Vater, Andere));
+    EigeneVerbindungen := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Kind;
+    DataModule2.tblPersonenVater.AsInteger := Vater;
+    DataModule2.tblPersonenMutter.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    KindAngelegt := True;
+
+    DataModule2.tblPersonen.Filter := 'Nummer = 930974';
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.BereiteGedcomElternBeziehungenVor(Fortschritt.Melden);
+    CheckEquals(1, Fortschritt.Anzahl);
+    CheckEquals(Kind, Fortschritt.LetzteNummer);
+    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
+    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+    EntferneVerbindung(Vater, Mutter);
+    EntferneVerbindung(Mutter, Vater);
+    DataModule2.tblPersonen.Filtered := False;
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenMutter.AsInteger := 0;
+    DataModule2.tblPersonen.Post;
+    DataModule2.ErgaenzeGedcomElternBeziehung;
+    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenMutter.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    DataModule2.ErgaenzeGedcomElternBeziehung;
+    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
+    Check(FindeVerbindung(Vater, Mutter));
+    CheckEquals('andere Beziehung', DataModule2.tblEhen2Verbind.AsString);
+    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+    DataModule2.ErgaenzeGedcomElternBeziehung;
+    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
+    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+
+    EntferneVerbindung(Mutter, Vater);
+    DataModule2.ErgaenzeGedcomElternBeziehung;
+    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater),
+      'Vorhandene Hinrichtung wird nicht nachtraeglich gespiegelt');
+    EntferneVerbindung(Vater, Mutter);
+    DataModule2.tblEhen2.Append;
+    DataModule2.tblEhen2Nummer.AsInteger := Vater;
+    DataModule2.tblEhen2Epnum.AsInteger := Andere;
+    DataModule2.tblEhen2.Post;
+    DataModule2.ErgaenzeGedcomElternBeziehung;
+    CheckEquals(1, AnzahlVerbindungen(Vater, Andere));
+    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
+    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+  finally
+    Fortschritt.Free;
+    if DataModule2.tblEhen2.State in [dsEdit, dsInsert] then
+      DataModule2.tblEhen2.Cancel;
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    if EigeneVerbindungen then
+    begin
+      EntferneVerbindung(Vater, Mutter);
+      EntferneVerbindung(Mutter, Vater);
+      EntferneVerbindung(Vater, Andere);
+    end;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    if KindAngelegt and DataModule2.tblPersonen.FindKey([Kind]) then
+      DataModule2.tblPersonen.Delete;
+    DataModule2.tblPersonen.IndexName := PersonenIndex;
+    DataModule2.tblPersonen.Filter := PersonenFilter;
+    DataModule2.tblPersonen.Filtered := PersonenGefiltert;
+    DataModule2.tblEhen2.IndexName := EhenIndex;
+    DataModule2.tblEhen2.Filter := EhenFilter;
+    DataModule2.tblEhen2.Filtered := EhenGefiltert;
+    if PersonenMarke <> nil then
+    begin
+      if DataModule2.tblPersonen.BookmarkValid(PersonenMarke) then
+        DataModule2.tblPersonen.GotoBookmark(PersonenMarke);
+      DataModule2.tblPersonen.FreeBookmark(PersonenMarke);
+    end;
+    if EhenMarke <> nil then
+    begin
+      if DataModule2.tblEhen2.BookmarkValid(EhenMarke) then
+        DataModule2.tblEhen2.GotoBookmark(EhenMarke);
+      DataModule2.tblEhen2.FreeBookmark(EhenMarke);
+    end;
+    if not EhenOffen then DataModule2.tblEhen2.Close;
+    if not PersonenOffen then DataModule2.tblPersonen.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestGedcomVorfahrenFamilien;

@@ -30,6 +30,7 @@ type
     lefBestattungsort);
   TOrtPauseAbfrage = function: Boolean of object;
   TVorfahrenZeileVerarbeiten = function: Boolean of object;
+  TGedcomVorbereitungFortschritt = procedure(ANummer: Integer) of object;
   TPersonenAnzeigeKopf = record
     Name: string;
     Quelle: string;
@@ -926,6 +927,9 @@ type
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
+    procedure ErgaenzeGedcomElternBeziehung;
+    procedure BereiteGedcomElternBeziehungenVor(
+      AFortschritt: TGedcomVorbereitungFortschritt);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
       APaare, AKinder: TStrings);
     procedure PositioniereAdressenExport;
@@ -7105,6 +7109,93 @@ procedure TDataModule2.OeffneAdressenExportPersonen;
 begin
   tblPersonen7.Open;
   tblPersonen7.IndexName := IEAdressenPersonenIndex;
+end;
+
+procedure TDataModule2.BereiteGedcomElternBeziehungenVor(
+  AFortschritt: TGedcomVorbereitungFortschritt);
+begin
+  tblPersonen.IndexName := '';
+  tblPersonen.First;
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
+  tblEhen2.First;
+  while not tblPersonen.Eof do
+  begin
+    if Assigned(AFortschritt) then AFortschritt(tblPersonenNummer.AsInteger);
+    ErgaenzeGedcomElternBeziehung;
+    tblPersonen.Next;
+  end;
+end;
+
+procedure TDataModule2.ErgaenzeGedcomElternBeziehung;
+var
+  paarGefunden: Integer;
+begin
+  if (tblPersonenVater.AsInteger > 0) and      //005A89C5..89D4 jle->8C5C
+     (tblPersonenMutter.AsInteger > 0) then    //005A89DA..89E9 jle->8C5C
+  begin
+    if tblEhen2.FindKey(                   //005A89EF..8A20 je->8B7C
+         [tblPersonenVater.AsInteger]) then
+    begin
+      paarGefunden := 0;                                       //005A8A26 xor edi
+      { 005A8A28..8A8D: innere Suche in Table10 (Index 'num') - bricht ab,
+        sobald Nummer <> Vater ist (Ende der Treffergruppe). }
+      while True do                                   //005A8A28 jmp->8A6F (Ruecklauf 8A8D)
+      begin
+        if tblEhen2Nummer.AsInteger <>     //005A8A6F..8A8D je->8A2A
+           tblPersonenVater.AsInteger then
+          Break;                                      //   -> 005A8A8F
+        if tblEhen2Epnum.AsInteger =       //005A8A2A..8A48 jne->8A51
+           tblPersonenMutter.AsInteger then
+        begin
+          paarGefunden := 1;                                   //005A8A4A
+          Break;                                      //005A8A4F jmp->8A8F
+        end;
+        tblEhen2.Next;                     //005A8A51
+        if tblEhen2.Eof then Break;        //005A8A5E..8A6D jne->8A8F
+      end;
+      if paarGefunden = 0 then                                 //005A8A8F..8A91 jne->8C5C
+      begin
+        { 005A8A97..8B77: Zahn 1 (Vater->Mutter) und Zahn 2 (Mutter->Vater) }
+        tblEhen2.Append;                   //005A8A97
+        tblEhen2Nummer.AsInteger :=        //005A8AA4..8AB1 [3B4]
+          tblPersonenVater.AsInteger;          //   <- [538]
+        tblEhen2Epnum.AsInteger :=         //005A8AC3..8AD0 [3B8]
+          tblPersonenMutter.AsInteger;         //   <- [53C]
+        tblEhen2Verbind.AsString :=        //005A8AE2 [3E4]
+          IEGedcomAndereBeziehung;
+        tblEhen2.Post;                     //005A8AF7
+        tblEhen2.Append;                   //005A8B07
+        tblEhen2Nummer.AsInteger :=        //005A8B14..8B21
+          tblPersonenMutter.AsInteger;
+        tblEhen2Epnum.AsInteger :=         //005A8B33..8B40
+          tblPersonenVater.AsInteger;
+        tblEhen2Verbind.AsString :=        //005A8B52
+          IEGedcomAndereBeziehung;
+        tblEhen2.Post;                     //005A8B67
+      end;
+    end
+    else
+    begin
+      { 005A8B7C..8C4C: Paar nicht vorhanden - beide Zaehne anlegen }
+      tblEhen2.Append;                     //005A8B7C
+      tblEhen2Nummer.AsInteger :=          //005A8B89..8B96
+        tblPersonenVater.AsInteger;
+      tblEhen2Epnum.AsInteger :=           //005A8BA8..8BB5
+        tblPersonenMutter.AsInteger;
+      tblEhen2Verbind.AsString :=          //005A8BC7
+        IEGedcomAndereBeziehung;
+      tblEhen2.Post;                       //005A8BDC
+      tblEhen2.Append;                     //005A8BEC
+      tblEhen2Nummer.AsInteger :=          //005A8BF9..8C06
+        tblPersonenMutter.AsInteger;
+      tblEhen2Epnum.AsInteger :=           //005A8C18..8C25
+        tblPersonenVater.AsInteger;
+      tblEhen2Verbind.AsString :=          //005A8C37
+        IEGedcomAndereBeziehung;
+      tblEhen2.Post;                       //005A8C4C
+    end;
+  end;
 end;
 
 procedure TDataModule2.ErstelleGedcomVorfahrenFamilien(

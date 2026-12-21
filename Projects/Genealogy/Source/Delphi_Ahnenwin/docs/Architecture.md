@@ -2107,6 +2107,9 @@ Auswahl und Paar-Dubletten, waehrend Reihenfolge, Indexwechsel und
 Rueckpositionierung unveraendert bleiben. BDE-Tests charakterisieren
 alleinerziehende Eltern und nicht ausgewaehlte Kinder; Paarbeziehungen sind
 durch Modelltests abgedeckt.
+Auch die Ergaenzung fehlender Elternbeziehungen beim Export wird im
+Datenmodul ausgefuehrt; der Fortschritt bleibt im Formular. Vorhandene
+Hinverbindungen werden unveraendert nicht nachtraeglich gespiegelt.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.

@@ -24,6 +24,7 @@ type
     procedure ZeigeAhnenDOSKommentar(const AText: AnsiString);
     procedure ZeigeImportFortschritt(AZaehler, AMaxNummer: Integer);
     procedure ZeigeAdressenFortschritt(ASatz: Integer);
+    procedure ZeigeGedcomVorbereitungFortschritt(ANummer: Integer);
     procedure ImportiereGedcomZweistufig;
   published
     lblNameOder: TLabel; //2F0
@@ -3649,6 +3650,12 @@ begin
   ZeigeRegisterVorschau(IEOrtsregisterTitel, gStrWert16);
 end;
 
+procedure TForm3.ZeigeGedcomVorbereitungFortschritt(ANummer: Integer);
+begin
+  Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(ANummer);
+  Form1.BearbeitenFrame.lblWert18.Refresh;
+end;
+
 procedure TForm3.gedaus;
 var
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
@@ -3664,7 +3671,6 @@ var
   anzahl: Integer;                 {005A891C [ebp-10] Table1.RecordCount}
   nummerRettung: Integer;                 {005A892C [ebp-20] Start-Record (Table1Nummer)}
   personenZaehler: Integer;                  {005A8E04 [ebp-8] Person-Zaehler (Start 1)}
-  paarGefunden: Integer;                 {005A8A26 [edi] 1 = Paar in Table10 gefunden}
   locList: AnsiString;          {005A8E44 [ebp-30] '*'-Liste der _LOC-Nummern}
   notizMerker: Integer;               {005A8EE0 [ebp-14] Merker pro Person (Start 0; gedausv haelt ihn in edi)}
   nm: AnsiString;               {005A8F45 [ebp-38] Vornamen getrimmt, '!' entfernt}
@@ -3837,85 +3843,9 @@ begin
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt(' '); //005A88A2-005A8917
   anzahl := DataModule2.tblPersonen.RecordCount;                //005A891C..8929 vtbl+14C [ebp-10]
   nummerRettung := DataModule2.tblPersonenNummer.AsInteger;            //005A892C..8939 vtbl+58 [ebp-20]
-  DataModule2.tblPersonen.IndexName := '';                   //005A893C..8943 xor edx
-  DataModule2.tblPersonen.First;                             //005A8948
-  DataModule2.tblEhen2.Open;                             //005A8952 [0A4]
-  DataModule2.tblEhen2.IndexName := 'num';               //005A895F..896C
-  DataModule2.tblEhen2.First;                            //005A8971
   { 005A897E..8C74: Vorlauf ueber alle Personen - fehlende "andere
     Beziehung"-Eintraege in Table10 nachtragen (beide Richtungen). }
-  while not DataModule2.tblPersonen.Eof do                   //005A897E jmp->8C74 (Entry); Exit-Test 005A8C66..C72 jne->8C86; Cond 005A8C74..C80 je->8983
-  begin
-    Form1.BearbeitenFrame.lblWert18.Caption :=                            //005A8983..8990 IntToStr [ebp-330]
-      IntToStr(DataModule2.tblPersonenNummer.AsInteger);
-    Form1.BearbeitenFrame.lblWert18.Refresh;                              //005A89B3..89C0
-    if (DataModule2.tblPersonenVater.AsInteger > 0) and      //005A89C5..89D4 jle->8C5C
-       (DataModule2.tblPersonenMutter.AsInteger > 0) then    //005A89DA..89E9 jle->8C5C
-    begin
-      if DataModule2.tblEhen2.FindKey(                   //005A89EF..8A20 je->8B7C
-           [DataModule2.tblPersonenVater.AsInteger]) then
-      begin
-        paarGefunden := 0;                                       //005A8A26 xor edi
-        { 005A8A28..8A8D: innere Suche in Table10 (Index 'num') - bricht ab,
-          sobald Nummer <> Vater ist (Ende der Treffergruppe). }
-        while True do                                   //005A8A28 jmp->8A6F (Ruecklauf 8A8D)
-        begin
-          if DataModule2.tblEhen2Nummer.AsInteger <>     //005A8A6F..8A8D je->8A2A
-             DataModule2.tblPersonenVater.AsInteger then
-            Break;                                      //   -> 005A8A8F
-          if DataModule2.tblEhen2Epnum.AsInteger =       //005A8A2A..8A48 jne->8A51
-             DataModule2.tblPersonenMutter.AsInteger then
-          begin
-            paarGefunden := 1;                                   //005A8A4A
-            Break;                                      //005A8A4F jmp->8A8F
-          end;
-          DataModule2.tblEhen2.Next;                     //005A8A51
-          if DataModule2.tblEhen2.Eof then Break;        //005A8A5E..8A6D jne->8A8F
-        end;
-        if paarGefunden = 0 then                                 //005A8A8F..8A91 jne->8C5C
-        begin
-          { 005A8A97..8B77: Zahn 1 (Vater->Mutter) und Zahn 2 (Mutter->Vater) }
-          DataModule2.tblEhen2.Append;                   //005A8A97
-          DataModule2.tblEhen2Nummer.AsInteger :=        //005A8AA4..8AB1 [3B4]
-            DataModule2.tblPersonenVater.AsInteger;          //   <- [538]
-          DataModule2.tblEhen2Epnum.AsInteger :=         //005A8AC3..8AD0 [3B8]
-            DataModule2.tblPersonenMutter.AsInteger;         //   <- [53C]
-          DataModule2.tblEhen2Verbind.AsString :=        //005A8AE2 [3E4]
-            'andere Beziehung';
-          DataModule2.tblEhen2.Post;                     //005A8AF7
-          DataModule2.tblEhen2.Append;                   //005A8B07
-          DataModule2.tblEhen2Nummer.AsInteger :=        //005A8B14..8B21
-            DataModule2.tblPersonenMutter.AsInteger;
-          DataModule2.tblEhen2Epnum.AsInteger :=         //005A8B33..8B40
-            DataModule2.tblPersonenVater.AsInteger;
-          DataModule2.tblEhen2Verbind.AsString :=        //005A8B52
-            'andere Beziehung';
-          DataModule2.tblEhen2.Post;                     //005A8B67
-        end;
-      end
-      else
-      begin
-        { 005A8B7C..8C4C: Paar nicht vorhanden - beide Zaehne anlegen }
-        DataModule2.tblEhen2.Append;                     //005A8B7C
-        DataModule2.tblEhen2Nummer.AsInteger :=          //005A8B89..8B96
-          DataModule2.tblPersonenVater.AsInteger;
-        DataModule2.tblEhen2Epnum.AsInteger :=           //005A8BA8..8BB5
-          DataModule2.tblPersonenMutter.AsInteger;
-        DataModule2.tblEhen2Verbind.AsString :=          //005A8BC7
-          'andere Beziehung';
-        DataModule2.tblEhen2.Post;                       //005A8BDC
-        DataModule2.tblEhen2.Append;                     //005A8BEC
-        DataModule2.tblEhen2Nummer.AsInteger :=          //005A8BF9..8C06
-          DataModule2.tblPersonenMutter.AsInteger;
-        DataModule2.tblEhen2Epnum.AsInteger :=           //005A8C18..8C25
-          DataModule2.tblPersonenVater.AsInteger;
-        DataModule2.tblEhen2Verbind.AsString :=          //005A8C37
-          'andere Beziehung';
-        DataModule2.tblEhen2.Post;                       //005A8C4C
-      end;
-    end;
-    DataModule2.tblPersonen.Next;                            //005A8C5C
-  end;
+  DataModule2.BereiteGedcomElternBeziehungenVor(ZeigeGedcomVorbereitungFortschritt);
   DataModule2.tblPersonen.IndexName := '';                   //005A8C86..8C8D
   DataModule2.tblPersonen.First;                             //005A8C92
   if gJahresFilter > 1 then                             //005A8C9C..CA4 jle->8D9F
