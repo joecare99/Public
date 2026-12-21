@@ -65,6 +65,13 @@ type
     property Maenner: string read FMaenner;
     property Frauen: string read FFrauen;
   end;
+  TVerwandtschaftsKette = class
+  private
+    FWert: string;
+  public
+    procedure FuegeHinzu(ANummer: Integer; ADuplikatePruefen: Boolean);
+    property Wert: string read FWert;
+  end;
   TVorfahrenlaufModel = class
   private
     FBasis, FGrenze, FElternAnzahl, FZaehler: Integer;
@@ -385,6 +392,16 @@ begin
   Result := AGeburtsjahr;
   if ATaufjahr > AGeburtsjahr then
     Result := ATaufjahr;
+end;
+
+procedure TVerwandtschaftsKette.FuegeHinzu(ANummer: Integer;
+  ADuplikatePruefen: Boolean);
+var
+  Nummer: string;
+begin
+  Nummer := AHNHelpers.Zahl6(ANummer) + '*';
+  if not ADuplikatePruefen or (Pos(Nummer, FWert) = 0) then
+    FWert := FWert + Nummer;
 end;
 
 constructor TVorfahrenlaufModel.Create(ABasis, AGrenze, AStartnummer: Integer);

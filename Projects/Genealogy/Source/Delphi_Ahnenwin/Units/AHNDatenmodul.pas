@@ -940,6 +940,8 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
+    procedure LeseCousinen(const AVaterKette, AMutterKette, AGeschlecht: string;
+      ASammlung: TVerwandtschaftsKette);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
@@ -2273,6 +2275,35 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.LeseCousinen(const AVaterKette, AMutterKette,
+  AGeschlecht: string; ASammlung: TVerwandtschaftsKette);
+  procedure Scanne(const AKette: string; AVater: Boolean);
+  var
+    I, Anzahl, Nummer: Integer;
+  begin
+    if AVater then tblPersonen6.IndexName := 'vat'
+    else tblPersonen6.IndexName := 'mut';
+    tblPersonen6.First;
+    Anzahl := Round(Length(AKette) / 7);
+    for I := 1 to Anzahl do
+    begin
+      Nummer := StrToInt(Copy(AKette, (I - 1) * 7 + 1, 6));
+      tblPersonen6.FindKey([Nummer]);
+      while (AVater and (tblPersonen6Vater.AsInteger = Nummer)) or
+        (not AVater and (tblPersonen6Mutter.AsInteger = Nummer)) do
+      begin
+        if UpperCase(tblPersonen6Geschlecht.AsString) = AGeschlecht then
+          ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+        tblPersonen6.Next;
+        if tblPersonen6.Eof then Break;
+      end;
+    end;
+  end;
+begin
+  Scanne(AVaterKette, True);
+  Scanne(AMutterKette, False);
 end;
 
 procedure TDataModule2.BereitePlausibilitaetslaufVor;

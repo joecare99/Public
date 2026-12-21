@@ -2730,6 +2730,7 @@ var
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
   suchSchluessel: AnsiString;
   elterngeschwister: TElterngeschwisterModel;
+  kette: TVerwandtschaftsKette;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
   buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
@@ -3138,50 +3139,12 @@ begin
       end;
     end;
   end;
-  //006110AA-0061125A: aus der Vater-Kette vaterKette (Index 'vat')
-  //alle maennlichen Kinder mit Vater = Kettennummer nach cousinenKette.
-  cousinenKette := '';                                    //006110AD
-  DataModule2.tblPersonen6.IndexName := 'vat';            //006110BF
-  DataModule2.tblPersonen6.First;                         //006110CC
-  kettenZaehler := Round(Length(vaterKette) / 7);           //006110EB
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(vaterKette, (kettenIndex - 1) * 7 + 1, 6)); //00611128
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //00611141
-    while DataModule2.tblPersonen6Vater.AsInteger = kettenNummer do //00611248
-    begin
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //0061117A
-      begin
-        suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //006111A4
-        if Pos(suchSchluessel, cousinenKette) = 0 then              //006111B2
-          cousinenKette := cousinenKette + suchSchluessel;                //006111E9
-      end;
-      DataModule2.tblPersonen6.Next;                      //006111F6
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                      //0061120A
-    end;
-  end;
-  //0061125A-00611402: dasselbe aus der Mutter-Kette mutterKette
-  //(Index 'mut'), hier mit dem Mutter-Feld (87C) als Bedingung.
-  DataModule2.tblPersonen6.IndexName := 'mut';            //00611267
-  DataModule2.tblPersonen6.First;                         //00611274
-  kettenZaehler := Round(Length(mutterKette) / 7);           //00611293
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(mutterKette, (kettenIndex - 1) * 7 + 1, 6)); //006112D0
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //006112E9
-    while DataModule2.tblPersonen6Mutter.AsInteger = kettenNummer do //006113F0
-    begin
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //00611322
-      begin
-        suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0061134C
-        if Pos(suchSchluessel, cousinenKette) = 0 then              //0061135A
-          cousinenKette := cousinenKette + suchSchluessel;                //00611391
-      end;
-      DataModule2.tblPersonen6.Next;                      //0061139E
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                      //006113B2
-    end;
+  kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseCousinen(vaterKette, mutterKette, 'M', kette);
+    cousinenKette := kette.Wert;
+  finally
+    kette.Free;
   end;
   //00611402-006116E5: 'Cousin(s):'-Kopf und die Grid-Zeilen aus
   //cousinenKette (ohne Geschlechtstest - die Kette enthaelt nur
@@ -3904,6 +3867,7 @@ var
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
   suchSchluessel: AnsiString;
   elterngeschwister: TElterngeschwisterModel;
+  kette: TVerwandtschaftsKette;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
   buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
@@ -4250,50 +4214,12 @@ begin
       Inc(ausgabeZeile);                                    //006138CD
     end;
   end;
-  //006138DA-00613A8A: aus der Vater-Kette vaterKette (Index 'vat')
-  //alle weiblichen Kinder mit Vater = Kettennummer nach cousinenKette.
-  cousinenKette := '';                                    //006138DD
-  DataModule2.tblPersonen6.IndexName := 'vat';            //006138EF
-  DataModule2.tblPersonen6.First;                         //006138FC
-  kettenZaehler := Round(Length(vaterKette) / 7);           //0061391B
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(vaterKette, (kettenIndex - 1) * 7 + 1, 6)); //00613958
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //00613971
-    while DataModule2.tblPersonen6Vater.AsInteger = kettenNummer do //00613A3C
-    begin
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then //006139AF
-      begin
-        suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //006139D4
-        if Pos(suchSchluessel, cousinenKette) = 0 then              //006139E2
-          cousinenKette := cousinenKette + suchSchluessel;                //00613A19
-      end;
-      DataModule2.tblPersonen6.Next;                      //00613A26
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                      //00613A3A
-    end;
-  end;
-  //00613A8A-00613C32: dasselbe aus der Mutter-Kette mutterKette
-  //(Index 'mut'), hier mit dem Mutter-Feld (87C) als Bedingung.
-  DataModule2.tblPersonen6.IndexName := 'mut';            //00613A97
-  DataModule2.tblPersonen6.First;                         //00613AA4
-  kettenZaehler := Round(Length(mutterKette) / 7);           //00613AC3
-  for kettenIndex := 1 to kettenZaehler do
-  begin
-    kettenNummer := StrToInt(Copy(mutterKette, (kettenIndex - 1) * 7 + 1, 6)); //00613B00
-    DataModule2.tblPersonen6.FindKey([kettenNummer]);          //00613B19
-    while DataModule2.tblPersonen6Mutter.AsInteger = kettenNummer do //00613BE4
-    begin
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then //00613B57
-      begin
-        suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00613B7C
-        if Pos(suchSchluessel, cousinenKette) = 0 then              //00613B8A
-          cousinenKette := cousinenKette + suchSchluessel;                //00613BC1
-      end;
-      DataModule2.tblPersonen6.Next;                      //00613BCE
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                      //00613BE2
-    end;
+  kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseCousinen(vaterKette, mutterKette, 'W', kette);
+    cousinenKette := kette.Wert;
+  finally
+    kette.Free;
   end;
   //00613C32-00613F15: 'Cousine(n):'-Kopf und die Grid-Zeilen
   //aus cousinenKette (ohne Geschlechtstest - die Kette enthaelt nur

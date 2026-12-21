@@ -118,6 +118,8 @@ laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;
 das Model fuehrt die historischen Kekule-Grenzen, Zaehler und Personenzahlen.
 Die Auswahl und Ergebnismeldung verbleiben im Hauptfenster.
+Vettern- und Basenlisten beziehen ihre Cousin-Ketten aus dem Datenmodul;
+das Model bewahrt dabei Nummernformat, Reihenfolge und Deduplizierung.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

@@ -1196,6 +1196,7 @@ var
   ausgabeSperre: TAusgabeTabellenSperre;
   sortierFortschritt: TSicherungsKommentarTest;
   plausErgebnis: TPlausibilitaetsErgebnis;
+  verwandtschaftsKette: TVerwandtschaftsKette;
   altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
@@ -1820,6 +1821,15 @@ begin
     DataModule2.tblPersonen7.Post;
     DataModule2.tblPersonen.Refresh;
     Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    verwandtschaftsKette := TVerwandtschaftsKette.Create;
+    try
+      DataModule2.LeseCousinen(IntToStr(Basis + 3) + '*' +
+        IntToStr(Basis + 3) + '*', '', 'M', verwandtschaftsKette);
+      CheckEquals(IntToStr(Basis + 5) + '*', verwandtschaftsKette.Wert,
+        'Wiederholte Elterngeschwister liefern Cousins nur einmal');
+    finally
+      verwandtschaftsKette.Free;
+    end;
     Form1.anzeigen;
     Form1.Vettern1Click(nil);
     fehlerZeile := -1;
