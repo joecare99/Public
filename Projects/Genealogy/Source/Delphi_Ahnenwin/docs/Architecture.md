@@ -157,6 +157,8 @@ Index, Filter, Aktualisierung und Cursorpositionierung der Auswahl- und
 Suchtabellen laufen im Datenmodul; das Formular steuert weiterhin die Ansicht.
 Die Cursor- und Nummernvorbereitung nach DOS- und OS-Import erfolgt ebenfalls
 im Datenmodul; die importartspezifische Reihenfolge bleibt erhalten.
+Der Hofnamenfilter sucht und setzt beide BDE-Filter im Datenmodul; das
+Hauptfenster verwaltet weiterhin Dialog, Cursorwiederherstellung und Anzeige.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

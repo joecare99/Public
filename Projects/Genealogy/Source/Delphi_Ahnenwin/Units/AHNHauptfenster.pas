@@ -7742,41 +7742,31 @@ var
   s: string;
   nummer: Integer;
   gefunden: Boolean;
+  Bezug: TPersonenBezug;
 begin
   { The persons with the name of the estate are filtered. }
   pagWert1.ActivePage := tabBearbeiten;
   s := InputBox('Filter', 'Hofname ', '');
   if Trim(s) <> '' then
   begin
-    gefunden := False;
-    nummer := DataModule2.tblPersonenNummer.AsInteger;
+    Bezug := DataModule2.LesePersonenbezug;
+    nummer := Bezug.Nummer;
     tabdisab;
-    DataModule2.tblPersonen.First;
-    repeat
-      if Trim(DataModule2.tblPersonenHausname.AsString) = Trim(s) then
-      begin
-        gefunden := True;
-        Break;
-      end;
-      DataModule2.tblPersonen.Next;
-    until DataModule2.tblPersonen.Eof;
+    gefunden := DataModule2.SucheHausnamen(s);
     tabenab;
-    DataModule2.tblPersonen.FindKey([nummer]);
+    DataModule2.PositionierePerson(nummer);
     if gefunden then
     begin
       aus1.Click;
       Hausname1.Checked := True;
-      DataModule2.tblPersonen.Filter := 'hausname=' + QuotedStr(s);
-      DataModule2.tblPersonen.Filtered := True;
-      DataModule2.tblPersonen6.Filter := 'hausname=' + QuotedStr(s);
-      DataModule2.tblPersonen6.Filtered := True;
+      DataModule2.SetzeHausnamenfilter(s);
       BearbeitenFrame.dbtNummer.Color := clRed;
       anzeigen;
     end
     else
     begin
       ShowMessage('Filterkriterium Hofname = "' + s + '" nicht gefunden.');
-      DataModule2.tblPersonen.FindKey([nummer]);
+      DataModule2.PositionierePerson(nummer);
     end;
   end;
 end;

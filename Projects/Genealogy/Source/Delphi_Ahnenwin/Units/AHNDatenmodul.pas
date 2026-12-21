@@ -851,6 +851,9 @@ type
     procedure PositionierePersonenNachImport(var AHoechsteNummer: Integer);
     procedure OeffneNachDOSImport;
     procedure OeffneEhenNachOSImport;
+    function SucheHausnamen(const AName: string): Boolean;
+    procedure PositionierePerson(ANummer: Integer);
+    procedure SetzeHausnamenfilter(const AName: string);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3665,6 +3668,33 @@ procedure TDataModule2.OeffneEhenNachOSImport;
 begin
   tblEhen.Close;
   tblEhen.Open;
+end;
+
+function TDataModule2.SucheHausnamen(const AName: string): Boolean;
+begin
+  Result := False;
+  tblPersonen.First;
+  repeat
+    if Trim(tblPersonenHausname.AsString) = Trim(AName) then
+    begin
+      Result := True;
+      Break;
+    end;
+    tblPersonen.Next;
+  until tblPersonen.Eof;
+end;
+
+procedure TDataModule2.PositionierePerson(ANummer: Integer);
+begin
+  tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.SetzeHausnamenfilter(const AName: string);
+begin
+  tblPersonen.Filter := 'hausname=' + QuotedStr(AName);
+  tblPersonen.Filtered := True;
+  tblPersonen6.Filter := 'hausname=' + QuotedStr(AName);
+  tblPersonen6.Filtered := True;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

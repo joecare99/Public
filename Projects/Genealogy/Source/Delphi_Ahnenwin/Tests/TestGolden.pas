@@ -1307,7 +1307,7 @@ var
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
     alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex,
     altExcelFilter, altExcelHauptIndex, altNachnamenIndex, altOrteIndex,
-    ortsname, namensTestKommentar, altQuellenIndex: string;
+    ortsname, namensTestKommentar, altQuellenIndex, altHausFilter6: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1333,7 +1333,8 @@ var
   geschlechtGemeldet: array[1..8] of Boolean;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
     excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
-    nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen: Boolean;
+    nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
+    hausGefiltert6: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1394,8 +1395,8 @@ begin
   alteOrte := gSortierteKekZeilen;
   altePerson := DataModule2.tblPersonenNummer.AsInteger;
   altAusgabeIndex := DataModule2.tblAusgabeZeilen.IndexName;
-  alterPersonenfilter := DataModule2.tblPersonen6.Filter;
-  vorherGefiltert := DataModule2.tblPersonen6.Filtered;
+  altHausFilter6 := DataModule2.tblPersonen6.Filter;
+  hausGefiltert6 := DataModule2.tblPersonen6.Filtered;
   alterPersonenfilter7 := DataModule2.tblPersonen7.Filter;
   vorherGefiltert7 := DataModule2.tblPersonen7.Filtered;
   gesichert := False;
@@ -1578,6 +1579,36 @@ begin
       'Person nach Namen- und Ortspruefung');
     CheckEquals('NachTest1', DataModule2.tblPersonenName.AsString,
       'Personenname nach Namen- und Ortspruefung');
+    altExcelFilter := DataModule2.tblPersonen.Filter;
+    excelGefiltert := DataModule2.tblPersonen.Filtered;
+    alterPersonenfilter := DataModule2.tblPersonen6.Filter;
+    vorherGefiltert := DataModule2.tblPersonen6.Filtered;
+    excelPersonenOffen := DataModule2.tblPersonen6.Active;
+    try
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen6.Open;
+      DataModule2.tblPersonen6.Filtered := False;
+      Check(DataModule2.SucheHausnamen(' Testhof '), 'Hausname wird getrimmt gesucht');
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+      Check(not DataModule2.SucheHausnamen('Nichtvorhanden930000'));
+      DataModule2.PositionierePerson(Basis + 1);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+      DataModule2.SetzeHausnamenfilter('Testhof');
+      Check(DataModule2.tblPersonen.Filtered and DataModule2.tblPersonen6.Filtered,
+        'Hausnamenfilter auf beiden Tabellen aktiv');
+      CheckEquals(1, DataModule2.tblPersonen.RecordCount);
+      CheckEquals(1, DataModule2.tblPersonen6.RecordCount);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+    finally
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen.Filter := altExcelFilter;
+      DataModule2.tblPersonen.Filtered := excelGefiltert;
+      DataModule2.tblPersonen6.Filtered := False;
+      DataModule2.tblPersonen6.Filter := altHausFilter6;
+      DataModule2.tblPersonen6.Filtered := hausGefiltert6;
+      if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+    end;
     try
       DataModule2.EntferneBiologischeEltern(Basis + 999);
       DataModule2.EntferneBiologischeEltern(Basis + 7);
