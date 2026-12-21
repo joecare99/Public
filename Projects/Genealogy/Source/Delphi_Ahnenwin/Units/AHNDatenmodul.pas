@@ -912,6 +912,7 @@ type
       AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
     procedure StellePersonNachGeschwistersucheWieder(ANummer: Integer);
     function LesePlausibilitaetsGrunddaten: TPlausibilitaetsGrunddaten;
+    function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
     procedure SchreibeSicherungsPersonen(var ADatei: TextFile;
@@ -2180,6 +2181,14 @@ begin
           Inc(ALaufnummer);
         end;
       end;
+end;
+
+function TDataModule2.LesePersonenbezug: TPersonenBezug;
+begin
+  Result.Nummer := tblPersonenNummer.AsInteger;
+  Result.Geschlecht := tblPersonenGeschlecht.AsString;
+  Result.VaterNummer := tblPersonenVater.AsInteger;
+  Result.MutterNummer := tblPersonenMutter.AsInteger;
 end;
 
 function TDataModule2.LesePlausibilitaetsGrunddaten: TPlausibilitaetsGrunddaten;

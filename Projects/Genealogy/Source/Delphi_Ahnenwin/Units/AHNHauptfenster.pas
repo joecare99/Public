@@ -292,8 +292,6 @@ type
     procedure AuswahlBuchstabe(Sender: TObject; AKey: Word);
     procedure AuswahlZurueck(Sender: TObject);
     { Commit-Grenze fuer den fluechtigen Details-Personenentwurf. }
-    function BestaetigePersonenEntwurf(
-      AAuftrag: TNeuePersonAuftrag): Integer;
     { IPersonenEntwurfAktionen: explizite BDE-Grenze des Person-Entwurfs. }
     function PersonenBezugErmitteln: TPersonenBezug;
     function PersonenEntwurfBestaetigen(
@@ -8521,16 +8519,10 @@ begin
 
 end;
 
-function TForm1.BestaetigePersonenEntwurf(
+function TForm1.PersonenEntwurfBestaetigen(
   AAuftrag: TNeuePersonAuftrag): Integer;
 begin
-  if AAuftrag = nil then
-    raise Exception.Create('Kein Personenentwurf zur Bestaetigung vorhanden.');
-  if AAuftrag.AktuellePersonNummer <= 0 then
-    raise Exception.Create('Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
-  if (Trim(AAuftrag.Feldwert('Name')) = '') and
-     (Trim(AAuftrag.Feldwert('Vornamen')) = '') then
-    raise Exception.Create('Bitte mindestens Name oder Vornamen eingeben.');
+  TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag);
   Result := DataModule2.BestaetigePersonenEntwurf(
     AAuftrag.AktuellePersonNummer, AAuftrag.Werte,
     AAuftrag.ErzeugeBeziehungsPlan, anzeigen);
@@ -8538,16 +8530,7 @@ end;
 
 function TForm1.PersonenBezugErmitteln: TPersonenBezug;
 begin
-  Result.Nummer := DataModule2.tblPersonenNummer.AsInteger;
-  Result.Geschlecht := DataModule2.tblPersonenGeschlecht.AsString;
-  Result.VaterNummer := DataModule2.tblPersonenVater.AsInteger;
-  Result.MutterNummer := DataModule2.tblPersonenMutter.AsInteger;
-end;
-
-function TForm1.PersonenEntwurfBestaetigen(
-  AAuftrag: TNeuePersonAuftrag): Integer;
-begin
-  Result := BestaetigePersonenEntwurf(AAuftrag);
+  Result := DataModule2.LesePersonenbezug;
 end;
 
 procedure TForm1.tabenab;

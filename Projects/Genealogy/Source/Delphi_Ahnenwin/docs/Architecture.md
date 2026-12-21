@@ -97,6 +97,8 @@ Auch das Einlesen der .hej-Datensaetze und ihrer Nachtabellen liegt im
 Datenmodul; Dateiauswahl und Fortschrittsanzeige bleiben im Hauptfenster.
 Die Namenstags-HTML-Ausgabe formatiert ein eigener Dienst anhand neutraler
 Datensaetze; deren Ermittlung liegt im Datenmodul.
+Den Bezug fuer Personenentwuerfe liest das Datenmodul; die Validierung des
+Bestaetigungsauftrags liegt beim Entwurfs-ViewModel.
 Die Bildsuche und Auswahl laufen ueber Bildservice und Anzeige-ViewModel;
 der Bearbeiten-Frame leert, laedt und skaliert das Bild fuer seine Controls.
 Die Aktivierungsregeln der Familienmenues liegen in `TFamilienMenueModel`,

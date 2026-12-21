@@ -39,6 +39,7 @@ type
     procedure TestAbbrechenVerwirftDenEntwurf;
     procedure TestBestaetigungErzeugtNurEinenAuftrag;
     procedure TestLeererEntwurfKannNichtBestaetigtWerden;
+    procedure TestBestaetigungsauftragValidieren;
     procedure TestKindMitDiverserBezugsperson;
     procedure TestBeziehungsplanVaterUndMutter;
     procedure TestBeziehungsplanPartnerIstGegenseitig;
@@ -77,6 +78,39 @@ begin
   FAktionen := nil;
   FProbe := nil;
   inherited TearDown;
+end;
+
+procedure TPersonenEntwurfTests.TestBestaetigungsauftragValidieren;
+var
+  Auftrag: TNeuePersonAuftrag;
+  Fehler: string;
+
+  procedure Pruefe(AWert: TNeuePersonAuftrag; const AErwartet: string);
+  begin
+    Fehler := '';
+    try
+      TNeuePersonAuftrag.PruefeBestaetigung(AWert);
+    except
+      on E: Exception do Fehler := E.Message;
+    end;
+    CheckEquals(AErwartet, Fehler);
+  end;
+begin
+  Pruefe(nil, 'Kein Personenentwurf zur Bestaetigung vorhanden.');
+  Auftrag := TNeuePersonAuftrag.Create;
+  try
+    Pruefe(Auftrag, 'Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
+    Auftrag.AktuellePersonNummer := 1;
+    Auftrag.Werte.Values['Name'] := ' ';
+    Pruefe(Auftrag, 'Bitte mindestens Name oder Vornamen eingeben.');
+    Auftrag.Werte.Values['Vornamen'] := 'Anna';
+    Pruefe(Auftrag, '');
+    Auftrag.Werte.Values['Vornamen'] := '';
+    Auftrag.Werte.Values['Name'] := 'Muster';
+    Pruefe(Auftrag, '');
+  finally
+    Auftrag.Free;
+  end;
 end;
 
 procedure TPersonenEntwurfTests.TestEntwurfIstEigenstaendigesMemoryDataset;

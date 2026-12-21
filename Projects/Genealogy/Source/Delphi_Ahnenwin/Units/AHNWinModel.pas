@@ -5,6 +5,12 @@ interface
 uses Classes, AHNPersonenlisteVertrag;
 
 type
+  TPersonenBezug = record
+    Nummer: Integer;
+    Geschlecht: string;
+    VaterNummer: Integer;
+    MutterNummer: Integer;
+  end;
   TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
   TPersonenElternfeld = (pefVater, pefMutter);
   TPersonenAenderung = record

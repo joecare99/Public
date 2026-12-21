@@ -27,13 +27,6 @@ type
 
   TPersonenEntwurfStatus = (pesInaktiv, pesErfassung);
 
-  TPersonenBezug = record
-    Nummer: Integer;
-    Geschlecht: string;
-    VaterNummer: Integer;
-    MutterNummer: Integer;
-  end;
-
   IPersonenEntwurfAktionen = interface(IInterface)
     ['{1A8EAB1B-DA7D-49EC-8E21-75A2C646CB8E}']
     function PersonenBezugErmitteln: TPersonenBezug;
@@ -53,6 +46,7 @@ type
     Beziehung: TNeuePersonBeziehung;
     constructor Create;
     destructor Destroy; override;
+    class procedure PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag); static;
     function Feldwert(const AFeld: string): string;
     function ErzeugeBeziehungsPlan(ANeuePersonNummer: Integer):
       TPersonenAenderungen;
@@ -93,6 +87,17 @@ constructor TNeuePersonAuftrag.Create;
 begin
   inherited Create;
   FWerte := TStringList.Create;
+end;
+
+class procedure TNeuePersonAuftrag.PruefeBestaetigung(AAuftrag: TNeuePersonAuftrag);
+begin
+  if AAuftrag = nil then
+    raise Exception.Create('Kein Personenentwurf zur Bestaetigung vorhanden.');
+  if AAuftrag.AktuellePersonNummer <= 0 then
+    raise Exception.Create('Die Bezugsperson des Entwurfs ist nicht mehr gueltig.');
+  if (Trim(AAuftrag.Feldwert('Name')) = '') and
+     (Trim(AAuftrag.Feldwert('Vornamen')) = '') then
+    raise Exception.Create('Bitte mindestens Name oder Vornamen eingeben.');
 end;
 
 destructor TNeuePersonAuftrag.Destroy;
