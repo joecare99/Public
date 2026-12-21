@@ -2054,3 +2054,6 @@ Der angebotene Einstieg `gedein_5` verwendet weiterhin den zweistufigen
 GEDCOM-Import. Die ausschliesslich von den entfernten Importen verwendeten
 Formularmethoden und Ehe-Helfer sind ebenfalls entfernt; weitere historische
 Hilfsroutinen werden getrennt auf verbleibende Aufrufer geprueft.
+Die Oberflaechentexte des zweistufigen GEDCOM-Imports und der GEDCOM-
+Dateifilter liegen in `AHNImportExportUIStrings`; die DFM-Texte bleiben
+eine separate Ressource. Texte und Dialogreihenfolge bleiben unveraendert.

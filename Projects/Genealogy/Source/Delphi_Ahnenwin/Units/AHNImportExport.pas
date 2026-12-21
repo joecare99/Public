@@ -85,7 +85,7 @@ uses
   AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
   AHNGedcomPersonSourceKopie, AHNGedcomBaum, AHNGedcomModell,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
-  AHNInterneBerichtOptionen, AHNVirtuelleFelder;
+  AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNImportExportUIStrings;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -4129,14 +4129,14 @@ var
       on E: Exception do
       begin
         ShowMessage(AText + #13#10#13#10 +
-          'Das Importprotokoll konnte nicht gespeichert werden: ' + E.Message);
+          IEGedcomProtokollSpeicherfehler + E.Message);
         Exit;
       end;
     end;
     if Application.MessageBox(PChar(AText + #13#10#13#10 +
-      'Importprotokoll: ' + Datei + #13#10 +
-      'Protokoll im Standard-Editor ' + #246 + 'ffnen?'),
-      'GEDCOM-Import - Protokoll',
+      IEGedcomProtokollPfad + Datei + #13#10 +
+      IEGedcomProtokollOeffnen),
+      IEGedcomProtokollTitel,
       MB_YESNO or MB_ICONINFORMATION or MB_DEFBUTTON2) = IDYES then
     begin
       if Assigned(GedcomProtokollOeffner) then
@@ -4145,12 +4145,11 @@ var
         Geoeffnet := ShellExecute(Application.Handle, 'open', PChar(Datei),
           nil, nil, SW_SHOWNORMAL) > 32;
       if not Geoeffnet then
-        ShowMessage('Das Importprotokoll konnte nicht ge' + #246 +
-          'ffnet werden. Datei: ' + Datei);
+        ShowMessage(IEGedcomProtokollOeffnenFehler + Datei);
     end;
   end;
 begin
-  dlgOeffnen.Filter := 'Gedcom-Dateien (*.ged)|*.ged';
+  dlgOeffnen.Filter := IEGedcomDateifilter;
   if not dlgOeffnen.Execute then Exit;
   Dokument := TGedcomDokument.Create;
   Modell := nil;
@@ -4165,16 +4164,14 @@ begin
       except
         on E: EBDEZeichenverlust do
           if Application.MessageBox(PChar(E.Message + #13#10#13#10 +
-            'Beim Fortsetzen koennen diese Zeichen ersetzt werden. ' +
-            'Die Originalzeilen bleiben im Importprotokoll erhalten. ' +
-            'Trotzdem importieren?'), 'GEDCOM-Import',
+            IEGedcomZeichenverlustFrage), IEGedcomImportTitel,
             MB_YESNO or MB_ICONWARNING or MB_DEFBUTTON2) = IDYES then
             Ergebnis := ImportiereGedcomModell(Dokument, Modell, True)
           else
             Exit;
       end;
       ProtokollAnzeigen(Ergebnis.Protokoll, Ergebnis.Meldung + #13#10 +
-        Format('%d Pr' + #252 + 'fhinweise im Importprotokoll.',
+        Format(IEGedcomPruefhinweise,
           [Ergebnis.Protokoll.Eintraege.Count]));
     except
       on E: Exception do
@@ -4183,8 +4180,8 @@ begin
         try
           Fehlerprotokoll.Abbruch(E.ClassName + ': ' + E.Message);
           ProtokollAnzeigen(Fehlerprotokoll,
-            'GEDCOM-Import abgebrochen: ' + E.ClassName + ': ' + E.Message +
-            #13#10 + 'Bereits importierte Daten bitte pr' + #252 + 'fen.');
+            IEGedcomAbgebrochen + E.ClassName + ': ' + E.Message +
+            #13#10 + IEGedcomTeilimportPruefen);
         finally
           Fehlerprotokoll.Free;
         end;
@@ -4775,7 +4772,7 @@ begin
   st4 := Form1.dlgWert1.FileName;                         {005B5323 GetFileName +3FC}
   System.Assign(gObjReserve3, st4);                         {005B5336 Assign Dateivariable}
   Form1.dlgWert1.DefaultExt := 'ged';                       {005B534B..5350 +74 @LStrAsg}
-  Form1.dlgWert1.Filter := 'Gedcom-Dateien (*.ged)|*.ged';  {005B5365..536A +60 @LStrAsg}
+  Form1.dlgWert1.Filter := IEGedcomDateifilter;  {005B5365..536A +60 @LStrAsg}
   Form1.dlgWert1.Options := [ofHideReadOnly];               {005B537C..5382 dword +5C := 2}
   Rewrite(gObjReserve3);                                    {005B538A RewritText + IOTest}
   if Form27.radUTF8.Checked then                        {005B53A3 UTF-8 -> BOM}
@@ -6595,7 +6592,7 @@ begin
   fname := Form1.dlgWert1.FileName;               //005A7D73..D86 GetFileName +3FC
   System.Assign(f, fname);                           //005A7D8B..D93 @Assign auf [ebp-20C]
   Form1.dlgWert1.DefaultExt := 'ged';             //005A7D98..DAD [74]
-  Form1.dlgWert1.Filter := 'Gedcom-Dateien (*.ged)|*.ged'; //005A7DB2..DC7 [60]
+  Form1.dlgWert1.Filter := IEGedcomDateifilter; //005A7DB2..DC7 [60]
   Form1.dlgWert1.Options := [ofHideReadOnly];     //005A7DCC..DDF [5C] := 2
   Rewrite(f);                                        //005A7DE2..DE9 @RewritText + @_IOTest
   if Form27.radUTF8.Checked then                //005A7DEE..E05

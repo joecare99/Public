@@ -1,0 +1,25 @@
+unit AHNImportExportUIStrings;
+
+interface
+
+const
+  IEGedcomDateifilter = 'Gedcom-Dateien (*.ged)|*.ged';
+  IEGedcomImportTitel = 'GEDCOM-Import';
+  IEGedcomProtokollTitel = 'GEDCOM-Import - Protokoll';
+  IEGedcomProtokollSpeicherfehler =
+    'Das Importprotokoll konnte nicht gespeichert werden: ';
+  IEGedcomProtokollPfad = 'Importprotokoll: ';
+  IEGedcomProtokollOeffnen = 'Protokoll im Standard-Editor ' + #246 + 'ffnen?';
+  IEGedcomProtokollOeffnenFehler =
+    'Das Importprotokoll konnte nicht ge' + #246 + 'ffnet werden. Datei: ';
+  IEGedcomZeichenverlustFrage =
+    'Beim Fortsetzen koennen diese Zeichen ersetzt werden. ' +
+    'Die Originalzeilen bleiben im Importprotokoll erhalten. ' +
+    'Trotzdem importieren?';
+  IEGedcomPruefhinweise = '%d Pr' + #252 + 'fhinweise im Importprotokoll.';
+  IEGedcomAbgebrochen = 'GEDCOM-Import abgebrochen: ';
+  IEGedcomTeilimportPruefen = 'Bereits importierte Daten bitte pr' + #252 + 'fen.';
+
+implementation
+
+end.
