@@ -119,6 +119,9 @@ Lokale Weiterleitungen fuer Datumsnormalisierung und Zahlenformatierung wurden
 entfernt; die verbliebenen Aufrufer nutzen die Funktionen aus `AHNHelpers`.
 Die bestehende Taufort-Massenkorrektur laeuft im Datenmodul; das Hauptfenster
 schaltet den Wartecursor zum bisherigen Zeitpunkt ueber einen Callback ein.
+Die Kinderanzeige laesst biologische, zusaetzliche und adoptierte Kinder im
+Fachmodel zusammenfuehren; das Anzeige-ViewModel liefert Rasterzeilen und
+Beziehungsmerkmale, das Hauptfenster aktualisiert die Controls.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

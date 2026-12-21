@@ -321,6 +321,8 @@ type
       ABeziehungen: TKindBeziehungen; AHerkunft: TKindHerkunft;
       APartnerNummer: Integer);
   public
+    procedure Sammle(const APrimaer, AZusatz, AAdoptiv: TPersonenKinder;
+      APerson: Integer; const AGeschlecht: string);
     procedure FuegePrimaerHinzu(const AKind: TPersonenKindDaten;
       const AGeschlecht: string);
     procedure FuegeZusatzHinzu(const AKind: TPersonenKindDaten;
@@ -892,6 +894,16 @@ begin
   if AArt = fvKind then Ziel := ABezug else Ziel := ANummer;
   if Anderer = Ziel then
     raise Exception.Create('Diese Person ist bereits als anderer Elternteil eingetragen.');
+end;
+
+procedure TKindSammlung.Sammle(const APrimaer, AZusatz, AAdoptiv: TPersonenKinder;
+  APerson: Integer; const AGeschlecht: string);
+var
+  I: Integer;
+begin
+  for I := 0 to High(APrimaer) do FuegePrimaerHinzu(APrimaer[I], AGeschlecht);
+  for I := 0 to High(AZusatz) do FuegeZusatzHinzu(AZusatz[I], APerson);
+  for I := 0 to High(AAdoptiv) do FuegeAdoptivHinzu(AAdoptiv[I]);
 end;
 
 function TKindSammlung.Finde(ANummer: Integer): Integer;

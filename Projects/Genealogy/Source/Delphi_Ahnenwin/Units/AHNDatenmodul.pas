@@ -874,7 +874,7 @@ type
     procedure LesePersonenAnzeigeKopf(out AKopf: TPersonenAnzeigeKopf);
     procedure LesePersonenEltern(out AEltern: TPersonenElternDaten);
     procedure LesePersonenVerbindungen(out AVerbindungen: TPersonenVerbindungen);
-    procedure LeseWeitereKinder(out AKinder: TPersonenKinder);
+    procedure LeseWeitereKinder(out AKinder: TPersonenKinder; out APerson: Integer);
     procedure LeseAdoptivkinder(out AKinder: TPersonenKinder);
     procedure LeseBiologischeKinder(AJahresfilter: Integer;
       out AKinder: TPersonenKinder; out APartner: TPersonenPartnerNummern;
@@ -4516,7 +4516,8 @@ begin
   end;
 end;
 
-procedure TDataModule2.LeseWeitereKinder(out AKinder: TPersonenKinder);
+procedure TDataModule2.LeseWeitereKinder(out AKinder: TPersonenKinder;
+  out APerson: Integer);
 var
   Personen: TTable;
   Person, Nummer, I: Integer;
@@ -4524,6 +4525,7 @@ var
 begin
   SetLength(AKinder, 0);
   Person := tblPersonenNummer.AsInteger;
+  APerson := Person;
   if Person <= 0 then Exit;
   Personen := TTable.Create(nil);
   try

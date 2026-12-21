@@ -4384,10 +4384,9 @@ procedure TForm1.kinderanz;
 var
   anzahl, i, Person: Integer;
   ehen: TPersonenPartnerNummern;
-  Kinder: TPersonenKinder;
+  Kinder, WeitereKinder, Adoptivkinder: TPersonenKinder;
   geschlecht: string;
-  FilterAngewendet: Boolean;
-  Sammlung: TKindSammlung;
+  FilterAngewendet, HatAdoptiv, HatZusatz: Boolean;
   Zeilen: TKindAnzeigezeilen;
 begin
   { The children of the person are shown in StringGrid2, their number in
@@ -4405,29 +4404,17 @@ begin
     BearbeitenFrame.SetzeKinderanzahlText('1 Kind')
   else
     BearbeitenFrame.SetzeKinderanzahlText(IntToStr(anzahl) + ' Kinder');
-  Sammlung := TKindSammlung.Create;
-  try
-    for i := 0 to High(Kinder) do
-      Sammlung.FuegePrimaerHinzu(Kinder[i], geschlecht);
-    Person := DataModule2.tblPersonenNummer.AsInteger;
-    DataModule2.LeseWeitereKinder(Kinder);
-    for i := 0 to High(Kinder) do
-      Sammlung.FuegeZusatzHinzu(Kinder[i], Person);
-    DataModule2.LeseAdoptivkinder(Kinder);
-    for i := 0 to High(Kinder) do
-      Sammlung.FuegeAdoptivHinzu(Kinder[i]);
-    Zeilen := TAnzeigeViewModel.Kinderzeilen(Sammlung.Eintraege, ehen);
-    for i := 0 to High(Zeilen) do
-    begin
-      KinderZustand.Setze(i, Zeilen[i].Rasterzeile.Nummer, Zeilen[i].Beziehungen);
-      BearbeitenFrame.ZeigeKinderzeile(i, Zeilen[i].Rasterzeile);
-    end;
-    KinderZustand.Beziehungen.ZusatzKinder := Sammlung.ZusatzKinder;
-    BearbeitenFrame.FinalisiereKinderanzeige(
-      Sammlung.HatAdoptiv, Sammlung.ZusatzKinder);
-  finally
-    Sammlung.Free;
+  DataModule2.LeseWeitereKinder(WeitereKinder, Person);
+  DataModule2.LeseAdoptivkinder(Adoptivkinder);
+  Zeilen := TAnzeigeViewModel.GesammelteKinderzeilen(Kinder, WeitereKinder,
+    Adoptivkinder, ehen, Person, geschlecht, HatAdoptiv, HatZusatz);
+  for i := 0 to High(Zeilen) do
+  begin
+    KinderZustand.Setze(i, Zeilen[i].Rasterzeile.Nummer, Zeilen[i].Beziehungen);
+    BearbeitenFrame.ZeigeKinderzeile(i, Zeilen[i].Rasterzeile);
   end;
+  KinderZustand.Beziehungen.ZusatzKinder := HatZusatz;
+  BearbeitenFrame.FinalisiereKinderanzeige(HatAdoptiv, HatZusatz);
 end;
 
 procedure TForm1.eltanz;

@@ -733,6 +733,8 @@ var
   Eintraege: TKindEintraege;
   Partner: TPersonenPartnerNummern;
   Zeilen: TKindAnzeigezeilen;
+  Primaer, Zusatz, Adoptiv: TPersonenKinder;
+  HatAdoptiv, HatZusatz: Boolean;
 begin
   Sammlung := TKindSammlung.Create;
   try
@@ -771,6 +773,30 @@ begin
     CheckEquals('A', Zeilen[1].Rasterzeile.Spalte[0]);
     CheckEquals('A', Zeilen[2].Rasterzeile.Spalte[0]);
     CheckEquals('', Zeilen[2].Rasterzeile.Spalte[5]);
+    SetLength(Primaer, 1);
+    Primaer[0] := Eintraege[0].Daten;
+    SetLength(Zusatz, 2);
+    Zusatz[0] := Eintraege[0].Daten;
+    Zusatz[1] := Eintraege[1].Daten;
+    SetLength(Adoptiv, 2);
+    Adoptiv[0] := Eintraege[1].Daten;
+    Adoptiv[1] := Eintraege[2].Daten;
+    Zeilen := TAnzeigeViewModel.GesammelteKinderzeilen(Primaer, Zusatz,
+      Adoptiv, Partner, 30, 'M', HatAdoptiv, HatZusatz);
+    CheckEquals(3, Length(Zeilen));
+    Check(HatAdoptiv and HatZusatz);
+    CheckEquals(10, Zeilen[0].Rasterzeile.Nummer);
+    CheckEquals(11, Zeilen[1].Rasterzeile.Nummer);
+    Check(kbBiologisch in Zeilen[1].Beziehungen);
+    Check(kbAdoptiert in Zeilen[1].Beziehungen);
+    CheckEquals('   I', Zeilen[1].Rasterzeile.Spalte[5]);
+    SetLength(Primaer, 0);
+    SetLength(Adoptiv, 0);
+    SetLength(Zusatz, 1);
+    Zeilen := TAnzeigeViewModel.GesammelteKinderzeilen(Primaer, Zusatz,
+      Adoptiv, Partner, 30, 'M', HatAdoptiv, HatZusatz);
+    CheckEquals(1, Length(Zeilen));
+    Check(HatZusatz and not HatAdoptiv);
   finally
     Sammlung.Free;
   end;

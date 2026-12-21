@@ -60,6 +60,11 @@ type
       const AVerbindung: string): TPersonenKindRasterzeile; static;
     class function Kinderzeilen(const AEintraege: TKindEintraege;
       const APartner: TPersonenPartnerNummern): TKindAnzeigezeilen; static;
+    class function GesammelteKinderzeilen(
+      const APrimaer, AZusatz, AAdoptiv: TPersonenKinder;
+      const APartner: TPersonenPartnerNummern; APerson: Integer;
+      const AGeschlecht: string; out AHatAdoptiv,
+      AHatZusatz: Boolean): TKindAnzeigezeilen; static;
     class function Verwandtenzeile(const APerson: TVerwandtenPerson):
       TVerwandtenRasterzeile; static;
     class function VorfahrenUntertitel(const AName, AVornamen: string;
@@ -198,6 +203,25 @@ begin
   else
     Result.Spalte[4] := '';
   Result.Spalte[5] := AVerbindung;
+end;
+
+class function TAnzeigeViewModel.GesammelteKinderzeilen(
+  const APrimaer, AZusatz, AAdoptiv: TPersonenKinder;
+  const APartner: TPersonenPartnerNummern; APerson: Integer;
+  const AGeschlecht: string; out AHatAdoptiv,
+  AHatZusatz: Boolean): TKindAnzeigezeilen;
+var
+  Sammlung: TKindSammlung;
+begin
+  Sammlung := TKindSammlung.Create;
+  try
+    Sammlung.Sammle(APrimaer, AZusatz, AAdoptiv, APerson, AGeschlecht);
+    Result := Kinderzeilen(Sammlung.Eintraege, APartner);
+    AHatAdoptiv := Sammlung.HatAdoptiv;
+    AHatZusatz := Sammlung.ZusatzKinder;
+  finally
+    Sammlung.Free;
+  end;
 end;
 
 class function TAnzeigeViewModel.Kinderzeilen(const AEintraege: TKindEintraege;
