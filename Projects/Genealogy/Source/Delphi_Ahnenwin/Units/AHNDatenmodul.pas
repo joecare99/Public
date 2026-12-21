@@ -835,6 +835,8 @@ type
       AKind: Integer);
     procedure BeginneSuchtrefferAlsEltern;
     procedure EntferneBiologischeEltern(AKind: Integer);
+    function PositioniereEheFuerPartner(APartner: Integer;
+      out AQuellen: TEheQuellen): Boolean;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3473,6 +3475,30 @@ begin
     Personen.Free;
   end;
   if tblPersonen4.Active then tblPersonen4.Refresh;
+end;
+
+function TDataModule2.PositioniereEheFuerPartner(APartner: Integer;
+  out AQuellen: TEheQuellen): Boolean;
+var
+  Person: Integer;
+begin
+  Result := False;
+  Person := tblPersonenNummer.AsInteger;
+  tblEhen.IndexName := 'num';
+  tblEhen.FindKey([Person]);
+  while tblEhenNummer.AsInteger = Person do
+  begin
+    if tblEhenEpnum.AsInteger = APartner then
+    begin
+      AQuellen.Kirche := tblEhenHqu.AsString;
+      AQuellen.Standesamt := tblEhenSaqu.AsString;
+      AQuellen.Scheidung := tblEhenSchqu.AsString;
+      Result := True;
+      Break;
+    end;
+    tblEhen.Next;
+    if tblEhen.Eof then Break;
+  end;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

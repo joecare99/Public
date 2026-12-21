@@ -3771,27 +3771,16 @@ end;
 
 procedure TForm1.VerbindungAuswaehlen(APartnerNummer: Integer);
 var
-  personNummer: Integer;
+  Quellen: TEheQuellen;
 begin
   { The marriage that is marked in the list is shown in the fields of the
     page. }
-  personNummer := DataModule2.tblPersonenNummer.AsInteger;
-
-  DataModule2.tblEhen.IndexName := 'num';
-  DataModule2.tblEhen.FindKey([personNummer]);
-  while DataModule2.tblEhenNummer.AsInteger = personNummer do
+  if DataModule2.PositioniereEheFuerPartner(APartnerNummer, Quellen) then
   begin
-    if DataModule2.tblEhenEpnum.AsInteger = APartnerNummer then
-    begin
-      EheFrame.cmbWert23.Text := DataModule2.tblEhenHqu.AsString;
-      EheFrame.cmbWert24.Text := DataModule2.tblEhenSaqu.AsString;
-      EheFrame.cmbWert25.Text := DataModule2.tblEhenSchqu.AsString;
-      EheFrame.AktualisiereWochentage;
-      Break;
-    end;
-    DataModule2.tblEhen.Next;
-    if DataModule2.tblEhen.Eof then
-      Break;
+    EheFrame.cmbWert23.Text := Quellen.Kirche;
+    EheFrame.cmbWert24.Text := Quellen.Standesamt;
+    EheFrame.cmbWert25.Text := Quellen.Scheidung;
+    EheFrame.AktualisiereWochentage;
   end;
 end;
 

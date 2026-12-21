@@ -57,6 +57,9 @@ type
     Setzen: Boolean;
     Vater, Mutter: Integer;
   end;
+  TEheQuellen = record
+    Kirche, Standesamt, Scheidung: string;
+  end;
   TAdoptionsAuswahlZustand = record
     AlterStatus, Art: string;
     Person, Vater: Integer;

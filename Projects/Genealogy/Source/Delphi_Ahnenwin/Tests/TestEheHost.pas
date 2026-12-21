@@ -296,6 +296,12 @@ begin
     CheckEquals(2, DataModule2.tblEhenEpnum.AsInteger);
     CheckEquals(DataModule2.tblEhenHort.AsString, frame.cmbWert20.Text);
     CheckEquals(DataModule2.tblEhenHqu.AsString, frame.cmbWert23.Text);
+    frame.cmbWert23.Text := 'Unveraendert';
+    Form1.VerbindungAuswaehlen(-1);
+    CheckEquals('Unveraendert', frame.cmbWert23.Text,
+      'Unbekannter Partner veraendert die Quellenanzeige nicht');
+    Form1.VerbindungAuswaehlen(2);
+    CheckEquals(DataModule2.tblEhenHqu.AsString, frame.cmbWert23.Text);
     Check(DataModule2.tblPersonen.Locate('Nummer', 2, []), 'Person 2 in M12');
     zeilen[0].Nummer := 1;
     Form1.EheZeilenEreignisse.Melden(Form1, zeilen);
