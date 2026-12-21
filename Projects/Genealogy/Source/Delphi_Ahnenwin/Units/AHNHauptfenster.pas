@@ -3737,30 +3737,7 @@ begin
     //0060B6FA-0060B923: Sonderfall - Trennzeilen 'Alphabetische
     //Liste:' in Table14 und alle Table27-Namen einsortieren.
     if sonderFall then                                      //0060B6FE
-    begin
-      DataModule2.tblAusgabeZeilen.Append;                        //0060B711
-      DataModule2.tblAusgabeZeilenNm.AsString := ' ';             //0060B72A
-      DataModule2.tblAusgabeZeilenZeile.AsString := ' ';          //0060B744
-      DataModule2.tblAusgabeZeilen.Post;                          //0060B759
-      DataModule2.tblAusgabeZeilen.Append;                        //0060B76C
-      DataModule2.tblAusgabeZeilenNm.AsString := ' ';             //0060B785
-      DataModule2.tblAusgabeZeilenZeile.AsString := 'Alphabetische Liste:'; //0060B79F
-      DataModule2.tblAusgabeZeilen.Post;                          //0060B7B4
-      DataModule2.tblAusgabeZeilen.Append;                        //0060B7C7
-      DataModule2.tblAusgabeZeilenNm.AsString := ' ';             //0060B7E0
-      DataModule2.tblAusgabeZeilenZeile.AsString := ' ';          //0060B7FA
-      DataModule2.tblAusgabeZeilen.Post;                          //0060B80F
-      DataModule2.tblAlphabetListe.IndexName := 'namvg';          //0060B827
-      DataModule2.tblAlphabetListe.First;                         //0060B839
-      while not DataModule2.tblAlphabetListe.Eof do               //0060B91D
-      begin
-        DataModule2.tblAusgabeZeilen.Append;                      //0060B850
-        DataModule2.tblAusgabeZeilenNm.AsString := Trim(DataModule2.tblAlphabetListeKn.AsString); //0060B893
-        DataModule2.tblAusgabeZeilenZeile.AsString := DataModule2.tblAlphabetListeNamvorn.AsString; //0060B8C6
-        DataModule2.tblAusgabeZeilen.Post;                        //0060B8DB
-        DataModule2.tblAlphabetListe.Next;                        //0060B8EE
-      end;
-    end;
+      DataModule2.HaengeAlphabetischeVorfahrenlisteAn('Alphabetische Liste:');
     //0060B923-0060BB19: alphabetische Gruppierung ueber den
     //'Valf'-Index: fuer jeden neuen Nachnamen eine Kopfzeile.
     DataModule2.tblAusgabeZeilen.IndexName := '';                 //0060B932

@@ -974,6 +974,7 @@ type
       var ANummerText, ADatumText: string);
     function BereiteChronologischeVorfahrenzeileVor(ABasis, AGrenze: Integer;
       var AGeneration: Integer; var AText: string; out ANummer: Integer): Boolean;
+    procedure HaengeAlphabetischeVorfahrenlisteAn(const AUeberschrift: string);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2916,6 +2917,32 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+procedure TDataModule2.HaengeAlphabetischeVorfahrenlisteAn(
+  const AUeberschrift: string);
+
+  procedure SchreibeTrennzeile(const AText: string);
+  begin
+    tblAusgabeZeilen.Append;
+    tblAusgabeZeilenNm.AsString := ' ';
+    tblAusgabeZeilenZeile.AsString := AText;
+    tblAusgabeZeilen.Post;
+  end;
+begin
+  SchreibeTrennzeile(' ');
+  SchreibeTrennzeile(AUeberschrift);
+  SchreibeTrennzeile(' ');
+  tblAlphabetListe.IndexName := 'namvg';
+  tblAlphabetListe.First;
+  while not tblAlphabetListe.Eof do
+  begin
+    tblAusgabeZeilen.Append;
+    tblAusgabeZeilenNm.AsString := Trim(tblAlphabetListeKn.AsString);
+    tblAusgabeZeilenZeile.AsString := tblAlphabetListeNamvorn.AsString;
+    tblAusgabeZeilen.Post;
+    tblAlphabetListe.Next;
+  end;
 end;
 
 function TDataModule2.BereiteChronologischeVorfahrenzeileVor(

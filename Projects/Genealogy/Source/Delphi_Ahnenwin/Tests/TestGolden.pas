@@ -3106,6 +3106,29 @@ begin
         AHNAnzeigeVM.VorfahrenAlphabetzeile, nummerPuffer, datumPuffer);
       CheckEquals('unveraendert', nummerPuffer);
       CheckEquals('unveraendert', datumPuffer);
+      DataModule2.tblAusgabeZeilen.IndexName := '';
+      anzahlVorher := DataModule2.tblAusgabeZeilen.RecordCount;
+      DataModule2.HaengeAlphabetischeVorfahrenlisteAn('Alphabetische Liste:');
+      CheckEquals(anzahlVorher + 3 + DataModule2.tblAlphabetListe.RecordCount,
+        DataModule2.tblAusgabeZeilen.RecordCount);
+      DataModule2.tblAusgabeZeilen.First;
+      for i := 1 to anzahlVorher do DataModule2.tblAusgabeZeilen.Next;
+      CheckEquals(' ', DataModule2.tblAusgabeZeilenZeile.AsString);
+      DataModule2.tblAusgabeZeilen.Next;
+      CheckEquals('Alphabetische Liste:', DataModule2.tblAusgabeZeilenZeile.AsString);
+      DataModule2.tblAusgabeZeilen.Next;
+      CheckEquals(' ', DataModule2.tblAusgabeZeilenZeile.AsString);
+      DataModule2.tblAusgabeZeilen.Next;
+      DataModule2.tblAlphabetListe.First;
+      while not DataModule2.tblAlphabetListe.Eof do
+      begin
+        CheckEquals(DataModule2.tblAlphabetListeNamvorn.AsString,
+          DataModule2.tblAusgabeZeilenZeile.AsString);
+        CheckEquals(Trim(DataModule2.tblAlphabetListeKn.AsString),
+          Trim(DataModule2.tblAusgabeZeilenNm.AsString));
+        DataModule2.tblAlphabetListe.Next;
+        DataModule2.tblAusgabeZeilen.Next;
+      end;
       Check(DataModule2.tblVorfahren.FindKey([7]));
       DataModule2.tblVorfahren.Edit;
       DataModule2.tblVorfahrenNummer.AsInteger := personen[0];
