@@ -71,7 +71,7 @@ var
 implementation
 
 uses
-  AHNHelpers, AHNAhnenDOSKopie, AHNOSBKopie, AHNGedcomEheKopie,
+  AHNHelpers, AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNOSBKopie, AHNGedcomEheKopie,
   AHNGedcomPhase3EheKopie, AHNGedcomTextRecordKopie,
   AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,
   AHNGedcomSourceTitleRecordKopie, AHNGedcomPlaceRecordKopie,
@@ -3601,67 +3601,7 @@ begin
   { 005AFC04..5AFF3B: Hilfstabelle 'ahntab' lokal anlegen - TTable.Create
     mit AOwner=Self (ecx=[ebp-4], dl=1), danach 43 FieldDefs. }
   local := TTable.Create(Self);                                //005AFC04..13
-  local.TableType := ttParadox;                                //005AFC16..1B
-  { B3.4/M13: das Original legte 'ahntab' ohne DatabaseName an und
-    erreichte den Datenordner nur ueber den Start-CWD-Wechsel. Nach dem
-    Entfernen dieses Wechsels landete die Hilfstabelle im fremden CWD.
-    Die explizite Basis auf gDatenPfad stellt das urspruengliche wirksame
-    Ziel wieder her; die benutzergewaehlte DB-Quelle bleibt Table23. }
-  local.DatabaseName := gDatenPfad;
-  local.TableName := 'ahntab';                                 //005AFC20..28
-  local.FieldDefs.Clear;                                       //005AFC2D..35
-  local.FieldDefs.Add('n', ftAutoInc, 0, True);                //005AFC47
-  local.FieldDefs.Add('num', ftInteger, 0, True);              //005AFC59
-  local.FieldDefs.Add('name', ftString, 30, False);            //005AFC6B
-  local.FieldDefs.Add('vornamen', ftString, 30, False);        //005AFC7D
-  local.FieldDefs.Add('code', ftString, 30, False);            //005AFC8F
-  local.FieldDefs.Add('geschlecht', ftString, 1, False);       //005AFCA1
-  local.FieldDefs.Add('religion', ftString, 2, False);         //005AFCB3
-  local.FieldDefs.Add('beruf', ftString, 30, False);           //005AFCC5
-  local.FieldDefs.Add('Lebensorte', ftString, 80, False);      //005AFCD7
-  local.FieldDefs.Add('gebtag', ftString, 2, False);           //005AFCE9
-  local.FieldDefs.Add('gebmonat', ftString, 2, False);         //005AFCFB
-  local.FieldDefs.Add('gebjahr', ftString, 4, False);          //005AFD0D
-  local.FieldDefs.Add('gebort', ftString, 40, False);          //005AFD1F
-  local.FieldDefs.Add('tauftag', ftString, 10, False);         //005AFD31
-  local.FieldDefs.Add('taufort', ftString, 40, False);         //005AFD43
-  local.FieldDefs.Add('taufpat', ftString, 55, False);         //005AFD55
-  local.FieldDefs.Add('htag1', ftString, 2, False);            //005AFD67
-  local.FieldDefs.Add('hmonat1', ftString, 2, False);          //005AFD79
-  local.FieldDefs.Add('hjahr1', ftString, 4, False);           //005AFD8B
-  local.FieldDefs.Add('hort1', ftString, 40, False);           //005AFD9D
-  local.FieldDefs.Add('trauz1', ftString, 55, False);          //005AFDAF
-  local.FieldDefs.Add('htag2', ftString, 2, False);            //005AFDC1
-  local.FieldDefs.Add('hmonat2', ftString, 2, False);          //005AFDD3
-  local.FieldDefs.Add('hjahr2', ftString, 4, False);           //005AFDE5
-  local.FieldDefs.Add('hort2', ftString, 40, False);           //005AFDF7
-  local.FieldDefs.Add('trauz2', ftString, 55, False);          //005AFE09
-  local.FieldDefs.Add('htag3', ftString, 2, False);            //005AFE1B
-  local.FieldDefs.Add('hmonat3', ftString, 2, False);          //005AFE2D
-  local.FieldDefs.Add('hjahr3', ftString, 4, False);           //005AFE3F
-  local.FieldDefs.Add('hort3', ftString, 40, False);           //005AFE51
-  local.FieldDefs.Add('trauz3', ftString, 55, False);          //005AFE63
-  local.FieldDefs.Add('sttag', ftString, 2, False);            //005AFE75
-  local.FieldDefs.Add('stmonat', ftString, 2, False);          //005AFE87
-  local.FieldDefs.Add('stjahr', ftString, 4, False);           //005AFE99
-  local.FieldDefs.Add('stort', ftString, 40, False);           //005AFEAB
-  local.FieldDefs.Add('stalter', ftString, 3, False);          //005AFEBD
-  local.FieldDefs.Add('todesurs', ftString, 15, False);        //005AFECF
-  local.FieldDefs.Add('begrtag', ftString, 10, False);         //005AFEE1
-  local.FieldDefs.Add('begrort', ftString, 40, False);         //005AFEF3
-  local.FieldDefs.Add('quelle', ftString, 60, False);          //005AFF05
-  local.FieldDefs.Add('sonstiges', ftString, 60, False);       //005AFF17
-  local.FieldDefs.Add('kommentar', ftMemo, 10, False);         //005AFF29
-  local.FieldDefs.Add('tx', ftString, 1, False);               //005AFF3B
-  { 005AFF40..5AFF76: IndexDefs - Primverzeichnis auf 'n', Arbeits-
-    verzeichnis 'ein' auf name;gebjahr;gebmonat;gebtag. }
-  local.IndexDefs.Clear;                                       //005AFF40..4B
-  local.IndexDefs.Add('', 'n', [ixPrimary]);                   //005AFF50..5F
-  local.IndexDefs.Add('ein', 'name;gebjahr;gebmonat;gebtag',
-    [ixCaseInsensitive]);                                      //005AFF64..76
-  local.CreateTable;                                           //005AFF7B..7E
-  local.IndexName := 'ein';                                    //005AFF83..8B
-  local.Open;                                                  //005AFF90..93
+  ErstelleAhnenDOSHilfstabelle(local, gDatenPfad);
   DataModule2.tblImportQuelle.Close;                                   //005AFF98..A5
   DataModule2.tblImportQuelle.DatabaseName :=                          //005AFFAA..005B0002
     Copy(Form1.dlgWert12.FileName, 1, Length(Form1.dlgWert12.FileName) - 9);

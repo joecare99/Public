@@ -14,6 +14,9 @@ const
   IERegisterTrenner = #15;
   IERegisterZusatzTrenner = ', ';
   IERegisterUnbekannt = 'NN';
+  IEAhnenDOSHilfstabelle = 'ahntab';
+  IEAhnenDOSArbeitsindex = 'ein';
+  IEAhnenDOSIndexfelder = 'name;gebjahr;gebmonat;gebtag';
 
 implementation
 

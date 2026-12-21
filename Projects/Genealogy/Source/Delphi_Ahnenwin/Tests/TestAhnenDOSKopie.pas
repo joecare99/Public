@@ -6,7 +6,7 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNAhnenDOSKopie, AHNOSBKopie;
+  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNOSBKopie;
 
 const
   Feldnamen: array[0..40] of string = (
@@ -486,9 +486,6 @@ begin
     Quelle.DatabaseName := Verzeichnis;
     Quelle.TableName := 'ahnen.dbf';
     Quelle.TableType := ttDBase;
-    Ziel.DatabaseName := Verzeichnis;
-    Ziel.TableName := 'ahntest.db';
-    Ziel.TableType := ttParadox;
     Ehe.DatabaseName := Verzeichnis;
     Ehe.TableName := 'ehetest.db';
     Ehe.TableType := ttParadox;
@@ -502,23 +499,21 @@ begin
     Ehe.FieldDefs.Add('Trauz', ftString, 55);
     Ehe.FieldDefs.Add('Verbind', ftString, 30);
     Quelle.FieldDefs.Add('num', ftInteger);
-    Ziel.FieldDefs.Add('num', ftInteger);
     for i := Low(Feldnamen) to High(Feldnamen) do
       if Feldnamen[i] = 'kommentar' then
       begin
         Quelle.FieldDefs.Add(Feldnamen[i], ftMemo, 10);
-        Ziel.FieldDefs.Add(Feldnamen[i], ftMemo, 10);
       end
       else
       begin
         Quelle.FieldDefs.Add(Feldnamen[i], ftString, Feldgroessen[i]);
-        Ziel.FieldDefs.Add(Feldnamen[i], ftString, Feldgroessen[i]);
       end;
     Quelle.CreateTable;
-    Ziel.CreateTable;
+    ErstelleAhnenDOSHilfstabelle(Ziel, Verzeichnis);
+    CheckEquals(43, Ziel.FieldDefs.Count);
+    CheckEquals('ein', Ziel.IndexName);
     Ehe.CreateTable;
     Quelle.Open;
-    Ziel.Open;
     Ehe.Open;
     Quelle.Append;
     Quelle.FieldByName('num').AsInteger := 42;
@@ -581,7 +576,7 @@ begin
     Quelle.Close;
     if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ehetest.db') then
       Ehe.DeleteTable;
-    if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahntest.db') then
+    if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahntab.db') then
       Ziel.DeleteTable;
     if FileExists(IncludeTrailingPathDelimiter(Verzeichnis) + 'ahnen.dbf') then
       Quelle.DeleteTable;
