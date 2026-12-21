@@ -966,7 +966,7 @@ type
     function SucheGedcomQuellentitel(const ATitel: AnsiString;
       out ASatznummer: Integer): Boolean;
     function HatGedcomPersonKommentar: Boolean;
-    procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
+    procedure LeseGedcomPersonKommentar(AZeilen: TStrings);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
       APaare, AKinder: TStrings);
     procedure PositioniereAdressenExport;
@@ -7457,13 +7457,9 @@ begin
   Result := Trim(tblPersonenKommentar.AsString) <> '';
 end;
 
-procedure TDataModule2.LeseGedcomPersonKommentar(AZeilen: TStrings;
-  APerFeldname: Boolean);
+procedure TDataModule2.LeseGedcomPersonKommentar(AZeilen: TStrings);
 begin
-  if APerFeldname then
-    AZeilen.Assign(tblPersonen.FieldByName('kommentar'))
-  else
-    AZeilen.Assign(tblPersonenKommentar);
+  AZeilen.Assign(tblPersonenKommentar);
 end;
 
 procedure TDataModule2.ErstelleGedcomPaare(
@@ -8864,29 +8860,29 @@ procedure TDataModule2.ScannePersonenliste(
 var
   laufNummer, personenAnzahl: Integer;
   text2, text3, text4, text5, text6: string;
-  function OptionenText(const APerson: TDataSet): string;
+  function OptionenText: string;
   begin
     Result := '';
     if ploGeburtsjahr in AOptionen then
-      Result := Result + ' * ' + APerson.FieldByName('Gebjahr').AsString;
+      Result := Result + ' * ' + tblPersonenGebjahr.AsString;
     if ploGeburtsort in AOptionen then
-      Result := Result + ' ' + Trim(APerson.FieldByName('Gebort').AsString);
+      Result := Result + ' ' + Trim(tblPersonenGebort.AsString);
     if ploTaufjahr in AOptionen then
-      Result := Result + ' ~ ' + APerson.FieldByName('Taufjahr').AsString;
+      Result := Result + ' ~ ' + tblPersonenTaufjahr.AsString;
     if ploTaufort in AOptionen then
-      Result := Result + ' ' + APerson.FieldByName('Taufort').AsString;
+      Result := Result + ' ' + tblPersonenTaufort.AsString;
     if ploSterbejahr in AOptionen then
-      Result := Result + ' + ' + APerson.FieldByName('Stjahr').AsString;
+      Result := Result + ' + ' + tblPersonenStjahr.AsString;
     if ploSterbeort in AOptionen then
-      Result := Result + ' ' + APerson.FieldByName('Stort').AsString;
+      Result := Result + ' ' + tblPersonenStort.AsString;
     if ploBestattungsjahr in AOptionen then
-      Result := Result + ' # ' + APerson.FieldByName('Begjahr').AsString;
+      Result := Result + ' # ' + tblPersonenBegjahr.AsString;
     if ploBestattungsort in AOptionen then
-      Result := Result + ' ' + APerson.FieldByName('Begort').AsString;
+      Result := Result + ' ' + tblPersonenBegort.AsString;
     if ploBeruf in AOptionen then
-      Result := Result + ' ' + APerson.FieldByName('Beruf').AsString;
+      Result := Result + ' ' + tblPersonenBeruf.AsString;
     if ploIDNR in AOptionen then
-      Result := Result + ' ' + APerson.FieldByName('IDNR').AsString;
+      Result := Result + ' ' + tblPersonenIDNR.AsString;
   end;
 
   procedure FuegeRasterzeileHinzu(const AName: string; ANummer: Integer);
@@ -8987,7 +8983,7 @@ begin
     begin
       FortschrittAktualisieren;
       try
-        text4 := OptionenText(tblPersonen);
+        text4 := OptionenText;
         if (Trim(tblPersonenName.AsString) <> '') and
            (Trim(tblPersonenName.AsString) <> 'NN') and
            (Trim(tblPersonenName.AsString) <> '?') then
@@ -9013,7 +9009,7 @@ begin
         end;
 
         text5 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
-        text2 := text5 + ' ' + tblPersonenVornamen.AsString + OptionenText(tblPersonen);
+        text2 := text5 + ' ' + tblPersonenVornamen.AsString + OptionenText;
         text3 := IntToStr(tblPersonenNummer.AsInteger);
       except
         { Die Originalschleife ignoriert fehlerhafte Saetze und faehrt fort. }

@@ -63,7 +63,7 @@ uses
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
   AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportDienst, AHNOFBFilterModell;
+  AHNGedcomExportDienst, AHNOFBFilterModell, AHNPersonenlisteVertrag;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -329,6 +329,7 @@ var
   EheAnzahl: Integer;
   OFBFilter: TOFBFilter;
   EhePosition, ElternNummer: Integer;
+  Raster: TPersonenlistenRaster;
 
   procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
   begin
@@ -842,6 +843,26 @@ begin
     TestDaten.tblAusgabeZeilen.Last;
     CheckEquals('ZZ: ZZEheOrt930998',
       Trim(TestDaten.tblAusgabeZeilenZeile.AsString));
+    TestDaten.tblPersonen.IndexName := '';
+    Check(TestDaten.tblPersonen.FindKey([12]));
+    TestDaten.tblPersonen.Edit;
+    TestDaten.tblPersonenName.AsString := 'Mustermann';
+    TestDaten.tblPersonenVornamen.AsString := 'Max';
+    TestDaten.tblPersonenGebjahr.AsString := '1900';
+    TestDaten.tblPersonen.Post;
+    TestDaten.tblAusgabeZeilen.Close;
+    TestDaten.tblAusgabeZeilen.EmptyTable;
+    TestDaten.tblAusgabeZeilen.Open;
+    TestDaten.tblPersonen.IndexName := 'namgeb';
+    TestDaten.ScannePersonenliste(plaMehrfachEintraege,
+      [ploGeburtsjahr], nil, Raster);
+    CheckEquals(2, TestDaten.tblAusgabeZeilen.RecordCount);
+    TestDaten.tblAusgabeZeilen.First;
+    CheckEquals('(11) MUSTERMANN Max * 1900',
+      Trim(TestDaten.tblAusgabeZeilenZeile.AsString));
+    TestDaten.tblAusgabeZeilen.Next;
+    CheckEquals('(12) MUSTERMANN Max * 1900',
+      Trim(TestDaten.tblAusgabeZeilenZeile.AsString));
   finally
     Fortschritt.Free;
     TestDaten.Free;
@@ -1183,12 +1204,12 @@ begin
     Check(DataModule2.HatGedcomPersonKommentar);
     Kommentar := TStringList.Create;
     try
-      DataModule2.LeseGedcomPersonKommentar(Kommentar, True);
+      DataModule2.LeseGedcomPersonKommentar(Kommentar);
       Check(Kommentar.Count >= 2);
       CheckEquals('Erste', Kommentar[Kommentar.Count - 2]);
       CheckEquals('Zweite', Kommentar[Kommentar.Count - 1]);
       KommentarText := Kommentar.Text;
-      DataModule2.LeseGedcomPersonKommentar(Kommentar, False);
+      DataModule2.LeseGedcomPersonKommentar(Kommentar);
       CheckEquals(KommentarText, Kommentar.Text);
     finally
       Kommentar.Free;

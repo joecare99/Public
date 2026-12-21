@@ -2,6 +2,10 @@
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+Die Optionsfelder des Mehrfacheintraege-Scans und der GEDCOM-Personenkommentar
+werden ueber die vorhandenen persistenten Felder derselben Personentabelle
+gelesen; die Auswahl zwischen zwei identischen Kommentarzugriffen ist entfallen.
+
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in
 `TDataModule2`. Als erster Schritt liegt die bisherige Altersberechnung im

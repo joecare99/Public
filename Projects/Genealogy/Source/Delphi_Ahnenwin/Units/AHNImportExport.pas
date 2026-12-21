@@ -1522,7 +1522,7 @@ begin
     begin
       Form1.BearbeitenFrame.memKommentar.Clear;
       DataModule2.LeseGedcomPersonKommentar(
-        Form1.BearbeitenFrame.memKommentar.Lines, True);
+        Form1.BearbeitenFrame.memKommentar.Lines);
       SchreibeGedcomKommentar(gObjReserve3, Form1.BearbeitenFrame.memKommentar.Lines,
         notizMerker, notizIndex, gIntWert35 = 1, True);
     end;
@@ -1918,7 +1918,7 @@ begin
       Form1.BearbeitenFrame.memKommentar.Clear;
       anzahl := 1;
       DataModule2.LeseGedcomPersonKommentar(
-        Form1.BearbeitenFrame.memKommentar.Lines, False);
+        Form1.BearbeitenFrame.memKommentar.Lines);
       SchreibeGedcomKommentar(f, Form1.BearbeitenFrame.memKommentar.Lines,
         notizMerker, anzahl, gIntWert35 = 1, False);
     end;
