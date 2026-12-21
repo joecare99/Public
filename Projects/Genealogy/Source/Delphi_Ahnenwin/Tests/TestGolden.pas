@@ -1795,6 +1795,15 @@ begin
     Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
     verwandtschaftsKette := TVerwandtschaftsKette.Create;
     try
+      DataModule2.LeseVerwandteFuerNichtenNeffen(Basis + 7, Basis + 2,
+        Basis + 3, True, verwandtschaftsKette);
+      CheckEquals(IntToStr(Basis + 4) + '*', verwandtschaftsKette.Wert,
+        'Geschwisterkette schliesst die Startperson aus');
+    finally
+      verwandtschaftsKette.Free;
+    end;
+    verwandtschaftsKette := TVerwandtschaftsKette.Create;
+    try
       DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
         Basis + 4, False, verwandtschaftsKette);
       CheckEquals('', verwandtschaftsKette.Wert,

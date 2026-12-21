@@ -122,6 +122,8 @@ Vettern- und Basenlisten beziehen ihre Cousin-Ketten aus dem Datenmodul;
 das Model bewahrt dabei Nummernformat, Reihenfolge und Deduplizierung.
 Gleiches gilt fuer Neffen und Nichten, einschliesslich der historischen
 Vaterfeld-Bedingung bei der Suche ueber den Mutterindex.
+Die dafuer benoetigten Verwandtenketten werden ebenfalls im Datenmodul
+ermittelt; Unterschiede zwischen Vettern- und Basensuche bleiben erhalten.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

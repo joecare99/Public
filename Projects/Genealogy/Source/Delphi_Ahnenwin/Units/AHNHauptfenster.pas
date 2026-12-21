@@ -2728,14 +2728,12 @@ procedure TForm1.Vettern1Click(Sender: TObject);
 var
   startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
-  suchSchluessel: AnsiString;
   elterngeschwister: TElterngeschwisterModel;
   kette: TVerwandtschaftsKette;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
   buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
   vetternKette: AnsiString;              //[ebp-50] Vettern-Kette (zahl6+'*')
-  partnerNummer2: Integer;              //[ebp-38] Epnum des Partners
   nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Neffen-/Cousinen-Ketten
 begin
   { (0060EF34) Vettern-Auswahl: fuellt StringGrid5 mit den Verwandten
@@ -2919,125 +2917,13 @@ begin
       end;
     end;
   end;
-  //006103B8-0061047C: Vettern-Kette vetternKette aufbauen. Zuerst alle
-  //Saetze mit Vater = vaterNummer (Index 'vat'); die Nummer der
-  //Startperson selbst wird ausgelassen (ohne Pos-Pruefung).
-  DataModule2.tblPersonen6.IndexName := 'vat';        //006103C5
-  DataModule2.tblPersonen6.First;                     //006103D2
-  vetternKette := '';                                //006103DA
-  if vaterNummer > 0 then                           //006103E3
-  begin
-    DataModule2.tblPersonen6.FindKey([vaterNummer]);      //00610400 (ohne Treffertest)
-    while DataModule2.tblPersonen6Vater.AsInteger = vaterNummer do //0061047A
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then
-        vetternKette := vetternKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00610447
-      DataModule2.tblPersonen6.Next;                  //00610454
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                  //00610468
-    end;
-  end;
-  //0061047C-006105DC: die Partner des Vaters aus Table10 ('num')
-  //durchlaufen und deren Kinder (Index 'mut' von Table9) mit
-  //Vater = Epnum zur Vettern-Kette hinzufuegen. Epnum = mutterNummer
-  //wird ausgelassen (die leibliche Mutter). Quirk: Bedingung auf
-  //dem Vater-Feld 878, obwohl Index 'mut' aktiv ist (006105A2).
-  DataModule2.tblEhen2.Open;                     //00610484
-  DataModule2.tblEhen2.IndexName := 'num';       //00610496
-  if DataModule2.tblEhen2.FindKey([vaterNummer]) then //006104B2
-  begin
-    while DataModule2.tblEhen2Nummer.AsInteger = vaterNummer do //006105D6
-    begin
-      if DataModule2.tblEhen2Epnum.AsInteger <> mutterNummer then //006104D4
-      begin
-        DataModule2.tblPersonen6.IndexName := 'mut';  //006104E7
-        DataModule2.tblPersonen6.First;               //006104F4
-        DataModule2.tblPersonen6.FindKey([DataModule2.tblEhen2Epnum.AsInteger]); //0061051A
-        while DataModule2.tblPersonen6Vater.AsInteger =
-              DataModule2.tblEhen2Epnum.AsInteger do        //006105A2
-        begin
-          if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then
-            vetternKette := vetternKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00610561
-          DataModule2.tblPersonen6.Next;              //0061056E
-          if DataModule2.tblPersonen6.Eof then
-            Break;                              //00610582
-        end;
-      end;
-      DataModule2.tblEhen2.Next;                 //006105B0
-      if DataModule2.tblEhen2.Eof then
-        Break;                                  //006105C4
-    end;
-  end;
-  //006105DC-00610939: alle Partner der Startperson aus Table10
-  //('num'). Zu jedem Partner werden dessen Vater- und
-  //Mutter-Vorfahren in vetternKette gesammelt, mit Pos-Duplikatpruefung.
-  DataModule2.tblEhen2.IndexName := 'num';       //006105E9
-  DataModule2.tblEhen2.First;                    //006105F6
-  if DataModule2.tblEhen2.FindKey([startNummer]) then     //00610612
-  begin
-    while DataModule2.tblEhen2Nummer.AsInteger = startNummer do //00610923
-    begin
-      if DataModule2.tblEhen2Epnum.AsInteger > 0 then //00610633
-      begin
-        partnerNummer2 := DataModule2.tblEhen2Epnum.AsInteger; //00610646
-        DataModule2.tblPersonen6.IndexName := '';       //00610653
-        DataModule2.tblPersonen6.First;                 //00610660
-        DataModule2.tblPersonen6.FindKey([partnerNummer2]); //00610686
-        //Vater-Seite des Partners: Index 'vat', Schleife ueber
-        //Vater = Table9Vater(Partner), ohne den Partner selbst.
-        //Zusaetzlich werden Saetze mit Mutter = Startperson
-        //ausgelassen (006106FC - Quirk des Originals).
-        if DataModule2.tblPersonen6Vater.AsInteger > 0 then //0061069A
-        begin
-          zeile := DataModule2.tblPersonen6Vater.AsInteger; //006106AD (EDI)
-          DataModule2.tblPersonen6.IndexName := 'vat';  //006106BC
-          DataModule2.tblPersonen6.First;               //006106C9
-          DataModule2.tblPersonen6.FindKey([zeile]);      //006106E2
-          while DataModule2.tblPersonen6Vater.AsInteger = zeile do //006107AA
-          begin
-            if (DataModule2.tblPersonen6Mutter.AsInteger <> startNummer) and
-               (DataModule2.tblPersonen6Nummer.AsInteger <> partnerNummer2) then //006106FC/0061070E
-            begin
-              suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00610733
-              if Pos(suchSchluessel, vetternKette) = 0 then      //00610741
-                vetternKette := vetternKette + suchSchluessel;        //00610778
-            end;
-            DataModule2.tblPersonen6.Next;              //00610785
-            if DataModule2.tblPersonen6.Eof then
-              Break;                              //00610799
-          end;
-        end;
-        //Mutter-Seite des Partners: erneut Index '' + FindKey,
-        //dann Index 'mut' und Schleife ueber das Mutter-Feld
-        //(006108FF). Der Partner-Ausschluss testet hier das
-        //Vater-Feld 878 (00610863) - weiterer Quirk.
-        DataModule2.tblPersonen6.IndexName := '';       //006107BA
-        DataModule2.tblPersonen6.First;                 //006107C7
-        DataModule2.tblPersonen6.FindKey([partnerNummer2]); //006107ED
-        if DataModule2.tblPersonen6Mutter.AsInteger > 0 then //00610801
-        begin
-          zeile := DataModule2.tblPersonen6Mutter.AsInteger; //00610814
-          DataModule2.tblPersonen6.IndexName := 'mut';  //00610823
-          DataModule2.tblPersonen6.First;               //00610830
-          DataModule2.tblPersonen6.FindKey([zeile]);      //00610849
-          while DataModule2.tblPersonen6Mutter.AsInteger = zeile do //006108FF
-          begin
-            if DataModule2.tblPersonen6Vater.AsInteger <> startNummer then //00610863
-            begin
-              suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00610888
-              if Pos(suchSchluessel, vetternKette) = 0 then      //00610896
-                vetternKette := vetternKette + suchSchluessel;        //006108CD
-            end;
-            DataModule2.tblPersonen6.Next;              //006108DA
-            if DataModule2.tblPersonen6.Eof then
-              Break;                              //006108EE
-          end;
-        end;
-      end;
-      DataModule2.tblEhen2.Next;                  //0061090D
-      if DataModule2.tblEhen2.Eof then
-        Break;                                    //00610921
-    end;
+  kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseVerwandteFuerNichtenNeffen(startNummer, vaterNummer,
+      mutterNummer, True, kette);
+    vetternKette := kette.Wert;
+  finally
+    kette.Free;
   end;
   kette := TVerwandtschaftsKette.Create;
   try
@@ -3813,14 +3699,12 @@ procedure TForm1.Basen1Click(Sender: TObject);
 var
   startNummer, vaterNummer, mutterNummer: Integer;   //[ebp-8]/[-14]/[-1C]
   vaterKette, mutterKette: AnsiString;     //[ebp-3C]/[-40] '*'+zahl6-Ketten
-  suchSchluessel: AnsiString;
   elterngeschwister: TElterngeschwisterModel;
   kette: TVerwandtschaftsKette;
   zeile, ausgabeZeile: Integer;             //EDI / naechste freie Grid-Zeile
   kettenZaehler, kettenIndex, kettenNummer: Integer;  //[ebp-5C]/[-10]/[-64] 7-Zeichen-Ketten
   buchMarke: TBookmark;                   //[ebp-24] vtbl+150 / +1A0 (Unit3-Konvention)
   onkelKette: AnsiString;               //[ebp-50] Onkel-Kette (zahl6+'*')
-  partnerNummer2: Integer;              //[ebp-38] Epnum des Partners
   nichtenKette, cousinenKette: AnsiString;      //[ebp-54]/[-58] Nichten-/Cousinen-Ketten
 begin
   { (0061182C) Basen-Auswahl: fuellt StringGrid5 mit den Eltern der
@@ -3961,119 +3845,13 @@ begin
       end;
     end;
   end;
-  //0061295D-00612D74: Onkel-Kette onkelKette aufbauen. Zuerst alle
-  //Saetze mit Vater = vaterNummer (Index 'vat'); die Nummer der
-  //Startperson selbst wird ausgelassen.
-  DataModule2.tblPersonen6.IndexName := 'vat';         //00612CBD
-  DataModule2.tblPersonen6.First;                      //00612CCA
-  onkelKette := '';                                  //00612CD2
-  if vaterNummer > 0 then
-  begin
-    DataModule2.tblPersonen6.FindKey([vaterNummer]);       //00612CF8 (ohne Treffertest)
-    while DataModule2.tblPersonen6Vater.AsInteger = vaterNummer do //00612D62
-    begin
-      if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then
-        onkelKette := onkelKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00612D3F
-      DataModule2.tblPersonen6.Next;                   //00612D4C
-      if DataModule2.tblPersonen6.Eof then
-        Break;                                   //00612D60
-    end;
-  end;
-  //00612D74-00612ED4: die Partner des Vaters aus Table10 ('num')
-  //durchlaufen und deren Kinder (Index 'mut' von Table9) mit
-  //Vater = Epnum zur Onkel-Kette hinzufuegen. Epnum = mutterNummer
-  //wird ausgelassen (die leibliche Mutter).
-  DataModule2.tblEhen2.Open;                      //00612D37
-  DataModule2.tblEhen2.IndexName := 'num';        //00612D8E
-  if DataModule2.tblEhen2.FindKey([vaterNummer]) then //00612DAA
-  begin
-    while DataModule2.tblEhen2Nummer.AsInteger = vaterNummer do //00612EBE
-    begin
-      if DataModule2.tblEhen2Epnum.AsInteger <> mutterNummer then //00612DCC
-      begin
-        DataModule2.tblPersonen6.IndexName := 'mut';    //00612DDF
-        DataModule2.tblPersonen6.First;                 //00612DEC
-        DataModule2.tblPersonen6.FindKey([DataModule2.tblEhen2Epnum.AsInteger]); //00612E12
-        while DataModule2.tblPersonen6Vater.AsInteger =
-              DataModule2.tblEhen2Epnum.AsInteger do          //00612E7C
-        begin
-          if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then
-            onkelKette := onkelKette + zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00612E59
-          DataModule2.tblPersonen6.Next;                //00612E66
-          if DataModule2.tblPersonen6.Eof then
-            Break;                                //00612E7A
-        end;
-      end;
-      DataModule2.tblEhen2.Next;                  //00612EA8
-      if DataModule2.tblEhen2.Eof then
-        Break;                                    //00612EBC
-    end;
-  end;
-  //00612ED4-0061320D: alle Partner der Startperson aus Table10
-  //('num'). Zu jedem Partner werden dessen Vater- und
-  //Mutter-Vorfahren in onkelKette gesammelt, mit Pos-Duplikatpruefung.
-  DataModule2.tblEhen2.IndexName := 'num';        //00612EE1
-  DataModule2.tblEhen2.First;                     //00612EEE
-  if DataModule2.tblEhen2.FindKey([startNummer]) then      //00612F0A
-  begin
-    while DataModule2.tblEhen2Nummer.AsInteger = startNummer do //006131F7
-    begin
-      if DataModule2.tblEhen2Epnum.AsInteger > 0 then //00612F2B
-      begin
-        partnerNummer2 := DataModule2.tblEhen2Epnum.AsInteger; //00612F3E
-        DataModule2.tblPersonen6.IndexName := '';        //00612F4B
-        DataModule2.tblPersonen6.First;                  //00612F58
-        DataModule2.tblPersonen6.FindKey([partnerNummer2]);  //00612F7E
-        //Vater-Seite des Partners: Index 'vat', Schleife ueber
-        //Vater = Table9Vater(Partner), ohne den Partner selbst.
-        if DataModule2.tblPersonen6Vater.AsInteger > 0 then //00612F92
-        begin
-          zeile := DataModule2.tblPersonen6Vater.AsInteger; //00612FA5 (EDI)
-          DataModule2.tblPersonen6.IndexName := 'vat';   //00612FB4
-          DataModule2.tblPersonen6.First;                //00612FC1
-          DataModule2.tblPersonen6.FindKey([zeile]);       //00612FDA
-          while DataModule2.tblPersonen6Vater.AsInteger = zeile do //00613081
-          begin
-            if DataModule2.tblPersonen6Nummer.AsInteger <> partnerNummer2 then //00612FF4
-            begin
-              suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00613019
-              if Pos(suchSchluessel, onkelKette) = 0 then         //00613027
-                onkelKette := onkelKette + suchSchluessel;            //0061305E
-            end;
-            DataModule2.tblPersonen6.Next;               //0061306B
-            if DataModule2.tblPersonen6.Eof then
-              Break;                                //0061307F
-          end;
-        end;
-        //Mutter-Seite des Partners: Index 'mut', aber die
-        //Schleifenbedingung vergleicht weiterhin das Vater-Feld
-        //(878) mit der gemerkten Mutter (EDI) - Quirk des
-        //Originals (006131C4). Auch der Partner-Ausschluss fehlt
-        //hier (nur die Pos-Pruefung).
-        DataModule2.tblPersonen6.IndexName := '';        //006130A0
-        DataModule2.tblPersonen6.First;                  //006130AD
-        DataModule2.tblPersonen6.FindKey([partnerNummer2]);  //006130D3
-        if DataModule2.tblPersonen6Mutter.AsInteger > 0 then //006130E7
-        begin
-          zeile := DataModule2.tblPersonen6Mutter.AsInteger; //006130FA
-          DataModule2.tblPersonen6.IndexName := 'mut';   //00613109
-          DataModule2.tblPersonen6.First;                //00613116
-          DataModule2.tblPersonen6.FindKey([zeile]);       //0061312F
-          while DataModule2.tblPersonen6Vater.AsInteger = zeile do //006131C4
-          begin
-            suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //0061315C
-            if Pos(suchSchluessel, onkelKette) = 0 then           //0061316A
-              onkelKette := onkelKette + suchSchluessel;              //006131A1
-            DataModule2.tblPersonen6.Next;               //006131AE
-            if DataModule2.tblPersonen6.Eof then
-              Break;                                //006131C2
-          end;
-        end;
-      end;
-      DataModule2.tblEhen2.Next;                   //006131D9
-      if DataModule2.tblEhen2.Eof then
-        Break;                                     //006131F5
-    end;
+  kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseVerwandteFuerNichtenNeffen(startNummer, vaterNummer,
+      mutterNummer, False, kette);
+    onkelKette := kette.Wert;
+  finally
+    kette.Free;
   end;
   kette := TVerwandtschaftsKette.Create;
   try

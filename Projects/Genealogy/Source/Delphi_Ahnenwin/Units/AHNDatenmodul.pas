@@ -944,6 +944,8 @@ type
       ASammlung: TVerwandtschaftsKette);
     procedure LeseNichtenNeffen(const AVerwandte: string; AStartnummer: Integer;
       ANurMaennlich: Boolean; ASammlung: TVerwandtschaftsKette);
+    procedure LeseVerwandteFuerNichtenNeffen(AStartnummer, AVater, AMutter: Integer;
+      AMaennlicheListe: Boolean; ASammlung: TVerwandtschaftsKette);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
@@ -2277,6 +2279,97 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.LeseVerwandteFuerNichtenNeffen(AStartnummer, AVater,
+  AMutter: Integer; AMaennlicheListe: Boolean; ASammlung: TVerwandtschaftsKette);
+var
+  Partner, Elternteil: Integer;
+begin
+  tblPersonen6.IndexName := 'vat';
+  tblPersonen6.First;
+  if AVater > 0 then
+  begin
+    tblPersonen6.FindKey([AVater]);
+    while tblPersonen6Vater.AsInteger = AVater do
+    begin
+      if tblPersonen6Nummer.AsInteger <> AStartnummer then
+        ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, False);
+      tblPersonen6.Next;
+      if tblPersonen6.Eof then Break;
+    end;
+  end;
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
+  if tblEhen2.FindKey([AVater]) then
+    while tblEhen2Nummer.AsInteger = AVater do
+    begin
+      if tblEhen2Epnum.AsInteger <> AMutter then
+      begin
+        tblPersonen6.IndexName := 'mut';
+        tblPersonen6.First;
+        tblPersonen6.FindKey([tblEhen2Epnum.AsInteger]);
+        while tblPersonen6Vater.AsInteger = tblEhen2Epnum.AsInteger do
+        begin
+          if tblPersonen6Nummer.AsInteger <> AStartnummer then
+            ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, False);
+          tblPersonen6.Next;
+          if tblPersonen6.Eof then Break;
+        end;
+      end;
+      tblEhen2.Next;
+      if tblEhen2.Eof then Break;
+    end;
+  tblEhen2.IndexName := 'num';
+  tblEhen2.First;
+  if tblEhen2.FindKey([AStartnummer]) then
+    while tblEhen2Nummer.AsInteger = AStartnummer do
+    begin
+      if tblEhen2Epnum.AsInteger > 0 then
+      begin
+        Partner := tblEhen2Epnum.AsInteger;
+        tblPersonen6.IndexName := '';
+        tblPersonen6.First;
+        tblPersonen6.FindKey([Partner]);
+        if tblPersonen6Vater.AsInteger > 0 then
+        begin
+          Elternteil := tblPersonen6Vater.AsInteger;
+          tblPersonen6.IndexName := 'vat';
+          tblPersonen6.First;
+          tblPersonen6.FindKey([Elternteil]);
+          while tblPersonen6Vater.AsInteger = Elternteil do
+          begin
+            if (not AMaennlicheListe or
+                (tblPersonen6Mutter.AsInteger <> AStartnummer)) and
+               (tblPersonen6Nummer.AsInteger <> Partner) then
+              ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+            tblPersonen6.Next;
+            if tblPersonen6.Eof then Break;
+          end;
+        end;
+        tblPersonen6.IndexName := '';
+        tblPersonen6.First;
+        tblPersonen6.FindKey([Partner]);
+        if tblPersonen6Mutter.AsInteger > 0 then
+        begin
+          Elternteil := tblPersonen6Mutter.AsInteger;
+          tblPersonen6.IndexName := 'mut';
+          tblPersonen6.First;
+          tblPersonen6.FindKey([Elternteil]);
+          while (AMaennlicheListe and (tblPersonen6Mutter.AsInteger = Elternteil)) or
+                (not AMaennlicheListe and (tblPersonen6Vater.AsInteger = Elternteil)) do
+          begin
+            if not AMaennlicheListe or
+               (tblPersonen6Vater.AsInteger <> AStartnummer) then
+              ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+            tblPersonen6.Next;
+            if tblPersonen6.Eof then Break;
+          end;
+        end;
+      end;
+      tblEhen2.Next;
+      if tblEhen2.Eof then Break;
+    end;
 end;
 
 procedure TDataModule2.LeseNichtenNeffen(const AVerwandte: string;
