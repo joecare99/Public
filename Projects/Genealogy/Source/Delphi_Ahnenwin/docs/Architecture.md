@@ -2086,3 +2086,5 @@ vorhandenen Formathelfer statt formularlokaler Weiterleitungen.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.
+Auch die zwei Kopierphasen des AHNEN-DOS-Imports liegen im Kopierdienst;
+Fortschritt und Kommentarmeldungen werden als Callbacks an die UI gegeben.

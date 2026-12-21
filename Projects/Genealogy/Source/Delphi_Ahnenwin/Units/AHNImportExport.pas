@@ -22,7 +22,7 @@ type
   TForm3 = class(TForm)
   private
     procedure ZeigeAhnenDOSKommentar(const AText: AnsiString);
-    procedure ZeigeOSBFortschritt(AZaehler, AMaxNummer: Integer);
+    procedure ZeigeImportFortschritt(AZaehler, AMaxNummer: Integer);
     procedure ImportiereGedcomZweistufig;
   published
     lblNameOder: TLabel; //2F0
@@ -3521,7 +3521,7 @@ begin
   end;
 end;
 
-procedure TForm3.ZeigeOSBFortschritt(AZaehler, AMaxNummer: Integer);
+procedure TForm3.ZeigeImportFortschritt(AZaehler, AMaxNummer: Integer);
 begin
   Form1.BearbeitenFrame.SetzeFortschrittswert(
     IntToStr(Round(AZaehler / AMaxNummer * 100)) + ' %');
@@ -3558,7 +3558,7 @@ begin
   Form1.BearbeitenFrame.ZeigeOSBLeseFortschritt;                   //005B243E..24A6
   KopiereOSBImport(DataModule2.tblImportQuelle, DataModule2.tblPersonen,
     DataModule2.tblEhen, Form1.BearbeitenFrame.memKommentar.Lines,
-    gIntWert119, maxNummer, ZeigeOSBFortschritt);
+    gIntWert119, maxNummer, ZeigeImportFortschritt);
   DataModule2.tblImportQuelle.Close;                                  //005B366B
   Form1.listen_akt;                                           //005B367D
   Form1.BearbeitenFrame.lblWert18.Hide;                                         //005B3689
@@ -3579,7 +3579,7 @@ end;
 
 procedure TForm3.ahndosein;
 var
-  i, zaehler, maxNummer: Integer;
+  maxNummer: Integer;
   local: TTable;
 begin
   { Imports the AHNEN-DOS export ahnen.dbf (directory taken from
@@ -3670,11 +3670,7 @@ begin
   DataModule2.tblImportQuelle.First;                                   //005B0030..3D
   { 005B0047..5B0B6F: 42 Felder je Datensatz von Table23 in die
     Hilfstabelle, davon 19 mit DOS-zu-ANSI-Umwandlung. }
-  while not DataModule2.tblImportQuelle.Eof do                         //005B0042..B6F
-  begin
-    KopiereAhnenDOSDatensatz(DataModule2.tblImportQuelle, local);
-    DataModule2.tblImportQuelle.Next;                                  //005B0B5D..6A
-  end;
+  KopiereAhnenDOSQuelle(DataModule2.tblImportQuelle, local);
   if DataModule2.tblPersonen.RecordCount > 0 then                   //005B0B89..9D
   begin
     DataModule2.tblPersonen.IndexName := '';                        //005B0B9F..AB
@@ -3683,25 +3679,15 @@ begin
   end;
   local.First;                                                 //005B0BD9..DC
   maxNummer := local.RecordCount;                                 //005B0BE1..EC
-  zaehler := 0;                                                    //005B0BEF..F1
   Form1.BearbeitenFrame.SetzeAhnenDOSStartanzeige;              //005B0BF4..C41
   Form1.lab18ein;                                              //005B0C46..4D
   { 005B0C57..5B1D70: Schleife ueber die Hilfstabelle - eine Person nach
     Table1, Indizes aus Geb- oder Taufdatum, Kommentar aus dem Memo-
     Feld und den Orten sonstiges/quelle, danach bis zu 3 Ehen nach
     Table5. }
-  while not local.Eof do                                       //005B0C52..D66
-  begin
-    Form1.BearbeitenFrame.SetzeFortschrittswert(
-      IntToStr(Round(zaehler / maxNummer * 100)) + ' %');        //005B0C57..CAC
-    KopiereAhnenDOSPerson(local, DataModule2.tblPersonen,
-      Form1.BearbeitenFrame.memKommentar.Lines, gIntWert119,
-      ZeigeAhnenDOSKommentar);
-    for i := 1 to 3 do                                         //005B1A28..1D55
-      KopiereAhnenDOSEhe(local, DataModule2.tblEhen, i, gIntWert119);
-    Inc(zaehler);                                                  //005B1D5B
-    local.Next;                                                //005B1D5E..D61
-  end;
+  KopiereAhnenDOSImport(local, DataModule2.tblPersonen,
+    DataModule2.tblEhen, Form1.BearbeitenFrame.memKommentar.Lines,
+    gIntWert119, maxNummer, ZeigeImportFortschritt, ZeigeAhnenDOSKommentar);
   local.Close;                                                 //005B1D76..D79
   local.Free;                                                  //005B1D7E..D81
   Form1.listen_akt;                                            //005B1D86..D8D

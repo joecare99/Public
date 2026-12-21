@@ -35,6 +35,7 @@ type
   end;
 
   TOnAhnenDOSPersonKommentar = procedure(const AText: AnsiString) of object;
+  TAhnenDOSImportFortschritt = procedure(AZaehler, AMaxNummer: Integer) of object;
 
 procedure LeseAhnenDOSDatensatz(AQuelle: TDataSet;
   out ADatensatz: TAhnenDOSDatensatz);
@@ -55,10 +56,44 @@ function LeseAhnenDOSEhe(AQuelle: TDataSet; AIndex: Integer;
 procedure VerarbeiteAhnenDOSEhe(var AEhe: TAhnenDOSEhe; AOffset: Integer);
 procedure SchreibeAhnenDOSEhe(AZiel: TDataSet; const AEhe: TAhnenDOSEhe);
 procedure KopiereAhnenDOSEhe(AQuelle, AZiel: TDataSet; AIndex, AOffset: Integer);
+procedure KopiereAhnenDOSQuelle(AQuelle, AZiel: TDataSet);
+procedure KopiereAhnenDOSImport(AQuelle, APersonen, AEhen: TDataSet;
+  AKommentar: TStrings; AOffset, AMaxNummer: Integer;
+  AFortschritt: TAhnenDOSImportFortschritt;
+  AOnKommentar: TOnAhnenDOSPersonKommentar);
 
 implementation
 
 uses Windows, SysUtils, AHNOSBKopie;
+
+procedure KopiereAhnenDOSQuelle(AQuelle, AZiel: TDataSet);
+begin
+  while not AQuelle.Eof do
+  begin
+    KopiereAhnenDOSDatensatz(AQuelle, AZiel);
+    AQuelle.Next;
+  end;
+end;
+
+procedure KopiereAhnenDOSImport(AQuelle, APersonen, AEhen: TDataSet;
+  AKommentar: TStrings; AOffset, AMaxNummer: Integer;
+  AFortschritt: TAhnenDOSImportFortschritt;
+  AOnKommentar: TOnAhnenDOSPersonKommentar);
+var
+  I, Zaehler: Integer;
+begin
+  Zaehler := 0;
+  while not AQuelle.Eof do
+  begin
+    if Assigned(AFortschritt) then
+      AFortschritt(Zaehler, AMaxNummer);
+    KopiereAhnenDOSPerson(AQuelle, APersonen, AKommentar, AOffset, AOnKommentar);
+    for I := 1 to 3 do
+      KopiereAhnenDOSEhe(AQuelle, AEhen, I, AOffset);
+    Inc(Zaehler);
+    AQuelle.Next;
+  end;
+end;
 
 const
   Feldnamen: array[TAhnenDOSFeld] of string = (
