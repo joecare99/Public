@@ -2115,6 +2115,8 @@ Datenmodul gesetzt; die gelbe Kennzeichnung bleibt in der Oberflaeche.
 Die Absenderausgabe beider GEDCOM-Exportvarianten liegt im gemeinsamen
 `AHNGedcomExportSchreiber`. Das Formular liest die Eingabefelder;
 Format-Tags und die getrennten ANSI-/UTF-8-Ausgaben bleiben unveraendert.
+Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
+in der jeweils aktiven Indexreihenfolge.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.

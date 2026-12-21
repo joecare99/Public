@@ -2061,13 +2061,7 @@ begin
   st2 := '';
   st3 := '';
   DataModule2.tblGedcomQuellen.IndexName := 'qu';                     {005B52AB}
-  DataModule2.tblVorfahren.First;                                 {005B52B8}
-  while not DataModule2.tblVorfahren.Eof do                       {005B5308 Rückkante}
-  begin
-    u := Zahl6(DataModule2.tblVorfahrenNummer.AsInteger);    {005B52D1}
-    gStrTextWert37 := gStrTextWert37 + u + '*';                {005B52BD CatN3}
-    DataModule2.tblVorfahren.Next;                                {005B52F2}
-  end;
+  gStrTextWert37 := DataModule2.LeseGedcomVorfahrenAuswahl;
   st4 := Form1.dlgWert1.FileName;                         {005B5323 GetFileName +3FC}
   System.Assign(gObjReserve3, st4);                         {005B5336 Assign Dateivariable}
   Form1.dlgWert1.DefaultExt := 'ged';                       {005B534B..5350 +74 @LStrAsg}

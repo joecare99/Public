@@ -640,6 +640,17 @@ begin
     Vorfahre2Angelegt := True;
     DataModule2.tblVorfahren.Filter := 'Nummer >= 930991 and Nummer <= 930992';
     DataModule2.tblVorfahren.Filtered := True;
+    DataModule2.tblVorfahren.IndexName := 'lfn';
+    CheckEquals('930991*930992*', string(DataModule2.LeseGedcomVorfahrenAuswahl));
+    Check(DataModule2.tblVorfahren.Eof);
+    CheckEquals('lfn', DataModule2.tblVorfahren.IndexName);
+    DataModule2.tblVorfahren.Filtered := False;
+    DataModule2.tblVorfahren.Filter := 'Nummer < 0';
+    DataModule2.tblVorfahren.Filtered := True;
+    CheckEquals('', string(DataModule2.LeseGedcomVorfahrenAuswahl));
+    DataModule2.tblVorfahren.Filtered := False;
+    DataModule2.tblVorfahren.Filter := 'Nummer >= 930991 and Nummer <= 930992';
+    DataModule2.tblVorfahren.Filtered := True;
     DataModule2.tblPersonen.FindKey([Vater]);
     gStrTextWert37 := '930991*930992*';
     gStrSortierListe3 := TStringList.Create;
