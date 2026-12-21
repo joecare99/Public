@@ -834,6 +834,7 @@ type
     procedure SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
       AKind: Integer);
     procedure BeginneSuchtrefferAlsEltern;
+    procedure EntferneBiologischeEltern(AKind: Integer);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3450,6 +3451,28 @@ begin
     tblPersonenVater.AsInteger := tblPersonen6Nummer.AsInteger;
   if Geschlecht = 'W' then
     tblPersonenMutter.AsInteger := tblPersonen6Nummer.AsInteger;
+end;
+
+procedure TDataModule2.EntferneBiologischeEltern(AKind: Integer);
+var
+  Personen: TTable;
+begin
+  Personen := TTable.Create(nil);
+  try
+    Personen.DatabaseName := tblPersonen.DatabaseName;
+    Personen.TableName := tblPersonen.TableName;
+    Personen.Open;
+    if Personen.FindKey([AKind]) then
+    begin
+      Personen.Edit;
+      Personen.FieldByName('Vater').AsInteger := 0;
+      Personen.FieldByName('Mutter').AsInteger := 0;
+      Personen.Post;
+    end;
+  finally
+    Personen.Free;
+  end;
+  if tblPersonen4.Active then tblPersonen4.Refresh;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

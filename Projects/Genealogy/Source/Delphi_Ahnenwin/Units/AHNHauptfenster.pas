@@ -3690,7 +3690,6 @@ end;
 procedure TForm1.Kinderentfernen1Click(Sender: TObject);
 var
   kindNummer: Integer;
-  Personen: TTable;
 begin
   { The child that is marked in the list is not a child of the person
     any more: its father and its mother are set to zero. }
@@ -3702,22 +3701,7 @@ begin
                 BearbeitenFrame.grdKinder.Cells[2, BearbeitenFrame.grdKinder.Row],
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
-    Personen := TTable.Create(nil);
-    try
-      Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
-      Personen.TableName := DataModule2.tblPersonen.TableName;
-      Personen.Open;
-      if Personen.FindKey([kindNummer]) then
-      begin
-        Personen.Edit;
-        Personen.FieldByName('Vater').AsInteger := 0;
-        Personen.FieldByName('Mutter').AsInteger := 0;
-        Personen.Post;
-      end;
-    finally
-      Personen.Free;
-    end;
-    if DataModule2.tblPersonen4.Active then DataModule2.tblPersonen4.Refresh;
+    DataModule2.EntferneBiologischeEltern(kindNummer);
   end;
   anzeigen;
 end;

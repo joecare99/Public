@@ -1544,6 +1544,20 @@ begin
       'Person nach Namen- und Ortspruefung');
     CheckEquals('NachTest1', DataModule2.tblPersonenName.AsString,
       'Personenname nach Namen- und Ortspruefung');
+    try
+      DataModule2.EntferneBiologischeEltern(Basis + 999);
+      DataModule2.EntferneBiologischeEltern(Basis + 7);
+      DataModule2.tblPersonen7.Refresh;
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 7]), 'Kind nach Entfernen');
+      CheckEquals(0, DataModule2.tblPersonen7Vater.AsInteger);
+      CheckEquals(0, DataModule2.tblPersonen7Mutter.AsInteger);
+    finally
+      DataModule2.tblPersonen7.FindKey([Basis + 7]);
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vater.AsInteger := Basis + 2;
+      DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+      DataModule2.tblPersonen7.Post;
+    end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
     try
