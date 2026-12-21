@@ -81,7 +81,7 @@ uses
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinienVM, AHNAdressenExport,
-  AHNImportExportFormatStrings;
+  AHNImportExportFormatStrings, AHNGedcomExportSchreiber;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -106,6 +106,19 @@ begin
     MitAenderung := Form24.chkLetzteAenderung.Checked;
   end;
   Result := PersonenfelderFuerAusgabe(AKommentar, MitUID, MitAenderung);
+end;
+
+procedure SchreibeGedcomFormAbsender(var ADatei: TextFile);
+var
+  Absender: TGedcomAbsender;
+begin
+  Absender.Name := Form27.edtName.Text;
+  Absender.Vorname := Form27.edtVorname.Text;
+  Absender.PLZ := Form27.edtWert3.Text;
+  Absender.Ort := Form27.edtWert5.Text;
+  Absender.Telefon := Form27.edtWert4.Text;
+  Absender.Email := Form27.edtWert6.Text;
+  SchreibeGedcomAbsender(ADatei, Absender, gIntWert35 = 1);
 end;
 
 { Local helpers of the original, unit level (not members of TForm3). }
@@ -2106,63 +2119,7 @@ begin
   WriteLn(gObjReserve3, '2 FORM LINEAGE-LINKED');           {005B56A3}
   WriteLn(gObjReserve3, '1 PLAC');                          {005B56BC}
   WriteLn(gObjReserve3, '2 FORM place, county, state, country'); {005B56D5}
-  if gIntWert35 = 1 then                                  {005B56EE}
-  begin
-    WriteLn(gObjReserve3, '1 LANG German');                 {005B56FB}
-    if Trim(Form27.edtName.Text) = '' then                     {005B5714..0734}
-      { kein Adressblock, nur "0 @S0@ SUBM" + "1 NAME UNKNOWN" }
-    begin
-      WriteLn(gObjReserve3, AnsiToUtf8('0 @S0@ SUBM'));     {005B5A9A 5B5754}
-      WriteLn(gObjReserve3, '1 NAME UNKNOWN');              {005B5AB3}
-    end
-    else
-    begin
-      WriteLn(gObjReserve3, AnsiToUtf8('0 @S0@ SUBM'));     {005B5744}
-      WriteLn(gObjReserve3, '1 ADDR');                      {005B5768}
-      WriteLn(gObjReserve3, '2 ADR1 ' +                     {005B57BB CatN3}
-        AnsiToUtf8(Form27.edtName.Text));
-      if Trim(Form27.edtVorname.Text) <> '' then                  {005B57E0..080A}
-        WriteLn(gObjReserve3, '2 ADR2 ' +                   {005B5841 cat}
-          AnsiToUtf8(Form27.edtVorname.Text));
-      if Trim(Form27.edtWert3.Text) <> '' then                  {005B586B..895 vtbl+30C}
-        WriteLn(gObjReserve3, '1 POST ' +                   {005B58CC cat}
-          AnsiToUtf8(Form27.edtWert3.Text));
-      if Trim(Form27.edtWert5.Text) <> '' then                  {005B58F6..920 vtbl+340 City}
-        WriteLn(gObjReserve3, '1 CITY ' +                   {005B5957 cat}
-          AnsiToUtf8(Form27.edtWert5.Text));
-      if Trim(Form27.edtWert4.Text) <> '' then                  {005B5981..9AB vtbl+310 Phon}
-        WriteLn(gObjReserve3, '1 PHON ' +                   {005B59E7 cat}
-          AnsiToUtf8(Form27.edtWert4.Text));
-      if Trim(Form27.edtWert6.Text) <> '' then                  {005B5A0C..A36 vtbl+348 Email}
-        WriteLn(gObjReserve3, '1 EMAIL ' +                  {005B5A71 cat}
-          AnsiToUtf8(Form27.edtWert6.Text));
-    end;
-  end
-  else
-  begin
-    WriteLn(gObjReserve3, '1 LANG German');                 {005B5AD1}
-    if Trim(Form27.edtName.Text) <> '' then                    {005B5AEA..B1A vtbl+304}
-    begin
-      WriteLn(gObjReserve3, '0 @S0@ SUBM');                 {005B5B20}
-      WriteLn(gObjReserve3, '1 ADDR');                      {005B5B39}
-      WriteLn(gObjReserve3, '2 ADR1 ' + Form27.edtName.Text); {005B5B76 cat}
-      if Trim(Form27.edtVorname.Text) <> '' then                  {005B5BA0..5BCA}
-        WriteLn(gObjReserve3, '2 ADR2 ' + Form27.edtVorname.Text); {005B5BF0 cat}
-      if Trim(Form27.edtWert3.Text) <> '' then                  {005B5C2C..5C44}
-        WriteLn(gObjReserve3, '1 POST ' + Form27.edtWert3.Text); {005B5C6A cat}
-      if Trim(Form27.edtWert5.Text) <> '' then                  {005B5C8E..5CCE Edit5=340}
-        WriteLn(gObjReserve3, '1 CITY ' + Form27.edtWert5.Text); {005B5CE4 cat 1 CITY ' + Edit5 (005B5CCD GetText)}
-      if Trim(Form27.edtWert4.Text) <> '' then                  {005B5D08..5D38 Edit4=310}
-        WriteLn(gObjReserve3, '1 PHON ' + Form27.edtWert4.Text); {005B5D5E cat}
-      if Trim(Form27.edtWert6.Text) <> '' then                  {005B5D82..5DB2 Edit6=348, leer -> jmp 005B5E30}
-        WriteLn(gObjReserve3, '1 EMAIL ' + Form27.edtWert6.Text); {005B5DD8 cat, dann jmp 005B5E30}
-    end
-    else                                                     {005B5DFE}
-    begin
-      WriteLn(gObjReserve3, '0 @S0@ SUBM');                 {005B5DFE}
-      WriteLn(gObjReserve3, '1 NAME UNKNOWN');              {005B5E17}
-    end;
-  end;
+  SchreibeGedcomFormAbsender(gObjReserve3);
   Form27.Visible := False;                                   {005B5E39 TCustomForm.SetVisible(False)}
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt('0 %'); {005B5E4D-005B5EB3}
   gNumWert3 := DataModule2.tblVorfahren.RecordCount;          {005B5EC2 vtbl+14C}
@@ -3756,89 +3713,7 @@ begin
   WriteLn(f, '2 FORM LINEAGE-LINKED');                     //005A8135
   WriteLn(f, '1 PLAC');                                    //005A814B
   WriteLn(f, '2 FORM place, county, state, country');      //005A8161
-  { SUBM-Block: Adressdaten aus den Form27-Edits, im UTF-8-Zweig konvertiert }
-  if gIntWert35 = 1 then                                 //005A8177..817E jne->8556
-  begin
-    WriteLn(f, '1 LANG German');                           //005A8184
-    if Trim(Form27.edtName.Text) <> '' then                  //005A819A..81CA jbe->8514
-    begin
-      WriteLn(f, AnsiToUtf8('0 @S0@ SUBM'));               //005A81D0..81E0
-      WriteLn(f, '1 ADDR');                                //005A81F7
-      zeile := '2 ADR1 ' + AnsiToUtf8(Form27.edtName.Text);      //005A820D..8236 CatN3
-      WriteLn(f, zeile);                                       //005A824C
-      if Trim(Form27.edtVorname.Text) <> '' then                //005A8263..8293 jbe->82EB
-      begin
-        zeile := '2 ADR2 ' + AnsiToUtf8(Form27.edtVorname.Text);    //005A8295..82BE CatN3
-        WriteLn(f, zeile);                                     //005A82D4
-      end;
-      if Trim(Form27.edtWert3.Text) <> '' then                //005A82EB..831B jbe->8373
-      begin
-        zeile := '1 POST ' + AnsiToUtf8(Form27.edtWert3.Text);    //005A831D..8346 CatN3
-        WriteLn(f, zeile);                                     //005A835C
-      end;
-      if Trim(Form27.edtWert5.Text) <> '' then                //005A8373..83A3 jbe->83FB
-      begin
-        zeile := '1 CITY ' + AnsiToUtf8(Form27.edtWert5.Text);    //005A83A5..83CE CatN3
-        WriteLn(f, zeile);                                     //005A83E4
-      end;
-      if Trim(Form27.edtWert4.Text) <> '' then                //005A83FB..842B jbe->8483
-      begin
-        zeile := '1 PHON ' + AnsiToUtf8(Form27.edtWert4.Text);    //005A842D..8456 CatN3
-        WriteLn(f, zeile);                                     //005A846C
-      end;
-      if Trim(Form27.edtWert6.Text) <> '' then                //005A8483..84B3 jbe->8894
-      begin
-        zeile := '1 EMAIL ' + AnsiToUtf8(Form27.edtWert6.Text);   //005A84B9..84E2 CatN3
-        WriteLn(f, zeile);                                     //005A84F8
-      end;
-    end
-    else
-    begin
-      WriteLn(f, AnsiToUtf8('0 @S0@ SUBM'));               //005A8514..8524
-      WriteLn(f, '1 NAME UNKNOWN');                        //005A853B
-    end;
-  end
-  else
-  begin
-    WriteLn(f, '1 LANG German');                           //005A8556
-    if Trim(Form27.edtName.Text) <> '' then                  //005A856C..859C jbe->8868
-    begin
-      WriteLn(f, '0 @S0@ SUBM');                           //005A85A2
-      WriteLn(f, '1 ADDR');                                //005A85B8
-      zeile := '2 ADR1 ' + Form27.edtName.Text;                  //005A85CE..85E6 CatN2
-      WriteLn(f, zeile);                                       //005A85FC
-      if Trim(Form27.edtVorname.Text) <> '' then                //005A8613..8643 jbe->868A
-      begin
-        zeile := '2 ADR2 ' + Form27.edtVorname.Text;                //005A8645..865D CatN2
-        WriteLn(f, zeile);                                     //005A8673
-      end;
-      if Trim(Form27.edtWert3.Text) <> '' then                //005A868A..86BA jbe->8701
-      begin
-        zeile := '1 POST ' + Form27.edtWert3.Text;                //005A86BC..86D4 CatN2
-        WriteLn(f, zeile);                                     //005A86EA
-      end;
-      if Trim(Form27.edtWert5.Text) <> '' then                //005A8701..8731 jbe->8778
-      begin
-        zeile := '1 CITY ' + Form27.edtWert5.Text;                //005A8733..874B CatN2
-        WriteLn(f, zeile);                                     //005A8761
-      end;
-      if Trim(Form27.edtWert4.Text) <> '' then                //005A8778..87A8 jbe->87EF
-      begin
-        zeile := '1 PHON ' + Form27.edtWert4.Text;                //005A87AA..87C2 CatN2
-        WriteLn(f, zeile);                                     //005A87D8
-      end;
-      if Trim(Form27.edtWert6.Text) <> '' then                //005A87EF..881F jbe->8894
-      begin
-        zeile := '1 EMAIL ' + Form27.edtWert6.Text;               //005A8821..8839 CatN2
-        WriteLn(f, zeile);                                     //005A884F
-      end;
-    end
-    else
-    begin
-      WriteLn(f, '0 @S0@ SUBM');                           //005A8868
-      WriteLn(f, '1 NAME UNKNOWN');                        //005A887E
-    end;
-  end;
+  SchreibeGedcomFormAbsender(f);
   Form27.Visible := False;                                 //005A8894..889D SetVisible(0)
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt(' '); //005A88A2-005A8917
   anzahl := DataModule2.tblPersonen.RecordCount;                //005A891C..8929 vtbl+14C [ebp-10]

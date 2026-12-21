@@ -3,9 +3,9 @@ unit TestHelpers;
 interface
 
 uses
-  TestFramework, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
+  TestFramework, Windows, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
   AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
-  AHNGedcomFamilienModell;
+  AHNGedcomFamilienModell, AHNGedcomExportSchreiber;
 
 type
   THelperTests = class(TTestCase)
@@ -37,6 +37,7 @@ type
     procedure TestOFBRegisterName;
     procedure TestOFBLebenslinien;
     procedure TestGedcomFamilienAuswahlUndPaare;
+    procedure TestGedcomAbsender;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -45,6 +46,63 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomAbsender;
+var
+  Absender: TGedcomAbsender;
+  Basis: AnsiString;
+
+  function Ausgabe(AUtf8: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomAbsender(Datei, Absender, AUtf8);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Absender.Name := ' M' + #252 + 'ller ';
+  Absender.Vorname := 'Ada';
+  Absender.PLZ := '12345';
+  Absender.Ort := 'Bonn';
+  Absender.Telefon := ' ';
+  Absender.Email := 'a@example.test';
+  Basis := '1 LANG German'#13#10'0 @S0@ SUBM'#13#10'1 ADDR'#13#10'2 ADR1  M';
+  CheckEquals(string(Basis + #252 + 'ller '#13#10'2 ADR2 Ada'#13#10 +
+    '1 POST 12345'#13#10'1 CITY Bonn'#13#10'1 EMAIL a@example.test'#13#10),
+    string(Ausgabe(False)));
+  CheckEquals(string(Basis + #$C3#$BC + 'ller '#13#10'2 ADR2 Ada'#13#10 +
+    '1 POST 12345'#13#10'1 CITY Bonn'#13#10'1 EMAIL a@example.test'#13#10),
+    string(Ausgabe(True)));
+  Absender.Telefon := '+49';
+  Absender.Email := ' ';
+  CheckEquals(string(Basis + #252 + 'ller '#13#10'2 ADR2 Ada'#13#10 +
+    '1 POST 12345'#13#10'1 CITY Bonn'#13#10'1 PHON +49'#13#10),
+    string(Ausgabe(False)));
+  Absender.Name := ' ';
+  CheckEquals('1 LANG German'#13#10'0 @S0@ SUBM'#13#10 +
+    '1 NAME UNKNOWN'#13#10, string(Ausgabe(True)));
+end;
 
 procedure THelperTests.TestGedcomFamilienAuswahlUndPaare;
 var

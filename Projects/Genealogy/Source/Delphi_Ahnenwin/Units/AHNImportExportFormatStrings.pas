@@ -32,6 +32,16 @@ const
   IEAltImportNummer = 'num';
   IEAltImportQuellenindex = 'qu';
   IEGedcomAndereBeziehung = 'andere Beziehung';
+  IEGedcomSprache = '1 LANG German';
+  IEGedcomAbsender = '0 @S0@ SUBM';
+  IEGedcomAbsenderUnbekannt = '1 NAME UNKNOWN';
+  IEGedcomAdresse = '1 ADDR';
+  IEGedcomAdresse1 = '2 ADR1 ';
+  IEGedcomAdresse2 = '2 ADR2 ';
+  IEGedcomPostleitzahl = '1 POST ';
+  IEGedcomOrt = '1 CITY ';
+  IEGedcomTelefon = '1 PHON ';
+  IEGedcomEmail = '1 EMAIL ';
 
 implementation
 

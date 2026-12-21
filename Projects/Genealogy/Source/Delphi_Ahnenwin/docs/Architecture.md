@@ -2112,6 +2112,9 @@ Datenmodul ausgefuehrt; der Fortschritt bleibt im Formular. Vorhandene
 Hinverbindungen werden unveraendert nicht nachtraeglich gespiegelt.
 Der optionale GEDCOM-Jahresfilter wird fuer beide Personentabellen im
 Datenmodul gesetzt; die gelbe Kennzeichnung bleibt in der Oberflaeche.
+Die Absenderausgabe beider GEDCOM-Exportvarianten liegt im gemeinsamen
+`AHNGedcomExportSchreiber`. Das Formular liest die Eingabefelder;
+Format-Tags und die getrennten ANSI-/UTF-8-Ausgaben bleiben unveraendert.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.
