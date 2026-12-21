@@ -2090,3 +2090,6 @@ Auch die zwei Kopierphasen des AHNEN-DOS-Imports liegen im Kopierdienst;
 Fortschritt und Kommentarmeldungen werden als Callbacks an die UI gegeben.
 `AHNAhnenDOSDaten` erstellt die Paradox-Hilfstabelle unveraendert im
 explizit uebergebenen Datenverzeichnis mit dem bestehenden Arbeitsindex.
+`AHNAltImportDaten` oeffnet die OSB- und AHNEN-DOS-Quelldateien und setzt
+deren Tabellenzeiger wie bisher; der OSB-Fortschritt nutzt die Nummer des
+letzten Datensatzes.

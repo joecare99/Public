@@ -17,6 +17,9 @@ const
   IEAhnenDOSHilfstabelle = 'ahntab';
   IEAhnenDOSArbeitsindex = 'ein';
   IEAhnenDOSIndexfelder = 'name;gebjahr;gebmonat;gebtag';
+  IEAhnenDOSDatei = 'ahnen.dbf';
+  IEOSBDatei = 'kibu.dbf';
+  IEAltImportNummer = 'num';
 
 implementation
 

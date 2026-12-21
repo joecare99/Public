@@ -6,7 +6,7 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNOSBKopie;
+  AHNOSBKopie, AHNAltImportDaten;
 
 type
   TOSBPersonKopieTests = class(TTestCase)
@@ -553,7 +553,9 @@ begin
     Alt.Open;
     Neu.Open;
     Fuellen(Quelle);
-    Quelle.First;
+    CheckEquals(3, OeffneOSBImportQuelle(Quelle,
+      IncludeTrailingPathDelimiter(Verzeichnis) + 'kibu.dbf'));
+    CheckEquals(1, Quelle.FieldByName('num').AsInteger);
     while not Quelle.Eof do
     begin
       KopiereOriginalOSBPerson(Quelle, Alt, KommentarAlt, 100);

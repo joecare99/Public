@@ -6,7 +6,7 @@ implementation
 
 uses
   Windows, SysUtils, Classes, DB, DBClient, DBTables, TestFramework,
-  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNOSBKopie;
+  AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten, AHNOSBKopie;
 
 const
   Feldnamen: array[0..40] of string = (
@@ -530,7 +530,9 @@ begin
     end;
     Quelle.FieldByName('code').AsString := '0000000000000002 0000 0007 ';
     Quelle.Post;
-    Quelle.First;
+    OeffneAhnenDOSImportQuelle(Quelle,
+      IncludeTrailingPathDelimiter(Verzeichnis) + 'ahnen.dbf');
+    CheckEquals(42, Quelle.FieldByName('num').AsInteger);
     for i := Low(Feldnamen) to High(Feldnamen) do
       Erwartet[i] := ErwarteterText(Quelle.FieldByName(Feldnamen[i]).AsString, i);
     KopiereAhnenDOSDatensatz(Quelle, Ziel);

@@ -71,7 +71,8 @@ var
 implementation
 
 uses
-  AHNHelpers, AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNOSBKopie, AHNGedcomEheKopie,
+  AHNHelpers, AHNAhnenDOSKopie, AHNAhnenDOSDaten, AHNAltImportDaten,
+  AHNOSBKopie, AHNGedcomEheKopie,
   AHNGedcomPhase3EheKopie, AHNGedcomTextRecordKopie,
   AHNGedcomPersonStartKopie, AHNGedcomExtendedLocationKopie,
   AHNGedcomSourceTitleRecordKopie, AHNGedcomPlaceRecordKopie,
@@ -3547,14 +3548,8 @@ begin
     gIntWert119 := DataModule2.tblPersonenNummer.AsInteger;       //005B2338..50
   end;
   Form1.Refresh;                                               //005B2352
-  DataModule2.tblImportQuelle.Close;                                   //005B235E
-  DataModule2.tblImportQuelle.DatabaseName :=                          //005B2370..C8
-    Copy(Form1.dlgWert12.FileName, 1, Length(Form1.dlgWert12.FileName) - 8);
-  DataModule2.tblImportQuelle.TableName := 'kibu.dbf';                 //005B23CD
-  DataModule2.tblImportQuelle.Open;                                    //005B23E4
-  DataModule2.tblImportQuelle.Last;                                    //005B23F6
-  maxNummer := DataModule2.tblImportQuelle.FieldByName('num').AsInteger;  //005B2408..24
-  DataModule2.tblImportQuelle.First;                                   //005B2427
+  maxNummer := OeffneOSBImportQuelle(DataModule2.tblImportQuelle,
+    Form1.dlgWert12.FileName);
   Form1.BearbeitenFrame.ZeigeOSBLeseFortschritt;                   //005B243E..24A6
   KopiereOSBImport(DataModule2.tblImportQuelle, DataModule2.tblPersonen,
     DataModule2.tblEhen, Form1.BearbeitenFrame.memKommentar.Lines,
@@ -3602,12 +3597,8 @@ begin
     mit AOwner=Self (ecx=[ebp-4], dl=1), danach 43 FieldDefs. }
   local := TTable.Create(Self);                                //005AFC04..13
   ErstelleAhnenDOSHilfstabelle(local, gDatenPfad);
-  DataModule2.tblImportQuelle.Close;                                   //005AFF98..A5
-  DataModule2.tblImportQuelle.DatabaseName :=                          //005AFFAA..005B0002
-    Copy(Form1.dlgWert12.FileName, 1, Length(Form1.dlgWert12.FileName) - 9);
-  DataModule2.tblImportQuelle.TableName := 'ahnen.dbf';                //005B0007..19
-  DataModule2.tblImportQuelle.Open;                                    //005B001E..2B
-  DataModule2.tblImportQuelle.First;                                   //005B0030..3D
+  OeffneAhnenDOSImportQuelle(DataModule2.tblImportQuelle,
+    Form1.dlgWert12.FileName);
   { 005B0047..5B0B6F: 42 Felder je Datensatz von Table23 in die
     Hilfstabelle, davon 19 mit DOS-zu-ANSI-Umwandlung. }
   KopiereAhnenDOSQuelle(DataModule2.tblImportQuelle, local);
