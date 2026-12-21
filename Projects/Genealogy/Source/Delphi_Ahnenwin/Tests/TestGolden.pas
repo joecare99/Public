@@ -474,6 +474,80 @@ var
     end;
   end;
 
+  procedure PruefeVorfahrenEhe;
+  const
+    TestOrt = 'ZZEheOrt930998';
+  var
+    EheDaten: TGedcomExportEhe;
+    DateiPuffer: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Zeilen: TStringList;
+    Ortsliste, Quellenliste, Ortsnummer, Quellennummer: AnsiString;
+  begin
+    EheDaten := TestDaten.LeseGedcomExportEhe;
+    CheckEquals('Eheschliessung', string(EheDaten.Verbindung));
+    CheckEquals('Kirchenquelle', string(EheDaten.Quellen.Kirche));
+    TestDaten.tblOrte.Open;
+    TestDaten.tblOrte.IndexName := 'ort_';
+    Check(not TestDaten.tblOrte.FindKey([TestOrt]));
+    TestDaten.tblOrte.Append;
+    TestDaten.tblOrteOrt.AsString := TestOrt;
+    TestDaten.tblOrteLand.AsString := 'DE';
+    TestDaten.tblOrte.Post;
+    Ortsnummer := IntToStr(TestDaten.tblOrte.RecNo);
+    Check(TestDaten.tblGedcomQuellenTitel.FindKey(['Testquelle']));
+    Quellennummer := IntToStr(TestDaten.tblGedcomQuellenTitel.RecNo);
+    EheDaten.Verbindung := 'Eheschliessung und andere Beziehung';
+    EheDaten.Kirche.Tag := '21';
+    EheDaten.Kirche.Monat := '1';
+    EheDaten.Kirche.Jahr := '1900';
+    EheDaten.Kirche.Ort := TestOrt;
+    EheDaten.Kirche.Zeugen := ' M'#$FC'ller ';
+    EheDaten.Quellen.Kirche := 'Testquelle';
+    EheDaten.Standesamt.Jahr := '1901';
+    EheDaten.Standesamt.Ort := '';
+    EheDaten.Standesamt.Zeugen := 'Nicht ausgeben';
+    EheDaten.Quellen.Standesamt := 'Testquelle';
+    EheDaten.Scheidung.Jahr := '1902';
+    EheDaten.Scheidung.Ort := '';
+    EheDaten.Quellen.Scheidung := 'Testquelle';
+    Ortsliste := '';
+    Quellenliste := '';
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomVorfahrenEhe(TestDaten, Datei, EheDaten,
+          '000001000002', Ortsliste, Quellenliste, True);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen := TStringList.Create;
+      try
+        Zeilen.LoadFromFile(DateiPuffer);
+        CheckEquals('1 _STAT MARRIED'#13#10'1 _STAT NOT MARRIED'#13#10 +
+          '1 MARR'#13#10'2 TYPE RELI'#13#10'2 DATE 21 JAN 1900'#13#10 +
+          '2 PLAC ' + TestOrt + ',,,DE'#13#10 +
+          '3 _LOC @P' + string(Ortsnummer) + '@'#13#10 +
+          '2 _WITN  M'#$C3#$BC'ller '#13#10 +
+          '2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
+          '1 MARR'#13#10'2 TYPE CIVIL'#13#10'2 DATE 1901'#13#10 +
+          '1 DIV'#13#10'2 DATE 1902'#13#10 +
+          '2 SOUR @S' + string(Quellennummer) + '@'#13#10 +
+          '2 NOTE not marr'#13#10, Zeilen.Text);
+        CheckEquals(string(Zahl6(StrToInt(Ortsnummer)) + '*'), string(Ortsliste));
+        CheckEquals(string(Zahl6(StrToInt(Quellennummer)) + '*' +
+          Zahl6(StrToInt(Quellennummer)) + '*'), string(Quellenliste));
+      finally
+        Zeilen.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+  end;
+
 begin
   Ordner := NeuerGoldenOrdner(ExtractFilePath(
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'gedcompaar_');
@@ -516,6 +590,7 @@ begin
     CheckEquals('Kirchenquelle', string(FamilienQuellen.Kirche));
     CheckEquals('Standesquelle', string(FamilienQuellen.Standesamt));
     CheckEquals('Scheidungsquelle', string(FamilienQuellen.Scheidung));
+    PruefeVorfahrenEhe;
     TestDaten.ErstelleGedcomPaare(AdoptionsVerweise, Fortschritt.Melden);
     CheckEquals(3, TestDaten.tblPaare.RecordCount);
     PruefePaar('000011', '000012', '000013*000016*', '1');

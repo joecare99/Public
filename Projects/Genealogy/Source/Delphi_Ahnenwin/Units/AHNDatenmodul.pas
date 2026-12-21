@@ -943,6 +943,7 @@ type
     function LeseGedcomExportPaar: TGedcomExportPaar;
     function LeseGedcomEheQuellen: TGedcomFamilienQuellen;
     function LeseGedcomPaarQuellen: TGedcomFamilienQuellen;
+    function LeseGedcomExportEhe: TGedcomExportEhe;
     procedure PositioniereGedcomVorfahrenEhe(const AEintrag: AnsiString;
       var AAnzahl: Integer);
     procedure DurchlaufeGedcomFamilienverweise(
@@ -7241,6 +7242,27 @@ begin
   Result.Kirche := tblEhenHqu.AsString;
   Result.Standesamt := tblEhenSaqu.AsString;
   Result.Scheidung := tblEhenSchqu.AsString;
+end;
+
+function TDataModule2.LeseGedcomExportEhe: TGedcomExportEhe;
+begin
+  Result.Verbindung := tblEhenVerbind.AsString;
+  Result.Kirche.Tag := tblEhenHtag.AsString;
+  Result.Kirche.Monat := tblEhenHmonat.AsString;
+  Result.Kirche.Jahr := tblEhenHjahr.AsString;
+  Result.Kirche.Ort := tblEhenHort.AsString;
+  Result.Kirche.Zeugen := tblEhenTrauz.AsString;
+  Result.Standesamt.Tag := tblEhenSatag.AsString;
+  Result.Standesamt.Monat := tblEhenSamonat.AsString;
+  Result.Standesamt.Jahr := tblEhenSajahr.AsString;
+  Result.Standesamt.Ort := tblEhenSaort.AsString;
+  Result.Standesamt.Zeugen := tblEhenSatrauz.AsString;
+  Result.Scheidung.Tag := tblEhenSchtag.AsString;
+  Result.Scheidung.Monat := tblEhenSchmonat.AsString;
+  Result.Scheidung.Jahr := tblEhenSchjahr.AsString;
+  Result.Scheidung.Ort := tblEhenSchort.AsString;
+  Result.Scheidung.Zeugen := '';
+  Result.Quellen := LeseGedcomEheQuellen;
 end;
 
 procedure TDataModule2.PositioniereGedcomVorfahrenEhe(

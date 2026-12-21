@@ -2032,7 +2032,6 @@ procedure TForm3.gedausv;
 var
   Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
-  FamilienQuellen: TGedcomFamilienQuellen;
   krg: Integer;
   u, st1, st3, st4: AnsiString;
   uLoc: AnsiString;         {C6: [ebp-18] Copy-Slot st1 / [ebp-978] Table38N-Extrakt}
@@ -2172,97 +2171,9 @@ begin
     begin
       DataModule2.PositioniereGedcomVorfahrenEhe(
         gStrSortierListe3[familienIndex], notizIndex);
-      FamilienQuellen := DataModule2.LeseGedcomEheQuellen;
-      {Verbind-Kennzeichnung (Table5Verbind [440])}
-      if Pos('Ehes', DataModule2.tblEhenVerbind.AsString) > 0 then  {005B914D..9172 LStrPos 'Ehes'}
-        WriteLn(gObjReserve3, '1 _STAT MARRIED');             {005B9174..9188}
-      if Pos('and', DataModule2.tblEhenVerbind.AsString) > 0 then  {005B918D..91B2 LStrPos 'and'}
-        WriteLn(gObjReserve3, '1 _STAT NOT MARRIED');         {005B91B4..91C8}
-      {Trauung - Religioese (Trim(Hjahr) > '..' ODER Trim(Hort) <> '')}
-      if (Trim(DataModule2.tblEhenHjahr.AsString) > '..') or    {005B91CD..9201 LStrCmp '..' -> ja 005B9234}
-         (Trim(DataModule2.tblEhenHort.AsString) <> '') then    {005B9203..922E jbe -> 005B9720 = CIVIL-Check}
-      begin
-        WriteLn(gObjReserve3, '1 MARR');                      {005B9234..9248}
-        WriteLn(gObjReserve3, '2 TYPE RELI');                 {005B924D..9261}
-        if Trim(DataModule2.tblEhenHjahr.AsString) <> '' then   {005B9266..9291}
-          WriteLn(gObjReserve3, '2 DATE ' +                   {005B9297..931D CatN3}
-            GedcomDatum(DataModule2.tblEhenHtag.AsString,      {418 Tag}
-                         DataModule2.tblEhenHmonat.AsString,    {41C Monat}
-                         DataModule2.tblEhenHjahr.AsString));   {420 Jahr}
-        if Trim(DataModule2.tblEhenHort.AsString) <> '' then    {005B9322..934D jbe -> 005B9720 (skip PLAC/LOC/WITN/SOUR)}
-        begin
-          SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
-            DataModule2.tblEhenHort.AsString, st1, gIntWert35 = 1);
-          if Trim(DataModule2.tblEhenTrauz.AsString) <> '' then {005B957F..95AA [428]}
-          begin
-            if gIntWert35 = 1 then                          {005B95B0}
-              WriteLn(gObjReserve3, '2 _WITN ' +              {005B95B9..9608}
-                AnsiToUtf8(DataModule2.tblEhenTrauz.AsString))
-            else
-              WriteLn(gObjReserve3, '2 _WITN ' +              {005B960F..964D}
-                DataModule2.tblEhenTrauz.AsString);
-          end;
-          SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
-            FamilienQuellen.Kirche, False, @st3);
-        end;
-      end;                                                   {RELI-Block}
-      {Trauung - Zivil (Trim(Sajahr)> '..' ODER Trim(Saort)<>'')}
-      if (Trim(DataModule2.tblEhenSajahr.AsString) > '..') or  {005B9720..9754}
-         (Trim(DataModule2.tblEhenSaort.AsString) <> '') then  {005B9756..9781 jbe -> 005B9C73 (skip -> DIV)}
-      begin
-        WriteLn(gObjReserve3, '1 MARR');                      {005B9787..979B}
-        WriteLn(gObjReserve3, '2 TYPE CIVIL');                {005B97A0..97B4}
-        if Trim(DataModule2.tblEhenSajahr.AsString) <> '' then  {005B97B9..97E4}
-          WriteLn(gObjReserve3, '2 DATE ' +                   {005B97EA..9870 CatN3}
-            GedcomDatum(DataModule2.tblEhenSatag.AsString,     {42C Tag}
-                         DataModule2.tblEhenSamonat.AsString,   {430 Monat}
-                         DataModule2.tblEhenSajahr.AsString));  {434 Jahr}
-        if Trim(DataModule2.tblEhenSaort.AsString) <> '' then   {005B9875..98A0 jbe -> 005B9C73}
-        begin
-          SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
-            DataModule2.tblEhenSaort.AsString, st1, gIntWert35 = 1);
-          if Trim(DataModule2.tblEhenSatrauz.AsString) <> '' then  {005B9AD2..9AFD [43C]}
-          begin
-            if gIntWert35 = 1 then                          {005B9B03}
-              WriteLn(gObjReserve3, '2 _WITN ' +              {005B9B0C..9B60}
-                AnsiToUtf8(DataModule2.tblEhenSatrauz.AsString))
-            else
-              WriteLn(gObjReserve3, '2 _WITN ' +              {005B9B62..9BA0}
-                DataModule2.tblEhenSatrauz.AsString);
-          end;
-          SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
-            FamilienQuellen.Standesamt, False, @st3);
-        end;
-      end;                                                   {CIVIL-Block}
-      {Scheidung (Trim(Schjahr)> '..' ODER Trim(Schort)<>'')}
-      if (Trim(DataModule2.tblEhenSchjahr.AsString) > '..') or
-         (Trim(DataModule2.tblEhenSchort.AsString) <> '') then {005B9C73..9CD4 jbe -> 005BA0DA}
-      begin
-        WriteLn(gObjReserve3, '1 DIV');                       {005B9CDA..9CEE}
-        if Trim(DataModule2.tblEhenSchjahr.AsString) <> '' then {005B9CF3..9D1E}
-          WriteLn(gObjReserve3, '2 DATE ' +                   {005B9D24..9DAA CatN3}
-            GedcomDatum(DataModule2.tblEhenSchtag.AsString,    {444 Tag}
-                         DataModule2.tblEhenSchmonat.AsString,  {448 Monat}
-                         DataModule2.tblEhenSchjahr.AsString)); {44C Jahr}
-        if Trim(DataModule2.tblEhenSchort.AsString) <> '' then  {005B9DAF..9DDA jbe -> 005BA00C}
-        begin
-          SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
-            DataModule2.tblEhenSchort.AsString, st1, gIntWert35 = 1);
-        end;
-        SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
-          FamilienQuellen.Scheidung, False, @st3);
-      end;
-      {not-marr-Hinweis (005BA0DA..005BA1AE)}
-      if Pos('and', DataModule2.tblEhenVerbind.AsString) > 0 then  {005BA0E0..BA0F8}
-      begin
-        u := Trim(Copy(gStrSortierListe3[familienIndex], 1, 6));            {005BA105..8BA13F}
-        if u <> '' then                                        {005BA144..8BA14B}
-        begin
-          u := Trim(Copy(gStrSortierListe3[familienIndex], 7, 6));          {005BA14D..8BA18C}
-          if u <> '' then                                      {005BA18C..BA193}
-            WriteLn(gObjReserve3, '2 NOTE not marr');         {005BA195..BA1A9}
-        end;
-      end;
+      SchreibeGedcomVorfahrenEhe(DataModule2, gObjReserve3,
+        DataModule2.LeseGedcomExportEhe, gStrSortierListe3[familienIndex],
+        st1, st3, gIntWert35 = 1);
     end;                                                       {Pa-Eintrag - Ende (FAM-Loop-Body)}
     {--- C6 (005BA1B8..005BBCC5): PLAC-Ref-Export (@P... _LOC-Records aus
       st1), SOUR-Section (@S-Records aus st3 ueber Table38, Index 'tit'),

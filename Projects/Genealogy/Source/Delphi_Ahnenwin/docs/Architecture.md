@@ -2168,6 +2168,10 @@ Leerpruefungen und Ortsabhaengigkeiten bleiben bestehen.
 Die Positionierung auf die zum Vorfahrenpaar gehoerende Ehe erfolgt im
 Datenmodul; der historische Sonderfall einer einzelnen Ehe sowie die
 mitverwendete Anzahl und die Tabellenpositionen bleiben unveraendert.
+Familienereignisse des Vorfahrenexports liest ein Ehe-Snapshot; ein
+GEDCOM-Dienst koordiniert Status, Ereigniskoepfe, Orte, Zeugen, Quellen
+und den Hinweis auf nicht verheiratete Partner. Insbesondere bleiben Zeugen
+und Heiratsquellen an einen Ortswert gebunden, die Scheidungsquelle nicht.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

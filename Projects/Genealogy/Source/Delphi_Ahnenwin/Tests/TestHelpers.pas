@@ -50,6 +50,7 @@ type
     procedure TestGedcomFamilienkoepfe;
     procedure TestGedcomPersonEreigniskopf;
     procedure TestGedcomPersonEreignisZusatzfelder;
+    procedure TestGedcomVorfahrenFamilienereignis;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -58,6 +59,48 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomVorfahrenFamilienereignis;
+var
+  Ereignis: TGedcomFamilienEreignis;
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Zeilen := TStringList.Create;
+  try
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        Ereignis.Jahr := '..';
+        Ereignis.Ort := '';
+        CheckFalse(SchreibeGedcomVorfahrenFamilienEreignis(Datei, Ereignis, gfeKirche));
+        Ereignis.Jahr := '';
+        Ereignis.Ort := 'Ort';
+        Check(SchreibeGedcomVorfahrenFamilienEreignis(Datei, Ereignis, gfeKirche));
+        Ereignis.Ort := '';
+        Ereignis.Jahr := '1900';
+        Ereignis.Tag := '';
+        Ereignis.Monat := '';
+        Check(SchreibeGedcomVorfahrenFamilienEreignis(Datei, Ereignis, gfeScheidung));
+        SchreibeGedcomVorfahrenEheNotiz(Datei, 'and', '      000002');
+        SchreibeGedcomTrauzeugen(Datei, '  ', True);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('1 MARR'#13#10'2 TYPE RELI'#13#10 +
+        '1 DIV'#13#10'2 DATE 1900'#13#10, Zeilen.Text);
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomPersonEreignisZusatzfelder;
 var

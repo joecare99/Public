@@ -32,6 +32,16 @@ type
     Kirche, Standesamt, Scheidung: AnsiString;
   end;
 
+  TGedcomFamilienEreignisArt = (gfeKirche, gfeStandesamt, gfeScheidung);
+  TGedcomFamilienEreignis = record
+    Tag, Monat, Jahr, Ort, Zeugen: AnsiString;
+  end;
+  TGedcomExportEhe = record
+    Verbindung: AnsiString;
+    Kirche, Standesamt, Scheidung: TGedcomFamilienEreignis;
+    Quellen: TGedcomFamilienQuellen;
+  end;
+
   TGedcomFamilienverweisEmpfaenger = procedure(AKind: Boolean;
     const ANummer: AnsiString) of object;
 

@@ -2,11 +2,15 @@ unit AHNGedcomExportDienst;
 
 interface
 
-uses AHNDatenmodul;
+uses AHNDatenmodul, AHNGedcomExportModell;
 
 type
   PGedcomQuellenliste = ^AnsiString;
 
+procedure SchreibeGedcomVorfahrenEhe(ADaten: TDataModule2;
+  var ADatei: TextFile; const AEhe: TGedcomExportEhe;
+  const AEintrag: AnsiString; var AOrtsliste, AQuellenliste: AnsiString;
+  AUtf8: Boolean);
 procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
   var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;
   AQuellenliste: PGedcomQuellenliste);
@@ -20,6 +24,41 @@ procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
 implementation
 
 uses SysUtils, AHNHelpers, AHNGedcomExportSchreiber;
+
+procedure SchreibeGedcomVorfahrenEhe(ADaten: TDataModule2;
+  var ADatei: TextFile; const AEhe: TGedcomExportEhe;
+  const AEintrag: AnsiString; var AOrtsliste, AQuellenliste: AnsiString;
+  AUtf8: Boolean);
+
+  procedure SchreibeHeirat(const AEreignis: TGedcomFamilienEreignis;
+    AArt: TGedcomFamilienEreignisArt; const AQuelle: AnsiString);
+  begin
+    if not SchreibeGedcomVorfahrenFamilienEreignis(ADatei, AEreignis, AArt) then
+      Exit;
+    if Trim(AEreignis.Ort) <> '' then
+    begin
+      SchreibeGedcomEreignisOrtMitVerweis(ADaten, ADatei, AEreignis.Ort,
+        AOrtsliste, AUtf8);
+      SchreibeGedcomTrauzeugen(ADatei, AEreignis.Zeugen, AUtf8);
+      SchreibeGefundenenGedcomQuellenverweis(ADaten, ADatei, AQuelle,
+        False, @AQuellenliste);
+    end;
+  end;
+
+begin
+  SchreibeGedcomEheStatus(ADatei, AEhe.Verbindung);
+  SchreibeHeirat(AEhe.Kirche, gfeKirche, AEhe.Quellen.Kirche);
+  SchreibeHeirat(AEhe.Standesamt, gfeStandesamt, AEhe.Quellen.Standesamt);
+  if SchreibeGedcomVorfahrenFamilienEreignis(ADatei, AEhe.Scheidung,
+    gfeScheidung) then
+  begin
+    SchreibeGedcomEreignisOrtMitVerweis(ADaten, ADatei, AEhe.Scheidung.Ort,
+      AOrtsliste, AUtf8);
+    SchreibeGefundenenGedcomQuellenverweis(ADaten, ADatei,
+      AEhe.Quellen.Scheidung, False, @AQuellenliste);
+  end;
+  SchreibeGedcomVorfahrenEheNotiz(ADatei, AEhe.Verbindung, AEintrag);
+end;
 
 procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
   var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;

@@ -122,6 +122,14 @@ const
   IEGedcomTodesursache = '2 CAUS ';
   IEGedcomPersonQuellenverweis = '1 SOUR @S';
   IEGedcomEreignisQuellenverweis = '2 SOUR @S';
+  IEGedcomVerheiratet = '1 _STAT MARRIED';
+  IEGedcomNichtVerheiratet = '1 _STAT NOT MARRIED';
+  IEGedcomNichtVerheiratetNotiz = '2 NOTE not marr';
+  IEGedcomHeirat = '1 MARR';
+  IEGedcomScheidung = '1 DIV';
+  IEGedcomHeiratKirchlich = '2 TYPE RELI';
+  IEGedcomHeiratStandesamt = '2 TYPE CIVIL';
+  IEGedcomTrauzeugen = '2 _WITN ';
   IEGedcomTaufe = '1 CHR';
   IEGedcomTod = '1 DEAT';
   IEGedcomBestattung = '1 BURI';

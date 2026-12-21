@@ -53,6 +53,15 @@ procedure SchreibeGedcomTodesursache(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8: Boolean);
 procedure SchreibeGedcomQuellenverweis(var ADatei: TextFile;
   ASatznummer: Integer; APerson: Boolean);
+procedure SchreibeGedcomEheStatus(var ADatei: TextFile;
+  const AVerbindung: AnsiString);
+procedure SchreibeGedcomVorfahrenEheNotiz(var ADatei: TextFile;
+  const AVerbindung, AEintrag: AnsiString);
+function SchreibeGedcomVorfahrenFamilienEreignis(var ADatei: TextFile;
+  const AEreignis: TGedcomFamilienEreignis;
+  AArt: TGedcomFamilienEreignisArt): Boolean;
+procedure SchreibeGedcomTrauzeugen(var ADatei: TextFile;
+  const AZeugen: AnsiString; AUtf8: Boolean);
 procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
   const AName: AnsiString; const AOrt: TGedcomEreignisOrt; AUtf8: Boolean);
 procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
@@ -61,6 +70,52 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomEheStatus(var ADatei: TextFile;
+  const AVerbindung: AnsiString);
+begin
+  if Pos('Ehes', AVerbindung) > 0 then WriteLn(ADatei, IEGedcomVerheiratet);
+  if Pos('and', AVerbindung) > 0 then WriteLn(ADatei, IEGedcomNichtVerheiratet);
+end;
+
+procedure SchreibeGedcomVorfahrenEheNotiz(var ADatei: TextFile;
+  const AVerbindung, AEintrag: AnsiString);
+begin
+  if (Pos('and', AVerbindung) > 0) and
+     (Trim(Copy(AEintrag, 1, 6)) <> '') and
+     (Trim(Copy(AEintrag, 7, 6)) <> '') then
+    WriteLn(ADatei, IEGedcomNichtVerheiratetNotiz);
+end;
+
+function SchreibeGedcomVorfahrenFamilienEreignis(var ADatei: TextFile;
+  const AEreignis: TGedcomFamilienEreignis;
+  AArt: TGedcomFamilienEreignisArt): Boolean;
+begin
+  Result := (Trim(AEreignis.Jahr) > '..') or (Trim(AEreignis.Ort) <> '');
+  if not Result then Exit;
+  if AArt = gfeScheidung then
+    WriteLn(ADatei, IEGedcomScheidung)
+  else
+  begin
+    WriteLn(ADatei, IEGedcomHeirat);
+    if AArt = gfeKirche then WriteLn(ADatei, IEGedcomHeiratKirchlich)
+    else WriteLn(ADatei, IEGedcomHeiratStandesamt);
+  end;
+  if Trim(AEreignis.Jahr) <> '' then
+    WriteLn(ADatei, IEGedcomEreignisDatum +
+      GedcomDatum(AEreignis.Tag, AEreignis.Monat, AEreignis.Jahr));
+end;
+
+procedure SchreibeGedcomTrauzeugen(var ADatei: TextFile;
+  const AZeugen: AnsiString; AUtf8: Boolean);
+var
+  Text: AnsiString;
+begin
+  if Trim(AZeugen) = '' then Exit;
+  Text := AZeugen;
+  if AUtf8 then Text := AnsiToUtf8(Text);
+  WriteLn(ADatei, IEGedcomTrauzeugen + Text);
+end;
 
 procedure SchreibeGedcomQuellenverweis(var ADatei: TextFile;
   ASatznummer: Integer; APerson: Boolean);
