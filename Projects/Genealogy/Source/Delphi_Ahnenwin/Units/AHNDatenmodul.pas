@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportVertrag, AHNOFBFilterModell, AHNPersonenDaten;
+  AHNGedcomExportVertrag, AHNOFBFilterModell, AHNPersonenDaten, AHNEheDaten;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,

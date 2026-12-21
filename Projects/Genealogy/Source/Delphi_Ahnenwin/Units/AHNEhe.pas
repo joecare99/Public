@@ -16,7 +16,7 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
-  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel;
+  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel, AHNEheDaten;
 
 type
   TEheWochentagAbfrage = function(ADatum: TAHNEheDatum): string of object;

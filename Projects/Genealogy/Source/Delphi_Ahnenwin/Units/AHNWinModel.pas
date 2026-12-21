@@ -57,15 +57,6 @@ type
     Setzen: Boolean;
     Vater, Mutter: Integer;
   end;
-  TEheQuellen = record
-    Kirche, Standesamt, Scheidung: string;
-  end;
-  TEheSpiegelwerte = record
-    Verbindung, HTag, HMonat, HJahr, HTrauzeugen, HQuelle, HOrt: string;
-    SaTag, SaMonat, SaJahr, SaTrauzeugen, SaQuelle, SaOrt: string;
-    SchTag, SchMonat, SchJahr, SchOrt, SchQuelle: string;
-  end;
-  TEheSpiegelwerteLesen = procedure(out AWerte: TEheSpiegelwerte) of object;
   TPartnersucheDaten = record
     Nummer: Integer;
     Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
