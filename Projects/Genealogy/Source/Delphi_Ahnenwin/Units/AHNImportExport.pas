@@ -81,7 +81,8 @@ uses
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinienVM, AHNAdressenExport,
-  AHNImportExportFormatStrings, AHNGedcomExportSchreiber, AHNGedcomExportModell;
+  AHNImportExportFormatStrings, AHNGedcomExportSchreiber, AHNGedcomExportModell,
+  AHNGedcomExportDienst;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -2116,31 +2117,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then     {005B6922..6929}
-      begin
-        u := DataModule2.tblPersonenGebort.AsString;                 {005B693F..694E}
-        DataModule2.tblOrte.FindKey([u]);                       {005B6955..696A [0CC] - ohne Result-Test}
-        st2 := DataModule2.tblPersonenGebort.AsString + ',' +        {005B6978..69E5 CatN7 [ebp-2C]}
-               DataModule2.tblOrteLkr.AsString + ',' +          {0A64}
-               DataModule2.tblOrteBland.AsString + ',' +        {0A58}
-               DataModule2.tblOrteLand.AsString;                               {0A4C}
-        if gIntWert35 = 1 then                               {005B69EA}
-          WriteLn(gObjReserve3, '2 PLAC ' + AnsiToUtf8(st2))   {005B6A0D CatN3}
-        else
-          WriteLn(gObjReserve3, '2 PLAC ' + st2);              {005B6A3C CatN3}
-        u := DataModule2.tblPersonenGebort.AsString;                 {005B6A70..6A73}
-        if DataModule2.tblOrte.FindKey([u]) then                {005B6A96..6A9D}
-        begin
-          blockMarke := DataModule2.tblOrte.RecNo;                     {005B6AB2 vtbl+150 = GetRecNo [0CC]}
-          WriteLn(gObjReserve3, '3 _LOC @P' + IntToStr(blockMarke) + '@');  {005B6AA3..6AF3 CatN3}
-          u := Zahl6(blockMarke);                                 {005B6B02..6B14 [0CC] vtbl+150 + 6-stellig}
-          if Pos(u, st1) = 0 then                               {005B6B1C..6B23 LStrPos - st1 [ebp-14] PLAC-Ref-Accu}
-          begin
-            u := Zahl6(blockMarke);                               {005B6B32..6B3E vtbl+150 (erneut)}
-            st1 := st1 + u + '*';                               {005B6B4E..6B56 CatN3}
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, gObjReserve3,
+        Ereignis.Ort, st1, gIntWert35 = 1);
       u := DataModule2.tblPersonenQuelleg.AsString;                  {005B6B67..6B74 +5A0}
       if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B6B91..6B98}
       begin
@@ -2153,31 +2131,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then    {005B6D7B..6D87}
-      begin
-        u := DataModule2.tblPersonenTaufort.AsString;
-        DataModule2.tblOrte.FindKey([u]);                       {005B6DC3..6DDC}
-        st2 := DataModule2.tblPersonenTaufort.AsString + ',' +       {005B6DDC..6E3B CatN7}
-               DataModule2.tblOrteLkr.AsString + ',' +
-               DataModule2.tblOrteBland.AsString + ',' +
-               DataModule2.tblOrteLand.AsString;
-        if gIntWert35 = 1 then
-          WriteLn(gObjReserve3, '2 PLAC ' + AnsiToUtf8(st2))   {005B6E6B}
-        else
-          WriteLn(gObjReserve3, '2 PLAC ' + st2);              {005B6E9A}
-        u := DataModule2.tblPersonenTaufort.AsString;
-        if DataModule2.tblOrte.FindKey([u]) then                {005B6EF4..6EFB}
-        begin
-          blockMarke := DataModule2.tblOrte.RecNo;                     {005B6F10 vtbl+150 = GetRecNo [0CC]}
-          WriteLn(gObjReserve3, '3 _LOC @P' + IntToStr(blockMarke) + '@');  {005B6F01..6F51}
-          u := Zahl6(blockMarke);                                 {005B6F5E..6F6C}
-          if Pos(u, st1) = 0 then                               {005B6F7A..6F81}
-          begin
-            u := Zahl6(blockMarke);
-            st1 := st1 + u + '*';
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, gObjReserve3,
+        Ereignis.Ort, st1, gIntWert35 = 1);
       u := DataModule2.tblPersonenQuellet.AsString;                  {005B6FC1..6FD2 +5A4}
       if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B6FEF..6FF6}
       begin
@@ -2198,31 +2153,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenStort.AsString) <> '' then      {005B72AC..72B8}
-      begin
-        u := DataModule2.tblPersonenStort.AsString;
-        DataModule2.tblOrte.FindKey([u]);                       {005B72F4..72F9 - ohne Result-Test}
-        st2 := DataModule2.tblPersonenStort.AsString + ',' +         {005B7309..736C CatN7}
-               DataModule2.tblOrteLkr.AsString + ',' +
-               DataModule2.tblOrteBland.AsString + ',' +
-               DataModule2.tblOrteLand.AsString;
-        if gIntWert35 = 1 then
-          WriteLn(gObjReserve3, '2 PLAC ' + AnsiToUtf8(st2))   {005B739C}
-        else
-          WriteLn(gObjReserve3, '2 PLAC ' + st2);              {005B73CB}
-        u := DataModule2.tblPersonenStort.AsString;
-        if DataModule2.tblOrte.FindKey([u]) then                {005B7425..742C}
-        begin
-          blockMarke := DataModule2.tblOrte.RecNo;                     {005B7441 vtbl+150 = GetRecNo [0CC]}
-          WriteLn(gObjReserve3, '3 _LOC @P' + IntToStr(blockMarke) + '@');  {005B7432..7482}
-          u := Zahl6(blockMarke);                                 {005B7491..749D}
-          if Pos(u, st1) = 0 then                               {005B74AB..74B2}
-          begin
-            u := Zahl6(blockMarke);
-            st1 := st1 + u + '*';
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, gObjReserve3,
+        Ereignis.Ort, st1, gIntWert35 = 1);
       u := DataModule2.tblPersonenQuelles.AsString;                  {005B74F2..74FD +5A8}
       if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B7520..7527}
       begin
@@ -2243,31 +2175,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenBegort.AsString) <> '' then     {005B77DD..77E9}
-      begin
-        u := DataModule2.tblPersonenBegort.AsString;
-        DataModule2.tblOrte.FindKey([u]);                       {005B7825..782A - ohne Result-Test}
-        st2 := DataModule2.tblPersonenBegort.AsString + ',' +        {005B783A..7897 CatN7}
-               DataModule2.tblOrteLkr.AsString + ',' +
-               DataModule2.tblOrteBland.AsString + ',' +
-               DataModule2.tblOrteLand.AsString;
-        if gIntWert35 = 1 then
-          WriteLn(gObjReserve3, '2 PLAC ' + AnsiToUtf8(st2))   {005B78CD}
-        else
-          WriteLn(gObjReserve3, '2 PLAC ' + st2);              {005B78FC}
-        u := DataModule2.tblPersonenBegort.AsString;
-        if DataModule2.tblOrte.FindKey([u]) then                {005B7956..795D}
-        begin
-          blockMarke := DataModule2.tblOrte.RecNo;                     {005B7972 vtbl+150 = GetRecNo [0CC]}
-          WriteLn(gObjReserve3, '3 _LOC @P' + IntToStr(blockMarke) + '@');  {005B7963..79B3}
-          u := Zahl6(blockMarke);                                 {005B79C2..79CE}
-          if Pos(u, st1) = 0 then                               {005B79DC..79E3}
-          begin
-            u := Zahl6(blockMarke);
-            st1 := st1 + u + '*';
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, gObjReserve3,
+        Ereignis.Ort, st1, gIntWert35 = 1);
       u := DataModule2.tblPersonenQuelleb.AsString;                  {005B7A23..7A2E +5AC}
       if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B7A51..7A58}
       begin
@@ -2743,7 +2652,6 @@ var
   personenZaehler: Integer;                  {005A8E04 [ebp-8] Person-Zaehler (Start 1)}
   locList: AnsiString;          {005A8E44 [ebp-30] '*'-Liste der _LOC-Nummern}
   notizMerker: Integer;               {005A8EE0 [ebp-14] Merker pro Person (Start 0; gedausv haelt ihn in edi)}
-  plac: AnsiString;             {005A9887 [ebp-1C] '2 PLAC '-String (Ort,Lkr,Bland,Land)}
 begin
   { 005A7C40: gedaus - GEDCOM-Export (5.5.1) in die ueber SaveDialog1
     gewaehlte Datei. Zuerst wertet die Form26-Radiogruppe die Sortierung aus
@@ -2822,31 +2730,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then //005A97AE..97D9 jbe->9A02
-      begin
-        DataModule2.tblOrte.FindKey(                      //005A97DF..9805 ohne Result-Test
-          [DataModule2.tblPersonenGebort.AsString]);
-        plac := DataModule2.tblPersonenGebort.AsString + ',' + //005A981A..9887 CatN7 [ebp-1C]
-          DataModule2.tblOrteLkr.AsString + ',' +         //   0A64 Landkreis
-          DataModule2.tblOrteBland.AsString + ',' +       //   0A58 Bundesland
-          DataModule2.tblOrteLand.AsString;               //   0A4C Land
-        if gIntWert35 = 1 then                         //005A989A..98A1 jne->98E0
-          WriteLn(f, '2 PLAC ' + AnsiToUtf8(plac))        //005A98A3..98C7
-        else                                              //005A98DE jmp->990A / 98E0
-          WriteLn(f, '2 PLAC ' + plac);                   //005A98E0..98F3 Cat3
-        if DataModule2.tblOrte.FindKey(                   //005A990A..9947 je->9A02
-          [DataModule2.tblPersonenGebort.AsString]) then
-        begin
-          WriteLn(f, '3 _LOC @P' +
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');   //005A994D..9988 CatN3 (v150 = GetRecNo)
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);     //005A999F..99B5 6-stellig
-          if Pos(zeile, locList) = 0 then                     //005A99BA..99CA jne->9A02
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);   //005A99CF..99E5 (erneut)
-            locList := locList + zeile + '*';                 //005A99EA CatN3 [ebp-30]
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, f, Ereignis.Ort,
+        locList, gIntWert35 = 1);
       DataModule2.tblGedcomQuellenTitel.First;                          //005A9A02 innerhalb BIRT (Skip 96D9 -> 9AD1)
       if Trim(DataModule2.tblPersonenQuelleg.AsString) <> '' then //005A9A0F..9A3A jbe->9AD1
         if DataModule2.tblGedcomQuellenTitel.FindKey(                    //005A9A40..9A7D je->9AD1
@@ -2857,31 +2742,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then //005A9BFE..9C29 jbe->9E52
-      begin
-        DataModule2.tblOrte.FindKey(                       //005A9C2F..9C55 ohne Result-Test
-          [DataModule2.tblPersonenTaufort.AsString]);
-        plac := DataModule2.tblPersonenTaufort.AsString + ',' + //005A9C6A..9CD7 CatN7 [ebp-1C]
-          DataModule2.tblOrteLkr.AsString + ',' +
-          DataModule2.tblOrteBland.AsString + ',' +
-          DataModule2.tblOrteLand.AsString;
-        if gIntWert35 = 1 then                          //005A9CEA..9CF1 jne->9D30
-          WriteLn(f, '2 PLAC ' + AnsiToUtf8(plac))         //005A9CF3..9D17
-        else                                               //005A9D2E jmp->9D5A / 9D30
-          WriteLn(f, '2 PLAC ' + plac);                    //005A9D30..9D43 Cat3
-        if DataModule2.tblOrte.FindKey(                    //005A9D5A..9D97 je->9E52
-          [DataModule2.tblPersonenTaufort.AsString]) then
-        begin
-          WriteLn(f, '3 _LOC @P' +
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');    //005A9D9D..9DD8 CatN3 (v150 = GetRecNo)
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);      //005A9DEF..9E05 6-stellig
-          if Pos(zeile, locList) = 0 then                      //005A9E0A..9E1A jne->9E52
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);    //005A9E1F..9E35 (erneut)
-            locList := locList + zeile + '*';                  //005A9E3A CatN3 [ebp-30]
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, f, Ereignis.Ort,
+        locList, gIntWert35 = 1);
       DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';              //005A9E52 Reset im CHR-Block
       if Trim(DataModule2.tblPersonenQuellet.AsString) <> '' then //005A9E64..9E8F jbe->9F26
         if DataModule2.tblGedcomQuellenTitel.FindKey(                    //005A9E95..9ED2 je->9F26
@@ -2901,31 +2763,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenStort.AsString) <> '' then //005AA120..A14B jbe->A374
-      begin
-        DataModule2.tblOrte.FindKey(                       //005AA151..A177 ohne Result-Test
-          [DataModule2.tblPersonenStort.AsString]);
-        plac := DataModule2.tblPersonenStort.AsString + ',' +   //005AA18C..A1F9 CatN7 [ebp-1C]
-          DataModule2.tblOrteLkr.AsString + ',' +
-          DataModule2.tblOrteBland.AsString + ',' +
-          DataModule2.tblOrteLand.AsString;
-        if gIntWert35 = 1 then                          //005AA20C..A213 jne->A252
-          WriteLn(f, '2 PLAC ' + AnsiToUtf8(plac))         //005AA215..A239
-        else                                               //005AA250 jmp->A27C / A252
-          WriteLn(f, '2 PLAC ' + plac);                    //005AA252..A265 Cat3
-        if DataModule2.tblOrte.FindKey(                    //005AA27C..A2B9 je->A374
-          [DataModule2.tblPersonenStort.AsString]) then
-        begin
-          WriteLn(f, '3 _LOC @P' +
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');    //005AA2BF..A2FA CatN3 (v150 = GetRecNo)
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);      //005AA311..A327 6-stellig
-          if Pos(zeile, locList) = 0 then                      //005AA32C..A33C jne->A374
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);    //005AA341..A357 (erneut)
-            locList := locList + zeile + '*';                  //005AA35C CatN3 [ebp-30]
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, f, Ereignis.Ort,
+        locList, gIntWert35 = 1);
       DataModule2.tblGedcomQuellenTitel.First;                           //005AA374
       if Trim(DataModule2.tblPersonenQuelles.AsString) <> '' then //005AA381..A3AC jbe->A443
         if DataModule2.tblGedcomQuellenTitel.FindKey(                     //005AA3B2..A3EF je->A443
@@ -2943,31 +2782,8 @@ begin
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      if Trim(DataModule2.tblPersonenBegort.AsString) <> '' then //005AA63D..A668 jbe->A891
-      begin
-        DataModule2.tblOrte.FindKey(                        //005AA66E..A6A4 ohne Result-Test
-          [DataModule2.tblPersonenBegort.AsString]);
-        plac := DataModule2.tblPersonenBegort.AsString + ',' +   //005AA6A9..A724 CatN7 [ebp-1C]
-          DataModule2.tblOrteLkr.AsString + ',' +
-          DataModule2.tblOrteBland.AsString + ',' +
-          DataModule2.tblOrteLand.AsString;
-        if gIntWert35 = 1 then                           //005AA729..A730 jne->A76F
-          WriteLn(f, '2 PLAC ' + AnsiToUtf8(plac))          //005AA732..A768
-        else                                                //005AA76D jmp->A799 / A76F
-          WriteLn(f, '2 PLAC ' + plac);                     //005AA76F..A794 Cat3
-        if DataModule2.tblOrte.FindKey(                     //005AA799..A7D6 je->A891
-          [DataModule2.tblPersonenBegort.AsString]) then
-        begin
-          WriteLn(f, '3 _LOC @P' +
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');     //005AA7DC..A829 CatN3 (v150 = GetRecNo)
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);       //005AA82E..A844 6-stellig
-          if Pos(zeile, locList) = 0 then                       //005AA849..A859 jne->A891
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);     //005AA85B..A874 (erneut)
-            locList := locList + zeile + '*';                   //005AA879..A88C CatN3 [ebp-30]
-          end;
-        end;
-      end;
+      SchreibeGedcomPersonEreignisOrt(DataModule2, f, Ereignis.Ort,
+        locList, gIntWert35 = 1);
     end;                                                    // BURI-Ende vor A891
     DataModule2.tblGedcomQuellenTitel.First;                              //005AA891 ausserhalb BURI
     if Trim(DataModule2.tblPersonenQuelleb.AsString) <> '' then //005AA89E..A8C9 jbe->A960

@@ -47,10 +47,35 @@ procedure SchreibeGedcomPaarFamilienkopf(var ADatei: TextFile;
   const APaar: TGedcomExportPaar);
 function SchreibeGedcomPersonEreigniskopf(var ADatei: TextFile;
   const AEreignis: TGedcomPersonEreignis): Boolean;
+procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
+  const AName: AnsiString; const AOrt: TGedcomEreignisOrt; AUtf8: Boolean);
+procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
+  ANummer: Integer; var AOrtsliste: AnsiString);
 
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
+  const AName: AnsiString; const AOrt: TGedcomEreignisOrt; AUtf8: Boolean);
+var
+  Text: AnsiString;
+begin
+  Text := AName + ',' + AOrt.Kreis + ',' + AOrt.Bundesland + ',' + AOrt.Land;
+  if AUtf8 then Text := AnsiToUtf8(Text);
+  WriteLn(ADatei, IEGedcomEreignisOrt + Text);
+end;
+
+procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
+  ANummer: Integer; var AOrtsliste: AnsiString);
+var
+  Nummer: AnsiString;
+begin
+  WriteLn(ADatei, IEGedcomEreignisOrtVerweis + IntToStr(ANummer) + '@');
+  Nummer := Zahl6(ANummer);
+  if Pos(Nummer, AOrtsliste) = 0 then
+    AOrtsliste := AOrtsliste + Nummer + '*';
+end;
 
 function SchreibeGedcomPersonEreigniskopf(var ADatei: TextFile;
   const AEreignis: TGedcomPersonEreignis): Boolean;

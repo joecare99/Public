@@ -122,6 +122,8 @@ const
   IEGedcomTod = '1 DEAT';
   IEGedcomBestattung = '1 BURI';
   IEGedcomEreignisDatum = '2 DATE ';
+  IEGedcomEreignisOrt = '2 PLAC ';
+  IEGedcomEreignisOrtVerweis = '3 _LOC @P';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 

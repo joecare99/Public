@@ -62,7 +62,8 @@ uses
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
   AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
-  AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber;
+  AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
+  AHNGedcomExportDienst;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -1194,6 +1195,56 @@ var
       CheckEquals('Herr'#9'Herrn'#9'Max'#9'Test'#9'Weg 1'#9#9#9#9, Zeilen[1]);
     CheckEquals('1,', Fortschritt.Fortschritte);
   end;
+  procedure PruefeEreignisort;
+  const
+    Unbekannt = 'ZZNichtVorhanden930998';
+  var
+    DateiPuffer: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Ausgabe: TStringList;
+    Ortsliste, Nummer, FehlenderOrt: AnsiString;
+    OrtDaten: TGedcomEreignisOrt;
+  begin
+    Check(DataModule2.tblOrte.FindKey([TestOrt]));
+    Nummer := IntToStr(DataModule2.tblOrte.RecNo);
+    Check(not DataModule2.SucheGedcomEreignisOrt(Unbekannt));
+    OrtDaten := DataModule2.LeseGedcomEreignisOrt;
+    FehlenderOrt := Unbekannt + ',' + OrtDaten.Kreis + ',' +
+      OrtDaten.Bundesland + ',' + OrtDaten.Land;
+    Ortsliste := '';
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, TestOrt,
+          Ortsliste, False);
+        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, TestOrt,
+          Ortsliste, False);
+        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, Unbekannt,
+          Ortsliste, False);
+        SchreibeGedcomPersonEreignisOrt(DataModule2, Datei, '',
+          Ortsliste, False);
+      finally
+        CloseFile(Datei);
+      end;
+      Ausgabe := TStringList.Create;
+      try
+        Ausgabe.LoadFromFile(DateiPuffer);
+        CheckEquals('2 PLAC ' + TestOrt + ',,,DE'#13#10 +
+          '3 _LOC @P' + string(Nummer) + '@'#13#10 +
+          '2 PLAC ' + TestOrt + ',,,DE'#13#10 +
+          '3 _LOC @P' + string(Nummer) + '@'#13#10 +
+          '2 PLAC ' + string(FehlenderOrt) + #13#10, Ausgabe.Text);
+        CheckEquals(string(Zahl6(StrToInt(Nummer)) + '*'), string(Ortsliste));
+      finally
+        Ausgabe.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+  end;
 begin
   PersonOffen := DataModule2.tblPersonen7.Active;
   OrtOffen := DataModule2.tblOrte.Active;
@@ -1227,6 +1278,7 @@ begin
     CheckEquals(TestOrt, string(ExportOrt.Name));
     CheckEquals('EX', string(ExportOrt.Abkuerzung));
     CheckEquals('DE', string(ExportOrt.Land));
+    PruefeEreignisort;
     DataModule2.tblPersonen7.Append;
     DataModule2.tblPersonen7Nummer.AsInteger := TestNummer;
     DataModule2.tblPersonen7Name.AsString := 'Test';

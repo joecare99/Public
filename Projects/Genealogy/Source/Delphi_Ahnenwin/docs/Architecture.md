@@ -2150,6 +2150,9 @@ Geburts-, Tauf-, Sterbe- und Bestattungskopf lesen ihre Datums- und Ortsfelder
 ueber das Datenmodul; der Schreiber entscheidet ueber Kopf und Datumszeile.
 Die darauf folgenden, variantenabhaengigen Orts- und Quellenabfragen bleiben
 in ihrer bisherigen Reihenfolge.
+Ortsangaben der vier Personenereignisse koordiniert ein Exportdienst:
+Die zwei historischen Suchvorgaenge bleiben erhalten, ebenso Ausgabe und
+Deduplizierung der Ortsverweise.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

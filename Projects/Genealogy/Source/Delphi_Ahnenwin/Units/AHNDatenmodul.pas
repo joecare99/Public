@@ -945,6 +945,9 @@ type
       AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
     function LeseGedcomPersonEreignis(
       AArt: TGedcomPersonEreignisArt): TGedcomPersonEreignis;
+    function SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
+    function LeseGedcomEreignisOrt: TGedcomEreignisOrt;
+    function GedcomEreignisOrtSatznummer: Integer;
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -7254,6 +7257,23 @@ begin
         Result.Ort := tblPersonenBegort.AsString;
       end;
   end;
+end;
+
+function TDataModule2.SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
+begin
+  Result := tblOrte.FindKey([AOrt]);
+end;
+
+function TDataModule2.LeseGedcomEreignisOrt: TGedcomEreignisOrt;
+begin
+  Result.Kreis := tblOrteLkr.AsString;
+  Result.Bundesland := tblOrteBland.AsString;
+  Result.Land := tblOrteLand.AsString;
+end;
+
+function TDataModule2.GedcomEreignisOrtSatznummer: Integer;
+begin
+  Result := tblOrte.RecNo;
 end;
 
 procedure TDataModule2.DurchlaufeGedcomFamilienverweise(

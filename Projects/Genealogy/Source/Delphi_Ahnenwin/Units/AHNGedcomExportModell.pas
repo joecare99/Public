@@ -34,6 +34,9 @@ type
     Art: TGedcomPersonEreignisArt;
     Tag, Monat, Jahr, Ort: AnsiString;
   end;
+  TGedcomEreignisOrt = record
+    Kreis, Bundesland, Land: AnsiString;
+  end;
 
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
