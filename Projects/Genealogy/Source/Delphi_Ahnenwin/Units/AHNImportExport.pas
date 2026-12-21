@@ -2043,7 +2043,6 @@ var
   u6: AnsiString;           {00576EB0-Ergebnis 6-stellige Nummer, Vergleich}
   childCount: Integer;      {Anzahl Kinder im Paar-Eintrag [ebp-34]}
   childIdx: Integer;        {CHIL-Loop-Index, [ebp-0C] personNr-Slot-Reuse}
-  komFeld: TField;          {FieldByName('kommentar') per recon}
 begin
   { 005B5224: GEDCOM-Export "v" (GEDCOM 5.5.1) - stellt alle Daten der
     geöffneten Datenbank als GED-Datei neu zusammen (Aufruf nach
@@ -2382,44 +2381,14 @@ begin
     end;
     SchreibeGedcomPersonZusatzNotizen(gObjReserve3, Person, notizMerker,
       gIntWert35 = 1, True);
-    {Notizen zum Kommentar (TMemoField [5B0]) - ueber Form27.CheckBox1 abschaltbar}
-    if Form27.chkTexteausschlie223en.Checked then                            {005B853E..8555 [318] vtbl+0C4 GetChecked}
-    begin                                                       {005B8878 - Completion folgt in C4}
-    end
-    else if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then  {005B856B..8586 [5B0] TMemoField}
+    if not Form27.chkTexteausschlie223en.Checked then
+      if DataModule2.HatGedcomPersonKommentar then
     begin
-      Form1.BearbeitenFrame.memKommentar.Clear;                                        {005B858C..85A1 [40C] Memo1 vtbl+0DC (als Clear gelesen)}
-      komFeld := DataModule2.tblPersonen.FieldByName('kommentar');              {005B85A6..85B5 [5C] FieldByName}
-      Form1.BearbeitenFrame.memKommentar.Lines.Assign(komFeld);                        {005B85BE..85CC [Memo1+220]=Lines, vtbl+8 - aus TMemoField, recon als Assign}
-      if Form1.BearbeitenFrame.memKommentar.Lines.Count > 0 then                       {005B85D6..85EF [Memo1+220] vtbl+14 GetCount; jle -> 005B8878}
-      begin
-        if notizMerker = 0 then
-        begin
-          u := Form1.BearbeitenFrame.memKommentar.Lines[0];                            {005B861D..8661 [220] vtbl+0C Get(0)}
-          if gIntWert35 = 1 then                             {005B85FE}
-            WriteLn(gObjReserve3, '1 NOTE ' + AnsiToUtf8(u))   {005B863D CatN3}
-          else
-            WriteLn(gObjReserve3, '1 NOTE ' + u);              {005B8692 CatN3}
-        end
-        else
-        begin
-          u := Form1.BearbeitenFrame.memKommentar.Lines[0];
-          if gIntWert35 = 1 then                             {005B86C2}
-            WriteLn(gObjReserve3, '2 CONT ' + AnsiToUtf8(u))   {005B8701 CatN3}
-          else
-            WriteLn(gObjReserve3, '2 CONT ' + u);              {005B8753 CatN3}
-        end;
-        notizIndex := 1;                          {005B85A1 mov esi,1 - 2.Cont-Lines ab Zeile 2}
-        while notizIndex < Form1.BearbeitenFrame.memKommentar.Lines.Count do             {005B8777 vtbl+14 GetCount / 005B8870 cmp esi}
-        begin
-          u := Form1.BearbeitenFrame.memKommentar.Lines[notizIndex];                     {005B87C1..87C4 [220] vtbl+0C Get(esi)}
-          if gIntWert35 = 1 then                             {005B87A2}
-            WriteLn(gObjReserve3, '2 CONT ' + AnsiToUtf8(u))   {005B87E1 CatN3}
-          else
-            WriteLn(gObjReserve3, '2 CONT ' + u);              {005B8833 CatN3}
-          notizIndex := notizIndex + 1;                             {005B8857 inc esi}
-        end;
-      end;
+      Form1.BearbeitenFrame.memKommentar.Clear;
+      DataModule2.LeseGedcomPersonKommentar(
+        Form1.BearbeitenFrame.memKommentar.Lines, True);
+      SchreibeGedcomKommentar(gObjReserve3, Form1.BearbeitenFrame.memKommentar.Lines,
+        notizMerker, notizIndex, gIntWert35 = 1, True);
     end;
     {FAMS-Loop ueber gStrSortierListe3 (Paar-Eintraege, 12 Zeichen)}
     notizIndex := gStrSortierListe3.Count;                              {005B8878 [ebp-30]}
@@ -3465,66 +3434,15 @@ begin
     end;
     SchreibeGedcomPersonZusatzNotizen(f, Person, notizMerker,
       gIntWert35 = 1, False);
-    {Anmerkung zum Kommentar (TMemoField [5B0]) - ueber Form27.CheckBox1
-      abschaltbar (TOKBottomDlg1.GetChecked vtbl+0C4 per [318])}
-    if Form27.chkTexteausschlie223en.Checked then                        //005AB3EC..B403 jne->AB801
+    if not Form27.chkTexteausschlie223en.Checked then
+      if DataModule2.HatGedcomPersonKommentar then
     begin
-    end
-    else if Trim(DataModule2.tblPersonenKommentar.AsString) <> '' then //005AB409..B434 jbe->AB801
-    begin
-      Form1.BearbeitenFrame.memKommentar.Clear;                                    //005AB43A..449 vtbl+0DC
-      anzahl := 1;                          { [ebp-0C] Memo1-Lines-Zaehler - Slot-Wiederverwendung;
-                                              Fenster anzahl: 005A8929/005A8E7B, kein Ueberlapp mit 0C }
-      Form1.BearbeitenFrame.memKommentar.Lines.Assign(DataModule2.tblPersonenKommentar); //005AB456..494 [220]+8 Assign
-      if Form1.BearbeitenFrame.memKommentar.Lines.Count > 0 then                  //005AB47F..499 jle->AB801
-      begin
-        if notizMerker = 0 then                                  //005AB49F..B4A3 jne->AB56E
-        begin
-          notizMerker := 1;                                      //005AB4A9
-          if gIntWert35 = 1 then                        //005AB4B0..B4B7 jne->AB51C
-            WriteLn(f, '1 NOTE ' + AnsiToUtf8(             //005AB4B9..512 CatN3
-              Form1.BearbeitenFrame.memKommentar.Lines[0]))
-          else                                             //005AB517 jmp->B62B
-            WriteLn(f, '1 NOTE ' +                         //005AB51C..517
-              Form1.BearbeitenFrame.memKommentar.Lines[0]);
-        end
-        else                                               //005AB569 jmp->B62B
-        begin
-          if gIntWert35 = 1 then                        //005AB56E..B575 jne->AB5D7
-            WriteLn(f, '2 CONT ' + AnsiToUtf8(             //005AB577..5D5 CatN3
-              Form1.BearbeitenFrame.memKommentar.Lines[0]))
-          else                                             //005AB5D5 jmp->B624
-            WriteLn(f, '2 CONT ' +                         //005AB5D7..624
-              Form1.BearbeitenFrame.memKommentar.Lines[0]);
-          notizMerker := 1;                                      //005AB624
-        end;
-        while anzahl < Form1.BearbeitenFrame.memKommentar.Lines.Count do             //005AB62B..B644 jle->B801 //005AB64A jmp->B7E0 //005AB64F..B7FB jg->B64F Zopf? Kante
-        begin
-          {Zweig notizMerker=0 im Loop nicht erreichbar (notizMerker seit Vorblock = 1),
-            aus dem Listing 1:1 uebernommen}
-          if notizMerker = 0 then                                //005AB64F..B653 jne->AB71E
-          begin
-            notizMerker := 1;                                    //005AB659
-            if gIntWert35 = 1 then                      //005AB660..B667 jne->AB6CC
-              WriteLn(f, '1 NOTE ' + AnsiToUtf8(           //005AB669..6C2 CatN3
-                Form1.BearbeitenFrame.memKommentar.Lines[0]))
-            else                                           //005AB6C7 jmp->B7E0
-              WriteLn(f, '1 NOTE ' +                       //005AB6CC..718
-                Form1.BearbeitenFrame.memKommentar.Lines[0]);
-          end
-          else                                             //005AB719 jmp->B7E0
-          begin
-            notizMerker := 1;                                    //005AB71E
-            if gIntWert35 = 1 then                      //005AB725..B72C jne->AB78F
-              WriteLn(f, '2 CONT ' + AnsiToUtf8(           //005AB72E..788 CatN3
-                Form1.BearbeitenFrame.memKommentar.Lines[anzahl]))
-            else                                           //005AB78D jmp->B7DD
-              WriteLn(f, '2 CONT ' +                       //005AB78F..7D3
-                Form1.BearbeitenFrame.memKommentar.Lines[anzahl]);
-          end;
-          anzahl := anzahl + 1;                                  //005AB7DD
-        end;
-      end;
+      Form1.BearbeitenFrame.memKommentar.Clear;
+      anzahl := 1;
+      DataModule2.LeseGedcomPersonKommentar(
+        Form1.BearbeitenFrame.memKommentar.Lines, False);
+      SchreibeGedcomKommentar(f, Form1.BearbeitenFrame.memKommentar.Lines,
+        notizMerker, anzahl, gIntWert35 = 1, False);
     end;
     {FAMS/FAMC: Paar-Scan ueber Table32 [2B8] (Familienindex 'v'=[2C4]
       / 'm'=[2C8], Nummer-Feld Fn [2D0]); edi wird als reiner Scratch

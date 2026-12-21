@@ -2121,6 +2121,9 @@ fuer beide Exportvarianten auf. Unterschiedliche historische Rufzeichen-
 Positionen und nicht nach UTF-8 konvertierte Felder bleiben erhalten.
 Der Schreiber uebernimmt auch Schreibweisen- und Lebendstatus-Notizen;
 die unterschiedlichen historischen Regeln fuer Notizmarker bleiben bestehen.
+Kommentarzeilen liest das Datenmodul weiterhin in das bisher verwendete
+Memo; der Schreiber gibt sie aus. Auch die unterschiedlichen Notizmarker
+und der historische Zeilenzaehler des Gesamtexports bleiben erhalten.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

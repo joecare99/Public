@@ -2,7 +2,7 @@ unit AHNGedcomExportSchreiber;
 
 interface
 
-uses AHNGedcomExportModell;
+uses Classes, AHNGedcomExportModell;
 
 type
   TGedcomAbsender = record
@@ -19,10 +19,50 @@ procedure SchreibeGedcomPersonFelder(var ADatei: TextFile;
 procedure SchreibeGedcomPersonZusatzNotizen(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; var ANotizMerker: Integer;
   AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomKommentar(var ADatei: TextFile; AZeilen: TStrings;
+  var ANotizMerker, AIndex: Integer; AUtf8, AVorfahren: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomKommentar(var ADatei: TextFile; AZeilen: TStrings;
+  var ANotizMerker, AIndex: Integer; AUtf8, AVorfahren: Boolean);
+var
+  Text, Praefix: AnsiString;
+begin
+  if AZeilen.Count = 0 then Exit;
+  if ANotizMerker = 0 then
+  begin
+    Praefix := IEGedcomNotiz;
+    if not AVorfahren then ANotizMerker := 1;
+  end
+  else
+    Praefix := IEGedcomNotizFortsetzung;
+  Text := AZeilen[0];
+  if AUtf8 then Text := AnsiToUtf8(Text);
+  WriteLn(ADatei, Praefix + Text);
+  if not AVorfahren then ANotizMerker := 1;
+  if AVorfahren then AIndex := 1;
+  while AIndex < AZeilen.Count do
+  begin
+    if (not AVorfahren) and (ANotizMerker = 0) then
+    begin
+      ANotizMerker := 1;
+      Praefix := IEGedcomNotiz;
+      Text := AZeilen[0];
+    end
+    else
+    begin
+      if not AVorfahren then ANotizMerker := 1;
+      Praefix := IEGedcomNotizFortsetzung;
+      Text := AZeilen[AIndex];
+    end;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, Praefix + Text);
+    Inc(AIndex);
+  end;
+end;
 
 procedure SchreibeGedcomPersonZusatzNotizen(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; var ANotizMerker: Integer;

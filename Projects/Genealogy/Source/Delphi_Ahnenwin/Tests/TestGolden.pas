@@ -662,6 +662,8 @@ var
   VaterAngelegt, KindAngelegt, Vorfahre1Angelegt, Vorfahre2Angelegt: Boolean;
   PersonenMarke, KinderMarke, EhenMarke, VorfahrenMarke: TBookmark;
   ExportPerson: TGedcomExportPerson;
+  Kommentar: TStringList;
+  KommentarText: string;
 begin
   PersonenOffen := DataModule2.tblPersonen.Active;
   KinderOffen := DataModule2.tblPersonen4.Active;
@@ -710,6 +712,7 @@ begin
     DataModule2.tblPersonenGeschlecht.AsString := 'M';
     DataModule2.tblPersonenName.AsString := 'Muster';
     DataModule2.tblPersonenVornamen.AsString := 'Max';
+    DataModule2.tblPersonenKommentar.AsString := 'Erste'#13#10'Zweite';
     DataModule2.tblPersonen.Post;
     VaterAngelegt := True;
     ExportPerson := DataModule2.LeseGedcomExportPerson;
@@ -717,6 +720,19 @@ begin
     CheckEquals('Muster', string(ExportPerson.Name));
     CheckEquals('Max', string(ExportPerson.Vornamen));
     CheckEquals('M', string(ExportPerson.Geschlecht));
+    Check(DataModule2.HatGedcomPersonKommentar);
+    Kommentar := TStringList.Create;
+    try
+      DataModule2.LeseGedcomPersonKommentar(Kommentar, True);
+      Check(Kommentar.Count >= 2);
+      CheckEquals('Erste', Kommentar[Kommentar.Count - 2]);
+      CheckEquals('Zweite', Kommentar[Kommentar.Count - 1]);
+      KommentarText := Kommentar.Text;
+      DataModule2.LeseGedcomPersonKommentar(Kommentar, False);
+      CheckEquals(KommentarText, Kommentar.Text);
+    finally
+      Kommentar.Free;
+    end;
     DataModule2.tblPersonen.Append;
     DataModule2.tblPersonenNummer.AsInteger := Kind;
     DataModule2.tblPersonenGeschlecht.AsString := 'M';

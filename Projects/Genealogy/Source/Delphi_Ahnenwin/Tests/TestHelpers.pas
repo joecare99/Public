@@ -41,6 +41,7 @@ type
     procedure TestGedcomKopf;
     procedure TestGedcomPerson;
     procedure TestGedcomPersonZusatzNotizen;
+    procedure TestGedcomKommentar;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -49,6 +50,72 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomKommentar;
+var
+  Zeilen: TStringList;
+  Merker, Index: Integer;
+
+  function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomKommentar(Datei, Zeilen, Merker, Index, AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Zeilen := TStringList.Create;
+  try
+    Zeilen.Add('M' + #252 + 'ller');
+    Zeilen.Add('');
+    Zeilen.Add('Ende');
+    Merker := 0;
+    Index := 99;
+    CheckEquals(string('1 NOTE M' + #$C3#$BC + 'ller'#13#10 +
+      '2 CONT '#13#10'2 CONT Ende'#13#10), string(Ausgabe(True, True)));
+    CheckEquals(0, Merker);
+    CheckEquals(3, Index);
+    Merker := 1;
+    Index := 1;
+    CheckEquals(string('2 CONT M' + #252 + 'ller'#13#10 +
+      '2 CONT '#13#10'2 CONT Ende'#13#10), string(Ausgabe(False, False)));
+    CheckEquals(1, Merker);
+    CheckEquals(3, Index);
+    Merker := 0;
+    Index := 1;
+    Check(Pos('1 NOTE ', Ausgabe(False, False)) = 1);
+    CheckEquals(1, Merker);
+    Zeilen.Clear;
+    Merker := 0;
+    Index := 1;
+    CheckEquals('', string(Ausgabe(False, False)));
+    CheckEquals(0, Merker);
+    CheckEquals(1, Index);
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomPersonZusatzNotizen;
 var

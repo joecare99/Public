@@ -937,6 +937,8 @@ type
     procedure ErstelleGedcomPaare(var AAdoptionsVerweise: AnsiString;
       AFortschritt: TGedcomPaarFortschritt);
     function LeseGedcomExportPerson: TGedcomExportPerson;
+    function HatGedcomPersonKommentar: Boolean;
+    procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
       APaare, AKinder: TStrings);
     procedure PositioniereAdressenExport;
@@ -7155,6 +7157,20 @@ begin
   Result.Religion := tblPersonenReligion.AsString;
   Result.ID := tblPersonenIDNR.AsString;
   Result.Lebt := tblPersonenLebt.AsString;
+end;
+
+function TDataModule2.HatGedcomPersonKommentar: Boolean;
+begin
+  Result := Trim(tblPersonenKommentar.AsString) <> '';
+end;
+
+procedure TDataModule2.LeseGedcomPersonKommentar(AZeilen: TStrings;
+  APerFeldname: Boolean);
+begin
+  if APerFeldname then
+    AZeilen.Assign(tblPersonen.FieldByName('kommentar'))
+  else
+    AZeilen.Assign(tblPersonenKommentar);
 end;
 
 procedure TDataModule2.ErstelleGedcomPaare(
