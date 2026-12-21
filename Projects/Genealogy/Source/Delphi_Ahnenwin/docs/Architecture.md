@@ -171,6 +171,7 @@ Bei der Kindersuche liest das Datenmodul den aktuellen Namen und den
 ausgewaehlten Partner; der Suchdialog bleibt im Formular.
 Ehezeilen des HTML-Familienblatts erhalten Rohdaten aus dem Datenmodul und
 werden im Dienst `AHNFamilienblattHTML` ohne UI-Abhaengigkeit geschrieben.
+Der nicht aufgerufene fruehere Ehezeilen-Helfer wurde entfernt.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

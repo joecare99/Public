@@ -6011,54 +6011,6 @@ begin
   ActiveControl := BearbeitenFrame.cmbWert4;
 end;
 
-{ Ehezeilen aus Table10 (MRG.DB) fuer Vater/Schwiegervater der
-  Startperson - 005F6D06..005F74A3 und 005F87D7..005F8F48.
-  Original-Strings: 'oo (S) ' (ohne Doppelpunkt), 'oo (K) ', 'oo ',
-  'o-o ', 'o|o ', 'TZ: ' (CheckBox6, Offset 314). }
-procedure famblEheZeilen10(ANummer: Integer);
-var
-  datum: AnsiString;
-  nameText: AnsiString;
-  quell: AnsiString;
-  gespeichert: Integer;
-begin
-  if ANummer <= 0 then
-    Exit;
-  gespeichert := DataModule2.tblPersonenNummer.AsInteger;
-  DataModule2.tblEhen2.Open;
-  DataModule2.tblEhen2.IndexName := 'num';
-  if not DataModule2.tblEhen2.FindKey([ANummer]) then
-    Exit;
-  quell := '';
-  if Form17.chkQuellen.Checked and
-     (Trim(DataModule2.tblEhen2Hqu.AsString) <> '') then
-    quell := ' [' + DataModule2.tblEhen2Hqu.AsString + ']';
-  if (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') or
-     (Trim(DataModule2.tblEhen2Saort.AsString) <> '') then
-  begin
-    datum := DataModule2.tblEhen2Satag.AsString + '.' +
-      DataModule2.tblEhen2Samonat.AsString + '.' +
-      DataModule2.tblEhen2Sajahr.AsString;
-    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
-    WriteLn(TextFile(gHtmlDatei), 'oo (S): ' + nameText + ' ' +
-      DataModule2.tblEhen2Saort.AsString + quell + '<BR>');
-    if Form17.chkTrauzeugen.Checked and
-       (Trim(DataModule2.tblEhen2Trauz.AsString) <> '') then
-      WriteLn(TextFile(gHtmlDatei), 'TZ: ' + DataModule2.tblEhen2Trauz.AsString + '<BR>');
-  end;
-  if (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') or
-     (Trim(DataModule2.tblEhen2Schort.AsString) <> '') then
-  begin
-    datum := DataModule2.tblEhen2Schtag.AsString + '.' +
-      DataModule2.tblEhen2Schmonat.AsString + '.' +
-      DataModule2.tblEhen2Schjahr.AsString;
-    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
-    WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
-      DataModule2.tblEhen2Schort.AsString + quell + '<BR>');
-  end;
-  DataModule2.tblPersonen.FindKey([gespeichert]);
-end;
-
 procedure TForm1.FamblHTML;
 var
   startNr: Integer;                            //edi
