@@ -87,6 +87,9 @@ type
 function VorfahrenAlphabetzeile(const ADaten: TVorfahrenAlphabetDaten):
   TVorfahrenAlphabetZeile;
 function VorfahrenVorschauzeile(const ANummer, AText: string): string;
+function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
+  const AText, ALetzteQuelle: string; AMitQuellen, AMitTrauzeugen: Boolean;
+  var ANummerText, ADatumText: string): string;
 
 implementation
 
@@ -292,6 +295,56 @@ begin
   Nummer := Trim(ANummer);
   if (Nummer <> '') and (Nummer <> Trim(AText)) then
     Result := Nummer + ' ' + AText;
+end;
+
+function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
+  const AText, ALetzteQuelle: string; AMitQuellen, AMitTrauzeugen: Boolean;
+  var ANummerText, ADatumText: string): string;
+
+  procedure SetzeDatum(const ATag, AMonat, AJahr: string);
+  begin
+    ANummerText := ATag + '.' + AMonat + '.' + AJahr;
+    ADatumText := DatumNormalisiertUnit1(ANummerText);
+  end;
+
+begin
+  Result := AText;
+  if Pos('Ehes', ADaten.Verbindung) > 0 then
+  begin
+    if (Trim(ADaten.SaJahr) <> '') or (Trim(ADaten.SaOrt) <> '') then
+    begin
+      SetzeDatum(ADaten.SaTag, ADaten.SaMonat, ADaten.SaJahr);
+      Result := Result + #13#10 + 'ooS ' + ADatumText + ' ' + ADaten.SaOrt;
+      if AMitTrauzeugen and (Trim(ADaten.SaTrauzeugen) <> '') then
+        Result := Result + ' (TZ: ' + ADaten.SaTrauzeugen + ')';
+      if AMitQuellen and (Trim(ADaten.Verbindung) <> ALetzteQuelle) then
+        Result := Result + #13#10 + '[Qu: ' + ADaten.Quellentitel + ']';
+    end;
+  end
+  else
+  begin
+    if (Trim(ADaten.HJahr) <> '') or (Trim(ADaten.HOrt) <> '') then
+    begin
+      SetzeDatum(ADaten.HTag, ADaten.HMonat, ADaten.HJahr);
+      if ADaten.HTag = 'HK' then
+        Result := Result + #13#10 + 'oo ' + ADatumText + ' ' + ADaten.HOrt
+      else
+        Result := Result + #13#10 + 'ooK ' + ADatumText + ' ' + ADaten.HOrt;
+      if AMitTrauzeugen and (Trim(ADaten.Trauzeugen) <> '') then
+        Result := Result + ' (TZ: ' + ADaten.Trauzeugen + ')';
+      if AMitQuellen then
+        Result := Result + #13#10 + '[Qu: ' + ADaten.Quellentitel + ']';
+    end
+    else if Pos('ander', ADaten.Verbindung) > 0 then
+      Result := Result + #13#10 + 'oo';
+    if Pos('geschieden', ADaten.Verbindung) > 0 then
+    begin
+      SetzeDatum(ADaten.SchTag, ADaten.SchMonat, ADaten.SchJahr);
+      Result := Result + #13#10 + 'o-o ' + ADatumText + ' ' + ADaten.SchOrt;
+      if AMitQuellen then
+        Result := Result + #13#10 + '[Qu: ' + ADaten.Quellentitel + ']';
+    end;
+  end;
 end;
 
 class function TAnzeigeViewModel.VorfahrenUntertitel(const AName, AVornamen: string;

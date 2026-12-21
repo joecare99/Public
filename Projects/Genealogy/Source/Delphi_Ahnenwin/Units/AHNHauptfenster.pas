@@ -3365,6 +3365,7 @@ var
   datumText, zeilenText, textPuffer, letzteQuelle: AnsiString; //Datums-/Zeilenpuffer
   aktuelleNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
   Duplikate: TVorfahrenDuplikateModel;
+  EheDaten: TVorfahrenEheDaten;
   zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
 begin
@@ -3490,96 +3491,14 @@ begin
           //(140) lesen und als 'ooS ' bzw. 'oo '-Zeilen in
           //Table14Zeile ergaenzen. CheckBox14/15 steuern die
           //Trauzeugen- und Quellenangaben.
-          if aktuelleNummer > 0 then                       //00609165/0060916F
+          if DataModule2.BereiteVorfahreneheVor(aktuelleNummer,
+            Form19.chkQuellen.Checked, EheDaten, zeilenText) then
           begin
-            DataModule2.tblEhen4.FindKey([DataModule2.tblPersonen7Nummer.AsInteger]); //006091A0
-            if DataModule2.tblEhen4.FindKey([DataModule2.tblPersonen7Nummer.AsInteger]) then
-            begin
-              while (DataModule2.tblEhen4Epnum.AsInteger <> aktuelleNummer) and
-                    (not DataModule2.tblEhen4.Eof) do      //006091C4/006091EC
-                DataModule2.tblEhen4.Next;                 //006091D3
-              if DataModule2.tblEhen4Epnum.AsInteger = aktuelleNummer then
-              begin
-                DataModule2.tblAusgabeZeilen.Edit;                 //00609225
-                zeilenText := DataModule2.tblAusgabeZeilenZeile.AsString;
-                //00609242-00609603: 'Ehes' in Verbind (4F8)?
-                if Pos('Ehes', DataModule2.tblEhen4Verbind.AsString) > 0 then //00609254
-                begin
-                  if (Trim(DataModule2.tblEhen4Sajahr.AsString) <> '') or
-                     (Trim(DataModule2.tblEhen4Saort.AsString) <> '') then //0060928A/006092BC
-                  begin
-                    nummerText := DataModule2.tblEhen4Satag.AsString + '.' +
-                      DataModule2.tblEhen4Samonat.AsString + '.' +
-                      DataModule2.tblEhen4Sajahr.AsString; //00609359
-                    datumNormalisieren(nummerText, datumText);        //0060936A
-                    zeilenText := zeilenText + #13 + #10 + 'ooS ' + datumText + ' ' +
-                      DataModule2.tblEhen4Saort.AsString;  //006093A3 (@LStrCatN 6)
-                    if Form19.chkHofname.Checked and
-                       (Trim(DataModule2.tblEhen4Satrauz.AsString) <> '') then //006093DA/00609410
-                      zeilenText := zeilenText + ' (TZ: ' +
-                        DataModule2.tblEhen4Satrauz.AsString + ')'; //00609463
-                    if Form19.chkQuellen.Checked then      //0060949A
-                    begin
-                      DataModule2.tblGedcomQuellenTitel.FindKey([Trim(DataModule2.tblEhen4Verbind.AsString)]); //00609514
-                      if Trim(DataModule2.tblEhen4Verbind.AsString) <> letzteQuelle then
-                        zeilenText := zeilenText + #13 + #10 + '[Qu: ' +
-                          DataModule2.tblGedcomQuellenTitelTitel.AsString + ']'; //00609574 (@LStrCatN 6, 0A18)
-                    end;
-                  end;
-                end
-                //00609608-00609E5B: alle weiteren Verbindungen
-                //('oo ', 'ooK ', 'oo', 'o-o ') nach demselben
-                //Muster: #13#10 + Kennung + Datum + Ort, optional
-                //'(TZ: ...)' und '[Qu: ...]'.
-                else
-                begin
-                  if (Trim(DataModule2.tblEhen4Hjahr.AsString) <> '') or
-                     (Trim(DataModule2.tblEhen4Hort.AsString) <> '') then
-                  begin
-                    nummerText := DataModule2.tblEhen4Htag.AsString + '.' +
-                      DataModule2.tblEhen4Hmonat.AsString + '.' +
-                      DataModule2.tblEhen4Hjahr.AsString;
-                    datumNormalisieren(nummerText, datumText);
-                    if DataModule2.tblEhen4Htag.AsString = 'HK' then
-                      zeilenText := zeilenText + #13 + #10 + 'oo ' + datumText + ' ' +
-                        DataModule2.tblEhen4Hort.AsString
-                    else
-                      zeilenText := zeilenText + #13 + #10 + 'ooK ' + datumText + ' ' +
-                        DataModule2.tblEhen4Hort.AsString;
-                    if Form19.chkHofname.Checked and
-                       (Trim(DataModule2.tblEhen4Trauz.AsString) <> '') then
-                      zeilenText := zeilenText + ' (TZ: ' +
-                        DataModule2.tblEhen4Trauz.AsString + ')';
-                    if Form19.chkQuellen.Checked then
-                    begin
-                      DataModule2.tblGedcomQuellenTitel.FindKey([Trim(DataModule2.tblEhen4Verbind.AsString)]);
-                      zeilenText := zeilenText + #13 + #10 + '[Qu: ' +
-                        DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
-                    end;
-                  end
-                  else if Pos('ander', DataModule2.tblEhen4Verbind.AsString) > 0 then
-                    zeilenText := zeilenText + #13 + #10 + 'oo';
-                  if Pos('geschieden', DataModule2.tblEhen4Verbind.AsString) > 0 then
-                  begin
-                    nummerText := DataModule2.tblEhen4Schtag.AsString + '.' +
-                      DataModule2.tblEhen4Schmonat.AsString + '.' +
-                      DataModule2.tblEhen4Schjahr.AsString;
-                    datumNormalisieren(nummerText, datumText);
-                    zeilenText := zeilenText + #13 + #10 + 'o-o ' + datumText + ' ' +
-                      DataModule2.tblEhen4Schort.AsString;
-                    if Form19.chkQuellen.Checked then
-                      zeilenText := zeilenText + #13 + #10 + '[Qu: ' +
-                        DataModule2.tblGedcomQuellenTitelTitel.AsString + ']';
-                  end;
-                end;
-                DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText; //00609E4B (Edit-Feld)
-                DataModule2.tblAusgabeZeilen.Post;
-                //006095F1/00609E5B: sortierte Liste gSortierteKekZeilen
-                //erhaelt die Kek-Zeile (zahl25 vom Koeffizienten).
-                gSortierteKekZeilen.Add(nummerText + #15 +
-                  zahl25(DataModule2.tblVorfahrenKek.AsFloat)); //006095EC
-              end;
-            end;
+            zeilenText := AHNAnzeigeVM.VorfahrenEhezeile(EheDaten, zeilenText,
+              letzteQuelle, Form19.chkQuellen.Checked, Form19.chkHofname.Checked,
+              nummerText, datumText);
+            DataModule2.SchreibeVorfahrenehe(zeilenText, nummerText,
+              gSortierteKekZeilen);
           end;
         end;
           //00609E75-0060B5AD: Namenszeile, optionale Merkmale

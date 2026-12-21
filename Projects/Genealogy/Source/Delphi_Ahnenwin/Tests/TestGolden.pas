@@ -1243,6 +1243,9 @@ var
   taste: Char;
   quelle: TQuellenEingabefeld;
   quellenfelder: array[qefPerson..qefScheidung] of TField;
+  vorfahrenEhe: TVorfahrenEheDaten;
+  eheText, eheNummer, eheDatum: string;
+  sortierteEhen: TStringList;
 
   procedure PruefeSprungzeile(ANummer: Integer; const ABeschreibung: string);
   var
@@ -2185,6 +2188,49 @@ begin
       DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
       if DataModule2.tblGedcomQuellenTitel.FindKey(['TestQuelle930000']) then
         DataModule2.tblGedcomQuellenTitel.Delete;
+    end;
+    DataModule2.tblPersonen7.IndexName := '';
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
+    DataModule2.tblEhen4.IndexName := 'num';
+    DataModule2.tblEhen4.Append;
+    DataModule2.tblEhen4Nummer.AsInteger := Basis + 2;
+    DataModule2.tblEhen4Epnum.AsInteger := Basis + 2;
+    DataModule2.tblEhen4Verbind.AsString := 'Ehes';
+    DataModule2.tblEhen4Sajahr.AsString := '1910';
+    DataModule2.tblEhen4Saort.AsString := 'Testort';
+    DataModule2.tblEhen4.Post;
+    DataModule2.tblVorfahren.Open;
+    DataModule2.tblVorfahren.Close;
+    DataModule2.tblVorfahren.EmptyTable;
+    DataModule2.tblVorfahren.Open;
+    DataModule2.tblVorfahren.Append;
+    DataModule2.tblVorfahrenLfdn.AsInteger := 1;
+    DataModule2.tblVorfahrenKek.AsFloat := 1;
+    DataModule2.tblVorfahren.Post;
+    DataModule2.tblAusgabeZeilen.Open;
+    DataModule2.tblAusgabeZeilen.Append;
+    DataModule2.tblAusgabeZeilenZeile.AsString := 'Ausgangszeile';
+    DataModule2.tblAusgabeZeilen.Post;
+    sortierteEhen := TStringList.Create;
+    try
+      Check(DataModule2.BereiteVorfahreneheVor(Basis + 2, False,
+        vorfahrenEhe, eheText));
+      CheckEquals('Ausgangszeile', eheText);
+      CheckEquals('Testort', vorfahrenEhe.SaOrt);
+      Check(DataModule2.tblAusgabeZeilen.State = dsEdit);
+      eheNummer := 'vorher';
+      eheDatum := 'vorher';
+      eheText := AHNAnzeigeVM.VorfahrenEhezeile(vorfahrenEhe, eheText, '',
+        False, False, eheNummer, eheDatum);
+      DataModule2.SchreibeVorfahrenehe(eheText, eheNummer, sortierteEhen);
+      Check(DataModule2.tblAusgabeZeilen.State = dsBrowse);
+      CheckEquals(eheText, DataModule2.tblAusgabeZeilenZeile.AsString);
+      CheckEquals(1, sortierteEhen.Count);
+      CheckEquals(eheNummer + #15 + AHNHelpers.Zahl25(1), sortierteEhen[0]);
+      Check(not DataModule2.BereiteVorfahreneheVor(0, False,
+        vorfahrenEhe, eheText));
+    finally
+      sortierteEhen.Free;
     end;
   finally
     automation.FTimer.Enabled := False;

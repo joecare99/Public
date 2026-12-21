@@ -44,6 +44,7 @@ type
     procedure TestVorfahrenUntertitel;
     procedure TestVorfahrenAlphabetzeile;
     procedure TestVorfahrenVorschauzeile;
+    procedure TestVorfahrenEhezeile;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
     procedure TestPlausibilitaetsGrunddaten;
@@ -136,6 +137,42 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenEhezeile;
+var
+  Daten: TVorfahrenEheDaten;
+  Nummer, Datum, Zeile: string;
+begin
+  Daten.Verbindung := 'Ehes';
+  Daten.SaTag := '1'; Daten.SaMonat := '2'; Daten.SaJahr := '1900';
+  Daten.SaOrt := 'Ort'; Daten.SaTrauzeugen := 'Anna';
+  Daten.Quellentitel := 'Kirchenbuch';
+  Nummer := 'vorher'; Datum := 'vorher';
+  Zeile := AHNAnzeigeVM.VorfahrenEhezeile(Daten, 'Person', '', True, True,
+    Nummer, Datum);
+  CheckEquals('Person' + #13#10 + 'ooS 1.2.1900 Ort (TZ: Anna)' +
+    #13#10 + '[Qu: Kirchenbuch]', Zeile);
+  CheckEquals('1.2.1900', Nummer);
+  CheckEquals('1.2.1900', Datum);
+  Zeile := AHNAnzeigeVM.VorfahrenEhezeile(Daten, '', 'Ehes', True, False,
+    Nummer, Datum);
+  CheckEquals(#13#10 + 'ooS 1.2.1900 Ort', Zeile);
+  Daten.Verbindung := 'ander geschieden';
+  Daten.HJahr := ''; Daten.HOrt := '';
+  Daten.SchTag := '3'; Daten.SchMonat := '4'; Daten.SchJahr := '1950';
+  Daten.SchOrt := 'Stadt';
+  Zeile := AHNAnzeigeVM.VorfahrenEhezeile(Daten, '', '', True, False,
+    Nummer, Datum);
+  CheckEquals(#13#10 + 'oo' + #13#10 + 'o-o 3.4.1950 Stadt' +
+    #13#10 + '[Qu: Kirchenbuch]', Zeile);
+  CheckEquals('3.4.1950', Nummer);
+  Daten.Verbindung := 'verheiratet';
+  Daten.HTag := '5'; Daten.HMonat := '6'; Daten.HJahr := '1910';
+  Daten.HOrt := 'Dorf'; Daten.Trauzeugen := 'Karl';
+  Zeile := AHNAnzeigeVM.VorfahrenEhezeile(Daten, '', '', False, True,
+    Nummer, Datum);
+  CheckEquals(#13#10 + 'ooK 5.6.1910 Dorf (TZ: Karl)', Zeile);
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenNamensgruppen;

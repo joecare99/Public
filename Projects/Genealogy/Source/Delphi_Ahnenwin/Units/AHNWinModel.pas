@@ -13,6 +13,11 @@ type
     Gebtag, Gebmonat, Gebjahr, Tauftag, Taufmonat, Taufjahr: string;
     Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
   end;
+  TVorfahrenEheDaten = record
+    Verbindung, SaTag, SaMonat, SaJahr, SaOrt, SaTrauzeugen: string;
+    HTag, HMonat, HJahr, HOrt, Trauzeugen: string;
+    SchTag, SchMonat, SchJahr, SchOrt, Quellentitel: string;
+  end;
   TVorfahrenAlphabetZeile = record
     Name, Geburtszusatz, Sterbezusatz, Geburtsjahr, Sterbejahr: string;
     LetzterDatumstext, LetztesDatum: string;

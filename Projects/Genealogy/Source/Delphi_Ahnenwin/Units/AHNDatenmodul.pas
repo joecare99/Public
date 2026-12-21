@@ -979,6 +979,10 @@ type
       AFormat: TVorfahrenVorschauFormat): Boolean;
     procedure OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
       AFormat: TVorfahrenGruppenFormat);
+    function BereiteVorfahreneheVor(ANummer: Integer; AMitQuellen: Boolean;
+      out ADaten: TVorfahrenEheDaten; out AText: string): Boolean;
+    procedure SchreibeVorfahrenehe(const AText, ANummerText: string;
+      ASortierteKekZeilen: TStrings);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2921,6 +2925,57 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+function TDataModule2.BereiteVorfahreneheVor(ANummer: Integer;
+  AMitQuellen: Boolean; out ADaten: TVorfahrenEheDaten; out AText: string): Boolean;
+var
+  QuelleSuchen: Boolean;
+begin
+  Result := False;
+  if ANummer <= 0 then Exit;
+  tblEhen4.FindKey([tblPersonen7Nummer.AsInteger]);
+  if not tblEhen4.FindKey([tblPersonen7Nummer.AsInteger]) then Exit;
+  while (tblEhen4Epnum.AsInteger <> ANummer) and not tblEhen4.Eof do
+    tblEhen4.Next;
+  if tblEhen4Epnum.AsInteger <> ANummer then Exit;
+  tblAusgabeZeilen.Edit;
+  AText := tblAusgabeZeilenZeile.AsString;
+  ADaten.Verbindung := tblEhen4Verbind.AsString;
+  ADaten.SaTag := tblEhen4Satag.AsString;
+  ADaten.SaMonat := tblEhen4Samonat.AsString;
+  ADaten.SaJahr := tblEhen4Sajahr.AsString;
+  ADaten.SaOrt := tblEhen4Saort.AsString;
+  ADaten.SaTrauzeugen := tblEhen4Satrauz.AsString;
+  ADaten.HTag := tblEhen4Htag.AsString;
+  ADaten.HMonat := tblEhen4Hmonat.AsString;
+  ADaten.HJahr := tblEhen4Hjahr.AsString;
+  ADaten.HOrt := tblEhen4Hort.AsString;
+  ADaten.Trauzeugen := tblEhen4Trauz.AsString;
+  ADaten.SchTag := tblEhen4Schtag.AsString;
+  ADaten.SchMonat := tblEhen4Schmonat.AsString;
+  ADaten.SchJahr := tblEhen4Schjahr.AsString;
+  ADaten.SchOrt := tblEhen4Schort.AsString;
+  if Pos('Ehes', ADaten.Verbindung) > 0 then
+    QuelleSuchen := (Trim(ADaten.SaJahr) <> '') or (Trim(ADaten.SaOrt) <> '')
+  else
+    QuelleSuchen := (Trim(ADaten.HJahr) <> '') or (Trim(ADaten.HOrt) <> '');
+  if AMitQuellen and QuelleSuchen then
+    tblGedcomQuellenTitel.FindKey([Trim(ADaten.Verbindung)]);
+  if AMitQuellen and (QuelleSuchen or ((Pos('Ehes', ADaten.Verbindung) = 0)
+    and (Pos('geschieden', ADaten.Verbindung) > 0))) then
+    ADaten.Quellentitel := tblGedcomQuellenTitelTitel.AsString
+  else
+    ADaten.Quellentitel := '';
+  Result := True;
+end;
+
+procedure TDataModule2.SchreibeVorfahrenehe(const AText, ANummerText: string;
+  ASortierteKekZeilen: TStrings);
+begin
+  tblAusgabeZeilenZeile.AsString := AText;
+  tblAusgabeZeilen.Post;
+  ASortierteKekZeilen.Add(ANummerText + #15 + Zahl25(tblVorfahrenKek.AsFloat));
 end;
 
 procedure TDataModule2.OrdneVorfahrenausgabe(AAlphabetisch: Boolean;

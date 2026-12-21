@@ -151,6 +151,9 @@ Die Vorschauzeilen werden ueber das Datenmodul gelesen und im Anzeige-ViewModel
 mit der Nummer kombiniert; das Formular zeigt die Vorschau oder die Leermeldung.
 Die Namenserkennung fuer alphabetische Gruppenkopfe liegt im Model, deren
 Tabellensortierung und Einfuegen der Zeilen im Datenmodul.
+Ehezeilen der chronologischen Vorfahrenliste werden aus Datenrecords im
+Anzeige-ViewModel zusammengesetzt; Tabellen- und Quellencursor bleiben im
+Datenmodul, einschliesslich der historischen Quellenauswahl bei Scheidungen.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
