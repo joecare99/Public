@@ -81,7 +81,7 @@ uses
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinienVM, AHNAdressenExport,
-  AHNImportExportFormatStrings, AHNGedcomExportSchreiber;
+  AHNImportExportFormatStrings, AHNGedcomExportSchreiber, AHNGedcomExportModell;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -2029,6 +2029,7 @@ end;
 
 procedure TForm3.gedausv;
 var
+  Person: TGedcomExportPerson;
   krg: Integer;
   u, st1, st2, st3, st4, st5: AnsiString;
   uLoc: AnsiString;         {C6: [ebp-18] Copy-Slot st1 / [ebp-978] Table38N-Extrakt}
@@ -2098,74 +2099,11 @@ begin
     Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(proz) + ' %';          {005B5F63..5F91 ' %' + SetText}
     Form1.BearbeitenFrame.lblWert18.Refresh;                                   {005B5FA3}
     notizMerker := 0;                                                  {005B5FA8 xor notizMerker notizMerker - NOTES-Merker}
-    WriteLn(gObjReserve3, '0 @I' + IntToStr(personNr) +     {005B5FAA..5FD3 CatN3}
-      '@ INDI');                                             {push '0 @I', IntToStr, '@ INDI'}
-    uNr := DataModule2.tblVorfahrenNummer.AsInteger;              {005B5FF2..5FFF vtbl+22C +58 [ebp-168] Integer}
-    DataModule2.tblPersonen.FindKey([uNr]);                       {005B6019}
-    st4 := Trim(DataModule2.tblPersonenVornamen.AsString);        {005B6024..603A +544}
-    if Pos('!', st4) > 0 then                                {005B603F..604E}
-      Delete(st4, Pos('!', st4), 1);                         {005B6078 LStrDelete 1 Zeichen an '!'-Pos}
-    if gIntWert35 = 1 then                                {005B6082}
-      WriteLn(gObjReserve3, '1 NAME ' +                     {005B60F3 CatN4 -> AnsiToUtf8 -> CatN3}
-        AnsiToUtf8(st4 + ' /' + Trim(DataModule2.tblPersonenName.AsString) + '/'))
-    else                                                     {005B6119}
-      WriteLn(gObjReserve3, '1 NAME ' + st4 + ' /' +        {005B6155 CatN5}
-        Trim(DataModule2.tblPersonenName.AsString) + '/');        {push '1 NAME ', st4, ' /', Trim(Name), '/'}
-    if Trim(DataModule2.tblPersonenNamex.AsString) <> '' then     {005B617F..61AA +5BC}
-    begin
-      if gIntWert35 = 1 then                              {005B61B0}
-        WriteLn(gObjReserve3, '1 NAME /' +                  {005B61ED CatN3}
-          AnsiToUtf8(DataModule2.tblPersonenNamex.AsString) + '/')
-      else                                                   {005B6219}
-        WriteLn(gObjReserve3, '1 NAME /' +                  {005B6242 CatN3}
-          DataModule2.tblPersonenNamex.AsString + '/');
-      WriteLn(gObjReserve3, '2 TYPE variant');              {005B6266}
-    end;
-    if Trim(DataModule2.tblPersonenRufname.AsString) <> '' then   {005B627F..62AA +600}
-      WriteLn(gObjReserve3, '2 _RUFNAME ' +                 {005B62D0 CatN3}
-        DataModule2.tblPersonenRufname.AsString);
-    if Trim(DataModule2.tblPersonenHausname.AsString) <> '' then  {005B62EF..631A +5C8}
-    begin
-      if gIntWert35 = 1 then                              {005B6320}
-        WriteLn(gObjReserve3, '1 NAME /' +                  {005B635D CatN3}
-          AnsiToUtf8(DataModule2.tblPersonenHausname.AsString) + '/')
-      else                                                   {005B6389}
-        WriteLn(gObjReserve3, '1 NAME /' +                  {005B63AC CatN3}
-          DataModule2.tblPersonenHausname.AsString + '/');
-      WriteLn(gObjReserve3, '2 TYPE estate');               {005B63D6}
-    end;
-    {--- C3 (005B63EF..005B8878): SEX / OCCU / RELI / IDNO / Quelleg-Ref /
-      BIRT / CHR / _GODP / DEAT / CAUS / BURI / RESI / NOTES (Schrw., lebt,
-      Memo-Kommentar) ---}
-    st5 := Trim(DataModule2.tblPersonenGeschlecht.AsString);        {005B63EA..640E +548}
-    if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then
-      WriteLn(gObjReserve3, '1 SEX F')                        {005B6425}
-    else
-    begin
-      if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then
-        WriteLn(gObjReserve3, '1 SEX M')                      {005B6479}
-      else
-      begin
-        if (UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'X') or  {005B64BE..64C8}
-           (st5 = '') then                                             {005B64CA..64F5}
-          WriteLn(gObjReserve3, '1 SEX U');                            {005B64F7}
-      end;
-    end;
-    if Trim(DataModule2.tblPersonenBeruf.AsString) <> '' then        {005B6510..653B +550}
-    begin
-      if gIntWert35 = 1 then                                 {005B6548}
-        WriteLn(gObjReserve3, '1 OCCU ' +                      {005B654A..659E CatN3}
-          AnsiToUtf8(DataModule2.tblPersonenBeruf.AsString))
-      else                                                      {005B65A0}
-        WriteLn(gObjReserve3, '1 OCCU ' +                      {005B65BF CatN3}
-          DataModule2.tblPersonenBeruf.AsString);
-    end;
-    if Trim(DataModule2.tblPersonenReligion.AsString) <> '' then     {005B65EB..660E +54C}
-      WriteLn(gObjReserve3, '1 RELI ' +                        {005B662F CatN3}
-        DataModule2.tblPersonenReligion.AsString);                   {KEINE Utf8-Variante im Original}
-    if Trim(DataModule2.tblPersonenIDNR.AsString) <> '' then         {005B665B..667E +5C0}
-      WriteLn(gObjReserve3, '1 IDNO ' +                        {005B669F CatN3}
-        DataModule2.tblPersonenIDNR.AsString);
+    SchreibeGedcomPersonKennung(gObjReserve3, personNr);
+    uNr := DataModule2.tblVorfahrenNummer.AsInteger;
+    DataModule2.PositionierePerson(uNr);
+    Person := DataModule2.LeseGedcomExportPerson;
+    SchreibeGedcomPersonFelder(gObjReserve3, Person, gIntWert35 = 1, True);
     DataModule2.tblGedcomQuellenTitel.First;                                  {005B66C5 +530}
     if Trim(DataModule2.tblPersonenQuelle.AsString) <> '' then       {005B66DE..66FB +5FC}
     begin
@@ -3203,6 +3141,7 @@ end;
 
 procedure TForm3.gedaus;
 var
+  Person: TGedcomExportPerson;
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
@@ -3215,7 +3154,6 @@ var
   personenZaehler: Integer;                  {005A8E04 [ebp-8] Person-Zaehler (Start 1)}
   locList: AnsiString;          {005A8E44 [ebp-30] '*'-Liste der _LOC-Nummern}
   notizMerker: Integer;               {005A8EE0 [ebp-14] Merker pro Person (Start 0; gedausv haelt ihn in edi)}
-  nm: AnsiString;               {005A8F45 [ebp-38] Vornamen getrimmt, '!' entfernt}
   plac: AnsiString;             {005A9887 [ebp-1C] '2 PLAC '-String (Ort,Lkr,Bland,Land)}
 begin
   { 005A7C40: gedaus - GEDCOM-Export (5.5.1) in die ueber SaveDialog1
@@ -3284,61 +3222,9 @@ begin
     Form1.BearbeitenFrame.lblWert18.Caption := zeile;                          //005A8EB4 [400] SetText
     Form1.BearbeitenFrame.lblWert18.Refresh;                               //005A8ECC
     notizMerker := 0;                                          //005A8EDE..8EE0 [ebp-14]
-    WriteLn(f, '0 @I' + IntToStr(DataModule2.tblPersonenNummer.AsInteger) + //005A8EE3..8EFB CatN3
-      '@ INDI');                                         //   push '0 @I', IntToStr, '@ INDI'
-    nm := Trim(DataModule2.tblPersonenVornamen.AsString);     //005A8F32..8F45 +544
-    if Pos('!', nm) > 0 then                             //005A8F53..8F62 jle->8F96
-      { zweite Pos liest den Vornamen erneut (ungetrimmt) - Indizes koennen
-        um fuehrende Leerzeichen abweichen, 1:1 aus dem Listing }
-      Delete(nm, Pos('!', DataModule2.tblPersonenVornamen.AsString), 1); //005A8F64..8F91 LStrDelete
-    if gIntWert35 = 1 then                            //005A8F96..8F9D jne->902A
-      WriteLn(f, '1 NAME ' + AnsiToUtf8(                 //005A8FA3..9011 CatN4
-        nm + ' /' + Trim(DataModule2.tblPersonenName.AsString) + '/'))
-    else                                                 //005A9028 jmp->908D / 902A
-      WriteLn(f, '1 NAME ' + nm + ' /' +                 //005A902A..9076 CatN5
-        Trim(DataModule2.tblPersonenName.AsString) + '/');
-    if Trim(DataModule2.tblPersonenNamex.AsString) <> '' then //005A908D..90B8 jbe->9184
-    begin
-      if gIntWert35 = 1 then                          //005A90BE..90C5 jne->9124
-        WriteLn(f, '1 NAME /' + AnsiToUtf8(              //005A90C7..910B CatN3
-          DataModule2.tblPersonenNamex.AsString) + '/')
-      else                                               //005A9122 jmp->916E / 9124
-        WriteLn(f, '1 NAME /' +                          //005A9124..9157 CatN3
-          DataModule2.tblPersonenNamex.AsString + '/');
-      WriteLn(f, '2 TYPE variant');                      //005A916E
-    end;
-    if Trim(DataModule2.tblPersonenRufname.AsString) <> '' then //005A9184..91AF jbe->91F1
-      WriteLn(f, '2 _RUFNAME ' +                         //005A91B1..91DA CatN3
-        DataModule2.tblPersonenRufname.AsString);             {KEINE Utf8-Variante}
-    if Trim(DataModule2.tblPersonenHausname.AsString) <> '' then //005A91F1..921C jbe->92E8
-    begin
-      if gIntWert35 = 1 then                          //005A9222..9229 jne->9288
-        WriteLn(f, '1 NAME /' + AnsiToUtf8(              //005A922B..926F CatN3
-          DataModule2.tblPersonenHausname.AsString) + '/')
-      else                                               //005A9286 jmp->92D2 / 9288
-        WriteLn(f, '1 NAME /' +                          //005A9288..92BB CatN3
-          DataModule2.tblPersonenHausname.AsString + '/');
-      WriteLn(f, '2 TYPE estate');                       //005A92D2
-    end;
-    if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then //005A92E8..9323 jne->9340
-      WriteLn(f, '1 SEX F')                              //005A9325
-    else if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then //005A9340..937B jne->9398
-      WriteLn(f, '1 SEX M')                              //005A937D
-    else if (UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'X') or //005A9398..93D3 je->9402
-       (Trim(DataModule2.tblPersonenGeschlecht.AsString) = '') then //005A93D5..9400 jne->9418
-      WriteLn(f, '1 SEX U');                             //005A9402
-    if Trim(DataModule2.tblPersonenBeruf.AsString) <> '' then //005A9418..9443 jbe->94E5
-    begin
-      if gIntWert35 = 1 then                          //005A9449..9450 jne->94A5
-        WriteLn(f, '1 OCCU ' + AnsiToUtf8(               //005A9452..948C CatN3
-          DataModule2.tblPersonenBeruf.AsString))
-      else                                               //005A94A3 jmp->94E5 / 94A5
-        WriteLn(f, '1 OCCU ' + DataModule2.tblPersonenBeruf.AsString); //005A94A5..94CE
-    end;
-    if Trim(DataModule2.tblPersonenReligion.AsString) <> '' then //005A94E5..9510 jbe->9552
-      WriteLn(f, '1 RELI ' + DataModule2.tblPersonenReligion.AsString); //005A9512..953B CatN3 {KEINE Utf8-Variante}
-    if Trim(DataModule2.tblPersonenIDNR.AsString) <> '' then  //005A9552..957D jbe->95BF
-      WriteLn(f, '1 IDNO ' + DataModule2.tblPersonenIDNR.AsString); //005A957F..95A8 CatN3 {KEINE Utf8-Variante}
+    Person := DataModule2.LeseGedcomExportPerson;
+    SchreibeGedcomPersonKennung(f, Person.Nummer);
+    SchreibeGedcomPersonFelder(f, Person, gIntWert35 = 1, False);
     if Trim(DataModule2.tblPersonenQuelle.AsString) <> '' then //005A95BF..95EA jbe->9681
       if DataModule2.tblGedcomQuellenTitel.FindKey(                    //005A95F0..962D je->9681
         [DataModule2.tblPersonenQuelle.AsString]) then

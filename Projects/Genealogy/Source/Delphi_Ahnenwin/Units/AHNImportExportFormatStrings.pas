@@ -57,6 +57,18 @@ const
   IEGedcomOrt = '1 CITY ';
   IEGedcomTelefon = '1 PHON ';
   IEGedcomEmail = '1 EMAIL ';
+  IEGedcomPerson = '0 @I';
+  IEGedcomPersonEnde = '@ INDI';
+  IEGedcomName = '1 NAME ';
+  IEGedcomNameVariante = '2 TYPE variant';
+  IEGedcomNameHof = '2 TYPE estate';
+  IEGedcomRufname = '2 _RUFNAME ';
+  IEGedcomSexF = '1 SEX F';
+  IEGedcomSexM = '1 SEX M';
+  IEGedcomSexU = '1 SEX U';
+  IEGedcomBeruf = '1 OCCU ';
+  IEGedcomReligion = '1 RELI ';
+  IEGedcomID = '1 IDNO ';
 
 implementation
 

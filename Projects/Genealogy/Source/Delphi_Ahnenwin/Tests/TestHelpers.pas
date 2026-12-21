@@ -5,7 +5,7 @@ interface
 uses
   TestFramework, Windows, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
   AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
-  AHNGedcomFamilienModell, AHNGedcomExportSchreiber;
+  AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell;
 
 type
   THelperTests = class(TTestCase)
@@ -39,6 +39,7 @@ type
     procedure TestGedcomFamilienAuswahlUndPaare;
     procedure TestGedcomAbsender;
     procedure TestGedcomKopf;
+    procedure TestGedcomPerson;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -47,6 +48,67 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomPerson;
+var
+  Person: TGedcomExportPerson;
+  AusgabeText: AnsiString;
+
+  function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomPersonKennung(Datei, 42);
+        SchreibeGedcomPersonFelder(Datei, Person, AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Person.Vornamen := '  !Ada';
+  Person.Name := ' M' + #252 + 'ller ';
+  Person.Namex := 'N' + #228;
+  Person.Rufname := 'R' + #252;
+  Person.Hausname := 'H' + #246;
+  Person.Geschlecht := 'w';
+  Person.Beruf := 'B' + #252;
+  Person.Religion := 'R' + #252;
+  Person.ID := '123';
+  CheckEquals(string('0 @I42@ INDI'#13#10'1 NAME Ada /M' + #$C3#$BC +
+    'ller/'#13#10'1 NAME /N' + #$C3#$A4 + '/'#13#10'2 TYPE variant'#13#10 +
+    '2 _RUFNAME R' + #252 + #13#10'1 NAME /H' + #$C3#$B6 +
+    '/'#13#10'2 TYPE estate'#13#10'1 SEX F'#13#10'1 OCCU B' + #$C3#$BC +
+    #13#10'1 RELI R' + #252 + #13#10'1 IDNO 123'#13#10),
+    string(Ausgabe(True, True)));
+  AusgabeText := Ausgabe(False, False);
+  Check(Pos('1 NAME !Aa /M' + #252 + 'ller/'#13#10, AusgabeText) > 0);
+  Check(Pos('1 OCCU B' + #252 + #13#10, AusgabeText) > 0);
+  Person.Geschlecht := 'x';
+  Check(Pos('1 SEX U'#13#10, Ausgabe(False, False)) > 0);
+  Person.Geschlecht := '';
+  Check(Pos('1 SEX U'#13#10, Ausgabe(False, True)) > 0);
+  Person.Geschlecht := '?';
+  Check(Pos('1 SEX ', Ausgabe(False, True)) = 0);
+end;
 
 procedure THelperTests.TestGedcomKopf;
 var

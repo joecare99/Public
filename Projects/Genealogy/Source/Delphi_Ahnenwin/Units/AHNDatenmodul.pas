@@ -16,7 +16,8 @@ uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
-  AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien;
+  AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
+  AHNGedcomExportModell;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -935,6 +936,7 @@ type
     function LeseGedcomVorfahrenAuswahl: AnsiString;
     procedure ErstelleGedcomPaare(var AAdoptionsVerweise: AnsiString;
       AFortschritt: TGedcomPaarFortschritt);
+    function LeseGedcomExportPerson: TGedcomExportPerson;
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
       APaare, AKinder: TStrings);
     procedure PositioniereAdressenExport;
@@ -7138,6 +7140,20 @@ begin
   tblPersonen.Filtered := True;
   tblPersonen6.Filter := jahrFilterText(AJahr);
   tblPersonen6.Filtered := True;
+end;
+
+function TDataModule2.LeseGedcomExportPerson: TGedcomExportPerson;
+begin
+  Result.Nummer := tblPersonenNummer.AsInteger;
+  Result.Vornamen := tblPersonenVornamen.AsString;
+  Result.Name := tblPersonenName.AsString;
+  Result.Namex := tblPersonenNamex.AsString;
+  Result.Rufname := tblPersonenRufname.AsString;
+  Result.Hausname := tblPersonenHausname.AsString;
+  Result.Geschlecht := tblPersonenGeschlecht.AsString;
+  Result.Beruf := tblPersonenBeruf.AsString;
+  Result.Religion := tblPersonenReligion.AsString;
+  Result.ID := tblPersonenIDNR.AsString;
 end;
 
 procedure TDataModule2.ErstelleGedcomPaare(

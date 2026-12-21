@@ -2,6 +2,8 @@ unit AHNGedcomExportSchreiber;
 
 interface
 
+uses AHNGedcomExportModell;
+
 type
   TGedcomAbsender = record
     Name, Vorname, PLZ, Ort, Telefon, Email: AnsiString;
@@ -11,10 +13,65 @@ procedure SchreibeGedcomAbsender(var ADatei: TextFile;
   const AAbsender: TGedcomAbsender; AUtf8: Boolean);
 procedure SchreibeGedcomKopf(var ADatei: TextFile; const ADateiname: AnsiString;
   AAnsi, AUtf8, AUnicode: Boolean; var AAnsiFlag, AUtf8Flag, AWeiteresFlag: Integer);
+procedure SchreibeGedcomPersonKennung(var ADatei: TextFile; ANummer: Integer);
+procedure SchreibeGedcomPersonFelder(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
 
 implementation
 
-uses SysUtils, AHNHelpers, AHNImportExportFormatStrings;
+uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomPersonKennung(var ADatei: TextFile; ANummer: Integer);
+begin
+  WriteLn(ADatei, IEGedcomPerson + IntToStr(ANummer) + IEGedcomPersonEnde);
+end;
+
+procedure SchreibeGedcomPersonFelder(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
+var
+  Vorname, Text, Geschlecht: AnsiString;
+begin
+  Vorname := GedcomExportVornamen(APerson.Vornamen, AVorfahren);
+  Text := Vorname + ' /' + Trim(APerson.Name) + '/';
+  if AUtf8 then Text := AnsiToUtf8(Text);
+  WriteLn(ADatei, IEGedcomName + Text);
+  if Trim(APerson.Namex) <> '' then
+  begin
+    Text := APerson.Namex;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, IEGedcomName + '/' + Text + '/');
+    WriteLn(ADatei, IEGedcomNameVariante);
+  end;
+  if Trim(APerson.Rufname) <> '' then
+    WriteLn(ADatei, IEGedcomRufname + APerson.Rufname);
+  if Trim(APerson.Hausname) <> '' then
+  begin
+    Text := APerson.Hausname;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, IEGedcomName + '/' + Text + '/');
+    WriteLn(ADatei, IEGedcomNameHof);
+  end;
+  if AVorfahren then
+    Geschlecht := UpperCase(APerson.Geschlecht)
+  else
+    Geschlecht := UCaseOSB(APerson.Geschlecht);
+  if Geschlecht = 'W' then
+    WriteLn(ADatei, IEGedcomSexF)
+  else if Geschlecht = 'M' then
+    WriteLn(ADatei, IEGedcomSexM)
+  else if (Geschlecht = 'X') or (Trim(APerson.Geschlecht) = '') then
+    WriteLn(ADatei, IEGedcomSexU);
+  if Trim(APerson.Beruf) <> '' then
+  begin
+    Text := APerson.Beruf;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, IEGedcomBeruf + Text);
+  end;
+  if Trim(APerson.Religion) <> '' then
+    WriteLn(ADatei, IEGedcomReligion + APerson.Religion);
+  if Trim(APerson.ID) <> '' then
+    WriteLn(ADatei, IEGedcomID + APerson.ID);
+end;
 
 procedure SchreibeGedcomKopf(var ADatei: TextFile; const ADateiname: AnsiString;
   AAnsi, AUtf8, AUnicode: Boolean; var AAnsiFlag, AUtf8Flag, AWeiteresFlag: Integer);

@@ -2115,6 +2115,10 @@ Datenmodul gesetzt; die gelbe Kennzeichnung bleibt in der Oberflaeche.
 Kopf- und Absenderausgabe beider GEDCOM-Exportvarianten liegen im gemeinsamen
 `AHNGedcomExportSchreiber`. Das Formular liest die Eingabefelder;
 Format-Tags und die getrennten ANSI-/UTF-8-Ausgaben bleiben unveraendert.
+Personenstammdaten liest das Datenmodul als `TGedcomExportPerson`;
+`AHNGedcomExportModell` und der Schreiber bereiten Namen und Personenfelder
+fuer beide Exportvarianten auf. Unterschiedliche historische Rufzeichen-
+Positionen und nicht nach UTF-8 konvertierte Felder bleiben erhalten.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

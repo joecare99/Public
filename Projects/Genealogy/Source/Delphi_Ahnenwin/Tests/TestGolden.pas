@@ -62,7 +62,7 @@ uses
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
   AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
-  AHNOFBLebenslinienVM;
+  AHNOFBLebenslinienVM, AHNGedcomExportModell;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -661,6 +661,7 @@ var
   AlteAuswahl: AnsiString;
   VaterAngelegt, KindAngelegt, Vorfahre1Angelegt, Vorfahre2Angelegt: Boolean;
   PersonenMarke, KinderMarke, EhenMarke, VorfahrenMarke: TBookmark;
+  ExportPerson: TGedcomExportPerson;
 begin
   PersonenOffen := DataModule2.tblPersonen.Active;
   KinderOffen := DataModule2.tblPersonen4.Active;
@@ -707,8 +708,15 @@ begin
     DataModule2.tblPersonen.Append;
     DataModule2.tblPersonenNummer.AsInteger := Vater;
     DataModule2.tblPersonenGeschlecht.AsString := 'M';
+    DataModule2.tblPersonenName.AsString := 'Muster';
+    DataModule2.tblPersonenVornamen.AsString := 'Max';
     DataModule2.tblPersonen.Post;
     VaterAngelegt := True;
+    ExportPerson := DataModule2.LeseGedcomExportPerson;
+    CheckEquals(Vater, ExportPerson.Nummer);
+    CheckEquals('Muster', string(ExportPerson.Name));
+    CheckEquals('Max', string(ExportPerson.Vornamen));
+    CheckEquals('M', string(ExportPerson.Geschlecht));
     DataModule2.tblPersonen.Append;
     DataModule2.tblPersonenNummer.AsInteger := Kind;
     DataModule2.tblPersonenGeschlecht.AsString := 'M';
