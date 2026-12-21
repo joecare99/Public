@@ -2051,5 +2051,6 @@ Adressdokumentation erhalten.
 Die im Projekt nicht aufgerufenen historischen GEDCOM-Importablaeufe
 `gedein_5_legacy`, `gedein`, `gedein_neu` und `gedein2` wurden entfernt.
 Der angebotene Einstieg `gedein_5` verwendet weiterhin den zweistufigen
-GEDCOM-Import. Gemeinsame historische Hilfsroutinen bleiben bis zur
-gesonderten Pruefung ihrer weiteren Aufrufer erhalten.
+GEDCOM-Import. Die ausschliesslich von den entfernten Importen verwendeten
+Formularmethoden und Ehe-Helfer sind ebenfalls entfernt; weitere historische
+Hilfsroutinen werden getrennt auf verbleibende Aufrufer geprueft.
