@@ -829,6 +829,7 @@ type
       const ATitel: string);
     procedure BereiteDirekteOrtseingabeVor;
     procedure SpeichereDirektenOrt(AFeld: TOrtsEingabefeld; const AOrt: string);
+    procedure SchliesseBearbeitungMitQuellenAb(var AGemerktePerson: Integer);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -4071,6 +4072,20 @@ procedure TDataModule2.BeginneQuellenEingabe;
 begin
   tblPersonen.Edit;
   tblEhen.Edit;
+end;
+
+procedure TDataModule2.SchliesseBearbeitungMitQuellenAb(
+  var AGemerktePerson: Integer);
+begin
+  if tblPersonenNummer.AsInteger > 0 then
+    AGemerktePerson := tblPersonenNummer.AsInteger;
+  tblPersonen.Edit;
+  if Trim(tblPersonenQuelle.AsString) = '' then tblPersonenQuelle.AsString := '';
+  if Trim(tblPersonenQuelleg.AsString) = '' then tblPersonenQuelleg.AsString := '';
+  if Trim(tblPersonenQuellet.AsString) = '' then tblPersonenQuellet.AsString := '';
+  if Trim(tblPersonenQuelles.AsString) = '' then tblPersonenQuelles.AsString := '';
+  if Trim(tblPersonenQuelleb.AsString) = '' then tblPersonenQuelleb.AsString := '';
+  tblPersonen.Post;
 end;
 
 procedure TDataModule2.BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);

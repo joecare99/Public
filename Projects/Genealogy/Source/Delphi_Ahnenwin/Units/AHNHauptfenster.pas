@@ -881,27 +881,7 @@ end;
 
 procedure TForm1.tabBearbeitenExit(Sender: TObject);
 begin
-  { The number of the person that is worked on is remembered, so that it
-    can be looked for again later. }
-  if DataModule2.tblPersonenNummer.AsInteger > 0 then
-    gIntWert18 := DataModule2.tblPersonenNummer.AsInteger;
-
-  DataModule2.tblPersonen.Edit;
-
-  { A source that is empty is written as an empty string, so that the
-    index of the table is updated. }
-  if Trim(DataModule2.tblPersonenQuelle.AsString) = '' then
-    DataModule2.tblPersonenQuelle.AsString := '';
-  if Trim(DataModule2.tblPersonenQuelleg.AsString) = '' then
-    DataModule2.tblPersonenQuelleg.AsString := '';
-  if Trim(DataModule2.tblPersonenQuellet.AsString) = '' then
-    DataModule2.tblPersonenQuellet.AsString := '';
-  if Trim(DataModule2.tblPersonenQuelles.AsString) = '' then
-    DataModule2.tblPersonenQuelles.AsString := '';
-  if Trim(DataModule2.tblPersonenQuelleb.AsString) = '' then
-    DataModule2.tblPersonenQuelleb.AsString := '';
-
-  DataModule2.tblPersonen.Post;
+  DataModule2.SchliesseBearbeitungMitQuellenAb(gIntWert18);
   gModus := '';
 end;
 

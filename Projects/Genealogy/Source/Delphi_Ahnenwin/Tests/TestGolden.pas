@@ -2505,6 +2505,20 @@ begin
       if DataModule2.tblGedcomQuellenTitel.FindKey([' DirektQuelle930000']) then
         DataModule2.tblGedcomQuellenTitel.Delete;
     end;
+    DataModule2.tblPersonen.Edit;
+    for quelle := qefPerson to qefBestattung do
+      quellenfelder[quelle].AsString := ' ';
+    quellenfelder[qefGeburt].AsString := 'Quelle bleibt';
+    DataModule2.tblPersonen.Post;
+    vorher := -1;
+    DataModule2.SchliesseBearbeitungMitQuellenAb(vorher);
+    CheckEquals(Basis + 1, vorher, 'Bearbeitete Person wird gemerkt');
+    Check(DataModule2.tblPersonen.State = dsBrowse, 'Bearbeitung ist gespeichert');
+    for quelle := qefPerson to qefBestattung do
+      if quelle = qefGeburt then
+        CheckEquals('Quelle bleibt', quellenfelder[quelle].AsString)
+      else
+        CheckEquals('', quellenfelder[quelle].AsString, 'Leere Quelle');
     ortsfelder[oefGeburt] := DataModule2.tblPersonenGebort;
     ortsfelder[oefTaufe] := DataModule2.tblPersonenTaufort;
     ortsfelder[oefTod] := DataModule2.tblPersonenStort;
