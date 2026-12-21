@@ -874,6 +874,7 @@ type
     function LeseFamilienblattAdoption(ANummer: Integer;
       out ADaten: TFamilienblattAdoptivEltern): Boolean;
     function LeseFamilienblattPersonKopf: TFamilienblattPersonKopf;
+    function LeseFamilienblattLebensdaten: TFamilienblattLebensdaten;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3748,6 +3749,34 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattLebensdaten: TFamilienblattLebensdaten;
+begin
+  Result.Gebtag := tblPersonenGebtag.AsString;
+  Result.Gebmonat := tblPersonenGebmonat.AsString;
+  Result.Gebjahr := tblPersonenGebjahr.AsString;
+  Result.Gebort := tblPersonenGebort.AsString;
+  Result.Gebquelle := tblPersonenQuelleg.AsString;
+  Result.Tauftag := tblPersonenTauftag.AsString;
+  Result.Taufmonat := tblPersonenTaufmonat.AsString;
+  Result.Taufjahr := tblPersonenTaufjahr.AsString;
+  Result.Taufort := tblPersonenTaufort.AsString;
+  Result.Taufquelle := tblPersonenQuellet.AsString;
+  Result.Taufpaten := tblPersonenTaufpat.AsString;
+  Result.Sttag := tblPersonenSttag.AsString;
+  Result.Stmonat := tblPersonenStmonat.AsString;
+  Result.Stjahr := tblPersonenStjahr.AsString;
+  Result.Stort := tblPersonenStort.AsString;
+  Result.Stquelle := tblPersonenQuelles.AsString;
+  Result.Todesursache := tblPersonenTodesurs.AsString;
+  Result.Alter := tblPersonenAlter.AsString;
+  Result.Begtag := tblPersonenBegtag.AsString;
+  Result.Begmonat := tblPersonenBegmonat.AsString;
+  Result.Begjahr := tblPersonenBegjahr.AsString;
+  Result.Begort := tblPersonenBegort.AsString;
+  Result.Begquelle := tblPersonenQuelleb.AsString;
+  Result.Lebensort := tblPersonenLebensort.AsString;
 end;
 
 function TDataModule2.LeseFamilienblattPersonKopf: TFamilienblattPersonKopf;

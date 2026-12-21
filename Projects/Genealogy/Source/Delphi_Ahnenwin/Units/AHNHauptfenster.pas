@@ -6015,13 +6015,13 @@ end;
 procedure TForm1.FamblHTML;
 var
   startNr: Integer;                            //edi
-  nameText, zusatzText, dateiName, textPuffer, filterText: AnsiString; //[ebp-0C]/[-60]/[-5C]
-  tuText, alterText: AnsiString;             //Todesursache/Alter-Klammern
+  nameText, dateiName, textPuffer, filterText: AnsiString; //[ebp-0C]/[-60]/[-5C]
   vaterNr, mutterNr, kindNr, kindNr2, gridZeile, gridNummer: Integer;
   hatKindUeberschrift: Boolean;
   elternEhe: TFamilienblattEheDaten;
   adoptivEltern: TFamilienblattAdoptivEltern;
   kopfOptionen: TFamilienblattKopfOptionen;
+  lebensOptionen: TFamilienblattLebensOptionen;
 begin
   { (005F53E4..005F9A19) Familienblatt als HTML-Datei erzeugen:
     die Startperson und ihre Verwandten werden in eine Textdatei
@@ -6100,91 +6100,12 @@ begin
     if FileExists(gStrTextWert16) then
       WriteLn(TextFile(gHtmlDatei), '<IMG SRC="' + gStrTextWert16 +
         '" Border=1 Align=right Height=150>');                  //005F5D26/@LStrCatN
-    //005F5D95-005F5F02: Geburtszeile '* TT.MM.JJJJ Ort [Quelle]'
-    //mit normalisiertem Datum (datumNormalisieren = 005D31EC).
-    zusatzText := '';                                       //[ebp-14]
-    if Form17.chkQuellen.Checked and
-       (DataModule2.tblPersonenQuelleg.AsString <> '') then
-      zusatzText := ' [' + DataModule2.tblPersonenQuelleg.AsString + ']';
-    if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
-       (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then //005F5DFE
-    begin
-      textPuffer := DataModule2.tblPersonenGebtag.AsString + '.' +
-        DataModule2.tblPersonenGebmonat.AsString + '.' +
-        DataModule2.tblPersonenGebjahr.AsString;              //005F5E96 (@LStrCatN 5)
-      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);                   //005F5EA7
-      WriteLn(TextFile(gHtmlDatei), '* ' + nameText + ' ' + DataModule2.tblPersonenGebort.AsString +
-        zusatzText + '<BR>');                               //005F5EE3
-    end;
-    //005F5F02-005F5F80: Quellet (5A4) als '[Quelle]' merken.
-    zusatzText := '';
-    if Form17.chkQuellen.Checked and
-       (DataModule2.tblPersonenQuellet.AsString <> '') then
-      zusatzText := ' [' + DataModule2.tblPersonenQuellet.AsString + ']';
-    //005F5F80-005F6086: Taufzeile '~ TT.MM.JJJJ Ort [Quelle]'.
-    if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
-       (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then
-    begin
-      textPuffer := DataModule2.tblPersonenTauftag.AsString + '.' +
-        DataModule2.tblPersonenTaufmonat.AsString + '.' +
-        DataModule2.tblPersonenTaufjahr.AsString;
-      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
-      WriteLn(TextFile(gHtmlDatei), '~ ' + nameText + ' ' + DataModule2.tblPersonenTaufort.AsString +
-        zusatzText + '<BR>');                               //005F6080
-    end;
-    //005F60AF/005F60C6: '   Taufpate(n): ' aus Taufpat (984) nur bei
-    //CheckBox4 (Taufpaten, Offset 30C).
-    if Form17.chkTaufpaten.Checked and
-       (Trim(DataModule2.tblPersonenTaufpat.AsString) <> '') then
-      WriteLn(TextFile(gHtmlDatei), '   Taufpate(n): ' + DataModule2.tblPersonenTaufpat.AsString +
-        '<BR>');                                         //005F6113
-    //005F6120-005F63B1: Sterbezeile '+ TT.MM.JJJJ Ort [Quelle]'
-    //mit Quelles (5A8).
-    zusatzText := '';
-    if Form17.chkQuellen.Checked and
-       (DataModule2.tblPersonenQuelles.AsString <> '') then
-      zusatzText := ' [' + DataModule2.tblPersonenQuelles.AsString + ']';
-    if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
-       (Trim(DataModule2.tblPersonenStort.AsString) <> '') then
-    begin
-      textPuffer := DataModule2.tblPersonenSttag.AsString + '.' +
-        DataModule2.tblPersonenStmonat.AsString + '.' +
-        DataModule2.tblPersonenStjahr.AsString;
-      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
-      { 005F6142/005F61C0: Todesursache (CheckBox8) und Alter
-        (CheckBox15) kommen als eigene Klammern VOR der Quelle. }
-      tuText := '';
-      alterText := '';
-      if Form17.chkTodesursachen.Checked and
-         (Trim(DataModule2.tblPersonenTodesurs.AsString) <> '') then
-        tuText := ' (' + DataModule2.tblPersonenTodesurs.AsString + ')';
-      if Form17.chkSterbeAlter.Checked and
-         (Trim(DataModule2.tblPersonenAlter.AsString) <> '') then
-        alterText := ' (' + DataModule2.tblPersonenAlter.AsString + ')';
-      WriteLn(TextFile(gHtmlDatei), '+ ' + nameText + ' ' + DataModule2.tblPersonenStort.AsString +
-        tuText + alterText + zusatzText + '<BR>');          //005F63B1
-    end;
-    //005F63B8-005F655E: Bestattungszeile '# TT.MM.JJJJ Ort
-    //[Quelle]' mit Quelleb (5AC).
-    zusatzText := '';
-    if Form17.chkQuellen.Checked and
-       (DataModule2.tblPersonenQuelleb.AsString <> '') then
-      zusatzText := ' [' + DataModule2.tblPersonenQuelleb.AsString + ']';
-    if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') or
-       (Trim(DataModule2.tblPersonenBegort.AsString) <> '') then
-    begin
-      textPuffer := DataModule2.tblPersonenBegtag.AsString + '.' +
-        DataModule2.tblPersonenBegmonat.AsString + '.' +
-        DataModule2.tblPersonenBegjahr.AsString;
-      nameText := AHNHelpers.DatumNormalisiertUnit1(textPuffer);
-      WriteLn(TextFile(gHtmlDatei), '# ' + nameText + ' ' + DataModule2.tblPersonenBegort.AsString +
-        zusatzText + '<BR>');                               //005F655E
-    end;
-    //005F6565-005F65D8: 'Lebt(e) in ' mit Adr1/PLZ/Ort
-    //und Quelleg (5A0).
-    if Trim(DataModule2.tblPersonenLebensort.AsString) <> '' then
-      WriteLn(TextFile(gHtmlDatei), 'Lebt(e) in ' + DataModule2.tblPersonenLebensort.AsString +
-        '<BR>');                                            //005F65E8
+    lebensOptionen.Quellen := Form17.chkQuellen.Checked;
+    lebensOptionen.Taufpaten := Form17.chkTaufpaten.Checked;
+    lebensOptionen.Todesursachen := Form17.chkTodesursachen.Checked;
+    lebensOptionen.SterbeAlter := Form17.chkSterbeAlter.Checked;
+    SchreibeFamilienblattLebensdaten(TextFile(gHtmlDatei),
+      DataModule2.LeseFamilienblattLebensdaten, lebensOptionen);
     //005F6607/005F661E: Kommentar (5B0) zeilenweise ausgeben, nur
     //bei CheckBox3 (Text(e), Offset 308).
     textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonenKommentar.AsString);

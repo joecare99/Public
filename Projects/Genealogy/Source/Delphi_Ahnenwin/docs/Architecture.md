@@ -190,6 +190,8 @@ Adoptiveltern werden fuer das Familienblatt im Datenmodul gelesen und
 anschliessend durch den HTML-Dienst formatiert.
 Der Familienblatt-Personenkopf wird dort ebenfalls unabhaengig von Controls
 formatiert; die Optionen stammen weiterhin aus dem Berichtsdialog.
+Lebensdaten, Taufpaten und Lebensort der Startperson werden ebenso getrennt
+gelesen und unter Beibehaltung der Ausgabeoptionen als HTML geschrieben.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

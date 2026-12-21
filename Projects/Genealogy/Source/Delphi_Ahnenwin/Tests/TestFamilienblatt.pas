@@ -24,9 +24,68 @@ type
     procedure TestElternEheHtmlZeilen;
     procedure TestAdoptivelternHtmlZeile;
     procedure TestPersonKopfHtmlZeile;
+    procedure TestLebensdatenHtmlZeilen;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestLebensdatenHtmlZeilen;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattLebensdaten;
+  Optionen: TFamilienblattLebensOptionen;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Gebtag := '1'; Daten.Gebmonat := '2'; Daten.Gebjahr := '1900';
+    Daten.Gebort := 'A'; Daten.Gebquelle := 'Q1';
+    Daten.Tauftag := '3'; Daten.Taufmonat := '4'; Daten.Taufjahr := '1900';
+    Daten.Taufort := 'B'; Daten.Taufquelle := 'Q2'; Daten.Taufpaten := 'Pate';
+    Daten.Sttag := '5'; Daten.Stmonat := '6'; Daten.Stjahr := '1980';
+    Daten.Stort := 'C'; Daten.Stquelle := 'Q3';
+    Daten.Todesursache := 'Ursache'; Daten.Alter := '80';
+    Daten.Begtag := '7'; Daten.Begmonat := '8'; Daten.Begjahr := '1980';
+    Daten.Begort := 'D'; Daten.Begquelle := 'Q4'; Daten.Lebensort := 'Wohnort';
+    Optionen.Quellen := True; Optionen.Taufpaten := True;
+    Optionen.Todesursachen := True; Optionen.SterbeAlter := True;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattLebensdaten(Datei, Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(6, Zeilen.Count);
+    CheckEquals('* 1.2.1900 A [Q1]<BR>', Zeilen[0]);
+    CheckEquals('~ 3.4.1900 B [Q2]<BR>', Zeilen[1]);
+    CheckEquals('   Taufpate(n): Pate<BR>', Zeilen[2]);
+    CheckEquals('+ 5.6.1980 C (Ursache) (80) [Q3]<BR>', Zeilen[3]);
+    CheckEquals('# 7.8.1980 D [Q4]<BR>', Zeilen[4]);
+    CheckEquals('Lebt(e) in Wohnort<BR>', Zeilen[5]);
+    Optionen.Quellen := False; Optionen.Taufpaten := False;
+    Optionen.Todesursachen := False; Optionen.SterbeAlter := False;
+    Daten.Gebjahr := ''; Daten.Gebort := '';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattLebensdaten(Datei, Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(4, Zeilen.Count);
+    CheckEquals('~ 3.4.1900 B<BR>', Zeilen[0]);
+    CheckEquals('+ 5.6.1980 C<BR>', Zeilen[1]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestPersonKopfHtmlZeile;
 var
@@ -264,7 +323,7 @@ var
   src: string;
   i: Integer;
   cb3, cb4: Boolean;
-  addr2, addr3: Boolean;
+  addr3: Boolean;
 begin
   lines := TStringList.Create;
   try
@@ -275,7 +334,6 @@ begin
     lines.LoadFromFile(src);
     cb3 := False;
     cb4 := False;
-    addr2 := False;
     addr3 := False;
     for i := 0 to lines.Count - 1 do
     begin
@@ -283,13 +341,11 @@ begin
         cb3 := True;
       if Pos('Form17.chkTaufpaten.Checked', lines[i]) > 0 then
         cb4 := True;
-      if Pos('005F60AF', lines[i]) > 0 then addr2 := True;
       if Pos('005F661E', lines[i]) > 0 then addr3 := True;
     end;
     Check(cb3, 'Kommentarzeilen sind an CheckBox3 (Text(e)) gebunden');
     Check(cb4, 'Taufpaten-Zeile ist an CheckBox4 gebunden');
-    Check(addr2 and addr3,
-      'historische Adresskommentare 005F60AF/005F661E bleiben erhalten');
+    Check(addr3, 'historischer Adresskommentar 005F661E bleibt erhalten');
   finally
     lines.Free;
   end;
