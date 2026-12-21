@@ -38,6 +38,7 @@ type
     procedure TestOFBLebenslinien;
     procedure TestGedcomFamilienAuswahlUndPaare;
     procedure TestGedcomAbsender;
+    procedure TestGedcomKopf;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -46,6 +47,83 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomKopf;
+var
+  AnsiFlag, Utf8Flag, WeiteresFlag: Integer;
+  Heute, Datum, FesterRest: AnsiString;
+
+  function Ausgabe(AAnsi, AUtf8, AUnicode: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        AnsiFlag := 9;
+        Utf8Flag := 9;
+        WeiteresFlag := 9;
+        SchreibeGedcomKopf(Datei, 'C:\Beispiel\M' + #252 + 'ller.ged',
+          AAnsi, AUtf8, AUnicode, AnsiFlag, Utf8Flag, WeiteresFlag);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Heute := DateToStr(Date);
+  Datum := '1 DATE ' + GedcomDatum(Copy(Heute, 1, 2),
+    Copy(Heute, 4, 2), Copy(Heute, 7, 4)) + #13#10;
+  FesterRest := '1 SUBM @S0@'#13#10'1 GEDC'#13#10'2 VERS 5.5.1'#13#10 +
+    '2 FORM LINEAGE-LINKED'#13#10'1 PLAC'#13#10 +
+    '2 FORM place, county, state, country'#13#10;
+  CheckEquals(string('0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
+    '1 SOUR AHNENWIN'#13#10'2 VERS 5.1'#13#10'1 DEST OTHER'#13#10 +
+    Datum + '1 FILE M' + #252 + 'ller.ged'#13#10 + FesterRest),
+    string(Ausgabe(True, False, False)));
+  CheckEquals(1, AnsiFlag);
+  CheckEquals(0, Utf8Flag);
+  CheckEquals(0, WeiteresFlag);
+  CheckEquals(string(#$EF#$BB#$BF'0 HEAD'#13#10'1 CHAR UTF-8'#13#10 +
+    '1 SOUR AHNENWIN'#13#10'2 VERS 5.1'#13#10'1 DEST OTHER'#13#10 +
+    Datum + '1 FILE M' + #$C3#$BC + 'ller.ged'#13#10 + FesterRest),
+    string(Ausgabe(False, True, False)));
+  CheckEquals(0, AnsiFlag);
+  CheckEquals(1, Utf8Flag);
+  CheckEquals(0, WeiteresFlag);
+  CheckEquals(string('0 HEAD'#13#10'1 CHAR Unicode'#13#10 +
+    '1 SOUR AHNENWIN'#13#10'2 VERS 5.1'#13#10'1 DEST OTHER'#13#10 +
+    Datum + '1 FILE M' + #$C3#$BC + 'ller.ged'#13#10 + FesterRest),
+    string(Ausgabe(False, False, True)));
+  CheckEquals(1, Utf8Flag);
+  CheckEquals(string(#$EF#$BB#$BF'0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
+    '1 SOUR AHNENWIN'#13#10'2 VERS 5.1'#13#10'1 DEST OTHER'#13#10 +
+    Datum + '1 FILE M' + #252 + 'ller.ged'#13#10 + FesterRest),
+    string(Ausgabe(True, True, False)));
+  CheckEquals(1, AnsiFlag);
+  CheckEquals(0, Utf8Flag);
+  CheckEquals(string('0 HEAD'#13#10 +
+    '1 SOUR AHNENWIN'#13#10'2 VERS 5.1'#13#10'1 DEST OTHER'#13#10 +
+    Datum + '1 FILE M' + #252 + 'ller.ged'#13#10 + FesterRest),
+    string(Ausgabe(False, False, False)));
+  CheckEquals(0, AnsiFlag);
+  CheckEquals(0, Utf8Flag);
+end;
 
 procedure THelperTests.TestGedcomAbsender;
 var

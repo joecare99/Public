@@ -121,6 +121,13 @@ begin
   SchreibeGedcomAbsender(ADatei, Absender, gIntWert35 = 1);
 end;
 
+procedure SchreibeGedcomFormKopf(var ADatei: TextFile);
+begin
+  SchreibeGedcomKopf(ADatei, Form1.dlgWert1.FileName,
+    Form27.radANSI.Checked, Form27.radUTF8.Checked, Form27.radUnicode.Checked,
+    gIntWert36, gIntWert35, gIntWert37);
+end;
+
 { Local helpers of the original, unit level (not members of TForm3). }
 
 procedure BereiteOFBVorschauVor(AVorschau: TDruckvorschauForm;
@@ -2026,7 +2033,6 @@ var
   u, st1, st2, st3, st4, st5: AnsiString;
   uLoc: AnsiString;         {C6: [ebp-18] Copy-Slot st1 / [ebp-978] Table38N-Extrakt}
   stVon: AnsiString;        {C6: [ebp-24] FROM/TO-Zeitraum-String}
-  jahr, monat, tag: AnsiString;
   personNr, proz: Integer;
   uNr: Integer;
   blockMarke: Integer;             {vtbl+150 = GetRecNo; je Block Table13/Table38/tblOFBArbeit.RecNo}
@@ -2068,51 +2074,7 @@ begin
   Form1.dlgWert1.Filter := IEGedcomDateifilter;  {005B5365..536A +60 @LStrAsg}
   Form1.dlgWert1.Options := [ofHideReadOnly];               {005B537C..5382 dword +5C := 2}
   Rewrite(gObjReserve3);                                    {005B538A RewritText + IOTest}
-  if Form27.radUTF8.Checked then                        {005B53A3 UTF-8 -> BOM}
-    WriteLn(gObjReserve3, #$EF#$BB#$BF'0 HEAD')             {005B53AD 5BBD30}
-  else
-    WriteLn(gObjReserve3, '0 HEAD');                        {005B53C8 5BBD44}
-  gIntWert36 := 0;                                        {005B53E1}
-  gIntWert35 := 0;                                        {005B53EA}
-  gIntWert37 := 0;                                        {005B53EF}
-  if Form27.radANSI.Checked then                        {005B5403 ANSI}
-  begin
-    gIntWert36 := 1;                                      {005B540F}
-    WriteLn(gObjReserve3, '1 CHAR ANSI');                   {005B5419}
-  end
-  else if Form27.radUTF8.Checked then                   {005B5441}
-  begin
-    gIntWert35 := 1;                                      {005B544D}
-    WriteLn(gObjReserve3, '1 CHAR UTF-8');                  {005B5457}
-  end
-  else if Form27.radUnicode.Checked then                   {005B547F}
-  begin
-    gIntWert35 := 1;                                      {005B548B}
-    WriteLn(gObjReserve3, '1 CHAR Unicode');                {005B5495}
-  end;
-  WriteLn(gObjReserve3, '1 SOUR AHNENWIN');                 {005B54AE}
-  WriteLn(gObjReserve3, '2 VERS 5.1');                      {005B54C7}
-  WriteLn(gObjReserve3, '1 DEST OTHER');                    {005B54E0}
-  st4 := DateToStr(Date);                                    {005B5501/ Jefferson}
-  jahr := Copy(st4, 7, 4);                                     {005B5522}
-  st5 := DateToStr(Date);                                    {005B552F}
-  monat := Copy(st5, 4, 2);                                    {005B5550}
-  st4 := DateToStr(Date);                                    {005B555D}
-  tag := Copy(st4, 1, 2);                                      {005B557E}
-  u := '1 DATE ' + GedcomDatum(tag, monat, jahr);           {005B5583/5590 CatN3}
-  WriteLn(gObjReserve3, u);                                 {005B55A5}
-  if gIntWert35 = 1 then                                  {005B55BB}
-    WriteLn(gObjReserve3, '1 FILE ' +                       {005B55F3 CatN3}
-      AnsiToUtf8(ExtractFileName(Form1.dlgWert1.FileName)))
-  else
-    WriteLn(gObjReserve3, '1 FILE ' +                       {005B563C CatN3}
-      ExtractFileName(Form1.dlgWert1.FileName));
-  WriteLn(gObjReserve3, '1 SUBM @S0@');                     {005B5658}
-  WriteLn(gObjReserve3, '1 GEDC');                          {005B5671}
-  WriteLn(gObjReserve3, '2 VERS 5.5.1');                    {005B568A}
-  WriteLn(gObjReserve3, '2 FORM LINEAGE-LINKED');           {005B56A3}
-  WriteLn(gObjReserve3, '1 PLAC');                          {005B56BC}
-  WriteLn(gObjReserve3, '2 FORM place, county, state, country'); {005B56D5}
+  SchreibeGedcomFormKopf(gObjReserve3);
   SchreibeGedcomFormAbsender(gObjReserve3);
   Form27.Visible := False;                                   {005B5E39 TCustomForm.SetVisible(False)}
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt('0 %'); {005B5E4D-005B5EB3}
@@ -3611,13 +3573,10 @@ procedure TForm3.gedaus;
 var
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
-  dead1: AnsiString;            {005A7EF9 [ebp-2C] toter String (einziges Vorkommen := '')}
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
   dead3: AnsiString;            {005A8E4C [ebp-34] toter String (einziges Vorkommen := '')}
-  st4, st5: AnsiString;         {005A7F51..FD7 DateToStr-Zwischenspeicher}
+  st4: AnsiString;
   stVon: AnsiString;            {005ADC86 [ebp-3C] '3 DATE '-Zeitraum FROM/TO (gedausv: stVon [ebp-24])}
-  tag, monat, jahr: AnsiString; {005A7F68..FEC Copy-Ergebnisse (Tag/Monat/Jahr)}
-  datumsText: AnsiString;              {005A7FF1 [ebp-218] sub_00582C24-Ergebnis}
   zeile: AnsiString;                {005A7FFE [ebp-214] '1 DATE '-Zeile}
   anzahl: Integer;                 {005A891C [ebp-10] Table1.RecordCount}
   nummerRettung: Integer;                 {005A892C [ebp-20] Start-Record (Table1Nummer)}
@@ -3654,59 +3613,7 @@ begin
   Form1.dlgWert1.Filter := IEGedcomDateifilter; //005A7DB2..DC7 [60]
   Form1.dlgWert1.Options := [ofHideReadOnly];     //005A7DCC..DDF [5C] := 2
   Rewrite(f);                                        //005A7DE2..DE9 @RewritText + @_IOTest
-  if Form27.radUTF8.Checked then                //005A7DEE..E05
-    WriteLn(f, #$EF#$BB#$BF'0 HEAD')                 //005A7E07 BOM + '0 HEAD'
-  else
-    WriteLn(f, '0 HEAD');                            //005A7E1F
-  gIntWert36 := 0;                                //005A7E35..E37
-  gIntWert35 := 0;                                //005A7E3C..E3E
-  gIntWert37 := 0;                                //005A7E43..E45
-  if Form27.radANSI.Checked then                //005A7E4A..E61
-  begin
-    gIntWert36 := 1;                              //005A7E63
-    WriteLn(f, '1 CHAR ANSI');                       //005A7E6D
-  end
-  else if Form27.radUTF8.Checked then           //005A7E85..E9C
-  begin
-    gIntWert35 := 1;                              //005A7E9E
-    WriteLn(f, '1 CHAR UTF-8');                      //005A7EA8
-  end
-  else if Form27.radUnicode.Checked then           //005A7EC0..ED7
-  begin
-    gIntWert35 := 1;                              //005A7ED9
-    WriteLn(f, '1 CHAR Unicode');                    //005A7EE3
-  end;
-  dead1 := '';                                       //005A7EF9 [ebp-2C] toter String
-  WriteLn(f, '1 SOUR AHNENWIN');                     //005A7F01
-  WriteLn(f, '2 VERS 5.1');                          //005A7F17
-  WriteLn(f, '1 DEST OTHER');                        //005A7F2D
-  st4 := DateToStr(Date);                            //005A7F43..F63
-  jahr := Copy(st4, 7, 4);                           //005A7F68..F78 [ebp-21C]
-  st5 := DateToStr(Date);                            //005A7F7D..F9D
-  monat := Copy(st5, 4, 2);                          //005A7FA2..FB2 [ebp-224]
-  st4 := DateToStr(Date);                            //005A7FB7..FD7
-  tag := Copy(st4, 1, 2);                            //005A7FDC..FEC [ebp-22C]
-  datumsText := GedcomDatum(tag, monat, jahr);             //005A7FF1..FF9 [ebp-218]
-  zeile := '1 DATE ' + datumsText;                              //005A7FFE..800F Cat3 [ebp-214]
-  WriteLn(f, zeile);                                     //005A8014..8026
-  if gIntWert35 = 1 then                                 //005A802B..8032 jne->809D
-  begin
-    zeile := '1 FILE ' + AnsiToUtf8(                           //005A8034..806E CatN3
-      ExtractFileName(Form1.dlgWert1.FileName));        //   [ebp-240/23C/238]
-    WriteLn(f, zeile);                                         //005A8084
-  end
-  else
-  begin
-    zeile := '1 FILE ' + ExtractFileName(                      //005A809D..80C6 CatN3
-      Form1.dlgWert1.FileName);                         //   [ebp-24C/248]
-    WriteLn(f, zeile);                                         //005A80DC
-  end;
-  WriteLn(f, '1 SUBM @S0@');                               //005A80F3
-  WriteLn(f, '1 GEDC');                                    //005A8109
-  WriteLn(f, '2 VERS 5.5.1');                              //005A811F
-  WriteLn(f, '2 FORM LINEAGE-LINKED');                     //005A8135
-  WriteLn(f, '1 PLAC');                                    //005A814B
-  WriteLn(f, '2 FORM place, county, state, country');      //005A8161
+  SchreibeGedcomFormKopf(f);
   SchreibeGedcomFormAbsender(f);
   Form27.Visible := False;                                 //005A8894..889D SetVisible(0)
   Form1.BearbeitenFrame.ZeigeGedcomSchreibfortschritt(' '); //005A88A2-005A8917

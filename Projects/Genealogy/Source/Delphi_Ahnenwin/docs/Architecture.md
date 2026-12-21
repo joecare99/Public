@@ -2112,7 +2112,7 @@ Datenmodul ausgefuehrt; der Fortschritt bleibt im Formular. Vorhandene
 Hinverbindungen werden unveraendert nicht nachtraeglich gespiegelt.
 Der optionale GEDCOM-Jahresfilter wird fuer beide Personentabellen im
 Datenmodul gesetzt; die gelbe Kennzeichnung bleibt in der Oberflaeche.
-Die Absenderausgabe beider GEDCOM-Exportvarianten liegt im gemeinsamen
+Kopf- und Absenderausgabe beider GEDCOM-Exportvarianten liegen im gemeinsamen
 `AHNGedcomExportSchreiber`. Das Formular liest die Eingabefelder;
 Format-Tags und die getrennten ANSI-/UTF-8-Ausgaben bleiben unveraendert.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
