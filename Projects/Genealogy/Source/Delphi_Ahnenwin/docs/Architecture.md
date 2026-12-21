@@ -7,6 +7,8 @@ werden ueber die vorhandenen persistenten Felder derselben Personentabelle
 gelesen; die Auswahl zwischen zwei identischen Kommentarzugriffen ist entfallen.
 Adressdaten und Rueckrufe stehen im unabhaengigen `AHNAdressenVertrag`;
 Datenmodul und Exportformatierer verwenden diesen Vertrag jeweils direkt.
+Auch die OFB-Lebenslinien uebergeben Personendaten und Rueckrufe ueber
+`AHNOFBLebensvertrag` statt einer Abhaengigkeit vom Formatierer.
 
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in

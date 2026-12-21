@@ -7,7 +7,7 @@ procedure ErzeugeOFBPersonenlinie(ALine: AnsiString; ANr: Integer;
 
 implementation
 
-uses AHNGlobals, AHNDatenmodul, AHNOFBLebenslinien;
+uses AHNGlobals, AHNDatenmodul, AHNOFBLebenslinien, AHNOFBLebensvertrag;
 
 procedure ErzeugeOFBPersonenlinie(ALine: AnsiString; ANr: Integer;
   var AErgebnis: AnsiString);
