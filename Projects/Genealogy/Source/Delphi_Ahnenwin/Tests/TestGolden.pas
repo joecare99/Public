@@ -1343,6 +1343,19 @@ var
     CheckEquals(ANummer, DataModule2.tblPersonenNummer.AsInteger,
       ABeschreibung + ': gespeichertes Sprungziel');
   end;
+
+  function FindeTestverbindung(AVon, ANach: Integer): Boolean;
+  begin
+    DataModule2.tblEhen4.IndexName := 'num';
+    Result := DataModule2.tblEhen4.FindKey([AVon]);
+    while Result and (DataModule2.tblEhen4Nummer.AsInteger = AVon) do
+    begin
+      if DataModule2.tblEhen4Epnum.AsInteger = ANach then Exit;
+      DataModule2.tblEhen4.Next;
+      if DataModule2.tblEhen4.Eof then Break;
+    end;
+    Result := False;
+  end;
 begin
   Check(SetupFehler = '', 'Golden-Setup');
   pfad := ExcludeTrailingPathDelimiter(NeuerGoldenOrdner(
@@ -1531,6 +1544,30 @@ begin
       'Person nach Namen- und Ortspruefung');
     CheckEquals('NachTest1', DataModule2.tblPersonenName.AsString,
       'Personenname nach Namen- und Ortspruefung');
+    excelEhenOffen := DataModule2.tblEhen2.Active;
+    altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
+    try
+      DataModule2.tblEhen.First;
+      Check(not DataModule2.FuegeSuchtrefferAlsPartnerEin(Basis + 1, Basis + 6),
+        'Vorhandene Verbindung wird abgelehnt');
+      Check(not FindeTestverbindung(Basis + 1, Basis + 5), 'Neue Verbindung fehlt');
+      Check(not FindeTestverbindung(Basis + 5, Basis + 1), 'Rueckverbindung fehlt');
+      Check(DataModule2.FuegeSuchtrefferAlsPartnerEin(Basis + 1, Basis + 5),
+        'Neue Verbindung wird angelegt');
+      Check(FindeTestverbindung(Basis + 1, Basis + 5), 'Verbindung vorhanden');
+      CheckEquals('Eheschliessung', DataModule2.tblEhen4Verbind.AsString);
+      CheckEquals('', DataModule2.tblEhen4Hqu.AsString);
+      CheckEquals('', DataModule2.tblEhen4Saqu.AsString);
+      CheckEquals('', DataModule2.tblEhen4Schqu.AsString);
+      Check(FindeTestverbindung(Basis + 5, Basis + 1), 'Rueckverbindung vorhanden');
+      CheckEquals('Eheschliessung', DataModule2.tblEhen4Verbind.AsString);
+    finally
+      if FindeTestverbindung(Basis + 1, Basis + 5) then DataModule2.tblEhen4.Delete;
+      if FindeTestverbindung(Basis + 5, Basis + 1) then DataModule2.tblEhen4.Delete;
+      DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
+      if not excelEhenOffen then DataModule2.tblEhen2.Close;
+      DataModule2.tblEhen.First;
+    end;
     AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
     Rewrite(ausgabeText);
     try

@@ -830,6 +830,7 @@ type
     procedure BereiteDirekteOrtseingabeVor;
     procedure SpeichereDirektenOrt(AFeld: TOrtsEingabefeld; const AOrt: string);
     procedure SchliesseBearbeitungMitQuellenAb(var AGemerktePerson: Integer);
+    function FuegeSuchtrefferAlsPartnerEin(APerson, APartner: Integer): Boolean;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3384,6 +3385,37 @@ procedure TDataModule2.BereiteNamenseingabeVor;
 begin
   tblNachnamen.Open;
   tblEhen.Open;
+end;
+
+function TDataModule2.FuegeSuchtrefferAlsPartnerEin(APerson,
+  APartner: Integer): Boolean;
+begin
+  Result := False;
+  tblEhen2.Open;
+  tblEhen2.IndexName := '';
+  tblEhen.First;
+  while not tblEhen.Eof and (tblEhenNummer.AsInteger = APerson) do
+  begin
+    if tblEhenEpnum.AsInteger = APartner then Exit;
+    tblEhen.Next;
+  end;
+  tblEhen2.Append;
+  tblEhen2Nummer.AsInteger := APerson;
+  tblEhen2Epnum.AsInteger := APartner;
+  tblEhen2Verbind.AsString := 'Eheschliessung';
+  tblEhen2Hqu.AsString := '';
+  tblEhen2Saqu.AsString := '';
+  tblEhen2Schqu.AsString := '';
+  tblEhen2.Post;
+  tblEhen2.Append;
+  tblEhen2Nummer.AsInteger := APartner;
+  tblEhen2Epnum.AsInteger := APerson;
+  tblEhen2Verbind.AsString := 'Eheschliessung';
+  tblEhen2Hqu.AsString := '';
+  tblEhen2Saqu.AsString := '';
+  tblEhen2Schqu.AsString := '';
+  tblEhen2.Post;
+  Result := True;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

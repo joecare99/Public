@@ -3652,39 +3652,14 @@ begin
     personNummer := DataModule2.tblPersonenNummer.AsInteger;
     partnerNummer := DataModule2.tblPersonen6Nummer.AsInteger;
 
-    DataModule2.tblEhen2.Open;
-    DataModule2.tblEhen2.IndexName := '';
-    DataModule2.tblEhen.First;
-    while DataModule2.tblEhenNummer.AsInteger = personNummer do
+    if not DataModule2.FuegeSuchtrefferAlsPartnerEin(personNummer, partnerNummer) then
     begin
-      if DataModule2.tblEhenEpnum.AsInteger = partnerNummer then
-      begin
-        ShowMessage('Verkn' + #252 + 'pfung schon vorhanden.');
-        Form4.Close;
-        pagWert1.ActivePage := tabBearbeiten;
-        anzeigen;
-        Exit;
-      end;
-      DataModule2.tblEhen.Next;
+      ShowMessage('Verkn' + #252 + 'pfung schon vorhanden.');
+      Form4.Close;
+      pagWert1.ActivePage := tabBearbeiten;
+      anzeigen;
+      Exit;
     end;
-
-    DataModule2.tblEhen2.Append;
-    DataModule2.tblEhen2Nummer.AsInteger := personNummer;
-    DataModule2.tblEhen2Epnum.AsInteger := partnerNummer;
-    DataModule2.tblEhen2Verbind.AsString := 'Eheschliessung';
-    DataModule2.tblEhen2Hqu.AsString := '';
-    DataModule2.tblEhen2Saqu.AsString := '';
-    DataModule2.tblEhen2Schqu.AsString := '';
-    DataModule2.tblEhen2.Post;
-
-    DataModule2.tblEhen2.Append;
-    DataModule2.tblEhen2Nummer.AsInteger := partnerNummer;
-    DataModule2.tblEhen2Epnum.AsInteger := personNummer;
-    DataModule2.tblEhen2Verbind.AsString := 'Eheschliessung';
-    DataModule2.tblEhen2Hqu.AsString := '';
-    DataModule2.tblEhen2Saqu.AsString := '';
-    DataModule2.tblEhen2Schqu.AsString := '';
-    DataModule2.tblEhen2.Post;
   end;
 
   { The marked person is a child of the person. }

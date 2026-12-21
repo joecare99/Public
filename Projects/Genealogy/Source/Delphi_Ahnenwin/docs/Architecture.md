@@ -141,6 +141,9 @@ Die direkte Ortseingabe registriert Orte und schreibt das ausgewaehlte
 Personen-, Ehe- oder Adressfeld ebenfalls im Datenmodul.
 Beim Verlassen des Bearbeiten-Tabs merkt das Datenmodul die Person und
 normalisiert leere Quellenfelder vor dem Speichern.
+Das Datenmodul prueft und erzeugt die beidseitige Partnerverbindung aus
+einem Suchtreffer; vorhandene Verbindungen meldet das Hauptfenster. Der
+Suchlauf stoppt am Tabellenende, statt dort endlos weiterzulaufen.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;
