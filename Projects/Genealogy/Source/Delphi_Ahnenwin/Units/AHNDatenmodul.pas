@@ -968,6 +968,8 @@ type
     function ErzeugeSpitzVorfahren(ANummer: Integer; const AText, AKekStart: string;
       ALauf: TSpitzVorfahrenlaufModel; AMitQuellen, AMitTrauzeugen: Boolean;
       AStart: TNotifyEvent; AFortschritt: TListenFortschritt): Boolean;
+    function BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
+      ADuplikate: TVorfahrenDuplikateModel): Integer;
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2910,6 +2912,25 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+function TDataModule2.BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
+  ADuplikate: TVorfahrenDuplikateModel): Integer;
+var
+  Laufnummer, Person: Integer;
+begin
+  Result := 0;
+  if AMitAhnenschwund and ADuplikate.IstDuplikat(tblVorfahrenNummer.AsInteger) then
+  begin
+    Laufnummer := tblVorfahrenPp.AsInteger;
+    Person := tblVorfahrenNummer.AsInteger;
+    tblVorfahren.IndexName := 'dsn';
+    tblVorfahren.FindKey([Person]);
+    Result := Round(tblVorfahrenKek.AsFloat);
+    tblVorfahren.IndexName := '';
+    tblVorfahren.FindKey([Laufnummer]);
+  end;
+  tblPersonen7.FindKey([tblVorfahrenNummer.AsInteger]);
 end;
 
 function TDataModule2.ErzeugeVorfahrenlauf(AStartnummer, ABasis, AGrenze: Integer;

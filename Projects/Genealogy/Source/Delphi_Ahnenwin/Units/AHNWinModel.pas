@@ -98,6 +98,12 @@ type
     function Generation(AKek: Extended): Integer;
     function PersonenAnzahl: Integer;
   end;
+  TVorfahrenDuplikateModel = class
+  private
+    FNummern: string;
+  public
+    function IstDuplikat(ANummer: Integer): Boolean;
+  end;
   TSpitzVorfahrenlaufModel = class
   private
     FGrenze, FLaufnummer, FPersonen, FSuchindex, FGeneration,
@@ -388,6 +394,15 @@ begin
   FLaufnummer := 1;
   FPersonen := 1;
   FSuchindex := 1;
+end;
+
+function TVorfahrenDuplikateModel.IstDuplikat(ANummer: Integer): Boolean;
+var
+  Nummer: string;
+begin
+  Nummer := Zahl6(ANummer);
+  Result := Pos(Nummer, FNummern) > 0;
+  if not Result then FNummern := '*' + Nummer + FNummern;
 end;
 
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;

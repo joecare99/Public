@@ -36,6 +36,7 @@ type
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestElterngeschwisterSammlung;
     procedure TestVorfahrenlauf;
+    procedure TestVorfahrenDuplikate;
     procedure TestSpitzVorfahrenlauf;
     procedure TestVerwandtenzeile;
     procedure TestVorfahrenUntertitel;
@@ -130,6 +131,21 @@ begin
     CheckEquals('', TFamilienNummerierung.Indexjahr('', ''));
   finally
     Nummerierung.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenDuplikate;
+var
+  Duplikate: TVorfahrenDuplikateModel;
+begin
+  Duplikate := TVorfahrenDuplikateModel.Create;
+  try
+    Check(not Duplikate.IstDuplikat(43));
+    Check(not Duplikate.IstDuplikat(44));
+    Check(Duplikate.IstDuplikat(43));
+    Check(Duplikate.IstDuplikat(1000043), 'Historische Sechsstellenkollision');
+  finally
+    Duplikate.Free;
   end;
 end;
 

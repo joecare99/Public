@@ -3359,11 +3359,12 @@ end;
 procedure TForm1.Vorlist(Sender: TObject);
 var
   startNummer, potenzGrenze, generationenAnzahl, potenzBasis: Integer; //[ebp-30]/[-14]/[-10]/ebx
-  aktuelleGeneration, laufZaehler, vaterAnzahl, personenAnzahl: Integer; //edi/esi/[-34]/[-3C]
+  laufZaehler, vaterAnzahl, personenAnzahl: Integer; //edi/esi/[-34]/[-3C]
   listenArt: Integer;                          //[ebp-38] ComboBox1.ItemIndex
-  doppelKette, nummerText, meldungText, eingabeText: AnsiString; //[ebp-58]/[-50]/[-94]/[-A4]/[-78]
+  nummerText, meldungText, eingabeText: AnsiString; //[ebp-58]/[-50]/[-94]/[-A4]/[-78]
   datumText, zeilenText, textPuffer, letzteQuelle: AnsiString; //Datums-/Zeilenpuffer
-   aktuelleNummer, doppelNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
+  aktuelleNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
+  Duplikate: TVorfahrenDuplikateModel;
   zeilenVorschau: TStringList;
   sonderFall: Boolean;                            //[ebp-59]
   i: Integer;
@@ -3460,32 +3461,18 @@ begin
       //ein Datensatz in Table27 (chronologisch) und/oder eine
       //Textzeile in Table14 (memo) erzeugt. [ebp-1C] zaehlt die
       //Zeilen, [ebp-20]/[ebp-24] sind Zwischenspeicher.
+      Duplikate := TVorfahrenDuplikateModel.Create;
+      try
       while not DataModule2.tblVorfahren.Eof do             //0060B68D
       begin
-        doppelZeilenNr := 0; { Nur Treffer im aktuellen Satz sind Doppelungen. }
         nummerText := '';                                    //[ebp-2C] Zeilennummer
         //006087E7-006088E6: CheckBox8 - Doppelsuche. Ist die
         //Person im Verarbeitungsstring [ebp-50] bereits enthalten,
         //wird der Kek aus dem 'dsn'-Index gelesen und der Satz
         //ueber die Pp-Nummer wiederhergestellt; sonst wird die
         //Nummer in den Verarbeitungsstring aufgenommen.
-        if Form19.chkAhnenschwund.Checked then                //006087FE
-        begin
-          if Pos(zahl6(DataModule2.tblVorfahrenNummer.AsInteger), doppelKette) > 0 then //00608831
-          begin
-            aktuelleGeneration := DataModule2.tblVorfahrenPp.AsInteger; //00608849 (edi)
-            doppelNummer := DataModule2.tblVorfahrenNummer.AsInteger; //0060885A ([ebp-28])
-            DataModule2.tblVorfahren.IndexName := 'dsn';     //00608872
-            DataModule2.tblVorfahren.FindKey([doppelNummer]);        //00608893
-            doppelZeilenNr := Round(DataModule2.tblVorfahrenKek.AsFloat); //006088AF [ebp-2C]
-            DataModule2.tblVorfahren.IndexName := '';         //006088C1
-            DataModule2.tblVorfahren.FindKey([aktuelleGeneration]);   //006088DF
-          end
-          else
-            doppelKette := '*' + zahl6(DataModule2.tblVorfahrenNummer.AsInteger) + doppelKette; //00608919
-        end;
-        //0060891E-00608949: Person in Table17 suchen.
-        DataModule2.tblPersonen7.FindKey([DataModule2.tblVorfahrenNummer.AsInteger]); //00608949
+        doppelZeilenNr := DataModule2.BereiteVorfahrenzeileVor(
+          Form19.chkAhnenschwund.Checked, Duplikate);
         //0060894E-00608F61: Table27-Datensatz (nur wenn
         //CheckBox7 gesetzt oder Listenart=0).
         if Form19.chkAlphabetisch.Checked or (listenArt <> 1) then //00608965/0060896B
@@ -3802,6 +3789,9 @@ begin
         //0060B64E-0060B68D: Zeilenzaehler erhoehen und naechster Satz.
         Inc(vaterAnzahl);                                   //[ebp-1C] (Zeilenzaehler)
         DataModule2.tblVorfahren.Next;                        //0060B65E
+      end;
+      finally
+        Duplikate.Free;
       end;
       //0060B693-0060B6B4: Sonderfall 'CheckBox7 und nicht
       //alphabetisch' merken und den Dialog mit mrCancel schliessen.

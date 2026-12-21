@@ -138,6 +138,9 @@ Fehlende Personensaetze reservieren wie bisher eine Laufnummer; die
 historische Sechsstellenkollision bleibt bestehen.
 Die BDE-Arbeit dieses Laufs liegt im Datenmodul; der Fortschritt wird
 ueber Callbacks an das Hauptfenster gemeldet.
+Bei der Vorfahrenlistenausgabe fuehrt `TVorfahrenDuplikateModel` die
+Ahnenschwund-Erkennung; die zugehoerige Indexsuche und Wiederherstellung
+der aktuellen Tabellenzeile liegen im Datenmodul.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

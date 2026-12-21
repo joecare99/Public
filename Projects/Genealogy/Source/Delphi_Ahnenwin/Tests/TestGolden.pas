@@ -2253,6 +2253,7 @@ var
   spitzAutomation: TSpitzDialogAutomation;
   spitzLauf: TSpitzVorfahrenlaufModel;
   spitzProbe: TSpitzLaufProbe;
+  duplikate: TVorfahrenDuplikateModel;
   arbeitsnamen, manifestNachher: TStringList;
   backupPfad, unterschied, pdfPfad: string;
   i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter: Integer;
@@ -3056,6 +3057,23 @@ begin
         Check(DataModule2.tblVorfahren.FindKey([i + 1]));
         CheckEquals(personen[i], DataModule2.tblVorfahrenNummer.AsInteger);
         CheckEquals(i + 1, Round(DataModule2.tblVorfahrenKek.AsFloat));
+      end;
+      DataModule2.tblVorfahren.Edit;
+      DataModule2.tblVorfahrenNummer.AsInteger := personen[0];
+      DataModule2.tblVorfahren.Post;
+      duplikate := TVorfahrenDuplikateModel.Create;
+      try
+        Check(DataModule2.tblVorfahren.FindKey([1]));
+        CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(False, duplikate));
+        CheckEquals(0, DataModule2.BereiteVorfahrenzeileVor(True, duplikate));
+        Check(DataModule2.tblVorfahren.FindKey([7]));
+        CheckEquals(1, DataModule2.BereiteVorfahrenzeileVor(True, duplikate));
+        CheckEquals(7, DataModule2.tblVorfahrenPp.AsInteger,
+          'Doppelpruefung stellt die aktuelle Zeile wieder her');
+        CheckEquals('', DataModule2.tblVorfahren.IndexName);
+        CheckEquals(personen[0], DataModule2.tblPersonen7Nummer.AsInteger);
+      finally
+        duplikate.Free;
       end;
     finally
       spitzProbe.Free;
