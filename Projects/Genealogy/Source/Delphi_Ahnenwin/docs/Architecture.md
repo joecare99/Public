@@ -2140,6 +2140,9 @@ Wohnort oder erste Adresszeile bleiben je Exportvariante bestehen.
 Partner- und Kinderverweise des Vorfahrenexports formatiert der Schreiber
 aus den vorhandenen Paar- und Kinderlisten; deren Reihenfolge und Mehrfach-
 eintraege werden beibehalten.
+Die Familienkoepfe werden ebenfalls dort geschrieben; der Gesamtexport
+uebernimmt die Paarfelder aus einem Datenmodul-Snapshot, waehrend der
+Vorfahrenexport seine kodierten Paarlisten weiter unveraendert verwendet.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

@@ -940,6 +940,7 @@ type
     function LeseGedcomExportQuelle: TGedcomExportQuelle;
     function LeseGedcomExportOrt: TGedcomExportOrt;
     function LeseGedcomVorfahrenLaufnummer: Integer;
+    function LeseGedcomExportPaar: TGedcomExportPaar;
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -7204,6 +7205,14 @@ end;
 function TDataModule2.LeseGedcomVorfahrenLaufnummer: Integer;
 begin
   Result := tblVorfahrenLfdn.AsInteger;
+end;
+
+function TDataModule2.LeseGedcomExportPaar: TGedcomExportPaar;
+begin
+  Result.Nummer := tblPaareFn.AsString;
+  Result.Vater := tblPaareFv.AsString;
+  Result.Mutter := tblPaareFm.AsString;
+  Result.Kinder := tblPaareFk.AsString;
 end;
 
 function TDataModule2.HatGedcomPersonKommentar: Boolean;

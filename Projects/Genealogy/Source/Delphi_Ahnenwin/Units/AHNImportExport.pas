@@ -2039,7 +2039,6 @@ var
   notizIndex: Integer;        {Form1.Memo1-Lines-Loop-Index (Original [esi])}
   notizMerker: Integer;             {NOTES-Merker (erstr. '1 NOTE' / folg. '2 CONT')}
   familienIndex: Integer;            {FAMS/FAM/FAMC-Loop-Index (Original [esi])}
-  childCount: Integer;      {Anzahl Kinder im Paar-Eintrag [ebp-34]}
   childIdx: Integer;        {CHIL-Loop-Index, [ebp-0C] personNr-Slot-Reuse}
 begin
   { 005B5224: GEDCOM-Export "v" (GEDCOM 5.5.1) - stellt alle Daten der
@@ -2326,27 +2325,8 @@ begin
   notizIndex := gStrSortierListe3.Count;                                {005B8BB1 [ebp-30]}
   for familienIndex := 0 to notizIndex - 1 do                                {005B8BC4..005BA0DA}
   begin
-    WriteLn(gObjReserve3, '0 @F' +                               {005B8BCA..8C3D CatN3}
-      IntToStr(StrToInt(RightStr(gStrSortierListe3[familienIndex], 6))) + '@ FAM');
-    {---- HUSB ----}
-    u := Copy(gStrSortierListe3[familienIndex], 1, 6);                         {005B8C42..8C7B}
-    if u <> '000000' then                                         {005B8C70..8C80}
-      WriteLn(gObjReserve3, '1 HUSB @I' +                        {005B8C82..8CFB CatN3}
-        IntToStr(StrToInt(Copy(gStrSortierListe3[familienIndex], 1, 6))) + '@');
-    {---- WIFE ----}
-    u := Copy(gStrSortierListe3[familienIndex], 7, 6);                         {005B8D00..8D39}
-    if u <> '000000' then                                         {005B8D34..8D3E}
-      WriteLn(gObjReserve3, '1 WIFE @I' +                        {005B8D40..8DB9 CatN3}
-        IntToStr(StrToInt(Copy(gStrSortierListe3[familienIndex], 7, 6))) + '@');
-    {---- CHIL - Kinder ab Position 13 ('*'-Separator), Ziffern ab 14, je 7 Zeichen}
-    if Length(gStrSortierListe3[familienIndex]) > 18 then                      {005B8DBE..8DDE LStrLen cmp 12 = 0x12=18 (Hex-Radix)}
-    begin
-      u := Copy(gStrSortierListe3[familienIndex], 13, Length(gStrSortierListe3[familienIndex]) - 18);  {005B8DE4..8E2A LStrCopy edx=0D=13, ecx=sub 12=0x12=18}
-      childCount := Round(Length(u) / 7);                         {005B8E2F..8E51 fild/fdiv 7:Single/ROUND [ebp-34]}
-      for childIdx := 1 to childCount do                          {005B8E63..8F3D incl. dec/jne}
-        WriteLn(gObjReserve3, '1 CHIL @I' +                      {005B8E63..8EE8 CatN3}
-          IntToStr(StrToInt(Copy(gStrSortierListe3[familienIndex], 7 * (childIdx - 1) + 14, 6))) + '@');  {005B8E81..8E9D dec/shl3/sub/add 0C=12/add 2 -> 7*(n-1)+14}
-    end;
+    SchreibeGedcomVorfahrenFamilienkopf(gObjReserve3,
+      gStrSortierListe3[familienIndex]);
     {--- C5 (005B8EF9..005BA1B8): Paar-Positionierung, MARR-RELI, MARR-CIVIL, DIV, not-marr ---}
     u := Copy(gStrSortierListe3[familienIndex], 1, 6);                     {005B8EF9..8F32}
     u := Copy(gStrSortierListe3[familienIndex], 7, 6);                     {005B8F3D..8F76}
@@ -3158,19 +3138,7 @@ begin
   DataModule2.tblPaare.First;                               //005ABF0D..BF1A jmp->D2C3 (Chunk8); Folgeblock 005ABF1F //005ABF8C je->BFEE
   while not DataModule2.tblPaare.Eof do                   //005AD2C3..D2D2 je->BF1F (Kopf-Test, First-Entry)
   begin
-    WriteLn(f, '0 @F' + DataModule2.tblPaareFn.AsString + '@ FAM'); //005ABF1F..BF64 CatN3
-    if DataModule2.tblPaareFv.AsString <> '000000' then    //005ABF69..BF8C je->BFEE
-      WriteLn(f, '1 HUSB @I' +                            //005ABF8E..BFE9 CatN3
-        IntToStr(StrToInt(DataModule2.tblPaareFv.AsString)) + '@');
-    if DataModule2.tblPaareFm.AsString <> '000000' then    //005ABFEE..C011 je->C073
-      WriteLn(f, '1 WIFE @I' +                            //005AC013..C06E CatN3
-        IntToStr(StrToInt(DataModule2.tblPaareFm.AsString)) + '@');
-    if Length(DataModule2.tblPaareFk.AsString) > 0 then     //005AC073..C093 jle->C16C
-      for personenZaehler := 1 to                                      //005AC099..C0D2 jle->C16C
-        Round(Length(DataModule2.tblPaareFk.AsString) / 7) do
-        WriteLn(f, '1 CHIL @I' +                          //005AC0DF..C166 jne->C0DF CatN3
-          IntToStr(StrToInt(Copy(DataModule2.tblPaareFk.AsString,
-            7 * (personenZaehler - 1) + 1, 6))) + '@');
+    SchreibeGedcomPaarFamilienkopf(f, DataModule2.LeseGedcomExportPaar);
     if (Trim(DataModule2.tblPaareVb.AsString) = 'E') or    //005AC16C..C1A0 je->C1DC
        (Trim(DataModule2.tblPaareVb.AsString) = 'A') then  //005AC1A2..C1D6 jne->C7D2
     begin

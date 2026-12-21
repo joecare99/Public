@@ -112,6 +112,11 @@ const
   IEGedcomWohnsitzWebseite = '2 WWW ';
   IEGedcomFamilieAlsPartner = '1 FAMS @F';
   IEGedcomFamilieAlsKind = '1 FAMC @F';
+  IEGedcomFamilieKennung = '0 @F';
+  IEGedcomFamilieKennungEnde = '@ FAM';
+  IEGedcomFamilieVater = '1 HUSB @I';
+  IEGedcomFamilieMutter = '1 WIFE @I';
+  IEGedcomFamilieKind = '1 CHIL @I';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 

@@ -47,6 +47,7 @@ type
     procedure TestGedcomOrt;
     procedure TestGedcomWohnsitz;
     procedure TestGedcomVorfahrenFamilienverweise;
+    procedure TestGedcomFamilienkoepfe;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -55,6 +56,44 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomFamilienkoepfe;
+var
+  Paar: TGedcomExportPaar;
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Zeilen := TStringList.Create;
+  try
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomVorfahrenFamilienkopf(Datei,
+          '000001000002*000003*000004000005');
+        Paar.Nummer := '000005';
+        Paar.Vater := '000000';
+        Paar.Mutter := '000002';
+        Paar.Kinder := '000003*000004*';
+        SchreibeGedcomPaarFamilienkopf(Datei, Paar);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('0 @F5@ FAM'#13#10'1 HUSB @I1@'#13#10 +
+        '1 WIFE @I2@'#13#10'1 CHIL @I3@'#13#10'1 CHIL @I4@'#13#10 +
+        '0 @F000005@ FAM'#13#10'1 WIFE @I2@'#13#10 +
+        '1 CHIL @I3@'#13#10'1 CHIL @I4@'#13#10, Zeilen.Text);
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  finally
+    Zeilen.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomVorfahrenFamilienverweise;
 var

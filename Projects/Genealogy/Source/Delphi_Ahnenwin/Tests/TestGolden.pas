@@ -353,6 +353,8 @@ var
   end;
 
   procedure PruefePaar(const AVater, AMutter, AKinder, ANummer: string);
+  var
+    ExportPaar: TGedcomExportPaar;
   begin
     TestDaten.tblPaare.IndexName := 'v';
     Check(TestDaten.tblPaare.FindKey([AVater]), 'Vaterindex');
@@ -365,6 +367,11 @@ var
     CheckEquals(AMutter, TestDaten.tblPaareFm.AsString);
     CheckEquals(AKinder, TestDaten.tblPaareFk.AsString);
     CheckEquals(ANummer, TestDaten.tblPaareFn.AsString);
+    ExportPaar := TestDaten.LeseGedcomExportPaar;
+    CheckEquals(AVater, string(ExportPaar.Vater));
+    CheckEquals(AMutter, string(ExportPaar.Mutter));
+    CheckEquals(AKinder, string(ExportPaar.Kinder));
+    CheckEquals(ANummer, string(ExportPaar.Nummer));
   end;
 
 begin

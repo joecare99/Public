@@ -22,6 +22,10 @@ type
     GOV, Maidenhead, Breite, Laenge: AnsiString;
   end;
 
+  TGedcomExportPaar = record
+    Nummer, Vater, Mutter, Kinder: AnsiString;
+  end;
+
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
 

@@ -33,10 +33,57 @@ procedure SchreibeGedcomWohnsitz(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
 procedure SchreibeGedcomVorfahrenFamilienverweise(var ADatei: TextFile;
   APaare, AKinder: TStrings; ALaufnummer: Integer);
+procedure SchreibeGedcomVorfahrenFamilienkopf(var ADatei: TextFile;
+  const AEintrag: AnsiString);
+procedure SchreibeGedcomPaarFamilienkopf(var ADatei: TextFile;
+  const APaar: TGedcomExportPaar);
 
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomVorfahrenFamilienkopf(var ADatei: TextFile;
+  const AEintrag: AnsiString);
+var
+  Vater, Mutter, Kinder: AnsiString;
+  I, Anzahl: Integer;
+begin
+  WriteLn(ADatei, IEGedcomFamilieKennung +
+    IntToStr(StrToInt(RightStr(AEintrag, 6))) + IEGedcomFamilieKennungEnde);
+  Vater := Copy(AEintrag, 1, 6);
+  if Vater <> '000000' then
+    WriteLn(ADatei, IEGedcomFamilieVater + IntToStr(StrToInt(Vater)) + '@');
+  Mutter := Copy(AEintrag, 7, 6);
+  if Mutter <> '000000' then
+    WriteLn(ADatei, IEGedcomFamilieMutter + IntToStr(StrToInt(Mutter)) + '@');
+  if Length(AEintrag) > 18 then
+  begin
+    Kinder := Copy(AEintrag, 13, Length(AEintrag) - 18);
+    Anzahl := Round(Length(Kinder) / 7);
+    for I := 1 to Anzahl do
+      WriteLn(ADatei, IEGedcomFamilieKind +
+        IntToStr(StrToInt(Copy(AEintrag, 7 * (I - 1) + 14, 6))) + '@');
+  end;
+end;
+
+procedure SchreibeGedcomPaarFamilienkopf(var ADatei: TextFile;
+  const APaar: TGedcomExportPaar);
+var
+  I: Integer;
+begin
+  WriteLn(ADatei, IEGedcomFamilieKennung + APaar.Nummer +
+    IEGedcomFamilieKennungEnde);
+  if APaar.Vater <> '000000' then
+    WriteLn(ADatei, IEGedcomFamilieVater +
+      IntToStr(StrToInt(APaar.Vater)) + '@');
+  if APaar.Mutter <> '000000' then
+    WriteLn(ADatei, IEGedcomFamilieMutter +
+      IntToStr(StrToInt(APaar.Mutter)) + '@');
+  if Length(APaar.Kinder) > 0 then
+    for I := 1 to Round(Length(APaar.Kinder) / 7) do
+      WriteLn(ADatei, IEGedcomFamilieKind +
+        IntToStr(StrToInt(Copy(APaar.Kinder, 7 * (I - 1) + 1, 6))) + '@');
+end;
 
 procedure SchreibeGedcomVorfahrenFamilienverweise(var ADatei: TextFile;
   APaare, AKinder: TStrings; ALaufnummer: Integer);
