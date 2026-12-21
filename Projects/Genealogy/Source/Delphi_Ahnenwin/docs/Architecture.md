@@ -2086,6 +2086,8 @@ und die unterschiedliche Behandlung leerer Namenszusaetze und von `NN`.
 Das Formular steuert weiterhin die Vorschau.
 OFB-Grossschreibung und GEDCOM-Datumsformatierung verwenden direkt die
 vorhandenen Formathelfer statt formularlokaler Weiterleitungen.
+Auch die sechsstelligen OFB-/GEDCOM-Referenzen nutzen zentrale, separat
+getestete Formathelfer fuer Nullen bzw. rechtsbuendige Leerzeichen.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.

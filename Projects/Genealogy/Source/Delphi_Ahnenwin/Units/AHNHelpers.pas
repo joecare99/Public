@@ -20,6 +20,7 @@ uses
 
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
+function ZahlRechts6(n: Integer): AnsiString;
 
 procedure RoemischeZahl(ANummer: Integer; var AErgebnis: AnsiString);
 
@@ -300,6 +301,14 @@ var
   s: AnsiString;
 begin
   s := '000000' + IntToStr(n);
+  Result := Copy(s, Length(s) - 5, 6);
+end;
+
+function ZahlRechts6(n: Integer): AnsiString;
+var
+  s: AnsiString;
+begin
+  s := '      ' + IntToStr(n);
   Result := Copy(s, Length(s) - 5, 6);
 end;
 

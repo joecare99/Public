@@ -12,6 +12,7 @@ type
     procedure TestZahl6Klein;
     procedure TestZahl6Null;
     procedure TestZahl6Lang;
+    procedure TestZahlRechts6;
     procedure TestRoemischeZahl;
     procedure TestAhnenSoundex;
     procedure TestGedcomDatumMonat;
@@ -40,6 +41,14 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestZahlRechts6;
+begin
+  CheckEquals('     0', string(ZahlRechts6(0)));
+  CheckEquals('   -12', string(ZahlRechts6(-12)));
+  CheckEquals('123456', string(ZahlRechts6(123456)));
+  CheckEquals('234567', string(ZahlRechts6(1234567)));
+end;
 
 procedure THelperTests.TestRegisterEintrag;
 var
