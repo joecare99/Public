@@ -3709,8 +3709,7 @@ begin
     n := StrToInt(edtNameOderNummer.Text);
     if n > 0 then
     begin
-      DataModule2.tblPersonen6.IndexName := '';
-      DataModule2.tblPersonen6.FindKey([n]);
+      DataModule2.SucheAuswahlNummer(n);
     end;
   except
     if Trim(edtNameOderNummer.Text) <> '' then
@@ -3719,8 +3718,7 @@ begin
       s := ucase(Copy(edtNameOderNummer.Text, 1, 1)) + s;
       t := LowerCase(Copy(edtVornamen.Text, 2, 30));
       t := ucase(Copy(edtVornamen.Text, 1, 1)) + t;
-      DataModule2.tblPersonen6.IndexName := 'geba';
-      DataModule2.tblPersonen6.FindNearest([s, t]);
+      DataModule2.SucheAuswahlNamen('geba', s, t);
     end;
   end;
   Close;
@@ -3738,8 +3736,7 @@ begin
     begin
       gIntWert14 := n;
       Close;
-      DataModule2.tblPersonen6.IndexName := '';
-      DataModule2.tblPersonen6.FindKey([StrToInt(edtNameOderNummer.Text)]);
+      DataModule2.SucheAuswahlNummer(StrToInt(edtNameOderNummer.Text));
     end;
   except
   end;

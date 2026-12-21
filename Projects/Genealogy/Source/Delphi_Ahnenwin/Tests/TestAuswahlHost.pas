@@ -23,6 +23,7 @@ type
     procedure TestTabBindingsUnveraendert;
     procedure TestFachvertragZumHost;
     procedure TestForm3BleibtFuerAndereAufrufer;
+    procedure TestForm3Suche;
     procedure TestSuchauftragErreichtTabelle9;
     procedure TestOrtScanErhaeltAuswahlUndLiefertSnapshots;
     procedure TestAuswahlTabPausiertUndSetztOrtScanFort;
@@ -32,7 +33,7 @@ implementation
 
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext,
-  AHNImportExport, DB;
+  AHNImportExport, AHNGlobals, DB;
 
 procedure TAuswahlHostTests.TestFrameDfmUndDatenbindung;
 var
@@ -97,6 +98,41 @@ begin
   CheckEquals(10, Form3.ComponentCount, 'Form3 hat weiter 10 Komponenten');
   Check(Assigned(Form3.edtNameOderNummer), 'Erstes Edit bleibt in Form3');
   Check(Assigned(Form3.btnSuchen), 'suchen-Button bleibt in Form3');
+end;
+
+procedure TAuswahlHostTests.TestForm3Suche;
+var
+  AltIndex, AltName, AltVorname: string;
+  AltNummer, AltSuchnummer: Integer;
+begin
+  AltIndex := DataModule2.tblPersonen6.IndexName;
+  AltNummer := DataModule2.tblPersonen6Nummer.AsInteger;
+  AltSuchnummer := gIntWert14;
+  AltName := Form3.edtNameOderNummer.Text;
+  AltVorname := Form3.edtVornamen.Text;
+  try
+    Form3.edtNameOderNummer.Text := '1';
+    Form3.btnSuchenClick(nil);
+    CheckEquals(1, DataModule2.tblPersonen6Nummer.AsInteger);
+    CheckEquals('', DataModule2.tblPersonen6.IndexName);
+    Form3.edtNameOderNummer.Text := 'care';
+    Form3.edtVornamen.Text := 'joe';
+    Form3.btnSuchenClick(nil);
+    CheckEquals('geba', DataModule2.tblPersonen6.IndexName);
+    Check(SameText(DataModule2.tblPersonen6Name.AsString, 'CARE'));
+    Form3.edtNameOderNummer.Text := '1';
+    Form3.edtNameOderNummerExit(nil);
+    CheckEquals(1, gIntWert14);
+    CheckEquals(1, DataModule2.tblPersonen6Nummer.AsInteger);
+    CheckEquals('', DataModule2.tblPersonen6.IndexName);
+  finally
+    gIntWert14 := AltSuchnummer;
+    Form3.edtNameOderNummer.Text := AltName;
+    Form3.edtVornamen.Text := AltVorname;
+    DataModule2.tblPersonen6.IndexName := '';
+    DataModule2.tblPersonen6.FindKey([AltNummer]);
+    DataModule2.tblPersonen6.IndexName := AltIndex;
+  end;
 end;
 
 procedure TAuswahlHostTests.TestSuchauftragErreichtTabelle9;

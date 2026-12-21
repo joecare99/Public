@@ -2057,3 +2057,5 @@ weiterhin genutzte Formatierungshelfer bleiben erhalten.
 Die Oberflaechentexte des zweistufigen GEDCOM-Imports und der GEDCOM-
 Dateifilter liegen in `AHNImportExportUIStrings`; die DFM-Texte bleiben
 eine separate Ressource. Texte und Dialogreihenfolge bleiben unveraendert.
+Die Nummern- und Namenssuche des Import-/Export-Auswahldialogs nutzt die
+vorhandenen Suchoperationen des Datenmoduls statt direkter Tabellenzugriffe.
