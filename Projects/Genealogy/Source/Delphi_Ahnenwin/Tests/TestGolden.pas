@@ -1784,6 +1784,7 @@ begin
       CheckEquals('Personenquelle', verwandtenKopf.Quelle);
       CheckEquals('Testberuf', verwandtenKopf.Beruf);
       CheckEquals('Testhof', verwandtenKopf.Hausname);
+      Check(Pos('listen-uid', DataModule2.LeseFamilienblattVerwandtenKommentar) > 0);
       familienblattLeben := DataModule2.LeseFamilienblattVerwandtenLeben;
       CheckEquals('1890', familienblattLeben.Gebjahr);
       CheckEquals('1890', familienblattLeben.Taufjahr);

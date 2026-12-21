@@ -207,6 +207,8 @@ Der Ehezeilenlauf der Verwandten wird vom HTML-Dienst koordiniert; das
 Datenmodul verwaltet Tabellenpositionen und liefert die jeweilige Zeile.
 Adoptiveltern und adoptierte Kinder von Verwandten werden im Datenmodul
 ermittelt und getrennt als HTML ausgegeben; Zeilenzaehlung bleibt am Aufruf.
+Auch der Verwandtenkommentar wird im Datenmodul gelesen und im HTML-Dienst
+ausgegeben; das Memo bleibt fuer den bisherigen Zeilenumbruch erhalten.
 Der HTML-Dienst schreibt zudem den Dokumentrahmen; Dateilebenszyklus und
 Oeffnen der Vorschau verbleiben im Hauptfenster.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen

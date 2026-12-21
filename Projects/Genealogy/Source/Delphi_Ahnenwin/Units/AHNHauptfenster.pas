@@ -5417,9 +5417,7 @@ end;
 
 procedure TForm1.famblattx_daten(const APraefix: AnsiString);
 var
-  einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
-  textPuffer: AnsiString;
-  kommentarIndex: Integer;                      //[ebp-24] Kommentar-Zeilenloop
+  kommentar: string;
   kopfOptionen: TFamilienblattVerwandtenOptionen;
   lebensOptionen: TFamilienblattLebensOptionen;
   adoptivEltern: TFamilienblattAdoptivEltern;
@@ -5434,7 +5432,6 @@ begin
   //Self nach ESI, DataModule2 nach EBX. SEH-Frame (push 5F50E6),
   //Handler 5F50E6 -> @HandleFinally.
   try
-    einrueckung := '              ';                          //005F2FA8 (14 Spaces)
     kopfOptionen.Religion := Form17.chkBekenntnis.Checked;
     kopfOptionen.ID := Form17.chkIDs.Checked;
     kopfOptionen.Datensatznummer := Form17.chkDatensatzNr.Checked;
@@ -5454,20 +5451,19 @@ begin
     //005F3D8F-005F3E9C: CheckBox3 (308) + Kommentar (8F0) - der
     //Memo-Text wird ueber FieldByName('kommentar') in Memo1
     //kopiert und zeilenweise mit '<BR>' geschrieben.
-    textPuffer := PersonenfelderAlsHTML(DataModule2.tblPersonen6Kommentar.AsString,
-      Form17.chkUID.Checked, Form17.chkLetzteAenderung.Checked);
-    if textPuffer <> '' then WriteLn(TextFile(gHtmlDatei), einrueckung + textPuffer);
+    kommentar := DataModule2.LeseFamilienblattVerwandtenKommentar;
+    SchreibeFamilienblattVerwandtenPersonenfelder(TextFile(gHtmlDatei),
+      kommentar, Form17.chkUID.Checked, Form17.chkLetzteAenderung.Checked);
     if Form17.chkTexte.Checked and
-       (SichtbarerKommentar(DataModule2.tblPersonen6Kommentar.AsString) <> '') then
+       (SichtbarerKommentar(kommentar) <> '') then
     begin
       BearbeitenFrame.memKommentar.Width := TextFrame.dbmKommentar.Width;                    //005F3D36
       BearbeitenFrame.memKommentar.Font.Size := TextFrame.dbmKommentar.Font.Size;            //005F3DF9
       BearbeitenFrame.memKommentar.Clear;                                     //005F3E06
       BearbeitenFrame.memKommentar.Lines.Text :=
-        SichtbarerKommentar(DataModule2.tblPersonen6Kommentar.AsString);
-      for kommentarIndex := 0 to BearbeitenFrame.memKommentar.Lines.Count - 1 do         //005F3E45/005F3E9C
-        Writeln(TextFile(gHtmlDatei),
-          BearbeitenFrame.memKommentar.Lines[kommentarIndex] + '<BR>');                  //005F3E77
+        SichtbarerKommentar(kommentar);
+      SchreibeFamilienblattKommentarzeilen(TextFile(gHtmlDatei),
+        BearbeitenFrame.memKommentar.Lines);
     end;
     //005F3E9E-005F4B1A: Ehe-Zeilen - nur wenn der Praefix einen
     //Punkt enthaelt ('1. ...' = Generationsebene) und CheckBox12

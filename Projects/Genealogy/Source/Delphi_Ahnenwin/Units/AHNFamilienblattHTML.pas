@@ -2,6 +2,8 @@ unit AHNFamilienblattHTML;
 
 interface
 
+uses Classes;
+
 type
   TFamilienblattEheDaten = record
     Verbindung, HTag, HMonat, HJahr, HOrt, HTrauzeugen, HQuelle: string;
@@ -70,6 +72,10 @@ function PersonenfelderAlsHTML(const AKommentar: string;
   AMitUID, AMitAenderung: Boolean): string;
 procedure SchreibeFamilienblattKommentar(var ADatei: TextFile;
   const AKommentar: string; AMitUID, AMitAenderung, AMitText: Boolean);
+procedure SchreibeFamilienblattVerwandtenPersonenfelder(var ADatei: TextFile;
+  const AKommentar: string; AMitUID, AMitAenderung: Boolean);
+procedure SchreibeFamilienblattKommentarzeilen(var ADatei: TextFile;
+  AZeilen: TStrings);
 procedure SchreibeFamilienblattVerwandtenKopf(var ADatei: TextFile;
   const APraefix: string; const ADaten: TFamilienblattVerwandtenKopf;
   const AOptionen: TFamilienblattVerwandtenOptionen);
@@ -354,6 +360,24 @@ begin
   Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
   Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
   Result := StringReplace(Result, #13#10, '<BR>', [rfReplaceAll]) + '<BR>';
+end;
+
+procedure SchreibeFamilienblattVerwandtenPersonenfelder(var ADatei: TextFile;
+  const AKommentar: string; AMitUID, AMitAenderung: Boolean);
+var
+  Text: string;
+begin
+  Text := PersonenfelderAlsHTML(AKommentar, AMitUID, AMitAenderung);
+  if Text <> '' then WriteLn(ADatei, '              ' + Text);
+end;
+
+procedure SchreibeFamilienblattKommentarzeilen(var ADatei: TextFile;
+  AZeilen: TStrings);
+var
+  I: Integer;
+begin
+  for I := 0 to AZeilen.Count - 1 do
+    WriteLn(ADatei, AZeilen[I] + '<BR>');
 end;
 
 procedure SchreibeFamilienblattKommentar(var ADatei: TextFile;

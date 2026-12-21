@@ -396,12 +396,13 @@ const
 var
   Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
   Datei: TextFile;
-  Zeilen: TStringList;
+  Zeilen, Kommentarzeilen: TStringList;
   Daten: TFamilienblattPersonZusatz;
 begin
   Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
   Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
   Zeilen := TStringList.Create;
+  Kommentarzeilen := TStringList.Create;
   try
     Daten.Quelle := 'Quelle';
     Daten.Schreibweisen := '  Meier  ';
@@ -431,7 +432,26 @@ begin
     Zeilen.LoadFromFile(Dateiname);
     CheckEquals(1, Zeilen.Count);
     CheckEquals('Titel: A&amp;B&lt;X&gt;<BR>', Zeilen[0]);
+    Kommentarzeilen.Add('Erste <Zeile>');
+    Kommentarzeilen.Add('');
+    Kommentarzeilen.Add('Letzte & Zeile');
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenPersonenfelder(Datei, Kommentar, True, False);
+      SchreibeFamilienblattKommentarzeilen(Datei, Kommentarzeilen);
+      SchreibeFamilienblattVerwandtenPersonenfelder(Datei, '', False, False);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(4, Zeilen.Count);
+    CheckEquals('              Titel: A&amp;B&lt;X&gt;<BR>UID: abc<BR>', Zeilen[0]);
+    CheckEquals('Erste <Zeile><BR>', Zeilen[1]);
+    CheckEquals('<BR>', Zeilen[2]);
+    CheckEquals('Letzte & Zeile<BR>', Zeilen[3]);
   finally
+    Kommentarzeilen.Free;
     Zeilen.Free;
     Windows.DeleteFile(Dateiname);
   end;

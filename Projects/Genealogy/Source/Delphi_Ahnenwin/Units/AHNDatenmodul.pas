@@ -880,6 +880,7 @@ type
     function LeseFamilienblattKommentar: string;
     function LeseFamilienblattVerwandtenKopf: TFamilienblattVerwandtenKopf;
     function LeseFamilienblattVerwandtenLeben: TFamilienblattLebensdaten;
+    function LeseFamilienblattVerwandtenKommentar: string;
     procedure BereiteFamilienblattOrtVor(AArt: TFamilienblattOrtAktion;
       const AOrt: string);
     function LeseFamilienblattVerwandtenEhe: TFamilienblattEheDaten;
@@ -3963,6 +3964,11 @@ function TDataModule2.LeseFamilienblattPersonZusatz: TFamilienblattPersonZusatz;
 begin
   Result.Quelle := tblPersonenQuelle.AsString;
   Result.Schreibweisen := tblPersonenNamex.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattVerwandtenKommentar: string;
+begin
+  Result := tblPersonen6Kommentar.AsString;
 end;
 
 function TDataModule2.LeseFamilienblattKommentar: string;
