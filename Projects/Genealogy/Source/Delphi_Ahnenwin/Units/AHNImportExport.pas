@@ -163,11 +163,9 @@ var
   krg: Integer;                                 {0058CBBE [ebp-8] Table1.Nummer}
   OFBFilter: TOFBFilter;
   gueltig: Boolean;                             {0058CD39 [ebp-60]}
-  noch: Boolean;                                {CFAF-Knoten-Control}
   eheIndex: Integer;                                 {0058D79E esi Table18-Ehenzaehler}
-  s, u, u48: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
+  s, u: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
   i: Integer;                                   {0058CD7D [ebp-64] Loop-Zaehler / 005904AF Ehen-Rest}
-  dup: Boolean;                                 {0058E063/E0B8/E108 W-Dedup: True = Append}
   leseMarke: TBookmark;                               {0058EA2D vtbl+150 GetBookmark [ebp-34]}
   prevName: AnsiString;                         {0058F4CB [ebp-44] Namens-Vergleich}
   textPuffer: AnsiString;                              {0058F4DD [ebp-4C] Body-Temp}
@@ -220,73 +218,8 @@ begin
   DataModule2.tblEhen3.Open;                                  {0058CECF..E1 [0E8] TTable}
   DataModule2.tblEhen3.IndexName := 'num';                    {0058CEE8..F3 5953AC}
   { 0058CEF8 jmp 0058DA45 - Schleifen-Condition }
-  while not DataModule2.tblPersonen.Eof do                              {0058DA45..56 [5C]+0A1 je->CEFD}
-  begin
-    if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then  {0058CEFD..2A [548] jne->DA23}
-    begin
-      if gIntWert2416 = 0 then                                     {0058CF30..3D jne->CFF0 / jmp->CFAF}
-      begin
-        { CFAF-Knoten (0058CFAF..FEA): FindKey der aktuellen Person auf
-          Table15; bei Fail Table1 vorruecken, bis eine MmxX-Person
-          (Pos(Geschlecht,'MmxX')<>0) erreicht ist; Pos-Weg und Eof-
-          Ausgaenge laufen auf CFAF (FindKey-Wdh.) oder CFF0 (M-Filter-
-          block) zusammen. }
-        noch := True;                                               { CFAF-Loop-Control }
-        while noch do
-        begin
-          if DataModule2.tblEhen3.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then  {0058CFAF..FE8 [0E8] 'num'}
-            Break;                                                  { found -> 0058CFF0 }
-          DataModule2.tblPersonen.Next;                                  {0058CF3F}
-          if DataModule2.tblPersonen.Eof then
-            Break;                                                  {0058CF58 jne->CFF0}
-          if Pos(DataModule2.tblPersonenGeschlecht.AsString, 'MmxX') <> 0 then  {0058CF89..AD 5953D0}
-            noch := True                                             { Pos<>0 -> CFAF }
-          else
-          begin
-            repeat                                                  { CF67/CF89 }
-              DataModule2.tblPersonen.Next;                              {0058CF67}
-              if DataModule2.tblPersonen.Eof then
-              begin
-                Break;
-              end;
-            until Pos(DataModule2.tblPersonenGeschlecht.AsString, 'MmxX') <> 0;  {0058CF89 = CF67-Condition}
-            noch := True;                                           { Pos<>0 -> CFAF }
-          end;
-        end;
-      end;
-      { 0058CFF0: M-Filterblock }
-      if DataModule2.PasstOFBPersonZumFilter(OFBFilter) then
-      begin
-        DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
-          gIntWert24 = 1, False);
-        if gIntWert242 = 1 then
-          DataModule2.SetzeOFBHeimatkennung(True);
-        if DataModule2.tblEhen4.FindKey(                             {0058D75D..D798 je->D9CB}
-           [DataModule2.tblPersonenNummer.AsInteger]) then
-        begin
-          eheIndex := 1;                                                 {0058D79E esi:=1}
-          while DataModule2.tblEhen4Nummer.AsInteger =              {0058D99D..D9C5 je->D7A8}
-                DataModule2.tblPersonenNummer.AsInteger do
-          begin
-            u := Zahl6(DataModule2.tblEhen4Epnum.AsInteger);    {0058D7A8..D7E3 [4CC]}
-            DataModule2.tblOFBArbeitEh.AsString :=                               {0058D7E9..D813 CatN3 [914]}
-              DataModule2.tblOFBArbeitEh.AsString + u + '*';
-            if (gIntWert242 = 1) and (eheIndex = 1) then
-              DataModule2.SetzeOFBEheSortierwert(False);
-            DataModule2.tblEhen4.Next;                               {0058D974..D981}
-            if DataModule2.tblEhen4.Eof then                         {0058D993 jne->D9CB}
-              Break;
-            Inc(eheIndex);                                               {0058D99C}
-          end;
-        end;
-        DataModule2.tblOFBArbeitEh.AsString := DataModule2.tblOFBArbeitEh.AsString + '000000*'; {0058D9CB..DA08 5953EC}
-        DataModule2.tblOFBArbeit.Post;                                           {0058DA0E..DA1D vtbl+248}
-      end;
-    end;
-    DataModule2.tblPersonen.Next;                                        {0058DA23..32 Tail}
-    if DataModule2.tblPersonen.Eof then                                  {0058DA3C..43 jne->DA5C}
-      Break;
-  end;
+  DataModule2.ErstelleOFBMaenner(OFBFilter, gIntWert2416 <> 0,
+    gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
   DataModule2.tblPersonen.IndexName := '';                              {0058DA5C..68 xor edx,edx}
   DataModule2.tblPersonen.First;                                        {0058DA6D..77}
   if gueltig then                                                  {0058DA7C..A5 je->E996}
@@ -294,100 +227,8 @@ begin
     Form24.radHeiratsDatum.Visible := True;                           {0058DA8E..A5 [38C] +0C8 SetVisible}
   end;
   { 0058DAA5 jmp 0058E996 - Schleifen-Condition 2. Table1-Pass (W-Zweig) }
-  while not DataModule2.tblPersonen.Eof do                              {0058E996..A7 je->DAAA}
-  begin
-    if UpperCase(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then  {0058DAAA..E3 [548] jne->E974}
-    begin
-      if gIntWert2416 = 0 then                                     {0058DAE9..F0 jne->DBAF}
-      begin
-        { W-Knoten (DB6E..DB6C): FindKey Table15; bei Fail Next-Schleife
-          mit Pos(Geschlecht,'WwxX') [595408] — Spiegel des M-Knotens;
-          Eof-Ausgaenge: DAF8->DBAF (Filter), DB20->DB6E (FindKey). }
-        noch := True;
-        while noch do
-        begin
-          if DataModule2.tblEhen3.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then  {0058DB6E..A9 [0E8] 'num'}
-            Break;                                                  { -> DBAF }
-          DataModule2.tblPersonen.Next;                                  {0058DAF8}
-          if DataModule2.tblPersonen.Eof then
-            Break;                                                  {0058DB18 jne->DBAF}
-          if Pos(DataModule2.tblPersonenGeschlecht.AsString, 'WwxX') <> 0 then  {0058DB42..6C}
-            noch := True                                             { -> DB6E }
-          else
-          begin
-            repeat                                                  { DB20/DB42 }
-              DataModule2.tblPersonen.Next;                              {0058DB20}
-              if DataModule2.tblPersonen.Eof then
-              begin
-                Break;
-              end;
-            until Pos(DataModule2.tblPersonenGeschlecht.AsString, 'WwxX') <> 0;  {0058DB42}
-            noch := True;                                           { -> DB6E }
-          end;
-        end;
-      end;
-      { 0058DBAF: W-Filterblock (Spiegel CFF0) }
-      if DataModule2.PasstOFBPersonZumFilter(OFBFilter) then
-      begin
-        u48 := Zahl6(DataModule2.tblPersonenNummer.AsInteger);      {0058DF98..DFAA [534] -> [ebp-48]}
-        if DataModule2.tblEhen4.FindKey(                             {0058DFB2..DFED je->E689}
-           [DataModule2.tblPersonenNummer.AsInteger]) then
-        begin
-          eheIndex := 1;                                                 {0058DFF3 esi:=1}
-          while DataModule2.tblEhen4Nummer.AsInteger =              {0058E656..7E je->DFFD / jmp->E974}
-                DataModule2.tblPersonenNummer.AsInteger do
-          begin
-            DataModule2.tblOFBArbeit.IndexName := 'Pro';                          {0058E00A..E00F [595418]}
-            u := Zahl6(DataModule2.tblEhen4Epnum.AsInteger);     {0058E014..E02C [ebp-1BC]}
-            if DataModule2.tblOFBArbeit.FindKey([u]) then                        {0058E031..E063 +2C4 je->E10E}
-            begin
-              dup := True; { 2. FindKey je->E629: skip }
-              s := Zahl6(DataModule2.tblEhen4Nummer.AsInteger); {0058E069..E081 [ebp-1C0]}
-              if DataModule2.tblOFBArbeit.FindKey([s]) then                      {0058E086..E0B8 je->E629}
-                dup := Pos(u, DataModule2.tblOFBArbeitEh.AsString) > 0;           {0058E0BE..E108 jne->E629}
-            end
-            else
-              dup := False; { 1. FindKey-Fail -> E10E Append }
-            if not dup then                                          {0058E10E..}
-            begin
-              DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
-                gIntWert24 = 1, False);
-              DataModule2.tblOFBArbeitEh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
-                DataModule2.tblOFBArbeitEh.AsString + u + '*';
-              if (gIntWert242 = 1) and (eheIndex = 1) then
-                DataModule2.SetzeOFBEheSortierwert(True);
-              DataModule2.SetzeOFBHeimatkennung(False);
-              DataModule2.tblOFBArbeit.Post;                                      {0058E614..E623 +248}
-            end;
-            DataModule2.tblEhen4.Next;                               {0058E629..E636}
-            if DataModule2.tblEhen4.Eof then                         {0058E648..E64F jne->E974}
-              Break;
-            Inc(eheIndex);                                               {0058E655}
-          end;
-        end
-        else
-        begin
-          { 0058E689: kein Ehen-Fund (Table18-FindKey fehlgeschlagen) }
-          if gIntWert2416 = 0 then                                 {0058E689..E690 jne->E6A6}
-            DataModule2.tblPersonen.IndexName := 'mut';                  {0058E692..E6A1 [595424]}
-          if DataModule2.tblPersonen.FindKey([StrToInt(u48)]) then       {0058E6A6..E6D4 je->E937}
-          begin
-            DataModule2.tblPersonen.IndexName := '';                     {0058E6DA..E6E6 xor edx,edx}
-            DataModule2.tblPersonen.FindKey([StrToInt(u48)]);            {0058E6EB..E712 ohne Test}
-            DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
-              gIntWert24 = 1, True);
-            DataModule2.tblOFBArbeit.Post;                                       {0058E922..E931 +248}
-          end;
-          { 0058E937: zurueckpositionieren — nach Post ODER bei FindKey-Fail }
-          DataModule2.tblPersonen.IndexName := '';                       {0058E937..E943 xor edx,edx}
-          DataModule2.tblPersonen.FindKey([StrToInt(u48)]);              {0058E948..E96F}
-        end;
-      end;
-    end;
-    DataModule2.tblPersonen.Next;                                       {0058E974..7E}
-    if DataModule2.tblPersonen.Eof then                                 {0058E98D..94 jne->E9AD}
-      Break;
-  end;
+  DataModule2.ErstelleOFBFrauen(OFBFilter, gIntWert2416 <> 0,
+    gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
   { 0058E9AD: tblOFBArbeit-Nachlauf }
   DataModule2.tblPersonen.IndexName := '';                              {0058E9AD..E9B9 xor edx,edx}
   DataModule2.tblEhen4.IndexName := 'num';                          {0058E9BE..E9D0 [5953AC]}

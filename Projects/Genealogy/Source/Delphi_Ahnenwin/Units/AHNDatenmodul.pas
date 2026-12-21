@@ -920,6 +920,10 @@ type
     function FamilienblattPersonenAnzahl: Integer;
     procedure BereiteFamilienblattQuellenVor;
     function PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
+    procedure ErstelleOFBMaenner(const AFilter: TOFBFilter; AMitLedigen,
+      ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+    procedure ErstelleOFBFrauen(const AFilter: TOFBFilter; AMitLedigen,
+      ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
     procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
       ANurVornamen: Boolean);
     procedure SetzeOFBEheSortierwert(AWeiblich: Boolean);
@@ -8223,6 +8227,185 @@ begin
   if Result then
     AVerweis := tblOFBArbeitNm.AsInteger;
   tblOFBArbeit.IndexName := AAlterIndex;
+end;
+
+procedure TDataModule2.ErstelleOFBFrauen(const AFilter: TOFBFilter;
+  AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+var
+  noch, dup: Boolean;
+  eheIndex: Integer;
+  s, u, u48: AnsiString;
+begin
+  while not tblPersonen.Eof do                              {0058E996..A7 je->DAAA}
+  begin
+    if UpperCase(tblPersonenGeschlecht.AsString) = 'W' then  {0058DAAA..E3 [548] jne->E974}
+    begin
+      if not AMitLedigen then                                     {0058DAE9..F0 jne->DBAF}
+      begin
+        { W-Knoten (DB6E..DB6C): FindKey Table15; bei Fail Next-Schleife
+          mit Pos(Geschlecht,'WwxX') [595408] — Spiegel des M-Knotens;
+          Eof-Ausgaenge: DAF8->DBAF (Filter), DB20->DB6E (FindKey). }
+        noch := True;
+        while noch do
+        begin
+          if tblEhen3.FindKey([tblPersonenNummer.AsInteger]) then  {0058DB6E..A9 [0E8] 'num'}
+            Break;                                                  { -> DBAF }
+          tblPersonen.Next;                                  {0058DAF8}
+          if tblPersonen.Eof then
+            Break;                                                  {0058DB18 jne->DBAF}
+          if Pos(tblPersonenGeschlecht.AsString, 'WwxX') <> 0 then  {0058DB42..6C}
+            noch := True                                             { -> DB6E }
+          else
+          begin
+            repeat                                                  { DB20/DB42 }
+              tblPersonen.Next;                              {0058DB20}
+              if tblPersonen.Eof then
+              begin
+                Break;
+              end;
+            until Pos(tblPersonenGeschlecht.AsString, 'WwxX') <> 0;  {0058DB42}
+            noch := True;                                           { -> DB6E }
+          end;
+        end;
+      end;
+      { 0058DBAF: W-Filterblock (Spiegel CFF0) }
+      if PasstOFBPersonZumFilter(AFilter) then
+      begin
+        u48 := Zahl6(tblPersonenNummer.AsInteger);      {0058DF98..DFAA [534] -> [ebp-48]}
+        if tblEhen4.FindKey(                             {0058DFB2..DFED je->E689}
+           [tblPersonenNummer.AsInteger]) then
+        begin
+          eheIndex := 1;                                                 {0058DFF3 esi:=1}
+          while tblEhen4Nummer.AsInteger =              {0058E656..7E je->DFFD / jmp->E974}
+                tblPersonenNummer.AsInteger do
+          begin
+            tblOFBArbeit.IndexName := 'Pro';                          {0058E00A..E00F [595418]}
+            u := Zahl6(tblEhen4Epnum.AsInteger);     {0058E014..E02C [ebp-1BC]}
+            if tblOFBArbeit.FindKey([u]) then                        {0058E031..E063 +2C4 je->E10E}
+            begin
+              dup := True; { 2. FindKey je->E629: skip }
+              s := Zahl6(tblEhen4Nummer.AsInteger); {0058E069..E081 [ebp-1C0]}
+              if tblOFBArbeit.FindKey([s]) then                      {0058E086..E0B8 je->E629}
+                dup := Pos(u, tblOFBArbeitEh.AsString) > 0;           {0058E0BE..E108 jne->E629}
+            end
+            else
+              dup := False; { 1. FindKey-Fail -> E10E Append }
+            if not dup then                                          {0058E10E..}
+            begin
+              BeginneOFBArbeitsEintrag(ANachVornamen,
+                ANachGeburt, False);
+              tblOFBArbeitEh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
+                tblOFBArbeitEh.AsString + u + '*';
+              if (ANachHeirat) and (eheIndex = 1) then
+                SetzeOFBEheSortierwert(True);
+              SetzeOFBHeimatkennung(False);
+              tblOFBArbeit.Post;                                      {0058E614..E623 +248}
+            end;
+            tblEhen4.Next;                               {0058E629..E636}
+            if tblEhen4.Eof then                         {0058E648..E64F jne->E974}
+              Break;
+            Inc(eheIndex);                                               {0058E655}
+          end;
+        end
+        else
+        begin
+          { 0058E689: kein Ehen-Fund (Table18-FindKey fehlgeschlagen) }
+          if not AMitLedigen then                                 {0058E689..E690 jne->E6A6}
+            tblPersonen.IndexName := 'mut';                  {0058E692..E6A1 [595424]}
+          if tblPersonen.FindKey([StrToInt(u48)]) then       {0058E6A6..E6D4 je->E937}
+          begin
+            tblPersonen.IndexName := '';                     {0058E6DA..E6E6 xor edx,edx}
+            tblPersonen.FindKey([StrToInt(u48)]);            {0058E6EB..E712 ohne Test}
+            BeginneOFBArbeitsEintrag(ANachVornamen,
+              ANachGeburt, True);
+            tblOFBArbeit.Post;                                       {0058E922..E931 +248}
+          end;
+          { 0058E937: zurueckpositionieren — nach Post ODER bei FindKey-Fail }
+          tblPersonen.IndexName := '';                       {0058E937..E943 xor edx,edx}
+          tblPersonen.FindKey([StrToInt(u48)]);              {0058E948..E96F}
+        end;
+      end;
+    end;
+    tblPersonen.Next;                                       {0058E974..7E}
+    if tblPersonen.Eof then                                 {0058E98D..94 jne->E9AD}
+      Break;
+  end;
+end;
+
+procedure TDataModule2.ErstelleOFBMaenner(const AFilter: TOFBFilter;
+  AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+var
+  noch: Boolean;
+  eheIndex: Integer;
+  u: AnsiString;
+begin
+  while not tblPersonen.Eof do                              {0058DA45..56 [5C]+0A1 je->CEFD}
+  begin
+    if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then  {0058CEFD..2A [548] jne->DA23}
+    begin
+      if not AMitLedigen then                                     {0058CF30..3D jne->CFF0 / jmp->CFAF}
+      begin
+        { CFAF-Knoten (0058CFAF..FEA): FindKey der aktuellen Person auf
+          Table15; bei Fail Table1 vorruecken, bis eine MmxX-Person
+          (Pos(Geschlecht,'MmxX')<>0) erreicht ist; Pos-Weg und Eof-
+          Ausgaenge laufen auf CFAF (FindKey-Wdh.) oder CFF0 (M-Filter-
+          block) zusammen. }
+        noch := True;                                               { CFAF-Loop-Control }
+        while noch do
+        begin
+          if tblEhen3.FindKey([tblPersonenNummer.AsInteger]) then  {0058CFAF..FE8 [0E8] 'num'}
+            Break;                                                  { found -> 0058CFF0 }
+          tblPersonen.Next;                                  {0058CF3F}
+          if tblPersonen.Eof then
+            Break;                                                  {0058CF58 jne->CFF0}
+          if Pos(tblPersonenGeschlecht.AsString, 'MmxX') <> 0 then  {0058CF89..AD 5953D0}
+            noch := True                                             { Pos<>0 -> CFAF }
+          else
+          begin
+            repeat                                                  { CF67/CF89 }
+              tblPersonen.Next;                              {0058CF67}
+              if tblPersonen.Eof then
+              begin
+                Break;
+              end;
+            until Pos(tblPersonenGeschlecht.AsString, 'MmxX') <> 0;  {0058CF89 = CF67-Condition}
+            noch := True;                                           { Pos<>0 -> CFAF }
+          end;
+        end;
+      end;
+      { 0058CFF0: M-Filterblock }
+      if PasstOFBPersonZumFilter(AFilter) then
+      begin
+        BeginneOFBArbeitsEintrag(ANachVornamen,
+          ANachGeburt, False);
+        if ANachHeirat then
+          SetzeOFBHeimatkennung(True);
+        if tblEhen4.FindKey(                             {0058D75D..D798 je->D9CB}
+           [tblPersonenNummer.AsInteger]) then
+        begin
+          eheIndex := 1;                                                 {0058D79E esi:=1}
+          while tblEhen4Nummer.AsInteger =              {0058D99D..D9C5 je->D7A8}
+                tblPersonenNummer.AsInteger do
+          begin
+            u := Zahl6(tblEhen4Epnum.AsInteger);    {0058D7A8..D7E3 [4CC]}
+            tblOFBArbeitEh.AsString :=                               {0058D7E9..D813 CatN3 [914]}
+              tblOFBArbeitEh.AsString + u + '*';
+            if (ANachHeirat) and (eheIndex = 1) then
+              SetzeOFBEheSortierwert(False);
+            tblEhen4.Next;                               {0058D974..D981}
+            if tblEhen4.Eof then                         {0058D993 jne->D9CB}
+              Break;
+            Inc(eheIndex);                                               {0058D99C}
+          end;
+        end;
+        tblOFBArbeitEh.AsString := tblOFBArbeitEh.AsString + '000000*'; {0058D9CB..DA08 5953EC}
+        tblOFBArbeit.Post;                                           {0058DA0E..DA1D vtbl+248}
+      end;
+    end;
+    tblPersonen.Next;                                        {0058DA23..32 Tail}
+    if tblPersonen.Eof then                                  {0058DA3C..43 jne->DA5C}
+      Break;
+  end;
 end;
 
 procedure TDataModule2.SetzeOFBEheSortierwert(AWeiblich: Boolean);
