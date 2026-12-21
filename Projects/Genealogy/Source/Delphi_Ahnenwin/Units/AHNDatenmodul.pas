@@ -987,6 +987,9 @@ type
     procedure SchreibeVorfahrenpersonenkopf(const ADaten: TVorfahrenPersonenKopf;
       const AAnzeige: TVorfahrenPersonenAnzeige; ASortierteNamen: TStrings);
     procedure SchreibeVorfahrenDoppelzeile(ANummer: Integer);
+    function LeseVorfahrenKopfquelle(var ALetzteQuelle: string;
+      out ATitel: string): Boolean;
+    procedure SetzeVorfahrenPersonentext(const AText: string);
     function LeseVorfahrenLebensdaten: TVorfahrenLebensdaten;
     procedure SchliesseVorfahrenpersonAb(const AText: string);
     procedure BereiteVorfahrenausgabeVor;
@@ -2948,6 +2951,28 @@ begin
   Result.Sterbejahr := tblPersonen7Stjahr.AsString;
 end;
 
+function TDataModule2.LeseVorfahrenKopfquelle(var ALetzteQuelle: string;
+  out ATitel: string): Boolean;
+var
+  Quelle: string;
+begin
+  Quelle := tblPersonen7Quelleg.AsString;
+  Result := Trim(Quelle) <> ALetzteQuelle;
+  if Result then
+  begin
+    tblGedcomQuellenTitel.FindKey([Quelle]);
+    ATitel := tblGedcomQuellenTitelTitel.AsString;
+    ALetzteQuelle := Quelle;
+  end
+  else
+    ATitel := '';
+end;
+
+procedure TDataModule2.SetzeVorfahrenPersonentext(const AText: string);
+begin
+  tblAusgabeZeilenZeile.AsString := AText;
+end;
+
 function TDataModule2.LeseVorfahrenLebensdaten: TVorfahrenLebensdaten;
 begin
   Result.Gebtag := tblPersonen7Gebtag.AsString;
@@ -2974,7 +2999,7 @@ end;
 
 procedure TDataModule2.SchliesseVorfahrenpersonAb(const AText: string);
 begin
-  tblAusgabeZeilenZeile.AsString := AText;
+  SetzeVorfahrenPersonentext(AText);
   tblAusgabeZeilen.Post;
 end;
 

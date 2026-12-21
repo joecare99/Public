@@ -3362,7 +3362,7 @@ var
   laufZaehler, vaterAnzahl, personenAnzahl: Integer; //edi/esi/[-34]/[-3C]
   listenArt: Integer;                          //[ebp-38] ComboBox1.ItemIndex
   nummerText, meldungText, eingabeText: AnsiString; //[ebp-58]/[-50]/[-94]/[-A4]/[-78]
-  datumText, zeilenText, textPuffer, letzteQuelle: AnsiString; //Datums-/Zeilenpuffer
+  datumText, zeilenText, textPuffer, letzteQuelle, quellenTitel: AnsiString; //Datums-/Zeilenpuffer
   aktuelleNummer, doppelZeilenNr: Integer; //[ebp-24]/[-28]/[-2C]
   Duplikate: TVorfahrenDuplikateModel;
   EheDaten: TVorfahrenEheDaten;
@@ -3529,14 +3529,9 @@ begin
               gUntertitel := PersonAnzeige.Untertitel;
             //0060A4EF-0060A5EF: 'Quelle: ' aus Titel (0A18).
             if Form19.chkLebensorte.Checked and
-               (Trim(DataModule2.tblPersonen7Quelleg.AsString) <> letzteQuelle) then
-            begin
-              DataModule2.tblGedcomQuellenTitel.FindKey([DataModule2.tblPersonen7Quelleg.AsString]);
-              zeilenText := zeilenText + #13 + #10 + 'Quelle: ' +
-                DataModule2.tblGedcomQuellenTitelTitel.AsString;
-              letzteQuelle := DataModule2.tblPersonen7Quelleg.AsString;
-            end;
-            DataModule2.tblAusgabeZeilenZeile.AsString := zeilenText;
+               DataModule2.LeseVorfahrenKopfquelle(letzteQuelle, quellenTitel) then
+              zeilenText := zeilenText + #13 + #10 + 'Quelle: ' + quellenTitel;
+            DataModule2.SetzeVorfahrenPersonentext(zeilenText);
             zeilenText := AHNAnzeigeVM.VorfahrenLebenszeilen(
               DataModule2.LeseVorfahrenLebensdaten, zeilenText,
               Form19.chkLebensorte.Checked, nummerText, datumText);

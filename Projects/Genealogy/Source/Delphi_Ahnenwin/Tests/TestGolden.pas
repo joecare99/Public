@@ -2306,7 +2306,7 @@ var
   lebensdaten: TVorfahrenLebensdaten;
   arbeitsnamen, manifestNachher, vorschauTest: TStringList;
   backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet,
-    textTest: string;
+    textTest, quellenVorher, quellenLetzte, quellenTitel: string;
   i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter,
     generationTest, nummerTest, anzahlVorher: Integer;
   personen: array[0..7] of Integer;
@@ -3229,6 +3229,29 @@ begin
       end;
       Check(DataModule2.tblVorfahren.FindKey([1]));
       Check(DataModule2.tblPersonen7.FindKey([personen[0]]));
+      DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
+      Check(not DataModule2.tblGedcomQuellenTitel.FindKey(['VorfahrenQuelleTest']));
+      DataModule2.tblGedcomQuellenTitel.Append;
+      DataModule2.tblGedcomQuellenTitelTitel.AsString := 'VorfahrenQuelleTest';
+      DataModule2.tblGedcomQuellenTitel.Post;
+      quellenVorher := DataModule2.tblPersonen7Quelleg.AsString;
+      try
+        DataModule2.tblPersonen7.Edit;
+        DataModule2.tblPersonen7Quelleg.AsString := 'VorfahrenQuelleTest';
+        DataModule2.tblPersonen7.Post;
+        quellenLetzte := '';
+        Check(DataModule2.LeseVorfahrenKopfquelle(quellenLetzte, quellenTitel));
+        CheckEquals('VorfahrenQuelleTest', quellenTitel);
+        CheckEquals('VorfahrenQuelleTest', quellenLetzte);
+        CheckFalse(DataModule2.LeseVorfahrenKopfquelle(quellenLetzte, quellenTitel));
+        CheckEquals('', quellenTitel);
+      finally
+        DataModule2.tblPersonen7.Edit;
+        DataModule2.tblPersonen7Quelleg.AsString := quellenVorher;
+        DataModule2.tblPersonen7.Post;
+        if DataModule2.tblGedcomQuellenTitel.FindKey(['VorfahrenQuelleTest']) then
+          DataModule2.tblGedcomQuellenTitel.Delete;
+      end;
       personKopf := DataModule2.BeginneVorfahrenperson;
       Check(DataModule2.tblAusgabeZeilen.State = dsInsert);
       FillChar(personOptionen, SizeOf(personOptionen), 0);
@@ -3241,6 +3264,9 @@ begin
         CheckEquals('AhnenTest0 Person', DataModule2.tblAusgabeZeilenZeile.AsString);
         CheckEquals('AhnenTest0', DataModule2.tblAusgabeZeilenNm3.AsString);
         CheckEquals(personAnzeige.Sortierzeile, vorschauTest[0]);
+        DataModule2.SetzeVorfahrenPersonentext('Zwischenstand');
+        Check(DataModule2.tblAusgabeZeilen.State = dsInsert);
+        CheckEquals('Zwischenstand', DataModule2.tblAusgabeZeilenZeile.AsString);
         lebensdaten := DataModule2.LeseVorfahrenLebensdaten;
         CheckEquals(DataModule2.tblPersonen7Gebjahr.AsString, lebensdaten.Gebjahr);
         CheckEquals(DataModule2.tblPersonen7Stort.AsString, lebensdaten.Stort);

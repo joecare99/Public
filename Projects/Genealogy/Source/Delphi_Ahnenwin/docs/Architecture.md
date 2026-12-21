@@ -159,6 +159,8 @@ das Anzeige-ViewModel aus einem Datenrecord und den gewaehlten Optionen auf.
 Lebensereignisse und ihre Quellenzusatze werden ebenfalls im Anzeige-ViewModel
 formatiert; das Datenmodul liest die Felder und speichert die fertige Zeile.
 Die historischen Datums- und Quellenpuffer sowie die Quellenoption bleiben erhalten.
+Das Datenmodul uebernimmt auch die Quellen-Cursorsuche fuer den Personenkopf
+und den Zwischenstand der Ausgabezeile; das Formular steuert die Anzeigeoption.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.
