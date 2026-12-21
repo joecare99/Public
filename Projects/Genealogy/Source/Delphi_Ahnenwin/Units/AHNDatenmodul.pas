@@ -1462,6 +1462,7 @@ type
   TBDEElternAbfrage = class
   private
     FPersonen: TTable;
+    FVater, FMutter: TField;
   public
     constructor Create(APersonen: TTable);
     function Lese(ANummer: Integer; out AVater, AMutter: Integer): Boolean;
@@ -1479,8 +1480,10 @@ begin
   Result := FPersonen.FindKey([ANummer]);
   if Result then
   begin
-    AVater := FPersonen.FieldByName('Vater').AsInteger;
-    AMutter := FPersonen.FieldByName('Mutter').AsInteger;
+    if FVater = nil then FVater := FPersonen.FieldByName('Vater');
+    AVater := FVater.AsInteger;
+    if FMutter = nil then FMutter := FPersonen.FieldByName('Mutter');
+    AMutter := FMutter.AsInteger;
   end;
 end;
 
@@ -5771,6 +5774,7 @@ procedure TDataModule2.LeseWeitereKinder(out AKinder: TPersonenKinder;
   out APerson: Integer);
 var
   Personen: TTable;
+  ElternFeldRef: TField;
   Person, Nummer, I: Integer;
   Elternfeld: string;
 begin
@@ -5799,8 +5803,9 @@ begin
       Elternfeld := 'Vater';
     end;
     if not Personen.FindKey([Person]) then Exit;
+    ElternFeldRef := Personen.FieldByName(Elternfeld);
     while not Personen.Eof and
-      (Personen.FieldByName(Elternfeld).AsInteger = Person) do
+      (ElternFeldRef.AsInteger = Person) do
     begin
       Nummer := Personen.FieldByName('Nummer').AsInteger;
       if (Nummer > 0) and (Nummer <> Person) and

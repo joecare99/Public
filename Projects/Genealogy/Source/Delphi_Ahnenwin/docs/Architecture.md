@@ -51,6 +51,9 @@ Datensatzleser; persistente Felder einer anderen Tabelleninstanz duerfen
 diese nicht ersetzen. Die Familienverknuepfung, das Trennen von Beziehungen,
 das Entfernen biologischer Eltern und die Leseoperationen fuer weitere und
 adoptierte Kinder verwenden solche unabhaengigen temporaeren Tabellen.
+Die rekursive Elternabfrage und der Scan weiterer Kinder loesen haeufig
+benoetigte Felder an ihrer jeweils eigenen temporaeren Tabelleninstanz auf;
+die Referenzen leben nur, solange diese Instanz offen ist.
 `LeseKindAusDatensatz` liest die jeweils uebergebene Instanz. Der einmalige
 Zugriff auf die Adoptionsauswahl bleibt dynamisch: ihr ClientDataSet wird beim
 Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine
