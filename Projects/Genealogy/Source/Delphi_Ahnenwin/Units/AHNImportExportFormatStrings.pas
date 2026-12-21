@@ -20,6 +20,7 @@ const
   IEAhnenDOSDatei = 'ahnen.dbf';
   IEOSBDatei = 'kibu.dbf';
   IEAltImportNummer = 'num';
+  IEAltImportQuellenindex = 'qu';
 
 implementation
 

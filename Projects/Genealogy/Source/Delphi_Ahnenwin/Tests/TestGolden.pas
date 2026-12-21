@@ -38,6 +38,7 @@ type
     procedure TestNamenstageHTML;
     procedure TestDetailsEheorteRegistrieren;
     procedure TestAdressenExportPerson;
+    procedure TestAltImportPositionierung;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -287,6 +288,75 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestAltImportPositionierung;
+var
+  PersonenOffen, QuellenOffen, Gefiltert: Boolean;
+  PersonenIndex, QuellenIndex, AlterFilter: string;
+  PersonenMarke, QuellenMarke: TBookmark;
+  Erwartet, Nummer: Integer;
+begin
+  PersonenOffen := DataModule2.tblPersonen.Active;
+  QuellenOffen := DataModule2.tblGedcomQuellen.Active;
+  PersonenIndex := DataModule2.tblPersonen.IndexName;
+  QuellenIndex := DataModule2.tblGedcomQuellen.IndexName;
+  AlterFilter := DataModule2.tblPersonen.Filter;
+  Gefiltert := DataModule2.tblPersonen.Filtered;
+  PersonenMarke := nil;
+  QuellenMarke := nil;
+  try
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblGedcomQuellen.Open;
+    if PersonenOffen and not DataModule2.tblPersonen.IsEmpty then
+      PersonenMarke := DataModule2.tblPersonen.GetBookmark;
+    if QuellenOffen and not DataModule2.tblGedcomQuellen.IsEmpty then
+      QuellenMarke := DataModule2.tblGedcomQuellen.GetBookmark;
+    DataModule2.OeffneAltImportQuellen;
+    CheckEquals('qu', DataModule2.tblGedcomQuellen.IndexName);
+    Check(DataModule2.tblGedcomQuellen.Bof);
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(DataModule2.tblPersonen.RecordCount > 0);
+    DataModule2.tblPersonen.Last;
+    Erwartet := DataModule2.tblPersonenNummer.AsInteger;
+    DataModule2.tblPersonen.First;
+    Nummer := -1;
+    DataModule2.ErmittleAltImportOffset(Nummer);
+    CheckEquals(Erwartet, Nummer);
+    Nummer := -1;
+    DataModule2.PositioniereNachAltImport(Nummer);
+    CheckEquals(Erwartet, Nummer);
+    Check(DataModule2.tblPersonen.Bof);
+    DataModule2.tblPersonen.IndexName := 'namgeb';
+    DataModule2.tblPersonen.Filter := 'Nummer < 0';
+    DataModule2.tblPersonen.Filtered := True;
+    CheckEquals(0, DataModule2.tblPersonen.RecordCount);
+    Nummer := 123;
+    DataModule2.ErmittleAltImportOffset(Nummer);
+    CheckEquals(123, Nummer);
+    CheckEquals('namgeb', DataModule2.tblPersonen.IndexName);
+  finally
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := PersonenIndex;
+    DataModule2.tblPersonen.Filter := AlterFilter;
+    DataModule2.tblPersonen.Filtered := Gefiltert;
+    DataModule2.tblGedcomQuellen.IndexName := QuellenIndex;
+    if PersonenMarke <> nil then
+    begin
+      if DataModule2.tblPersonen.BookmarkValid(PersonenMarke) then
+        DataModule2.tblPersonen.GotoBookmark(PersonenMarke);
+      DataModule2.tblPersonen.FreeBookmark(PersonenMarke);
+    end;
+    if QuellenMarke <> nil then
+    begin
+      if DataModule2.tblGedcomQuellen.BookmarkValid(QuellenMarke) then
+        DataModule2.tblGedcomQuellen.GotoBookmark(QuellenMarke);
+      DataModule2.tblGedcomQuellen.FreeBookmark(QuellenMarke);
+    end;
+    if not PersonenOffen then DataModule2.tblPersonen.Close;
+    if not QuellenOffen then DataModule2.tblGedcomQuellen.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestAdressenExportPerson;

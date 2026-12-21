@@ -2093,3 +2093,6 @@ explizit uebergebenen Datenverzeichnis mit dem bestehenden Arbeitsindex.
 `AHNAltImportDaten` oeffnet die OSB- und AHNEN-DOS-Quelldateien und setzt
 deren Tabellenzeiger wie bisher; der OSB-Fortschritt nutzt die Nummer des
 letzten Datensatzes.
+Quellenindex, vorhandener Personenoffset und abschliessende Positionierung
+der Personentabelle liegen bei beiden Altimporten im Datenmodul. Bei einer
+leeren Personentabelle bleibt der bisherige Offset unveraendert.

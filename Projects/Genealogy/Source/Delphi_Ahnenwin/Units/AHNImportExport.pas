@@ -3537,16 +3537,9 @@ begin
     into Table5. New record numbers are offset by gIntWert119 (the last
     existing Table1.Nummer), afterwards gIntWert120 is refreshed.
     Label18 shows the progress in %, Label19 the text "OSB lesen". }
-  DataModule2.tblGedcomQuellen.Open;                                    //005B22BD
-  DataModule2.tblGedcomQuellen.IndexName := 'qu';                       //005B22CF
-  DataModule2.tblGedcomQuellen.First;                                   //005B22E6
+  DataModule2.OeffneAltImportQuellen;
   gIntWert33 := 1;                                          //005B22F8
-  if DataModule2.tblPersonen.RecordCount > 0 then                   //005B2302..16
-  begin
-    DataModule2.tblPersonen.IndexName := '';                        //005B2318
-    DataModule2.tblPersonen.Last;                                   //005B2329
-    gIntWert119 := DataModule2.tblPersonenNummer.AsInteger;       //005B2338..50
-  end;
+  DataModule2.ErmittleAltImportOffset(gIntWert119);
   Form1.Refresh;                                               //005B2352
   maxNummer := OeffneOSBImportQuelle(DataModule2.tblImportQuelle,
     Form1.dlgWert12.FileName);
@@ -3558,9 +3551,7 @@ begin
   Form1.listen_akt;                                           //005B367D
   Form1.BearbeitenFrame.lblWert18.Hide;                                         //005B3689
   Form1.BearbeitenFrame.lblWert19.Hide;                                         //005B369B
-  DataModule2.tblPersonen.Last;                                    //005B36AD
-  gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;        //005B36BC..6D4
-  DataModule2.tblPersonen.First;                                   //005B36D6
+  DataModule2.PositioniereNachAltImport(gIntWert120);
   { Epilogue: the outer SEH frame is unwound and the string temporaries are
     released - compiler generated, not transcribed:
       @LStrArrayClr 0x54 slots from [ebp-16C], 3 slots from [ebp-1C],
@@ -3589,9 +3580,7 @@ begin
     Label18 shows the progress in %, Label19 the text "AHNEN DOS lesen".
     SEH-Rahmen/Prolog-Teardown (@LStrArrayClr 0x64/0x35/3, @LStrClr,
     @HandleFinally) - nicht transkribiert. }
-  DataModule2.tblGedcomQuellen.Open;                                    //005AFBCC
-  DataModule2.tblGedcomQuellen.IndexName := 'qu';                       //005AFBD1..E3
-  DataModule2.tblGedcomQuellen.First;                                   //005AFBE8..F5
+  DataModule2.OeffneAltImportQuellen;
   gIntWert33 := 1;                                          //005AFBFA
   { 005AFC04..5AFF3B: Hilfstabelle 'ahntab' lokal anlegen - TTable.Create
     mit AOwner=Self (ecx=[ebp-4], dl=1), danach 43 FieldDefs. }
@@ -3602,12 +3591,7 @@ begin
   { 005B0047..5B0B6F: 42 Felder je Datensatz von Table23 in die
     Hilfstabelle, davon 19 mit DOS-zu-ANSI-Umwandlung. }
   KopiereAhnenDOSQuelle(DataModule2.tblImportQuelle, local);
-  if DataModule2.tblPersonen.RecordCount > 0 then                   //005B0B89..9D
-  begin
-    DataModule2.tblPersonen.IndexName := '';                        //005B0B9F..AB
-    DataModule2.tblPersonen.Last;                                   //005B0BB0..BA
-    gIntWert119 := DataModule2.tblPersonenNummer.AsInteger;       //005B0BBF..D7
-  end;
+  DataModule2.ErmittleAltImportOffset(gIntWert119);
   local.First;                                                 //005B0BD9..DC
   maxNummer := local.RecordCount;                                 //005B0BE1..EC
   Form1.BearbeitenFrame.SetzeAhnenDOSStartanzeige;              //005B0BF4..C41
@@ -3624,9 +3608,7 @@ begin
   Form1.listen_akt;                                            //005B1D86..D8D
   Form1.BearbeitenFrame.lblWert18.Hide;                                          //005B1D92..D9F
   Form1.BearbeitenFrame.lblWert19.Hide;                                          //005B1DA4..DB1
-  DataModule2.tblPersonen.Last;                                     //005B1DB6..DC0
-  gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;         //005B1DC5..DDD
-  DataModule2.tblPersonen.First;                                    //005B1DDF..DE9
+  DataModule2.PositioniereNachAltImport(gIntWert120);
   { Epilogue: the outer SEH frame is unwound and the string temporaries are
     released - compiler generated, not transcribed:
       @LStrArrayClr 0x64 slots from [ebp-288], 0x35 slots from [ebp-0F8],

@@ -923,6 +923,9 @@ type
     procedure OeffneAdressenExportPersonen;
     procedure BereiteRegisterVor(AEintraege: TStrings; ANamensregister: Boolean);
     procedure LeseRegisterVorschauZeilen(AZeilen: TStrings);
+    procedure OeffneAltImportQuellen;
+    procedure ErmittleAltImportOffset(var AOffset: Integer);
+    procedure PositioniereNachAltImport(var AHoechsteNummer: Integer);
     function SpitzbasisPersonenAnzahl: Integer;
     function SpitzbasisProbandHatEltern: Boolean;
     function GeschachtelteNachfahrenPersonenAnzahl: Integer;
@@ -7005,6 +7008,30 @@ begin
     tblAlphabetListe.IndexName := 'ds'
   else
     tblAlphabetListe.IndexName := 'Namvg';
+end;
+
+procedure TDataModule2.OeffneAltImportQuellen;
+begin
+  tblGedcomQuellen.Open;
+  tblGedcomQuellen.IndexName := IEAltImportQuellenindex;
+  tblGedcomQuellen.First;
+end;
+
+procedure TDataModule2.ErmittleAltImportOffset(var AOffset: Integer);
+begin
+  if tblPersonen.RecordCount > 0 then
+  begin
+    tblPersonen.IndexName := '';
+    tblPersonen.Last;
+    AOffset := tblPersonenNummer.AsInteger;
+  end;
+end;
+
+procedure TDataModule2.PositioniereNachAltImport(var AHoechsteNummer: Integer);
+begin
+  tblPersonen.Last;
+  AHoechsteNummer := tblPersonenNummer.AsInteger;
+  tblPersonen.First;
 end;
 
 procedure TDataModule2.BereiteRegisterVor(AEintraege: TStrings;
