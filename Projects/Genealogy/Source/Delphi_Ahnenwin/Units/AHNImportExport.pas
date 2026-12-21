@@ -23,6 +23,7 @@ type
   private
     procedure ZeigeAhnenDOSKommentar(const AText: AnsiString);
     procedure ZeigeImportFortschritt(AZaehler, AMaxNummer: Integer);
+    procedure ZeigeAdressenFortschritt(ASatz: Integer);
     procedure ImportiereGedcomZweistufig;
   published
     lblNameOder: TLabel; //2F0
@@ -2115,12 +2116,17 @@ begin
     ModalResult := mrCancel;
 end;
 
+procedure TForm3.ZeigeAdressenFortschritt(ASatz: Integer);
+begin
+  Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(ASatz);
+  Form1.BearbeitenFrame.lblWert18.Refresh;
+end;
+
 procedure TForm3.adrschreib;
 var
   f: TextFile;                {005B3B59 [ebp-1D8] Ausgabedatei (Text)}
-  satzZaehler: Integer;                {005B3C85 [esi] Datensatz-Zaehler ab 1}
   anzahlAdressen: Integer;                {005B3C8A [edi] geschriebene Adressen}
-  person: TAdressenExportPerson;
+  Schreiber: TAdressenExportSchreiber;
 begin
   { 005B3A3C: adrschreib - schreibt die als lebend markierten Personen
     (Table17Lebt='j') als Tab-getrennte Textdatei mit 9 Spalten; der Ort
@@ -2153,27 +2159,16 @@ begin
   end;
   DataModule2.OeffneAdressenExportPersonen;
   Screen.Cursor := crHourGlass;                                     {005B3C40..5B3C4B 0FFF5 = -11}
-  DataModule2.tblPersonen7.First;                                        {005B3C50..5B3C5D}
+  DataModule2.PositioniereAdressenExport;
   Form1.BearbeitenFrame.lblWert19.Caption := IEAdressenSchreiben;                    {005B3C62..5B3C74 [404] SetText}
   Form1.lab18ein;                                                   {005B3C79..5B3C80}
-  satzZaehler := 1;                                                         {005B3C85 mov esi,1}
-  anzahlAdressen := 0;                                                         {005B3C8A xor edi,edi}
-  WriteLn(f, IEAdressenKopf);
-    {005B4184: Die Konstante ist im IDR-Listing nach 'Anschrift2'
-     abgeschnitten (...); die letzten 3 Spaltennamen sind aus den 9
-     Ausgabespalten abgeleitet - Verifizierung erst mit Original-Binary.}
-  while not DataModule2.tblPersonen7.Eof do                              {005B3CA6 jmp -> 5B3FF2;
-    5B3FF2..4006 [13C]+0A1=0 -> 5B3CAB}
-  begin
-    Form1.BearbeitenFrame.lblWert18.Caption := IntToStr(satzZaehler);                         {005B3CB3..5B3CD3 [400]}
-    Form1.BearbeitenFrame.lblWert18.Refresh;                                          {005B3CD8..5B3CE5}
-    if DataModule2.LeseAdressenExportPerson(person) then
-    begin
-      WriteLn(f, AdressenExportZeile(person));
-      Inc(anzahlAdressen);
-    end;
-    DataModule2.tblPersonen7.Next;                                       {005B3FDF..5B3FEC}
-    Inc(satzZaehler);                                                       {005B3FF1 inc esi}
+  Schreiber := TAdressenExportSchreiber.Create(f);
+  try
+    DataModule2.DurchlaufeAdressenExport(Schreiber.Schreibe,
+      ZeigeAdressenFortschritt);
+    anzahlAdressen := Schreiber.Anzahl;
+  finally
+    Schreiber.Free;
   end;
   CloseFile(f);                                                     {005B400C..5B4017 @Close+IOTest}
   Form1.BearbeitenFrame.lblWert18.Hide;                                               {005B401C..5B4029 [400]}

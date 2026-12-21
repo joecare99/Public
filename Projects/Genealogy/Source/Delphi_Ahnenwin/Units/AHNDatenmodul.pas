@@ -921,6 +921,9 @@ type
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
+    procedure PositioniereAdressenExport;
+    procedure DurchlaufeAdressenExport(AEmpfaenger: TAdressenExportEmpfaenger;
+      AFortschritt: TAdressenExportFortschritt);
     procedure BereiteRegisterVor(AEintraege: TStrings; ANamensregister: Boolean);
     procedure LeseRegisterVorschauZeilen(AZeilen: TStrings);
     procedure OeffneAltImportQuellen;
@@ -7095,6 +7098,28 @@ procedure TDataModule2.OeffneAdressenExportPersonen;
 begin
   tblPersonen7.Open;
   tblPersonen7.IndexName := IEAdressenPersonenIndex;
+end;
+
+procedure TDataModule2.PositioniereAdressenExport;
+begin
+  tblPersonen7.First;
+end;
+
+procedure TDataModule2.DurchlaufeAdressenExport(
+  AEmpfaenger: TAdressenExportEmpfaenger;
+  AFortschritt: TAdressenExportFortschritt);
+var
+  Satz: Integer;
+  Person: TAdressenExportPerson;
+begin
+  Satz := 1;
+  while not tblPersonen7.Eof do
+  begin
+    if Assigned(AFortschritt) then AFortschritt(Satz);
+    if LeseAdressenExportPerson(Person) then AEmpfaenger(Person);
+    tblPersonen7.Next;
+    Inc(Satz);
+  end;
 end;
 
 function TDataModule2.LeseAdressenExportPerson(

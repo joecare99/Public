@@ -368,6 +368,41 @@ var
   PersonOffen, OrtOffen, PersonGefiltert, PersonAngelegt, OrtAngelegt: Boolean;
   PersonIndex, OrtIndex, PersonFilter: string;
   PersonMarke, OrtMarke: TBookmark;
+  PfadPuffer, DateiPuffer: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Schreiber: TAdressenExportSchreiber;
+  Fortschritt: TSpitzLaufProbe;
+  procedure PruefeAusgabe(const ALebt: string; AErwarteteAnzahl: Integer);
+  begin
+    DataModule2.tblPersonen7.First;
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Lebt.AsString := ALebt;
+    DataModule2.tblPersonen7.Post;
+    DataModule2.PositioniereAdressenExport;
+    Fortschritt.Fortschritte := '';
+    AssignFile(Datei, DateiPuffer);
+    Rewrite(Datei);
+    try
+      Schreiber := TAdressenExportSchreiber.Create(Datei);
+      try
+        DataModule2.DurchlaufeAdressenExport(Schreiber.Schreibe,
+          Fortschritt.Fortschritt);
+        CheckEquals(AErwarteteAnzahl, Schreiber.Anzahl);
+      finally
+        Schreiber.Free;
+      end;
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(DateiPuffer);
+    CheckEquals(AErwarteteAnzahl + 1, Zeilen.Count);
+    CheckEquals('Brf_Anr'#9'Adr_Anr'#9'Vorname'#9'Nachname'#9 +
+      'Anschrift1'#9'Anschrift2'#9'PLZ'#9'Ort'#9'Adrzus', Zeilen[0]);
+    if AErwarteteAnzahl = 1 then
+      CheckEquals('Herr'#9'Herrn'#9'Max'#9'Test'#9'Weg 1'#9#9#9#9, Zeilen[1]);
+    CheckEquals('1,', Fortschritt.Fortschritte);
+  end;
 begin
   PersonOffen := DataModule2.tblPersonen7.Active;
   OrtOffen := DataModule2.tblOrte.Active;
@@ -429,6 +464,21 @@ begin
     Check(DataModule2.tblPersonen7.Filtered);
     CheckEquals('gebjahr<=1950 and taufjahr<=1950',
       DataModule2.tblPersonen7.Filter);
+    DataModule2.tblPersonen7.Filtered := False;
+    DataModule2.tblPersonen7.Filter := 'Nummer = ' + IntToStr(TestNummer);
+    DataModule2.tblPersonen7.Filtered := True;
+    Check(GetTempPath(Length(PfadPuffer), PfadPuffer) > 0);
+    Check(GetTempFileName(PfadPuffer, 'adr', 0, DateiPuffer) <> 0);
+    Zeilen := TStringList.Create;
+    Fortschritt := TSpitzLaufProbe.Create;
+    try
+      PruefeAusgabe('j', 1);
+      PruefeAusgabe('n', 0);
+    finally
+      Fortschritt.Free;
+      Zeilen.Free;
+      Windows.DeleteFile(DateiPuffer);
+    end;
   finally
     if DataModule2.tblPersonen7.State in [dsEdit, dsInsert] then
       DataModule2.tblPersonen7.Cancel;

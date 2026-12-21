@@ -2077,6 +2077,9 @@ Beim Adressenexport liest das Datenmodul die Adresse lebender Personen;
 Fortschritt bleiben im Formular.
 Der optionale Jahresfilter und der Personenindex fuer den Adressenexport
 werden ebenfalls im Datenmodul vorbereitet.
+Den Personenlauf und den Fortschrittscallback steuert das Datenmodul;
+`TAdressenExportSchreiber` schreibt Kopf und Zeilen in die vom Formular
+geoeffnete Datei und zaehlt erfolgreich geschriebene Adressen.
 Namens- und Ortsregister werden im Datenmodul aufgebaut und fuer die
 Vorschau ausgelesen. `AHNRegisterModell` entscheidet ueber das Gruppieren
 und die unterschiedliche Behandlung leerer Namenszusaetze und von `NN`.

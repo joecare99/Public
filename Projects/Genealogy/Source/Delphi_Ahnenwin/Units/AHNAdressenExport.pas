@@ -7,11 +7,39 @@ type
     Geschlecht, Vornamen, Name, Adresse1, Adresse2, PLZ, Ort, Zusatz: AnsiString;
   end;
 
+  TAdressenExportEmpfaenger = procedure(const APerson: TAdressenExportPerson) of object;
+  TAdressenExportFortschritt = procedure(ASatz: Integer) of object;
+  PAdressenExportDatei = ^TextFile;
+
+  TAdressenExportSchreiber = class
+  private
+    FDatei: PAdressenExportDatei;
+    FAnzahl: Integer;
+  public
+    constructor Create(var ADatei: TextFile);
+    procedure Schreibe(const APerson: TAdressenExportPerson);
+    property Anzahl: Integer read FAnzahl;
+  end;
+
 function AdressenExportZeile(const APerson: TAdressenExportPerson): AnsiString;
 
 implementation
 
 uses AHNOSBKopie, AHNImportExportFormatStrings;
+
+constructor TAdressenExportSchreiber.Create(var ADatei: TextFile);
+begin
+  inherited Create;
+  FDatei := @ADatei;
+  FAnzahl := 0;
+  WriteLn(FDatei^, IEAdressenKopf);
+end;
+
+procedure TAdressenExportSchreiber.Schreibe(const APerson: TAdressenExportPerson);
+begin
+  WriteLn(FDatei^, AdressenExportZeile(APerson));
+  Inc(FAnzahl);
+end;
 
 function AdressenExportZeile(const APerson: TAdressenExportPerson): AnsiString;
 var
