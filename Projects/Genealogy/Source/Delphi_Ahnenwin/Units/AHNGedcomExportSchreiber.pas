@@ -51,6 +51,8 @@ procedure SchreibeGedcomTaufpaten(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8: Boolean);
 procedure SchreibeGedcomTodesursache(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8: Boolean);
+procedure SchreibeGedcomQuellenverweis(var ADatei: TextFile;
+  ASatznummer: Integer; APerson: Boolean);
 procedure SchreibeGedcomEreignisOrt(var ADatei: TextFile;
   const AName: AnsiString; const AOrt: TGedcomEreignisOrt; AUtf8: Boolean);
 procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
@@ -59,6 +61,15 @@ procedure SchreibeGedcomEreignisOrtVerweis(var ADatei: TextFile;
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomQuellenverweis(var ADatei: TextFile;
+  ASatznummer: Integer; APerson: Boolean);
+begin
+  if APerson then
+    WriteLn(ADatei, IEGedcomPersonQuellenverweis + IntToStr(ASatznummer) + '@')
+  else
+    WriteLn(ADatei, IEGedcomEreignisQuellenverweis + IntToStr(ASatznummer) + '@');
+end;
 
 procedure SchreibeGedcomPersonZusatzfeld(var ADatei: TextFile;
   const APraefix, AWert: AnsiString; AUtf8: Boolean);

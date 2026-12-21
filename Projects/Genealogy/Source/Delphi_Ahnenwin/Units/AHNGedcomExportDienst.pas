@@ -4,6 +4,12 @@ interface
 
 uses AHNDatenmodul;
 
+type
+  PGedcomQuellenliste = ^AnsiString;
+
+procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
+  var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;
+  AQuellenliste: PGedcomQuellenliste);
 procedure SchreibeGedcomEreignisOrtMitVerweis(ADaten: TDataModule2;
   var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;
   AUtf8: Boolean);
@@ -13,7 +19,21 @@ procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
 
 implementation
 
-uses SysUtils, AHNGedcomExportSchreiber;
+uses SysUtils, AHNHelpers, AHNGedcomExportSchreiber;
+
+procedure SchreibeGefundenenGedcomQuellenverweis(ADaten: TDataModule2;
+  var ADatei: TextFile; const ATitel: AnsiString; APerson: Boolean;
+  AQuellenliste: PGedcomQuellenliste);
+var
+  Nummer: Integer;
+begin
+  if ADaten.SucheGedcomQuellentitel(ATitel, Nummer) then
+  begin
+    SchreibeGedcomQuellenverweis(ADatei, Nummer, APerson);
+    if AQuellenliste <> nil then
+      AQuellenliste^ := AQuellenliste^ + Zahl6(Nummer) + '*';
+  end;
+end;
 
 procedure SchreibeGedcomGefundenenEreignisOrt(ADaten: TDataModule2;
   var ADatei: TextFile; const AOrt: AnsiString; var AOrtsliste: AnsiString;

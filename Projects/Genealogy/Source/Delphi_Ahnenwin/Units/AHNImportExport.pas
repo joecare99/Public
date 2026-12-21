@@ -2101,44 +2101,24 @@ begin
     Person := DataModule2.LeseGedcomExportPerson;
     SchreibeGedcomPersonFelder(gObjReserve3, Person, gIntWert35 = 1, True);
     DataModule2.tblGedcomQuellenTitel.First;                                  {005B66C5 +530}
-    if Trim(DataModule2.tblPersonenQuelle.AsString) <> '' then       {005B66DE..66FB +5FC}
-    begin
-      u := DataModule2.tblPersonenQuelle.AsString;                   {005B6707..671A}
-      if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B6727..673E [ebp-168] VarType 0B}
-      begin
-        blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                       {005B674F vtbl+150 = GetRecNo [530]}
-        WriteLn(gObjReserve3, '1 SOUR @S' + IntToStr(blockMarke) + '@');  {005B6740..6790 CatN3}
-        u := Zahl6(blockMarke);
-        st3 := st3 + u + '*';
-      end;
-    end;
+    if Trim(Person.Quelle) <> '' then
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+        Person.Quelle, True, @st3);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      u := DataModule2.tblPersonenQuelleg.AsString;                  {005B6B67..6B74 +5A0}
-      if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B6B91..6B98}
-      begin
-        blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                       {005B6BAD vtbl+150 = GetRecNo [530]}
-        WriteLn(gObjReserve3, '2 SOUR @S' + IntToStr(blockMarke) + '@');  {005B6B9E..6BEE CatN3}
-        u := Zahl6(blockMarke);                                   {005B6C00}
-        st3 := st3 + u + '*';                                   {005B6BF3..6C24 CatN3}
-      end;
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+        Person.Geburtsquelle, False, @st3);
     end;
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
     if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      u := DataModule2.tblPersonenQuellet.AsString;                  {005B6FC1..6FD2 +5A4}
-      if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B6FEF..6FF6}
-      begin
-        blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                       {005B700B vtbl+150 = GetRecNo [530]}
-        WriteLn(gObjReserve3, '2 SOUR @S' + IntToStr(blockMarke) + '@');  {005B6FFC..704C}
-        u := Zahl6(blockMarke);                                   {005B705E..706A}
-        st3 := st3 + u + '*';                                   {005B7051..7082 CatN3}
-      end;
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+        Person.Taufquelle, False, @st3);
     end;
     SchreibeGedcomTaufpaten(gObjReserve3, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
@@ -2146,14 +2126,8 @@ begin
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      u := DataModule2.tblPersonenQuelles.AsString;                  {005B74F2..74FD +5A8}
-      if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B7520..7527}
-      begin
-        blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                       {005B753C vtbl+150 = GetRecNo [530]}
-        WriteLn(gObjReserve3, '2 SOUR @S' + IntToStr(blockMarke) + '@');  {005B752D..757D}
-        u := Zahl6(blockMarke);                                   {005B758F..759B}
-        st3 := st3 + u + '*';                                   {005B7582..75B3 CatN3}
-      end;
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+        Person.Sterbequelle, False, @st3);
     end;
     SchreibeGedcomTodesursache(gObjReserve3, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
@@ -2161,14 +2135,8 @@ begin
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, gObjReserve3,
         Ereignis.Ort, st1, gIntWert35 = 1);
-      u := DataModule2.tblPersonenQuelleb.AsString;                  {005B7A23..7A2E +5AC}
-      if DataModule2.tblGedcomQuellenTitel.FindKey([u]) then                  {005B7A51..7A58}
-      begin
-        blockMarke := DataModule2.tblGedcomQuellenTitel.RecNo;                       {005B7A6D vtbl+150 = GetRecNo [530]}
-        WriteLn(gObjReserve3, '2 SOUR @S' + IntToStr(blockMarke) + '@');  {005B7A5E..7AAE}
-        u := Zahl6(blockMarke);                                   {005B7AC0..7ACC}
-        st3 := st3 + u + '*';                                   {005B7AB3..7AE4 CatN3}
-      end;
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, gObjReserve3,
+        Person.Bestattungsquelle, False, @st3);
     end;
     SchreibeGedcomWohnsitz(gObjReserve3, Person, gIntWert35 = 1, True);
     SchreibeGedcomPersonZusatzNotizen(gObjReserve3, Person, notizMerker,
@@ -2646,22 +2614,18 @@ begin
     Person := DataModule2.LeseGedcomExportPerson;
     SchreibeGedcomPersonKennung(f, Person.Nummer);
     SchreibeGedcomPersonFelder(f, Person, gIntWert35 = 1, False);
-    if Trim(DataModule2.tblPersonenQuelle.AsString) <> '' then //005A95BF..95EA jbe->9681
-      if DataModule2.tblGedcomQuellenTitel.FindKey(                    //005A95F0..962D je->9681
-        [DataModule2.tblPersonenQuelle.AsString]) then
-        WriteLn(f, '1 SOUR @S' +
-          IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');    //005A962F..966A CatN3 (v150 = GetRecNo)
+    if Trim(Person.Quelle) <> '' then
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+        Person.Quelle, True, nil);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
       DataModule2.tblGedcomQuellenTitel.First;                          //005A9A02 innerhalb BIRT (Skip 96D9 -> 9AD1)
-      if Trim(DataModule2.tblPersonenQuelleg.AsString) <> '' then //005A9A0F..9A3A jbe->9AD1
-        if DataModule2.tblGedcomQuellenTitel.FindKey(                    //005A9A40..9A7D je->9AD1
-          [DataModule2.tblPersonenQuelleg.AsString]) then
-          WriteLn(f, '2 SOUR @S' +                         //005A9A7F..9ABA CatN3
-            IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');    //   v150 = GetRecNo
+      if Trim(Person.Geburtsquelle) <> '' then
+        SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+          Person.Geburtsquelle, False, nil);
     end;
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
     if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
@@ -2669,11 +2633,9 @@ begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
       DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';              //005A9E52 Reset im CHR-Block
-      if Trim(DataModule2.tblPersonenQuellet.AsString) <> '' then //005A9E64..9E8F jbe->9F26
-        if DataModule2.tblGedcomQuellenTitel.FindKey(                    //005A9E95..9ED2 je->9F26
-          [DataModule2.tblPersonenQuellet.AsString]) then
-          WriteLn(f, '2 SOUR @S' +                         //005A9ED4..9F0F CatN3
-            IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');    //   v150 = GetRecNo
+      if Trim(Person.Taufquelle) <> '' then
+        SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+          Person.Taufquelle, False, nil);
     end;
     SchreibeGedcomTaufpaten(f, Person, gIntWert35 = 1);
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
@@ -2682,11 +2644,9 @@ begin
       SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f, Ereignis.Ort,
         locList, gIntWert35 = 1);
       DataModule2.tblGedcomQuellenTitel.First;                           //005AA374
-      if Trim(DataModule2.tblPersonenQuelles.AsString) <> '' then //005AA381..A3AC jbe->A443
-        if DataModule2.tblGedcomQuellenTitel.FindKey(                     //005AA3B2..A3EF je->A443
-          [DataModule2.tblPersonenQuelles.AsString]) then
-          WriteLn(f, '2 SOUR @S' +                          //005AA3F1..A443 CatN3
-            IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');     //   v150 = GetRecNo
+      if Trim(Person.Sterbequelle) <> '' then
+        SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+          Person.Sterbequelle, False, nil);
       SchreibeGedcomTodesursache(f, Person, gIntWert35 = 1);
     end;                                                    // DEAT-Ende vor A510
     Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
@@ -2696,11 +2656,9 @@ begin
         locList, gIntWert35 = 1);
     end;                                                    // BURI-Ende vor A891
     DataModule2.tblGedcomQuellenTitel.First;                              //005AA891 ausserhalb BURI
-    if Trim(DataModule2.tblPersonenQuelleb.AsString) <> '' then //005AA89E..A8C9 jbe->A960
-      if DataModule2.tblGedcomQuellenTitel.FindKey(                      //005AA8CF..A90C je->A960
-        [DataModule2.tblPersonenQuelleb.AsString]) then
-        WriteLn(f, '2 SOUR @S' +                           //005AA90E..A960 CatN3
-          IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');      //   v150 = GetRecNo
+    if Trim(Person.Bestattungsquelle) <> '' then
+      SchreibeGefundenenGedcomQuellenverweis(DataModule2, f,
+        Person.Bestattungsquelle, False, nil);
     SchreibeGedcomWohnsitz(f, Person, gIntWert35 = 1, False);
     SchreibeGedcomPersonZusatzNotizen(f, Person, notizMerker,
       gIntWert35 = 1, False);

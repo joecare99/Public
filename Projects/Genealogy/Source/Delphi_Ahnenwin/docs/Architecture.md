@@ -2158,6 +2158,10 @@ Quellen bleiben wie bisher an ihre jeweiligen Bedingungen gebunden.
 Im Gesamtexport werden bei den Heiratsorten Ortszeile und Verweis nur bei
 erfolgreicher Suche geschrieben; beim Scheidungsort erfolgt die Ortsausgabe
 wie zuvor auch nach erfolgloser Suche. Beide Suchvarianten liegen im Dienst.
+Personenquellen liest der Personensnapshot; Suche und Referenzausgabe sind
+zwischen Datenmodul und GEDCOM-Dienst aufgeteilt. Die Vorfahrenvariante
+sammelt Satznummern weiterhin auch mehrfach und sucht Ereignisquellen auch
+mit leerem Titel; im Gesamtexport bleibt die jeweilige Leerpruefung erhalten.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

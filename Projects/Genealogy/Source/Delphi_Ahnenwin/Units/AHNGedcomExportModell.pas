@@ -8,6 +8,7 @@ type
     Vornamen, Name, Namex, Rufname, Hausname: AnsiString;
     Geschlecht, Beruf, Religion, ID, Lebt: AnsiString;
     Taufpaten, Todesursache: AnsiString;
+    Quelle, Geburtsquelle, Taufquelle, Sterbequelle, Bestattungsquelle: AnsiString;
     Lebensort, Adresse1, Adresse2, Adresszusatz, PLZ, Ort: AnsiString;
     Telefon, Email, Webseite: AnsiString;
   end;

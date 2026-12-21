@@ -337,6 +337,11 @@ var
     begin
       TestDaten.tblPersonenTaufpat.AsString := 'Testpate';
       TestDaten.tblPersonenTodesurs.AsString := 'Testursache';
+      TestDaten.tblPersonenQuelle.AsString := 'Testquelle';
+      TestDaten.tblPersonenQuelleg.AsString := 'Geburtsquelle';
+      TestDaten.tblPersonenQuellet.AsString := 'Taufquelle';
+      TestDaten.tblPersonenQuelles.AsString := 'Sterbequelle';
+      TestDaten.tblPersonenQuelleb.AsString := 'Bestattungsquelle';
     end;
     TestDaten.tblPersonen.Post;
   end;
@@ -417,6 +422,53 @@ var
     end;
   end;
 
+  procedure PruefeQuellenverweise;
+  var
+    DateiPuffer: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Zeilen: TStringList;
+    Quellenliste, Nummer: AnsiString;
+  begin
+    TestDaten.tblGedcomQuellenTitel.Open;
+    TestDaten.tblGedcomQuellenTitel.IndexName := 'tit';
+    TestDaten.tblGedcomQuellenTitel.Append;
+    TestDaten.tblGedcomQuellenTitelTitel.AsString := 'Testquelle';
+    TestDaten.tblGedcomQuellenTitel.Post;
+    Nummer := IntToStr(TestDaten.tblGedcomQuellenTitel.RecNo);
+    Quellenliste := '';
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        SchreibeGefundenenGedcomQuellenverweis(TestDaten, Datei,
+          'Testquelle', True, @Quellenliste);
+        SchreibeGefundenenGedcomQuellenverweis(TestDaten, Datei,
+          'FehlendeTestquelle', False, @Quellenliste);
+        SchreibeGefundenenGedcomQuellenverweis(TestDaten, Datei,
+          'Testquelle', False, @Quellenliste);
+        SchreibeGefundenenGedcomQuellenverweis(TestDaten, Datei,
+          'Testquelle', False, nil);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen := TStringList.Create;
+      try
+        Zeilen.LoadFromFile(DateiPuffer);
+        CheckEquals('1 SOUR @S' + string(Nummer) + '@'#13#10 +
+          '2 SOUR @S' + string(Nummer) + '@'#13#10 +
+          '2 SOUR @S' + string(Nummer) + '@'#13#10, Zeilen.Text);
+        CheckEquals(string(Zahl6(StrToInt(Nummer)) + '*' +
+          Zahl6(StrToInt(Nummer)) + '*'), string(Quellenliste));
+      finally
+        Zeilen.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+  end;
+
 begin
   Ordner := NeuerGoldenOrdner(ExtractFilePath(
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'gedcompaar_');
@@ -438,6 +490,12 @@ begin
     ExportPerson := TestDaten.LeseGedcomExportPerson;
     CheckEquals('Testpate', string(ExportPerson.Taufpaten));
     CheckEquals('Testursache', string(ExportPerson.Todesursache));
+    CheckEquals('Testquelle', string(ExportPerson.Quelle));
+    CheckEquals('Geburtsquelle', string(ExportPerson.Geburtsquelle));
+    CheckEquals('Taufquelle', string(ExportPerson.Taufquelle));
+    CheckEquals('Sterbequelle', string(ExportPerson.Sterbequelle));
+    CheckEquals('Bestattungsquelle', string(ExportPerson.Bestattungsquelle));
+    PruefeQuellenverweise;
     TestDaten.tblEhen2.Open;
     Ehe(11, 12);
     Ehe(12, 11);

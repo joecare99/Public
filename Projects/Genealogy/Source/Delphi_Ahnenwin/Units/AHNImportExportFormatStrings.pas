@@ -120,6 +120,8 @@ const
   IEGedcomGeburt = '1 BIRT';
   IEGedcomTaufpaten = '2 _GODP ';
   IEGedcomTodesursache = '2 CAUS ';
+  IEGedcomPersonQuellenverweis = '1 SOUR @S';
+  IEGedcomEreignisQuellenverweis = '2 SOUR @S';
   IEGedcomTaufe = '1 CHR';
   IEGedcomTod = '1 DEAT';
   IEGedcomBestattung = '1 BURI';

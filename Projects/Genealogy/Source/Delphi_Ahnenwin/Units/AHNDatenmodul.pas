@@ -948,6 +948,8 @@ type
     function SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
     function LeseGedcomEreignisOrt: TGedcomEreignisOrt;
     function GedcomEreignisOrtSatznummer: Integer;
+    function SucheGedcomQuellentitel(const ATitel: AnsiString;
+      out ASatznummer: Integer): Boolean;
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -7171,6 +7173,11 @@ begin
   Result.Lebt := tblPersonenLebt.AsString;
   Result.Taufpaten := tblPersonenTaufpat.AsString;
   Result.Todesursache := tblPersonenTodesurs.AsString;
+  Result.Quelle := tblPersonenQuelle.AsString;
+  Result.Geburtsquelle := tblPersonenQuelleg.AsString;
+  Result.Taufquelle := tblPersonenQuellet.AsString;
+  Result.Sterbequelle := tblPersonenQuelles.AsString;
+  Result.Bestattungsquelle := tblPersonenQuelleb.AsString;
   Result.Lebensort := tblPersonenLebensort.AsString;
   Result.Adresse1 := tblPersonenAdr1.AsString;
   Result.Adresse2 := tblPersonenAdr2.AsString;
@@ -7259,6 +7266,16 @@ begin
         Result.Ort := tblPersonenBegort.AsString;
       end;
   end;
+end;
+
+function TDataModule2.SucheGedcomQuellentitel(const ATitel: AnsiString;
+  out ASatznummer: Integer): Boolean;
+begin
+  Result := tblGedcomQuellenTitel.FindKey([ATitel]);
+  if Result then
+    ASatznummer := tblGedcomQuellenTitel.RecNo
+  else
+    ASatznummer := 0;
 end;
 
 function TDataModule2.SucheGedcomEreignisOrt(const AOrt: AnsiString): Boolean;
