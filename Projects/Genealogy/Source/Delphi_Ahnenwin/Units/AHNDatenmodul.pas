@@ -922,6 +922,10 @@ type
       ASammlung: TElterngeschwisterModel);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
+    procedure BereiteAdoptionenVor;
+    procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
+    procedure VerwirfAdoptionsaenderung;
+    function LoescheAdoption(ANummer: Integer): Boolean;
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2237,6 +2241,47 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.BereiteAdoptionenVor;
+begin
+  tblAdoptionen.Open;
+  tblAdoptionen.IndexName := '';
+end;
+
+procedure TDataModule2.SpeichereAdoptiveltern(const AArt: string;
+  AVater, ANummer: Integer);
+begin
+  if tblAdoptionen.FindKey([tblPersonenNummer.AsInteger]) then
+    tblAdoptionen.Edit
+  else
+  begin
+    tblAdoptionen.Append;
+    tblAdoptionenNummer.AsInteger := tblPersonenNummer.AsInteger;
+  end;
+  if AArt = 'V' then
+    tblAdoptionenAv.AsInteger := ANummer;
+  if AArt = 'M' then
+    tblAdoptionenAm.AsInteger := ANummer;
+  if AArt = 'VM' then
+  begin
+    tblAdoptionenAv.AsInteger := AVater;
+    tblAdoptionenAm.AsInteger := ANummer;
+  end;
+  tblAdoptionen.Post;
+end;
+
+procedure TDataModule2.VerwirfAdoptionsaenderung;
+begin
+  if tblAdoptionen.State in [dsEdit, dsInsert] then
+    tblAdoptionen.Cancel;
+end;
+
+function TDataModule2.LoescheAdoption(ANummer: Integer): Boolean;
+begin
+  BereiteAdoptionenVor;
+  Result := tblAdoptionen.FindKey([ANummer]);
+  if Result then tblAdoptionen.Delete;
 end;
 
 procedure TDataModule2.VergibFehlendePersonennummer(var AHoechsteNummer: Integer);

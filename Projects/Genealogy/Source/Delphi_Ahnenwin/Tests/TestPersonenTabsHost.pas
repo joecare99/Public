@@ -2493,6 +2493,8 @@ begin
     CheckEquals('', DataModule2.tblPersonenKistat.AsString);
     Check(not DataModule2.tblAdoptionen.FindKey([Person]),
       'Bewusstes Leeren entfernt die Zuordnung');
+    Check(not DataModule2.LoescheAdoption(Person),
+      'Erneutes Entfernen meldet keine vorhandene Zuordnung');
   finally
     Host.ActiveControl := nil;
     Combo.OnDrawItem := FReligionZeichner;

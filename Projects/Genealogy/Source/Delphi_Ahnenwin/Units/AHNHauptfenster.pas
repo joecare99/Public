@@ -1650,8 +1650,7 @@ begin
     end;
     Exit;
   end;
-  DataModule2.tblAdoptionen.Open;
-  DataModule2.tblAdoptionen.IndexName := '';
+  DataModule2.BereiteAdoptionenVor;
   try
     BearbeitenFrame.dbcKistat.AuswahlAusstehend := False;
     DataModule2.tblPersonen.Edit;
@@ -1661,26 +1660,9 @@ begin
     finally
       FAdoptionSetztText := False;
     end;
-    if DataModule2.tblAdoptionen.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
-      DataModule2.tblAdoptionen.Edit
-    else
-    begin
-      DataModule2.tblAdoptionen.Append;
-      DataModule2.tblAdoptionenNummer.AsInteger := DataModule2.tblPersonenNummer.AsInteger;
-    end;
-    if FAdoptionArt = 'V' then
-      DataModule2.tblAdoptionenAv.AsInteger := nummer;
-    if FAdoptionArt = 'M' then
-      DataModule2.tblAdoptionenAm.AsInteger := nummer;
-    if FAdoptionArt = 'VM' then
-    begin
-      DataModule2.tblAdoptionenAv.AsInteger := FAdoptionVater;
-      DataModule2.tblAdoptionenAm.AsInteger := nummer;
-    end;
-    DataModule2.tblAdoptionen.Post;
+    DataModule2.SpeichereAdoptiveltern(FAdoptionArt, FAdoptionVater, nummer);
   except
-    if DataModule2.tblAdoptionen.State in [dsEdit, dsInsert] then
-      DataModule2.tblAdoptionen.Cancel;
+    DataModule2.VerwirfAdoptionsaenderung;
     if DataModule2.tblPersonen.Active and
        (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) and
        (DataModule2.tblPersonen.State in [dsEdit, dsInsert]) then
@@ -1929,13 +1911,8 @@ begin
      (FAdoptionPerson > 0) and
      (DataModule2.tblPersonenNummer.AsInteger = FAdoptionPerson) then
   begin
-    DataModule2.tblAdoptionen.Open;
-    DataModule2.tblAdoptionen.IndexName := '';
-    if DataModule2.tblAdoptionen.FindKey([DataModule2.tblPersonenNummer.AsInteger]) then
-    begin
-      DataModule2.tblAdoptionen.Delete;
+    if DataModule2.LoescheAdoption(DataModule2.tblPersonenNummer.AsInteger) then
       eltanz;
-    end;
   end;
   FAdoptionAbgebrochen := False;
 end;
