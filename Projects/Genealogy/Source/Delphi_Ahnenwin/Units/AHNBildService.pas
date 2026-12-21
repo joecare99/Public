@@ -4,9 +4,9 @@ unit AHNBildService;
   AHNBildService - Bildsuche, Namensbildung und Dateioperationen (B4.3).
 
   Die Einheiten kennen keine Forms, keine Controls und keine BDE-Tabellen.
-  Sie arbeiten ausschliesslich mit dem Datenpfad und Dateien. Die View
-  (AHNHauptfenster.pas) aktualisiert die Image-Controls, das ViewModel
-  (AHNAnzeigeVM.pas) bereitet die Ergebnisse fuer die Anzeige auf.
+  Sie arbeiten ausschliesslich mit dem Datenpfad und Dateien. Das ViewModel
+  (AHNAnzeigeVM.pas) bereitet die Ergebnisse fuer die Anzeige auf; der
+  Bearbeiten-Frame aktualisiert seine Image-Controls.
 
   Historische Besonderheiten bleiben bewusst erhalten:
   - die Dateien heissen b<Nummer><Buchstabe>.jpg/.bmp im Ordner "bilder";

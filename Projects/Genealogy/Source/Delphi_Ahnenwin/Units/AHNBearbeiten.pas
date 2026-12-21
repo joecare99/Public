@@ -7,8 +7,9 @@ interface
 
 uses
   Windows, SysUtils, Classes, Controls, Forms, StdCtrls, Buttons, ExtCtrls, Grids,
+  Graphics,
   DB, DBCtrls, DBGrids, ComCtrls, AHNPersonenlisteVertrag, AHNCodeCombo, AHNTextHint,
-  AHNVirtuelleEditoren, AHNWinModel;
+  AHNVirtuelleEditoren, AHNWinModel, AHNErgebnislisteVM, AHNEheSignale;
 
 type
   TPersonenIDUebernahme = procedure(const AID: string) of object;
@@ -96,9 +97,9 @@ type
   private
     FListenSchliessen: TSpeedButton;
     FListenSprungdaten: TPersonenSprungdaten;
+    FErgebnisliste: TErgebnislisteViewModel;
     FVerbindungsSprungdaten: TPersonenSprungdaten;
-    FKinderSprungdaten: TPersonenSprungdaten;
-    FKindBeziehungen: TKindBeziehungsdaten;
+    FKinderZustand: TKinderBeziehungszustand;
     FElternSprungdaten: TPersonenSprungdaten;
     FWochentagAbfrage: TPersonenWochentagAbfrage;
     FAlterAktualisieren: TNotifyEvent;
@@ -143,12 +144,34 @@ type
     procedure AdoptionsartBetreten(Sender: TObject);
     procedure OrtsfeldBetreten(Sender: TObject);
     procedure PruefeDatum(const ATag, AMonat, AJahr: string);
+    procedure ZeigeErgebniszeile(const AZeile: TErgebnisRasterzeile);
     procedure ZeigeBeschriftetenFortschritt(const AAnfangswert,
       ABeschreibung: string);
+    function GetKinderSprungdaten: TPersonenSprungdaten;
+    property KinderSprungdaten: TPersonenSprungdaten read GetKinderSprungdaten;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    procedure BindeKinderZustand(AZustand: TKinderBeziehungszustand);
     procedure VerwerfeListenSprungdaten;
+    procedure ZeigeEltern(const AAnzeige: TPersonenElternAnzeige);
+    procedure ZeigeVerbindungen(const AZeilen: TEheZeilen;
+      const AAnzahlText: string);
+    procedure LeereKinderanzeige;
+    procedure ZeigeKinderzeile(AIndex: Integer;
+      const AZeile: TPersonenKindRasterzeile);
+    procedure SetzeKinderanzahlText(const AText: string);
+    procedure SetzeKinderJahresfilterFarbe;
+    procedure FinalisiereKinderanzeige(AHatAdoptiv, AZusatzKinder: Boolean);
+    procedure ZeigePersonenname(const AName: string);
+    procedure LeerePersonenbild;
+    procedure ZeigeJpegPersonenbild(const ADatei: string);
+    procedure ZeigeBitmapPersonenbild(const ADatei: string);
+    function FuegeBeziehungszeileHinzu(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+    function FuegePlausibilitaetszeileHinzu(ANummer: Integer;
+      const AMeldung: string): Integer;
+    procedure FokussiereVornamen;
     procedure OeffneMarkierteEinzelperson;
     procedure OeffneElternSprung(AZeile: Integer);
     procedure OeffneVerbindungsSprung(AZeile: Integer);
@@ -156,8 +179,6 @@ type
     procedure SetzeListenSprungnummer(AZeile, ANummer: Integer);
     function ListenSprungnummer(AZeile: Integer; out ANummer: Integer): Boolean;
     property VerbindungsSprungdaten: TPersonenSprungdaten read FVerbindungsSprungdaten;
-    property KinderSprungdaten: TPersonenSprungdaten read FKinderSprungdaten;
-    property KindBeziehungen: TKindBeziehungsdaten read FKindBeziehungen;
     property ElternSprungdaten: TPersonenSprungdaten read FElternSprungdaten;
     procedure BindePersonenDaten(ADataSet: TDataSet);
     procedure SetzeDatumAktionen(AWochentag: TPersonenWochentagAbfrage;
@@ -183,6 +204,10 @@ type
       AVerlassen: TPersonenEintragVornamenVerlassen;
       AMenueAktualisieren: TPersonenEintragMenueAktualisieren);
     procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
+    procedure AktualisiereWochentage;
+    procedure AktualisiereSpaltenbreiten;
+    procedure InitialisiereRasterdarstellung(AZeilenhoehe: Integer;
+      AFaktor: Double);
     procedure BereitePersonenlistenRasterVor;
     procedure ZeigeEinzelpersonen(const ARasterZeilen: TPersonenlistenRaster);
     procedure ZeigeFortschritt;
@@ -205,7 +230,7 @@ type
 
 implementation
 
-uses Dialogs, AHNHelpers;
+uses Dialogs, AHNHelpers, JPEG;
 
 {$R ..\Forms\Bearbeiten.dfm}
 
@@ -213,9 +238,8 @@ constructor TBearbeitenFrame.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FListenSprungdaten := TPersonenSprungdaten.Create;
+  FErgebnisliste := TErgebnislisteViewModel.Create;
   FVerbindungsSprungdaten := TPersonenSprungdaten.Create;
-  FKinderSprungdaten := TPersonenSprungdaten.Create;
-  FKindBeziehungen := TKindBeziehungsdaten.Create;
   FElternSprungdaten := TPersonenSprungdaten.Create;
   FListenSchliessen := TSpeedButton.Create(Self);
   FListenSchliessen.Parent := grdListe;
@@ -272,11 +296,21 @@ end;
 destructor TBearbeitenFrame.Destroy;
 begin
   FElternSprungdaten.Free;
-  FKindBeziehungen.Free;
-  FKinderSprungdaten.Free;
   FVerbindungsSprungdaten.Free;
+  FErgebnisliste.Free;
   FListenSprungdaten.Free;
   inherited Destroy;
+end;
+
+procedure TBearbeitenFrame.BindeKinderZustand(
+  AZustand: TKinderBeziehungszustand);
+begin
+  FKinderZustand := AZustand;
+end;
+
+function TBearbeitenFrame.GetKinderSprungdaten: TPersonenSprungdaten;
+begin
+  Result := FKinderZustand.Sprungdaten;
 end;
 
 procedure TBearbeitenFrame.ListenSchliessenClick(Sender: TObject);
@@ -345,6 +379,206 @@ end;
 procedure TBearbeitenFrame.VerwerfeListenSprungdaten;
 begin
   FListenSprungdaten.Leeren;
+  FErgebnisliste.Leeren;
+end;
+
+procedure TBearbeitenFrame.ZeigeEltern(
+  const AAnzeige: TPersonenElternAnzeige);
+var
+  Oben, Unten: Integer;
+begin
+  edtName.Text := AAnzeige.VaterText;
+  edtVorname.Text := AAnzeige.MutterText;
+  edtAdoptivVater.Text := AAnzeige.AdoptivvaterText;
+  edtAdoptivMutter.Text := AAnzeige.AdoptivmutterText;
+  edtAdoptivVater.Visible := AAnzeige.AdoptivvaterSichtbar;
+  edtAdoptivMutter.Visible := AAnzeige.AdoptivmutterSichtbar;
+  edtName.Width := edtAdoptivVater.Left + edtAdoptivVater.Width -
+    edtName.Left;
+  edtVorname.Width := edtAdoptivMutter.Left + edtAdoptivMutter.Width -
+    edtVorname.Left;
+  if AAnzeige.AdoptivvaterSichtbar then
+    edtName.Width := edtAdoptivVater.Left - edtName.Left - 4;
+  if AAnzeige.AdoptivmutterSichtbar then
+    edtVorname.Width := edtAdoptivMutter.Left - edtVorname.Left - 4;
+
+  ElternSprungdaten.Leeren;
+  ElternSprungdaten.Setze(0, AAnzeige.VaterNummer);
+  ElternSprungdaten.Setze(1, AAnzeige.MutterNummer);
+  ElternSprungdaten.Setze(2, AAnzeige.AdoptivvaterSprungnummer);
+  ElternSprungdaten.Setze(3, AAnzeige.AdoptivmutterSprungnummer);
+
+  Oben := edtName.Top;
+  Unten := edtVorname.Top;
+  if Oben > Unten then
+  begin
+    Oben := edtVorname.Top;
+    Unten := edtName.Top;
+  end;
+  if AAnzeige.NeutraleEltern then
+  begin
+    lblMutter.Caption := 'Bezugsperson 1';
+    lblVater.Caption := 'Bezugsperson 2';
+    edtVorname.Top := Oben;
+    edtName.Top := Unten;
+  end
+  else
+  begin
+    lblMutter.Caption := 'Mutter';
+    lblVater.Caption := 'Vater';
+    edtName.Top := Oben;
+    edtVorname.Top := Unten;
+  end;
+  edtAdoptivVater.Top := edtName.Top;
+  edtAdoptivMutter.Top := edtVorname.Top;
+  lblVater.Top := edtName.Top + 3;
+  lblMutter.Top := edtVorname.Top + 3;
+  lblVater.Left := edtName.Left - lblVater.Width - 8;
+  lblMutter.Left := edtVorname.Left - lblMutter.Width - 8;
+  if AAnzeige.AdoptivvaterSichtbar then
+    edtAdoptivVater.Hint := AAnzeige.AdoptivvaterHinweis;
+  if AAnzeige.AdoptivmutterSichtbar then
+    edtAdoptivMutter.Hint := AAnzeige.AdoptivmutterHinweis;
+end;
+
+procedure TBearbeitenFrame.ZeigeVerbindungen(const AZeilen: TEheZeilen;
+  const AAnzahlText: string);
+var
+  I, J: Integer;
+begin
+  VerbindungsSprungdaten.Leeren;
+  lblWert6.Caption := AAnzahlText;
+  if Length(AZeilen) > 0 then
+    grdVerbindungen.RowCount := Length(AZeilen)
+  else
+    grdVerbindungen.RowCount := 1;
+  for J := 0 to grdVerbindungen.ColCount - 1 do
+    for I := 0 to grdVerbindungen.RowCount - 1 do
+      grdVerbindungen.Cells[J, I] := '';
+  for I := 0 to High(AZeilen) do
+  begin
+    VerbindungsSprungdaten.Setze(I, AZeilen[I].Nummer);
+    for J := 0 to 5 do
+      grdVerbindungen.Cells[J, I] := AZeilen[I].Spalte[J];
+  end;
+end;
+
+procedure TBearbeitenFrame.LeereKinderanzeige;
+var
+  I, J: Integer;
+begin
+  for J := 0 to grdKinder.ColCount - 1 do
+    for I := 0 to grdKinder.RowCount - 1 do
+      grdKinder.Cells[J, I] := '';
+  grdKinder.RowCount := 1;
+  lblWert7.Caption := 'Keine Kinder';
+end;
+
+procedure TBearbeitenFrame.ZeigeKinderzeile(AIndex: Integer;
+  const AZeile: TPersonenKindRasterzeile);
+var
+  I: Integer;
+begin
+  if AIndex >= grdKinder.RowCount then
+    grdKinder.RowCount := AIndex + 1;
+  for I := 0 to 5 do
+    grdKinder.Cells[I, AIndex] := AZeile.Spalte[I];
+end;
+
+procedure TBearbeitenFrame.SetzeKinderanzahlText(const AText: string);
+begin
+  lblWert7.Caption := AText;
+end;
+
+procedure TBearbeitenFrame.SetzeKinderJahresfilterFarbe;
+begin
+  dbtNummer.Color := clYellow;
+end;
+
+procedure TBearbeitenFrame.FinalisiereKinderanzeige(
+  AHatAdoptiv, AZusatzKinder: Boolean);
+var
+  Nummer: Integer;
+begin
+  if KinderSprungdaten.Nummer(0, Nummer) then
+    if grdKinder.RowCount = 1 then
+      lblWert7.Caption := '1 Kind'
+    else
+      lblWert7.Caption := IntToStr(grdKinder.RowCount) + ' Kinder';
+  if AHatAdoptiv then
+    grdKinder.ColWidths[0] := 16
+  else
+    grdKinder.ColWidths[0] := 9;
+  if AHatAdoptiv or AZusatzKinder then
+    grdKinder.Options := grdKinder.Options - [goRowMoving]
+  else
+    grdKinder.Options := grdKinder.Options + [goRowMoving];
+end;
+
+procedure TBearbeitenFrame.ZeigePersonenname(const AName: string);
+begin
+  cmbWert4.Text := AName;
+end;
+
+procedure TBearbeitenFrame.LeerePersonenbild;
+begin
+  imgPersonenbild.Picture.Graphic := nil;
+  updWert1.Visible := False;
+end;
+
+procedure TBearbeitenFrame.ZeigeJpegPersonenbild(const ADatei: string);
+var
+  Faktor: Extended;
+begin
+  imgPersonenbild.Picture.LoadFromFile(ADatei);
+  updWert1.Visible := True;
+  if imgPersonenbild.Picture.Graphic is TJPEGImage then
+  begin
+    Faktor := imgPersonenbild.Height /
+      imgPersonenbild.Picture.Graphic.Height;
+    imgPersonenbild.Width := Round(
+      imgPersonenbild.Picture.Graphic.Width * Faktor);
+  end;
+end;
+
+procedure TBearbeitenFrame.ZeigeBitmapPersonenbild(const ADatei: string);
+begin
+  imgPersonenbild.Picture.LoadFromFile(ADatei);
+  updWert1.Visible := True;
+end;
+
+procedure TBearbeitenFrame.ZeigeErgebniszeile(
+  const AZeile: TErgebnisRasterzeile);
+begin
+  grdListe.RowCount := grdListe.RowCount + 1;
+  grdListe.Cells[0, AZeile.Index] := AZeile.Spalte0;
+  grdListe.Cells[1, AZeile.Index] := AZeile.Spalte1;
+  SetzeListenSprungnummer(AZeile.Index, AZeile.Nummer);
+end;
+
+function TBearbeitenFrame.FuegeBeziehungszeileHinzu(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+var
+  Zeile: TErgebnisRasterzeile;
+begin
+  Zeile := FErgebnisliste.FuegeBeziehungHinzu(ANummer, AName, AVornamen);
+  ZeigeErgebniszeile(Zeile);
+  Result := Zeile.Index;
+end;
+
+function TBearbeitenFrame.FuegePlausibilitaetszeileHinzu(ANummer: Integer;
+  const AMeldung: string): Integer;
+var
+  Zeile: TErgebnisRasterzeile;
+begin
+  Zeile := FErgebnisliste.FuegePlausibilitaetHinzu(ANummer, AMeldung);
+  ZeigeErgebniszeile(Zeile);
+  Result := Zeile.Index;
+end;
+
+procedure TBearbeitenFrame.FokussiereVornamen;
+begin
+  dbeVornamen.SetFocus;
 end;
 
 procedure TBearbeitenFrame.OeffneMarkierteEinzelperson;
@@ -629,6 +863,55 @@ begin
     apdTod: SetzeTodeswochentag(Text);
     apdBeerdigung: SetzeBeerdigungswochentag(Text);
   end;
+end;
+
+procedure TBearbeitenFrame.AktualisiereWochentage;
+begin
+  AktualisiereWochentag(apdGeburt);
+  AktualisiereWochentag(apdTaufe);
+  AktualisiereWochentag(apdTod);
+  AktualisiereWochentag(apdBeerdigung);
+end;
+
+procedure TBearbeitenFrame.AktualisiereSpaltenbreiten;
+begin
+  grdVerbindungen.ColWidths[1] := Round(grdVerbindungen.Width * 1.3 / 10);
+  grdVerbindungen.ColWidths[2] := Round(grdVerbindungen.Width * 4.5 / 10);
+  grdVerbindungen.ColWidths[3] := Round(grdVerbindungen.Width * 1.1 / 10);
+  grdVerbindungen.ColWidths[4] := Round(grdVerbindungen.Width * 1.1 / 10);
+  grdVerbindungen.ColWidths[5] := Round(grdVerbindungen.Width * 1.4 / 10);
+
+  grdKinder.ColWidths[1] := Round(grdKinder.Width * 1.3 / 10);
+  grdKinder.ColWidths[2] := Round(grdKinder.Width * 4.5 / 10);
+  grdKinder.ColWidths[3] := Round(grdKinder.Width * 1.1 / 10);
+  grdKinder.ColWidths[4] := Round(grdKinder.Width * 1.1 / 10);
+  grdKinder.ColWidths[5] := Round(grdKinder.Width * 1.4 / 10);
+
+  grdListe.ColWidths[0] := Round(grdListe.Width * 1.3 / 10);
+  grdListe.ColWidths[1] := Round(grdListe.Width * 5.3 / 10);
+  grdListe.ColWidths[2] := Round(grdListe.Width * 1.2 / 10);
+  grdListe.ColWidths[3] := Round(grdListe.Width * 1.6 / 10);
+end;
+
+procedure TBearbeitenFrame.InitialisiereRasterdarstellung(
+  AZeilenhoehe: Integer; AFaktor: Double);
+var
+  I: Integer;
+begin
+  grdVerbindungen.DefaultRowHeight := AZeilenhoehe;
+  for I := 0 to grdVerbindungen.ColCount - 1 do
+    grdVerbindungen.ColWidths[I] :=
+      Round(grdVerbindungen.ColWidths[I] * AFaktor);
+
+  grdKinder.DefaultRowHeight := AZeilenhoehe;
+  for I := 0 to grdKinder.ColCount - 1 do
+    grdKinder.ColWidths[I] := Round(grdKinder.ColWidths[I] * AFaktor);
+
+  grdListe.DefaultRowHeight := AZeilenhoehe;
+  for I := 0 to grdListe.ColCount - 1 do
+    grdListe.ColWidths[I] := Round(grdListe.ColWidths[I] * AFaktor);
+
+  edtWert3.SendToBack;
 end;
 
 procedure TBearbeitenFrame.PruefeDatum(const ATag, AMonat, AJahr: string);

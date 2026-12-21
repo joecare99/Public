@@ -19,11 +19,13 @@ type
   TKindBeziehungsdaten = class
   private
     FZeilen: array of TKindBeziehungen;
+    FZusatzKinder: Boolean;
   public
     procedure Leeren;
     procedure Setze(AZeile: Integer; ABeziehungen: TKindBeziehungen);
     function Beziehungen(AZeile: Integer): TKindBeziehungen;
     procedure Verschiebe(AVon, ANach: Integer);
+    property ZusatzKinder: Boolean read FZusatzKinder write FZusatzKinder;
   end;
 
   TPersonenSprungdaten = class
@@ -34,6 +36,19 @@ type
     procedure Setze(AZeile, ANummer: Integer);
     function Nummer(AZeile: Integer; out ANummer: Integer): Boolean;
     function Verschiebe(AVon, ANach: Integer): Boolean;
+  end;
+
+  TKinderBeziehungszustand = class
+  private
+    FSprungdaten: TPersonenSprungdaten;
+    FBeziehungen: TKindBeziehungsdaten;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure Leeren;
+    procedure Setze(AZeile, ANummer: Integer; ABeziehungen: TKindBeziehungen);
+    property Sprungdaten: TPersonenSprungdaten read FSprungdaten;
+    property Beziehungen: TKindBeziehungsdaten read FBeziehungen;
   end;
 
   TPersonenlistenOption = (ploGeburtsjahr, ploGeburtsort, ploTaufjahr,
@@ -75,9 +90,37 @@ type
 
 implementation
 
+constructor TKinderBeziehungszustand.Create;
+begin
+  inherited Create;
+  FSprungdaten := TPersonenSprungdaten.Create;
+  FBeziehungen := TKindBeziehungsdaten.Create;
+end;
+
+destructor TKinderBeziehungszustand.Destroy;
+begin
+  FBeziehungen.Free;
+  FSprungdaten.Free;
+  inherited Destroy;
+end;
+
+procedure TKinderBeziehungszustand.Leeren;
+begin
+  FSprungdaten.Leeren;
+  FBeziehungen.Leeren;
+end;
+
+procedure TKinderBeziehungszustand.Setze(AZeile, ANummer: Integer;
+  ABeziehungen: TKindBeziehungen);
+begin
+  FSprungdaten.Setze(AZeile, ANummer);
+  FBeziehungen.Setze(AZeile, ABeziehungen);
+end;
+
 procedure TKindBeziehungsdaten.Leeren;
 begin
   SetLength(FZeilen, 0);
+  FZusatzKinder := False;
 end;
 
 procedure TKindBeziehungsdaten.Setze(AZeile: Integer; ABeziehungen: TKindBeziehungen);

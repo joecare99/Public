@@ -21,9 +21,29 @@ unit AHNAnzeigeVM;
 interface
 
 uses
-  SysUtils, AHNViewModel, AHNWinModel, AHNBildService;
+  SysUtils, AHNViewModel, AHNWinModel, AHNBildService, AHNEheSignale,
+  AHNPersonenlisteVertrag;
 
 type
+  TKindAnzeigezeile = record
+    Rasterzeile: TPersonenKindRasterzeile;
+    Beziehungen: TKindBeziehungen;
+  end;
+  TKindAnzeigezeilen = array of TKindAnzeigezeile;
+
+  TBeziehungsListeViewModel = class
+  private
+    FPersonen: TBeziehungsPersonenModel;
+    FDarstellen: TBeziehungsPersonDarstellen;
+    FAnzahl: Integer;
+  public
+    constructor Create(ADarstellen: TBeziehungsPersonDarstellen);
+    destructor Destroy; override;
+    procedure EmpfangePerson(ANummer: Integer;
+      const AName, AVornamen: string);
+    property Anzahl: Integer read FAnzahl;
+  end;
+
   TAnzeigeViewModel = class(TViewModelBase)
   public
     { 005D42EC/005D42FC: neu1 und schen1 nur bei ausgewaehlter Person. }
@@ -34,6 +54,12 @@ type
     class function VerbindungenText(ANAnzahl: Integer): AnsiString; static;
     { "o-o" bzw. "oo" bei Ehes - die im Original korrigierte Invertierung. }
     class function VerbindungsKennung(const AVerbind: AnsiString): AnsiString; static;
+    class function Verbindungszeilen(
+      const ADaten: TPersonenVerbindungen): TEheZeilen; static;
+    class function Kinderzeile(const AKind: TPersonenKindDaten;
+      const AVerbindung: string): TPersonenKindRasterzeile; static;
+    class function Kinderzeilen(const AEintraege: TKindEintraege;
+      const APartner: TPersonenPartnerNummern): TKindAnzeigezeilen; static;
     { Spalte 3 der Verbindungsliste: Geburts- oder Taufjahr. }
     class function GeburtsMarker(const AGebjahr, ATaufjahr: AnsiString): AnsiString; static;
     { Spalte 4 der Verbindungsliste: Sterbe- oder Beerdigungsjahr. }
@@ -42,6 +68,8 @@ type
     { Edit1/Edit2 der Eltern: Nummer sechsstellig rechtsbuendig. }
     class function ElternZeile(ANummer: Integer; const AName,
       AVornamen: AnsiString): AnsiString; static;
+    class function PersonenElternAnzeige(
+      const AEltern: TPersonenElternDaten): TPersonenElternAnzeige; static;
     { 005D3A70: Personenalter, delegiert an das Modell. }
     class function PersonenAlter(const AGebtag, AGebmonat, AGebjahr,
       AStjahr, AStmonat, ASttag, ATaufjahr, ATaufmonat,
@@ -53,6 +81,28 @@ type
   end;
 
 implementation
+
+uses AHNHelpers;
+
+constructor TBeziehungsListeViewModel.Create(ADarstellen: TBeziehungsPersonDarstellen);
+begin
+  inherited Create;
+  FPersonen := TBeziehungsPersonenModel.Create;
+  FDarstellen := ADarstellen;
+end;
+
+destructor TBeziehungsListeViewModel.Destroy;
+begin
+  FPersonen.Free;
+  inherited Destroy;
+end;
+
+procedure TBeziehungsListeViewModel.EmpfangePerson(ANummer: Integer;
+  const AName, AVornamen: string);
+begin
+  if FPersonen.MerkePerson(ANummer) then
+    FAnzahl := FDarstellen(ANummer, AName, AVornamen);
+end;
 
 class function TAnzeigeViewModel.IstPersonAusgewaehlt(ANummer: Integer): Boolean;
 begin
@@ -87,6 +137,86 @@ begin
     Result := 'o-o';
 end;
 
+class function TAnzeigeViewModel.Verbindungszeilen(
+  const ADaten: TPersonenVerbindungen): TEheZeilen;
+var
+  I: Integer;
+  Kennung: string;
+begin
+  SetLength(Result, Length(ADaten));
+  for I := 0 to High(ADaten) do
+  begin
+    Result[I].Nummer := ADaten[I].Nummer;
+    if ADaten[I].Nummer > 0 then
+    begin
+      Result[I].Spalte[1] := Format('%6s', [IntToStr(ADaten[I].Nummer)]);
+      Result[I].Spalte[2] := ADaten[I].Name + ' ' + ADaten[I].Vornamen;
+      Result[I].Spalte[3] := GeburtsMarker(ADaten[I].Gebjahr, ADaten[I].Taufjahr);
+      Result[I].Spalte[4] := TodesMarker(ADaten[I].Sttag, ADaten[I].Stmonat,
+        ADaten[I].Stjahr, ADaten[I].Begtag, ADaten[I].Begmonat, ADaten[I].Begjahr);
+    end;
+    Kennung := VerbindungsKennung(ADaten[I].Verbindungsart);
+    Result[I].Spalte[5] := Kennung;
+    if Trim(ADaten[I].Trennungsjahr) <> '' then
+      Result[I].Spalte[5] := Result[I].Spalte[5] + 'S' + ADaten[I].Trennungsjahr;
+    if Trim(ADaten[I].Heiratsjahr) <> '' then
+      if Kennung = 'oo' then
+        Result[I].Spalte[5] := Result[I].Spalte[5] + 'K' + ADaten[I].Heiratsjahr
+      else
+        Result[I].Spalte[5] := Result[I].Spalte[5] + ' ' + ADaten[I].Heiratsjahr;
+  end;
+end;
+
+class function TAnzeigeViewModel.Kinderzeile(const AKind: TPersonenKindDaten;
+  const AVerbindung: string): TPersonenKindRasterzeile;
+begin
+  Result.Nummer := AKind.Nummer;
+  Result.Spalte[0] := '';
+  Result.Spalte[1] := Format('%6s', [IntToStr(AKind.Nummer)]);
+  Result.Spalte[2] := AKind.Name + ' ' + AKind.Vornamen;
+  Result.Spalte[3] := GeburtsMarker(AKind.Gebjahr, AKind.Taufjahr);
+  if Trim(AKind.Stjahr) <> '' then
+    Result.Spalte[4] := '+ ' + AKind.Stjahr
+  else if Trim(AKind.Begjahr) <> '' then
+    Result.Spalte[4] := '# ' + AKind.Begjahr
+  else
+    Result.Spalte[4] := '';
+  Result.Spalte[5] := AVerbindung;
+end;
+
+class function TAnzeigeViewModel.Kinderzeilen(const AEintraege: TKindEintraege;
+  const APartner: TPersonenPartnerNummern): TKindAnzeigezeilen;
+var
+  I, J: Integer;
+  PrimaerRoman, ZusatzRoman, Verbindung: AnsiString;
+begin
+  SetLength(Result, Length(AEintraege));
+  for I := 0 to High(AEintraege) do
+  begin
+    Verbindung := '';
+    for J := 0 to High(APartner) do
+      if (AEintraege[I].PartnerNummer > 0) and
+         (AEintraege[I].PartnerNummer = APartner[J]) then
+      begin
+        if AEintraege[I].Herkunft = khZusatz then
+        begin
+          RoemischeZahl(J + 1, ZusatzRoman);
+          Verbindung := '   ' + ZusatzRoman;
+        end
+        else
+        begin
+          RoemischeZahl(J + 1, PrimaerRoman);
+          Verbindung := '   ' + PrimaerRoman;
+        end;
+        Break;
+      end;
+    Result[I].Rasterzeile := Kinderzeile(AEintraege[I].Daten, Verbindung);
+    Result[I].Beziehungen := AEintraege[I].Beziehungen;
+    if kbAdoptiert in Result[I].Beziehungen then
+      Result[I].Rasterzeile.Spalte[0] := 'A';
+  end;
+end;
+
 class function TAnzeigeViewModel.GeburtsMarker(const AGebjahr,
   ATaufjahr: AnsiString): AnsiString;
 begin
@@ -113,6 +243,68 @@ class function TAnzeigeViewModel.ElternZeile(ANummer: Integer;
   const AName, AVornamen: AnsiString): AnsiString;
 begin
   Result := Format('%6s', [IntToStr(ANummer)]) + ' ' + AName + ' ' + AVornamen;
+end;
+
+class function TAnzeigeViewModel.PersonenElternAnzeige(
+  const AEltern: TPersonenElternDaten): TPersonenElternAnzeige;
+begin
+  Result.NeutraleEltern := TElternModel.SindNeutraleEltern(AEltern);
+  Result.VaterNummer := 0;
+  Result.VaterText := '';
+  if AEltern.Vater.Gefunden then
+  begin
+    Result.VaterNummer := AEltern.Vater.Nummer;
+    Result.VaterText := ElternZeile(AEltern.Vater.Nummer,
+      AEltern.Vater.Name, AEltern.Vater.Vornamen);
+  end;
+  Result.MutterNummer := 0;
+  Result.MutterText := '';
+  if AEltern.Mutter.Gefunden then
+  begin
+    Result.MutterNummer := AEltern.Mutter.Nummer;
+    Result.MutterText := ElternZeile(AEltern.Mutter.Nummer,
+      AEltern.Mutter.Name, AEltern.Mutter.Vornamen);
+  end;
+
+  Result.AdoptivvaterSichtbar := AEltern.AdoptivvaterNummer > 0;
+  Result.AdoptivvaterSprungnummer := 0;
+  Result.AdoptivvaterText := '';
+  Result.AdoptivvaterHinweis := '';
+  if Result.AdoptivvaterSichtbar then
+  begin
+    if AEltern.Adoptivvater.Gefunden then
+    begin
+      Result.AdoptivvaterSprungnummer := AEltern.Adoptivvater.Nummer;
+      Result.AdoptivvaterText := 'A: ' + ElternZeile(
+        AEltern.Adoptivvater.Nummer, AEltern.Adoptivvater.Name,
+        AEltern.Adoptivvater.Vornamen);
+    end
+    else
+      Result.AdoptivvaterText := 'A: ' +
+        IntToStr(AEltern.AdoptivvaterNummer) + ' ?';
+    Result.AdoptivvaterHinweis := 'Adoptivvater: ' +
+      Result.AdoptivvaterText;
+  end;
+
+  Result.AdoptivmutterSichtbar := AEltern.AdoptivmutterNummer > 0;
+  Result.AdoptivmutterSprungnummer := 0;
+  Result.AdoptivmutterText := '';
+  Result.AdoptivmutterHinweis := '';
+  if Result.AdoptivmutterSichtbar then
+  begin
+    if AEltern.Adoptivmutter.Gefunden then
+    begin
+      Result.AdoptivmutterSprungnummer := AEltern.Adoptivmutter.Nummer;
+      Result.AdoptivmutterText := 'A: ' + ElternZeile(
+        AEltern.Adoptivmutter.Nummer, AEltern.Adoptivmutter.Name,
+        AEltern.Adoptivmutter.Vornamen);
+    end
+    else
+      Result.AdoptivmutterText := 'A: ' +
+        IntToStr(AEltern.AdoptivmutterNummer) + ' ?';
+    Result.AdoptivmutterHinweis := 'Adoptivmutter: ' +
+      Result.AdoptivmutterText;
+  end;
 end;
 
 class function TAnzeigeViewModel.PersonenAlter(const AGebtag, AGebmonat,

@@ -2,7 +2,80 @@ unit AHNWinModel;
 
 interface
 
+uses Classes, AHNPersonenlisteVertrag;
+
 type
+  TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
+  TPersonenElternfeld = (pefVater, pefMutter);
+  TPersonenAenderung = record
+    Art: TPersonenAenderungArt;
+    PersonNummer: Integer;
+    Elternfeld: TPersonenElternfeld;
+    Wert: Integer;
+    PartnerNummer: Integer;
+    Verbindungsart: string;
+  end;
+  TPersonenAenderungen = array of TPersonenAenderung;
+  TPersonenPlanErzeugen = function(ANeuePersonNummer: Integer):
+    TPersonenAenderungen of object;
+  TPersonenWiederhergestellt = procedure of object;
+  TListenwertEmpfaenger = procedure(const AWert: string) of object;
+  TIDNummernAktion = (inaLoeschen, inaErsetzen, inaErgaenzen);
+  TListenFortschritt = procedure(AWert: Integer) of object;
+  TSicherungsKommentarVorbereiten = procedure of object;
+  TSicherungsKommentarZeilen = function: TStrings of object;
+  TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
+    const AName, AVornamen: string) of object;
+  TBeziehungsPersonDarstellen = function(ANummer: Integer;
+    const AName, AVornamen: string): Integer of object;
+  TGeschwisterRohzeileEmpfaenger = procedure(AZeile, ANummer: Integer;
+    const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+    const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+    const AAktuell: AnsiString) of object;
+  TBeziehungsPersonenModel = class
+  private
+    FPersonen: string;
+  public
+    function MerkePerson(ANummer: Integer): Boolean;
+  end;
+  TPlausibilitaetsGrunddaten = record
+    Name, Vornamen, Geburtsort, Taufort, Sterbeort, Bestattungsort,
+      Geschlecht, Rufname: string;
+  end;
+  TPlausibilitaetszeileEmpfaenger = function(ANummer: Integer;
+    const AText: string): Integer of object;
+  TPlausibilitaetsModel = class
+  public
+    class procedure PruefeGrunddaten(ANummer: Integer;
+      const ADaten: TPlausibilitaetsGrunddaten; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
+  end;
+
+  TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
+  TFamilienAuswahlModel = class
+  private
+    FArt: TFamilienVerknuepfung;
+    FBezug: Integer;
+  public
+    procedure Leeren;
+    property Art: TFamilienVerknuepfung read FArt write FArt;
+    property Bezug: Integer read FBezug write FBezug;
+  end;
+
+  TElternAbfrage = function(ANummer: Integer;
+    out AVater, AMutter: Integer): Boolean of object;
+  TFamilienVerknuepfungModel = class
+  public
+    class procedure PruefeAuswahl(AArt: TFamilienVerknuepfung;
+      ABezug, ANummer: Integer); static;
+    class function Elternfeld(AArt: TFamilienVerknuepfung;
+      const AGeschlecht: string): string; static;
+    class function WaehleElternfeld(AArt: TFamilienVerknuepfung;
+      ABezug, ANummer, AVater, AMutter: Integer;
+      const AElternfeld: string): string; static;
+    class function FuehrtZuKreis(AElternteil, AKind: Integer;
+      AElternAbfrage: TElternAbfrage): Boolean; static;
+  end;
   TAHNPersonenDatum = (apdGeburt, apdTaufe, apdTod, apdBeerdigung);
   TAHNEheDatum = (aedKirchlich, aedStandesamt, aedTrennung);
   TPersonenWochentagAbfrage =
@@ -13,6 +86,145 @@ type
     procedure(const AVornamen: string; AEntwurfAktiv: Boolean) of object;
   TPersonenEintragVornamenVerlassen =
     procedure(const AVornamen: string) of object;
+
+  TElternPersonDaten = record
+    Gefunden: Boolean;
+    Nummer: Integer;
+    Name, Vornamen, Geschlecht: string;
+  end;
+
+  TPersonenElternDaten = record
+    Vater, Mutter, Adoptivvater, Adoptivmutter: TElternPersonDaten;
+    AdoptivvaterNummer, AdoptivmutterNummer: Integer;
+  end;
+
+  TElternModel = class
+  private
+    FDaten: TPersonenElternDaten;
+  public
+    procedure SetzeDaten(const ADaten: TPersonenElternDaten);
+    function NeutraleEltern: Boolean;
+    class function SindNeutraleEltern(
+      const ADaten: TPersonenElternDaten): Boolean; static;
+  end;
+
+  TPersonenElternAnzeige = record
+    NeutraleEltern: Boolean;
+    VaterText, MutterText, AdoptivvaterText, AdoptivmutterText: string;
+    AdoptivvaterHinweis, AdoptivmutterHinweis: string;
+    VaterNummer, MutterNummer, AdoptivvaterSprungnummer,
+      AdoptivmutterSprungnummer: Integer;
+    AdoptivvaterSichtbar, AdoptivmutterSichtbar: Boolean;
+  end;
+
+  TPersonenKindRasterzeile = record
+    Nummer: Integer;
+    Spalte: array[0..5] of string;
+  end;
+
+  TPersonenKindDaten = record
+    Nummer, Vater, Mutter: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, Stjahr, Begjahr: string;
+  end;
+  TPersonenKinder = array of TPersonenKindDaten;
+  TPersonenPartnerNummern = array of Integer;
+
+  TKindHerkunft = (khPrimaer, khZusatz, khAdoptiv);
+  TKindEintrag = record
+    Daten: TPersonenKindDaten;
+    Beziehungen: TKindBeziehungen;
+    Herkunft: TKindHerkunft;
+    PartnerNummer: Integer;
+  end;
+  TKindEintraege = array of TKindEintrag;
+
+  TKindSammlung = class
+  private
+    FEintraege: TKindEintraege;
+    FZusatzKinder, FHatAdoptiv: Boolean;
+    function Finde(ANummer: Integer): Integer;
+    procedure Anhaengen(const AKind: TPersonenKindDaten;
+      ABeziehungen: TKindBeziehungen; AHerkunft: TKindHerkunft;
+      APartnerNummer: Integer);
+  public
+    procedure FuegePrimaerHinzu(const AKind: TPersonenKindDaten;
+      const AGeschlecht: string);
+    procedure FuegeZusatzHinzu(const AKind: TPersonenKindDaten;
+      APerson: Integer);
+    procedure FuegeAdoptivHinzu(const AKind: TPersonenKindDaten);
+    function Eintraege: TKindEintraege;
+    property ZusatzKinder: Boolean read FZusatzKinder;
+    property HatAdoptiv: Boolean read FHatAdoptiv;
+  end;
+
+  TPersonenVerbindung = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr: string;
+    Sttag, Stmonat, Stjahr, Begtag, Begmonat, Begjahr: string;
+    Verbindungsart, Trennungsjahr, Heiratsjahr: string;
+  end;
+  TPersonenVerbindungen = array of TPersonenVerbindung;
+
+  TErgebniszeilenArt = (ezaBeziehung, ezaPlausibilitaet);
+  TErgebniszeile = record
+    Art: TErgebniszeilenArt;
+    Nummer: Integer;
+    Name, Vornamen, Meldung: string;
+  end;
+
+  TErgebnislistenModel = class
+  private
+    FZeilen: array of TErgebniszeile;
+  public
+    procedure Leeren;
+    function FuegeBeziehungHinzu(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+    function FuegePlausibilitaetHinzu(ANummer: Integer;
+      const AMeldung: string): Integer;
+    function Zeile(AIndex: Integer): TErgebniszeile;
+  end;
+
+  TFamilienMenueEingabe = record
+    DatensatzAktiv, PersonenEntwurfAktiv, NeutraleEltern: Boolean;
+    KindSprungziel, KindAdoptiert, VerbindungsSprungziel: Boolean;
+    PersonNummer, VaterNummer, MutterNummer: Integer;
+    Geschlecht: string;
+  end;
+
+  TFamilienMenueZustand = record
+    NeuAllgemein, NeuVater, NeuMutter, NeuKind, NeuPartner,
+      NeuGeschwister, Verbinden, VerbindenVater, VerbindenMutter,
+      VerbindenKind, VerbindenPartner, VaterEntfernen, MutterEntfernen,
+      KindEntfernen, PartnerEntfernen: Boolean;
+  end;
+
+  TFamilienMenueArt = (fmVater, fmMutter, fmKindBiologisch, fmPartner);
+  TFamilienMenueAktion = record
+    Bezug, Ziel: Integer;
+    Art: TFamilienMenueArt;
+    Trennen: Boolean;
+    Praefix, Name: string;
+  end;
+  TFamilienMenueAktionen = array of TFamilienMenueAktion;
+
+  TFamilienAktionenModel = class
+  private
+    FAktionen: TFamilienMenueAktionen;
+    procedure FuegeHinzu(ABezug, AZiel: Integer; AArt: TFamilienMenueArt;
+      const APraefix, AName: string; ATrennen: Boolean);
+  public
+    procedure Leeren;
+    procedure Paar(ABezug, AZiel: Integer; AArt: TFamilienMenueArt;
+      const APraefix, AName: string);
+    function Anzahl: Integer;
+    function Aktion(AIndex: Integer): TFamilienMenueAktion;
+  end;
+
+  TFamilienMenueModel = class
+  public
+    class function Berechne(const AEingabe: TFamilienMenueEingabe):
+      TFamilienMenueZustand; static;
+  end;
 
   TOrtEingabeModel = class
   private
@@ -38,6 +250,338 @@ type
 implementation
 
 uses SysUtils, DateUtils;
+
+function TBeziehungsPersonenModel.MerkePerson(ANummer: Integer): Boolean;
+begin
+  { Das Original sucht auch Teilnummern innerhalb der bisherigen Liste. }
+  Result := Pos(IntToStr(ANummer), FPersonen) = 0;
+  if Result then
+    FPersonen := FPersonen + IntToStr(ANummer) + '*';
+end;
+
+class procedure TPlausibilitaetsModel.PruefeGrunddaten(ANummer: Integer;
+  const ADaten: TPlausibilitaetsGrunddaten; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if Pos('/', ADaten.Name) > 0 then
+    AAnzahl := AZeile(ANummer, '/ in Name');
+  if Pos(',', ADaten.Name) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Name');
+  if Pos('/', ADaten.Vornamen) > 0 then
+    AAnzahl := AZeile(ANummer, '/ in Vorname');
+  if Pos(',', ADaten.Vornamen) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Vorname');
+  if Pos(',', ADaten.Geburtsort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Geburtsort');
+  if Pos(',', ADaten.Taufort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Taufort');
+  if Pos(',', ADaten.Sterbeort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Sterbeort');
+  if Pos(',', ADaten.Bestattungsort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Bestattungsort');
+  if Pos(UpperCase(ADaten.Geschlecht), 'MWX') = 0 then
+    AAnzahl := AZeile(ANummer, 'Geschlecht fehlend oder falsch');
+  if (Trim(ADaten.Rufname) <> '') and
+     (Pos(Trim(ADaten.Rufname), ADaten.Vornamen) = 0) then
+    AAnzahl := AZeile(ANummer, 'Rufname nicht in Vornamen enthalten');
+end;
+
+procedure TFamilienAuswahlModel.Leeren;
+begin
+  FArt := fvKeine;
+  FBezug := 0;
+end;
+
+class function TFamilienVerknuepfungModel.FuehrtZuKreis(AElternteil,
+  AKind: Integer; AElternAbfrage: TElternAbfrage): Boolean;
+var
+  Offen, Besucht: TList;
+  Aktuell, Vater, Mutter: Integer;
+begin
+  Result := False;
+  Offen := TList.Create;
+  Besucht := TList.Create;
+  try
+    Offen.Add(Pointer(AElternteil));
+    while Offen.Count > 0 do
+    begin
+      Aktuell := Integer(Offen[Offen.Count - 1]);
+      Offen.Delete(Offen.Count - 1);
+      if Aktuell = AKind then
+      begin
+        Result := True;
+        Exit;
+      end;
+      if (Aktuell <= 0) or (Besucht.IndexOf(Pointer(Aktuell)) >= 0) then Continue;
+      Besucht.Add(Pointer(Aktuell));
+      if AElternAbfrage(Aktuell, Vater, Mutter) then
+      begin
+        if Vater > 0 then Offen.Add(Pointer(Vater));
+        if Mutter > 0 then Offen.Add(Pointer(Mutter));
+      end;
+    end;
+  finally
+    Besucht.Free;
+    Offen.Free;
+  end;
+end;
+
+class procedure TFamilienVerknuepfungModel.PruefeAuswahl(
+  AArt: TFamilienVerknuepfung; ABezug, ANummer: Integer);
+begin
+  if (AArt = fvKeine) or (ABezug <= 0) or (ANummer <= 0) or
+     (ABezug = ANummer) then
+    raise Exception.Create('Bitte eine andere vorhandene Person auswaehlen.');
+end;
+
+class function TFamilienVerknuepfungModel.Elternfeld(
+  AArt: TFamilienVerknuepfung; const AGeschlecht: string): string;
+var
+  Geschlecht: string;
+begin
+  Geschlecht := UpperCase(Trim(AGeschlecht));
+  if AArt = fvVater then Result := 'Vater'
+  else if AArt = fvMutter then Result := 'Mutter'
+  else if Geschlecht = 'M' then Result := 'Vater'
+  else if Geschlecht = 'W' then Result := 'Mutter'
+  else Result := '';
+  if (AArt = fvKind) and (Geschlecht <> 'M') and (Geschlecht <> 'W') and
+     (Geschlecht <> 'D') then
+    raise Exception.Create('Fuer die Beziehung Kind muss das Geschlecht der Bezugsperson bekannt sein.');
+end;
+
+class function TFamilienVerknuepfungModel.WaehleElternfeld(
+  AArt: TFamilienVerknuepfung; ABezug, ANummer, AVater, AMutter: Integer;
+  const AElternfeld: string): string;
+var
+  Belegt, Anderer, Ziel: Integer;
+begin
+  Result := AElternfeld;
+  if (AArt = fvKind) and (Result = '') then
+  begin
+    if (AMutter = ABezug) or (AVater = ABezug) then
+      raise Exception.Create('Diese Person ist bereits als Bezugsperson eingetragen.');
+    if AMutter <= 0 then Result := 'Mutter' else Result := 'Vater';
+  end;
+  if Result = 'Vater' then
+  begin
+    Belegt := AVater;
+    Anderer := AMutter;
+  end
+  else
+  begin
+    Belegt := AMutter;
+    Anderer := AVater;
+  end;
+  if Belegt > 0 then
+    raise Exception.Create('Die Elternstelle ist bereits belegt und wird nicht ueberschrieben.');
+  if AArt = fvKind then Ziel := ABezug else Ziel := ANummer;
+  if Anderer = Ziel then
+    raise Exception.Create('Diese Person ist bereits als anderer Elternteil eingetragen.');
+end;
+
+function TKindSammlung.Finde(ANummer: Integer): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  if ANummer <= 0 then Exit;
+  for I := 0 to High(FEintraege) do
+    if FEintraege[I].Daten.Nummer = ANummer then
+    begin
+      Result := I;
+      Exit;
+    end;
+end;
+
+procedure TKindSammlung.Anhaengen(const AKind: TPersonenKindDaten;
+  ABeziehungen: TKindBeziehungen; AHerkunft: TKindHerkunft;
+  APartnerNummer: Integer);
+var
+  I: Integer;
+begin
+  I := Length(FEintraege);
+  if (I = 1) and (FEintraege[0].Daten.Nummer <= 0) then
+    I := 0
+  else
+    SetLength(FEintraege, I + 1);
+  FEintraege[I].Daten := AKind;
+  FEintraege[I].Beziehungen := ABeziehungen;
+  FEintraege[I].Herkunft := AHerkunft;
+  FEintraege[I].PartnerNummer := APartnerNummer;
+end;
+
+procedure TKindSammlung.FuegePrimaerHinzu(const AKind: TPersonenKindDaten;
+  const AGeschlecht: string);
+var
+  Partner: Integer;
+begin
+  Partner := 0;
+  if AGeschlecht = 'M' then Partner := AKind.Mutter
+  else if AGeschlecht = 'W' then Partner := AKind.Vater;
+  Anhaengen(AKind, [kbBiologisch], khPrimaer, Partner);
+end;
+
+procedure TKindSammlung.FuegeZusatzHinzu(const AKind: TPersonenKindDaten;
+  APerson: Integer);
+var
+  Partner: Integer;
+begin
+  if Finde(AKind.Nummer) >= 0 then Exit;
+  if AKind.Mutter = APerson then Partner := AKind.Vater
+  else Partner := AKind.Mutter;
+  Anhaengen(AKind, [kbBiologisch], khZusatz, Partner);
+  FZusatzKinder := True;
+end;
+
+procedure TKindSammlung.FuegeAdoptivHinzu(const AKind: TPersonenKindDaten);
+var
+  I: Integer;
+begin
+  I := Finde(AKind.Nummer);
+  if I < 0 then
+    Anhaengen(AKind, [kbAdoptiert], khAdoptiv, 0)
+  else
+    FEintraege[I].Beziehungen := FEintraege[I].Beziehungen + [kbAdoptiert];
+  FHatAdoptiv := True;
+end;
+
+function TKindSammlung.Eintraege: TKindEintraege;
+begin
+  Result := Copy(FEintraege, 0, Length(FEintraege));
+end;
+
+procedure TElternModel.SetzeDaten(const ADaten: TPersonenElternDaten);
+begin
+  FDaten := ADaten;
+end;
+
+function TElternModel.NeutraleEltern: Boolean;
+begin
+  Result := SindNeutraleEltern(FDaten);
+end;
+
+class function TElternModel.SindNeutraleEltern(
+  const ADaten: TPersonenElternDaten): Boolean;
+begin
+  Result :=
+    (ADaten.Vater.Gefunden and
+      (UpperCase(Trim(ADaten.Vater.Geschlecht)) = 'D')) or
+    (ADaten.Mutter.Gefunden and
+      (UpperCase(Trim(ADaten.Mutter.Geschlecht)) = 'D'));
+end;
+
+class function TFamilienMenueModel.Berechne(
+  const AEingabe: TFamilienMenueEingabe): TFamilienMenueZustand;
+var
+  HatPerson, VaterFrei, MutterFrei, KindMoeglich: Boolean;
+  Geschlecht: string;
+begin
+  HatPerson := AEingabe.DatensatzAktiv and
+    (AEingabe.PersonNummer > 0) and not AEingabe.PersonenEntwurfAktiv;
+  VaterFrei := HatPerson and (AEingabe.VaterNummer <= 0);
+  MutterFrei := HatPerson and (AEingabe.MutterNummer <= 0);
+  Geschlecht := UpperCase(Trim(AEingabe.Geschlecht));
+  KindMoeglich := (Geschlecht = 'M') or (Geschlecht = 'W') or
+    (Geschlecht = 'D');
+
+  Result.NeuAllgemein := not AEingabe.PersonenEntwurfAktiv;
+  Result.NeuVater := HatPerson and VaterFrei;
+  Result.NeuMutter := HatPerson and MutterFrei;
+  Result.NeuKind := HatPerson and KindMoeglich;
+  Result.NeuPartner := HatPerson;
+  Result.NeuGeschwister := HatPerson and (not VaterFrei or not MutterFrei);
+  Result.Verbinden := HatPerson;
+  Result.VerbindenVater := Result.NeuVater;
+  Result.VerbindenMutter := Result.NeuMutter;
+  Result.VerbindenKind := Result.NeuKind;
+  Result.VerbindenPartner := HatPerson;
+  Result.VaterEntfernen := HatPerson and not VaterFrei;
+  Result.MutterEntfernen := HatPerson and not MutterFrei;
+  Result.KindEntfernen := HatPerson and AEingabe.KindSprungziel and
+    not AEingabe.KindAdoptiert;
+  Result.PartnerEntfernen := HatPerson and AEingabe.VerbindungsSprungziel;
+end;
+
+procedure TFamilienAktionenModel.Leeren;
+begin
+  SetLength(FAktionen, 0);
+end;
+
+procedure TFamilienAktionenModel.FuegeHinzu(ABezug, AZiel: Integer;
+  AArt: TFamilienMenueArt; const APraefix, AName: string;
+  ATrennen: Boolean);
+var
+  I, AnzahlAktionen: Integer;
+begin
+  if AZiel <= 0 then
+    Exit;
+  for I := 0 to High(FAktionen) do
+    if (FAktionen[I].Ziel = AZiel) and (FAktionen[I].Art = AArt) and
+       (FAktionen[I].Trennen = ATrennen) then
+      Exit;
+  AnzahlAktionen := Length(FAktionen);
+  SetLength(FAktionen, AnzahlAktionen + 1);
+  FAktionen[AnzahlAktionen].Bezug := ABezug;
+  FAktionen[AnzahlAktionen].Ziel := AZiel;
+  FAktionen[AnzahlAktionen].Art := AArt;
+  FAktionen[AnzahlAktionen].Trennen := ATrennen;
+  FAktionen[AnzahlAktionen].Praefix := APraefix;
+  FAktionen[AnzahlAktionen].Name := AName;
+end;
+
+procedure TFamilienAktionenModel.Paar(ABezug, AZiel: Integer;
+  AArt: TFamilienMenueArt; const APraefix, AName: string);
+begin
+  FuegeHinzu(ABezug, AZiel, AArt, APraefix, AName, True);
+  FuegeHinzu(ABezug, AZiel, AArt, APraefix, AName, False);
+end;
+
+function TFamilienAktionenModel.Anzahl: Integer;
+begin
+  Result := Length(FAktionen);
+end;
+
+function TFamilienAktionenModel.Aktion(
+  AIndex: Integer): TFamilienMenueAktion;
+begin
+  if (AIndex < 0) or (AIndex >= Length(FAktionen)) then
+    raise ERangeError.Create('Familienmenue-Aktion ausserhalb der Liste');
+  Result := FAktionen[AIndex];
+end;
+
+procedure TErgebnislistenModel.Leeren;
+begin
+  SetLength(FZeilen, 0);
+end;
+
+function TErgebnislistenModel.FuegeBeziehungHinzu(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+begin
+  Result := Length(FZeilen);
+  SetLength(FZeilen, Result + 1);
+  FZeilen[Result].Art := ezaBeziehung;
+  FZeilen[Result].Nummer := ANummer;
+  FZeilen[Result].Name := AName;
+  FZeilen[Result].Vornamen := AVornamen;
+end;
+
+function TErgebnislistenModel.FuegePlausibilitaetHinzu(ANummer: Integer;
+  const AMeldung: string): Integer;
+begin
+  Result := Length(FZeilen);
+  SetLength(FZeilen, Result + 1);
+  FZeilen[Result].Art := ezaPlausibilitaet;
+  FZeilen[Result].Nummer := ANummer;
+  FZeilen[Result].Meldung := AMeldung;
+end;
+
+function TErgebnislistenModel.Zeile(AIndex: Integer): TErgebniszeile;
+begin
+  if (AIndex < 0) or (AIndex >= Length(FZeilen)) then
+    raise ERangeError.Create('Ergebniszeile ausserhalb der Liste');
+  Result := FZeilen[AIndex];
+end;
 
 procedure TOrtEingabeModel.Merken(AQuelle: TObject; const AWert: string;
   APerson, APartner: Integer);

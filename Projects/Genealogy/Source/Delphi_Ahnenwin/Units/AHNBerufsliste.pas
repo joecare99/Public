@@ -38,7 +38,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNBerufUmbenennen;
+  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNBerufUmbenennen, AHNHelpers;
 
 {$R ..\Forms\Berufsliste.DFM}
 
@@ -122,7 +122,7 @@ begin
     zeile := 0;
     while not DataModule2.tblPersonen.Eof do
     begin
-      Form1.ucase(DataModule2.tblPersonenBeruf.AsString, oben);
+      oben := UmlautObercase(DataModule2.tblPersonenBeruf.AsString);
       gefunden := Pos(oben, beruf) > 0;
       if chkGenau.Checked then
         gefunden := beruf = DataModule2.tblPersonenBeruf.AsString;

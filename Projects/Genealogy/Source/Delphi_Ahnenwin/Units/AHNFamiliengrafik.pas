@@ -708,7 +708,7 @@ begin
     end;
     //005C9B3E-005C9CC4: Grid 2 (Form1 [374]) - identische Pruefung.
     spaltenIndex := 0;
-    while Form1.BearbeitenFrame.KinderSprungdaten.Nummer(spaltenIndex, kindNummer) do
+    while Form1.KinderZustand.Sprungdaten.Nummer(spaltenIndex, kindNummer) do
     begin
       if RightStr(Form1.BearbeitenFrame.grdKinder.Cells[4, spaltenIndex], 4) > sterbeText then
         sterbeText := RightStr(Form1.BearbeitenFrame.grdKinder.Cells[4, spaltenIndex], 4); //005C9BBE
@@ -785,7 +785,7 @@ begin
       //005CA102-005CA1D4: Ehepartner aus Grid 2 - jedes Paar mit
       //leerer Spalte 5 bekommt eine eigene Fgr-Zeile (flag = 1).
       spaltenIndex := 0;
-      while Form1.BearbeitenFrame.KinderSprungdaten.Nummer(spaltenIndex, kindNummer) do
+      while Form1.KinderZustand.Sprungdaten.Nummer(spaltenIndex, kindNummer) do
       begin
         if Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, spaltenIndex]) = '' then
         begin
@@ -867,9 +867,9 @@ begin
         //bekommen eine weitere Fgr-Zeile (flag = 0).
         ACanvas.Pen.Color := $FF0000;                      //005CAD67
         jahrAchse := 0;
-        while Form1.BearbeitenFrame.KinderSprungdaten.Nummer(jahrAchse, kindNummer) do
+        while Form1.KinderZustand.Sprungdaten.Nummer(jahrAchse, kindNummer) do
         begin
-          Form1.roem(spaltenIndex + 1, ausgabeText);                       //005CAE09
+          RoemischeZahl(spaltenIndex + 1, ausgabeText);                     //005CAE09
           if Trim(Form1.BearbeitenFrame.grdKinder.Cells[5, jahrAchse]) = ausgabeText then
           begin
             y := y + Round(gNumWert113 * gNumWert11); //005CADE1

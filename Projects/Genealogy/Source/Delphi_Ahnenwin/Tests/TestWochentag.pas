@@ -1,11 +1,10 @@
 unit TestWochentag;
 
-{ Regressionstest fuer die Wochentags-Berechnung des Hauptformulars
+{ Regressionstest fuer die Wochentags-Berechnung des Modells
   (sub_005D7C50). Der fachliche Kern wird vor der Auslagerung an
   AHNHelpers.WochentagName festgehalten: deutsches Datum "Tag.Monat.Jahr",
   StrToDate und die Abbildung DayOfWeek 1..7 auf 'So'..'Sa'; ein nicht
-  lesbares Datum ergibt ''. Die sieben wrappers wt33..wt39 bleiben im Host
-  und besitzen weiterhin Lesezugriff und Label-Sichtbarkeit.
+  lesbares Datum ergibt ''. Die Frames aktualisieren ihre eigenen Labels.
 
   Das Datumsformat wird im Test ausdruecklich auf das deutsche Format
   gestellt, damit die Erwartungen unabhaengig von der Systemlocale gelten. }

@@ -11,6 +11,8 @@ type
     procedure TestZahl6Klein;
     procedure TestZahl6Null;
     procedure TestZahl6Lang;
+    procedure TestRoemischeZahl;
+    procedure TestAhnenSoundex;
     procedure TestGedcomDatumMonat;
     procedure TestGedcomDatumLeererMonat;
     procedure TestGedcomDatumUnbekannterMonat;
@@ -33,6 +35,40 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestAhnenSoundex;
+var
+  Wert: AnsiString;
+begin
+  AhnenSoundex('', Wert);
+  CheckEquals('', string(Wert));
+  AhnenSoundex('Miller', Wert);
+  CheckEquals('M476', string(Wert));
+  AhnenSoundex('Schmidt', Wert);
+  CheckEquals('S275', string(Wert));
+  AhnenSoundex('AAAA', Wert);
+  CheckEquals('A000', string(Wert));
+end;
+
+procedure THelperTests.TestRoemischeZahl;
+var
+  Text: AnsiString;
+begin
+  RoemischeZahl(0, Text);
+  CheckEquals(' ', string(Text));
+  RoemischeZahl(4, Text);
+  CheckEquals('IV', string(Text));
+  RoemischeZahl(39, Text);
+  CheckEquals('XXXIX', string(Text));
+  RoemischeZahl(49, Text);
+  CheckEquals('IL', string(Text));
+  RoemischeZahl(60, Text);
+  CheckEquals('LX', string(Text));
+  RoemischeZahl(61, Text);
+  CheckEquals('LX', string(Text));
+  RoemischeZahl(-1, Text);
+  CheckEquals('LX', string(Text));
+end;
 
 procedure THelperTests.TestZahl6Klein;
 begin

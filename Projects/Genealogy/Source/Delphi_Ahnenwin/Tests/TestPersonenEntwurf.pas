@@ -3,7 +3,7 @@ unit TestPersonenEntwurf;
 interface
 
 uses
-  SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM;
+  SysUtils, TestFramework, DB, DBClient, AHNPersonenEntwurfVM, AHNWinModel;
 
 implementation
 

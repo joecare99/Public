@@ -9,7 +9,7 @@ unit AHNPersonenEntwurfVM;
 interface
 
 uses
-  SysUtils, Classes, DB, DBClient;
+  SysUtils, Classes, DB, DBClient, AHNWinModel;
 
 type
   TNeuePersonBeziehung = (
@@ -40,18 +40,6 @@ type
     function PersonenEntwurfBestaetigen(
       AAuftrag: TNeuePersonAuftrag): Integer;
   end;
-
-  TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
-  TPersonenElternfeld = (pefVater, pefMutter);
-  TPersonenAenderung = record
-    Art: TPersonenAenderungArt;
-    PersonNummer: Integer;
-    Elternfeld: TPersonenElternfeld;
-    Wert: Integer;
-    PartnerNummer: Integer;
-    Verbindungsart: string;
-  end;
-  TPersonenAenderungen = array of TPersonenAenderung;
 
   { Unveraenderlicher Snapshot des zu bestaetigenden Entwurfs. Die Felder
     werden nach ihrem originalen Table1-Feldnamen adressiert. }

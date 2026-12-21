@@ -105,6 +105,10 @@ type
     procedure SetzeStandesamtlichenWochentag(const AWochentag: string);
     procedure SetzeTrennungswochentag(const AWochentag: string);
     procedure AktualisiereWochentag(ADatum: TAHNEheDatum);
+    procedure AktualisiereWochentage;
+    procedure AktualisierePartnerSpaltenbreiten;
+    procedure InitialisierePartnerRaster(AZeilenhoehe: Integer;
+      AFaktor: Double);
     { Die vier statischen Verbindungs-Eintraege brauchen ein Parent-Fenster;
       der Host ruft das nach dem Einbetten des Frames in TabSheet4. }
     procedure SetzeVerbindungsEintraege;
@@ -246,6 +250,32 @@ begin
     aedStandesamt: SetzeStandesamtlichenWochentag(Text);
     aedTrennung: SetzeTrennungswochentag(Text);
   end;
+end;
+
+procedure TEheFrame.AktualisiereWochentage;
+begin
+  AktualisiereWochentag(aedKirchlich);
+  AktualisiereWochentag(aedStandesamt);
+  AktualisiereWochentag(aedTrennung);
+end;
+
+procedure TEheFrame.AktualisierePartnerSpaltenbreiten;
+begin
+  grdPartner.ColWidths[0] := Round(grdPartner.Width * 1.3 / 10);
+  grdPartner.ColWidths[1] := Round(grdPartner.Width * 4.5 / 10);
+  grdPartner.ColWidths[2] := Round(grdPartner.Width * 1.2 / 10);
+  grdPartner.ColWidths[3] := Round(grdPartner.Width * 1.2 / 10);
+  grdPartner.ColWidths[4] := Round(grdPartner.Width * 1.5 / 10);
+end;
+
+procedure TEheFrame.InitialisierePartnerRaster(AZeilenhoehe: Integer;
+  AFaktor: Double);
+var
+  I: Integer;
+begin
+  grdPartner.DefaultRowHeight := AZeilenhoehe;
+  for I := 0 to grdPartner.ColCount - 1 do
+    grdPartner.ColWidths[I] := Round(grdPartner.ColWidths[I] * AFaktor);
 end;
 
 procedure TEheFrame.SetzeZeilen(const AZeilen: TEheZeilen);

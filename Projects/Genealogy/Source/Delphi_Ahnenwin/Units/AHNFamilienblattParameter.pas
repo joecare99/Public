@@ -65,7 +65,7 @@ var
 
 implementation
 
-uses AHNVirtuelleFelder;
+uses AHNVirtuelleFelder, AHNHelpers;
 
 {$R ..\Forms\FamilienblattParameter.DFM}
 
@@ -340,19 +340,19 @@ begin
   s := '';
   if chkDatensatzNr.Checked then
   begin
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, t);
+    t := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
     s := AIn + t + ' ' + DataModule2.tblPersonen2Vornamen.AsString +
       ' (DS ' + IntToStr(DataModule2.tblPersonen2Nummer.AsInteger) + ')';
   end
   else if Pos('                oo ', AIn) > 0 then
   begin
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, t);
+    t := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
     s := AIn + #13#10 + '                    ' + t + ' ' +
       DataModule2.tblPersonen2Vornamen.AsString;
   end
   else
   begin
-    Form1.ucase(DataModule2.tblPersonen2Name.AsString, t);
+    t := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
     s := AIn + t + ' ' + DataModule2.tblPersonen2Vornamen.AsString;
   end;
   if chkIDs.Checked then
@@ -439,7 +439,7 @@ begin
   { 005406CD: Kopfzeilen-Name; bei CheckBox9 mit DS-Nummer
     (CatN 6 Argumente), sonst kurz (CatN 3 Argumente). }
   t := '';
-  Form1.ucase(DataModule2.tblPersonen2Name.AsString, t);      { 005406DF: Name (610) }
+  t := UmlautObercase(DataModule2.tblPersonen2Name.AsString);      { 005406DF: Name (610) }
   if chkDatensatzNr.Checked then                     { 005406D5 }
     gUntertitel := t + ' ' + DataModule2.tblPersonen2Vornamen.AsString +
       ' (DS ' + IntToStr(DataModule2.tblPersonen2Nummer.AsInteger) + ')'
@@ -1120,7 +1120,7 @@ begin
             DataModule2.tblPersonen7.FindKey(             { 00543197..1AB }
               [DataModule2.tblEhen4Epnum.AsInteger]);
             DataModule2.tblAusgabeZeilen.Append;               { 005431B8 }
-            Form1.ucase(DataModule2.tblPersonen7Name.AsString, s2); { 005431DE..EB }
+            s2 := UmlautObercase(DataModule2.tblPersonen7Name.AsString); { 005431DE..EB }
             DataModule2.tblAusgabeZeilenZeile.AsString := '   [' + t + s2 + ' ' +
               DataModule2.tblPersonen7Vornamen.AsString + ']';  { 005431BD..24: CatN6 }
             DataModule2.tblAusgabeZeilen.Post;                 { 00543247 }
@@ -1130,7 +1130,7 @@ begin
         { 00543283: Loop-Join -> Kind(er)-Block }
 
         { 00543289: Ober-Gate Kind(er)-Block: nur bei gefuellter Grid-Zelle (1,0) }
-        if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(0, nrKind) then
+        if Form1.KinderZustand.Sprungdaten.Nummer(0, nrKind) then
         begin
           DataModule2.tblAusgabeZeilen.Append;                      { 005432C9 }
           DataModule2.tblAusgabeZeilenZeile.AsString := ' ';        { 005432CE..EB }
@@ -1144,7 +1144,7 @@ begin
             { 00543349: kidFlg := 0 }
             kidFlg := 0;                                   { 0054334C }
             { 0054334C: Grid-Zahl als Table3-Schluessel }
-            if not Form1.BearbeitenFrame.KinderSprungdaten.Nummer(row, nrKind) or
+            if not Form1.KinderZustand.Sprungdaten.Nummer(row, nrKind) or
               not DataModule2.tblPersonen2.FindKey([nrKind]) then
               Continue;
             if (geschH='M') and
@@ -1242,7 +1242,7 @@ begin
                     DataModule2.tblPersonen2.FindKey(              { 005439E5..A5 }
                       [DataModule2.tblPersonen2Vater.AsInteger]);
                     t := '';
-                    Form1.ucase(DataModule2.tblPersonen2Name.AsString, t);
+                    t := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
                     { 00543A08: '                   <'+ucase(Name)+' '+Vornamen (CatN4) }
                     s2 := '                   <' + t + ' ' +
                       Trim(DataModule2.tblPersonen2Vornamen.AsString);
@@ -1260,7 +1260,7 @@ begin
                     DataModule2.tblPersonen2.FindKey(              { 00543B32..50 }
                       [DataModule2.tblPersonen2Mutter.AsInteger]);
                     t := '';
-                    Form1.ucase(DataModule2.tblPersonen2Name.AsString, t);
+                    t := UmlautObercase(DataModule2.tblPersonen2Name.AsString);
                     s2 := s2 + t + ' ' +
                       Trim(DataModule2.tblPersonen2Vornamen.AsString); { 00543B55..C0 }
                     if Trim(DataModule2.tblPersonen2Beruf.AsString)<>'' then
@@ -1330,7 +1330,7 @@ begin
 
         { 00543FF3: Nicht-Ehelichen-Abschnitt: nur bei gefuellter Grid2-Zelle (1,0).
           Die restlichen Zeilen laufen aus dem married-loop heraus weiter. }
-        if Form1.BearbeitenFrame.KinderSprungdaten.Nummer(0, nrKind) then
+        if Form1.KinderZustand.Sprungdaten.Nummer(0, nrKind) then
         begin
           { 0054403E: 1. RowCount-Check: RowCount<=0 -> Sprung 4413B }
           if Form1.BearbeitenFrame.grdKinder.RowCount>0 then        { 00544045: jl 4413B; signed-Test }
@@ -1364,7 +1364,7 @@ begin
               if TrimRight(Form1.BearbeitenFrame.grdKinder.Cells[5,row])<>'' then
                 Continue;
               { 0054419B: Table3-Eintrag des Kinds: sonst ueberspringen (je 44752) }
-              if not Form1.BearbeitenFrame.KinderSprungdaten.Nummer(row, nrKind) or
+              if not Form1.KinderZustand.Sprungdaten.Nummer(row, nrKind) or
                 not DataModule2.tblPersonen2.FindKey([nrKind]) then
                 Continue;                                    { 005441DC..441DE }
               n := n+1;                                      { 005441E4: Kind-Zaehler [ebp-30] }

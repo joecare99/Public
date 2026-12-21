@@ -48,7 +48,7 @@ begin
     addr3 := False;
     for i := 0 to lines.Count - 1 do
     begin
-      if Pos('ucase(DataModule2.tblPersonenName.AsString, nameText)', lines[i]) > 0 then
+      if Pos('nameText := UmlautObercase(DataModule2.tblPersonenName.AsString)', lines[i]) > 0 then
         ucaseAzwei := True;
       if Pos('DataModule2.tblPersonenVornamen.AsString + '' '' + zusatzText + ''</B><HR>''', lines[i]) > 0 then
         doppeltesLeerzeichen := True;

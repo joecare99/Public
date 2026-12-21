@@ -13,7 +13,8 @@ unit TestAnzeige;
 interface
 
 uses
-  TestFramework, SysUtils, AHNAnzeigeVM, AHNPersonenlisteVertrag;
+  TestFramework, SysUtils, AHNAnzeigeVM, AHNPersonenlisteVertrag,
+  AHNWinModel, AHNEheSignale;
 
 type
   TAnzeigeViewModelTests = class(TTestCase)
@@ -29,6 +30,11 @@ type
     procedure TestVerbindungenDrei;
     procedure TestVerbindungsKennungStandard;
     procedure TestVerbindungsKennungEhes;
+    procedure TestVerbindungszeilen;
+    procedure TestKinderzeile;
+    procedure TestKindSammlungUndAnzeige;
+    procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
+    procedure TestPlausibilitaetsGrunddaten;
     procedure TestGeburtsMarkerGeburt;
     procedure TestGeburtsMarkerTaufe;
     procedure TestGeburtsMarkerLeer;
@@ -37,6 +43,9 @@ type
     procedure TestTodesMarkerLeer;
     procedure TestElternZeile;
     procedure TestElternZeileGrosseNummer;
+    procedure TestPersonenElternAnzeige;
+    procedure TestPersonenElternAnzeigeAdoptionFehlt;
+    procedure TestElternModelNeutralstatus;
     procedure TestPersonenAlterGenau;
     procedure TestPersonenAlterAusTaufe;
     procedure TestPersonenAlterLeer;
@@ -44,6 +53,236 @@ type
   end;
 
 implementation
+
+type
+  TBeziehungsZeilenTest = class
+    Nummern: string;
+    Anzahl: Integer;
+    function Hinzufuegen(ANummer: Integer;
+      const AName, AVornamen: string): Integer;
+  end;
+  TPlausibilitaetsTest = class
+    Meldungen: string;
+    Anzahl: Integer;
+    function Melden(ANummer: Integer; const AText: string): Integer;
+  end;
+
+function TPlausibilitaetsTest.Melden(ANummer: Integer; const AText: string): Integer;
+begin
+  Inc(Anzahl);
+  Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
+  Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestPlausibilitaetsGrunddaten;
+var
+  Daten: TPlausibilitaetsGrunddaten;
+  Ergebnis: TPlausibilitaetsTest;
+  Anzahl: Integer;
+begin
+  Ergebnis := TPlausibilitaetsTest.Create;
+  try
+    Daten.Name := 'A/B,C';
+    Daten.Vornamen := 'Max';
+    Daten.Geburtsort := 'A,B';
+    Daten.Taufort := '';
+    Daten.Sterbeort := '';
+    Daten.Bestattungsort := '';
+    Daten.Geschlecht := 'd';
+    Daten.Rufname := 'Anna';
+    Anzahl := 0;
+    TPlausibilitaetsModel.PruefeGrunddaten(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(5, Anzahl);
+    CheckEquals('42:/ in Name;42:, in Name;42:, in Geburtsort;' +
+      '42:Geschlecht fehlend oder falsch;42:Rufname nicht in Vornamen enthalten;',
+      Ergebnis.Meldungen);
+    Daten.Name := 'Muster';
+    Daten.Geburtsort := '';
+    Daten.Geschlecht := '';
+    Daten.Rufname := ' ';
+    Anzahl := 10;
+    Ergebnis.Meldungen := '';
+    TPlausibilitaetsModel.PruefeGrunddaten(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(6, Anzahl);
+    CheckEquals('42:Geschlecht fehlend oder falsch;', Ergebnis.Meldungen);
+    Daten.Geschlecht := 'm';
+    Anzahl := 10;
+    Ergebnis.Meldungen := '';
+    TPlausibilitaetsModel.PruefeGrunddaten(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(10, Anzahl);
+    CheckEquals('', Ergebnis.Meldungen);
+  finally
+    Ergebnis.Free;
+  end;
+end;
+
+function TBeziehungsZeilenTest.Hinzufuegen(ANummer: Integer;
+  const AName, AVornamen: string): Integer;
+begin
+  Inc(Anzahl);
+  Nummern := Nummern + IntToStr(ANummer) + ':' + AName + ' ' + AVornamen + ';';
+  Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestBeziehungslisteBehaeltHistorischeDeduplizierung;
+var
+  Zeilen: TBeziehungsZeilenTest;
+  Liste: TBeziehungsListeViewModel;
+begin
+  Zeilen := TBeziehungsZeilenTest.Create;
+  Liste := TBeziehungsListeViewModel.Create(Zeilen.Hinzufuegen);
+  try
+    Liste.EmpfangePerson(123, 'A', 'B');
+    Liste.EmpfangePerson(123, 'Andere', 'Person');
+    Liste.EmpfangePerson(23, 'Historischer', 'Teilstring');
+    Liste.EmpfangePerson(124, 'C', 'D');
+    CheckEquals(2, Liste.Anzahl);
+    CheckEquals('123:A B;124:C D;', Zeilen.Nummern);
+  finally
+    Liste.Free;
+    Zeilen.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestKindSammlungUndAnzeige;
+var
+  Sammlung: TKindSammlung;
+  Kind: TPersonenKindDaten;
+  Eintraege: TKindEintraege;
+  Partner: TPersonenPartnerNummern;
+  Zeilen: TKindAnzeigezeilen;
+begin
+  Sammlung := TKindSammlung.Create;
+  try
+    CheckEquals(0, Length(Sammlung.Eintraege));
+    Kind.Nummer := 10;
+    Kind.Mutter := 20;
+    Kind.Vater := 30;
+    Kind.Name := 'Eins';
+    Sammlung.FuegePrimaerHinzu(Kind, 'M');
+    Sammlung.FuegeZusatzHinzu(Kind, 30);
+    Check(not Sammlung.ZusatzKinder);
+    Kind.Nummer := 11;
+    Kind.Name := 'Zwei';
+    Kind.Mutter := 30;
+    Kind.Vater := 40;
+    Sammlung.FuegeZusatzHinzu(Kind, 30);
+    Sammlung.FuegeAdoptivHinzu(Kind);
+    Kind.Nummer := 12;
+    Kind.Name := 'Drei';
+    Sammlung.FuegeAdoptivHinzu(Kind);
+    Eintraege := Sammlung.Eintraege;
+    CheckEquals(3, Length(Eintraege));
+    Check(Sammlung.ZusatzKinder);
+    Check(Sammlung.HatAdoptiv);
+    Check(kbBiologisch in Eintraege[0].Beziehungen);
+    Check(not (kbAdoptiert in Eintraege[0].Beziehungen));
+    Check(kbBiologisch in Eintraege[1].Beziehungen);
+    Check(kbAdoptiert in Eintraege[1].Beziehungen);
+    Check(not (kbBiologisch in Eintraege[2].Beziehungen));
+    SetLength(Partner, 2);
+    Partner[0] := 40;
+    Partner[1] := 20;
+    Zeilen := TAnzeigeViewModel.Kinderzeilen(Eintraege, Partner);
+    CheckEquals('   II', Zeilen[0].Rasterzeile.Spalte[5]);
+    CheckEquals('   I', Zeilen[1].Rasterzeile.Spalte[5]);
+    CheckEquals('A', Zeilen[1].Rasterzeile.Spalte[0]);
+    CheckEquals('A', Zeilen[2].Rasterzeile.Spalte[0]);
+    CheckEquals('', Zeilen[2].Rasterzeile.Spalte[5]);
+  finally
+    Sammlung.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestElternModelNeutralstatus;
+var
+  Eltern: TPersonenElternDaten;
+  Model: TElternModel;
+begin
+  Model := TElternModel.Create;
+  try
+    Check(not Model.NeutraleEltern);
+    Eltern.Vater.Gefunden := True;
+    Eltern.Vater.Geschlecht := ' d ';
+    Eltern.Mutter.Gefunden := False;
+    Model.SetzeDaten(Eltern);
+    Check(Model.NeutraleEltern);
+    Eltern.Vater.Gefunden := False;
+    Eltern.Mutter.Geschlecht := 'd';
+    Model.SetzeDaten(Eltern);
+    Check(not Model.NeutraleEltern);
+    Eltern.Mutter.Gefunden := True;
+    Model.SetzeDaten(Eltern);
+    Check(Model.NeutraleEltern);
+    Eltern.Mutter.Geschlecht := 'W';
+    Model.SetzeDaten(Eltern);
+    Check(not Model.NeutraleEltern);
+  finally
+    Model.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestKinderzeile;
+var
+  Kind: TPersonenKindDaten;
+  Zeile: TPersonenKindRasterzeile;
+begin
+  Kind.Nummer := 12;
+  Kind.Name := 'Muster';
+  Kind.Vornamen := 'Anna';
+  Kind.Gebjahr := '1900';
+  Kind.Taufjahr := '1901';
+  Kind.Stjahr := '1980';
+  Kind.Begjahr := '1981';
+  Zeile := TAnzeigeViewModel.Kinderzeile(Kind, '   II');
+  CheckEquals('    12', Zeile.Spalte[1]);
+  CheckEquals('Muster Anna', Zeile.Spalte[2]);
+  CheckEquals('* 1900', Zeile.Spalte[3]);
+  CheckEquals('+ 1980', Zeile.Spalte[4]);
+  CheckEquals('   II', Zeile.Spalte[5]);
+  Kind.Gebjahr := '';
+  Kind.Stjahr := '';
+  Zeile := TAnzeigeViewModel.Kinderzeile(Kind, '');
+  CheckEquals('~ 1901', Zeile.Spalte[3]);
+  CheckEquals('# 1981', Zeile.Spalte[4]);
+  CheckEquals('', Zeile.Spalte[5]);
+end;
+
+procedure TAnzeigeViewModelTests.TestVerbindungszeilen;
+var
+  Daten: TPersonenVerbindungen;
+  Zeilen: TEheZeilen;
+begin
+  SetLength(Daten, 3);
+  Daten[0].Nummer := 42;
+  Daten[0].Name := 'Muster';
+  Daten[0].Vornamen := 'Anna';
+  Daten[0].Taufjahr := '1900';
+  Daten[0].Stjahr := '1980';
+  Daten[0].Verbindungsart := 'Ehes';
+  Daten[0].Trennungsjahr := '1940';
+  Daten[0].Heiratsjahr := '1920';
+  Daten[1].Nummer := 0;
+  Daten[1].Name := 'Nicht anzeigen';
+  Daten[1].Heiratsjahr := '1910';
+  Daten[2].Nummer := 17;
+  Daten[2].Gebjahr := '1905';
+  Daten[2].Begjahr := '1990';
+  Zeilen := TAnzeigeViewModel.Verbindungszeilen(Daten);
+  CheckEquals(3, Length(Zeilen));
+  CheckEquals('    42', Zeilen[0].Spalte[1]);
+  CheckEquals('Muster Anna', Zeilen[0].Spalte[2]);
+  CheckEquals('~ 1900', Zeilen[0].Spalte[3]);
+  CheckEquals('1980+ ', Zeilen[0].Spalte[4]);
+  CheckEquals('ooS1940K1920', Zeilen[0].Spalte[5]);
+  CheckEquals('', Zeilen[1].Spalte[2]);
+  CheckEquals('o-o 1910', Zeilen[1].Spalte[5]);
+  CheckEquals('* 1905', Zeilen[2].Spalte[3]);
+  CheckEquals('# 1990', Zeilen[2].Spalte[4]);
+  SetLength(Daten, 0);
+  Zeilen := TAnzeigeViewModel.Verbindungszeilen(Daten);
+  CheckEquals(0, Length(Zeilen));
+end;
 
 procedure TAnzeigeViewModelTests.TestSprungdatenUmordnenUndLeeren;
 var
@@ -181,6 +420,83 @@ begin
   CheckEquals('1234567 Mustermann Hans',
     TAnzeigeViewModel.ElternZeile(1234567, 'Mustermann', 'Hans'),
     'Nummern ueber fuenf Stellen bleiben unverkuerzt');
+end;
+
+procedure TAnzeigeViewModelTests.TestPersonenElternAnzeige;
+var
+  Eltern: TPersonenElternDaten;
+  Anzeige: TPersonenElternAnzeige;
+begin
+  Eltern.Vater.Gefunden := True;
+  Eltern.Vater.Nummer := 12;
+  Eltern.Vater.Name := 'Beispiel';
+  Eltern.Vater.Vornamen := 'Alex';
+  Eltern.Vater.Geschlecht := 'D';
+  Eltern.Mutter.Gefunden := True;
+  Eltern.Mutter.Nummer := 34;
+  Eltern.Mutter.Name := 'Muster';
+  Eltern.Mutter.Vornamen := 'Sam';
+  Eltern.Mutter.Geschlecht := 'W';
+  Eltern.Adoptivvater.Gefunden := False;
+  Eltern.Adoptivvater.Nummer := 0;
+  Eltern.Adoptivvater.Name := '';
+  Eltern.Adoptivvater.Vornamen := '';
+  Eltern.Adoptivvater.Geschlecht := '';
+  Eltern.Adoptivmutter.Gefunden := False;
+  Eltern.Adoptivmutter.Nummer := 0;
+  Eltern.Adoptivmutter.Name := '';
+  Eltern.Adoptivmutter.Vornamen := '';
+  Eltern.Adoptivmutter.Geschlecht := '';
+  Eltern.AdoptivvaterNummer := 0;
+  Eltern.AdoptivmutterNummer := 0;
+
+  Anzeige := TAnzeigeViewModel.PersonenElternAnzeige(Eltern);
+
+  Check(Anzeige.NeutraleEltern);
+  CheckEquals('    12 Beispiel Alex', Anzeige.VaterText);
+  CheckEquals('    34 Muster Sam', Anzeige.MutterText);
+  CheckEquals(12, Anzeige.VaterNummer);
+  CheckEquals(34, Anzeige.MutterNummer);
+  Check(not Anzeige.AdoptivvaterSichtbar);
+  Check(not Anzeige.AdoptivmutterSichtbar);
+end;
+
+procedure TAnzeigeViewModelTests.TestPersonenElternAnzeigeAdoptionFehlt;
+var
+  Eltern: TPersonenElternDaten;
+  Anzeige: TPersonenElternAnzeige;
+begin
+  Eltern.Vater.Gefunden := False;
+  Eltern.Vater.Nummer := 0;
+  Eltern.Vater.Name := '';
+  Eltern.Vater.Vornamen := '';
+  Eltern.Vater.Geschlecht := '';
+  Eltern.Mutter.Gefunden := False;
+  Eltern.Mutter.Nummer := 0;
+  Eltern.Mutter.Name := '';
+  Eltern.Mutter.Vornamen := '';
+  Eltern.Mutter.Geschlecht := '';
+  Eltern.Adoptivvater.Gefunden := False;
+  Eltern.Adoptivvater.Nummer := 0;
+  Eltern.Adoptivvater.Name := '';
+  Eltern.Adoptivvater.Vornamen := '';
+  Eltern.Adoptivvater.Geschlecht := '';
+  Eltern.Adoptivmutter.Gefunden := False;
+  Eltern.Adoptivmutter.Nummer := 0;
+  Eltern.Adoptivmutter.Name := '';
+  Eltern.Adoptivmutter.Vornamen := '';
+  Eltern.Adoptivmutter.Geschlecht := '';
+  Eltern.AdoptivvaterNummer := 900;
+  Eltern.AdoptivmutterNummer := 0;
+
+  Anzeige := TAnzeigeViewModel.PersonenElternAnzeige(Eltern);
+
+  Check(Anzeige.AdoptivvaterSichtbar);
+  CheckEquals('A: 900 ?', Anzeige.AdoptivvaterText);
+  CheckEquals('Adoptivvater: A: 900 ?', Anzeige.AdoptivvaterHinweis);
+  CheckEquals(0, Anzeige.AdoptivvaterSprungnummer);
+  CheckEquals('', Anzeige.VaterText);
+  Check(not Anzeige.NeutraleEltern);
 end;
 
 procedure TAnzeigeViewModelTests.TestPersonenAlterGenau;

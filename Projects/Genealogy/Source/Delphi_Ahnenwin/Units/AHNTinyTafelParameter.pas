@@ -62,7 +62,7 @@ implementation
 
 uses
   AHNHauptfenster, AHNDatenmodul, AHNDruckvorschau, AHNGlobals,
-  AHNTinyTafelVorschau;
+  AHNTinyTafelVorschau, AHNHelpers;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -244,8 +244,8 @@ begin
                   //= sdx + ' ' + sMax + ':' + sMin + '  ' + ucase +
                   //'\' + textA + '/' + textB (sMax haelt das MINIMUM,
                   //sMin das MAXIMUM - vertauschte Namen wie in Unit20).
-                  Form1.sdx(aktuellerName, textPuffer1);              //0054E83D -> [ebp-0B0]
-                  Form1.ucase(aktuellerName, textPuffer2);            //0054E86D -> [ebp-0B4]
+                  AhnenSoundex(aktuellerName, textPuffer1);              //0054E83D -> [ebp-0B0]
+                  textPuffer2 := UmlautObercase(aktuellerName);            //0054E86D -> [ebp-0B4]
                   zeilenText := textPuffer1 + ' ' + sMax + ':' + sMin + '  ' +
                           textPuffer2 + '\' + textA + '/' + textB; //0054E88E (@LStrCatN)
                   DataModule2.tblAusgabeZeilen.Append;         //0054E81B

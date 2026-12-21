@@ -23,6 +23,8 @@ type
     procedure TestFeldExitVertragZumLegacyDispatcher;
     procedure TestVerbindungsartExitNormalisiertImDatenmodul;
     procedure TestWochentagsabfrageImFrame;
+    procedure TestPartnerSpaltenbreitenImFrame;
+    procedure TestPartnerRasterInitialisierungImFrame;
     procedure TestPartnerAuswahlAmBdeDatensatz;
     procedure TestBearbeitenSpeichernUndVerwerfen;
   end;
@@ -211,6 +213,58 @@ begin
   frame.AktualisiereWochentag(aedTrennung);
   CheckEquals(DataModule2.EheWochentag(aedTrennung),
     frame.lblWochentagTrennung.Caption);
+  frame.AktualisiereWochentage;
+  CheckEquals(DataModule2.EheWochentag(aedKirchlich),
+    frame.lblWochentagKirchlich.Caption);
+  CheckEquals(DataModule2.EheWochentag(aedStandesamt),
+    frame.lblWochentagStandesamt.Caption);
+  CheckEquals(DataModule2.EheWochentag(aedTrennung),
+    frame.lblWochentagTrennung.Caption);
+end;
+
+procedure TEheHostTests.TestPartnerSpaltenbreitenImFrame;
+var
+  Frame: TEheFrame;
+  Breite: Integer;
+begin
+  Frame := Form1.EheFrame;
+  Breite := Frame.grdPartner.Width;
+  try
+    Frame.grdPartner.Width := 200;
+    Frame.AktualisierePartnerSpaltenbreiten;
+    CheckEquals(26, Frame.grdPartner.ColWidths[0]);
+    CheckEquals(90, Frame.grdPartner.ColWidths[1]);
+    CheckEquals(24, Frame.grdPartner.ColWidths[2]);
+    CheckEquals(24, Frame.grdPartner.ColWidths[3]);
+    CheckEquals(30, Frame.grdPartner.ColWidths[4]);
+  finally
+    Frame.grdPartner.Width := Breite;
+    Frame.AktualisierePartnerSpaltenbreiten;
+  end;
+end;
+
+procedure TEheHostTests.TestPartnerRasterInitialisierungImFrame;
+var
+  Frame: TEheFrame;
+  Breiten: array[0..4] of Integer;
+  Zeilenhoehe, I: Integer;
+begin
+  Frame := Form1.EheFrame;
+  Zeilenhoehe := Frame.grdPartner.DefaultRowHeight;
+  for I := 0 to 4 do
+    Breiten[I] := Frame.grdPartner.ColWidths[I];
+  try
+    for I := 0 to 4 do
+      Frame.grdPartner.ColWidths[I] := 20;
+    Frame.InitialisierePartnerRaster(17, 1.5);
+    CheckEquals(17, Frame.grdPartner.DefaultRowHeight);
+    for I := 0 to 4 do
+      CheckEquals(30, Frame.grdPartner.ColWidths[I]);
+  finally
+    Frame.grdPartner.DefaultRowHeight := Zeilenhoehe;
+    for I := 0 to 4 do
+      Frame.grdPartner.ColWidths[I] := Breiten[I];
+  end;
 end;
 
 procedure TEheHostTests.TestPartnerAuswahlAmBdeDatensatz;

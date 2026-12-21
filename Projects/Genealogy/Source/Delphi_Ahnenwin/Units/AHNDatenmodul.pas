@@ -15,7 +15,7 @@ interface
 uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
-  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel;
+  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML;
 
 type
   TOrtPauseAbfrage = function: Boolean of object;
@@ -66,6 +66,9 @@ type
     FSpitzbasisTable9Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
+    procedure LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,
+      AElternteil: Integer; const AArt: string; var AZeile: Integer;
+      AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
     procedure OrtTimerTick(Sender: TObject);
     procedure SchliesseOrtScan;
     procedure MerkeSpitzbasisTabellenzustand(ATabelle: TTable;
@@ -862,6 +865,68 @@ type
     function EheWochentag(ADatum: TAHNEheDatum): string;
     function MerkePersonenAnzeige(out AHoesteNummer: Integer): Integer;
     procedure LesePersonenAnzeigeKopf(out AKopf: TPersonenAnzeigeKopf);
+    procedure LesePersonenEltern(out AEltern: TPersonenElternDaten);
+    procedure LesePersonenVerbindungen(out AVerbindungen: TPersonenVerbindungen);
+    procedure LeseWeitereKinder(out AKinder: TPersonenKinder);
+    procedure LeseAdoptivkinder(out AKinder: TPersonenKinder);
+    procedure LeseBiologischeKinder(AJahresfilter: Integer;
+      out AKinder: TPersonenKinder; out APartner: TPersonenPartnerNummern;
+      out AGeschlecht: string; out AAnzahl: Integer;
+      out AFilterAngewendet: Boolean);
+    procedure SpeichereKinderreihenfolge(
+      ASprungdaten: TPersonenSprungdaten; AZeilen: Integer);
+    procedure SpeichereVerbindungsreihenfolge(
+      ASprungdaten: TPersonenSprungdaten; AZeilen: Integer);
+    function SpeicherePersonensatz(out AIndexfehler: Integer): Boolean;
+    procedure SchreibePersonenEntwurf(ANummer: Integer; AWerte: TStrings);
+    procedure SchreibePersonenBeziehungsplan(ANeueNummer: Integer;
+      const APlan: TPersonenAenderungen);
+    function ErmittleFreiePersonennummer(ANaechste, AHoechste: Integer): Integer;
+    procedure EntferneReserviertePersonennummer(ANummer: Integer);
+    function BestaetigePersonenEntwurf(AktuellePersonNummer: Integer;
+      AWerte: TStrings; AErzeugePlan: TPersonenPlanErzeugen;
+      AWiederhergestellt: TPersonenWiederhergestellt): Integer;
+    procedure BereiteListenaktualisierungVor;
+    procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
+    function BereiteIDAktualisierungVor: Integer;
+    procedure AktualisiereIDs(Aktion: TIDNummernAktion;
+      AFortschritt: TListenFortschritt);
+    procedure StellePersonNachIDAktualisierungWieder(ANummer: Integer);
+    procedure LadeAdoptiveltern(APerson: Integer;
+      AZeitfilter, AAuswahlBehalten: Boolean);
+    procedure BereitePersonentabelleVor;
+    procedure OeffnePersonentabelle;
+    procedure InitialisierePersonentabelle(var ANaechsteNummer: Integer);
+    procedure OeffneWeitereStarttabellen;
+    procedure OeffneStartNamensliste;
+    procedure LeseStartNamensliste(AName: TListenwertEmpfaenger);
+    procedure OeffneStartOrteUndQuellen;
+    procedure LeseStartQuellenliste(AQuelle: TListenwertEmpfaenger);
+    procedure OeffneStartHofnamen;
+    function BereiteNichtverknuepfteBeziehungenVor: Integer;
+    procedure PositionierePersonenFuerBeziehungssuche;
+    procedure SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+      APerson: TBeziehungsPersonEmpfaenger);
+    procedure StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+    procedure LeseGeschwister(APerson, AVater, AMutter: Integer;
+      AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
+    procedure StellePersonNachGeschwistersucheWieder(ANummer: Integer);
+    function LesePlausibilitaetsGrunddaten: TPlausibilitaetsGrunddaten;
+    procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
+    procedure SchreibeSicherungsPersonen(var ADatei: TextFile;
+      var ALaufnummer: Integer; AFortschritt: TListenFortschritt;
+      AVorbereiten: TSicherungsKommentarVorbereiten;
+      AKommentar: TSicherungsKommentarZeilen);
+    procedure LeseSicherungsDatei(var ADatei: TextFile;
+      AFortschritt: TListenFortschritt);
+    function BereiteNamenstageVor: Integer;
+    function LeseNamenstag(ANummer: Integer): TNamenstag;
+    procedure TrenneFamilienbeziehung(ABezug, AZiel: Integer;
+      AArt: TFamilienMenueArt);
+    procedure VerknuepfeFamilienperson(AVerknuepfung: TFamilienVerknuepfung;
+      ABezug, ANummer: Integer);
+    procedure SetzeTabellenDatenbank(const AName: AnsiString);
     procedure BeginnePersonenLadevorgang;
     procedure BeendePersonenLadevorgang;
     function PersonenLadevorgangAktiv: Boolean;
@@ -874,7 +939,7 @@ var
 
 implementation
 
-uses AHNGlobals, AHNVirtuelleFelder;
+uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -1064,6 +1129,1980 @@ begin
   gIntWert120 := AHoesteNummer;
   tblPersonen.First;
   tblPersonen.FindKey([Result]);
+end;
+
+procedure TDataModule2.SetzeTabellenDatenbank(const AName: AnsiString);
+begin
+  { Die Import-Quelltabelle behaelt ihren dynamisch gesetzten Datenbanknamen. }
+  tblPersonen.DatabaseName := AName;
+  tblOrtAbkuerzungen.DatabaseName := AName;
+  tblPersonen2.DatabaseName := AName;
+  tblNummernReserve.DatabaseName := AName;
+  tblEhen.DatabaseName := AName;
+  tblPersonen3.DatabaseName := AName;
+  tblPersonen4.DatabaseName := AName;
+  tblPersonen5.DatabaseName := AName;
+  tblPersonen6.DatabaseName := AName;
+  tblEhen2.DatabaseName := AName;
+  tblNamenstage.DatabaseName := AName;
+  tblNachnamen.DatabaseName := AName;
+  tblOrte.DatabaseName := AName;
+  tblAusgabeZeilen.DatabaseName := AName;
+  tblEhen3.DatabaseName := AName;
+  tblWeiterePersonen.DatabaseName := AName;
+  tblPersonen7.DatabaseName := AName;
+  tblEhen4.DatabaseName := AName;
+  tblFokoAbkuerzungen.DatabaseName := AName;
+  tblFokoMitglieder.DatabaseName := AName;
+  tblFokoHofdaten.DatabaseName := AName;
+  tblNummernZusaetze.DatabaseName := AName;
+  tblVorfahren.DatabaseName := AName;
+  tblGedcomHeader.DatabaseName := AName;
+  tblGedcomRepos.DatabaseName := AName;
+  tblAlphabetListe.DatabaseName := AName;
+  tblGedcomNg2h1.DatabaseName := AName;
+  tblGedcomQuellen.DatabaseName := AName;
+  tblGedcomNg2h2.DatabaseName := AName;
+  tblAdoptionen.DatabaseName := AName;
+  tblPaare.DatabaseName := AName;
+  tblGedcomEreignisse.DatabaseName := AName;
+  tblOrteFoko.DatabaseName := AName;
+  tblBerufe.DatabaseName := AName;
+  tblLfbh.DatabaseName := AName;
+  tblHofnamen.DatabaseName := AName;
+  tblGedcomQuellenTitel.DatabaseName := AName;
+end;
+
+type
+  TBDEElternAbfrage = class
+  private
+    FPersonen: TTable;
+  public
+    constructor Create(APersonen: TTable);
+    function Lese(ANummer: Integer; out AVater, AMutter: Integer): Boolean;
+  end;
+
+constructor TBDEElternAbfrage.Create(APersonen: TTable);
+begin
+  inherited Create;
+  FPersonen := APersonen;
+end;
+
+function TBDEElternAbfrage.Lese(ANummer: Integer;
+  out AVater, AMutter: Integer): Boolean;
+begin
+  Result := FPersonen.FindKey([ANummer]);
+  if Result then
+  begin
+    AVater := FPersonen.FieldByName('Vater').AsInteger;
+    AMutter := FPersonen.FieldByName('Mutter').AsInteger;
+  end;
+end;
+
+procedure TDataModule2.VerknuepfeFamilienperson(
+  AVerknuepfung: TFamilienVerknuepfung; ABezug, ANummer: Integer);
+var
+  Personen, Ehen: TTable;
+  Datenbank: TDatabase;
+  Geschlecht, Feld: string;
+  Bezug: Integer;
+  ElternAbfrage: TBDEElternAbfrage;
+begin
+  Bezug := ABezug;
+  TFamilienVerknuepfungModel.PruefeAuswahl(AVerknuepfung, Bezug, ANummer);
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  ElternAbfrage := nil;
+  Datenbank := nil;
+  try
+    Personen.DatabaseName := tblPersonen.DatabaseName;
+    Personen.TableName := tblPersonen.TableName;
+    Personen.Open;
+    if not Personen.FindKey([Bezug]) then
+      raise Exception.Create('Die Bezugsperson wurde nicht gefunden.');
+    Geschlecht := UpperCase(Trim(Personen.FieldByName('Geschlecht').AsString));
+    Feld := TFamilienVerknuepfungModel.Elternfeld(AVerknuepfung, Geschlecht);
+    if not Personen.FindKey([ANummer]) then
+      raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+    if AVerknuepfung in [fvVater, fvMutter, fvKind] then
+    begin
+      ElternAbfrage := TBDEElternAbfrage.Create(Personen);
+      if ((AVerknuepfung = fvKind) and
+          TFamilienVerknuepfungModel.FuehrtZuKreis(Bezug, ANummer, ElternAbfrage.Lese)) or
+         ((AVerknuepfung <> fvKind) and
+          TFamilienVerknuepfungModel.FuehrtZuKreis(ANummer, Bezug, ElternAbfrage.Lese)) then
+        raise Exception.Create('Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.');
+      if not Personen.FindKey([ANummer]) then
+        raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+      if AVerknuepfung <> fvKind then
+      begin
+        if (Personen.FieldByName('Vater').AsInteger = Bezug) or
+           (Personen.FieldByName('Mutter').AsInteger = Bezug) then
+          raise Exception.Create('Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.');
+        Personen.FindKey([Bezug]);
+      end;
+      Personen.Edit;
+      try
+        Feld := TFamilienVerknuepfungModel.WaehleElternfeld(
+          AVerknuepfung, Bezug, ANummer,
+          Personen.FieldByName('Vater').AsInteger,
+          Personen.FieldByName('Mutter').AsInteger, Feld);
+        if AVerknuepfung = fvKind then
+          Personen.FieldByName(Feld).AsInteger := Bezug
+        else
+          Personen.FieldByName(Feld).AsInteger := ANummer;
+        Personen.Post;
+      except
+        if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+        raise;
+      end;
+    end
+    else if AVerknuepfung = fvPartner then
+    begin
+      Ehen.DatabaseName := tblPersonen.DatabaseName;
+      Ehen.TableName := tblEhen.TableName;
+      Ehen.Open;
+      Ehen.First;
+      while not Ehen.Eof do
+      begin
+        if ((Ehen.FieldByName('Nummer').AsInteger = Bezug) and
+            (Ehen.FieldByName('Epnum').AsInteger = ANummer)) or
+           ((Ehen.FieldByName('Nummer').AsInteger = ANummer) and
+            (Ehen.FieldByName('Epnum').AsInteger = Bezug)) then
+          raise Exception.Create('Die Verbindung besteht bereits.');
+        Ehen.Next;
+      end;
+      Datenbank := Personen.OpenDatabase;
+      if Datenbank.InTransaction then
+        raise Exception.Create('Die Verbindung kann nicht in einer laufenden Transaktion angelegt werden.');
+      Datenbank.TransIsolation := tiDirtyRead;
+      Datenbank.StartTransaction;
+      try
+        Ehen.Append;
+        Ehen.FieldByName('Nummer').AsInteger := Bezug;
+        Ehen.FieldByName('Epnum').AsInteger := ANummer;
+        Ehen.FieldByName('Verbind').AsString := 'Eheschliessung';
+        Ehen.Post;
+        Ehen.Append;
+        Ehen.FieldByName('Nummer').AsInteger := ANummer;
+        Ehen.FieldByName('Epnum').AsInteger := Bezug;
+        Ehen.FieldByName('Verbind').AsString := 'Eheschliessung';
+        Ehen.Post;
+        Datenbank.Commit;
+      except
+        if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+        if Datenbank.InTransaction then Datenbank.Rollback;
+        raise;
+      end;
+    end;
+  finally
+    if Datenbank <> nil then Personen.CloseDatabase(Datenbank);
+    ElternAbfrage.Free;
+    Ehen.Free;
+    Personen.Free;
+  end;
+  tblPersonen.Refresh;
+  tblPersonen.IndexName := '';
+  tblPersonen.FindKey([Bezug]);
+  if tblPersonen4.Active then tblPersonen4.Refresh;
+end;
+
+procedure TDataModule2.TrenneFamilienbeziehung(ABezug, AZiel: Integer;
+  AArt: TFamilienMenueArt);
+var
+  Personen, Ehen: TTable;
+  Datenbank: TDatabase;
+  Kind, Elternteil, Entfernt: Integer;
+  Feld: string;
+begin
+  if (ABezug <= 0) or (AZiel <= 0) or (ABezug = AZiel) or
+     not tblPersonen.Active or
+     not (tblPersonen.State in [dsBrowse, dsEdit]) or
+     (tblPersonenNummer.AsInteger <> ABezug) then
+    raise Exception.Create('Die Familienbeziehung ist nicht mehr aktuell.');
+  if tblPersonen.State = dsEdit then
+    tblPersonen.Post;
+  if tblPersonenNummer.AsInteger <> ABezug then
+    raise Exception.Create('Die Familienbeziehung ist nicht mehr aktuell.');
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  try
+    Personen.DatabaseName := tblPersonen.DatabaseName;
+    Personen.TableName := tblPersonen.TableName;
+    Personen.Open;
+    if not Personen.FindKey([AZiel]) or not Personen.FindKey([ABezug]) then
+      raise Exception.Create('Die Familienperson wurde nicht gefunden.');
+    Datenbank := Personen.OpenDatabase;
+    if Datenbank.InTransaction then
+      raise Exception.Create('Trennen innerhalb einer laufenden Transaktion ist nicht moeglich.');
+    if AArt = fmPartner then
+    begin
+      Ehen.DatabaseName := Personen.DatabaseName;
+      Ehen.TableName := tblEhen.TableName;
+      Ehen.Open;
+    end;
+    Datenbank.TransIsolation := tiDirtyRead;
+    Datenbank.StartTransaction;
+    try
+      if AArt = fmPartner then
+      begin
+        Entfernt := 0;
+        Ehen.First;
+        while not Ehen.Eof do
+          if ((Ehen.FieldByName('Nummer').AsInteger = ABezug) and
+              (Ehen.FieldByName('Epnum').AsInteger = AZiel)) or
+             ((Ehen.FieldByName('Nummer').AsInteger = AZiel) and
+              (Ehen.FieldByName('Epnum').AsInteger = ABezug)) then
+          begin
+            Ehen.Delete;
+            Inc(Entfernt);
+          end
+          else Ehen.Next;
+        if Entfernt = 0 then
+          raise Exception.Create('Die Verbindung besteht nicht mehr.');
+      end
+      else
+      begin
+        if AArt = fmKindBiologisch then
+        begin
+          Kind := AZiel;
+          Elternteil := ABezug;
+          Feld := '';
+        end
+        else
+        begin
+          Kind := ABezug;
+          Elternteil := AZiel;
+          if AArt = fmVater then Feld := 'Vater' else Feld := 'Mutter';
+        end;
+        if not Personen.FindKey([Kind]) then
+          raise Exception.Create('Das Kind wurde nicht gefunden.');
+        if Feld = '' then
+        begin
+          if Personen.FieldByName('Vater').AsInteger = Elternteil then Feld := 'Vater'
+          else if Personen.FieldByName('Mutter').AsInteger = Elternteil then Feld := 'Mutter';
+        end;
+        if (Feld = '') or (Personen.FieldByName(Feld).AsInteger <> Elternteil) then
+          raise Exception.Create('Die Elternbeziehung besteht nicht mehr.');
+        Personen.Edit;
+        Personen.FieldByName(Feld).AsInteger := 0;
+        Personen.Post;
+      end;
+      Datenbank.Commit;
+    except
+      if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
+      if Datenbank.InTransaction then Datenbank.Rollback;
+      raise;
+    end;
+  finally
+    if Datenbank <> nil then Personen.CloseDatabase(Datenbank);
+    Ehen.Free;
+    Personen.Free;
+  end;
+  tblPersonen.Refresh;
+  if tblPersonen4.Active then tblPersonen4.Refresh;
+end;
+
+procedure TDataModule2.SchreibePersonenEntwurf(ANummer: Integer; AWerte: TStrings);
+begin
+    if tblPersonen.State in [dsEdit, dsInsert] then
+      tblPersonen.Post;
+    tblPersonen.Append;
+    tblPersonenNummer.AsInteger := ANummer;
+    tblPersonenVater.AsInteger := StrToIntDef(AWerte.Values['Vater'], 0);
+    tblPersonenMutter.AsInteger := StrToIntDef(AWerte.Values['Mutter'], 0);
+    tblPersonenName.AsString := AWerte.Values['Name'];
+    tblPersonenVornamen.AsString := AWerte.Values['Vornamen'];
+    tblPersonenGeschlecht.AsString := AWerte.Values['Geschlecht'];
+    tblPersonenReligion.AsString := AWerte.Values['Religion'];
+    tblPersonenBeruf.AsString := AWerte.Values['Beruf'];
+    tblPersonenGebtag.AsString := AWerte.Values['Gebtag'];
+    tblPersonenGebmonat.AsString := AWerte.Values['Gebmonat'];
+    tblPersonenGebjahr.AsString := AWerte.Values['Gebjahr'];
+    tblPersonenGebort.AsString := AWerte.Values['Gebort'];
+    tblPersonenTauftag.AsString := AWerte.Values['Tauftag'];
+    tblPersonenTaufmonat.AsString := AWerte.Values['Taufmonat'];
+    tblPersonenTaufjahr.AsString := AWerte.Values['Taufjahr'];
+    tblPersonenTaufort.AsString := AWerte.Values['Taufort'];
+    tblPersonenTaufpat.AsString := AWerte.Values['Taufpat'];
+    tblPersonenLebensort.AsString := AWerte.Values['Lebensort'];
+    tblPersonenSttag.AsString := AWerte.Values['Sttag'];
+    tblPersonenStmonat.AsString := AWerte.Values['Stmonat'];
+    tblPersonenStjahr.AsString := AWerte.Values['Stjahr'];
+    tblPersonenStort.AsString := AWerte.Values['Stort'];
+    tblPersonenTodesurs.AsString := AWerte.Values['Todesurs'];
+    tblPersonenBegtag.AsString := AWerte.Values['Begtag'];
+    tblPersonenBegmonat.AsString := AWerte.Values['Begmonat'];
+    tblPersonenBegjahr.AsString := AWerte.Values['Begjahr'];
+    tblPersonenBegort.AsString := AWerte.Values['Begort'];
+    tblPersonenQuelleg.AsString := AWerte.Values['Quelleg'];
+    tblPersonenQuellet.AsString := AWerte.Values['Quellet'];
+    tblPersonenQuelles.AsString := AWerte.Values['Quelles'];
+    tblPersonenQuelleb.AsString := AWerte.Values['Quelleb'];
+    tblPersonenQuelle.AsString := AWerte.Values['Quelle'];
+    tblPersonenLebt.AsString := AWerte.Values['Lebt'];
+    tblPersonenNamex.AsString := AWerte.Values['Namex'];
+    tblPersonenIDNR.AsString := AWerte.Values['IDNR'];
+    tblPersonenKistat.AsString := AWerte.Values['Kistat'];
+    tblPersonenHausname.AsString := AWerte.Values['Hausname'];
+    tblPersonenRufname.AsString := AWerte.Values['Rufname'];
+    tblPersonenKommentar.AsString := AWerte.Values['Kommentar'];
+    tblPersonen.Post;
+end;
+
+procedure TDataModule2.SchreibePersonenBeziehungsplan(ANeueNummer: Integer;
+  const APlan: TPersonenAenderungen);
+var
+  i: Integer;
+begin
+    for i := 0 to High(APlan) do
+      case APlan[i].Art of
+        paaElternverweis:
+          begin
+            if APlan[i].PersonNummer = ANeueNummer then
+            begin
+              tblPersonen.Edit;
+              if APlan[i].Elternfeld = pefVater then
+                tblPersonenVater.AsInteger := APlan[i].Wert
+              else
+                tblPersonenMutter.AsInteger := APlan[i].Wert;
+              tblPersonen.Post;
+            end
+            else
+            begin
+              if not tblPersonen.FindKey([APlan[i].PersonNummer]) then
+                raise Exception.Create('Person fuer Elternverweis nicht gefunden.');
+              tblPersonen.Edit;
+              if ((APlan[i].Elternfeld = pefVater) and
+                  (tblPersonenVater.AsInteger > 0)) or
+                 ((APlan[i].Elternfeld = pefMutter) and
+                  (tblPersonenMutter.AsInteger > 0)) then
+                raise Exception.Create('Die Elternstelle ist bereits belegt und wird nicht ueberschrieben.');
+              if APlan[i].Elternfeld = pefVater then
+                tblPersonenVater.AsInteger := APlan[i].Wert
+              else
+                tblPersonenMutter.AsInteger := APlan[i].Wert;
+              tblPersonen.Post;
+            end;
+          end;
+        paaPartnerverbindung:
+          begin
+            tblEhen.MasterSource := nil;
+            tblEhen.IndexName := '';
+            tblEhen.Append;
+            tblEhenNummer.AsInteger := APlan[i].PersonNummer;
+            tblEhenEpnum.AsInteger := APlan[i].PartnerNummer;
+            tblEhenVerbind.AsString := APlan[i].Verbindungsart;
+            tblEhen.Post;
+          end;
+      end;
+
+end;
+
+function TDataModule2.BestaetigePersonenEntwurf(AktuellePersonNummer: Integer;
+  AWerte: TStrings; AErzeugePlan: TPersonenPlanErzeugen;
+  AWiederhergestellt: TPersonenWiederhergestellt): Integer;
+var
+  datenbank: TDatabase;
+  ruecksprungNummer: Integer;
+  plan: TPersonenAenderungen;
+  i: Integer;
+  aufrufEigeneTransaktion: Boolean;
+  reservierteNummer: Integer;
+  alterNaechsteZaehler, alterHoechstZaehler: Integer;
+  alterTable5Index: string;
+  alterTable5MasterSource: TDataSource;
+  table1SchonOffen, table3SchonOffen, table4SchonOffen,
+    table5SchonOffen: Boolean;
+begin
+  Result := 0;
+  { Erforderliche BDE-Tabellen eigenstaendig oeffnen. DataModule2 verwaltet
+    weiterhin genau die vorhandenen Tabellen; keine Dataset-Kopie entsteht. }
+  table1SchonOffen := tblPersonen.Active;
+  table3SchonOffen := tblPersonen2.Active;
+  table4SchonOffen := tblNummernReserve.Active;
+  table5SchonOffen := tblEhen.Active;
+  if not table1SchonOffen then tblPersonen.Open;
+  if not table3SchonOffen then tblPersonen2.Open;
+  if not table4SchonOffen then tblNummernReserve.Open;
+  if not table5SchonOffen then tblEhen.Open;
+  alterTable5Index := tblEhen.IndexName;
+  alterTable5MasterSource := tblEhen.MasterSource;
+
+  { Beziehung vor dem ersten BDE-Schreibschritt vollstaendig validieren. }
+  alterNaechsteZaehler := gIntWert16;
+  alterHoechstZaehler := gIntWert120;
+  reservierteNummer := ErmittleFreiePersonennummer(
+    alterNaechsteZaehler, alterHoechstZaehler);
+  plan := AErzeugePlan(reservierteNummer);
+  for i := 0 to High(plan) do
+    if (plan[i].PersonNummer <= 0) or (plan[i].Wert < 0) or
+       (plan[i].PartnerNummer < 0) then
+      raise Exception.Create('Der Personen-Beziehungsplan ist ungueltig.');
+
+  { Bestehende Eingaben der aktuellen Person werden vor dem isolierten
+    Personen/Beziehungs-Commit nach dem bisherigen Hostverhalten gesichert. }
+  if tblPersonen.State in [dsEdit, dsInsert] then
+    tblPersonen.Post;
+  ruecksprungNummer := tblPersonenNummer.AsInteger;
+
+  datenbank := tblPersonen.OpenDatabase;
+  try
+    if (datenbank = nil) or (tblPersonen.Database <> datenbank) or
+       (tblPersonen2.Database <> datenbank) or
+       (tblNummernReserve.Database <> datenbank) or
+       (tblEhen.Database <> datenbank) then
+      raise Exception.Create('Personen- und Beziehungsdaten liegen nicht auf derselben BDE-Datenbank.');
+
+    if datenbank.InTransaction then
+      raise Exception.Create('Personenentwurf kann nicht innerhalb einer bereits laufenden BDE-Transaktion bestaetigt werden.');
+    aufrufEigeneTransaktion := True;
+    datenbank.TransIsolation := tiDirtyRead;
+    datenbank.StartTransaction;
+    try
+    EntferneReserviertePersonennummer(reservierteNummer);
+    if reservierteNummer > gIntWert120 then
+      gIntWert120 := reservierteNummer;
+
+    tblPersonen.IndexName := '';
+    if not tblPersonen.FindKey([AktuellePersonNummer]) then
+      raise Exception.Create('Die Bezugsperson konnte beim Bestaetigen nicht gefunden werden.');
+
+    SchreibePersonenEntwurf(reservierteNummer, AWerte);
+
+    SchreibePersonenBeziehungsplan(reservierteNummer, plan);
+
+    if aufrufEigeneTransaktion then
+      datenbank.Commit;
+    Result := reservierteNummer;
+    gIntWert18 := ruecksprungNummer;
+    gIntWert16 := reservierteNummer + 1;
+    tblEhen.IndexName := 'num';
+    tblEhen.MasterSource := dscPersonen;
+    tblPersonen.IndexName := '';
+    if tblPersonen.FindKey([ruecksprungNummer]) then
+      AWiederhergestellt;
+  except
+    if tblPersonen.State in [dsEdit, dsInsert] then
+      tblPersonen.Cancel;
+    if tblEhen.State in [dsEdit, dsInsert] then
+      tblEhen.Cancel;
+    if aufrufEigeneTransaktion and datenbank.InTransaction then
+      datenbank.Rollback;
+    gIntWert16 := alterNaechsteZaehler;
+    gIntWert120 := alterHoechstZaehler;
+    tblEhen.MasterSource := nil;
+    tblEhen.IndexName := alterTable5Index;
+    tblEhen.MasterSource := alterTable5MasterSource;
+    tblPersonen.IndexName := '';
+    tblPersonen.FindKey([ruecksprungNummer]);
+      raise;
+    end;
+  finally
+    if datenbank <> nil then
+      tblPersonen.CloseDatabase(datenbank);
+    if not table5SchonOffen then tblEhen.Close;
+    if not table4SchonOffen then tblNummernReserve.Close;
+    if not table3SchonOffen then tblPersonen2.Close;
+    if not table1SchonOffen then tblPersonen.Close;
+  end;
+end;
+
+function TDataModule2.ErmittleFreiePersonennummer(ANaechste,
+  AHoechste: Integer): Integer;
+begin
+  tblNummernReserve.Open;
+  tblNummernReserve.IndexName := '';
+  tblNummernReserve.First;
+  while not tblNummernReserve.Eof do
+  begin
+    if tblNummernReserveNum.AsInteger > 0 then Break;
+    tblNummernReserve.Next;
+  end;
+  if not tblNummernReserve.Eof then
+    Result := tblNummernReserveNum.AsInteger
+  else if ANaechste > AHoechste then
+    Result := ANaechste
+  else
+    Result := AHoechste + 1;
+  tblPersonen.IndexName := '';
+  while tblPersonen.FindKey([Result]) do
+    Inc(Result);
+end;
+
+procedure TDataModule2.EntferneReserviertePersonennummer(ANummer: Integer);
+begin
+  tblPersonen.IndexName := '';
+  if tblPersonen.FindKey([ANummer]) then
+    raise Exception.Create('Die reservierte Personen-Nummer ist bereits vergeben.');
+  tblNummernReserve.IndexName := '';
+  tblNummernReserve.First;
+  while not tblNummernReserve.Eof do
+  begin
+    if tblNummernReserveNum.AsInteger = ANummer then
+    begin
+      tblNummernReserve.Delete;
+      Break;
+    end;
+    tblNummernReserve.Next;
+  end;
+end;
+
+function TDataModule2.BereiteNamenstageVor: Integer;
+begin
+  tblNamenstage.Open;
+  tblNamenstage.First;
+  Result := tblNamenstage.RecordCount;
+end;
+
+function TDataModule2.LeseNamenstag(ANummer: Integer): TNamenstag;
+begin
+  tblNamenstage.FindKey([ANummer]);
+  Result.Name := tblNamenstageFELD001.AsString;
+  Result.Tag := tblNamenstageFELD002.AsString;
+  Result.Monat := tblNamenstageFELD003.AsString;
+end;
+
+procedure TDataModule2.LeseSicherungsDatei(var ADatei: TextFile;
+  AFortschritt: TListenFortschritt);
+var
+  laufNummer, i, positionsIndex, alterWert: Integer;
+  zeile, trennzeichen, pufferText, text1, text2: string;
+begin
+  laufNummer := 0;
+  alterWert := 0;
+  zeile := '';
+      // Personensaetze
+      while zeile <> 'mrg' do
+      begin
+        Inc(laufNummer);
+        AFortschritt(laufNummer);
+        ReadLn(ADatei, zeile);
+        if Trim(zeile) = 'mrg' then Break;
+        if laufNummer = 1 then tblPersonen.Edit
+        else tblPersonen.Append;
+
+        tblPersonenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+        if tblPersonenNummer.AsInteger > alterWert + 1 then
+          for i := alterWert + 1 to tblPersonenNummer.AsInteger - 1 do
+          begin
+            tblNummernReserve.Append;
+            tblNummernReserveNum.AsInteger := i;
+            tblNummernReserve.Post;
+          end;
+        alterWert := tblPersonenNummer.AsInteger;
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+
+        if Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1)) <> '' then
+          tblPersonenVater.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        if Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1)) <> '' then
+          tblPersonenMutter.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+
+        tblPersonenName.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenVornamen.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenGeschlecht.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenReligion.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenBeruf.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenGebtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenGebmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenGebjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenGebort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTauftag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTaufmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTaufjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTaufort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTaufpat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenLebensort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenSttag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenStmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenStjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenStort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTodesurs.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenBegtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenBegmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenBegjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenBegort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenQuelleg.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenQuellet.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenQuelles.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenQuelleb.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+
+        if Pos(#$10, zeile) > 0 then
+        begin
+          zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+          text1 := '';
+          text2 := Trim(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+          if (text2 <> '') and (text2[1] = #$10) then
+            Delete(text2, 1, 1);
+          while Pos(#$10, text2) > 0 do
+          begin
+            if Copy(text2, 1, 1) = #$10 then
+              text1 := text1 + #13#10
+            else
+              text1 := text1 + Copy(text2, 1, Pos(#$10, text2) - 1) + #13#10;
+            text2 := Copy(text2, Pos(#$10, text2) + 1, Length(text2));
+          end;
+          tblPersonenKommentar.AsString := text1 + text2;
+        end
+        else
+          tblPersonenKommentar.Clear;
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+
+        tblPersonenLebt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenNamex.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenIDNR.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenKistat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenHausname.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenAdr1.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenAdr2.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenPLZ.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenOrt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenAdrzus.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenIndj.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenIndm.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenIndt.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenAlter.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenTel.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenEma.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblPersonenUr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+
+        if Pos(#$0F, zeile) > 0 then
+        begin
+          tblPersonenQuelle.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+          zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+          tblPersonenRufname.AsString := zeile;
+        end
+        else
+          tblPersonenQuelle.AsString := zeile;
+        tblPersonen.Post;
+      end;
+
+      // Eheschliessungen (mrg)
+      while not Eof(ADatei) do
+      begin
+        Inc(laufNummer);
+        AFortschritt(laufNummer);
+        ReadLn(ADatei, zeile);
+        if Eof(ADatei) then Break;
+        if Pos('adop', zeile) > 0 then Break;
+        if Pos('ortv', zeile) > 0 then Break;
+        if Pos('quellv', zeile) > 0 then Break;
+        tblEhen.Append;
+        tblEhenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenEpnum.AsInteger := StrToInt(Copy(zeile, 1, Pos(#$0F, zeile) - 1));
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenHtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenHmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenHjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenHort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenTrauz.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSatag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSamonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSajahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSaort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSatrauz.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenVerbind.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSchtag.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSchmonat.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSchjahr.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSchort.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenHqu.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSaqu.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        tblEhenSchqu.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        zeile := Copy(zeile, Pos(#$0F, zeile) + 1, Length(zeile));
+        // Quirk des Originals: Indj (460) wird uebersprungen, Indm
+        // uebernimmt dessen Token; das letzte Token entfaellt.
+        tblEhenIndm.AsString := Copy(zeile, 1, Pos(#$0F, zeile) - 1);
+        tblEhen.Post;
+      end;
+
+      trennzeichen := #$0F;
+
+      // Adoptionen (adop)
+      if Trim(zeile) = 'adop' then
+      begin
+        tblAdoptionen.Open;
+        ReadLn(ADatei, zeile);
+        while (Trim(zeile) <> 'ortv') and (Trim(zeile) <> 'quellv') do
+        begin
+          Inc(laufNummer);
+          AFortschritt(laufNummer);
+          tblAdoptionen.Append;
+          tblAdoptionenNummer.AsInteger := StrToInt(Copy(zeile, 1, Pos(trennzeichen, zeile) - 1));
+          zeile := Trim(Copy(zeile, Pos(trennzeichen, zeile) + 1, Length(zeile)));
+          tblAdoptionenAv.AsInteger := StrToInt(Copy(zeile, 1, Pos(trennzeichen, zeile) - 1));
+          zeile := Trim(Copy(zeile, Pos(trennzeichen, zeile) + 1, Length(zeile)));
+          tblAdoptionenAm.AsInteger := StrToInt(zeile);
+          tblAdoptionen.Post;
+          if Eof(ADatei) then Break;
+          ReadLn(ADatei, zeile);
+        end;
+      end;
+
+      // Orte (ortv)
+      if Trim(zeile) = 'ortv' then
+      begin
+        tblOrte.Open;
+        tblOrte.IndexName := 'ort_';
+        ReadLn(ADatei, zeile);
+        ReadLn(ADatei, zeile);
+        while Trim(zeile) <> 'quellv' do
+        begin
+          Inc(laufNummer);
+          AFortschritt(laufNummer);
+          tblOrte.Append;
+          pufferText := '';
+          positionsIndex := 0;
+          for i := 1 to Length(zeile) do
+            if Copy(zeile, i, 1) = trennzeichen then
+            begin
+              tblOrte.Fields[positionsIndex].AsString := pufferText;
+              Inc(positionsIndex);
+              pufferText := '';
+            end
+            else
+              pufferText := pufferText + Copy(zeile, i, 1);
+          tblOrte.Fields[positionsIndex].AsString := pufferText;
+          tblOrte.Post;
+          if Eof(ADatei) then Break;
+          ReadLn(ADatei, zeile);
+        end;
+      end;
+
+      // Quellen (quellv)
+      if Trim(zeile) = 'quellv' then
+      begin
+        tblGedcomQuellenTitel.Open;
+        tblGedcomQuellenTitel.IndexName := 'tit';
+        ReadLn(ADatei, zeile);
+        while True do
+        begin
+          Inc(laufNummer);
+          AFortschritt(laufNummer);
+          tblGedcomQuellenTitel.Append;
+          pufferText := '';
+          positionsIndex := 1;
+          for i := 1 to Length(zeile) do
+            if Copy(zeile, i, 1) = trennzeichen then
+            begin
+              tblGedcomQuellenTitel.Fields[positionsIndex].AsString := pufferText;
+              Inc(positionsIndex);
+              pufferText := '';
+            end
+            else
+              pufferText := pufferText + Copy(zeile, i, 1);
+          tblGedcomQuellenTitel.Fields[positionsIndex].AsString := pufferText;
+          tblGedcomQuellenTitel.Post;
+          if Eof(ADatei) then Break;
+          ReadLn(ADatei, zeile);
+        end;
+      end;
+
+end;
+
+procedure TDataModule2.SchreibeSicherungsPersonen(var ADatei: TextFile;
+  var ALaufnummer: Integer; AFortschritt: TListenFortschritt;
+  AVorbereiten: TSicherungsKommentarVorbereiten;
+  AKommentar: TSicherungsKommentarZeilen);
+var
+  i: Integer;
+  KommentarZeilen: TStrings;
+begin
+      // Schleife ueber alle Personensaetze
+      while not tblPersonen.Eof do
+      begin
+        if tblPersonenNummer.AsInteger > 0 then
+        begin
+          AFortschritt(ALaufnummer);
+          Write(ADatei, IntToStr(tblPersonenNummer.AsInteger));
+          Write(ADatei, #$0F + IntToStr(tblPersonenVater.AsInteger));
+          Write(ADatei, #$0F + IntToStr(tblPersonenMutter.AsInteger));
+          Write(ADatei, #$0F + tblPersonenName.AsString);
+          Write(ADatei, #$0F + tblPersonenVornamen.AsString);
+          Write(ADatei, #$0F + tblPersonenGeschlecht.AsString);
+          Write(ADatei, #$0F + tblPersonenReligion.AsString);
+          Write(ADatei, #$0F + tblPersonenBeruf.AsString);
+          Write(ADatei, #$0F + tblPersonenGebtag.AsString);
+          Write(ADatei, #$0F + tblPersonenGebmonat.AsString);
+          Write(ADatei, #$0F + tblPersonenGebjahr.AsString);
+          Write(ADatei, #$0F + tblPersonenGebort.AsString);
+          Write(ADatei, #$0F + tblPersonenTauftag.AsString);
+          Write(ADatei, #$0F + tblPersonenTaufmonat.AsString);
+          Write(ADatei, #$0F + tblPersonenTaufjahr.AsString);
+          Write(ADatei, #$0F + tblPersonenTaufort.AsString);
+          Write(ADatei, #$0F + tblPersonenTaufpat.AsString);
+          Write(ADatei, #$0F + tblPersonenLebensort.AsString);
+          Write(ADatei, #$0F + tblPersonenSttag.AsString);
+          Write(ADatei, #$0F + tblPersonenStmonat.AsString);
+          Write(ADatei, #$0F + tblPersonenStjahr.AsString);
+          Write(ADatei, #$0F + tblPersonenStort.AsString);
+          Write(ADatei, #$0F + tblPersonenTodesurs.AsString);
+          Write(ADatei, #$0F + tblPersonenBegtag.AsString);
+          Write(ADatei, #$0F + tblPersonenBegmonat.AsString);
+          Write(ADatei, #$0F + tblPersonenBegjahr.AsString);
+          Write(ADatei, #$0F + tblPersonenBegort.AsString);
+          if Trim(tblPersonenQuelleg.AsString) = '' then
+            Write(ADatei, #$0F)
+          else
+            Write(ADatei, #$0F + tblPersonenQuelleg.AsString);
+          if Trim(tblPersonenQuellet.AsString) = '' then
+            Write(ADatei, #$0F)
+          else
+            Write(ADatei, #$0F + tblPersonenQuellet.AsString);
+          if Trim(tblPersonenQuelles.AsString) = '' then
+            Write(ADatei, #$0F)
+          else
+            Write(ADatei, #$0F + tblPersonenQuelles.AsString);
+          if Trim(tblPersonenQuelleb.AsString) = '' then
+            Write(ADatei, #$0F)
+          else
+            Write(ADatei, #$0F + tblPersonenQuelleb.AsString);
+          AVorbereiten;
+          if Trim(tblPersonenKommentar.AsString) <> '' then
+          begin
+            Write(ADatei, #$0F#$10);
+            KommentarZeilen := AKommentar;
+            for i := 0 to KommentarZeilen.Count - 1 do
+              Write(ADatei, KommentarZeilen[i] + #$10);
+          end;
+          Write(ADatei, #$0F + tblPersonenLebt.AsString);
+          Write(ADatei, #$0F + tblPersonenNamex.AsString);
+          Write(ADatei, #$0F + tblPersonenIDNR.AsString);
+          Write(ADatei, #$0F + tblPersonenKistat.AsString);
+          Write(ADatei, #$0F + tblPersonenHausname.AsString);
+          Write(ADatei, #$0F + tblPersonenAdr1.AsString);
+          Write(ADatei, #$0F + tblPersonenAdr2.AsString);
+          Write(ADatei, #$0F + tblPersonenPLZ.AsString);
+          Write(ADatei, #$0F + tblPersonenOrt.AsString);
+          Write(ADatei, #$0F + tblPersonenAdrzus.AsString);
+          Write(ADatei, #$0F + tblPersonenIndj.AsString);
+          Write(ADatei, #$0F + tblPersonenIndm.AsString);
+          Write(ADatei, #$0F + tblPersonenIndt.AsString);
+          Write(ADatei, #$0F + tblPersonenAlter.AsString);
+          Write(ADatei, #$0F + tblPersonenTel.AsString);
+          Write(ADatei, #$0F + tblPersonenEma.AsString);
+          Write(ADatei, #$0F + tblPersonenUr.AsString);
+          Write(ADatei, #$0F + tblPersonenQuelle.AsString);
+          if Trim(tblPersonenRufname.AsString) = '' then
+            WriteLn(ADatei, #$0F)
+          else
+            WriteLn(ADatei, #$0F + tblPersonenRufname.AsString);
+        end;
+        tblPersonen.Next;
+        Inc(ALaufnummer);
+      end;
+
+end;
+
+procedure TDataModule2.SchreibeSicherungsNachtabellen(var ADatei: TextFile;
+  var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
+begin
+      // Eheschliessungen (mrg)
+      tblEhen4.Open;
+      tblEhen4.IndexName := 'num';
+      tblEhen4.First;
+      WriteLn(ADatei, 'mrg');
+      while not tblEhen4.Eof do
+      begin
+        AFortschritt(ALaufnummer);
+        Write(ADatei, IntToStr(tblEhen4Nummer.AsInteger));
+        Write(ADatei, #$0F + IntToStr(tblEhen4Epnum.AsInteger));
+        Write(ADatei, #$0F + tblEhen4Htag.AsString);
+        Write(ADatei, #$0F + tblEhen4Hmonat.AsString);
+        Write(ADatei, #$0F + tblEhen4Hjahr.AsString);
+        Write(ADatei, #$0F + tblEhen4Hort.AsString);
+        Write(ADatei, #$0F + tblEhen4Trauz.AsString);
+        Write(ADatei, #$0F + tblEhen4Satag.AsString);
+        Write(ADatei, #$0F + tblEhen4Samonat.AsString);
+        Write(ADatei, #$0F + tblEhen4Sajahr.AsString);
+        Write(ADatei, #$0F + tblEhen4Saort.AsString);
+        Write(ADatei, #$0F + tblEhen4Satrauz.AsString);
+        if tblEhen4Verbind.AsString = 'Eheschlie' + #223 + 'ung' then
+          Write(ADatei, #$0F + 'Eheschliessung')
+        else
+          Write(ADatei, #$0F + tblEhen4Verbind.AsString);
+        Write(ADatei, #$0F + tblEhen4Schtag.AsString);
+        Write(ADatei, #$0F + tblEhen4Schmonat.AsString);
+        Write(ADatei, #$0F + tblEhen4Schjahr.AsString);
+        Write(ADatei, #$0F + tblEhen4Schort.AsString);
+        if Trim(tblEhen4Hqu.AsString) = '' then
+          Write(ADatei, #$0F)
+        else
+          Write(ADatei, #$0F + tblEhen4Hqu.AsString);
+        if Trim(tblEhen4Saqu.AsString) = '' then
+          Write(ADatei, #$0F)
+        else
+          Write(ADatei, #$0F + tblEhen4Saqu.AsString);
+        if Trim(tblEhen4Schqu.AsString) = '' then
+          Write(ADatei, #$0F)
+        else
+          Write(ADatei, #$0F + tblEhen4Schqu.AsString);
+        Write(ADatei, #$0F + tblEhen4Indj.AsString);
+        WriteLn(ADatei, #$0F + tblEhen4Indm.AsString);
+        tblEhen4.Next;
+        if tblEhen4.Eof then Break;
+        Inc(ALaufnummer);
+      end;
+
+      // Adoptionen (adop)
+      tblAdoptionen.Open;
+      WriteLn(ADatei, 'adop');
+      if tblAdoptionen.RecordCount > 0 then
+      begin
+        tblAdoptionen.IndexName := '';
+        tblAdoptionen.First;
+        while not tblAdoptionen.Eof do
+        begin
+          AFortschritt(ALaufnummer);
+          Write(ADatei, IntToStr(tblAdoptionenNummer.AsInteger));
+          Write(ADatei, #$0F + IntToStr(tblAdoptionenAv.AsInteger));
+          WriteLn(ADatei, #$0F + IntToStr(tblAdoptionenAm.AsInteger));
+          tblAdoptionen.Next;
+          Inc(ALaufnummer);
+        end;
+      end;
+
+      // Orte (ortv)
+      tblOrte.Open;
+      WriteLn(ADatei, 'ortv');
+      if tblOrte.RecordCount > 0 then
+      begin
+        tblOrte.IndexName := '';
+        tblOrte.First;
+        while not tblOrte.Eof do
+        begin
+          AFortschritt(ALaufnummer);
+          Write(ADatei, tblOrteOrt.AsString);
+          Write(ADatei, #$0F + tblOrtePLZ.AsString);
+          Write(ADatei, #$0F + tblOrteLand.AsString);
+          Write(ADatei, #$0F + tblOrteRegBez.AsString);
+          Write(ADatei, #$0F + tblOrteGov.AsString);
+          Write(ADatei, #$0F + tblOrteBland.AsString);
+          Write(ADatei, #$0F + tblOrteGde.AsString);
+          Write(ADatei, #$0F + tblOrtePfr.AsString);
+          Write(ADatei, #$0F + tblOrteLkr.AsString);
+          Write(ADatei, #$0F + tblOrteAbk.AsString);
+          Write(ADatei, #$0F + tblOrteLg.AsString);
+          Write(ADatei, #$0F + tblOrteBg.AsString);
+          WriteLn(ADatei, #$0F + tblOrteMaid.AsString);
+          tblOrte.Next;
+          Inc(ALaufnummer);
+        end;
+      end;
+
+      // Quellen (quellv)
+      tblGedcomQuellenTitel.Open;
+      WriteLn(ADatei, 'quellv');
+      if tblGedcomQuellenTitel.RecordCount > 0 then
+      begin
+        tblGedcomQuellenTitel.IndexName := '';
+        tblGedcomQuellenTitel.First;
+        while not tblGedcomQuellenTitel.Eof do
+        begin
+          AFortschritt(ALaufnummer);
+          Write(ADatei, tblGedcomQuellenTitelTitel.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelAbk.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelEreig.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelVon.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelBis.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelStandort.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelPubl.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelRep.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelBem.AsString);
+          Write(ADatei, #$0F + tblGedcomQuellenTitelBestand.AsString);
+          WriteLn(ADatei, #$0F + tblGedcomQuellenTitelMed.AsString);
+          tblGedcomQuellenTitel.Next;
+          Inc(ALaufnummer);
+        end;
+      end;
+end;
+
+function TDataModule2.LesePlausibilitaetsGrunddaten: TPlausibilitaetsGrunddaten;
+begin
+  Result.Name := tblPersonenName.AsString;
+  Result.Vornamen := tblPersonenVornamen.AsString;
+  Result.Geburtsort := tblPersonenGebort.AsString;
+  Result.Taufort := tblPersonenTaufort.AsString;
+  Result.Sterbeort := tblPersonenStort.AsString;
+  Result.Bestattungsort := tblPersonenBegort.AsString;
+  Result.Geschlecht := tblPersonenGeschlecht.AsString;
+  Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,
+  AElternteil: Integer; const AArt: string; var AZeile: Integer;
+  AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
+begin
+  repeat
+    if tblPersonen5.FieldByName(AArt).AsInteger <> AElternteil then
+      Break;
+
+    if tblPersonen5Nummer.AsInteger <> ANummer then
+    begin
+      AEmpfaenger(AZeile, tblPersonen5Nummer.AsInteger,
+        tblPersonen5Name.AsString,
+        tblPersonen5Vornamen.AsString,
+        tblPersonen5Gebjahr.AsString,
+        tblPersonen5Taufjahr.AsString,
+        tblPersonen5Stjahr.AsString,
+        tblPersonen5Begjahr.AsString, AArt, AAndererElternteil,
+        tblPersonen5Vater.AsInteger, tblPersonen5Mutter.AsInteger,
+        '');
+      Inc(AZeile);
+    end;
+
+    tblPersonen5.Next;
+  until tblPersonen5.Eof;
+end;
+
+procedure TDataModule2.LeseGeschwister(APerson, AVater, AMutter: Integer;
+  AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
+var
+  i, person, vater, mutter, mutter2, zeile: Integer;
+  partnerVater, partnerMutter: TStringList;
+begin
+  person := APerson;
+  vater := AVater;
+  mutter := AMutter;
+  partnerVater := TStringList.Create;
+  partnerMutter := TStringList.Create;
+  try
+  tblNachnamen.Open;
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
+
+  { The children of the father: the ones of the mother and the others. }
+  if vater > 0 then
+    if tblEhen2.FindKey([vater]) then
+      repeat
+        if tblEhen2Nummer.AsInteger <> vater then
+          Break;
+        if (tblEhen2Epnum.AsInteger > 0) and
+           (tblEhen2Epnum.AsInteger <> mutter) and
+           (partnerVater.IndexOf(IntToStr(tblEhen2Epnum.AsInteger)) < 0) then
+          partnerVater.Add(IntToStr(tblEhen2Epnum.AsInteger));
+        tblEhen2.Next;
+      until tblEhen2.Eof;
+
+  { The children of the mother. }
+  if mutter > 0 then
+    if tblEhen2.FindKey([mutter]) then
+      repeat
+        if tblEhen2Nummer.AsInteger <> mutter then
+          Break;
+        if (tblEhen2Epnum.AsInteger > 0) and
+           (tblEhen2Epnum.AsInteger <> vater) and
+           (partnerMutter.IndexOf(IntToStr(tblEhen2Epnum.AsInteger)) < 0) then
+          partnerMutter.Add(IntToStr(tblEhen2Epnum.AsInteger));
+        tblEhen2.Next;
+      until tblEhen2.Eof;
+
+  zeile := 1;
+
+  { The siblings of the father. }
+  if vater > 0 then
+  begin
+    tblPersonen5.Open;
+    tblPersonen5.IndexName := 'vat';
+    if tblPersonen5.FindKey([vater]) then
+      LeseGeschwisterFuerElternteil(person, mutter, vater, 'vater', zeile, AEmpfaenger);
+  end;
+
+  { The siblings of the mother. }
+  if mutter > 0 then
+  begin
+    tblPersonen5.Open;
+    tblPersonen5.IndexName := 'mut';
+    if tblPersonen5.FindKey([mutter]) then
+      LeseGeschwisterFuerElternteil(person, vater, mutter, 'mutter', zeile, AEmpfaenger);
+  end;
+
+  { The children of the father that do not have the same mother are
+    half siblings. }
+  if partnerVater.Count > 0 then
+  begin
+    for i := 0 to partnerVater.Count - 1 do
+    begin
+      tblPersonen5.Open;
+      tblPersonen5.IndexName := 'mut';
+      mutter2 := StrToInt(partnerVater[i]);
+      if mutter2 > 0 then
+        if tblPersonen5.FindKey([mutter2]) then
+          repeat
+            if tblPersonen5Nummer.AsInteger <> person then
+            begin
+              { Schritt 6: Rohdaten an die Kette; S-Zeilen bekommen ihr
+                Kennungsmerkmal wie das Original als Konstante mit. }
+              AEmpfaenger(zeile, tblPersonen5Nummer.AsInteger,
+                tblPersonen5Name.AsString,
+                tblPersonen5Vornamen.AsString,
+                tblPersonen5Gebjahr.AsString,
+                tblPersonen5Taufjahr.AsString,
+                tblPersonen5Stjahr.AsString,
+                tblPersonen5Begjahr.AsString, 'S', 0, 0, 0, 'S');
+              Inc(zeile);
+            end;
+            tblPersonen5.Next;
+          until tblPersonen5.Eof or
+            (tblPersonen5Mutter.AsInteger <> mutter2);
+    end;
+  end;
+
+  { The children of the mother that do not have the same father. }
+  if partnerMutter.Count > 0 then
+  begin
+    for i := 0 to partnerMutter.Count - 1 do
+    begin
+      tblPersonen5.Open;
+      tblPersonen5.IndexName := 'vat';
+      mutter2 := StrToInt(partnerMutter[i]);
+      if mutter2 > 0 then
+        if tblPersonen5.FindKey([mutter2]) then
+          repeat
+            if tblPersonen5Nummer.AsInteger <> person then
+            begin
+              { Schritt 6: Rohdaten an die Kette; S-Zeilen bekommen ihr
+                Kennungsmerkmal wie das Original als Konstante mit. }
+              AEmpfaenger(zeile, tblPersonen5Nummer.AsInteger,
+                tblPersonen5Name.AsString,
+                tblPersonen5Vornamen.AsString,
+                tblPersonen5Gebjahr.AsString,
+                tblPersonen5Taufjahr.AsString,
+                tblPersonen5Stjahr.AsString,
+                tblPersonen5Begjahr.AsString, 'S', 0, 0, 0, 'S');
+              Inc(zeile);
+            end;
+            tblPersonen5.Next;
+          until tblPersonen5.Eof or
+            (tblPersonen5Vater.AsInteger <> mutter2);
+    end;
+  end;
+
+  finally
+    partnerMutter.Free;
+    partnerVater.Free;
+  end;
+end;
+
+procedure TDataModule2.StellePersonNachGeschwistersucheWieder(ANummer: Integer);
+begin
+  tblPersonen.Open;
+  tblPersonen.First;
+  tblPersonen.IndexName := '';
+  tblPersonen.FindKey([ANummer]);
+end;
+
+function TDataModule2.BereiteNichtverknuepfteBeziehungenVor: Integer;
+begin
+  Result := tblPersonenNummer.AsInteger;
+  tblAusgabeZeilen.Close;
+  tblAusgabeZeilen.EmptyTable;
+  tblAusgabeZeilen.Open;
+  tblEhen4.Open;
+  tblEhen4.IndexName := 'num';
+  tblEhen4.First;
+end;
+
+procedure TDataModule2.PositionierePersonenFuerBeziehungssuche;
+begin
+  tblPersonen.IndexName := '';
+  tblPersonen.First;
+end;
+
+procedure TDataModule2.SucheNichtverknuepfteBeziehungen(var ANummer: Integer;
+  APerson: TBeziehungsPersonEmpfaenger);
+var
+  Verknuepft: Boolean;
+begin
+  while not tblPersonen.Eof do
+  begin
+    if (tblPersonenVater.AsInteger > 0) and
+       (tblPersonenMutter.AsInteger > 0) then
+    begin
+      Verknuepft := False;
+      if tblEhen4.FindKey([tblPersonenVater.AsInteger]) then
+        while (not tblEhen4.Eof) and
+              (tblEhen4Nummer.AsInteger = tblPersonenVater.AsInteger) do
+        begin
+          if tblEhen4Epnum.AsInteger = tblPersonenMutter.AsInteger then
+          begin
+            Verknuepft := True;
+            Break;
+          end;
+          tblEhen4.Next;
+        end;
+
+      if not Verknuepft then
+      begin
+        ANummer := tblPersonenNummer.AsInteger;
+        tblPersonen.FindKey([tblPersonenVater.AsInteger]);
+        APerson(tblPersonenNummer.AsInteger, tblPersonenName.AsString,
+          tblPersonenVornamen.AsString);
+        tblPersonen.FindKey([ANummer]);
+        tblPersonen.FindKey([tblPersonenMutter.AsInteger]);
+        APerson(tblPersonenNummer.AsInteger, tblPersonenName.AsString,
+          tblPersonenVornamen.AsString);
+      end;
+    end;
+    tblPersonen.Next;
+  end;
+end;
+
+procedure TDataModule2.StellePersonNachBeziehungssucheWieder(ANummer: Integer);
+begin
+  tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.BereitePersonentabelleVor;
+begin
+  tblPersonen.Exclusive := True;
+  tblPersonen.Exclusive := False;
+end;
+
+procedure TDataModule2.OeffnePersonentabelle;
+begin
+  tblPersonen.Open;
+end;
+
+procedure TDataModule2.InitialisierePersonentabelle(var ANaechsteNummer: Integer);
+begin
+  tblPersonen.IndexName := '';
+  tblPersonen.Last;
+  ANaechsteNummer := tblPersonenNummer.AsInteger + 1;
+  tblPersonen.First;
+end;
+
+procedure TDataModule2.OeffneWeitereStarttabellen;
+begin
+  tblOrtAbkuerzungen.Open;
+  tblPersonen2.Open;
+  tblPersonen2.IndexName := '';
+  tblNummernReserve.Open;
+  tblNummernReserve.IndexName := '';
+  tblEhen.Exclusive := True;
+  tblEhen.Exclusive := False;
+  tblEhen.Open;
+  tblEhen.IndexName := 'num';
+  tblPersonen3.Open;
+  tblPersonen3.IndexName := '';
+  tblPersonen4.Open;
+  tblPersonen4.IndexName := 'vat';
+  tblPersonen5.Open;
+  tblPersonen5.IndexName := '';
+  tblPersonen6.Open;
+  tblPersonen6.IndexName := '';
+  tblEhen2.Open;
+  tblEhen2.IndexName := '';
+  tblNamenstage.Open;
+  tblNamenstage.IndexName := '';
+end;
+
+procedure TDataModule2.OeffneStartNamensliste;
+begin
+  tblNachnamen.Exclusive := True;
+  tblNachnamen.Exclusive := False;
+  tblNachnamen.Open;
+end;
+
+procedure TDataModule2.LeseStartNamensliste(AName: TListenwertEmpfaenger);
+begin
+  tblNachnamen.First;
+  while not tblNachnamen.Eof do
+  begin
+    AName(tblNachnamenName.AsString);
+    tblNachnamen.Next;
+  end;
+end;
+
+procedure TDataModule2.OeffneStartOrteUndQuellen;
+begin
+  tblOrte.Open;
+  tblGedcomQuellenTitel.Open;
+end;
+
+procedure TDataModule2.LeseStartQuellenliste(AQuelle: TListenwertEmpfaenger);
+begin
+  tblGedcomQuellenTitel.First;
+  while not tblGedcomQuellenTitel.Eof do
+  begin
+    AQuelle(tblGedcomQuellenTitelTitel.AsString);
+    tblGedcomQuellenTitel.Next;
+  end;
+end;
+
+procedure TDataModule2.OeffneStartHofnamen;
+begin
+  tblHofnamen.Open;
+  tblHofnamen.First;
+end;
+
+procedure TDataModule2.LadeAdoptiveltern(APerson: Integer;
+  AZeitfilter, AAuswahlBehalten: Boolean);
+var
+  Ehen: TQuery;
+  Auswahl: Integer;
+begin
+  Auswahl := 0;
+  if AAuswahlBehalten and cdsAdoptiveltern.Active and
+     not cdsAdoptiveltern.IsEmpty then
+    Auswahl := cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
+  qryAdoptiveltern.Close;
+  qryAdoptiveltern.DatabaseName := tblPersonen.DatabaseName;
+  qryAdoptiveltern.SQL.Clear;
+  qryAdoptiveltern.SQL.Add(
+    'select nummer, vater, mutter, name, vornamen, gebjahr, stjahr from awd');
+  qryAdoptiveltern.SQL.Add('order by name,vornamen,gebjahr,nummer');
+  Ehen := TQuery.Create(nil);
+  try
+    Ehen.DatabaseName := tblPersonen.DatabaseName;
+    Ehen.SQL.Text := 'select nummer, epnum from mrg';
+    qryAdoptiveltern.Open;
+    Ehen.Open;
+    dscAdoptiveltern.DataSet := nil;
+    BaueAdoptionKandidaten(qryAdoptiveltern, Ehen, cdsAdoptiveltern,
+      APerson, tblPersonenVater.AsInteger, tblPersonenMutter.AsInteger,
+      tblPersonenTaufpat.AsString, AZeitfilter);
+  finally
+    Ehen.Free;
+    qryAdoptiveltern.Close;
+  end;
+  if Auswahl > 0 then
+    cdsAdoptiveltern.Locate('Nummer', Auswahl, []);
+  dscAdoptiveltern.DataSet := cdsAdoptiveltern;
+end;
+
+function TDataModule2.BereiteIDAktualisierungVor: Integer;
+begin
+  Result := tblPersonenNummer.AsInteger;
+  tblPersonen.IndexName := '';
+end;
+
+procedure TDataModule2.AktualisiereIDs(Aktion: TIDNummernAktion;
+  AFortschritt: TListenFortschritt);
+var
+  i: Integer;
+begin
+  i := 1;
+  tblPersonen.First;
+  while not tblPersonen.Eof do
+  begin
+    if Assigned(AFortschritt) then AFortschritt(i);
+    Inc(i);
+    tblPersonen.Edit;
+    case Aktion of
+      inaLoeschen:
+        tblPersonenIDNR.AsString := '';
+      inaErsetzen:
+        tblPersonenIDNR.AsString := IntToStr(tblPersonenNummer.AsInteger);
+      inaErgaenzen:
+        if Trim(tblPersonenIDNR.AsString) <> '' then
+          tblPersonenIDNR.AsString := tblPersonenIDNR.AsString + ' ' +
+            IntToStr(tblPersonenNummer.AsInteger)
+        else
+          tblPersonenIDNR.AsString := IntToStr(tblPersonenNummer.AsInteger);
+    end;
+    try
+      tblPersonen.Post;
+    except
+    end;
+    tblPersonen.Next;
+  end;
+end;
+
+procedure TDataModule2.StellePersonNachIDAktualisierungWieder(ANummer: Integer);
+begin
+  tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.BereiteListenaktualisierungVor;
+begin
+  tblPersonen7.Open;
+  tblPersonen7.IndexName := '';
+  tblPersonen7.First;
+  tblPersonen7.Refresh;
+
+end;
+
+procedure TDataModule2.AktualisiereListenTabellen(
+  ANamen, AQuellentitel: TListenwertEmpfaenger);
+begin
+  tblNachnamen.Close;
+  tblNachnamen.EmptyTable;
+  tblNachnamen.Open;
+  tblNachnamen.IndexName := 'nam_';
+  tblOrte.Open;
+  tblOrte.First;
+
+  //005F0DDF: Ortsdatensaetze, die nur aus Leerfeldern bestehen, loeschen.
+  while not tblOrte.Eof do
+  begin
+    if Trim(tblOrteAbk.AsString + tblOrtePLZ.AsString +
+            tblOrteGde.AsString + tblOrteLkr.AsString +
+            tblOrteRegBez.AsString + tblOrteBland.AsString +
+            tblOrteLand.AsString + tblOrtePfr.AsString +
+            tblOrteGov.AsString + tblOrteMaid.AsString +
+            tblOrteLg.AsString + tblOrteBg.AsString) = '' then
+      tblOrte.Delete;
+    tblOrte.Next;
+  end;
+
+  tblOrte.Open;
+  tblOrte.IndexName := 'ort_';
+  tblBerufe.Close;
+  tblBerufe.EmptyTable;
+  tblBerufe.Open;
+  tblBerufe.IndexName := 'ber';
+  tblHofnamen.Close;
+  tblHofnamen.EmptyTable;
+  tblHofnamen.Open;
+  tblHofnamen.IndexName := '';
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.First;
+
+  // Nur vollständig leere Quellendatensätze entfernen; ein Titel allein ist gültig.
+  while not tblGedcomQuellenTitel.Eof do
+  begin
+    if Trim(tblGedcomQuellenTitelTitel.AsString +
+            tblGedcomQuellenTitelAbk.AsString + tblGedcomQuellenTitelEreig.AsString +
+            tblGedcomQuellenTitelVon.AsString + tblGedcomQuellenTitelBis.AsString +
+            tblGedcomQuellenTitelStandort.AsString + tblGedcomQuellenTitelPubl.AsString +
+            tblGedcomQuellenTitelRep.AsString + tblGedcomQuellenTitelBem.AsString +
+            tblGedcomQuellenTitelBestand.AsString + tblGedcomQuellenTitelMed.AsString) = '' then
+      tblGedcomQuellenTitel.Delete
+    else
+      tblGedcomQuellenTitel.Next;
+  end;
+
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := 'tit';
+
+  //005F110E: fehlende Eintraege aus Table17 in die Nachtabellen
+  //uebernehmen (Namen zusaetzlich in die Namens-Comboboxen).
+  while not tblPersonen7.Eof do
+  begin
+    if Trim(tblPersonen7Name.AsString) <> '' then
+      if not tblNachnamen.FindKey([Trim(tblPersonen7Name.AsString)]) then
+      begin
+        tblNachnamen.Append;
+        tblNachnamenName.AsString := Trim(tblPersonen7Name.AsString);
+        ANamen(Trim(tblPersonen7Name.AsString));
+        tblNachnamen.Post;
+      end;
+
+    if Trim(tblPersonen7Beruf.AsString) <> '' then
+      if not tblBerufe.FindKey([Trim(tblPersonen7Beruf.AsString)]) then
+      begin
+        tblBerufe.Append;
+        tblBerufeOcc.AsString := Trim(tblPersonen7Beruf.AsString);
+        tblBerufe.Post;
+      end;
+
+    if Trim(tblPersonen7Hausname.AsString) <> '' then
+      if not tblHofnamen.FindKey([Trim(tblPersonen7Hausname.AsString)]) then
+      begin
+        tblHofnamen.Append;
+        tblHofnamenHofname.AsString := Trim(tblPersonen7Hausname.AsString);
+        tblHofnamen.Post;
+      end;
+
+    if Trim(tblPersonen7Taufort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblPersonen7Taufort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblPersonen7Taufort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblPersonen7Gebort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblPersonen7Gebort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblPersonen7Gebort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblPersonen7Stort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblPersonen7Stort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblPersonen7Stort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblPersonen7Begort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblPersonen7Begort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblPersonen7Begort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblPersonen7Quelle.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblPersonen7Quelle.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblPersonen7Quelle.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    if Trim(tblPersonen7Quellet.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblPersonen7Quellet.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblPersonen7Quellet.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    if Trim(tblPersonen7Quelleg.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblPersonen7Quelleg.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblPersonen7Quelleg.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    if Trim(tblPersonen7Quelles.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblPersonen7Quelles.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblPersonen7Quelles.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    if Trim(tblPersonen7Quelleb.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblPersonen7Quelleb.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblPersonen7Quelleb.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    tblPersonen7.Next;
+  end;
+
+  tblEhen4.Open;
+  tblEhen4.First;
+
+  //005F1B76: dasselbe fuer die Orts- und Quellenfelder von Table18.
+  while not tblEhen4.Eof do
+  begin
+    if Trim(tblEhen4Hort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblEhen4Hort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblEhen4Hort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblEhen4Saort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblEhen4Saort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblEhen4Saort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblEhen4Schort.AsString) <> '' then
+      if not tblOrte.FindKey([Trim(tblEhen4Schort.AsString)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Trim(tblEhen4Schort.AsString);
+        tblOrte.Post;
+      end;
+
+    if Trim(tblEhen4Hqu.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblEhen4Hqu.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblEhen4Hqu.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    if Trim(tblEhen4Saqu.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblEhen4Saqu.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblEhen4Saqu.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    if Trim(tblEhen4Schqu.AsString) <> '' then
+      if not tblGedcomQuellenTitel.FindKey([Trim(tblEhen4Schqu.AsString)]) then
+      begin
+        tblGedcomQuellenTitel.Append;
+        tblGedcomQuellenTitelTitel.AsString := Trim(tblEhen4Schqu.AsString);
+        tblGedcomQuellenTitel.Post;
+      end;
+
+    tblEhen4.Next;
+  end;
+
+  tblGedcomQuellenTitel.First;
+
+  //005F2414: alle Quellentitel in die Quellen-Comboboxen uebernehmen,
+  //ebenfalls ohne Pruefung auf Leerstring.
+  while not tblGedcomQuellenTitel.Eof do
+  begin
+    AQuellentitel(Trim(tblGedcomQuellenTitelTitel.AsString));
+    tblGedcomQuellenTitel.Next;
+  end;
+
+end;
+
+function LeseKindAusDatensatz(ADaten: TDataSet): TPersonenKindDaten;
+begin
+  Result.Nummer := ADaten.FieldByName('Nummer').AsInteger;
+  Result.Vater := ADaten.FieldByName('Vater').AsInteger;
+  Result.Mutter := ADaten.FieldByName('Mutter').AsInteger;
+  Result.Name := ADaten.FieldByName('Name').AsString;
+  Result.Vornamen := ADaten.FieldByName('Vornamen').AsString;
+  Result.Gebjahr := ADaten.FieldByName('Gebjahr').AsString;
+  Result.Taufjahr := ADaten.FieldByName('Taufjahr').AsString;
+  Result.Stjahr := ADaten.FieldByName('Stjahr').AsString;
+  Result.Begjahr := ADaten.FieldByName('Begjahr').AsString;
+end;
+
+function TDataModule2.SpeicherePersonensatz(out AIndexfehler: Integer): Boolean;
+begin
+  Result := True;
+  AIndexfehler := 0;
+  if tblPersonen.State in [dsEdit, dsInsert] then
+    if (Trim(tblPersonenName.AsString) = '') and
+       (Trim(tblPersonenVornamen.AsString) = '') then
+    begin
+      tblPersonen.Post;
+      tblPersonen.Delete;
+      Exit;
+    end;
+  if tblPersonen.State = dsInsert then
+    if tblPersonen2.FindKey([tblPersonenNummer.AsInteger]) then
+    begin
+      AIndexfehler := tblPersonen.RecNo;
+      Result := False;
+    end
+    else
+      tblPersonen.Post;
+end;
+
+procedure TDataModule2.SpeichereKinderreihenfolge(
+  ASprungdaten: TPersonenSprungdaten; AZeilen: Integer);
+var
+  I, Nummer: Integer;
+begin
+  tblPersonen7.Open;
+  tblPersonen7.First;
+  tblPersonen7.IndexName := '';
+  for I := 0 to AZeilen - 1 do
+    if ASprungdaten.Nummer(I, Nummer) and tblPersonen7.FindKey([Nummer]) then
+    begin
+      tblPersonen7.Edit;
+      tblPersonen7Indj.AsString := RightStr('0000' + IntToStr(I), 4);
+      tblPersonen7Indm.AsString := '';
+      tblPersonen7.Post;
+    end;
+  tblPersonen7.Refresh;
+  tblPersonen.Refresh;
+end;
+
+procedure TDataModule2.SpeichereVerbindungsreihenfolge(
+  ASprungdaten: TPersonenSprungdaten; AZeilen: Integer);
+var
+  I, Nummer: Integer;
+begin
+  for I := 0 to AZeilen - 1 do
+  begin
+    tblEhen.First;
+    while not tblEhen.Eof do
+    begin
+      if ASprungdaten.Nummer(I, Nummer) and
+         (Nummer = tblEhenEpnum.AsInteger) then
+      begin
+        tblEhen.Edit;
+        tblEhenIndj.AsString := RightStr('0000' + IntToStr(I), 4);
+        tblEhenIndm.AsString := '';
+        tblEhen.Post;
+      end;
+      tblEhen.Next;
+    end;
+  end;
+  tblEhen.Refresh;
+end;
+
+procedure TDataModule2.LeseBiologischeKinder(AJahresfilter: Integer;
+  out AKinder: TPersonenKinder; out APartner: TPersonenPartnerNummern;
+  out AGeschlecht: string; out AAnzahl: Integer;
+  out AFilterAngewendet: Boolean);
+var
+  I: Integer;
+begin
+  SetLength(AKinder, 0);
+  SetLength(APartner, 0);
+  AGeschlecht := '';
+  AAnzahl := 0;
+  AFilterAngewendet := False;
+  if tblPersonen.RecordCount < 2 then Exit;
+  if AJahresfilter > 1 then
+  begin
+    tblPersonen4.Filter := jahrFilterText(AJahresfilter);
+    tblPersonen4.Filtered := True;
+    AFilterAngewendet := True;
+  end;
+  tblEhen.First;
+  while not tblEhen.Eof do
+  begin
+    I := Length(APartner);
+    SetLength(APartner, I + 1);
+    APartner[I] := tblEhenEpnum.AsInteger;
+    tblEhen.Next;
+  end;
+  AGeschlecht := UpperCase(tblPersonenGeschlecht.AsString);
+  if AGeschlecht = 'M' then
+    tblPersonen4.IndexFieldNames := 'Vater;indj'
+  else
+    tblPersonen4.IndexFieldNames := 'Mutter;indj';
+  AAnzahl := tblPersonen4.RecordCount;
+  tblPersonen4.First;
+  I := 0;
+  while (I < AAnzahl) and not tblPersonen4.Eof do
+  begin
+    SetLength(AKinder, I + 1);
+    AKinder[I] := LeseKindAusDatensatz(tblPersonen4);
+    Inc(I);
+    tblPersonen4.Next;
+  end;
+end;
+
+procedure TDataModule2.LeseAdoptivkinder(out AKinder: TPersonenKinder);
+var
+  Adoptiv, Personen: TTable;
+  Person, Nummer, I: Integer;
+begin
+  SetLength(AKinder, 0);
+  Adoptiv := TTable.Create(nil);
+  Personen := TTable.Create(nil);
+  try
+    Adoptiv.DatabaseName := tblPersonen.DatabaseName;
+    Adoptiv.TableName := tblAdoptionen.TableName;
+    Personen.DatabaseName := tblPersonen.DatabaseName;
+    Personen.TableName := tblPersonen.TableName;
+    if tblPersonen4.Filtered then
+    begin
+      Personen.Filter := tblPersonen4.Filter;
+      Personen.Filtered := True;
+    end;
+    Adoptiv.Open;
+    Personen.Open;
+    Person := tblPersonenNummer.AsInteger;
+    Adoptiv.First;
+    while not Adoptiv.Eof do
+    begin
+      if (Person > 0) and
+         ((Adoptiv.FieldByName('Av').AsInteger = Person) or
+          (Adoptiv.FieldByName('Am').AsInteger = Person)) then
+      begin
+        Nummer := Adoptiv.FieldByName('Nummer').AsInteger;
+        if (Nummer > 0) and (Nummer <> Person) and Personen.FindKey([Nummer]) then
+        begin
+          I := Length(AKinder);
+          SetLength(AKinder, I + 1);
+          AKinder[I] := LeseKindAusDatensatz(Personen);
+        end;
+      end;
+      Adoptiv.Next;
+    end;
+  finally
+    Personen.Free;
+    Adoptiv.Free;
+  end;
+end;
+
+procedure TDataModule2.LeseWeitereKinder(out AKinder: TPersonenKinder);
+var
+  Personen: TTable;
+  Person, Nummer, I: Integer;
+  Elternfeld: string;
+begin
+  SetLength(AKinder, 0);
+  Person := tblPersonenNummer.AsInteger;
+  if Person <= 0 then Exit;
+  Personen := TTable.Create(nil);
+  try
+    Personen.DatabaseName := tblPersonen.DatabaseName;
+    Personen.TableName := tblPersonen.TableName;
+    if tblPersonen4.Filtered then
+    begin
+      Personen.Filter := tblPersonen4.Filter;
+      Personen.Filtered := True;
+    end;
+    Personen.Open;
+    if UpperCase(Trim(tblPersonenGeschlecht.AsString)) = 'M' then
+    begin
+      Personen.IndexName := 'mut';
+      Elternfeld := 'Mutter';
+    end
+    else
+    begin
+      Personen.IndexName := 'vat';
+      Elternfeld := 'Vater';
+    end;
+    if not Personen.FindKey([Person]) then Exit;
+    while not Personen.Eof and
+      (Personen.FieldByName(Elternfeld).AsInteger = Person) do
+    begin
+      Nummer := Personen.FieldByName('Nummer').AsInteger;
+      if (Nummer > 0) and (Nummer <> Person) and
+         ((Personen.FieldByName('Mutter').AsInteger = Person) or
+          (Personen.FieldByName('Vater').AsInteger = Person)) then
+      begin
+        I := Length(AKinder);
+        SetLength(AKinder, I + 1);
+        AKinder[I] := LeseKindAusDatensatz(Personen);
+      end;
+      Personen.Next;
+    end;
+  finally
+    Personen.Free;
+  end;
+end;
+
+procedure TDataModule2.LesePersonenVerbindungen(
+  out AVerbindungen: TPersonenVerbindungen);
+var
+  I: Integer;
+begin
+  SetLength(AVerbindungen, tblEhen.RecordCount);
+  tblEhen.First;
+  for I := 0 to High(AVerbindungen) do
+  begin
+    AVerbindungen[I].Nummer := tblEhenEpnum.AsInteger;
+    if AVerbindungen[I].Nummer > 0 then
+    begin
+      AVerbindungen[I].Name := tblPersonen3Name.AsString;
+      AVerbindungen[I].Vornamen := tblPersonen3Vornamen.AsString;
+      AVerbindungen[I].Gebjahr := tblPersonen3Gebjahr.AsString;
+      AVerbindungen[I].Taufjahr := tblPersonen3Taufjahr.AsString;
+      AVerbindungen[I].Sttag := tblPersonen3Sttag.AsString;
+      AVerbindungen[I].Stmonat := tblPersonen3Stmonat.AsString;
+      AVerbindungen[I].Stjahr := tblPersonen3Stjahr.AsString;
+      AVerbindungen[I].Begtag := tblPersonen3Begtag.AsString;
+      AVerbindungen[I].Begmonat := tblPersonen3Begmonat.AsString;
+      AVerbindungen[I].Begjahr := tblPersonen3Begjahr.AsString;
+    end;
+    AVerbindungen[I].Verbindungsart := tblEhenVerbind.AsString;
+    AVerbindungen[I].Trennungsjahr := tblEhenSajahr.AsString;
+    AVerbindungen[I].Heiratsjahr := tblEhenHjahr.AsString;
+    tblEhen.Next;
+  end;
+end;
+
+procedure TDataModule2.LesePersonenEltern(out AEltern: TPersonenElternDaten);
+var
+  Adoptiv: TTable;
+  Vater, Mutter: Integer;
+
+  function LeseElternperson(ANummer: Integer): TElternPersonDaten;
+  begin
+    Result.Gefunden := tblPersonen5.FindKey([ANummer]);
+    Result.Nummer := 0;
+    Result.Name := '';
+    Result.Vornamen := '';
+    Result.Geschlecht := '';
+    if Result.Gefunden then
+    begin
+      Result.Nummer := tblPersonen5Nummer.AsInteger;
+      Result.Name := tblPersonen5Name.AsString;
+      Result.Vornamen := tblPersonen5Vornamen.AsString;
+      Result.Geschlecht := tblPersonen5Geschlecht.AsString;
+    end;
+  end;
+begin
+  tblPersonen5.IndexName := '';
+  AEltern.Vater := LeseElternperson(tblPersonenVater.AsInteger);
+  AEltern.Mutter := LeseElternperson(tblPersonenMutter.AsInteger);
+  Adoptiv := TTable.Create(nil);
+  try
+    Adoptiv.DatabaseName := tblPersonen.DatabaseName;
+    Adoptiv.TableName := tblAdoptionen.TableName;
+    Adoptiv.Open;
+    Vater := 0;
+    Mutter := 0;
+    if Adoptiv.FindKey([tblPersonenNummer.AsInteger]) then
+    begin
+      Vater := Adoptiv.FieldByName('Av').AsInteger;
+      Mutter := Adoptiv.FieldByName('Am').AsInteger;
+    end;
+    AEltern.AdoptivvaterNummer := Vater;
+    AEltern.AdoptivmutterNummer := Mutter;
+    AEltern.Adoptivvater := LeseElternperson(Vater);
+    AEltern.Adoptivmutter := LeseElternperson(Mutter);
+  finally
+    Adoptiv.Free;
+  end;
 end;
 
 procedure TDataModule2.LesePersonenAnzeigeKopf(

@@ -38,7 +38,7 @@ var
 implementation
 
 uses
-  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNHofnamenUmbenennen;
+  AHNGlobals, AHNHauptfenster, AHNDatenmodul, AHNHofnamenUmbenennen, AHNHelpers;
 
 {$R ..\Forms\Hofnamenliste.DFM}
 
@@ -114,7 +114,7 @@ begin
     zeile := 0;
     while not DataModule2.tblPersonen.Eof do
     begin
-      Form1.ucase(DataModule2.tblPersonenHausname.AsString, oben);
+      oben := UmlautObercase(DataModule2.tblPersonenHausname.AsString);
       gefunden := Pos(oben, hofname) > 0;
       if chkGenau.Checked then
         gefunden := hofname = DataModule2.tblPersonenHausname.AsString;

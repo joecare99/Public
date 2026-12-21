@@ -16,7 +16,9 @@ die interne Aktualisierung verändert den Änderungszeitpunkt nicht.
 `AHNHelpers.AltersText` bleibt als kompatibler Aufruf erhalten.
 Die Datums-Exits des Bearbeiten-, Details- und Ehe-Tabs liegen in ihren
 Frames. Wochentagsabfragen laufen ueber injizierte Datenmodul-Methoden;
-Datumsmeldungen zeigt der jeweilige Frame. Im Details-Frame aktualisieren die
+Datumsmeldungen zeigt der jeweilige Frame. Beide Personen-Frames und der
+Ehe-Frame aktualisieren ihre Wochentagsanzeigen selbst; die Legacy-Wrapper
+`wt33..wt39` sind aus dem Hauptfenster entfernt. Im Details-Frame aktualisieren die
 semantisch benannten Labels den Wochentag der Personendaten. Die temporaeren
 Ehe-Datumsfelder pruefen nur ihre Eingabe, statt beim Verlassen den Wochentag
 des aktuellen Ehe-Datensatzes zu aktualisieren. Die Geschlechtspruefung liegt
@@ -36,6 +38,79 @@ die laufende Auswahlsitzung wird bei Bedarf ueber einen Host-Callback beendet.
 Die Normalisierung der Verbindungsart im Ehe-Tab wird vom Ehe-Frame aus
 direkt an das Datenmodul delegiert; der bisherige Hauptfenster-Handler ist
 entfallen. Die Speicherung und der Edit-Zustand bleiben unveraendert.
+Die Rasterinitialisierung und Spaltenbreiten der Bearbeiten- und Ehe-Gitter
+liegen in den jeweiligen Frames; das Hauptfenster koordiniert nur die
+Initialisierung.
+Ergebniszeilen fuer nicht verknuepfte Beziehungen und Plausibilitaetspruefung
+werden im `TErgebnislistenModel` gesammelt und im
+`TErgebnislisteViewModel` fuer das Gitter aufbereitet. Der Bearbeiten-Frame
+zeigt sie an und verwaltet die Sprungbindung; `gitterZeile` ist entfallen.
+Der Personenanzeigekopf wird im Datenmodul gelesen; Bearbeiten- und
+Details-Frame setzen jeweils ihre eigenen Namens- und Quellenfelder.
+Elternbeziehungen werden im Datenmodul aus den Datensaetzen gelesen, vom
+Anzeige-ViewModel in Zeilen und Rollen vorbereitet und im Bearbeiten-Frame
+einschliesslich Positionierung, Sichtbarkeit und Sprungbindung dargestellt.
+Das Elternmodel haelt den Neutralstatus fuer Anzeige und Familienmenues;
+der Frame verwendet ihn nur fuer die Darstellung.
+Die Verbindungsdaten werden im Datenmodul gelesen und im Anzeige-ViewModel
+aufbereitet; das Bearbeiten-Frame setzt Zeilen, Anzahl und Sprungbindungen.
+Auch die Kinderlistenanzeige und ihre Sprung-/Beziehungsbindungen liegen im
+Bearbeiten-Frame. Biologische, zusaetzliche und adoptierte Kinder werden im
+Datenmodul gelesen und ihre Rasterzeilen im Anzeige-ViewModel aufbereitet;
+das `TKindSammlung`-Model fuehrt Beziehungen zusammen und markiert Adoptionen.
+Das Hauptfenster koordiniert Datenabruf, Model, ViewModel und Frame.
+Das Speichern geaenderter Kinder- und Verbindungsreihenfolgen liegt im
+Datenmodul; der Frame und das Hauptfenster behandeln die Rasterinteraktion.
+Das Datenmodul speichert oder entfernt auch den aktuellen Personensatz;
+die Meldung eines doppelten Index bleibt im Hauptfenster.
+Beim Bestaetigen eines Personenentwurfs schreibt das Datenmodul die
+Entwurfsfelder und den Beziehungsplan und verwaltet die Nummernreserve;
+die Transaktion wird dort ebenfalls koordiniert. Die Aktualisierung der
+Ansicht erfolgt an der bisherigen Stelle ueber einen Rueckruf.
+Der gemeinsame Kinderbeziehungszustand mit Sprungnummern und Zusatzkindern
+wird vom Hauptfenster gehalten und dem Frame zur Darstellung bereitgestellt;
+Grafik und Familienblatt greifen nicht ueber den Frame darauf zu.
+Die historische roemische Nummerierung liegt in `AHNHelpers`; Grafik und
+Listen verwenden sie ohne Zugriff auf das Hauptfenster.
+Auch Grossschreibung und Tiny-Tafel-Soundex liegen in `AHNHelpers`;
+Listen und Berichtspfade verwenden die reinen Funktionen direkt.
+Die Aktualisierung der Namens-, Orts-, Berufs-, Hof- und Quellentabellen
+liegt im Datenmodul; das Hauptfenster aktualisiert die sichtbaren Listen.
+Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
+und Fortschrittsanzeige bleiben im Hauptfenster.
+Das Datenmodul laedt die Kandidatendaten fuer die Adoptionsauswahl;
+Filterbedienung und Darstellung verbleiben in der Oberflaeche.
+Die Starttabellen und ihre Indizes werden im Datenmodul geoeffnet;
+die Fehlermeldung bei fehlender Personentabelle bleibt im Hauptfenster.
+Namens- und Quellenauswahllisten werden beim Start datenmodulseitig gelesen;
+die Controls werden durch Rueckrufe im Hauptfenster befuellt.
+Die Suche nach nicht verknuepften Beziehungen liest Datensaetze im Datenmodul;
+das Model bewahrt die historische Deduplizierung, das ViewModel vermittelt
+die Ergebniszeilen an die Ansicht.
+Die Geschwistersuche liest und positioniert ihre Tabellen im Datenmodul;
+das bestehende Geschwister-ViewModel bereitet die gemeldeten Rohzeilen auf.
+Die Plausibilitaetspruefung der Personen-Grunddaten verwendet neutrale
+Werte aus dem Datenmodul und Fachregeln im Model.
+Die .hej-Personen und Nachtabellen werden vom Datenmodul geschrieben; das
+Hauptfenster meldet den Fortschritt und liefert die umbrochenen Kommentarzeilen.
+Auch das Einlesen der .hej-Datensaetze und ihrer Nachtabellen liegt im
+Datenmodul; Dateiauswahl und Fortschrittsanzeige bleiben im Hauptfenster.
+Die Namenstags-HTML-Ausgabe formatiert ein eigener Dienst anhand neutraler
+Datensaetze; deren Ermittlung liegt im Datenmodul.
+Die Bildsuche und Auswahl laufen ueber Bildservice und Anzeige-ViewModel;
+der Bearbeiten-Frame leert, laedt und skaliert das Bild fuer seine Controls.
+Die Aktivierungsregeln der Familienmenues liegen in `TFamilienMenueModel`,
+ihre rollengerechten Beschriftungen im `TFamilienMenueViewModel`; das
+Hauptfenster liest Eingabedaten und uebertraegt die Ergebnisse auf Menues.
+Dynamische Familienaktionen werden dedupliziert im
+`TFamilienAktionenModel` gesammelt und im ViewModel fuer die Menueanzeige
+aufbereitet; das Hauptfenster erzeugt daraus die nativen Menueeintraege.
+Das Verknuepfen und transaktionale Trennen von Familienbeziehungen liegt
+derzeit im Datenmodul. Das Model prueft Auswahl, freie Elternstellen und
+Beziehungszyklen ueber eine vom Datenmodul bereitgestellte Elternabfrage.
+Die laufende Auswahl von Beziehungstyp und Bezugsperson gehoert zum
+`TFamilienAuswahlModel`.
+das Hauptfenster behandelt weiterhin Bestaetigung und Anzeigeaktualisierung.
 Der Ehe-Frame behandelt die Orts-Exits; das Datenmodul speichert Eheorte und
 registriert gemeinsame Ortsvorschlaege und Orte. Der gemeinsame Eingabezustand
 liegt im VCL-freien `TOrtEingabeModel`, die Control- und Timersteuerung in

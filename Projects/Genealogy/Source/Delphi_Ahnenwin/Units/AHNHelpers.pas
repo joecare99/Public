@@ -21,6 +21,8 @@ uses
 { 005D3148 / 00550AB8: Zahl auf sechs Stellen mit fuehrenden Nullen. }
 function Zahl6(n: Integer): AnsiString;
 
+procedure RoemischeZahl(ANummer: Integer; var AErgebnis: AnsiString);
+
 { 005D39D8: Zahl auf 25 Stellen mit fuehrenden Leerzeichen; laengere
   Strings werden von links abgeschnitten. }
 function Zahl25(wert: Extended): string;
@@ -44,6 +46,7 @@ function DatumNormalisiertUnit19(const ADatum: AnsiString): AnsiString;
 
 { 00550BFC: Grossbuchstaben inklusive deutscher Umlaute. }
 function UmlautObercase(const AText: AnsiString): AnsiString;
+procedure AhnenSoundex(const AnInput: AnsiString; var AResult: AnsiString);
 
 { 005D3A70: Alter aus Geburt/Taufe und Sterbedatum. }
 function AltersText(gebtag, gebmonat, gebjahr: string;
@@ -54,15 +57,31 @@ function AltersText(gebtag, gebmonat, gebjahr: string;
   originalen ShowMessage-Text. Der Host besitzt nur noch den Dialog. }
 function DatumPruefMeldung(const p1, p2, p3: string): string;
 
-{ 005D7C50 (sub_005D7C50): reine Wochentags-Berechnung des Hauptformulars.
+{ 005D7C50 (sub_005D7C50): urspruengliche reine Wochentags-Berechnung.
   Ein im deutschen Format lesbares Datum "Tag.Monat.Jahr" ergibt 'So'..'Sa',
-  ein nicht lesbares Datum ''. Kein Host-/View-Bezug; die sieben wrappers
-  wt33..wt39 behalten Lesezugriff und Label-Sichtbarkeit. }
+  ein nicht lesbares Datum ''. Kein Host-/View-Bezug; die Frames fragen die
+  Wochentage ab und aktualisieren ihre eigenen Labels. }
 function WochentagName(const ADatum: AnsiString): AnsiString;
 
 implementation
 
 uses AHNWinModel;
+
+procedure RoemischeZahl(ANummer: Integer; var AErgebnis: AnsiString);
+const
+  Zehner: array[0..6] of AnsiString = ('', 'X', 'XX', 'XXX', 'XL', 'L', 'LX');
+  Einer: array[0..9] of AnsiString =
+    ('', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX');
+begin
+  if (ANummer < 0) or (ANummer > 60) then Exit;
+  if ANummer = 0 then
+    AErgebnis := ' '
+  else if ANummer = 49 then
+    { Historische Schreibweise des Originals. }
+    AErgebnis := 'IL'
+  else
+    AErgebnis := Zehner[ANummer div 10] + Einer[ANummer mod 10];
+end;
 
 function GedcomDatumAufteilen(const AWert: string; out ATag, AMonat,
   AJahr: string; out AOriginalSichern: Boolean): Boolean;
@@ -198,6 +217,58 @@ function AltersText(gebtag, gebmonat, gebjahr: string;
 begin
   Result := TAHNWinModel.PersonenAlter(gebtag, gebmonat, gebjahr,
     stjahr, stmonat, sttag, taufjahr, taufmonat, tauftag);
+end;
+
+procedure AhnenSoundex(const AnInput: AnsiString; var AResult: AnsiString);
+  //005D34D8: Soundex. Der erste Buchstabe bleibt stehen, dann kommen
+  //die Ziffern der Buchstabenklassen zu einem vierstelligen Code.
+
+  function sdx_klasse(c: AnsiString): AnsiString;
+  begin
+    // c ist 1 Zeichen (mit ae/oe/ue schon ersetzt)
+    if Pos(c, 'BPFV') > 0 then Result := '1'
+    else if Pos(c, 'CGJKQSXZ') > 0 then Result := '2'
+    else if Pos(c, 'DT') > 0 then Result := '3'
+    else if c = 'L' then Result := '4'
+    else if Pos(c, 'MN') > 0 then Result := '5'
+    else if c = 'R' then Result := '6'
+    else Result := '7';
+  end;
+
+var
+  c: AnsiString;
+  kl: AnsiString;
+  o1: AnsiString;
+  o2: AnsiString;
+  i: Integer;
+begin
+  if AnInput = '' then
+  begin
+    AResult := '';
+    Exit;
+  end;
+  c := UpperCase(Copy(AnInput, 1, 1));
+  kl := ' ';
+  if c = #228 then c := 'A';
+  if c = #246 then c := 'O';
+  if c = #252 then c := 'U';
+  kl := sdx_klasse(c);
+  AResult := c;
+  o1 := '7';
+  o2 := c;
+  for i := 2 to Length(AnInput) do
+  begin
+    c := UpperCase(Copy(AnInput, i, 1));
+    if c = o2 then Continue;
+    kl := sdx_klasse(c);
+    if kl <> o1 then
+      AResult := AResult + kl;
+    o1 := kl;
+    o2 := c;
+  end;
+  while Length(AResult) < 4 do
+    AResult := AResult + '0';
+  AResult := Copy(AResult, 1, 4);
 end;
 
 function UmlautObercase(const AText: AnsiString): AnsiString;

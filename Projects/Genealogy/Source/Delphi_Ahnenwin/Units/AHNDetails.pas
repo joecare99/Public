@@ -135,6 +135,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure BindePersonenDaten(ADataSet: TDataSet);
+    procedure ZeigePersonenquellen(const AQuelle, AQuelleGeburt,
+      AQuelleTaufe, AQuelleSterben, AQuelleBeerdigung: string);
     procedure SetzePersonenWochentagAbfrage(
       AAbfrage: TPersonenWochentagAbfrage);
     procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
@@ -327,6 +329,16 @@ procedure TDetailsFrame.BindePersonenDaten(ADataSet: TDataSet);
 begin
   dscDetailsPerson.DataSet := ADataSet;
   SetzeGebundeneFelder(dscDetailsPerson);
+end;
+
+procedure TDetailsFrame.ZeigePersonenquellen(const AQuelle, AQuelleGeburt,
+  AQuelleTaufe, AQuelleSterben, AQuelleBeerdigung: string);
+begin
+  cmbWert11.Text := AQuelle;
+  cmbWert12.Text := AQuelleGeburt;
+  cmbWert13.Text := AQuelleTaufe;
+  cmbWert14.Text := AQuelleSterben;
+  cmbWert15.Text := AQuelleBeerdigung;
 end;
 
 procedure TDetailsFrame.SetzePersonenWochentagAbfrage(

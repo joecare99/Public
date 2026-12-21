@@ -628,7 +628,7 @@ begin
     begin
       if Trim(gStartNummerText) <> '' then            //005581D3-005581E4 (jbe 55824A)
       begin
-        Form1.roem(blockIndex, roemtext);                   //005581E6-005581F2
+        RoemischeZahl(blockIndex, roemtext);                 //005581E6-005581F2
         gStrTextWert192 := roemtext;                 //005581F7-005581FF
         gIntWert19 := blockIndex;                        //00558204
         //0055820A-00558224: tote Rechnung - das Original berechnete
