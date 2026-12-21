@@ -163,6 +163,8 @@ Die Partnersuche durchlaeuft Personen und Ehen im Datenmodul, verwendet
 Suchregeln im Modell und bereitet Trefferzeilen im Anzeige-ViewModel auf.
 Das Loeschen einer Person, ihrer Eheverweise und Elternbezuege sowie die
 Nummernreserve liegen im Datenmodul; die Bestaetigung bleibt im Formular.
+Beim Starten des Bearbeitungsmodus und beim Programmende verantwortet das
+Datenmodul die BDE-Edit-, Post- und Close-Operationen.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

@@ -4424,8 +4424,7 @@ end;
 
 procedure TForm1.SetzeBearbeitungsmodus;
 begin
-  DataModule2.tblPersonen.Edit;
-  DataModule2.tblEhen.Edit;
+  DataModule2.BeginneBearbeitungsmodus;
 end;
 
 destructor TForm1.Destroy;
@@ -4554,34 +4553,9 @@ begin
     DataModule2.StoppeOrtsvorschlaege;
     VerwirfAktivenPersonenEntwurf;
     if Trim(BearbeitenFrame.dbtNummer.Field.AsString) <> '' then
-    begin
-      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
-      begin
-        try
-          DataModule2.tblPersonen.Post;
-        except
-        end;
-      end;
-
-      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
-        if (DataModule2.tblEhenNummer.AsInteger > 0) or
-           (DataModule2.tblEhenEpnum.AsInteger > 0) then
-        begin
-          try
-            DataModule2.tblEhen.Post;
-          except
-          end;
-        end;
-
-      if DataModule2.tblPersonenNummer.AsInteger > 0 then
+      if DataModule2.SpeichereVorProgrammende then
         datsich;
-    end;
-
-    DataModule2.tblPersonen.Close;
-    DataModule2.tblNummernReserve.Close;
-    DataModule2.tblEhen.Close;
-    DataModule2.tblFokoMitglieder.Close;
-    DataModule2.tblBerufe.Close;
+    DataModule2.SchliesseTabellenBeiProgrammende;
 
     if FileExists(gDatenPfad + 'vorfa.txt') then
       SysUtils.DeleteFile(gDatenPfad + 'vorfa.txt');

@@ -1320,7 +1320,8 @@ var
     altExcelFilter, altExcelHauptIndex, altNachnamenIndex, altOrteIndex,
     ortsname, namensTestKommentar, altQuellenIndex, altHausFilter6,
     altPartnerIndex6, altPartnerIndex7, altPartnerIndexEhe, altPartnerMasterFeld,
-    altPartnerFilter6, altPartnerFilter7, altReserveIndex: string;
+    altPartnerFilter6, altPartnerFilter7, altReserveIndex,
+    altEndeID, altEndeTrauzeuge, altEndeKommentar: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1692,6 +1693,38 @@ begin
       DataModule2.tblPersonen.IndexName := '';
       DataModule2.tblPersonen.FindKey([Basis + 1]);
       partnerProbe.Free;
+    end;
+    DataModule2.tblEhen.First;
+    Check(not DataModule2.tblEhen.Eof, 'Ehe fuer Speichertest');
+    altEndeID := DataModule2.tblPersonenIDNR.AsString;
+    altEndeTrauzeuge := DataModule2.tblEhenTrauz.AsString;
+    altEndeKommentar := DataModule2.tblPersonenKommentar.AsString;
+    try
+      DataModule2.BeginneBearbeitungsmodus;
+      Check(DataModule2.tblPersonen.State = dsEdit, 'Person in Bearbeitung');
+      Check(DataModule2.tblEhen.State = dsEdit, 'Ehe in Bearbeitung');
+      DataModule2.tblPersonenIDNR.AsString := 'T-Save';
+      DataModule2.tblEhenTrauz.AsString := 'T-Save';
+      Check(DataModule2.SpeichereVorProgrammende, 'Person fuer Sicherung vorhanden');
+      Check(DataModule2.tblPersonen.State = dsBrowse, 'Person gespeichert');
+      Check(DataModule2.tblEhen.State = dsBrowse, 'Ehe gespeichert');
+      CheckEquals('T-Save', DataModule2.tblPersonenIDNR.AsString);
+      CheckEquals('T-Save', DataModule2.tblEhenTrauz.AsString);
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then DataModule2.tblPersonen.Cancel;
+      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
+      DataModule2.BeginnePersonenLadevorgang;
+      try
+        DataModule2.tblPersonen.Edit;
+        DataModule2.tblPersonenIDNR.AsString := altEndeID;
+        DataModule2.tblPersonenKommentar.AsString := altEndeKommentar;
+        DataModule2.tblPersonen.Post;
+      finally
+        DataModule2.BeendePersonenLadevorgang;
+      end;
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenTrauz.AsString := altEndeTrauzeuge;
+      DataModule2.tblEhen.Post;
     end;
     reserveOffen := DataModule2.tblNummernReserve.Active;
     altReserveIndex := DataModule2.tblNummernReserve.IndexName;

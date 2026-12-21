@@ -861,6 +861,9 @@ type
     procedure LoeschePersonMitBeziehungen(ANummer: Integer;
       const AGeschlecht: string);
     procedure AktualisierePersonenNachLoeschung;
+    procedure BeginneBearbeitungsmodus;
+    function SpeichereVorProgrammende: Boolean;
+    procedure SchliesseTabellenBeiProgrammende;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3821,6 +3824,37 @@ begin
   tblPersonen5.Refresh;
   tblPersonen7.Open;
   tblPersonen7.Refresh;
+end;
+
+procedure TDataModule2.BeginneBearbeitungsmodus;
+begin
+  tblPersonen.Edit;
+  tblEhen.Edit;
+end;
+
+function TDataModule2.SpeichereVorProgrammende: Boolean;
+begin
+  if tblPersonen.State in [dsEdit, dsInsert] then
+    try
+      tblPersonen.Post;
+    except
+    end;
+  if tblEhen.State in [dsEdit, dsInsert] then
+    if (tblEhenNummer.AsInteger > 0) or (tblEhenEpnum.AsInteger > 0) then
+      try
+        tblEhen.Post;
+      except
+      end;
+  Result := tblPersonenNummer.AsInteger > 0;
+end;
+
+procedure TDataModule2.SchliesseTabellenBeiProgrammende;
+begin
+  tblPersonen.Close;
+  tblNummernReserve.Close;
+  tblEhen.Close;
+  tblFokoMitglieder.Close;
+  tblBerufe.Close;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);
