@@ -297,7 +297,8 @@ var
   WarOffen, BestandAngelegt, NeuAngelegt, DritterAngelegt: Boolean;
   AlterIndex: string;
   Marke: TBookmark;
-  Anzahl: Integer;
+  Anzahl, OFBNr: Integer;
+  OFBAbk: AnsiString;
 begin
   WarOffen := DataModule2.tblOrte.Active;
   AlterIndex := DataModule2.tblOrte.IndexName;
@@ -315,8 +316,14 @@ begin
     Check(not DataModule2.tblOrte.FindKey([DritterOrt]));
     DataModule2.tblOrte.Append;
     DataModule2.tblOrteOrt.AsString := Bestand;
+    DataModule2.tblOrteAbk.AsString := 'ZP';
     DataModule2.tblOrte.Post;
     BestandAngelegt := True;
+    Check(DataModule2.LeseOFBOrt(Bestand, OFBAbk, OFBNr));
+    CheckEquals('ZP', Trim(string(OFBAbk)));
+    CheckEquals(DataModule2.tblOrte.RecNo, OFBNr);
+    CheckEquals('ort_', DataModule2.tblOrte.IndexName);
+    Check(not DataModule2.LeseOFBOrt('ZPTestFehlt', OFBAbk, OFBNr));
     Anzahl := DataModule2.tblOrte.RecordCount;
     DataModule2.RegistriereDetailsEheorte(Bestand + ' Zusatz', NeuerOrt, '  ');
     NeuAngelegt := True;

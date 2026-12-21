@@ -35,7 +35,6 @@ type
     dlgOeffnen: TOpenDialog; //310
     dlgSpeichern: TSaveDialog; //314
     procedure ofb2; //0058CB84
-    procedure oabk(AIn: AnsiString; var AErgebnis: AnsiString); //00584EBC
     procedure illki(ALine: AnsiString; ANr: Integer; var AErgebnis: AnsiString); //00584350
     procedure gedein_5; //005BFB94
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //00584254
@@ -80,7 +79,7 @@ uses
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
-  AHNOFBVorschauDaten;
+  AHNOFBVorschauDaten, AHNOFBOrte;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -873,7 +872,7 @@ begin
       begin
         if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then    {0058FDE1..FE11 [560] Trim jbe->FE82}
         begin
-          oabk(DataModule2.tblPersonenGebort.AsString, u);            {0058FE13..FE3A eax=[ebp-4]}
+          ErgaenzeOFBOrt(DataModule2.tblPersonenGebort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);            {0058FE13..FE3A eax=[ebp-4]}
           gStrTextWert39 := gStrTextWert39 + u;                    {0058FE3F..FE4A LStrCat}
         end;
       end
@@ -896,7 +895,7 @@ begin
         begin
           if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then {0058FFEC..001C [570] Trim jbe->0059008D}
           begin
-            oabk(DataModule2.tblPersonenTaufort.AsString, u);         {0059001E..0045}
+            ErgaenzeOFBOrt(DataModule2.tblPersonenTaufort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);         {0059001E..0045}
             gStrTextWert39 := gStrTextWert39 + u;                  {0059004A..0055 LStrCat}
           end;
         end
@@ -918,7 +917,7 @@ begin
       begin
         if Trim(DataModule2.tblPersonenStort.AsString) <> '' then     {005901F2..0222 [588] Trim jbe->0293}
         begin
-          oabk(DataModule2.tblPersonenStort.AsString, u);             {00590224..024B}
+          ErgaenzeOFBOrt(DataModule2.tblPersonenStort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);             {00590224..024B}
           gStrTextWert39 := gStrTextWert39 + u;                    {00590250..025B LStrCat}
         end;
       end
@@ -983,7 +982,7 @@ begin
                   begin
                     if Trim(DataModule2.tblEhen4Saort.AsString) <> '' then {0059074E..077E [4F0] jbe->07EF}
                     begin
-                      oabk(DataModule2.tblEhen4Saort.AsString, u);  {00590780..07A7 eax=[ebp-4]}
+                      ErgaenzeOFBOrt(DataModule2.tblEhen4Saort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);  {00590780..07A7 eax=[ebp-4]}
                       gStrTextWert39 := gStrTextWert39 + u;          {005907AC..07B7 LStrCat}
                     end;
                   end
@@ -1018,7 +1017,7 @@ begin
                     end;
                     if Trim(DataModule2.tblEhen4Hort.AsString) <> '' then {00590A72..0AA2 [4DC] jbe->0B13}
                     begin
-                      oabk(DataModule2.tblEhen4Hort.AsString, u);    {00590AA4..0ACB}
+                      ErgaenzeOFBOrt(DataModule2.tblEhen4Hort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);    {00590AA4..0ACB}
                       gStrTextWert39 := gStrTextWert39 + u;           {00590AD0..0ADB LStrCat}
                     end;
                   end
@@ -1156,7 +1155,7 @@ begin
                 begin
                   if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then {005915DA..160A [560] jbe->167B}
                   begin
-                    oabk(DataModule2.tblPersonenGebort.AsString, u);         {0059160C..1633 eax=[ebp-4]}
+                    ErgaenzeOFBOrt(DataModule2.tblPersonenGebort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);         {0059160C..1633 eax=[ebp-4]}
                     gStrTextWert39 := gStrTextWert39 + u;                 {00591638..1643 LStrCat}
                   end;
                 end
@@ -1177,7 +1176,7 @@ begin
                 begin
                   if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then  {005917E5..1815 [570] jbe->1886}
                   begin
-                    oabk(DataModule2.tblPersonenTaufort.AsString, u);          {00591817..183E}
+                    ErgaenzeOFBOrt(DataModule2.tblPersonenTaufort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);          {00591817..183E}
                     gStrTextWert39 := gStrTextWert39 + u;
                   end;
                 end
@@ -1198,7 +1197,7 @@ begin
                 begin
                   if Trim(DataModule2.tblPersonenStort.AsString) <> '' then    {005919EB..1A1B [588] jbe->1A8C}
                   begin
-                    oabk(DataModule2.tblPersonenStort.AsString, u);            {00591A1D..1A44}
+                    ErgaenzeOFBOrt(DataModule2.tblPersonenStort.AsString, gStrTextWert36, u, DataModule2.LeseOFBOrt);            {00591A1D..1A44}
                     gStrTextWert39 := gStrTextWert39 + u;
                   end;
                 end
@@ -1335,7 +1334,7 @@ begin
                           gStrTextWert36 := gStrTextWert36 + v;
                           if gIntWert2413 = 1 then begin          {00593DFC..03 jne->3E7C}
                             if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin {00593E05..35 jbe->F3D3}
-                              oabk(DataModule2.tblPersonenGebort.AsString, v); {00593E4B..62}
+                              ErgaenzeOFBOrt(DataModule2.tblPersonenGebort.AsString, gStrTextWert36, v, DataModule2.LeseOFBOrt); {00593E4B..62}
                               gStrTextWert39 := gStrTextWert39 + v;
                             end;
                           end
@@ -1351,7 +1350,7 @@ begin
                             gStrTextWert36 := gStrTextWert36 + v + ' ' + DataModule2.tblPersonenTaufort.AsString; {00593FFB..4B CatN ebx edx=5}
                             if gIntWert2413 = 1 then begin       {00594000..07 jne->3DB5}
                               if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin {00594009..39 jbe->F3D3}
-                                oabk(DataModule2.tblPersonenTaufort.AsString, v); {0059403F..56}
+                                ErgaenzeOFBOrt(DataModule2.tblPersonenTaufort.AsString, gStrTextWert36, v, DataModule2.LeseOFBOrt); {0059403F..56}
                                 gStrTextWert39 := gStrTextWert39 + v;
                               end;
                             end
@@ -1373,7 +1372,7 @@ begin
                       gStrTextWert36 := gStrTextWert36 + v;
                       if gIntWert2413 = 1 then begin          {00594251..57 jne->3F9F}
                         if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin {00594253..83 jbe->F4}
-                          oabk(DataModule2.tblPersonenStort.AsString, v); {00594285..AC}
+                          ErgaenzeOFBOrt(DataModule2.tblPersonenStort.AsString, gStrTextWert36, v, DataModule2.LeseOFBOrt); {00594285..AC}
                           gStrTextWert39 := gStrTextWert39 + v;
                         end;
                       end
@@ -1500,7 +1499,7 @@ begin
                           gStrTextWert36 := gStrTextWert36 + v;
                           if gIntWert2413 = 1 then begin     {00592A0E..15 jne->00592A87}
                             if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin {00592A17..47 jbe->00592AB8}
-                              oabk(DataModule2.tblPersonenGebort.AsString, v); {00592A49..62}
+                              ErgaenzeOFBOrt(DataModule2.tblPersonenGebort.AsString, gStrTextWert36, v, DataModule2.LeseOFBOrt); {00592A49..62}
                               gStrTextWert39 := gStrTextWert39 + v;
                             end;
                           end
@@ -1516,7 +1515,7 @@ begin
                             gStrTextWert36 := gStrTextWert36 + v;
                             if gIntWert2413 = 1 then begin   {00592C19..20 jne->00592C92}
                               if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin {00592C22..52 jbe->00592CC3}
-                                oabk(DataModule2.tblPersonenTaufort.AsString, v); {00592C54..5D}
+                                ErgaenzeOFBOrt(DataModule2.tblPersonenTaufort.AsString, gStrTextWert36, v, DataModule2.LeseOFBOrt); {00592C54..5D}
                                 gStrTextWert39 := gStrTextWert39 + v;
                               end;
                             end
@@ -1538,7 +1537,7 @@ begin
                           gStrTextWert36 := gStrTextWert36 + v;
                           if gIntWert2413 = 1 then begin     {00592E9E..05}
                             if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin {00592EAC..29 jbe->00592F3A}
-                              oabk(DataModule2.tblPersonenStort.AsString, v); {00592ED1..EE}
+                              ErgaenzeOFBOrt(DataModule2.tblPersonenStort.AsString, gStrTextWert36, v, DataModule2.LeseOFBOrt); {00592ED1..EE}
                               gStrTextWert39 := gStrTextWert39 + v;
                             end;
                           end
@@ -1753,31 +1752,6 @@ begin
   end;
 end;
 
-procedure TForm3.oabk(AIn: AnsiString; var AErgebnis: AnsiString);
-var
-  u: AnsiString;
-begin
-  { Looks up the abbreviation of a place in Table13 (index "ort_") and
-    appends it (or the place itself when no abbreviation exists) together
-    with the record number, to gStrTextWert36. }
-  AErgebnis := '';
-  if Trim(AIn) = '' then
-    Exit;
-  DataModule2.tblOrte.IndexName := 'ort_';
-  if DataModule2.tblOrte.FindKey([AIn]) then
-  begin
-    if Trim(DataModule2.tblOrteAbk.AsString) = '' then
-      gStrTextWert36 := gStrTextWert36 + ' ' + AIn
-    else
-    begin
-      gStrTextWert36 := gStrTextWert36 + ' ' +
-        Trim(DataModule2.tblOrteAbk.AsString);
-      sub_00576EB0(DataModule2.tblOrte.RecNo, u);
-      AErgebnis := u + '*';
-    end;
-  end;
-end;
-
 procedure TForm3.illki(ALine: AnsiString; ANr: Integer;
   var AErgebnis: AnsiString);
 var
@@ -1872,7 +1846,7 @@ begin
       begin
         if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then
         begin
-          oabk(DataModule2.tblPersonenGebort.AsString, text1);
+          ErgaenzeOFBOrt(DataModule2.tblPersonenGebort.AsString, gStrTextWert36, text1, DataModule2.LeseOFBOrt);
           gStrTextWert39 := gStrTextWert39 + text1;
         end
         else
@@ -1893,7 +1867,7 @@ begin
       begin
         if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then
         begin
-          oabk(DataModule2.tblPersonenTaufort.AsString, text1);
+          ErgaenzeOFBOrt(DataModule2.tblPersonenTaufort.AsString, gStrTextWert36, text1, DataModule2.LeseOFBOrt);
           gStrTextWert39 := gStrTextWert39 + text1;
         end
         else
@@ -1918,7 +1892,7 @@ begin
       begin
         if Trim(DataModule2.tblPersonenStort.AsString) <> '' then
         begin
-          oabk(DataModule2.tblPersonenStort.AsString, text1);
+          ErgaenzeOFBOrt(DataModule2.tblPersonenStort.AsString, gStrTextWert36, text1, DataModule2.LeseOFBOrt);
           gStrTextWert39 := gStrTextWert39 + text1;
         end
         else

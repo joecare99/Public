@@ -2069,3 +2069,6 @@ Die bisher lokale OFB-Datumsnormalisierung liegt als reine Hilfsroutine in
 `AHNHelpers`; ihre vom Unit1-Format abweichenden Regeln bleiben erhalten.
 `AHNOFBVorschauDaten` sammelt die Druckzeilen und stellt das Lesezeichen
 wieder her; Vorschaufenster und Darstellungsoptionen bleiben in der UI.
+OFB-Ortsabkuerzungen werden im Datenmodul gelesen und in `AHNOFBOrte`
+formatiert; der verwendete Tabellenindex steht getrennt von UI-Texten in
+`AHNImportExportFormatStrings`.

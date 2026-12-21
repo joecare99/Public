@@ -916,6 +916,8 @@ type
     function OrtslistenPersonenAnzahl: Integer;
     function FamilienblattPersonenAnzahl: Integer;
     procedure BereiteFamilienblattQuellenVor;
+    function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
+      out ADatensatz: Integer): Boolean;
     function SpitzbasisPersonenAnzahl: Integer;
     function SpitzbasisProbandHatEltern: Boolean;
     function GeschachtelteNachfahrenPersonenAnzahl: Integer;
@@ -1125,7 +1127,8 @@ var
 
 implementation
 
-uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils;
+uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
+  AHNImportExportFormatStrings;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -6997,6 +7000,21 @@ begin
     tblAlphabetListe.IndexName := 'ds'
   else
     tblAlphabetListe.IndexName := 'Namvg';
+end;
+
+function TDataModule2.LeseOFBOrt(const AOrt: AnsiString;
+  out AAbkuerzung: AnsiString; out ADatensatz: Integer): Boolean;
+begin
+  tblOrte.IndexName := IEOFBOrtsindex;
+  Result := tblOrte.FindKey([AOrt]);
+  if Result then
+  begin
+    AAbkuerzung := tblOrteAbk.AsString;
+    if Trim(AAbkuerzung) <> '' then
+      ADatensatz := tblOrte.RecNo
+    else
+      ADatensatz := 0;
+  end;
 end;
 
 procedure TDataModule2.BereiteFamilienblattQuellenVor;

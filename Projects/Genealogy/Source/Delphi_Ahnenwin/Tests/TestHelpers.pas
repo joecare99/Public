@@ -3,7 +3,7 @@ unit TestHelpers;
 interface
 
 uses
-  TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals;
+  TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte;
 
 type
   THelperTests = class(TTestCase)
@@ -28,6 +28,7 @@ type
     procedure TestDatumUnit1HK;
     procedure TestDatumUnit1Normal;
     procedure TestOFBDatumNormalisieren;
+    procedure TestOFBOrtFormatierung;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -36,6 +37,52 @@ type
   end;
 
 implementation
+
+type
+  TOFBOrtProbe = class
+    Anzahl: Integer;
+    Gefunden: Boolean;
+    Abkuerzung: AnsiString;
+    function Lesen(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
+      out ADatensatz: Integer): Boolean;
+  end;
+
+function TOFBOrtProbe.Lesen(const AOrt: AnsiString;
+  out AAbkuerzung: AnsiString; out ADatensatz: Integer): Boolean;
+begin
+  Inc(Anzahl);
+  Result := Gefunden;
+  AAbkuerzung := Abkuerzung;
+  ADatensatz := 42;
+end;
+
+procedure THelperTests.TestOFBOrtFormatierung;
+var
+  Probe: TOFBOrtProbe;
+  Text, Ergebnis: AnsiString;
+begin
+  Probe := TOFBOrtProbe.Create;
+  try
+    Text := 'Start';
+    Ergebnis := 'alt';
+    ErgaenzeOFBOrt(' ', Text, Ergebnis, Probe.Lesen);
+    CheckEquals(0, Probe.Anzahl);
+    CheckEquals('', string(Ergebnis));
+    ErgaenzeOFBOrt('Fehlt', Text, Ergebnis, Probe.Lesen);
+    CheckEquals('Start', string(Text));
+    CheckEquals('', string(Ergebnis));
+    Probe.Gefunden := True;
+    ErgaenzeOFBOrt('Ort', Text, Ergebnis, Probe.Lesen);
+    CheckEquals('Start Ort', string(Text));
+    CheckEquals('', string(Ergebnis));
+    Probe.Abkuerzung := ' Abk ';
+    ErgaenzeOFBOrt('Ort', Text, Ergebnis, Probe.Lesen);
+    CheckEquals('Start Ort Abk', string(Text));
+    CheckEquals('000042*', string(Ergebnis));
+  finally
+    Probe.Free;
+  end;
+end;
 
 procedure THelperTests.TestOFBDatumNormalisieren;
 var
