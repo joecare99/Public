@@ -15,6 +15,7 @@ type
   TFamilienblattAdoptivEltern = record
     Vater, Mutter: TFamilienblattAdoptivPerson;
   end;
+  TFamilienblattAdoptivPersonen = array of TFamilienblattAdoptivPerson;
   TFamilienblattPersonKopf = record
     Name, Vornamen, ID, Religion, Beruf, Hausname, Geburtsjahr, Sterbejahr: string;
   end;
@@ -85,10 +86,55 @@ function FamilienblattVerwandtenEhepartner(const ADaten: TFamilienblattEhepartne
 procedure SchreibeFamilienblattVerwandtenEhen(var ADatei: TextFile;
   ABeginnen: TFamilienblattEhenBeginnen; ALesen: TFamilienblattEheLesen;
   AWeiter: TFamilienblattEheWeiter; AOrtVorbereiten: TFamilienblattOrtVorbereiten);
+function SchreibeFamilienblattVerwandtenAdoptiveltern(var ADatei: TextFile;
+  const ADaten: TFamilienblattAdoptivEltern): Boolean;
+function SchreibeFamilienblattAdoptivkinder(var ADatei: TextFile;
+  const ADaten: TFamilienblattAdoptivPersonen): Boolean;
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+function FamilienblattAdoptivName(const APerson: TFamilienblattAdoptivPerson): string;
+begin
+  Result := APerson.Name + ' ' + APerson.Vornamen;
+  if Trim(APerson.Beruf) <> '' then Result := Result + ', ' + APerson.Beruf;
+end;
+
+function SchreibeFamilienblattVerwandtenAdoptiveltern(var ADatei: TextFile;
+  const ADaten: TFamilienblattAdoptivEltern): Boolean;
+var
+  Text: string;
+begin
+  Text := '';
+  if ADaten.Vater.Vorhanden then
+  begin
+    Text := FamilienblattAdoptivName(ADaten.Vater);
+    if ADaten.Mutter.Vorhanden then
+    begin
+      if Trim(Text) <> '' then Text := Text + ' und ';
+      Text := Text + FamilienblattAdoptivName(ADaten.Mutter);
+    end;
+  end;
+  Result := Trim(Text) <> '';
+  if Result then WriteLn(ADatei, 'adoptiert von ' + Text + '<BR>');
+end;
+
+function SchreibeFamilienblattAdoptivkinder(var ADatei: TextFile;
+  const ADaten: TFamilienblattAdoptivPersonen): Boolean;
+var
+  I: Integer;
+  Text: string;
+begin
+  Text := '';
+  for I := 0 to Length(ADaten) - 1 do
+  begin
+    if I > 0 then Text := Text + '; ';
+    Text := Text + FamilienblattAdoptivName(ADaten[I]);
+  end;
+  Result := Trim(Text) <> '';
+  if Result then WriteLn(ADatei, 'adoptierte: ' + Text + '<BR>');
+end;
 
 procedure SchreibeFamilienblattVerwandtenEhen(var ADatei: TextFile;
   ABeginnen: TFamilienblattEhenBeginnen; ALesen: TFamilienblattEheLesen;

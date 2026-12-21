@@ -32,6 +32,7 @@ type
     procedure TestVerwandtenEhePraefix;
     procedure TestVerwandtenEhepartner;
     procedure TestVerwandtenEhenLauf;
+    procedure TestVerwandtenAdoptionenHtml;
   end;
 
 implementation
@@ -125,6 +126,47 @@ begin
   finally
     Orte.Free;
     Ehen.Free;
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
+
+procedure TFamilienblattTests.TestVerwandtenAdoptionenHtml;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Eltern: TFamilienblattAdoptivEltern;
+  Kinder: TFamilienblattAdoptivPersonen;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Eltern.Vater.Vorhanden := True; Eltern.Vater.Name := 'Vater';
+    Eltern.Vater.Vornamen := 'Hans'; Eltern.Vater.Beruf := 'Bauer';
+    Eltern.Mutter.Vorhanden := True; Eltern.Mutter.Name := 'Mutter';
+    Eltern.Mutter.Vornamen := 'Anna'; Eltern.Mutter.Beruf := '';
+    SetLength(Kinder, 2);
+    Kinder[0].Name := 'Kind1'; Kinder[0].Vornamen := 'A';
+    Kinder[1].Name := 'Kind2'; Kinder[1].Vornamen := 'B'; Kinder[1].Beruf := 'Arzt';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      Check(SchreibeFamilienblattVerwandtenAdoptiveltern(Datei, Eltern));
+      Check(SchreibeFamilienblattAdoptivkinder(Datei, Kinder));
+      Eltern.Vater.Vorhanden := False;
+      Check(not SchreibeFamilienblattVerwandtenAdoptiveltern(Datei, Eltern));
+      SetLength(Kinder, 0);
+      Check(not SchreibeFamilienblattAdoptivkinder(Datei, Kinder));
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(2, Zeilen.Count);
+    CheckEquals('adoptiert von Vater Hans, Bauer und Mutter Anna<BR>', Zeilen[0]);
+    CheckEquals('adoptierte: Kind1 A; Kind2 B, Arzt<BR>', Zeilen[1]);
+  finally
     Zeilen.Free;
     Windows.DeleteFile(Dateiname);
   end;

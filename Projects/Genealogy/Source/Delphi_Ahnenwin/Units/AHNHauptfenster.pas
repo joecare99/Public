@@ -5422,6 +5422,7 @@ var
   kommentarIndex: Integer;                      //[ebp-24] Kommentar-Zeilenloop
   kopfOptionen: TFamilienblattVerwandtenOptionen;
   lebensOptionen: TFamilienblattLebensOptionen;
+  adoptivEltern: TFamilienblattAdoptivEltern;
 begin
   { (005F2F6C) HTML-Datenblock einer Person fuer die Familientafel: der
     uebergebene Text ist die Rollen-Bezeichnung (z.B. '    Vater : '),
@@ -5479,89 +5480,12 @@ begin
         DataModule2.BereiteFamilienblattOrtVor);
     //005F4B1A-005F5079: Adoptierte Eltern/Kinder aus Table31 [2A4]
     //und der abschliessende </DD></DL>-Tag.
-    DataModule2.tblOrte.IndexName := '';                //005F4B24
-    textPuffer := '';                                        //005F4B2C (ebp-20)
-    if DataModule2.tblPersonen7.FindKey(
-         [DataModule2.tblPersonen6Nummer.AsInteger]) then    //005F4B77
+    if DataModule2.LeseFamilienblattVerwandtenAdoptiveltern(adoptivEltern) then
     begin
-      //005F4B7C-005F4DDD: Kistat (9D4) gesetzt -> die adoptierten
-      //Eltern aus Table31 (Av 2B0 / Am 2B4) aufloesen.
-      if DataModule2.tblPersonen7Kistat.AsString <> '' then
-      begin
-        DataModule2.tblAdoptionen.Open;                      //005F4B41
-        DataModule2.tblAdoptionen.IndexName := '';           //005F4BB3
-        if DataModule2.tblAdoptionen.FindKey(
-             [DataModule2.tblPersonen6Nummer.AsInteger]) then //005F4BE2
-        begin
-          { Original 005F4C19: nur Table17.FindKey([Table31Av]).
-            Ein zusaetzliches Table31.FindKey([Av]) schlug fehl
-            (Table31 enthaelt nur Nummer=2) und unterdrueckte die
-            Adoptionszeile. }
-          if DataModule2.tblPersonen7.FindKey(
-               [DataModule2.tblAdoptionenAv.AsInteger]) then   //005F4C19
-          begin
-            textPuffer := DataModule2.tblPersonen7Name.AsString + ' ' +
-                    DataModule2.tblPersonen7Vornamen.AsString;
-            if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-              textPuffer := textPuffer + ', ' + DataModule2.tblPersonen7Beruf.AsString;
-            DataModule2.tblPersonen7.FindKey(
-              [DataModule2.tblAdoptionenAm.AsInteger]);      //005F4CDE
-            if DataModule2.tblPersonen7.FindKey(
-                 [DataModule2.tblAdoptionenAm.AsInteger]) then //005F4CE5
-            begin
-              if Trim(textPuffer) <> '' then textPuffer := textPuffer + ' und '; //005F4CF9
-              textPuffer := textPuffer + DataModule2.tblPersonen7Name.AsString +
-                      ' ' + DataModule2.tblPersonen7Vornamen.AsString;
-              if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-                textPuffer := textPuffer + ', ' +
-                        DataModule2.tblPersonen7Beruf.AsString;
-            end;
-          end;
-          if Trim(textPuffer) <> '' then
-          begin
-            Writeln(TextFile(gHtmlDatei),
-              'adoptiert von ' + textPuffer + '<BR>');       //005F4DBE
-            Inc(gSachZeilenZaehler);                        //005F4DE2
-          end;
-        end;
-      end;
-      //005F4DE4-005F5060: adoptierte Kinder - Index 'adopv'
-      //(maennlich) bzw. 'adopm' (weiblich), Namensliste mit '; '.
-      textPuffer := '';                                      //005F4DE7
-      DataModule2.tblAdoptionen.Open;                        //005F4DF4
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then
-        DataModule2.tblAdoptionen.IndexName := 'adopv';      //005F4E3C
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then
-        DataModule2.tblAdoptionen.IndexName := 'adopm';      //005F4E84
-      kommentarIndex := 1;                                        //005F4E89 (ESI)
-      if DataModule2.tblAdoptionen.FindKey(
-           [DataModule2.tblPersonen6Nummer.AsInteger]) then  //005F4EB8
-      begin
-        repeat
-          if DataModule2.tblPersonen7.FindKey(
-               [DataModule2.tblAdoptionenNummer.AsInteger]) then //005F4EF4
-          begin
-            if kommentarIndex > 1 then textPuffer := textPuffer + '; ';       //005F4F0E
-            textPuffer := textPuffer + DataModule2.tblPersonen7Name.AsString +
-                    ' ' + DataModule2.tblPersonen7Vornamen.AsString;
-            if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-              textPuffer := textPuffer + ', ' +
-                      DataModule2.tblPersonen7Beruf.AsString;
-            Inc(kommentarIndex);                                  //005F4FA4
-          end;
-          DataModule2.tblAdoptionen.Next;                    //005F4FAD
-          if DataModule2.tblAdoptionen.EOF then Break;
-        until (DataModule2.tblAdoptionenAv.AsInteger <>
-               DataModule2.tblPersonen6Nummer.AsInteger) and
-              (DataModule2.tblAdoptionenAm.AsInteger <>
-               DataModule2.tblPersonen6Nummer.AsInteger);    //005F5005
-        if Trim(textPuffer) <> '' then
-        begin
-          Writeln(TextFile(gHtmlDatei),
-            'adoptierte: ' + textPuffer + '<BR>');           //005F503A
-          Inc(gSachZeilenZaehler);                          //005F505E
-        end;
-      end;
+      if SchreibeFamilienblattVerwandtenAdoptiveltern(TextFile(gHtmlDatei),
+        adoptivEltern) then Inc(gSachZeilenZaehler);
+      if SchreibeFamilienblattAdoptivkinder(TextFile(gHtmlDatei),
+        DataModule2.LeseFamilienblattAdoptivkinder) then Inc(gSachZeilenZaehler);
     end;
     Writeln(TextFile(gHtmlDatei), '</DD></DL>');    //005F506A
   finally

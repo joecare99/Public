@@ -87,6 +87,7 @@ type
     procedure StelleSpitzbasisTabellenzustandWiederHer(ATabelle: TTable;
       var AZustand: TSpitzbasisTabellenZustand);
     function PersonenSnapshot(DataSet: TDataSet): string;
+    function LeseFamilienblattPerson7: TFamilienblattAdoptivPerson;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -887,6 +888,9 @@ type
     function LeseFamilienblattVerwandtenEhezeile(out AEhe: TFamilienblattEheDaten;
       out APartner: TFamilienblattEhepartner): Boolean;
     procedure NaechsteFamilienblattVerwandtenEhe;
+    function LeseFamilienblattVerwandtenAdoptiveltern(
+      out ADaten: TFamilienblattAdoptivEltern): Boolean;
+    function LeseFamilienblattAdoptivkinder: TFamilienblattAdoptivPersonen;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3761,6 +3765,63 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattPerson7: TFamilienblattAdoptivPerson;
+begin
+  Result.Vorhanden := True;
+  Result.Name := tblPersonen7Name.AsString;
+  Result.Vornamen := tblPersonen7Vornamen.AsString;
+  Result.Beruf := tblPersonen7Beruf.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattVerwandtenAdoptiveltern(
+  out ADaten: TFamilienblattAdoptivEltern): Boolean;
+begin
+  tblOrte.IndexName := '';
+  ADaten.Vater.Vorhanden := False;
+  ADaten.Mutter.Vorhanden := False;
+  Result := tblPersonen7.FindKey([tblPersonen6Nummer.AsInteger]);
+  if not Result then Exit;
+  if tblPersonen7Kistat.AsString <> '' then
+  begin
+    tblAdoptionen.Open;
+    tblAdoptionen.IndexName := '';
+    if tblAdoptionen.FindKey([tblPersonen6Nummer.AsInteger]) then
+      if tblPersonen7.FindKey([tblAdoptionenAv.AsInteger]) then
+      begin
+        ADaten.Vater := LeseFamilienblattPerson7;
+        tblPersonen7.FindKey([tblAdoptionenAm.AsInteger]);
+        if tblPersonen7.FindKey([tblAdoptionenAm.AsInteger]) then
+          ADaten.Mutter := LeseFamilienblattPerson7;
+      end;
+  end;
+end;
+
+function TDataModule2.LeseFamilienblattAdoptivkinder: TFamilienblattAdoptivPersonen;
+var
+  Anzahl: Integer;
+begin
+  SetLength(Result, 0);
+  tblAdoptionen.Open;
+  if UpperCase(tblPersonen6Geschlecht.AsString) = 'M' then
+    tblAdoptionen.IndexName := 'adopv';
+  if UpperCase(tblPersonen6Geschlecht.AsString) = 'W' then
+    tblAdoptionen.IndexName := 'adopm';
+  if tblAdoptionen.FindKey([tblPersonen6Nummer.AsInteger]) then
+  begin
+    repeat
+      if tblPersonen7.FindKey([tblAdoptionenNummer.AsInteger]) then
+      begin
+        Anzahl := Length(Result);
+        SetLength(Result, Anzahl + 1);
+        Result[Anzahl] := LeseFamilienblattPerson7;
+      end;
+      tblAdoptionen.Next;
+      if tblAdoptionen.Eof then Break;
+    until (tblAdoptionenAv.AsInteger <> tblPersonen6Nummer.AsInteger) and
+      (tblAdoptionenAm.AsInteger <> tblPersonen6Nummer.AsInteger);
+  end;
 end;
 
 function TDataModule2.BeginneFamilienblattVerwandtenEhen: Boolean;

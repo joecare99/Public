@@ -1417,7 +1417,7 @@ var
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
     partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben,
     partner5Offen, partner5Gefiltert, eltern2Offen, eltern6Offen,
-    adoptionOffen, person7Offen: Boolean;
+    adoptionOffen, person7Offen, adoptionAngelegt: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1428,6 +1428,7 @@ var
   vorfahrenEhe: TVorfahrenEheDaten;
   familienblattEhe: TFamilienblattEheDaten;
   adoptivEltern: TFamilienblattAdoptivEltern;
+  adoptivKinder: TFamilienblattAdoptivPersonen;
   familienblattKopf: TFamilienblattPersonKopf;
   familienblattLeben: TFamilienblattLebensdaten;
   familienblattZusatz: TFamilienblattPersonZusatz;
@@ -2084,6 +2085,7 @@ begin
     altAdoptionsindex := DataModule2.tblAdoptionen.IndexName;
     altPerson7Index := DataModule2.tblPersonen7.IndexName;
     altePerson7 := DataModule2.tblPersonen7Nummer.AsInteger;
+    adoptionAngelegt := False;
     try
       DataModule2.tblAdoptionen.Open;
       DataModule2.tblAdoptionen.IndexName := '';
@@ -2094,12 +2096,64 @@ begin
       DataModule2.tblAdoptionenAv.AsInteger := Basis + 1;
       DataModule2.tblAdoptionenAm.AsInteger := Basis + 3;
       DataModule2.tblAdoptionen.Post;
+      adoptionAngelegt := True;
       Check(DataModule2.LeseFamilienblattAdoption(Basis + 7, adoptivEltern));
       Check(adoptivEltern.Vater.Vorhanden);
       CheckEquals('NachTest1', adoptivEltern.Vater.Name);
       CheckEquals('Testberuf', adoptivEltern.Vater.Beruf);
       Check(adoptivEltern.Mutter.Vorhanden);
       CheckEquals('NachTest3', adoptivEltern.Mutter.Name);
+      excelPersonenOffen := DataModule2.tblPersonen6.Active;
+      altExcelPersonIndex := DataModule2.tblPersonen6.IndexName;
+      vorher := 0;
+      if excelPersonenOffen and not DataModule2.tblPersonen6.IsEmpty then
+        vorher := DataModule2.tblPersonen6Nummer.AsInteger;
+      try
+        DataModule2.tblPersonen7.IndexName := '';
+        Check(DataModule2.tblPersonen7.FindKey([Basis + 7]));
+        DataModule2.tblPersonen7.Edit;
+        DataModule2.tblPersonen7Kistat.AsString := 'A';
+        DataModule2.tblPersonen7.Post;
+        DataModule2.tblPersonen6.Open;
+        DataModule2.tblPersonen6.IndexName := '';
+        Check(DataModule2.tblPersonen6.FindKey([Basis + 7]));
+        Check(DataModule2.LeseFamilienblattVerwandtenAdoptiveltern(adoptivEltern));
+        Check(adoptivEltern.Vater.Vorhanden and adoptivEltern.Mutter.Vorhanden);
+        CheckEquals('NachTest1', adoptivEltern.Vater.Name);
+        CheckEquals('NachTest3', adoptivEltern.Mutter.Name);
+        Check(DataModule2.tblPersonen6.FindKey([Basis + 1]));
+        adoptivKinder := DataModule2.LeseFamilienblattAdoptivkinder;
+        CheckEquals(1, Length(adoptivKinder));
+        CheckEquals('NachTest7', adoptivKinder[0].Name);
+        Check(DataModule2.tblPersonen6.FindKey([Basis + 3]));
+        adoptivKinder := DataModule2.LeseFamilienblattAdoptivkinder;
+        CheckEquals(1, Length(adoptivKinder));
+        CheckEquals('NachTest7', adoptivKinder[0].Name);
+        DataModule2.tblAdoptionen.IndexName := '';
+        Check(DataModule2.tblAdoptionen.FindKey([Basis + 7]));
+        DataModule2.tblAdoptionen.Edit;
+        DataModule2.tblAdoptionenAv.AsInteger := Basis + 999;
+        DataModule2.tblAdoptionen.Post;
+        Check(DataModule2.tblPersonen6.FindKey([Basis + 7]));
+        Check(DataModule2.LeseFamilienblattVerwandtenAdoptiveltern(adoptivEltern));
+        Check(not adoptivEltern.Vater.Vorhanden);
+        Check(not adoptivEltern.Mutter.Vorhanden,
+          'Ohne auffindbaren Vater wird Mutter historisch nicht gelesen');
+      finally
+        DataModule2.tblPersonen7.IndexName := '';
+        if DataModule2.tblPersonen7.FindKey([Basis + 7]) then
+        begin
+          DataModule2.tblPersonen7.Edit;
+          DataModule2.tblPersonen7Kistat.Clear;
+          DataModule2.tblPersonen7.Post;
+        end;
+        DataModule2.tblPersonen6.IndexName := '';
+        if vorher > 0 then DataModule2.tblPersonen6.FindKey([vorher]);
+        DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;
+        if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
+      end;
+      DataModule2.tblAdoptionen.IndexName := '';
+      Check(DataModule2.tblAdoptionen.FindKey([Basis + 7]));
       DataModule2.tblAdoptionen.Edit;
       DataModule2.tblAdoptionenAv.AsInteger := 0;
       DataModule2.tblAdoptionen.Post;
@@ -2109,7 +2163,8 @@ begin
     finally
       if DataModule2.tblAdoptionen.State in [dsEdit, dsInsert] then
         DataModule2.tblAdoptionen.Cancel;
-      if DataModule2.tblAdoptionen.FindKey([Basis + 7]) then
+      DataModule2.tblAdoptionen.IndexName := '';
+      if adoptionAngelegt and DataModule2.tblAdoptionen.FindKey([Basis + 7]) then
         DataModule2.tblAdoptionen.Delete;
       DataModule2.tblAdoptionen.IndexName := altAdoptionsindex;
       if not adoptionOffen then DataModule2.tblAdoptionen.Close;
