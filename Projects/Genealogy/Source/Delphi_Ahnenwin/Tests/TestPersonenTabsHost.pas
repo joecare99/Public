@@ -2777,7 +2777,7 @@ end;
 procedure TPersonenTabsHostTests.TestVornamenExitVergibtFehlendeNummer;
 var
   I, J, Vorher, AlteMaxNummer, ReserveNummer, ErwarteteNummer: Integer;
-  AlterIndex, AlterFilter: string;
+  AlterIndex, AlterFilter, AlterBearbeitenName, AlterDetailsName: string;
   AltSchen, AltNeu, WarGefiltert: Boolean;
   Reserven: TStringList;
 begin
@@ -2785,6 +2785,8 @@ begin
   AlteMaxNummer := gIntWert120;
   AltSchen := Form1.schen1.Enabled;
   AltNeu := Form1.neu1.Enabled;
+  AlterBearbeitenName := Form1.BearbeitenFrame.cmbWert4.Text;
+  AlterDetailsName := Form1.DetailsFrame.cmbWert10.Text;
   Reserven := TStringList.Create;
   DataModule2.tblNummernReserve.Open;
   AlterIndex := DataModule2.tblNummernReserve.IndexName;
@@ -2800,9 +2802,9 @@ begin
   end;
   try
     Check(not DataModule2.tblPersonen.FindKey([0]), 'Nummer 0 muss frei sein');
-    for I := 0 to 2 do
+    for I := 0 to 4 do
     begin
-      if I < 2 then
+      if (I < 2) or (I = 3) then
       begin
         ReserveNummer := 900000 + I;
         Check(not DataModule2.tblNummernReserve.FindKey([ReserveNummer]));
@@ -2847,6 +2849,24 @@ begin
           Check(Form1.neu1.Enabled,
             'Vornameneingabe aktiviert das Neumenue');
         end
+        else if I = 3 then
+        begin
+          Form1.BearbeitenFrame.cmbWert4.Text := '';
+          Form1.DBLookupComboBox16Exit;
+          CheckEquals(0, DataModule2.tblPersonenNummer.AsInteger,
+            'Leerer Name vergibt keine Nummer');
+          Form1.BearbeitenFrame.cmbWert4.Text := 'Test';
+          Form1.DBLookupComboBox16Exit;
+        end
+        else if I = 4 then
+        begin
+          Form1.DetailsFrame.cmbWert10.Text := '';
+          Form1.DBLookupComboBox17Exit;
+          CheckEquals(0, DataModule2.tblPersonenNummer.AsInteger,
+            'Leerer Name vergibt keine Nummer');
+          Form1.DetailsFrame.cmbWert10.Text := 'Test';
+          Form1.DBLookupComboBox17Exit;
+        end
         else
         begin
           if I = 1 then
@@ -2867,7 +2887,7 @@ begin
         end;
         CheckEquals(ErwarteteNummer,
           DataModule2.tblPersonenNummer.AsInteger);
-        if I = 2 then
+        if (I = 2) or (I = 4) then
           CheckEquals(ErwarteteNummer, gIntWert120);
         DataModule2.tblPersonen.CheckBrowseMode;
         Check(DataModule2.tblPersonen.FindKey([ReserveNummer]));
@@ -2902,6 +2922,8 @@ begin
     gIntWert120 := AlteMaxNummer;
     Form1.schen1.Enabled := AltSchen;
     Form1.neu1.Enabled := AltNeu;
+    Form1.BearbeitenFrame.cmbWert4.Text := AlterBearbeitenName;
+    Form1.DetailsFrame.cmbWert10.Text := AlterDetailsName;
     Reserven.Free;
   end;
 end;

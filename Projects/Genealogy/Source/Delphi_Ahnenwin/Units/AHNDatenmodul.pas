@@ -921,6 +921,7 @@ type
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
+    procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2236,6 +2237,30 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
+begin
+  if tblPersonenNummer.AsInteger - 1 < 0 then
+  begin
+    tblPersonen.Edit;
+    tblNummernReserve.First;
+    if tblNummernReserve.RecordCount > 0 then
+    begin
+      if tblNummernReserveNum.AsInteger > 0 then
+      begin
+        tblPersonenNummer.AsInteger := tblNummernReserveNum.AsInteger;
+        tblNummernReserve.Delete;
+        if tblPersonenNummer.AsInteger > AHoechsteNummer then
+          AHoechsteNummer := tblPersonenNummer.AsInteger;
+      end;
+    end
+    else
+    begin
+      tblPersonenNummer.AsInteger := AHoechsteNummer + 1;
+      Inc(AHoechsteNummer);
+    end;
+  end;
 end;
 
 procedure TDataModule2.OrdneEhenUndKinder(AFortschritt: TListenFortschritt);

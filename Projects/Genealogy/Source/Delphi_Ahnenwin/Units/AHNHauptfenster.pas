@@ -892,28 +892,7 @@ procedure TForm1.DBLookupComboBox17Exit;
 begin
   //00603740: Die Nummer eines geloeschten Datensatzes wieder benutzen.
   if Trim(DetailsFrame.cmbWert10.Text) <> '' then
-  begin
-    if DataModule2.tblPersonenNummer.AsInteger - 1 < 0 then
-    begin
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblNummernReserve.First;
-      if DataModule2.tblNummernReserve.RecordCount > 0 then
-      begin
-        if DataModule2.tblNummernReserveNum.AsInteger > 0 then
-        begin
-          DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
-          DataModule2.tblNummernReserve.Delete;
-          if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
-            gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-        end;
-      end
-      else
-      begin
-        DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
-        Inc(gIntWert120);
-      end;
-    end;
-  end;
+    DataModule2.VergibFehlendePersonennummer(gIntWert120);
 end;
 
 procedure TForm1.DBLookupComboBox16Exit;
@@ -921,28 +900,7 @@ begin
   //006038A8: Die Nummer eines geloeschten Datensatzes wieder benutzen
   //und neu1 aktivieren, wenn ComboBox10 einen Eintrag hat.
   if Trim(BearbeitenFrame.cmbWert4.Text) <> '' then
-  begin
-    if DataModule2.tblPersonenNummer.AsInteger - 1 < 0 then
-    begin
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblNummernReserve.First;
-      if DataModule2.tblNummernReserve.RecordCount > 0 then
-      begin
-        if DataModule2.tblNummernReserveNum.AsInteger > 0 then
-        begin
-          DataModule2.tblPersonenNummer.AsInteger := DataModule2.tblNummernReserveNum.AsInteger;
-          DataModule2.tblNummernReserve.Delete;
-          if DataModule2.tblPersonenNummer.AsInteger > gIntWert120 then
-            gIntWert120 := DataModule2.tblPersonenNummer.AsInteger;
-        end;
-      end
-      else
-      begin
-        DataModule2.tblPersonenNummer.AsInteger := gIntWert120 + 1;
-        Inc(gIntWert120);
-      end;
-    end;
-  end;
+    DataModule2.VergibFehlendePersonennummer(gIntWert120);
   if Trim(DetailsFrame.cmbWert10.Text) <> '' then
     neu1.Enabled := True;
 end;
