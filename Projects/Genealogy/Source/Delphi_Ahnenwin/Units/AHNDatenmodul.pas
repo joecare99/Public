@@ -919,6 +919,8 @@ type
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
+    procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
+    procedure OeffneAdressenExportPersonen;
     function SpitzbasisPersonenAnzahl: Integer;
     function SpitzbasisProbandHatEltern: Boolean;
     function GeschachtelteNachfahrenPersonenAnzahl: Integer;
@@ -7001,6 +7003,18 @@ begin
     tblAlphabetListe.IndexName := 'ds'
   else
     tblAlphabetListe.IndexName := 'Namvg';
+end;
+
+procedure TDataModule2.SetzeAdressenExportJahresfilter(AJahr: Integer);
+begin
+  tblPersonen7.Filter := jahrFilterText(AJahr);
+  tblPersonen7.Filtered := True;
+end;
+
+procedure TDataModule2.OeffneAdressenExportPersonen;
+begin
+  tblPersonen7.Open;
+  tblPersonen7.IndexName := IEAdressenPersonenIndex;
 end;
 
 function TDataModule2.LeseAdressenExportPerson(

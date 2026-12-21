@@ -2075,3 +2075,5 @@ formatiert; der verwendete Tabellenindex steht getrennt von UI-Texten in
 Beim Adressenexport liest das Datenmodul die Adresse lebender Personen;
 `AHNAdressenExport` formatiert die tabgetrennten Zeilen. Dialog und
 Fortschritt bleiben im Formular.
+Der optionale Jahresfilter und der Personenindex fuer den Adressenexport
+werden ebenfalls im Datenmodul vorbereitet.

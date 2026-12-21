@@ -9,6 +9,7 @@ const
   IEAdressenHerr = 'Herr';
   IEAdressenHerrn = 'Herrn';
   IEAdressenFrau = 'Frau';
+  IEAdressenPersonenIndex = 'namgeb';
 
 implementation
 

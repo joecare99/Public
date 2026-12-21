@@ -2161,14 +2161,10 @@ begin
 
   if gJahresFilter > 1 then                                         {005B3B76..5B3B7E jle -> 5B3C17}
   begin
-    DataModule2.tblPersonen7.Filter := 'gebjahr<=' +                     {005B3B84..5B3BC9 CatN edx=4}
-      IntToStr(gJahresFilter) +                                     {005B3B89..5B3B9B erster IntToStr}
-      ' and taufjahr<=' + IntToStr(gJahresFilter);                  {005B3BA6..5B3BB8; 5B3BCE vtbl+198}
-    DataModule2.tblPersonen7.Filtered := True;                           {005B3BE9..5B3BFA [13C] vtbl+190 dl=1}
+    DataModule2.SetzeAdressenExportJahresfilter(gJahresFilter);
     Form1.BearbeitenFrame.dbtNummer.Color := $FFFF;                                   {005B3C00..5B3C12 [7B4] SetColor 0FFFF}
   end;
-  DataModule2.tblPersonen7.Open;                                         {005B3C17..5B3C24}
-  DataModule2.tblPersonen7.IndexName := 'namgeb';                        {005B3C29..5B3C3B}
+  DataModule2.OeffneAdressenExportPersonen;
   Screen.Cursor := crHourGlass;                                     {005B3C40..5B3C4B 0FFF5 = -11}
   DataModule2.tblPersonen7.First;                                        {005B3C50..5B3C5D}
   Form1.BearbeitenFrame.lblWert19.Caption := IEAdressenSchreiben;                    {005B3C62..5B3C74 [404] SetText}

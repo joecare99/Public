@@ -296,7 +296,7 @@ const
 var
   Person: TAdressenExportPerson;
   PersonOffen, OrtOffen, PersonGefiltert, PersonAngelegt, OrtAngelegt: Boolean;
-  PersonIndex, OrtIndex: string;
+  PersonIndex, OrtIndex, PersonFilter: string;
   PersonMarke, OrtMarke: TBookmark;
 begin
   PersonOffen := DataModule2.tblPersonen7.Active;
@@ -304,6 +304,7 @@ begin
   PersonIndex := DataModule2.tblPersonen7.IndexName;
   OrtIndex := DataModule2.tblOrte.IndexName;
   PersonGefiltert := DataModule2.tblPersonen7.Filtered;
+  PersonFilter := DataModule2.tblPersonen7.Filter;
   PersonMarke := nil;
   OrtMarke := nil;
   PersonAngelegt := False;
@@ -352,11 +353,18 @@ begin
     Check(DataModule2.LeseAdressenExportPerson(Person));
     CheckEquals('Weg 1', string(Person.Adresse1));
     CheckEquals('', string(Person.Ort));
+    DataModule2.OeffneAdressenExportPersonen;
+    CheckEquals('namgeb', DataModule2.tblPersonen7.IndexName);
+    DataModule2.SetzeAdressenExportJahresfilter(1950);
+    Check(DataModule2.tblPersonen7.Filtered);
+    CheckEquals('gebjahr<=1950 and taufjahr<=1950',
+      DataModule2.tblPersonen7.Filter);
   finally
     if DataModule2.tblPersonen7.State in [dsEdit, dsInsert] then
       DataModule2.tblPersonen7.Cancel;
     if DataModule2.tblOrte.State in [dsEdit, dsInsert] then
       DataModule2.tblOrte.Cancel;
+    DataModule2.tblPersonen7.Filtered := False;
     DataModule2.tblPersonen7.IndexName := '';
     if PersonAngelegt and DataModule2.tblPersonen7.FindKey([TestNummer]) then
       DataModule2.tblPersonen7.Delete;
@@ -364,6 +372,7 @@ begin
     if OrtAngelegt and DataModule2.tblOrte.FindKey([TestOrt]) then
       DataModule2.tblOrte.Delete;
     DataModule2.tblPersonen7.IndexName := PersonIndex;
+    DataModule2.tblPersonen7.Filter := PersonFilter;
     DataModule2.tblPersonen7.Filtered := PersonGefiltert;
     DataModule2.tblOrte.IndexName := OrtIndex;
     if PersonMarke <> nil then
