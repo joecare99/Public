@@ -31,6 +31,10 @@ Auch die Umbenennung von Berufen und Hofnamen verwendet das Datenmodul:
 Listenindex, vorhandene Zielwerte, leere Werte und die Aktualisierung der
 Personentabellen bleiben erhalten; bei Scanfehlern werden Controls wieder
 freigegeben und eine unveraenderte Datensatzposition wiederhergestellt.
+Die Nachnamenumbenennung liegt ebenfalls im Datenmodul. Sie sammelt die
+Treffer des BDE-Namensindex vor dem Schreiben anhand ihrer Personennummern,
+damit unveraenderte Namen oder reine Gross-/Kleinschreibungswechsel nicht
+erneut denselben Indexeintrag bearbeiten.
 Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
 das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in

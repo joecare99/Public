@@ -18,6 +18,7 @@ type
     procedure TestFixtureVoraussetzungen;
     procedure TestStartAuswahllisten;
     procedure TestBerufsUndHofnamenUmbenennen;
+    procedure TestNachnamenUmbenennen;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestFrischeTestordnerUndManifest;
@@ -434,6 +435,74 @@ begin
     finally
       Fehler.Free;
     end;
+  finally
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestNachnamenUmbenennen;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+
+  procedure Person(ANummer: Integer; const AName, AJahr: string);
+  begin
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := ANummer;
+    Daten.tblPersonenName.AsString := AName;
+    Daten.tblPersonenGebjahr.AsString := AJahr;
+    Daten.tblPersonen.Post;
+  end;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'nachname_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblNachnamen.EmptyTable;
+    Daten.tblPersonen.Open;
+    Person(11, 'Alpha', '1901');
+    Person(12, 'Alpha', '1902');
+    Person(13, 'AlphaX', '1903');
+    Daten.tblPersonen2.Open;
+    Daten.tblPersonen3.Open;
+    Daten.tblPersonen4.Open;
+    Daten.tblPersonen5.Open;
+    Daten.tblPersonen6.Open;
+    Daten.tblNachnamen.Open;
+    Daten.tblNachnamen.Append;
+    Daten.tblNachnamenName.AsString := 'Alpha';
+    Daten.tblNachnamen.Post;
+    Daten.tblNachnamen.Append;
+    Daten.tblNachnamenName.AsString := 'AlphaX';
+    Daten.tblNachnamen.Post;
+    Check(Daten.tblPersonen.FindKey([13]));
+    Daten.NachnameUmbenennen('Alpha', 'Alpha');
+    Check(Daten.tblPersonen.FindKey([11]));
+    CheckEquals('Alpha', Daten.tblPersonenName.AsString);
+    Check(Daten.tblPersonen.FindKey([13]));
+    Daten.NachnameUmbenennen('Alpha', 'ALPHA');
+    CheckEquals(13, Daten.tblPersonenNummer.AsInteger);
+    Check(Daten.tblPersonen.FindKey([11]));
+    CheckEquals('ALPHA', Daten.tblPersonenName.AsString);
+    Check(Daten.tblPersonen.FindKey([12]));
+    CheckEquals('ALPHA', Daten.tblPersonenName.AsString);
+    Check(Daten.tblPersonen.FindKey([13]));
+    CheckEquals('AlphaX', Daten.tblPersonenName.AsString);
+    Check(Daten.tblPersonen.FindKey([11]));
+    Daten.NachnameUmbenennen('ALPHA', 'AlphaX');
+    CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
+    CheckEquals('AlphaX', Daten.tblPersonenName.AsString);
+    Check(Daten.tblPersonen.FindKey([11]));
+    CheckEquals('AlphaX', Daten.tblPersonenName.AsString);
+    Check(Daten.tblPersonen.FindKey([12]));
+    CheckEquals('AlphaX', Daten.tblPersonenName.AsString);
+    Daten.tblNachnamen.IndexName := 'nam_';
+    Check(not Daten.tblNachnamen.FindKey(['ALPHA']));
+    Check(Daten.tblNachnamen.FindKey(['AlphaX']));
+    CheckEquals(1, Daten.tblNachnamen.RecordCount);
   finally
     Daten.Free;
   end;

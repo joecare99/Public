@@ -1091,6 +1091,7 @@ type
     procedure LeseHofnamenliste(AWerte: TStrings);
     procedure BerufUmbenennen(const AAlt, ANeu: string);
     procedure HofnameUmbenennen(const AAlt, ANeu: string);
+    procedure NachnameUmbenennen(const AAlt, ANeu: string);
     procedure ScannePersonensuchfeld(AFeld: TPersonenSuchfeld;
       AFilter: TPersonenfeldPruefen;
       AEmpfaenger: TPersonenSuchtrefferEmpfaenger);
@@ -5045,6 +5046,73 @@ begin
     tblPersonenHausname);
   tblPersonen7.Open;
   tblPersonen7.Refresh;
+  tblPersonen2.Refresh;
+  tblPersonen3.Refresh;
+  tblPersonen4.Refresh;
+  tblPersonen5.Refresh;
+  tblPersonen6.Refresh;
+end;
+
+procedure TDataModule2.NachnameUmbenennen(const AAlt, ANeu: string);
+var
+  Nummern: array of Integer;
+  Anzahl, I: Integer;
+begin
+  tblNachnamen.Open;
+  tblNachnamen.IndexName := DSIndexNachname;
+  if tblNachnamen.FindKey([AAlt]) then
+    tblNachnamen.Delete;
+  if not tblNachnamen.FindKey([ANeu]) then
+  begin
+    tblNachnamen.Append;
+    tblNachnamenName.AsString := ANeu;
+    tblNachnamen.Post;
+  end;
+
+  if ANeu <> AAlt then
+  begin
+    if tblPersonenName.AsString = AAlt then
+    begin
+      tblPersonen.Edit;
+      tblPersonenName.AsString := ANeu;
+      tblPersonen.Post;
+    end;
+
+    tblPersonen7.Open;
+    tblPersonen7.IndexName := DSIndexNameGeburt;
+    tblPersonen7.SetRange([AAlt], [AAlt]);
+    Anzahl := 0;
+    try
+      tblPersonen7.First;
+      while not tblPersonen7.Eof do
+      begin
+        if Anzahl = Length(Nummern) then
+          SetLength(Nummern, Anzahl * 2 + 16);
+        Nummern[Anzahl] := tblPersonen7Nummer.AsInteger;
+        Inc(Anzahl);
+        tblPersonen7.Next;
+      end;
+    finally
+      tblPersonen7.CancelRange;
+      tblPersonen7.IndexName := '';
+    end;
+    for I := 0 to Anzahl - 1 do
+      if tblPersonen7.FindKey([Nummern[I]]) then
+      begin
+        tblPersonen7.Edit;
+        tblPersonen7Name.AsString := ANeu;
+        tblPersonen7.Post;
+      end;
+  end
+  else
+  begin
+    tblPersonen7.Open;
+    tblPersonen7.IndexName := DSIndexNameGeburt;
+    tblPersonen7.First;
+    tblPersonen7.IndexName := '';
+  end;
+
+  tblPersonen.Refresh;
   tblPersonen2.Refresh;
   tblPersonen3.Refresh;
   tblPersonen4.Refresh;
