@@ -2045,3 +2045,10 @@ Adressdokumentation erhalten.
 - **Tests:** `Tests\TestFpPdf.pas` verifies PDF output with text, a line, rectangle, ellipse, multiple pages and separately embedded image data. The initial `tests.cmd` run passed **293 DUnit tests and 49 golden tests**; `build.cmd` succeeded.
 - **Visual verification:** The earlier visual audit applied to the previous renderer and does not validate this Enhanced-Metafile pipeline. Re-render and inspect representative output before making visual-fidelity claims. No byte-for-byte or visual parity with the licensed WPPDF original is claimed; its DLL is unavailable.
 - **Existing fpPDF license notice:** `Compat\fpPDF\LIZENZ-HINWEIS.txt` records the FPC 3.2.2 `fcl-pdf` source and LGPL terms. Keep that notice and the ported source together when distributing the application.
+
+### Import/Export: ersetzter GEDCOM-Import
+
+Der private, nicht aufgerufene `gedein_5_legacy`-Ablauf wurde entfernt.
+Der angebotene Einstieg `gedein_5` verwendet weiterhin den zweistufigen
+GEDCOM-Import. Gemeinsame historische Hilfsroutinen bleiben bis zur
+gesonderten Pruefung ihrer weiteren Aufrufer erhalten.
