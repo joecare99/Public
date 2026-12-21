@@ -5418,9 +5418,8 @@ end;
 procedure TForm1.famblattx_daten(const APraefix: AnsiString);
 var
   einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
-  textPuffer, datumText: AnsiString;           //Temp-Strings / datumNormalisieren
+  textPuffer: AnsiString;
   kommentarIndex: Integer;                      //[ebp-24] Kommentar-Zeilenloop
-  personenNummer: Integer;                 //EDI = Table17Nummer (944)
   zeilenText: AnsiString;                 //[ebp-1C] aufgebaute Ehe-Zeile
   kopfOptionen: TFamilienblattVerwandtenOptionen;
   lebensOptionen: TFamilienblattLebensOptionen;
@@ -5487,86 +5486,9 @@ begin
         begin
           zeilenText := FamilienblattVerwandtenEhePraefix(
             DataModule2.LeseFamilienblattVerwandtenEhe);
-          //005F43A1-005F448A: Partner aus Table17 [13C] anhand
-          //Epnum (4CC) - Name gross, Vorname, Beruf.
-          if DataModule2.tblPersonen7.FindKey(
-               [DataModule2.tblEhen4Epnum.AsInteger]) then //005F43CB
-          begin
-            textPuffer := UmlautObercase(DataModule2.tblPersonen7Name.AsString); //005F43F9
-            zeilenText := zeilenText + textPuffer + ' ' +
-                     DataModule2.tblPersonen7Vornamen.AsString;
-            if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-              zeilenText := zeilenText + ', ' +
-                       DataModule2.tblPersonen7Beruf.AsString; //005F4485
-          end;
-          personenNummer := DataModule2.tblPersonen7Nummer.AsInteger; //005F4497 (EDI)
-          //005F44BF-005F4766: Eltern des Partners als '&lt'/'&gt'
-          //(Vater 948, Mutter 94C), dazwischen jeweils FindKey zurueck.
-          if (DataModule2.tblPersonen7Vater.AsInteger > 0) or
-             (DataModule2.tblPersonen7Mutter.AsInteger > 0) then
-          begin
-            if DataModule2.tblPersonen7Vater.AsInteger > 0 then
-            begin
-              DataModule2.tblPersonen7.FindKey(
-                [DataModule2.tblPersonen7Vater.AsInteger]);    //005F44FE
-              textPuffer := UmlautObercase(DataModule2.tblPersonen7Name.AsString);
-              zeilenText := zeilenText + ' &lt' + textPuffer + ' ' +
-                       DataModule2.tblPersonen7Vornamen.AsString;
-              if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-                zeilenText := zeilenText + ', ' +
-                         DataModule2.tblPersonen7Beruf.AsString;
-              DataModule2.tblPersonen7.FindKey([personenNummer]);    //005F4610
-              zeilenText := zeilenText + '/';                       //005F45EE
-            end
-            else
-              zeilenText := zeilenText + '/';
-            if DataModule2.tblPersonen7Mutter.AsInteger > 0 then
-            begin
-              DataModule2.tblPersonen7.FindKey(
-                [DataModule2.tblPersonen7Mutter.AsInteger]);   //005F4654
-              textPuffer := UmlautObercase(DataModule2.tblPersonen7Name.AsString);
-              zeilenText := zeilenText + textPuffer + ' ' +
-                       Trim(DataModule2.tblPersonen7Vornamen.AsString);
-              if Trim(DataModule2.tblPersonen7Beruf.AsString) <> '' then
-                zeilenText := zeilenText + ', ' +
-                         DataModule2.tblPersonen7Beruf.AsString;
-              zeilenText := zeilenText + '&gt';                     //005F473F
-            end
-            else
-              zeilenText := zeilenText + '&gt;';
-            DataModule2.tblPersonen7.FindKey([personenNummer]);      //005F4761
-          end;
-          //005F4766-005F4AAB: Geburts-/Tauf-/Sterbedaten des
-          //Partners aus Table17 (964..970 / 974..980 / 98C..998).
-          if (Trim(DataModule2.tblPersonen7Gebjahr.AsString) <> '') or
-             (Trim(DataModule2.tblPersonen7Gebort.AsString) <> '') then
-          begin
-            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen7Gebtag.AsString + '.' +
-              DataModule2.tblPersonen7Gebmonat.AsString + '.' +
-              DataModule2.tblPersonen7Gebjahr.AsString); //005F483D
-            zeilenText := zeilenText + ' * ' + datumText + ' ' +
-                     DataModule2.tblPersonen7Gebort.AsString;
-          end;
-          if (Trim(DataModule2.tblPersonen7Taufjahr.AsString) <> '') or
-             (Trim(DataModule2.tblPersonen7Taufort.AsString) <> '') then
-          begin
-            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen7Tauftag.AsString + '.' +
-              DataModule2.tblPersonen7Taufmonat.AsString + '.' +
-              DataModule2.tblPersonen7Taufjahr.AsString); //005F494F
-            zeilenText := zeilenText + ' ~ ' + datumText + ' ' +
-                     DataModule2.tblPersonen7Taufort.AsString;
-          end;
-          if (Trim(DataModule2.tblPersonen7Stjahr.AsString) <> '') or
-             (Trim(DataModule2.tblPersonen7Stort.AsString) <> '') then
-          begin
-            DataModule2.tblOrte.FindKey(
-              [DataModule2.tblPersonen7Stort.AsString]);       //005F49F7
-            datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen7Sttag.AsString + '.' +
-              DataModule2.tblPersonen7Stmonat.AsString + '.' +
-              DataModule2.tblPersonen7Stjahr.AsString); //005F4A75
-            zeilenText := zeilenText + ' + ' + datumText + ' ' +
-                     DataModule2.tblPersonen7Stort.AsString;
-          end;
+          zeilenText := zeilenText + FamilienblattVerwandtenEhepartner(
+            DataModule2.LeseFamilienblattVerwandtenEhepartner,
+            DataModule2.BereiteFamilienblattOrtVor);
           Writeln(TextFile(gHtmlDatei), zeilenText + '<BR>'); //005F4ACE
           DataModule2.tblEhen4.Next;                        //005F4AE0
           if DataModule2.tblEhen4.EOF then Break;

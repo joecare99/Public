@@ -30,6 +30,7 @@ type
     procedure TestDokumentRahmenHtml;
     procedure TestVerwandtenLebensdatenHtml;
     procedure TestVerwandtenEhePraefix;
+    procedure TestVerwandtenEhepartner;
   end;
 
 implementation
@@ -65,6 +66,48 @@ begin
   Daten.Verbindung := 'HK';
   Daten.HJahr := '1902';
   CheckEquals('o-o 3.4.1902 : ', FamilienblattVerwandtenEhePraefix(Daten));
+end;
+
+procedure TFamilienblattTests.TestVerwandtenEhepartner;
+var
+  Daten: TFamilienblattEhepartner;
+  Probe: TFamilienblattOrtProbe;
+begin
+  Probe := TFamilienblattOrtProbe.Create;
+  try
+    Daten.Gefunden := True;
+    Daten.Partner.Name := 'partner'; Daten.Partner.Vornamen := 'Hans';
+    Daten.Partner.Beruf := 'Bauer';
+    Daten.Vater.Vorhanden := True; Daten.Vater.Name := 'vater';
+    Daten.Vater.Vornamen := 'Karl'; Daten.Vater.Beruf := 'Schmied';
+    Daten.Mutter.Vorhanden := True; Daten.Mutter.Name := 'mutter';
+    Daten.Mutter.Vornamen := ' Anna '; Daten.Mutter.Beruf := '';
+    Daten.Leben.Gebtag := '1'; Daten.Leben.Gebmonat := '2';
+    Daten.Leben.Gebjahr := '1900'; Daten.Leben.Gebort := 'A';
+    Daten.Leben.Tauftag := '3'; Daten.Leben.Taufmonat := '4';
+    Daten.Leben.Taufjahr := '1900'; Daten.Leben.Taufort := 'B';
+    Daten.Leben.Sttag := '5'; Daten.Leben.Stmonat := '6';
+    Daten.Leben.Stjahr := '1980'; Daten.Leben.Stort := 'C';
+    CheckEquals('PARTNER Hans, Bauer &ltVATER Karl, Schmied/MUTTER Anna&gt' +
+      ' * 1.2.1900 A ~ 3.4.1900 B + 5.6.1980 C',
+      FamilienblattVerwandtenEhepartner(Daten, Probe.Vorbereiten));
+    CheckEquals('2:C;', Probe.Aktionen);
+    Daten.Leben.Gebjahr := ''; Daten.Leben.Gebort := '';
+    Daten.Leben.Taufjahr := ''; Daten.Leben.Taufort := '';
+    Daten.Leben.Stjahr := ''; Daten.Leben.Stort := '';
+    Daten.Mutter.Vorhanden := False;
+    CheckEquals('PARTNER Hans, Bauer &ltVATER Karl, Schmied/&gt;',
+      FamilienblattVerwandtenEhepartner(Daten, Probe.Vorbereiten));
+    Daten.Vater.Vorhanden := False;
+    Daten.Mutter.Vorhanden := True;
+    CheckEquals('PARTNER Hans, Bauer/MUTTER Anna&gt',
+      FamilienblattVerwandtenEhepartner(Daten, Probe.Vorbereiten));
+    Daten.Gefunden := False;
+    Daten.Mutter.Vorhanden := False;
+    CheckEquals('', FamilienblattVerwandtenEhepartner(Daten, Probe.Vorbereiten));
+  finally
+    Probe.Free;
+  end;
 end;
 
 procedure TFamilienblattTests.TestVerwandtenLebensdatenHtml;

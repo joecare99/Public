@@ -43,6 +43,11 @@ type
   TFamilienblattOrtAktion = (foaGeburt, foaTaufe, foaTod, foaBestattung);
   TFamilienblattOrtVorbereiten = procedure(AArt: TFamilienblattOrtAktion;
     const AOrt: string) of object;
+  TFamilienblattEhepartner = record
+    Gefunden: Boolean;
+    Partner, Vater, Mutter: TFamilienblattAdoptivPerson;
+    Leben: TFamilienblattLebensdaten;
+  end;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
@@ -71,10 +76,61 @@ procedure SchreibeFamilienblattVerwandtenLebensdaten(var ADatei: TextFile;
   const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen;
   AOrtVorbereiten: TFamilienblattOrtVorbereiten);
 function FamilienblattVerwandtenEhePraefix(const ADaten: TFamilienblattEheDaten): string;
+function FamilienblattVerwandtenEhepartner(const ADaten: TFamilienblattEhepartner;
+  AOrtVorbereiten: TFamilienblattOrtVorbereiten): string;
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+function FamilienblattVerwandtenEhepartner(const ADaten: TFamilienblattEhepartner;
+  AOrtVorbereiten: TFamilienblattOrtVorbereiten): string;
+var
+  Datum: string;
+
+  function Name(const APerson: TFamilienblattAdoptivPerson;
+    AVornamenTrimmen: Boolean): string;
+  var
+    Vornamen: string;
+  begin
+    Vornamen := APerson.Vornamen;
+    if AVornamenTrimmen then Vornamen := Trim(Vornamen);
+    Result := UmlautObercase(APerson.Name) + ' ' + Vornamen;
+    if Trim(APerson.Beruf) <> '' then Result := Result + ', ' + APerson.Beruf;
+  end;
+begin
+  Result := '';
+  if ADaten.Gefunden then Result := Name(ADaten.Partner, False);
+  if ADaten.Vater.Vorhanden or ADaten.Mutter.Vorhanden then
+  begin
+    if ADaten.Vater.Vorhanden then
+      Result := Result + ' &lt' + Name(ADaten.Vater, False);
+    Result := Result + '/';
+    if ADaten.Mutter.Vorhanden then
+      Result := Result + Name(ADaten.Mutter, True) + '&gt'
+    else
+      Result := Result + '&gt;';
+  end;
+  if (Trim(ADaten.Leben.Gebjahr) <> '') or (Trim(ADaten.Leben.Gebort) <> '') then
+  begin
+    Datum := DatumNormalisiertUnit1(ADaten.Leben.Gebtag + '.' +
+      ADaten.Leben.Gebmonat + '.' + ADaten.Leben.Gebjahr);
+    Result := Result + ' * ' + Datum + ' ' + ADaten.Leben.Gebort;
+  end;
+  if (Trim(ADaten.Leben.Taufjahr) <> '') or (Trim(ADaten.Leben.Taufort) <> '') then
+  begin
+    Datum := DatumNormalisiertUnit1(ADaten.Leben.Tauftag + '.' +
+      ADaten.Leben.Taufmonat + '.' + ADaten.Leben.Taufjahr);
+    Result := Result + ' ~ ' + Datum + ' ' + ADaten.Leben.Taufort;
+  end;
+  if (Trim(ADaten.Leben.Stjahr) <> '') or (Trim(ADaten.Leben.Stort) <> '') then
+  begin
+    AOrtVorbereiten(foaTod, ADaten.Leben.Stort);
+    Datum := DatumNormalisiertUnit1(ADaten.Leben.Sttag + '.' +
+      ADaten.Leben.Stmonat + '.' + ADaten.Leben.Stjahr);
+    Result := Result + ' + ' + Datum + ' ' + ADaten.Leben.Stort;
+  end;
+end;
 
 function FamilienblattVerwandtenEhePraefix(const ADaten: TFamilienblattEheDaten): string;
 var

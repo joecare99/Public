@@ -882,6 +882,7 @@ type
     procedure BereiteFamilienblattOrtVor(AArt: TFamilienblattOrtAktion;
       const AOrt: string);
     function LeseFamilienblattVerwandtenEhe: TFamilienblattEheDaten;
+    function LeseFamilienblattVerwandtenEhepartner: TFamilienblattEhepartner;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3756,6 +3757,52 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattVerwandtenEhepartner: TFamilienblattEhepartner;
+var
+  Nummer: Integer;
+
+  procedure LesePerson(out APerson: TFamilienblattAdoptivPerson);
+  begin
+    APerson.Vorhanden := True;
+    APerson.Name := tblPersonen7Name.AsString;
+    APerson.Vornamen := tblPersonen7Vornamen.AsString;
+    APerson.Beruf := tblPersonen7Beruf.AsString;
+  end;
+begin
+  Result.Gefunden := tblPersonen7.FindKey([tblEhen4Epnum.AsInteger]);
+  if Result.Gefunden then LesePerson(Result.Partner);
+  Nummer := tblPersonen7Nummer.AsInteger;
+  Result.Vater.Vorhanden := False;
+  Result.Mutter.Vorhanden := False;
+  if (tblPersonen7Vater.AsInteger > 0) or (tblPersonen7Mutter.AsInteger > 0) then
+  begin
+    if tblPersonen7Vater.AsInteger > 0 then
+    begin
+      tblPersonen7.FindKey([tblPersonen7Vater.AsInteger]);
+      LesePerson(Result.Vater);
+      tblPersonen7.FindKey([Nummer]);
+    end;
+    if tblPersonen7Mutter.AsInteger > 0 then
+    begin
+      tblPersonen7.FindKey([tblPersonen7Mutter.AsInteger]);
+      LesePerson(Result.Mutter);
+    end;
+    tblPersonen7.FindKey([Nummer]);
+  end;
+  Result.Leben.Gebtag := tblPersonen7Gebtag.AsString;
+  Result.Leben.Gebmonat := tblPersonen7Gebmonat.AsString;
+  Result.Leben.Gebjahr := tblPersonen7Gebjahr.AsString;
+  Result.Leben.Gebort := tblPersonen7Gebort.AsString;
+  Result.Leben.Tauftag := tblPersonen7Tauftag.AsString;
+  Result.Leben.Taufmonat := tblPersonen7Taufmonat.AsString;
+  Result.Leben.Taufjahr := tblPersonen7Taufjahr.AsString;
+  Result.Leben.Taufort := tblPersonen7Taufort.AsString;
+  Result.Leben.Sttag := tblPersonen7Sttag.AsString;
+  Result.Leben.Stmonat := tblPersonen7Stmonat.AsString;
+  Result.Leben.Stjahr := tblPersonen7Stjahr.AsString;
+  Result.Leben.Stort := tblPersonen7Stort.AsString;
 end;
 
 function TDataModule2.LeseFamilienblattVerwandtenEhe: TFamilienblattEheDaten;

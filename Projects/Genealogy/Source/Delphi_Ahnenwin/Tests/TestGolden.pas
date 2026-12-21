@@ -1432,6 +1432,7 @@ var
   familienblattLeben: TFamilienblattLebensdaten;
   familienblattZusatz: TFamilienblattPersonZusatz;
   verwandtenKopf: TFamilienblattVerwandtenKopf;
+  verwandtenPartner: TFamilienblattEhepartner;
   familienblattQuellen: TEheQuellen;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
@@ -2161,6 +2162,23 @@ begin
       CheckEquals('2', familienblattEhe.HMonat);
       CheckEquals('1901', familienblattEhe.HJahr);
       CheckEquals('Ort', familienblattEhe.HOrt);
+      DataModule2.tblEhen4.Edit;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 7;
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblPersonen7.IndexName := '';
+      verwandtenPartner := DataModule2.LeseFamilienblattVerwandtenEhepartner;
+      Check(verwandtenPartner.Gefunden);
+      CheckEquals('NachTest7', verwandtenPartner.Partner.Name);
+      Check(verwandtenPartner.Vater.Vorhanden);
+      CheckEquals('NachTest2', verwandtenPartner.Vater.Name);
+      Check(verwandtenPartner.Mutter.Vorhanden);
+      CheckEquals('NachTest3', verwandtenPartner.Mutter.Name);
+      CheckEquals('1910', verwandtenPartner.Leben.Gebjahr);
+      CheckEquals(Basis + 7, DataModule2.tblPersonen7Nummer.AsInteger,
+        'Partnerposition nach Elternsuche wiederhergestellt');
+      DataModule2.tblEhen4.Edit;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 3;
+      DataModule2.tblEhen4.Post;
       CheckEquals('Quelle', familienblattEhe.HQuelle);
       CheckEquals('3', familienblattEhe.SchTag);
       CheckEquals('4', familienblattEhe.SchMonat);
@@ -2177,6 +2195,7 @@ begin
       if DataModule2.tblEhen4.State in [dsEdit, dsInsert] then DataModule2.tblEhen4.Cancel;
       if FindeTestverbindung(Basis + 2, Basis + 5) then DataModule2.tblEhen4.Delete;
       if FindeTestverbindung(Basis + 2, Basis + 3) then DataModule2.tblEhen4.Delete;
+      if FindeTestverbindung(Basis + 2, Basis + 7) then DataModule2.tblEhen4.Delete;
       DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
       DataModule2.PositioniereNachDetails(Basis + 1);
