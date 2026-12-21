@@ -3,8 +3,8 @@ unit TestHelpers;
 interface
 
 uses
-  TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
-  AHNAdressenExport, AHNRegisterModell, AHNOFBRegister;
+  TestFramework, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
+  AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien;
 
 type
   THelperTests = class(TTestCase)
@@ -34,6 +34,7 @@ type
     procedure TestAdressenExportZeile;
     procedure TestRegisterEintrag;
     procedure TestOFBRegisterName;
+    procedure TestOFBLebenslinien;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -42,6 +43,127 @@ type
   end;
 
 implementation
+
+type
+  TOFBLebensProbe = class
+    Personen: array[1..2] of TOFBLebensPerson;
+    Vorbereitet, Gelesen, Ortsaufrufe: Integer;
+    procedure Vorbereiten;
+    procedure Lesen(ANummer: Integer; out APerson: TOFBLebensPerson);
+    function Verweis(ANummer: Integer; var AAlterIndex: AnsiString;
+      out AVerweis: Integer): Boolean;
+    function Ort(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
+      out ADatensatz: Integer): Boolean;
+  end;
+
+procedure TOFBLebensProbe.Vorbereiten;
+begin
+  Inc(Vorbereitet);
+end;
+
+procedure TOFBLebensProbe.Lesen(ANummer: Integer; out APerson: TOFBLebensPerson);
+begin
+  Inc(Gelesen);
+  APerson := Personen[ANummer];
+end;
+
+function TOFBLebensProbe.Verweis(ANummer: Integer; var AAlterIndex: AnsiString;
+  out AVerweis: Integer): Boolean;
+begin
+  AAlterIndex := 'na';
+  Result := ANummer = 2;
+  if Result then AVerweis := 7;
+end;
+
+function TOFBLebensProbe.Ort(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
+  out ADatensatz: Integer): Boolean;
+begin
+  Inc(Ortsaufrufe);
+  Result := AOrt = 'Bonn';
+  AAbkuerzung := 'BN';
+  ADatensatz := 42;
+end;
+
+procedure THelperTests.TestOFBLebenslinien;
+var
+  Probe: TOFBLebensProbe;
+  Optionen: TOFBLebensOptionen;
+  Namen, Orte: TStringList;
+  AlterIndex, Ortstext, Ortsverweise, Ergebnis: AnsiString;
+begin
+  Probe := TOFBLebensProbe.Create;
+  Namen := TStringList.Create;
+  Orte := TStringList.Create;
+  try
+    Probe.Personen[1].Nummer := 1;
+    Probe.Personen[1].Name := 'Muster';
+    Probe.Personen[1].Vornamen := 'Anna';
+    Probe.Personen[1].Religion := 'ev';
+    Probe.Personen[1].Beruf := 'Lehrerin';
+    Probe.Personen[1].Hausname := 'Haus';
+    Probe.Personen[1].Gebjahr := '1900';
+    Probe.Personen[1].Gebort := 'Bonn';
+    Probe.Personen[1].Taufpat := 'Patin';
+    Probe.Personen[1].Stjahr := '1970';
+    Probe.Personen[2].Nummer := 2;
+    Probe.Personen[2].Name := 'Meyer';
+    Probe.Personen[2].Vornamen := 'Bob';
+    Optionen.MitVorname := True;
+    Optionen.MitGeburtsjahr := True;
+    Optionen.MitReligion := True;
+    Optionen.MitBeruf := True;
+    Optionen.MitOrten := True;
+    Optionen.MitTaufpaten := True;
+    Ortstext := 'Start';
+    Ortsverweise := '';
+    ErzeugeOFBLebenslinien('000001*000002*', 9, Optionen, Namen, Orte,
+      AlterIndex, Ortstext, Ortsverweise, Ergebnis, Probe.Vorbereiten,
+      Probe.Lesen, Probe.Verweis, Probe.Ort);
+    CheckEquals('Muster Anna, ev, Lehrerin Haus * 1900 (TP: Patin) + 1970 Meyer Bob [7]',
+      string(Ergebnis));
+    CheckEquals(1, Probe.Vorbereitet);
+    CheckEquals(2, Probe.Gelesen);
+    CheckEquals(1, Probe.Ortsaufrufe);
+    CheckEquals('na', string(AlterIndex));
+    CheckEquals('Start BN', string(Ortstext));
+    CheckEquals('000042*', string(Ortsverweise));
+    CheckEquals(2, Namen.Count);
+    CheckEquals('Muster Anna * 1900     1', Namen[0]);
+    CheckEquals('Meyer Bob *      2', Namen[1]);
+    CheckEquals(2, Orte.Count);
+    CheckEquals('Bonn     9', Orte[0]);
+    CheckEquals('     9', Orte[1]);
+
+    Namen.Clear;
+    Orte.Clear;
+    Optionen.MitOrten := False;
+    Optionen.MitVorname := False;
+    Optionen.MitReligion := False;
+    Optionen.MitBeruf := False;
+    Optionen.MitTaufpaten := False;
+    Probe.Personen[1].Gebjahr := '';
+    Probe.Personen[1].Gebort := '';
+    Probe.Personen[1].Taufjahr := '1901';
+    Probe.Personen[1].Taufort := 'Bonn';
+    Probe.Personen[1].Stjahr := '';
+    ErzeugeOFBLebenslinien('000001*', 9, Optionen, Namen, Orte,
+      AlterIndex, Ortstext, Ortsverweise, Ergebnis, Probe.Vorbereiten,
+      Probe.Lesen, Probe.Verweis, Probe.Ort);
+    CheckEquals('Muster Anna ~ 1901', string(Ergebnis));
+    CheckEquals('Muster     1', Namen[0]);
+    CheckEquals('Bonn     9', Orte[0]);
+    CheckEquals(1, Probe.Ortsaufrufe);
+    ErzeugeOFBLebenslinien(' ', 9, Optionen, Namen, Orte,
+      AlterIndex, Ortstext, Ortsverweise, Ergebnis, Probe.Vorbereiten,
+      Probe.Lesen, Probe.Verweis, Probe.Ort);
+    CheckEquals('', string(Ergebnis));
+    CheckEquals(2, Probe.Vorbereitet);
+  finally
+    Orte.Free;
+    Namen.Free;
+    Probe.Free;
+  end;
+end;
 
 procedure THelperTests.TestOFBRegisterName;
 begin

@@ -56,7 +56,7 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
-  AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport;
+  AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -296,6 +296,7 @@ var
   PersonenIndex, QuellenIndex, AlterFilter: string;
   PersonenMarke, QuellenMarke: TBookmark;
   Erwartet, Nummer: Integer;
+  Lebensperson: TOFBLebensPerson;
 begin
   PersonenOffen := DataModule2.tblPersonen.Active;
   QuellenOffen := DataModule2.tblGedcomQuellen.Active;
@@ -321,6 +322,12 @@ begin
     DataModule2.tblPersonen.Last;
     Erwartet := DataModule2.tblPersonenNummer.AsInteger;
     DataModule2.tblPersonen.First;
+    Nummer := DataModule2.tblPersonenNummer.AsInteger;
+    DataModule2.BereiteOFBLebensPersonenVor;
+    DataModule2.LeseOFBLebensPerson(Nummer, Lebensperson);
+    CheckEquals(Nummer, Lebensperson.Nummer);
+    CheckEquals(DataModule2.tblPersonenName.AsString, string(Lebensperson.Name));
+    CheckEquals(DataModule2.tblPersonenGebjahr.AsString, string(Lebensperson.Gebjahr));
     Nummer := -1;
     DataModule2.ErmittleAltImportOffset(Nummer);
     CheckEquals(Erwartet, Nummer);

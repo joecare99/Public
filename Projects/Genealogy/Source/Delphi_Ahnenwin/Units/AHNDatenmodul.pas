@@ -16,7 +16,7 @@ uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
-  AHNFamilienblattHTML, AHNAdressenExport;
+  AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -920,6 +920,9 @@ type
       out ADatensatz: Integer): Boolean;
     function LeseOFBVerweis(ANummer: Integer; var AAlterIndex: AnsiString;
       out AVerweis: Integer): Boolean;
+    procedure BereiteOFBLebensPersonenVor;
+    procedure LeseOFBLebensPerson(ANummer: Integer;
+      out APerson: TOFBLebensPerson);
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
@@ -7142,6 +7145,37 @@ begin
   APerson.Vornamen := tblPersonen7Vornamen.AsString;
   APerson.Name := tblPersonen7Name.AsString;
   Result := True;
+end;
+
+procedure TDataModule2.BereiteOFBLebensPersonenVor;
+begin
+  tblPersonen.IndexName := '';
+  tblPersonen.First;
+end;
+
+procedure TDataModule2.LeseOFBLebensPerson(ANummer: Integer;
+  out APerson: TOFBLebensPerson);
+begin
+  tblPersonen.FindKey([ANummer]);
+  APerson.Nummer := tblPersonenNummer.AsInteger;
+  APerson.Name := tblPersonenName.AsString;
+  APerson.Vornamen := tblPersonenVornamen.AsString;
+  APerson.Religion := tblPersonenReligion.AsString;
+  APerson.Beruf := tblPersonenBeruf.AsString;
+  APerson.Hausname := tblPersonenHausname.AsString;
+  APerson.Gebtag := tblPersonenGebtag.AsString;
+  APerson.Gebmonat := tblPersonenGebmonat.AsString;
+  APerson.Gebjahr := tblPersonenGebjahr.AsString;
+  APerson.Gebort := tblPersonenGebort.AsString;
+  APerson.Tauftag := tblPersonenTauftag.AsString;
+  APerson.Taufmonat := tblPersonenTaufmonat.AsString;
+  APerson.Taufjahr := tblPersonenTaufjahr.AsString;
+  APerson.Taufort := tblPersonenTaufort.AsString;
+  APerson.Taufpat := tblPersonenTaufpat.AsString;
+  APerson.Sttag := tblPersonenSttag.AsString;
+  APerson.Stmonat := tblPersonenStmonat.AsString;
+  APerson.Stjahr := tblPersonenStjahr.AsString;
+  APerson.Stort := tblPersonenStort.AsString;
 end;
 
 function TDataModule2.LeseOFBVerweis(ANummer: Integer;

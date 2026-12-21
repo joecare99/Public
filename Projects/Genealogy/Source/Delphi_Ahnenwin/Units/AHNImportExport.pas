@@ -81,7 +81,7 @@ uses
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
-  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNAdressenExport,
+  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinien, AHNAdressenExport,
   AHNImportExportFormatStrings;
 
 {$R ..\Forms\ImportExport.DFM}
@@ -1731,125 +1731,18 @@ end;
 procedure TForm3.illki(ALine: AnsiString; ANr: Integer;
   var AErgebnis: AnsiString);
 var
-  i, nummer, k, Verweis: Integer;
-  text1, text2: AnsiString;
+  Optionen: TOFBLebensOptionen;
 begin
-  { 00584350: Builds a "Lebenslinien"-like catalog entry for the person
-    numbers packed 7 characters each into ALine. AErgebnis receives
-    "Name Vorname" plus birth/baptism/death details of every person
-    found; gStrWert162 collects names, gStrWert163 places,
-    gStrTextWert39 abbreviated places. ANr is the caller'text1 own line
-    number, used as the suffix produced by ZahlRechts6. }
-  AErgebnis := '';
-  if Length(Trim(ALine)) = 0 then
-    Exit;
-  DataModule2.tblPersonen.IndexName := '';
-  DataModule2.tblPersonen.First;
-  nummer := Round(Length(ALine) / 7);
-  if nummer <= 0 then
-    Exit;
-  i := 1;
-  while i <= nummer do
-  begin
-    k := StrToInt(Copy(ALine, (i - 1) * 7 + 1, 6));
-    DataModule2.tblPersonen.FindKey([k]);
-    AErgebnis := AErgebnis + DataModule2.tblPersonenName.AsString + ' ' +
-      DataModule2.tblPersonenVornamen.AsString;
-    text2 := OFBRegisterName(DataModule2.tblPersonenName.AsString,
-      DataModule2.tblPersonenVornamen.AsString,
-      DataModule2.tblPersonenGebjahr.AsString, gIntWert2414 = 1,
-      gIntWert2415 = 1, i);
-    if text2 <> '' then
-      gStrWert162.Add(text2);
-    if DataModule2.LeseOFBVerweis(DataModule2.tblPersonenNummer.AsInteger,
-      gStrWert3, Verweis) then
-    begin
-      AErgebnis := AErgebnis + ' [' + IntToStr(Verweis) + ']';
-      Inc(i);
-      Continue;                                              {00584DDA}
-    end;
-    if gIntWert2410 = 1 then
-      if Trim(DataModule2.tblPersonenReligion.AsString) <> '' then
-        AErgebnis := AErgebnis + ', ' +
-          DataModule2.tblPersonenReligion.AsString;
-    if gIntWert245 = 1 then
-    begin
-      if Trim(DataModule2.tblPersonenBeruf.AsString) <> '' then
-        AErgebnis := AErgebnis + ', ' +
-          DataModule2.tblPersonenBeruf.AsString;
-      if Trim(DataModule2.tblPersonenHausname.AsString) <> '' then
-        AErgebnis := AErgebnis + ' ' +
-          DataModule2.tblPersonenHausname.AsString;
-    end;
-    if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
-      (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then
-    begin
-      OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' +
-        DataModule2.tblPersonenGebmonat.AsString + '.' +
-        DataModule2.tblPersonenGebjahr.AsString, text1);
-      AErgebnis := AErgebnis + ' * ' + text1;
-      if gIntWert2413 = 1 then
-      begin
-        if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then
-        begin
-          ErgaenzeOFBOrt(DataModule2.tblPersonenGebort.AsString, gStrTextWert36, text1, DataModule2.LeseOFBOrt);
-          gStrTextWert39 := gStrTextWert39 + text1;
-        end
-        else
-          AErgebnis := AErgebnis + ' ' +
-            DataModule2.tblPersonenGebort.AsString;
-      end;
-      text2 := ZahlRechts6(ANr);
-      gStrWert163.Add(DataModule2.tblPersonenGebort.AsString + text2);
-    end
-    else if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
-      (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then
-    begin
-      OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' +
-        DataModule2.tblPersonenTaufmonat.AsString + '.' +
-        DataModule2.tblPersonenTaufjahr.AsString, text1);
-      AErgebnis := AErgebnis + ' ~ ' + text1;
-      if gIntWert2413 = 1 then
-      begin
-        if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then
-        begin
-          ErgaenzeOFBOrt(DataModule2.tblPersonenTaufort.AsString, gStrTextWert36, text1, DataModule2.LeseOFBOrt);
-          gStrTextWert39 := gStrTextWert39 + text1;
-        end
-        else
-          AErgebnis := AErgebnis + ' ' +
-            DataModule2.tblPersonenTaufort.AsString;
-      end;
-      text2 := ZahlRechts6(ANr);
-      gStrWert163.Add(DataModule2.tblPersonenTaufort.AsString + text2);
-    end;
-    if gIntWert249 = 1 then
-      if Trim(DataModule2.tblPersonenTaufpat.AsString) <> '' then
-        AErgebnis := AErgebnis + ' (TP: ' +
-          DataModule2.tblPersonenTaufpat.AsString + ')';
-    if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
-      (Trim(DataModule2.tblPersonenStort.AsString) <> '') then
-    begin
-      OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' +
-        DataModule2.tblPersonenStmonat.AsString + '.' +
-        DataModule2.tblPersonenStjahr.AsString, text1);
-      AErgebnis := AErgebnis + ' + ' + text1;
-      if gIntWert2413 = 1 then
-      begin
-        if Trim(DataModule2.tblPersonenStort.AsString) <> '' then
-        begin
-          ErgaenzeOFBOrt(DataModule2.tblPersonenStort.AsString, gStrTextWert36, text1, DataModule2.LeseOFBOrt);
-          gStrTextWert39 := gStrTextWert39 + text1;
-        end
-        else
-          AErgebnis := AErgebnis + ' ' +
-            DataModule2.tblPersonenStort.AsString;
-      end;
-      text2 := ZahlRechts6(ANr);
-      gStrWert163.Add(DataModule2.tblPersonenStort.AsString + text2);
-    end;
-    Inc(i);
-  end;
+  Optionen.MitVorname := gIntWert2414 = 1;
+  Optionen.MitGeburtsjahr := gIntWert2415 = 1;
+  Optionen.MitReligion := gIntWert2410 = 1;
+  Optionen.MitBeruf := gIntWert245 = 1;
+  Optionen.MitOrten := gIntWert2413 = 1;
+  Optionen.MitTaufpaten := gIntWert249 = 1;
+  ErzeugeOFBLebenslinien(ALine, ANr, Optionen, gStrWert162, gStrWert163,
+    gStrWert3, gStrTextWert36, gStrTextWert39, AErgebnis,
+    DataModule2.BereiteOFBLebensPersonenVor, DataModule2.LeseOFBLebensPerson,
+    DataModule2.LeseOFBVerweis, DataModule2.LeseOFBOrt);
 end;
 
 procedure TForm3.ImportiereGedcomZweistufig;
