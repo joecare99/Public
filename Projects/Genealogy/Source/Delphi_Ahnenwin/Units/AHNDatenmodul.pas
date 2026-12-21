@@ -930,6 +930,7 @@ type
     procedure ErgaenzeGedcomElternBeziehung;
     procedure BereiteGedcomElternBeziehungenVor(
       AFortschritt: TGedcomVorbereitungFortschritt);
+    procedure SetzeGedcomExportJahresfilter(AJahr: Integer);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
       APaare, AKinder: TStrings);
     procedure PositioniereAdressenExport;
@@ -7125,6 +7126,14 @@ begin
     ErgaenzeGedcomElternBeziehung;
     tblPersonen.Next;
   end;
+end;
+
+procedure TDataModule2.SetzeGedcomExportJahresfilter(AJahr: Integer);
+begin
+  tblPersonen.Filter := jahrFilterText(AJahr);
+  tblPersonen.Filtered := True;
+  tblPersonen6.Filter := jahrFilterText(AJahr);
+  tblPersonen6.Filtered := True;
 end;
 
 procedure TDataModule2.ErgaenzeGedcomElternBeziehung;

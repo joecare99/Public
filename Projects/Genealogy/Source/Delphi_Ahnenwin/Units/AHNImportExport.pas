@@ -3851,14 +3851,7 @@ begin
   if gJahresFilter > 1 then                             //005A8C9C..CA4 jle->8D9F
   begin
     { Jahresfilter: nur Personen bis zum eingestellten Jahr }
-    DataModule2.tblPersonen.Filter := 'gebjahr<=' +          //005A8CAA..8CF4 CatN4
-      IntToStr(gJahresFilter) + ' and taufjahr<=' +
-      IntToStr(gJahresFilter);
-    DataModule2.tblPersonen.Filtered := True;                //005A8D07..8D10 vtbl+190
-    DataModule2.tblPersonen6.Filter := 'gebjahr<=' +          //005A8D16..8D5B CatN4
-      IntToStr(gJahresFilter) + ' and taufjahr<=' +
-      IntToStr(gJahresFilter);
-    DataModule2.tblPersonen6.Filtered := True;                //005A8D76..8D82 vtbl+190
+    DataModule2.SetzeGedcomExportJahresfilter(gJahresFilter);
     Form1.BearbeitenFrame.dbtNummer.Color := clYellow;                    //005A8D88..8D9A $0000FFFF
   end;
   DataModule2.tblPersonen.FindKey([nummerRettung]);                    //005A8D9F..8DBC [ebp-20]

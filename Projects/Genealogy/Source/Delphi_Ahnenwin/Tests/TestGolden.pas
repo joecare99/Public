@@ -42,6 +42,7 @@ type
     procedure TestOFBPersonenlinie;
     procedure TestGedcomVorfahrenFamilien;
     procedure TestGedcomElternBeziehung;
+    procedure TestGedcomExportJahresfilter;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -302,6 +303,81 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestGedcomExportJahresfilter;
+const
+  TestNummer = 930970;
+var
+  Offen1, Offen6, Gefiltert1, Gefiltert6, Angelegt: Boolean;
+  Index1, Index6, Filter1, Filter6: string;
+  Marke1, Marke6: TBookmark;
+begin
+  Offen1 := DataModule2.tblPersonen.Active;
+  Offen6 := DataModule2.tblPersonen6.Active;
+  Index1 := DataModule2.tblPersonen.IndexName;
+  Index6 := DataModule2.tblPersonen6.IndexName;
+  Filter1 := DataModule2.tblPersonen.Filter;
+  Filter6 := DataModule2.tblPersonen6.Filter;
+  Gefiltert1 := DataModule2.tblPersonen.Filtered;
+  Gefiltert6 := DataModule2.tblPersonen6.Filtered;
+  Marke1 := nil;
+  Marke6 := nil;
+  Angelegt := False;
+  try
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblPersonen6.Open;
+    if Offen1 and not DataModule2.tblPersonen.IsEmpty then
+      Marke1 := DataModule2.tblPersonen.GetBookmark;
+    if Offen6 and not DataModule2.tblPersonen6.IsEmpty then
+      Marke6 := DataModule2.tblPersonen6.GetBookmark;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen6.IndexName := '';
+    Check(not DataModule2.tblPersonen.FindKey([TestNummer]));
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := TestNummer;
+    DataModule2.tblPersonenGebjahr.AsString := '1800';
+    DataModule2.tblPersonenTaufjahr.AsString := '1920';
+    DataModule2.tblPersonen.Post;
+    Angelegt := True;
+    DataModule2.tblPersonen6.Refresh;
+    DataModule2.SetzeGedcomExportJahresfilter(1900);
+    Check(not DataModule2.tblPersonen.FindKey([TestNummer]));
+    Check(not DataModule2.tblPersonen6.FindKey([TestNummer]));
+    DataModule2.SetzeGedcomExportJahresfilter(1950);
+    Check(DataModule2.tblPersonen.FindKey([TestNummer]));
+    Check(DataModule2.tblPersonen6.FindKey([TestNummer]));
+  finally
+    if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+      DataModule2.tblPersonen.Cancel;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen6.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    if Angelegt and DataModule2.tblPersonen.FindKey([TestNummer]) then
+      DataModule2.tblPersonen.Delete;
+    DataModule2.tblPersonen.IndexName := Index1;
+    DataModule2.tblPersonen6.IndexName := Index6;
+    DataModule2.tblPersonen.Filter := Filter1;
+    DataModule2.tblPersonen6.Filter := Filter6;
+    DataModule2.tblPersonen.Filtered := Gefiltert1;
+    DataModule2.tblPersonen6.Filtered := Gefiltert6;
+    if Marke1 <> nil then
+    begin
+      if DataModule2.tblPersonen.BookmarkValid(Marke1) then
+        DataModule2.tblPersonen.GotoBookmark(Marke1);
+      DataModule2.tblPersonen.FreeBookmark(Marke1);
+    end;
+    if Marke6 <> nil then
+    begin
+      if DataModule2.tblPersonen6.BookmarkValid(Marke6) then
+        DataModule2.tblPersonen6.GotoBookmark(Marke6);
+      DataModule2.tblPersonen6.FreeBookmark(Marke6);
+    end;
+    if not Offen6 then DataModule2.tblPersonen6.Close;
+    if not Offen1 then DataModule2.tblPersonen.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestGedcomElternBeziehung;
