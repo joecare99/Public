@@ -40,6 +40,7 @@ procedure GregorianKalenderPosition(Jahr, Monat, Tag: Integer;
 
 { 005D31EC: Datumsnormalisierer der Unit1. }
 function DatumNormalisiertUnit1(const ADatum: AnsiString): AnsiString;
+procedure OFBDatumNormalisieren(ALine: AnsiString; var AErgebnis: AnsiString);
 
 { 00550DA0: Datumsnormalisierer der Unit19 (Schwester von 00545A0C). }
 function DatumNormalisiertUnit19(const ADatum: AnsiString): AnsiString;
@@ -453,6 +454,54 @@ begin
       if Wochentag = 7 then
         Inc(Spalte);
     end;
+  end;
+end;
+
+procedure OFBDatumNormalisieren(ALine: AnsiString; var AErgebnis: AnsiString);
+var
+  I: Integer;
+  S: AnsiString;
+begin
+  AErgebnis := ALine;
+  S := ALine;
+  if Trim(S) = '..' then
+  begin
+    AErgebnis := '';
+    Exit;
+  end;
+  if Copy(S, 1, 2) = 'HK' then
+  begin
+    AErgebnis := 'HK ' + Copy(S, 4, 7);
+    Exit;
+  end;
+  if Pos('vo.r', S) > 0 then
+  begin
+    AErgebnis := Copy(S, 1, 2) + Copy(S, 4, 1) + ' ' + RightStr(S, 4);
+    Exit;
+  end;
+  if Pos('na.ch', S) > 0 then
+  begin
+    AErgebnis := Copy(S, 1, 2) + Copy(S, 4, 2) + ' ' + RightStr(S, 4);
+    Exit;
+  end;
+  if Trim(S) = '' then Exit;
+  AErgebnis := '';
+  while (Length(S) > 0) and ((S[1] = '.') or (S[1] = ' ')) do
+    S := Copy(S, 2, 9);
+  AErgebnis := S;
+  if (Length(S) > 0) and (S[1] > '9') then
+  begin
+    AErgebnis := '';
+    for I := 1 to Length(S) do
+      if S[I] <> '.' then
+        AErgebnis := AErgebnis + S[I];
+    if Length(AErgebnis) > 0 then
+      for I := 1 to Length(AErgebnis) do
+        if AErgebnis[I] < ':' then
+        begin
+          Insert(' ', AErgebnis, I);
+          Break;
+        end;
   end;
 end;
 

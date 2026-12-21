@@ -2062,3 +2062,5 @@ vorhandenen Suchoperationen des Datenmoduls statt direkter Tabellenzugriffe.
 `AHNGedcomImportAblauf` besitzt Dokument und Modell und koordiniert das
 Einlesen und den BDE-Import; der Dialog behaelt die Entscheidung bei
 Zeichenverlust und die Anzeige des Protokolls.
+Die bisher lokale OFB-Datumsnormalisierung liegt als reine Hilfsroutine in
+`AHNHelpers`; ihre vom Unit1-Format abweichenden Regeln bleiben erhalten.

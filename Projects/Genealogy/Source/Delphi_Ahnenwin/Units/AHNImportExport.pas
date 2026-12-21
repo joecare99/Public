@@ -197,58 +197,6 @@ begin
   AResult := Copy(s, Length(s) - 5, 6);
 end;
 
-procedure sub_00576FF8(ALine: AnsiString; var AErgebnis: AnsiString);
-var
-  i: Integer;
-  s: AnsiString;
-begin
-  { Normalizes a date/comment entry: the prefixes ("..", "HK ", "vor...",
-    "nach...") are evaluated, then leading dots and blanks are removed
-    and the remaining dots are stripped. }
-  AErgebnis := ALine;
-  s := ALine;
-  if Trim(s) = '..' then
-  begin
-    AErgebnis := '';
-    exit;
-  end;
-  if Copy(s, 1, 2) = 'HK' then
-  begin
-    AErgebnis := 'HK ' + Copy(s, 4, 7);
-    exit;
-  end;
-  if Pos('vo.r', s) > 0 then
-  begin
-    AErgebnis := Copy(s, 1, 2) + Copy(s, 4, 1) + ' ' + RightStr(s, 4);
-    exit;
-  end;
-  if Pos('na.ch', s) > 0 then
-  begin
-    AErgebnis := Copy(s, 1, 2) + Copy(s, 4, 2) + ' ' + RightStr(s, 4);
-    exit;
-  end;
-  if Trim(s) = '' then
-    exit;
-  AErgebnis := '';
-  while (Length(s) > 0) and ((s[1] = '.') or (s[1] = ' ')) do
-    s := Copy(s, 2, 9);
-  AErgebnis := s;
-  if (Length(s) > 0) and (s[1] > '9') then
-  begin
-    AErgebnis := '';
-    for i := 1 to Length(s) do
-      if s[i] <> '.' then
-        AErgebnis := AErgebnis + s[i];
-    if Length(AErgebnis) > 0 then
-      for i := 1 to Length(AErgebnis) do
-        if AErgebnis[i] < ':' then
-        begin
-          Insert(' ', AErgebnis, i);
-          break;
-        end;
-  end;
-end;
-
 function sub_00582C24(A, B, C: AnsiString): AnsiString;
   {00582C24 is the original GEDCOM date formatter. Kept as a local wrapper
    for call-site compatibility; the implementation is also exposed as a
@@ -722,7 +670,7 @@ begin
         u := DataModule2.tblPersonenGebtag.AsString + '.' +             {0058749F..1B CatN ebp-2CC 58C904/944}
              DataModule2.tblPersonenGebmonat.AsString + '.' +
              DataModule2.tblPersonenGebjahr.AsString;
-        sub_00576FF8(u, suchNadel);                                        {00587521..27 ebp-2C8}
+        OFBDatumNormalisieren(u, suchNadel);                                        {00587521..27 ebp-2C8}
         berichtZeile := berichtZeile + ' * ' + suchNadel;                                    {0058749F..3A CatN ebp-38 edx=3}
         if gIntWert2413 = 1 then                                  {0058753F..46 jne->75B8}
         begin
@@ -745,7 +693,7 @@ begin
           u := DataModule2.tblPersonenTauftag.AsString + '.' +          {005876AE..725 CatN ebp-310 58C950/944}
                DataModule2.tblPersonenTaufmonat.AsString + '.' +
                DataModule2.tblPersonenTaufjahr.AsString;
-          sub_00576FF8(u, suchNadel);                                      {00587730..36 ebp-30C}
+          OFBDatumNormalisieren(u, suchNadel);                                      {00587730..36 ebp-30C}
           berichtZeile := berichtZeile + ' ~ ' + suchNadel;                                  {005876AE..49 CatN ebp-38 edx=3}
           if gIntWert2413 = 1 then                                {0058774E..55 jne->77C7}
           begin
@@ -768,7 +716,7 @@ begin
         u := DataModule2.tblPersonenSttag.AsString + '.' +              {005878B8..2F CatN ebp-354 58C95C/944}
              DataModule2.tblPersonenStmonat.AsString + '.' +
              DataModule2.tblPersonenStjahr.AsString;
-        sub_00576FF8(u, suchNadel);                                        {00587934..40 ebp-350}
+        OFBDatumNormalisieren(u, suchNadel);                                        {00587934..40 ebp-350}
         berichtZeile := berichtZeile + ' + ' + suchNadel;                                    {005878B8..53 CatN ebp-38 edx=3}
         if gIntWert2413 = 1 then                                  {00587958..5F jne->79D1}
         begin
@@ -844,7 +792,7 @@ begin
                   u := DataModule2.tblEhen4Satag.AsString + '.' +      {00587EFC..7D CatN ebp-3E8 edx=5 58C9A0}
                        DataModule2.tblEhen4Samonat.AsString + '.' +
                        DataModule2.tblEhen4Sajahr.AsString;
-                  sub_00576FF8(u, suchNadel);                                 {00587F82..8E ebp-3E4}
+                  OFBDatumNormalisieren(u, suchNadel);                                 {00587F82..8E ebp-3E4}
                   berichtZeile := berichtZeile + #13#10 + #13#10 + '- oo ' + suchNadel;         {00587F93..FA1 CatN ebp-38 edx=5}
                   if gIntWert2413 = 1 then                           {00587FA6..AD jne->801F}
                   begin
@@ -872,7 +820,7 @@ begin
                     u := DataModule2.tblEhen4Htag.AsString + '.' +             {00588190..11 CatN ebp-438 edx=5 ' oo '}
                          DataModule2.tblEhen4Hmonat.AsString + '.' +
                          DataModule2.tblEhen4Hjahr.AsString;
-                    sub_00576FF8(u, suchNadel);                                       {00588216..22 ebp-434}
+                    OFBDatumNormalisieren(u, suchNadel);                                       {00588216..22 ebp-434}
                     berichtZeile := berichtZeile + #13#10 + #13#10 + '- oo ' + suchNadel;               {00588190..30 CatN ebp-38 edx=5}
                     if gIntWert2413 = 1 then                                 {0058823A..41 jne->8349}
                     begin
@@ -1013,7 +961,7 @@ begin
               if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
                  (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then begin
                 berichtZeile := berichtZeile + ' * ' + Trim(DataModule2.tblPersonenGebtag.AsString) + '.' + Trim(DataModule2.tblPersonenGebmonat.AsString) + '.' + Trim(DataModule2.tblPersonenGebjahr.AsString); {00588CE4..7F CatN ebp-38 edx=5 (5 pushes) 58C904 + 58C944 '.' + 58C944 '.' + 58C944}
-                sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, suchNadel); {00588D50..71 Call ebp-538/534}
+                OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, suchNadel); {00588D50..71 Call ebp-538/534}
                 berichtZeile := berichtZeile + suchNadel;
                 if gIntWert2413 = 1 then begin {00588D84..8B}
                   if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin
@@ -1029,7 +977,7 @@ begin
                 if (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') or
                    (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') then begin {00588EF3..B6 56C/570}
                   berichtZeile := berichtZeile + ' ~ ' + Trim(DataModule2.tblPersonenTauftag.AsString) + '.' + Trim(DataModule2.tblPersonenTaufmonat.AsString) + '.' + Trim(DataModule2.tblPersonenTaufjahr.AsString); {00588F19..71 CatN ebp-57C edx=5}
-                  sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, suchNadel); {00588F75..8E Call}
+                  OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, suchNadel); {00588F75..8E Call}
                   berichtZeile := berichtZeile + suchNadel;
                   if gIntWert2413 = 1 then begin {00588F93..A4}
                     if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin
@@ -1047,7 +995,7 @@ begin
               if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
                  (Trim(DataModule2.tblPersonenStort.AsString) <> '') then begin {00589095..F7 [584]/[588] ja->90FD nein->9385}
                 berichtZeile := berichtZeile + ' + ' + Trim(DataModule2.tblPersonenSttag.AsString) + '.' + Trim(DataModule2.tblPersonenStmonat.AsString) + '.' + Trim(DataModule2.tblPersonenStjahr.AsString); {005890FD..98 CatN ebp-38 edx=5}
-                sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, suchNadel); {00589179..85}
+                OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, suchNadel); {00589179..85}
                 berichtZeile := berichtZeile + suchNadel;
                 if gIntWert2413 = 1 then begin {0058919D..A4}
                   if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin
@@ -1205,7 +1153,7 @@ begin
                     if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
                        (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then begin {00589F20..82 ja->9F88 nein->A12F}
                       berichtZeile := berichtZeile + ' * ' + Trim(DataModule2.tblPersonenGebtag.AsString) + '.' + Trim(DataModule2.tblPersonenGebmonat.AsString) + '.' + Trim(DataModule2.tblPersonenGebjahr.AsString); {00589F88..FFF}
-                      sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, suchNadel); {0058A004..23}
+                      OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, suchNadel); {0058A004..23}
                       berichtZeile := berichtZeile + suchNadel;
                       if gIntWert2413 = 1 then begin
                         if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin
@@ -1220,7 +1168,7 @@ begin
                       if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
                          (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then begin {0058A12F..91 ja->A197}
                         berichtZeile := berichtZeile + ' ~ ' + Trim(DataModule2.tblPersonenTauftag.AsString) + '.' + Trim(DataModule2.tblPersonenTaufmonat.AsString) + '.' + Trim(DataModule2.tblPersonenTaufjahr.AsString); {0058A197..20E}
-                        sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, suchNadel); {0058A213..32}
+                        OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, suchNadel); {0058A213..32}
                         berichtZeile := berichtZeile + suchNadel;
                         if gIntWert2413 = 1 then begin
                           if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin
@@ -1241,7 +1189,7 @@ begin
                     if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
                        (Trim(DataModule2.tblPersonenStort.AsString) <> '') then begin {0058A3AC..0E ja->A414 nein->A5B6}
                       berichtZeile := berichtZeile + ' + ' + Trim(DataModule2.tblPersonenSttag.AsString) + '.' + Trim(DataModule2.tblPersonenStmonat.AsString) + '.' + Trim(DataModule2.tblPersonenStjahr.AsString); {0058A414..8B}
-                      sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, suchNadel); {0058A490..AF}
+                      OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, suchNadel); {0058A490..AF}
                       berichtZeile := berichtZeile + suchNadel;
                       if gIntWert2413 = 1 then begin
                         if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin
@@ -1399,7 +1347,7 @@ begin
                       if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
                          (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then begin {0058B146..A8 ja->B1AE nein->B329}
                         berichtZeile := berichtZeile + ' * ' + Trim(DataModule2.tblPersonenGebtag.AsString) + '.' + Trim(DataModule2.tblPersonenGebmonat.AsString) + '.' + Trim(DataModule2.tblPersonenGebjahr.AsString); {0058B1AE..FF}
-                        sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, suchNadel); {0058B204..36}
+                        OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, suchNadel); {0058B204..36}
                         berichtZeile := berichtZeile + suchNadel;
                         if gIntWert2413 = 1 then begin
                           if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin
@@ -1414,7 +1362,7 @@ begin
                         if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
                            (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then begin {0058B329..8B ja->B391 nein->B527}
                           berichtZeile := berichtZeile + ' ~ ' + Trim(DataModule2.tblPersonenTauftag.AsString) + '.' + Trim(DataModule2.tblPersonenTaufmonat.AsString) + '.' + Trim(DataModule2.tblPersonenTaufjahr.AsString); {0058B391..F7}
-                          sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, suchNadel); {0058B3FD..0D}
+                          OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, suchNadel); {0058B3FD..0D}
                           berichtZeile := berichtZeile + suchNadel;
                           if gIntWert2413 = 1 then begin
                             if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin
@@ -1435,7 +1383,7 @@ begin
                       if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
                          (Trim(DataModule2.tblPersonenStort.AsString) <> '') then begin {0058B59A..FC ja->B602 nein->B7EB}
                         berichtZeile := berichtZeile + ' + ' + Trim(DataModule2.tblPersonenSttag.AsString) + '.' + Trim(DataModule2.tblPersonenStmonat.AsString) + '.' + Trim(DataModule2.tblPersonenStjahr.AsString); {0058B602..79}
-                        sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, suchNadel); {0058B67E..8A}
+                        OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, suchNadel); {0058B67E..8A}
                         berichtZeile := berichtZeile + suchNadel;
                         if gIntWert2413 = 1 then begin
                           if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin
@@ -2344,7 +2292,7 @@ begin
     if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or       {0058FCD2..FD02 [55C] ja->FD3A}
        (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then      {0058FD04..FD34 [560] jbe->FEDD}
     begin
-      sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' +     {0058FD3A..FDB0 inner CatN ebp-384 edx=5}
+      OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' +     {0058FD3A..FDB0 inner CatN ebp-384 edx=5}
         DataModule2.tblPersonenGebmonat.AsString + '.' +              {0058FDB5..FDC1 -> [ebp-380]}
         DataModule2.tblPersonenGebjahr.AsString, v);
       gStrTextWert36 := gStrTextWert36 + ' * ' + v;                {0058FD3A..FDD3 CatN edx=3 ebx}
@@ -2367,7 +2315,7 @@ begin
       if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or    {0058FEDD..FF0D [56C] ja->FF45}
          (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then   {0058FF0F..FF3F [570] jbe->005900E3}
       begin
-        sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' +  {0058FF45..FFBB inner ebp-3C8 edx=5}
+        OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' +  {0058FF45..FFBB inner ebp-3C8 edx=5}
           DataModule2.tblPersonenTaufmonat.AsString + '.' +           {0058FFC0..FFCC -> [ebp-3C4]}
           DataModule2.tblPersonenTaufjahr.AsString, v);
         gStrTextWert36 := gStrTextWert36 + ' ~ ' + v;              {0058FF45..FFDE CatN edx=3 ebx}
@@ -2389,7 +2337,7 @@ begin
     if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or        {005900E3..0113 [584] ja->014B}
        (Trim(DataModule2.tblPersonenStort.AsString) <> '') then       {00590115..0145 [588] jbe->03CB}
     begin
-      sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' +      {0059014B..01C1 inner ebp-40C edx=5}
+      OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' +      {0059014B..01C1 inner ebp-40C edx=5}
         DataModule2.tblPersonenStmonat.AsString + '.' +               {005901C6..01D2 -> [ebp-408]}
         DataModule2.tblPersonenStjahr.AsString, v);
       gStrTextWert36 := gStrTextWert36 + ' + ' + v;                {0059014B..01E4 CatN edx=3 ebx}
@@ -2455,7 +2403,7 @@ begin
                   u := DataModule2.tblEhen4Satag.AsString + '.' +    {0059069D..071D inner CatN ebp-49C edx=5}
                        DataModule2.tblEhen4Samonat.AsString + '.' +
                        DataModule2.tblEhen4Sajahr.AsString;
-                  sub_00576FF8(u, v);                              {00590722..072E [ebp-498]}
+                  OFBDatumNormalisieren(u, v);                              {00590722..072E [ebp-498]}
                   gStrTextWert36 := gStrTextWert36 + #13#10 + #13#10 + {0059069D..0740 CatN edx=5 ebx}
                     '- oo ' + v;                                   {00595538}
                   if gIntWert2413 = 1 then                        {00590745..074C jne->07BE}
@@ -2482,7 +2430,7 @@ begin
                   u := DataModule2.tblEhen4Htag.AsString + '.' +    {0059092B..09AB inner CatN ebp-4EC edx=5}
                        DataModule2.tblEhen4Hmonat.AsString + '.' +
                        DataModule2.tblEhen4Hjahr.AsString;
-                  sub_00576FF8(u, v);                              {005909B0..09BC [ebp-4E8]}
+                  OFBDatumNormalisieren(u, v);                              {005909B0..09BC [ebp-4E8]}
                   gStrTextWert36 := gStrTextWert36 + #13#10 + #13#10 + {0059092B..09CE CatN edx=5 ebx}
                     '- oo ' + v;
                   if gIntWert2413 = 1 then                        {005909D3..09DA jne->0AE2}
@@ -2627,7 +2575,7 @@ begin
               if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or    {005914CB..14FB [55C] ja->1533}
                  (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then   {005914FD..152D [560] jbe->16D6}
               begin
-                sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' +  {00591533..15AE inner CatN ebp-5F0 edx=5}
+                OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' +  {00591533..15AE inner CatN ebp-5F0 edx=5}
                   DataModule2.tblPersonenGebmonat.AsString + '.' +
                   DataModule2.tblPersonenGebjahr.AsString, v);
                 gStrTextWert36 := gStrTextWert36 + ' * ' + v;            {005915BF..15CC CatN edx=3 ebx}
@@ -2648,7 +2596,7 @@ begin
               else if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or {005916D6..1706 [56C] ja->173E}
                       (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then {00591708..1738 [570] jbe->18DC}
               begin
-                sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' + {0059173E..17B4 inner CatN ebp-634 edx=5}
+                OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' + {0059173E..17B4 inner CatN ebp-634 edx=5}
                   DataModule2.tblPersonenTaufmonat.AsString + '.' +
                   DataModule2.tblPersonenTaufjahr.AsString, v);
                 gStrTextWert36 := gStrTextWert36 + ' ~ ' + v;             {005917CA..17D7 CatN edx=3 ebx}
@@ -2669,7 +2617,7 @@ begin
               if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or      {005918DC..190C [584] ja->1944}
                  (Trim(DataModule2.tblPersonenStort.AsString) <> '') then     {0059190E..193E [588] jbe->1BC4}
               begin
-                sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' +    {00591944..19BA inner CatN ebp-678 edx=5}
+                OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' +    {00591944..19BA inner CatN ebp-678 edx=5}
                   DataModule2.tblPersonenStmonat.AsString + '.' +
                   DataModule2.tblPersonenStjahr.AsString, v);
                 gStrTextWert36 := gStrTextWert36 + ' + ' + v;              {005919D0..19DD CatN edx=3 ebx}
@@ -2810,7 +2758,7 @@ begin
                         if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
                            (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then begin {00593CF6..D26 je->3D5E}
                           gStrTextWert36 := gStrTextWert36 + ' * ' + Trim(DataModule2.tblPersonenGebtag.AsString) + '.' + Trim(DataModule2.tblPersonenGebmonat.AsString) + '.' + Trim(DataModule2.tblPersonenGebjahr.AsString); {00593F41..1C CatN ebx edx=3}
-                          sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, v); {00593DF5..1A}
+                          OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, v); {00593DF5..1A}
                           gStrTextWert36 := gStrTextWert36 + v;
                           if gIntWert2413 = 1 then begin          {00593DFC..03 jne->3E7C}
                             if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin {00593E05..35 jbe->F3D3}
@@ -2826,7 +2774,7 @@ begin
                           if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
                              (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then begin {00593ED7..F7 jbe->F3D3}
                             gStrTextWert36 := gStrTextWert36 + ' ~ ' + Trim(DataModule2.tblPersonenTauftag.AsString) + '.' + Trim(DataModule2.tblPersonenTaufmonat.AsString) + '.' + Trim(DataModule2.tblPersonenTaufjahr.AsString); {00593F3F..E3 CatN ebx edx=5}
-                            sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, v); {00593FCA..03}
+                            OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, v); {00593FCA..03}
                             gStrTextWert36 := gStrTextWert36 + v + ' ' + DataModule2.tblPersonenTaufort.AsString; {00593FFB..4B CatN ebx edx=5}
                             if gIntWert2413 = 1 then begin       {00594000..07 jne->3DB5}
                               if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin {00594009..39 jbe->F3D3}
@@ -2848,7 +2796,7 @@ begin
                     if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
                        (Trim(DataModule2.tblPersonenStort.AsString) <> '') then begin {00594144..D26 je->AC}
                       gStrTextWert36 := gStrTextWert36 + ' + ' + Trim(DataModule2.tblPersonenSttag.AsString) + '.' + Trim(DataModule2.tblPersonenStmonat.AsString) + '.' + Trim(DataModule2.tblPersonenStjahr.AsString); {005941AC..E3 CatN ebx edx=3}
-                      sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, v); {00594233..53}
+                      OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, v); {00594233..53}
                       gStrTextWert36 := gStrTextWert36 + v;
                       if gIntWert2413 = 1 then begin          {00594251..57 jne->3F9F}
                         if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin {00594253..83 jbe->F4}
@@ -2975,7 +2923,7 @@ begin
                         if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
                            (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then begin {00592908..38 je->00592970}
                           gStrTextWert36 := gStrTextWert36 + ' * ' + Trim(DataModule2.tblPersonenGebtag.AsString) + '.' + Trim(DataModule2.tblPersonenGebmonat.AsString) + '.' + Trim(DataModule2.tblPersonenGebjahr.AsString); {00592970..C9 CatN ebp-800 edx=5}
-                          sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, v); {005929EB..23}
+                          OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' + DataModule2.tblPersonenGebmonat.AsString + '.' + DataModule2.tblPersonenGebjahr.AsString, v); {005929EB..23}
                           gStrTextWert36 := gStrTextWert36 + v;
                           if gIntWert2413 = 1 then begin     {00592A0E..15 jne->00592A87}
                             if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then begin {00592A17..47 jbe->00592AB8}
@@ -2991,7 +2939,7 @@ begin
                           if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
                              (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then begin {00592B13..75 ja->00592B7B nein->00592D19}
                             gStrTextWert36 := gStrTextWert36 + ' ~ ' + Trim(DataModule2.tblPersonenTauftag.AsString) + '.' + Trim(DataModule2.tblPersonenTaufmonat.AsString) + '.' + Trim(DataModule2.tblPersonenTaufjahr.AsString); {00592B7B..C0 CatN ebp-800 edx=5}
-                            sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, v); {00592BF6..0D}
+                            OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' + DataModule2.tblPersonenTaufmonat.AsString + '.' + DataModule2.tblPersonenTaufjahr.AsString, v); {00592BF6..0D}
                             gStrTextWert36 := gStrTextWert36 + v;
                             if gIntWert2413 = 1 then begin   {00592C19..20 jne->00592C92}
                               if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then begin {00592C22..52 jbe->00592CC3}
@@ -3013,7 +2961,7 @@ begin
                         if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
                            (Trim(DataModule2.tblPersonenStort.AsString) <> '') then begin {00592D8A..FB ja->00592DEA nein->00592F90}
                           gStrTextWert36 := gStrTextWert36 + ' + ' + Trim(DataModule2.tblPersonenSttag.AsString) + '.' + Trim(DataModule2.tblPersonenStmonat.AsString) + '.' + Trim(DataModule2.tblPersonenStjahr.AsString); {00592DEA..699 CatN ebp-894 edx=5}
-                          sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, v); {00592E6E..93}
+                          OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' + DataModule2.tblPersonenStmonat.AsString + '.' + DataModule2.tblPersonenStjahr.AsString, v); {00592E6E..93}
                           gStrTextWert36 := gStrTextWert36 + v;
                           if gIntWert2413 = 1 then begin     {00592E9E..05}
                             if Trim(DataModule2.tblPersonenStort.AsString) <> '' then begin {00592EAC..29 jbe->00592F3A}
@@ -3359,7 +3307,7 @@ begin
     if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or
       (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then
     begin
-      sub_00576FF8(DataModule2.tblPersonenGebtag.AsString + '.' +
+      OFBDatumNormalisieren(DataModule2.tblPersonenGebtag.AsString + '.' +
         DataModule2.tblPersonenGebmonat.AsString + '.' +
         DataModule2.tblPersonenGebjahr.AsString, text1);
       AErgebnis := AErgebnis + ' * ' + text1;
@@ -3380,7 +3328,7 @@ begin
     else if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or
       (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then
     begin
-      sub_00576FF8(DataModule2.tblPersonenTauftag.AsString + '.' +
+      OFBDatumNormalisieren(DataModule2.tblPersonenTauftag.AsString + '.' +
         DataModule2.tblPersonenTaufmonat.AsString + '.' +
         DataModule2.tblPersonenTaufjahr.AsString, text1);
       AErgebnis := AErgebnis + ' ~ ' + text1;
@@ -3405,7 +3353,7 @@ begin
     if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or
       (Trim(DataModule2.tblPersonenStort.AsString) <> '') then
     begin
-      sub_00576FF8(DataModule2.tblPersonenSttag.AsString + '.' +
+      OFBDatumNormalisieren(DataModule2.tblPersonenSttag.AsString + '.' +
         DataModule2.tblPersonenStmonat.AsString + '.' +
         DataModule2.tblPersonenStjahr.AsString, text1);
       AErgebnis := AErgebnis + ' + ' + text1;

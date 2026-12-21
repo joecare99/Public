@@ -27,6 +27,7 @@ type
     procedure TestDatumUnit1Leer;
     procedure TestDatumUnit1HK;
     procedure TestDatumUnit1Normal;
+    procedure TestOFBDatumNormalisieren;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -35,6 +36,29 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestOFBDatumNormalisieren;
+var
+  Wert: AnsiString;
+begin
+  OFBDatumNormalisieren('..', Wert);
+  CheckEquals('', string(Wert));
+  OFBDatumNormalisieren('  ', Wert);
+  CheckEquals('  ', string(Wert));
+  OFBDatumNormalisieren('HK 1234567', Wert);
+  CheckEquals('HK 1234567', string(Wert));
+  OFBDatumNormalisieren('vo.r.1900', Wert);
+  CheckEquals('vor 1900', string(Wert));
+  OFBDatumNormalisieren('na.ch.1900', Wert);
+  CheckEquals('nach 1900', string(Wert));
+  OFBDatumNormalisieren('..1900', Wert);
+  CheckEquals('1900', string(Wert));
+  OFBDatumNormalisieren('ca..1900', Wert);
+  CheckEquals('ca 1900', string(Wert));
+  Wert := '..1900';
+  OFBDatumNormalisieren(Wert, Wert);
+  CheckEquals('1900', string(Wert));
+end;
 
 procedure THelperTests.TestAhnenSoundex;
 var
