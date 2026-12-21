@@ -1713,6 +1713,14 @@ begin
       Check(DataModule2.PositioniereOrtsdatei(ortsname), 'Vorhandener Ort');
       CheckEquals(ortsname, DataModule2.tblOrteOrt.AsString);
       Check(not DataModule2.PositioniereOrtsdatei('ZZOrt930001'), 'Unbekannter Ort');
+      DataModule2.BereiteFamilienblattOrtVor(foaGeburt, '');
+      CheckEquals('', DataModule2.tblOrte.IndexName);
+      DataModule2.BereiteFamilienblattOrtVor(foaTaufe, ortsname);
+      CheckEquals(ortsname, DataModule2.tblOrteOrt.AsString);
+      DataModule2.BereiteFamilienblattOrtVor(foaTod, ortsname);
+      CheckEquals(ortsname, DataModule2.tblOrteOrt.AsString);
+      DataModule2.BereiteFamilienblattOrtVor(foaBestattung, ortsname);
+      CheckEquals(ortsname, DataModule2.tblOrteOrt.AsString);
     finally
       DataModule2.tblOrte.IndexName := altOrteIndex;
       if not ortsdateiOffen then DataModule2.tblOrte.Close;
@@ -1774,6 +1782,9 @@ begin
       CheckEquals('Personenquelle', verwandtenKopf.Quelle);
       CheckEquals('Testberuf', verwandtenKopf.Beruf);
       CheckEquals('Testhof', verwandtenKopf.Hausname);
+      familienblattLeben := DataModule2.LeseFamilienblattVerwandtenLeben;
+      CheckEquals('1890', familienblattLeben.Gebjahr);
+      CheckEquals('1890', familienblattLeben.Taufjahr);
     finally
       DataModule2.tblPersonen.Filtered := False;
       DataModule2.tblPersonen.Filter := altExcelFilter;

@@ -28,9 +28,86 @@ type
     procedure TestPersonZusatzUndKommentarHtml;
     procedure TestVerwandtenKopfHtml;
     procedure TestDokumentRahmenHtml;
+    procedure TestVerwandtenLebensdatenHtml;
   end;
 
 implementation
+
+type
+  TFamilienblattOrtProbe = class
+    Aktionen: string;
+    procedure Vorbereiten(AArt: TFamilienblattOrtAktion; const AOrt: string);
+  end;
+
+procedure TFamilienblattOrtProbe.Vorbereiten(AArt: TFamilienblattOrtAktion;
+  const AOrt: string);
+begin
+  Aktionen := Aktionen + IntToStr(Ord(AArt)) + ':' + AOrt + ';';
+end;
+
+procedure TFamilienblattTests.TestVerwandtenLebensdatenHtml;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattLebensdaten;
+  Optionen: TFamilienblattLebensOptionen;
+  Probe: TFamilienblattOrtProbe;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  Probe := TFamilienblattOrtProbe.Create;
+  try
+    Daten.Gebtag := '1'; Daten.Gebmonat := '2'; Daten.Gebjahr := '1900';
+    Daten.Gebort := 'A'; Daten.Gebquelle := 'Q1';
+    Daten.Tauftag := '3'; Daten.Taufmonat := '4'; Daten.Taufjahr := '1900';
+    Daten.Taufort := 'B'; Daten.Taufquelle := 'Q2'; Daten.Taufpaten := 'Pate';
+    Daten.Sttag := '5'; Daten.Stmonat := '6'; Daten.Stjahr := '1980';
+    Daten.Stort := 'C'; Daten.Stquelle := 'Q3';
+    Daten.Todesursache := 'Ursache'; Daten.Alter := '80';
+    Daten.Begtag := '7'; Daten.Begmonat := '8'; Daten.Begjahr := '1980';
+    Daten.Begort := 'D'; Daten.Begquelle := 'Q4'; Daten.Lebensort := 'Wohnort';
+    Optionen.Quellen := True; Optionen.Taufpaten := True;
+    Optionen.Todesursachen := True; Optionen.SterbeAlter := True;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenLebensdaten(Datei, Daten, Optionen, Probe.Vorbereiten);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('0:A;1:B;2:C;3:D;', Probe.Aktionen);
+    CheckEquals(6, Zeilen.Count);
+    CheckEquals('              * 1.2.1900 A [Q1]<BR>', Zeilen[0]);
+    CheckEquals('              ~ 3.4.1900 B [Q2]<BR>', Zeilen[1]);
+    CheckEquals('                 Taufpate(n): Pate<BR>', Zeilen[2]);
+    CheckEquals('              + 5.6.1980 C (Ursache) (80) [Q3]<BR>', Zeilen[3]);
+    CheckEquals('              # 7.8.1980 D [Q4]<BR>', Zeilen[4]);
+    CheckEquals('              Lebt(e) in Wohnort<BR>', Zeilen[5]);
+    Daten.Gebjahr := ''; Daten.Gebort := '';
+    Daten.Taufjahr := ''; Daten.Taufort := '';
+    Daten.Stquelle := ' '; Daten.Alter := ' ';
+    Optionen.Taufpaten := False;
+    Probe.Aktionen := '';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattVerwandtenLebensdaten(Datei, Daten, Optionen, Probe.Vorbereiten);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('2:C;3:D;', Probe.Aktionen);
+    CheckEquals(3, Zeilen.Count);
+    CheckEquals('              + 5.6.1980 C (Ursache) ( )<BR>', Zeilen[0]);
+  finally
+    Probe.Free;
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestDokumentRahmenHtml;
 var

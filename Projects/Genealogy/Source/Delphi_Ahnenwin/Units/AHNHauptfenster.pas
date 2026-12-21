@@ -5418,14 +5418,12 @@ end;
 procedure TForm1.famblattx_daten(const APraefix: AnsiString);
 var
   einrueckung: AnsiString;                //[ebp-10] = 14 Leerzeichen (5F50FC)
-  quellenText: AnsiString;               //[ebp-14] = ' [Quelle]'
-  ursachenText: AnsiString;              //[ebp-8]  = ' (Todesursache)'
-  alterText: AnsiString;                //[ebp-18] = ' (Alter)'
   textPuffer, datumText: AnsiString;           //Temp-Strings / datumNormalisieren
   kommentarIndex: Integer;                      //[ebp-24] Kommentar-Zeilenloop
   personenNummer: Integer;                 //EDI = Table17Nummer (944)
   zeilenText: AnsiString;                 //[ebp-1C] aufgebaute Ehe-Zeile
   kopfOptionen: TFamilienblattVerwandtenOptionen;
+  lebensOptionen: TFamilienblattLebensOptionen;
 begin
   { (005F2F6C) HTML-Datenblock einer Person fuer die Familientafel: der
     uebergebene Text ist die Rollen-Bezeichnung (z.B. '    Vater : '),
@@ -5447,91 +5445,13 @@ begin
     kopfOptionen.Hausname := Form17.chkHofname.Checked;
     SchreibeFamilienblattVerwandtenKopf(TextFile(gHtmlDatei), APraefix,
       DataModule2.LeseFamilienblattVerwandtenKopf, kopfOptionen);
-    //005F33DF-005F35B8: Geburt - nur wenn Gebjahr (89C) oder
-    //Gebort (8A0) vorhanden; Quelleg (8E0) als ' [...]' wenn
-    //CheckBox2 gesetzt; Table13.IndexName := '' vor dem FindKey.
-    if (DataModule2.tblPersonen6Gebjahr.AsString <> '') or
-       (DataModule2.tblPersonen6Gebort.AsString <> '') then
-    begin
-      quellenText := '';
-      if Form17.chkQuellen.Checked and
-         (Trim(DataModule2.tblPersonen6Quelleg.AsString) <> '') then
-        quellenText := ' [' + DataModule2.tblPersonen6Quelleg.AsString + ']'; //005F3494
-      DataModule2.tblOrte.IndexName := '';              //005F34A3
-      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Gebtag.AsString + '.' +
-        DataModule2.tblPersonen6Gebmonat.AsString + '.' +
-        DataModule2.tblPersonen6Gebjahr.AsString);     //005F354C/005F355D
-      Writeln(TextFile(gHtmlDatei), einrueckung + '* ' + datumText + ' ' +
-        DataModule2.tblPersonen6Gebort.AsString + quellenText + '<BR>'); //005F3594
-    end;
-    //005F35B8-005F37BD: Taufe - analog mit Taufjahr (8AC) /
-    //Taufort (8B0), FindKey in Table13 und Quellet (8E4).
-    if (DataModule2.tblPersonen6Taufjahr.AsString <> '') or
-       (DataModule2.tblPersonen6Taufort.AsString <> '') then
-    begin
-      quellenText := '';
-      if Form17.chkQuellen.Checked and
-         (Trim(DataModule2.tblPersonen6Quellet.AsString) <> '') then
-        quellenText := ' [' + DataModule2.tblPersonen6Quellet.AsString + ']'; //005F366D
-      DataModule2.tblOrte.FindKey([DataModule2.tblPersonen6Taufort.AsString]); //005F36E4
-      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Tauftag.AsString + '.' +
-        DataModule2.tblPersonen6Taufmonat.AsString + '.' +
-        DataModule2.tblPersonen6Taufjahr.AsString);     //005F3751/005F3762
-      Writeln(TextFile(gHtmlDatei), einrueckung + '~ ' + datumText + ' ' +
-        DataModule2.tblPersonen6Taufort.AsString + quellenText + '<BR>'); //005F3793
-    end;
-    //005F37BD-005F3853: CheckBox4 (30C) + Taufpat (8B4).
-    if Form17.chkTaufpaten.Checked and
-       (Trim(DataModule2.tblPersonen6Taufpat.AsString) <> '') then
-      Writeln(TextFile(gHtmlDatei), einrueckung + '   Taufpate(n): ' +
-        DataModule2.tblPersonen6Taufpat.AsString + '<BR>');   //005F3834
-    //005F3853-005F390D: Todesursache (8CC) als ' (...)' wenn
-    //CheckBox8 (31C) gesetzt ist.
-    ursachenText := '';
-    if Form17.chkTodesursachen.Checked and
-       (Trim(DataModule2.tblPersonen6Todesurs.AsString) <> '') then
-      ursachenText := ' (' + DataModule2.tblPersonen6Todesurs.AsString + ')'; //005F38CC
-    //005F390D-005F3B0D: Sterben - Jahr (8C4) oder Ort (8C8).
-    if (DataModule2.tblPersonen6Stjahr.AsString <> '') or
-       (DataModule2.tblPersonen6Stort.AsString <> '') then
-    begin
-      //Alter (92C) und Quelles (8E8) als eigene Klammern.
-      alterText := '';
-      if Form17.chkSterbeAlter.Checked and
-         (DataModule2.tblPersonen6Alter.AsString <> '') then
-        alterText := ' (' + DataModule2.tblPersonen6Alter.AsString + ')';   //005F3975
-      quellenText := '';
-      if Form17.chkQuellen.Checked and
-         (Trim(DataModule2.tblPersonen6Quelles.AsString) <> '') then
-        quellenText := ' [' + DataModule2.tblPersonen6Quelles.AsString + ']'; //005F39F3
-      DataModule2.tblOrte.FindKey([DataModule2.tblPersonen6Stort.AsString]); //005F3A2E
-      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Sttag.AsString + '.' +
-        DataModule2.tblPersonen6Stmonat.AsString + '.' +
-        DataModule2.tblPersonen6Stjahr.AsString);      //005F3A96/005F3AA6
-      Writeln(TextFile(gHtmlDatei), einrueckung + '+ ' + datumText + ' ' +
-        DataModule2.tblPersonen6Stort.AsString + ursachenText + alterText +
-        quellenText + '<BR>');                             //005F3AEE (@LStrCatN 9)
-    end;
-    //005F3B0D-005F3D12: Beginn - Jahr (8D8) oder Ort (8DC),
-    //Quelleb (8EC) als ' [...]', FindKey in Table13.
-    if (DataModule2.tblPersonen6Begjahr.AsString <> '') or
-       (DataModule2.tblPersonen6Begort.AsString <> '') then
-    begin
-      quellenText := '';
-      if Form17.chkQuellen.Checked and
-         (Trim(DataModule2.tblPersonen6Quelleb.AsString) <> '') then
-        quellenText := ' [' + DataModule2.tblPersonen6Quelleb.AsString + ']'; //005F3BC2
-      DataModule2.tblOrte.FindKey([DataModule2.tblPersonen6Begort.AsString]); //005F3C39
-      datumText := AHNHelpers.DatumNormalisiertUnit1(DataModule2.tblPersonen6Begtag.AsString + '.' +
-        DataModule2.tblPersonen6Begmonat.AsString + '.' +
-        DataModule2.tblPersonen6Begjahr.AsString);     //005F3CA1/005F3CB1
-      Writeln(TextFile(gHtmlDatei), einrueckung + '# ' + datumText + ' ' +
-        DataModule2.tblPersonen6Begort.AsString + quellenText + '<BR>'); //005F3CF3
-    end;
-    //005F3D12-005F3D8A: Lebensort (8B8).
-    if Trim(DataModule2.tblPersonen6Lebensort.AsString) <> '' then
-      Writeln(TextFile(gHtmlDatei), einrueckung + 'Lebt(e) in ' +
-        DataModule2.tblPersonen6Lebensort.AsString + '<BR>'); //005F3D70
+    lebensOptionen.Quellen := Form17.chkQuellen.Checked;
+    lebensOptionen.Taufpaten := Form17.chkTaufpaten.Checked;
+    lebensOptionen.Todesursachen := Form17.chkTodesursachen.Checked;
+    lebensOptionen.SterbeAlter := Form17.chkSterbeAlter.Checked;
+    SchreibeFamilienblattVerwandtenLebensdaten(TextFile(gHtmlDatei),
+      DataModule2.LeseFamilienblattVerwandtenLeben, lebensOptionen,
+      DataModule2.BereiteFamilienblattOrtVor);
     //005F3D8F-005F3E9C: CheckBox3 (308) + Kommentar (8F0) - der
     //Memo-Text wird ueber FieldByName('kommentar') in Memo1
     //kopiert und zeilenweise mit '<BR>' geschrieben.

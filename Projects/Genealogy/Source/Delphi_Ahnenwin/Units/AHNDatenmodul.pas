@@ -878,6 +878,9 @@ type
     function LeseFamilienblattPersonZusatz: TFamilienblattPersonZusatz;
     function LeseFamilienblattKommentar: string;
     function LeseFamilienblattVerwandtenKopf: TFamilienblattVerwandtenKopf;
+    function LeseFamilienblattVerwandtenLeben: TFamilienblattLebensdaten;
+    procedure BereiteFamilienblattOrtVor(AArt: TFamilienblattOrtAktion;
+      const AOrt: string);
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3752,6 +3755,43 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattVerwandtenLeben: TFamilienblattLebensdaten;
+begin
+  Result.Gebtag := tblPersonen6Gebtag.AsString;
+  Result.Gebmonat := tblPersonen6Gebmonat.AsString;
+  Result.Gebjahr := tblPersonen6Gebjahr.AsString;
+  Result.Gebort := tblPersonen6Gebort.AsString;
+  Result.Gebquelle := tblPersonen6Quelleg.AsString;
+  Result.Tauftag := tblPersonen6Tauftag.AsString;
+  Result.Taufmonat := tblPersonen6Taufmonat.AsString;
+  Result.Taufjahr := tblPersonen6Taufjahr.AsString;
+  Result.Taufort := tblPersonen6Taufort.AsString;
+  Result.Taufquelle := tblPersonen6Quellet.AsString;
+  Result.Taufpaten := tblPersonen6Taufpat.AsString;
+  Result.Sttag := tblPersonen6Sttag.AsString;
+  Result.Stmonat := tblPersonen6Stmonat.AsString;
+  Result.Stjahr := tblPersonen6Stjahr.AsString;
+  Result.Stort := tblPersonen6Stort.AsString;
+  Result.Stquelle := tblPersonen6Quelles.AsString;
+  Result.Todesursache := tblPersonen6Todesurs.AsString;
+  Result.Alter := tblPersonen6Alter.AsString;
+  Result.Begtag := tblPersonen6Begtag.AsString;
+  Result.Begmonat := tblPersonen6Begmonat.AsString;
+  Result.Begjahr := tblPersonen6Begjahr.AsString;
+  Result.Begort := tblPersonen6Begort.AsString;
+  Result.Begquelle := tblPersonen6Quelleb.AsString;
+  Result.Lebensort := tblPersonen6Lebensort.AsString;
+end;
+
+procedure TDataModule2.BereiteFamilienblattOrtVor(AArt: TFamilienblattOrtAktion;
+  const AOrt: string);
+begin
+  if AArt = foaGeburt then
+    tblOrte.IndexName := ''
+  else
+    tblOrte.FindKey([AOrt]);
 end;
 
 function TDataModule2.LeseFamilienblattVerwandtenKopf: TFamilienblattVerwandtenKopf;

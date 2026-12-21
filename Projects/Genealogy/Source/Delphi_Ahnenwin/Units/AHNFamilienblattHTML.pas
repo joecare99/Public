@@ -40,6 +40,9 @@ type
   TFamilienblattVerwandtenOptionen = record
     Religion, ID, Datensatznummer, Quellen, Schreibweisen, Beruf, Hausname: Boolean;
   end;
+  TFamilienblattOrtAktion = (foaGeburt, foaTaufe, foaTod, foaBestattung);
+  TFamilienblattOrtVorbereiten = procedure(AArt: TFamilienblattOrtAktion;
+    const AOrt: string) of object;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
@@ -64,10 +67,69 @@ procedure SchreibeFamilienblattDokumentKopf(var ADatei: TextFile;
   const ADatenpfad: string);
 procedure SchreibeFamilienblattDokumentFuss(var ADatei: TextFile;
   const ADatum: string);
+procedure SchreibeFamilienblattVerwandtenLebensdaten(var ADatei: TextFile;
+  const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen;
+  AOrtVorbereiten: TFamilienblattOrtVorbereiten);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+procedure SchreibeFamilienblattVerwandtenLebensdaten(var ADatei: TextFile;
+  const ADaten: TFamilienblattLebensdaten; const AOptionen: TFamilienblattLebensOptionen;
+  AOrtVorbereiten: TFamilienblattOrtVorbereiten);
+const
+  Einrueckung = '              ';
+var
+  Quelle, Datum, Todesursache, Alter: string;
+
+  function Quellenzusatz(const AQuelle: string): string;
+  begin
+    Result := '';
+    if AOptionen.Quellen and (Trim(AQuelle) <> '') then
+      Result := ' [' + AQuelle + ']';
+  end;
+begin
+  if (ADaten.Gebjahr <> '') or (ADaten.Gebort <> '') then
+  begin
+    Quelle := Quellenzusatz(ADaten.Gebquelle);
+    AOrtVorbereiten(foaGeburt, ADaten.Gebort);
+    Datum := DatumNormalisiertUnit1(ADaten.Gebtag + '.' + ADaten.Gebmonat + '.' + ADaten.Gebjahr);
+    WriteLn(ADatei, Einrueckung + '* ' + Datum + ' ' + ADaten.Gebort + Quelle + '<BR>');
+  end;
+  if (ADaten.Taufjahr <> '') or (ADaten.Taufort <> '') then
+  begin
+    Quelle := Quellenzusatz(ADaten.Taufquelle);
+    AOrtVorbereiten(foaTaufe, ADaten.Taufort);
+    Datum := DatumNormalisiertUnit1(ADaten.Tauftag + '.' + ADaten.Taufmonat + '.' + ADaten.Taufjahr);
+    WriteLn(ADatei, Einrueckung + '~ ' + Datum + ' ' + ADaten.Taufort + Quelle + '<BR>');
+  end;
+  if AOptionen.Taufpaten and (Trim(ADaten.Taufpaten) <> '') then
+    WriteLn(ADatei, Einrueckung + '   Taufpate(n): ' + ADaten.Taufpaten + '<BR>');
+  Todesursache := '';
+  if AOptionen.Todesursachen and (Trim(ADaten.Todesursache) <> '') then
+    Todesursache := ' (' + ADaten.Todesursache + ')';
+  if (ADaten.Stjahr <> '') or (ADaten.Stort <> '') then
+  begin
+    Alter := '';
+    if AOptionen.SterbeAlter and (ADaten.Alter <> '') then
+      Alter := ' (' + ADaten.Alter + ')';
+    Quelle := Quellenzusatz(ADaten.Stquelle);
+    AOrtVorbereiten(foaTod, ADaten.Stort);
+    Datum := DatumNormalisiertUnit1(ADaten.Sttag + '.' + ADaten.Stmonat + '.' + ADaten.Stjahr);
+    WriteLn(ADatei, Einrueckung + '+ ' + Datum + ' ' + ADaten.Stort +
+      Todesursache + Alter + Quelle + '<BR>');
+  end;
+  if (ADaten.Begjahr <> '') or (ADaten.Begort <> '') then
+  begin
+    Quelle := Quellenzusatz(ADaten.Begquelle);
+    AOrtVorbereiten(foaBestattung, ADaten.Begort);
+    Datum := DatumNormalisiertUnit1(ADaten.Begtag + '.' + ADaten.Begmonat + '.' + ADaten.Begjahr);
+    WriteLn(ADatei, Einrueckung + '# ' + Datum + ' ' + ADaten.Begort + Quelle + '<BR>');
+  end;
+  if Trim(ADaten.Lebensort) <> '' then
+    WriteLn(ADatei, Einrueckung + 'Lebt(e) in ' + ADaten.Lebensort + '<BR>');
+end;
 
 procedure SchreibeFamilienblattDokumentKopf(var ADatei: TextFile;
   const ADatenpfad: string);
