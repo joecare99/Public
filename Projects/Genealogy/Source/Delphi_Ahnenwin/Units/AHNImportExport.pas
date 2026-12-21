@@ -83,7 +83,7 @@ uses
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNOFBLebenslinienVM, AHNAdressenExport,
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
   AHNGedcomExportModell, AHNGedcomExportVertrag,
-  AHNGedcomExportDienst;
+  AHNGedcomExportDienst, AHNOFBFilterDienst;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -163,6 +163,7 @@ procedure TForm3.ofb2;
 var
   krg: Integer;                                 {0058CBBE [ebp-8] Table1.Nummer}
   OFBFilter: TOFBFilter;
+  FilterDienst: TOFBFilterDienst;
   gueltig: Boolean;                             {0058CD39 [ebp-60]}
   eheIndex: Integer;                                 {0058D79E esi Table18-Ehenzaehler}
   s, u: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
@@ -219,17 +220,22 @@ begin
   DataModule2.tblEhen3.Open;                                  {0058CECF..E1 [0E8] TTable}
   DataModule2.tblEhen3.IndexName := 'num';                    {0058CEE8..F3 5953AC}
   { 0058CEF8 jmp 0058DA45 - Schleifen-Condition }
-  DataModule2.ErstelleOFBMaenner(OFBFilter, gIntWert2416 <> 0,
-    gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
-  DataModule2.tblPersonen.IndexName := '';                              {0058DA5C..68 xor edx,edx}
-  DataModule2.tblPersonen.First;                                        {0058DA6D..77}
-  if gueltig then                                                  {0058DA7C..A5 je->E996}
-  begin
-    Form24.radHeiratsDatum.Visible := True;                           {0058DA8E..A5 [38C] +0C8 SetVisible}
+  FilterDienst := TOFBFilterDienst.Create(DataModule2, OFBFilter);
+  try
+    DataModule2.ErstelleOFBMaenner(FilterDienst.Passt, gIntWert2416 <> 0,
+      gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
+    DataModule2.tblPersonen.IndexName := '';                            {0058DA5C..68 xor edx,edx}
+    DataModule2.tblPersonen.First;                                      {0058DA6D..77}
+    if gueltig then                                                {0058DA7C..A5 je->E996}
+    begin
+      Form24.radHeiratsDatum.Visible := True;                         {0058DA8E..A5 [38C] +0C8 SetVisible}
+    end;
+    { 0058DAA5 jmp 0058E996 - Schleifen-Condition 2. Table1-Pass (W-Zweig) }
+    DataModule2.ErstelleOFBFrauen(FilterDienst.Passt, gIntWert2416 <> 0,
+      gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
+  finally
+    FilterDienst.Free;
   end;
-  { 0058DAA5 jmp 0058E996 - Schleifen-Condition 2. Table1-Pass (W-Zweig) }
-  DataModule2.ErstelleOFBFrauen(OFBFilter, gIntWert2416 <> 0,
-    gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
   DataModule2.BereiteOFBArbeitsdatenVor(gueltig, gIntWert2416 <> 0);
   { 0058F401: Output-Setup }
   DataModule2.tblOFBArbeit.IndexDefs.Update;                                    {0058F401..F413 GetIndexDefs+Update}

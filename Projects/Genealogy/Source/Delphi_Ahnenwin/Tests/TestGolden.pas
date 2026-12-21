@@ -65,7 +65,7 @@ uses
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
   AHNGedcomExportVertrag, AHNEheDaten,
-  AHNGedcomExportDienst, AHNOFBFilterModell, AHNPersonenlisteVertrag,
+  AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings;
 
 type
@@ -331,6 +331,7 @@ var
   FamilienQuellen: TGedcomFamilienQuellen;
   EheAnzahl: Integer;
   OFBFilter: TOFBFilter;
+  FilterDienst: TOFBFilterDienst;
   EhePosition, ElternNummer: Integer;
   Raster: TPersonenlistenRaster;
 
@@ -652,6 +653,7 @@ begin
   Check(FixtureKopieren(FixturePfad, Ordner));
   TestDaten := TDataModule2.Create(nil);
   Fortschritt := TGedcomPaarFortschrittProbe.Create;
+  FilterDienst := nil;
   try
     TestDaten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
     TestDaten.tblPersonen.EmptyTable;
@@ -746,19 +748,42 @@ begin
     OFBFilter.Orte := '*Berlin*';
     OFBFilter.Hofnamen := '*';
     OFBFilter.NurHofnamen := False;
-    CheckFalse(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    FilterDienst := TOFBFilterDienst.Create(TestDaten, OFBFilter);
+    CheckFalse(FilterDienst.Passt);
     Check(TestDaten.tblEhen4.Eof or
       (TestDaten.tblEhen4Nummer.AsInteger <> 11));
     OFBFilter.Orte := '*Hamburg*';
-    Check(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    FilterDienst.Filter := OFBFilter;
+    Check(FilterDienst.Passt);
     TestDaten.tblEhen4.First;
     EhePosition := TestDaten.tblEhen4.RecNo;
     OFBFilter.Hofnamen := '*Hof*';
     OFBFilter.NurHofnamen := True;
-    Check(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    FilterDienst.Filter := OFBFilter;
+    Check(FilterDienst.Passt);
     CheckEquals(EhePosition, TestDaten.tblEhen4.RecNo);
     OFBFilter.Hofnamen := '*Andere*';
-    CheckFalse(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    FilterDienst.Filter := OFBFilter;
+    CheckFalse(FilterDienst.Passt);
+    OFBFilter.NurHofnamen := False;
+    OFBFilter.Hofnamen := '*';
+    OFBFilter.Namen := '*';
+    OFBFilter.Orte := '*Berlin*';
+    FilterDienst.Filter := OFBFilter;
+    Check(TestDaten.tblPersonen.FindKey([13]));
+    CheckFalse(FilterDienst.Passt, 'Ohne Ehe und Ortsangabe kein Ortstreffer');
+    Check(TestDaten.tblPersonen.FindKey([11]));
+    TestDaten.tblPersonen.Edit;
+    TestDaten.tblPersonenGebort.AsString := 'Berlin';
+    TestDaten.tblPersonen.Post;
+    TestDaten.tblEhen4.First;
+    EhePosition := TestDaten.tblEhen4.RecNo;
+    Check(FilterDienst.Passt, 'Geburtsort wird direkt beruecksichtigt');
+    CheckEquals(EhePosition, TestDaten.tblEhen4.RecNo,
+      'Personenorttreffer positioniert die Ehetabelle nicht');
+    TestDaten.tblPersonen.Edit;
+    TestDaten.tblPersonenGebort.Clear;
+    TestDaten.tblPersonen.Post;
     TestDaten.tblOFBArbeit.FileName := Ordner + 'lfbh2.xml';
     TestDaten.tblOFBArbeit.Open;
     TestDaten.tblOFBArbeit.EmptyDataSet;
@@ -798,7 +823,8 @@ begin
     OFBFilter.Orte := '*';
     OFBFilter.Hofnamen := '*';
     OFBFilter.NurHofnamen := False;
-    TestDaten.ErstelleOFBMaenner(OFBFilter, True, True, False, True);
+    FilterDienst.Filter := OFBFilter;
+    TestDaten.ErstelleOFBMaenner(FilterDienst.Passt, True, True, False, True);
     Check(TestDaten.tblPersonen.Eof);
     CheckEquals(2, TestDaten.tblOFBArbeit.RecordCount);
     TestDaten.tblOFBArbeit.IndexName := 'Pro';
@@ -808,7 +834,7 @@ begin
     Check(TestDaten.tblOFBArbeit.FindKey(['000013']));
     CheckEquals('000000*', TestDaten.tblOFBArbeitEh.AsString);
     TestDaten.tblPersonen.First;
-    TestDaten.ErstelleOFBFrauen(OFBFilter, True, True, False, True);
+    TestDaten.ErstelleOFBFrauen(FilterDienst.Passt, True, True, False, True);
     Check(TestDaten.tblPersonen.Eof);
     CheckEquals(4, TestDaten.tblOFBArbeit.RecordCount);
     TestDaten.tblOFBArbeit.IndexName := 'Pro';
@@ -869,6 +895,7 @@ begin
     CheckEquals('(12) MUSTERMANN Max * 1900',
       Trim(TestDaten.tblAusgabeZeilenZeile.AsString));
   finally
+    FilterDienst.Free;
     Fortschritt.Free;
     TestDaten.Free;
   end;

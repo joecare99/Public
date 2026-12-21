@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportVertrag, AHNOFBFilterModell, AHNPersonenDaten, AHNEheDaten;
+  AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -30,6 +30,7 @@ type
     lefStandesamtsort, lefNachname, lefGeburtsort, lefTaufort, lefSterbeort,
     lefBestattungsort);
   TOrtPauseAbfrage = function: Boolean of object;
+  TOFBPersonPruefung = function: Boolean of object;
   TVorfahrenZeileVerarbeiten = function: Boolean of object;
   TGedcomVorbereitungFortschritt = procedure(ANummer: Integer) of object;
   TGedcomPaarFortschritt = procedure(ANummer, AGesamt: Integer) of object;
@@ -922,10 +923,15 @@ type
     function OrtslistenPersonenAnzahl: Integer;
     function FamilienblattPersonenAnzahl: Integer;
     procedure BereiteFamilienblattQuellenVor;
-    function PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
-    procedure ErstelleOFBMaenner(const AFilter: TOFBFilter; AMitLedigen,
+    procedure LeseOFBFilterPerson(out AName, AHof, AGeburt, ATaufe, ATod,
+      ABestattung: AnsiString);
+    function PositioniereOFBFilterEhen: Boolean;
+    function LeseOFBFilterEhe(out AStandesamt, AKirche,
+      AScheidung: AnsiString): Boolean;
+    function NaechsteOFBFilterEhe: Boolean;
+    procedure ErstelleOFBMaenner(APersonPruefen: TOFBPersonPruefung; AMitLedigen,
       ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
-    procedure ErstelleOFBFrauen(const AFilter: TOFBFilter; AMitLedigen,
+    procedure ErstelleOFBFrauen(APersonPruefen: TOFBPersonPruefung; AMitLedigen,
       ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
     procedure BereiteOFBArbeitsdatenVor(ANurHofnamen, AMitLedigen: Boolean);
     procedure ErgaenzeOFBOrtsverzeichnis(const AOrtsverweise,
@@ -8469,7 +8475,7 @@ begin
   end;
 end;
 
-procedure TDataModule2.ErstelleOFBFrauen(const AFilter: TOFBFilter;
+procedure TDataModule2.ErstelleOFBFrauen(APersonPruefen: TOFBPersonPruefung;
   AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
 var
   noch, dup: Boolean;
@@ -8509,7 +8515,7 @@ begin
         end;
       end;
       { 0058DBAF: W-Filterblock (Spiegel CFF0) }
-      if PasstOFBPersonZumFilter(AFilter) then
+      if APersonPruefen then
       begin
         u48 := Zahl6(tblPersonenNummer.AsInteger);      {0058DF98..DFAA [534] -> [ebp-48]}
         if tblEhen4.FindKey(                             {0058DFB2..DFED je->E689}
@@ -8572,7 +8578,7 @@ begin
   end;
 end;
 
-procedure TDataModule2.ErstelleOFBMaenner(const AFilter: TOFBFilter;
+procedure TDataModule2.ErstelleOFBMaenner(APersonPruefen: TOFBPersonPruefung;
   AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
 var
   noch: Boolean;
@@ -8614,7 +8620,7 @@ begin
         end;
       end;
       { 0058CFF0: M-Filterblock }
-      if PasstOFBPersonZumFilter(AFilter) then
+      if APersonPruefen then
       begin
         BeginneOFBArbeitsEintrag(ANachVornamen,
           ANachGeburt, False);
@@ -8696,31 +8702,38 @@ begin
     tblOFBArbeitIx.AsString := Sortierwert;
 end;
 
-function TDataModule2.PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
-var
-  Name, Ort, Hofname: Boolean;
+procedure TDataModule2.LeseOFBFilterPerson(out AName, AHof, AGeburt, ATaufe,
+  ATod, ABestattung: AnsiString);
 begin
-  Hofname := OFBFilterTreffer(AFilter.Hofnamen, tblPersonenHausname.AsString);
-  Name := False;
-  Ort := False;
-  if not AFilter.NurHofnamen then
+  AName := tblPersonenName.AsString;
+  AHof := tblPersonenHausname.AsString;
+  AGeburt := tblPersonenGebort.AsString;
+  ATaufe := tblPersonenTaufort.AsString;
+  ATod := tblPersonenStort.AsString;
+  ABestattung := tblPersonenBegort.AsString;
+end;
+
+function TDataModule2.PositioniereOFBFilterEhen: Boolean;
+begin
+  Result := tblEhen4.FindKey([tblPersonenNummer.AsInteger]);
+end;
+
+function TDataModule2.LeseOFBFilterEhe(out AStandesamt, AKirche,
+  AScheidung: AnsiString): Boolean;
+begin
+  Result := tblEhen4Nummer.AsInteger = tblPersonenNummer.AsInteger;
+  if Result then
   begin
-    Name := OFBFilterTreffer(AFilter.Namen, tblPersonenName.AsString);
-    Ort := OFBOrtsfilterTreffer(AFilter.Orte, tblPersonenGebort.AsString,
-      tblPersonenTaufort.AsString, tblPersonenStort.AsString,
-      tblPersonenBegort.AsString);
-    if not Ort then
-      if tblEhen4.FindKey([tblPersonenNummer.AsInteger]) then
-        while tblEhen4Nummer.AsInteger = tblPersonenNummer.AsInteger do
-        begin
-          Ort := OFBFilterTreffer(AFilter.Orte, tblEhen4Saort.AsString) or
-            OFBFilterTreffer(AFilter.Orte, tblEhen4Hort.AsString) or
-            OFBFilterTreffer(AFilter.Orte, tblEhen4Schort.AsString);
-          tblEhen4.Next;
-          if tblEhen4.Eof then Break;
-        end;
+    AStandesamt := tblEhen4Saort.AsString;
+    AKirche := tblEhen4Hort.AsString;
+    AScheidung := tblEhen4Schort.AsString;
   end;
-  Result := OFBFilterAuswahl(AFilter, Name, Ort, Hofname);
+end;
+
+function TDataModule2.NaechsteOFBFilterEhe: Boolean;
+begin
+  tblEhen4.Next;
+  Result := not tblEhen4.Eof;
 end;
 
 function TDataModule2.LeseOFBOrt(const AOrt: AnsiString;
