@@ -85,7 +85,8 @@ uses
   AHNGedcomPersonContactKopie, AHNGedcomPersonAddressKopie,
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
-  AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNImportExportUIStrings;
+  AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNImportExportUIStrings,
+  AHNOFBVorschauDaten;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -118,56 +119,13 @@ procedure BereiteOFBVorschauVor(AVorschau: TDruckvorschauForm;
   ADaten: TDataSet; const ATitel, AUeberschrift: string);
 var
   Zeilen: TStringList;
-  Nummer, Text: TField;
-  Bookmark: TBookmark;
-  HatBookmark: Boolean;
-  HatInhalt: Boolean;
-  NummerText: string;
 begin
   if (AVorschau = nil) or AVorschau.Visible then
-    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
-  if (ADaten = nil) or not ADaten.Active or (ADaten.State <> dsBrowse) then
-    raise Exception.Create('Die OFB-Daten sind nicht lesebereit.');
-  Nummer := ADaten.FindField('Nm');
-  Text := ADaten.FindField('Zeile');
-  if (Nummer = nil) or (Text = nil) then
-    raise Exception.Create('Die OFB-Druckfelder fehlen.');
+    raise Exception.Create(IEOFBVorschauNichtVerfuegbar);
   Zeilen := TStringList.Create;
   try
-    Bookmark := nil;
-    HatBookmark := False;
-    HatInhalt := False;
-    ADaten.DisableControls;
-    try
-      if not ADaten.IsEmpty then
-      begin
-        Bookmark := ADaten.GetBookmark;
-        HatBookmark := True;
-      end;
-      ADaten.First;
-      while not ADaten.Eof do
-      begin
-        NummerText := Trim(Nummer.AsString);
-        if NummerText <> '' then
-          Zeilen.Add(NummerText + '  ' + Text.AsString)
-        else
-          Zeilen.Add(Text.AsString);
-        if Trim(Zeilen[Zeilen.Count - 1]) <> '' then
-          HatInhalt := True;
-        ADaten.Next;
-      end;
-    finally
-      try
-        if HatBookmark and ADaten.BookmarkValid(Bookmark) then
-          ADaten.GotoBookmark(Bookmark);
-      finally
-        if HatBookmark then
-          ADaten.FreeBookmark(Bookmark);
-        ADaten.EnableControls;
-      end;
-    end;
-    if not HatInhalt then
-      Zeilen.Add('Keine Eintraege.');
+    if not LeseOFBVorschauZeilen(ADaten, Zeilen) then
+      Zeilen.Add(IEOFBKeineEintraege);
     AVorschau.SetzeVorschaustandard;
     AVorschau.BereiteListenVorschauVor(AUeberschrift, Zeilen, ATitel, 1,
       False, 'OFB');

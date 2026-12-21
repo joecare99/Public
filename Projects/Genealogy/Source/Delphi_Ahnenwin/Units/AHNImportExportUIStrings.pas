@@ -19,6 +19,10 @@ const
   IEGedcomPruefhinweise = '%d Pr' + #252 + 'fhinweise im Importprotokoll.';
   IEGedcomAbgebrochen = 'GEDCOM-Import abgebrochen: ';
   IEGedcomTeilimportPruefen = 'Bereits importierte Daten bitte pr' + #252 + 'fen.';
+  IEOFBVorschauNichtVerfuegbar = 'Die Druckvorschau ist nicht verfuegbar.';
+  IEOFBDatenNichtLesebereit = 'Die OFB-Daten sind nicht lesebereit.';
+  IEOFBDruckfelderFehlen = 'Die OFB-Druckfelder fehlen.';
+  IEOFBKeineEintraege = 'Keine Eintraege.';
 
 implementation
 

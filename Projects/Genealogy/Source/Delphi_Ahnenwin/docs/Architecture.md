@@ -2064,3 +2064,5 @@ Einlesen und den BDE-Import; der Dialog behaelt die Entscheidung bei
 Zeichenverlust und die Anzeige des Protokolls.
 Die bisher lokale OFB-Datumsnormalisierung liegt als reine Hilfsroutine in
 `AHNHelpers`; ihre vom Unit1-Format abweichenden Regeln bleiben erhalten.
+`AHNOFBVorschauDaten` sammelt die Druckzeilen und stellt das Lesezeichen
+wieder her; Vorschaufenster und Darstellungsoptionen bleiben in der UI.

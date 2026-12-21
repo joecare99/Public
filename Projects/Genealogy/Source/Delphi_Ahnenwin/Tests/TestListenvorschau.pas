@@ -54,6 +54,7 @@ type
     procedure TestDruckenOhneVorschauMeldetFehler;
     procedure TestOFBVorschauUebernimmtZeilenUndErhaeltPosition;
     procedure TestOFBVorschauLeereDatenUndBearbeitungszustand;
+    procedure TestOFBVorschauPrueftDruckfelder;
     procedure TestListenschriftUndWerkzeuge;
     procedure TestFamilienblattVorschauwerkzeuge;
     procedure TestGeneratoroptionenUndWechsel;
@@ -789,6 +790,32 @@ begin
   finally
     Vorschau.Free;
     gSeitenZahl := AlteSeiten;
+  end;
+end;
+
+procedure TListenvorschauTests.TestOFBVorschauPrueftDruckfelder;
+var
+  Vorschau: TDruckvorschauForm;
+  Abgewiesen: Boolean;
+begin
+  FDaten.FieldDefs.Add('Nm', ftString, 20);
+  FDaten.CreateDataSet;
+  Vorschau := TDruckvorschauForm.Create(nil);
+  try
+    Abgewiesen := False;
+    try
+      BereiteOFBVorschauVor(Vorschau, FDaten, '', 'OFB');
+    except
+      on E: Exception do
+      begin
+        Abgewiesen := True;
+        CheckEquals('Die OFB-Druckfelder fehlen.', E.Message);
+      end;
+    end;
+    Check(Abgewiesen);
+    Check(not FDaten.ControlsDisabled);
+  finally
+    Vorschau.Free;
   end;
 end;
 
