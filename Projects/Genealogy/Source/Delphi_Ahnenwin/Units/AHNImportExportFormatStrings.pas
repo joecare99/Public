@@ -85,6 +85,20 @@ const
   IEGedcomQuellePublikation = '1 PUBL ';
   IEGedcomQuelleBestand = '2 CALN ';
   IEGedcomQuelleMedium = '3 MEDI ';
+  IEGedcomOrtKennung = '0 @P';
+  IEGedcomOrtKennungEnde = '@ _LOC';
+  IEGedcomOrtName = '1 NAME ';
+  IEGedcomOrtAbkuerzung = '1 _ABBR ';
+  IEGedcomOrtPLZ = '1 _FPOST ';
+  IEGedcomOrtKreis = '1 _FCNTY ';
+  IEGedcomOrtBundesland = '1 _FSTAE ';
+  IEGedcomOrtLand = '1 _FCTRY ';
+  IEGedcomOrtGOV = '1 _GOV ';
+  IEGedcomOrtKarte = '1 MAP';
+  IEGedcomOrtLaenge = '2 LONG ';
+  IEGedcomOrtBreite = '2 LATI ';
+  IEGedcomOrtMaidenhead = '1 _MAIDENHEAD ';
+  IEGedcomOrtMaidenheadTyp = '2 TYPE MAIDENHEAD';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 

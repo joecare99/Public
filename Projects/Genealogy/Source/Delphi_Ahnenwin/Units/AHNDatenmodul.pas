@@ -938,6 +938,7 @@ type
       AFortschritt: TGedcomPaarFortschritt);
     function LeseGedcomExportPerson: TGedcomExportPerson;
     function LeseGedcomExportQuelle: TGedcomExportQuelle;
+    function LeseGedcomExportOrt: TGedcomExportOrt;
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -7174,6 +7175,20 @@ begin
   Result.Bestand := tblGedcomQuellenTitelBestand.AsString;
   Result.Bemerkung := tblGedcomQuellenTitelBem.AsString;
   Result.Medium := tblGedcomQuellenTitelMed.AsString;
+end;
+
+function TDataModule2.LeseGedcomExportOrt: TGedcomExportOrt;
+begin
+  Result.Name := tblOrteOrt.AsString;
+  Result.Abkuerzung := tblOrteAbk.AsString;
+  Result.PLZ := tblOrtePLZ.AsString;
+  Result.Kreis := tblOrteLkr.AsString;
+  Result.Bundesland := tblOrteBland.AsString;
+  Result.Land := tblOrteLand.AsString;
+  Result.GOV := tblOrteGov.AsString;
+  Result.Maidenhead := tblOrteMaid.AsString;
+  Result.Breite := tblOrteBg.AsString;
+  Result.Laenge := tblOrteLg.AsString;
 end;
 
 function TDataModule2.HatGedcomPersonKommentar: Boolean;

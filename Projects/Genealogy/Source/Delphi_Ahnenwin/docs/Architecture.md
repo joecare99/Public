@@ -2130,6 +2130,10 @@ im Vorfahrenexport bleibt auch die Wiederverwendung des Zaehler-Slots erhalten.
 Das Datenmodul liefert die Quellenfelder als Snapshot; der Schreiber formatiert
 den Quellenblock. Satznummer und Quellen-ID sowie die historisch abweichende
 Leerzeichenbehandlung im Zeitraum bleiben je Exportvariante getrennt.
+Auch Ortsfelder werden als Snapshot an den GEDCOM-Schreiber uebergeben;
+die unterschiedlichen MAP-/GOV-Zeilen und nicht konvertierten Felder bleiben
+erhalten. Die bisherige, nicht implementierte Ortspositionierung innerhalb
+der Referenzliste wird dabei bewusst nicht veraendert.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

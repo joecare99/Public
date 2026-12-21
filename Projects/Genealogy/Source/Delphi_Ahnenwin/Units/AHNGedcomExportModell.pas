@@ -15,6 +15,11 @@ type
     Publikation, Bestand, Bemerkung, Medium: AnsiString;
   end;
 
+  TGedcomExportOrt = record
+    Name, Abkuerzung, PLZ, Kreis, Bundesland, Land: AnsiString;
+    GOV, Maidenhead, Breite, Laenge: AnsiString;
+  end;
+
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
 

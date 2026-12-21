@@ -1085,6 +1085,7 @@ const
   TestOrt = 'ZPExport930998';
 var
   Person: TAdressenExportPerson;
+  ExportOrt: TGedcomExportOrt;
   PersonOffen, OrtOffen, PersonGefiltert, PersonAngelegt, OrtAngelegt: Boolean;
   PersonIndex, OrtIndex, PersonFilter: string;
   PersonMarke, OrtMarke: TBookmark;
@@ -1148,8 +1149,14 @@ begin
     Check(not DataModule2.tblOrte.FindKey([TestOrt]));
     DataModule2.tblOrte.Append;
     DataModule2.tblOrteOrt.AsString := TestOrt;
+    DataModule2.tblOrteAbk.AsString := 'EX';
+    DataModule2.tblOrteLand.AsString := 'DE';
     DataModule2.tblOrte.Post;
     OrtAngelegt := True;
+    ExportOrt := DataModule2.LeseGedcomExportOrt;
+    CheckEquals(TestOrt, string(ExportOrt.Name));
+    CheckEquals('EX', string(ExportOrt.Abkuerzung));
+    CheckEquals('DE', string(ExportOrt.Land));
     DataModule2.tblPersonen7.Append;
     DataModule2.tblPersonen7Nummer.AsInteger := TestNummer;
     DataModule2.tblPersonen7Name.AsString := 'Test';

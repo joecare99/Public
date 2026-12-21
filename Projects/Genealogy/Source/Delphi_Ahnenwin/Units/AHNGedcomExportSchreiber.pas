@@ -27,10 +27,64 @@ procedure SchreibeGedcomQuellenBemerkung(var ADatei: TextFile;
 procedure SchreibeGedcomQuelle(var ADatei: TextFile;
   const AQuelle: TGedcomExportQuelle; var AIndex, AKindIndex: Integer;
   AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomOrt(var ADatei: TextFile; ANummer: Integer;
+  const AOrt: TGedcomExportOrt; AUtf8, AVorfahren: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomOrt(var ADatei: TextFile; ANummer: Integer;
+  const AOrt: TGedcomExportOrt; AUtf8, AVorfahren: Boolean);
+var
+  Text: AnsiString;
+
+  procedure SchreibeFeld(const APraefix, AWert: AnsiString;
+    AKonvertieren: Boolean);
+  begin
+    Text := AWert;
+    if AKonvertieren then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, APraefix + Text);
+  end;
+
+begin
+  WriteLn(ADatei, IEGedcomOrtKennung + IntToStr(ANummer) +
+    IEGedcomOrtKennungEnde);
+  SchreibeFeld(IEGedcomOrtName, AOrt.Name, AUtf8);
+  if Trim(AOrt.Abkuerzung) <> '' then
+    SchreibeFeld(IEGedcomOrtAbkuerzung, AOrt.Abkuerzung, AUtf8);
+  if Trim(AOrt.PLZ) <> '' then
+    SchreibeFeld(IEGedcomOrtPLZ, AOrt.PLZ, False);
+  if Trim(AOrt.Kreis) <> '' then
+    SchreibeFeld(IEGedcomOrtKreis, AOrt.Kreis, AUtf8);
+  if Trim(AOrt.Bundesland) <> '' then
+    SchreibeFeld(IEGedcomOrtBundesland, AOrt.Bundesland, AUtf8);
+  if Trim(AOrt.Land) <> '' then
+    SchreibeFeld(IEGedcomOrtLand, AOrt.Land, AUtf8);
+  if (Trim(AOrt.Name) <> '') and (Trim(AOrt.Maidenhead) <> '') then
+    SchreibeFeld(IEGedcomOrtGOV, AOrt.GOV, AUtf8);
+  if AVorfahren then
+  begin
+    if Trim(AOrt.Maidenhead) <> '' then
+    begin
+      SchreibeFeld(IEGedcomOrtKarte + ' ', AOrt.Maidenhead, False);
+      WriteLn(ADatei, IEGedcomOrtMaidenheadTyp);
+    end;
+  end
+  else
+  begin
+    if (Trim(AOrt.Breite) <> '') or (Trim(AOrt.Laenge) <> '') then
+      WriteLn(ADatei, IEGedcomOrtKarte);
+    if (Trim(AOrt.Name) <> '') and (Trim(AOrt.Laenge) <> '') then
+      SchreibeFeld(IEGedcomOrtLaenge, AOrt.Laenge, AUtf8);
+    if (Trim(AOrt.Name) <> '') and (Trim(AOrt.Breite) <> '') then
+      SchreibeFeld(IEGedcomOrtBreite, AOrt.Breite, AUtf8);
+    if Trim(AOrt.Maidenhead) <> '' then
+      SchreibeFeld(IEGedcomOrtMaidenhead, AOrt.Maidenhead, False);
+    if Trim(AOrt.GOV) <> '' then
+      SchreibeFeld(IEGedcomOrtGOV, AOrt.GOV, False);
+  end;
+end;
 
 procedure SchreibeGedcomQuelle(var ADatei: TextFile;
   const AQuelle: TGedcomExportQuelle; var AIndex, AKindIndex: Integer;

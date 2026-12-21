@@ -44,6 +44,7 @@ type
     procedure TestGedcomKommentar;
     procedure TestGedcomQuellenBemerkung;
     procedure TestGedcomQuelle;
+    procedure TestGedcomOrt;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -52,6 +53,77 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomOrt;
+var
+  Ort: TGedcomExportOrt;
+
+  function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomOrt(Datei, 42, Ort, AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Ort.Name := 'M' + #252 + 'nchen';
+  Ort.Abkuerzung := 'M';
+  Ort.PLZ := '8' + #252;
+  Ort.Kreis := 'Kreis';
+  Ort.Bundesland := 'Land';
+  Ort.Land := 'DE';
+  Ort.GOV := 'G' + #252;
+  Ort.Maidenhead := 'JN58';
+  Ort.Breite := 'N48';
+  Ort.Laenge := 'E11';
+  CheckEquals(string('0 @P42@ _LOC'#13#10'1 NAME M'#$C3#$BC'nchen'#13#10 +
+    '1 _ABBR M'#13#10'1 _FPOST 8' + #252 + #13#10 +
+    '1 _FCNTY Kreis'#13#10'1 _FSTAE Land'#13#10'1 _FCTRY DE'#13#10 +
+    '1 _GOV G'#$C3#$BC#13#10'1 MAP JN58'#13#10'2 TYPE MAIDENHEAD'#13#10),
+    string(Ausgabe(True, True)));
+  CheckEquals(string('0 @P42@ _LOC'#13#10'1 NAME M'#$C3#$BC'nchen'#13#10 +
+    '1 _ABBR M'#13#10'1 _FPOST 8' + #252 + #13#10 +
+    '1 _FCNTY Kreis'#13#10'1 _FSTAE Land'#13#10'1 _FCTRY DE'#13#10 +
+    '1 _GOV G'#$C3#$BC#13#10'1 MAP'#13#10'2 LONG E11'#13#10 +
+    '2 LATI N48'#13#10'1 _MAIDENHEAD JN58'#13#10'1 _GOV G' + #252 + #13#10),
+    string(Ausgabe(True, False)));
+  Ort.Name := '';
+  Ort.Abkuerzung := '';
+  Ort.PLZ := '';
+  Ort.Kreis := '';
+  Ort.Bundesland := '';
+  Ort.Land := '';
+  Ort.GOV := '';
+  Ort.Maidenhead := '';
+  CheckEquals('0 @P42@ _LOC'#13#10'1 NAME '#13#10'1 MAP'#13#10,
+    string(Ausgabe(False, False)));
+  Ort.Name := 'Ort';
+  Ort.Maidenhead := 'JN58';
+  CheckEquals('0 @P42@ _LOC'#13#10'1 NAME Ort'#13#10'1 _GOV '#13#10 +
+    '1 MAP JN58'#13#10'2 TYPE MAIDENHEAD'#13#10,
+    string(Ausgabe(False, True)));
+end;
 
 procedure THelperTests.TestGedcomQuelle;
 var

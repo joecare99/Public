@@ -2657,69 +2657,8 @@ begin
         childIdx := 1;                                         {005BA1FD [ebp-0C]}
         repeat                                                 {005BA204..BA879}
           uLoc := Copy(st1, childIdx * 7 - 6, 6);              {005BA208..BA21C LStrCopy}
-          WriteLn(gObjReserve3, '0 @P' + IntToStr(StrToInt(uLoc)) + '@ _LOC');  {005BA221..BA269 CatN3}
-          //v1A0 GotoBookmark Table13(StrToInt(uLoc)) - Stub, Original positionierte auf den Bookmark
-          if gIntWert35 = 1 then                            {005BA288..BA28F}
-            WriteLn(gObjReserve3, '1 NAME ' +                 {005BA291..BA2E5 CatN3}
-              AnsiToUtf8(DataModule2.tblOrteOrt.AsString))
-          else
-            WriteLn(gObjReserve3, '1 NAME ' +                 {005BA2E7..BA325 CatN3}
-              DataModule2.tblOrteOrt.AsString);
-          if Trim(DataModule2.tblOrteAbk.AsString) <> '' then  {005BA32A..BA355 jbe -> 005BA3FD}
-          begin
-            if gIntWert35 = 1 then                          {005BA35B}
-              WriteLn(gObjReserve3, '1 _ABBR ' +              {005BA37D..BA3B8 CatN3}
-                AnsiToUtf8(DataModule2.tblOrteAbk.AsString))
-            else
-              WriteLn(gObjReserve3, '1 _ABBR ' +              {005BA3BA..BA3F8 CatN3}
-                DataModule2.tblOrteAbk.AsString);
-          end;
-          if Trim(DataModule2.tblOrtePLZ.AsString) <> '' then  {005BA3FD..BA428 jbe -> 005BA46D}
-            WriteLn(gObjReserve3, '1 _FPOST ' +             {005BA42A..BA468 CatN3 - KEINE Utf8-Variante im Original}
-              DataModule2.tblOrtePLZ.AsString);
-          if Trim(DataModule2.tblOrteLkr.AsString) <> '' then  {005BA46D..BA498 jbe -> 005BA540}
-          begin
-            if gIntWert35 = 1 then                          {005BA49E}
-              WriteLn(gObjReserve3, '1 _FCNTY ' +             {005BA4C0..BA4FB CatN3}
-                AnsiToUtf8(DataModule2.tblOrteLkr.AsString))
-            else
-              WriteLn(gObjReserve3, '1 _FCNTY ' +             {005BA4FD..BA53B CatN3}
-                DataModule2.tblOrteLkr.AsString);
-          end;
-          if Trim(DataModule2.tblOrteBland.AsString) <> '' then  {005BA540..BA56B jbe -> 005BA613}
-          begin
-            if gIntWert35 = 1 then                          {005BA571}
-              WriteLn(gObjReserve3, '1 _FSTAE ' +             {005BA593..BA5CE CatN3}
-                AnsiToUtf8(DataModule2.tblOrteBland.AsString))
-            else
-              WriteLn(gObjReserve3, '1 _FSTAE ' +             {005BA5D0..BA60E CatN3}
-                DataModule2.tblOrteBland.AsString);
-          end;
-          if Trim(DataModule2.tblOrteLand.AsString) <> '' then  {005BA613..BA63E jbe -> 005BA6E6}
-          begin
-            if gIntWert35 = 1 then                          {005BA644}
-              WriteLn(gObjReserve3, '1 _FCTRY ' +             {005BA666..BA6A1 CatN3}
-                AnsiToUtf8(DataModule2.tblOrteLand.AsString))
-            else
-              WriteLn(gObjReserve3, '1 _FCTRY ' +             {005BA6A3..BA6E1 CatN3}
-                DataModule2.tblOrteLand.AsString);
-          end;
-          if (Trim(DataModule2.tblOrteOrt.AsString) <> '') and  {005BA6E6..BA711 und BA717..BA742 je jbe -> 005BA7EA}
-             (Trim(DataModule2.tblOrteMaid.AsString) <> '') then
-          begin
-            if gIntWert35 = 1 then                          {005BA788}
-              WriteLn(gObjReserve3, '1 _GOV ' +               {005BA775..BA7A5 CatN3}
-                AnsiToUtf8(DataModule2.tblOrteGov.AsString))
-            else
-              WriteLn(gObjReserve3, '1 _GOV ' +               {005BA7A7..BA7E5 CatN3}
-                DataModule2.tblOrteGov.AsString);
-          end;
-          if Trim(DataModule2.tblOrteMaid.AsString) <> '' then  {005BA7EA..BA815 jbe -> 005BA873}
-          begin
-            WriteLn(gObjReserve3, '1 MAP ' +                {005BA817..BA85A CatN3}
-              DataModule2.tblOrteMaid.AsString);
-            WriteLn(gObjReserve3, '2 TYPE MAIDENHEAD');     {005BA85A..BA86E}
-          end;
+          SchreibeGedcomOrt(gObjReserve3, StrToInt(uLoc),
+            DataModule2.LeseGedcomExportOrt, gIntWert35 = 1, True);
           Inc(childIdx);                                     {005BA873 [ebp-0C]}
           Dec(notizIndex);                                     {005BA876 [ebp-30]}
         until notizIndex = 0;                                  {005BA879 jne -> 005BA204}
@@ -3582,87 +3521,9 @@ begin
     for personenZaehler := 1 to                                        //005AD300..D324 jle->DC3D
       Round(Length(locList) / 7) - 1 do
     begin
-      WriteLn(f, '0 @P' +                                 //005AD331..D393 CatN3
-        IntToStr(StrToInt(Copy(locList, 7 * (personenZaehler - 1) + 1, 6))) + '@ _LOC');
-      //005AD398..D3AC v1A0 GotoBookmark Table13(StrToInt(Copy)) - Stub, Original positionierte auf den Bookmark
-      if gIntWert35 = 1 then                           //005AD3B2..D3B9 jne->D40E
-        WriteLn(f, '1 NAME ' + AnsiToUtf8(                //005AD3BB..D407 CatN3
-          DataModule2.tblOrteOrt.AsString))
-      else                                                //005AD40C jmp->D44E
-        WriteLn(f, '1 NAME ' +                            //005AD40E..D449 Cat3
-          DataModule2.tblOrteOrt.AsString);
-      if Trim(DataModule2.tblOrteAbk.AsString) <> '' then //005AD44E..D479 jbe->D51B
-      begin
-        if gIntWert35 = 1 then                         //005AD47F..D486 jne->D4DB
-          WriteLn(f, '1 _ABBR ' + AnsiToUtf8(             //005AD488..D4D4 CatN3
-            DataModule2.tblOrteAbk.AsString))
-        else                                              //005AD4D9 jmp->D51B
-          WriteLn(f, '1 _ABBR ' +                         //005AD4DB..D516 Cat3
-            DataModule2.tblOrteAbk.AsString);
-      end;
-      if Trim(DataModule2.tblOrtePLZ.AsString) <> '' then //005AD51B..D546 jbe->D588
-        WriteLn(f, '1 _FPOST ' +                          //005AD548..D583 Cat3
-          DataModule2.tblOrtePLZ.AsString);
-      if Trim(DataModule2.tblOrteLkr.AsString) <> '' then //005AD588..D5B3 jbe->D655
-      begin
-        if gIntWert35 = 1 then                         //005AD5B9..D5C0 jne->D615
-          WriteLn(f, '1 _FCNTY ' + AnsiToUtf8(            //005AD5C2..D60E CatN3
-            DataModule2.tblOrteLkr.AsString))
-        else                                              //005AD613 jmp->D655
-          WriteLn(f, '1 _FCNTY ' +                        //005AD615..D650 Cat3
-            DataModule2.tblOrteLkr.AsString);
-      end;
-      if Trim(DataModule2.tblOrteBland.AsString) <> '' then //005AD655..D680 jbe->D722
-      begin
-        if gIntWert35 = 1 then                         //005AD686..D68D jne->D6E2
-          WriteLn(f, '1 _FSTAE ' + AnsiToUtf8(            //005AD68F..D6DB CatN3
-            DataModule2.tblOrteBland.AsString))
-        else                                              //005AD6E0 jmp->D722
-          WriteLn(f, '1 _FSTAE ' +                        //005AD6E2..D71D Cat3
-            DataModule2.tblOrteBland.AsString);
-      end;
-      if Trim(DataModule2.tblOrteLand.AsString) <> '' then //005AD722..D74D jbe->D7EF
-      begin
-        if gIntWert35 = 1 then                         //005AD753..D75A jne->D7AF
-          WriteLn(f, '1 _FCTRY ' + AnsiToUtf8(            //005AD75C..D7A8 CatN3
-            DataModule2.tblOrteLand.AsString))
-        else                                              //005AD7AD jmp->D7EF
-          WriteLn(f, '1 _FCTRY ' +                        //005AD7AF..D7EA Cat3
-            DataModule2.tblOrteLand.AsString);
-      end;
-      if (Trim(DataModule2.tblOrteOrt.AsString) <> '') and //005AD7EF..D81A jbe->D8ED
-         (Trim(DataModule2.tblOrteMaid.AsString) <> '') then //005AD820..D84B jbe->D8ED
-        if gIntWert35 = 1 then                         //005AD851..D858 jne->D8AD
-          WriteLn(f, '1 _GOV ' + AnsiToUtf8(              //005AD85A..D8A6 CatN3
-            DataModule2.tblOrteGov.AsString))
-        else                                              //005AD8AB jmp->D8ED
-          WriteLn(f, '1 _GOV ' +                          //005AD8AD..D8E8 Cat3
-            DataModule2.tblOrteGov.AsString);
-      if (Trim(DataModule2.tblOrteBg.AsString) <> '') or  //005AD8ED..D918 ja->D947
-         (Trim(DataModule2.tblOrteLg.AsString) <> '') then //005AD91A..D945 jbe->D95D
-        WriteLn(f, '1 MAP');                              //005AD947..D958
-      if (Trim(DataModule2.tblOrteOrt.AsString) <> '') and //005AD95D..D988 jbe->DA5B
-         (Trim(DataModule2.tblOrteLg.AsString) <> '') then //005AD98E..D9B9 jbe->DA5B
-        if gIntWert35 = 1 then                         //005AD9BF..D9C6 jne->DA1B
-          WriteLn(f, '2 LONG ' + AnsiToUtf8(              //005AD9C8..DA14 CatN3
-            DataModule2.tblOrteLg.AsString))
-        else                                              //005ADA19 jmp->DA5B
-          WriteLn(f, '2 LONG ' +                          //005ADA1B..DA56 Cat3
-            DataModule2.tblOrteLg.AsString);
-      if (Trim(DataModule2.tblOrteOrt.AsString) <> '') and //005ADA5B..DA86 jbe->DB59
-         (Trim(DataModule2.tblOrteBg.AsString) <> '') then //005ADA8C..DAB7 jbe->DB59
-        if gIntWert35 = 1 then                         //005ADABD..DAC4 jne->DB19
-          WriteLn(f, '2 LATI ' + AnsiToUtf8(              //005ADAC6..DB12 CatN3
-            DataModule2.tblOrteBg.AsString))
-        else                                              //005ADB17 jmp->DB59
-          WriteLn(f, '2 LATI ' +                          //005ADB19..DB54 Cat3
-            DataModule2.tblOrteBg.AsString);
-      if Trim(DataModule2.tblOrteMaid.AsString) <> '' then //005ADB59..DB84 jbe->DBC6
-        WriteLn(f, '1 _MAIDENHEAD ' +                     //005ADB86..DBC1 Cat3
-          DataModule2.tblOrteMaid.AsString);
-      if Trim(DataModule2.tblOrteGov.AsString) <> '' then //005ADBC6..DBF1 jbe->DC33
-        WriteLn(f, '1 _GOV ' +                            //005ADBF3..DC2E Cat3
-          DataModule2.tblOrteGov.AsString);
+      SchreibeGedcomOrt(f,
+        StrToInt(Copy(locList, 7 * (personenZaehler - 1) + 1, 6)),
+        DataModule2.LeseGedcomExportOrt, gIntWert35 = 1, False);
     end;                                                  //005ADC33..DC37 jne->D331 (Danach 005ADC3D)
   DataModule2.tblGedcomQuellenTitel.Open;                                //005ADC3D..DC45 TDataSet.Open
   DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';                  //005ADC4A..DC57 SetIndexName 'tit'
