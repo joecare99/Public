@@ -9,6 +9,12 @@ type
     Geschlecht, Beruf, Religion, ID, Lebt: AnsiString;
   end;
 
+  TGedcomExportQuelle = record
+    Nummer, Satznummer: Integer;
+    Titel, Abkuerzung, Ereignis, Von, Bis, Standort: AnsiString;
+    Publikation, Bestand, Bemerkung, Medium: AnsiString;
+  end;
+
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
 

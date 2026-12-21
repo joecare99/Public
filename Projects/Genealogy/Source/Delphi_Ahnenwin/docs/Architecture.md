@@ -2127,6 +2127,9 @@ und der historische Zeilenzaehler des Gesamtexports bleiben erhalten.
 Quellenbemerkungen schreibt ebenfalls der GEDCOM-Schreiber: Die bisherige
 245-Zeichen-Aufteilung mit gerundeter Fortsetzungszahl bleibt bytegleich;
 im Vorfahrenexport bleibt auch die Wiederverwendung des Zaehler-Slots erhalten.
+Das Datenmodul liefert die Quellenfelder als Snapshot; der Schreiber formatiert
+den Quellenblock. Satznummer und Quellen-ID sowie die historisch abweichende
+Leerzeichenbehandlung im Zeitraum bleiben je Exportvariante getrennt.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

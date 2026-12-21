@@ -937,6 +937,7 @@ type
     procedure ErstelleGedcomPaare(var AAdoptionsVerweise: AnsiString;
       AFortschritt: TGedcomPaarFortschritt);
     function LeseGedcomExportPerson: TGedcomExportPerson;
+    function LeseGedcomExportQuelle: TGedcomExportQuelle;
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -7157,6 +7158,22 @@ begin
   Result.Religion := tblPersonenReligion.AsString;
   Result.ID := tblPersonenIDNR.AsString;
   Result.Lebt := tblPersonenLebt.AsString;
+end;
+
+function TDataModule2.LeseGedcomExportQuelle: TGedcomExportQuelle;
+begin
+  Result.Nummer := tblGedcomQuellenTitelN.AsInteger;
+  Result.Satznummer := tblGedcomQuellenTitel.RecNo;
+  Result.Titel := tblGedcomQuellenTitelTitel.AsString;
+  Result.Abkuerzung := tblGedcomQuellenTitelAbk.AsString;
+  Result.Ereignis := tblGedcomQuellenTitelEreig.AsString;
+  Result.Von := tblGedcomQuellenTitelVon.AsString;
+  Result.Bis := tblGedcomQuellenTitelBis.AsString;
+  Result.Standort := tblGedcomQuellenTitelStandort.AsString;
+  Result.Publikation := tblGedcomQuellenTitelPubl.AsString;
+  Result.Bestand := tblGedcomQuellenTitelBestand.AsString;
+  Result.Bemerkung := tblGedcomQuellenTitelBem.AsString;
+  Result.Medium := tblGedcomQuellenTitelMed.AsString;
 end;
 
 function TDataModule2.HatGedcomPersonKommentar: Boolean;

@@ -2033,7 +2033,6 @@ var
   krg: Integer;
   u, st1, st2, st3, st4, st5: AnsiString;
   uLoc: AnsiString;         {C6: [ebp-18] Copy-Slot st1 / [ebp-978] Table38N-Extrakt}
-  stVon: AnsiString;        {C6: [ebp-24] FROM/TO-Zeitraum-String}
   personNr, proz: Integer;
   uNr: Integer;
   blockMarke: Integer;             {vtbl+150 = GetRecNo; je Block Table13/Table38/tblOFBArbeit.RecNo}
@@ -2738,103 +2737,8 @@ begin
       uLoc := uLoc + '*';                                    {005BA8DD..BA8E8 LStrCat [ebp-978]}
       if Pos(uLoc, st3) > 0 then                             {005BA8ED..BA8FD LStrPos - jle -> 005BB3C2 (Next)}
       begin
-        WriteLn(gObjReserve3, '0 @S' +                      {005BA903..BA95B CatN3}
-          IntToStr(DataModule2.tblGedcomQuellenTitelN.AsInteger) + '@ SOUR');
-        u := DataModule2.tblGedcomQuellenTitelTitel.AsString;              {005BA960..BA97F [0A18]}
-        if Trim(u) <> '' then                                {005BA97F..BA98B jbe -> 005BAA33}
-        begin
-          if gIntWert35 = 1 then                          {005BA991}
-            WriteLn(gObjReserve3, '1 TITL ' +               {005BA99A..BAA2E CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelTitel.AsString))
-          else
-            WriteLn(gObjReserve3, '1 TITL ' +               {005BA99A..BAA2E CatN3}
-              DataModule2.tblGedcomQuellenTitelTitel.AsString);
-        end;
-        u := DataModule2.tblGedcomQuellenTitelAbk.AsString;                {005BAA33..BAA5E [0A1C]}
-        if Trim(u) <> '' then                                {005BAA52..BAA5E jbe -> 005BAB06}
-        begin
-          if gIntWert35 = 1 then                          {005BAA64}
-            WriteLn(gObjReserve3, '1 ABBR ' +               {005BAA6D..BAC1 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelAbk.AsString))
-          else
-            WriteLn(gObjReserve3, '1 ABBR ' +               {005BAA6D..BAC1 CatN3}
-              DataModule2.tblGedcomQuellenTitelAbk.AsString);
-        end;
-        u := DataModule2.tblGedcomQuellenTitelEreig.AsString;              {005BAB06..BAB31 [0A20]}
-        if Trim(u) <> '' then                                {005BAB25..BAB31 jbe -> 005BABD9}
-        begin
-          if gIntWert35 = 1 then                          {005BAB37}
-            WriteLn(gObjReserve3, '2 EVEN ' +               {005BAB40..BABD9 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelEreig.AsString))
-          else
-            WriteLn(gObjReserve3, '2 EVEN ' +               {005BAB40..BABD9 CatN3}
-              DataModule2.tblGedcomQuellenTitelEreig.AsString);
-        end;
-        {Zeitraum-String 'FROM ... TO ...' (005BABD9..005BAD50), [ebp-24]}
-        stVon := '';                                         {005BA90B LStrClr [ebp-24]}
-        u := DataModule2.tblGedcomQuellenTitelVon.AsString;                {005BABE1..BABEC [0A24]}
-        if Trim(u) <> '' then                                {005BABF8..BAC04 jbe -> 005BAC2C}
-          stVon := stVon + 'FROM ' +                         {005BAC06..BAC22 CatN3}
-            DataModule2.tblGedcomQuellenTitelVon.AsString;
-        u := DataModule2.tblGedcomQuellenTitelBis.AsString;                {005BAC2C..BAC3A [0A28]}
-        if Trim(u) <> '' then                                {005BAC4B..BAC57 jbe -> 005BAC87}
-        begin
-          stVon := Trim(stVon) + '';                         {005BAC59..BAC87 LStrCat ' TO ' + Bis}
-          stVon := stVon + ' TO ' +
-            DataModule2.tblGedcomQuellenTitelBis.AsString;
-        end;
-        stVon := stVon;                                      {005BAC87..BACC0 Concat (Von + Bis)}
-        if Trim(stVon) <> '' then                            {005BACC6..BACD1 jbe -> 005BAD50}
-        begin
-          if gIntWert35 = 1 then                          {005BACD8}
-            WriteLn(gObjReserve3, '3 DATE ' +               {005BACE3..BAD4B CatN3}
-              AnsiToUtf8(stVon))
-          else
-            WriteLn(gObjReserve3, '3 DATE ' + stVon);       {005BAD23..BAD4B CatN3}
-        end;
-        u := DataModule2.tblGedcomQuellenTitelStandort.AsString;           {005BAD50..BAD63 [0A2C]}
-        if Trim(u) <> '' then                                {005BAD6F..BAD7B jbe -> 005BAE23}
-        begin
-          if gIntWert35 = 1 then                          {005BAD81}
-            WriteLn(gObjReserve3, '3 PLAC ' +               {005BAD8A..BADD9 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelStandort.AsString))
-          else
-            WriteLn(gObjReserve3, '3 PLAC ' +               {005BAD8A..BADD9 CatN3}
-              DataModule2.tblGedcomQuellenTitelStandort.AsString);
-        end;
-        u := DataModule2.tblGedcomQuellenTitelPubl.AsString;               {005BAE23..BAE33 [0A30]}
-        if Trim(u) <> '' then                                {005BAE3C..BAE4E jbe -> 005BAEF6}
-        begin
-          if gIntWert35 = 1 then                          {005BAE54}
-            WriteLn(gObjReserve3, '1 PUBL ' +               {005BAE5D..BAEB3 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelPubl.AsString))
-          else
-            WriteLn(gObjReserve3, '1 PUBL ' +               {005BAE5D..BAEB3 CatN3}
-              DataModule2.tblGedcomQuellenTitelPubl.AsString);
-        end;
-        u := DataModule2.tblGedcomQuellenTitelBestand.AsString;            {005BAEF6..BAF06 [0A3C]}
-        if Trim(u) <> '' then                                {005BAF15..BAF21 jbe -> 005BAFC9}
-        begin
-          if gIntWert35 = 1 then                          {005BAF27}
-            WriteLn(gObjReserve3, '2 CALN ' +               {005BAF30..BAFC9 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelBestand.AsString))
-          else
-            WriteLn(gObjReserve3, '2 CALN ' +               {005BAF30..BAFC9 CatN3}
-              DataModule2.tblGedcomQuellenTitelBestand.AsString);
-        end;
-        SchreibeGedcomQuellenBemerkung(gObjReserve3,
-          DataModule2.tblGedcomQuellenTitelBem.AsString, notizIndex, childIdx,
-          gIntWert35 = 1, True);
-        u := DataModule2.tblGedcomQuellenTitelMed.AsString;                {005BB2EF..BB302 [0A40]}
-        if Trim(u) <> '' then                                {005BB313..BB31A jbe -> 005BB3C2}
-        begin
-          if gIntWert35 = 1 then                          {005BB320}
-            WriteLn(gObjReserve3, '3 MEDI ' +               {005BB329..BB3C2 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelMed.AsString))
-          else
-            WriteLn(gObjReserve3, '3 MEDI ' +               {005BB329..BB3C2 CatN3}
-              DataModule2.tblGedcomQuellenTitelMed.AsString);
-        end;
+        SchreibeGedcomQuelle(gObjReserve3, DataModule2.LeseGedcomExportQuelle,
+          notizIndex, childIdx, gIntWert35 = 1, True);
       end;
       DataModule2.tblGedcomQuellenTitel.Next;                              {005BB3CA}
       if DataModule2.tblGedcomQuellenTitel.Eof then                        {005BB3D7..BB3F5}
@@ -3036,7 +2940,6 @@ var
   dead2: AnsiString;            {005A8E0B [ebp-24] toter String (einziges Vorkommen := '')}
   dead3: AnsiString;            {005A8E4C [ebp-34] toter String (einziges Vorkommen := '')}
   st4: AnsiString;
-  stVon: AnsiString;            {005ADC86 [ebp-3C] '3 DATE '-Zeitraum FROM/TO (gedausv: stVon [ebp-24])}
   zeile: AnsiString;                {005A7FFE [ebp-214] '1 DATE '-Zeile}
   anzahl: Integer;                 {005A891C [ebp-10] Table1.RecordCount}
   nummerRettung: Integer;                 {005A892C [ebp-20] Start-Record (Table1Nummer)}
@@ -3767,72 +3670,8 @@ begin
   if DataModule2.tblGedcomQuellenTitel.RecordCount > 0 then              //005ADC69..DC7B jle->E727 v14C GetRecordCount
     while not DataModule2.tblGedcomQuellenTitel.Eof do                   //005ADC81 jmp->E712
     begin
-      stVon := '';                                         //005ADC86..DC89 LStrClr [ebp-3C]
-      WriteLn(f, '0 @S' +                                  //005ADC8E..DCD5 CatN3 (edx=3)
-        IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@ SOUR');    //   v150 GetRecNo
-      if Trim(DataModule2.tblGedcomQuellenTitelTitel.AsString) <> '' then //005ADCDA..DD05 jbe->DDA7
-        if gIntWert35 = 1 then                          //005ADD0B..DD12 jne->DD67
-          WriteLn(f, '1 TITL ' + AnsiToUtf8(               //005ADD14..DD60 CatN3
-            DataModule2.tblGedcomQuellenTitelTitel.AsString))
-        else                                               //005ADD65 jmp->DDA7
-          WriteLn(f, '1 TITL ' +                           //005ADD67..DDA2 Cat3
-            DataModule2.tblGedcomQuellenTitelTitel.AsString);
-      if Trim(DataModule2.tblGedcomQuellenTitelAbk.AsString) <> '' then  //005ADDA7..DDD2 jbe->DE74
-        if gIntWert35 = 1 then                          //005ADDD8..DDDF jne->DE34
-          WriteLn(f, '1 ABBR ' + AnsiToUtf8(               //005ADDE1..DE2D CatN3
-            DataModule2.tblGedcomQuellenTitelAbk.AsString))
-        else                                               //005ADE32 jmp->DE74
-          WriteLn(f, '1 ABBR ' +                           //005ADE34..DE6F Cat3
-            DataModule2.tblGedcomQuellenTitelAbk.AsString);
-      if Trim(DataModule2.tblGedcomQuellenTitelEreig.AsString) <> '' then //005ADE74..DE9F jbe->DF41
-        if gIntWert35 = 1 then                          //005ADEA5..DEAC jne->DF01
-          WriteLn(f, '2 EVEN ' + AnsiToUtf8(               //005ADEAE..DEFA CatN3
-            DataModule2.tblGedcomQuellenTitelEreig.AsString))
-        else                                               //005ADEFF jmp->DF41
-          WriteLn(f, '2 EVEN ' +                           //005ADF01..DF3C Cat3
-            DataModule2.tblGedcomQuellenTitelEreig.AsString);
-      if Trim(DataModule2.tblGedcomQuellenTitelVon.AsString) <> '' then  //005ADF41..DF6C jbe->DF94
-        stVon := 'FROM ' + DataModule2.tblGedcomQuellenTitelVon.AsString; //005ADF6E..DF8F Cat3
-      if Trim(DataModule2.tblGedcomQuellenTitelBis.AsString) <> '' then  //005ADF94..DFBF jbe->DFEF
-        stVon := stVon + ' TO ' +                          //005ADFC1..DFEA CatN3
-          DataModule2.tblGedcomQuellenTitelBis.AsString;
-      if Trim(DataModule2.tblGedcomQuellenTitelVon.AsString +            //005ADFEF..E040 jbe->E0B2
-        DataModule2.tblGedcomQuellenTitelBis.AsString) <> '' then
-        if gIntWert35 = 1 then                          //005AE042..E049 jne->E088
-          WriteLn(f, '3 DATE ' + AnsiToUtf8(stVon))        //005AE04B..E086 jmp->E0B2
-        else                                               //005AE088..E0AD
-          WriteLn(f, '3 DATE ' + stVon);
-      if Trim(DataModule2.tblGedcomQuellenTitelStandort.AsString) <> '' then //005AE0B2..E0DD jbe->E17F
-        if gIntWert35 = 1 then                          //005AE0E3..E0EA jne->E13F
-          WriteLn(f, '3 PLAC ' + AnsiToUtf8(               //005AE0EC..E138 CatN3
-            DataModule2.tblGedcomQuellenTitelStandort.AsString))
-        else                                               //005AE13D jmp->E17F
-          WriteLn(f, '3 PLAC ' +                           //005AE13F..E17A Cat3
-            DataModule2.tblGedcomQuellenTitelStandort.AsString);
-      if Trim(DataModule2.tblGedcomQuellenTitelPubl.AsString) <> '' then //005AE17F..E1AA jbe->E24C
-        if gIntWert35 = 1 then                          //005AE1B0..E1B7 jne->E20C
-          WriteLn(f, '1 PUBL ' + AnsiToUtf8(               //005AE1B9..E205 CatN3
-            DataModule2.tblGedcomQuellenTitelPubl.AsString))
-        else                                               //005AE20A jmp->E24C
-          WriteLn(f, '1 PUBL ' +                           //005AE20C..E247 Cat3
-            DataModule2.tblGedcomQuellenTitelPubl.AsString);
-      if Trim(DataModule2.tblGedcomQuellenTitelBestand.AsString) <> '' then //005AE24C..E277 jbe->E319
-        if gIntWert35 = 1 then                          //005AE27D..E284 jne->E2D9
-          WriteLn(f, '2 CALN ' + AnsiToUtf8(               //005AE286..E2D2 CatN3
-            DataModule2.tblGedcomQuellenTitelBestand.AsString))
-        else                                               //005AE2D7 jmp->E319
-          WriteLn(f, '2 CALN ' +                           //005AE2D9..E314 Cat3
-            DataModule2.tblGedcomQuellenTitelBestand.AsString);
-      SchreibeGedcomQuellenBemerkung(f,
-        DataModule2.tblGedcomQuellenTitelBem.AsString, anzahl, personenZaehler,
-        gIntWert35 = 1, False);
-      if Trim(DataModule2.tblGedcomQuellenTitelMed.AsString) <> '' then //005AE627..E652 jbe->E6F4
-        if gIntWert35 = 1 then                          //005AE658..E65F jne->E6B4
-          WriteLn(f, '3 MEDI ' + AnsiToUtf8(               //005AE661..E6B2 jmp->E6F4
-            DataModule2.tblGedcomQuellenTitelMed.AsString))
-        else                                               //005AE6B4..E6EF
-          WriteLn(f, '3 MEDI ' +
-            DataModule2.tblGedcomQuellenTitelMed.AsString);
+      SchreibeGedcomQuelle(f, DataModule2.LeseGedcomExportQuelle,
+        anzahl, personenZaehler, gIntWert35 = 1, False);
       DataModule2.tblGedcomQuellenTitel.Next;                            //005AE6F4..E6FC TDataSet.Next
     end;                                                   //005AE701..E710 jne->E727 //005AE712..E721 je->DC86 (Kopf)
   Form1.BearbeitenFrame.lblWert18.Hide;                                     //005AE727..E734 [400] TControl.Hide

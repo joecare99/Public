@@ -43,6 +43,7 @@ type
     procedure TestGedcomPersonZusatzNotizen;
     procedure TestGedcomKommentar;
     procedure TestGedcomQuellenBemerkung;
+    procedure TestGedcomQuelle;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -51,6 +52,80 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomQuelle;
+var
+  Quelle: TGedcomExportQuelle;
+  Index, Kind: Integer;
+
+  function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomQuelle(Datei, Quelle, Index, Kind, AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Quelle.Nummer := 17;
+  Quelle.Satznummer := 4;
+  Quelle.Titel := 'M' + #252 + 'ller';
+  Quelle.Abkuerzung := 'AB';
+  Quelle.Ereignis := 'BIRT';
+  Quelle.Von := '1900  ';
+  Quelle.Bis := '1910';
+  Quelle.Standort := 'Ort';
+  Quelle.Publikation := 'Verlag';
+  Quelle.Bestand := 'Signatur';
+  Quelle.Bemerkung := '';
+  Quelle.Medium := 'Buch';
+  Index := 5;
+  Kind := 6;
+  CheckEquals(string('0 @S17@ SOUR'#13#10'1 TITL M'#$C3#$BC'ller'#13#10 +
+    '1 ABBR AB'#13#10'2 EVEN BIRT'#13#10'3 DATE FROM 1900 TO 1910'#13#10 +
+    '3 PLAC Ort'#13#10'1 PUBL Verlag'#13#10'2 CALN Signatur'#13#10 +
+    '2 NOTE '#13#10'3 MEDI Buch'#13#10), string(Ausgabe(True, True)));
+  CheckEquals(5, Index);
+  CheckEquals(6, Kind);
+  CheckEquals(string('0 @S4@ SOUR'#13#10'1 TITL M' + #252 + 'ller'#13#10 +
+    '1 ABBR AB'#13#10'2 EVEN BIRT'#13#10'3 DATE FROM 1900   TO 1910'#13#10 +
+    '3 PLAC Ort'#13#10'1 PUBL Verlag'#13#10'2 CALN Signatur'#13#10 +
+    '2 NOTE '#13#10'3 MEDI Buch'#13#10), string(Ausgabe(False, False)));
+  Quelle.Titel := '';
+  Quelle.Abkuerzung := '';
+  Quelle.Ereignis := '';
+  Quelle.Von := ' ';
+  Quelle.Bis := '1910';
+  Quelle.Standort := '';
+  Quelle.Publikation := '';
+  Quelle.Bestand := '';
+  Quelle.Medium := '';
+  CheckEquals('0 @S4@ SOUR'#13#10'3 DATE  TO 1910'#13#10'2 NOTE '#13#10,
+    string(Ausgabe(False, False)));
+  Quelle.Bis := ' ';
+  CheckEquals('0 @S17@ SOUR'#13#10'2 NOTE '#13#10,
+    string(Ausgabe(False, True)));
+end;
 
 procedure THelperTests.TestGedcomQuellenBemerkung;
 var

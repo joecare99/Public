@@ -24,10 +24,55 @@ procedure SchreibeGedcomKommentar(var ADatei: TextFile; AZeilen: TStrings;
 procedure SchreibeGedcomQuellenBemerkung(var ADatei: TextFile;
   const AText: AnsiString; var AIndex, AKindIndex: Integer;
   AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomQuelle(var ADatei: TextFile;
+  const AQuelle: TGedcomExportQuelle; var AIndex, AKindIndex: Integer;
+  AUtf8, AVorfahren: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomQuelle(var ADatei: TextFile;
+  const AQuelle: TGedcomExportQuelle; var AIndex, AKindIndex: Integer;
+  AUtf8, AVorfahren: Boolean);
+var
+  Zeitraum, Text: AnsiString;
+
+  procedure SchreibeFeld(const APraefix, AWert: AnsiString);
+  begin
+    if Trim(AWert) = '' then Exit;
+    Text := AWert;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, APraefix + Text);
+  end;
+
+begin
+  if AVorfahren then
+    WriteLn(ADatei, IEGedcomQuelleKennung + IntToStr(AQuelle.Nummer) +
+      IEGedcomQuelleKennungEnde)
+  else
+    WriteLn(ADatei, IEGedcomQuelleKennung + IntToStr(AQuelle.Satznummer) +
+      IEGedcomQuelleKennungEnde);
+  SchreibeFeld(IEGedcomQuelleTitel, AQuelle.Titel);
+  SchreibeFeld(IEGedcomQuelleAbkuerzung, AQuelle.Abkuerzung);
+  SchreibeFeld(IEGedcomQuelleEreignis, AQuelle.Ereignis);
+  Zeitraum := '';
+  if Trim(AQuelle.Von) <> '' then
+    Zeitraum := IEGedcomQuelleVon + AQuelle.Von;
+  if Trim(AQuelle.Bis) <> '' then
+  begin
+    if AVorfahren then Zeitraum := Trim(Zeitraum);
+    Zeitraum := Zeitraum + IEGedcomQuelleBis + AQuelle.Bis;
+  end;
+  if AVorfahren or (Trim(AQuelle.Von + AQuelle.Bis) <> '') then
+    SchreibeFeld(IEGedcomQuelleDatum, Zeitraum);
+  SchreibeFeld(IEGedcomQuelleStandort, AQuelle.Standort);
+  SchreibeFeld(IEGedcomQuellePublikation, AQuelle.Publikation);
+  SchreibeFeld(IEGedcomQuelleBestand, AQuelle.Bestand);
+  SchreibeGedcomQuellenBemerkung(ADatei, AQuelle.Bemerkung,
+    AIndex, AKindIndex, AUtf8, AVorfahren);
+  SchreibeFeld(IEGedcomQuelleMedium, AQuelle.Medium);
+end;
 
 procedure SchreibeGedcomQuellenBemerkung(var ADatei: TextFile;
   const AText: AnsiString; var AIndex, AKindIndex: Integer;

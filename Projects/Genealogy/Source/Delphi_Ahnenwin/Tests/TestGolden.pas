@@ -4580,6 +4580,7 @@ var
   personOptionen: TVorfahrenPersonenOptionen;
   personAnzeige: TVorfahrenPersonenAnzeige;
   lebensdaten: TVorfahrenLebensdaten;
+  exportQuelle: TGedcomExportQuelle;
   arbeitsnamen, manifestNachher, vorschauTest: TStringList;
   backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet,
     textTest, quellenVorher, quellenLetzte, quellenTitel: string;
@@ -5539,9 +5540,17 @@ begin
       Check(not DataModule2.tblGedcomQuellenTitel.FindKey(['VorfahrenQuelleTest']));
       DataModule2.tblGedcomQuellenTitel.Append;
       DataModule2.tblGedcomQuellenTitelTitel.AsString := 'VorfahrenQuelleTest';
+      DataModule2.tblGedcomQuellenTitelAbk.AsString := 'VQT';
+      DataModule2.tblGedcomQuellenTitelBem.AsString := 'Bemerkung';
       DataModule2.tblGedcomQuellenTitel.Post;
       quellenVorher := DataModule2.tblPersonen7Quelleg.AsString;
       try
+        exportQuelle := DataModule2.LeseGedcomExportQuelle;
+        CheckEquals('VorfahrenQuelleTest', string(exportQuelle.Titel));
+        CheckEquals('VQT', string(exportQuelle.Abkuerzung));
+        CheckEquals('Bemerkung', string(exportQuelle.Bemerkung));
+        CheckEquals(DataModule2.tblGedcomQuellenTitelN.AsInteger, exportQuelle.Nummer);
+        CheckEquals(DataModule2.tblGedcomQuellenTitel.RecNo, exportQuelle.Satznummer);
         DataModule2.tblPersonen7.Edit;
         DataModule2.tblPersonen7Quelleg.AsString := 'VorfahrenQuelleTest';
         DataModule2.tblPersonen7.Post;

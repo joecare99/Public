@@ -73,6 +73,18 @@ const
   IEGedcomNotizFortsetzung = '2 CONT ';
   IEGedcomQuellenNotiz = '2 NOTE ';
   IEGedcomQuellenNotizFortsetzung = '3 CONC ';
+  IEGedcomQuelleKennung = '0 @S';
+  IEGedcomQuelleKennungEnde = '@ SOUR';
+  IEGedcomQuelleTitel = '1 TITL ';
+  IEGedcomQuelleAbkuerzung = '1 ABBR ';
+  IEGedcomQuelleEreignis = '2 EVEN ';
+  IEGedcomQuelleVon = 'FROM ';
+  IEGedcomQuelleBis = ' TO ';
+  IEGedcomQuelleDatum = '3 DATE ';
+  IEGedcomQuelleStandort = '3 PLAC ';
+  IEGedcomQuellePublikation = '1 PUBL ';
+  IEGedcomQuelleBestand = '2 CALN ';
+  IEGedcomQuelleMedium = '3 MEDI ';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 
