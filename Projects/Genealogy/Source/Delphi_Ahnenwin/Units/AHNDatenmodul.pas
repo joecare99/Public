@@ -20,6 +20,8 @@ uses
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
     qefTod, qefBestattung, qefHeirat, qefStandesamt, qefScheidung);
+  TOrtsEingabefeld = (oefKeines, oefGeburt, oefTaufe, oefTod,
+    oefBestattung, oefHeirat, oefStandesamt, oefScheidung, oefAdresse);
   TListenEingabefeld = (lefBestattungsquelle, lefHeiratsquelle,
     lefTaufquelle, lefSterbequelle, lefQuelle, lefStandesamtsquelle,
     lefScheidungsquelle, lefGeburtsquelle, lefScheidungsort, lefHeiratsort,
@@ -825,6 +827,8 @@ type
     procedure BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);
     procedure SpeichereDirekteQuelle(AFeld: TQuellenEingabefeld;
       const ATitel: string);
+    procedure BereiteDirekteOrtseingabeVor;
+    procedure SpeichereDirektenOrt(AFeld: TOrtsEingabefeld; const AOrt: string);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -5184,6 +5188,47 @@ begin
   tblOrte.First;
   Result := False;
   if Trim(AOrt) <> '' then Result := tblOrte.FindKey([AOrt]);
+end;
+
+procedure TDataModule2.BereiteDirekteOrtseingabeVor;
+begin
+  tblOrte.Open;
+  tblEhen.Open;
+end;
+
+procedure TDataModule2.SpeichereDirektenOrt(AFeld: TOrtsEingabefeld;
+  const AOrt: string);
+begin
+  if not tblOrte.FindKey([AOrt]) then
+  begin
+    tblOrte.Append;
+    tblOrteOrt.AsString := AOrt;
+    tblOrte.Post;
+  end;
+  case AFeld of
+    oefGeburt, oefTaufe, oefTod, oefBestattung, oefAdresse:
+      begin
+        tblPersonen.Edit;
+        case AFeld of
+          oefGeburt: tblPersonenGebort.AsString := AOrt;
+          oefTaufe: tblPersonenTaufort.AsString := AOrt;
+          oefTod: tblPersonenStort.AsString := AOrt;
+          oefBestattung: tblPersonenBegort.AsString := AOrt;
+          oefAdresse: tblPersonenOrt.AsString := AOrt;
+        end;
+        tblPersonen.Post;
+      end;
+    oefHeirat, oefStandesamt, oefScheidung:
+      begin
+        tblEhen.Edit;
+        case AFeld of
+          oefHeirat: tblEhenHort.AsString := AOrt;
+          oefStandesamt: tblEhenSaort.AsString := AOrt;
+          oefScheidung: tblEhenSchort.AsString := AOrt;
+        end;
+        tblEhen.Post;
+      end;
+  end;
 end;
 
 procedure TDataModule2.SpeichereEheort(AFeld: TField; const AOrt: string;

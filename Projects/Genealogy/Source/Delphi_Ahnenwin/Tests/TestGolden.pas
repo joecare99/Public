@@ -1322,6 +1322,8 @@ var
   taste: Char;
   quelle: TQuellenEingabefeld;
   quellenfelder: array[qefPerson..qefScheidung] of TField;
+  ortsfeld: TOrtsEingabefeld;
+  ortsfelder: array[oefGeburt..oefAdresse] of TField;
   vorfahrenEhe: TVorfahrenEheDaten;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
@@ -2502,6 +2504,43 @@ begin
         DataModule2.tblGedcomQuellenTitel.Delete;
       if DataModule2.tblGedcomQuellenTitel.FindKey([' DirektQuelle930000']) then
         DataModule2.tblGedcomQuellenTitel.Delete;
+    end;
+    ortsfelder[oefGeburt] := DataModule2.tblPersonenGebort;
+    ortsfelder[oefTaufe] := DataModule2.tblPersonenTaufort;
+    ortsfelder[oefTod] := DataModule2.tblPersonenStort;
+    ortsfelder[oefBestattung] := DataModule2.tblPersonenBegort;
+    ortsfelder[oefHeirat] := DataModule2.tblEhenHort;
+    ortsfelder[oefStandesamt] := DataModule2.tblEhenSaort;
+    ortsfelder[oefScheidung] := DataModule2.tblEhenSchort;
+    ortsfelder[oefAdresse] := DataModule2.tblPersonenOrt;
+    ortsdateiOffen := DataModule2.tblOrte.Active;
+    altOrteIndex := DataModule2.tblOrte.IndexName;
+    nameEingefuegt := False;
+    try
+      DataModule2.BereiteDirekteOrtseingabeVor;
+      DataModule2.tblOrte.IndexName := 'ort_';
+      Check(not DataModule2.tblOrte.FindKey([' DirektOrt930000']),
+        'Direktort ist neu');
+      DataModule2.SpeichereDirektenOrt(oefGeburt, ' DirektOrt930000');
+      nameEingefuegt := True;
+      Check(DataModule2.tblOrte.FindKey([' DirektOrt930000']),
+        'Direktort wird unveraendert registriert');
+      vorher := DataModule2.tblOrte.RecordCount;
+      for ortsfeld := oefGeburt to oefAdresse do
+      begin
+        DataModule2.SpeichereDirektenOrt(ortsfeld, ' DirektOrt930000');
+        CheckEquals(' DirektOrt930000', ortsfelder[ortsfeld].AsString,
+          'Direktort wird in ausgewaehltem Feld gespeichert');
+        Check(ortsfelder[ortsfeld].DataSet.State = dsBrowse,
+          'Direktort ist gespeichert');
+      end;
+      CheckEquals(vorher, DataModule2.tblOrte.RecordCount,
+        'Direktort wird nicht doppelt angelegt');
+    finally
+      if nameEingefuegt and DataModule2.tblOrte.FindKey([' DirektOrt930000']) then
+        DataModule2.tblOrte.Delete;
+      DataModule2.tblOrte.IndexName := altOrteIndex;
+      if not ortsdateiOffen then DataModule2.tblOrte.Close;
     end;
     DataModule2.tblPersonen7.IndexName := '';
     Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));

@@ -137,6 +137,8 @@ Die Nachnamensdirekteingabe und die Positionierung der Ortsdatei verwenden
 ebenfalls Datenmodulmethoden; Dialoge und Fokus bleiben im Hauptfenster.
 Die direkte Quelleneingabe registriert Titel und speichert Personen- oder
 Ehefelder im Datenmodul; ihr historischer Zaehler fuer neue Titel bleibt erhalten.
+Die direkte Ortseingabe registriert Orte und schreibt das ausgewaehlte
+Personen-, Ehe- oder Adressfeld ebenfalls im Datenmodul.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
 laufen im Datenmodul; Auswahl und Synchronisierung der Comboboxen bleiben UI.
 Der Vorfahrenlisten-Lauf ermittelt und speichert Vorfahren im Datenmodul;

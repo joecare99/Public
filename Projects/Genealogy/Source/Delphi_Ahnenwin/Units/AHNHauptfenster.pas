@@ -1360,6 +1360,7 @@ procedure TForm1.DBLookupComboBox4MouseDown(Sender: TObject; Button: TMouseButto
   Shift: TShiftState; X, Y: Integer);
 var
   bezeichnung, eingabe: string;
+  feld: TOrtsEingabefeld;
 begin
   { The right mouse button opens an input window in which a new place
     can be entered.  The place is added to the table of the places if it
@@ -1367,8 +1368,7 @@ begin
     that belongs to the combo box the mouse click was made in. }
   gStrTextWert115 := '';
   bezeichnung := '';
-  DataModule2.tblOrte.Open;
-  DataModule2.tblEhen.Open;
+  DataModule2.BereiteDirekteOrtseingabeVor;
 
   if (Sender = BearbeitenFrame.cmbWert6) or (Sender = DetailsFrame.cmbWert16) then
     bezeichnung := 'Neuer Ort (Geburt)'
@@ -1395,61 +1395,16 @@ begin
       gStrTextWert115 := eingabe;
       if Trim(gStrTextWert115) <> '' then
       begin
-        if not DataModule2.tblOrte.FindKey([gStrTextWert115]) then
-        begin
-          DataModule2.tblOrte.Append;
-          DataModule2.tblOrteOrt.AsString := gStrTextWert115;
-          DataModule2.tblOrte.Post;
-        end;
-
-        if (Sender = BearbeitenFrame.cmbWert6) or (Sender = DetailsFrame.cmbWert16) then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenGebort.AsString := gStrTextWert115;
-          DataModule2.tblPersonen.Post;
-        end
-        else if (Sender = BearbeitenFrame.cmbWert7) or (Sender = DetailsFrame.cmbWert17) then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenTaufort.AsString := gStrTextWert115;
-          DataModule2.tblPersonen.Post;
-        end
-        else if (Sender = BearbeitenFrame.cmbWert8) or (Sender = DetailsFrame.cmbWert18) then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenStort.AsString := gStrTextWert115;
-          DataModule2.tblPersonen.Post;
-        end
-        else if (Sender = BearbeitenFrame.cmbWert9) or (Sender = DetailsFrame.cmbWert19) then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenBegort.AsString := gStrTextWert115;
-          DataModule2.tblPersonen.Post;
-        end
-        else if (Sender = DetailsFrame.cmbWert1) or (Sender = EheFrame.cmbWert20) then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenHort.AsString := gStrTextWert115;
-          DataModule2.tblEhen.Post;
-        end
-        else if (Sender = DetailsFrame.cmbWert2) or (Sender = EheFrame.cmbWert21) then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenSaort.AsString := gStrTextWert115;
-          DataModule2.tblEhen.Post;
-        end
-        else if (Sender = DetailsFrame.cmbWert3) or (Sender = EheFrame.cmbWert22) then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenSchort.AsString := gStrTextWert115;
-          DataModule2.tblEhen.Post;
-        end
-        else if Sender = AdresseFrame.cmbAdressort then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenOrt.AsString := gStrTextWert115;
-          DataModule2.tblPersonen.Post;
-        end;
+        feld := oefKeines;
+        if (Sender = BearbeitenFrame.cmbWert6) or (Sender = DetailsFrame.cmbWert16) then feld := oefGeburt
+        else if (Sender = BearbeitenFrame.cmbWert7) or (Sender = DetailsFrame.cmbWert17) then feld := oefTaufe
+        else if (Sender = BearbeitenFrame.cmbWert8) or (Sender = DetailsFrame.cmbWert18) then feld := oefTod
+        else if (Sender = BearbeitenFrame.cmbWert9) or (Sender = DetailsFrame.cmbWert19) then feld := oefBestattung
+        else if (Sender = DetailsFrame.cmbWert1) or (Sender = EheFrame.cmbWert20) then feld := oefHeirat
+        else if (Sender = DetailsFrame.cmbWert2) or (Sender = EheFrame.cmbWert21) then feld := oefStandesamt
+        else if (Sender = DetailsFrame.cmbWert3) or (Sender = EheFrame.cmbWert22) then feld := oefScheidung
+        else if Sender = AdresseFrame.cmbAdressort then feld := oefAdresse;
+        DataModule2.SpeichereDirektenOrt(feld, gStrTextWert115);
       end;
     end;
   end;
