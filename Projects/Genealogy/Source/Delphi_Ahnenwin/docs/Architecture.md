@@ -2090,6 +2090,8 @@ Auch die sechsstelligen OFB-/GEDCOM-Referenzen nutzen zentrale, separat
 getestete Formathelfer fuer Nullen bzw. rechtsbuendige Leerzeichen.
 Der OFB-Lebenslinienverweis wird im Datenmodul ueber den bisherigen
 Personenindex nachgeschlagen; dessen vorheriger Index wird wieder gesetzt.
+Die Bildung von OFB-Namensregistereintraegen liegt in `AHNOFBRegister`;
+die Kombination von Vornamen- und Jahresoption bleibt unveraendert.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.

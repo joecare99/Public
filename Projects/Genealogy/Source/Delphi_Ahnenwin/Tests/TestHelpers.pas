@@ -4,7 +4,7 @@ interface
 
 uses
   TestFramework, SysUtils, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
-  AHNAdressenExport, AHNRegisterModell;
+  AHNAdressenExport, AHNRegisterModell, AHNOFBRegister;
 
 type
   THelperTests = class(TTestCase)
@@ -33,6 +33,7 @@ type
     procedure TestOFBOrtFormatierung;
     procedure TestAdressenExportZeile;
     procedure TestRegisterEintrag;
+    procedure TestOFBRegisterName;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -41,6 +42,19 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestOFBRegisterName;
+begin
+  CheckEquals('', string(OFBRegisterName(' ', 'Max', '1900', True, True, 1)));
+  CheckEquals('Test     2', string(OFBRegisterName('Test', 'Max', '1900',
+    False, True, 2)));
+  CheckEquals('Test Max     2', string(OFBRegisterName('Test', 'Max', '1900',
+    True, False, 2)));
+  CheckEquals('Test Max * 1900     2', string(OFBRegisterName('Test', 'Max',
+    '1900', True, True, 2)));
+  CheckEquals(' Test  *      2', string(OFBRegisterName(' Test', '', '',
+    True, True, 2)));
+end;
 
 procedure THelperTests.TestZahlRechts6;
 begin

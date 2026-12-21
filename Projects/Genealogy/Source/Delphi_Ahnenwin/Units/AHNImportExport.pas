@@ -81,7 +81,7 @@ uses
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
-  AHNOFBVorschauDaten, AHNOFBOrte, AHNAdressenExport,
+  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNAdressenExport,
   AHNImportExportFormatStrings;
 
 {$R ..\Forms\ImportExport.DFM}
@@ -1755,30 +1755,12 @@ begin
     DataModule2.tblPersonen.FindKey([k]);
     AErgebnis := AErgebnis + DataModule2.tblPersonenName.AsString + ' ' +
       DataModule2.tblPersonenVornamen.AsString;
-    if Trim(DataModule2.tblPersonenName.AsString) <> '' then
-    begin
-      if gIntWert2414 = 1 then
-      begin
-        if gIntWert2415 = 1 then
-        begin
-          text2 := ZahlRechts6(i);
-          gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' +
-            DataModule2.tblPersonenVornamen.AsString + ' * ' +
-            DataModule2.tblPersonenGebjahr.AsString + text2);
-        end
-        else
-        begin
-          text2 := ZahlRechts6(i);
-          gStrWert162.Add(DataModule2.tblPersonenName.AsString + ' ' +
-            DataModule2.tblPersonenVornamen.AsString + text2);
-        end;
-      end
-      else
-      begin
-        text2 := ZahlRechts6(i);
-        gStrWert162.Add(DataModule2.tblPersonenName.AsString + text2);
-      end;
-    end;
+    text2 := OFBRegisterName(DataModule2.tblPersonenName.AsString,
+      DataModule2.tblPersonenVornamen.AsString,
+      DataModule2.tblPersonenGebjahr.AsString, gIntWert2414 = 1,
+      gIntWert2415 = 1, i);
+    if text2 <> '' then
+      gStrWert162.Add(text2);
     if DataModule2.LeseOFBVerweis(DataModule2.tblPersonenNummer.AsInteger,
       gStrWert3, Verweis) then
     begin
