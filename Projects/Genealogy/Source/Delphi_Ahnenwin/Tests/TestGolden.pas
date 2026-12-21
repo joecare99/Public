@@ -1793,6 +1793,15 @@ begin
     DataModule2.tblPersonen7.Post;
     DataModule2.tblPersonen.Refresh;
     Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
+    verwandtschaftsKette := TVerwandtschaftsKette.Create;
+    try
+      DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
+        Basis + 4, False, verwandtschaftsKette);
+      CheckEquals('', verwandtschaftsKette.Wert,
+        'Muttersuche verwendet historisch das Vaterfeld als Abbruchbedingung');
+    finally
+      verwandtschaftsKette.Free;
+    end;
     Form1.anzeigen;
     Form1.Basen1Click(nil);
     fehlerZeile := -1;
@@ -1829,6 +1838,37 @@ begin
         'Wiederholte Elterngeschwister liefern Cousins nur einmal');
     finally
       verwandtschaftsKette.Free;
+    end;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 8]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Vater.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+    DataModule2.tblPersonen7.Post;
+    try
+      verwandtschaftsKette := TVerwandtschaftsKette.Create;
+      try
+        DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
+          Basis + 4, False, verwandtschaftsKette);
+        Check(Pos(IntToStr(Basis + 5) + '*', verwandtschaftsKette.Wert) > 0);
+        Check(Pos(IntToStr(Basis + 8) + '*', verwandtschaftsKette.Wert) > 0);
+      finally
+        verwandtschaftsKette.Free;
+      end;
+      verwandtschaftsKette := TVerwandtschaftsKette.Create;
+      try
+        DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
+          Basis + 4, True, verwandtschaftsKette);
+        CheckEquals(IntToStr(Basis + 5) + '*', verwandtschaftsKette.Wert,
+          'Neffensuche filtert weibliche Kinder');
+      finally
+        verwandtschaftsKette.Free;
+      end;
+    finally
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 8]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Vater.Clear;
+      DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+      DataModule2.tblPersonen7.Post;
     end;
     Form1.anzeigen;
     Form1.Vettern1Click(nil);

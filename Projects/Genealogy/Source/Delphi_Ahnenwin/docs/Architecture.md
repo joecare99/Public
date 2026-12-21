@@ -120,6 +120,8 @@ das Model fuehrt die historischen Kekule-Grenzen, Zaehler und Personenzahlen.
 Die Auswahl und Ergebnismeldung verbleiben im Hauptfenster.
 Vettern- und Basenlisten beziehen ihre Cousin-Ketten aus dem Datenmodul;
 das Model bewahrt dabei Nummernformat, Reihenfolge und Deduplizierung.
+Gleiches gilt fuer Neffen und Nichten, einschliesslich der historischen
+Vaterfeld-Bedingung bei der Suche ueber den Mutterindex.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

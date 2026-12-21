@@ -942,6 +942,8 @@ type
       ASammlung: TElterngeschwisterModel);
     procedure LeseCousinen(const AVaterKette, AMutterKette, AGeschlecht: string;
       ASammlung: TVerwandtschaftsKette);
+    procedure LeseNichtenNeffen(const AVerwandte: string; AStartnummer: Integer;
+      ANurMaennlich: Boolean; ASammlung: TVerwandtschaftsKette);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
@@ -2275,6 +2277,38 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.LeseNichtenNeffen(const AVerwandte: string;
+  AStartnummer: Integer; ANurMaennlich: Boolean;
+  ASammlung: TVerwandtschaftsKette);
+var
+  I, Anzahl, Nummer: Integer;
+  Geschlecht: string;
+begin
+  if Trim(AVerwandte) = '' then Exit;
+  Anzahl := Round(Length(AVerwandte) / 7);
+  tblPersonen6.IndexName := '';
+  for I := 1 to Anzahl do
+  begin
+    Nummer := StrToInt(Copy(AVerwandte, (I - 1) * 7 + 1, 6));
+    tblPersonen6.FindKey([Nummer]);
+    Geschlecht := UpperCase(tblPersonen6Geschlecht.AsString);
+    if (Geschlecht <> 'M') and (Geschlecht <> 'W') then Continue;
+    if Geschlecht = 'M' then tblPersonen6.IndexName := 'vat'
+    else tblPersonen6.IndexName := 'mut';
+    tblPersonen6.First;
+    tblPersonen6.FindKey([Nummer]);
+    while tblPersonen6Vater.AsInteger = Nummer do
+    begin
+      if (tblPersonen6Nummer.AsInteger <> AStartnummer) and
+         (not ANurMaennlich or
+          (UpperCase(tblPersonen6Geschlecht.AsString) = 'M')) then
+        ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+      tblPersonen6.Next;
+      if tblPersonen6.Eof then Break;
+    end;
+  end;
 end;
 
 procedure TDataModule2.LeseCousinen(const AVaterKette, AMutterKette,

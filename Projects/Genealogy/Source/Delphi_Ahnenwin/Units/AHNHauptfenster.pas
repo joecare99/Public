@@ -3039,64 +3039,12 @@ begin
         Break;                                    //00610921
     end;
   end;
-  //00610939-00610D69: aus der Vettern-Kette vetternKette die Neffen-
-  //Kette nichtenKette bauen. Maennliche Ketteneintraege liefern ihre
-  //Kinder ueber Index 'vat', weibliche ueber Index 'mut' (wobei
-  //die Schleifenbedingung weiterhin das Vater-Feld 878 testet -
-  //Quirk des Originals). In beiden Faellen werden nur maennliche
-  //Kinder (Geschlecht 'M') aufgenommen, mit Pos-Duplikatpruefung.
-  nichtenKette := '';                                     //0061093C
-  if Trim(vetternKette) <> '' then                       //0061095C
-  begin
-    kettenZaehler := Round(Length(vetternKette) / 7);         //0061097C
-    DataModule2.tblPersonen6.IndexName := '';             //0061099D
-    for kettenIndex := 1 to kettenZaehler do
-    begin
-      kettenNummer := StrToInt(Copy(vetternKette, (kettenIndex - 1) * 7 + 1, 6)); //006109CA
-      DataModule2.tblPersonen6.FindKey([kettenNummer]);        //006109E3
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //00610A17
-      begin
-        DataModule2.tblPersonen6.IndexName := 'vat';      //00610A2F
-        DataModule2.tblPersonen6.First;                   //00610A3C
-        DataModule2.tblPersonen6.FindKey([kettenNummer]);      //00610A76
-        while DataModule2.tblPersonen6Vater.AsInteger = kettenNummer do //00610B97
-        begin
-          if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then //00610A90
-          begin
-            if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //00610AC5
-            begin
-              suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00610AEF
-              if Pos(suchSchluessel, nichtenKette) = 0 then         //00610AFD
-                nichtenKette := nichtenKette + suchSchluessel;            //00610B34
-            end;
-          end;
-          DataModule2.tblPersonen6.Next;                  //00610B41
-          if DataModule2.tblPersonen6.Eof then
-            Break;                                  //00610B55
-        end;
-      end
-      else if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then //00610BD1
-      begin
-        DataModule2.tblPersonen6.IndexName := 'mut';      //00610BE9
-        DataModule2.tblPersonen6.First;                   //00610BF6
-        DataModule2.tblPersonen6.FindKey([kettenNummer]);      //00610C3A
-        while DataModule2.tblPersonen6Vater.AsInteger = kettenNummer do //00610D57 (878!)
-        begin
-          if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then //00610C54
-          begin
-            if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then //00610C89
-            begin
-              suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00610CB3
-              if Pos(suchSchluessel, nichtenKette) = 0 then         //00610CC1
-                nichtenKette := nichtenKette + suchSchluessel;            //00610CF8
-            end;
-          end;
-          DataModule2.tblPersonen6.Next;                  //00610D05
-          if DataModule2.tblPersonen6.Eof then
-            Break;                                  //00610D19
-        end;
-      end;
-    end;
+  kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseNichtenNeffen(vetternKette, startNummer, True, kette);
+    nichtenKette := kette.Wert;
+  finally
+    kette.Free;
   end;
   //00610D69-006110AA: 'Neffe(n):'-Kopf und die maennlichen
   //Eintraege aus nichtenKette. Vor der Ausgabe werden Saetze mit
@@ -4127,57 +4075,12 @@ begin
         Break;                                     //006131F5
     end;
   end;
-  //0061320D-006135C9: aus der Onkel-Kette onkelKette die Nichten
-  //bauen. Je nach Geschlecht des Onkels wird mit Index 'vat'
-  //(Vater = Nummer) bzw. 'mut' (Quirk: Bedingung weiterhin auf
-  //dem Vater-Feld 878) dessen Kinder gesammelt; die Startperson
-  //und Duplikate werden ausgelassen.
-  nichtenKette := '';                                     //00613210
-  if Trim(onkelKette) <> '' then
-  begin
-    kettenZaehler := Round(Length(onkelKette) / 7);          //00613250
-    DataModule2.tblPersonen6.IndexName := '';             //00613271
-    for kettenIndex := 1 to kettenZaehler do
-    begin
-      kettenNummer := StrToInt(Copy(onkelKette, (kettenIndex - 1) * 7 + 1, 6)); //0061329E
-      DataModule2.tblPersonen6.FindKey([kettenNummer]);        //006132B7
-      if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'M' then
-      begin
-        DataModule2.tblPersonen6.IndexName := 'vat';      //00613303
-        DataModule2.tblPersonen6.First;                   //00613310
-        DataModule2.tblPersonen6.FindKey([kettenNummer]);      //0061334A
-        while DataModule2.tblPersonen6Vater.AsInteger = kettenNummer do //006133F5
-        begin
-          if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then //00613364
-          begin
-            suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00613389
-            if Pos(suchSchluessel, nichtenKette) = 0 then           //00613397
-              nichtenKette := nichtenKette + suchSchluessel;              //006133CE
-          end;
-          DataModule2.tblPersonen6.Next;                  //006133DB
-          if DataModule2.tblPersonen6.Eof then
-            Break;                                  //006133EF
-        end;
-      end
-      else if UpperCase(DataModule2.tblPersonen6Geschlecht.AsString) = 'W' then
-      begin
-        DataModule2.tblPersonen6.IndexName := 'mut';      //00613483
-        DataModule2.tblPersonen6.First;                   //00613490
-        DataModule2.tblPersonen6.FindKey([kettenNummer]);      //006134D4
-        while DataModule2.tblPersonen6Vater.AsInteger = kettenNummer do //0061357B (878!)
-        begin
-          if DataModule2.tblPersonen6Nummer.AsInteger <> startNummer then //006134EE
-          begin
-            suchSchluessel := zahl6(DataModule2.tblPersonen6Nummer.AsInteger) + '*'; //00613513
-            if Pos(suchSchluessel, nichtenKette) = 0 then           //00613521
-              nichtenKette := nichtenKette + suchSchluessel;              //00613558
-          end;
-          DataModule2.tblPersonen6.Next;                  //00613565
-          if DataModule2.tblPersonen6.Eof then
-            Break;                                  //00613579
-        end;
-      end;
-    end;
+  kette := TVerwandtschaftsKette.Create;
+  try
+    DataModule2.LeseNichtenNeffen(onkelKette, startNummer, False, kette);
+    nichtenKette := kette.Wert;
+  finally
+    kette.Free;
   end;
   //006135C9-006138DA: 'Nichte(n):'-Kopf und weibliche Eintraege
   //aus nichtenKette - dieselbe Grid-Zeilenstruktur wie bei den Tanten.
