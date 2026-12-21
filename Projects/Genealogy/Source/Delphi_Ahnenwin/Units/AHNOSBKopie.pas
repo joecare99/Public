@@ -30,6 +30,8 @@ type
     PartnerCode, Tag, Monat, Jahr, Ort, Trauzeuge: AnsiString;
   end;
 
+  TOSBImportFortschritt = procedure(AZaehler, AMaxNummer: Integer) of object;
+
 function UCaseOSB(const AText: AnsiString): AnsiString;
 function LeseOSBEhe(AQuelle: TDataSet; AIndex: Integer;
   out AEhe: TOSBEheDatensatz): Boolean;
@@ -43,10 +45,32 @@ procedure SchreibeOSBPerson(AZiel: TDataSet; const APerson: TOSBPersonDatensatz;
   AKommentar: TStrings);
 procedure KopiereOSBPerson(AQuelle, AZiel: TDataSet; AKommentar: TStrings;
   AOffset: Integer);
+procedure KopiereOSBImport(AQuelle, APersonen, AEhen: TDataSet;
+  AKommentar: TStrings; AOffset, AMaxNummer: Integer;
+  AFortschritt: TOSBImportFortschritt);
 
 implementation
 
 uses SysUtils;
+
+procedure KopiereOSBImport(AQuelle, APersonen, AEhen: TDataSet;
+  AKommentar: TStrings; AOffset, AMaxNummer: Integer;
+  AFortschritt: TOSBImportFortschritt);
+var
+  I, Zaehler: Integer;
+begin
+  Zaehler := 0;
+  while not AQuelle.Eof do
+  begin
+    if Assigned(AFortschritt) then
+      AFortschritt(Zaehler, AMaxNummer);
+    KopiereOSBPerson(AQuelle, APersonen, AKommentar, AOffset);
+    for I := 1 to 4 do
+      KopiereOSBEhe(AQuelle, AEhen, I, AOffset);
+    Inc(Zaehler);
+    AQuelle.Next;
+  end;
+end;
 
 function UCaseOSB(const AText: AnsiString): AnsiString;
 var

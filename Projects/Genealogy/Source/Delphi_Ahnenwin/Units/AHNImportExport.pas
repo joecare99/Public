@@ -22,6 +22,7 @@ type
   TForm3 = class(TForm)
   private
     procedure ZeigeAhnenDOSKommentar(const AText: AnsiString);
+    procedure ZeigeOSBFortschritt(AZaehler, AMaxNummer: Integer);
     procedure ImportiereGedcomZweistufig;
   published
     lblNameOder: TLabel; //2F0
@@ -3520,9 +3521,15 @@ begin
   end;
 end;
 
+procedure TForm3.ZeigeOSBFortschritt(AZaehler, AMaxNummer: Integer);
+begin
+  Form1.BearbeitenFrame.SetzeFortschrittswert(
+    IntToStr(Round(AZaehler / AMaxNummer * 100)) + ' %');
+end;
+
 procedure TForm3.osbein;
 var
-  i, zaehler, maxNummer: Integer;
+  maxNummer: Integer;
 begin
   { Imports the OSB file kibu.dbf (directory taken from OpenDialog1.FileName,
     file name is stripped by 8 characters) into Table1; up to 4 marriages go
@@ -3548,20 +3555,10 @@ begin
   DataModule2.tblImportQuelle.Last;                                    //005B23F6
   maxNummer := DataModule2.tblImportQuelle.FieldByName('num').AsInteger;  //005B2408..24
   DataModule2.tblImportQuelle.First;                                   //005B2427
-  zaehler := 0;                                                    //005B2439
   Form1.BearbeitenFrame.ZeigeOSBLeseFortschritt;                   //005B243E..24A6
-  while not DataModule2.tblImportQuelle.Eof do                         //005B3651 -> 005B24BD
-  begin
-    Form1.BearbeitenFrame.SetzeFortschrittswert(
-      IntToStr(Round(zaehler / maxNummer * 100)) + ' %');         //005B24BD..2509
-    KopiereOSBPerson(DataModule2.tblImportQuelle, DataModule2.tblPersonen,
-      Form1.BearbeitenFrame.memKommentar.Lines, gIntWert119);
-    for i := 1 to 4 do                                       //005B31DA..3636 i=1..4
-      KopiereOSBEhe(DataModule2.tblImportQuelle, DataModule2.tblEhen, i,
-        gIntWert119);
-    Inc(zaehler);                                                 //005B363C
-    DataModule2.tblImportQuelle.Next;                                 //005B363F
-  end;                                                        //005B3651 Eof -> 005B24BD
+  KopiereOSBImport(DataModule2.tblImportQuelle, DataModule2.tblPersonen,
+    DataModule2.tblEhen, Form1.BearbeitenFrame.memKommentar.Lines,
+    gIntWert119, maxNummer, ZeigeOSBFortschritt);
   DataModule2.tblImportQuelle.Close;                                  //005B366B
   Form1.listen_akt;                                           //005B367D
   Form1.BearbeitenFrame.lblWert18.Hide;                                         //005B3689

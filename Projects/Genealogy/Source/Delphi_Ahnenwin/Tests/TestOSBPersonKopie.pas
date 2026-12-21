@@ -11,6 +11,8 @@ uses
 type
   TOSBPersonKopieTests = class(TTestCase)
   private
+    FFortschritt: string;
+    procedure ErfasseFortschritt(AZaehler, AMaxNummer: Integer);
     procedure ErstelleQuelle(ADataSet: TDataSet);
     procedure ErstelleZiel(ADataSet: TDataSet);
     procedure Fuellen(AQuelle: TDataSet);
@@ -20,12 +22,81 @@ type
     procedure PruefeGleichePerson(ABaseline, ANachher: TDataSet);
   published
     procedure TestDatensatzweiseZuordnung;
+    procedure TestImportAblauf;
     procedure TestUCaseUmlaute;
     procedure TestPhasenOhneQuellbindung;
     procedure TestUngueltigeElternnummer;
     procedure TestPostfehler;
     procedure TestBdeDBFNachParadox;
   end;
+
+procedure TOSBPersonKopieTests.ErfasseFortschritt(AZaehler,
+  AMaxNummer: Integer);
+begin
+  FFortschritt := FFortschritt + IntToStr(AZaehler) + '/' +
+    IntToStr(AMaxNummer) + ';';
+end;
+
+procedure TOSBPersonKopieTests.TestImportAblauf;
+var
+  Quelle, Personen, Ehen: TClientDataSet;
+  Kommentar: TStringList;
+begin
+  Quelle := TClientDataSet.Create(nil);
+  Personen := TClientDataSet.Create(nil);
+  Ehen := TClientDataSet.Create(nil);
+  Kommentar := TStringList.Create;
+  try
+    ErstelleQuelle(Quelle);
+    Quelle.FieldDefs.Add('ehen', ftString, 24);
+    Quelle.FieldDefs.Add('htag4', ftString, 2);
+    Quelle.FieldDefs.Add('hmonat4', ftString, 2);
+    Quelle.FieldDefs.Add('hjahr4', ftString, 4);
+    Quelle.FieldDefs.Add('hort4', ftString, 40);
+    Quelle.FieldDefs.Add('trauz4', ftString, 120);
+    ErstelleZiel(Personen);
+    Ehen.FieldDefs.Add('Nummer', ftInteger);
+    Ehen.FieldDefs.Add('Epnum', ftInteger);
+    Ehen.FieldDefs.Add('Htag', ftString, 2);
+    Ehen.FieldDefs.Add('Hmonat', ftString, 2);
+    Ehen.FieldDefs.Add('Hjahr', ftString, 4);
+    Ehen.FieldDefs.Add('Hort', ftString, 40);
+    Ehen.FieldDefs.Add('Hqu', ftString, 150);
+    Ehen.FieldDefs.Add('Trauz', ftString, 120);
+    Ehen.FieldDefs.Add('Verbind', ftString, 30);
+    Ehen.FieldDefs.Add('Indj', ftString, 4);
+    Ehen.FieldDefs.Add('Indm', ftString, 2);
+    Ehen.FieldDefs.Add('Sajahr', ftString, 4);
+    Ehen.FieldDefs.Add('Samonat', ftString, 2);
+    Quelle.CreateDataSet;
+    Personen.CreateDataSet;
+    Ehen.CreateDataSet;
+    Fuellen(Quelle);
+    Quelle.Edit;
+    Quelle.FieldByName('ehen').AsString := '00000#00000#00000#00009';
+    Quelle.FieldByName('hjahr4').AsString := '1905';
+    Quelle.Post;
+    FFortschritt := '';
+    KopiereOSBImport(Quelle, Personen, Ehen, Kommentar, 100, 3,
+      ErfasseFortschritt);
+    CheckEquals('0/3;1/3;', FFortschritt);
+    Check(Quelle.Eof);
+    CheckEquals(2, Personen.RecordCount);
+    CheckEquals(1, Ehen.RecordCount);
+    Ehen.First;
+    CheckEquals(101, Ehen.FieldByName('Nummer').AsInteger);
+    CheckEquals(109, Ehen.FieldByName('Epnum').AsInteger);
+    CheckEquals('1905', Ehen.FieldByName('Hjahr').AsString);
+    KopiereOSBImport(Quelle, Personen, Ehen, Kommentar, 100, 3,
+      ErfasseFortschritt);
+    CheckEquals('0/3;1/3;', FFortschritt);
+  finally
+    Kommentar.Free;
+    Ehen.Free;
+    Personen.Free;
+    Quelle.Free;
+  end;
+end;
 
 procedure TOSBPersonKopieTests.ErstelleQuelle(ADataSet: TDataSet);
 begin
