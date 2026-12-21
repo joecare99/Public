@@ -825,6 +825,8 @@ type
     procedure RegistriereDetailsEheorte(const AHeirat, AStandesamt,
       AScheidung: string);
     procedure AktualisiereDetailsIndexdatum;
+    procedure SpeichereDetailsEhe(APartner: Integer;
+      ALesen: TEheSpiegelwerteLesen);
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
@@ -5748,6 +5750,56 @@ begin
       end;
   for I := 0 to 2 do
     MerkeOrtsvorschlag(Orte[I]);
+end;
+
+procedure TDataModule2.SpeichereDetailsEhe(APartner: Integer;
+  ALesen: TEheSpiegelwerteLesen);
+var
+  Werte: TEheSpiegelwerte;
+
+  procedure SchreibeEhe(ARueckseite: Boolean);
+  begin
+    tblEhen.Append;
+    if ARueckseite then
+    begin
+      tblEhenNummer.AsInteger := tblPersonenNummer.AsInteger;
+      tblEhenEpnum.AsInteger := APartner;
+    end
+    else
+    begin
+      tblEhenNummer.AsInteger := APartner;
+      tblEhenEpnum.AsInteger := tblPersonenNummer.AsInteger;
+    end;
+    ALesen(Werte);
+    tblEhenVerbind.AsString := Werte.Verbindung;
+    tblEhenHtag.AsString := Werte.HTag;
+    tblEhenHmonat.AsString := Werte.HMonat;
+    tblEhenHjahr.AsString := Werte.HJahr;
+    tblEhenHort.AsString := Werte.HOrt;
+    tblEhenTrauz.AsString := Werte.HTrauzeugen;
+    tblEhenSatag.AsString := Werte.SaTag;
+    tblEhenSamonat.AsString := Werte.SaMonat;
+    tblEhenSajahr.AsString := Werte.SaJahr;
+    tblEhenSaort.AsString := Werte.SaOrt;
+    tblEhenSatrauz.AsString := Werte.SaTrauzeugen;
+    tblEhenSchtag.AsString := Werte.SchTag;
+    tblEhenSchmonat.AsString := Werte.SchMonat;
+    tblEhenSchjahr.AsString := Werte.SchJahr;
+    tblEhenSchort.AsString := Werte.SchOrt;
+    tblEhenHqu.AsString := Werte.HQuelle;
+    tblEhenSaqu.AsString := Werte.SaQuelle;
+    tblEhenSchqu.AsString := Werte.SchQuelle;
+    tblEhen.Post;
+  end;
+begin
+  if tblEhen.RecordCount > 0 then
+    if (tblEhenNummer.AsInteger = 0) or (tblEhenEpnum.AsInteger = 0) then
+      tblEhen.Delete;
+  if (APartner > 0) and (tblPersonenNummer.AsInteger > 0) then
+  begin
+    SchreibeEhe(False);
+    SchreibeEhe(True);
+  end;
 end;
 
 procedure TDataModule2.AktualisiereDetailsIndexdatum;

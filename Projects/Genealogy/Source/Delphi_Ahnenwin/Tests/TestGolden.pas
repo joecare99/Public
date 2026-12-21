@@ -1976,6 +1976,58 @@ begin
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
       DataModule2.tblEhen.First;
     end;
+    eheSpiegel := TEheSpiegelTest.Create;
+    try
+      Check(not FindeTestverbindung(Basis + 1, 0));
+      DataModule2.tblEhen.Append;
+      DataModule2.tblEhenNummer.AsInteger := Basis + 1;
+      DataModule2.tblEhenEpnum.AsInteger := 0;
+      DataModule2.tblEhen.Post;
+      DataModule2.tblEhen.First;
+      while not DataModule2.tblEhen.Eof and
+        (DataModule2.tblEhenEpnum.AsInteger <> 0) do
+        DataModule2.tblEhen.Next;
+      Check(not DataModule2.tblEhen.Eof, 'Ungueltige Ehezeile vorhanden');
+      DataModule2.SpeichereDetailsEhe(0, eheSpiegel.Lesen);
+      CheckEquals(0, eheSpiegel.Aufrufe, 'Ohne Partner keine Eingabewerte lesen');
+      Check(not FindeTestverbindung(Basis + 1, 0), 'Ungueltige Ehezeile entfernt');
+      Check(not FindeTestverbindung(Basis + 1, Basis + 5));
+      Check(not FindeTestverbindung(Basis + 5, Basis + 1));
+      DataModule2.SpeichereDetailsEhe(Basis + 5, eheSpiegel.Lesen);
+      CheckEquals(2, eheSpiegel.Aufrufe, 'Werte je Ehezeile lesen');
+      for i := 1 to 2 do
+      begin
+        if i = 1 then
+          Check(FindeTestverbindung(Basis + 5, Basis + 1))
+        else
+          Check(FindeTestverbindung(Basis + 1, Basis + 5));
+        CheckEquals('Verlobung', DataModule2.tblEhen4Verbind.AsString);
+        CheckEquals('1', DataModule2.tblEhen4Htag.AsString);
+        CheckEquals('2', DataModule2.tblEhen4Hmonat.AsString);
+        CheckEquals('1901', DataModule2.tblEhen4Hjahr.AsString);
+        CheckEquals('HO', DataModule2.tblEhen4Hort.AsString);
+        CheckEquals('HTZ', DataModule2.tblEhen4Trauz.AsString);
+        CheckEquals('3', DataModule2.tblEhen4Satag.AsString);
+        CheckEquals('4', DataModule2.tblEhen4Samonat.AsString);
+        CheckEquals('1902', DataModule2.tblEhen4Sajahr.AsString);
+        CheckEquals('SO', DataModule2.tblEhen4Saort.AsString);
+        CheckEquals('STZ', DataModule2.tblEhen4Satrauz.AsString);
+        CheckEquals('5', DataModule2.tblEhen4Schtag.AsString);
+        CheckEquals('6', DataModule2.tblEhen4Schmonat.AsString);
+        CheckEquals('1903', DataModule2.tblEhen4Schjahr.AsString);
+        CheckEquals('TO', DataModule2.tblEhen4Schort.AsString);
+        CheckEquals('HQ', DataModule2.tblEhen4Hqu.AsString);
+        CheckEquals('SQ', DataModule2.tblEhen4Saqu.AsString);
+        CheckEquals('TQ', DataModule2.tblEhen4Schqu.AsString);
+      end;
+    finally
+      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
+      if FindeTestverbindung(Basis + 1, 0) then DataModule2.tblEhen4.Delete;
+      if FindeTestverbindung(Basis + 1, Basis + 5) then DataModule2.tblEhen4.Delete;
+      if FindeTestverbindung(Basis + 5, Basis + 1) then DataModule2.tblEhen4.Delete;
+      DataModule2.tblEhen.Refresh;
+      eheSpiegel.Free;
+    end;
     excelEhenOffen := DataModule2.tblEhen2.Active;
     altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
     altQuellenIndex := DataModule2.tblGedcomQuellenTitel.IndexName;

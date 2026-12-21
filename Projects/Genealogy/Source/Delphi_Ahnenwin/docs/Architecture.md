@@ -80,6 +80,8 @@ Auch die Registrierung der drei Eheorte beim Verlassen des Details-Tabs
 erfolgt im Datenmodul; die historische Suche mit zehn Zeichen bleibt erhalten.
 Das Indexdatum beim Verlassen des Details-Tabs wird dort aus Geburts- oder,
 bei fehlendem Geburtsjahr, Taufdatum geschrieben.
+Die Ehewerte liest der Details-Frame; Quellen kommen aus dem Ehe-Frame.
+Das Datenmodul entfernt ungueltige Ehezeilen und schreibt beide Richtungen.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
 und Fortschrittsanzeige bleiben im Hauptfenster.
 Das Datenmodul laedt die Kandidatendaten fuer die Adoptionsauswahl;

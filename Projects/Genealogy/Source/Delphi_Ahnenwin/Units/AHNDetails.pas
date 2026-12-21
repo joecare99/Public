@@ -148,6 +148,7 @@ type
     procedure SetzeEheortVerlassen(AVerlassen: TNotifyEvent);
     procedure AktualisiereWochentag(ADatum: TAHNPersonenDatum);
     procedure LeereEheEntwurf;
+    procedure LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
     procedure BeginnePersonenEntwurf(AAktuellePersonNummer: Integer;
       ABeziehung: TNeuePersonBeziehung; const AAktuellesGeschlecht: string;
       AVaterNummer, AMutterNummer: Integer);
@@ -169,6 +170,25 @@ implementation
 uses AHNHelpers;
 
 {$R ..\Forms\Details.dfm}
+
+procedure TDetailsFrame.LeseEheEntwurfswerte(out AWerte: TEheSpiegelwerte);
+begin
+  AWerte.Verbindung := cmbWert5.Text;
+  AWerte.HTag := edtWert4.Text;
+  AWerte.HMonat := edtWert5.Text;
+  AWerte.HJahr := edtWert6.Text;
+  AWerte.HOrt := cmbWert1.Text;
+  AWerte.HTrauzeugen := edtWert30.Text;
+  AWerte.SaTag := edtWert8.Text;
+  AWerte.SaMonat := edtWert9.Text;
+  AWerte.SaJahr := edtWert10.Text;
+  AWerte.SaOrt := cmbWert2.Text;
+  AWerte.SaTrauzeugen := edtWert31.Text;
+  AWerte.SchTag := edtWert15.Text;
+  AWerte.SchMonat := edtWert14.Text;
+  AWerte.SchJahr := edtWert13.Text;
+  AWerte.SchOrt := cmbWert3.Text;
+end;
 
 constructor TDetailsFrame.Create(AOwner: TComponent);
 begin

@@ -75,6 +75,7 @@ type
     function AuswahlPausiertOrtscan: Boolean;
     procedure MeldeEheTitel(const AName, AVorname: AnsiString);
     procedure MeldeEheZeilen(const AZeilen: TEheZeilen);
+    procedure LeseDetailsEhewerte(out AWerte: TEheSpiegelwerte);
     procedure VerdrahtePersonenFrames;
     procedure PersonenNavigatorKlick(Sender: TObject; Button: TNavigateBtn);
     procedure EinzelpersonenSprungOeffnen(ANummer: Integer);
@@ -7325,6 +7326,14 @@ begin
 
 end;
 
+procedure TForm1.LeseDetailsEhewerte(out AWerte: TEheSpiegelwerte);
+begin
+  DetailsFrame.LeseEheEntwurfswerte(AWerte);
+  AWerte.HQuelle := EheFrame.cmbWert23.Text;
+  AWerte.SaQuelle := EheFrame.cmbWert24.Text;
+  AWerte.SchQuelle := EheFrame.cmbWert25.Text;
+end;
+
 procedure TForm1.tabDetailsExit(Sender: TObject);
 var
   personNr: Integer;
@@ -7350,63 +7359,7 @@ begin
     DataModule2.RegistriereDetailsEheorte(DetailsFrame.cmbWert1.Text,
       DetailsFrame.cmbWert2.Text, DetailsFrame.cmbWert3.Text);
 
-    { A marriage without a number is not valid and is removed. }
-    if DataModule2.tblEhen.RecordCount > 0 then
-      if (DataModule2.tblEhenNummer.AsInteger = 0) or
-         (DataModule2.tblEhenEpnum.AsInteger = 0) then
-        DataModule2.tblEhen.Delete;
-
-    { The marriage is written twice: once for the person and once for the
-      partner of the person. }
-    if (gIntWert18 > 0) and (DataModule2.tblPersonenNummer.AsInteger > 0) then
-    begin
-      DataModule2.tblEhen.Append;
-      DataModule2.tblEhenNummer.AsInteger := gIntWert18;
-      DataModule2.tblEhenEpnum.AsInteger := DataModule2.tblPersonenNummer.AsInteger;
-      DataModule2.tblEhenVerbind.AsString := DetailsFrame.cmbWert5.Text;
-      DataModule2.tblEhenHtag.AsString := DetailsFrame.edtWert4.Text;
-      DataModule2.tblEhenHmonat.AsString := DetailsFrame.edtWert5.Text;
-      DataModule2.tblEhenHjahr.AsString := DetailsFrame.edtWert6.Text;
-      DataModule2.tblEhenHort.AsString := DetailsFrame.cmbWert1.Text;
-      DataModule2.tblEhenTrauz.AsString := DetailsFrame.edtWert30.Text;
-      DataModule2.tblEhenSatag.AsString := DetailsFrame.edtWert8.Text;
-      DataModule2.tblEhenSamonat.AsString := DetailsFrame.edtWert9.Text;
-      DataModule2.tblEhenSajahr.AsString := DetailsFrame.edtWert10.Text;
-      DataModule2.tblEhenSaort.AsString := DetailsFrame.cmbWert2.Text;
-      DataModule2.tblEhenSatrauz.AsString := DetailsFrame.edtWert31.Text;
-      DataModule2.tblEhenSchtag.AsString := DetailsFrame.edtWert15.Text;
-      DataModule2.tblEhenSchmonat.AsString := DetailsFrame.edtWert14.Text;
-      DataModule2.tblEhenSchjahr.AsString := DetailsFrame.edtWert13.Text;
-      DataModule2.tblEhenSchort.AsString := DetailsFrame.cmbWert3.Text;
-      DataModule2.tblEhenHqu.AsString := EheFrame.cmbWert23.Text;
-      DataModule2.tblEhenSaqu.AsString := EheFrame.cmbWert24.Text;
-      DataModule2.tblEhenSchqu.AsString := EheFrame.cmbWert25.Text;
-      DataModule2.tblEhen.Post;
-
-      DataModule2.tblEhen.Append;
-      DataModule2.tblEhenNummer.AsInteger := DataModule2.tblPersonenNummer.AsInteger;
-      DataModule2.tblEhenEpnum.AsInteger := gIntWert18;
-      DataModule2.tblEhenVerbind.AsString := DetailsFrame.cmbWert5.Text;
-      DataModule2.tblEhenHtag.AsString := DetailsFrame.edtWert4.Text;
-      DataModule2.tblEhenHmonat.AsString := DetailsFrame.edtWert5.Text;
-      DataModule2.tblEhenHjahr.AsString := DetailsFrame.edtWert6.Text;
-      DataModule2.tblEhenHort.AsString := DetailsFrame.cmbWert1.Text;
-      DataModule2.tblEhenTrauz.AsString := DetailsFrame.edtWert30.Text;
-      DataModule2.tblEhenSatag.AsString := DetailsFrame.edtWert8.Text;
-      DataModule2.tblEhenSamonat.AsString := DetailsFrame.edtWert9.Text;
-      DataModule2.tblEhenSajahr.AsString := DetailsFrame.edtWert10.Text;
-      DataModule2.tblEhenSaort.AsString := DetailsFrame.cmbWert2.Text;
-      DataModule2.tblEhenSatrauz.AsString := DetailsFrame.edtWert31.Text;
-      DataModule2.tblEhenSchtag.AsString := DetailsFrame.edtWert15.Text;
-      DataModule2.tblEhenSchmonat.AsString := DetailsFrame.edtWert14.Text;
-      DataModule2.tblEhenSchjahr.AsString := DetailsFrame.edtWert13.Text;
-      DataModule2.tblEhenSchort.AsString := DetailsFrame.cmbWert3.Text;
-      DataModule2.tblEhenHqu.AsString := EheFrame.cmbWert23.Text;
-      DataModule2.tblEhenSaqu.AsString := EheFrame.cmbWert24.Text;
-      DataModule2.tblEhenSchqu.AsString := EheFrame.cmbWert25.Text;
-      DataModule2.tblEhen.Post;
-    end;
-
+    DataModule2.SpeichereDetailsEhe(gIntWert18, LeseDetailsEhewerte);
     DataModule2.AktualisiereDetailsIndexdatum;
   end;
 

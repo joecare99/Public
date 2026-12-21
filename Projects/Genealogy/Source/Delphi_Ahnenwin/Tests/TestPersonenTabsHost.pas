@@ -43,6 +43,7 @@ type
     procedure TestDetailsVerbindungsartEreignisseGehoerenDemFrame;
     procedure TestDetailsQuellenfeldereignisseGehoerenDemFrame;
     procedure TestDetailsEheortExitsGehoerenDemFrame;
+    procedure TestDetailsLiestEheEntwurfswerte;
     procedure TestPersonennameOrtExitsGehoerenDenFrames;
     procedure TestOrtsfelderBetretenGehoertDenFrames;
     procedure TestNummerAenderungGehoertDemBearbeitenFrame;
@@ -106,6 +107,64 @@ type
   end;
 
 implementation
+
+procedure TPersonenTabsHostTests.TestDetailsLiestEheEntwurfswerte;
+var
+  Frame: TDetailsFrame;
+  Werte, Alt: TEheSpiegelwerte;
+begin
+  Frame := Form1.DetailsFrame;
+  Frame.LeseEheEntwurfswerte(Alt);
+  try
+    Frame.cmbWert5.Text := 'Verlobung';
+    Frame.edtWert4.Text := '1';
+    Frame.edtWert5.Text := '2';
+    Frame.edtWert6.Text := '1901';
+    Frame.cmbWert1.Text := 'Kirchort';
+    Frame.edtWert30.Text := 'Kirchzeuge';
+    Frame.edtWert8.Text := '3';
+    Frame.edtWert9.Text := '4';
+    Frame.edtWert10.Text := '1902';
+    Frame.cmbWert2.Text := 'Standesort';
+    Frame.edtWert31.Text := 'Standeszeuge';
+    Frame.edtWert15.Text := '5';
+    Frame.edtWert14.Text := '6';
+    Frame.edtWert13.Text := '1903';
+    Frame.cmbWert3.Text := 'Trennort';
+    Frame.LeseEheEntwurfswerte(Werte);
+    CheckEquals('Verlobung', Werte.Verbindung);
+    CheckEquals('1', Werte.HTag);
+    CheckEquals('2', Werte.HMonat);
+    CheckEquals('1901', Werte.HJahr);
+    CheckEquals('Kirchort', Werte.HOrt);
+    CheckEquals('Kirchzeuge', Werte.HTrauzeugen);
+    CheckEquals('3', Werte.SaTag);
+    CheckEquals('4', Werte.SaMonat);
+    CheckEquals('1902', Werte.SaJahr);
+    CheckEquals('Standesort', Werte.SaOrt);
+    CheckEquals('Standeszeuge', Werte.SaTrauzeugen);
+    CheckEquals('5', Werte.SchTag);
+    CheckEquals('6', Werte.SchMonat);
+    CheckEquals('1903', Werte.SchJahr);
+    CheckEquals('Trennort', Werte.SchOrt);
+  finally
+    Frame.cmbWert5.Text := Alt.Verbindung;
+    Frame.edtWert4.Text := Alt.HTag;
+    Frame.edtWert5.Text := Alt.HMonat;
+    Frame.edtWert6.Text := Alt.HJahr;
+    Frame.cmbWert1.Text := Alt.HOrt;
+    Frame.edtWert30.Text := Alt.HTrauzeugen;
+    Frame.edtWert8.Text := Alt.SaTag;
+    Frame.edtWert9.Text := Alt.SaMonat;
+    Frame.edtWert10.Text := Alt.SaJahr;
+    Frame.cmbWert2.Text := Alt.SaOrt;
+    Frame.edtWert31.Text := Alt.SaTrauzeugen;
+    Frame.edtWert15.Text := Alt.SchTag;
+    Frame.edtWert14.Text := Alt.SchMonat;
+    Frame.edtWert13.Text := Alt.SchJahr;
+    Frame.cmbWert3.Text := Alt.SchOrt;
+  end;
+end;
 
 type
   TDatumTestControl = class(TWinControl)
