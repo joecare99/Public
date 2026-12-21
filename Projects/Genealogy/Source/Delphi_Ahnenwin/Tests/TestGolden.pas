@@ -39,6 +39,7 @@ type
     procedure TestDetailsEheorteRegistrieren;
     procedure TestAdressenExportPerson;
     procedure TestAltImportPositionierung;
+    procedure TestOFBPersonenlinie;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -56,7 +57,8 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
-  AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien;
+  AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
+  AHNOFBLebenslinienVM;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -288,6 +290,114 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestOFBPersonenlinie;
+const
+  TestNummer = 930996;
+var
+  PersonenOffen, ArbeitOffen, Gefiltert, Angelegt: Boolean;
+  PersonenIndex, ArbeitIndex, AlterFilter: string;
+  PersonenMarke, ArbeitMarke: TBookmark;
+  AlteNamen, AlteOrte: TStringList;
+  Alt3, Alt36, Alt39, Ergebnis: AnsiString;
+  Alt245, Alt249, Alt2410, Alt2413, Alt2414, Alt2415: Integer;
+begin
+  PersonenOffen := DataModule2.tblPersonen.Active;
+  ArbeitOffen := DataModule2.tblOFBArbeit.Active;
+  PersonenIndex := DataModule2.tblPersonen.IndexName;
+  ArbeitIndex := DataModule2.tblOFBArbeit.IndexName;
+  AlterFilter := DataModule2.tblPersonen.Filter;
+  Gefiltert := DataModule2.tblPersonen.Filtered;
+  AlteNamen := gStrWert162;
+  AlteOrte := gStrWert163;
+  Alt3 := gStrWert3;
+  Alt36 := gStrTextWert36;
+  Alt39 := gStrTextWert39;
+  Alt245 := gIntWert245;
+  Alt249 := gIntWert249;
+  Alt2410 := gIntWert2410;
+  Alt2413 := gIntWert2413;
+  Alt2414 := gIntWert2414;
+  Alt2415 := gIntWert2415;
+  PersonenMarke := nil;
+  ArbeitMarke := nil;
+  Angelegt := False;
+  gStrWert162 := TStringList.Create;
+  gStrWert163 := TStringList.Create;
+  try
+    DataModule2.tblPersonen.Open;
+    DataModule2.tblOFBArbeit.Open;
+    if PersonenOffen and not DataModule2.tblPersonen.IsEmpty then
+      PersonenMarke := DataModule2.tblPersonen.GetBookmark;
+    if ArbeitOffen and not DataModule2.tblOFBArbeit.IsEmpty then
+      ArbeitMarke := DataModule2.tblOFBArbeit.GetBookmark;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(not DataModule2.tblPersonen.FindKey([TestNummer]));
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := TestNummer;
+    DataModule2.tblPersonenName.AsString := 'Test';
+    DataModule2.tblPersonenVornamen.AsString := 'Anna';
+    DataModule2.tblPersonenGebjahr.AsString := '1900';
+    DataModule2.tblPersonen.Post;
+    Angelegt := True;
+    DataModule2.tblOFBArbeit.IndexName := 'Pro';
+    Check(not DataModule2.tblOFBArbeit.FindKey([TestNummer]));
+    DataModule2.tblOFBArbeit.IndexName := 'na';
+    gIntWert245 := 0;
+    gIntWert249 := 0;
+    gIntWert2410 := 0;
+    gIntWert2413 := 0;
+    gIntWert2414 := 1;
+    gIntWert2415 := 1;
+    gStrTextWert36 := 'vorhanden';
+    gStrTextWert39 := '';
+    ErzeugeOFBPersonenlinie('930996*', 12, Ergebnis);
+    CheckEquals('Test Anna * 1900', string(Ergebnis));
+    CheckEquals(1, gStrWert162.Count);
+    CheckEquals('Test Anna * 1900     1', gStrWert162[0]);
+    CheckEquals(1, gStrWert163.Count);
+    CheckEquals('    12', gStrWert163[0]);
+    CheckEquals('na', string(gStrWert3));
+    CheckEquals('na', DataModule2.tblOFBArbeit.IndexName);
+  finally
+    gStrWert162.Free;
+    gStrWert163.Free;
+    gStrWert162 := AlteNamen;
+    gStrWert163 := AlteOrte;
+    gStrWert3 := Alt3;
+    gStrTextWert36 := Alt36;
+    gStrTextWert39 := Alt39;
+    gIntWert245 := Alt245;
+    gIntWert249 := Alt249;
+    gIntWert2410 := Alt2410;
+    gIntWert2413 := Alt2413;
+    gIntWert2414 := Alt2414;
+    gIntWert2415 := Alt2415;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.IndexName := '';
+    if Angelegt and DataModule2.tblPersonen.FindKey([TestNummer]) then
+      DataModule2.tblPersonen.Delete;
+    DataModule2.tblPersonen.IndexName := PersonenIndex;
+    DataModule2.tblPersonen.Filter := AlterFilter;
+    DataModule2.tblPersonen.Filtered := Gefiltert;
+    DataModule2.tblOFBArbeit.IndexName := ArbeitIndex;
+    if PersonenMarke <> nil then
+    begin
+      if DataModule2.tblPersonen.BookmarkValid(PersonenMarke) then
+        DataModule2.tblPersonen.GotoBookmark(PersonenMarke);
+      DataModule2.tblPersonen.FreeBookmark(PersonenMarke);
+    end;
+    if ArbeitMarke <> nil then
+    begin
+      if DataModule2.tblOFBArbeit.BookmarkValid(ArbeitMarke) then
+        DataModule2.tblOFBArbeit.GotoBookmark(ArbeitMarke);
+      DataModule2.tblOFBArbeit.FreeBookmark(ArbeitMarke);
+    end;
+    if not PersonenOffen then DataModule2.tblPersonen.Close;
+    if not ArbeitOffen then DataModule2.tblOFBArbeit.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestAltImportPositionierung;

@@ -37,7 +37,6 @@ type
     dlgOeffnen: TOpenDialog; //310
     dlgSpeichern: TSaveDialog; //314
     procedure ofb2; //0058CB84
-    procedure illki(ALine: AnsiString; ANr: Integer; var AErgebnis: AnsiString); //00584350
     procedure gedein_5; //005BFB94
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //00584254
     procedure edtVornamenKeyPress(Sender: TObject; var Key: Char); //00584224
@@ -81,7 +80,7 @@ uses
   AHNGedcomPersonSourceKopie, AHNGedcomImportAblauf,
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
-  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinien, AHNAdressenExport,
+  AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinienVM, AHNAdressenExport,
   AHNImportExportFormatStrings;
 
 {$R ..\Forms\ImportExport.DFM}
@@ -1547,7 +1546,7 @@ begin
               end;
               if Trim(textPuffer) <> '' then                          {0059309D..B2 [ebp-8D8] Trim jbe->005930E6}
               begin
-                illki(textPuffer, eheIndex, s);                           {005930C7..CFA}
+                ErzeugeOFBPersonenlinie(textPuffer, eheIndex, s);                           {005930C7..CFA}
                 gStrTextWert36 := gStrTextWert36 + #13#10 + 'Mutter nicht bekannt: ' + s; {005930D4..01 CatN ebx edx=4}
               end;
               DataModule2.tblPersonen.IndexName := '';              {005930E6..F2}
@@ -1556,7 +1555,7 @@ begin
             end; {schließt if Copy=Epnum @3624}
             if Trim(s50) <> '' then                             {005943D7..43EC [ebp-50] Trim jbe->4420}
             begin
-              illki(s50, eheIndex, s);                               {005943EE..4409 eax=Self edx=s50 ecx=esi=eheIndex}
+              ErzeugeOFBPersonenlinie(s50, eheIndex, s);                               {005943EE..4409 eax=Self edx=s50 ecx=esi=eheIndex}
               gStrTextWert36 := gStrTextWert36 + #13#10 +        {005943EE..441B CatN edx=4 ebx}
                 'Vater nicht bekannt: ' + s;                     {00595634}
             end;
@@ -1610,14 +1609,14 @@ begin
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {005947AF..7C7}
                   u := u + '*';                                  {005947CC..7D7 @LStrCat [5953B8]}
-                  illki(u, eheIndex, s);                              {005947DC..7E7 eax=[ebp-4] Self}
+                  ErzeugeOFBPersonenlinie(u, eheIndex, s);                              {005947DC..7E7 eax=[ebp-4] Self}
                   gStrTextWert36 := gStrTextWert36 + #13#10 + #13#10 + {00594797..7F9 CatN ebx edx=5}
                     'Kind(er), Mutter nicht bekannt: - ' + s;    {005947A3 [595654]}
                 end else
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {0059480E..82B}
                   u := u + '*';                                  {0059482B..836}
-                  illki(u, eheIndex, s);                              {0059483B..846}
+                  ErzeugeOFBPersonenlinie(u, eheIndex, s);                              {0059483B..846}
                   gStrTextWert36 := gStrTextWert36 + ' - ' + s;    {00594800..858 CatN ebx edx=3 [5955D0]}
                 end;
               end;
@@ -1648,14 +1647,14 @@ begin
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {00594A23..A4A}
                   u := u + '*';                                  {00594A58..A63}
-                  illki(u, eheIndex, s);                              {00594A68..A73}
+                  ErzeugeOFBPersonenlinie(u, eheIndex, s);                              {00594A68..A73}
                   gStrTextWert36 := gStrTextWert36 + #13#10 + #13#10 + {00594A23..A85 CatN ebx edx=5}
                     'Kind(er), Vater nicht bekannt: - ' + s;    {00594A2F [595680]}
                 end else
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {00594A9A..AB2}
                   u := u + '*';                                  {00594AB7..AC2}
-                  illki(u, eheIndex, s);                              {00594AC7..AD2}
+                  ErzeugeOFBPersonenlinie(u, eheIndex, s);                              {00594AC7..AD2}
                   gStrTextWert36 := gStrTextWert36 + ' - ' + s;    {00594A8C..AE4 CatN ebx edx=3 [5955D0]}
                 end;
               end;
@@ -1726,23 +1725,6 @@ begin
       gStrWert16, '(OFB) ' + gStrWert16);
     DruckvorschauForm.Show;
   end;
-end;
-
-procedure TForm3.illki(ALine: AnsiString; ANr: Integer;
-  var AErgebnis: AnsiString);
-var
-  Optionen: TOFBLebensOptionen;
-begin
-  Optionen.MitVorname := gIntWert2414 = 1;
-  Optionen.MitGeburtsjahr := gIntWert2415 = 1;
-  Optionen.MitReligion := gIntWert2410 = 1;
-  Optionen.MitBeruf := gIntWert245 = 1;
-  Optionen.MitOrten := gIntWert2413 = 1;
-  Optionen.MitTaufpaten := gIntWert249 = 1;
-  ErzeugeOFBLebenslinien(ALine, ANr, Optionen, gStrWert162, gStrWert163,
-    gStrWert3, gStrTextWert36, gStrTextWert39, AErgebnis,
-    DataModule2.BereiteOFBLebensPersonenVor, DataModule2.LeseOFBLebensPerson,
-    DataModule2.LeseOFBVerweis, DataModule2.LeseOFBOrt);
 end;
 
 procedure TForm3.ImportiereGedcomZweistufig;

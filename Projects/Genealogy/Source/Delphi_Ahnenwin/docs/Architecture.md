@@ -2094,7 +2094,9 @@ Die Bildung von OFB-Namensregistereintraegen liegt in `AHNOFBRegister`;
 die Kombination von Vornamen- und Jahresoption bleibt unveraendert.
 `AHNOFBLebenslinien` verarbeitet Lebenslinien mit expliziten Optionen,
 Listen und Daten-Callbacks; das Datenmodul liefert Personensnapshots und
-Verweise. Das Formular uebertraegt vorerst die vorhandenen globalen Optionen.
+Verweise.
+`AHNOFBLebenslinienVM` uebertraegt vorerst die vorhandenen globalen Optionen
+und bindet die Daten-Callbacks; das Formular ruft den Ablauf direkt auf.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.
