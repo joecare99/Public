@@ -2,12 +2,7 @@ unit AHNNamenstageHTML;
 
 interface
 
-type
-  TNamenstag = record
-    Name, Tag, Monat: string;
-  end;
-  TNamenstageVorbereiten = function: Integer of object;
-  TNamenstagLesen = function(ANummer: Integer): TNamenstag of object;
+uses AHNNamenstageVertrag;
 
 procedure SchreibeNamenstageHTML(const AZiel, ADatenpfad: string;
   AVorbereiten: TNamenstageVorbereiten; ALesen: TNamenstagLesen);
