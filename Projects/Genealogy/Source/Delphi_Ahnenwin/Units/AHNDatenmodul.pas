@@ -1187,6 +1187,7 @@ var
 implementation
 
 uses AHNGlobals, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils, AHNOFBOrte,
+  AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
   AHNOSBKopie;
 
@@ -1491,11 +1492,11 @@ begin
     Personen.TableName := tblPersonen.TableName;
     Personen.Open;
     if not Personen.FindKey([Bezug]) then
-      raise Exception.Create('Die Bezugsperson wurde nicht gefunden.');
+      raise Exception.Create(DMBezugspersonFehlt);
     Geschlecht := UpperCase(Trim(Personen.FieldByName('Geschlecht').AsString));
     Feld := TFamilienVerknuepfungModel.Elternfeld(AVerknuepfung, Geschlecht);
     if not Personen.FindKey([ANummer]) then
-      raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+      raise Exception.Create(DMAusgewaehltePersonFehlt);
     if AVerknuepfung in [fvVater, fvMutter, fvKind] then
     begin
       ElternAbfrage := TBDEElternAbfrage.Create(Personen);
@@ -1503,14 +1504,14 @@ begin
           TFamilienVerknuepfungModel.FuehrtZuKreis(Bezug, ANummer, ElternAbfrage.Lese)) or
          ((AVerknuepfung <> fvKind) and
           TFamilienVerknuepfungModel.FuehrtZuKreis(ANummer, Bezug, ElternAbfrage.Lese)) then
-        raise Exception.Create('Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.');
+        raise Exception.Create(DMElternKindKreis);
       if not Personen.FindKey([ANummer]) then
-        raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+        raise Exception.Create(DMAusgewaehltePersonFehlt);
       if AVerknuepfung <> fvKind then
       begin
         if (Personen.FieldByName('Vater').AsInteger = Bezug) or
            (Personen.FieldByName('Mutter').AsInteger = Bezug) then
-          raise Exception.Create('Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.');
+          raise Exception.Create(DMElternKindKreis);
         Personen.FindKey([Bezug]);
       end;
       Personen.Edit;
@@ -1541,12 +1542,12 @@ begin
             (Ehen.FieldByName('Epnum').AsInteger = ANummer)) or
            ((Ehen.FieldByName('Nummer').AsInteger = ANummer) and
             (Ehen.FieldByName('Epnum').AsInteger = Bezug)) then
-          raise Exception.Create('Die Verbindung besteht bereits.');
+          raise Exception.Create(DMVerbindungBesteht);
         Ehen.Next;
       end;
       Datenbank := Personen.OpenDatabase;
       if Datenbank.InTransaction then
-        raise Exception.Create('Die Verbindung kann nicht in einer laufenden Transaktion angelegt werden.');
+        raise Exception.Create(DMVerbindungTransaktion);
       Datenbank.TransIsolation := tiDirtyRead;
       Datenbank.StartTransaction;
       try
@@ -1591,11 +1592,11 @@ begin
      not tblPersonen.Active or
      not (tblPersonen.State in [dsBrowse, dsEdit]) or
      (tblPersonenNummer.AsInteger <> ABezug) then
-    raise Exception.Create('Die Familienbeziehung ist nicht mehr aktuell.');
+    raise Exception.Create(DMFamilienbeziehungVeraltet);
   if tblPersonen.State = dsEdit then
     tblPersonen.Post;
   if tblPersonenNummer.AsInteger <> ABezug then
-    raise Exception.Create('Die Familienbeziehung ist nicht mehr aktuell.');
+    raise Exception.Create(DMFamilienbeziehungVeraltet);
   Personen := TTable.Create(nil);
   Ehen := TTable.Create(nil);
   Datenbank := nil;
@@ -1604,10 +1605,10 @@ begin
     Personen.TableName := tblPersonen.TableName;
     Personen.Open;
     if not Personen.FindKey([AZiel]) or not Personen.FindKey([ABezug]) then
-      raise Exception.Create('Die Familienperson wurde nicht gefunden.');
+      raise Exception.Create(DMFamilienpersonFehlt);
     Datenbank := Personen.OpenDatabase;
     if Datenbank.InTransaction then
-      raise Exception.Create('Trennen innerhalb einer laufenden Transaktion ist nicht moeglich.');
+      raise Exception.Create(DMTrennenTransaktion);
     if AArt = fmPartner then
     begin
       Ehen.DatabaseName := Personen.DatabaseName;
@@ -1632,7 +1633,7 @@ begin
           end
           else Ehen.Next;
         if Entfernt = 0 then
-          raise Exception.Create('Die Verbindung besteht nicht mehr.');
+          raise Exception.Create(DMVerbindungFehlt);
       end
       else
       begin
@@ -1649,14 +1650,14 @@ begin
           if AArt = fmVater then Feld := 'Vater' else Feld := 'Mutter';
         end;
         if not Personen.FindKey([Kind]) then
-          raise Exception.Create('Das Kind wurde nicht gefunden.');
+          raise Exception.Create(DMKindFehlt);
         if Feld = '' then
         begin
           if Personen.FieldByName('Vater').AsInteger = Elternteil then Feld := 'Vater'
           else if Personen.FieldByName('Mutter').AsInteger = Elternteil then Feld := 'Mutter';
         end;
         if (Feld = '') or (Personen.FieldByName(Feld).AsInteger <> Elternteil) then
-          raise Exception.Create('Die Elternbeziehung besteht nicht mehr.');
+          raise Exception.Create(DMElternbeziehungFehlt);
         Personen.Edit;
         Personen.FieldByName(Feld).AsInteger := 0;
         Personen.Post;
@@ -1744,13 +1745,13 @@ begin
             else
             begin
               if not tblPersonen.FindKey([APlan[i].PersonNummer]) then
-                raise Exception.Create('Person fuer Elternverweis nicht gefunden.');
+                raise Exception.Create(DMElternverweisPersonFehlt);
               tblPersonen.Edit;
               if ((APlan[i].Elternfeld = pefVater) and
                   (tblPersonenVater.AsInteger > 0)) or
                  ((APlan[i].Elternfeld = pefMutter) and
                   (tblPersonenMutter.AsInteger > 0)) then
-                raise Exception.Create('Die Elternstelle ist bereits belegt und wird nicht ueberschrieben.');
+                raise Exception.Create(DMElternstelleBelegt);
               if APlan[i].Elternfeld = pefVater then
                 tblPersonenVater.AsInteger := APlan[i].Wert
               else
@@ -1811,7 +1812,7 @@ begin
   for i := 0 to High(plan) do
     if (plan[i].PersonNummer <= 0) or (plan[i].Wert < 0) or
        (plan[i].PartnerNummer < 0) then
-      raise Exception.Create('Der Personen-Beziehungsplan ist ungueltig.');
+      raise Exception.Create(DMBeziehungsplanUngueltig);
 
   { Bestehende Eingaben der aktuellen Person werden vor dem isolierten
     Personen/Beziehungs-Commit nach dem bisherigen Hostverhalten gesichert. }
@@ -1825,10 +1826,10 @@ begin
        (tblPersonen2.Database <> datenbank) or
        (tblNummernReserve.Database <> datenbank) or
        (tblEhen.Database <> datenbank) then
-      raise Exception.Create('Personen- und Beziehungsdaten liegen nicht auf derselben BDE-Datenbank.');
+      raise Exception.Create(DMDatenbankenVerschieden);
 
     if datenbank.InTransaction then
-      raise Exception.Create('Personenentwurf kann nicht innerhalb einer bereits laufenden BDE-Transaktion bestaetigt werden.');
+      raise Exception.Create(DMEntwurfTransaktion);
     aufrufEigeneTransaktion := True;
     datenbank.TransIsolation := tiDirtyRead;
     datenbank.StartTransaction;
@@ -1839,7 +1840,7 @@ begin
 
     tblPersonen.IndexName := '';
     if not tblPersonen.FindKey([AktuellePersonNummer]) then
-      raise Exception.Create('Die Bezugsperson konnte beim Bestaetigen nicht gefunden werden.');
+      raise Exception.Create(DMBestaetigungBezugspersonFehlt);
 
     SchreibePersonenEntwurf(reservierteNummer, AWerte);
 
@@ -1907,7 +1908,7 @@ procedure TDataModule2.EntferneReserviertePersonennummer(ANummer: Integer);
 begin
   tblPersonen.IndexName := '';
   if tblPersonen.FindKey([ANummer]) then
-    raise Exception.Create('Die reservierte Personen-Nummer ist bereits vergeben.');
+    raise Exception.Create(DMNummerVergeben);
   tblNummernReserve.IndexName := '';
   tblNummernReserve.First;
   while not tblNummernReserve.Eof do
@@ -5887,7 +5888,7 @@ end;
 procedure TDataModule2.BeendePersonenLadevorgang;
 begin
   if FPersonenLadevorgangTiefe <= 0 then
-    raise Exception.Create('Der Personen-Lademodus ist nicht aktiv.');
+    raise Exception.Create(DMLademodusNichtAktiv);
   Dec(FPersonenLadevorgangTiefe);
 end;
 
@@ -5905,7 +5906,7 @@ end;
 procedure TDataModule2.BeendeSicherungsWiederherstellung;
 begin
   if FSicherungsWiederherstellungTiefe <= 0 then
-    raise Exception.Create('Die Sicherungswiederherstellung ist nicht aktiv.');
+    raise Exception.Create(DMWiederherstellungNichtAktiv);
   Dec(FSicherungsWiederherstellungTiefe);
   BeendePersonenLadevorgang;
 end;
@@ -5917,7 +5918,7 @@ var
 begin
   Kommentar := DataSet.FindField('Kommentar');
   if Kommentar = nil then
-    raise Exception.Create('Das Personenfeld Kommentar fehlt.');
+    raise Exception.Create(DMKommentarfeldFehlt);
 
   if DataSet.State = dsInsert then
   begin
@@ -5990,7 +5991,7 @@ end;
 procedure TDataModule2.StoppeOrtsvorschlaege;
 begin
   if FOrtAktiv then
-    raise Exception.Create('Ortsberechnung ist noch aktiv');
+    raise Exception.Create(DMOrtsberechnungAktiv);
   if FOrtTimer <> nil then FOrtTimer.Enabled := False;
   FreeAndNil(FOrtTimer);
   SchliesseOrtScan;
@@ -6015,7 +6016,7 @@ var
   Quellen: array[0..3] of TTable;
 begin
   if FOrtAktiv then
-    raise Exception.Create('Ortsberechnung ist noch aktiv');
+    raise Exception.Create(DMOrtsberechnungAktiv);
   StoppeOrtsvorschlaege;
   Quellen[0] := tblPersonen6;
   Quellen[1] := tblEhen4;
@@ -6104,9 +6105,9 @@ procedure TDataModule2.OrtsvorschlagSnapshot(const AFilter: string;
   AVerwendeteOrte, AErgebnis: TStrings);
 begin
   if FOrtFehler <> '' then
-    raise Exception.Create('Ortsvorschlaege nicht verfuegbar: ' + FOrtFehler);
+    raise Exception.Create(DMOrtsvorschlaegeFehler + FOrtFehler);
   if FOrtIndex = nil then
-    raise Exception.Create('Ortsvorschlaege wurden nicht gestartet');
+    raise Exception.Create(DMOrtsvorschlaegeNichtGestartet);
   FOrtIndex.Snapshot(AFilter, AVerwendeteOrte, AErgebnis, 20);
 end;
 
@@ -6708,7 +6709,7 @@ var
 
 begin
   if not tblPersonen.FindKey([AStartNummer]) then
-    raise Exception.Create('Die ausgewaehlte Person wurde nicht gefunden.');
+    raise Exception.Create(DMAusgewaehltePersonFehlt);
   AZeilen.Clear;
   tblPersonen6.Open;
   tblPersonen7.Open;

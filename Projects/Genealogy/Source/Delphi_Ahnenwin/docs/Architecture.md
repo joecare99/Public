@@ -12,6 +12,8 @@ Auch die OFB-Lebenslinien uebergeben Personendaten und Rueckrufe ueber
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in
 `AHNFamilienblattVertrag`; das Datenmodul braucht den HTML-Schreiber nicht.
 Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.
+Meldungen der Datenmodul-Exceptions sind nach Benutzerhinweisen und
+technischen Diagnosen in getrennten String-Units zusammengefasst.
 
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in
