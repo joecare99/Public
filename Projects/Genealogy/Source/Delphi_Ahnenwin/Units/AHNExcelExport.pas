@@ -1,0 +1,35 @@
+unit AHNExcelExport;
+
+interface
+
+procedure SchreibeExcelKopf(var ADatei: TextFile);
+
+implementation
+
+procedure SchreibeExcelKopf(var ADatei: TextFile);
+begin
+  Writeln(ADatei, 'Nr' + #9 + 'Vater' + #9 + 'Mutter' + #9 + 'Name' +
+    #9 + 'Vornamen' + #9 + 'Rufname' + #9 + 'Geschlecht' +
+    #9 + 'Religion' + #9 + 'Beruf' + #9 + 'GTag' +
+    #9 + 'GMonat' + #9 + 'GJahr' + #9 + 'GOrt' +
+    #9 + 'TTag' + #9 + 'TMonat' + #9 + 'TJahr' +
+    #9 + 'TOrt' + #9 + 'TPat' + #9 + 'LebOrt' +
+    #9 + 'STag' + #9 + 'SMonat' + #9 + 'SJahr' +
+    #9 + 'SOrt' + #9 + 'TU' + #9 + 'BTag' +
+    #9 + 'BMonat' + #9 + 'BJahr' + #9 + 'BOrt' +
+    #9 + 'Qu' + #9 + 'GQu' + #9 + 'TQu' +
+    #9 + 'SQu' + #9 + 'BQu' + #9 + 'lebt' +
+    #9 + 'Schreibw' + #9 + 'ID' + #9 + 'Adopt' +
+    #9 + 'Hausn' + #9 + 'Adr1' + #9 + 'Adr2' +
+    #9 + 'PLZ' + #9 + 'AdrOrt' + #9 + 'AdrZus' +
+    #9 + 'StAlter' + #9 + 'Verbind.' + #9 + 'Partner' +
+    #9 + 'HTag k' + #9 + 'HMonat k' + #9 + 'HJahr k' +
+    #9 + 'HOrt k' + #9 + 'Trauz. k' +
+    #9 + 'HTag s' + #9 + 'HMonat s' + #9 + 'HJahr s' +
+    #9 + 'HOrt s' + #9 + 'Trauz. s' +
+    #9 + 'SchTag' + #9 + 'SchMonat' + #9 + 'SchJahr' +
+    #9 + 'SchOrt');
+  Writeln(ADatei, '                                ');
+end;
+
+end.

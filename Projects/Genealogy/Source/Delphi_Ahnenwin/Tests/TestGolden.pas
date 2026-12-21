@@ -52,7 +52,8 @@ uses
   AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
-  AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML;
+  AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
+  AHNExcelExport;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -1288,12 +1289,14 @@ var
   i, j, anzahl, altePerson, alterFilter, fehlerZeile, vorher,
     alteRasterbreite: Integer;
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
-    alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex: string;
+    alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex,
+    altExcelFilter, altExcelHauptIndex: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
   ausgabeSperre: TAusgabeTabellenSperre;
   sortierFortschritt: TSicherungsKommentarTest;
+  excelFortschritt: TSicherungsKommentarTest;
   plausErgebnis: TPlausibilitaetsErgebnis;
   verwandtschaftsKette: TVerwandtschaftsKette;
   verwandtenErgebnis: TVerwandtenErgebnis;
@@ -1311,7 +1314,7 @@ var
   hofDialog: TForm39;
   geschlechtGemeldet: array[1..8] of Boolean;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet,
-    excelEhenOffen, excelPersonenOffen: Boolean;
+    excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1492,6 +1495,59 @@ begin
       DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
       if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
+    end;
+    excelFortschritt := TSicherungsKommentarTest.Create;
+    excelEhenOffen := DataModule2.tblEhen2.Active;
+    excelPersonenOffen := DataModule2.tblPersonen6.Active;
+    excelOrteOffen := DataModule2.tblOrte.Active;
+    altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
+    altExcelPersonIndex := DataModule2.tblPersonen6.IndexName;
+    altExcelHauptIndex := DataModule2.tblPersonen.IndexName;
+    altExcelFilter := DataModule2.tblPersonen.Filter;
+    excelGefiltert := DataModule2.tblPersonen.Filtered;
+    try
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen.Filter := 'Nummer >= ' + IntToStr(Basis + 1) +
+        ' AND Nummer <= ' + IntToStr(Basis + 2);
+      DataModule2.tblPersonen.Filtered := True;
+      DataModule2.BereiteExcelTabellenVor;
+      AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-lauf.txt');
+      Rewrite(ausgabeText);
+      try
+        SchreibeExcelKopf(ausgabeText);
+        DataModule2.SchreibeExcelPersonen(ausgabeText, excelFortschritt.Fortschritt);
+      finally
+        CloseFile(ausgabeText);
+      end;
+      CheckEquals('0;1;', excelFortschritt.Fortschritte, 'Fortschritt je Person');
+      Check(DataModule2.tblPersonen.Eof, 'Export durchlaeuft alle gefilterten Personen');
+      exportText := TStringList.Create;
+      try
+        exportText.LoadFromFile(IncludeTrailingPathDelimiter(pfad) + 'excel-lauf.txt');
+        CheckEquals(5, exportText.Count, 'Kopf, Leerzeile und drei Ausgabezeilen');
+        Check(Pos('Nr'#9'Vater'#9'Mutter'#9'Name', exportText[0]) = 1,
+          'Excel-Kopfzeile');
+        CheckEquals('                                ', exportText[1]);
+        Check(Pos(IntToStr(Basis + 2) + #9, exportText[4]) = 1,
+          'Zweite Excel-Person: ' + exportText[4]);
+      finally
+        exportText.Free;
+        DeleteFile(PChar(IncludeTrailingPathDelimiter(pfad) + 'excel-lauf.txt'));
+      end;
+      DataModule2.StellePersonNachExcelWieder(Basis + 1);
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger);
+    finally
+      DataModule2.tblPersonen.Filtered := False;
+      DataModule2.tblPersonen.Filter := altExcelFilter;
+      DataModule2.tblPersonen.Filtered := excelGefiltert;
+      DataModule2.tblPersonen.IndexName := altExcelHauptIndex;
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+      DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
+      DataModule2.tblPersonen6.IndexName := altExcelPersonIndex;
+      if not excelEhenOffen then DataModule2.tblEhen2.Close;
+      if not excelPersonenOffen then DataModule2.tblPersonen6.Close;
+      if not excelOrteOffen then DataModule2.tblOrte.Close;
+      excelFortschritt.Free;
     end;
     verwandtenErgebnis := TVerwandtenErgebnis.Create;
     try

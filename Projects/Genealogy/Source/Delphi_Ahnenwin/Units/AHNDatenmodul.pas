@@ -899,6 +899,9 @@ type
     procedure KorrigiereTauforte(AStart: TNotifyEvent);
     procedure SchreibeExcelPersonenfelder(var ADatei: TextFile);
     procedure SchreibeExcelEhen(var ADatei: TextFile);
+    procedure BereiteExcelTabellenVor;
+    procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt);
+    procedure StellePersonNachExcelWieder(ANummer: Integer);
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
       const AWert: string): Boolean;
@@ -4087,6 +4090,47 @@ begin
     qefScheidung: tblEhenSchqu.AsString := AWert;
   end;
   tblEhen.Post;
+end;
+
+procedure TDataModule2.BereiteExcelTabellenVor;
+begin
+  tblPersonen.Open;
+  tblPersonen.IndexName := '';
+  tblPersonen.First;
+  tblEhen2.Open;
+  tblEhen2.IndexName := 'num';
+  tblPersonen6.Open;
+  tblPersonen6.IndexName := '';
+  tblOrte.Open;
+end;
+
+procedure TDataModule2.SchreibeExcelPersonen(var ADatei: TextFile;
+  AFortschritt: TListenFortschritt);
+var
+  I: Integer;
+begin
+  I := 0;
+  while not tblPersonen.Eof do
+  begin
+    if tblPersonenNummer.AsInteger > 0 then
+    begin
+      if Assigned(AFortschritt) then AFortschritt(I);
+      SchreibeExcelPersonenfelder(ADatei);
+      SchreibeExcelEhen(ADatei);
+      WriteLn(ADatei, #9 + ' ');
+      tblPersonen.Next;
+      Inc(I);
+    end;
+  end;
+end;
+
+procedure TDataModule2.StellePersonNachExcelWieder(ANummer: Integer);
+begin
+  tblPersonen.Open;
+  tblPersonen.First;
+  tblPersonen.IndexName := '';
+  tblPersonen.FindKey([ANummer]);
+  tblEhen.Open;
 end;
 
 procedure TDataModule2.SchreibeExcelEhen(var ADatei: TextFile);

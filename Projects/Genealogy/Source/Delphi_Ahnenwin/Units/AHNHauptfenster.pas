@@ -755,7 +755,7 @@ uses
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
   AHNPersonenlisteDruckKomposition,
   AHNFamilienblattDruckKomposition, AHNInterneBerichtOptionen,
-  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText,
+  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText, AHNExcelExport,
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
     AHNFokoFeldauswahl, AHNFrameGrafik;
@@ -8295,7 +8295,7 @@ procedure TForm1.ExcelExport1Click(Sender: TObject);
 var
   F: TextFile;                       //[ebp-1D4] Ausgabedatei
   savedNr: Integer;                  //[ebp-8]   gemerkte Personennummer
-  i: Integer;                        //EBX       Fortschritt/Zaehler
+  Bezug: TPersonenBezug;
 begin
   { (005EC774) Excel-Export: nach Rueckfrage wird eine Tab-Textdatei
     mit allen Personen und ihren Ehe-Eintraegen geschrieben. }
@@ -8306,7 +8306,8 @@ begin
     //005EC797-005EC7A9: PageControl1.ActivePage := TabSheet2.
     pagWert1.ActivePage := tabBearbeiten;
     //005EC7AE-005EC7C0: Nummer der aktuellen Person merken (vtbl+58).
-    savedNr := DataModule2.tblPersonenNummer.AsInteger;
+    Bezug := DataModule2.LesePersonenbezug;
+    savedNr := Bezug.Nummer;
     //005EC7C3-005EC7DB: Rueckfrage; nur mrYes (6) macht weiter.
     if MessageDlg('Excel-Export ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
     begin
@@ -8328,14 +8329,7 @@ begin
           Refresh;                                       //005EC8A1
           tabdisab;                                      //005EC8A9
           //005EC8AE-005EC939: Tabellen oeffnen und Indizes setzen.
-          DataModule2.tblPersonen.Open;                       //005EC8B8 ([5C])
-          DataModule2.tblPersonen.IndexName := '';            //005EC8C9
-          DataModule2.tblPersonen.First;                      //005EC8D5
-          DataModule2.tblEhen2.Open;                      //005EC916 ([0A4])
-          DataModule2.tblEhen2.IndexName := 'num';        //005EC901 (5EEB48)
-          DataModule2.tblPersonen6.Open;                       //005EC925 ([9C])
-          DataModule2.tblPersonen6.IndexName := '';            //005EC927
-          DataModule2.tblOrte.Open;                      //005EC939 ([0CC])
+          DataModule2.BereiteExcelTabellenVor;
           Screen.Cursor := crHourGlass;                  //005EC949 (dx=0FFF5)
           //005EC94E-005EC959: INNERER Exception-Frame (push 5EE999),
           //Handler 5EE999 -> @HandleFinally; der Quelltext-try
@@ -8343,53 +8337,8 @@ begin
           try
             BearbeitenFrame.lblWert19.Caption := 'Export schreiben';        //005EC96A (5EEB54)
             lab18ein;                                    //005EC96F
-            //005EC977-005EC9A5: Kopfzeile mit 60 Spalten (5EEB70)
-            //und eine Zeile aus 32 Leerzeichen (dl=20 hex = 32).
-            //Die 60 Spaltennamen sind hier mit #9 statt echter Tabs
-            //geschrieben (Projektkonvention: keine Tabs in Units).
-            Writeln(F, 'Nr' + #9 + 'Vater' + #9 + 'Mutter' + #9 + 'Name' +
-                       #9 + 'Vornamen' + #9 + 'Rufname' + #9 + 'Geschlecht' +
-                       #9 + 'Religion' + #9 + 'Beruf' + #9 + 'GTag' +
-                       #9 + 'GMonat' + #9 + 'GJahr' + #9 + 'GOrt' +
-                       #9 + 'TTag' + #9 + 'TMonat' + #9 + 'TJahr' +
-                       #9 + 'TOrt' + #9 + 'TPat' + #9 + 'LebOrt' +
-                       #9 + 'STag' + #9 + 'SMonat' + #9 + 'SJahr' +
-                       #9 + 'SOrt' + #9 + 'TU' + #9 + 'BTag' +
-                       #9 + 'BMonat' + #9 + 'BJahr' + #9 + 'BOrt' +
-                       #9 + 'Qu' + #9 + 'GQu' + #9 + 'TQu' +
-                       #9 + 'SQu' + #9 + 'BQu' + #9 + 'lebt' +
-                       #9 + 'Schreibw' + #9 + 'ID' + #9 + 'Adopt' +
-                       #9 + 'Hausn' + #9 + 'Adr1' + #9 + 'Adr2' +
-                       #9 + 'PLZ' + #9 + 'AdrOrt' + #9 + 'AdrZus' +
-                       #9 + 'StAlter' + #9 + 'Verbind.' + #9 + 'Partner' +
-                       #9 + 'HTag k' + #9 + 'HMonat k' + #9 + 'HJahr k' +
-                       #9 + 'HOrt k' + #9 + 'Trauz. k' +
-                       #9 + 'HTag s' + #9 + 'HMonat s' + #9 + 'HJahr s' +
-                       #9 + 'HOrt s' + #9 + 'Trauz. s' +
-                       #9 + 'SchTag' + #9 + 'SchMonat' + #9 + 'SchJahr' +
-                       #9 + 'SchOrt');
-            Writeln(F, '                                '); //005EC99B
-            i := 0;                                      //005EC977 (EBX)
-            while not DataModule2.tblPersonen.EOF do         //005EE966/005EE977
-            begin
-              //005EC9AF-005EC9C3: der Zaehler darf die Satzzahl nicht
-              //ueberschreiten (sonst -> 005EE93C = Zeilenende).
-              if DataModule2.tblPersonenNummer.AsInteger > 0 then
-              begin
-                BearbeitenFrame.lblWert18.Caption := IntToStr(i);          //005EC9E5
-                BearbeitenFrame.lblWert18.Refresh;                         //005EC9F3
-                //005ECA15-005EDC10: 44 Felder von Table1, jedes mit
-                //@Write0Bool + @Flush + @_IOTest; Tab als Trenner
-                //ausser beim ersten Feld (@LStrCat3 mit 5EECF8=#9).
-                DataModule2.SchreibeExcelPersonenfelder(F);
-                DataModule2.SchreibeExcelEhen(F);
-                //005EE93C-005EE951: Zeilenabschluss (#9 + ' ').
-                Writeln(F, #9 + ' ');                            //005EE947
-                //005EE956-005EE977: naechste Person, Zaehler hoch.
-                DataModule2.tblPersonen.Next;                         //005EE960
-                Inc(i);                                          //005EE965
-              end;
-            end;
+            SchreibeExcelKopf(F);
+            DataModule2.SchreibeExcelPersonen(F, ZeigeListenfortschritt);
           finally
             //005EE97D-005EE99E: innerer Finally-Koerper setzt nur den
             //Cursor zurueck (TScreen [0061DCC8], xor edx,edx).
@@ -8404,11 +8353,7 @@ begin
           //(Table1 Open/First/IndexName='') und Rueckkehr zur
           //gemerkten Person (FindKey mit Variant-Temp Typbyte 0 =
           //varEmpty statt varInteger - Quirk ohne sichtbare Wirkung).
-          DataModule2.tblPersonen.Open;                             //005EE9E2
-          DataModule2.tblPersonen.First;                            //005EE9F1
-          DataModule2.tblPersonen.IndexName := '';                  //005EEA02
-          DataModule2.tblPersonen.FindKey([savedNr]);               //005EEA29
-          DataModule2.tblEhen.Open;                             //005EEA3B ([80])
+          DataModule2.StellePersonNachExcelWieder(savedNr);
           anzeigen;                                            //005EEA43
         end;
       end;
