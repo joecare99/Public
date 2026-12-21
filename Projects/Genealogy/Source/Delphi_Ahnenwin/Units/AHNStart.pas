@@ -62,6 +62,9 @@ function DatenVerzeichnisSetzen: string;
   the working directory. }
 function DatenpfadVorbereiten: string;
 
+procedure BilderverzeichnisVorbereiten(const ADatenpfad: string);
+function DateidatumOderNull(const ADateiname: string): TDateTime;
+
 { Shows the splash screen. The original program creates it before the main
   form and lets the main form close it again. The order matters: the
   reader of the resources resolves the references to the data module
@@ -76,6 +79,30 @@ uses
 
 var
   gDatenVerzeichnis: string;
+
+procedure BilderverzeichnisVorbereiten(const ADatenpfad: string);
+begin
+  if not DirectoryExists(ADatenpfad + 'Bilder') then
+    if not CreateDir(ADatenpfad + 'Bilder') then
+      raise Exception.Create('Verzeichnis Bilder kann nicht erstellt werden');
+end;
+
+function DateidatumOderNull(const ADateiname: string): TDateTime;
+var
+  Handle: Integer;
+begin
+  Handle := FileOpen(ADateiname, 64);
+  if Handle < 0 then
+  begin
+    Result := 0;
+    Exit;
+  end;
+  try
+    Result := FileDateToDateTime(FileGetDate(Handle));
+  finally
+    FileClose(Handle);
+  end;
+end;
 
 function MitSchrag(const Pfad: string): string;
 begin

@@ -936,6 +936,9 @@ type
     procedure VerknuepfeFamilienperson(AVerknuepfung: TFamilienVerknuepfung;
       ABezug, ANummer: Integer);
     procedure SetzeTabellenDatenbank(const AName: AnsiString);
+    class procedure SetzeBdeSitzungsverzeichnis(const AVerzeichnis: string); static;
+    class procedure InitialisiereBdeAlias(const AVerzeichnis: string); static;
+    class procedure InitialisiereTabellenpasswort; static;
     procedure BeginnePersonenLadevorgang;
     procedure BeendePersonenLadevorgang;
     function PersonenLadevorgangAktiv: Boolean;
@@ -1138,6 +1141,29 @@ begin
   gIntWert120 := AHoesteNummer;
   tblPersonen.First;
   tblPersonen.FindKey([Result]);
+end;
+
+class procedure TDataModule2.SetzeBdeSitzungsverzeichnis(const AVerzeichnis: string);
+begin
+  Session.NetFileDir := AVerzeichnis;
+end;
+
+class procedure TDataModule2.InitialisiereBdeAlias(const AVerzeichnis: string);
+begin
+  Session.ConfigMode := [cfmSession];
+  if Length(AVerzeichnis) <= 120 then
+    Session.AddStandardAlias(' ', AVerzeichnis, 'PARADOX')
+  else
+  begin
+    { Paradox kann lange absolute Alias-Pfade nicht oeffnen. }
+    Session.AddStandardAlias(' ', '.', 'PARADOX');
+    SetCurrentDir(AVerzeichnis);
+  end;
+end;
+
+class procedure TDataModule2.InitialisiereTabellenpasswort;
+begin
+  Session.AddPassword('hheerrii');
 end;
 
 procedure TDataModule2.SetzeTabellenDatenbank(const AName: AnsiString);

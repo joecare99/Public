@@ -6764,7 +6764,7 @@ begin
   { Ensure the main form can be created in tests and in production even if
     an earlier BDE session startup raised an exception. The BDE net file
     is placed in the resolved data directory, independently of the CWD. }
-  Session.NetFileDir := gDatenPfad;
+  TDataModule2.SetzeBdeSitzungsverzeichnis(gDatenPfad);
 end;
 
 procedure TForm1.InitialisiereTitelUndHilfe;
@@ -6809,46 +6809,15 @@ begin
     DirectoryExists is the equivalent that matches the behaviour of the
     original. BEWUSSTE ABWEICHUNG (Restplan.md): relativ zu gDatenPfad
     statt zum EXE-/aktuellen Verzeichnis. }
-  if not DirectoryExists(gDatenPfad + 'Bilder') then
-    if not CreateDir(gDatenPfad + 'Bilder') then
-      raise Exception.Create('Verzeichnis Bilder kann nicht erstellt werden');
+  BilderverzeichnisVorbereiten(gDatenPfad);
 
   BearbeitenFrame.updWert1.Visible := False;
 end;
 
 procedure TForm1.InitialisiereBdeAliasUndDatenmodul;
-var
-  BdeAliasPfad: string;
 begin
-  { The BDE is configured for the directory of the data: the tables are
-    found through the standard alias "PARADOX". The configuration mode
-    cfmSession (the value 4 of the listing) keeps the alias for the
-    session only.
-
-    B3.3: the original takes the directory of the program file, the
-    reconstruction the explicitly resolved data directory. Registering
-    that directory instead of '.' makes the tables independent of the
-    process working directory. The original shared alias name is a single
-    space.
-
-    Paradox rejects very long alias paths: a 210-character data path was
-    reported as "Pfad nicht gefunden" at table open time, while a
-    51-character path worked and stayed readable after a CWD change.
-    B3.4: for long directories the original relative '.' is the only
-    BDE-compatible alias left; a probe confirmed that '.' is resolved
-    against the process CWD, not against NetFileDir. Therefore this single
-    place still sets the CWD to the data directory for paths over 120
-    characters. For normal paths the program is fully CWD-independent. }
   gModus := 'crea';
-  BdeAliasPfad := ' ';
-  Session.ConfigMode := [cfmSession];
-  if Length(gDatenPfad) <= 120 then
-    Session.AddStandardAlias(BdeAliasPfad, gDatenPfad, 'PARADOX')
-  else
-  begin
-    Session.AddStandardAlias(BdeAliasPfad, '.', 'PARADOX');
-    SetCurrentDir(gDatenPfad);  // B3.4: BDE-Langpfad-Fallback, einziger CWD-Wechsel im Start
-  end;
+  TDataModule2.InitialisiereBdeAlias(gDatenPfad);
   { DataModule2 is created by the DPR before this form is constructed so
     the form resource's DataSource references can be streamed. Retain this
     guard for tests that construct TForm1 directly. }
@@ -6892,12 +6861,10 @@ begin
 
   { The password of the Paradox tables. It stays at the original position
     between the grids and the edit fields. }
-  Session.AddPassword('hheerrii');
+  TDataModule2.InitialisiereTabellenpasswort;
 end;
 
 procedure TForm1.LadeVersionsdaten;
-var
-  h: Integer;
 begin
   { The dates of the program file and of the database are shown in the
     about box.
@@ -6913,23 +6880,8 @@ begin
     date when the file is there and falls back to 0 (the epoch) when it is
     not, so that the program starts without a database as well. The file
     handles are closed in every case - the original closes them too. }
-  h := FileOpen(ExtractFilePath(ParamStr(0)) + 'AHNWIN51.exe', 64);
-  if h >= 0 then
-  begin
-    gObjWert12 := FileDateToDateTime(FileGetDate(h));
-    FileClose(h);
-  end
-  else
-    gObjWert12 := 0;
-
-  h := FileOpen(gDatenPfad + 'AWD.DB', 64);
-  if h >= 0 then
-  begin
-    gObjWert1 := FileDateToDateTime(FileGetDate(h));
-    FileClose(h);
-  end
-  else
-    gObjWert1 := 0;
+  gObjWert12 := DateidatumOderNull(ExtractFilePath(ParamStr(0)) + 'AHNWIN51.exe');
+  gObjWert1 := DateidatumOderNull(gDatenPfad + 'AWD.DB');
 end;
 
 procedure TForm1.OeffneTabellen;
