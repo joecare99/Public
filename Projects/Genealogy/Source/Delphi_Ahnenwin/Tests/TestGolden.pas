@@ -78,6 +78,12 @@ type
     VorEdit: Boolean;
     procedure Melden(AWert: Integer);
   end;
+  TSpitzLaufProbe = class
+    Gestartet: Integer;
+    Fortschritte: string;
+    procedure Start(Sender: TObject);
+    procedure Fortschritt(AWert: Integer);
+  end;
 
   TBeziehungsSuchErgebnis = class
     Nummern: string;
@@ -191,6 +197,16 @@ begin
   Inc(Anzahl);
   VorEdit := VorEdit and (DataModule2.tblPersonen.State = dsBrowse) and
     (AWert = Anzahl);
+end;
+
+procedure TSpitzLaufProbe.Start(Sender: TObject);
+begin
+  Inc(Gestartet);
+end;
+
+procedure TSpitzLaufProbe.Fortschritt(AWert: Integer);
+begin
+  Fortschritte := Fortschritte + IntToStr(AWert) + ',';
 end;
 
 procedure TBeziehungsSuchErgebnis.Melden(ANummer: Integer;
@@ -2235,6 +2251,8 @@ procedure TGoldenTests.TestVorfahrenlisteMitElternUndGrossvater;
 var
   automation: TAncestorDialogAutomation;
   spitzAutomation: TSpitzDialogAutomation;
+  spitzLauf: TSpitzVorfahrenlaufModel;
+  spitzProbe: TSpitzLaufProbe;
   arbeitsnamen, manifestNachher: TStringList;
   backupPfad, unterschied, pdfPfad: string;
   i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter: Integer;
@@ -3024,6 +3042,39 @@ begin
     CheckEquals(1, spitzAutomation.FMeldungen, 'Meldung fuer leere Liste');
     CheckEquals('Keine passenden Ahnen gefunden.', spitzAutomation.FMeldung);
     Check(not DruckvorschauForm.Visible, 'Leere Liste oeffnet keine Vorschau');
+
+    spitzLauf := TSpitzVorfahrenlaufModel.Create(2);
+    spitzProbe := TSpitzLaufProbe.Create;
+    try
+      Check(DataModule2.ErzeugeSpitzVorfahren(personen[0], 'm', '1',
+        spitzLauf, False, False, spitzProbe.Start, spitzProbe.Fortschritt));
+      CheckEquals(1, spitzProbe.Gestartet);
+      CheckEquals('1,1,3,5,7,', spitzProbe.Fortschritte);
+      CheckEquals(7, DataModule2.tblVorfahren.RecordCount);
+      for i := 0 to 6 do
+      begin
+        Check(DataModule2.tblVorfahren.FindKey([i + 1]));
+        CheckEquals(personen[i], DataModule2.tblVorfahrenNummer.AsInteger);
+        CheckEquals(i + 1, Round(DataModule2.tblVorfahrenKek.AsFloat));
+      end;
+    finally
+      spitzProbe.Free;
+      spitzLauf.Free;
+    end;
+    spitzLauf := TSpitzVorfahrenlaufModel.Create(2);
+    spitzProbe := TSpitzLaufProbe.Create;
+    try
+      Check(not DataModule2.tblPersonen7.FindKey([999999]));
+      Check(not DataModule2.ErzeugeSpitzVorfahren(999999, 'm', '1',
+        spitzLauf, False, False, spitzProbe.Start, spitzProbe.Fortschritt));
+      CheckEquals(0, spitzProbe.Gestartet);
+      CheckEquals('', spitzProbe.Fortschritte);
+      CheckEquals(1, DataModule2.tblVorfahren.RecordCount,
+        'Fehlender Startsatz hinterlaesst historisch die vorbereitete Wurzel');
+    finally
+      spitzProbe.Free;
+      spitzLauf.Free;
+    end;
   finally
     automation.FTimer.Enabled := False;
     spitzAutomation.FTimer.Enabled := False;

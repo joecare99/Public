@@ -136,6 +136,8 @@ Der separate Spitzenahnenlauf verwendet fuer Generationsgrenze,
 Nummernreservierung und Deduplizierung `TSpitzVorfahrenlaufModel`.
 Fehlende Personensaetze reservieren wie bisher eine Laufnummer; die
 historische Sechsstellenkollision bleibt bestehen.
+Die BDE-Arbeit dieses Laufs liegt im Datenmodul; der Fortschritt wird
+ueber Callbacks an das Hauptfenster gemeldet.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

@@ -965,6 +965,9 @@ type
     procedure SchliessePersonennameAb(const AName: string);
     function ErzeugeVorfahrenlauf(AStartnummer, ABasis, AGrenze: Integer;
       out AGenerationen, APersonen: Integer): Boolean;
+    function ErzeugeSpitzVorfahren(ANummer: Integer; const AText, AKekStart: string;
+      ALauf: TSpitzVorfahrenlaufModel; AMitQuellen, AMitTrauzeugen: Boolean;
+      AStart: TNotifyEvent; AFortschritt: TListenFortschritt): Boolean;
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2724,6 +2727,189 @@ begin
   BereiteAdoptionenVor;
   Result := tblAdoptionen.FindKey([ANummer]);
   if Result then tblAdoptionen.Delete;
+end;
+
+function TDataModule2.ErzeugeSpitzVorfahren(ANummer: Integer;
+  const AText, AKekStart: string; ALauf: TSpitzVorfahrenlaufModel;
+  AMitQuellen, AMitTrauzeugen: Boolean; AStart: TNotifyEvent;
+  AFortschritt: TListenFortschritt): Boolean;
+var
+  d, oo: Double;
+  s0, s2, s4: AnsiString;
+begin
+  Result := False;
+  {00601278-006012CA: Drei Tabellen des Datenmoduls werden geoeffnet.}
+  tblPersonen6.Open;            {00601278}
+  tblPersonen6.IndexName := '';
+  tblPersonen7.Open;           {00601294}
+  tblPersonen7.IndexName := '';
+  tblEhen4.Open;           {006012B0}
+  tblEhen4.IndexName := 'nm';
+  {006012CF-00601313: Kekul-Start (d) und der Basisfaktor 1 fuer die
+    Ahnentafel-Nummern. Die Originalwerte werden als Double gefuehrt
+    (Extended-Zwischenwerte des FPU-Netzes).}
+  d := StrToFloat(AKekStart);     {006012CF}
+  oo := 1.0;
+  {0060135F-00601381: Arbeits-Tabelle Table24 neu anlegen.}
+  tblVorfahren.Close;
+  tblVorfahren.EmptyTable;
+  tblVorfahren.Open;
+  tblVorfahren.IndexName := '';
+  tblVorfahren.Append;
+  tblVorfahrenNummer.AsInteger := ANummer; {006013B7}
+  tblVorfahrenLfdn.AsInteger := ALauf.Laufnummer;
+  tblVorfahrenPp.AsInteger := ALauf.Personen;
+  tblVorfahrenGen.AsInteger := ALauf.Generation;
+  tblVorfahrenKek.AsFloat := d;            {006013E8}
+  tblVorfahrenKekr.AsFloat := oo;          {006012FD}
+  tblVorfahrenGeschlecht.AsString := AText; {0060143E}
+  tblVorfahren.Post;                        {00601449}
+  {0060147A-006014B0: Existiert die Wurzel nicht, ist nichts zu tun.}
+  tblPersonen7.IndexName := '';             {0060147A}
+  if not tblPersonen7.FindKey([ANummer]) then
+    Exit;                                          {006014B0}
+  {006014B6-006014F2: Fortschrittsanzeige setzen.}
+  if Assigned(AStart) then AStart(Self);
+  if Assigned(AFortschritt) then AFortschritt(ALauf.Personen);
+  {006014F7-00601F23: Jede Tabellenzeile erzeugt den naechsten Schritt.
+    Der Zyklus endet, wenn der Hochzaehler h die Zielgeneration
+    ueberschreitet oder keine laufende Nummer mehr existiert.}
+  repeat
+    {006014CD-006014F2: Fortschrittszeile fuer diese Zeile setzen.}
+    if Assigned(AFortschritt) then AFortschritt(ALauf.Personen);
+    {006014F7-0060151E: Datensatz der laufenden Nummer c lesen.}
+    if not tblVorfahren.FindKey([ALauf.Suchindex]) then
+      Break;                                       {0060151E}
+    d := tblVorfahrenKek.AsFloat;           {00601524}
+    oo := tblVorfahrenKekr.AsFloat;         {00601535}
+    {00601549-00601593: Neue Generation ab der naechsten Zweierpotenz.}
+    if not ALauf.BeginneZeile(oo) then
+      Break;                                       {0060159C}
+    {006015A2-006015D1: Der Personenstammsatz zur laufenden Nummer.}
+    if tblVorfahrenNummer.AsInteger <= 0 then
+      Continue;                                    {006015AF}
+    if not tblPersonen7.FindKey([tblVorfahrenNummer.AsInteger]) then
+      Continue;                                    {006015D1}
+    {==== Vaterzweig 006015E8-00601D8E ====
+      Beide Elternteile werden fuer denselben Stammesatz geprueft; die
+      Auswertung des Richtungskennzeichens (gModus) liegt in den
+      Beschreibungsbloecken der Registerphase.}
+    {006015E8-006015F5: Fehlt der Vater, wird nur der Mutterzweig gemacht.}
+    if tblPersonen7Vater.AsInteger > 0 then
+    begin
+      {006015FB-00601636: Nummernkennung des Vaters und Duplikatscheck}
+      if ALauf.ReserviereElternteil(tblPersonen7Vater.AsInteger) then
+      begin
+        {0060164E-0060165D: Der Vater liegt im Personenstamm (Tabelle9)}
+        if tblPersonen6.FindKey([tblPersonen7Vater.AsInteger]) then
+        begin
+          ALauf.MerkeElternteil(tblPersonen7Vater.AsInteger);
+          tblVorfahren.Append;              {00601670}
+          tblVorfahrenNummer.AsInteger := tblPersonen7Vater.AsInteger; {0060167D}
+          tblVorfahrenLfdn.AsInteger := ALauf.Laufnummer;
+          tblVorfahrenPp.AsInteger := ALauf.Personen;
+          tblVorfahrenKekr.AsFloat := oo * 2.0; {006016AD}
+          tblVorfahrenKek.AsFloat := d * 2.0;   {006016CD}
+          tblVorfahrenGeschlecht.AsString := 'm'; {006016F5}
+          {0060173B-0060195B: Das Ehepaar-Register zum Vater. Ohne
+            Treffer wird der Beschreibungsteil uebersprungen (00601D61).}
+          if tblEhen4.FindKey([tblPersonen7Vater.AsInteger]) then {00601742}
+          begin
+            {00601764-00601D5B: Jede Registerzeile des Vaters ergaenzt
+              die Beschreibung der Ehe; sie wird in der Arbeits-Tabelle
+              Table24 aufgebaut.}
+            while (not tblEhen4.Eof) and
+                  (tblEhen4Epnum.AsInteger = tblPersonen7Vater.AsInteger) do
+            begin
+              {00601788-006017D3: Trauungsverhaeltnis: Ehes-Name}
+              if Pos('Ehes', tblEhen4Verbind.AsString) > 0 then
+                s2 := 'oo'
+              else
+                s2 := 'o-o';
+              {006017E3-0060180F: Der Standesamtblock wird nur gebaut,
+                wenn einer der beiden Werte gefuellt ist.}
+              if (tblEhen4Sajahr.AsString <> '') or
+                 (tblEhen4Saort.AsString <> '') then
+              begin
+                {0060191C-006019C3: Die Standesamtsdaten (S = Standesamt)
+                  werden in die Datenzeile gebracht; Kennzeichnungen
+                  aus dem Register kommen aus dem Formular.}
+                s0 := '(S) ';
+                s4 := DatumNormalisiertUnit1(tblEhen4Satag.AsString);    {0060195B}
+                s0 := s0 + s4 + '.';
+                s4 := DatumNormalisiertUnit1(tblEhen4Samonat.AsString); {00601971}
+                s0 := s0 + s4 + '.';
+                s4 := DatumNormalisiertUnit1(tblEhen4Sajahr.AsString);  {0060198E}
+                s0 := s0 + s4 + '.';
+                s4 := DatumNormalisiertUnit1(tblEhen4Saort.AsString);   {006019AB}
+                s0 := s0 + s4;
+                {006018A3-00601B76/00601C46: Je nach Richtungsmerkmal des
+                  Programms ('vogr'/'Nachf') werden die Kennungen aus
+                  den Ausgabeoptionen an die Datenzeile angehaengt.}
+                if AMitQuellen and (tblEhen4Hqu.AsString <> '') then
+                  s0 := s0 + ' [' + tblEhen4Hqu.AsString + ']';
+                if AMitTrauzeugen and (tblEhen4Satrauz.AsString <> '') then
+                  s0 := s0 + '; TZ: ' + tblEhen4Satrauz.AsString;
+                {006019D1/00601D16: Die fertige Zeile kommt in die
+                  Beschreibungsspalte Hd der Tabelle Table24 (Textformel).}
+
+                tblVorfahrenHd.AsString := s0;
+              end;
+              {00601D43-00601D4A: Row-Ende-Flag des BDE-Zeilenpuffers
+                pruefen. Die naechste Registerzeile muss zum selben
+                Eintrag des Vaters gehoeren.}
+              tblEhen4.Next;
+              {00601D61-00601D82: Der Zeilenwert wird bei neuen
+                Hoechstwerten in die Spalte Gen geschrieben.}
+              if ALauf.NeueHoechsteGeneration then
+              begin
+                tblVorfahrenGen.AsInteger := ALauf.Generation;
+              end;
+              tblVorfahren.Post;            {00601D82}
+            end; {while Registerzeilen}
+          end
+          else                                     {00601D59}
+          begin
+            if ALauf.NeueHoechsteGeneration then
+            begin
+              tblVorfahrenGen.AsInteger := ALauf.Generation;
+            end;
+            tblVorfahren.Post;              {00601D82}
+          end;
+        end;
+      end;
+    end;
+
+    {==== Mutterzweig 00601D92-00601F01 ====
+      Er wird fuer denselben Stammesatz durchgefuehrt wie der Vater;
+      der bisher ergaenzte Paar-Kontext bestimmt die Beschreibung.}
+    {00601D8C-00601DCF: Die Mutter wird geprueft, Duplikate werden
+      uebersprungen.}
+    if tblPersonen7Mutter.AsInteger > 0 then
+    begin
+      if ALauf.ReserviereElternteil(tblPersonen7Mutter.AsInteger) then
+      begin
+        {00601DF0-00601E0B: Vorkommen im Personenstamm pruefen}
+        if tblPersonen6.FindKey([tblPersonen7Mutter.AsInteger]) then
+        begin
+          ALauf.MerkeElternteil(tblPersonen7Mutter.AsInteger);
+          tblVorfahren.Append;              {00601E14}
+          tblVorfahrenNummer.AsInteger := tblPersonen7Mutter.AsInteger; {00601E29}
+          tblVorfahrenLfdn.AsInteger := ALauf.Laufnummer;
+          tblVorfahrenPp.AsInteger := ALauf.Personen;
+          tblVorfahrenKekr.AsFloat := oo * 2.0 + 1; {00601E59}
+          tblVorfahrenKek.AsFloat := d * 2.0 + 1;   {00601E7F}
+          tblVorfahrenGeschlecht.AsString := 'w'; {00601EAD}
+          if ALauf.NeueHoechsteGeneration then
+          begin
+            tblVorfahrenGen.AsInteger := ALauf.Generation;
+          end;
+          tblVorfahren.Post;                {00601F0E}
+        end;
+      end;
+    end;
+  until False;                                     {00601F1E}
+  Result := True;
 end;
 
 function TDataModule2.ErzeugeVorfahrenlauf(AStartnummer, ABasis, AGrenze: Integer;
