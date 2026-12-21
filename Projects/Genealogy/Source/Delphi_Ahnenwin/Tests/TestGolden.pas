@@ -766,6 +766,7 @@ begin
     DataModule2.tblVorfahrenLfdn.AsInteger := 930991;
     DataModule2.tblVorfahren.Post;
     Vorfahre1Angelegt := True;
+    CheckEquals(930991, DataModule2.LeseGedcomVorfahrenLaufnummer);
     DataModule2.tblVorfahren.Append;
     DataModule2.tblVorfahrenPp.AsInteger := Kind;
     DataModule2.tblVorfahrenNummer.AsInteger := Kind;

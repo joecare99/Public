@@ -31,10 +31,36 @@ procedure SchreibeGedcomOrt(var ADatei: TextFile; ANummer: Integer;
   const AOrt: TGedcomExportOrt; AUtf8, AVorfahren: Boolean);
 procedure SchreibeGedcomWohnsitz(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomVorfahrenFamilienverweise(var ADatei: TextFile;
+  APaare, AKinder: TStrings; ALaufnummer: Integer);
 
 implementation
 
-uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomVorfahrenFamilienverweise(var ADatei: TextFile;
+  APaare, AKinder: TStrings; ALaufnummer: Integer);
+var
+  I: Integer;
+  Nummer, Eintrag: AnsiString;
+begin
+  Nummer := Zahl6(ALaufnummer);
+  for I := 0 to APaare.Count - 1 do
+  begin
+    Eintrag := APaare[I];
+    if (Copy(Eintrag, 1, 6) = Nummer) or
+       (Copy(Eintrag, 7, 6) = Nummer) then
+      WriteLn(ADatei, IEGedcomFamilieAlsPartner +
+        IntToStr(StrToInt(RightStr(Eintrag, 6))) + '@');
+  end;
+  for I := 0 to AKinder.Count - 1 do
+  begin
+    Eintrag := AKinder[I];
+    if Pos('*' + Nummer, Eintrag) > 0 then
+      WriteLn(ADatei, IEGedcomFamilieAlsKind +
+        IntToStr(StrToInt(RightStr(Eintrag, 6))) + '@');
+  end;
+end;
 
 procedure SchreibeGedcomWohnsitz(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);

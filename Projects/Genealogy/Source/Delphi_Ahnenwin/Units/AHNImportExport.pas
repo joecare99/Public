@@ -2039,7 +2039,6 @@ var
   notizIndex: Integer;        {Form1.Memo1-Lines-Loop-Index (Original [esi])}
   notizMerker: Integer;             {NOTES-Merker (erstr. '1 NOTE' / folg. '2 CONT')}
   familienIndex: Integer;            {FAMS/FAM/FAMC-Loop-Index (Original [esi])}
-  u6: AnsiString;           {00576EB0-Ergebnis 6-stellige Nummer, Vergleich}
   childCount: Integer;      {Anzahl Kinder im Paar-Eintrag [ebp-34]}
   childIdx: Integer;        {CHIL-Loop-Index, [ebp-0C] personNr-Slot-Reuse}
 begin
@@ -2314,33 +2313,9 @@ begin
       SchreibeGedcomKommentar(gObjReserve3, Form1.BearbeitenFrame.memKommentar.Lines,
         notizMerker, notizIndex, gIntWert35 = 1, True);
     end;
-    {FAMS-Loop ueber gStrSortierListe3 (Paar-Eintraege, 12 Zeichen)}
-    notizIndex := gStrSortierListe3.Count;                              {005B8878 [ebp-30]}
-    for familienIndex := 0 to notizIndex - 1 do                              {005B888B..8A40}
-    begin
-      u := Copy(gStrSortierListe3[familienIndex], 1, 6);                       {005B88A0..88BF LStrCopy}
-      u6 := Zahl6(DataModule2.tblVorfahrenLfdn.AsInteger);        {005B88C6..88DE [228]+58 + 00576EB0}
-      if u = u6 then                                              {005B88E5..88EA}
-        WriteLn(gObjReserve3, '1 FAMS @F' +                      {005B88EC..8964 CatN3}
-          IntToStr(StrToInt(RightStr(gStrSortierListe3[familienIndex], 6))) + '@')
-      else
-      begin
-        u := Copy(gStrSortierListe3[familienIndex], 7, 6);                     {005B8976..8999}
-        u6 := Zahl6(DataModule2.tblVorfahrenLfdn.AsInteger);      {005B89A0..89AB [228]+58}
-        if u = u6 then                                            {005B89BD..89C2}
-          WriteLn(gObjReserve3, '1 FAMS @F' +                    {005B89C4..8A37 CatN3}
-            IntToStr(StrToInt(RightStr(gStrSortierListe3[familienIndex], 6))) + '@');
-      end;
-    end;
-    {FAMC-Loop ueber gStrSortierListe32 (Kinder-Eintraege, '*'-markiert)}
-    notizIndex := gStrSortierListe32.Count;                              {005B8A46 [ebp-30]}
-    for familienIndex := 0 to notizIndex - 1 do                              {005B8A59..8B34}
-    begin
-      u6 := Zahl6(DataModule2.tblVorfahrenLfdn.AsInteger);        {005B8A78..8A8B}
-      if Pos('*' + u6, gStrSortierListe32[familienIndex]) > 0 then              {005B8A96..8AB4 LStrCat3() + LStrPos}
-        WriteLn(gObjReserve3, '1 FAMC @F' +                      {005B8AB6..8B29 CatN3}
-          IntToStr(StrToInt(RightStr(gStrSortierListe32[familienIndex], 6))) + '@');
-    end;
+    if (gStrSortierListe3.Count > 0) or (gStrSortierListe32.Count > 0) then
+      SchreibeGedcomVorfahrenFamilienverweise(gObjReserve3, gStrSortierListe3,
+        gStrSortierListe32, DataModule2.LeseGedcomVorfahrenLaufnummer);
     personNr := personNr + 1;                                     {005B8B3A inc [ebp-0C]}
     DataModule2.tblPersonen.FindKey([krg]);                            {005B8B3D..8B5A [ebp-8]=krg als FindKey-Wert}
     DataModule2.tblVorfahren.Next;                                     {005B8B67}

@@ -46,6 +46,7 @@ type
     procedure TestGedcomQuelle;
     procedure TestGedcomOrt;
     procedure TestGedcomWohnsitz;
+    procedure TestGedcomVorfahrenFamilienverweise;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -54,6 +55,46 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomVorfahrenFamilienverweise;
+var
+  Paare, Kinder: TStringList;
+  Dateiname: array[0..MAX_PATH - 1] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Paare := TStringList.Create;
+  Kinder := TStringList.Create;
+  Zeilen := TStringList.Create;
+  try
+    Paare.Add('000001000002000005');
+    Paare.Add('000002000001000006');
+    Paare.Add('000001000001000007');
+    Paare.Add('000003000004000008');
+    Kinder.Add('000009*000001000011');
+    Kinder.Add('000009*000002000012');
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomVorfahrenFamilienverweise(Datei, Paare, Kinder, 1);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen.LoadFromFile(Dateiname);
+      CheckEquals('1 FAMS @F5@'#13#10'1 FAMS @F6@'#13#10 +
+        '1 FAMS @F7@'#13#10'1 FAMC @F11@'#13#10, Zeilen.Text);
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  finally
+    Zeilen.Free;
+    Kinder.Free;
+    Paare.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomWohnsitz;
 var

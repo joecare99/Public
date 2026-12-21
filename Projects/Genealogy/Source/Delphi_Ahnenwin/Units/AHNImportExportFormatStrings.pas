@@ -110,6 +110,8 @@ const
   IEGedcomWohnsitzTelefon = '2 PHON ';
   IEGedcomWohnsitzEmail = '2 EMAIL ';
   IEGedcomWohnsitzWebseite = '2 WWW ';
+  IEGedcomFamilieAlsPartner = '1 FAMS @F';
+  IEGedcomFamilieAlsKind = '1 FAMC @F';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 
