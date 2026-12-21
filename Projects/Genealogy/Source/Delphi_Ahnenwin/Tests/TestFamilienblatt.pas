@@ -27,9 +27,47 @@ type
     procedure TestLebensdatenHtmlZeilen;
     procedure TestPersonZusatzUndKommentarHtml;
     procedure TestVerwandtenKopfHtml;
+    procedure TestDokumentRahmenHtml;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestDokumentRahmenHtml;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattDokumentKopf(Datei, 'C:\Daten\');
+      SchreibeFamilienblattDokumentFuss(Datei, '01.02.2003');
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(11, Zeilen.Count);
+    CheckEquals('<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">', Zeilen[0]);
+    CheckEquals('<link rel="stylesheet" href="C:\Daten\style.css" type="text/css">', Zeilen[1]);
+    CheckEquals('<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->', Zeilen[2]);
+    CheckEquals('<HTML>', Zeilen[3]);
+    CheckEquals('<BODY>', Zeilen[4]);
+    CheckEquals('<B>Familienblatt</B><HR>', Zeilen[5]);
+    CheckEquals('<BR><BR><BR>', Zeilen[6]);
+    CheckEquals('<HR>', Zeilen[7]);
+    CheckEquals('AHNENWIN 5.1 / 01.02.2003', Zeilen[8]);
+    CheckEquals('</BODY>', Zeilen[9]);
+    CheckEquals('</HTML>', Zeilen[10]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestVerwandtenKopfHtml;
 var

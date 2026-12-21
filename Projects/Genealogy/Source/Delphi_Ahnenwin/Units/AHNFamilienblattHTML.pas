@@ -60,10 +60,36 @@ procedure SchreibeFamilienblattKommentar(var ADatei: TextFile;
 procedure SchreibeFamilienblattVerwandtenKopf(var ADatei: TextFile;
   const APraefix: string; const ADaten: TFamilienblattVerwandtenKopf;
   const AOptionen: TFamilienblattVerwandtenOptionen);
+procedure SchreibeFamilienblattDokumentKopf(var ADatei: TextFile;
+  const ADatenpfad: string);
+procedure SchreibeFamilienblattDokumentFuss(var ADatei: TextFile;
+  const ADatum: string);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNVirtuelleFelder;
+
+procedure SchreibeFamilienblattDokumentKopf(var ADatei: TextFile;
+  const ADatenpfad: string);
+begin
+  WriteLn(ADatei, '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">');
+  WriteLn(ADatei, '<link rel="stylesheet" href="' + ADatenpfad +
+    'style.css" type="text/css">');
+  WriteLn(ADatei, '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->');
+  WriteLn(ADatei, '<HTML>');
+  WriteLn(ADatei, '<BODY>');
+  WriteLn(ADatei, '<B>Familienblatt</B><HR>');
+end;
+
+procedure SchreibeFamilienblattDokumentFuss(var ADatei: TextFile;
+  const ADatum: string);
+begin
+  WriteLn(ADatei, '<BR><BR><BR>');
+  WriteLn(ADatei, '<HR>');
+  WriteLn(ADatei, 'AHNENWIN 5.1 / ' + ADatum);
+  WriteLn(ADatei, '</BODY>');
+  WriteLn(ADatei, '</HTML>');
+end;
 
 procedure SchreibeFamilienblattVerwandtenKopf(var ADatei: TextFile;
   const APraefix: string; const ADaten: TFamilienblattVerwandtenKopf;

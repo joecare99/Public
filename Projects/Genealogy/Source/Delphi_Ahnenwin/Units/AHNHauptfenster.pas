@@ -6014,13 +6014,7 @@ begin
     AssignFile(TextFile(gHtmlDatei), dateiName);                           //005F560D (@Assign)
     Rewrite(TextFile(gHtmlDatei));                                      //005F5617 (@RewritText)
     //005F5621-005F56DA: HTML-Kopf schreiben.
-    WriteLn(TextFile(gHtmlDatei), '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN//">'); //005F562B
-    WriteLn(TextFile(gHtmlDatei), '<link rel="stylesheet" href="' + gDatenPfad +
-      'style.css" type="text/css">');                //005F5652 (@LStrCatN 3)
-    WriteLn(TextFile(gHtmlDatei), '<!--Converted from AHNENWIN 5.1 (2013) by Heribert Reitmeier-->'); //005F5678
-    WriteLn(TextFile(gHtmlDatei), '<HTML>');                             //005F5691
-    WriteLn(TextFile(gHtmlDatei), '<BODY>');                             //005F56B7
-    WriteLn(TextFile(gHtmlDatei), '<B>Familienblatt</B><HR>');           //005F56D0
+    SchreibeFamilienblattDokumentKopf(TextFile(gHtmlDatei), gDatenPfad);
     kopfOptionen.ID := Form17.chkIDs.Checked;
     kopfOptionen.Religion := Form17.chkBekenntnis.Checked;
     kopfOptionen.Beruf := Form17.chkBeruf.Checked;
@@ -6224,11 +6218,7 @@ begin
           end;
     end;
     //005F9868-005F991D: HTML-Fuss und Datei schliessen.
-    WriteLn(TextFile(gHtmlDatei), '<BR><BR><BR>');                          //005F9872
-    WriteLn(TextFile(gHtmlDatei), '<HR>');                                  //005F988B
-    WriteLn(TextFile(gHtmlDatei), 'AHNENWIN 5.1 / ' + DateToStr(Now));       //005F98C2 (@LStrCat3)
-    WriteLn(TextFile(gHtmlDatei), '</BODY>');                               //005F98EB
-    WriteLn(TextFile(gHtmlDatei), '</HTML>');                               //005F9904
+    SchreibeFamilienblattDokumentFuss(TextFile(gHtmlDatei), DateToStr(Now));
     CloseFile(TextFile(gHtmlDatei));                                        //005F9918 (@Close)
     //005F9922-005F9954: Titel und Browser anzeigen.
     Form10.Caption := 'Familienblatt';                   //005F992E
