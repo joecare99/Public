@@ -1264,10 +1264,9 @@ var
   end;
 begin
   Check(SetupFehler = '', 'Golden-Setup');
-  pfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
-    'AHN_NachListe_' + IntToStr(GetCurrentProcessId);
-  Check(not DirectoryExists(pfad), 'frischer Sicherungspfad');
-  if not ForceDirectories(pfad) then Fail('Sicherungspfad fehlt');
+  pfad := ExcludeTrailingPathDelimiter(NeuerGoldenOrdner(
+    IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_NachListe_' + IntToStr(GetCurrentProcessId) + '_'));
   namen := TStringList.Create;
   manifestVorher := OrdnerManifest(TempDatenPfad);
   automation := TSpitzDialogAutomation.Create(nil);
@@ -2809,13 +2808,9 @@ begin
   altePersonNummer := 0;
   alterJahresfilter := 0;
   alteVorfahrenOption := False;
-  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
-    'AHN_Ancestor_' + IntToStr(GetCurrentProcessId);
-  Check(not DirectoryExists(backupPfad), 'frischer Sicherungspfad');
-  if DirectoryExists(backupPfad) then
-    Exit;
-  if not ForceDirectories(backupPfad) then
-    Fail('Sicherungspfad konnte nicht erstellt werden.');
+  backupPfad := ExcludeTrailingPathDelimiter(NeuerGoldenOrdner(
+    IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_Ancestor_' + IntToStr(GetCurrentProcessId) + '_'));
 
   arbeitsnamen := TStringList.Create;
   automation := TAncestorDialogAutomation.Create(nil);
@@ -3417,11 +3412,9 @@ begin
   personen7WarOffen := DataModule2.tblPersonen7.Active;
   ehen4WarOffen := DataModule2.tblEhen4.Active;
   gesichert := False;
-  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
-    'AHN_Nachfahren_' + IntToStr(GetCurrentProcessId);
-  Check(not DirectoryExists(backupPfad), 'frischer Sicherungspfad');
-  if not ForceDirectories(backupPfad) then
-    Fail('Sicherungspfad konnte nicht erstellt werden');
+  backupPfad := ExcludeTrailingPathDelimiter(NeuerGoldenOrdner(
+    IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_Nachfahren_' + IntToStr(GetCurrentProcessId) + '_'));
   arbeitsnamen := TStringList.Create;
   manifestVorherGrafik := OrdnerManifest(TempDatenPfad);
   automation := TSpitzDialogAutomation.Create(nil);
@@ -4068,11 +4061,9 @@ begin
   Check(SetupFehler = '', 'Setup-Fehler: ' + SetupFehler);
   if SetupFehler <> '' then Exit;
 
-  backupPfad := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
-    'AHN_OFB_' + IntToStr(GetCurrentProcessId);
-  Check(not DirectoryExists(backupPfad), 'frischer OFB-Sicherungspfad');
-  if not ForceDirectories(backupPfad) then
-    Fail('OFB-Sicherungspfad konnte nicht erstellt werden');
+  backupPfad := ExcludeTrailingPathDelimiter(NeuerGoldenOrdner(
+    IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
+    'AHN_OFB_' + IntToStr(GetCurrentProcessId) + '_'));
 
   namen := TStringList.Create;
   manifestVorher := OrdnerManifest(TempDatenPfad);
