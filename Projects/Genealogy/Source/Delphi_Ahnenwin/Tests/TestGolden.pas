@@ -82,6 +82,11 @@ type
     Nummern: string;
     procedure Melden(ANummer: Integer; const AName, AVornamen: string);
   end;
+  TPlausibilitaetsErgebnis = class
+    Meldungen: string;
+    Anzahl: Integer;
+    function Melden(ANummer: Integer; const AText: string): Integer;
+  end;
 
   TStartListenWerte = class
     Werte: TStringList;
@@ -186,6 +191,14 @@ procedure TBeziehungsSuchErgebnis.Melden(ANummer: Integer;
   const AName, AVornamen: string);
 begin
   Nummern := Nummern + IntToStr(ANummer) + ':' + AName + ';';
+end;
+
+function TPlausibilitaetsErgebnis.Melden(ANummer: Integer;
+  const AText: string): Integer;
+begin
+  Inc(Anzahl);
+  Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
+  Result := Anzahl;
 end;
 
 procedure TStartListenWerte.Hinzufuegen(const AWert: string);
@@ -1175,6 +1188,7 @@ var
   menueAutomation: TAncestorDialogAutomation;
   ausgabeSperre: TAusgabeTabellenSperre;
   sortierFortschritt: TSicherungsKommentarTest;
+  plausErgebnis: TPlausibilitaetsErgebnis;
   altVorOeffnen, altWeitereOeffnen, altNummernOeffnen: TDataSetNotifyEvent;
   ausgabeText: TextFile;
   exportText: TStringList;
@@ -1881,6 +1895,61 @@ begin
         'Ehen werden je Person durchnummeriert');
     finally
       sortierFortschritt.Free;
+    end;
+
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 1]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Gebjahr.AsString := '1900';
+    DataModule2.tblPersonen7Stjahr.AsString := '1899';
+    DataModule2.tblPersonen7Stmonat.Clear;
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Gebjahr.AsString := '1890';
+    DataModule2.tblPersonen7Stjahr.AsString := '1900';
+    DataModule2.tblPersonen7Stmonat.AsString := '02';
+    DataModule2.tblPersonen7.Post;
+    Check(DataModule2.tblPersonen7.FindKey([Basis + 2]));
+    DataModule2.tblPersonen7.Edit;
+    DataModule2.tblPersonen7Gebjahr.AsString := '1900';
+    DataModule2.tblPersonen7Gebmonat.AsString := '03';
+    DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
+    DataModule2.tblPersonen7.Post;
+    DataModule2.tblPersonen.Refresh;
+    plausErgebnis := TPlausibilitaetsErgebnis.Create;
+    try
+      Check(DataModule2.tblPersonen.FindKey([Basis + 2]));
+      anzahl := 0;
+      DataModule2.PruefeElternLebenszeit(Basis + 2, True, anzahl, plausErgebnis.Melden);
+      CheckEquals(3, anzahl);
+      CheckEquals(IntToStr(Basis + 2) + ':Kind vor Vater geboren;' +
+        IntToStr(Basis + 2) + ':Kind vor Vater geboren;' +
+        IntToStr(Basis + 2) + ':Vater bei Geb.d.Kindes >= 1 J. tot ?;',
+        plausErgebnis.Meldungen);
+      CheckEquals(Basis + 2, DataModule2.tblPersonenNummer.AsInteger);
+      plausErgebnis.Meldungen := '';
+      plausErgebnis.Anzahl := 0;
+      anzahl := 0;
+      DataModule2.PruefeElternLebenszeit(Basis + 2, False, anzahl, plausErgebnis.Melden);
+      CheckEquals(1, anzahl);
+      CheckEquals(IntToStr(Basis + 2) + ':Mutter bei Geb.d.Kindes tot;',
+        plausErgebnis.Meldungen);
+      CheckEquals(Basis + 2, DataModule2.tblPersonenNummer.AsInteger);
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 3]));
+      DataModule2.tblPersonen7.Edit;
+      DataModule2.tblPersonen7Stmonat.AsString := 'xx';
+      DataModule2.tblPersonen7.Post;
+      DataModule2.tblPersonen.Refresh;
+      Check(DataModule2.tblPersonen.FindKey([Basis + 2]));
+      plausErgebnis.Meldungen := '';
+      anzahl := 0;
+      DataModule2.PruefeElternLebenszeit(Basis + 2, False, anzahl, plausErgebnis.Melden);
+      CheckEquals(0, anzahl);
+      CheckEquals('', plausErgebnis.Meldungen);
+      CheckEquals(Basis + 3, DataModule2.tblPersonenNummer.AsInteger,
+        'Fehler vor dem Ruecksprung belaesst den Elterncursor');
+    finally
+      plausErgebnis.Free;
     end;
   finally
     automation.FTimer.Enabled := False;

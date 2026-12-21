@@ -103,8 +103,9 @@ sperren und Rueckmeldung verbleiben in der Oberflaeche.
 Die Plausibilitaetspruefung der Personen-Grund- und Lebensdaten verwendet
 neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
 fuer Selbstverweis und Geschlecht von Eltern, den Geschlechtsvergleich der
-Partner sowie die Orts- und Jahresregeln pro Ehe. Weitere Beziehungspruefungen
-verbleiben vorerst im Hauptfenster.
+Partner, die Lebenszeitvergleiche zwischen Eltern und Kind sowie die Orts-
+und Jahresregeln pro Ehe. Der Datenzugriff behaelt dabei die historischen
+Cursorbewegungen und Fehlergrenzen bei.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

@@ -110,6 +110,16 @@ type
     class procedure PruefePartnergeschlecht(ANummer: Integer;
       const AGeschlecht, APartnergeschlecht: string; var AAnzahl: Integer;
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class procedure PruefeElterngeburt(ANummer, AKindjahr: Integer;
+      AVater: Boolean; const AElternjahr: string; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class function Monatszahl(const AJahr, AMonat: string): Integer; static;
+    class procedure PruefeElternsterbemonat(ANummer, AKindmonate,
+      AElternmonate: Integer; AVater: Boolean; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class procedure PruefeElternsterbejahr(ANummer, AElternjahr: Integer;
+      AVater: Boolean; const AKindjahr: string; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
   TFamilienVerknuepfung = (fvKeine, fvVater, fvMutter, fvKind, fvPartner);
@@ -407,6 +417,46 @@ begin
   if (Trim(ADaten.Rufname) <> '') and
      (Pos(Trim(ADaten.Rufname), ADaten.Vornamen) = 0) then
     AAnzahl := AZeile(ANummer, 'Rufname nicht in Vornamen enthalten');
+end;
+
+class procedure TPlausibilitaetsModel.PruefeElterngeburt(ANummer, AKindjahr: Integer;
+  AVater: Boolean; const AElternjahr: string; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if (Trim(AElternjahr) <> '') and (AKindjahr <= StrToInt(Trim(AElternjahr))) then
+    if AVater then
+      AAnzahl := AZeile(ANummer, 'Kind vor Vater geboren')
+    else
+      AAnzahl := AZeile(ANummer, 'Kind vor Mutter geboren');
+end;
+
+class function TPlausibilitaetsModel.Monatszahl(const AJahr, AMonat: string): Integer;
+begin
+  Result := StrToInt(Trim(AJahr)) * 12 + StrToInt(Trim(AMonat));
+end;
+
+class procedure TPlausibilitaetsModel.PruefeElternsterbemonat(ANummer,
+  AKindmonate, AElternmonate: Integer; AVater: Boolean; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if AVater then
+  begin
+    if AKindmonate - AElternmonate > 9 then
+      AAnzahl := AZeile(ANummer, 'Vater bei Geb.d.Kindes > 9 Mon.tot');
+  end
+  else if AKindmonate - AElternmonate > 0 then
+    AAnzahl := AZeile(ANummer, 'Mutter bei Geb.d.Kindes tot');
+end;
+
+class procedure TPlausibilitaetsModel.PruefeElternsterbejahr(ANummer,
+  AElternjahr: Integer; AVater: Boolean; const AKindjahr: string;
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+begin
+  if StrToInt(Trim(AKindjahr)) - AElternjahr - 1 >= 0 then
+    if AVater then
+      AAnzahl := AZeile(ANummer, 'Vater bei Geb.d.Kindes >= 1 J. tot ?')
+    else
+      AAnzahl := AZeile(ANummer, 'Mutter bei Geb.d.Kindes tot ?');
 end;
 
 class procedure TPlausibilitaetsModel.PruefePartnergeschlecht(ANummer: Integer;

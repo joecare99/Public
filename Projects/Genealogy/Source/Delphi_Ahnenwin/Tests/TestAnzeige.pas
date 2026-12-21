@@ -42,6 +42,7 @@ type
     procedure TestPlausibilitaetsElternteil;
     procedure TestPlausibilitaetsEhe;
     procedure TestPlausibilitaetsPartnergeschlecht;
+    procedure TestPlausibilitaetsElternLebenszeit;
     procedure TestGeburtsMarkerGeburt;
     procedure TestGeburtsMarkerTaufe;
     procedure TestGeburtsMarkerLeer;
@@ -145,6 +146,43 @@ begin
     CheckEquals('000012*', Sammlung.Frauen);
   finally
     Sammlung.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestPlausibilitaetsElternLebenszeit;
+var
+  Ergebnis: TPlausibilitaetsTest;
+  Anzahl, Elternmonate: Integer;
+begin
+  Ergebnis := TPlausibilitaetsTest.Create;
+  try
+    Anzahl := 0;
+    TPlausibilitaetsModel.PruefeElterngeburt(42, 1900, True, '1900',
+      Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElterngeburt(42, 1900, False, '1901',
+      Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElterngeburt(42, 1900, True, '',
+      Anzahl, Ergebnis.Melden);
+    Elternmonate := TPlausibilitaetsModel.Monatszahl('1900', '01');
+    TPlausibilitaetsModel.PruefeElternsterbemonat(42, Elternmonate + 9,
+      Elternmonate, True, Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElternsterbemonat(42, Elternmonate + 10,
+      Elternmonate, True, Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElternsterbemonat(42, Elternmonate,
+      Elternmonate, False, Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElternsterbemonat(42, Elternmonate + 1,
+      Elternmonate, False, Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElternsterbejahr(42, 1900, True, '1900',
+      Anzahl, Ergebnis.Melden);
+    TPlausibilitaetsModel.PruefeElternsterbejahr(42, 1900, False, '1901',
+      Anzahl, Ergebnis.Melden);
+    CheckEquals(5, Anzahl);
+    CheckEquals('42:Kind vor Vater geboren;42:Kind vor Mutter geboren;' +
+      '42:Vater bei Geb.d.Kindes > 9 Mon.tot;' +
+      '42:Mutter bei Geb.d.Kindes tot;42:Mutter bei Geb.d.Kindes tot ?;',
+      Ergebnis.Meldungen);
+  finally
+    Ergebnis.Free;
   end;
 end;
 

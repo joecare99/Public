@@ -6170,8 +6170,6 @@ end;
 procedure TForm1.Prfen1Click(Sender: TObject);
 var
   nr, total, doneCnt, errCnt, curNr, nr2: Integer; //[ebp-8]/[-0C]/[-10]/[-14]/[-18]/[-1C]
-  childYear, deathYear: Integer;      //[ebp-94] / lokale Jahreswerte
-  fatherMonths, motherMonths, childMonths: Integer; //Monate fuer die Monatspruefungen
 
   procedure Plausibilitaetszeile(ANummer: Integer; const AText: string;
     var AAnzahl: Integer);
@@ -6263,176 +6261,12 @@ begin
           //005DA899-005DA8AB: Nummer der Startperson erneut merken;
           //[ebp-1C] ist die Bezugsnummer aller folgenden Pruefungen.
           nr2 := DataModule2.tblPersonenNummer.AsInteger;   //005DA8AB
-          //005DA8AB-005DAF4B: Vater-Seite der Kind-vor-Eltern-
-          //Pruefungen. Bezugsnummer ist nr2 ([ebp-1C]), die nach
-          //der Wiederherstellung erneut gelesen wurde. Die
-          //Vater-Saetze werden per FindKey(Table1Vater) in Table1
-          //aufgesucht; die drei Monats-/Jahrespruefungen haben
-          //jeweils einen eigenen stillen except (005DAB8E,
-          //005DAD69, 005DAF41).
-          if DataModule2.tblPersonenVater.AsInteger > 0 then //005DA8C2
-          begin
-            if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //005DA8F8
-            begin
-              childYear := StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)); //005DA921 (ebx)
-              if Trim(DataModule2.tblPersonenGebmonat.AsString) <> '' then //005DA953
-              begin
-                //005DA959-005DAA09: Geburtsjahr des Vaters.
-                DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005DA98A
-                if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                   (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DA9E6
-                  Plausibilitaetszeile(nr2, 'Kind vor Vater geboren', errCnt); //005DAA04
-                //005DAA09-005DAB98: 'Vater > 9 Monate tot' auf
-                //Basis von Jahr*12+Monat (shl 2; lea [ebx+ebx*2]).
-                if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DAA39
-                begin
-                  if Trim(DataModule2.tblPersonenStmonat.AsString) <> '' then //005DAA6F
-                  begin
-                    try
-                      fatherMonths := StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) * 12 +
-                                      StrToInt(Trim(DataModule2.tblPersonenStmonat.AsString)); //005DAADE
-                      DataModule2.tblPersonen.FindKey([nr2]);                  //005DAAF5
-                      childMonths := StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) * 12 +
-                                     StrToInt(Trim(DataModule2.tblPersonenGebmonat.AsString)); //005DAB48
-                      if childMonths - fatherMonths > 9 then              //005DAB4F
-                        Plausibilitaetszeile(nr2,
-                          'Vater bei Geb.d.Kindes > 9 Mon.tot', errCnt);  //005DAB7C
-                    except
-                      //005DAB8E -> @DoneExcept.
-                    end;
-                  end
-                  else
-                  begin
-                    //005DAB9D-005DAF4B: fathers Sterbemonat leer -
-                    //Geburtsjahr erneut pruefen, dann '>= 1 Jahr tot'.
-                    DataModule2.tblPersonen.FindKey([nr2]);                    //005DABBF
-                    DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005DABF5
-                    if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                       (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DAC51
-                      Plausibilitaetszeile(nr2, 'Kind vor Vater geboren', errCnt); //005DAC6F
-                    if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DACA4
-                    begin
-                      try
-                        deathYear := StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)); //005DACD6
-                        DataModule2.tblPersonen.FindKey([nr2]);                 //005DACFF
-                        if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
-                           deathYear - 1 >= 0 then                        //005DAD2A
-                          Plausibilitaetszeile(nr2,
-                            'Vater bei Geb.d.Kindes >= 1 J. tot ?', errCnt); //005DAD57
-                      except
-                        //005DAD69 -> @DoneExcept.
-                      end;
-                    end;
-                  end;
-                end;
-              end
-              else
-              begin
-                //005DAD78-005DAF4B: Geburtsmonat des Kindes leer -
-                //gleiche Pruefungen ohne Monatsvergleich.
-                DataModule2.tblPersonen.FindKey([nr2]);                        //005DAD9A
-                DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005DADD0
-                if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                   (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DAE2C
-                  Plausibilitaetszeile(nr2, 'Kind vor Vater geboren', errCnt); //005DAE4A
-                if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then     //005DAE7F
-                begin
-                  try
-                    deathYear := StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)); //005DAEB1
-                    DataModule2.tblPersonen.FindKey([nr2]);                    //005DAEDA
-                    if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
-                       deathYear - 1 >= 0 then                            //005DAF05
-                      Plausibilitaetszeile(nr2,
-                        'Vater bei Geb.d.Kindes >= 1 J. tot ?', errCnt);  //005DAF32
-                  except
-                    //005DAF41 -> @DoneExcept.
-                  end;
-                end;
-              end;
-            end;
-          end;
-          //005DAF4B: Table1 wieder auf die Startperson setzen, dann
-          //Mutter-Seite (naechster Teil).
-          DataModule2.tblPersonen.FindKey([curNr]);                            //005DAF6D
-          nr2 := DataModule2.tblPersonenNummer.AsInteger;                      //005DAF84
-          //005DAF87-005DB5A9: Mutter-Seite, analog zur Vater-Seite.
-          //Abweichung: beim Monatsvergleich genuegt bereits ein
-          //positiver Wert ('Mutter bei Geb.d.Kindes tot'), waehrend
-          //der Vater erst nach > 9 Monaten meldet.
-          if DataModule2.tblPersonenMutter.AsInteger > 0 then //005DAF9B
-          begin
-            if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //005DAFD1
-            begin
-              childYear := StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)); //005DAFFA
-              if Trim(DataModule2.tblPersonenGebmonat.AsString) <> '' then //005DB02C
-              begin
-                DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005DB063
-                if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                   (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DB0BF
-                  Plausibilitaetszeile(nr2, 'Kind vor Mutter geboren', errCnt); //005DB0DD
-                if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DB112
-                begin
-                  if Trim(DataModule2.tblPersonenStmonat.AsString) <> '' then //005DB148
-                  begin
-                    try
-                      motherMonths := StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) * 12 +
-                                      StrToInt(Trim(DataModule2.tblPersonenStmonat.AsString)); //005DB1AA
-                      DataModule2.tblPersonen.FindKey([nr2]);                  //005DB1CE
-                      childMonths := StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) * 12 +
-                                     StrToInt(Trim(DataModule2.tblPersonenGebmonat.AsString)); //005DB221
-                      if childMonths - motherMonths > 0 then              //005DB227
-                        Plausibilitaetszeile(nr2,
-                          'Mutter bei Geb.d.Kindes tot', errCnt);         //005DB254
-                    except
-                      //005DB266 -> @DoneExcept.
-                    end;
-                  end
-                  else
-                  begin
-                    DataModule2.tblPersonen.FindKey([nr2]);                    //005DB297
-                    DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005DB2CD
-                    if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                       (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DB48A
-                      Plausibilitaetszeile(nr2, 'Kind vor Mutter geboren', errCnt); //005DB4A8
-                    if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005DB4DD
-                    begin
-                      try
-                        deathYear := StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)); //005DB50F
-                        DataModule2.tblPersonen.FindKey([nr2]);                 //005DB538
-                        if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
-                           deathYear - 1 >= 0 then                        //005DB563
-                          Plausibilitaetszeile(nr2,
-                            'Mutter bei Geb.d.Kindes tot ?', errCnt);     //005DB590
-                      except
-                        //005DB3C7 -> @DoneExcept.
-                      end;
-                    end;
-                  end;
-                end;
-              end
-              else
-              begin
-                DataModule2.tblPersonen.FindKey([nr2]);                        //005DB3F8
-                DataModule2.tblPersonen.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005DB42E
-                if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                   (childYear <= StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString))) then //005DB48A
-                  Plausibilitaetszeile(nr2, 'Kind vor Mutter geboren', errCnt); //005DB4A8
-                if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then     //005DB4DD
-                begin
-                  try
-                    deathYear := StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)); //005DB50F
-                    DataModule2.tblPersonen.FindKey([nr2]);                    //005DB538
-                    if StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) -
-                       deathYear - 1 >= 0 then                            //005DB563
-                      Plausibilitaetszeile(nr2,
-                        'Mutter bei Geb.d.Kindes tot ?', errCnt);         //005DB590
-                  except
-                    //005DB59F -> @DoneExcept.
-                  end;
-                end;
-              end;
-            end;
-          end;
+          DataModule2.PruefeElternLebenszeit(nr2, True, errCnt,
+            ZeigePlausibilitaetszeile);
+          DataModule2.tblPersonen.FindKey([curNr]);
+          nr2 := DataModule2.tblPersonenNummer.AsInteger;
+          DataModule2.PruefeElternLebenszeit(nr2, False, errCnt,
+            ZeigePlausibilitaetszeile);
           //005DB5A9-005DB611: Table1 auf nr2 zurueck, dann FindKey
           //in Table10 (0A4) mit der Nummer der Startperson.
           DataModule2.tblPersonen.FindKey([nr2]);                              //005DB5CB

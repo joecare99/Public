@@ -918,6 +918,8 @@ type
     function LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
     procedure PruefePlausibilitaetsPartner(ANummer: Integer;
       var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+    procedure PruefeElternLebenszeit(ANummer: Integer; AVater: Boolean;
+      var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
       ASammlung: TElterngeschwisterModel);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
@@ -2241,6 +2243,81 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+procedure TDataModule2.PruefeElternLebenszeit(ANummer: Integer; AVater: Boolean;
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+var
+  Elternnummer, Kindjahr, Elternmonate, Kindmonate, Sterbejahr: Integer;
+
+  procedure ElternteilSuchen;
+  begin
+    if AVater then
+      Elternnummer := tblPersonenVater.AsInteger
+    else
+      Elternnummer := tblPersonenMutter.AsInteger;
+    tblPersonen.FindKey([Elternnummer]);
+  end;
+
+  procedure GeburtPruefen;
+  begin
+    TPlausibilitaetsModel.PruefeElterngeburt(ANummer, Kindjahr, AVater,
+      tblPersonenGebjahr.AsString, AAnzahl, AZeile);
+  end;
+
+  procedure SterbejahrPruefen;
+  begin
+    if Trim(tblPersonenStjahr.AsString) <> '' then
+      try
+        Sterbejahr := StrToInt(Trim(tblPersonenStjahr.AsString));
+        tblPersonen.FindKey([ANummer]);
+        TPlausibilitaetsModel.PruefeElternsterbejahr(ANummer, Sterbejahr, AVater,
+          tblPersonenGebjahr.AsString, AAnzahl, AZeile);
+      except
+      end;
+  end;
+begin
+  if AVater then
+    Elternnummer := tblPersonenVater.AsInteger
+  else
+    Elternnummer := tblPersonenMutter.AsInteger;
+  if (Elternnummer <= 0) or (Trim(tblPersonenGebjahr.AsString) = '') then Exit;
+  Kindjahr := StrToInt(Trim(tblPersonenGebjahr.AsString));
+  if Trim(tblPersonenGebmonat.AsString) <> '' then
+  begin
+    tblPersonen.FindKey([Elternnummer]);
+    GeburtPruefen;
+    if Trim(tblPersonenStjahr.AsString) <> '' then
+    begin
+      if Trim(tblPersonenStmonat.AsString) <> '' then
+      begin
+        try
+          Elternmonate := TPlausibilitaetsModel.Monatszahl(
+            tblPersonenStjahr.AsString, tblPersonenStmonat.AsString);
+          tblPersonen.FindKey([ANummer]);
+          Kindmonate := TPlausibilitaetsModel.Monatszahl(
+            tblPersonenGebjahr.AsString, tblPersonenGebmonat.AsString);
+          TPlausibilitaetsModel.PruefeElternsterbemonat(ANummer, Kindmonate,
+            Elternmonate, AVater, AAnzahl, AZeile);
+        except
+        end;
+      end
+      else
+      begin
+        tblPersonen.FindKey([ANummer]);
+        ElternteilSuchen;
+        GeburtPruefen;
+        SterbejahrPruefen;
+      end;
+    end;
+  end
+  else
+  begin
+    tblPersonen.FindKey([ANummer]);
+    ElternteilSuchen;
+    GeburtPruefen;
+    SterbejahrPruefen;
+  end;
 end;
 
 procedure TDataModule2.BereiteAdoptionenVor;
