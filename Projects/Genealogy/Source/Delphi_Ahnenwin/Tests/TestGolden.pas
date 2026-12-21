@@ -1428,6 +1428,7 @@ var
   vorfahrenEhe: TVorfahrenEheDaten;
   familienblattEhe: TFamilienblattEheDaten;
   adoptivEltern: TFamilienblattAdoptivEltern;
+  familienblattKopf: TFamilienblattPersonKopf;
   familienblattQuellen: TEheQuellen;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
@@ -1613,6 +1614,12 @@ begin
       DataModule2.tblPersonen.Refresh;
     end;
     Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    familienblattKopf := DataModule2.LeseFamilienblattPersonKopf;
+    CheckEquals('NachTest1', familienblattKopf.Name);
+    CheckEquals('T-1', familienblattKopf.ID);
+    CheckEquals('Testberuf', familienblattKopf.Beruf);
+    CheckEquals('Testhof', familienblattKopf.Hausname);
+    CheckEquals('1890', familienblattKopf.Geburtsjahr);
     namensTestKommentar := DataModule2.tblPersonenKommentar.AsString;
     try
       DataModule2.tblPersonen.Edit;

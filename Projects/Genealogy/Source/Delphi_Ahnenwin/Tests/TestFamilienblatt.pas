@@ -8,8 +8,8 @@ unit TestFamilienblatt;
   005F60AF und 005F661E gaten Taufpaten (CheckBox4) und Kommentar
   (CheckBox3). Die Rekonstruktion hatte beides weggelassen.
 
-  Der Gate prueft den Quelltext und die erhaltenen Adresskommentare;
-  der Paarlauf selbst ist in docs/Restplan.md Schritt 8 dokumentiert. }
+  Ausgabe-Tests pruefen die Namenszeile; ein Quelltext-Gate prueft weiterhin
+  die verbliebenen Optionen. Der Paarlauf ist in docs/Restplan.md dokumentiert. }
 
 interface
 
@@ -23,9 +23,65 @@ type
     procedure TestEheHtmlZeilen;
     procedure TestElternEheHtmlZeilen;
     procedure TestAdoptivelternHtmlZeile;
+    procedure TestPersonKopfHtmlZeile;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestPersonKopfHtmlZeile;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattPersonKopf;
+  Optionen: TFamilienblattKopfOptionen;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Name := 'Mueller'; Daten.Vornamen := 'Hans'; Daten.ID := '42';
+    Daten.Religion := 'ev.'; Daten.Beruf := 'Bauer'; Daten.Hausname := 'Hof';
+    Daten.Geburtsjahr := '1900'; Daten.Sterbejahr := '1980';
+    Optionen.ID := True; Optionen.Religion := True; Optionen.Beruf := True;
+    Optionen.Hausname := True; Optionen.Datensatznummer := True;
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattPersonKopf(Datei, 7, Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('<small><B>MUELLER Hans (DS 7), ev. (ID: 42), Bauer, Hof (1900 - 1980)</B><HR>',
+      Zeilen[0]);
+    Optionen.ID := False; Optionen.Religion := False; Optionen.Beruf := False;
+    Optionen.Hausname := False; Optionen.Datensatznummer := False;
+    Daten.Geburtsjahr := '';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattPersonKopf(Datei, 7, Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('<small><B>MUELLER Hans ( - 1980)</B><HR>', Zeilen[0]);
+    Daten.Geburtsjahr := '1900'; Daten.Sterbejahr := '';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattPersonKopf(Datei, 7, Daten, Optionen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('<small><B>MUELLER Hans (1900 - )</B><HR>', Zeilen[0]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestAdoptivelternHtmlZeile;
 var
@@ -207,8 +263,8 @@ var
   lines: TStringList;
   src: string;
   i: Integer;
-  ucaseAzwei, doppeltesLeerzeichen, cb3, cb4: Boolean;
-  addr1, addr2, addr3: Boolean;
+  cb3, cb4: Boolean;
+  addr2, addr3: Boolean;
 begin
   lines := TStringList.Create;
   try
@@ -217,33 +273,23 @@ begin
     if not FileExists(src) then
       Exit;
     lines.LoadFromFile(src);
-    ucaseAzwei := False;
-    doppeltesLeerzeichen := False;
     cb3 := False;
     cb4 := False;
-    addr1 := False;
     addr2 := False;
     addr3 := False;
     for i := 0 to lines.Count - 1 do
     begin
-      if Pos('nameText := UmlautObercase(DataModule2.tblPersonenName.AsString)', lines[i]) > 0 then
-        ucaseAzwei := True;
-      if Pos('DataModule2.tblPersonenVornamen.AsString + '' '' + zusatzText + ''</B><HR>''', lines[i]) > 0 then
-        doppeltesLeerzeichen := True;
       if Pos('Form17.chkTexte.Checked', lines[i]) > 0 then
         cb3 := True;
       if Pos('Form17.chkTaufpaten.Checked', lines[i]) > 0 then
         cb4 := True;
-      if Pos('005F5A94', lines[i]) > 0 then addr1 := True;
       if Pos('005F60AF', lines[i]) > 0 then addr2 := True;
       if Pos('005F661E', lines[i]) > 0 then addr3 := True;
     end;
-    Check(ucaseAzwei, 'ucase wird auch ohne CheckBox9 aufgerufen');
-    Check(not doppeltesLeerzeichen, 'kein doppeltes Leerzeichen in der Namenszeile');
     Check(cb3, 'Kommentarzeilen sind an CheckBox3 (Text(e)) gebunden');
     Check(cb4, 'Taufpaten-Zeile ist an CheckBox4 gebunden');
-    Check(addr1 and addr2 and addr3,
-      'historische Adresskommentare 005F5A94/005F60AF/005F661E bleiben erhalten');
+    Check(addr2 and addr3,
+      'historische Adresskommentare 005F60AF/005F661E bleiben erhalten');
   finally
     lines.Free;
   end;

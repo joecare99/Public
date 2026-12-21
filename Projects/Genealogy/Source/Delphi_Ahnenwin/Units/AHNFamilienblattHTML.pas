@@ -15,6 +15,12 @@ type
   TFamilienblattAdoptivEltern = record
     Vater, Mutter: TFamilienblattAdoptivPerson;
   end;
+  TFamilienblattPersonKopf = record
+    Name, Vornamen, ID, Religion, Beruf, Hausname, Geburtsjahr, Sterbejahr: string;
+  end;
+  TFamilienblattKopfOptionen = record
+    ID, Religion, Beruf, Hausname, Datensatznummer: Boolean;
+  end;
 
 procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
@@ -22,10 +28,42 @@ procedure SchreibeFamilienblattElternEhe(var ADatei: TextFile;
   const ADaten: TFamilienblattEheDaten; AQuellen: Boolean);
 procedure SchreibeFamilienblattAdoption(var ADatei: TextFile;
   const ADaten: TFamilienblattAdoptivEltern);
+procedure SchreibeFamilienblattPersonKopf(var ADatei: TextFile; ANummer: Integer;
+  const ADaten: TFamilienblattPersonKopf; const AOptionen: TFamilienblattKopfOptionen);
 
 implementation
 
 uses SysUtils, AHNHelpers;
+
+procedure SchreibeFamilienblattPersonKopf(var ADatei: TextFile; ANummer: Integer;
+  const ADaten: TFamilienblattPersonKopf; const AOptionen: TFamilienblattKopfOptionen);
+var
+  Zusatz, Text: string;
+begin
+  Zusatz := '';
+  if AOptionen.ID and (ADaten.ID <> '') then
+    Zusatz := ' (ID: ' + ADaten.ID + ')';
+  if AOptionen.Religion and (Trim(ADaten.Religion) <> '') then
+    Zusatz := ', ' + ADaten.Religion + Zusatz;
+  if AOptionen.Beruf and (Trim(ADaten.Beruf) <> '') then
+    Zusatz := Zusatz + ', ' + ADaten.Beruf;
+  if AOptionen.Hausname and (Trim(ADaten.Hausname) <> '') then
+    Zusatz := Zusatz + ', ' + ADaten.Hausname;
+  if Trim(ADaten.Geburtsjahr) <> '' then
+  begin
+    Zusatz := Zusatz + ' (' + ADaten.Geburtsjahr + ' - ';
+    if Trim(ADaten.Sterbejahr) <> '' then
+      Zusatz := Zusatz + ADaten.Sterbejahr + ')'
+    else
+      Zusatz := Zusatz + ')';
+  end
+  else if Trim(ADaten.Sterbejahr) <> '' then
+    Zusatz := Zusatz + ' ( - ' + ADaten.Sterbejahr + ')';
+  Text := '<small><B>' + UmlautObercase(ADaten.Name) + ' ' + ADaten.Vornamen;
+  if AOptionen.Datensatznummer then
+    Text := Text + ' (DS ' + IntToStr(ANummer) + ')';
+  WriteLn(ADatei, Text + Zusatz + '</B><HR>');
+end;
 
 procedure SchreibeFamilienblattAdoption(var ADatei: TextFile;
   const ADaten: TFamilienblattAdoptivEltern);

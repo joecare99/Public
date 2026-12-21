@@ -6021,6 +6021,7 @@ var
   hatKindUeberschrift: Boolean;
   elternEhe: TFamilienblattEheDaten;
   adoptivEltern: TFamilienblattAdoptivEltern;
+  kopfOptionen: TFamilienblattKopfOptionen;
 begin
   { (005F53E4..005F9A19) Familienblatt als HTML-Datei erzeugen:
     die Startperson und ihre Verwandten werden in eine Textdatei
@@ -6068,55 +6069,13 @@ begin
     WriteLn(TextFile(gHtmlDatei), '<HTML>');                             //005F5691
     WriteLn(TextFile(gHtmlDatei), '<BODY>');                             //005F56B7
     WriteLn(TextFile(gHtmlDatei), '<B>Familienblatt</B><HR>');           //005F56D0
-    //005F56DF-005F579D: Namenszeile der Startperson mit
-    //optionalem Zusatz (Religion/Beruf) und ID.
-    nameText := '';                                     //[ebp-0C]
-    zusatzText := '';
-    if Form17.chkIDs.Checked and
-       (DataModule2.tblPersonenIDNR.AsString <> '') then   //005F576E
-      zusatzText := ' (ID: ' +
-        DataModule2.tblPersonenIDNR.AsString + ')';        //005F579D
-    if Form17.chkBekenntnis.Checked and
-       (Trim(DataModule2.tblPersonenReligion.AsString) <> '') then //005F56FE
-      zusatzText := ', ' + DataModule2.tblPersonenReligion.AsString + zusatzText; //005F573C
-    //005F57A0-005F579D: Beruf (550) und Hausname (5C8) optional
-    //an zusatzText haengen.
-    if Form17.chkBeruf.Checked and
-       (Trim(DataModule2.tblPersonenBeruf.AsString) <> '') then      //005F57B4
-      zusatzText := zusatzText + ', ' + DataModule2.tblPersonenBeruf.AsString; //005F57FA
-    if Form17.chkHofname.Checked and
-       (Trim(DataModule2.tblPersonenHausname.AsString) <> '') then   //005F5816
-      zusatzText := zusatzText + ', ' + DataModule2.tblPersonenHausname.AsString; //005F586E
-    //005F5873-005F59A3: Lebensdaten in Klammern hinter den Namen.
-    if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then      //005F589E
-    begin
-      zusatzText := zusatzText + ' (' + DataModule2.tblPersonenGebjahr.AsString + ' - ';
-      if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then
-        zusatzText := zusatzText + DataModule2.tblPersonenStjahr.AsString + ')'
-      else
-        zusatzText := zusatzText + ')';
-    end
-    else if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then
-      zusatzText := zusatzText + ' ( - ' + DataModule2.tblPersonenStjahr.AsString + ')';
-    //005F59A3-005F5AEF: Namenszeile; CheckBox9 (340) schaltet
-    //auf Grossbuchstaben und haengt ' (DS Nummer)' an.
-    if Form17.chkDatensatzNr.Checked then                            //005F59BA
-    begin
-      nameText := UmlautObercase(DataModule2.tblPersonenName.AsString);            //005F59E6
-      textPuffer := '<small><B>' + nameText + ' ' +
-        DataModule2.tblPersonenVornamen.AsString + ' (DS ' +
-        IntToStr(startNr) + ')' + zusatzText + '</B><HR>';         //005F5A4A (@LStrCatN 9)
-    end
-    else
-    begin
-      { 005F5A94: the original calls ucase in BOTH branches; without
-        CheckBox9 only the '(DS Nummer)' part is omitted. The old
-        reconstruction used the raw name and an extra blank. }
-      nameText := UmlautObercase(DataModule2.tblPersonenName.AsString);            //005F5A94
-      textPuffer := '<small><B>' + nameText + ' ' +
-        DataModule2.tblPersonenVornamen.AsString + zusatzText + '</B><HR>'; //005F5AD0 (@LStrCatN 6)
-    end;
-    WriteLn(TextFile(gHtmlDatei), textPuffer);
+    kopfOptionen.ID := Form17.chkIDs.Checked;
+    kopfOptionen.Religion := Form17.chkBekenntnis.Checked;
+    kopfOptionen.Beruf := Form17.chkBeruf.Checked;
+    kopfOptionen.Hausname := Form17.chkHofname.Checked;
+    kopfOptionen.Datensatznummer := Form17.chkDatensatzNr.Checked;
+    SchreibeFamilienblattPersonKopf(TextFile(gHtmlDatei), startNr,
+      DataModule2.LeseFamilienblattPersonKopf, kopfOptionen);
     //005F5AEF-005F5C19: Quelle (5FC) und Schreibweisen (5BC).
     if Form17.chkQuellen.Checked and
        (DataModule2.tblPersonenQuelle.AsString <> '') then

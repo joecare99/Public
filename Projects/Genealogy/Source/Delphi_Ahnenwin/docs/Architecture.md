@@ -188,6 +188,8 @@ gelesen und im HTML-Dienst ausgegeben; die historische Auswahl der ersten
 Ehezeile des Vaters bleibt erhalten.
 Adoptiveltern werden fuer das Familienblatt im Datenmodul gelesen und
 anschliessend durch den HTML-Dienst formatiert.
+Der Familienblatt-Personenkopf wird dort ebenfalls unabhaengig von Controls
+formatiert; die Optionen stammen weiterhin aus dem Berichtsdialog.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung
