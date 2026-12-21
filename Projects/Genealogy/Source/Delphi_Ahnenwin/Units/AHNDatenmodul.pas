@@ -822,6 +822,8 @@ type
       AVerwendeteOrte, AErgebnis: TStrings);
     procedure MerkeOrtsvorschlag(const AOrt: string);
     procedure RegistriereOrt(const AOrt: string);
+    procedure RegistriereDetailsEheorte(const AHeirat, AStandesamt,
+      AScheidung: string);
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
@@ -5724,6 +5726,27 @@ begin
       tblOrte.Post;
     end;
   end;
+end;
+
+procedure TDataModule2.RegistriereDetailsEheorte(const AHeirat, AStandesamt,
+  AScheidung: string);
+var
+  Orte: array[0..2] of string;
+  I: Integer;
+begin
+  Orte[0] := AHeirat;
+  Orte[1] := AStandesamt;
+  Orte[2] := AScheidung;
+  for I := 0 to 2 do
+    if Trim(Orte[I]) <> '' then
+      if not tblOrte.FindKey([Copy(Orte[I], 1, 10)]) then
+      begin
+        tblOrte.Append;
+        tblOrteOrt.AsString := Orte[I];
+        tblOrte.Post;
+      end;
+  for I := 0 to 2 do
+    MerkeOrtsvorschlag(Orte[I]);
 end;
 
 function TDataModule2.PositioniereOrtsdatei(const AOrt: string): Boolean;

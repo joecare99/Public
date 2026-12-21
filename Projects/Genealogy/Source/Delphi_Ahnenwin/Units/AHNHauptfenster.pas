@@ -7347,34 +7347,8 @@ begin
 
   if gIntWert110 = 1 then
   begin
-    { The places that are used are put into the list of the places, if they
-      are not in it yet. }
-    if Trim(DetailsFrame.cmbWert1.Text) <> '' then
-      if not DataModule2.tblOrte.FindKey([Copy(DetailsFrame.cmbWert1.Text, 1, 10)]) then
-      begin
-        DataModule2.tblOrte.Append;
-        DataModule2.tblOrteOrt.AsString := DetailsFrame.cmbWert1.Text;
-        DataModule2.tblOrte.Post;
-      end;
-
-    if Trim(DetailsFrame.cmbWert2.Text) <> '' then
-      if not DataModule2.tblOrte.FindKey([Copy(DetailsFrame.cmbWert2.Text, 1, 10)]) then
-      begin
-        DataModule2.tblOrte.Append;
-        DataModule2.tblOrteOrt.AsString := DetailsFrame.cmbWert2.Text;
-        DataModule2.tblOrte.Post;
-      end;
-
-    if Trim(DetailsFrame.cmbWert3.Text) <> '' then
-      if not DataModule2.tblOrte.FindKey([Copy(DetailsFrame.cmbWert3.Text, 1, 10)]) then
-      begin
-        DataModule2.tblOrte.Append;
-        DataModule2.tblOrteOrt.AsString := DetailsFrame.cmbWert3.Text;
-        DataModule2.tblOrte.Post;
-      end;
-    DataModule2.MerkeOrtsvorschlag(DetailsFrame.cmbWert1.Text);
-    DataModule2.MerkeOrtsvorschlag(DetailsFrame.cmbWert2.Text);
-    DataModule2.MerkeOrtsvorschlag(DetailsFrame.cmbWert3.Text);
+    DataModule2.RegistriereDetailsEheorte(DetailsFrame.cmbWert1.Text,
+      DetailsFrame.cmbWert2.Text, DetailsFrame.cmbWert3.Text);
 
     { A marriage without a number is not valid and is removed. }
     if DataModule2.tblEhen.RecordCount > 0 then

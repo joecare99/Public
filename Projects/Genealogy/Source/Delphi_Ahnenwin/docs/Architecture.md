@@ -76,6 +76,8 @@ Auch Grossschreibung und Tiny-Tafel-Soundex liegen in `AHNHelpers`;
 Listen und Berichtspfade verwenden die reinen Funktionen direkt.
 Die Aktualisierung der Namens-, Orts-, Berufs-, Hof- und Quellentabellen
 liegt im Datenmodul; das Hauptfenster aktualisiert die sichtbaren Listen.
+Auch die Registrierung der drei Eheorte beim Verlassen des Details-Tabs
+erfolgt im Datenmodul; die historische Suche mit zehn Zeichen bleibt erhalten.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
 und Fortschrittsanzeige bleiben im Hauptfenster.
 Das Datenmodul laedt die Kandidatendaten fuer die Adoptionsauswahl;

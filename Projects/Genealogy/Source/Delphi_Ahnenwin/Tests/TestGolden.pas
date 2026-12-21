@@ -36,6 +36,7 @@ type
     procedure TestSicherungsPersonenMitKommentar;
     procedure TestTaufortkorrektur;
     procedure TestNamenstageHTML;
+    procedure TestDetailsEheorteRegistrieren;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -285,6 +286,67 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestDetailsEheorteRegistrieren;
+const
+  Bestand = 'ZPTest0091';
+  NeuerOrt = 'ZPTest0092 Neu';
+  DritterOrt = 'ZPTest0093 Neu';
+var
+  WarOffen, BestandAngelegt, NeuAngelegt, DritterAngelegt: Boolean;
+  AlterIndex: string;
+  Marke: TBookmark;
+  Anzahl: Integer;
+begin
+  WarOffen := DataModule2.tblOrte.Active;
+  AlterIndex := DataModule2.tblOrte.IndexName;
+  Marke := nil;
+  BestandAngelegt := False;
+  NeuAngelegt := False;
+  DritterAngelegt := False;
+  try
+    DataModule2.tblOrte.Open;
+    if WarOffen and not DataModule2.tblOrte.IsEmpty then
+      Marke := DataModule2.tblOrte.GetBookmark;
+    DataModule2.tblOrte.IndexName := 'ort_';
+    Check(not DataModule2.tblOrte.FindKey([Bestand]));
+    Check(not DataModule2.tblOrte.FindKey([NeuerOrt]));
+    Check(not DataModule2.tblOrte.FindKey([DritterOrt]));
+    DataModule2.tblOrte.Append;
+    DataModule2.tblOrteOrt.AsString := Bestand;
+    DataModule2.tblOrte.Post;
+    BestandAngelegt := True;
+    Anzahl := DataModule2.tblOrte.RecordCount;
+    DataModule2.RegistriereDetailsEheorte(Bestand + ' Zusatz', NeuerOrt, '  ');
+    NeuAngelegt := True;
+    CheckEquals(Anzahl + 1, DataModule2.tblOrte.RecordCount);
+    Check(DataModule2.tblOrte.FindKey([NeuerOrt]));
+    Check(not DataModule2.tblOrte.FindKey([Bestand + ' Zusatz']),
+      'Die Suche verwendet die ersten zehn Zeichen');
+    DataModule2.RegistriereDetailsEheorte('', Bestand, DritterOrt);
+    DritterAngelegt := True;
+    CheckEquals(Anzahl + 2, DataModule2.tblOrte.RecordCount);
+    Check(DataModule2.tblOrte.FindKey([DritterOrt]));
+  finally
+    if DataModule2.tblOrte.State in [dsEdit, dsInsert] then
+      DataModule2.tblOrte.Cancel;
+    DataModule2.tblOrte.IndexName := 'ort_';
+    if DritterAngelegt and DataModule2.tblOrte.FindKey([DritterOrt]) then
+      DataModule2.tblOrte.Delete;
+    if NeuAngelegt and DataModule2.tblOrte.FindKey([NeuerOrt]) then
+      DataModule2.tblOrte.Delete;
+    if BestandAngelegt and DataModule2.tblOrte.FindKey([Bestand]) then
+      DataModule2.tblOrte.Delete;
+    DataModule2.tblOrte.IndexName := AlterIndex;
+    if Marke <> nil then
+    begin
+      if DataModule2.tblOrte.BookmarkValid(Marke) then
+        DataModule2.tblOrte.GotoBookmark(Marke);
+      DataModule2.tblOrte.FreeBookmark(Marke);
+    end;
+    if not WarOffen then DataModule2.tblOrte.Close;
+  end;
 end;
 
 procedure TGoldenTests.TestNamenstageHTML;
