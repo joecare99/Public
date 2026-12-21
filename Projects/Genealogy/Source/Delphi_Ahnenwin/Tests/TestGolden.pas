@@ -65,7 +65,8 @@ uses
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
   AHNGedcomExportVertrag, AHNEheDaten,
-  AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNPersonenlisteVertrag,
+  AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
+  AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings;
 
 type
@@ -2704,15 +2705,15 @@ begin
     Eintraege := TStringList.Create;
     Zeilen := TStringList.Create;
     try
-      DataModule2.BereiteRegisterVor(Eintraege, True);
+      BereiteRegisterVor(DataModule2, Eintraege, True);
       DataModule2.LeseRegisterVorschauZeilen(Zeilen);
       CheckEquals(0, Zeilen.Count);
       Eintraege.Add('Leer'#15);
       Eintraege.Add('Ohne Trenner');
-      DataModule2.BereiteRegisterVor(Eintraege, True);
+      BereiteRegisterVor(DataModule2, Eintraege, True);
       DataModule2.LeseRegisterVorschauZeilen(Zeilen);
       CheckEquals(0, Zeilen.Count);
-      DataModule2.BereiteRegisterVor(Eintraege, False);
+      BereiteRegisterVor(DataModule2, Eintraege, False);
       DataModule2.LeseRegisterVorschauZeilen(Zeilen);
       CheckEquals(1, Zeilen.Count);
       CheckEquals('Leer  ', Zeilen[0]);

@@ -83,7 +83,7 @@ uses
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNOFBLebenslinienVM, AHNAdressenExport,
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
   AHNGedcomExportModell, AHNGedcomExportVertrag,
-  AHNGedcomExportDienst, AHNOFBFilterDienst;
+  AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -1744,7 +1744,7 @@ begin
     gStrWert16 := IEVorfahrenVon;
   if gModus = 'Nach' then
     gStrWert16 := IENachfahrenVon;
-  DataModule2.BereiteRegisterVor(gStrWert162, True);
+  BereiteRegisterVor(DataModule2, gStrWert162, True);
   if gSortierteNamen = gStrWert162 then
     gSortierteNamen := nil;
   FreeAndNil(gStrWert162);
@@ -1764,7 +1764,7 @@ begin
     gStrWert16 := IEVorfahrenVon;
   if gModus = 'Nach' then
     gStrWert16 := IENachfahrenVon;
-  DataModule2.BereiteRegisterVor(gStrWert163, False);
+  BereiteRegisterVor(DataModule2, gStrWert163, False);
   if gSortierteKekZeilen = gStrWert163 then
     gSortierteKekZeilen := nil;
   FreeAndNil(gStrWert163);

@@ -982,7 +982,10 @@ type
     procedure PositioniereAdressenExport;
     procedure DurchlaufeAdressenExport(AEmpfaenger: TAdressenExportEmpfaenger;
       AFortschritt: TAdressenExportFortschritt);
-    procedure BereiteRegisterVor(AEintraege: TStrings; ANamensregister: Boolean);
+    procedure BeginneRegisteraufbau;
+    procedure HaengeRegisterZusatzAn(const ATrenner, AZusatz: AnsiString);
+    procedure FuegeRegistereintragHinzu(const AName, AZusatz: AnsiString);
+    procedure BeendeRegisteraufbau;
     procedure LeseRegisterVorschauZeilen(AZeilen: TStrings);
     procedure OeffneAltImportQuellen;
     procedure ErmittleAltImportOffset(var AOffset: Integer);
@@ -1200,7 +1203,7 @@ implementation
 uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
   AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNImportExportFormatStrings, AHNRegisterModell, AHNGedcomFamilienModell,
+  AHNImportExportFormatStrings, AHNGedcomFamilienModell,
   AHNOSBKopie;
 
 {$R ..\Forms\Datenmodul.DFM}
@@ -7134,39 +7137,36 @@ begin
   tblPersonen.First;
 end;
 
-procedure TDataModule2.BereiteRegisterVor(AEintraege: TStrings;
-  ANamensregister: Boolean);
-var
-  S, Alt, Name, Zusatz: AnsiString;
-  I: Integer;
-  Aktion: TRegisterAktion;
+procedure TDataModule2.BeginneRegisteraufbau;
 begin
   tblNummernZusaetze.Open;
   tblNummernZusaetze.Close;
   tblNummernZusaetze.EmptyTable;
   tblNummernZusaetze.Open;
   tblNummernZusaetze.IndexName := DSIndexRegister;
-  Alt := '';
   tblNummernZusaetze.Append;
-  for I := 0 to AEintraege.Count - 1 do
-  begin
-    S := AEintraege[I];
-    Aktion := RegisterEintrag(S, Alt, ANamensregister, Name, Zusatz);
-    case Aktion of
-      raAnhaengen:
-        tblNummernZusaetzeZus.AsString := tblNummernZusaetzeZus.AsString +
-          IERegisterZusatzTrenner + Zusatz;
-      raNeu:
-        begin
-          tblNummernZusaetze.Post;
-          tblNummernZusaetze.Append;
-          tblNummernZusaetzeNo.AsString := Name;
-          tblNummernZusaetzeZus.AsString := Zusatz;
-        end;
-    end;
-    if Aktion in [raNeu, raNurNameMerken] then
-      Alt := Name;
-  end;
+end;
+
+procedure TDataModule2.HaengeRegisterZusatzAn(const ATrenner,
+  AZusatz: AnsiString);
+begin
+  tblNummernZusaetzeZus.AsString := tblNummernZusaetzeZus.AsString +
+    ATrenner + AZusatz;
+end;
+
+procedure TDataModule2.FuegeRegistereintragHinzu(const AName,
+  AZusatz: AnsiString);
+begin
+  tblNummernZusaetze.Post;
+  tblNummernZusaetze.Append;
+  tblNummernZusaetzeNo.AsString := AName;
+  tblNummernZusaetzeZus.AsString := AZusatz;
+end;
+
+procedure TDataModule2.BeendeRegisteraufbau;
+var
+  S: AnsiString;
+begin
   tblNummernZusaetze.Post;
   tblNummernZusaetze.First;
   S := tblNummernZusaetzeNo.AsString;

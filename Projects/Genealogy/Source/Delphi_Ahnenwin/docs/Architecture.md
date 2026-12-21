@@ -19,6 +19,8 @@ Auch die OFB-Lebenslinien uebergeben Personendaten und Rueckrufe ueber
 Die OFB-Filterentscheidung liegt in `AHNOFBFilterDienst`; das Datenmodul
 stellt Personendaten und die positionierte Ehefolge bereit und erhaelt fuer
 seine Arbeitstabellenscans eine Filterfunktion.
+Der Registerdienst wertet Eingabezeilen und Trennzeichen aus; das Datenmodul
+stellt nur noch die Schreibschritte fuer die Registertabelle bereit.
 Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
 das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in
