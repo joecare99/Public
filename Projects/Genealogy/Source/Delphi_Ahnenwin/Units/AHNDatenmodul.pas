@@ -830,6 +830,7 @@ type
     procedure UebernehmeDetailsElternteil(AKind, AElternteil: Integer;
       ARolleLesen: TDetailsElternrolleLesen);
     procedure PositioniereNachDetails(ANummer: Integer);
+    function EntferneNamenlosenDetailsDatensatz: Boolean;
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
@@ -5822,6 +5823,17 @@ begin
   tblPersonen.Refresh;
   tblPersonen2.Refresh;
   tblPersonen6.Refresh;
+end;
+
+function TDataModule2.EntferneNamenlosenDetailsDatensatz: Boolean;
+begin
+  Result := False;
+  if Trim(tblPersonenName.AsString) = '' then
+    if Trim(tblPersonenVornamen.AsString) = '' then
+    begin
+      tblPersonen.Delete;
+      Result := True;
+    end;
 end;
 
 procedure TDataModule2.PositioniereNachDetails(ANummer: Integer);

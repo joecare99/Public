@@ -7343,16 +7343,13 @@ begin
   if DetailsFrame.PersonenEntwurfAktiv then
     Exit;
 
-  { A person without a name is not saved at all. }
-  if Trim(DataModule2.tblPersonenName.AsString) = '' then
-    if Trim(DataModule2.tblPersonenVornamen.AsString) = '' then
-    begin
-      DataModule2.tblPersonen.Delete;
-      gIntWert110 := 0;
-      gIntWert111 := 0;
-      speich1;
-      Exit;
-    end;
+  if DataModule2.EntferneNamenlosenDetailsDatensatz then
+  begin
+    gIntWert110 := 0;
+    gIntWert111 := 0;
+    speich1;
+    Exit;
+  end;
 
   if gIntWert110 = 1 then
   begin

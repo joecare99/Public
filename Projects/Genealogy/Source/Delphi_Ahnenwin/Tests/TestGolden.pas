@@ -1947,6 +1947,32 @@ begin
       DataModule2.tblPersonen7Mutter.AsInteger := Basis + 3;
       DataModule2.tblPersonen7.Post;
     end;
+    DataModule2.tblPersonen.IndexName := '';
+    Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+    try
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := Basis + 99;
+      DataModule2.tblPersonenName.AsString := 'Testname';
+      DataModule2.tblPersonen.Post;
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz);
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.Clear;
+      DataModule2.tblPersonenVornamen.AsString := 'Vorname';
+      DataModule2.tblPersonen.Post;
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz);
+      DataModule2.tblPersonen.Edit;
+      DataModule2.tblPersonenName.AsString := ' ';
+      DataModule2.tblPersonenVornamen.AsString := ' ';
+      DataModule2.tblPersonen.Post;
+      Check(DataModule2.EntferneNamenlosenDetailsDatensatz);
+      Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+    finally
+      if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
+        DataModule2.tblPersonen.Cancel;
+      if DataModule2.tblPersonen.FindKey([Basis + 99]) then
+        DataModule2.tblPersonen.Delete;
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
+    end;
     eltern2Offen := DataModule2.tblPersonen2.Active;
     eltern6Offen := DataModule2.tblPersonen6.Active;
     altRollenText := Form1.DetailsFrame.lblKindvon.Caption;
