@@ -2029,9 +2029,10 @@ end;
 
 procedure TForm3.gedausv;
 var
+  Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
   krg: Integer;
-  u, st1, st2, st3, st4, st5: AnsiString;
+  u, st1, st2, st3, st4: AnsiString;
   uLoc: AnsiString;         {C6: [ebp-18] Copy-Slot st1 / [ebp-978] Table38N-Extrakt}
   personNr, proz: Integer;
   uNr: Integer;
@@ -2112,15 +2113,9 @@ begin
         st3 := st3 + u + '*';
       end;
     end;
-    st5 := Trim(DataModule2.tblPersonenGebjahr.AsString);            {005B67D9..67F6 +55C}
-    if (st5 <> '') or (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then  {005B6817..6823 +560}
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
+    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      WriteLn(gObjReserve3, '1 BIRT');                         {005B6829}
-      if st5 <> '' then                                         {005B6861..686D}
-        WriteLn(gObjReserve3, '2 DATE ' +                      {005B6873..68FF CatN3}
-          GedcomDatum(DataModule2.tblPersonenGebtag.AsString,       {554 Tag}
-                       DataModule2.tblPersonenGebmonat.AsString,     {558 Monat}
-                       DataModule2.tblPersonenGebjahr.AsString));    {55C Jahr}
       if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then     {005B6922..6929}
       begin
         u := DataModule2.tblPersonenGebort.AsString;                 {005B693F..694E}
@@ -2155,15 +2150,9 @@ begin
         st3 := st3 + u + '*';                                   {005B6BF3..6C24 CatN3}
       end;
     end;
-    st5 := Trim(DataModule2.tblPersonenTaufjahr.AsString);           {005B6C39..6C54 +56C}
-    if (st5 <> '') or (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then   {005B6C75..6C81 +570}
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
+    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      WriteLn(gObjReserve3, '1 CHR');                          {005B6C87}
-      if st5 <> '' then                                         {005B6CB9..6CCB}
-        WriteLn(gObjReserve3, '2 DATE ' +                      {005B6CD1..6D5D CatN3}
-          GedcomDatum(DataModule2.tblPersonenTauftag.AsString,      {564 Tag}
-                       DataModule2.tblPersonenTaufmonat.AsString,    {568 Monat}
-                       DataModule2.tblPersonenTaufjahr.AsString));   {56C Jahr}
       if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then    {005B6D7B..6D87}
       begin
         u := DataModule2.tblPersonenTaufort.AsString;
@@ -2206,15 +2195,9 @@ begin
         WriteLn(gObjReserve3, '2 _GODP ' +                     {005B7136 CatN3}
           DataModule2.tblPersonenTaufpat.AsString);
     end;
-    st5 := Trim(DataModule2.tblPersonenStjahr.AsString);             {005B716A..7185 +584}
-    if (st5 <> '') or (Trim(DataModule2.tblPersonenStort.AsString) <> '') then    {005B71A6..71B2 +588}
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
+    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      WriteLn(gObjReserve3, '1 DEAT');                         {005B71B8}
-      if st5 <> '' then                                         {005B71EA..71FC}
-        WriteLn(gObjReserve3, '2 DATE ' +                      {005B7202..728D CatN3}
-          GedcomDatum(DataModule2.tblPersonenSttag.AsString,        {57C Tag}
-                       DataModule2.tblPersonenStmonat.AsString,      {580 Monat}
-                       DataModule2.tblPersonenStjahr.AsString));     {584 Jahr}
       if Trim(DataModule2.tblPersonenStort.AsString) <> '' then      {005B72AC..72B8}
       begin
         u := DataModule2.tblPersonenStort.AsString;
@@ -2257,15 +2240,9 @@ begin
         WriteLn(gObjReserve3, '2 CAUS ' +                      {005B7667 CatN3}
           DataModule2.tblPersonenTodesurs.AsString);
     end;
-    st5 := Trim(DataModule2.tblPersonenBegjahr.AsString);            {005B7699..76B6 +598}
-    if (st5 <> '') or (Trim(DataModule2.tblPersonenBegort.AsString) <> '') then    {005B76D7..76E3 +59C}
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
+    if SchreibeGedcomPersonEreigniskopf(gObjReserve3, Ereignis) then
     begin
-      WriteLn(gObjReserve3, '1 BURI');                         {005B76E9}
-      if st5 <> '' then                                         {005B771B..772D}
-        WriteLn(gObjReserve3, '2 DATE ' +                      {005B7733..77BD CatN3}
-          GedcomDatum(DataModule2.tblPersonenBegtag.AsString,       {590 Tag}
-                       DataModule2.tblPersonenBegmonat.AsString,     {594 Monat}
-                       DataModule2.tblPersonenBegjahr.AsString));    {598 Jahr}
       if Trim(DataModule2.tblPersonenBegort.AsString) <> '' then     {005B77DD..77E9}
       begin
         u := DataModule2.tblPersonenBegort.AsString;
@@ -2753,6 +2730,7 @@ end;
 
 procedure TForm3.gedaus;
 var
+  Ereignis: TGedcomPersonEreignis;
   Person: TGedcomExportPerson;
   f: TextFile;                  {005A7C5B [ebp-20C] Export-Textdatei (lokal, nicht gObjReserve3)}
   fname: AnsiString;            {005A7D73 [ebp-210] SaveDialog1.FileName}
@@ -2841,15 +2819,9 @@ begin
         [DataModule2.tblPersonenQuelle.AsString]) then
         WriteLn(f, '1 SOUR @S' +
           IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');    //005A962F..966A CatN3 (v150 = GetRecNo)
-    if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') or //005A9681..96AC ja->96DF
-       (Trim(DataModule2.tblPersonenGebort.AsString) <> '') then //005A96AE..96D9 jbe->9AD1
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
+    if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      WriteLn(f, '1 BIRT');                              //005A96DF
-      if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //005A96F5..9720 jbe->97AE
-        WriteLn(f, '2 DATE ' + GedcomDatum(             //005A9726..9797 CatN3
-          DataModule2.tblPersonenGebtag.AsString,              //   554 Tag
-          DataModule2.tblPersonenGebmonat.AsString,            //   558 Monat
-          DataModule2.tblPersonenGebjahr.AsString));           //   55C Jahr
       if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then //005A97AE..97D9 jbe->9A02
       begin
         DataModule2.tblOrte.FindKey(                      //005A97DF..9805 ohne Result-Test
@@ -2882,15 +2854,9 @@ begin
           WriteLn(f, '2 SOUR @S' +                         //005A9A7F..9ABA CatN3
             IntToStr(DataModule2.tblGedcomQuellenTitel.RecNo) + '@');    //   v150 = GetRecNo
     end;
-    if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') or //005A9AD1..9AFC ja->9B2F
-       (Trim(DataModule2.tblPersonenTaufort.AsString) <> '') then //005A9AFE..9B29 jbe->9F26
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
+    if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      WriteLn(f, '1 CHR');                                //005A9B2F
-      if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then //005A9B45..9B70 jbe->9BFE
-        WriteLn(f, '2 DATE ' + GedcomDatum(               //005A9B76..9BE7 CatN3
-          DataModule2.tblPersonenTauftag.AsString,              //   564 Tag
-          DataModule2.tblPersonenTaufmonat.AsString,            //   568 Monat
-          DataModule2.tblPersonenTaufjahr.AsString));           //   56C Jahr
       if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then //005A9BFE..9C29 jbe->9E52
       begin
         DataModule2.tblOrte.FindKey(                       //005A9C2F..9C55 ohne Result-Test
@@ -2932,15 +2898,9 @@ begin
         WriteLn(f, '2 _GODP ' +                            //005A9FB3..9FDC CatN3
           DataModule2.tblPersonenTaufpat.AsString);
     end;
-    if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') or  //005A9FF3..A01E ja->A051
-       (Trim(DataModule2.tblPersonenStort.AsString) <> '') then //005AA020..A04B jbe->A510
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
+    if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      WriteLn(f, '1 DEAT');                                //005AA051
-      if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005AA067..A092 jbe->A120
-        WriteLn(f, '2 DATE ' + GedcomDatum(               //005AA098..A109 CatN3
-          DataModule2.tblPersonenSttag.AsString,                //   57C Tag
-          DataModule2.tblPersonenStmonat.AsString,              //   580 Monat
-          DataModule2.tblPersonenStjahr.AsString));             //   584 Jahr
       if Trim(DataModule2.tblPersonenStort.AsString) <> '' then //005AA120..A14B jbe->A374
       begin
         DataModule2.tblOrte.FindKey(                       //005AA151..A177 ohne Result-Test
@@ -2980,15 +2940,9 @@ begin
           WriteLn(f, '2 CAUS ' +                            //005AA4D0..A50B Cat3
             DataModule2.tblPersonenTodesurs.AsString);
     end;                                                    // DEAT-Ende vor A510
-    if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') or  //005AA510..A53B ja->A56E
-       (Trim(DataModule2.tblPersonenBegort.AsString) <> '') then //005AA53D..A568 jbe->A891
+    Ereignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
+    if SchreibeGedcomPersonEreigniskopf(f, Ereignis) then
     begin
-      WriteLn(f, '1 BURI');                                 //005AA56E
-      if Trim(DataModule2.tblPersonenBegjahr.AsString) <> '' then //005AA584..A5AF jbe->A63D
-        WriteLn(f, '2 DATE ' + GedcomDatum(                //005AA5B5..A638 CatN3
-          DataModule2.tblPersonenBegtag.AsString,                //   590 Tag
-          DataModule2.tblPersonenBegmonat.AsString,              //   594 Monat
-          DataModule2.tblPersonenBegjahr.AsString));             //   598 Jahr
       if Trim(DataModule2.tblPersonenBegort.AsString) <> '' then //005AA63D..A668 jbe->A891
       begin
         DataModule2.tblOrte.FindKey(                        //005AA66E..A6A4 ohne Result-Test

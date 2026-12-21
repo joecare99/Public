@@ -45,10 +45,28 @@ procedure SchreibeGedcomVorfahrenFamilienkopf(var ADatei: TextFile;
   const AEintrag: AnsiString);
 procedure SchreibeGedcomPaarFamilienkopf(var ADatei: TextFile;
   const APaar: TGedcomExportPaar);
+function SchreibeGedcomPersonEreigniskopf(var ADatei: TextFile;
+  const AEreignis: TGedcomPersonEreignis): Boolean;
 
 implementation
 
 uses SysUtils, StrUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+function SchreibeGedcomPersonEreigniskopf(var ADatei: TextFile;
+  const AEreignis: TGedcomPersonEreignis): Boolean;
+begin
+  Result := (Trim(AEreignis.Jahr) <> '') or (Trim(AEreignis.Ort) <> '');
+  if not Result then Exit;
+  case AEreignis.Art of
+    gpeGeburt: WriteLn(ADatei, IEGedcomGeburt);
+    gpeTaufe: WriteLn(ADatei, IEGedcomTaufe);
+    gpeTod: WriteLn(ADatei, IEGedcomTod);
+    gpeBestattung: WriteLn(ADatei, IEGedcomBestattung);
+  end;
+  if Trim(AEreignis.Jahr) <> '' then
+    WriteLn(ADatei, IEGedcomEreignisDatum +
+      GedcomDatum(AEreignis.Tag, AEreignis.Monat, AEreignis.Jahr));
+end;
 
 constructor TGedcomFamilienverweisSchreiber.Create(var ADatei: TextFile);
 begin

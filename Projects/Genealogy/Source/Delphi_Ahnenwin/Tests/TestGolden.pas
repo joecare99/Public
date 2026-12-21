@@ -710,6 +710,7 @@ var
   VaterAngelegt, KindAngelegt, Vorfahre1Angelegt, Vorfahre2Angelegt: Boolean;
   PersonenMarke, KinderMarke, EhenMarke, VorfahrenMarke: TBookmark;
   ExportPerson: TGedcomExportPerson;
+  ExportEreignis: TGedcomPersonEreignis;
   Kommentar: TStringList;
   KommentarText: string;
 begin
@@ -760,6 +761,11 @@ begin
     DataModule2.tblPersonenGeschlecht.AsString := 'M';
     DataModule2.tblPersonenName.AsString := 'Muster';
     DataModule2.tblPersonenVornamen.AsString := 'Max';
+    DataModule2.tblPersonenGebjahr.AsString := '1900';
+    DataModule2.tblPersonenTaufjahr.AsString := '1901';
+    DataModule2.tblPersonenStjahr.AsString := '1980';
+    DataModule2.tblPersonenBegjahr.AsString := '1981';
+    DataModule2.tblPersonenGebort.AsString := 'Geburtsort';
     DataModule2.tblPersonenLebensort.AsString := 'Wohnort';
     DataModule2.tblPersonenAdr1.AsString := 'Weg 1';
     DataModule2.tblPersonenEma.AsString := 'test@example.invalid';
@@ -774,6 +780,15 @@ begin
     CheckEquals('Wohnort', string(ExportPerson.Lebensort));
     CheckEquals('Weg 1', string(ExportPerson.Adresse1));
     CheckEquals('test@example.invalid', string(ExportPerson.Email));
+    ExportEreignis := DataModule2.LeseGedcomPersonEreignis(gpeGeburt);
+    CheckEquals('1900', string(ExportEreignis.Jahr));
+    CheckEquals('Geburtsort', string(ExportEreignis.Ort));
+    ExportEreignis := DataModule2.LeseGedcomPersonEreignis(gpeTaufe);
+    CheckEquals('1901', string(ExportEreignis.Jahr));
+    ExportEreignis := DataModule2.LeseGedcomPersonEreignis(gpeTod);
+    CheckEquals('1980', string(ExportEreignis.Jahr));
+    ExportEreignis := DataModule2.LeseGedcomPersonEreignis(gpeBestattung);
+    CheckEquals('1981', string(ExportEreignis.Jahr));
     Check(DataModule2.HatGedcomPersonKommentar);
     Kommentar := TStringList.Create;
     try

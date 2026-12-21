@@ -117,6 +117,11 @@ const
   IEGedcomFamilieVater = '1 HUSB @I';
   IEGedcomFamilieMutter = '1 WIFE @I';
   IEGedcomFamilieKind = '1 CHIL @I';
+  IEGedcomGeburt = '1 BIRT';
+  IEGedcomTaufe = '1 CHR';
+  IEGedcomTod = '1 DEAT';
+  IEGedcomBestattung = '1 BURI';
+  IEGedcomEreignisDatum = '2 DATE ';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 

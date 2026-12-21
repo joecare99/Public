@@ -943,6 +943,8 @@ type
     function LeseGedcomExportPaar: TGedcomExportPaar;
     procedure DurchlaufeGedcomFamilienverweise(
       AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
+    function LeseGedcomPersonEreignis(
+      AArt: TGedcomPersonEreignisArt): TGedcomPersonEreignis;
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings; APerFeldname: Boolean);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
@@ -7216,6 +7218,42 @@ begin
   Result.Vater := tblPaareFv.AsString;
   Result.Mutter := tblPaareFm.AsString;
   Result.Kinder := tblPaareFk.AsString;
+end;
+
+function TDataModule2.LeseGedcomPersonEreignis(
+  AArt: TGedcomPersonEreignisArt): TGedcomPersonEreignis;
+begin
+  Result.Art := AArt;
+  case AArt of
+    gpeGeburt:
+      begin
+        Result.Tag := tblPersonenGebtag.AsString;
+        Result.Monat := tblPersonenGebmonat.AsString;
+        Result.Jahr := tblPersonenGebjahr.AsString;
+        Result.Ort := tblPersonenGebort.AsString;
+      end;
+    gpeTaufe:
+      begin
+        Result.Tag := tblPersonenTauftag.AsString;
+        Result.Monat := tblPersonenTaufmonat.AsString;
+        Result.Jahr := tblPersonenTaufjahr.AsString;
+        Result.Ort := tblPersonenTaufort.AsString;
+      end;
+    gpeTod:
+      begin
+        Result.Tag := tblPersonenSttag.AsString;
+        Result.Monat := tblPersonenStmonat.AsString;
+        Result.Jahr := tblPersonenStjahr.AsString;
+        Result.Ort := tblPersonenStort.AsString;
+      end;
+    gpeBestattung:
+      begin
+        Result.Tag := tblPersonenBegtag.AsString;
+        Result.Monat := tblPersonenBegmonat.AsString;
+        Result.Jahr := tblPersonenBegjahr.AsString;
+        Result.Ort := tblPersonenBegort.AsString;
+      end;
+  end;
 end;
 
 procedure TDataModule2.DurchlaufeGedcomFamilienverweise(

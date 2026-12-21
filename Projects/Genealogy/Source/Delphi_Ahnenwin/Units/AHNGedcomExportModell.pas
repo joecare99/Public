@@ -29,6 +29,12 @@ type
   TGedcomFamilienverweisEmpfaenger = procedure(AKind: Boolean;
     const ANummer: AnsiString) of object;
 
+  TGedcomPersonEreignisArt = (gpeGeburt, gpeTaufe, gpeTod, gpeBestattung);
+  TGedcomPersonEreignis = record
+    Art: TGedcomPersonEreignisArt;
+    Tag, Monat, Jahr, Ort: AnsiString;
+  end;
+
 function GedcomExportVornamen(const AVornamen: AnsiString;
   AVorfahren: Boolean): AnsiString;
 
