@@ -90,8 +90,9 @@ die Ergebniszeilen an die Ansicht.
 Die Geschwistersuche liest und positioniert ihre Tabellen im Datenmodul;
 das bestehende Geschwister-ViewModel bereitet die gemeldeten Rohzeilen auf.
 Die Plausibilitaetspruefung der Personen-Grund- und Lebensdaten verwendet
-neutrale Werte aus dem Datenmodul und Fachregeln im Model; weitere
-Beziehungs- und Ehepruefungen verbleiben vorerst im Hauptfenster.
+neutrale Werte aus dem Datenmodul und Fachregeln im Model. Dasselbe gilt
+fuer Selbstverweis und Geschlecht von Eltern; weitere Beziehungs- und
+Ehepruefungen verbleiben vorerst im Hauptfenster.
 Die .hej-Personen und Nachtabellen werden vom Datenmodul geschrieben; das
 Hauptfenster meldet den Fortschritt und liefert die umbrochenen Kommentarzeilen.
 Auch das Einlesen der .hej-Datensaetze und ihrer Nachtabellen liegt im

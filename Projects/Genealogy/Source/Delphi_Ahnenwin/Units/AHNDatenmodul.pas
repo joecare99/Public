@@ -913,6 +913,8 @@ type
     procedure StellePersonNachGeschwistersucheWieder(ANummer: Integer);
     function LesePlausibilitaetsGrunddaten: TPlausibilitaetsGrunddaten;
     function LesePlausibilitaetsLebensdaten: TPlausibilitaetsLebensdaten;
+    function LesePlausibilitaetsElternteil(AVater: Boolean):
+      TPlausibilitaetsElternteil;
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2202,6 +2204,23 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+function TDataModule2.LesePlausibilitaetsElternteil(AVater: Boolean):
+  TPlausibilitaetsElternteil;
+begin
+  if AVater then
+    Result.Verweis := tblPersonenVater.AsInteger
+  else
+    Result.Verweis := tblPersonenMutter.AsInteger;
+  Result.Nummer := 0;
+  Result.Geschlecht := '';
+  if Result.Verweis > 0 then
+  begin
+    tblPersonen7.FindKey([Result.Verweis]);
+    Result.Nummer := tblPersonen7Nummer.AsInteger;
+    Result.Geschlecht := tblPersonen7Geschlecht.AsString;
+  end;
 end;
 
 function TDataModule2.LesePlausibilitaetsLebensdaten: TPlausibilitaetsLebensdaten;

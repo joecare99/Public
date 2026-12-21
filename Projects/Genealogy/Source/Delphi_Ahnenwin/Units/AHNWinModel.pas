@@ -53,6 +53,10 @@ type
       Sterbeort, Bestattungsjahr, Bestattungsmonat, Bestattungstag,
       Bestattungsort: string;
   end;
+  TPlausibilitaetsElternteil = record
+    Verweis, Nummer: Integer;
+    Geschlecht: string;
+  end;
   TPlausibilitaetszeileEmpfaenger = function(ANummer: Integer;
     const AText: string): Integer of object;
   TPlausibilitaetsModel = class
@@ -62,6 +66,9 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
     class procedure PruefeLebensdaten(ANummer: Integer;
       const ADaten: TPlausibilitaetsLebensdaten; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class procedure PruefeElternteil(ANummer: Integer; AVater: Boolean;
+      const ADaten: TPlausibilitaetsElternteil; var AAnzahl: Integer;
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
@@ -298,6 +305,32 @@ begin
   if (Trim(ADaten.Rufname) <> '') and
      (Pos(Trim(ADaten.Rufname), ADaten.Vornamen) = 0) then
     AAnzahl := AZeile(ANummer, 'Rufname nicht in Vornamen enthalten');
+end;
+
+class procedure TPlausibilitaetsModel.PruefeElternteil(ANummer: Integer;
+  AVater: Boolean; const ADaten: TPlausibilitaetsElternteil;
+  var AAnzahl: Integer; AZeile: TPlausibilitaetszeileEmpfaenger);
+var
+  Bezeichnung, Geschlechtsbezeichnung, ErwartetesGeschlecht: string;
+begin
+  if ADaten.Verweis <= 0 then Exit;
+  if AVater then
+  begin
+    Bezeichnung := 'Vater';
+    Geschlechtsbezeichnung := 'des Vaters';
+    ErwartetesGeschlecht := 'M';
+  end
+  else
+  begin
+    Bezeichnung := 'Mutter';
+    Geschlechtsbezeichnung := 'der Mutter';
+    ErwartetesGeschlecht := 'W';
+  end;
+  if ADaten.Verweis = ANummer then
+    AAnzahl := AZeile(ADaten.Nummer, Bezeichnung + ' identisch mit Kind');
+  if UpperCase(ADaten.Geschlecht) <> ErwartetesGeschlecht then
+    AAnzahl := AZeile(ANummer, 'Geschlecht ' + Geschlechtsbezeichnung + ' [ = ' +
+      IntToStr(ADaten.Nummer) + '] fehlend oder falsch');
 end;
 
 class procedure TPlausibilitaetsModel.PruefeLebensdaten(ANummer: Integer;

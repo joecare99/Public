@@ -36,6 +36,7 @@ type
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestPlausibilitaetsGrunddaten;
     procedure TestPlausibilitaetsLebensdaten;
+    procedure TestPlausibilitaetsElternteil;
     procedure TestGeburtsMarkerGeburt;
     procedure TestGeburtsMarkerTaufe;
     procedure TestGeburtsMarkerLeer;
@@ -73,6 +74,42 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestPlausibilitaetsElternteil;
+var
+  Daten: TPlausibilitaetsElternteil;
+  Ergebnis: TPlausibilitaetsTest;
+  Anzahl: Integer;
+begin
+  Ergebnis := TPlausibilitaetsTest.Create;
+  try
+    Anzahl := 7;
+    Daten.Verweis := 0;
+    Daten.Nummer := 99;
+    Daten.Geschlecht := '';
+    TPlausibilitaetsModel.PruefeElternteil(42, True, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(7, Anzahl);
+    Daten.Verweis := 42;
+    Daten.Nummer := 42;
+    Daten.Geschlecht := 'w';
+    TPlausibilitaetsModel.PruefeElternteil(42, True, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals('42:Vater identisch mit Kind;' +
+      '42:Geschlecht des Vaters [ = 42] fehlend oder falsch;', Ergebnis.Meldungen);
+    Ergebnis.Meldungen := '';
+    Daten.Verweis := 51;
+    Daten.Nummer := 99;
+    Daten.Geschlecht := 'm';
+    TPlausibilitaetsModel.PruefeElternteil(42, False, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals('42:Geschlecht der Mutter [ = 99] fehlend oder falsch;',
+      Ergebnis.Meldungen);
+    Ergebnis.Meldungen := '';
+    Daten.Geschlecht := 'w';
+    TPlausibilitaetsModel.PruefeElternteil(42, False, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals('', Ergebnis.Meldungen);
+  finally
+    Ergebnis.Free;
+  end;
 end;
 
 procedure TAnzeigeViewModelTests.TestPlausibilitaetsLebensdaten;

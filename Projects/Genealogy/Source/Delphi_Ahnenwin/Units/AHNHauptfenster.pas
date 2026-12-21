@@ -6709,33 +6709,12 @@ begin
           TPlausibilitaetsModel.PruefeGrunddaten(curNr,
             DataModule2.LesePlausibilitaetsGrunddaten, errCnt,
             ZeigePlausibilitaetszeile);
-          //005D9E34-005D9F65: Vater-Nummer (538): FindKey in Table17
-          //(13C), Selbstverweis und Geschlecht des Vaters ('M').
-          if DataModule2.tblPersonenVater.AsInteger > 0 then
-          begin
-            DataModule2.tblPersonen7.FindKey([DataModule2.tblPersonenVater.AsInteger]); //005D9E82
-            if DataModule2.tblPersonenVater.AsInteger = curNr then               //005D9E9C
-              Plausibilitaetszeile(DataModule2.tblPersonen7Nummer.AsInteger,
-                'Vater identisch mit Kind', errCnt);                       //005D9EC9
-            if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) <> 'M' then //005D9F07
-              Plausibilitaetszeile(curNr,
-                'Geschlecht des Vaters [ = ' +
-                IntToStr(DataModule2.tblPersonen7Nummer.AsInteger) +
-                '] fehlend oder falsch', errCnt);                          //005D9F65 (@LStrCatN 3)
-          end;
-          //005D9F6A-005DA09B: Mutter-Nummer (53C) analog mit 'W'.
-          if DataModule2.tblPersonenMutter.AsInteger > 0 then
-          begin
-            DataModule2.tblPersonen7.FindKey([DataModule2.tblPersonenMutter.AsInteger]); //005D9FB8
-            if DataModule2.tblPersonenMutter.AsInteger = curNr then               //005D9FD2
-              Plausibilitaetszeile(DataModule2.tblPersonen7Nummer.AsInteger,
-                'Mutter identisch mit Kind', errCnt);                      //005D9FFF
-            if UpperCase(DataModule2.tblPersonen7Geschlecht.AsString) <> 'W' then //005DA03D
-              Plausibilitaetszeile(curNr,
-                'Geschlecht der Mutter [ = ' +
-                IntToStr(DataModule2.tblPersonen7Nummer.AsInteger) +
-                '] fehlend oder falsch', errCnt);                          //005DA09B
-          end;
+          TPlausibilitaetsModel.PruefeElternteil(curNr, True,
+            DataModule2.LesePlausibilitaetsElternteil(True), errCnt,
+            ZeigePlausibilitaetszeile);
+          TPlausibilitaetsModel.PruefeElternteil(curNr, False,
+            DataModule2.LesePlausibilitaetsElternteil(False), errCnt,
+            ZeigePlausibilitaetszeile);
           //005DA0A0-005DA21C: Ehepartner-Pruefung ueber Table5 (80).
           //Wenn Partner vorhanden sind, wird ucase(Geschlecht) der
           //Startperson mit dem des Partners verglichen - gleich =
