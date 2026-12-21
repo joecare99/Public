@@ -161,6 +161,8 @@ Der Hofnamenfilter sucht und setzt beide BDE-Filter im Datenmodul; das
 Hauptfenster verwaltet weiterhin Dialog, Cursorwiederherstellung und Anzeige.
 Die Partnersuche durchlaeuft Personen und Ehen im Datenmodul, verwendet
 Suchregeln im Modell und bereitet Trefferzeilen im Anzeige-ViewModel auf.
+Das Loeschen einer Person, ihrer Eheverweise und Elternbezuege sowie die
+Nummernreserve liegen im Datenmodul; die Bestaetigung bleibt im Formular.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

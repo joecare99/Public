@@ -4672,6 +4672,7 @@ procedure TForm1.schen1Click(Sender: TObject);
 var
   nummer: Integer;
   geschlecht: string[1];
+  Bezug: TPersonenBezug;
 begin
   { The person is given away: the record is deleted, the reference in the
     children is removed and the number of the person is written into the
@@ -4680,85 +4681,16 @@ begin
   aus1.Click;
   speich1;
 
-  nummer := DataModule2.tblPersonenNummer.AsInteger;
-  geschlecht := UpperCase(DataModule2.tblPersonenGeschlecht.AsString);
+  Bezug := DataModule2.LesePersonenbezug;
+  nummer := Bezug.Nummer;
+  geschlecht := UpperCase(Bezug.Geschlecht);
 
   if MessageDlg('Datensatz l' + #246 + 'schen ?', mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
-    { All the marriages of the person are removed. The link to the master
-      is removed for the time, so that the deletions do not change the
-      table of the persons. In Delphi 9 the property DataSource of a table
-      cannot be written; MasterSource is the link to the master. }
-    DataModule2.tblEhen.First;
-    while not DataModule2.tblEhen.Eof do
-      DataModule2.tblEhen.Delete;
-
-    DataModule2.tblEhen.MasterSource := nil;
-    DataModule2.tblEhen.IndexName := 'ep';
-    DataModule2.tblEhen.First;
-    if DataModule2.tblEhen.FindKey([nummer]) then
-      while DataModule2.tblEhenEpnum.AsInteger = DataModule2.tblPersonenNummer.AsInteger do
-      begin
-        DataModule2.tblEhen.Delete;
-      end;
-
-    DataModule2.tblEhen.IndexName := 'num';
-    DataModule2.tblEhen.MasterSource := DataModule2.dscPersonen;
-
-    { The reference of the person in the children is removed: as the father
-      or as the mother. }
-    if geschlecht = 'M' then
-    begin
-      DataModule2.tblPersonen.IndexName := 'vat';
-      DataModule2.tblPersonen.First;
-      if DataModule2.tblPersonen.FindKey([nummer]) then
-        while DataModule2.tblPersonenVater.AsInteger = nummer do
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenVater.AsInteger := 0;
-          if not DataModule2.tblPersonen.FindKey([nummer]) then
-            Break;
-          if DataModule2.tblPersonen.Eof then
-            Break;
-        end;
-    end
-    else if geschlecht = 'W' then
-    begin
-      DataModule2.tblPersonen.IndexName := 'mut';
-      DataModule2.tblPersonen.First;
-      if DataModule2.tblPersonen.FindKey([nummer]) then
-        while DataModule2.tblPersonenMutter.AsInteger = nummer do
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenMutter.AsInteger := 0;
-          if not DataModule2.tblPersonen.FindKey([nummer]) then
-            Break;
-          if DataModule2.tblPersonen.Eof then
-            Break;
-        end;
-    end;
-
-    DataModule2.tblPersonen.IndexName := '';
-
-    { The number of the person is kept in the table of the deleted persons. }
-    if not DataModule2.tblNummernReserve.FindKey([nummer]) then
-    begin
-      DataModule2.tblNummernReserve.Append;
-      DataModule2.tblNummernReserveNum.AsInteger := nummer;
-      DataModule2.tblNummernReserve.Post;
-    end;
-
-    DataModule2.tblPersonen.FindKey([nummer]);
-    DataModule2.tblPersonen.Delete;
+    DataModule2.LoeschePersonMitBeziehungen(nummer, geschlecht);
     anzeigen;
   end;
-
-  DataModule2.tblPersonen6.Open;
-  DataModule2.tblPersonen6.Refresh;
-  DataModule2.tblPersonen5.Open;
-  DataModule2.tblPersonen5.Refresh;
-  DataModule2.tblPersonen7.Open;
-  DataModule2.tblPersonen7.Refresh;
+  DataModule2.AktualisierePersonenNachLoeschung;
 end;
 
 procedure TForm1.DBNavigator1BeforeAction(Sender: TObject; Button: TNavigateBtn);

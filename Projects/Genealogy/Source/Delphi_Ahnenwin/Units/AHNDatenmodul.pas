@@ -858,6 +858,9 @@ type
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
       AEmpfaenger: TPartnersucheEmpfaenger);
     procedure SchliessePartnersucheAb(ANummer: Integer);
+    procedure LoeschePersonMitBeziehungen(ANummer: Integer;
+      const AGeschlecht: string);
+    procedure AktualisierePersonenNachLoeschung;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3757,6 +3760,67 @@ begin
   tblPersonen.IndexName := '';
   tblPersonen.First;
   tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.LoeschePersonMitBeziehungen(ANummer: Integer;
+  const AGeschlecht: string);
+begin
+  tblEhen.First;
+  while not tblEhen.Eof do tblEhen.Delete;
+  tblEhen.MasterSource := nil;
+  tblEhen.IndexName := 'ep';
+  tblEhen.First;
+  if tblEhen.FindKey([ANummer]) then
+    while not tblEhen.Eof and
+      (tblEhenEpnum.AsInteger = tblPersonenNummer.AsInteger) do
+      tblEhen.Delete;
+  tblEhen.IndexName := 'num';
+  tblEhen.MasterSource := dscPersonen;
+  if AGeschlecht = 'M' then
+  begin
+    tblPersonen.IndexName := 'vat';
+    tblPersonen.First;
+    if tblPersonen.FindKey([ANummer]) then
+      while tblPersonenVater.AsInteger = ANummer do
+      begin
+        tblPersonen.Edit;
+        tblPersonenVater.AsInteger := 0;
+        if not tblPersonen.FindKey([ANummer]) then Break;
+        if tblPersonen.Eof then Break;
+      end;
+  end
+  else if AGeschlecht = 'W' then
+  begin
+    tblPersonen.IndexName := 'mut';
+    tblPersonen.First;
+    if tblPersonen.FindKey([ANummer]) then
+      while tblPersonenMutter.AsInteger = ANummer do
+      begin
+        tblPersonen.Edit;
+        tblPersonenMutter.AsInteger := 0;
+        if not tblPersonen.FindKey([ANummer]) then Break;
+        if tblPersonen.Eof then Break;
+      end;
+  end;
+  tblPersonen.IndexName := '';
+  if not tblNummernReserve.FindKey([ANummer]) then
+  begin
+    tblNummernReserve.Append;
+    tblNummernReserveNum.AsInteger := ANummer;
+    tblNummernReserve.Post;
+  end;
+  tblPersonen.FindKey([ANummer]);
+  tblPersonen.Delete;
+end;
+
+procedure TDataModule2.AktualisierePersonenNachLoeschung;
+begin
+  tblPersonen6.Open;
+  tblPersonen6.Refresh;
+  tblPersonen5.Open;
+  tblPersonen5.Refresh;
+  tblPersonen7.Open;
+  tblPersonen7.Refresh;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

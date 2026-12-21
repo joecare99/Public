@@ -1320,7 +1320,7 @@ var
     altExcelFilter, altExcelHauptIndex, altNachnamenIndex, altOrteIndex,
     ortsname, namensTestKommentar, altQuellenIndex, altHausFilter6,
     altPartnerIndex6, altPartnerIndex7, altPartnerIndexEhe, altPartnerMasterFeld,
-    altPartnerFilter6, altPartnerFilter7: string;
+    altPartnerFilter6, altPartnerFilter7, altReserveIndex: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
@@ -1350,7 +1350,7 @@ var
     excelEhenOffen, excelPersonenOffen, excelOrteOffen, excelGefiltert,
     nachnamenOffen, ortsdateiOffen, nameEingefuegt, reserveOffen,
     hausGefiltert6, partner6Offen, partner7Offen, partnerEheOffen,
-    partner6Gefiltert, partner7Gefiltert: Boolean;
+    partner6Gefiltert, partner7Gefiltert, loeschTestFreigegeben: Boolean;
   listenfeld: TListenEingabefeld;
   listenfelder: array[TListenEingabefeld] of TField;
   taste: Char;
@@ -1692,6 +1692,74 @@ begin
       DataModule2.tblPersonen.IndexName := '';
       DataModule2.tblPersonen.FindKey([Basis + 1]);
       partnerProbe.Free;
+    end;
+    reserveOffen := DataModule2.tblNummernReserve.Active;
+    altReserveIndex := DataModule2.tblNummernReserve.IndexName;
+    loeschTestFreigegeben := False;
+    try
+      DataModule2.tblPersonen7.IndexName := '';
+      DataModule2.tblNummernReserve.Open;
+      DataModule2.tblNummernReserve.IndexName := '';
+      for i := 9 to 12 do
+      begin
+        Check(not DataModule2.tblPersonen7.FindKey([Basis + i]), 'Loesch-Testperson ist neu');
+        Check(not DataModule2.tblNummernReserve.FindKey([Basis + i]), 'Nummer nicht reserviert');
+      end;
+      loeschTestFreigegeben := True;
+      for i := 9 to 12 do
+      begin
+        DataModule2.tblPersonen7.Append;
+        DataModule2.tblPersonen7Nummer.AsInteger := Basis + i;
+        DataModule2.tblPersonen7Name.AsString := 'LoeschTest' + IntToStr(i);
+        if i = 9 then DataModule2.tblPersonen7Geschlecht.AsString := 'M';
+        if i = 11 then DataModule2.tblPersonen7Geschlecht.AsString := 'W';
+        if i = 10 then DataModule2.tblPersonen7Vater.AsInteger := Basis + 9;
+        if i = 12 then DataModule2.tblPersonen7Mutter.AsInteger := Basis + 11;
+        DataModule2.tblPersonen7.Post;
+      end;
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 9;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 8;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 9;
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblPersonen.Refresh;
+      DataModule2.tblPersonen.IndexName := '';
+      Check(DataModule2.tblPersonen.FindKey([Basis + 9]));
+      DataModule2.LoeschePersonMitBeziehungen(Basis + 9, 'M');
+      DataModule2.tblPersonen7.Refresh;
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + 9]), 'Person geloescht');
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 10]), 'Kind bleibt erhalten');
+      CheckEquals(0, DataModule2.tblPersonen7Vater.AsInteger, 'Vaterverweis entfernt');
+      DataModule2.tblEhen4.Refresh;
+      Check(not FindeTestverbindung(Basis + 9, Basis + 8), 'Ehe entfernt');
+      Check(not FindeTestverbindung(Basis + 8, Basis + 9), 'Rueckehe entfernt');
+      Check(DataModule2.tblNummernReserve.FindKey([Basis + 9]), 'Nummer reserviert');
+      Check(DataModule2.tblPersonen.FindKey([Basis + 11]));
+      DataModule2.LoeschePersonMitBeziehungen(Basis + 11, 'W');
+      DataModule2.AktualisierePersonenNachLoeschung;
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + 11]), 'Mutter geloescht');
+      Check(DataModule2.tblPersonen7.FindKey([Basis + 12]), 'Kind der Mutter bleibt erhalten');
+      CheckEquals(0, DataModule2.tblPersonen7Mutter.AsInteger, 'Mutterverweis entfernt');
+      Check(DataModule2.tblNummernReserve.FindKey([Basis + 11]), 'Mutter-Nummer reserviert');
+    finally
+      if loeschTestFreigegeben then
+      begin
+        DataModule2.tblPersonen7.IndexName := '';
+        for i := 9 to 12 do
+          if DataModule2.tblPersonen7.FindKey([Basis + i]) then DataModule2.tblPersonen7.Delete;
+        if FindeTestverbindung(Basis + 9, Basis + 8) then DataModule2.tblEhen4.Delete;
+        if FindeTestverbindung(Basis + 8, Basis + 9) then DataModule2.tblEhen4.Delete;
+        DataModule2.tblNummernReserve.IndexName := '';
+        if DataModule2.tblNummernReserve.FindKey([Basis + 9]) then DataModule2.tblNummernReserve.Delete;
+        if DataModule2.tblNummernReserve.FindKey([Basis + 11]) then DataModule2.tblNummernReserve.Delete;
+      end;
+      DataModule2.tblNummernReserve.IndexName := altReserveIndex;
+      if not reserveOffen then DataModule2.tblNummernReserve.Close;
+      DataModule2.tblPersonen.IndexName := '';
+      DataModule2.tblPersonen.FindKey([Basis + 1]);
     end;
     try
       DataModule2.EntferneBiologischeEltern(Basis + 999);
