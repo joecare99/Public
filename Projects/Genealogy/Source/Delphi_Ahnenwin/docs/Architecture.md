@@ -25,7 +25,8 @@ Die zentrale OFB-Ortsverzeichnis-Ueberschrift bewahrt die bisher im
 Ausgabefeld verwendete UTF-8-Bytefolge.
 Haeufige BDE-Indexnamen werden als technische Schemawerte in
 `AHNDatenSchema` gesammelt, statt im Exportformat oder mehrfach im
-Datenmodul zu stehen; ihre Gross- und Kleinschreibung bleibt unveraendert.
+Datenmodul zu stehen; alle nichtleeren direkten `IndexName`-Zuweisungen
+verwenden dort diese Werte. Ihre Gross- und Kleinschreibung bleibt unveraendert.
 
 ### Offene Datenmodul-Inventur
 

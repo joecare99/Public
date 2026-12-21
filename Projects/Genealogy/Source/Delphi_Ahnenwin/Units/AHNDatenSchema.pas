@@ -14,6 +14,22 @@ const
   DSIndexNameGeburt = 'namgeb';
   DSIndexRegister = 'namort';
   DSIndexQuelle = 'qu';
+  DSIndexBeruf = 'ber';
+  DSIndexEheNm = 'nm';
+  DSIndexAusgabeAlphabetisch = 'Valf';
+  DSIndexAlphabetListeName = 'namvg';
+  DSIndexAlphabetListeNameGross = 'Namvg';
+  DSIndexAlphabetListeDatensatz = 'ds';
+  DSIndexAdoptivvater = 'adopv';
+  DSIndexAdoptivmutter = 'adopm';
+  DSIndexEhepartner = 'ep';
+  DSIndexEheMh = 'mh';
+  DSIndexVato = 'vato';
+  DSIndexMuto = 'muto';
+  DSIndexNachname = 'nam_';
+  DSIndexPaarVater = 'v';
+  DSIndexPaarMutter = 'm';
+  DSIndexArbeitNa = 'na';
 
 implementation
 
