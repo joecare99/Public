@@ -909,7 +909,7 @@ procedure TForm1.DBLookupComboBox12MouseDown(Sender: TObject; Button: TMouseButt
   Shift: TShiftState; X, Y: Integer);
 var
   bezeichnung, quelle: string;
-  anzahl: Integer;
+  feld: TQuellenEingabefeld;
 begin
   { The right mouse button opens an input window in which a new source
     can be entered.  The source is added to the table of the sources if
@@ -920,11 +920,7 @@ begin
     number is therefore 0 if the source was already known. }
   bezeichnung := '';
   quelle := '';
-  anzahl := 0;
-  DataModule2.tblGedcomQuellenTitel.Open;
-  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
-  DataModule2.tblGedcomQuellenTitel.First;
-  DataModule2.tblEhen.Open;
+  DataModule2.BereiteDirekteQuelleneingabeVor(True);
 
   if Sender = DetailsFrame.cmbWert11 then
     bezeichnung := 'Neue Quelle (allgemein)'
@@ -948,62 +944,16 @@ begin
     if InputQuery(bezeichnung, 'Quelle: ', quelle) then
       if Trim(quelle) <> '' then
       begin
-        if not DataModule2.tblGedcomQuellenTitel.FindKey([quelle]) then
-        begin
-          Inc(anzahl);
-          DataModule2.tblGedcomQuellenTitel.Append;
-          DataModule2.tblGedcomQuellenTitelTitel.AsString := quelle;
-          DataModule2.tblGedcomQuellenTitel.Post;
-        end;
-
-        if Sender = DetailsFrame.cmbWert12 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenQuelleg.AsString := IntToStr(anzahl);
-          DataModule2.tblPersonen.Post;
-        end
-        else if Sender = DetailsFrame.cmbWert13 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenQuellet.AsString := IntToStr(anzahl);
-          DataModule2.tblPersonen.Post;
-        end
-        else if Sender = DetailsFrame.cmbWert14 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenQuelles.AsString := IntToStr(anzahl);
-          DataModule2.tblPersonen.Post;
-        end
-        else if Sender = DetailsFrame.cmbWert15 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenQuelleb.AsString := IntToStr(anzahl);
-          DataModule2.tblPersonen.Post;
-        end
-        else if Sender = DetailsFrame.cmbWert11 then
-        begin
-          DataModule2.tblPersonen.Edit;
-          DataModule2.tblPersonenQuelle.AsString := IntToStr(anzahl);
-          DataModule2.tblPersonen.Post;
-        end
-        else if Sender = EheFrame.cmbWert23 then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenHqu.AsString := IntToStr(anzahl);
-          DataModule2.tblEhen.Post;
-        end
-        else if Sender = EheFrame.cmbWert24 then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenSaqu.AsString := IntToStr(anzahl);
-          DataModule2.tblEhen.Post;
-        end
-        else if Sender = EheFrame.cmbWert25 then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenSchqu.AsString := IntToStr(anzahl);
-          DataModule2.tblEhen.Post;
-        end;
+        feld := qefKeines;
+        if Sender = DetailsFrame.cmbWert12 then feld := qefGeburt
+        else if Sender = DetailsFrame.cmbWert13 then feld := qefTaufe
+        else if Sender = DetailsFrame.cmbWert14 then feld := qefTod
+        else if Sender = DetailsFrame.cmbWert15 then feld := qefBestattung
+        else if Sender = DetailsFrame.cmbWert11 then feld := qefPerson
+        else if Sender = EheFrame.cmbWert23 then feld := qefHeirat
+        else if Sender = EheFrame.cmbWert24 then feld := qefStandesamt
+        else if Sender = EheFrame.cmbWert25 then feld := qefScheidung;
+        DataModule2.SpeichereDirekteQuelle(feld, quelle);
       end;
   end;
 end;
@@ -1664,7 +1614,7 @@ procedure TForm1.DBLookupComboBox19MouseDown(Sender: TObject; Button: TMouseButt
   Shift: TShiftState; X, Y: Integer);
 var
   bezeichnung, quelle: string;
-  anzahl: Integer;
+  feld: TQuellenEingabefeld;
 begin
   { The right mouse button opens an input window in which a new source of
     a marriage or of a divorce can be entered.  The source is added to
@@ -1672,10 +1622,7 @@ begin
     source is written into the field of the marriage. }
   bezeichnung := '';
   quelle := '';
-  anzahl := 0;
-  DataModule2.tblGedcomQuellenTitel.Open;
-  DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
-  DataModule2.tblGedcomQuellenTitel.First;
+  DataModule2.BereiteDirekteQuelleneingabeVor(False);
 
   if Sender = EheFrame.cmbWert23 then
     bezeichnung := 'Neue Quelle (Heirat (Kirche))'
@@ -1689,32 +1636,11 @@ begin
     if InputQuery(bezeichnung, 'Quelle: ', quelle) then
       if Trim(quelle) <> '' then
       begin
-        if not DataModule2.tblGedcomQuellenTitel.FindKey([quelle]) then
-        begin
-          Inc(anzahl);
-          DataModule2.tblGedcomQuellenTitel.Append;
-          DataModule2.tblGedcomQuellenTitelTitel.AsString := quelle;
-          DataModule2.tblGedcomQuellenTitel.Post;
-        end;
-
-        if Sender = EheFrame.cmbWert23 then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenHqu.AsString := IntToStr(anzahl);
-          DataModule2.tblEhen.Post;
-        end
-        else if Sender = EheFrame.cmbWert24 then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenSaqu.AsString := IntToStr(anzahl);
-          DataModule2.tblEhen.Post;
-        end
-        else if Sender = EheFrame.cmbWert25 then
-        begin
-          DataModule2.tblEhen.Edit;
-          DataModule2.tblEhenSchqu.AsString := IntToStr(anzahl);
-          DataModule2.tblEhen.Post;
-        end;
+        feld := qefKeines;
+        if Sender = EheFrame.cmbWert23 then feld := qefHeirat
+        else if Sender = EheFrame.cmbWert24 then feld := qefStandesamt
+        else if Sender = EheFrame.cmbWert25 then feld := qefScheidung;
+        DataModule2.SpeichereDirekteQuelle(feld, quelle);
       end;
   end;
 end;

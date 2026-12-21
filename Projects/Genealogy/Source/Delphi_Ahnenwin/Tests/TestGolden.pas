@@ -2474,11 +2474,33 @@ begin
         CheckEquals('Ehequelle', quellenfelder[quelle].AsString);
         Check(DataModule2.tblEhen.State = dsBrowse, 'Ehequelle ist gespeichert');
       end;
+      DataModule2.BereiteDirekteQuelleneingabeVor(True);
+      Check(not DataModule2.tblGedcomQuellenTitel.FindKey([' DirektQuelle930000']),
+        'Direktquelle ist neu');
+      DataModule2.SpeichereDirekteQuelle(qefPerson, ' DirektQuelle930000');
+      CheckEquals('1', quellenfelder[qefPerson].AsString,
+        'Neue Direktquelle zaehlt als eins');
+      Check(DataModule2.tblGedcomQuellenTitel.FindKey([' DirektQuelle930000']),
+        'Direktquelle wird unveraendert registriert');
+      vorher := DataModule2.tblGedcomQuellenTitel.RecordCount;
+      for quelle := qefPerson to qefScheidung do
+      begin
+        DataModule2.SpeichereDirekteQuelle(quelle, ' DirektQuelle930000');
+        CheckEquals('0', quellenfelder[quelle].AsString,
+          'Bekannte Direktquelle zaehlt als null');
+        Check(quellenfelder[quelle].DataSet.State = dsBrowse,
+          'Direktquelle ist gespeichert');
+      end;
+      CheckEquals(vorher, DataModule2.tblGedcomQuellenTitel.RecordCount,
+        'Direktquelle wird nicht doppelt angelegt');
+      DataModule2.BereiteDirekteQuelleneingabeVor(False);
     finally
       if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
         DataModule2.tblEhen.Cancel;
       DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
       if DataModule2.tblGedcomQuellenTitel.FindKey(['TestQuelle930000']) then
+        DataModule2.tblGedcomQuellenTitel.Delete;
+      if DataModule2.tblGedcomQuellenTitel.FindKey([' DirektQuelle930000']) then
         DataModule2.tblGedcomQuellenTitel.Delete;
     end;
     DataModule2.tblPersonen7.IndexName := '';

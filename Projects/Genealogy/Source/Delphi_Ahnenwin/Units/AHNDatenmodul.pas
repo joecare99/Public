@@ -822,6 +822,9 @@ type
     function PositioniereOrtsdatei(const AOrt: string): Boolean;
     procedure BereiteNamenseingabeVor;
     procedure SpeichereEingegebenenNachnamen(const AName: string);
+    procedure BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);
+    procedure SpeichereDirekteQuelle(AFeld: TQuellenEingabefeld;
+      const ATitel: string);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -4064,6 +4067,53 @@ procedure TDataModule2.BeginneQuellenEingabe;
 begin
   tblPersonen.Edit;
   tblEhen.Edit;
+end;
+
+procedure TDataModule2.BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);
+begin
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := 'tit';
+  tblGedcomQuellenTitel.First;
+  if AEhenOeffnen then tblEhen.Open;
+end;
+
+procedure TDataModule2.SpeichereDirekteQuelle(AFeld: TQuellenEingabefeld;
+  const ATitel: string);
+var
+  Anzahl: Integer;
+begin
+  Anzahl := 0;
+  if not tblGedcomQuellenTitel.FindKey([ATitel]) then
+  begin
+    Inc(Anzahl);
+    tblGedcomQuellenTitel.Append;
+    tblGedcomQuellenTitelTitel.AsString := ATitel;
+    tblGedcomQuellenTitel.Post;
+  end;
+  case AFeld of
+    qefPerson, qefGeburt, qefTaufe, qefTod, qefBestattung:
+      begin
+        tblPersonen.Edit;
+        case AFeld of
+          qefPerson: tblPersonenQuelle.AsString := IntToStr(Anzahl);
+          qefGeburt: tblPersonenQuelleg.AsString := IntToStr(Anzahl);
+          qefTaufe: tblPersonenQuellet.AsString := IntToStr(Anzahl);
+          qefTod: tblPersonenQuelles.AsString := IntToStr(Anzahl);
+          qefBestattung: tblPersonenQuelleb.AsString := IntToStr(Anzahl);
+        end;
+        tblPersonen.Post;
+      end;
+    qefHeirat, qefStandesamt, qefScheidung:
+      begin
+        tblEhen.Edit;
+        case AFeld of
+          qefHeirat: tblEhenHqu.AsString := IntToStr(Anzahl);
+          qefStandesamt: tblEhenSaqu.AsString := IntToStr(Anzahl);
+          qefScheidung: tblEhenSchqu.AsString := IntToStr(Anzahl);
+        end;
+        tblEhen.Post;
+      end;
+  end;
 end;
 
 function TDataModule2.BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
