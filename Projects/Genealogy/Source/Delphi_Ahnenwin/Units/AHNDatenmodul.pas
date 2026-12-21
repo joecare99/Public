@@ -895,6 +895,7 @@ type
       AWiederhergestellt: TPersonenWiederhergestellt): Integer;
     procedure BereiteListenaktualisierungVor;
     procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
+    procedure KorrigiereTauforte(AStart: TNotifyEvent);
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
       const AWert: string): Boolean;
@@ -4062,6 +4063,26 @@ begin
     qefScheidung: tblEhenSchqu.AsString := AWert;
   end;
   tblEhen.Post;
+end;
+
+procedure TDataModule2.KorrigiereTauforte(AStart: TNotifyEvent);
+begin
+  tblPersonen.Open;
+  tblPersonen.First;
+  if Assigned(AStart) then AStart(Self);
+  tblPersonen.DisableControls;
+  while not tblPersonen.Eof do
+  begin
+    if (Trim(tblPersonenTaufort.AsString) = 'Arzbach') or
+       (Trim(tblPersonenTaufort.AsString) = 'Wackersberg') then
+    begin
+      tblPersonen.Edit;
+      tblPersonenTaufort.AsString := 'T' + #$F6 + 'lz';
+      tblPersonen.Post;
+    end;
+    tblPersonen.Next;
+  end;
+  tblPersonen.EnableControls;
 end;
 
 procedure TDataModule2.LeereListenEingabefeld(AFeld: TListenEingabefeld);

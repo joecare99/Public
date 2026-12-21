@@ -59,6 +59,7 @@ type
     procedure ZeigeVerwandte(const APerson: TVerwandtenPerson);
     procedure ZeigeVerwandtschaftsliste(AMaennlich: Boolean);
     procedure BeginneSpitzVorfahrenFortschritt(Sender: TObject);
+    procedure BeginneTaufortkorrektur(Sender: TObject);
     procedure ZeigeSpitzVorfahrenFortschritt(AWert: Integer);
     function ZeigePlausibilitaetszeile(ANummer: Integer;
       const AText: string): Integer;
@@ -2878,26 +2879,14 @@ begin
 
 end;
 
+procedure TForm1.BeginneTaufortkorrektur(Sender: TObject);
+begin
+  Screen.Cursor := crHourGlass;
+end;
+
 procedure TForm1.GebDatumTaufdatum1Click(Sender: TObject);
 begin
-  //006180D8: Tauforte "Arzbach" bzw. "Wackersberg" in "Bad Toelz"
-  //umschreiben (Tisch der ganzen Datenbank).
-  DataModule2.tblPersonen.Open;
-  DataModule2.tblPersonen.First;
-  Screen.Cursor := crHourGlass;
-  DataModule2.tblPersonen.DisableControls;
-  while not DataModule2.tblPersonen.EOF do
-  begin
-    if (Trim(DataModule2.tblPersonenTaufort.AsString) = 'Arzbach') or
-       (Trim(DataModule2.tblPersonenTaufort.AsString) = 'Wackersberg') then
-    begin
-      DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenTaufort.AsString := 'T' + #$F6 + 'lz';
-      DataModule2.tblPersonen.Post;
-    end;
-    DataModule2.tblPersonen.Next;
-  end;
-  DataModule2.tblPersonen.EnableControls;
+  DataModule2.KorrigiereTauforte(BeginneTaufortkorrektur);
   Screen.Cursor := crDefault;
 end;
 

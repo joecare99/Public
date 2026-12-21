@@ -34,6 +34,7 @@ type
     procedure TestIDNummernAktualisieren;
     procedure TestSucheNichtverknuepfteBeziehungen;
     procedure TestSicherungsPersonenMitKommentar;
+    procedure TestTaufortkorrektur;
     procedure TestNamenstageHTML;
   end;
 
@@ -314,6 +315,76 @@ function TSicherungsKommentarTest.Kommentar: TStrings;
 begin
   Inc(Gelesen);
   Result := Zeilen;
+end;
+
+procedure TGoldenTests.TestTaufortkorrektur;
+const
+  Basis = 1890000300;
+  Orte: array[1..4] of string = (' Arzbach ', 'Wackersberg', 'arzbach', 'Anders');
+var
+  I, Hinzu, Alt: Integer;
+  Filter, Index: string;
+  Gefiltert: Boolean;
+  VorPost: TDataSetNotifyEvent;
+  Probe: TSpitzLaufProbe;
+begin
+  Probe := TSpitzLaufProbe.Create;
+  Hinzu := 0;
+  Alt := DataModule2.tblPersonenNummer.AsInteger;
+  Filter := DataModule2.tblPersonen.Filter;
+  Gefiltert := DataModule2.tblPersonen.Filtered;
+  Index := DataModule2.tblPersonen.IndexName;
+  try
+    DataModule2.tblPersonen7.Open;
+    DataModule2.tblPersonen7.IndexName := '';
+    for I := 1 to 4 do
+      Check(not DataModule2.tblPersonen7.FindKey([Basis + I]), 'Testnummer frei');
+    VorPost := DataModule2.tblPersonen7.BeforePost;
+    DataModule2.tblPersonen7.BeforePost := nil;
+    try
+      for I := 1 to 4 do
+      begin
+        DataModule2.tblPersonen7.Append;
+        DataModule2.tblPersonen7Nummer.AsInteger := Basis + I;
+        DataModule2.tblPersonen7Name.AsString := 'Tauforttest';
+        DataModule2.tblPersonen7Taufort.AsString := Orte[I];
+        DataModule2.tblPersonen7.Post;
+        Inc(Hinzu);
+      end;
+    finally
+      DataModule2.tblPersonen7.BeforePost := VorPost;
+    end;
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.Filter := 'Nummer >= ' + IntToStr(Basis + 1) +
+      ' AND Nummer <= ' + IntToStr(Basis + 4);
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.KorrigiereTauforte(Probe.Start);
+    CheckEquals(1, Probe.Gestartet);
+    Check(DataModule2.tblPersonen.Eof, 'Der Lauf endet nach dem letzten Satz');
+    for I := 1 to 4 do
+    begin
+      Check(DataModule2.tblPersonen.FindKey([Basis + I]));
+      if I <= 2 then
+        CheckEquals('T' + #$F6 + 'lz', DataModule2.tblPersonenTaufort.AsString)
+      else
+        CheckEquals(Orte[I], DataModule2.tblPersonenTaufort.AsString);
+    end;
+  finally
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.Filter := Filter;
+    DataModule2.tblPersonen.Filtered := Gefiltert;
+    DataModule2.tblPersonen7.IndexName := '';
+    for I := 1 to Hinzu do
+      if DataModule2.tblPersonen7.FindKey([Basis + I]) then
+        DataModule2.tblPersonen7.Delete;
+    DataModule2.tblPersonen.Refresh;
+    DataModule2.tblPersonen.IndexName := '';
+    DataModule2.tblPersonen.FindKey([Alt]);
+    DataModule2.tblPersonen.IndexName := Index;
+    Probe.Free;
+  end;
 end;
 
 procedure TGoldenTests.TestSicherungsPersonenMitKommentar;
