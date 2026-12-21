@@ -756,7 +756,7 @@ uses
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
   AHNPersonenlisteDruckKomposition,
   AHNFamilienblattDruckKomposition, AHNInterneBerichtOptionen,
-  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText, AHNExcelExport,
+  AHNSpitzbasisVertrag, AHNSpitzbasisDruckKomposition, AHNListenText, AHNExcelExport, AHNFamilienblattHTML,
   AHNGeschachtelteNachfahrenKomposition,
   AHNFokoBearbeiten, AHNTinyTafelParameter, AHNOFBParameter, AHNNamensliste, AHNQuellenliste, AHNBerufsliste, AHNHofnamenliste, AHNGlobaleSuche, AHNRevolutionskalender, AHNGregorianischerKalender, AHNListenParameter, AHNFamilienblattParameter, AHNFokoVergleichParameter, AHNOrtBearbeiten, AHNGedcomSchreiben,
     AHNFokoFeldauswahl, AHNFrameGrafik;
@@ -6059,82 +6059,6 @@ begin
   DataModule2.tblPersonen.FindKey([gespeichert]);
 end;
 
-{ Ehezeilen der Startperson aus Table5 (MRG.DB, MasterFields 'Nummer'),
-  005F7570..005F8313. Im Original stehen 'oo (S): ', 'TZ: ',
-  'oo (K) '/'oo ', 'o-o : ', 'TZ: ', 'o|o ' - die Quellen aus
-  Saqu/Hqu/Schqu (CheckBox2/304), Trauzeugen aus Satrauz/Trauz
-  (CheckBox6/314). Der aktuelle Table5-Satz muss positioniert sein. }
-procedure famblEheZeilen5;
-var
-  datum, quell, nameText: AnsiString;
-  verbind: AnsiString;
-begin
-  verbind := DataModule2.tblEhenVerbind.AsString;
-  //005F7B2C..005F7D2F: Trauung (S)
-  quell := '';
-  if Form17.chkQuellen.Checked and
-     (Trim(DataModule2.tblEhenSaqu.AsString) <> '') then
-    quell := ' [' + DataModule2.tblEhenSaqu.AsString + ']';
-  if (Trim(DataModule2.tblEhenSajahr.AsString) <> '') or
-     (Trim(DataModule2.tblEhenSaort.AsString) <> '') then
-  begin
-    datum := DataModule2.tblEhenSatag.AsString + '.' +
-      DataModule2.tblEhenSamonat.AsString + '.' +
-      DataModule2.tblEhenSajahr.AsString;
-    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
-    WriteLn(TextFile(gHtmlDatei), 'oo (S): ' + nameText + ' ' +
-      DataModule2.tblEhenSaort.AsString + quell + '<BR>');       //005F7BD5
-    if Form17.chkTrauzeugen.Checked and
-       (Trim(DataModule2.tblEhenSatrauz.AsString) <> '') then
-      WriteLn(TextFile(gHtmlDatei), 'TZ: ' +
-        DataModule2.tblEhenSatrauz.AsString + '<BR>');           //005F7CEC
-  end;
-  //005F7D39..005F8178: Eheschliessung (H) und Trauzeugen
-  quell := '';
-  if Form17.chkQuellen.Checked and
-     (Trim(DataModule2.tblEhenHqu.AsString) <> '') then
-    quell := ' [' + DataModule2.tblEhenHqu.AsString + ']';
-  if (Trim(DataModule2.tblEhenHjahr.AsString) <> '') or
-     (Trim(DataModule2.tblEhenHort.AsString) <> '') then
-  begin
-    datum := DataModule2.tblEhenHtag.AsString + '.' +
-      DataModule2.tblEhenHmonat.AsString + '.' +
-      DataModule2.tblEhenHjahr.AsString;
-    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
-    if Pos('Ehes', verbind) > 0 then
-    begin
-      if DataModule2.tblEhenHtag.AsString = 'HK' then
-        WriteLn(TextFile(gHtmlDatei), 'oo (K) ' + nameText + ' ' +
-          DataModule2.tblEhenHort.AsString + quell + '<BR>')     //005F7EA3
-      else
-        WriteLn(TextFile(gHtmlDatei), 'oo ' + nameText + ' ' +
-          DataModule2.tblEhenHort.AsString + quell + '<BR>');   //005F7F79
-    end
-    else if Pos('and', verbind) > 0 then
-      WriteLn(TextFile(gHtmlDatei), 'o-o ' + nameText + ' ' +
-        DataModule2.tblEhenHort.AsString + quell + '<BR>');     //005F8076
-    if Form17.chkTrauzeugen.Checked and
-       (Trim(DataModule2.tblEhenTrauz.AsString) <> '') then
-      WriteLn(TextFile(gHtmlDatei), 'TZ: ' +
-        DataModule2.tblEhenTrauz.AsString + '<BR>');            //005F812A
-  end;
-  //005F8177..005F8313: Scheidung/Trennung (Sch)
-  quell := '';
-  if Form17.chkQuellen.Checked and
-     (Trim(DataModule2.tblEhenSchqu.AsString) <> '') then
-    quell := ' [' + DataModule2.tblEhenSchqu.AsString + ']';
-  if (Trim(DataModule2.tblEhenSchjahr.AsString) <> '') or
-     (Trim(DataModule2.tblEhenSchort.AsString) <> '') then
-  begin
-    datum := DataModule2.tblEhenSchtag.AsString + '.' +
-      DataModule2.tblEhenSchmonat.AsString + '.' +
-      DataModule2.tblEhenSchjahr.AsString;
-    nameText := AHNHelpers.DatumNormalisiertUnit1(datum);
-    WriteLn(TextFile(gHtmlDatei), 'o|o ' + nameText + ' ' +
-      DataModule2.tblEhenSchort.AsString + quell + '<BR>');     //005F8242
-  end;
-end;
-
 procedure TForm1.FamblHTML;
 var
   startNr: Integer;                            //edi
@@ -6484,7 +6408,9 @@ begin
     begin
       gStrTextWert114 := gStrTextWert114 + IntToStr(DataModule2.tblEhenEpnum.AsInteger) + '*'; //005F7570
       WriteLn(TextFile(gHtmlDatei), '<hr>');             //005F75B7
-      famblEheZeilen5;                                   //005F7BD5 ff.
+      SchreibeFamilienblattEhe(TextFile(gHtmlDatei),
+        DataModule2.LeseFamilienblattEhe, Form17.chkQuellen.Checked,
+        Form17.chkTrauzeugen.Checked);
       //005F8313/005F8361: Ehepartner mit leerem Praefix
       DataModule2.tblPersonen6.First;
       if DataModule2.tblPersonen6.FindKey([DataModule2.tblEhenEpnum.AsInteger]) then

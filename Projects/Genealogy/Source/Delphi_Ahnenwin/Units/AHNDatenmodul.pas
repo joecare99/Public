@@ -15,7 +15,8 @@ interface
 uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
-  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML;
+  AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
+  AHNFamilienblattHTML;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -858,6 +859,7 @@ type
     function LeseKindPartnerNamen(ANummer: Integer;
       out AName, AVorname: string): Boolean;
     procedure LeseAktuellenPersonennamen(out AName, AVorname: string);
+    function LeseFamilienblattEhe: TFamilienblattEheDaten;
     procedure SetzeHausnamenfilter(const AName: string);
     procedure BereitePartnersucheVor;
     procedure DurchlaufePartnersuche(const AName, AVorname: string;
@@ -3732,6 +3734,28 @@ procedure TDataModule2.LeseAktuellenPersonennamen(out AName, AVorname: string);
 begin
   AName := tblPersonenName.AsString;
   AVorname := tblPersonenVornamen.AsString;
+end;
+
+function TDataModule2.LeseFamilienblattEhe: TFamilienblattEheDaten;
+begin
+  Result.Verbindung := tblEhenVerbind.AsString;
+  Result.HTag := tblEhenHtag.AsString;
+  Result.HMonat := tblEhenHmonat.AsString;
+  Result.HJahr := tblEhenHjahr.AsString;
+  Result.HOrt := tblEhenHort.AsString;
+  Result.HTrauzeugen := tblEhenTrauz.AsString;
+  Result.HQuelle := tblEhenHqu.AsString;
+  Result.SaTag := tblEhenSatag.AsString;
+  Result.SaMonat := tblEhenSamonat.AsString;
+  Result.SaJahr := tblEhenSajahr.AsString;
+  Result.SaOrt := tblEhenSaort.AsString;
+  Result.SaTrauzeugen := tblEhenSatrauz.AsString;
+  Result.SaQuelle := tblEhenSaqu.AsString;
+  Result.SchTag := tblEhenSchtag.AsString;
+  Result.SchMonat := tblEhenSchmonat.AsString;
+  Result.SchJahr := tblEhenSchjahr.AsString;
+  Result.SchOrt := tblEhenSchort.AsString;
+  Result.SchQuelle := tblEhenSchqu.AsString;
 end;
 
 procedure TDataModule2.SetzeHausnamenfilter(const AName: string);

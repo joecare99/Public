@@ -14,15 +14,78 @@ unit TestFamilienblatt;
 interface
 
 uses
-  TestFramework, Classes, SysUtils;
+  TestFramework, Classes, SysUtils, Windows, AHNFamilienblattHTML;
 
 type
   TFamilienblattTests = class(TTestCase)
   published
     procedure TestFamilienblattHtmlOriginaltreue;
+    procedure TestEheHtmlZeilen;
   end;
 
 implementation
+
+procedure TFamilienblattTests.TestEheHtmlZeilen;
+var
+  Verzeichnis, Dateiname: array[0..MAX_PATH] of Char;
+  Datei: TextFile;
+  Zeilen: TStringList;
+  Daten: TFamilienblattEheDaten;
+begin
+  Check(GetTempPath(SizeOf(Verzeichnis), Verzeichnis) > 0);
+  Check(GetTempFileName(Verzeichnis, 'ahn', 0, Dateiname) <> 0);
+  Zeilen := TStringList.Create;
+  try
+    Daten.Verbindung := 'Ehes';
+    Daten.SaTag := '1'; Daten.SaMonat := '2'; Daten.SaJahr := '1901';
+    Daten.SaOrt := 'A'; Daten.SaQuelle := 'Q1'; Daten.SaTrauzeugen := 'T1';
+    Daten.HTag := '3'; Daten.HMonat := '4'; Daten.HJahr := '1902';
+    Daten.HOrt := 'B'; Daten.HQuelle := 'Q2'; Daten.HTrauzeugen := 'T2';
+    Daten.SchTag := '5'; Daten.SchMonat := '6'; Daten.SchJahr := '1903';
+    Daten.SchOrt := 'C'; Daten.SchQuelle := 'Q3';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattEhe(Datei, Daten, True, True);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(5, Zeilen.Count);
+    CheckEquals('oo (S): 1.2.1901 A [Q1]<BR>', Zeilen[0]);
+    CheckEquals('TZ: T1<BR>', Zeilen[1]);
+    CheckEquals('oo 3.4.1902 B [Q2]<BR>', Zeilen[2]);
+    CheckEquals('TZ: T2<BR>', Zeilen[3]);
+    CheckEquals('o|o 5.6.1903 C [Q3]<BR>', Zeilen[4]);
+    Daten.HTag := 'HK';
+    Daten.HMonat := '';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattEhe(Datei, Daten, False, False);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals(3, Zeilen.Count);
+    CheckEquals('oo (K) HK .1902 B<BR>', Zeilen[1]);
+    Daten.Verbindung := 'andere';
+    Daten.HTag := '3';
+    Daten.HMonat := '4';
+    AssignFile(Datei, Dateiname);
+    Rewrite(Datei);
+    try
+      SchreibeFamilienblattEhe(Datei, Daten, False, False);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Dateiname);
+    CheckEquals('o-o 3.4.1902 B<BR>', Zeilen[1]);
+  finally
+    Zeilen.Free;
+    Windows.DeleteFile(Dateiname);
+  end;
+end;
 
 procedure TFamilienblattTests.TestFamilienblattHtmlOriginaltreue;
 var

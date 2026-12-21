@@ -53,7 +53,7 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
-  AHNExcelExport;
+  AHNExcelExport, AHNFamilienblattHTML;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -1362,6 +1362,8 @@ var
   ortsfeld: TOrtsEingabefeld;
   ortsfelder: array[oefGeburt..oefAdresse] of TField;
   vorfahrenEhe: TVorfahrenEheDaten;
+  familienblattEhe: TFamilienblattEheDaten;
+  familienblattQuellen: TEheQuellen;
   eheText, eheNummer, eheDatum: string;
   sortierteEhen: TStringList;
 
@@ -1724,6 +1726,13 @@ begin
     end;
     DataModule2.tblEhen.First;
     Check(not DataModule2.tblEhen.Eof, 'Ehe fuer Speichertest');
+    Check(DataModule2.PositioniereEheFuerPartner(Basis + 6, familienblattQuellen),
+      'Familienblatt-Ehe gefunden');
+    familienblattEhe := DataModule2.LeseFamilienblattEhe;
+    CheckEquals('Ehes', familienblattEhe.Verbindung);
+    CheckEquals('1910', familienblattEhe.HJahr);
+    CheckEquals('Testzeuge', familienblattEhe.HTrauzeugen);
+    CheckEquals('Ehequelle', familienblattEhe.HQuelle);
     altEndeID := DataModule2.tblPersonenIDNR.AsString;
     altEndeTrauzeuge := DataModule2.tblEhenTrauz.AsString;
     altEndeKommentar := DataModule2.tblPersonenKommentar.AsString;

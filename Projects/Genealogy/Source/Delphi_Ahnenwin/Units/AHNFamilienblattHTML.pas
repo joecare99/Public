@@ -1,0 +1,65 @@
+unit AHNFamilienblattHTML;
+
+interface
+
+type
+  TFamilienblattEheDaten = record
+    Verbindung, HTag, HMonat, HJahr, HOrt, HTrauzeugen, HQuelle: string;
+    SaTag, SaMonat, SaJahr, SaOrt, SaTrauzeugen, SaQuelle: string;
+    SchTag, SchMonat, SchJahr, SchOrt, SchQuelle: string;
+  end;
+
+procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
+  const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
+
+implementation
+
+uses SysUtils, AHNHelpers;
+
+procedure SchreibeFamilienblattEhe(var ADatei: TextFile;
+  const ADaten: TFamilienblattEheDaten; AQuellen, ATrauzeugen: Boolean);
+var
+  Datum, Quelle, Text: AnsiString;
+begin
+  Quelle := '';
+  if AQuellen and (Trim(ADaten.SaQuelle) <> '') then
+    Quelle := ' [' + ADaten.SaQuelle + ']';
+  if (Trim(ADaten.SaJahr) <> '') or (Trim(ADaten.SaOrt) <> '') then
+  begin
+    Datum := ADaten.SaTag + '.' + ADaten.SaMonat + '.' + ADaten.SaJahr;
+    Text := DatumNormalisiertUnit1(Datum);
+    WriteLn(ADatei, 'oo (S): ' + Text + ' ' + ADaten.SaOrt + Quelle + '<BR>');
+    if ATrauzeugen and (Trim(ADaten.SaTrauzeugen) <> '') then
+      WriteLn(ADatei, 'TZ: ' + ADaten.SaTrauzeugen + '<BR>');
+  end;
+  Quelle := '';
+  if AQuellen and (Trim(ADaten.HQuelle) <> '') then
+    Quelle := ' [' + ADaten.HQuelle + ']';
+  if (Trim(ADaten.HJahr) <> '') or (Trim(ADaten.HOrt) <> '') then
+  begin
+    Datum := ADaten.HTag + '.' + ADaten.HMonat + '.' + ADaten.HJahr;
+    Text := DatumNormalisiertUnit1(Datum);
+    if Pos('Ehes', ADaten.Verbindung) > 0 then
+    begin
+      if ADaten.HTag = 'HK' then
+        WriteLn(ADatei, 'oo (K) ' + Text + ' ' + ADaten.HOrt + Quelle + '<BR>')
+      else
+        WriteLn(ADatei, 'oo ' + Text + ' ' + ADaten.HOrt + Quelle + '<BR>');
+    end
+    else if Pos('and', ADaten.Verbindung) > 0 then
+      WriteLn(ADatei, 'o-o ' + Text + ' ' + ADaten.HOrt + Quelle + '<BR>');
+    if ATrauzeugen and (Trim(ADaten.HTrauzeugen) <> '') then
+      WriteLn(ADatei, 'TZ: ' + ADaten.HTrauzeugen + '<BR>');
+  end;
+  Quelle := '';
+  if AQuellen and (Trim(ADaten.SchQuelle) <> '') then
+    Quelle := ' [' + ADaten.SchQuelle + ']';
+  if (Trim(ADaten.SchJahr) <> '') or (Trim(ADaten.SchOrt) <> '') then
+  begin
+    Datum := ADaten.SchTag + '.' + ADaten.SchMonat + '.' + ADaten.SchJahr;
+    Text := DatumNormalisiertUnit1(Datum);
+    WriteLn(ADatei, 'o|o ' + Text + ' ' + ADaten.SchOrt + Quelle + '<BR>');
+  end;
+end;
+
+end.
