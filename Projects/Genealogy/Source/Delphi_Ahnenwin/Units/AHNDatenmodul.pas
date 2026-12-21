@@ -915,6 +915,7 @@ type
     function LesePlausibilitaetsLebensdaten: TPlausibilitaetsLebensdaten;
     function LesePlausibilitaetsElternteil(AVater: Boolean):
       TPlausibilitaetsElternteil;
+    function LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
     function LesePersonenbezug: TPersonenBezug;
     procedure SchreibeSicherungsNachtabellen(var ADatei: TextFile;
       var ALaufnummer: Integer; AFortschritt: TListenFortschritt);
@@ -2204,6 +2205,20 @@ begin
   Result.Bestattungsort := tblPersonenBegort.AsString;
   Result.Geschlecht := tblPersonenGeschlecht.AsString;
   Result.Rufname := tblPersonenRufname.AsString;
+end;
+
+function TDataModule2.LesePlausibilitaetsEhe: TPlausibilitaetsEhe;
+begin
+  Result.Geburtsjahr := tblPersonenGebjahr.AsString;
+  Result.Taufjahr := tblPersonenTaufjahr.AsString;
+  Result.Sterbejahr := tblPersonenStjahr.AsString;
+  Result.Bestattungsjahr := tblPersonenBegjahr.AsString;
+  Result.Heiratsort := tblEhen2Hort.AsString;
+  Result.Standesamtsort := tblEhen2Saort.AsString;
+  Result.Scheidungsort := tblEhen2Schort.AsString;
+  Result.Heiratsjahr := tblEhen2Hjahr.AsString;
+  Result.Standesamtsjahr := tblEhen2Sajahr.AsString;
+  Result.Scheidungsjahr := tblEhen2Schjahr.AsString;
 end;
 
 function TDataModule2.LesePlausibilitaetsElternteil(AVater: Boolean):

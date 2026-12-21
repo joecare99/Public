@@ -6929,96 +6929,9 @@ begin
             while (not DataModule2.tblEhen2.Eof) and
                   (DataModule2.tblEhen2Nummer.AsInteger = curNr) do
             begin
-              //005DB62E-005DB725: Kommas in den Heiratsorten.
-              if Pos(',', DataModule2.tblEhen2Hort.AsString) > 0 then
-                Plausibilitaetszeile(nr2, ', in k.Heiratsort', errCnt); //005DB66D
-              if Pos(',', DataModule2.tblEhen2Saort.AsString) > 0 then
-                Plausibilitaetszeile(nr2, ', in s.Heiratsort', errCnt); //005DB6C9
-              if Pos(',', DataModule2.tblEhen2Schort.AsString) > 0 then
-                Plausibilitaetszeile(nr2, ', in Scheidungsort', errCnt); //005DB725
-              //005DB72A-005DBAC6: Geburtsjahr (55C) gegen die drei
-              //Heiratsjahre (3C4/3D8/3F0). Meldung, wenn
-              //Heiratsjahr - Geburtsjahr <= 11 ($0B), also sehr jung
-              //geheiratet wurde.
-              if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) <= 11) then //005DB7DF
-                Plausibilitaetszeile(nr2,
-                  'Geburts-/k.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DB80C
-              if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) <= 11) then //005DB8C6
-                Plausibilitaetszeile(nr2,
-                  'Geburts-/st.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DB8F3
-              if (Trim(DataModule2.tblPersonenGebjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblPersonenGebjahr.AsString)) <= 11) then //005DB9AD
-                Plausibilitaetszeile(nr2,
-                  'Geburts-/Scheidungs-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DB9DA
-              //005DB9DF-005DBC8F: Taufjahr (56C) gegen dieselben
-              //drei Heiratsjahre, identische 11-Jahres-Schwelle.
-              if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblPersonenTaufjahr.AsString)) <= 11) then //005DBA91
-                Plausibilitaetszeile(nr2,
-                  'Tauf-/k.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBAC1
-              if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblPersonenTaufjahr.AsString)) <= 11) then //005DBB78
-                Plausibilitaetszeile(nr2,
-                  'Tauf-/st.Heirats-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBBA8
-              if (Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblPersonenTaufjahr.AsString)) <= 11) then //005DBC5F
-                Plausibilitaetszeile(nr2,
-                  'Tauf-/Scheidungs-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBC8F
-              //005DBCA1-005DBF3B: Heiratsjahre gegen Sterbejahr
-              //(584). jns (005DBD46 u.a.) ueberspringt, d.h. Meldung
-              //bei Sterbejahr < Heiratsjahr (Heirat nach dem Tod).
-              if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) < 0) then //005DBD46
-                Plausibilitaetszeile(nr2,
-                  'k.Heirats-/Sterbe-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBD73
-              if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) < 0) then //005DBE28
-                Plausibilitaetszeile(nr2,
-                  'st.Heirats-/Sterbe-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBE57
-              if (Trim(DataModule2.tblPersonenStjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblPersonenStjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) < 0) then //005DBF0C
-                Plausibilitaetszeile(nr2,
-                  'Scheidungs-/Sterbe-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DBF3B
-              //005DBF4D-005DC1E7: Heiratsjahre gegen Bestattungsjahr
-              //(598), derselbe Vergleich wie bei Sterbejahr.
-              if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Hjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblPersonenBegjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblEhen2Hjahr.AsString)) < 0) then //005DBFF0
-                Plausibilitaetszeile(nr2,
-                  'k.Heirats-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DC01F
-              if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Sajahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblPersonenBegjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblEhen2Sajahr.AsString)) < 0) then //005DC0D4
-                Plausibilitaetszeile(nr2,
-                  'st.Heirats-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DC103
-              if (Trim(DataModule2.tblPersonenBegjahr.AsString) <> '') and
-                 (Trim(DataModule2.tblEhen2Schjahr.AsString) <> '') and
-                 (StrToInt(Trim(DataModule2.tblPersonenBegjahr.AsString)) -
-                  StrToInt(Trim(DataModule2.tblEhen2Schjahr.AsString)) < 0) then //005DC1B8
-                Plausibilitaetszeile(nr2,
-                  'Scheidungs-/Bestatt.-Daten ' + #252 + 'berpr' + #252 + 'fen', errCnt); //005DC1E7
+              TPlausibilitaetsModel.PruefeEhe(nr2,
+                DataModule2.LesePlausibilitaetsEhe, errCnt,
+                ZeigePlausibilitaetszeile);
               DataModule2.tblEhen2.Next;                                   //005DC1F9
             end;
           end;

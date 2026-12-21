@@ -37,6 +37,7 @@ type
     procedure TestPlausibilitaetsGrunddaten;
     procedure TestPlausibilitaetsLebensdaten;
     procedure TestPlausibilitaetsElternteil;
+    procedure TestPlausibilitaetsEhe;
     procedure TestGeburtsMarkerGeburt;
     procedure TestGeburtsMarkerTaufe;
     procedure TestGeburtsMarkerLeer;
@@ -74,6 +75,67 @@ begin
   Inc(Anzahl);
   Meldungen := Meldungen + IntToStr(ANummer) + ':' + AText + ';';
   Result := Anzahl;
+end;
+
+procedure TAnzeigeViewModelTests.TestPlausibilitaetsEhe;
+var
+  Daten: TPlausibilitaetsEhe;
+  Ergebnis: TPlausibilitaetsTest;
+  Anzahl: Integer;
+  Fehler: Boolean;
+  Pruefen: string;
+begin
+  Ergebnis := TPlausibilitaetsTest.Create;
+  try
+    Pruefen := '-Daten ' + #252 + 'berpr' + #252 + 'fen;';
+    Daten.Heiratsort := 'A,B';
+    Daten.Standesamtsort := 'C,D';
+    Daten.Scheidungsort := 'E,F';
+    Daten.Geburtsjahr := '2000';
+    Daten.Taufjahr := '2001';
+    Daten.Sterbejahr := '2002';
+    Daten.Bestattungsjahr := '2002';
+    Daten.Heiratsjahr := '2011';
+    Daten.Standesamtsjahr := '2011';
+    Daten.Scheidungsjahr := '2011';
+    Anzahl := 0;
+    TPlausibilitaetsModel.PruefeEhe(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals(15, Anzahl);
+    CheckEquals('42:, in k.Heiratsort;42:, in s.Heiratsort;42:, in Scheidungsort;' +
+      '42:Geburts-/k.Heirats' + Pruefen + '42:Geburts-/st.Heirats' + Pruefen +
+      '42:Geburts-/Scheidungs' + Pruefen + '42:Tauf-/k.Heirats' + Pruefen +
+      '42:Tauf-/st.Heirats' + Pruefen + '42:Tauf-/Scheidungs' + Pruefen +
+      '42:k.Heirats-/Sterbe' + Pruefen + '42:st.Heirats-/Sterbe' + Pruefen +
+      '42:Scheidungs-/Sterbe' + Pruefen + '42:k.Heirats-/Bestatt.' + Pruefen +
+      '42:st.Heirats-/Bestatt.' + Pruefen + '42:Scheidungs-/Bestatt.' + Pruefen,
+      Ergebnis.Meldungen);
+    Daten.Heiratsort := '';
+    Daten.Standesamtsort := '';
+    Daten.Scheidungsort := '';
+    Daten.Taufjahr := '';
+    Daten.Sterbejahr := '2012';
+    Daten.Bestattungsjahr := '2012';
+    Daten.Heiratsjahr := '2012';
+    Daten.Standesamtsjahr := '';
+    Daten.Scheidungsjahr := '';
+    Ergebnis.Meldungen := '';
+    Anzahl := 99;
+    TPlausibilitaetsModel.PruefeEhe(42, Daten, Anzahl, Ergebnis.Melden);
+    CheckEquals('', Ergebnis.Meldungen);
+    CheckEquals(99, Anzahl);
+    Daten.Heiratsort := 'A,B';
+    Daten.Heiratsjahr := 'ungueltig';
+    Fehler := False;
+    try
+      TPlausibilitaetsModel.PruefeEhe(42, Daten, Anzahl, Ergebnis.Melden);
+    except
+      on E: EConvertError do Fehler := True;
+    end;
+    Check(Fehler, 'Ungueltige Jahreszahl wird an den Aufrufer weitergegeben');
+    CheckEquals('42:, in k.Heiratsort;', Ergebnis.Meldungen);
+  finally
+    Ergebnis.Free;
+  end;
 end;
 
 procedure TAnzeigeViewModelTests.TestPlausibilitaetsElternteil;

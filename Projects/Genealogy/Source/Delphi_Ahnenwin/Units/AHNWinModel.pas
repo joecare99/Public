@@ -57,6 +57,11 @@ type
     Verweis, Nummer: Integer;
     Geschlecht: string;
   end;
+  TPlausibilitaetsEhe = record
+    Geburtsjahr, Taufjahr, Sterbejahr, Bestattungsjahr: string;
+    Heiratsort, Standesamtsort, Scheidungsort: string;
+    Heiratsjahr, Standesamtsjahr, Scheidungsjahr: string;
+  end;
   TPlausibilitaetszeileEmpfaenger = function(ANummer: Integer;
     const AText: string): Integer of object;
   TPlausibilitaetsModel = class
@@ -69,6 +74,9 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
     class procedure PruefeElternteil(ANummer: Integer; AVater: Boolean;
       const ADaten: TPlausibilitaetsElternteil; var AAnzahl: Integer;
+      AZeile: TPlausibilitaetszeileEmpfaenger); static;
+    class procedure PruefeEhe(ANummer: Integer;
+      const ADaten: TPlausibilitaetsEhe; var AAnzahl: Integer;
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
@@ -305,6 +313,45 @@ begin
   if (Trim(ADaten.Rufname) <> '') and
      (Pos(Trim(ADaten.Rufname), ADaten.Vornamen) = 0) then
     AAnzahl := AZeile(ANummer, 'Rufname nicht in Vornamen enthalten');
+end;
+
+class procedure TPlausibilitaetsModel.PruefeEhe(ANummer: Integer;
+  const ADaten: TPlausibilitaetsEhe; var AAnzahl: Integer;
+  AZeile: TPlausibilitaetszeileEmpfaenger);
+const
+  Ereignis: array[0..2] of string = ('k.Heirats', 'st.Heirats', 'Scheidungs');
+  Lebensbeginn: array[0..1] of string = ('Geburts', 'Tauf');
+  Lebensende: array[0..1] of string = ('Sterbe', 'Bestatt.');
+var
+  Jahre: array[0..2] of string;
+  Beginn, Ende: array[0..1] of string;
+  I, J: Integer;
+begin
+  if Pos(',', ADaten.Heiratsort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in k.Heiratsort');
+  if Pos(',', ADaten.Standesamtsort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in s.Heiratsort');
+  if Pos(',', ADaten.Scheidungsort) > 0 then
+    AAnzahl := AZeile(ANummer, ', in Scheidungsort');
+  Jahre[0] := ADaten.Heiratsjahr;
+  Jahre[1] := ADaten.Standesamtsjahr;
+  Jahre[2] := ADaten.Scheidungsjahr;
+  Beginn[0] := ADaten.Geburtsjahr;
+  Beginn[1] := ADaten.Taufjahr;
+  Ende[0] := ADaten.Sterbejahr;
+  Ende[1] := ADaten.Bestattungsjahr;
+  for I := 0 to 1 do
+    for J := 0 to 2 do
+      if (Trim(Beginn[I]) <> '') and (Trim(Jahre[J]) <> '') and
+         (StrToInt(Trim(Jahre[J])) - StrToInt(Trim(Beginn[I])) <= 11) then
+        AAnzahl := AZeile(ANummer, Lebensbeginn[I] + '-/' + Ereignis[J] +
+          '-Daten ' + #252 + 'berpr' + #252 + 'fen');
+  for I := 0 to 1 do
+    for J := 0 to 2 do
+      if (Trim(Ende[I]) <> '') and (Trim(Jahre[J]) <> '') and
+         (StrToInt(Trim(Ende[I])) - StrToInt(Trim(Jahre[J])) < 0) then
+        AAnzahl := AZeile(ANummer, Ereignis[J] + '-/' + Lebensende[I] +
+          '-Daten ' + #252 + 'berpr' + #252 + 'fen');
 end;
 
 class procedure TPlausibilitaetsModel.PruefeElternteil(ANummer: Integer;
