@@ -111,6 +111,8 @@ begin
   auftrag.SetzeNummer := False;
   Form1.AuswahlPersonSuchen(nil, auftrag);
   Check(DataModule2.tblPersonen6.Active, 'FindKey hat die Tabelle nicht geschlossen');
+  CheckEquals(1, DataModule2.tblPersonen6Nummer.AsInteger,
+    'Nummernsuche positioniert den Suchcursor');
   auftrag.Art := asaName;
   auftrag.Nummer := 0;
   auftrag.Name := 'CARE';
@@ -121,6 +123,13 @@ begin
     'FindNearest behaelt den Auswahlindex');
   Check(SameText(DataModule2.tblPersonen6Name.AsString, 'CARE'),
     'FindNearest positioniert auf dem angeforderten Namen');
+  Form1.AuswahlBuchstabe(nil, Ord('C'));
+  CheckEquals('C', UpperCase(Copy(DataModule2.tblPersonen6Name.AsString, 1, 1)),
+    'Buchstabensuche positioniert im aktuellen Namensindex');
+  auftrag.Nummer := DataModule2.tblPersonen6Nummer.AsInteger;
+  Form1.AuswahlBuchstabe(nil, Ord('?'));
+  CheckEquals(auftrag.Nummer, DataModule2.tblPersonen6Nummer.AsInteger,
+    'Nichtbuchstaben veraendern die Position nicht');
 end;
 
 procedure TAuswahlHostTests.TestOrtScanErhaeltAuswahlUndLiefertSnapshots;

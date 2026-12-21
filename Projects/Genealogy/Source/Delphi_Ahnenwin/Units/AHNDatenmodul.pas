@@ -841,6 +841,13 @@ type
     function EheSpiegelungMoeglich: Boolean;
     procedure SpiegeleEhe(APartner: Integer; ALesen: TEheSpiegelwerteLesen);
     procedure EntfernePartnerverbindung(APartner: Integer);
+    procedure BereiteSuchtrefferVor(const AIndex: string);
+    procedure SetzeAuswahlJahresfilter(AJahr: Integer);
+    procedure BereiteAuswahllisteVor(const AIndex: string);
+    procedure SucheAuswahlNummer(ANummer: Integer);
+    procedure SucheAuswahlNamen(const AIndex, AName, AVorname: string);
+    procedure SucheAuswahlBuchstaben(const ABuchstabe: string);
+    function PositioniereAuswahlperson(ANummer: Integer): Boolean;
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3582,6 +3589,58 @@ begin
     tblEhen.Next;
   end;
   tblPersonen.FindKey([EheNummer]);
+end;
+
+procedure TDataModule2.BereiteSuchtrefferVor(const AIndex: string);
+begin
+  tblPersonen6.Refresh;
+  tblPersonen6.Open;
+  tblPersonen6.IndexName := AIndex;
+  tblPersonen6.Open;
+end;
+
+procedure TDataModule2.SetzeAuswahlJahresfilter(AJahr: Integer);
+begin
+  tblPersonen6.Filter := jahrFilterText(AJahr);
+  tblPersonen6.Filtered := True;
+end;
+
+procedure TDataModule2.BereiteAuswahllisteVor(const AIndex: string);
+begin
+  tblPersonen6.IndexName := AIndex;
+  tblPersonen.Refresh;
+  tblPersonen2.Refresh;
+  tblPersonen6.Refresh;
+  tblPersonen5.Refresh;
+  tblPersonen7.Open;
+  tblPersonen7.Refresh;
+end;
+
+procedure TDataModule2.SucheAuswahlNummer(ANummer: Integer);
+begin
+  tblPersonen6.IndexName := '';
+  tblPersonen6.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.SucheAuswahlNamen(const AIndex, AName, AVorname: string);
+begin
+  tblPersonen6.IndexName := AIndex;
+  tblPersonen6.FindNearest([AName, AVorname]);
+end;
+
+procedure TDataModule2.SucheAuswahlBuchstaben(const ABuchstabe: string);
+begin
+  tblPersonen6.FindNearest([ABuchstabe]);
+end;
+
+function TDataModule2.PositioniereAuswahlperson(ANummer: Integer): Boolean;
+begin
+  Result := tblPersonenNummer.AsInteger > 0;
+  if Result then
+  begin
+    tblPersonen.IndexName := '';
+    tblPersonen.FindKey([ANummer]);
+  end;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

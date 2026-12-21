@@ -957,10 +957,7 @@ end;
 procedure TForm1.tabWert7Enter(Sender: TObject);
 begin
   { The list of the names is read again. }
-  DataModule2.tblPersonen6.Refresh;
-  DataModule2.tblPersonen6.Open;
-  DataModule2.tblPersonen6.IndexName := SUCHE_INDEX_NAME;
-  DataModule2.tblPersonen6.Open;
+  DataModule2.BereiteSuchtrefferVor(SUCHE_INDEX_NAME);
   SucheFrame.FokussiereSuchtreffer;
 end;
 
@@ -2214,17 +2211,10 @@ begin
     Felder leeren, Fokus und Grid-Refresh laufen direkt im Auswahl-Frame. }
   if gJahresFilter > 1 then
   begin
-    DataModule2.tblPersonen6.Filter := jahrFilterText(gJahresFilter);
-    DataModule2.tblPersonen6.Filtered := True;
+    DataModule2.SetzeAuswahlJahresfilter(gJahresFilter);
     BearbeitenFrame.dbtNummer.Color := $00FFFF;
   end;
-  DataModule2.tblPersonen6.IndexName := AUSWAHL_INDEX_NAME;
-  DataModule2.tblPersonen.Refresh;
-  DataModule2.tblPersonen2.Refresh;
-  DataModule2.tblPersonen6.Refresh;
-  DataModule2.tblPersonen5.Refresh;
-  DataModule2.tblPersonen7.Open;
-  DataModule2.tblPersonen7.Refresh;
+  DataModule2.BereiteAuswahllisteVor(AUSWAHL_INDEX_NAME);
   AuswahlFrame.AuswahlAktivieren;
 end;
 
@@ -2251,13 +2241,11 @@ begin
   begin
     if AAuftrag.SetzeNummer then
       gIntWert14 := AAuftrag.Nummer;
-    DataModule2.tblPersonen6.IndexName := '';
-    DataModule2.tblPersonen6.FindKey([AAuftrag.Nummer]);
+    DataModule2.SucheAuswahlNummer(AAuftrag.Nummer);
   end
   else if AAuftrag.Art = asaName then
   begin
-    DataModule2.tblPersonen6.IndexName := AUSWAHL_INDEX_NAME;
-    DataModule2.tblPersonen6.FindNearest([AAuftrag.Name, AAuftrag.Vorname]);
+    DataModule2.SucheAuswahlNamen(AUSWAHL_INDEX_NAME, AAuftrag.Name, AAuftrag.Vorname);
   end;
 end;
 
@@ -2269,10 +2257,8 @@ end;
 procedure TForm1.AuswahlPersonOeffnen(Sender: TObject; ANummer: Integer);
 begin
   { Original DBGrid1DblClick / Enter-Zweig von DBGrid1KeyDown. }
-  if DataModule2.tblPersonenNummer.AsInteger > 0 then
+  if DataModule2.PositioniereAuswahlperson(ANummer) then
   begin
-    DataModule2.tblPersonen.IndexName := '';
-    DataModule2.tblPersonen.FindKey([ANummer]);
     pagWert1.ActivePage := tabBearbeiten;
     anzeigen;
   end;
@@ -2286,7 +2272,7 @@ end;
 procedure TForm1.AuswahlBuchstabe(Sender: TObject; AKey: Word);
 begin
   if Pos(Chr(AKey), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') > 0 then
-    DataModule2.tblPersonen6.FindNearest([Chr(AKey)]);
+    DataModule2.SucheAuswahlBuchstaben(Chr(AKey));
 end;
 
 procedure TForm1.Schliessen;
