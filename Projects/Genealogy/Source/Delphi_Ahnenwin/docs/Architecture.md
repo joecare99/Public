@@ -107,6 +107,8 @@ Partner, die Lebenszeitvergleiche zwischen Eltern und Kind sowie die Orts-
 und Jahresregeln pro Ehe. Der Datenzugriff behaelt dabei die historischen
 Cursorbewegungen und Fehlergrenzen bei und durchlaeuft die Personen; das
 Hauptfenster zeigt Fortschritt und Ergebniszeilen an.
+Das Leeren von Personen- und Ehe-Listenfeldern beim Leerzeichen erfolgt
+ebenfalls im Datenmodul; die Tastenerkennung bleibt im Hauptfenster.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

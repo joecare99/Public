@@ -18,6 +18,10 @@ uses
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML;
 
 type
+  TListenEingabefeld = (lefBestattungsquelle, lefHeiratsquelle,
+    lefTaufquelle, lefSterbequelle, lefQuelle, lefStandesamtsquelle,
+    lefScheidungsquelle, lefGeburtsquelle, lefScheidungsort, lefHeiratsort,
+    lefStandesamtsort, lefNachname);
   TOrtPauseAbfrage = function: Boolean of object;
   TPersonenAnzeigeKopf = record
     Name: string;
@@ -887,6 +891,7 @@ type
       AWerte: TStrings; AErzeugePlan: TPersonenPlanErzeugen;
       AWiederhergestellt: TPersonenWiederhergestellt): Integer;
     procedure BereiteListenaktualisierungVor;
+    procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
     procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
     function BereiteIDAktualisierungVor: Integer;
     procedure AktualisiereIDs(Aktion: TIDNummernAktion;
@@ -3012,6 +3017,31 @@ end;
 procedure TDataModule2.StellePersonNachIDAktualisierungWieder(ANummer: Integer);
 begin
   tblPersonen.FindKey([ANummer]);
+end;
+
+procedure TDataModule2.LeereListenEingabefeld(AFeld: TListenEingabefeld);
+var
+  Feld: TField;
+begin
+  case AFeld of
+    lefBestattungsquelle: Feld := tblPersonenQuelleb;
+    lefHeiratsquelle: Feld := tblEhenHqu;
+    lefTaufquelle: Feld := tblPersonenQuellet;
+    lefSterbequelle: Feld := tblPersonenQuelles;
+    lefQuelle: Feld := tblPersonenQuelle;
+    lefStandesamtsquelle: Feld := tblEhenSaqu;
+    lefScheidungsquelle: Feld := tblEhenSchqu;
+    lefGeburtsquelle: Feld := tblPersonenQuelleg;
+    lefScheidungsort: Feld := tblEhenSchort;
+    lefHeiratsort: Feld := tblEhenHort;
+    lefStandesamtsort: Feld := tblEhenSaort;
+    lefNachname: Feld := tblPersonenName;
+  else
+    Exit;
+  end;
+  Feld.DataSet.Edit;
+  Feld.AsString := '';
+  Feld.DataSet.Post;
 end;
 
 procedure TDataModule2.BereiteListenaktualisierungVor;

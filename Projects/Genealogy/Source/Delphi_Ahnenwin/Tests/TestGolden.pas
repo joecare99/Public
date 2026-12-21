@@ -1210,6 +1210,9 @@ var
   hofDialog: TForm39;
   geschlechtGemeldet: array[1..8] of Boolean;
   gesichert, vorherGefiltert, vorherGefiltert7, namensfehlerGemeldet: Boolean;
+  listenfeld: TListenEingabefeld;
+  listenfelder: array[TListenEingabefeld] of TField;
+  taste: Char;
 
   procedure PruefeSprungzeile(ANummer: Integer; const ABeschreibung: string);
   var
@@ -1989,6 +1992,38 @@ begin
     finally
       plausErgebnis.Free;
     end;
+    Check(DataModule2.tblPersonen.FindKey([Basis + 1]));
+    DataModule2.tblEhen.First;
+    Check(not DataModule2.tblEhen.Eof, 'Ehe fuer Listenfeldtest');
+    listenfelder[lefBestattungsquelle] := DataModule2.tblPersonenQuelleb;
+    listenfelder[lefHeiratsquelle] := DataModule2.tblEhenHqu;
+    listenfelder[lefTaufquelle] := DataModule2.tblPersonenQuellet;
+    listenfelder[lefSterbequelle] := DataModule2.tblPersonenQuelles;
+    listenfelder[lefQuelle] := DataModule2.tblPersonenQuelle;
+    listenfelder[lefStandesamtsquelle] := DataModule2.tblEhenSaqu;
+    listenfelder[lefScheidungsquelle] := DataModule2.tblEhenSchqu;
+    listenfelder[lefGeburtsquelle] := DataModule2.tblPersonenQuelleg;
+    listenfelder[lefScheidungsort] := DataModule2.tblEhenSchort;
+    listenfelder[lefHeiratsort] := DataModule2.tblEhenHort;
+    listenfelder[lefStandesamtsort] := DataModule2.tblEhenSaort;
+    listenfelder[lefNachname] := DataModule2.tblPersonenName;
+    for listenfeld := Low(TListenEingabefeld) to High(TListenEingabefeld) do
+    begin
+      listenfelder[listenfeld].DataSet.Edit;
+      listenfelder[listenfeld].AsString := 'Testwert';
+      listenfelder[listenfeld].DataSet.Post;
+      DataModule2.LeereListenEingabefeld(listenfeld);
+      CheckEquals('', listenfelder[listenfeld].AsString, 'Listenfeld geleert');
+    end;
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenQuelle.AsString := 'Bleibt';
+    DataModule2.tblPersonen.Post;
+    taste := 'x';
+    Form1.DBLookupComboBox22KeyPress(nil, taste);
+    CheckEquals('Bleibt', DataModule2.tblPersonenQuelle.AsString);
+    taste := ' ';
+    Form1.DBLookupComboBox22KeyPress(nil, taste);
+    CheckEquals('', DataModule2.tblPersonenQuelle.AsString);
   finally
     automation.FTimer.Enabled := False;
     menueAutomation.FTimer.Enabled := False;

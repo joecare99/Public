@@ -5291,11 +5291,7 @@ procedure TForm1.DBLookupComboBox18KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the burial. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenQuelleb.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefBestattungsquelle);
 end;
 
 
@@ -5303,11 +5299,7 @@ procedure TForm1.DBLookupComboBox19KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the marriage. }
   if Key = ' ' then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenHqu.AsString := '';
-    DataModule2.tblEhen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefHeiratsquelle);
 end;
 
 
@@ -5315,11 +5307,7 @@ procedure TForm1.DBLookupComboBox13KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the baptism. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenQuellet.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefTaufquelle);
 end;
 
 
@@ -5327,11 +5315,7 @@ procedure TForm1.DBLookupComboBox14KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the death. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenQuelles.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefSterbequelle);
 end;
 
 
@@ -5339,11 +5323,7 @@ procedure TForm1.DBLookupComboBox22KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenQuelle.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefQuelle);
 end;
 
 
@@ -5406,11 +5386,7 @@ procedure TForm1.DBLookupComboBox20KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the marriage. }
   if Key = ' ' then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenSaqu.AsString := '';
-    DataModule2.tblEhen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefStandesamtsquelle);
 end;
 
 
@@ -5418,11 +5394,7 @@ procedure TForm1.DBLookupComboBox21KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the separation. }
   if Key = ' ' then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenSchqu.AsString := '';
-    DataModule2.tblEhen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefScheidungsquelle);
 end;
 
 
@@ -5430,11 +5402,7 @@ procedure TForm1.DBLookupComboBox12KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the source of the marriage. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenQuelleg.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefGeburtsquelle);
 end;
 
 
@@ -5442,11 +5410,7 @@ procedure TForm1.ComboBox3KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the place of the separation. }
   if Key = ' ' then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenSchort.AsString := '';
-    DataModule2.tblEhen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefScheidungsort);
 end;
 
 procedure TForm1.DBLookupComboBox1KeyPress(Sender: TObject; var Key: Char);
@@ -5462,15 +5426,7 @@ begin
 
   if Key = ' ' then
 
-  begin
-
-    DataModule2.tblEhen.Edit;
-
-    DataModule2.tblEhenHort.AsString := '';
-
-    DataModule2.tblEhen.Post;
-
-  end;
+    DataModule2.LeereListenEingabefeld(lefHeiratsort);
 
 end;
 
@@ -5478,22 +5434,14 @@ procedure TForm1.ComboBox2KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the place of the marriage. }
   if Key = ' ' then
-  begin
-    DataModule2.tblEhen.Edit;
-    DataModule2.tblEhenSaort.AsString := '';
-    DataModule2.tblEhen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefStandesamtsort);
 end;
 
 procedure TForm1.DBLookupComboBox16KeyPress(Sender: TObject; var Key: Char);
 begin
   { A space in the field ends the entry of the name. }
   if Key = ' ' then
-  begin
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenName.AsString := '';
-    DataModule2.tblPersonen.Post;
-  end;
+    DataModule2.LeereListenEingabefeld(lefNachname);
 end;
 
 
