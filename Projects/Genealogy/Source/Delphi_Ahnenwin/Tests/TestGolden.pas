@@ -115,6 +115,10 @@ type
     procedure Vorbereiten;
     function Kommentar: TStrings;
   end;
+  TEheSpiegelTest = class
+    Aufrufe: Integer;
+    procedure Lesen(out AWerte: TEheSpiegelwerte);
+  end;
 
   TNamenstageTest = class
     Anzahl: Integer;
@@ -245,6 +249,18 @@ end;
 procedure TSicherungsKommentarTest.Fortschritt(AWert: Integer);
 begin
   Fortschritte := Fortschritte + IntToStr(AWert) + ';';
+end;
+
+procedure TEheSpiegelTest.Lesen(out AWerte: TEheSpiegelwerte);
+begin
+  Inc(Aufrufe);
+  AWerte.Verbindung := 'Verlobung';
+  AWerte.HTag := '1'; AWerte.HMonat := '2'; AWerte.HJahr := '1901';
+  AWerte.HTrauzeugen := 'HTZ'; AWerte.HQuelle := 'HQ'; AWerte.HOrt := 'HO';
+  AWerte.SaTag := '3'; AWerte.SaMonat := '4'; AWerte.SaJahr := '1902';
+  AWerte.SaTrauzeugen := 'STZ'; AWerte.SaQuelle := 'SQ'; AWerte.SaOrt := 'SO';
+  AWerte.SchTag := '5'; AWerte.SchMonat := '6'; AWerte.SchJahr := '1903';
+  AWerte.SchOrt := 'TO'; AWerte.SchQuelle := 'TQ';
 end;
 
 function TNamenstageTest.Vorbereiten: Integer;
@@ -1291,13 +1307,14 @@ var
   alterModus, altAusgabeIndex, pfad, unterschied, ersteNummer, zweiteNummer, alterPersonenfilter,
     alterPersonenfilter7, altExcelEhenIndex, altExcelPersonIndex,
     altExcelFilter, altExcelHauptIndex, altNachnamenIndex, altOrteIndex,
-    ortsname, namensTestKommentar: string;
+    ortsname, namensTestKommentar, altQuellenIndex: string;
   altDialog: TForm19;
   automation: TSpitzDialogAutomation;
   menueAutomation: TAncestorDialogAutomation;
   ausgabeSperre: TAusgabeTabellenSperre;
   sortierFortschritt: TSicherungsKommentarTest;
   excelFortschritt: TSicherungsKommentarTest;
+  eheSpiegel: TEheSpiegelTest;
   plausErgebnis: TPlausibilitaetsErgebnis;
   verwandtschaftsKette: TVerwandtschaftsKette;
   verwandtenErgebnis: TVerwandtenErgebnis;
@@ -1581,6 +1598,50 @@ begin
       DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
       if not excelEhenOffen then DataModule2.tblEhen2.Close;
       DataModule2.tblEhen.First;
+    end;
+    excelEhenOffen := DataModule2.tblEhen2.Active;
+    altExcelEhenIndex := DataModule2.tblEhen2.IndexName;
+    altQuellenIndex := DataModule2.tblGedcomQuellenTitel.IndexName;
+    eheSpiegel := TEheSpiegelTest.Create;
+    try
+      Check(not FindeTestverbindung(Basis + 6, Basis + 1), 'Rueckehe ist neu');
+      DataModule2.tblEhen4.Append;
+      DataModule2.tblEhen4Nummer.AsInteger := Basis + 6;
+      DataModule2.tblEhen4Epnum.AsInteger := Basis + 1;
+      DataModule2.tblEhen4.Post;
+      DataModule2.tblEhen2.Open;
+      DataModule2.tblEhen2.Refresh;
+      DataModule2.SpiegeleEhe(Basis + 8, eheSpiegel.Lesen);
+      CheckEquals(0, eheSpiegel.Aufrufe, 'Ohne Rueckehe keine Werte lesen');
+      DataModule2.SpiegeleEhe(Basis + 6, eheSpiegel.Lesen);
+      CheckEquals(1, eheSpiegel.Aufrufe);
+      DataModule2.tblEhen4.Refresh;
+      Check(FindeTestverbindung(Basis + 6, Basis + 1), 'Rueckehe vorhanden');
+      CheckEquals('Verlobung', DataModule2.tblEhen4Verbind.AsString);
+      CheckEquals('1', DataModule2.tblEhen4Htag.AsString);
+      CheckEquals('2', DataModule2.tblEhen4Hmonat.AsString);
+      CheckEquals('1901', DataModule2.tblEhen4Hjahr.AsString);
+      CheckEquals('HTZ', DataModule2.tblEhen4Trauz.AsString);
+      CheckEquals('HQ', DataModule2.tblEhen4Hqu.AsString);
+      CheckEquals('HO', DataModule2.tblEhen4Hort.AsString);
+      CheckEquals('3', DataModule2.tblEhen4Satag.AsString);
+      CheckEquals('4', DataModule2.tblEhen4Samonat.AsString);
+      CheckEquals('1902', DataModule2.tblEhen4Sajahr.AsString);
+      CheckEquals('STZ', DataModule2.tblEhen4Satrauz.AsString);
+      CheckEquals('SQ', DataModule2.tblEhen4Saqu.AsString);
+      CheckEquals('SO', DataModule2.tblEhen4Saort.AsString);
+      CheckEquals('5', DataModule2.tblEhen4Schtag.AsString);
+      CheckEquals('6', DataModule2.tblEhen4Schmonat.AsString);
+      CheckEquals('1903', DataModule2.tblEhen4Schjahr.AsString);
+      CheckEquals('TO', DataModule2.tblEhen4Schort.AsString);
+      CheckEquals('TQ', DataModule2.tblEhen4Schqu.AsString);
+    finally
+      if DataModule2.tblEhen2.State in [dsEdit, dsInsert] then DataModule2.tblEhen2.Cancel;
+      if FindeTestverbindung(Basis + 6, Basis + 1) then DataModule2.tblEhen4.Delete;
+      DataModule2.tblEhen2.IndexName := altExcelEhenIndex;
+      DataModule2.tblGedcomQuellenTitel.IndexName := altQuellenIndex;
+      if not excelEhenOffen then DataModule2.tblEhen2.Close;
+      eheSpiegel.Free;
     end;
     excelPersonenOffen := DataModule2.tblPersonen6.Active;
     altExcelPersonIndex := DataModule2.tblPersonen6.IndexName;

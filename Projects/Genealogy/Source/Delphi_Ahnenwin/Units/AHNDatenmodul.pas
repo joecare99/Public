@@ -837,6 +837,9 @@ type
     procedure EntferneBiologischeEltern(AKind: Integer);
     function PositioniereEheFuerPartner(APartner: Integer;
       out AQuellen: TEheQuellen): Boolean;
+    procedure SpeichereEheFallsNoetig;
+    function EheSpiegelungMoeglich: Boolean;
+    procedure SpiegeleEhe(APartner: Integer; ALesen: TEheSpiegelwerteLesen);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3499,6 +3502,60 @@ begin
     tblEhen.Next;
     if tblEhen.Eof then Break;
   end;
+end;
+
+procedure TDataModule2.SpeichereEheFallsNoetig;
+begin
+  if tblEhen.State in [dsEdit, dsInsert] then
+    try
+      tblEhen.Post;
+    except
+    end;
+end;
+
+function TDataModule2.EheSpiegelungMoeglich: Boolean;
+begin
+  Result := tblPersonen.RecordCount > 1;
+end;
+
+procedure TDataModule2.SpiegeleEhe(APartner: Integer;
+  ALesen: TEheSpiegelwerteLesen);
+var
+  Werte: TEheSpiegelwerte;
+begin
+  tblEhen2.IndexName := 'nm';
+  tblGedcomQuellenTitel.IndexName := 'tit';
+  if tblEhen2.FindKey([APartner]) then
+    while APartner = tblEhen2Nummer.AsInteger do
+    begin
+      if tblEhen2Epnum.AsInteger = tblPersonenNummer.AsInteger then
+      begin
+        tblEhen2.Edit;
+        ALesen(Werte);
+        tblEhen2Verbind.AsString := Werte.Verbindung;
+        tblEhen2Htag.AsString := Werte.HTag;
+        tblEhen2Hmonat.AsString := Werte.HMonat;
+        tblEhen2Hjahr.AsString := Werte.HJahr;
+        tblEhen2Trauz.AsString := Werte.HTrauzeugen;
+        tblEhen2Hqu.AsString := Werte.HQuelle;
+        tblEhen2Hort.AsString := Werte.HOrt;
+        tblEhen2Satag.AsString := Werte.SaTag;
+        tblEhen2Samonat.AsString := Werte.SaMonat;
+        tblEhen2Sajahr.AsString := Werte.SaJahr;
+        tblEhen2Satrauz.AsString := Werte.SaTrauzeugen;
+        tblEhen2Saqu.AsString := Werte.SaQuelle;
+        tblEhen2Saort.AsString := Werte.SaOrt;
+        tblEhen2Schtag.AsString := Werte.SchTag;
+        tblEhen2Schmonat.AsString := Werte.SchMonat;
+        tblEhen2Schjahr.AsString := Werte.SchJahr;
+        tblEhen2Schort.AsString := Werte.SchOrt;
+        tblEhen2Schqu.AsString := Werte.SchQuelle;
+        tblEhen2.Post;
+        Break;
+      end;
+      tblEhen2.Next;
+      if tblEhen2.Eof then Break;
+    end;
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);

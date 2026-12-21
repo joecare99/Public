@@ -3788,57 +3788,10 @@ procedure TForm1.tabEhenuaExit(Sender: TObject);
 var
   n: Integer;
 begin
-  { The marriage is written into the table of the marriages. }
-  if DataModule2.tblEhen.State in [dsEdit, dsInsert] then
-  begin
-    try
-      DataModule2.tblEhen.Post;
-    except
-    end;
-  end;
-
-  { The marriage that is marked in the list is written into the table of
-    the connections of the other person as well. }
-  if DataModule2.tblPersonen.RecordCount > 1 then
-    if Assigned(EheFrame.VM) and
-      EheFrame.VM.Sprungnummer(EheFrame.grdPartner.Row, n) then
-    begin
-      DataModule2.tblEhen2.IndexName := 'nm';
-      DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
-      if DataModule2.tblEhen2.FindKey([n]) then
-        while n = DataModule2.tblEhen2Nummer.AsInteger do
-        begin
-          if DataModule2.tblEhen2Epnum.AsInteger =
-             DataModule2.tblPersonenNummer.AsInteger then
-          begin
-            DataModule2.tblEhen2.Edit;
-            DataModule2.tblEhen2Verbind.AsString := EheFrame.dbcVerbind.Text;
-            DataModule2.tblEhen2Htag.AsString := EheFrame.dbeHtag.Text;
-            DataModule2.tblEhen2Hmonat.AsString := EheFrame.dbeHmonat.Text;
-            DataModule2.tblEhen2Hjahr.AsString := EheFrame.dbeHjahr.Text;
-            DataModule2.tblEhen2Trauz.AsString := EheFrame.dbeTrauz.Text;
-            DataModule2.tblEhen2Hqu.AsString := EheFrame.cmbWert23.Text;
-            DataModule2.tblEhen2Hort.AsString := EheFrame.cmbWert20.Text;
-            DataModule2.tblEhen2Satag.AsString := EheFrame.dbeSatag.Text;
-            DataModule2.tblEhen2Samonat.AsString := EheFrame.dbeSamonat.Text;
-            DataModule2.tblEhen2Sajahr.AsString := EheFrame.dbeSajahr.Text;
-            DataModule2.tblEhen2Satrauz.AsString := EheFrame.dbeSatrauz.Text;
-            DataModule2.tblEhen2Saqu.AsString := EheFrame.cmbWert24.Text;
-            DataModule2.tblEhen2Saort.AsString := EheFrame.cmbWert21.Text;
-            DataModule2.tblEhen2Schtag.AsString := EheFrame.dbeSchtag.Text;
-            DataModule2.tblEhen2Schmonat.AsString := EheFrame.dbeSchmonat.Text;
-            DataModule2.tblEhen2Schjahr.AsString := EheFrame.dbeSchjahr.Text;
-            DataModule2.tblEhen2Schort.AsString := EheFrame.cmbWert22.Text;
-            DataModule2.tblEhen2Schqu.AsString := EheFrame.cmbWert25.Text;
-            DataModule2.tblEhen2.Post;
-            Break;
-          end;
-          DataModule2.tblEhen2.Next;
-          if DataModule2.tblEhen2.Eof then
-            Break;
-        end;
-    end;
-
+  DataModule2.SpeichereEheFallsNoetig;
+  if DataModule2.EheSpiegelungMoeglich and Assigned(EheFrame.VM) and
+    EheFrame.VM.Sprungnummer(EheFrame.grdPartner.Row, n) then
+    DataModule2.SpiegeleEhe(n, EheFrame.LeseSpiegelwerte);
   gIntWert110 := 0;
 end;
 
