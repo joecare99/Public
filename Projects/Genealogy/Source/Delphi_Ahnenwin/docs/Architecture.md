@@ -2117,6 +2117,10 @@ Kopf- und Absenderausgabe beider GEDCOM-Exportvarianten liegen im gemeinsamen
 Format-Tags und die getrennten ANSI-/UTF-8-Ausgaben bleiben unveraendert.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
+Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im
+Datenmodul aufgebaut; Adoptionsverweise werden explizit zurueckgegeben und
+die Fortschrittsanzeige per Callback aktualisiert. Ein BDE-Test auf einer
+separaten Fixture-Kopie deckt Ehen, Alleinerziehende und Adoptionen ab.
 Der OSB-Kopierablauf verarbeitet Personen und bis zu vier Ehen in
 `AHNOSBKopie`; die Fortschrittsanzeige wird per Callback vom Formular
 aktualisiert. Quelldatei und abschliessende Anzeige bleiben unveraendert.

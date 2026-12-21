@@ -43,6 +43,7 @@ type
     procedure TestGedcomVorfahrenFamilien;
     procedure TestGedcomElternBeziehung;
     procedure TestGedcomExportJahresfilter;
+    procedure TestGedcomPaaraufbau;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -91,6 +92,11 @@ type
   TGedcomFortschrittProbe = class
     Anzahl, LetzteNummer: Integer;
     procedure Melden(ANummer: Integer);
+  end;
+  TGedcomPaarFortschrittProbe = class
+    Nummern: string;
+    Gesamt: Integer;
+    procedure Melden(ANummer, AGesamt: Integer);
   end;
   TSpitzLaufProbe = class
     Gestartet: Integer;
@@ -229,6 +235,12 @@ begin
   LetzteNummer := ANummer;
 end;
 
+procedure TGedcomPaarFortschrittProbe.Melden(ANummer, AGesamt: Integer);
+begin
+  Nummern := Nummern + IntToStr(ANummer) + '*';
+  Gesamt := AGesamt;
+end;
+
 procedure TSpitzLaufProbe.Start(Sender: TObject);
 begin
   Inc(Gestartet);
@@ -303,6 +315,98 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TGoldenTests.TestGedcomPaaraufbau;
+var
+  TestDaten: TDataModule2;
+  Fortschritt: TGedcomPaarFortschrittProbe;
+  Ordner: string;
+  AdoptionsVerweise: AnsiString;
+
+  procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
+  begin
+    TestDaten.tblPersonen.Append;
+    TestDaten.tblPersonenNummer.AsInteger := ANummer;
+    TestDaten.tblPersonenVater.AsInteger := AVater;
+    TestDaten.tblPersonenMutter.AsInteger := AMutter;
+    TestDaten.tblPersonenGeschlecht.AsString := AGeschlecht;
+    TestDaten.tblPersonen.Post;
+  end;
+
+  procedure Ehe(APerson, APartner: Integer);
+  begin
+    TestDaten.tblEhen2.Append;
+    TestDaten.tblEhen2Nummer.AsInteger := APerson;
+    TestDaten.tblEhen2Epnum.AsInteger := APartner;
+    TestDaten.tblEhen2Verbind.AsString := 'Eheschliessung';
+    TestDaten.tblEhen2.Post;
+  end;
+
+  procedure Adoption(AKind, AVater, AMutter: Integer);
+  begin
+    TestDaten.tblAdoptionen.Append;
+    TestDaten.tblAdoptionenNummer.AsInteger := AKind;
+    TestDaten.tblAdoptionenAv.AsInteger := AVater;
+    TestDaten.tblAdoptionenAm.AsInteger := AMutter;
+    TestDaten.tblAdoptionen.Post;
+  end;
+
+  procedure PruefePaar(const AVater, AMutter, AKinder, ANummer: string);
+  begin
+    TestDaten.tblPaare.IndexName := 'v';
+    Check(TestDaten.tblPaare.FindKey([AVater]), 'Vaterindex');
+    while not TestDaten.tblPaare.Eof and
+      (TestDaten.tblPaareFv.AsString = AVater) and
+      (TestDaten.tblPaareFm.AsString <> AMutter) do
+      TestDaten.tblPaare.Next;
+    Check(not TestDaten.tblPaare.Eof, 'Paar vorhanden');
+    CheckEquals(AVater, TestDaten.tblPaareFv.AsString);
+    CheckEquals(AMutter, TestDaten.tblPaareFm.AsString);
+    CheckEquals(AKinder, TestDaten.tblPaareFk.AsString);
+    CheckEquals(ANummer, TestDaten.tblPaareFn.AsString);
+  end;
+
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'gedcompaar_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  TestDaten := TDataModule2.Create(nil);
+  Fortschritt := TGedcomPaarFortschrittProbe.Create;
+  try
+    TestDaten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    TestDaten.tblPersonen.EmptyTable;
+    TestDaten.tblEhen2.EmptyTable;
+    TestDaten.tblAdoptionen.EmptyTable;
+    TestDaten.tblPersonen.Open;
+    Person(11, 0, 0, 'M');
+    Person(12, 0, 0, 'W');
+    Person(13, 11, 12, 'M');
+    Person(14, 0, 0, 'W');
+    Person(15, 0, 14, 'W');
+    TestDaten.tblEhen2.Open;
+    Ehe(11, 12);
+    Ehe(12, 11);
+    TestDaten.tblEhen2.Close;
+    TestDaten.tblAdoptionen.Open;
+    Adoption(16, 11, 12);
+    Adoption(17, 0, 14);
+    Adoption(19, 18, 0);
+    TestDaten.tblAdoptionen.Close;
+    TestDaten.tblEhen.Open;
+    TestDaten.ErstelleGedcomPaare(AdoptionsVerweise, Fortschritt.Melden);
+    CheckEquals(3, TestDaten.tblPaare.RecordCount);
+    PruefePaar('000011', '000012', '000013*000016*', '1');
+    PruefePaar('000000', '000014', '000015*000017*', '2');
+    PruefePaar('000018', '000000', '000019*', '3');
+    CheckEquals('000016*000001#000017*000002#000019*000003#',
+      string(AdoptionsVerweise));
+    CheckEquals('11*12*13*14*15*', Fortschritt.Nummern);
+    CheckEquals(5, Fortschritt.Gesamt);
+  finally
+    Fortschritt.Free;
+    TestDaten.Free;
+  end;
 end;
 
 procedure TGoldenTests.TestGedcomExportJahresfilter;
