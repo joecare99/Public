@@ -40,7 +40,6 @@ type
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState); //00584254
     procedure edtVornamenKeyPress(Sender: TObject; var Key: Char); //00584224
     procedure edtNameOderNummerKeyPress(Sender: TObject; var Key: Char); //005841F4
-    function ucase(const AAnsiString: AnsiString): AnsiString; //00583788
     procedure showpreview; //00583D38
     procedure FormCreate(Sender: TObject); //0058426C
     procedure edtVornamenExit(Sender: TObject); //005841EC
@@ -148,15 +147,6 @@ begin
   s := '      ' + IntToStr(AValue);
   AResult := Copy(s, Length(s) - 5, 6);
 end;
-
-function sub_00582C24(A, B, C: AnsiString): AnsiString;
-  {00582C24 is the original GEDCOM date formatter. Kept as a local wrapper
-   for call-site compatibility; the implementation is also exposed as a
-   pure helper so that its malformed/partial-date cases can be unit-tested. }
-begin
-  Result := AHNHelpers.GedcomDatum(A, B, C);
-end;
-
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -789,7 +779,7 @@ begin
       DataModule2.tblAusgabeZeilen.Post;                                    {0058F621..F630}
       DataModule2.tblAusgabeZeilen.Append;                                  {0058F636..F643}
       DataModule2.tblAusgabeZeilenZeile.AsString :=                         {0058F648..F689 ucase [540]+60}
-        ucase(DataModule2.tblPersonenName.AsString);
+        UCaseOSB(DataModule2.tblPersonenName.AsString);
       DataModule2.tblAusgabeZeilen.Post;                                    {0058F68F..F69E}
       DataModule2.tblAusgabeZeilen.Append;                                  {0058F6A4..F6B1}
       DataModule2.tblAusgabeZeilenZeile.AsString := ' ';                     {0058F6B6..F6CA}
@@ -804,7 +794,7 @@ begin
     if Trim(DataModule2.tblPersonenNamex.AsString) <> '' then           {0058F74B..F77B [5BC] Trim jbe->F7C5}
       gStrTextWert32 := gStrTextWert32 + ' (' +                      {0058F77D..F7C0 CatN edx=3}
         Trim(DataModule2.tblPersonenNamex.AsString) + ') ';
-    gStrTextWert36 := ucase(DataModule2.tblPersonenName.AsString) +      {0058F7C5..F822 CatN edx=3 -> ebx}
+    gStrTextWert36 := UCaseOSB(DataModule2.tblPersonenName.AsString) +      {0058F7C5..F822 CatN edx=3 -> ebx}
       gStrTextWert32 + DataModule2.tblPersonenVornamen.AsString;
     if Trim(DataModule2.tblPersonenName.AsString) <> '' then            {0058F827..F857 Trim jbe->FAD9}
     begin
@@ -1045,7 +1035,7 @@ begin
               DataModule2.tblPersonen.FindKey(                          {00590C54..0C85 [5C] ohne Test}
                 [DataModule2.tblEhen4Epnum.AsInteger]);
               gStrTextWert36 := gStrTextWert36 +                     {00590C8A..0CE8 CatN edx=4 ebx}
-                ucase(DataModule2.tblPersonenName.AsString) + ' ' +      {00590CB0 ucase eax=[ebp-4]}
+                UCaseOSB(DataModule2.tblPersonenName.AsString) + ' ' +      {00590CB0 ucase eax=[ebp-4]}
                 DataModule2.tblPersonenVornamen.AsString;
               leseMarke := TBookmark(PChar(DataModule2.tblOFBArbeit.Bookmark));        {00590CED..0D02 vtbl+150 [ebp-3C]}
               DataModule2.tblOFBArbeit.IndexName := 'Pro';                       {00590D05..0D17 [595418]}
@@ -2014,11 +2004,6 @@ begin
   end;
 end;
 
-function TForm3.ucase(const AAnsiString: AnsiString): AnsiString;
-begin
-  Result := UCaseOSB(AAnsiString);
-end;
-
 procedure TForm3.showpreview;
 var
   i: Integer;
@@ -2514,7 +2499,7 @@ begin
   monat := Copy(st5, 4, 2);                                    {005B5550}
   st4 := DateToStr(Date);                                    {005B555D}
   tag := Copy(st4, 1, 2);                                      {005B557E}
-  u := '1 DATE ' + sub_00582C24(tag, monat, jahr);           {005B5583/5590 CatN3}
+  u := '1 DATE ' + GedcomDatum(tag, monat, jahr);           {005B5583/5590 CatN3}
   WriteLn(gObjReserve3, u);                                 {005B55A5}
   if gIntWert35 = 1 then                                  {005B55BB}
     WriteLn(gObjReserve3, '1 FILE ' +                       {005B55F3 CatN3}
@@ -2690,7 +2675,7 @@ begin
       WriteLn(gObjReserve3, '1 BIRT');                         {005B6829}
       if st5 <> '' then                                         {005B6861..686D}
         WriteLn(gObjReserve3, '2 DATE ' +                      {005B6873..68FF CatN3}
-          sub_00582C24(DataModule2.tblPersonenGebtag.AsString,       {554 Tag}
+          GedcomDatum(DataModule2.tblPersonenGebtag.AsString,       {554 Tag}
                        DataModule2.tblPersonenGebmonat.AsString,     {558 Monat}
                        DataModule2.tblPersonenGebjahr.AsString));    {55C Jahr}
       if Trim(DataModule2.tblPersonenGebort.AsString) <> '' then     {005B6922..6929}
@@ -2733,7 +2718,7 @@ begin
       WriteLn(gObjReserve3, '1 CHR');                          {005B6C87}
       if st5 <> '' then                                         {005B6CB9..6CCB}
         WriteLn(gObjReserve3, '2 DATE ' +                      {005B6CD1..6D5D CatN3}
-          sub_00582C24(DataModule2.tblPersonenTauftag.AsString,      {564 Tag}
+          GedcomDatum(DataModule2.tblPersonenTauftag.AsString,      {564 Tag}
                        DataModule2.tblPersonenTaufmonat.AsString,    {568 Monat}
                        DataModule2.tblPersonenTaufjahr.AsString));   {56C Jahr}
       if Trim(DataModule2.tblPersonenTaufort.AsString) <> '' then    {005B6D7B..6D87}
@@ -2784,7 +2769,7 @@ begin
       WriteLn(gObjReserve3, '1 DEAT');                         {005B71B8}
       if st5 <> '' then                                         {005B71EA..71FC}
         WriteLn(gObjReserve3, '2 DATE ' +                      {005B7202..728D CatN3}
-          sub_00582C24(DataModule2.tblPersonenSttag.AsString,        {57C Tag}
+          GedcomDatum(DataModule2.tblPersonenSttag.AsString,        {57C Tag}
                        DataModule2.tblPersonenStmonat.AsString,      {580 Monat}
                        DataModule2.tblPersonenStjahr.AsString));     {584 Jahr}
       if Trim(DataModule2.tblPersonenStort.AsString) <> '' then      {005B72AC..72B8}
@@ -2835,7 +2820,7 @@ begin
       WriteLn(gObjReserve3, '1 BURI');                         {005B76E9}
       if st5 <> '' then                                         {005B771B..772D}
         WriteLn(gObjReserve3, '2 DATE ' +                      {005B7733..77BD CatN3}
-          sub_00582C24(DataModule2.tblPersonenBegtag.AsString,       {590 Tag}
+          GedcomDatum(DataModule2.tblPersonenBegtag.AsString,       {590 Tag}
                        DataModule2.tblPersonenBegmonat.AsString,     {594 Monat}
                        DataModule2.tblPersonenBegjahr.AsString));    {598 Jahr}
       if Trim(DataModule2.tblPersonenBegort.AsString) <> '' then     {005B77DD..77E9}
@@ -3122,7 +3107,7 @@ begin
         WriteLn(gObjReserve3, '2 TYPE RELI');                 {005B924D..9261}
         if Trim(DataModule2.tblEhenHjahr.AsString) <> '' then   {005B9266..9291}
           WriteLn(gObjReserve3, '2 DATE ' +                   {005B9297..931D CatN3}
-            sub_00582C24(DataModule2.tblEhenHtag.AsString,      {418 Tag}
+            GedcomDatum(DataModule2.tblEhenHtag.AsString,      {418 Tag}
                          DataModule2.tblEhenHmonat.AsString,    {41C Monat}
                          DataModule2.tblEhenHjahr.AsString));   {420 Jahr}
         if Trim(DataModule2.tblEhenHort.AsString) <> '' then    {005B9322..934D jbe -> 005B9720 (skip PLAC/LOC/WITN/SOUR)}
@@ -3177,7 +3162,7 @@ begin
         WriteLn(gObjReserve3, '2 TYPE CIVIL');                {005B97A0..97B4}
         if Trim(DataModule2.tblEhenSajahr.AsString) <> '' then  {005B97B9..97E4}
           WriteLn(gObjReserve3, '2 DATE ' +                   {005B97EA..9870 CatN3}
-            sub_00582C24(DataModule2.tblEhenSatag.AsString,     {42C Tag}
+            GedcomDatum(DataModule2.tblEhenSatag.AsString,     {42C Tag}
                          DataModule2.tblEhenSamonat.AsString,   {430 Monat}
                          DataModule2.tblEhenSajahr.AsString));  {434 Jahr}
         if Trim(DataModule2.tblEhenSaort.AsString) <> '' then   {005B9875..98A0 jbe -> 005B9C73}
@@ -3231,7 +3216,7 @@ begin
         WriteLn(gObjReserve3, '1 DIV');                       {005B9CDA..9CEE}
         if Trim(DataModule2.tblEhenSchjahr.AsString) <> '' then {005B9CF3..9D1E}
           WriteLn(gObjReserve3, '2 DATE ' +                   {005B9D24..9DAA CatN3}
-            sub_00582C24(DataModule2.tblEhenSchtag.AsString,    {444 Tag}
+            GedcomDatum(DataModule2.tblEhenSchtag.AsString,    {444 Tag}
                          DataModule2.tblEhenSchmonat.AsString,  {448 Monat}
                          DataModule2.tblEhenSchjahr.AsString)); {44C Jahr}
         if Trim(DataModule2.tblEhenSchort.AsString) <> '' then  {005B9DAF..9DDA jbe -> 005BA00C}
@@ -3819,7 +3804,7 @@ begin
             sub_00576EB0(DataModule2.tblEhenEpnum.AsInteger, ep6); //005A6679..668E [ebp-50]
             DataModule2.tblPaareFm.AsString := ep6;             //005A6691..669B [2C8]
             DataModule2.tblPaareH.AsString :=                   //005A66A1..66F4 [2D4]
-              sub_00582C24(DataModule2.tblEhenHtag.AsString,    {418 Tag}
+              GedcomDatum(DataModule2.tblEhenHtag.AsString,    {418 Tag}
                            DataModule2.tblEhenHmonat.AsString,  {41C Monat}
                            DataModule2.tblEhenHjahr.AsString);  {420 Jahr}
             DataModule2.tblPaareHo.AsString :=
@@ -3829,7 +3814,7 @@ begin
             DataModule2.tblPaareHq.AsString :=
               DataModule2.tblEhenHqu.AsString;                  //005A6740..675D [2F8]
             DataModule2.tblPaareS.AsString :=                   //005A6763..67B6 [2DC]
-              sub_00582C24(DataModule2.tblEhenSatag.AsString,   {42C Tag}
+              GedcomDatum(DataModule2.tblEhenSatag.AsString,   {42C Tag}
                            DataModule2.tblEhenSamonat.AsString, {430 Monat}
                            DataModule2.tblEhenSajahr.AsString); {434 Jahr}
             DataModule2.tblPaareSo.AsString :=
@@ -3839,7 +3824,7 @@ begin
             DataModule2.tblPaareSq.AsString :=
               DataModule2.tblEhenSaqu.AsString;                 //005A6808..682B [2FC]
             DataModule2.tblPaareSch.AsString :=                 //005A6831..689C [2E4]
-              sub_00582C24(DataModule2.tblEhenSchtag.AsString,  {444 Tag}
+              GedcomDatum(DataModule2.tblEhenSchtag.AsString,  {444 Tag}
                            DataModule2.tblEhenSchmonat.AsString,{448 Monat}
                            DataModule2.tblEhenSchjahr.AsString);{44C Jahr}
             DataModule2.tblPaareScho.AsString :=
@@ -3901,7 +3886,7 @@ begin
             sub_00576EB0(DataModule2.tblPersonenNummer.AsInteger, n6); //005A6CBE..6CD6 [ebp-0E8]
             DataModule2.tblPaareFm.AsString := n6;              //005A6CDC..6CE6 [2C8]
             DataModule2.tblPaareH.AsString :=                   //005A6CEC..6D57 [2D4]
-              sub_00582C24(DataModule2.tblEhenHtag.AsString,    {418 Tag}
+              GedcomDatum(DataModule2.tblEhenHtag.AsString,    {418 Tag}
                            DataModule2.tblEhenHmonat.AsString,  {41C Monat}
                            DataModule2.tblEhenHjahr.AsString);  {420 Jahr}
             DataModule2.tblPaareHo.AsString :=
@@ -3911,7 +3896,7 @@ begin
             DataModule2.tblPaareHq.AsString :=
               DataModule2.tblEhenHqu.AsString;                  //005A6DAF..6DD2 [2F8]
             DataModule2.tblPaareS.AsString :=                   //005A6DD8..6E43 [2DC]
-              sub_00582C24(DataModule2.tblEhenSatag.AsString,   {42C Tag}
+              GedcomDatum(DataModule2.tblEhenSatag.AsString,   {42C Tag}
                            DataModule2.tblEhenSamonat.AsString, {430 Monat}
                            DataModule2.tblEhenSajahr.AsString); {434 Jahr}
             DataModule2.tblPaareSo.AsString :=
@@ -3921,7 +3906,7 @@ begin
             DataModule2.tblPaareSq.AsString :=
               DataModule2.tblEhenSaqu.AsString;                 //005A6E9B..6EBE [2FC]
             DataModule2.tblPaareSch.AsString :=                 //005A6EC4..6F2F [2E4]
-              sub_00582C24(DataModule2.tblEhenSchtag.AsString,  {444 Tag}
+              GedcomDatum(DataModule2.tblEhenSchtag.AsString,  {444 Tag}
                            DataModule2.tblEhenSchmonat.AsString,{448 Monat}
                            DataModule2.tblEhenSchjahr.AsString);{44C Jahr}
             DataModule2.tblPaareScho.AsString :=
@@ -4255,7 +4240,7 @@ begin
   monat := Copy(st5, 4, 2);                          //005A7FA2..FB2 [ebp-224]
   st4 := DateToStr(Date);                            //005A7FB7..FD7
   tag := Copy(st4, 1, 2);                            //005A7FDC..FEC [ebp-22C]
-  datumsText := sub_00582C24(tag, monat, jahr);             //005A7FF1..FF9 [ebp-218]
+  datumsText := GedcomDatum(tag, monat, jahr);             //005A7FF1..FF9 [ebp-218]
   zeile := '1 DATE ' + datumsText;                              //005A7FFE..800F Cat3 [ebp-214]
   WriteLn(f, zeile);                                     //005A8014..8026
   if gIntWert35 = 1 then                                 //005A802B..8032 jne->809D
@@ -4515,11 +4500,11 @@ begin
           DataModule2.tblPersonenHausname.AsString + '/');
       WriteLn(f, '2 TYPE estate');                       //005A92D2
     end;
-    if ucase(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then //005A92E8..9323 jne->9340
+    if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then //005A92E8..9323 jne->9340
       WriteLn(f, '1 SEX F')                              //005A9325
-    else if ucase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then //005A9340..937B jne->9398
+    else if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then //005A9340..937B jne->9398
       WriteLn(f, '1 SEX M')                              //005A937D
-    else if (ucase(DataModule2.tblPersonenGeschlecht.AsString) = 'X') or //005A9398..93D3 je->9402
+    else if (UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'X') or //005A9398..93D3 je->9402
        (Trim(DataModule2.tblPersonenGeschlecht.AsString) = '') then //005A93D5..9400 jne->9418
       WriteLn(f, '1 SEX U');                             //005A9402
     if Trim(DataModule2.tblPersonenBeruf.AsString) <> '' then //005A9418..9443 jbe->94E5
@@ -4544,7 +4529,7 @@ begin
     begin
       WriteLn(f, '1 BIRT');                              //005A96DF
       if Trim(DataModule2.tblPersonenGebjahr.AsString) <> '' then //005A96F5..9720 jbe->97AE
-        WriteLn(f, '2 DATE ' + sub_00582C24(             //005A9726..9797 CatN3
+        WriteLn(f, '2 DATE ' + GedcomDatum(             //005A9726..9797 CatN3
           DataModule2.tblPersonenGebtag.AsString,              //   554 Tag
           DataModule2.tblPersonenGebmonat.AsString,            //   558 Monat
           DataModule2.tblPersonenGebjahr.AsString));           //   55C Jahr
@@ -4585,7 +4570,7 @@ begin
     begin
       WriteLn(f, '1 CHR');                                //005A9B2F
       if Trim(DataModule2.tblPersonenTaufjahr.AsString) <> '' then //005A9B45..9B70 jbe->9BFE
-        WriteLn(f, '2 DATE ' + sub_00582C24(               //005A9B76..9BE7 CatN3
+        WriteLn(f, '2 DATE ' + GedcomDatum(               //005A9B76..9BE7 CatN3
           DataModule2.tblPersonenTauftag.AsString,              //   564 Tag
           DataModule2.tblPersonenTaufmonat.AsString,            //   568 Monat
           DataModule2.tblPersonenTaufjahr.AsString));           //   56C Jahr
@@ -4635,7 +4620,7 @@ begin
     begin
       WriteLn(f, '1 DEAT');                                //005AA051
       if Trim(DataModule2.tblPersonenStjahr.AsString) <> '' then //005AA067..A092 jbe->A120
-        WriteLn(f, '2 DATE ' + sub_00582C24(               //005AA098..A109 CatN3
+        WriteLn(f, '2 DATE ' + GedcomDatum(               //005AA098..A109 CatN3
           DataModule2.tblPersonenSttag.AsString,                //   57C Tag
           DataModule2.tblPersonenStmonat.AsString,              //   580 Monat
           DataModule2.tblPersonenStjahr.AsString));             //   584 Jahr
@@ -4683,7 +4668,7 @@ begin
     begin
       WriteLn(f, '1 BURI');                                 //005AA56E
       if Trim(DataModule2.tblPersonenBegjahr.AsString) <> '' then //005AA584..A5AF jbe->A63D
-        WriteLn(f, '2 DATE ' + sub_00582C24(                //005AA5B5..A638 CatN3
+        WriteLn(f, '2 DATE ' + GedcomDatum(                //005AA5B5..A638 CatN3
           DataModule2.tblPersonenBegtag.AsString,                //   590 Tag
           DataModule2.tblPersonenBegmonat.AsString,              //   594 Monat
           DataModule2.tblPersonenBegjahr.AsString));             //   598 Jahr
@@ -4916,7 +4901,7 @@ begin
       / 'm'=[2C8], Nummer-Feld Fn [2D0]); edi wird als reiner Scratch
       behandelt: Vatersnummer inline als Table1Vater [538] utteredert}
     DataModule2.tblEhen.First;                              //005AB801..80E TDataSet.First
-    if ucase(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then //005AB815..B849 jne->B9A5 Upper [ebp-828]
+    if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'M' then //005AB815..B849 jne->B9A5 Upper [ebp-828]
       {AB83F cmp 'M'; AB844 LStrCmp; AB849 jne->B9A5 }
     begin
       DataModule2.tblPaare.IndexName := 'v';                //005AB86E..B87B 'v'=5AFA04
@@ -4934,7 +4919,7 @@ begin
         end;
       end;
     end
-    else if ucase(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then //005AB9A5..B9D9 jne->BB29 Upper
+    else if UCaseOSB(DataModule2.tblPersonenGeschlecht.AsString) = 'W' then //005AB9A5..B9D9 jne->BB29 Upper
       {AB9C9 cmp 'W'; AB9D4 LStrCmp; AB9D9 jne->BB29 }
     begin
       DataModule2.tblPaare.IndexName := 'm';                //005AB9FE..BA0B 'm'=5AF7C4

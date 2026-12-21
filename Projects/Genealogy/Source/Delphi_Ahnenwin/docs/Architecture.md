@@ -2081,3 +2081,5 @@ Namens- und Ortsregister werden im Datenmodul aufgebaut und fuer die
 Vorschau ausgelesen. `AHNRegisterModell` entscheidet ueber das Gruppieren
 und die unterschiedliche Behandlung leerer Namenszusaetze und von `NN`.
 Das Formular steuert weiterhin die Vorschau.
+OFB-Grossschreibung und GEDCOM-Datumsformatierung verwenden direkt die
+vorhandenen Formathelfer statt formularlokaler Weiterleitungen.
