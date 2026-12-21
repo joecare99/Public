@@ -2054,6 +2054,8 @@ Der angebotene Einstieg `gedein_5` verwendet weiterhin den zweistufigen
 GEDCOM-Import. Die ausschliesslich von den entfernten Importen verwendeten
 Formularmethoden, Ehe- und Datums-Hilfsketten sind ebenfalls entfernt;
 weiterhin genutzte Formatierungshelfer bleiben erhalten.
+Die nicht aufgerufene zweite OFB-Implementierung `ofb3` und weitere
+ungenutzte Hilfsmethoden sind entfernt; das angebotene OFB nutzt `ofb2`.
 Die Oberflaechentexte des zweistufigen GEDCOM-Imports und der GEDCOM-
 Dateifilter liegen in `AHNImportExportUIStrings`; die DFM-Texte bleiben
 eine separate Ressource. Texte und Dialogreihenfolge bleiben unveraendert.
