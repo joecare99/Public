@@ -7154,6 +7154,7 @@ begin
   Result.Beruf := tblPersonenBeruf.AsString;
   Result.Religion := tblPersonenReligion.AsString;
   Result.ID := tblPersonenIDNR.AsString;
+  Result.Lebt := tblPersonenLebt.AsString;
 end;
 
 procedure TDataModule2.ErstelleGedcomPaare(

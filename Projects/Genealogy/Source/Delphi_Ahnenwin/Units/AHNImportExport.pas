@@ -2380,43 +2380,8 @@ begin
         WriteLn(gObjReserve3, '2 WWW ' +                       {005B82C0 CatN3}
           DataModule2.tblPersonenUr.AsString);
     end;
-    {Schwab-Notiz (Namex [5BC]); notizMerker-Merker - erstes '1 NOTE', dann '2 CONT'}
-    if Trim(DataModule2.tblPersonenNamex.AsString) <> '' then        {005B82F4..830F}
-    begin
-      if notizMerker = 0 then                                           {005B8317}
-      begin
-        notizMerker := 1;                                               {005B831D}
-        if gIntWert35 = 1 then                               {005B8329}
-          WriteLn(gObjReserve3, '1 NOTE Schrw.: ' +            {005B835B CatN3}
-            AnsiToUtf8(DataModule2.tblPersonenNamex.AsString))
-        else
-          WriteLn(gObjReserve3, '1 NOTE Schrw.: ' +            {005B83A3 CatN3}
-            DataModule2.tblPersonenNamex.AsString);
-      end
-      else
-      begin
-        if gIntWert35 = 1 then                               {005B83D3}
-          WriteLn(gObjReserve3, '2 CONT Schrw.: ' +            {005B8405 CatN3}
-            AnsiToUtf8(DataModule2.tblPersonenNamex.AsString))
-        else
-          WriteLn(gObjReserve3, '2 CONT Schrw.: ' +            {005B844A CatN3}
-            DataModule2.tblPersonenNamex.AsString);
-        notizMerker := 1;                                               {005B846E}
-      end;
-    end;
-    {Lebt-Notiz [5B4]; nach 'Schrw.'-Ausgabe ist notizMerker immer 1 -> immer '2 CONT'}
-    if Trim(DataModule2.tblPersonenLebt.AsString) = 'j' then         {005B8483..84A7 LStrCmp /'j'/}
-    begin
-      if notizMerker = 0 then                                           {005B84AF}
-        WriteLn(gObjReserve3, '1 NOTE lebt: ' +                {005B84D0 CatN3}
-          DataModule2.tblPersonenLebt.AsString)
-      else
-      begin
-        WriteLn(gObjReserve3, '2 CONT lebt: ' +                {005B8515 CatN3}
-          DataModule2.tblPersonenLebt.AsString);
-      end;
-      notizMerker := 1;                                                 {005B8539 - in beiden Zweigen erreicht}
-    end;
+    SchreibeGedcomPersonZusatzNotizen(gObjReserve3, Person, notizMerker,
+      gIntWert35 = 1, True);
     {Notizen zum Kommentar (TMemoField [5B0]) - ueber Form27.CheckBox1 abschaltbar}
     if Form27.chkTexteausschlie223en.Checked then                            {005B853E..8555 [318] vtbl+0C4 GetChecked}
     begin                                                       {005B8878 - Completion folgt in C4}
@@ -3498,50 +3463,8 @@ begin
             Trim(DataModule2.tblPersonenUr.AsString));
       end;
     end;
-    {Ableger Namex [5BC] - Schreibung/Schriftlinie}
-    if Trim(DataModule2.tblPersonenNamex.AsString) <> '' then     //005AB11F..B14A jbe->AB2A8
-    begin
-      if notizMerker = 0 then                                      //005AB150..B154 jne->AB205
-      begin
-        notizMerker := 1;                                          //005AB15A
-        if gIntWert35 = 1 then                            //005AB161..B168 jne->AB1C0
-          WriteLn(f, '1 NOTE Schrw.: ' + AnsiToUtf8(         //005AB16A..1BB CatN3
-            DataModule2.tblPersonenNamex.AsString))
-        else                                                 //005AB1BB jmp->B2A8
-          WriteLn(f, '1 NOTE Schrw.: ' +                     //005AB1C0..200
-            DataModule2.tblPersonenNamex.AsString);
-      end
-      else                                                   //005AB200 jmp->B2A8
-      begin
-        if gIntWert35 = 1 then                            //005AB205..B20C jne->AB261
-          WriteLn(f, '2 CONT Schrw.: ' + AnsiToUtf8(         //005AB20E..25F CatN3
-            DataModule2.tblPersonenNamex.AsString))
-        else                                                 //005AB25F jmp->B2A1
-          WriteLn(f, '2 CONT Schrw.: ' +                     //005AB261..29C
-            DataModule2.tblPersonenNamex.AsString);
-        notizMerker := 1;                                          //005AB2A1
-      end;
-    end;
-    {Lebt [5B4]: 1 NOTE/2 CONT 'lebt: '-Markierungen - im Original
-      ANSPRUCHSLOS mit AnsiToUtf8 geschrieben (Abweichung zum
-      gIntWert35-Muster der Ueber-/Unterfelder, 1:1 uebernommen)}
-    if Trim(DataModule2.tblPersonenLebt.AsString) <> '' then      //005AB2A8..B2DC jne->AB3EC
-    begin
-      if notizMerker = 0 then                                      //005AB2E2..B2E6 jne->AB36F
-      begin
-        notizMerker := 1;                                          //005AB2EC
-        if DataModule2.tblPersonenLebt.AsString = 'j' then        //005AB2F3..B316 jne->B3EC (LStrCmp 'j')
-          WriteLn(f, '1 NOTE lebt: ' + AnsiToUtf8(           //005AB31C..36D
-            DataModule2.tblPersonenLebt.AsString));
-      end
-      else                                                   //005AB36D jmp->B3EC
-      begin
-        if DataModule2.tblPersonenLebt.AsString = 'j' then        //005AB36F..B392 jne->B3E5 (ohne Trim)
-          WriteLn(f, '2 CONT lebt: ' + AnsiToUtf8(           //005AB394..3E0
-            DataModule2.tblPersonenLebt.AsString));
-        notizMerker := 1;                                          //005AB3E5
-      end;
-    end;
+    SchreibeGedcomPersonZusatzNotizen(f, Person, notizMerker,
+      gIntWert35 = 1, False);
     {Anmerkung zum Kommentar (TMemoField [5B0]) - ueber Form27.CheckBox1
       abschaltbar (TOKBottomDlg1.GetChecked vtbl+0C4 per [318])}
     if Form27.chkTexteausschlie223en.Checked then                        //005AB3EC..B403 jne->AB801

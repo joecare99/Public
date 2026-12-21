@@ -16,10 +16,61 @@ procedure SchreibeGedcomKopf(var ADatei: TextFile; const ADateiname: AnsiString;
 procedure SchreibeGedcomPersonKennung(var ADatei: TextFile; ANummer: Integer);
 procedure SchreibeGedcomPersonFelder(var ADatei: TextFile;
   const APerson: TGedcomExportPerson; AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomPersonZusatzNotizen(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; var ANotizMerker: Integer;
+  AUtf8, AVorfahren: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomPersonZusatzNotizen(var ADatei: TextFile;
+  const APerson: TGedcomExportPerson; var ANotizMerker: Integer;
+  AUtf8, AVorfahren: Boolean);
+var
+  Praefix, Text: AnsiString;
+begin
+  if Trim(APerson.Namex) <> '' then
+  begin
+    if ANotizMerker = 0 then
+    begin
+      Praefix := IEGedcomNotiz;
+      ANotizMerker := 1;
+    end
+    else
+      Praefix := IEGedcomNotizFortsetzung;
+    Text := APerson.Namex;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, Praefix + IEGedcomSchreibweise + Text);
+    ANotizMerker := 1;
+  end;
+  if AVorfahren then
+  begin
+    if Trim(APerson.Lebt) = 'j' then
+    begin
+      if ANotizMerker = 0 then Praefix := IEGedcomNotiz
+      else Praefix := IEGedcomNotizFortsetzung;
+      WriteLn(ADatei, Praefix + IEGedcomLebt + APerson.Lebt);
+      ANotizMerker := 1;
+    end;
+  end
+  else if Trim(APerson.Lebt) <> '' then
+  begin
+    if ANotizMerker = 0 then
+    begin
+      ANotizMerker := 1;
+      if APerson.Lebt = 'j' then
+        WriteLn(ADatei, IEGedcomNotiz + IEGedcomLebt + AnsiToUtf8(APerson.Lebt));
+    end
+    else
+    begin
+      if APerson.Lebt = 'j' then
+        WriteLn(ADatei, IEGedcomNotizFortsetzung + IEGedcomLebt +
+          AnsiToUtf8(APerson.Lebt));
+      ANotizMerker := 1;
+    end;
+  end;
+end;
 
 procedure SchreibeGedcomPersonKennung(var ADatei: TextFile; ANummer: Integer);
 begin

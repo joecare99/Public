@@ -40,6 +40,7 @@ type
     procedure TestGedcomAbsender;
     procedure TestGedcomKopf;
     procedure TestGedcomPerson;
+    procedure TestGedcomPersonZusatzNotizen;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -48,6 +49,68 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomPersonZusatzNotizen;
+var
+  Person: TGedcomExportPerson;
+  Merker: Integer;
+
+  function Ausgabe(AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomPersonZusatzNotizen(Datei, Person, Merker, AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Person.Namex := 'M' + #252 + 'ller';
+  Person.Lebt := 'j';
+  Merker := 0;
+  CheckEquals(string('1 NOTE Schrw.: M' + #$C3#$BC + 'ller'#13#10 +
+    '2 CONT lebt: j'#13#10), string(Ausgabe(True, True)));
+  CheckEquals(1, Merker);
+  Person.Namex := '';
+  Person.Lebt := ' j ';
+  Merker := 0;
+  CheckEquals('1 NOTE lebt:  j '#13#10, string(Ausgabe(False, True)));
+  CheckEquals(1, Merker);
+  Merker := 0;
+  CheckEquals('', string(Ausgabe(False, False)));
+  CheckEquals(1, Merker);
+  Person.Lebt := 'n';
+  Merker := 0;
+  CheckEquals('', string(Ausgabe(False, True)));
+  CheckEquals(0, Merker);
+  Merker := 0;
+  CheckEquals('', string(Ausgabe(False, False)));
+  CheckEquals(1, Merker);
+  Person.Namex := 'Alt';
+  Person.Lebt := '';
+  Merker := 1;
+  CheckEquals('2 CONT Schrw.: Alt'#13#10, string(Ausgabe(False, False)));
+  CheckEquals(1, Merker);
+end;
 
 procedure THelperTests.TestGedcomPerson;
 var

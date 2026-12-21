@@ -6,7 +6,7 @@ type
   TGedcomExportPerson = record
     Nummer: Integer;
     Vornamen, Name, Namex, Rufname, Hausname: AnsiString;
-    Geschlecht, Beruf, Religion, ID: AnsiString;
+    Geschlecht, Beruf, Religion, ID, Lebt: AnsiString;
   end;
 
 function GedcomExportVornamen(const AVornamen: AnsiString;

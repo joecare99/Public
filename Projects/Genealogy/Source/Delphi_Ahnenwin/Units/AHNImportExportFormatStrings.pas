@@ -69,6 +69,10 @@ const
   IEGedcomBeruf = '1 OCCU ';
   IEGedcomReligion = '1 RELI ';
   IEGedcomID = '1 IDNO ';
+  IEGedcomNotiz = '1 NOTE ';
+  IEGedcomNotizFortsetzung = '2 CONT ';
+  IEGedcomSchreibweise = 'Schrw.: ';
+  IEGedcomLebt = 'lebt: ';
 
 implementation
 
