@@ -143,6 +143,8 @@ Ahnenschwund-Erkennung; die zugehoerige Indexsuche und Wiederherstellung
 der aktuellen Tabellenzeile liegen im Datenmodul.
 Alphabetische Vorfahrenzeilen werden aus Datenrecords im Anzeige-ViewModel
 formatiert; das Datenmodul liest und schreibt die zugehoerigen Tabellen.
+Die Generationsgrenzen der chronologischen Ausgabe liegen im Model; das
+Datenmodul schreibt die daraus folgenden Leer- und Ueberschriftszeilen.
 Die bestehende Partnerpruefung nutzt weiterhin die an Personen gebundene
 Ehetabelle; beim deaktivierten Master kann deren Bereich veraltet sein.
 Dieses bisherige Verhalten wurde bei der Auslagerung nicht geaendert.

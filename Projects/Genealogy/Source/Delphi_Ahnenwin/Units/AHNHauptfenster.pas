@@ -3483,27 +3483,10 @@ begin
         //und Generationsueberschriften in Table14 (0E0) erzeugen.
         if listenArt <> 1 then                           //00608F7A
         begin
-          //00608F80-00608FA8: bei geradem Kek eine Leerzeile schreiben.
-          if Round(DataModule2.tblVorfahrenKek.AsFloat) mod 2 = 0 then
-          begin
-            DataModule2.tblAusgabeZeilen.Append;                  //00608FB7
-            DataModule2.tblAusgabeZeilenZeile.AsString := ' ';    //00608FD0
-            DataModule2.tblAusgabeZeilen.Post;                    //00608FE5
-          end;
-          aktuelleNummer := DataModule2.tblPersonen7Nummer.AsInteger; //00609002 [ebp-24]
-          //00609055-0060915A: Generationsueberschrift nur wenn
-          //Power(2, laufZaehler) > Round(Kek/ebx); mit der zweiten
-          //Potenzgrenze wird die Schleife frueh beendet.
-          if not (Exp(laufZaehler * Ln(2)) > Round(DataModule2.tblVorfahrenKek.AsFloat / potenzBasis)) then //006090AD
-          begin
-            if not (Exp(potenzGrenze * Ln(2)) > Round(DataModule2.tblVorfahrenKek.AsFloat / potenzBasis)) then //00609108
-              Break;                                     //->0060B693
-            DataModule2.tblAusgabeZeilen.Append;                  //0060911B
-            RoemischeZahl(laufZaehler, textPuffer);                   //0060912B
-            DataModule2.tblAusgabeZeilenZeile.AsString := textPuffer;   //00609145
-            DataModule2.tblAusgabeZeilen.Post;                    //0060915A
-            Inc(laufZaehler);                                   //00609160
-          end;
+          if not DataModule2.BereiteChronologischeVorfahrenzeileVor(
+            potenzBasis, potenzGrenze, laufZaehler, textPuffer,
+            aktuelleNummer) then
+            Break;
           //00609161-00609603: Ehen des Vorfahren aus Table18
           //(140) lesen und als 'ooS ' bzw. 'oo '-Zeilen in
           //Table14Zeile ergaenzen. CheckBox14/15 steuern die

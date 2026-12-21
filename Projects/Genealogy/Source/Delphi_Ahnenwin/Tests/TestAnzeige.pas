@@ -37,6 +37,7 @@ type
     procedure TestElterngeschwisterSammlung;
     procedure TestVorfahrenlauf;
     procedure TestVorfahrenDuplikate;
+    procedure TestVorfahrenGenerationsgrenzen;
     procedure TestSpitzVorfahrenlauf;
     procedure TestVerwandtenzeile;
     procedure TestVorfahrenUntertitel;
@@ -133,6 +134,15 @@ begin
   finally
     Nummerierung.Free;
   end;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenGenerationsgrenzen;
+begin
+  Check(TVorfahrenAusgabeModel.GenerationsAktion(14, 10, 3, 1) = vgaWeiter);
+  Check(TVorfahrenAusgabeModel.GenerationsAktion(20, 10, 3, 1) = vgaUeberschrift);
+  Check(TVorfahrenAusgabeModel.GenerationsAktion(80, 10, 3, 2) = vgaEnde);
+  Check(TVorfahrenAusgabeModel.GenerationsAktion(79, 10, 3, 2) = vgaEnde,
+    'Die historische Rundung wird vor dem Grenzvergleich angewendet');
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenAlphabetzeile;

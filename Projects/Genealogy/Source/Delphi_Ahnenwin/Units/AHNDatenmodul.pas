@@ -972,6 +972,8 @@ type
       ADuplikate: TVorfahrenDuplikateModel): Integer;
     procedure SchreibeVorfahrenAlphabetzeile(AFormat: TVorfahrenAlphabetFormat;
       var ANummerText, ADatumText: string);
+    function BereiteChronologischeVorfahrenzeileVor(ABasis, AGrenze: Integer;
+      var AGeneration: Integer; var AText: string; out ANummer: Integer): Boolean;
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
     procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
@@ -2914,6 +2916,32 @@ begin
     end;
   until False;                                     {00601F1E}
   Result := True;
+end;
+
+function TDataModule2.BereiteChronologischeVorfahrenzeileVor(
+  ABasis, AGrenze: Integer; var AGeneration: Integer; var AText: string;
+  out ANummer: Integer): Boolean;
+var
+  Aktion: TVorfahrenGenerationsAktion;
+begin
+  if Round(tblVorfahrenKek.AsFloat) mod 2 = 0 then
+  begin
+    tblAusgabeZeilen.Append;
+    tblAusgabeZeilenZeile.AsString := ' ';
+    tblAusgabeZeilen.Post;
+  end;
+  ANummer := tblPersonen7Nummer.AsInteger;
+  Aktion := TVorfahrenAusgabeModel.GenerationsAktion(tblVorfahrenKek.AsFloat,
+    ABasis, AGrenze, AGeneration);
+  Result := Aktion <> vgaEnde;
+  if Aktion = vgaUeberschrift then
+  begin
+    tblAusgabeZeilen.Append;
+    RoemischeZahl(AGeneration, AText);
+    tblAusgabeZeilenZeile.AsString := AText;
+    tblAusgabeZeilen.Post;
+    Inc(AGeneration);
+  end;
 end;
 
 procedure TDataModule2.SchreibeVorfahrenAlphabetzeile(

@@ -116,6 +116,12 @@ type
   public
     function IstDuplikat(ANummer: Integer): Boolean;
   end;
+  TVorfahrenGenerationsAktion = (vgaWeiter, vgaUeberschrift, vgaEnde);
+  TVorfahrenAusgabeModel = class
+  public
+    class function GenerationsAktion(AKek: Double; ABasis, AGrenze,
+      AGeneration: Integer): TVorfahrenGenerationsAktion; static;
+  end;
   TSpitzVorfahrenlaufModel = class
   private
     FGrenze, FLaufnummer, FPersonen, FSuchindex, FGeneration,
@@ -415,6 +421,17 @@ begin
   Nummer := Zahl6(ANummer);
   Result := Pos(Nummer, FNummern) > 0;
   if not Result then FNummern := '*' + Nummer + FNummern;
+end;
+
+class function TVorfahrenAusgabeModel.GenerationsAktion(AKek: Double;
+  ABasis, AGrenze, AGeneration: Integer): TVorfahrenGenerationsAktion;
+begin
+  if Exp(AGeneration * Ln(2)) > Round(AKek / ABasis) then
+    Result := vgaWeiter
+  else if Exp(AGrenze * Ln(2)) > Round(AKek / ABasis) then
+    Result := vgaUeberschrift
+  else
+    Result := vgaEnde;
 end;
 
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;

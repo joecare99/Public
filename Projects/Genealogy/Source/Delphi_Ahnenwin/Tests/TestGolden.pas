@@ -2255,8 +2255,10 @@ var
   spitzProbe: TSpitzLaufProbe;
   duplikate: TVorfahrenDuplikateModel;
   arbeitsnamen, manifestNachher: TStringList;
-  backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet: string;
-  i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter: Integer;
+  backupPfad, unterschied, pdfPfad, nummerPuffer, datumPuffer, erwartet,
+    textTest: string;
+  i, j, altePersonNummer, tabellenAnzahl, basisIndex, alterJahresfilter,
+    generationTest, nummerTest, anzahlVorher: Integer;
   personen: array[0..7] of Integer;
   personenTabellen: array of TTable;
   personenAktiv: array of Boolean;
@@ -3058,6 +3060,23 @@ begin
         CheckEquals(personen[i], DataModule2.tblVorfahrenNummer.AsInteger);
         CheckEquals(i + 1, Round(DataModule2.tblVorfahrenKek.AsFloat));
       end;
+      Check(DataModule2.tblVorfahren.FindKey([2]));
+      Check(DataModule2.tblPersonen7.FindKey([personen[1]]));
+      generationTest := 1;
+      textTest := 'vorher';
+      anzahlVorher := DataModule2.tblAusgabeZeilen.RecordCount;
+      Check(not DataModule2.BereiteChronologischeVorfahrenzeileVor(1, 1,
+        generationTest, textTest, nummerTest));
+      CheckEquals(personen[1], nummerTest);
+      CheckEquals(1, generationTest);
+      CheckEquals('vorher', textTest);
+      CheckEquals(anzahlVorher + 1, DataModule2.tblAusgabeZeilen.RecordCount,
+        'Leerzeile wird historisch vor der Grenzpruefung geschrieben');
+      Check(DataModule2.BereiteChronologischeVorfahrenzeileVor(1, 2,
+        generationTest, textTest, nummerTest));
+      CheckEquals(2, generationTest);
+      CheckEquals('I', textTest);
+      CheckEquals('I', DataModule2.tblAusgabeZeilenZeile.AsString);
       Check(DataModule2.tblVorfahren.FindKey([4]));
       Check(DataModule2.tblPersonen7.FindKey([personen[3]]));
       erwartet := DataModule2.tblPersonen7Sttag.AsString + '.' +
