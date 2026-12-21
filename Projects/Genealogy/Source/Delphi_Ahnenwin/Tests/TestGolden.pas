@@ -63,7 +63,7 @@ uses
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML,
   AHNExcelExport, AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportDienst;
+  AHNGedcomExportDienst, AHNOFBFilterModell;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -327,6 +327,8 @@ var
   ExportPerson: TGedcomExportPerson;
   FamilienQuellen: TGedcomFamilienQuellen;
   EheAnzahl: Integer;
+  OFBFilter: TOFBFilter;
+  EhePosition: Integer;
 
   procedure Person(ANummer, AVater, AMutter: Integer; const AGeschlecht: string);
   begin
@@ -337,6 +339,8 @@ var
     TestDaten.tblPersonenGeschlecht.AsString := AGeschlecht;
     if ANummer = 11 then
     begin
+      TestDaten.tblPersonenName.AsString := 'Mustermann';
+      TestDaten.tblPersonenHausname.AsString := 'Hof';
       TestDaten.tblPersonenTaufpat.AsString := 'Testpate';
       TestDaten.tblPersonenTodesurs.AsString := 'Testursache';
       TestDaten.tblPersonenQuelle.AsString := 'Testquelle';
@@ -354,6 +358,10 @@ var
     TestDaten.tblEhen2Nummer.AsInteger := APerson;
     TestDaten.tblEhen2Epnum.AsInteger := APartner;
     TestDaten.tblEhen2Verbind.AsString := 'Eheschliessung';
+    if APartner = 12 then
+      TestDaten.tblEhen2Saort.AsString := 'Berlin'
+    else
+      TestDaten.tblEhen2Saort.AsString := 'Hamburg';
     TestDaten.tblEhen2Hqu.AsString := 'Kirchenquelle';
     TestDaten.tblEhen2Saqu.AsString := 'Standesquelle';
     TestDaten.tblEhen2Schqu.AsString := 'Scheidungsquelle';
@@ -715,6 +723,26 @@ begin
     CheckEquals(0, EheAnzahl);
     Check(TestDaten.tblEhen.Eof);
     CheckEquals(14, TestDaten.tblVorfahrenNummer.AsInteger);
+    Check(TestDaten.tblPersonen.FindKey([11]));
+    TestDaten.tblEhen4.Open;
+    TestDaten.tblEhen4.IndexName := 'num';
+    OFBFilter.Namen := '*Mustermann*';
+    OFBFilter.Orte := '*Berlin*';
+    OFBFilter.Hofnamen := '*';
+    OFBFilter.NurHofnamen := False;
+    CheckFalse(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    Check(TestDaten.tblEhen4.Eof or
+      (TestDaten.tblEhen4Nummer.AsInteger <> 11));
+    OFBFilter.Orte := '*Hamburg*';
+    Check(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    TestDaten.tblEhen4.First;
+    EhePosition := TestDaten.tblEhen4.RecNo;
+    OFBFilter.Hofnamen := '*Hof*';
+    OFBFilter.NurHofnamen := True;
+    Check(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
+    CheckEquals(EhePosition, TestDaten.tblEhen4.RecNo);
+    OFBFilter.Hofnamen := '*Andere*';
+    CheckFalse(TestDaten.PasstOFBPersonZumFilter(OFBFilter));
   finally
     Fortschritt.Free;
     TestDaten.Free;

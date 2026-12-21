@@ -2175,6 +2175,10 @@ und Heiratsquellen an einen Ortswert gebunden, die Scheidungsquelle nicht.
 Auch die Paarereignisse des Gesamtexports werden aus einem Daten-Snapshot im
 GEDCOM-Dienst ausgegeben; dessen abweichende Orts- und Quellenbedingungen
 sowie die besondere Behandlung des Datumsplatzhalters bleiben erhalten.
+Fuer das OFB liegen Filterlisten und Trefferregeln im Filtermodell. Das
+Datenmodul bewertet die aktuelle Person und durchlaeuft bei Bedarf ihre Ehen;
+die historische Ueberschreibung des Ortstreffers bei mehreren Ehen bleibt
+ebenso erhalten wie die vorrangige Hofnamenfilterung.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:

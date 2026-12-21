@@ -81,7 +81,7 @@ uses
   AHNGedcomBDEImport, AHNGedcomProtokoll, ShellAPI,
   AHNInterneBerichtOptionen, AHNVirtuelleFelder, AHNAuswahlVM, AHNImportExportUIStrings,
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBLebenslinienVM, AHNAdressenExport,
-  AHNImportExportFormatStrings, AHNGedcomExportSchreiber, AHNGedcomExportModell,
+  AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
   AHNGedcomExportDienst;
 
 {$R ..\Forms\ImportExport.DFM}
@@ -161,13 +161,9 @@ end;
 procedure TForm3.ofb2;
 var
   krg: Integer;                                 {0058CBBE [ebp-8] Table1.Nummer}
-  namFilter, ortFilter, husFilter: AnsiString;  {0058CD54/58/5C [ebp-54/58/5C]}
-  agu: Boolean;                                 {0058CD31 [ebp-5D]}
-  bl: Boolean;                                  {0058CD35 [ebp-5E]}
+  OFBFilter: TOFBFilter;
   gueltig: Boolean;                             {0058CD39 [ebp-60]}
   noch: Boolean;                                {CFAF-Knoten-Control}
-  husHit: Boolean;                              {0058D038 setg [ebp-5F]}
-  ok: Boolean;                                  {0058D3D1 Gate al}
   eheIndex: Integer;                                 {0058D79E esi Table18-Ehenzaehler}
   s, u, s1, u48: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
   i: Integer;                                   {0058CD7D [ebp-64] Loop-Zaehler / 005904AF Ehen-Rest}
@@ -214,27 +210,11 @@ begin
   DataModule2.tblEhen4.IndexName := 'num';                    {0058CCFD..58CD08 5953AC}
   DataModule2.tblEhen4.First;                                 {0058CD14..1A}
   DataModule2.tblEhen4.DisableControls;                       {0058CD24..2C}
-  agu := False;                                              {0058CD31 [ebp-5D]}
-  bl := False;                                               {0058CD35 [ebp-5E]}
-  gueltig := False;                                          {0058CD39 [ebp-60]}
-  if Form24.lstWert6.Count > 0 then                          {0058CD3D..54 [368] +0C4 = Count}
-    gueltig := True;                                         {0058CD56}
-  namFilter := '';                                           {0058CD5A..62}
-  for i := 1 to Form24.lstWert3.Count do                     {0058CD69..CDB8 [300]}
-    namFilter := namFilter + '*' + Form24.lstWert3.Items[i-1]; {0058CD82..B2 CatN edx=3 [ebp-6C]}
-  namFilter := namFilter + '*';                              {0058CDC5 @LStrCat}
-  ortFilter := '';                                           {0058CDCD..D2}
-  for i := 1 to Form24.lstWert4.Count do                     {0058CDD9..58CE28 [304]}
-    ortFilter := ortFilter + '*' + Form24.lstWert4.Items[i-1];
-  ortFilter := ortFilter + '*';                              {0058CE35}
-  husFilter := '';                                           {0058CE3D..42}
-  for i := 1 to Form24.lstWert6.Count do                     {0058CE49..58CE98 [368]}
-    husFilter := husFilter + '*' + Form24.lstWert6.Items[i-1];
-  husFilter := husFilter + '*';                              {0058CEA5}
+  OFBFilter := ErstelleOFBFilter(Form24.lstWert3.Items,
+    Form24.lstWert4.Items, Form24.lstWert6.Items);
+  gueltig := OFBFilter.NurHofnamen;
   if gueltig then                                            {0058CEAA..CF cmp [ebp-60],0 je->CECF}
   begin
-    agu := False;                                            {0058CEB0}
-    bl := False;                                             {0058CEB4}
     Form24.radHeiratsDatum.Visible := True;                     {0058CEB8..CF [38C] +0C8 SetVisible}
   end;
   DataModule2.tblEhen3.Open;                                  {0058CECF..E1 [0E8] TTable}
@@ -275,49 +255,7 @@ begin
         end;
       end;
       { 0058CFF0: M-Filterblock }
-      husHit := Pos('*' + DataModule2.tblPersonenHausname.AsString + '*',
-                    husFilter) > 0;                                 {0058CFF0..D038 setg [ebp-5F]}
-      if not gueltig then                                           {0058D03C..40 jne->D1CB}
-      begin
-        agu := Pos('*' + DataModule2.tblPersonenName.AsString + '*',
-                   namFilter) > 0;                                  {0058D046..D08E setg [ebp-5D]}
-        bl := (Pos('*' + DataModule2.tblPersonenGebort.AsString + '*',
-                   ortFilter) > 0) or                               {0058D092..D0DA jg->D1C6}
-              (Pos('*' + DataModule2.tblPersonenTaufort.AsString + '*',
-                   ortFilter) > 0) or                               {0058D0E0..D128}
-              (Pos('*' + DataModule2.tblPersonenStort.AsString + '*',
-                   ortFilter) > 0) or                               {0058D12E..D176}
-              (Pos('*' + DataModule2.tblPersonenBegort.AsString + '*',
-                   ortFilter) > 0);                                 {0058D178..D1C8 [ebp-5E]}
-        if not bl then                                              {0058D1D5..D9 jne->D361}
-          if DataModule2.tblEhen4.FindKey(                           {0058D1DF..D21A [140] 'num'}
-             [DataModule2.tblPersonenNummer.AsInteger]) then
-          begin
-            while DataModule2.tblEhen4Nummer.AsInteger =            {0058D333..5B je->D225}
-                  DataModule2.tblPersonenNummer.AsInteger do
-            begin
-              bl := (Pos('*' + DataModule2.tblEhen4Saort.AsString + '*',
-                         ortFilter) > 0) or                         {0058D225..D307 setg [ebp-5E]}
-                    (Pos('*' + DataModule2.tblEhen4Hort.AsString + '*',
-                         ortFilter) > 0) or                         {0058D273..D2BB}
-                    (Pos('*' + DataModule2.tblEhen4Schort.AsString + '*',
-                         ortFilter) > 0);                           {0058D2BD..D305}
-              DataModule2.tblEhen4.Next;                             {0058D30B..D318}
-              if DataModule2.tblEhen4.Eof then                       {0058D331 jne->D361}
-                Break;
-            end;
-          end;
-      end;
-      if namFilter = '*' then agu := True;                          {0058D361..D370}
-      if ortFilter = '*' then bl := True;                           {0058D374..D383}
-      if husFilter = '*' then husHit := True;                       {0058D387..D396 [ebp-5F]}
-      if gueltig then                                               {0058D39A..D3D3}
-        ok := husHit
-      else if (namFilter = '*') and (ortFilter = '*') then          {0058D3A5..D3C1 je->D3CF}
-        ok := True                                                  {0058D3CF}
-      else
-        ok := agu and bl;                                           {0058D3C3..D3CD}
-      if ok then                                                    {0058D3D1 test je->DA23}
+      if DataModule2.PasstOFBPersonZumFilter(OFBFilter) then
       begin
         DataModule2.tblOFBArbeit.Append;                                         {0058D3D9 [8B8] TDataSet}
         DataModule2.tblOFBArbeitNam.AsString := DataModule2.tblPersonenName.AsString; {0058D3E0..D41E [91C]:=[540]}
@@ -394,8 +332,6 @@ begin
   DataModule2.tblPersonen.First;                                        {0058DA6D..77}
   if gueltig then                                                  {0058DA7C..A5 je->E996}
   begin
-    agu := False;                                                  {0058DA86}
-    bl := False;                                                   {0058DA8A}
     Form24.radHeiratsDatum.Visible := True;                           {0058DA8E..A5 [38C] +0C8 SetVisible}
   end;
   { 0058DAA5 jmp 0058E996 - Schleifen-Condition 2. Table1-Pass (W-Zweig) }
@@ -432,49 +368,7 @@ begin
         end;
       end;
       { 0058DBAF: W-Filterblock (Spiegel CFF0) }
-      husHit := Pos('*' + DataModule2.tblPersonenHausname.AsString + '*',
-                    husFilter) > 0;                                 {0058DBAF..DBF7 setg [ebp-5F]}
-      if not gueltig then                                           {0058DBFB..FF jne->DD8A}
-      begin
-        agu := Pos('*' + DataModule2.tblPersonenName.AsString + '*',
-                   namFilter) > 0;                                  {0058DC05..DC4D setg [ebp-5D]}
-        bl := (Pos('*' + DataModule2.tblPersonenGebort.AsString + '*',
-                   ortFilter) > 0) or                               {0058DC51..DC99 jg->DD85}
-              (Pos('*' + DataModule2.tblPersonenTaufort.AsString + '*',
-                   ortFilter) > 0) or                               {0058DC9F..DCE7}
-              (Pos('*' + DataModule2.tblPersonenStort.AsString + '*',
-                   ortFilter) > 0) or                               {0058DCED..DD35}
-              (Pos('*' + DataModule2.tblPersonenBegort.AsString + '*',
-                   ortFilter) > 0);                                 {0058DD37..DD87 [ebp-5E]}
-        if not bl then                                              {0058DD94..D98 jne->DF20}
-          if DataModule2.tblEhen4.FindKey(                           {0058DD9E..DDD9 [140] 'num'}
-             [DataModule2.tblPersonenNummer.AsInteger]) then
-          begin
-            while DataModule2.tblEhen4Nummer.AsInteger =            {0058DEF2..DF1A je->DDE4}
-                  DataModule2.tblPersonenNummer.AsInteger do
-            begin
-              bl := (Pos('*' + DataModule2.tblEhen4Saort.AsString + '*',
-                         ortFilter) > 0) or                         {0058DDE4..DEC6 setg [ebp-5E]}
-                    (Pos('*' + DataModule2.tblEhen4Hort.AsString + '*',
-                         ortFilter) > 0) or                         {0058DE32..DE7A}
-                    (Pos('*' + DataModule2.tblEhen4Schort.AsString + '*',
-                         ortFilter) > 0);                           {0058DE7C..DEC4}
-              DataModule2.tblEhen4.Next;                             {0058DECA..DED7}
-              if DataModule2.tblEhen4.Eof then                       {0058DEF0 jne->DF20}
-                Break;
-            end;
-          end;
-      end;
-      if namFilter = '*' then agu := True;                          {0058DF20..DF2F}
-      if ortFilter = '*' then bl := True;                           {0058DF33..DF42}
-      if husFilter = '*' then husHit := True;                       {0058DF46..DF55}
-      if gueltig then                                               {0058DF59..DF92}
-        ok := husHit
-      else if (namFilter = '*') and (ortFilter = '*') then
-        ok := True
-      else
-        ok := agu and bl;
-      if ok then                                                    {0058DF90..DF92 je->E974}
+      if DataModule2.PasstOFBPersonZumFilter(OFBFilter) then
       begin
         u48 := Zahl6(DataModule2.tblPersonenNummer.AsInteger);      {0058DF98..DFAA [534] -> [ebp-48]}
         if DataModule2.tblEhen4.FindKey(                             {0058DFB2..DFED je->E689}

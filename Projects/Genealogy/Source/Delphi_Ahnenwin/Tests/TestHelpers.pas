@@ -5,7 +5,8 @@ interface
 uses
   TestFramework, Windows, SysUtils, Classes, DateUtils, AHNHelpers, AHNGlobals, AHNOFBOrte,
   AHNAdressenExport, AHNRegisterModell, AHNOFBRegister, AHNOFBLebenslinien,
-  AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell;
+  AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
+  AHNOFBFilterModell;
 
 type
   THelperTests = class(TTestCase)
@@ -52,6 +53,7 @@ type
     procedure TestGedcomPersonEreignisZusatzfelder;
     procedure TestGedcomVorfahrenFamilienereignis;
     procedure TestGedcomPaarEreigniskopf;
+    procedure TestOFBFilter;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -60,6 +62,38 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestOFBFilter;
+var
+  Namen, Orte, Hoefe: TStringList;
+  Filter: TOFBFilter;
+begin
+  Namen := TStringList.Create;
+  Orte := TStringList.Create;
+  Hoefe := TStringList.Create;
+  try
+    Filter := ErstelleOFBFilter(Namen, Orte, Hoefe);
+    Check(OFBFilterAuswahl(Filter, False, False, False));
+    Namen.Add('Meier');
+    Orte.Add('Berlin');
+    Filter := ErstelleOFBFilter(Namen, Orte, Hoefe);
+    Check(OFBFilterTreffer(Filter.Namen, 'Meier'));
+    CheckFalse(OFBFilterTreffer(Filter.Namen, 'meier'));
+    Check(OFBOrtsfilterTreffer(Filter.Orte, '', 'Berlin', '', ''));
+    Check(OFBFilterAuswahl(Filter, True, True, False));
+    CheckFalse(OFBFilterAuswahl(Filter, True, False, True));
+    Hoefe.Add('Hof');
+    Filter := ErstelleOFBFilter(Namen, Orte, Hoefe);
+    Check(Filter.NurHofnamen);
+    Check(OFBFilterAuswahl(Filter, False, False,
+      OFBFilterTreffer(Filter.Hofnamen, 'Hof')));
+    CheckFalse(OFBFilterAuswahl(Filter, True, True, False));
+  finally
+    Hoefe.Free;
+    Orte.Free;
+    Namen.Free;
+  end;
+end;
 
 procedure THelperTests.TestGedcomPaarEreigniskopf;
 var

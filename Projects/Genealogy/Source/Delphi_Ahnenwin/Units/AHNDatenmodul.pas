@@ -17,7 +17,7 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageHTML,
   AHNFamilienblattHTML, AHNAdressenExport, AHNOFBLebenslinien,
-  AHNGedcomExportModell;
+  AHNGedcomExportModell, AHNOFBFilterModell;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -919,6 +919,7 @@ type
     function OrtslistenPersonenAnzahl: Integer;
     function FamilienblattPersonenAnzahl: Integer;
     procedure BereiteFamilienblattQuellenVor;
+    function PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
     function LeseOFBVerweis(ANummer: Integer; var AAlterIndex: AnsiString;
@@ -8218,6 +8219,33 @@ begin
   if Result then
     AVerweis := tblOFBArbeitNm.AsInteger;
   tblOFBArbeit.IndexName := AAlterIndex;
+end;
+
+function TDataModule2.PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
+var
+  Name, Ort, Hofname: Boolean;
+begin
+  Hofname := OFBFilterTreffer(AFilter.Hofnamen, tblPersonenHausname.AsString);
+  Name := False;
+  Ort := False;
+  if not AFilter.NurHofnamen then
+  begin
+    Name := OFBFilterTreffer(AFilter.Namen, tblPersonenName.AsString);
+    Ort := OFBOrtsfilterTreffer(AFilter.Orte, tblPersonenGebort.AsString,
+      tblPersonenTaufort.AsString, tblPersonenStort.AsString,
+      tblPersonenBegort.AsString);
+    if not Ort then
+      if tblEhen4.FindKey([tblPersonenNummer.AsInteger]) then
+        while tblEhen4Nummer.AsInteger = tblPersonenNummer.AsInteger do
+        begin
+          Ort := OFBFilterTreffer(AFilter.Orte, tblEhen4Saort.AsString) or
+            OFBFilterTreffer(AFilter.Orte, tblEhen4Hort.AsString) or
+            OFBFilterTreffer(AFilter.Orte, tblEhen4Schort.AsString);
+          tblEhen4.Next;
+          if tblEhen4.Eof then Break;
+        end;
+  end;
+  Result := OFBFilterAuswahl(AFilter, Name, Ort, Hofname);
 end;
 
 function TDataModule2.LeseOFBOrt(const AOrt: AnsiString;
