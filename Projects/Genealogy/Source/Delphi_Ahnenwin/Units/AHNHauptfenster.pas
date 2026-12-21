@@ -1930,11 +1930,11 @@ end;
 
 procedure TForm1.vorf_erm2(ANummer: Integer; AText: AnsiString; var AFlag: Integer);
 var
-  i, a, b, c, h, hmax: Integer; {zählvariablen: 0060131F, -18, -0C, -1C, -10, -14}
+  i: Integer;
   d, oo: Double;            {Kekulé-Zahlen: 006012D9, -42, -50}
-  lit: AnsiString;              {bearbeitete Nummernliste: 00600FE9}
   ganstr, eingabe: string;
-  s0, s1, s2, s3, s4: AnsiString; {Titel- und Datumsbausteine}
+  s0, s1, s2, s4: AnsiString; {Titel- und Datumsbausteine}
+  Lauf: TSpitzVorfahrenlaufModel;
 begin
   //00600F50: Vorfahren ermitteln: Der Urvater wird in die Arbeits-Tabelle
   //Table24 gesetzt und je Generation beide Eltern in neue Tabellenzeilen
@@ -1953,7 +1953,6 @@ begin
     Exit;
   end;
   {00600FE9-00600FF6: Die Nummernliste und der Listentitel werden gesetzt.}
-  lit := '';                          {00600FE9}
   gStrWert1 := 'Vorfahren von';   {00600FF1}
   gUntertitel := TAnzeigeViewModel.VorfahrenUntertitel(
     BearbeitenFrame.cmbWert4.Text, BearbeitenFrame.dbeVornamen.Field.AsString,
@@ -2007,11 +2006,8 @@ begin
     Generationen berechnet.}
   if (gModus = 'Vorgr1') and (i > 9) then
     i := 9;
-  a := 1;                             {00601340-0060134E}
-  b := 1;
-  c := 1;
-  h := 0;                             {00601355}
-  hmax := 0;                          {0060135A}
+  Lauf := TSpitzVorfahrenlaufModel.Create(i);
+  try
   {0060126E-00601273: Vor der Tabellenarbeit das Formular aktualisieren.}
   Form1.Refresh;
   {00601278-006012CA: Drei Tabellen des Datenmoduls werden geoeffnet.}
@@ -2033,9 +2029,9 @@ begin
   DataModule2.tblVorfahren.IndexName := '';
   DataModule2.tblVorfahren.Append;
   DataModule2.tblVorfahrenNummer.AsInteger := ANummer; {006013B7}
-  DataModule2.tblVorfahrenLfdn.AsInteger := a;         {006013C4}
-  DataModule2.tblVorfahrenPp.AsInteger := b;           {006013D5}
-  DataModule2.tblVorfahrenGen.AsInteger := h;          {0060142B}
+  DataModule2.tblVorfahrenLfdn.AsInteger := Lauf.Laufnummer;
+  DataModule2.tblVorfahrenPp.AsInteger := Lauf.Personen;
+  DataModule2.tblVorfahrenGen.AsInteger := Lauf.Generation;
   DataModule2.tblVorfahrenKek.AsFloat := d;            {006013E8}
   DataModule2.tblVorfahrenKekr.AsFloat := oo;          {006012FD}
   DataModule2.tblVorfahrenGeschlecht.AsString := AText; {0060143E}
@@ -2047,25 +2043,22 @@ begin
   {006014B6-006014F2: Fortschrittsanzeige setzen.}
   BearbeitenFrame.lblWert19.Caption := 'Vorfahren ermitteln';        {006014B6}
   lab18ein;
-  BearbeitenFrame.lblWert18.Caption := IntToStr(b);                  {006014CD}
+  BearbeitenFrame.lblWert18.Caption := IntToStr(Lauf.Personen);
   BearbeitenFrame.lblWert18.Refresh;
   {006014F7-00601F23: Jede Tabellenzeile erzeugt den naechsten Schritt.
     Der Zyklus endet, wenn der Hochzaehler h die Zielgeneration
     ueberschreitet oder keine laufende Nummer mehr existiert.}
   repeat
     {006014CD-006014F2: Fortschrittszeile fuer diese Zeile setzen.}
-    BearbeitenFrame.lblWert18.Caption := IntToStr(b);
+    BearbeitenFrame.lblWert18.Caption := IntToStr(Lauf.Personen);
     BearbeitenFrame.lblWert18.Refresh;
     {006014F7-0060151E: Datensatz der laufenden Nummer c lesen.}
-    if not DataModule2.tblVorfahren.FindKey([c]) then
+    if not DataModule2.tblVorfahren.FindKey([Lauf.Suchindex]) then
       Break;                                       {0060151E}
     d := DataModule2.tblVorfahrenKek.AsFloat;           {00601524}
     oo := DataModule2.tblVorfahrenKekr.AsFloat;         {00601535}
-    c := c + 1;                                    {00601546}
     {00601549-00601593: Neue Generation ab der naechsten Zweierpotenz.}
-    if not (Trunc(oo * 2.0) < Trunc(Exp(Ln(2) * (h + 1)))) then
-      h := h + 1;
-    if h > i then                                  {00601596}
+    if not Lauf.BeginneZeile(oo) then
       Break;                                       {0060159C}
     {006015A2-006015D1: Der Personenstammsatz zur laufenden Nummer.}
     if DataModule2.tblVorfahrenNummer.AsInteger <= 0 then
@@ -2080,22 +2073,19 @@ begin
     if DataModule2.tblPersonen7Vater.AsInteger > 0 then
     begin
       {006015FB-00601636: Nummernkennung des Vaters und Duplikatscheck}
-      s1 := zahl6(DataModule2.tblPersonen7Vater.AsInteger);
-      if Pos(s1, lit) = 0 then
+      if Lauf.ReserviereElternteil(DataModule2.tblPersonen7Vater.AsInteger) then
       begin
-        a := a + 1;                                {00601638}
         {0060164E-0060165D: Der Vater liegt im Personenstamm (Tabelle9)}
         if DataModule2.tblPersonen6.FindKey([DataModule2.tblPersonen7Vater.AsInteger]) then
         begin
-          b := b + 1;                              {00601665}
+          Lauf.MerkeElternteil(DataModule2.tblPersonen7Vater.AsInteger);
           DataModule2.tblVorfahren.Append;              {00601670}
           DataModule2.tblVorfahrenNummer.AsInteger := DataModule2.tblPersonen7Vater.AsInteger; {0060167D}
-          DataModule2.tblVorfahrenLfdn.AsInteger := a;  {0060168F}
-          DataModule2.tblVorfahrenPp.AsInteger := b;    {006016A2}
+          DataModule2.tblVorfahrenLfdn.AsInteger := Lauf.Laufnummer;
+          DataModule2.tblVorfahrenPp.AsInteger := Lauf.Personen;
           DataModule2.tblVorfahrenKekr.AsFloat := oo * 2.0; {006016AD}
           DataModule2.tblVorfahrenKek.AsFloat := d * 2.0;   {006016CD}
           DataModule2.tblVorfahrenGeschlecht.AsString := 'm'; {006016F5}
-          lit := lit + s1 + '*';                   {00601712}
           {0060173B-0060195B: Das Ehepaar-Register zum Vater. Ohne
             Treffer wird der Beschreibungsteil uebersprungen (00601D61).}
           if DataModule2.tblEhen4.FindKey([DataModule2.tblPersonen7Vater.AsInteger]) then {00601742}
@@ -2146,20 +2136,18 @@ begin
               DataModule2.tblEhen4.Next;
               {00601D61-00601D82: Der Zeilenwert wird bei neuen
                 Hoechstwerten in die Spalte Gen geschrieben.}
-              if h > hmax then
+              if Lauf.NeueHoechsteGeneration then
               begin
-                DataModule2.tblVorfahrenGen.AsInteger := h; {00601D69}
-                hmax := h;                        {00601D7F}
+                DataModule2.tblVorfahrenGen.AsInteger := Lauf.Generation;
               end;
               DataModule2.tblVorfahren.Post;            {00601D82}
             end; {while Registerzeilen}
           end
           else                                     {00601D59}
           begin
-            if h > hmax then
+            if Lauf.NeueHoechsteGeneration then
             begin
-              DataModule2.tblVorfahrenGen.AsInteger := h;
-              hmax := h;
+              DataModule2.tblVorfahrenGen.AsInteger := Lauf.Generation;
             end;
             DataModule2.tblVorfahren.Post;              {00601D82}
           end;
@@ -2174,26 +2162,22 @@ begin
       uebersprungen.}
     if DataModule2.tblPersonen7Mutter.AsInteger > 0 then
     begin
-      s3 := zahl6(DataModule2.tblPersonen7Mutter.AsInteger);
-      if Pos(s3, lit) = 0 then
+      if Lauf.ReserviereElternteil(DataModule2.tblPersonen7Mutter.AsInteger) then
       begin
-        a := a + 1;                                {00601DE4}
         {00601DF0-00601E0B: Vorkommen im Personenstamm pruefen}
         if DataModule2.tblPersonen6.FindKey([DataModule2.tblPersonen7Mutter.AsInteger]) then
         begin
-          b := b + 1;                              {00601E11}
+          Lauf.MerkeElternteil(DataModule2.tblPersonen7Mutter.AsInteger);
           DataModule2.tblVorfahren.Append;              {00601E14}
           DataModule2.tblVorfahrenNummer.AsInteger := DataModule2.tblPersonen7Mutter.AsInteger; {00601E29}
-          DataModule2.tblVorfahrenLfdn.AsInteger := a;  {00601E3B}
-          DataModule2.tblVorfahrenPp.AsInteger := b;    {00601E4E}
+          DataModule2.tblVorfahrenLfdn.AsInteger := Lauf.Laufnummer;
+          DataModule2.tblVorfahrenPp.AsInteger := Lauf.Personen;
           DataModule2.tblVorfahrenKekr.AsFloat := oo * 2.0 + 1; {00601E59}
           DataModule2.tblVorfahrenKek.AsFloat := d * 2.0 + 1;   {00601E7F}
           DataModule2.tblVorfahrenGeschlecht.AsString := 'w'; {00601EAD}
-          lit := lit + s3 + '*';                   {00601EBA}
-          if h > hmax then
+          if Lauf.NeueHoechsteGeneration then
           begin
-            DataModule2.tblVorfahrenGen.AsInteger := h;
-            hmax := h;
+            DataModule2.tblVorfahrenGen.AsInteger := Lauf.Generation;
           end;
           DataModule2.tblVorfahren.Post;                {00601F0E}
         end;
@@ -2209,13 +2193,16 @@ begin
   begin
     {00601F54-00601FB7: Anzahl der Generationen (h) und geschaetzte
       Personenanzahl (Laeenge der Nummerliste / 7 gerundet + 1).}
-    ganstr := IntToStr(h);                         {00601F5C}
-    s1 := lit + ' Generation(en) / ' + ganstr +
-          IntToStr(Round(Length(lit) / 7) + 1) + ' Person(en) gefunden.';
+    ganstr := IntToStr(Lauf.Generation);
+    s1 := Lauf.Nummern + ' Generation(en) / ' + ganstr +
+          IntToStr(Round(Length(Lauf.Nummern) / 7) + 1) + ' Person(en) gefunden.';
     ShowMessage(s1);                               {00601FB7}
   end;
   {00601FC4-00601FDB: Hauptformular am Schluss aktualisieren.}
   Form1.Refresh;
+  finally
+    Lauf.Free;
+  end;
 end;
 
 procedure TForm1.Hilfe1Click(Sender: TObject);

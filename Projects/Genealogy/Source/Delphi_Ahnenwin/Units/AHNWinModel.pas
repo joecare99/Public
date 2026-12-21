@@ -98,6 +98,23 @@ type
     function Generation(AKek: Extended): Integer;
     function PersonenAnzahl: Integer;
   end;
+  TSpitzVorfahrenlaufModel = class
+  private
+    FGrenze, FLaufnummer, FPersonen, FSuchindex, FGeneration,
+      FHoechsteGeneration: Integer;
+    FNummern: string;
+  public
+    constructor Create(AGrenze: Integer);
+    function BeginneZeile(AKekr: Double): Boolean;
+    function ReserviereElternteil(ANummer: Integer): Boolean;
+    procedure MerkeElternteil(ANummer: Integer);
+    function NeueHoechsteGeneration: Boolean;
+    property Laufnummer: Integer read FLaufnummer;
+    property Personen: Integer read FPersonen;
+    property Suchindex: Integer read FSuchindex;
+    property Generation: Integer read FGeneration;
+    property Nummern: string read FNummern;
+  end;
   TFamilienNummerierung = class
   private
     FGruppe, FAnzahl: Integer;
@@ -362,6 +379,41 @@ begin
   Result := Pos(IntToStr(ANummer), FPersonen) = 0;
   if Result then
     FPersonen := FPersonen + IntToStr(ANummer) + '*';
+end;
+
+constructor TSpitzVorfahrenlaufModel.Create(AGrenze: Integer);
+begin
+  inherited Create;
+  FGrenze := AGrenze;
+  FLaufnummer := 1;
+  FPersonen := 1;
+  FSuchindex := 1;
+end;
+
+function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;
+begin
+  Inc(FSuchindex);
+  if not (Trunc(AKekr * 2.0) < Trunc(Exp(Ln(2) * (FGeneration + 1)))) then
+    Inc(FGeneration);
+  Result := FGeneration <= FGrenze;
+end;
+
+function TSpitzVorfahrenlaufModel.ReserviereElternteil(ANummer: Integer): Boolean;
+begin
+  Result := (ANummer > 0) and (Pos(Zahl6(ANummer), FNummern) = 0);
+  if Result then Inc(FLaufnummer);
+end;
+
+procedure TSpitzVorfahrenlaufModel.MerkeElternteil(ANummer: Integer);
+begin
+  Inc(FPersonen);
+  FNummern := FNummern + Zahl6(ANummer) + '*';
+end;
+
+function TSpitzVorfahrenlaufModel.NeueHoechsteGeneration: Boolean;
+begin
+  Result := FGeneration > FHoechsteGeneration;
+  if Result then FHoechsteGeneration := FGeneration;
 end;
 
 class function TAdoptionsAuswahlModel.IstArtZulaessig(const AArt: string): Boolean;

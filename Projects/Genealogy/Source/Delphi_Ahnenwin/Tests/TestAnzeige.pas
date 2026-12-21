@@ -36,6 +36,7 @@ type
     procedure TestBeziehungslisteBehaeltHistorischeDeduplizierung;
     procedure TestElterngeschwisterSammlung;
     procedure TestVorfahrenlauf;
+    procedure TestSpitzVorfahrenlauf;
     procedure TestVerwandtenzeile;
     procedure TestVorfahrenUntertitel;
     procedure TestFamilienNummerierung;
@@ -129,6 +130,38 @@ begin
     CheckEquals('', TFamilienNummerierung.Indexjahr('', ''));
   finally
     Nummerierung.Free;
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestSpitzVorfahrenlauf;
+var
+  Lauf: TSpitzVorfahrenlaufModel;
+begin
+  Lauf := TSpitzVorfahrenlaufModel.Create(1);
+  try
+    CheckEquals(1, Lauf.Suchindex);
+    CheckEquals(1, Lauf.Laufnummer);
+    CheckEquals(1, Lauf.Personen);
+    Check(Lauf.BeginneZeile(1));
+    CheckEquals(1, Lauf.Generation);
+    CheckEquals(2, Lauf.Suchindex);
+    Check(not Lauf.ReserviereElternteil(0));
+    Check(Lauf.ReserviereElternteil(42));
+    CheckEquals(2, Lauf.Laufnummer);
+    CheckEquals(1, Lauf.Personen, 'Fehlender Personensatz reserviert nur die Laufnummer');
+    Check(Lauf.ReserviereElternteil(43));
+    Lauf.MerkeElternteil(43);
+    CheckEquals(3, Lauf.Laufnummer);
+    CheckEquals(2, Lauf.Personen);
+    CheckEquals('000043*', Lauf.Nummern);
+    Check(not Lauf.ReserviereElternteil(43));
+    Check(not Lauf.ReserviereElternteil(1000043), 'Historische Sechsstellenkollision');
+    Check(Lauf.NeueHoechsteGeneration);
+    Check(not Lauf.NeueHoechsteGeneration);
+    Check(not Lauf.BeginneZeile(2));
+    CheckEquals(2, Lauf.Generation);
+  finally
+    Lauf.Free;
   end;
 end;
 
