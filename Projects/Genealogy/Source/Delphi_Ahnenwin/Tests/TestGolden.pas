@@ -17,6 +17,7 @@ type
   published
     procedure TestFixtureVoraussetzungen;
     procedure TestStartAuswahllisten;
+    procedure TestBerufsUndHofnamenUmbenennen;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestFrischeTestordnerUndManifest;
@@ -98,6 +99,9 @@ type
   TBerufscanFehlerProbe = class
     function Passt(const AWert: string): Boolean;
     procedure Empfangen(const ATreffer: TPersonenSuchtreffer);
+  end;
+  TBenennungTestFehler = class
+    procedure VorEdit(DataSet: TDataSet);
   end;
   TGedcomFortschrittProbe = class
     Anzahl, LetzteNummer: Integer;
@@ -335,6 +339,104 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+procedure TBenennungTestFehler.VorEdit(DataSet: TDataSet);
+begin
+  raise Exception.Create('Benennung-Testfehler');
+end;
+
+procedure TGoldenTests.TestBerufsUndHofnamenUmbenennen;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  Fehler: TBenennungTestFehler;
+  Fehlermeldung: Boolean;
+
+  procedure Person(ANummer: Integer; const ABeruf, AHof: string);
+  begin
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := ANummer;
+    Daten.tblPersonenBeruf.AsString := ABeruf;
+    Daten.tblPersonenHausname.AsString := AHof;
+    Daten.tblPersonen.Post;
+  end;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'benennung_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblBerufe.EmptyTable;
+    Daten.tblHofnamen.EmptyTable;
+    Daten.tblPersonen.Open;
+    Person(11, 'Alt', 'Althof');
+    Person(12, 'Alt', 'Althof');
+    Person(13, 'Andere', 'Andererhof');
+    Daten.tblPersonen2.Open;
+    Daten.tblPersonen3.Open;
+    Daten.tblPersonen4.Open;
+    Daten.tblPersonen5.Open;
+    Daten.tblPersonen6.Open;
+    Daten.tblBerufe.Open;
+    Daten.tblBerufe.Append;
+    Daten.tblBerufeOcc.AsString := 'Alt';
+    Daten.tblBerufe.Post;
+    Daten.tblBerufe.Append;
+    Daten.tblBerufeOcc.AsString := 'Neu';
+    Daten.tblBerufe.Post;
+    Daten.tblHofnamen.Open;
+    Daten.tblHofnamen.Append;
+    Daten.tblHofnamenHofname.AsString := 'Althof';
+    Daten.tblHofnamen.Post;
+    Check(Daten.tblPersonen.FindKey([13]));
+    Daten.BerufUmbenennen('Alt', 'Neu');
+    CheckEquals(13, Daten.tblPersonenNummer.AsInteger);
+    Check(not Daten.tblPersonen.ControlsDisabled);
+    Check(not Daten.tblBerufe.FindKey(['Alt']));
+    Check(Daten.tblBerufe.FindKey(['Neu']));
+    CheckEquals(1, Daten.tblBerufe.RecordCount);
+    Check(Daten.tblPersonen.FindKey([11]));
+    CheckEquals('Neu', Daten.tblPersonenBeruf.AsString);
+    Check(Daten.tblPersonen.FindKey([12]));
+    CheckEquals('Neu', Daten.tblPersonenBeruf.AsString);
+    Daten.HofnameUmbenennen('Althof', 'Neuhof');
+    CheckEquals(12, Daten.tblPersonenNummer.AsInteger);
+    Check(not Daten.tblPersonen.ControlsDisabled);
+    Check(not Daten.tblHofnamen.FindKey(['Althof']));
+    Check(Daten.tblHofnamen.FindKey(['Neuhof']));
+    Check(Daten.tblPersonen.FindKey([11]));
+    CheckEquals('Neuhof', Daten.tblPersonenHausname.AsString);
+    Daten.HofnameUmbenennen('Neuhof', 'Neuhof');
+    Check(Daten.tblHofnamen.FindKey(['Neuhof']));
+    Daten.BerufUmbenennen('Neu', '');
+    Check(not Daten.tblBerufe.FindKey(['Neu']));
+    CheckEquals(0, Daten.tblBerufe.RecordCount);
+    Check(Daten.tblPersonen.FindKey([12]));
+    CheckEquals('', Daten.tblPersonenBeruf.AsString);
+
+    Fehler := TBenennungTestFehler.Create;
+    try
+      Check(Daten.tblPersonen.FindKey([13]));
+      Daten.tblPersonen.BeforeEdit := Fehler.VorEdit;
+      Fehlermeldung := False;
+      try
+        Daten.HofnameUmbenennen('Neuhof', 'Fehlerhof');
+      except
+        on E: Exception do Fehlermeldung := E.Message = 'Benennung-Testfehler';
+      end;
+      Daten.tblPersonen.BeforeEdit := nil;
+      Check(Fehlermeldung);
+      CheckEquals(13, Daten.tblPersonenNummer.AsInteger);
+      Check(not Daten.tblPersonen.ControlsDisabled);
+    finally
+      Fehler.Free;
+    end;
+  finally
+    Daten.Free;
+  end;
 end;
 
 procedure TGoldenTests.TestGedcomPaaraufbau;

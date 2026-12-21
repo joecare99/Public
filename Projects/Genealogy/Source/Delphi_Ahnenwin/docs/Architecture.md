@@ -27,6 +27,10 @@ Suchrichtung und exakte Grossschreibung. Die Trefferansicht im Bearbeiten-Frame
 erhaelt Personendaten statt direkter Feldzugriffe. Der Scan stellt Position und
 Control-Sperre auch bei Fehlern wieder her. Das Ergaenzen eines leeren
 Nachnamens bleibt mit den bisherigen Tabellenoperationen im Datenmodul.
+Auch die Umbenennung von Berufen und Hofnamen verwendet das Datenmodul:
+Listenindex, vorhandene Zielwerte, leere Werte und die Aktualisierung der
+Personentabellen bleiben erhalten; bei Scanfehlern werden Controls wieder
+freigegeben und eine unveraenderte Datensatzposition wiederhergestellt.
 Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
 das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in

@@ -83,6 +83,8 @@ type
     FSpitzbasisTable9Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
+    procedure BenennungErsetzen(const AAlt, ANeu, AListenindex: string;
+      AListe: TTable; AListenfeld, APersonenfeld: TField);
     procedure LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,
       AElternteil: Integer; const AArt: string; AElternfeld: TField;
       var AZeile: Integer;
@@ -1087,6 +1089,8 @@ type
     procedure ErgaenzeLeerenNachnamen;
     procedure LeseBerufsliste(AWerte: TStrings);
     procedure LeseHofnamenliste(AWerte: TStrings);
+    procedure BerufUmbenennen(const AAlt, ANeu: string);
+    procedure HofnameUmbenennen(const AAlt, ANeu: string);
     procedure ScannePersonensuchfeld(AFeld: TPersonenSuchfeld;
       AFilter: TPersonenfeldPruefen;
       AEmpfaenger: TPersonenSuchtrefferEmpfaenger);
@@ -4974,6 +4978,78 @@ begin
     AWerte.Add(tblHofnamenHofname.AsString);
     tblHofnamen.Next;
   end;
+end;
+
+procedure TDataModule2.BenennungErsetzen(const AAlt, ANeu,
+  AListenindex: string; AListe: TTable; AListenfeld, APersonenfeld: TField);
+var
+  Person: Integer;
+begin
+  Person := tblPersonenNummer.AsInteger;
+  AListe.Open;
+  AListe.IndexName := AListenindex;
+  if AListe.FindKey([AAlt]) then
+    AListe.Delete;
+  if not AListe.FindKey([ANeu]) then
+    if Trim(ANeu) <> '' then
+    begin
+      AListe.Append;
+      AListenfeld.AsString := ANeu;
+      AListe.Post;
+    end;
+
+  if ANeu <> AAlt then
+  begin
+    tblPersonen.Open;
+    tblPersonen.DisableControls;
+    try
+      tblPersonen.First;
+      while not tblPersonen.Eof do
+      begin
+        if APersonenfeld.AsString = AAlt then
+        begin
+          tblPersonen.Edit;
+          APersonenfeld.AsString := ANeu;
+          tblPersonen.Post;
+        end;
+        tblPersonen.Next;
+      end;
+    finally
+      try
+        if not (tblPersonen.State in [dsEdit, dsInsert]) then
+        begin
+          tblPersonen.IndexName := '';
+          tblPersonen.FindKey([Person]);
+        end;
+      finally
+        tblPersonen.EnableControls;
+      end;
+    end;
+  end;
+end;
+
+procedure TDataModule2.BerufUmbenennen(const AAlt, ANeu: string);
+begin
+  BenennungErsetzen(AAlt, ANeu, DSIndexBeruf, tblBerufe, tblBerufeOcc,
+    tblPersonenBeruf);
+  tblPersonen2.Refresh;
+  tblPersonen3.Refresh;
+  tblPersonen4.Refresh;
+  tblPersonen5.Refresh;
+  tblPersonen6.Refresh;
+end;
+
+procedure TDataModule2.HofnameUmbenennen(const AAlt, ANeu: string);
+begin
+  BenennungErsetzen(AAlt, ANeu, '', tblHofnamen, tblHofnamenHofname,
+    tblPersonenHausname);
+  tblPersonen7.Open;
+  tblPersonen7.Refresh;
+  tblPersonen2.Refresh;
+  tblPersonen3.Refresh;
+  tblPersonen4.Refresh;
+  tblPersonen5.Refresh;
+  tblPersonen6.Refresh;
 end;
 
 procedure TDataModule2.ScannePersonensuchfeld(AFeld: TPersonenSuchfeld;
