@@ -23,6 +23,8 @@ const
   IEOFBDatenNichtLesebereit = 'Die OFB-Daten sind nicht lesebereit.';
   IEOFBDruckfelderFehlen = 'Die OFB-Druckfelder fehlen.';
   IEOFBKeineEintraege = 'Keine Eintraege.';
+  IEOFBUeberschriftTitel = 'OFB';
+  IEOFBUeberschriftFrage = #220'berschrift : ';
   IETextDateifilter = 'Text-Dateien (*.txt)|*.txt';
   IEAdressenSchreiben = 'Adressen schreiben';
   IEAdressenGeschrieben = ' Adresse(n) geschrieben.';

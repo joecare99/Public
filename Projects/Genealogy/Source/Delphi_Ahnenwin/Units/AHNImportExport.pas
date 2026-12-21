@@ -89,7 +89,7 @@ var
   Eingabe: string;
 begin
   Eingabe := AWert;
-  Result := InputQuery('OFB', #220'berschrift : ', Eingabe);
+  Result := InputQuery(IEOFBUeberschriftTitel, IEOFBUeberschriftFrage, Eingabe);
   if Result then AWert := Eingabe;
 end;
 
@@ -165,7 +165,7 @@ var
   k: Integer;                                   {00591C62 [ebp-18] Kommentar-Loop-Zaehler}
 begin
   if (DruckvorschauForm = nil) or DruckvorschauForm.Visible then
-    raise Exception.Create('Die Druckvorschau ist nicht verfuegbar.');
+    raise Exception.Create(IEOFBVorschauNichtVerfuegbar);
   { 0058CB84: OFB-Report ofb2 - zweite Variante des Ortsfamilienbuch-Reports.
     Aehnlich ofb3, aber die Ehen laufen ueber Table15 [0E8] ('num'-Index)
     statt Table18; Setup sammelt Form24-Filterstrings und oeffnet
@@ -1546,7 +1546,7 @@ begin
               if Trim(textPuffer) <> '' then                          {0059309D..B2 [ebp-8D8] Trim jbe->005930E6}
               begin
                 ErzeugeOFBPersonenlinie(textPuffer, eheIndex, s);                           {005930C7..CFA}
-                gStrTextWert36 := gStrTextWert36 + #13#10 + 'Mutter nicht bekannt: ' + s; {005930D4..01 CatN ebx edx=4}
+                gStrTextWert36 := gStrTextWert36 + #13#10 + IEOFBMutterUnbekannt + s; {005930D4..01 CatN ebx edx=4}
               end;
               DataModule2.tblPersonen.IndexName := '';              {005930E6..F2}
               DataModule2.tblPersonen.First;                        {005930F7..01}
@@ -1556,7 +1556,7 @@ begin
             begin
               ErzeugeOFBPersonenlinie(s50, eheIndex, s);                               {005943EE..4409 eax=Self edx=s50 ecx=esi=eheIndex}
               gStrTextWert36 := gStrTextWert36 + #13#10 +        {005943EE..441B CatN edx=4 ebx}
-                'Vater nicht bekannt: ' + s;                     {00595634}
+                IEOFBVaterUnbekannt + s;                     {00595634}
             end;
             s50 := '';                                           {00594420..4426 LStrClr [ebp-50]}
             DataModule2.tblPersonen.IndexName := '';                  {00594428..4434 [5C] xor edx}
@@ -1604,13 +1604,13 @@ begin
               DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {00594765..77D vtbl+1A0}
               if eli = 1 then                                    {0059477D..781 jne->0059485D}
               begin
-                if Pos('Mutter nicht bekannt: ', gStrTextWert36) = 0 then {00594787..795 jne->00594800}
+                if Pos(IEOFBMutterUnbekannt, gStrTextWert36) = 0 then {00594787..795 jne->00594800}
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {005947AF..7C7}
                   u := u + '*';                                  {005947CC..7D7 @LStrCat [5953B8]}
                   ErzeugeOFBPersonenlinie(u, eheIndex, s);                              {005947DC..7E7 eax=[ebp-4] Self}
                   gStrTextWert36 := gStrTextWert36 + #13#10 + #13#10 + {00594797..7F9 CatN ebx edx=5}
-                    'Kind(er), Mutter nicht bekannt: - ' + s;    {005947A3 [595654]}
+                    IEOFBKinderMutterUnbekannt + s;    {005947A3 [595654]}
                 end else
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {0059480E..82B}
@@ -1642,13 +1642,13 @@ begin
               DataModule2.tblOFBArbeit.GotoBookmark(leseMarke);                     {005949F1..A03 vtbl+1A0}
               if eli = 1 then                                    {00594A09..A0D jne->00594AE9}
               begin
-                if Pos('Vater nicht bekannt: ', gStrTextWert36) = 0 then {00594A13..A21 jne->00594A8C}
+                if Pos(IEOFBVaterUnbekannt, gStrTextWert36) = 0 then {00594A13..A21 jne->00594A8C}
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {00594A23..A4A}
                   u := u + '*';                                  {00594A58..A63}
                   ErzeugeOFBPersonenlinie(u, eheIndex, s);                              {00594A68..A73}
                   gStrTextWert36 := gStrTextWert36 + #13#10 + #13#10 + {00594A23..A85 CatN ebx edx=5}
-                    'Kind(er), Vater nicht bekannt: - ' + s;    {00594A2F [595680]}
+                    IEOFBKinderVaterUnbekannt + s;    {00594A2F [595680]}
                 end else
                 begin
                   u := Zahl6(DataModule2.tblPersonenNummer.AsInteger); {00594A9A..AB2}

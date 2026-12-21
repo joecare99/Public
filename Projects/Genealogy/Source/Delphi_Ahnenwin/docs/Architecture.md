@@ -2059,6 +2059,9 @@ ungenutzte Hilfsmethoden sind entfernt; das angebotene OFB nutzt `ofb2`.
 Die Oberflaechentexte des zweistufigen GEDCOM-Imports und der GEDCOM-
 Dateifilter liegen in `AHNImportExportUIStrings`; die DFM-Texte bleiben
 eine separate Ressource. Texte und Dialogreihenfolge bleiben unveraendert.
+Der OFB-Ueberschriftendialog verwendet ebenfalls UI-Konstanten; die Texte
+fuer unbekannte Eltern im OFB-Bericht und ihre Suchmarker liegen getrennt
+in `AHNImportExportFormatStrings`.
 Die Nummern- und Namenssuche des Import-/Export-Auswahldialogs nutzt die
 vorhandenen Suchoperationen des Datenmoduls statt direkter Tabellenzugriffe.
 Die Aufbereitung der Namensbestandteile erfolgt im bestehenden Auswahl-VM.
