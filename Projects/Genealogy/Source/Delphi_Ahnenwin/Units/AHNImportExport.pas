@@ -2756,30 +2756,8 @@ begin
         WriteLn(f, '2 DATE ' + DataModule2.tblPaareH.AsString); //005AC2FF..C33A Cat3
       if Trim(DataModule2.tblPaareHo.AsString) <> '' then  //005AC33F..C36A jbe->C758
       begin
-        if DataModule2.tblOrte.FindKey(                   //005AC370..C3AD je->C5DA
-          [DataModule2.tblPaareHo.AsString]) then
-        begin
-          if gIntWert35 = 1 then                       //005AC3B3..C3BA jne->C486
-            WriteLn(f, '2 PLAC ' + AnsiToUtf8(            //005AC3C0..C47C CatN7
-              DataModule2.tblPaareHo.AsString + ',' +
-              DataModule2.tblOrteLkr.AsString + ',' +
-              DataModule2.tblOrteBland.AsString + ',' +
-              DataModule2.tblOrteLand.AsString))
-          else                                            //005AC481 jmp->C525
-            WriteLn(f, '2 PLAC ' +                        //005AC486..C520 CatN8
-              DataModule2.tblPaareHo.AsString + ',' +
-              DataModule2.tblOrteLkr.AsString + ',' +
-              DataModule2.tblOrteBland.AsString + ',' +
-              DataModule2.tblOrteLand.AsString);
-          WriteLn(f, '3 _LOC @P' +                        //005AC525..C572 CatN3
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');    //   v150 = GetRecNo
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);      //005AC577 6-stellig (Pos-Quelle)
-          if Pos(zeile, locList) = 0 then                      //005AC5A2 jne->C5DA
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);    //005AC5A4..C5BD (erneut)
-            locList := locList + zeile + '*';                  //005AC5C2..C5D5 CatN3 [ebp-30]
-          end;
-        end;
+        SchreibeGedcomGefundenenEreignisOrt(DataModule2, f,
+          DataModule2.tblPaareHo.AsString, locList, gIntWert35 = 1);
         if Trim(DataModule2.tblPaareHtz.AsString) <> '' then //005AC5DA..C605 jbe->C6A7
         begin
           if gIntWert35 = 1 then                       //005AC60B..C612 jne->C667
@@ -2812,30 +2790,8 @@ begin
         WriteLn(f, '2 DATE ' + DataModule2.tblPaareS.AsString); //005AC919..C954 Cat3
       if Trim(DataModule2.tblPaareSo.AsString) <> '' then  //005AC959..C984 jbe->CD72
       begin
-        if DataModule2.tblOrte.FindKey(                   //005AC98A..C9C7 je->CBF4
-          [DataModule2.tblPaareSo.AsString]) then
-        begin
-          if gIntWert35 = 1 then                       //005AC9CD..C9D4 jne->CAA0
-            WriteLn(f, '2 PLAC ' + AnsiToUtf8(            //005AC9DA..CA96 CatN7
-              DataModule2.tblPaareSo.AsString + ',' +
-              DataModule2.tblOrteLkr.AsString + ',' +
-              DataModule2.tblOrteBland.AsString + ',' +
-              DataModule2.tblOrteLand.AsString))
-          else                                            //005ACA9B jmp->CB3F
-            WriteLn(f, '2 PLAC ' +                        //005ACAA0..CB3A CatN8
-              DataModule2.tblPaareSo.AsString + ',' +
-              DataModule2.tblOrteLkr.AsString + ',' +
-              DataModule2.tblOrteBland.AsString + ',' +
-              DataModule2.tblOrteLand.AsString);
-          WriteLn(f, '3 _LOC @P' +                        //005ACB3F..CB8C CatN3
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');    //   v150 = GetRecNo
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);      //005ACB91 6-stellig (Pos-Quelle)
-          if Pos(zeile, locList) = 0 then                      //005ACBBC jne->CBF4
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);    //005ACBBE..CBD7 (erneut)
-            locList := locList + zeile + '*';                  //005ACBDC..CBEF CatN3
-          end;
-        end;
+        SchreibeGedcomGefundenenEreignisOrt(DataModule2, f,
+          DataModule2.tblPaareSo.AsString, locList, gIntWert35 = 1);
         if Trim(DataModule2.tblPaareStz.AsString) <> '' then //005ACBF4..CC1F jbe->CCC1
         begin
           if gIntWert35 = 1 then                       //005ACC25..CC2C jne->CC81
@@ -2861,32 +2817,8 @@ begin
         WriteLn(f, '2 DATE ' + DataModule2.tblPaareSch.AsString); //005ACE49..CE84 Cat3
       if Trim(DataModule2.tblPaareScho.AsString) <> '' then //005ACE89..CEB4 jbe->D15F
       begin
-        DataModule2.tblOrte.FindKey(                      //005ACEBA..CEF0 (al ungetestet)
-          [DataModule2.tblPaareScho.AsString]);
-        if gIntWert35 = 1 then                         //005ACEF5..CEFC jne->CFC8
-          WriteLn(f, '2 PLAC ' + AnsiToUtf8(              //005ACF02..CFBE CatN7
-            DataModule2.tblPaareScho.AsString + ',' +
-            DataModule2.tblOrteLkr.AsString + ',' +
-            DataModule2.tblOrteBland.AsString + ',' +
-            DataModule2.tblOrteLand.AsString))
-        else                                              //005ACFC3 jmp->D067
-          WriteLn(f, '2 PLAC ' +                          //005ACFC8..D062 CatN8
-            DataModule2.tblPaareScho.AsString + ',' +
-            DataModule2.tblOrteLkr.AsString + ',' +
-            DataModule2.tblOrteBland.AsString + ',' +
-            DataModule2.tblOrteLand.AsString);
-        if DataModule2.tblOrte.FindKey(                   //005AD067..D0A4 je->D15F
-          [DataModule2.tblPaareScho.AsString]) then
-        begin
-          WriteLn(f, '3 _LOC @P' +                        //005AD0AA..D0F7 CatN3
-            IntToStr(DataModule2.tblOrte.RecNo) + '@');    //   v150 = GetRecNo
-          zeile := Zahl6(DataModule2.tblOrte.RecNo);      //005AD0FC 6-stellig (Pos-Quelle)
-          if Pos(zeile, locList) = 0 then                      //005AD127 jne->D15F
-          begin
-            zeile := Zahl6(DataModule2.tblOrte.RecNo);    //005AD129..D142 (erneut)
-            locList := locList + zeile + '*';                  //005AD147..D15A CatN3
-          end;
-        end;
+        SchreibeGedcomEreignisOrtMitVerweis(DataModule2, f,
+          DataModule2.tblPaareScho.AsString, locList, gIntWert35 = 1);
         if Trim(DataModule2.tblPaareSchq.AsString) <> '' then //005AD15F..D179 jbe->D210
           if DataModule2.tblGedcomQuellenTitel.FindKey(                 //005AD17F..D1BC je->D210
             [DataModule2.tblPaareSchq.AsString]) then

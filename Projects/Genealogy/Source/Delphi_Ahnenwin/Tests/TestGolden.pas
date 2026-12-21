@@ -1234,6 +1234,12 @@ var
           Ortsliste, False);
         SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Datei, Unbekannt,
           Ortsliste, False);
+        SchreibeGedcomGefundenenEreignisOrt(DataModule2, Datei, TestOrt,
+          Ortsliste, False);
+        SchreibeGedcomGefundenenEreignisOrt(DataModule2, Datei, Unbekannt,
+          Ortsliste, False);
+        SchreibeGedcomGefundenenEreignisOrt(DataModule2, Datei, ' ',
+          Ortsliste, False);
         SchreibeGedcomEreignisOrtMitVerweis(DataModule2, Datei, '',
           Ortsliste, False);
       finally
@@ -1246,7 +1252,9 @@ var
           '3 _LOC @P' + string(Nummer) + '@'#13#10 +
           '2 PLAC ' + TestOrt + ',,,DE'#13#10 +
           '3 _LOC @P' + string(Nummer) + '@'#13#10 +
-          '2 PLAC ' + string(FehlenderOrt) + #13#10, Ausgabe.Text);
+          '2 PLAC ' + string(FehlenderOrt) + #13#10 +
+          '2 PLAC ' + TestOrt + ',,,DE'#13#10 +
+          '3 _LOC @P' + string(Nummer) + '@'#13#10, Ausgabe.Text);
         CheckEquals(string(Zahl6(StrToInt(Nummer)) + '*'), string(Ortsliste));
       finally
         Ausgabe.Free;

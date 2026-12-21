@@ -2155,6 +2155,9 @@ Die zwei historischen Suchvorgaenge bleiben erhalten, ebenso Ausgabe und
 Deduplizierung der Ortsverweise. Derselbe Dienst verarbeitet im
 Vorfahrenexport auch die Orte der drei Familienereignisse; Zeugen und
 Quellen bleiben wie bisher an ihre jeweiligen Bedingungen gebunden.
+Im Gesamtexport werden bei den Heiratsorten Ortszeile und Verweis nur bei
+erfolgreicher Suche geschrieben; beim Scheidungsort erfolgt die Ortsausgabe
+wie zuvor auch nach erfolgloser Suche. Beide Suchvarianten liegen im Dienst.
 Taufpaten und Todesursache liest das Datenmodul im Personensnapshot; der
 GEDCOM-Schreiber gibt nichtleere Werte mit der gewaehlten Kodierung aus.
 Die bisher unterschiedliche Einbettung der Todesursache bleibt erhalten:
