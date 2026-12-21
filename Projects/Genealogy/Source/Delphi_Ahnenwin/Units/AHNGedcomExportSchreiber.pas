@@ -21,10 +21,55 @@ procedure SchreibeGedcomPersonZusatzNotizen(var ADatei: TextFile;
   AUtf8, AVorfahren: Boolean);
 procedure SchreibeGedcomKommentar(var ADatei: TextFile; AZeilen: TStrings;
   var ANotizMerker, AIndex: Integer; AUtf8, AVorfahren: Boolean);
+procedure SchreibeGedcomQuellenBemerkung(var ADatei: TextFile;
+  const AText: AnsiString; var AIndex, AKindIndex: Integer;
+  AUtf8, AVorfahren: Boolean);
 
 implementation
 
 uses SysUtils, AHNHelpers, AHNOSBKopie, AHNImportExportFormatStrings;
+
+procedure SchreibeGedcomQuellenBemerkung(var ADatei: TextFile;
+  const AText: AnsiString; var AIndex, AKindIndex: Integer;
+  AUtf8, AVorfahren: Boolean);
+var
+  I, Anzahl: Integer;
+  Text: AnsiString;
+
+  procedure SchreibeZeile(const APraefix, AWert: AnsiString);
+  begin
+    Text := AWert;
+    if AUtf8 then Text := AnsiToUtf8(Text);
+    WriteLn(ADatei, APraefix + Text);
+  end;
+
+begin
+  if Length(AText) + 7 < 253 then
+    SchreibeZeile(IEGedcomQuellenNotiz, AText)
+  else
+  begin
+    SchreibeZeile(IEGedcomQuellenNotiz, Copy(AText, 1, 245));
+    Anzahl := Round(Length(AText) / 245);
+    if AVorfahren then
+    begin
+      AIndex := Anzahl;
+      if AIndex > 0 then
+      begin
+        AKindIndex := 1;
+        repeat
+          SchreibeZeile(IEGedcomQuellenNotizFortsetzung,
+            Copy(AText, AKindIndex * 245 + 1, 245));
+          Inc(AKindIndex);
+          Dec(AIndex);
+        until AIndex = 0;
+      end;
+    end
+    else
+      for I := 1 to Anzahl do
+        SchreibeZeile(IEGedcomQuellenNotizFortsetzung,
+          Copy(AText, I * 245 + 1, 245));
+  end;
+end;
 
 procedure SchreibeGedcomKommentar(var ADatei: TextFile; AZeilen: TStrings;
   var ANotizMerker, AIndex: Integer; AUtf8, AVorfahren: Boolean);

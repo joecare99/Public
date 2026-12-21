@@ -42,6 +42,7 @@ type
     procedure TestGedcomPerson;
     procedure TestGedcomPersonZusatzNotizen;
     procedure TestGedcomKommentar;
+    procedure TestGedcomQuellenBemerkung;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -50,6 +51,71 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestGedcomQuellenBemerkung;
+var
+  Merker, Kind: Integer;
+
+  function Ausgabe(const AText: AnsiString; AUtf8, AVorfahren: Boolean): AnsiString;
+  var
+    Dateiname: array[0..MAX_PATH - 1] of Char;
+    Datei: TextFile;
+    Stream: TFileStream;
+  begin
+    Check(Windows.GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Dateiname) <> 0);
+    try
+      AssignFile(Datei, Dateiname);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomQuellenBemerkung(Datei, AText, Merker, Kind,
+          AUtf8, AVorfahren);
+      finally
+        CloseFile(Datei);
+      end;
+      Stream := TFileStream.Create(Dateiname, fmOpenRead or fmShareDenyNone);
+      try
+        SetLength(Result, Stream.Size);
+        if Stream.Size > 0 then Stream.ReadBuffer(Result[1], Stream.Size);
+      finally
+        Stream.Free;
+      end;
+    finally
+      SysUtils.DeleteFile(Dateiname);
+    end;
+  end;
+
+begin
+  Merker := 7;
+  Kind := 8;
+  CheckEquals('2 NOTE '#13#10, string(Ausgabe('', False, True)));
+  CheckEquals(7, Merker);
+  CheckEquals(8, Kind);
+  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10),
+    string(Ausgabe(StringOfChar('a', 245), False, True)));
+  CheckEquals(7, Merker);
+  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10 +
+    '3 CONC '#$C3#$BC#13#10),
+    string(Ausgabe(StringOfChar('a', 245) + #252, True, True)));
+  CheckEquals(0, Merker);
+  CheckEquals(2, Kind);
+  Merker := 7;
+  Kind := 8;
+  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10 +
+    '3 CONC ' + StringOfChar('b', 245) + #13#10'3 CONC '#13#10),
+    string(Ausgabe(StringOfChar('a', 245) + StringOfChar('b', 245),
+      False, True)));
+  CheckEquals(0, Merker);
+  CheckEquals(3, Kind);
+  Merker := 7;
+  Kind := 8;
+  CheckEquals(string('2 NOTE ' + StringOfChar('a', 245) + #13#10 +
+    '3 CONC ' + StringOfChar('b', 245) + #13#10'3 CONC c'#13#10),
+    string(Ausgabe(StringOfChar('a', 245) + StringOfChar('b', 245) + 'c',
+      False, False)));
+  CheckEquals(7, Merker);
+  CheckEquals(8, Kind);
+end;
 
 procedure THelperTests.TestGedcomKommentar;
 var

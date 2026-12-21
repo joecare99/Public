@@ -2822,54 +2822,9 @@ begin
             WriteLn(gObjReserve3, '2 CALN ' +               {005BAF30..BAFC9 CatN3}
               DataModule2.tblGedcomQuellenTitelBestand.AsString);
         end;
-        {Bemerkung [0A38]: Laenge+7 >= 253 -> Konkordat 245er-Blaetterung (005BAFC9..BB2EF)}
-        u := DataModule2.tblGedcomQuellenTitelBem.AsString;                {005BAFC9..BAFD9}
-        if Length(u) + 7 >= 253 then                         {005BAFE2..BAFEF jge -> 005BB09F}
-        begin
-          {Mehrzeilige Bemerkung (005BB09F..BB2EF)}
-          if gIntWert35 = 1 then                          {005BB09F..BB1DE}
-          begin
-            WriteLn(gObjReserve3, '2 NOTE ' +               {005BB0AC..BB11D CatN3}
-              AnsiToUtf8(Copy(DataModule2.tblGedcomQuellenTitelBem.AsString, 1, 245)));
-            notizIndex := Round(Length(u) / 245);              {005BB126..BB153 [ebp-30]}
-            if notizIndex > 0 then                             {005BB153 jle -> 005BB2EF}
-            begin
-              childIdx := 1;                                 {005BB15C [ebp-0C]}
-              repeat                                         {005BB163..BB1DC}
-                WriteLn(gObjReserve3, '3 CONC ' +           {005BB163..BB1D1 CatN3}
-                  AnsiToUtf8(Copy(DataModule2.tblGedcomQuellenTitelBem.AsString, childIdx * 245 + 1, 245)));
-                Inc(childIdx);                               {005BB1D6 [ebp-0C]}
-                Dec(notizIndex);                               {005BB1D9 [ebp-30]}
-              until notizIndex = 0;                            {005BB1DC jne -> 005BB163}
-            end;
-          end
-          else
-          begin
-            WriteLn(gObjReserve3, '2 NOTE ' +               {005BB1E3..BB23D CatN3}
-              Copy(DataModule2.tblGedcomQuellenTitelBem.AsString, 1, 245));
-            notizIndex := Round(Length(u) / 245);              {005BB25B..BB27B [ebp-30]}
-            if notizIndex > 0 then                             {005BB279 jle -> 005BB2EF}
-            begin
-              childIdx := 1;                                 {005BB27E [ebp-0C]}
-              repeat                                         {005BB285..BB2ED}
-                WriteLn(gObjReserve3, '3 CONC ' +           {005BB285..BB2E2 CatN3}
-                  Copy(DataModule2.tblGedcomQuellenTitelBem.AsString, childIdx * 245 + 1, 245));
-                Inc(childIdx);                               {005BB2E7 [ebp-0C]}
-                Dec(notizIndex);                               {005BB2EA [ebp-30]}
-              until notizIndex = 0;                            {005BB2ED jne -> 005BB285}
-            end;
-          end;
-        end
-        else
-        begin
-          {Einzeilige Bemerkung (005BAFF5..BB09A)}
-          if gIntWert35 = 1 then                          {005BAFF5..BB052}
-            WriteLn(gObjReserve3, '2 NOTE ' +               {005BAFFE..BB052 CatN3}
-              AnsiToUtf8(DataModule2.tblGedcomQuellenTitelBem.AsString))
-          else
-            WriteLn(gObjReserve3, '2 NOTE ' +               {005BB057..BB09A CatN3}
-              DataModule2.tblGedcomQuellenTitelBem.AsString);
-        end;
+        SchreibeGedcomQuellenBemerkung(gObjReserve3,
+          DataModule2.tblGedcomQuellenTitelBem.AsString, notizIndex, childIdx,
+          gIntWert35 = 1, True);
         u := DataModule2.tblGedcomQuellenTitelMed.AsString;                {005BB2EF..BB302 [0A40]}
         if Trim(u) <> '' then                                {005BB313..BB31A jbe -> 005BB3C2}
         begin
@@ -3868,33 +3823,9 @@ begin
         else                                               //005AE2D7 jmp->E319
           WriteLn(f, '2 CALN ' +                           //005AE2D9..E314 Cat3
             DataModule2.tblGedcomQuellenTitelBestand.AsString);
-      if Length(DataModule2.tblGedcomQuellenTitelBem.AsString) + 7 < 253 then //005AE319..E33F jge->E3E9
-      begin
-        if gIntWert35 = 1 then                          //005AE345..E34C jne->E3A4
-          WriteLn(f, '2 NOTE ' + AnsiToUtf8(               //005AE34E..E39F jmp->E627
-            DataModule2.tblGedcomQuellenTitelBem.AsString))
-        else                                               //005AE3A4..E3E4 jmp->E627
-          WriteLn(f, '2 NOTE ' +
-            DataModule2.tblGedcomQuellenTitelBem.AsString);
-      end
-      else if gIntWert35 = 1 then                       //005AE3E9..E3F0 jne->E524
-      begin
-        WriteLn(f, '2 NOTE ' + AnsiToUtf8(Copy(            //005AE3F6..E45E CatN3
-          DataModule2.tblGedcomQuellenTitelBem.AsString, 1, 245)));
-        for personenZaehler := 1 to                                    //005AE463..E49C jle->E627
-          Round(Length(DataModule2.tblGedcomQuellenTitelBem.AsString) / 245) do //   personenZaehler-Reuse [ebp-8]
-          WriteLn(f, '3 CONC ' + AnsiToUtf8(Copy(         //005AE519..E51D jne->E4A9
-            DataModule2.tblGedcomQuellenTitelBem.AsString, 245 * personenZaehler + 1, 245)));
-      end
-      else                                                 //005AE51F jmp->E627
-      begin
-        WriteLn(f, '2 NOTE ' + Copy(                      //005AE524..E57B Cat3
-          DataModule2.tblGedcomQuellenTitelBem.AsString, 1, 245));
-        for personenZaehler := 1 to                                    //005AE580..E5B9 jle->E627
-          Round(Length(DataModule2.tblGedcomQuellenTitelBem.AsString) / 245) do //   personenZaehler-Reuse [ebp-8]
-          WriteLn(f, '3 CONC ' + Copy(                    //005AE621..E625 jne->E5C2
-            DataModule2.tblGedcomQuellenTitelBem.AsString, 245 * personenZaehler + 1, 245));
-      end;
+      SchreibeGedcomQuellenBemerkung(f,
+        DataModule2.tblGedcomQuellenTitelBem.AsString, anzahl, personenZaehler,
+        gIntWert35 = 1, False);
       if Trim(DataModule2.tblGedcomQuellenTitelMed.AsString) <> '' then //005AE627..E652 jbe->E6F4
         if gIntWert35 = 1 then                          //005AE658..E65F jne->E6B4
           WriteLn(f, '3 MEDI ' + AnsiToUtf8(               //005AE661..E6B2 jmp->E6F4

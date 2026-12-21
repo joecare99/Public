@@ -2124,6 +2124,9 @@ die unterschiedlichen historischen Regeln fuer Notizmarker bleiben bestehen.
 Kommentarzeilen liest das Datenmodul weiterhin in das bisher verwendete
 Memo; der Schreiber gibt sie aus. Auch die unterschiedlichen Notizmarker
 und der historische Zeilenzaehler des Gesamtexports bleiben erhalten.
+Quellenbemerkungen schreibt ebenfalls der GEDCOM-Schreiber: Die bisherige
+245-Zeichen-Aufteilung mit gerundeter Fortsetzungszahl bleibt bytegleich;
+im Vorfahrenexport bleibt auch die Wiederverwendung des Zaehler-Slots erhalten.
 Die Auswahlkette der Vorfahren fuer diesen Export liest das Datenmodul
 in der jeweils aktiven Indexreihenfolge.
 Auch die Paar-Arbeitstabelle des allgemeinen GEDCOM-Exports wird im

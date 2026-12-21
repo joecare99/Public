@@ -71,6 +71,8 @@ const
   IEGedcomID = '1 IDNO ';
   IEGedcomNotiz = '1 NOTE ';
   IEGedcomNotizFortsetzung = '2 CONT ';
+  IEGedcomQuellenNotiz = '2 NOTE ';
+  IEGedcomQuellenNotizFortsetzung = '3 CONC ';
   IEGedcomSchreibweise = 'Schrw.: ';
   IEGedcomLebt = 'lebt: ';
 
