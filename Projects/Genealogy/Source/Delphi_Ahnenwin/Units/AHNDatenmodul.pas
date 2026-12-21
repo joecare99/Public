@@ -81,7 +81,8 @@ type
     FSpitzbasisTable18Zustand: TSpitzbasisTabellenZustand;
     FSpitzbasisTable24Zustand: TSpitzbasisTabellenZustand;
     procedure LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,
-      AElternteil: Integer; const AArt: string; var AZeile: Integer;
+      AElternteil: Integer; const AArt: string; AElternfeld: TField;
+      var AZeile: Integer;
       AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
     procedure OrtTimerTick(Sender: TObject);
     procedure SchliesseOrtScan;
@@ -4620,11 +4621,12 @@ begin
 end;
 
 procedure TDataModule2.LeseGeschwisterFuerElternteil(ANummer, AAndererElternteil,
-  AElternteil: Integer; const AArt: string; var AZeile: Integer;
+  AElternteil: Integer; const AArt: string; AElternfeld: TField;
+  var AZeile: Integer;
   AEmpfaenger: TGeschwisterRohzeileEmpfaenger);
 begin
   repeat
-    if tblPersonen5.FieldByName(AArt).AsInteger <> AElternteil then
+    if AElternfeld.AsInteger <> AElternteil then
       Break;
 
     if tblPersonen5Nummer.AsInteger <> ANummer then
@@ -4695,7 +4697,8 @@ begin
     tblPersonen5.Open;
     tblPersonen5.IndexName := 'vat';
     if tblPersonen5.FindKey([vater]) then
-      LeseGeschwisterFuerElternteil(person, mutter, vater, 'vater', zeile, AEmpfaenger);
+      LeseGeschwisterFuerElternteil(person, mutter, vater, 'vater',
+        tblPersonen5Vater, zeile, AEmpfaenger);
   end;
 
   { The siblings of the mother. }
@@ -4704,7 +4707,8 @@ begin
     tblPersonen5.Open;
     tblPersonen5.IndexName := 'mut';
     if tblPersonen5.FindKey([mutter]) then
-      LeseGeschwisterFuerElternteil(person, vater, mutter, 'mutter', zeile, AEmpfaenger);
+      LeseGeschwisterFuerElternteil(person, vater, mutter, 'mutter',
+        tblPersonen5Mutter, zeile, AEmpfaenger);
   end;
 
   { The children of the father that do not have the same mother are
