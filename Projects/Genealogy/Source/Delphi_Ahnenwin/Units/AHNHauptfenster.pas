@@ -3844,7 +3844,6 @@ end;
 procedure TForm1.Verbindunglschen1Click(Sender: TObject);
 var
   partnerNummer: Integer;
-  eheNummer: Integer;
 begin
   { The person that is marked in the list is not a partner of the person
     any more: the marriages with him are removed. }
@@ -3853,34 +3852,7 @@ begin
   if MessageDlg('als (Ehe-)Partner entfernen ?' + #10 + #13 +
                 BearbeitenFrame.grdVerbindungen.Cells[2, BearbeitenFrame.grdVerbindungen.Row],
                 mtConfirmation, [mbYes, mbNo], 0) = mrYes then
-  begin
-    eheNummer := 0;
-
-    { The marriages with the partner are removed. }
-    DataModule2.tblEhen.First;
-    while not DataModule2.tblEhen.Eof do
-    begin
-      if DataModule2.tblEhenEpnum.AsInteger = partnerNummer then
-      begin
-        eheNummer := DataModule2.tblEhenNummer.AsInteger;
-        DataModule2.tblEhen.Delete;
-      end;
-      DataModule2.tblEhen.Next;
-    end;
-
-    DataModule2.tblPersonen.FindKey([partnerNummer]);
-
-    { The marriages of the person are removed as well. }
-    DataModule2.tblEhen.First;
-    while not DataModule2.tblEhen.Eof do
-    begin
-      if DataModule2.tblEhenEpnum.AsInteger = eheNummer then
-        DataModule2.tblEhen.Delete;
-      DataModule2.tblEhen.Next;
-    end;
-
-    DataModule2.tblPersonen.FindKey([eheNummer]);
-  end;
+    DataModule2.EntfernePartnerverbindung(partnerNummer);
   anzeigen;
 end;
 

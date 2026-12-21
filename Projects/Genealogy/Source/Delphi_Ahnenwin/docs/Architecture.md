@@ -151,6 +151,8 @@ Die Auswahl einer Verbindung positioniert den Ehedatensatz und liefert dessen
 Quellen aus dem Datenmodul; der Ehe-Frame aktualisiert weiterhin die Anzeige.
 Beim Verlassen des Ehe-Tabs liest der Frame die aktuellen Eingabewerte erst,
 wenn das Datenmodul den passenden Rueckdatensatz zum Spiegeln gefunden hat.
+Das Entfernen einer Partnerverbindung fuehrt das Datenmodul in beiden
+Richtungen aus; die Bestaetigung bleibt im Hauptfenster.
 Auch das Entfernen biologischer Elternverweise nutzt dort einen eigenen
 Tabellencursor; die Bestaetigung und Adoptionspruefung bleiben im Formular.
 Auch die Personen-Namenseingabe, Nummernreserve und Namensregistrierung

@@ -1592,6 +1592,11 @@ begin
       CheckEquals('', DataModule2.tblEhen4Schqu.AsString);
       Check(FindeTestverbindung(Basis + 5, Basis + 1), 'Rueckverbindung vorhanden');
       CheckEquals('Eheschliessung', DataModule2.tblEhen4Verbind.AsString);
+      DataModule2.EntfernePartnerverbindung(Basis + 5);
+      Check(not FindeTestverbindung(Basis + 1, Basis + 5), 'Verbindung entfernt');
+      Check(not FindeTestverbindung(Basis + 5, Basis + 1), 'Rueckverbindung entfernt');
+      CheckEquals(Basis + 1, DataModule2.tblPersonenNummer.AsInteger,
+        'Person nach Partnerentfernung wiederhergestellt');
     finally
       if FindeTestverbindung(Basis + 1, Basis + 5) then DataModule2.tblEhen4.Delete;
       if FindeTestverbindung(Basis + 5, Basis + 1) then DataModule2.tblEhen4.Delete;

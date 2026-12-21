@@ -840,6 +840,7 @@ type
     procedure SpeichereEheFallsNoetig;
     function EheSpiegelungMoeglich: Boolean;
     procedure SpiegeleEhe(APartner: Integer; ALesen: TEheSpiegelwerteLesen);
+    procedure EntfernePartnerverbindung(APartner: Integer);
     procedure SpeichereEheort(AFeld: TField; const AOrt: string;
       AUnveraendert: Boolean);
     function OrtsvorschlaegeFertig: Boolean;
@@ -3556,6 +3557,31 @@ begin
       tblEhen2.Next;
       if tblEhen2.Eof then Break;
     end;
+end;
+
+procedure TDataModule2.EntfernePartnerverbindung(APartner: Integer);
+var
+  EheNummer: Integer;
+begin
+  EheNummer := 0;
+  tblEhen.First;
+  while not tblEhen.Eof do
+  begin
+    if tblEhenEpnum.AsInteger = APartner then
+    begin
+      EheNummer := tblEhenNummer.AsInteger;
+      tblEhen.Delete;
+    end;
+    tblEhen.Next;
+  end;
+  tblPersonen.FindKey([APartner]);
+  tblEhen.First;
+  while not tblEhen.Eof do
+  begin
+    if tblEhenEpnum.AsInteger = EheNummer then tblEhen.Delete;
+    tblEhen.Next;
+  end;
+  tblPersonen.FindKey([EheNummer]);
 end;
 
 procedure TDataModule2.SpeichereEingegebenenNachnamen(const AName: string);
