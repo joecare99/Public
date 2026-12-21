@@ -922,6 +922,8 @@ type
     function PasstOFBPersonZumFilter(const AFilter: TOFBFilter): Boolean;
     procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
       ANurVornamen: Boolean);
+    procedure SetzeOFBEheSortierwert(AWeiblich: Boolean);
+    procedure SetzeOFBHeimatkennung(AImmerLeeren: Boolean);
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
     function LeseOFBVerweis(ANummer: Integer; var AAlterIndex: AnsiString;
@@ -8221,6 +8223,30 @@ begin
   if Result then
     AVerweis := tblOFBArbeitNm.AsInteger;
   tblOFBArbeit.IndexName := AAlterIndex;
+end;
+
+procedure TDataModule2.SetzeOFBEheSortierwert(AWeiblich: Boolean);
+var
+  Ehe: TOFBSortierEhe;
+  Wert: AnsiString;
+begin
+  Ehe.Sajahr := tblEhen4Sajahr.AsString;
+  Ehe.Samonat := tblEhen4Samonat.AsString;
+  Ehe.Satag := tblEhen4Satag.AsString;
+  Ehe.Hjahr := tblEhen4Hjahr.AsString;
+  Ehe.Hmonat := tblEhen4Hmonat.AsString;
+  Ehe.Htag := tblEhen4Htag.AsString;
+  if OFBEheSortierwert(Ehe, AWeiblich, Wert) then
+    tblOFBArbeitIx.AsString := Wert;
+end;
+
+procedure TDataModule2.SetzeOFBHeimatkennung(AImmerLeeren: Boolean);
+var
+  Wert: AnsiString;
+begin
+  if AImmerLeeren then tblOFBArbeitHei.AsString := '';
+  if OFBHeimatkennung(tblPersonenKommentar.AsString, Wert) then
+    tblOFBArbeitHei.AsString := Wert;
 end;
 
 procedure TDataModule2.BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,

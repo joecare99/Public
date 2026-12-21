@@ -55,6 +55,7 @@ type
     procedure TestGedcomPaarEreigniskopf;
     procedure TestOFBFilter;
     procedure TestOFBPersonSortierwert;
+    procedure TestOFBEheSortierwertUndHeimatkennung;
     procedure TestDatumUnit19Leer;
     procedure TestDatumUnit19HK;
     procedure TestUmlautObercase;
@@ -63,6 +64,31 @@ type
   end;
 
 implementation
+
+procedure THelperTests.TestOFBEheSortierwertUndHeimatkennung;
+var
+  Ehe: TOFBSortierEhe;
+  Wert: AnsiString;
+begin
+  Ehe.Sajahr := '1900';
+  Ehe.Samonat := '01';
+  Ehe.Satag := '02';
+  Ehe.Hjahr := '1901';
+  Ehe.Hmonat := '03';
+  Ehe.Htag := '04';
+  Check(OFBEheSortierwert(Ehe, True, Wert));
+  CheckEquals('19000102', string(Wert));
+  Ehe.Sajahr := '';
+  Check(OFBEheSortierwert(Ehe, True, Wert));
+  CheckEquals('19010304', string(Wert));
+  Ehe.Hjahr := '';
+  CheckFalse(OFBEheSortierwert(Ehe, True, Wert));
+  Check(OFBEheSortierwert(Ehe, False, Wert));
+  CheckEquals('0304', string(Wert));
+  Check(OFBHeimatkennung('!UID: xyz'#13#10 + 'Text '#$92'N=ABCD', Wert));
+  CheckEquals('ABCD', string(Wert));
+  CheckFalse(OFBHeimatkennung('!UID: '#$92'N=ABCD'#13#10'Text', Wert));
+end;
 
 procedure THelperTests.TestOFBPersonSortierwert;
 var

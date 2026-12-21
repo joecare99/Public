@@ -9,6 +9,7 @@ const
   IEOFBTaufmarke = ' ~ ';
   IEOFBSterbemarke = ' + ';
   IEOFBTaufpaten = ' (TP: ';
+  IEOFBHeimatmarke = #$92'N';
   IEOFBMutterUnbekannt = 'Mutter nicht bekannt: ';
   IEOFBVaterUnbekannt = 'Vater nicht bekannt: ';
   IEOFBKinderMutterUnbekannt = 'Kind(er), Mutter nicht bekannt: - ';

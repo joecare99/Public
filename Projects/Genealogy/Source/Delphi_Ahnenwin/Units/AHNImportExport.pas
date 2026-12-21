@@ -165,7 +165,7 @@ var
   gueltig: Boolean;                             {0058CD39 [ebp-60]}
   noch: Boolean;                                {CFAF-Knoten-Control}
   eheIndex: Integer;                                 {0058D79E esi Table18-Ehenzaehler}
-  s, u, s1, u48: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
+  s, u, u48: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
   i: Integer;                                   {0058CD7D [ebp-64] Loop-Zaehler / 005904AF Ehen-Rest}
   dup: Boolean;                                 {0058E063/E0B8/E108 W-Dedup: True = Append}
   leseMarke: TBookmark;                               {0058EA2D vtbl+150 GetBookmark [ebp-34]}
@@ -259,20 +259,8 @@ begin
       begin
         DataModule2.BeginneOFBArbeitsEintrag(gIntWert243 = 1,
           gIntWert24 = 1, False);
-        if gIntWert242 = 1 then                                   {0058D63A..D641 jne->D75D}
-        begin
-          DataModule2.tblOFBArbeitHei.AsString := '';                            {0058D647..D658 [924] xor edx}
-          { 0058D65E..D6B5: Copy in [ebp-114] — Original-Totalspeicher (s1 nie gelesen) }
-          s1 := Copy(SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString),
-                     Pos(#$92 + 'N',
-                     SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) + 3, 4);
-          if Pos(#$92 + 'N',
-                 SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0 then
-            DataModule2.tblOFBArbeitHei.AsString := Copy(                        {0058D6E6..D757}
-              SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString),
-              Pos(#$92 + 'N',
-                  SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) + 3, 4);
-        end;
+        if gIntWert242 = 1 then
+          DataModule2.SetzeOFBHeimatkennung(True);
         if DataModule2.tblEhen4.FindKey(                             {0058D75D..D798 je->D9CB}
            [DataModule2.tblPersonenNummer.AsInteger]) then
         begin
@@ -283,19 +271,8 @@ begin
             u := Zahl6(DataModule2.tblEhen4Epnum.AsInteger);    {0058D7A8..D7E3 [4CC]}
             DataModule2.tblOFBArbeitEh.AsString :=                               {0058D7E9..D813 CatN3 [914]}
               DataModule2.tblOFBArbeitEh.AsString + u + '*';
-            if (gIntWert242 = 1) and (eheIndex = 1) then               {0058D819..D829 jne->D974}
-            begin
-              if Trim(DataModule2.tblEhen4Sajahr.AsString) <> '' then {0058D82F..D85F jbe->D8EF}
-                DataModule2.tblOFBArbeitIx.AsString :=                           {0058D865..D8E4 CatN3 Jahr+Mon+Tag}
-                  DataModule2.tblEhen4Sajahr.AsString +
-                  DataModule2.tblEhen4Samonat.AsString +
-                  DataModule2.tblEhen4Satag.AsString
-              else
-                DataModule2.tblOFBArbeitIx.AsString :=                           {0058D8EF..D96E CatN3}
-                  DataModule2.tblEhen4Hjahr.AsString +
-                  DataModule2.tblEhen4Hmonat.AsString +
-                  DataModule2.tblEhen4Htag.AsString;
-            end;
+            if (gIntWert242 = 1) and (eheIndex = 1) then
+              DataModule2.SetzeOFBEheSortierwert(False);
             DataModule2.tblEhen4.Next;                               {0058D974..D981}
             if DataModule2.tblEhen4.Eof then                         {0058D993 jne->D9CB}
               Break;
@@ -377,26 +354,9 @@ begin
                 gIntWert24 = 1, False);
               DataModule2.tblOFBArbeitEh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
                 DataModule2.tblOFBArbeitEh.AsString + u + '*';
-              if (gIntWert242 = 1) and (eheIndex = 1) then              {0058E3E0..E3F0 jne->E614}
-              begin
-                if Trim(DataModule2.tblEhen4Sajahr.AsString) <> '' then {0058E3F6..E426 jbe->E4B6}
-                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E42C..E4AB CatN3}
-                    DataModule2.tblEhen4Sajahr.AsString +
-                    DataModule2.tblEhen4Samonat.AsString +
-                    DataModule2.tblEhen4Satag.AsString
-                else if Trim(DataModule2.tblEhen4Hjahr.AsString) <> '' then {0058E4B6..E4E6 jbe->E571}
-                  DataModule2.tblOFBArbeitIx.AsString :=                          {0058E4EC..E56B CatN3 — anders M: Trim-guard}
-                    DataModule2.tblEhen4Hjahr.AsString +
-                    DataModule2.tblEhen4Hmonat.AsString +
-                    DataModule2.tblEhen4Htag.AsString;
-              end;
-              { W-Hei: EIN Pos-Check, kein '' vorab, kein 1. dead-Copy (vs. M) }
-              if Pos(#$92 + 'N',                                    {0058E571..E59B jle->E614}
-                     SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) > 0 then
-                DataModule2.tblOFBArbeitHei.AsString := Copy(                     {0058E59D..E60E LStrCopy}
-                  SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString),
-                  Pos(#$92 + 'N',
-                      SichtbarerKommentar(DataModule2.tblPersonenKommentar.AsString)) + 3, 4);
+              if (gIntWert242 = 1) and (eheIndex = 1) then
+                DataModule2.SetzeOFBEheSortierwert(True);
+              DataModule2.SetzeOFBHeimatkennung(False);
               DataModule2.tblOFBArbeit.Post;                                      {0058E614..E623 +248}
             end;
             DataModule2.tblEhen4.Next;                               {0058E629..E636}

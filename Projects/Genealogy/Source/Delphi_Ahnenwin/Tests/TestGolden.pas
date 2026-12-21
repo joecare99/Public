@@ -364,7 +364,12 @@ var
     TestDaten.tblEhen2Epnum.AsInteger := APartner;
     TestDaten.tblEhen2Verbind.AsString := 'Eheschliessung';
     if APartner = 12 then
-      TestDaten.tblEhen2Saort.AsString := 'Berlin'
+    begin
+      TestDaten.tblEhen2Saort.AsString := 'Berlin';
+      TestDaten.tblEhen2Sajahr.AsString := '1905';
+      TestDaten.tblEhen2Samonat.AsString := '02';
+      TestDaten.tblEhen2Satag.AsString := '03';
+    end
     else
       TestDaten.tblEhen2Saort.AsString := 'Hamburg';
     TestDaten.tblEhen2Hqu.AsString := 'Kirchenquelle';
@@ -523,6 +528,8 @@ var
     EheDaten.Kirche.Ort := TestOrt;
     EheDaten.Kirche.Zeugen := ' M'#$FC'ller ';
     EheDaten.Quellen.Kirche := 'Testquelle';
+    EheDaten.Standesamt.Tag := '';
+    EheDaten.Standesamt.Monat := '';
     EheDaten.Standesamt.Jahr := '1901';
     EheDaten.Standesamt.Ort := '';
     EheDaten.Standesamt.Zeugen := 'Nicht ausgeben';
@@ -764,6 +771,19 @@ begin
     TestDaten.tblOFBArbeit.Cancel;
     TestDaten.BeginneOFBArbeitsEintrag(False, False, False);
     CheckEquals('', TestDaten.tblOFBArbeitIx.AsString);
+    Check(TestDaten.tblEhen4.FindKey([11]));
+    TestDaten.SetzeOFBEheSortierwert(False);
+    CheckEquals('19050203', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.tblOFBArbeit.Cancel;
+    TestDaten.tblPersonen.Edit;
+    TestDaten.tblPersonenKommentar.AsString := 'Ohne Kennung';
+    TestDaten.tblPersonen.Post;
+    TestDaten.BeginneOFBArbeitsEintrag(False, False, False);
+    TestDaten.tblOFBArbeitHei.AsString := 'TEST';
+    TestDaten.SetzeOFBHeimatkennung(False);
+    CheckEquals('TEST', TestDaten.tblOFBArbeitHei.AsString);
+    TestDaten.SetzeOFBHeimatkennung(True);
+    CheckEquals('', TestDaten.tblOFBArbeitHei.AsString);
     TestDaten.tblOFBArbeit.Cancel;
   finally
     Fortschritt.Free;
