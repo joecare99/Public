@@ -168,6 +168,11 @@ type
     Letzte: TPartnersucheDaten;
     procedure Empfangen(const ADaten: TPartnersucheDaten);
   end;
+  TElterngeschwisterProbe = class
+    Werte: string;
+    procedure Empfangen(ANummer, AAusgeschlossen: Integer;
+      const AGeschlecht: string; ADuplikatePruefen: Boolean);
+  end;
 
   TNamenstageTest = class
     Anzahl: Integer;
@@ -371,6 +376,13 @@ begin
   Result := False;
 end;
 
+procedure TElterngeschwisterProbe.Empfangen(ANummer, AAusgeschlossen: Integer;
+  const AGeschlecht: string; ADuplikatePruefen: Boolean);
+begin
+  Werte := Werte + IntToStr(ANummer) + ':' + IntToStr(AAusgeschlossen) +
+    ':' + AGeschlecht + ':' + IntToStr(Ord(ADuplikatePruefen)) + ';';
+end;
+
 function ProbeOFBPerson(const APerson: TOFBSortierPerson;
   ANachVornamen, ANachGeburt, ANurVornamen: Boolean;
   out AWert: AnsiString): Boolean;
@@ -492,6 +504,7 @@ var
   Ordner: string;
   Kinder: TPersonenKinder;
   Bezug: Integer;
+  Probe: TElterngeschwisterProbe;
 
   procedure Person(ANummer, AVater, AMutter: Integer;
     const AGeschlecht, AName: string);
@@ -518,6 +531,7 @@ begin
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'kinderfelder_');
   Check(FixtureKopieren(FixturePfad, Ordner));
   Daten := TDataModule2.Create(nil);
+  Probe := TElterngeschwisterProbe.Create;
   try
     Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
     Daten.tblPersonen.EmptyTable;
@@ -548,7 +562,10 @@ begin
     CheckEquals(1, Length(Kinder));
     CheckEquals('AdoptivkindV', Kinder[0].Name);
     CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
+    Daten.LeseElterngeschwister(14, 13, Probe.Empfangen);
+    CheckEquals('14:14:M:0;13:13:W:1;', Probe.Werte);
   finally
+    Probe.Free;
     Daten.Free;
   end;
 end;

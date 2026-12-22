@@ -149,6 +149,8 @@ der ViewModel-Plan und die transaktionale Datenmodulabbildung bleiben getrennt.
 Auch die Elternzuordnung eines Suchtreffers wird vom Host als Modellregel
 uebergeben; das Datenmodul aktualisiert nur die betroffenen Felder.
 Dasselbe gilt fuer die Namenskomma-Umwandlung beim Excel-Export.
+Der Elterngeschwisterscan meldet Rohdaten ueber einen Callback, statt ein
+konkretes Sammlungsmodell vorauszusetzen.
 Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte

@@ -1147,7 +1147,7 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger;
       const ARegeln: TPlausibilitaetsRegeln);
     procedure LeseElterngeschwister(AVater, AMutter: Integer;
-      ASammlung: TElterngeschwisterModel);
+      AEmpfaenger: TElterngeschwisterEmpfaenger);
     function LeseVerwandtenPerson: TVerwandtenPerson;
     procedure PositioniereVerwandtenPerson(ANummer: Integer);
     procedure LeseTantenUndOnkel(const AMaenner, AFrauen: string;
@@ -4608,7 +4608,7 @@ begin
 end;
 
 procedure TDataModule2.LeseElterngeschwister(AVater, AMutter: Integer;
-  ASammlung: TElterngeschwisterModel);
+  AEmpfaenger: TElterngeschwisterEmpfaenger);
 var
   VatersVater, VatersMutter, MuttersVater, MuttersMutter: Integer;
 
@@ -4642,7 +4642,7 @@ var
         if tblPersonen6Vater.AsInteger <> AElternteil then Break;
       end
       else if tblPersonen6Mutter.AsInteger <> AElternteil then Break;
-      ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, AAusgeschlossen,
+      AEmpfaenger(tblPersonen6Nummer.AsInteger, AAusgeschlossen,
         tblPersonen6Geschlecht.AsString, ADuplikatePruefen);
       tblPersonen6.Next;
     end;

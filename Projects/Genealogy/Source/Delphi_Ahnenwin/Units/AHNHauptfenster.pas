@@ -2363,7 +2363,7 @@ begin
   Elterngeschwister := TElterngeschwisterModel.Create;
   try
     DataModule2.LeseElterngeschwister(Bezug.VaterNummer, Bezug.MutterNummer,
-      Elterngeschwister);
+      Elterngeschwister.FuegeHinzu);
     Maenner := Elterngeschwister.Maenner;
     Frauen := Elterngeschwister.Frauen;
   finally
