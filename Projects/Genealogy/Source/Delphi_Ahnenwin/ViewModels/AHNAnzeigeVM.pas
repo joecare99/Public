@@ -5,8 +5,8 @@ unit AHNAnzeigeVM;
 
   Die Funktionen dieser Unit bereiten die Sichtdaten der Personenanzeige auf:
   Auswahl der Aktionen, Kommentar-Markierung, Verbindungstexte, Elternzeile,
-  Geburts-/Sterbe-Marker und das Personenalter. Sie sind rein,
-  enthalten keine Forms und keine BDE-Zugriffe und sind darum ohne UI per
+  Geburts-/Sterbe-Marker und das Personenalter. Sie enthalten keine Forms oder
+  direkten BDE-Zugriffe und sind darum ohne UI per
   DUnit testbar (Tests\TestAnzeige.pas). Seit B4.3 bereitet sie ausserdem
   die Ergebnisse der Bildsuche auf; die Dateiarbeit liegt im Service
   AHNBildService.
@@ -95,6 +95,9 @@ function VorfahrenAlphabetzeile(const ADaten: TVorfahrenAlphabetDaten):
   TVorfahrenAlphabetZeile;
 function VorfahrenVorschauzeile(const ANummer, AText: string): string;
 function VorfahrenDoppelverweis(ANummer: Integer): string;
+procedure VorfahrenEhequelleErmitteln(const ADaten: TVorfahrenEheDaten;
+  AMitQuellen: Boolean; const AZugriff: TVorfahrenQuelleZugriff;
+  out AQuellentitel: string);
 function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
   const AText, ALetzteQuelle: string; AMitQuellen, AMitTrauzeugen: Boolean;
   var ANummerText, ADatumText: string): string;
@@ -107,6 +110,25 @@ function VorfahrenLebenszeilen(const ADaten: TVorfahrenLebensdaten;
 implementation
 
 uses AHNHelpers, StrUtils, AHNVorfahrenUIStrings;
+
+procedure VorfahrenEhequelleErmitteln(const ADaten: TVorfahrenEheDaten;
+  AMitQuellen: Boolean; const AZugriff: TVorfahrenQuelleZugriff;
+  out AQuellentitel: string);
+var
+  QuelleSuchen: Boolean;
+begin
+  if Pos('Ehes', ADaten.Verbindung) > 0 then
+    QuelleSuchen := (Trim(ADaten.SaJahr) <> '') or (Trim(ADaten.SaOrt) <> '')
+  else
+    QuelleSuchen := (Trim(ADaten.HJahr) <> '') or (Trim(ADaten.HOrt) <> '');
+  if AMitQuellen and QuelleSuchen then
+    AZugriff.Suchen(Trim(ADaten.Verbindung));
+  if AMitQuellen and (QuelleSuchen or ((Pos('Ehes', ADaten.Verbindung) = 0)
+    and (Pos('geschieden', ADaten.Verbindung) > 0))) then
+    AQuellentitel := AZugriff.Lesen
+  else
+    AQuellentitel := '';
+end;
 
 constructor TBeziehungsListeViewModel.Create(ADarstellen: TBeziehungsPersonDarstellen);
 begin

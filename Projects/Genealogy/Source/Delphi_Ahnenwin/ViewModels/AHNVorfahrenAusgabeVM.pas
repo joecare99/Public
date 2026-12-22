@@ -80,7 +80,7 @@ begin
       FOptionen.Grenze, FGeneration, FTextpuffer, Personnummer,
       VorfahrenGenerationsAktion) then Exit;
     if FDaten.BereiteVorfahreneheVor(Personnummer, FOptionen.Ehequellen,
-      Ehe, Text) then
+      Ehe, Text, VorfahrenEhequelleErmitteln) then
     begin
       Text := AHNAnzeigeVM.VorfahrenEhezeile(Ehe, Text, FLetzteQuelle,
         FOptionen.Ehequellen, FOptionen.Trauzeugen, FNummerText, FDatumText);

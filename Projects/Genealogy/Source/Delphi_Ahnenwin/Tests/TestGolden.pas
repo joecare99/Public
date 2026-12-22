@@ -6080,7 +6080,7 @@ begin
     sortierteEhen := TStringList.Create;
     try
       Check(DataModule2.BereiteVorfahreneheVor(Basis + 2, False,
-        vorfahrenEhe, eheText));
+        vorfahrenEhe, eheText, AHNAnzeigeVM.VorfahrenEhequelleErmitteln));
       CheckEquals('Ausgangszeile', eheText);
       CheckEquals('Testort', vorfahrenEhe.SaOrt);
       Check(DataModule2.tblAusgabeZeilen.State = dsEdit);
@@ -6094,7 +6094,7 @@ begin
       CheckEquals(1, sortierteEhen.Count);
       CheckEquals(eheNummer + #15 + AHNHelpers.Zahl25(1), sortierteEhen[0]);
       Check(not DataModule2.BereiteVorfahreneheVor(0, False,
-        vorfahrenEhe, eheText));
+        vorfahrenEhe, eheText, AHNAnzeigeVM.VorfahrenEhequelleErmitteln));
     finally
       sortierteEhen.Free;
     end;

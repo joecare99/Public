@@ -16,6 +16,7 @@ resourcestring
   DMPersonenlistenFormatierungFehlt = 'Die Personenlisten-Formatierung fehlt.';
   DMMehrfacheintraegeVerarbeitungFehlt = 'Die Mehrfacheintraege-Verarbeitung fehlt.';
   DMEinzelpersonenFormatierungFehlt = 'Die Einzelpersonen-Formatierung fehlt.';
+  DMVorfahrenEhequelleErmittlungFehlt = 'Die Vorfahren-Ehequellenermittlung fehlt.';
 
 implementation
 

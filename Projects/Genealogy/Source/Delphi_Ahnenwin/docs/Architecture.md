@@ -14,6 +14,9 @@ beendet keinen offenen Edit.
 Der Vorfahren-Doppelverweis wird im Anzeige-ViewModel formatiert; sein
 Textpraefix liegt in `AHNVorfahrenUIStrings`. Das Datenmodul schreibt nur
 noch den uebergebenen Text in die zwei Ausgabefelder.
+Die Entscheidung zur Ehequellensuche liegt ebenfalls im Anzeige-ViewModel;
+das Datenmodul stellt Suche und Titellesen bereit. Auch das historische Lesen
+der bereits positionierten Quelle bei Scheidung ohne Suchlauf bleibt erhalten.
 
 Fuer den Mehrfacheintraege-Scan liest das Datenmodul nur ausgewaehlte
 Personenfelder in einen Optionswerte-Vertrag und ruft die uebergebene

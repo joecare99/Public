@@ -21,6 +21,15 @@ type
     HTag, HMonat, HJahr, HOrt, Trauzeugen: string;
     SchTag, SchMonat, SchJahr, SchOrt, Quellentitel: string;
   end;
+  TVorfahrenQuelleSuchen = procedure(const ATitel: string) of object;
+  TVorfahrenQuelleLesen = function: string of object;
+  TVorfahrenQuelleZugriff = record
+    Suchen: TVorfahrenQuelleSuchen;
+    Lesen: TVorfahrenQuelleLesen;
+  end;
+  TVorfahrenEheQuelleErmitteln = procedure(const ADaten: TVorfahrenEheDaten;
+    AMitQuellen: Boolean; const AZugriff: TVorfahrenQuelleZugriff;
+    out AQuellentitel: string);
   TVorfahrenPersonenKopf = record
     Nummer: Integer;
     Kek: Double;

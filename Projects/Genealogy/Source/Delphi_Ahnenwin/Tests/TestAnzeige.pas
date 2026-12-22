@@ -49,6 +49,7 @@ type
     procedure TestVorfahrenAlphabetzeile;
     procedure TestVorfahrenVorschauzeile;
     procedure TestVorfahrenDoppelverweis;
+    procedure TestVorfahrenEhequellensuche;
     procedure TestVorfahrenEhezeile;
     procedure TestVorfahrenPersonenkopf;
     procedure TestVorfahrenLebenszeilen;
@@ -78,6 +79,65 @@ type
   end;
 
 implementation
+
+type
+  TVorfahrenQuelleProbe = class
+    Ablauf, Suchbegriff, Titel: string;
+    procedure Suchen(const ATitel: string);
+    function Lesen: string;
+  end;
+
+procedure TVorfahrenQuelleProbe.Suchen(const ATitel: string);
+begin
+  Ablauf := Ablauf + 'S';
+  Suchbegriff := ATitel;
+  Titel := 'Gefunden';
+end;
+
+function TVorfahrenQuelleProbe.Lesen: string;
+begin
+  Ablauf := Ablauf + 'L';
+  Result := Titel;
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenEhequellensuche;
+var
+  Daten: TVorfahrenEheDaten;
+  Probe: TVorfahrenQuelleProbe;
+  Zugriff: TVorfahrenQuelleZugriff;
+  Titel: string;
+begin
+  Probe := TVorfahrenQuelleProbe.Create;
+  try
+    Zugriff.Suchen := Probe.Suchen;
+    Zugriff.Lesen := Probe.Lesen;
+    Daten.Verbindung := ' Ehes ';
+    Daten.SaJahr := '1900';
+    VorfahrenEhequelleErmitteln(Daten, True, Zugriff, Titel);
+    CheckEquals('SL', Probe.Ablauf);
+    CheckEquals('Ehes', Probe.Suchbegriff);
+    CheckEquals('Gefunden', Titel);
+    Probe.Ablauf := '';
+    Daten.SaJahr := '';
+    Daten.HJahr := '1900';
+    VorfahrenEhequelleErmitteln(Daten, True, Zugriff, Titel);
+    CheckEquals('', Probe.Ablauf);
+    CheckEquals('', Titel);
+    Daten.Verbindung := 'geschieden';
+    Daten.HJahr := '';
+    Probe.Titel := 'Vorher';
+    VorfahrenEhequelleErmitteln(Daten, True, Zugriff, Titel);
+    CheckEquals('L', Probe.Ablauf);
+    CheckEquals('Vorher', Titel);
+    Probe.Ablauf := '';
+    Daten.HOrt := 'Ort';
+    VorfahrenEhequelleErmitteln(Daten, False, Zugriff, Titel);
+    CheckEquals('', Probe.Ablauf);
+    CheckEquals('', Titel);
+  finally
+    Probe.Free;
+  end;
+end;
 
 procedure TAnzeigeViewModelTests.TestErstesNamenskomma;
 begin

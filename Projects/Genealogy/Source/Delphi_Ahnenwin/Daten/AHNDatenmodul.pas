@@ -109,6 +109,8 @@ type
     function LeseSpitzbasisText: string;
     procedure SchreibeSpitzbasisNummer(const AText: string);
     procedure SchreibeSpitzbasisText(const AText: string);
+    procedure SucheVorfahrenEhequelle(const ATitel: string);
+    function LeseVorfahrenEhequelle: string;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -1207,7 +1209,8 @@ type
     procedure OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
       AFormat: TVorfahrenGruppenFormat; ARegel: TVorfahrenGruppenRegel);
     function BereiteVorfahreneheVor(ANummer: Integer; AMitQuellen: Boolean;
-      out ADaten: TVorfahrenEheDaten; out AText: string): Boolean;
+      out ADaten: TVorfahrenEheDaten; out AText: string;
+      AQuelleErmitteln: TVorfahrenEheQuelleErmitteln): Boolean;
     procedure SchreibeVorfahrenehe(const AText, ANummerText: string;
       ASortierteKekZeilen: TStrings);
     function BeginneVorfahrenperson: TVorfahrenPersonenKopf;
@@ -3306,11 +3309,24 @@ begin
   tblAusgabeZeilen.Post;
 end;
 
-function TDataModule2.BereiteVorfahreneheVor(ANummer: Integer;
-  AMitQuellen: Boolean; out ADaten: TVorfahrenEheDaten; out AText: string): Boolean;
-var
-  QuelleSuchen: Boolean;
+procedure TDataModule2.SucheVorfahrenEhequelle(const ATitel: string);
 begin
+  tblGedcomQuellenTitel.FindKey([ATitel]);
+end;
+
+function TDataModule2.LeseVorfahrenEhequelle: string;
+begin
+  Result := tblGedcomQuellenTitelTitel.AsString;
+end;
+
+function TDataModule2.BereiteVorfahreneheVor(ANummer: Integer;
+  AMitQuellen: Boolean; out ADaten: TVorfahrenEheDaten; out AText: string;
+  AQuelleErmitteln: TVorfahrenEheQuelleErmitteln): Boolean;
+var
+  Zugriff: TVorfahrenQuelleZugriff;
+begin
+  if not Assigned(AQuelleErmitteln) then
+    raise Exception.Create(DMVorfahrenEhequelleErmittlungFehlt);
   Result := False;
   if ANummer <= 0 then Exit;
   tblEhen4.FindKey([tblPersonen7Nummer.AsInteger]);
@@ -3335,17 +3351,9 @@ begin
   ADaten.SchMonat := tblEhen4Schmonat.AsString;
   ADaten.SchJahr := tblEhen4Schjahr.AsString;
   ADaten.SchOrt := tblEhen4Schort.AsString;
-  if Pos('Ehes', ADaten.Verbindung) > 0 then
-    QuelleSuchen := (Trim(ADaten.SaJahr) <> '') or (Trim(ADaten.SaOrt) <> '')
-  else
-    QuelleSuchen := (Trim(ADaten.HJahr) <> '') or (Trim(ADaten.HOrt) <> '');
-  if AMitQuellen and QuelleSuchen then
-    tblGedcomQuellenTitel.FindKey([Trim(ADaten.Verbindung)]);
-  if AMitQuellen and (QuelleSuchen or ((Pos('Ehes', ADaten.Verbindung) = 0)
-    and (Pos('geschieden', ADaten.Verbindung) > 0))) then
-    ADaten.Quellentitel := tblGedcomQuellenTitelTitel.AsString
-  else
-    ADaten.Quellentitel := '';
+  Zugriff.Suchen := SucheVorfahrenEhequelle;
+  Zugriff.Lesen := LeseVorfahrenEhequelle;
+  AQuelleErmitteln(ADaten, AMitQuellen, Zugriff, ADaten.Quellentitel);
   Result := True;
 end;
 
