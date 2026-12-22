@@ -22,7 +22,7 @@ interface
 
 uses
   SysUtils, AHNViewModel, AHNWinModel, AHNBildService, AHNEheSignale,
-  AHNPersonenlisteVertrag;
+  AHNPersonenlisteVertrag, AHNPersonenDaten;
 
 type
   TKindAnzeigezeile = record

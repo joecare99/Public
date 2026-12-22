@@ -114,8 +114,10 @@ zu untersuchen.
 
 Der Personenentwurf wird durch das ViewModel aus der vorhandenen Stringliste
 in `TPersonenEntwurfDaten` ueberfuehrt und typisiert an das Datenmodul
-uebergeben. Fuer die konkreten Ehequellen und Spiegelwerte nutzen Datenmodul
-und Aufrufer die unabhaengige Vertragsunit `AHNEheDaten`. Das Datenmodul hat
+uebergeben. Auch der Ergebnis-Record und Callback der Partnersuche liegen in
+`AHNPersonenDaten` statt im Anwendungsmodell. Fuer die konkreten Ehequellen
+und Spiegelwerte nutzen Datenmodul und Aufrufer die unabhaengige Vertragsunit
+`AHNEheDaten`. Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
 Modelle; auch direkte Tabellenzugriffe ausserhalb des Datenmoduls bestehen

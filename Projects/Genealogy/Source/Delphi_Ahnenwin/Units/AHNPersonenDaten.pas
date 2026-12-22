@@ -23,6 +23,12 @@ type
   TPersonenSuchtrefferEmpfaenger =
     procedure(const ATreffer: TPersonenSuchtreffer) of object;
 
+  TPartnersucheDaten = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
+  end;
+  TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
+
 implementation
 
 end.

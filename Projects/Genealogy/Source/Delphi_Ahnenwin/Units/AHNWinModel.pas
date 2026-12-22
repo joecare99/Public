@@ -57,11 +57,6 @@ type
     Setzen: Boolean;
     Vater, Mutter: Integer;
   end;
-  TPartnersucheDaten = record
-    Nummer: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, SaJahr, Verbindung, HJahr: string;
-  end;
-  TPartnersucheEmpfaenger = procedure(const ADaten: TPartnersucheDaten) of object;
   TAdoptionsAuswahlZustand = record
     AlterStatus, Art: string;
     Person, Vater: Integer;

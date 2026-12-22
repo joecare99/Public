@@ -14,7 +14,7 @@ interface
 
 uses
   TestFramework, SysUtils, AHNAnzeigeVM, AHNHelpers, AHNPersonenlisteVertrag,
-  AHNWinModel, AHNEheSignale;
+  AHNWinModel, AHNEheSignale, AHNPersonenDaten;
 
 type
   TAnzeigeViewModelTests = class(TTestCase)
