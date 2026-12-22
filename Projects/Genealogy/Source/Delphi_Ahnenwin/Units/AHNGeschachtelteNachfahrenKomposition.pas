@@ -10,7 +10,8 @@ uses
   SysUtils, Classes, Forms, Dialogs, AHNGlobals, AHNDatenmodul, AHNHauptfenster,
   AHNDruckvorschau, AHNInterneBerichtOptionen,
   AHNGeschachtelteNachfahrenVertrag, AHNGeschachtelteNachfahrenDienst,
-  AHNGeschachtelteNachfahrenVM, AHNGeschachtelteNachfahrenFormat;
+  AHNGeschachtelteNachfahrenVM, AHNGeschachtelteNachfahrenFormat,
+  AHNGeschachtelteNachfahrenScan;
 
 type
   TGeschachtelteNachfahrenDatenPort = class(TInterfacedObject,
@@ -70,7 +71,7 @@ procedure TGeschachtelteNachfahrenDatenPort.ErzeugeListe(
   AStartNummer: Integer; const AGeschlecht: string; AZeilen: TStrings;
   out ATitel, AUntertitel: string);
 begin
-  DataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer, AGeschlecht,
+  ErzeugeGeschachtelteNachfahren(DataModule2, AStartNummer, AGeschlecht,
     AZeilen, FormatiereGeschachtelteStartperson,
     FormatiereGeschachteltePerson, GeschachtelteFormatRegeln,
     ATitel, AUntertitel);

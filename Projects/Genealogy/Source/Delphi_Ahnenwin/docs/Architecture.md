@@ -186,7 +186,9 @@ ansichtsunabhaengigen `AHNGeschachtelteNachfahrenDaten`; die Erzeugung und
 Auswertung der historischen Partnerkette wird als Regel uebergeben. Auch
 die Sechsstellenregel und das Verhalten bei ueberlangen Feldern bleiben
 erhalten. Die Einrueckung der Generationen wird ebenfalls formatiert statt
-im Datenmodul festgelegt. Der Nachfahrenscan selbst verbleibt vorerst dort.
+im Datenmodul festgelegt. `AHNGeschachtelteNachfahrenScan` fuehrt den Scan
+an den vorhandenen Tabellen und persistenten Feldern des Datenmoduls durch;
+das Datenmodul haengt nicht vom Scan oder der Formatierung ab.
 Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
 auch die verbleibenden Listen-, Familien-, Sicherungs- und Verwandtschaftstypen
 liegen nun in ihren jeweiligen Basisvertraegen.
