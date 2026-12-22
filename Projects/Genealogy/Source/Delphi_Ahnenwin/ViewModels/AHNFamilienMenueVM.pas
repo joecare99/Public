@@ -2,7 +2,7 @@ unit AHNFamilienMenueVM;
 
 interface
 
-uses AHNWinModel;
+uses AHNWinModel, AHNFamilienVerknuepfungVertrag;
 
 type
   TFamilienMenueAnzeige = record

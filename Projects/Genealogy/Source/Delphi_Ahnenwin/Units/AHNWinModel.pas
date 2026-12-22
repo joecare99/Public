@@ -4,7 +4,7 @@ interface
 
 uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
-  AHNListenFortschrittVertrag;
+  AHNListenFortschrittVertrag, AHNSicherungVertrag;
 
 type
   TAdoptionsAuswahlZustand = record
@@ -19,18 +19,8 @@ type
       Boolean; static;
     class procedure BeendeAuswahl(var AZustand: TAdoptionsAuswahlZustand); static;
   end;
-  TListenwertEmpfaenger = procedure(const AWert: string) of object;
-  TIDNummernAktion = (inaLoeschen, inaErsetzen, inaErgaenzen);
-  TSicherungsKommentarVorbereiten = procedure of object;
-  TSicherungsKommentarZeilen = function: TStrings of object;
-  TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
-    const AName, AVornamen: string) of object;
   TBeziehungsPersonDarstellen = function(ANummer: Integer;
     const AName, AVornamen: string): Integer of object;
-  TGeschwisterRohzeileEmpfaenger = procedure(AZeile, ANummer: Integer;
-    const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
-    const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
-    const AAktuell: AnsiString) of object;
   TBeziehungsPersonenModel = class
   private
     FPersonen: string;
@@ -53,12 +43,6 @@ type
     procedure FuegeHinzu(ANummer: Integer; ADuplikatePruefen: Boolean);
     property Wert: string read FWert;
   end;
-  TVerwandtenPerson = record
-    Nummer: Integer;
-    Name, Vornamen, Gebjahr, Taufjahr, Sterbejahr: string;
-  end;
-  TVerwandtenEmpfaenger = procedure(const APerson: TVerwandtenPerson) of object;
-  TVerwandtenFilter = (vfAlle, vfNeffen, vfNichten);
   TVerwandtenRasterzeile = record
     Nummer: Integer;
     Spalte: array[0..3] of string;
@@ -146,7 +130,6 @@ type
       AZeile: TPlausibilitaetszeileEmpfaenger); static;
   end;
 
-  TDetailsElternrolleLesen = function: TFamilienVerknuepfung of object;
   TFamilienAuswahlModel = class
   private
     FArt: TFamilienVerknuepfung;
@@ -265,7 +248,6 @@ type
       KindEntfernen, PartnerEntfernen: Boolean;
   end;
 
-  TFamilienMenueArt = (fmVater, fmMutter, fmKindBiologisch, fmPartner);
   TFamilienMenueAktion = record
     Bezug, Ziel: Integer;
     Art: TFamilienMenueArt;
@@ -328,6 +310,8 @@ function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
 function VorfahrenNeueNamensgruppe(const AName: string;
   var ALetzterName: string): Boolean;
 function StandardFamilienVerknuepfungRegeln: TFamilienVerknuepfungRegeln;
+function ErzeugeFamiliennummerierungsRegeln(
+  ANummerierung: TFamilienNummerierung): TFamiliennummerierungsRegeln;
 function ErzeugeVorfahrenlaufRegeln(
   ALauf: TVorfahrenlaufModel): TVorfahrenlaufRegeln;
 function ErzeugeSpitzVorfahrenlaufRegeln(
@@ -588,6 +572,20 @@ begin
   Result.Elternfeld := LeseFamilienElternfeld;
   Result.WaehleElternfeld := WaehleFamilienElternfeld;
   Result.FuehrtZuKreis := PruefeFamilienKreis;
+end;
+
+function IndexjahrDerFamiliennummerierung(const AGeburtsjahr,
+  ATaufjahr: string): string;
+begin
+  Result := TFamilienNummerierung.Indexjahr(AGeburtsjahr, ATaufjahr);
+end;
+
+function ErzeugeFamiliennummerierungsRegeln(
+  ANummerierung: TFamilienNummerierung): TFamiliennummerierungsRegeln;
+begin
+  Result.Beginne := ANummerierung.Beginne;
+  Result.NaechsteNummer := ANummerierung.NaechsteNummer;
+  Result.Indexjahr := IndexjahrDerFamiliennummerierung;
 end;
 
 function ErzeugeVorfahrenlaufRegeln(

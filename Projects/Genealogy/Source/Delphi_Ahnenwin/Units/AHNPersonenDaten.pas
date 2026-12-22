@@ -16,6 +16,12 @@ type
   end;
 
   TPersonenSuchfeld = (psfName, psfBeruf, psfHausname);
+  TVerwandtenPerson = record
+    Nummer: Integer;
+    Name, Vornamen, Gebjahr, Taufjahr, Sterbejahr: string;
+  end;
+  TVerwandtenEmpfaenger = procedure(const APerson: TVerwandtenPerson) of object;
+  TVerwandtenFilter = (vfAlle, vfNeffen, vfNichten);
   TPersonenSuchtreffer = record
     Nummer: Integer;
     Name, Vornamen, Gebjahr, Taufjahr, Stjahr: string;
@@ -24,6 +30,12 @@ type
   TPersonennameUmwandeln = function(const AText: string): string;
   TPersonenSuchtrefferEmpfaenger =
     procedure(const ATreffer: TPersonenSuchtreffer) of object;
+  TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
+    const AName, AVornamen: string) of object;
+  TGeschwisterRohzeileEmpfaenger = procedure(AZeile, ANummer: Integer;
+    const AName, AVorname, AGebjahr, ATaufjahr, AStjahr, ABegjahr: AnsiString;
+    const AArt: AnsiString; AMutter, AGeschwVater, AGeschwMutter: Integer;
+    const AAktuell: AnsiString) of object;
   TVerwandtschaftsKetteEmpfaenger = procedure(ANummer: Integer;
     ADuplikatePruefen: Boolean) of object;
   TElterngeschwisterEmpfaenger = procedure(ANummer, AAusgeschlossen: Integer;

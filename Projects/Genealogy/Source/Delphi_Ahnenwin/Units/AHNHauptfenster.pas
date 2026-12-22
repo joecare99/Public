@@ -14,7 +14,7 @@ interface
 
 uses
   SysUtils, Classes, Messages, Menus, ExtCtrls, ComCtrls, DBCtrls, StdCtrls, Grids, Dialogs, DBGrids, ExtDlgs, DBTables, DBCommon, DB, Buttons, DBClient, Forms, Controls, DateUtils, JPEG, AHNDialogDienst, AHNBilderGalerie, AHNGeschwister, AHNText, AHNSuche, AHNAdresse, AHNAuswahl, AHNEhe, AHNSucheAktionen, AHNAdresseAktionen, AHNTextAktionen, AHNGeschwisterSignale, AHNBilderGalerieSignale, AHNAuswahlAktionen, AHNEheSignale, AHNBearbeiten, AHNDetails, AHNPersonenEntwurfVM, AHNOrtEingabe, AHNWinModel, AHNPersonenlisteVertrag, AHNEheDaten, AHNPersonenDaten,
-  AHNFamilienVerknuepfungVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNListenFortschrittVertrag;
 
 type
   TFamilienMenueEintrag = class(TMenuItem)
@@ -2440,6 +2440,8 @@ begin
 end;
 
 procedure TForm1.EhenKiordnen1Click(Sender: TObject);
+var
+  Nummerierung: TFamilienNummerierung;
 begin
   { The marriages and the children are sorted by the date of the
     marriage resp. of the birth and are numbered within the family.
@@ -2461,7 +2463,13 @@ begin
   BearbeitenFrame.lblWert19.Visible := True;
   BearbeitenFrame.lblWert19.Refresh;
 
-  DataModule2.OrdneEhenUndKinder(ZeigeListenfortschritt);
+  Nummerierung := TFamilienNummerierung.Create;
+  try
+    DataModule2.OrdneEhenUndKinder(ZeigeListenfortschritt,
+      ErzeugeFamiliennummerierungsRegeln(Nummerierung));
+  finally
+    Nummerierung.Free;
+  end;
   BearbeitenFrame.lblWert18.Visible := False;
   BearbeitenFrame.lblWert19.Visible := False;
   Screen.Cursor := crDefault;

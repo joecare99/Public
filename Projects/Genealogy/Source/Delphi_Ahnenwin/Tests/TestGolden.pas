@@ -75,7 +75,8 @@ uses
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
-  AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag;
+  AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
+  AHNListenFortschrittVertrag;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -3616,6 +3617,7 @@ var
   menueAutomation: TAncestorDialogAutomation;
   ausgabeSperre: TAusgabeTabellenSperre;
   sortierFortschritt: TSicherungsKommentarTest;
+  familienNummerierung: TFamilienNummerierung;
   excelFortschritt: TSicherungsKommentarTest;
   eheSpiegel: TEheSpiegelTest;
   partnerProbe: TPartnersucheTest;
@@ -5489,8 +5491,10 @@ begin
     DataModule2.tblPersonen.Refresh;
     Check(DataModule2.tblPersonen.FindKey([Basis + 4]));
     sortierFortschritt := TSicherungsKommentarTest.Create;
+    familienNummerierung := TFamilienNummerierung.Create;
     try
-      DataModule2.OrdneEhenUndKinder(sortierFortschritt.Fortschritt);
+      DataModule2.OrdneEhenUndKinder(sortierFortschritt.Fortschritt,
+        ErzeugeFamiliennummerierungsRegeln(familienNummerierung));
       Check(Pos('1;', sortierFortschritt.Fortschritte) = 1, 'Sortierfortschritt beginnt bei 1');
       CheckEquals(Basis + 4, DataModule2.tblPersonenNummer.AsInteger,
         'Sortierung stellt die ausgewaehlte Person wieder her');
@@ -5520,6 +5524,7 @@ begin
         ((ersteNummer = '02') and (zweiteNummer = '01')),
         'Ehen werden je Person durchnummeriert');
     finally
+      familienNummerierung.Free;
       sortierFortschritt.Free;
     end;
 

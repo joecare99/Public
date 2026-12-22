@@ -10,7 +10,8 @@ uses
   AHNDatenmodul, AHNGlobals, AHNPersonenNummern, AHNBearbeiten, AHNDetails, AHNEhe, AHNAdresse,
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
   AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
-  AHNAdoptionDatenzugriff, AHNAdoptionVertrag;
+  AHNAdoptionDatenzugriff, AHNAdoptionVertrag,
+  AHNFamilienVerknuepfungVertrag;
 
 type
   TPersonenTabsHostTests = class(TTestCase)

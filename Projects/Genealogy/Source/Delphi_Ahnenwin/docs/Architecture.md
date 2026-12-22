@@ -168,7 +168,8 @@ Regelcallbacks; das Datenmodul referenziert dabei kein konkretes Laufmodell.
 Die Verwandtschaftssuche liefert Ketteneintraege ebenfalls ueber einen
 Personendaten-Callback statt eine konkrete Sammlung zu erwarten.
 Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
-das Datenmodul haengt aber noch fuer weitere Typen von `AHNWinModel` ab.
+auch die verbleibenden Listen-, Familien-, Sicherungs- und Verwandtschaftstypen
+liegen nun in ihren jeweiligen Basisvertraegen.
 Zahlreiche Index- und Formatliterale, weitere Abhaengigkeiten sowie direkte
 Tabellenzugriffe ausserhalb des Datenmoduls bestehen weiterhin. Die
 Abhaengigkeits- und Stringinventur und deren Umstellung sind daher noch nicht
