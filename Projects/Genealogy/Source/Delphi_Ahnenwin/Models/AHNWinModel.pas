@@ -4,7 +4,7 @@ interface
 
 uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
-  AHNListenFortschrittVertrag, AHNSicherungVertrag;
+  AHNListenFortschrittVertrag, AHNSicherungVertrag, AHNAdoptionVertrag;
 
 type
   TAdoptionsAuswahlZustand = record
@@ -304,6 +304,8 @@ type
     class function WochentagName(const ADatum: AnsiString): AnsiString; static;
   end;
 
+procedure SetzeAdoptionswerte(const AArt: string;
+  AVater, ANummer: Integer; ASetzen: TAdoptionswertSetzen);
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
 function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
   AGeneration: Integer): TVorfahrenGenerationsAktion;
@@ -659,13 +661,26 @@ end;
 
 class function TAdoptionsAuswahlModel.IstArtZulaessig(const AArt: string): Boolean;
 begin
-  Result := (AArt = 'V') or (AArt = 'M') or (AArt = 'VM');
+  Result := (AArt = AdoptionArtVater) or (AArt = AdoptionArtMutter) or
+    (AArt = AdoptionArtBeide);
 end;
 
 class function TAdoptionsAuswahlModel.WartetAufVater(
   const AZustand: TAdoptionsAuswahlZustand): Boolean;
 begin
-  Result := (AZustand.Art = 'VM') and (AZustand.Vater = 0);
+  Result := (AZustand.Art = AdoptionArtBeide) and (AZustand.Vater = 0);
+end;
+
+procedure SetzeAdoptionswerte(const AArt: string;
+  AVater, ANummer: Integer; ASetzen: TAdoptionswertSetzen);
+begin
+  if AArt = AdoptionArtVater then ASetzen(afVater, ANummer);
+  if AArt = AdoptionArtMutter then ASetzen(afMutter, ANummer);
+  if AArt = AdoptionArtBeide then
+  begin
+    ASetzen(afVater, AVater);
+    ASetzen(afMutter, ANummer);
+  end;
 end;
 
 class procedure TAdoptionsAuswahlModel.BeendeAuswahl(

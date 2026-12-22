@@ -1239,7 +1239,9 @@ type
     procedure SchliesseVorfahrenpersonAb(const AText: string);
     procedure BereiteVorfahrenausgabeVor;
     procedure BereiteAdoptionenVor;
-    procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer);
+    procedure SetzeAdoptionsfeld(AFeld: TAdoptionsFeld; ANummer: Integer);
+    procedure SpeichereAdoptiveltern(const AArt: string; AVater, ANummer: Integer;
+      ARegel: TAdoptionsSchreibregel);
     procedure VerwirfAdoptionsaenderung;
     function LoescheAdoption(ANummer: Integer): Boolean;
     function LesePersonenbezug: TPersonenBezug;
@@ -3017,9 +3019,19 @@ begin
   tblAdoptionen.IndexName := '';
 end;
 
-procedure TDataModule2.SpeichereAdoptiveltern(const AArt: string;
-  AVater, ANummer: Integer);
+procedure TDataModule2.SetzeAdoptionsfeld(AFeld: TAdoptionsFeld; ANummer: Integer);
 begin
+  case AFeld of
+    afVater: tblAdoptionenAv.AsInteger := ANummer;
+    afMutter: tblAdoptionenAm.AsInteger := ANummer;
+  end;
+end;
+
+procedure TDataModule2.SpeichereAdoptiveltern(const AArt: string;
+  AVater, ANummer: Integer; ARegel: TAdoptionsSchreibregel);
+begin
+  if not Assigned(ARegel) then
+    raise Exception.Create(DMAdoptionsSchreibregelFehlt);
   if tblAdoptionen.FindKey([tblPersonenNummer.AsInteger]) then
     tblAdoptionen.Edit
   else
@@ -3027,15 +3039,7 @@ begin
     tblAdoptionen.Append;
     tblAdoptionenNummer.AsInteger := tblPersonenNummer.AsInteger;
   end;
-  if AArt = 'V' then
-    tblAdoptionenAv.AsInteger := ANummer;
-  if AArt = 'M' then
-    tblAdoptionenAm.AsInteger := ANummer;
-  if AArt = 'VM' then
-  begin
-    tblAdoptionenAv.AsInteger := AVater;
-    tblAdoptionenAm.AsInteger := ANummer;
-  end;
+  ARegel(AArt, AVater, ANummer, SetzeAdoptionsfeld);
   tblAdoptionen.Post;
 end;
 

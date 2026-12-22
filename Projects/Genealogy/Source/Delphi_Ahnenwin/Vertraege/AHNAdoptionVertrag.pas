@@ -2,7 +2,17 @@ unit AHNAdoptionVertrag;
 
 interface
 
+const
+  AdoptionArtVater = 'V';
+  AdoptionArtMutter = 'M';
+  AdoptionArtBeide = 'VM';
+
 type
+  TAdoptionsFeld = (afVater, afMutter);
+  TAdoptionswertSetzen = procedure(AFeld: TAdoptionsFeld;
+    ANummer: Integer) of object;
+  TAdoptionsSchreibregel = procedure(const AArt: string; AVater, ANummer: Integer;
+    ASetzen: TAdoptionswertSetzen);
   TAdoptionsPerson = record
     Nummer, Vater, Mutter: Integer;
     Name, Vornamen, Gebjahr, Stjahr: string;

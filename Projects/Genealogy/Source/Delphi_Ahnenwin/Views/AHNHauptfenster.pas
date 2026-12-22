@@ -1514,7 +1514,8 @@ begin
     finally
       FAdoptionSetztText := False;
     end;
-    DataModule2.SpeichereAdoptiveltern(FAdoptionszustand.Art, FAdoptionszustand.Vater, nummer);
+    DataModule2.SpeichereAdoptiveltern(FAdoptionszustand.Art,
+      FAdoptionszustand.Vater, nummer, SetzeAdoptionswerte);
   except
     DataModule2.VerwirfAdoptionsaenderung;
     if DataModule2.tblPersonen.Active and

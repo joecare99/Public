@@ -20,6 +20,7 @@ resourcestring
   DMSpitzVorfahrenEheformatFehlt = 'Die Spitzvorfahren-Eheformatierung fehlt.';
   DMTaufortkorrekturFehlt = 'Die Taufort-Korrekturregel fehlt.';
   DMIDNummernRegelFehlt = 'Die ID-Nummernregel fehlt.';
+  DMAdoptionsSchreibregelFehlt = 'Die Adoptions-Schreibregel fehlt.';
 
 implementation
 

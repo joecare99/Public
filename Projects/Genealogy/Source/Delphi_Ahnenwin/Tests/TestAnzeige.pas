@@ -15,7 +15,7 @@ interface
 uses
   TestFramework, SysUtils, AHNAnzeigeVM, AHNHelpers, AHNPersonenlisteVertrag,
   AHNWinModel, AHNEheSignale, AHNPersonenDaten, AHNPlausibilitaetsVertrag,
-  AHNVorfahrenVertrag;
+  AHNVorfahrenVertrag, AHNAdoptionVertrag;
 
 type
   TAnzeigeViewModelTests = class(TTestCase)
@@ -56,6 +56,7 @@ type
     procedure TestVorfahrenLebenszeilen;
     procedure TestFamilienNummerierung;
     procedure TestAdoptionsAuswahlzustand;
+    procedure TestAdoptionsSchreibregel;
     procedure TestPlausibilitaetsGrunddaten;
     procedure TestPlausibilitaetsLebensdaten;
     procedure TestPlausibilitaetsElternteil;
@@ -82,6 +83,12 @@ type
 implementation
 
 type
+  TAdoptionsSchreibprobe = class
+    Art, Ablauf: string;
+    AendereArt: Boolean;
+    procedure Setzen(AFeld: TAdoptionsFeld; ANummer: Integer);
+  end;
+
   TSpitzVorfahrenEheProbe = class
     Werte: array[TSpitzVorfahrenEheWert] of AnsiString;
     Ablauf: string;
@@ -258,6 +265,62 @@ type
     Anzahl: Integer;
     function Melden(ANummer: Integer; const AText: string): Integer;
   end;
+
+procedure TAdoptionsSchreibprobe.Setzen(AFeld: TAdoptionsFeld; ANummer: Integer);
+begin
+  if AFeld = afVater then Ablauf := Ablauf + 'V'
+  else Ablauf := Ablauf + 'M';
+  Ablauf := Ablauf + IntToStr(ANummer) + ';';
+  if AendereArt then
+  begin
+    Art := 'VM';
+    AendereArt := False;
+  end;
+end;
+
+procedure BisherigeAdoptionsregel(const AArt: string; AVater, ANummer: Integer;
+  ASetzen: TAdoptionswertSetzen);
+begin
+  if AArt = 'V' then ASetzen(afVater, ANummer);
+  if AArt = 'M' then ASetzen(afMutter, ANummer);
+  if AArt = 'VM' then
+  begin
+    ASetzen(afVater, AVater);
+    ASetzen(afMutter, ANummer);
+  end;
+end;
+
+procedure TAnzeigeViewModelTests.TestAdoptionsSchreibregel;
+var
+  Probe: TAdoptionsSchreibprobe;
+  BisherigerAblauf: string;
+begin
+  Probe := TAdoptionsSchreibprobe.Create;
+  try
+    SetzeAdoptionswerte('V', 7, 9, Probe.Setzen);
+    CheckEquals('V9;', Probe.Ablauf);
+    Probe.Ablauf := '';
+    SetzeAdoptionswerte('M', 7, 9, Probe.Setzen);
+    CheckEquals('M9;', Probe.Ablauf);
+    Probe.Ablauf := '';
+    SetzeAdoptionswerte('VM', 7, 9, Probe.Setzen);
+    CheckEquals('V7;M9;', Probe.Ablauf);
+    Probe.Ablauf := '';
+    SetzeAdoptionswerte('v', 7, 9, Probe.Setzen);
+    CheckEquals('', Probe.Ablauf);
+    Probe.Art := 'V';
+    Probe.AendereArt := True;
+    BisherigeAdoptionsregel(Probe.Art, 7, 9, Probe.Setzen);
+    BisherigerAblauf := Probe.Ablauf;
+    Probe.Ablauf := '';
+    Probe.Art := 'V';
+    Probe.AendereArt := True;
+    SetzeAdoptionswerte(Probe.Art, 7, 9, Probe.Setzen);
+    CheckEquals(BisherigerAblauf, Probe.Ablauf, 'Artwechsel beim Schreiben');
+  finally
+    Probe.Free;
+  end;
+end;
 
 function TPlausibilitaetsTest.Melden(ANummer: Integer; const AText: string): Integer;
 begin

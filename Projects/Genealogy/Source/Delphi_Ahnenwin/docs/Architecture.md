@@ -84,6 +84,8 @@ Den Excel-Ausgabelauf steuert `AHNExcelExport` ueber den lesenden
 Die ID-Ersetzen-/Ergaenzen-Regeln liegen in `AHNPersonenNummern`. Der
 feldweise Vertrag bewahrt die bedingten und wiederholten Feldlesungen nach
 `Edit`; Tabellenlauf und `Post` bleiben im Datenmodul.
+Die Auswahl der zu schreibenden Adoptiveltern liegt im Adoptionsmodell; das
+Datenmodul positioniert, schreibt die angeforderten Felder und postet.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
