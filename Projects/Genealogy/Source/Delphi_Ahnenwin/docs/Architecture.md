@@ -25,8 +25,9 @@ formularunabhaengigen Canvas-Adapter `AHNVerwandtschaftsPersonZeichner`.
 Die gesamte Nachfahren-Zeichnung koordiniert `AHNNachfahrenZeichnen` mit
 expliziten Optionen und einer abstrakten Personenquelle; die BDE-Quelle
 ist davon getrennt. Das Formular uebernimmt Vorschau und Scrollbalken.
-Die gemeinsame Personen-Zeichenschleife beider Vorfahren-Ausrichtungen
-verwendet dieselbe Personenquellen-Abstraktion und explizite Optionen.
+Die Vorfahren-Zeichenkoordination beider Ausrichtungen verwendet dieselbe
+Personenquellen-Abstraktion und explizite Optionen; Vorschau und Export
+behalten ihre unterschiedlichen Linien- und Scrollbehandlungen.
 Grafik-Personentexte werden aus Records in
 `Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
 steht in `Daten\AHNVerwandtschaftsTextDaten.pas`, die Verbindung beider

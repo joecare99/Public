@@ -12,13 +12,71 @@ type
     MitKekule, MitNummer, MitID, MitBild, Vertikal: Boolean;
   end;
 
+  TVorfahrenZeichenOptionen = record
+    Personen: TVorfahrenPersonenOptionen;
+    Proband, Generationen: Integer;
+    Vorschau: Boolean;
+  end;
+
+procedure ZeichneVorfahrenGrafik(ACanvas: TCanvas; var AOriginal, AZiel: TChartRows;
+  AQuelle: TGrafikPersonenQuelle; const AOptionen: TVorfahrenZeichenOptionen;
+  out AMaxX, AMaxY: Integer);
 procedure ZeichneVorfahrenPersonen(ACanvas: TCanvas; var ARaster: TChartRows;
   AQuelle: TGrafikPersonenQuelle; const AOptionen: TVorfahrenPersonenOptionen;
   var AMaxX, AMaxY: Integer);
 
 implementation
 
-uses AHNVerwandtschaftsFormat, AHNVerwandtschaftsPersonZeichner;
+uses AHNVerwandtschaftsFormat, AHNVerwandtschaftsPersonZeichner,
+  AHNVerwandtschaftsLinienDienst;
+
+procedure ZeichneVorfahrenGrafik(ACanvas: TCanvas; var AOriginal, AZiel: TChartRows;
+  AQuelle: TGrafikPersonenQuelle; const AOptionen: TVorfahrenZeichenOptionen;
+  out AMaxX, AMaxY: Integer);
+var
+  Zeile, XStart: Integer;
+  Name, Titel: AnsiString;
+
+  procedure ZeichneTitel;
+  begin
+    ACanvas.Pen.Color := 0;
+    AQuelle.Positioniere(AOptionen.Proband);
+    GrafikGrossbuchstaben(AQuelle.Name, Name);
+    Titel := 'Vorfahren von ' + Name + ' ' + AQuelle.Vornamen;
+    ACanvas.TextOut(Round(AOptionen.Personen.Skala * 30) -
+      AOptionen.Personen.RasterMasse.ScrollX - 8,
+      Round(AOptionen.Personen.Skala * 5) -
+      AOptionen.Personen.RasterMasse.ScrollY, Titel);
+  end;
+
+begin
+  if AOptionen.Personen.Vertikal then ZeichneTitel;
+  if AOptionen.Personen.Vertikal then XStart := 1 else XStart := 3;
+  Zeile := 1;
+  while AOriginal[Zeile][2] > 0 do
+  begin
+    BereiteVorfahrenZeileVor(AOriginal, AZiel, Zeile, XStart,
+      AOptionen.Personen.RasterMasse);
+    Inc(Zeile);
+  end;
+  if AOptionen.Personen.Vertikal then
+    VerschiebeVorfahrenRaster(AZiel, AOptionen.Personen.RasterMasse)
+  else
+    ZeichneTitel;
+  AMaxX := 0;
+  AMaxY := 0;
+  ZeichneVorfahrenVerbindungen(ACanvas, AZiel, AOptionen.Generationen,
+    AOptionen.Personen.RasterMasse.BoxBreite,
+    AOptionen.Personen.RasterMasse.Textzeilen *
+      AOptionen.Personen.RasterMasse.Zeilenhoehe +
+      AOptionen.Personen.RasterMasse.Zeilenhoehe,
+    AOptionen.Personen.RasterMasse.Einzug,
+    AOptionen.Personen.RasterMasse.AbstandX,
+    AOptionen.Personen.RasterMasse.AbstandY, AOptionen.Personen.Skala,
+    AOptionen.Personen.Vertikal, AOptionen.Vorschau);
+  ZeichneVorfahrenPersonen(ACanvas, AZiel, AQuelle, AOptionen.Personen,
+    AMaxX, AMaxY);
+end;
 
 procedure ZeichneVorfahrenPersonen(ACanvas: TCanvas; var ARaster: TChartRows;
   AQuelle: TGrafikPersonenQuelle; const AOptionen: TVorfahrenPersonenOptionen;

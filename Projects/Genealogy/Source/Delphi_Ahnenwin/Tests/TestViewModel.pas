@@ -99,6 +99,7 @@ type
     procedure TestNachfahrenPersonFoto;
     procedure TestNachfahrenGrafikEngine;
     procedure TestVorfahrenPersonenZeichnen;
+    procedure TestVorfahrenGrafikEngine;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -128,6 +129,72 @@ end;
 function TTestGrafikPersonenQuelle.Vornamen: AnsiString;
 begin
   Result := 'Anna';
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenGrafikEngine;
+var
+  Original, Ziel: ^TChartRows;
+  Quelle: TTestGrafikPersonenQuelle;
+  Bild: TBitmap;
+  Optionen: TVorfahrenZeichenOptionen;
+  MaxX, MaxY: Integer;
+begin
+  New(Original);
+  New(Ziel);
+  FillChar(Original^, SizeOf(Original^), 0);
+  FillChar(Ziel^, SizeOf(Ziel^), 0);
+  Quelle := TTestGrafikPersonenQuelle.Create;
+  Quelle.Positionen := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 200;
+    FillChar(Optionen, SizeOf(Optionen), 0);
+    Optionen.Personen.RasterMasse.BoxBreite := 80;
+    Optionen.Personen.RasterMasse.Textzeilen := 2;
+    Optionen.Personen.RasterMasse.Zeilenhoehe := 10;
+    Optionen.Personen.RasterMasse.AbstandX := 20;
+    Optionen.Personen.RasterMasse.AbstandY := 20;
+    Optionen.Personen.RasterMasse.RandX := 10;
+    Optionen.Personen.RasterMasse.RandY := 10;
+    Optionen.Personen.GrafikSkala := 1;
+    Optionen.Personen.Skala := 1;
+    Optionen.Proband := 7;
+    Optionen.Generationen := 2;
+    Original^[1][0] := 3;
+    Original^[1][1] := 2;
+    Original^[1][2] := 1;
+    Original^[1][3] := 10;
+    Original^[1][5] := 1;
+    Original^[2][2] := 1;
+    PShortString(PAnsiChar(Original) + 408 + 193)^ := 'M';
+    PAnsiString(PAnsiChar(Original) + 408 + 72)^ := 'Muster';
+    ZeichneVorfahrenGrafik(Bild.Canvas, Original^, Ziel^, Quelle,
+      Optionen, MaxX, MaxY);
+    CheckEquals('7,10,0', StringReplace(Trim(Quelle.Positionen.Text), #13#10,
+      ',', [rfReplaceAll]));
+    CheckEquals(10, Ziel^[1][0]);
+    CheckEquals(1, MaxX);
+    CheckEquals(1, MaxY);
+    Optionen.Personen.Vertikal := True;
+    Optionen.Vorschau := True;
+    Quelle.Positionen.Clear;
+    ZeichneVorfahrenGrafik(Bild.Canvas, Original^, Ziel^, Quelle,
+      Optionen, MaxX, MaxY);
+    CheckEquals('7,10,0', StringReplace(Trim(Quelle.Positionen.Text), #13#10,
+      ',', [rfReplaceAll]));
+    CheckEquals(10, Ziel^[1][0]);
+    CheckEquals(0, MaxX);
+    CheckEquals(1, MaxY);
+  finally
+    PAnsiString(PAnsiChar(Original) + 408 + 72)^ := '';
+    PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';
+    Bild.Free;
+    Quelle.Positionen.Free;
+    Quelle.Free;
+    Dispose(Ziel);
+    Dispose(Original);
+  end;
 end;
 
 procedure TForm13ViewModelTests.TestVorfahrenPersonenZeichnen;
