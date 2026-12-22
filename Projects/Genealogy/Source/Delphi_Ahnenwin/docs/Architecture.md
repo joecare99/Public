@@ -16,6 +16,8 @@ im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
 liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
 Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
+Auch die Namensmarker werden dort formatiert; der Canvas-Zeichner fuer
+Personennamen liegt in `Dienste\AHNGrafikTextZeichner.pas`.
 Grafik-Personentexte werden aus Records in
 `Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
 steht in `Daten\AHNVerwandtschaftsTextDaten.pas`, die Verbindung beider

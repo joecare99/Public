@@ -90,15 +90,11 @@ var
 
 begin
   AZeilen.Clear;
-  Text := APerson.Name;
-  if AOptionen.Religion and (Trim(APerson.Religion) <> '') then
-    Text := Text + ' ' + #1 + '(' + Trim(APerson.Religion) + ')' + #2;
   if AOptionen.Religion then
-  begin
-    if Trim(APerson.Vornamen) <> '' then Text := Text + ' ' + APerson.Vornamen;
-  end
+    Text := GrafikNameMitBekenntnis(APerson.Name, APerson.Religion,
+      APerson.Vornamen)
   else
-    Text := Text + ' ' + APerson.Vornamen;
+    Text := APerson.Name + ' ' + APerson.Vornamen;
   AZeilen.Add(Text);
   Zusatz := '';
   if AOptionen.Beruf and (Trim(APerson.Beruf) <> '') then

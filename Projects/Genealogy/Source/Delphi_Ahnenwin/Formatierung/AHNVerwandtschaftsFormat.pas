@@ -5,10 +5,30 @@ interface
 procedure FormatiereGrafikNummer(AValue: Integer; var AResult: AnsiString);
 procedure GrafikGrossbuchstaben(AIn: AnsiString; var AOut: AnsiString);
 procedure FormatiereGrafikDatum(AIn: AnsiString; var AErgebnis: AnsiString);
+function GrafikNameMitBekenntnis(const AName, ABekenntnis,
+  AVorname: AnsiString): AnsiString;
+function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
 
 implementation
 
 uses SysUtils, StrUtils;
+
+function GrafikNameMitBekenntnis(const AName, ABekenntnis,
+  AVorname: AnsiString): AnsiString;
+begin
+  Result := AName;
+  if Trim(ABekenntnis) <> '' then
+    Result := Result + ' ' + #1 + '(' + Trim(ABekenntnis) + ')' + #2;
+  if Trim(AVorname) <> '' then
+    Result := Result + ' ' + AVorname;
+end;
+
+function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
+begin
+  Result := StringReplace(AText, #1, '', [rfReplaceAll]);
+  Result := StringReplace(Result, #2, '', [rfReplaceAll]);
+  Result := StringReplace(Result, #160, ' ', [rfReplaceAll]);
+end;
 
 procedure FormatiereGrafikNummer(AValue: Integer; var AResult: AnsiString);
 var

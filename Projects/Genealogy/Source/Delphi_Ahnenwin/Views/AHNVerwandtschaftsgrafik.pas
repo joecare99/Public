@@ -88,7 +88,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -96,41 +96,6 @@ uses
   listings, method by method. The bodies that are still missing are
   marked below; the address in the comment is the address of the
   original method in the AHNENWIN 5.1 binary. }
-
-procedure TextOutPersonenname(ACanvas: TCanvas; AX, AY: Integer;
-  const AText: AnsiString; ANameStyle: TFontStyles);
-var
-  nameTeil, bekenntnisTeil, vornameTeil, suffix: AnsiString;
-  trennerName, trennerVorname, x: Integer;
-begin
-  trennerName := Pos(#1, AText);
-  trennerVorname := Pos(#2, AText);
-  if (trennerName = 0) or (trennerVorname <= trennerName) then
-  begin
-    ACanvas.TextOut(AX, AY, TForm13ViewModel.SichtbarerNameText(AText));
-    Exit;
-  end;
-
-  nameTeil := Copy(AText, 1, trennerName - 1);
-  bekenntnisTeil := Copy(AText, trennerName + 1,
-    trennerVorname - trennerName - 1);
-  vornameTeil := Copy(AText, trennerVorname + 1, MaxInt);
-  suffix := '';
-  if Pos(' (', nameTeil) > 0 then
-  begin
-    suffix := Copy(nameTeil, Pos(' (', nameTeil) + 1, MaxInt);
-    nameTeil := Copy(nameTeil, 1, Pos(' (', nameTeil) - 1);
-  end;
-
-  ACanvas.Font.Style := ANameStyle;
-  ACanvas.TextOut(AX, AY, nameTeil);
-  x := AX + ACanvas.TextWidth(nameTeil) + 2;
-  ACanvas.Font.Style := [];
-  ACanvas.TextOut(x, AY, suffix + bekenntnisTeil);
-  Inc(x, ACanvas.TextWidth(suffix + bekenntnisTeil) + 2);
-  ACanvas.Font.Style := ANameStyle;
-  ACanvas.TextOut(x, AY, vornameTeil);
-end;
 
 procedure TForm13.nr2;
 var
@@ -512,11 +477,11 @@ begin
             ChartBAnsi(102 * zeile + 21)^ := Copy(ChartBAnsi(102 * zeile + 21)^, 1, Length(ChartBAnsi(102 * zeile + 21)^) - 1); //0056E44F-72
             ACanvas.Font.Style := [fsBold];                         //0056E477-83
           end;
-        textHilf := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * zeile + 18 + slotIndex)^);
+        textHilf := GrafikSichtbarerName(ChartBAnsi(102 * zeile + 18 + slotIndex)^);
         textX := ACanvas.TextWidth(textHilf); //0056E488-A3
         textX := Round((gIntWert1311 * gNumWert132 - textX) / 2); //0056E4A3-C4 (fsubrp)
         if (slotIndex = 0) and (Pos(#1, ChartBAnsi(102 * zeile + 18)^) > 0) then
-          TextOutPersonenname(ACanvas,
+          ZeichnePersonenname(ACanvas,
             Round(gChartRasterB[zeile][0] * gNumWert132) + textX,
             Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
             ChartBAnsi(102 * zeile + 18)^, [fsBold])
@@ -687,11 +652,11 @@ begin
             ChartBAnsi(102 * zeile + 21)^ := Copy(ChartBAnsi(102 * zeile + 21)^, 1, Length(ChartBAnsi(102 * zeile + 21)^) - 1); //0056FBD7-FA
             ACanvas.Font.Style := [fsBold];                         //0056FBFF-:0B
           end;
-        textHilf := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * zeile + 18 + slotIndex)^);
+        textHilf := GrafikSichtbarerName(ChartBAnsi(102 * zeile + 18 + slotIndex)^);
         textX := ACanvas.TextWidth(textHilf); //0056FC10-25
         textX := Round((gIntWert1311 * gNumWert132 - textX) / 2); //0056FC2B-4C (fsubrp)
         if (slotIndex = 0) and (Pos(#1, ChartBAnsi(102 * zeile + 18)^) > 0) then
-          TextOutPersonenname(ACanvas,
+          ZeichnePersonenname(ACanvas,
             Round(gChartRasterB[zeile][0] * gNumWert132) + textX,
             Round((gChartRasterB[zeile][1] + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132) + 3,
             ChartBAnsi(102 * zeile + 18)^, [fsBold])
@@ -2674,11 +2639,11 @@ begin
             ChartBAnsi(102 * row + 21)^ := Copy(ChartBAnsi(102 * row + 21)^, 1, Length(ChartBAnsi(102 * row + 21)^) - 1); //00571FEC-18
             AValue.Font.Style := [fsBold];                          //0057201D-29
           end;
-        tmpStr := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * row + 18 + slotIndex)^);
+        tmpStr := GrafikSichtbarerName(ChartBAnsi(102 * row + 18 + slotIndex)^);
         textWeite := AValue.TextWidth(tmpStr); //0057202E-40
         textX := Round((gIntWert1311 * gNumWert132 - textWeite) / 2);    //00572043-61 (fsubrp) -> [ebp-14]
         if Pos(#1, ChartBAnsi(102 * row + 18 + slotIndex)^) > 0 then
-          TextOutPersonenname(AValue,
+          ZeichnePersonenname(AValue,
             Round(gChartRasterB[row][0] * gNumWert132) + textX,
             Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
             ChartBAnsi(102 * row + 18 + slotIndex)^, AValue.Font.Style)
@@ -2934,11 +2899,11 @@ begin
             ChartBAnsi(102 * row + 21)^ := Copy(ChartBAnsi(102 * row + 21)^, 1, Length(ChartBAnsi(102 * row + 21)^) - 1); //0056A54A-76
             AValue.Font.Style := [fsBold];                          //0056A57B-87
           end;
-        tmpStr := TForm13ViewModel.SichtbarerNameText(ChartBAnsi(102 * row + 18 + slotIndex)^);
+        tmpStr := GrafikSichtbarerName(ChartBAnsi(102 * row + 18 + slotIndex)^);
         textWeite := AValue.TextWidth(tmpStr); //0056A58C-A1
         textX := Round((gIntWert1311 * gNumWert132 - textWeite) / 2);    //0056A5A1-BF (fsubrp) -> [ebp-14]
         if Pos(#1, ChartBAnsi(102 * row + 18 + slotIndex)^) > 0 then
-          TextOutPersonenname(AValue,
+          ZeichnePersonenname(AValue,
             Round(gChartRasterB[row][0] * gNumWert132) + textX,
             Round((gChartRasterB[row][1] + 3 + slotZeile * gIntWert135 + gIntWert1316) * gNumWert132),
             ChartBAnsi(102 * row + 18 + slotIndex)^, AValue.Font.Style)
