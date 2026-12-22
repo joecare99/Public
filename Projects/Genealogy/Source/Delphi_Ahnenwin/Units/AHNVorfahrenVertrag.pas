@@ -6,6 +6,8 @@ type
   TVorfahrenGenerationsAktion = (vgaWeiter, vgaUeberschrift, vgaEnde);
   TVorfahrenGenerationsRegel = function(AKek: Double; ABasis, AGrenze,
     AGeneration: Integer): TVorfahrenGenerationsAktion;
+  TVorfahrenGruppenRegel = function(const AName: string;
+    var ALetzterName: string): Boolean;
   TVorfahrentitelDaten = record
     Religion, Geburtsjahr, Sterbejahr: string;
   end;

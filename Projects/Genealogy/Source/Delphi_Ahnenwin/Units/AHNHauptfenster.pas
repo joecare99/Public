@@ -3239,7 +3239,8 @@ begin
       DataModule2.HaengeAlphabetischeVorfahrenlisteAn('Alphabetische Liste:');
     //0060B923-0060BB19: alphabetische Gruppierung ueber den
     //'Valf'-Index: fuer jeden neuen Nachnamen eine Kopfzeile.
-    DataModule2.OrdneVorfahrenausgabe(listenArt = 1, AHNHelpers.UmlautObercase);
+    DataModule2.OrdneVorfahrenausgabe(listenArt = 1, AHNHelpers.UmlautObercase,
+      VorfahrenNeueNamensgruppe);
     //0060BB19-0060BEFE: interne Vorfahrenlisten-Vorschau vorbereiten.
     DataModule2.BereiteVorfahrenvorschauVor;
     DruckvorschauForm.BereiteVorfahrenlistenVorschauVor;            //0060BE4D-0060BE89

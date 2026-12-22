@@ -400,6 +400,12 @@ begin
   Result := vgaWeiter;
 end;
 
+function KeineVorfahrenNamensgruppe(const AName: string;
+  var ALetzterName: string): Boolean;
+begin
+  Result := False;
+end;
+
 function ProbeOFBPerson(const APerson: TOFBSortierPerson;
   ANachVornamen, ANachGeburt, ANurVornamen: Boolean;
   out AWert: AnsiString): Boolean;
@@ -6811,10 +6817,15 @@ begin
           DataModule2.tblAusgabeZeilenZeile.AsString := 'Person ' + IntToStr(i);
           DataModule2.tblAusgabeZeilen.Post;
         end;
-        DataModule2.OrdneVorfahrenausgabe(False, AHNHelpers.UmlautObercase);
+        DataModule2.OrdneVorfahrenausgabe(False, AHNHelpers.UmlautObercase,
+          VorfahrenNeueNamensgruppe);
         CheckEquals(3, DataModule2.tblAusgabeZeilen.RecordCount);
         CheckEquals('', DataModule2.tblAusgabeZeilen.IndexName);
-        DataModule2.OrdneVorfahrenausgabe(True, AHNHelpers.UmlautObercase);
+        DataModule2.OrdneVorfahrenausgabe(True, AHNHelpers.UmlautObercase,
+          KeineVorfahrenNamensgruppe);
+        CheckEquals(3, DataModule2.tblAusgabeZeilen.RecordCount);
+        DataModule2.OrdneVorfahrenausgabe(True, AHNHelpers.UmlautObercase,
+          VorfahrenNeueNamensgruppe);
         CheckEquals(9, DataModule2.tblAusgabeZeilen.RecordCount);
         CheckEquals('Valf', DataModule2.tblAusgabeZeilen.IndexName);
         DataModule2.tblAusgabeZeilen.Last;

@@ -324,6 +324,8 @@ type
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
 function VorfahrenGenerationsAktion(AKek: Double; ABasis, AGrenze,
   AGeneration: Integer): TVorfahrenGenerationsAktion;
+function VorfahrenNeueNamensgruppe(const AName: string;
+  var ALetzterName: string): Boolean;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 function ErsetzeErstesNamenskomma(const AText: string): string;
@@ -539,6 +541,12 @@ class function TVorfahrenAusgabeModel.NeueNamensgruppe(const AName: string;
 begin
   Result := AName <> ALetzterName;
   if Result then ALetzterName := AName;
+end;
+
+function VorfahrenNeueNamensgruppe(const AName: string;
+  var ALetzterName: string): Boolean;
+begin
+  Result := TVorfahrenAusgabeModel.NeueNamensgruppe(AName, ALetzterName);
 end;
 
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;

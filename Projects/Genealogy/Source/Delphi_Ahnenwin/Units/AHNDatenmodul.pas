@@ -1188,7 +1188,7 @@ type
       AFormat: TVorfahrenVorschauFormat): Boolean;
     procedure BereiteVorfahrenvorschauVor;
     procedure OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
-      AFormat: TVorfahrenGruppenFormat);
+      AFormat: TVorfahrenGruppenFormat; ARegel: TVorfahrenGruppenRegel);
     function BereiteVorfahreneheVor(ANummer: Integer; AMitQuellen: Boolean;
       out ADaten: TVorfahrenEheDaten; out AText: string): Boolean;
     procedure SchreibeVorfahrenehe(const AText, ANummerText: string;
@@ -3330,7 +3330,7 @@ begin
 end;
 
 procedure TDataModule2.OrdneVorfahrenausgabe(AAlphabetisch: Boolean;
-  AFormat: TVorfahrenGruppenFormat);
+  AFormat: TVorfahrenGruppenFormat; ARegel: TVorfahrenGruppenRegel);
 var
   LetzterName: string;
 begin
@@ -3341,8 +3341,7 @@ begin
   LetzterName := '000000';
   while not tblAusgabeZeilen.Eof do
   begin
-    if TVorfahrenAusgabeModel.NeueNamensgruppe(
-      tblAusgabeZeilenNm3.AsString, LetzterName) then
+    if ARegel(tblAusgabeZeilenNm3.AsString, LetzterName) then
     begin
       tblAusgabeZeilen.Append;
       tblAusgabeZeilenNm3.AsString := LetzterName;
