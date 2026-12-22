@@ -29,6 +29,7 @@ type
     procedure TestVerbindungsartExitVerwendetControlDatenquelle;
     procedure TestEheortVerwendetControlDatenquelle;
     procedure TestEhequelleVerwendetFrameDatenquelle;
+    procedure TestPartnerauswahlVerwendetFrameDatenquelle;
     procedure TestTabExitVerwendetFrameDatenquelle;
     procedure TestTabExitMeldetPostingfehler;
     procedure TestGemeinsameElternOhneEhe;
@@ -360,9 +361,60 @@ const
 var
   I: Integer;
 begin
+  ADaten.FieldDefs.Add('Nummer', ftInteger);
+  ADaten.FieldDefs.Add('Epnum', ftInteger);
   for I := Low(Felder) to High(Felder) do
     ADaten.FieldDefs.Add(Felder[I], ftString, 40);
   ADaten.CreateDataSet;
+end;
+
+procedure TEheHostTests.TestPartnerauswahlVerwendetFrameDatenquelle;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  Person, AlteEhe: Integer;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.EheFrame.dscEhe.DataSet;
+  Person := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.VerbindungAuswaehlen(2);
+    AlteEhe := DataModule2.tblEhenNumr.AsInteger;
+    ErstelleEheTestdaten(Daten);
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 1;
+    Daten.FieldByName('Epnum').AsInteger := 2;
+    Daten.FieldByName('Hqu').AsString := 'Erste';
+    Daten.Post;
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 1;
+    Daten.FieldByName('Epnum').AsInteger := 3;
+    Daten.FieldByName('Hqu').AsString := 'Zweite';
+    Daten.FieldByName('Htag').AsString := '1';
+    Daten.FieldByName('Hmonat').AsString := '1';
+    Daten.FieldByName('Hjahr').AsString := '2000';
+    Daten.Post;
+    Form1.EheFrame.dscEhe.DataSet := Daten;
+    Daten.First;
+    Daten.Edit;
+    Daten.FieldByName('Hqu').AsString := 'Gespeichert';
+    Form1.VerbindungAuswaehlen(3);
+    CheckEquals(3, Daten.FieldByName('Epnum').AsInteger);
+    CheckEquals('Zweite', Form1.EheFrame.cmbWert23.Text);
+    CheckEquals(WochentagName('1.1.2000'),
+      Form1.EheFrame.lblWochentagKirchlich.Caption);
+    CheckEquals(AlteEhe, DataModule2.tblEhenNumr.AsInteger,
+      'Das globale Dataset wurde nicht positioniert');
+    Daten.First;
+    CheckEquals('Gespeichert', Daten.FieldByName('Hqu').AsString,
+      'Aenderung vor dem Wechsel im Frame-Dataset gespeichert');
+  finally
+    Form1.EheFrame.dscEhe.DataSet := Alt;
+    Daten.Free;
+    DataModule2.tblPersonen.Locate('Nummer', Person, []);
+    Form1.anzeigen;
+  end;
 end;
 
 procedure TEheHostTests.TestEhequelleVerwendetFrameDatenquelle;

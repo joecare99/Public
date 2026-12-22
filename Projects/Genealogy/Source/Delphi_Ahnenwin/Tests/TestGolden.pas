@@ -4666,7 +4666,8 @@ begin
     end;
     DataModule2.tblEhen.First;
     Check(not DataModule2.tblEhen.Eof, 'Ehe fuer Speichertest');
-    Check(DataModule2.PositioniereEheFuerPartner(Basis + 6, familienblattQuellen),
+    Check(DataModule2.PositioniereEheFuerPartner(
+      DataModule2.tblEhen, Basis + 6, familienblattQuellen),
       'Familienblatt-Ehe gefunden');
     familienblattEhe := DataModule2.LeseFamilienblattEhe;
     CheckEquals('Ehes', familienblattEhe.Verbindung);

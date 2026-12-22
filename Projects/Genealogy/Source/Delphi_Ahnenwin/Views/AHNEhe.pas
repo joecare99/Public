@@ -16,7 +16,8 @@ interface
 
 uses
   SysUtils, Classes, Controls, Forms, StdCtrls, ExtCtrls, Grids, DB, DBCtrls,
-  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel, AHNEheDaten;
+  AHNEheSignale, AHNEheVM, AHNTextHint, AHNCodeCombo, AHNWinModel, AHNEheDaten,
+  AHNDatumsDaten;
 
 type
   TEheWochentagAbfrage = function(ADatum: TAHNEheDatum): string of object;
@@ -108,6 +109,7 @@ type
     procedure SetzeTrennungswochentag(const AWochentag: string);
     procedure AktualisiereWochentag(ADatum: TAHNEheDatum);
     procedure AktualisiereWochentage;
+    procedure LeseEheDatum(ADatum: TAHNEheDatum; out ATeile: TAHNDatumsTeile);
     procedure AktualisierePartnerSpaltenbreiten;
     procedure InitialisierePartnerRaster(AZeilenhoehe: Integer;
       AFaktor: Double);
@@ -134,6 +136,40 @@ begin
     cmbWert23.Text := '';
     cmbWert24.Text := '';
     cmbWert25.Text := '';
+  end;
+end;
+
+procedure TEheFrame.LeseEheDatum(ADatum: TAHNEheDatum;
+  out ATeile: TAHNDatumsTeile);
+
+  function Feldwert(AFeld: TField): string;
+  begin
+    Result := '';
+    if Assigned(AFeld) then Result := AFeld.AsString;
+  end;
+begin
+  ATeile.Tag := '';
+  ATeile.Monat := '';
+  ATeile.Jahr := '';
+  case ADatum of
+    aedKirchlich:
+      begin
+        ATeile.Tag := Feldwert(dbeHtag.Field);
+        ATeile.Monat := Feldwert(dbeHmonat.Field);
+        ATeile.Jahr := Feldwert(dbeHjahr.Field);
+      end;
+    aedStandesamt:
+      begin
+        ATeile.Tag := Feldwert(dbeSatag.Field);
+        ATeile.Monat := Feldwert(dbeSamonat.Field);
+        ATeile.Jahr := Feldwert(dbeSajahr.Field);
+      end;
+    aedTrennung:
+      begin
+        ATeile.Tag := Feldwert(dbeSchtag.Field);
+        ATeile.Monat := Feldwert(dbeSchmonat.Field);
+        ATeile.Jahr := Feldwert(dbeSchjahr.Field);
+      end;
   end;
 end;
 

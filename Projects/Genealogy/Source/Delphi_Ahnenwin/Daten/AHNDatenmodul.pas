@@ -873,7 +873,7 @@ type
       AKind: Integer; AZuordnung: TSuchtrefferKindEltern);
     procedure BeginneSuchtrefferAlsEltern(AElternfeld: TSuchtrefferElternfeld);
     procedure EntferneBiologischeEltern(AKind: Integer);
-    function PositioniereEheFuerPartner(APartner: Integer;
+    function PositioniereEheFuerPartner(ADaten: TDataSet; APartner: Integer;
       out AQuellen: TEheQuellen): Boolean;
     procedure SpeichereEheFallsNoetig(ADaten: TDataSet);
     procedure EntfernePartnerverbindung(APartner: Integer);
@@ -3737,27 +3737,28 @@ begin
   if tblPersonen4.Active then tblPersonen4.Refresh;
 end;
 
-function TDataModule2.PositioniereEheFuerPartner(APartner: Integer;
-  out AQuellen: TEheQuellen): Boolean;
+function TDataModule2.PositioniereEheFuerPartner(ADaten: TDataSet;
+  APartner: Integer; out AQuellen: TEheQuellen): Boolean;
 var
   Person: Integer;
 begin
   Result := False;
+  if not Assigned(ADaten) or not ADaten.Active then Exit;
   Person := tblPersonenNummer.AsInteger;
-  tblEhen.IndexName := DSIndexNummer;
-  tblEhen.FindKey([Person]);
-  while tblEhenNummer.AsInteger = Person do
+  if ADaten = tblEhen then tblEhen.IndexName := DSIndexNummer;
+  ADaten.First;
+  while not ADaten.Eof do
   begin
-    if tblEhenEpnum.AsInteger = APartner then
+    if (ADaten.FieldByName(DSFeldNummer).AsInteger = Person) and
+      (ADaten.FieldByName(DSFeldEhepartner).AsInteger = APartner) then
     begin
-      AQuellen.Kirche := tblEhenHqu.AsString;
-      AQuellen.Standesamt := tblEhenSaqu.AsString;
-      AQuellen.Scheidung := tblEhenSchqu.AsString;
+      AQuellen.Kirche := ADaten.FieldByName(DSFeldHeiratsquelle).AsString;
+      AQuellen.Standesamt := ADaten.FieldByName(DSFeldStandesamtquelle).AsString;
+      AQuellen.Scheidung := ADaten.FieldByName(DSFeldScheidungsquelle).AsString;
       Result := True;
       Break;
     end;
-    tblEhen.Next;
-    if tblEhen.Eof then Break;
+    ADaten.Next;
   end;
 end;
 

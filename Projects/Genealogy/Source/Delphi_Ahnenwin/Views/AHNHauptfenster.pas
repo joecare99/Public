@@ -3795,11 +3795,10 @@ begin
   { The marriage that is marked in the list is shown in the fields of the
     page. }
   if APartnerNummer <= 0 then Exit;
-  if EheFrame.dscEhe.Enabled and
-    (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
-    (DataModule2.tblEhenEpnum.AsInteger <> APartnerNummer) then
+  if EheFrame.dscEhe.Enabled then
     DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
-  if DataModule2.PositioniereEheFuerPartner(APartnerNummer, Quellen) then
+  if DataModule2.PositioniereEheFuerPartner(
+    EheFrame.dscEhe.DataSet, APartnerNummer, Quellen) then
   begin
     EheFrame.SetzeVerbindungBearbeitbar(True);
     EheFrame.cmbWert23.Text := Quellen.Kirche;
@@ -3808,7 +3807,10 @@ begin
     EheFrame.AktualisiereWochentage;
   end
   else
+  begin
     EheFrame.SetzeVerbindungBearbeitbar(False);
+    EheFrame.AktualisiereWochentage;
+  end;
 end;
 
 procedure TForm1.tabEhenuaExit(Sender: TObject);
@@ -3835,7 +3837,8 @@ begin
     das View setzt sein Label selbst. }
   MeldeEheTitel(DataModule2.tblPersonenName.AsString,
     DataModule2.tblPersonenVornamen.AsString);
-  DataModule2.tblEhen.First;
+  if Assigned(EheFrame.dscEhe.DataSet) and EheFrame.dscEhe.DataSet.Active then
+    EheFrame.dscEhe.DataSet.First;
   EheFrame.AktualisiereWochentage;
   EheFrame.cmbWert23.Text := '';
   EheFrame.cmbWert24.Text := '';
@@ -4527,7 +4530,7 @@ begin
   InitialisiereBildschirmUndBilderordner;{ UI }
   InitialisiereBdeAliasUndDatenmodul;    { BDE/Datenanbindung }
   FDatumsAnzeige := TDatumsAnzeigeViewModel.Create(
-    DataModule2.LesePersonenDatum, DataModule2.LeseEheDatum,
+    DataModule2.LesePersonenDatum, EheFrame.LeseEheDatum,
     DataModule2.SpeicherePersonenalter);
   FPersonenNummern := TPersonenNummernViewModel.Create(
     DataModule2.AktualisiereDetailsPersonennummer,

@@ -22,6 +22,9 @@ als gespeicherte Verbindung entfernbar.
 
 Die Quellen-Exits des Ehe-Tabs speichern auf dem Dataset der Frame-DataSource,
 nicht auf einem parallel positionierten globalen Ehe-Dataset.
+Auch die Partnerauswahl positioniert dieses Dataset und speichert dessen
+offene Bearbeitung vor dem Wechsel. Die Wochentage werden aus den gebundenen
+Datumsfeldern des Frames statt aus dem globalen Ehe-Dataset gelesen.
 
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
