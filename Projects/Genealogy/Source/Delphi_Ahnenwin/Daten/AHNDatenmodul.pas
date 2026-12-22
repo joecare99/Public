@@ -1551,9 +1551,9 @@ begin
   Result := FPersonen.FindKey([ANummer]);
   if Result then
   begin
-    if FVater = nil then FVater := FPersonen.FieldByName('Vater');
+    if FVater = nil then FVater := FPersonen.FieldByName(DSFeldVater);
     AVater := FVater.AsInteger;
-    if FMutter = nil then FMutter := FPersonen.FieldByName('Mutter');
+    if FMutter = nil then FMutter := FPersonen.FieldByName(DSFeldMutter);
     AMutter := FMutter.AsInteger;
   end;
 end;
@@ -1582,14 +1582,14 @@ begin
     Personen.Open;
     if not Personen.FindKey([Bezug]) then
       raise Exception.Create(DMBezugspersonFehlt);
-    Geschlecht := UpperCase(Trim(Personen.FieldByName('Geschlecht').AsString));
+    Geschlecht := UpperCase(Trim(Personen.FieldByName(DSFeldGeschlecht).AsString));
     Feld := ARegeln.Elternfeld(AVerknuepfung, Geschlecht);
     if not Personen.FindKey([ANummer]) then
       raise Exception.Create(DMAusgewaehltePersonFehlt);
     if AVerknuepfung in [fvVater, fvMutter, fvKind] then
     begin
-      VaterFeld := Personen.FieldByName('Vater');
-      MutterFeld := Personen.FieldByName('Mutter');
+      VaterFeld := Personen.FieldByName(DSFeldVater);
+      MutterFeld := Personen.FieldByName(DSFeldMutter);
       ElternAbfrage := TBDEElternAbfrage.Create(Personen);
       if ((AVerknuepfung = fvKind) and
           ARegeln.FuehrtZuKreis(Bezug, ANummer, ElternAbfrage.Lese)) or
@@ -1610,8 +1610,8 @@ begin
         Feld := ARegeln.WaehleElternfeld(
           AVerknuepfung, Bezug, ANummer,
           VaterFeld.AsInteger, MutterFeld.AsInteger, Feld);
-        if Feld = 'Vater' then ElternFeld := VaterFeld
-        else if Feld = 'Mutter' then ElternFeld := MutterFeld
+        if Feld = DSFeldVater then ElternFeld := VaterFeld
+        else if Feld = DSFeldMutter then ElternFeld := MutterFeld
         else ElternFeld := Personen.FieldByName(Feld);
         if AVerknuepfung = fvKind then
           ElternFeld.AsInteger := Bezug
@@ -1628,9 +1628,9 @@ begin
       Ehen.DatabaseName := tblPersonen.DatabaseName;
       Ehen.TableName := tblEhen.TableName;
       Ehen.Open;
-      EheNummer := Ehen.FieldByName('Nummer');
-      EhePartner := Ehen.FieldByName('Epnum');
-      EheVerbindung := Ehen.FieldByName('Verbind');
+      EheNummer := Ehen.FieldByName(DSFeldNummer);
+      EhePartner := Ehen.FieldByName(DSFeldEhepartner);
+      EheVerbindung := Ehen.FieldByName(DSFeldVerbindung);
       Ehen.First;
       while not Ehen.Eof do
       begin
@@ -1714,8 +1714,8 @@ begin
       Ehen.DatabaseName := Personen.DatabaseName;
       Ehen.TableName := tblEhen.TableName;
       Ehen.Open;
-      EheNummer := Ehen.FieldByName('Nummer');
-      EhePartner := Ehen.FieldByName('Epnum');
+      EheNummer := Ehen.FieldByName(DSFeldNummer);
+      EhePartner := Ehen.FieldByName(DSFeldEhepartner);
     end;
     Datenbank.TransIsolation := tiDirtyRead;
     Datenbank.StartTransaction;
@@ -1749,20 +1749,20 @@ begin
         begin
           Kind := ABezug;
           Elternteil := AZiel;
-          if AArt = fmVater then Feld := 'Vater' else Feld := 'Mutter';
+          if AArt = fmVater then Feld := DSFeldVater else Feld := DSFeldMutter;
         end;
         if not Personen.FindKey([Kind]) then
           raise Exception.Create(DMKindFehlt);
-        VaterFeld := Personen.FieldByName('Vater');
-        MutterFeld := Personen.FieldByName('Mutter');
+        VaterFeld := Personen.FieldByName(DSFeldVater);
+        MutterFeld := Personen.FieldByName(DSFeldMutter);
         if Feld = '' then
         begin
-          if VaterFeld.AsInteger = Elternteil then Feld := 'Vater'
-          else if MutterFeld.AsInteger = Elternteil then Feld := 'Mutter';
+          if VaterFeld.AsInteger = Elternteil then Feld := DSFeldVater
+          else if MutterFeld.AsInteger = Elternteil then Feld := DSFeldMutter;
         end;
         ElternFeld := nil;
-        if Feld = 'Vater' then ElternFeld := VaterFeld
-        else if Feld = 'Mutter' then ElternFeld := MutterFeld;
+        if Feld = DSFeldVater then ElternFeld := VaterFeld
+        else if Feld = DSFeldMutter then ElternFeld := MutterFeld;
         if (ElternFeld = nil) or (ElternFeld.AsInteger <> Elternteil) then
           raise Exception.Create(DMElternbeziehungFehlt);
         Personen.Edit;
@@ -3701,8 +3701,8 @@ begin
     if Personen.FindKey([AKind]) then
     begin
       Personen.Edit;
-      Personen.FieldByName('Vater').AsInteger := 0;
-      Personen.FieldByName('Mutter').AsInteger := 0;
+      Personen.FieldByName(DSFeldVater).AsInteger := 0;
+      Personen.FieldByName(DSFeldMutter).AsInteger := 0;
       Personen.Post;
     end;
   finally
@@ -5251,7 +5251,7 @@ begin
     begin
       if APersonen then
       begin
-        if Kommentar = nil then Kommentar := ATabelle.FieldByName('Kommentar');
+        if Kommentar = nil then Kommentar := ATabelle.FieldByName(DSFeldKommentar);
         Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
       end;
       ATabelle.Post;
@@ -5299,8 +5299,8 @@ begin
     Quellen := QuellenArbeitskopie(tblGedcomQuellenTitel, DSIndexTitel);
     if Quellen.FindKey([ANeu]) then
     begin
-      TitelFeld := Quellen.FieldByName('Titel');
-      NummerFeld := Quellen.FieldByName('N');
+      TitelFeld := Quellen.FieldByName(DSFeldTitel);
+      NummerFeld := Quellen.FieldByName(DSFeldQuellennummer);
       while not Quellen.Eof and SameText(Trim(TitelFeld.AsString), ANeu) do
       begin
         if NummerFeld.AsInteger <> tblGedcomQuellenTitelN.AsInteger then
@@ -5561,7 +5561,7 @@ begin
   Auswahl := 0;
   if AAuswahlBehalten and cdsAdoptiveltern.Active and
      not cdsAdoptiveltern.IsEmpty then
-    Auswahl := cdsAdoptiveltern.FieldByName('Nummer').AsInteger;
+    Auswahl := cdsAdoptiveltern.FieldByName(DSFeldNummer).AsInteger;
   qryAdoptiveltern.Close;
   qryAdoptiveltern.DatabaseName := tblPersonen.DatabaseName;
   qryAdoptiveltern.SQL.Clear;
@@ -5582,7 +5582,7 @@ begin
     qryAdoptiveltern.Close;
   end;
   if Auswahl > 0 then
-    cdsAdoptiveltern.Locate('Nummer', Auswahl, []);
+    cdsAdoptiveltern.Locate(DSFeldNummer, Auswahl, []);
   dscAdoptiveltern.DataSet := cdsAdoptiveltern;
 end;
 
@@ -6204,15 +6204,15 @@ end;
 
 function LeseKindAusDatensatz(ADaten: TDataSet): TPersonenKindDaten;
 begin
-  Result.Nummer := ADaten.FieldByName('Nummer').AsInteger;
-  Result.Vater := ADaten.FieldByName('Vater').AsInteger;
-  Result.Mutter := ADaten.FieldByName('Mutter').AsInteger;
-  Result.Name := ADaten.FieldByName('Name').AsString;
-  Result.Vornamen := ADaten.FieldByName('Vornamen').AsString;
-  Result.Gebjahr := ADaten.FieldByName('Gebjahr').AsString;
-  Result.Taufjahr := ADaten.FieldByName('Taufjahr').AsString;
-  Result.Stjahr := ADaten.FieldByName('Stjahr').AsString;
-  Result.Begjahr := ADaten.FieldByName('Begjahr').AsString;
+  Result.Nummer := ADaten.FieldByName(DSFeldNummer).AsInteger;
+  Result.Vater := ADaten.FieldByName(DSFeldVater).AsInteger;
+  Result.Mutter := ADaten.FieldByName(DSFeldMutter).AsInteger;
+  Result.Name := ADaten.FieldByName(DSFeldName).AsString;
+  Result.Vornamen := ADaten.FieldByName(DSFeldVornamen).AsString;
+  Result.Gebjahr := ADaten.FieldByName(DSFeldGeburtsjahr).AsString;
+  Result.Taufjahr := ADaten.FieldByName(DSFeldTaufjahr).AsString;
+  Result.Stjahr := ADaten.FieldByName(DSFeldSterbejahr).AsString;
+  Result.Begjahr := ADaten.FieldByName(DSFeldBestattungsjahr).AsString;
 end;
 
 function TDataModule2.SpeicherePersonensatz(out AIndexfehler: Integer): Boolean;
@@ -6354,9 +6354,9 @@ begin
     end;
     Adoptiv.Open;
     Personen.Open;
-    Adoptivvater := Adoptiv.FieldByName('Av');
-    Adoptivmutter := Adoptiv.FieldByName('Am');
-    Kindnummer := Adoptiv.FieldByName('Nummer');
+    Adoptivvater := Adoptiv.FieldByName(DSFeldAdoptivvater);
+    Adoptivmutter := Adoptiv.FieldByName(DSFeldAdoptivmutter);
+    Kindnummer := Adoptiv.FieldByName(DSFeldNummer);
     Person := tblPersonenNummer.AsInteger;
     Adoptiv.First;
     while not Adoptiv.Eof do
@@ -6406,18 +6406,18 @@ begin
     if UpperCase(Trim(tblPersonenGeschlecht.AsString)) = 'M' then
     begin
       Personen.IndexName := DSIndexMutter;
-      Elternfeld := 'Mutter';
+      Elternfeld := DSFeldMutter;
     end
     else
     begin
       Personen.IndexName := DSIndexVater;
-      Elternfeld := 'Vater';
+      Elternfeld := DSFeldVater;
     end;
     if not Personen.FindKey([Person]) then Exit;
-    VaterFeld := Personen.FieldByName('Vater');
-    MutterFeld := Personen.FieldByName('Mutter');
-    NummerFeld := Personen.FieldByName('Nummer');
-    if Elternfeld = 'Vater' then ElternFeldRef := VaterFeld
+    VaterFeld := Personen.FieldByName(DSFeldVater);
+    MutterFeld := Personen.FieldByName(DSFeldMutter);
+    NummerFeld := Personen.FieldByName(DSFeldNummer);
+    if Elternfeld = DSFeldVater then ElternFeldRef := VaterFeld
     else ElternFeldRef := MutterFeld;
     while not Personen.Eof and
       (ElternFeldRef.AsInteger = Person) do
@@ -6501,8 +6501,8 @@ begin
     Mutter := 0;
     if Adoptiv.FindKey([tblPersonenNummer.AsInteger]) then
     begin
-      Vater := Adoptiv.FieldByName('Av').AsInteger;
-      Mutter := Adoptiv.FieldByName('Am').AsInteger;
+      Vater := Adoptiv.FieldByName(DSFeldAdoptivvater).AsInteger;
+      Mutter := Adoptiv.FieldByName(DSFeldAdoptivmutter).AsInteger;
     end;
     AEltern.AdoptivvaterNummer := Vater;
     AEltern.AdoptivmutterNummer := Mutter;
@@ -6560,7 +6560,7 @@ var
   Kommentar: TField;
   Snapshot, Normalisiert: string;
 begin
-  Kommentar := DataSet.FindField('Kommentar');
+  Kommentar := DataSet.FindField(DSFeldKommentar);
   if Kommentar = nil then
     raise Exception.Create(DMKommentarfeldFehlt);
 

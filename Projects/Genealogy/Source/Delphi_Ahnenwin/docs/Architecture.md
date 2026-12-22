@@ -50,6 +50,11 @@ Kurzschlussauswertung und wiederholte Feldzugriffe; die Ehe- und
 Nachfahrensuche verbleibt beim Datenzugriff.
 Die nicht mehr benoetigten direkten `Controls`- und `Grids`-Abhaengigkeiten
 des Datenmoduls sind entfernt; der Ortsscan verwendet weiterhin `TTimer`.
+Feldnamen fuer dynamische Tabellen und Datensaetze sind im technischen
+Schema `AHNDatenSchema` zentralisiert. Die dynamischen Feldzugriffe bleiben
+erhalten: Arbeitskopien und zur Laufzeit erzeugte Datensaetze besitzen eigene
+Feldinstanzen und duerfen nicht auf persistente Felder einer anderen Tabelle
+umgebogen werden.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

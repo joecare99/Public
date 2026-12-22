@@ -33,8 +33,25 @@ const
   DSIndexPaarMutter = 'm';
   DSIndexArbeitNa = 'na';
 
-  DSFeldindexVater = 'Vater';
-  DSFeldindexMutter = 'Mutter';
+  DSFeldNummer = 'Nummer';
+  DSFeldVater = 'Vater';
+  DSFeldMutter = 'Mutter';
+  DSFeldGeschlecht = 'Geschlecht';
+  DSFeldEhepartner = 'Epnum';
+  DSFeldVerbindung = 'Verbind';
+  DSFeldName = 'Name';
+  DSFeldVornamen = 'Vornamen';
+  DSFeldGeburtsjahr = 'Gebjahr';
+  DSFeldTaufjahr = 'Taufjahr';
+  DSFeldSterbejahr = 'Stjahr';
+  DSFeldBestattungsjahr = 'Begjahr';
+  DSFeldAdoptivvater = 'Av';
+  DSFeldAdoptivmutter = 'Am';
+  DSFeldKommentar = 'Kommentar';
+  DSFeldTitel = 'Titel';
+  DSFeldQuellennummer = 'N';
+  DSFeldindexVater = DSFeldVater;
+  DSFeldindexMutter = DSFeldMutter;
   DSFeldindexVaterKinder = 'Vater;indj';
   DSFeldindexMutterKinder = 'Mutter;indj';
   DSFilterHausname = 'hausname=';
