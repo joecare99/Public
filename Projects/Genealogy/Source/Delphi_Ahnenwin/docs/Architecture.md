@@ -89,7 +89,8 @@ Das gilt auch fuer den Scan der Adoptionstabelle.
 Auch die Familienverknuepfung und das Trennen von Beziehungen binden ihre
 Eltern- und Ehefelder an die jeweils geoeffnete temporaere Tabelle.
 Bei der Quellenumbenennung werden Feldnamen auf unabhaengigen Arbeitskopien
-verwendet; diese Zugriffe wurden aus dem Dialog in die Datenschicht verlagert.
+verwendet; die Referenzen werden einmalig an die jeweilige Arbeitskopie
+gebunden und nicht fuer andere Tabelleninstanzen wiederverwendet.
 `LeseKindAusDatensatz` liest die jeweils uebergebene Instanz. Der einmalige
 Zugriff auf die Adoptionsauswahl bleibt dynamisch: ihr ClientDataSet wird beim
 Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine

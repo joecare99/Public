@@ -5090,15 +5090,21 @@ procedure AktualisiereQuellenverweise(ATabelle: TTable;
 var
   I: Integer;
   Geaendert: Boolean;
-  Feld: TField;
+  Feld, Kommentar: TField;
+  Felder: array of TField;
 begin
   ATabelle.First;
+  if ATabelle.Eof then Exit;
+  SetLength(Felder, Length(AFelder));
+  for I := Low(AFelder) to High(AFelder) do
+    Felder[I] := ATabelle.FieldByName(AFelder[I]);
+  Kommentar := nil;
   while not ATabelle.Eof do
   begin
     Geaendert := False;
     for I := Low(AFelder) to High(AFelder) do
     begin
-      Feld := ATabelle.FieldByName(AFelder[I]);
+      Feld := Felder[I];
       if SameText(Trim(Feld.AsString), Trim(AAlt)) then
       begin
         if not Geaendert then ATabelle.Edit;
@@ -5110,8 +5116,8 @@ begin
     begin
       if APersonen then
       begin
-        Feld := ATabelle.FieldByName('Kommentar');
-        Feld.AsString := PersonenCHANSetzen(Feld.AsString, Now);
+        if Kommentar = nil then Kommentar := ATabelle.FieldByName('Kommentar');
+        Kommentar.AsString := PersonenCHANSetzen(Kommentar.AsString, Now);
       end;
       ATabelle.Post;
     end;
@@ -5125,6 +5131,7 @@ var
   Datenbank: TDatabase;
   Isolation: TTransIsolation;
   Tabellen: array[0..10] of TTable;
+  TitelFeld, NummerFeld: TField;
   I: Integer;
 begin
   Tabellen[0] := tblPersonen;
@@ -5156,12 +5163,16 @@ begin
   try
     Quellen := QuellenArbeitskopie(tblGedcomQuellenTitel, DSIndexTitel);
     if Quellen.FindKey([ANeu]) then
-      while not Quellen.Eof and SameText(Trim(Quellen.FieldByName('Titel').AsString), ANeu) do
+    begin
+      TitelFeld := Quellen.FieldByName('Titel');
+      NummerFeld := Quellen.FieldByName('N');
+      while not Quellen.Eof and SameText(Trim(TitelFeld.AsString), ANeu) do
       begin
-        if Quellen.FieldByName('N').AsInteger <> tblGedcomQuellenTitelN.AsInteger then
+        if NummerFeld.AsInteger <> tblGedcomQuellenTitelN.AsInteger then
           raise Exception.Create(DMQuellentitelVorhanden);
         Quellen.Next;
       end;
+    end;
     Personen := QuellenArbeitskopie(tblPersonen, '');
     Ehen := QuellenArbeitskopie(tblEhen, '');
     Datenbank := tblGedcomQuellenTitel.OpenDatabase;
