@@ -1013,7 +1013,7 @@ type
       const AGeschlecht: string; AZeilen: TStrings;
       AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
       APersonFormatieren: TGeschachteltePersonFormatieren;
-      const APartnerRegeln: TGeschachteltePartnerRegeln;
+      const AFormatRegeln: TGeschachtelteFormatRegeln;
       out ATitel, AUntertitel: string);
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
@@ -7070,7 +7070,7 @@ procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
   const AGeschlecht: string; AZeilen: TStrings;
   AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
   APersonFormatieren: TGeschachteltePersonFormatieren;
-  const APartnerRegeln: TGeschachteltePartnerRegeln;
+  const AFormatRegeln: TGeschachtelteFormatRegeln;
   out ATitel, AUntertitel: string);
 var
   vaterIstElternteil: Boolean;
@@ -7099,7 +7099,7 @@ var
         Partner.Hmonat := tblEhen4Hmonat.AsString;
         Partner.Hjahr := tblEhen4Hjahr.AsString;
         Partner.Verbindung := tblEhen4Verbind.AsString;
-        Result := APartnerRegeln.Ergaenzen(Result, Partner);
+        Result := AFormatRegeln.Ergaenzen(Result, Partner);
       end;
       tblEhen4.Next;
     end;
@@ -7138,8 +7138,8 @@ var
     tblPersonen7.IndexName := '';
     if tblPersonen7.FindKey([ANummer]) then
       AZeilen.Add(APersonFormatieren(LeseAktuellePerson, AEinschub,
-        APartnerRegeln.Marke(AKette, AIndex),
-        APartnerRegeln.Datum(AKette, AIndex), True));
+        AFormatRegeln.Marke(AKette, AIndex),
+        AFormatRegeln.Datum(AKette, AIndex), True));
   end;
 
   procedure SetzeTable17KinderIndex(const AGeschlecht: string);
@@ -7197,26 +7197,6 @@ var
     else Result := tblPersonen6Vater;
   end;
 
-  function Einrueckung(AEbene: Integer): string;
-  begin
-    case AEbene of
-      1: Result := '- -     ';
-      2: Result := '- - -       ';
-    else
-      Result := '- - - -         ';
-    end;
-  end;
-
-  function PartnerEinrueckung(AEbene: Integer): string;
-  begin
-    case AEbene of
-      0: Result := '';
-      1: Result := '        ';
-    else
-      Result := '             ';
-    end;
-  end;
-
   procedure FuegeEinelternKinderHinzu(ANummer, AEbene: Integer);
   var
     personGeschlecht: string;
@@ -7229,7 +7209,7 @@ var
       while Elternteil7.AsInteger = ANummer do
       begin
         if Fehlend7.AsInteger = 0 then
-          ZeileAktuellePerson(Einrueckung(AEbene));
+          ZeileAktuellePerson(AFormatRegeln.Einrueckung(AEbene));
         tblPersonen7.Next;
         if tblPersonen7.Eof then
           Break;
@@ -7268,18 +7248,18 @@ var
         tblPersonen7.IndexName := '';
         if not tblPersonen7.FindKey([kindNummer]) then
           Continue;
-        ZeileAktuellePerson(Einrueckung(AEbene + 1));
+        ZeileAktuellePerson(AFormatRegeln.Einrueckung(AEbene + 1));
         FuegeEinelternKinderHinzu(kindNummer, AEbene + 2);
         if AEbene >= 2 then
           Continue;
 
         partnerKetteKind := Partnerliste(kindNummer);
-        anzahlPartner := APartnerRegeln.Anzahl(partnerKetteKind);
+        anzahlPartner := AFormatRegeln.Anzahl(partnerKetteKind);
         for j := 1 to anzahlPartner do
         begin
-          partnerNummer := APartnerRegeln.Nummer(partnerKetteKind, j);
+          partnerNummer := AFormatRegeln.Nummer(partnerKetteKind, j);
           ZeilePartner(partnerNummer, partnerKetteKind, j,
-            PartnerEinrueckung(AEbene + 1));
+            AFormatRegeln.PartnerEinrueckung(AEbene + 1));
           VerarbeitePaar(kindNummer, partnerNummer, AEbene + 1);
         end;
       end;
@@ -7294,10 +7274,10 @@ var
     i, anzahlPartner, partnerNummer: Integer;
   begin
     partnerKetteStart := Partnerliste(AStartNummer);
-    anzahlPartner := APartnerRegeln.Anzahl(partnerKetteStart);
+    anzahlPartner := AFormatRegeln.Anzahl(partnerKetteStart);
     for i := 1 to anzahlPartner do
     begin
-      partnerNummer := APartnerRegeln.Nummer(partnerKetteStart, i);
+      partnerNummer := AFormatRegeln.Nummer(partnerKetteStart, i);
       ZeilePartner(partnerNummer, partnerKetteStart, i, '');
       VerarbeitePaar(AStartNummer, partnerNummer, 0);
     end;
@@ -7335,7 +7315,7 @@ begin
     while Elternteil7.AsInteger = AStartNummer do
     begin
       if Fehlend7.AsInteger = 0 then
-        ZeileAktuellePerson(Einrueckung(1));
+        ZeileAktuellePerson(AFormatRegeln.Einrueckung(1));
       tblPersonen7.Next;
       if tblPersonen7.Eof then
         Break;

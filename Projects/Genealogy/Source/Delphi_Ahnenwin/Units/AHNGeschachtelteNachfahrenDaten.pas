@@ -32,11 +32,13 @@ type
   TPartnerketteAnzahl = function(const AKette: string): Integer;
   TPartnerketteNummer = function(const AKette: string; AIndex: Integer): Integer;
   TPartnerketteText = function(const AKette: string; AIndex: Integer): string;
-  TGeschachteltePartnerRegeln = record
+  TGeschachtelteEinrueckung = function(AEbene: Integer): string;
+  TGeschachtelteFormatRegeln = record
     Ergaenzen: TPartnerketteErgaenzen;
     Anzahl: TPartnerketteAnzahl;
     Nummer: TPartnerketteNummer;
     Marke, Datum: TPartnerketteText;
+    Einrueckung, PartnerEinrueckung: TGeschachtelteEinrueckung;
   end;
 
 implementation

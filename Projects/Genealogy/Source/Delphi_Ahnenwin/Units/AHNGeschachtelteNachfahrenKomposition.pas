@@ -72,7 +72,7 @@ procedure TGeschachtelteNachfahrenDatenPort.ErzeugeListe(
 begin
   DataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer, AGeschlecht,
     AZeilen, FormatiereGeschachtelteStartperson,
-    FormatiereGeschachteltePerson, GeschachteltePartnerRegeln,
+    FormatiereGeschachteltePerson, GeschachtelteFormatRegeln,
     ATitel, AUntertitel);
 end;
 

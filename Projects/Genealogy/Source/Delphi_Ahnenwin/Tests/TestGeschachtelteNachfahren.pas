@@ -63,6 +63,7 @@ type
     procedure GeburtsortHatVorrangAuchOhneGeburtsdatum;
     procedure PartnerketteBewahrtDatumswahlUndHistorischeNummer;
     procedure PartnerketteBewahrtUeberlangeFelder;
+    procedure EinrueckungBewahrtDieEbenen;
   end;
 
 function TGeschachtelteDatenProbe.PersonenAnzahl: Integer;
@@ -292,11 +293,11 @@ end;
 
 procedure TGeschachtelteNachfahrenTests.PartnerketteBewahrtDatumswahlUndHistorischeNummer;
 var
-  Regeln: TGeschachteltePartnerRegeln;
+  Regeln: TGeschachtelteFormatRegeln;
   Partner: TGeschachteltePartnerDaten;
   Kette: string;
 begin
-  Regeln := GeschachteltePartnerRegeln;
+  Regeln := GeschachtelteFormatRegeln;
   Partner.Nummer := 1000042;
   Partner.Htag := '1';
   Partner.Hmonat := '2';
@@ -323,11 +324,11 @@ end;
 
 procedure TGeschachtelteNachfahrenTests.PartnerketteBewahrtUeberlangeFelder;
 var
-  Regeln: TGeschachteltePartnerRegeln;
+  Regeln: TGeschachtelteFormatRegeln;
   Partner: TGeschachteltePartnerDaten;
   Kette: string;
 begin
-  Regeln := GeschachteltePartnerRegeln;
+  Regeln := GeschachtelteFormatRegeln;
   Partner.Nummer := 7;
   Partner.Htag := '123';
   Partner.Hmonat := '04';
@@ -338,6 +339,19 @@ begin
   CheckEquals(1, Regeln.Anzahl(Kette));
   CheckEquals('123.04.190', Regeln.Datum(Kette, 1));
   CheckEquals('o-o', Regeln.Marke(Kette, 1));
+end;
+
+procedure TGeschachtelteNachfahrenTests.EinrueckungBewahrtDieEbenen;
+var
+  Regeln: TGeschachtelteFormatRegeln;
+begin
+  Regeln := GeschachtelteFormatRegeln;
+  CheckEquals('- -     ', Regeln.Einrueckung(1));
+  CheckEquals('- - -       ', Regeln.Einrueckung(2));
+  CheckEquals('- - - -         ', Regeln.Einrueckung(3));
+  CheckEquals('', Regeln.PartnerEinrueckung(0));
+  CheckEquals('        ', Regeln.PartnerEinrueckung(1));
+  CheckEquals('             ', Regeln.PartnerEinrueckung(2));
 end;
 
 initialization

@@ -185,7 +185,8 @@ Personen- und Partnerzeilen sowie Berichtstitel entstehen in
 ansichtsunabhaengigen `AHNGeschachtelteNachfahrenDaten`; die Erzeugung und
 Auswertung der historischen Partnerkette wird als Regel uebergeben. Auch
 die Sechsstellenregel und das Verhalten bei ueberlangen Feldern bleiben
-erhalten. Der Nachfahrenscan selbst verbleibt vorerst im Datenmodul.
+erhalten. Die Einrueckung der Generationen wird ebenfalls formatiert statt
+im Datenmodul festgelegt. Der Nachfahrenscan selbst verbleibt vorerst dort.
 Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
 auch die verbleibenden Listen-, Familien-, Sicherungs- und Verwandtschaftstypen
 liegen nun in ihren jeweiligen Basisvertraegen.

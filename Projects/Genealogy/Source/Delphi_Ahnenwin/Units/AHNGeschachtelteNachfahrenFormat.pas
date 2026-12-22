@@ -10,7 +10,7 @@ procedure FormatiereGeschachtelteStartperson(
 function FormatiereGeschachteltePerson(const APerson: TGeschachteltePerson;
   const AEinrueckung, APartnerMarke, APartnerDatum: string;
   APartner: Boolean): string;
-function GeschachteltePartnerRegeln: TGeschachteltePartnerRegeln;
+function GeschachtelteFormatRegeln: TGeschachtelteFormatRegeln;
 
 implementation
 
@@ -124,13 +124,35 @@ begin
   Result := Copy(AKette, (AIndex - 1) * 17 + 7, 10);
 end;
 
-function GeschachteltePartnerRegeln: TGeschachteltePartnerRegeln;
+function Einrueckung(AEbene: Integer): string;
+begin
+  case AEbene of
+    1: Result := '- -     ';
+    2: Result := '- - -       ';
+  else
+    Result := '- - - -         ';
+  end;
+end;
+
+function PartnerEinrueckung(AEbene: Integer): string;
+begin
+  case AEbene of
+    0: Result := '';
+    1: Result := '        ';
+  else
+    Result := '             ';
+  end;
+end;
+
+function GeschachtelteFormatRegeln: TGeschachtelteFormatRegeln;
 begin
   Result.Ergaenzen := ErgaenzePartnerkette;
   Result.Anzahl := AnzahlPartnerkette;
   Result.Nummer := NummerPartnerkette;
   Result.Marke := MarkePartnerkette;
   Result.Datum := DatumPartnerkette;
+  Result.Einrueckung := Einrueckung;
+  Result.PartnerEinrueckung := PartnerEinrueckung;
 end;
 
 end.
