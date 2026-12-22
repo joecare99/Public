@@ -11,7 +11,7 @@ uses
   AHNPersonenEntwurfVM, AHNPersonenlisteVertrag, AHNCodeCombo, AHNAdoptionKandidaten, AHNDialogDienst, AHNTextHint,
   AHNVirtuelleFelder, AHNWinModel, AHNEheSignale, AHNEheDaten, AHNPersonenDaten,
   AHNAdoptionDatenzugriff, AHNAdoptionVertrag, AHNAdoptionAnzeige,
-  AHNFamilienVerknuepfungVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNDatenSchema;
 
 type
   TPersonenTabsHostTests = class(TTestCase)
@@ -4838,25 +4838,38 @@ const
   Quellentitel = 'ProbeCommitQuelle190042';
 var
   bezugNummer, neueNummer, alteMaxNummer, alteQuellAnzahl, I: Integer;
-  alterVater: Integer;
-  personenSchonOffen, nummernSchonOffen: Boolean;
+  alterMutter: Integer;
+  personenSchonOffen, nummernSchonOffen, nachnamenSchonOffen: Boolean;
+  namenssucheVorherAktiv: Boolean;
+  alterNachnamenIndex: string;
+  alterName, neuerNachname: string;
   Quellenlisten: array[0..7] of TComboBox;
 begin
+  neuerNachname := 'Golden-Entwurf-' + IntToStr(GetTickCount);
   neueNummer := 0;
   personenSchonOffen := DataModule2.tblPersonen.Active;
   nummernSchonOffen := DataModule2.tblNummernReserve.Active;
+  nachnamenSchonOffen := DataModule2.tblNachnamen.Active;
+  alterNachnamenIndex := DataModule2.tblNachnamen.IndexName;
+  namenssucheVorherAktiv := Form1.schen1.Enabled;
   if not personenSchonOffen then
     DataModule2.tblPersonen.Open;
   if not nummernSchonOffen and not DataModule2.tblNummernReserve.Active then
     DataModule2.tblNummernReserve.Open;
+  if not nachnamenSchonOffen then
+    DataModule2.tblNachnamen.Open;
+  DataModule2.tblNachnamen.IndexName := DSIndexNachname;
   bezugNummer := DataModule2.tblPersonenNummer.AsInteger;
+  alterName := DataModule2.tblPersonenName.AsString;
   Check(bezugNummer > 0, 'Golden fixture current person has a positive number');
+  Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]),
+    'Der neue Nachname ist vor dem Entwurf nicht registriert');
   alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
   DataModule2.tblPersonen.Last;
   if DataModule2.tblPersonenNummer.AsInteger > alteMaxNummer then
     alteMaxNummer := DataModule2.tblPersonenNummer.AsInteger;
   DataModule2.tblPersonen.FindKey([bezugNummer]);
-  alterVater := DataModule2.tblPersonenVater.AsInteger;
+  alterMutter := DataModule2.tblPersonenMutter.AsInteger;
   DataModule2.tblGedcomQuellenTitel.Open;
   DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
   Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
@@ -4873,12 +4886,22 @@ begin
     CheckEquals(-1, Quellenlisten[I].Items.IndexOf(Quellentitel));
 
   try
+    Form1.tabDetailsEnter(nil);
     DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenVater.AsInteger := 0;
+    DataModule2.tblPersonenMutter.AsInteger := 0;
     DataModule2.tblPersonen.Post;
-    Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbVater);
-    Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
-      'Golden-Entwurf';
+    Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbMutter);
+    CheckEquals(alterName, Form1.DetailsFrame.cmbWert10.Text,
+      'Der Nachname der Bezugsperson wird als neuer Entwurfsname vorbelegt');
+    Form1.DetailsFrame.cmbWert10.Text := neuerNachname;
+    Form1.DetailsFrame.cmbWert10.OnExit(Form1.DetailsFrame.cmbWert10);
+    CheckEquals(alterName, DataModule2.tblPersonenName.AsString,
+      'Die Nachnameneingabe aendert die Bezugsperson nicht');
+    CheckEquals(neuerNachname,
+      Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString,
+      'Der Nachname wird im aktiven Personenentwurf gespeichert');
+    Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]),
+      'Ein nicht bestaetigter Nachname wird noch nicht registriert');
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
     Form1.DetailsFrame.cmbWert16.Perform(CM_ENTER, 0, 0);
@@ -4904,6 +4927,9 @@ begin
     for I := Low(Quellenlisten) to High(Quellenlisten) do
       Check(Quellenlisten[I].Items.IndexOf(Quellentitel) >= 0,
         'Registrierte Quelle ist in jeder Auswahlliste verfuegbar');
+    DataModule2.tblNachnamen.Refresh;
+    Check(DataModule2.tblNachnamen.FindKey([neuerNachname]),
+      'Der neue Nachname wird zusammen mit der Person registriert');
     Check(neueNummer > alteMaxNummer,
       'Neue Person erhaelt eine bisher unbenutzte Nummer');
     CheckEquals(0, Form1.DetailsFrame.PersonenEntwurf.Dataset.RecordCount,
@@ -4916,35 +4942,45 @@ begin
       'Neue Personen erhalten eine dauerhafte UID');
     Check(HatPersonenCHAN(DataModule2.tblPersonenKommentar.AsString),
       'Neue Personen erhalten einen CHAN-Zeitstempel');
-    CheckEquals('Golden-Entwurf', DataModule2.tblPersonenName.AsString,
+    CheckEquals(neuerNachname, DataModule2.tblPersonenName.AsString,
       'Nachname persistent');
     CheckEquals('Test', DataModule2.tblPersonenVornamen.AsString,
       'Vorname persistent');
-    CheckEquals('m', DataModule2.tblPersonenGeschlecht.AsString,
-      'Vater bekommt Maenner-Kennung');
+    CheckEquals('w', DataModule2.tblPersonenGeschlecht.AsString,
+      'Mutter bekommt Frauen-Kennung');
     CheckEquals('ev', DataModule2.tblPersonenReligion.AsString,
       'Religion aus dem Entwurf wird gespeichert');
     CheckEquals('X', DataModule2.tblPersonenGebort.AsString,
       'Geburtsort aus dem Entwurf wird gespeichert');
     CheckEquals(Quellentitel, DataModule2.tblPersonenQuelle.AsString);
     CheckEquals(' ' + Quellentitel, DataModule2.tblPersonenQuelleg.AsString);
-    CheckEquals(0, DataModule2.tblPersonenVater.AsInteger,
-      'Ein neuer Vater erhaelt selbst keinen zusaetzlichen Vaterverweis');
+    CheckEquals(0, DataModule2.tblPersonenMutter.AsInteger,
+      'Eine neue Mutter erhaelt selbst keinen zusaetzlichen Mutterverweis');
     Check(DataModule2.tblPersonen.FindKey([bezugNummer]),
       'Bezugsperson nach Commit wieder auffindbar');
-    CheckEquals(neueNummer, DataModule2.tblPersonenVater.AsInteger,
-      'Die Bezugsperson zeigt nach Bestaetigung auf den neuen Vater');
+    CheckEquals(alterName, DataModule2.tblPersonenName.AsString,
+      'Der Nachname der Bezugsperson bleibt nach dem Commit unveraendert');
+    CheckEquals(neueNummer, DataModule2.tblPersonenMutter.AsInteger,
+      'Die Bezugsperson zeigt nach Bestaetigung auf die neue Mutter');
   finally
     { Der Fixture-Test schreibt ausschliesslich in seine Temp-Kopie und stellt
       den fachlichen Zustand fuer die folgenden Golden-Tests wieder her. }
     if DataModule2.tblPersonen.FindKey([bezugNummer]) then
     begin
       DataModule2.tblPersonen.Edit;
-      DataModule2.tblPersonenVater.AsInteger := alterVater;
+      DataModule2.tblPersonenMutter.AsInteger := alterMutter;
       DataModule2.tblPersonen.Post;
     end;
     if (neueNummer > 0) and DataModule2.tblPersonen.FindKey([neueNummer]) then
       DataModule2.tblPersonen.Delete;
+    DataModule2.tblNachnamen.IndexName := DSIndexNachname;
+    if DataModule2.tblNachnamen.FindKey([neuerNachname]) then
+      DataModule2.tblNachnamen.Delete;
+    I := Form1.DetailsFrame.cmbWert10.Items.IndexOf(neuerNachname);
+    if I >= 0 then Form1.DetailsFrame.cmbWert10.Items.Delete(I);
+    I := Form1.BearbeitenFrame.cmbWert4.Items.IndexOf(neuerNachname);
+    if I >= 0 then Form1.BearbeitenFrame.cmbWert4.Items.Delete(I);
+    Form1.schen1.Enabled := namenssucheVorherAktiv;
     DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
     if DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]) then
       DataModule2.tblGedcomQuellenTitel.Delete;
@@ -4966,6 +5002,9 @@ begin
       DataModule2.tblNummernReserve.Close;
     if not personenSchonOffen then
       DataModule2.tblPersonen.Close;
+    DataModule2.tblNachnamen.IndexName := alterNachnamenIndex;
+    if not nachnamenSchonOffen then
+      DataModule2.tblNachnamen.Close;
     gIntWert120 := alteMaxNummer;
   end;
 end;
@@ -5022,6 +5061,8 @@ var
   bezugNummer, maxNummer, reservierteNummer: Integer;
   transaktion: TDatabase;
   nummernSchonOffen: Boolean;
+  nachnamenSchonOffen: Boolean;
+  alterNachnamenIndex, neuerNachname: string;
   vorherigerNummernZaehler, vorherigerHoechstZaehler: Integer;
   altesBeforePost: TDataSetNotifyEvent;
   alterTable5Index: string;
@@ -5029,6 +5070,9 @@ var
   commitTable5Index: string;
   commitTable5MasterSource: TDataSource;
 begin
+  neuerNachname := 'Rollback-Partner-' + IntToStr(GetTickCount);
+  nachnamenSchonOffen := DataModule2.tblNachnamen.Active;
+  alterNachnamenIndex := DataModule2.tblNachnamen.IndexName;
   EntwurfBeimPartnerPostAktiv := False;
   vorherigerNummernZaehler := gIntWert16;
   vorherigerHoechstZaehler := gIntWert120;
@@ -5089,9 +5133,13 @@ begin
     DataModule2.tblGedcomQuellenTitel.Open;
     DataModule2.tblGedcomQuellenTitel.IndexName := 'tit';
     Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]));
+    if not nachnamenSchonOffen then
+      DataModule2.tblNachnamen.Open;
+    DataModule2.tblNachnamen.IndexName := DSIndexNachname;
+    Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]));
     Form1.DetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(npbPartnerFrau);
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString :=
-      'Rollback-Partner';
+      neuerNachname;
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Vornamen').AsString :=
       'Test';
     Form1.DetailsFrame.cmbWert11.Text := Quellentitel;
@@ -5109,6 +5157,12 @@ begin
     DataModule2.tblGedcomQuellenTitel.Refresh;
     Check(not DataModule2.tblGedcomQuellenTitel.FindKey([Quellentitel]),
       'Rollback entfernt den gemeinsam eingefuegten Quellentitel');
+    DataModule2.tblNachnamen.Refresh;
+    Check(not DataModule2.tblNachnamen.FindKey([neuerNachname]),
+      'Rollback entfernt auch den gemeinsam registrierten Nachnamen');
+    CheckEquals(-1,
+      Form1.DetailsFrame.cmbWert10.Items.IndexOf(neuerNachname),
+      'Fehlgeschlagener Commit aendert die Nachnamenliste nicht');
     CheckEquals(-1, Form1.EheFrame.cmbWert23.Items.IndexOf(Quellentitel),
       'Fehlgeschlagener Commit aendert die Quellenlisten nicht');
     Check(not DataModule2.tblNummernReserve.FindKey([reservierteNummer]),
@@ -5129,6 +5183,15 @@ begin
     DataModule2.tblEhen.MasterSource := nil;
     DataModule2.tblEhen.IndexName := alterTable5Index;
     DataModule2.tblEhen.MasterSource := alterTable5MasterSource;
+    if DataModule2.tblNachnamen.Active then
+    begin
+      DataModule2.tblNachnamen.IndexName := DSIndexNachname;
+      if DataModule2.tblNachnamen.FindKey([neuerNachname]) then
+        DataModule2.tblNachnamen.Delete;
+      DataModule2.tblNachnamen.IndexName := alterNachnamenIndex;
+    end;
+    if not nachnamenSchonOffen then
+      DataModule2.tblNachnamen.Close;
     gIntWert16 := vorherigerNummernZaehler;
     gIntWert120 := vorherigerHoechstZaehler;
   end;

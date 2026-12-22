@@ -67,6 +67,7 @@ type
     procedure SetzeAktionen(const AAktionen: IPersonenEntwurfAktionen);
     function BeginneEntwurfAusAktuellemBezug(
       ABeziehung: TNeuePersonBeziehung): Boolean;
+    procedure SetzePersonenname(const AName: string);
     function Bestaetigen: Integer;
     procedure Abbrechen;
     procedure BeginneEntwurf(AAktuellePersonNummer: Integer;
@@ -264,6 +265,15 @@ begin
   BeginneEntwurf(bezug.Nummer, ABeziehung, bezug.Geschlecht,
     bezug.VaterNummer, bezug.MutterNummer);
   Result := True;
+end;
+
+procedure TPersonenEntwurfViewModel.SetzePersonenname(const AName: string);
+begin
+  if FStatus <> pesErfassung then
+    raise Exception.Create('Es gibt keinen aktiven Personenentwurf.');
+  if FDataset.State = dsBrowse then
+    FDataset.Edit;
+  FDataset.FieldByName('Name').AsString := AName;
 end;
 
 function TPersonenEntwurfViewModel.Bestaetigen: Integer;

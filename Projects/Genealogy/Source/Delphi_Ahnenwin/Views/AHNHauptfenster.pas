@@ -2675,6 +2675,11 @@ begin
     name := BearbeitenFrame.cmbWert4.Text;
   if Sender = DetailsFrame.cmbWert10 then
     name := DetailsFrame.cmbWert10.Text;
+  if (Sender = DetailsFrame.cmbWert10) and DetailsFrame.PersonenEntwurfAktiv then
+  begin
+    DetailsFrame.PersonenEntwurf.SetzePersonenname(name);
+    Exit;
+  end;
   if Trim(name) <> '' then
   begin
     if DataModule2.BereitePersonennameVor(name) then
@@ -5457,6 +5462,14 @@ begin
   Result := DataModule2.BestaetigePersonenEntwurf(
     AAuftrag.AktuellePersonNummer, Werte,
     AAuftrag.ErzeugeBeziehungsPlan, anzeigen);
+  if Trim(Werte.Name) <> '' then
+  begin
+    if BearbeitenFrame.cmbWert4.Items.IndexOf(Werte.Name) < 0 then
+      BearbeitenFrame.cmbWert4.Items.Add(Werte.Name);
+    if DetailsFrame.cmbWert10.Items.IndexOf(Werte.Name) < 0 then
+      DetailsFrame.cmbWert10.Items.Add(Werte.Name);
+    schen1.Enabled := True;
+  end;
   ErgaenzeQuellenlisten(Werte.Quelle);
   ErgaenzeQuellenlisten(Werte.Quelleg);
   ErgaenzeQuellenlisten(Werte.Quellet);

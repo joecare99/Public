@@ -27,6 +27,7 @@ type
     FOrtsfeldBetreten: TNotifyEvent;
     FEheortVerlassen: TNotifyEvent;
     procedure SetzeGebundeneFelder(AQuelle: TDataSource);
+    procedure InitialisierePersonenentwurfsnamen;
     procedure PersonenDatumJahrVerlassen(Sender: TObject);
     procedure EheDatumJahrVerlassen(Sender: TObject);
     procedure VerbindungsartGeaendert(Sender: TObject);
@@ -270,6 +271,7 @@ begin
   LeereEheEntwurf;
   FPersonenEntwurf.BeginneEntwurf(AAktuellePersonNummer, ABeziehung,
     AAktuellesGeschlecht, AVaterNummer, AMutterNummer);
+  InitialisierePersonenentwurfsnamen;
   SetzeGebundeneFelder(dscPersonenEntwurf);
   btnPersonBestaetigen.Visible := True;
   btnPersonAbbrechen.Visible := True;
@@ -297,9 +299,29 @@ function TDetailsFrame.BeginnePersonenEntwurfAusAktuellemBezug(
 begin
   LeereEheEntwurf;
   Result := FPersonenEntwurf.BeginneEntwurfAusAktuellemBezug(ABeziehung);
+  if Result then
+    InitialisierePersonenentwurfsnamen;
   SetzeGebundeneFelder(dscPersonenEntwurf);
   btnPersonBestaetigen.Visible := True;
   btnPersonAbbrechen.Visible := True;
+end;
+
+procedure TDetailsFrame.InitialisierePersonenentwurfsnamen;
+var
+  daten: TDataSet;
+  feld: TField;
+  name: string;
+begin
+  name := '';
+  daten := dscDetailsPerson.DataSet;
+  if (daten <> nil) and daten.Active and not daten.IsEmpty then
+  begin
+    feld := daten.FindField('Name');
+    if feld <> nil then
+      name := feld.AsString;
+  end;
+  FPersonenEntwurf.SetzePersonenname(name);
+  cmbWert10.Text := name;
 end;
 
 function TDetailsFrame.BestaetigePersonenEntwurf: Integer;

@@ -1929,6 +1929,7 @@ var
   alterTable5Index: string;
   alterTable5MasterSource: TDataSource;
   quellen: TTable;
+  nachnamen: TTable;
   table1SchonOffen, table3SchonOffen, table4SchonOffen,
     table5SchonOffen: Boolean;
 
@@ -1941,6 +1942,17 @@ var
     quellen.Append;
     quellen.FieldByName(DSFeldTitel).AsString := titel;
     quellen.Post;
+  end;
+
+  procedure RegistriereEntwurfsnamen;
+  var
+    nachname: string;
+  begin
+    nachname := AWerte.Name;
+    if (Trim(nachname) = '') or nachnamen.FindKey([nachname]) then Exit;
+    nachnamen.Append;
+    nachnamen.FieldByName(tblNachnamenName.FieldName).AsString := nachname;
+    nachnamen.Post;
   end;
 
 begin
@@ -1976,6 +1988,7 @@ begin
 
   datenbank := tblPersonen.OpenDatabase;
   quellen := nil;
+  nachnamen := nil;
   try
     if (datenbank = nil) or (tblPersonen.Database <> datenbank) or
        (tblPersonen2.Database <> datenbank) or
@@ -1993,6 +2006,17 @@ begin
       quellen.IndexName := DSIndexTitel;
       quellen.Open;
       if quellen.Database <> datenbank then
+        raise Exception.Create(DMDatenbankenVerschieden);
+    end;
+
+    if Trim(AWerte.Name) <> '' then
+    begin
+      nachnamen := TTable.Create(nil);
+      nachnamen.DatabaseName := tblPersonen.DatabaseName;
+      nachnamen.TableName := tblNachnamen.TableName;
+      nachnamen.IndexName := DSIndexNachname;
+      nachnamen.Open;
+      if nachnamen.Database <> datenbank then
         raise Exception.Create(DMDatenbankenVerschieden);
     end;
 
@@ -2020,6 +2044,8 @@ begin
       RegistriereEntwurfsquelle(AWerte.Quelles);
       RegistriereEntwurfsquelle(AWerte.Quelleb);
     end;
+    if Assigned(nachnamen) then
+      RegistriereEntwurfsnamen;
 
     SchreibePersonenBeziehungsplan(reservierteNummer, plan);
 
@@ -2040,6 +2066,8 @@ begin
       tblEhen.Cancel;
     if Assigned(quellen) and (quellen.State in [dsEdit, dsInsert]) then
       quellen.Cancel;
+    if Assigned(nachnamen) and (nachnamen.State in [dsEdit, dsInsert]) then
+      nachnamen.Cancel;
     if aufrufEigeneTransaktion and datenbank.InTransaction then
       datenbank.Rollback;
     gIntWert16 := alterNaechsteZaehler;
@@ -2053,6 +2081,7 @@ begin
     end;
   finally
     quellen.Free;
+    nachnamen.Free;
     if datenbank <> nil then
       tblPersonen.CloseDatabase(datenbank);
     if not table5SchonOffen then tblEhen.Close;
