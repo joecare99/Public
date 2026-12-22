@@ -108,7 +108,6 @@ type
     procedure SetzeTrennungswochentag(const AWochentag: string);
     procedure AktualisiereWochentag(ADatum: TAHNEheDatum);
     procedure AktualisiereWochentage;
-    procedure LeseSpiegelwerte(out AWerte: TEheSpiegelwerte);
     procedure AktualisierePartnerSpaltenbreiten;
     procedure InitialisierePartnerRaster(AZeilenhoehe: Integer;
       AFaktor: Double);
@@ -123,28 +122,6 @@ implementation
 uses Dialogs, AHNHelpers;
 
 {$R ..\Forms\Ehe.dfm}
-
-procedure TEheFrame.LeseSpiegelwerte(out AWerte: TEheSpiegelwerte);
-begin
-  AWerte.Verbindung := dbcVerbind.Text;
-  AWerte.HTag := dbeHtag.Text;
-  AWerte.HMonat := dbeHmonat.Text;
-  AWerte.HJahr := dbeHjahr.Text;
-  AWerte.HTrauzeugen := dbeTrauz.Text;
-  AWerte.HQuelle := cmbWert23.Text;
-  AWerte.HOrt := cmbWert20.Text;
-  AWerte.SaTag := dbeSatag.Text;
-  AWerte.SaMonat := dbeSamonat.Text;
-  AWerte.SaJahr := dbeSajahr.Text;
-  AWerte.SaTrauzeugen := dbeSatrauz.Text;
-  AWerte.SaQuelle := cmbWert24.Text;
-  AWerte.SaOrt := cmbWert21.Text;
-  AWerte.SchTag := dbeSchtag.Text;
-  AWerte.SchMonat := dbeSchmonat.Text;
-  AWerte.SchJahr := dbeSchjahr.Text;
-  AWerte.SchOrt := cmbWert22.Text;
-  AWerte.SchQuelle := cmbWert25.Text;
-end;
 
 procedure TEheFrame.SetzeVerbindungBearbeitbar(ABearbeitbar: Boolean);
 begin

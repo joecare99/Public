@@ -3,10 +3,14 @@
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
-Post-Fehler werden nicht unterdrueckt. Die bisherige Rueckspiegelung laeuft
-nicht gegen das globale Ehe-Dataset, wenn der Frame anders gebunden ist.
-Die bestehende Spiegelung bei regulaerer Bindung ist weiterhin nur eine
-Zwischenloesung und identifiziert mehrfache Beziehungen nicht eindeutig.
+Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden
+Speicherung und Rueckrichtung fuer Verbindungsart, Eheort und Ehequelle sowie
+vor Partnerwechsel und Tab-Exit gemeinsam in einer Transaktion geschrieben.
+Ein fehlender Rueckdatensatz wird angelegt; mehrfach vorhandene Beziehungen
+eines Paares werden wegen fehlender eindeutiger Zuordnung nicht veraendert.
+Nach einem Fehler werden die Eingabewerte fuer einen erneuten Versuch erhalten.
+Andere Datasets werden nur selbst gespeichert; es gibt keinen globalen
+AfterPost-Hook und andere Schreibwege bleiben unveraendert.
 
 Die Verbindungslisten ergaenzen gespeicherte Beziehungen um weitere Eltern
 gemeinsamer biologischer Kinder. Beide Elternrollen werden unabhaengig vom

@@ -38,6 +38,7 @@ const
   DSFeldMutter = 'Mutter';
   DSFeldGeschlecht = 'Geschlecht';
   DSFeldEhepartner = 'Epnum';
+  DSFeldEheDatensatz = 'Numr';
   DSFeldVerbindung = 'Verbind';
   DSFeldHeiratsort = 'Hort';
   DSFeldStandesamtort = 'Saort';
@@ -45,6 +46,13 @@ const
   DSFeldHeiratsquelle = 'Hqu';
   DSFeldStandesamtquelle = 'Saqu';
   DSFeldScheidungsquelle = 'Schqu';
+  DSFelderEheSpiegel: array[0..17] of string = (
+    DSFeldVerbindung, 'Htag', 'Hmonat', 'Hjahr', 'Trauz',
+    DSFeldHeiratsquelle, DSFeldHeiratsort,
+    'Satag', 'Samonat', 'Sajahr', 'Satrauz',
+    DSFeldStandesamtquelle, DSFeldStandesamtort,
+    'Schtag', 'Schmonat', 'Schjahr', DSFeldScheidungsort,
+    DSFeldScheidungsquelle);
   DSFeldName = 'Name';
   DSFeldVornamen = 'Vornamen';
   DSFeldGeburtsjahr = 'Gebjahr';

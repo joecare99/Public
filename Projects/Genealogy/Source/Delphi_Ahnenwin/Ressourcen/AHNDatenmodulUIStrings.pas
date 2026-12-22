@@ -7,6 +7,10 @@ resourcestring
   DMAusgewaehltePersonFehlt = 'Die ausgewaehlte Person wurde nicht gefunden.';
   DMElternKindKreis = 'Diese Verbindung wuerde einen Eltern-Kind-Kreis erzeugen.';
   DMVerbindungBesteht = 'Die Verbindung besteht bereits.';
+  DMEheMehrdeutig = 'Die Verbindung ist mehrfach vorhanden und kann nicht eindeutig gespiegelt werden.';
+  DMEheUngueltig = 'Die Verbindung hat keine gueltigen Personen und kann nicht gespeichert werden.';
+  DMEheTransaktion = 'Die Verbindung kann nicht innerhalb einer anderen Transaktion gespeichert werden.';
+  DMEheWiederherstellung = 'Die bearbeitete Verbindung konnte nach dem Rollback nicht wiedergefunden werden.';
   DMVerbindungTransaktion = 'Die Verbindung kann nicht in einer laufenden Transaktion angelegt werden.';
   DMFamilienbeziehungVeraltet = 'Die Familienbeziehung ist nicht mehr aktuell.';
   DMFamilienpersonFehlt = 'Die Familienperson wurde nicht gefunden.';

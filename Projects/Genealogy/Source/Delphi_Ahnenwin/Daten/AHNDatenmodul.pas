@@ -876,8 +876,6 @@ type
     function PositioniereEheFuerPartner(APartner: Integer;
       out AQuellen: TEheQuellen): Boolean;
     procedure SpeichereEheFallsNoetig(ADaten: TDataSet);
-    function EheSpiegelungMoeglich: Boolean;
-    procedure SpiegeleEhe(APartner: Integer; ALesen: TEheSpiegelwerteLesen);
     procedure EntfernePartnerverbindung(APartner: Integer);
     procedure BereiteSuchtrefferVor(const AIndex: string);
     procedure SetzeAuswahlJahresfilter(AJahr: Integer);
@@ -1293,7 +1291,7 @@ begin
   if (AFeld = nil) or (AFeld.DataSet = nil) then Exit;
   AFeld.DataSet.Edit;
   AFeld.AsString := AWert;
-  AFeld.DataSet.Post;
+  SpeichereEheFallsNoetig(AFeld.DataSet);
 end;
 
 destructor TDataModule2.Destroy;
@@ -3764,54 +3762,115 @@ begin
 end;
 
 procedure TDataModule2.SpeichereEheFallsNoetig(ADaten: TDataSet);
-begin
-  if Assigned(ADaten) and (ADaten.State in [dsEdit, dsInsert]) then
-    ADaten.Post;
-end;
-
-function TDataModule2.EheSpiegelungMoeglich: Boolean;
-begin
-  Result := tblPersonen.RecordCount > 1;
-end;
-
-procedure TDataModule2.SpiegeleEhe(APartner: Integer;
-  ALesen: TEheSpiegelwerteLesen);
 var
-  Werte: TEheSpiegelwerte;
-begin
-  tblEhen2.IndexName := DSIndexEheNm;
-  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
-  if tblEhen2.FindKey([APartner]) then
-    while APartner = tblEhen2Nummer.AsInteger do
+  Ehen: TTable;
+  Datenbank: TDatabase;
+  Werte: array of Variant;
+  I, Person, Partner, Vorwaerts, Rueckwaerts, DatensatzNummer: Integer;
+  Gepostet, IsolationGeaendert, WarInsert: Boolean;
+  AlteIsolation: TTransIsolation;
+
+  function AnzahlVerbindungen(AVon, ANach: Integer): Integer;
+  begin
+    Result := 0;
+    if not Ehen.FindKey([AVon]) then Exit;
+    while not Ehen.Eof and
+      (Ehen.FieldByName(DSFeldNummer).AsInteger = AVon) do
     begin
-      if tblEhen2Epnum.AsInteger = tblPersonenNummer.AsInteger then
-      begin
-        tblEhen2.Edit;
-        ALesen(Werte);
-        tblEhen2Verbind.AsString := Werte.Verbindung;
-        tblEhen2Htag.AsString := Werte.HTag;
-        tblEhen2Hmonat.AsString := Werte.HMonat;
-        tblEhen2Hjahr.AsString := Werte.HJahr;
-        tblEhen2Trauz.AsString := Werte.HTrauzeugen;
-        tblEhen2Hqu.AsString := Werte.HQuelle;
-        tblEhen2Hort.AsString := Werte.HOrt;
-        tblEhen2Satag.AsString := Werte.SaTag;
-        tblEhen2Samonat.AsString := Werte.SaMonat;
-        tblEhen2Sajahr.AsString := Werte.SaJahr;
-        tblEhen2Satrauz.AsString := Werte.SaTrauzeugen;
-        tblEhen2Saqu.AsString := Werte.SaQuelle;
-        tblEhen2Saort.AsString := Werte.SaOrt;
-        tblEhen2Schtag.AsString := Werte.SchTag;
-        tblEhen2Schmonat.AsString := Werte.SchMonat;
-        tblEhen2Schjahr.AsString := Werte.SchJahr;
-        tblEhen2Schort.AsString := Werte.SchOrt;
-        tblEhen2Schqu.AsString := Werte.SchQuelle;
-        tblEhen2.Post;
-        Break;
-      end;
-      tblEhen2.Next;
-      if tblEhen2.Eof then Break;
+      if Ehen.FieldByName(DSFeldEhepartner).AsInteger = ANach then Inc(Result);
+      Ehen.Next;
     end;
+  end;
+begin
+  if not Assigned(ADaten) or not (ADaten.State in [dsEdit, dsInsert]) then Exit;
+  if ADaten <> tblEhen then
+  begin
+    ADaten.Post;
+    Exit;
+  end;
+  Person := tblEhenNummer.AsInteger;
+  Partner := tblEhenEpnum.AsInteger;
+  DatensatzNummer := tblEhenNumr.AsInteger;
+  WarInsert := ADaten.State = dsInsert;
+  if (Person <= 0) or (Partner <= 0) or (Person = Partner) then
+    raise Exception.Create(DMEheUngueltig);
+  SetLength(Werte, ADaten.FieldCount);
+  for I := 0 to ADaten.FieldCount - 1 do
+    if (ADaten.Fields[I].FieldKind = fkData) and not ADaten.Fields[I].ReadOnly then
+      Werte[I] := ADaten.Fields[I].Value;
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  Gepostet := False;
+  IsolationGeaendert := False;
+  AlteIsolation := tiDirtyRead;
+  try
+    Ehen.DatabaseName := tblEhen.DatabaseName;
+    Ehen.TableName := tblEhen.TableName;
+    Ehen.IndexName := DSIndexNummer;
+    Ehen.Open;
+    Datenbank := tblEhen.OpenDatabase;
+    if Datenbank.InTransaction then raise Exception.Create(DMEheTransaktion);
+    AlteIsolation := Datenbank.TransIsolation;
+    Datenbank.TransIsolation := tiDirtyRead;
+    IsolationGeaendert := True;
+    Datenbank.StartTransaction;
+    try
+      Vorwaerts := AnzahlVerbindungen(Person, Partner);
+      Rueckwaerts := AnzahlVerbindungen(Partner, Person);
+      if (WarInsert and (Vorwaerts <> 0)) or
+        (not WarInsert and (Vorwaerts <> 1)) or (Rueckwaerts > 1) then
+        raise Exception.Create(DMEheMehrdeutig);
+      ADaten.Post;
+      Gepostet := True;
+      if Rueckwaerts = 0 then
+      begin
+        Ehen.Append;
+        Ehen.FieldByName(DSFeldNummer).AsInteger := Partner;
+        Ehen.FieldByName(DSFeldEhepartner).AsInteger := Person;
+      end
+      else
+      begin
+        Ehen.FindKey([Partner]);
+        while Ehen.FieldByName(DSFeldEhepartner).AsInteger <> Person do
+          Ehen.Next;
+        Ehen.Edit;
+      end;
+      for I := Low(DSFelderEheSpiegel) to High(DSFelderEheSpiegel) do
+        Ehen.FieldByName(DSFelderEheSpiegel[I]).Value :=
+          ADaten.FieldByName(DSFelderEheSpiegel[I]).Value;
+      Ehen.Post;
+      Datenbank.Commit;
+    except
+      if Ehen.State in [dsEdit, dsInsert] then Ehen.Cancel;
+      if Datenbank.InTransaction then Datenbank.Rollback;
+      if Gepostet or not (ADaten.State in [dsEdit, dsInsert]) then
+      begin
+        ADaten.Refresh;
+        if WarInsert then
+          ADaten.Append
+        else
+        begin
+          if not ADaten.Locate(DSFeldEheDatensatz, DatensatzNummer, []) then
+            raise Exception.Create(DMEheWiederherstellung);
+          ADaten.Edit;
+        end;
+        for I := 0 to ADaten.FieldCount - 1 do
+          if (ADaten.Fields[I].FieldKind = fkData) and not ADaten.Fields[I].ReadOnly then
+            ADaten.Fields[I].Value := Werte[I];
+      end;
+      raise;
+    end;
+  finally
+    try
+      Ehen.Free;
+    finally
+      if Datenbank <> nil then
+      begin
+        if IsolationGeaendert then Datenbank.TransIsolation := AlteIsolation;
+        tblEhen.CloseDatabase(Datenbank);
+      end;
+    end;
+  end;
 end;
 
 procedure TDataModule2.EntfernePartnerverbindung(APartner: Integer);
@@ -5786,7 +5845,7 @@ begin
     qefStandesamt: ADaten.FieldByName(DSFeldStandesamtquelle).AsString := AWert;
     qefScheidung: ADaten.FieldByName(DSFeldScheidungsquelle).AsString := AWert;
   end;
-  ADaten.Post;
+  SpeichereEheFallsNoetig(ADaten);
 end;
 
 function TDataModule2.ErsetzeNamenskommas(
@@ -7106,7 +7165,7 @@ begin
   if (AFeld.AsString = AOrt) and AUnveraendert then Exit;
   AFeld.DataSet.Edit;
   AFeld.AsString := AOrt;
-  AFeld.DataSet.Post;
+  SpeichereEheFallsNoetig(AFeld.DataSet);
   RegistriereOrt(AOrt);
 end;
 

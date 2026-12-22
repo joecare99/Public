@@ -32,6 +32,7 @@ type
     procedure TestTabExitVerwendetFrameDatenquelle;
     procedure TestTabExitMeldetPostingfehler;
     procedure TestGemeinsameElternOhneEhe;
+    procedure TestEheSpeicherungSpiegeltBeideRichtungen;
     procedure TestWochentagsabfrageImFrame;
     procedure TestPartnerSpaltenbreitenImFrame;
     procedure TestPartnerRasterInitialisierungImFrame;
@@ -44,6 +45,191 @@ implementation
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, AHNWinModel,
   AHNEheDaten, AHNHelpers, AHNPersonenDaten, AHNGlobals, DBClient, DBTables, Variants;
+
+procedure TEheHostTests.TestEheSpeicherungSpiegeltBeideRichtungen;
+const
+  Basis = 1900000300;
+  Felder: array[0..17] of string = ('Verbind', 'Htag', 'Hmonat', 'Hjahr',
+    'Trauz', 'Hqu', 'Hort', 'Satag', 'Samonat', 'Sajahr', 'Satrauz',
+    'Saqu', 'Saort', 'Schtag', 'Schmonat', 'Schjahr', 'Schort', 'Schqu');
+  Werte: array[0..17] of string = ('Verlobung', '1', '2', '1901',
+    'HTZ', 'HQ', 'HO', '3', '4', '1902', 'STZ', 'SQ', 'SO',
+    '5', '6', '1903', 'TO', 'TQ');
+var
+  Personen, Ehen: TTable;
+  I, Vorher, Eingefuegt: Integer;
+  Fehler: Boolean;
+  AlterPost: TDataSetNotifyEvent;
+
+  procedure NeueEhe(AVon, ANach: Integer; const AVerbindung: string);
+  begin
+    Ehen.Append;
+    Ehen.FieldByName('Nummer').AsInteger := AVon;
+    Ehen.FieldByName('Epnum').AsInteger := ANach;
+    Ehen.FieldByName('Verbind').AsString := AVerbindung;
+    Ehen.Post;
+  end;
+
+  procedure Pruefe(AVon, ANach: Integer; const AFeld, AWert: string);
+  begin
+    Ehen.Refresh;
+    Check(Ehen.Locate('Nummer;Epnum', VarArrayOf([AVon, ANach]), []),
+      'Verbindung gefunden');
+    CheckEquals(AWert, Ehen.FieldByName(AFeld).AsString);
+  end;
+
+begin
+  Personen := TTable.Create(nil);
+  Ehen := TTable.Create(nil);
+  Vorher := DataModule2.tblPersonenNummer.AsInteger;
+  Eingefuegt := 0;
+  try
+    Personen.DatabaseName := DataModule2.tblPersonen.DatabaseName;
+    Personen.TableName := DataModule2.tblPersonen.TableName;
+    Personen.Open;
+    for I := 1 to 3 do
+      Check(not Personen.FindKey([Basis + I]), 'Testnummer muss frei sein');
+    for I := 1 to 3 do
+    begin
+      Personen.Append;
+      Personen.FieldByName('Nummer').AsInteger := Basis + I;
+      Personen.FieldByName('Name').AsString := 'Spiegelprobe';
+      Personen.Post;
+      Inc(Eingefuegt);
+    end;
+    Ehen.DatabaseName := DataModule2.tblEhen.DatabaseName;
+    Ehen.TableName := DataModule2.tblEhen.TableName;
+    Ehen.Open;
+    NeueEhe(Basis + 1, Basis + 2, 'Alt');
+    NeueEhe(Basis + 2, Basis + 1, 'Alt');
+    NeueEhe(Basis + 1, Basis + 3, 'Alt');
+    DataModule2.tblPersonen.Refresh;
+    Check(DataModule2.tblPersonen.Locate('Nummer', Basis + 1, []));
+    DataModule2.tblEhen.Refresh;
+    Form1.EheFrame.SetzeVerbindungBearbeitbar(True);
+    Form1.VerbindungAuswaehlen(Basis + 2);
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenVerbind.AsString := 'Eheschl';
+    Form1.EheFrame.VerbindExit(nil);
+    Pruefe(Basis + 2, Basis + 1, 'Verbind', 'Eheschliessung');
+    DataModule2.tblEhen.Edit;
+    for I := Low(Felder) to High(Felder) do
+      DataModule2.tblEhen.FieldByName(Felder[I]).AsString := Werte[I];
+    DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+    for I := Low(Felder) to High(Felder) do
+      Pruefe(Basis + 2, Basis + 1, Felder[I], Werte[I]);
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenTrauz.AsString := 'Zeuge';
+    Form1.VerbindungAuswaehlen(Basis + 3);
+    Pruefe(Basis + 2, Basis + 1, 'Trauz', 'Zeuge');
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenHjahr.AsString := '2001';
+    Form1.tabEhenuaExit(nil);
+    Pruefe(Basis + 3, Basis + 1, 'Hjahr', '2001');
+    AlterPost := DataModule2.tblEhen.AfterPost;
+    try
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenHjahr.AsString := '2003';
+      DataModule2.tblEhen.AfterPost := StoppePosting;
+      Fehler := False;
+      try
+        DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+      except
+        on EEhePostingProbe do Fehler := True;
+      end;
+      Check(Fehler, 'Fehler nach dem ersten Post wird gemeldet');
+      Check(DataModule2.tblEhen.State = dsEdit, 'Eingabe nach Rollback wiederhergestellt');
+      CheckEquals('2003', DataModule2.tblEhenHjahr.AsString);
+    finally
+      DataModule2.tblEhen.AfterPost := AlterPost;
+      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
+    end;
+    Pruefe(Basis + 1, Basis + 3, 'Hjahr', '2001');
+    Pruefe(Basis + 3, Basis + 1, 'Hjahr', '2001');
+    AlterPost := DataModule2.tblEhen.BeforePost;
+    try
+      DataModule2.tblEhen.Edit;
+      DataModule2.tblEhenHjahr.AsString := '2002';
+      DataModule2.tblEhen.BeforePost := StoppePosting;
+      Fehler := False;
+      try
+        DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+      except
+        on EEhePostingProbe do Fehler := True;
+      end;
+      Check(Fehler, 'Fehler beim Post wird gemeldet');
+      Check(DataModule2.tblEhen.State = dsEdit, 'Eingabe bleibt beim Fehler erhalten');
+    finally
+      DataModule2.tblEhen.BeforePost := AlterPost;
+      if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
+    end;
+    Pruefe(Basis + 3, Basis + 1, 'Hjahr', '2001');
+    Check(DataModule2.tblPersonen.Locate('Nummer', Basis + 3, []));
+    Form1.VerbindungAuswaehlen(Basis + 1);
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenHort.AsString := 'Rueckrichtung';
+    DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+    Pruefe(Basis + 1, Basis + 3, 'Hort', 'Rueckrichtung');
+    NeueEhe(Basis + 1, Basis + 3, 'Zweite');
+    DataModule2.tblEhen.Edit;
+    DataModule2.tblEhenHort.AsString := 'Nicht speichern';
+    Fehler := False;
+    try
+      DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Mehrdeutige Rueckverbindung wird abgelehnt');
+    Check(DataModule2.tblEhen.State = dsEdit, 'Eingabe bleibt erhalten');
+    DataModule2.tblEhen.Cancel;
+    Pruefe(Basis + 3, Basis + 1, 'Hort', 'Rueckrichtung');
+    Check(DataModule2.tblPersonen.Locate('Nummer', Basis + 2, []));
+    DataModule2.tblEhen.Append;
+    DataModule2.tblEhenNummer.AsInteger := Basis + 2;
+    DataModule2.tblEhenEpnum.AsInteger := Basis + 3;
+    DataModule2.tblEhenVerbind.AsString := 'Verlobung';
+    AlterPost := DataModule2.tblEhen.AfterPost;
+    try
+      DataModule2.tblEhen.AfterPost := StoppePosting;
+      Fehler := False;
+      try
+        DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+      except
+        on EEhePostingProbe do Fehler := True;
+      end;
+      Check(Fehler, 'Fehler nach Insert wird gemeldet');
+      Check(DataModule2.tblEhen.State = dsInsert, 'Insert nach Rollback wiederhergestellt');
+      CheckEquals(Basis + 3, DataModule2.tblEhenEpnum.AsInteger);
+      CheckEquals('Verlobung', DataModule2.tblEhenVerbind.AsString);
+    finally
+      DataModule2.tblEhen.AfterPost := AlterPost;
+    end;
+    DataModule2.SpeichereEheFallsNoetig(DataModule2.tblEhen);
+    Pruefe(Basis + 2, Basis + 3, 'Verbind', 'Verlobung');
+    Pruefe(Basis + 3, Basis + 2, 'Verbind', 'Verlobung');
+  finally
+    if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;
+    if Vorher > 0 then DataModule2.tblPersonen.Locate('Nummer', Vorher, []);
+    if Ehen.Active then
+    begin
+      Ehen.First;
+      while not Ehen.Eof do
+        if (Ehen.FieldByName('Nummer').AsInteger > Basis) and
+          (Ehen.FieldByName('Nummer').AsInteger <= Basis + Eingefuegt) and
+          (Ehen.FieldByName('Epnum').AsInteger > Basis) and
+          (Ehen.FieldByName('Epnum').AsInteger <= Basis + Eingefuegt) then
+          Ehen.Delete
+        else Ehen.Next;
+    end;
+    if Personen.Active then
+      for I := 1 to Eingefuegt do
+        if Personen.FindKey([Basis + I]) then Personen.Delete;
+    Ehen.Free;
+    Personen.Free;
+    DataModule2.tblPersonen.Refresh;
+    Form1.anzeigen;
+  end;
+end;
 
 procedure TEheHostTests.TestGemeinsameElternOhneEhe;
 const

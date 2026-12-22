@@ -3795,6 +3795,10 @@ begin
   { The marriage that is marked in the list is shown in the fields of the
     page. }
   if APartnerNummer <= 0 then Exit;
+  if EheFrame.dscEhe.Enabled and
+    (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
+    (DataModule2.tblEhenEpnum.AsInteger <> APartnerNummer) then
+    DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
   if DataModule2.PositioniereEheFuerPartner(APartnerNummer, Quellen) then
   begin
     EheFrame.SetzeVerbindungBearbeitbar(True);
@@ -3808,16 +3812,9 @@ begin
 end;
 
 procedure TForm1.tabEhenuaExit(Sender: TObject);
-var
-  n: Integer;
 begin
   if EheFrame.dscEhe.Enabled then
     DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
-  if EheFrame.dscEhe.Enabled and
-    (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
-    DataModule2.EheSpiegelungMoeglich and Assigned(EheFrame.VM) and
-    EheFrame.VM.Sprungnummer(EheFrame.grdPartner.Row, n) then
-    DataModule2.SpiegeleEhe(n, EheFrame.LeseSpiegelwerte);
   gIntWert110 := 0;
 end;
 
