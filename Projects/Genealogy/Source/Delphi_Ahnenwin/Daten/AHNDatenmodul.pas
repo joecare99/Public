@@ -7227,9 +7227,9 @@ var
 begin
   if not Assigned(AFormatierung.Lebensdaten) or
     not Assigned(AFormatierung.Kopf) or not Assigned(AFormatierung.Hinweis) then
-    raise Exception.Create('Die Spitzbasis-Formatierung fehlt.');
+    raise Exception.Create(DMSpitzbasisFormatierungFehlt);
   if not Assigned(ARegeln.SpitzenAhn) or not Assigned(ARegeln.BasisAlter) then
-    raise Exception.Create('Die Spitzbasis-Auswahlregeln fehlen.');
+    raise Exception.Create(DMSpitzbasisAuswahlregelnFehlen);
   Zugriff.LeseWert := LeseSpitzbasisWert;
   Zugriff.LeseText := LeseSpitzbasisText;
   Zugriff.SchreibeText := SchreibeSpitzbasisText;
@@ -9327,13 +9327,13 @@ var
 begin
   if (APersonenlistenArt = plaMehrfachEintraege) and
     not Assigned(AOptionenFormatieren) then
-    raise Exception.Create('Die Personenlisten-Formatierung fehlt.');
+    raise Exception.Create(DMPersonenlistenFormatierungFehlt);
   if (APersonenlistenArt = plaMehrfachEintraege) and
     not Assigned(ADuplikate) then
-    raise Exception.Create('Die Mehrfacheintraege-Verarbeitung fehlt.');
+    raise Exception.Create(DMMehrfacheintraegeVerarbeitungFehlt);
   if (APersonenlistenArt = plaEinzelpersonen) and
     not Assigned(AEinzelpersonFormatieren) then
-    raise Exception.Create('Die Einzelpersonen-Formatierung fehlt.');
+    raise Exception.Create(DMEinzelpersonenFormatierungFehlt);
   SetLength(ARasterZeilen, 0);
   laufNummer := 1;
   if APersonenlistenArt = plaMehrfachEintraege then

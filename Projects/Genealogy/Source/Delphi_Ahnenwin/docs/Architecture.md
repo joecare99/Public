@@ -55,6 +55,8 @@ Schema `AHNDatenSchema` zentralisiert. Die dynamischen Feldzugriffe bleiben
 erhalten: Arbeitskopien und zur Laufzeit erzeugte Datensaetze besitzen eigene
 Feldinstanzen und duerfen nicht auf persistente Felder einer anderen Tabelle
 umgebogen werden.
+Technische Fehlermeldungen fuer fehlende Scan-Formatierer und Auswahlregeln
+stehen getrennt von Anzeigezeichen in `AHNDatenmodulTechnischeStrings`.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,

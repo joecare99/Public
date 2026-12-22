@@ -11,6 +11,11 @@ resourcestring
   DMOrtsberechnungAktiv = 'Ortsberechnung ist noch aktiv';
   DMOrtsvorschlaegeFehler = 'Ortsvorschlaege nicht verfuegbar: ';
   DMOrtsvorschlaegeNichtGestartet = 'Ortsvorschlaege wurden nicht gestartet';
+  DMSpitzbasisFormatierungFehlt = 'Die Spitzbasis-Formatierung fehlt.';
+  DMSpitzbasisAuswahlregelnFehlen = 'Die Spitzbasis-Auswahlregeln fehlen.';
+  DMPersonenlistenFormatierungFehlt = 'Die Personenlisten-Formatierung fehlt.';
+  DMMehrfacheintraegeVerarbeitungFehlt = 'Die Mehrfacheintraege-Verarbeitung fehlt.';
+  DMEinzelpersonenFormatierungFehlt = 'Die Einzelpersonen-Formatierung fehlt.';
 
 implementation
 
