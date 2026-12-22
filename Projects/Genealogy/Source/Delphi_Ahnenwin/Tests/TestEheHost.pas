@@ -10,10 +10,14 @@ unit TestEheHost;
 interface
 
 uses
-  TestFramework, Windows, SysUtils, Classes, Forms, Controls, AHNEhe, AHNEheSignale;
+  TestFramework, Windows, SysUtils, Classes, Forms, Controls, DB, AHNEhe, AHNEheSignale;
 
 type
+  EEhePostingProbe = class(Exception);
+
   TEheHostTests = class(TTestCase)
+  private
+    procedure StoppePosting(DataSet: TDataSet);
   published
     procedure TestFrameDfmUndDatenbindung;
     procedure TestTabBindingsUnveraendert;
@@ -24,6 +28,8 @@ type
     procedure TestVerbindungsartExitNormalisiertUndSpeichert;
     procedure TestVerbindungsartExitVerwendetControlDatenquelle;
     procedure TestEheortVerwendetControlDatenquelle;
+    procedure TestTabExitVerwendetFrameDatenquelle;
+    procedure TestTabExitMeldetPostingfehler;
     procedure TestWochentagsabfrageImFrame;
     procedure TestPartnerSpaltenbreitenImFrame;
     procedure TestPartnerRasterInitialisierungImFrame;
@@ -34,8 +40,86 @@ type
 implementation
 
 uses
-  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel,
+  AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, AHNWinModel,
   AHNEheDaten, AHNHelpers, DBClient;
+
+procedure ErstelleEheTestdaten(ADaten: TClientDataSet);
+const
+  Felder: array[0..14] of string = ('Htag', 'Hmonat', 'Hjahr', 'Trauz',
+    'Satag', 'Samonat', 'Sajahr', 'Satrauz', 'Verbind', 'Schtag',
+    'Schmonat', 'Schjahr', 'Hort', 'Saort', 'Schort');
+var
+  I: Integer;
+begin
+  for I := Low(Felder) to High(Felder) do
+    ADaten.FieldDefs.Add(Felder[I], ftString, 40);
+  ADaten.CreateDataSet;
+end;
+
+procedure TEheHostTests.StoppePosting(DataSet: TDataSet);
+begin
+  raise EEhePostingProbe.Create('Posting abgebrochen');
+end;
+
+procedure TEheHostTests.TestTabExitVerwendetFrameDatenquelle;
+var
+  Daten, Alt: TDataSet;
+  Vorher: string;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.EheFrame.dscEhe.DataSet;
+  try
+    ErstelleEheTestdaten(TClientDataSet(Daten));
+    Daten.Append;
+    Daten.FieldByName('Verbind').AsString := 'Alt';
+    Daten.Post;
+    Vorher := DataModule2.tblEhenVerbind.AsString;
+    Form1.EheFrame.dscEhe.DataSet := Daten;
+    Daten.Edit;
+    Daten.FieldByName('Verbind').AsString := 'Neu';
+    Form1.tabEhenuaExit(nil);
+    Check(Daten.State = dsBrowse, 'Das Dataset des Frames wurde gespeichert');
+    CheckEquals('Neu', Daten.FieldByName('Verbind').AsString);
+    CheckEquals(Vorher, DataModule2.tblEhenVerbind.AsString,
+      'Das globale Dataset bleibt unveraendert');
+  finally
+    Form1.EheFrame.dscEhe.DataSet := Alt;
+    Daten.Free;
+  end;
+end;
+
+procedure TEheHostTests.TestTabExitMeldetPostingfehler;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  Fehler: Boolean;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.EheFrame.dscEhe.DataSet;
+  try
+    ErstelleEheTestdaten(Daten);
+    Daten.Append;
+    Daten.FieldByName('Verbind').AsString := 'Alt';
+    Daten.Post;
+    Form1.EheFrame.dscEhe.DataSet := Daten;
+    Daten.Edit;
+    Daten.FieldByName('Verbind').AsString := 'Neu';
+    Daten.BeforePost := StoppePosting;
+    Fehler := False;
+    try
+      Form1.tabEhenuaExit(nil);
+    except
+      on EEhePostingProbe do Fehler := True;
+    end;
+    Check(Fehler, 'Der Schreibfehler darf nicht unterdrueckt werden');
+    Check(Daten.State = dsEdit, 'Die Eingabe bleibt zur Korrektur erhalten');
+  finally
+    Daten.BeforePost := nil;
+    if Daten.State in [dsEdit, dsInsert] then Daten.Cancel;
+    Form1.EheFrame.dscEhe.DataSet := Alt;
+    Daten.Free;
+  end;
+end;
 
 procedure TEheHostTests.TestFrameDfmUndDatenbindung;
 var

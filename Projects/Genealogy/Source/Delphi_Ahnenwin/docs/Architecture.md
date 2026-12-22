@@ -2,6 +2,12 @@
 
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
+Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
+Post-Fehler werden nicht unterdrueckt. Die bisherige Rueckspiegelung laeuft
+nicht gegen das globale Ehe-Dataset, wenn der Frame anders gebunden ist.
+Die bestehende Spiegelung bei regulaerer Bindung ist weiterhin nur eine
+Zwischenloesung und identifiziert mehrfache Beziehungen nicht eindeutig.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende

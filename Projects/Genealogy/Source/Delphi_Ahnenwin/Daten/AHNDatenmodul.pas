@@ -875,7 +875,7 @@ type
     procedure EntferneBiologischeEltern(AKind: Integer);
     function PositioniereEheFuerPartner(APartner: Integer;
       out AQuellen: TEheQuellen): Boolean;
-    procedure SpeichereEheFallsNoetig;
+    procedure SpeichereEheFallsNoetig(ADaten: TDataSet);
     function EheSpiegelungMoeglich: Boolean;
     procedure SpiegeleEhe(APartner: Integer; ALesen: TEheSpiegelwerteLesen);
     procedure EntfernePartnerverbindung(APartner: Integer);
@@ -3761,13 +3761,10 @@ begin
   end;
 end;
 
-procedure TDataModule2.SpeichereEheFallsNoetig;
+procedure TDataModule2.SpeichereEheFallsNoetig(ADaten: TDataSet);
 begin
-  if tblEhen.State in [dsEdit, dsInsert] then
-    try
-      tblEhen.Post;
-    except
-    end;
+  if Assigned(ADaten) and (ADaten.State in [dsEdit, dsInsert]) then
+    ADaten.Post;
 end;
 
 function TDataModule2.EheSpiegelungMoeglich: Boolean;

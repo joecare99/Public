@@ -3796,8 +3796,9 @@ procedure TForm1.tabEhenuaExit(Sender: TObject);
 var
   n: Integer;
 begin
-  DataModule2.SpeichereEheFallsNoetig;
-  if DataModule2.EheSpiegelungMoeglich and Assigned(EheFrame.VM) and
+  DataModule2.SpeichereEheFallsNoetig(EheFrame.dscEhe.DataSet);
+  if (EheFrame.dscEhe.DataSet = DataModule2.tblEhen) and
+    DataModule2.EheSpiegelungMoeglich and Assigned(EheFrame.VM) and
     EheFrame.VM.Sprungnummer(EheFrame.grdPartner.Row, n) then
     DataModule2.SpiegeleEhe(n, EheFrame.LeseSpiegelwerte);
   gIntWert110 := 0;
