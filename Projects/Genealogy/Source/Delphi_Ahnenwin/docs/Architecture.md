@@ -9,6 +9,8 @@ Zugriffe; die bisherigen Rastertypen bleiben ueber `AHNGlobals` verfuegbar.
 Auch die historischen horizontalen und vertikalen Vorfahren-Normalisierer
 arbeiten dort mit einem explizit uebergebenen Raster. Ihre historische
 flache Indexarithmetik bleibt aus Kompatibilitaetsgruenden erhalten.
+Verschiebe-, Abstands- und Symmetrieberechnungen erhalten Raster und
+Darstellungsmasse explizit; sie lesen keine Formulare oder globalen Werte.
 Die uebrige Grafikermittlung, Zeichenlogik und Ausgabe liegen weiterhin
 im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen

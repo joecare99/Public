@@ -59,6 +59,7 @@ type
     procedure TestNameOhneBekenntnis;
     procedure TestNachfahrenlayoutUnabhaengigesRaster;
     procedure TestVorfahrenNormalisierungUnabhaengigesRaster;
+    procedure TestRasterVerschieben;
     procedure TestGrafikFormatierung;
   end;
 
@@ -71,6 +72,42 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestRasterVerschieben;
+var
+  Raster: ^TChartRows;
+begin
+  New(Raster);
+  try
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][5] := 2;
+    Raster^[2][5] := 2;
+    Raster^[1][0] := 3;
+    Raster^[2][0] := 3;
+    Raster^[3][5] := 1;
+    Raster^[3][0] := 2;
+    VerschiebeUeberlappendeNachfahren(Raster^, 3, 3);
+    CheckEquals(3, Raster^[1][0]);
+    CheckEquals(4, Raster^[2][0]);
+    CheckEquals(2, Raster^[3][0]);
+
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][3] := 1;
+    Raster^[1][5] := 1;
+    Raster^[1][6] := 2;
+    Raster^[2][3] := 2;
+    Raster^[2][5] := 2;
+    Raster^[2][0] := 7;
+    Raster^[3][3] := 3;
+    Raster^[3][5] := 2;
+    VerschiebeVorfahrenHorizontal(Raster^, 3, 3, 10, 2);
+    CheckEquals(7, Raster^[1][0]);
+    CheckEquals(7, Raster^[2][0]);
+    CheckEquals(19, Raster^[3][0]);
+  finally
+    Dispose(Raster);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestVorfahrenNormalisierungUnabhaengigesRaster;
 var

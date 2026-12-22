@@ -6,6 +6,12 @@ type
   TChartRow = array[0..101] of Integer;
   TChartRows = array[0..9999] of TChartRow;
 
+procedure VerschiebeUeberlappendeNachfahren(var ARaster: TChartRows; AGenerationen, AAnzahl: Integer);
+procedure VerschiebeVorfahrenVertikal(var ARaster: TChartRows; AAnzahl, ABoxZeilen, AZeilenHoehe, AAbstand, AOffset: Integer; var AAnzeigeMax: Integer);
+procedure VerschiebeVorfahrenHorizontal(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
+procedure OrdneVorfahrenAbstand(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
+procedure ZentriereVorfahren(var ARaster: TChartRows; AAnzahl, AModus, AGenerationen, ABoxBreite, AAbstand: Integer; var AAnzeigeMax: Integer);
+procedure OrdneVorfahrenVersetzt(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
 procedure NormalisiereVertikaleVorfahren(var ARaster: TChartRows);
 procedure NormalisiereHorizontaleVorfahren(var ARaster: TChartRows);
 procedure OrdneHorizontaleVorfahren(var ARaster: TChartRows);
@@ -355,6 +361,292 @@ begin
     Inc(r);
   end;
   OrdneHorizontaleVorfahrenAlt(ARaster, best);
+end;
+
+procedure VerschiebeUeberlappendeNachfahren(var ARaster: TChartRows; AGenerationen, AAnzahl: Integer);
+var
+  generation, anzahlDurchlaeufe, zeile, zellWert: Integer;
+begin
+  { 0056CAD4: horizontal push variant for the 'Nachgr2' layout -
+    same conditional slot-right-shift as nr1's push passes, but on
+    the x/d0 columns: anchor eax = 11AE370 = row R + 20 (d5); thus
+    [eax] = d5(row), [eax-14] = d0(row), [eax+198] = d5(next row),
+    [eax+184] = d0(next row). One push pass over the row pairs for
+    every level anzahlDurchlaeufe = 328-1 (levels 2..328-1); nothing is written
+    in-place beyond next-row d0. Flat index convention:
+    RasterWert(ARaster, 102*zeile + 5) = d5, RasterWert(ARaster, 102*zeile) = d0. }
+  if AGenerationen < 2 then                                        //0056CAD6-D
+    Exit;                                                          //0056CADD
+  anzahlDurchlaeufe := AGenerationen - 2;                                      //0056CADF-E5
+  if anzahlDurchlaeufe < 0 then                                                //0056CAE8
+    Exit;
+  anzahlDurchlaeufe := anzahlDurchlaeufe + 1;                                              //0056CAEA
+  generation := 2;                                                        //0056CAEB
+  repeat
+    if AAnzahl > 1 then begin                                //0056CAF0-F7
+      zeile := 1;                                                      //0056CAFB
+      repeat
+        zellWert := RasterWert(ARaster, 102 * zeile + 5);                            //0056CB00-C
+        if (generation = zellWert) and                                         //0056CB02-C
+           (zellWert = RasterWert(ARaster, 102 * (zeile + 1) + 5)) then
+        begin
+          zellWert := RasterWert(ARaster, 102 * zeile);                              //0056CB0E
+          if zellWert >= RasterWert(ARaster, 102 * (zeile + 1)) then begin           //0056CB11-F
+            zellWert := zellWert + 1;                                        //0056CB19
+            SetzeRasterWert(ARaster, 102 * (zeile + 1), zellWert);                     //0056CB1A
+          end;
+        end;
+        zeile := zeile + 1;                                                //0056CB20-26
+      until zeile > AAnzahl - 1;
+    end;
+    generation := generation + 1;                                                //0056CB28
+    anzahlDurchlaeufe := anzahlDurchlaeufe - 1;                                            //0056CB29-2A
+  until anzahlDurchlaeufe <= 0;
+end;
+
+procedure VerschiebeVorfahrenVertikal(var ARaster: TChartRows; AAnzahl, ABoxZeilen, AZeilenHoehe, AAbstand, AOffset: Integer; var AAnzeigeMax: Integer);
+var
+  maxWert, zeilenIndex, dwordWert, spaltenIndex, schiebIndex, quellIndex, basisIndex: Integer;
+begin
+  { 00568528: first scan grid B rows (while row[r].dword[2] > 0,
+    anchor [zeilenIndex*8+19764CC] = flat idx 102*zeilenIndex+2) to find maxWert = the
+    maximum of row dword[5]; then for schiebIndex = 1 .. maxWert-1 walk all rows
+    and shift row dword[1] ([zeilenIndex-8] on the 1976668 anchor = row[r][3]): }
+  AAnzeigeMax := 0;                                 //0056852C-2E
+  maxWert := 0;
+  zeilenIndex := 1;                                           //00568535
+  while ARaster[zeilenIndex][2] > 0 do                  //00568550-5B
+  begin
+    if maxWert < ARaster[zeilenIndex][5] then               //0056853C-48
+      maxWert := ARaster[zeilenIndex][5];
+    Inc(zeilenIndex);
+  end;
+  quellIndex := maxWert - 1;                                     //0056855D-F
+  while quellIndex > 0 do                                    //00568560-20
+  begin
+    schiebIndex := 1;                                         //00568568
+    for dwordWert := 1 to AAnzahl do                  //0056856D-18
+    begin
+      if ARaster[dwordWert][3] > 0 then               //00568580-83
+      begin
+        if schiebIndex = ARaster[dwordWert][5] then           //00568589-8C
+        begin
+          spaltenIndex := ARaster[dwordWert][6];               //0056858E
+          if spaltenIndex > 0 then                             //00568591-93
+            ARaster[dwordWert][1] :=                  //00568595-9F
+              RasterWert(ARaster, 102 * spaltenIndex + 1)
+          else
+          begin
+            spaltenIndex := ARaster[dwordWert][7];             //005685A4
+            if spaltenIndex > 0 then
+              ARaster[dwordWert][1] :=                //005685A4-B5
+                RasterWert(ARaster, 102 * spaltenIndex + 1);
+          end;
+        end
+        else if (ARaster[dwordWert][6] = 0) and       //005685BA-C4
+                (ARaster[dwordWert][7] = 0) and
+                (maxWert > ARaster[dwordWert][5]) and     //005685C6-C9 jle
+                (ARaster[dwordWert][5] = ARaster[dwordWert - 1][5]) and //005685CD-D3
+                (ARaster[dwordWert][3] > 0) and       //005685D5-D8
+                (ARaster[dwordWert - 1][3] > 0) and   //005685DA-E1
+                (ARaster[dwordWert - 1][4] >= ARaster[dwordWert][1]) then //005685E3-EC jl
+        begin
+          basisIndex := ARaster[dwordWert - 1][4];           //005685E3
+          spaltenIndex := ABoxZeilen * AZeilenHoehe +       //005685EE-607
+                 AZeilenHoehe + AAbstand +
+                 AOffset + basisIndex;
+          ARaster[dwordWert][1] := spaltenIndex;               //0056860D-0F
+        end;
+      end;
+    end;
+    Dec(quellIndex);                                         //0056861F
+  end;
+end;
+
+procedure VerschiebeVorfahrenHorizontal(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
+var
+  anzahlDurchlaeufe, schiebIndex, zeilenIndex, zellWert, zielIndex: Integer;
+begin
+  { 0056862C: like schieb_vm1, but the outer count is 011AE328-1 and
+    the row dword[0] ([zeilenBasis-0C]) is shifted instead of dword[1]. }
+  anzahlDurchlaeufe := AGenerationen - 1;                           //0056862F-35
+  while anzahlDurchlaeufe > 0 do
+  begin
+    schiebIndex := 1;                                         //0056863E
+    for zeilenIndex := 1 to AAnzahl do                  //00568643-DB
+    begin
+      if ARaster[zeilenIndex][3] > 0 then               //00568656-59
+      begin
+        if schiebIndex = ARaster[zeilenIndex][5] then           //0056865B-5E
+        begin
+          zellWert := ARaster[zeilenIndex][6];               //00568660
+          if zellWert > 0 then
+            ARaster[zeilenIndex][0] :=                  //00568667-71
+              RasterWert(ARaster, 102 * zellWert)
+          else
+          begin
+            zellWert := ARaster[zeilenIndex][7];             //00568676
+            if zellWert > 0 then
+              ARaster[zeilenIndex][0] :=                //00568676-87
+                RasterWert(ARaster, 102 * zellWert);
+          end;
+        end
+        else if (ARaster[zeilenIndex][6] = 0) and       //0056868C-96
+                (ARaster[zeilenIndex][7] = 0) and
+                (ARaster[zeilenIndex][5] < AGenerationen) and    //00568698-A1 jge
+                (ARaster[zeilenIndex][5] = ARaster[zeilenIndex - 1][5]) and //005686A3-A9
+                (ARaster[zeilenIndex][3] > 0) and       //005686AB-AE
+                (ARaster[zeilenIndex - 1][3] > 0) and   //005686B0-B7
+                (ARaster[zeilenIndex - 1][0] >= ARaster[zeilenIndex][0]) then //005686B9-C2 jl
+        begin
+          zielIndex := ARaster[zeilenIndex - 1][0];           //005686B9
+          ARaster[zeilenIndex][0] := zielIndex +              //005686C4-D2
+            ABoxBreite + AAbstand;
+        end;
+      end;
+    end;
+    Dec(anzahlDurchlaeufe);                                         //005686E2
+  end;
+end;
+
+procedure OrdneVorfahrenAbstand(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
+var
+  durchlaufIndex, spaltenWert, zeilenBasis, generation: Integer;
+begin
+  { 005686F0: for durchlaufIndex = AGenerationen-1 downto 1, walk rows on the
+    1976670 anchor = grid B row[r] dword[5] ([zeilenBasis-14] = [r][0],
+    [zeilenBasis-1AC] = [r-1][0], [zeilenBasis-8] = [r][3], [zeilenBasis-1A0] = [r-1][3],
+    [zeilenBasis+190] = [r+1][3], [zeilenBasis+8] = [r][7], [zeilenBasis+0C] = [r][8]): }
+  durchlaufIndex := AGenerationen - 1;                            //005686F7-FA
+  while durchlaufIndex >= 1 do
+  begin
+    for spaltenWert := 1 to AAnzahl do                   //005686FF-68
+    begin
+      zeilenBasis := spaltenWert;  // anchor 1976670 = row(r) dword[5]
+      generation := ARaster[zeilenBasis][5];                    //0056870E
+      if (generation < AGenerationen) and                     //00568710-12 jge
+         (ARaster[zeilenBasis - 1][5] = generation) and         //00568714-1A jne
+         (ARaster[zeilenBasis][3] > 0) and               //0056871C-20
+         (ARaster[zeilenBasis - 1][3] > 0) and           //00568722-29
+         (ARaster[zeilenBasis + 1][3] > 0) and           //0056872B-32
+         (ARaster[zeilenBasis][0] <= ARaster[zeilenBasis - 1][0]) and //00568734-3D jg
+         (ARaster[zeilenBasis][7] = 0) and               //0056873F-43
+         (ARaster[zeilenBasis][8] = 0) then              //00568745-49
+      begin
+        generation := ABoxBreite + AAbstand;          //0056874B-51
+        generation := generation + generation;                              //00568757
+        ARaster[zeilenBasis][0] := generation +                 //00568759-5F
+          ARaster[zeilenBasis - 1][0];
+      end;
+    end;
+    Dec(durchlaufIndex);                                          //0056876A-6D
+  end;
+end;
+
+procedure ZentriereVorfahren(var ARaster: TChartRows; AAnzahl, AModus, AGenerationen, ABoxBreite, AAbstand: Integer; var AAnzeigeMax: Integer);
+var
+  zeile, zeilenIndex, zellBasis, zellWert, generation, nummer: Integer;
+begin
+  { 00568834: two backward row walks over grid B (ARaster),
+    from row AAnzahl downto 1 (Step $198).
+    Grid B local offsets at the [zeilenIndex][5] anchor ebx:
+      [ebx] = [zeilenIndex][5], [ebx+8] = [zeilenIndex][7], [ebx+0C] = [zeilenIndex][8],
+      [ebx-14] = [zeilenIndex][0]; the second walk anchors at [zeilenIndex][7]:
+      [zellBasis-8] = [zeilenIndex][5], [zellBasis-10] = [zeilenIndex][3], [zellBasis-1A0] = [zeilenIndex-1][5],
+      [zellBasis-1A8] = [zeilenIndex-1][3], [zellBasis-1B4] = [zeilenIndex-1][0],
+      [zellBasis-1C] = [zeilenIndex][0]. Row-index terms [T*8 + 19764C4] translate
+    to flat dword index 2*T (ChartBFlat). ABoxBreite and
+    AAbstand are read as plain dword integers throughout. }
+
+  { Part 1 (00568847-905). }
+  for zeile := AAnzahl downto 1 do
+  begin
+    zeilenIndex := zeile;
+    if AModus > 2 then                            //00568851-58
+    begin
+      if ARaster[zeilenIndex][5] < AGenerationen then      //0056885E-66 jge
+      begin
+        nummer := ARaster[zeilenIndex][7];                    //00568897
+        if (nummer > 0) and (ARaster[zeilenIndex][8] > 0) then //0056889A-A2
+        begin
+          //005688A4-D5: midpoint move
+          zellBasis := Round((RasterWert(ARaster, 102 * ARaster[zeilenIndex][8]) -
+                        RasterWert(ARaster, 102 * ARaster[zeilenIndex][7])) / 2.0) +
+                 RasterWert(ARaster, 102 * nummer);
+          ARaster[zeilenIndex][0] := zellBasis;                  //005688D5
+        end;
+        zellBasis := ARaster[zeilenIndex][0];                    //005688E4
+        generation := zellBasis div (ABoxBreite + AAbstand);  //005688E8-E8 idiv
+        if generation > AAnzeigeMax then                      //005688EF-F5 jle
+          AAnzeigeMax := generation - 1;                      //005688F7-F8
+      end;
+    end;
+  end;
+
+  { Part 2 (0056889D-971). }
+  for zeile := AAnzahl downto 1 do
+  begin
+    zeilenIndex := zeile;
+    if (ARaster[zeilenIndex][7] = 0) and                   //00568923-25
+       (ARaster[zeilenIndex][8] = 0) then                  //00568927-2B
+    begin
+      zellWert := ARaster[zeilenIndex][5];                      //0056892D
+      if (zellWert < AGenerationen) and                       //00568930-36 jge
+         (zellWert = ARaster[zeilenIndex - 1][5]) and           //00568938-3E jne
+         (ARaster[zeilenIndex][3] > 0) and                 //00568940-44
+         (ARaster[zeilenIndex - 1][3] > 0) and             //00568946-4D
+         (ARaster[zeilenIndex - 1][0] >= ARaster[zeilenIndex][0]) then //0056894F-58 jl
+      begin
+        zellWert := ARaster[zeilenIndex - 1][0];                //0056894F
+        ARaster[zeilenIndex][0] := zellWert + ABoxBreite +    //0056895A-66
+          AAbstand;
+      end;
+    end;
+  end;
+end;
+
+procedure OrdneVorfahrenVersetzt(var ARaster: TChartRows; AGenerationen, AAnzahl, ABoxBreite, AAbstand: Integer);
+var
+  generation, durchlaufIndex, zellWert, zellBasis, zeilenIndex: Integer;
+begin
+  { 00568774: counter trap makes EXACTLY two row walks (durchlaufIndex = V-1-V =
+    -1; the bottom dec generation/inc durchlaufIndex pair drives generation = V-1 then V-2).
+    Conditions like kek_ord but keyed on generation: [r][5] and [r-1][5]
+    must both equal generation. Then [r][0] := [r-1][0] + sum, and [r-1][0]
+    is nudged +/- sum depending on the parity of [r][2]
+    ([zellBasis-0C] = row[r] dword[2]; and 80000001 idiom = sign-corrected
+    odd test). }
+  generation := AGenerationen;                                //0056877C
+  durchlaufIndex := -1;                                           //0056877E-83
+  while durchlaufIndex <> 0 do
+  begin
+    for zellWert := 1 to AAnzahl do                   //0056878A-1F
+    begin
+      zellBasis := zellWert;
+      zeilenIndex := ARaster[zellBasis][5];                    //0056879D
+      if (zeilenIndex < AGenerationen) and                     //0056879F-A1 jge
+         (generation = ARaster[zellBasis][5]) and             //005687A3-A5
+         (generation = ARaster[zellBasis - 1][5]) and         //005687A7-AD
+         (ARaster[zellBasis][3] > 0) and               //005687AF-B3
+         (ARaster[zellBasis - 1][3] > 0) then          //005687B5-BC
+      begin
+        ARaster[zellBasis][0] :=                       //005687BE-D0
+          ARaster[zellBasis - 1][0] +
+          ABoxBreite + AAbstand;
+        zeilenIndex := ARaster[zellBasis][2] and 80000001;     //005687D3-E2
+        if zeilenIndex = 0 then                                //005687E3-E5 jne
+          ARaster[zellBasis - 1][0] :=                 //005687E7-F9
+            ARaster[zellBasis - 1][0] +
+            ABoxBreite + AAbstand
+        else
+          ARaster[zellBasis - 1][0] :=                 //00568801-13
+            ARaster[zellBasis - 1][0] -
+            ABoxBreite - AAbstand;
+      end;
+    end;
+    Dec(generation);                                          //00568825
+    Inc(durchlaufIndex);                                          //00568826
+  end;
 end;
 
 function LayoutKinderbreite(const ADaten: array of TLayoutZeile;

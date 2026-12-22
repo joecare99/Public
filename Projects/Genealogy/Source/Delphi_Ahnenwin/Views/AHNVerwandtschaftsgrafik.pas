@@ -43,24 +43,18 @@ type
     btnRechtsGross: TButton; //34C
     lblLinienbreite: TLabel; //350
     sbtPDF: TSpeedButton; //358
-    procedure sub_0056CAD4; //0056CAD4
     procedure nr2; //0056CB30
     procedure nz1(ACanvas: TCanvas); //0056D6B4, ACanvas in EDX
     procedure nz2(ACanvas: TCanvas); //0056EB10, ACanvas in EDX
-    procedure schieb_vm; //0056862C
-    procedure schieb_vm1; //00568528
     procedure scrVertikalChange(Sender: TObject); //00572484
     procedure scrHorizontalChange(Sender: TObject); //00572490
     procedure nr1; //0056C0D4
     procedure Nach_erm; //0056A970
-    procedure kek_ord; //005686F0
     procedure Proband1Click(ARoot, AOther: Integer); //005729E4, Register code; original pushes Sender additionally
     procedure btnLinksGrossClick(Sender: TObject); //00573120
     procedure vorf_erm2(ARoot, AOther: Integer); //00572A78
     procedure sbtPDFClick(Sender: TObject); //00573450
     procedure sam2(AOther: Integer); //00572D98, AOther in EDX
-    procedure Symm; //00568834
-    procedure kek_ord_2; //00568774
     procedure Verwandtschaft1Click(Sender: TObject); //0057249C
     procedure btnRechtsGrossClick(Sender: TObject); //005730D4
     procedure Vorf_erm1(AGens, AShift: Integer); //00563CF8, AGens in EDX, AShift in ECX
@@ -140,47 +134,6 @@ begin
   Inc(x, ACanvas.TextWidth(suffix + bekenntnisTeil) + 2);
   ACanvas.Font.Style := ANameStyle;
   ACanvas.TextOut(x, AY, vornameTeil);
-end;
-
-procedure TForm13.sub_0056CAD4;
-var
-  generation, anzahlDurchlaeufe, zeile, zellWert: Integer;
-begin
-  { 0056CAD4: horizontal push variant for the 'Nachgr2' layout -
-    same conditional slot-right-shift as nr1's push passes, but on
-    the x/d0 columns: anchor eax = 11AE370 = row R + 20 (d5); thus
-    [eax] = d5(row), [eax-14] = d0(row), [eax+198] = d5(next row),
-    [eax+184] = d0(next row). One push pass over the row pairs for
-    every level anzahlDurchlaeufe = 328-1 (levels 2..328-1); nothing is written
-    in-place beyond next-row d0. Flat index convention:
-    ChartAFlat(102*zeile + 5) = d5, ChartAFlat(102*zeile) = d0. }
-  if gIntWert139 < 2 then                                        //0056CAD6-D
-    Exit;                                                          //0056CADD
-  anzahlDurchlaeufe := gIntWert139 - 2;                                      //0056CADF-E5
-  if anzahlDurchlaeufe < 0 then                                                //0056CAE8
-    Exit;
-  anzahlDurchlaeufe := anzahlDurchlaeufe + 1;                                              //0056CAEA
-  generation := 2;                                                        //0056CAEB
-  repeat
-    if gIntWert1315 > 1 then begin                                //0056CAF0-F7
-      zeile := 1;                                                      //0056CAFB
-      repeat
-        zellWert := ChartAFlat(102 * zeile + 5);                            //0056CB00-C
-        if (generation = zellWert) and                                         //0056CB02-C
-           (zellWert = ChartAFlat(102 * (zeile + 1) + 5)) then
-        begin
-          zellWert := ChartAFlat(102 * zeile);                              //0056CB0E
-          if zellWert >= ChartAFlat(102 * (zeile + 1)) then begin           //0056CB11-F
-            zellWert := zellWert + 1;                                        //0056CB19
-            SetChartAFlat(102 * (zeile + 1), zellWert);                     //0056CB1A
-          end;
-        end;
-        zeile := zeile + 1;                                                //0056CB20-26
-      until zeile > gIntWert1315 - 1;
-    end;
-    generation := generation + 1;                                                //0056CB28
-    anzahlDurchlaeufe := anzahlDurchlaeufe - 1;                                            //0056CB29-2A
-  until anzahlDurchlaeufe <= 0;
 end;
 
 procedure TForm13.nr2;
@@ -370,7 +323,7 @@ begin
                         SetChartAFlat(102 * zeile, ChartAFlat(102 * verarbeiteteZeile)) //0056D43B-6
                       else
                         SetChartAFlat(102 * verarbeiteteZeile, ChartAFlat(102 * zeile)); //0056D43B-D441
-                      sub_0056CAD4;                                 //0056D448
+                      VerschiebeUeberlappendeNachfahren(gChartRasterA, gIntWert139, gIntWert1315);                                 //0056D448
                       letzteZeile := verarbeiteteZeile;                               //0056D44D
                     end;
                   end;
@@ -409,7 +362,7 @@ begin
                     SetChartAFlat(102 * zeile, ChartAFlat(102 * verarbeiteteZeile)) //0056D503
                   else
                     SetChartAFlat(102 * verarbeiteteZeile, ChartAFlat(102 * zeile)); //0056D503-9
-                  sub_0056CAD4;                                     //0056D510
+                  VerschiebeUeberlappendeNachfahren(gChartRasterA, gIntWert139, gIntWert1315);                                     //0056D510
                   letzteZeile := verarbeiteteZeile;                                   //0056D515
                 end;
               end;
@@ -956,111 +909,6 @@ begin
   scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314; //00570139-4E
   scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //00570162-8E
   Screen.Cursor := crDefault;                                       //0057019C-A5
-end;
-
-procedure TForm13.schieb_vm1;
-var
-  maxWert, zeilenIndex, dwordWert, spaltenIndex, schiebIndex, quellIndex, basisIndex: Integer;
-begin
-  { 00568528: first scan grid B rows (while row[r].dword[2] > 0,
-    anchor [zeilenIndex*8+19764CC] = flat idx 102*zeilenIndex+2) to find maxWert = the
-    maximum of row dword[5]; then for schiebIndex = 1 .. maxWert-1 walk all rows
-    and shift row dword[1] ([zeilenIndex-8] on the 1976668 anchor = row[r][3]): }
-  gIntWert138 := 0;                                 //0056852C-2E
-  maxWert := 0;
-  zeilenIndex := 1;                                           //00568535
-  while gChartRasterB[zeilenIndex][2] > 0 do                  //00568550-5B
-  begin
-    if maxWert < gChartRasterB[zeilenIndex][5] then               //0056853C-48
-      maxWert := gChartRasterB[zeilenIndex][5];
-    Inc(zeilenIndex);
-  end;
-  quellIndex := maxWert - 1;                                     //0056855D-F
-  while quellIndex > 0 do                                    //00568560-20
-  begin
-    schiebIndex := 1;                                         //00568568
-    for dwordWert := 1 to gIntWert1315 do                  //0056856D-18
-    begin
-      if gChartRasterB[dwordWert][3] > 0 then               //00568580-83
-      begin
-        if schiebIndex = gChartRasterB[dwordWert][5] then           //00568589-8C
-        begin
-          spaltenIndex := gChartRasterB[dwordWert][6];               //0056858E
-          if spaltenIndex > 0 then                             //00568591-93
-            gChartRasterB[dwordWert][1] :=                  //00568595-9F
-              ChartBFlat(102 * spaltenIndex + 1)
-          else
-          begin
-            spaltenIndex := gChartRasterB[dwordWert][7];             //005685A4
-            if spaltenIndex > 0 then
-              gChartRasterB[dwordWert][1] :=                //005685A4-B5
-                ChartBFlat(102 * spaltenIndex + 1);
-          end;
-        end
-        else if (gChartRasterB[dwordWert][6] = 0) and       //005685BA-C4
-                (gChartRasterB[dwordWert][7] = 0) and
-                (maxWert > gChartRasterB[dwordWert][5]) and     //005685C6-C9 jle
-                (gChartRasterB[dwordWert][5] = gChartRasterB[dwordWert - 1][5]) and //005685CD-D3
-                (gChartRasterB[dwordWert][3] > 0) and       //005685D5-D8
-                (gChartRasterB[dwordWert - 1][3] > 0) and   //005685DA-E1
-                (gChartRasterB[dwordWert - 1][4] >= gChartRasterB[dwordWert][1]) then //005685E3-EC jl
-        begin
-          basisIndex := gChartRasterB[dwordWert - 1][4];           //005685E3
-          spaltenIndex := gIntWert1322 * gIntWert135 +       //005685EE-607
-                 gIntWert135 + gChartXAbstand +
-                 gIntWert1316 + basisIndex;
-          gChartRasterB[dwordWert][1] := spaltenIndex;               //0056860D-0F
-        end;
-      end;
-    end;
-    Dec(quellIndex);                                         //0056861F
-  end;
-end;
-
-procedure TForm13.schieb_vm;
-var
-  anzahlDurchlaeufe, schiebIndex, zeilenIndex, zellWert, zielIndex: Integer;
-begin
-  { 0056862C: like schieb_vm1, but the outer count is 011AE328-1 and
-    the row dword[0] ([zeilenBasis-0C]) is shifted instead of dword[1]. }
-  anzahlDurchlaeufe := gIntWert139 - 1;                           //0056862F-35
-  while anzahlDurchlaeufe > 0 do
-  begin
-    schiebIndex := 1;                                         //0056863E
-    for zeilenIndex := 1 to gIntWert1315 do                  //00568643-DB
-    begin
-      if gChartRasterB[zeilenIndex][3] > 0 then               //00568656-59
-      begin
-        if schiebIndex = gChartRasterB[zeilenIndex][5] then           //0056865B-5E
-        begin
-          zellWert := gChartRasterB[zeilenIndex][6];               //00568660
-          if zellWert > 0 then
-            gChartRasterB[zeilenIndex][0] :=                  //00568667-71
-              ChartBFlat(102 * zellWert)
-          else
-          begin
-            zellWert := gChartRasterB[zeilenIndex][7];             //00568676
-            if zellWert > 0 then
-              gChartRasterB[zeilenIndex][0] :=                //00568676-87
-                ChartBFlat(102 * zellWert);
-          end;
-        end
-        else if (gChartRasterB[zeilenIndex][6] = 0) and       //0056868C-96
-                (gChartRasterB[zeilenIndex][7] = 0) and
-                (gChartRasterB[zeilenIndex][5] < gIntWert139) and    //00568698-A1 jge
-                (gChartRasterB[zeilenIndex][5] = gChartRasterB[zeilenIndex - 1][5]) and //005686A3-A9
-                (gChartRasterB[zeilenIndex][3] > 0) and       //005686AB-AE
-                (gChartRasterB[zeilenIndex - 1][3] > 0) and   //005686B0-B7
-                (gChartRasterB[zeilenIndex - 1][0] >= gChartRasterB[zeilenIndex][0]) then //005686B9-C2 jl
-        begin
-          zielIndex := gChartRasterB[zeilenIndex - 1][0];           //005686B9
-          gChartRasterB[zeilenIndex][0] := zielIndex +              //005686C4-D2
-            gIntWert1311 + gChartXAbstand;
-        end;
-      end;
-    end;
-    Dec(anzahlDurchlaeufe);                                         //005686E2
-  end;
 end;
 
 procedure TForm13.scrVertikalChange(Sender: TObject);
@@ -1958,40 +1806,6 @@ begin
   gObjTextWert13 := pntGrafik.Canvas;                                 //0056BF15-24
 end;
 
-procedure TForm13.kek_ord;
-var
-  durchlaufIndex, spaltenWert, zeilenBasis, generation: Integer;
-begin
-  { 005686F0: for durchlaufIndex = gIntWert139-1 downto 1, walk rows on the
-    1976670 anchor = grid B row[r] dword[5] ([zeilenBasis-14] = [r][0],
-    [zeilenBasis-1AC] = [r-1][0], [zeilenBasis-8] = [r][3], [zeilenBasis-1A0] = [r-1][3],
-    [zeilenBasis+190] = [r+1][3], [zeilenBasis+8] = [r][7], [zeilenBasis+0C] = [r][8]): }
-  durchlaufIndex := gIntWert139 - 1;                            //005686F7-FA
-  while durchlaufIndex >= 1 do
-  begin
-    for spaltenWert := 1 to gIntWert1315 do                   //005686FF-68
-    begin
-      zeilenBasis := spaltenWert;  // anchor 1976670 = row(r) dword[5]
-      generation := gChartRasterB[zeilenBasis][5];                    //0056870E
-      if (generation < gIntWert139) and                     //00568710-12 jge
-         (gChartRasterB[zeilenBasis - 1][5] = generation) and         //00568714-1A jne
-         (gChartRasterB[zeilenBasis][3] > 0) and               //0056871C-20
-         (gChartRasterB[zeilenBasis - 1][3] > 0) and           //00568722-29
-         (gChartRasterB[zeilenBasis + 1][3] > 0) and           //0056872B-32
-         (gChartRasterB[zeilenBasis][0] <= gChartRasterB[zeilenBasis - 1][0]) and //00568734-3D jg
-         (gChartRasterB[zeilenBasis][7] = 0) and               //0056873F-43
-         (gChartRasterB[zeilenBasis][8] = 0) then              //00568745-49
-      begin
-        generation := gIntWert1311 + gChartXAbstand;          //0056874B-51
-        generation := generation + generation;                              //00568757
-        gChartRasterB[zeilenBasis][0] := generation +                 //00568759-5F
-          gChartRasterB[zeilenBasis - 1][0];
-      end;
-    end;
-    Dec(durchlaufIndex);                                          //0056876A-6D
-  end;
-end;
-
 procedure TForm13.Proband1Click(ARoot, AOther: Integer);
 begin
   { 005729E4. The original pushed the Sender object argument
@@ -2160,112 +1974,6 @@ begin
   end;
   gStrTextWert132 := '';                                 //00573072-77
   gStrTextWert133 := '';                                 //0057307C-7E
-end;
-
-procedure TForm13.Symm;
-var
-  zeile, zeilenIndex, zellBasis, zellWert, generation, nummer: Integer;
-begin
-  { 00568834: two backward row walks over grid B (gChartRasterB),
-    from row gIntWert1315 downto 1 (Step $198).
-    Grid B local offsets at the [zeilenIndex][5] anchor ebx:
-      [ebx] = [zeilenIndex][5], [ebx+8] = [zeilenIndex][7], [ebx+0C] = [zeilenIndex][8],
-      [ebx-14] = [zeilenIndex][0]; the second walk anchors at [zeilenIndex][7]:
-      [zellBasis-8] = [zeilenIndex][5], [zellBasis-10] = [zeilenIndex][3], [zellBasis-1A0] = [zeilenIndex-1][5],
-      [zellBasis-1A8] = [zeilenIndex-1][3], [zellBasis-1B4] = [zeilenIndex-1][0],
-      [zellBasis-1C] = [zeilenIndex][0]. Row-index terms [T*8 + 19764C4] translate
-    to flat dword index 2*T (ChartBFlat). gIntWert1311 and
-    gChartXAbstand are read as plain dword integers throughout. }
-
-  { Part 1 (00568847-905). }
-  for zeile := gIntWert1315 downto 1 do
-  begin
-    zeilenIndex := zeile;
-    if gIntWert1310 > 2 then                            //00568851-58
-    begin
-      if gChartRasterB[zeilenIndex][5] < gIntWert139 then      //0056885E-66 jge
-      begin
-        nummer := gChartRasterB[zeilenIndex][7];                    //00568897
-        if (nummer > 0) and (gChartRasterB[zeilenIndex][8] > 0) then //0056889A-A2
-        begin
-          //005688A4-D5: midpoint move
-          zellBasis := Round((ChartBFlat(102 * gChartRasterB[zeilenIndex][8]) -
-                        ChartBFlat(102 * gChartRasterB[zeilenIndex][7])) / 2.0) +
-                 ChartBFlat(102 * nummer);
-          gChartRasterB[zeilenIndex][0] := zellBasis;                  //005688D5
-        end;
-        zellBasis := gChartRasterB[zeilenIndex][0];                    //005688E4
-        generation := zellBasis div (gIntWert1311 + gChartXAbstand);  //005688E8-E8 idiv
-        if generation > gIntWert136 then                      //005688EF-F5 jle
-          gIntWert136 := generation - 1;                      //005688F7-F8
-      end;
-    end;
-  end;
-
-  { Part 2 (0056889D-971). }
-  for zeile := gIntWert1315 downto 1 do
-  begin
-    zeilenIndex := zeile;
-    if (gChartRasterB[zeilenIndex][7] = 0) and                   //00568923-25
-       (gChartRasterB[zeilenIndex][8] = 0) then                  //00568927-2B
-    begin
-      zellWert := gChartRasterB[zeilenIndex][5];                      //0056892D
-      if (zellWert < gIntWert139) and                       //00568930-36 jge
-         (zellWert = gChartRasterB[zeilenIndex - 1][5]) and           //00568938-3E jne
-         (gChartRasterB[zeilenIndex][3] > 0) and                 //00568940-44
-         (gChartRasterB[zeilenIndex - 1][3] > 0) and             //00568946-4D
-         (gChartRasterB[zeilenIndex - 1][0] >= gChartRasterB[zeilenIndex][0]) then //0056894F-58 jl
-      begin
-        zellWert := gChartRasterB[zeilenIndex - 1][0];                //0056894F
-        gChartRasterB[zeilenIndex][0] := zellWert + gIntWert1311 +    //0056895A-66
-          gChartXAbstand;
-      end;
-    end;
-  end;
-end;
-
-procedure TForm13.kek_ord_2;
-var
-  generation, durchlaufIndex, zellWert, zellBasis, zeilenIndex: Integer;
-begin
-  { 00568774: counter trap makes EXACTLY two row walks (durchlaufIndex = V-1-V =
-    -1; the bottom dec generation/inc durchlaufIndex pair drives generation = V-1 then V-2).
-    Conditions like kek_ord but keyed on generation: [r][5] and [r-1][5]
-    must both equal generation. Then [r][0] := [r-1][0] + sum, and [r-1][0]
-    is nudged +/- sum depending on the parity of [r][2]
-    ([zellBasis-0C] = row[r] dword[2]; and 80000001 idiom = sign-corrected
-    odd test). }
-  generation := gIntWert139;                                //0056877C
-  durchlaufIndex := -1;                                           //0056877E-83
-  while durchlaufIndex <> 0 do
-  begin
-    for zellWert := 1 to gIntWert1315 do                   //0056878A-1F
-    begin
-      zellBasis := zellWert;
-      zeilenIndex := gChartRasterB[zellBasis][5];                    //0056879D
-      if (zeilenIndex < gIntWert139) and                     //0056879F-A1 jge
-         (generation = gChartRasterB[zellBasis][5]) and             //005687A3-A5
-         (generation = gChartRasterB[zellBasis - 1][5]) and         //005687A7-AD
-         (gChartRasterB[zellBasis][3] > 0) and               //005687AF-B3
-         (gChartRasterB[zellBasis - 1][3] > 0) then          //005687B5-BC
-      begin
-        gChartRasterB[zellBasis][0] :=                       //005687BE-D0
-          gChartRasterB[zellBasis - 1][0] +
-          gIntWert1311 + gChartXAbstand;
-        zeilenIndex := gChartRasterB[zellBasis][2] and 80000001;     //005687D3-E2
-        if zeilenIndex = 0 then                                //005687E3-E5 jne
-          gChartRasterB[zellBasis - 1][0] :=                 //005687E7-F9
-            gChartRasterB[zellBasis - 1][0] +
-            gIntWert1311 + gChartXAbstand
-        else
-          gChartRasterB[zellBasis - 1][0] :=                 //00568801-13
-            gChartRasterB[zellBasis - 1][0] -
-            gIntWert1311 - gChartXAbstand;
-      end;
-    end;
-    Dec(generation);                                          //00568825
-    Inc(durchlaufIndex);                                          //00568826
-  end;
 end;
 
 procedure TForm13.Verwandtschaft1Click(Sender: TObject);
