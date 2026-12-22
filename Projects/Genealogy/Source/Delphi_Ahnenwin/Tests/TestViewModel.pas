@@ -5,7 +5,8 @@ interface
 uses
   TestFramework, SysUtils, AHNGlobals, AHNListenParameterVM, AHNFamiliengrafikVM, AHNVerwandtschaftsgrafikVM, AHNBrowserOsternVM,
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
-  AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag;
+  AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
+  AHNVerwandtschaftsLayout;
 
 type
   TViewModelTests = class(TTestCase)
@@ -56,6 +57,7 @@ type
     procedure TestPropagationsIndex;
     procedure TestBekenntnisFormatUndSchriftmarker;
     procedure TestNameOhneBekenntnis;
+    procedure TestNachfahrenlayoutUnabhaengigesRaster;
   end;
 
   TForm10ViewModelTests = class(TTestCase)
@@ -67,6 +69,49 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestNachfahrenlayoutUnabhaengigesRaster;
+var
+  Raster: ^TChartRows;
+  Vertikal: Boolean;
+  I: Integer;
+begin
+  New(Raster);
+  try
+    for I := 0 to 1 do
+    begin
+      FillChar(Raster^, SizeOf(Raster^), 0);
+      Raster^[1][3] := 10;
+      Raster^[1][5] := 1;
+      Raster^[2][3] := 20;
+      Raster^[2][5] := 1;
+      Raster^[2][10] := 1;
+      Raster^[2][11] := 10;
+      Raster^[3][3] := 30;
+      Raster^[3][5] := 2;
+      Raster^[3][7] := 1;
+      Raster^[3][8] := 2;
+      Vertikal := I = 0;
+      OrdneNachfahren(Raster^, 4, Vertikal);
+      if Vertikal then
+      begin
+        CheckEquals(1, Raster^[1][0]);
+        CheckEquals(2, Raster^[2][0]);
+        CheckEquals(1, Raster^[3][0]);
+        CheckEquals(2, Raster^[3][1]);
+      end
+      else
+      begin
+        CheckEquals(1, Raster^[1][1]);
+        CheckEquals(2, Raster^[2][1]);
+        CheckEquals(1, Raster^[3][1]);
+        CheckEquals(2, Raster^[3][0]);
+      end;
+    end;
+  finally
+    Dispose(Raster);
+  end;
+end;
 
 procedure TViewModelTests.TestBerufsfilter;
 var

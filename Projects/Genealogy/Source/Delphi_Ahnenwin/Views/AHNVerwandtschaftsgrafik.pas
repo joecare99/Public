@@ -98,7 +98,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -514,218 +514,6 @@ begin
   sub_00568C9C(best);
 end;
 
-type
-  TLayoutZeile = record
-    ErsterPartner, LetzterPartner, NaechsterPartner: Integer;
-    ErstesKind, LetztesKind, NaechstesKind, Gruppe: Integer;
-    Breite, Gruppenbreite, Beginn, Offset, Position: Integer;
-    Aktiv, Partnerzeile, Platzhalter: Boolean;
-  end;
-
-function LayoutKinderbreite(const ADaten: array of TLayoutZeile;
-  AGruppe: Integer): Integer;
-var
-  k: Integer;
-begin
-  Result := 0;
-  k := ADaten[AGruppe].ErstesKind;
-  while k > 0 do
-  begin
-    Inc(Result, ADaten[k].Breite);
-    k := ADaten[k].NaechstesKind;
-  end;
-end;
-
-function LayoutLetzteKindposition(const ADaten: array of TLayoutZeile;
-  AGruppe, ABeginn: Integer): Integer;
-var
-  k, position: Integer;
-begin
-  Result := ABeginn;
-  position := ABeginn;
-  k := ADaten[AGruppe].ErstesKind;
-  while k > 0 do
-  begin
-    Result := Max(Result, position + ADaten[k].Offset);
-    Inc(position, ADaten[k].Breite);
-    k := ADaten[k].NaechstesKind;
-  end;
-end;
-
-procedure LayoutPlatziereKinder(var ADaten: array of TLayoutZeile;
-  AGruppe, ABeginn: Integer);
-var
-  k, position: Integer;
-begin
-  position := ABeginn;
-  k := ADaten[AGruppe].ErstesKind;
-  while k > 0 do
-  begin
-    ADaten[k].Beginn := position;
-    Inc(position, ADaten[k].Breite);
-    k := ADaten[k].NaechstesKind;
-  end;
-end;
-
-procedure LayoutGrundgruppe(var ADaten: array of TLayoutZeile;
-  AGruppe: Integer);
-begin
-  ADaten[AGruppe].Gruppenbreite := LayoutKinderbreite(ADaten, AGruppe);
-  ADaten[AGruppe].Offset := 0;
-  if ADaten[AGruppe].Gruppenbreite > 0 then
-    ADaten[AGruppe].Offset := LayoutLetzteKindposition(ADaten, AGruppe, 0);
-  ADaten[AGruppe].Breite := Max(ADaten[AGruppe].Gruppenbreite,
-    ADaten[AGruppe].Offset + 1);
-end;
-
-procedure BerechneFamilienlayout(var ADaten: array of TLayoutZeile);
-var
-  i, partner, breite, cursor, frei, letzteKindPosition,
-    letzterKindPartner, grenze, vorher, erstesKind, zweitesKind: Integer;
-begin
-  for i := High(ADaten) downto 1 do
-    if ADaten[i].Aktiv and not ADaten[i].Partnerzeile then
-    begin
-      LayoutGrundgruppe(ADaten, i);
-      cursor := ADaten[i].Gruppenbreite;
-      breite := ADaten[i].Offset;
-      grenze := -1;
-      letzterKindPartner := 0;
-      partner := ADaten[i].ErsterPartner;
-      while partner > 0 do
-      begin
-        ADaten[partner].Gruppenbreite := LayoutKinderbreite(ADaten, partner);
-        if ADaten[partner].Gruppenbreite > 0 then
-          letzterKindPartner := partner;
-        partner := ADaten[partner].NaechsterPartner;
-      end;
-      partner := ADaten[i].ErsterPartner;
-      while partner > 0 do
-      begin
-        if (grenze >= 0) and (ADaten[partner].Gruppenbreite > 0) then
-          cursor := Max(cursor, grenze + 1);
-        ADaten[partner].Beginn := cursor;
-        letzteKindPosition := LayoutLetzteKindposition(ADaten, partner, cursor);
-        Inc(cursor, ADaten[partner].Gruppenbreite);
-        vorher := breite;
-        Inc(breite);
-        if (ADaten[partner].Gruppenbreite > 0) and
-           (partner <> letzterKindPartner) then
-          breite := Max(breite, letzteKindPosition);
-        ADaten[partner].Offset := breite;
-        if ADaten[partner].Gruppenbreite > 0 then
-          grenze := Max(grenze, Max(letzteKindPosition, (vorher + breite) div 2));
-        partner := ADaten[partner].NaechsterPartner;
-      end;
-      ADaten[i].Breite := Max(cursor, breite + 1);
-    end;
-
-  frei := 1;
-  for i := 1 to High(ADaten) do
-    if ADaten[i].Aktiv and not ADaten[i].Partnerzeile and
-       (ADaten[i].Gruppe = 0) then
-    begin
-      ADaten[i].Beginn := frei;
-      Inc(frei, ADaten[i].Breite);
-    end;
-  for i := 1 to High(ADaten) do
-    if ADaten[i].Aktiv and not ADaten[i].Partnerzeile and
-       (ADaten[i].Beginn > 0) then
-    begin
-      ADaten[i].Position := ADaten[i].Beginn + ADaten[i].Offset;
-      LayoutPlatziereKinder(ADaten, i, ADaten[i].Beginn);
-      erstesKind := ADaten[i].ErstesKind;
-      if erstesKind > 0 then
-      begin
-        zweitesKind := ADaten[erstesKind].NaechstesKind;
-        if (zweitesKind > 0) and ADaten[erstesKind].Platzhalter and
-           not ADaten[zweitesKind].Platzhalter then
-          ADaten[erstesKind].Beginn := ADaten[zweitesKind].Beginn +
-            ADaten[zweitesKind].Offset - 1
-        else if (zweitesKind > 0) and ADaten[zweitesKind].Platzhalter and
-                not ADaten[erstesKind].Platzhalter then
-          ADaten[zweitesKind].Beginn := ADaten[erstesKind].Beginn +
-            ADaten[erstesKind].Offset + 1;
-      end;
-      partner := ADaten[i].ErsterPartner;
-      while partner > 0 do
-      begin
-        LayoutPlatziereKinder(ADaten, partner,
-          ADaten[i].Beginn + ADaten[partner].Beginn);
-        ADaten[partner].Position := ADaten[i].Beginn + ADaten[partner].Offset;
-        partner := ADaten[partner].NaechsterPartner;
-      end;
-    end;
-end;
-
-procedure OrdneHorizontaleVorfahren;
-var
-  daten: array of TLayoutZeile;
-  letzteZeile, zeile, vater, mutter: Integer;
-begin
-  letzteZeile := 0;
-  while (letzteZeile < 9999) and
-    (gChartRasterA[letzteZeile + 1][2] > 0) do
-    Inc(letzteZeile);
-  if letzteZeile = 0 then Exit;
-  SetLength(daten, letzteZeile + 1);
-  daten[1].Aktiv := True;
-  for zeile := 1 to letzteZeile do
-    if daten[zeile].Aktiv and (gChartRasterA[zeile][3] > 0) then
-    begin
-      vater := zeile * 2;
-      mutter := vater + 1;
-      if vater <= letzteZeile then
-      begin
-        daten[zeile].ErstesKind := vater;
-        daten[vater].Aktiv := True;
-        daten[vater].Gruppe := zeile;
-        daten[vater].Platzhalter := gChartRasterA[vater][3] = 0;
-        if (mutter <= letzteZeile) and
-          ((gChartRasterA[vater][3] > 0) or
-           (gChartRasterA[mutter][3] > 0)) then
-        begin
-          daten[zeile].ErstesKind := mutter;
-          daten[mutter].NaechstesKind := vater;
-          daten[mutter].Aktiv := True;
-          daten[mutter].Gruppe := zeile;
-          daten[mutter].Platzhalter := gChartRasterA[mutter][3] = 0;
-        end;
-      end;
-    end;
-  BerechneFamilienlayout(daten);
-  for zeile := letzteZeile downto 1 do
-  begin
-    vater := zeile * 2;
-    mutter := vater + 1;
-    if (mutter <= letzteZeile) and daten[vater].Aktiv and daten[mutter].Aktiv and
-       (gChartRasterA[vater][3] > 0) and (gChartRasterA[mutter][3] > 0) then
-    begin
-      if (gChartRasterA[vater][7] = 0) and (gChartRasterA[vater][8] = 0) and
-         ((gChartRasterA[mutter][7] > 0) or (gChartRasterA[mutter][8] > 0)) then
-        daten[vater].Position := daten[mutter].Position + 1
-      else if (gChartRasterA[mutter][7] = 0) and (gChartRasterA[mutter][8] = 0) and
-              ((gChartRasterA[vater][7] > 0) or (gChartRasterA[vater][8] > 0)) then
-        daten[mutter].Position := daten[vater].Position - 1;
-    end;
-    if (vater <= letzteZeile) and daten[vater].Aktiv then
-      daten[zeile].Position := daten[vater].Position;
-  end;
-  for zeile := 1 to letzteZeile do
-  begin
-    if daten[zeile].Aktiv and (daten[zeile].Position > 0) then
-    begin
-      gChartRasterA[zeile][1] := daten[1].Breite + 1 - daten[zeile].Position;
-      gChartRasterA[zeile][0] := gChartRasterA[zeile][5] + 2;
-    end
-    else
-    begin
-      gChartRasterA[zeile][0] := 0;
-      gChartRasterA[zeile][1] := 0;
-    end;
-  end;
-end;
-
 procedure TextOutPersonenname(ACanvas: TCanvas; AX, AY: Integer;
   const AText: AnsiString; ANameStyle: TFontStyles);
 var
@@ -816,96 +604,6 @@ begin
     generation := generation + 1;                                                //0056CB28
     anzahlDurchlaeufe := anzahlDurchlaeufe - 1;                                            //0056CB29-2A
   until anzahlDurchlaeufe <= 0;
-end;
-
-procedure OrdneNachfahren(Vertikal: Boolean);
-var
-  daten: array of TLayoutZeile;
-  anzahl, i, vater, mutter, gruppe, partner: Integer;
-
-  function Gueltig(AZeile: Integer): Boolean;
-  begin
-    Result := (AZeile > 0) and (AZeile <= anzahl) and
-      (gChartRasterA[AZeile][3] > 0);
-  end;
-
-  procedure SetzePosition(AZeile, APosition: Integer);
-  begin
-    if Vertikal then
-    begin
-      gChartRasterA[AZeile][0] := APosition;
-      gChartRasterA[AZeile][1] := gChartRasterA[AZeile][5];
-    end
-    else
-    begin
-      gChartRasterA[AZeile][0] := gChartRasterA[AZeile][5];
-      gChartRasterA[AZeile][1] := APosition;
-    end;
-  end;
-
-begin
-  anzahl := Min(gIntWert1315 - 1, High(gChartRasterA));
-  if anzahl < 1 then Exit;
-  SetLength(daten, anzahl + 1);
-  for i := 1 to anzahl do
-  begin
-    daten[i].Aktiv := True;
-    daten[i].Partnerzeile := gChartRasterA[i][11] > 0;
-  end;
-  for i := 1 to anzahl do
-    if gChartRasterA[i][11] > 0 then
-    begin
-      partner := gChartRasterA[i][10];
-      if Gueltig(partner) and
-         (gChartRasterA[partner][5] = gChartRasterA[i][5]) then
-      begin
-        if daten[partner].ErsterPartner = 0 then
-          daten[partner].ErsterPartner := i
-        else
-          daten[daten[partner].LetzterPartner].NaechsterPartner := i;
-        daten[partner].LetzterPartner := i;
-      end;
-    end;
-
-  for i := 1 to anzahl do
-    if gChartRasterA[i][11] = 0 then
-    begin
-      vater := gChartRasterA[i][7];
-      mutter := gChartRasterA[i][8];
-      if not Gueltig(vater) or
-         (gChartRasterA[vater][5] <> gChartRasterA[i][5] - 1) then vater := 0;
-      if not Gueltig(mutter) or
-         (gChartRasterA[mutter][5] <> gChartRasterA[i][5] - 1) then mutter := 0;
-      gruppe := 0;
-      if (vater > 0) and (mutter > 0) then
-      begin
-        if (gChartRasterA[vater][11] > 0) and
-           (gChartRasterA[vater][10] = mutter) then gruppe := vater
-        else if (gChartRasterA[mutter][11] > 0) and
-                (gChartRasterA[mutter][10] = vater) then gruppe := mutter;
-      end;
-      if gruppe = 0 then
-      begin
-        if (vater > 0) and (gChartRasterA[vater][11] = 0) then gruppe := vater
-        else if (mutter > 0) and (gChartRasterA[mutter][11] = 0) then gruppe := mutter
-        else if vater > 0 then gruppe := vater
-        else if mutter > 0 then gruppe := mutter;
-      end;
-      if gruppe > 0 then
-      begin
-        daten[i].Gruppe := gruppe;
-        if daten[gruppe].ErstesKind = 0 then
-          daten[gruppe].ErstesKind := i
-        else
-          daten[daten[gruppe].LetztesKind].NaechstesKind := i;
-        daten[gruppe].LetztesKind := i;
-      end;
-    end;
-
-  BerechneFamilienlayout(daten);
-  for i := 1 to anzahl do
-    if daten[i].Position > 0 then
-      SetzePosition(i, daten[i].Position);
 end;
 
 procedure TForm13.nr2;
@@ -1147,7 +845,7 @@ begin
     until anzahl <= 0;
   end;
 
-  OrdneNachfahren(True);
+  OrdneNachfahren(gChartRasterA, gIntWert1315, True);
   gIntWert137 := 0;
   gIntWert138 := 0;
   { 0056D53A-8A: track the maximal d0 column in gIntWert137 and the
@@ -2096,7 +1794,7 @@ begin
     end;
   end;
 
-  OrdneNachfahren(False);
+  OrdneNachfahren(gChartRasterA, gIntWert1315, False);
   gIntWert137 := 0;
   gIntWert138 := 0;
   { 0056C9D0-CA22: track the maximal x/d1 column in gIntWert137 and
@@ -4094,7 +3792,7 @@ begin
     zwischenWert := gObjWert133[102 * (row - 1) + 1];     //005710B2-B5 [esi-4]
     SetChartAFlat(102 * row + 1, zwischenWert);             //005710B5-9C
   end;
-  OrdneHorizontaleVorfahren;
+  OrdneHorizontaleVorfahren(gChartRasterA);
   row := 1;                                         //005710CE [ebp-8]
   gIntWert137 := 0;                               //005710D5-D7
   while gChartRasterA[row][2] > 0 do                //005710DC-40C

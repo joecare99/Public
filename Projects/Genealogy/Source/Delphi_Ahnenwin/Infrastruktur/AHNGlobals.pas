@@ -16,7 +16,8 @@ unit AHNGlobals;
 interface
 
 uses
-  SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms;
+  SysUtils, Classes, DB, DBTables, DBCommon, Controls, Graphics, Forms,
+  AHNVerwandtschaftsLayout;
 
 type
   { The chart layout arrays of Unit13 (Phase A). Both grids hold one
@@ -28,8 +29,8 @@ type
     (row, dword index) pairs in the comments of the variables below;
     the recon keeps one variable per grid and re-expresses the inner
     offsets arithmetically, exactly as the disassembly does. }
-  TChartRow = array[0..101] of Integer; // 408 bytes = $198
-  TChartRows = array[0..9999] of TChartRow; // 10000 rows (1..10000 in the original code)
+  TChartRow = AHNVerwandtschaftsLayout.TChartRow;
+  TChartRows = AHNVerwandtschaftsLayout.TChartRows;
 
   { The person mirror built by TForm13.Vorf_erm1/Nach_erm: one record
     per person, $214 = 532 bytes, Count $13880 = 80000. Pinned fields
