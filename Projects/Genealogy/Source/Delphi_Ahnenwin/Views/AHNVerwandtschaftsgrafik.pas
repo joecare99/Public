@@ -58,7 +58,6 @@ type
     procedure Verwandtschaft1Click(Sender: TObject); //0057249C
     procedure btnRechtsGrossClick(Sender: TObject); //005730D4
     procedure Vorf_erm1(AGens, AShift: Integer); //00563CF8, AGens in EDX, AShift in ECX
-    procedure zerleg(AVal1: Integer; AVal2: Integer; ACanvas: TCanvas); //005675D8, IDR lists a function; result unused at 0056932E
     procedure FormCreate(Sender: TObject); //00570740
     procedure Vorf_erm; //00567A30
     procedure btnSymmetrieClick(Sender: TObject); //005707C0
@@ -91,7 +90,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -229,7 +228,8 @@ begin
       FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);                //0056D067
       verarbeiteteListe := verarbeiteteListe + textHilf1 + '*';                          //0056D064-8F
     end;
-    zerleg(gIntWert1311, gIntWert135, gObjTextWert13);            //0056D094-A
+    BereiteGrafiktextVor(memNotizen.Lines, gObjTextWert13, gStrWert13,
+      gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);            //0056D094-A
     for startIndex := 0 to 19 do                                            //0056D0AE-DF
       ChartAAnsi(102 * zeile + 18 + startIndex)^ := ChartSlotAnsi(startIndex)^;
     Inc(zeile);                                                       //0056D0E1
@@ -980,7 +980,8 @@ begin
     DataModule2.tblPersonen7.FindKey([ChartAFlat(102 * zeile + 3)]);       //0056C3A4-CA
     ErstelleGrafiktexte(DataModule2, ChartAFlat(102 * zeile + 11), gModus,
       gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);                             //0056C3CF-D9
-    zerleg(gIntWert1311, gIntWert135, gObjTextWert13);            //0056C3DE-F4
+    BereiteGrafiktextVor(memNotizen.Lines, gObjTextWert13, gStrWert13,
+      gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);            //0056C3DE-F4
     for startIndex := 0 to 19 do begin                                      //0056C3F9-24
       ChartAAnsi(102 * zeile + 18 + startIndex)^ := ChartSlotAnsi(startIndex)^;
     end;
@@ -2249,98 +2250,6 @@ begin
     btnSymmetrie.Visible := True;
 end;
 
-procedure TForm13.zerleg(AVal1: Integer; AVal2: Integer; ACanvas: TCanvas);
-var
-  slotIndex, textRest, maxBreite, randAbstand, i, textBreite: Integer;
-  line: AnsiString;
-begin
-  { 005675D8: word-wraps Lines of memNotizen into ChartSlotAnsi(0..24) slots,
-    breaking at ' ', ',', '-', '.' so each segment fits
-    Round(AVal1 * gNumWert132) - 5 pixel columns (measured with
-    ACanvas, where line 0 gets fsBold). A line without any of the four
-    separators that does not fit is skipped entirely (0056772A).
-    AVal2 (ecx at entry) is dead - the compiler just saves it. Slots
-    beyond the first one of an overflowing line get '#' appended when
-    they come from line 0 (005678FF). Tail updates gIntWert1321/37C.
-    EBP aliases: [ebp-8] line, [ebp-0C] i, [ebp-10] slotIndex, [ebp-14]
-    textRest, [ebp-18] randAbstand, [ebp-1C] maxBreite, [ebp+8] ACanvas. }
-  ACanvas.Font.Name := gStrWert13;               //00567602-0E
-  randAbstand := 5;                                       //00567613 [ebp-18]
-  gIntWert1321 := 0;                               //0056761A-1C
-  maxBreite := Round(AVal1 * gNumWert132);            //00567624-34 [ebp-1C]
-  slotIndex := 0;                                       //00567639 [ebp-10]
-  for i := 0 to memNotizen.Lines.Count - 1 do            //0056764F-70 [ebp-0C]
-  begin
-    line := memNotizen.Lines[i];                         //00567677-8E [ebp-8]
-    ACanvas.Font.Style := [];                       //0056768F-9D
-    if i = 0 then                                   //0056769D-A3
-      ACanvas.Font.Style := [fsBold];               //005676A8-B9
-    if ACanvas.TextWidth(line) < maxBreite - randAbstand then //005676B9-CC
-    begin
-      ChartSlotAnsi(slotIndex)^ := line;                //005676CE-DB
-      Inc(slotIndex);                                   //005676E0
-      Continue;                                     //005676E3 -> 00567977
-    end;
-    if (Pos(' ', line) = 0) and                     //005676E8-2A
-       (Pos(',', line) = 0) and
-       (Pos('-', line) = 0) and
-       (Pos('.', line) = 0) then
-      Continue;                                     //0056772A -> 00567977
-    // first split 00567730-7822 (no '#' marker on this segment)
-    textRest := 0;                                     //00567744? implicit
-    for textBreite := 1 to Length(line) - 1 do            //00567735-BA
-    begin
-      if line[textBreite] in [' ', ',', '-', '.'] then    //00567742-60
-      begin
-        if ACanvas.TextWidth(Copy(line, 1, textBreite - 1)) <  //00567762-B3
-           maxBreite - randAbstand then
-          textRest := textBreite;                            //0056778D
-      end
-      else
-        Continue;
-      if ACanvas.TextWidth(Copy(line, 1, textBreite - 1)) >=   //00567790-B6
-         maxBreite - randAbstand then
-        Break;                                      //005677B6
-    end;
-    ChartSlotAnsi(slotIndex)^ := Copy(line, 1, textRest);  //005677BC-D2
-    if Trim(ChartSlotAnsi(slotIndex)^) <> '' then       //005677D7-F2
-      Inc(slotIndex);
-    line := Trim(Copy(line, textRest + 1, Length(line)));   //005677F5-89
-    while Trim(line) <> '' do                       //00567962-71 -> 00567827
-    begin
-      if ACanvas.TextWidth(line) < maxBreite - randAbstand then    //00567827-3A
-        textRest := Length(line) + 1                   //0056783C-45
-      else
-      begin
-        for textBreite := 1 to Length(Trim(line)) - 1 do  //0056784D-68
-        begin
-          if line[textBreite] in [' ', ',', '-', '.'] then  //0056786A-88
-          begin
-            if ACanvas.TextWidth(Copy(line, 1, textBreite - 1)) <  //0056788A-B8
-               maxBreite - randAbstand then
-              textRest := textBreite;                          //005678B5
-          end
-          else
-            Continue;
-          if ACanvas.TextWidth(Copy(line, 1, textBreite - 1)) >= //005678B8-DE
-             maxBreite - randAbstand then
-            Break;                                    //005678DE
-        end;
-      end;
-      ChartSlotAnsi(slotIndex)^ := Copy(line, 1, textRest);  //005678E4-FA
-      if i = 0 then                                   //005678FF-19
-        ChartSlotAnsi(slotIndex)^ :=
-          ChartSlotAnsi(slotIndex)^ + '#';                //0056790F-14
-      if Trim(ChartSlotAnsi(slotIndex)^) <> '' then       //0056791C-37
-        Inc(slotIndex);
-      line := Trim(Copy(line, textRest + 1, Length(line)));   //00567937-57
-    end;                                              //00567962-77
-  end;
-  gIntWert1321 := slotIndex;                           //00567983-86
-  if gIntWert1321 > gIntWert1322 then             //0056798B-9D
-    gIntWert1322 := gIntWert1321;
-end;
-
 procedure TForm13.FormCreate(Sender: TObject);
 begin
   //00570740: Anfangsmasse und Zeichenstift vorbereiten.
@@ -2824,8 +2733,8 @@ begin
     DataModule2.tblPersonen7.FindKey([textX]);           //00570FC3-D5
     ErstelleGrafiktexte(DataModule2, gChartRasterA[row - 1][3], gModus,
       gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);              //00570FDA-E4
-    zerleg(gIntWert1311, gIntWert135,            //00570FE9-FFE
-      gObjTextWert13);
+    BereiteGrafiktextVor(memNotizen.Lines, gObjTextWert13, gStrWert13,
+      gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);
     ChartAAnsi(102 * row + 18)^ :=                  //00571003-10
       ChartSlotAnsi(0)^;
     for i := 0 to 18 do                             //00571015-4D edi=13
@@ -3428,8 +3337,8 @@ begin
     DataModule2.tblPersonen7.FindKey([textX]);           //005692F3-305
     ErstelleGrafiktexte(DataModule2, gChartRasterA[row - 1][3], gModus,
       gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, memNotizen.Lines);              //0056930A-14
-    zerleg(gIntWert1311, gIntWert135,            //00569319-2E
-      gObjTextWert13);
+    BereiteGrafiktextVor(memNotizen.Lines, gObjTextWert13, gStrWert13,
+      gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);
     ChartAAnsi(102 * row + 18)^ :=                  //00569333-40
       ChartSlotAnsi(0)^;
     for i := 0 to 12 do                             //00569345-7D

@@ -20,6 +20,10 @@ Grafik-Personentexte werden aus Records in
 `Models\AHNVerwandtschaftsTextModell.pas` aufbereitet. Die BDE-Abbildung
 steht in `Daten\AHNVerwandtschaftsTextDaten.pas`, die Verbindung beider
 Schritte in `Dienste\AHNVerwandtschaftsTextDienst.pas`.
+Der Zeilenumbruch ist als Modellfunktion mit injizierter Textmessung
+ausgefuehrt; ein Canvas-Adapter misst fuer die jeweilige Ausgabe. Zu
+schmale Breiten laufen nicht mehr endlos, und nur vorhandene Textslots
+werden beschrieben.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden

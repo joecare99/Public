@@ -7,7 +7,7 @@ uses
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
-  AHNVerwandtschaftsTextModell;
+  AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch;
 
 type
   TViewModelTests = class(TTestCase)
@@ -51,6 +51,8 @@ type
   end;
 
   TForm13ViewModelTests = class(TTestCase)
+  private
+    function MesseGrafiktext(const AText: AnsiString; AFett: Boolean): Integer;
   published
     procedure TestPowerIndex;
     procedure TestFlatIndex;
@@ -62,6 +64,7 @@ type
     procedure TestVorfahrenNormalisierungUnabhaengigesRaster;
     procedure TestRasterVerschieben;
     procedure TestGrafikPersonentexte;
+    procedure TestGrafikTextumbruch;
     procedure TestGrafikFormatierung;
   end;
 
@@ -74,6 +77,37 @@ type
   end;
 
 implementation
+
+function TForm13ViewModelTests.MesseGrafiktext(const AText: AnsiString;
+  AFett: Boolean): Integer;
+begin
+  Result := Length(AText) * 5;
+end;
+
+procedure TForm13ViewModelTests.TestGrafikTextumbruch;
+var
+  Eingang, Ausgabe: TStringList;
+begin
+  Eingang := TStringList.Create;
+  Ausgabe := TStringList.Create;
+  try
+    Eingang.Add('Anna Maria');
+    Eingang.Add('Ort');
+    Eingang.Add('UntrennbaresWort');
+    ZerlegeGrafikzeilen(Eingang, Ausgabe, 31, MesseGrafiktext);
+    CheckEquals(3, Ausgabe.Count);
+    CheckEquals('Anna ', Ausgabe[0]);
+    CheckEquals('Maria#', Ausgabe[1]);
+    CheckEquals('Ort', Ausgabe[2]);
+    Eingang.Clear;
+    Eingang.Add('abcdefgh ij');
+    ZerlegeGrafikzeilen(Eingang, Ausgabe, 6, MesseGrafiktext);
+    Check(Ausgabe.Count > 1, 'Auch bei sehr kleinen Breiten wird beendet');
+  finally
+    Ausgabe.Free;
+    Eingang.Free;
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestGrafikPersonentexte;
 var
