@@ -209,6 +209,7 @@ type
     ID: string;
     function Wochentag(ADatum: TAHNPersonenDatum): string;
     procedure Alter(Sender: TObject);
+    procedure LebensstatusAktualisieren;
     procedure UebernehmeID(const AID: string);
   end;
 
@@ -251,6 +252,11 @@ end;
 procedure TDatumAktionenProbe.Alter(Sender: TObject);
 begin
   Ablauf := Ablauf + 'A';
+end;
+
+procedure TDatumAktionenProbe.LebensstatusAktualisieren;
+begin
+  Ablauf := Ablauf + 'L';
 end;
 
 procedure TDatumAktionenProbe.UebernehmeID(const AID: string);
@@ -842,11 +848,22 @@ end;
 procedure TPersonenTabsHostTests.TestLebensstatusExitGehoertDemBearbeitenFrame;
 var
   Ereignis: TNotifyEvent;
+  Probe: TDatumAktionenProbe;
 begin
   Ereignis := Form1.BearbeitenFrame.dbcLebt.OnExit;
   Check(Assigned(Ereignis));
   Check(TMethod(Ereignis).Data = Form1.BearbeitenFrame,
     'Lebensstatus-Exit muss dem BearbeitenFrame gehoeren');
+  Probe := TDatumAktionenProbe.Create;
+  try
+    Form1.BearbeitenFrame.SetzeLebensstatusAktualisieren(Probe.LebensstatusAktualisieren);
+    Ereignis(Form1.BearbeitenFrame.dbcLebt);
+    CheckEquals('L', Probe.Ablauf);
+  finally
+    Form1.BearbeitenFrame.SetzeLebensstatusAktualisieren(
+      DataModule2.AktualisierePersonenLebensstatus);
+    Probe.Free;
+  end;
 end;
 
 procedure TPersonenTabsHostTests.TestAdoptionPanelExitGehoertDemBearbeitenFrame;

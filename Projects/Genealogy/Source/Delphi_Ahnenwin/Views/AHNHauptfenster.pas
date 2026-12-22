@@ -2869,7 +2869,7 @@ begin
   BearbeitenFrame.SetzeDatumAktionen(FDatumsAnzeige.PersonenWochentag,
     FDatumsAnzeige.PersonenalterFeldVerlassen, DataModule2.UebernehmePersonenID);
   BearbeitenFrame.SetzeLebensstatusAktualisieren(
-    DataModule2.PersonenLebensstatusFeldVerlassen);
+    DataModule2.AktualisierePersonenLebensstatus);
   BearbeitenFrame.updWert1.OnClick := UpDown1Click;
   BearbeitenFrame.SetzeNummerAenderung(DBEdit69Change);
   BearbeitenFrame.SetzeAdoptionsauswahlAbbrechen(AdoptionsauswahlAbbrechen);

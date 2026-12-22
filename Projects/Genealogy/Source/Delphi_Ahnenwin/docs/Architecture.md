@@ -32,6 +32,8 @@ angeforderten Felder; die Frames erhalten das ViewModel als Anzeige-Abfrage.
 Auch die Altersberechnung liegt dort: Das Datenmodul beginnt weiterhin den
 Editier- und Ladevorgang, liest dann die Datumswerte und speichert das vom
 ViewModel berechnete Ergebnis mit dem bisherigen Post-/Finally-Ablauf.
+Das Lebensstatus-Exit bleibt im Bearbeiten-Frame und beauftragt dort eine
+senderfreie Datenaktualisierung; das Refresh selbst bleibt unveraendert.
 
 Die Lebensdatenzeilen des Spitz-/Basisahnen-Scans entstehen im
 `AHNSpitzbasisDruckVM`. Der Datenzugriff bleibt feldweise und die zwei

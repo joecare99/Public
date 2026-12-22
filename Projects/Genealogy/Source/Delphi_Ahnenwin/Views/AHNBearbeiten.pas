@@ -18,6 +18,7 @@ type
     procedure(AHatName, AHatVornamen: Boolean) of object;
   TPersonenlistenMausaktion = TMouseEvent;
   TPersonenSprungOeffnen = procedure(ANummer: Integer) of object;
+  TLebensstatusAktualisieren = procedure of object;
 
   TBearbeitenFrame = class(TFrame)
   published
@@ -111,7 +112,7 @@ type
     FHofnameRegistrieren: THofnameRegistrieren;
     FEintragVornamenVerlassen: TPersonenEintragVornamenVerlassen;
     FEintragMenueAktualisieren: TPersonenEintragMenueAktualisieren;
-    FLebensstatusAktualisieren: TNotifyEvent;
+    FLebensstatusAktualisieren: TLebensstatusAktualisieren;
     FAdoptionPanelVerlassen: TNotifyEvent;
     FNameOderOrtVerlassen: TNotifyEvent;
     FAdoptionsartVerlassen: TNotifyEvent;
@@ -188,7 +189,7 @@ type
       AAlter: TNotifyEvent; AID: TPersonenIDUebernahme);
     procedure SetzeBerufRegistrieren(ARegistrieren: TBerufRegistrieren);
     procedure SetzeHofnameRegistrieren(ARegistrieren: THofnameRegistrieren);
-    procedure SetzeLebensstatusAktualisieren(AAktualisieren: TNotifyEvent);
+    procedure SetzeLebensstatusAktualisieren(AAktualisieren: TLebensstatusAktualisieren);
     procedure SetzeAdoptionPanelVerlassen(AVerlassen: TNotifyEvent);
     procedure SetzeAdoptionsartVerlassen(AVerlassen: TNotifyEvent);
     procedure SetzeAdoptionsartGeaendert(AGeaendert: TNotifyEvent);
@@ -704,7 +705,7 @@ begin
 end;
 
 procedure TBearbeitenFrame.SetzeLebensstatusAktualisieren(
-  AAktualisieren: TNotifyEvent);
+  AAktualisieren: TLebensstatusAktualisieren);
 begin
   FLebensstatusAktualisieren := AAktualisieren;
 end;
@@ -713,7 +714,7 @@ procedure TBearbeitenFrame.LebensstatusVerlassen(Sender: TObject);
 begin
   if not Assigned(FLebensstatusAktualisieren) then
     raise EInvalidOperation.Create('Lebensstatusaktion nicht initialisiert');
-  FLebensstatusAktualisieren(Sender);
+  FLebensstatusAktualisieren;
 end;
 
 procedure TBearbeitenFrame.SetzeAdoptionPanelVerlassen(

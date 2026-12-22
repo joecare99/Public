@@ -1036,7 +1036,7 @@ type
     function BerichtZeilenAnzahl: Integer;
     procedure OeffneBerichtsdaten;
     procedure SpeicherePersonenalter(ABerechnen: TPersonenalterBerechnen);
-    procedure PersonenLebensstatusFeldVerlassen(Sender: TObject);
+    procedure AktualisierePersonenLebensstatus;
     procedure SpeichereEheVerbindungsart(const AWert: string);
     procedure UebernehmePersonenID(const AID: string);
     procedure RegistriereBeruf(const ABeruf: string);
@@ -1279,7 +1279,7 @@ begin
   tblPersonenIndm.AsString := AID;
 end;
 
-procedure TDataModule2.PersonenLebensstatusFeldVerlassen(Sender: TObject);
+procedure TDataModule2.AktualisierePersonenLebensstatus;
 begin
   tblPersonen.Refresh;
 end;
