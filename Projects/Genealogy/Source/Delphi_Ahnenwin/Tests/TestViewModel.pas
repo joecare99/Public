@@ -7,9 +7,22 @@ uses
   AHNWinModel, AHNErgebnislisteVM, AHNFamilienMenueVM, AHNListenfilter,
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
-  AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien;
+  AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien,
+  AHNVerwandtschaftsPruefung;
 
 type
+  TTestVerwandtschaftsQuelle = class(TVerwandtschaftsQuelle)
+  public
+    procedure Oeffne; override;
+    function SuchePerson(ANummer: Integer;
+      out APerson: TVerwandtschaftPerson): Boolean; override;
+    function SucheVerbindungen(ANummer: Integer): Boolean; override;
+    function VerbindungVerfuegbar: Boolean; override;
+    function VerbindungsPerson: Integer; override;
+    function VerbindungsPartner: Integer; override;
+    procedure NaechsteVerbindung; override;
+  end;
+
   TViewModelTests = class(TTestCase)
   private
     FVM: TForm19ViewModel;
@@ -68,6 +81,7 @@ type
     procedure TestGrafikPersonentexte;
     procedure TestGrafikTextumbruch;
     procedure TestNachfahrenLinien;
+    procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
 
@@ -80,6 +94,60 @@ type
   end;
 
 implementation
+
+procedure TTestVerwandtschaftsQuelle.Oeffne;
+begin
+end;
+
+function TTestVerwandtschaftsQuelle.SuchePerson(ANummer: Integer;
+  out APerson: TVerwandtschaftPerson): Boolean;
+begin
+  Result := (ANummer >= 1) and (ANummer <= 4);
+  APerson.Nummer := ANummer;
+  APerson.Vater := 0;
+  APerson.Mutter := 0;
+  if ANummer = 1 then APerson.Vater := 3;
+  if ANummer = 2 then APerson.Mutter := 3;
+end;
+
+function TTestVerwandtschaftsQuelle.SucheVerbindungen(ANummer: Integer): Boolean;
+begin
+  Result := False;
+end;
+
+function TTestVerwandtschaftsQuelle.VerbindungVerfuegbar: Boolean;
+begin
+  Result := False;
+end;
+
+function TTestVerwandtschaftsQuelle.VerbindungsPerson: Integer;
+begin
+  Result := 0;
+end;
+
+function TTestVerwandtschaftsQuelle.VerbindungsPartner: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTestVerwandtschaftsQuelle.NaechsteVerbindung;
+begin
+end;
+
+procedure TForm13ViewModelTests.TestVerwandtschaftsPruefung;
+var
+  Quelle: TTestVerwandtschaftsQuelle;
+begin
+  Quelle := TTestVerwandtschaftsQuelle.Create;
+  try
+    Check(HabenGemeinsameVorfahren(Quelle, 1, 2));
+    Check(HabenGemeinsameVorfahren(Quelle, 1, 3));
+    Check(not HabenGemeinsameVorfahren(Quelle, 1, 4));
+    Check(not HabenGemeinsameVorfahren(Quelle, 1, 99));
+  finally
+    Quelle.Free;
+  end;
+end;
 
 procedure TForm13ViewModelTests.MerkeGrafiklinie(X1, Y1, X2, Y2: Integer);
 begin

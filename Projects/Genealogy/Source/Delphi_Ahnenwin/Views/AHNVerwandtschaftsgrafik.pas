@@ -52,9 +52,7 @@ type
     procedure Nach_erm; //0056A970
     procedure Proband1Click(ARoot, AOther: Integer); //005729E4, Register code; original pushes Sender additionally
     procedure btnLinksGrossClick(Sender: TObject); //00573120
-    procedure vorf_erm2(ARoot, AOther: Integer); //00572A78
     procedure sbtPDFClick(Sender: TObject); //00573450
-    procedure sam2(AOther: Integer); //00572D98, AOther in EDX
     procedure Verwandtschaft1Click(Sender: TObject); //0057249C
     procedure btnRechtsGrossClick(Sender: TObject); //005730D4
     procedure Vorf_erm1(AGens, AShift: Integer); //00563CF8, AGens in EDX, AShift in ECX
@@ -90,7 +88,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -1657,7 +1655,10 @@ begin
   Form1.pagWert1.ActivePage := Form1.tabBearbeiten;   //005729F0
   Form1.aus1.Click;                                   //005729F7-1E
   if DataModule2.tblPersonen.RecordCount >= 2 then         //00572A21-36
-    vorf_erm2(ARoot, AOther)                          //00572A44-4A
+  begin
+    if SindBlutsverwandt(DataModule2, ARoot, AOther) then
+      gIntWert1326 := 1;
+  end
   else
     ShowMessage('Keine Daten verf' + #252 + 'gbar.'); //00572A38-42
 end;
@@ -1672,152 +1673,9 @@ begin
   end;
 end;
 
-procedure TForm13.vorf_erm2(ARoot, AOther: Integer);
-var
-  chunk, numStr: AnsiString;
-  n, i: Integer;
-begin
-  { 00572A78. Collects the ancestors of ARoot in gStrTextWert132 as
-    a sequence of 6-digit numbers, each followed by a '*' (7 chars per
-    block). Marriage partners (Epnum chunks) are appended as well.
-    Afterwards sam2 walks the ancestors of AOther and compares them
-    against this list, setting gIntWert1326 := 1 on the first match. }
-  gStrTextWert132 := '';                                 //00572AAB
-  DataModule2.tblPersonen7.Open;                            //00572AB5-BD
-  DataModule2.tblPersonen7.IndexName := '';                 //00572AC2-CC
-  DataModule2.tblEhen4.Open;                            //00572AD1-D9
-  DataModule2.tblEhen4.IndexName := 'num';              //00572ADE-E6
-  if DataModule2.tblPersonen7.FindKey([ARoot]) then         //00572AFA-B07
-  begin
-    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, numStr); //00572B0C-20
-    gStrTextWert132 := numStr + '*';                     //00572B25-32
-  end;
-  i := 1;                                              //00572B37
-  while Length(gStrTextWert132) >= 7 * i do              //00572B3C-4F
-  begin
-    chunk := Copy(gStrTextWert132, 7 * i - 6, 6);        //00572B55-B2
-    if Trim(chunk) = '000000' then                     //00572B73-8B
-    begin
-      sam2(AOther);                                    //00572D3B-41
-      Exit;                                            //00572D46
-    end;
-    n := StrToInt(chunk);                              //00572B91-FA
-    if n > 0 then                                      //00572BBB-BF1
-    begin
-      if DataModule2.tblPersonen7.FindKey([n]) then         //00572BC1-D5
-      begin
-        if DataModule2.tblPersonen7Vater.AsInteger > 0 then //00572BE2-EC
-        begin
-          FormatiereGrafikNummer(DataModule2.tblPersonen7Vater.AsInteger, numStr); //00572BF3-C0C
-          gStrTextWert132 := gStrTextWert132 + numStr + '*'; //00572C0E-24
-        end;
-        if DataModule2.tblPersonen7Mutter.AsInteger > 0 then //00572C25-2F
-        begin
-          FormatiereGrafikNummer(DataModule2.tblPersonen7Mutter.AsInteger, numStr); //00572C36-4B
-          gStrTextWert132 := gStrTextWert132 + numStr + '*'; //00572C4C-67
-        end;
-      end;
-      if n <> ARoot then                               //00572C68-6B
-      begin
-        if DataModule2.tblEhen4.FindKey([n]) then       //00572C71-85
-        begin
-          { 00572C92/D1F: head tests Table18Nummer = ARoot; Eof is
-            checked only after Next, in the body tail. }
-          while (not DataModule2.tblEhen4.Eof) and      //00572D0E-1D
-                (DataModule2.tblEhen4Nummer.AsInteger = ARoot) do //00572D1F-2F
-          begin
-            if DataModule2.tblEhen4Epnum.AsInteger > 0 then  //00572C97-A1
-            begin
-              FormatiereGrafikNummer(DataModule2.tblEhen4Epnum.AsInteger, numStr); //00572CA8-CBA
-              if Pos(numStr, gStrTextWert132) = 0 then    //00572CC0-CD
-                gStrTextWert132 := gStrTextWert132 + numStr + '*'; //00572CCF-00
-            end;
-            DataModule2.tblEhen4.Next;                  //00572D01-09
-          end;
-        end;
-      end;
-    end;
-    Inc(i);                                            //00572D35-36
-  end;
-  sam2(AOther);                                        //00572D3B-41
-end;
-
 procedure TForm13.sbtPDFClick(Sender: TObject);
 begin
   ZeigeGrafikvorschau;
-end;
-
-procedure TForm13.sam2(AOther: Integer);
-var
-  blockText, nummernText, textHilf: AnsiString;
-  n, i: Integer;
-begin
-  { 00572D98. Walks the ancestors of AOther (6-digit number blocks
-    separated by '*'), building the list in gStrTextWert133 and comparing
-    against the ancestor list in gStrTextWert132 (Vorfahren of ARoot, set
-    up by vorf_erm2). A match sets gIntWert1326 := 1 and aborts with
-    both lists left intact; exhaustion clears both lists. }
-  gStrTextWert133 := '';                                 //00572DB2-C2
-  DataModule2.tblPersonen7.Open;                            //00572DC7-D4
-  DataModule2.tblPersonen7.IndexName := '';                 //00572DD9-E8
-  DataModule2.tblEhen4.Open;                            //00572DED-FA
-  DataModule2.tblEhen4.IndexName := 'num';              //00572DFF-11
-  if DataModule2.tblPersonen7.FindKey([AOther]) then        //00572E16-2F
-  begin
-    FormatiereGrafikNummer(DataModule2.tblPersonen7Nummer.AsInteger, nummernText); //00572E38-4D
-    textHilf := nummernText + '*';                              //00572E4A-5A
-    if Pos(textHilf, gStrTextWert132) > 0 then               //00572E5F-6D
-    begin
-      gIntWert1326 := 1;                              //00572E71-76
-      Exit;                                            //00572E7C
-    end;
-    gStrTextWert133 := nummernText + '*';                     //00572E81-A5
-  end;
-  i := 1;                                              //00572EAA-AF
-  while Length(gStrTextWert133) >= 7 * i do              //00572EAF-BF
-  begin
-    blockText := Copy(gStrTextWert133, 7 * i - 6, 6);        //00572EC5-DB
-    if Trim(blockText) = '000000' then                     //00572EE0-EF8
-    begin
-      gStrTextWert132 := '';                             //00573072-77
-      gStrTextWert133 := '';                             //0057307C-7E
-      Exit;                                            //00573083 (finally part)
-    end;
-    n := StrToInt(blockText);                              //00572EFE-FA
-    if n > 0 then                                      //00572F23-25
-    begin
-      if DataModule2.tblPersonen7.FindKey([n]) then         //00572F2B-44
-      begin
-        if DataModule2.tblPersonen7Vater.AsInteger > 0 then //00572F51-63
-        begin
-          FormatiereGrafikNummer(DataModule2.tblPersonen7Vater.AsInteger, nummernText); //00572F67-7C
-          textHilf := nummernText + '*';                        //00572F81-89
-          if Pos(textHilf, gStrTextWert132) > 0 then         //00572F8E-9C
-          begin
-            gIntWert1326 := 1;                        //00572FA0-A5
-            Exit;                                      //00572FAB
-          end;
-          FormatiereGrafikNummer(DataModule2.tblPersonen7Vater.AsInteger, nummernText); //00572FB2-C7
-          gStrTextWert133 := gStrTextWert133 + nummernText + '*'; //00572FCC-00
-        end;
-        if DataModule2.tblPersonen7Mutter.AsInteger > 0 then //00572FE0-FF2
-        begin
-          FormatiereGrafikNummer(DataModule2.tblPersonen7Mutter.AsInteger, nummernText); //00572FF6-00573008
-          textHilf := nummernText + '*';                        //00573010-18
-          if Pos(textHilf, gStrTextWert132) > 0 then         //0057301D-2B
-          begin
-            gIntWert1326 := 1;                        //0057302F-34
-            Exit;                                      //0057303A
-          end;
-          FormatiereGrafikNummer(DataModule2.tblPersonen7Mutter.AsInteger, nummernText); //0057303E-53
-          gStrTextWert133 := gStrTextWert133 + nummernText + '*'; //00573058-67
-        end;
-      end;
-    end;
-    Inc(i);                                            //0057306C-6D
-  end;
-  gStrTextWert132 := '';                                 //00573072-77
-  gStrTextWert133 := '';                                 //0057307C-7E
 end;
 
 procedure TForm13.Verwandtschaft1Click(Sender: TObject);
@@ -1828,8 +1686,7 @@ begin
   { 0057249C. Compares the ancestors of the current person (Table1)
     and the person whose number is in gIntWert14 (asked for by the
     caller / input dialog), showing both captions and the result
-    message. The final verdict comes from vorf_erm2/sam2 via
-    gIntWert1326. }
+    message. The final verdict is stored in gIntWert1326. }
   Form1.pagWert1.ActivePage := Form1.tabBearbeiten;   //005724C8-E2
   Form1.aus1.Click;                                    //005724E7-F6
   curNum := DataModule2.tblPersonenNummer.AsInteger;        //005724F9-08

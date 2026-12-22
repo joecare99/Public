@@ -27,6 +27,9 @@ werden beschrieben.
 Die Nachfahren-Verbindungslinien berechnet
 `Models\AHNVerwandtschaftsLinien.pas` ohne Zeichenflaeche; ein Canvas-Adapter
 in `Dienste` setzt die Linien auf der jeweiligen Ausgabe um.
+Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und
+Verbindungsquelle; die BDE-Implementierung liegt in `Daten`, ihre
+Zusammensetzung im `AHNVerwandtschaftsPruefDienst`.
 
 Beim Verlassen des Ehe-Tabs wird das Dataset der Frame-DataSource gespeichert;
 Post-Fehler werden nicht unterdrueckt. Bei regulaerer BDE-Bindung werden

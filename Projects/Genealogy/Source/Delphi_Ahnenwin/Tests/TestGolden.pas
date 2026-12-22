@@ -71,7 +71,7 @@ uses
   Windows, Messages, SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, StdCtrls, Buttons, ExtCtrls, Graphics, DB, DBTables, DBCtrls, GoldenKontext,
   AHNHauptfenster, AHNBilderGalerie, AHNDruckvorschau, AHNDatenmodul,
   AHNListenParameter, AHNGedcomSchreiben, AHNGlobals,
-  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNNamensliste,
+  AHNGrafikoptionen, AHNFamiliengrafik, AHNVerwandtschaftsgrafik, AHNVerwandtschaftsTextDienst, AHNVerwandtschaftsPruefDienst, AHNNamensliste,
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
@@ -8176,6 +8176,10 @@ begin
     DataModule2.tblEhen4Nummer.AsInteger := Basis + 4;
     DataModule2.tblEhen4Epnum.AsInteger := Basis + 8;
     DataModule2.tblEhen4.Post;
+    Check(SindBlutsverwandt(DataModule2, Basis + 4, Basis + 5),
+      'Halbgeschwister haben einen gemeinsamen Vorfahren');
+    Check(not SindBlutsverwandt(DataModule2, Basis + 4, Basis + 8),
+      'Personen ohne gemeinsamen Vorfahren');
     Check(DataModule2.tblPersonen7.FindKey([Basis + 1]),
       'Grafiktext: Ausgangsperson gefunden');
     grafikTexte := TStringList.Create;
