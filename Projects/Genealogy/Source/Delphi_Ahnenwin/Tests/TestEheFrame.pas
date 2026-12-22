@@ -41,8 +41,9 @@ type
   TEheVerbindungProbe = class
     Anzahl: Integer;
     Wert: string;
+    Feld: TField;
     NachErstemAuftrag: TDataSet;
-    procedure Speichern(const AWert: string);
+    procedure Speichern(AFeld: TField; const AWert: string);
   end;
 
   TEheortProbe = class
@@ -68,10 +69,11 @@ type
     procedure EheFeldVerlassen(AAktion: TEheAktion);
   end;
 
-procedure TEheVerbindungProbe.Speichern(const AWert: string);
+procedure TEheVerbindungProbe.Speichern(AFeld: TField; const AWert: string);
 begin
   Inc(Anzahl);
   Wert := AWert;
+  Feld := AFeld;
   if (Anzahl = 1) and Assigned(NachErstemAuftrag) then
   begin
     NachErstemAuftrag.Edit;
@@ -199,6 +201,8 @@ begin
     FFrame.VerbindExit(FFrame.dbcVerbind);
     CheckEquals(1, Probe.Anzahl);
     CheckEquals('Eheschliessung', Probe.Wert);
+    Check(Probe.Feld = Daten.FieldByName('Verbind'),
+      'Speicherauftrag verwendet das Feld der Control-Datenquelle');
     CheckEquals('Eheschl', Daten.FieldByName('Verbind').AsString,
       'Der Frame schreibt nicht selbst in das Dataset');
     Daten.Edit;

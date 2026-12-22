@@ -3,7 +3,9 @@
 ## Schrittweise Trennung von Oberfläche, Modell und Datenbank
 
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
-das Datenmodul fuehrt nur den uebergebenen Speicherauftrag aus. Die vier
+das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
+und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende
+Eheort-Feldnamen werden angenommen. Die vier
 historischen Verbindungswerte stehen gemeinsam im Vertrag `AHNEheDaten`,
 da sie auch persistent und beim Import verwendet werden. Die beiden
 Teilstringregeln bleiben gross-/kleinschreibungsabhaengig und werden weiterhin

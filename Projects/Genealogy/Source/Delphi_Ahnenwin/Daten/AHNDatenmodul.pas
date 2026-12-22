@@ -1048,7 +1048,7 @@ type
     procedure OeffneBerichtsdaten;
     procedure SpeicherePersonenalter(ABerechnen: TPersonenalterBerechnen);
     procedure AktualisierePersonenLebensstatus;
-    procedure SpeichereEheVerbindungsart(const AWert: string);
+    procedure SpeichereEheVerbindungsart(AFeld: TField; const AWert: string);
     procedure UebernehmePersonenID(const AID: string);
     procedure RegistriereBeruf(const ABeruf: string);
     procedure RegistriereHofname(const AHofname: string);
@@ -1285,11 +1285,13 @@ uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
 
 {$R ..\Forms\Datenmodul.DFM}
 
-procedure TDataModule2.SpeichereEheVerbindungsart(const AWert: string);
+procedure TDataModule2.SpeichereEheVerbindungsart(AFeld: TField;
+  const AWert: string);
 begin
-  tblEhen.Edit;
-  tblEhenVerbind.AsString := AWert;
-  tblEhen.Post;
+  if (AFeld = nil) or (AFeld.DataSet = nil) then Exit;
+  AFeld.DataSet.Edit;
+  AFeld.AsString := AWert;
+  AFeld.DataSet.Post;
 end;
 
 destructor TDataModule2.Destroy;
@@ -7019,11 +7021,14 @@ end;
 procedure TDataModule2.SpeichereEheort(AFeld: TField; const AOrt: string;
   AUnveraendert: Boolean);
 begin
-  if (AFeld = nil) or (AFeld.DataSet <> tblEhen) then Exit;
+  if (AFeld = nil) or (AFeld.DataSet = nil) then Exit;
+  if not (SameText(AFeld.FieldName, DSFeldHeiratsort) or
+    SameText(AFeld.FieldName, DSFeldStandesamtort) or
+    SameText(AFeld.FieldName, DSFeldScheidungsort)) then Exit;
   if (AFeld.AsString = AOrt) and AUnveraendert then Exit;
-  tblEhen.Edit;
+  AFeld.DataSet.Edit;
   AFeld.AsString := AOrt;
-  tblEhen.Post;
+  AFeld.DataSet.Post;
   RegistriereOrt(AOrt);
 end;
 

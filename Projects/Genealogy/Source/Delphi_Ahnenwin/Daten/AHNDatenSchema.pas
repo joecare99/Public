@@ -39,6 +39,9 @@ const
   DSFeldGeschlecht = 'Geschlecht';
   DSFeldEhepartner = 'Epnum';
   DSFeldVerbindung = 'Verbind';
+  DSFeldHeiratsort = 'Hort';
+  DSFeldStandesamtort = 'Saort';
+  DSFeldScheidungsort = 'Schort';
   DSFeldName = 'Name';
   DSFeldVornamen = 'Vornamen';
   DSFeldGeburtsjahr = 'Gebjahr';

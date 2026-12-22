@@ -23,7 +23,7 @@ type
   TEheortEingabeAbschliessen = function(Sender: TObject): Boolean of object;
   TEheortSpeichern = procedure(AFeld: TField; const AOrt: string;
     AUnveraendert: Boolean) of object;
-  TEheVerbindungsartSpeichern = procedure(const AWert: string) of object;
+  TEheVerbindungsartSpeichern = procedure(AFeld: TField; const AWert: string) of object;
 
   TEheFrame = class(TFrame)
   private
@@ -370,11 +370,11 @@ begin
   if Assigned(dbcVerbind.Field) and
     TEheViewModel.NormalisiereVerbindungsart(dbcVerbind.Field.AsString,
       evrEheschliessung, Wert) then
-    FVerbindungsartSpeichern(Wert);
+    FVerbindungsartSpeichern(dbcVerbind.Field, Wert);
   if Assigned(dbcVerbind.Field) and
     TEheViewModel.NormalisiereVerbindungsart(dbcVerbind.Field.AsString,
       evrAndere, Wert) then
-    FVerbindungsartSpeichern(Wert);
+    FVerbindungsartSpeichern(dbcVerbind.Field, Wert);
 end;
 
 procedure TEheFrame.OrtsfeldVerlassen(ACombo: TDBComboBox);

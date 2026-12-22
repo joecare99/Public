@@ -22,6 +22,8 @@ type
     procedure TestAktionKetteZumHost;
     procedure TestFeldExitVertragZumLegacyDispatcher;
     procedure TestVerbindungsartExitNormalisiertUndSpeichert;
+    procedure TestVerbindungsartExitVerwendetControlDatenquelle;
+    procedure TestEheortVerwendetControlDatenquelle;
     procedure TestWochentagsabfrageImFrame;
     procedure TestPartnerSpaltenbreitenImFrame;
     procedure TestPartnerRasterInitialisierungImFrame;
@@ -33,7 +35,7 @@ implementation
 
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, DB, AHNWinModel,
-  AHNEheDaten, AHNHelpers;
+  AHNEheDaten, AHNHelpers, DBClient;
 
 procedure TEheHostTests.TestFrameDfmUndDatenbindung;
 var
@@ -207,6 +209,78 @@ begin
     end;
   finally
     DataModule2.tblPersonen.Locate('Nummer', vorher, []);
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TEheHostTests.TestVerbindungsartExitVerwendetControlDatenquelle;
+var
+  Daten: TClientDataSet;
+  Quelle, AlteQuelle: TDataSource;
+  Person: Integer;
+  Vorher: string;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  AlteQuelle := Form1.EheFrame.dbcVerbind.DataSource;
+  Person := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.VerbindungAuswaehlen(2);
+    Vorher := DataModule2.tblEhenVerbind.AsString;
+    Daten.FieldDefs.Add('Verbind', ftString, 40);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Verbind').AsString := 'Eheschl';
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    Form1.EheFrame.dbcVerbind.DataSource := Quelle;
+    Form1.EheFrame.VerbindExit(Form1.EheFrame.dbcVerbind);
+    CheckEquals('Eheschliessung', Daten.FieldByName('Verbind').AsString);
+    Check(Daten.State = dsBrowse, 'Control-Dataset wurde gespeichert');
+    CheckEquals(Vorher, DataModule2.tblEhenVerbind.AsString,
+      'Das parallel positionierte Datenmodul-Dataset bleibt unveraendert');
+  finally
+    Form1.EheFrame.dbcVerbind.DataSource := AlteQuelle;
+    Quelle.Free;
+    Daten.Free;
+    DataModule2.tblPersonen.Locate('Nummer', Person, []);
+    Form1.anzeigen;
+  end;
+end;
+
+procedure TEheHostTests.TestEheortVerwendetControlDatenquelle;
+var
+  Daten: TClientDataSet;
+  Quelle, AlteQuelle: TDataSource;
+  Person: Integer;
+  Vorher: string;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Quelle := TDataSource.Create(nil);
+  AlteQuelle := Form1.EheFrame.cmbWert20.DataSource;
+  Person := DataModule2.tblPersonenNummer.AsInteger;
+  try
+    Check(DataModule2.tblPersonen.Locate('Nummer', 1, []));
+    Form1.VerbindungAuswaehlen(2);
+    Vorher := DataModule2.tblEhenHort.AsString;
+    Daten.FieldDefs.Add('Hort', ftString, 40);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Hort').AsString := 'Alt';
+    Daten.Post;
+    Quelle.DataSet := Daten;
+    Form1.EheFrame.cmbWert20.DataSource := Quelle;
+    DataModule2.SpeichereEheort(Form1.EheFrame.cmbWert20.Field, '', False);
+    CheckEquals('', Daten.FieldByName('Hort').AsString);
+    Check(Daten.State = dsBrowse, 'Control-Dataset wurde gespeichert');
+    CheckEquals(Vorher, DataModule2.tblEhenHort.AsString,
+      'Das parallel positionierte Datenmodul-Dataset bleibt unveraendert');
+  finally
+    Form1.EheFrame.cmbWert20.DataSource := AlteQuelle;
+    Quelle.Free;
+    Daten.Free;
+    DataModule2.tblPersonen.Locate('Nummer', Person, []);
     Form1.anzeigen;
   end;
 end;
