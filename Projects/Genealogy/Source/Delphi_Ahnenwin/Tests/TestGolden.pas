@@ -70,7 +70,7 @@ uses
   AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
-  AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten,
+  AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
@@ -108,6 +108,11 @@ type
   end;
   TBenennungTestFehler = class
     procedure VorEdit(DataSet: TDataSet);
+  end;
+  TFokoExportProbe = class
+    Zeilen: TStrings;
+    Fehler: Boolean;
+    procedure Empfangen(const AZeile: TFokoExportzeile);
   end;
   TGedcomFortschrittProbe = class
     Anzahl, LetzteNummer: Integer;
@@ -353,6 +358,12 @@ begin
   Result := False;
 end;
 
+procedure TFokoExportProbe.Empfangen(const AZeile: TFokoExportzeile);
+begin
+  if Fehler then raise Exception.Create('FOKO-Export-Testfehler');
+  Zeilen.Add(FokoTextzeile(AZeile));
+end;
+
 function KeinGedcomPaar(var ABisherigePaare: AnsiString;
   APerson, APartner: Integer): Boolean;
 begin
@@ -535,6 +546,8 @@ procedure TGoldenTests.TestFokoListenoperationen;
 var
   Daten: TDataModule2;
   Ordner: string;
+  Probe: TFokoExportProbe;
+  Fehler: Boolean;
 
   procedure Eintrag(const AName, AOrt, APLZ: string);
   begin
@@ -542,6 +555,12 @@ var
     Daten.tblFokoMitgliederNAME.AsString := AName;
     Daten.tblFokoMitgliederORT.AsString := AOrt;
     Daten.tblFokoMitgliederPLZ_KZ.AsString := APLZ;
+    Daten.tblFokoMitgliederBEKENN.AsString := 'ev';
+    Daten.tblFokoMitgliederSTAAT.AsString := 'D';
+    Daten.tblFokoMitgliederTER.AsString := 'Wes';
+    Daten.tblFokoMitgliederMK.AsString := 'M';
+    Daten.tblFokoMitgliederVON.AsString := '1800';
+    Daten.tblFokoMitgliederBIS.AsString := '1900';
     Daten.tblFokoMitglieder.Post;
   end;
 begin
@@ -549,6 +568,8 @@ begin
     ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'fokoliste_');
   Check(FixtureKopieren(FixturePfad, Ordner));
   Daten := TDataModule2.Create(nil);
+  Probe := TFokoExportProbe.Create;
+  Probe.Zeilen := TStringList.Create;
   try
     Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
     Daten.tblFokoMitglieder.EmptyTable;
@@ -559,6 +580,23 @@ begin
     CheckEquals('nam', Daten.tblFokoMitglieder.IndexName);
     CheckEquals('Adler', Daten.tblFokoMitgliederNAME.AsString);
     CheckEquals(1, Daten.ZaehleFokoOhnePLZ);
+    Check(not Daten.tblFokoMitglieder.ControlsDisabled);
+    CheckEquals('Adler', Daten.tblFokoMitgliederNAME.AsString);
+    CheckEquals('Name'#9'Bekenntnis'#9'Staat'#9'PLZ_KZ'#9'Ort'#9 +
+      'Territorium'#9'Beginn'#9'Ende', FokoTextKopf);
+    Daten.ScanneFokoExport(Probe.Empfangen);
+    CheckEquals(2, Probe.Zeilen.Count);
+    CheckEquals('Adler'#9'ev'#9'D'#9#9'Zwickau'#9'Wes'#9'M'#9'18001900',
+      Probe.Zeilen[0]);
+    CheckEquals('Adler', Daten.tblFokoMitgliederNAME.AsString);
+    Probe.Fehler := True;
+    Fehler := False;
+    try
+      Daten.ScanneFokoExport(Probe.Empfangen);
+    except
+      on E: Exception do Fehler := E.Message = 'FOKO-Export-Testfehler';
+    end;
+    Check(Fehler);
     Check(not Daten.tblFokoMitglieder.ControlsDisabled);
     CheckEquals('Adler', Daten.tblFokoMitgliederNAME.AsString);
     Daten.SortiereFokoListe(fsOrt);
@@ -572,6 +610,8 @@ begin
     CheckEquals(1, Daten.tblFokoMitglieder.RecordCount);
     CheckEquals(1, Daten.ZaehleFokoOhnePLZ);
   finally
+    Probe.Zeilen.Free;
+    Probe.Free;
     Daten.Free;
   end;
 end;

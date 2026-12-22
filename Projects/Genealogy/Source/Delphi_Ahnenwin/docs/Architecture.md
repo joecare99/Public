@@ -34,6 +34,9 @@ Eheverweisen liegen im Datenmodul. Das Dialogformular aktualisiert nach
 erfolgreichem Speichern nur die Auswahlfelder der Oberflaeche.
 Die FOKO-Bearbeitung uebergibt Sortierung, Loeschung und die Pruefung
 fehlender Postleitzahlen an das Datenmodul; Indexnamen bleiben Schemawerte.
+Fuer den FOKO-Textexport liefert das Datenmodul typisierte Zeilen;
+`AHNFokoText` bewahrt die bisherige Tabulator- und Feldverkettung. Der Scan
+setzt Position und Controls auch bei einem Schreibfehler zurueck.
 Auch die Umbenennung von Berufen und Hofnamen verwendet das Datenmodul:
 Listenindex, vorhandene Zielwerte, leere Werte und die Aktualisierung der
 Personentabellen bleiben erhalten; bei Scanfehlern werden Controls wieder

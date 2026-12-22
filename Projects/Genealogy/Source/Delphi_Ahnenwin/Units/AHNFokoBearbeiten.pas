@@ -13,10 +13,14 @@ unit AHNFokoBearbeiten;
 interface
 
 uses
-  SysUtils, Classes, DBGrids, StdCtrls, Menus, Buttons, Dialogs, Forms, Controls, Grids, DB, AHNDatenmodul;
+  SysUtils, Classes, DBGrids, StdCtrls, Menus, Buttons, Dialogs, Forms, Controls,
+  Grids, DB, AHNDatenmodul, AHNFokoDaten;
 
 type
   TForm21 = class(TForm)
+  private
+    FExportdatei: TextFile;
+    procedure SchreibeExportzeile(const AZeile: TFokoExportzeile);
   published
     dbgFoko: TDBGrid; //2F0
     lblSortierhinweis: TLabel; //2F4
@@ -40,7 +44,7 @@ implementation
 
 {$R ..\Forms\FokoBearbeiten.DFM}
 
-uses AHNDruckvorschau, AHNGlobals, AHNFokoDaten;
+uses AHNDruckvorschau, AHNGlobals, AHNFokoText;
 
 { The method bodies of this unit are reconstructed from the IDR
   listings, method by method. The bodies that are still missing are
@@ -65,9 +69,13 @@ begin
   end;
 end;
 
+procedure TForm21.SchreibeExportzeile(const AZeile: TFokoExportzeile);
+begin
+  Writeln(FExportdatei, FokoTextzeile(AZeile));
+end;
+
 procedure TForm21.btnTextdateiSpeichernClick(Sender: TObject);
 var
-  f: TextFile;
   s: string;
 begin
   { SaveDialog vorbereiten und Dateiwaehlung anzeigen }
@@ -79,39 +87,14 @@ begin
     s := Trim(dlgTextdatei.FileName);
     if s <> '' then
     begin
-      AssignFile(f, dlgTextdatei.FileName);
-      Rewrite(f);
-
-      { Tabelle 20 exportieren }
-      DataModule2.tblFokoMitglieder.DisableControls;
-      DataModule2.tblFokoMitglieder.Open;
-      DataModule2.tblFokoMitglieder.First;
-
-      { Kopfzeile }
-      Write(f, 'Name' + #9 + 'Bekenntnis' + #9 + 'Staat' + #9 + 'PLZ_KZ' + #9 +
-        'Ort' + #9 + 'Territorium' + #9 + 'Beginn' + #9 + 'Ende');
-      Writeln(f);
-
-      { Datensaetze }
-      while not DataModule2.tblFokoMitglieder.Eof do
-      begin
-        Write(f, DataModule2.tblFokoMitgliederNAME.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederBEKENN.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederSTAAT.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederPLZ_KZ.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederORT.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederTER.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederMK.AsString + #9);
-        Write(f, DataModule2.tblFokoMitgliederVON.AsString);
-        Write(f, DataModule2.tblFokoMitgliederBIS.AsString);
-        Writeln(f);
-        DataModule2.tblFokoMitglieder.Next;
+      AssignFile(FExportdatei, dlgTextdatei.FileName);
+      Rewrite(FExportdatei);
+      try
+        Writeln(FExportdatei, FokoTextKopf);
+        DataModule2.ScanneFokoExport(SchreibeExportzeile);
+      finally
+        CloseFile(FExportdatei);
       end;
-
-      CloseFile(f);
-
-      DataModule2.tblFokoMitglieder.First;
-      DataModule2.tblFokoMitglieder.EnableControls;
     end;
   end;
 end;

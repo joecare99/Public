@@ -1096,6 +1096,7 @@ type
     function ZaehleFokoOhnePLZ: Integer;
     procedure SortiereFokoListe(ASortierung: TFokoSortierung);
     procedure LoescheFokoZeile;
+    procedure ScanneFokoExport(AEmpfaenger: TFokoExportempfaenger);
     function OeffneQuellenbearbeitung(const ATitel: string): Boolean;
     procedure VerwerfeQuellenbearbeitung;
     function LeseQuellenbearbeitungTitel: string;
@@ -5073,6 +5074,37 @@ end;
 procedure TDataModule2.LoescheFokoZeile;
 begin
   tblFokoMitglieder.Delete;
+end;
+
+procedure TDataModule2.ScanneFokoExport(AEmpfaenger: TFokoExportempfaenger);
+var
+  Zeile: TFokoExportzeile;
+begin
+  tblFokoMitglieder.DisableControls;
+  try
+    tblFokoMitglieder.Open;
+    tblFokoMitglieder.First;
+    while not tblFokoMitglieder.Eof do
+    begin
+      Zeile.Name := tblFokoMitgliederNAME.AsString;
+      Zeile.Bekenntnis := tblFokoMitgliederBEKENN.AsString;
+      Zeile.Staat := tblFokoMitgliederSTAAT.AsString;
+      Zeile.PLZ := tblFokoMitgliederPLZ_KZ.AsString;
+      Zeile.Ort := tblFokoMitgliederORT.AsString;
+      Zeile.Territorium := tblFokoMitgliederTER.AsString;
+      Zeile.MK := tblFokoMitgliederMK.AsString;
+      Zeile.Von := tblFokoMitgliederVON.AsString;
+      Zeile.Bis := tblFokoMitgliederBIS.AsString;
+      AEmpfaenger(Zeile);
+      tblFokoMitglieder.Next;
+    end;
+  finally
+    try
+      if tblFokoMitglieder.Active then tblFokoMitglieder.First;
+    finally
+      tblFokoMitglieder.EnableControls;
+    end;
+  end;
 end;
 
 function TDataModule2.OeffneQuellenbearbeitung(const ATitel: string): Boolean;
