@@ -11,6 +11,10 @@ nacheinander auf dem jeweils aktuellen Feldwert ausgefuehrt. Ein Treffer
 loest auch bei bereits kanonischem Wert `Edit` und `Post` aus, ein Nichttreffer
 beendet keinen offenen Edit.
 
+Der Vorfahren-Doppelverweis wird im Anzeige-ViewModel formatiert; sein
+Textpraefix liegt in `AHNVorfahrenUIStrings`. Das Datenmodul schreibt nur
+noch den uebergebenen Text in die zwei Ausgabefelder.
+
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
 `Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.

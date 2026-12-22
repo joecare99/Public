@@ -1198,7 +1198,7 @@ type
     function BeginneVorfahrenperson: TVorfahrenPersonenKopf;
     procedure SchreibeVorfahrenpersonenkopf(const ADaten: TVorfahrenPersonenKopf;
       const AAnzeige: TVorfahrenPersonenAnzeige; ASortierteNamen: TStrings);
-    procedure SchreibeVorfahrenDoppelzeile(ANummer: Integer);
+    procedure SchreibeVorfahrenDoppelzeile(const AText: string);
     procedure DurchlaufeVorfahrenausgabe(AVerarbeiten: TVorfahrenZeileVerarbeiten);
     function LeseVorfahrenKopfquelle(var ALetzteQuelle: string;
       out ATitel: string): Boolean;
@@ -3264,14 +3264,11 @@ begin
   ASortierteNamen.Add(AAnzeige.Sortierzeile);
 end;
 
-procedure TDataModule2.SchreibeVorfahrenDoppelzeile(ANummer: Integer);
-var
-  Text: string;
+procedure TDataModule2.SchreibeVorfahrenDoppelzeile(const AText: string);
 begin
-  Text := 's.Nr. ' + IntToStr(ANummer);
   tblAusgabeZeilen.Append;
-  tblAusgabeZeilenNm.AsString := Text;
-  tblAusgabeZeilenZeile.AsString := Text;
+  tblAusgabeZeilenNm.AsString := AText;
+  tblAusgabeZeilenZeile.AsString := AText;
   tblAusgabeZeilen.Post;
 end;
 

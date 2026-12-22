@@ -48,6 +48,7 @@ type
     procedure TestVorfahrenUntertitel;
     procedure TestVorfahrenAlphabetzeile;
     procedure TestVorfahrenVorschauzeile;
+    procedure TestVorfahrenDoppelverweis;
     procedure TestVorfahrenEhezeile;
     procedure TestVorfahrenPersonenkopf;
     procedure TestVorfahrenLebenszeilen;
@@ -318,6 +319,12 @@ begin
   Check(not TVorfahrenAusgabeModel.NeueNamensgruppe('Muster', Letzter));
   Check(TVorfahrenAusgabeModel.NeueNamensgruppe('muster', Letzter));
   CheckEquals('muster', Letzter);
+end;
+
+procedure TAnzeigeViewModelTests.TestVorfahrenDoppelverweis;
+begin
+  CheckEquals('s.Nr. 42', AHNAnzeigeVM.VorfahrenDoppelverweis(42));
+  CheckEquals('s.Nr. -2', AHNAnzeigeVM.VorfahrenDoppelverweis(-2));
 end;
 
 procedure TAnzeigeViewModelTests.TestVorfahrenVorschauzeile;

@@ -94,6 +94,7 @@ type
 function VorfahrenAlphabetzeile(const ADaten: TVorfahrenAlphabetDaten):
   TVorfahrenAlphabetZeile;
 function VorfahrenVorschauzeile(const ANummer, AText: string): string;
+function VorfahrenDoppelverweis(ANummer: Integer): string;
 function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
   const AText, ALetzteQuelle: string; AMitQuellen, AMitTrauzeugen: Boolean;
   var ANummerText, ADatumText: string): string;
@@ -105,7 +106,7 @@ function VorfahrenLebenszeilen(const ADaten: TVorfahrenLebensdaten;
 
 implementation
 
-uses AHNHelpers, StrUtils;
+uses AHNHelpers, StrUtils, AHNVorfahrenUIStrings;
 
 constructor TBeziehungsListeViewModel.Create(ADarstellen: TBeziehungsPersonDarstellen);
 begin
@@ -316,6 +317,11 @@ begin
     Zeile.Sterbezusatz := Datum;
   end;
   Result := Zeile;
+end;
+
+function VorfahrenDoppelverweis(ANummer: Integer): string;
+begin
+  Result := VorfahrenDoppelverweisPraefix + IntToStr(ANummer);
 end;
 
 function VorfahrenVorschauzeile(const ANummer, AText: string): string;

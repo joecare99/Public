@@ -6908,9 +6908,9 @@ begin
         DataModule2.SchliesseVorfahrenpersonAb('Lebensdaten');
         Check(DataModule2.tblAusgabeZeilen.State = dsBrowse);
         CheckEquals('Lebensdaten', DataModule2.tblAusgabeZeilenZeile.AsString);
-        DataModule2.SchreibeVorfahrenDoppelzeile(42);
-        CheckEquals('s.Nr. 42', DataModule2.tblAusgabeZeilenNm.AsString);
-        CheckEquals('s.Nr. 42', DataModule2.tblAusgabeZeilenZeile.AsString);
+        DataModule2.SchreibeVorfahrenDoppelzeile('Eigener Verweis');
+        CheckEquals('Eigener Verweis', DataModule2.tblAusgabeZeilenNm.AsString);
+        CheckEquals('Eigener Verweis', DataModule2.tblAusgabeZeilenZeile.AsString);
       finally
         vorschauTest.Free;
       end;

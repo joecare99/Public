@@ -88,7 +88,8 @@ begin
     end;
   end;
   if Doppelnummer <> 0 then
-    FDaten.SchreibeVorfahrenDoppelzeile(Doppelnummer)
+    FDaten.SchreibeVorfahrenDoppelzeile(
+      AHNAnzeigeVM.VorfahrenDoppelverweis(Doppelnummer))
   else
   begin
     Person := FDaten.BeginneVorfahrenperson;
