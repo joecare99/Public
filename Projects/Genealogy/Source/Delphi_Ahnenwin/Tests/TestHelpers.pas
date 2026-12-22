@@ -8,7 +8,7 @@ uses
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNGedcomFamilienModell, AHNGedcomExportSchreiber, AHNGedcomExportModell,
   AHNGedcomExportVertrag,
-  AHNOFBFilterModell, AHNOFBArbeitsmodell;
+  AHNOFBFilterModell, AHNOFBArbeitsmodell, AHNOFBArbeitsvertrag;
 
 type
   THelperTests = class(TTestCase)

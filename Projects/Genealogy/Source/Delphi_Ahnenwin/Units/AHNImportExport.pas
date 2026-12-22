@@ -84,7 +84,7 @@ uses
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
   AHNGedcomExportModell, AHNGedcomExportVertrag,
   AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst, AHNZeichenHelfer,
-  AHNGedcomFamilienModell;
+  AHNGedcomFamilienModell, AHNOFBArbeitsvertrag, AHNOFBArbeitsmodell;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -165,6 +165,7 @@ var
   krg: Integer;                                 {0058CBBE [ebp-8] Table1.Nummer}
   OFBFilter: TOFBFilter;
   FilterDienst: TOFBFilterDienst;
+  OFBRegeln: TOFBArbeitsregeln;
   gueltig: Boolean;                             {0058CD39 [ebp-60]}
   eheIndex: Integer;                                 {0058D79E esi Table18-Ehenzaehler}
   s, u: AnsiString;                    {00576EB0-Ergebnisse / [ebp-114] toter Copy / [ebp-48]}
@@ -223,8 +224,9 @@ begin
   { 0058CEF8 jmp 0058DA45 - Schleifen-Condition }
   FilterDienst := TOFBFilterDienst.Create(DataModule2, OFBFilter);
   try
+    OFBRegeln := StandardOFBArbeitsregeln;
     DataModule2.ErstelleOFBMaenner(FilterDienst.Passt, gIntWert2416 <> 0,
-      gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
+      gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1, OFBRegeln);
     DataModule2.tblPersonen.IndexName := '';                            {0058DA5C..68 xor edx,edx}
     DataModule2.tblPersonen.First;                                      {0058DA6D..77}
     if gueltig then                                                {0058DA7C..A5 je->E996}
@@ -233,7 +235,7 @@ begin
     end;
     { 0058DAA5 jmp 0058E996 - Schleifen-Condition 2. Table1-Pass (W-Zweig) }
     DataModule2.ErstelleOFBFrauen(FilterDienst.Passt, gIntWert2416 <> 0,
-      gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1);
+      gIntWert243 = 1, gIntWert24 = 1, gIntWert242 = 1, OFBRegeln);
   finally
     FilterDienst.Free;
   end;

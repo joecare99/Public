@@ -31,6 +31,9 @@ Orts- und Quellenlisten erhalten ihre Werte ebenfalls vom Datenmodul; das
 Positionieren eines ausgewaehlten Ortes bleibt bei dessen bisherigem Index.
 Auch die OFB-Auswahl erhaelt Namen, Orte und Hofnamen aus dem Datenmodul,
 ohne die vorhandenen Tabellenindizes umzuschalten.
+Die OFB-Arbeitsdatenscans erhalten Sortier- und Heimatkennungsregeln ueber
+`AHNOFBArbeitsvertrag`; das Fachmodell wird im Import-/Exportablauf gebunden,
+nicht mehr vom Datenmodul referenziert.
 Quellenbearbeitung und transaktionale Umbenennung samt Personen- und
 Eheverweisen liegen im Datenmodul. Das Dialogformular aktualisiert nach
 erfolgreichem Speichern nur die Auswahlfelder der Oberflaeche.

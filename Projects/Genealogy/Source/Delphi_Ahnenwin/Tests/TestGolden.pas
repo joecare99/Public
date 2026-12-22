@@ -74,7 +74,8 @@ uses
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
-  AHNOFBOrte, AHNImportExportFormatStrings;
+  AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
+  AHNOFBArbeitsmodell;
 
 type
   TQuellenDialogAutomation = class(TComponent)
@@ -368,6 +369,28 @@ function KeinGedcomPaar(var ABisherigePaare: AnsiString;
   APerson, APartner: Integer): Boolean;
 begin
   Result := False;
+end;
+
+function ProbeOFBPerson(const APerson: TOFBSortierPerson;
+  ANachVornamen, ANachGeburt, ANurVornamen: Boolean;
+  out AWert: AnsiString): Boolean;
+begin
+  Result := ANachVornamen and (APerson.Vornamen = 'Max');
+  AWert := 'PROBE';
+end;
+
+function ProbeOFBEhe(const AEhe: TOFBSortierEhe; AWeiblich: Boolean;
+  out AWert: AnsiString): Boolean;
+begin
+  Result := not AWeiblich and (AEhe.Sajahr = '1905');
+  AWert := 'EHE';
+end;
+
+function ProbeOFBHeimat(const AKommentar: AnsiString;
+  out AWert: AnsiString): Boolean;
+begin
+  Result := Pos('Ohne Kennung', AKommentar) > 0;
+  AWert := 'TEST';
 end;
 
 procedure TGoldenTests.TestGedcomPaarpruefung;
@@ -827,6 +850,7 @@ var
   EheAnzahl: Integer;
   OFBFilter: TOFBFilter;
   FilterDienst: TOFBFilterDienst;
+  OFBRegeln: TOFBArbeitsregeln;
   BerufscanProbe: TBerufscanFehlerProbe;
   Suchfeld: TPersonenSuchfeld;
   Listenwerte: TStringList;
@@ -1331,32 +1355,40 @@ begin
     TestDaten.tblOFBArbeit.FileName := Ordner + 'lfbh2.xml';
     TestDaten.tblOFBArbeit.Open;
     TestDaten.tblOFBArbeit.EmptyDataSet;
-    TestDaten.BeginneOFBArbeitsEintrag(True, False, False);
+    OFBRegeln := StandardOFBArbeitsregeln;
+    TestDaten.BeginneOFBArbeitsEintrag(True, False, False, OFBRegeln.PersonSortieren);
     CheckEquals('Mustermann', TestDaten.tblOFBArbeitNam.AsString);
     CheckEquals('000011', TestDaten.tblOFBArbeitProb.AsString);
     CheckEquals('Max19001901', TestDaten.tblOFBArbeitIx.AsString);
     TestDaten.tblOFBArbeit.Cancel;
-    TestDaten.BeginneOFBArbeitsEintrag(True, False, True);
+    TestDaten.BeginneOFBArbeitsEintrag(True, False, True, OFBRegeln.PersonSortieren);
     CheckEquals('Max', TestDaten.tblOFBArbeitIx.AsString);
     TestDaten.tblOFBArbeit.Cancel;
-    TestDaten.BeginneOFBArbeitsEintrag(True, True, False);
+    TestDaten.BeginneOFBArbeitsEintrag(True, True, False, OFBRegeln.PersonSortieren);
     CheckEquals('19000121', TestDaten.tblOFBArbeitIx.AsString);
     TestDaten.tblOFBArbeit.Cancel;
-    TestDaten.BeginneOFBArbeitsEintrag(False, False, False);
+    TestDaten.BeginneOFBArbeitsEintrag(False, False, False, OFBRegeln.PersonSortieren);
     CheckEquals('', TestDaten.tblOFBArbeitIx.AsString);
     Check(TestDaten.tblEhen4.FindKey([11]));
-    TestDaten.SetzeOFBEheSortierwert(False);
+    TestDaten.SetzeOFBEheSortierwert(False, OFBRegeln.EheSortieren);
     CheckEquals('19050203', TestDaten.tblOFBArbeitIx.AsString);
     TestDaten.tblOFBArbeit.Cancel;
     TestDaten.tblPersonen.Edit;
     TestDaten.tblPersonenKommentar.AsString := 'Ohne Kennung';
     TestDaten.tblPersonen.Post;
-    TestDaten.BeginneOFBArbeitsEintrag(False, False, False);
+    TestDaten.BeginneOFBArbeitsEintrag(False, False, False, OFBRegeln.PersonSortieren);
     TestDaten.tblOFBArbeitHei.AsString := 'TEST';
-    TestDaten.SetzeOFBHeimatkennung(False);
+    TestDaten.SetzeOFBHeimatkennung(False, OFBRegeln.HeimatLesen);
     CheckEquals('TEST', TestDaten.tblOFBArbeitHei.AsString);
-    TestDaten.SetzeOFBHeimatkennung(True);
+    TestDaten.SetzeOFBHeimatkennung(True, OFBRegeln.HeimatLesen);
     CheckEquals('', TestDaten.tblOFBArbeitHei.AsString);
+    TestDaten.tblOFBArbeit.Cancel;
+    TestDaten.BeginneOFBArbeitsEintrag(True, False, False, ProbeOFBPerson);
+    CheckEquals('PROBE', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.SetzeOFBEheSortierwert(False, ProbeOFBEhe);
+    CheckEquals('EHE', TestDaten.tblOFBArbeitIx.AsString);
+    TestDaten.SetzeOFBHeimatkennung(True, ProbeOFBHeimat);
+    CheckEquals('TEST', TestDaten.tblOFBArbeitHei.AsString);
     TestDaten.tblOFBArbeit.Cancel;
     TestDaten.tblOFBArbeit.EmptyDataSet;
     TestDaten.tblEhen3.Open;
@@ -1368,7 +1400,21 @@ begin
     OFBFilter.Hofnamen := '*';
     OFBFilter.NurHofnamen := False;
     FilterDienst.Filter := OFBFilter;
-    TestDaten.ErstelleOFBMaenner(FilterDienst.Passt, True, True, False, True);
+    OFBRegeln.PersonSortieren := ProbeOFBPerson;
+    OFBRegeln.EheSortieren := ProbeOFBEhe;
+    OFBRegeln.HeimatLesen := ProbeOFBHeimat;
+    TestDaten.ErstelleOFBMaenner(FilterDienst.Passt, True, True, False, True,
+      OFBRegeln);
+    TestDaten.tblOFBArbeit.IndexName := 'Pro';
+    Check(TestDaten.tblOFBArbeit.FindKey(['000011']));
+    CheckEquals('EHE', TestDaten.tblOFBArbeitIx.AsString);
+    CheckEquals('TEST', TestDaten.tblOFBArbeitHei.AsString);
+    TestDaten.tblOFBArbeit.EmptyDataSet;
+    TestDaten.tblOFBArbeit.IndexName := '';
+    TestDaten.tblPersonen.First;
+    OFBRegeln := StandardOFBArbeitsregeln;
+    TestDaten.ErstelleOFBMaenner(FilterDienst.Passt, True, True, False, True,
+      OFBRegeln);
     Check(TestDaten.tblPersonen.Eof);
     CheckEquals(2, TestDaten.tblOFBArbeit.RecordCount);
     TestDaten.tblOFBArbeit.IndexName := 'Pro';
@@ -1378,7 +1424,8 @@ begin
     Check(TestDaten.tblOFBArbeit.FindKey(['000013']));
     CheckEquals('000000*', TestDaten.tblOFBArbeitEh.AsString);
     TestDaten.tblPersonen.First;
-    TestDaten.ErstelleOFBFrauen(FilterDienst.Passt, True, True, False, True);
+    TestDaten.ErstelleOFBFrauen(FilterDienst.Passt, True, True, False, True,
+      OFBRegeln);
     Check(TestDaten.tblPersonen.Eof);
     CheckEquals(4, TestDaten.tblOFBArbeit.RecordCount);
     TestDaten.tblOFBArbeit.IndexName := 'Pro';

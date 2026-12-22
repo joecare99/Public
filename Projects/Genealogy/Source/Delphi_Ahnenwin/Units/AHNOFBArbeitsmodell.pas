@@ -2,15 +2,9 @@ unit AHNOFBArbeitsmodell;
 
 interface
 
-type
-  TOFBSortierPerson = record
-    Vornamen, Gebjahr, Gebmonat, Gebtag: AnsiString;
-    Taufjahr, Taufmonat, Tauftag: AnsiString;
-  end;
-  TOFBSortierEhe = record
-    Sajahr, Samonat, Satag, Hjahr, Hmonat, Htag: AnsiString;
-  end;
+uses AHNOFBArbeitsvertrag;
 
+function StandardOFBArbeitsregeln: TOFBArbeitsregeln;
 function OFBPersonSortierwert(const APerson: TOFBSortierPerson;
   ANachVornamen, ANachGeburt, ANurVornamen: Boolean;
   out AWert: AnsiString): Boolean;
@@ -22,6 +16,13 @@ function OFBHeimatkennung(const AKommentar: AnsiString;
 implementation
 
 uses SysUtils, AHNVirtuelleFelder, AHNImportExportFormatStrings;
+
+function StandardOFBArbeitsregeln: TOFBArbeitsregeln;
+begin
+  Result.PersonSortieren := OFBPersonSortierwert;
+  Result.EheSortieren := OFBEheSortierwert;
+  Result.HeimatLesen := OFBHeimatkennung;
+end;
 
 function OFBHeimatkennung(const AKommentar: AnsiString;
   out AWert: AnsiString): Boolean;

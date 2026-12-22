@@ -17,7 +17,8 @@ uses
   Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNWinModel, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
-  AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten;
+  AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
+  AHNOFBArbeitsvertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -932,16 +933,20 @@ type
       AScheidung: AnsiString): Boolean;
     function NaechsteOFBFilterEhe: Boolean;
     procedure ErstelleOFBMaenner(APersonPruefen: TOFBPersonPruefung; AMitLedigen,
-      ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+      ANachVornamen, ANachGeburt, ANachHeirat: Boolean;
+      const ARegeln: TOFBArbeitsregeln);
     procedure ErstelleOFBFrauen(APersonPruefen: TOFBPersonPruefung; AMitLedigen,
-      ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+      ANachVornamen, ANachGeburt, ANachHeirat: Boolean;
+      const ARegeln: TOFBArbeitsregeln);
     procedure BereiteOFBArbeitsdatenVor(ANurHofnamen, AMitLedigen: Boolean);
     procedure ErgaenzeOFBOrtsverzeichnis(const AOrtsverweise,
       AUeberschrift: AnsiString; AFormatieren: TOFBOrtszeilenFormatierer);
     procedure BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
-      ANurVornamen: Boolean);
-    procedure SetzeOFBEheSortierwert(AWeiblich: Boolean);
-    procedure SetzeOFBHeimatkennung(AImmerLeeren: Boolean);
+      ANurVornamen: Boolean; APersonSortieren: TOFBPersonSortieren);
+    procedure SetzeOFBEheSortierwert(AWeiblich: Boolean;
+      AEheSortieren: TOFBEheSortieren);
+    procedure SetzeOFBHeimatkennung(AImmerLeeren: Boolean;
+      AHeimatLesen: TOFBHeimatLesen);
     function LeseOFBOrt(const AOrt: AnsiString; out AAbkuerzung: AnsiString;
       out ADatensatz: Integer): Boolean;
     function LeseOFBVerweis(ANummer: Integer; var AAlterIndex: AnsiString;
@@ -1228,7 +1233,7 @@ var
 implementation
 
 uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
-  AHNOFBArbeitsmodell, AHNDatenSchema,
+  AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNZeichenHelfer;
 
@@ -9056,7 +9061,8 @@ begin
 end;
 
 procedure TDataModule2.ErstelleOFBFrauen(APersonPruefen: TOFBPersonPruefung;
-  AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+  AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean;
+  const ARegeln: TOFBArbeitsregeln);
 var
   noch, dup: Boolean;
   eheIndex: Integer;
@@ -9119,12 +9125,12 @@ begin
             if not dup then                                          {0058E10E..}
             begin
               BeginneOFBArbeitsEintrag(ANachVornamen,
-                ANachGeburt, False);
+                ANachGeburt, False, ARegeln.PersonSortieren);
               tblOFBArbeitEh.AsString :=                              {0058E36F..E3DA CatN3 [914]}
                 tblOFBArbeitEh.AsString + u + '*';
               if (ANachHeirat) and (eheIndex = 1) then
-                SetzeOFBEheSortierwert(True);
-              SetzeOFBHeimatkennung(False);
+                SetzeOFBEheSortierwert(True, ARegeln.EheSortieren);
+              SetzeOFBHeimatkennung(False, ARegeln.HeimatLesen);
               tblOFBArbeit.Post;                                      {0058E614..E623 +248}
             end;
             tblEhen4.Next;                               {0058E629..E636}
@@ -9143,7 +9149,7 @@ begin
             tblPersonen.IndexName := '';                     {0058E6DA..E6E6 xor edx,edx}
             tblPersonen.FindKey([StrToInt(u48)]);            {0058E6EB..E712 ohne Test}
             BeginneOFBArbeitsEintrag(ANachVornamen,
-              ANachGeburt, True);
+              ANachGeburt, True, ARegeln.PersonSortieren);
             tblOFBArbeit.Post;                                       {0058E922..E931 +248}
           end;
           { 0058E937: zurueckpositionieren — nach Post ODER bei FindKey-Fail }
@@ -9159,7 +9165,8 @@ begin
 end;
 
 procedure TDataModule2.ErstelleOFBMaenner(APersonPruefen: TOFBPersonPruefung;
-  AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean);
+  AMitLedigen, ANachVornamen, ANachGeburt, ANachHeirat: Boolean;
+  const ARegeln: TOFBArbeitsregeln);
 var
   noch: Boolean;
   eheIndex: Integer;
@@ -9203,9 +9210,9 @@ begin
       if APersonPruefen then
       begin
         BeginneOFBArbeitsEintrag(ANachVornamen,
-          ANachGeburt, False);
+          ANachGeburt, False, ARegeln.PersonSortieren);
         if ANachHeirat then
-          SetzeOFBHeimatkennung(True);
+          SetzeOFBHeimatkennung(True, ARegeln.HeimatLesen);
         if tblEhen4.FindKey(                             {0058D75D..D798 je->D9CB}
            [tblPersonenNummer.AsInteger]) then
         begin
@@ -9217,7 +9224,7 @@ begin
             tblOFBArbeitEh.AsString :=                               {0058D7E9..D813 CatN3 [914]}
               tblOFBArbeitEh.AsString + u + '*';
             if (ANachHeirat) and (eheIndex = 1) then
-              SetzeOFBEheSortierwert(False);
+              SetzeOFBEheSortierwert(False, ARegeln.EheSortieren);
             tblEhen4.Next;                               {0058D974..D981}
             if tblEhen4.Eof then                         {0058D993 jne->D9CB}
               Break;
@@ -9234,7 +9241,8 @@ begin
   end;
 end;
 
-procedure TDataModule2.SetzeOFBEheSortierwert(AWeiblich: Boolean);
+procedure TDataModule2.SetzeOFBEheSortierwert(AWeiblich: Boolean;
+  AEheSortieren: TOFBEheSortieren);
 var
   Ehe: TOFBSortierEhe;
   Wert: AnsiString;
@@ -9245,21 +9253,22 @@ begin
   Ehe.Hjahr := tblEhen4Hjahr.AsString;
   Ehe.Hmonat := tblEhen4Hmonat.AsString;
   Ehe.Htag := tblEhen4Htag.AsString;
-  if OFBEheSortierwert(Ehe, AWeiblich, Wert) then
+  if AEheSortieren(Ehe, AWeiblich, Wert) then
     tblOFBArbeitIx.AsString := Wert;
 end;
 
-procedure TDataModule2.SetzeOFBHeimatkennung(AImmerLeeren: Boolean);
+procedure TDataModule2.SetzeOFBHeimatkennung(AImmerLeeren: Boolean;
+  AHeimatLesen: TOFBHeimatLesen);
 var
   Wert: AnsiString;
 begin
   if AImmerLeeren then tblOFBArbeitHei.AsString := '';
-  if OFBHeimatkennung(tblPersonenKommentar.AsString, Wert) then
+  if AHeimatLesen(tblPersonenKommentar.AsString, Wert) then
     tblOFBArbeitHei.AsString := Wert;
 end;
 
 procedure TDataModule2.BeginneOFBArbeitsEintrag(ANachVornamen, ANachGeburt,
-  ANurVornamen: Boolean);
+  ANurVornamen: Boolean; APersonSortieren: TOFBPersonSortieren);
 var
   Person: TOFBSortierPerson;
   Sortierwert: AnsiString;
@@ -9273,11 +9282,11 @@ begin
   Person.Taufjahr := tblPersonenTaufjahr.AsString;
   Person.Taufmonat := tblPersonenTaufmonat.AsString;
   Person.Tauftag := tblPersonenTauftag.AsString;
-  if OFBPersonSortierwert(Person, ANachVornamen, False, ANurVornamen,
+  if APersonSortieren(Person, ANachVornamen, False, ANurVornamen,
     Sortierwert) then
     tblOFBArbeitIx.AsString := Sortierwert;
   tblOFBArbeitProb.AsString := Zahl6(tblPersonenNummer.AsInteger);
-  if OFBPersonSortierwert(Person, False, ANachGeburt, ANurVornamen,
+  if APersonSortieren(Person, False, ANachGeburt, ANurVornamen,
     Sortierwert) then
     tblOFBArbeitIx.AsString := Sortierwert;
 end;
