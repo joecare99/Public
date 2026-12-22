@@ -3652,13 +3652,13 @@ begin
 
     markiert := DataModule2.tblPersonen6Nummer.AsInteger;
     DataModule2.SetzeSuchtrefferAlsKind(personNummer, partnerNummer,
-      gIntWert18, markiert);
+      gIntWert18, markiert, SuchtrefferKindEltern);
   end;
 
   { The person becomes the father or the mother of the marked person. }
   if gIntWert111 = 1 then
   begin
-    DataModule2.BeginneSuchtrefferAlsEltern;
+    DataModule2.BeginneSuchtrefferAlsEltern(SuchtrefferElternfeld);
   end;
 
   Form4.Close;

@@ -855,8 +855,8 @@ type
     procedure SchliesseBearbeitungMitQuellenAb(var AGemerktePerson: Integer);
     function FuegeSuchtrefferAlsPartnerEin(APerson, APartner: Integer): Boolean;
     procedure SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
-      AKind: Integer);
-    procedure BeginneSuchtrefferAlsEltern;
+      AKind: Integer; AZuordnung: TSuchtrefferKindEltern);
+    procedure BeginneSuchtrefferAlsEltern(AElternfeld: TSuchtrefferElternfeld);
     procedure EntferneBiologischeEltern(AKind: Integer);
     function PositioniereEheFuerPartner(APartner: Integer;
       out AQuellen: TEheQuellen): Boolean;
@@ -3636,13 +3636,13 @@ begin
 end;
 
 procedure TDataModule2.SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
-  AKind: Integer);
+  AKind: Integer; AZuordnung: TSuchtrefferKindEltern);
 var
   Zuordnung: TKindElternZuordnung;
 begin
   tblPersonen6.IndexName := '';
   tblPersonen6.FindKey([ABezug]);
-  Zuordnung := TAHNWinModel.SuchtrefferKindEltern(
+  Zuordnung := AZuordnung(
     tblPersonen6Geschlecht.AsString, APerson, APartner);
   tblPersonen6.FindKey([AKind]);
   tblPersonen6.Edit;
@@ -3654,12 +3654,13 @@ begin
   tblPersonen6.Post;
 end;
 
-procedure TDataModule2.BeginneSuchtrefferAlsEltern;
+procedure TDataModule2.BeginneSuchtrefferAlsEltern(
+  AElternfeld: TSuchtrefferElternfeld);
 var
   Geschlecht: string;
 begin
   tblPersonen.Edit;
-  Geschlecht := TAHNWinModel.SuchtrefferElternfeld(tblPersonen6Geschlecht.AsString);
+  Geschlecht := AElternfeld(tblPersonen6Geschlecht.AsString);
   if Geschlecht = 'M' then
     tblPersonenVater.AsInteger := tblPersonen6Nummer.AsInteger;
   if Geschlecht = 'W' then

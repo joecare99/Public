@@ -5,10 +5,6 @@ interface
 uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag;
 
 type
-  TKindElternZuordnung = record
-    Setzen: Boolean;
-    Vater, Mutter: Integer;
-  end;
   TAdoptionsAuswahlZustand = record
     AlterStatus, Art: string;
     Person, Vater: Integer;
@@ -328,6 +324,9 @@ type
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
+function SuchtrefferKindEltern(const AGeschlecht: string;
+  APerson, APartner: Integer): TKindElternZuordnung;
+function SuchtrefferElternfeld(const AGeschlecht: string): string;
 
 implementation
 
@@ -421,6 +420,12 @@ end;
 
 class function TAHNWinModel.SuchtrefferKindEltern(const AGeschlecht: string;
   APerson, APartner: Integer): TKindElternZuordnung;
+begin
+  Result := AHNWinModel.SuchtrefferKindEltern(AGeschlecht, APerson, APartner);
+end;
+
+function SuchtrefferKindEltern(const AGeschlecht: string;
+  APerson, APartner: Integer): TKindElternZuordnung;
 var
   Geschlecht: string;
 begin
@@ -444,6 +449,11 @@ end;
 
 class function TAHNWinModel.SuchtrefferElternfeld(
   const AGeschlecht: string): string;
+begin
+  Result := AHNWinModel.SuchtrefferElternfeld(AGeschlecht);
+end;
+
+function SuchtrefferElternfeld(const AGeschlecht: string): string;
 begin
   Result := UpperCase(AGeschlecht);
   if (Result <> 'M') and (Result <> 'W') then Result := '';

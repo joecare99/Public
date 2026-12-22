@@ -411,6 +411,19 @@ begin
   Result := False;
 end;
 
+function ProbeSuchtrefferKind(const AGeschlecht: string;
+  APerson, APartner: Integer): TKindElternZuordnung;
+begin
+  Result.Setzen := True;
+  Result.Vater := APartner;
+  Result.Mutter := APerson;
+end;
+
+function ProbeSuchtrefferElternfeld(const AGeschlecht: string): string;
+begin
+  Result := 'M';
+end;
+
 procedure TGoldenTests.TestGedcomPaarpruefung;
 var
   Daten: TDataModule2;
@@ -4598,11 +4611,15 @@ begin
       DataModule2.tblPersonen6.Filtered := False;
       DataModule2.tblPersonen6.Refresh;
       DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 1,
-        Basis + 5);
+        Basis + 5, ProbeSuchtrefferKind);
+      CheckEquals(Basis + 6, DataModule2.tblPersonen6Vater.AsInteger);
+      CheckEquals(Basis + 1, DataModule2.tblPersonen6Mutter.AsInteger);
+      DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 1,
+        Basis + 5, SuchtrefferKindEltern);
       CheckEquals(Basis + 1, DataModule2.tblPersonen6Vater.AsInteger);
       CheckEquals(Basis + 6, DataModule2.tblPersonen6Mutter.AsInteger);
       DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 3,
-        Basis + 5);
+        Basis + 5, SuchtrefferKindEltern);
       CheckEquals(Basis + 6, DataModule2.tblPersonen6Vater.AsInteger);
       CheckEquals(Basis + 1, DataModule2.tblPersonen6Mutter.AsInteger);
       Check(DataModule2.tblPersonen7.FindKey([Basis + 5]), 'Kind fuer Geschlechtstest');
@@ -4611,18 +4628,21 @@ begin
       DataModule2.tblPersonen7.Post;
       DataModule2.tblPersonen6.Refresh;
       DataModule2.SetzeSuchtrefferAlsKind(Basis + 1, Basis + 6, Basis + 5,
-        Basis + 5);
+        Basis + 5, SuchtrefferKindEltern);
       CheckEquals(Basis + 6, DataModule2.tblPersonen6Vater.AsInteger,
         'Unbekanntes Geschlecht behaelt Vater');
       CheckEquals(Basis + 1, DataModule2.tblPersonen6Mutter.AsInteger,
         'Unbekanntes Geschlecht behaelt Mutter');
       Check(DataModule2.tblPersonen6.FindKey([Basis + 6]), 'Mutter als Suchtreffer');
-      DataModule2.BeginneSuchtrefferAlsEltern;
+      DataModule2.BeginneSuchtrefferAlsEltern(ProbeSuchtrefferElternfeld);
+      CheckEquals(Basis + 6, DataModule2.tblPersonenVater.AsInteger);
+      DataModule2.tblPersonen.Cancel;
+      DataModule2.BeginneSuchtrefferAlsEltern(SuchtrefferElternfeld);
       Check(DataModule2.tblPersonen.State = dsEdit, 'Elternzuordnung bleibt offen');
       CheckEquals(Basis + 6, DataModule2.tblPersonenMutter.AsInteger);
       DataModule2.tblPersonen.Cancel;
       Check(DataModule2.tblPersonen6.FindKey([Basis + 2]), 'Vater als Suchtreffer');
-      DataModule2.BeginneSuchtrefferAlsEltern;
+      DataModule2.BeginneSuchtrefferAlsEltern(SuchtrefferElternfeld);
       CheckEquals(Basis + 2, DataModule2.tblPersonenVater.AsInteger);
       DataModule2.tblPersonen.Cancel;
     finally

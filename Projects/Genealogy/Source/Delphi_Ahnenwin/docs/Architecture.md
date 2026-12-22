@@ -146,6 +146,8 @@ Vertragsunit `AHNEheDaten`. Die Datumsauswahl fuer Personen und Ehen liegt
 ebenfalls in den jeweiligen Datenvertraegen. Bezugsdaten und
 Beziehungsaenderungen des Personenentwurfs stehen in `AHNPersonenDaten`;
 der ViewModel-Plan und die transaktionale Datenmodulabbildung bleiben getrennt.
+Auch die Elternzuordnung eines Suchtreffers wird vom Host als Modellregel
+uebergeben; das Datenmodul aktualisiert nur die betroffenen Felder.
 Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte

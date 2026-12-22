@@ -76,6 +76,13 @@ type
   TPersonenPlanErzeugen = function(ANeuePersonNummer: Integer):
     TPersonenAenderungen of object;
   TPersonenWiederhergestellt = procedure of object;
+  TKindElternZuordnung = record
+    Setzen: Boolean;
+    Vater, Mutter: Integer;
+  end;
+  TSuchtrefferKindEltern = function(const AGeschlecht: string;
+    APerson, APartner: Integer): TKindElternZuordnung;
+  TSuchtrefferElternfeld = function(const AGeschlecht: string): string;
 
 implementation
 
