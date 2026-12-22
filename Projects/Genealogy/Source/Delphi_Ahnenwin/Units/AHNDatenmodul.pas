@@ -14,7 +14,7 @@ interface
 
 uses
   Windows, SysUtils, Classes, DB, DBTables, DBCommon, DBClient, Forms,
-  Controls, Grids, ExtCtrls, AHNHelpers, AHNOrtVorschlaege, AHNOrtScan,
+  Controls, Grids, ExtCtrls, AHNOrtVorschlaege, AHNOrtScan,
   AHNPersonenlisteVertrag, AHNSpitzbasisVertrag, AHNNamenstageVertrag,
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
   AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
@@ -1245,7 +1245,8 @@ var
 
 implementation
 
-uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionDatenzugriff, StrUtils,
+uses AHNHelpers, AHNPersonenNummern, AHNVirtuelleFelder,
+  AHNAdoptionDatenzugriff, StrUtils,
   AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
   AHNZeichenHelfer, AHNSicherungFormat;
