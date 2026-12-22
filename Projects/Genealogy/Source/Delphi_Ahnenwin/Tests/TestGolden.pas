@@ -51,6 +51,7 @@ type
     procedure TestGedcomExportJahresfilter;
     procedure TestGedcomPaaraufbau;
     procedure TestEinzelpersonenScan;
+    procedure TestSpitzbasisScanDaten;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -75,6 +76,7 @@ uses
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM, AHNDatumsAnzeigeVM,
+  AHNSpitzbasisVertrag, AHNSpitzbasisDruckVM,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
   AHNListenFortschrittVertrag;
@@ -1737,6 +1739,90 @@ begin
     PruefeEheDatum(aedKirchlich, '1', '2', '1920');
     PruefeEheDatum(aedStandesamt, '3', '4', '1921');
     PruefeEheDatum(aedTrennung, '5', '6', '1922');
+  finally
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestSpitzbasisScanDaten;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  Gesamt: Integer;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'spitzbasis_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblEhen.EmptyTable;
+    Daten.tblPersonen.Open;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 11;
+    Daten.tblPersonenName.AsString := 'Alpha';
+    Daten.tblPersonenVornamen.AsString := 'Anna';
+    Daten.tblPersonenGeschlecht.AsString := 'W';
+    Daten.tblPersonenGebtag.AsString := '1';
+    Daten.tblPersonenGebmonat.AsString := '2';
+    Daten.tblPersonenGebjahr.AsString := '1900';
+    Daten.tblPersonenGebort.AsString := 'Bonn';
+    Daten.tblPersonenSttag.AsString := '3';
+    Daten.tblPersonenStmonat.AsString := '4';
+    Daten.tblPersonenStjahr.AsString := '1980';
+    Daten.tblPersonenStort.AsString := 'Koeln';
+    Daten.tblPersonen.Post;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 12;
+    Daten.tblPersonenVater.AsInteger := 11;
+    Daten.tblPersonenName.AsString := 'Beta';
+    Daten.tblPersonenVornamen.AsString := 'Bernd';
+    Daten.tblPersonenGeschlecht.AsString := 'M';
+    Daten.tblPersonenGebjahr.AsString := '1900';
+    Daten.tblPersonenStjahr.AsString := '1970';
+    Daten.tblPersonen.Post;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 13;
+    Daten.tblPersonenVater.AsInteger := 12;
+    Daten.tblPersonenName.AsString := 'Gamma';
+    Daten.tblPersonen.Post;
+    Daten.tblEhen2.Open;
+    Daten.tblEhen2.Append;
+    Daten.tblEhen2Nummer.AsInteger := 11;
+    Daten.tblEhen2Epnum.AsInteger := 15;
+    Daten.tblEhen2Verbind.AsString := 'Eheschliessung';
+    Daten.tblEhen2.Post;
+    Daten.tblEhen2.Close;
+
+    Daten.BereiteSpitzbasisScanVor(False, 0, Gesamt);
+    try
+      CheckEquals(3, Gesamt);
+      Daten.ScanneSpitzbasis(sbaAlleSpitzenAhnen, Gesamt, nil,
+        SpitzbasisLebensdatenFormatieren);
+      CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
+      Daten.tblAlphabetListe.First;
+      CheckEquals('11', Trim(Daten.tblAlphabetListeKn.AsString));
+      CheckEquals('Alpha Anna , oo * 1.2.1900 Bonn + 3.4.1980 Koeln',
+        Daten.tblAlphabetListeNamvorn.AsString);
+    finally
+      Daten.StelleSpitzbasisScanIndizesZurueck;
+      Daten.SchliesseSpitzbasisScan(True);
+    end;
+
+    Daten.BereiteSpitzbasisScanVor(False, 0, Gesamt);
+    try
+      Daten.ScanneSpitzbasis(sbaBasisAhnen, Gesamt, nil,
+        SpitzbasisLebensdatenFormatieren);
+      CheckEquals(1, Daten.tblAlphabetListe.RecordCount);
+      Daten.tblAlphabetListe.First;
+      CheckEquals('12', Trim(Daten.tblAlphabetListeKn.AsString));
+      CheckEquals('Beta Bernd (Nachfahren) * ..1900 + ..1970',
+        TrimRight(Daten.tblAlphabetListeNamvorn.AsString));
+    finally
+      Daten.StelleSpitzbasisScanIndizesZurueck;
+      Daten.SchliesseSpitzbasisScan(True);
+    end;
   finally
     Daten.Free;
   end;

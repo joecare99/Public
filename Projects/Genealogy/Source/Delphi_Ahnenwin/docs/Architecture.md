@@ -33,6 +33,12 @@ Auch die Altersberechnung liegt dort: Das Datenmodul beginnt weiterhin den
 Editier- und Ladevorgang, liest dann die Datumswerte und speichert das vom
 ViewModel berechnete Ergebnis mit dem bisherigen Post-/Finally-Ablauf.
 
+Die Lebensdatenzeilen des Spitz-/Basisahnen-Scans entstehen im
+`AHNSpitzbasisDruckVM`. Der Datenzugriff bleibt feldweise und die zwei
+Ausgabeschritte lesen das BDE-Feld erneut, damit dessen Leerzeichen- und
+Ereignisverhalten erhalten bleibt. Gemeinsame Anzeigezeichen stehen in
+`AHNLebensdatenUIStrings`.
+
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
 `Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.

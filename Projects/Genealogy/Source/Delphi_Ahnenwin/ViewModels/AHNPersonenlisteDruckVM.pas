@@ -29,7 +29,7 @@ type
 
 implementation
 
-uses SysUtils, AHNPersonenlisteUIStrings, AHNHelpers;
+uses SysUtils, AHNLebensdatenUIStrings, AHNHelpers;
 
 procedure TPersonenlistenDuplikatVerarbeitung.Zuruecksetzen;
 begin
@@ -82,14 +82,14 @@ begin
   begin
     Datum := ALesen(epGeburtstag) + '.' + ALesen(epGeburtsmonat) + '.' +
       ALesen(epGeburtsjahr);
-    Orte := PersonenlisteGeburt + DatumNormalisiertUnit1(Datum) + ' ' +
+    Orte := LebensdatenGeburt + DatumNormalisiertUnit1(Datum) + ' ' +
       ALesen(epGeburtsort);
   end
   else if (ALesen(epTaufjahr) <> '') or (ALesen(epTaufort) <> '') then
   begin
     Datum := ALesen(epTauftag) + '.' + ALesen(epTaufmonat) + '.' +
       ALesen(epTaufjahr);
-    Orte := PersonenlisteTaufe + DatumNormalisiertUnit1(Datum) + ' ' +
+    Orte := LebensdatenTaufe + DatumNormalisiertUnit1(Datum) + ' ' +
       ALesen(epTaufort);
   end;
   if (ALesen(epSterbejahr) <> '') or (ALesen(epSterbeort) <> '') then
@@ -113,19 +113,19 @@ function PersonenlistenOptionenText(const AWerte: TPersonenlistenOptionswerte;
 begin
   Result := '';
   if ploGeburtsjahr in AOptionen then
-    Result := Result + PersonenlisteGeburt + AWerte[ploGeburtsjahr];
+    Result := Result + LebensdatenGeburt + AWerte[ploGeburtsjahr];
   if ploGeburtsort in AOptionen then
     Result := Result + ' ' + Trim(AWerte[ploGeburtsort]);
   if ploTaufjahr in AOptionen then
-    Result := Result + PersonenlisteTaufe + AWerte[ploTaufjahr];
+    Result := Result + LebensdatenTaufe + AWerte[ploTaufjahr];
   if ploTaufort in AOptionen then
     Result := Result + ' ' + AWerte[ploTaufort];
   if ploSterbejahr in AOptionen then
-    Result := Result + PersonenlisteTod + AWerte[ploSterbejahr];
+    Result := Result + LebensdatenTod + AWerte[ploSterbejahr];
   if ploSterbeort in AOptionen then
     Result := Result + ' ' + AWerte[ploSterbeort];
   if ploBestattungsjahr in AOptionen then
-    Result := Result + PersonenlisteBestattung + AWerte[ploBestattungsjahr];
+    Result := Result + LebensdatenBestattung + AWerte[ploBestattungsjahr];
   if ploBestattungsort in AOptionen then
     Result := Result + ' ' + AWerte[ploBestattungsort];
   if ploBeruf in AOptionen then

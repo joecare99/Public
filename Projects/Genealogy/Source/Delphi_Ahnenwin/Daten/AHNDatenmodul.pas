@@ -101,6 +101,9 @@ type
     function PersonenSnapshot(DataSet: TDataSet): string;
     function LeseFamilienblattPerson7: TFamilienblattAdoptivPerson;
     function LeseEinzelpersonenWert(AWert: TEinzelpersonenWert): string;
+    function LeseSpitzbasisWert(AWert: TSpitzbasisWert): string;
+    function LeseSpitzbasisText: string;
+    procedure SchreibeSpitzbasisText(const AText: string);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -1012,7 +1015,8 @@ type
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
     procedure ScanneSpitzbasis(AArt: TSpitzbasisArt;
-      AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
+      AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt;
+      ALebensdatenFormatieren: TSpitzbasisLebensdatenFormatieren);
     procedure StelleSpitzbasisScanIndizesZurueck;
     procedure SchliesseSpitzbasisScan(AScanErfolgreich: Boolean);
     procedure OeffneSpitzbasisBerichtsdaten(AArt: TSpitzbasisArt);
@@ -7140,48 +7144,56 @@ begin
   end;
 end;
 
+function TDataModule2.LeseSpitzbasisWert(AWert: TSpitzbasisWert): string;
+begin
+  case AWert of
+    sbGebjahr: Result := tblPersonen6Gebjahr.AsString;
+    sbGebort: Result := tblPersonen6Gebort.AsString;
+    sbGebtag: Result := tblPersonen6Gebtag.AsString;
+    sbGebmonat: Result := tblPersonen6Gebmonat.AsString;
+    sbTaufjahr: Result := tblPersonen6Taufjahr.AsString;
+    sbTaufort: Result := tblPersonen6Taufort.AsString;
+    sbTauftag: Result := tblPersonen6Tauftag.AsString;
+    sbTaufmonat: Result := tblPersonen6Taufmonat.AsString;
+    sbStjahr: Result := tblPersonen6Stjahr.AsString;
+    sbStort: Result := tblPersonen6Stort.AsString;
+    sbSttag: Result := tblPersonen6Sttag.AsString;
+    sbStmonat: Result := tblPersonen6Stmonat.AsString;
+    sbBegjahr: Result := tblPersonen6Begjahr.AsString;
+    sbBegort: Result := tblPersonen6Begort.AsString;
+    sbBegtag: Result := tblPersonen6Begtag.AsString;
+    sbBegmonat: Result := tblPersonen6Begmonat.AsString;
+  else
+    Result := '';
+  end;
+end;
+
+function TDataModule2.LeseSpitzbasisText: string;
+begin
+  Result := tblAlphabetListeNamvorn.AsString;
+end;
+
+procedure TDataModule2.SchreibeSpitzbasisText(const AText: string);
+begin
+  tblAlphabetListeNamvorn.AsString := AText;
+end;
+
 procedure TDataModule2.ScanneSpitzbasis(AArt: TSpitzbasisArt;
-  AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt);
+  AGesamt: Integer; const AFortschritt: ISpitzbasisFortschritt;
+  ALebensdatenFormatieren: TSpitzbasisLebensdatenFormatieren);
 var
   datensatz: TDataSet;
   counter, geburtsJahr, sterbeJahr: Integer;
-  trenner, datum, textName: string;
+  trenner, textName: string;
   spitzenAhnen, probandenAhnen: Boolean;
-
-  procedure HaengeSpitzbasisDatenAn;
-  begin
-    if (tblPersonen6Gebjahr.AsString <> '') or (tblPersonen6Gebort.AsString <> '') then
-    begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Gebtag.AsString + '.' +
-        tblPersonen6Gebmonat.AsString + '.' + tblPersonen6Gebjahr.AsString);
-      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' * ' + datum + ' ' +
-        tblPersonen6Gebort.AsString;
-    end
-    else if (tblPersonen6Taufjahr.AsString <> '') or (tblPersonen6Taufort.AsString <> '') then
-    begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Tauftag.AsString + '.' +
-        tblPersonen6Taufmonat.AsString + '.' + tblPersonen6Taufjahr.AsString);
-      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' ~ ' + datum + ' ' +
-        tblPersonen6Taufort.AsString;
-    end;
-
-    if (tblPersonen6Stjahr.AsString <> '') or (tblPersonen6Stort.AsString <> '') then
-    begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Sttag.AsString + '.' +
-        tblPersonen6Stmonat.AsString + '.' + tblPersonen6Stjahr.AsString);
-      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' + ' + datum + ' ' +
-        tblPersonen6Stort.AsString;
-    end
-    else if (tblPersonen6Begjahr.AsString <> '') or (tblPersonen6Begort.AsString <> '') then
-    begin
-      datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonen6Begtag.AsString + '.' +
-        tblPersonen6Begmonat.AsString + '.' + tblPersonen6Begjahr.AsString);
-      tblAlphabetListeNamvorn.AsString := tblAlphabetListeNamvorn.AsString + ' # ' + datum + ' ' +
-        tblPersonen6Begort.AsString;
-    end;
-  end;
+  Zugriff: TSpitzbasisLebensdatenZugriff;
 
 begin
+  if not Assigned(ALebensdatenFormatieren) then
+    raise Exception.Create('Die Spitzbasis-Formatierung fehlt.');
+  Zugriff.LeseWert := LeseSpitzbasisWert;
+  Zugriff.LeseText := LeseSpitzbasisText;
+  Zugriff.SchreibeText := SchreibeSpitzbasisText;
   spitzenAhnen := AArt <> sbaBasisAhnen;
   probandenAhnen := AArt = sbaProbandenSpitzenAhnen;
   if probandenAhnen then
@@ -7220,7 +7232,7 @@ begin
           textName := tblPersonen6Name.AsString + ' ' + tblPersonen6Vornamen.AsString + ' ' + trenner;
         tblAlphabetListeNamvorn.AsString := textName;
         tblAlphabetListeKmt.AsString := tblPersonen6Lebensort.AsString;
-        HaengeSpitzbasisDatenAn;
+        ALebensdatenFormatieren(Zugriff);
         tblAlphabetListe.Post;
       end;
     end
@@ -7245,7 +7257,7 @@ begin
         tblAlphabetListeNamvorn.AsString := tblPersonen6Name.AsString + ' ' +
           tblPersonen6Vornamen.AsString + ' ' + trenner;
         tblAlphabetListeKmt.AsString := tblPersonen6Lebensort.AsString;
-        HaengeSpitzbasisDatenAn;
+        ALebensdatenFormatieren(Zugriff);
         tblAlphabetListe.Post;
       end;
     end;

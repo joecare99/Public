@@ -5,9 +5,20 @@ interface
 implementation
 
 uses SysUtils, Classes, DB, DBClient, TestFramework, AHNSpitzbasisVertrag,
-  AHNSpitzbasisDruckDienst;
+  AHNSpitzbasisDruckDienst, AHNSpitzbasisDruckVM;
 
 type
+  TSpitzbasisLebensdatenProbe = class
+  public
+    Werte: array[TSpitzbasisWert] of string;
+    Text: string;
+    Schreibanzahl: Integer;
+    SetzeSterbejahrNachErstemSchreiben: Boolean;
+    function LeseWert(AWert: TSpitzbasisWert): string;
+    function LeseText: string;
+    procedure SchreibeText(const AText: string);
+  end;
+
   TSpitzbasisDatenProbe = class(TInterfacedObject, ISpitzbasisDaten)
   public
     Ablauf: string;
@@ -62,7 +73,53 @@ type
     procedure FehlendeElternBeendenVorVorfahrenberechnung;
     procedure FehlendeProbandendatenBeendenOhneBericht;
     procedure ScanfehlerRaeumtScanUndFortschrittAuf;
+    procedure LebensdatenFormatierenNutztRueckfallUndAktuelleFelder;
   end;
+
+function TSpitzbasisLebensdatenProbe.LeseWert(AWert: TSpitzbasisWert): string;
+begin
+  Result := Werte[AWert];
+end;
+
+function TSpitzbasisLebensdatenProbe.LeseText: string;
+begin
+  Result := Text;
+end;
+
+procedure TSpitzbasisLebensdatenProbe.SchreibeText(const AText: string);
+begin
+  Text := TrimRight(AText);
+  Inc(Schreibanzahl);
+  if (Schreibanzahl = 1) and SetzeSterbejahrNachErstemSchreiben then
+    Werte[sbStjahr] := '1980';
+end;
+
+procedure TSpitzbasisDruckTests.LebensdatenFormatierenNutztRueckfallUndAktuelleFelder;
+var
+  Probe: TSpitzbasisLebensdatenProbe;
+  Zugriff: TSpitzbasisLebensdatenZugriff;
+begin
+  Probe := TSpitzbasisLebensdatenProbe.Create;
+  try
+    Zugriff.LeseWert := Probe.LeseWert;
+    Zugriff.LeseText := Probe.LeseText;
+    Zugriff.SchreibeText := Probe.SchreibeText;
+    Probe.Text := 'Person';
+    Probe.Werte[sbTaufort] := 'Kirche';
+    Probe.Werte[sbBegort] := 'Friedhof';
+    SpitzbasisLebensdatenFormatieren(Zugriff);
+    CheckEquals('Person ~  Kirche #  Friedhof', Probe.Text);
+    CheckEquals(2, Probe.Schreibanzahl);
+    Probe.Text := 'Person';
+    Probe.Schreibanzahl := 0;
+    Probe.SetzeSterbejahrNachErstemSchreiben := True;
+    SpitzbasisLebensdatenFormatieren(Zugriff);
+    CheckEquals('Person ~  Kirche + ..1980', Probe.Text);
+    CheckEquals(2, Probe.Schreibanzahl);
+  finally
+    Probe.Free;
+  end;
+end;
 
 function TSpitzbasisDatenProbe.PersonenAnzahl: Integer;
 begin
