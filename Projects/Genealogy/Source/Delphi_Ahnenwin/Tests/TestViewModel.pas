@@ -688,6 +688,7 @@ var
   Raster: ^TChartRows;
   Vertikal: Boolean;
   I, MaxX, MaxY: Integer;
+  QuellX, QuellY: array[0..4] of Integer;
 begin
   New(Raster);
   try
@@ -741,6 +742,36 @@ begin
     CheckEquals(1, Raster^[3][1]);
     CheckEquals(1, MaxX);
     CheckEquals(2, MaxY);
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    FillChar(QuellX, SizeOf(QuellX), 0);
+    FillChar(QuellY, SizeOf(QuellY), 0);
+    Raster^[1][0] := 17;
+    Raster^[1][1] := 6;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 1;
+    Raster^[2][0] := 18;
+    Raster^[2][1] := 6;
+    Raster^[2][2] := 1;
+    Raster^[2][3] := 20;
+    Raster^[2][5] := 1;
+    Raster^[2][10] := 10;
+    Raster^[2][11] := 10;
+    Raster^[3][0] := 19;
+    Raster^[3][1] := 7;
+    Raster^[3][2] := 1;
+    Raster^[3][3] := 30;
+    Raster^[3][5] := 2;
+    Raster^[3][7] := 10;
+    Raster^[3][8] := 20;
+    OrdneHistorischeNachfahrenVertikal(Raster^, QuellX, QuellY, 2, 4,
+      '', MaxX, MaxY);
+    CheckEquals(1, Raster^[3][7]);
+    CheckEquals(2, Raster^[3][8]);
+    CheckEquals(2, MaxX);
+    CheckEquals(2, MaxY);
+    CheckEquals(17, QuellX[1]);
+    CheckEquals(7, QuellY[3]);
   finally
     Dispose(Raster);
   end;

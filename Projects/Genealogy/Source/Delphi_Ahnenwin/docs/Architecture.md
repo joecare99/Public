@@ -40,8 +40,9 @@ Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
 dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
 Die separate Aufloesung von Elternzeilen beruecksichtigt eindeutige Paare
 und laesst mehrdeutige Zuordnungen offen.
-Die historische horizontale Nachfahren-Anordnung arbeitet dort ebenfalls
-auf dem uebergebenen Raster und liefert ihre Ausdehnung explizit zurueck.
+Die historische horizontale und vertikale Nachfahren-Anordnung arbeiten
+ebenfalls auf uebergebenen Rastern und liefern ihre Ausdehnung explizit
+zurueck.
 Die Verwandtschaftspruefung arbeitet auf einer abstrakten Personen- und
 Verbindungsquelle; die BDE-Implementierung liegt in `Daten`, ihre
 Zusammensetzung im `AHNVerwandtschaftsPruefDienst`.

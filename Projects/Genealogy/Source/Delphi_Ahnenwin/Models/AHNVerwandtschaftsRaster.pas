@@ -16,6 +16,9 @@ procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
   const AMasse: TGrafikRasterMasse);
+procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
+  var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
+  const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
 procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows;
   AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer);
 procedure LoeseNachfahrenElternzeilenAuf(var ARaster: TChartRows; AAnzahl: Integer);
@@ -24,7 +27,7 @@ procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
 
 implementation
 
-uses SysUtils;
+uses SysUtils, AHNVerwandtschaftsFormat;
 
 function RasterText(var ARaster: TChartRows; AZeile, ASpalte: Integer): PAnsiString;
 begin
@@ -159,6 +162,140 @@ end;
 procedure SetzeRasterFlachwert(var ARaster: TChartRows; AIndex, AWert: Integer);
 begin
   PInteger(PAnsiChar(@ARaster) + 4 * AIndex)^ := AWert;
+end;
+
+procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
+  var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
+  const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
+var
+  zeile, anzahl, generation, verarbeiteteZeile, generationZaehler, letzteZeile: Integer;
+  textHilf1, textHilf2, textHilf3, paar1, paar2: AnsiString;
+begin
+  verarbeiteteZeile := 0;
+  { 0056D129-222: mark pass for Vater d7 (zeile index) / Mutter d8,
+    stopping at rows 1 .. 011AE344-1; bytes 316/318 flag AVerarbeiteteListe
+    rows. Anchor edi = 011AE364 = zeile 1 d2: [edi] = d2(zeile),
+    [edi+4] = d3(zeile). }
+  if AAnzahl > 1 then                                         //0056D129-31
+    for zeile := 1 to AAnzahl - 1 do
+      if RasterFlachwert(ARaster, 102 * zeile + 2) > 0 then begin                    //0056D13F-47
+        OrdneNachfahrenElternZu(ARaster, zeile);
+      end;
+
+  { 0056D224-2D4: d10 partner pass - the partner zeile index is the
+    kindIndex's own index minus one, and x1/y1 are then synced back to
+    the 'Nachgr2' sources AQuellX/0252C718 (converted anchors:
+    [edi-8] = d0(zeile), [edi-4] = d1(zeile)). }
+  if AAnzahl > 1 then                                         //0056D224-C
+    for zeile := 1 to AAnzahl - 1 do
+      if RasterFlachwert(ARaster, 102 * zeile + 2) > 0 then begin                    //0056D248-B
+        OrdneNachfahrenPartnerZu(ARaster, zeile);
+        AQuellX[zeile] := RasterFlachwert(ARaster, 102 * zeile);                 //0056D2AE
+        AQuellY[zeile] := RasterFlachwert(ARaster, 102 * zeile + 1);             //0056D2B6
+      end;
+
+  { 0056D2D5-46A: alignment over father/mother pairs. Per zeile:
+    paar1 = Num2Str(d7) + '*' + Num2Str(d8) is rebuilt first (it is
+    built for every zeile - also for rows failing the d5/AVerarbeiteteListe
+    checks, mirroring the listing). Anchor conversions: [ebx] = d7,
+    [ebx+4] = d8, [ebx-8] = d5, [ebx-10] = d3, [ebx-1C] = d0 of the
+    zeile; sub_0056CAD4 pushes overlapping siblings. }
+  anzahl := Round(AGenerationen / 2) + 1;                            //0056D2D5-6
+  if anzahl > 0 then                                                 //0056D2E7-9
+    repeat
+      if AGenerationen >= 1 then begin                              //0056D2F2-F7
+        generation := AGenerationen;                                       //0056D300
+        repeat
+          letzteZeile := 0;                                             //0056D303
+          if AAnzahl > 0 then begin                           //0056D316-A
+            for zeile := 1 to AAnzahl do begin                  //0056D31B-450
+              FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 7), textHilf1);        //0056D31B-23
+              FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 8), textHilf2);       //0056D333-C
+              paar1 := textHilf1 + '*' + textHilf2;                          //0056D347-40
+              if RasterFlachwert(ARaster, 102 * zeile + 5) = generation then begin         //0056D354-60
+                FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 3), textHilf3);     //0056D366
+                if Pos(textHilf3, AVerarbeiteteListe) = 0 then begin             //0056D36E-E
+                  verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 7);                 //0056D384
+                  if RasterFlachwert(ARaster, 102 * zeile + 8) < verarbeiteteZeile then           //0056D386-C
+                    verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 8);
+                  FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 7), textHilf1);    //0056D395-D3B7
+                  FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 8), textHilf2);   //0056D3AD
+                  paar2 := textHilf1 + '*' + textHilf2;                      //0056D3BB-6
+                  if CompareStr(paar2, paar1) <> 0 then begin       //0056D3CB-9
+                    if (verarbeiteteZeile > 0) and (verarbeiteteZeile <> letzteZeile) then begin        //0056D3DB-2
+                      FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 7), textHilf1); //0056D3EA
+                      FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 8), textHilf2); //0056D402
+                      paar1 := textHilf1 + '*' + textHilf2;                  //0056D410
+                      if RasterFlachwert(ARaster, 102 * verarbeiteteZeile) > RasterFlachwert(ARaster, 102 * zeile) then //0056D41D-2
+                        SetzeRasterFlachwert(ARaster, 102 * zeile, RasterFlachwert(ARaster, 102 * verarbeiteteZeile)) //0056D43B-6
+                      else
+                        SetzeRasterFlachwert(ARaster, 102 * verarbeiteteZeile, RasterFlachwert(ARaster, 102 * zeile)); //0056D43B-D441
+                      VerschiebeUeberlappendeNachfahren(ARaster, AGenerationen, AAnzahl);                                 //0056D448
+                      letzteZeile := verarbeiteteZeile;                               //0056D44D
+                    end;
+                  end;
+                end;
+              end;
+            end;
+          end;
+          Dec(generation);                                                 //0056D45D
+        until generation <= 0;
+      end;
+      Dec(anzahl);                                                   //0056D531
+    until anzahl <= 0;
+
+  { 0056D46A-52B: alignment from generation 2 upward zeile by zeile - the
+    verarbeiteteZeile + 1 guard skips rows already covered by the last AVerarbeiteteListe
+    pair, then the d0 columns of both rows in a pair are equalized
+    (max of both) before sub_0056CAD4. }
+  if AGenerationen >= 2 then begin                                  //0056D46A-79
+    anzahl := AGenerationen - 2;                                     //0056D470
+    anzahl := anzahl + 1;                                             //0056D479
+    generationZaehler := 2;                                                       //0056D47A
+    repeat
+      letzteZeile := 0;                                                 //0056D481
+      if AAnzahl > 0 then begin                               //0056D486-91
+        for zeile := 1 to AAnzahl do begin                      //0056D496-D51E
+          if not ((verarbeiteteZeile + 1 >= RasterFlachwert(ARaster, 102 * zeile + 7)) and        //0056D49B-24
+                  (verarbeiteteZeile + 1 >= RasterFlachwert(ARaster, 102 * zeile + 8))) then begin
+            if RasterFlachwert(ARaster, 102 * zeile + 5) = generationZaehler then begin           //0056D4A7-AD
+              FormatiereGrafikNummer(RasterFlachwert(ARaster, 102 * zeile + 3), textHilf1);        //0056D4AF
+              if Pos(textHilf1, AVerarbeiteteListe) = 0 then begin                //0056D4BD-CD
+                verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 7);                   //0056D4CF-D6
+                if RasterFlachwert(ARaster, 102 * zeile + 8) < verarbeiteteZeile then
+                  verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 8);
+                if (verarbeiteteZeile > 0) and (verarbeiteteZeile <> letzteZeile) then begin            //0056D4DC-E3
+                  if RasterFlachwert(ARaster, 102 * verarbeiteteZeile) > RasterFlachwert(ARaster, 102 * zeile) then //0056D4E5-1
+                    SetzeRasterFlachwert(ARaster, 102 * zeile, RasterFlachwert(ARaster, 102 * verarbeiteteZeile)) //0056D503
+                  else
+                    SetzeRasterFlachwert(ARaster, 102 * verarbeiteteZeile, RasterFlachwert(ARaster, 102 * zeile)); //0056D503-9
+                  VerschiebeUeberlappendeNachfahren(ARaster, AGenerationen, AAnzahl);                                     //0056D510
+                  letzteZeile := verarbeiteteZeile;                                   //0056D515
+                end;
+              end;
+            end;
+          end;
+        end;
+      end;
+      Inc(generationZaehler);                                                     //0056D527
+      Dec(anzahl);                                                   //0056D52A-D34
+    until anzahl <= 0;
+  end;
+
+  OrdneNachfahren(ARaster, AAnzahl, True);
+  AMaxX := 0;
+  AMaxY := 0;
+  { 0056D53A-8A: track the maximal d0 column in AMaxX and the
+    maximal d1 zeile in AMaxY. }
+  zeile := 1;
+  while RasterFlachwert(ARaster, 102 * zeile + 2) > 0 do begin                      //0056D57E-8A
+    if RasterFlachwert(ARaster, 102 * zeile) > AMaxX then                   //0056D541-4
+      AMaxX := RasterFlachwert(ARaster, 102 * zeile);                       //0056D550
+    if RasterFlachwert(ARaster, 102 * zeile + 1) > AMaxY then               //0056D560-D
+      AMaxY := RasterFlachwert(ARaster, 102 * zeile + 1);                   //0056D578
+    Inc(zeile);                                                       //0056D57E
+  end;
+
 end;
 
 procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows;

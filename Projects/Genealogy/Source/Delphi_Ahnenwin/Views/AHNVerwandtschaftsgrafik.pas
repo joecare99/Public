@@ -100,11 +100,9 @@ uses
 procedure TForm13.nr2;
 var
   Grafikzeilen: TStringList;
-  zeile, kindIndex, startIndex, anzahl, generation, verarbeiteteZeile: Integer;
-  generationZaehler, letzteZeile, aktuelleGeneration, positionsIndex: Integer;
+  zeile, startIndex, anzahl, aktuelleGeneration, positionsIndex: Integer;
   textHilf1, textHilf2, textHilf3: AnsiString;
   markierteListe, verarbeiteteListe, generationText, meldung: AnsiString;
-  paar1, paar2: AnsiString;
 begin
   { 0056CB30: Nachfahren-Graph 'Nachgr2' vorbereiten (nr2). Same grid-A
     zeile layout as nr1 (anchor edi = 011AE35C = zeile 1 start, so
@@ -117,7 +115,6 @@ begin
     [ebp-40] = marker list, [ebp-44] = verarbeiteteListe list,
     [ebp-34] = last matched zeile, verarbeiteteZeile = the verarbeiteteListe zeile register
     (kept across both alignment phases, 0 on entry). }
-  verarbeiteteZeile := 0;
   gIntWert1313 := Round(gGrafikSkala * 45);                       //0056CB88-67
   gIntWert1314 := 30;                                              //0056CB6C
   gChartXAbstand := Round(gGrafikSkala * 30);                       //0056CB76
@@ -211,130 +208,8 @@ begin
     gIntWert1316 := Round(((gIntWert1322 * gIntWert135) +        //0056D0FF-10
       gIntWert135) * 4 / 5);
 
-  { 0056D129-222: mark pass for Vater d7 (zeile index) / Mutter d8,
-    stopping at rows 1 .. 011AE344-1; bytes 316/318 flag verarbeiteteListe
-    rows. Anchor edi = 011AE364 = zeile 1 d2: [edi] = d2(zeile),
-    [edi+4] = d3(zeile). }
-  if gIntWert1315 > 1 then                                         //0056D129-31
-    for zeile := 1 to gIntWert1315 - 1 do
-      if ChartAFlat(102 * zeile + 2) > 0 then begin                    //0056D13F-47
-        OrdneNachfahrenElternZu(gChartRasterA, zeile);
-      end;
-
-  { 0056D224-2D4: d10 partner pass - the partner zeile index is the
-    kindIndex's own index minus one, and x1/y1 are then synced back to
-    the 'Nachgr2' sources gArrWert13/0252C718 (converted anchors:
-    [edi-8] = d0(zeile), [edi-4] = d1(zeile)). }
-  if gIntWert1315 > 1 then                                         //0056D224-C
-    for zeile := 1 to gIntWert1315 - 1 do
-      if ChartAFlat(102 * zeile + 2) > 0 then begin                    //0056D248-B
-        OrdneNachfahrenPartnerZu(gChartRasterA, zeile);
-        gArrWert13[zeile] := ChartAFlat(102 * zeile);                 //0056D2AE
-        gArrWert132[zeile] := ChartAFlat(102 * zeile + 1);             //0056D2B6
-      end;
-
-  { 0056D2D5-46A: alignment over father/mother pairs. Per zeile:
-    paar1 = Num2Str(d7) + '*' + Num2Str(d8) is rebuilt first (it is
-    built for every zeile - also for rows failing the d5/verarbeiteteListe
-    checks, mirroring the listing). Anchor conversions: [ebx] = d7,
-    [ebx+4] = d8, [ebx-8] = d5, [ebx-10] = d3, [ebx-1C] = d0 of the
-    zeile; sub_0056CAD4 pushes overlapping siblings. }
-  anzahl := Round(gIntWert139 / 2) + 1;                            //0056D2D5-6
-  if anzahl > 0 then                                                 //0056D2E7-9
-    repeat
-      if gIntWert139 >= 1 then begin                              //0056D2F2-F7
-        generation := gIntWert139;                                       //0056D300
-        repeat
-          letzteZeile := 0;                                             //0056D303
-          if gIntWert1315 > 0 then begin                           //0056D316-A
-            for zeile := 1 to gIntWert1315 do begin                  //0056D31B-450
-              FormatiereGrafikNummer(ChartAFlat(102 * zeile + 7), textHilf1);        //0056D31B-23
-              FormatiereGrafikNummer(ChartAFlat(102 * zeile + 8), textHilf2);       //0056D333-C
-              paar1 := textHilf1 + '*' + textHilf2;                          //0056D347-40
-              if ChartAFlat(102 * zeile + 5) = generation then begin         //0056D354-60
-                FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf3);     //0056D366
-                if Pos(textHilf3, verarbeiteteListe) = 0 then begin             //0056D36E-E
-                  verarbeiteteZeile := ChartAFlat(102 * zeile + 7);                 //0056D384
-                  if ChartAFlat(102 * zeile + 8) < verarbeiteteZeile then           //0056D386-C
-                    verarbeiteteZeile := ChartAFlat(102 * zeile + 8);
-                  FormatiereGrafikNummer(ChartAFlat(102 * zeile + 7), textHilf1);    //0056D395-D3B7
-                  FormatiereGrafikNummer(ChartAFlat(102 * zeile + 8), textHilf2);   //0056D3AD
-                  paar2 := textHilf1 + '*' + textHilf2;                      //0056D3BB-6
-                  if CompareStr(paar2, paar1) <> 0 then begin       //0056D3CB-9
-                    if (verarbeiteteZeile > 0) and (verarbeiteteZeile <> letzteZeile) then begin        //0056D3DB-2
-                      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 7), textHilf1); //0056D3EA
-                      FormatiereGrafikNummer(ChartAFlat(102 * zeile + 8), textHilf2); //0056D402
-                      paar1 := textHilf1 + '*' + textHilf2;                  //0056D410
-                      if ChartAFlat(102 * verarbeiteteZeile) > ChartAFlat(102 * zeile) then //0056D41D-2
-                        SetChartAFlat(102 * zeile, ChartAFlat(102 * verarbeiteteZeile)) //0056D43B-6
-                      else
-                        SetChartAFlat(102 * verarbeiteteZeile, ChartAFlat(102 * zeile)); //0056D43B-D441
-                      VerschiebeUeberlappendeNachfahren(gChartRasterA, gIntWert139, gIntWert1315);                                 //0056D448
-                      letzteZeile := verarbeiteteZeile;                               //0056D44D
-                    end;
-                  end;
-                end;
-              end;
-            end;
-          end;
-          Dec(generation);                                                 //0056D45D
-        until generation <= 0;
-      end;
-      Dec(anzahl);                                                   //0056D531
-    until anzahl <= 0;
-
-  { 0056D46A-52B: alignment from generation 2 upward zeile by zeile - the
-    verarbeiteteZeile + 1 guard skips rows already covered by the last verarbeiteteListe
-    pair, then the d0 columns of both rows in a pair are equalized
-    (max of both) before sub_0056CAD4. }
-  if gIntWert139 >= 2 then begin                                  //0056D46A-79
-    anzahl := gIntWert139 - 2;                                     //0056D470
-    anzahl := anzahl + 1;                                             //0056D479
-    generationZaehler := 2;                                                       //0056D47A
-    repeat
-      letzteZeile := 0;                                                 //0056D481
-      if gIntWert1315 > 0 then begin                               //0056D486-91
-        for zeile := 1 to gIntWert1315 do begin                      //0056D496-D51E
-          if not ((verarbeiteteZeile + 1 >= ChartAFlat(102 * zeile + 7)) and        //0056D49B-24
-                  (verarbeiteteZeile + 1 >= ChartAFlat(102 * zeile + 8))) then begin
-            if ChartAFlat(102 * zeile + 5) = generationZaehler then begin           //0056D4A7-AD
-              FormatiereGrafikNummer(ChartAFlat(102 * zeile + 3), textHilf1);        //0056D4AF
-              if Pos(textHilf1, verarbeiteteListe) = 0 then begin                //0056D4BD-CD
-                verarbeiteteZeile := ChartAFlat(102 * zeile + 7);                   //0056D4CF-D6
-                if ChartAFlat(102 * zeile + 8) < verarbeiteteZeile then
-                  verarbeiteteZeile := ChartAFlat(102 * zeile + 8);
-                if (verarbeiteteZeile > 0) and (verarbeiteteZeile <> letzteZeile) then begin            //0056D4DC-E3
-                  if ChartAFlat(102 * verarbeiteteZeile) > ChartAFlat(102 * zeile) then //0056D4E5-1
-                    SetChartAFlat(102 * zeile, ChartAFlat(102 * verarbeiteteZeile)) //0056D503
-                  else
-                    SetChartAFlat(102 * verarbeiteteZeile, ChartAFlat(102 * zeile)); //0056D503-9
-                  VerschiebeUeberlappendeNachfahren(gChartRasterA, gIntWert139, gIntWert1315);                                     //0056D510
-                  letzteZeile := verarbeiteteZeile;                                   //0056D515
-                end;
-              end;
-            end;
-          end;
-        end;
-      end;
-      Inc(generationZaehler);                                                     //0056D527
-      Dec(anzahl);                                                   //0056D52A-D34
-    until anzahl <= 0;
-  end;
-
-  OrdneNachfahren(gChartRasterA, gIntWert1315, True);
-  gIntWert137 := 0;
-  gIntWert138 := 0;
-  { 0056D53A-8A: track the maximal d0 column in gIntWert137 and the
-    maximal d1 zeile in gIntWert138. }
-  zeile := 1;
-  while ChartAFlat(102 * zeile + 2) > 0 do begin                      //0056D57E-8A
-    if ChartAFlat(102 * zeile) > gIntWert137 then                   //0056D541-4
-      gIntWert137 := ChartAFlat(102 * zeile);                       //0056D550
-    if ChartAFlat(102 * zeile + 1) > gIntWert138 then               //0056D560-D
-      gIntWert138 := ChartAFlat(102 * zeile + 1);                   //0056D578
-    Inc(zeile);                                                       //0056D57E
-  end;
-
+  OrdneHistorischeNachfahrenVertikal(gChartRasterA, gArrWert13, gArrWert132,
+    gIntWert139, gIntWert1315, verarbeiteteListe, gIntWert137, gIntWert138);
   scrVertikal.LargeChange := pntGrafik.Width - 5;                    //0056D58C-91
   scrHorizontal.LargeChange := pntGrafik.Height - 5;                   //0056D5AD-C7
   scrVertikal.SmallChange := 10;                                     //0056D5D1
