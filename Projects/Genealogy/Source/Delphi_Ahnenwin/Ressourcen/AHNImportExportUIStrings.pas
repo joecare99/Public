@@ -19,6 +19,11 @@ const
   IEGedcomPruefhinweise = '%d Pr' + #252 + 'fhinweise im Importprotokoll.';
   IEGedcomAbgebrochen = 'GEDCOM-Import abgebrochen: ';
   IEGedcomTeilimportPruefen = 'Bereits importierte Daten bitte pr' + #252 + 'fen.';
+  IEGedcomOffeneAenderungen = 'Bitte speichern oder verwerfen Sie vor dem GEDCOM-Import alle offenen BDE-Aenderungen.';
+  IEGedcomDatenbankenVerschieden = 'Der GEDCOM-Import benoetigt alle Zieldateien in derselben BDE-Datenbank und Sitzung.';
+  IEGedcomTransaktionAktiv = 'Der GEDCOM-Import kann nicht innerhalb einer laufenden Transaktion gestartet werden.';
+  IEGedcomRollbackFehler = 'Rollback fehlgeschlagen: ';
+  IEGedcomVerwerfenFehler = 'Fehler beim Verwerfen offener Datensaetze:';
   IEOFBVorschauNichtVerfuegbar = 'Die Druckvorschau ist nicht verfuegbar.';
   IEOFBDatenNichtLesebereit = 'Die OFB-Daten sind nicht lesebereit.';
   IEOFBDruckfelderFehlen = 'Die OFB-Druckfelder fehlen.';

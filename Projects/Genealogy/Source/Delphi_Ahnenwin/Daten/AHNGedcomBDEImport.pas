@@ -24,7 +24,7 @@ function ImportiereGedcomModell(ADokument: TGedcomDokument;
 implementation
 
 uses Windows, DB, DBTables, Variants, StrUtils, AHNDatenmodul, AHNHelpers,
-  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, BDE;
+  AHNVirtuelleFelder, AHNCodeCombo, AHNEheDaten, BDE, AHNImportExportUIStrings;
 
 constructor TGedcomImportErgebnis.Create;
 begin
@@ -1250,8 +1250,55 @@ var
   Ereignis: TGedcomEreignis;
   QuellTabelle, OrtTabelle: TTable;
   Notizen, WeitereNotizen: TStringList;
-  AlterEhenIndex: string;
+  AlterEhenIndex, AlterPersonenIndex, AltePersonenIndexfelder: string;
   AlterEhenMaster: TDataSource;
+  Datenbank: TDatabase;
+  AlteIsolation: TTransIsolation;
+  Zurueckgerollt, EhenWiederhergestellt: Boolean;
+  Abbruchfehler: string;
+
+  procedure VerwerfeTabellenaenderung(ATabelle: TTable);
+  begin
+    try
+      if (ATabelle <> nil) and (ATabelle.State in [dsEdit, dsInsert]) then
+        ATabelle.Cancel;
+    except
+      on E: Exception do
+        Abbruchfehler := Abbruchfehler + #13#10 + ATabelle.TableName +
+          ': ' + E.Message;
+    end;
+  end;
+
+  procedure PruefeImportTabellen;
+  var
+    N: Integer;
+    Tabelle: TDBDataSet;
+    procedure PruefeDatenbank(ATabelle: TTable);
+    begin
+      if (CompareText(ATabelle.DatabaseName,
+          DataModule2.tblPersonen.DatabaseName) <> 0) or
+        (CompareText(ATabelle.SessionName,
+          DataModule2.tblPersonen.SessionName) <> 0) then
+        raise Exception.Create(IEGedcomDatenbankenVerschieden);
+    end;
+  begin
+    PruefeDatenbank(DataModule2.tblEhen);
+    PruefeDatenbank(DataModule2.tblAdoptionen);
+    PruefeDatenbank(DataModule2.tblGedcomQuellenTitel);
+    PruefeDatenbank(DataModule2.tblOrte);
+    for N := 0 to DataModule2.ComponentCount - 1 do
+      if DataModule2.Components[N] is TDBDataSet then
+      begin
+        Tabelle := TDBDataSet(DataModule2.Components[N]);
+        if Tabelle.Active and (Tabelle.State in [dsEdit, dsInsert]) and
+          (CompareText(Tabelle.DatabaseName,
+            DataModule2.tblPersonen.DatabaseName) = 0) and
+          (CompareText(Tabelle.SessionName,
+            DataModule2.tblPersonen.SessionName) = 0) then
+          raise Exception.Create(IEGedcomOffeneAenderungen + ' (' +
+            Tabelle.Name + ')');
+      end;
+  end;
 
   procedure AdoptivElternMerken(AVater, AMutter: Integer; const AKennung: string);
   begin
@@ -1596,6 +1643,14 @@ begin
     raise EBDEZeichenverlust.Create(
       'Die GEDCOM-Datei enthaelt Zeichen ausserhalb der lokalen ANSI-Zeichenkodierung. ' +
       'Es wurden keine Daten importiert.');
+  PruefeImportTabellen;
+  Datenbank := DataModule2.tblPersonen.OpenDatabase;
+  try
+    if Datenbank.InTransaction then
+      raise Exception.Create(IEGedcomTransaktionAktiv);
+  finally
+    DataModule2.tblPersonen.CloseDatabase(Datenbank);
+  end;
   BDEVerlust := PruefeBDEZeichenkodierung(AModell);
   Result := TGedcomImportErgebnis.Create;
   try
@@ -1608,19 +1663,34 @@ begin
   WeitereNotizen := TStringList.Create;
   QuellTabelle := nil;
   OrtTabelle := nil;
+  Zurueckgerollt := False;
+  EhenWiederhergestellt := False;
   AlterEhenIndex := DataModule2.tblEhen.IndexName;
+  AlterPersonenIndex := DataModule2.tblPersonen.IndexName;
+  AltePersonenIndexfelder := DataModule2.tblPersonen.IndexFieldNames;
   AlterEhenMaster := DataModule2.tblEhen.MasterSource;
   try
     DataModule2.BeginnePersonenLadevorgang;
-    DataModule2.tblPersonen.Open;
-    DataModule2.tblEhen.MasterSource := nil;
-    DataModule2.tblEhen.Open;
-    DataModule2.tblAdoptionen.Open;
-    QuellTabelle := KopieTabelle(DataModule2.tblGedcomQuellenTitel, 'tit');
-    OrtTabelle := KopieTabelle(DataModule2.tblOrte, 'ort_');
-    DataModule2.tblPersonen.DisableControls;
-    DataModule2.tblEhen.DisableControls;
     try
+      DataModule2.tblPersonen.Open;
+      DataModule2.tblEhen.MasterSource := nil;
+      DataModule2.tblEhen.Open;
+      DataModule2.tblAdoptionen.Open;
+      QuellTabelle := KopieTabelle(DataModule2.tblGedcomQuellenTitel, 'tit');
+      OrtTabelle := KopieTabelle(DataModule2.tblOrte, 'ort_');
+      DataModule2.tblPersonen.DisableControls;
+      try
+        DataModule2.tblEhen.DisableControls;
+        try
+      Datenbank := DataModule2.tblPersonen.OpenDatabase;
+      try
+        if Datenbank.InTransaction then
+          raise Exception.Create(IEGedcomTransaktionAktiv);
+        AlteIsolation := Datenbank.TransIsolation;
+        Datenbank.TransIsolation := tiDirtyRead;
+        try
+          Datenbank.StartTransaction;
+          try
       Hoechste := 0;
       DataModule2.tblPersonen.IndexName := '';
       DataModule2.tblPersonen.First;
@@ -1820,11 +1890,72 @@ begin
         for J := 0 to F.Kinder.Count - 1 do
           CHILVerweisUebernehmen(F, F.Kinder[J], Mann, Frau);
       end;
+            Datenbank.Commit;
+          except
+            on E: Exception do
+            begin
+              Abbruchfehler := '';
+              VerwerfeTabellenaenderung(DataModule2.tblPersonen);
+              VerwerfeTabellenaenderung(DataModule2.tblEhen);
+              VerwerfeTabellenaenderung(DataModule2.tblAdoptionen);
+              VerwerfeTabellenaenderung(QuellTabelle);
+              VerwerfeTabellenaenderung(OrtTabelle);
+              try
+                if Datenbank.InTransaction then
+                begin
+                  Datenbank.Rollback;
+                  Zurueckgerollt := True;
+                end;
+              except
+                on R: Exception do
+                  raise Exception.Create(E.Message + #13#10 +
+                    IEGedcomRollbackFehler + R.Message + Abbruchfehler);
+              end;
+              if Abbruchfehler <> '' then
+                E.Message := E.Message + #13#10 +
+                  IEGedcomVerwerfenFehler + Abbruchfehler;
+              raise;
+            end;
+          end;
+        finally
+          Datenbank.TransIsolation := AlteIsolation;
+        end;
+      finally
+        DataModule2.tblPersonen.CloseDatabase(Datenbank);
+      end;
+        finally
+          try
+            try
+              if Zurueckgerollt then
+              begin
+                DataModule2.tblPersonen.Refresh;
+                if AltePersonenIndexfelder <> '' then
+                  DataModule2.tblPersonen.IndexFieldNames := AltePersonenIndexfelder
+                else
+                  DataModule2.tblPersonen.IndexName := AlterPersonenIndex;
+              end;
+            finally
+              try
+                DataModule2.tblEhen.IndexName := AlterEhenIndex;
+              finally
+                DataModule2.tblEhen.MasterSource := AlterEhenMaster;
+              end;
+              EhenWiederhergestellt := True;
+            end;
+          finally
+            DataModule2.tblEhen.EnableControls;
+          end;
+        end;
+      finally
+        DataModule2.tblPersonen.EnableControls;
+      end;
     finally
-      DataModule2.tblEhen.IndexName := AlterEhenIndex;
-      DataModule2.tblEhen.MasterSource := AlterEhenMaster;
-      DataModule2.tblEhen.EnableControls;
-      DataModule2.tblPersonen.EnableControls;
+      if not EhenWiederhergestellt then
+        try
+          DataModule2.tblEhen.IndexName := AlterEhenIndex;
+        finally
+          DataModule2.tblEhen.MasterSource := AlterEhenMaster;
+        end;
     end;
     Result.Meldung := Format(
       '%d Personen, %d Familien und %d Adoptionen eingelesen.' +

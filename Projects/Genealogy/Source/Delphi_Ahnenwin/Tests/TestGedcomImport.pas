@@ -6,6 +6,8 @@ uses TestFramework;
 
 type
   TGedcomImportTests = class(TTestCase)
+  protected
+    procedure SetUp; override;
   published
     procedure TestAnzeigeBewahrtGedcomAenderungszeit;
     procedure TestRufnameSpitznameUndTodesursache;
@@ -16,6 +18,7 @@ type
     procedure TestZWiederherstellungBewahrtAenderungszeiten;
     procedure TestBDEVerlustDialogStandardmaessigAbbrechen;
     procedure TestBDETabellentreiberVorImportPruefen;
+    procedure TestImportRollbackUndVoraussetzungen;
     {$IFDEF UNICODE}
     procedure TestNichtDarstellbareZeichenBrechenVorAenderungenAb;
     {$ENDIF}
@@ -29,7 +32,7 @@ type
 implementation
 
 uses
-  Windows, Messages, SysUtils, Classes, Variants, Dialogs, DB, Forms, GoldenKontext,
+  Windows, Messages, SysUtils, Classes, Variants, Dialogs, DB, DBTables, Forms, GoldenKontext,
   AHNImportExport, AHNHauptfenster, AHNDatenmodul, AHNVirtuelleFelder,
   AHNGedcomBaum, AHNGedcomModell, AHNGedcomBDEImport, AHNHelpers,
   AHNGedcomExportVertrag, AHNGedcomExportSchreiber, AHNGedcomExportDienst;
@@ -37,6 +40,11 @@ uses
 type
   TTestOeffnenDialog = class(TOpenDialog)
     function Execute(ParentWnd: HWND): Boolean; override;
+  end;
+
+  EImportTestfehler = class(Exception);
+  TImportFehlerProbe = class
+    procedure NachPost(DataSet: TDataSet);
   end;
 
   TDialogAntwort = class(TThread)
@@ -56,6 +64,19 @@ var
   ProtokollStandardNein: Integer;
   ProtokollJa: Boolean;
   GeoeffneteProtokolldatei: string;
+
+procedure TGedcomImportTests.SetUp;
+begin
+  inherited SetUp;
+  if DataModule2.tblEhen.Active and (DataModule2.tblEhen.State = dsEdit) and
+    not DataModule2.tblEhen.Modified then
+    DataModule2.tblEhen.Cancel;
+end;
+
+procedure TImportFehlerProbe.NachPost(DataSet: TDataSet);
+begin
+  raise EImportTestfehler.Create('Fehler nach Post: ' + DataSet.Name);
+end;
 
 function TestProtokollOeffnen(const ADatei: string): Boolean;
 begin
@@ -307,6 +328,245 @@ begin
     DataModule2.tblPersonen.Last;
     CheckEquals('#test', DataModule2.tblPersonenName.AsString);
   finally
+    if FileExists(Pfad) then DeleteFile(PChar(Pfad));
+  end;
+end;
+
+procedure TGedcomImportTests.TestImportRollbackUndVoraussetzungen;
+var
+  Pfad, AlteDatenbank, AlterIndex, AlterPersonenIndex: string;
+  Gedcom: TStringList;
+  Dokument: TGedcomDokument;
+  Modell: TGedcomModell;
+  Ergebnis: TGedcomImportErgebnis;
+  Original: array[0..4] of TTable;
+  Kontrolle: array[0..4] of TTable;
+  Vorher: array[0..4] of TStringList;
+  Anzahl: array[0..4] of Integer;
+  I, Phase: Integer;
+  VorPost: array[0..2] of TDataSetNotifyEvent;
+  AlterMaster: TDataSource;
+  Datenbank: TDatabase;
+  AlteIsolation: TTransIsolation;
+  Probe: TImportFehlerProbe;
+  Fehler, AdoptionenAktiv: Boolean;
+
+  procedure Tabelleninhalt(ATabelle: TTable; AListe: TStringList);
+  var
+    N: Integer;
+    Zeile, Wert: string;
+    Bytes: TMemoryStream;
+    B: Byte;
+  begin
+    AListe.Clear;
+    ATabelle.Refresh;
+    ATabelle.First;
+    while not ATabelle.Eof do
+    begin
+      Zeile := '';
+      for N := 0 to ATabelle.FieldCount - 1 do
+        if ATabelle.Fields[N].IsNull then
+          Zeile := Zeile + 'N;'
+        else
+        begin
+          if ATabelle.Fields[N].IsBlob then
+          begin
+            Bytes := TMemoryStream.Create;
+            try
+              TBlobField(ATabelle.Fields[N]).SaveToStream(Bytes);
+              Bytes.Position := 0;
+              Wert := '';
+              while Bytes.Position < Bytes.Size do
+              begin
+                Bytes.ReadBuffer(B, SizeOf(B));
+                Wert := Wert + IntToHex(B, 2);
+              end;
+            finally
+              Bytes.Free;
+            end;
+          end
+          else
+            Wert := ATabelle.Fields[N].AsString;
+          Zeile := Zeile + IntToStr(Length(Wert)) + ':' + Wert;
+        end;
+      AListe.Add(Zeile);
+      ATabelle.Next;
+    end;
+    AListe.Sort;
+  end;
+
+  procedure PruefeUnveraendert;
+  var
+    N: Integer;
+    Nachher: TStringList;
+  begin
+    Nachher := TStringList.Create;
+    try
+      for N := Low(Kontrolle) to High(Kontrolle) do
+      begin
+        Tabelleninhalt(Kontrolle[N], Nachher);
+        CheckEquals(Anzahl[N], Kontrolle[N].RecordCount,
+          'Datensatzanzahl ' + Original[N].TableName);
+        CheckEquals(Vorher[N].Text, Nachher.Text,
+          'Tabelleninhalt ' + Original[N].TableName);
+      end;
+    finally
+      Nachher.Free;
+    end;
+  end;
+
+begin
+  CheckEquals('', SetupFehler);
+  Pfad := TempDatenPfad + 'rollback-test.ged';
+  Gedcom := TStringList.Create;
+  Dokument := TGedcomDokument.Create;
+  Modell := nil;
+  Ergebnis := nil;
+  Probe := TImportFehlerProbe.Create;
+  Original[0] := DataModule2.tblPersonen;
+  Original[1] := DataModule2.tblEhen;
+  Original[2] := DataModule2.tblAdoptionen;
+  Original[3] := DataModule2.tblGedcomQuellenTitel;
+  Original[4] := DataModule2.tblOrte;
+  for I := Low(Kontrolle) to High(Kontrolle) do
+  begin
+    Kontrolle[I] := nil;
+    Vorher[I] := nil;
+  end;
+  for I := Low(VorPost) to High(VorPost) do
+    VorPost[I] := Original[I].AfterPost;
+  AlterMaster := DataModule2.tblEhen.MasterSource;
+  AlterIndex := DataModule2.tblEhen.IndexName;
+  AlterPersonenIndex := DataModule2.tblPersonen.IndexName;
+  try
+    Gedcom.Text := '0 HEAD'#13#10'1 CHAR ANSI'#13#10 +
+      '0 @I1@ INDI'#13#10'1 NAME Vater /Rollbacktest/'#13#10 +
+      '1 BIRT'#13#10'2 PLAC RollbackTestort'#13#10 +
+      '2 SOUR @S1@'#13#10 +
+      '0 @I2@ INDI'#13#10'1 NAME Mutter /Rollbacktest/'#13#10 +
+      '0 @I3@ INDI'#13#10'1 NAME Kind /Rollbacktest/'#13#10 +
+      '1 FAMC @F1@'#13#10'2 PEDI adopted'#13#10 +
+      '0 @F1@ FAM'#13#10'1 HUSB @I1@'#13#10'1 WIFE @I2@'#13#10 +
+      '1 CHIL @I3@'#13#10 +
+      '0 @S1@ SOUR'#13#10'1 TITL RollbackTestquelle'#13#10 +
+      '0 TRLR'#13#10;
+    Gedcom.SaveToFile(Pfad);
+    Dokument.LadeDatei(Pfad);
+    Modell := TGedcomModell.Create(Dokument);
+    for I := Low(Kontrolle) to High(Kontrolle) do
+    begin
+      Kontrolle[I] := TTable.Create(nil);
+      Kontrolle[I].SessionName := Original[I].SessionName;
+      Kontrolle[I].DatabaseName := Original[I].DatabaseName;
+      Kontrolle[I].TableName := Original[I].TableName;
+      Kontrolle[I].Open;
+      Anzahl[I] := Kontrolle[I].RecordCount;
+      Vorher[I] := TStringList.Create;
+      Tabelleninhalt(Kontrolle[I], Vorher[I]);
+    end;
+
+    DataModule2.tblPersonen.Edit;
+    try
+      DataModule2.tblPersonenName.AsString := 'Ungespeicherter Test';
+      Fehler := False;
+      try
+        Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+      except
+        on E: Exception do Fehler := Pos('offenen BDE-Aenderungen', E.Message) > 0;
+      end;
+      Check(Fehler, 'Import muss bei offenen Aenderungen abbrechen');
+      Check(DataModule2.tblPersonen.State = dsEdit, 'Bearbeitung bleibt offen');
+      CheckEquals('Ungespeicherter Test', DataModule2.tblPersonenName.AsString);
+    finally
+      DataModule2.tblPersonen.Cancel;
+    end;
+    PruefeUnveraendert;
+
+    AdoptionenAktiv := DataModule2.tblAdoptionen.Active;
+    AlteDatenbank := DataModule2.tblAdoptionen.DatabaseName;
+    DataModule2.tblAdoptionen.Close;
+    try
+      DataModule2.tblAdoptionen.DatabaseName := 'AndereTestdatenbank';
+      Fehler := False;
+      try
+        Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+      except
+        on E: Exception do Fehler := Pos('derselben BDE-Datenbank', E.Message) > 0;
+      end;
+      Check(Fehler, 'Import muss unterschiedliche Datenbanken ablehnen');
+    finally
+      DataModule2.tblAdoptionen.DatabaseName := AlteDatenbank;
+      if AdoptionenAktiv then DataModule2.tblAdoptionen.Open;
+    end;
+    PruefeUnveraendert;
+
+    Datenbank := DataModule2.tblPersonen.OpenDatabase;
+    try
+      AlteIsolation := Datenbank.TransIsolation;
+      Datenbank.TransIsolation := tiDirtyRead;
+      try
+        Datenbank.StartTransaction;
+        try
+          Fehler := False;
+          try
+            Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+          except
+            on E: Exception do Fehler := Pos('laufenden Transaktion', E.Message) > 0;
+          end;
+          Check(Fehler, 'Import muss fremde Transaktion ablehnen');
+          Check(Datenbank.InTransaction, 'Fremde Transaktion bleibt aktiv');
+        finally
+          if Datenbank.InTransaction then Datenbank.Rollback;
+        end;
+      finally
+        Datenbank.TransIsolation := AlteIsolation;
+      end;
+    finally
+      DataModule2.tblPersonen.CloseDatabase(Datenbank);
+    end;
+    PruefeUnveraendert;
+
+    for Phase := Low(VorPost) to High(VorPost) do
+    begin
+      DataModule2.tblPersonen.IndexName := 'namgeb';
+      Original[Phase].AfterPost := Probe.NachPost;
+      Fehler := False;
+      try
+        try
+          Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+        except
+          on E: EImportTestfehler do Fehler := True;
+        end;
+      finally
+        Original[Phase].AfterPost := VorPost[Phase];
+      end;
+      Check(Fehler, 'Import muss nach Post abbrechen: ' + Original[Phase].Name);
+      Check(DataModule2.tblEhen.MasterSource = AlterMaster,
+        'Masterbindung wird nach Fehler wiederhergestellt');
+      CheckEquals(AlterIndex, DataModule2.tblEhen.IndexName,
+        'Eheindex wird nach Fehler wiederhergestellt');
+      CheckEquals('namgeb', DataModule2.tblPersonen.IndexName,
+        'Personenindex wird nach Fehler wiederhergestellt');
+      PruefeUnveraendert;
+    end;
+    Ergebnis := ImportiereGedcomModell(Dokument, Modell);
+    CheckEquals(3, Ergebnis.Personen, 'Import nach Rollback funktioniert');
+    CheckEquals(1, Ergebnis.Familien);
+    CheckEquals(1, Ergebnis.Adoptionen);
+  finally
+    for I := Low(VorPost) to High(VorPost) do
+      Original[I].AfterPost := VorPost[I];
+    DataModule2.tblPersonen.IndexName := AlterPersonenIndex;
+    for I := Low(Kontrolle) to High(Kontrolle) do
+    begin
+      Kontrolle[I].Free;
+      Vorher[I].Free;
+    end;
+    Ergebnis.Free;
+    Modell.Free;
+    Dokument.Free;
+    Probe.Free;
+    Gedcom.Free;
     if FileExists(Pfad) then DeleteFile(PChar(Pfad));
   end;
 end;

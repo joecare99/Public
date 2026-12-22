@@ -46,6 +46,18 @@ GEDCOM-`ENGA` erzeugt bei zwei aufloesbaren Partnern beidseitig die
 Verbindungsart `Verlobung`; ein `MARR` hat immer Vorrang. Das Verlobungsdatum
 bleibt im geschuetzten Kommentar erhalten, nicht in einem Heiratsdatumsfeld.
 
+Der GEDCOM-BDE-Import schreibt Personen, Verbindungen, Adoptionen, Quellen
+und Orte in einer lokalen Transaktion derselben BDE-Datenbank und Sitzung.
+Offene BDE-Bearbeitungen im Datenmodul, unterschiedliche Datenbanken und
+bereits laufende Transaktionen verhindern den Import. Bei Schreibfehlern
+werden offene Importdatensaetze verworfen und ein Rollback versucht; danach
+wird die Personenansicht vor der Wiederaktivierung aktualisiert. Der Test
+vergleicht Tabelleninhalte nach Fehlern an mehreren Post-Stellen und prueft
+einen anschliessenden Import. Ein Fehler beim Rollback wird gemeldet; bei
+Prozessabsturz, BDE-/Speicherfehlern oder externen Zugriffen besteht keine
+pauschal nachgewiesene Wiederherstellungsgarantie. Sicherungen bleiben noetig.
+Ausserhalb des Datenmoduls geoeffnete Bearbeitungen werden nicht ermittelt.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende
