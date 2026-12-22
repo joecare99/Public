@@ -5,6 +5,16 @@ interface
 uses Classes;
 
 type
+  TGeschachtelteStartperson = record
+    Name, Vornamen, Beruf, Religion: string;
+    Gebtag, Gebmonat, Gebjahr: string;
+    Tauftag, Taufmonat, Taufjahr: string;
+    Sttag, Stmonat, Stjahr: string;
+  end;
+  TGeschachtelteStartpersonFormatieren = procedure(
+    const APerson: TGeschachtelteStartperson; out AZeile, ATitel,
+    AUntertitel: string);
+
   IGeschachtelteNachfahrenDaten = interface
     ['{E3E9AE91-7CC8-4203-9B08-3D994D487C3D}']
     function PersonenAnzahl: Integer;

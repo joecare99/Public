@@ -5,7 +5,7 @@ interface
 implementation
 
 uses SysUtils, Classes, TestFramework, AHNGeschachtelteNachfahrenVertrag,
-  AHNGeschachtelteNachfahrenDienst;
+  AHNGeschachtelteNachfahrenDienst, AHNGeschachtelteNachfahrenFormat;
 
 type
   TGeschachtelteDatenProbe = class(TInterfacedObject,
@@ -56,6 +56,8 @@ type
     procedure FehlendePersonenBeendenVorAuswahlUndDatenaufbau;
     procedure LeereAuswahlBeendetVorFilterUndBericht;
     procedure OhneJahresfilterWirdFilterSchrittUebersprungen;
+    procedure StartpersonFormatiertGeburtUndTod;
+    procedure StartpersonVerwendetTaufeUndFehlendeJahre;
   end;
 
 function TGeschachtelteDatenProbe.PersonenAnzahl: Integer;
@@ -204,6 +206,47 @@ begin
     FDatenObjekt.Ablauf);
   CheckEquals('Kontext;Speichern;Register;Auswahl;Bericht;Finalisieren;',
     FAnsichtObjekt.Ablauf);
+end;
+
+procedure TGeschachtelteNachfahrenTests.StartpersonFormatiertGeburtUndTod;
+var
+  Person: TGeschachtelteStartperson;
+  Zeile, Titel, Untertitel: string;
+begin
+  Person.Name := 'Mueller';
+  Person.Vornamen := 'Anna';
+  Person.Beruf := 'Lehrerin';
+  Person.Religion := 'ev';
+  Person.Gebtag := '01';
+  Person.Gebmonat := '02';
+  Person.Gebjahr := '1900';
+  Person.Taufjahr := '1901';
+  Person.Sttag := '03';
+  Person.Stmonat := '04';
+  Person.Stjahr := '1980';
+  FormatiereGeschachtelteStartperson(Person, Zeile, Titel, Untertitel);
+  CheckEquals('MUELLER Anna, Lehrerin  ev * 01.02.1900 + 03.04.1980', Zeile);
+  CheckEquals('Nachfahren von', Titel);
+  CheckEquals('MUELLER Anna, Lehrerin  ev (1900 - 1980)', Untertitel);
+end;
+
+procedure TGeschachtelteNachfahrenTests.StartpersonVerwendetTaufeUndFehlendeJahre;
+var
+  Person: TGeschachtelteStartperson;
+  Zeile, Titel, Untertitel: string;
+begin
+  Person.Name := 'Test';
+  Person.Vornamen := 'Max';
+  Person.Tauftag := '05';
+  Person.Taufmonat := '06';
+  Person.Taufjahr := '1800';
+  FormatiereGeschachtelteStartperson(Person, Zeile, Titel, Untertitel);
+  CheckEquals('TEST Max,    ~ 05.06.1800', Zeile);
+  CheckEquals('TEST Max,    ( - )', Untertitel);
+  Person.Taufjahr := '';
+  FormatiereGeschachtelteStartperson(Person, Zeile, Titel, Untertitel);
+  CheckEquals('TEST Max,   ', Zeile);
+  CheckEquals('TEST Max,    ( - )', Untertitel);
 end;
 
 initialization

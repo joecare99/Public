@@ -5117,6 +5117,10 @@ begin
     Form1.anzeigen;
     Form1.geschachtelt1Click(nil);
     Check(DruckvorschauForm.Visible, 'Geschachtelte Nachfahren oeffnen die Vorschau');
+    Check(Pos('Testberuf', DruckvorschauForm.ListenZeilen[0]) > 0,
+      'Startzeile enthaelt den Beruf der ausgewaehlten Person');
+    Check(Pos('1890', DruckvorschauForm.ListenZeilen[0]) > 0,
+      'Startzeile enthaelt das Geburtsjahr der ausgewaehlten Person');
     Check(Pos('NACHTEST1', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,
       'Geschachtelte Vorschau enthaelt die Startperson');
     Check(Pos('NACHTEST6', UpperCase(DruckvorschauForm.ListenZeilen.Text)) > 0,

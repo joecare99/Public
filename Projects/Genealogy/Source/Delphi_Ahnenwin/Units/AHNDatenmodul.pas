@@ -20,7 +20,8 @@ uses
   AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
-  AHNListenFortschrittVertrag, AHNSicherungVertrag;
+  AHNListenFortschrittVertrag, AHNSicherungVertrag,
+  AHNGeschachtelteNachfahrenVertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1010,6 +1011,7 @@ type
     procedure BereiteGeschachtelteNachfahrenJahresfilterVor(AJahr: Integer);
     procedure ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
       const AGeschlecht: string; AZeilen: TStrings;
+      AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
       out ATitel, AUntertitel: string);
     procedure BereiteSpitzbasisScanVor(AProbandenAhnen: Boolean;
       AJahresfilter: Integer; out AGesamt: Integer);
@@ -7064,10 +7066,12 @@ end;
 
 procedure TDataModule2.ErzeugeGeschachtelteNachfahren(AStartNummer: Integer;
   const AGeschlecht: string; AZeilen: TStrings;
+  AStartpersonFormatieren: TGeschachtelteStartpersonFormatieren;
   out ATitel, AUntertitel: string);
 var
   vaterIstElternteil: Boolean;
-  datumKette, datum, textName, zeilenText, untertitel: string;
+  datum, textName, zeilenText: string;
+  startperson: TGeschachtelteStartperson;
 
   function Partnerliste(ANummer: Integer): string;
   begin
@@ -7356,39 +7360,21 @@ begin
   tblPersonen7.Open;
   tblEhen4.Open;
 
-  textName := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
-  untertitel := textName + ' ' + tblPersonenVornamen.AsString + ', ' +
-    tblPersonenBeruf.AsString + '  ' + tblPersonenReligion.AsString;
-  datumKette := '';
-  if tblPersonenGebjahr.AsString <> '' then
-  begin
-    datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonenGebtag.AsString + '.' +
-      tblPersonenGebmonat.AsString + '.' + tblPersonenGebjahr.AsString);
-    datumKette := ' * ' + Trim(datum);
-  end
-  else if tblPersonenTaufjahr.AsString <> '' then
-  begin
-    datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonenTauftag.AsString + '.' +
-      tblPersonenTaufmonat.AsString + '.' + tblPersonenTaufjahr.AsString);
-    datumKette := ' ~ ' + Trim(datum);
-  end;
-  if tblPersonenStjahr.AsString <> '' then
-  begin
-    datum := AHNHelpers.DatumNormalisiertUnit1(tblPersonenSttag.AsString + '.' +
-      tblPersonenStmonat.AsString + '.' + tblPersonenStjahr.AsString);
-    datumKette := datumKette + ' + ' + Trim(datum);
-  end;
-  AZeilen.Add(untertitel + datumKette);
-  if tblPersonenGebjahr.AsString <> '' then
-    untertitel := untertitel + ' (' + tblPersonenGebjahr.AsString + ' - '
-  else
-    untertitel := untertitel + ' ( - ';
-  if tblPersonenStjahr.AsString <> '' then
-    untertitel := untertitel + tblPersonenStjahr.AsString + ')'
-  else
-    untertitel := untertitel + ')';
-  ATitel := 'Nachfahren von';
-  AUntertitel := untertitel;
+  startperson.Name := tblPersonenName.AsString;
+  startperson.Vornamen := tblPersonenVornamen.AsString;
+  startperson.Beruf := tblPersonenBeruf.AsString;
+  startperson.Religion := tblPersonenReligion.AsString;
+  startperson.Gebtag := tblPersonenGebtag.AsString;
+  startperson.Gebmonat := tblPersonenGebmonat.AsString;
+  startperson.Gebjahr := tblPersonenGebjahr.AsString;
+  startperson.Tauftag := tblPersonenTauftag.AsString;
+  startperson.Taufmonat := tblPersonenTaufmonat.AsString;
+  startperson.Taufjahr := tblPersonenTaufjahr.AsString;
+  startperson.Sttag := tblPersonenSttag.AsString;
+  startperson.Stmonat := tblPersonenStmonat.AsString;
+  startperson.Stjahr := tblPersonenStjahr.AsString;
+  AStartpersonFormatieren(startperson, zeilenText, ATitel, AUntertitel);
+  AZeilen.Add(zeilenText);
 
   tblEhen4.IndexName := DSIndexNummer;
   tblPersonen7.IndexName := '';

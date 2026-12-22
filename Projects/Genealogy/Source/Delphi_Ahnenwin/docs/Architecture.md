@@ -178,6 +178,10 @@ Der Spitzvorfahrenlauf uebergibt ebenfalls nur typisierte Zustands- und
 Regelcallbacks; das Datenmodul referenziert dabei kein konkretes Laufmodell.
 Die Verwandtschaftssuche liefert Ketteneintraege ebenfalls ueber einen
 Personendaten-Callback statt eine konkrete Sammlung zu erwarten.
+Fuer den geschachtelten Nachfahrenbericht liefert das Datenmodul die Daten
+der Startperson an einen Format-Callback; die Startzeile und Berichtstitel
+entstehen in `AHNGeschachtelteNachfahrenFormat`. Der weitere Nachfahrenscan
+und die Formatierung seiner Zeilen verbleiben vorerst im Datenmodul.
 Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
 auch die verbleibenden Listen-, Familien-, Sicherungs- und Verwandtschaftstypen
 liegen nun in ihren jeweiligen Basisvertraegen.
