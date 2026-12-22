@@ -28,6 +28,7 @@ type
     procedure TestVerbindungsartExitNormalisiertUndSpeichert;
     procedure TestVerbindungsartExitVerwendetControlDatenquelle;
     procedure TestEheortVerwendetControlDatenquelle;
+    procedure TestEhequelleVerwendetFrameDatenquelle;
     procedure TestTabExitVerwendetFrameDatenquelle;
     procedure TestTabExitMeldetPostingfehler;
     procedure TestGemeinsameElternOhneEhe;
@@ -42,7 +43,7 @@ implementation
 
 uses
   AHNDatenmodul, AHNHauptfenster, GoldenKontext, Grids, AHNWinModel,
-  AHNEheDaten, AHNHelpers, AHNPersonenDaten, DBClient, DBTables, Variants;
+  AHNEheDaten, AHNHelpers, AHNPersonenDaten, AHNGlobals, DBClient, DBTables, Variants;
 
 procedure TEheHostTests.TestGemeinsameElternOhneEhe;
 const
@@ -167,15 +168,52 @@ end;
 
 procedure ErstelleEheTestdaten(ADaten: TClientDataSet);
 const
-  Felder: array[0..14] of string = ('Htag', 'Hmonat', 'Hjahr', 'Trauz',
+  Felder: array[0..17] of string = ('Htag', 'Hmonat', 'Hjahr', 'Trauz',
     'Satag', 'Samonat', 'Sajahr', 'Satrauz', 'Verbind', 'Schtag',
-    'Schmonat', 'Schjahr', 'Hort', 'Saort', 'Schort');
+    'Schmonat', 'Schjahr', 'Hort', 'Saort', 'Schort', 'Hqu', 'Saqu', 'Schqu');
 var
   I: Integer;
 begin
   for I := Low(Felder) to High(Felder) do
     ADaten.FieldDefs.Add(Felder[I], ftString, 40);
   ADaten.CreateDataSet;
+end;
+
+procedure TEheHostTests.TestEhequelleVerwendetFrameDatenquelle;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  AlterModus: Integer;
+  Vorher: string;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.EheFrame.dscEhe.DataSet;
+  AlterModus := gIntWert110;
+  try
+    ErstelleEheTestdaten(Daten);
+    Daten.Append;
+    Daten.FieldByName('Hqu').AsString := 'Alt';
+    Daten.Post;
+    Vorher := DataModule2.tblEhenHqu.AsString;
+    Form1.EheFrame.dscEhe.DataSet := Daten;
+    Form1.EheFrame.cmbWert23.Text := 'Neu';
+    gIntWert110 := 1;
+    Form1.EheortVerlassen(Form1.EheFrame.cmbWert23);
+    CheckEquals('Neu', Daten.FieldByName('Hqu').AsString);
+    Check(Daten.State = dsBrowse, 'Quelle wurde gespeichert');
+    CheckEquals(Vorher, DataModule2.tblEhenHqu.AsString,
+      'Die parallele Ehe bleibt unveraendert');
+    Form1.EheFrame.cmbWert23.Text := '';
+    Form1.SchreibeQuellenfeld(Form1.EheFrame.cmbWert23);
+    CheckEquals('', Daten.FieldByName('Hqu').AsString,
+      'Auch der Quellen-Exit verwendet das Frame-Dataset');
+    CheckEquals(Vorher, DataModule2.tblEhenHqu.AsString,
+      'Der Quellen-Exit veraendert die parallele Ehe nicht');
+  finally
+    gIntWert110 := AlterModus;
+    Form1.EheFrame.dscEhe.DataSet := Alt;
+    Daten.Free;
+  end;
 end;
 
 procedure TEheHostTests.StoppePosting(DataSet: TDataSet);

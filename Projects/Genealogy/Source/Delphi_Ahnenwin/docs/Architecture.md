@@ -16,6 +16,9 @@ Die Anzeige legt keine Ehe-Datensaetze an. Bei einer nur abgeleiteten Zeile
 bleiben die Ehefelder und Quellen gesperrt; sie ist navigierbar, aber nicht
 als gespeicherte Verbindung entfernbar.
 
+Die Quellen-Exits des Ehe-Tabs speichern auf dem Dataset der Frame-DataSource,
+nicht auf einem parallel positionierten globalen Ehe-Dataset.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende

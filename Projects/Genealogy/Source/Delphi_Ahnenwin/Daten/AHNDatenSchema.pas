@@ -42,6 +42,9 @@ const
   DSFeldHeiratsort = 'Hort';
   DSFeldStandesamtort = 'Saort';
   DSFeldScheidungsort = 'Schort';
+  DSFeldHeiratsquelle = 'Hqu';
+  DSFeldStandesamtquelle = 'Saqu';
+  DSFeldScheidungsquelle = 'Schqu';
   DSFeldName = 'Name';
   DSFeldVornamen = 'Vornamen';
   DSFeldGeburtsjahr = 'Gebjahr';

@@ -1104,9 +1104,11 @@ type
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
       const AWert: string): Boolean;
+    function BereiteEheQuellenEingabeVor(ADaten: TDataSet;
+      AFeld: TQuellenEingabefeld; const AWert: string): Boolean;
     procedure RegistriereQuellenEingabe(const AWert: string);
-    procedure BeginneEhequelle;
-    procedure SpeichereEhequelle(AFeld: TQuellenEingabefeld;
+    procedure BeginneEhequelle(ADaten: TDataSet);
+    procedure SpeichereEhequelle(ADaten: TDataSet; AFeld: TQuellenEingabefeld;
       const AWert: string);
     procedure AktualisiereListenTabellen(ANamen, AQuellentitel: TListenwertEmpfaenger);
     function BereiteIDAktualisierungVor: Integer;
@@ -5754,20 +5756,37 @@ begin
   tblGedcomQuellenTitel.Post;
 end;
 
-procedure TDataModule2.BeginneEhequelle;
+function TDataModule2.BereiteEheQuellenEingabeVor(ADaten: TDataSet;
+  AFeld: TQuellenEingabefeld; const AWert: string): Boolean;
+var
+  Titel: string;
 begin
-  tblEhen.Edit;
+  Result := False;
+  if not Assigned(ADaten) or
+    not (AFeld in [qefHeirat, qefStandesamt, qefScheidung]) then Exit;
+  BeginneEhequelle(ADaten);
+  SpeichereEhequelle(ADaten, AFeld, AWert);
+  tblGedcomQuellenTitel.Open;
+  tblGedcomQuellenTitel.IndexName := DSIndexTitel;
+  Titel := Trim(AWert);
+  Result := (Titel <> '') and not tblGedcomQuellenTitel.FindKey([Titel]);
 end;
 
-procedure TDataModule2.SpeichereEhequelle(AFeld: TQuellenEingabefeld;
-  const AWert: string);
+procedure TDataModule2.BeginneEhequelle(ADaten: TDataSet);
 begin
+  if Assigned(ADaten) then ADaten.Edit;
+end;
+
+procedure TDataModule2.SpeichereEhequelle(ADaten: TDataSet;
+  AFeld: TQuellenEingabefeld; const AWert: string);
+begin
+  if not Assigned(ADaten) then Exit;
   case AFeld of
-    qefHeirat: tblEhenHqu.AsString := AWert;
-    qefStandesamt: tblEhenSaqu.AsString := AWert;
-    qefScheidung: tblEhenSchqu.AsString := AWert;
+    qefHeirat: ADaten.FieldByName(DSFeldHeiratsquelle).AsString := AWert;
+    qefStandesamt: ADaten.FieldByName(DSFeldStandesamtquelle).AsString := AWert;
+    qefScheidung: ADaten.FieldByName(DSFeldScheidungsquelle).AsString := AWert;
   end;
-  tblEhen.Post;
+  ADaten.Post;
 end;
 
 function TDataModule2.ErsetzeNamenskommas(

@@ -2504,9 +2504,9 @@ begin
     DataModule2.SpeichereEheort(Feld, val, Unveraendert);
     Exit;
   end;
-  if gIntWert110 = 1 then
+  if (gIntWert110 = 1) and EheFrame.dscEhe.Enabled then
   begin
-    DataModule2.BeginneEhequelle;
+    DataModule2.BeginneEhequelle(EheFrame.dscEhe.DataSet);
     Quelle := qefKeines;
     val := '';
     if Sender = EheFrame.cmbWert23 then
@@ -2524,7 +2524,7 @@ begin
       Quelle := qefScheidung;
       val := EheFrame.cmbWert25.Text;
     end;
-    DataModule2.SpeichereEhequelle(Quelle, val);
+    DataModule2.SpeichereEhequelle(EheFrame.dscEhe.DataSet, Quelle, val);
   end;
 end;
 
@@ -2538,7 +2538,6 @@ begin
   //Titeltabelle (Table38) nachtragen.
   val := '';
   Quelle := qefKeines;
-  DataModule2.BeginneQuellenEingabe;
   if Sender = DetailsFrame.cmbWert11 then
   begin
     val := DetailsFrame.cmbWert11.Text;
@@ -2579,19 +2578,27 @@ begin
     val := EheFrame.cmbWert25.Text;
     Quelle := qefScheidung;
   end;
-  if DataModule2.BereiteQuellenEingabeVor(Quelle, val) then
+  if Quelle in [qefHeirat, qefStandesamt, qefScheidung] then
   begin
-    val := Trim(val);
-    DetailsFrame.cmbWert11.Items.Add(val);
-    DetailsFrame.cmbWert12.Items.Add(val);
-    DetailsFrame.cmbWert13.Items.Add(val);
-    DetailsFrame.cmbWert14.Items.Add(val);
-    DetailsFrame.cmbWert15.Items.Add(val);
-    EheFrame.cmbWert23.Items.Add(val);
-    EheFrame.cmbWert24.Items.Add(val);
-    EheFrame.cmbWert25.Items.Add(val);
-    DataModule2.RegistriereQuellenEingabe(val);
+    if not EheFrame.dscEhe.Enabled then Exit;
+    if not DataModule2.BereiteEheQuellenEingabeVor(
+      EheFrame.dscEhe.DataSet, Quelle, val) then Exit;
+  end
+  else
+  begin
+    DataModule2.BeginneQuellenEingabe;
+    if not DataModule2.BereiteQuellenEingabeVor(Quelle, val) then Exit;
   end;
+  val := Trim(val);
+  DetailsFrame.cmbWert11.Items.Add(val);
+  DetailsFrame.cmbWert12.Items.Add(val);
+  DetailsFrame.cmbWert13.Items.Add(val);
+  DetailsFrame.cmbWert14.Items.Add(val);
+  DetailsFrame.cmbWert15.Items.Add(val);
+  EheFrame.cmbWert23.Items.Add(val);
+  EheFrame.cmbWert24.Items.Add(val);
+  EheFrame.cmbWert25.Items.Add(val);
+  DataModule2.RegistriereQuellenEingabe(val);
 end;
 
 procedure TForm1.StringGrid5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);

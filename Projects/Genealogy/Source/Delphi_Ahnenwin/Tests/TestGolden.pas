@@ -6249,8 +6249,8 @@ begin
         'Leerer Titel wird nicht registriert');
       for quelle := qefHeirat to qefScheidung do
       begin
-        DataModule2.BeginneEhequelle;
-        DataModule2.SpeichereEhequelle(quelle, 'Ehequelle');
+        DataModule2.BeginneEhequelle(DataModule2.tblEhen);
+        DataModule2.SpeichereEhequelle(DataModule2.tblEhen, quelle, 'Ehequelle');
         CheckEquals('Ehequelle', quellenfelder[quelle].AsString);
         Check(DataModule2.tblEhen.State = dsBrowse, 'Ehequelle ist gespeichert');
       end;
