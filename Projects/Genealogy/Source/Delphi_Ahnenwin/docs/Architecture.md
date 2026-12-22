@@ -70,7 +70,7 @@ Modellaufrufe bleiben kompatibel.
 
 ### Offene Datenmodul-Inventur
 
-Im Datenmodul verbleiben 48 `FieldByName`-Aufrufe, ein `FindField` und
+Im Datenmodul verbleiben 34 `FieldByName`-Aufrufe, ein `FindField` und
 fuenf indizierte `Fields`-Zugriffe. Ein grosser Teil betrifft unabhaengig
 erzeugte Personen-, Ehe- oder Adoptionstabellen beziehungsweise generische
 Datensatzleser; persistente Felder einer anderen Tabelleninstanz duerfen
@@ -80,6 +80,8 @@ adoptierte Kinder verwenden solche unabhaengigen temporaeren Tabellen.
 Die rekursive Elternabfrage und der Scan weiterer Kinder loesen haeufig
 benoetigte Felder an ihrer jeweils eigenen temporaeren Tabelleninstanz auf;
 die Referenzen leben nur, solange diese Instanz offen ist.
+Auch die Familienverknuepfung und das Trennen von Beziehungen binden ihre
+Eltern- und Ehefelder an die jeweils geoeffnete temporaere Tabelle.
 `LeseKindAusDatensatz` liest die jeweils uebergebene Instanz. Der einmalige
 Zugriff auf die Adoptionsauswahl bleibt dynamisch: ihr ClientDataSet wird beim
 Neuladen geschlossen und seine Felddefinitionen werden neu erstellt; eine

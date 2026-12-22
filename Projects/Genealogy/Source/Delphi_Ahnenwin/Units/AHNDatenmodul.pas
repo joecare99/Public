@@ -1510,6 +1510,8 @@ var
   Geschlecht, Feld: string;
   Bezug: Integer;
   ElternAbfrage: TBDEElternAbfrage;
+  VaterFeld, MutterFeld, ElternFeld: TField;
+  EheNummer, EhePartner, EheVerbindung: TField;
 begin
   Bezug := ABezug;
   TFamilienVerknuepfungModel.PruefeAuswahl(AVerknuepfung, Bezug, ANummer);
@@ -1529,6 +1531,8 @@ begin
       raise Exception.Create(DMAusgewaehltePersonFehlt);
     if AVerknuepfung in [fvVater, fvMutter, fvKind] then
     begin
+      VaterFeld := Personen.FieldByName('Vater');
+      MutterFeld := Personen.FieldByName('Mutter');
       ElternAbfrage := TBDEElternAbfrage.Create(Personen);
       if ((AVerknuepfung = fvKind) and
           TFamilienVerknuepfungModel.FuehrtZuKreis(Bezug, ANummer, ElternAbfrage.Lese)) or
@@ -1539,8 +1543,8 @@ begin
         raise Exception.Create(DMAusgewaehltePersonFehlt);
       if AVerknuepfung <> fvKind then
       begin
-        if (Personen.FieldByName('Vater').AsInteger = Bezug) or
-           (Personen.FieldByName('Mutter').AsInteger = Bezug) then
+        if (VaterFeld.AsInteger = Bezug) or
+           (MutterFeld.AsInteger = Bezug) then
           raise Exception.Create(DMElternKindKreis);
         Personen.FindKey([Bezug]);
       end;
@@ -1548,12 +1552,14 @@ begin
       try
         Feld := TFamilienVerknuepfungModel.WaehleElternfeld(
           AVerknuepfung, Bezug, ANummer,
-          Personen.FieldByName('Vater').AsInteger,
-          Personen.FieldByName('Mutter').AsInteger, Feld);
+          VaterFeld.AsInteger, MutterFeld.AsInteger, Feld);
+        if Feld = 'Vater' then ElternFeld := VaterFeld
+        else if Feld = 'Mutter' then ElternFeld := MutterFeld
+        else ElternFeld := Personen.FieldByName(Feld);
         if AVerknuepfung = fvKind then
-          Personen.FieldByName(Feld).AsInteger := Bezug
+          ElternFeld.AsInteger := Bezug
         else
-          Personen.FieldByName(Feld).AsInteger := ANummer;
+          ElternFeld.AsInteger := ANummer;
         Personen.Post;
       except
         if Personen.State in [dsEdit, dsInsert] then Personen.Cancel;
@@ -1565,13 +1571,16 @@ begin
       Ehen.DatabaseName := tblPersonen.DatabaseName;
       Ehen.TableName := tblEhen.TableName;
       Ehen.Open;
+      EheNummer := Ehen.FieldByName('Nummer');
+      EhePartner := Ehen.FieldByName('Epnum');
+      EheVerbindung := Ehen.FieldByName('Verbind');
       Ehen.First;
       while not Ehen.Eof do
       begin
-        if ((Ehen.FieldByName('Nummer').AsInteger = Bezug) and
-            (Ehen.FieldByName('Epnum').AsInteger = ANummer)) or
-           ((Ehen.FieldByName('Nummer').AsInteger = ANummer) and
-            (Ehen.FieldByName('Epnum').AsInteger = Bezug)) then
+        if ((EheNummer.AsInteger = Bezug) and
+            (EhePartner.AsInteger = ANummer)) or
+           ((EheNummer.AsInteger = ANummer) and
+            (EhePartner.AsInteger = Bezug)) then
           raise Exception.Create(DMVerbindungBesteht);
         Ehen.Next;
       end;
@@ -1582,14 +1591,14 @@ begin
       Datenbank.StartTransaction;
       try
         Ehen.Append;
-        Ehen.FieldByName('Nummer').AsInteger := Bezug;
-        Ehen.FieldByName('Epnum').AsInteger := ANummer;
-        Ehen.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung;
+        EheNummer.AsInteger := Bezug;
+        EhePartner.AsInteger := ANummer;
+        EheVerbindung.AsString := DSEheVerbindungEheschliessung;
         Ehen.Post;
         Ehen.Append;
-        Ehen.FieldByName('Nummer').AsInteger := ANummer;
-        Ehen.FieldByName('Epnum').AsInteger := Bezug;
-        Ehen.FieldByName('Verbind').AsString := DSEheVerbindungEheschliessung;
+        EheNummer.AsInteger := ANummer;
+        EhePartner.AsInteger := Bezug;
+        EheVerbindung.AsString := DSEheVerbindungEheschliessung;
         Ehen.Post;
         Datenbank.Commit;
       except
@@ -1617,6 +1626,8 @@ var
   Datenbank: TDatabase;
   Kind, Elternteil, Entfernt: Integer;
   Feld: string;
+  VaterFeld, MutterFeld, ElternFeld: TField;
+  EheNummer, EhePartner: TField;
 begin
   if (ABezug <= 0) or (AZiel <= 0) or (ABezug = AZiel) or
      not tblPersonen.Active or
@@ -1630,6 +1641,8 @@ begin
   Personen := TTable.Create(nil);
   Ehen := TTable.Create(nil);
   Datenbank := nil;
+  EheNummer := nil;
+  EhePartner := nil;
   try
     Personen.DatabaseName := tblPersonen.DatabaseName;
     Personen.TableName := tblPersonen.TableName;
@@ -1644,6 +1657,8 @@ begin
       Ehen.DatabaseName := Personen.DatabaseName;
       Ehen.TableName := tblEhen.TableName;
       Ehen.Open;
+      EheNummer := Ehen.FieldByName('Nummer');
+      EhePartner := Ehen.FieldByName('Epnum');
     end;
     Datenbank.TransIsolation := tiDirtyRead;
     Datenbank.StartTransaction;
@@ -1653,10 +1668,10 @@ begin
         Entfernt := 0;
         Ehen.First;
         while not Ehen.Eof do
-          if ((Ehen.FieldByName('Nummer').AsInteger = ABezug) and
-              (Ehen.FieldByName('Epnum').AsInteger = AZiel)) or
-             ((Ehen.FieldByName('Nummer').AsInteger = AZiel) and
-              (Ehen.FieldByName('Epnum').AsInteger = ABezug)) then
+          if ((EheNummer.AsInteger = ABezug) and
+              (EhePartner.AsInteger = AZiel)) or
+             ((EheNummer.AsInteger = AZiel) and
+              (EhePartner.AsInteger = ABezug)) then
           begin
             Ehen.Delete;
             Inc(Entfernt);
@@ -1681,15 +1696,20 @@ begin
         end;
         if not Personen.FindKey([Kind]) then
           raise Exception.Create(DMKindFehlt);
+        VaterFeld := Personen.FieldByName('Vater');
+        MutterFeld := Personen.FieldByName('Mutter');
         if Feld = '' then
         begin
-          if Personen.FieldByName('Vater').AsInteger = Elternteil then Feld := 'Vater'
-          else if Personen.FieldByName('Mutter').AsInteger = Elternteil then Feld := 'Mutter';
+          if VaterFeld.AsInteger = Elternteil then Feld := 'Vater'
+          else if MutterFeld.AsInteger = Elternteil then Feld := 'Mutter';
         end;
-        if (Feld = '') or (Personen.FieldByName(Feld).AsInteger <> Elternteil) then
+        ElternFeld := nil;
+        if Feld = 'Vater' then ElternFeld := VaterFeld
+        else if Feld = 'Mutter' then ElternFeld := MutterFeld;
+        if (ElternFeld = nil) or (ElternFeld.AsInteger <> Elternteil) then
           raise Exception.Create(DMElternbeziehungFehlt);
         Personen.Edit;
-        Personen.FieldByName(Feld).AsInteger := 0;
+        ElternFeld.AsInteger := 0;
         Personen.Post;
       end;
       Datenbank.Commit;
