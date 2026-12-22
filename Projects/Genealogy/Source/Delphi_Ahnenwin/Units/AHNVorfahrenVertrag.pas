@@ -62,6 +62,24 @@ type
     Generation: TVorfahrenGenerationLesen;
     PersonenAnzahl: TVorfahrenPersonenanzahlLesen;
   end;
+  TSpitzVorfahrenLaufnummerLesen = function: Integer of object;
+  TSpitzVorfahrenPersonenLesen = function: Integer of object;
+  TSpitzVorfahrenGenerationLesen = function: Integer of object;
+  TSpitzVorfahrenSuchindexLesen = function: Integer of object;
+  TSpitzVorfahrenZeileBeginnen = function(AKekr: Double): Boolean of object;
+  TSpitzVorfahrenElternteilReservieren = function(ANummer: Integer): Boolean of object;
+  TSpitzVorfahrenElternteilMerken = procedure(ANummer: Integer) of object;
+  TSpitzVorfahrenNeueGenerationPruefen = function: Boolean of object;
+  TSpitzVorfahrenlaufRegeln = record
+    Laufnummer: TSpitzVorfahrenLaufnummerLesen;
+    Personen: TSpitzVorfahrenPersonenLesen;
+    Generation: TSpitzVorfahrenGenerationLesen;
+    Suchindex: TSpitzVorfahrenSuchindexLesen;
+    BeginneZeile: TSpitzVorfahrenZeileBeginnen;
+    ReserviereElternteil: TSpitzVorfahrenElternteilReservieren;
+    MerkeElternteil: TSpitzVorfahrenElternteilMerken;
+    NeueHoechsteGeneration: TSpitzVorfahrenNeueGenerationPruefen;
+  end;
 
 implementation
 

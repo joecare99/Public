@@ -1850,7 +1850,8 @@ begin
   {0060126E-00601273: Vor der Tabellenarbeit das Formular aktualisieren.}
   Form1.Refresh;
   if not DataModule2.ErzeugeSpitzVorfahren(ANummer, AText, gStrTextWert14,
-    Lauf, Form31.chkQuellen.Checked, Form31.chkTrauzeugen.Checked,
+    ErzeugeSpitzVorfahrenlaufRegeln(Lauf), Form31.chkQuellen.Checked,
+    Form31.chkTrauzeugen.Checked,
     BeginneSpitzVorfahrenFortschritt, ZeigeSpitzVorfahrenFortschritt) then
     Exit;
 

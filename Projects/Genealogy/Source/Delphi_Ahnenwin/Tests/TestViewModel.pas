@@ -31,6 +31,7 @@ type
     procedure TestFamilienVerknuepfungRegeln;
     procedure TestFamilienKreispruefung;
     procedure TestVorfahrenlaufRegeln;
+    procedure TestSpitzVorfahrenlaufRegeln;
     procedure TestBerufsfilter;
   end;
 
@@ -185,6 +186,29 @@ begin
     Check(Regeln.Weiter(2));
     CheckEquals(1, Regeln.Generation(2));
     CheckEquals(2, Regeln.PersonenAnzahl);
+  finally
+    Lauf.Free;
+  end;
+end;
+
+procedure TViewModelTests.TestSpitzVorfahrenlaufRegeln;
+var
+  Lauf: TSpitzVorfahrenlaufModel;
+  Regeln: TSpitzVorfahrenlaufRegeln;
+begin
+  Lauf := TSpitzVorfahrenlaufModel.Create(2);
+  try
+    Regeln := ErzeugeSpitzVorfahrenlaufRegeln(Lauf);
+    CheckEquals(1, Regeln.Laufnummer);
+    CheckEquals(1, Regeln.Personen);
+    CheckEquals(1, Regeln.Suchindex);
+    Check(Regeln.BeginneZeile(1));
+    Check(Regeln.ReserviereElternteil(7));
+    Regeln.MerkeElternteil(7);
+    CheckEquals(2, Regeln.Laufnummer);
+    CheckEquals(2, Regeln.Personen);
+    Check(Regeln.NeueHoechsteGeneration);
+    CheckEquals(1, Regeln.Generation);
   finally
     Lauf.Free;
   end;

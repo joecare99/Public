@@ -163,12 +163,14 @@ bleiben im Datenmodul.
 Auch der Vorfahrenlauf injiziert seine fachlichen Grenz-, Generationen- und
 Personenzahlregeln. Das Datenmodul behaelt den BDE-Scan und das Schreiben der
 Laufzeilen; der Hauptfenster-Host besitzt die Modellinstanz.
-Das Datenmodul hat
-weiterhin zahlreiche Index- und
-Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
-Modelle; auch direkte Tabellenzugriffe ausserhalb des Datenmoduls bestehen
-weiter. Die Abhaengigkeits- und Stringinventur und deren Umstellung sind
-daher noch nicht abgeschlossen.
+Der Spitzvorfahrenlauf uebergibt ebenfalls nur typisierte Zustands- und
+Regelcallbacks; das Datenmodul referenziert dabei kein konkretes Laufmodell.
+Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
+das Datenmodul haengt aber noch fuer weitere Typen von `AHNWinModel` ab.
+Zahlreiche Index- und Formatliterale, weitere Abhaengigkeiten sowie direkte
+Tabellenzugriffe ausserhalb des Datenmoduls bestehen weiterhin. Die
+Abhaengigkeits- und Stringinventur und deren Umstellung sind daher noch nicht
+abgeschlossen.
 
 `AHNHauptfenster` soll Oberflächenereignisse und Anzeige koordinieren.
 Fachlogik wandert schrittweise in `TAHNWinModel`, Datenbankzugriffe in

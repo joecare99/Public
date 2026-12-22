@@ -19,7 +19,8 @@ uses
   AHNFamilienblattVertrag, AHNAdressenVertrag, AHNOFBLebensvertrag,
   AHNGedcomExportVertrag, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
-  AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag;
+  AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
+  AHNListenFortschrittVertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1175,7 +1176,8 @@ type
       out AGenerationen, APersonen: Integer;
       const ARegeln: TVorfahrenlaufRegeln): Boolean;
     function ErzeugeSpitzVorfahren(ANummer: Integer; const AText, AKekStart: string;
-      ALauf: TSpitzVorfahrenlaufModel; AMitQuellen, AMitTrauzeugen: Boolean;
+      const ARegeln: TSpitzVorfahrenlaufRegeln;
+      AMitQuellen, AMitTrauzeugen: Boolean;
       AStart: TNotifyEvent; AFortschritt: TListenFortschritt): Boolean;
     function BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
       AIstDuplikat: TVorfahrenDuplikatPruefung): Integer;
@@ -2998,7 +3000,7 @@ begin
 end;
 
 function TDataModule2.ErzeugeSpitzVorfahren(ANummer: Integer;
-  const AText, AKekStart: string; ALauf: TSpitzVorfahrenlaufModel;
+  const AText, AKekStart: string; const ARegeln: TSpitzVorfahrenlaufRegeln;
   AMitQuellen, AMitTrauzeugen: Boolean; AStart: TNotifyEvent;
   AFortschritt: TListenFortschritt): Boolean;
 var
@@ -3025,9 +3027,9 @@ begin
   tblVorfahren.IndexName := '';
   tblVorfahren.Append;
   tblVorfahrenNummer.AsInteger := ANummer; {006013B7}
-  tblVorfahrenLfdn.AsInteger := ALauf.Laufnummer;
-  tblVorfahrenPp.AsInteger := ALauf.Personen;
-  tblVorfahrenGen.AsInteger := ALauf.Generation;
+  tblVorfahrenLfdn.AsInteger := ARegeln.Laufnummer;
+  tblVorfahrenPp.AsInteger := ARegeln.Personen;
+  tblVorfahrenGen.AsInteger := ARegeln.Generation;
   tblVorfahrenKek.AsFloat := d;            {006013E8}
   tblVorfahrenKekr.AsFloat := oo;          {006012FD}
   tblVorfahrenGeschlecht.AsString := AText; {0060143E}
@@ -3038,20 +3040,20 @@ begin
     Exit;                                          {006014B0}
   {006014B6-006014F2: Fortschrittsanzeige setzen.}
   if Assigned(AStart) then AStart(Self);
-  if Assigned(AFortschritt) then AFortschritt(ALauf.Personen);
+  if Assigned(AFortschritt) then AFortschritt(ARegeln.Personen);
   {006014F7-00601F23: Jede Tabellenzeile erzeugt den naechsten Schritt.
     Der Zyklus endet, wenn der Hochzaehler h die Zielgeneration
     ueberschreitet oder keine laufende Nummer mehr existiert.}
   repeat
     {006014CD-006014F2: Fortschrittszeile fuer diese Zeile setzen.}
-    if Assigned(AFortschritt) then AFortschritt(ALauf.Personen);
+    if Assigned(AFortschritt) then AFortschritt(ARegeln.Personen);
     {006014F7-0060151E: Datensatz der laufenden Nummer c lesen.}
-    if not tblVorfahren.FindKey([ALauf.Suchindex]) then
+    if not tblVorfahren.FindKey([ARegeln.Suchindex]) then
       Break;                                       {0060151E}
     d := tblVorfahrenKek.AsFloat;           {00601524}
     oo := tblVorfahrenKekr.AsFloat;         {00601535}
     {00601549-00601593: Neue Generation ab der naechsten Zweierpotenz.}
-    if not ALauf.BeginneZeile(oo) then
+    if not ARegeln.BeginneZeile(oo) then
       Break;                                       {0060159C}
     {006015A2-006015D1: Der Personenstammsatz zur laufenden Nummer.}
     if tblVorfahrenNummer.AsInteger <= 0 then
@@ -3066,16 +3068,16 @@ begin
     if tblPersonen7Vater.AsInteger > 0 then
     begin
       {006015FB-00601636: Nummernkennung des Vaters und Duplikatscheck}
-      if ALauf.ReserviereElternteil(tblPersonen7Vater.AsInteger) then
+      if ARegeln.ReserviereElternteil(tblPersonen7Vater.AsInteger) then
       begin
         {0060164E-0060165D: Der Vater liegt im Personenstamm (Tabelle9)}
         if tblPersonen6.FindKey([tblPersonen7Vater.AsInteger]) then
         begin
-          ALauf.MerkeElternteil(tblPersonen7Vater.AsInteger);
+          ARegeln.MerkeElternteil(tblPersonen7Vater.AsInteger);
           tblVorfahren.Append;              {00601670}
           tblVorfahrenNummer.AsInteger := tblPersonen7Vater.AsInteger; {0060167D}
-          tblVorfahrenLfdn.AsInteger := ALauf.Laufnummer;
-          tblVorfahrenPp.AsInteger := ALauf.Personen;
+          tblVorfahrenLfdn.AsInteger := ARegeln.Laufnummer;
+          tblVorfahrenPp.AsInteger := ARegeln.Personen;
           tblVorfahrenKekr.AsFloat := oo * 2.0; {006016AD}
           tblVorfahrenKek.AsFloat := d * 2.0;   {006016CD}
           tblVorfahrenGeschlecht.AsString := 'm'; {006016F5}
@@ -3129,18 +3131,18 @@ begin
               tblEhen4.Next;
               {00601D61-00601D82: Der Zeilenwert wird bei neuen
                 Hoechstwerten in die Spalte Gen geschrieben.}
-              if ALauf.NeueHoechsteGeneration then
+              if ARegeln.NeueHoechsteGeneration then
               begin
-                tblVorfahrenGen.AsInteger := ALauf.Generation;
+                tblVorfahrenGen.AsInteger := ARegeln.Generation;
               end;
               tblVorfahren.Post;            {00601D82}
             end; {while Registerzeilen}
           end
           else                                     {00601D59}
           begin
-            if ALauf.NeueHoechsteGeneration then
+            if ARegeln.NeueHoechsteGeneration then
             begin
-              tblVorfahrenGen.AsInteger := ALauf.Generation;
+              tblVorfahrenGen.AsInteger := ARegeln.Generation;
             end;
             tblVorfahren.Post;              {00601D82}
           end;
@@ -3155,22 +3157,22 @@ begin
       uebersprungen.}
     if tblPersonen7Mutter.AsInteger > 0 then
     begin
-      if ALauf.ReserviereElternteil(tblPersonen7Mutter.AsInteger) then
+      if ARegeln.ReserviereElternteil(tblPersonen7Mutter.AsInteger) then
       begin
         {00601DF0-00601E0B: Vorkommen im Personenstamm pruefen}
         if tblPersonen6.FindKey([tblPersonen7Mutter.AsInteger]) then
         begin
-          ALauf.MerkeElternteil(tblPersonen7Mutter.AsInteger);
+          ARegeln.MerkeElternteil(tblPersonen7Mutter.AsInteger);
           tblVorfahren.Append;              {00601E14}
           tblVorfahrenNummer.AsInteger := tblPersonen7Mutter.AsInteger; {00601E29}
-          tblVorfahrenLfdn.AsInteger := ALauf.Laufnummer;
-          tblVorfahrenPp.AsInteger := ALauf.Personen;
+          tblVorfahrenLfdn.AsInteger := ARegeln.Laufnummer;
+          tblVorfahrenPp.AsInteger := ARegeln.Personen;
           tblVorfahrenKekr.AsFloat := oo * 2.0 + 1; {00601E59}
           tblVorfahrenKek.AsFloat := d * 2.0 + 1;   {00601E7F}
           tblVorfahrenGeschlecht.AsString := 'w'; {00601EAD}
-          if ALauf.NeueHoechsteGeneration then
+          if ARegeln.NeueHoechsteGeneration then
           begin
-            tblVorfahrenGen.AsInteger := ALauf.Generation;
+            tblVorfahrenGen.AsInteger := ARegeln.Generation;
           end;
           tblVorfahren.Post;                {00601F0E}
         end;

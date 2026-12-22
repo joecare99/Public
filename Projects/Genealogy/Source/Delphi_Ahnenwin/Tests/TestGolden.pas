@@ -6703,7 +6703,8 @@ begin
     spitzProbe := TSpitzLaufProbe.Create;
     try
       Check(DataModule2.ErzeugeSpitzVorfahren(personen[0], 'm', '1',
-        spitzLauf, False, False, spitzProbe.Start, spitzProbe.Fortschritt));
+        ErzeugeSpitzVorfahrenlaufRegeln(spitzLauf), False, False,
+        spitzProbe.Start, spitzProbe.Fortschritt));
       CheckEquals(1, spitzProbe.Gestartet);
       CheckEquals('1,1,3,5,7,', spitzProbe.Fortschritte);
       CheckEquals(7, DataModule2.tblVorfahren.RecordCount);
@@ -6945,7 +6946,8 @@ begin
     try
       Check(not DataModule2.tblPersonen7.FindKey([999999]));
       Check(not DataModule2.ErzeugeSpitzVorfahren(999999, 'm', '1',
-        spitzLauf, False, False, spitzProbe.Start, spitzProbe.Fortschritt));
+        ErzeugeSpitzVorfahrenlaufRegeln(spitzLauf), False, False,
+        spitzProbe.Start, spitzProbe.Fortschritt));
       CheckEquals(0, spitzProbe.Gestartet);
       CheckEquals('', spitzProbe.Fortschritte);
       CheckEquals(1, DataModule2.tblVorfahren.RecordCount,

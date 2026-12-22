@@ -3,7 +3,8 @@ unit AHNWinModel;
 interface
 
 uses Classes, AHNPersonenlisteVertrag, AHNPersonenDaten, AHNPlausibilitaetsVertrag,
-  AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag;
+  AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
+  AHNListenFortschrittVertrag;
 
 type
   TAdoptionsAuswahlZustand = record
@@ -20,7 +21,6 @@ type
   end;
   TListenwertEmpfaenger = procedure(const AWert: string) of object;
   TIDNummernAktion = (inaLoeschen, inaErsetzen, inaErgaenzen);
-  TListenFortschritt = procedure(AWert: Integer) of object;
   TSicherungsKommentarVorbereiten = procedure of object;
   TSicherungsKommentarZeilen = function: TStrings of object;
   TBeziehungsPersonEmpfaenger = procedure(ANummer: Integer;
@@ -99,10 +99,14 @@ type
     function ReserviereElternteil(ANummer: Integer): Boolean;
     procedure MerkeElternteil(ANummer: Integer);
     function NeueHoechsteGeneration: Boolean;
-    property Laufnummer: Integer read FLaufnummer;
-    property Personen: Integer read FPersonen;
-    property Suchindex: Integer read FSuchindex;
-    property Generation: Integer read FGeneration;
+    function LeseLaufnummer: Integer;
+    function LesePersonen: Integer;
+    function LeseSuchindex: Integer;
+    function LeseGeneration: Integer;
+    property Laufnummer: Integer read LeseLaufnummer;
+    property Personen: Integer read LesePersonen;
+    property Suchindex: Integer read LeseSuchindex;
+    property Generation: Integer read LeseGeneration;
     property Nummern: string read FNummern;
   end;
   TFamilienNummerierung = class
@@ -326,6 +330,8 @@ function VorfahrenNeueNamensgruppe(const AName: string;
 function StandardFamilienVerknuepfungRegeln: TFamilienVerknuepfungRegeln;
 function ErzeugeVorfahrenlaufRegeln(
   ALauf: TVorfahrenlaufModel): TVorfahrenlaufRegeln;
+function ErzeugeSpitzVorfahrenlaufRegeln(
+  ALauf: TSpitzVorfahrenlaufModel): TSpitzVorfahrenlaufRegeln;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
 function ErsetzeErstesNamenskomma(const AText: string): string;
@@ -594,6 +600,19 @@ begin
   Result.PersonenAnzahl := ALauf.PersonenAnzahl;
 end;
 
+function ErzeugeSpitzVorfahrenlaufRegeln(
+  ALauf: TSpitzVorfahrenlaufModel): TSpitzVorfahrenlaufRegeln;
+begin
+  Result.Laufnummer := ALauf.LeseLaufnummer;
+  Result.Personen := ALauf.LesePersonen;
+  Result.Generation := ALauf.LeseGeneration;
+  Result.Suchindex := ALauf.LeseSuchindex;
+  Result.BeginneZeile := ALauf.BeginneZeile;
+  Result.ReserviereElternteil := ALauf.ReserviereElternteil;
+  Result.MerkeElternteil := ALauf.MerkeElternteil;
+  Result.NeueHoechsteGeneration := ALauf.NeueHoechsteGeneration;
+end;
+
 function TSpitzVorfahrenlaufModel.BeginneZeile(AKekr: Double): Boolean;
 begin
   Inc(FSuchindex);
@@ -618,6 +637,26 @@ function TSpitzVorfahrenlaufModel.NeueHoechsteGeneration: Boolean;
 begin
   Result := FGeneration > FHoechsteGeneration;
   if Result then FHoechsteGeneration := FGeneration;
+end;
+
+function TSpitzVorfahrenlaufModel.LeseLaufnummer: Integer;
+begin
+  Result := FLaufnummer;
+end;
+
+function TSpitzVorfahrenlaufModel.LesePersonen: Integer;
+begin
+  Result := FPersonen;
+end;
+
+function TSpitzVorfahrenlaufModel.LeseSuchindex: Integer;
+begin
+  Result := FSuchindex;
+end;
+
+function TSpitzVorfahrenlaufModel.LeseGeneration: Integer;
+begin
+  Result := FGeneration;
 end;
 
 class function TAdoptionsAuswahlModel.IstArtZulaessig(const AArt: string): Boolean;
