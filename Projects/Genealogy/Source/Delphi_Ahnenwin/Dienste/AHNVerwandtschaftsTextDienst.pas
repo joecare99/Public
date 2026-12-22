@@ -2,7 +2,18 @@ unit AHNVerwandtschaftsTextDienst;
 
 interface
 
-uses Classes, AHNDatenmodul;
+uses Classes, AHNDatenmodul, AHNGrafikTextQuelle;
+
+type
+  TBDEGrafikTextQuelle = class(TGrafikTextQuelle)
+  private
+    FDaten: TDataModule2;
+  public
+    constructor Create(ADaten: TDataModule2);
+    procedure Positioniere(ANummer: Integer); override;
+    procedure ErstelleTexte(APartner: Integer; const AModus: AnsiString;
+      AReligion, ABeruf, AHausname: Boolean; AZeilen: TStrings); override;
+  end;
 
 procedure ErstelleGrafiktexte(ADaten: TDataModule2; APartner: Integer;
   const AModus: AnsiString; AReligion, ABeruf, AHausname: Boolean;
@@ -11,6 +22,25 @@ procedure ErstelleGrafiktexte(ADaten: TDataModule2; APartner: Integer;
 implementation
 
 uses AHNVerwandtschaftsTextDaten, AHNVerwandtschaftsTextModell;
+
+constructor TBDEGrafikTextQuelle.Create(ADaten: TDataModule2);
+begin
+  inherited Create;
+  FDaten := ADaten;
+end;
+
+procedure TBDEGrafikTextQuelle.Positioniere(ANummer: Integer);
+begin
+  FDaten.tblPersonen7.FindKey([ANummer]);
+end;
+
+procedure TBDEGrafikTextQuelle.ErstelleTexte(APartner: Integer;
+  const AModus: AnsiString; AReligion, ABeruf, AHausname: Boolean;
+  AZeilen: TStrings);
+begin
+  ErstelleGrafiktexte(FDaten, APartner, AModus, AReligion, ABeruf,
+    AHausname, AZeilen);
+end;
 
 procedure ErstelleGrafiktexte(ADaten: TDataModule2; APartner: Integer;
   const AModus: AnsiString; AReligion, ABeruf, AHausname: Boolean;

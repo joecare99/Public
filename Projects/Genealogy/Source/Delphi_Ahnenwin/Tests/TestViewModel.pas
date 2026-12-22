@@ -9,9 +9,19 @@ uses
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
   AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien,
   AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
-  AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen;
+  AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen,
+  AHNGrafikTextQuelle, AHNGrafikTextVorbereitung;
 
 type
+  TTestGrafikTextQuelle = class(TGrafikTextQuelle)
+  public
+    Aufrufe: TStringList;
+    Aktuell: Integer;
+    procedure Positioniere(ANummer: Integer); override;
+    procedure ErstelleTexte(APartner: Integer; const AModus: AnsiString;
+      AReligion, ABeruf, AHausname: Boolean; AZeilen: TStrings); override;
+  end;
+
   TTestGrafikPersonenQuelle = class(TGrafikPersonenQuelle)
   public
     Positionen: TStringList;
@@ -101,6 +111,7 @@ type
     procedure TestNachfahrenGrafikEngine;
     procedure TestVorfahrenPersonenZeichnen;
     procedure TestVorfahrenGrafikEngine;
+    procedure TestVorfahrenTextVorbereitung;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -116,6 +127,79 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TTestGrafikTextQuelle.Positioniere(ANummer: Integer);
+begin
+  Aktuell := ANummer;
+end;
+
+procedure TTestGrafikTextQuelle.ErstelleTexte(APartner: Integer;
+  const AModus: AnsiString; AReligion, ABeruf, AHausname: Boolean;
+  AZeilen: TStrings);
+var
+  I: Integer;
+begin
+  Aufrufe.Add(IntToStr(Aktuell) + ':' + IntToStr(APartner) + ':' + AModus +
+    ':' + IntToStr(Ord(AReligion)) + IntToStr(Ord(ABeruf)) +
+    IntToStr(Ord(AHausname)));
+  AZeilen.Clear;
+  for I := 0 to 15 do AZeilen.Add(' Z' + IntToStr(I) + ' ');
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenTextVorbereitung;
+var
+  Raster: ^TChartRows;
+  Quelle: TTestGrafikTextQuelle;
+  Bild: TBitmap;
+  Optionen: TGrafikTextVorbereitungsOptionen;
+  Slots: array[0..19] of AnsiString;
+  I, Zeile, Anzahl, Maximum: Integer;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  Quelle := TTestGrafikTextQuelle.Create;
+  Quelle.Aufrufe := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 200;
+    Optionen.Modus := 'Vorgr';
+    Optionen.Schrift := 'Arial';
+    Optionen.Religion := True;
+    Optionen.Beruf := False;
+    Optionen.Hausname := True;
+    Optionen.Breite := 500;
+    Optionen.Skala := 1;
+    Optionen.Folgezeilen := 13;
+    Raster^[0][3] := 5;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[2][2] := 1;
+    Raster^[2][3] := 20;
+    Maximum := 0;
+    BereiteVorfahrenTexteVor(Raster^, Quelle, Bild.Canvas, Optionen,
+      Slots, Anzahl, Maximum);
+    CheckEquals('10:5:Vorgr:101,20:10:Vorgr:101', StringReplace(
+      Trim(Quelle.Aufrufe.Text), #13#10, ',', [rfReplaceAll]));
+    CheckEquals(' Z0 ', string(PAnsiString(PAnsiChar(Raster) + 408 + 72)^));
+    CheckEquals('Z13', string(PAnsiString(PAnsiChar(Raster) + 408 + 72 + 13 * 4)^));
+    CheckEquals('', string(PAnsiString(PAnsiChar(Raster) + 408 + 72 + 14 * 4)^));
+    CheckEquals(16, Anzahl);
+    CheckEquals(16, Maximum);
+    Optionen.Folgezeilen := 19;
+    BereiteVorfahrenTexteVor(Raster^, Quelle, Bild.Canvas, Optionen,
+      Slots, Anzahl, Maximum);
+    CheckEquals('Z15', string(PAnsiString(PAnsiChar(Raster) + 408 + 72 + 15 * 4)^));
+  finally
+    for Zeile := 1 to 2 do
+      for I := 0 to 19 do
+        PAnsiString(PAnsiChar(Raster) + 408 * Zeile + 72 + 4 * I)^ := '';
+    Bild.Free;
+    Quelle.Aufrufe.Free;
+    Quelle.Free;
+    Dispose(Raster);
+  end;
+end;
 
 procedure TTestGrafikPersonenQuelle.Positioniere(ANummer: Integer);
 begin

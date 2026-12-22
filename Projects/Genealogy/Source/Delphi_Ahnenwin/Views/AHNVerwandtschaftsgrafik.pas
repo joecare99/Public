@@ -89,7 +89,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNGrafikTextVorbereitung, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNVorfahrenZeichnen, AHNGrafikPersonenDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -1534,12 +1534,32 @@ begin
   end;
 end;
 
+procedure BereiteVorfahrenTexte(AFolgezeilen: Integer);
+var
+  Quelle: TBDEGrafikTextQuelle;
+  Optionen: TGrafikTextVorbereitungsOptionen;
+begin
+  Optionen.Modus := gModus;
+  Optionen.Schrift := gStrWert13;
+  Optionen.Religion := gIntWert126 = 1;
+  Optionen.Beruf := gIntWert124 = 1;
+  Optionen.Hausname := gIntWert125 = 1;
+  Optionen.Breite := gIntWert1311;
+  Optionen.Folgezeilen := AFolgezeilen;
+  Optionen.Skala := gNumWert132;
+  Quelle := TBDEGrafikTextQuelle.Create(DataModule2);
+  try
+    BereiteVorfahrenTexteVor(gChartRasterA, Quelle, gObjTextWert13,
+      Optionen, gChartTextSlots, gIntWert1321, gIntWert1322);
+  finally
+    Quelle.Free;
+  end;
+end;
+
 procedure TForm13.vr1;
 var
-  Grafikzeilen: TStringList;
-  i, row, textX, textY: Integer;
+  textY: Integer;
   fScale: Extended;
-  tmp: AnsiString;
 begin
   { 00570D1C: the "Vorgeneration 1" variant of Vr2 (0056904C). Same
     skeleton - canvas/font metrics, per-row memein/zerleg fill of grid
@@ -1548,7 +1568,6 @@ begin
     gChartYAbstand = 20 (Vr2: 20/30). The bitmap scale gObjTextWert13
     gate and the printer branch (fScale = 0x4001.. mantissa C0 -> 7.0)
     are identical in shape. Registers/EBP slots as in the listing. }
-  tmp := '';                                        //00570D25-2A [ebp-18]
   Screen.Cursor := crHourGlass;                     //00570D40-4B
   fScale := 1.0;                                    //00570D50-5B [ebx]
   if pntGrafik.Canvas <> gObjTextWert13 then         //00570D61-76
@@ -1587,37 +1606,7 @@ begin
   if pntGrafik.Canvas <> gObjTextWert13 then         //00570F4C-61
     fScale := 1.13;                                 //00570F63-70
   gNumWert132 := fScale;
-  Grafikzeilen := TStringList.Create;
-  try
-    row := 1;                                         //00570F76 [ebp-8]
-    while gChartRasterA[row][2] > 0 do                //00571052-5E
-    begin
-      for i := 0 to 19 do                             //00570F82-B1
-      begin
-        ChartSlotAnsi(i)^ := '';                      //00570F91-93
-        // target [ebx(11AE35C+4i) + eax*8 - $150] = row string slot
-        ChartAAnsi(102 * row + 18 + i)^ := '';        //00570F98-F8
-      end;
-      textX := gChartRasterA[row][3];                 //00570FB1-F5 [ebp-14]
-      DataModule2.tblPersonen7.FindKey([textX]);           //00570FC3-D5
-      ErstelleGrafiktexte(DataModule2, gChartRasterA[row - 1][3], gModus,
-        gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, Grafikzeilen);              //00570FDA-E4
-      { Memo-Lines zerlegt eingebettete Zeilenumbrueche beim Hinzufuegen. }
-      Grafikzeilen.Text := Grafikzeilen.Text;
-      BereiteGrafiktextVor(Grafikzeilen, gObjTextWert13, gStrWert13,
-        gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);
-      ChartAAnsi(102 * row + 18)^ :=                  //00571003-10
-        ChartSlotAnsi(0)^;
-      for i := 0 to 18 do                             //00571015-4D edi=13
-      begin
-        tmp := Trim(ChartSlotAnsi(i + 1)^);           //00571024-29 [ebp-18]
-        if Length(tmp) > 0 then                       //0057102E-32 (jbe)
-          ChartAAnsi(102 * row + 19 + i)^ := tmp;     //00571034-41
-      end;
-      Inc(row);                                       //0057104F
-    end;  finally
-    Grafikzeilen.Free;
-  end;
+  BereiteVorfahrenTexte(19);
 
   if gSuchZaehler = 1 then                         //00571064-6B
     gIntWert1316 := Round(                         //0057106D-C2
@@ -1755,10 +1744,8 @@ end;
 
 procedure TForm13.Vr2;
 var
-  Grafikzeilen: TStringList;
-  i, row, textX, textY: Integer;
+  textY: Integer;
   fScale: Extended;
-  tmp: AnsiString;
 begin
   { 0056904C: prepares the chart canvas/font metrics ("Verkleinerung"
     fScale = 0x3FFF/0x80000000... = 1.0, or 1.13 when the drawing
@@ -1768,7 +1755,6 @@ begin
     3 dwords, calls sub_00569010, finds the maximum dword[0], and
     sets the scrollbars.
     Registers used: EDX/EAX/EBX/ESI/ECX/EDI as in the listing. }
-  tmp := '';                                        //00569055-57 [ebp-18]:LStrClr?$0
   Screen.Cursor := crHourGlass;                     //00569070-7B
   fScale := 1.0;                                    //00569080-8B
   if pntGrafik.Canvas <> gObjTextWert13 then         //00569094-A6
@@ -1807,37 +1793,7 @@ begin
   if pntGrafik.Canvas <> gObjTextWert13 then         //0056927C-91
     fScale := 1.13;                                 //00569293-A0
   gNumWert132 := fScale;
-  Grafikzeilen := TStringList.Create;
-  try
-    row := 1;                                         //005692A6-AD
-    while gChartRasterA[row][2] > 0 do                //00569382-8E
-    begin
-      for i := 0 to 19 do                             //005692B2-DF
-      begin
-        ChartSlotAnsi(i)^ := '';                      //005692C1-C3
-        // target [ebx(11AE35C+4i) + eax*8 - $150] = row string slot
-        ChartAAnsi(102 * row + 18 + i)^ := '';        //005692C8-D3
-      end;
-      textX := gChartRasterA[row][3];                 //005692E1-EC
-      DataModule2.tblPersonen7.FindKey([textX]);           //005692F3-305
-      ErstelleGrafiktexte(DataModule2, gChartRasterA[row - 1][3], gModus,
-        gIntWert126 = 1, gIntWert124 = 1, gIntWert125 = 1, Grafikzeilen);              //0056930A-14
-      { Memo-Lines zerlegt eingebettete Zeilenumbrueche beim Hinzufuegen. }
-      Grafikzeilen.Text := Grafikzeilen.Text;
-      BereiteGrafiktextVor(Grafikzeilen, gObjTextWert13, gStrWert13,
-        gIntWert1311, gNumWert132, gChartTextSlots, gIntWert1321, gIntWert1322);
-      ChartAAnsi(102 * row + 18)^ :=                  //00569333-40
-        ChartSlotAnsi(0)^;
-      for i := 0 to 12 do                             //00569345-7D
-      begin
-        tmp := Trim(ChartSlotAnsi(i + 1)^);           //00569354-59
-        if Length(tmp) > 0 then                       //0056935E-62
-          ChartAAnsi(102 * row + 19 + i)^ := tmp;     //00569364-71
-      end;
-      Inc(row);                                       //0056937F
-    end;  finally
-    Grafikzeilen.Free;
-  end;
+  BereiteVorfahrenTexte(13);
 
   if gSuchZaehler = 1 then                         //00569394-9B
     gIntWert1316 := Round(                         //0056939D-C2
