@@ -131,7 +131,10 @@ Datenmodul gelesenen Eltern-, Kinder- und Verbindungsdatensaetze; deren
 Aufbereitung bleibt im Modell beziehungsweise ViewModel. Fuer die konkreten
 Ehequellen und Spiegelwerte nutzen Datenmodul und Aufrufer die unabhaengige
 Vertragsunit `AHNEheDaten`. Die Datumsauswahl fuer Personen und Ehen liegt
-ebenfalls in den jeweiligen Datenvertraegen. Das Datenmodul hat
+ebenfalls in den jeweiligen Datenvertraegen. Bezugsdaten und
+Beziehungsaenderungen des Personenentwurfs stehen in `AHNPersonenDaten`;
+der ViewModel-Plan und die transaktionale Datenmodulabbildung bleiben getrennt.
+Das Datenmodul hat
 weiterhin zahlreiche Index- und
 Formatliterale sowie Abhaengigkeiten auf `AHNWinModel` und spezialisierte
 Modelle; auch direkte Tabellenzugriffe ausserhalb des Datenmoduls bestehen

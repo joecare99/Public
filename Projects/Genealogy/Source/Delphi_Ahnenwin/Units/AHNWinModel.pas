@@ -47,12 +47,6 @@ type
   TVorfahrenVorschauFormat = function(const ANummer, AText: string): string;
   TVorfahrenGruppenFormat = function(const AName: AnsiString): AnsiString;
 
-  TPersonenBezug = record
-    Nummer: Integer;
-    Geschlecht: string;
-    VaterNummer: Integer;
-    MutterNummer: Integer;
-  end;
   TKindElternZuordnung = record
     Setzen: Boolean;
     Vater, Mutter: Integer;
@@ -69,20 +63,6 @@ type
       Boolean; static;
     class procedure BeendeAuswahl(var AZustand: TAdoptionsAuswahlZustand); static;
   end;
-  TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
-  TPersonenElternfeld = (pefVater, pefMutter);
-  TPersonenAenderung = record
-    Art: TPersonenAenderungArt;
-    PersonNummer: Integer;
-    Elternfeld: TPersonenElternfeld;
-    Wert: Integer;
-    PartnerNummer: Integer;
-    Verbindungsart: string;
-  end;
-  TPersonenAenderungen = array of TPersonenAenderung;
-  TPersonenPlanErzeugen = function(ANeuePersonNummer: Integer):
-    TPersonenAenderungen of object;
-  TPersonenWiederhergestellt = procedure of object;
   TListenwertEmpfaenger = procedure(const AWert: string) of object;
   TIDNummernAktion = (inaLoeschen, inaErsetzen, inaErgaenzen);
   TListenFortschritt = procedure(AWert: Integer) of object;

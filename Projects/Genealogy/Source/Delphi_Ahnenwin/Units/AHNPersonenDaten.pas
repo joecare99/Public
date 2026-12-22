@@ -53,6 +53,27 @@ type
   end;
   TPersonenVerbindungen = array of TPersonenVerbindung;
 
+  TPersonenBezug = record
+    Nummer: Integer;
+    Geschlecht: string;
+    VaterNummer: Integer;
+    MutterNummer: Integer;
+  end;
+  TPersonenAenderungArt = (paaElternverweis, paaPartnerverbindung);
+  TPersonenElternfeld = (pefVater, pefMutter);
+  TPersonenAenderung = record
+    Art: TPersonenAenderungArt;
+    PersonNummer: Integer;
+    Elternfeld: TPersonenElternfeld;
+    Wert: Integer;
+    PartnerNummer: Integer;
+    Verbindungsart: string;
+  end;
+  TPersonenAenderungen = array of TPersonenAenderung;
+  TPersonenPlanErzeugen = function(ANeuePersonNummer: Integer):
+    TPersonenAenderungen of object;
+  TPersonenWiederhergestellt = procedure of object;
+
 implementation
 
 end.
