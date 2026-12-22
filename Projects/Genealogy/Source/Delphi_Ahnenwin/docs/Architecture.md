@@ -200,6 +200,11 @@ dem Datenmodul als Funktionen uebergeben; es benoetigt das spezialisierte
 Familienmodell nicht mehr unmittelbar.
 Die GEDCOM-Exportprojektionen stehen in `AHNGedcomExportVertrag`;
 das Datenmodul haengt nicht mehr vom Vornamen-Formatierungsmodell ab.
+Beim Gesamtexport werden gemeinsame biologische Eltern ohne gespeicherte
+Partnerschaft nur in der Export-Paartabelle zusammengefuehrt; der Export
+legt keine Ehe- oder Partnerdatensaetze mehr an. Gefilterte Eltern werden
+bei diesen abgeleiteten Familien nicht referenziert. Familienverweise werden
+unabhaengig von einer Geschlechtsangabe und ohne doppelte `FAMC` ausgegeben.
 Personen-, Ehe- und Ereignisprojektionen des Familienblatts liegen in
 `AHNFamilienblattVertrag`; das Datenmodul braucht den HTML-Schreiber nicht.
 Der Namenstag-Datenvertrag ist ebenfalls vom HTML-Schreiber getrennt.

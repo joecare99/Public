@@ -1381,7 +1381,7 @@ begin
     PruefePaar('000018', '000000', '000019*', '3');
     PruefeFamilienverweise(11, '1 FAMS @F1@'#13#10);
     PruefeFamilienverweise(12, '1 FAMS @F1@'#13#10);
-    PruefeFamilienverweise(13, '1 FAMC @F1@'#13#10'1 FAMC @F1@'#13#10);
+    PruefeFamilienverweise(13, '1 FAMC @F1@'#13#10);
     PruefeFamilienverweise(14, '1 FAMS @F2@'#13#10);
     PruefeFamilienverweise(15, '1 FAMC @F2@'#13#10);
     CheckEquals('000016*000001#000017*000002#000019*000003#',
@@ -2216,12 +2216,21 @@ const
   Mutter = 930972;
   Andere = 930973;
   Kind = 930974;
+  Kind2 = 930975;
 var
   PersonenOffen, EhenOffen, PersonenGefiltert, EhenGefiltert: Boolean;
   PersonenIndex, EhenIndex, PersonenFilter, EhenFilter: string;
   PersonenMarke, EhenMarke: TBookmark;
-  KindAngelegt, EigeneVerbindungen: Boolean;
+  KindAngelegt, Kind2Angelegt, VaterAngelegt, MutterAngelegt,
+    EigeneVerbindungen: Boolean;
   Fortschritt: TGedcomFortschrittProbe;
+  AdoptionsVerweise: AnsiString;
+  PaarAnzahl: Integer;
+  Paar: TGedcomExportPaar;
+  Ortsliste: AnsiString;
+  Datei: TextFile;
+  DateiPuffer: array[0..MAX_PATH - 1] of Char;
+  Zeilen: TStringList;
 
   function FindeVerbindung(APerson, APartner: Integer): Boolean;
   begin
@@ -2256,6 +2265,41 @@ var
     while FindeVerbindung(APerson, APartner) do DataModule2.tblEhen2.Delete;
   end;
 
+  function Familienverweise(ANummer: Integer): string;
+  var
+    Puffer: array[0..MAX_PATH - 1] of Char;
+    Ausgabe: TextFile;
+    Schreiber: TGedcomFamilienverweisSchreiber;
+    Inhalt: TStringList;
+  begin
+    Check(DataModule2.tblPersonen.FindKey([ANummer]));
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, Puffer) <> 0);
+    try
+      AssignFile(Ausgabe, Puffer);
+      Rewrite(Ausgabe);
+      try
+        Schreiber := TGedcomFamilienverweisSchreiber.Create(Ausgabe);
+        try
+          DataModule2.DurchlaufeGedcomFamilienverweise(Schreiber.Schreibe);
+        finally
+          Schreiber.Free;
+        end;
+      finally
+        CloseFile(Ausgabe);
+      end;
+      Inhalt := TStringList.Create;
+      try
+        Inhalt.LoadFromFile(Puffer);
+        Result := Inhalt.Text;
+      finally
+        Inhalt.Free;
+      end;
+    finally
+      Windows.DeleteFile(Puffer);
+    end;
+  end;
+
 begin
   PersonenOffen := DataModule2.tblPersonen.Active;
   EhenOffen := DataModule2.tblEhen2.Active;
@@ -2268,6 +2312,9 @@ begin
   PersonenMarke := nil;
   EhenMarke := nil;
   KindAngelegt := False;
+  Kind2Angelegt := False;
+  VaterAngelegt := False;
+  MutterAngelegt := False;
   EigeneVerbindungen := False;
   Fortschritt := TGedcomFortschrittProbe.Create;
   try
@@ -2282,59 +2329,114 @@ begin
     DataModule2.tblEhen2.Filtered := False;
     DataModule2.tblEhen2.IndexName := 'num';
     Check(not DataModule2.tblPersonen.FindKey([Kind]));
+    Check(not DataModule2.tblPersonen.FindKey([Kind2]));
+    Check(not DataModule2.tblPersonen.FindKey([Vater]));
+    Check(not DataModule2.tblPersonen.FindKey([Mutter]));
     Check(not FindeVerbindung(Vater, Mutter));
     Check(not FindeVerbindung(Mutter, Vater));
     Check(not FindeVerbindung(Vater, Andere));
     EigeneVerbindungen := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Vater;
+    DataModule2.tblPersonen.Post;
+    VaterAngelegt := True;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Mutter;
+    DataModule2.tblPersonen.Post;
+    MutterAngelegt := True;
     DataModule2.tblPersonen.Append;
     DataModule2.tblPersonenNummer.AsInteger := Kind;
     DataModule2.tblPersonenVater.AsInteger := Vater;
     DataModule2.tblPersonenMutter.AsInteger := Mutter;
     DataModule2.tblPersonen.Post;
     KindAngelegt := True;
-
-    DataModule2.tblPersonen.Filter := 'Nummer = 930974';
-    DataModule2.tblPersonen.Filtered := True;
-    DataModule2.BereiteGedcomElternBeziehungenVor(Fortschritt.Melden);
-    CheckEquals(1, Fortschritt.Anzahl);
-    CheckEquals(Kind, Fortschritt.LetzteNummer);
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
-    EntferneVerbindung(Vater, Mutter);
-    EntferneVerbindung(Mutter, Vater);
-    DataModule2.tblPersonen.Filtered := False;
-    Check(DataModule2.tblPersonen.FindKey([Kind]));
-
-    DataModule2.tblPersonen.Edit;
-    DataModule2.tblPersonenMutter.AsInteger := 0;
-    DataModule2.tblPersonen.Post;
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter));
-    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonen.Append;
+    DataModule2.tblPersonenNummer.AsInteger := Kind2;
+    DataModule2.tblPersonenVater.AsInteger := Vater;
     DataModule2.tblPersonenMutter.AsInteger := Mutter;
     DataModule2.tblPersonen.Post;
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    Check(FindeVerbindung(Vater, Mutter));
-    CheckEquals('andere Beziehung', DataModule2.tblEhen2Verbind.AsString);
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+    Kind2Angelegt := True;
 
-    EntferneVerbindung(Mutter, Vater);
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater),
-      'Vorhandene Hinrichtung wird nicht nachtraeglich gespiegelt');
-    EntferneVerbindung(Vater, Mutter);
-    DataModule2.tblEhen2.Append;
-    DataModule2.tblEhen2Nummer.AsInteger := Vater;
-    DataModule2.tblEhen2Epnum.AsInteger := Andere;
-    DataModule2.tblEhen2.Post;
-    DataModule2.ErgaenzeGedcomElternBeziehung;
-    CheckEquals(1, AnzahlVerbindungen(Vater, Andere));
-    CheckEquals(1, AnzahlVerbindungen(Vater, Mutter));
-    CheckEquals(1, AnzahlVerbindungen(Mutter, Vater));
+    DataModule2.tblPersonen.Filter := 'Nummer >= 930971 AND Nummer <= 930975';
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.BereiteGedcomElternBeziehungenVor(Fortschritt.Melden);
+    CheckEquals(4, Fortschritt.Anzahl);
+    CheckEquals(Kind2, Fortschritt.LetzteNummer);
+    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter));
+    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater));
+    AdoptionsVerweise := '';
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    CheckEquals(0, AnzahlVerbindungen(Vater, Mutter),
+      'Export erzeugt keine gespeicherte Partnerschaft');
+    CheckEquals(0, AnzahlVerbindungen(Mutter, Vater));
+    Check(DataModule2.tblPaare.Locate('Fv', string(Zahl6(Vater)), []));
+    CheckEquals(string(Zahl6(Mutter)), DataModule2.tblPaareFm.AsString);
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      DataModule2.tblPaareFk.AsString);
+    CheckEquals('', Trim(DataModule2.tblPaareVb.AsString),
+      'Gemeinsame Eltern sind nicht automatisch verheiratet');
+    Paar := DataModule2.LeseGedcomExportPaar;
+    CheckEquals('1 FAMS @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Vater), 'Vater ohne Geschlechtsangabe');
+    CheckEquals('1 FAMS @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Mutter), 'Mutter ohne Geschlechtsangabe');
+    CheckEquals('1 FAMC @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Kind), 'Kind verweist einmal auf die Familie');
+    Ortsliste := '';
+    Check(GetTempFileName(PChar(GetEnvironmentVariable('TEMP')),
+      'ahn', 0, DateiPuffer) <> 0);
+    try
+      AssignFile(Datei, DateiPuffer);
+      Rewrite(Datei);
+      try
+        SchreibeGedcomPaarFamilienkopf(Datei, Paar);
+        SchreibeGedcomPaarEreignisse(DataModule2, Datei, Paar, Ortsliste, False);
+      finally
+        CloseFile(Datei);
+      end;
+      Zeilen := TStringList.Create;
+      try
+        Zeilen.LoadFromFile(DateiPuffer);
+        Check(Zeilen.IndexOf('1 CHIL @I930974@') >= 0);
+        Check(Zeilen.IndexOf('1 CHIL @I930975@') >= 0);
+        Check(Zeilen.IndexOf('1 MARR') < 0, 'Keine Hochzeit erfunden');
+        Check(Zeilen.IndexOf('1 _STAT NOT MARRIED') < 0,
+          'Kein unbekannter Beziehungsstatus erfunden');
+      finally
+        Zeilen.Free;
+      end;
+    finally
+      Windows.DeleteFile(DateiPuffer);
+    end;
+    PaarAnzahl := DataModule2.tblPaare.RecordCount;
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Check(DataModule2.tblPaare.Locate('Fv', string(Zahl6(Vater)), []));
+    CheckEquals(PaarAnzahl, DataModule2.tblPaare.RecordCount);
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      DataModule2.tblPaareFk.AsString,
+      'Kind wird nicht doppelt hinzugefuegt');
+    DataModule2.tblPersonen.Filtered := False;
+    DataModule2.tblPersonen.Filter :=
+      'Nummer = 930971 OR Nummer = 930974 OR Nummer = 930975';
+    DataModule2.tblPersonen.Filtered := True;
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Check(DataModule2.tblPaare.Locate('Fv', string(Zahl6(Vater)), []));
+    CheckEquals('000000', DataModule2.tblPaareFm.AsString,
+      'Nicht exportierter Elternteil wird nicht referenziert');
+    CheckEquals(string(Zahl6(Kind)) + '*' + string(Zahl6(Kind2)) + '*',
+      DataModule2.tblPaareFk.AsString);
+    Paar := DataModule2.LeseGedcomExportPaar;
+    CheckEquals('1 FAMC @F' + string(Paar.Nummer) + '@'#13#10,
+      Familienverweise(Kind), 'Kind verweist auf gefilterte Familie');
+    Check(DataModule2.tblPersonen.FindKey([Kind]));
+    DataModule2.tblPersonen.Edit;
+    DataModule2.tblPersonenMutter.AsInteger := Vater;
+    DataModule2.tblPersonen.Post;
+    DataModule2.ErstelleGedcomPaare(AdoptionsVerweise, nil);
+    Check(DataModule2.tblPaare.Locate('Fv', string(Zahl6(Vater)), []));
+    CheckEquals(string(Zahl6(Kind2)) + '*', DataModule2.tblPaareFk.AsString,
+      'Eine Person bildet kein Elternpaar mit sich selbst');
   finally
     Fortschritt.Free;
     if DataModule2.tblEhen2.State in [dsEdit, dsInsert] then
@@ -2350,6 +2452,12 @@ begin
     DataModule2.tblPersonen.Filtered := False;
     DataModule2.tblPersonen.IndexName := '';
     if KindAngelegt and DataModule2.tblPersonen.FindKey([Kind]) then
+      DataModule2.tblPersonen.Delete;
+    if Kind2Angelegt and DataModule2.tblPersonen.FindKey([Kind2]) then
+      DataModule2.tblPersonen.Delete;
+    if VaterAngelegt and DataModule2.tblPersonen.FindKey([Vater]) then
+      DataModule2.tblPersonen.Delete;
+    if MutterAngelegt and DataModule2.tblPersonen.FindKey([Mutter]) then
       DataModule2.tblPersonen.Delete;
     DataModule2.tblPersonen.IndexName := PersonenIndex;
     DataModule2.tblPersonen.Filter := PersonenFilter;

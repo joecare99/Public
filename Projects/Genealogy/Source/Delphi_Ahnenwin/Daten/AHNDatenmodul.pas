@@ -114,6 +114,7 @@ type
     function LeseSpitzVorfahrenEheWert(
       AWert: TSpitzVorfahrenEheWert): AnsiString;
     function LeseTaufortFuerKorrektur: string;
+    procedure ErgaenzeGedcomElternfamilie(APersonen: TTable);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -974,7 +975,6 @@ type
     function LeseAdressenExportPerson(out APerson: TAdressenExportPerson): Boolean;
     procedure SetzeAdressenExportJahresfilter(AJahr: Integer);
     procedure OeffneAdressenExportPersonen;
-    procedure ErgaenzeGedcomElternBeziehung;
     procedure BereiteGedcomElternBeziehungenVor(
       AFortschritt: TGedcomVorbereitungFortschritt);
     procedure SetzeGedcomExportJahresfilter(AJahr: Integer);
@@ -7779,7 +7779,6 @@ begin
   while not tblPersonen.Eof do
   begin
     if Assigned(AFortschritt) then AFortschritt(tblPersonenNummer.AsInteger);
-    ErgaenzeGedcomElternBeziehung;
     tblPersonen.Next;
   end;
 end;
@@ -8000,74 +7999,78 @@ end;
 procedure TDataModule2.DurchlaufeGedcomFamilienverweise(
   AEmpfaenger: TGedcomFamilienverweisEmpfaenger);
 var
-  Nummer, AndererElternteil: AnsiString;
+  Nummer, AndererElternteil, Kind: AnsiString;
+  Gemeldet: TStringList;
+
+  procedure MeldeEinmal(AKind: Boolean);
+  var
+    Schluessel: string;
+  begin
+    if AKind then Schluessel := 'K' else Schluessel := 'P';
+    Schluessel := Schluessel + tblPaareFn.AsString;
+    if Gemeldet.IndexOf(Schluessel) >= 0 then Exit;
+    Gemeldet.Add(Schluessel);
+    AEmpfaenger(AKind, tblPaareFn.AsString);
+  end;
+
+  procedure MeldePartner(const AIndex, AFeld: string);
+  begin
+    tblPaare.IndexName := AIndex;
+    Nummer := Zahl6(tblPersonenNummer.AsInteger);
+    if tblPaare.FindKey([Nummer]) then
+      while not tblPaare.Eof and (tblPaare.FieldByName(AFeld).AsString = Nummer) do
+      begin
+        MeldeEinmal(False);
+        tblPaare.Next;
+      end;
+  end;
+
 begin
-  tblEhen.First;
-  if UCaseOSB(tblPersonenGeschlecht.AsString) = 'M' then
-  begin
-    tblPaare.IndexName := DSIndexPaarVater;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenNummer.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
-      while tblPaareFv.AsString = Nummer do
-      begin
-        AEmpfaenger(False, tblPaareFn.AsString);
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
-      end;
-  end
-  else if UCaseOSB(tblPersonenGeschlecht.AsString) = 'W' then
-  begin
-    tblPaare.IndexName := DSIndexPaarMutter;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenNummer.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
-      while tblPaareFm.AsString = Nummer do
-      begin
-        AEmpfaenger(False, tblPaareFn.AsString);
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
-      end;
-  end;
-  if tblPersonenVater.AsInteger > 0 then
-  begin
-    tblPaare.IndexName := DSIndexPaarVater;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenVater.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
+  Gemeldet := TStringList.Create;
+  try
+    MeldePartner(DSIndexPaarVater, tblPaareFv.FieldName);
+    MeldePartner(DSIndexPaarMutter, tblPaareFm.FieldName);
+    Kind := Zahl6(tblPersonenNummer.AsInteger) + '*';
+    if tblPersonenVater.AsInteger > 0 then
     begin
-      AndererElternteil := Zahl6(tblPersonenMutter.AsInteger);
-      while tblPaareFv.AsString = Nummer do
+      tblPaare.IndexName := DSIndexPaarVater;
+      tblPaare.First;
+      Nummer := Zahl6(tblPersonenVater.AsInteger);
+      if tblPaare.FindKey([Nummer]) then
       begin
-        if tblPaareFm.AsString = AndererElternteil then
+        AndererElternteil := Zahl6(tblPersonenMutter.AsInteger);
+        while tblPaareFv.AsString = Nummer do
         begin
-          AEmpfaenger(True, tblPaareFn.AsString);
-          Break;
+          if ((tblPaareFm.AsString = AndererElternteil) or
+            (tblPaareFm.AsString = Zahl6(0))) and
+            (Pos(Kind, tblPaareFk.AsString) > 0) then
+            MeldeEinmal(True);
+          tblPaare.Next;
+          if tblPaare.Eof then Break;
         end;
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
       end;
     end;
-  end;
-  if tblPersonenMutter.AsInteger > 0 then
-  begin
-    tblPaare.IndexName := DSIndexPaarMutter;
-    tblPaare.First;
-    Nummer := Zahl6(tblPersonenMutter.AsInteger);
-    if tblPaare.FindKey([Nummer]) then
+    if tblPersonenMutter.AsInteger > 0 then
     begin
-      AndererElternteil := Zahl6(tblPersonenVater.AsInteger);
-      while tblPaareFm.AsString = Nummer do
+      tblPaare.IndexName := DSIndexPaarMutter;
+      tblPaare.First;
+      Nummer := Zahl6(tblPersonenMutter.AsInteger);
+      if tblPaare.FindKey([Nummer]) then
       begin
-        if tblPaareFv.AsString = AndererElternteil then
+        AndererElternteil := Zahl6(tblPersonenVater.AsInteger);
+        while tblPaareFm.AsString = Nummer do
         begin
-          AEmpfaenger(True, tblPaareFn.AsString);
-          Break;
+          if ((tblPaareFv.AsString = AndererElternteil) or
+            (tblPaareFv.AsString = Zahl6(0))) and
+            (Pos(Kind, tblPaareFk.AsString) > 0) then
+            MeldeEinmal(True);
+          tblPaare.Next;
+          if tblPaare.Eof then Break;
         end;
-        tblPaare.Next;
-        if tblPaare.Eof then Break;
       end;
     end;
+  finally
+    Gemeldet.Free;
   end;
 end;
 
@@ -8094,6 +8097,7 @@ var
   fk: AnsiString;               {005A64AA [ebp-4] Kinder-Liste im Table5-Lauf}
   uk: AnsiString;               {005A71AC [ebp-0C] Kinder-Liste im Post-Loop}
   n6, ep6, fn6: AnsiString;     {00576EB0-Temps: 6-stellige Nummer, Epnum, StrToInt(Fn)}
+  ExportPersonen: TTable;
 
   function PaarVerbindung(const AVerbindung: string): string;
   begin
@@ -8121,6 +8125,7 @@ begin
 
   tblAdoptionen.Open;                                    //005A6373..637B
   tblAdoptionen.IndexName := '';                         //005A6380..638A
+  tblAdoptionen.First;
   tblPaare.Open;                                    //005A638F..6397
   tblPaare.Close;                                   //005A639C..63A4
   tblPaare.EmptyTable;                              //005A63A9..63B1
@@ -8380,6 +8385,25 @@ begin
     tblPersonen.Next;                                   //005A75AA..75AF
     if tblPersonen.Eof then Break;                      //005A75B4..75C0 jne->005A75D4
   end;
+  ExportPersonen := TTable.Create(nil);
+  try
+    ExportPersonen.SessionName := tblPersonen.SessionName;
+    ExportPersonen.DatabaseName := tblPersonen.DatabaseName;
+    ExportPersonen.TableName := tblPersonen.TableName;
+    ExportPersonen.Filter := tblPersonen.Filter;
+    ExportPersonen.FilterOptions := tblPersonen.FilterOptions;
+    ExportPersonen.Filtered := tblPersonen.Filtered;
+    ExportPersonen.Open;
+    tblPersonen.First;
+    while not tblPersonen.Eof do
+    begin
+      ErgaenzeGedcomElternfamilie(ExportPersonen);
+      tblPersonen.Next;
+    end;
+  finally
+    ExportPersonen.Free;
+  end;
+  zaehler := tblPaare.RecordCount;
   AAdoptionsVerweise := '';                                         //005A75D4..75D9
   if tblAdoptionen.RecordCount > 0 then                  //005A75DE..75F0 jle->005A7B58
   begin
@@ -8476,75 +8500,49 @@ begin
   end;
 end;
 
-procedure TDataModule2.ErgaenzeGedcomElternBeziehung;
+procedure TDataModule2.ErgaenzeGedcomElternfamilie(APersonen: TTable);
 var
-  paarGefunden: Integer;
+  Vater, Mutter, Kind: AnsiString;
+  PaarNummer: Integer;
 begin
-  if (tblPersonenVater.AsInteger > 0) and      //005A89C5..89D4 jle->8C5C
-     (tblPersonenMutter.AsInteger > 0) then    //005A89DA..89E9 jle->8C5C
+  if (tblPersonenVater.AsInteger <= 0) or
+     (tblPersonenMutter.AsInteger <= 0) or
+     (tblPersonenVater.AsInteger = tblPersonenMutter.AsInteger) then Exit;
+  if APersonen.FindKey([tblPersonenVater.AsInteger]) then
+    Vater := Zahl6(tblPersonenVater.AsInteger)
+  else
+    Vater := Zahl6(0);
+  if APersonen.FindKey([tblPersonenMutter.AsInteger]) then
+    Mutter := Zahl6(tblPersonenMutter.AsInteger)
+  else
+    Mutter := Zahl6(0);
+  if (Vater = Zahl6(0)) and (Mutter = Zahl6(0)) then Exit;
+  Kind := Zahl6(tblPersonenNummer.AsInteger) + '*';
+  tblPaare.IndexName := DSIndexPaarVater;
+  if tblPaare.FindKey([Vater]) then
   begin
-    if tblEhen2.FindKey(                   //005A89EF..8A20 je->8B7C
-         [tblPersonenVater.AsInteger]) then
+    while not tblPaare.Eof and (tblPaareFv.AsString = Vater) do
     begin
-      paarGefunden := 0;                                       //005A8A26 xor edi
-      { 005A8A28..8A8D: innere Suche in Table10 (Index 'num') - bricht ab,
-        sobald Nummer <> Vater ist (Ende der Treffergruppe). }
-      while True do                                   //005A8A28 jmp->8A6F (Ruecklauf 8A8D)
+      if tblPaareFm.AsString = Mutter then
       begin
-        if tblEhen2Nummer.AsInteger <>     //005A8A6F..8A8D je->8A2A
-           tblPersonenVater.AsInteger then
-          Break;                                      //   -> 005A8A8F
-        if tblEhen2Epnum.AsInteger =       //005A8A2A..8A48 jne->8A51
-           tblPersonenMutter.AsInteger then
+        if Pos(Kind, tblPaareFk.AsString) = 0 then
         begin
-          paarGefunden := 1;                                   //005A8A4A
-          Break;                                      //005A8A4F jmp->8A8F
+          tblPaare.Edit;
+          tblPaareFk.AsString := tblPaareFk.AsString + Kind;
+          tblPaare.Post;
         end;
-        tblEhen2.Next;                     //005A8A51
-        if tblEhen2.Eof then Break;        //005A8A5E..8A6D jne->8A8F
+        Exit;
       end;
-      if paarGefunden = 0 then                                 //005A8A8F..8A91 jne->8C5C
-      begin
-        { 005A8A97..8B77: Zahn 1 (Vater->Mutter) und Zahn 2 (Mutter->Vater) }
-        tblEhen2.Append;                   //005A8A97
-        tblEhen2Nummer.AsInteger :=        //005A8AA4..8AB1 [3B4]
-          tblPersonenVater.AsInteger;          //   <- [538]
-        tblEhen2Epnum.AsInteger :=         //005A8AC3..8AD0 [3B8]
-          tblPersonenMutter.AsInteger;         //   <- [53C]
-        tblEhen2Verbind.AsString :=        //005A8AE2 [3E4]
-          EheVerbindungAndere;
-        tblEhen2.Post;                     //005A8AF7
-        tblEhen2.Append;                   //005A8B07
-        tblEhen2Nummer.AsInteger :=        //005A8B14..8B21
-          tblPersonenMutter.AsInteger;
-        tblEhen2Epnum.AsInteger :=         //005A8B33..8B40
-          tblPersonenVater.AsInteger;
-        tblEhen2Verbind.AsString :=        //005A8B52
-          EheVerbindungAndere;
-        tblEhen2.Post;                     //005A8B67
-      end;
-    end
-    else
-    begin
-      { 005A8B7C..8C4C: Paar nicht vorhanden - beide Zaehne anlegen }
-      tblEhen2.Append;                     //005A8B7C
-      tblEhen2Nummer.AsInteger :=          //005A8B89..8B96
-        tblPersonenVater.AsInteger;
-      tblEhen2Epnum.AsInteger :=           //005A8BA8..8BB5
-        tblPersonenMutter.AsInteger;
-      tblEhen2Verbind.AsString :=          //005A8BC7
-        EheVerbindungAndere;
-      tblEhen2.Post;                       //005A8BDC
-      tblEhen2.Append;                     //005A8BEC
-      tblEhen2Nummer.AsInteger :=          //005A8BF9..8C06
-        tblPersonenMutter.AsInteger;
-      tblEhen2Epnum.AsInteger :=           //005A8C18..8C25
-        tblPersonenVater.AsInteger;
-      tblEhen2Verbind.AsString :=          //005A8C37
-        EheVerbindungAndere;
-      tblEhen2.Post;                       //005A8C4C
+      tblPaare.Next;
     end;
   end;
+  PaarNummer := tblPaare.RecordCount + 1;
+  tblPaare.Append;
+  tblPaareFv.AsString := Vater;
+  tblPaareFm.AsString := Mutter;
+  tblPaareFk.AsString := Kind;
+  tblPaareFn.AsString := IntToStr(PaarNummer);
+  tblPaare.Post;
 end;
 
 procedure TDataModule2.ErstelleGedcomVorfahrenFamilien(
