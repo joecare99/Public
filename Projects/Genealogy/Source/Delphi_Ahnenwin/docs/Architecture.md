@@ -16,6 +16,8 @@ im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen
 liegen separat in `Formatierung\AHNVerwandtschaftsFormat.pas`; ihre
 Darstellung und ANSI-Zeichenbehandlung bleiben unveraendert.
+Auch die Kennungen der Vorfahrengrafik (einschliesslich historischer
+Kuerzung einer alleinstehenden ID) werden dort formatiert.
 Auch die Namensmarker werden dort formatiert; der Canvas-Zeichner fuer
 Personennamen liegt in `Dienste\AHNGrafikTextZeichner.pas`.
 Die Text-, Rahmen- und Bildausgabe von Vor- und Nachfahren erfolgt im

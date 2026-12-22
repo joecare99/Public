@@ -829,6 +829,18 @@ begin
   CheckEquals('nach 1870', string(Text));
   FormatiereGrafikDatum('..12.03.1900', Text);
   CheckEquals('12.03.19', string(Text));
+  CheckEquals('K: 1 DS: 42 ID: A',
+    string(GrafikVorfahrenKennung(42, 'A', 0, $80000000, $3FFF,
+      True, True, True)));
+  CheckEquals('DS: 42',
+    string(GrafikVorfahrenKennung(42, ' ', $FFFFFFFF, $FFFFFFFF, $FFFF,
+      False, True, True)));
+  CheckEquals('ID: ' + StringOfChar('x', 40),
+    string(GrafikVorfahrenKennung(42, ShortString(StringOfChar('x', 60)),
+      0, 0, 0, False, False, True)));
+  CheckEquals('DS: 42 ID: ' + StringOfChar('x', 60),
+    string(GrafikVorfahrenKennung(42, ShortString(StringOfChar('x', 60)),
+      0, 0, 0, False, True, True)));
 end;
 
 procedure TForm13ViewModelTests.TestNachfahrenlayoutUnabhaengigesRaster;

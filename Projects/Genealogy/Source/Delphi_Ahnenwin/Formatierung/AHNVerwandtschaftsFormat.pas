@@ -10,10 +10,47 @@ function GrafikNameMitBekenntnis(const AName, ABekenntnis,
 function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
 function GrafikNachfahrenKennung(ANummer: Integer; const AID: AnsiString;
   AMitNummer, AMitID: Boolean): AnsiString;
+function GrafikVorfahrenKennung(ANummer: Integer; const AID: ShortString;
+  AKekuleLo, AKekuleHi: Cardinal; AKekuleW: Word;
+  AMitKekule, AMitNummer, AMitID: Boolean): AnsiString;
 
 implementation
 
 uses SysUtils, StrUtils;
+
+function GrafikVorfahrenKennung(ANummer: Integer; const AID: ShortString;
+  AKekuleLo, AKekuleHi: Cardinal; AKekuleW: Word;
+  AMitKekule, AMitNummer, AMitID: Boolean): AnsiString;
+var
+  KurzID: ShortString;
+  Bits: packed record Lo, Hi: Cardinal; W: Word; end;
+  Kekule: Extended absolute Bits;
+begin
+  Result := '';
+  if AMitKekule then
+  begin
+    Bits.Lo := AKekuleLo;
+    Bits.Hi := AKekuleHi;
+    Bits.W := AKekuleW;
+    Result := 'K: ' + FloatToStr(Kekule);
+  end;
+  if AMitNummer then
+  begin
+    if Result <> '' then Result := Result + ' ';
+    Result := Result + 'DS: ' + IntToStr(ANummer);
+  end;
+  if AMitID and (AID > ' ') then
+  begin
+    if Result = '' then
+    begin
+      KurzID := 'ID: ';
+      KurzID := Copy(KurzID + AID, 1, 44);
+      Result := KurzID;
+    end
+    else
+      Result := Result + ' ID: ' + AID;
+  end;
+end;
 
 function GrafikNachfahrenKennung(ANummer: Integer; const AID: AnsiString;
   AMitNummer, AMitID: Boolean): AnsiString;

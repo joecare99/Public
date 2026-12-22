@@ -1676,10 +1676,6 @@ var
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
-  tmpStr: AnsiString;                  // [ebp-0CC]/[ebp-0DC]
-  ssID: ShortString;                   // [ebp-0A4]
-  extOver: packed record Lo, Hi: Cardinal; W: Word; end; // FloatToStr build-up
-  extVal: Extended absolute extOver;   // [esp push block]
 begin
   { 005711D4: draws the ancestor chart columns ("Vorfahren", variant 1)
     into AValue using the grid-B copy of grid A. }
@@ -1736,31 +1732,10 @@ begin
       gIntWert136, gIntWert138);
     DataModule2.tblPersonen7.FindKey([gChartRasterB[row][3]]);           //00571A42-62
     if gChartRasterB[row][3] > 0 then begin                         //00571A67-6F
-      wasSchon := '';                                               //00571A75-78 (@LStrClr)
-      if gIntWert12 = 1 then begin                               //00571A7D-84
-        extOver.Lo := gChartRasterB[row][14];                       //00571A96
-        extOver.Hi := gChartRasterB[row][15];                       //00571A8F
-        extOver.W := Word(gChartRasterB[row][16] and $FFFF);        //00571A86-: (10-byte push)
-        wasSchon := 'K: ' + FloatToStr(extVal);                     //00571A9D-B0
-      end;
-      if gIntWert122 = 1 then begin                               //00571AB5-BC
-        if wasSchon = '' then
-          wasSchon := 'DS: ' + IntToStr(gChartRasterB[row][3])      //00571AC4-E3
-        else
-          wasSchon := wasSchon + ' DS: ' + IntToStr(gChartRasterB[row][3]); //00571AE5-:07
-      end;
-      if gIntWert123 = 1 then                                     //00571B0C-13
-        if ChartBShort(row, 152)^ > ' ' then begin                  //00571B19-2A (@PStrCmp vs ' ', jbe skip)
-          if wasSchon = '' then begin                               //00571B2C-30
-            ssID := 'ID: ';                                         //00571B32-3D (@PStrCpy)
-            ssID := Copy(ssID + ChartBShort(row, 152)^, 1, $2C);    //00571B42-54 (@PStrNCat cl=$2C=44)
-            wasSchon := ssID;                                       //00571B59-67 (@LStrFromString)
-          end
-          else begin                                                //00571B69-94
-            tmpStr := ChartBShort(row, 152)^;                       //00571B71-81 (@LStrFromString)
-            wasSchon := wasSchon + ' ID: ' + tmpStr;                //00571B69-94 (@LStrCatN)
-          end;
-        end;
+      wasSchon := GrafikVorfahrenKennung(gChartRasterB[row][3],
+        ChartBShort(row, 152)^, gChartRasterB[row][14], gChartRasterB[row][15],
+        Word(gChartRasterB[row][16] and $FFFF), gIntWert12 = 1,
+        gIntWert122 = 1, gIntWert123 = 1);
       AValue.Font.Size := Round(gGrafikSkala * 9) - 1;             //00571B99-3
       AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + 2,
         Round(gChartRasterB[row][1] * gNumWert132) + AValue.Font.Height - 2,
@@ -1796,10 +1771,6 @@ var
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
-  tmpStr: AnsiString;                  // [ebp-0A4]/[ebp-0DC]
-  ssID: ShortString;                   // [ebp-0A0]
-  extOver: packed record Lo, Hi: Cardinal; W: Word; end; // FloatToStr build-up
-  extVal: Extended absolute extOver;   // [esp push block]
 begin
   { 00569504: draws the ancestor chart into AValue, working entirely on
     a copy of grid A in grid B (every B[row][k] below is gChartRasterB). }
@@ -1852,31 +1823,10 @@ begin
       gIntWert136, gIntWert138);
     DataModule2.tblPersonen7.FindKey([gChartRasterB[row][3]]);           //00569F94-B4
     if gChartRasterB[row][3] > 0 then begin                         //00569FB9-C1
-      wasSchon := '';                                               //00569FC7-CA (@LStrClr)
-      if gIntWert12 = 1 then begin                               //00569FCF-D6
-        extOver.Lo := gChartRasterB[row][14];                       //00569FE8
-        extOver.Hi := gChartRasterB[row][15];                       //00569FE1
-        extOver.W := Word(gChartRasterB[row][16] and $FFFF);        //00569FD8-: (10-byte push)
-        wasSchon := 'K: ' + FloatToStr(extVal);                     //00569FEF-A007
-      end;
-      if gIntWert122 = 1 then begin                               //0056A007-0E
-        if wasSchon = '' then
-          wasSchon := 'DS: ' + IntToStr(gChartRasterB[row][3])      //0056A016-35
-        else
-          wasSchon := wasSchon + ' DS: ' + IntToStr(gChartRasterB[row][3]); //0056A037-59
-      end;
-      if gIntWert123 = 1 then                                     //0056A05E-65
-        if ChartBShort(row, 152)^ > ' ' then begin                  //0056A06B-7C (@PStrCmp vs ' ', jbe skip)
-          if wasSchon = '' then begin                               //0056A07E-82
-            ssID := 'ID: ';                                         //0056A084-8F (@PStrCpy)
-            ssID := Copy(ssID + ChartBShort(row, 152)^, 1, $2C);    //0056A094-A6 (@PStrNCat cl=$2C=44)
-            wasSchon := ssID;                                       //0056A0AB-B9 (@LStrFromString)
-          end
-          else begin                                                //0056A0BB-E6
-            tmpStr := ChartBShort(row, 152)^;                       //0056A0C3-D8 (@LStrFromString)
-            wasSchon := wasSchon + ' ID: ' + tmpStr;                //0056A0BB-E6 (@LStrCatN)
-          end;
-        end;
+      wasSchon := GrafikVorfahrenKennung(gChartRasterB[row][3],
+        ChartBShort(row, 152)^, gChartRasterB[row][14], gChartRasterB[row][15],
+        Word(gChartRasterB[row][16] and $FFFF), gIntWert12 = 1,
+        gIntWert122 = 1, gIntWert123 = 1);
       AValue.Font.Size := Round(gGrafikSkala * 9) - 1;             //0056A0EB-:09
       AValue.TextOut(Round(gChartRasterB[row][0] * gNumWert132) + 2,
         Round(gChartRasterB[row][1] * gNumWert132) + AValue.Font.Height - 2,
