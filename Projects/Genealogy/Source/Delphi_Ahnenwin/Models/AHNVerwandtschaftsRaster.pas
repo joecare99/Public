@@ -16,6 +16,8 @@ procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
   const AMasse: TGrafikRasterMasse);
+procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows;
+  AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer);
 procedure LoeseNachfahrenElternzeilenAuf(var ARaster: TChartRows; AAnzahl: Integer);
 procedure OrdneNachfahrenElternZu(var ARaster: TChartRows; AZeile: Integer);
 procedure OrdneNachfahrenPartnerZu(var ARaster: TChartRows; AZeile: Integer);
@@ -147,6 +149,242 @@ begin
     end;
     Inc(I);
   end;
+end;
+
+function RasterFlachwert(var ARaster: TChartRows; AIndex: Integer): Integer;
+begin
+  Result := PInteger(PAnsiChar(@ARaster) + 4 * AIndex)^;
+end;
+
+procedure SetzeRasterFlachwert(var ARaster: TChartRows; AIndex, AWert: Integer);
+begin
+  PInteger(PAnsiChar(@ARaster) + 4 * AIndex)^ := AWert;
+end;
+
+procedure OrdneHistorischeNachfahrenHorizontal(var ARaster: TChartRows;
+  AGenerationen, AAnzahl: Integer; out AMaxX, AMaxY: Integer);
+var
+  zeile, kindIndex, anzahl, generation, verarbeiteteZeile: Integer;
+begin
+  { 0056C46D-C52B: pass 1 - replace d7 Vater person numbers by the
+    zeile index carrying the same Nummer (d3); the '*' ShortStrings at
+    bytes 316/318/320 remember already processed rows. }
+  zeile := 1;
+  while RasterFlachwert(ARaster, 102 * zeile + 2) > 0 do begin                      //0056C508-25
+    OrdneNachfahrenElternZu(ARaster, zeile);
+    Inc(zeile);
+  end;
+
+  { 0056C52B-C599: pass 2 - same scan over the partner link d10; the
+    partner zeile index is ebx-1 here. }
+  zeile := 1;
+  while RasterFlachwert(ARaster, 102 * zeile + 2) > 0 do begin                      //0056C580-B
+    OrdneNachfahrenPartnerZu(ARaster, zeile);
+    Inc(zeile);
+  end;
+
+  { 0056C59B-C732: column alignment. Anchor conversions: [eax] = d5,
+    [eax-10] = d1, [eax+8] = d7, [eax+0C] = d8 of the current zeile;
+    [eax+198] = d1 of the next zeile, [eax+1A8] = its d5. The inner
+    kindIndex terms [edi+W-17C/-178] = d7/d8 and [edi+W-194] = d1 of zeile
+    W. Level ecx runs over generations. }
+  if AGenerationen >= 3 then begin                                  //0056C59B-A8
+    anzahl := AGenerationen - 3 + 1;                                 //0056C5A8-C
+    generation := 3;                                                       //0056C5BB
+    repeat
+      verarbeiteteZeile := 0;                                                     //0056C5C0
+      if AGenerationen >= 3 then begin                              //0056C5C2-A
+        for zeile := 1 to AAnzahl do begin                      //0056C5D9-56
+          if (RasterFlachwert(ARaster, 102 * zeile + 5) = generation) and                  //0056C5DC-E8
+             (verarbeiteteZeile <> RasterFlachwert(ARaster, 102 * zeile + 7)) and
+             (verarbeiteteZeile <> RasterFlachwert(ARaster, 102 * zeile + 8)) then begin
+            { childs carrying d7 }
+            if (RasterFlachwert(ARaster, 102 * zeile + 7) > 0) and                  //0056C5EA-1A
+               ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 7) > 0) or
+                (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 8) > 0)) then begin
+              verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);                     //0056C610
+              SetzeRasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 1, verarbeiteteZeile);
+              verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 7);                     //0056C61A
+            end;
+            { the same for d8/mother childs }
+            if (RasterFlachwert(ARaster, 102 * zeile + 8) > 0) and                  //0056C61D-D
+               ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 7) > 0) or
+                (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 8) > 0)) then begin
+              verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);                     //0056C63F-6
+              SetzeRasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 1, verarbeiteteZeile);
+              verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 8);                     //0056C64D
+            end;
+          end;
+        end;
+      end;
+      { 0056C658-8C: push overlapping siblings of the same generation
+        one column right. }
+      for zeile := 1 to AAnzahl do begin                        //0056C658-8C
+        verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);                           //0056C665
+        if (RasterFlachwert(ARaster, 102 * zeile + 5) > 1) and                      //0056C66A-F
+           (RasterFlachwert(ARaster, 102 * zeile + 5) = RasterFlachwert(ARaster, 102 * (zeile + 1) + 5)) and
+           (verarbeiteteZeile >= RasterFlachwert(ARaster, 102 * (zeile + 1) + 1)) then begin      //0056C677-C
+          Inc(verarbeiteteZeile);                                                 //0056C67F
+          SetzeRasterFlachwert(ARaster, 102 * (zeile + 1) + 1, verarbeiteteZeile);                  //0056C680
+        end;
+      end;
+      { 0056C68E-F5: second pass - parent d1 onto the kindIndex column. }
+      for zeile := 1 to AAnzahl do begin                        //0056C68E-F5
+        if RasterFlachwert(ARaster, 102 * zeile + 5) = generation then begin               //0056C69B-D
+          if (RasterFlachwert(ARaster, 102 * zeile + 7) > 0) and                    //0056C69F-F
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 8) > 0)) then
+            SetzeRasterFlachwert(ARaster, 102 * zeile + 1,                            //0056C6BD-6
+              RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 1));
+          if (RasterFlachwert(ARaster, 102 * zeile + 8) > 0) and                    //0056C6C7-E5
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 8) > 0)) then
+            SetzeRasterFlachwert(ARaster, 102 * zeile + 1,                            //0056C6E5-C
+              RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 1));
+        end;
+      end;
+      { 0056C6F7-2B: horizontal push again. }
+      for zeile := 1 to AAnzahl do begin
+        verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);
+        if (RasterFlachwert(ARaster, 102 * zeile + 5) > 1) and
+           (RasterFlachwert(ARaster, 102 * zeile + 5) = RasterFlachwert(ARaster, 102 * (zeile + 1) + 5)) and
+           (verarbeiteteZeile >= RasterFlachwert(ARaster, 102 * (zeile + 1) + 1)) then begin
+          Inc(verarbeiteteZeile);
+          SetzeRasterFlachwert(ARaster, 102 * (zeile + 1) + 1, verarbeiteteZeile);
+        end;
+      end;
+      Inc(generation);                                                     //0056C72D-2
+      Dec(anzahl);                                                   //0056C72E-32
+    until anzahl <= 0;
+  end;
+
+  { 0056C738-C7C7: single scan - parent d1 onto kindIndex column for the
+    generations 3..anzahl-2. }
+  if AGenerationen >= 3 then begin
+    anzahl := AGenerationen - 3;                                     //0056C745-A
+    anzahl := anzahl + 1;                                             //0056C74F
+    generation := 3;                                                       //0056C754
+    repeat
+      for zeile := 1 to AAnzahl do begin                        //0056C759-C0
+        if RasterFlachwert(ARaster, 102 * zeile + 5) = generation then begin               //0056C766-C
+          if (RasterFlachwert(ARaster, 102 * zeile + 7) > 0) and                    //0056C76A-F
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 8) > 0)) then
+            SetzeRasterFlachwert(ARaster, 102 * zeile + 1,                            //0056C788-F
+              RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 1));
+          if (RasterFlachwert(ARaster, 102 * zeile + 8) > 0) and                    //0056C792-B
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 8) > 0)) then
+            SetzeRasterFlachwert(ARaster, 102 * zeile + 1,                            //0056C7B0-7
+              RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 1));
+        end;
+      end;
+      Inc(generation);                                                     //0056C7C2-3
+      Dec(anzahl);
+    until anzahl <= 0;
+  end;
+
+  { 0056C7C9-C805: horizontal push once more. }
+  for zeile := 1 to AAnzahl do begin
+    verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);
+    if (RasterFlachwert(ARaster, 102 * zeile + 5) > 1) and
+       (RasterFlachwert(ARaster, 102 * zeile + 5) = RasterFlachwert(ARaster, 102 * (zeile + 1) + 5)) and
+       (verarbeiteteZeile >= RasterFlachwert(ARaster, 102 * (zeile + 1) + 1)) then begin
+      Inc(verarbeiteteZeile);
+      SetzeRasterFlachwert(ARaster, 102 * (zeile + 1) + 1, verarbeiteteZeile);
+    end;
+  end;
+
+  { 0056C807-C8D1: alignment from generation 2 upward. }
+  if AGenerationen >= 2 then begin                                  //0056C807-E
+    anzahl := AGenerationen - 2 + 1;                                 //0056C814-3
+    generation := 2;                                                       //0056C827
+    repeat
+      for zeile := 1 to AAnzahl do begin                        //0056C82C-93
+        if RasterFlachwert(ARaster, 102 * zeile + 5) = generation then begin               //0056C839-A
+          if (RasterFlachwert(ARaster, 102 * zeile + 7) > 0) and                    //0056C83D-5
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 8) > 0)) then
+            SetzeRasterFlachwert(ARaster, 102 * zeile + 1,                            //0056C85B-4
+              RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 1));
+          if (RasterFlachwert(ARaster, 102 * zeile + 8) > 0) and                    //0056C865-D
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 8) > 0)) then
+            SetzeRasterFlachwert(ARaster, 102 * zeile + 1,                            //0056C883-A
+              RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 1));
+        end;
+      end;
+      { 0056C895-CC: push. }
+      for zeile := 1 to AAnzahl do begin
+        verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);
+        if (RasterFlachwert(ARaster, 102 * zeile + 5) > 1) and
+           (RasterFlachwert(ARaster, 102 * zeile + 5) = RasterFlachwert(ARaster, 102 * (zeile + 1) + 5)) and
+           (verarbeiteteZeile >= RasterFlachwert(ARaster, 102 * (zeile + 1) + 1)) then begin
+          Inc(verarbeiteteZeile);
+          SetzeRasterFlachwert(ARaster, 102 * (zeile + 1) + 1, verarbeiteteZeile);
+        end;
+      end;
+      Inc(generation);                                                     //0056C8CC-D1
+      Dec(anzahl);
+    until anzahl <= 0;
+  end;
+
+  { 0056C8D7-C98C: children adopt the parent's column, generations
+    from AGenerationen downto 2. verarbeiteteZeile = the last processed kindIndex zeile. }
+  verarbeiteteZeile := 0;                                                         //0056C8D7-9
+  if AGenerationen >= 2 then begin                                  //0056C8D9-F
+    generation := AGenerationen;                                           //0056C8E6-E
+    repeat
+      for zeile := 1 to AAnzahl do begin                        //0056C906-7D
+        if (RasterFlachwert(ARaster, 102 * zeile + 5) = generation) and                    //0056C909-B
+           (verarbeiteteZeile <> RasterFlachwert(ARaster, 102 * zeile + 7)) and
+           (verarbeiteteZeile <> RasterFlachwert(ARaster, 102 * zeile + 8)) then begin
+          if (RasterFlachwert(ARaster, 102 * zeile + 7) > 0) and                    //0056C90D-39
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 8) > 0)) then begin
+            SetzeRasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 7) + 1,      //0056C939-8
+              RasterFlachwert(ARaster, 102 * zeile + 1));
+            verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 7);                       //0056C947
+          end;
+          if (RasterFlachwert(ARaster, 102 * zeile + 8) > 0) and                    //0056C94A-7A
+             ((RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 7) > 0) or
+              (RasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 8) > 0)) then begin
+            SetzeRasterFlachwert(ARaster, 102 * RasterFlachwert(ARaster, 102 * zeile + 8) + 1,      //0056C96C-A
+              RasterFlachwert(ARaster, 102 * zeile + 1));
+            verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 8);                       //0056C97A
+          end;
+        end;
+      end;
+      Dec(generation);                                                     //0056C988-C
+    until generation <= 1;
+  end;
+
+  { 0056C992-C9CE: final horizontal push. }
+  for zeile := 1 to AAnzahl do begin
+    verarbeiteteZeile := RasterFlachwert(ARaster, 102 * zeile + 1);
+    if (RasterFlachwert(ARaster, 102 * zeile + 5) > 1) and
+       (RasterFlachwert(ARaster, 102 * zeile + 5) = RasterFlachwert(ARaster, 102 * (zeile + 1) + 5)) and
+       (verarbeiteteZeile >= RasterFlachwert(ARaster, 102 * (zeile + 1) + 1)) then begin
+      Inc(verarbeiteteZeile);
+      SetzeRasterFlachwert(ARaster, 102 * (zeile + 1) + 1, verarbeiteteZeile);
+    end;
+  end;
+
+  OrdneNachfahren(ARaster, AAnzahl, False);
+  AMaxX := 0;
+  AMaxY := 0;
+  { 0056C9D0-CA22: track the maximal x/d1 column in AMaxX and
+    AMaxY. }
+  zeile := 1;
+  while RasterFlachwert(ARaster, 102 * zeile + 2) > 0 do begin                      //0056CA17-22
+    if RasterFlachwert(ARaster, 102 * zeile + 1) > AMaxX then               //0056C9D7-E4
+      AMaxX := RasterFlachwert(ARaster, 102 * zeile + 1);
+    if RasterFlachwert(ARaster, 102 * zeile + 1) > AMaxY then               //0056C9F5-16
+      AMaxY := RasterFlachwert(ARaster, 102 * zeile + 1);
+    Inc(zeile);
+  end;
+
+  AMaxX := AMaxX - 1;                               //0056CA24
 end;
 
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;

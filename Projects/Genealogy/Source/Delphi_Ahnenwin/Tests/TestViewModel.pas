@@ -687,7 +687,7 @@ procedure TForm13ViewModelTests.TestNachfahrenlayoutUnabhaengigesRaster;
 var
   Raster: ^TChartRows;
   Vertikal: Boolean;
-  I: Integer;
+  I, MaxX, MaxY: Integer;
 begin
   New(Raster);
   try
@@ -721,6 +721,26 @@ begin
         CheckEquals(2, Raster^[3][0]);
       end;
     end;
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 10;
+    Raster^[1][5] := 1;
+    Raster^[2][2] := 1;
+    Raster^[2][3] := 20;
+    Raster^[2][5] := 1;
+    Raster^[2][10] := 10;
+    Raster^[2][11] := 10;
+    Raster^[3][2] := 1;
+    Raster^[3][3] := 30;
+    Raster^[3][5] := 2;
+    Raster^[3][7] := 10;
+    Raster^[3][8] := 20;
+    OrdneHistorischeNachfahrenHorizontal(Raster^, 2, 4, MaxX, MaxY);
+    CheckEquals(1, Raster^[3][7]);
+    CheckEquals(2, Raster^[3][8]);
+    CheckEquals(1, Raster^[3][1]);
+    CheckEquals(1, MaxX);
+    CheckEquals(2, MaxY);
   finally
     Dispose(Raster);
   end;
