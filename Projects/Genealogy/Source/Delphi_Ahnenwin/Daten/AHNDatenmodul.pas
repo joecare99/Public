@@ -111,6 +111,8 @@ type
     procedure SchreibeSpitzbasisText(const AText: string);
     procedure SucheVorfahrenEhequelle(const ATitel: string);
     function LeseVorfahrenEhequelle: string;
+    function LeseSpitzVorfahrenEheWert(
+      AWert: TSpitzVorfahrenEheWert): AnsiString;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -1194,6 +1196,7 @@ type
     function ErzeugeSpitzVorfahren(ANummer: Integer; const AText, AKekStart: string;
       const ARegeln: TSpitzVorfahrenlaufRegeln;
       AMitQuellen, AMitTrauzeugen: Boolean;
+      AEheFormatieren: TSpitzVorfahrenEheFormatieren;
       AStart: TNotifyEvent; AFortschritt: TListenFortschritt): Boolean;
     function BereiteVorfahrenzeileVor(AMitAhnenschwund: Boolean;
       AIstDuplikat: TVorfahrenDuplikatPruefung): Integer;
@@ -3028,14 +3031,33 @@ begin
   if Result then tblAdoptionen.Delete;
 end;
 
+function TDataModule2.LeseSpitzVorfahrenEheWert(
+  AWert: TSpitzVorfahrenEheWert): AnsiString;
+begin
+  case AWert of
+    sveVerbindung: Result := tblEhen4Verbind.AsString;
+    sveSaJahr: Result := tblEhen4Sajahr.AsString;
+    sveSaOrt: Result := tblEhen4Saort.AsString;
+    sveSaTag: Result := tblEhen4Satag.AsString;
+    sveSaMonat: Result := tblEhen4Samonat.AsString;
+    sveQuelle: Result := tblEhen4Hqu.AsString;
+    sveTrauzeugen: Result := tblEhen4Satrauz.AsString;
+  else
+    Result := '';
+  end;
+end;
+
 function TDataModule2.ErzeugeSpitzVorfahren(ANummer: Integer;
   const AText, AKekStart: string; const ARegeln: TSpitzVorfahrenlaufRegeln;
-  AMitQuellen, AMitTrauzeugen: Boolean; AStart: TNotifyEvent;
+  AMitQuellen, AMitTrauzeugen: Boolean;
+  AEheFormatieren: TSpitzVorfahrenEheFormatieren; AStart: TNotifyEvent;
   AFortschritt: TListenFortschritt): Boolean;
 var
   d, oo: Double;
-  s0, s2, s4: AnsiString;
+  EheText: AnsiString;
 begin
+  if not Assigned(AEheFormatieren) then
+    raise Exception.Create(DMSpitzVorfahrenEheformatFehlt);
   Result := False;
   {00601278-006012CA: Drei Tabellen des Datenmoduls werden geoeffnet.}
   tblPersonen6.Open;            {00601278}
@@ -3120,40 +3142,9 @@ begin
             while (not tblEhen4.Eof) and
                   (tblEhen4Epnum.AsInteger = tblPersonen7Vater.AsInteger) do
             begin
-              {00601788-006017D3: Trauungsverhaeltnis: Ehes-Name}
-              if Pos('Ehes', tblEhen4Verbind.AsString) > 0 then
-                s2 := 'oo'
-              else
-                s2 := 'o-o';
-              {006017E3-0060180F: Der Standesamtblock wird nur gebaut,
-                wenn einer der beiden Werte gefuellt ist.}
-              if (tblEhen4Sajahr.AsString <> '') or
-                 (tblEhen4Saort.AsString <> '') then
-              begin
-                {0060191C-006019C3: Die Standesamtsdaten (S = Standesamt)
-                  werden in die Datenzeile gebracht; Kennzeichnungen
-                  aus dem Register kommen aus dem Formular.}
-                s0 := '(S) ';
-                s4 := DatumNormalisiertUnit1(tblEhen4Satag.AsString);    {0060195B}
-                s0 := s0 + s4 + '.';
-                s4 := DatumNormalisiertUnit1(tblEhen4Samonat.AsString); {00601971}
-                s0 := s0 + s4 + '.';
-                s4 := DatumNormalisiertUnit1(tblEhen4Sajahr.AsString);  {0060198E}
-                s0 := s0 + s4 + '.';
-                s4 := DatumNormalisiertUnit1(tblEhen4Saort.AsString);   {006019AB}
-                s0 := s0 + s4;
-                {006018A3-00601B76/00601C46: Je nach Richtungsmerkmal des
-                  Programms ('vogr'/'Nachf') werden die Kennungen aus
-                  den Ausgabeoptionen an die Datenzeile angehaengt.}
-                if AMitQuellen and (tblEhen4Hqu.AsString <> '') then
-                  s0 := s0 + ' [' + tblEhen4Hqu.AsString + ']';
-                if AMitTrauzeugen and (tblEhen4Satrauz.AsString <> '') then
-                  s0 := s0 + '; TZ: ' + tblEhen4Satrauz.AsString;
-                {006019D1/00601D16: Die fertige Zeile kommt in die
-                  Beschreibungsspalte Hd der Tabelle Table24 (Textformel).}
-
-                tblVorfahrenHd.AsString := s0;
-              end;
+              if AEheFormatieren(LeseSpitzVorfahrenEheWert, AMitQuellen,
+                AMitTrauzeugen, EheText) then
+                tblVorfahrenHd.AsString := EheText;
               {00601D43-00601D4A: Row-Ende-Flag des BDE-Zeilenpuffers
                 pruefen. Die naechste Registerzeile muss zum selben
                 Eintrag des Vaters gehoeren.}

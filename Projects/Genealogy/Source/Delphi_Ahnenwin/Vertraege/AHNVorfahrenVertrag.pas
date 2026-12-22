@@ -30,6 +30,13 @@ type
   TVorfahrenEheQuelleErmitteln = procedure(const ADaten: TVorfahrenEheDaten;
     AMitQuellen: Boolean; const AZugriff: TVorfahrenQuelleZugriff;
     out AQuellentitel: string);
+  TSpitzVorfahrenEheWert = (sveVerbindung, sveSaJahr, sveSaOrt, sveSaTag,
+    sveSaMonat, sveQuelle, sveTrauzeugen);
+  TSpitzVorfahrenEheWertLesen =
+    function(AWert: TSpitzVorfahrenEheWert): AnsiString of object;
+  TSpitzVorfahrenEheFormatieren = function(
+    ALeseWert: TSpitzVorfahrenEheWertLesen; AMitQuellen,
+    AMitTrauzeugen: Boolean; out AText: AnsiString): Boolean;
   TVorfahrenPersonenKopf = record
     Nummer: Integer;
     Kek: Double;

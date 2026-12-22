@@ -1854,7 +1854,7 @@ begin
   Form1.Refresh;
   if not DataModule2.ErzeugeSpitzVorfahren(ANummer, AText, gStrTextWert14,
     ErzeugeSpitzVorfahrenlaufRegeln(Lauf), Form31.chkQuellen.Checked,
-    Form31.chkTrauzeugen.Checked,
+    Form31.chkTrauzeugen.Checked, SpitzVorfahrenStandesamtFormatieren,
     BeginneSpitzVorfahrenFortschritt, ZeigeSpitzVorfahrenFortschritt) then
     Exit;
 

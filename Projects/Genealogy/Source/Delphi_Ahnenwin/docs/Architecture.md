@@ -17,6 +17,10 @@ noch den uebergebenen Text in die zwei Ausgabefelder.
 Die Entscheidung zur Ehequellensuche liegt ebenfalls im Anzeige-ViewModel;
 das Datenmodul stellt Suche und Titellesen bereit. Auch das historische Lesen
 der bereits positionierten Quelle bei Scheidung ohne Suchlauf bleibt erhalten.
+Der Spitzvorfahrenlauf uebergibt fuer Standesamtsbeschreibungen einen
+feldweisen Lesezugriff an das Anzeige-ViewModel; Tabellenposition, Schreiben
+und Post bleiben im Datenmodul. Bedingte und wiederholte Feldlesungen werden
+beibehalten.
 
 Fuer den Mehrfacheintraege-Scan liest das Datenmodul nur ausgewaehlte
 Personenfelder in einen Optionswerte-Vertrag und ruft die uebergebene

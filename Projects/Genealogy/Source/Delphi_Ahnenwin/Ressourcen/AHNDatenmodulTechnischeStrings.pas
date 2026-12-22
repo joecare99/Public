@@ -17,6 +17,7 @@ resourcestring
   DMMehrfacheintraegeVerarbeitungFehlt = 'Die Mehrfacheintraege-Verarbeitung fehlt.';
   DMEinzelpersonenFormatierungFehlt = 'Die Einzelpersonen-Formatierung fehlt.';
   DMVorfahrenEhequelleErmittlungFehlt = 'Die Vorfahren-Ehequellenermittlung fehlt.';
+  DMSpitzVorfahrenEheformatFehlt = 'Die Spitzvorfahren-Eheformatierung fehlt.';
 
 implementation
 

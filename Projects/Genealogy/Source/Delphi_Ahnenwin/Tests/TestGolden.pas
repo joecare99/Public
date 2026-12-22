@@ -52,6 +52,7 @@ type
     procedure TestGedcomPaaraufbau;
     procedure TestEinzelpersonenScan;
     procedure TestSpitzbasisScanDaten;
+    procedure TestSpitzVorfahrenStandesamtBeschreibung;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -1739,6 +1740,60 @@ begin
     PruefeEheDatum(aedKirchlich, '1', '2', '1920');
     PruefeEheDatum(aedStandesamt, '3', '4', '1921');
     PruefeEheDatum(aedTrennung, '5', '6', '1922');
+  finally
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestSpitzVorfahrenStandesamtBeschreibung;
+var
+  Daten: TDataModule2;
+  Lauf: TSpitzVorfahrenlaufModel;
+  Ordner: string;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'spitzbeschreibung_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblEhen.EmptyTable;
+    Daten.tblPersonen.Open;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 11;
+    Daten.tblPersonenName.AsString := 'Vater';
+    Daten.tblPersonen.Post;
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := 12;
+    Daten.tblPersonenVater.AsInteger := 11;
+    Daten.tblPersonenName.AsString := 'Kind';
+    Daten.tblPersonen.Post;
+    Daten.tblEhen2.Open;
+    Daten.tblEhen2.Append;
+    Daten.tblEhen2Nummer.AsInteger := 11;
+    Daten.tblEhen2Epnum.AsInteger := 11;
+    Daten.tblEhen2Verbind.AsString := 'Eheschliessung';
+    Daten.tblEhen2Satag.AsString := '1';
+    Daten.tblEhen2Samonat.AsString := '2';
+    Daten.tblEhen2Sajahr.AsString := '1900';
+    Daten.tblEhen2Saort.AsString := 'Ort';
+    Daten.tblEhen2Hqu.AsString := 'Quelle';
+    Daten.tblEhen2Satrauz.AsString := 'Zeuge';
+    Daten.tblEhen2.Post;
+    Daten.tblEhen2.Close;
+    Lauf := TSpitzVorfahrenlaufModel.Create(1);
+    try
+      Check(Daten.ErzeugeSpitzVorfahren(12, 'm', '1',
+        ErzeugeSpitzVorfahrenlaufRegeln(Lauf), True, True,
+        SpitzVorfahrenStandesamtFormatieren, nil, nil));
+      Check(Daten.tblVorfahren.FindKey([2]));
+      CheckEquals(11, Daten.tblVorfahrenNummer.AsInteger);
+      CheckEquals('(S) 1.2.1900.Ort [Quelle]; TZ: Zeuge',
+        Daten.tblVorfahrenHd.AsString);
+    finally
+      Lauf.Free;
+    end;
   finally
     Daten.Free;
   end;
@@ -6995,7 +7050,7 @@ begin
     try
       Check(DataModule2.ErzeugeSpitzVorfahren(personen[0], 'm', '1',
         ErzeugeSpitzVorfahrenlaufRegeln(spitzLauf), False, False,
-        spitzProbe.Start, spitzProbe.Fortschritt));
+        SpitzVorfahrenStandesamtFormatieren, spitzProbe.Start, spitzProbe.Fortschritt));
       CheckEquals(1, spitzProbe.Gestartet);
       CheckEquals('1,1,3,5,7,', spitzProbe.Fortschritte);
       CheckEquals(7, DataModule2.tblVorfahren.RecordCount);
@@ -7238,7 +7293,7 @@ begin
       Check(not DataModule2.tblPersonen7.FindKey([999999]));
       Check(not DataModule2.ErzeugeSpitzVorfahren(999999, 'm', '1',
         ErzeugeSpitzVorfahrenlaufRegeln(spitzLauf), False, False,
-        spitzProbe.Start, spitzProbe.Fortschritt));
+        SpitzVorfahrenStandesamtFormatieren, spitzProbe.Start, spitzProbe.Fortschritt));
       CheckEquals(0, spitzProbe.Gestartet);
       CheckEquals('', spitzProbe.Fortschritte);
       CheckEquals(1, DataModule2.tblVorfahren.RecordCount,

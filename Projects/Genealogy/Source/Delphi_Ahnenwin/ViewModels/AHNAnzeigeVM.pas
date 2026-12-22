@@ -98,6 +98,9 @@ function VorfahrenDoppelverweis(ANummer: Integer): string;
 procedure VorfahrenEhequelleErmitteln(const ADaten: TVorfahrenEheDaten;
   AMitQuellen: Boolean; const AZugriff: TVorfahrenQuelleZugriff;
   out AQuellentitel: string);
+function SpitzVorfahrenStandesamtFormatieren(
+  ALeseWert: TSpitzVorfahrenEheWertLesen; AMitQuellen, AMitTrauzeugen: Boolean;
+  out AText: AnsiString): Boolean;
 function VorfahrenEhezeile(const ADaten: TVorfahrenEheDaten;
   const AText, ALetzteQuelle: string; AMitQuellen, AMitTrauzeugen: Boolean;
   var ANummerText, ADatumText: string): string;
@@ -110,6 +113,32 @@ function VorfahrenLebenszeilen(const ADaten: TVorfahrenLebensdaten;
 implementation
 
 uses AHNHelpers, StrUtils, AHNVorfahrenUIStrings;
+
+function SpitzVorfahrenStandesamtFormatieren(
+  ALeseWert: TSpitzVorfahrenEheWertLesen; AMitQuellen, AMitTrauzeugen: Boolean;
+  out AText: AnsiString): Boolean;
+var
+  Teil: AnsiString;
+begin
+  { Der historische Verbindungslauf liest das Feld auch ohne Ausgabezeichen. }
+  TAnzeigeViewModel.VerbindungsKennung(ALeseWert(sveVerbindung));
+  Result := (ALeseWert(sveSaJahr) <> '') or (ALeseWert(sveSaOrt) <> '');
+  if not Result then Exit;
+  AText := VorfahrenStandesamtPraefix;
+  Teil := DatumNormalisiertUnit1(ALeseWert(sveSaTag));
+  AText := AText + Teil + '.';
+  Teil := DatumNormalisiertUnit1(ALeseWert(sveSaMonat));
+  AText := AText + Teil + '.';
+  Teil := DatumNormalisiertUnit1(ALeseWert(sveSaJahr));
+  AText := AText + Teil + '.';
+  Teil := DatumNormalisiertUnit1(ALeseWert(sveSaOrt));
+  AText := AText + Teil;
+  if AMitQuellen and (ALeseWert(sveQuelle) <> '') then
+    AText := AText + VorfahrenQuellePraefix + ALeseWert(sveQuelle) +
+      VorfahrenQuelleSuffix;
+  if AMitTrauzeugen and (ALeseWert(sveTrauzeugen) <> '') then
+    AText := AText + VorfahrenTrauzeugenPraefix + ALeseWert(sveTrauzeugen);
+end;
 
 procedure VorfahrenEhequelleErmitteln(const ADaten: TVorfahrenEheDaten;
   AMitQuellen: Boolean; const AZugriff: TVorfahrenQuelleZugriff;

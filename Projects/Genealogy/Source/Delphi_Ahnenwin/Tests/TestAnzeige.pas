@@ -50,6 +50,7 @@ type
     procedure TestVorfahrenVorschauzeile;
     procedure TestVorfahrenDoppelverweis;
     procedure TestVorfahrenEhequellensuche;
+    procedure TestSpitzVorfahrenStandesamtFormatierung;
     procedure TestVorfahrenEhezeile;
     procedure TestVorfahrenPersonenkopf;
     procedure TestVorfahrenLebenszeilen;
@@ -81,11 +82,60 @@ type
 implementation
 
 type
+  TSpitzVorfahrenEheProbe = class
+    Werte: array[TSpitzVorfahrenEheWert] of AnsiString;
+    Ablauf: string;
+    QuelleBeimLesenAendern: Boolean;
+    function Lesen(AWert: TSpitzVorfahrenEheWert): AnsiString;
+  end;
+
   TVorfahrenQuelleProbe = class
     Ablauf, Suchbegriff, Titel: string;
     procedure Suchen(const ATitel: string);
     function Lesen: string;
   end;
+
+function TSpitzVorfahrenEheProbe.Lesen(
+  AWert: TSpitzVorfahrenEheWert): AnsiString;
+const
+  Kennungen: array[TSpitzVorfahrenEheWert] of Char =
+    ('V', 'J', 'O', 'T', 'M', 'Q', 'Z');
+begin
+  Ablauf := Ablauf + Kennungen[AWert];
+  Result := Werte[AWert];
+  if (AWert = sveQuelle) and QuelleBeimLesenAendern then
+    Werte[sveQuelle] := 'Aktuell';
+end;
+
+procedure TAnzeigeViewModelTests.TestSpitzVorfahrenStandesamtFormatierung;
+var
+  Probe: TSpitzVorfahrenEheProbe;
+  Text: AnsiString;
+begin
+  Probe := TSpitzVorfahrenEheProbe.Create;
+  try
+    Check(not SpitzVorfahrenStandesamtFormatieren(Probe.Lesen, True, True, Text));
+    CheckEquals('VJO', Probe.Ablauf);
+    Probe.Ablauf := '';
+    Probe.Werte[sveVerbindung] := 'Eheschliessung';
+    Probe.Werte[sveSaTag] := '1';
+    Probe.Werte[sveSaMonat] := '2';
+    Probe.Werte[sveSaJahr] := '1900';
+    Probe.Werte[sveSaOrt] := 'Ort';
+    Probe.Werte[sveQuelle] := 'Vorher';
+    Probe.Werte[sveTrauzeugen] := 'Zeuge';
+    Probe.QuelleBeimLesenAendern := True;
+    Check(SpitzVorfahrenStandesamtFormatieren(Probe.Lesen, True, True, Text));
+    CheckEquals('(S) 1.2.1900.Ort [Aktuell]; TZ: Zeuge', string(Text));
+    CheckEquals('VJTMJOQQZZ', Probe.Ablauf);
+    Probe.Ablauf := '';
+    Check(SpitzVorfahrenStandesamtFormatieren(Probe.Lesen, False, False, Text));
+    CheckEquals('(S) 1.2.1900.Ort', string(Text));
+    CheckEquals('VJTMJO', Probe.Ablauf);
+  finally
+    Probe.Free;
+  end;
+end;
 
 procedure TVorfahrenQuelleProbe.Suchen(const ATitel: string);
 begin
