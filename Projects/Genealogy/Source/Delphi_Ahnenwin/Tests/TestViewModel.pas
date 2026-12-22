@@ -83,6 +83,8 @@ type
     procedure TestNachfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
     procedure TestNachfahrenReferenzen;
+    procedure TestNachfahrenPersonZeichnen;
+    procedure TestNachfahrenPersonFoto;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -96,6 +98,125 @@ type
   end;
 
 implementation
+
+uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TForm13ViewModelTests.TestNachfahrenPersonFoto;
+var
+  Raster: ^TChartRows;
+  Bild, Foto: TBitmap;
+  JpegBild: TJPEGImage;
+  Masse: TGrafikPersonMasse;
+  TempPfad, TempDatei: array[0..MAX_PATH] of Char;
+  JpegPfad: string;
+  DateiHandle: THandle;
+  Fehler: Boolean;
+  Farbe: TColor;
+begin
+  Check(GetTempPath(SizeOf(TempPfad), TempPfad) > 0);
+  Check(GetTempFileName(TempPfad, 'ahn', 0, TempDatei) <> 0);
+  JpegPfad := string(TempDatei) + '.jpg';
+  DateiHandle := CreateFile(PChar(JpegPfad), GENERIC_WRITE, 0, nil,
+    CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, 0);
+  if DateiHandle = INVALID_HANDLE_VALUE then
+  begin
+    DeleteFile(TempDatei);
+    Fail('Testdatei konnte nicht exklusiv angelegt werden');
+  end;
+  CloseHandle(DateiHandle);
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  Bild := TBitmap.Create;
+  Foto := TBitmap.Create;
+  JpegBild := TJPEGImage.Create;
+  try
+    Bild.Width := 200;
+    Bild.Height := 100;
+    Bild.Canvas.Brush.Color := clWhite;
+    Bild.Canvas.FillRect(Rect(0, 0, 200, 100));
+    Foto.Width := 80;
+    Foto.Height := 40;
+    Foto.Canvas.Brush.Color := clRed;
+    Foto.Canvas.FillRect(Rect(0, 0, 80, 40));
+    JpegBild.Assign(Foto);
+    JpegBild.SaveToFile(JpegPfad);
+    FillChar(Masse, SizeOf(Masse), 0);
+    Masse.BoxBreite := 120;
+    Masse.Textzeilen := 2;
+    Masse.Zeilenhoehe := 10;
+    Masse.Skala := 1;
+    Masse.MitBild := True;
+    Raster^[1][0] := 20;
+    Raster^[1][1] := 20;
+    PShortString(PAnsiChar(Raster) + 408 + 322)^ := JpegPfad;
+    ZeichneNachfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+    Farbe := ColorToRGB(Bild.Canvas.Pixels[30, 25]);
+    Check(GetRValue(Farbe) > 200, 'JPEG wird in die Personenbox gezeichnet');
+    Check(GetGValue(Farbe) < 40, 'JPEG behalt seine Farbe');
+    PShortString(PAnsiChar(Raster) + 408 + 322)^ := string(TempDatei) + '-fehlt.jpg';
+    Fehler := False;
+    try
+      ZeichneNachfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+    except
+      on E: Exception do Fehler := True;
+    end;
+    Check(Fehler, 'Fehlende Bilder melden weiterhin einen Fehler');
+  finally
+    JpegBild.Free;
+    Foto.Free;
+    Bild.Free;
+    Dispose(Raster);
+    DeleteFile(PChar(JpegPfad));
+    DeleteFile(TempDatei);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenPersonZeichnen;
+var
+  Raster: ^TChartRows;
+  Bild: TBitmap;
+  Masse: TGrafikPersonMasse;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 250;
+    Bild.Height := 160;
+    Bild.Canvas.Brush.Color := clWhite;
+    Bild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+    FillChar(Masse, SizeOf(Masse), 0);
+    Masse.BoxBreite := 120;
+    Masse.Textzeilen := 5;
+    Masse.Zeilenhoehe := 15;
+    Masse.Skala := 1;
+    Raster^[1][0] := 20;
+    Raster^[1][1] := 20;
+    PShortString(PAnsiChar(Raster) + 408 + 193)^ := 'M';
+    PAnsiString(PAnsiChar(Raster) + 408 + 72)^ := 'Name#';
+    PAnsiString(PAnsiChar(Raster) + 408 + 84)^ := 'Ende#';
+    PAnsiString(PAnsiChar(Raster) + 408 + 88)^ := 'Fuenfte#';
+    ZeichneNachfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+    CheckEquals('Name', string(PAnsiString(PAnsiChar(Raster) + 408 + 72)^));
+    CheckEquals('Ende', string(PAnsiString(PAnsiChar(Raster) + 408 + 84)^));
+    CheckEquals('Fuenfte#', string(PAnsiString(PAnsiChar(Raster) + 408 + 88)^));
+    CheckEquals(Integer(clBlack), Integer(Bild.Canvas.Pixels[20, 20]),
+      'Maennliche Personenbox hat eine rechteckige Ecke');
+    Bild.Canvas.Brush.Style := bsSolid;
+    Bild.Canvas.Brush.Color := clWhite;
+    Bild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+    PShortString(PAnsiChar(Raster) + 408 + 193)^ := 'W';
+    ZeichneNachfahrenPerson(Bild.Canvas, Raster^, 1, Masse);
+    CheckEquals(Integer(clWhite), Integer(Bild.Canvas.Pixels[20, 20]),
+      'Weibliche Personenbox hat eine abgerundete Ecke');
+  finally
+    PAnsiString(PAnsiChar(Raster) + 408 + 72)^ := '';
+    PAnsiString(PAnsiChar(Raster) + 408 + 84)^ := '';
+    PAnsiString(PAnsiChar(Raster) + 408 + 88)^ := '';
+    Bild.Free;
+    Dispose(Raster);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestNachfahrenReferenzen;
 var
