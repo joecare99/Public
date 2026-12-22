@@ -4,10 +4,27 @@ interface
 
 implementation
 
-uses SysUtils, TestFramework, AHNPersonenlisteVertrag,
+uses SysUtils, Classes, TestFramework, AHNPersonenlisteVertrag,
   AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM;
 
 type
+  TDuplikatDatenProbe = class(TInterfacedObject, IPersonenlistenDuplikatDaten)
+  public
+    Nachname, Vorname, Optionen, NeuerName, Zeilentext: string;
+    Personennummer, Anhaenge, Optionszugriffe: Integer;
+    FehlerBeimPost: Boolean;
+    Zeilen: TStringList;
+    constructor Create;
+    destructor Destroy; override;
+    function Name: string;
+    function Vornamen: string;
+    function Nummer: Integer;
+    function OptionenText: string;
+    procedure BeginneZeile;
+    procedure SetzeZeilentext(const AText: string);
+    procedure SpeichereZeile;
+  end;
+
   TEinzelpersonenWertProbe = class
   public
     Werte: array[TEinzelpersonenWert] of string;
@@ -72,7 +89,131 @@ type
     procedure OptionenFormatierenBewahrtReihenfolgeUndLeerzeichen;
     procedure EinzelpersonenFormatierungBevorzugtGeburtUndTod;
     procedure EinzelpersonenFormatierungNutztErsatzdaten;
+    procedure DuplikateGruppierenUndUnbekannteNamenAuslassen;
+    procedure DuplikateLesenNachAppendErneutUndBehaltenZustandBeiFehler;
   end;
+
+constructor TDuplikatDatenProbe.Create;
+begin
+  inherited Create;
+  Zeilen := TStringList.Create;
+end;
+
+destructor TDuplikatDatenProbe.Destroy;
+begin
+  Zeilen.Free;
+  inherited Destroy;
+end;
+
+function TDuplikatDatenProbe.Name: string;
+begin
+  Result := Nachname;
+end;
+
+function TDuplikatDatenProbe.Vornamen: string;
+begin
+  Result := Vorname;
+end;
+
+function TDuplikatDatenProbe.Nummer: Integer;
+begin
+  Result := Personennummer;
+end;
+
+function TDuplikatDatenProbe.OptionenText: string;
+begin
+  Inc(Optionszugriffe);
+  Result := Optionen;
+end;
+
+procedure TDuplikatDatenProbe.BeginneZeile;
+begin
+  Inc(Anhaenge);
+  if (Anhaenge = 2) and (NeuerName <> '') then
+    Nachname := NeuerName;
+end;
+
+procedure TDuplikatDatenProbe.SetzeZeilentext(const AText: string);
+begin
+  Zeilentext := AText;
+end;
+
+procedure TDuplikatDatenProbe.SpeichereZeile;
+begin
+  if FehlerBeimPost then
+    raise Exception.Create('Postfehler');
+  Zeilen.Add(Zeilentext);
+end;
+
+procedure TPersonenlistenDruckTests.DuplikateGruppierenUndUnbekannteNamenAuslassen;
+var
+  Probe: TDuplikatDatenProbe;
+  Daten: IPersonenlistenDuplikatDaten;
+  Verarbeitung: IPersonenlistenDuplikatVerarbeitung;
+begin
+  Probe := TDuplikatDatenProbe.Create;
+  Daten := Probe;
+  Verarbeitung := TPersonenlistenDuplikatVerarbeitung.Create;
+  Probe.Nachname := 'Muster';
+  Probe.Vorname := 'Max';
+  Probe.Optionen := ' * 1900';
+  Probe.Personennummer := 11;
+  Verarbeitung.Verarbeite(Daten);
+  Probe.Personennummer := 12;
+  Verarbeitung.Verarbeite(Daten);
+  Probe.Personennummer := 13;
+  Verarbeitung.Verarbeite(Daten);
+  CheckEquals(3, Probe.Zeilen.Count);
+  CheckEquals('(11) MUSTER Max * 1900', Probe.Zeilen[0]);
+  CheckEquals('(12) MUSTER Max * 1900', Probe.Zeilen[1]);
+  CheckEquals('(13) MUSTER Max * 1900', Probe.Zeilen[2]);
+  CheckEquals(6, Probe.Optionszugriffe);
+  Verarbeitung.Zuruecksetzen;
+  Probe.Zeilen.Clear;
+  Probe.Nachname := 'NN';
+  Verarbeitung.Verarbeite(Daten);
+  Verarbeitung.Verarbeite(Daten);
+  Probe.Nachname := '?';
+  Verarbeitung.Verarbeite(Daten);
+  Verarbeitung.Verarbeite(Daten);
+  CheckEquals(0, Probe.Zeilen.Count);
+end;
+
+procedure TPersonenlistenDruckTests.DuplikateLesenNachAppendErneutUndBehaltenZustandBeiFehler;
+var
+  Probe: TDuplikatDatenProbe;
+  Daten: IPersonenlistenDuplikatDaten;
+  Verarbeitung: IPersonenlistenDuplikatVerarbeitung;
+  Fehler: Boolean;
+begin
+  Probe := TDuplikatDatenProbe.Create;
+  Daten := Probe;
+  Verarbeitung := TPersonenlistenDuplikatVerarbeitung.Create;
+  Probe.Nachname := 'Muster';
+  Probe.Vorname := 'Max';
+  Probe.Personennummer := 11;
+  Verarbeitung.Verarbeite(Daten);
+  Probe.Personennummer := 12;
+  Probe.FehlerBeimPost := True;
+  Fehler := False;
+  try
+    Verarbeitung.Verarbeite(Daten);
+  except
+    on E: Exception do
+      if E.Message = 'Postfehler' then
+        Fehler := True
+      else
+        raise;
+  end;
+  Check(Fehler);
+  Probe.FehlerBeimPost := False;
+  Probe.Anhaenge := 0;
+  Probe.NeuerName := 'Nachher';
+  Verarbeitung.Verarbeite(Daten);
+  CheckEquals(2, Probe.Zeilen.Count);
+  CheckEquals('(11) MUSTER Max', Probe.Zeilen[0]);
+  CheckEquals('(12) NACHHER Max', Probe.Zeilen[1]);
+end;
 
 function TEinzelpersonenWertProbe.Lesen(AWert: TEinzelpersonenWert): string;
 begin

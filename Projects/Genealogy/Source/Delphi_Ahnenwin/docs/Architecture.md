@@ -19,7 +19,10 @@ Fuer den Mehrfacheintraege-Scan liest das Datenmodul nur ausgewaehlte
 Personenfelder in einen Optionswerte-Vertrag und ruft die uebergebene
 Formatierung auf. Das Personenlisten-ViewModel formatiert die Werte; die
 Kennzeichen stehen getrennt als UI-Ressourcen. Duplikatvergleich und weitere
-Mehrfacheintrags-Darstellung verbleiben vorerst im Datenmodul.
+Mehrfacheintrags-Darstellung liegen im Personenlisten-ViewModel; das
+Datenmodul stellt dazu die aktuellen Felder und die einzelnen
+Append-/Schreib-/Post-Operationen bereit. Der Verarbeitungsschritt wird
+wie zuvor fuer jeden fehlerhaften Datensatz isoliert.
 Auch die Einzelpersonen-Zeile formatiert das ViewModel; ein lesender Callback
 liefert die Felder bei Bedarf und bewahrt so die bisherige bedingte Lesefolge.
 

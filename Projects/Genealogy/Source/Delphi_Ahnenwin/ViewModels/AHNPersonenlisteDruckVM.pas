@@ -9,6 +9,16 @@ function PersonenlistenOptionenText(const AWerte: TPersonenlistenOptionswerte;
 function EinzelpersonenText(ALesen: TEinzelpersonenWertLesen): string;
 
 type
+  TPersonenlistenDuplikatVerarbeitung = class(TInterfacedObject,
+    IPersonenlistenDuplikatVerarbeitung)
+  private
+    FVorherigerText, FVorherigeNummer: string;
+    FInDuplikatgruppe: Boolean;
+  public
+    procedure Zuruecksetzen;
+    procedure Verarbeite(const ADaten: IPersonenlistenDuplikatDaten);
+  end;
+
   TPersonenlisteDruckViewModel = class
   private
     FDienst: TPersonenlisteDruckDienst;
@@ -20,6 +30,46 @@ type
 implementation
 
 uses SysUtils, AHNPersonenlisteUIStrings, AHNHelpers;
+
+procedure TPersonenlistenDuplikatVerarbeitung.Zuruecksetzen;
+begin
+  FVorherigerText := '';
+  FVorherigeNummer := '';
+  FInDuplikatgruppe := False;
+end;
+
+procedure TPersonenlistenDuplikatVerarbeitung.Verarbeite(
+  const ADaten: IPersonenlistenDuplikatDaten);
+var
+  Optionen, Name: string;
+begin
+  Optionen := ADaten.OptionenText;
+  if (Trim(ADaten.Name) <> '') and (Trim(ADaten.Name) <> 'NN') and
+    (Trim(ADaten.Name) <> '?') then
+  begin
+    Name := UmlautObercase(ADaten.Name);
+    if Name + ' ' + ADaten.Vornamen + Optionen = FVorherigerText then
+    begin
+      if not FInDuplikatgruppe then
+      begin
+        ADaten.BeginneZeile;
+        ADaten.SetzeZeilentext('(' + FVorherigeNummer + ') ' + FVorherigerText);
+        ADaten.SpeichereZeile;
+      end;
+      ADaten.BeginneZeile;
+      Name := UmlautObercase(ADaten.Name);
+      ADaten.SetzeZeilentext('(' + IntToStr(ADaten.Nummer) + ') ' + Name +
+        ' ' + ADaten.Vornamen + Optionen);
+      ADaten.SpeichereZeile;
+      FInDuplikatgruppe := True;
+    end
+    else
+      FInDuplikatgruppe := False;
+  end;
+  Name := UmlautObercase(ADaten.Name);
+  FVorherigerText := Name + ' ' + ADaten.Vornamen + ADaten.OptionenText;
+  FVorherigeNummer := IntToStr(ADaten.Nummer);
+end;
 
 function EinzelpersonenText(ALesen: TEinzelpersonenWertLesen): string;
 var

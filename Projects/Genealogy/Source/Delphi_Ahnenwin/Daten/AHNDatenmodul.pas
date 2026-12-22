@@ -1026,6 +1026,7 @@ type
       const AFortschritt: IPersonenlistenFortschritt;
       AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
       AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+      const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
       out ARasterZeilen: TPersonenlistenRaster);
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
@@ -9168,42 +9169,101 @@ begin
   end;
 end;
 
+type
+  TPersonenlistenDuplikatDaten = class(TInterfacedObject, IPersonenlistenDuplikatDaten)
+  private
+    FDaten: TDataModule2;
+    FOptionen: TPersonenlistenOptionen;
+    FFormatieren: TPersonenlistenOptionenFormatieren;
+  public
+    constructor Create(ADaten: TDataModule2; AOptionen: TPersonenlistenOptionen;
+      AFormatieren: TPersonenlistenOptionenFormatieren);
+    function Name: string;
+    function Vornamen: string;
+    function Nummer: Integer;
+    function OptionenText: string;
+    procedure BeginneZeile;
+    procedure SetzeZeilentext(const AText: string);
+    procedure SpeichereZeile;
+  end;
+
+constructor TPersonenlistenDuplikatDaten.Create(ADaten: TDataModule2;
+  AOptionen: TPersonenlistenOptionen; AFormatieren: TPersonenlistenOptionenFormatieren);
+begin
+  inherited Create;
+  FDaten := ADaten;
+  FOptionen := AOptionen;
+  FFormatieren := AFormatieren;
+end;
+
+function TPersonenlistenDuplikatDaten.Name: string;
+begin
+  Result := FDaten.tblPersonenName.AsString;
+end;
+
+function TPersonenlistenDuplikatDaten.Vornamen: string;
+begin
+  Result := FDaten.tblPersonenVornamen.AsString;
+end;
+
+function TPersonenlistenDuplikatDaten.Nummer: Integer;
+begin
+  Result := FDaten.tblPersonenNummer.AsInteger;
+end;
+
+function TPersonenlistenDuplikatDaten.OptionenText: string;
+var
+  Werte: TPersonenlistenOptionswerte;
+begin
+  if ploGeburtsjahr in FOptionen then
+    Werte[ploGeburtsjahr] := FDaten.tblPersonenGebjahr.AsString;
+  if ploGeburtsort in FOptionen then
+    Werte[ploGeburtsort] := FDaten.tblPersonenGebort.AsString;
+  if ploTaufjahr in FOptionen then
+    Werte[ploTaufjahr] := FDaten.tblPersonenTaufjahr.AsString;
+  if ploTaufort in FOptionen then
+    Werte[ploTaufort] := FDaten.tblPersonenTaufort.AsString;
+  if ploSterbejahr in FOptionen then
+    Werte[ploSterbejahr] := FDaten.tblPersonenStjahr.AsString;
+  if ploSterbeort in FOptionen then
+    Werte[ploSterbeort] := FDaten.tblPersonenStort.AsString;
+  if ploBestattungsjahr in FOptionen then
+    Werte[ploBestattungsjahr] := FDaten.tblPersonenBegjahr.AsString;
+  if ploBestattungsort in FOptionen then
+    Werte[ploBestattungsort] := FDaten.tblPersonenBegort.AsString;
+  if ploBeruf in FOptionen then
+    Werte[ploBeruf] := FDaten.tblPersonenBeruf.AsString;
+  if ploIDNR in FOptionen then
+    Werte[ploIDNR] := FDaten.tblPersonenIDNR.AsString;
+  Result := FFormatieren(Werte, FOptionen);
+end;
+
+procedure TPersonenlistenDuplikatDaten.BeginneZeile;
+begin
+  FDaten.tblAusgabeZeilen.Append;
+end;
+
+procedure TPersonenlistenDuplikatDaten.SetzeZeilentext(const AText: string);
+begin
+  FDaten.tblAusgabeZeilenZeile.AsString := AText;
+end;
+
+procedure TPersonenlistenDuplikatDaten.SpeichereZeile;
+begin
+  FDaten.tblAusgabeZeilen.Post;
+end;
+
 procedure TDataModule2.ScannePersonenliste(
   APersonenlistenArt: TPersonenlistenArt;
   AOptionen: TPersonenlistenOptionen;
   const AFortschritt: IPersonenlistenFortschritt;
   AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
   AEinzelpersonFormatieren: TEinzelpersonenFormatieren;
+  const ADuplikate: IPersonenlistenDuplikatVerarbeitung;
   out ARasterZeilen: TPersonenlistenRaster);
 var
-  laufNummer, personenAnzahl: Integer;
-  text2, text3, text4, text5, text6: string;
-  function OptionenText: string;
-  var
-    Werte: TPersonenlistenOptionswerte;
-  begin
-    if ploGeburtsjahr in AOptionen then
-      Werte[ploGeburtsjahr] := tblPersonenGebjahr.AsString;
-    if ploGeburtsort in AOptionen then
-      Werte[ploGeburtsort] := tblPersonenGebort.AsString;
-    if ploTaufjahr in AOptionen then
-      Werte[ploTaufjahr] := tblPersonenTaufjahr.AsString;
-    if ploTaufort in AOptionen then
-      Werte[ploTaufort] := tblPersonenTaufort.AsString;
-    if ploSterbejahr in AOptionen then
-      Werte[ploSterbejahr] := tblPersonenStjahr.AsString;
-    if ploSterbeort in AOptionen then
-      Werte[ploSterbeort] := tblPersonenStort.AsString;
-    if ploBestattungsjahr in AOptionen then
-      Werte[ploBestattungsjahr] := tblPersonenBegjahr.AsString;
-    if ploBestattungsort in AOptionen then
-      Werte[ploBestattungsort] := tblPersonenBegort.AsString;
-    if ploBeruf in AOptionen then
-      Werte[ploBeruf] := tblPersonenBeruf.AsString;
-    if ploIDNR in AOptionen then
-      Werte[ploIDNR] := tblPersonenIDNR.AsString;
-    Result := AOptionenFormatieren(Werte, AOptionen);
-  end;
+  laufNummer: Integer;
+  DuplikatDaten: IPersonenlistenDuplikatDaten;
 
   procedure FuegeRasterzeileHinzu(const AName: string; ANummer: Integer);
   begin
@@ -9223,14 +9283,20 @@ begin
   if (APersonenlistenArt = plaMehrfachEintraege) and
     not Assigned(AOptionenFormatieren) then
     raise Exception.Create('Die Personenlisten-Formatierung fehlt.');
+  if (APersonenlistenArt = plaMehrfachEintraege) and
+    not Assigned(ADuplikate) then
+    raise Exception.Create('Die Mehrfacheintraege-Verarbeitung fehlt.');
   if (APersonenlistenArt = plaEinzelpersonen) and
     not Assigned(AEinzelpersonFormatieren) then
     raise Exception.Create('Die Einzelpersonen-Formatierung fehlt.');
   SetLength(ARasterZeilen, 0);
   laufNummer := 1;
-  text2 := '';
-  text3 := '';
-  personenAnzahl := 0;
+  if APersonenlistenArt = plaMehrfachEintraege then
+  begin
+    ADuplikate.Zuruecksetzen;
+    DuplikatDaten := TPersonenlistenDuplikatDaten.Create(Self, AOptionen,
+      AOptionenFormatieren);
+  end;
   tblPersonen.First;
 
   if APersonenlistenArt = plaEinzelpersonen then
@@ -9272,34 +9338,7 @@ begin
     begin
       FortschrittAktualisieren;
       try
-        text4 := OptionenText;
-        if (Trim(tblPersonenName.AsString) <> '') and
-           (Trim(tblPersonenName.AsString) <> 'NN') and
-           (Trim(tblPersonenName.AsString) <> '?') then
-        begin
-          text5 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
-          if text5 + ' ' + tblPersonenVornamen.AsString + text4 = text2 then
-          begin
-            if personenAnzahl = 0 then
-            begin
-              tblAusgabeZeilen.Append;
-              tblAusgabeZeilenZeile.AsString := '(' + text3 + ') ' + text2;
-              tblAusgabeZeilen.Post;
-            end;
-            tblAusgabeZeilen.Append;
-            text6 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
-            tblAusgabeZeilenZeile.AsString := '(' + IntToStr(tblPersonenNummer.AsInteger) +
-              ') ' + text6 + ' ' + tblPersonenVornamen.AsString + text4;
-            tblAusgabeZeilen.Post;
-            personenAnzahl := 1;
-          end
-          else
-            personenAnzahl := 0;
-        end;
-
-        text5 := AHNHelpers.UmlautObercase(tblPersonenName.AsString);
-        text2 := text5 + ' ' + tblPersonenVornamen.AsString + OptionenText;
-        text3 := IntToStr(tblPersonenNummer.AsInteger);
+        ADuplikate.Verarbeite(DuplikatDaten);
       except
         { Die Originalschleife ignoriert fehlerhafte Saetze und faehrt fort. }
       end;

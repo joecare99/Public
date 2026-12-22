@@ -67,6 +67,23 @@ type
   TEinzelpersonenWertLesen = function(AWert: TEinzelpersonenWert): string of object;
   TEinzelpersonenFormatieren = function(ALesen: TEinzelpersonenWertLesen): string;
 
+  IPersonenlistenDuplikatDaten = interface
+    ['{5A196884-3EC8-4550-98DD-8A8D255B0B93}']
+    function Name: string;
+    function Vornamen: string;
+    function Nummer: Integer;
+    function OptionenText: string;
+    procedure BeginneZeile;
+    procedure SetzeZeilentext(const AText: string);
+    procedure SpeichereZeile;
+  end;
+
+  IPersonenlistenDuplikatVerarbeitung = interface
+    ['{43AE424F-FF04-400B-94E0-2965A83BABF4}']
+    procedure Zuruecksetzen;
+    procedure Verarbeite(const ADaten: IPersonenlistenDuplikatDaten);
+  end;
+
   IPersonenlistenFortschritt = interface
     ['{44B2BA14-1A34-4C80-BE14-3A60DCCB2E91}']
     procedure Fortschritt(ANummer: Integer);

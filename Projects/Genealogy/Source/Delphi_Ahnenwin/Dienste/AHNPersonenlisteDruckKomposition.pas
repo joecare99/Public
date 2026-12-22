@@ -58,9 +58,13 @@ procedure TPersonenlistenDatenPort.Scanne(APersonenlistenArt: TPersonenlistenArt
   AOptionen: TPersonenlistenOptionen;
   const AFortschritt: IPersonenlistenFortschritt;
   out ARasterZeilen: TPersonenlistenRaster);
+var
+  Duplikate: IPersonenlistenDuplikatVerarbeitung;
 begin
+  if APersonenlistenArt = plaMehrfachEintraege then
+    Duplikate := TPersonenlistenDuplikatVerarbeitung.Create;
   DataModule2.ScannePersonenliste(APersonenlistenArt, AOptionen, AFortschritt,
-    PersonenlistenOptionenText, EinzelpersonenText, ARasterZeilen);
+    PersonenlistenOptionenText, EinzelpersonenText, Duplikate, ARasterZeilen);
 end;
 
 procedure TPersonenlistenDatenPort.SchliesseScan(APersonenNummer: Integer);

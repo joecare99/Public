@@ -1555,7 +1555,8 @@ begin
     TestDaten.tblAusgabeZeilen.Open;
     TestDaten.tblPersonen.IndexName := 'namgeb';
     TestDaten.ScannePersonenliste(plaMehrfachEintraege,
-      [ploGeburtsjahr], nil, PersonenlistenOptionenText, EinzelpersonenText, Raster);
+      [ploGeburtsjahr], nil, PersonenlistenOptionenText, EinzelpersonenText,
+      TPersonenlistenDuplikatVerarbeitung.Create, Raster);
     CheckEquals(2, TestDaten.tblAusgabeZeilen.RecordCount);
     TestDaten.tblAusgabeZeilen.First;
     CheckEquals('(11) MUSTERMANN Max * 1900',
@@ -1660,7 +1661,7 @@ begin
     Nummer := Daten.BereitePersonenlistenScanVor;
     try
       Daten.ScannePersonenliste(plaEinzelpersonen, [], nil,
-        PersonenlistenOptionenText, EinzelpersonenText, Raster);
+        PersonenlistenOptionenText, EinzelpersonenText, nil, Raster);
       CheckEquals(1, Length(Raster));
       CheckEquals(11, Raster[0].Nummer);
       CheckEquals('MUSTER Max, Beruf  * 1.2.1900 Bonn3.4.1980 Koeln',
