@@ -114,7 +114,8 @@ type
     function LeseSpitzVorfahrenEheWert(
       AWert: TSpitzVorfahrenEheWert): AnsiString;
     function LeseTaufortFuerKorrektur: string;
-    procedure ErgaenzeGedcomElternfamilie(APersonen: TTable);
+    procedure ErgaenzeGedcomElternfamilie(APersonen: TTable;
+      AGefiltertePaare: TStrings);
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   published
@@ -8098,6 +8099,7 @@ var
   uk: AnsiString;               {005A71AC [ebp-0C] Kinder-Liste im Post-Loop}
   n6, ep6, fn6: AnsiString;     {00576EB0-Temps: 6-stellige Nummer, Epnum, StrToInt(Fn)}
   ExportPersonen: TTable;
+  GefiltertePaare: TStringList;
 
   function PaarVerbindung(const AVerbindung: string): string;
   begin
@@ -8386,7 +8388,9 @@ begin
     if tblPersonen.Eof then Break;                      //005A75B4..75C0 jne->005A75D4
   end;
   ExportPersonen := TTable.Create(nil);
+  GefiltertePaare := nil;
   try
+    GefiltertePaare := TStringList.Create;
     ExportPersonen.SessionName := tblPersonen.SessionName;
     ExportPersonen.DatabaseName := tblPersonen.DatabaseName;
     ExportPersonen.TableName := tblPersonen.TableName;
@@ -8397,10 +8401,11 @@ begin
     tblPersonen.First;
     while not tblPersonen.Eof do
     begin
-      ErgaenzeGedcomElternfamilie(ExportPersonen);
+      ErgaenzeGedcomElternfamilie(ExportPersonen, GefiltertePaare);
       tblPersonen.Next;
     end;
   finally
+    GefiltertePaare.Free;
     ExportPersonen.Free;
   end;
   zaehler := tblPaare.RecordCount;
@@ -8500,10 +8505,12 @@ begin
   end;
 end;
 
-procedure TDataModule2.ErgaenzeGedcomElternfamilie(APersonen: TTable);
+procedure TDataModule2.ErgaenzeGedcomElternfamilie(APersonen: TTable;
+  AGefiltertePaare: TStrings);
 var
-  Vater, Mutter, Kind: AnsiString;
-  PaarNummer: Integer;
+  Vater, Mutter, Kind, PaarSchluessel, GesuchteNummer: AnsiString;
+  PaarNummer, Index: Integer;
+  Gefiltert: Boolean;
 begin
   if (tblPersonenVater.AsInteger <= 0) or
      (tblPersonenMutter.AsInteger <= 0) or
@@ -8517,13 +8524,25 @@ begin
   else
     Mutter := Zahl6(0);
   if (Vater = Zahl6(0)) and (Mutter = Zahl6(0)) then Exit;
+  Gefiltert := (Vater = Zahl6(0)) or (Mutter = Zahl6(0));
+  GesuchteNummer := '';
+  if Gefiltert then
+  begin
+    PaarSchluessel := Zahl6(tblPersonenVater.AsInteger) +
+      Zahl6(tblPersonenMutter.AsInteger);
+    Index := AGefiltertePaare.IndexOfName(string(PaarSchluessel));
+    if Index >= 0 then
+      GesuchteNummer := AGefiltertePaare.ValueFromIndex[Index];
+  end;
   Kind := Zahl6(tblPersonenNummer.AsInteger) + '*';
   tblPaare.IndexName := DSIndexPaarVater;
   if tblPaare.FindKey([Vater]) then
   begin
     while not tblPaare.Eof and (tblPaareFv.AsString = Vater) do
     begin
-      if tblPaareFm.AsString = Mutter then
+      if (tblPaareFm.AsString = Mutter) and
+        (not Gefiltert or ((GesuchteNummer <> '') and
+          (tblPaareFn.AsString = GesuchteNummer))) then
       begin
         if Pos(Kind, tblPaareFk.AsString) = 0 then
         begin
@@ -8543,6 +8562,8 @@ begin
   tblPaareFk.AsString := Kind;
   tblPaareFn.AsString := IntToStr(PaarNummer);
   tblPaare.Post;
+  if Gefiltert then
+    AGefiltertePaare.Add(string(PaarSchluessel) + '=' + IntToStr(PaarNummer));
 end;
 
 procedure TDataModule2.ErstelleGedcomVorfahrenFamilien(
