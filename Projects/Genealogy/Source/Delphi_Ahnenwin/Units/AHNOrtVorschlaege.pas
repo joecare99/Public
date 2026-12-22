@@ -24,6 +24,8 @@ function NormalisiereOrtsfilter(const AText: string): string;
 
 implementation
 
+uses AHNOrtTechnischeStrings;
+
 type
   TOrtEintrag = class
     Name: string;
@@ -119,9 +121,9 @@ var
   Eintrag, Vergleich: TOrtEintrag;
 begin
   if AErgebnis = nil then
-    raise Exception.Create('Ergebnisliste fehlt');
+    raise Exception.Create(OrtErgebnislisteFehlt);
   if AVerwendeteOrte = AErgebnis then
-    raise Exception.Create('Ergebnisliste muss unabhaengig sein');
+    raise Exception.Create(OrtErgebnislisteMussUnabhaengigSein);
   AErgebnis.Clear;
   if AGrenze < 0 then AGrenze := 0;
   Filter := NormalisiereOrtsfilter(Trim(AFilter));

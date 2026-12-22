@@ -23,13 +23,15 @@ type
 
 implementation
 
+uses AHNOrtTechnischeStrings;
+
 constructor TOrtScan.Create(AIndex: TOrtVorschlaege; APersonen, AEhen,
   AQuellen, AOrte: TDataSet);
 begin
   inherited Create;
   if (AIndex = nil) or (APersonen = nil) or (AEhen = nil) or
     (AQuellen = nil) or (AOrte = nil) then
-    raise Exception.Create('Ortsberechnung: Datenquelle fehlt');
+    raise Exception.Create(OrtDatenquelleFehlt);
   FIndex := AIndex;
   FTabellen[0] := APersonen;
   FTabellen[1] := AEhen;
@@ -73,7 +75,7 @@ begin
       FPositioniert := True;
     end;
     if not Tabelle.Active then
-      raise Exception.Create('Ortsberechnung: Datenquelle ist geschlossen');
+      raise Exception.Create(OrtDatenquelleGeschlossen);
     if Tabelle.Eof then
     begin
       Inc(FPhase);

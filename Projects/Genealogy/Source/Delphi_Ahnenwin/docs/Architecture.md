@@ -109,6 +109,8 @@ Die Feldindex-Ausdruecke fuer Eltern und Kinder, der Hofnamenfilter sowie
 die Abfragen der Adoptionsauswahl stehen unveraendert in `AHNDatenSchema`.
 Die Fehlermeldung des Plausibilitaetslaufs liegt in
 `AHNDatenmodulUIStrings`; die bisherige Zeichenfolge bleibt erhalten.
+Technische Fehlertexte des asynchronen Ortsscans und der Ortsvorschlaege liegen
+getrennt davon in `AHNOrtTechnischeStrings`.
 Die Abschnittsmarken des Sicherungsformats sind in `AHNSicherungFormat`
 zentralisiert; Lese- und Schreibseite verwenden dieselben Werte.
 Die vom Datenmodul fuer die Plausibilitaetspruefung gelesenen Daten und
