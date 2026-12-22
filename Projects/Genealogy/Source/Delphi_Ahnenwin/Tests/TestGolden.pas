@@ -424,6 +424,11 @@ begin
   Result := 'M';
 end;
 
+function ProbeNamenskomma(const AText: string): string;
+begin
+  Result := 'PROBE';
+end;
+
 procedure TGoldenTests.TestGedcomPaarpruefung;
 var
   Daten: TDataModule2;
@@ -3776,7 +3781,7 @@ begin
       DataModule2.tblPersonen.Filter := 'Nummer >= ' + IntToStr(Basis + 5) +
         ' AND Nummer <= ' + IntToStr(Basis + 8);
       DataModule2.tblPersonen.Filtered := True;
-      CheckEquals(3, DataModule2.ErsetzeNamenskommas,
+      CheckEquals(3, DataModule2.ErsetzeNamenskommas(ErsetzeErstesNamenskomma),
         'Jedes geaenderte Feld wird einmal gezaehlt');
       Check(DataModule2.tblPersonen.Eof, 'Namenslauf endet hinter letztem Datensatz');
       Check(DataModule2.tblPersonen.FindKey([Basis + 5]));
@@ -3784,6 +3789,9 @@ begin
       CheckEquals(' Vorname', DataModule2.tblPersonenVornamen.AsString);
       Check(DataModule2.tblPersonen.FindKey([Basis + 8]));
       CheckEquals('Ende', TrimRight(DataModule2.tblPersonenVornamen.AsString));
+      CheckEquals(1, DataModule2.ErsetzeNamenskommas(ProbeNamenskomma));
+      Check(DataModule2.tblPersonen.FindKey([Basis + 5]));
+      CheckEquals('PROBE', DataModule2.tblPersonenName.AsString);
     finally
       DataModule2.tblPersonen.Filtered := False;
       DataModule2.tblPersonen.Filter := altExcelFilter;

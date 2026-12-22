@@ -1071,7 +1071,7 @@ type
     procedure SchreibeExcelPersonenfelder(var ADatei: TextFile);
     procedure SchreibeExcelEhen(var ADatei: TextFile);
     procedure BereiteExcelTabellenVor;
-    function ErsetzeNamenskommas: Integer;
+    function ErsetzeNamenskommas(AUmwandeln: TPersonennameUmwandeln): Integer;
     procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt);
     procedure StellePersonNachExcelWieder(ANummer: Integer);
     procedure BeginneQuellenEingabe;
@@ -5723,7 +5723,8 @@ begin
   tblEhen.Post;
 end;
 
-function TDataModule2.ErsetzeNamenskommas: Integer;
+function TDataModule2.ErsetzeNamenskommas(
+  AUmwandeln: TPersonennameUmwandeln): Integer;
 begin
   Result := 0;
   tblPersonen.Open;
@@ -5734,7 +5735,7 @@ begin
     begin
       tblPersonen.Edit;
       tblPersonenName.AsString :=
-        TAHNWinModel.ErsetzeErstesNamenskomma(tblPersonenName.AsString);
+        AUmwandeln(tblPersonenName.AsString);
       tblPersonen.Post;
       Inc(Result);
     end;
@@ -5742,7 +5743,7 @@ begin
     begin
       tblPersonen.Edit;
       tblPersonenVornamen.AsString :=
-        TAHNWinModel.ErsetzeErstesNamenskomma(tblPersonenVornamen.AsString);
+        AUmwandeln(tblPersonenVornamen.AsString);
       tblPersonen.Post;
       Inc(Result);
     end;

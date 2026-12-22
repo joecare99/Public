@@ -21,6 +21,7 @@ type
     Name, Vornamen, Gebjahr, Taufjahr, Stjahr: string;
   end;
   TPersonenfeldPruefen = function(const AWert: string): Boolean of object;
+  TPersonennameUmwandeln = function(const AText: string): string;
   TPersonenSuchtrefferEmpfaenger =
     procedure(const ATreffer: TPersonenSuchtreffer) of object;
 

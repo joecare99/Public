@@ -2063,7 +2063,7 @@ begin
   { 005FD6A0: In den Namen und Vornamen wird das erste Komma durch ein
     Leerzeichen ersetzt. Die Anzahl der Vornahmen wird am Ende
     gemeldet. }
-  ShowMessage(IntToStr(DataModule2.ErsetzeNamenskommas) +
+  ShowMessage(IntToStr(DataModule2.ErsetzeNamenskommas(ErsetzeErstesNamenskomma)) +
     ' Ersetzungen vorgenommen.');
 end;
 

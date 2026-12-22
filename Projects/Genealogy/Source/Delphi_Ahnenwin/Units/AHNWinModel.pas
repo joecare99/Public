@@ -324,6 +324,7 @@ type
 function StandardPlausibilitaetsRegeln: TPlausibilitaetsRegeln;
 function PartnersucheMann(const ASuche, AName, AGeschlecht: string): Boolean;
 function PartnersucheVorname(const ASuche, AVorname: string): Boolean;
+function ErsetzeErstesNamenskomma(const AText: string): string;
 function SuchtrefferKindEltern(const AGeschlecht: string;
   APerson, APartner: Integer): TKindElternZuordnung;
 function SuchtrefferElternfeld(const AGeschlecht: string): string;
@@ -410,6 +411,11 @@ begin
 end;
 
 class function TAHNWinModel.ErsetzeErstesNamenskomma(const AText: string): string;
+begin
+  Result := AHNWinModel.ErsetzeErstesNamenskomma(AText);
+end;
+
+function ErsetzeErstesNamenskomma(const AText: string): string;
 var
   Position: Integer;
 begin
