@@ -60,7 +60,7 @@ procedure TPersonenlistenDatenPort.Scanne(APersonenlistenArt: TPersonenlistenArt
   out ARasterZeilen: TPersonenlistenRaster);
 begin
   DataModule2.ScannePersonenliste(APersonenlistenArt, AOptionen, AFortschritt,
-    ARasterZeilen);
+    PersonenlistenOptionenText, ARasterZeilen);
 end;
 
 procedure TPersonenlistenDatenPort.SchliesseScan(APersonenNummer: Integer);

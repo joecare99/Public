@@ -73,7 +73,7 @@ uses
   AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
   AHNGedcomFamilienModell,
-  AHNPersonenlisteVertrag,
+  AHNPersonenlisteVertrag, AHNPersonenlisteDruckVM,
   AHNOFBOrte, AHNImportExportFormatStrings, AHNOFBArbeitsvertrag,
   AHNOFBArbeitsmodell, AHNPlausibilitaetsVertrag, AHNVorfahrenVertrag,
   AHNListenFortschrittVertrag;
@@ -1554,7 +1554,7 @@ begin
     TestDaten.tblAusgabeZeilen.Open;
     TestDaten.tblPersonen.IndexName := 'namgeb';
     TestDaten.ScannePersonenliste(plaMehrfachEintraege,
-      [ploGeburtsjahr], nil, Raster);
+      [ploGeburtsjahr], nil, PersonenlistenOptionenText, Raster);
     CheckEquals(2, TestDaten.tblAusgabeZeilen.RecordCount);
     TestDaten.tblAusgabeZeilen.First;
     CheckEquals('(11) MUSTERMANN Max * 1900',

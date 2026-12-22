@@ -1023,6 +1023,7 @@ type
     procedure ScannePersonenliste(APersonenlistenArt: TPersonenlistenArt;
       AOptionen: TPersonenlistenOptionen;
       const AFortschritt: IPersonenlistenFortschritt;
+      AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
       out ARasterZeilen: TPersonenlistenRaster);
     procedure SchliessePersonenlistenScan(APersonenNummer: Integer);
     function BerichtZeilenAnzahl: Integer;
@@ -9149,33 +9150,36 @@ procedure TDataModule2.ScannePersonenliste(
   APersonenlistenArt: TPersonenlistenArt;
   AOptionen: TPersonenlistenOptionen;
   const AFortschritt: IPersonenlistenFortschritt;
+  AOptionenFormatieren: TPersonenlistenOptionenFormatieren;
   out ARasterZeilen: TPersonenlistenRaster);
 var
   laufNummer, personenAnzahl: Integer;
   text2, text3, text4, text5, text6: string;
   function OptionenText: string;
+  var
+    Werte: TPersonenlistenOptionswerte;
   begin
-    Result := '';
     if ploGeburtsjahr in AOptionen then
-      Result := Result + ' * ' + tblPersonenGebjahr.AsString;
+      Werte[ploGeburtsjahr] := tblPersonenGebjahr.AsString;
     if ploGeburtsort in AOptionen then
-      Result := Result + ' ' + Trim(tblPersonenGebort.AsString);
+      Werte[ploGeburtsort] := tblPersonenGebort.AsString;
     if ploTaufjahr in AOptionen then
-      Result := Result + ' ~ ' + tblPersonenTaufjahr.AsString;
+      Werte[ploTaufjahr] := tblPersonenTaufjahr.AsString;
     if ploTaufort in AOptionen then
-      Result := Result + ' ' + tblPersonenTaufort.AsString;
+      Werte[ploTaufort] := tblPersonenTaufort.AsString;
     if ploSterbejahr in AOptionen then
-      Result := Result + ' + ' + tblPersonenStjahr.AsString;
+      Werte[ploSterbejahr] := tblPersonenStjahr.AsString;
     if ploSterbeort in AOptionen then
-      Result := Result + ' ' + tblPersonenStort.AsString;
+      Werte[ploSterbeort] := tblPersonenStort.AsString;
     if ploBestattungsjahr in AOptionen then
-      Result := Result + ' # ' + tblPersonenBegjahr.AsString;
+      Werte[ploBestattungsjahr] := tblPersonenBegjahr.AsString;
     if ploBestattungsort in AOptionen then
-      Result := Result + ' ' + tblPersonenBegort.AsString;
+      Werte[ploBestattungsort] := tblPersonenBegort.AsString;
     if ploBeruf in AOptionen then
-      Result := Result + ' ' + tblPersonenBeruf.AsString;
+      Werte[ploBeruf] := tblPersonenBeruf.AsString;
     if ploIDNR in AOptionen then
-      Result := Result + ' ' + tblPersonenIDNR.AsString;
+      Werte[ploIDNR] := tblPersonenIDNR.AsString;
+    Result := AOptionenFormatieren(Werte, AOptionen);
   end;
 
   procedure FuegeRasterzeileHinzu(const AName: string; ANummer: Integer);
@@ -9229,6 +9233,9 @@ var
   end;
 
 begin
+  if (APersonenlistenArt = plaMehrfachEintraege) and
+    not Assigned(AOptionenFormatieren) then
+    raise Exception.Create('Die Personenlisten-Formatierung fehlt.');
   SetLength(ARasterZeilen, 0);
   laufNummer := 1;
   text2 := '';

@@ -5,7 +5,7 @@ interface
 implementation
 
 uses SysUtils, TestFramework, AHNPersonenlisteVertrag,
-  AHNPersonenlisteDruckDienst;
+  AHNPersonenlisteDruckDienst, AHNPersonenlisteDruckVM;
 
 type
   TPersonenlistenDatenProbe = class(TInterfacedObject, IPersonenlistenDaten)
@@ -62,7 +62,29 @@ type
     procedure ScanfehlerSchliesstFortschrittUndStelltDatenZurueck;
     procedure KeineTrefferOeffnenKeinenBericht;
     procedure KeinePersonenStartenKeinenScan;
+    procedure OptionenFormatierenBewahrtReihenfolgeUndLeerzeichen;
   end;
+
+procedure TPersonenlistenDruckTests.OptionenFormatierenBewahrtReihenfolgeUndLeerzeichen;
+var
+  Werte: TPersonenlistenOptionswerte;
+begin
+  Werte[ploGeburtsjahr] := '1900';
+  Werte[ploGeburtsort] := '  Bonn  ';
+  Werte[ploTaufjahr] := '1901';
+  Werte[ploTaufort] := ' Taufort ';
+  Werte[ploSterbejahr] := '1980';
+  Werte[ploSterbeort] := 'Sterbeort';
+  Werte[ploBestattungsjahr] := '';
+  Werte[ploBestattungsort] := 'Friedhof';
+  Werte[ploBeruf] := 'Beruf';
+  Werte[ploIDNR] := 'ID';
+  CheckEquals('', PersonenlistenOptionenText(Werte, []));
+  CheckEquals(' * 1900 Bonn ~ 1901  Taufort  + 1980 Sterbeort #  Friedhof Beruf ID',
+    PersonenlistenOptionenText(Werte, [Low(TPersonenlistenOption)..High(TPersonenlistenOption)]));
+  CheckEquals(' Bonn  Taufort  Beruf', PersonenlistenOptionenText(Werte,
+    [ploGeburtsort, ploTaufort, ploBeruf]));
+end;
 
 function TPersonenlistenDatenProbe.PersonenAnzahl: Integer;
 begin

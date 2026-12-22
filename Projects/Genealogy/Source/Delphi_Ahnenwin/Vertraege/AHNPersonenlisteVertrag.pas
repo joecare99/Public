@@ -55,6 +55,10 @@ type
     ploTaufort, ploSterbejahr, ploSterbeort, ploBestattungsjahr,
     ploBestattungsort, ploBeruf, ploIDNR);
   TPersonenlistenOptionen = set of TPersonenlistenOption;
+  TPersonenlistenOptionswerte = array[TPersonenlistenOption] of string;
+  TPersonenlistenOptionenFormatieren = function(
+    const AWerte: TPersonenlistenOptionswerte;
+    AOptionen: TPersonenlistenOptionen): string;
 
   IPersonenlistenFortschritt = interface
     ['{44B2BA14-1A34-4C80-BE14-3A60DCCB2E91}']

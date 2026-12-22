@@ -15,6 +15,12 @@ Der Vorfahren-Doppelverweis wird im Anzeige-ViewModel formatiert; sein
 Textpraefix liegt in `AHNVorfahrenUIStrings`. Das Datenmodul schreibt nur
 noch den uebergebenen Text in die zwei Ausgabefelder.
 
+Fuer den Mehrfacheintraege-Scan liest das Datenmodul nur ausgewaehlte
+Personenfelder in einen Optionswerte-Vertrag und ruft die uebergebene
+Formatierung auf. Das Personenlisten-ViewModel formatiert die Werte; die
+Kennzeichen stehen getrennt als UI-Ressourcen. Duplikatvergleich und weitere
+Personenlisten-Darstellung verbleiben vorerst im Datenmodul.
+
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
 `Daten`, `Dienste`, `Formatierung`, `Ressourcen`, `Infrastruktur` und `Helfer`.
