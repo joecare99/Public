@@ -507,8 +507,9 @@ Auch eine unabhaengige `TTable` verwendet dabei ihre eigene Datenbank und
 Session; eine andere positionierte globale Ehetabelle wird nicht verwendet.
 Ein fehlender Ruecksatz wird angelegt, mehrdeutige Paare werden abgewiesen.
 Andere Dataset-Typen werden wie bisher nur gepostet und nicht gespiegelt.
-Das Entfernen einer Partnerverbindung fuehrt das Datenmodul in beiden
-Richtungen aus; die Bestaetigung bleibt im Hauptfenster.
+Das Entfernen einer Partnerverbindung loescht alle Datensaetze dieses Paars
+in beiden Richtungen transaktional, ohne die Person zu wechseln; andere Paare
+bleiben erhalten. Die Bestaetigung bleibt im Hauptfenster.
 Index, Filter, Aktualisierung und Cursorpositionierung der Auswahl- und
 Suchtabellen laufen im Datenmodul; das Formular steuert weiterhin die Ansicht.
 Die Cursor- und Nummernvorbereitung nach DOS- und OS-Import erfolgt ebenfalls

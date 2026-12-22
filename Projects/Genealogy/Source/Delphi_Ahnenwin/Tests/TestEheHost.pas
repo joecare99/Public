@@ -62,6 +62,8 @@ var
   Fehler: Boolean;
   AlterPost: TDataSetNotifyEvent;
   AlterEheQuelle: TDataSet;
+  Datenbank: TDatabase;
+  AlteIsolation: TTransIsolation;
 
   procedure NeueEhe(AVon, ANach: Integer; const AVerbindung: string);
   begin
@@ -247,6 +249,48 @@ begin
     Form1.tabEhenuaExit(nil);
     Pruefe(Basis + 4, Basis + 1, 'Hjahr', '1927');
     Pruefe(Basis + 1, Basis + 4, 'Hjahr', '1927');
+    NeueEhe(Basis + 2, Basis + 3, 'Zweite');
+    NeueEhe(Basis + 3, Basis + 2, 'Zweite');
+    Datenbank := DataModule2.tblEhen.OpenDatabase;
+    AlteIsolation := Datenbank.TransIsolation;
+    try
+      Datenbank.TransIsolation := tiDirtyRead;
+      Datenbank.StartTransaction;
+      try
+        Fehler := False;
+        try
+          DataModule2.EntfernePartnerverbindung(Basis + 3);
+        except
+          on E: Exception do Fehler := True;
+        end;
+        Check(Fehler, 'Bereits offene Transaktion wird abgelehnt');
+      finally
+        if Datenbank.InTransaction then Datenbank.Rollback;
+      end;
+    finally
+      Datenbank.TransIsolation := AlteIsolation;
+      DataModule2.tblEhen.CloseDatabase(Datenbank);
+    end;
+    Pruefe(Basis + 2, Basis + 3, 'Verbind', 'Verlobung');
+    Pruefe(Basis + 3, Basis + 2, 'Verbind', 'Verlobung');
+    DataModule2.tblEhen.Refresh;
+    Check(DataModule2.tblEhen.Locate('Epnum', Basis + 3, []));
+    DataModule2.tblEhen.Edit;
+    DataModule2.EntfernePartnerverbindung(Basis + 3);
+    Ehen.Refresh;
+    Check(not Ehen.Locate('Nummer;Epnum',
+      VarArrayOf([Basis + 2, Basis + 3]), []), 'Alle Hinverbindungen entfernt');
+    Check(not Ehen.Locate('Nummer;Epnum',
+      VarArrayOf([Basis + 3, Basis + 2]), []), 'Alle Rueckverbindungen entfernt');
+    Pruefe(Basis + 2, Basis + 1, 'Trauz', 'Zeuge');
+    CheckEquals(Basis + 2, DataModule2.tblPersonenNummer.AsInteger,
+      'Person beim Entfernen nicht umpositioniert');
+    NeueEhe(Basis + 2, Basis + 4, 'Einseitig');
+    DataModule2.EntfernePartnerverbindung(Basis + 4);
+    Ehen.Refresh;
+    Check(not Ehen.Locate('Nummer;Epnum',
+      VarArrayOf([Basis + 2, Basis + 4]), []), 'Einseitige Verbindung entfernt');
+    Pruefe(Basis + 4, Basis + 1, 'Hjahr', '1927');
   finally
     Form1.EheFrame.dscEhe.DataSet := AlterEheQuelle;
     if DataModule2.tblEhen.State in [dsEdit, dsInsert] then DataModule2.tblEhen.Cancel;

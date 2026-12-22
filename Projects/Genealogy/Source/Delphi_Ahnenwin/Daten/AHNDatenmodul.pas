@@ -3916,29 +3916,71 @@ end;
 
 procedure TDataModule2.EntfernePartnerverbindung(APartner: Integer);
 var
-  EheNummer, Person: Integer;
+  Ehen: TTable;
+  Datenbank: TDatabase;
+  Person: Integer;
+  AlteIsolation: TTransIsolation;
+  IsolationGeaendert: Boolean;
+
+  function EntferneRichtung(AVon, ANach: Integer): Integer;
+  begin
+    Result := 0;
+    if not Ehen.FindKey([AVon]) then Exit;
+    while not Ehen.Eof and
+      (Ehen.FieldByName(DSFeldNummer).AsInteger = AVon) do
+      if Ehen.FieldByName(DSFeldEhepartner).AsInteger = ANach then
+      begin
+        Ehen.Delete;
+        Inc(Result);
+      end
+      else
+        Ehen.Next;
+  end;
+
 begin
-  EheNummer := 0;
   Person := tblPersonenNummer.AsInteger;
-  tblEhen.First;
-  while not tblEhen.Eof do
-  begin
-    if tblEhenEpnum.AsInteger = APartner then
-    begin
-      EheNummer := tblEhenNummer.AsInteger;
-      tblEhen.Delete;
+  if (Person <= 0) or (APartner <= 0) or (Person = APartner) then Exit;
+  if tblEhen.State in [dsEdit, dsInsert] then
+    if tblEhen.Modified then
+      SpeichereEheFallsNoetig(tblEhen)
+    else
+      tblEhen.Cancel;
+  Ehen := TTable.Create(nil);
+  Datenbank := nil;
+  IsolationGeaendert := False;
+  AlteIsolation := tiDirtyRead;
+  try
+    Ehen.SessionName := tblEhen.SessionName;
+    Ehen.DatabaseName := tblEhen.DatabaseName;
+    Ehen.TableName := tblEhen.TableName;
+    Ehen.IndexName := DSIndexNummer;
+    Ehen.Open;
+    Datenbank := tblEhen.OpenDatabase;
+    if Datenbank.InTransaction then raise Exception.Create(DMEheTransaktion);
+    AlteIsolation := Datenbank.TransIsolation;
+    Datenbank.TransIsolation := tiDirtyRead;
+    IsolationGeaendert := True;
+    Datenbank.StartTransaction;
+    try
+      if EntferneRichtung(Person, APartner) > 0 then
+        EntferneRichtung(APartner, Person);
+      Datenbank.Commit;
+    except
+      if Datenbank.InTransaction then Datenbank.Rollback;
+      raise;
     end;
-    tblEhen.Next;
+  finally
+    try
+      Ehen.Free;
+    finally
+      if Datenbank <> nil then
+      begin
+        if IsolationGeaendert then Datenbank.TransIsolation := AlteIsolation;
+        tblEhen.CloseDatabase(Datenbank);
+      end;
+    end;
   end;
-  if EheNummer = 0 then Exit;
-  tblPersonen.FindKey([APartner]);
-  tblEhen.First;
-  while not tblEhen.Eof do
-  begin
-    if tblEhenEpnum.AsInteger = EheNummer then tblEhen.Delete;
-    tblEhen.Next;
-  end;
-  tblPersonen.FindKey([Person]);
+  tblEhen.Refresh;
 end;
 
 procedure TDataModule2.BereiteSuchtrefferVor(const AIndex: string);
