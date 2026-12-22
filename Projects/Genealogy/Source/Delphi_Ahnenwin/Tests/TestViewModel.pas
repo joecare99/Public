@@ -8,7 +8,7 @@ uses
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
   AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien,
-  AHNVerwandtschaftsPruefung;
+  AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster;
 
 type
   TTestVerwandtschaftsQuelle = class(TVerwandtschaftsQuelle)
@@ -81,6 +81,7 @@ type
     procedure TestGrafikPersonentexte;
     procedure TestGrafikTextumbruch;
     procedure TestNachfahrenLinien;
+    procedure TestNachfahrenRasterVorbereitung;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -94,6 +95,50 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestNachfahrenRasterVorbereitung;
+var
+  Quelle, Ziel: ^TChartRows;
+  Masse: TGrafikRasterMasse;
+  MaxX: Integer;
+begin
+  New(Quelle);
+  New(Ziel);
+  FillChar(Quelle^, SizeOf(Quelle^), 0);
+  FillChar(Ziel^, SizeOf(Ziel^), 0);
+  try
+    FillChar(Masse, SizeOf(Masse), 0);
+    Masse.BoxBreite := 100;
+    Masse.Textzeilen := 2;
+    Masse.Zeilenhoehe := 10;
+    Masse.AbstandX := 20;
+    Masse.AbstandY := 30;
+    Masse.Einzug := 5;
+    Masse.RandX := 10;
+    Masse.RandY := 7;
+    Masse.ScrollX := 4;
+    Masse.ScrollY := 3;
+    Quelle^[1][0] := 3;
+    Quelle^[1][1] := 2;
+    Quelle^[1][2] := 1;
+    Quelle^[1][3] := 42;
+    PShortString(PAnsiChar(Quelle) + 408 + 193)^ := 'w';
+    PAnsiString(PAnsiChar(Quelle) + 408 + 72)^ := 'Grafiktext';
+    MaxX := 0;
+    BereiteNachfahrenZeileVor(Quelle^, Ziel^, 1, Masse, MaxX);
+    CheckEquals(246, Ziel^[1][0]);
+    CheckEquals(69, Ziel^[1][1]);
+    CheckEquals(42, Ziel^[1][3]);
+    CheckEquals(3, MaxX);
+    CheckEquals('W', string(PShortString(PAnsiChar(Ziel) + 408 + 193)^));
+    CheckEquals('Grafiktext', string(PAnsiString(PAnsiChar(Ziel) + 408 + 72)^));
+  finally
+    PAnsiString(PAnsiChar(Quelle) + 408 + 72)^ := '';
+    PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';
+    Dispose(Ziel);
+    Dispose(Quelle);
+  end;
+end;
 
 procedure TTestVerwandtschaftsQuelle.Oeffne;
 begin

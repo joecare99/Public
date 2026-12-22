@@ -88,7 +88,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -368,8 +368,9 @@ procedure TForm13.nz1(ACanvas: TCanvas); //0056D6B4
   -0D7->@193, -56->@322); every  [edi*8 + 11AE1CC + n]  with
   edi = 51*zeile -> gChartRasterA[zeile][k]. EBP aliases: [ebp-8] = ACanvas. }
 var
-  zeile, verschiebung, textX, slotZeile, slotIndex: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
+  zeile, textX, slotZeile, slotIndex: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
   nameText, vornameText, textHilf, schonVerarbeitet: AnsiString;         // [ebp-154..]/[ebp-1C]
+  RasterMasse: TGrafikRasterMasse;
   img: TImage;                                     // edi in the photo block
   q1, q2: Integer;
   ratio: Extended;                                 // [ebp-1D4]
@@ -387,29 +388,22 @@ begin
     gIntWert1319 := scrVertikal.Position;                           //0056D759-68
     gIntWert1320 := scrHorizontal.Position;                           //0056D76D-7C
   end;
+  RasterMasse.BoxBreite := gIntWert1311;
+  RasterMasse.Textzeilen := gIntWert1322;
+  RasterMasse.Zeilenhoehe := gIntWert135;
+  RasterMasse.AbstandX := gChartXAbstand;
+  RasterMasse.AbstandY := gChartYAbstand;
+  RasterMasse.Einzug := gIntWert1316;
+  RasterMasse.RandX := gIntWert1314;
+  RasterMasse.RandY := gIntWert1313;
+  RasterMasse.ScrollX := gIntWert1319;
+  RasterMasse.ScrollY := gIntWert1320;
   { Copy grid A -> grid B (rescaled). }
   zeile := 1;                                                         //0056D781
   while gChartRasterA[zeile][2] > 0 do begin                          //0056D786-953 loop
     DataModule2.tblPersonen7.FindKey([gChartRasterA[zeile][3]]);           //0056D78B-B0
-    gChartRasterB[zeile][2] := gChartRasterA[zeile][2];                 //0056D7B0-B7
-    gChartRasterB[zeile][3] := gChartRasterA[zeile][3];                 //0056D7BE-C5
-    gChartRasterB[zeile][5] := gChartRasterA[zeile][5];                 //0056D7CC-D3
-    textHilf := UpperCase(ChartAShort(zeile, 193)^);                      //0056D7DA-D08
-    ChartBShort(zeile, 193)^ := textHilf;                                 //0056D813-26 (@PStrNCpy cl=28)
-    gChartRasterB[zeile][7] := gChartRasterA[zeile][7];                 //0056D827-2E
-    gChartRasterB[zeile][8] := gChartRasterA[zeile][8];                 //0056D835-3C
-    for verschiebung := 0 to 19 do                                         //0056D843-61 (@CopyArray 20 dwords)
-      ChartBAnsi(102 * zeile + 18 + verschiebung)^ := ChartAAnsi(102 * zeile + 18 + verschiebung)^;
-    ChartBShort(zeile, 152)^ := ChartAShort(zeile, 152)^;               //0056D862-76 (@PStrNCpy cl=28)
-    gChartRasterB[zeile][9] := gChartRasterA[zeile][9];                 //0056D877-7E
-    gChartRasterB[zeile][10] := gChartRasterA[zeile][10];               //0056D885-8C
-    gChartRasterB[zeile][11] := gChartRasterA[zeile][11];               //0056D893-9A
-    ChartBShort(zeile, 322)^ := ChartAShort(zeile, 322)^;               //0056D8A1-B2 (@PStrNCpy cl=50)
-    gChartRasterB[zeile][12] := gChartRasterA[zeile][12];               //0056D8B3-BA
-    gChartRasterB[zeile][0] := (gChartRasterA[zeile][0] - 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314 - gIntWert1319; //0056D8C1-E7
-    gChartRasterB[zeile][1] := (gChartRasterA[zeile][1] - 1) * (gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand + gIntWert1316) + gIntWert1313 - gIntWert1320; //0056D8EE-27
-    if gChartRasterA[zeile][0] > gIntWert137 then                   //0056D92E-3E
-      gIntWert137 := gChartRasterA[zeile][0];                       //0056D940-4F
+    BereiteNachfahrenZeileVor(gChartRasterA, gChartRasterB, zeile,
+      RasterMasse, gIntWert137);
     Inc(zeile);                                                       //0056D94F
   end;
   { Title "Nachfahren von <Name> <Vorname>" from the zeile-1 person. }
@@ -544,8 +538,9 @@ end;
 procedure TForm13.nz2(ACanvas: TCanvas); //0056EB10
 { The relationship paths are shared with nz1 and transposed for this view. }
 var
-  zeile, verschiebung, textX, slotZeile, slotIndex: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
+  zeile, textX, slotZeile, slotIndex: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
   nameText, vornameText, textHilf, schonVerarbeitet: AnsiString;         // [ebp-154..]/[ebp-1C]
+  RasterMasse: TGrafikRasterMasse;
   img: TImage;                                     // edi in the photo block
   q1, q2: Integer;
   ratio: Extended;                                 // [ebp-1D4]
@@ -561,29 +556,22 @@ begin
     gIntWert1319 := scrVertikal.Position;                           //0056EBB5-C4
     gIntWert1320 := scrHorizontal.Position;                           //0056EBC9-D8
   end;
+  RasterMasse.BoxBreite := gIntWert1311;
+  RasterMasse.Textzeilen := gIntWert1322;
+  RasterMasse.Zeilenhoehe := gIntWert135;
+  RasterMasse.AbstandX := gChartXAbstand;
+  RasterMasse.AbstandY := gChartYAbstand;
+  RasterMasse.Einzug := gIntWert1316;
+  RasterMasse.RandX := gIntWert1314;
+  RasterMasse.RandY := gIntWert1313;
+  RasterMasse.ScrollX := gIntWert1319;
+  RasterMasse.ScrollY := gIntWert1320;
   { Copy grid A -> grid B (rescaled, identical to nz1). }
   zeile := 1;                                                         //0056EBDD
   while gChartRasterA[zeile][2] > 0 do begin                          //0056EBE2-DB7 loop
     DataModule2.tblPersonen7.FindKey([gChartRasterA[zeile][3]]);           //0056EBE7-C07
-    gChartRasterB[zeile][2] := gChartRasterA[zeile][2];                 //0056EC0C-13
-    gChartRasterB[zeile][3] := gChartRasterA[zeile][3];                 //0056EC1A-21
-    gChartRasterB[zeile][5] := gChartRasterA[zeile][5];                 //0056EC28-2F
-    textHilf := UpperCase(ChartAShort(zeile, 193)^);                      //0056EC36-54
-    ChartBShort(zeile, 193)^ := textHilf;                                 //0056EC6F-7E
-    gChartRasterB[zeile][7] := gChartRasterA[zeile][7];                 //0056EC83-8A
-    gChartRasterB[zeile][8] := gChartRasterA[zeile][8];                 //0056EC91-98
-    for verschiebung := 0 to 19 do                                         //0056EC9F-B9 (@CopyArray 20 dwords)
-      ChartBAnsi(102 * zeile + 18 + verschiebung)^ := ChartAAnsi(102 * zeile + 18 + verschiebung)^;
-    ChartBShort(zeile, 152)^ := ChartAShort(zeile, 152)^;               //0056ECBE-CE (@PStrNCpy cl=28)
-    gChartRasterB[zeile][9] := gChartRasterA[zeile][9];                 //0056ECD3-DA
-    gChartRasterB[zeile][10] := gChartRasterA[zeile][10];               //0056ECE1-E8
-    gChartRasterB[zeile][11] := gChartRasterA[zeile][11];               //0056ECEF-F6
-    ChartBShort(zeile, 322)^ := ChartAShort(zeile, 322)^;               //0056ECFD-0A (@PStrNCpy cl=50)
-    gChartRasterB[zeile][12] := gChartRasterA[zeile][12];               //0056ED0F-16
-    gChartRasterB[zeile][0] := (gChartRasterA[zeile][0] - 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314 - gIntWert1319; //0056ED1D-43
-    gChartRasterB[zeile][1] := (gChartRasterA[zeile][1] - 1) * (gIntWert1322 * gIntWert135 + gIntWert135 + gChartYAbstand + gIntWert1316) + gIntWert1313 - gIntWert1320; //0056ED4A-83
-    if gChartRasterA[zeile][0] > gIntWert137 then                   //0056ED8A-94
-      gIntWert137 := gChartRasterA[zeile][0];                       //0056ED9C-A6
+    BereiteNachfahrenZeileVor(gChartRasterA, gChartRasterB, zeile,
+      RasterMasse, gIntWert137);
     Inc(zeile);                                                       //0056EDAB
   end;
   { Title "Nachfahren von <Name> <Vorname>" from the zeile-1 person. }
