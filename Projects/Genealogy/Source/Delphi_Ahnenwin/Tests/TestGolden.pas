@@ -54,6 +54,7 @@ type
     procedure TestSpitzbasisScanDaten;
     procedure TestSpitzVorfahrenStandesamtBeschreibung;
     procedure TestPersonennummerVergabeMitReserve;
+    procedure TestExcelPersonenformatLiestFelderEinzeln;
   end;
 
   TQuellenverwaltungTests = class(TTestCase)
@@ -71,7 +72,7 @@ uses
   AHNBerufsliste, AHNHofnamenliste, AHNImportExport, AHNFokoErstellen,
   AHNFokoBearbeiten, AHNOFBParameter, AHNQuelleBearbeiten, AHNQuellenliste,
   AHNVirtuelleFelder, AHNWinModel, AHNAnzeigeVM, AHNHelpers, AHNNamenstageHTML, AHNNamenstageVertrag,
-  AHNExcelExport, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
+  AHNExcelExport, AHNExcelVertrag, AHNFamilienblattHTML, AHNFamilienblattVertrag, AHNAdressenExport, AHNAdressenVertrag,
   AHNOFBLebenslinien, AHNOFBLebensvertrag,
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
   AHNGedcomExportVertrag, AHNDatumsDaten, AHNEheDaten, AHNPersonenDaten, AHNFokoDaten, AHNFokoText,
@@ -85,6 +86,14 @@ uses
   AHNListenFortschrittVertrag;
 
 type
+  TExcelPersonenProbe = class
+    Name: string;
+    Datei: ^TextFile;
+    Leseanzahl: Integer;
+    GroesseVorName: Integer;
+    function Lesen(AFeld: TExcelPersonenfeld): string;
+  end;
+
   TNummernReserveProbe = class
     Daten: TDataModule2;
     procedure NachPersonenEdit(DataSet: TDataSet);
@@ -1749,6 +1758,59 @@ begin
     PruefeEheDatum(aedTrennung, '5', '6', '1922');
   finally
     Daten.Free;
+  end;
+end;
+
+function TExcelPersonenProbe.Lesen(AFeld: TExcelPersonenfeld): string;
+begin
+  Inc(Leseanzahl);
+  case AFeld of
+    expNummer: Result := '7';
+    expVater:
+      begin
+        Name := 'Aktuell';
+        Result := '1';
+      end;
+    expName:
+      begin
+        GroesseVorName := Integer(GetFileSize(TTextRec(Datei^).Handle, nil));
+        Result := Name;
+      end;
+  else
+    Result := '';
+  end;
+end;
+
+procedure TGoldenTests.TestExcelPersonenformatLiestFelderEinzeln;
+var
+  Probe: TExcelPersonenProbe;
+  Datei: TextFile;
+  Pfad: string;
+  Zeilen: TStringList;
+begin
+  Pfad := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'excelformat_') + 'person.txt';
+  Probe := TExcelPersonenProbe.Create;
+  Zeilen := TStringList.Create;
+  try
+    Probe.Name := 'Alt';
+    Probe.Datei := @Datei;
+    AssignFile(Datei, Pfad);
+    Rewrite(Datei);
+    try
+      SchreibeExcelPersonenfelder(Datei, Probe.Lesen);
+    finally
+      CloseFile(Datei);
+    end;
+    Zeilen.LoadFromFile(Pfad);
+    CheckEquals(1, Zeilen.Count);
+    Check(Pos('7'#9'1'#9#9'Aktuell'#9, Zeilen[0]) = 1);
+    CheckEquals(44, Probe.Leseanzahl);
+    CheckEquals(4, Probe.GroesseVorName);
+  finally
+    if FileExists(Pfad) then SysUtils.DeleteFile(Pfad);
+    Zeilen.Free;
+    Probe.Free;
   end;
 end;
 
@@ -5132,7 +5194,7 @@ begin
     AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-person.txt');
     Rewrite(ausgabeText);
     try
-      DataModule2.SchreibeExcelPersonenfelder(ausgabeText);
+      SchreibeExcelPersonenfelder(ausgabeText, DataModule2.LeseExcelPersonenfeld);
     finally
       CloseFile(ausgabeText);
     end;
@@ -5165,8 +5227,8 @@ begin
       AssignFile(ausgabeText, IncludeTrailingPathDelimiter(pfad) + 'excel-ehen.txt');
       Rewrite(ausgabeText);
       try
-        DataModule2.SchreibeExcelPersonenfelder(ausgabeText);
-        DataModule2.SchreibeExcelEhen(ausgabeText);
+        SchreibeExcelPersonenfelder(ausgabeText, DataModule2.LeseExcelPersonenfeld);
+        DataModule2.SchreibeExcelEhen(ausgabeText, SchreibeExcelPersonenfelder);
         WriteLn(ausgabeText, #9 + ' ');
       finally
         CloseFile(ausgabeText);
@@ -5209,7 +5271,8 @@ begin
       Rewrite(ausgabeText);
       try
         SchreibeExcelKopf(ausgabeText);
-        DataModule2.SchreibeExcelPersonen(ausgabeText, excelFortschritt.Fortschritt);
+        DataModule2.SchreibeExcelPersonen(ausgabeText, excelFortschritt.Fortschritt,
+          SchreibeExcelPersonenfelder);
       finally
         CloseFile(ausgabeText);
       end;

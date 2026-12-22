@@ -20,7 +20,7 @@ uses
   AHNGedcomExportVertrag, AHNDatumsDaten, AHNPersonenDaten, AHNEheDaten, AHNFokoDaten,
   AHNOFBArbeitsvertrag, AHNAdoptionVertrag, AHNPlausibilitaetsVertrag,
   AHNVorfahrenVertrag, AHNFamilienVerknuepfungVertrag,
-  AHNListenFortschrittVertrag, AHNSicherungVertrag;
+  AHNListenFortschrittVertrag, AHNSicherungVertrag, AHNExcelVertrag;
 
 type
   TQuellenEingabefeld = (qefKeines, qefPerson, qefGeburt, qefTaufe,
@@ -1088,11 +1088,13 @@ type
     procedure LeereListenEingabefeld(AFeld: TListenEingabefeld);
     procedure KorrigiereTauforte(AStart: TNotifyEvent;
       ARegel: TTaufortKorrektur);
-    procedure SchreibeExcelPersonenfelder(var ADatei: TextFile);
-    procedure SchreibeExcelEhen(var ADatei: TextFile);
+    function LeseExcelPersonenfeld(AFeld: TExcelPersonenfeld): string;
+    procedure SchreibeExcelEhen(var ADatei: TextFile;
+      APersonenSchreiben: TExcelPersonenfelderSchreiben);
     procedure BereiteExcelTabellenVor;
     function ErsetzeNamenskommas(AUmwandeln: TPersonennameUmwandeln): Integer;
-    procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt);
+    procedure SchreibeExcelPersonen(var ADatei: TextFile; AFortschritt: TListenFortschritt;
+      APersonenSchreiben: TExcelPersonenfelderSchreiben);
     procedure StellePersonNachExcelWieder(ANummer: Integer);
     procedure BeginneQuellenEingabe;
     function BereiteQuellenEingabeVor(AFeld: TQuellenEingabefeld;
@@ -5794,18 +5796,21 @@ begin
 end;
 
 procedure TDataModule2.SchreibeExcelPersonen(var ADatei: TextFile;
-  AFortschritt: TListenFortschritt);
+  AFortschritt: TListenFortschritt;
+  APersonenSchreiben: TExcelPersonenfelderSchreiben);
 var
   I: Integer;
 begin
+  if not Assigned(APersonenSchreiben) then
+    raise Exception.Create(DMExcelPersonenformatFehlt);
   I := 0;
   while not tblPersonen.Eof do
   begin
     if tblPersonenNummer.AsInteger > 0 then
     begin
       if Assigned(AFortschritt) then AFortschritt(I);
-      SchreibeExcelPersonenfelder(ADatei);
-      SchreibeExcelEhen(ADatei);
+      APersonenSchreiben(ADatei, LeseExcelPersonenfeld);
+      SchreibeExcelEhen(ADatei, APersonenSchreiben);
       WriteLn(ADatei, #9 + ' ');
       tblPersonen.Next;
       Inc(I);
@@ -5822,8 +5827,11 @@ begin
   tblEhen.Open;
 end;
 
-procedure TDataModule2.SchreibeExcelEhen(var ADatei: TextFile);
+procedure TDataModule2.SchreibeExcelEhen(var ADatei: TextFile;
+  APersonenSchreiben: TExcelPersonenfelderSchreiben);
 begin
+  if not Assigned(APersonenSchreiben) then
+    raise Exception.Create(DMExcelPersonenformatFehlt);
   //005ED634-005ED6B8: FindKey in Table10 [0A4] mit der
   //Personennummer; ohne Treffer direkt zum Zeilenende.
   if tblEhen2.FindKey([tblPersonenNummer.AsInteger]) then
@@ -5876,58 +5884,62 @@ begin
         //(Original-Quirk - jede Zeile enthaelt den
         //Personenblock noch einmal).
         Write(ADatei, #9 + ' '); Writeln(ADatei);              //005EDC7F
-        SchreibeExcelPersonenfelder(ADatei);
+        APersonenSchreiben(ADatei, LeseExcelPersonenfeld);
       end;
     end;
   end;
 end;
 
-procedure TDataModule2.SchreibeExcelPersonenfelder(var ADatei: TextFile);
+function TDataModule2.LeseExcelPersonenfeld(AFeld: TExcelPersonenfeld): string;
 begin
-  Write(ADatei, IntToStr(tblPersonenNummer.AsInteger)); Flush(ADatei);
-  Write(ADatei, #9 + IntToStr(tblPersonenVater.AsInteger)); Flush(ADatei);
-  Write(ADatei, #9 + IntToStr(tblPersonenMutter.AsInteger)); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenName.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenVornamen.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenRufname.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenGeschlecht.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenReligion.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenBeruf.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenGebtag.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenGebmonat.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenGebjahr.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenGebort.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenTauftag.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenTaufmonat.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenTaufjahr.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenTaufort.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenTaufpat.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenLebensort.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenSttag.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenStmonat.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenStjahr.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenStort.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenTodesurs.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenBegtag.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenBegmonat.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenBegjahr.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenBegort.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenQuelle.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenQuelleg.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenQuellet.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenQuelles.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenQuelleb.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenLebt.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenNamex.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenIDNR.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenKistat.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenHausname.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenAdr1.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenAdr2.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenPLZ.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenOrt.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenAdrzus.AsString); Flush(ADatei);
-  Write(ADatei, #9 + tblPersonenAlter.AsString); Flush(ADatei);
+  case AFeld of
+    expNummer: Result := IntToStr(tblPersonenNummer.AsInteger);
+    expVater: Result := IntToStr(tblPersonenVater.AsInteger);
+    expMutter: Result := IntToStr(tblPersonenMutter.AsInteger);
+    expName: Result := tblPersonenName.AsString;
+    expVornamen: Result := tblPersonenVornamen.AsString;
+    expRufname: Result := tblPersonenRufname.AsString;
+    expGeschlecht: Result := tblPersonenGeschlecht.AsString;
+    expReligion: Result := tblPersonenReligion.AsString;
+    expBeruf: Result := tblPersonenBeruf.AsString;
+    expGebtag: Result := tblPersonenGebtag.AsString;
+    expGebmonat: Result := tblPersonenGebmonat.AsString;
+    expGebjahr: Result := tblPersonenGebjahr.AsString;
+    expGebort: Result := tblPersonenGebort.AsString;
+    expTauftag: Result := tblPersonenTauftag.AsString;
+    expTaufmonat: Result := tblPersonenTaufmonat.AsString;
+    expTaufjahr: Result := tblPersonenTaufjahr.AsString;
+    expTaufort: Result := tblPersonenTaufort.AsString;
+    expTaufpat: Result := tblPersonenTaufpat.AsString;
+    expLebensort: Result := tblPersonenLebensort.AsString;
+    expSttag: Result := tblPersonenSttag.AsString;
+    expStmonat: Result := tblPersonenStmonat.AsString;
+    expStjahr: Result := tblPersonenStjahr.AsString;
+    expStort: Result := tblPersonenStort.AsString;
+    expTodesurs: Result := tblPersonenTodesurs.AsString;
+    expBegtag: Result := tblPersonenBegtag.AsString;
+    expBegmonat: Result := tblPersonenBegmonat.AsString;
+    expBegjahr: Result := tblPersonenBegjahr.AsString;
+    expBegort: Result := tblPersonenBegort.AsString;
+    expQuelle: Result := tblPersonenQuelle.AsString;
+    expQuelleg: Result := tblPersonenQuelleg.AsString;
+    expQuellet: Result := tblPersonenQuellet.AsString;
+    expQuelles: Result := tblPersonenQuelles.AsString;
+    expQuelleb: Result := tblPersonenQuelleb.AsString;
+    expLebt: Result := tblPersonenLebt.AsString;
+    expNamex: Result := tblPersonenNamex.AsString;
+    expIDNR: Result := tblPersonenIDNR.AsString;
+    expKistat: Result := tblPersonenKistat.AsString;
+    expHausname: Result := tblPersonenHausname.AsString;
+    expAdr1: Result := tblPersonenAdr1.AsString;
+    expAdr2: Result := tblPersonenAdr2.AsString;
+    expPLZ: Result := tblPersonenPLZ.AsString;
+    expOrt: Result := tblPersonenOrt.AsString;
+    expAdrzus: Result := tblPersonenAdrzus.AsString;
+    expAlter: Result := tblPersonenAlter.AsString;
+  else
+    Result := '';
+  end;
 end;
 
 function TDataModule2.LeseTaufortFuerKorrektur: string;

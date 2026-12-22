@@ -2,9 +2,26 @@ unit AHNExcelExport;
 
 interface
 
+uses AHNExcelVertrag;
+
 procedure SchreibeExcelKopf(var ADatei: TextFile);
+procedure SchreibeExcelPersonenfelder(var ADatei: TextFile;
+  ALesen: TExcelPersonenfeldLesen);
 
 implementation
+
+procedure SchreibeExcelPersonenfelder(var ADatei: TextFile;
+  ALesen: TExcelPersonenfeldLesen);
+var
+  Feld: TExcelPersonenfeld;
+begin
+  Write(ADatei, ALesen(expNummer)); Flush(ADatei);
+  for Feld := expVater to expAlter do
+  begin
+    Write(ADatei, #9 + ALesen(Feld));
+    Flush(ADatei);
+  end;
+end;
 
 procedure SchreibeExcelKopf(var ADatei: TextFile);
 begin

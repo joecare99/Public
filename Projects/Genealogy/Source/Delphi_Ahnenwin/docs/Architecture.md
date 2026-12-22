@@ -74,6 +74,9 @@ unterschiedlichen Reserve-Fallbacks beider Frames bleiben unveraendert.
 Die Unterscheidung zwischen keiner Vergabe, Reserve und neuer Nummer liegt in
 `AHNPersonenNummern`; die Reserve wird nach `Edit` weiterhin erneut gelesen,
 bevor sie geschrieben und geloescht wird.
+Der Excel-Personenblock wird in `AHNExcelExport` geschrieben; das Datenmodul
+stellt die Felder ueber `AHNExcelVertrag` einzeln bereit. Feldreihenfolge und
+Flush nach jedem Feld bleiben unveraendert, auch bei wiederholten Ehezeilen.
 
 Die bisher unter `Units` gesammelten aktiven Pascal-Units liegen nach ihrer
 heutigen Hauptverantwortung in `Views`, `ViewModels`, `Vertraege`, `Models`,
