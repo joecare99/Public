@@ -6,6 +6,9 @@ Die Familienanordnung der Verwandtschaftsgrafik liegt in
 `Models\AHNVerwandtschaftsLayout.pas`. Das Modell arbeitet auf einem
 uebergebenen Raster und hat keine Formular-, Datenbank- oder globalen
 Zugriffe; die bisherigen Rastertypen bleiben ueber `AHNGlobals` verfuegbar.
+Auch die historischen horizontalen und vertikalen Vorfahren-Normalisierer
+arbeiten dort mit einem explizit uebergebenen Raster. Ihre historische
+flache Indexarithmetik bleibt aus Kompatibilitaetsgruenden erhalten.
 Die uebrige Grafikermittlung, Zeichenlogik und Ausgabe liegen weiterhin
 im Formular und sind noch nicht auf die angestrebte Architektur umgestellt.
 Die historischen Nummern-, Grossschreibungs- und Datumsformatierungen

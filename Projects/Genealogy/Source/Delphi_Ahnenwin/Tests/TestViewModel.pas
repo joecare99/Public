@@ -58,6 +58,7 @@ type
     procedure TestBekenntnisFormatUndSchriftmarker;
     procedure TestNameOhneBekenntnis;
     procedure TestNachfahrenlayoutUnabhaengigesRaster;
+    procedure TestVorfahrenNormalisierungUnabhaengigesRaster;
     procedure TestGrafikFormatierung;
   end;
 
@@ -70,6 +71,39 @@ type
   end;
 
 implementation
+
+procedure TForm13ViewModelTests.TestVorfahrenNormalisierungUnabhaengigesRaster;
+var
+  Raster: ^TChartRows;
+begin
+  New(Raster);
+  try
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][0] := 1;
+    Raster^[1][2] := 1;
+    Raster^[1][5] := 1;
+    Raster^[2][0] := 4;
+    Raster^[2][2] := 1;
+    Raster^[2][5] := 2;
+    NormalisiereHorizontaleVorfahren(Raster^);
+    CheckEquals(4, Raster^[1][0]);
+    CheckEquals(4, Raster^[2][0]);
+
+    FillChar(Raster^, SizeOf(Raster^), 0);
+    Raster^[1][1] := 1;
+    Raster^[1][2] := 1;
+    Raster^[1][5] := 1;
+    Raster^[1][31] := 7;
+    Raster^[2][1] := 4;
+    Raster^[2][2] := 1;
+    Raster^[2][5] := 2;
+    NormalisiereVertikaleVorfahren(Raster^);
+    CheckEquals(7, Raster^[1][1]);
+    CheckEquals(4, Raster^[2][1]);
+  finally
+    Dispose(Raster);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestGrafikFormatierung;
 var

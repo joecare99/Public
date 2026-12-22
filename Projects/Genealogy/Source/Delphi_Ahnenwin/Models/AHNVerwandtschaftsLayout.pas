@@ -6,6 +6,8 @@ type
   TChartRow = array[0..101] of Integer;
   TChartRows = array[0..9999] of TChartRow;
 
+procedure NormalisiereVertikaleVorfahren(var ARaster: TChartRows);
+procedure NormalisiereHorizontaleVorfahren(var ARaster: TChartRows);
 procedure OrdneHorizontaleVorfahren(var ARaster: TChartRows);
 procedure OrdneNachfahren(var ARaster: TChartRows; AAnzahl: Integer;
   Vertikal: Boolean);
@@ -21,6 +23,339 @@ type
     Breite, Gruppenbreite, Beginn, Offset, Position: Integer;
     Aktiv, Partnerzeile, Platzhalter: Boolean;
   end;
+
+function RasterWert(var ARaster: TChartRows; I: Integer): Integer;
+begin
+  Result := PInteger(PAnsiChar(@ARaster) + 4 * I)^;
+end;
+
+procedure SetzeRasterWert(var ARaster: TChartRows; I, AValue: Integer);
+begin
+  PInteger(PAnsiChar(@ARaster) + 4 * I)^ := AValue;
+end;
+
+procedure GleicheVertikaleVorfahrenAus(var ARaster: TChartRows; AValue: Integer);
+var
+  generationenAnzahl, durchlaeufe, generation, zeilenIndex, zielSpalte, nachbarWert, differenz: Integer;
+begin
+  { 0056897C: generationenAnzahl-passed normalizer on the grid-A "hi dword" pair
+    (offsets -194/-184/+4 like sub_00568C9C), but comparing with
+    jge/jle and running generationenAnzahl full durchlaeufe over the level loop. The
+    propagation condition compares the level dword with generation+1. }
+  generationenAnzahl := AValue;
+  if generationenAnzahl <= 0 then
+    exit;
+  durchlaeufe := generationenAnzahl;                                   //0056898B-96
+  while durchlaeufe > 0 do
+  begin
+    generation := generationenAnzahl - 1;                                //0056899A-A0
+    while generation > 1 do
+    begin
+      zeilenIndex := Round(Power(2.0, generation - 1));         //005689A7-CA
+      while RasterWert(ARaster, 102 * zeilenIndex + 1) = 0 do     //005689CF-DD skipper
+        Inc(zeilenIndex);
+      repeat                                     //00568AD7-E2
+        if RasterWert(ARaster, 102 * zeilenIndex + 5) = generation then  //00568AD8-E2
+        begin
+          if RasterWert(ARaster, 132 * zeilenIndex + 1) > 0 then  //005689E4-F3
+          begin
+            nachbarWert := RasterWert(ARaster, 132 * zeilenIndex + 1);    //005689F5-FC
+            if nachbarWert < RasterWert(ARaster, 102 * zeilenIndex + 1) then        //00568A03-A6 jge
+            begin
+              differenz := RasterWert(ARaster, 102 * zeilenIndex + 1) - nachbarWert;    //00568A10-A28
+              SetzeRasterWert(ARaster, 132 * zeilenIndex + 1,
+                RasterWert(ARaster, 102 * zeilenIndex + 1));              //00568A2C-A3B
+              zielSpalte := 2 * zeilenIndex + 1;                        //00568A2C-A30
+              while RasterWert(ARaster, 66 * zielSpalte + 5) = generation + 1 do  //00568A5A-69
+              begin
+                if RasterWert(ARaster, 66 * zielSpalte + 1) > 0 then     //00568A44-4C
+                  SetzeRasterWert(ARaster, 66 * zielSpalte + 1,
+                    RasterWert(ARaster, 66 * zielSpalte + 1) + differenz);   //00568A4E-52
+                Inc(zielSpalte);                                //00568A59
+              end;
+            end;
+          end
+          else if RasterWert(ARaster, 132 * zeilenIndex + 103) > 0 then   //00568A6D-72
+          begin
+            nachbarWert := RasterWert(ARaster, 102 * zeilenIndex + 1);            //00568A74
+            if nachbarWert > RasterWert(ARaster, 132 * zeilenIndex + 102) then    //00568A7B-7E jle
+            begin
+              differenz := nachbarWert - RasterWert(ARaster, 132 * zeilenIndex + 103); //00568A80-95
+              SetzeRasterWert(ARaster, 132 * zeilenIndex + 103, nachbarWert);       //00568A99-AAA
+              zielSpalte := 2 * zeilenIndex + 2;                        //00568A99-A9D
+              while RasterWert(ARaster, 66 * zielSpalte + 5) = generation + 1 do  //00568AC6-D5
+              begin
+                if RasterWert(ARaster, 66 * zielSpalte + 1) > 0 then     //00568AB0-B8
+                  SetzeRasterWert(ARaster, 66 * zielSpalte + 1,
+                    RasterWert(ARaster, 66 * zielSpalte + 1) + differenz);   //00568ABA-BE
+                Inc(zielSpalte);                                //00568AC5
+              end;
+            end;
+          end;
+          Inc(zeilenIndex);                                      //00568AD7
+        end
+        else
+        begin
+          Dec(generation);                                      //00568AE8
+          Break;                                         //00568AE9-EC / AF2
+        end;
+      until False;
+    end;
+    Dec(durchlaeufe);                                         //00568AF2-F6
+  end;
+end;
+
+procedure GleicheHorizontaleVorfahrenAus(var ARaster: TChartRows; AValue: Integer);
+var
+  generationenAnzahl, durchlaeufe, generation, zeilenIndex, zielSpalte, differenz: Integer;
+begin
+  { 00568B04: same normalizer as sub_0056897C, one dword lower in the
+    cell (offsets -198/-184/bare) like sub_00568E3C vs 968C9C. }
+  generationenAnzahl := AValue;
+  if generationenAnzahl <= 0 then
+    exit;
+  durchlaeufe := generationenAnzahl;                                   //00568B13-18
+  while durchlaeufe > 0 do
+  begin
+    generation := generationenAnzahl - 1;                                //00568B22-25
+    while generation > 1 do
+    begin
+      zeilenIndex := Round(Power(2.0, generation - 1));         //00568B2F-52
+      while RasterWert(ARaster, 102 * zeilenIndex) = 0 do         //00568B57-65 skipper
+        Inc(zeilenIndex);
+      repeat                                     //00568C6D-78
+        if RasterWert(ARaster, 102 * zeilenIndex + 5) = generation then  //00568C6E-78
+        begin
+          if RasterWert(ARaster, 204 * zeilenIndex) > 0 then      //00568B6C-7C
+          begin
+            if RasterWert(ARaster, 204 * zeilenIndex) <
+               RasterWert(ARaster, 102 * zeilenIndex) then        //00568B7E-8C jge
+            begin
+              differenz := RasterWert(ARaster, 102 * zeilenIndex) -
+                       RasterWert(ARaster, 204 * zeilenIndex);    //00568B92-A5
+              SetzeRasterWert(ARaster, 204 * zeilenIndex,
+                RasterWert(ARaster, 102 * zeilenIndex));          //00568BAE-BBF
+              zielSpalte := 2 * zeilenIndex + 1;                //00568BA9-BAD
+              while RasterWert(ARaster, 102 * zielSpalte + 5) = generation + 1 do  //00568BDE-ED
+              begin
+                if RasterWert(ARaster, 102 * zielSpalte) > 0 then         //00568BC8-D0
+                  SetzeRasterWert(ARaster, 102 * zielSpalte,
+                    RasterWert(ARaster, 102 * zielSpalte) + differenz);       //00568BD2-D6
+                Inc(zielSpalte);                                //00568BDD
+              end;
+            end;
+          end
+          else if RasterWert(ARaster, 204 * zeilenIndex + 102) > 0 then   //00568BF1-FC
+          begin
+            if RasterWert(ARaster, 102 * zeilenIndex) >
+               RasterWert(ARaster, 204 * zeilenIndex + 102) then          //00568BFE-0F jle
+            begin
+              differenz := RasterWert(ARaster, 102 * zeilenIndex) -
+                       RasterWert(ARaster, 204 * zeilenIndex + 102);      //00568C11-25
+              SetzeRasterWert(ARaster, 204 * zeilenIndex + 102,
+                RasterWert(ARaster, 102 * zeilenIndex));                 //00568C29-41
+              zielSpalte := 2 * zeilenIndex + 2;                       //00568C29-C2D
+              while RasterWert(ARaster, 102 * zielSpalte + 5) = generation + 1 do  //00568C5C-6B
+              begin
+                if RasterWert(ARaster, 102 * zielSpalte) > 0 then        //00568C46-4E
+                  SetzeRasterWert(ARaster, 102 * zielSpalte,
+                    RasterWert(ARaster, 102 * zielSpalte) + differenz);      //00568C50-54
+                Inc(zielSpalte);                               //00568C5B
+              end;
+            end;
+          end;
+          Inc(zeilenIndex);                                     //00568C6D
+        end
+        else
+        begin
+          Dec(generation);                                     //00568C7E
+          Break;                                        //00568C7F-82 / C88
+        end;
+      until False;
+    end;
+    Dec(durchlaeufe);                                        //00568C88-8C
+  end;
+end;
+
+{ Addressing for the vertical walker below uses flat dword indexes of
+  grid A via ChartAFlat/SetChartAFlat:
+  every term [esi + T*8 + K] with esi = 011AE35C = base + $198 becomes
+  index 2*T + 102 + (K div 4). With T = $21*ebx = 51*ebx (set by
+  "imul eax,ebx,33") the indexes 102*ebx+c address row ebx dword c,
+  and with T = $66*ebx = 102*ebx ("add eax,eax; imul ...,33") the
+  indexes 204*ebx+c address the corresponding fields of the paired
+  "doubling" row; the propagation loops walk T = $33*eax = 51*eax,
+  i.e. index 102*eax+c. The "Power" call idiom is the Pascal-convention
+  build of Power(2.0, N) with N = level-1 (first push = 2.0 exponent
+  high/low, last = base N), so Round(Power(2.0, lvl-1)) = 2^(lvl-1). }
+
+procedure OrdneVertikaleVorfahrenAlt(var ARaster: TChartRows; AValue: Integer);
+var
+  generationenAnzahl, generation, zeilenIndex, folgendeZeile, wertLinks, differenz: Integer;
+begin
+  { 00568C9C. }
+  generationenAnzahl := AValue;
+  generation := generationenAnzahl - 1;
+  while generation >= 1 do
+  begin
+    zeilenIndex := Round(Power(2.0, generation - 1));          //00568CB8-DDB
+    while RasterWert(ARaster, 102 * zeilenIndex + 1) = 0 do      //00568CE2-F0 skipper
+      Inc(zeilenIndex);
+    repeat                                      //00568E17-E2B
+      if RasterWert(ARaster, 102 * zeilenIndex + 5) = generation then   //00568E18-E22
+      begin
+        if RasterWert(ARaster, 102 * zeilenIndex + 1) > 0 then   //00568CF7-FF
+        begin
+          if (RasterWert(ARaster, 102 * zeilenIndex + 103) > 0) and        //00568D05-0D
+             (RasterWert(ARaster, 132 * zeilenIndex + 1) <> 0) and         //00568D0F-1E
+             (RasterWert(ARaster, 132 * zeilenIndex + 103) <> 0) then      //00568D20-2C
+            GleicheVertikaleVorfahrenAus(ARaster, generationenAnzahl);                              //00568D2E-31
+        end;
+        wertLinks := RasterWert(ARaster, 132 * zeilenIndex + 1);                  //00568D36-3D
+        if wertLinks > 0 then                                    //00568D44-46
+        begin
+          if wertLinks <> RasterWert(ARaster, 102 * zeilenIndex + 1) then         //00568D48-56
+          begin
+            differenz := wertLinks - RasterWert(ARaster, 102 * zeilenIndex + 1);      //00568D5C-6F
+            SetzeRasterWert(ARaster, 102 * zeilenIndex + 1, wertLinks);             //00568D73-7A
+            folgendeZeile := zeilenIndex + 1;                               //00568D81
+            while RasterWert(ARaster, 66 * folgendeZeile + 5) = generation do       //00568D84-A6
+            begin
+              if RasterWert(ARaster, 66 * folgendeZeile + 1) > 0 then        //00568D86-8E
+                SetzeRasterWert(ARaster, 66 * folgendeZeile + 1,
+                  RasterWert(ARaster, 66 * folgendeZeile + 1) + differenz);      //00568D90-94
+              Inc(folgendeZeile);                                   //00568D9B
+            end;
+          end;
+        end
+        else if RasterWert(ARaster, 132 * zeilenIndex + 103) > 0 then      //00568DAA-AF
+        begin
+          if RasterWert(ARaster, 102 * zeilenIndex + 1) <>
+             RasterWert(ARaster, 132 * zeilenIndex + 103) then             //00568DB1-C3
+          begin
+            differenz := RasterWert(ARaster, 132 * zeilenIndex + 103) -
+                     RasterWert(ARaster, 102 * zeilenIndex + 1);           //00568DC5-DA
+            SetzeRasterWert(ARaster, 102 * zeilenIndex + 1,
+              RasterWert(ARaster, 132 * zeilenIndex + 103));               //00568DDE-E9
+            folgendeZeile := zeilenIndex + 1;                               //00568DF0
+            while RasterWert(ARaster, 66 * folgendeZeile + 5) = generation do       //00568DF3-15
+            begin
+              if RasterWert(ARaster, 66 * folgendeZeile + 1) > 0 then        //00568DF5-FD
+                SetzeRasterWert(ARaster, 66 * folgendeZeile + 1,
+                  RasterWert(ARaster, 66 * folgendeZeile + 1) + differenz);      //00568DFF-03
+              Inc(folgendeZeile);                                   //00568E0A
+            end;
+          end;
+        end;
+        Inc(zeilenIndex);                                         //00568E17
+      end
+      else
+      begin
+        Dec(generation);                                         //00568E28
+        Break;                                            //00568E29-2B / CB8
+      end;
+    until False;
+  end;
+end;
+
+procedure OrdneHorizontaleVorfahrenAlt(var ARaster: TChartRows; AValue: Integer);
+var
+  generationenAnzahl, generation, zeilenIndex, folgendeZeile, wertLinks, differenz: Integer;
+begin
+  { 00568E3C: same walker as sub_00568C9C, one dword lower in every
+    8-byte cell (offsets -198/-184/bare instead of -194/-184/+4) and
+    calling sub_00568B04 instead of sub_0056897C. }
+  generationenAnzahl := AValue;
+  generation := generationenAnzahl - 1;
+  while generation >= 1 do
+  begin
+    zeilenIndex := Round(Power(2.0, generation - 1));          //00568E58-7B
+    while RasterWert(ARaster, 102 * zeilenIndex) = 0 do          //00568E82-90 skipper
+      Inc(zeilenIndex);
+    repeat                                      //00568FB1-FC5
+      if RasterWert(ARaster, 102 * zeilenIndex + 5) = generation then   //00568FB2-BC
+      begin
+        if RasterWert(ARaster, 102 * zeilenIndex) > 0 then       //00568E97-9F
+        begin
+          if (RasterWert(ARaster, 102 * zeilenIndex + 102) > 0) and        //00568EA5-AC
+             (RasterWert(ARaster, 204 * zeilenIndex) = 0) and              //00568EAE-BD
+             (RasterWert(ARaster, 204 * zeilenIndex + 102) = 0) then       //00568EBF-CA
+            GleicheHorizontaleVorfahrenAus(ARaster, generationenAnzahl);                              //00568ECC-F0
+        end;
+        wertLinks := RasterWert(ARaster, 204 * zeilenIndex);                      //00568ED4-E2
+        if wertLinks > 0 then                                    //00568EE2-E4
+        begin
+          if wertLinks <> RasterWert(ARaster, 102 * zeilenIndex) then             //00568EED-F4
+          begin
+            differenz := wertLinks - RasterWert(ARaster, 102 * zeilenIndex);          //00568EFA-0D
+            SetzeRasterWert(ARaster, 102 * zeilenIndex, wertLinks);                 //00568F11-18
+            folgendeZeile := zeilenIndex + 1;                               //00568F1F
+            while RasterWert(ARaster, 102 * folgendeZeile + 5) = generation do       //00568F22-44
+            begin
+              if RasterWert(ARaster, 102 * folgendeZeile) > 0 then            //00568F24-2C
+                SetzeRasterWert(ARaster, 102 * folgendeZeile,
+                  RasterWert(ARaster, 102 * folgendeZeile) + differenz);          //00568F2E-32
+              Inc(folgendeZeile);                                   //00568F39
+            end;
+          end;
+        end
+        else if RasterWert(ARaster, 204 * zeilenIndex + 102) > 0 then      //00568F48-4C
+        begin
+          if RasterWert(ARaster, 102 * zeilenIndex) <>
+             RasterWert(ARaster, 204 * zeilenIndex + 102) then             //00568F4E-5F
+          begin
+            differenz := RasterWert(ARaster, 204 * zeilenIndex + 102) -
+                     RasterWert(ARaster, 102 * zeilenIndex);               //00568F61-75
+            SetzeRasterWert(ARaster, 102 * zeilenIndex,
+              RasterWert(ARaster, 204 * zeilenIndex + 102));               //00568F79-83
+            folgendeZeile := zeilenIndex + 1;                               //00568F8A
+            while RasterWert(ARaster, 102 * folgendeZeile + 5) = generation do       //00568F8D-AF
+            begin
+              if RasterWert(ARaster, 102 * folgendeZeile) > 0 then            //00568F8F-97
+                SetzeRasterWert(ARaster, 102 * folgendeZeile,
+                  RasterWert(ARaster, 102 * folgendeZeile) + differenz);          //00568F99-9D
+              Inc(folgendeZeile);                                   //00568FA4
+            end;
+          end;
+        end;
+        Inc(zeilenIndex);                                         //00568FB1
+      end
+      else
+      begin
+        Dec(generation);                                         //00568FC2
+        Break;                                            //00568FC3-5 / E58
+      end;
+    until False;
+  end;
+end;
+
+procedure NormalisiereVertikaleVorfahren(var ARaster: TChartRows);
+var
+  best, r: Integer;
+begin
+  best := 0;
+  r := 1;
+  while ARaster[r][2] > 0 do
+  begin
+    if ARaster[r][5] > best then best := ARaster[r][5];
+    Inc(r);
+  end;
+  OrdneVertikaleVorfahrenAlt(ARaster, best);
+end;
+
+procedure NormalisiereHorizontaleVorfahren(var ARaster: TChartRows);
+var
+  best, r: Integer;
+begin
+  best := 0;
+  r := 1;
+  while ARaster[r][2] > 0 do
+  begin
+    if ARaster[r][5] > best then best := ARaster[r][5];
+    Inc(r);
+  end;
+  OrdneHorizontaleVorfahrenAlt(ARaster, best);
+end;
 
 function LayoutKinderbreite(const ADaten: array of TLayoutZeile;
   AGruppe: Integer): Integer;
