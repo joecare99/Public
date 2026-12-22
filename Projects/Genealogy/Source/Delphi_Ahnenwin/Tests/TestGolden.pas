@@ -5312,7 +5312,7 @@ begin
     verwandtschaftsKette := TVerwandtschaftsKette.Create;
     try
       DataModule2.LeseVerwandteFuerNichtenNeffen(Basis + 7, Basis + 2,
-        Basis + 3, True, verwandtschaftsKette);
+        Basis + 3, True, verwandtschaftsKette.FuegeHinzu);
       CheckEquals(IntToStr(Basis + 4) + '*', verwandtschaftsKette.Wert,
         'Geschwisterkette schliesst die Startperson aus');
     finally
@@ -5321,7 +5321,7 @@ begin
     verwandtschaftsKette := TVerwandtschaftsKette.Create;
     try
       DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
-        Basis + 4, False, verwandtschaftsKette);
+        Basis + 4, False, verwandtschaftsKette.FuegeHinzu);
       CheckEquals('', verwandtschaftsKette.Wert,
         'Muttersuche verwendet historisch das Vaterfeld als Abbruchbedingung');
     finally
@@ -5360,7 +5360,7 @@ begin
     verwandtschaftsKette := TVerwandtschaftsKette.Create;
     try
       DataModule2.LeseCousinen(IntToStr(Basis + 3) + '*' +
-        IntToStr(Basis + 3) + '*', '', 'M', verwandtschaftsKette);
+        IntToStr(Basis + 3) + '*', '', 'M', verwandtschaftsKette.FuegeHinzu);
       CheckEquals(IntToStr(Basis + 5) + '*', verwandtschaftsKette.Wert,
         'Wiederholte Elterngeschwister liefern Cousins nur einmal');
     finally
@@ -5375,7 +5375,7 @@ begin
       verwandtschaftsKette := TVerwandtschaftsKette.Create;
       try
         DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
-          Basis + 4, False, verwandtschaftsKette);
+          Basis + 4, False, verwandtschaftsKette.FuegeHinzu);
         Check(Pos(IntToStr(Basis + 5) + '*', verwandtschaftsKette.Wert) > 0);
         Check(Pos(IntToStr(Basis + 8) + '*', verwandtschaftsKette.Wert) > 0);
       finally
@@ -5384,7 +5384,7 @@ begin
       verwandtschaftsKette := TVerwandtschaftsKette.Create;
       try
         DataModule2.LeseNichtenNeffen(IntToStr(Basis + 3) + '*',
-          Basis + 4, True, verwandtschaftsKette);
+          Basis + 4, True, verwandtschaftsKette.FuegeHinzu);
         CheckEquals(IntToStr(Basis + 5) + '*', verwandtschaftsKette.Wert,
           'Neffensuche filtert weibliche Kinder');
       finally

@@ -2385,14 +2385,15 @@ begin
   Kette := TVerwandtschaftsKette.Create;
   try
     DataModule2.LeseVerwandteFuerNichtenNeffen(Bezug.Nummer, Bezug.VaterNummer,
-      Bezug.MutterNummer, AMaennlich, Kette);
+      Bezug.MutterNummer, AMaennlich, Kette.FuegeHinzu);
     Verwandte := Kette.Wert;
   finally
     Kette.Free;
   end;
   Kette := TVerwandtschaftsKette.Create;
   try
-    DataModule2.LeseNichtenNeffen(Verwandte, Bezug.Nummer, AMaennlich, Kette);
+    DataModule2.LeseNichtenNeffen(Verwandte, Bezug.Nummer, AMaennlich,
+      Kette.FuegeHinzu);
     Nichten := Kette.Wert;
   finally
     Kette.Free;
@@ -2405,7 +2406,7 @@ begin
   DataModule2.LeseVerwandteAusKette(Nichten, Bezug.Nummer, Filter, ZeigeVerwandte);
   Kette := TVerwandtschaftsKette.Create;
   try
-    DataModule2.LeseCousinen(Maenner, Frauen, Geschlecht, Kette);
+    DataModule2.LeseCousinen(Maenner, Frauen, Geschlecht, Kette.FuegeHinzu);
     Cousinen := Kette.Wert;
   finally
     Kette.Free;

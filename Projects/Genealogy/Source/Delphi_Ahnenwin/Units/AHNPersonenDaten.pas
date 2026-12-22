@@ -24,6 +24,8 @@ type
   TPersonennameUmwandeln = function(const AText: string): string;
   TPersonenSuchtrefferEmpfaenger =
     procedure(const ATreffer: TPersonenSuchtreffer) of object;
+  TVerwandtschaftsKetteEmpfaenger = procedure(ANummer: Integer;
+    ADuplikatePruefen: Boolean) of object;
   TElterngeschwisterEmpfaenger = procedure(ANummer, AAusgeschlossen: Integer;
     const AGeschlecht: string; ADuplikatePruefen: Boolean) of object;
 

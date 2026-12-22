@@ -1156,11 +1156,11 @@ type
     procedure LeseVerwandteAusKette(const AKette: string; AStartnummer: Integer;
       AFilter: TVerwandtenFilter; AEmpfaenger: TVerwandtenEmpfaenger);
     procedure LeseCousinen(const AVaterKette, AMutterKette, AGeschlecht: string;
-      ASammlung: TVerwandtschaftsKette);
+      AEmpfaenger: TVerwandtschaftsKetteEmpfaenger);
     procedure LeseNichtenNeffen(const AVerwandte: string; AStartnummer: Integer;
-      ANurMaennlich: Boolean; ASammlung: TVerwandtschaftsKette);
+      ANurMaennlich: Boolean; AEmpfaenger: TVerwandtschaftsKetteEmpfaenger);
     procedure LeseVerwandteFuerNichtenNeffen(AStartnummer, AVater, AMutter: Integer;
-      AMaennlicheListe: Boolean; ASammlung: TVerwandtschaftsKette);
+      AMaennlicheListe: Boolean; AEmpfaenger: TVerwandtschaftsKetteEmpfaenger);
     procedure OrdneEhenUndKinder(AFortschritt: TListenFortschritt);
     procedure VergibFehlendePersonennummer(var AHoechsteNummer: Integer);
     procedure SpeicherePersonenort(AFeld: TField; const AOrt: string;
@@ -2672,7 +2672,8 @@ begin
 end;
 
 procedure TDataModule2.LeseVerwandteFuerNichtenNeffen(AStartnummer, AVater,
-  AMutter: Integer; AMaennlicheListe: Boolean; ASammlung: TVerwandtschaftsKette);
+  AMutter: Integer; AMaennlicheListe: Boolean;
+  AEmpfaenger: TVerwandtschaftsKetteEmpfaenger);
 var
   Partner, Elternteil: Integer;
 begin
@@ -2684,7 +2685,7 @@ begin
     while tblPersonen6Vater.AsInteger = AVater do
     begin
       if tblPersonen6Nummer.AsInteger <> AStartnummer then
-        ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, False);
+        AEmpfaenger(tblPersonen6Nummer.AsInteger, False);
       tblPersonen6.Next;
       if tblPersonen6.Eof then Break;
     end;
@@ -2702,7 +2703,7 @@ begin
         while tblPersonen6Vater.AsInteger = tblEhen2Epnum.AsInteger do
         begin
           if tblPersonen6Nummer.AsInteger <> AStartnummer then
-            ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, False);
+            AEmpfaenger(tblPersonen6Nummer.AsInteger, False);
           tblPersonen6.Next;
           if tblPersonen6.Eof then Break;
         end;
@@ -2732,7 +2733,7 @@ begin
             if (not AMaennlicheListe or
                 (tblPersonen6Mutter.AsInteger <> AStartnummer)) and
                (tblPersonen6Nummer.AsInteger <> Partner) then
-              ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+              AEmpfaenger(tblPersonen6Nummer.AsInteger, True);
             tblPersonen6.Next;
             if tblPersonen6.Eof then Break;
           end;
@@ -2751,7 +2752,7 @@ begin
           begin
             if not AMaennlicheListe or
                (tblPersonen6Vater.AsInteger <> AStartnummer) then
-              ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+              AEmpfaenger(tblPersonen6Nummer.AsInteger, True);
             tblPersonen6.Next;
             if tblPersonen6.Eof then Break;
           end;
@@ -2764,7 +2765,7 @@ end;
 
 procedure TDataModule2.LeseNichtenNeffen(const AVerwandte: string;
   AStartnummer: Integer; ANurMaennlich: Boolean;
-  ASammlung: TVerwandtschaftsKette);
+  AEmpfaenger: TVerwandtschaftsKetteEmpfaenger);
 var
   I, Anzahl, Nummer: Integer;
   Geschlecht: string;
@@ -2787,7 +2788,7 @@ begin
       if (tblPersonen6Nummer.AsInteger <> AStartnummer) and
          (not ANurMaennlich or
           (UpperCase(tblPersonen6Geschlecht.AsString) = 'M')) then
-        ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+        AEmpfaenger(tblPersonen6Nummer.AsInteger, True);
       tblPersonen6.Next;
       if tblPersonen6.Eof then Break;
     end;
@@ -2795,7 +2796,7 @@ begin
 end;
 
 procedure TDataModule2.LeseCousinen(const AVaterKette, AMutterKette,
-  AGeschlecht: string; ASammlung: TVerwandtschaftsKette);
+  AGeschlecht: string; AEmpfaenger: TVerwandtschaftsKetteEmpfaenger);
   procedure Scanne(const AKette: string; AVater: Boolean);
   var
     I, Anzahl, Nummer: Integer;
@@ -2812,7 +2813,7 @@ procedure TDataModule2.LeseCousinen(const AVaterKette, AMutterKette,
         (not AVater and (tblPersonen6Mutter.AsInteger = Nummer)) do
       begin
         if UpperCase(tblPersonen6Geschlecht.AsString) = AGeschlecht then
-          ASammlung.FuegeHinzu(tblPersonen6Nummer.AsInteger, True);
+          AEmpfaenger(tblPersonen6Nummer.AsInteger, True);
         tblPersonen6.Next;
         if tblPersonen6.Eof then Break;
       end;

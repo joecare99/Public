@@ -165,6 +165,8 @@ Personenzahlregeln. Das Datenmodul behaelt den BDE-Scan und das Schreiben der
 Laufzeilen; der Hauptfenster-Host besitzt die Modellinstanz.
 Der Spitzvorfahrenlauf uebergibt ebenfalls nur typisierte Zustands- und
 Regelcallbacks; das Datenmodul referenziert dabei kein konkretes Laufmodell.
+Die Verwandtschaftssuche liefert Ketteneintraege ebenfalls ueber einen
+Personendaten-Callback statt eine konkrete Sammlung zu erwarten.
 Die Fortschrittsrueckmeldung und Vorfahrenlaufregeln liegen in Basisvertraegen;
 das Datenmodul haengt aber noch fuer weitere Typen von `AHNWinModel` ab.
 Zahlreiche Index- und Formatliterale, weitere Abhaengigkeiten sowie direkte
