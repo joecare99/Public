@@ -1,0 +1,15 @@
+unit AHNGrafikPersonenQuelle;
+
+interface
+
+type
+  TGrafikPersonenQuelle = class
+  public
+    procedure Positioniere(ANummer: Integer); virtual; abstract;
+    function Name: AnsiString; virtual; abstract;
+    function Vornamen: AnsiString; virtual; abstract;
+  end;
+
+implementation
+
+end.

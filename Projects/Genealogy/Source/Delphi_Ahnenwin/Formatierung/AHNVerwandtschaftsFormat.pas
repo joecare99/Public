@@ -8,10 +8,24 @@ procedure FormatiereGrafikDatum(AIn: AnsiString; var AErgebnis: AnsiString);
 function GrafikNameMitBekenntnis(const AName, ABekenntnis,
   AVorname: AnsiString): AnsiString;
 function GrafikSichtbarerName(const AText: AnsiString): AnsiString;
+function GrafikNachfahrenKennung(ANummer: Integer; const AID: AnsiString;
+  AMitNummer, AMitID: Boolean): AnsiString;
 
 implementation
 
 uses SysUtils, StrUtils;
+
+function GrafikNachfahrenKennung(ANummer: Integer; const AID: AnsiString;
+  AMitNummer, AMitID: Boolean): AnsiString;
+begin
+  Result := '';
+  if AMitNummer then Result := 'DS: ' + IntToStr(ANummer);
+  if AMitID and (Length(AID) > 0) then
+  begin
+    if Result <> '' then Result := Result + ' ';
+    Result := Result + 'ID: ' + AID;
+  end;
+end;
 
 function GrafikNameMitBekenntnis(const AName, ABekenntnis,
   AVorname: AnsiString): AnsiString;

@@ -8,9 +8,18 @@ uses
   AHNFamilienVerknuepfungVertrag, AHNVorfahrenVertrag,
   AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat,
   AHNVerwandtschaftsTextModell, AHNGrafikTextumbruch, AHNVerwandtschaftsLinien,
-  AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster;
+  AHNVerwandtschaftsPruefung, AHNVerwandtschaftsRaster,
+  AHNGrafikPersonenQuelle, AHNNachfahrenZeichnen;
 
 type
+  TTestGrafikPersonenQuelle = class(TGrafikPersonenQuelle)
+  public
+    Positionen: TStringList;
+    procedure Positioniere(ANummer: Integer); override;
+    function Name: AnsiString; override;
+    function Vornamen: AnsiString; override;
+  end;
+
   TTestVerwandtschaftsQuelle = class(TVerwandtschaftsQuelle)
   public
     procedure Oeffne; override;
@@ -87,6 +96,7 @@ type
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
     procedure TestNachfahrenPersonFoto;
+    procedure TestNachfahrenGrafikEngine;
     procedure TestVerwandtschaftsPruefung;
     procedure TestGrafikFormatierung;
   end;
@@ -102,6 +112,94 @@ type
 implementation
 
 uses Windows, Graphics, Types, JPEG, AHNVerwandtschaftsPersonZeichner;
+
+procedure TTestGrafikPersonenQuelle.Positioniere(ANummer: Integer);
+begin
+  Positionen.Add(IntToStr(ANummer));
+end;
+
+function TTestGrafikPersonenQuelle.Name: AnsiString;
+begin
+  Result := 'Muster';
+end;
+
+function TTestGrafikPersonenQuelle.Vornamen: AnsiString;
+begin
+  Result := 'Anna';
+end;
+
+procedure TForm13ViewModelTests.TestNachfahrenGrafikEngine;
+var
+  Original, Ziel: ^TChartRows;
+  Quelle: TTestGrafikPersonenQuelle;
+  Bild: TBitmap;
+  Optionen: TNachfahrenZeichenOptionen;
+  RasterMax, MaxX, MaxY: Integer;
+begin
+  New(Original);
+  New(Ziel);
+  FillChar(Original^, SizeOf(Original^), 0);
+  FillChar(Ziel^, SizeOf(Ziel^), 0);
+  Quelle := TTestGrafikPersonenQuelle.Create;
+  Quelle.Positionen := TStringList.Create;
+  Bild := TBitmap.Create;
+  try
+    Bild.Width := 300;
+    Bild.Height := 200;
+    Bild.Canvas.Brush.Color := clWhite;
+    Bild.Canvas.FillRect(Rect(0, 0, Bild.Width, Bild.Height));
+    FillChar(Optionen, SizeOf(Optionen), 0);
+    Optionen.RasterMasse.BoxBreite := 80;
+    Optionen.RasterMasse.Textzeilen := 2;
+    Optionen.RasterMasse.Zeilenhoehe := 10;
+    Optionen.RasterMasse.AbstandX := 20;
+    Optionen.RasterMasse.AbstandY := 20;
+    Optionen.RasterMasse.RandX := 10;
+    Optionen.RasterMasse.RandY := 10;
+    Optionen.GrafikSkala := 1;
+    Optionen.Skala := 1;
+    Optionen.Anzahl := 3;
+    Optionen.MitID := True;
+    Optionen.MitNummer := True;
+    Original^[1][0] := 1;
+    Original^[1][1] := 1;
+    Original^[1][2] := 1;
+    Original^[1][3] := 10;
+    Original^[1][5] := 1;
+    Original^[2][0] := 2;
+    Original^[2][1] := 2;
+    Original^[2][2] := 1;
+    Original^[2][3] := 20;
+    Original^[2][5] := 2;
+    PShortString(PAnsiChar(Original) + 408 + 193)^ := 'M';
+    PAnsiString(PAnsiChar(Original) + 408 + 72)^ := 'Muster';
+    RasterMax := 0;
+    ZeichneNachfahrenGrafik(Bild.Canvas, Original^, Ziel^, Quelle,
+      Optionen, RasterMax, MaxX, MaxY);
+    CheckEquals(2, RasterMax);
+    CheckEquals(1, MaxX);
+    CheckEquals(1, MaxY);
+    CheckEquals('10,20,10,10,20', StringReplace(
+      Trim(Quelle.Positionen.Text), #13#10, ',', [rfReplaceAll]));
+    CheckEquals('Muster', string(PAnsiString(PAnsiChar(Ziel) + 408 + 72)^));
+    Optionen.Vertikal := True;
+    Quelle.Positionen.Clear;
+    ZeichneNachfahrenGrafik(Bild.Canvas, Original^, Ziel^, Quelle,
+      Optionen, RasterMax, MaxX, MaxY);
+    CheckEquals(2, MaxY);
+    CheckEquals('DS: 10 ID: A', string(GrafikNachfahrenKennung(10, 'A', True, True)));
+    CheckEquals('ID: A', string(GrafikNachfahrenKennung(10, 'A', False, True)));
+    CheckEquals('DS: 10', string(GrafikNachfahrenKennung(10, '', True, True)));
+  finally
+    PAnsiString(PAnsiChar(Original) + 408 + 72)^ := '';
+    PAnsiString(PAnsiChar(Ziel) + 408 + 72)^ := '';
+    Bild.Free;
+    Quelle.Positionen.Free;
+    Quelle.Free;
+    Dispose(Ziel);
+    Dispose(Original);
+  end;
+end;
 
 procedure TForm13ViewModelTests.TestNachfahrenElternzeilen;
 var

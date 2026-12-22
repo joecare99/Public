@@ -16,6 +16,9 @@ procedure BereiteNachfahrenZeileVor(const AOriginal: TChartRows;
 procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
   var AZiel: TChartRows; AZeile, AXStart: Integer;
   const AMasse: TGrafikRasterMasse);
+procedure AktualisiereNachfahrenGrenzen(const ARaster: TChartRows;
+  AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
+  var AMaxX, AMaxY: Integer);
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
   const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
@@ -37,6 +40,24 @@ end;
 function RasterKurztext(var ARaster: TChartRows; AZeile, AOffset: Integer): PShortString;
 begin
   Result := PShortString(PAnsiChar(@ARaster) + 408 * AZeile + AOffset);
+end;
+
+procedure AktualisiereNachfahrenGrenzen(const ARaster: TChartRows;
+  AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
+  var AMaxX, AMaxY: Integer);
+var
+  X, Y: Integer;
+begin
+  if AVertikal then
+    Y := ARaster[AZeile][5]
+  else
+    Y := (ARaster[AZeile][1] - AMasse.RandY + AMasse.ScrollY) div
+      (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.AbstandY +
+      AMasse.Zeilenhoehe + AMasse.Einzug);
+  X := (ARaster[AZeile][0] - AMasse.RandX + AMasse.ScrollX) div
+    (AMasse.AbstandX + AMasse.BoxBreite);
+  if Y > AMaxY then AMaxY := Y;
+  if X > AMaxX then AMaxX := X;
 end;
 
 procedure LoeseNachfahrenElternzeilenAuf(var ARaster: TChartRows; AAnzahl: Integer);

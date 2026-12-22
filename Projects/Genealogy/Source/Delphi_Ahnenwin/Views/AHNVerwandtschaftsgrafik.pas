@@ -80,6 +80,7 @@ type
   private
     FGrafikBereit: Boolean;
     procedure ZeigeGrafikvorschau;
+    procedure ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
   end;
 
 var
@@ -88,7 +89,7 @@ var
 implementation
 
 uses
-  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
+  AHNGrafikoptionen, AHNDatenmodul, AHNGlobals, AHNHelpers, AHNViewModel, AHNVerwandtschaftsgrafikVM, AHNVerwandtschaftsLayout, AHNVerwandtschaftsFormat, AHNVerwandtschaftsTextDienst, AHNGrafikTextumbruchDienst, AHNVerwandtschaftsLinienDienst, AHNVerwandtschaftsPruefDienst, AHNGrafikTextZeichner, AHNVerwandtschaftsRaster, AHNVerwandtschaftsPersonZeichner, AHNVerwandtschaftsKinderDienst, AHNNachfahrenZeichnen, AHNGrafikPersonenDaten, Math, Printers, jpeg, Types, AHNHauptfenster, AHNDruckvorschau;
 {$R ..\Forms\Verwandtschaftsgrafik.DFM}
 
 
@@ -217,191 +218,62 @@ begin
   Screen.Cursor := crDefault;                                       //0056D5F2
 end;
 
-procedure TForm13.nz1(ACanvas: TCanvas); //0056D6B4
-{ Draws the "Nachfahren" chart variant 1 from the grid-B working copy.
-  Listing: esi = $197665C = gChartRasterB[1]; every  [esi + 408*zeile + X]
-  translates to  gChartRasterB[zeile][(408 + X) div 4]  (same map as vz1:
-  -198->d0, -194->d1, -190->d2, -18C->d3, -184->d5, -17C/-178->d7/d8,
-  -174->d9, -170/-16C->d10/d11, -168->d12, -150->ptrs@72, -100->@152,
-  -0D7->@193, -56->@322); every  [edi*8 + 11AE1CC + n]  with
-  edi = 51*zeile -> gChartRasterA[zeile][k]. EBP aliases: [ebp-8] = ACanvas. }
-var
-  zeile: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
-  nameText, vornameText, textHilf, schonVerarbeitet: AnsiString;         // [ebp-154..]/[ebp-1C]
-  RasterMasse: TGrafikRasterMasse;
-  PersonMasse: TGrafikPersonMasse;
+procedure TForm13.nz1(ACanvas: TCanvas);
 begin
-  { 0056D6B4: copies grid A rows into grid B, rescales the coordinates
-    and paints title, child connectors, boxes, names and photos. }
-  Screen.Cursor := crHourGlass;                                     //0056D6E0-EB
-  pntGrafik.Canvas.Brush.Color := $FFFFFF;                          //0056D6F0-07
-  pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height)); //0056D70C-32
-  gIntWert1319 := 0;                                               //0056D737-3E
-  gIntWert1320 := 0;                                               //0056D73E-40
-  if pntGrafik.Canvas = ACanvas then begin                          //0056D745-57
-    gIntWert1319 := scrVertikal.Position;                           //0056D759-68
-    gIntWert1320 := scrHorizontal.Position;                           //0056D76D-7C
-  end;
-  RasterMasse.BoxBreite := gIntWert1311;
-  RasterMasse.Textzeilen := gIntWert1322;
-  RasterMasse.Zeilenhoehe := gIntWert135;
-  RasterMasse.AbstandX := gChartXAbstand;
-  RasterMasse.AbstandY := gChartYAbstand;
-  RasterMasse.Einzug := gIntWert1316;
-  RasterMasse.RandX := gIntWert1314;
-  RasterMasse.RandY := gIntWert1313;
-  RasterMasse.ScrollX := gIntWert1319;
-  RasterMasse.ScrollY := gIntWert1320;
-  { Copy grid A -> grid B (rescaled). }
-  zeile := 1;                                                         //0056D781
-  while gChartRasterA[zeile][2] > 0 do begin                          //0056D786-953 loop
-    DataModule2.tblPersonen7.FindKey([gChartRasterA[zeile][3]]);           //0056D78B-B0
-    BereiteNachfahrenZeileVor(gChartRasterA, gChartRasterB, zeile,
-      RasterMasse, gIntWert137);
-    Inc(zeile);                                                       //0056D94F
-  end;
-  { Title "Nachfahren von <Name> <Vorname>" from the zeile-1 person. }
-  DataModule2.tblPersonen7.FindKey([gChartRasterB[1][3]]);               //0056D961-82
-  textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056D987-9F
-  GrafikGrossbuchstaben(textHilf, nameText);                                        //0056D9A5-AB
-  vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056D9BB-D3
-  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
-  ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056D9F0-2C
-    Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
-  gIntWert138 := 0;                                               //0056DA31-33
-  gIntWert136 := 0;                                               //0056DA38-3A
-  ZeichneNachfahrenVerbindungen(ACanvas, gChartRasterB, gIntWert1315,
-    gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316,
-    gChartXAbstand, gChartYAbstand, gNumWert132, False);
-  { Extrema, boxes, person text, 20 names, photo. }
-  zeile := 1;                                                         //0056DF12
-  while gChartRasterB[zeile][2] > 0 do begin                          //0056DF17-E9AB loop
-    if (gChartRasterB[zeile][1] - gIntWert1313 + gIntWert1320) div (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) > gIntWert138 then //0056DF1C-8E (idiv)
-      gIntWert138 := (gChartRasterB[zeile][1] - gIntWert1313 + gIntWert1320) div (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316); //0056DF55-8D (identical recompute)
-    if (gChartRasterB[zeile][0] - gIntWert1314 + gIntWert1319) div (gChartXAbstand + gIntWert1311) > gIntWert136 then //0056DF8E-B2 (idiv)
-      gIntWert136 := (gChartRasterB[zeile][0] - gIntWert1314 + gIntWert1319) div (gChartXAbstand + gIntWert1311); //0056DFBA-E1 (identical recompute)
-    if gChartRasterB[zeile][3] > 0 then begin                         //0056DFE6-EE
-      schonVerarbeitet := '';                                               //0056DFF4-FC (@LStrClr)
-      if gIntWert122 = 1 then                                     //0056DFFC-E
-        schonVerarbeitet := 'DS: ' + IntToStr(gChartRasterB[zeile][3]);       //0056E005-28 ('DS: ')
-      if gIntWert123 = 1 then                                     //0056E02D-34
-        if Length(ChartBShort(zeile, 152)^) > 0 then begin            //0056E036-3E (len byte cmp)
-          if schonVerarbeitet = '' then begin                               //0056E040-7B
-            textHilf := 'ID: ' + ChartBShort(zeile, 152)^;                //0056E046-67 (PStrCpy/PStrNCat cl=2C)
-            schonVerarbeitet := textHilf;                                       //0056E06D-76 (@LStrFromString)
-          end
-          else
-            schonVerarbeitet := schonVerarbeitet + ' ID: ' + ChartBShort(zeile, 152)^; //0056E07D-AD (@LStrCatN)
-        end;
-      ACanvas.Font.Size := Round(gGrafikSkala * 9) - 1;            //0056E1F7-11
-      ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + 2, //0056E216-F
-        Round((gChartRasterB[zeile][1] - gIntWert135) * gNumWert132) + 1,
-        schonVerarbeitet);
-      ACanvas.Font.Size := Round(gGrafikSkala * 9);                //0056E264-F0
-      DataModule2.tblPersonen7.FindKey([gChartRasterB[zeile][3]]);         //0056E290-A2
-      PersonMasse.BoxBreite := gIntWert1311;
-      PersonMasse.Textzeilen := gIntWert1322;
-      PersonMasse.Zeilenhoehe := gIntWert135;
-      PersonMasse.Einzug := gIntWert1316;
-      PersonMasse.Skala := gNumWert132;
-      PersonMasse.MitBild := gSuchZaehler = 1;
-      ZeichneNachfahrenPerson(ACanvas, gChartRasterB, zeile, PersonMasse);
-    end;
-    Inc(zeile);                                                       //0056E99F
-  end;
-  scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314; //0056E9B1-C5
-  scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //0056E9DA-06
-  Screen.Cursor := crDefault;                                       //0056EA14-1D
+  ZeichneNachfahren(ACanvas, False);
 end;
 
-procedure TForm13.nz2(ACanvas: TCanvas); //0056EB10
-{ The relationship paths are shared with nz1 and transposed for this view. }
-var
-  zeile: Integer;      // [ebp-14]=[ebp-10]=[ebp-0C]
-  nameText, vornameText, textHilf, schonVerarbeitet: AnsiString;         // [ebp-154..]/[ebp-1C]
-  RasterMasse: TGrafikRasterMasse;
-  PersonMasse: TGrafikPersonMasse;
+procedure TForm13.nz2(ACanvas: TCanvas);
 begin
-  Screen.Cursor := crHourGlass;                                     //0056EB3C-47
-  pntGrafik.Canvas.Brush.Color := $FFFFFF;                          //0056EB4C-63
-  pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height)); //0056EB68-8E
-  gIntWert1319 := 0;                                               //0056EB93-95
-  gIntWert1320 := 0;                                               //0056EB9A-9C
-  if pntGrafik.Canvas = ACanvas then begin                          //0056EBA1-B3
-    gIntWert1319 := scrVertikal.Position;                           //0056EBB5-C4
-    gIntWert1320 := scrHorizontal.Position;                           //0056EBC9-D8
-  end;
-  RasterMasse.BoxBreite := gIntWert1311;
-  RasterMasse.Textzeilen := gIntWert1322;
-  RasterMasse.Zeilenhoehe := gIntWert135;
-  RasterMasse.AbstandX := gChartXAbstand;
-  RasterMasse.AbstandY := gChartYAbstand;
-  RasterMasse.Einzug := gIntWert1316;
-  RasterMasse.RandX := gIntWert1314;
-  RasterMasse.RandY := gIntWert1313;
-  RasterMasse.ScrollX := gIntWert1319;
-  RasterMasse.ScrollY := gIntWert1320;
-  { Copy grid A -> grid B (rescaled, identical to nz1). }
-  zeile := 1;                                                         //0056EBDD
-  while gChartRasterA[zeile][2] > 0 do begin                          //0056EBE2-DB7 loop
-    DataModule2.tblPersonen7.FindKey([gChartRasterA[zeile][3]]);           //0056EBE7-C07
-    BereiteNachfahrenZeileVor(gChartRasterA, gChartRasterB, zeile,
-      RasterMasse, gIntWert137);
-    Inc(zeile);                                                       //0056EDAB
-  end;
-  { Title "Nachfahren von <Name> <Vorname>" from the zeile-1 person. }
-  DataModule2.tblPersonen7.FindKey([gChartRasterB[1][3]]);               //0056EDBD-D9
-  textHilf := DataModule2.tblPersonen7Name.AsString;                         //0056EDE3-FB
-  GrafikGrossbuchstaben(textHilf, nameText);                                        //0056EE01-07
-  vornameText := DataModule2.tblPersonen7Vornamen.AsString;                     //0056EE17-2F
-  schonVerarbeitet := 'Nachfahren von ' + nameText + ' ' + vornameText;
-  ACanvas.TextOut(Round(gNumWert132 * 30) - gIntWert1319,        //0056EE45-83
-    Round(gNumWert132 * 5) - gIntWert1320, schonVerarbeitet);
-  gIntWert138 := 0;                                               //0056EE8D-8F
-  gIntWert136 := 0;                                               //0056EE94-96
-  ZeichneNachfahrenVerbindungen(ACanvas, gChartRasterB, gIntWert1315,
-    gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135 + gIntWert1316,
-    gChartXAbstand, gChartYAbstand, gNumWert132, True);
-  { Extrema, boxes, person text, 20 names, photo. }
-  zeile := 1;                                                         //0056F0E3
-  ACanvas.Pen.Color := 0;                                           //0056F0E8-F0
-  while gChartRasterB[zeile][2] > 0 do begin                          //0056F0F5-128 loop
-    if gChartRasterB[zeile][5] > gIntWert138 then                   //0056F6F8-05
-      gIntWert138 := gChartRasterB[zeile][5];                       //0056F707-16 (plain d5 max!)
-    if (gChartRasterB[zeile][0] - gIntWert1314 + gIntWert1319) div (gChartXAbstand + gIntWert1311) > gIntWert136 then //0056F716-3A (idiv)
-      gIntWert136 := (gChartRasterB[zeile][0] - gIntWert1314 + gIntWert1319) div (gChartXAbstand + gIntWert1311); //0056F742-78 (identical recompute)
-    if gChartRasterB[zeile][3] > 0 then begin                         //0056F76E-76
-      schonVerarbeitet := '';                                               //0056F77C-7F (@LStrClr)
-      if gIntWert122 = 1 then                                     //0056F784-8B
-        schonVerarbeitet := 'DS: ' + IntToStr(gChartRasterB[zeile][3]);       //0056F78D-B0 ('DS: ')
-      if gIntWert123 = 1 then                                     //0056F7B5-BC
-        if Length(ChartBShort(zeile, 152)^) > 0 then begin            //0056F7BE-C6 (len byte cmp)
-          if schonVerarbeitet = '' then begin                               //0056F7C8-C
-            textHilf := 'ID: ' + ChartBShort(zeile, 152)^;                //0056F7CE-F5 (PStrCpy/PStrNCat cl=2C)
-            schonVerarbeitet := textHilf;                                       //0056F7F5-:0 (LStrFromString)
-          end
-          else
-            schonVerarbeitet := schonVerarbeitet + ' ID: ' + ChartBShort(zeile, 152)^; //0056F805-30 (@LStrCatN)
-        end;
-      ACanvas.Font.Size := Round(gGrafikSkala * 9) - 1;            //0056F97F-9F
-      ACanvas.TextOut(Round(gChartRasterB[zeile][0] * gNumWert132) + 2, //0056F99E-E7
-        Round((gChartRasterB[zeile][1] - gIntWert135) * gNumWert132) + 1,
-        schonVerarbeitet);
-      ACanvas.Font.Size := Round(gGrafikSkala * 9);                //0056F9EC-05
-      DataModule2.tblPersonen7.FindKey([gChartRasterB[zeile][3]]);         //0056FA0A-2A
-      PersonMasse.BoxBreite := gIntWert1311;
-      PersonMasse.Textzeilen := gIntWert1322;
-      PersonMasse.Zeilenhoehe := gIntWert135;
-      PersonMasse.Einzug := gIntWert1316;
-      PersonMasse.Skala := gNumWert132;
-      PersonMasse.MitBild := gSuchZaehler = 1;
-      ZeichneNachfahrenPerson(ACanvas, gChartRasterB, zeile, PersonMasse);
+  ZeichneNachfahren(ACanvas, True);
+end;
+
+procedure TForm13.ZeichneNachfahren(ACanvas: TCanvas; AVertikal: Boolean);
+var
+  Optionen: TNachfahrenZeichenOptionen;
+  Quelle: TBDEGrafikPersonenQuelle;
+begin
+  Screen.Cursor := crHourGlass;
+  try
+    pntGrafik.Canvas.Brush.Color := clWhite;
+    pntGrafik.Canvas.FillRect(Rect(0, 0, pntGrafik.Width, pntGrafik.Height));
+    gIntWert1319 := 0;
+    gIntWert1320 := 0;
+    if pntGrafik.Canvas = ACanvas then
+    begin
+      gIntWert1319 := scrVertikal.Position;
+      gIntWert1320 := scrHorizontal.Position;
     end;
-    Inc(zeile);                                                       //00570127
+    Optionen.RasterMasse.BoxBreite := gIntWert1311;
+    Optionen.RasterMasse.Textzeilen := gIntWert1322;
+    Optionen.RasterMasse.Zeilenhoehe := gIntWert135;
+    Optionen.RasterMasse.AbstandX := gChartXAbstand;
+    Optionen.RasterMasse.AbstandY := gChartYAbstand;
+    Optionen.RasterMasse.Einzug := gIntWert1316;
+    Optionen.RasterMasse.RandX := gIntWert1314;
+    Optionen.RasterMasse.RandY := gIntWert1313;
+    Optionen.RasterMasse.ScrollX := gIntWert1319;
+    Optionen.RasterMasse.ScrollY := gIntWert1320;
+    Optionen.GrafikSkala := gGrafikSkala;
+    Optionen.Skala := gNumWert132;
+    Optionen.Anzahl := gIntWert1315;
+    Optionen.MitNummer := gIntWert122 = 1;
+    Optionen.MitID := gIntWert123 = 1;
+    Optionen.MitBild := gSuchZaehler = 1;
+    Optionen.Vertikal := AVertikal;
+    Quelle := TBDEGrafikPersonenQuelle.Create(DataModule2);
+    try
+      ZeichneNachfahrenGrafik(ACanvas, gChartRasterA, gChartRasterB, Quelle,
+        Optionen, gIntWert137, gIntWert136, gIntWert138);
+    finally
+      Quelle.Free;
+    end;
+    scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314;
+    scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand +
+      gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313;
+  finally
+    Screen.Cursor := crDefault;
   end;
-  scrVertikal.Max := (gIntWert136 + 1) * (gIntWert1311 + gChartXAbstand) + gIntWert1314; //00570139-4E
-  scrHorizontal.Max := (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) * gIntWert138 + gIntWert1313; //00570162-8E
-  Screen.Cursor := crDefault;                                       //0057019C-A5
 end;
 
 procedure TForm13.scrVertikalChange(Sender: TObject);
