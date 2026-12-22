@@ -19,6 +19,11 @@ procedure BereiteVorfahrenZeileVor(const AOriginal: TChartRows;
 procedure AktualisiereNachfahrenGrenzen(const ARaster: TChartRows;
   AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
   var AMaxX, AMaxY: Integer);
+procedure VerschiebeVorfahrenRaster(var ARaster: TChartRows;
+  const AMasse: TGrafikRasterMasse);
+procedure AktualisiereVorfahrenGrenzen(const ARaster: TChartRows;
+  AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
+  var AMaxX, AMaxY: Integer);
 procedure OrdneHistorischeNachfahrenVertikal(var ARaster: TChartRows;
   var AQuellX, AQuellY: array of Integer; AGenerationen, AAnzahl: Integer;
   const AVerarbeiteteListe: AnsiString; out AMaxX, AMaxY: Integer);
@@ -40,6 +45,55 @@ end;
 function RasterKurztext(var ARaster: TChartRows; AZeile, AOffset: Integer): PShortString;
 begin
   Result := PShortString(PAnsiChar(@ARaster) + 408 * AZeile + AOffset);
+end;
+
+procedure VerschiebeVorfahrenRaster(var ARaster: TChartRows;
+  const AMasse: TGrafikRasterMasse);
+var
+  Zeile, Minimum: Integer;
+begin
+  Minimum := 100000;
+  Zeile := 1;
+  while ARaster[Zeile][2] > 0 do
+  begin
+    if (ARaster[Zeile][3] > 0) and (Minimum > ARaster[Zeile][0]) then
+      Minimum := ARaster[Zeile][0];
+    Inc(Zeile);
+  end;
+  if Minimum > AMasse.RandX then
+  begin
+    Zeile := 1;
+    while ARaster[Zeile][2] > 0 do
+    begin
+      if ARaster[Zeile][3] > 0 then
+        ARaster[Zeile][0] := ARaster[Zeile][0] - AMasse.ScrollX -
+          Minimum + AMasse.RandX;
+      Inc(Zeile);
+    end;
+  end;
+end;
+
+procedure AktualisiereVorfahrenGrenzen(const ARaster: TChartRows;
+  AZeile: Integer; const AMasse: TGrafikRasterMasse; AVertikal: Boolean;
+  var AMaxX, AMaxY: Integer);
+var
+  X, Y: Integer;
+begin
+  if AVertikal then
+  begin
+    X := (ARaster[AZeile][0] - AMasse.RandX + AMasse.ScrollX) div
+      (AMasse.BoxBreite + AMasse.AbstandY);
+    Y := ARaster[AZeile][5];
+  end
+  else
+  begin
+    X := ARaster[AZeile][5];
+    Y := (ARaster[AZeile][1] - AMasse.RandY + AMasse.ScrollY) div
+      (AMasse.Textzeilen * AMasse.Zeilenhoehe + AMasse.AbstandY +
+      AMasse.Zeilenhoehe + AMasse.Einzug);
+  end;
+  if X > AMaxX then AMaxX := X;
+  if Y > AMaxY then AMaxY := Y;
 end;
 
 procedure AktualisiereNachfahrenGrenzen(const ARaster: TChartRows;

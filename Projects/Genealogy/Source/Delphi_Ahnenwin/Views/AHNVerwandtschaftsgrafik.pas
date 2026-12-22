@@ -1732,10 +1732,8 @@ begin
   { Extrema, person text, photo, 20 names, M/W boxes (like vz2 loop 3). }
   row := 1;                                                         //0057199C
   while gChartRasterB[row][2] > 0 do begin                          //005719A1-74 (jmp 005719A1 -> 00572274)
-    if (gChartRasterB[row][1] - gIntWert1313 + gIntWert1320) div (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316) > gIntWert138 then //005719A6-DD (idiv)
-      gIntWert138 := (gChartRasterB[row][1] - gIntWert1313 + gIntWert1320) div (gIntWert1322 * gIntWert135 + gChartYAbstand + gIntWert135 + gIntWert1316); //005719E5-1D (identical recompute)
-    if gChartRasterB[row][5] > gIntWert136 then                   //00571A24-31
-      gIntWert136 := gChartRasterB[row][5];                       //00571A33-3D
+    AktualisiereVorfahrenGrenzen(gChartRasterB, row, RasterMasse, False,
+      gIntWert136, gIntWert138);
     DataModule2.tblPersonen7.FindKey([gChartRasterB[row][3]]);           //00571A42-62
     if gChartRasterB[row][3] > 0 then begin                         //00571A67-6F
       wasSchon := '';                                               //00571A75-78 (@LStrClr)
@@ -1794,7 +1792,7 @@ procedure TForm13.vz2(AValue: TCanvas); //00569504
 var
   RasterMasse: TGrafikRasterMasse;
   PersonMasse: TGrafikPersonMasse;
-  row, textX: Integer;
+  row: Integer;
   eingabeText, nameText, vornameText: AnsiString;
   sTitle: AnsiString;                  // [ebp-54]
   wasSchon: AnsiString;                // [ebp-20]
@@ -1841,22 +1839,7 @@ begin
       RasterMasse);
     Inc(row);                                                       //00569825
   end;
-  { Minimum of B[row][0] over active rows. }
-  textX := 100000; // $186A0                                        //00569838
-  row := 1;                                                         //0056983D
-  while gChartRasterB[row][2] > 0 do begin                          //00569842-6D jmp 00569862
-    if (gChartRasterB[row][3] > 0) and (textX > gChartRasterB[row][0]) then //00569844-5A
-      textX := gChartRasterB[row][0];                               //00569857-5A
-    Inc(row);                                                       //00569861
-  end;
-  { Shift all x coordinates so the leftmost box sits at gIntWert1314. }
-  row := 1;                                                         //0056986F
-  if textX > gIntWert1314 then                                     //00569874-7A
-    while gChartRasterB[row][2] > 0 do begin                        //0056987C-A7 jmp 005698A7
-      if gChartRasterB[row][3] > 0 then                             //0056987E-86
-        gChartRasterB[row][0] := gChartRasterB[row][0] - gIntWert1319 - textX + gIntWert1314; //00569888-9F
-      Inc(row);                                                     //005698A6
-    end;
+  VerschiebeVorfahrenRaster(gChartRasterB, RasterMasse);
   ZeichneVorfahrenVerbindungen(AValue, gChartRasterB, gIntWert139,
     gIntWert1311, gIntWert1322 * gIntWert135 + gIntWert135,
     gIntWert1316, gChartXAbstand, gChartYAbstand, gNumWert132,
@@ -1865,10 +1848,8 @@ begin
     M/W boxes. }
   row := 1;                                                         //00569F14
   while gChartRasterB[row][2] > 0 do begin                          //00569F19-7DE (jmp 00569F19 -> 0056A7DE)
-    if (gChartRasterB[row][0] - gIntWert1314 + gIntWert1319) div (gIntWert1311 + gChartYAbstand) > gIntWert136 then //00569F1E-48 (idiv)
-      gIntWert136 := (gChartRasterB[row][0] - gIntWert1314 + gIntWert1319) div (gChartYAbstand + gIntWert1311); //00569F4A-71 (identical recompute)
-    if gChartRasterB[row][5] > gIntWert138 then                   //00569F76-83
-      gIntWert138 := gChartRasterB[row][5];                       //00569F85-8F
+    AktualisiereVorfahrenGrenzen(gChartRasterB, row, RasterMasse, True,
+      gIntWert136, gIntWert138);
     DataModule2.tblPersonen7.FindKey([gChartRasterB[row][3]]);           //00569F94-B4
     if gChartRasterB[row][3] > 0 then begin                         //00569FB9-C1
       wasSchon := '';                                               //00569FC7-CA (@LStrClr)

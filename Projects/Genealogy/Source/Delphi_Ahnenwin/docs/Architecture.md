@@ -39,6 +39,8 @@ die historischen Vorschau- und Exportabweichungen bleiben erhalten.
 Die Kopie und Skalierung einzelner Nachfahren-Rasterzeilen erfolgt mit
 expliziten Massen in `Models\AHNVerwandtschaftsRaster.pas`; dort werden auch
 Vorfahren-Rasterzeilen fuer beide Ausrichtungen vorbereitet.
+Verschiebung und Grenzen der Vorfahren-Vorschau werden ebenfalls dort
+mit expliziten Massen berechnet; die historischen Achsenunterschiede bleiben.
 Auch die Zuordnung von Eltern- und Partnernummern zu Rasterzeilen liegt
 dort; historische Verarbeitungsmarker verhindern erneute Zuordnungen.
 Die separate Aufloesung von Elternzeilen beruecksichtigt eindeutige Paare

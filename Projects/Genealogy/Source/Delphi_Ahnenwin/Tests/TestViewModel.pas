@@ -92,6 +92,7 @@ type
     procedure TestNachfahrenLinien;
     procedure TestVorfahrenLinien;
     procedure TestNachfahrenRasterVorbereitung;
+    procedure TestVorfahrenRasterGrenzen;
     procedure TestNachfahrenReferenzen;
     procedure TestNachfahrenElternzeilen;
     procedure TestNachfahrenPersonZeichnen;
@@ -406,6 +407,55 @@ begin
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 316)^));
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 318)^));
     CheckEquals('*', string(PShortString(PAnsiChar(Raster) + 3 * 408 + 320)^));
+  finally
+    Dispose(Raster);
+  end;
+end;
+
+procedure TForm13ViewModelTests.TestVorfahrenRasterGrenzen;
+var
+  Raster: ^TChartRows;
+  Masse: TGrafikRasterMasse;
+  MaxX, MaxY: Integer;
+begin
+  New(Raster);
+  FillChar(Raster^, SizeOf(Raster^), 0);
+  FillChar(Masse, SizeOf(Masse), 0);
+  try
+    Masse.BoxBreite := 100;
+    Masse.Textzeilen := 2;
+    Masse.Zeilenhoehe := 10;
+    Masse.AbstandX := 20;
+    Masse.AbstandY := 30;
+    Masse.Einzug := 5;
+    Masse.RandX := 10;
+    Masse.RandY := 7;
+    Masse.ScrollX := 4;
+    Masse.ScrollY := 3;
+    Raster^[1][2] := 1;
+    Raster^[1][3] := 42;
+    Raster^[1][0] := 250;
+    Raster^[1][1] := 134;
+    Raster^[1][5] := 3;
+    Raster^[2][2] := 1;
+    Raster^[2][0] := -100;
+    VerschiebeVorfahrenRaster(Raster^, Masse);
+    CheckEquals(6, Raster^[1][0]);
+    CheckEquals(-100, Raster^[2][0], 'Leere Zeilen bleiben unveraendert');
+    MaxX := 0;
+    MaxY := 0;
+    AktualisiereVorfahrenGrenzen(Raster^, 1, Masse, False, MaxX, MaxY);
+    CheckEquals(3, MaxX);
+    CheckEquals(2, MaxY);
+    Raster^[1][0] := 266;
+    MaxX := 0;
+    MaxY := 0;
+    AktualisiereVorfahrenGrenzen(Raster^, 1, Masse, True, MaxX, MaxY);
+    CheckEquals(2, MaxX);
+    CheckEquals(3, MaxY);
+    Raster^[1][0] := 5;
+    VerschiebeVorfahrenRaster(Raster^, Masse);
+    CheckEquals(5, Raster^[1][0], 'Keine Verschiebung links vom Rand');
   finally
     Dispose(Raster);
   end;
