@@ -73,6 +73,7 @@ type
     procedure TestDetailsEntwurfSchaltetBindingsFluechtigUndZurueck;
     procedure TestPersonenquellenVerwendenEntwurfsdaten;
     procedure TestPersonenquellenVerwendenDetailsDatenquelle;
+    procedure TestBearbeitenTabExitVerwendetFrameDatenquelle;
     procedure TestReligionVerlassenUndBearbeiten;
     procedure TestReligionImPersonenentwurf;
     procedure TestReligionFokuswechsel;
@@ -4433,6 +4434,68 @@ begin
     Form1.DetailsFrame.dscDetailsPerson);
   PruefeLokaleDatenquelle(Form1.DetailsFrame.dbeRufname,
     Form1.DetailsFrame.dscDetailsPerson);
+end;
+
+procedure TPersonenTabsHostTests.TestBearbeitenTabExitVerwendetFrameDatenquelle;
+var
+  Daten: TClientDataSet;
+  Alt: TDataSet;
+  Original, AlterModus: string;
+  AlteNummer: Integer;
+  Status: TDataSetState;
+  Fehler: Boolean;
+begin
+  Daten := TClientDataSet.Create(nil);
+  Alt := Form1.BearbeitenFrame.dscBearbeitenPerson.DataSet;
+  Original := DataModule2.tblPersonenQuelleg.AsString;
+  Status := DataModule2.tblPersonen.State;
+  AlteNummer := gIntWert18;
+  AlterModus := gModus;
+  try
+    Daten.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
+    Daten.FieldDefs.Add('Alter', ftString, 20);
+    Daten.CreateDataSet;
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 424242;
+    Daten.FieldByName('Name').AsString := 'Lokale Person';
+    Daten.FieldByName('Quelle').AsString := '   ';
+    Daten.FieldByName('Quelleg').AsString := 'Lokale Quelle';
+    Daten.Post;
+    Form1.BearbeitenFrame.BindePersonenDaten(Daten);
+    Daten.Edit;
+    Daten.BeforePost := FehlerBeimAdoptionPost;
+    Fehler := False;
+    try
+      Form1.tabBearbeitenExit(nil);
+    except
+      on E: Exception do Fehler := Pos('Adoption-Testfehler', E.Message) > 0;
+    end;
+    Check(Fehler, 'Postfehler wird nicht unterdrueckt');
+    Check(Daten.State = dsEdit);
+    Daten.BeforePost := nil;
+    Form1.tabBearbeitenExit(nil);
+    Check(Daten.State = dsBrowse, 'Frame-Dataset wurde gespeichert');
+    CheckEquals('', Daten.FieldByName('Quelle').AsString);
+    CheckEquals('Lokale Quelle', Daten.FieldByName('Quelleg').AsString);
+    CheckEquals(424242, gIntWert18);
+    CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
+    Check(DataModule2.tblPersonen.State = Status);
+    Daten.EmptyDataSet;
+    Form1.tabBearbeitenExit(nil);
+    Check(Daten.IsEmpty, 'Leeres Dataset erzeugt keinen Datensatz');
+    Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 424243;
+    Daten.FieldByName('Name').AsString := 'Neuer Datensatz';
+    Form1.tabBearbeitenExit(nil);
+    Check(Daten.State = dsBrowse, 'Offener Insert wird gespeichert');
+    CheckEquals(424243, Daten.FieldByName('Nummer').AsInteger);
+  finally
+    Daten.BeforePost := nil;
+    Form1.BearbeitenFrame.BindePersonenDaten(Alt);
+    Daten.Free;
+    gIntWert18 := AlteNummer;
+    gModus := AlterModus;
+  end;
 end;
 
 procedure TPersonenTabsHostTests.TestPersonenquellenVerwendenDetailsDatenquelle;

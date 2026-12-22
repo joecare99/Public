@@ -867,7 +867,8 @@ type
       const ATitel: string);
     procedure BereiteDirekteOrtseingabeVor;
     procedure SpeichereDirektenOrt(AFeld: TOrtsEingabefeld; const AOrt: string);
-    procedure SchliesseBearbeitungMitQuellenAb(var AGemerktePerson: Integer);
+    procedure SchliesseBearbeitungMitQuellenAb(ADaten: TDataSet;
+      var AGemerktePerson: Integer);
     function FuegeSuchtrefferAlsPartnerEin(APerson, APartner: Integer): Boolean;
     procedure SetzeSuchtrefferAlsKind(APerson, APartner, ABezug,
       AKind: Integer; AZuordnung: TSuchtrefferKindEltern);
@@ -5720,18 +5721,29 @@ begin
   tblPersonen.FindKey([ANummer]);
 end;
 
-procedure TDataModule2.SchliesseBearbeitungMitQuellenAb(
+procedure TDataModule2.SchliesseBearbeitungMitQuellenAb(ADaten: TDataSet;
   var AGemerktePerson: Integer);
+
+  procedure LeereFallsBlank(const AFeldname: string);
+  var
+    Feld: TField;
+  begin
+    Feld := ADaten.FieldByName(AFeldname);
+    if Trim(Feld.AsString) = '' then Feld.AsString := '';
+  end;
+
 begin
-  if tblPersonenNummer.AsInteger > 0 then
-    AGemerktePerson := tblPersonenNummer.AsInteger;
-  tblPersonen.Edit;
-  if Trim(tblPersonenQuelle.AsString) = '' then tblPersonenQuelle.AsString := '';
-  if Trim(tblPersonenQuelleg.AsString) = '' then tblPersonenQuelleg.AsString := '';
-  if Trim(tblPersonenQuellet.AsString) = '' then tblPersonenQuellet.AsString := '';
-  if Trim(tblPersonenQuelles.AsString) = '' then tblPersonenQuelles.AsString := '';
-  if Trim(tblPersonenQuelleb.AsString) = '' then tblPersonenQuelleb.AsString := '';
-  tblPersonen.Post;
+  if not Assigned(ADaten) or not ADaten.Active then Exit;
+  if ADaten.IsEmpty and not (ADaten.State in [dsEdit, dsInsert]) then Exit;
+  if ADaten.FieldByName(DSFeldNummer).AsInteger > 0 then
+    AGemerktePerson := ADaten.FieldByName(DSFeldNummer).AsInteger;
+  ADaten.Edit;
+  LeereFallsBlank(DSFeldPersonenquelle);
+  LeereFallsBlank(DSFeldGeburtsquelle);
+  LeereFallsBlank(DSFeldTaufquelle);
+  LeereFallsBlank(DSFeldSterbequelle);
+  LeereFallsBlank(DSFeldBestattungsquelle);
+  ADaten.Post;
 end;
 
 procedure TDataModule2.BereiteDirekteQuelleneingabeVor(AEhenOeffnen: Boolean);

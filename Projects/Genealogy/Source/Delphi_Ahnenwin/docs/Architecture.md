@@ -32,6 +32,9 @@ Entwurf und werden beim Verwerfen nicht auf die Bezugsperson uebertragen.
 Die Quellenanzeige folgt dem Wechsel zwischen Entwurf und Personen-Dataset.
 Neue Quellentitel werden weiterhin schon beim Feld-Exit global registriert
 und beim Verwerfen des Personenentwurfs nicht zurueckgenommen.
+Beim Verlassen des Bearbeiten-Tabs werden Personennummer und Quellen aus
+dessen DataSource verarbeitet; Postfehler bleiben sichtbar und ein leeres
+Dataset erzeugt keinen neuen Datensatz.
 
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld

@@ -891,7 +891,8 @@ end;
 
 procedure TForm1.tabBearbeitenExit(Sender: TObject);
 begin
-  DataModule2.SchliesseBearbeitungMitQuellenAb(gIntWert18);
+  DataModule2.SchliesseBearbeitungMitQuellenAb(
+    BearbeitenFrame.dscBearbeitenPerson.DataSet, gIntWert18);
   gModus := '';
 end;
 

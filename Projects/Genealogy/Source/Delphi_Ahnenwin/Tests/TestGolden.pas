@@ -6246,7 +6246,7 @@ begin
     quellenfelder[qefGeburt].AsString := 'Quelle bleibt';
     DataModule2.tblPersonen.Post;
     vorher := -1;
-    DataModule2.SchliesseBearbeitungMitQuellenAb(vorher);
+    DataModule2.SchliesseBearbeitungMitQuellenAb(DataModule2.tblPersonen, vorher);
     CheckEquals(Basis + 1, vorher, 'Bearbeitete Person wird gemerkt');
     Check(DataModule2.tblPersonen.State = dsBrowse, 'Bearbeitung ist gespeichert');
     for quelle := qefPerson to qefBestattung do
