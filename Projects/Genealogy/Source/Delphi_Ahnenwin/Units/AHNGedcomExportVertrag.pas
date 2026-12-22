@@ -48,6 +48,10 @@ type
 
   TGedcomFamilienverweisEmpfaenger = procedure(AKind: Boolean;
     const ANummer: AnsiString) of object;
+  TGedcomPersonAuswahl = function(const AAuswahl,
+    ANummerText: AnsiString): Boolean;
+  TGedcomPaarAufnahme = function(var ABisherigePaare: AnsiString;
+    APerson, APartner: Integer): Boolean;
 
   TGedcomPersonEreignisArt = (gpeGeburt, gpeTaufe, gpeTod, gpeBestattung);
   TGedcomPersonEreignis = record

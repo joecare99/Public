@@ -19,6 +19,7 @@ type
     procedure TestStartAuswahllisten;
     procedure TestBerufsUndHofnamenUmbenennen;
     procedure TestNachnamenUmbenennen;
+    procedure TestGedcomPaarpruefung;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestFrischeTestordnerUndManifest;
@@ -68,6 +69,7 @@ uses
   AHNOFBLebenslinienVM, AHNGedcomExportModell, AHNGedcomExportSchreiber,
   AHNGedcomExportVertrag, AHNEheDaten, AHNPersonenDaten,
   AHNGedcomExportDienst, AHNOFBFilterModell, AHNOFBFilterDienst, AHNRegisterDienst,
+  AHNGedcomFamilienModell,
   AHNPersonenlisteVertrag,
   AHNOFBOrte, AHNImportExportFormatStrings;
 
@@ -340,6 +342,75 @@ begin
   Result.Name := 'Name' + IntToStr(ANummer);
   Result.Tag := IntToStr(ANummer);
   Result.Monat := '12';
+end;
+
+function KeineGedcomPersonGewaehlt(const AAuswahl,
+  ANummerText: AnsiString): Boolean;
+begin
+  Result := False;
+end;
+
+function KeinGedcomPaar(var ABisherigePaare: AnsiString;
+  APerson, APartner: Integer): Boolean;
+begin
+  Result := False;
+end;
+
+procedure TGoldenTests.TestGedcomPaarpruefung;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  Paare, Kinder: TStringList;
+
+  procedure Person(ANummer, ALaufnummer: Integer);
+  begin
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := ANummer;
+    Daten.tblPersonenGeschlecht.AsString := 'M';
+    Daten.tblPersonen.Post;
+    Daten.tblVorfahren.Append;
+    Daten.tblVorfahrenPp.AsInteger := ANummer;
+    Daten.tblVorfahrenNummer.AsInteger := ANummer;
+    Daten.tblVorfahrenLfdn.AsInteger := ALaufnummer;
+    Daten.tblVorfahren.Post;
+  end;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'paarfilter_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  Paare := TStringList.Create;
+  Kinder := TStringList.Create;
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblEhen2.EmptyTable;
+    Daten.tblVorfahren.EmptyTable;
+    Daten.tblPersonen.Open;
+    Daten.tblVorfahren.Open;
+    Person(11, 1);
+    Person(12, 2);
+    Daten.tblEhen2.Open;
+    Daten.tblEhen2.Append;
+    Daten.tblEhen2Nummer.AsInteger := 11;
+    Daten.tblEhen2Epnum.AsInteger := 12;
+    Daten.tblEhen2.Post;
+    Daten.tblEhen.Open;
+    Daten.tblPersonen4.Open;
+    Check(Daten.tblPersonen.FindKey([11]));
+    Daten.ErstelleGedcomVorfahrenFamilien('000011*000012*', Paare, Kinder,
+      GedcomPersonGewaehlt, GedcomPaarNeu);
+    CheckEquals(1, Paare.Count, 'Paar ist ohne Sperre enthalten');
+    Paare.Clear;
+    Kinder.Clear;
+    Daten.ErstelleGedcomVorfahrenFamilien('000011*000012*', Paare, Kinder,
+      GedcomPersonGewaehlt, KeinGedcomPaar);
+    CheckEquals(0, Paare.Count, 'Uebergebene Paarpruefung sperrt das Paar');
+  finally
+    Kinder.Free;
+    Paare.Free;
+    Daten.Free;
+  end;
 end;
 
 procedure TBenennungTestFehler.VorEdit(DataSet: TDataSet);
@@ -1534,7 +1605,7 @@ begin
     gStrSortierListe3 := TStringList.Create;
     gStrSortierListe32 := TStringList.Create;
     DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
-      gStrSortierListe3, gStrSortierListe32);
+      gStrSortierListe3, gStrSortierListe32, GedcomPersonGewaehlt, GedcomPaarNeu);
     CheckEquals(1, gStrSortierListe3.Count);
     CheckEquals('930991000000*930992000001', gStrSortierListe3[0]);
     CheckEquals(1, gStrSortierListe32.Count);
@@ -1560,7 +1631,7 @@ begin
     gStrSortierListe3 := TStringList.Create;
     gStrSortierListe32 := TStringList.Create;
     DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
-      gStrSortierListe3, gStrSortierListe32);
+      gStrSortierListe3, gStrSortierListe32, GedcomPersonGewaehlt, GedcomPaarNeu);
     CheckEquals(1, gStrSortierListe3.Count);
     CheckEquals('000000930991*930992000001', gStrSortierListe3[0]);
     CheckEquals(1, gStrSortierListe32.Count);
@@ -1572,13 +1643,18 @@ begin
     gStrSortierListe3 := nil;
     gStrSortierListe32.Free;
     gStrSortierListe32 := nil;
-    gStrTextWert37 := '930991*';
+    gStrTextWert37 := '930991*930992*';
     gStrSortierListe3 := TStringList.Create;
     gStrSortierListe32 := TStringList.Create;
     DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
-      gStrSortierListe3, gStrSortierListe32);
-    CheckEquals(0, gStrSortierListe3.Count);
-    CheckEquals(0, gStrSortierListe32.Count);
+      gStrSortierListe3, gStrSortierListe32, KeineGedcomPersonGewaehlt, GedcomPaarNeu);
+    CheckEquals(0, gStrSortierListe3.Count, 'Personauswahl: Paare');
+    CheckEquals(0, gStrSortierListe32.Count, 'Personauswahl: Kinder');
+    gStrTextWert37 := '930991*';
+    DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
+      gStrSortierListe3, gStrSortierListe32, GedcomPersonGewaehlt, GedcomPaarNeu);
+    CheckEquals(0, gStrSortierListe3.Count, 'Einzelauswahl: Paare');
+    CheckEquals(0, gStrSortierListe32.Count, 'Einzelauswahl: Kinder');
   finally
     if DataModule2.tblVorfahren.State in [dsEdit, dsInsert] then
       DataModule2.tblVorfahren.Cancel;

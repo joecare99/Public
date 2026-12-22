@@ -83,7 +83,8 @@ uses
   AHNOFBVorschauDaten, AHNOFBOrte, AHNOFBRegister, AHNOFBLebenslinienVM, AHNAdressenExport,
   AHNImportExportFormatStrings, AHNOFBFilterModell, AHNGedcomExportSchreiber,
   AHNGedcomExportModell, AHNGedcomExportVertrag,
-  AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst, AHNZeichenHelfer;
+  AHNGedcomExportDienst, AHNOFBFilterDienst, AHNRegisterDienst, AHNZeichenHelfer,
+  AHNGedcomFamilienModell;
 
 {$R ..\Forms\ImportExport.DFM}
 
@@ -1470,7 +1471,8 @@ begin
   gStrSortierListe3 := TStringList.Create;
   gStrSortierListe32 := TStringList.Create;
   DataModule2.ErstelleGedcomVorfahrenFamilien(gStrTextWert37,
-    gStrSortierListe3, gStrSortierListe32);                                                  {005B5F25}
+    gStrSortierListe3, gStrSortierListe32, GedcomPersonGewaehlt,
+    GedcomPaarNeu);                                                  {005B5F25}
   DataModule2.tblVorfahren.IndexName := '';                       {005B5F34}
   DataModule2.tblVorfahren.First;                                 {005B5F41; jmp in while-Bedingung 005B8B7D}
   while not DataModule2.tblVorfahren.Eof do                       {005B8B7D Bedingung}

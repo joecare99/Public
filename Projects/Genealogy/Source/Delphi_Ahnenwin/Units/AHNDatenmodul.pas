@@ -980,7 +980,8 @@ type
     function HatGedcomPersonKommentar: Boolean;
     procedure LeseGedcomPersonKommentar(AZeilen: TStrings);
     procedure ErstelleGedcomVorfahrenFamilien(const AAuswahl: AnsiString;
-      APaare, AKinder: TStrings);
+      APaare, AKinder: TStrings; APersonGewaehlt: TGedcomPersonAuswahl;
+      APaarNeu: TGedcomPaarAufnahme);
     procedure PositioniereAdressenExport;
     procedure DurchlaufeAdressenExport(AEmpfaenger: TAdressenExportEmpfaenger;
       AFortschritt: TAdressenExportFortschritt);
@@ -1215,7 +1216,7 @@ implementation
 uses AHNPersonenNummern, AHNVirtuelleFelder, AHNAdoptionKandidaten, StrUtils,
   AHNOFBArbeitsmodell, AHNDatenSchema,
   AHNDatenmodulUIStrings, AHNDatenmodulTechnischeStrings,
-  AHNGedcomFamilienModell, AHNZeichenHelfer;
+  AHNZeichenHelfer;
 
 {$R ..\Forms\Datenmodul.DFM}
 
@@ -8205,7 +8206,8 @@ begin
 end;
 
 procedure TDataModule2.ErstelleGedcomVorfahrenFamilien(
-  const AAuswahl: AnsiString; APaare, AKinder: TStrings);
+  const AAuswahl: AnsiString; APaare, AKinder: TStrings;
+  APersonGewaehlt: TGedcomPersonAuswahl; APaarNeu: TGedcomPaarAufnahme);
 var
   nummerRettung: Integer;               {005B42DB [ebp-10] Table1Nummer-Restaurierung}
   paarIndex: Integer;               {005B42D9 [edi] Paar-Zaehler}
@@ -8239,9 +8241,9 @@ begin
       while not tblEhen.Eof do                         {005B4B6F..4B7E je->005B437C}
       begin
         u := Zahl6(tblEhenEpnum.AsInteger);       {005B437C..438C [414]+58}
-        if GedcomPersonGewaehlt(AAuswahl, u) then             {005B4391..43AE jle->005B4B49}
+        if APersonGewaehlt(AAuswahl, u) then             {005B4391..43AE jle->005B4B49}
         begin
-          if GedcomPaarNeu(s8, tblPersonenNummer.AsInteger,
+          if APaarNeu(s8, tblPersonenNummer.AsInteger,
             tblEhenEpnum.AsInteger) then
           begin
             if UpperCase(tblPersonenGeschlecht.AsString) = 'M' then {005B44B2..44DA jne->005B47FC}
@@ -8249,14 +8251,14 @@ begin
               {--- 005B44E0 M-Zweig ---}
               laufNummer := tblVorfahrenLfdn.AsInteger;         {005B44E0..44ED [228]+58 -> esi}
               u := Zahl6(tblPersonenNummer.AsInteger); {005B44F1..44FF}
-              if GedcomPersonGewaehlt(AAuswahl, u) then           {005B4504..4521 jle->005B4570}
+              if APersonGewaehlt(AAuswahl, u) then           {005B4504..4521 jle->005B4570}
               begin
                 tblVorfahren.IndexName := DSIndexDatensatz;         {005B4523..4530}
                 tblVorfahren.FindKey([tblPersonenNummer.AsInteger]); {005B4535..4556}
                 s0C := Zahl6(tblVorfahrenLfdn.AsInteger); {005B455B..456B s0C :=}
               end;
               u := Zahl6(tblEhenEpnum.AsInteger); {005B4570..4580}
-              if GedcomPersonGewaehlt(AAuswahl, u) then           {005B4585..45A2 jle->005B45FC}
+              if APersonGewaehlt(AAuswahl, u) then           {005B4585..45A2 jle->005B45FC}
               begin
                 tblVorfahren.IndexName := DSIndexDatensatz;         {005B45A4..45B1}
                 tblVorfahren.FindKey([tblEhenEpnum.AsInteger]); {005B45B6..45D7}
@@ -8270,7 +8272,7 @@ begin
                 while tblPersonen4Vater.AsInteger = tblPersonenNummer.AsInteger do {005B4785..47A3 je->005B466C}
                 begin
                   u := Zahl6(tblPersonen4Nummer.AsInteger); {005B466C..467C [0A78]+58}
-                  if GedcomPersonGewaehlt(AAuswahl, u) then       {005B4681..469E jle->005B4767}
+                  if APersonGewaehlt(AAuswahl, u) then       {005B4681..469E jle->005B4767}
                     if tblPersonen4Mutter.AsInteger = tblEhenEpnum.AsInteger then {005B46A4..46C2 jne->005B4767}
                     begin
                       laufNummer := tblVorfahrenLfdn.AsInteger; {005B46C8..46D5}
@@ -8295,14 +8297,14 @@ begin
             begin
               laufNummer := tblVorfahrenLfdn.AsInteger;         {005B482A..4837}
               u := Zahl6(tblPersonenNummer.AsInteger); {005B4839..4849}
-              if GedcomPersonGewaehlt(AAuswahl, u) then           {005B484E..486B jle->005B48BA}
+              if APersonGewaehlt(AAuswahl, u) then           {005B484E..486B jle->005B48BA}
               begin
                 tblVorfahren.IndexName := DSIndexDatensatz;         {005B486D..487A}
                 tblVorfahren.FindKey([tblPersonenNummer.AsInteger]); {005B487F..48A0}
                 s0C := Zahl6(tblVorfahrenLfdn.AsInteger); {005B48A5..48B5 s0C :=}
               end;
               u := Zahl6(tblEhenEpnum.AsInteger); {005B48BA..48CA}
-              if GedcomPersonGewaehlt(AAuswahl, u) then           {005B48CF..48EC jle->005B4937}
+              if APersonGewaehlt(AAuswahl, u) then           {005B48CF..48EC jle->005B4937}
               begin
                 { Original setzt hier KEIN IndexName - Index bleibt von Vorblock ('dsn') }
                 tblVorfahren.FindKey([tblEhenEpnum.AsInteger]); {005B48EE..490F}
@@ -8316,7 +8318,7 @@ begin
                 while tblPersonen4Mutter.AsInteger = tblPersonenNummer.AsInteger do {005B4AC0..4ADE je->005B49A7}
                 begin
                   u := Zahl6(tblPersonen4Nummer.AsInteger); {005B49A7..49B7}
-                  if GedcomPersonGewaehlt(AAuswahl, u) then       {005B49BC..49D9 jle->005B4AA2}
+                  if APersonGewaehlt(AAuswahl, u) then       {005B49BC..49D9 jle->005B4AA2}
                     if tblPersonen4Vater.AsInteger = tblEhenEpnum.AsInteger then {005B49DF..49FD jne->005B4AA2}
                     begin
                       laufNummer := tblVorfahrenLfdn.AsInteger; {005B4A03..4A10}
@@ -8354,7 +8356,7 @@ begin
           if tblPersonen4Mutter.AsInteger = 0 then          {005B4C13..4C22 jne->005B4D0E}
           begin
             u := Zahl6(tblPersonen4Nummer.AsInteger);  {005B4C28..4C3B}
-            if GedcomPersonGewaehlt(AAuswahl, u) then               {005B4C40..4C63 jle->005B4D0E}
+            if APersonGewaehlt(AAuswahl, u) then               {005B4C40..4C63 jle->005B4D0E}
             begin
               laufNummer := tblVorfahrenLfdn.AsInteger;           {005B4C69..4C76}
               tblVorfahren.IndexName := DSIndexDatensatz;             {005B4C78..4C85}
@@ -8391,7 +8393,7 @@ begin
           if tblPersonen4Vater.AsInteger = 0 then           {005B4EDB..4EEA jne->005B4FD6}
           begin
             u := Zahl6(tblPersonen4Nummer.AsInteger);  {005B4EF0..4F03}
-            if GedcomPersonGewaehlt(AAuswahl, u) then               {005B4F08..4F2B jle->005B4FD6}
+            if APersonGewaehlt(AAuswahl, u) then               {005B4F08..4F2B jle->005B4FD6}
             begin
               laufNummer := tblVorfahrenLfdn.AsInteger;           {005B4F31..4F3E}
               tblVorfahren.IndexName := DSIndexDatensatz;             {005B4F40..4F4D}
