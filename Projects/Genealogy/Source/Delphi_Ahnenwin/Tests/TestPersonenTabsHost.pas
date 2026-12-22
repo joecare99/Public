@@ -4502,29 +4502,50 @@ procedure TPersonenTabsHostTests.TestPersonenquellenVerwendenDetailsDatenquelle;
 var
   Daten: TClientDataSet;
   Alt: TDataSet;
-  Original: string;
+  Original, AltAngezeigterName: string;
   Status: TDataSetState;
 begin
   Daten := TClientDataSet.Create(nil);
   Alt := Form1.DetailsFrame.dscDetailsPerson.DataSet;
   Original := DataModule2.tblPersonenQuelleg.AsString;
+  AltAngezeigterName := Form1.DetailsFrame.cmbWert10.Text;
   Status := DataModule2.tblPersonen.State;
   try
     Daten.FieldDefs.Assign(Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldDefs);
     Daten.CreateDataSet;
     Daten.Append;
+    Daten.FieldByName('Nummer').AsInteger := 42;
+    Daten.FieldByName('Name').AsString := 'Lokaler Name';
+    Daten.FieldByName('Quelle').AsString := 'Lokale Quelle';
     Daten.FieldByName('Quelleg').AsString := 'Lokaler Wert';
+    Daten.FieldByName('Quellet').AsString := 'Lokale Taufe';
+    Daten.FieldByName('Quelles').AsString := 'Lokaler Tod';
+    Daten.FieldByName('Quelleb').AsString := 'Lokale Bestattung';
     Daten.Post;
     Form1.DetailsFrame.BindePersonenDaten(Daten);
+    Form1.tabDetailsEnter(nil);
+    CheckEquals('Lokaler Name', Form1.DetailsFrame.cmbWert10.Text);
+    CheckEquals('Lokale Quelle', Form1.DetailsFrame.cmbWert11.Text);
     CheckEquals('Lokaler Wert', Form1.DetailsFrame.cmbWert12.Text);
+    CheckEquals('Lokale Taufe', Form1.DetailsFrame.cmbWert13.Text);
+    CheckEquals('Lokaler Tod', Form1.DetailsFrame.cmbWert14.Text);
+    CheckEquals('Lokale Bestattung', Form1.DetailsFrame.cmbWert15.Text);
     Form1.DetailsFrame.cmbWert12.Text := '';
     Form1.SchreibeQuellenfeld(Form1.DetailsFrame.cmbWert12);
     CheckEquals('', Daten.FieldByName('Quelleg').AsString);
     Check(Daten.State = dsBrowse, 'Lokales Dataset wurde gespeichert');
     CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
     Check(DataModule2.tblPersonen.State = Status);
+    Daten.EmptyDataSet;
+    Form1.tabDetailsEnter(nil);
+    CheckEquals('', Form1.DetailsFrame.cmbWert10.Text);
+    CheckEquals('', Form1.DetailsFrame.cmbWert11.Text);
+    CheckEquals('', Form1.DetailsFrame.cmbWert12.Text);
+    CheckEquals(Original, DataModule2.tblPersonenQuelleg.AsString);
+    Check(DataModule2.tblPersonen.State = Status);
   finally
     Form1.DetailsFrame.BindePersonenDaten(Alt);
+    Form1.DetailsFrame.cmbWert10.Text := AltAngezeigterName;
     Daten.Free;
   end;
 end;
@@ -4576,6 +4597,12 @@ begin
     Check(DataModule2.tblPersonen.State = PersonStatus);
     Check(DataModule2.tblEhen.State = EheStatus);
     Form1.DetailsFrame.PersonenEntwurf.Dataset.FieldByName('Name').AsString := 'Probe';
+    Form1.tabDetailsEnter(nil);
+    CheckEquals('Probe', Form1.DetailsFrame.cmbWert10.Text,
+      'Details-Anzeige verwendet den aktiven Entwurf');
+    for I := Low(Felder) to High(Felder) do
+      CheckEquals(Titel, Felder[I].Text, 'Quellen bleiben im Entwurf sichtbar');
+    Check(Form1.DetailsFrame.PersonenEntwurf.Dataset.State = dsInsert);
     Auftrag := Form1.DetailsFrame.ErzeugeBestaetigungsAuftrag;
     try
       for I := Low(Felder) to High(Felder) do

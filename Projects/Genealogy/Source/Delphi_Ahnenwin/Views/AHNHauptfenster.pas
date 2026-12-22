@@ -759,7 +759,7 @@ implementation
 
 uses
   AHNGlobals, AHNPersonenNummern, AHNHelpers, AHNAnzeigeVM, AHNVorfahrenAusgabeVM, AHNBildService, AHNKonfiguration, AHNGeschwisterVerdrahtung, AHNBilderGalerieVerdrahtung, AHNEheVerdrahtung, AHNVirtuelleFelder, AHNNamenstageHTML, AHNOrtskorrektur, Windows, Printers, Graphics, StrUtils, AHNDatenmodul, AHNImportExport, AHNStart,
-  AHNFamilienMenueVM,
+  AHNFamilienMenueVM, AHNDatenSchema,
   AHNKindEinfuegen, AHNSplash, AHNUeber, AHNBrowserOstern, AHNFamiliengrafik, AHNGrafikoptionen, AHNVerwandtschaftsgrafik, AHNOrtsliste, AHNDruckvorschau, AHNFokoErstellen,
   AHNListenvorschauKomposition, AHNGlobaleSucheDruckKomposition,
   AHNQuellenlisteDruckKomposition, AHNOrtslisteDruckKomposition,
@@ -6765,24 +6765,22 @@ begin
 end;
 
 procedure TForm1.tabDetailsEnter(Sender: TObject);
-
+var
+  Personen: TDataSet;
 begin
-  { The fields of the marriage are filled with the data of the person. }
-  if Sender = tabDetails then
-    DetailsFrame.cmbWert10.Text := BearbeitenFrame.cmbWert4.Text;
-
-  DetailsFrame.cmbWert11.Text := DataModule2.tblPersonenQuelle.AsString;
-  DetailsFrame.cmbWert12.Text := DataModule2.tblPersonenQuelleg.AsString;
-  DetailsFrame.cmbWert13.Text := DataModule2.tblPersonenQuellet.AsString;
-  DetailsFrame.cmbWert14.Text := DataModule2.tblPersonenQuelles.AsString;
-  DetailsFrame.cmbWert15.Text := DataModule2.tblPersonenQuelleb.AsString;
-  DetailsFrame.cmbWert10.Text := DataModule2.tblPersonenName.AsString;
-
-  { The fields of the marriage are only shown when there is more than one
-    person in the database. }
-  if (DataModule2.tblPersonen.RecordCount > 1) and
-     (DataModule2.tblPersonenNummer.AsInteger > 0) then
-    elem('aus');
+  DetailsFrame.AktualisierePersonenquellen;
+  Personen := DetailsFrame.dscDetailsPerson.DataSet;
+  if DetailsFrame.PersonenEntwurfAktiv then
+    Personen := DetailsFrame.PersonenEntwurf.Dataset;
+  DetailsFrame.cmbWert10.Text := '';
+  if Assigned(Personen) and Personen.Active and
+    ((Personen.State = dsInsert) or not Personen.IsEmpty) then
+  begin
+    DetailsFrame.cmbWert10.Text := Personen.FieldByName(DSFeldName).AsString;
+    if (Personen.RecordCount > 1) and
+       (Personen.FieldByName(DSFeldNummer).AsInteger > 0) then
+      elem('aus');
+  end;
 
   FrameGrafikBeimAktivieren(DetailsFrame);
 end;

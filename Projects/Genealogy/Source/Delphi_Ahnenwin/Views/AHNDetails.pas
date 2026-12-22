@@ -554,7 +554,8 @@ procedure TDetailsFrame.AktualisierePersonenquellen;
     Result := '';
     Quelle := dbeVornamen.DataSource;
     if not Assigned(Quelle) or not Assigned(Quelle.DataSet) or
-      not Quelle.DataSet.Active or Quelle.DataSet.IsEmpty then Exit;
+      not Quelle.DataSet.Active or
+      ((Quelle.DataSet.State <> dsInsert) and Quelle.DataSet.IsEmpty) then Exit;
     Feld := Quelle.DataSet.FindField(AFeldname);
     if Assigned(Feld) then Result := Feld.AsString;
   end;

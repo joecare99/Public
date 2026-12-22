@@ -437,6 +437,9 @@ bearbeiten. Offene Aenderungen des ausgewaehlten Elternteils werden zuvor
 gespeichert; ein Fehler dabei oder beim Schreiben des Kindes wird gemeldet.
 Andere Schritte des Details-Tabwechsels verwenden weiterhin globale
 Tabellen und sind fuer unabhaengig gebundene Datasets noch nicht umgestellt.
+Beim Betreten des Details-Tabs kommen Name und Quellen dagegen aus dem
+gebundenen Dataset beziehungsweise dem aktiven Personenentwurf; eine leere
+Datenquelle zeigt keine Werte der global positionierten Person an.
 Namenlose Datensaetze entfernt das Datenmodul weiterhin beim Details-Exit.
 Auch die Tabellen-Vorbereitung vor dem Einfuegen eines Elternteils liegt dort.
 Auch die Massenbearbeitung von Personen-IDs erfolgt im Datenmodul; Dialoge
