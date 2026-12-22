@@ -5990,6 +5990,7 @@ end;
 procedure TDataModule2.LeseAdoptivkinder(out AKinder: TPersonenKinder);
 var
   Adoptiv, Personen: TTable;
+  Adoptivvater, Adoptivmutter, Kindnummer: TField;
   Person, Nummer, I: Integer;
 begin
   SetLength(AKinder, 0);
@@ -6007,15 +6008,18 @@ begin
     end;
     Adoptiv.Open;
     Personen.Open;
+    Adoptivvater := Adoptiv.FieldByName('Av');
+    Adoptivmutter := Adoptiv.FieldByName('Am');
+    Kindnummer := Adoptiv.FieldByName('Nummer');
     Person := tblPersonenNummer.AsInteger;
     Adoptiv.First;
     while not Adoptiv.Eof do
     begin
       if (Person > 0) and
-         ((Adoptiv.FieldByName('Av').AsInteger = Person) or
-          (Adoptiv.FieldByName('Am').AsInteger = Person)) then
+         ((Adoptivvater.AsInteger = Person) or
+          (Adoptivmutter.AsInteger = Person)) then
       begin
-        Nummer := Adoptiv.FieldByName('Nummer').AsInteger;
+        Nummer := Kindnummer.AsInteger;
         if (Nummer > 0) and (Nummer <> Person) and Personen.FindKey([Nummer]) then
         begin
           I := Length(AKinder);
@@ -6035,7 +6039,7 @@ procedure TDataModule2.LeseWeitereKinder(out AKinder: TPersonenKinder;
   out APerson: Integer);
 var
   Personen: TTable;
-  ElternFeldRef: TField;
+  ElternFeldRef, VaterFeld, MutterFeld, NummerFeld: TField;
   Person, Nummer, I: Integer;
   Elternfeld: string;
 begin
@@ -6064,14 +6068,18 @@ begin
       Elternfeld := 'Vater';
     end;
     if not Personen.FindKey([Person]) then Exit;
-    ElternFeldRef := Personen.FieldByName(Elternfeld);
+    VaterFeld := Personen.FieldByName('Vater');
+    MutterFeld := Personen.FieldByName('Mutter');
+    NummerFeld := Personen.FieldByName('Nummer');
+    if Elternfeld = 'Vater' then ElternFeldRef := VaterFeld
+    else ElternFeldRef := MutterFeld;
     while not Personen.Eof and
       (ElternFeldRef.AsInteger = Person) do
     begin
-      Nummer := Personen.FieldByName('Nummer').AsInteger;
+      Nummer := NummerFeld.AsInteger;
       if (Nummer > 0) and (Nummer <> Person) and
-         ((Personen.FieldByName('Mutter').AsInteger = Person) or
-          (Personen.FieldByName('Vater').AsInteger = Person)) then
+         ((MutterFeld.AsInteger = Person) or
+          (VaterFeld.AsInteger = Person)) then
       begin
         I := Length(AKinder);
         SetLength(AKinder, I + 1);

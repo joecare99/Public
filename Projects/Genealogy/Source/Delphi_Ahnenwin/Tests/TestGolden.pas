@@ -20,6 +20,7 @@ type
     procedure TestBerufsUndHofnamenUmbenennen;
     procedure TestNachnamenUmbenennen;
     procedure TestGedcomPaarpruefung;
+    procedure TestTemporaereKinderTabellen;
     procedure TestGoldenByteGleich;
     procedure TestDatenmanifest;
     procedure TestFrischeTestordnerUndManifest;
@@ -409,6 +410,73 @@ begin
   finally
     Kinder.Free;
     Paare.Free;
+    Daten.Free;
+  end;
+end;
+
+procedure TGoldenTests.TestTemporaereKinderTabellen;
+var
+  Daten: TDataModule2;
+  Ordner: string;
+  Kinder: TPersonenKinder;
+  Bezug: Integer;
+
+  procedure Person(ANummer, AVater, AMutter: Integer;
+    const AGeschlecht, AName: string);
+  begin
+    Daten.tblPersonen.Append;
+    Daten.tblPersonenNummer.AsInteger := ANummer;
+    Daten.tblPersonenVater.AsInteger := AVater;
+    Daten.tblPersonenMutter.AsInteger := AMutter;
+    Daten.tblPersonenGeschlecht.AsString := AGeschlecht;
+    Daten.tblPersonenName.AsString := AName;
+    Daten.tblPersonen.Post;
+  end;
+
+  procedure Adoption(AKind, AVater, AMutter: Integer);
+  begin
+    Daten.tblAdoptionen.Append;
+    Daten.tblAdoptionenNummer.AsInteger := AKind;
+    Daten.tblAdoptionenAv.AsInteger := AVater;
+    Daten.tblAdoptionenAm.AsInteger := AMutter;
+    Daten.tblAdoptionen.Post;
+  end;
+begin
+  Ordner := NeuerGoldenOrdner(ExtractFilePath(
+    ExcludeTrailingPathDelimiter(TempDatenPfad)) + 'kinderfelder_');
+  Check(FixtureKopieren(FixturePfad, Ordner));
+  Daten := TDataModule2.Create(nil);
+  try
+    Daten.SetzeTabellenDatenbank(ExcludeTrailingPathDelimiter(Ordner));
+    Daten.tblPersonen.EmptyTable;
+    Daten.tblAdoptionen.EmptyTable;
+    Daten.tblPersonen.Open;
+    Person(11, 0, 0, 'M', 'Bezug');
+    Person(13, 0, 11, 'W', 'WeiteresKind');
+    Person(14, 11, 0, 'M', 'Primaerkind');
+    Person(15, 0, 0, 'W', 'AdoptivkindV');
+    Person(16, 0, 0, 'M', 'AdoptivkindM');
+    Daten.tblAdoptionen.Open;
+    Adoption(15, 11, 0);
+    Adoption(16, 0, 11);
+    Adoption(17, 11, 0);
+    Check(Daten.tblPersonen.FindKey([11]));
+    Daten.LeseWeitereKinder(Kinder, Bezug);
+    CheckEquals(11, Bezug);
+    CheckEquals(1, Length(Kinder));
+    CheckEquals(13, Kinder[0].Nummer);
+    CheckEquals('WeiteresKind', Kinder[0].Name);
+    Daten.LeseAdoptivkinder(Kinder);
+    CheckEquals(2, Length(Kinder));
+    CheckEquals(15, Kinder[0].Nummer);
+    CheckEquals(16, Kinder[1].Nummer);
+    Daten.tblPersonen4.Filter := 'Nummer <> 16';
+    Daten.tblPersonen4.Filtered := True;
+    Daten.LeseAdoptivkinder(Kinder);
+    CheckEquals(1, Length(Kinder));
+    CheckEquals('AdoptivkindV', Kinder[0].Name);
+    CheckEquals(11, Daten.tblPersonenNummer.AsInteger);
+  finally
     Daten.Free;
   end;
 end;
