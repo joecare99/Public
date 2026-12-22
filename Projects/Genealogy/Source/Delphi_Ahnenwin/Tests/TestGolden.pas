@@ -4788,6 +4788,7 @@ begin
     end;
     DataModule2.tblPersonen.IndexName := '';
     Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+    Check(not DataModule2.tblPersonen.FindKey([Basis + 100]));
     try
       DataModule2.tblPersonen.Append;
       DataModule2.tblPersonenNummer.AsInteger := Basis + 99;
@@ -4803,12 +4804,30 @@ begin
       DataModule2.tblPersonenName.AsString := ' ';
       DataModule2.tblPersonenVornamen.AsString := ' ';
       DataModule2.tblPersonen.Post;
-      Check(DataModule2.EntferneNamenlosenDetailsDatensatz);
-      Check(not DataModule2.tblPersonen.FindKey([Basis + 99]));
+      Check(not DataModule2.EntferneNamenlosenDetailsDatensatz,
+        'Gespeicherte namenlose Person bleibt erhalten');
+      Check(DataModule2.tblPersonen.FindKey([Basis + 99]));
+      DataModule2.tblPersonen.Edit;
+      Check(DataModule2.SpeicherePersonensatz(vorher));
+      CheckEquals(0, vorher);
+      Check(DataModule2.tblPersonen.FindKey([Basis + 99]),
+        'Auch der Navigator loescht keine gespeicherte namenlose Person');
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := Basis + 100;
+      Check(DataModule2.EntferneNamenlosenDetailsDatensatz,
+        'Leere Neuanlage wird verworfen');
+      Check(not DataModule2.tblPersonen.FindKey([Basis + 100]));
+      DataModule2.tblPersonen.Append;
+      DataModule2.tblPersonenNummer.AsInteger := Basis + 100;
+      Check(DataModule2.SpeicherePersonensatz(vorher));
+      Check(not DataModule2.tblPersonen.FindKey([Basis + 100]),
+        'Auch der Navigator verwirft eine leere Neuanlage');
     finally
       if DataModule2.tblPersonen.State in [dsEdit, dsInsert] then
         DataModule2.tblPersonen.Cancel;
       if DataModule2.tblPersonen.FindKey([Basis + 99]) then
+        DataModule2.tblPersonen.Delete;
+      if DataModule2.tblPersonen.FindKey([Basis + 100]) then
         DataModule2.tblPersonen.Delete;
       DataModule2.tblPersonen.FindKey([Basis + 1]);
     end;

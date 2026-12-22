@@ -36,6 +36,10 @@ Beim Verlassen des Bearbeiten-Tabs werden Personennummer und Quellen aus
 dessen DataSource verarbeitet; Postfehler bleiben sichtbar und ein leeres
 Dataset erzeugt keinen neuen Datensatz.
 
+Bereits gespeicherte Personen ohne Vor- und Nachnamen werden beim Verlassen
+von Details und beim Speichern ueber den Navigator nicht mehr geloescht.
+Eine noch ungespeicherte Neuanlage ohne Namen wird weiterhin verworfen.
+
 Die Verbindungsart im Ehe-Frame wird durch `TEheViewModel` normalisiert;
 das Datenmodul speichert ueber das tatsaechlich ans Control gebundene Feld
 und dessen Dataset. Dasselbe gilt fuer die drei Eheorts-Exits; nur passende

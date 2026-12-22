@@ -6356,8 +6356,10 @@ begin
     if (Trim(tblPersonenName.AsString) = '') and
        (Trim(tblPersonenVornamen.AsString) = '') then
     begin
-      tblPersonen.Post;
-      tblPersonen.Delete;
+      if tblPersonen.State = dsInsert then
+        tblPersonen.Cancel
+      else
+        tblPersonen.Post;
       Exit;
     end;
   if tblPersonen.State = dsInsert then
@@ -7074,10 +7076,11 @@ end;
 function TDataModule2.EntferneNamenlosenDetailsDatensatz: Boolean;
 begin
   Result := False;
+  if tblPersonen.State <> dsInsert then Exit;
   if Trim(tblPersonenName.AsString) = '' then
     if Trim(tblPersonenVornamen.AsString) = '' then
     begin
-      tblPersonen.Delete;
+      tblPersonen.Cancel;
       Result := True;
     end;
 end;
